@@ -102,6 +102,22 @@ element-wise algebra, sums) without new instances per operation; nothing existin
   the derived one; `Tests/Index/Idx.lean` checks it with `with_reducible_and_instances rfl`.
 - `toString` of an `Idx` cannot be tested with `decide` (`Nat.repr` does not reduce); the test uses
   `#eval` with `public meta import NumLean`.
+- **Arithmetic is raw `Int`.** `i + k` and `i - k` (`k : Int` or `Nat`) are `Int`: the bounds of a typed
+  `i + k` would depend on the value `k`, and `HAdd` cannot express that. There are two right operands because
+  inside `x[·]` the index has no expected type, so the literal in `i + 1` elaborates as `Nat`, while `i + k` with
+  `k : Int` uses the `Int` instance; with an `Int` leaf elsewhere, `binop%` coerces `i` through `CoeOut`
+  (`n - 1 - i` with `n : Int` is `n - 1 - ↑i`). The typed shifts have names: `Idx.addInt : Idx lo hi → Idx (lo + k)
+  (hi + k)`, `Idx.subInt`, `Idx.rev` (value `lo + hi - 1 - i`, `hi - 1 - i` at `lo = 0`). The forms with a proof
+  obligation are `Idx.ofInt (i + 1)` and the anonymous constructor.
+  Where the instances fire: `i + 1` (a numeral, no `Int` leaf) uses the `Nat` instance; `i + k` with an `Int`
+  variable, or any sum or equation with an `Int` leaf, makes `binop%` coerce `i` (`↑i + k`) and the `Int` instance
+  is reached only by `HAdd.hAdd i k`. For that reason the simp lemmas `Idx.hAdd_int` etc. state their left side with
+  `HAdd.hAdd` (with `+` the statement would be `↑i + k = ↑i + k`), and the tests check the instances by `#check`
+  output and by `rfl`/`simp only` on `HAdd.hAdd` terms, which fail if an instance is removed.
+- **No default instance, no `Nat - Idx`.** The raw instances are not `@[default_instance]`: tried, it captures
+  unrelated numerals and `(5 - 0 : Int).toNat` stops elaborating (a test keeps that `rfl`). `HSub Nat (Idx lo hi) Int`
+  is not provided: `n - 1 - i` with `n : Nat` would compute `n - 1` in `Nat`; write `(n : Int) - 1 - i` or `i.rev`.
+  No `+`/`-` between two `Idx`, and no modular operation.
 
 ## Phase 2: raw indices of several types
 

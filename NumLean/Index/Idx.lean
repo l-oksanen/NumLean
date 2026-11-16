@@ -17,6 +17,8 @@ index type behind integer indexing: `Idx 0 n` is `Fin n` over `Int`, and `Idx (-
   diamond), and the construction `Idx.ofInt` of an index from an `Int` with the bounds found by
   `get_elem_tactic`.
 * `Idx.toFin`, `Fin.toIdx` and `Idx.equivFin : Idx 0 n ≃ Fin n`.
+* Arithmetic: `i + k` and `i - k` (`k : Int` or `Nat`) are raw `Int`; the typed shifts are `Idx.addInt`,
+  `Idx.subInt` and `Idx.rev`.
 
 There is no `OfNat (Idx lo hi)`: instance resolution does not evaluate `decide`, so a literal
 instance could not check its bound. Literals are raw indices (`x[3]`, `x[-1]`) or `Idx.ofInt 3`.
@@ -75,6 +77,35 @@ def ofInt (k : Int) (h : lo ≤ k ∧ k < hi := by get_elem_tactic) : Idx lo hi 
 /-- The value of an index of `Idx 0 n` as a natural number. -/
 def toFin {n : Nat} (i : Idx 0 n) : Fin n :=
   ⟨i.val.toNat, by have := i.lo_le; have := i.lt_hi; omega⟩
+
+/-! ### Arithmetic
+
+`i + k` and `i - k` are raw integers (`Int`): the bounds of a typed `i + k` would depend on the value `k`,
+which `HAdd` cannot express. The typed shifts are `addInt`, `subInt` and `rev`. The right operand is `Int`
+or `Nat`, because a numeral inside `x[·]` elaborates as `Nat`. There is no `Nat - Idx` (`n - 1 - i` with
+`n : Nat` would subtract `n - 1` in `Nat`): write `(n : Int) - 1 - i` or `i.rev`. The instances are not
+default instances: that captures unrelated numerals.
+-/
+
+instance : HAdd (Idx lo hi) Int Int := ⟨fun i k => (i : Int) + k⟩
+
+instance : HSub (Idx lo hi) Int Int := ⟨fun i k => (i : Int) - k⟩
+
+instance : HAdd (Idx lo hi) Nat Int := ⟨fun i k => (i : Int) + (k : Int)⟩
+
+instance : HSub (Idx lo hi) Nat Int := ⟨fun i k => (i : Int) - (k : Int)⟩
+
+/-- The index `i + k`, with the bounds shifted by `k`. -/
+def addInt (i : Idx lo hi) (k : Int) : Idx (lo + k) (hi + k) :=
+  ⟨i.val + k, by have := i.lo_le; omega, by have := i.lt_hi; omega⟩
+
+/-- The index `i - k`, with the bounds shifted by `k`. -/
+def subInt (i : Idx lo hi) (k : Int) : Idx (lo - k) (hi - k) :=
+  ⟨i.val - k, by have := i.lo_le; omega, by have := i.lt_hi; omega⟩
+
+/-- The reverse of an index, `lo + hi - 1 - i` (for `lo = 0`, `hi - 1 - i`); the analogue of `Fin.rev`. -/
+def rev (i : Idx lo hi) : Idx lo hi :=
+  ⟨lo + hi - 1 - i.val, by have := i.lt_hi; omega, by have := i.lo_le; omega⟩
 
 end Idx
 

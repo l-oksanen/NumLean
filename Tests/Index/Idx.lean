@@ -63,4 +63,75 @@ example (lo hi : Int) :
     (LinearOrder.toDecidableEq : DecidableEq (Idx lo hi)) = (inferInstance : DecidableEq (Idx lo hi)) := by
   with_reducible_and_instances rfl
 
+/-! Arithmetic. -/
+
+example : (5 - 0 : Int).toNat = 5 := rfl
+
+example (n : Nat) : (fun (i : Idx 0 n) => i + 1) = fun (i : Idx 0 n) => (i : Int) + 1 := rfl
+
+section arith
+variable (n : Nat) (i : Idx 0 n) (k : Int) (m : Nat)
+
+example : Int := i + 1
+example : Int := i - 1
+example : Int := i + k
+example : Int := i - k
+example : Int := i + m
+example : Int := (n : Int) - 1 - i
+example : i + 1 = (i : Int) + 1 := by simp
+example : i - m = (i : Int) - (m : Int) := by simp
+
+example : Idx (0 + 1) (n + 1) := i.addInt 1
+example : Idx (0 - 1) (n - 1) := i.subInt 1
+example : (i.rev : Int) = n - 1 - i := by simp
+example : i.rev.rev = i := by simp
+example (j : Idx 0 n) (h : i.rev = j.rev) : i = j := Idx.rev_injective h
+
+example (h : (i : Int) + 1 < n) : Idx 0 n := Idx.ofInt (i + 1) ⟨by have := i.lo_le; omega, h⟩
+example (h : (i : Int) + 1 < n) : Idx 0 n := ⟨i + 1, by have := i.lo_le; omega, h⟩
+
+end arith
+
+/-! The unascribed sums elaborate to the raw instances. A numeral right operand has type `Nat` and the
+`Nat` instance is used. With an `Int` variable on the right, `binop%` coerces `i` instead; the `Int`
+instance is reached by writing `HAdd.hAdd i k`. -/
+
+/-- info: fun n i => i + 1 : (n : ℕ) → Idx 0 ↑n → ℤ -/
+#guard_msgs in
+#check fun (n : Nat) => fun (i : Idx 0 n) => i + 1
+
+/-- info: fun n i => i - 1 : (n : ℕ) → Idx 0 ↑n → ℤ -/
+#guard_msgs in
+#check fun (n : Nat) => fun (i : Idx 0 n) => i - 1
+
+/-- info: fun n i k => i + k : (n : ℕ) → Idx 0 ↑n → ℤ → ℤ -/
+#guard_msgs in
+#check fun (n : Nat) => fun (i : Idx 0 n) (k : Int) => HAdd.hAdd i k
+
+/-- info: fun n i k => i - k : (n : ℕ) → Idx 0 ↑n → ℤ → ℤ -/
+#guard_msgs in
+#check fun (n : Nat) => fun (i : Idx 0 n) (k : Int) => HSub.hSub i k
+
+section instances
+variable (n : Nat) (i : Idx 0 n) (k : Int)
+
+example : (fun (i : Idx 0 n) => i + 1) = fun (i : Idx 0 n) => (HAdd.hAdd i (1 : Nat) : Int) := rfl
+example : (fun (i : Idx 0 n) => i - 1) = fun (i : Idx 0 n) => (HSub.hSub i (1 : Nat) : Int) := rfl
+example : (fun (i : Idx 0 n) (k : Int) => HAdd.hAdd i k) = fun (i : Idx 0 n) (k : Int) => (i : Int) + k :=
+  rfl
+example : (fun (i : Idx 0 n) (k : Int) => HSub.hSub i k) = fun (i : Idx 0 n) (k : Int) => (i : Int) - k :=
+  rfl
+
+/- The simp lemmas apply to the unascribed `i + 1`; they fail if the instance is removed. -/
+example : (fun (i : Idx 0 n) => i + 1) = fun (i : Idx 0 n) => (i : Int) + 1 := by
+  funext i
+  simp only [Idx.hAdd_nat, Nat.cast_one]
+example : (fun (i : Idx 0 n) => i - 1) = fun (i : Idx 0 n) => (i : Int) - 1 := by
+  funext i
+  simp only [Idx.hSub_nat, Nat.cast_one]
+example : (HAdd.hAdd i k) = (i : Int) + k := by simp only [Idx.hAdd_int]
+example : (HSub.hSub i k) = (i : Int) - k := by simp only [Idx.hSub_int]
+
+end instances
+
 end NumLean.Tests.Idx

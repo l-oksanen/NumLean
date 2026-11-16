@@ -31,6 +31,39 @@ theorem lt_iff_val_lt (i j : Idx lo hi) : i < j ↔ i.val < j.val := Iff.rfl
 @[simp]
 theorem val_toFin {n : Nat} (i : Idx 0 n) : ((Idx.toFin i : Fin n) : Nat) = i.val.toNat := rfl
 
+/-! The left sides are written with `HAdd.hAdd`: with `+`, `binop%` would coerce `i` and the statement
+would not mention the instance. -/
+
+@[simp]
+theorem hAdd_int (i : Idx lo hi) (k : Int) : (HAdd.hAdd i k : Int) = (i : Int) + k := rfl
+
+@[simp]
+theorem hSub_int (i : Idx lo hi) (k : Int) : (HSub.hSub i k : Int) = (i : Int) - k := rfl
+
+@[simp]
+theorem hAdd_nat (i : Idx lo hi) (k : Nat) : (HAdd.hAdd i k : Int) = (i : Int) + (k : Int) := rfl
+
+@[simp]
+theorem hSub_nat (i : Idx lo hi) (k : Nat) : (HSub.hSub i k : Int) = (i : Int) - (k : Int) := rfl
+
+@[simp]
+theorem val_addInt (i : Idx lo hi) (k : Int) : ((i.addInt k : Idx (lo + k) (hi + k)) : Int) = i + k :=
+  rfl
+
+@[simp]
+theorem val_subInt (i : Idx lo hi) (k : Int) : ((i.subInt k : Idx (lo - k) (hi - k)) : Int) = i - k :=
+  rfl
+
+@[simp]
+theorem val_rev (i : Idx lo hi) : (i.rev : Int) = lo + hi - 1 - i := rfl
+
+@[simp]
+theorem rev_rev (i : Idx lo hi) : i.rev.rev = i :=
+  Idx.ext (by simp)
+
+theorem rev_injective : Function.Injective (Idx.rev : Idx lo hi → Idx lo hi) :=
+  Function.LeftInverse.injective rev_rev
+
 end Idx
 
 @[simp]
