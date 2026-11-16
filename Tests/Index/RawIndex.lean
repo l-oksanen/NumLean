@@ -537,4 +537,42 @@ example (hn : n < 2^63) : (i.addInt64 1).toIdx = i.toIdx.addInt (1 : Int64).toIn
 
 end IdxArithmetic
 
+/-! ### The exit criterion of Phase 2 in one place
+
+`A[i, j]` on `A : Float^[m, n]` and on `A : Float^[Idx 0 m, Idx 0 n]` with (a) raw `Int64` indices and
+hypotheses, (b) `i : Idx 0 m`, `j : Idx 0 n`, (c) `i : Idx64 0 m`, `j : Idx64 0 n`, (d) `Nat` and `Int`
+literals. No body has a proof term. The sections above have the other raw types, `setElem`, the simp normal
+form and the stencils (`stencilInt64`, `forwardInt64`, `reverseInt64`, `stencilIdx64`, `reverseIdx64` and the
+`Int32` versions in `MachineStencil`, `IdxArithmetic`). -/
+
+section ExitCriterion
+
+variable (m n : Nat)
+
+/-- (a) -/
+example (A : Float^[m, n]) (i j : Int64) (h₀ : 0 ≤ i.toInt) (h₁ : i.toInt < m) (h₂ : 0 ≤ j.toInt)
+    (h₃ : j.toInt < n) : Float := A[i, j]
+example (A : Float^[Idx 0 m, Idx 0 n]) (i j : Int64) (h₀ : 0 ≤ i.toInt) (h₁ : i.toInt < m)
+    (h₂ : 0 ≤ j.toInt) (h₃ : j.toInt < n) : Float := A[i, j]
+
+/-- (b) -/
+example (A : Float^[m, n]) (i : Idx 0 m) (j : Idx 0 n) : Float := A[i, j]
+example (A : Float^[Idx 0 m, Idx 0 n]) (i : Idx 0 m) (j : Idx 0 n) : Float := A[i, j]
+
+/-- (c) -/
+example (A : Float^[m, n]) (i : Idx64 0 m) (j : Idx64 0 n) : Float := A[i, j]
+example (A : Float^[Idx 0 m, Idx 0 n]) (i : Idx64 0 m) (j : Idx64 0 n) : Float := A[i, j]
+
+/-- (d) `Nat` literals (on an `Idx` tensor too, through the raw `Nat` instance) and `Int` literals. -/
+example (A : Float^[3, 4]) : Float := A[1, 2]
+example (A : Float^[Idx 0 3, Idx 0 4]) : Float := A[1, 2]
+example (A : Float^[3, 4]) : Float := A[(1 : Int), 2]
+example (A : Float^[Idx 0 3, Idx 0 4]) : Float := A[(1 : Int), 2]
+example (A : Float^[m, n]) (hm : 1 < m) (hn : 2 < n) : Float := A[1, 2]
+example (A : Float^[Idx 0 m, Idx 0 n]) (hm : 1 < m) (hn : 2 < n) : Float := A[1, 2]
+example (A : Float^[m, n]) (hm : 1 < m) (hn : 2 < n) : Float := A[(1 : Int), 2]
+example (A : Float^[Idx 0 m, Idx 0 n]) (hm : 1 < m) (hn : 2 < n) : Float := A[(1 : Int), 2]
+
+end ExitCriterion
+
 end NumLean.Tests.RawIndex

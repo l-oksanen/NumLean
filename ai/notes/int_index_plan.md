@@ -349,6 +349,61 @@ hypothesis `0 + (1 : Int64).toInt ≤ …` keeps `(1 : Int64).toInt` as an atom 
 Tests: section `IdxArithmetic` of `Tests/Index/RawIndex.lean` (stencil at `Idx64`/`Idx32`, `n.toInt64 - 1 - i` and
 `i.rev64` on `Float^[n]` and `Float^[Idx 0 n]`, no proof in any body).
 
+s8 (closing the phase). **What exists.** `NumLean/Index/UntypedIndex.lean` (class, reflexive and product instances),
+`NumLean/Index/Instances/UntypedIndex.lean` (`Fin n` at raw `Int`, `Int64`, `Int32`, `USize`:
+`instUntypedIndexFinInt`, `…Int64`, `…Int32`, `…USize`), `NumLean/Index/Instances/Idx.lean` (`Idx lo hi` at `Int`, `Nat`,
+`Int64`, `Int32`: `Idx.instUntypedIndex`, `instUntypedIndexNat`, `…Int64`, `…Int32`, and `Idx.instUntypedIndexIdx`),
+`NumLean/Index/IdxMachine.lean` and `IdxMachineLemmas.lean` (`IdxOf`, `Idx64`, `Idx32`, `toIdx`, arithmetic, typed
+shifts), `NumLean/Tactic/IdxBounds.lean` (machine arithmetic), `NumLean/Tensor/BasicLemmas.lean` (the simp lemmas
+of s4, s5). `Tests/Index/RawIndex.lean` has the full matrix: section `ExitCriterion` holds (a) `Int64` with
+hypotheses, (b) `Idx 0 m`, (c) `Idx64 0 m`, (d) `Nat`/`Int` literals, each on `Float^[m, n]` and on
+`Float^[Idx 0 m, Idx 0 n]`; the other sections have the other raw types, `setElem`, the normal form, and the stencils
+(`stencilInt64`, `forwardInt64`, `reverseInt64`, `stencilIdx64`, `reverseIdx64`, the `Int32` ones). `x[0]` on a `Fin`
+tensor is pinned as the raw `Nat` read, `x[-1]` on `Float^[Idx (-1) n]` as the raw `Int` read, and `x[3]` on
+`Float^[Idx 0 5]` is the `Nat` read now (it did not elaborate before s2).
+
+**Design of `IdxOf`/`Idx32`/`Idx64`.** One structure generic in the raw type `α`, with the bound as the domain of
+the `UntypedIndex (Idx lo hi) α dom` instance of `α` (s5), so a single API serves both widths; `Idx64`/`Idx32` are
+notations with an unexpander. The cost is that dot-names cannot differ per width (typed shifts are `addInt64`/
+`addInt32`, the width bounds are per-type lemmas). The bound on the tensor size is not part of the type (owner
+decision 2).
+
+**Priorities.** `UntypedIndex.instRefl` is `low`; `Idx.instUntypedIndexIdx` is `low - 1`, so a component of the
+tensor's own type keeps the reflexive instance and a component of other bounds goes through its value; the
+instances at a concrete raw type (`Nat`, `Int`, `Int64`, `Int32`, `USize`, `IdxOf`) have default priority and are
+chosen by the raw type, so the reflexive instance never matches a raw type (pinned in section `Refl`).
+
+**Simp normal form.** `Idx lo hi` tensors: raw `Int`; `Fin n` tensors: raw `Nat`, with `Int64`/`Int32` going through
+`toInt` to `toNatClampNeg` and `USize` through `toNat` (s4). The raw-`Nat` lemmas of `Fin` tensors (`getElem_ofFn_nat`,
+…) are simp; none of the existing proofs broke.
+
+**Machine arithmetic in bounds.** `idx_bounds` adds the width range of every machine integer under a `toInt`, then
+rewrites `toInt` of `+ - *` with core lemmas, discharging the no-overflow side conditions by `omega` from the
+hypotheses in scope, then `omega` (s6, s7). The spelling of `n - 1 - i` with a `Nat` size is `n.toInt64 - 1 - i`
+(`n.toInt32` at `Int32`) with `n < 2^63` (`2^31`) in the signature; with the size itself an `Int64` (`m - 1 - i`) no
+hypothesis is needed. Limit: `(1 : Int64).toInt` in hypotheses introduced by typed shifts stays an atom
+(`x[i.addInt64 1]` on a tensor over `Idx 1 (n + 1)`).
+
+**Timings (s8 repeat of the s1 profile).** Sum of the `typeclass inference of GetElem …` lines of
+`lean --profile -Dprofiler.threshold=0` at the end of the phase: `Tests/Tensor/TensorNotation` 40 resolutions / 49 ms,
+`Tests/Tensor/NestedTensorElaboration` 72 / 19 ms, `Tests/Index/Idx` 120 / 69 ms, `Benchmarks/ProdIndexBenchmark` 6 / 9 ms
+(s1 after: 32 / 30 ms, 72 / 22 ms, 119 / 79 ms, 3 / 4.5 ms; the counts differ by the `Nat`/`Int` reads and the
+`Idx` of other bounds now elaborated). The machine had load average 13 during this run, so the numbers are
+only an order of magnitude; no resolution is stuck. Wall times: 20.7 s, 18.9 s, 12.4 s, 7.4 s. The build of
+`NumLeanAll Tests` and of every `lean_exe` (8074 jobs) passes with no warnings.
+
+**Diff against the phase base.** Pre-existing files changed: `NumLean/Index/UntypedIndex.lean` and
+`Instances/Idx.lean` (the instances), `Tensor/Basic.lean` (the two `ofRaw` instances), `Tensor/BasicLemmas.lean`
+(additive lemmas; the `Idx.getElem_eq_getElem_val` pair moved there), `Tactic/IdxBounds.lean` (extension),
+`Tests/Index/Idx.lean` (the one flipped test), `NumLean/Index.lean`, `Tests.lean`, `AGENTS.md` (generated). No
+benchmark changed.
+
+**An `IndexType` instance on `Idx64`** would need the fits hypothesis recorded under s5.
+
+**Left to Phase 3.** The code of `ofRaw` for machine integers goes through `Int64.toNatClampNeg` (`Fin`) and
+`Int64.toInt` (`Idx`): whether it compiles to the plain machine read (no clamp, no big number) is for the IR tests
+of Phase 3; the loops that supply `n < 2^63`; the benchmark of the stencils.
+
 ## Phase 3: loops, code generation, benchmark
 
 - Loops that hand out the new indices. The main use of `Idx32`/`Idx64` is a loop over a tensor whose extent is
