@@ -154,6 +154,17 @@ element-wise algebra, sums) without new instances per operation; nothing existin
   `fail_if_success`; Phase 2 (raw type as an input) is where it can be fixed.
 - `getElem` after `setElem` at a raw `Int` index (`(setElem x (↑i) v)[↑i]`) has no simp lemma on `Tensor`; that
   is part of Phase 2's simp lemmas between raw forms.
+- **Simp normal form of raw `Int` indices.** A tensor's own typed index stays typed: at `x : Tensor X (Idx lo hi)`
+  the entry `x[i]` with `i : Idx lo hi` is the direct instance, and the generic `Tensor.getElem_ofFn`,
+  `getElem_add`, `getElem_set_eq` and the others keep firing; `Idx.getElem_eq_getElem_val` does not touch it. This
+  is the same as `Fin` tensors today, where `getElem_fin_eq_getElem_nat` is not simp. Raw `Int` is the normal form
+  of every other access: raw indices, and `Idx` indices of other bounds (turned into `x[(i : Int)]` by
+  `Idx.getElem_eq_getElem_val`). Its lemmas, in `NumLean/Tensor/BasicLemmas.lean` and stated for `Idx lo hi` and
+  `Int` only: `Tensor.getElem_ofFn_int`, `getElem_replicate_int`, `getElem_setElem_int_eq`, `getElem_setElem_int_ne`
+  (simp), and the bridge `getElem_int_eq_getElem_idx` (`rfl`, not simp: rule 5 forbids a simp lemma from `getElem`
+  back to a typed accessor). A statement generic over `UntypedIndex` would also fire on `Fin` tensors read at a raw
+  `Nat` and change the simp behaviour of existing proofs. The stencil `(stencil n x)[i]` simplifies to
+  `x[↑i - 1] - 2 * x[↑i] + x[↑i + 1]` by `simp [stencil]` (test in `Tests/Index/Idx.lean`).
 
 ## Phase 2: raw indices of several types
 

@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Index.Instances.Idx
 public import NumLean.Tensor.Convert
 public import NumLean.Tensor.Internal.Flat
 
@@ -8,7 +9,9 @@ public import NumLean.Tensor.Internal.Flat
 
 The simp lemmas that unfold `head`, `last`, `getElem` and the `Inhabited`, `LawfulSetElem` and
 `ToString` instances of `Tensor`; the `Nat`- and `Fin`-index lemmas of `Tensor X (Fin n)`
-(`getElem_nat_eq_getElem_toVector`, …); and the reindexing lemmas of `atLayout` (`atLayout_id`,
+(`getElem_nat_eq_getElem_toVector`, …); the raw `Int` index lemmas of `Tensor X (Idx lo hi)`
+(`getElem_ofFn_int`, `getElem_replicate_int`, `getElem_setElem_int_eq`, `getElem_setElem_int_ne`, and the
+non-simp bridge `getElem_int_eq_getElem_idx`); and the reindexing lemmas of `atLayout` (`atLayout_id`,
 `sum_id_atLayout`).
 -/
 
@@ -84,6 +87,50 @@ theorem sum_id_atLayout {M : Type*} [AddCommMonoid M] (xs ys : Tensor X (Fin n))
       ∑ k : Fin n, f xs[k] ys[k] :=
   Fintype.sum_equiv (FinHTuple.leafEquiv n) _ _ fun i => by
     rw [atLayout_id xs i, atLayout_id ys i]
+
+/-! ### Raw `Int` indices into `Tensor X (Idx lo hi)`
+
+A raw `k : Int` with `lo ≤ k ∧ k < hi` reads through the untyped `GetElem` of `Tensor`. These lemmas are
+for `Idx lo hi` and `Int` only: a statement generic over `UntypedIndex` would also fire on `Fin`-indexed
+tensors read at a raw `Nat` and change the simp behaviour of existing proofs. A tensor's own typed index
+stays typed (the generic `getElem_ofFn`, `getElem_add`, … apply); the raw `Int` is the normal form of
+every other access. `getElem_int_eq_getElem_idx` is not `simp`: no simp lemma goes from `getElem` back to a
+typed accessor. -/
+
+section Idx
+
+variable {lo hi : Int}
+
+/-- A raw `Int` index into a tensor over `Idx lo hi` is the `Idx` index with that value. -/
+theorem getElem_int_eq_getElem_idx (xs : Tensor X (Idx lo hi)) (k : Int) (h : lo ≤ k ∧ k < hi) :
+    xs[k]'h = xs[(⟨k, h.1, h.2⟩ : Idx lo hi)] :=
+  rfl
+
+@[simp]
+theorem getElem_ofFn_int (f : Idx lo hi → X) (k : Int) (h : lo ≤ k ∧ k < hi) :
+    (Tensor.ofFn f)[k]'h = f ⟨k, h.1, h.2⟩ := by
+  rw [getElem_int_eq_getElem_idx, getElem_ofFn]
+
+@[simp]
+theorem getElem_replicate_int (x : X) (k : Int) (h : lo ≤ k ∧ k < hi) :
+    (replicate (X := X) (I := Idx lo hi) x)[k]'h = x := by
+  rw [getElem_int_eq_getElem_idx, getElem_replicate]
+
+/-- Writing at a raw `Int` index and reading it back. -/
+@[simp]
+theorem getElem_setElem_int_eq (xs : Tensor X (Idx lo hi)) (k : Int) (v : X) (h : lo ≤ k ∧ k < hi) :
+    (setElem xs k v h)[k]'h = v :=
+  getElem_set_eq xs ⟨k, h.1, h.2⟩ v trivial
+
+/-- Writing at a raw `Int` index and reading another one. -/
+@[simp]
+theorem getElem_setElem_int_ne (xs : Tensor X (Idx lo hi)) (k k' : Int) (v : X)
+    (h : lo ≤ k ∧ k < hi) (h' : lo ≤ k' ∧ k' < hi) (hne : k ≠ k') :
+    (setElem xs k v h)[k']'h' = xs[k']'h' :=
+  getElem_set_ne xs ⟨k, h.1, h.2⟩ ⟨k', h'.1, h'.2⟩ v trivial trivial
+    fun heq => hne (congrArg Idx.val heq)
+
+end Idx
 
 open TensorIndexType in
 instance {I nI r shape} [IndexType I nI] [TensorIndexType I nI r shape] [ToString X] :

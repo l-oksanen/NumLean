@@ -330,5 +330,44 @@ example (n : Nat) (i : Idx 0 n) :
     -1 ≤ (HSub.hSub i (1 : Nat) : Int) ∧ (HSub.hSub i (1 : Nat) : Int) < (n : Int) + 1 := by
   get_elem_tactic
 
+/-! ### The simp normal form of raw `Int` indices
+
+A tensor's own typed index stays typed (the generic `getElem_ofFn`, `getElem_add`, … fire); a raw
+`Int` index, and an `Idx` of other bounds (which `Idx.getElem_eq_getElem_val` turns into one), is the normal
+form of every other access, with the lemmas `Tensor.getElem_ofFn_int`, `getElem_replicate_int`,
+`getElem_setElem_int_eq` and `getElem_setElem_int_ne`. -/
+
+section NormalForm
+variable (lo hi : Int) (n : Nat)
+
+example (f : Idx lo hi → ℝ) (i : Idx lo hi) : (⊞ i => f i)[i] = f i := by simp
+example (f : Idx lo hi → ℝ) (k : Int) (h : lo ≤ k ∧ k < hi) :
+    (⊞ i => f i)[k]'h = f ⟨k, h.1, h.2⟩ := by simp
+example (f : Idx lo hi → Float) (k : Int) (h : lo ≤ k ∧ k < hi) :
+    (⊞ i => f i)[k]'h = f ⟨k, h.1, h.2⟩ := by simp
+example (c : ℝ) (k : Int) (h : lo ≤ k ∧ k < hi) : (Tensor.replicate (I := Idx lo hi) c)[k]'h = c := by
+  simp
+
+/-- A raw write and read at the same index, and at different indices. -/
+example (x : ℝ^[Idx lo hi]) (k : Int) (v : ℝ) (h : lo ≤ k ∧ k < hi) : (setElem x k v h)[k]'h = v := by
+  simp
+example (x : ℝ^[Idx lo hi]) (k k' : Int) (v : ℝ) (h : lo ≤ k ∧ k < hi) (h' : lo ≤ k' ∧ k' < hi)
+    (hne : k ≠ k') : (setElem x k v h)[k']'h' = x[k']'h' := by
+  simp [hne]
+
+/-- The bridge to the typed accessor is `rfl`, and is not a simp lemma. -/
+example (x : ℝ^[Idx lo hi]) (k : Int) (h : lo ≤ k ∧ k < hi) :
+    x[k]'h = x[(⟨k, h.1, h.2⟩ : Idx lo hi)] := Tensor.getElem_int_eq_getElem_idx x k h
+
+/-- The stencil at a typed `i` is the raw `Int` reads; no bound proof is written. -/
+example (x : ℝ^[Idx (-1) (n + 1)]) (i : Idx 0 n) :
+    (stencil n x)[i] = x[(i : Int) - 1] - 2 * x[(i : Int)] + x[(i : Int) + 1] := by
+  simp [stencil]
+
+/-- The typed `i` stays typed at the tensor's own index type. -/
+example (x y : ℝ^[Idx lo hi]) (i : Idx lo hi) : (x + y)[i] = x[i] + y[i] := by simp
+
+end NormalForm
+
 end NumLean.Tests.Idx
 
