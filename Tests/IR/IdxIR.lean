@@ -1,0 +1,136 @@
+module
+
+public import NumLean
+public import NumLean.Meta.CodegenCheck
+public meta import NumLean
+public meta import NumLean.Meta.CodegenCheck
+
+/-!
+# IR of machine-integer indices
+
+The reads and writes of `Float64` tensors at `Idx64`, `Idx32` and raw `Int64` indices, checked on the final IR
+of this module (`NumLean.CodegenCheck`):
+
+* (a) **Unboxed.** `Idx64 lo hi` and `Idx32 lo hi` are passed and returned as `u64` and `u32`: the proof field
+  `mem` is erased, so the structure `IdxOf` is the machine integer itself.
+* (b) **Machine reads on `Float64^[m, n]`.** `A[i, j]` with `i j : Idx64 0 _`, with raw `Int64` and bound
+  hypotheses, with `Idx32`, and the write `setElem A (i, j) v` with `Idx64`, compile to `UInt64.toNat`
+  (`UInt32.toNat`) of the two values, the row-major offset `j + m * i` of `Tensor.get` (one `Nat.mul`, one
+  `Nat.add`, on scalars: the same instructions as the reference read at `Fin` indices), and one
+  `ureadFloat`/`uwriteFloat`. There is no `Int` operation: the run-time bodies
+  `instUntypedIndexFinInt64Impl`/`instUntypedIndexFinInt32Impl` (`@[csimp]`,
+  `NumLean/Index/Instances/UntypedIndex.lean`) replace the logical `i.toInt.toNat` by `i.toUInt64.toNat`.
+  The hot-path preset allows only `Nat.mul` and `Nat.add`, and their counts equal those of the `Fin` read.
+* (c) **`Idx` tensors.** `A[i, j]` with `Idx64` indices on `Float64^[Idx 0 m, Idx 0 n]` has no float boxing,
+  no closure and no constructor, but it does `Int` arithmetic, by design of the index type:
+  `Idx.instIndexType` (`NumLean/Index/Instances/Idx.lean`) has the size `(hi - lo).toNat` and the offset
+  `toFin i = (i.val - lo).toNat`, both on `Int`, and the raw `Int64` index of `Idx lo hi` goes through its
+  value `i.toInt`. The IR (the `_redArg` copy, `x_1 = m`, `x_3 x_4` the indices, `x_5 = (0 : Int)`) is
+
+  ```
+  let x_6 : tobj := Int.ofNat x_1;
+  let x_7 : tobj := Int.sub x_6 x_5;
+  let x_8 : tobj := Int.toNat x_7;
+  let x_9 : tobj := Int64.toInt x_3;
+  let x_10 : tobj := Int64.toInt x_4;
+  let x_11 : tobj := Int.sub x_10 x_5;
+  let x_12 : tobj := Int.toNat x_11;
+  let x_13 : tobj := Int.sub x_9 x_5;
+  let x_14 : tobj := Int.toNat x_13;
+  let x_15 : tobj := Nat.mul x_8 x_14;
+  let x_16 : tobj := Nat.add x_12 x_15;
+  ```
+
+  Removing it would need a run-time offset path for `Idx` (an offset computed on the machine integer, not
+  through `IndexType.toFin` on `Int`), which is a design change; it is a finding for Phase 4. The test pins
+  these calls, so that a change of the path shows here.
+-/
+
+namespace NumLean.Tests.IdxIR
+
+open NumLean NumLean.CodegenCheck
+
+/-! The names are chosen so that none is a substring of another: the family of a declaration is found by
+name. -/
+
+/-! ### (a) Unboxed indices -/
+
+/-- An `Idx64` in and out. -/
+@[noinline] def idx64Pass (i : Idx64 0 1000) : Idx64 0 1000 := i
+
+/-- An `Idx32` in and out. -/
+@[noinline] def idx32Pass (i : Idx32 0 1000) : Idx32 0 1000 := i
+
+run_meta do
+  assertIRHas ``idx64Pass ["(x_1 : u64) : u64"]
+  assertIRHas ``idx32Pass ["(x_1 : u32) : u32"]
+  for decl in [``idx64Pass, ``idx32Pass] do
+    assertIRLacks decl ["obj"] (family := true) (boxed := false)
+
+/-! ### (b) Machine reads and writes on `Float64^[m, n]` -/
+
+/-- The reference: the read at `Fin` indices. -/
+@[noinline] def readFinRef (m n : Nat) (A : @& Float64^[m, n]) (i : Fin m) (j : Fin n) : Float64 :=
+  A[i, j]
+
+/-- The read at `Idx64` indices. -/
+@[noinline] def readIdx64Fin (m n : Nat) (A : @& Float64^[m, n]) (i : Idx64 0 m) (j : Idx64 0 n) :
+    Float64 :=
+  A[i, j]
+
+/-- The read at raw `Int64` indices with bound hypotheses. -/
+@[noinline] def readInt64Fin (m n : Nat) (A : @& Float64^[m, n]) (i j : Int64) (hi : 0 ≤ i.toInt)
+    (hi' : i.toInt < m) (hj : 0 ≤ j.toInt) (hj' : j.toInt < n) : Float64 :=
+  A[i, j]
+
+/-- The read at `Idx32` indices. -/
+@[noinline] def readIdx32Fin (m n : Nat) (A : @& Float64^[m, n]) (i : Idx32 0 m) (j : Idx32 0 n) :
+    Float64 :=
+  A[i, j]
+
+/-- The write at `Idx64` indices (the tensor is owned, so it is updated in place when exclusive). -/
+@[noinline] def writeIdx64Fin (m n : Nat) (A : Float64^[m, n]) (i : Idx64 0 m) (j : Idx64 0 n)
+    (v : Float64) : Float64^[m, n] :=
+  setElem A (i, j) v (by get_elem_tactic)
+
+run_meta do
+  -- The reference itself is the scalar row-major offset and one read.
+  assertHotPath ``readFinRef (allow := ["Nat.mul", "Nat.add"])
+  assertIRHas ``readFinRef ["NumLean.Bytes.ureadFloat"] (family := true)
+  let refMul ← countIn ``readFinRef "Nat.mul"
+  let refAdd ← countIn ``readFinRef "Nat.add"
+  unless refMul == 1 && refAdd == 1 do
+    throwError "readFinRef: expected one Nat.mul and one Nat.add, got {refMul} and {refAdd}"
+  for decl in [``readIdx64Fin, ``readInt64Fin, ``readIdx32Fin, ``writeIdx64Fin] do
+    assertIRLacks decl ["Int64.toInt", "Int32.toInt", "Int.toNat", "Int.sub", "Int.ofNat"]
+      (family := true)
+    assertHotPath decl (allow := ["Nat.mul", "Nat.add"])
+    let mul ← countIn decl "Nat.mul"
+    let add ← countIn decl "Nat.add"
+    unless mul == refMul && add == refAdd do
+      throwError "{decl}: {mul} Nat.mul and {add} Nat.add, the Fin read has {refMul} and {refAdd}"
+  for decl in [``readIdx64Fin, ``readInt64Fin, ``writeIdx64Fin] do
+    assertIRHas decl ["UInt64.toNat"] (family := true)
+  assertIRHas ``readIdx32Fin ["UInt32.toNat"] (family := true)
+  for decl in [``readIdx64Fin, ``readInt64Fin, ``readIdx32Fin] do
+    assertIRHas decl ["NumLean.Bytes.ureadFloat"] (family := true)
+  assertIRHas ``writeIdx64Fin ["NumLean.Bytes.uwriteFloat"] (family := true)
+
+/-! ### (c) `Idx64` reads on `Float64^[Idx 0 m, Idx 0 n]` -/
+
+/-- The read at `Idx64` indices of a tensor over `Idx`: `Int` offsets of `Idx.instIndexType`. -/
+@[noinline] def readIdx64OnIdx (m n : Nat) (A : @& Float64^[Idx 0 m, Idx 0 n]) (i : Idx64 0 m)
+    (j : Idx64 0 n) : Float64 :=
+  A[i, j]
+
+run_meta do
+  -- What holds: no float boxing, no closure, no constructor; `Nat.mul`/`Nat.add` as in the `Fin` read.
+  assertHotPath ``readIdx64OnIdx (allow := ["Nat.mul", "Nat.add"])
+  assertIRHas ``readIdx64OnIdx ["NumLean.Bytes.ureadFloat"] (family := true)
+  -- The finding: the `Int` offsets `(v - lo).toNat` and the size `(m - 0).toNat`.
+  assertIRHas ``readIdx64OnIdx ["Int64.toInt", "Int.sub", "Int.toNat", "Int.ofNat"] (family := true)
+  unless (← countIn ``readIdx64OnIdx "Int64.toInt") == 2 &&
+      (← countIn ``readIdx64OnIdx "Int.toNat") == 3 do
+    throwError "readIdx64OnIdx: the Int offset path changed; update the module docstring"
+
+end NumLean.Tests.IdxIR

@@ -465,6 +465,32 @@ miss explained with its cause in the IR.
 ranges, a range ending at `maxValue` with no wraparound, two and three mutable variables, instance examples).
 No new trusted code.
 
+**s2: reads and writes at `Int64`/`Int32`/`Idx64`/`Idx32` without `Int`; `Tests/IR/IdxIR.lean`.** The run-time
+body of `instUntypedIndexFinInt64` (`Int32`) was `i.toNatClampNeg = i.toInt.toNat`, a boxed `Int`. A proved
+compile-time replacement, no statement or definition changed: `instUntypedIndexFinInt64Impl` /
+`instUntypedIndexFinInt32Impl` (`Index/Instances/UntypedIndex.lean`, not instances) with `ofRaw i h :=
+⟨i.toUInt64.toNat, _⟩` (`toUInt32`), and `@[csimp] instUntypedIndexFinInt64_eq_impl` / `…Int32_eq_impl`, from
+`int64_toNat_toUInt64_of_toInt_nonneg` / `int32_…` (core's `Int64.toNat_toUInt64_of_le` and `le_iff_toInt_le`).
+The `rfl` tests of `Tests/Index/RawIndex.lean` are unchanged (`@[csimp]` acts on compiled code only).
+
+*Interpretation of "offset arithmetic, no `Int`/`Nat` big-number calls".* No `Int` operation at all
+(`Int64.toInt`, `Int32.toInt`, `Int.toNat`, `Int.sub`, `Int.ofNat` absent); the row-major offset of `Tensor.get`
+is `Nat.mul`/`Nat.add` on `tobj` (scalar fast path for small values), the same instructions as the read at `Fin`
+indices, and is allowed by count: `assertHotPath` with only `Nat.mul`/`Nat.add` allowed, and `countIn` of each
+equal to that of the `Fin` reference `readFinRef` (one each). The indices enter through `UInt64.toNat`
+(`UInt32.toNat`). Checked for `A[i, j]` on `Float64^[m, n]` with `Idx64`, raw `Int64` with bound hypotheses,
+`Idx32`, and `setElem A (i, j) v` with `Idx64`; `Idx64`/`Idx32` are `u64`/`u32` in parameters and results.
+
+*Finding (for Phase 4): `Idx` tensors.* `A[i, j]` with `Idx64` on `Float64^[Idx 0 m, Idx 0 n]` has no float
+boxing, closure or constructor, but computes in `Int`: `Idx.instIndexType` has the size `(hi - lo).toNat` and
+the offset `toFin i = (i.val - lo).toNat`, and the raw `Int64` index of `Idx` goes through `i.toInt`
+(`Int64.toInt` ×2, `Int.sub` ×3, `Int.toNat` ×3, `Int.ofNat` per read; IR excerpt in the docstring of
+`Tests/IR/IdxIR.lean`, which pins it). Removing it needs a run-time offset path for `Idx` (an offset computed on
+the machine integer, not through `IndexType.toFin` on `Int`): a design change, not done here.
+
+Trusted code: `grep -rn 'unsafe\|implemented_by\|lcProof\|@\[extern' NumLean` gives 406 lines before and after;
+nothing new.
+
 ## Phase 4: documentation and the report on replacing `Fin n`
 
 - Docstrings and a section in `NumLean/README.md` (short) on integer indices; `AGENTS.md` regenerated.

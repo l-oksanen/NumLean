@@ -118,6 +118,7 @@ public import Tests.Interface.TensorKernelBuffer
 public import Tests.Tensor.TensorAlgebraLemmas
 public import Tests.Interface.TensorKernelCoherence
 public import Tests.IR.TensorKernelIR
+public import Tests.IR.IdxIR
 public import Tests.Interface.TensorKernelLayouts
 public import Tests.Tensor.TensorMap
 public import Tests.Tensor.TensorMapEval
