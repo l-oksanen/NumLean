@@ -18,7 +18,7 @@ public import Batteries.Data.List.Lemmas
 
 The `Fold` instances of `Std.Rco α` (`instFoldEntriesRcoNative`, `instFoldRcoNative`,
 `instLawfulFoldRcoNative`, the run-time loop `foldRcoNativeLoop`) and the `RcoNativeStep` instances
-for `Nat`, `Int`, `UInt64` and `USize` are in `NumLean/Loop/Internal/RcoNative.lean`. The laws of
+for `Nat`, `Int`, `UInt64`, `USize`, `Int64` and `Int32` are in `NumLean/Loop/Internal/RcoNative.lean`. The laws of
 `FinRangeView` (`toFin_fromFin`, `fold_eq_fin_prod`, …), the view `finViewNat` of `lo...hi` and
 `Fin.equivZeroRange` are in `NumLean/Loop/RangeLemmas.lean`.
 -/

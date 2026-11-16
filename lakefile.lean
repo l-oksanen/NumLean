@@ -174,6 +174,11 @@ lean_exe smallTensorP2PBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe idxStencilBenchmark where
+  root := `Benchmarks.IdxStencilBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe adaptiveFloatDetBenchmark where
   root := `Benchmarks.AdaptiveFloatDetBenchmark
   supportInterpreter := true

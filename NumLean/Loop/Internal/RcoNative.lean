@@ -11,7 +11,8 @@ as a parameter (`upper`, with `hupper : xs.upper = upper`) and tests against it,
 in types and in the termination measure and is erased: at run time a range costs no allocation and
 the loop reads no bound from an object on each iteration. `foldRcoNativeLoop_eq_foldl` says that it
 is `List.foldl` over `rcoNativeEntriesFrom`, which gives `instLawfulFoldRcoNative`. It also has the
-`RcoNativeStep` instances for `Nat`, `Int`, `UInt64` and `USize`, `instLawfulRcoNativeStep` and the
+`RcoNativeStep` instances for `Nat`, `Int`, `UInt64`, `USize`, `Int64` and `Int32`,
+`instLawfulRcoNativeStep` and the
 enumeration lemmas for `Nat`. It serves `RcoNativeStep` in `NumLean/Loop/Range.lean`.
 -/
 
@@ -159,6 +160,70 @@ instance (priority := low) instLawfulFoldRcoNative {α : Type u}
     rw [USize.le_iff_toNat_le, USize.toNat_add_one_of_lt h]
     exact USize.lt_iff_toNat_lt.mp h
 
+theorem int64_toInt_add_one_of_lt {i j : Int64} (h : i < j) : (i + 1).toInt = i.toInt + 1 := by
+  have h1 : i.toInt < j.toInt := Int64.lt_iff_toInt_lt.mp h
+  have h2 := Int64.toInt_lt j
+  have h3 := Int64.le_toInt i
+  rw [Int64.toInt_add, Int64.toInt_one]
+  exact Int.bmod_eq_of_le (by omega) (by omega)
+
+@[always_inline, inline] instance instRcoNativeStepInt64 : RcoNativeStep Int64 where
+  next i := i + 1
+  measure xs i := (xs.upper.toInt - i.toInt).toNat
+  le_refl := by
+    intro a
+    exact Int64.le_iff_toInt_le.mpr (Int.le_refl a.toInt)
+  lower_le_next := by
+    intro xs i hlo hhi
+    rw [Int64.le_iff_toInt_le] at hlo ⊢
+    rw [int64_toInt_add_one_of_lt hhi]
+    omega
+  measure_next_lt := by
+    intro xs i hhi
+    rw [int64_toInt_add_one_of_lt hhi]
+    have hlt : i.toInt < xs.upper.toInt := Int64.lt_iff_toInt_lt.mp hhi
+    omega
+  lt_next := by
+    intro i j h
+    rw [Int64.lt_iff_toInt_lt, int64_toInt_add_one_of_lt h]
+    omega
+  next_le_of_lt := by
+    intro i j h
+    rw [Int64.le_iff_toInt_le, int64_toInt_add_one_of_lt h]
+    exact Int64.lt_iff_toInt_lt.mp h
+
+theorem int32_toInt_add_one_of_lt {i j : Int32} (h : i < j) : (i + 1).toInt = i.toInt + 1 := by
+  have h1 : i.toInt < j.toInt := Int32.lt_iff_toInt_lt.mp h
+  have h2 := Int32.toInt_lt j
+  have h3 := Int32.le_toInt i
+  rw [Int32.toInt_add, Int32.toInt_one]
+  exact Int.bmod_eq_of_le (by omega) (by omega)
+
+@[always_inline, inline] instance instRcoNativeStepInt32 : RcoNativeStep Int32 where
+  next i := i + 1
+  measure xs i := (xs.upper.toInt - i.toInt).toNat
+  le_refl := by
+    intro a
+    exact Int32.le_iff_toInt_le.mpr (Int.le_refl a.toInt)
+  lower_le_next := by
+    intro xs i hlo hhi
+    rw [Int32.le_iff_toInt_le] at hlo ⊢
+    rw [int32_toInt_add_one_of_lt hhi]
+    omega
+  measure_next_lt := by
+    intro xs i hhi
+    rw [int32_toInt_add_one_of_lt hhi]
+    have hlt : i.toInt < xs.upper.toInt := Int32.lt_iff_toInt_lt.mp hhi
+    omega
+  lt_next := by
+    intro i j h
+    rw [Int32.lt_iff_toInt_lt, int32_toInt_add_one_of_lt h]
+    omega
+  next_le_of_lt := by
+    intro i j h
+    rw [Int32.le_iff_toInt_le, int32_toInt_add_one_of_lt h]
+    exact Int32.lt_iff_toInt_lt.mp h
+
 section Lawful
 
 variable {α : Type u} [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
@@ -219,7 +284,8 @@ theorem rcoNativeEntriesFrom_mem (xs : Std.Rco α)
 termination_by RcoNativeStep.measure xs i
 decreasing_by exact RcoNativeStep.measure_next_lt (by assumption)
 
-/-- Every linearly ordered `RcoNativeStep` type is lawful: `Nat`, `Int`, `UInt64` and `USize`. -/
+/-- Every linearly ordered `RcoNativeStep` type is lawful: `Nat`, `Int`, `UInt64`, `USize`, `Int64` and
+`Int32`. -/
 instance instLawfulRcoNativeStep : LawfulRcoNativeStep α where
   mem_entries {xs} {a} h := by
     rw [Std.Rco.mem_iff] at h

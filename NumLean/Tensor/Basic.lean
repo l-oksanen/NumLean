@@ -38,7 +38,10 @@ the equivalences `equivFun` and `flatEquiv`), the routine lemmas and instances i
 proofs below need; they stay here.
 
 Instances (here): `GetElem` and `SetElem` of a `Tensor` at its own index type `I` and, at low
-priority, at an untyped index (`UntypedIndex`). Instances elsewhere:
+priority, at an untyped index (`UntypedIndex`): on `Fin n` the raw types `Nat`, `Int`, `Int64`, `Int32`, `USize`;
+on `Idx lo hi` `Int`, `Nat`, `Int64`, `Int32`; and an `Idx` or `IdxOf` of other bounds. The normal-form simp
+lemmas (`getElem_int_eq_getElem_nat`, `getElem_nat_eq_getElem_int`, `Idx.getElem_eq_getElem_val`,
+`IdxOf.getElem_eq_getElem_val`) are in `Tensor/BasicLemmas.lean`. Instances elsewhere:
 * `Tensor/BasicLemmas.lean`: `LawfulSetElem (Tensor X I) I`, `Inhabited (Tensor X I)` (the tensor
   of `default`) and `ToString (Tensor X I)`;
 * `Tensor/HasFlatRepr.lean`: `HasDefaultFlatRepr` and `HasFlatRepr` of `Tensor X I`, so that a
@@ -97,7 +100,7 @@ instance : GetElem (Tensor X I) I X (fun _ _ => True) where
 Low priority: a fully typed index must resolve to the direct instance above, not to this one
 through the reflexive `UntypedIndex I I`. -/
 instance (priority := low) [UntypedIndex I I' dom] : GetElem (Tensor X I) I' X (fun _ i' => dom i') where
-  getElem xs i' h := getElem xs ((UntypedIndex.equiv (idx := I)).invFun ⟨i',h⟩) .intro
+  getElem xs i' h := getElem xs (UntypedIndex.ofRaw (idx := I) i' h) .intro
 
 /-- The first entry of a tensor of length `n + 1`, without a bound hypothesis: for generic code
 over a length `n + 1`. -/
@@ -142,7 +145,7 @@ instance : SetElem (Tensor X I) I X (fun _ _ => True) where
 Low priority: a fully typed index must resolve to the direct instance above (see the `GetElem`
 instance for untyped indices). -/
 instance (priority := low) {I' dom} [ui : UntypedIndex I I' dom] : SetElem (Tensor X I) I' X (fun _ i' => dom i') where
-  setElem xs i x h := setElem xs (ui.equiv.invFun ⟨i,h⟩) x
+  setElem xs i x h := setElem xs (UntypedIndex.ofRaw (idx := I) i h) x .intro
   setElem_valid := by intros; simp
 
 theorem setElem_eq_set (xs : Tensor X I) (i : I) (x : X) (h : True) :

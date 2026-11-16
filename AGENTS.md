@@ -44,6 +44,8 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Index/HTuple.lean`: Hierarchical tuples
   - `Index/HTupleMap.lean`: Affine maps between hierarchical tuples
   - `Index/HTupleNotation.lean`: Notation for hierarchical tuples
+  - `Index/Idx.lean`: Idx: integer indices with bounds
+  - `Index/IdxMachine.lean`: Machine-integer indices `Idx64 lo hi` and `Idx32 lo hi`
   - `Index/IndexType.lean`: `IndexType`: The class `IndexType I n` (`I` is in bijection with `Fin n`, with `toFin`/`fromFin`) and its basic lemmas: `fromFin_toFin`,…
   - `Index/Layout.lean`: Bounded affine maps between hierarchical tuples
   - `Index/LayoutConstructors.lean`: Constructors of bounded affine maps
@@ -52,7 +54,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Index/Shape.lean`: Tensor ranks, shapes, indices and the tensor index type classes
   - `Index/UntypedIndex.lean`: Untyped indices
   - `Index/HTuple/`: Hierarchical tuples
-  - `Index/Instances/`: tier 2, 4 files
+  - `Index/Instances/`: tier 2, 6 files
   - `Index/Internal/`: tier 3, 5 files
 - `Interface/`: Interface: the tensor classes and their host implementations
   - `Interface/ArrayType.lean`: `ArrayType`: unsized array storage
@@ -81,6 +83,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Loop/Fold.lean`: Folds over a collection
   - `Loop/ForAll.lean`: `for_all` and `for_all_fast`
   - `Loop/HTupleRange.lean`: Loops over `HTuple` ranges
+  - `Loop/IdxRange.lean`: Loops over integer index ranges
   - `Loop/Range.lean`: Ranges of a fold: native steps and finite views
   - `Loop/Internal/`: tier 3, 9 files
 - `Mathlib/`: Mathlib: results that Mathlib does not have
@@ -188,6 +191,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Tactic/ApplyRuleSets.lean`: The `apply_rulesets` tactic
   - `Tactic/GetTensorElem.lean`: The tactic `get_tensor_elem_tactic`
   - `Tactic/GetTensorElemInit.lean`: The `grind_htuple_order` attribute
+  - `Tactic/IdxBounds.lean`: `idx_bounds`: index bounds of `Idx` arithmetic and of machine-integer arithmetic
   - `Tactic/TBounds.lean`: `tbounds`: index bounds of flat tensor access
   - `Tactic/ApplyRuleSets/`: The `apply_rulesets` tactic
     - `Tactic/ApplyRuleSets/Attr.lean`: Rule-set attributes

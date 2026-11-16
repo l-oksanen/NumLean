@@ -68,10 +68,14 @@ public import Tests.Scalar.FastLiterals
 public import Tests.Scalar.FloatLiterals
 public import Tests.Storage.FlatLength
 public import Tests.Index.LayoutCast
+public import Tests.Index.Idx
+public import Tests.Index.IdxTrial
+public import Tests.Index.RawIndex
 public import Tests.Tensor.FloatTensor
 public import Tests.Loop.FoldEmbedding
 public import Tests.Loop.FoldFin
 public import Tests.Loop.ForAllNotation
+public import Tests.Loop.IdxForAll
 public import Tests.Tensor.Gather
 public import Tests.Index.HTupleCoercions
 public import Tests.Tactic.HTupleGetElemTactic
@@ -116,6 +120,7 @@ public import Tests.Interface.TensorKernelBuffer
 public import Tests.Tensor.TensorAlgebraLemmas
 public import Tests.Interface.TensorKernelCoherence
 public import Tests.IR.TensorKernelIR
+public import Tests.IR.IdxIR
 public import Tests.Interface.TensorKernelLayouts
 public import Tests.Tensor.TensorMap
 public import Tests.Tensor.TensorMapEval
