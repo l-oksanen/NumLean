@@ -14,7 +14,8 @@ Direction (Tomáš, 2026-11-16): indices are integers.
 
 This plan adds all of that **next to** the `Fin`/`Nat` indexing, and measures what replacing `Fin n` by
 `Idx 0 n` in `R^[n]` would cost. The replacement itself is not in this plan: it is a separate plan, written after
-Tomáš reads the report of Phase 4.
+Tomáš reads the report of Phase 4. The report is `ai/notes/int_index_findings.md`; its recommendation (section 6) is to
+replace partly: phases R1 to R7, the flip of `R^[n]` last (see the Phase 4 record).
 
 Base: master `edd7fb8`. Never `lake update`, never `lake clean`, never build Mathlib.
 
@@ -757,7 +758,7 @@ was changed or removed.
 *Builds.* `lake build NumLeanAll Tests idxStencilBenchmark` completes with no warnings and without rebuilding
 Mathlib; the log has only the info lines of `Tests/Algebra/VectorSpaceDiamonds.lean`.
 
-## Phase 4: documentation and the report on replacing `Fin n`
+## Phase 4: documentation and the report on replacing `Fin n` [done]
 
 - Docstrings and a section in `NumLean/README.md` (short) on integer indices; `AGENTS.md` regenerated.
 - Carry in the findings of the Phase 3 record ("Findings carried into Phase 4"): the `Int` offset of `Idx`-indexed
@@ -784,6 +785,8 @@ Mathlib; the log has only the info lines of `Tests/Algebra/VectorSpaceDiamonds.l
   6. A recommendation: replace, replace partly (which layers), or keep both, with the phases a replacement plan
      would have.
 
+*(Phase 4, done: items 1 to 6 are answered in `ai/notes/int_index_findings.md`, with the Phase 3 findings carried into its section "Run-time findings from Phase 3".)*
+
 **Exit criterion:** the findings note answers 1–6 with numbers; the trial file builds; no existing public statement
 changed in the whole plan (the gate checks the diff of existing files against rule 1).
 
@@ -801,6 +804,29 @@ changed in the whole plan (the gate checks the diff of existing files against ru
   lemmas; (3) 28 simp lemmas restated, 43 declarations simpler, 157 boundary theorems of which 8 carry the cast; (4) 8648 sites,
   about 800 raw `Nat` reads, 0 uses of `UntypedIndex` in the six repositories; (5) the class `IndexIntOps`, 56 per-width declarations
   become 25; (6) recommendation: replace partly, flip `R^[n]` last, seven phases R1 to R7 with gate.
+
+**Result of the report** (`ai/notes/int_index_findings.md`, sections 1 to 6; the decisions below are the recommendation, not yet taken).
+- *Recommendation: replace partly.* `R^[n]` is `Tensor R (Fin n)` and `R^[Idx 0 n]` already works through the generic API; only the default meaning
+  of `R^[n]` would flip, and nothing measured requires it (43 declarations get simpler, 28 simp lemmas are restated, 173 declarations and 4 simp
+  lemmas change at the flip, 4.2 times slower `Idx` read path today). Phases of the replacement plan: **R1** `IndexIntOps`/`LawfulIndexIntOps`
+  in `Index/IndexInt.lean` (instances `Int32`, `Int64`, `Int`; `toUSize` replaces the `@[csimp]` bodies; one `IdxOf.rev` with an `@[inline]` body;
+  56 per-width declarations become 25); **R2** the run-time offset path of `Idx` on `USize` (IR test, style (5) of the benchmark within 1.10 of `Fin`);
+  **R3** the loop and sum API at `Idx` (`Fold.sum_entries_rcoInt_eq_sum_idx`, `Fold.finViewInt`, `Fold.fold_rcoInt_eq_sum_idx`, `Fold.fold_hom`,
+  a range loop handing out `Idx lo hi`, `Idx.sum_univ_succ`); **R4** the `Fin` bridge at `Idx` (numerals, a literal syntax replacing `![…]`, a simp set);
+  then the gate (R2 style (5) in rule 8, the trial re-run without its private helper, the count of 173 re-run on the master of that day);
+  **R5** the flip; **R6** the downstream migration, NumLeanSparse first; **R7** the NumLeanSparse merge (`IndexInteger` on `IndexIntOps`, beside R3 and R4
+  once R1 is done). R1 to R4 stand without the flip; if the gate fails the end state is "keep both".
+- *Trial.* `@[numlean_transfer]` does not exist; the bridge lemmas are generic in the index type, so no new transfer lemma is needed. Missing at `Idx`:
+  the sum lemma over `Std.Rco Int` (proved privately in the trial), `Fin.sum_univ_succ`-style lemmas, numerals and `![…]`.
+- *Downstream.* 8648 `Fin`-as-index sites over the six repositories, about 800 raw `Nat` reads, 0 uses of `UntypedIndex`, `Idx`, `Idx64`, `Idx32`
+  (rule 1 holds); five repositories pin NumLean `68922ed0` (with `STensor`), NumLeanSparse pins `edd7fb83`.
+- *Stored indices.* `IndexIntOps` is the proposal for the signed class shared by index arithmetic and NumLeanSparse's `IndexInteger` (option: signed
+  and unsigned in two steps, the second gated by an IR check of the signed stored arrays). Proposal only; no Lean file changed.
+- *Decisions only Tomáš can take* (findings 6.5): (1) flip `R^[n]` after R4, or stay at "keep both"; (2) whether `IndexIntOps` is a NumLean tier-1
+  class before the NumLeanSparse merge (recommended: yes); (3) whether the `USize` offset of R2 may add a law to `ArrayType` (recommended: only if
+  `Tensor`'s `size_data` does not already give it); (4) whether `Idx 0 n` gets `OfNat` (R4 reverses the Phase 1 decision); (5) reverse access as views
+  with a signed stride (recommended: no). R1 changes `IdxOf` and the per-width lemma names, an API change of Phase 2 declarations that rule 1 does not cover,
+  and R5 ends the rule "no existing statement changes": each needs its own approval in the replacement plan.
 
 **Open items of earlier gates (non-blocking, Phase 2 gate).**
 1. `idx_bounds` does not prove `x[i.addInt64 1]` on a tensor over `Idx 1 (n + 1)` (`(1 : Int64).toInt` stays an atom in the hypotheses
@@ -832,7 +858,10 @@ the tests, the benchmark and its C baseline and budget, the record `perf/kernels
 
 No existing theorem, definition or test was removed or weakened, apart from the exception. The public declarations that existed at `edd7fb8`
 and are in these files keep their names and statements: the instances of `UntypedIndex` and of `GetElem`/`SetElem` keep their names (the
-`Fin n` one is `instUntypedIndexFinNatLt`, a name it did not have; the others are unchanged).
+`Fin n` and product instances were anonymous at `edd7fb8` and carry the explicit names `instUntypedIndexFinNatLt` and
+`instUntypedIndexProdAndFstSnd` at HEAD (`NumLean/Index/UntypedIndex.lean`); the two old anonymous headers, put in a scratch file outside the
+repository with a stub class, generate exactly those names (`#check @instUntypedIndexFinNatLt`, `#check @instUntypedIndexProdAndFstSnd`), so no
+name changed, as the Phase 2 record says).
 
 **New files: forbidden tokens.** The files of `git diff --name-only --diff-filter=AM edd7fb8..HEAD` that are `.lean` or `.c` were searched with `grep -w`
 for the words that rule 9 and the program's check reject (the unproved-goal placeholders, the added assumptions, the native decision procedure and the
@@ -841,3 +870,8 @@ unbounded heartbeat option): **no match** (`Tests/Index/IdxTrial.lean` included)
 **Build.** `lake build NumLeanAll Tests` passes (4022 jobs, Mathlib not rebuilt). The log has `info:` lines (the instance-name output of
 `Tests/Algebra/VectorSpaceDiamonds.lean` and `Tests/Mathlib/AdjointSpace.lean`) and no `warning` line, so there is no new warning; I did not
 diff it against a baseline log.
+
+**Left open by the Phase 4 gate (non-blocking).** The docstring of `rev32` (`Index/IdxMachine.lean`) compares against `x[n.toInt64 - 1 - i]`, a
+64-bit spelling, where an `Int32` spelling (`n.toInt32 - 1 - i`) fits; to fix when R1 merges `rev64`/`rev32`. The gate read only the end of the
+build log, not every warning line. The scans of the findings note are lexical (the raw `Nat` read count of section 4 is an upper bound; the sample of
+section 1 was not repeated after the last rule change), and the note says so.
