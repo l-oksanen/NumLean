@@ -13,6 +13,7 @@ public import NumLean.Index.HTupleNotation
 public import NumLean.Index.Idx
 public import NumLean.Index.IdxLemmas
 public import NumLean.Index.IndexType
+public import NumLean.Index.Instances.Idx
 public import NumLean.Index.Instances.IndexType
 public import NumLean.Index.Instances.Prod
 public import NumLean.Index.Instances.TensorIndexType

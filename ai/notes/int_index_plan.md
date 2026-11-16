@@ -118,6 +118,19 @@ element-wise algebra, sums) without new instances per operation; nothing existin
   unrelated numerals and `(5 - 0 : Int).toNat` stops elaborating (a test keeps that `rfl`). `HSub Nat (Idx lo hi) Int`
   is not provided: `n - 1 - i` with `n : Nat` would compute `n - 1` in `Nat`; write `(n : Int) - 1 - i` or `i.rev`.
   No `+`/`-` between two `Idx`, and no modular operation.
+- **The length stays `(hi - lo).toNat`.** `IndexType (Idx lo hi) (hi - lo).toNat` is the only instance: no
+  dedicated `IndexType (Idx 0 ↑n) n`, no simp lemma on the length. Instance search accepts `5` for `(5 - 0).toNat`
+  and for `(4 - (-1)).toNat`, and `n` for `(↑n - 0).toNat`, so `HasFlatRepr (Float^[Idx 0 n]) (Buffer Float) n`
+  and `… (Float^[Idx 0 n, Idx 0 m]) … (n * m)` hold by `inferInstance`; a symbolic lower bound gives
+  `((n : Int) + 1 - -1).toNat * m` (stated in `Tests/Index/Idx.lean`), which `simp` normalises with Mathlib's
+  simp set. A dedicated `Idx 0 ↑n` instance would not be reducibly equal to the generic one
+  (`((n : Int) - 0).toNat = n` is not `with_reducible rfl`), so every `Idx` lemma would need a second copy
+  (rule 2). The entries of `Tensor.ofFn` and `x + y` at `Idx 0 ↑n`, at literal bounds and of a nested
+  `Tensor (ℝ^[Idx 0 n]) (Idx 0 m)` are reached by `simp` (the `flatLength` scenario does not occur).
+- Floats have no `getElem_add`/`getElem_smul` (no `LawfulRingOps Float64`), at `Fin n` as at `Idx`; the tests of
+  those laws are at `ℝ`, the operations at `Float` only elaborate.
+- Raw `x[k]`, `k : Int`: `UntypedIndex (Idx lo hi) Int (fun k => lo ≤ k ∧ k < hi)`; `x[-1]` is accepted on
+  `Float^[Idx (-1) n]` with `n` symbolic and rejected on `Float^[Idx 0 n]`.
 
 ## Phase 2: raw indices of several types
 

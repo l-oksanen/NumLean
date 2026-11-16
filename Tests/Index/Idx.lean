@@ -156,4 +156,105 @@ example : ∑ i : Idx 0 n, h i = ∑ k : Fin n, h k.toIdx := Idx.sum_eq_sum_fin 
 
 end sums
 
+/-! ### `Idx lo hi` as a tensor index type
+
+The length of `Float^[Idx lo hi]` is the single generic `(hi - lo).toNat`; instance search and `simp` reduce
+it for numeral bounds and for `Idx 0 ↑n`, so no dedicated instance and no simp lemma on the length exist. -/
+
+example : HasFlatRepr (Float^[Idx 0 5]) (Buffer Float) 5 := inferInstance
+example : HasFlatRepr (Float^[Idx (-1) 4]) (Buffer Float) 5 := inferInstance
+example (n : Nat) : HasFlatRepr (Float^[Idx 0 n]) (Buffer Float) n := inferInstance
+example (n m : Nat) : HasFlatRepr (Float^[Idx 0 n, Idx 0 m]) (Buffer Float) (n * m) := inferInstance
+example (n m : Nat) :
+    HasFlatRepr (Float^[Idx (-1) (n + 1), Idx 0 m]) (Buffer Float) (((n : Int) + 1 - -1).toNat * m) :=
+  inferInstance
+
+example (n : Nat) (x : Float^[Idx 0 n]) : Vector Float n := x.toVector
+
+/-! #### `simp` at `Idx` index types, for the generic length -/
+
+section SimpEntries
+variable (n m : Nat)
+
+example (f : Idx 0 n → Float) (i : Idx 0 n) : (Tensor.ofFn f)[i] = f i := by simp
+example (f : Idx 0 5 → Float) (i : Idx 0 5) : (Tensor.ofFn f)[i] = f i := by simp
+example (f : Idx (-1) 4 → ℝ) (i : Idx (-1) 4) : (Tensor.ofFn f)[i] = f i := by simp
+example (f : Idx 0 n → ℝ) (i : Idx 0 n) : (Tensor.ofFn f)[i] = f i := by simp
+
+example (x y : ℝ^[Idx 0 n]) (i : Idx 0 n) : (x + y)[i] = x[i] + y[i] := by simp
+example (x y : ℝ^[Idx 0 5]) (i : Idx 0 5) : (x + y)[i] = x[i] + y[i] := by simp
+example (x y : ℝ^[Idx (-1) 4]) (i : Idx (-1) 4) : (x + y)[i] = x[i] + y[i] := by simp
+/-- Floats have no exact element-wise law (no `LawfulRingOps`); the operations elaborate. -/
+example (x y : Float^[Idx 0 n]) : Float^[Idx 0 n] := x + y
+
+/-- Entries of a nested tensor (the `flatLength` scenario). -/
+example (f : Idx 0 m → ℝ^[Idx 0 n]) (i : Idx 0 m) :
+    (Tensor.ofFn f : Tensor (ℝ^[Idx 0 n]) (Idx 0 m))[i] = f i := by simp
+example (f : Idx 0 m → ℝ^[Idx 0 n]) (i : Idx 0 m) (j : Idx 0 n) :
+    (Tensor.ofFn f : Tensor (ℝ^[Idx 0 n]) (Idx 0 m))[i][j] = (f i)[j] := by simp
+example (f : Idx (-1) 4 → ℝ^[Idx 0 3]) (i : Idx (-1) 4) (j : Idx 0 3) :
+    (Tensor.ofFn f : Tensor (ℝ^[Idx 0 3]) (Idx (-1) 4))[i][j] = (f i)[j] := by simp
+
+end SimpEntries
+
+/-! #### The tensor API at `Idx` -/
+
+section TensorAPI
+variable (n : Nat) (lo hi : Int)
+
+example : ℝ^[Idx lo hi] = Tensor ℝ (Idx lo hi) := rfl
+example (m : Nat) : ℝ^[Idx (-1) (n + 1), Idx 0 m] = Tensor ℝ (Idx (-1) (n + 1) × Idx 0 m) := rfl
+
+/-- Construction, typed entries. -/
+example (f : Idx lo hi → ℝ) (i : Idx lo hi) : (⊞ i => f i)[i] = f i := by simp
+example (f : Idx 0 n → Float) (i : Idx 0 n) : (⊞ i => f i)[i] = f i := by simp
+
+/-- Element-wise algebra. -/
+example (x y : ℝ^[Idx lo hi]) (i : Idx lo hi) : (x + y)[i] = x[i] + y[i] := by simp
+example (a : ℝ) (x : ℝ^[Idx lo hi]) (i : Idx lo hi) : (a • x)[i] = a * x[i] := by simp
+example (a : Float) (x : Float^[Idx 0 n]) : Float^[Idx 0 n] := a • x
+
+/-- `set` and `setElem`. -/
+example (x : Float^[Idx lo hi]) (i : Idx lo hi) (v : Float) : Float^[Idx lo hi] := x.set i v
+example (x : Float^[Idx lo hi]) (i : Idx lo hi) (v : Float) : (setElem x i v (by trivial))[i] = v := by simp
+example (x : ℝ^[Idx lo hi]) (i : Idx lo hi) (v : ℝ) : (setElem x i v (by trivial))[i] = v := by simp
+
+/-- The sum of a tensor. -/
+example (x : ℝ^[Idx lo hi]) : x.sum = ∑ i : Idx lo hi, x[i] := Tensor.sum_eq_sum x
+
+/-- `IndexType.sum_fromFin` at `Idx lo hi`. -/
+example (f : Idx lo hi → ℝ) : ∑ k : Fin (hi - lo).toNat, f (fromFin k) = ∑ i : Idx lo hi, f i :=
+  IndexType.sum_fromFin f
+
+/-- `IndexType.toFin` is the `Fintype` instance's parent. -/
+example : (IndexType.toFintype : Fintype (Idx lo hi)) = (inferInstance : Fintype (Idx lo hi)) := by
+  with_reducible_and_instances rfl
+
+/-- The values of the conversions. -/
+example (k : Fin (hi - lo).toNat) : ((IndexType.fromFin k : Idx lo hi) : Int) = lo + k := by simp
+example (i : Idx lo hi) : ((IndexType.toFin i : Fin (hi - lo).toNat) : Nat) = (i.val - lo).toNat := by simp
+
+end TensorAPI
+
+/-! #### Raw `Int` indices -/
+
+section RawIndex
+variable (n : Nat) (k : Int) (x : Float^[Idx 0 n]) (y : Float^[Idx (-1) n])
+
+example (h0 : 0 ≤ k) (h1 : k < n) : Float := x[k]
+example (h0 : -1 ≤ k) (h1 : k < n) : Float := y[k]
+example (h0 : 0 ≤ k) (h1 : k < n) (v : Float) : Float^[Idx 0 n] := setElem x k v ⟨h0, h1⟩
+
+/-- `x[-1]` is accepted when the lower bound is `-1`, with `n` symbolic. -/
+example : Float := y[-1]
+
+/-- `x[-1]` is rejected when the lower bound is `0`. -/
+example : True := by
+  fail_if_success
+    have : Float := x[-1]
+  trivial
+
+end RawIndex
+
 end NumLean.Tests.Idx
+
