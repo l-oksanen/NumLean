@@ -2,7 +2,7 @@
 
 Purpose: the input for Tomáš's decision on `R^[n] := Tensor R (Idx 0 n)` (today `R^[n]` is `Tensor R (Fin n)`).
 The plan is `ai/notes/int_index_plan.md` (Phase 4 lists the six questions; the sections below answer them in order).
-The note reports measurements and gives a recommendation; it changes no code. Sections 2 to 6 and the run-time
+The note reports measurements and gives a recommendation; it changes no code. Sections 3 to 6 and the run-time
 findings are written in later steps.
 
 ## Summary
@@ -164,8 +164,9 @@ The counts of the table should therefore be read as correct to within about 5 % 
 
 **Question.** What do the statements and the proofs look like when `R^[n]` is `Tensor R (Idx 0 n)`, and which
 `Fin` API of Mathlib is missed? The trial is `Tests/Index/IdxTrial.lean` (builds with `lake build Tests.Index.IdxTrial`; no
-`NumLean/` file changed, no unproved goals or added axioms). Part 1, written here, is the matrix-vector product against
-Mathlib's `Matrix` and `EuclideanSpace`. Part 2 (one iterative algorithm of `Algorithms/`) is written in a later step.
+`NumLean/` file changed, no unproved goals or added axioms). Part 1 (2.1 to 2.5) is the matrix-vector product against
+Mathlib's `Matrix` and `EuclideanSpace`. Part 2 (2.6 to 2.9) is one iterative algorithm of `Algorithms/`, `sumExp` and
+`logSumExpNaive`, with its exact value. 2.10 is the conclusion of both parts.
 
 ### 2.1 The notation
 
@@ -252,7 +253,116 @@ The plan speaks of the `@[numlean_transfer]` set; the attribute does not exist i
 work is outside the set: a `Fin`-indexed Mathlib object is reached by reindexing along `Idx.equivFin`. A replacement of `R^[n]` would keep this set and would have to supply
 reindexing lemmas for the Mathlib results that are stated at `Fin` (`Fin.sum_univ_succ`, `Matrix.det_fin_two`, `![…]`), as many as are used.
 
-*Part 2 (an iterative algorithm of `Algorithms/` ported to `Idx`, and what its proofs miss from `Fin`) is written in a later step.*
+### 2.6 Part 2: `sumExp` and `logSumExpNaive` over `Idx 0 n`
+
+The port of `NumLean/Algorithms/LogSumExp.lean` (section `LogSumExp` of the trial file), with the same scalar binders
+`[ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]`, and the exact values at `[ToReal R] [LawfulROps R]`.
+
+**The loop.** The original is `Fin.foldl n (fun s i => s + ROps.exp x[i]) 0`. The port is
+
+```lean
+@[inline] def sumExp {n : ℕ} (x : R^ᶻ[n]) : R :=
+  Fold.fold (0...(n : Int) : Std.Rco Int) (init := (0 : R))
+    fun k (h : k ∈ (0...(n : Int) : Std.Rco Int)) s => s + ROps.exp x[(⟨k, h.1, h.2⟩ : Idx 0 n)]
+
+def logSumExpNaive {n : ℕ} (x : R^ᶻ[n]) : R := ROps.log (sumExp x)
+```
+
+I chose `Fold.fold` over `Std.Rco Int`, not form 2 of `Loop/IdxRange.lean` (`for_all (i : Idx 0 n) in 0...n`). The original
+is a pure fold, and `Fold.fold` is its like-for-like replacement. It is also the specification-level branch of form 2 itself.
+Form 2 elaborates to `if hfits then (loop over IdxOf.rcoInt64 0 n with i : Idx64) else (loop over 0...n with i : Idx)`, a
+monadic `for_all` with a mutable accumulator. A proof about it would need the `LawfulForAllIn'` instance of the `Id` loop,
+and in the machine branch the entries of `rcoInt64 0 n` mapped by `Int64.toInt` identified with `Finset.Ico 0 n`. NumLean
+has neither lemma for `Int64` ranges; `IdxOf.mem_rcoInt64` is only the membership, not the enumeration. So form 2 would
+cost two proofs of the 2.8 lemma, one per branch, plus a lemma that the two branches agree. Its run-time advantage (an
+`Int64` counter rather than an `Int` counter) is the Phase 3 benchmark question, not this trial's.
+
+Two writing costs of the loop, both small. (1) The membership binder has to be typed,
+`(h : k ∈ (0...(n : Int) : Std.Rco Int))`. With a bare `h` the elaborator has not yet chosen the `Membership` instance
+(it is an `outParam` of `FoldEntries`) when it reads `h.1`, and fails with "invalid projection". (2) The index is built
+by hand, `⟨k, h.1, h.2⟩`. That is the price of a loop over `Int` handing out an `Int`, not an `Idx`. A `Fold` instance
+on a range of `Idx lo hi` (a `Std.Rco (Idx lo hi)` or a `Fold (Finset.univ : Finset (Idx lo hi))`) would hand out the
+index directly; none exists.
+
+### 2.7 The statements and the proofs side by side
+
+| | `Fin` (`Tensor.sumExp`, `Algorithms/LogSumExp.lean`) | `Idx 0 n` (the trial) |
+|---|---|---|
+| loop | `Fin.foldl n (fun s i => s + ROps.exp x[i]) 0` (2 lines) | `Fold.fold (0...(n : Int) : Std.Rco Int) (init := 0) fun k (h : …) s => s + ROps.exp x[⟨k, h.1, h.2⟩]` (3 lines) |
+| exact value of the sum | `toReal (Tensor.sumExp x) = ∑ i : Fin n, Real.exp (toRealVec x i)` | `toReal (sumExp x) = ∑ i : Idx 0 n, Real.exp (toRealVec x i)` |
+| proof | 11 lines (the `example` in the trial file, which is `toReal_foldl_add` of the original inlined): the loop for an arbitrary function and start value by induction on the length, `Fin.foldl_succ`, `toReal_add`, `Fin.sum_univ_succ`, `ring`; then the summands | 11 lines: map the loop through `toReal` (`LawfulFold.fold_eq_foldl` twice, `List.foldl_hom`, the summand by `toReal_add`, `exp_eq_ofReal`, `toReal_ofReal`), then `Fold.fold_eq_sum`, then the index set by the private lemma below |
+| helper | none (the original's `toReal_foldl_add`, 7 lines, is counted in the row above) | `sum_entries_rco_eq_sum_idx`, 13 lines (statement 4, proof 9 by `Finset.sum_bij'`): the `Finset` of the entries of `lo...hi` is `Idx lo hi` |
+| exact value of `logSumExpNaive` | (not stated in the original for the unshifted function) | `toReal (logSumExpNaive x) = Real.logSumExp (toRealVec x)`, 2 lines: `log_eq_ofReal`, `toReal_ofReal`, `toReal_sumExp`, `Real.logSumExp` |
+| total for the sum's exact value | 11 lines | 11 + 13 = 24 lines; 11 once the helper is library API |
+
+**The statements are the same text with `Fin n` replaced by `Idx 0 n`.** `toRealVec`, `toRealVec_apply`, `Real.logSumExp` and the `LawfulROps` lemmas
+are generic in the index type, so nothing in the exact-value statements is specific to `Idx`. The statement of
+`toReal_logSumExpNaive` is the one `logSumExp_eq` has at `Fin`. The proofs differ in structure. The `Fin` proof is an
+induction on `n`. The `Idx` proof has no induction: it maps the loop to `ℝ` and uses `Fold.fold_eq_sum`, the loop
+library's lemma that a lawful fold of additions is `init + ∑` over the entries.
+
+**The run.** `#guard (sumExp xIdx).toBits == (Tensor.sumExp xFin).toBits` and the same for `logSumExpNaive`, at `Float64`, on
+`xᵢ = 0.1 i - 0.37` for `i < 5`, built once over `Fin 5` and once over `Idx 0 5`. Both loops add from `0` in the order
+`0, 1, …, n - 1`, so the results are equal bit for bit. Nothing in the run depended on the index type.
+
+### 2.8 Which `Fin` API was missed, and what replaced it
+
+| `Fin` API in the original | at `Idx 0 n` |
+|---|---|
+| `Fin.foldl` | `Fold.fold` over `0...(n : Int)`, with the index built from the counter and its membership proof. There is no `Idx.foldl`. |
+| induction on `n` with `Fin.foldl_succ` | Not available. `Idx` has no `succ`/`castSucc` maps and no fold with a `foldl_succ` law, and `Std.Rco Int` has no lemma that splits `0...(n + 1)` into `0` and `1...(n + 1)` (`rcoNativeEntries_nat_map_val` exists only for `Nat`). Replaced by the non-inductive route `LawfulFold.fold_eq_foldl` + `List.foldl_hom` + `Fold.fold_eq_sum`. |
+| `Fin.sum_univ_succ` | Not needed on that route. An `Idx.sum_univ_succ` (`∑ i : Idx 0 (n + 1), f i = f ⟨0, …⟩ + ∑ i : Idx 0 n, f ⟨i + 1, …⟩`) is still missing; an inductive proof would need it. |
+| `∑ i : Fin n` as the index set of the loop | `(NumLean.entries (0...n : Std.Rco Int)).toFinset`, a `Finset` of the subtype `{k : Int // k ∈ 0...n}`. Moving it to `∑ i : Idx 0 n` is the private lemma `sum_entries_rco_eq_sum_idx` (`Finset.sum_bij'`, membership from `LawfulFold.mem_entries`). `Idx.equivIco` and `Idx.sum_eq_sum_Ico` did not help: they are about `Finset.Ico`, not about the entries of a `Std.Rco`. |
+
+The route is not specific to `Idx`. The `Fin` proof could also avoid the induction: `Fin.foldl_eq_foldl_finRange`,
+`List.foldl_hom`, then `List.foldl_add_eq_add_sum`. The shorter `Idx` proof comes from the loop library being written
+for every lawful fold (`Fold.fold_eq_sum`), not from the integer index. What `Idx` adds is the missing identification of
+the loop's index set with the index type.
+
+Two frictions in the proof, beyond the missing lemma:
+
+* `Fold.fold_eq_sum` is stated under `open Classical`, so its `Finset` carries the decidable equality
+  `Classical.propDecidable`. The lemma about the entries, stated with the computable `DecidableEq Int`, then does not
+  close the goal by `exact` or `rw` (the instances differ). It took `convert`, or an instance argument
+  `[DecidableEq {k // k ∈ lo...hi}]` in the helper.
+* `LawfulFold.mem_entries` has a universe parameter that is not fixed by its argument: `LawfulFold.mem_entries.{0, 0, 0}`,
+  as in `Loop/HTupleRangeLemmas.lean`.
+
+### 2.9 Missing lemmas (part 2), by intended name
+
+| intended name | home | statement |
+|---|---|---|
+| `Fold.sum_entries_rcoInt_eq_sum_idx` | `Loop/RangeLemmas.lean` (or a new `Loop/IdxRangeLemmas.lean`) | `∑ k ∈ (entries (lo...hi : Std.Rco Int)).toFinset, f ⟨k.1, k.2.1, k.2.2⟩ = ∑ i : Idx lo hi, f i`, for any `DecidableEq` instance. The trial's private `sum_entries_rco_eq_sum_idx`. |
+| `Fold.finViewInt` | `Loop/RangeLemmas.lean` | a `FinRangeView` of `(lo...hi : Std.Rco Int)` of size `(hi - lo).toNat`, the counterpart of `finViewNat`. With it, `FinRangeView.fold_eq_fin_sum` and `sum_entries_eq_fin_sum` give the `Fin` form of every `Int` loop for free. |
+| `Fold.fold_rcoInt_eq_sum_idx` | the same | `Fold.fold (lo...hi : Std.Rco Int) init (fun k h a => a + f ⟨k, h.1, h.2⟩) = init + ∑ i : Idx lo hi, f i`, the composition of `fold_eq_sum` and the first row. This is the lemma the port wanted; with it and `Fold.fold_hom` (next row) the exact value would be a few `rw`s. |
+| `Fold.fold_hom` | `Loop/FoldLemmas.lean` | `g (Fold.fold xs init f) = Fold.fold xs (g init) f'` when `g (f a h s) = f' a h (g s)`: `List.foldl_hom` lifted through `LawfulFold`. This one is not specific to `Idx`; the trial wrote it as two `fold_eq_foldl` rewrites. |
+| `Idx.sum_univ_succ` | `Index/IdxLemmas.lean` | `∑ i : Idx 0 (n + 1), f i = f ⟨0, …⟩ + ∑ i : Idx 0 n, f ⟨i + 1, …⟩` (and `Idx.sum_univ_castSucc`), for proofs that induct. Not needed by this trial. |
+| an `Idx` range loop | `Loop/` | a `Fold` (and `for_all`) instance that hands out `i : Idx lo hi` directly, with lawfulness, so that the body does not build `⟨k, h.1, h.2⟩`. |
+
+### 2.10 Conclusion of the trial
+
+* **Simpler.** The statements: every statement of both parts is the `Fin` statement with `Idx 0 n` in place of `Fin n`,
+  because the bridge lemmas (`getElem_matVecMul`, `matrixEquiv_mulVec`, `toRealVec_apply`, `Real.logSumExp` over any
+  `Fintype`) are generic in the index type. The run: the kernels and the loop order do not change, and the `Float64`
+  results are equal bit for bit. Proofs that go through `Fold.fold_eq_sum` need no induction on `n`.
+* **Harder.** Everything that leaves the index type: numerals (`Idx` has no `OfNat`; indices are written as `Int` and moved
+  by `getElem_int_eq_getElem_idx`), literals (`![…]`), unrolling small sums (`Fin.sum_univ_two` gives way to `Finset.Ico`
+  and `decide`, or to `Idx.sum_eq_sum_fin` first), every Mathlib result stated at `Fin` (reindexing along
+  `Idx.equivFin`), and, in part 2, the loop's index set (`entries (0...n)` against `Idx 0 n`, which had to be proved),
+  with the hand-built `⟨k, h.1, h.2⟩` in every loop body. The `Fin` induction (`Fin.foldl_succ`, `Fin.sum_univ_succ`)
+  has no `Idx` counterpart.
+* **What a library-wide port needs first.**
+  1. The loop API at `Idx`: `Fold.finViewInt`, `Fold.fold_rcoInt_eq_sum_idx`, and a range loop that hands out
+     `Idx lo hi` (2.9). Every `Fin.foldl` specification of a kernel (`mapSum_eq_foldl_fin`, the `Fin.foldl` order of
+     `LawfulTensorKernelOps`, section 1) would be restated on it.
+  2. The `Fin` bridge at `Idx`: `Idx.sum_univ_succ`/`castSucc`, numerals (`OfNat (Idx 0 n) k` for `k < n`), and a
+     literal syntax replacing `![…]` (or a documented reindexing idiom), so that small concrete examples stay short.
+  3. A simp set that moves between `Idx 0 n` and `Fin n` (`Idx.sum_eq_sum_fin`, `Fin.toIdx`, `Idx.equivFin`), applied by
+     `simp`, so that Mathlib's `Fin` results stay one rewrite away. Today the literal-bound case needs `erw` (2.4).
+
+  Statements generic in the index type port for free. So the cost of the port is in the (R) declarations of section 1,
+  the kernel order specifications and the shape machinery, and in the `Fin`-specific proof steps above. Section 3
+  counts them.
 
 ## 3. Simp normal form
 
