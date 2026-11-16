@@ -1,0 +1,14 @@
+# kernel max_ratio reason
+# Budget of `idxStencilBenchmark --lines` (Benchmarks/IdxStencilBenchmark.lean) against Benchmarks/CBaseline/idx_stencil.c, median over rounds of lean/c.
+# One max_ratio per kernel holds for all its sizes. Every entry is 1.5 times the largest ratio of the kernel over its sizes in the calibration run:
+# GATE_TRIES=0 scripts/c_baseline.sh --rounds 2 with `--lines 5`, load 4.9, cpu 11 busy (ungated), the worst size being the cache-resident one
+# (1D n = 1024, 2D m = 32), where the C loop is vectorised and takes 0.3 to 0.5 ns per point. These are calibrations, not the rule-8 limits of
+# ai/notes/int_index_plan.md: an idle-machine run decides which entries are tightened, and the causes of the ratios are in the phase record.
+stencil1d_best 18.9 calibration (ungated: load 4.9, 2 rounds): worst ratio 12.59 at n=1024, 1.5x
+stencil1d_int64 20.6 calibration (ungated: load 4.9, 2 rounds): worst ratio 13.70 at n=1024, 1.5x
+stencil1d_idx64 19.8 calibration (ungated: load 4.9, 2 rounds): worst ratio 13.16 at n=1024, 1.5x
+stencil1d_idx 82.4 calibration (ungated: load 4.9, 2 rounds): worst ratio 54.89 at n=1024, 1.5x
+stencil2d_best 86.5 calibration (ungated: load 4.9, 2 rounds): worst ratio 57.66 at m=32, 1.5x
+stencil2d_int64 59.9 calibration (ungated: load 4.9, 2 rounds): worst ratio 39.95 at m=32, 1.5x
+stencil2d_idx64 65.1 calibration (ungated: load 4.9, 2 rounds): worst ratio 43.40 at m=32, 1.5x
+stencil2d_idx 124.6 calibration (ungated: load 4.9, 2 rounds): worst ratio 83.07 at m=32, 1.5x
