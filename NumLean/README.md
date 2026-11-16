@@ -56,6 +56,38 @@ theorem exact {R : Type} [ROps R] [ToReal R] [LawfulROps R] ...          -- exac
 theorem bound {R : Type} [ROps R] [ToReal R] [LawfulRoundingROps R] ...  -- floats and ℝ
 ```
 
+# Integer indices
+
+`Fin n` is the default index type (`R^[n]`). `Idx lo hi` is an `Int` with `lo ≤ i < hi`, so a tensor can be indexed
+by a range that does not start at `0` (`R^[Idx lo hi]`, `R^[Idx (-1) (n + 1), Idx 0 m]`). `Idx.equivFin` is the
+bijection with `Fin`, and `Idx.sum_eq_sum_fin` and `Idx.sum_eq_sum_Ico` move sums over `Idx` to `Fin` and to `Finset.Ico`.
+
+`Idx64 lo hi` and `Idx32 lo hi` are the notations for `IdxOf Int64 lo hi` and `IdxOf Int32 lo hi`. They are indices
+*into* tensors, not index types (there is no `IndexType`), and they are unboxed (`u64`, `u32`).
+
+`x[·]` accepts raw indices through `UntypedIndex`:
+* on `Fin n`: `Nat`, `Int`, `Int64`, `Int32`, `USize`;
+* on `Idx lo hi`: `Int`, `Nat`, `Int64`, `Int32`;
+* an `Idx` or `IdxOf` of other bounds, through its value.
+
+The bounds are proved by `get_elem_tactic` through `idx_bounds`. Overflow is a hypothesis of the signature
+(`n < 2^63`), never part of the type. The simp normal form is raw `Nat` on `Fin` tensors and raw `Int` on `Idx`
+tensors; a tensor's own typed index stays typed.
+
+There are two loops over integer ranges (`Loop/IdxRange.lean`). Form 1, `for_all (i : Idx64 lo hi) in a...b`, has a
+static proof `hfits` that the range fits the width. Form 2, `for_all (i : Idx lo hi) in a...b`, does one run-time check.
+
+Run-time advice:
+* write reverse access as `x[n.toInt64 - 1 - i]` or `x[i.rev]`, not `x[i.rev64]`: each `rev64` call computes
+  `lo + hi - 1` in `Int` and is about 2.6× slower;
+* a read of an `Idx`-indexed tensor computes its offset in `Int`;
+* element access by integer index is for code that is index arithmetic by nature (stencils, assembly); whole-array
+  work stays in the kernels.
+
+Files to read: `Index/Idx.lean`, `Index/IdxMachine.lean`, `Index/Instances/Idx.lean`,
+`Index/Instances/UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Loop/IdxRange.lean`, and the tests
+`Tests/Index/Idx.lean`, `Tests/Index/RawIndex.lean`, `Tests/Loop/IdxForAll.lean`, `Tests/IR/IdxIR.lean`.
+
 # Layout
 
 NumLean is organised by topic. A folder `NumLean/<Topic>/` holds everything the library offers on that
@@ -98,8 +130,9 @@ the lines per topic.
   `Float64`, `Float32`, `Complex64`, `Complex32`, `ℝ`, `ℂ`, the integers, `DoubleDouble`, `AdaptiveFloat`.
 * `Rounding/`: all rounding material, the laws of floating-point evaluation and the error bounds, so that
   the rest of the library reads as exact arithmetic. The IEEE layer is in `Rounding/Internal/IEEE/`.
-* `Index/`: index types, hierarchical tuples (`HTuple`), shapes, layouts, ranges and orders.
-* `Loop/`: the `Fold` class, range folds and the `for_all` loop notation.
+* `Index/`: index types, hierarchical tuples (`HTuple`), shapes, layouts, ranges and orders, and the integer
+  indices `Idx`, `Idx64`, `Idx32`.
+* `Loop/`: the `Fold` class, range folds, the `for_all` loop notation and loops over integer index ranges.
 * `Storage/`: packed arrays of scalars: `ByteRepr`, `HasFlatRepr`, `Buffer`, `SetElem`, `CopyInto`.
 * `Interface/`: the contract between `Tensor` and an implementation of storage and compute: `ArrayType`,
   `TensorType`, `TensorAlgebra`, `TensorKernel`, `TensorScatter`. `Spec/` has the `Vector` reference

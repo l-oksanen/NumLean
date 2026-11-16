@@ -260,7 +260,7 @@ end RawIndex
 
 The bounds below are found by `get_elem_tactic`, whose first rule is `idx_bounds`; no body has a proof
 term. `x[i]` with `i : Idx 0 n` on a tensor indexed by `Idx (-1) (n + 1)` goes through
-`Idx.instGetElemOfInt`, i.e. through `x[i.val]`. -/
+`Idx.instUntypedIndexIdx`, i.e. through `x[i.val]`. -/
 
 section Stencil
 

@@ -166,7 +166,8 @@ def subInt64 {lo hi : Int} (i : Idx64 lo hi) (k : Int64)
   ⟨i.val - k, by omega, by omega⟩
 
 /-- The reverse of an index, `lo + hi - 1 - i`; the analogue of `Idx.rev`. `lo + hi - 1` itself may not fit
-the width: the result does, because it is in `[lo, hi)`. -/
+the width: the result does, because it is in `[lo, hi)`. Each call computes `lo + hi - 1` in `Int` and the compiler
+does not inline it (about 2.6× the read `x[n.toInt64 - 1 - i]`), so in loops write `x[n.toInt64 - 1 - i]`. -/
 def rev64 {lo hi : Int} (i : Idx64 lo hi) (h : -2^63 ≤ lo ∧ hi ≤ 2^63 := by get_elem_tactic) : Idx64 lo hi :=
   have hi' := i.mem
   have e : (Int64.ofInt (lo + hi - 1) - i.val).toInt = lo + hi - 1 - i.val.toInt :=
@@ -208,7 +209,8 @@ def subInt32 {lo hi : Int} (i : Idx32 lo hi) (k : Int32)
   ⟨i.val - k, by omega, by omega⟩
 
 /-- The reverse of an index, `lo + hi - 1 - i`; the analogue of `Idx.rev`. `lo + hi - 1` itself may not fit
-the width: the result does, because it is in `[lo, hi)`. -/
+the width: the result does, because it is in `[lo, hi)`. Each call computes `lo + hi - 1` in `Int` and the compiler
+does not inline it (about 2.6× the read `x[n.toInt64 - 1 - i]`), so in loops write `x[n.toInt64 - 1 - i]`. -/
 def rev32 {lo hi : Int} (i : Idx32 lo hi) (h : -2^31 ≤ lo ∧ hi ≤ 2^31 := by get_elem_tactic) : Idx32 lo hi :=
   have hi' := i.mem
   have e : (Int32.ofInt (lo + hi - 1) - i.val).toInt = lo + hi - 1 - i.val.toInt :=

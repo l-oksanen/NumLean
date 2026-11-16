@@ -38,7 +38,10 @@ the equivalences `equivFun` and `flatEquiv`), the routine lemmas and instances i
 proofs below need; they stay here.
 
 Instances (here): `GetElem` and `SetElem` of a `Tensor` at its own index type `I` and, at low
-priority, at an untyped index (`UntypedIndex`). Instances elsewhere:
+priority, at an untyped index (`UntypedIndex`): on `Fin n` the raw types `Nat`, `Int`, `Int64`, `Int32`, `USize`;
+on `Idx lo hi` `Int`, `Nat`, `Int64`, `Int32`; and an `Idx` or `IdxOf` of other bounds. The normal-form simp
+lemmas (`getElem_int_eq_getElem_nat`, `getElem_nat_eq_getElem_int`, `Idx.getElem_eq_getElem_val`,
+`IdxOf.getElem_eq_getElem_val`) are in `Tensor/BasicLemmas.lean`. Instances elsewhere:
 * `Tensor/BasicLemmas.lean`: `LawfulSetElem (Tensor X I) I`, `Inhabited (Tensor X I)` (the tensor
   of `default`) and `ToString (Tensor X I)`;
 * `Tensor/HasFlatRepr.lean`: `HasDefaultFlatRepr` and `HasFlatRepr` of `Tensor X I`, so that a

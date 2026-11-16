@@ -24,7 +24,8 @@ public import NumLean.Loop.RangeLemmas
 
 Entry point of the loop library: the class `Fold` and its range instances (`NumLean/Loop/Fold.lean`,
 `Range.lean`, `HTupleRange.lean`) and the `for_all` / `for_all_fast` loop notation
-(`NumLean/Loop/ForAll.lean`). The lemmas are in `FoldLemmas.lean`, `RangeLemmas.lean`, `RangeIso.lean`
+(`NumLean/Loop/ForAll.lean`), and the loops over integer index ranges, in two forms: `for_all (i : Idx64 lo hi)`
+with a static fits proof, and `for_all (i : Idx lo hi)` with one run-time check (`IdxRange.lean`). The lemmas are in `FoldLemmas.lean`, `RangeLemmas.lean`, `RangeIso.lean`
 and `HTupleRangeLemmas.lean`; the instances for products and `HTuple` ranges are in `Internal/`.
 -/
 

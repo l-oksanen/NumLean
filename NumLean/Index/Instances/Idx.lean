@@ -29,7 +29,9 @@ instance in `NumLean/Index/IdxLemmas.lean`.
 namespace NumLean
 
 /-- `Idx lo hi` is in bijection with `Fin (hi - lo).toNat` by `i ↦ i - lo`, written out so that
-compiled code does not go through an `Equiv`. -/
+compiled code does not go through an `Equiv`. The offset `(i.val - lo).toNat` and the length `(hi - lo).toNat` are
+computed in `Int` at run time: a read of `Float64^[Idx 0 m, Idx 0 n]` at `Idx64` does 2 `Int64.toInt` and 3 `Int.toNat`
+(pinned by section (c) of `Tests/IR/IdxIR.lean`). Removing this needs a run-time offset path for `Idx`. -/
 @[inline]
 instance Idx.instIndexType {lo hi : Int} : IndexType (Idx lo hi) (hi - lo).toNat where
   toFin i := ⟨(i.val - lo).toNat, by have := i.lo_le; have := i.lt_hi; omega⟩
