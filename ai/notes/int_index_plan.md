@@ -610,6 +610,135 @@ point, `--lines 5`, ungated): `reverse1d_fin` 3.4 / 3.2 / 3.5 / 2.4, `reverse1d_
 times `x[n.toInt64 - 1 - i]` and 1.9 times `x[i.rev]` per point; the guards of the three agree with each other and with the C side.
 The budget lines are ungated calibrations (`idx_stencil.budget`).
 
+**s7: the measurement, and what Phase 3 contains.**
+
+*What exists, by name.*
+- `RcoNativeStep Int64` and `RcoNativeStep Int32` (`Loop/Internal/RcoNative.lean`, `instRcoNativeStepInt64/Int32`, with
+  `int64_toInt_add_one_of_lt`/`int32_toInt_add_one_of_lt`); `LawfulRcoNativeStep`, `LawfulFold` and `LawfulForAllIn'` of
+  `Std.Rco Int64`/`Int32` come from `instLawfulRcoNativeStep`.
+- `IdxOf.rcoInt64`/`rcoInt32` (the range `Int64.ofInt lo...Int64.ofInt (max lo hi)`) and `IdxOf.mem_rcoInt64`/`mem_rcoInt32`
+  (`Loop/IdxRange.lean`).
+- The two loop forms, both `for_all` and `for_all_fast`. Form 1: `for_all (i : Idx64 lo hi) in a...b` (and `Idx32`), a machine
+  loop, the fits proof `hfits : -2^63 ≤ a ∧ b < 2^63` found by `omega` at compile time (an error naming the missing
+  hypothesis otherwise) and visible in the body. Form 2: `for_all (i : Idx lo hi) in a...b`, one run-time
+  `if hfits : -2^63 ≤ a ∧ b < 2^63 then` machine loop `else` `Int` loop, the body written once and elaborated in both.
+- The run-time bodies `instUntypedIndexFinInt64Impl`/`instUntypedIndexFinInt32Impl` with `@[csimp]`
+  `instUntypedIndexFinInt64_eq_impl`/`…Int32…` (`Index/Instances/UntypedIndex.lean`): `Int64`/`Int32` reads of `Fin` tensors
+  without an `Int` call.
+- `Tests/Loop/ForAllNotation.lean` (sections `Int64`, `Int32`), `Tests/Loop/IdxForAll.lean` (the two forms, the stencils,
+  the `fail_if_success` cases), and `Tests/IR/IdxIR.lean`, whose sections pin: (a) `Idx64`/`Idx32` are `u64`/`u32`, no
+  `obj`; (b) reads and writes of `Float64^[m, n]` at `Idx64`, raw `Int64`, `Idx32` compile to the `Fin` read's one `Nat.mul`
+  and one `Nat.add` and one `ureadFloat`/`uwriteFloat`, no `Int` call; (c) a read of `Float64^[Idx 0 m, Idx 0 n]` at `Idx64`
+  has no boxing or closure but pins the `Int` offset path (2 `Int64.toInt`, 3 `Int.toNat`); (d) the form-1 loop: `u64`
+  counter, nothing of the hot-path preset, no `Int` operation, the bound conversion outside the loop; (e) the form-2
+  family: a machine copy with the same properties and a separate `Int` copy; (f) `Reverse`: the three reverse reads;
+  (g) slice then read allocates.
+- `Benchmarks/IdxStencilBenchmark.lean` (`lean_exe idxStencilBenchmark`), `Benchmarks/CBaseline/idx_stencil.c` and
+  `idx_stencil.budget`; the record of the run is `perf/kernels/idx_stencil.jsonl`.
+
+*The measurement.* `scripts/c_baseline.sh --bench idx_stencil --rounds 8 --lean 'env LD_LIBRARY_PATH=.lake/build/lib
+.lake/build/bin/idxStencilBenchmark --lines' --c-src Benchmarks/CBaseline/idx_stencil.c --budget
+Benchmarks/CBaseline/idx_stencil.budget`, cpu 11. **All 8 rounds passed the gate (gated: true)**: both threads of the core
+at most 3 percent busy over 3 s at every round, 1-minute load 1.0 to 3.3 at the gates (4.4 at most during the run);
+exit 0, every kernel within its budget; the guards (checksums of the outputs) of the four styles and of C are equal. The
+line of the record has `dirty: true`: the working tree of this step was not yet committed. ns per output point, median over
+the 8 rounds; (1) is `fin` (the candidates `nat` and `flat` are in the module docstring), (2) raw `Int64` from the `Int64`
+loop, (3) `Idx64` form 1, (4) `Idx` over `Int`; the rule-8 columns are (2)/(1) and (3)/(1) against 1.10.
+
+1D three-point stencil `y[i] = (x[i] - 2 * x[i + 1]) + x[i + 2]`:
+
+| n | (1) | (2) | (3) | (4) | C | (2)/(1) | (3)/(1) | (1)/C | (2)/C | (3)/C | (4)/C |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1024 | 1.77 | 1.81 | 1.79 | 7.46 | 0.105 | 1.020 | 1.007 | 16.9 | 17.2 | 17.0 | 71.1 |
+| 16384 | 1.68 | 1.70 | 1.70 | 7.46 | 0.166 | 1.012 | 1.011 | 10.1 | 10.2 | 10.2 | 44.8 |
+| 262144 | 1.63 | 1.67 | 1.66 | 7.27 | 0.322 | 1.021 | 1.016 | 5.1 | 5.2 | 5.2 | 22.6 |
+| 16777216 | 1.65 | 1.70 | 1.69 | 7.05 | 0.659 | 1.033 | 1.026 | 2.5 | 2.6 | 2.6 | 10.7 |
+
+2D five-point stencil on `A : Float^[m + 2, m + 2]` into `B : Float^[m, m]`:
+
+| m | (1) | (2) | (3) | (4) | C | (2)/(1) | (3)/(1) | (1)/C | (2)/C | (3)/C | (4)/C |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 32 | 11.40 | 12.05 | 12.42 | 23.63 | 0.233 | 1.057 | 1.090 | 48.9 | 51.7 | 53.3 | 101.3 |
+| 128 | 10.66 | 11.42 | 11.51 | 22.74 | 0.273 | 1.072 | 1.080 | 39.0 | 41.8 | 42.1 | 83.2 |
+| 512 | 10.72 | 11.39 | 11.52 | 22.86 | 0.344 | 1.062 | 1.075 | 31.2 | 33.1 | 33.5 | 66.5 |
+| 2048 | 10.73 | 11.39 | 11.56 | 22.86 | 0.733 | 1.062 | 1.078 | 14.6 | 15.5 | 15.8 | 31.2 |
+
+Reverse copy `y[i] = x[n - 1 - i]` (s6; (1) is `x[i.rev]`, (2) `x[n.toInt64 - 1 - i]`, (3) `x[i.rev64]`):
+
+| n | (1) | (2) | (3) | C | (2)/(1) | (3)/(1) | (1)/C | (2)/C | (3)/C |
+|---|---|---|---|---|---|---|---|---|---|
+| 1024 | 1.94 | 1.38 | 3.63 | 0.140 | 0.711 | 1.876 | 13.9 | 9.9 | 26.0 |
+| 16384 | 1.83 | 1.30 | 3.52 | 0.189 | 0.711 | 1.931 | 9.7 | 6.9 | 18.6 |
+| 262144 | 1.90 | 1.32 | 3.63 | 0.331 | 0.692 | 1.906 | 5.8 | 4.0 | 11.0 |
+| 16777216 | 1.77 | 1.26 | 3.44 | 0.680 | 0.711 | 1.948 | 2.6 | 1.8 | 5.1 |
+
+**Rule 8 is met in every cell of the two stencils**: (2)/(1) is at most 1.072 and (3)/(1) at most 1.090 (2D, m = 32); the
+1D loops are within 1.033. There is no miss to explain for the stencils. The reverse copy is not a stencil of rule 8; its
+miss of `Idx64` (`rev64`, 1.9 times `Int64`) is the s6 finding. Style (4), `Idx` over `Int`, is 4 times (1D) and 2 times (2D)
+the others: the `Int` loop copy (`Int.add`, `Int.toNat` per step, section (e)) and the `Int` offset path of section (c);
+it is the specification-level form and is not in rule 8.
+
+*One fix made while measuring.* The first 8-round run (not kept) showed (2)/(1) and (3)/(1) at 0.69 to 0.73 in 2D, i.e.
+the raw loops faster than "today's fastest". The cause was in the benchmark, not in the library: the 2D candidates of
+style 1 read through a local `fun rd`, which the compiler lifts to a lambda (`…D2_fin_spec__0___redArg___lam__0`) and the loop
+calls out of line five times per point. The reads are `@[inline]` functions (`D2.rdFin`, `D2.rdFlat`) now, the loops have no
+lambda, the candidates were re-timed (module docstring) and the run above is the second one. So the table compares
+the new indices with the best of the three NumLean spellings, not with a handicapped one.
+
+*Ratios to C* (reported, not a rule-8 limit): 1D 2.5 to 17 for (1) to (3), falling with the size; 2D 15 to 53. Cause, from
+the C the Lean compiler generates for the loops (`.lake/build/ir/Benchmarks/IdxStencilBenchmark.c`); it is the same in all three
+styles, which is why they agree:
+- C is vectorised (0.1 to 0.7 ns per point in cache) and the Lean loops are scalar; at `n = 2^24`, where memory
+  bandwidth limits both, the ratio is 2.5. The 1D loop of (2)/(3) body, per iteration: `lean_int64_dec_lt`, two
+  `lean_uint64_once` (the constants `1` and `2` of `i + 1`, `i + 2` are `Int64.ofNat` closed terms, an initialisation
+  flag test each time), four `lean_uint64_to_nat` + `lean_unbox` (the index to a `usize` offset, section (b)), three
+  `memcpy` reads, and `lean_sarray_ensure_exclusive` before the one write. No allocation, no `Int`, no boxing:
+  ```
+  v_146 = lean_int64_add(v_i, v_145);                       v_147 = lean_uint64_to_nat(v_i);
+  v_148 = lean_unbox(v_147); lean_dec(v_147); v_150 = lean_usize_shift_left(v_148, 3);
+  v_151 = ({ double v_; __builtin_memcpy(&v_, lean_sarray_cptr(v_x) + v_150, 8); v_; });  ... (x3)
+  v_y = ({ ... b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; });
+  ```
+- In 2D every read is the row-major offset of `Tensor.get` in `Nat`: the loop of (2) has 4 `lean_nat_mul`, 7 `lean_nat_add`
+  and 6 `lean_uint64_to_nat` per output point (the stride `n + 2` is recomputed in the loop body, the product
+  at each read), and `Fin` (1) has the same, which is the s2 finding that the machine reads equal the `Fin` read:
+  ```
+  v_1013 = lean_nat_add(v_n, 2);            v_1016 = lean_nat_mul(v_1013, v_1014);
+  v_1017 = lean_nat_add(v_1015, v_1016);    v_1018 = lean_unbox(v_1017);   -- one read: stride * i + j
+  ```
+None of this is local to the code of this phase: the loops carry nothing the compiler can hoist (the s3 test pins that no
+`Int` operation or conversion is inside them), and the offsets are those of the existing `Tensor.get`. What would
+close the gap is outside Phase 3: an offset computed on `USize` for products of `Fin`/machine indices (no `Nat`
+arithmetic per read) and `Int64` literals as `u64` constants instead of `once` cells. Recorded, not done.
+
+*Findings carried into Phase 4.* (i) The `Idx`-tensor `Int` offset (s2, section (c) of the IR test): `A[i, j]` on
+`Float^[Idx 0 m, Idx 0 n]` computes the size `(hi - lo).toNat` and the offset `(v - lo).toNat` in `Int` at each read, 2
+`Int64.toInt` and 3 `Int.toNat`; a tensor over `Fin` read at `Idx64` has none. Removing it needs a run-time offset
+path for `Idx` (design change). (ii) Reverse access (s6): `x[:-1:]&[i]` is not expressible (no step in the slice syntax, no
+negative stride in `FinHTupleMap`, no `GetElem` on views), the nearest slice-then-read allocates a `Layout` and a `View` per
+access (340 to 384 ns) or copies the slice (1456 ns at n = 1024), against 1 to 3 ns for `x[n.toInt64 - 1 - i]`/`x[i.rev]`;
+`x[i.rev64]` does `Int.add`, `Int.sub`, `Int64.ofInt` per read (1.9 times the `Int64` spelling). (iii) The two loop
+forms put the size hypothesis in the body as `hfits`; a read past the range (`x[i + 2]` on `Float^[n + 2]`) still needs
+its own hypothesis (s4).
+
+*Trusted code.* The grep of AGENTS.md ("Trusted run-time code": `unsafe`, `implemented_by`, `lcProof`, `@[extern`) over
+`NumLean/` gives 406 lines at the phase base `d1c596a` and 406 now: unchanged. (`check_trusted` does not exist in this
+repository.) The `@[csimp]` theorems of s2 are proved and are not in that list; the loops, the macros and the benchmark
+add no `unsafe`.
+
+*Rule 1 (additive).* `git diff d1c596a..HEAD` on files that existed at the base: `AGENTS.md` (+1 line, the new module),
+`NumLean/Index/Instances/UntypedIndex.lean` (+66, the two run-time bodies, two `@[csimp]` theorems, two lemmas, the module
+docstring section), `NumLean/Loop.lean` (+1 import), `NumLean/Loop/ForAll.lean` (+4 -1: a docstring sentence and pointer),
+`NumLean/Loop/Internal/RcoNative.lean` (+68 -2: the two instances and two lemmas; the two `-` lines are docstrings that now
+also name `Int64` and `Int32`), `NumLean/Loop/Range.lean` (+1 -1, a docstring), `Tests.lean` (+2 imports),
+`Tests/Loop/ForAllNotation.lean` (+178, new sections only), `lakefile.lean` (+5, the `lean_exe`), and this note. New files:
+`NumLean/Loop/IdxRange.lean`, `Tests/Loop/IdxForAll.lean`, `Tests/IR/IdxIR.lean`, `Benchmarks/IdxStencilBenchmark.lean`,
+`Benchmarks/CBaseline/idx_stencil.{c,budget}`, `perf/kernels/idx_stencil.jsonl`. No existing declaration, theorem or test
+was changed or removed.
+
+*Builds.* `lake build NumLeanAll Tests idxStencilBenchmark` completes with no warnings and without rebuilding
+Mathlib; the log has only the info lines of `Tests/Algebra/VectorSpaceDiamonds.lean`.
+
 ## Phase 4: documentation and the report on replacing `Fin n`
 
 - Docstrings and a section in `NumLean/README.md` (short) on integer indices; `AGENTS.md` regenerated.

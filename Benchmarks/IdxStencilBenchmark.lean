@@ -31,23 +31,25 @@ Candidates for style 1 (`fin`, `nat`, `flat`):
 * `flat`: the `Nat` loop with the flat `USize` access `Tensor.uget`/`Tensor.uset` at `off.toUSize`
   (`NumLean/Tensor/Internal/Flat.lean`), the row-major offset computed in `Nat`.
 
-**Style 1 is `fin`.** Timings of the candidates, ns per output point, `idxStencilBenchmark 5` on a machine with load
-about 6 (ungated, pinned to core 11; the ties are within the noise of such a run):
+**Style 1 is `fin`.** Timings of the candidates, ns per output point, `idxStencilBenchmark 7` pinned to core 11 with
+load about 2.7 (ungated; the ties are within the noise of such a run):
 
 | kernel | size | `fin` | `nat` | `flat` |
 |---|---|---|---|---|
-| 1D | 2^10 | 4.32 | 4.32 | 5.03 |
-| 1D | 2^14 | 4.68 | 4.68 | 5.47 |
-| 1D | 2^18 | 4.67 | 4.67 | 5.91 |
-| 1D | 2^24 | 4.93 | 5.03 | 5.78 |
-| 2D | 32 | 40.39 | 40.46 | 41.02 |
-| 2D | 128 | 37.16 | 36.93 | 38.57 |
-| 2D | 512 | 34.79 | 34.82 | 35.94 |
-| 2D | 2048 | 26.01 | 25.81 | 25.51 |
+| 1D | 2^10 | 2.69 | 2.69 | 3.13 |
+| 1D | 2^14 | 2.64 | 2.72 | 3.22 |
+| 1D | 2^18 | 2.76 | 2.76 | 3.22 |
+| 1D | 2^24 | 2.43 | 2.43 | 2.84 |
+| 2D | 32 | 17.07 | 16.99 | 17.80 |
+| 2D | 128 | 15.05 | 15.06 | 16.60 |
+| 2D | 512 | 19.47 | 19.51 | 20.71 |
+| 2D | 2048 | 18.34 | 18.35 | 19.07 |
 
-`fin` and `nat` compile to the same loop (the `Fin` is erased) and tie; `flat` is slower in 1D (the `Nat` to
-`USize` conversions and the proofs-free `uget` do not pay) and equal in 2D. `fin` is the one written in the
-usual `for_all (i : Fin n)` form, so it is style 1.
+`fin` and `nat` compile to the same loop (the `Fin` is erased) and tie; `flat` is 4 to 17 percent slower (the `Nat` to
+`USize` conversion of the offset does not pay). `fin` is the one written in the usual `for_all (i : Fin n)` form, so it
+is style 1. (An earlier version of the 2D candidates read through a local `fun`, which the compiler lifts to a lambda
+called out of line five times per point; they were 40 to 45 percent slower than the raw `Int64` loop, which made
+style 1 look worse than it is. The reads are `@[inline]` functions now.)
 
 The output of every version is threaded through the repetitions (the state of the timing loop), so every
 write is in place. Inputs are built outside the timed region. The time is the minimum over the trials of
@@ -171,16 +173,29 @@ def idx64 (n : Nat) (hn : n < 2 ^ 63) (x : Float^[n]) (y : Float^[n]) : Float^[n
 
 end Rev
 
-/-! ### 2D kernels -/
+/-! ### 2D kernels
+
+The reads of the candidates of style 1 are `@[inline]` functions: a local `fun` for them is compiled to a lambda
+that the loop calls out of line, five times per output point, which would charge style 1 for a call that styles
+2 to 4 do not have. -/
 
 namespace D2
+
+/-- A read of `A` at `Fin` indices given by a `Nat` and its bound. -/
+@[inline] def rdFin (m n : Nat) (A : Float^[m + 2, n + 2]) (a b : Nat) (ha : a < m + 2) (hb : b < n + 2) :
+    Float :=
+  A[((⟨a, ha⟩ : Fin (m + 2)), (⟨b, hb⟩ : Fin (n + 2)))]
+
+/-- A flat read of `A` at the row-major offset `a * (n + 2) + b`, by a `USize` index. -/
+@[inline] def rdFlat (m n : Nat) (hA : (m + 2) * (n + 2) < USize.size) (A : Float^[m + 2, n + 2])
+    (a b : Nat) (ha : a < m + 2) (hb : b < n + 2) : Float :=
+  A.uget (a * (n + 2) + b).toUSize (by simpa using toUSize_toNat_lt (off_lt ha hb) hA)
 
 def fin (m n : Nat) (A : Float^[m + 2, n + 2]) (B : Float^[m, n]) : Float^[m, n] := Id.run do
   let mut B := B
   for_all_fast (i : Fin m) in 0...m do
     for_all_fast (j : Fin n) in 0...n do
-      let rd := fun (a b : Nat) (ha : a < m + 2) (hb : b < n + 2) =>
-        A[((⟨a, ha⟩ : Fin (m + 2)), (⟨b, hb⟩ : Fin (n + 2)))]
+      let rd := rdFin m n A
       B := setElem B (i, j)
         (rd i.val (j.val + 1) (by omega) (by omega) + rd (i.val + 2) (j.val + 1) (by omega) (by omega)
           + rd (i.val + 1) j.val (by omega) (by omega) + rd (i.val + 1) (j.val + 2) (by omega) (by omega)
@@ -193,8 +208,7 @@ def nat (m n : Nat) (A : Float^[m + 2, n + 2]) (B : Float^[m, n]) : Float^[m, n]
     for_all_fast hj : j in 0...n do
       have hi' : i < m := hi.2
       have hj' : j < n := hj.2
-      let rd := fun (a b : Nat) (ha : a < m + 2) (hb : b < n + 2) =>
-        A[((⟨a, ha⟩ : Fin (m + 2)), (⟨b, hb⟩ : Fin (n + 2)))]
+      let rd := rdFin m n A
       B := setElem B ((⟨i, hi'⟩ : Fin m), (⟨j, hj'⟩ : Fin n))
         (rd i (j + 1) (by omega) (by omega) + rd (i + 2) (j + 1) (by omega) (by omega)
           + rd (i + 1) j (by omega) (by omega) + rd (i + 1) (j + 2) (by omega) (by omega)
@@ -208,8 +222,7 @@ def flat (m n : Nat) (hA : (m + 2) * (n + 2) < USize.size) (A : Float^[m + 2, n 
     for_all_fast hj : j in 0...n do
       have hi' : i < m := hi.2
       have hj' : j < n := hj.2
-      let rd := fun (a b : Nat) (ha : a < m + 2) (hb : b < n + 2) =>
-        A.uget (a * (n + 2) + b).toUSize (by simpa using toUSize_toNat_lt (off_lt ha hb) hA)
+      let rd := rdFlat m n hA A
       B := B.uset (i * n + j).toUSize
         (rd i (j + 1) (by omega) (by omega) + rd (i + 2) (j + 1) (by omega) (by omega)
           + rd (i + 1) j (by omega) (by omega) + rd (i + 1) (j + 2) (by omega) (by omega)
