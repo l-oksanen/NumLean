@@ -256,5 +256,79 @@ example : True := by
 
 end RawIndex
 
+/-! ### Bounds of `Idx` arithmetic by `idx_bounds`, and indexing by an `Idx` of other bounds
+
+The bounds below are found by `get_elem_tactic`, whose first rule is `idx_bounds`; no body has a proof
+term. `x[i]` with `i : Idx 0 n` on a tensor indexed by `Idx (-1) (n + 1)` goes through
+`Idx.instGetElemOfInt`, i.e. through `x[i.val]`. -/
+
+section Stencil
+
+/-- The three-point stencil on `ℝ`. -/
+def stencil (n : Nat) (x : ℝ^[Idx (-1) (n + 1)]) : ℝ^[Idx 0 n] :=
+  ⊞ i => x[i - 1] - 2 * x[i] + x[i + 1]
+
+/-- The three-point stencil on `Float`. -/
+def stencilFloat (n : Nat) (x : Float^[Idx (-1) (n + 1)]) : Float^[Idx 0 n] :=
+  ⊞ i => x[i - 1] - 2 * x[i] + x[i + 1]
+
+/-- A stencil along the first axis of a matrix: a raw first component, a typed second one. -/
+def stencilRows (n m : Nat) (x : Float^[Idx (-1) (n + 1), Idx 0 m]) : Float^[Idx 0 n, Idx 0 m] :=
+  ⊞ i j => x[i - 1, j] + x[i + 1, j]
+
+/-- The reverse, as raw `Int` arithmetic and as `Idx.rev`. -/
+def reverseRaw (n : Int) (x : Float^[Idx 0 n]) : Float^[Idx 0 n] := ⊞ i => x[n - 1 - i]
+def reverseRev (n : Int) (x : Float^[Idx 0 n]) : Float^[Idx 0 n] := ⊞ i => x[i.rev]
+
+/-- `Idx.ofInt (i + 1)` from a hypothesis on `i + 1`, with no proof. -/
+example (n : Nat) (i : Idx 0 n) (h : (i : Int) + 1 < n) : Idx 0 n := Idx.ofInt (i + 1)
+
+/-- A write at `i : Idx 0 n` into a tensor indexed by `Idx (-1) (n + 1)`. -/
+example (n : Nat) (x : Float^[Idx (-1) (n + 1)]) (i : Idx 0 n) (v : Float) : Float^[Idx (-1) (n + 1)] :=
+  setElem x i v
+
+/-- An entry at an `Idx` of other bounds is the entry at its value. -/
+example (n : Nat) (x : ℝ^[Idx (-1) (n + 1)]) (i : Idx 0 n) : x[i] = x[(i : Int)] := by simp
+
+/-- A product with a typed component of other bounds does not elaborate (Phase 1): the raw type of the
+product's `UntypedIndex` is an out-parameter. The raw first component does. -/
+example (n m : Nat) (x : Float^[Idx (-1) (n + 1), Idx 0 m]) (i : Idx 0 n) (j : Idx 0 m) : Float := by
+  fail_if_success exact x[i, j]
+  exact x[(i : Int), j]
+
+end Stencil
+
+/-! #### `Idx.getElem_eq_getElem_val` does not capture the direct instance
+
+At a tensor's own index type `Idx lo hi`, `x[i]` is the direct instance of `Tensor`: the simp lemma of the
+generic instance does not rewrite it, and the entry lemmas of `Tensor` still fire. -/
+
+section DirectInstance
+variable (lo hi : Int) (i : Idx lo hi)
+
+example (x y : ℝ^[Idx lo hi]) : (x + y)[i] = x[i] + y[i] := by simp
+example (f : Idx lo hi → ℝ) : (Tensor.ofFn f)[i] = f i := by simp
+example (x : ℝ^[Idx lo hi]) (c : ℝ) (h : x[i] = c) : x[i] = c := by
+  fail_if_success simp only [Idx.getElem_eq_getElem_val]
+  exact h
+example (x : ℝ^[Idx lo hi]) (v : ℝ) : (setElem x i v)[i] = v := by simp
+
+end DirectInstance
+
+/-! #### `idx_bounds` fails at once without `Idx`, and runs before `tbounds`
+
+The goal below is closed by `omega`; `idx_bounds` fails before calling it. On an `Idx` goal `tbounds`
+fails after its `ring_nf at *; nlinarith` fallback (about 770 in the unit of `maxHeartbeats`);
+`get_elem_tactic` proves it within 400, so `idx_bounds` is tried first. -/
+
+/-- error: idx_bounds: neither the goal nor the context mentions `Idx` -/
+#guard_msgs in
+example (k n : Nat) (h : k < n) : k < n := by idx_bounds
+
+set_option maxHeartbeats 400 in
+example (n : Nat) (i : Idx 0 n) :
+    -1 ≤ (HSub.hSub i (1 : Nat) : Int) ∧ (HSub.hSub i (1 : Nat) : Int) < (n : Int) + 1 := by
+  get_elem_tactic
+
 end NumLean.Tests.Idx
 

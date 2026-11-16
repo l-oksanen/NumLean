@@ -3,6 +3,7 @@ module
 public import NumLean.Tactic.ApplyRuleSets
 public import NumLean.Tactic.GetTensorElem
 public import NumLean.Tactic.GetTensorElemInit
+public import NumLean.Tactic.IdxBounds
 public import NumLean.Tactic.TBounds
 
 /-!
@@ -12,6 +13,8 @@ public import NumLean.Tactic.TBounds
   are declared with attributes and applied by a rule procedure.
 * `GetTensorElem.lean`, `GetTensorElemInit.lean`: `get_tensor_elem_tactic`, the proof of the bound of
   an index in a tensor.
+* `IdxBounds.lean`: `idx_bounds`, the index bounds of `Idx` arithmetic (`x[i - 1]` for `i : Idx 0 n` on
+  `R^[Idx (-1) (n + 1)]`), by `omega`.
 * `TBounds.lean`: `tbounds`, the index bounds of flat tensor access.
 -/
 

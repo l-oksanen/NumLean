@@ -131,6 +131,29 @@ element-wise algebra, sums) without new instances per operation; nothing existin
   those laws are at `ℝ`, the operations at `Float` only elaborate.
 - Raw `x[k]`, `k : Int`: `UntypedIndex (Idx lo hi) Int (fun k => lo ≤ k ∧ k < hi)`; `x[-1]` is accepted on
   `Float^[Idx (-1) n]` with `n` symbolic and rejected on `Float^[Idx 0 n]`.
+- **Bounds by `idx_bounds`** (`NumLean/Tactic/IdxBounds.lean`), the most recent `get_elem_tactic_extensible`
+  rule (it imports `TBounds` and `GetTensorElem`, so it is tried before them). It fails at once when neither the
+  target nor a local of type `Idx _ _` mentions `Idx` (the check is a scan for constants of the `Idx` namespace,
+  before any `simp`/`omega`); otherwise `try simp only` with the arithmetic lemmas (which also reduces the tuple
+  projections of product domains), the bounds `lo_le`/`lt_hi` of every `Idx` local and every `Idx.val e` of the
+  target, and `omega`. Order matters: on `-1 ≤ i - 1 ∧ i - 1 < n + 1` `tbounds` fails only after its
+  `ring_nf at *; nlinarith` fallback (about 770 in the unit of `maxHeartbeats`), while `idx_bounds` takes about
+  120; a test pins `get_elem_tactic` on that goal under `maxHeartbeats 400`. No body of the stencil, reverse, `Idx.ofInt` or
+  `setElem` tests has a proof term.
+- **Indexing by an `Idx` of other bounds** is generic, through `Int`: `Idx.instGetElemOfInt` and
+  `Idx.instSetElemOfInt` (low priority, `Index/Instances/Idx.lean`) give `GetElem coll (Idx lo hi)` from
+  `GetElem coll Int` (domain `dom xs i.val`), like core's `Fin n` from `Nat`; simp lemmas
+  `Idx.getElem_eq_getElem_val`, `Idx.setElem_eq_setElem_val`. A tensor's own index type keeps `Tensor`'s direct
+  instance (tested: the simp lemma does not rewrite it, and `getElem_ofFn`, `getElem_add`, `getElem_set_eq` still
+  fire). `x[i]` for `i : Idx 0 n` on `R^[Idx (-1) (n + 1)]` reads `x[i.val]`. Phase 2 may replace this generic
+  instance by an `UntypedIndex (Idx lo hi) (Idx lo' hi')` once the raw type is an input.
+- **Limitation: products with a typed component of other bounds.** `x[i, j]` with `i : Idx 0 n`, `j : Idx 0 m`
+  into `R^[Idx (-1) (n + 1), Idx 0 m]` does not elaborate: the index `Idx 0 n × Idx 0 m` goes through the product
+  `UntypedIndex`, whose raw type is an out-parameter (`Int × Int` is found, not `Idx 0 n × Idx 0 m`), and the generic
+  instance above is only for a single `Idx`. Raw components elaborate: `x[i - 1, j]`, `x[(i : Int), j]`. Tested with
+  `fail_if_success`; Phase 2 (raw type as an input) is where it can be fixed.
+- `getElem` after `setElem` at a raw `Int` index (`(setElem x (↑i) v)[↑i]`) has no simp lemma on `Tensor`; that
+  is part of Phase 2's simp lemmas between raw forms.
 
 ## Phase 2: raw indices of several types
 
