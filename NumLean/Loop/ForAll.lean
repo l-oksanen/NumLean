@@ -75,7 +75,10 @@ with unboxed components.
 
 The binder may be `(i : Fin n)`: `for_all (i : Fin n) in 0...n do body` is the loop over the `Nat`
 range `0...n` (the range must be a `Nat` range with upper bound `n`), whose body starts with
-`let i : Fin n := ⟨j, h.2⟩`; the name `h` of the membership proof is `h :` if given. -/
+`let i : Fin n := ⟨j, h.2⟩`; the name `h` of the membership proof is `h :` if given.
+
+The binder may also be `(i : Idx64 lo hi)` or `(i : Idx32 lo hi)` over `a...b`: a loop with a machine counter
+whose fits proof `hfits` is found by `omega` and kept in the body (`NumLean/Loop/IdxRange.lean`). -/
 syntax (name := doForAll)
   forAllKeyword optional(atomic(ident " : ")) term " in " termBeforeDo " do " doSeq : doElem
 

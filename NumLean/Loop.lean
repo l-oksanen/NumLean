@@ -5,6 +5,7 @@ public import NumLean.Loop.FoldLemmas
 public import NumLean.Loop.ForAll
 public import NumLean.Loop.HTupleRange
 public import NumLean.Loop.HTupleRangeLemmas
+public import NumLean.Loop.IdxRange
 public import NumLean.Loop.Internal.Commute
 public import NumLean.Loop.Internal.Embedding
 public import NumLean.Loop.Internal.Filter

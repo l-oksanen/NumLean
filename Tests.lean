@@ -74,6 +74,7 @@ public import Tests.Tensor.FloatTensor
 public import Tests.Loop.FoldEmbedding
 public import Tests.Loop.FoldFin
 public import Tests.Loop.ForAllNotation
+public import Tests.Loop.IdxForAll
 public import Tests.Tensor.Gather
 public import Tests.Index.HTupleCoercions
 public import Tests.Tactic.HTupleGetElemTactic

@@ -491,6 +491,28 @@ the machine integer, not through `IndexType.toFin` on `Int`): a design change, n
 Trusted code: `grep -rn 'unsafe\|implemented_by\|lcProof\|@\[extern' NumLean` gives 406 lines before and after;
 nothing new.
 
+**s3: form 1, `for_all (i : Idx64 lo hi) in lo...hi` (`Loop/IdxRange.lean`).** Spelling:
+`for_all [h :] (i : Idx64 lo hi) in a...b do body`, also `for_all_fast` and `Idx32`; the type's bounds and the
+range's are written separately and must agree up to definitional unfolding (`⟨j, _⟩ : Idx64 lo hi` must
+typecheck). A `macro_rules` for the kind `doForAll`, declared after `expandDoForAll` and so tried first,
+expands it to the loop over `IdxOf.rcoInt64 a b : Std.Rco Int64` (`Int64.ofInt a...Int64.ofInt (max a b)`), with
+the body `have hfits : -2^63 ≤ (a : Int) ∧ (b : Int) < 2^63 := by first | omega | fail "…"`,
+`let i : Idx64 lo hi := ⟨j, IdxOf.mem_rcoInt64 hfits h⟩`, then the user's body (`2^31` and `rcoInt32` for
+`Idx32`). The fits Prop is `-2^63 ≤ a ∧ b < 2^63`, not `lo ≤ hi`: the upper bound of the range is clamped to
+`max a b`, so `hi ≤ lo` gives an empty range even when `a` itself does not fit (only the two bounds that can
+wrap are constrained). `hfits` is visible in the body (unhygienic name); the membership proof is `h` if named.
+`omega` covers literal extents and hypotheses in scope (`hn : n < 2^63`); otherwise the loop is rejected with
+a message naming the missing hypothesis. No run-time check, no fallback. Tests: `Tests/Loop/IdxForAll.lean`
+(sums with both keywords, signed and empty ranges, two mutable variables, `Idx32`; the 1D stencil from
+`Float^[Idx (-1) (n + 1)]`, forward on `Float^[n + 2]`, reverse, literal extent, 2D five-point with nested loops,
+all with proof-free bodies; `hfits` used in a body; rejection without the size hypothesis; bit-for-bit
+agreement with the same loops over `Fin`). IR (`Tests/IR/IdxIR.lean`, `forwardLoopIdx64`): the specialised
+`foldRcoNativeLoop` has a `u64` counter (`Int64.add`, `Int64.decLt`), passes `assertHotPath` with nothing
+allowed and has no `Int` operation; outside the loop, per call, `Int64.ofInt` ×2, `Int.decLe` ×1 (the clamp)
+and `Int.ofNat` of the bounds. With `for_all_fast`, mutable variables of a state of several variables that are
+initialised by numerals need a type annotation (`let mut count : Nat := 0`), as in the existing `for_all_fast`
+tests over `UInt64` (the `MProd` instance search runs before the numeral defaults).
+
 ## Phase 4: documentation and the report on replacing `Fin n`
 
 - Docstrings and a section in `NumLean/README.md` (short) on integer indices; `AGENTS.md` regenerated.

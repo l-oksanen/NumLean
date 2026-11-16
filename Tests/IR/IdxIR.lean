@@ -133,4 +133,53 @@ run_meta do
       (← countIn ``readIdx64OnIdx "Int.toNat") == 3 do
     throwError "readIdx64OnIdx: the Int offset path changed; update the module docstring"
 
+/-! ### (d) The loop `for_all (i : Idx64 0 n) in 0...n` (`NumLean/Loop/IdxRange.lean`)
+
+The forward stencil on `Float64^[n + 2]`. The loop function is the copy of `foldRcoNativeLoop` specialised
+for it (`foldRcoNativeLoop._at_.….spec_…`): its counter is a `u64`, stepped by `Int64.add`, and it has no `Int`
+operation, no allocation, no float boxing and no `Nat` arithmetic (a read is `UInt64.toNat` of the index and
+one `ureadFloat`). The bounds are converted once, before the loop: `Int.ofNat` of `0` (an initialisation
+constant) and of `n`, the clamp `max 0 n` (`Int.decLe`), and `Int64.ofInt` of each bound. -/
+
+set_option backward.do.legacy false in
+/-- The forward stencil, summed over the interior, as a form-1 loop. -/
+@[noinline] def forwardLoopIdx64 (n : Nat) (hn : n + 2 < 2^63) (x : @& Float64^[n + 2]) : Float64 :=
+  Id.run do
+    let mut s : Float64 := 0
+    for_all (i : Idx64 0 n) in 0...n do
+      s := s + (x[i] - 2 * x[i + 1] + x[i + 2])
+    return s
+
+/-- The `Int` operations, all outside the loop: the conversion of the bounds to `Int64`. -/
+def intNeedles : List String :=
+  ["Int.ofNat", "Int.decLe", "Int.decLt", "Int.toNat", "Int.sub", "Int.add", "Int64.toInt", "Int64.ofInt"]
+
+run_meta do
+  let decl := ``forwardLoopIdx64
+  -- The loop functions of the family: the specialised `foldRcoNativeLoop` (and its `_redArg`).
+  let loops := (← irDeclsOfFamily decl (boxed := false) (closed := false)).filter fun d =>
+    containsStr d.name.toString "foldRcoNativeLoop"
+  if loops.isEmpty then throwError "{decl}: no specialised foldRcoNativeLoop in the family"
+  for d in loops do
+    -- The whole preset, with nothing allowed, and no `Int` operation.
+    assertHotPath d.name (family := false)
+    assertIRLacks d.name intNeedles
+  -- The counter is a `u64`, stepped by `Int64.add`, and tested by `Int64.decLt`.
+  let mut loopIR := ""
+  for d in loops do loopIR := loopIR ++ (← irOf d.name)
+  for s in [": u64 := Int64.add", "Int64.decLt", "NumLean.Bytes.ureadFloat"] do
+    unless containsStr loopIR s do throwError "{decl}: the loop lacks `{s}`:\n{loopIR}"
+  -- Outside the loop: the conversion of the bounds, once per call (counts over the whole family,
+  -- `_closed_` initialisation constants included): `Int64.ofInt` of each bound, the clamp `Int.decLe`, and
+  -- `Int.ofNat n` (the constant `(0 : Int)` is shared with `readIdx64OnIdx`, so it may not be counted here).
+  assertHotPath decl
+  let ofInt ← countIn decl "Int64.ofInt"
+  let decLe ← countIn decl "Int.decLe"
+  let ofNat ← countIn decl "Int.ofNat"
+  unless ofInt == 2 && decLe == 1 && (ofNat == 1 || ofNat == 2) do
+    throwError "{decl}: expected two Int64.ofInt, one Int.decLe and one or two Int.ofNat (the bounds), \
+      got {ofInt}, {decLe}, {ofNat}:\n{← irOfFamily decl (boxed := false)}"
+  for s in ["Int.toNat", "Int.sub", "Int.add", "Int64.toInt"] do
+    if (← countIn decl s) != 0 then throwError "{decl}: unexpected `{s}`"
+
 end NumLean.Tests.IdxIR

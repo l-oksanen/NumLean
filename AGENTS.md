@@ -83,6 +83,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Loop/Fold.lean`: Folds over a collection
   - `Loop/ForAll.lean`: `for_all` and `for_all_fast`
   - `Loop/HTupleRange.lean`: Loops over `HTuple` ranges
+  - `Loop/IdxRange.lean`: Loops over integer index ranges
   - `Loop/Range.lean`: Ranges of a fold: native steps and finite views
   - `Loop/Internal/`: tier 3, 9 files
 - `Mathlib/`: Mathlib: results that Mathlib does not have
