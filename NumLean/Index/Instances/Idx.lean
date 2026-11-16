@@ -9,7 +9,8 @@ public import NumLean.Index.UntypedIndex
 
 `Idx lo hi` is an index type of length `(hi - lo).toNat` (`IndexType`, `TensorIndexType`, `RowMajor`),
 so `R^[Idx lo hi]` and `R^[Idx (-1) (n + 1), Idx 0 m]` are tensors, and an untyped index
-(`UntypedIndex`) over `Int` with the domain `lo ≤ k ∧ k < hi`, so `x[k]` works for `k : Int`.
+(`UntypedIndex`) with raw type `Int` and the domain `lo ≤ k ∧ k < hi` (`ofRaw k h = ⟨k, h.1, h.2⟩`), so `x[k]`
+works for `k : Int`.
 An `Idx lo hi` indexes any collection indexed by `Int` through its value (`Idx.instGetElemOfInt`,
 `Idx.instSetElemOfInt`), so `x[i]` works for `i : Idx 0 n` on `R^[Idx (-1) (n + 1)]`; the bounds are found by
 `idx_bounds` (`NumLean/Tactic/IdxBounds.lean`).
@@ -68,15 +69,11 @@ instance Idx.instRowMajor {lo hi : Int} :
     simp [TensorIndexTypeOfRank.tensorEquiv, FinHTuple.equivFin, IndexType.equivFin,
       HTuple.rowMajorIndex]
 
-/-- A raw `Int` index `k` with `lo ≤ k < hi`. -/
+/-- A raw `Int` index `k` with `lo ≤ k < hi` names the `Idx lo hi` with that value. -/
 instance Idx.instUntypedIndex {lo hi : Int} :
     UntypedIndex (Idx lo hi) Int (fun k => lo ≤ k ∧ k < hi) where
-  equiv := {
-    toFun i := ⟨i.val, i.lo_le, i.lt_hi⟩
-    invFun k := ⟨k.1, k.2.1, k.2.2⟩
-    left_inv := by intro; rfl
-    right_inv := by intro; rfl
-  }
+  ofRaw k h := ⟨k, h.1, h.2⟩
+  ofRaw_injective _ _ h := congrArg Idx.val h
 
 /-! ### Indexing by an `Idx` of other bounds
 

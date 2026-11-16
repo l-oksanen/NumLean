@@ -221,6 +221,44 @@ Today `UntypedIndex (idx) (idx' : outParam) (dom : outParam)` gives each index t
 benchmarks build unchanged (no edit outside the `UntypedIndex` instances and their direct uses); stencil bodies
 with `Int64`/`Idx64` arithmetic need no manual overflow proofs for `± 1` and `n - 1 - i`.
 
+### Phase 2 record
+
+Owner decisions of 2026-11-16:
+
+1. **`UntypedIndex` is changed in place (option A).** `class UntypedIndex (idx : Type u) (idx' : Type v)
+   (dom : outParam (idx' → Prop))` with `ofRaw : (i : idx') → dom i → idx` and `ofRaw_injective`; `equiv` and
+   `dom_equiv` are gone. One class, one pair of `Tensor` `GetElem`/`SetElem` instances, one product instance
+   (componentwise `ofRaw`, no `Equiv`, no closures). This is an exception to rule 1 (beyond changing parameter
+   modes) for this class only. Raw `Nat` reads stay `rfl`-equal to `Fin` reads (`Tests/Index/RawIndex.lean`).
+2. **Overflow.** Nothing in the logic bounds a tensor size. Reads like `x[i + 1]` and `x[n - 1 - i]` with
+   machine-integer indices (`Int64`, `Idx64 0 n`) take a hypothesis such as `n < 2^63` in the signatures of the
+   tests and stencils; the bodies stay proof-free (the bound tactic uses the hypothesis). Phase 3 loops supply it
+   from their range-fits proof. The bound is **not** part of the `Idx64` type.
+
+s1 (the class). Instances: `UntypedIndex.instRefl` (low priority, `ofRaw i _ := i`), `instUntypedIndexFinNatLt`
+(`Fin n`, raw `Nat`, `ofRaw i h := ⟨i, h⟩`), `instUntypedIndexProdAndFstSnd`, `Idx.instUntypedIndex` (raw `Int`);
+the names are unchanged. The two low-priority instances of `Tensor` call `UntypedIndex.ofRaw (idx := I) i h`
+(the `idx` must be given: the expected type of `.intro` is otherwise unknown). `Tensor/BasicLemmas.lean` and
+every existing test and benchmark are unchanged. `SmallTensor` is unaffected: its `GetElem`/`SetElem` instances
+are direct (it does not use `UntypedIndex`). The module no longer imports `Mathlib.Logic.Equiv`.
+
+Elaboration (`Tests/Index/RawIndex.lean`, no bound proofs in the bodies): `x[0]` on `Float^[n]` is the `Fin`/`Nat`
+instance with domain `0 < n`; `x[k]'h` and `setElem x k v h` are `rfl` to the `Fin n` read and write; `x[1 + 1]`
+and `x[2 * k]` (numerals whose type is a metavariable when `GetElem` is elaborated, defaulting to `Nat`);
+`x[i, 0, j]` with `i j : Fin _`; `x[-1]` and `x[k]` (`k : Int`) on `Float^[Idx (-1) n]`; `x[a:b]&` and `A[:, i]&`;
+and the reflexive instance does not match a raw type (a `Nat` read on a `Fin` tensor is the `Fin`/`Nat` instance,
+`with_reducible rfl`). **`x[3]` on `Float^[Idx 0 5]` does not elaborate, before or after:** the numeral defaults to
+`Nat` and `Idx` has no raw `Nat` instance (`x[(3 : Int)]` and `x[-1]` do; the before state was checked on a
+model with an out-parameter raw type). s2 adds the `Nat` instance; the test pins the failure and becomes positive then.
+
+Timings (`lake env lean --profile -Dprofiler.threshold=0`, sum of the `typeclass inference of …` lines, then wall
+time). Before: `Tests/Tensor/TensorNotation` 6712 ms / 24.9 s, `Tests/Tensor/NestedTensorElaboration` 3203 ms /
+12.4 s, `Tests/Index/Idx` 3242 ms / 14.9 s, `Benchmarks/ProdIndexBenchmark` 60.6 ms / 8.4 s. After: 2884 ms /
+11.9 s, 1267 ms / 4.4 s, 1988 ms / 6.5 s, 63.7 ms / 3.6 s. The runs of the "before" state were made while the
+machine was busy, so the absolute numbers are not comparable; what is comparable is that the number of
+`GetElem` resolutions is the same in every file (32, 72, 119, 3) and their time is not larger (77 → 30 ms, 57 →
+22 ms, 118 → 79 ms, 5.8 → 4.5 ms). No resolution got stuck and none got slower: the encoding stays.
+
 ## Phase 3: loops, code generation, benchmark
 
 - Loops that hand out the new indices. The main use of `Idx32`/`Idx64` is a loop over a tensor whose extent is

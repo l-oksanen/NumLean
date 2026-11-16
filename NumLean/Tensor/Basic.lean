@@ -97,7 +97,7 @@ instance : GetElem (Tensor X I) I X (fun _ _ => True) where
 Low priority: a fully typed index must resolve to the direct instance above, not to this one
 through the reflexive `UntypedIndex I I`. -/
 instance (priority := low) [UntypedIndex I I' dom] : GetElem (Tensor X I) I' X (fun _ i' => dom i') where
-  getElem xs i' h := getElem xs ((UntypedIndex.equiv (idx := I)).invFun ⟨i',h⟩) .intro
+  getElem xs i' h := getElem xs (UntypedIndex.ofRaw (idx := I) i' h) .intro
 
 /-- The first entry of a tensor of length `n + 1`, without a bound hypothesis: for generic code
 over a length `n + 1`. -/
@@ -142,7 +142,7 @@ instance : SetElem (Tensor X I) I X (fun _ _ => True) where
 Low priority: a fully typed index must resolve to the direct instance above (see the `GetElem`
 instance for untyped indices). -/
 instance (priority := low) {I' dom} [ui : UntypedIndex I I' dom] : SetElem (Tensor X I) I' X (fun _ i' => dom i') where
-  setElem xs i x h := setElem xs (ui.equiv.invFun ⟨i,h⟩) x
+  setElem xs i x h := setElem xs (UntypedIndex.ofRaw (idx := I) i h) x .intro
   setElem_valid := by intros; simp
 
 theorem setElem_eq_set (xs : Tensor X I) (i : I) (x : X) (h : True) :
