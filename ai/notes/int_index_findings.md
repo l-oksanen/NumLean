@@ -1,0 +1,1032 @@
+# Replacing `Fin n` by `Idx 0 n` in `R^[n]`: findings (2026-11-16)
+
+Purpose: the input for Tomáš's decision on `R^[n] := Tensor R (Idx 0 n)` (today `R^[n]` is `Tensor R (Fin n)`).
+The plan is `ai/notes/int_index_plan.md` (Phase 4 lists the six questions; the sections below answer them in order).
+The note reports measurements and gives a recommendation; it changes no code. Sections 2 to 6 and the run-time
+findings are written in later steps.
+
+## Summary
+
+(to be written)
+
+## 1. Inventory
+
+**Question.** Which declarations of `NumLean` mention `Fin` as a tensor index, by name and count, and how many of
+them already hold at `Idx 0 n`, how many only need to be restated, how many need a new design?
+
+**Answer in one paragraph.** Of 1480 declarations that mention `Fin` (of 5366 declarations written in `NumLean/`, leaving
+out `NumLean/Mathlib/` and generated names), **165 are already generic in the index type (G)**, **131 are mechanical (M)**,
+**866 need redesign (R)** and 318 use `Fin` for something that is not a tensor index (X). 80 % of (R) is not
+statements about `R^[n]` at all: 696 of the 866 (R) declarations mention only `FinHTuple`, `Tensor.Layout`
+or `SmallTensor` and never `Tensor _ (Fin n)`, and 265 of them are the generated per-size accessors of
+`SmallTensor` (`Float32.T2x3.get_const`, ...). The (R) declarations that do state something at `Fin` tensors
+are 170: the kernel interfaces with their `Vector` specifications and `Fin.foldl` laws, the strided host
+implementations, `Tensor.atLayout`, `append`/`push` with `Fin.castAdd`/`natAdd`/`last`, and the fold specifications of the
+reductions (table 1b).
+
+### 1.1 What was counted
+
+The scan walks the environment (`env.constants`), keeps the constants whose module is under `NumLean.`, drops
+`NumLean.Mathlib.*` (no `NumLean` types), and drops internal and auxiliary names (`Name.isInternalDetail`,
+`_proof_`, `match_`, `eq_<n>`/`eq_def`, `_unfold`, `_sunfold`, `.proof_`, `noConfusion`, `rec`/`casesOn`/`below`/`brecOn`,
+`injEq`, `sizeOf_spec`, structure projections). Private names are read through `privateToUserName?`. A structure or class is
+counted once, through its constructor (`X.mk`); its projections are not counted. That leaves 5366 declarations.
+
+A declaration is *in scope* when its type, or its value for a `def`/`instance`/`abbrev`, mentions the constant `Fin` (or a
+`Fin.*` function), `IndexType.instFin`/`toFin`/`fromFin`/`equivFin`, or the `FinHTuple`/`FinHTupleMap`/`Tensor.Layout` family.
+Proof terms inside statements and values are not read (`Meta.isProof`; a `by simp` proof may mention anything).
+1480 declarations are in scope: 889 theorems and 591 definitions, instances and structures.
+
+### 1.2 Counts
+
+Table 1a: declarations by area and class. (G) generic in the index type already; (M) mechanical; (R) needs redesign;
+(X) `Fin` is not a tensor index. Every declaration is counted once; the Mathlib bridge is its own row (`Tensor/Algebra/{Equiv,ToRn,Normed*,RealImag}`,
+`SmallTensor/Equiv*`, `Algebra/Bridge/`) and is not part of the `Tensor` or `SmallTensor` row.
+
+| area | G | M | R | X | total |
+|---|---:|---:|---:|---:|---:|
+| `Tensor` (with `Tensor/Algebra`) | 103 | 70 | 44 | 18 | 235 |
+| `SmallTensor` | 8 | 0 | 425 | 38 | 471 |
+| `Index` | 21 | 12 | 177 | 27 | 237 |
+| `Interface` (kernels, `Spec/`, host) | 0 | 12 | 183 | 13 | 208 |
+| `Kernel` | 0 | 0 | 0 | 102 | 102 |
+| `Loop` | 0 | 0 | 6 | 16 | 22 |
+| `Storage` | 0 | 0 | 0 | 91 | 91 |
+| `Rounding` | 5 | 28 | 15 | 5 | 53 |
+| `Algorithms` | 0 | 9 | 3 | 1 | 13 |
+| Mathlib bridge | 28 | 0 | 13 | 0 | 41 |
+| other (`Scalar`, `Algebra`, `Meta`, `Tactic`) | 0 | 0 | 0 | 7 | 7 |
+| **total** | **165** | **131** | **866** | **318** | **1480** |
+
+Notes to the table.
+
+* **`SmallTensor` (R) is mostly generated.** 265 of the 425 are the per-size accessor and conversion lemmas of
+  `SmallTensor/Internal/Scalars/Float32.lean`, `Float64.lean` and `Real.lean` (`T3x2.get_const`, `T11.get_ofFn`, ...): one pattern, 132 copies per scalar. The hand-written (R) part of `SmallTensor` is 160.
+  Its shapes are `h(m, n)` (`FinHTuple`), so none of it changes when `R^[n]` changes; it changes only if the shape language itself moves from `Nat` to `Int` bounds.
+* **(X) is the `Fin` that is not a tensor index**: 102 in `Kernel` (the variable and parameter slots
+  `Fin nvar → K` of `KernelExpr`), 91 in `Storage` (positions of `Buffer`, `ArrayType`, `HasFlatRepr`, `Fin m → K` functions
+  that fill a buffer), the `Fin`-function parts of the determinant and permanent (`detFn`, `permFn`, `succAboveNat`, `unrolledSum_eq_sum_of_le`),
+  `Fin` ranges of loops (`Fold.FinRangeView`), `Fin` cell indices of floats, and 25 declarations on the `Idx` side (`Idx.equivFin`, `Fin.toIdx_toFin`, ...: the bridge that Phase 1 added; they are counted but are not work).
+* **The Mathlib bridge.** 28 of the 41 bridge declarations are (G): `toRn`, `toCn`, `fromRn`, `flatEquiv`, `toRnIsometryEquiv` and their lemmas are polymorphic in the
+  index type and land in `EuclideanSpace ℝ (Fin N)` with `N = numel`. That `Fin N` is a flat position, it stays, and Mathlib's own `Matrix`/`EuclideanSpace`
+  keep their `Fin` indexing (plan, rule 5). The 13 (R) are `SmallTensor.equivFun`, `linearEquivFun`, `matrixEquiv`, `vecEquiv` and their `apply`/`symm_apply` lemmas: they go from `FinHTuple` shapes to `Matrix (Fin m) (Fin n)`.
+* **Instances.** Instances of the index classes at `Fin n` (`IndexType.instFin`, `instUntypedIndexFinNatLt`, `instRowMajorFinLeafLeafNat`, ...) are (M): the `Idx` instance already exists (Phase 1), so they are restated, not redesigned.
+
+Table 1b: where the (R) declarations stand relative to `R^[n]`.
+
+| area | R at `Fin` tensors (statement or definition uses `Fin` as a tensor index) | R without `Fin` tensors (`FinHTuple`, `Layout`, `SmallTensor` only) | R total |
+|---|---:|---:|---:|
+| `Tensor` (with `Tensor/Algebra`) | 42 | 2 | 44 |
+| `SmallTensor` | 0 | 425 | 425 |
+| `Index` | 1 | 176 | 177 |
+| `Interface` (kernels, `Spec/`, host) | 116 | 67 | 183 |
+| `Loop` | 0 | 6 | 6 |
+| `Rounding` | 8 | 7 | 15 |
+| `Algorithms` | 3 | 0 | 3 |
+| Mathlib bridge | 0 | 13 | 13 |
+| **total** | **170** | **696** | **866** |
+
+"(R) at `Fin` tensors" is the part that a replacement of `R^[n]` actually has to redesign: 170 declarations. The rest of (R) does not mention a tensor over `Fin n`; it
+mentions the shape machinery (`FinHTuple`, `Layout`, `SmallTensor`), which `Idx` tensors already reach through `TensorIndexType.tensorEquiv : I ≃ FinHTuple shape`.
+Which features put a declaration in (R) (a declaration can have several): `FinHTuple`/`FinHTupleMap`/`Layout`/`View`: 645; `SmallTensor`: 425; `Vector`/`Array`/`List` specification: 130 (4 only through this);
+Mathlib `Matrix`/`EuclideanSpace`: 39; `Fin.succ`/`castSucc`/`last`/`cons`/`snoc`/`castAdd`/`natAdd`/`clamp`/modular numerals: 27; `Fin.foldl`/`foldr` order and `Fold.FinRange*`: 14.
+
+### 1.3 Classification rules
+
+The script assigns the class by syntactic features of the type and of the value (proofs left out). Features:
+
+* `poly`: the type binds (or, for an instance or constructor, returns) `IndexType I n`, `TensorIndexType I ..` or `UntypedIndex I ..` with `I` built from a bound variable (`I`, `I × J`, `I ⊕ J`) and containing no `Fin`.
+* `flat`: every `IndexType.instFin k` in the type (that is, every `Tensor _ (Fin k)`) has `k` equal to the size `n` of such an `I`, or `n * m`: `Fin` is only a flat position.
+* `idxFin`: `IndexType.instFin`, `TensorIndexType.instFin*`, `instUntypedIndexFin*` occurs in the type or the value, or the declaration is an instance of an index class at an index type containing `Fin`: `Fin` is a tensor index type (this is what `R^[n]` and `R^[m, n]` elaborate to).
+* `tens`: the declaration uses a tensor type or class (`Tensor`, `SmallTensor`, `IndexType`, `FinHTuple`, ..., a `*Tensor*` structure or class or a function of its namespace, `Vector.tensor*`).
+* `idxSide`: the name contains `Idx`, or `Idx`/`IdxOf` occur (the Phase 1 to 3 side and its bridges).
+* the (R) features: `fold` (`Fin.foldl`/`foldr`/`foldlM`/`foldrM`, `Fold.FinRangeView`), `fin` (`Fin.succ`, `castSucc`, `last`, `cons`, `snoc`, `clamp`, `rev`, `pred`, `succAbove`, `castAdd`, `natAdd`, `cast`, modular `add`/`sub`/`mul`/numerals; numerals that are only `KernelExpr.var`/`param` slots do not count),
+  `htuple` (`FinHTuple`, `FinHTupleMap`, `Tensor.Layout` other than `Layout.id`, `Tensor.View`, `InjectiveView`, `BijectiveView`), `small` (`SmallTensor`, `SmallTensorOps`, a generated per-size type), `vec` (`Vector`, `Array`, `List`, `ByteArray`, `Subarray`), `bridge` (`EuclideanSpace`, `PiLp`, `WithLp`, `Matrix` except `Matrix.vec*`).
+
+The decision, in order: **(X)** if `idxSide`, or if there is neither `tens`, `poly` nor `idxFin`; **(G)** if `poly` and (not `idxFin` or `flat`): it holds at `Idx 0 n` unchanged, whatever it does with flat positions inside;
+**(R)** if one of the (R) features occurs; **(M)** if `idxFin`, or it is a stored container indexed by `Fin` (`Tensor.Ragged`, `Tensor.LookupMap`); otherwise **(X)**.
+So a declaration that is polymorphic in the index type and uses `Fin.foldl` over its flat positions is (G), as the specification asks, while the same fold over `Tensor _ (Fin n)` is (R).
+`Tensor.Layout.id` is neutral, because `Layout.id` is only the identity argument of a kernel call.
+
+### 1.4 The most consequential (R) declarations
+
+Of the 170 (R) declarations at `Fin` tensors and the 696 without, these are the ones that decide the shape of a replacement. Counts are of this inventory.
+
+1. **`LawfulTensorKernelOps.mk`** and **`LawfulComplexTensorKernelOps.mk`** (`Interface/TensorKernel.lean`, `ComplexTensorKernel.lean`): the laws `tensorMapSum`, `tensorMapMax` and friends are stated as `Vector.tensorSum` and `Fin.foldl`. The evaluation order is trusted by the kernel instances (AGENTS.md, "Trusted run-time code"). The order is the `Fin.foldl` order, with no `Idx` counterpart; at `Idx 0 n` the law would state the same order through `IndexType.toFin`, so this is a restatement with a new proof of agreement, not a free renaming.
+2. **`TensorKernelOps.mk`**, **`ComplexTensorKernelOps.mk`**, **`TensorRingOps.mk`**, **`LawfulTensorRingOps.mk`**, **`TensorType.mk`**, **`TensorScatterAddOps.mk`** (with `LawfulTensorScatterAddOps.mk`): the classes whose fields are stated at `K^[n]` with `Layout` arguments. Every instance (`Array`, `Buffer`, `Complex64`) and every client that is not generic inherits the index type from them. This is where `R^[n]` enters the kernel layer.
+3. **`Tensor.Layout`** (a `def`) and **`FinHTupleMap`** (`Index/Layout.lean`, `LayoutConstructors.lean`): affine `Nat` maps between `FinHTuple` shapes (`eval`, `Injective`, `Bijective`, `range`, `rangeNat`, `rangeNatInv`, `rowMajorMap`, `colMajorMap`, `linearizeRowMajor`, `strided1D`, `unitBatch`, `comp`, `prod`, ...: 65 declarations). Offsets and strides are `Nat`; there is no signed stride and no `Int` offset (Phase 3, "Findings carried into Phase 4"). Nothing in it mentions `Fin n` as a tensor index, but all strided kernels and views are written over it.
+4. **`FinHTuple`** (structure, `equivFin`, `ofFin`, `toFin`, `leafEquiv`, `prodEquiv`, `ofEntry`, `ofNatLt`; `Index/FinHTuple.lean`, `FinHTupleLemmas.lean`: 44): bounded `Nat` coordinates. `TensorIndexType.tensorEquiv : I ≃ FinHTuple shape` is the door by which every index type, `Idx 0 n` included, reaches the kernels, so `Idx` tensors already go through `Fin` here.
+5. **`TensorIndexType.finHTupleIndexType`, `instFinHTupleNumel`** (`Index/Instances/TensorIndexType.lean`): `FinHTuple shape` as an index type of tensors. It stays.
+6. **`Vector.tensorSum`, `tensorDot`, `tensorGemm`, `tensorGemv`, `tensorGer`, `tensorAxpy`, `tensorMul`, `tensorScal`, `tensorMap`, `tensorZip`, `tensorScatterAdd`, `copySlice`, `copyGather`, `swapSliceSelf`** (`Interface/Spec/*.lean`: 66 (R) declarations with their lemmas): the `Vector` specifications at flat `Nat` positions through a `Layout`. Every refinement theorem (`ArrayType.toVector_tensorGemm`, ...) and every rounding bound rests on them.
+7. **`Vector.tensorSum_eq_foldl`, `tensorDot_eq_foldl`, `getElem_tensorGemm_eq_foldl`, `getElem_tensorGemv_eq_foldl`** (`Interface/Spec/TensorAlgebraFoldl.lean`) and **`Tensor.mapSum_eq_foldl_fin`, `maxEntry_eq_foldl`, `minEntry_eq_foldl`, `cmapMax_eq_foldl`, `Tensor.sumExpSub_eq_foldl`** (`Tensor/`, `Algorithms/LogSumExp`): the `Fin.foldl` order that the floating-point error bounds are proved for (`Rounding/`). The bounds are about an order of summation, and the order is the order of `Fin n`. An `Idx` version must state the same order as a fold over `Int` from `lo` to `hi`, or go through `toFin`.
+8. **The strided host implementations** (`Interface/Host/Internal/*`: 83 declarations: `ArrayType.tensorGemm`, `tensorGemmImpl`, `gemmRun`, `gemmWithBeta`, `tensorSumImpl`, `copySliceImpl`, `layoutGatherImpl`, `Complex64.tensorGemmNative`, `Buffer.tensorMapImpl`, ...): `Nat`/`USize` offsets and strides computed from a `Layout`. They are the run-time code that the rounding bounds and the C baseline depend on, and they are `unsafe`/`@[extern]` in part. A replacement must not touch them; it can only keep them behind the `Layout` interface.
+9. **`Tensor.atLayout`, `atLayout_def`, `atLayout_id`, `sum_id_atLayout`, `Tensor.Layout.map`, `getElem_map`, `fold_layout_ext`** (`Tensor/Convert.lean`, `Tensor/BasicLemmas.lean`, `Interface/Spec/LayoutMap*.lean`): reading a tensor through a layout, and the `Vector` specification of a layout update.
+10. **`Tensor.getElem_append_castAdd`, `getElem_append_natAdd`, `getElem_push_castSucc`, `getElem_push_last`, `getElem_appendRows_castAdd`, `getElem_appendRows_natAdd`** (`Tensor/Append.lean`): growth along the leading axis, stated with `Fin.castAdd`, `natAdd`, `castSucc`, `last`. `Idx.addInt` and `Idx.rev` have the shifted bounds, so the ports exist in principle, but each lemma changes shape.
+11. **`Tensor.linearInterp`, `Tensor.linearInterp_error_le`, `linearInterp_error_le_of_perturb`** (`Algorithms/LinearInterp.lean`, `Rounding/Algorithms.lean`): `x[i]`, `x[i + 1]` on `R^[n + 1]` written with `Fin.castSucc` and `Fin.succ`. The natural `Idx` form is `x[i]`, `x[i + 1]` with `i : Idx 0 n` and no `castSucc`; this is where `Idx` should make the statement shorter, and a candidate for the trial of Section 2.
+12. **`Tensor.maxEntry_spec`, `minEntry_spec`, `Tensor.sumExp`** (`Rounding/TensorLemmas.lean`, `Algorithms/LogSumExp.lean`): reductions specified by a `Fin.foldl` and by `∀ i : Fin (n + 1)`.
+13. **`Tensor.getElem_gemmOut*`, `getElem_gemvOut*`, `Tensor.View.getElem_viewGemmOut_eq_sum`, `getElem_flat_rowMajor_cast`, `getElem_flat_colMajor_cast`** (`Tensor/Internal/ProductEntries.lean`, `Tensor/Algebra/ViewProductsLemmas.lean`): entries of products through row-major layouts, with `Fin` sums over the contracted axis.
+14. **`Tensor.Ragged.segment`, `segment_layout`, `Tensor.scatterAdd`, `Tensor.View.scatterAdd`**: ragged segments and scatter through `Nat` offsets of stored `UInt64` tables (see Section 5).
+15. **`SmallTensor.get`, `SmallTensor.ofFn`, `SmallTensor.packedOps`, `SmallTensor.Float32.T2x3.*`, `SmallTensor.Float64.T2x3.*`** (`SmallTensor/Basic.lean`, `Internal/Packed.lean`, `Internal/Scalars/*`: 425 (R) declarations, 265 generated): small tensors of static shape `h(m, n)`, indexed by `FinHTuple` and by flat `Fin (m * n)`. The size-by-size copies cannot be renamed mechanically; they would be generated again from the new definition.
+16. **`SmallTensor.det`, `SmallTensor.perm`, `SmallTensor.cross`, `SmallTensor.matrixEquiv`, `vecEquiv`, `snocRow`** (`SmallTensor/Det.lean`, `Perm.lean`, `Cross.lean`, `Equiv.lean`; the `Fin`-function helpers `detFn`, `permFn` are (X)): minors with `Fin.succAbove` and `snoc`, and the equivalences to `Matrix (Fin m) (Fin n)` (Mathlib's side stays `Fin`).
+17. **`FinHTuple.zeroRangeEquivFin`, `sum_zeroRange_eq_fin`, `sum_map_entries_zeroRange`** (`Loop/HTupleRangeLemmas.lean`): loops over `HTuple` ranges against `Fin` sums. `Loop/IdxRange.lean` (Phase 3) has the `Idx` loops, so this is the `Fin` side that stays next to it.
+18. **`ComplexTensorKernelOps.getElem_tensorMap`, `getElem_tensorZip`, `TensorKernelOps.getElem_tensorMap`, `getElem_tensorZip`, `TensorType.getElem_copySlice`, `getElem_copySliceSelf`, `getElem_swapSliceSelf`** (`Interface/*.lean`): the entry formulas of the class fields. They are the simp lemmas of every kernel call.
+19. **`LawfulRoundingTensorRingOps.mk`**, **`LawfulRoundingComplexTensorRingOps.mk`**, **`ArrayType.gemvEntry_error_le`** (`Rounding/Interface.lean`, `ComplexInterface.lean`): the rounding laws of the kernels, stated at `Fin` tensors with layouts.
+20. **`Tensor.getElem_of_toVector_eq_tensorMap`, `getElem_of_toVector_eq_tensorZip`, `Tensor.atLayout_eq_getElem_toVector`, `getElem_nat_eq_getElem_toVector`** (`Tensor/BasicLemmas.lean`, `Tensor/Internal/KernelEntries.lean`): the boundary between a tensor and its `Vector` specification (this is the set counted in Section 3).
+
+### 1.5 The (X) and (G) classes in one line each
+
+(G): `IndexType.mk`, `toFin_fromFin`, `IndexType.equivFin`, `IndexType.instSum`, `TensorIndexType.RowMajor.mk`, `Tensor.ofFn`, `Tensor.map`, `Tensor.sum`, `Tensor.flatEquiv`, `Tensor.toVector`, `Tensor.View.mk`, `Tensor.matMul`, `Tensor.transpose`, `Tensor.toRn`, `Tensor.fromRn`, `Tensor.norm_toRn`, `Tensor.rnorm_error_le_complex`: the whole generic tensor API, the views, the products, the bridge to `EuclideanSpace`. (X): `Buffer.ofFnBlocks`, `HasFlatRepr.writeFlat`, `KernelExpr.eval`, `RealKernelExpr.compile_*`, `IsKernel₁`, `Fold.FinRangeView`, `SmallTensor.detFn`, `Idx.equivFin`.
+
+### 1.6 Sampling check of the script
+
+After each rule change the same procedure: draw a random sample of at least 20 declarations per class from the lists, read each statement (and the value of a `def`) with the signature printer of the appendix, judge the class by hand, and count the disagreements. Four rounds were made; the rules in 1.3 are the ones after the fourth.
+
+| round | seed | sample | disagreements | what they showed, and what changed |
+|---|---|---|---|---|
+| A | 20261116 | 25 per class (100), + 5 generated | 3 (R 2, X 1) | `tensorDot_id_error_le` was (R) only because it passes `Layout.id`; `Tensor.sumExpSub` was (R) because of proof terms and kernel slots; `LookupMap.Valid.mk` was (X). Changed: proofs are not read, `Layout.id` is neutral, `Ragged`/`LookupMap` containers are (M). |
+| B | 7 | 25 per class (100) | 6 (R 1, X 5) | `SmallTensor.unrolledAltSum_eq_sum_of_le` is a `Fin`-function lemma (not a `SmallTensor`); five `Ragged`/`LookupMap` accessors were (X) before the (M) rule. Changed: only types, and members of a `*Tensor*` type's namespace, count as tensor vocabulary. |
+| C | 11 | 25 per class (100), + 5 generated | 3 (M 2, X 1) | `Tensor.sum` and `Tensor.map` are generic and use `Fin nI` only as a flat position (they are (G)); `Vector.tensorSum_id_eq_foldl` is a `Fin.foldl` specification and was (X). Changed: the `flat` rule, `Vector.tensor*` is tensor vocabulary. |
+| D | 5 | 20 per class (80) | 4 (M 2, R 1, X 1) | `get_data_eq_getElem_flat` and `uget_eq_getElem_flat` should be (G) (a bug in the `flat` rule: the bare constant `instFin` matched as an application), `Tensor.sumExpSub` still (R) because of the numerals of kernel slots and `![…]`, `instUntypedIndexFinInt64_eq_impl` (X) should be (M). Fixed in the final script. |
+
+Disagreements per round: 3 of 100, 6 of 100, 3 of 100, 4 of 80: **16 of 380 judged declarations (4.2 %)**, and 0 of the 10 per-size `SmallTensor` families checked.
+By class, over the four rounds: (G) 0 of 95, (M) 4 of 95, (R) 4 of 95, (X) 8 of 95. Round D, which ran on the rules as they stood before its fixes, is the best estimate for the final script: **4 of 80, 5 %**, all of them borderline cases
+((M) versus (G) at flat positions, (R) versus (M) for a `Fin` numeral that is only a kernel slot, (X) versus (M) for an equation between two index-class instances of `Fin`). The class that the final script gives to the declarations found wrong (each is the class I judged correct by hand):
+`LawfulRoundingTensorRingOps.tensorDot_id_error_le` M, `Tensor.sumExpSub` M, `Tensor.LookupMap.Valid.mk` M, `SmallTensor.unrolledAltSum_eq_sum_of_le` X, `Tensor.Ragged.segmentIndex` M, `Tensor.LookupMap.get_bound` M, `Tensor.Ragged.finish` M, `Tensor.Ragged.start_le_finish` M, `Tensor.Ragged.start` M, `Tensor.sum` G, `Tensor.map` G, `Vector.tensorSum_id_eq_foldl` R, `Tensor.get_data_eq_getElem_flat` G, `Tensor.uget_eq_getElem_flat` G, `instUntypedIndexFinInt64_eq_impl` M. The final script was not sampled again after the last fixes. Rerunning after the fixes of round C changed the class of 35 declarations; rerunning after the fixes of round D (proofs skipped by `Meta.isProof`, kernel slots, the `flat` bug, the equations between index-class instances of `Fin`) changed 1 (left the scope) + 4 + 15 + 2 more. I read the lists of the 35, the 15 and the 2 and found them right; the 4 are the `KernelExpr.var 0`-style definitions, (R) to (M), which I did not list.
+The counts of the table should therefore be read as correct to within about 5 % of the declarations, in either direction; the conclusions of 1.7 do not depend on a few dozen declarations moving between (G), (M) and (R).
+
+### 1.7 What this says for the decision
+
+* The index-polymorphic part of the library (165 declarations; plus the generic tensor API that does not mention `Fin` at all and so is not counted) holds at `Idx 0 n` with no change. The (M) part (131) is statements at `X^[n]` that restate with `Idx 0 n`; 90 of them are theorems.
+* (R) is where the cost is, and it is concentrated: the kernel classes and their `Vector` specification (about 100 declarations apart from the host implementations), the `Layout`/`FinHTuple` shape machinery (177) and `SmallTensor` (425).
+* The shape machinery and `SmallTensor` do not depend on the index type of `R^[n]`. What does depend on it is the 170 (R) declarations at `Fin` tensors, the 131 (M), and the `Fin.foldl` order specifications. Sections 3 and 4 count what the `Int` index adds at these boundaries and downstream.
+
+## 2. Trial
+
+(to be written)
+
+## 3. Simp normal form
+
+(to be written)
+
+## 4. Downstream
+
+(to be written)
+
+## 5. Stored indices
+
+(to be written)
+
+## 6. Recommendation
+
+(to be written)
+
+## Run-time findings from Phase 3
+
+(to be written)
+
+## Appendix: method and lists
+
+### A.1 How to reproduce
+
+Save the source of A.2 as `/tmp/IdxInventory.lean` (and A.3 as `/tmp/idxinv/Show.lean`). From the worktree, with `NumLeanAll` built (the import dominates the run time, about 3 to 5 minutes):
+
+```
+lake env lean /tmp/IdxInventory.lean     # prints the table of 1.2 and writes /tmp/idxinv/inventory.tsv
+```
+
+The TSV has one line per in-scope declaration: area, module, class, kind, name, features. The lists of A.5 are that file grouped by module. A second run gives the same counts; the script has no randomness and does not depend on the order of `env.constants` (it counts, and sorts the output lines).
+
+### A.2 The scan script (`/tmp/IdxInventory.lean`, not part of the repository)
+
+```lean
+import NumLeanAll
+open Lean Meta
+
+/-! Inventory of the declarations of `NumLean` that mention `Fin` as a tensor index.
+Run: `lake env lean /tmp/IdxInventory.lean` from the repository root. Prints the table and writes
+`/tmp/idxinv/inventory.tsv` (area, module, class, kind, name, features). -/
+
+def userName (n : Name) : Name := (privateToUserName? n).getD n
+
+/-- Auto-generated or internal names, which are not declarations anyone wrote. -/
+def skipped (env : Environment) (nm : Name) : Bool :=
+  let u := userName nm
+  let bad := ["rec", "recOn", "casesOn", "below", "brecOn", "binductionOn", "ibelow", "noConfusion",
+    "noConfusionType", "injEq", "inj", "sizeOf_spec", "induct", "fun_cases", "eq_def", "ctorIdx",
+    "ctorElim", "ctorElimType", "congr_simp"]
+  u.isInternalDetail || isAuxRecursor env nm || isNoConfusion env nm || env.isProjectionFn nm ||
+    u.components.any fun c => match c with
+      | .str _ s => bad.contains s || s.startsWith "_" || s.startsWith "match_" ||
+          s.startsWith "eq_" || s.startsWith "proof_"
+      | _ => false
+
+/-- The constants a term mentions, not looking inside proofs: a subterm headed by a theorem is a proof
+(`Fin.isLt`, `get_elem_tactic` output, `_proof_n`) and says nothing about what the declaration uses. -/
+partial def usedConsts (env : Environment) (e : Expr) :
+    StateM (Std.HashSet Expr × Std.HashSet Name) Unit := do
+  if (← get).1.contains e then return
+  modify fun (v, c) => (v.insert e, c)
+  let isThm (c : Name) : Bool := match env.find? c with | some (.thmInfo _) => true | _ => false
+  match e with
+  | .const c _ => unless isThm c do modify fun (v, cs) => (v, cs.insert c)
+  | .app .. =>
+    if let .const c _ := e.getAppFn then
+      if isThm c then return
+    usedConsts env e.getAppFn
+    for a in e.getAppArgs do usedConsts env a
+  | .lam _ t b _ | .forallE _ t b _ => usedConsts env t; usedConsts env b
+  | .letE _ t v b _ => usedConsts env t; usedConsts env v; usedConsts env b
+  | .mdata _ b | .proj _ _ b => usedConsts env b
+  | _ => pure ()
+
+/-- Like `usedConsts`, but a subterm is skipped when it is a proof (`Meta.isProof`), so that the
+proof terms inside a value or a statement (`by simp`, `get_elem_tactic`) are not read. -/
+partial def usedConstsM (e : Expr) : StateRefT (Std.HashSet Name) MetaM Unit := do
+  let env ← getEnv
+  let isThm (c : Name) : Bool := match env.find? c with | some (.thmInfo _) => true | _ => false
+  match e with
+  | .const c _ => unless isThm c do modify (·.insert c)
+  | .app .. | .lam .. | .proj .. =>
+    let isPrf ← try Meta.isProof e catch _ => pure false
+    if isPrf then return
+    match e with
+    | .app .. =>
+      usedConstsM e.getAppFn
+      for a in e.getAppArgs do usedConstsM a
+    | .lam n t b bi => do
+      usedConstsM t
+      withLocalDecl n bi t fun x => usedConstsM (b.instantiate1 x)
+    | .proj _ _ b => usedConstsM b
+    | _ => pure ()
+  | .forallE n t b bi =>
+    usedConstsM t
+    withLocalDecl n bi t fun x => usedConstsM (b.instantiate1 x)
+  | .letE n t v b _ =>
+    usedConstsM t; usedConstsM v
+    withLetDecl n t v fun x => usedConstsM (b.instantiate1 x)
+  | .mdata _ b => usedConstsM b
+  | _ => pure ()
+
+def usedOfM (es : List Expr) : MetaM (Array Name) := do
+  let ((), cs) ← (es.forM usedConstsM).run {}
+  return cs.toArray
+
+def usedOf (env : Environment) (es : List Expr) : Array Name :=
+  let (_, (_, cs)) := (es.forM (usedConsts env)).run ({}, {})
+  cs.toArray
+
+def hasSub (s sub : String) : Bool := (s.splitOn sub).length > 1
+def hasPre (us : Array Name) (ps : List Name) : Bool := us.any fun u => ps.any (·.isPrefixOf u)
+def hasAny (us : Array Name) (ns : List Name) : Bool := us.any (ns.contains ·)
+
+/-- The index type `a` is built from a bound variable: `I`, `I × J`, `I ⊕ J`. -/
+partial def isGenericIndex (a : Expr) : Bool :=
+  a.getAppFn.isBVar || a.getAppFn.isFVar ||
+    ((a.isAppOfArity ``Prod 2 || a.isAppOfArity ``Sum 2) &&
+      (isGenericIndex a.appFn!.appArg! || isGenericIndex a.appArg!))
+
+def indexClasses : List Name := [`NumLean.IndexType, `NumLean.TensorIndexType,
+  `NumLean.TensorIndexTypeOfRank, `NumLean.UntypedIndex, `NumLean.TensorIndexType.RowMajor]
+
+/-- All subterms `c ..` of `e` whose head is the constant `c`. -/
+partial def appsOf (c : Name) (e : Expr) : Array Expr :=
+  let here := if e.isApp && e.getAppFn.isConstOf c then #[e] else #[]
+  match e with
+  | .app f a => here ++ appsOf c f ++ appsOf c a
+  | .lam _ t b _ | .forallE _ t b _ => appsOf c t ++ appsOf c b
+  | .letE _ t v b _ => appsOf c t ++ appsOf c v ++ appsOf c b
+  | .mdata _ b | .proj _ _ b => appsOf c b
+  | _ => here
+
+/-- `(poly, flat)`: `poly` says that the type binds `IndexType I n`, `TensorIndexType I ..` or
+`UntypedIndex I ..` with `I` built from a bound variable and not containing `Fin` (the declaration is
+polymorphic in the index type). `flat` says that every `Fin k` used as a tensor index in the type
+(`IndexType.instFin k`) has `k` the size `n` of such a bound `I`, or a product `n * m`: a flat position,
+which stays `Fin` at an `Idx` index type. -/
+def polyFlat (ty : Expr) : MetaM (Bool × Bool) := do
+  try
+    forallTelescope ty fun xs body => do
+      let mut ns : Array Expr := #[]
+      for x in xs do
+        let t ← instantiateMVars (← inferType x)
+        match t.getAppFn with
+        | .const c _ =>
+          if indexClasses.contains c then
+            match t.getAppArgs[0]?, t.getAppArgs[1]? with
+            | some a, some n =>
+              if isGenericIndex a && !(a.find? (·.isConstOf `Fin)).isSome then ns := ns.push n
+            | _, _ => pure ()
+        | _ => pure ()
+      -- an index class as the result type (`IndexType.mk`, an instance)
+      let bodyPoly := match body.getAppFn with
+        | .const c _ => indexClasses.contains c &&
+            match body.getAppArgs[0]? with
+            | some a => isGenericIndex a && !(a.find? (·.isConstOf `Fin)).isSome
+            | none => false
+        | _ => false
+      if bodyPoly then ns := ns.push (body.getAppArgs[1]!)
+      let poly := !ns.isEmpty
+      let mut tys : Array Expr := #[body]
+      for x in xs do tys := tys.push (← instantiateMVars (← inferType x))
+      let uses := tys.flatMap (appsOf `NumLean.IndexType.instFin)
+      let isFlat (k : Expr) : Bool :=
+        ns.contains k || (k.isAppOf ``HMul.hMul && ns.contains k.getAppArgs[4]!)
+      let flat := uses.all fun u => match u.getAppArgs[0]? with | some k => isFlat k | none => false
+      return (poly, flat)
+  catch _ => return (false, false)
+
+/-- The declaration is an instance (or the structure) of an index class at an index type that
+contains `Fin`: `IndexType (Fin n) n`, `UntypedIndex (Fin n) Nat ..`, `RowMajor (Fin n × Fin m)`. -/
+def isFinIndexInstance (ty : Expr) : Bool :=
+  let b := ty.getForallBody
+  match b.getAppFn with
+  | .const c _ =>
+    indexClasses.contains c &&
+      match b.getAppArgs[0]? with
+      | some a => (a.find? (·.isConstOf `Fin)).isSome
+      | none => false
+  | _ => false
+
+def areaOf (m : Name) : String :=
+  let s := m.toString
+  let comps := m.components.map (·.toString)
+  let c1 := comps.getD 1 ""
+  let c2 := comps.getD 2 ""
+  let c3 := comps.getD 3 ""
+  let bridgeT := ["Equiv", "ToRn", "Normed", "RealImag"].any fun p => c3.startsWith p
+  if c1 == "Tensor" && c2 == "Algebra" && bridgeT then "Bridge"
+  else if c1 == "SmallTensor" && c2.startsWith "Equiv" then "Bridge"
+  else if c1 == "Algebra" && c2 == "Bridge" then "Bridge"
+  else if c1 == "Tensor" || c1 == "SmallTensor" || c1 == "Index" || c1 == "Interface" || c1 == "Kernel"
+      || c1 == "Loop" || c1 == "Storage" || c1 == "Rounding" || c1 == "Algorithms" then c1
+  else if s.isEmpty then "?" else "Other"
+
+def finFns : List String := ["foldl", "foldr", "foldlM", "foldrM"]
+def finStruct : List String := ["succ", "castSucc", "last", "cons", "snoc", "clamp", "rev", "pred",
+  "succAbove", "predAbove", "castAdd", "natAdd", "addNat", "cast", "castLE", "castLT", "add", "sub",
+  "mul", "div", "mod", "ofNat", "ofNat'", "neg", "instAdd", "instSub", "instMul", "instNeg", "instOfNat",
+  "instNatCast", "instIntCast", "instDiv", "instMod", "natCast", "intCast", "cases", "induction", "reverseInduction",
+  "snocCases", "consCases", "init", "tail", "insertNth", "cycle", "rotate", "lastCases"]
+
+#eval show MetaM Unit from do
+  let env ← getEnv
+  let mut out : Array String := #[]
+  let mut total := 0
+  let mut tab : Std.HashMap (String × String) Nat := {}
+  let mut rf : Std.HashMap String Nat := {}     -- features among the (R) declarations
+  let mut idxX := 0                              -- (X) declarations on the Idx side
+  let mut sc : Std.HashMap String Nat := {}     -- SmallTensor per-size families
+  for (nm, ci) in env.constants.map₁.toList do
+    let some i := env.getModuleIdxFor? nm | continue
+    let m := env.header.moduleNames[i.toNat]!
+    unless (`NumLean).isPrefixOf m do continue
+    if (`NumLean.Mathlib).isPrefixOf m then continue
+    if skipped env nm then continue
+    total := total + 1
+    let ty := ci.type
+    let exprs := ty :: match ci with | .defnInfo d => [d.value] | _ => []
+    let us0 := usedOf env exprs
+    -- cheap scan first (a superset), the robust scan (no proofs) only for the candidates
+    unless us0.any (·.getRoot == `Fin) || hasAny us0 [`NumLean.IndexType.instFin, `NumLean.IndexType.toFin, `NumLean.IndexType.fromFin,
+      `NumLean.IndexType.equivFin] || hasPre (us0.filter (· != `NumLean.Tensor.Layout.id))
+        [`NumLean.FinHTuple, `NumLean.FinHTupleMap, `NumLean.Tensor.Layout] do continue
+    let us ← usedOfM exprs
+    -- scope: mentions Fin as an index, a flat position, or through a Fin-based structure
+    let finRoot := us.any (·.getRoot == `Fin)
+    let viaIdx := hasAny us [`NumLean.IndexType.instFin, `NumLean.IndexType.toFin,
+      `NumLean.IndexType.fromFin, `NumLean.IndexType.equivFin]
+    let viaHT := hasPre (us.filter (· != `NumLean.Tensor.Layout.id))
+      [`NumLean.FinHTuple, `NumLean.FinHTupleMap, `NumLean.Tensor.Layout]
+    unless finRoot || viaIdx || viaHT do continue
+    let kind := match ci with
+      | .defnInfo _ => "def" | .thmInfo _ => "thm" | .axiomInfo _ => "ax" | .opaqueInfo _ => "opaque"
+      | .quotInfo _ => "quot" | .inductInfo _ => "ind" | .ctorInfo _ => "structure" | .recInfo _ => "rec"
+    -- features
+    let idxFin := hasAny us [`NumLean.IndexType.instFin] ||
+      us.any (fun u => hasSub u.toString "TensorIndexType.instFin" || (u.toString.splitOn "NumLean.instUntypedIndexFin").length > 1) ||
+      isFinIndexInstance ty
+    -- the Idx side (Phase 1 to 3) and its bridges to `Fin`: not a use of `Fin` as the index
+    let idxSide := hasSub (userName nm).toString "Idx" || hasPre us [`NumLean.Idx, `NumLean.IdxOf]
+    -- tensor vocabulary: a tensor type or class (an inductive of a `*Tensor*`, `IndexType`, ... family,
+    -- or a type-valued definition listed here), not a function in such a namespace
+    let isInd (u : Name) : Bool := match env.find? u with | some (.inductInfo _) => true | _ => false
+    let tensTypes : List Name := [`NumLean.Tensor, `NumLean.SmallTensor, `NumLean.SmallTensorOps,
+      `NumLean.SmallTensor.Packed, `NumLean.Tensor.Layout, `NumLean.IndexType, `NumLean.UntypedIndex]
+    -- a constant counts when it is such an inductive or a function in its namespace (`T2x2.get`)
+    let isIndOrMember (u : Name) : Bool := isInd u || isInd u.getPrefix
+    let tens := us.any fun u => tensTypes.contains u ||
+      (u.getPrefix == `NumLean.Vector && hasSub u.getString! "tensor") || (isIndOrMember u && match u.components with
+      | `NumLean :: c :: _ => hasSub c.toString "Tensor" ||
+          ["IndexType", "UntypedIndex", "FinHTuple", "FinHTupleMap"].contains c.toString
+      | _ => false)
+    -- a stored container indexed by `Fin`: `Tensor.Ragged`, `Tensor.LookupMap`
+    let tensC := hasAny us [`NumLean.Tensor] || hasPre us [`NumLean.Tensor.Ragged, `NumLean.Tensor.LookupMap]
+    let rFold := us.any fun u => u.getRoot == `Fin && finFns.contains u.getString! ||
+      hasPre #[u] [`NumLean.Fold.FinRangeView, `NumLean.Fold.RangeEquiv, `NumLean.Fold.RangeIso,
+        `NumLean.Fold.RangeEmbedding]
+    -- `Fin` numerals that are only the variable and parameter slots of a kernel expression
+    -- (`KernelExpr.var 0`) are not index arithmetic
+    let slots := us.any fun u => u.getPrefix.getPrefix == `NumLean && hasSub u.toString "KernelExpr" &&
+      (u.getString! == "var" || u.getString! == "param")
+    let rStruct := us.any fun u => u.getRoot == `Fin && (finStruct.contains u.getString!) &&
+      !(slots && (u.getString! == "instOfNat" || u.getString! == "ofNat"))
+    let rHT := hasPre (us.filter (· != `NumLean.Tensor.Layout.id))
+      [`NumLean.FinHTuple, `NumLean.FinHTupleMap, `NumLean.Tensor.Layout,
+      `NumLean.Tensor.View, `NumLean.Tensor.InjectiveView, `NumLean.Tensor.BijectiveView]
+    let rSmall := us.any fun u => [`NumLean.SmallTensor, `NumLean.SmallTensorOps,
+      `NumLean.SmallTensor.Packed].contains u || (isIndOrMember u && (`NumLean.SmallTensor).isPrefixOf u)
+    let rVec := us.any fun u => [`Vector, `Array, `List, `ByteArray, `Subarray].contains u.getRoot ||
+      hasPre #[u] [`NumLean.Vector, `NumLean.Array]
+    let rBr := us.any fun u => [`EuclideanSpace, `PiLp, `WithLp, `Matrix].contains u.getRoot &&
+      !hasSub u.toString "Matrix.vec"
+    let (poly, flat) ← polyFlat ty
+    let feats := String.intercalate "," <| [("poly", poly), ("idxFin", idxFin), ("tens", tens),
+      ("fold", rFold), ("fin", rStruct), ("htuple", rHT), ("small", rSmall), ("vec", rVec), ("bridge", rBr), ("idxSide", idxSide)].filterMap
+      fun (s, b) => if b then some s else none
+    let hasR := rFold || rStruct || rHT || rSmall || rVec || rBr
+    let cls :=
+      if idxSide then "X"
+      else if !tens && !poly && !idxFin then "X"
+      else if poly && (!idxFin || flat) then "G"
+      else if hasR then "R"
+      else if idxFin || tensC then "M"
+      else "X"
+    let ar := areaOf m
+    if cls == "R" then
+      for (f, b) in [("fold", rFold), ("fin", rStruct), ("htuple", rHT), ("small", rSmall),
+          ("vec", rVec), ("bridge", rBr)] do
+        if b then rf := rf.insert f (rf.getD f 0 + 1)
+    if cls == "X" && idxSide then idxX := idxX + 1
+    tab := tab.insert (ar, cls) (tab.getD (ar, cls) 0 + 1)
+    if ar == "SmallTensor" && (m.toString.splitOn "Internal.Scalars").length > 1 then
+      sc := sc.insert cls (sc.getD cls 0 + 1)
+    out := out.push s!"{ar}\t{m}\t{cls}\t{kind}\t{userName nm}\t{feats}"
+  out := out.qsort (· < ·)
+  IO.FS.createDirAll "/tmp/idxinv"
+  IO.FS.writeFile "/tmp/idxinv/inventory.tsv" ("\n".intercalate out.toList ++ "\n")
+  IO.println s!"kept declarations (after skipping internal names): {total}"
+  IO.println s!"mentioning Fin (in scope): {out.size}"
+  let areas := ["Tensor", "SmallTensor", "Index", "Interface", "Kernel", "Loop", "Storage", "Rounding",
+    "Algorithms", "Bridge", "Other"]
+  IO.println "area\tG\tM\tR\tX\ttotal"
+  let mut tot : Array Nat := #[0, 0, 0, 0]
+  for a in areas do
+    let row := ["G", "M", "R", "X"].map fun c => tab.getD (a, c) 0
+    for k in [0:4] do tot := tot.set! k (tot[k]! + row[k]!)
+    IO.println s!"{a}\t{"\t".intercalate (row.map toString)}\t{row.foldl (· + ·) 0}"
+  IO.println s!"total\t{"\t".intercalate (tot.toList.map toString)}\t{tot.foldl (· + ·) 0}"
+  IO.println s!"SmallTensor per-size families (Internal/Scalars): G {sc.getD "G" 0}, M {sc.getD "M" 0}, R {sc.getD "R" 0}, X {sc.getD "X" 0}"
+  IO.println s!"(R) declarations by feature (overlapping): {rf.toList.mergeSort (fun a b => a.1 ≤ b.1)}"
+  IO.println s!"(X) declarations on the Idx side: {idxX}"
+```
+
+### A.3 Signature printer used for the manual check (`/tmp/idxinv/Show.lean`)
+
+It reads a list of names and prints each statement and the first 400 characters of the value of a `def`.
+
+```lean
+import NumLeanAll
+open Lean Meta
+
+def userName (n : Name) : Name := (privateToUserName? n).getD n
+
+#eval show MetaM Unit from do
+  let env ← getEnv
+  let names := (← IO.FS.readFile "/tmp/idxinv/sample_names.txt").splitOn "\n" |>.filter (· ≠ "")
+  let set : Std.HashSet String := Std.HashSet.ofList names
+  let mut out : Array String := #[]
+  for (nm, ci) in env.constants.map₁.toList do
+    let u := (userName nm).toString
+    unless set.contains u do continue
+    unless (env.getModuleIdxFor? nm).isSome do continue
+    let ty ← (ppExpr ci.type)
+    let tyS := (toString ty).replace "\n" " "
+    let tyS := if tyS.length > 500 then String.mk (tyS.toList.take 500) ++ "…" else tyS
+    let vS ← match ci with
+      | .defnInfo d => do
+        let v ← ppExpr d.value
+        let s := (toString v).replace "\n" " "
+        pure (if s.length > 400 then String.mk (s.toList.take 400) ++ "…" else s)
+      | _ => pure ""
+    out := out.push s!"## {u}\nTYPE: {tyS}\nVALUE: {vS}\n"
+  IO.FS.writeFile "/tmp/idxinv/sample_show.txt" ("\n".intercalate out.toList)
+  IO.println s!"{out.size}"
+```
+
+### A.4 Sampling
+
+```python
+import random, json
+rows = [l.rstrip('\n').split('\t') for l in open('/tmp/idxinv/inventory.tsv') if l.strip()]
+rng = random.Random(SEED)                      # seeds used: 20261116, 7, 11 (25 per class), 5 (20 per class)
+for c in "GMRX":                               # the per-size SmallTensor families are sampled apart
+    pool = [r for r in rows if r[2] == c and 'Internal.Scalars' not in r[1]]
+    for r in rng.sample(pool, K): print(c, r[4])
+```
+
+### A.5 Names per class
+
+Names are without the `NumLean.` prefix, grouped by file; `defs/structures/instances` first, then `theorems`. The counts in parentheses add up to the class totals of Table 1a.
+
+
+<details>
+<summary>(G) generic in the index type already: 165 declarations</summary>
+
+```
+NumLean/Index/IndexType.lean
+  defs/structures/instances (3): IndexType.equivFin, IndexType.mk, IndexType.ofEquiv
+  theorems (3): IndexType.fromFin_toFin, IndexType.sum_fromFin, IndexType.toFin_fromFin
+NumLean/Index/Instances/IndexType.lean
+  defs/structures/instances (2): IndexType.instProd, IndexType.instSum
+  theorems (4): IndexType.fromFin_prod, IndexType.fromFin_sum, IndexType.toFin_prod, IndexType.toFin_sum
+NumLean/Index/Instances/TensorIndexType.lean
+  defs/structures/instances (3): FinHTuple.ofIndex, TensorIndexType.instTensorIndexTypeOfRankLeafLeafNat, TensorIndexType.instTensorIndexTypeOfRankProdHMulNatProdProd
+  theorems (1): FinHTuple.sum_ofIndex
+NumLean/Index/Shape.lean
+  defs/structures/instances (4): TensorIndexType.RowMajor.mk, TensorIndexType.fromFinHTuple, TensorIndexType.toFinHTuple, TensorIndexTypeOfRank.mk
+  theorems (1): TensorIndexType.toFinHTuple_fromFinHTuple
+NumLean/Rounding/Internal/Norm.lean
+  theorems (2): Internal.Tensor.rnorm_error_le, Internal.Tensor.rnorm_error_le_complex
+NumLean/Rounding/Internal/Products.lean
+  theorems (1): Internal.Tensor.dot_entry_error_le
+NumLean/Rounding/Tensor.lean
+  theorems (2): Tensor.rnorm_error_le, Tensor.rnorm_error_le_complex
+NumLean/SmallTensor/Convert.lean
+  defs/structures/instances (1): SmallTensor.ofTensor
+  theorems (7): SmallTensor.getElem_getElem_eq_array_get, SmallTensor.getElem_ofTensor, SmallTensor.getElem_ofTensor_nat, SmallTensor.getElem_ofTensor_nat₂, SmallTensor.getElem_toTensor, SmallTensor.get_getElem_eq_array_get, SmallTensor.toFin_fromFinHTuple_eq_flatIndex
+NumLean/Tensor/Algebra/Module.lean
+  theorems (6): Tensor.dot_eq_sum_data, Tensor.flatEquiv_add, Tensor.flatEquiv_neg, Tensor.flatEquiv_smul, Tensor.flatEquiv_sub, Tensor.sum_fin_flat
+NumLean/Tensor/Algebra/Normed.lean
+  defs/structures/instances (1): Tensor.toRnIsometryEquiv
+  theorems (10): Tensor.dist_toRn, Tensor.norm_toLp_flatEquiv, Tensor.norm_toRn, Tensor.toReal_inner, Tensor.toReal_re_inner_self, Tensor.toReal_rnorm_eq_sqrt_sum, Tensor.toRn_add, Tensor.toRn_neg, Tensor.toRn_smul, Tensor.toRn_sub
+NumLean/Tensor/Algebra/NormedLemmas.lean
+  theorems (2): Tensor.toRnIsometryEquiv_apply, Tensor.toRnIsometryEquiv_symm_apply
+NumLean/Tensor/Algebra/Ops.lean
+  theorems (1): Tensor.flatEquiv_zero
+NumLean/Tensor/Algebra/Products.lean
+  defs/structures/instances (11): Tensor.batchMatMul, Tensor.batchMatMulSharedLeft, Tensor.batchMatMulSharedRight, Tensor.conjTransposeMatMul, Tensor.dot, Tensor.matMul, Tensor.matMulConjTranspose, Tensor.matVecMul, Tensor.outer, Tensor.sum, Tensor.vecMatMul
+NumLean/Tensor/Algebra/ToRn.lean
+  defs/structures/instances (3): Tensor.fromRn, Tensor.toCn, Tensor.toRn
+  theorems (12): Tensor.flatEquiv_fromRn, Tensor.norm_toCn_eq_sqrt, Tensor.norm_toCn_sq, Tensor.norm_toRn_sq, Tensor.toCn_apply, Tensor.toCn_apply_eq_toRn, Tensor.toRealVec_eq_toRn, Tensor.toRn_apply, Tensor.toRn_fromRn, Tensor.toRn_injective, Tensor.toRn_surjective, Tensor.toRn_zero
+NumLean/Tensor/Algebra/ViewProducts.lean
+  defs/structures/instances (9): Tensor.InjectiveView.matMulAdd, Tensor.InjectiveView.matVecMulAdd, Tensor.InjectiveView.vecMatMulAdd, Tensor.View.batchMatMul, Tensor.View.conjTransposeMatMul, Tensor.View.matMul, Tensor.View.matMulConjTranspose, Tensor.View.matVecMul, Tensor.View.vecMatMul
+NumLean/Tensor/Algebra/ViewProductsLemmas.lean
+  defs/structures/instances (1): Tensor.View.rowMajorTuple
+  theorems (1): Tensor.View.sum_rowMajorTuple
+NumLean/Tensor/Basic.lean
+  defs/structures/instances (2): Tensor.ofFn, Tensor.offset
+  theorems (1): Tensor.getComp_getElem_eq_get
+NumLean/Tensor/BasicLemmas.lean
+  defs/structures/instances (1): Tensor.instToStringOfTensorIndexType
+NumLean/Tensor/Convert.lean
+  defs/structures/instances (3): Tensor.flatEquiv, Tensor.ofVector, Tensor.toVector
+  theorems (5): Tensor.flatEquiv_apply_get, Tensor.flatEquiv_symm_apply_data, Tensor.getElem_ofArray, Tensor.getElem_ofVector, Tensor.getElem_toVector
+NumLean/Tensor/HasFlatRepr.lean
+  defs/structures/instances (2): Tensor.blockComp, Tensor.instHasFlatReprTensor
+  theorems (1): Tensor.blockComp_eq_flatEquiv
+NumLean/Tensor/Internal/Flat.lean
+  defs/structures/instances (2): Tensor.flat, Tensor.ofFlat
+  theorems (8): Tensor.data_flat, Tensor.data_ofFlat, Tensor.flatEquiv_apply, Tensor.flat_ofFlat, Tensor.getElem_eq_getElem_flat, Tensor.getElem_flat, Tensor.get_data_eq_getElem_flat, Tensor.uget_eq_getElem_flat
+NumLean/Tensor/Internal/KernelEntries.lean
+  theorems (1): Tensor.tensorSum_map_reindex_eq_foldl
+NumLean/Tensor/Internal/ProductEntries.lean
+  theorems (2): Tensor.getElem_flat_cast, Tensor.getElem_flat_id_cast
+NumLean/Tensor/Internal/ReadBlock.lean
+  defs/structures/instances (2): Tensor.readBlock, Tensor.readBlockImpl
+NumLean/Tensor/Internal/RealAction.lean
+  defs/structures/instances (1): Tensor.realInner
+NumLean/Tensor/Map.lean
+  defs/structures/instances (6): Tensor.cmap, Tensor.cmapSum, Tensor.czipWith, Tensor.map, Tensor.mapSum, Tensor.zipWith
+NumLean/Tensor/MapLemmas.lean
+  theorems (10): Tensor.cmapSum_eq_foldl, Tensor.cmap_eq_ofFn, Tensor.czipWith_eq_ofFn, Tensor.getElem_cmap, Tensor.getElem_czipWith, Tensor.getElem_map, Tensor.getElem_zipWith, Tensor.mapSum_eq_foldl, Tensor.map_eq_ofFn, Tensor.zipWith_eq_ofFn
+NumLean/Tensor/Reshape.lean
+  theorems (3): Tensor.getElem_reindex, Tensor.getElem_reindex_of_fin, Tensor.getElem_reindex_to_fin
+NumLean/Tensor/Transpose.lean
+  defs/structures/instances (1): Tensor.transpose
+NumLean/Tensor/View.lean
+  defs/structures/instances (17): Tensor.BijectiveView.mk, Tensor.InjectiveView.fill, Tensor.InjectiveView.mk, Tensor.InjectiveView.set, Tensor.InjectiveView.toBijective, Tensor.View.extract, Tensor.View.flatLayout, Tensor.View.linearLayout, Tensor.View.mk, Tensor.View.sum, Tensor.View.toBijective, Tensor.View.toInjective, Tensor.instHAddInjectiveViewView, Tensor.instHSubInjectiveViewView, Tensor.instNegInjectiveView, Tensor.instSMulInjectiveView, Tensor.mkView
+  theorems (2): Tensor.InjectiveView.injective_flatLayout, Tensor.InjectiveView.injective_linearLayout
+NumLean/Tensor/ViewLemmas.lean
+  defs/structures/instances (1): Tensor.View.index
+  theorems (3): Tensor.View.data_mkView, Tensor.View.flatLayout_eval_prod, Tensor.View.val_fromFin_flatPosition
+```
+
+</details>
+
+
+<details>
+<summary>(M) mechanical: 131 declarations</summary>
+
+```
+NumLean/Algorithms/LogSumExp.lean
+  defs/structures/instances (5): Tensor.logSumExp, Tensor.logSumExpNaive, Tensor.softmax, Tensor.softmaxNaive, Tensor.sumExpSub
+  theorems (4): Tensor.getElem_softmax, Tensor.logSumExp_eq, Tensor.softmax_eq, Tensor.toReal_sumExpSub
+NumLean/Index/Instances/IndexType.lean
+  defs/structures/instances (1): IndexType.instFin
+NumLean/Index/Instances/TensorIndexType.lean
+  defs/structures/instances (1): TensorIndexType.instFinLeafLeafNat
+  theorems (1): TensorIndexType.instRowMajorFinLeafLeafNat
+NumLean/Index/Instances/UntypedIndex.lean
+  defs/structures/instances (6): instUntypedIndexFinInt, instUntypedIndexFinInt32, instUntypedIndexFinInt32Impl, instUntypedIndexFinInt64, instUntypedIndexFinInt64Impl, instUntypedIndexFinUSize
+  theorems (2): instUntypedIndexFinInt32_eq_impl, instUntypedIndexFinInt64_eq_impl
+NumLean/Index/UntypedIndex.lean
+  defs/structures/instances (1): instUntypedIndexFinNatLt
+NumLean/Interface/ComplexTensorKernel.lean
+  theorems (2): ComplexTensorKernelOps.getElem_tensorMap_id, ComplexTensorKernelOps.getElem_tensorZip_id
+NumLean/Interface/Host/Internal/StridedTensorType.lean
+  defs/structures/instances (2): ArrayType.copyGatherImpl, ArrayType.tensorOfData
+NumLean/Interface/Host/Internal/TensorType.lean
+  defs/structures/instances (1): ArrayType.copyGather
+NumLean/Interface/TensorAlgebraLemmas.lean
+  theorems (4): TensorRingOps.getElem_tensorAxpy_id, TensorRingOps.getElem_tensorMul_id, TensorRingOps.getElem_tensorScal_id, TensorRingOps.tensorDot_id_eq_sum
+NumLean/Interface/TensorKernel.lean
+  theorems (2): TensorKernelOps.getElem_tensorMap_id, TensorKernelOps.getElem_tensorZip_id
+NumLean/Interface/TensorType.lean
+  theorems (1): TensorType.getElem_copyGather
+NumLean/Rounding/Algorithms.lean
+  theorems (6): Tensor.logSumExpNaive_error_le, Tensor.logSumExp_error_le, Tensor.logSumExp_error_le_of_huge_spread, Tensor.softmaxNaive_error_le, Tensor.softmax_error_le, Tensor.softmax_error_le_of_huge_spread
+NumLean/Rounding/AlgorithmsLemmas.lean
+  theorems (9): Tensor.LogSumExp.isFinite_exp_sub_of_isFinite_sumExpSub, Tensor.LogSumExp.logSumExp_error_le_of_sum_error_le, Tensor.LogSumExp.maxEntry_sub_le_of_spread_le, Tensor.LogSumExp.one_le_sum_exp_sub_maxEntry, Tensor.LogSumExp.softmax_error_le_of_sum_error_le, Tensor.LogSumExp.sumExpSub_error_le, Tensor.LogSumExp.sumExpSub_error_le_of_huge_spread, Tensor.isFinite_exp_of_isFinite_sumExp, Tensor.sumExp_error_le
+NumLean/Rounding/Internal/LogSumExp.lean
+  theorems (5): Internal.Tensor.logSumExpNaive_error_le, Internal.Tensor.softmaxNaive_error_le, Internal.Tensor.softmax_error_le, Internal.Tensor.softmax_error_le_of_huge_spread, Internal.Tensor.sumExp_facts
+NumLean/Rounding/Internal/Products.lean
+  theorems (2): LawfulRoundingComplexTensorRingOps.tensorDot_id_error_le, LawfulRoundingTensorRingOps.tensorDot_id_error_le
+NumLean/Rounding/TensorLemmas.lean
+  theorems (6): Tensor.exists_toReal_maxEntry_eq, Tensor.exists_toReal_minEntry_eq, Tensor.isFinite_maxEntry, Tensor.isFinite_minEntry, Tensor.toReal_le_toReal_maxEntry, Tensor.toReal_minEntry_le_toReal
+NumLean/Tensor/Append.lean
+  defs/structures/instances (3): Tensor.append, Tensor.appendRows, Tensor.push
+  theorems (3): Tensor.data_append, Tensor.data_appendRows, Tensor.data_push
+NumLean/Tensor/Basic.lean
+  defs/structures/instances (2): Tensor.head, Tensor.last
+NumLean/Tensor/BasicLemmas.lean
+  theorems (17): Tensor.getElem_fin_eq_getElem_nat, Tensor.getElem_int32_eq_getElem_int_fin, Tensor.getElem_int64_eq_getElem_int_fin, Tensor.getElem_int_eq_getElem_nat, Tensor.getElem_nat_congr, Tensor.getElem_nat_eq_getElem_fin, Tensor.getElem_ofFn_nat, Tensor.getElem_replicate_nat, Tensor.getElem_setElem_nat_eq, Tensor.getElem_setElem_nat_ne, Tensor.getElem_usize_eq_getElem_nat, Tensor.head_eq_getElem, Tensor.last_eq_getElem, Tensor.setElem_int32_eq_setElem_int_fin, Tensor.setElem_int64_eq_setElem_int_fin, Tensor.setElem_int_eq_setElem_nat, Tensor.setElem_usize_eq_setElem_nat
+NumLean/Tensor/Bucket.lean
+  defs/structures/instances (3): Tensor.Bucketed.gather, Tensor.Bucketed.raggedBucket, Tensor.Bucketed.toRagged
+  theorems (2): Tensor.Bucketed.getElem_gather, Tensor.Bucketed.sourceMap_get
+NumLean/Tensor/Gather.lean
+  defs/structures/instances (1): Tensor.gather
+  theorems (1): Tensor.getElem_gather
+NumLean/Tensor/Instances/CopyInto.lean
+  theorems (1): Tensor.copySlice_id_eq
+NumLean/Tensor/Lookup.lean
+  defs/structures/instances (5): Tensor.LookupMap.Valid.mk, Tensor.LookupMap.decideValid, Tensor.LookupMap.get, Tensor.LookupMap.identity, Tensor.LookupMap.ofFn
+  theorems (7): Tensor.LookupMap.get_bound, Tensor.LookupMap.get_identity, Tensor.LookupMap.get_ofFn, Tensor.LookupMap.get_val, Tensor.LookupMap.identity_table, Tensor.LookupMap.ofFn_table, Tensor.LookupMap.valid_iff
+NumLean/Tensor/Map.lean
+  defs/structures/instances (2): Tensor.cmapMax, Tensor.mapMax
+NumLean/Tensor/MaxEntry.lean
+  defs/structures/instances (2): Tensor.maxEntry, Tensor.minEntry
+NumLean/Tensor/NDArrayLemmas.lean
+  theorems (6): Tensor.NDArray.toTensor?_append, Tensor.NDArray.toTensor?_appendRows, Tensor.NDArray.toTensor?_emptyWithCapacity, Tensor.NDArray.toTensor?_push, Tensor.NDArray.withTensor_append, Tensor.NDArray.withTensor_push
+NumLean/Tensor/Ragged.lean
+  defs/structures/instances (6): Tensor.Ragged.finish, Tensor.Ragged.mk, Tensor.Ragged.mk?, Tensor.Ragged.segmentIndex, Tensor.Ragged.segmentLength, Tensor.Ragged.start
+  theorems (8): Tensor.Ragged.finish_eq_offset, Tensor.Ragged.finish_le_nValues, Tensor.Ragged.mk?_eq_none, Tensor.Ragged.mk?_eq_some, Tensor.Ragged.start_add_segmentLength, Tensor.Ragged.start_add_segmentLength_le, Tensor.Ragged.start_eq_offset, Tensor.Ragged.start_le_finish
+NumLean/Tensor/Reshape.lean
+  theorems (1): Tensor.getElem_nat_reindex
+```
+
+</details>
+
+
+<details>
+<summary>(R) needs redesign: 866 declarations</summary>
+
+```
+NumLean/Algorithms/LinearInterp.lean
+  defs/structures/instances (1): Tensor.linearInterp
+NumLean/Algorithms/LogSumExp.lean
+  defs/structures/instances (1): Tensor.sumExp
+  theorems (1): Tensor.sumExpSub_eq_foldl
+NumLean/Index/FinHTuple.lean
+  defs/structures/instances (21): FinHTuple.equivFin, FinHTuple.fintype, FinHTuple.instCoeLeafNatFin, FinHTuple.instCoeOutHTupleNat, FinHTuple.instCoeOutLeafNat, FinHTuple.instFintype, FinHTuple.instGetElemLeafNatToFinOfFin, FinHTuple.instGetElemValOfHTupleNat, FinHTuple.instSetElemLeafNatToFinOfFin, FinHTuple.instSetElemValOfHTupleNat, FinHTuple.leafEquiv, FinHTuple.mk, FinHTuple.ofEntry, FinHTuple.ofFin, FinHTuple.ofNatLt, FinHTuple.prod, FinHTuple.prodEquiv, FinHTuple.toFin, FinHTuple.toNat, FinHTuple.unitEquiv, FinHTuple.zeroRangeEquiv
+  theorems (10): FinHTuple.card_eq_numel, FinHTuple.ext, FinHTuple.ext_iff, FinHTuple.instCanLiftHTupleNatValElementwiseLT, FinHTuple.instCanLiftNatLeafToScalarValLt, FinHTuple.leafEquiv_apply, FinHTuple.leafEquiv_symm_apply_val, FinHTuple.prodEquiv_apply, FinHTuple.prodEquiv_symm_apply_val, FinHTuple.val_mem_zero_shape
+NumLean/Index/FinHTupleLemmas.lean
+  theorems (13): FinHTuple.coe_eq_val_toScalar, FinHTuple.equivFin_val_eq_linearIndex_zero, FinHTuple.getElem_toFin, FinHTuple.getElem_val, FinHTuple.ofFin_toFin, FinHTuple.ofNatLt_val_toScalar, FinHTuple.setElem_toFin, FinHTuple.setElem_val, FinHTuple.toFin_ofFin, FinHTuple.toFin_val_eq_val_toScalar, FinHTuple.toNat_eq_val_toScalar, FinHTuple.unitEquiv_apply, FinHTuple.val_injective
+NumLean/Index/Instances/IndexType.lean
+  defs/structures/instances (2): IndexType.instBoolOfNatNat, IndexType.instUnitOfNatNat
+NumLean/Index/Instances/TensorIndexType.lean
+  defs/structures/instances (4): TensorIndexType.finHTupleIndexType, TensorIndexType.instFinHTupleNumel, TensorIndexType.instTensorIndexTypeOfRankFinHTupleNumel, TensorIndexType.instTensorIndexTypeOfRankUnitOfNatNatUnitUnit
+  theorems (7): FinHTuple.fromFin_leaf, FinHTuple.rowMajorIndex_fromFin, FinHTuple.sum_fromFin, Tensor.layout_id_fromFin, TensorIndexType.finHTuple_fromFin_eq_equivFin_symm, TensorIndexType.finHTuple_toFin_eq_equivFin, TensorIndexType.instRowMajorFinHTupleNumel
+NumLean/Index/Internal/Descriptor.lean
+  defs/structures/instances (2): Tensor.Layout.offsetUSize, Tensor.Layout.pushTo
+NumLean/Index/Internal/LayoutInjective.lean
+  theorems (21): FinHTupleMap.bijective_colMajorMap, FinHTupleMap.bijective_comp, FinHTupleMap.bijective_contiguous1D_self, FinHTupleMap.bijective_id, FinHTupleMap.bijective_of_cast, FinHTupleMap.bijective_pair, FinHTupleMap.bijective_rowMajorMap, FinHTupleMap.injective_comp, FinHTupleMap.injective_const_singleton, FinHTupleMap.injective_contiguous1D, FinHTupleMap.injective_id, FinHTupleMap.injective_of_cast, FinHTupleMap.injective_of_fst, FinHTupleMap.injective_of_pair, FinHTupleMap.injective_of_snd, FinHTupleMap.injective_point, FinHTupleMap.injective_prod_left, FinHTupleMap.injective_prod_right, FinHTupleMap.injective_rowMajorMap, FinHTupleMap.injective_strided1D, FinHTupleMap.injective_unitBatch
+NumLean/Index/Internal/LayoutRange.lean
+  theorems (26): FinHTupleMap.disjoint_range_comp_of_injective, FinHTupleMap.disjoint_range_linearize, FinHTupleMap.disjoint_range_of_eval_ne, FinHTupleMap.disjoint_range_pair_left, FinHTupleMap.disjoint_range_pair_right, FinHTupleMap.disjoint_range_point, FinHTupleMap.eval_rangeNatInv, FinHTupleMap.indexFun_apply, FinHTupleMap.indexFun_injective, FinHTupleMap.invFun_indexFun_eq_rangeNatInv, FinHTupleMap.mem_rangeNat_eval, FinHTupleMap.mem_rangeNat_iff_mem_range_indexFun, FinHTupleMap.mem_rangeNat_lt, FinHTupleMap.mem_rangeNat_of_eval_eq, FinHTupleMap.mem_rangeNat_rowMajorIndex, FinHTupleMap.mem_rangeNat_rowMajorMap, FinHTupleMap.mem_range_eval, FinHTupleMap.mem_range_iff_mem_rangeNat, FinHTupleMap.mem_range_lt, FinHTupleMap.rangeNatInv_eq_of_eval_eq, FinHTupleMap.rangeNatInv_eval, FinHTupleMap.rangeNatInv_lt_src, FinHTupleMap.rangeNatInv_rowMajorIndex, FinHTupleMap.rangeNatInv_rowMajorMap, FinHTupleMap.rangeNatInv_unitBatch, FinHTupleMap.rangeNat_unitBatch
+NumLean/Index/Internal/Pretty.lean
+  defs/structures/instances (6): FinHTuple.Pretty.Orientation.col, FinHTuple.Pretty.Orientation.row, FinHTuple.Pretty.leafValues, FinHTuple.Pretty.lines, FinHTuple.Pretty.lines.matrix, FinHTuple.printTensor
+NumLean/Index/Layout.lean
+  defs/structures/instances (12): FinHTupleMap.Bijective, FinHTupleMap.Injective, FinHTupleMap.eval, FinHTupleMap.evalFin, FinHTupleMap.indexFun, FinHTupleMap.instCoeFunForallHTupleNat, FinHTupleMap.instGetElemHTupleNatFinHTupleElementwiseLT, FinHTupleMap.mk, FinHTupleMap.range, FinHTupleMap.rangeNat, FinHTupleMap.rangeNatInv, Tensor.Layout
+  theorems (10): FinHTupleMap.evalFin_val, FinHTupleMap.eval_lt, FinHTupleMap.eval_mk, FinHTupleMap.eval_toScalar_lt, FinHTupleMap.eval_toScalar_lt_fin, FinHTupleMap.eval_toScalar_lt_of_entry, FinHTupleMap.eval_toScalar_lt_of_mem, FinHTupleMap.getElem_isLt, FinHTupleMap.getElem_val, FinHTupleMap.not_le_toScalar_of_mem
+NumLean/Index/LayoutConstructors.lean
+  defs/structures/instances (23): FinHTupleMap.cast, FinHTupleMap.colMajorMap, FinHTupleMap.comp, FinHTupleMap.const, FinHTupleMap.contiguous1D, FinHTupleMap.fst, FinHTupleMap.fstMap, FinHTupleMap.id, FinHTupleMap.linearizeColMajor, FinHTupleMap.linearizeRowMajor, FinHTupleMap.pair, FinHTupleMap.point, FinHTupleMap.prod, FinHTupleMap.rowMajorMap, FinHTupleMap.snd, FinHTupleMap.sndMap, FinHTupleMap.strided1D, FinHTupleMap.unitBatch, Tensor.Layout.colMajor, Tensor.Layout.contiguous1D, Tensor.Layout.id, Tensor.Layout.rowMajor, Tensor.Layout.swap
+  theorems (17): FinHTupleMap.eval_cast, FinHTupleMap.eval_cast_rowMajorMap, FinHTupleMap.eval_colMajorMap, FinHTupleMap.eval_comp, FinHTupleMap.eval_comp_sndMap, FinHTupleMap.eval_const, FinHTupleMap.eval_contiguous1D, FinHTupleMap.eval_fst, FinHTupleMap.eval_pair, FinHTupleMap.eval_point, FinHTupleMap.eval_prod, FinHTupleMap.eval_rowMajorMap, FinHTupleMap.eval_rowMajorMap_eq_linearIndex, FinHTupleMap.eval_snd, FinHTupleMap.eval_strided1D, FinHTupleMap.eval_unitBatch, FinHTupleMap.id_eval
+NumLean/Index/LayoutLemmas.lean
+  theorems (3): Tensor.Layout.injective_id, Tensor.Layout.mem_rangeNat_id, Tensor.Layout.rangeNatInv_id
+NumLean/Interface/ComplexTensorKernel.lean
+  defs/structures/instances (2): ComplexTensorKernelOps.mk, LawfulComplexTensorKernelOps.mk
+  theorems (2): ComplexTensorKernelOps.getElem_tensorMap, ComplexTensorKernelOps.getElem_tensorZip
+NumLean/Interface/Host/Internal/BufferTensorKernel.lean
+  defs/structures/instances (4): Buffer.tensorMap, Buffer.tensorMapImpl, Buffer.tensorZip, Buffer.tensorZipImpl
+NumLean/Interface/Host/Internal/Complex64/NativeTensorAlgebra.lean
+  defs/structures/instances (7): Complex64.gemmNativeOn, Complex64.gemvNativeOn, Complex64.tensorDotNative, Complex64.tensorGemmNative, Complex64.tensorGemmNewNative, Complex64.tensorGemvNative, Complex64.tensorGemvNewNative
+NumLean/Interface/Host/Internal/Complex64/TensorAlgebra.lean
+  defs/structures/instances (5): Complex64.tensorDot, Complex64.tensorGemm, Complex64.tensorGemmNew, Complex64.tensorGemv, Complex64.tensorGemvNew
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean
+  defs/structures/instances (15): ArrayType.gemmRun, ArrayType.gemmWithBeta, ArrayType.gemvRun, ArrayType.gemvWithBeta, ArrayType.tensorAxpyImpl, ArrayType.tensorAxpySelfImpl, ArrayType.tensorDotImpl, ArrayType.tensorGemmImpl, ArrayType.tensorGemmNewImpl, ArrayType.tensorGemvImpl, ArrayType.tensorGemvNewImpl, ArrayType.tensorGerImpl, ArrayType.tensorMulImpl, ArrayType.tensorScalImpl, ArrayType.tensorSumImpl
+NumLean/Interface/Host/Internal/StridedTensorKernel.lean
+  defs/structures/instances (4): ArrayType.tensorMapImpl, ArrayType.tensorMapMaxImpl, ArrayType.tensorMapSumImpl, ArrayType.tensorZipImpl
+NumLean/Interface/Host/Internal/StridedTensorType.lean
+  defs/structures/instances (4): ArrayType.copySliceImpl, ArrayType.copySliceSelfImpl, ArrayType.layoutGatherImpl, ArrayType.swapSliceSelfImpl
+NumLean/Interface/Host/Internal/TensorAlgebra.lean
+  defs/structures/instances (11): ArrayType.tensorAxpy, ArrayType.tensorAxpySelf, ArrayType.tensorDot, ArrayType.tensorGemm, ArrayType.tensorGemmNew, ArrayType.tensorGemv, ArrayType.tensorGemvNew, ArrayType.tensorGer, ArrayType.tensorMul, ArrayType.tensorScal, ArrayType.tensorSum
+  theorems (22): ArrayType.atLayout_tensorAxpy, ArrayType.atLayout_tensorAxpySelf, ArrayType.atLayout_tensorGemm, ArrayType.atLayout_tensorGemv, ArrayType.atLayout_tensorGer, ArrayType.atLayout_tensorMul, ArrayType.atLayout_tensorScal, ArrayType.getElem_tensorGemmNew_eq_foldl, ArrayType.getElem_tensorGemvNew_eq_foldl, ArrayType.tensorDot_eq_foldl, ArrayType.tensorDot_eq_vector_tensorDot, ArrayType.tensorSum_eq_foldl, ArrayType.tensorSum_eq_vector_tensorSum, ArrayType.toVector_tensorAxpy, ArrayType.toVector_tensorAxpySelf, ArrayType.toVector_tensorGemm, ArrayType.toVector_tensorGemmNew, ArrayType.toVector_tensorGemv, ArrayType.toVector_tensorGemvNew, ArrayType.toVector_tensorGer, ArrayType.toVector_tensorMul, ArrayType.toVector_tensorScal
+NumLean/Interface/Host/Internal/TensorKernel.lean
+  defs/structures/instances (4): ArrayType.tensorMap, ArrayType.tensorMapMax, ArrayType.tensorMapSum, ArrayType.tensorZip
+NumLean/Interface/Host/Internal/TensorScatter.lean
+  defs/structures/instances (2): ArrayType.tensorScatterAdd, ArrayType.tensorScatterAddImpl
+  theorems (1): ArrayType.toVector_tensorScatterAdd
+NumLean/Interface/Host/Internal/TensorType.lean
+  defs/structures/instances (3): ArrayType.copySlice, ArrayType.copySliceSelf, ArrayType.swapSliceSelf
+  theorems (1): ArrayType.toVector_copyGather
+NumLean/Interface/Spec/LayoutMap.lean
+  defs/structures/instances (2): Tensor.Layout.map, Tensor.Layout.map₂
+NumLean/Interface/Spec/LayoutMapLemmas.lean
+  theorems (4): Fold.fold_layout_ext, Tensor.Layout.getElem_map, Tensor.Layout.getElem_map₂, Tensor.Layout.ne_apply_of_disjoint_range
+NumLean/Interface/Spec/TensorAlgebra.lean
+  defs/structures/instances (11): Vector.tensorAxpy, Vector.tensorAxpySelf, Vector.tensorDot, Vector.tensorGemm, Vector.tensorGemmNew, Vector.tensorGemv, Vector.tensorGemvNew, Vector.tensorGer, Vector.tensorMul, Vector.tensorScal, Vector.tensorSum
+NumLean/Interface/Spec/TensorAlgebraFoldl.lean
+  theorems (7): Vector.getElem_tensorGemmNew_eq_foldl, Vector.getElem_tensorGemm_eq_foldl, Vector.getElem_tensorGemvNew_eq_foldl, Vector.getElem_tensorGemv_eq_foldl, Vector.tensorDot_eq_foldl, Vector.tensorSum_eq_foldl, Vector.tensorSum_id_eq_foldl
+NumLean/Interface/Spec/TensorAlgebraLemmas.lean
+  theorems (22): Vector.getElem_tensorAxpy, Vector.getElem_tensorAxpySelf, Vector.getElem_tensorAxpySelf_eval, Vector.getElem_tensorAxpy_eval, Vector.getElem_tensorGemm, Vector.getElem_tensorGemmNew, Vector.getElem_tensorGemv, Vector.getElem_tensorGemvNew, Vector.getElem_tensorGer, Vector.getElem_tensorGer_eval, Vector.getElem_tensorMul, Vector.getElem_tensorMul_eval, Vector.getElem_tensorScal, Vector.getElem_tensorScal_eval, Vector.tensorDot_eq_sum, Vector.tensorGemmNew_conj_eq, Vector.tensorGemmNew_eq_tensorGemm, Vector.tensorGemm_conj_eq, Vector.tensorGemvNew_conj_eq, Vector.tensorGemvNew_eq_tensorGemv, Vector.tensorGemv_conj_eq, Vector.tensorSum_eq_sum
+NumLean/Interface/Spec/TensorKernel.lean
+  defs/structures/instances (2): Vector.tensorMap, Vector.tensorZip
+NumLean/Interface/Spec/TensorKernelLemmas.lean
+  theorems (4): Vector.getElem_tensorMap, Vector.getElem_tensorMap_eval, Vector.getElem_tensorZip, Vector.getElem_tensorZip_eval
+NumLean/Interface/Spec/TensorScatter.lean
+  defs/structures/instances (4): Vector.tensorScatterAdd, Vector.tensorScatterAddAt, Vector.tensorScatterContribution, Vector.tensorScatterContributionSum
+NumLean/Interface/Spec/TensorScatterLemmas.lean
+  theorems (2): Vector.getElem_tensorScatterAdd, Vector.tensorScatterAddAt_eq_initial_add_contributionSum
+NumLean/Interface/Spec/TensorType.lean
+  defs/structures/instances (4): Vector.copyGather, Vector.copySlice, Vector.copySliceSelf, Vector.swapSliceSelf
+NumLean/Interface/Spec/TensorTypeLemmas.lean
+  theorems (4): Vector.getElem_copyGather, Vector.getElem_copySlice, Vector.getElem_copySliceSelf, Vector.getElem_swapSliceSelf
+NumLean/Interface/TensorAlgebra.lean
+  defs/structures/instances (2): LawfulTensorRingOps.mk, TensorRingOps.mk
+NumLean/Interface/TensorAlgebraLemmas.lean
+  theorems (18): TensorRingOps.getElem_tensorAxpy, TensorRingOps.getElem_tensorAxpySelf, TensorRingOps.getElem_tensorGemm, TensorRingOps.getElem_tensorGemmNew, TensorRingOps.getElem_tensorGemv, TensorRingOps.getElem_tensorGemvNew, TensorRingOps.getElem_tensorGer, TensorRingOps.getElem_tensorMul, TensorRingOps.getElem_tensorScal, TensorRingOps.tensorDot_eq_sum, TensorRingOps.tensorGemmNew_conj_eq, TensorRingOps.tensorGemmNew_eq_tensorGemm, TensorRingOps.tensorGemm_conj_eq, TensorRingOps.tensorGemvNew_conj_eq, TensorRingOps.tensorGemvNew_eq_tensorGemv, TensorRingOps.tensorGemv_conj_eq, TensorRingOps.tensorSum_eq_sum, TensorRingOps.val_toFin_finHTuple
+NumLean/Interface/TensorKernel.lean
+  defs/structures/instances (2): LawfulTensorKernelOps.mk, TensorKernelOps.mk
+  theorems (2): TensorKernelOps.getElem_tensorMap, TensorKernelOps.getElem_tensorZip
+NumLean/Interface/TensorScatter.lean
+  defs/structures/instances (2): LawfulTensorScatterAddOps.mk, TensorScatterAddOps.mk
+NumLean/Interface/TensorType.lean
+  defs/structures/instances (1): TensorType.mk
+  theorems (3): TensorType.getElem_copySlice, TensorType.getElem_copySliceSelf, TensorType.getElem_swapSliceSelf
+NumLean/Loop/HTupleRangeLemmas.lean
+  defs/structures/instances (2): FinHTuple.zeroRangeEquivFin, FinHTuple.zeroRangeEquivNatRange
+  theorems (4): FinHTuple.sum_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry, FinHTuple.sum_map_entries_zeroRange, FinHTuple.sum_zeroRange_eq_fin
+NumLean/Rounding/Algorithms.lean
+  theorems (2): Tensor.linearInterp_error_le, Tensor.linearInterp_error_le_of_perturb
+NumLean/Rounding/ComplexInterface.lean
+  defs/structures/instances (1): LawfulRoundingComplexTensorRingOps.mk
+NumLean/Rounding/Interface.lean
+  defs/structures/instances (1): LawfulRoundingTensorRingOps.mk
+NumLean/Rounding/Internal/Host.lean
+  theorems (1): ArrayType.gemvEntry_error_le
+NumLean/Rounding/Internal/LinearInterp.lean
+  theorems (2): Internal.Tensor.linearInterp_error_le, Internal.Tensor.linearInterp_error_le_of_perturb
+NumLean/Rounding/SmallTensorLemmas.lean
+  theorems (6): SmallTensor.isFinite_getElem_abs, SmallTensor.isFinite_getElem_max, SmallTensor.isFinite_getElem_min, SmallTensor.toReal_getElem_abs, SmallTensor.toReal_getElem_max, SmallTensor.toReal_getElem_min
+NumLean/Rounding/TensorLemmas.lean
+  theorems (2): Tensor.maxEntry_spec, Tensor.minEntry_spec
+NumLean/SmallTensor/Basic.lean
+  defs/structures/instances (5): FinHTuple.ix1, FinHTuple.ix2, SmallTensor.get, SmallTensor.ofFn, SmallTensorOps.mk
+  theorems (1): FinHTuple.ix1_eq_ofFin
+NumLean/SmallTensor/Convert.lean
+  theorems (2): SmallTensor.flatIndex_eq_toFin, SmallTensor.unflatten_eq_fromFin
+NumLean/SmallTensor/Cross.lean
+  defs/structures/instances (5): SmallTensor.cross, SmallTensor.crossFn, SmallTensor.cross₃, SmallTensor.row, SmallTensor.snocRow
+  theorems (4): SmallTensor.cross₃_eq_cross, SmallTensor.getElem_cross, SmallTensor.getElem_crossFn, SmallTensor.getElem_row
+NumLean/SmallTensor/CrossLemmas.lean
+  theorems (4): SmallTensor.dot_cross_row, SmallTensor.matrixEquiv_snocRow_castSucc, SmallTensor.matrixEquiv_snocRow_last, SmallTensor.vecEquiv_cross₃
+NumLean/SmallTensor/Det.lean
+  defs/structures/instances (2): SmallTensor.det, SmallTensor.inv
+  theorems (1): SmallTensor.det_eq_detFn
+NumLean/SmallTensor/DetLemmas.lean
+  theorems (10): AdaptiveFloat.eval_det, AdaptiveFloat.eval_perm, AdaptiveFloat.sign_det, AdaptiveFloat.size_det_eq_zero_iff, SmallTensor.det_eq_det, SmallTensor.matrixEquiv_inv, SmallTensor.matrixEquiv_inv_matMul, SmallTensor.matrixEquiv_matMul_inv, SmallTensor.perm_eq_permanent, SmallTensor.perm_eq_sum_prod
+NumLean/SmallTensor/Elementwise.lean
+  defs/structures/instances (3): SmallTensor.abs, SmallTensor.max, SmallTensor.min
+  theorems (3): SmallTensor.getElem_abs, SmallTensor.getElem_max, SmallTensor.getElem_min
+NumLean/SmallTensor/Equiv.lean
+  defs/structures/instances (4): SmallTensor.equivFun, SmallTensor.linearEquivFun, SmallTensor.matrixEquiv, SmallTensor.vecEquiv
+  theorems (9): SmallTensor.equivFun_apply, SmallTensor.equivFun_symm_apply, SmallTensor.linearEquivFun_apply, SmallTensor.linearEquivFun_symm_apply, SmallTensor.linearEquivFun_toEquiv, SmallTensor.matrixEquiv_apply, SmallTensor.matrixEquiv_outer, SmallTensor.matrixEquiv_transpose, SmallTensor.vecEquiv_apply
+NumLean/SmallTensor/GetElemLemmas.lean
+  defs/structures/instances (5): SmallTensor.instGetElemFinHTupleTrue, SmallTensor.instGetElemLeafNatFinTrue, SmallTensor.instGetElemLeafNatLt, SmallTensor.instGetElemProdNatLeafProdAndLtFstSnd, SmallTensor.instGetElemProdNatLeafProdFinTrue
+  theorems (15): SmallTensor.ext, SmallTensor.ext_iff, SmallTensor.getElem_const, SmallTensor.getElem_eq_get, SmallTensor.getElem_fin, SmallTensor.getElem_fin₂, SmallTensor.getElem_ix1, SmallTensor.getElem_ix2, SmallTensor.getElem_ofFn, SmallTensor.getElem_ofFn_nat, SmallTensor.getElem_ofFn_nat₂, SmallTensor.get_eq_getElem, SmallTensor.get_ix1, SmallTensor.get_ix2, SmallTensor.ofFn_getElem
+NumLean/SmallTensor/Internal/HasFlatRepr.lean
+  defs/structures/instances (6): SmallTensor.flatIndex, SmallTensor.getFlat, SmallTensor.ofFlat, SmallTensor.readFlatImpl, SmallTensor.unflatten, SmallTensor.writeFlatImpl
+  theorems (4): SmallTensor.flatIndex_val, SmallTensor.getComp_eq_getElem, SmallTensor.getFlat_ofFlat, SmallTensor.unflatten_flatIndex
+NumLean/SmallTensor/Internal/Packed.lean
+  defs/structures/instances (5): SmallTensor.Packed.get, SmallTensor.Packed.ofFn, SmallTensor.Packed.read, SmallTensor.Packed.uget, SmallTensor.packedOps
+  theorems (7): SmallTensor.Packed.ext, SmallTensor.Packed.ext_iff, SmallTensor.Packed.get_ofFn, SmallTensor.Packed.ofFn_read_rowMajorIndex, SmallTensor.Packed.read_eq_get, SmallTensor.Packed.read_rowMajorIndex_ofFn, SmallTensor.Packed.uget_eq_get
+NumLean/SmallTensor/Internal/Scalars/Float32.lean
+  defs/structures/instances (66): SmallTensor.Float32.T1.get, SmallTensor.Float32.T1.ofFn, SmallTensor.Float32.T10.get, SmallTensor.Float32.T10.ofFn, SmallTensor.Float32.T11.get, SmallTensor.Float32.T11.ofFn, SmallTensor.Float32.T12.get, SmallTensor.Float32.T12.ofFn, SmallTensor.Float32.T13.get, SmallTensor.Float32.T13.ofFn, SmallTensor.Float32.T14.get, SmallTensor.Float32.T14.ofFn, SmallTensor.Float32.T15.get, SmallTensor.Float32.T15.ofFn, SmallTensor.Float32.T16.get, SmallTensor.Float32.T16.ofFn, SmallTensor.Float32.T1x1.get, SmallTensor.Float32.T1x1.ofFn, SmallTensor.Float32.T1x2.get, SmallTensor.Float32.T1x2.ofFn, SmallTensor.Float32.T1x3.get, SmallTensor.Float32.T1x3.ofFn, SmallTensor.Float32.T1x4.get, SmallTensor.Float32.T1x4.ofFn, SmallTensor.Float32.T2.get, SmallTensor.Float32.T2.ofFn, SmallTensor.Float32.T2x1.get, SmallTensor.Float32.T2x1.ofFn, SmallTensor.Float32.T2x2.get, SmallTensor.Float32.T2x2.ofFn, SmallTensor.Float32.T2x3.get, SmallTensor.Float32.T2x3.ofFn, SmallTensor.Float32.T2x4.get, SmallTensor.Float32.T2x4.ofFn, SmallTensor.Float32.T3.get, SmallTensor.Float32.T3.ofFn, SmallTensor.Float32.T3x1.get, SmallTensor.Float32.T3x1.ofFn, SmallTensor.Float32.T3x2.get, SmallTensor.Float32.T3x2.ofFn, SmallTensor.Float32.T3x3.get, SmallTensor.Float32.T3x3.ofFn, SmallTensor.Float32.T3x4.get, SmallTensor.Float32.T3x4.ofFn, SmallTensor.Float32.T4.get, SmallTensor.Float32.T4.ofFn, SmallTensor.Float32.T4x1.get, SmallTensor.Float32.T4x1.ofFn, SmallTensor.Float32.T4x2.get, SmallTensor.Float32.T4x2.ofFn, SmallTensor.Float32.T4x3.get, SmallTensor.Float32.T4x3.ofFn, SmallTensor.Float32.T4x4.get, SmallTensor.Float32.T4x4.ofFn, SmallTensor.Float32.T5.get, SmallTensor.Float32.T5.ofFn, SmallTensor.Float32.T6.get, SmallTensor.Float32.T6.ofFn, SmallTensor.Float32.T7.get, SmallTensor.Float32.T7.ofFn, SmallTensor.Float32.T8.get, SmallTensor.Float32.T8.ofFn, SmallTensor.Float32.T9.get, SmallTensor.Float32.T9.ofFn, SmallTensor.Float32.get, SmallTensor.Float32.ofFn
+  theorems (66): SmallTensor.Float32.T1.get_const, SmallTensor.Float32.T1.get_ofFn, SmallTensor.Float32.T10.get_const, SmallTensor.Float32.T10.get_ofFn, SmallTensor.Float32.T11.get_const, SmallTensor.Float32.T11.get_ofFn, SmallTensor.Float32.T12.get_const, SmallTensor.Float32.T12.get_ofFn, SmallTensor.Float32.T13.get_const, SmallTensor.Float32.T13.get_ofFn, SmallTensor.Float32.T14.get_const, SmallTensor.Float32.T14.get_ofFn, SmallTensor.Float32.T15.get_const, SmallTensor.Float32.T15.get_ofFn, SmallTensor.Float32.T16.get_const, SmallTensor.Float32.T16.get_ofFn, SmallTensor.Float32.T1x1.get_const, SmallTensor.Float32.T1x1.get_ofFn, SmallTensor.Float32.T1x2.get_const, SmallTensor.Float32.T1x2.get_ofFn, SmallTensor.Float32.T1x3.get_const, SmallTensor.Float32.T1x3.get_ofFn, SmallTensor.Float32.T1x4.get_const, SmallTensor.Float32.T1x4.get_ofFn, SmallTensor.Float32.T2.get_const, SmallTensor.Float32.T2.get_ofFn, SmallTensor.Float32.T2x1.get_const, SmallTensor.Float32.T2x1.get_ofFn, SmallTensor.Float32.T2x2.get_const, SmallTensor.Float32.T2x2.get_ofFn, SmallTensor.Float32.T2x3.get_const, SmallTensor.Float32.T2x3.get_ofFn, SmallTensor.Float32.T2x4.get_const, SmallTensor.Float32.T2x4.get_ofFn, SmallTensor.Float32.T3.get_const, SmallTensor.Float32.T3.get_ofFn, SmallTensor.Float32.T3x1.get_const, SmallTensor.Float32.T3x1.get_ofFn, SmallTensor.Float32.T3x2.get_const, SmallTensor.Float32.T3x2.get_ofFn, SmallTensor.Float32.T3x3.get_const, SmallTensor.Float32.T3x3.get_ofFn, SmallTensor.Float32.T3x4.get_const, SmallTensor.Float32.T3x4.get_ofFn, SmallTensor.Float32.T4.get_const, SmallTensor.Float32.T4.get_ofFn, SmallTensor.Float32.T4x1.get_const, SmallTensor.Float32.T4x1.get_ofFn, SmallTensor.Float32.T4x2.get_const, SmallTensor.Float32.T4x2.get_ofFn, SmallTensor.Float32.T4x3.get_const, SmallTensor.Float32.T4x3.get_ofFn, SmallTensor.Float32.T4x4.get_const, SmallTensor.Float32.T4x4.get_ofFn, SmallTensor.Float32.T5.get_const, SmallTensor.Float32.T5.get_ofFn, SmallTensor.Float32.T6.get_const, SmallTensor.Float32.T6.get_ofFn, SmallTensor.Float32.T7.get_const, SmallTensor.Float32.T7.get_ofFn, SmallTensor.Float32.T8.get_const, SmallTensor.Float32.T8.get_ofFn, SmallTensor.Float32.T9.get_const, SmallTensor.Float32.T9.get_ofFn, SmallTensor.Float32.get_const, SmallTensor.Float32.get_ofFn
+NumLean/SmallTensor/Internal/Scalars/Float64.lean
+  defs/structures/instances (66): SmallTensor.Float64.T1.get, SmallTensor.Float64.T1.ofFn, SmallTensor.Float64.T10.get, SmallTensor.Float64.T10.ofFn, SmallTensor.Float64.T11.get, SmallTensor.Float64.T11.ofFn, SmallTensor.Float64.T12.get, SmallTensor.Float64.T12.ofFn, SmallTensor.Float64.T13.get, SmallTensor.Float64.T13.ofFn, SmallTensor.Float64.T14.get, SmallTensor.Float64.T14.ofFn, SmallTensor.Float64.T15.get, SmallTensor.Float64.T15.ofFn, SmallTensor.Float64.T16.get, SmallTensor.Float64.T16.ofFn, SmallTensor.Float64.T1x1.get, SmallTensor.Float64.T1x1.ofFn, SmallTensor.Float64.T1x2.get, SmallTensor.Float64.T1x2.ofFn, SmallTensor.Float64.T1x3.get, SmallTensor.Float64.T1x3.ofFn, SmallTensor.Float64.T1x4.get, SmallTensor.Float64.T1x4.ofFn, SmallTensor.Float64.T2.get, SmallTensor.Float64.T2.ofFn, SmallTensor.Float64.T2x1.get, SmallTensor.Float64.T2x1.ofFn, SmallTensor.Float64.T2x2.get, SmallTensor.Float64.T2x2.ofFn, SmallTensor.Float64.T2x3.get, SmallTensor.Float64.T2x3.ofFn, SmallTensor.Float64.T2x4.get, SmallTensor.Float64.T2x4.ofFn, SmallTensor.Float64.T3.get, SmallTensor.Float64.T3.ofFn, SmallTensor.Float64.T3x1.get, SmallTensor.Float64.T3x1.ofFn, SmallTensor.Float64.T3x2.get, SmallTensor.Float64.T3x2.ofFn, SmallTensor.Float64.T3x3.get, SmallTensor.Float64.T3x3.ofFn, SmallTensor.Float64.T3x4.get, SmallTensor.Float64.T3x4.ofFn, SmallTensor.Float64.T4.get, SmallTensor.Float64.T4.ofFn, SmallTensor.Float64.T4x1.get, SmallTensor.Float64.T4x1.ofFn, SmallTensor.Float64.T4x2.get, SmallTensor.Float64.T4x2.ofFn, SmallTensor.Float64.T4x3.get, SmallTensor.Float64.T4x3.ofFn, SmallTensor.Float64.T4x4.get, SmallTensor.Float64.T4x4.ofFn, SmallTensor.Float64.T5.get, SmallTensor.Float64.T5.ofFn, SmallTensor.Float64.T6.get, SmallTensor.Float64.T6.ofFn, SmallTensor.Float64.T7.get, SmallTensor.Float64.T7.ofFn, SmallTensor.Float64.T8.get, SmallTensor.Float64.T8.ofFn, SmallTensor.Float64.T9.get, SmallTensor.Float64.T9.ofFn, SmallTensor.Float64.get, SmallTensor.Float64.ofFn
+  theorems (66): SmallTensor.Float64.T1.get_const, SmallTensor.Float64.T1.get_ofFn, SmallTensor.Float64.T10.get_const, SmallTensor.Float64.T10.get_ofFn, SmallTensor.Float64.T11.get_const, SmallTensor.Float64.T11.get_ofFn, SmallTensor.Float64.T12.get_const, SmallTensor.Float64.T12.get_ofFn, SmallTensor.Float64.T13.get_const, SmallTensor.Float64.T13.get_ofFn, SmallTensor.Float64.T14.get_const, SmallTensor.Float64.T14.get_ofFn, SmallTensor.Float64.T15.get_const, SmallTensor.Float64.T15.get_ofFn, SmallTensor.Float64.T16.get_const, SmallTensor.Float64.T16.get_ofFn, SmallTensor.Float64.T1x1.get_const, SmallTensor.Float64.T1x1.get_ofFn, SmallTensor.Float64.T1x2.get_const, SmallTensor.Float64.T1x2.get_ofFn, SmallTensor.Float64.T1x3.get_const, SmallTensor.Float64.T1x3.get_ofFn, SmallTensor.Float64.T1x4.get_const, SmallTensor.Float64.T1x4.get_ofFn, SmallTensor.Float64.T2.get_const, SmallTensor.Float64.T2.get_ofFn, SmallTensor.Float64.T2x1.get_const, SmallTensor.Float64.T2x1.get_ofFn, SmallTensor.Float64.T2x2.get_const, SmallTensor.Float64.T2x2.get_ofFn, SmallTensor.Float64.T2x3.get_const, SmallTensor.Float64.T2x3.get_ofFn, SmallTensor.Float64.T2x4.get_const, SmallTensor.Float64.T2x4.get_ofFn, SmallTensor.Float64.T3.get_const, SmallTensor.Float64.T3.get_ofFn, SmallTensor.Float64.T3x1.get_const, SmallTensor.Float64.T3x1.get_ofFn, SmallTensor.Float64.T3x2.get_const, SmallTensor.Float64.T3x2.get_ofFn, SmallTensor.Float64.T3x3.get_const, SmallTensor.Float64.T3x3.get_ofFn, SmallTensor.Float64.T3x4.get_const, SmallTensor.Float64.T3x4.get_ofFn, SmallTensor.Float64.T4.get_const, SmallTensor.Float64.T4.get_ofFn, SmallTensor.Float64.T4x1.get_const, SmallTensor.Float64.T4x1.get_ofFn, SmallTensor.Float64.T4x2.get_const, SmallTensor.Float64.T4x2.get_ofFn, SmallTensor.Float64.T4x3.get_const, SmallTensor.Float64.T4x3.get_ofFn, SmallTensor.Float64.T4x4.get_const, SmallTensor.Float64.T4x4.get_ofFn, SmallTensor.Float64.T5.get_const, SmallTensor.Float64.T5.get_ofFn, SmallTensor.Float64.T6.get_const, SmallTensor.Float64.T6.get_ofFn, SmallTensor.Float64.T7.get_const, SmallTensor.Float64.T7.get_ofFn, SmallTensor.Float64.T8.get_const, SmallTensor.Float64.T8.get_ofFn, SmallTensor.Float64.T9.get_const, SmallTensor.Float64.T9.get_ofFn, SmallTensor.Float64.get_const, SmallTensor.Float64.get_ofFn
+NumLean/SmallTensor/Internal/Scalars/Real.lean
+  defs/structures/instances (1): instSmallTensorOpsRealForallFinHTuple
+NumLean/SmallTensor/LinAlg.lean
+  defs/structures/instances (7): SmallTensor.ddot, SmallTensor.dot, SmallTensor.matMul, SmallTensor.matVecMul, SmallTensor.outer, SmallTensor.trace, SmallTensor.transpose
+  theorems (2): SmallTensor.getElem_matMul, SmallTensor.getElem_matVecMul
+NumLean/SmallTensor/LinAlgLemmas.lean
+  theorems (9): SmallTensor.ddot_eq_sum, SmallTensor.ddot_eq_trace, SmallTensor.dot_eq_dotProduct, SmallTensor.dot_eq_sum, SmallTensor.getElem_matMul_eq_sum, SmallTensor.getElem_matVecMul_eq_sum, SmallTensor.matrixEquiv_mul, SmallTensor.matrixEquiv_mulVec, SmallTensor.trace_eq_trace
+NumLean/SmallTensor/Map.lean
+  defs/structures/instances (2): SmallTensor.map, SmallTensor.toReal
+  theorems (5): SmallTensor.getElem_map, SmallTensor.getElem_toReal, SmallTensor.getElem_toReal_nat, SmallTensor.getElem_toReal_nat₂, SmallTensor.toReal_real
+NumLean/SmallTensor/MapLemmas.lean
+  theorems (6): SmallTensor.matrixEquiv_map, SmallTensor.toReal_cross, SmallTensor.toReal_det, SmallTensor.toReal_dot, SmallTensor.toReal_perm, SmallTensor.vecEquiv_map
+NumLean/SmallTensor/Notation.lean
+  defs/structures/instances (4): FinHTuple.toFin1, FinHTuple.toFin2, SmallTensor.ofFn1, SmallTensor.ofFn2
+  theorems (5): FinHTuple.toFin1_eq_toFin, FinHTuple.toFin1_ix1, FinHTuple.toFin2_ix2, SmallTensor.getElem_ofFn1, SmallTensor.getElem_ofFn2
+NumLean/SmallTensor/Ops.lean
+  defs/structures/instances (5): SmallTensor.instAdd, SmallTensor.instNeg, SmallTensor.instSMul, SmallTensor.instSub, SmallTensor.set
+  theorems (11): SmallTensor.flatIndex_eq_iff, SmallTensor.getElem_add, SmallTensor.getElem_neg, SmallTensor.getElem_set, SmallTensor.getElem_set_ix1, SmallTensor.getElem_set_ix2, SmallTensor.getElem_set_of_ne, SmallTensor.getElem_set_self, SmallTensor.getElem_smul, SmallTensor.getElem_sub, SmallTensor.getElem_zero
+NumLean/SmallTensor/Perm.lean
+  defs/structures/instances (1): SmallTensor.perm
+  theorems (1): SmallTensor.perm_eq_permFn
+NumLean/SmallTensor/RealSpec.lean
+  defs/structures/instances (1): SmallTensor.toEuclidean
+  theorems (19): SmallTensor.det_real, SmallTensor.dot_real, SmallTensor.inner_real, SmallTensor.isUnit_matrixEquiv_real, SmallTensor.matrixEquiv_inv_matMul_real, SmallTensor.matrixEquiv_inv_real, SmallTensor.matrixEquiv_matMul_inv_real, SmallTensor.matrixEquiv_mulVec_real, SmallTensor.matrixEquiv_mul_real, SmallTensor.norm_real, SmallTensor.perm_real, SmallTensor.rnorm_real, SmallTensor.toEuclidean_add, SmallTensor.toEuclidean_apply, SmallTensor.toEuclidean_neg, SmallTensor.toEuclidean_smul, SmallTensor.toEuclidean_sub, SmallTensor.toEuclidean_zero, SmallTensor.trace_real
+NumLean/Tensor/Algebra/ViewProductsLemmas.lean
+  theorems (5): Tensor.View.eval_id_comp_swap_linearize, Tensor.View.eval_id_linearize_prod, Tensor.View.getElem_viewGemmOutUnit_eq_sum, Tensor.View.getElem_viewGemmOut_eq_sum, Tensor.View.getElem_viewGemvOut_eq_sum
+NumLean/Tensor/Append.lean
+  theorems (6): Tensor.getElem_appendRows_castAdd, Tensor.getElem_appendRows_natAdd, Tensor.getElem_append_castAdd, Tensor.getElem_append_natAdd, Tensor.getElem_push_castSucc, Tensor.getElem_push_last
+NumLean/Tensor/BasicLemmas.lean
+  theorems (5): Tensor.atLayout_eq_getElem_toVector, Tensor.atLayout_id, Tensor.atLayout_id_ofFin, Tensor.getElem_nat_eq_getElem_toVector, Tensor.sum_id_atLayout
+NumLean/Tensor/Convert.lean
+  defs/structures/instances (1): Tensor.atLayout
+  theorems (1): Tensor.atLayout_def
+NumLean/Tensor/Internal/KernelEntries.lean
+  theorems (2): Tensor.getElem_of_toVector_eq_tensorMap, Tensor.getElem_of_toVector_eq_tensorZip
+NumLean/Tensor/Internal/ProductEntries.lean
+  theorems (10): Tensor.getElem_flat_batchRowMajor_cast, Tensor.getElem_flat_colMajor_cast, Tensor.getElem_flat_rowMajor_cast, Tensor.getElem_flat_sharedRowMajor_cast, Tensor.getElem_gemmOut, Tensor.getElem_gemmOutUnit, Tensor.getElem_gemmOutUnit_eq_sum, Tensor.getElem_gemmOut_eq_sum, Tensor.getElem_gemvOut, Tensor.getElem_gemvOut_eq_sum
+NumLean/Tensor/MapLemmas.lean
+  theorems (4): Tensor.cmapMax_eq_foldl, Tensor.cmapSum_eq_foldl_fin, Tensor.mapMax_eq_foldl, Tensor.mapSum_eq_foldl_fin
+NumLean/Tensor/MaxEntry.lean
+  theorems (3): Tensor.maxEntry_eq_foldl, Tensor.minEntry_eq_foldl, Tensor.minEntry_eq_neg_foldl
+NumLean/Tensor/Ragged.lean
+  defs/structures/instances (1): Tensor.Ragged.segment
+  theorems (3): Tensor.Ragged.segment_data, Tensor.Ragged.segment_layout, Tensor.Ragged.segment_layout_apply
+NumLean/Tensor/Scatter.lean
+  defs/structures/instances (2): Tensor.View.scatterAdd, Tensor.scatterAdd
+NumLean/Tensor/Transpose.lean
+  theorems (1): Tensor.index_mkView_swapLayout
+```
+
+</details>
+
+
+<details>
+<summary>(X) `Fin` is not a tensor index: 318 declarations</summary>
+
+```
+NumLean/Algorithms/LogSumExp.lean
+  theorems (1): Tensor.toReal_foldl_add
+NumLean/Index/HTuple.lean
+  defs/structures/instances (4): HTuple.Index.equivFin, HTuple.Index.instFintype, HTuple.Index.ofFin, HTuple.Index.toFin
+  theorems (1): HTuple.Index.toFin_ofFin
+NumLean/Index/Idx.lean
+  defs/structures/instances (3): Fin.toIdx, Idx.equivFin, Idx.toFin
+NumLean/Index/IdxLemmas.lean
+  theorems (7): Fin.toIdx_toFin, Fin.val_toIdx, Idx.equivFin_apply, Idx.equivFin_symm_apply, Idx.sum_eq_sum_fin, Idx.toFin_toIdx, Idx.val_toFin
+NumLean/Index/Instances/Idx.lean
+  defs/structures/instances (1): Idx.instIndexType
+  theorems (2): Idx.indexType_toFin_val, Idx.val_fromFin
+NumLean/Index/Instances/IndexType.lean
+  defs/structures/instances (1): IndexType.instEmptyOfNatNat
+  theorems (2): IndexType.fromFin_bool, IndexType.toFin_bool
+NumLean/Index/Instances/Vector.lean
+  defs/structures/instances (5): Vector.instLEElementwiseOrder, Vector.instLTColexOrder, Vector.instLTElementwiseOrder, Vector.instLTLexOrder, Vector.instPreorderElementwiseOrder
+NumLean/Index/Internal/Pretty.lean
+  defs/structures/instances (1): FinHTuple.Pretty.lines.isSingleRowMatrix
+NumLean/Interface/ArrayType.lean
+  defs/structures/instances (2): ArrayType.flatten, ArrayType.mk
+NumLean/Interface/ArrayTypeLemmas.lean
+  theorems (7): ArrayType.flatten_block_index, ArrayType.getElem_toArray_ofFnBlocks_default, ArrayType.get_ofFn, ArrayType.get_ofFnBlocks, ArrayType.size_ofFn, ArrayType.size_ofFnBlocks, ArrayType.toArray_size_ofFnBlocks_default
+NumLean/Interface/Host/Internal/Array.lean
+  defs/structures/instances (1): instArrayTypeArray
+NumLean/Interface/Host/Internal/BufferTensorKernel.lean
+  defs/structures/instances (1): instTensorKernelOpsBuffer
+NumLean/Interface/Host/Internal/TensorKernel.lean
+  defs/structures/instances (2): instComplexTensorKernelOpsOfArrayType, instTensorKernelOpsOfArrayType
+NumLean/Kernel/ComplexExpr.lean
+  defs/structures/instances (10): ComplexKernelExpr.eval, ComplexKernelExpr.param, ComplexKernelExpr.var, IsComplexKernel, IsComplexKernel₁, IsComplexKernel₂, IsRealKernel, IsRealKernel₁, RealKernelExpr.eval, RealKernelExpr.param
+NumLean/Kernel/ComplexExprLemmas.lean
+  theorems (30): ComplexKernelExpr.eval_add, ComplexKernelExpr.eval_conj, ComplexKernelExpr.eval_div, ComplexKernelExpr.eval_lit, ComplexKernelExpr.eval_make, ComplexKernelExpr.eval_mul, ComplexKernelExpr.eval_neg, ComplexKernelExpr.eval_param, ComplexKernelExpr.eval_sub, ComplexKernelExpr.eval_var, RealKernelExpr.eval_abs, RealKernelExpr.eval_add, RealKernelExpr.eval_cabs, RealKernelExpr.eval_cos, RealKernelExpr.eval_div, RealKernelExpr.eval_exp, RealKernelExpr.eval_im, RealKernelExpr.eval_lit, RealKernelExpr.eval_log, RealKernelExpr.eval_max, RealKernelExpr.eval_min, RealKernelExpr.eval_mul, RealKernelExpr.eval_neg, RealKernelExpr.eval_param, RealKernelExpr.eval_re, RealKernelExpr.eval_sin, RealKernelExpr.eval_sqrt, RealKernelExpr.eval_sub, isComplexKernel₁_iff, isRealKernel₁_iff
+NumLean/Kernel/Expr.lean
+  defs/structures/instances (6): IsKernel, IsKernel₁, IsKernel₂, KernelExpr.eval, KernelExpr.param, KernelExpr.var
+NumLean/Kernel/ExprLemmas.lean
+  theorems (18): KernelExpr.eval_abs, KernelExpr.eval_add, KernelExpr.eval_cos, KernelExpr.eval_div, KernelExpr.eval_exp, KernelExpr.eval_lit, KernelExpr.eval_log, KernelExpr.eval_max, KernelExpr.eval_min, KernelExpr.eval_mul, KernelExpr.eval_neg, KernelExpr.eval_param, KernelExpr.eval_sin, KernelExpr.eval_sqrt, KernelExpr.eval_sub, KernelExpr.eval_var, isKernel₁_iff, isKernel₂_iff
+NumLean/Kernel/Internal/Compile/ComplexRules.lean
+  theorems (24): ComplexKernelExpr.compile_add, ComplexKernelExpr.compile_conj, ComplexKernelExpr.compile_div, ComplexKernelExpr.compile_make, ComplexKernelExpr.compile_mul, ComplexKernelExpr.compile_neg, ComplexKernelExpr.compile_sub, ComplexKernelExpr.compile_var, RealKernelExpr.compile_abs, RealKernelExpr.compile_add, RealKernelExpr.compile_cabs, RealKernelExpr.compile_cos, RealKernelExpr.compile_div, RealKernelExpr.compile_exp, RealKernelExpr.compile_im, RealKernelExpr.compile_log, RealKernelExpr.compile_max, RealKernelExpr.compile_min, RealKernelExpr.compile_mul, RealKernelExpr.compile_neg, RealKernelExpr.compile_re, RealKernelExpr.compile_sin, RealKernelExpr.compile_sqrt, RealKernelExpr.compile_sub
+NumLean/Kernel/Internal/Compile/Rules.lean
+  theorems (14): KernelExpr.compile_abs, KernelExpr.compile_add, KernelExpr.compile_cos, KernelExpr.compile_div, KernelExpr.compile_exp, KernelExpr.compile_log, KernelExpr.compile_max, KernelExpr.compile_min, KernelExpr.compile_mul, KernelExpr.compile_neg, KernelExpr.compile_sin, KernelExpr.compile_sqrt, KernelExpr.compile_sub, KernelExpr.compile_var
+NumLean/Loop/Internal/Filter.lean
+  theorems (1): List.foldl_get_eq_foldl_filter_affectors_vector
+NumLean/Loop/Range.lean
+  defs/structures/instances (4): Fold.FinRangeView.fromFin, Fold.FinRangeView.mk, Fold.FinRangeView.ofEntries, Fold.FinRangeView.toFin
+  theorems (2): Fold.FinRangeView.fold_eq_fin_foldl, Fold.FinRangeView.mem_fromFin
+NumLean/Loop/RangeLemmas.lean
+  defs/structures/instances (2): Fin.equivZeroRange, Fold.finViewNat
+  theorems (7): Fold.FinRangeView.fold_eq_fin_prod, Fold.FinRangeView.fold_eq_fin_sum, Fold.FinRangeView.prod_entries_eq_fin_prod, Fold.FinRangeView.sum_entries_eq_fin_sum, Fold.FinRangeView.toFin_fromFin, Fold.fold_eq_fin_foldl_of_entries, Fold.fold_nat_eq_fin_foldl
+NumLean/Rounding/Internal/IEEE/Binary.lean
+  defs/structures/instances (1): IEEEBinary.mk
+NumLean/Rounding/Internal/IEEE/RoundingFamily.lean
+  theorems (2): IEEEBinary.cellIndex_eq, IEEEBinary.cellIndex_of_isNaN
+NumLean/Rounding/Scalar.lean
+  defs/structures/instances (1): LawfulRoundingROps.mk
+NumLean/Rounding/ScalarLemmas.lean
+  theorems (1): LawfulRoundingROps.cellIndex_eq_clamp_floor
+NumLean/Scalar/Internal/Complex32/ComplexModel.lean
+  defs/structures/instances (1): instComplexModelOpsFloat32BufferComplex32
+NumLean/Scalar/Internal/Complex64/ComplexModel.lean
+  defs/structures/instances (1): instComplexModelOpsFloat64BufferComplex64
+NumLean/Scalar/Internal/FloatModel.lean
+  defs/structures/instances (1): IEEEBinary.cellIndex
+NumLean/Scalar/Internal/Real/RealModel.lean
+  defs/structures/instances (1): instComplexModelOpsComplex
+NumLean/Scalar/ROps.lean
+  defs/structures/instances (2): LawfulROps.mk, ROps.mk
+NumLean/Scalar/Real.lean
+  defs/structures/instances (1): instROpsReal
+NumLean/SmallTensor/Cross.lean
+  defs/structures/instances (2): SmallTensor.cofactorFn, SmallTensor.swapFirstTwo
+NumLean/SmallTensor/CrossLemmas.lean
+  theorems (2): SmallTensor.cofactorFn_eq, SmallTensor.swapFirstTwo_eq
+NumLean/SmallTensor/Det.lean
+  defs/structures/instances (4): SmallTensor.detFn, SmallTensor.detStep, SmallTensor.detUnrolled, SmallTensor.succAboveNat
+  theorems (6): SmallTensor.detStep_detFn, SmallTensor.detUnrolled_eq_detFn, SmallTensor.detUnrolled_four, SmallTensor.detUnrolled_three, SmallTensor.detUnrolled_two, SmallTensor.succAboveNat_eq
+NumLean/SmallTensor/DetLemmas.lean
+  theorems (2): SmallTensor.detFn_eq_det, SmallTensor.permFn_eq_permanent
+NumLean/SmallTensor/Internal/AdaptiveFloatDet.lean
+  theorems (7): AdaptiveFloat.altSum_spec, AdaptiveFloat.detFn_spec, AdaptiveFloat.laplaceFn_spec, AdaptiveFloat.laplaceTerm_spec, AdaptiveFloat.permFn_spec, AdaptiveFloat.signedFold_spec, AdaptiveFloat.sumAll_spec
+NumLean/SmallTensor/Internal/HasFlatRepr.lean
+  theorems (1): SmallTensor.flatIndex_unflatten
+NumLean/SmallTensor/Internal/Sum.lean
+  defs/structures/instances (2): SmallTensor.unrolledAltSum, SmallTensor.unrolledSum
+  theorems (7): SmallTensor.unrolledAltSum_castSucc, SmallTensor.unrolledAltSum_eq_sum, SmallTensor.unrolledAltSum_eq_sum_of_le, SmallTensor.unrolledAltSum_induction, SmallTensor.unrolledSum_castSucc, SmallTensor.unrolledSum_eq_sum, SmallTensor.unrolledSum_eq_sum_of_le
+NumLean/SmallTensor/Perm.lean
+  defs/structures/instances (1): SmallTensor.permFn
+  theorems (4): SmallTensor.permFn_add_two, SmallTensor.permFn_one, SmallTensor.permFn_zero, SmallTensor.unrolledAltSum_addAsSub
+NumLean/Storage/Buffer.lean
+  defs/structures/instances (1): Buffer.toArray
+NumLean/Storage/BufferBuild.lean
+  defs/structures/instances (11): Buffer.map, Buffer.mapIdxInPlace, Buffer.mapUIdxInPlace, Buffer.ofFn, Buffer.ofFnBlocks, Buffer.ofFnBlocksInPlace, Buffer.ofFnInPlace, Buffer.ofUFnInPlace, Buffer.replicateInPlace, Buffer.zipWith, Buffer.zipWithInPlace
+NumLean/Storage/BufferBuildLemmas.lean
+  theorems (15): Buffer.get_mapIdxInPlace, Buffer.get_ofFn, Buffer.get_ofFnBlocks, Buffer.get_ofFnBlocksInPlace, Buffer.get_ofFnBlocksInPlace_flatten, Buffer.get_ofFnInPlace, Buffer.size_mapIdxInPlace, Buffer.size_ofFn, Buffer.size_ofFnBlocks, Buffer.size_ofFnBlocksInPlace, Buffer.size_ofFnInPlace, Buffer.toArray_ofFn, Buffer.toArray_ofFnBlocks, Buffer.toArray_ofFnBlocksInPlace, Buffer.toArray_ofFnInPlace
+NumLean/Storage/HasFlatRepr.lean
+  defs/structures/instances (2): HasFlatRepr.instOfNatNat, HasFlatRepr.mk
+NumLean/Storage/HasFlatRepr/Equiv.lean
+  defs/structures/instances (1): HasFlatRepr.ofEquiv
+NumLean/Storage/HasFlatRepr/Lawful.lean
+  defs/structures/instances (1): HasFlatRepr.LawfulInner.mk
+NumLean/Storage/HasFlatReprLemmas.lean
+  theorems (2): HasFlatRepr.block_le_size_ofFn, HasFlatRepr.get_ofFn
+NumLean/Storage/Internal/BufferBuild.lean
+  defs/structures/instances (4): Buffer.ofFnBytes, Buffer.ofFnInPlaceCore, Buffer.ofFnInPlaceGen, Buffer.ofFnInPlaceGenImpl
+  theorems (5): Buffer.get_ofFnBytes, Buffer.get_ofFnInPlaceGen, Buffer.ofFnBytes_congr, Buffer.ofFnInPlaceGen_ofByteArray, Buffer.size_ofFnInPlaceGen
+NumLean/Storage/Internal/BufferBuildBlocks.lean
+  defs/structures/instances (5): Buffer.ofFnBlocks.inner, Buffer.ofFnBlocks.loop, Buffer.ofFnBlocksBytes, Buffer.ofFnBlocksInPlaceCore, Buffer.ofFnBlocksInPlaceImpl
+  theorems (10): Buffer.get_ofFnBlocksBytes, Buffer.ofFnBlocks.inner.induct_unfolding, Buffer.ofFnBlocks.loop.induct_unfolding, Buffer.ofFnBlocksBytes_congr, Buffer.read_ofFnBlocks_inner, Buffer.read_ofFnBlocks_inner_of_lt, Buffer.read_ofFnBlocks_loop, Buffer.size_ofFnBlocksBytes, Buffer.size_ofFnBlocks_inner, Buffer.size_ofFnBlocks_loop
+NumLean/Storage/Internal/BufferBuildMap.lean
+  defs/structures/instances (4): Buffer.mapIdxBytes, Buffer.mapIdxInPlaceCore, Buffer.mapIdxInPlaceGen, Buffer.mapIdxInPlaceGenImpl
+  theorems (4): Buffer.get_mapIdxInPlaceGen, Buffer.mapIdxBytes_congr, Buffer.read_mapIdxBytes, Buffer.size_mapIdxInPlaceGen
+NumLean/Storage/Internal/HasFlatReprDeriving.lean
+  defs/structures/instances (1): HasFlatRepr.instUnit
+NumLean/Storage/Internal/HasFlatReprProd.lean
+  defs/structures/instances (4): HasFlatRepr.instProdHAddNat, HasFlatRepr.prodBlock, HasFlatRepr.prodFromVector, HasFlatRepr.prodOfFn
+NumLean/Storage/Internal/OfFlatFn.lean
+  defs/structures/instances (9): HasFlatRepr.ofFlatFn, HasFlatRepr.ofFlatFnWithGetSet, HasFlatRepr.ofFlatFnWithSet, HasFlatRepr.pushFlatFrom, HasFlatRepr.readFlat, HasFlatRepr.readFlatImpl, HasFlatRepr.writeFlat, HasFlatRepr.writeFlatImpl, HasFlatRepr.writeFlatLoop
+  theorems (9): HasFlatRepr.get_pushFlatFrom_ge, HasFlatRepr.get_pushFlatFrom_lt, HasFlatRepr.get_writeFlat_of_mem, HasFlatRepr.get_writeFlat_of_not_mem, HasFlatRepr.pushFlatFrom_of_le, HasFlatRepr.pushFlatFrom_of_lt, HasFlatRepr.size_pushFlatFrom, HasFlatRepr.size_pushFlatFrom_aux, HasFlatRepr.size_writeFlat
+NumLean/Storage/SetElem.lean
+  defs/structures/instances (1): instSetElemFinValOfNat
+  theorems (2): instLawfulSetElemFinValOfNat, setElem_fin
+NumLean/Tensor/Bucket.lean
+  theorems (1): Tensor.bucket?_eq_none_of_key_out_of_range
+NumLean/Tensor/Internal/BucketCertificate.lean
+  defs/structures/instances (6): Tensor.Bucketed.Certificate.mk, Tensor.Bucketed.LinearCertificate.mk, Tensor.Bucketed.Tables.mk, Tensor.Bucketed.decideCertificate, Tensor.Bucketed.decideLinearCertificate, Tensor.Bucketed.decideTables
+  theorems (4): Tensor.Bucketed.LinearCertificate.offset_span_iff, Tensor.Bucketed.certificate_iff, Tensor.Bucketed.linearCertificate_iff, Tensor.Bucketed.tables_iff
+NumLean/Tensor/Internal/BucketSort.lean
+  defs/structures/instances (2): Tensor.KeysInRange, Tensor.decideKeysInRange
+NumLean/Tensor/MaxEntry.lean
+  theorems (1): Tensor.foldl_min_eq_neg_foldl_max
+NumLean/Tensor/Ragged.lean
+  defs/structures/instances (2): Tensor.OffsetsValid.mk, Tensor.decideOffsetsValid
+  theorems (1): Tensor.offsetsValid_iff
+NumLean/Tensor/Reshape.lean
+  theorems (1): Tensor.instIndexTypeOfShapeLeafNatFin
+```
+
+</details>
