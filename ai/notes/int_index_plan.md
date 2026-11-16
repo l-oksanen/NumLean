@@ -46,6 +46,9 @@ Base: master `edd7fb8`. Never `lake update`, never `lake clean`, never build Mat
    For `Idx`-indexed tensors the normal form is `x[i]` with `i : Int`. A raw `Nat` index into an `Idx`-indexed
    tensor and a raw `Int` index into a `Fin`-indexed tensor are accepted and simp to the normal form of the
    tensor's index type. Never a simp lemma from `getElem` back to a typed accessor.
+   The normal form concerns NumLean containers only (`Tensor`, `SmallTensor`, views, whatever indexes through
+   `UntypedIndex`): the lemmas are stated on their `GetElem` instances. `Array`, `Vector`, `ByteArray` and Mathlib's
+   `Matrix` keep their `Nat`/`Fin` indexing; no simp lemma of this plan rewrites an index of those types.
 6. **Run-time representation.** `Idx32`/`Idx64` values are unboxed in compiled code and an access through them
    does not allocate; an IR test pins it (`ai/skills/lean-performance/codegen-checks.md`). `Idx` over `Int` is
    the specification-level type and may be boxed.
@@ -149,6 +152,8 @@ miss explained with its cause in the IR.
      like: which `Fin` API of Mathlib was missed (`Fin.sum_univ_succ`, `![…]`, `decide`), what replaced it, how
      the `@[numlean_transfer]` set changes.
   3. What the simp normal form `x[i]`, `i : Int` costs: lemmas to restate, lemmas that become simpler.
+     Count separately the boundary lemmas between a tensor and its `Vector`/`Array` specification (`toVector`,
+     `ofFn`, kernel refinements), where an `Int` index meets a `Nat` index and a cast `(i - lo).toNat` appears.
   4. Downstream: for each of SciLean, SciLeanFEM, SciLeanFMM, SciLeanAMR, NumLeanSparse, NumLeanOpenCL, the count
      of `Fin`-as-tensor-index sites and raw `Nat` indexing sites (read only, from the checkouts in `~/scilean/`).
   5. Stored indices: NumLeanSparse's `IndexInteger` is unsigned (`UInt32`/`UInt64`/`Nat`). State what a signed
