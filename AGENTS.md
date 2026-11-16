@@ -190,7 +190,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Tactic/ApplyRuleSets.lean`: The `apply_rulesets` tactic
   - `Tactic/GetTensorElem.lean`: The tactic `get_tensor_elem_tactic`
   - `Tactic/GetTensorElemInit.lean`: The `grind_htuple_order` attribute
-  - `Tactic/IdxBounds.lean`: `idx_bounds`: index bounds of `Idx` arithmetic
+  - `Tactic/IdxBounds.lean`: `idx_bounds`: index bounds of `Idx` arithmetic and of machine-integer arithmetic
   - `Tactic/TBounds.lean`: `tbounds`: index bounds of flat tensor access
   - `Tactic/ApplyRuleSets/`: The `apply_rulesets` tactic
     - `Tactic/ApplyRuleSets/Attr.lean`: Rule-set attributes

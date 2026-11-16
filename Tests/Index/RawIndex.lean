@@ -240,6 +240,74 @@ example (i' : Idx32 0 m) (h : i.toIdx = i'.toIdx) : i = i' := IdxOf.toIdx_inject
 
 end Machine32
 
+/-! ### Stencils with machine-integer arithmetic
+
+`x[i + 1]`, `x[i - 1]` and `x[n.toInt64 - 1 - i]` with `i : Int64` (`Int32`): `idx_bounds` rewrites the `toInt`
+of the machine arithmetic to integer arithmetic when the hypotheses exclude overflow. Following the owner's
+decision on overflow, the bound of the size is a hypothesis of the signature (`n < 2^63`; for a tensor of size
+`n + 2`, `n + 2 < 2^63`, since `i + 2` with `i < n` overflows when `n = 2^63 - 1`), and the bodies have no proof. -/
+
+section MachineStencil
+
+variable (n : Nat)
+
+/-- The three-point stencil of Phase 1 at an `Int64` index, on a tensor with ghost cells. -/
+def stencilInt64 (x : Float^[Idx (-1) (n + 1)]) (i : Int64) (h0 : 0 ≤ i.toInt) (h1 : i.toInt < n)
+    (hn : n < 2^63) : Float :=
+  x[i - 1] - 2 * x[i] + x[i + 1]
+
+/-- The forward stencil at an `Int64` index, on a tensor over `Fin (n + 2)`. -/
+def forwardInt64 (x : Float^[n + 2]) (i : Int64) (h0 : 0 ≤ i.toInt) (h1 : i.toInt < n)
+    (hn : n + 2 < 2^63) : Float :=
+  x[i] - 2 * x[i + 1] + x[i + 2]
+
+/-- The reverse read at an `Int64` index; the size enters the machine arithmetic as `n.toInt64`. -/
+def reverseInt64 (x : Float^[n]) (i : Int64) (h0 : 0 ≤ i.toInt) (h1 : i.toInt < n) (hn : n < 2^63) :
+    Float :=
+  x[n.toInt64 - 1 - i]
+
+/-- The reverse read with the size itself an `Int64`: no hypothesis on the size is needed. -/
+def reverseInt64' (m : Int64) (x : Float^[Idx 0 m.toInt]) (i : Int64) (h0 : 0 ≤ i.toInt)
+    (h1 : i.toInt < m.toInt) : Float :=
+  x[m - 1 - i]
+
+/-- The same at `Int32`, with `n < 2^31`. -/
+def stencilInt32 (x : Float^[Idx (-1) (n + 1)]) (i : Int32) (h0 : 0 ≤ i.toInt) (h1 : i.toInt < n)
+    (hn : n < 2^31) : Float :=
+  x[i - 1] - 2 * x[i] + x[i + 1]
+
+def forwardInt32 (x : Float^[n + 2]) (i : Int32) (h0 : 0 ≤ i.toInt) (h1 : i.toInt < n)
+    (hn : n + 2 < 2^31) : Float :=
+  x[i] - 2 * x[i + 1] + x[i + 2]
+
+def reverseInt32 (x : Float^[n]) (i : Int32) (h0 : 0 ≤ i.toInt) (h1 : i.toInt < n) (hn : n < 2^31) :
+    Float :=
+  x[n.toInt32 - 1 - i]
+
+/-- The three-point stencil at an `Idx64 0 n`: the bounds of `i` are its field `mem`. -/
+def stencilIdx64 (x : Float^[Idx (-1) (n + 1)]) (i : Idx64 0 n) (hn : n < 2^63) : Float :=
+  x[i.val - 1] - 2 * x[i] + x[i.val + 1]
+
+/-- The reverse read at an `Idx64 0 n`. -/
+def reverseIdx64 (x : Float^[n]) (i : Idx64 0 n) (hn : n < 2^63) : Float :=
+  x[n.toInt64 - 1 - i.val]
+
+-- Without the size hypothesis `x[i + 1]` is rejected: `i + 1` wraps around for `i.toInt = 2^63 - 1`. The
+-- variables are unused because the failing elaboration is discarded.
+set_option linter.unusedVariables false in
+example (x : Float^[n + 1]) (i : Int64) (h0 : 0 ≤ i.toInt) (h1 : i.toInt < n) : True := by
+  fail_if_success have : Float := x[i + 1]
+  trivial
+
+-- The bound goal of `x[i + 1]` at `Int64` is proved by `get_elem_tactic` within 1000 heartbeats (about 460
+-- when measured).
+set_option maxHeartbeats 1000 in
+example (i : Int64) (h0 : 0 ≤ i.toInt) (h1 : i.toInt < n) (hn : n < 2^63) :
+    0 ≤ (i + 1).toInt ∧ (i + 1).toInt < (n : Int) + 1 := by
+  get_elem_tactic
+
+end MachineStencil
+
 /-! ### The reflexive instance does not match a raw type
 
 A `Nat` read on a `Fin` tensor is the `Fin n`/`Nat` instance with the domain `k < n`, not the reflexive

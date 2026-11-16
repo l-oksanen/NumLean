@@ -316,6 +316,21 @@ cannot take as an argument (it would be a `Fact`-style class argument, `[Fact (-
 only for literal bounds by `decide`), or bounds restricted by the type (`lo hi : Int64`, which reverses decision
 5). Without it the cardinality of `IdxOf Int64 lo hi` is that of `[lo, hi) ∩ [-2^63, 2^63)`.
 
+s6 (machine-integer arithmetic in the bound proofs). `idx_bounds` itself is extended, no sibling rule: its
+fast-fail check also accepts a target that mentions `Int64.toInt` or `Int32.toInt` (the message is unchanged); it
+adds the width range `Int64.le_toInt e`, `Int64.toInt_lt e` (and the `Int32` ones) for every machine integer under a
+`toInt` of the target and its operands under `+ - *` and negation; when the target has a `toInt`, it runs
+`simp (disch := omega) only` with the core lemmas `Int64.toInt_add`/`sub`/`mul`/`neg`/`zero`/`one`/`ofNat`/`ofNat'`,
+`Int64.size`, `Nat.toInt64`, the `Int32` ones and `Int.bmod_eq_of_le`, then `omega`. No new lemma: core has
+them all. Costs: the `x[i + 1]` goal at `Int64` takes about 460 heartbeats (pinned at 1000 in
+`Tests/Index/RawIndex.lean`); the Phase-1 `Idx` goal is unchanged (about 140, pinned at 400). Tests (section
+`MachineStencil`): the three-point stencil on `Float^[Idx (-1) (n + 1)]` and the forward stencil
+`x[i] - 2 * x[i + 1] + x[i + 2]` on `Float^[n + 2]` with `i : Int64`, the reverse `x[n.toInt64 - 1 - i]` on
+`Float^[n]`, the reverse `x[m - 1 - i]` with `m : Int64` (no size hypothesis), the same at `Int32`, the stencil
+and the reverse at `Idx64 0 n` (`x[i.val ± 1]`), and the rejection of `x[i + 1]` without the size hypothesis.
+The size hypothesis is that of the tensor's size: `n < 2^63` for `Float^[n]` and `Float^[Idx (-1) (n + 1)]`, but
+`n + 2 < 2^63` for `Float^[n + 2]`, since `i + 2` with `i < n` overflows for `n = 2^63 - 1`.
+
 ## Phase 3: loops, code generation, benchmark
 
 - Loops that hand out the new indices. The main use of `Idx32`/`Idx64` is a loop over a tensor whose extent is
