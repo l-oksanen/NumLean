@@ -9,7 +9,8 @@ public meta import NumLean
 Raw indices into tensors (`UntypedIndex idx idx' dom`, the raw type `idx'` an input), with no bound proofs in
 the bodies: `x[0]` and `x[k]` on a `Fin` tensor, numerals whose type is a metavariable when `GetElem` is
 elaborated, products with raw and typed components, raw `Int` on a tensor over `Idx lo hi`, the slice
-notation, and the check that the reflexive instance does not match a raw type.
+notation, the check that the reflexive instance does not match a raw type, the machine-integer indices
+`Idx64 lo hi` and `Idx32 lo hi`, and the simp normal form of the raw indices.
 -/
 
 namespace NumLean.Tests.RawIndex
@@ -164,6 +165,80 @@ example (A : Float^[Idx (-1) (m + 1), Idx 0 n]) (h : -1 ≤ (i : Int) ∧ (i : I
 example (A : Float^[Idx 0 m, Idx 0 n]) : Float := A[i, j]'trivial
 
 end IdxRaw
+
+/-! ### Machine-integer indices `Idx64 lo hi`, `Idx32 lo hi` (`IdxOf`)
+
+(c) `A[i, j]` with `i : Idx64 0 m`, `j : Idx64 0 n` on a tensor over `Fin` and over `Idx`, through the raw
+`Int64` instances (`IdxOf.instUntypedIndex`); the bounds come from `idx_bounds` (the field `mem` of a local),
+no body has a proof. -/
+
+section Machine64
+
+variable (m n : Nat) (i : Idx64 0 m) (j : Idx64 0 n)
+
+/-- (c) on `Float^[m, n]` and on `Float^[Idx 0 m, Idx 0 n]`. -/
+example (A : Float^[m, n]) : Float := A[i, j]
+example (A : Float^[Idx 0 m, Idx 0 n]) : Float := A[i, j]
+example (x : Float^[m]) : Float := x[i]
+example (x : Float^[Idx 0 m]) : Float := x[i]
+
+/-- The read is the read at the raw `Int64` values, hence at their integers. -/
+example (A : Float^[m, n]) : A[i, j] = A[i.val, j.val] := rfl
+example (A : Float^[Idx 0 m, Idx 0 n]) : A[i, j] = A[i.val.toInt, j.val.toInt] := rfl
+
+/-- `setElem` at such indices. -/
+example (A : Float^[m, n]) (v : Float) : Float^[m, n] := setElem A (i, j) v (by get_elem_tactic)
+example (x : Float^[Idx 0 m]) (v : Float) : Float^[Idx 0 m] := setElem x i v (by get_elem_tactic)
+
+/-- An `Idx64` of other bounds: `i : Idx64 0 m` into `Float^[Idx (-1) (m + 1)]`. -/
+example (x : Float^[Idx (-1) (m + 1)]) : Float := x[i]
+
+/-- Mixed with a typed component and with a raw one. -/
+example (A : Float^[Idx 0 m, Idx 0 n]) (j' : Idx 0 n) : Float := A[i, j']
+example (A : Float^[m, n]) (hn : 0 < n) : Float := A[i, 0]
+
+-- Goals print the type as `Idx64 0 ↑m`.
+/-- info: i : Idx64 0 ↑m -/
+#guard_msgs in
+#check i
+
+/-- info: fun lo hi => Idx32 lo hi : ℤ → ℤ → Type -/
+#guard_msgs in
+#check fun (lo hi : Int) => Idx32 lo hi
+
+/-- `toIdx` names the index of `Idx 0 m`, with the integer value of `i`. -/
+example : ((i.toIdx : Idx 0 m) : Int) = i.val.toInt := by simp
+example (i' : Idx64 0 m) (h : i.toIdx = i'.toIdx) : i = i' := IdxOf.toIdx_injective h
+
+/-- The constructor from an `Int64`, with the bound found by `get_elem_tactic`. -/
+example (k : Int64) (hk : 0 ≤ k.toInt) (hk' : k.toInt < m) : Idx64 0 m := IdxOf.ofVal k
+example (k : Int64) (hk : 0 ≤ k.toInt) (hk' : k.toInt < m) : (IdxOf.ofVal k : Idx64 0 m).val = k := rfl
+
+/-- `simp` takes a read at an `Idx64` to the normal form of the tensor's index type: raw `Nat` for `Fin m`,
+raw `Int` for `Idx 0 m`. -/
+example (x : ℝ^[m]) : x[i] = x[i.val.toNatClampNeg]'(by have := i.mem; simp only [Int64.toNatClampNeg]; omega) := by
+  simp
+example (x : ℝ^[Idx 0 m]) : x[i] = x[i.val.toInt]'i.mem := by simp
+example (f : Idx 0 m → ℝ) : (⊞ k => f k)[i] = f ⟨i.val.toInt, i.mem.1, i.mem.2⟩ := by simp
+example (x : ℝ^[Idx 0 m]) (v : ℝ) : (setElem x i v (by get_elem_tactic))[i] = v := by simp
+
+end Machine64
+
+section Machine32
+
+variable (m n : Nat) (i : Idx32 0 m) (j : Idx32 0 n)
+
+/-- An `Idx32` read on both kinds of tensor. -/
+example (A : Float^[m, n]) : Float := A[i, j]
+example (A : Float^[Idx 0 m, Idx 0 n]) : Float := A[i, j]
+example : ((i.toIdx : Idx 0 m) : Int) = i.val.toInt := by simp
+example (i' : Idx32 0 m) (h : i.toIdx = i'.toIdx) : i = i' := IdxOf.toIdx_injective h
+
+/-- info: i : Idx32 0 ↑m -/
+#guard_msgs in
+#check i
+
+end Machine32
 
 /-! ### The reflexive instance does not match a raw type
 

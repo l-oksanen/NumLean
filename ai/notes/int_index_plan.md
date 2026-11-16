@@ -286,6 +286,36 @@ condition of `getElem_setElem_nat_ne` for a machine integer is on the integer va
 because `k ≠ k'` on `Int64` does not give it without the injectivity of `toInt`. Tests: section `NormalForm` of
 `Tests/Index/RawIndex.lean`, every raw type on both kinds of tensor.
 
+s5 (`Idx64`, `Idx32`; rule 2 settled: **one structure generic in the integer type**). `NumLean/Index/IdxMachine.lean`:
+`structure IdxOf (α : Type) (lo hi : Int) {dom : α → Prop} [UntypedIndex (Idx lo hi) α dom] where val : α;
+mem : dom val`. The bound is the domain of the raw type `α` of `Idx lo hi` (the s2 instances), so at `Int64` the
+field `mem` is `lo ≤ val.toInt ∧ val.toInt < hi`; no class of "machine integers with `toInt`" is needed (the
+fallback was not used) and there is one copy of the API. `Idx64 lo hi` and `Idx32 lo hi` are notations (`syntax`
++ `macro_rules`, not `abbrev`s) for `IdxOf Int64 lo hi` and `IdxOf Int32 lo hi`; the app unexpander
+`IdxOf.unexpand` prints them back (`i : Idx64 0 ↑m`). Names: **`IdxOf.toIdx`** (`i.toIdx`, `UntypedIndex.ofRaw
+i.val i.mem`) replaces the plan's `Idx64.toIdx`; `IdxOf.ofVal k` (bound by `get_elem_tactic`, like `Idx.ofInt`);
+`CoeOut (IdxOf α lo hi) α`; `DecidableEq` derived. `IdxMachineLemmas.lean`: `IdxOf.toIdx_injective` (from
+`ofRaw_injective`), `toIdx_inj`, `val_injective`, `val_ofVal`, and at `Int64`/`Int32` the bounds
+`lo_le_int64`/`lt_hi_int64`/`lo_le_int32`/`lt_hi_int32` and `val_toIdx_int64`/`val_toIdx_int32`
+(`((i.toIdx : Idx lo hi) : Int) = i.val.toInt`, simp, `rfl`). These four are per type: there is no common
+`toInt` class in core. Indexing: `IdxOf.instUntypedIndex : UntypedIndex I (IdxOf α lo hi) (fun i => dom i.val)`
+from `[UntypedIndex I α dom]` (default priority: no other instance has a raw `IdxOf`), so `A[i, j]` with
+`i : Idx64 0 m`, `j : Idx64 0 n` works on `R^[m, n]` (raw `Int64` of `Fin`) and on `R^[Idx 0 m, Idx 0 n]`, and an
+`Idx64` of other bounds reads an `Idx` tensor. `idx_bounds` adds `e.mem` (beta-reduced) for every local
+`e : IdxOf _ _ _` and its fast-fail scan accepts `IdxOf` (the error message is unchanged). The simp lemmas
+`IdxOf.getElem_eq_getElem_val`, `IdxOf.setElem_eq_setElem_val` (`Tensor/BasicLemmas.lean`, `rfl`) take a read at
+an `Idx64` to the raw `Int64` read, and the s4 lemmas finish (raw `Nat` `i.val.toNatClampNeg` on `Fin m`, raw
+`Int` `i.val.toInt` on `Idx 0 m`). Run-time: `IdxOf Int64 lo hi` is a structure with one data field and a proof
+field; a function taking an `Idx64 0 10` compiles to a `u64` parameter (checked with `trace.compiler.ir.result`;
+the IR test is Phase 3's).
+
+**No `IndexType` instance.** An instance `IndexType (IdxOf Int64 lo hi) (hi - lo).toNat` would need every integer
+of `[lo, hi)` to be an `Int64`, i.e. `-2^63 ≤ lo` and `hi ≤ 2^63` (when `lo < hi`): `fromFin` builds
+`Int64.ofInt (lo + k)` and needs `(Int64.ofInt (lo + k)).toInt = lo + k`. That is a fits hypothesis the instance
+cannot take as an argument (it would be a `Fact`-style class argument, `[Fact (-2^63 ≤ lo ∧ hi ≤ 2^63)]`, found
+only for literal bounds by `decide`), or bounds restricted by the type (`lo hi : Int64`, which reverses decision
+5). Without it the cardinality of `IdxOf Int64 lo hi` is that of `[lo, hi) ∩ [-2^63, 2^63)`.
+
 ## Phase 3: loops, code generation, benchmark
 
 - Loops that hand out the new indices. The main use of `Idx32`/`Idx64` is a loop over a tensor whose extent is

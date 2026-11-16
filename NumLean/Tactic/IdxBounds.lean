@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Index.IdxLemmas
+public import NumLean.Index.IdxMachine
 public import NumLean.Tactic.GetTensorElem
 public import NumLean.Tactic.TBounds
 
@@ -11,12 +12,13 @@ The `idx_bounds` tactic proves the bounds of an `Idx` index or of `Idx` arithmet
 `-1 ≤ i - 1 ∧ i - 1 < n + 1` for `i : Idx 0 n` (the bound of `x[i - 1]` on `R^[Idx (-1) (n + 1)]`):
 
 1. it fails at once, before any `simp` or `omega`, when neither the target nor a local of the context
-   mentions `Idx`;
+   mentions `Idx` or `IdxOf` (`Idx64`, `Idx32`);
 2. it rewrites the raw arithmetic `i ± k` and the typed `Idx.addInt`, `Idx.subInt`, `Idx.rev` to `Int`
    arithmetic on `Idx.val` (the `simp` lemmas of `NumLean/Index/IdxLemmas.lean`) and reduces the tuple
    projections of product indices;
 3. it adds `lo ≤ e.val` and `e.val < hi` for every local `e : Idx lo hi` and every `Idx.val e` of the
-   target;
+   target, and the domain `e.mem` of every local `e : IdxOf α lo hi` (for `Idx64 lo hi`,
+   `lo ≤ e.val.toInt ∧ e.val.toInt < hi`);
 4. it calls `omega`.
 
 `idx_bounds` is registered as a `get_elem_tactic_extensible` rule after the rules of `tbounds` and
@@ -34,18 +36,19 @@ namespace NumLean
 
 namespace IdxBounds
 
-/-- Whether `e` mentions `Idx` or a declaration of its namespace (`Idx.val`, `Idx.rev`, the instances
-of the raw arithmetic, ...). -/
+/-- Whether `e` mentions `Idx`, `IdxOf` or a declaration of their namespaces (`Idx.val`, `Idx.rev`,
+`IdxOf.val`, the instances of the raw arithmetic, ...). -/
 meta def mentionsIdx (e : Expr) : Bool :=
   (e.find? fun e => match e with
-    | .const n _ => (``Idx).isPrefixOf n
+    | .const n _ => (``Idx).isPrefixOf n || (``IdxOf).isPrefixOf n
     | _ => false).isSome
 
-/-- The locals of the context whose type is `Idx lo hi`. -/
+/-- The locals of the context whose type is `Idx lo hi` or `IdxOf α lo hi`. -/
 meta def idxLocals : MetaM (Array Expr) := do
   (← getLCtx).foldlM (init := #[]) fun acc decl => do
     if decl.isImplementationDetail then return acc
-    if (← instantiateMVars decl.type).getAppFn.isConstOf ``Idx then
+    let head := (← instantiateMVars decl.type).getAppFn
+    if head.isConstOf ``Idx || head.isConstOf ``IdxOf then
       return acc.push decl.toExpr
     return acc
 
@@ -79,9 +82,15 @@ meta def idxBoundsCore : TacticM Unit := do
       unless idxs.contains e do idxs := idxs.push e
     let mut hyps : Array Hypothesis := #[]
     for e in idxs do
-      for bound in [``Idx.lo_le, ``Idx.lt_hi] do
-        let proof ← mkAppM bound #[e]
-        hyps := hyps.push { userName := `hidx, type := ← inferType proof, value := proof }
+      if (← whnfR (← inferType e)).getAppFn.isConstOf ``IdxOf then
+        -- The domain of the raw value, e.g. `lo ≤ e.val.toInt ∧ e.val.toInt < hi` for `Idx64 lo hi`.
+        let proof ← mkAppM ``IdxOf.mem #[e]
+        let type := (← instantiateMVars (← inferType proof)).headBeta
+        hyps := hyps.push { userName := `hidx, type, value := proof }
+      else
+        for bound in [``Idx.lo_le, ``Idx.lt_hi] do
+          let proof ← mkAppM bound #[e]
+          hyps := hyps.push { userName := `hidx, type := ← inferType proof, value := proof }
     let (_, g) ← (← getMainGoal).assertHypotheses hyps
     replaceMainGoal [g]
   evalTactic (← `(tactic| omega))

@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Index.IdxMachine
 public import NumLean.Index.Instances.Idx
 public import NumLean.Index.Instances.UntypedIndex
 public import NumLean.Tensor.Convert
@@ -16,7 +17,8 @@ non-simp bridge `getElem_int_eq_getElem_idx`), with the simp lemmas that turn a 
 index into the raw `Int` one; the raw `Nat` index lemmas of `Tensor X (Fin n)` (`getElem_ofFn_nat`,
 `getElem_replicate_nat`, `getElem_setElem_nat_eq`, `getElem_setElem_nat_ne`), with the simp lemmas that turn a
 raw `Int`, `Int64`, `Int32` or `USize` index into the raw `Nat` one; the reads and updates at an `Idx` of other bounds
-(`Idx.getElem_eq_getElem_val`, `Idx.setElem_eq_setElem_val`); and the reindexing lemmas of `atLayout` (`atLayout_id`,
+(`Idx.getElem_eq_getElem_val`, `Idx.setElem_eq_setElem_val`) and at an `Idx64`/`Idx32` (`IdxOf.getElem_eq_getElem_val`,
+`IdxOf.setElem_eq_setElem_val`); and the reindexing lemmas of `atLayout` (`atLayout_id`,
 `sum_id_atLayout`).
 -/
 
@@ -283,6 +285,28 @@ theorem _root_.NumLean.Idx.getElem_eq_getElem_val {lo hi : Int} {dom : Int → P
 theorem _root_.NumLean.Idx.setElem_eq_setElem_val {lo hi : Int} {dom : Int → Prop} [UntypedIndex I Int dom]
     (xs : Tensor X I) (i : Idx lo hi) (v : X) (h : dom i.val) :
     setElem xs i v h = setElem xs (i : Int) v h :=
+  rfl
+
+/-! ### An `Idx64` or `Idx32` as a raw index
+
+`xs[i]` for `i : IdxOf α lo hi` (`Idx64 lo hi`, `Idx32 lo hi`) into a tensor over an index type `I` with raw
+`α` indices (the instance `IdxOf.instUntypedIndex`) is the read at the raw value `i.val`; the lemmas of the raw
+machine integers then take it to the normal form of `I` (raw `Int` for `Idx`, raw `Nat` for `Fin n`). -/
+
+/-- An entry at an `IdxOf α lo hi` is the entry at its raw value. -/
+@[simp]
+theorem _root_.NumLean.IdxOf.getElem_eq_getElem_val {α : Type} {lo hi : Int} {dom' : α → Prop}
+    [UntypedIndex (Idx lo hi) α dom'] {dom : α → Prop} [UntypedIndex I α dom]
+    (xs : Tensor X I) (i : IdxOf α lo hi) (h : dom i.val) :
+    xs[i]'h = xs[i.val]'h :=
+  rfl
+
+/-- An update at an `IdxOf α lo hi` is the update at its raw value. -/
+@[simp]
+theorem _root_.NumLean.IdxOf.setElem_eq_setElem_val {α : Type} {lo hi : Int} {dom' : α → Prop}
+    [UntypedIndex (Idx lo hi) α dom'] {dom : α → Prop} [UntypedIndex I α dom]
+    (xs : Tensor X I) (i : IdxOf α lo hi) (v : X) (h : dom i.val) :
+    setElem xs i v h = setElem xs i.val v h :=
   rfl
 
 open TensorIndexType in
