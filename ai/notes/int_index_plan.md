@@ -64,7 +64,7 @@ Base: master `edd7fb8`. Never `lake update`, never `lake clean`, never build Mat
    is reported. A larger ratio is a finding to fix in the phase or to record with its cause, not to hide.
 9. Float facts are not involved. No `sorry`, `axiom`, `native_decide`.
 
-## Phase 1: `Idx lo hi`
+## Phase 1: `Idx lo hi` [done]
 
 The specification-level index type, as an index type of tensors.
 
@@ -92,6 +92,18 @@ element-wise algebra, sums) without new instances per operation; nothing existin
 
 ### Phase 1 record
 
+Done (gate passed). Every item above is built and tested, or replaced by a decision recorded below (`OfNat`, the length); where the text of the phase differs, this record wins.
+
+- **What exists.** `Index/Idx.lean` (tier 1): `Idx lo hi` with `CoeOut` to `Int`, `ToString`, `LE`/`LT`, `LinearOrder`,
+  `Idx.ofInt` (bounds by `get_elem_tactic`), `Idx.toFin`, `Fin.toIdx`, `Idx.equivFin`, the raw arithmetic and
+  `Idx.addInt`/`subInt`/`rev`. `Index/IdxLemmas.lean` (tier 2): the lemmas, the computable `Idx.instFintype`
+  (`Fintype.ofEquiv` along `Idx.equivIco : Idx lo hi ≃ {k : Int // k ∈ Finset.Ico lo hi}`), `Idx.card_eq`
+  (`Fintype.card (Idx lo hi) = (hi - lo).toNat`), and the sum transfers `Idx.sum_val_eq_sum_Ico`,
+  `Idx.sum_eq_sum_Ico`, `Idx.sum_eq_sum_fin`. `Index/Instances/Idx.lean`: `Idx.instIndexType`,
+  `Idx.instTensorIndexType`, `Idx.instRowMajor`, `Idx.instUntypedIndex`, with `toFin`/`fromFin` written out
+  (simp lemmas `Idx.val_fromFin`, `Idx.indexType_toFin_val`; write `IndexType.toFin` in `namespace Idx`, where the
+  bare `toFin` is `Idx.toFin`). `Tactic/IdxBounds.lean`: `idx_bounds`. `Tensor/BasicLemmas.lean` has a section `Idx`
+  (it now imports `Index.Instances.Idx`, so everything downstream of it rebuilds). Tests: `Tests/Index/Idx.lean`.
 - **No `OfNat (Idx lo hi)`.** An instance could only check its bound by a type-class argument that
   reduces `decide`, and type-class resolution does not evaluate it. Probe with
   `class IsTrue (b : Bool)` and `instance : IsTrue true`: `IsTrue (decide ((3 : Int) < 5))` is not
@@ -99,7 +111,8 @@ element-wise algebra, sums) without new instances per operation; nothing existin
   indices (`x[3]`, `x[-1]`) or `Idx.ofInt 3` with the bound found by `get_elem_tactic`.
 - `Idx.lean` builds the `LinearOrder` from the `LE`, `LT`, decidability and derived `DecidableEq`
   instances (`toDecidableEq := inferInstance`), so the `DecidableEq` reached through `LinearOrder` is
-  the derived one; `Tests/Index/Idx.lean` checks it with `with_reducible_and_instances rfl`.
+  the derived one; `Tests/Index/Idx.lean` checks it with `with_reducible_and_instances rfl`. A new order on an
+  index type must do the same, not use a `linearOrderOfVal`-style builder that leaves `toDecidableEq` to default.
 - `toString` of an `Idx` cannot be tested with `decide` (`Nat.repr` does not reduce); the test uses
   `#eval` with `public meta import NumLean`.
 - **Arithmetic is raw `Int`.** `i + k` and `i - k` (`k : Int` or `Nat`) are `Int`: the bounds of a typed
@@ -152,8 +165,10 @@ element-wise algebra, sums) without new instances per operation; nothing existin
   `UntypedIndex`, whose raw type is an out-parameter (`Int × Int` is found, not `Idx 0 n × Idx 0 m`), and the generic
   instance above is only for a single `Idx`. Raw components elaborate: `x[i - 1, j]`, `x[(i : Int), j]`. Tested with
   `fail_if_success`; Phase 2 (raw type as an input) is where it can be fixed.
-- `getElem` after `setElem` at a raw `Int` index (`(setElem x (↑i) v)[↑i]`) has no simp lemma on `Tensor`; that
-  is part of Phase 2's simp lemmas between raw forms.
+- `getElem` after `setElem` at a raw `Int` index is covered by the simp lemmas `Tensor.getElem_setElem_int_eq`/`_ne`
+  (below). Checked with `simp`: `(setElem x (k : Int) v h)[k]'h = v` on `ℝ^[Idx lo hi]` (tested), and the
+  cross-bounds `(setElem x i v)[i] = v` and `(setElem x i v)[j] = x[j]` (for `i ≠ j`) with `x : ℝ^[Idx (-1) (n + 1)]`,
+  `i j : Idx 0 n`, which go through `Idx.setElem_eq_setElem_val` and `Idx.getElem_eq_getElem_val`.
 - **Simp normal form of raw `Int` indices.** A tensor's own typed index stays typed: at `x : Tensor X (Idx lo hi)`
   the entry `x[i]` with `i : Idx lo hi` is the direct instance, and the generic `Tensor.getElem_ofFn`,
   `getElem_add`, `getElem_set_eq` and the others keep firing; `Idx.getElem_eq_getElem_val` does not touch it. This
@@ -179,7 +194,14 @@ Today `UntypedIndex (idx) (idx' : outParam) (dom : outParam)` gives each index t
 - Instances. For `Fin n`: raw `Nat` (existing), `Int`, `Int32`, `Int64`, `USize` if absent. For `Idx lo hi`: raw
   `Int` (Phase 1), `Nat`, `Int32`, `Int64`. Domains are stated on the integer value: `lo ≤ i.toInt ∧ i.toInt < hi`.
 - Simp lemmas between raw forms, per rule 5 (`x[(k : Nat)]` on an `Idx` tensor to `x[(↑k : Int)]`,
-  `x[(i : Int64)]` to `x[i.toInt]`, …), and `getElem` of `ofFn`/`⊞`/`setElem` for each.
+  `x[(i : Int64)]` to `x[i.toInt]`, …), and `getElem` of `ofFn`/`⊞`/`setElem` for each. Phase 1 has these for raw
+  `Int` only (`Tensor.getElem_ofFn_int`, `getElem_replicate_int`, `getElem_setElem_int_eq`/`_ne`, in
+  `Tensor/BasicLemmas.lean`, stated for `Idx lo hi` and `Int`, not generic over `UntypedIndex`, because a generic one
+  would fire on `Fin` tensors read at a raw `Nat`); the other raw types follow the same pattern.
+- Left to this phase by Phase 1 (see its record): replace `Idx.instGetElemOfInt`/`instSetElemOfInt` by an
+  `UntypedIndex (Idx lo hi) (Idx lo' hi')` instance if the raw type becomes an input; make the product `x[i, j]` with
+  a typed component of other bounds elaborate (it is pinned by `fail_if_success` in `Tests/Index/Idx.lean`; turn that
+  test into a positive one); extend `idx_bounds` (or add a sibling rule) for machine-integer arithmetic.
 - `Idx32 lo hi`, `Idx64 lo hi` (`NumLean/Index/IdxMachine.lean` or generic in the integer type, rule 2): a machine
   integer `val` with `lo ≤ val.toInt < hi`, **bounds `lo hi : Int`**, so a value is exactly an `Idx lo hi` that
   fits the width: `Idx64.toIdx : Idx64 lo hi → Idx lo hi` is injective and `A[i]` for `A : R^[Idx lo hi]` (and
