@@ -3,6 +3,7 @@ module
 public import NumLean.Sparse.Internal.SparseVector.Kernels
 public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Sparse.Internal.CooTensor.Sort
+public import NumLean.Tensor.Internal.LookupMapRead
 
 /-!
 # `CooTensor.toDense`: the scatter-add kernel
@@ -90,33 +91,13 @@ end CooTensor.Internal
 
 namespace CooTensor.Internal
 
-open IndexInteger IndexArray.Internal SparseVector.Internal Tensor
+open IndexInteger IndexArray.Internal SparseVector.Internal Tensor Tensor.LookupMap.Internal
 
 universe u' v'
 
 section Compress
 
 variable {Ks : Type u'} {K : Type v'} [ArrayType Ks K] {ι : Type} [IndexInteger ι] {n : Nat}
-
-/-- An entry of the table of a lookup map is below its target size. -/
-theorem uget_table_lt (map : LookupMap n n) (p : USize) (hp : p.toNat < map.table.size) :
-    (map.table.uget p hp).toNat < n := by
-  have h := map.valid.getNat!_lt ⟨p.toNat, by rw [← map.table_size]; exact hp⟩
-  rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ hp] at h
-  rw [Buffer.uget_eq_get]
-  exact h
-
-/-- The source position of the sorted position `p`, `perm[p]`, as a `USize` below `n`. -/
-@[inline] def sourceAt (perm : LookupMap n n) (hn : n < USize.size) (p : USize) (hp : p.toNat < n) :
-    { src : USize // src.toNat < n } :=
-  have hpt : p.toNat < perm.table.size := by rw [perm.table_size]; exact hp
-  let w := perm.table.uget p hpt
-  have hw : w.toNat < n := uget_table_lt perm p hpt
-  ⟨w.toUSize, by
-    have e : w.toUSize.toNat = w.toNat :=
-      toNat_toUSize (ι := UInt64) w (show w.toNat < USize.size by omega)
-    rw [e]
-    exact hw⟩
 
 /-- The run numbering from the sorted position `p` on: the entry `key` at the source position
 `perm[p]` is pushed (cast to `κ`) as a new run if it differs from the entry `prev` of the previous

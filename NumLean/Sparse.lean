@@ -22,8 +22,6 @@ public import NumLean.Sparse.Internal.Compressed.Algebra
 public import NumLean.Sparse.Internal.Compressed.CompressByInner
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerSpec
-public import NumLean.Sparse.Internal.Compressed.ConversionKernels
-public import NumLean.Sparse.Internal.Compressed.GatherIndices
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.Internal.Compressed.Raw
 public import NumLean.Sparse.Internal.Compressed.Segment

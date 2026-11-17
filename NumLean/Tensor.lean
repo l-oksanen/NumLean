@@ -38,7 +38,9 @@ public import NumLean.Tensor.Internal.Flat
 public import NumLean.Tensor.Internal.GatherAt.GatherAt
 public import NumLean.Tensor.Internal.GatherAt.Kernels
 public import NumLean.Tensor.Internal.GatherAt.Spec
+public import NumLean.Tensor.Internal.IndexArrayGather
 public import NumLean.Tensor.Internal.KernelEntries
+public import NumLean.Tensor.Internal.LookupMapRead
 public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Tensor.Internal.Notation.Meta
 public import NumLean.Tensor.Internal.Notation.Slice

@@ -506,6 +506,24 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
 - IR: `Tests/Sparse/CompressedIR.lean` changes only the name `NumLean.Gather.Internal.gatherKernel` →
   `NumLean.Tensor.Internal.gatherAtKernel` (and the docstring); `GatherRun.lean` changes the name in a check label.
 
+- `NumLean.CompressedLayout.Internal.gatherLoop`, `gatherKernel`, `gatherLoop_inv`, `entry_wrap_eq`, `getElem_gatherKernel`
+  (`Internal/Compressed/ConversionKernels.lean`, `GatherIndices.lean`) → `NumLean.IndexArray.Internal.gatherLoop`, `gatherKernel`,
+  `gatherLoop_inv`, `entry_wrap_eq`, `getElem_gatherKernel`, `NumLean/Tensor/Internal/IndexArrayGather.lean`; generalised from
+  `LookupMap n n` to `LookupMap m n` (the kernel tests `m < USize.size` itself). `gatherIndicesFormula`, `gatherIndicesArray`,
+  `gatherIndicesArray_eq`, `gatherIndices`, `gatherIndices_eq`, `getElem_gatherIndices` → `IndexArray.Internal.gatherFormula`,
+  `gatherArray`, `gatherArray_eq`, `gather`, `gather_eq`, `getElem_gather` (no `bound` argument; the formula builds `Nat`s, new
+  `getElem_gatherFormula`). New tier-1 declarations in `NumLean/Tensor/Gather.lean`: `IndexArray.gather`, `IndexArray.getElem_gather`,
+  `IndexArray.Bounded.gather` (replaces `bounded_gatherIndices`). Modules `Compressed.ConversionKernels` and `Compressed.GatherIndices`: deleted.
+- `NumLean.CooTensor.Internal.uget_table_lt`, `sourceAt` (`Internal/CooTensor/Kernels.lean`) and `toNat_sourceAt`
+  (`Internal/CooTensor/RunsSpec.lean`) → `NumLean.Tensor.LookupMap.Internal.uget_table_lt`, `sourceAt`, `toNat_sourceAt`
+  (for `LookupMap m n`), `NumLean/Tensor/Internal/LookupMapRead.lean`; the users in `CooTensor/Kernels.lean`, `RunsSpec.lean` and
+  `Compressed/CompressByInner.lean` switch. `CompressByInner`'s `Internal.sorted_gatherIndices_of_sort` →
+  `Internal.sorted_gather_of_sort`.
+- IR test changes (names, and the probe's arguments): `Tests/Sparse/CompressedIR.lean`: the probe `gatherIndicesProbe x bound hb perm` →
+  `gatherProbe x perm` (the call is `IndexArray.Internal.gather`, which has no `bound`), `NumLean.CompressedLayout.Internal.gatherLoop` →
+  `NumLean.IndexArray.Internal.gatherLoop`, `CompressedLayout.Internal.gatherIndicesFormula` → `IndexArray.Internal.gatherFormula`,
+  `NumLean.CompressedLayout.Internal.gatherIndices` → `NumLean.IndexArray.Internal.gather`; every assertion is unchanged and passes.
+
 ## Phase 3: Documentation and close
 
 - `NumLean/README.md` gets a short section on sparse formats (what exists, where); the module docstrings of

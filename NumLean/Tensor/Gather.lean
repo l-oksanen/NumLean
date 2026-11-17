@@ -7,6 +7,7 @@ public import NumLean.Interface.Host.Internal.TensorType
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Tensor.Internal.GatherAt.GatherAt
+public import NumLean.Tensor.Internal.IndexArrayGather
 
 /-!
 # Gathering tensor entries through a lookup map
@@ -23,6 +24,13 @@ type, so a caller specialises it, as for `IndexArray.foldl`. The size rule and o
 `idx` run one kernel (`Internal/GatherAt/Kernels.lean`, spec in `Internal/GatherAt/Spec.lean`) at `UInt32`,
 `UInt64` or `Nat`, built like `copyGatherImpl` (one `ArrayType.ofFnBlocks`, the reads unchecked); the cold
 formula runs where a size does not fit a `USize`. Its meaning is the theorem `getElem_gatherAt`.
+
+`IndexArray.gather x map` is the index array of the entries `x[map.get i]`, `i < m`, for a `LookupMap m n` and an
+`IndexArray n` of any storage and any values: the same gather with an index array as the source in place of a
+tensor. The output keeps the entry type of `x`. It is one line, a call of `IndexArray.Internal.gather`
+(`Internal/IndexArrayGather.lean`): the size rule and one match on the storage of `x` run one kernel at `UInt32`,
+`UInt64` or `Nat`, and the cold formula runs where `n` or `m` does not fit a `USize`. Its meaning is the theorem
+`IndexArray.getElem_gather`, and a bound of `x` is a bound of the result (`IndexArray.Bounded.gather`).
 -/
 
 @[expose] public section
@@ -76,4 +84,28 @@ the gather kernel at the entry type of the storage. -/
 attribute [irreducible] gatherAt
 
 end Tensor
+
+namespace IndexArray
+
+variable {n m : Nat}
+
+/-- The index array of the entries `x[map.get i]`: the size rule and one match on the storage of `x`, which runs
+the gather kernel at the entry type of the storage. -/
+@[inline] def gather (x : IndexArray n) (map : Tensor.LookupMap m n) : IndexArray m :=
+  Internal.gather x map
+
+/-- Entry `i` of `gather` is the entry of `x` at the position that `map` holds at `i`. -/
+@[simp] theorem getElem_gather (x : IndexArray n) (map : Tensor.LookupMap m n) (i : Fin m) :
+    (x.gather map)[i] = x[map.get i] :=
+  Internal.getElem_gather x map i
+
+/-- A bound of `x` is a bound of its gather. -/
+theorem Bounded.gather {b : Nat} {x : IndexArray n} (h : x.Bounded b) (map : Tensor.LookupMap m n) :
+    (x.gather map).Bounded b := fun i => by
+  rw [getElem_gather]
+  exact h _
+
+attribute [irreducible] gather
+
+end IndexArray
 end NumLean

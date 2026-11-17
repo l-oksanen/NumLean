@@ -11,7 +11,6 @@ public import NumLean.Storage.IndexIntegerLemmas
 `perm` (sorted position ↦ source position, read by `sourceAt`), pushes an entry into a store `idx` when it
 differs from the previous one, and writes the number of its run into `slot` at its source position.
 
-* `toNat_sourceAt`: `sourceAt` reads `perm.get`.
 * `runLoop_inv`, `runNumbers_inv`: the induction principle of the loop, an invariant kept by the two
   branches of a step (repeated entry, new run).
 * `runNumbers_slot_lt`: for any `perm`, every run number is below the number of runs `size idx`, the
@@ -28,19 +27,9 @@ namespace NumLean
 
 namespace CooTensor.Internal
 
-open IndexInteger IndexArray.Internal Tensor
+open IndexInteger IndexArray.Internal Tensor Tensor.LookupMap.Internal
 
 variable {ι : Type} [IndexInteger ι] {n : Nat}
-
-/-- The source position read by `sourceAt` at the sorted position `p` is `perm.get p`. -/
-theorem toNat_sourceAt (perm : LookupMap n n) (hn : n < USize.size) (p : USize) (hp : p.toNat < n) :
-    (sourceAt perm hn p hp).1.toNat = (perm.get ⟨p.toNat, hp⟩).1 := by
-  have hpt : p.toNat < perm.table.size := by rw [perm.table_size]; exact hp
-  have hw := uget_table_lt perm p hpt
-  simp only [sourceAt, LookupMap.get_val]
-  rw [show (perm.table.uget p hpt).toUSize.toNat = (perm.table.uget p hpt).toNat from
-    toNat_toUSize (ι := UInt64) _ (by show (perm.table.uget p hpt).toNat < USize.size; omega)]
-  rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ hpt, ← Buffer.uget_eq_get]
 
 section Loop
 
