@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.Compressed.Kernels
-public import NumLean.Sparse.Internal.Compressed.CountPointersSpec
+public import NumLean.Tensor.Internal.CountOffsetsSpec
 public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Sparse.SparseVectorPattern
 
@@ -19,13 +19,13 @@ Once per call, outside the loops:
 * the rank table of `innerSel` (`rankTable`), the partial inverse of the column selection: `nInner + 1`
   entries, entry `j` the number of positions of `innerSel` below `j`, so the inner index `j` is selected
   exactly when `ranks[j] < ranks[j + 1]`, and then `ranks[j]` is its new index. It is
-  `countPointersKernel` (`countLoop` and `prefixLoop`, `Internal/Compressed/Kernels.lean`) on the words of
+  `countOffsetsKernel` (`countLoop` and `prefixLoop`, `Internal/Compressed/Kernels.lean`) on the words of
   `innerSel` at `μ := UInt64`, run without its size tests, which the size test of the call gives.
 
 Then one pass over the selected segments counts the kept entries of each (`submatrixCountLoop`, with the
 inner loop `submatrixSegmentCount`) into a `Buffer UInt64` of `outerSel.nnz` counters, and the exclusive
 prefix sum of the counters is the pointers of the submatrix (`submatrixPointers`, the `prefixLoop` of
-`countPointers`), into a store of the output entry type `μ` that starts with `0`. A second pass over the
+`countOffsets`), into a store of the output entry type `μ` that starts with `0`. A second pass over the
 selected segments, of the same shape (`submatrixFillLoop`, with the inner loop `submatrixSegmentFill`), pushes
 each kept stored position `k`, in stored order, to a `Buffer UInt64`: the source positions, the table of the
 gathers (`submatrixFill`). The new inner indices are a gather through it, `ranks[sx[sources[t]]]`, each entry
@@ -44,7 +44,7 @@ namespace NumLean
 
 namespace CompressedPattern.Internal
 
-open IndexInteger IndexArray.Internal
+open IndexInteger IndexArray.Internal Tensor.Internal
 
 variable {ι κ μ : Type} [IndexInteger ι] [IndexInteger κ] [IndexInteger μ]
 
@@ -66,7 +66,7 @@ storage. A word is the position where the positions are below `2 ^ 64`. -/
   p.indices.toBuffer64Wrapping
 
 /-- The rank table of the selection `p`: `n + 1` words, word `j` the number of positions of `p` below `j`
-(`SparseVector.Pattern.Internal.rank p`). The two passes of `countPointersKernel` on the words `words` of `p`
+(`SparseVector.Pattern.Internal.rank p`). The two passes of `countOffsetsKernel` on the words `words` of `p`
 (`selectionTable p`, built once by the caller, outside the dispatch), at the
 output entry type `UInt64`: `countLoop`, then `prefixLoop` from `0`. Its size tests are the facts `hfit`
 (`CountFit`, which `SubmatrixFit` gives), so it runs no test. -/

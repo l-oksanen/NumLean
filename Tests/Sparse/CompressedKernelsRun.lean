@@ -7,7 +7,7 @@ public import Tests.Sparse.CompressedPatternRun
 
 @[expose] public section
 
-/-! Run-time tests of the counting kernel of `CompressedPattern.countPointers` (see the end of the file)
+/-! Run-time tests of the counting kernel of `Tensor.countOffsets` (see the end of the file)
 and of `CompressedPattern.positions` against its formula `CompressedPattern.Internal.positionsFormula`
 (compiled as written, the cold branch of the dispatch): the valid cases of `CompressedPatternRun` (empty and full segments,
 `nnz = 0`, `nOuter = 0`) and its random patterns, with the pointers and the indices in the 9 pairs of
@@ -98,14 +98,14 @@ def keysOf (n range seed : Nat) (sorted : Bool) : List Nat :=
   let keys := (List.range n).map fun i => prng (seed + 17 * i) / 2 ^ 9 % range
   if sorted then (keys.toArray.qsort (· < ·)).toList else keys
 
-/-- The counting kernel of `CompressedPattern.Internal.countPointers` at the output entry type `μ`, on the
+/-- The counting kernel of `Tensor.Internal.countOffsets` at the output entry type `μ`, on the
 store of the keys read through `unsafeStorage`: `some` where the kernel applies. -/
 unsafe def countKernelAt (μ : Type) [IndexInteger μ] {n : Nat} (keys : IndexArray n) (nSeg : Nat) :
     Option (IndexArray.Storage (nSeg + 1)) :=
   NumLean.Tests.unsafeWithStorage keys fun sk hk =>
-    CompressedPattern.Internal.countPointersKernel μ sk hk nSeg
+    Tensor.Internal.countOffsetsKernel μ sk hk nSeg
 
-/-- The compiled `countPointers`, the kernel at each of the three output entry types, and the dispatch,
+/-- The compiled `countOffsets`, the kernel at each of the three output entry types, and the dispatch,
 against the model and against the formula, for the keys in the storage of bound `kb`. -/
 unsafe def checkCount (n nSeg range seed kb : Nat) (sorted : Bool) (hkb : 0 < kb) :
     IO Unit := do
@@ -117,12 +117,12 @@ unsafe def checkCount (n nSeg range seed kb : Nat) (sorted : Bool) (hkb : 0 < kb
   check (width keys == expectedWidth kb) s!"keys width ({tag})"
   let want := modelPointers nSeg keyList
   if hb : keys.Bounded nSeg then
-    let got := CompressedPattern.countPointers nSeg keys hb
-    check (got.toList == want) s!"countPointers ({tag}): {got.toList}, {want}"
-    check (width got == 32) s!"countPointers width ({tag}): {width got}"
-    check ((CompressedPattern.Internal.countPointersFormula nSeg keys).toList == want)
-      s!"countPointersFormula ({tag})"
-    check (got.toList.length == nSeg + 1) s!"countPointers size ({tag})"
+    let got := Tensor.countOffsets nSeg keys hb
+    check (got.toList == want) s!"countOffsets ({tag}): {got.toList}, {want}"
+    check (width got == 32) s!"countOffsets width ({tag}): {width got}"
+    check ((Tensor.Internal.countOffsetsFormula nSeg keys).toList == want)
+      s!"countOffsetsFormula ({tag})"
+    check (got.toList.length == nSeg + 1) s!"countOffsets size ({tag})"
     -- the kernel at each output entry type
     for (μ, w) in [(0, 32), (1, 64), (2, 0)] do
       let r := match μ with
@@ -132,8 +132,8 @@ unsafe def checkCount (n nSeg range seed kb : Nat) (sorted : Bool) (hkb : 0 < kb
       match r with
       | some s =>
         let x : IndexArray (nSeg + 1) := Quot.mk _ s
-        check (x.toList == want) s!"countPointers kernel {w} ({tag})"
-        check (width x == w) s!"countPointers kernel width {w} ({tag}): {width x}"
+        check (x.toList == want) s!"countOffsets kernel {w} ({tag})"
+        check (width x == w) s!"countOffsets kernel width {w} ({tag}): {width x}"
       | none => throw (IO.userError s!"CompressedKernels test failed: kernel {w} does not apply ({tag})")
   else
     throw (IO.userError s!"CompressedKernels test failed: keys not bounded ({tag})")

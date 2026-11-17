@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Kernel
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Segments
-public import NumLean.Sparse.Internal.Compressed.CountPointersSpec
+public import NumLean.Tensor.Internal.CountOffsetsSpec
 public import NumLean.Sparse.Internal.Compressed.SegmentLoop
 public import NumLean.Sparse.SparseVectorLemmas
 
@@ -14,8 +14,8 @@ The kernel of `Kernel.lean` on the stores of the pointers and of the indices of 
 
 * `toNat_get_selectionTable`: the words of a selection are its positions;
 * `toNat_get_rankTable`: the words of the rank table are the entries of
-  `SparseVector.Pattern.Internal.rank` (`Rank.lean`), through `countPointersKernel_eq`, since
-  `countPointersKernel` returns the table under the size facts (`countPointersKernel_selectionTable`);
+  `SparseVector.Pattern.Internal.rank` (`Rank.lean`), through `countOffsetsKernel_eq`, since
+  `countOffsetsKernel` returns the table under the size facts (`countOffsetsKernel_selectionTable`);
 * `toNat_submatrixSegmentCount`: the count of one segment is the number of its kept positions,
   `(keptInSegment p innerSel o).length` (`Segments.lean`): an inner index `j` is counted when
   `rank[j] < rank[j + 1]`, which is `j ∈ innerSel` (`rank_lt_rank_succ_iff`);
@@ -41,7 +41,7 @@ namespace NumLean
 
 namespace CompressedPattern.Internal
 
-open IndexInteger IndexArray.Internal SparseVector.Pattern.Internal
+open IndexInteger IndexArray.Internal Tensor.Internal SparseVector.Pattern.Internal
 
 variable {ι κ μ : Type} [IndexInteger ι] [IndexInteger κ] [IndexInteger μ]
 
@@ -56,12 +56,12 @@ theorem toNat_get_selectionTable {n : Nat} (p : SparseVector.Pattern n) (hn : n 
   IndexArray.toNat_get_toBuffer64Wrapping p.indices ⟨k, _⟩
     (Nat.lt_of_lt_of_le (p.bounded _) (Nat.le_trans (Nat.le_of_lt hn) USize.size_le))
 
-/-- Under the size facts, `countPointersKernel` on the words of `p` at `UInt64` returns the rank table: the
+/-- Under the size facts, `countOffsetsKernel` on the words of `p` at `UInt64` returns the rank table: the
 same two passes. -/
-theorem countPointersKernel_selectionTable {n : Nat} (p : SparseVector.Pattern n) (hfit : CountFit n p.nnz) :
-    countPointersKernel (ι := UInt64) UInt64 (selectionTable p) p.indices.size_toBuffer64Wrapping n =
+theorem countOffsetsKernel_selectionTable {n : Nat} (p : SparseVector.Pattern n) (hfit : CountFit n p.nnz) :
+    countOffsetsKernel (ι := UInt64) UInt64 (selectionTable p) p.indices.size_toBuffer64Wrapping n =
       some (wrap (ι := UInt64) (rankTable p _ rfl hfit).1 (rankTable p _ rfl hfit).2) := by
-  unfold countPointersKernel
+  unfold countOffsetsKernel
   rw [dite_eq_left_of_eq_true (eq_true hfit)]
   exact dite_eq_left_of_eq_true (eq_true (rankTable p _ rfl hfit).2)
 
@@ -77,13 +77,13 @@ theorem toNat_get_rankTable {n : Nat} (p : SparseVector.Pattern n) (words : Buff
     IndexArray.ofBuffer64_toBuffer64Wrapping p.indices fun i => Nat.lt_trans (p.bounded i) hn64
   have hμ : ∀ v, v < p.nnz + 1 → toNat (ofNatUSize v v.toUSize : UInt64) = v :=
     fun v hv => toNat_ofNatUSize_uint64_of_le (bound := p.nnz + 1) (by have := hfit.2; omega) v hv
-  have e := countPointersKernel_eq UInt64 p.indices _ _ hlk n p.bounded hμ
-    (countPointersKernel_selectionTable p hfit)
+  have e := countOffsetsKernel_eq UInt64 p.indices _ _ hlk n p.bounded hμ
+    (countOffsetsKernel_selectionTable p hfit)
   have ej := congrArg (fun x : IndexArray (n + 1) => x[(⟨j, hj⟩ : Fin (n + 1))]) e
   rw [IndexArray.getElem_ofFn] at ej
   refine ej.trans ?_
-  change _ = (CompressedPattern.countPointers n p.indices p.bounded)[(⟨j, hj⟩ : Fin (n + 1))]
-  rw [CompressedPattern.getElem_countPointers]
+  change _ = (Tensor.countOffsets n p.indices p.bounded)[(⟨j, hj⟩ : Fin (n + 1))]
+  rw [Tensor.getElem_countOffsets]
 
 /-! ### The count of one segment -/
 
@@ -517,7 +517,7 @@ end CompressedPattern.Internal
 
 namespace CompressedLayout.Internal
 
-open IndexInteger IndexArray.Internal CompressedPattern.Internal
+open IndexInteger IndexArray.Internal CompressedPattern.Internal Tensor.Internal
 
 universe u
 

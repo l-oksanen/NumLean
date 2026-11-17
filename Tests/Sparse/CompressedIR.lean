@@ -10,7 +10,7 @@ public meta import Tests.Sparse.DispatchCheck
 # IR checks of the kernels of the compressed layout
 
 The expansion kernel of `CompressedPattern.positions` and the counting kernel of
-`CompressedPattern.countPointers`.
+`Tensor.countOffsets`.
 
 ## The expansion kernel of `CompressedPattern.positions`
 
@@ -129,25 +129,25 @@ run_meta do
     unless rejected do
       throwError "checkNestedShape accepted {decl}, whose function is more than one call"
 
-/-! ## The counting kernel of `CompressedPattern.countPointers`
+/-! ## The counting kernel of `Tensor.countOffsets`
 
-`CompressedPattern.Internal.countPointers` chooses the output entry type from `n + 1` outside the loops and
-dispatches once on the storage of the keys, the function only applying `countPointersArray` (the kernel
-`countPointersKernel` with its fall back to the formula): the counting loop reads the packed keys and
+`Tensor.Internal.countOffsets` chooses the output entry type from `n + 1` outside the loops and
+dispatches once on the storage of the keys, the function only applying `countOffsetsArray` (the kernel
+`countOffsetsKernel` with its fall back to the formula): the counting loop reads the packed keys and
 updates the `UInt64` counters in place, the prefix loop pushes the running total, with no closure, no
 instance object and no boxing. The probe is a safe `@[noinline]` caller with a literal `n`. -/
 
-@[noinline] def countPointersProbe (keys : IndexArray 40) (nSeg : Nat) (h : keys.Bounded nSeg) :
+@[noinline] def countOffsetsProbe (keys : IndexArray 40) (nSeg : Nat) (h : keys.Bounded nSeg) :
     IndexArray (nSeg + 1) :=
-  CompressedPattern.Internal.countPointers nSeg keys h
+  Tensor.Internal.countOffsets nSeg keys h
 
 run_meta do
-  assertIRLacks ``countPointersProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
-  assertIRHas ``countPointersProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
-    "NumLean.CompressedPattern.Internal.countLoop", "NumLean.CompressedPattern.Internal.prefixLoop",
+  assertIRLacks ``countOffsetsProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
+  assertIRHas ``countOffsetsProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
+    "NumLean.Tensor.Internal.countLoop", "NumLean.Tensor.Internal.prefixLoop",
     "USize.add", "UInt64.toUSize"] (family := true)
   -- `Nat.shiftRight` and `Nat.mul` in the prefix loop are those of `Buffer.push` (`NUMLEAN_GAPS.md`)
-  checkDispatch ``countPointersProbe ``CompressedPattern.Internal.countPointersFormula
+  checkDispatch ``countOffsetsProbe ``Tensor.Internal.countOffsetsFormula
     (coldSize ++ ["Nat.mul"])
 
 /-! ## The gather of an index array through a permutation
@@ -179,7 +179,7 @@ back to the formula). Each kernel copy runs the stable sort of the inner indices
 of the storage), the gather of the outer indices through the permutation (`gatherIndices`, its own dispatch on
 the storage of `positions 1 0 a`) and the gather of the values through the permutation table
 (`Gather.Internal.gatherKernel`), with no closure and no instance object; the 32-bit and 64-bit stores are read
-as packed words. `positions` and `countPointers` are called, compiled (the tier-1 definitions, whose body is the
+as packed words. `positions` and `countOffsets` are called, compiled (the tier-1 definitions, whose body is the
 dispatch of `Internal`), with their own probes above. `checkDispatch` asserts the shape (one size test, the
 formula once in the cold branch, one specialised kernel per storage). The formula is `nospecialize`: the
 closed constants of the family hold the instance objects that its cold call is passed, built once. The
@@ -207,7 +207,7 @@ run_meta do
   assertIRHas ``compressByInnerProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
     "NumLean.CooTensor.Internal.sortPermutation", "NumLean.CompressedLayout.Internal.gatherIndices",
     "NumLean.Gather.Internal.gatherKernel", "NumLean.CompressedPattern.Internal.positions",
-    "NumLean.CompressedPattern.countPointers"] (family := true)
+    "NumLean.Tensor.countOffsets"] (family := true)
   checkDispatch ``compressByInnerProbe ``CompressedLayout.Internal.compressByInnerFormula
     (coldSize ++ ["Nat.mul", "Nat.land"]) (coldInstances := true)
 

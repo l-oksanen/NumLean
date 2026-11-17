@@ -4,6 +4,7 @@ public import NumLean.Tensor.Gather
 public import NumLean.Tensor.Ragged
 public import NumLean.Tensor.Internal.BucketCertificate
 public import NumLean.Tensor.Internal.BucketSort
+public import NumLean.Tensor.Internal.CountOffsetsDispatch
 
 /-!
 # Stable bucketing of packed keys
@@ -27,6 +28,13 @@ Its fields are documented in `Tensor/Internal/BucketCertificate.lean`; the count
 the tables is in `Tensor/Internal/BucketSort.lean`. `bucket?` checks the filled tables with the
 linear-time `LinearCertificate` (`mkLinear?`), so the certificate is a run-time check, not a
 trusted claim; `mk?` checks raw tables with the full `Certificate`.
+
+`Tensor.countOffsets nBuckets keys h` is the counting step of a counting sort on keys in an `IndexArray` of any
+storage (`bucket?` takes `Buffer UInt64` keys): entry `s` of the result is the number of keys below `s`
+(`getElem_countOffsets`), they are valid offsets (`offsetsValid_countOffsets`), and for non-decreasing keys the
+bucket `s` is exactly the positions with the key `s` (`countOffsets_le_and_lt_iff`). Its kernel and the proofs
+are in `Tensor/Internal/CountOffsets*.lean`. `bucketCounts` and `bucketOffsets` of the counting sort above are
+not defined through it.
 
 Consumers: `sourceMap` (the permutation as a `LookupMap`), `gather` (the values in bucket order),
 `toRagged` (the gathered values with the certified offsets as a `Ragged` tensor) and `raggedBucket`.
@@ -147,6 +155,52 @@ theorem bucket?_eq_none_of_key_out_of_range (nBuckets : Nat) (keys : Buffer UInt
   · next hRange =>
     exact False.elim ((Nat.not_lt_of_ge h) (hRange i))
   · rfl
+
+section CountOffsets
+
+variable {n : Nat}
+
+/-- The offsets of the buckets of the positions `k < n` by the key `keys[k] < nBuckets`: entry `s` is the
+number of positions `k` with `keys[k] < s`. The keys need not be sorted; for non-decreasing keys the bucket
+`s` holds the positions with the key `s`. The bound `h` is the one that the counting kernel needs. The storage
+of the result is chosen from `n + 1` as in `IndexArray.ofFn`. At run time one pass counts the keys and one pass
+sums the counts, `O(n + nBuckets)`. -/
+def countOffsets (nBuckets : Nat) (keys : IndexArray n) (h : keys.Bounded nBuckets) :
+    IndexArray (nBuckets + 1) :=
+  Internal.countOffsets nBuckets keys h
+
+variable (nBuckets : Nat) (keys : IndexArray n) (h : keys.Bounded nBuckets)
+
+/-- Entry `s` of `countOffsets` is the number of positions with a key below `s`. -/
+theorem getElem_countOffsets (s : Fin (nBuckets + 1)) :
+    (countOffsets nBuckets keys h)[s] = (Finset.univ.filter fun k : Fin n => keys[k] < s.1).card :=
+  Internal.getElem_countOffsets nBuckets keys h s
+
+/-- The counts are valid offsets into `n` values: `0` first, non-decreasing, at most `n`. -/
+theorem offsetsValid_countOffsets : (countOffsets nBuckets keys h).OffsetsValid n :=
+  Internal.offsetsValid_countOffsets nBuckets keys h
+
+/-- Every key is below `nBuckets`, so the last count is `n`. -/
+theorem getElem_countOffsets_last : (countOffsets nBuckets keys h)[nBuckets] = n :=
+  Internal.getElem_countOffsets_last nBuckets keys h
+
+variable {nBuckets keys}
+
+/-- For non-decreasing keys the positions with a key below `s` are the first `countOffsets[s]`. -/
+theorem lt_countOffsets_iff (hm : Monotone fun k : Fin n => keys[k]) (s : Fin (nBuckets + 1))
+    (k : Fin n) : k.1 < (countOffsets nBuckets keys h)[s] ↔ keys[k] < s.1 :=
+  Internal.lt_countOffsets_iff h hm s k
+
+/-- For non-decreasing keys the bucket `s` is the positions with the key `s`. -/
+theorem countOffsets_le_and_lt_iff (hm : Monotone fun k : Fin n => keys[k]) (s : Fin nBuckets)
+    (k : Fin n) :
+    (countOffsets nBuckets keys h)[s.castSucc] ≤ k.1 ∧ k.1 < (countOffsets nBuckets keys h)[s.succ] ↔
+      keys[k] = s.1 :=
+  Internal.countOffsets_le_and_lt_iff h hm s k
+
+attribute [irreducible] countOffsets
+
+end CountOffsets
 
 end Tensor
 end NumLean

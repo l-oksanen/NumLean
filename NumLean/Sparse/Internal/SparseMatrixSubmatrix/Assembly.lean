@@ -51,7 +51,7 @@ universe u
 variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
   [HasFlatRepr X Ks nX] {nOuter nInner : Nat}
 
-open IndexInteger IndexArray.Internal CompressedPattern.Internal SparseVector.Pattern.Internal
+open IndexInteger IndexArray.Internal CompressedPattern.Internal Tensor.Internal SparseVector.Pattern.Internal
 
 /-! ### The proofs that the kernel passes to the loops -/
 

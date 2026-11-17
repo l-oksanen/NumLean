@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.SparseVectorPattern
-public import NumLean.Sparse.Internal.Compressed.Pointers
+public import NumLean.Tensor.Bucket
 
 /-!
 # The partial inverse of a pattern: the rank table
@@ -10,7 +10,7 @@ For a pattern `p` of a vector of length `n`, `rank p` has entry `j` (`j ≤ n`) 
 below `j`. Where `j` is a position of `p` it is the number `k` with `p[k] = j`, and `rank p` of `j + 1` is
 `k + 1`; elsewhere the two neighbouring entries are equal. So `j ∈ p` is `rank[j] < rank[j + 1]`
 (`rank_lt_rank_succ_iff`), and then the entry is the inverse of `k ↦ p[k]` (`getElem_rank_getElem`,
-`indices_getElem_rank`). It is `CompressedPattern.countPointers` of the positions: the counting loops of
+`indices_getElem_rank`). It is `Tensor.countOffsets` of the positions: the counting loops of
 the conversions, run on the selection of a submatrix once per call.
 -/
 
@@ -23,9 +23,9 @@ namespace SparseVector.Pattern.Internal
 variable {n : Nat}
 
 /-- The rank table of `p`: entry `j` is the number of positions of `p` below `j`
-(`CompressedPattern.countPointers` of the positions). -/
+(`Tensor.countOffsets` of the positions). -/
 def rank (p : Pattern n) : IndexArray (n + 1) :=
-  CompressedPattern.countPointers n p.indices p.bounded
+  Tensor.countOffsets n p.indices p.bounded
 
 /-- The positions of a pattern are strictly increasing, hence monotone. -/
 theorem monotone_indices (p : Pattern n) : Monotone fun k : Fin p.nnz => p.indices[k] := by
@@ -39,20 +39,20 @@ variable (p : Pattern n)
 /-- The positions of `p` below `j` are the first `rank p [j]` ones. -/
 theorem lt_rank_iff (j : Nat) (hj : j < n + 1) (k : Fin p.nnz) :
     k.1 < (rank p)[j] ↔ p.indices[k] < j :=
-  CompressedPattern.lt_countPointers_iff p.bounded (monotone_indices p) ⟨j, hj⟩ k
+  Tensor.lt_countOffsets_iff p.bounded (monotone_indices p) ⟨j, hj⟩ k
 
 /-- The entries of the rank table are at most the number of positions. -/
 theorem rank_le_nnz (j : Nat) (hj : j < n + 1) : (rank p)[j] ≤ p.nnz :=
-  (CompressedPattern.offsetsValid_countPointers n p.indices p.bounded).getElem_le ⟨j, hj⟩
+  (Tensor.offsetsValid_countOffsets n p.indices p.bounded).getElem_le ⟨j, hj⟩
 
 variable {p}
 
 /-- The rank table is monotone. -/
 theorem rank_le_rank {j j' : Nat} (h : j ≤ j') (hj' : j' < n + 1) : (rank p)[j] ≤ (rank p)[j'] := by
   have hj : j < n + 1 := by omega
-  change (CompressedPattern.countPointers n p.indices p.bounded)[(⟨j, hj⟩ : Fin (n + 1))] ≤
-    (CompressedPattern.countPointers n p.indices p.bounded)[(⟨j', hj'⟩ : Fin (n + 1))]
-  rw [CompressedPattern.getElem_countPointers, CompressedPattern.getElem_countPointers]
+  change (Tensor.countOffsets n p.indices p.bounded)[(⟨j, hj⟩ : Fin (n + 1))] ≤
+    (Tensor.countOffsets n p.indices p.bounded)[(⟨j', hj'⟩ : Fin (n + 1))]
+  rw [Tensor.getElem_countOffsets, Tensor.getElem_countOffsets]
   refine Finset.card_le_card fun k hk => ?_
   simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hk ⊢
   exact lt_of_lt_of_le hk h
@@ -96,7 +96,7 @@ theorem rank_lt_rank_succ_iff (j : Fin n) : (rank p)[j.1] < (rank p)[j.1 + 1] �
   · intro h
     have hk : (rank p)[j.1] < p.nnz := lt_of_lt_of_le h (rank_le_nnz p _ (by omega))
     refine ⟨⟨_, hk⟩, ?_⟩
-    exact (CompressedPattern.countPointers_le_and_lt_iff p.bounded (monotone_indices p) j ⟨_, hk⟩).1
+    exact (Tensor.countOffsets_le_and_lt_iff p.bounded (monotone_indices p) j ⟨_, hk⟩).1
       ⟨le_rfl, h⟩
   · rintro ⟨k, hk⟩
     rw [getElem_rank_getElem_eq k j hk, getElem_rank_getElem_succ k j hk]
@@ -109,7 +109,7 @@ theorem rank_lt_nnz {j : Fin n} (h : (rank p)[j.1] < (rank p)[j.1 + 1]) : (rank 
 /-- Where `rank[j] < rank[j + 1]`, the position with the number `rank[j]` is `j`. -/
 theorem indices_getElem_rank {j : Fin n} (h : (rank p)[j.1] < (rank p)[j.1 + 1]) :
     p.indices[(rank p)[j.1]]'(rank_lt_nnz h) = j.1 :=
-  (CompressedPattern.countPointers_le_and_lt_iff p.bounded (monotone_indices p) j
+  (Tensor.countOffsets_le_and_lt_iff p.bounded (monotone_indices p) j
     ⟨_, rank_lt_nnz h⟩).1 ⟨le_rfl, h⟩
 
 /-- The rank is strictly increasing at a position: `j ∈ p` and `j < j'` give `rank[j] < rank[j']`. -/

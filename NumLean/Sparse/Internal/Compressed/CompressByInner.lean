@@ -24,17 +24,17 @@ kernel is a counting sort by the inner index, composed of kernels:
 1. the stable sort permutation of the inner indices, bound `b` (`CooTensor.Internal.sortPermutation`: one
    `bucket?` pass when `b ≤ max (2 * nnz) (2 ^ 16)`, LSD radix passes otherwise), sorted position ↦ source
    position;
-2. the new pointers, `countPointers b indices` (the inner indices need no sort to be counted);
+2. the new pointers, `countOffsets b indices` (the inner indices need no sort to be counted);
 3. the new inner indices, the outer index of every stored entry (`positions 1 0 a`, one pass over the
    segments) gathered through the permutation (`Internal.gatherIndices`), in the storage chosen from `a`;
 4. the values gathered through the permutation table (`Gather.Internal.gatherKernel` with the table as a
    64-bit index store; NumLean's `Tensor.gather` needs `X : Type` and `TensorType`, which the signature of
    `compressByInner` does not have): moved, bit for bit.
 
-The facts of the new pattern are proofs: the pointers are `countPointers` (`offsetsValid_countPointers`,
-`getElem_countPointers_last`), the new indices are below `a` (`bounded_gatherIndices`), and they increase
+The facts of the new pattern are proofs: the pointers are `countOffsets` (`offsetsValid_countOffsets`,
+`getElem_countOffsets_last`), the new indices are below `a` (`bounded_gatherIndices`), and they increase
 within each new segment because the sort is stable (`sortPermutation_spec`, then
-`countPointers_segment_iff_of_sort` and `outer_lt_of_sort` of `CompressByInnerSpec.lean`). A result of the
+`countOffsets_segment_iff_of_sort` and `outer_lt_of_sort` of `CompressByInnerSpec.lean`). A result of the
 kernel is the formula (`Internal.compressByInnerKernel_eq`, by `eq_of_entries` and
 `linear_eq_keptPositions_of_sort`).
 -/
@@ -72,19 +72,19 @@ theorem Internal.sorted_gatherIndices_of_sort (L : CompressedLayout X a b)
     (hσ : StableSortOf (fun k => L.pattern.indices[k]) perm.get) (o : Fin b) :
     (Internal.gatherIndices (L.pattern.positions 1 0 a (Internal.outer_lt L)) a
         (L.pattern.bounded_positions 1 0 a (Internal.outer_lt L)) perm).Sorted
-      (countPointers b L.pattern.indices L.pattern.bounded)[o.castSucc]
-      (countPointers b L.pattern.indices L.pattern.bounded)[o.succ] := by
+      (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.castSucc]
+      (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.succ] := by
   intro i j hi hij hj
   rw [Internal.getElem_gatherIndices, Internal.getElem_gatherIndices, getElem_positions,
     getElem_positions]
   simp only [Nat.mul_one, Nat.mul_zero, Nat.add_zero]
   have hij' := Fin.lt_def.1 hij
-  have ei := (Internal.countPointers_segment_iff_of_sort L hσ o i).1 ⟨hi, by omega⟩
-  have ej := (Internal.countPointers_segment_iff_of_sort L hσ o j).1 ⟨by omega, hj⟩
+  have ei := (Internal.countOffsets_segment_iff_of_sort L hσ o i).1 ⟨hi, by omega⟩
+  have ej := (Internal.countOffsets_segment_iff_of_sort L hσ o j).1 ⟨by omega, hj⟩
   exact Fin.lt_def.1 (Internal.outer_lt_of_sort L hσ hij (ei.trans ej.symm))
 
 /-- The conversion on the store `s` of the inner indices of `L` (the link `hx`): the stable sort
-permutation of the inner indices (`sortPermutation`, bound `b`), the counted pointers (`countPointers`),
+permutation of the inner indices (`sortPermutation`, bound `b`), the counted pointers (`countOffsets`),
 the outer indices gathered through the permutation (`gatherIndices` of `positions 1 0 a`) and the values
 gathered through its table (`Gather.Internal.gatherKernel`). `none` where the sort is rejected or the gather
 of the values does not fit; the caller then runs the formula. Every fact of the new pattern is a proof. -/
@@ -97,10 +97,10 @@ of the values does not fit; the caller then runs the formula. Every fact of the 
     match Gather.Internal.gatherKernel (ι := UInt64) perm.table perm.table_size L.values
         (fun k hk => uget_table_lt perm k hk) with
     | some vals =>
-      some ⟨⟨L.pattern.nnz, countPointers b L.pattern.indices L.pattern.bounded,
+      some ⟨⟨L.pattern.nnz, Tensor.countOffsets b L.pattern.indices L.pattern.bounded,
         Internal.gatherIndices (L.pattern.positions 1 0 a (Internal.outer_lt L)) a
           (L.pattern.bounded_positions 1 0 a (Internal.outer_lt L)) perm,
-        offsetsValid_countPointers _ _ _, getElem_countPointers_last _ _ _,
+        Tensor.offsetsValid_countOffsets _ _ _, Tensor.getElem_countOffsets_last _ _ _,
         Internal.bounded_gatherIndices _ _ _ _,
         Internal.sorted_gatherIndices_of_sort L (Internal.stableSortOf_sortPermutation L s hs hx h)⟩,
         vals⟩
@@ -156,10 +156,10 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
       have hlen := Internal.length_keptPositions_storedByInner L hσ
       refine Internal.eq_of_entries hlen.symm (fun t => ?_) (fun j => ?_) (fun j => ?_)
       · -- the pointers: both count the inner indices, the second along the sort
-        show (countPointers b L.pattern.indices L.pattern.bounded)[t] =
+        show (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[t] =
           (pointersOfLinear (Internal.patternByInner L))[t]
-        refine eq_of_lt_iff ((offsetsValid_countPointers _ _ _).getElem_le t)
-          (hlen ▸ (offsetsValid_countPointers _ _ _).getElem_le t) fun j hj => ?_
+        refine eq_of_lt_iff ((Tensor.offsetsValid_countOffsets _ _ _).getElem_le t)
+          (hlen ▸ (Tensor.offsetsValid_countOffsets _ _ _).getElem_le t) fun j hj => ?_
         have hj' : j < (Internal.patternByInner L).nnz := by
           show j < (keptPositions (b * a) (Internal.storedByInner L)).length
           rw [hlen]; exact hj
@@ -168,8 +168,8 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
           rw [outerOfLinear, IndexArray.getElem_map]
           exact (congrArg (· / a) (getElem_keptIndices _ _ ⟨j, hj'⟩)).trans
             (congrArg Fin.val (kept_div_mod L hσ j hj hj').1)
-        rw [Internal.lt_countPointers_iff_of_sort L hσ t ⟨j, hj⟩, pointersOfLinear,
-          lt_countPointers_iff (bounded_outerOfLinear _) (monotone_outerOfLinear _) t ⟨j, hj'⟩, hkey]
+        rw [Internal.lt_countOffsets_iff_of_sort L hσ t ⟨j, hj⟩, pointersOfLinear,
+          Tensor.lt_countOffsets_iff (bounded_outerOfLinear _) (monotone_outerOfLinear _) t ⟨j, hj'⟩, hkey]
       · -- the indices: the segments of the stored positions along the sort
         rw [Internal.getElem_gatherIndices, getElem_positions]
         refine Eq.trans ?_ (getElem_indices_ofLinear (Internal.patternByInner L) ⟨j.1, _⟩).symm

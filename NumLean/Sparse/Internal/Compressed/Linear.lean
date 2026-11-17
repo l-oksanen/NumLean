@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.Compressed.Pattern
 public import NumLean.Sparse.Internal.Compressed.PatternLemmas
-public import NumLean.Sparse.Internal.Compressed.Pointers
+public import NumLean.Tensor.Bucket
 public import NumLean.Sparse.Internal.Compressed.Positions
 public import NumLean.Sparse.SparseVector
 
@@ -31,7 +31,7 @@ segment (`sorted_toLinear`). The search in a segment is the search of the linear
 vector of its linear pattern and its values (`CompressedLayout.get_eq_getElem_toLinear`).
 
 `ofLinear` goes back: the linear position `v` is the inner index `v % nInner` in the segment
-`v / nInner`, and the pointers count the positions per segment (`countPointers`,
+`v / nInner`, and the pointers count the positions per segment (`countOffsets`,
 `Internal/Compressed/Pointers.lean`). `toLinear_ofLinear` is the round trip, and
 `CompressedLayout.get_ofLinear` says that the layout of a sparse vector has its entries.
 -/
@@ -137,7 +137,7 @@ theorem findSorted_toLinear (o : Fin nOuter) (n : Fin nInner) :
 /-! ### From linear positions back to the compressed layout
 
 `ofLinear q` splits every linear position `v` of `q` into the segment `v / nInner` and the inner index
-`v % nInner`; the pointers count the positions per segment (`countPointers`). It is the inverse of
+`v % nInner`; the pointers count the positions per segment (`countOffsets`). It is the inverse of
 `toLinear` (`toLinear_ofLinear`). -/
 
 section OfLinear
@@ -171,7 +171,7 @@ theorem monotone_outerOfLinear : Monotone fun k : Fin q.nnz => (outerOfLinear q)
 
 /-- The pointers of `ofLinear q`: the number of positions of `q` per segment. -/
 def pointersOfLinear : IndexArray (nOuter + 1) :=
-  countPointers nOuter (outerOfLinear q) (bounded_outerOfLinear q)
+  Tensor.countOffsets nOuter (outerOfLinear q) (bounded_outerOfLinear q)
 
 /-- The indices of `ofLinear q`: the inner index `v % nInner` of every linear position `v`. -/
 def indicesOfLinear : IndexArray q.nnz := q.indices.map nInner (· % nInner) (mod_lt_of_linear q)
@@ -180,13 +180,13 @@ def indicesOfLinear : IndexArray q.nnz := q.indices.map nInner (· % nInner) (mo
 theorem mem_segment_ofLinear (o : Fin nOuter) (k : Fin q.nnz) :
     (pointersOfLinear q)[o.castSucc] ≤ k.1 ∧ k.1 < (pointersOfLinear q)[o.succ] ↔
       q.indices[k] / nInner = o.1 := by
-  rw [pointersOfLinear, countPointers_le_and_lt_iff _ (monotone_outerOfLinear q), outerOfLinear,
+  rw [pointersOfLinear, Tensor.countOffsets_le_and_lt_iff _ (monotone_outerOfLinear q), outerOfLinear,
     IndexArray.getElem_map]
 
 /-- The arrays of `ofLinear q` satisfy the invariant: within a segment the positions of `q`
 increase and share the quotient by `nInner`, so their remainders increase. -/
 theorem valid_ofLinear : Valid nInner (pointersOfLinear q) (indicesOfLinear q) := by
-  refine ⟨offsetsValid_countPointers _ _ _, getElem_countPointers_last _ _ _, fun i => ?_,
+  refine ⟨Tensor.offsetsValid_countOffsets _ _ _, Tensor.getElem_countOffsets_last _ _ _, fun i => ?_,
     fun o i j hi hij hj => ?_⟩
   · rw [indicesOfLinear, IndexArray.getElem_map]
     exact mod_lt_of_linear q i

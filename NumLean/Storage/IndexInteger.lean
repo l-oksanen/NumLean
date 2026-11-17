@@ -290,7 +290,7 @@ theorem toNat_ofNatUSize_uint64 (v : Nat) (u : USize) (hu : u.toNat = v) :
 theorem toNat_ofNatUSize_nat (v : Nat) (u : USize) : toNat (ofNatUSize v u : Nat) = v := rfl
 
 /-- `ofNatUSize` at `UInt32` is exact below a bound `bound ≤ 2 ^ 31`: the `hμ` of an output kernel into the
-32-bit storage (`positionsKernel_eq`, `countPointersKernel_eq`). -/
+32-bit storage (`positionsKernel_eq`, `countOffsetsKernel_eq`). -/
 theorem toNat_ofNatUSize_uint32 {bound : Nat} (hb : bound ≤ 2 ^ 31) (v : Nat) (hv : v < bound) :
     toNat (ofNatUSize v v.toUSize : UInt32) = v :=
   toNat_ofNatUSize v _

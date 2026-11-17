@@ -1,15 +1,16 @@
 module
 
+public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Order.Interval.Finset.Fin
 public import NumLean.Storage.IndexArrayLemmas
-public import NumLean.Sparse.Internal.Compressed.Kernels
+public import NumLean.Tensor.Internal.CountOffsets
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
-# What the counting loop of `countPointers` computes
+# What the counting loop of `Tensor.countOffsets` computes
 
-`countLoop` of `Internal/Compressed/Kernels.lean` adds one to the counter of each key `sk[k]`,
+`countLoop` of `CountOffsets.lean` adds one to the counter of each key `sk[k]`,
 `k ≤ k' < n`, in place in a buffer of `m` counters. The statements are on the store of the keys and
 its `USize` positions, with `Nat` counts:
 
@@ -26,15 +27,15 @@ its `USize` positions, with `Nat` counts:
   `USize` sum does not wrap) and the output entry type holds them;
 * `sum_card_filter_eq_card_filter_lt`: the numbers of keys `i`, `i < t`, add up to the number of keys below
   `t`;
-* `countPointersKernel_eq`: on the store of the keys of `keys`, all below `nSeg`, a result of
-  `countPointersKernel` is the count of the keys below each segment, the body of `Internal.countPointersFormula`.
+* `countOffsetsKernel_eq`: on the store of the keys of `keys`, all below `nBuckets`, a result of
+  `countOffsetsKernel` is the count of the keys below each segment, the body of `countOffsetsFormula`.
 -/
 
 @[expose] public section
 
 namespace NumLean
 
-namespace CompressedPattern.Internal
+namespace Tensor.Internal
 
 open IndexInteger IndexArray.Internal
 
@@ -318,19 +319,19 @@ theorem sum_card_filter_eq_card_filter_lt {n : Nat} (f : Fin n → Nat) (t : Nat
   · intro e; exact ⟨by omega, e⟩
   · exact fun h => h.2
 
-/-- On the store of the keys `keys`, all below `nSeg`, a result of `countPointersKernel` is the count of
+/-- On the store of the keys `keys`, all below `nBuckets`, a result of `countOffsetsKernel` is the count of
 the keys below each segment: entry `s` is the number of positions `k` with `keys[k] < s`, the body of
-`countPointersFormula`. `μ` holds the values up to `n` (`hμ`: `toNat_ofNatUSize_uint32` for
+`countOffsetsFormula`. `μ` holds the values up to `n` (`hμ`: `toNat_ofNatUSize_uint32` for
 `n + 1 ≤ 2 ^ 31`, `toNat_ofNatUSize_uint64_of_le` for `n + 1 ≤ USize.size`, and
 `fun v _ => toNat_ofNatUSize_nat v _` at `Nat`, in `IndexInteger.lean`). -/
-theorem countPointersKernel_eq (μ : Type) [IndexInteger μ] {n : Nat} (keys : IndexArray n)
-    (sk : Store ι) (hk : size sk = n) (hlk : Quot.mk _ (wrap sk hk) = keys) (nSeg : Nat)
-    (h : keys.Bounded nSeg) (hμ : ∀ v, v < n + 1 → toNat (ofNatUSize v v.toUSize : μ) = v)
-    {r : IndexArray.Storage (nSeg + 1)} (hr : countPointersKernel μ sk hk nSeg = some r) :
-    (Quot.mk _ r : IndexArray (nSeg + 1)) =
+theorem countOffsetsKernel_eq (μ : Type) [IndexInteger μ] {n : Nat} (keys : IndexArray n)
+    (sk : Store ι) (hk : size sk = n) (hlk : Quot.mk _ (wrap sk hk) = keys) (nBuckets : Nat)
+    (h : keys.Bounded nBuckets) (hμ : ∀ v, v < n + 1 → toNat (ofNatUSize v v.toUSize : μ) = v)
+    {r : IndexArray.Storage (nBuckets + 1)} (hr : countOffsetsKernel μ sk hk nBuckets = some r) :
+    (Quot.mk _ r : IndexArray (nBuckets + 1)) =
       IndexArray.ofFn (n + 1) (fun s => (Finset.univ.filter fun k : Fin n => keys[k] < s.1).card)
         (fun _ => Nat.lt_succ_of_le ((Finset.card_le_univ _).trans_eq (Fintype.card_fin n))) := by
-  unfold countPointersKernel at hr
+  unfold countOffsetsKernel at hr
   split at hr
   · rename_i hfit
     dsimp only at hr
@@ -342,13 +343,13 @@ theorem countPointersKernel_eq (μ : Type) [IndexInteger μ] {n : Nat} (keys : I
         get_wrap_eq_toNat_uget_of_lt _ hsize i (by have := i.2; have := hfit.1; omega)]
       have hn := hfit.2
       have hnu : n.toUSize.toNat = n := USize.toNat_toUSize_of_lt _ hn
-      have hsu : nSeg.toUSize.toNat = nSeg := USize.toNat_toUSize_of_lt _ hfit.1
+      have hsu : nBuckets.toUSize.toNat = nBuckets := USize.toNat_toUSize_of_lt _ hfit.1
       have hiu : i.1.toUSize.toNat = i.1 :=
         USize.toNat_toUSize_of_lt _ (by have := i.2; have := hfit.1; omega)
       have hn' : n.toUSize.toNat ≤ size sk := by rw [hnu, hk]
-      set cl := countLoop sk n.toUSize hn' nSeg nSeg.toUSize hsu (Buffer.replicate nSeg 0)
+      set cl := countLoop sk n.toUSize hn' nBuckets nBuckets.toUSize hsu (Buffer.replicate nBuckets 0)
         (Buffer.size_replicate _ _) 0 with hcl
-      have hm' : nSeg.toUSize.toNat ≤ cl.1.size := by rw [hsu, cl.2]
+      have hm' : nBuckets.toUSize.toNat ≤ cl.1.size := by rw [hsu, cl.2]
       -- the keys of the store are those of `keys`
       have hkey : ∀ (j : Nat) (hj : j < n) (hj' : j.toUSize.toNat < size sk),
           toNat (uget sk j.toUSize hj') = keys[(⟨j, hj⟩ : Fin n)] := by
@@ -357,16 +358,16 @@ theorem countPointersKernel_eq (μ : Type) [IndexInteger μ] {n : Nat} (keys : I
         congr 1
         exact Fin.ext (USize.toNat_toUSize_of_lt _ (Nat.lt_trans hj hn))
       have hkeys : ∀ (j : USize) (hj : j.toNat < size sk), j.toNat < n.toUSize.toNat →
-          toNat (uget sk j hj) < nSeg := by
+          toNat (uget sk j hj) < nBuckets := by
         intro j hj _
         rw [toNat_uget_eq_entry hlk j hj]
         exact h _
       -- the counter `s` is the number of keys `s`
       let C : Nat → Nat := fun s => (Finset.univ.filter fun k : Fin n => keys[k] = s).card
-      have hC : ∀ (s : Nat) (hs : s < nSeg.toUSize.toNat),
+      have hC : ∀ (s : Nat) (hs : s < nBuckets.toUSize.toNat),
           (cl.1.get s (by rw [cl.2]; omega)).toNat = C s := by
         intro s hs
-        rw [hcl, toNat_get_countLoop sk n.toUSize hn' nSeg nSeg.toUSize hsu hkeys s (by omega)]
+        rw [hcl, toNat_get_countLoop sk n.toUSize hn' nBuckets nBuckets.toUSize hsu hkeys s (by omega)]
         refine Finset.card_bij (fun j _ => ⟨j.1, by omega⟩) ?_ ?_ ?_
         · intro j hj
           simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj ⊢
@@ -382,13 +383,13 @@ theorem countPointersKernel_eq (μ : Type) [IndexInteger μ] {n : Nat} (keys : I
           exact hj
       have hsum : ∀ t, ∑ i ∈ Finset.Ico 0 t, C i = (Finset.univ.filter fun k : Fin n => keys[k] < t).card :=
         fun t => by rw [← Finset.range_eq_Ico]; exact sum_card_filter_eq_card_filter_lt _ t
-      have htot : (0 : USize).toNat + ∑ i ∈ Finset.Ico (0 : USize).toNat nSeg.toUSize.toNat, C i ≤ n := by
+      have htot : (0 : USize).toNat + ∑ i ∈ Finset.Ico (0 : USize).toNat nBuckets.toUSize.toNat, C i ≤ n := by
         rw [USize.toNat_zero, hsu, hsum, Nat.zero_add]
         exact (Finset.card_le_univ _).trans_eq (Fintype.card_fin n)
-      have hsize0 : size (push (emptyWithCapacity (ι := μ) (nSeg + 1)) (ofNatUSize 0 0)) = 1 := by
+      have hsize0 : size (push (emptyWithCapacity (ι := μ) (nBuckets + 1)) (ofNatUSize 0 0)) = 1 := by
         rw [size_push, size_emptyWithCapacity]
       rcases Nat.eq_zero_or_pos i.1 with hi0 | hi0
-      · rw [uget_prefixLoop_of_lt cl.1 nSeg.toUSize hm' 0 0 _ _ rfl _ _ (by rw [hsize0, hiu]; omega),
+      · rw [uget_prefixLoop_of_lt cl.1 nBuckets.toUSize hm' 0 0 _ _ rfl _ _ (by rw [hsize0, hiu]; omega),
           uget_push]
         simp only [size_emptyWithCapacity, Nat.not_lt_zero, ↓reduceDIte]
         rw [hi0]
@@ -397,12 +398,12 @@ theorem countPointersKernel_eq (μ : Type) [IndexInteger μ] {n : Nat} (keys : I
         rw [e0] at h0
         rw [h0]
         simp
-      · rw [toNat_uget_prefixLoop_of_le cl.1 nSeg.toUSize hm' C hC n hn hμ 0 0 _ (Nat.zero_le _) htot _ rfl
+      · rw [toNat_uget_prefixLoop_of_le cl.1 nBuckets.toUSize hm' C hC n hn hμ 0 0 _ (Nat.zero_le _) htot _ rfl
           _ _ (by rw [hsize0, hiu]; omega), hsize0, hiu, USize.toNat_zero, Nat.zero_add,
           show 0 + (i.1 - 1) + 1 = i.1 by omega, hsum]
     · exact absurd hr (by simp)
   · exact absurd hr (by simp)
 
-end CompressedPattern.Internal
+end Tensor.Internal
 
 end NumLean

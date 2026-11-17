@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
 public import NumLean.Sparse.Internal.CooTensor.SortSpec
-public import NumLean.Sparse.Internal.Compressed.Pointers
+public import NumLean.Tensor.Bucket
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.Internal.Compressed.PatternLemmas
 
@@ -15,8 +15,8 @@ position) with `StableSortOf (fun k => L.pattern.indices[k]) σ` (`CooTensor.Int
 These are the facts that make the arrays it builds those of the formula
 (`Internal.compressByInnerFormula`, `CompressByInnerFormula.lean`):
 
-* `countPointers_segment_iff_of_sort`: the segment `s` of the counted pointers
-  `countPointers b L.pattern.indices` is the sorted positions whose inner index is `s`;
+* `countOffsets_segment_iff_of_sort`: the segment `s` of the counted pointers
+  `countOffsets b L.pattern.indices` is the sorted positions whose inner index is `s`;
 * `outer_lt_of_sort`: within one inner index, the outer indices along the sort increase strictly
   (stability, `outer_mono`, and two positions of a segment with one inner index are equal);
 * `linear_eq_keptPositions_of_sort`: the inner-major positions `outer + a * inner` read along the sort are
@@ -45,11 +45,11 @@ variable (L : CompressedLayout X a b) {σ : Fin L.pattern.nnz → Fin L.pattern.
 /-! ### The counted pointers along the sort -/
 
 /-- The sorted positions below the pointer `t` of the counted pointers are those whose inner index is
-below `t`: the count of `getElem_countPointers` does not change along the bijection `σ`, and the inner
+below `t`: the count of `getElem_countOffsets` does not change along the bijection `σ`, and the inner
 indices read along `σ` are non-decreasing. -/
-theorem lt_countPointers_iff_of_sort (hσ : StableSortOf (fun k => L.pattern.indices[k]) σ)
+theorem lt_countOffsets_iff_of_sort (hσ : StableSortOf (fun k => L.pattern.indices[k]) σ)
     (t : Fin (b + 1)) (p : Fin L.pattern.nnz) :
-    p.1 < (countPointers b L.pattern.indices L.pattern.bounded)[t] ↔
+    p.1 < (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[t] ↔
       L.pattern.indices[σ p] < t.1 := by
   have hcard : (Finset.univ.filter fun k : Fin L.pattern.nnz => L.pattern.indices[k] < t.1).card =
       (Finset.univ.filter fun q : Fin L.pattern.nnz => L.pattern.indices[σ q] < t.1).card := by
@@ -60,7 +60,7 @@ theorem lt_countPointers_iff_of_sort (hσ : StableSortOf (fun k => L.pattern.ind
       exact ⟨q, by simpa using hk, rfl⟩
   have hm : Monotone fun q : Fin L.pattern.nnz => L.pattern.indices[σ q] :=
     fun q q' h => hσ.monotone q q' h
-  rw [getElem_countPointers, hcard]
+  rw [Tensor.getElem_countOffsets, hcard]
   constructor
   · intro hp
     refine Nat.lt_of_not_le fun hs => Nat.lt_irrefl p.1 (Nat.lt_of_lt_of_le hp ?_)
@@ -74,12 +74,12 @@ theorem lt_countPointers_iff_of_sort (hσ : StableSortOf (fun k => L.pattern.ind
     exact Nat.lt_of_le_of_lt (hm (Finset.mem_Iic.1 hj)) hp
 
 /-- The segment `s` of the counted pointers is the sorted positions whose inner index is `s`. -/
-theorem countPointers_segment_iff_of_sort (hσ : StableSortOf (fun k => L.pattern.indices[k]) σ)
+theorem countOffsets_segment_iff_of_sort (hσ : StableSortOf (fun k => L.pattern.indices[k]) σ)
     (s : Fin b) (p : Fin L.pattern.nnz) :
-    (countPointers b L.pattern.indices L.pattern.bounded)[s.castSucc] ≤ p.1 ∧
-        p.1 < (countPointers b L.pattern.indices L.pattern.bounded)[s.succ] ↔
+    (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[s.castSucc] ≤ p.1 ∧
+        p.1 < (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[s.succ] ↔
       L.pattern.indices[σ p] = s.1 := by
-  rw [← Nat.not_lt, lt_countPointers_iff_of_sort L hσ, lt_countPointers_iff_of_sort L hσ]
+  rw [← Nat.not_lt, lt_countOffsets_iff_of_sort L hσ, lt_countOffsets_iff_of_sort L hσ]
   simp only [Fin.val_castSucc, Fin.val_succ]
   omega
 

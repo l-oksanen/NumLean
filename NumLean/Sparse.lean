@@ -24,15 +24,12 @@ public import NumLean.Sparse.Internal.Compressed.CompressByInner
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerSpec
 public import NumLean.Sparse.Internal.Compressed.ConversionKernels
-public import NumLean.Sparse.Internal.Compressed.CountPointers
-public import NumLean.Sparse.Internal.Compressed.CountPointersSpec
 public import NumLean.Sparse.Internal.Compressed.Fold
 public import NumLean.Sparse.Internal.Compressed.GatherIndices
 public import NumLean.Sparse.Internal.Compressed.Kernels
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.Internal.Compressed.Pattern
 public import NumLean.Sparse.Internal.Compressed.PatternLemmas
-public import NumLean.Sparse.Internal.Compressed.Pointers
 public import NumLean.Sparse.Internal.Compressed.Positions
 public import NumLean.Sparse.Internal.Compressed.PositionsSpec
 public import NumLean.Sparse.Internal.Compressed.Raw

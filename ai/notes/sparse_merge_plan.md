@@ -459,6 +459,28 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
 - `NumLean.IndexArray.offsetsValid_ofBuffer64_iff` (`Internal/IndexArray/Raw.lean`) → same name, `NumLean/Tensor/Ragged.lean`
   (next to `Tensor.OffsetsValid`, which it names), so that `Storage/` imports nothing of `Tensor/`; `Ragged.lean` imports
   `NumLean.Storage.Internal.IndexArray.Raw`. Statement unchanged.
+- `NumLean.CompressedPattern.countPointers` → `NumLean.Tensor.countOffsets` (`NumLean/Tensor/Bucket.lean`; parameter `nSeg` →
+  `nBuckets`); `getElem_countPointers`, `offsetsValid_countPointers`, `getElem_countPointers_last`, `lt_countPointers_iff`,
+  `countPointers_le_and_lt_iff` (`CompressedPattern.`) → `Tensor.getElem_countOffsets`, `Tensor.offsetsValid_countOffsets`,
+  `Tensor.getElem_countOffsets_last`, `Tensor.lt_countOffsets_iff`, `Tensor.countOffsets_le_and_lt_iff` (statements unchanged).
+- `NumLean.CompressedPattern.Internal.{countPointers, countPointersFormula, countPointersArray, countPointersArray_eq,
+  countPointers_eq, getElem_countPointers, countPointersKernel, countPointersKernel_eq, countLoop, prefixLoop, CountFit}` and
+  the lemmas of the counting loop (`toNat_get_countLoop_aux`, `toNat_get_countLoop`, `size_prefixLoop`, `uget_prefixLoop_of_lt`,
+  `toNat_uget_prefixLoop_of_le`, `sum_card_filter_eq_card_filter_lt`, …) → the same names with `countPointers` → `countOffsets`
+  in `NumLean.Tensor.Internal` (`countLoop`, `prefixLoop`, `CountFit` unchanged), files `Tensor/Internal/CountOffsets.lean`
+  (kernel, formula, array), `CountOffsetsSpec.lean`, `CountOffsetsDispatch.lean` (dispatch, laws). Three files, not the two
+  of the step: the dispatch needs the spec, which needs the kernel.
+- Local theorems `countPointersKernel_selectionTable` (`Internal/SparseMatrixSubmatrix/KernelSpec.lean`),
+  `lt_countPointers_iff_of_sort` and `countPointers_segment_iff_of_sort` (`Internal/Compressed/CompressByInnerSpec.lean`) →
+  `countOffsetsKernel_selectionTable`, `lt_countOffsets_iff_of_sort`, `countOffsets_segment_iff_of_sort`.
+- Modules deleted: `NumLean.Sparse.Internal.Compressed.Pointers`, `CountPointers`, `CountPointersSpec`. The positions part of
+  `Internal/Compressed/Kernels.lean` stays.
+- IR test changes (names only; every assertion is unchanged): `Tests/Sparse/CompressedIR.lean`: the probe `countPointersProbe` →
+  `countOffsetsProbe`, `CompressedPattern.Internal.countPointers` → `Tensor.Internal.countOffsets`, `…countPointersFormula` →
+  `Tensor.Internal.countOffsetsFormula`, `NumLean.CompressedPattern.Internal.{countLoop, prefixLoop}` →
+  `NumLean.Tensor.Internal.{countLoop, prefixLoop}`, `NumLean.CompressedPattern.countPointers` → `NumLean.Tensor.countOffsets`;
+  `Tests/Sparse/SparseMatrixSubmatrixIR.lean`: the two `named` strings `NumLean.CompressedPattern.Internal.{countLoop, prefixLoop}`
+  → `NumLean.Tensor.Internal.{countLoop, prefixLoop}`.
 
 ## Phase 3: Documentation and close
 

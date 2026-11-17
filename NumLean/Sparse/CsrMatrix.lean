@@ -202,7 +202,7 @@ theorem getElem_toDense_row [HasDefaultFlatRepr K Ks] (A : CsrMatrix X I J) (i :
 /-- The matrix of a sparse vector over `I × J`: the linear position `v` of an entry is the column
 `v % nJ` of the row `v / nJ`. The pattern is that of `v` (`toLinear_ofSparseVector`) and the values are
 those of `v`. At run time the pointers are one counting pass and the indices one pass of `IndexArray.map`
-(`CompressedPattern.countPointers`). -/
+(`Tensor.countOffsets`). -/
 def ofSparseVector (v : SparseVector X (I × J)) : CsrMatrix X I J :=
   ⟨CompressedLayout.ofLinear v.pattern v.values⟩
 

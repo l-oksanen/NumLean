@@ -640,6 +640,8 @@ away, and `CompressedPattern.ofLinear` calls it. The rank table of the submatrix
 (`SparseVector.Pattern.Internal.rank`, `rankTable`) runs the same `countLoop` and `prefixLoop` on the words of a
 pattern, so it moves with them.
 
+Status (Phase 2): done — `Tensor.countOffsets`, `Tensor.getElem_countOffsets`, `Tensor.offsetsValid_countOffsets`, `Tensor.getElem_countOffsets_last`, `Tensor.lt_countOffsets_iff` and `Tensor.countOffsets_le_and_lt_iff` in `NumLean/Tensor/Bucket.lean` (statements as the local ones, with `nSeg` renamed `nBuckets`; the proofs are `Tensor.Internal.…`). The kernel (`countLoop`, `prefixLoop`, `CountFit`, `countOffsetsKernel`, `countOffsetsFormula`, `countOffsetsArray`) is in `NumLean/Tensor/Internal/CountOffsets.lean`, its spec (`toNat_get_countLoop`, `size_prefixLoop`, `uget_prefixLoop_of_lt`, `toNat_uget_prefixLoop_of_le`, `countOffsetsKernel_eq`, …) in `Tensor/Internal/CountOffsetsSpec.lean`, and the dispatch (`countOffsetsArray_eq`, `Tensor.Internal.countOffsets`, `countOffsets_eq`) with the proofs of the laws in `Tensor/Internal/CountOffsetsDispatch.lean`: three files, not two, because the dispatch needs the spec, which needs the kernel. `CompressedPattern.countPointers` and its modules `Pointers`, `CountPointers`, `CountPointersSpec` are deleted. `Tensor.bucketCounts` and `Tensor.bucketOffsets` are not rebased on `countOffsets` (decision 8(2)).
+
 ### A segmented selection of a ragged array, with renumbering of the inner indices
 
 `Ragged`, `Bucketed` and `LookupMap` have no segmented filter: nothing keeps, in each of a chosen list of

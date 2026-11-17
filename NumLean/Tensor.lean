@@ -23,6 +23,9 @@ public import NumLean.Tensor.Instances.CopyInto
 public import NumLean.Tensor.Instances.ScalarOf
 public import NumLean.Tensor.Internal.BucketCertificate
 public import NumLean.Tensor.Internal.BucketSort
+public import NumLean.Tensor.Internal.CountOffsets
+public import NumLean.Tensor.Internal.CountOffsetsDispatch
+public import NumLean.Tensor.Internal.CountOffsetsSpec
 public import NumLean.Tensor.Internal.Flat
 public import NumLean.Tensor.Internal.KernelEntries
 public import NumLean.Tensor.Internal.Notation.Elab
