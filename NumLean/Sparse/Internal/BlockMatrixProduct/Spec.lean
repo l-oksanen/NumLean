@@ -37,30 +37,6 @@ namespace Internal
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {m n : Nat}
 
-section Small
-
-variable [CommRing R]
-
-/-- The component `a` of a finite sum of small vectors is the sum of the components. -/
-theorem getElem_sum_stensor {ι : Type*} (t : Finset ι) (f : ι → SmallTensor R h(m)) (a : Fin m) :
-    (∑ k ∈ t, f k)[(a : ℕ)] = ∑ k ∈ t, (f k)[(a : ℕ)] := by
-  have h := congrFun (map_sum (SmallTensor.vecEquiv (R := R) (n := m)) f t) a
-  simpa only [SmallTensor.vecEquiv_apply, Finset.sum_apply] using h
-
-/-- The product of the zero block with a small vector is `0`. -/
-theorem matVecMul_zero_left (y : SmallTensor R h(n)) : (0 : SmallTensor R h(m, n)).matVecMul y = 0 :=
-  SmallTensor.vecEquiv.injective (by
-    rw [SmallTensor.matrixEquiv_mulVec, map_zero, Matrix.zero_mulVec, map_zero])
-
-/-- The product of the transposed zero block with a small vector is `0`. -/
-theorem transpose_matVecMul_zero_left (y : SmallTensor R h(m)) :
-    (SmallTensor.transpose (0 : SmallTensor R h(m, n))).matVecMul y = 0 :=
-  SmallTensor.vecEquiv.injective (by
-    rw [SmallTensor.matrixEquiv_mulVec, SmallTensor.matrixEquiv_transpose, map_zero, Matrix.transpose_zero,
-      Matrix.zero_mulVec, map_zero])
-
-end Small
-
 variable {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr (SmallTensor R h(m, n)) Ks] [ArrayType Ks K]
   [HasFlatRepr (SmallTensor R h(m, n)) Ks nX] [CommRing R] {nOuter nInner : Nat}
 
@@ -72,7 +48,7 @@ theorem getElem_foldSegment_matVecMul {J : Type} [IndexType J nInner]
     (L.foldSegment o 0 fun acc j v => acc + v.matVecMul (y (fromFin j)))[(a : ℕ)] =
       ∑ j : J, ∑ b : Fin n, (L.get o (toFin j))[(a : ℕ), (b : ℕ)] * (y j)[(b : ℕ)] := by
   rw [CompressedLayout.foldSegment_add_eq_sum L o 0 (fun j v => v.matVecMul (y (fromFin j)))
-    fun _ => matVecMul_zero_left _, zero_add, getElem_sum_stensor,
+    fun _ => SmallTensor.matVecMul_zero_left _, zero_add, SmallTensor.getElem_sum,
     ← IndexType.sum_fromFin (n := nInner) fun j : J =>
       ∑ b : Fin n, (L.get o (toFin j))[(a : ℕ), (b : ℕ)] * (y j)[(b : ℕ)]]
   refine Finset.sum_congr rfl fun j _ => ?_
@@ -88,7 +64,7 @@ theorem getElem_foldInner_transpose_matVecMul {I : Type} [IndexType I nOuter]
       ∑ i : I, ∑ a : Fin m, (y i)[(a : ℕ)] * (L.get (toFin i) n')[(a : ℕ), (b : ℕ)] := by
   rw [CompressedLayout.foldInner_add_eq_sum L n' 0
     (fun i v => (SmallTensor.transpose v).matVecMul (y (fromFin i)))
-    fun _ => transpose_matVecMul_zero_left _, zero_add, getElem_sum_stensor,
+    fun _ => SmallTensor.transpose_matVecMul_zero_left _, zero_add, SmallTensor.getElem_sum,
     ← IndexType.sum_fromFin (n := nOuter) fun i : I =>
       ∑ a : Fin m, (y i)[(a : ℕ)] * (L.get (toFin i) n')[(a : ℕ), (b : ℕ)]]
   refine Finset.sum_congr rfl fun i _ => ?_

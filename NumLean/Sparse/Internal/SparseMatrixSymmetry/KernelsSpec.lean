@@ -71,7 +71,7 @@ theorem mirrorRead_eq (L : CompressedLayout R n n) {nx : USize} (hnx : nx.toNat 
     have hlt : r < nx := USize.lt_iff_toNat_lt.mpr (by rw [hr, hnx]; exact k.2)
     simp only [hlt, ↓reduceDIte]
     rw [L.get_of_find_eq_some a b k hfind, ArrayType.uget_eq,
-      getElem_eq_get_data L.values k (by rw [L.values.size_data, Nat.mul_one]; exact k.2)]
+      Tensor.getElem_eq_get_data L.values k (by rw [L.values.size_data, Nat.mul_one]; exact k.2)]
     exact ArrayType.get_congr _ hr _ _
 
 /-- The inner loop of the mirrored-entry fold over the segment `o` of `L`, from `p.start o` to
@@ -124,7 +124,7 @@ theorem mirrorSegmentLoop_eq_foldSegment {Y : Type} (L : CompressedLayout R n n)
   have e1 : (⟨_, hjn⟩ : Fin n) = L.innerIndex (L.segmentPosition o t) := Fin.ext hj
   rw [e1, ho] at hs
   congr 1
-  · rw [ArrayType.uget_eq, getElem_eq_get_data L.values _
+  · rw [ArrayType.uget_eq, Tensor.getElem_eq_get_data L.values _
       (by rw [L.values.size_data, Nat.mul_one]; exact (L.segmentPosition o t).2)]
     exact ArrayType.get_congr _ (hK.trans hpos.symm) _ _
   · refine mirrorRead_eq L hnx hnv (L.innerIndex (L.segmentPosition o t)) o _ ?_

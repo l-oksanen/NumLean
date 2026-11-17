@@ -21,7 +21,6 @@ public import NumLean.Sparse.SparseMatrixSubmatrix
 public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.SparseMatrixSymmetryLemmas
 public import NumLean.Sparse.CsrCscConversion
-public import NumLean.Sparse.Internal.SparseMatrixMathlib.TensorEquiv
 
 /-!
 # A sparse matrix as a Mathlib matrix

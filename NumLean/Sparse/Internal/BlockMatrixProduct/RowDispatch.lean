@@ -162,8 +162,8 @@ theorem getElem_blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J) (x : 
     (i : I) :
     (blockMatVecMul A x)[i] =
       A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v.matVecMul x[(fromFin j : J)] := by
-  rw [blockMatVecMul, Tensor.getElem_reindex_of_fin', CompressedLayout.Internal.getElem_blockProduct]
-  simp only [Tensor.getElem_reindex_to_fin']
+  rw [blockMatVecMul, Tensor.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_blockProduct]
+  simp only [Tensor.getElem_reindex_to_fin]
 
 end CsrMatrix.Internal
 

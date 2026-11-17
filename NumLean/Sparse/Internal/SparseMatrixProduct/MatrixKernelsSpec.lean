@@ -146,7 +146,7 @@ theorem get_rowAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store κ)
       simp only [obs, step, gs]
       rw [get_addScaledBlock (hi := hi), dite_eq_left h, ArrayType.uget_eq]
       congr 2
-      · rw [getElem_eq_get_data L.values _
+      · rw [Tensor.getElem_eq_get_data L.values _
           (by rw [L.values.size_data, Nat.mul_one]; exact (L.segmentPosition o t).2)]
         exact ArrayType.get_congr _ (hK.trans hpos.symm) _ _
       · exact ArrayType.get_congr _ (by rw [hjb, hj]) _ _
@@ -236,7 +236,7 @@ theorem get_scatterAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store �
     by_cases h : L.innerIndex (L.segmentPosition o t) = n
     · rw [dite_eq_left (by rw [hjb, h]; omega), ite_eq_left h, ArrayType.uget_eq]
       congr 2
-      · rw [getElem_eq_get_data L.values _
+      · rw [Tensor.getElem_eq_get_data L.values _
           (by rw [L.values.size_data, Nat.mul_one]; exact (L.segmentPosition o t).2)]
         exact ArrayType.get_congr _ (hK.trans hpos.symm) _ _
       · exact ArrayType.get_congr _ (by rw [hjb, h]; omega) _ _
@@ -331,12 +331,12 @@ theorem getElem_rowMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nInner
       simp only [g]
       congr 1
       funext acc j v
-      rw [getElem_eq_get_data B _ (by rw [B.size_data, Nat.mul_one]; exact
-        Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 l.2)]
+      rw [Tensor.getElem_eq_get_data B _ (by rw [B.size_data, Nat.mul_one]; exact
+                                                      Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 l.2)]
       exact congrArg _ (congrArg _ (ArrayType.get_congr _ (by rw [hkb, hnL]; dsimp only; omega) _ _))
     · rw [dite_eq_right (fun h => hko (Fin.ext ((SparseVector.Internal.mem_block_iff nL o.1 k.1 l.1 l.2).1
         (by rw [hkb, hnL] at h; exact h)))), ite_eq_right (show ¬ id k = o from hko)]
-  rw [getElem_eq_get_data _ _ (by
+  rw [Tensor.getElem_eq_get_data _ _ (by
     show o.1 * nL + l.1 < ArrayType.size (loop 0 (toUSize (uget sp 0 h0)) s0).1
     rw [(loop 0 (toUSize (uget sp 0 h0)) s0).2]; exact hc)]
   change obs (loop 0 (toUSize (uget sp 0 h0)) s0) = _
@@ -435,11 +435,11 @@ theorem getElem_scatterMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nI
     congr 1
     · exact ArrayType.get_congr _ (by rw [hnL]) _ _
     · funext acc n' v
-      rw [getElem_eq_get_data B _ (by rw [B.size_data, Nat.mul_one]; exact
-        Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 l.2)]
+      rw [Tensor.getElem_eq_get_data B _ (by rw [B.size_data, Nat.mul_one]; exact
+                                                      Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 l.2)]
       exact congrArg (fun z => if n' = n then acc + v * z else acc)
         (ArrayType.get_congr _ (by rw [hkb]) _ _)
-  rw [getElem_eq_get_data _ _ (by
+  rw [Tensor.getElem_eq_get_data _ _ (by
     show n.1 * nL + l.1 < ArrayType.size (loop 0 (toUSize (uget sp 0 h0)) s0).1
     rw [(loop 0 (toUSize (uget sp 0 h0)) s0).2]; exact hc)]
   change obs (loop 0 (toUSize (uget sp 0 h0)) s0) = _

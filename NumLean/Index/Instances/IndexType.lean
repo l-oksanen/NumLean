@@ -1,12 +1,13 @@
 module
 
 public import NumLean.Index.IndexType
+public import NumLean.Mathlib.Data.Nat.Block
 
 /-!
 # `IndexType` instances
 
 Instances of `IndexType` for `Empty`, `Unit`, `Fin n`, `Bool`, products `α × β` and sums `α ⊕ β`,
-with the conversion lemmas `toFin_bool`/`fromFin_bool`, `toFin_prod`/`fromFin_prod` and
+with the conversion lemmas `toFin_bool`/`fromFin_bool`, `toFin_prod`/`fromFin_prod`, `toFin_pair` and
 `toFin_sum`/`fromFin_sum`. The class is in `NumLean/Index/IndexType.lean`.
 -/
 
@@ -83,6 +84,22 @@ instance instProd {I J nI nJ} [IndexType I nI] [IndexType J nJ] : IndexType (I �
 /-- The product instance's flat index is `finProdFinEquiv` of the factors' indices. -/
 theorem toFin_prod {I J nI nJ} [IndexType I nI] [IndexType J nJ] (a : I) (b : J) :
     toFin (a, b) = finProdFinEquiv (toFin a, toFin b) := rfl
+
+/-- The flat position of `(a, l)` of an index type `A × L` is `toFin a * nL + toFin l`. -/
+theorem toFin_pair {A L : Type _} {nA nL : Nat} [IndexType A nA] [IndexType L nL]
+    (a : A) (l : L) :
+    (toFin (a, l) : Fin (nA * nL)) =
+      ⟨(toFin a).1 * nL + (toFin l).1,
+        Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin a).2 (toFin l).2⟩ := by
+  apply Fin.ext
+  simp only [IndexType.toFin_prod, finProdFinEquiv_apply_val]
+  have := Nat.mul_comm nL (toFin a).1
+  omega
+
+/-- The value of `toFin_pair`. -/
+theorem val_toFin_pair {A L : Type _} {nA nL : Nat} [IndexType A nA] [IndexType L nL]
+    (a : A) (l : L) : (toFin (a, l) : Fin (nA * nL)).1 = (toFin a).1 * nL + (toFin l).1 :=
+  congrArg Fin.val (toFin_pair a l)
 
 /-- The product instance's `fromFin` splits by `finProdFinEquiv.symm`. -/
 theorem fromFin_prod {I J nI nJ} [IndexType I nI] [IndexType J nJ] (k : Fin (nI * nJ)) :

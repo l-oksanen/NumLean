@@ -119,7 +119,7 @@ theorem toDenseArray_eq (L : CompressedLayout X nJ nI) (s : Store ι) (hs : size
     | none =>
       rw [CompressedLayout.get, hf]
       refine SparseVector.Internal.getElem_scatterKernel_eq_zero s hs L.values _ hd (i, j) fun k hk hki => ?_
-      rw [toNat_uget_eq L s hs hlx k hk, Tensor.val_toFin_pair, Nat.mul_one, Nat.add_comm ((toFin i).1 * nJ)] at hki
+      rw [toNat_uget_eq L s hs hlx k hk, IndexType.val_toFin_pair, Nat.mul_one, Nat.add_comm ((toFin i).1 * nJ)] at hki
       obtain ⟨ho, hi⟩ := CompressedPattern.eq_of_add_mul_eq (by simp) (by simp) hki
       have ho' : L.pattern.outer ⟨k.toNat, lt_of_lt_of_eq hk hs⟩ = toFin j := Fin.ext (by simpa using ho)
       exact (L.pattern.find_eq_none_iff _ _).1 hf ⟨k.toNat, lt_of_lt_of_eq hk hs⟩
@@ -132,7 +132,7 @@ theorem toDenseArray_eq (L : CompressedLayout X nJ nI) (s : Store ι) (hs : size
       have ek : (⟨k.1.toUSize.toNat, lt_of_lt_of_eq hlt hs⟩ : Fin L.pattern.nnz) = k :=
         Fin.ext (USize.toNat_toUSize_of_lt k.1 (Nat.lt_trans k.isLt hn))
       have hu : IndexInteger.toNat (IndexInteger.uget s k.1.toUSize hlt) = (toFin (i, j)).1 := by
-        rw [toNat_uget_eq L s hs hlx, Tensor.val_toFin_pair, ek, ho, h3]
+        rw [toNat_uget_eq L s hs hlx, IndexType.val_toFin_pair, ek, ho, h3]
         omega
       rw [SparseVector.Internal.getElem_scatterKernel s hs L.values _ hd
         (fun k k' hk hk' h => ?_) (i, j) k.1.toUSize hlt hu]

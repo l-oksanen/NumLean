@@ -63,7 +63,7 @@ theorem getElem_rowMatrixFormula (L : CompressedLayout R nOuter nInner)
           Fin (nInner * nL))] := by
   have hl := l.2
   have hpos : 0 < nL := Nat.lt_of_le_of_lt (Nat.zero_le _) hl
-  rw [getElem_eq_get_data _ _ (by
+  rw [Tensor.getElem_eq_get_data _ _ (by
     rw [(rowMatrixFormula L B).size_data, Nat.mul_one]
     exact Nat.mul_add_lt_mul_of_lt_of_lt_right o.2 l.2)]
   simp only [rowMatrixFormula, ArrayType.get_ofFn]
@@ -167,7 +167,7 @@ theorem getElem_scatterMatrixFormula (L : CompressedLayout R nOuter nInner)
           Fin (nOuter * nL))] := by
   have hl := l.2
   have hpos : 0 < nL := Nat.lt_of_le_of_lt (Nat.zero_le _) hl
-  rw [getElem_eq_get_data _ _ (by
+  rw [Tensor.getElem_eq_get_data _ _ (by
     rw [(scatterMatrixFormula L B).size_data, Nat.mul_one]
     exact Nat.mul_add_lt_mul_of_lt_of_lt_right n.2 l.2)]
   simp only [scatterMatrixFormula, ArrayType.get_ofFn]
@@ -268,16 +268,16 @@ namespace CsrMatrix.Internal
 theorem getElem_matMul (A : CsrMatrix R I J) (B : Tensor R (J × L)) (i : I) (l : L) :
     (matMul A B)[(i, l)] =
       A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * B[(fromFin j : J), l] := by
-  rw [matMul, Tensor.getElem_reindex_of_fin', Tensor.toFin_pair i l]
+  rw [matMul, Tensor.getElem_reindex_of_fin, IndexType.toFin_pair i l]
   have h := CompressedLayout.Internal.getElem_rowMatrix A.layout
     (B.reindex (J := Fin (nJ * nL)) rfl) (toFin i) (toFin l)
   rw [h]
   congr 1
   funext acc j v
-  rw [Tensor.getElem_reindex_to_fin']
+  rw [Tensor.getElem_reindex_to_fin]
   have e : (⟨j.1 * nL + (toFin l).1, Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 (toFin l).2⟩ :
       Fin (nJ * nL)) = toFin ((fromFin j : J), l) := by
-    rw [Tensor.toFin_pair]
+    rw [IndexType.toFin_pair]
     simp only [IndexType.toFin_fromFin]
   rw [e, IndexType.fromFin_toFin]
 
@@ -294,16 +294,16 @@ read as a `Tensor R (Fin (nJ * nL))` and the result as a `Tensor R (I × L)` (no
 theorem getElem_matMul (A : CscMatrix R I J) (B : Tensor R (J × L)) (i : I) (l : L) :
     (matMul A B)[(i, l)] =
       A.layout.foldInner (toFin i) 0 fun acc j v => acc + v * B[(fromFin j : J), l] := by
-  rw [matMul, Tensor.getElem_reindex_of_fin', Tensor.toFin_pair i l]
+  rw [matMul, Tensor.getElem_reindex_of_fin, IndexType.toFin_pair i l]
   have h := CompressedLayout.Internal.getElem_scatterMatrix A.layout
     (B.reindex (J := Fin (nJ * nL)) rfl) (toFin i) (toFin l)
   rw [h]
   congr 1
   funext acc j v
-  rw [Tensor.getElem_reindex_to_fin']
+  rw [Tensor.getElem_reindex_to_fin]
   have e : (⟨j.1 * nL + (toFin l).1, Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 (toFin l).2⟩ :
       Fin (nJ * nL)) = toFin ((fromFin j : J), l) := by
-    rw [Tensor.toFin_pair]
+    rw [IndexType.toFin_pair]
     simp only [IndexType.toFin_fromFin]
   rw [e, IndexType.fromFin_toFin]
 

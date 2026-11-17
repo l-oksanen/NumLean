@@ -3,6 +3,7 @@ module
 public import NumLean.Tensor.Algebra.Equiv
 public import NumLean.Tensor.Algebra.Products
 public import NumLean.Tensor.Internal.ProductEntries
+public import NumLean.Tensor.Transpose
 
 /-!
 # Entries of the products of tensors
@@ -15,6 +16,7 @@ The entry lemmas of the `Tensor` products, in exact arithmetic (`CommRing R` wit
   entry formulas `∑ j, A[i, j] * x[j]`, …, read from the fresh-output kernels through
   `getElem_gemvOut_eq_sum` and `getElem_gemmOutUnit_eq_sum` and the operand reads of
   `Tensor/Internal/ProductEntries.lean`;
+* `matrixEquiv_transpose`: the matrix of the transpose is the transpose of the matrix;
 * `matVecMul_zero_right/left`, `vecMatMul_zero_right/left`, `matMul_zero_right/left`;
 * `matrixEquiv_mulVec`, `matrixEquiv_vecMul`, `matrixEquiv_mul`: the matrix images of the products
   are Mathlib's `mulVec`, `vecMul` and `*` (`Tensor/Algebra/Equiv.lean`);
@@ -146,6 +148,12 @@ theorem matrixEquiv_mul (A : Tensor R (I × J)) (B : Tensor R (J × L)) :
     matrixEquiv (A *ᵥ B) = matrixEquiv A * matrixEquiv B := by
   ext i l
   simp [Matrix.mul_apply]
+
+/-- The matrix of the transpose of a matrix tensor is the transpose of its matrix. -/
+theorem matrixEquiv_transpose (A : Tensor R (I × J)) :
+    matrixEquiv A.transpose = (matrixEquiv A).transpose := by
+  ext j i
+  simp [Tensor.getElem_transpose]
 
 end MatrixEquiv
 

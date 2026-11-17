@@ -109,6 +109,12 @@ theorem matrixEquiv_outer (u : SmallTensor R h(m)) (v : SmallTensor R h(n)) :
     matrixEquiv (outer u v) = Matrix.vecMulVec (vecEquiv u) (vecEquiv v) :=
   Matrix.ext fun i j => (getElem_outer u v i j i.2 j.2).trans (Matrix.vecMulVec_apply ..).symm
 
+/-- The component `a` of a finite sum of small vectors is the sum of the components. -/
+theorem getElem_sum {ι : Type*} (t : Finset ι) (f : ι → SmallTensor R h(m)) (a : Fin m) :
+    (∑ k ∈ t, f k)[(a : ℕ)] = ∑ k ∈ t, (f k)[(a : ℕ)] := by
+  have h := congrFun (map_sum (vecEquiv (R := R) (n := m)) f t) a
+  simpa only [vecEquiv_apply, Finset.sum_apply] using h
+
 end Linear
 
 end SmallTensor

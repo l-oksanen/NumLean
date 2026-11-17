@@ -40,28 +40,6 @@ vector of its linear pattern and its values (`CompressedLayout.get_eq_getElem_to
 
 namespace NumLean
 
-namespace Tensor
-
-universe v w
-
-/-- The flat position of `(a, l)` of an index type `A × L` is `toFin a * nL + toFin l`. -/
-theorem toFin_pair {A : Type v} {L : Type w} {nA nL : Nat} [IndexType A nA] [IndexType L nL]
-    (a : A) (l : L) :
-    (toFin (a, l) : Fin (nA * nL)) =
-      ⟨(toFin a).1 * nL + (toFin l).1,
-        Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin a).2 (toFin l).2⟩ := by
-  apply Fin.ext
-  simp only [IndexType.toFin_prod, finProdFinEquiv_apply_val]
-  have := Nat.mul_comm nL (toFin a).1
-  omega
-
-/-- The value of `toFin_pair`. -/
-theorem val_toFin_pair {A : Type v} {L : Type w} {nA nL : Nat} [IndexType A nA] [IndexType L nL]
-    (a : A) (l : L) : (toFin (a, l) : Fin (nA * nL)).1 = (toFin a).1 * nL + (toFin l).1 :=
-  congrArg Fin.val (toFin_pair a l)
-
-end Tensor
-
 namespace CompressedPattern
 
 variable {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)

@@ -411,6 +411,21 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `NumLean/Mathlib/Data/Fintype/BigOperators.lean` (new).
 - `NumLean.CompressedPattern.Internal.get_uset_eq_ite` (`Buffer UInt64`) → `NumLean.Buffer.get_uset_eq_ite`
   (every `Buffer K`), `NumLean/Storage/BufferOpsLemmas.lean`.
+- `Tensor.getElem_reindex_of_fin'` and `Tensor.getElem_reindex_to_fin'`: deleted, uses → `Tensor.getElem_reindex_of_fin` and
+  `Tensor.getElem_reindex_to_fin` (`NumLean/Tensor/Reshape.lean`; same statements). Module
+  `NumLean.Sparse.Internal.Compressed.Reindex`: deleted.
+- `Tensor.toFin_pair`, `Tensor.val_toFin_pair` (`Internal/Compressed/Linear.lean`) → `IndexType.toFin_pair`,
+  `IndexType.val_toFin_pair`, `NumLean/Index/Instances/IndexType.lean`.
+- `NumLean.CompressedLayout.Internal.getElem_eq_get_data` → `Tensor.getElem_eq_get_data`, `NumLean/Tensor/Internal/Flat.lean`
+  (not `Basic.lean`: the proof uses `Tensor.getElem_eq_getElem_flat`, which is in `Flat.lean`).
+- `NumLean.Tensor.matrixEquiv_transpose` (`Internal/SparseMatrixMathlib/TensorEquiv.lean`) → `Tensor.matrixEquiv_transpose`,
+  `NumLean/Tensor/Algebra/ProductsLemmas.lean`. Module `NumLean.Sparse.Internal.SparseMatrixMathlib.TensorEquiv`: deleted.
+- `NumLean.SmallTensor.size_flat_blocks`, `blockIndex_lt`, `getElem_getElem_eq_getElem_flat` → same names,
+  `NumLean/SmallTensor/Convert.lean`. Module `NumLean.Sparse.Internal.BlockMatrixProduct.Layout`: deleted.
+- `NumLean.Internal.getElem_sum_stensor` → `SmallTensor.getElem_sum`, `NumLean/SmallTensor/Equiv.lean`.
+- `NumLean.Internal.matVecMul_zero_left`, `NumLean.Internal.transpose_matVecMul_zero_left` →
+  `SmallTensor.matVecMul_zero_left`, `SmallTensor.transpose_matVecMul_zero_left`, `NumLean/SmallTensor/LinAlgLemmas.lean`
+  (not `Equiv.lean`: the proofs use `SmallTensor.matrixEquiv_mulVec`, in `LinAlgLemmas.lean`, which imports `Equiv.lean`).
 
 ## Phase 3: Documentation and close
 

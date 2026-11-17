@@ -40,7 +40,6 @@ public import NumLean.Sparse.Internal.Compressed.Pointers
 public import NumLean.Sparse.Internal.Compressed.Kernels
 public import NumLean.Sparse.Internal.Compressed.SegmentLoop
 public import NumLean.Sparse.Internal.Compressed.SearchSegment
-public import NumLean.Sparse.Internal.Compressed.Reindex
 public import NumLean.Sparse.Internal.SparseMatrixDiagonal.Kernel
 public import NumLean.Sparse.Internal.SparseMatrixDiagonal.KernelSpec
 public import NumLean.Sparse.Internal.SparseMatrixDiagonal.Dispatch
@@ -89,7 +88,6 @@ public import NumLean.Sparse.CsrCscConversion
 public import NumLean.Sparse.CscMatrixLemmas
 public import NumLean.Sparse.Internal.SparseMatrixProduct.Spec
 public import NumLean.Sparse.SparseMatrixProduct
-public import NumLean.Sparse.Internal.BlockMatrixProduct.Layout
 public import NumLean.Sparse.Internal.BlockMatrixProduct.Expand
 public import NumLean.Sparse.Internal.BlockMatrixProduct.ExpandSpec
 public import NumLean.Sparse.Internal.BlockMatrixProduct.Spec
@@ -112,7 +110,6 @@ public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Kernel
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.KernelSpec
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Assembly
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Dispatch
-public import NumLean.Sparse.Internal.SparseMatrixMathlib.TensorEquiv
 public import NumLean.Sparse.SparseMatrixMathlib
 public import NumLean.Sparse.SparseMatrixMathlibLemmas
 

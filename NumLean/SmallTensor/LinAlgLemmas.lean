@@ -43,6 +43,18 @@ theorem matrixEquiv_mulVec (A : SmallTensor R h(m, n)) (v : SmallTensor R h(n)) 
     vecEquiv (A.matVecMul v) = matrixEquiv A *ᵥ vecEquiv v :=
   funext fun i => getElem_matVecMul_eq_sum A v i i.2
 
+/-- The product of the zero block with a small vector is `0`. -/
+theorem matVecMul_zero_left (y : SmallTensor R h(n)) : (0 : SmallTensor R h(m, n)).matVecMul y = 0 :=
+  vecEquiv.injective (by
+    rw [matrixEquiv_mulVec, map_zero, Matrix.zero_mulVec, map_zero])
+
+/-- The product of the transposed zero block with a small vector is `0`. -/
+theorem transpose_matVecMul_zero_left (y : SmallTensor R h(m)) :
+    (transpose (0 : SmallTensor R h(m, n))).matVecMul y = 0 :=
+  vecEquiv.injective (by
+    rw [matrixEquiv_mulVec, matrixEquiv_transpose, map_zero, Matrix.transpose_zero,
+      Matrix.zero_mulVec, map_zero])
+
 theorem getElem_matMul_eq_sum (A : SmallTensor R h(m, k)) (B : SmallTensor R h(k, n)) (i j : ℕ)
     (hi : i < m) (hj : j < n) :
     (A.matMul B)[i, j] = ∑ l : Fin k, A[i, (l : ℕ)] * B[(l : ℕ), j] :=

@@ -150,7 +150,7 @@ theorem linear_eq_keptPositions_of_sort (hσ : StableSortOf (fun k => L.pattern.
   have hL1 : (List.ofFn (fun p : Fin L.pattern.nnz => innerMajor L (σ p))).Pairwise (· < ·) := by
     rw [List.pairwise_ofFn]
     intro p q hpq
-    rw [Fin.lt_def, Tensor.val_toFin_pair, Tensor.val_toFin_pair]
+    rw [Fin.lt_def, IndexType.val_toFin_pair, IndexType.val_toFin_pair]
     have hfin : ∀ {m : Nat} (x : Fin m), (toFin x).1 = x.1 := fun _ => rfl
     simp only [hfin]
     have hm := hσ.monotone p q hpq.le

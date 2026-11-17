@@ -28,7 +28,7 @@ output observed through `ArrayType.get`:
   `if n' = n` (`obs_foldl_eq_foldl`, in `get_scatterSegmentLoop`).
 
 The `USize` conversions are exact by the size test of the kernel (`fit_of_scatterProductKernel_eq_some`),
-and the scalar entries are read as the elements of their storages (`getElem_eq_get_data`).
+and the scalar entries are read as the elements of their storages (`Tensor.getElem_eq_get_data`).
 -/
 
 @[expose] public section
@@ -117,7 +117,7 @@ theorem get_scatterSegmentLoop (L : CompressedLayout R nOuter nInner) (sx : Stor
       congr 1
       · exact ArrayType.get_congr _ hjn _ _
       · congr 1
-        rw [getElem_eq_get_data L.values _
+        rw [Tensor.getElem_eq_get_data L.values _
           (by rw [L.values.size_data, Nat.mul_one]; exact (L.segmentPosition o t).2)]
         exact ArrayType.get_congr _ (hK.trans hpos.symm) _ _
     · rw [ite_eq_right_of_eq_false _ _ (eq_false (fun e => h (Fin.ext (hj.symm.trans e)))),
@@ -180,11 +180,11 @@ theorem getElem_scatterProductKernel (L : CompressedLayout R nOuter nInner) (sp 
     have hk : k.1.toUSize.toNat = k.1 := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
     have hxo : ArrayType.uget x.data k.1.toUSize
         (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp (toUSize_lt_of_lt hno k.2)) hxs) = x[k] := by
-      rw [ArrayType.uget_eq, getElem_eq_get_data x k (by rw [x.size_data, Nat.mul_one]; exact k.2)]
+      rw [ArrayType.uget_eq, Tensor.getElem_eq_get_data x k (by rw [x.size_data, Nat.mul_one]; exact k.2)]
       exact ArrayType.get_congr _ hk _ _
     rw [ite_eq_left_of_eq_true _ _ (eq_true rfl), ← hxo]
     exact get_scatterSegmentLoop L sx hx hlx hfit.2.1 hfit.2.2 k _ _ _ hb' s.1 s.2 n
-  rw [getElem_eq_get_data _ n (by
+  rw [Tensor.getElem_eq_get_data _ n (by
     show n.1 < ArrayType.size (loop 0 (toUSize (uget sp 0 h0)) s0).1
     rw [(loop 0 (toUSize (uget sp 0 h0)) s0).2]; exact n.2)]
   change obs (loop 0 (toUSize (uget sp 0 h0)) s0) = _

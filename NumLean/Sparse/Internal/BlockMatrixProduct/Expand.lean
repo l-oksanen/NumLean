@@ -1,7 +1,6 @@
 module
 
 public import NumLean.Sparse.CsrMatrix
-public import NumLean.Sparse.Internal.BlockMatrixProduct.Layout
 
 /-!
 # The scalar entries of a block matrix

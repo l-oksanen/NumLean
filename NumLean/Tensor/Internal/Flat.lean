@@ -75,6 +75,13 @@ theorem getElem_eq_getElem_flat (A : Tensor R I') (i : I') :
     A[i] = A.flat[(toFin i).1]'(by have := (toFin i).2; omega) :=
   rfl
 
+/-- Entry `i` of a tensor of scalars over `Fin n` is the element `i` of its storage. NumLean states the two
+halves, `Tensor.getElem_eq_getElem_flat` and `Tensor.get_data_eq_getElem_flat`, through the flat view;
+this is their composition, for the kernels that read and write the storage. -/
+theorem getElem_eq_get_data {n : Nat} (z : Tensor R (Fin n)) (i : Fin n)
+    (h : i.1 < ArrayType.size z.data) : z[i] = ArrayType.get z.data i.1 h := by
+  rw [Tensor.getElem_eq_getElem_flat, Tensor.get_data_eq_getElem_flat]; rfl
+
 end ScalarFlat
 
 section FlatBridge

@@ -3,7 +3,6 @@ module
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CscMatrix
 public import NumLean.Sparse.Internal.IndexArray.Dispatch
-public import NumLean.Sparse.Internal.Compressed.Reindex
 public import NumLean.Sparse.Internal.SparseMatrixDiagonal.KernelSpec
 
 /-!
@@ -101,7 +100,7 @@ namespace CsrMatrix.Internal
 
 /-- Entry `i` of the diagonal of `A` is `A[(i, i)]`. -/
 theorem getElem_diagonal (A : CsrMatrix X I I) (i : I) : (diagonal A)[i] = A[(i, i)] := by
-  rw [diagonal, Tensor.getElem_reindex_of_fin', CompressedLayout.Internal.getElem_diagonal]
+  rw [diagonal, Tensor.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_diagonal]
   rfl
 
 end CsrMatrix.Internal
@@ -115,7 +114,7 @@ namespace CscMatrix.Internal
 
 /-- Entry `i` of the diagonal of `A` is `A[(i, i)]`. -/
 theorem getElem_diagonal (A : CscMatrix X I I) (i : I) : (diagonal A)[i] = A[(i, i)] := by
-  rw [diagonal, Tensor.getElem_reindex_of_fin', CompressedLayout.Internal.getElem_diagonal]
+  rw [diagonal, Tensor.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_diagonal]
   rfl
 
 end CscMatrix.Internal

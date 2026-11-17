@@ -43,7 +43,7 @@ size rules and the fallback of the kernel. -/
 theorem getElem_scatterProductFormula (L : CompressedLayout R nOuter nInner)
     (x : Tensor R (Fin nOuter)) (n : Fin nInner) :
     (scatterProductFormula L x)[n] = L.foldInner n 0 fun acc o v => acc + v * x[o] := by
-  rw [getElem_eq_get_data _ n (by rw [(scatterProductFormula L x).size_data, Nat.mul_one]; exact n.2)]
+  rw [Tensor.getElem_eq_get_data _ n (by rw [(scatterProductFormula L x).size_data, Nat.mul_one]; exact n.2)]
   simp only [scatterProductFormula, ArrayType.get_ofFn]
 
 variable {ι κ : Type} [IndexInteger ι] [IndexInteger κ]
@@ -124,8 +124,8 @@ namespace CscMatrix.Internal
 theorem getElem_matVecMul (A : CscMatrix R I J) (x : Tensor R J) (i : I) :
     (matVecMul A x)[i] =
       A.layout.foldInner (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)] := by
-  rw [matVecMul, Tensor.getElem_reindex_of_fin', CompressedLayout.Internal.getElem_scatterProduct]
-  simp only [Tensor.getElem_reindex_to_fin']
+  rw [matVecMul, Tensor.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_scatterProduct]
+  simp only [Tensor.getElem_reindex_to_fin]
 
 end CscMatrix.Internal
 
@@ -140,8 +140,8 @@ namespace CsrMatrix.Internal
 theorem getElem_vecMatMul (x : Tensor R I) (A : CsrMatrix R I J) (j : J) :
     (vecMatMul x A)[j] =
       A.layout.foldInner (toFin j) 0 fun acc i v => acc + v * x[(fromFin i : I)] := by
-  rw [vecMatMul, Tensor.getElem_reindex_of_fin', CompressedLayout.Internal.getElem_scatterProduct]
-  simp only [Tensor.getElem_reindex_to_fin']
+  rw [vecMatMul, Tensor.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_scatterProduct]
+  simp only [Tensor.getElem_reindex_to_fin]
 
 end CsrMatrix.Internal
 

@@ -887,10 +887,12 @@ Lemmas and one attribute that the dispatches and the sort needed, each a few lin
   `Tensor.getElem_reindex`) have these hypotheses (`{X : Type u} {I : Type v}`, a flat representation of `X`), so
   the primed local copies are the same statements as NumLean's and the entry is settled at the merge: the callers
   use NumLean's.
+  Status (Phase 2): done — deleted; the uses take `Tensor.getElem_reindex_of_fin` and `Tensor.getElem_reindex_to_fin` of `NumLean/Tensor/Reshape.lean` (same statements, same universes); `Internal/Compressed/Reindex.lean` is deleted.
 * `Tensor.toFin_pair` and `Tensor.val_toFin_pair` (`Internal/Compressed/Linear.lean`): the flat position of a pair,
   `toFin (a, l) = ⟨(toFin a).1 * nL + (toFin l).1, _⟩`, for index types in any universe. NumLean has only
   `IndexType.toFin_prod` (`Index/Instances/IndexType.lean`), which states it through `finProdFinEquiv`; the lemma belongs
   next to it.
+  Status (Phase 2): done — `IndexType.toFin_pair` and `IndexType.val_toFin_pair` in `NumLean/Index/Instances/IndexType.lean`.
 * `CompressedLayout.foldSegment` and `CompressedLayout.foldInner` (`Internal/Compressed/Fold.lean`) are
   `@[specialize]`, so that a formula that calls them with a lambda has no closure in its cold copy. NumLean's
   `Fin.foldl` loop is specialised but a definition that passes its function on to it is not, unless it is
@@ -905,6 +907,7 @@ Lemmas and one attribute that the dispatches and the sort needed, each a few lin
   `Tensor.getElem_eq_getElem_flat` and `Tensor.get_data_eq_getElem_flat`, through the flat view; the kernels that
   read and write the storage of a tensor over `Fin n` (the kernel laws of the products, and `getNat!_data_eq`
   above) need the composition. It belongs in `Tensor/Basic.lean`, next to `Tensor.getElem_eq_get`.
+  Status (Phase 2): done — `Tensor.getElem_eq_get_data` in `NumLean/Tensor/Internal/Flat.lean` (its proof uses `Tensor.getElem_eq_getElem_flat`, which is there and imports `Basic.lean`).
 * `Internal/IndexArray/USize.lean` (namespace `IndexArray.Internal`): the `USize` arithmetic that exact positions
   need, stated without wrap-around: `toNat_mul_of_lt`, `toNat_succ_of_lt`, `toNat_toUSize_of_lt`,
   `toNat_toUSize_mul_toUSize` and `toNat_affine_toUSize` (a truncated affine position `o * so + x * si` is exact
@@ -1099,6 +1102,8 @@ definitions of `MatrixDispatch.lean` and `MatrixProductFit` go away.
 
 ### Rank-2 component law of a tensor of small matrices
 
+Status (Phase 2): done — `SmallTensor.size_flat_blocks`, `SmallTensor.blockIndex_lt` and `SmallTensor.getElem_getElem_eq_getElem_flat` in `NumLean/SmallTensor/Convert.lean`; `Internal/BlockMatrixProduct/Layout.lean` is deleted.
+
 `SmallTensor.getElem_getElem_eq_getElem_flat` (`Internal/BlockMatrixProduct/Layout.lean`): for
 `t : Tensor (SmallTensor R h(m, n)) I`, `t[i][a, b] = t.flat[toFin i * (m * n) + a * n + b]`, with `Nat`
 indices. It is the rank-2 form of `SmallTensor.get_getElem_eq_array_get` and would extend
@@ -1128,6 +1133,8 @@ condition on the caller; its fallback `blockScatterFormula` is `nospecialize` to
 
 ### Sums and zero products of small tensors
 
+Status (Phase 2): done — `SmallTensor.getElem_sum` (for vectors, statement unchanged) in `NumLean/SmallTensor/Equiv.lean`; `SmallTensor.matVecMul_zero_left` and `SmallTensor.transpose_matVecMul_zero_left` in `NumLean/SmallTensor/LinAlgLemmas.lean`, not `Equiv.lean`, because their proofs use `SmallTensor.matrixEquiv_mulVec` of `LinAlgLemmas.lean`, which imports `Equiv.lean`.
+
 The specification of the block products (`Internal/BlockMatrixProduct/Spec.lean`) needs three laws of small
 tensors over a commutative ring that NumLean has only for `Tensor` (`Tensor.matVecMul_zero_left`):
 `Internal.getElem_sum_stensor` (the component of a finite sum of small vectors is the sum of the components,
@@ -1136,6 +1143,8 @@ and `Internal.transpose_matVecMul_zero_left`, both from `SmallTensor.matrixEquiv
 `SmallTensor/Equiv.lean`, the first for every shape, next to `getElem_matVecMul_eq_sum` (`SmallTensor/LinAlgLemmas.lean`).
 
 ### `Tensor.matrixEquiv_transpose`
+
+Status (Phase 2): done — `Tensor.matrixEquiv_transpose` in `NumLean/Tensor/Algebra/ProductsLemmas.lean`; `Internal/SparseMatrixMathlib/TensorEquiv.lean` is deleted.
 
 NumLean has `SmallTensor.matrixEquiv_transpose` but no `Tensor.matrixEquiv_transpose`:
 `Tensor.matrixEquiv A.transpose = (Tensor.matrixEquiv A).transpose` for `A : Tensor R (I × J)`.

@@ -26,7 +26,7 @@ The proof uses the shared lemmas of `Internal/Compressed/SegmentLoop.lean`:
 
 The `USize` conversions are exact by the size test of the kernel (`fit_of_segmentProductKernel_eq_some`).
 The entries of `x`, of the values and of the output are read as the elements of their storages
-(`getElem_eq_get_data`), which the specifications of the other product kernels share.
+(`Tensor.getElem_eq_get_data`), which the specifications of the other product kernels share.
 -/
 
 @[expose] public section
@@ -39,13 +39,6 @@ open IndexInteger IndexArray.Internal CompressedPattern.Internal
 
 variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
   {ι κ : Type} [IndexInteger ι] [IndexInteger κ] {nOuter nInner : Nat}
-
-/-- Entry `i` of a tensor of scalars over `Fin n` is the element `i` of its storage. NumLean states the two
-halves, `Tensor.getElem_eq_getElem_flat` and `Tensor.get_data_eq_getElem_flat`, through the flat view;
-this is their composition, for the kernels that read and write the storage. -/
-theorem getElem_eq_get_data {n : Nat} (z : Tensor R (Fin n)) (i : Fin n)
-    (h : i.1 < ArrayType.size z.data) : z[i] = ArrayType.get z.data i.1 h := by
-  rw [Tensor.getElem_eq_getElem_flat, Tensor.get_data_eq_getElem_flat]; rfl
 
 variable [Zero R] [Add R] [Mul R]
 
@@ -94,10 +87,10 @@ theorem segmentDotLoop_eq_foldSegment (L : CompressedLayout R nOuter nInner) (sx
   have hpos : (L.segmentPosition o t).1 = L.pattern.start o + t.1 := rfl
   simp only [ArrayType.uget_eq]
   congr 2
-  · rw [getElem_eq_get_data L.values _
+  · rw [Tensor.getElem_eq_get_data L.values _
       (by rw [L.values.size_data, Nat.mul_one]; exact (L.segmentPosition o t).2)]
     exact ArrayType.get_congr _ (hK.trans hpos.symm) _ _
-  · rw [getElem_eq_get_data x _ (by rw [x.size_data, Nat.mul_one]; exact (L.innerIndex _).2)]
+  · rw [Tensor.getElem_eq_get_data x _ (by rw [x.size_data, Nat.mul_one]; exact (L.innerIndex _).2)]
     refine ArrayType.get_congr _ ?_ _ _
     have hks : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat < size sx := by
       rw [hK, hx]; exact (L.segmentPosition o t).2
@@ -161,7 +154,7 @@ theorem getElem_segmentProductKernel (L : CompressedLayout R nOuter nInner) (sp 
     by_cases hko : k = o
     · simp only [hko, ↓reduceIte, w]
     · simp only [hko, ↓reduceIte]
-  rw [getElem_eq_get_data _ o (by
+  rw [Tensor.getElem_eq_get_data _ o (by
     show o.1 < ArrayType.size (loop 0 (toUSize (uget sp 0 h0)) s0).1
     rw [(loop 0 (toUSize (uget sp 0 h0)) s0).2, hno]; exact o.2)]
   change obs (loop 0 (toUSize (uget sp 0 h0)) s0) = _
