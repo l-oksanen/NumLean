@@ -25,7 +25,10 @@ open NumLean NumLean.IndexInteger NumLean.IndexArrayTests
 /-- All entries at `start ≤ k < stop` are below `m`. -/
 @[specialize] def belowKernel {ι : Type} [IndexInteger ι] (s : Store ι) (start stop m : Nat) :
     Bool :=
-  withRange s start stop false fun a b h => allRange s a b h fun x => decide (toNat x < m)
+  withRange s start stop false fun a b h =>
+    allRcoNative (a...b) fun k hk =>
+      decide (toNat (uget s k (Nat.lt_of_lt_of_le
+        (USize.lt_iff_toNat_lt.mp (Std.Rco.mem_iff.mp hk).2) h)) < m)
 
 /-- The entries at `start ≤ k < stop` are strictly increasing, by the comparison of the class. -/
 @[specialize] def increasingKernel {ι : Type} [IndexInteger ι] (s : Store ι) (start stop : Nat) :
@@ -66,6 +69,30 @@ unsafe def mapImpl {n : Nat} (x : IndexArray n) : Array Nat × Array Nat :=
 unsafe def wrapImpl {n : Nat} (x : IndexArray n) : IndexArray n :=
   testWithStorage x fun s h => wrapKernel s h
 
+/-- `allRcoNative` over `a...b` against the model `List.all` on `List.range' a (b - a)`. -/
+def checkAllRcoNative (a b : Nat) (p : Nat → Bool) (expected : Bool) (name : String) : IO Unit := do
+  let model := (List.range' a (b - a)).all p
+  check (model == expected) s!"{name}: the model on [{a}, {b})"
+  check (allRcoNative (a...b) (fun k _ => p k) == expected) s!"{name}: Nat range [{a}, {b})"
+  check (allRcoNative (a.toUSize...b.toUSize) (fun k _ => p k.toNat) == expected)
+    s!"{name}: USize range [{a}, {b})"
+
+/-- `allRcoNative` over a `Nat` and a `USize` range: all true, a first failure at the start, in the
+middle and at the end, several failures, and an empty range (also with `stop < start`). -/
+def checkAllRcoNativeRanges : IO Unit := do
+  checkAllRcoNative 0 10 (· < 10) true "all true"
+  checkAllRcoNative 3 8 (fun _ => true) true "constant true"
+  checkAllRcoNative 0 10 (· ≠ 0) false "failure at the start"
+  checkAllRcoNative 0 10 (· ≠ 5) false "failure in the middle"
+  checkAllRcoNative 0 10 (· ≠ 9) false "failure at the end"
+  checkAllRcoNative 0 10 (· < 5) false "failures from the middle on"
+  checkAllRcoNative 4 10 (· ≠ 3) true "the failure is below the range"
+  checkAllRcoNative 4 10 (· ≠ 10) true "the failure is at the open end"
+  checkAllRcoNative 4 4 (fun _ => false) true "empty range"
+  checkAllRcoNative 0 0 (fun _ => false) true "empty range at zero"
+  checkAllRcoNative 7 3 (fun _ => false) true "stop below start"
+  checkAllRcoNative 2000000 2000300 (· ≠ 2000150) false "large positions"
+
 /-- The model of a subrange: the entries at `start ≤ k < stop`. -/
 def slice (l : List Nat) (start stop : Nat) : List Nat := (l.take stop).drop start
 
@@ -94,6 +121,7 @@ def ramp {n : Nat} (base step drop same : Nat) (i : Fin n) : Nat :=
   if i.1 = drop then base else if i.1 = same then base + step * i.1 else base + step * (i.1 + 1)
 
 unsafe def run : IO Unit := do
+  checkAllRcoNativeRanges
   for n in [0, 1, 2, 3, 300] do
     for (bound, w) in [(1000, 32), (2 ^ 40, 64), (2 ^ 70, 0)] do
       if hb : 0 < bound then

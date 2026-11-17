@@ -13,7 +13,21 @@ the loop reads no bound from an object on each iteration. `foldRcoNativeLoop_eq_
 is `List.foldl` over `rcoNativeEntriesFrom`, which gives `instLawfulFoldRcoNative`. It also has the
 `RcoNativeStep` instances for `Nat`, `Int`, `UInt64`, `USize`, `Int64` and `Int32`,
 `instLawfulRcoNativeStep` and the
-enumeration lemmas for `Nat`. It serves `RcoNativeStep` in `NumLean/Loop/Range.lean`.
+enumeration lemmas for `Nat` and `USize`. It serves `RcoNativeStep` in `NumLean/Loop/Range.lean`.
+
+* `allRcoNative`: the early-exit test of every member of a range, built like `foldRcoNativeLoop` (the
+  upper bound is a parameter of the loop, and it stops at the first `false`); `allRcoNative_eq_true` says
+  that it decides `∀ a (h : a ∈ xs), p a h = true`.
+* `rcoNativeEntriesFrom_usize_map_toNat`: the enumeration of a `USize` range, as that of `Nat`.
+* `rangeLoop_eq_foldl`: a loop over a `USize` range, given by its unfolding equation
+  `loop k s = if k < stop then loop (k + 1) (step k s) else s`, is the `Fin.foldl` of its steps at
+  `start, start + 1, …, stop - 1`.
+* `obs_foldl_eq_foldl`: if every step of a `Fin.foldl` changes one slot, the observation of the slot `q`
+  after the fold is the fold of the conditional updates of the slot.
+* `scatter_obs_eq_foldl`: the two in a row, the specification of every scatter kernel (a loop over the
+  entries `k < n` of an index table that changes the slot `idx k`), with `foldl_write_of_eq`,
+  `foldl_write_of_forall_ne`, `foldl_update_of_eq` and `foldl_update_of_forall_ne`, the folds of the
+  conditional updates at a slot that the table hits once or never.
 -/
 
 @[expose] public section
@@ -50,6 +64,63 @@ theorem foldRcoNativeLoop_eq_foldl {α : Type u} {β : Type v}
   · rfl
 termination_by RcoNativeStep.measure xs i
 decreasing_by exact RcoNativeStep.measure_next_lt (by assumption)
+
+/-- `allRcoNative` from `i` on: the loop of `foldRcoNativeLoop` that stops at the first `false`. The upper
+bound is a parameter (`upper`, with `hupper : xs.upper = upper`), as in `foldRcoNativeLoop`. -/
+@[always_inline, inline, specialize] def allRcoNativeLoop {α : Type u}
+    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
+    (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) (i : α)
+    (hlo : xs.lower ≤ i) (p : (a : α) → a ∈ xs → Bool) : Bool :=
+  if hhi : i < upper then
+    if p i (by exact ⟨hlo, hupper ▸ hhi⟩) then
+      allRcoNativeLoop xs upper hupper (RcoNativeStep.next i)
+        (RcoNativeStep.lower_le_next hlo (hupper ▸ hhi)) p
+    else
+      false
+  else
+    true
+termination_by RcoNativeStep.measure xs i
+decreasing_by exact RcoNativeStep.measure_next_lt (by rwa [hupper])
+
+/-- `p a h` holds for every member `a` of the range `xs`; the loop runs in the order of the range and
+stops at the first failure. Like `foldRcoNativeLoop`, it takes the upper bound as a parameter, so a range
+costs no allocation. -/
+@[always_inline, inline, specialize] def allRcoNative {α : Type u}
+    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
+    (xs : Std.Rco α) (p : (a : α) → a ∈ xs → Bool) : Bool :=
+  allRcoNativeLoop xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) p
+
+theorem allRcoNativeLoop_eq_all {α : Type u}
+    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
+    (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) (i : α)
+    (hlo : xs.lower ≤ i) (p : (a : α) → a ∈ xs → Bool) :
+    allRcoNativeLoop xs upper hupper i hlo p =
+      (rcoNativeEntriesFrom xs i hlo).all (fun a => p a.1 a.2) := by
+  subst hupper
+  unfold allRcoNativeLoop rcoNativeEntriesFrom
+  split
+  · rename_i hhi
+    by_cases hp : p i ⟨hlo, hhi⟩ = true
+    · simp only [hp, ↓reduceIte, List.all_cons, Bool.true_and]
+      exact allRcoNativeLoop_eq_all xs xs.upper rfl (RcoNativeStep.next i)
+        (RcoNativeStep.lower_le_next hlo hhi) p
+    · simp only [hp, Bool.false_eq_true, ↓reduceIte, List.all_cons, Bool.false_and]
+  · rfl
+termination_by RcoNativeStep.measure xs i
+decreasing_by exact RcoNativeStep.measure_next_lt (by assumption)
+
+/-- `allRcoNative xs p` is `true` exactly when `p` holds at every member of the range. -/
+theorem allRcoNative_eq_true {α : Type u}
+    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] [LawfulRcoNativeStep α]
+    (xs : Std.Rco α) (p : (a : α) → a ∈ xs → Bool) :
+    allRcoNative xs p = true ↔ ∀ a (h : a ∈ xs), p a h = true := by
+  unfold allRcoNative
+  rw [allRcoNativeLoop_eq_all, List.all_eq_true]
+  constructor
+  · intro hall a h
+    exact hall ⟨a, h⟩ (LawfulRcoNativeStep.mem_entries h)
+  · intro hall a _
+    exact hall a.1 a.2
 
 @[always_inline, inline, default_instance low] instance instFoldEntriesRcoNative {α : Type u}
     [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] :
@@ -317,5 +388,275 @@ decreasing_by omega
 theorem rcoNativeEntries_nat_map_val (xs : Std.Rco Nat) :
     (rcoNativeEntries xs).map Subtype.val = List.range' xs.lower (xs.upper - xs.lower) := by
   exact rcoNativeEntriesFrom_nat_map_val xs xs.lower (RcoNativeStep.le_refl xs.lower)
+
+
+/-- The enumeration of a `USize` range from `i` has the positions `i.toNat, …, xs.upper.toNat - 1`.
+The analogue of `rcoNativeEntriesFrom_nat_map_val`. -/
+theorem rcoNativeEntriesFrom_usize_map_toNat (xs : Std.Rco USize) (i : USize)
+    (hlo : xs.lower ≤ i) :
+    (rcoNativeEntriesFrom xs i hlo).map (fun a => a.1.toNat) =
+      List.range' i.toNat (xs.upper.toNat - i.toNat) := by
+  unfold rcoNativeEntriesFrom
+  split
+  · rename_i hhi
+    have h1 := USize.toNat_add_one_of_lt hhi
+    have h2 := USize.lt_iff_toNat_lt.mp hhi
+    change i.toNat ::
+        (rcoNativeEntriesFrom xs (i + 1) (RcoNativeStep.lower_le_next hlo hhi)).map
+          (fun a => a.1.toNat) = _
+    rw [rcoNativeEntriesFrom_usize_map_toNat xs (i + 1) (RcoNativeStep.lower_le_next hlo hhi), h1]
+    have hsub : xs.upper.toNat - i.toNat = (xs.upper.toNat - (i.toNat + 1)) + 1 := by omega
+    rw [hsub]
+    simp [List.range'_succ]
+  · rename_i hhi
+    have hsub : xs.upper.toNat - i.toNat = 0 := by
+      have : ¬ i.toNat < xs.upper.toNat := fun hh => hhi (USize.lt_iff_toNat_lt.mpr hh)
+      omega
+    simp [hsub]
+termination_by xs.upper.toNat - i.toNat
+decreasing_by
+  have h1 := USize.toNat_add_one_of_lt (by assumption : i < xs.upper)
+  have := USize.lt_iff_toNat_lt.mp (by assumption : i < xs.upper)
+  rw [h1]
+  omega
+
+/-! ### A loop over a `USize` range, and the slot of a fold -/
+
+section RangeLoop
+
+variable {σ : Type _}
+
+/-- The position `start + t` of a range `start ≤ k < stop` with `n = stop - start` entries, as a `USize`,
+is below `stop`. -/
+theorem toUSize_add_lt (start stop : USize) {n : Nat} (hn : stop.toNat - start.toNat = n) {t : Nat}
+    (ht : t < n) : (start.toNat + t).toUSize < stop := by
+  have := stop.toNat_lt_size
+  apply USize.lt_iff_toNat_lt.mpr
+  rw [USize.toNat_toUSize_of_lt _ (by omega)]
+  omega
+
+/-- The step at the position `j` of the range below `stop`, and nothing from `stop` on. -/
+private def guardedStep (stop : USize) (step : (k : USize) → k < stop → σ → σ) (j : Nat) (s : σ) : σ :=
+  if h : j < stop.toNat then
+    step j.toUSize (USize.lt_iff_toNat_lt.mpr (by
+      rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans h stop.toNat_lt_size)]; exact h)) s
+  else s
+
+/-- A step does not depend on how its position is written. -/
+private theorem step_congr {stop : USize} (step : (k : USize) → k < stop → σ → σ) {a b : USize}
+    (e : a = b) (ha : a < stop) (hb : b < stop) (s : σ) : step a ha s = step b hb s := by
+  subst e; rfl
+
+/-- The loop from `k` is the fold of the guarded steps at `k, k + 1, …, stop - 1`. -/
+private theorem rangeLoop_eq_foldl_guarded (stop : USize) (loop : USize → σ → σ)
+    (step : (k : USize) → k < stop → σ → σ)
+    (hloop : ∀ (k : USize) (s : σ), loop k s = if hk : k < stop then loop (k + 1) (step k hk s) else s)
+    (k : USize) (s : σ) :
+    loop k s =
+      Fin.foldl (stop.toNat - k.toNat) (fun s t => guardedStep stop step (k.toNat + t.1) s) s := by
+  rw [hloop]
+  by_cases hk : k < stop
+  · have hk' := USize.lt_iff_toNat_lt.mp hk
+    have h1 := USize.toNat_add_one_of_lt hk
+    simp only [hk, ↓reduceDIte]
+    rw [rangeLoop_eq_foldl_guarded stop loop step hloop (k + 1), h1]
+    obtain ⟨m, hm⟩ : ∃ m, stop.toNat - k.toNat = m + 1 := ⟨stop.toNat - k.toNat - 1, by omega⟩
+    rw [hm, Fin.foldl_succ, show stop.toNat - (k.toNat + 1) = m by omega]
+    congr 1
+    · funext s t
+      simp only [Fin.val_succ, show k.toNat + 1 + t.1 = k.toNat + (t.1 + 1) by omega]
+    · simp only [guardedStep, Fin.val_zero, Nat.add_zero, hk', ↓reduceDIte]
+      exact step_congr step (by rw [Nat.toUSize_eq]; exact USize.ofNat_toNat.symm) _ _ s
+  · have : ¬ k.toNat < stop.toNat := fun h => hk (USize.lt_iff_toNat_lt.mpr h)
+    simp only [hk, ↓reduceDIte, show stop.toNat - k.toNat = 0 by omega, Fin.foldl_zero]
+termination_by stop.toNat - k.toNat
+decreasing_by
+  have := USize.toNat_add_one_of_lt hk
+  have := USize.lt_iff_toNat_lt.mp hk
+  omega
+
+/-- **A range loop is a fold.** A loop over `start ≤ k < stop` with the `USize` test of the kernels,
+given by its unfolding equation `hloop` (the step may use the proof of `k < stop`), is the `Fin.foldl`
+of its steps at `start + t` for the `n = stop - start` positions `t < n` (`n` is `0` when
+`stop ≤ start`). -/
+theorem rangeLoop_eq_foldl (stop : USize) (loop : USize → σ → σ)
+    (step : (k : USize) → k < stop → σ → σ)
+    (hloop : ∀ (k : USize) (s : σ), loop k s = if hk : k < stop then loop (k + 1) (step k hk s) else s)
+    (start : USize) {n : Nat} (hn : stop.toNat - start.toNat = n) (s : σ) :
+    loop start s =
+      Fin.foldl n (fun s t => step (start.toNat + t.1).toUSize (toUSize_add_lt start stop hn t.2) s) s := by
+  rw [rangeLoop_eq_foldl_guarded stop loop step hloop start, hn]
+  congr 1
+  funext s t
+  have := toUSize_add_lt start stop hn t.2
+  have := stop.toNat_lt_size
+  have h : start.toNat + t.1 < stop.toNat := by omega
+  simp only [guardedStep, h, ↓reduceDIte]
+
+end RangeLoop
+
+/-! ### The observation of one slot -/
+
+section Slot
+
+variable {σ α P : Type _} [DecidableEq P]
+
+/-- **The slot lemma.** If the step `k` changes the observation of the slot `q` by `g k` when it writes to
+`q` (`idx k = q`) and leaves it alone otherwise, the observation of the slot `q` after the `Fin.foldl` of
+the steps is the `Fin.foldl` of the conditional updates, from the observation of the start state. -/
+theorem obs_foldl_eq_foldl {n : Nat} (step : Fin n → σ → σ) (obs : σ → α) (idx : Fin n → P)
+    (g : Fin n → α → α) (q : P)
+    (hstep : ∀ (k : Fin n) (s : σ), obs (step k s) = if idx k = q then g k (obs s) else obs s)
+    (s : σ) :
+    obs (Fin.foldl n (fun s k => step k s) s) =
+      Fin.foldl n (fun acc k => if idx k = q then g k acc else acc) (obs s) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Fin.foldl_succ_last, Fin.foldl_succ_last, hstep,
+      ih (fun k => step k.castSucc) (fun k => idx k.castSucc) (fun k => g k.castSucc)
+        (fun k s => hstep k.castSucc s)]
+
+end Slot
+
+/-! ### The scatter lemma -/
+
+section Scatter
+
+variable {σ : Type _} {α : Type _} {P : Type _} [DecidableEq P] {n : Nat}
+
+/-- **The scatter lemma.** A loop over the entries `k < n` of an index table, which changes the slot
+`idx k` at the entry `k` (`hstep`), has as observation of the slot `p` the fold of the conditional
+updates `g k` over the entries in order, started at the observation of the start state. -/
+theorem scatter_obs_eq_foldl
+    (hn : n < USize.size) (loop : USize → σ → σ) (step : (k : USize) → k.toNat < n → σ → σ)
+    (obs : P → σ → α) (idx : Fin n → P) (g : Fin n → α → α)
+    (hloop : ∀ (k : USize) (s : σ),
+      loop k s = if hk : k.toNat < n then loop (k + 1) (step k hk s) else s)
+    (hstep : ∀ (k : USize) (hk : k.toNat < n) (s : σ) (p : P),
+      obs p (step k hk s) = if idx ⟨k.toNat, hk⟩ = p then g ⟨k.toNat, hk⟩ (obs p s) else obs p s)
+    (s : σ) (p : P) :
+    obs p (loop 0 s) =
+      Fin.foldl n (fun acc k => if idx k = p then g k acc else acc) (obs p s) := by
+  have hN : n.toUSize.toNat = n := USize.toNat_toUSize_of_lt n hn
+  have hlt : ∀ k : USize, k < n.toUSize → k.toNat < n := fun k hk =>
+    hN ▸ USize.lt_iff_toNat_lt.mp hk
+  have hloop' : ∀ (k : USize) (s : σ),
+      loop k s = if hk : k < n.toUSize then loop (k + 1) (step k (hlt k hk) s) else s := by
+    intro k s
+    rw [hloop k s]
+    have hiff : k < n.toUSize ↔ k.toNat < n := by rw [USize.lt_iff_toNat_lt, hN]
+    by_cases hk : k.toNat < n
+    · simp only [hk, hiff.mpr hk, ↓reduceDIte]
+    · simp only [hk, mt hiff.mp hk, ↓reduceDIte]
+  rw [rangeLoop_eq_foldl n.toUSize loop (fun k hk s => step k (hlt k hk) s)
+    hloop' 0 (by rw [hN, USize.toNat_zero, Nat.sub_zero]) s]
+  refine obs_foldl_eq_foldl _ (obs p) idx g p (fun t s => ?_) s
+  have ek : (⟨((0 : USize).toNat + t.1).toUSize.toNat, hlt _
+      (toUSize_add_lt 0 n.toUSize
+        (by rw [hN, USize.toNat_zero, Nat.sub_zero]) t.2)⟩ : Fin n) = t :=
+    Fin.ext (by
+      simp only [USize.toNat_zero, Nat.zero_add]
+      exact USize.toNat_toUSize_of_lt _ (by omega))
+  rw [hstep, ek]
+
+end Scatter
+
+section Writes
+
+variable {α : Type _} {P : Type _} [DecidableEq P] {n : Nat}
+
+private theorem foldl_write_list_of_forall_ne (idx : Fin n → P) (w : Fin n → α) (p : P)
+    (l : List (Fin n)) (x : α) (hne : ∀ k ∈ l, idx k ≠ p) :
+    l.foldl (fun acc j => if idx j = p then w j else acc) x = x := by
+  induction l generalizing x with
+  | nil => rfl
+  | cons a t ih =>
+    simp only [List.foldl_cons, hne a List.mem_cons_self, ite_false]
+    exact ih x fun k hk => hne k (List.mem_cons_of_mem a hk)
+
+/-- A write at the position `p`: when the table hits `p` at the entry `k` and nowhere else, the fold of
+the writes `g k _ = w k` is `w k`. -/
+theorem foldl_write_of_eq (idx : Fin n → P) (w : Fin n → α) (p : P) (x : α) (k : Fin n)
+    (hinj : Function.Injective idx) (hk : idx k = p) :
+    Fin.foldl n (fun acc j => if idx j = p then w j else acc) x = w k := by
+  have key : ∀ (l : List (Fin n)) (x : α), k ∈ l →
+      l.foldl (fun acc j => if idx j = p then w j else acc) x = w k := by
+    intro l
+    induction l with
+    | nil => intro x h; simp at h
+    | cons a t ih =>
+      intro x h
+      by_cases hkt : k ∈ t
+      · simpa only [List.foldl_cons] using ih _ hkt
+      · have hka : a = k := by
+          rcases List.mem_cons.1 h with h | h
+          · exact h.symm
+          · exact absurd h hkt
+        subst hka
+        simp only [List.foldl_cons, hk, ite_true]
+        exact foldl_write_list_of_forall_ne idx w p t _ fun j hj hjp =>
+          hkt (hinj (hjp.trans hk.symm) ▸ hj)
+  rw [Fin.foldl_eq_finRange_foldl]
+  exact key _ x (List.mem_finRange k)
+
+/-- A position that the table never hits keeps its start value. -/
+theorem foldl_write_of_forall_ne (idx : Fin n → P) (w : Fin n → α) (p : P) (x : α)
+    (hne : ∀ k : Fin n, idx k ≠ p) :
+    Fin.foldl n (fun acc j => if idx j = p then w j else acc) x = x := by
+  rw [Fin.foldl_eq_finRange_foldl]
+  exact foldl_write_list_of_forall_ne idx w p _ x fun k _ => hne k
+
+/-- A position that the table never hits keeps its start value, for any update `g`. -/
+theorem foldl_update_of_forall_ne (idx : Fin n → P) (g : Fin n → α → α) (p : P) (x : α)
+    (hne : ∀ k : Fin n, idx k ≠ p) :
+    Fin.foldl n (fun acc j => if idx j = p then g j acc else acc) x = x := by
+  have key : ∀ (l : List (Fin n)) (x : α),
+      l.foldl (fun acc j => if idx j = p then g j acc else acc) x = x := by
+    intro l
+    induction l with
+    | nil => intro x; rfl
+    | cons a t ih => intro x; simp only [List.foldl_cons, hne a, ite_false]; exact ih x
+  rw [Fin.foldl_eq_finRange_foldl]
+  exact key _ x
+
+/-- An update at the position `p`: when the table hits `p` at the entry `k` and nowhere else, the fold of the
+conditional updates `g` is `g k` applied to the start value. -/
+theorem foldl_update_of_eq (idx : Fin n → P) (g : Fin n → α → α) (p : P) (x : α) (k : Fin n)
+    (hinj : Function.Injective idx) (hk : idx k = p) :
+    Fin.foldl n (fun acc j => if idx j = p then g j acc else acc) x = g k x := by
+  have none : ∀ (l : List (Fin n)) (x : α), k ∉ l →
+      l.foldl (fun acc j => if idx j = p then g j acc else acc) x = x := by
+    intro l
+    induction l with
+    | nil => intro x _; rfl
+    | cons a t ih =>
+      intro x h
+      have hne : idx a ≠ p := fun h' => h (List.mem_cons.2 (Or.inl (hinj (h'.trans hk.symm)).symm))
+      simp only [List.foldl_cons, hne, ite_false]
+      exact ih x fun h' => h (List.mem_cons_of_mem a h')
+  have key : ∀ (l : List (Fin n)) (x : α), l.Nodup → k ∈ l →
+      l.foldl (fun acc j => if idx j = p then g j acc else acc) x = g k x := by
+    intro l
+    induction l with
+    | nil => intro x _ h; simp at h
+    | cons a t ih =>
+      intro x hnd h
+      by_cases hkt : k ∈ t
+      · have hak : a ≠ k := fun e => (List.nodup_cons.1 hnd).1 (e ▸ hkt)
+        have hne : idx a ≠ p := fun h' => hak (hinj (h'.trans hk.symm))
+        simp only [List.foldl_cons, hne, ite_false]
+        exact ih x (List.nodup_cons.1 hnd).2 hkt
+      · have hka : a = k := by
+          rcases List.mem_cons.1 h with h | h
+          · exact h.symm
+          · exact absurd h hkt
+        subst hka
+        simp only [List.foldl_cons, hk, ite_true]
+        exact none t _ hkt
+  rw [Fin.foldl_eq_finRange_foldl]
+  exact key _ x (List.nodup_finRange n) (List.mem_finRange k)
+
+end Writes
 
 end NumLean

@@ -39,10 +39,14 @@ open NumLean NumLean.IndexInteger NumLean.CodegenCheck NumLean.DispatchCheck
     fun acc x => acc + x
 
 @[noinline] def below32 (s : @& Buffer UInt32) (m : UInt32) : Bool :=
-  allRange (ι := UInt32) s 0 (usize (ι := UInt32) s) (toNat_usize_le (ι := UInt32) s) (· < m)
+  allRcoNative ((0 : USize)...usize (ι := UInt32) s) fun k hk =>
+    uget (ι := UInt32) s k (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp (Std.Rco.mem_iff.mp hk).2)
+      (toNat_usize_le (ι := UInt32) s)) < m
 
 @[noinline] def below64 (s : @& Buffer UInt64) (m : UInt64) : Bool :=
-  allRange (ι := UInt64) s 0 (usize (ι := UInt64) s) (toNat_usize_le (ι := UInt64) s) (· < m)
+  allRcoNative ((0 : USize)...usize (ι := UInt64) s) fun k hk =>
+    uget (ι := UInt64) s k (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp (Std.Rco.mem_iff.mp hk).2)
+      (toNat_usize_le (ι := UInt64) s)) < m
 
 @[noinline] def increasing32 (s : @& Buffer UInt32) : Bool :=
   allAdjacent (ι := UInt32) s 0 (usize (ι := UInt32) s) (toNat_usize_le (ι := UInt32) s) (· < ·)

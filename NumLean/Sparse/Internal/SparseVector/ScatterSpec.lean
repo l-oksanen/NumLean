@@ -6,23 +6,15 @@ public import NumLean.Sparse.Internal.SparseVector.Kernels
 public import NumLean.Sparse.Internal.Compressed.SegmentLoop
 
 /-!
-# The scatter lemma: a loop that changes one slot per entry is a conditional fold
+# The scatter kernels: the component laws of the block operations and the scatter loop
 
 A scatter kernel walks the entries `k < n` of an index table with a `USize` counter and changes the slot
-`idx k` of its state at each entry (a block copy, an addition). Its specification is stated once, here,
-for every such loop: the loop is given only by its unfolding equation, a state type `σ`, a step and an
-observation `obs p : σ → α` of the slot `p`. If the step at `k` changes the observation of the slot `p`
-by `g k` when `idx k = p` and leaves it alone otherwise, then the observation of the result is the fold
-of the conditional updates `g k` over the entries `k < n` in order, started at the observation of the
-start state. It is the two shared lemmas of `Internal/Compressed/SegmentLoop.lean` in a row: the loop is
-the `Fin.foldl` of its steps (`CompressedPattern.Internal.rangeLoop_eq_foldl`), and the observation of a
-slot after such a fold is the fold of the conditional updates
-(`CompressedPattern.Internal.obs_foldl_eq_foldl`).
-
-The component-level scatter of blocks (`SparseVector.toDense`), the scatter-add of `SparseVector.axpy`
-and the scatter-add of `CooTensor.toDense` are instances. The two corollaries are the writes, `g k _ = w k`:
-the slot of a position that the table hits once is the written value, and the slot of a position that it
-never hits is untouched.
+`idx k` of its state at each entry (a block copy, an addition). The scatter lemma, which says that such a
+loop is a conditional fold of the updates, is `scatter_obs_eq_foldl` of `NumLean/Loop/Internal/RcoNative.lean`
+(with the folds of the writes `foldl_write_of_eq`, `foldl_update_of_eq` and their `forall_ne` forms): it is
+the specification of every scatter kernel, so it lives with the loops. The component-level scatter of
+blocks (`SparseVector.toDense`), the scatter-add of `SparseVector.axpy` and the scatter-add of
+`CooTensor.toDense` are its instances.
 
 The instances, on the store, the flat data and `Nat` positions:
 
@@ -43,144 +35,6 @@ The instances, on the store, the flat data and `Nat` positions:
 namespace NumLean
 
 namespace SparseVector.Internal
-
-section Scatter
-
-variable {σ : Type _} {α : Type _} {P : Type _} [DecidableEq P] {n : Nat}
-
-/-- **The scatter lemma.** A loop over the entries `k < n` of an index table, which changes the slot
-`idx k` at the entry `k` (`hstep`), has as observation of the slot `p` the fold of the conditional
-updates `g k` over the entries in order, started at the observation of the start state. -/
-theorem scatter_obs_eq_foldl
-    (hn : n < USize.size) (loop : USize → σ → σ) (step : (k : USize) → k.toNat < n → σ → σ)
-    (obs : P → σ → α) (idx : Fin n → P) (g : Fin n → α → α)
-    (hloop : ∀ (k : USize) (s : σ),
-      loop k s = if hk : k.toNat < n then loop (k + 1) (step k hk s) else s)
-    (hstep : ∀ (k : USize) (hk : k.toNat < n) (s : σ) (p : P),
-      obs p (step k hk s) = if idx ⟨k.toNat, hk⟩ = p then g ⟨k.toNat, hk⟩ (obs p s) else obs p s)
-    (s : σ) (p : P) :
-    obs p (loop 0 s) =
-      Fin.foldl n (fun acc k => if idx k = p then g k acc else acc) (obs p s) := by
-  have hN : n.toUSize.toNat = n := USize.toNat_toUSize_of_lt n hn
-  have hlt : ∀ k : USize, k < n.toUSize → k.toNat < n := fun k hk =>
-    hN ▸ USize.lt_iff_toNat_lt.mp hk
-  have hloop' : ∀ (k : USize) (s : σ),
-      loop k s = if hk : k < n.toUSize then loop (k + 1) (step k (hlt k hk) s) else s := by
-    intro k s
-    rw [hloop k s]
-    have hiff : k < n.toUSize ↔ k.toNat < n := by rw [USize.lt_iff_toNat_lt, hN]
-    by_cases hk : k.toNat < n
-    · simp only [hk, hiff.mpr hk, ↓reduceDIte]
-    · simp only [hk, mt hiff.mp hk, ↓reduceDIte]
-  rw [CompressedPattern.Internal.rangeLoop_eq_foldl n.toUSize loop (fun k hk s => step k (hlt k hk) s)
-    hloop' 0 (by rw [hN, USize.toNat_zero, Nat.sub_zero]) s]
-  refine CompressedPattern.Internal.obs_foldl_eq_foldl _ (obs p) idx g p (fun t s => ?_) s
-  have ek : (⟨((0 : USize).toNat + t.1).toUSize.toNat, hlt _
-      (CompressedPattern.Internal.toUSize_add_lt 0 n.toUSize
-        (by rw [hN, USize.toNat_zero, Nat.sub_zero]) t.2)⟩ : Fin n) = t :=
-    Fin.ext (by
-      simp only [USize.toNat_zero, Nat.zero_add]
-      exact USize.toNat_toUSize_of_lt _ (by omega))
-  rw [hstep, ek]
-
-end Scatter
-
-section Writes
-
-variable {α : Type _} {P : Type _} [DecidableEq P] {n : Nat}
-
-private theorem foldl_write_list_of_forall_ne (idx : Fin n → P) (w : Fin n → α) (p : P)
-    (l : List (Fin n)) (x : α) (hne : ∀ k ∈ l, idx k ≠ p) :
-    l.foldl (fun acc j => if idx j = p then w j else acc) x = x := by
-  induction l generalizing x with
-  | nil => rfl
-  | cons a t ih =>
-    simp only [List.foldl_cons, hne a List.mem_cons_self, ite_false]
-    exact ih x fun k hk => hne k (List.mem_cons_of_mem a hk)
-
-/-- A write at the position `p`: when the table hits `p` at the entry `k` and nowhere else, the fold of
-the writes `g k _ = w k` is `w k`. -/
-theorem foldl_write_of_eq (idx : Fin n → P) (w : Fin n → α) (p : P) (x : α) (k : Fin n)
-    (hinj : Function.Injective idx) (hk : idx k = p) :
-    Fin.foldl n (fun acc j => if idx j = p then w j else acc) x = w k := by
-  have key : ∀ (l : List (Fin n)) (x : α), k ∈ l →
-      l.foldl (fun acc j => if idx j = p then w j else acc) x = w k := by
-    intro l
-    induction l with
-    | nil => intro x h; simp at h
-    | cons a t ih =>
-      intro x h
-      by_cases hkt : k ∈ t
-      · simpa only [List.foldl_cons] using ih _ hkt
-      · have hka : a = k := by
-          rcases List.mem_cons.1 h with h | h
-          · exact h.symm
-          · exact absurd h hkt
-        subst hka
-        simp only [List.foldl_cons, hk, ite_true]
-        exact foldl_write_list_of_forall_ne idx w p t _ fun j hj hjp =>
-          hkt (hinj (hjp.trans hk.symm) ▸ hj)
-  rw [Fin.foldl_eq_finRange_foldl]
-  exact key _ x (List.mem_finRange k)
-
-/-- A position that the table never hits keeps its start value. -/
-theorem foldl_write_of_forall_ne (idx : Fin n → P) (w : Fin n → α) (p : P) (x : α)
-    (hne : ∀ k : Fin n, idx k ≠ p) :
-    Fin.foldl n (fun acc j => if idx j = p then w j else acc) x = x := by
-  rw [Fin.foldl_eq_finRange_foldl]
-  exact foldl_write_list_of_forall_ne idx w p _ x fun k _ => hne k
-
-/-- A position that the table never hits keeps its start value, for any update `g`. -/
-theorem foldl_update_of_forall_ne (idx : Fin n → P) (g : Fin n → α → α) (p : P) (x : α)
-    (hne : ∀ k : Fin n, idx k ≠ p) :
-    Fin.foldl n (fun acc j => if idx j = p then g j acc else acc) x = x := by
-  have key : ∀ (l : List (Fin n)) (x : α),
-      l.foldl (fun acc j => if idx j = p then g j acc else acc) x = x := by
-    intro l
-    induction l with
-    | nil => intro x; rfl
-    | cons a t ih => intro x; simp only [List.foldl_cons, hne a, ite_false]; exact ih x
-  rw [Fin.foldl_eq_finRange_foldl]
-  exact key _ x
-
-/-- An update at the position `p`: when the table hits `p` at the entry `k` and nowhere else, the fold of the
-conditional updates `g` is `g k` applied to the start value. -/
-theorem foldl_update_of_eq (idx : Fin n → P) (g : Fin n → α → α) (p : P) (x : α) (k : Fin n)
-    (hinj : Function.Injective idx) (hk : idx k = p) :
-    Fin.foldl n (fun acc j => if idx j = p then g j acc else acc) x = g k x := by
-  have none : ∀ (l : List (Fin n)) (x : α), k ∉ l →
-      l.foldl (fun acc j => if idx j = p then g j acc else acc) x = x := by
-    intro l
-    induction l with
-    | nil => intro x _; rfl
-    | cons a t ih =>
-      intro x h
-      have hne : idx a ≠ p := fun h' => h (List.mem_cons.2 (Or.inl (hinj (h'.trans hk.symm)).symm))
-      simp only [List.foldl_cons, hne, ite_false]
-      exact ih x fun h' => h (List.mem_cons_of_mem a h')
-  have key : ∀ (l : List (Fin n)) (x : α), l.Nodup → k ∈ l →
-      l.foldl (fun acc j => if idx j = p then g j acc else acc) x = g k x := by
-    intro l
-    induction l with
-    | nil => intro x _ h; simp at h
-    | cons a t ih =>
-      intro x hnd h
-      by_cases hkt : k ∈ t
-      · have hak : a ≠ k := fun e => (List.nodup_cons.1 hnd).1 (e ▸ hkt)
-        have hne : idx a ≠ p := fun h' => hak (hinj (h'.trans hk.symm))
-        simp only [List.foldl_cons, hne, ite_false]
-        exact ih x (List.nodup_cons.1 hnd).2 hkt
-      · have hka : a = k := by
-          rcases List.mem_cons.1 h with h | h
-          · exact h.symm
-          · exact absurd h hkt
-        subst hka
-        simp only [List.foldl_cons, hk, ite_true]
-        exact none t _ hkt
-  rw [Fin.foldl_eq_finRange_foldl]
-  exact key _ x (List.nodup_finRange n) (List.mem_finRange k)
-
-end Writes
 
 section Blocks
 
@@ -223,7 +77,7 @@ theorem get_blockLoop (f : K → K → K) (vals : Ks) (src dst w : USize) (m : N
   let obs : σ → K := fun s => ArrayType.get s.1 i (by rw [s.2]; exact hi)
   have hn : w.toNat - (0 : USize).toNat = w.toNat := by simp
   have hstep : ∀ (t : Fin w.toNat) (s : σ),
-      obs (step ((0 : USize).toNat + t.1).toUSize (CompressedPattern.Internal.toUSize_add_lt 0 w hn t.2) s) =
+      obs (step ((0 : USize).toNat + t.1).toUSize (toUSize_add_lt 0 w hn t.2) s) =
         if dst.toNat + t.1 = i then
           f (ArrayType.get vals (src.toNat + t.1) (by have := t.2; omega)) (obs s)
         else obs s := by
@@ -245,8 +99,8 @@ theorem get_blockLoop (f : K → K → K) (vals : Ks) (src dst w : USize) (m : N
       · exact ArrayType.get_congr _ (by omega) _ _
     · rw [ite_eq_right (by omega), ite_eq_right hc]
   change obs (loop 0 ⟨out, hout⟩) = _
-  rw [CompressedPattern.Internal.rangeLoop_eq_foldl w loop step hloop 0 hn ⟨out, hout⟩,
-    CompressedPattern.Internal.obs_foldl_eq_foldl _ obs (fun t : Fin w.toNat => dst.toNat + t.1)
+  rw [rangeLoop_eq_foldl w loop step hloop 0 hn ⟨out, hout⟩,
+    obs_foldl_eq_foldl _ obs (fun t : Fin w.toNat => dst.toNat + t.1)
       (fun t acc => f (ArrayType.get vals (src.toNat + t.1) (by have := t.2; omega)) acc) i hstep]
   split
   · rename_i h

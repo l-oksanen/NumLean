@@ -6,7 +6,7 @@ public import NumLean.Sparse
 
 /-! Compile-time tests: every segment loop of the compressed kernels has the unfolding equation of
 `CompressedPattern.Internal.segmentLoop_eq_foldl`, and every loop over the stored positions of one
-segment the one of `CompressedPattern.Internal.rangeLoop_eq_foldl`. Each `example` is the hypothesis
+segment the one of `rangeLoop_eq_foldl`. Each `example` is the hypothesis
 `hloop` of the lemma at one loop, with the step or the body of that loop written out, and is proved by
 unfolding the loop once. -/
 

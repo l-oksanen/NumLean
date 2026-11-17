@@ -186,7 +186,10 @@ theorem entry_map (bound : Nat) (f : Nat → Nat) (x : Quot (Storage.Equiv (n :=
 (`ofNat m` keeps its value); a bound beyond the entry type is above every entry. -/
 @[specialize] def boundedKernel {ι : Type} [IndexInteger ι] (s : Store ι) (m : Nat) : Bool :=
   let mι : ι := ofNat m
-  if toNat mι = m then allRange s 0 (usize s) (toNat_usize_le s) fun e => decide (e < mι)
+  if toNat mι = m then
+    allRcoNative ((0 : USize)...usize s) fun k hk =>
+      decide (uget s k (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp (Std.Rco.mem_iff.mp hk).2)
+        (toNat_usize_le s)) < mι)
   else true
 
 /-- The meaning of `isBounded`: every entry is below `m`, as a loop. The cold formula of the size rule. -/
@@ -205,17 +208,27 @@ theorem boundedKernel_eq {ι : Type} [IndexInteger ι] (x : Quot (Storage.Equiv 
   rw [Nat.all_eq_true_iff_forall_fin (fun i : Fin (size s) => entry x i < m)]
   by_cases hm : toNat (ofNat m : ι) = m
   · simp only [hm, ↓reduceIte]
-    rw [allRange_eq_true_iff]
+    rw [allRcoNative_eq_true]
     constructor
     · intro hall i
-      have := hall i.1 (by rw [toNat_usize s hs]; exact i.2) (Nat.zero_le _)
+      have hi : i.1.toUSize ∈ ((0 : USize)...usize s) := by
+        rw [Std.Rco.mem_iff]
+        refine ⟨USize.zero_le, USize.lt_iff_toNat_lt.mpr ?_⟩
+        rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans i.2 hs), toNat_usize s hs]
+        exact i.2
+      have := hall _ hi
       rw [decide_eq_true_eq, lt_iff_toNat_lt, hm] at this
       rw [he i]
       exact this
-    · intro hall k hk _
+    · intro hall a ha
+      have ha' := USize.lt_iff_toNat_lt.mp (Std.Rco.mem_iff.mp ha).2
+      rw [toNat_usize s hs] at ha'
       rw [decide_eq_true_eq, lt_iff_toNat_lt, hm]
-      have := hall ⟨k, by rw [toNat_usize s hs] at hk; exact hk⟩
+      have := hall ⟨a.toNat, ha'⟩
       rw [he] at this
+      have hjj : a.toNat.toUSize = a :=
+        USize.toNat_inj.mp (USize.toNat_toUSize_of_lt _ a.toNat_lt_size)
+      rw [uget_congr s hjj _ _] at this
       exact this
   · simp only [hm, ↓reduceIte, true_iff]
     intro i

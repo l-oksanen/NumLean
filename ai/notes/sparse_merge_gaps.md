@@ -53,6 +53,8 @@ and on top of it, in `Storage/BufferOps.lean`,
 At the merge: `allRcoNative` extends `Loop/Internal/RcoNative.lean`; `Buffer.allRange` and
 `Buffer.allAdjacent` extend `Storage/BufferOps.lean`.
 
+Status (Phase 2): done — `allRcoNative` and `allRcoNative_eq_true` (with the loop `allRcoNativeLoop` and `allRcoNativeLoop_eq_all`) in `NumLean/Loop/Internal/RcoNative.lean`, next to `foldRcoNativeLoop`: the upper bound is a parameter of the loop, so a range costs no allocation, and the loop stops at the first `false`. `IndexInteger.allRange`, `allRange.loop`, `allRange.loop_eq_true_iff` and `allRange_eq_true_iff` are deleted; `IndexArray.Internal.boundedKernel` and the probes of `Tests/Sparse/IndexArrayIR.lean` take `allRcoNative (0...usize s) fun k hk => …`. `Buffer.allRange` and `Buffer.allAdjacent` are not added: these loops run over `IndexInteger.Store`, which is also `Array Nat`, so a `Buffer`-only form would have no caller. `IndexInteger.allAdjacent` stays: it carries the previous entry and reads each entry once, so it is not an `allRcoNative`.
+
 ### The enumeration of a `USize` range
 
 `rcoNativeEntriesFrom_nat_map_val` (`Loop/Internal/RcoNative.lean`) gives the positions of the
@@ -92,6 +94,8 @@ theorem obs_foldl_eq_foldl (step : Fin n → σ → σ) (obs : σ → α) (idx :
 
 At the merge the two move there; the segment loop of the compressed layouts (`segmentLoop_eq_foldl`, with
 the pointer facts) stays with the sparse formats.
+
+Status (Phase 2): done — `rcoNativeEntriesFrom_usize_map_toNat` (as `NumLean.rcoNativeEntriesFrom_usize_map_toNat`), `NumLean.rangeLoop_eq_foldl` (with `toUSize_add_lt` and its private helpers) and `NumLean.obs_foldl_eq_foldl` in `NumLean/Loop/Internal/RcoNative.lean`, statements unchanged, the old namespaces `IndexInteger`, `CompressedPattern.Internal` dropped; the local copies are deleted. `segmentLoop_eq_foldl` and the pointer facts stay in `Internal/Compressed/SegmentLoop.lean`.
 
 ### A bound on the size of an `Array` or `Buffer` in the logic
 
@@ -338,6 +342,8 @@ observation, with the two corollaries for writes, `foldl_write_of_eq` (injective
 value `w k`) and `foldl_write_of_forall_ne` (a position that is never hit keeps its value). NumLean has no
 such lemma (searched `Loop/`, `Storage/BufferBuild.lean`). It belongs in `Interface/ArrayTypeLemmas.lean`
 next to `ArrayType.scatterBlocks`, as the proof of `toArray_scatterBlocks`.
+
+Status (Phase 2): done — `NumLean.scatter_obs_eq_foldl`, `NumLean.foldl_write_of_eq`, `NumLean.foldl_write_of_forall_ne`, `NumLean.foldl_update_of_eq` and `NumLean.foldl_update_of_forall_ne` in `NumLean/Loop/Internal/RcoNative.lean` (statements unchanged, namespace `SparseVector.Internal` dropped), not in `Interface/ArrayTypeLemmas.lean` as the entry says: the lemma is the specification of every scatter kernel (the block scatter, the scatter-add of `SparseVector.axpy` and `CooTensor.toDense`, the product kernels), none of which mentions an `ArrayType`, so it lives with the loops that it is about. The operation `ArrayType.scatterBlocks` and its law `toArray_scatterBlocks` are a later entry of this phase.
 
 ### A gather through an index table of any width
 

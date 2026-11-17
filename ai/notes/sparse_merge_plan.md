@@ -426,6 +426,25 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
 - `NumLean.Internal.matVecMul_zero_left`, `NumLean.Internal.transpose_matVecMul_zero_left` →
   `SmallTensor.matVecMul_zero_left`, `SmallTensor.transpose_matVecMul_zero_left`, `NumLean/SmallTensor/LinAlgLemmas.lean`
   (not `Equiv.lean`: the proofs use `SmallTensor.matrixEquiv_mulVec`, in `LinAlgLemmas.lean`, which imports `Equiv.lean`).
+- `NumLean.IndexInteger.rcoNativeEntriesFrom_usize_map_toNat` → `NumLean.rcoNativeEntriesFrom_usize_map_toNat`,
+  `NumLean/Loop/Internal/RcoNative.lean`.
+- `NumLean.CompressedPattern.Internal.rangeLoop_eq_foldl` (with `toUSize_add_lt` and the private helpers) and
+  `NumLean.CompressedPattern.Internal.obs_foldl_eq_foldl` → `NumLean.rangeLoop_eq_foldl`, `NumLean.toUSize_add_lt`,
+  `NumLean.obs_foldl_eq_foldl`, `NumLean/Loop/Internal/RcoNative.lean` (statements unchanged).
+- `NumLean.SparseVector.Internal.scatter_obs_eq_foldl`, `foldl_write_of_eq`, `foldl_write_of_forall_ne`,
+  `foldl_update_of_eq`, `foldl_update_of_forall_ne` → same names in `NumLean`, `NumLean/Loop/Internal/RcoNative.lean`.
+  The entry of `sparse_merge_gaps.md` proposes `Interface/ArrayTypeLemmas.lean`; they go to `Loop/` because the
+  specification of every scatter kernel uses them and none of them mentions an `ArrayType`.
+- New: `NumLean.allRcoNative`, `allRcoNativeLoop`, `allRcoNativeLoop_eq_all`, `allRcoNative_eq_true`
+  (`NumLean/Loop/Internal/RcoNative.lean`).
+- `NumLean.IndexInteger.allRange`, `allRange.loop`, `allRange.loop_eq_true_iff`, `allRange_eq_true_iff`: deleted, uses →
+  `allRcoNative (start...stop) fun k hk => p (uget s k _)` (`IndexArray.Internal.boundedKernel` and its proof,
+  `below32` and `below64` of `Tests/Sparse/IndexArrayIR.lean`, `belowKernel` of `Tests/Sparse/IndexIntegerRun.lean`).
+  `IndexInteger.allAdjacent` stays (it carries the previous entry and reads each entry once). `Buffer.allRange` and
+  `Buffer.allAdjacent` are not added: these loops run over `IndexInteger.Store`, which is also `Array Nat`, so a
+  `Buffer`-only form would have no caller.
+- IR test change: `Tests/Sparse/IndexArrayIR.lean`, the bodies of the probes `below32` and `below64` call `allRcoNative`
+  instead of `allRange`; every assertion is unchanged.
 
 ## Phase 3: Documentation and close
 

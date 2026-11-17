@@ -18,7 +18,7 @@ The proof uses the shared lemmas of `Internal/Compressed/SegmentLoop.lean`:
 * `segmentProductLoop` from the start `pointers[0]` is the `Fin.foldl` over the segments of its body,
   at the start `p.start o` and the end `p.stop o` of each segment (`segmentLoop_eq_foldl`);
 * the body writes `out[o]` and nothing else, so the entry `o` of the result is the value written at `o`
-  (`obs_foldl_eq_foldl`, then `SparseVector.Internal.foldl_write_of_eq`);
+  (`obs_foldl_eq_foldl`, then `foldl_write_of_eq`);
 * `segmentDotLoop` from `p.start o` to `p.stop o` is the `Fin.foldl` of its steps over the
   `segmentLength o` stored positions (`rangeLoop_eq_foldl`), which are those of `foldSegment`: the value
   read at `start o + t` is `L.values[segmentPosition o t]`, and the index read there is
@@ -159,7 +159,7 @@ theorem getElem_segmentProductKernel (L : CompressedLayout R nOuter nInner) (sp 
     rw [(loop 0 (toUSize (uget sp 0 h0)) s0).2, hno]; exact o.2)]
   change obs (loop 0 (toUSize (uget sp 0 h0)) s0) = _
   rw [hloop, obs_foldl_eq_foldl _ obs id (fun k _ => w k) o hstep s0,
-    SparseVector.Internal.foldl_write_of_eq id w o (obs s0) o Function.injective_id rfl]
+    foldl_write_of_eq id w o (obs s0) o Function.injective_id rfl]
   exact segmentDotLoop_eq_foldSegment L sx hx hlx hfit.2.1 hfit.2.2 x o _ _ hb'
 
 end CompressedLayout.Internal

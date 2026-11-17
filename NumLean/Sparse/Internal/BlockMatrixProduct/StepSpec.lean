@@ -107,10 +107,10 @@ theorem get_blockWrites {m : Nat} (ks : Ks) (base : USize) (r : SmallTensor R h(
     · rw [ite_eq_right (by omega), ite_eq_right hc]
   · split
     · rename_i hb
-      exact SparseVector.Internal.foldl_update_of_eq _ _ q _ ⟨q - base.toNat, by omega⟩
+      exact foldl_update_of_eq _ _ q _ ⟨q - base.toNat, by omega⟩
         (fun a b e => Fin.ext (Nat.add_left_cancel e)) (by simp only; omega)
     · rename_i hb
-      exact SparseVector.Internal.foldl_update_of_forall_ne _ _ q _
+      exact foldl_update_of_forall_ne _ _ q _
         (fun a ha => hb ⟨by omega, by have := a.2; omega⟩)
 
 end Reads

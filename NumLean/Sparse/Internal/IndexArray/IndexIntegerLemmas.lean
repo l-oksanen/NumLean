@@ -5,14 +5,13 @@ public import NumLean.Sparse.Internal.IndexArray.IndexInteger
 /-!
 # The loops of `IndexInteger`, in `Nat` positions
 
-What `foldRange`, `allRange`, `allAdjacent` and `map` of `IndexInteger.lean` compute, from the laws of
+What `foldRange`, `allAdjacent` and `map` of `IndexInteger.lean` compute, from the laws of
 the class (`toNat_toUSize`, `uget_ofUFn`): the position of an entry is the `Nat` `k`, its reading is
 `uget s k.toUSize`, and a loop over `start...stop` visits `start.toNat, …, stop.toNat - 1` in order.
 The kernel proofs of `Internal/IndexArray/` use only these statements.
 
-* `rcoNativeEntriesFrom_usize_map_toNat`: the enumeration of a `USize` range, as that of `Nat`;
 * `foldRange_eq_foldl`, `foldRange_full_eq_foldl`: the fold, over a range and over a whole store;
-* `allRange_eq_true_iff`, `allAdjacent_eq_true_iff`: the early-exit tests, as the `∀` they decide;
+* `allAdjacent_eq_true_iff`: the early-exit test, as the `∀` it decides;
 * `uget_map`: reading the mapped store;
 * `toNat_usize`: the size of a store as a `USize`;
 * `toNat_toUSize_lt_size`, `toNat_toUSize_lt_size_of_lt`: the position `k.toUSize` of a position below a
@@ -23,36 +22,6 @@ The kernel proofs of `Internal/IndexArray/` use only these statements.
 @[expose] public section
 
 namespace NumLean
-
-/-- The enumeration of a `USize` range from `i` has the positions `i.toNat, …, xs.upper.toNat - 1`.
-The analogue of `rcoNativeEntriesFrom_nat_map_val`. -/
-theorem rcoNativeEntriesFrom_usize_map_toNat (xs : Std.Rco USize) (i : USize)
-    (hlo : xs.lower ≤ i) :
-    (rcoNativeEntriesFrom xs i hlo).map (fun a => a.1.toNat) =
-      List.range' i.toNat (xs.upper.toNat - i.toNat) := by
-  unfold rcoNativeEntriesFrom
-  split
-  · rename_i hhi
-    have h1 := USize.toNat_add_one_of_lt hhi
-    have h2 := USize.lt_iff_toNat_lt.mp hhi
-    change i.toNat ::
-        (rcoNativeEntriesFrom xs (i + 1) (RcoNativeStep.lower_le_next hlo hhi)).map
-          (fun a => a.1.toNat) = _
-    rw [rcoNativeEntriesFrom_usize_map_toNat xs (i + 1) (RcoNativeStep.lower_le_next hlo hhi), h1]
-    have hsub : xs.upper.toNat - i.toNat = (xs.upper.toNat - (i.toNat + 1)) + 1 := by omega
-    rw [hsub]
-    simp [List.range'_succ]
-  · rename_i hhi
-    have hsub : xs.upper.toNat - i.toNat = 0 := by
-      have : ¬ i.toNat < xs.upper.toNat := fun hh => hhi (USize.lt_iff_toNat_lt.mpr hh)
-      omega
-    simp [hsub]
-termination_by xs.upper.toNat - i.toNat
-decreasing_by
-  have h1 := USize.toNat_add_one_of_lt (by assumption : i < xs.upper)
-  have := USize.lt_iff_toNat_lt.mp (by assumption : i < xs.upper)
-  rw [h1]
-  omega
 
 namespace IndexInteger
 
@@ -147,64 +116,6 @@ theorem foldRange_full_eq_foldl {β : Type _} (s : Store ι) (hs : size s < USiz
       rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hs), hak]
     subst this
     rfl
-
-/-- `allRange.loop` from the position `k` on: `p` holds at every position `j` with `k ≤ j < stop`. -/
-theorem allRange.loop_eq_true_iff (s : Store ι) (stop : USize) (h : stop.toNat ≤ size s)
-    (p : ι → Bool) (k : USize) :
-    allRange.loop s stop h p k = true ↔
-      ∀ (j : USize) (hj : j.toNat < size s), k.toNat ≤ j.toNat → j.toNat < stop.toNat →
-        p (uget s j hj) = true := by
-  rw [allRange.loop]
-  by_cases hk : k < stop
-  · have hk' := USize.lt_iff_toNat_lt.mp hk
-    have hadd := USize.toNat_add_one_of_lt hk
-    simp only [hk, ↓reduceDIte]
-    by_cases hp : p (uget s k (Nat.lt_of_lt_of_le hk' h)) = true
-    · simp only [hp, ↓reduceIte]
-      rw [allRange.loop_eq_true_iff]
-      constructor
-      · intro hall j hj hkj hjs
-        by_cases hjk : j.toNat = k.toNat
-        · have : j = k := USize.toNat_inj.mp hjk
-          subst this
-          exact hp
-        · exact hall j hj (by rw [hadd]; omega) hjs
-      · intro hall j hj hkj hjs
-        exact hall j hj (by rw [hadd] at hkj; omega) hjs
-    · simp only [hp, Bool.false_eq_true, ↓reduceIte, false_iff]
-      intro hall
-      exact hp (hall k (Nat.lt_of_lt_of_le hk' h) (Nat.le_refl _) hk')
-  · have hk' : ¬ k.toNat < stop.toNat := fun hh => hk (USize.lt_iff_toNat_lt.mpr hh)
-    simp only [hk, ↓reduceDIte, true_iff]
-    intro j hj hkj hjs
-    omega
-termination_by stop.toNat - k.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt hk
-  have := USize.lt_iff_toNat_lt.mp hk
-  omega
-
-/-- `p` holds at every position `start.toNat ≤ j < stop.toNat` of `s`: what `allRange` decides. -/
-theorem allRange_eq_true_iff (s : Store ι) (start stop : USize) (h : stop.toNat ≤ size s)
-    (p : ι → Bool) :
-    allRange s start stop h p = true ↔
-      ∀ (k : Nat) (hk : k < stop.toNat), start.toNat ≤ k →
-        p (uget s k.toUSize (toNat_toUSize_lt_size s stop.toNat k h stop.toNat_lt_size hk)) =
-          true := by
-  unfold allRange
-  rw [allRange.loop_eq_true_iff]
-  constructor
-  · intro hall k hk hsk
-    refine hall _ _ ?_ ?_
-    · rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans hk stop.toNat_lt_size)]
-      exact hsk
-    · rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans hk stop.toNat_lt_size)]
-      exact hk
-  · intro hall j hj hsj hjs
-    have hjj : j.toNat.toUSize = j :=
-      USize.toNat_inj.mp (USize.toNat_toUSize_of_lt _ j.toNat_lt_size)
-    have := hall j.toNat hjs hsj
-    rwa [uget_congr s hjj _ hj] at this
 
 /-- `allAdjacent.loop` from the position `k` on, `prev` being the entry before `k`: `p prev s[k]` holds
 if `k < stop`, and `p` holds for every pair of positions `j`, `j'` with `j' = j + 1`, `k ≤ j` and

@@ -24,7 +24,7 @@ The output is observed block by block, as the tensor of small vectors on its sto
   changes the block `k` by its `foldSegment`, and no other block (`obs_foldl_eq_foldl`);
 * `getElem_blockProductKernel`: the loop over the segments (`segmentLoop_eq_foldl`) from the zero output
   (`SmallTensor.getElem_zero`) changes the block `o` in the segment `o` only (`obs_foldl_eq_foldl`, then
-  `SparseVector.Internal.foldl_update_of_eq`).
+  `foldl_update_of_eq`).
 -/
 
 @[expose] public section
@@ -185,7 +185,7 @@ theorem getElem_blockSegmentLoop (L : CompressedLayout (SmallTensor R h(m, n)) n
     rw [ite_eq_left rfl]
     simp only [↓reduceIte]
     rfl
-  · rw [ite_eq_right hkq, SparseVector.Internal.foldl_update_of_forall_ne _ _ _ _ (fun _ => hkq)]
+  · rw [ite_eq_right hkq, foldl_update_of_forall_ne _ _ _ _ (fun _ => hkq)]
 
 omit [HasDefaultFlatRepr R Ks] [Add R] [Mul R] in
 /-- A result of `blockProductKernel` has passed the size test. -/
@@ -256,7 +256,7 @@ theorem getElem_blockProductKernel (L : CompressedLayout (SmallTensor R h(m, n))
     rw [SmallTensor.get_getElem_eq_array_get, ArrayType.get_replicate, SmallTensor.getElem_zero]
   change obs (loop 0 (toUSize (uget sp 0 h0)) s0) = _
   rw [hloop, obs_foldl_eq_foldl _ obs id g o hstep s0,
-    SparseVector.Internal.foldl_update_of_eq id g o (obs s0) o Function.injective_id rfl, h0o]
+    foldl_update_of_eq id g o (obs s0) o Function.injective_id rfl, h0o]
 
 end CompressedLayout.Internal
 

@@ -20,7 +20,7 @@ exact for every `R` with `Zero`, `Add` and `Mul` and no laws. The proof uses the
 * `rowMatrixLoop` from `pointers[0]` is the `Fin.foldl` over the segments of its body
   (`segmentLoop_eq_foldl`). The body of the segment `k` changes only the block `k * nL` of the output,
   so the entry `o * nL + l` is changed by the segment `o` alone (`obs_foldl_eq_foldl`, then
-  `SparseVector.Internal.foldl_update_of_eq`; `SparseVector.Internal.mem_block_iff` places the entry in
+  `foldl_update_of_eq`; `SparseVector.Internal.mem_block_iff` places the entry in
   its block);
 * in the segment, `rowAxpyLoop` is the `Fin.foldl` of its steps over the stored positions
   (`rangeLoop_eq_foldl`), and every step adds `v * B[j * nL + l]` to the entry by `get_addScaledBlock`,
@@ -163,7 +163,7 @@ theorem get_rowAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store κ)
       simp only [obs, step]
       rw [get_addScaledBlock (hi := hi), dite_eq_right h]
     rw [obs_foldl_eq_foldl _ obs (fun _ => false) (fun _ acc => acc) true hstep ⟨out, hout⟩,
-      SparseVector.Internal.foldl_update_of_forall_ne _ _ _ _ (fun _ => Bool.false_ne_true)]
+      foldl_update_of_forall_ne _ _ _ _ (fun _ => Bool.false_ne_true)]
 
 /-- The inner loop of the scatter kernel with a dense matrix over the segment `o` of `L`, from
 `p.start o` to `p.stop o`, on the store `sx` of the indices (linked by `hlx`), the block at `src` of `bs`
@@ -341,7 +341,7 @@ theorem getElem_rowMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nInner
     rw [(loop 0 (toUSize (uget sp 0 h0)) s0).2]; exact hc)]
   change obs (loop 0 (toUSize (uget sp 0 h0)) s0) = _
   rw [hloop, obs_foldl_eq_foldl _ obs id g o hstep s0,
-    SparseVector.Internal.foldl_update_of_eq id g o (obs s0) o Function.injective_id rfl]
+    foldl_update_of_eq id g o (obs s0) o Function.injective_id rfl]
   have h0c : obs s0 = 0 := ArrayType.get_replicate _ _ _ _
   rw [h0c]
 

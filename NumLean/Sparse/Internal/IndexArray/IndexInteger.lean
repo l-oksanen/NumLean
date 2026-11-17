@@ -28,7 +28,8 @@ is written once over `[IndexInteger ι]` and compiled for each width by speciali
 The loops over a position range `start ≤ k < stop` of a store run on a `USize` counter:
 
 * `foldRange`: a left fold, through NumLean's native `Fold` over `start...stop : Std.Rco USize`;
-* `allRange`: a test on each entry, stopping at the first failure;
+* `allRcoNative` (of `NumLean/Loop/Internal/RcoNative.lean`) over `start...stop`: a test on each entry, stopping
+  at the first failure; `IndexInteger` has no loop of its own for it;
 * `allAdjacent`: a test on each pair of neighbouring entries, stopping at the first failure;
 * `map`: a store of another `IndexInteger` from the entries, through the store builder.
 
@@ -327,27 +328,6 @@ positions `start ≤ k < stop`, through NumLean's native `Fold` over `start...st
     (init : β) (f : β → ι → β) : β :=
   Fold.fold (start...stop) init fun k hk acc =>
     f acc (uget s k (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp (Std.Rco.mem_iff.mp hk).2) h))
-
-/-- `allRange` from position `k` on. -/
-@[specialize] def allRange.loop (s : Store ι) (stop : USize) (h : stop.toNat ≤ size s)
-    (p : ι → Bool) (k : USize) : Bool :=
-  if hk : k < stop then
-    if p (uget s k (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) h)) then
-      loop s stop h p (k + 1)
-    else
-      false
-  else
-    true
-termination_by stop.toNat - k.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt hk
-  have := USize.lt_iff_toNat_lt.mp hk
-  omega
-
-/-- `p s[k]` holds at every position `start ≤ k < stop`; the loop stops at the first failure. -/
-@[inline] def allRange (s : Store ι) (start stop : USize) (h : stop.toNat ≤ size s)
-    (p : ι → Bool) : Bool :=
-  allRange.loop s stop h p start
 
 /-- `allAdjacent` from position `k` on, `prev` being the entry at `k - 1`. -/
 @[specialize] def allAdjacent.loop (s : Store ι) (stop : USize) (h : stop.toNat ≤ size s)
