@@ -2,6 +2,7 @@ module
 
 public import NumLean.Storage.Buffer
 public import NumLean.Storage.BufferLemmas
+public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Tensor.View
 
 /-!
@@ -166,4 +167,32 @@ theorem segment_layout_apply (xs : Ragged X nValues) (i : Fin xs.segmentCount)
 
 end Ragged
 end Tensor
+
+namespace IndexArray
+
+variable {n : Nat}
+
+/-- `OffsetsValid` of a wrapped 64-bit buffer is NumLean's `Tensor.OffsetsValid` of the buffer. -/
+theorem offsetsValid_ofBuffer64_iff (b : Buffer UInt64) (h : b.size = n) (nValues : Nat) :
+    (ofBuffer64 b h).OffsetsValid nValues ↔ Tensor.OffsetsValid nValues b := by
+  subst h
+  have e (i : Nat) (hi : i < b.size) : b.getNat! i = (ofBuffer64 b rfl)[i] := getNat!_eq_getElem b rfl ⟨i, hi⟩
+  constructor
+  · intro v
+    refine ⟨v.size_pos, ?_, fun i => ?_, fun i => ?_⟩
+    · rw [e 0 v.size_pos]; exact v.getElem_zero
+    · rw [e i (by omega), e (i + 1) (by omega)]
+      exact v.getElem_le_getElem_succ i (by omega)
+    · rw [e i i.2]; exact v.getElem_le i
+  · intro v
+    refine ⟨v.size_pos, ?_, fun i hi => ?_, fun i => ?_⟩
+    · have := v.getNat!_zero
+      rwa [e 0 v.size_pos] at this
+    · have := v.getNat!_le_getNat! ⟨i, by omega⟩
+      rwa [e i (by omega), e (i + 1) (by omega)] at this
+    · have := v.getNat!_le i
+      rwa [e i i.2] at this
+
+end IndexArray
+
 end NumLean

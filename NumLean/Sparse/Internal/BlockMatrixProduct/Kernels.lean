@@ -17,7 +17,7 @@ public import NumLean.Tactic
 public import NumLean.Tensor
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.Internal.Compressed.Fold
-public import NumLean.Sparse.Internal.IndexArray.Raw
+public import NumLean.Storage.Internal.IndexArray.Raw
 
 /-!
 # The row kernel of the block product: gather, block product and segmented sum in one pass

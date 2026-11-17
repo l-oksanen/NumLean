@@ -14,8 +14,8 @@ public import NumLean.SmallTensor
 public import NumLean.Storage
 public import NumLean.Tactic
 public import NumLean.Tensor
-public import NumLean.Sparse.IndexArray
-public import NumLean.Sparse.IndexArrayLemmas
+public import NumLean.Storage.IndexArray
+public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Sparse.Internal.Gather.GatherAt
 
 /-!

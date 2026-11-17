@@ -445,6 +445,20 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `Buffer`-only form would have no caller.
 - IR test change: `Tests/Sparse/IndexArrayIR.lean`, the bodies of the probes `below32` and `below64` call `allRcoNative`
   instead of `allRange`; every assertion is unchanged.
+- Module moves (old → new), declaration names unchanged: `NumLean.Sparse.IndexArray` → `NumLean.Storage.IndexArray`;
+  `NumLean.Sparse.IndexArrayLemmas` → `NumLean.Storage.IndexArrayLemmas`;
+  `NumLean.Sparse.Internal.IndexArray.IndexInteger` → `NumLean.Storage.IndexInteger`;
+  `NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas` → `NumLean.Storage.IndexIntegerLemmas`;
+  `NumLean.Sparse.Internal.IndexArray.{Dispatch, Kernels, Predicates, Raw, Search, Storage}` →
+  `NumLean.Storage.Internal.IndexArray.{Dispatch, Kernels, Predicates, Raw, Search, Storage}`.
+  `NumLean/Sparse/Internal/IndexArray/` and `NumLean/Sparse/IndexArray*.lean` are gone. `Storage/IndexInteger.lean`,
+  `Storage/Internal/IndexArray/Raw.lean` and `Storage/Internal/IndexArray/Storage.lean` imported all fourteen topic
+  umbrellas; they now import the specific modules they use (`Loop.Internal.RcoNative`, `Storage.Buffer*`,
+  `Mathlib.Data.UInt`, `Mathlib.Data.Nat.All`). `scripts/check_trusted_sparse.py` scans the moved files too, and its
+  `unsafeStorage` entries (`unsafe`, `unsafeCast`, 1 each) name `NumLean/Storage/Internal/IndexArray/Raw.lean`.
+- `NumLean.IndexArray.offsetsValid_ofBuffer64_iff` (`Internal/IndexArray/Raw.lean`) → same name, `NumLean/Tensor/Ragged.lean`
+  (next to `Tensor.OffsetsValid`, which it names), so that `Storage/` imports nothing of `Tensor/`; `Ragged.lean` imports
+  `NumLean.Storage.Internal.IndexArray.Raw`. Statement unchanged.
 
 ## Phase 3: Documentation and close
 

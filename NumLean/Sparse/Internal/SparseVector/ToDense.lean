@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.SparseVectorPattern
-public import NumLean.Sparse.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.SparseVector.Algebra
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
 
@@ -9,7 +9,7 @@ public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
 # `SparseVector.Internal.toDense`: the dispatch of the scatter kernel
 
 `toDense p values` is the dense vector with the entry `entry values (p.indices.findSorted 0 p.nnz (toFin i).1)`
-at the position `i` (`toDenseFormula`), and its code is the template of `Internal/IndexArray/Dispatch.lean`:
+at the position `i` (`toDenseFormula`), and its code is the template of `Storage/Internal/IndexArray/Dispatch.lean`:
 
 * one `withStorage` on the storage of `p.indices`, whose function is one call of `toDenseArray`, at the entry
   type of the storage;

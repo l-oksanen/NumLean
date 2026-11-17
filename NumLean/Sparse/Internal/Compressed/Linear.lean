@@ -18,7 +18,7 @@ public import NumLean.Sparse.SparseVector
 * the segment of every entry (`so = 1`, `si = 0`).
 
 `positions` is the code that runs, as every operation of the template of
-`Internal/IndexArray/Dispatch.lean`: one line, a call of `Internal.positions`
+`Storage/Internal/IndexArray/Dispatch.lean`: one line, a call of `Internal.positions`
 (`Internal/Compressed/Positions.lean`), which chooses the output storage from `bound` and dispatches on
 the storages of the pointers and of the indices to the expansion kernel. Its meaning is
 `getElem_positions` (and `bounded_positions`), after which it is irreducible.

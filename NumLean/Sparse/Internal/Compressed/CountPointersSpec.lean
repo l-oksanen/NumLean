@@ -1,10 +1,10 @@
 module
 
 public import Mathlib.Order.Interval.Finset.Fin
-public import NumLean.Sparse.IndexArrayLemmas
+public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Sparse.Internal.Compressed.Kernels
-public import NumLean.Sparse.Internal.IndexArray.Dispatch
-public import NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas
+public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
 # What the counting loop of `countPointers` computes

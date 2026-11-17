@@ -5,12 +5,12 @@ public import NumLean.Mathlib.Data.Nat.All
 /-!
 # `Sorted` and `OffsetsValid` on positions: the formulas of the checks
 
-The facts behind `IndexArray.Sorted` and `IndexArray.OffsetsValid` (`NumLean/Sparse/IndexArray.lean`),
+The facts behind `IndexArray.Sorted` and `IndexArray.OffsetsValid` (`NumLean/Storage/IndexArray.lean`),
 stated for a function `g` of the positions so that they do not mention `IndexArray`. Strictly increasing on
 the positions `start ≤ k < stop` is the same as `g k < g (k + 1)` for the neighbouring positions in the
 range (`pairwise_iff_adjacent`), and the `Nat.all` loop `adjacentIncreasing` over the neighbours decides it.
 `offsetsValidCheck` decides the pointer conditions. They are the meaning (the cold formula) of `isSorted`
-and `isOffsetsValid`, which the kernels in `Internal/IndexArray/Kernels.lean` are proved equal to.
+and `isOffsetsValid`, which the kernels in `Storage/Internal/IndexArray/Kernels.lean` are proved equal to.
 -/
 
 @[expose] public section

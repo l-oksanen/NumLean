@@ -179,14 +179,13 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `SmallTensor/Internal/`: tier 3, 10 files
     - `SmallTensor/Internal/Scalars/`: tier 3, 5 files
 - `Sparse/`: NumLean.Sparse: Sparse vectors, tensors and matrices on NumLean.
-  - `Sparse/Internal/`: not tiered, 91 files
+  - `Sparse/Internal/`: not tiered, 83 files
     - `Sparse/Internal/BlockMatrixProduct/`: not tiered, 10 files
     - `Sparse/Internal/Compressed/`: not tiered, 20 files
     - `Sparse/Internal/CooTensor/`: not tiered, 9 files
     - `Sparse/Internal/CscMatrix/`: not tiered, 2 files
     - `Sparse/Internal/CsrMatrix/`: not tiered, 2 files
     - `Sparse/Internal/Gather/`: not tiered, 3 files
-    - `Sparse/Internal/IndexArray/`: not tiered, 8 files
     - `Sparse/Internal/SparseMatrixDiagonal/`: not tiered, 3 files
     - `Sparse/Internal/SparseMatrixProduct/`: not tiered, 10 files
     - `Sparse/Internal/SparseMatrixSubmatrix/`: not tiered, 7 files
@@ -199,9 +198,12 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Storage/ByteRepr.lean`: `ByteRepr`: fixed-size byte encodings of values
   - `Storage/CopyInto.lean`: `CopyInto`: in-place copy
   - `Storage/HasFlatRepr.lean`: `HasFlatRepr`: flat scalar storage of a type
+  - `Storage/IndexArray.lean`: `IndexArray n`: an array of `n` natural numbers
+  - `Storage/IndexInteger.lean`: `IndexInteger`: the entry type of a storage, for kernels written once
   - `Storage/SetElem.lean`: `SetElem`: functional element update
   - `Storage/HasFlatRepr/`: `HasFlatRepr`: flat scalar storage of a type
-  - `Storage/Internal/`: tier 3, 12 files
+  - `Storage/Internal/`: tier 3, 18 files
+    - `Storage/Internal/IndexArray/`: tier 3, 6 files
 - `Tactic/`: Tactic: tactics of the library
   - `Tactic/ApplyRuleSets.lean`: The `apply_rulesets` tactic
   - `Tactic/GetTensorElem.lean`: The tactic `get_tensor_elem_tactic`

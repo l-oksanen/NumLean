@@ -1,17 +1,17 @@
 module
 
-public import NumLean.Sparse.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import Batteries.Data.Fin.Fold
-public import NumLean.Sparse.Internal.IndexArray.Predicates
-public import NumLean.Sparse.Internal.IndexArray.Search
-public import NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas
+public import NumLean.Storage.Internal.IndexArray.Predicates
+public import NumLean.Storage.Internal.IndexArray.Search
+public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
 # The kernels of `IndexArray`
 
 The kernels of `foldl`, `map`, `isBounded`, `isSorted`, `isOffsetsValid` and `findSorted`
-(`NumLean/Sparse/IndexArray.lean`), written once over `[IndexInteger ι]` with the loops of `IndexInteger`.
-Each follows the template of `Internal/IndexArray/Dispatch.lean`:
+(`NumLean/Storage/IndexArray.lean`), written once over `[IndexInteger ι]` with the loops of `IndexInteger`.
+Each follows the template of `Storage/Internal/IndexArray/Dispatch.lean`:
 
 * the kernel, a named `@[specialize]` definition on a store;
 * the cold formula, `@[noinline]`, over `entry x i`: the meaning of the operation;
@@ -22,7 +22,7 @@ Each follows the template of `Internal/IndexArray/Dispatch.lean`:
 
 `map` chooses the output entry type by `bound`, with one `withStorage` per output type. `findSorted` is a
 bisection on `USize` positions, which `toNat_lowerBoundLoop` shows to be `lowerBound` on the values of the
-entries (`Internal/IndexArray/Search.lean`). The statements are about the representation
+entries (`Storage/Internal/IndexArray/Search.lean`). The statements are about the representation
 `Quot (Storage.Equiv)` and `entry`, never about `IndexArray`, because `IndexArray.lean` imports this file.
 
 Each kernel is a named `@[specialize]` definition that the dispatch only applies, so that every branch gets

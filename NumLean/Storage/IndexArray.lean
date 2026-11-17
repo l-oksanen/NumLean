@@ -1,9 +1,9 @@
 module
 
-public import NumLean.Sparse.Internal.IndexArray.Dispatch
-public import NumLean.Sparse.Internal.IndexArray.Kernels
-public import NumLean.Sparse.Internal.IndexArray.Predicates
-public import NumLean.Sparse.Internal.IndexArray.Search
+public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.Kernels
+public import NumLean.Storage.Internal.IndexArray.Predicates
+public import NumLean.Storage.Internal.IndexArray.Search
 
 /-!
 # `IndexArray n`: an array of `n` natural numbers
@@ -37,15 +37,15 @@ first. The three are lifted through the quotient from `Storage.set`, `Storage.pu
 ## Who sees the storage
 
 Only kernels and foreign code. A kernel is written once over `IndexInteger` (the `UInt32`, `UInt64` and
-`Nat` instances, `Internal/IndexArray/IndexInteger.lean`), with its meaning proved from the laws of that
-class, and dispatched once on the storage (`Internal.withStorage`, `Internal/IndexArray/Dispatch.lean`,
+`Nat` instances, `Storage/Internal/IndexArray/IndexInteger.lean`), with its meaning proved from the laws of that
+class, and dispatched once on the storage (`Internal.withStorage`, `Storage/Internal/IndexArray/Dispatch.lean`,
 which also describes the template). The operations `foldl`, `map`, `isBounded`, `isSorted`, `findSorted` and
-`isOffsetsValid` are one line, a call of their kernel (`Internal/IndexArray/Kernels.lean`), and their
+`isOffsetsValid` are one line, a call of their kernel (`Storage/Internal/IndexArray/Kernels.lean`), and their
 meaning is the theorem below each: `foldl_eq_finFoldl`, `getElem_map`, `isBounded_eq_true_iff`,
 `isSorted_eq_true_iff`, `findSorted_eq_some_iff` and `findSorted_eq_none_iff`,
 `isOffsetsValid_eq_true_iff`. No operation has a second body.
 Foreign code reads the 32-bit and 64-bit storages as `Buffer`s without a copy, through `toBuffer32` and
-`toBuffer64` (`Internal/IndexArray/Raw.lean`, which also has the view `unsafeStorage` of the stored
+`toBuffer64` (`Storage/Internal/IndexArray/Raw.lean`, which also has the view `unsafeStorage` of the stored
 representation).
 
 The tier-2 file `IndexArrayLemmas.lean` has the lemmas (`getElem_ofFn`, `getElem_set`, `getElem_push`,

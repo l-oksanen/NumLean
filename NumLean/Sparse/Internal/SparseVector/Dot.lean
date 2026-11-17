@@ -15,7 +15,7 @@ public import NumLean.Storage
 public import NumLean.Tactic
 public import NumLean.Tensor
 public import NumLean.Sparse.Gather
-public import NumLean.Sparse.IndexArrayLemmas
+public import NumLean.Storage.IndexArrayLemmas
 
 /-!
 # `SparseVector.dot`: the dense dot product through the stored positions

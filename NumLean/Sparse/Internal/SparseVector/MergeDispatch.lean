@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.SparseVectorPattern
-public import NumLean.Sparse.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.SparseVector.Add
 public import NumLean.Sparse.Internal.SparseVector.MergeSpec
 public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
@@ -11,7 +11,7 @@ public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
 
 `add px py xv yv` is the sum of the sparse vectors with the patterns `px`, `py` and the values `xv`, `yv`: the
 pattern is the sorted union `px.union py` and the values are `mergeValues` (`addFormula`). Its code is the
-two-input form of the template of `Internal/IndexArray/Dispatch.lean`, as `CompressedPattern.Internal.positions`:
+two-input form of the template of `Storage/Internal/IndexArray/Dispatch.lean`, as `CompressedPattern.Internal.positions`:
 
 * the output entry type `κ` is chosen from `nI` outside the loops, as `IndexArray.ofFn` chooses: `UInt32` if
   `nI ≤ 2 ^ 31`, `UInt64` if `nI ≤ 2 ^ 63` (and `nI ≤ USize.size`, so that `cast` is exact; the formula

@@ -1,20 +1,6 @@
 module
 
-public import NumLean.Sparse.IndexArrayLemmas
-public import NumLean.Algebra
-public import NumLean.Algorithms
-public import NumLean.Index
-public import NumLean.Interface
-public import NumLean.Kernel
-public import NumLean.Loop
-public import NumLean.Mathlib
-public import NumLean.Meta
-public import NumLean.Rounding
-public import NumLean.Scalar
-public import NumLean.SmallTensor
-public import NumLean.Storage
-public import NumLean.Tactic
-public import NumLean.Tensor
+public import NumLean.Storage.IndexArrayLemmas
 
 /-!
 # `IndexArray`: raw access for foreign code
@@ -24,7 +10,7 @@ of SuiteSparse and BLAS-like libraries) reads such a buffer directly, so `toBuff
 hand out the stored `Buffer` without a copy when the storage has that width, and build one otherwise.
 `ofBuffer32` and `ofBuffer64` wrap a buffer without a copy.
 
-The widths stay out of the public signatures (`NumLean/Sparse/IndexArray.lean`); this file is the place
+The widths stay out of the public signatures (`NumLean/Storage/IndexArray.lean`); this file is the place
 that names them. No kernel runs behind `implemented_by`: the operations dispatch with the safe
 `Internal.withStorage`. `unsafeStorage` is the view for foreign code and tests.
 -/
@@ -201,27 +187,6 @@ theorem getNat!_eq_getElem (b : Buffer UInt64) (h : b.size = n) (i : Fin n) :
     b.getNat! i = (ofBuffer64 b h)[i] := by
   rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ (h ▸ i.2)]
   rfl
-
-/-- `OffsetsValid` of a wrapped 64-bit buffer is NumLean's `Tensor.OffsetsValid` of the buffer. -/
-theorem offsetsValid_ofBuffer64_iff (b : Buffer UInt64) (h : b.size = n) (nValues : Nat) :
-    (ofBuffer64 b h).OffsetsValid nValues ↔ Tensor.OffsetsValid nValues b := by
-  subst h
-  have e (i : Nat) (hi : i < b.size) : b.getNat! i = (ofBuffer64 b rfl)[i] := getNat!_eq_getElem b rfl ⟨i, hi⟩
-  constructor
-  · intro v
-    refine ⟨v.size_pos, ?_, fun i => ?_, fun i => ?_⟩
-    · rw [e 0 v.size_pos]; exact v.getElem_zero
-    · rw [e i (by omega), e (i + 1) (by omega)]
-      exact v.getElem_le_getElem_succ i (by omega)
-    · rw [e i i.2]; exact v.getElem_le i
-  · intro v
-    refine ⟨v.size_pos, ?_, fun i hi => ?_, fun i => ?_⟩
-    · have := v.getNat!_zero
-      rwa [e 0 v.size_pos] at this
-    · have := v.getNat!_le_getNat! ⟨i, by omega⟩
-      rwa [e i (by omega), e (i + 1) (by omega)] at this
-    · have := v.getNat!_le i
-      rwa [e i i.2] at this
 
 end IndexArray
 

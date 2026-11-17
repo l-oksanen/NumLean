@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Mathlib.Data.UInt
-public import NumLean.Sparse.Internal.IndexArray.Raw
+public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Algebra
 public import NumLean.Algorithms
 public import NumLean.Index

@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.SparseVector.ToDense
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
-public import NumLean.Sparse.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.Dispatch
 
 /-!
 # `SparseVector.Internal.axpy`: the dispatch of the scatter-add kernel
@@ -14,7 +14,7 @@ kernel computes, for every `X`: `axpyBlock` adds componentwise with the `*` and 
 stored value on the left of the product and the accumulator on the right of the sum. The laws of `X` enter only
 in `axpy_eq`, which says that this is the dense `a • toDenseFormula p v + y`.
 
-The code is the template of `Internal/IndexArray/Dispatch.lean`: one `withStorage` on the storage of `p.indices`,
+The code is the template of `Storage/Internal/IndexArray/Dispatch.lean`: one `withStorage` on the storage of `p.indices`,
 whose function is one call of `axpyArray`. `axpyArray` runs `scatterAddKernel` (`Internal/SparseVector/Kernels.lean`)
 when every size fits a `USize` (`Fits`), and the formula otherwise. The bound of the stored positions that the
 kernel needs is `p.bounded` through the link of the store, and the distinctness that its law needs is the

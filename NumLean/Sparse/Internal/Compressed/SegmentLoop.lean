@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Sparse.Internal.Compressed.Pattern
-public import NumLean.Sparse.Internal.IndexArray.Dispatch
-public import NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas
+public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
 # The segment loops of the compressed kernels

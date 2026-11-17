@@ -3,8 +3,8 @@ module
 public import NumLean.Sparse.Internal.Compressed.Kernels
 public import NumLean.Sparse.Internal.Compressed.PatternLemmas
 public import NumLean.Sparse.Internal.Compressed.SegmentLoop
-public import NumLean.Sparse.Internal.IndexArray.Dispatch
-public import NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas
+public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
 # What the expansion loops of `positions` push

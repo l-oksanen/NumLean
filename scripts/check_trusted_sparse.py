@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""List the trusted code of NumLean/Sparse and compare it with an allow-list.
+"""List the trusted code of NumLean/Sparse and of the index arrays and compare it with an allow-list.
 
 Usage: python3 -I scripts/check_trusted_sparse.py [--root DIR] [--all]
 
-Scans NumLean/Sparse.lean and NumLean/Sparse/**/*.lean (with --all also Tests/Sparse/ and
-Benchmarks/SparseBenchmark.lean, for information only) after removing comments and string literals.
+Scans NumLean/Sparse.lean and NumLean/Sparse/**/*.lean, and the index arrays that Phase 2 moved out of
+`NumLean/Sparse/` (NumLean/Storage/IndexArray.lean, IndexArrayLemmas.lean, IndexInteger.lean,
+IndexIntegerLemmas.lean and NumLean/Storage/Internal/IndexArray/**/*.lean; the `unsafeStorage` site is in
+NumLean/Storage/Internal/IndexArray/Raw.lean), with --all also Tests/Sparse/ and
+Benchmarks/SparseBenchmark.lean, for information only, after removing comments and string literals.
 Sites: `unsafe`, `unsafeCast`, `implemented_by`, `extern`, `lcProof`.
 Exit status 1 when a site is not allowed, exceeds its entry, or an entry allows
 more than is found (stale entry: shrink the allow-list).
@@ -18,10 +21,26 @@ import sys
 ALLOW = {
     # Permanent: the reinterpreting view `IndexArray.unsafeStorage` for foreign code and tests; it defines
     # no logical value (rule 1 of ai/notes/kernel_definitions_plan.md)
-    ("NumLean/Sparse/Internal/IndexArray/Raw.lean", "unsafeCast"): 1,
+    ("NumLean/Storage/Internal/IndexArray/Raw.lean", "unsafeCast"): 1,
     # the same view, `unsafe def unsafeStorage`
-    ("NumLean/Sparse/Internal/IndexArray/Raw.lean", "unsafe"): 1,
+    ("NumLean/Storage/Internal/IndexArray/Raw.lean", "unsafe"): 1,
 }
+
+# The index arrays, moved out of `NumLean/Sparse/` in Phase 2: scanned and checked like the sparse files.
+MOVED_FILES = [
+    "NumLean/Storage/IndexArray.lean",
+    "NumLean/Storage/IndexArrayLemmas.lean",
+    "NumLean/Storage/IndexInteger.lean",
+    "NumLean/Storage/IndexIntegerLemmas.lean",
+]
+MOVED_DIR = "NumLean/Storage/Internal/IndexArray"
+
+
+def checked(rel):
+    """Whether `rel` is under the allow-list (a sparse file or a moved index-array file)."""
+    return (rel.startswith("NumLean/Sparse/") or rel == "NumLean/Sparse.lean" or rel in MOVED_FILES
+            or rel.startswith(MOVED_DIR + "/"))
+
 
 KINDS = [
     ("unsafeCast", re.compile(r"\bunsafeCast\b")),
@@ -116,7 +135,10 @@ def files(root, sub_all):
     top = os.path.join(root, "NumLean/Sparse.lean")
     if os.path.exists(top):
         res.append("NumLean/Sparse.lean")
-    dirs = ["NumLean/Sparse"] + (["Tests/Sparse"] if sub_all else [])
+    for f in MOVED_FILES:
+        if os.path.exists(os.path.join(root, f)):
+            res.append(f)
+    dirs = ["NumLean/Sparse", MOVED_DIR] + (["Tests/Sparse"] if sub_all else [])
     for d in dirs:
         for dp, _, fs in os.walk(os.path.join(root, d)):
             for f in fs:
@@ -156,7 +178,7 @@ def main(argv):
         print(f"{rel}: {', '.join(items)}")
     bad = False
     for (rel, kind), c in sorted(counts.items()):
-        if not rel.startswith("NumLean/Sparse/") and rel != "NumLean/Sparse.lean":
+        if not checked(rel):
             continue  # tests and benchmarks are information only
         allowed = ALLOW.get((rel, kind))
         if allowed is None:

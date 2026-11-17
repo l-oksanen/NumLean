@@ -4,7 +4,7 @@ public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerSpec
 public import NumLean.Sparse.Internal.Compressed.GatherIndices
 public import NumLean.Sparse.Internal.Gather.Spec
-public import NumLean.Sparse.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.Dispatch
 
 /-!
 # `CompressedLayout.compressByInner`: the same entries, compressed by the inner index
@@ -16,7 +16,7 @@ rows): the conversion between CSR and CSC. Its meaning is the formula `Internal.
 increasing order, read as a linear pattern of the result, with the stored values moved and never added,
 so the entries are equal for every `X` (`get_compressByInner`).
 
-Its code is the template of `Internal/IndexArray/Dispatch.lean`: `Internal.compressByInner` is one
+Its code is the template of `Storage/Internal/IndexArray/Dispatch.lean`: `Internal.compressByInner` is one
 `withStorage` on the inner indices whose function is one call of `Internal.compressByInnerArray`, which runs
 `Internal.compressByInnerKernel` on their store and falls back to the formula where it gives `none`. The
 kernel is a counting sort by the inner index, composed of kernels:

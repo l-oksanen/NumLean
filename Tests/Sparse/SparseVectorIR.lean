@@ -9,7 +9,7 @@ public meta import Tests.Sparse.DispatchCheck
 /-!
 # IR checks of the `SparseVector.toDense`, `ofDense`, `axpy` and `add` bodies
 
-`SparseVector.Internal.toDense` at `Float64` is the template of `Internal/IndexArray/Dispatch.lean`: the size rule, then one `withStorage`;
+`SparseVector.Internal.toDense` at `Float64` is the template of `Storage/Internal/IndexArray/Dispatch.lean`: the size rule, then one `withStorage`;
 it dispatches once on the storage of the indices and runs the scatter kernel
 in a copy specialised to that width: the family of the dispatch has no closure and no instance object,
 and the scatter loops of the 32-bit and 64-bit branches read the packed words directly and do not box.

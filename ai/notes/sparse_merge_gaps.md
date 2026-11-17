@@ -190,6 +190,8 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
 `SparseVector.add` compares the entries of two storages in the output's type). At the merge it is a new file `Storage/IndexInteger.lean` (a proposal) next to
 `Storage/Buffer.lean`, and its loops use the two `Buffer` helpers above instead of the local ones.
 
+Status (Phase 2): done — moved as it is to `NumLean/Storage/IndexInteger.lean` (lemmas: `NumLean/Storage/IndexIntegerLemmas.lean`), declaration names unchanged; its loops are covered by the entry "Early-exit loops over a `USize` range" (`allRcoNative` replaces `allRange`; `allAdjacent` stays). The files of `IndexArray` that it serves moved with it: `Storage/IndexArray.lean`, `Storage/IndexArrayLemmas.lean` and `Storage/Internal/IndexArray/` (`Dispatch`, `Kernels`, `Predicates`, `Raw`, `Search`, `Storage`). They import specific modules of `Loop/`, `Storage/` and `Mathlib/`, no topic umbrella and nothing of `Tensor/` or `Sparse/`.
+
 ### `Ragged.offsets` and `Tensor.OffsetsValid` are fixed to `Buffer UInt64`
 
 `Tensor.OffsetsValid` (`Tensor/Ragged.lean`) states its four conditions through `Buffer.getNat!` of
@@ -669,6 +671,8 @@ without that hypothesis. Written locally as `IndexArray.toBuffer64Wrapping`
 (`NumLean/Sparse/Internal/IndexArray/Raw.lean`: `size_toBuffer64Wrapping`, `toNat_get_toBuffer64Wrapping`, exact below
 `2 ^ 64`, and `ofBuffer64_toBuffer64Wrapping`); it is `toBuffer64` for a 64-bit storage, no copy. At the merge it
 goes next to `IndexArray.toBuffer64`, which could take it as its definition with the bound as a lemma.
+
+Status (Phase 2): done — `IndexArray.toBuffer64Wrapping` (with `size_toBuffer64Wrapping`, `toNat_get_toBuffer64Wrapping`, `ofBuffer64_toBuffer64Wrapping`) is next to `IndexArray.toBuffer64` in `NumLean/Storage/Internal/IndexArray/Raw.lean`.
 
 ### `Tensor.transpose` for entries with a flat representation
 

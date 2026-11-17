@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.Gather.Kernels
-public import NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas
+public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
 # What `Gather.Internal.gatherKernel` computes

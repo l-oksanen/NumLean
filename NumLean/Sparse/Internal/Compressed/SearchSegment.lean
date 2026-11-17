@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.Compressed.SegmentLoop
-public import NumLean.Sparse.Internal.IndexArray.Kernels
+public import NumLean.Storage.Internal.IndexArray.Kernels
 
 /-!
 # The search for an inner index in one segment

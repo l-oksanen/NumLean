@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas
+public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
 # `IndexArray.Internal.withStorage`: the width dispatch of a kernel, and the template of an operation
@@ -9,14 +9,14 @@ Every compiled operation of `IndexArray` (`foldl`, `map`, `isBounded`, `isSorted
 `isOffsetsValid`) has the same shape. Its definition is the code that runs, and its meaning is a theorem.
 
 ```
--- Tier 1, `NumLean/Sparse/IndexArray.lean`
+-- Tier 1, `NumLean/Storage/IndexArray.lean`
 /-- what `op` means, and what it costs: one comparison of `n` with `USize.size`, one match on the storage,
 one loop, in this order -/
 def op (x : IndexArray n) : α := Internal.op x               -- one line; `@[inline]` for `foldl`, `map`
 theorem op_eq (x : IndexArray n) : op x = … := Internal.op_eq x   -- the characterizing theorems
 attribute [irreducible] op                                   -- after them, so that later proofs use them
 
--- `Internal/IndexArray/Kernels.lean` (or `Search.lean`, `Predicates.lean`)
+-- `Storage/Internal/IndexArray/Kernels.lean` (or `Search.lean`, `Predicates.lean`)
 /-- the meaning of `op` over the `Nat` entries `entry x i`; runs only if `n ≥ USize.size` -/
 @[noinline] def Internal.opFormula (x : Quot (Storage.Equiv (n := n))) : α := …
 

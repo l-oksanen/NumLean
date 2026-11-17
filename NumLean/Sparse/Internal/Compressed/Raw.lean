@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.IndexArray.Raw
+public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Sparse.Internal.Compressed.Pattern
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CscMatrix

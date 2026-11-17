@@ -3,10 +3,10 @@ module
 /-!
 # Binary search on a position range
 
-The facts behind `IndexArray.findSorted` (`NumLean/Sparse/IndexArray.lean`), stated for a function of the
+The facts behind `IndexArray.findSorted` (`NumLean/Storage/IndexArray.lean`), stated for a function of the
 positions so that they do not mention `IndexArray`: the lower bound of a value by bisection on
 `lo ≤ k < hi`, and the entry search on `start ≤ k < min stop n` built on it (`findSortedFn`, the meaning, or
-cold formula, of `findSorted`, which its kernel in `Internal/IndexArray/Kernels.lean` is proved equal to).
+cold formula, of `findSorted`, which its kernel in `Storage/Internal/IndexArray/Kernels.lean` is proved equal to).
 -/
 
 @[expose] public section

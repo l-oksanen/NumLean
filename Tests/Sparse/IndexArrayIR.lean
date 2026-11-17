@@ -8,7 +8,7 @@ public meta import Tests.Sparse.DispatchCheck
 /-!
 # IR checks of the `IndexInteger` loops and of `withStorage`
 
-The loops of `NumLean/Sparse/Internal/IndexArray/IndexInteger.lean`, instantiated at `UInt32` and at
+The loops of `NumLean/Storage/IndexInteger.lean`, instantiated at `UInt32` and at
 `UInt64` in `@[noinline]` wrappers with borrowed stores, compile to loops on unboxed integers: no
 boxing, no closure, no allocation, no `Nat` arithmetic. The wrappers themselves compute the end of the
 range once, before the loop: `Buffer.size` is the byte size divided by the word size, a `Nat.shiftRight`
@@ -17,7 +17,7 @@ is allowed, and only outside the loops: every loop declaration (a `_spec` copy) 
 with nothing allowed.
 
 `sumImpl` and `increasingImpl` are the template of a compiled operation (the safe `withStorage` of
-`NumLean/Sparse/Internal/IndexArray/Dispatch.lean`, a named cold formula over `x[i]` and a kernel written
+`NumLean/Storage/Internal/IndexArray/Dispatch.lean`, a named cold formula over `x[i]` and a kernel written
 once over `[IndexInteger ι]`, with the obligation that the kernel is the formula proved from the
 `IndexInteger` laws and loop lemmas): the size test `n < USize.size`, one match on the storage, and each
 branch calls a copy of the kernel specialised to its width, with no closure and no instance object; the

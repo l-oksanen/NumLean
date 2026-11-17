@@ -4,7 +4,7 @@ public import NumLean.Sparse.Internal.SparseVector.Kernels
 public import NumLean.Sparse.Internal.SparseVector.OfDense
 public import NumLean.Sparse.SparseVectorPattern
 public import Mathlib.Data.List.GetD
-public import NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas
+public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
 # The compaction kernel of `SparseVector.ofDense`: its specification

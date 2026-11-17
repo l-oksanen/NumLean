@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CscMatrix
-public import NumLean.Sparse.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.SparseMatrixSymmetry.KernelsSpec
 
 /-!
@@ -11,7 +11,7 @@ public import NumLean.Sparse.Internal.SparseMatrixSymmetry.KernelsSpec
 `mirrorFold L init f` folds `f acc v w` over the stored entries of the square layout `L`, segment by segment
 and in stored order, with `v` the stored value at `(o, j)` and `w` the entry `L.get j o` across the diagonal.
 Its meaning is the cold formula `mirrorFoldFormula` (`L.foldStored init fun acc o j v => f acc v (L.get j o)`),
-and its code is the two-input form of the template of `Internal/IndexArray/Dispatch.lean`
+and its code is the two-input form of the template of `Storage/Internal/IndexArray/Dispatch.lean`
 (`segmentProduct`, `Internal/SparseMatrixProduct/RowDispatch.lean`):
 
 * the outer `withStorage` on the pointers applies one call, `mirrorFoldInner`, which takes the pointer store

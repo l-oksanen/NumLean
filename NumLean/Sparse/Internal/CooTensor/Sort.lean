@@ -14,7 +14,7 @@ public import NumLean.SmallTensor
 public import NumLean.Storage
 public import NumLean.Tactic
 public import NumLean.Tensor
-public import NumLean.Sparse.Internal.IndexArray.IndexInteger
+public import NumLean.Storage.IndexInteger
 
 /-!
 # The sorting kernel of `compress`: a stable sort permutation by `bucket?` passes

@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Mathlib.Data.UInt
-public import NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas
+public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Sparse.Internal.SparseVector.Kernels
 public import NumLean.Sparse.Internal.Compressed.SegmentLoop
 

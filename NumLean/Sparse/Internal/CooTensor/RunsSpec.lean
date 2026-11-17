@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.CooTensor.Kernels
 public import NumLean.Sparse.Internal.CooTensor.SortSpec
-public import NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas
+public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
 # What the run numbering of `compress` computes

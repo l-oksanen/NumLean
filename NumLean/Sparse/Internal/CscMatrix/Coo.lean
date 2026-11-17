@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.CooTensor
-public import NumLean.Sparse.IndexArrayLemmas
+public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Sparse.Internal.CscMatrix.ToDense
 
 /-!

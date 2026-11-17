@@ -1,26 +1,18 @@
 module
 
-public import NumLean.Algebra
-public import NumLean.Algorithms
-public import NumLean.Index
-public import NumLean.Interface
-public import NumLean.Kernel
-public import NumLean.Loop
-public import NumLean.Mathlib
-public import NumLean.Meta
-public import NumLean.Rounding
-public import NumLean.Scalar
-public import NumLean.SmallTensor
-public import NumLean.Storage
-public import NumLean.Tactic
-public import NumLean.Tensor
+public import NumLean.Storage.Buffer
+public import NumLean.Storage.BufferBuild
+public import NumLean.Storage.BufferBuildLemmas
+public import NumLean.Storage.BufferLemmas
+public import NumLean.Storage.BufferOps
+public import NumLean.Storage.BufferOpsLemmas
 public import NumLean.Mathlib.Data.Nat.All
 
 /-!
 # `IndexArray.Storage`: the three representations of an array of indices
 
 An array of `n` natural numbers is stored in 32-bit words, in 64-bit words or as `Nat`s. This file is
-the representation; `NumLean/Sparse/IndexArray.lean` is the quotient of it by equal entries, which is
+the representation; `NumLean/Storage/IndexArray.lean` is the quotient of it by equal entries, which is
 the type that statements and kernels use.
 -/
 

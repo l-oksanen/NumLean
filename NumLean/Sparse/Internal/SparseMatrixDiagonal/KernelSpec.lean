@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.SparseMatrixDiagonal.Kernel
-public import NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas
+public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
 # What `CompressedLayout.Internal.diagonalKernel` computes

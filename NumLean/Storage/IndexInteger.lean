@@ -1,21 +1,11 @@
 module
 
 public import NumLean.Mathlib.Data.UInt
-public import NumLean.Algebra
-public import NumLean.Algorithms
-public import NumLean.Index
-public import NumLean.Interface
-public import NumLean.Kernel
-public import NumLean.Loop
-public import NumLean.Mathlib
-public import NumLean.Meta
-public import NumLean.Rounding
-public import NumLean.Scalar
-public import NumLean.SmallTensor
-public import NumLean.Storage
-public import NumLean.Tactic
-public import NumLean.Tensor
-public import NumLean.Sparse.Internal.IndexArray.Storage
+public import NumLean.Loop.Internal.RcoNative
+public import NumLean.Storage.Buffer
+public import NumLean.Storage.BufferBuild
+public import NumLean.Storage.BufferOps
+public import NumLean.Storage.Internal.IndexArray.Storage
 
 /-!
 # `IndexInteger`: the entry type of a storage, for kernels written once
@@ -38,7 +28,7 @@ on two arrays of different widths compares their entries in one type.
 
 Instantiated at `UInt32` and `UInt64` they compile to loops on unboxed integers
 (`Tests/Sparse/IndexArrayIR.lean` checks it); at `Nat` they are the exact `Nat` arithmetic.
-`IndexArray.Internal.withStorage` (`Internal/IndexArray/Dispatch.lean`) picks the instance of an array.
+`IndexArray.Internal.withStorage` (`Storage/Internal/IndexArray/Dispatch.lean`) picks the instance of an array.
 The unchecked dispatch of `Tests/Sparse/UnsafeStorage.lean` serves
 the tests that call a kernel on a store directly.
 

@@ -7,7 +7,7 @@ public meta import Lean.Meta.Instances
 # The IR checks of a width dispatch
 
 `checkDispatch` reads the IR of a `@[noinline]` caller of a `withStorage` operation and asserts the shape
-of the template (`NumLean/Sparse/Internal/IndexArray/Dispatch.lean`): the size test, the formula once in the
+of the template (`NumLean/Storage/Internal/IndexArray/Dispatch.lean`): the size test, the formula once in the
 cold branch, one specialised kernel per storage, no closure and no instance object, and loops that read the
 packed words with no `box`. Shared by the IR tests of the operations that take or return an `IndexArray`.
 

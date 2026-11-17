@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.Compressed.Kernels
 public import NumLean.Sparse.Internal.Compressed.CountPointersSpec
-public import NumLean.Sparse.Internal.IndexArray.Raw
+public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Sparse.SparseVectorPattern
 
 /-!

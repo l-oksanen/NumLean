@@ -1,8 +1,8 @@
 module
 
 public import Mathlib.Order.Interval.Finset.Fin
-public import NumLean.Sparse.IndexArray
-public import NumLean.Sparse.IndexArrayLemmas
+public import NumLean.Storage.IndexArray
+public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Sparse.Internal.Compressed.CountPointers
 
 /-!

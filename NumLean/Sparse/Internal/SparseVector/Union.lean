@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.IndexArrayLemmas
+public import NumLean.Storage.IndexArrayLemmas
 public import Mathlib.Data.Finset.Sort
 
 /-!

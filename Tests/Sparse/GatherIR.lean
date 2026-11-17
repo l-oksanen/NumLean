@@ -9,7 +9,7 @@ public meta import Tests.Sparse.DispatchCheck
 /-!
 # IR check of `Tensor.gatherAt`
 
-`Tensor.Internal.gatherAt` is the template of `Internal/IndexArray/Dispatch.lean` on one array: the size rule
+`Tensor.Internal.gatherAt` is the template of `Storage/Internal/IndexArray/Dispatch.lean` on one array: the size rule
 and one `withStorage` on the storage of the indices, whose function is one call of `gatherAtArray`. At
 `Float64` the three branches run the gather kernel in a copy for their width (`UInt32`, `UInt64` and the
 `Array Nat`), with no closure and no instance object. `checkDispatch` asserts the shape: one size test (the

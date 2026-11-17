@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.IndexArray.IndexInteger
+public import NumLean.Storage.IndexInteger
 
 /-!
 # The loops of `IndexInteger`, in `Nat` positions
@@ -8,7 +8,7 @@ public import NumLean.Sparse.Internal.IndexArray.IndexInteger
 What `foldRange`, `allAdjacent` and `map` of `IndexInteger.lean` compute, from the laws of
 the class (`toNat_toUSize`, `uget_ofUFn`): the position of an entry is the `Nat` `k`, its reading is
 `uget s k.toUSize`, and a loop over `start...stop` visits `start.toNat, …, stop.toNat - 1` in order.
-The kernel proofs of `Internal/IndexArray/` use only these statements.
+The kernel proofs of `Storage/Internal/IndexArray/` use only these statements.
 
 * `foldRange_eq_foldl`, `foldRange_full_eq_foldl`: the fold, over a range and over a whole store;
 * `allAdjacent_eq_true_iff`: the early-exit test, as the `∀` it decides;

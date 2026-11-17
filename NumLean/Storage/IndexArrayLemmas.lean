@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.IndexArray
+public import NumLean.Storage.IndexArray
 
 /-!
 # `IndexArray`: lemmas
