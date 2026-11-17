@@ -74,6 +74,258 @@ benchmarks within their budgets (one gated run each, appended to `perf/kernels/`
 passes; `git grep NumLeanSparse` finds only prose that names the old repository. The record lists the module
 mapping `NumLeanSparse.X` → `NumLean.Sparse.X` in full (SciLeanFEM uses it at its bump).
 
+### Phase 1 record
+
+Done. The package is copied (plain copy, no history) and builds as part of NumLean; where the text of the phase differs from this record, this record wins. Source: NumLeanSparse at `64d8dbb`.
+
+#### 1. Module mapping (generated from the file lists)
+
+The library: 117 modules, one for every `*.lean` file of `NumLean/Sparse/` (116 files) plus `NumLean/Sparse.lean` (the root). Compare with `find NumLean/Sparse -name '*.lean'`. SciLeanFEM uses this list at its bump.
+
+- `NumLeanSparse` → `NumLean.Sparse`
+- `NumLeanSparse.BlockMatrixProduct` → `NumLean.Sparse.BlockMatrixProduct`
+- `NumLeanSparse.CooTensor` → `NumLean.Sparse.CooTensor`
+- `NumLeanSparse.CooTensorLemmas` → `NumLean.Sparse.CooTensorLemmas`
+- `NumLeanSparse.CscMatrix` → `NumLean.Sparse.CscMatrix`
+- `NumLeanSparse.CscMatrixLemmas` → `NumLean.Sparse.CscMatrixLemmas`
+- `NumLeanSparse.CsrCscConversion` → `NumLean.Sparse.CsrCscConversion`
+- `NumLeanSparse.CsrMatrix` → `NumLean.Sparse.CsrMatrix`
+- `NumLeanSparse.CsrMatrixLemmas` → `NumLean.Sparse.CsrMatrixLemmas`
+- `NumLeanSparse.Gather` → `NumLean.Sparse.Gather`
+- `NumLeanSparse.IndexArray` → `NumLean.Sparse.IndexArray`
+- `NumLeanSparse.IndexArrayLemmas` → `NumLean.Sparse.IndexArrayLemmas`
+- `NumLeanSparse.Internal.BlockMatrixProduct.Expand` → `NumLean.Sparse.Internal.BlockMatrixProduct.Expand`
+- `NumLeanSparse.Internal.BlockMatrixProduct.ExpandSpec` → `NumLean.Sparse.Internal.BlockMatrixProduct.ExpandSpec`
+- `NumLeanSparse.Internal.BlockMatrixProduct.Kernels` → `NumLean.Sparse.Internal.BlockMatrixProduct.Kernels`
+- `NumLeanSparse.Internal.BlockMatrixProduct.KernelsSpec` → `NumLean.Sparse.Internal.BlockMatrixProduct.KernelsSpec`
+- `NumLeanSparse.Internal.BlockMatrixProduct.Layout` → `NumLean.Sparse.Internal.BlockMatrixProduct.Layout`
+- `NumLeanSparse.Internal.BlockMatrixProduct.RowDispatch` → `NumLean.Sparse.Internal.BlockMatrixProduct.RowDispatch`
+- `NumLeanSparse.Internal.BlockMatrixProduct.ScatterDispatch` → `NumLean.Sparse.Internal.BlockMatrixProduct.ScatterDispatch`
+- `NumLeanSparse.Internal.BlockMatrixProduct.ScatterKernels` → `NumLean.Sparse.Internal.BlockMatrixProduct.ScatterKernels`
+- `NumLeanSparse.Internal.BlockMatrixProduct.ScatterKernelsSpec` → `NumLean.Sparse.Internal.BlockMatrixProduct.ScatterKernelsSpec`
+- `NumLeanSparse.Internal.BlockMatrixProduct.Spec` → `NumLean.Sparse.Internal.BlockMatrixProduct.Spec`
+- `NumLeanSparse.Internal.BlockMatrixProduct.StepSpec` → `NumLean.Sparse.Internal.BlockMatrixProduct.StepSpec`
+- `NumLeanSparse.Internal.Compressed.Algebra` → `NumLean.Sparse.Internal.Compressed.Algebra`
+- `NumLeanSparse.Internal.Compressed.CompressByInner` → `NumLean.Sparse.Internal.Compressed.CompressByInner`
+- `NumLeanSparse.Internal.Compressed.CompressByInnerFormula` → `NumLean.Sparse.Internal.Compressed.CompressByInnerFormula`
+- `NumLeanSparse.Internal.Compressed.CompressByInnerSpec` → `NumLean.Sparse.Internal.Compressed.CompressByInnerSpec`
+- `NumLeanSparse.Internal.Compressed.ConversionKernels` → `NumLean.Sparse.Internal.Compressed.ConversionKernels`
+- `NumLeanSparse.Internal.Compressed.CountPointers` → `NumLean.Sparse.Internal.Compressed.CountPointers`
+- `NumLeanSparse.Internal.Compressed.CountPointersSpec` → `NumLean.Sparse.Internal.Compressed.CountPointersSpec`
+- `NumLeanSparse.Internal.Compressed.Fold` → `NumLean.Sparse.Internal.Compressed.Fold`
+- `NumLeanSparse.Internal.Compressed.GatherIndices` → `NumLean.Sparse.Internal.Compressed.GatherIndices`
+- `NumLeanSparse.Internal.Compressed.Kernels` → `NumLean.Sparse.Internal.Compressed.Kernels`
+- `NumLeanSparse.Internal.Compressed.Linear` → `NumLean.Sparse.Internal.Compressed.Linear`
+- `NumLeanSparse.Internal.Compressed.Pattern` → `NumLean.Sparse.Internal.Compressed.Pattern`
+- `NumLeanSparse.Internal.Compressed.PatternLemmas` → `NumLean.Sparse.Internal.Compressed.PatternLemmas`
+- `NumLeanSparse.Internal.Compressed.Pointers` → `NumLean.Sparse.Internal.Compressed.Pointers`
+- `NumLeanSparse.Internal.Compressed.Positions` → `NumLean.Sparse.Internal.Compressed.Positions`
+- `NumLeanSparse.Internal.Compressed.PositionsSpec` → `NumLean.Sparse.Internal.Compressed.PositionsSpec`
+- `NumLeanSparse.Internal.Compressed.Raw` → `NumLean.Sparse.Internal.Compressed.Raw`
+- `NumLeanSparse.Internal.Compressed.Reindex` → `NumLean.Sparse.Internal.Compressed.Reindex`
+- `NumLeanSparse.Internal.Compressed.SearchSegment` → `NumLean.Sparse.Internal.Compressed.SearchSegment`
+- `NumLeanSparse.Internal.Compressed.Segment` → `NumLean.Sparse.Internal.Compressed.Segment`
+- `NumLeanSparse.Internal.Compressed.SegmentLoop` → `NumLean.Sparse.Internal.Compressed.SegmentLoop`
+- `NumLeanSparse.Internal.CooTensor.Compress` → `NumLean.Sparse.Internal.CooTensor.Compress`
+- `NumLeanSparse.Internal.CooTensor.CompressDispatch` → `NumLean.Sparse.Internal.CooTensor.CompressDispatch`
+- `NumLeanSparse.Internal.CooTensor.CompressKernel` → `NumLean.Sparse.Internal.CooTensor.CompressKernel`
+- `NumLeanSparse.Internal.CooTensor.Kernels` → `NumLean.Sparse.Internal.CooTensor.Kernels`
+- `NumLeanSparse.Internal.CooTensor.RunsSpec` → `NumLean.Sparse.Internal.CooTensor.RunsSpec`
+- `NumLeanSparse.Internal.CooTensor.Sort` → `NumLean.Sparse.Internal.CooTensor.Sort`
+- `NumLeanSparse.Internal.CooTensor.SortSpec` → `NumLean.Sparse.Internal.CooTensor.SortSpec`
+- `NumLeanSparse.Internal.CooTensor.ToDense` → `NumLean.Sparse.Internal.CooTensor.ToDense`
+- `NumLeanSparse.Internal.CooTensor.ToDenseSpec` → `NumLean.Sparse.Internal.CooTensor.ToDenseSpec`
+- `NumLeanSparse.Internal.CscMatrix.Coo` → `NumLean.Sparse.Internal.CscMatrix.Coo`
+- `NumLeanSparse.Internal.CscMatrix.ToDense` → `NumLean.Sparse.Internal.CscMatrix.ToDense`
+- `NumLeanSparse.Internal.CsrMatrix.Construct` → `NumLean.Sparse.Internal.CsrMatrix.Construct`
+- `NumLeanSparse.Internal.CsrMatrix.ToDense` → `NumLean.Sparse.Internal.CsrMatrix.ToDense`
+- `NumLeanSparse.Internal.Gather.GatherAt` → `NumLean.Sparse.Internal.Gather.GatherAt`
+- `NumLeanSparse.Internal.Gather.Kernels` → `NumLean.Sparse.Internal.Gather.Kernels`
+- `NumLeanSparse.Internal.Gather.Spec` → `NumLean.Sparse.Internal.Gather.Spec`
+- `NumLeanSparse.Internal.IndexArray.Dispatch` → `NumLean.Sparse.Internal.IndexArray.Dispatch`
+- `NumLeanSparse.Internal.IndexArray.IndexInteger` → `NumLean.Sparse.Internal.IndexArray.IndexInteger`
+- `NumLeanSparse.Internal.IndexArray.IndexIntegerLemmas` → `NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas`
+- `NumLeanSparse.Internal.IndexArray.Kernels` → `NumLean.Sparse.Internal.IndexArray.Kernels`
+- `NumLeanSparse.Internal.IndexArray.Predicates` → `NumLean.Sparse.Internal.IndexArray.Predicates`
+- `NumLeanSparse.Internal.IndexArray.Raw` → `NumLean.Sparse.Internal.IndexArray.Raw`
+- `NumLeanSparse.Internal.IndexArray.Search` → `NumLean.Sparse.Internal.IndexArray.Search`
+- `NumLeanSparse.Internal.IndexArray.Storage` → `NumLean.Sparse.Internal.IndexArray.Storage`
+- `NumLeanSparse.Internal.IndexArray.USize` → `NumLean.Sparse.Internal.IndexArray.USize`
+- `NumLeanSparse.Internal.SparseMatrixDiagonal.Dispatch` → `NumLean.Sparse.Internal.SparseMatrixDiagonal.Dispatch`
+- `NumLeanSparse.Internal.SparseMatrixDiagonal.Kernel` → `NumLean.Sparse.Internal.SparseMatrixDiagonal.Kernel`
+- `NumLeanSparse.Internal.SparseMatrixDiagonal.KernelSpec` → `NumLean.Sparse.Internal.SparseMatrixDiagonal.KernelSpec`
+- `NumLeanSparse.Internal.SparseMatrixMathlib.TensorEquiv` → `NumLean.Sparse.Internal.SparseMatrixMathlib.TensorEquiv`
+- `NumLeanSparse.Internal.SparseMatrixProduct.Kernels` → `NumLean.Sparse.Internal.SparseMatrixProduct.Kernels`
+- `NumLeanSparse.Internal.SparseMatrixProduct.KernelsSpec` → `NumLean.Sparse.Internal.SparseMatrixProduct.KernelsSpec`
+- `NumLeanSparse.Internal.SparseMatrixProduct.MatrixDispatch` → `NumLean.Sparse.Internal.SparseMatrixProduct.MatrixDispatch`
+- `NumLeanSparse.Internal.SparseMatrixProduct.MatrixKernels` → `NumLean.Sparse.Internal.SparseMatrixProduct.MatrixKernels`
+- `NumLeanSparse.Internal.SparseMatrixProduct.MatrixKernelsSpec` → `NumLean.Sparse.Internal.SparseMatrixProduct.MatrixKernelsSpec`
+- `NumLeanSparse.Internal.SparseMatrixProduct.RowDispatch` → `NumLean.Sparse.Internal.SparseMatrixProduct.RowDispatch`
+- `NumLeanSparse.Internal.SparseMatrixProduct.ScatterDispatch` → `NumLean.Sparse.Internal.SparseMatrixProduct.ScatterDispatch`
+- `NumLeanSparse.Internal.SparseMatrixProduct.ScatterKernels` → `NumLean.Sparse.Internal.SparseMatrixProduct.ScatterKernels`
+- `NumLeanSparse.Internal.SparseMatrixProduct.ScatterKernelsSpec` → `NumLean.Sparse.Internal.SparseMatrixProduct.ScatterKernelsSpec`
+- `NumLeanSparse.Internal.SparseMatrixProduct.Spec` → `NumLean.Sparse.Internal.SparseMatrixProduct.Spec`
+- `NumLeanSparse.Internal.SparseMatrixSubmatrix.Assembly` → `NumLean.Sparse.Internal.SparseMatrixSubmatrix.Assembly`
+- `NumLeanSparse.Internal.SparseMatrixSubmatrix.Dispatch` → `NumLean.Sparse.Internal.SparseMatrixSubmatrix.Dispatch`
+- `NumLeanSparse.Internal.SparseMatrixSubmatrix.Formula` → `NumLean.Sparse.Internal.SparseMatrixSubmatrix.Formula`
+- `NumLeanSparse.Internal.SparseMatrixSubmatrix.Kernel` → `NumLean.Sparse.Internal.SparseMatrixSubmatrix.Kernel`
+- `NumLeanSparse.Internal.SparseMatrixSubmatrix.KernelSpec` → `NumLean.Sparse.Internal.SparseMatrixSubmatrix.KernelSpec`
+- `NumLeanSparse.Internal.SparseMatrixSubmatrix.Rank` → `NumLean.Sparse.Internal.SparseMatrixSubmatrix.Rank`
+- `NumLeanSparse.Internal.SparseMatrixSubmatrix.Segments` → `NumLean.Sparse.Internal.SparseMatrixSubmatrix.Segments`
+- `NumLeanSparse.Internal.SparseMatrixSymmetry.Dispatch` → `NumLean.Sparse.Internal.SparseMatrixSymmetry.Dispatch`
+- `NumLeanSparse.Internal.SparseMatrixSymmetry.Kernels` → `NumLean.Sparse.Internal.SparseMatrixSymmetry.Kernels`
+- `NumLeanSparse.Internal.SparseMatrixSymmetry.KernelsSpec` → `NumLean.Sparse.Internal.SparseMatrixSymmetry.KernelsSpec`
+- `NumLeanSparse.Internal.SparseMatrixSymmetry.Spec` → `NumLean.Sparse.Internal.SparseMatrixSymmetry.Spec`
+- `NumLeanSparse.Internal.SparseVector.Add` → `NumLean.Sparse.Internal.SparseVector.Add`
+- `NumLeanSparse.Internal.SparseVector.Algebra` → `NumLean.Sparse.Internal.SparseVector.Algebra`
+- `NumLeanSparse.Internal.SparseVector.AxpySpec` → `NumLean.Sparse.Internal.SparseVector.AxpySpec`
+- `NumLeanSparse.Internal.SparseVector.Dot` → `NumLean.Sparse.Internal.SparseVector.Dot`
+- `NumLeanSparse.Internal.SparseVector.Kernels` → `NumLean.Sparse.Internal.SparseVector.Kernels`
+- `NumLeanSparse.Internal.SparseVector.Merge` → `NumLean.Sparse.Internal.SparseVector.Merge`
+- `NumLeanSparse.Internal.SparseVector.MergeDispatch` → `NumLean.Sparse.Internal.SparseVector.MergeDispatch`
+- `NumLeanSparse.Internal.SparseVector.MergeSpec` → `NumLean.Sparse.Internal.SparseVector.MergeSpec`
+- `NumLeanSparse.Internal.SparseVector.OfDense` → `NumLean.Sparse.Internal.SparseVector.OfDense`
+- `NumLeanSparse.Internal.SparseVector.OfDenseSpec` → `NumLean.Sparse.Internal.SparseVector.OfDenseSpec`
+- `NumLeanSparse.Internal.SparseVector.ScatterSpec` → `NumLean.Sparse.Internal.SparseVector.ScatterSpec`
+- `NumLeanSparse.Internal.SparseVector.ToDense` → `NumLean.Sparse.Internal.SparseVector.ToDense`
+- `NumLeanSparse.Internal.SparseVector.Union` → `NumLean.Sparse.Internal.SparseVector.Union`
+- `NumLeanSparse.SparseMatrixDiagonal` → `NumLean.Sparse.SparseMatrixDiagonal`
+- `NumLeanSparse.SparseMatrixMathlib` → `NumLean.Sparse.SparseMatrixMathlib`
+- `NumLeanSparse.SparseMatrixMathlibLemmas` → `NumLean.Sparse.SparseMatrixMathlibLemmas`
+- `NumLeanSparse.SparseMatrixProduct` → `NumLean.Sparse.SparseMatrixProduct`
+- `NumLeanSparse.SparseMatrixSubmatrix` → `NumLean.Sparse.SparseMatrixSubmatrix`
+- `NumLeanSparse.SparseMatrixSymmetry` → `NumLean.Sparse.SparseMatrixSymmetry`
+- `NumLeanSparse.SparseMatrixSymmetryLemmas` → `NumLean.Sparse.SparseMatrixSymmetryLemmas`
+- `NumLeanSparse.SparseVector` → `NumLean.Sparse.SparseVector`
+- `NumLeanSparse.SparseVectorLemmas` → `NumLean.Sparse.SparseVectorLemmas`
+- `NumLeanSparse.SparseVectorPattern` → `NumLean.Sparse.SparseVectorPattern`
+
+The tests: 51 modules, one for every file of `Tests/Sparse/` (22 compile-time and IR modules, 29 run-time ones), all imported by `Tests.lean`.
+
+- `NumLeanSparseTests.BlockLayout` → `Tests.Sparse.BlockLayout`
+- `NumLeanSparseTests.BlockLayoutRun` → `Tests.Sparse.BlockLayoutRun`
+- `NumLeanSparseTests.BlockMatrixProduct` → `Tests.Sparse.BlockMatrixProduct`
+- `NumLeanSparseTests.BlockMatrixProductIR` → `Tests.Sparse.BlockMatrixProductIR`
+- `NumLeanSparseTests.BlockMatrixProductKernelsRun` → `Tests.Sparse.BlockMatrixProductKernelsRun`
+- `NumLeanSparseTests.BlockMatrixProductRun` → `Tests.Sparse.BlockMatrixProductRun`
+- `NumLeanSparseTests.CompressedConversionRun` → `Tests.Sparse.CompressedConversionRun`
+- `NumLeanSparseTests.CompressedIR` → `Tests.Sparse.CompressedIR`
+- `NumLeanSparseTests.CompressedKernelsRun` → `Tests.Sparse.CompressedKernelsRun`
+- `NumLeanSparseTests.CompressedOpsRun` → `Tests.Sparse.CompressedOpsRun`
+- `NumLeanSparseTests.CompressedPatternRun` → `Tests.Sparse.CompressedPatternRun`
+- `NumLeanSparseTests.CompressedRawRun` → `Tests.Sparse.CompressedRawRun`
+- `NumLeanSparseTests.CooTensor` → `Tests.Sparse.CooTensor`
+- `NumLeanSparseTests.CooTensorCompressRun` → `Tests.Sparse.CooTensorCompressRun`
+- `NumLeanSparseTests.CooTensorIR` → `Tests.Sparse.CooTensorIR`
+- `NumLeanSparseTests.CooTensorRun` → `Tests.Sparse.CooTensorRun`
+- `NumLeanSparseTests.CooTensorSortRun` → `Tests.Sparse.CooTensorSortRun`
+- `NumLeanSparseTests.CscMatrix` → `Tests.Sparse.CscMatrix`
+- `NumLeanSparseTests.CscMatrixRun` → `Tests.Sparse.CscMatrixRun`
+- `NumLeanSparseTests.CsrMatrix` → `Tests.Sparse.CsrMatrix`
+- `NumLeanSparseTests.CsrMatrixRun` → `Tests.Sparse.CsrMatrixRun`
+- `NumLeanSparseTests.DispatchCheck` → `Tests.Sparse.DispatchCheck`
+- `NumLeanSparseTests.GatherIR` → `Tests.Sparse.GatherIR`
+- `NumLeanSparseTests.GatherRun` → `Tests.Sparse.GatherRun`
+- `NumLeanSparseTests.IndexArray` → `Tests.Sparse.IndexArray`
+- `NumLeanSparseTests.IndexArrayIR` → `Tests.Sparse.IndexArrayIR`
+- `NumLeanSparseTests.IndexArrayKernelsRun` → `Tests.Sparse.IndexArrayKernelsRun`
+- `NumLeanSparseTests.IndexArrayPredicatesRun` → `Tests.Sparse.IndexArrayPredicatesRun`
+- `NumLeanSparseTests.IndexArrayRun` → `Tests.Sparse.IndexArrayRun`
+- `NumLeanSparseTests.IndexArraySearchRun` → `Tests.Sparse.IndexArraySearchRun`
+- `NumLeanSparseTests.IndexIntegerRun` → `Tests.Sparse.IndexIntegerRun`
+- `NumLeanSparseTests.Main` → `Tests.Sparse.Main`
+- `NumLeanSparseTests.SegmentLoop` → `Tests.Sparse.SegmentLoop`
+- `NumLeanSparseTests.SparseMatrixDiagonalIR` → `Tests.Sparse.SparseMatrixDiagonalIR`
+- `NumLeanSparseTests.SparseMatrixDiagonalRun` → `Tests.Sparse.SparseMatrixDiagonalRun`
+- `NumLeanSparseTests.SparseMatrixMathlib` → `Tests.Sparse.SparseMatrixMathlib`
+- `NumLeanSparseTests.SparseMatrixProduct` → `Tests.Sparse.SparseMatrixProduct`
+- `NumLeanSparseTests.SparseMatrixProductIR` → `Tests.Sparse.SparseMatrixProductIR`
+- `NumLeanSparseTests.SparseMatrixProductKernelsRun` → `Tests.Sparse.SparseMatrixProductKernelsRun`
+- `NumLeanSparseTests.SparseMatrixProductRun` → `Tests.Sparse.SparseMatrixProductRun`
+- `NumLeanSparseTests.SparseMatrixSubmatrix` → `Tests.Sparse.SparseMatrixSubmatrix`
+- `NumLeanSparseTests.SparseMatrixSubmatrixIR` → `Tests.Sparse.SparseMatrixSubmatrixIR`
+- `NumLeanSparseTests.SparseMatrixSubmatrixRun` → `Tests.Sparse.SparseMatrixSubmatrixRun`
+- `NumLeanSparseTests.SparseMatrixSymmetryIR` → `Tests.Sparse.SparseMatrixSymmetryIR`
+- `NumLeanSparseTests.SparseMatrixSymmetryRun` → `Tests.Sparse.SparseMatrixSymmetryRun`
+- `NumLeanSparseTests.SparseVector` → `Tests.Sparse.SparseVector`
+- `NumLeanSparseTests.SparseVectorAddRun` → `Tests.Sparse.SparseVectorAddRun`
+- `NumLeanSparseTests.SparseVectorIR` → `Tests.Sparse.SparseVectorIR`
+- `NumLeanSparseTests.SparseVectorOpsRun` → `Tests.Sparse.SparseVectorOpsRun`
+- `NumLeanSparseTests.SparseVectorRun` → `Tests.Sparse.SparseVectorRun`
+- `NumLeanSparseTests.UnsafeStorage` → `Tests.Sparse.UnsafeStorage`
+
+Everything else:
+
+- `NumLeanSparseTests` (the library root, which imported the 22 compile-time modules) → `Tests.lean`.
+- `NumLeanSparseTests.Main` → `Tests.Sparse.Main`; its `def main : IO Unit` became `NumLean.Tests.Sparse.run`, called by `main` of `Tests.lean` (see 4).
+- `NumLeanSparseBench.Main` → `Benchmarks.SparseBenchmark`.
+- The executables: `numleansparsebench` → `sparseBenchmark` (`lean_exe` in `lakefile.lean`, run as `.lake/build/bin/sparseBenchmark`); `numleansparsetests` → `lake test`.
+- The namespaces `NumLeanSparseBench.*` → `Benchmarks.SparseBenchmark.*` (`SparseMatrixProduct`, `BlockMatrixProduct`, `SparseMatrixSelect`).
+
+#### 2. File mapping
+
+- `scripts/check_trusted.py` → `scripts/check_trusted_sparse.py` (scans `NumLean/Sparse.lean` and `NumLean/Sparse/`; `--all` adds `Tests/Sparse/` and `Benchmarks/SparseBenchmark.lean`).
+- `scripts/bench_{spmv,bsrmv,select}.sh` → `scripts/bench_{spmv,bsrmv,select}.sh` (same names; they build `sparseBenchmark` and call `scripts/c_baseline.sh`).
+- `NumLeanSparseBench/c/{spmv,bsrmv,select}.{c,budget}` → `Benchmarks/CBaseline/sparse/` (only comments and paths changed).
+- `perf/kernels/{spmv,bsrmv,select}.jsonl` → `perf/kernels/` (no clash, no rename).
+- `NUMLEAN_GAPS.md` → `ai/notes/sparse_merge_gaps.md`, with a first line naming its origin; the paths inside it are rewritten to the NumLean ones.
+
+#### 3. The ordered substitution list
+
+Applied in this order to every copied file (a later one must not run before an earlier one, since the later ones are prefixes of the earlier ones):
+
+1. `NumLeanSparseTests/` → `Tests/Sparse/`
+2. `NumLeanSparseTests` → `Tests.Sparse`
+3. `NumLeanSparseBench/Main.lean` → `Benchmarks/SparseBenchmark.lean`
+4. `NumLeanSparseBench/c/` → `Benchmarks/CBaseline/sparse/`
+5. `NumLeanSparseBench` → `Benchmarks.SparseBenchmark`
+6. `numleansparsebench` → `sparseBenchmark`
+7. `NumLeanSparse/` → `NumLean/Sparse/`
+8. `NumLeanSparse` → `NumLean.Sparse`
+
+#### 4. Details settled in the phase
+
+- **Import cycle.** 31 library files had the line `public import NumLean`, which is a cycle now that `NumLean.lean` imports `NumLean.Sparse`. Each is replaced by the 14 topic umbrellas, in the order of `NumLean.lean`; the import closure is the same. `NumLean.lean` has one added line, `public import NumLean.Sparse` (between `SmallTensor` and `Storage`).
+- **Test headers.** 40 test files were not modules (the 11 non-module IR files and the 29 run-time files); they got `module`, `public import` and `@[expose] public section`. `CompressedRawRun.lean` has plain `public section`. No file needed `import all`.
+- **`main`.** `NumLeanSparseTests/Main.lean`'s `main` is `NumLean.Tests.Sparse.run` (it prints `sparse tests: all passed` instead of `numleansparsetests: all passed`); `Tests.lean` imports the 29 run-time modules in the old `Main.lean` order (`UnsafeStorage` first, `Main` last) and its `main` calls `NumLean.Tests.Sparse.run` just before `tests done!`.
+- **One edit beyond the substitutions, by decision (a) of Tomáš.** `Tests/Sparse/DispatchCheck.lean`: `isFormula` in `checkDispatchShape` became `!isClosed c && (…)`, with a comment. Under the module name `Tests.Sparse.…` the compiler shares a closed constant between the probes of one file, and its name contains `mirrorFoldFormula._at_`, so `SparseMatrixSymmetryIR` counted it as a second call of the formula. Closed constants stay covered by the existing `isClosed` rule; no `run_meta` assertion changed. The other 10 IR files are identical to the substituted originals.
+- **Lean options.** No sparse-specific Lean option or library was needed (`lakefile.lean` changed only by the `sparseBenchmark` executable, with the link arguments of the other benchmark executables).
+- **Perf history.** The three `perf/kernels/` records are copied verbatim (`cmp` equal); the gated run of s6 is appended to each.
+- **Running the benchmark.** `sparseBenchmark` needs `LD_LIBRARY_PATH=.lake/build/lib` to find `libNumLeanNative.so`; the scripts do not set it, so set it in the environment.
+
+#### 5. Outputs
+
+**The s6 gated runs** (8 rounds, CPU 11, load gate; commit `fe0191d`, clean tree; one line appended to each file). Ratio of Lean to C, budget 1.5:
+
+- `spmv` (`ok=true`, load_max 3.13): `csr_matvec_laplace5_i32` 1.022, `csr_matvec_laplace5_i64` 1.049, `csr_vecmat_laplace5_i32` 1.133, `csr_vecmat_laplace5_i64` 1.135, `csr_matvec_random10_i32` 1.066, `csr_matvec_random10_i64` 1.017, `csr_vecmat_random10_i32` 1.012, `csr_vecmat_random10_i64` 1.029. NumLeanSparse had 0.85 to 1.14 at `e721d06`.
+- `bsrmv` (`ok=true`, load_max 4.73, gate 6): `bsr3_matvec_laplace5_i32` 1.462, `bsr3_matvec_laplace5_i64` 1.347, `bsr3_vecmat_laplace5_i32` 1.202, `bsr3_vecmat_laplace5_i64` 1.407. Within budget; the i32 matvec and i64 vecmat are close to it. NumLeanSparse had 1.29 to 1.45 at `e721d06`.
+- `select` (**`ok=false`**, load_max 1.94): `csr_diagonal_laplace5_i32` 1.950, `csr_diagonal_laplace5_i64` 1.616, `csr_submatrix_ff_laplace5_i32` 1.803, `csr_submatrix_ff_laplace5_i64` 1.820, `csr_submatrix_fc_laplace5_i32` 1.709, `csr_submatrix_fc_laplace5_i64` 1.631. All six are over the budget. NumLeanSparse's only gated record (`4ff31fe`, 2 rounds) had 1.53 to 2.09, so this is the carried-over finding, now confirmed with 8 rounds.
+- **Decision taken (Tomáš, twice, "go with (a)"):** Phase 1 accepts the `select` finding as NumLeanSparse does; no kernel, budget or C source was changed. Making the select kernels faster belongs to a later plan. The harness exits 1 for an over-budget kernel and still appends the line.
+
+**The exit-criterion checks on the final tree:**
+
+- `lake build NumLeanAll Tests`: succeeds (4199 jobs), no warning (only `info:` lines from `Tests/Algebra/VectorSpaceDiamonds.lean`).
+- `lake test`: exit 0; the output ends with `BlockLayoutTests: passed`, `BlockMatrixProductTests: passed`, `BlockMatrixProductKernelsTests: passed`, `sparse tests: all passed`, `tests done!`.
+- `python3 -I scripts/check_trusted_sparse.py`: exit 0, output:
+
+  ```
+  NumLean/Sparse/Internal/IndexArray/Raw.lean:42 unsafeCast unsafeStorage
+  NumLean/Sparse/Internal/IndexArray/Raw.lean:42 unsafe unsafeStorage
+
+  NumLean/Sparse/Internal/IndexArray/Raw.lean: unsafe=1, unsafeCast=1
+  ```
+
+  (`--all` also exits 0.)
+- `git grep -n NumLeanSparse`, by class (the tree outside the record):
+  - **Prose that names the old repository in the other notes** (the package as a downstream user, or as one of the repositories listed): `ai/notes/cleanup_c5_dedup_plan.md` (4), `cleanup_c5_docs_plan.md` (2), `cleanup_c5_layout_plan.md` (19), `cleanup_c5_names_plan.md` (23), `int_index_plan.md` (8), `int_index_findings.md` (32).
+  - **Prose in the merge plan and the gap list:** `ai/notes/sparse_merge_plan.md` (the plan text, and this record's mapping lines); `ai/notes/sparse_merge_gaps.md` (6: the origin line, its title, "wants from NumLean", and three sentences about what the package has).
+  - **The copied perf history** (the `c_cmd` field of the old runs names `NumLeanSparseBench/c/<bench>.c`, the path at the time of the run; history is kept verbatim): `perf/kernels/spmv.jsonl` (2), `bsrmv.jsonl` (2), `select.jsonl` (1). The three lines of s6 have no hit.
+  - **No hit** in `NumLean/`, `Tests/`, `Tests.lean`, `Benchmarks/`, `scripts/`, `c/`, `lakefile.lean`, `NumLean.lean`, `NumLeanAll.lean`, `AGENTS.md`, `README.md`.
+
+#### 6. Left to Phase 3
+
+`AGENTS.md` and `scripts/lint-layout.sh` (the file map, regenerated); docstring wording that names `NUMLEAN_GAPS.md` or `scripts/check_trusted.py` (the sources still say so); and the package's plan notes (`sparse_first_pass_plan.md` and the like: archive them as in the Phase 3 text).
+
 ## Phase 2: The gap entries
 
 Work through `ai/notes/sparse_merge_gaps.md` and the target table of the merge section. The table is written at
