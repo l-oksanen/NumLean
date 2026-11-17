@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.CooTensor.Kernels
-public import NumLean.Sparse.Internal.CooTensor.SortSpec
+public import NumLean.Tensor.RadixSort
 public import NumLean.Sparse.Internal.CooTensor.RunsSpec
 public import NumLean.Sparse.Internal.CooTensor.ToDenseSpec
 public import NumLean.Sparse.Internal.CooTensor.Compress
@@ -10,7 +10,7 @@ public import NumLean.Sparse.Internal.CooTensor.Compress
 # The kernel of `CooTensor.compress` and what it computes
 
 `compressKernel` runs three stages on the store `s` of the positions (entries below `nI`) and the values
-`vals`: the stable sort permutation of the positions (`sortPermutation`, `Sort.lean`), one pass along it
+`vals`: the stable sort permutation of the positions (`Tensor.radixSortAt?`, `Tensor/RadixSort.lean`), one pass along it
 that pushes each distinct position once into a store of the entry type `κ` and writes the run number
 `slot[k]` of every entry (`runNumbers`, `Kernels.lean`), and the scatter-add (`scatterAddKernel`) of the
 values through `slot` into `replicate 0` of one entry per run. The value of a run is then the sum of its
@@ -19,7 +19,7 @@ entries in stored order from `0`, with the accumulator on the left: the fold `(t
 * `compressKernel_spec`: the result of the kernel `CompressesTo` the keys and the values: its positions
   are the kept positions (those at which some entry is stored) in increasing order, and the block of a
   kept position is the fold of the entries stored there, in stored order. It is the sort law
-  (`sortPermutation_spec`), the run law (`runNumbers_spec`) and the scatter-add law
+  (`radixSortAt?_spec`), the run law (`runNumbers_spec`) and the scatter-add law
   (`getElem_scatterAddKernel`), so that the run numbers being below the number of runs is
   `runNumbers_slot_lt`, not an assumption.
 
@@ -43,7 +43,7 @@ variable {Ks : Type u'} {K : Type v'} [ArrayType Ks K] {ι : Type} [IndexInteger
   {X : Type*} {nX : Nat} [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX] [Zero X] [Add X]
 
 /-- `compress` on the store `s` of the positions (entries below `nI`) and the values `vals`, the new
-positions stored in `κ`: the stable sort permutation of `s` (`sortPermutation`, `Sort.lean`), the run
+positions stored in `κ`: the stable sort permutation of `s` (`Tensor.radixSortAt?`, `Tensor/RadixSort.lean`), the run
 numbering along it (`runNumbers`), and the scatter-add of the values in stored order through the run
 numbers into `replicate 0` of `nnz'` entries (`scatterAddKernel`), so that the value of a run is the sum
 of its entries in stored order from `0`, with the accumulator on the left: the fold
@@ -54,7 +54,7 @@ The run numbers are below the number of runs `nnz'`, the one hypothesis of `scat
 `runNumbers_slot_lt` proves it, for every order. `hn` is the size rule of the dispatch. -/
 @[specialize] def compressKernel (κ : Type) [IndexInteger κ] (nI : Nat) (s : Store ι)
     (hs : size s = n) (vals : Tensor X (Fin n)) (hn : n < USize.size) : Option (Compacted Ks nX) :=
-  match sortPermutation s hs nI with
+  match radixSortAt? s hs nI with
   | none => none
   | some perm =>
     let r := runNumbers κ s hs perm hn
@@ -180,7 +180,7 @@ theorem compressKernel_spec (κ : Type) [IndexInteger κ] (nI : Nat) (s : Store 
   split at hc
   · cases hc
   next perm hperm =>
-    have hσ := sortPermutation_spec s hs nI key hkey hb hperm
+    have hσ := radixSortAt?_spec s hs nI key hkey hb hperm
     have hκ' : ∀ x : ι, toNat x < nI → toNat (IndexInteger.cast x : κ) = toNat x := fun x hx => by
       simp only [IndexInteger.cast]
       rw [IndexInteger.toUSize_eq]

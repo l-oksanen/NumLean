@@ -180,10 +180,10 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `SmallTensor/Internal/`: tier 3, 10 files
     - `SmallTensor/Internal/Scalars/`: tier 3, 5 files
 - `Sparse/`: NumLean.Sparse: Sparse vectors, tensors and matrices on NumLean.
-  - `Sparse/Internal/`: not tiered, 67 files
+  - `Sparse/Internal/`: not tiered, 65 files
     - `Sparse/Internal/BlockMatrixProduct/`: not tiered, 10 files
     - `Sparse/Internal/Compressed/`: not tiered, 7 files
-    - `Sparse/Internal/CooTensor/`: not tiered, 9 files
+    - `Sparse/Internal/CooTensor/`: not tiered, 7 files
     - `Sparse/Internal/CscMatrix/`: not tiered, 2 files
     - `Sparse/Internal/CsrMatrix/`: not tiered, 2 files
     - `Sparse/Internal/SparseMatrixDiagonal/`: not tiered, 3 files
@@ -229,6 +229,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Tensor/MaxEntry.lean`: The max and min reductions of a nonempty vector tensor
   - `Tensor/NDArray.lean`: Tensors of runtime rank and shape
   - `Tensor/Notation.lean`: Notation for tensors
+  - `Tensor/RadixSort.lean`: Radix sort of packed keys
   - `Tensor/Ragged.lean`: Ragged tensors
   - `Tensor/Reshape.lean`: Reindexing, reshaping, currying
   - `Tensor/Scatter.lean`: Scatter-add of tensors
@@ -244,7 +245,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Tensor/Algebra/ToRn.lean`: The exact real image `toRn` of a tensor
     - `Tensor/Algebra/ViewProducts.lean`: Matrix products of views
   - `Tensor/Instances/`: tier 2, 2 files
-  - `Tensor/Internal/`: tier 3, 24 files
+  - `Tensor/Internal/`: tier 3, 26 files
     - `Tensor/Internal/Compressed/`: tier 3, 6 files
     - `Tensor/Internal/GatherAt/`: tier 3, 3 files
     - `Tensor/Internal/Notation/`: tier 3, 3 files

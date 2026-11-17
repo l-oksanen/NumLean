@@ -5,7 +5,7 @@ public import Tests.Sparse.IndexArrayRun
 
 @[expose] public section
 
-/-! Run-time tests of the sorting kernel of `compress` (`CooTensor.Internal.sortPermutation`): on the
+/-! Run-time tests of the sorting kernel of `compress` (`Tensor.radixSortAt?`): on the
 three storages (indices stored for the bounds `2 ^ 31`, `2 ^ 40` and `2 ^ 70`, width checked), in the
 one-pass and the multi-pass regime, on random entries with many duplicates, sorted, reversed and equal
 entries, and `n = 0`, `n = 1`. The result is checked to be a permutation of `0, …, n - 1` along which the
@@ -14,7 +14,7 @@ the model (`List.mergeSort`). The stores come from `IndexArray.unsafeStorage`. -
 
 namespace NumLean.CooTensorSortTests
 
-open NumLean NumLean.IndexArrayTests CooTensor.Internal
+open NumLean NumLean.IndexArrayTests CooTensor.Internal Tensor.Internal
 
 /-- The index array of the entries `f i % sortBound`, stored for `storeBound`. -/
 def store (n storeBound sortBound : Nat) (f : Nat → Nat) (h0 : 0 < sortBound)
@@ -51,7 +51,7 @@ unsafe def checkSort (n storeBound sortBound : Nat) (f : Nat → Nat) (multi : B
     let what := s!"{what} (n = {n}, stored for {storeBound}, sorted below {sortBound})"
     check (width x == expectedWidth storeBound) s!"{what}: width {width x}"
     check (decide (1 < (sortPlan n sortBound).2) == multi) s!"{what}: {(sortPlan n sortBound).2} passes"
-    match sortPermutationStorage x.unsafeStorage sortBound with
+    match radixSortStorage x.unsafeStorage sortBound with
     | none => throw (IO.userError s!"CooTensor sort test failed: {what}: rejected")
     | some perm =>
       let keys := x.toList.toArray
@@ -69,7 +69,7 @@ unsafe def checkOutOfRange (n storeBound sortBound : Nat) (what : String) : IO U
   if h : 0 < storeBound then
     let x := IndexArray.ofFn (n := n) storeBound (fun i => entry storeBound 17 i.1)
       (fun i => entry_lt storeBound 17 i.1 h)
-    match sortPermutationStorage x.unsafeStorage sortBound with
+    match radixSortStorage x.unsafeStorage sortBound with
     | none => pure ()
     | some perm =>
       check (isPermutation n (tableList perm)) s!"{what}: out-of-range entries, not a permutation"

@@ -174,7 +174,7 @@ end NumLean.CompressedIRTests
 
 `CompressedLayout.Internal.compressByInner` at `Float64` is the size rule and one `withStorage` on the inner
 indices, whose function is one call of `compressByInnerArray` (the kernel `compressByInnerKernel` with its fall
-back to the formula). Each kernel copy runs the stable sort of the inner indices (`sortPermutation` at the width
+back to the formula). Each kernel copy runs the stable sort of the inner indices (`radixSortAt?` at the width
 of the storage), the gather of the outer indices through the permutation (`IndexArray.gather`, its own dispatch on
 the storage of `positions 1 0 a`) and the gather of the values through the permutation table
 (`Tensor.Internal.gatherAtKernel`), with no closure and no instance object; the 32-bit and 64-bit stores are read
@@ -204,7 +204,7 @@ run_meta do
       if containsStr text needle then
         Lean.throwError "{d.name} mentions `{needle}`:\n{text}"
   assertIRHas ``compressByInnerProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
-    "NumLean.CooTensor.Internal.sortPermutation", "NumLean.IndexArray.Internal.gather",
+    "NumLean.Tensor.Internal.radixSortAt?", "NumLean.IndexArray.Internal.gather",
     "NumLean.Tensor.Internal.gatherAtKernel", "NumLean.CompressedPattern.Internal.positions",
     "NumLean.Tensor.countOffsets"] (family := true)
   checkDispatch ``compressByInnerProbe ``CompressedLayout.Internal.compressByInnerFormula

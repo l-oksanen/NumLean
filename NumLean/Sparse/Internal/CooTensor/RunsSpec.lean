@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.CooTensor.Kernels
-public import NumLean.Sparse.Internal.CooTensor.SortSpec
+public import NumLean.Tensor.RadixSort
 public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
@@ -15,7 +15,7 @@ differs from the previous one, and writes the number of its run into `slot` at i
   branches of a step (repeated entry, new run).
 * `runNumbers_slot_lt`: for any `perm`, every run number is below the number of runs `size idx`, the
   bound that `scatterAddKernel` needs.
-* `RunsOf`, `runNumbers_spec`: along a stable sort of the keys (`StableSortOf`, `SortSpec.lean`), `idx`
+* `RunsOf`, `runNumbers_spec`: along a stable sort of the keys (`Tensor.StableSortOf`, `Tensor/Bucket.lean`), `idx`
   holds the distinct keys in increasing order and `slot[k]` is the run of `key k`
   (`RunsOf.slot_eq_iff`: `slot[k] = r ↔ key k = idx[r]`). The writes go to distinct source positions
   because `perm` is injective.
@@ -262,7 +262,7 @@ variable {κ : Type} [IndexInteger κ] (s : Store ι) (hs : size s = n) (perm : 
   (hn : n < USize.size) (bound : Nat) (key : Fin n → Nat)
   (hkey : ∀ (k : USize) (hk : k.toNat < size s), key ⟨k.toNat, hs ▸ hk⟩ = toNat (uget s k hk))
   (hb : ∀ k, key k < bound) (hκ : ∀ x : ι, toNat x < bound → toNat (cast x : κ) = toNat x)
-  (hσ : StableSortOf key perm.get)
+  (hσ : Tensor.StableSortOf key perm.get)
 
 include hkey hσ in
 /-- A repeated entry keeps the invariant: its slot gets the last run. -/

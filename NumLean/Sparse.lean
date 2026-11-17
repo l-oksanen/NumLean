@@ -30,8 +30,6 @@ public import NumLean.Sparse.Internal.CooTensor.CompressDispatch
 public import NumLean.Sparse.Internal.CooTensor.CompressKernel
 public import NumLean.Sparse.Internal.CooTensor.Kernels
 public import NumLean.Sparse.Internal.CooTensor.RunsSpec
-public import NumLean.Sparse.Internal.CooTensor.Sort
-public import NumLean.Sparse.Internal.CooTensor.SortSpec
 public import NumLean.Sparse.Internal.CooTensor.ToDense
 public import NumLean.Sparse.Internal.CooTensor.ToDenseSpec
 public import NumLean.Sparse.Internal.CscMatrix.Coo

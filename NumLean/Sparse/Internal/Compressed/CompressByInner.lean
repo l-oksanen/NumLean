@@ -21,7 +21,7 @@ Its code is the template of `Storage/Internal/IndexArray/Dispatch.lean`: `Intern
 `Internal.compressByInnerKernel` on their store and falls back to the formula where it gives `none`. The
 kernel is a counting sort by the inner index, composed of kernels:
 
-1. the stable sort permutation of the inner indices, bound `b` (`CooTensor.Internal.sortPermutation`: one
+1. the stable sort permutation of the inner indices, bound `b` (`Tensor.radixSortAt?`: one
    `bucket?` pass when `b ≤ max (2 * nnz) (2 ^ 16)`, LSD radix passes otherwise), sorted position ↦ source
    position;
 2. the new pointers, `countOffsets b indices` (the inner indices need no sort to be counted);
@@ -33,7 +33,7 @@ kernel is a counting sort by the inner index, composed of kernels:
 
 The facts of the new pattern are proofs: the pointers are `countOffsets` (`offsetsValid_countOffsets`,
 `getElem_countOffsets_last`), the new indices are below `a` (`IndexArray.Bounded.gather`), and they increase
-within each new segment because the sort is stable (`sortPermutation_spec`, then
+within each new segment because the sort is stable (`radixSortAt?_spec`, then
 `countOffsets_segment_iff_of_sort` and `outer_lt_of_sort` of `CompressByInnerSpec.lean`). A result of the
 kernel is the formula (`Internal.compressByInnerKernel_eq`, by `eq_of_entries` and
 `linear_eq_keptPositions_of_sort`).
@@ -56,20 +56,20 @@ variable {ι : Type} [IndexInteger ι]
 
 /-! ### The kernel -/
 
-/-- On the store `s` of the inner indices of `L` (the link `hx`), a result of `sortPermutation` is a stable
+/-- On the store `s` of the inner indices of `L` (the link `hx`), a result of `radixSortAt?` is a stable
 sort of the inner indices. -/
-theorem Internal.stableSortOf_sortPermutation (L : CompressedLayout X a b) (s : Store ι)
+theorem Internal.stableSortOf_radixSortAt? (L : CompressedLayout X a b) (s : Store ι)
     (hs : size s = L.pattern.nnz) (hx : Quot.mk _ (wrap s hs) = L.pattern.indices)
-    {perm : LookupMap L.pattern.nnz L.pattern.nnz} (h : sortPermutation s hs b = some perm) :
-    StableSortOf (fun k => L.pattern.indices[k]) perm.get :=
-  sortPermutation_spec s hs b (fun k => L.pattern.indices[k])
+    {perm : LookupMap L.pattern.nnz L.pattern.nnz} (h : radixSortAt? s hs b = some perm) :
+    Tensor.StableSortOf (fun k => L.pattern.indices[k]) perm.get :=
+  radixSortAt?_spec s hs b (fun k => L.pattern.indices[k])
     (fun k hk => (toNat_uget_eq_entry hx k hk).symm) L.pattern.bounded h
 
 /-- The outer indices gathered along a stable sort of the inner indices increase strictly within each
 segment of the counted pointers. -/
 theorem Internal.sorted_gather_of_sort (L : CompressedLayout X a b)
     {perm : LookupMap L.pattern.nnz L.pattern.nnz}
-    (hσ : StableSortOf (fun k => L.pattern.indices[k]) perm.get) (o : Fin b) :
+    (hσ : Tensor.StableSortOf (fun k => L.pattern.indices[k]) perm.get) (o : Fin b) :
     ((L.pattern.positions 1 0 a (Internal.outer_lt L)).gather perm).Sorted
       (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.castSucc]
       (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.succ] := by
@@ -83,14 +83,14 @@ theorem Internal.sorted_gather_of_sort (L : CompressedLayout X a b)
   exact Fin.lt_def.1 (Internal.outer_lt_of_sort L hσ hij (ei.trans ej.symm))
 
 /-- The conversion on the store `s` of the inner indices of `L` (the link `hx`): the stable sort
-permutation of the inner indices (`sortPermutation`, bound `b`), the counted pointers (`countOffsets`),
+permutation of the inner indices (`radixSortAt?`, bound `b`), the counted pointers (`countOffsets`),
 the outer indices gathered through the permutation (`IndexArray.gather` of `positions 1 0 a`) and the values
 gathered through its table (`Tensor.Internal.gatherAtKernel`). `none` where the sort is rejected or the gather
 of the values does not fit; the caller then runs the formula. Every fact of the new pattern is a proof. -/
 @[specialize] def Internal.compressByInnerKernel [Zero X] (L : CompressedLayout X a b) (s : Store ι)
     (hs : size s = L.pattern.nnz) (_hn : L.pattern.nnz < USize.size)
     (hx : Quot.mk _ (wrap s hs) = L.pattern.indices) : Option (CompressedLayout X b a) :=
-  match h : sortPermutation s hs b with
+  match h : radixSortAt? s hs b with
   | none => none
   | some perm =>
     match Tensor.Internal.gatherAtKernel (ι := UInt64) perm.table perm.table_size L.values
@@ -100,7 +100,7 @@ of the values does not fit; the caller then runs the formula. Every fact of the 
         (L.pattern.positions 1 0 a (Internal.outer_lt L)).gather perm,
         Tensor.offsetsValid_countOffsets _ _ _, Tensor.getElem_countOffsets_last _ _ _,
         (L.pattern.bounded_positions 1 0 a (Internal.outer_lt L)).gather perm,
-        Internal.sorted_gather_of_sort L (Internal.stableSortOf_sortPermutation L s hs hx h)⟩,
+        Internal.sorted_gather_of_sort L (Internal.stableSortOf_radixSortAt? L s hs hx h)⟩,
         vals⟩
     | none => none
 
@@ -125,7 +125,7 @@ private theorem toNat_uget_table {m : Nat} (perm : LookupMap m m) (k : USize)
 /-- The kept positions of the formula, at a position `j` of the sort: the inner-major position of the
 stored position `perm j`, so its quotient by `a` is the inner index and its remainder the segment. -/
 private theorem kept_div_mod (L : CompressedLayout X a b) {σ : Fin L.pattern.nnz → Fin L.pattern.nnz}
-    (hσ : StableSortOf (fun k => L.pattern.indices[k]) σ) (j : Nat) (hj : j < L.pattern.nnz)
+    (hσ : Tensor.StableSortOf (fun k => L.pattern.indices[k]) σ) (j : Nat) (hj : j < L.pattern.nnz)
     (hj' : j < (keptPositions (b * a) (Internal.storedByInner L)).length) :
     ((keptPositions (b * a) (Internal.storedByInner L))[j]).divNat =
         ⟨L.pattern.indices[σ ⟨j, hj⟩], L.pattern.bounded _⟩ ∧
@@ -150,7 +150,7 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
     · rename_i vals hvals
       injection h with h
       subst h
-      have hσ := Internal.stableSortOf_sortPermutation L s hs hx hperm
+      have hσ := Internal.stableSortOf_radixSortAt? L s hs hx hperm
       have hlen := Internal.length_keptPositions_storedByInner L hσ
       refine Internal.eq_of_entries hlen.symm (fun t => ?_) (fun j => ?_) (fun j => ?_)
       · -- the pointers: both count the inner indices, the second along the sort

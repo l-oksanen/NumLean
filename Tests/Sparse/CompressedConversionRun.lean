@@ -195,7 +195,7 @@ def checkRadix (nRows pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO Unit 
   let cols := rows.flatten
   let nnz := cols.length
   let tag := s!"radix, {nRows} rows, pointers {pb}, indices {ib}, seed {seed}, nnz {nnz}"
-  check ((CooTensor.Internal.sortPlan nnz nCols).2 > 1) s!"radix passes ({tag})"
+  check ((Tensor.Internal.sortPlan nnz nCols).2 > 1) s!"radix passes ({tag})"
   let ptr : IndexArray (nRows + 1) := IndexArray.ofFn pb (fun i => ptrs[i.1]! % pb)
     (fun _ => Nat.mod_lt _ hpb)
   let ind : IndexArray nnz := IndexArray.ofFn ib (fun i => cols[i.1]! % ib) (fun _ => Nat.mod_lt _ hib)

@@ -611,6 +611,8 @@ ordinary definitions over the primitives `Buffer.getNat!`, `get!` and `set!`, so
 theorems speak about; its gathers are `Tensor.gather`, the `implemented_by` function of the entry "A gather
 through an index table of any width".
 
+Status (Phase 2): done, with the parts below not added — `Tensor.LookupMap.comp`, `Tensor.LookupMap.get_comp`, `Tensor.LookupMap.toTensor` and `Tensor.getNat!_data_eq` are in `NumLean/Tensor/Lookup.lean`. `comp`'s table is built directly with `Buffer.ofFn` (one word of the table of `outer` per entry of `inner`, no bound on `n`), not with `Tensor.gather`: `Lookup.lean` cannot import `Gather.lean`, and this keeps it free of the `implemented_by` gather. `getNat!_lookupComp` is deleted (no user). `Tensor.StableSortOf` (with `surjective`, `bijective`, `congr`, `eq_sort`, `comp`) is in `NumLean/Tensor/Bucket.lean`. `Tensor.radixSortAt?` (was `sortPermutation`, same argument order, `Option (LookupMap n n)`), `Tensor.radixSortAt?_spec` (was `sortPermutation_spec`), `Tensor.radixSort? (bound) (keys : Buffer UInt64) : Option (LookupMap keys.size keys.size)` and `Tensor.radixSort?_spec` are in `NumLean/Tensor/RadixSort.lean`, a new tier-1 file and not `Bucket.lean`: the kernel calls `bucket?`, so `Bucket.lean` cannot import it (a cycle); `StableSortOf` stays in `Bucket.lean`, which the proofs import. The kernel pieces (`wordDigits`, `natDigits`, `passDigits`, `passBuckets`, `bucketPass`, `radixLoop`, `boundBits`, `sortPlan`, the driver `Tensor.Internal.radixSortAt?` and `radixSortStorage`, was `sortPermutationStorage`) are in `NumLean/Tensor/Internal/RadixSort.lean`, and the proofs in `NumLean/Tensor/Internal/RadixSortSpec.lean` (namespace `Tensor.Internal`). `Internal/CooTensor/Sort.lean` and `SortSpec.lean` are deleted. Not added, with reasons: `Sorted`, `Sorted.Certificate` and the entry's `inverse` — the order of the result is the theorem `radixSortAt?_spec`, so the permutation needs no certificate, and no caller uses an inverse; `Tensor.bucket?_eq_some_of_keysInRange` — its proof needs what NumLean's `bucketCounts`/`bucketMaps` compute, which no theorem states, and those stay as they are (decision 8(2)), so the `none` fallbacks of `compressKernel` and `compressByInnerKernel` stay.
+
 ### Offsets from keys of any width, by counting
 
 `Tensor.bucketCounts` and `Tensor.bucketOffsets` (`Tensor/Internal/BucketSort.lean`) count the keys of a
@@ -921,6 +923,7 @@ Lemmas and one attribute that the dispatches and the sort needed, each a few lin
   their tables with `getNat!`, and NumLean has no lemma between a `Tensor` entry and `getNat!` (searched the
   `getNat!` theorems of `Storage/BufferLemmas.lean`), so the local `lookupTensor`, `getNat!_lookupComp` and the gather law of the
   sort go through it. It belongs in `Tensor/Lookup.lean`, next to the `getNat!` reads of `LookupMap.get`.
+  Status (Phase 2): done — `Tensor.getNat!_data_eq` in `NumLean/Tensor/Lookup.lean` (namespace `Tensor`, no longer `CooTensor.Internal`).
 * `getElem_eq_get_data` (`Internal/SparseMatrixProduct/KernelsSpec.lean:46`): for `z : Tensor R (Fin n)` and
   `h : i.1 < ArrayType.size z.data`, `z[i] = ArrayType.get z.data i.1 h`. NumLean states the two halves,
   `Tensor.getElem_eq_getElem_flat` and `Tensor.get_data_eq_getElem_flat`, through the flat view; the kernels that

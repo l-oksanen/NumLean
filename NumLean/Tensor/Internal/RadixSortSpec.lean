@@ -1,106 +1,33 @@
 module
 
-public import NumLean.Sparse.Internal.CooTensor.Sort
-public import Mathlib.Data.Fin.Tuple.Sort
+public import NumLean.Mathlib.Data.UInt
+public import NumLean.Storage.IndexIntegerLemmas
+public import NumLean.Tensor.Internal.RadixSort
 
 /-!
-# What a stable sort permutation is, and the law of one `bucket?` pass
+# What the radix sort computes
 
-`StableSortOf key σ` says that the permutation `σ`, a map from a sorted position to a source position,
-reads the keys `key` in non-decreasing order and keeps the source order of equal keys. It is the
-specification of `sortPermutation` and of each pass of the radix loop in `Sort.lean`; `eq_sort` ties it
-to Mathlib's `Tuple.sort`.
+`Tensor.StableSortOf key σ` (`Tensor/Bucket.lean`) says that the permutation `σ` reads the keys `key` in non-decreasing
+order and keeps the source order of equal keys. It is the specification of `radixSortAt?` and of each pass of the radix
+loop in `Internal/RadixSort.lean`.
 
 * `stableSortOf_bucketPass`: the table returned by one `bucketPass` (one call of NumLean's `bucket?`)
   is a stable sort of the keys it was given, read from the certificate of `Bucketed`.
-* `StableSortOf.comp`: the step of the LSD radix sort. Sorting by a low key and then stably by a digit
-  sorts by the key `digit * M + low`.
 * `sortPlan_spec`: the facts of the pass plan (`bits`, `passes`): at least one pass, the passes cover the
   bit length of `bound`, `bits ≤ 64`, and on the word path every shift is below the word size.
 * `getNat!_passDigits`: the digit law. Word `k` of the digit keys of pass `t` is
   `x / 2 ^ (bits * t) % 2 ^ bits` for the entry `x` at `k`, on the word path and on the `Nat` path.
 * `radixLoop_spec`: the invariant of the radix loop, the order after `t` passes sorts the keys modulo
-  `2 ^ (bits * t)`.
-* `sortPermutation_spec`: the kernel returns a stable sort permutation of the entries below `bound`.
+  `2 ^ (bits * t)` (the step is `StableSortOf.comp`, the composition of the tables is `LookupMap.get_comp`).
+* `radixSortAt?_spec`: the kernel returns a stable sort permutation of the entries below `bound`.
 -/
 
 @[expose] public section
 
 namespace NumLean
 
-namespace CooTensor.Internal
+namespace Tensor.Internal
 
-open Tensor
-
-/-! ### The predicate -/
-
-/-- `σ` is a stable sort permutation of the keys `key`: `σ p` is the source position of the entry at the
-sorted position `p` (the convention of the `LookupMap` tables of `Sort.lean`), the entries read along
-`σ` are non-decreasing, and equal keys keep their source order. -/
-structure StableSortOf {n : Nat} (key : Fin n → Nat) (σ : Fin n → Fin n) : Prop where
-  injective : Function.Injective σ
-  monotone : ∀ p q : Fin n, p ≤ q → key (σ p) ≤ key (σ q)
-  stable : ∀ p q : Fin n, p < q → key (σ p) = key (σ q) → σ p < σ q
-
-namespace StableSortOf
-
-variable {n : Nat} {key key' : Fin n → Nat} {σ : Fin n → Fin n}
-
-theorem surjective (h : StableSortOf key σ) : Function.Surjective σ :=
-  Finite.injective_iff_surjective.1 h.injective
-
-theorem bijective (h : StableSortOf key σ) : Function.Bijective σ :=
-  ⟨h.injective, h.surjective⟩
-
-theorem congr (h : StableSortOf key σ) (hk : ∀ i, key i = key' i) : StableSortOf key' σ where
-  injective := h.injective
-  monotone p q hpq := by simpa [← hk] using h.monotone p q hpq
-  stable p q hpq he := h.stable p q hpq (by simpa [hk] using he)
-
-/-- A stable sort permutation is Mathlib's `Tuple.sort`. -/
-theorem eq_sort (h : StableSortOf key σ) (p : Fin n) : σ p = Tuple.sort key p := by
-  have h' := (Tuple.eq_sort_iff (f := key) (σ := Equiv.ofBijective σ h.bijective)).2
-    ⟨fun p q hpq => h.monotone p q hpq, h.stable⟩
-  exact congrArg (fun e : Equiv.Perm (Fin n) => e p) h'
-
-/-- The key `d * M + low` with `low < M` is strictly monotone in `d`. -/
-private theorem key_lt_of_lt {d d' M low low' : Nat} (hd : d < d') (hl : low < M) :
-    d * M + low < d' * M + low' := by
-  have : (d + 1) * M ≤ d' * M := Nat.mul_le_mul_right M hd
-  rw [Nat.add_mul, Nat.one_mul] at this
-  omega
-
-private theorem digit_eq_of_key_eq {d d' M low low' : Nat} (hl : low < M) (hl' : low' < M)
-    (h : d * M + low = d' * M + low') : d = d' ∧ low = low' := by
-  rcases lt_trichotomy d d' with hd | hd | hd
-  · exact absurd h (key_lt_of_lt hd hl).ne
-  · subst hd; exact ⟨rfl, by omega⟩
-  · exact absurd h.symm (key_lt_of_lt hd hl').ne
-
-/-- The step of the LSD radix sort: `σ` sorts by the lower key `low`, and `τ` sorts stably the digits
-`d` read along `σ`, so that `σ ∘ τ` sorts by `d * M + low`. -/
-theorem comp {low d : Fin n → Nat} {M : Nat} {σ τ : Fin n → Fin n} (hσ : StableSortOf low σ)
-    (hτ : StableSortOf (fun p => d (σ p)) τ) (hlow : ∀ k, low k < M) :
-    StableSortOf (fun k => d k * M + low k) (σ ∘ τ) where
-  injective := hσ.injective.comp hτ.injective
-  monotone p q hpq := by
-    simp only [Function.comp]
-    rcases hpq.eq_or_lt with rfl | hlt
-    · exact le_rfl
-    · have hd := hτ.monotone p q hlt.le
-      rcases hd.eq_or_lt with he | hd
-      · have := hτ.stable p q hlt he
-        have := hσ.monotone _ _ this.le
-        rw [he]
-        exact Nat.add_le_add_left this _
-      · exact (key_lt_of_lt hd (hlow _)).le
-  stable p q hpq he := by
-    simp only [Function.comp] at he ⊢
-    obtain ⟨hd, hl⟩ := digit_eq_of_key_eq (hlow _) (hlow _) he
-    have hτpq := hτ.stable p q hpq hd
-    exact hσ.stable _ _ hτpq hl
-
-end StableSortOf
 
 /-! ### The law of one `bucket?` pass -/
 
@@ -145,17 +72,12 @@ theorem stableSortOf_bucketPass {n : Nat} (keys : Buffer UInt64) (hk : keys.size
 
 /-! ### Reads of the radix loop -/
 
-/-- Entry `i` of the composition `lookupComp outer inner` is `outer.get (inner.get i)`. -/
-theorem get_lookupComp {l m n : Nat} (outer : LookupMap m n) (inner : LookupMap l m) (i : Fin l) :
-    (lookupComp outer inner).get i = outer.get (inner.get i) :=
-  Fin.ext (getNat!_lookupComp outer inner i)
-
 /-- The `getNat!` read of a digit tensor gathered through `perm`: entry `i` is the digit of the source
 position `perm.get i`. -/
 theorem getNat!_gather_data {n : Nat} (digits : Tensor UInt64 (Fin n)) (perm : LookupMap n n)
     (i : Fin n) :
     (Tensor.gather digits perm).data.getNat! i = digits.data.getNat! (perm.get i) := by
-  rw [getNat!_data_eq, Tensor.getElem_gather, ← getNat!_data_eq]
+  rw [Tensor.getNat!_data_eq, Tensor.getElem_gather, ← Tensor.getNat!_data_eq]
 
 /-! ### The pass plan -/
 
@@ -251,31 +173,31 @@ variable {ι : Type} [IndexInteger ι] {n : Nat}
 open IndexInteger
 
 /-- Word `k` of a `UInt64` store built by `IndexInteger.map` is the image of entry `k`. -/
-theorem getNat!_map_uint64 (s : Store ι) (f : ι → UInt64) (k : USize) (hk : k.toNat < size s) :
-    (map (κ := UInt64) s f : Buffer UInt64).getNat! k.toNat = (f (uget s k hk)).toNat := by
-  have hk' : k.toNat < (map (κ := UInt64) s f : Buffer UInt64).size :=
-    lt_of_lt_of_eq hk (size_map (κ := UInt64) s f).symm
+theorem getNat!_map_uint64 (s : IndexInteger.Store ι) (f : ι → UInt64) (k : USize) (hk : k.toNat < IndexInteger.size s) :
+    (IndexInteger.map (κ := UInt64) s f : Buffer UInt64).getNat! k.toNat = (f (IndexInteger.uget s k hk)).toNat := by
+  have hk' : k.toNat < (IndexInteger.map (κ := UInt64) s f : Buffer UInt64).size :=
+    lt_of_lt_of_eq hk (IndexInteger.size_map (κ := UInt64) s f).symm
   rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ hk', ← Buffer.uget_eq_get]
-  exact congrArg UInt64.toNat (uget_ofUFn (size s) (fun k hk => f (uget s k hk)) k hk)
+  exact congrArg UInt64.toNat (IndexInteger.uget_ofUFn (IndexInteger.size s) (fun k hk => f (IndexInteger.uget s k hk)) k hk)
 
 /-- The digit law of a pass: for an entry `x` below `2 ^ (bits * passes)`, word `k` of the digit keys of
 pass `pass < passes` is the digit `x / 2 ^ (bits * pass) % 2 ^ bits`, the mask in the masked passes and
 the unmasked top digit (already below `2 ^ bits`) in the last one. `bits ≤ 64` makes the `UInt64` exact;
 on the word path (`word`) the entry fits a `USize` and the mask and the shift fit the word size. -/
-theorem getNat!_passDigits (s : Store ι) (hs : size s = n) (word : Bool) (bits passes pass : Nat)
-    (hpass : pass < passes) (hbits : bits ≤ 64) (k : USize) (hk : k.toNat < size s)
-    (hx : toNat (uget s k hk) < 2 ^ (bits * passes))
-    (hword : word = true → toNat (uget s k hk) < USize.size ∧ bits ≤ System.Platform.numBits ∧
+theorem getNat!_passDigits (s : IndexInteger.Store ι) (hs : IndexInteger.size s = n) (word : Bool) (bits passes pass : Nat)
+    (hpass : pass < passes) (hbits : bits ≤ 64) (k : USize) (hk : k.toNat < IndexInteger.size s)
+    (hx : IndexInteger.toNat (IndexInteger.uget s k hk) < 2 ^ (bits * passes))
+    (hword : word = true → IndexInteger.toNat (IndexInteger.uget s k hk) < USize.size ∧ bits ≤ System.Platform.numBits ∧
       bits * pass < System.Platform.numBits) :
     (passDigits s hs word bits passes pass).1.getNat! k.toNat =
-      toNat (uget s k hk) / 2 ^ (bits * pass) % 2 ^ bits := by
+      IndexInteger.toNat (IndexInteger.uget s k hk) / 2 ^ (bits * pass) % 2 ^ bits := by
   have h64 : 2 ^ bits ≤ 2 ^ 64 := Nat.pow_le_pow_right (by omega) hbits
-  have hlt : pass + 1 = passes → toNat (uget s k hk) / 2 ^ (bits * pass) < 2 ^ bits := by
+  have hlt : pass + 1 = passes → IndexInteger.toNat (IndexInteger.uget s k hk) / 2 ^ (bits * pass) < 2 ^ bits := by
     intro htop
     rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← Nat.pow_add]
     subst htop
     rwa [Nat.mul_succ, Nat.add_comm] at hx
-  have hmod := Nat.mod_lt (toNat (uget s k hk) / 2 ^ (bits * pass)) (Nat.two_pow_pos bits)
+  have hmod := Nat.mod_lt (IndexInteger.toNat (IndexInteger.uget s k hk) / 2 ^ (bits * pass)) (Nat.two_pow_pos bits)
   cases word with
   | false =>
     unfold passDigits natDigits
@@ -297,7 +219,7 @@ theorem getNat!_passDigits (s : Store ι) (hs : size s = n) (word : Bool) (bits 
     unfold passDigits wordDigits
     simp only [↓reduceIte]
     rw [getNat!_map_uint64 s _ k hk, USize.toNat_toUInt64, USize.toNat_and, USize.toNat_shiftRight,
-      toNat_toUSize _ hxu, USize.toNat_toUSize_of_lt _ (by omega),
+      IndexInteger.toNat_toUSize _ hxu, USize.toNat_toUSize_of_lt _ (by omega),
       Nat.mod_eq_of_lt hsh, Nat.shiftRight_eq_div_pow]
     split
     · next htop =>
@@ -318,7 +240,7 @@ private theorem mod_two_pow_mul_succ (x b t : Nat) :
 /-- The invariant of `radixLoop`: if `perm` sorts the keys modulo `2 ^ (bits * pass)` and the digit keys
 of each pass are the digits of the keys (`hdig`), the remaining `fuel` passes, `pass + fuel = passes`,
 sort the keys modulo `2 ^ (bits * passes)`. -/
-theorem radixLoop_spec (s : Store ι) (hs : size s = n) (word : Bool) (bound bits passes : Nat)
+theorem radixLoop_spec (s : IndexInteger.Store ι) (hs : IndexInteger.size s = n) (word : Bool) (bound bits passes : Nat)
     (key : Fin n → Nat)
     (hdig : ∀ pass < passes, ∀ k : Fin n,
       (passDigits s hs word bits passes pass).1.getNat! k = key k / 2 ^ (bits * pass) % 2 ^ bits)
@@ -344,18 +266,18 @@ theorem radixLoop_spec (s : Store ι) (hs : size s = n) (word : Bool) (bound bit
           rw [getNat!_gather_data]
           exact hdig pass (by omega) _)
         (fun k => Nat.mod_lt _ (Nat.two_pow_pos _))
-      have hget : (lookupComp perm step).get = perm.get ∘ step.get :=
-        funext (get_lookupComp perm step)
+      have hget : (perm.comp step).get = perm.get ∘ step.get :=
+        funext (LookupMap.get_comp perm step)
       rw [hget]
       exact hcomp.congr fun k => (mod_two_pow_mul_succ (key k) bits pass).symm
     next => cases h
 
 /-! ### The kernel -/
 
-/-- The passes of `sortPermutation` for a plan of `passes ≥ 1` passes of `bits` bits that covers the keys
+/-- The passes of `radixSortAt?` for a plan of `passes ≥ 1` passes of `bits` bits that covers the keys
 (`hcover`), the digit keys of each pass being the digits of the keys (`hdig`): the first `bucketPass`,
 then `radixLoop` from pass `1`. -/
-theorem sortPasses_spec (s : Store ι) (hs : size s = n) (word : Bool) (bound bits passes : Nat)
+theorem sortPasses_spec (s : IndexInteger.Store ι) (hs : IndexInteger.size s = n) (word : Bool) (bound bits passes : Nat)
     (key : Fin n → Nat)
     (hdig : ∀ pass < passes, ∀ k : Fin n,
       (passDigits s hs word bits passes pass).1.getNat! k = key k / 2 ^ (bits * pass) % 2 ^ bits)
@@ -373,10 +295,10 @@ theorem sortPasses_spec (s : Store ι) (hs : size s = n) (word : Bool) (bound bi
     exact hres.congr fun k => Nat.mod_eq_of_lt (hcover k)
   next => cases h
 
-/-- The digit keys of a pass of `sortPermutation` are the digits of the keys: `getNat!_passDigits` at
+/-- The digit keys of a pass of `radixSortAt?` are the digits of the keys: `getNat!_passDigits` at
 the plan of `sortPlan`, read at the position `k` of the keys. -/
-theorem passDigits_sortPlan (s : Store ι) (hs : size s = n) (bound : Nat) (key : Fin n → Nat)
-    (hkey : ∀ (k : USize) (hk : k.toNat < size s), key ⟨k.toNat, hs ▸ hk⟩ = toNat (uget s k hk))
+theorem passDigits_sortPlan (s : IndexInteger.Store ι) (hs : IndexInteger.size s = n) (bound : Nat) (key : Fin n → Nat)
+    (hkey : ∀ (k : USize) (hk : k.toNat < IndexInteger.size s), key ⟨k.toNat, hs ▸ hk⟩ = IndexInteger.toNat (IndexInteger.uget s k hk))
     (hb : ∀ k, key k < bound) (hn : n < USize.size ∧ n < 2 ^ 63) (pass : Nat)
     (hpass : pass < (sortPlan n bound).2) (k : Fin n) :
     (passDigits s hs (decide (bound ≤ USize.size)) (sortPlan n bound).1 (sortPlan n bound).2
@@ -384,8 +306,8 @@ theorem passDigits_sortPlan (s : Store ι) (hs : size s = n) (bound : Nat) (key 
       key k / 2 ^ ((sortPlan n bound).1 * pass) % 2 ^ (sortPlan n bound).1 := by
   obtain ⟨hp1, hL, hbits, hbL, hsh⟩ := sortPlan_spec n bound hn.2
   have hku : (k.1.toUSize).toNat = k.1 := USize.toNat_toUSize_of_lt _ (by omega)
-  have hk : (k.1.toUSize).toNat < size s := by rw [hku, hs]; exact k.2
-  have hkey' : key k = toNat (uget s _ hk) := by
+  have hk : (k.1.toUSize).toNat < IndexInteger.size s := by rw [hku, hs]; exact k.2
+  have hkey' : key k = IndexInteger.toNat (IndexInteger.uget s _ hk) := by
     rw [← hkey _ hk]; congr 1; exact Fin.ext hku.symm
   have hcover : key k < 2 ^ ((sortPlan n bound).1 * (sortPlan n bound).2) :=
     Nat.lt_of_lt_of_le (hb k) (Nat.le_trans (le_two_pow_boundBits bound)
@@ -407,13 +329,13 @@ theorem passDigits_sortPlan (s : Store ι) (hs : size s = n) (bound : Nat) (key 
       refine ⟨by rw [← hkey']; have := hb k; omega, by omega, ?_⟩
       rcases hsh (by omega) pass hpass with e | e <;> omega
 
-/-- `sortPermutation` is a stable sort of the entries: for keys `key` that are the entries of `s`
+/-- `radixSortAt?` is a stable sort of the entries: for keys `key` that are the entries of `s`
 (`hkey`) and below `bound` (`hb`), the permutation it returns sorts them stably. -/
-theorem sortPermutation_spec (s : Store ι) (hs : size s = n) (bound : Nat) (key : Fin n → Nat)
-    (hkey : ∀ (k : USize) (hk : k.toNat < size s), key ⟨k.toNat, hs ▸ hk⟩ = toNat (uget s k hk))
-    (hb : ∀ k, key k < bound) {perm : LookupMap n n} (h : sortPermutation s hs bound = some perm) :
+theorem radixSortAt?_spec (s : IndexInteger.Store ι) (hs : IndexInteger.size s = n) (bound : Nat) (key : Fin n → Nat)
+    (hkey : ∀ (k : USize) (hk : k.toNat < IndexInteger.size s), key ⟨k.toNat, hs ▸ hk⟩ = IndexInteger.toNat (IndexInteger.uget s k hk))
+    (hb : ∀ k, key k < bound) {perm : LookupMap n n} (h : radixSortAt? s hs bound = some perm) :
     StableSortOf key perm.get := by
-  unfold sortPermutation at h
+  unfold radixSortAt? at h
   split at h
   next hn =>
     obtain ⟨hp1, hL, -, -, -⟩ := sortPlan_spec n bound hn.2
@@ -422,6 +344,6 @@ theorem sortPermutation_spec (s : Store ι) (hs : size s = n) (bound : Nat) (key
         (Nat.pow_le_pow_right (by omega) hL))) h
   next => cases h
 
-end CooTensor.Internal
+end Tensor.Internal
 
 end NumLean

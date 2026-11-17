@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
-public import NumLean.Sparse.Internal.CooTensor.SortSpec
+public import NumLean.Tensor.RadixSort
 public import NumLean.Tensor.Bucket
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Tensor.CompressedLemmas
@@ -11,7 +11,7 @@ public import NumLean.Tensor.CompressedLemmas
 
 The conversion `compressByInner` (`CompressByInner.lean`) sorts the stored positions of a layout
 `L : CompressedLayout X a b` stably by their inner index: a permutation `σ` (sorted position ↦ stored
-position) with `StableSortOf (fun k => L.pattern.indices[k]) σ` (`CooTensor.Internal.StableSortOf`).
+position) with `Tensor.StableSortOf (fun k => L.pattern.indices[k]) σ` (`Tensor.StableSortOf`).
 These are the facts that make the arrays it builds those of the formula
 (`Internal.compressByInnerFormula`, `CompressByInnerFormula.lean`):
 
@@ -47,7 +47,7 @@ variable (L : CompressedLayout X a b) {σ : Fin L.pattern.nnz → Fin L.pattern.
 /-- The sorted positions below the pointer `t` of the counted pointers are those whose inner index is
 below `t`: the count of `getElem_countOffsets` does not change along the bijection `σ`, and the inner
 indices read along `σ` are non-decreasing. -/
-theorem lt_countOffsets_iff_of_sort (hσ : StableSortOf (fun k => L.pattern.indices[k]) σ)
+theorem lt_countOffsets_iff_of_sort (hσ : Tensor.StableSortOf (fun k => L.pattern.indices[k]) σ)
     (t : Fin (b + 1)) (p : Fin L.pattern.nnz) :
     p.1 < (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[t] ↔
       L.pattern.indices[σ p] < t.1 := by
@@ -74,7 +74,7 @@ theorem lt_countOffsets_iff_of_sort (hσ : StableSortOf (fun k => L.pattern.indi
     exact Nat.lt_of_le_of_lt (hm (Finset.mem_Iic.1 hj)) hp
 
 /-- The segment `s` of the counted pointers is the sorted positions whose inner index is `s`. -/
-theorem countOffsets_segment_iff_of_sort (hσ : StableSortOf (fun k => L.pattern.indices[k]) σ)
+theorem countOffsets_segment_iff_of_sort (hσ : Tensor.StableSortOf (fun k => L.pattern.indices[k]) σ)
     (s : Fin b) (p : Fin L.pattern.nnz) :
     (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[s.castSucc] ≤ p.1 ∧
         p.1 < (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[s.succ] ↔
@@ -103,7 +103,7 @@ theorem eq_of_outer_eq_of_indices_eq {k k' : Fin L.pattern.nnz}
 
 /-- Within one inner index, the outer indices read along the sort increase strictly: the sort is
 stable, the segments of the stored positions are in order, and one segment holds an inner index once. -/
-theorem outer_lt_of_sort (hσ : StableSortOf (fun k => L.pattern.indices[k]) σ)
+theorem outer_lt_of_sort (hσ : Tensor.StableSortOf (fun k => L.pattern.indices[k]) σ)
     {p q : Fin L.pattern.nnz} (hpq : p < q)
     (he : L.pattern.indices[σ p] = L.pattern.indices[σ q]) :
     L.pattern.outer (σ p) < L.pattern.outer (σ q) := by
@@ -142,7 +142,7 @@ private theorem storedByInner_iff (r : Fin (b * a)) :
 /-- The inner-major positions `outer + a * inner` of the stored positions, read along the sort, are the
 kept positions of the formula, in the same order: both lists are strictly increasing and have the same
 members. -/
-theorem linear_eq_keptPositions_of_sort (hσ : StableSortOf (fun k => L.pattern.indices[k]) σ) :
+theorem linear_eq_keptPositions_of_sort (hσ : Tensor.StableSortOf (fun k => L.pattern.indices[k]) σ) :
     List.ofFn (fun p : Fin L.pattern.nnz =>
         (toFin ((⟨L.pattern.indices[σ p], L.pattern.bounded (σ p)⟩ : Fin b),
           L.pattern.outer (σ p)) : Fin (b * a))) =
@@ -175,7 +175,7 @@ theorem linear_eq_keptPositions_of_sort (hσ : StableSortOf (fun k => L.pattern.
 
 /-- The formula keeps `nnz` positions. -/
 theorem length_keptPositions_storedByInner
-    (hσ : StableSortOf (fun k => L.pattern.indices[k]) σ) :
+    (hσ : Tensor.StableSortOf (fun k => L.pattern.indices[k]) σ) :
     (keptPositions (b * a) (storedByInner L)).length = L.pattern.nnz := by
   rw [← linear_eq_keptPositions_of_sort L hσ, List.length_ofFn]
 

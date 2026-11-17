@@ -544,6 +544,25 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
 - IR test change: `Tests/Sparse/DispatchCheck.lean`, a comment only: `scatterLoop` → `ArrayType.Internal.blocksLoop`. No assertion
   of `SparseVectorIR`, `CooTensorIR` or `SparseMatrixProductIR` changed, and all pass.
 
+- `NumLean.CooTensor.Internal.lookupComp` → `NumLean.Tensor.LookupMap.comp`, `get_lookupComp` → `Tensor.LookupMap.get_comp`
+  (`NumLean/Tensor/Lookup.lean`; the table is built with `Buffer.ofFn`, not `Tensor.gather`); `lookupTensor` →
+  `Tensor.LookupMap.toTensor`; `CooTensor.Internal.getNat!_data_eq` → `Tensor.getNat!_data_eq`; `getNat!_lookupComp`: deleted (no user).
+- `NumLean.CooTensor.Internal.StableSortOf` (with `surjective`, `bijective`, `congr`, `eq_sort`, `comp`) → `NumLean.Tensor.StableSortOf`,
+  `NumLean/Tensor/Bucket.lean`. `sortPermutation` → `Tensor.radixSortAt?` (`NumLean/Tensor/RadixSort.lean`, a wrapper of the kernel
+  `Tensor.Internal.radixSortAt?`), `sortPermutation_spec` → `Tensor.radixSortAt?_spec` (and `Tensor.Internal.radixSortAt?_spec`),
+  `sortPermutationStorage` → `Tensor.Internal.radixSortStorage`; new `Tensor.radixSort?` and `Tensor.radixSort?_spec` (64-bit keys).
+  The new tier-1 file is `Tensor/RadixSort.lean`, not `Tensor/Bucket.lean` as the step says: the kernel calls `bucket?`, so `Bucket.lean`
+  cannot import it. Kernel pieces `wordDigits`, `natDigits`, `passDigits`, `passBuckets`, `bucketPass`, `radixLoop`, `boundBits`,
+  `sortPlan` and the proofs (`stableSortOf_bucketPass`, `bucket?_keys`, `sortPlan_spec`, `getNat!_passDigits`, `radixLoop_spec`,
+  `sortPasses_spec`, `passDigits_sortPlan`, …) → `NumLean.Tensor.Internal.*`, `NumLean/Tensor/Internal/RadixSort.lean` and `RadixSortSpec.lean`.
+  Modules `NumLean.Sparse.Internal.CooTensor.Sort` and `SortSpec`: deleted. Not added (reasons in the gap file): `Sorted`,
+  `Sorted.Certificate`, `inverse`, `Tensor.bucket?_eq_some_of_keysInRange`.
+- IR test changes (names only; every assertion is unchanged and passes): `Tests/Sparse/CooTensorIR.lean`: `CooTensor.Internal.sortPermutationStorage` →
+  `Tensor.Internal.radixSortStorage`, `NumLean.CooTensor.Internal.sortPermutation` → `NumLean.Tensor.Internal.radixSortAt?`,
+  `NumLean.CooTensor.Internal.bucketPass` → `NumLean.Tensor.Internal.bucketPass`; `Tests/Sparse/CompressedIR.lean`:
+  `NumLean.CooTensor.Internal.sortPermutation` → `NumLean.Tensor.Internal.radixSortAt?`. The run tests `CooTensorSortRun.lean` and
+  `CompressedConversionRun.lean` switch `sortPermutationStorage` and `CooTensor.Internal.sortPlan` likewise.
+
 ## Phase 3: Documentation and close
 
 - `NumLean/README.md` gets a short section on sparse formats (what exists, where); the module docstrings of

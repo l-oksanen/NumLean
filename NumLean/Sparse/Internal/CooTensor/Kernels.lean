@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.SparseVector.Kernels
 public import NumLean.Storage.Internal.IndexArray.Raw
-public import NumLean.Sparse.Internal.CooTensor.Sort
+public import NumLean.Tensor.RadixSort
 public import NumLean.Tensor.Internal.LookupMapRead
 
 /-!
@@ -23,7 +23,7 @@ kernel returns `none` (the caller runs the formula) if a size does not fit a `US
 being positions below `nI` (`hb`) is a hypothesis of the kernel.
 
 The kernel of `CooTensor.compress` (`compressKernel` in `CompressKernel.lean`, dispatched by `Internal.compress`) runs three
-stages: the stable sort permutation of the positions (`sortPermutation`, `Sort.lean`), one pass along
+stages: the stable sort permutation of the positions (`Tensor.radixSortAt?`, `Tensor/RadixSort.lean`), one pass along
 it that pushes each distinct position once into a store of the entry type chosen from `nI` and writes
 the run number `slot[k]` of every entry (`runNumbers`), and the scatter-add above through `slot` into
 `replicate 0` of one entry per run. The value of a run is then the sum of its entries in stored order

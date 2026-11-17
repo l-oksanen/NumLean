@@ -46,12 +46,12 @@ open NumLean NumLean.CodegenCheck
 
 @[noinline] def sortProbe (a : IndexArray.Storage 100) (bound : Nat) :
     Option (Tensor.LookupMap 100 100) :=
-  CooTensor.Internal.sortPermutationStorage a bound
+  Tensor.Internal.radixSortStorage a bound
 
 run_meta do
   assertIRLacks ``sortProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
   assertIRHas ``sortProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
-    "USize.shiftRight", "USize.land", "NumLean.CooTensor.Internal.bucketPass"] (family := true)
+    "USize.shiftRight", "USize.land", "NumLean.Tensor.Internal.bucketPass"] (family := true)
 
 end NumLean.CooTensorIRTests
 
@@ -89,7 +89,7 @@ run_meta do
       if containsStr text needle then
         Lean.throwError "{d.name} mentions `{needle}`:\n{text}"
   assertIRHas ``compressProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
-    "UInt32.decEq", "UInt64.decEq", "NumLean.CooTensor.Internal.sortPermutation",
+    "UInt32.decEq", "UInt64.decEq", "NumLean.Tensor.Internal.radixSortAt?",
     "NumLean.CooTensor.Internal.scatterAddLoop"]
     (family := true)
   checkDispatch ``compressProbe ``CooTensor.Internal.compressFormula

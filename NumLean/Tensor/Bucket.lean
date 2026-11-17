@@ -5,6 +5,7 @@ public import NumLean.Tensor.Ragged
 public import NumLean.Tensor.Internal.BucketCertificate
 public import NumLean.Tensor.Internal.BucketSort
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
+public import Mathlib.Data.Fin.Tuple.Sort
 
 /-!
 # Stable bucketing of packed keys
@@ -35,6 +36,11 @@ storage (`bucket?` takes `Buffer UInt64` keys): entry `s` of the result is the n
 bucket `s` is exactly the positions with the key `s` (`countOffsets_le_and_lt_iff`). Its kernel and the proofs
 are in `Tensor/Internal/CountOffsets*.lean`. `bucketCounts` and `bucketOffsets` of the counting sort above are
 not defined through it.
+
+`Tensor.StableSortOf key σ` says that the permutation `σ`, a map from a sorted position to a source position, reads the
+keys `key` in non-decreasing order and keeps the source order of equal keys (`eq_sort` ties it to Mathlib's
+`Tuple.sort`, `comp` is the step of an LSD radix sort). It is the specification of each `bucket?` pass and of
+`Tensor.radixSortAt?` (`Tensor/RadixSort.lean`).
 
 Consumers: `sourceMap` (the permutation as a `LookupMap`), `gather` (the values in bucket order),
 `toRagged` (the gathered values with the certified offsets as a `Ragged` tensor) and `raggedBucket`.
@@ -155,6 +161,76 @@ theorem bucket?_eq_none_of_key_out_of_range (nBuckets : Nat) (keys : Buffer UInt
   · next hRange =>
     exact False.elim ((Nat.not_lt_of_ge h) (hRange i))
   · rfl
+
+/-! ### The specification of a sort permutation -/
+
+/-- `σ` is a stable sort permutation of the keys `key`: `σ p` is the source position of the entry at the
+sorted position `p` (the convention of the `LookupMap` tables), the entries read along
+`σ` are non-decreasing, and equal keys keep their source order. -/
+structure StableSortOf {n : Nat} (key : Fin n → Nat) (σ : Fin n → Fin n) : Prop where
+  injective : Function.Injective σ
+  monotone : ∀ p q : Fin n, p ≤ q → key (σ p) ≤ key (σ q)
+  stable : ∀ p q : Fin n, p < q → key (σ p) = key (σ q) → σ p < σ q
+
+namespace StableSortOf
+
+variable {n : Nat} {key key' : Fin n → Nat} {σ : Fin n → Fin n}
+
+theorem surjective (h : StableSortOf key σ) : Function.Surjective σ :=
+  Finite.injective_iff_surjective.1 h.injective
+
+theorem bijective (h : StableSortOf key σ) : Function.Bijective σ :=
+  ⟨h.injective, h.surjective⟩
+
+theorem congr (h : StableSortOf key σ) (hk : ∀ i, key i = key' i) : StableSortOf key' σ where
+  injective := h.injective
+  monotone p q hpq := by simpa [← hk] using h.monotone p q hpq
+  stable p q hpq he := h.stable p q hpq (by simpa [hk] using he)
+
+/-- A stable sort permutation is Mathlib's `Tuple.sort`. -/
+theorem eq_sort (h : StableSortOf key σ) (p : Fin n) : σ p = Tuple.sort key p := by
+  have h' := (Tuple.eq_sort_iff (f := key) (σ := Equiv.ofBijective σ h.bijective)).2
+    ⟨fun p q hpq => h.monotone p q hpq, h.stable⟩
+  exact congrArg (fun e : Equiv.Perm (Fin n) => e p) h'
+
+/-- The key `d * M + low` with `low < M` is strictly monotone in `d`. -/
+private theorem key_lt_of_lt {d d' M low low' : Nat} (hd : d < d') (hl : low < M) :
+    d * M + low < d' * M + low' := by
+  have : (d + 1) * M ≤ d' * M := Nat.mul_le_mul_right M hd
+  rw [Nat.add_mul, Nat.one_mul] at this
+  omega
+
+private theorem digit_eq_of_key_eq {d d' M low low' : Nat} (hl : low < M) (hl' : low' < M)
+    (h : d * M + low = d' * M + low') : d = d' ∧ low = low' := by
+  rcases lt_trichotomy d d' with hd | hd | hd
+  · exact absurd h (key_lt_of_lt hd hl).ne
+  · subst hd; exact ⟨rfl, by omega⟩
+  · exact absurd h.symm (key_lt_of_lt hd hl').ne
+
+/-- The step of the LSD radix sort: `σ` sorts by the lower key `low`, and `τ` sorts stably the digits
+`d` read along `σ`, so that `σ ∘ τ` sorts by `d * M + low`. -/
+theorem comp {low d : Fin n → Nat} {M : Nat} {σ τ : Fin n → Fin n} (hσ : StableSortOf low σ)
+    (hτ : StableSortOf (fun p => d (σ p)) τ) (hlow : ∀ k, low k < M) :
+    StableSortOf (fun k => d k * M + low k) (σ ∘ τ) where
+  injective := hσ.injective.comp hτ.injective
+  monotone p q hpq := by
+    simp only [Function.comp]
+    rcases hpq.eq_or_lt with rfl | hlt
+    · exact le_rfl
+    · have hd := hτ.monotone p q hlt.le
+      rcases hd.eq_or_lt with he | hd
+      · have := hτ.stable p q hlt he
+        have := hσ.monotone _ _ this.le
+        rw [he]
+        exact Nat.add_le_add_left this _
+      · exact (key_lt_of_lt hd (hlow _)).le
+  stable p q hpq he := by
+    simp only [Function.comp] at he ⊢
+    obtain ⟨hd, hl⟩ := digit_eq_of_key_eq (hlow _) (hlow _) he
+    have hτpq := hτ.stable p q hpq hd
+    exact hσ.stable _ _ hτpq hl
+
+end StableSortOf
 
 section CountOffsets
 

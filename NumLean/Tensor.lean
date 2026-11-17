@@ -45,6 +45,8 @@ public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Tensor.Internal.Notation.Meta
 public import NumLean.Tensor.Internal.Notation.Slice
 public import NumLean.Tensor.Internal.ProductEntries
+public import NumLean.Tensor.Internal.RadixSort
+public import NumLean.Tensor.Internal.RadixSortSpec
 public import NumLean.Tensor.Internal.ReadBlock
 public import NumLean.Tensor.Internal.RealAction
 public import NumLean.Tensor.Lookup
@@ -54,6 +56,7 @@ public import NumLean.Tensor.MaxEntry
 public import NumLean.Tensor.NDArray
 public import NumLean.Tensor.NDArrayLemmas
 public import NumLean.Tensor.Notation
+public import NumLean.Tensor.RadixSort
 public import NumLean.Tensor.Ragged
 public import NumLean.Tensor.Reshape
 public import NumLean.Tensor.Scatter

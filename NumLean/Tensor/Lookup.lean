@@ -1,5 +1,7 @@
 module
 
+public import NumLean.Scalar.Integers
+public import NumLean.Tensor.Basic
 public import NumLean.Storage.BufferBuild
 public import NumLean.Storage.BufferBuildLemmas
 public import NumLean.Storage.Internal.BufferBuild
@@ -14,7 +16,8 @@ public import NumLean.Mathlib.Data.Nat.All
 (`LookupMap.Valid`, `mk?`), for the non-affine index maps (permutations, gathers) that a `Layout`
 cannot express. Indices and offsets are `UInt64` (`UInt64.toUSize` is free on 64-bit targets), read as a
 `Nat` with `Buffer.getNat!`; `LookupMap`, `Ragged` and `Bucketed` each carry one `valid` field, of a `Prop`
-structure with named fields, which `mk?` decides with `Nat.decideForallFin`. `get` reads an entry, `ofFn` and `identity` build tables, and `Tensor.gather`
+structure with named fields, which `mk?` decides with `Nat.decideForallFin`. `get` reads an entry, `ofFn` and `identity` build tables, `comp` composes two maps (`get_comp`), `toTensor` is
+the table as a `UInt64` tensor (the source of a gather, read back by `Tensor.getNat!_data_eq`), and `Tensor.gather`
 (`Tensor/Gather.lean`) uses a map to read a tensor.
 -/
 
@@ -22,6 +25,18 @@ structure with named fields, which `mk?` decides with `Nat.decideForallFin`. `ge
 
 namespace NumLean
 namespace Tensor
+
+/-- The entry `i` of a `UInt64` tensor is the word `i` of its data, read by `Buffer.getNat!` as `LookupMap`
+and `Bucketed` read their tables. -/
+theorem getNat!_data_eq {n : Nat} (t : Tensor UInt64 (Fin n)) (i : Fin n) :
+    t.data.getNat! i = t[i].toNat := by
+  rw [Tensor.getElem_eq_get]
+  simp only [Tensor.get, HasFlatRepr.get]
+  have : i.1 < t.data.size := by have := t.size_data; simp [ArrayType.size] at this; omega
+  rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ this]
+  congr 1
+  simp [ArrayType.get, Tensor.offset]
+  rfl
 
 namespace LookupMap
 
@@ -121,6 +136,35 @@ theorem identity_table (n : Nat) (hn : n < 2 ^ 64) :
 @[simp]
 theorem get_identity (n : Nat) (hn : n < 2 ^ 64) (i : Fin n) :
     (identity n hn).get i = i := get_ofFn n n id hn i
+
+/-- The table of `map` as a `UInt64` tensor, the source of a gather. -/
+def toTensor {m n : Nat} (map : LookupMap m n) : Tensor UInt64 (Fin m) :=
+  ⟨map.table, by simp [ArrayType.size]⟩
+
+/-- The word `i` of a table is the value that `get` reads, as a `UInt64` read of the buffer. -/
+theorem getNat!_table_eq_get {m n : Nat} (map : LookupMap m n) (i : Nat) (hi : i < m) :
+    map.table.getNat! i = (map.table.get i (by rw [map.table_size]; exact hi)).toNat := by
+  rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ (by rw [map.table_size]; exact hi)]
+
+/-- The composition `i ↦ outer (inner i)` of two lookup maps. Its table is built directly, one word of the table
+of `outer` per entry of `inner` (`Buffer.ofFn`), with no bound on `n`: the words are those of `outer`. -/
+def comp {l m n : Nat} (outer : LookupMap m n) (inner : LookupMap l m) : LookupMap l n where
+  table := Buffer.ofFn l fun i =>
+    outer.table.get (inner.get i).1 (by rw [outer.table_size]; exact (inner.get i).2)
+  valid := by
+    refine ⟨by simp, fun i => ?_⟩
+    rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ (by simp), Buffer.get_ofFn]
+    rw [← getNat!_table_eq_get outer _ (inner.get i).2]
+    exact outer.valid.getNat!_lt _
+
+/-- Entry `i` of the composition is entry `inner i` of `outer`. -/
+theorem get_comp {l m n : Nat} (outer : LookupMap m n) (inner : LookupMap l m) (i : Fin l) :
+    (outer.comp inner).get i = outer.get (inner.get i) := by
+  apply Fin.ext
+  change (Buffer.ofFn l fun i =>
+    outer.table.get (inner.get i).1 (by rw [outer.table_size]; exact (inner.get i).2)).getNat! i.1 = _
+  rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ (by simp), Buffer.get_ofFn]
+  exact (getNat!_table_eq_get outer _ (inner.get i).2).symm
 
 end LookupMap
 end Tensor
