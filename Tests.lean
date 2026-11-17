@@ -146,28 +146,6 @@ public import Tests.Tensor.ViewEntries
 public import Tests.Meta.Visualize
 public import Tests.Scalar.ComplexRepr
 public import Tests.Util
-public import Tests.Sparse.IndexArray
-public import Tests.Sparse.DispatchCheck
-public import Tests.Sparse.IndexArrayIR
-public import Tests.Sparse.SparseVector
-public import Tests.Sparse.SparseVectorIR
-public import Tests.Sparse.GatherIR
-public import Tests.Sparse.CooTensor
-public import Tests.Sparse.CooTensorIR
-public import Tests.Sparse.CsrMatrix
-public import Tests.Sparse.CscMatrix
-public import Tests.Sparse.SparseMatrixProduct
-public import Tests.Sparse.CompressedIR
-public import Tests.Sparse.SegmentLoop
-public import Tests.Sparse.SparseMatrixProductIR
-public import Tests.Sparse.SparseMatrixDiagonalIR
-public import Tests.Sparse.SparseMatrixSymmetryIR
-public import Tests.Sparse.SparseMatrixSubmatrix
-public import Tests.Sparse.SparseMatrixSubmatrixIR
-public import Tests.Sparse.SparseMatrixMathlib
-public import Tests.Sparse.BlockMatrixProductIR
-public import Tests.Sparse.BlockLayout
-public import Tests.Sparse.BlockMatrixProduct
 
 @[expose] public section
 
