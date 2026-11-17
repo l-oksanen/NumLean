@@ -26,6 +26,13 @@ NumLean", the table of target files) and `NUMLEAN_GAPS.md` (the entries, with pr
 5. **Not in this plan:** the `IndexArray`/`LookupMap` "one index storage" unification (a later plan, after this
    one), the signed index class `IndexIntOps` and re-basing `IndexInteger` on it (`int_index_findings.md` R1, R7),
    any flip of `R^[n]` to `Idx 0 n`, the device side (NumLeanOpenCL).
+6. **The `select` benchmark is over budget and stays so** (Tomáš, 2026-11-17 15:18, "ok go with (a)"): all six
+   `select` kernels run at 1.6 to 1.95 times their C baseline (budget 1.5), as in NumLeanSparse's own gated record.
+   This plan does not make them faster and does not change their budget; a faster `select` is a later plan.
+   (The plan's own rule, not part of the decision: Rule 6 guards against a regression.)
+7. **One guarded edit of an IR test** (Tomáš, 2026-11-17 13:49, "sure go with (a)"): `isFormula` in
+   `checkDispatchShape` of `Tests/Sparse/DispatchCheck.lean` became `!isClosed c && (…)`; no `run_meta` assertion
+   changed (Phase 1 record, section 4).
 
 ## Rules
 
@@ -44,6 +51,10 @@ NumLean", the table of target files) and `NUMLEAN_GAPS.md` (the entries, with pr
    (`NumLeanSparseTests/Main.lean`) run under `lake test`; the IR tests keep their assertions unchanged.
 6. **Benchmarks:** the package's three benchmarks (`spmv`, `bsrmv`, `select`) keep their C baselines and budgets;
    a phase that touches a kernel reruns the affected benchmark in a gated run and appends to `perf/kernels/`.
+   `spmv` and `bsrmv` must stay within budget. For `select` (decision 6) the plan's own guard is a regression
+   check: the ratio of each kernel to its C baseline is compared with its ratio in section 5 of the Phase 1
+   record, and a rise beyond run-to-run noise is a finding (noise is judged from the two records at hand: the package's 2-round
+   run had 1.53 to 2.09 over the kernels, the 8-round run of Phase 1 has 1.62 to 1.95).
 7. **Mathlib is never compiled** (no `lake clean`, `lake update`, no edits under `.lake`). The two new Mathlib
    imports of `SparseMatrixMathlib` (`Mathlib.LinearAlgebra.Matrix.Symmetric`, `Mathlib.LinearAlgebra.Matrix.PosDef`)
    are in the cache.
@@ -51,7 +62,7 @@ NumLean", the table of target files) and `NUMLEAN_GAPS.md` (the entries, with pr
    beyond the 2 allowed sites; `scripts/check_trusted_sparse.py` (Phase 1) checks it on `NumLean/Sparse/` and
    whatever Phase 2 moves out of it.
 
-## Phase 1: Plain copy
+## Phase 1: Plain copy [done]
 
 Copy the package into this repository so that it builds as part of NumLean, with every test and benchmark of the
 package passing as it does in NumLeanSparse.
@@ -288,7 +299,7 @@ Applied in this order to every copied file (a later one must not run before an e
 - **Import cycle.** 31 library files had the line `public import NumLean`, which is a cycle now that `NumLean.lean` imports `NumLean.Sparse`. Each is replaced by the 14 topic umbrellas, in the order of `NumLean.lean`; the import closure is the same. `NumLean.lean` has one added line, `public import NumLean.Sparse` (between `SmallTensor` and `Storage`).
 - **Test headers.** 40 test files were not modules (the 11 non-module IR files and the 29 run-time files); they got `module`, `public import` and `@[expose] public section`. `CompressedRawRun.lean` has plain `public section`. No file needed `import all`.
 - **`main`.** `NumLeanSparseTests/Main.lean`'s `main` is `NumLean.Tests.Sparse.run` (it prints `sparse tests: all passed` instead of `numleansparsetests: all passed`); `Tests.lean` imports the 29 run-time modules in the old `Main.lean` order (`UnsafeStorage` first, `Main` last) and its `main` calls `NumLean.Tests.Sparse.run` just before `tests done!`.
-- **One edit beyond the substitutions, by decision (a) of Tomáš.** `Tests/Sparse/DispatchCheck.lean`: `isFormula` in `checkDispatchShape` became `!isClosed c && (…)`, with a comment. Under the module name `Tests.Sparse.…` the compiler shares a closed constant between the probes of one file, and its name contains `mirrorFoldFormula._at_`, so `SparseMatrixSymmetryIR` counted it as a second call of the formula. Closed constants stay covered by the existing `isClosed` rule; no `run_meta` assertion changed. The other 10 IR files are identical to the substituted originals.
+- **One edit beyond the substitutions, by decision (a) of Tomáš (13:49).** `Tests/Sparse/DispatchCheck.lean`: `isFormula` in `checkDispatchShape` became `!isClosed c && (…)`, with a comment. Under the module name `Tests.Sparse.…` the compiler shares a closed constant between the probes of one file, and its name contains `mirrorFoldFormula._at_`, so `SparseMatrixSymmetryIR` counted it as a second call of the formula. Closed constants stay covered by the existing `isClosed` rule; no `run_meta` assertion changed. The other 10 IR files are identical to the substituted originals.
 - **Lean options.** No sparse-specific Lean option or library was needed (`lakefile.lean` changed only by the `sparseBenchmark` executable, with the link arguments of the other benchmark executables).
 - **Perf history.** The three `perf/kernels/` records are copied verbatim (`cmp` equal); the gated run of s6 is appended to each.
 - **Running the benchmark.** `sparseBenchmark` links `libNumLeanNative.so` dynamically; the three scripts put `.lake/build/lib` on `LD_LIBRARY_PATH` in their `--lean` command (`env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/sparseBenchmark ...`), so no environment setup is needed. The s6 runs set the variable by hand, before this fix.
@@ -300,7 +311,7 @@ Applied in this order to every copied file (a later one must not run before an e
 - `spmv` (`ok=true`, load_max 3.13): `csr_matvec_laplace5_i32` 1.022, `csr_matvec_laplace5_i64` 1.049, `csr_vecmat_laplace5_i32` 1.133, `csr_vecmat_laplace5_i64` 1.135, `csr_matvec_random10_i32` 1.066, `csr_matvec_random10_i64` 1.017, `csr_vecmat_random10_i32` 1.012, `csr_vecmat_random10_i64` 1.029. NumLeanSparse had 0.85 to 1.14 at `e721d06`.
 - `bsrmv` (`ok=true`, load_max 4.73, gate 6): `bsr3_matvec_laplace5_i32` 1.462, `bsr3_matvec_laplace5_i64` 1.347, `bsr3_vecmat_laplace5_i32` 1.202, `bsr3_vecmat_laplace5_i64` 1.407. Within budget; the i32 matvec and i64 vecmat are close to it. NumLeanSparse had 1.29 to 1.45 at `e721d06`.
 - `select` (**`ok=false`**, load_max 1.94): `csr_diagonal_laplace5_i32` 1.950, `csr_diagonal_laplace5_i64` 1.616, `csr_submatrix_ff_laplace5_i32` 1.803, `csr_submatrix_ff_laplace5_i64` 1.820, `csr_submatrix_fc_laplace5_i32` 1.709, `csr_submatrix_fc_laplace5_i64` 1.631. All six are over the budget. NumLeanSparse's only gated record (`4ff31fe`, 2 rounds) had 1.53 to 2.09, so this is the carried-over finding, now confirmed with 8 rounds.
-- **Decision taken (Tomáš, twice, "go with (a)"):** Phase 1 accepts the `select` finding as NumLeanSparse does; no kernel, budget or C source was changed. Making the select kernels faster belongs to a later plan. The harness exits 1 for an over-budget kernel and still appends the line.
+- **Decision taken (Tomáš, 15:18, "ok go with (a)"):** Phase 1 accepts the `select` finding as NumLeanSparse does; no kernel, budget or C source was changed. Making the select kernels faster belongs to a later plan. The harness exits 1 for an over-budget kernel and still appends the line.
 
 **The exit-criterion checks on the final tree:**
 
@@ -350,7 +361,7 @@ plan added an equivalent (e.g. in `Index/`, `Loop/`, `Storage/`), use it.
 **Exit criterion:** every entry of `ai/notes/sparse_merge_gaps.md` is marked done (with the final name and file)
 or carries a reason; a search over `NumLean/` finds no second definition of what an entry moved; the public
 sparse API (the topic files of `NumLean/Sparse/`) has the same statements as after Phase 1; build, `lake test`,
-IR tests, `check_trusted_sparse.py` pass; the benchmarks whose kernels moved are rerun within budget.
+IR tests, `check_trusted_sparse.py` pass; the benchmarks whose kernels moved are rerun in a gated run (`spmv`, `bsrmv` within budget; `select` by the regression check of Rule 6). The IR tests may change only the names that this phase renames or deletes, each listed in the phase record, and the property each assertion checks stays the same.
 
 ## Phase 3: Documentation and close
 
