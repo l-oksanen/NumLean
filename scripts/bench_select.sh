@@ -9,7 +9,7 @@
 #
 # It builds `sparseBenchmark` (`lake build sparseBenchmark`, never `lake clean` or `lake update`),
 # then calls the load-gated harness scripts/c_baseline.sh with
-#   --bench select --lean '.lake/build/bin/sparseBenchmark --lines --select'
+#   --bench select --lean 'env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/sparseBenchmark --lines --select'
 #   --c-src Benchmarks/CBaseline/sparse/select.c --budget Benchmarks/CBaseline/sparse/select.budget
 #   --out perf/kernels/select.jsonl
 # and the options given here, which come last and so override those. The C source is compiled by the
@@ -37,7 +37,7 @@ harness=scripts/c_baseline.sh
 lake build sparseBenchmark >&2
 
 exec bash "$harness" --bench select \
-  --lean '.lake/build/bin/sparseBenchmark --lines --select' \
+  --lean 'env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/sparseBenchmark --lines --select' \
   --c-src Benchmarks/CBaseline/sparse/select.c \
   --budget Benchmarks/CBaseline/sparse/select.budget \
   --out perf/kernels/select.jsonl \

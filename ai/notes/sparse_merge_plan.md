@@ -291,7 +291,7 @@ Applied in this order to every copied file (a later one must not run before an e
 - **One edit beyond the substitutions, by decision (a) of Tomáš.** `Tests/Sparse/DispatchCheck.lean`: `isFormula` in `checkDispatchShape` became `!isClosed c && (…)`, with a comment. Under the module name `Tests.Sparse.…` the compiler shares a closed constant between the probes of one file, and its name contains `mirrorFoldFormula._at_`, so `SparseMatrixSymmetryIR` counted it as a second call of the formula. Closed constants stay covered by the existing `isClosed` rule; no `run_meta` assertion changed. The other 10 IR files are identical to the substituted originals.
 - **Lean options.** No sparse-specific Lean option or library was needed (`lakefile.lean` changed only by the `sparseBenchmark` executable, with the link arguments of the other benchmark executables).
 - **Perf history.** The three `perf/kernels/` records are copied verbatim (`cmp` equal); the gated run of s6 is appended to each.
-- **Running the benchmark.** `sparseBenchmark` needs `LD_LIBRARY_PATH=.lake/build/lib` to find `libNumLeanNative.so`; the scripts do not set it, so set it in the environment.
+- **Running the benchmark.** `sparseBenchmark` links `libNumLeanNative.so` dynamically; the three scripts put `.lake/build/lib` on `LD_LIBRARY_PATH` in their `--lean` command (`env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/sparseBenchmark ...`), so no environment setup is needed. The s6 runs set the variable by hand, before this fix.
 
 #### 5. Outputs
 
