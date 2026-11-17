@@ -1,0 +1,245 @@
+module
+
+public import NumLean.Sparse.IndexArray
+
+/-!
+# `IndexArray`: lemmas
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+namespace IndexArray
+
+variable {n k : Nat}
+
+/-- On a sorted range the search finds the position of an entry. -/
+theorem findSorted_getElem {x : IndexArray n} {start stop : Nat} (h : x.Sorted start stop)
+    (k : Fin n) (hk1 : start ≤ k.1) (hk2 : k.1 < stop) : x.findSorted start stop x[k] = some k :=
+  (findSorted_eq_some_iff h x[k] k).2 ⟨hk1, hk2, rfl⟩
+
+/-- On a sorted range a value that is no entry there is not found. -/
+theorem findSorted_eq_none_of_forall_ne {x : IndexArray n} {start stop : Nat}
+    (h : x.Sorted start stop) (v : Nat) (hv : ∀ k : Fin n, start ≤ k.1 → k.1 < stop → x[k] ≠ v) :
+    x.findSorted start stop v = none :=
+  (findSorted_eq_none_iff h v).2 hv
+
+@[simp] theorem getElem_ofFn (bound : Nat) (f : Fin n → Nat) (h : ∀ i, f i < bound) (i : Fin n) :
+    (ofFn bound f h)[i] = f i :=
+  Storage.get_ofFn n bound f h i
+
+@[simp] theorem getElem_set_self (x : IndexArray n) (i : Fin n) (v : Nat) : (x.set i v)[i] = v := by
+  induction x using Quot.ind with | _ a =>
+    change (a.set i v).get i = v
+    simp [Storage.get_set]
+
+theorem getElem_set_of_ne (x : IndexArray n) (i j : Fin n) (v : Nat) (h : j ≠ i) :
+    (x.set i v)[j] = x[j] := by
+  induction x using Quot.ind with | _ a =>
+    change (a.set i v).get j = a.get j
+    simp [Storage.get_set, h]
+
+theorem getElem_set (x : IndexArray n) (i j : Fin n) (v : Nat) :
+    (x.set i v)[j] = if j = i then v else x[j] := by
+  by_cases h : j = i
+  · subst h; simp
+  · simp [h, getElem_set_of_ne _ _ _ _ h]
+
+@[simp] theorem getElem_ofArray (a : Array Nat) (i : Fin a.size) : (ofArray a)[i] = a[i] :=
+  getElem_ofFn ..
+
+@[simp] theorem length_toList (x : IndexArray n) : x.toList.length = n := by
+  simp [toList]
+
+@[simp] theorem getElem_toList (x : IndexArray n) (i : Nat) (hi : i < x.toList.length) :
+    x.toList[i] = x[(⟨i, by simpa using hi⟩ : Fin n)] := by
+  simp [toList]
+
+theorem toList_ofFn (bound : Nat) (f : Fin n → Nat) (h : ∀ i, f i < bound) :
+    (ofFn bound f h).toList = List.ofFn f := by
+  simp [toList]
+
+theorem toList_set (x : IndexArray n) (i : Fin n) (v : Nat) :
+    (x.set i v).toList = x.toList.set i v := by
+  apply List.ext_getElem (by simp)
+  intro k h1 h2
+  simp only [getElem_toList, List.getElem_set, getElem_set]
+  simp [Fin.ext_iff, eq_comm]
+
+theorem getElem_push (x : IndexArray n) (v : Nat) (i : Fin (n + 1)) :
+    (x.push v)[i] = if h : i.1 < n then x[(⟨i.1, h⟩ : Fin n)] else v := by
+  induction x using Quot.ind with | _ a =>
+    exact Storage.get_push a v i
+
+@[simp] theorem getElem_push_castSucc (x : IndexArray n) (v : Nat) (i : Fin n) :
+    (x.push v)[Fin.castSucc i] = x[i] := by
+  rw [getElem_push]; simp
+
+@[simp] theorem getElem_push_last (x : IndexArray n) (v : Nat) : (x.push v)[Fin.last n] = v := by
+  rw [getElem_push]; simp
+
+theorem getElem_append (x : IndexArray n) (y : IndexArray k) (i : Fin (n + k)) :
+    (x.append y)[i] =
+      if h : i.1 < n then x[(⟨i.1, h⟩ : Fin n)]
+      else y[(⟨i.1 - n, by have := i.2; omega⟩ : Fin k)] := by
+  induction x using Quot.ind with | _ a =>
+  induction y using Quot.ind with | _ b =>
+    exact Storage.get_append a b i
+
+@[simp] theorem getElem_append_castAdd (x : IndexArray n) (y : IndexArray k) (i : Fin n) :
+    (x.append y)[Fin.castAdd k i] = x[i] := by
+  rw [getElem_append]; simp
+
+@[simp] theorem getElem_append_natAdd (x : IndexArray n) (y : IndexArray k) (j : Fin k) :
+    (x.append y)[Fin.natAdd n j] = y[j] := by
+  have h : ¬ (Fin.natAdd n j).1 < n := by simp
+  rw [getElem_append]; simp only [h, ↓reduceDIte]; simp
+
+/-- The entry `k` of the extracted range is the entry `start + k`. -/
+theorem getElem_extract (x : IndexArray n) (start len : Nat) (h : start + len ≤ n) (k : Fin len) :
+    (x.extract start len h)[k] = x[(⟨start + k.1, by omega⟩ : Fin n)] := by
+  induction x using Quot.ind with | _ a =>
+    exact Storage.get_extract a start len h k
+
+theorem toList_extract (x : IndexArray n) (start len : Nat) (h : start + len ≤ n) :
+    (x.extract start len h).toList = (x.toList.drop start).take len := by
+  apply List.ext_getElem
+  · simp; omega
+  · intro k h1 h2
+    simp [getElem_extract]
+
+theorem toList_push (x : IndexArray n) (v : Nat) : (x.push v).toList = x.toList ++ [v] := by
+  apply List.ext_getElem (by simp)
+  intro i h1 h2
+  simp only [getElem_toList, getElem_push, List.getElem_append]
+  by_cases hi : i < n
+  · simp [hi]
+  · have : i = n := by simp at h1; omega
+    subst this; simp
+
+theorem toList_append (x : IndexArray n) (y : IndexArray k) :
+    (x.append y).toList = x.toList ++ y.toList := by
+  apply List.ext_getElem (by simp)
+  intro i h1 h2
+  simp only [getElem_toList, getElem_append, List.getElem_append]
+  simp [length_toList]
+
+theorem toList_injective : Function.Injective (toList : IndexArray n → List Nat) := by
+  intro x y h
+  refine ext fun i => ?_
+  have := congrArg (fun l => l[i.1]?) h
+  simpa [toList] using this
+
+theorem foldl_ofFn {β : Type} (f : β → Nat → β) (m : Nat) (g : Fin m → Nat) (init : β) :
+    Fin.foldl m (fun acc i => f acc (g i)) init = (List.ofFn g).foldl f init := by
+  induction m generalizing init with
+  | zero => simp
+  | succ m ih => simp [Fin.foldl_succ, List.ofFn_succ, ih]
+
+theorem foldl_eq_foldl_toList {β : Type} (f : β → Nat → β) (init : β) (x : IndexArray n) :
+    x.foldl f init = x.toList.foldl f init :=
+  (foldl_eq_finFoldl f init x).trans (foldl_ofFn f n (fun i => x[i]) init)
+
+theorem toList_map (bound : Nat) (f : Nat → Nat) (x : IndexArray n)
+    (h : ∀ i : Fin n, f x[i] < bound) : (x.map bound f h).toList = x.toList.map f := by
+  apply List.ext_getElem (by simp)
+  intro k h1 h2
+  simp
+
+theorem Bounded.mono {x : IndexArray n} {m m' : Nat} (h : x.Bounded m) (hm : m ≤ m') :
+    x.Bounded m' :=
+  fun i => Nat.lt_of_lt_of_le (h i) hm
+
+theorem Sorted.mono {x : IndexArray n} {start stop start' stop' : Nat} (h : x.Sorted start stop)
+    (h1 : start ≤ start') (h2 : stop' ≤ stop) : x.Sorted start' stop' :=
+  fun i j hi hij hj => h i j (Nat.le_trans h1 hi) hij (Nat.lt_of_lt_of_le hj h2)
+
+theorem Sorted.lt {x : IndexArray n} {start stop : Nat} (h : x.Sorted start stop) {i j : Fin n}
+    (hi : start ≤ i.1) (hij : i < j) (hj : j.1 < stop) : x[i] < x[j] :=
+  h i j hi hij hj
+
+/-- A sorted array has distinct entries. -/
+theorem Sorted.injective {x : IndexArray n} (h : x.Sorted 0 n) :
+    Function.Injective fun i : Fin n => x[i] := by
+  intro i j hij
+  rcases Nat.lt_trichotomy i.1 j.1 with hl | he | hg
+  · exact absurd hij (Nat.ne_of_lt (h i j (Nat.zero_le _) hl j.2))
+  · exact Fin.ext he
+  · exact absurd hij (Nat.ne_of_gt (h j i (Nat.zero_le _) hg i.2))
+
+theorem bounded_ofFn (bound : Nat) (f : Fin n → Nat) (h : ∀ i, f i < bound) :
+    (ofFn bound f h).Bounded bound :=
+  fun i => by simpa using h i
+
+theorem Bounded.set {x : IndexArray n} {m : Nat} (hx : x.Bounded m) (i : Fin n) {v : Nat}
+    (hv : v < m) : (x.set i v).Bounded m := fun j => by
+  rw [getElem_set]; split_ifs
+  · exact hv
+  · exact hx j
+
+theorem Bounded.push {x : IndexArray n} {m : Nat} (hx : x.Bounded m) {v : Nat} (hv : v < m) :
+    (x.push v).Bounded m := fun j => by
+  rw [getElem_push]; split_ifs
+  · exact hx _
+  · exact hv
+
+theorem Bounded.append {x : IndexArray n} {y : IndexArray k} {m : Nat} (hx : x.Bounded m)
+    (hy : y.Bounded m) : (x.append y).Bounded m := fun j => by
+  rw [getElem_append]; split_ifs
+  · exact hx _
+  · exact hy _
+
+theorem Bounded.extract {x : IndexArray n} {m : Nat} (hx : x.Bounded m) (start len : Nat)
+    (h : start + len ≤ n) : (x.extract start len h).Bounded m := fun k => by
+  rw [getElem_extract]; exact hx _
+
+/-- The extracted range of an array that is sorted on it is sorted. -/
+theorem Sorted.extract {x : IndexArray n} {a b : Nat} (hx : x.Sorted a b) (start len : Nat)
+    (h : start + len ≤ n) (ha : a ≤ start) (hb : start + len ≤ b) :
+    (x.extract start len h).Sorted 0 len := fun i j _ hij _ => by
+  rw [getElem_extract, getElem_extract]
+  exact hx _ _ (by simp; omega) (by have := Fin.lt_def.mp hij; simp; omega) (by simp; omega)
+
+/-- Strictly increasing on a range is strictly increasing between neighbours. -/
+theorem sorted_iff_adjacent (x : IndexArray n) (start stop : Nat) :
+    x.Sorted start stop ↔ ∀ (i : Nat) (h : i + 1 < min stop n), start ≤ i →
+      x[i]'(by omega) < x[i + 1]'(by omega) := by
+  have e := Internal.pairwise_iff_adjacent (fun k => if h : k < n then x[k] else 0) n start stop
+  constructor
+  · intro h i hi hs
+    have := h ⟨i, by omega⟩ ⟨i + 1, by omega⟩ hs (by simp [Fin.lt_def]) (by show i + 1 < stop; omega)
+    exact this
+  · intro h i j hi hij hj
+    have := e.2 (fun k hk hk2 hk3 => by
+      simpa [show k < n by omega, hk3] using h k (by omega) hk) i j hi hij hj j.2
+    have this' : x[i.1]'i.2 < x[j.1]'j.2 := by simpa [i.2, j.2] using this
+    exact this'
+
+namespace OffsetsValid
+
+/-- The first pointer is `0`. -/
+theorem zero {nValues : Nat} {p : IndexArray k} (h : p.OffsetsValid nValues) :
+    p[(⟨0, h.size_pos⟩ : Fin k)] = 0 :=
+  h.getElem_zero
+
+theorem le_nValues {nValues : Nat} {p : IndexArray k} (h : p.OffsetsValid nValues) (i : Fin k) :
+    p[i] ≤ nValues :=
+  h.getElem_le i
+
+/-- Pointers are monotone. -/
+theorem le_of_le {nValues : Nat} {p : IndexArray k} (h : p.OffsetsValid nValues) {i j : Fin k}
+    (hij : i ≤ j) : p[i] ≤ p[j] := by
+  obtain ⟨i, hi⟩ := i
+  obtain ⟨j, hj⟩ := j
+  obtain ⟨d, rfl⟩ : ∃ d, j = i + d := ⟨j - i, by simp [Fin.le_def] at hij; omega⟩
+  induction d with
+  | zero => exact Nat.le_refl _
+  | succ d ih =>
+    exact Nat.le_trans (ih (by omega) (by simp [Fin.le_def])) (h.getElem_le_getElem_succ (i + d) hj)
+
+end OffsetsValid
+
+end IndexArray
+
+end NumLean

@@ -1,0 +1,125 @@
+module
+
+public import NumLean.Sparse.SparseVectorPattern
+public import NumLean.Sparse.Internal.Compressed.Pointers
+
+/-!
+# The partial inverse of a pattern: the rank table
+
+For a pattern `p` of a vector of length `n`, `rank p` has entry `j` (`j ≤ n`) the number of positions of `p`
+below `j`. Where `j` is a position of `p` it is the number `k` with `p[k] = j`, and `rank p` of `j + 1` is
+`k + 1`; elsewhere the two neighbouring entries are equal. So `j ∈ p` is `rank[j] < rank[j + 1]`
+(`rank_lt_rank_succ_iff`), and then the entry is the inverse of `k ↦ p[k]` (`getElem_rank_getElem`,
+`indices_getElem_rank`). It is `CompressedPattern.countPointers` of the positions: the counting loops of
+the conversions, run on the selection of a submatrix once per call.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+namespace SparseVector.Pattern.Internal
+
+variable {n : Nat}
+
+/-- The rank table of `p`: entry `j` is the number of positions of `p` below `j`
+(`CompressedPattern.countPointers` of the positions). -/
+def rank (p : Pattern n) : IndexArray (n + 1) :=
+  CompressedPattern.countPointers n p.indices p.bounded
+
+/-- The positions of a pattern are strictly increasing, hence monotone. -/
+theorem monotone_indices (p : Pattern n) : Monotone fun k : Fin p.nnz => p.indices[k] := by
+  intro k k' h
+  rcases h.lt_or_eq with h | h
+  · exact (p.sorted k k' (Nat.zero_le _) h k'.2).le
+  · rw [h]
+
+variable (p : Pattern n)
+
+/-- The positions of `p` below `j` are the first `rank p [j]` ones. -/
+theorem lt_rank_iff (j : Nat) (hj : j < n + 1) (k : Fin p.nnz) :
+    k.1 < (rank p)[j] ↔ p.indices[k] < j :=
+  CompressedPattern.lt_countPointers_iff p.bounded (monotone_indices p) ⟨j, hj⟩ k
+
+/-- The entries of the rank table are at most the number of positions. -/
+theorem rank_le_nnz (j : Nat) (hj : j < n + 1) : (rank p)[j] ≤ p.nnz :=
+  (CompressedPattern.offsetsValid_countPointers n p.indices p.bounded).getElem_le ⟨j, hj⟩
+
+variable {p}
+
+/-- The rank table is monotone. -/
+theorem rank_le_rank {j j' : Nat} (h : j ≤ j') (hj' : j' < n + 1) : (rank p)[j] ≤ (rank p)[j'] := by
+  have hj : j < n + 1 := by omega
+  change (CompressedPattern.countPointers n p.indices p.bounded)[(⟨j, hj⟩ : Fin (n + 1))] ≤
+    (CompressedPattern.countPointers n p.indices p.bounded)[(⟨j', hj'⟩ : Fin (n + 1))]
+  rw [CompressedPattern.getElem_countPointers, CompressedPattern.getElem_countPointers]
+  refine Finset.card_le_card fun k hk => ?_
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hk ⊢
+  exact lt_of_lt_of_le hk h
+
+/-- Below a position `p[k] = j` there are exactly `k` positions. -/
+theorem getElem_rank_getElem_eq (k : Fin p.nnz) (j : Fin n) (hj : p.indices[k] = j.1) :
+    (rank p)[j.1] = k.1 := by
+  have h1 : ¬ k.1 < (rank p)[j.1] := by
+    rw [lt_rank_iff p _ (by omega)]; omega
+  refine le_antisymm (Nat.not_lt.1 h1) ?_
+  rcases Nat.eq_zero_or_pos k.1 with h0 | h0
+  · omega
+  · have h2 := p.sorted ⟨k.1 - 1, by omega⟩ k (Nat.zero_le _) (by simp [Fin.lt_def]; omega) k.2
+    have := (lt_rank_iff p j.1 (by omega) ⟨k.1 - 1, by omega⟩).2 (by omega)
+    simp only at this
+    omega
+
+/-- Up to and including a position `p[k] = j` there are exactly `k + 1` positions. -/
+theorem getElem_rank_getElem_succ (k : Fin p.nnz) (j : Fin n) (hj : p.indices[k] = j.1) :
+    (rank p)[j.1 + 1] = k.1 + 1 := by
+  have h1 : k.1 < (rank p)[j.1 + 1] := by
+    rw [lt_rank_iff p _ (by omega)]; omega
+  by_cases hk : k.1 + 1 < p.nnz
+  · have h2 : ¬ k.1 + 1 < (rank p)[j.1 + 1] := by
+      have := p.sorted k ⟨k.1 + 1, hk⟩ (Nat.zero_le _) (by simp [Fin.lt_def]) hk
+      have h3 := lt_rank_iff p (j.1 + 1) (by omega) ⟨k.1 + 1, hk⟩
+      simp only at this h3
+      omega
+    omega
+  · have := rank_le_nnz p (j.1 + 1) (by omega)
+    omega
+
+/-- The rank table at a position of `p`: `k` at `p[k]`, `k + 1` at `p[k] + 1`. -/
+theorem getElem_rank_getElem (k : Fin p.nnz) (j : Fin n) (hj : p.indices[k] = j.1) :
+    (rank p)[j.1] = k.1 ∧ (rank p)[j.1 + 1] = k.1 + 1 :=
+  ⟨getElem_rank_getElem_eq k j hj, getElem_rank_getElem_succ k j hj⟩
+
+/-- The rank table steps at `j` exactly if `j` is a position: `rank[j] < rank[j + 1]` iff `j ∈ p`. -/
+theorem rank_lt_rank_succ_iff (j : Fin n) : (rank p)[j.1] < (rank p)[j.1 + 1] ↔ j.1 ∈ p := by
+  constructor
+  · intro h
+    have hk : (rank p)[j.1] < p.nnz := lt_of_lt_of_le h (rank_le_nnz p _ (by omega))
+    refine ⟨⟨_, hk⟩, ?_⟩
+    exact (CompressedPattern.countPointers_le_and_lt_iff p.bounded (monotone_indices p) j ⟨_, hk⟩).1
+      ⟨le_rfl, h⟩
+  · rintro ⟨k, hk⟩
+    rw [getElem_rank_getElem_eq k j hk, getElem_rank_getElem_succ k j hk]
+    exact Nat.lt_succ_self _
+
+/-- Where `rank[j] < rank[j + 1]`, the entry is a number of a position. -/
+theorem rank_lt_nnz {j : Fin n} (h : (rank p)[j.1] < (rank p)[j.1 + 1]) : (rank p)[j.1] < p.nnz :=
+  lt_of_lt_of_le h (rank_le_nnz p _ (by omega))
+
+/-- Where `rank[j] < rank[j + 1]`, the position with the number `rank[j]` is `j`. -/
+theorem indices_getElem_rank {j : Fin n} (h : (rank p)[j.1] < (rank p)[j.1 + 1]) :
+    p.indices[(rank p)[j.1]]'(rank_lt_nnz h) = j.1 :=
+  (CompressedPattern.countPointers_le_and_lt_iff p.bounded (monotone_indices p) j
+    ⟨_, rank_lt_nnz h⟩).1 ⟨le_rfl, h⟩
+
+/-- The rank is strictly increasing at a position: `j ∈ p` and `j < j'` give `rank[j] < rank[j']`. -/
+theorem rank_lt_rank {j j' : Nat} (hs : j ∈ p) (h : j < j') (hj' : j' < n + 1) :
+    (rank p)[j] < (rank p)[j'] := by
+  obtain ⟨k, hk⟩ := hs
+  have h1 : ¬ k.1 < (rank p)[j] := by rw [lt_rank_iff p _ (by omega)]; omega
+  have h2 : k.1 < (rank p)[j'] := by rw [lt_rank_iff p _ hj']; omega
+  omega
+
+end SparseVector.Pattern.Internal
+
+end NumLean
