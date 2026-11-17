@@ -85,7 +85,7 @@ public meta def checkDispatchLoops (decl : Lean.Name) (allow : List String := co
   -- declaration of the module (`bounded32` for `boundedCaller`), so their families are read as well
   -- and the specialised declarations that those call in turn: a kernel that calls its loop may use a copy
   -- of the loop that the cache made for another caller (the scatter kernel of `toDense` of a vector and of a
-  -- CSC matrix share `scatterLoop`), which is not in the family of `decl` by name
+  -- CSC matrix share `ArrayType.Internal.blocksLoop`), which is not in the family of `decl` by name
   let direct := (calleesOf (← bodyOf (← bodyDecl decl))).filter fun c =>
     containsStr c.toString ".spec_" && !isFormula c
   let mut kernels : Array Lean.Name := #[]

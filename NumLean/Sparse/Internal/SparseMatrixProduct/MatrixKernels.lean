@@ -25,7 +25,7 @@ At `Float64` the kernels give the bits of the fold.
 ## The inner loop
 
 For a stored entry the loop over `l` is an axpy of a row of `B`: `addScaledBlock`, with the scale
-`vals[k]` and the order of the references, `out + a * b`. `SparseVector.Internal.axpyBlock` is the same
+`vals[k]` and the order of the references, `out + a * b`. `ArrayType.Internal.addBlock` is the same
 loop with the sum the other way round (`a * b + out`), which `SparseVector.axpy` depends on, so it is not
 reused: the two differ for a `+` that is not commutative, and at `Float64` in the payload of a NaN that is
 added to a NaN. NumLean's axpy (`tensorAxpy`) is called through a `Layout` per stored entry, so each entry
@@ -86,7 +86,7 @@ decreasing_by
   omega
 
 /-- `out` with the `w` entries at `dst` replaced by themselves plus `a` times the `w` entries of `vals`
-at `src`, in place: `out + a * vals`, the order of the references. It is `SparseVector.Internal.axpyBlock`
+at `src`, in place: `out + a * vals`, the order of the references. It is `ArrayType.Internal.addBlock`
 with the sum the other way round (`a * vals + out`), which `SparseVector.axpy` needs as it is. -/
 @[inline] def addScaledBlock (a : R) (vals : Rs) (src dst w : USize) (m : Nat)
     (hsrc : src.toNat + w.toNat ≤ ArrayType.size vals) (hv : ArrayType.size vals < USize.size)

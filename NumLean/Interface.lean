@@ -2,6 +2,8 @@ module
 
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
+public import NumLean.Interface.ArrayTypeScatter
+public import NumLean.Interface.ArrayTypeScatterLemmas
 public import NumLean.Interface.ComplexTensorKernel
 public import NumLean.Interface.Host
 public import NumLean.Interface.Spec.LayoutMap

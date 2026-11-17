@@ -524,6 +524,26 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `NumLean.IndexArray.Internal.gatherLoop`, `CompressedLayout.Internal.gatherIndicesFormula` → `IndexArray.Internal.gatherFormula`,
   `NumLean.CompressedLayout.Internal.gatherIndices` → `NumLean.IndexArray.Internal.gather`; every assertion is unchanged and passes.
 
+- `NumLean.SparseVector.Internal.copyBlock`, `copyBlock.loop`, `axpyBlock`, `axpyBlock.loop`, `BlockOp`, `scatterLoop`
+  (`Internal/SparseVector/Kernels.lean`) → deleted; replaced by `NumLean.ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks`
+  (`NumLean/Interface/ArrayTypeScatter.lean`, `@[inline]`, no `implemented_by`, no instance), with the helpers
+  `ArrayType.Internal.writeBlockLoop`, `writeBlock`, `addBlockLoop`, `addBlock` and the generic loop `ArrayType.Internal.blocksLoop`,
+  `ArrayType.ScatterFit`. The new file is in `Interface/` and not `Interface/ArrayType.lean`, because it is written against
+  `IndexInteger.Store` and `Storage/Internal/BufferBuild.lean` imports `ArrayType.lean` and `ArrayTypeLemmas.lean` (a cycle).
+  Signature: the proposal's `hmap` is by `USize` index, plus `hfit : ArrayType.ScatterFit m width (size dst)`.
+- `SparseVector.Internal.get_scatterLoop`, `get_copyBlock`, `get_axpyBlock` → `ArrayType.get_scatterBlocks`,
+  `ArrayType.get_scatterAddBlocks`, `ArrayType.Internal.get_blocksLoop`, `ArrayType.Internal.get_writeBlock`,
+  `ArrayType.Internal.get_addBlock` (`NumLean/Interface/ArrayTypeScatterLemmas.lean`), plus the new corollaries
+  `get_scatterBlocks_of_injective`, `get_scatterBlocks_of_forall_ne` and `size_scatterBlocks`, `size_scatterAddBlocks`.
+  `SparseVector.Internal.get_blockLoop` and `mem_block_iff` → `ArrayType.get_blockLoop`, `ArrayType.mem_block_iff` (not deleted:
+  `SparseMatrixProduct/MatrixKernelsSpec.lean` and `BlockMatrixProduct/KernelsSpec.lean` use them; their uses switch).
+  `SparseVector.Internal.size_uset` (a duplicate of `ArrayType.size_uset`): deleted.
+- `scatterKernel` and `scatterAddKernel` (`Internal/SparseVector/Kernels.lean`) call the two operations; `getComp_scatterKernel`,
+  `getElem_scatterKernel` and `get_scatterAddKernel` (`Internal/SparseVector/ScatterSpec.lean`) are proved from the new laws (same statements).
+  The COO scatter-add stays (it adds whole `X`s with `X`'s `+`).
+- IR test change: `Tests/Sparse/DispatchCheck.lean`, a comment only: `scatterLoop` → `ArrayType.Internal.blocksLoop`. No assertion
+  of `SparseVectorIR`, `CooTensorIR` or `SparseMatrixProductIR` changed, and all pass.
+
 ## Phase 3: Documentation and close
 
 - `NumLean/README.md` gets a short section on sparse formats (what exists, where); the module docstrings of

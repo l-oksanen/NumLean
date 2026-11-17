@@ -16,7 +16,7 @@ The output is observed block by block, as the tensor of small vectors on its sto
 * `blockRead_eq_getElem`: the small tensor read at `i * numel` of the store of a tensor of small tensors
   is its entry `i` (`getElem_blockRead` and NumLean's `SmallTensor.get_getElem_eq_array_get`);
 * `getElem_blockWrites`: writing a small vector at the block `o` replaces the entry `o` and leaves the
-  others alone (`get_blockWrites`, the blocks being disjoint by `SparseVector.Internal.mem_block_iff`);
+  others alone (`get_blockWrites`, the blocks being disjoint by `ArrayType.mem_block_iff`);
   the scatter kernel (`ScatterKernelsSpec.lean`) shares it and `blockRead_eq_getElem`;
 * `getElem_blockStep`: the step at the stored position `k`, the index `j` and the segment `o'` adds
   `L.values[k].matVecMul x[j]` to the block `o'` and leaves the other blocks alone;
@@ -56,7 +56,7 @@ theorem blockRead_eq_getElem {r : Rank} {s : Shape r} {N : Nat} (t : Tensor (Sma
 
 /-- Writing the small vector `r` at the block `o` of the store of a tensor of `N` small vectors replaces
 its entry `o` by `r`, and leaves the other entries alone (`get_blockWrites`, the blocks being disjoint by
-`SparseVector.Internal.mem_block_iff`). -/
+`ArrayType.mem_block_iff`). -/
 theorem getElem_blockWrites {w N : Nat} (out : Ks) (hout : ArrayType.size out = N * w) (o : USize)
     (ho : o.toNat < N) (r : SmallTensor R h(w)) (h : (o * w.toUSize).toNat + w ≤ ArrayType.size out)
     (hs : ArrayType.size out < USize.size) (q : Fin N) :
@@ -77,7 +77,7 @@ theorem getElem_blockWrites {w N : Nat} (out : Ks) (hout : ArrayType.size out = 
     exact congrArg (fun z : Fin w => r[z])
       (Fin.ext (by simp only [hbe, hqo]; omega) :
         (⟨q.1 * w + c.1 - (o * w.toUSize).toNat, by rw [hbe, hqo]; omega⟩ : Fin w) = ⟨c.1, hc⟩)
-  · rw [dite_eq_right (fun hb => hqo ((SparseVector.Internal.mem_block_iff w q.1 o.toNat c.1 hc).1
+  · rw [dite_eq_right (fun hb => hqo ((ArrayType.mem_block_iff w q.1 o.toNat c.1 hc).1
       (by rw [hbe] at hb; exact hb))), ite_eq_right hqo, SmallTensor.get_getElem_eq_array_get]
     rfl
 

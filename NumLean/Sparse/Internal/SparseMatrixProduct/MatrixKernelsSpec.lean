@@ -8,7 +8,7 @@ public import NumLean.Sparse.Internal.SparseMatrixProduct.KernelsSpec
 
 `get_addScaledBlock` is the component law of the block operation of the products with a dense matrix:
 component `dst + c` (`c < w`) of the result is `out[dst + c] + a * vals[src + c]`, and every other
-component is unchanged. It is an instance of `SparseVector.Internal.get_blockLoop`, as `get_axpyBlock`
+component is unchanged. It is an instance of `ArrayType.get_blockLoop`, as `ArrayType.Internal.get_addBlock`
 is, with the sum the other way round.
 
 On the stores of the pointers and of the indices of a layout `L` (linked by `hlp` and `hlx`), the entry
@@ -20,7 +20,7 @@ exact for every `R` with `Zero`, `Add` and `Mul` and no laws. The proof uses the
 * `rowMatrixLoop` from `pointers[0]` is the `Fin.foldl` over the segments of its body
   (`segmentLoop_eq_foldl`). The body of the segment `k` changes only the block `k * nL` of the output,
   so the entry `o * nL + l` is changed by the segment `o` alone (`obs_foldl_eq_foldl`, then
-  `foldl_update_of_eq`; `SparseVector.Internal.mem_block_iff` places the entry in
+  `foldl_update_of_eq`; `ArrayType.mem_block_iff` places the entry in
   its block);
 * in the segment, `rowAxpyLoop` is the `Fin.foldl` of its steps over the stored positions
   (`rangeLoop_eq_foldl`), and every step adds `v * B[j * nL + l]` to the entry by `get_addScaledBlock`,
@@ -40,7 +40,7 @@ The entry is observed through `ArrayType.get`:
   slot), which gives `foldInner`;
 * in the segment `o`, `scatterAxpyLoop` is the `Fin.foldl` of its steps (`rangeLoop_eq_foldl`); the step at
   a stored position adds `v * B[o * nL + l]` to the row of its stored index by `get_addScaledBlock`, and
-  to no other row, the rows being disjoint (`SparseVector.Internal.mem_block_iff`), so the entry changes
+  to no other row, the rows being disjoint (`ArrayType.mem_block_iff`), so the entry changes
   only where the stored index is `n` (`obs_foldl_eq_foldl`, in `get_scatterAxpyLoop`). No distinctness
   of the stored indices is used.
 -/
@@ -69,7 +69,7 @@ theorem get_addScaledBlock (a : R) (vals : Rs) (src dst w : USize) (m : Nat)
         ArrayType.get out i (by omega) +
           a * ArrayType.get vals (src.toNat + (i - dst.toNat)) (by omega)
       else ArrayType.get out i (by omega) :=
-  SparseVector.Internal.get_blockLoop (fun v o => o + a * v) vals src dst w m hsrc hv hdst hm
+  ArrayType.get_blockLoop (fun v o => o + a * v) vals src dst w m hsrc hv hdst hm
     (fun j s => addScaledBlock.loop a vals src dst w m hsrc hv hdst hm j s.1 s.2)
     (fun j s => by rw [addScaledBlock.loop]) out hout i hi
 
@@ -170,7 +170,7 @@ theorem get_rowAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store κ)
 (`nL` entries) and the output `out` (`nInner` rows of `nL` entries): component `n * nL + c` (`c < nL`) of
 the result is the fold over the segment that adds `v * bs[src + c]` where the stored index is `n`, from
 `out[n * nL + c]`. Every step adds its block to the row of its index, and the rows are disjoint
-(`SparseVector.Internal.mem_block_iff`). The proofs of the bounds are any proofs; `hnnz` and `hnI` are the
+(`ArrayType.mem_block_iff`). The proofs of the bounds are any proofs; `hnnz` and `hnI` are the
 fit of the kernel. -/
 theorem get_scatterAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store κ)
     (hx : size sx = L.pattern.nnz) (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices)
@@ -241,7 +241,7 @@ theorem get_scatterAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store �
         exact ArrayType.get_congr _ (hK.trans hpos.symm) _ _
       · exact ArrayType.get_congr _ (by rw [hjb, h]; omega) _ _
     · rw [dite_eq_right (fun hm' => h (Fin.ext
-        ((SparseVector.Internal.mem_block_iff nL.toNat n.1 _ c hc).1 (by rw [hjb] at hm'; exact hm')))),
+        ((ArrayType.mem_block_iff nL.toNat n.1 _ c hc).1 (by rw [hjb] at hm'; exact hm')))),
         ite_eq_right h]
   change obs (loop (L.pattern.start o).toUSize ⟨out, hout⟩) = _
   rw [rangeLoop_eq_foldl (L.pattern.stop o).toUSize loop step
@@ -334,7 +334,7 @@ theorem getElem_rowMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nInner
       rw [Tensor.getElem_eq_get_data B _ (by rw [B.size_data, Nat.mul_one]; exact
                                                       Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 l.2)]
       exact congrArg _ (congrArg _ (ArrayType.get_congr _ (by rw [hkb, hnL]; dsimp only; omega) _ _))
-    · rw [dite_eq_right (fun h => hko (Fin.ext ((SparseVector.Internal.mem_block_iff nL o.1 k.1 l.1 l.2).1
+    · rw [dite_eq_right (fun h => hko (Fin.ext ((ArrayType.mem_block_iff nL o.1 k.1 l.1 l.2).1
         (by rw [hkb, hnL] at h; exact h)))), ite_eq_right (show ¬ id k = o from hko)]
   rw [Tensor.getElem_eq_get_data _ _ (by
     show o.1 * nL + l.1 < ArrayType.size (loop 0 (toUSize (uget sp 0 h0)) s0).1

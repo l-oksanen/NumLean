@@ -10,7 +10,7 @@ public import NumLean.Storage.Internal.IndexArray.Dispatch
 `axpy a p v y` adds `a * v` into `y` on the pattern `p`. Its meaning is `axpyFormula`: the flat component
 `q * nX + c` of the result is `a * v.data[k * nX + c] + y.data[q * nX + c]` if the position `q` is the stored
 position `k` (found by `p.indices.findSorted`), and `y.data[q * nX + c]` otherwise. That is exactly what the
-kernel computes, for every `X`: `axpyBlock` adds componentwise with the `*` and `+` of the scalar type `K`, the
+kernel computes, for every `X`: `ArrayType.scatterAddBlocks` adds componentwise with the `*` and `+` of the scalar type `K`, the
 stored value on the left of the product and the accumulator on the right of the sum. The laws of `X` enter only
 in `axpy_eq`, which says that this is the dense `a • toDenseFormula p v + y`.
 

@@ -58,6 +58,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Index/Internal/`: tier 3, 5 files
 - `Interface/`: Interface: the tensor classes and their host implementations
   - `Interface/ArrayType.lean`: `ArrayType`: unsized array storage
+  - `Interface/ArrayTypeScatter.lean`: `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks`: scatter of blocks through an index table
   - `Interface/ComplexTensorKernel.lean`: Interfaces for element-wise maps and map-reductions over tensors of complex scalars `Tensor K (Fin n)`, stored in any `ArrayType`, written so that a…
   - `Interface/Host.lean`: Host implementations of the `Interface/` classes
   - `Interface/TensorAlgebra.lean`: `TensorRingOps`: tensor algebra operations
