@@ -1,0 +1,70 @@
+module
+
+public import NumLean.Sparse
+
+@[expose] public section
+
+/-! Compile-time tests of `IndexArray`. No `decide`: kernel reduction through `ByteArray` is slow. -/
+
+namespace NumLean.IndexArrayTests
+
+example (i : Fin 3) :
+    (IndexArray.ofFn 10 (fun j : Fin 3 => 2 * j.1 + 1) (by omega))[i] = 2 * i.1 + 1 := by
+  simp
+
+example (i : Fin 2) :
+    (IndexArray.ofFn (2 ^ 40) (fun j : Fin 2 => 2 ^ 35 + j.1) (by omega))[i] = 2 ^ 35 + i.1 := by
+  simp
+
+example :
+    (IndexArray.ofFn 10 (fun j : Fin 3 => 2 * j.1 + 1) (by omega)).toList = [1, 3, 5] := by
+  simp [IndexArray.toList_ofFn, List.ofFn_succ]
+
+example (i : Fin (#[4, 7, 1] : Array Nat).size) :
+    (IndexArray.ofArray #[4, 7, 1])[i] = #[4, 7, 1][i] := by
+  simp
+
+-- the same entries in different storages are equal
+example :
+    IndexArray.ofFn 10 (fun j : Fin 3 => j.1) (by omega) =
+      IndexArray.ofFn (2 ^ 40) (fun j : Fin 3 => j.1) (by omega) := by
+  ext i
+  simp
+
+end NumLean.IndexArrayTests
+
+namespace NumLean.IndexArrayTests
+
+example (b : Buffer UInt32) (h : b.size = 3) (i : Fin 3) :
+    (IndexArray.ofBuffer32 b h)[i] = (b.get i (by have := i.2; omega)).toNat := by
+  simp
+
+end NumLean.IndexArrayTests
+
+namespace NumLean.IndexArrayTests
+
+example (x : IndexArray 5) (h : x.Sorted 1 4) (k : Fin 5) (hk : x.findSorted 1 4 7 = some k) :
+    1 ≤ k.1 ∧ k.1 < 4 ∧ x[k] = 7 :=
+  (IndexArray.findSorted_eq_some_iff h 7 k).1 hk
+
+example (x : IndexArray 5) (h : x.Sorted 0 5) (hn : x.findSorted 0 5 3 = none) (k : Fin 5) :
+    x[k] ≠ 3 :=
+  (IndexArray.findSorted_eq_none_iff h 3).1 hn k (Nat.zero_le _) k.2
+
+example (x : IndexArray 5) (k : Fin 5) (hk : x.findSorted 2 9 7 = some k) : x[k] = 7 :=
+  (IndexArray.findSorted_eq_some_spec hk).2.2
+
+end NumLean.IndexArrayTests
+
+namespace NumLean.IndexArrayTests
+
+open IndexArray.Internal IndexInteger in
+/-- A kernel obligation that needs an invariant of `x`: through the link `hx` of `withStorage`, a bound
+on the entries of `x` is a bound on the entries of the wrapped store. -/
+example {n m : Nat} (x : IndexArray n) (hb : x.Bounded m) {ι : Type} [IndexInteger ι] (s : Store ι)
+    (h : size s = n) (_hn : n < USize.size) (hx : Quot.mk _ (wrap s h) = x) :
+    ∀ i, (wrap s h).get i < m := fun i => by
+  rw [get_wrap_eq_entry hx]
+  exact hb i
+
+end NumLean.IndexArrayTests
