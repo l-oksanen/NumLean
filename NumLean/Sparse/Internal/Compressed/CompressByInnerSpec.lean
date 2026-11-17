@@ -4,7 +4,7 @@ public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
 public import NumLean.Sparse.Internal.CooTensor.SortSpec
 public import NumLean.Tensor.Bucket
 public import NumLean.Sparse.Internal.Compressed.Linear
-public import NumLean.Sparse.Internal.Compressed.PatternLemmas
+public import NumLean.Tensor.CompressedLemmas
 
 /-!
 # The CSR↔CSC conversion under a stable sort of the inner indices

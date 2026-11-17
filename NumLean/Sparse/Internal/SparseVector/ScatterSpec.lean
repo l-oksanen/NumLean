@@ -3,7 +3,7 @@ module
 public import NumLean.Mathlib.Data.UInt
 public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Sparse.Internal.SparseVector.Kernels
-public import NumLean.Sparse.Internal.Compressed.SegmentLoop
+public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 
 /-!
 # The scatter kernels: the component laws of the block operations and the scatter loop

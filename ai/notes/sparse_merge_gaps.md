@@ -909,6 +909,7 @@ Lemmas and one attribute that the dispatches and the sort needed, each a few lin
   `@[specialize]`, so that a formula that calls them with a lambda has no closure in its cold copy. NumLean's
   `Fin.foldl` loop is specialised but a definition that passes its function on to it is not, unless it is
   marked.
+  Status (Phase 2): done — `CompressedLayout.foldSegment`, `foldInner` and `foldStored` keep `@[specialize]` in `NumLean/Tensor/Compressed.lean` (with `segmentPosition` and `innerIndex`); their laws (`foldSegment_add_eq_sum`, `foldInner_add_eq_sum`, …) are in `NumLean/Tensor/CompressedLemmas.lean`; `Internal/Compressed/Fold.lean` is deleted.
 * `CooTensor.Internal.getNat!_data_eq` (`Internal/CooTensor/Sort.lean`): the entry `i` of a `Tensor UInt64
   (Fin n)` is `Buffer.getNat!` of its buffer, `t.data.getNat! i = t[i].toNat`. `LookupMap` and `Bucketed` read
   their tables with `getNat!`, and NumLean has no lemma between a `Tensor` entry and `getNat!` (searched the

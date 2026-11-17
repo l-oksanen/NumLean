@@ -163,11 +163,11 @@ theorem axpy_eq [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.Law
   simp only [axpyFormula, ArrayType.get_ofFn, hscr, hmod]
   cases hf : p.indices.findSorted 0 p.nnz (toFin i).1 with
   | none =>
-    simp only [entry]
+    simp only [Tensor.Internal.entry]
     rw [HasFlatRepr.LawfulZero.getComp_zero, smul_eq_mul, LawfulSemiringOps.mul_zero,
       LawfulAddMonoidOps.zero_add]
   | some k =>
-    simp only [entry]
+    simp only [Tensor.Internal.entry]
     rw [Tensor.getComp_getElem_eq_get v k c hc, smul_eq_mul]
     rfl
 

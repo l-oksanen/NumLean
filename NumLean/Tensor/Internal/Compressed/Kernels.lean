@@ -2,20 +2,7 @@ module
 
 public import NumLean.Mathlib.Data.UInt
 public import NumLean.Storage.Internal.IndexArray.Raw
-public import NumLean.Algebra
-public import NumLean.Algorithms
-public import NumLean.Index
-public import NumLean.Interface
-public import NumLean.Kernel
-public import NumLean.Loop
-public import NumLean.Mathlib
-public import NumLean.Meta
-public import NumLean.Rounding
-public import NumLean.Scalar
-public import NumLean.SmallTensor
-public import NumLean.Storage
-public import NumLean.Tactic
-public import NumLean.Tensor
+public import NumLean.Tensor.Compressed
 
 /-!
 # The expansion kernel of the compressed layout: `positions`
@@ -34,8 +21,8 @@ The kernel is written over the entry types `ι` of the pointers, `κ` of the ind
 output, on the stores. It is safe code: the end of every segment is clamped to `nnz` before the inner
 loop, and the size of the output is compared with `nnz` once at the end (`none` otherwise), so every read
 is in range whatever the pointers and no `lcProof` is used. The dispatch (the choice of `μ` from `bound`
-and the two nested `withStorage` on the pointers and the indices) is `Internal/Compressed/Positions.lean`,
-and that the result is the formula on the stores of a pattern is `Internal/Compressed/PositionsSpec.lean`
+and the two nested `withStorage` on the pointers and the indices) is `Tensor/Internal/Compressed/Positions.lean`,
+and that the result is the formula on the stores of a pattern is `Tensor/Internal/Compressed/PositionsSpec.lean`
 (`positionsRun_get`, `positionsKernel_eq`, `positionsKernelNat_eq`).
 
 The arithmetic is on `USize` (`positionsKernel`) when `bound ≤ USize.size`, with `so` and `si`

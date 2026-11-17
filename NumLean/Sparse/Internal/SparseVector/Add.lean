@@ -46,7 +46,7 @@ def mergeValues (a : IndexArray p) (b : IndexArray q)
 theorem mergeEntry_eq (xv : Tensor X (Fin p) (Ks := Ks) (K := K) (nX := nX) (nI := p))
     (yv : Tensor X (Fin q) (Ks := Ks) (K := K) (nX := nX) (nI := q)) (rx : Option (Fin p))
     (ry : Option (Fin q)) (h1 : ∀ w : X, w + 0 = w) (h2 : ∀ w : X, 0 + w = w) (h0 : (0 : X) + 0 = 0) :
-    mergeEntry xv yv rx ry = entry xv rx + entry yv ry := by
+    mergeEntry xv yv rx ry = Tensor.Internal.entry xv rx + Tensor.Internal.entry yv ry := by
   rcases rx with _ | k <;> rcases ry with _ | l
   · exact h0.symm
   · exact (h2 _).symm
@@ -61,13 +61,13 @@ theorem entry_mergeValues (n : Nat) (a : IndexArray p) (b : IndexArray q) (ha : 
     (yv : Tensor X (Fin q) (Ks := Ks) (K := K) (nX := nX) (nI := q)) (v : Nat)
     (hv : (∃ k : Fin p, a[k] = v) ∨ ∃ k : Fin q, b[k] = v) (h1 : ∀ w : X, w + 0 = w)
     (h2 : ∀ w : X, 0 + w = w) (h0 : (0 : X) + 0 = 0) :
-    entry (mergeValues a b xv yv) ((unionIndices n a b ha hb).findSorted 0 (unionList a b).length v) =
-      entry xv (a.findSorted 0 p v) + entry yv (b.findSorted 0 q v) := by
+    Tensor.Internal.entry (mergeValues a b xv yv) ((unionIndices n a b ha hb).findSorted 0 (unionList a b).length v) =
+      Tensor.Internal.entry xv (a.findSorted 0 p v) + Tensor.Internal.entry yv (b.findSorted 0 q v) := by
   obtain ⟨u, hu⟩ := (exists_unionIndices_iff n a b ha hb v).2 hv
   have e := IndexArray.findSorted_getElem (sorted_unionIndices n a b ha hb) u (Nat.zero_le _) u.2
   rw [hu] at e
   have hl : (unionList a b)[u] = v := (getElem_unionIndices n a b ha hb u).symm.trans hu
-  have hm : entry (mergeValues a b xv yv) (some u) =
+  have hm : Tensor.Internal.entry (mergeValues a b xv yv) (some u) =
       mergeEntry xv yv (a.findSorted 0 p v) (b.findSorted 0 q v) := by
     show (mergeValues a b xv yv)[u] = _
     unfold mergeValues

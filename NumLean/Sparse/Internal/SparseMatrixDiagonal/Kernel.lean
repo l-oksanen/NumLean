@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.Compressed.SearchSegment
+public import NumLean.Tensor.Internal.Compressed.SearchSegment
 
 /-!
 # The diagonal of a square compressed layout: the kernel

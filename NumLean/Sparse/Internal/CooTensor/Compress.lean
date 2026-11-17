@@ -88,7 +88,7 @@ omit [Add X] in
 theorem entry_findSorted {len : Nat} (idx : IndexArray len) (hs : idx.Sorted 0 len)
     (v : Tensor X (Fin len)) (c : Nat) (e : X) (hsome : ∀ j : Fin len, idx[j] = c → v[j] = e)
     (hnone : (∀ j : Fin len, idx[j] ≠ c) → e = 0) :
-    entry v (idx.findSorted 0 len c) = e := by
+    Tensor.Internal.entry v (idx.findSorted 0 len c) = e := by
   cases hf : idx.findSorted 0 len c with
   | some j => exact hsome j ((IndexArray.findSorted_eq_some_iff hs c j).1 hf).2.2
   | none =>

@@ -14,7 +14,7 @@ public import NumLean.SmallTensor
 public import NumLean.Storage
 public import NumLean.Tactic
 public import NumLean.Tensor
-public import NumLean.Sparse.Internal.Compressed.Fold
+public import NumLean.Tensor.CompressedLemmas
 
 /-!
 # The block products as sums of scalars

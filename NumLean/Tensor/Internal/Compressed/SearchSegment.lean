@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.Compressed.SegmentLoop
+public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 public import NumLean.Storage.Internal.IndexArray.Kernels
 
 /-!

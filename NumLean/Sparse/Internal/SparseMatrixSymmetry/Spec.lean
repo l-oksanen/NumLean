@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CscMatrix
-public import NumLean.Sparse.Internal.Compressed.Fold
+public import NumLean.Tensor.CompressedLemmas
 
 /-!
 # When the symmetry check is true

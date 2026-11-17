@@ -179,9 +179,9 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `SmallTensor/Internal/`: tier 3, 10 files
     - `SmallTensor/Internal/Scalars/`: tier 3, 5 files
 - `Sparse/`: NumLean.Sparse: Sparse vectors, tensors and matrices on NumLean.
-  - `Sparse/Internal/`: not tiered, 80 files
+  - `Sparse/Internal/`: not tiered, 72 files
     - `Sparse/Internal/BlockMatrixProduct/`: not tiered, 10 files
-    - `Sparse/Internal/Compressed/`: not tiered, 17 files
+    - `Sparse/Internal/Compressed/`: not tiered, 9 files
     - `Sparse/Internal/CooTensor/`: not tiered, 9 files
     - `Sparse/Internal/CscMatrix/`: not tiered, 2 files
     - `Sparse/Internal/CsrMatrix/`: not tiered, 2 files
@@ -220,6 +220,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Tensor/Append.lean`: Growing a tensor along its leading axis
   - `Tensor/Basic.lean`: Tensors: `Tensor X I` stores one `X` value for every index in `I` in a packed array, and reads and writes them by index: `xs[i]`, `xs.set i x`.
   - `Tensor/Bucket.lean`: Stable bucketing of packed keys
+  - `Tensor/Compressed.lean`: `CompressedPattern`: the layout of CSR and CSC
   - `Tensor/Convert.lean`: Converting tensors
   - `Tensor/Gather.lean`: Gathering tensor entries through a lookup map
   - `Tensor/HasFlatRepr.lean`: Tensors as elements of tensors
@@ -243,5 +244,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Tensor/Algebra/ToRn.lean`: The exact real image `toRn` of a tensor
     - `Tensor/Algebra/ViewProducts.lean`: Matrix products of views
   - `Tensor/Instances/`: tier 2, 2 files
-  - `Tensor/Internal/`: tier 3, 13 files
+  - `Tensor/Internal/`: tier 3, 19 files
+    - `Tensor/Internal/Compressed/`: tier 3, 6 files
     - `Tensor/Internal/Notation/`: tier 3, 3 files

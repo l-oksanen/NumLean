@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Storage.Internal.IndexArray.Raw
-public import NumLean.Sparse.Internal.Compressed.Pattern
+public import NumLean.Tensor.Compressed
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CscMatrix
 

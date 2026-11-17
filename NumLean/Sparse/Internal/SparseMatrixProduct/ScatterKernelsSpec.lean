@@ -14,7 +14,7 @@ stored value on the left, which is the order of `foldInner`. No distinctness of 
 used: two stored entries of a segment with the same index would add into `n` one after the other, as
 `foldInner` does.
 
-The proof uses the shared lemmas of `Internal/Compressed/SegmentLoop.lean`, with the entry `n` of the
+The proof uses the shared lemmas of `Tensor/Internal/Compressed/SegmentLoop.lean`, with the entry `n` of the
 output observed through `ArrayType.get`:
 
 * `scatterProductLoop` from the start `pointers[0]` is the `Fin.foldl` over the segments of its body, at

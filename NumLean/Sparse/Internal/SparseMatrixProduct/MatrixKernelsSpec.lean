@@ -15,7 +15,7 @@ On the stores of the pointers and of the indices of a layout `L` (linked by `hlp
 `(o, l)` of a result of `rowMatrixKernel`, at the flat position `o * nL + l`, is
 `L.foldSegment o 0 fun acc j v => acc + v * B[j * nL + l]` (`getElem_rowMatrixKernel`). The statement is
 exact for every `R` with `Zero`, `Add` and `Mul` and no laws. The proof uses the shared lemmas of
-`Internal/Compressed/SegmentLoop.lean`:
+`Tensor/Internal/Compressed/SegmentLoop.lean`:
 
 * `rowMatrixLoop` from `pointers[0]` is the `Fin.foldl` over the segments of its body
   (`segmentLoop_eq_foldl`). The body of the segment `k` changes only the block `k * nL` of the output,

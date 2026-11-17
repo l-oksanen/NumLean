@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Mathlib.Data.UInt
-public import NumLean.Sparse.Internal.Compressed.Fold
-public import NumLean.Sparse.Internal.Compressed.SearchSegment
+public import NumLean.Tensor.CompressedLemmas
+public import NumLean.Tensor.Internal.Compressed.SearchSegment
 
 /-!
 # The mirrored-entry fold: each stored value with the entry across the diagonal

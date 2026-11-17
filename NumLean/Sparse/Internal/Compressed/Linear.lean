@@ -1,9 +1,9 @@
 module
 
-public import NumLean.Sparse.Internal.Compressed.Pattern
-public import NumLean.Sparse.Internal.Compressed.PatternLemmas
+public import NumLean.Tensor.Compressed
+public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Tensor.Bucket
-public import NumLean.Sparse.Internal.Compressed.Positions
+public import NumLean.Tensor.Internal.Compressed.Positions
 public import NumLean.Sparse.SparseVector
 
 /-!
@@ -19,7 +19,7 @@ public import NumLean.Sparse.SparseVector
 
 `positions` is the code that runs, as every operation of the template of
 `Storage/Internal/IndexArray/Dispatch.lean`: one line, a call of `Internal.positions`
-(`Internal/Compressed/Positions.lean`), which chooses the output storage from `bound` and dispatches on
+(`Tensor/Internal/Compressed/Positions.lean`), which chooses the output storage from `bound` and dispatches on
 the storages of the pointers and of the indices to the expansion kernel. Its meaning is
 `getElem_positions` (and `bounded_positions`), after which it is irreducible.
 
@@ -49,7 +49,7 @@ si`, all below `bound`: with `so = nInner`, `si = 1` the row-major linear positi
 `si = nOuter` the position of the transposed reading, with `so = 1`, `si = 0` the segment of `k`. The
 storage is chosen from `bound` as in `IndexArray.ofFn`. At run time one test of the bound, then one match
 on the storage of the pointers and one on the storage of the indices, then one pass over the segments and
-their positions, without a search for the segment of `k` (`Internal/Compressed/Positions.lean`). -/
+their positions, without a search for the segment of `k` (`Tensor/Internal/Compressed/Positions.lean`). -/
 def positions (so si bound : Nat)
     (h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound) : IndexArray p.nnz :=
   Internal.positions p so si bound h

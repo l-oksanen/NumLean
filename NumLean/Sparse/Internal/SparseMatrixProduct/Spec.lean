@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.Compressed.Fold
+public import NumLean.Tensor.CompressedLemmas
 
 /-!
 # The folds that state the products as sums over an index type

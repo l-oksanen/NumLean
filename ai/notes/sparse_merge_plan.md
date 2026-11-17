@@ -482,6 +482,20 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `Tests/Sparse/SparseMatrixSubmatrixIR.lean`: the two `named` strings `NumLean.CompressedPattern.Internal.{countLoop, prefixLoop}`
   → `NumLean.Tensor.Internal.{countLoop, prefixLoop}`.
 
+- Module moves (old → new), declaration names unchanged: `NumLean.Sparse.Internal.Compressed.Pattern` → `NumLean.Tensor.Compressed`
+  (`CompressedPattern`, `CompressedLayout`, with `CompressedPattern.segmentLength`, `start_add_segmentLength`,
+  `start_add_segmentLength_le` from `Compressed/Segment.lean`, and `CompressedLayout.segmentPosition`, `innerIndex`,
+  `foldSegment`, `foldInner`, `foldStored`, still `@[specialize]`, from `Compressed/Fold.lean`);
+  `NumLean.Sparse.Internal.Compressed.PatternLemmas` → `NumLean.Tensor.CompressedLemmas` (with `innerIndex_segmentPosition_injective`,
+  `get_innerIndex_segmentPosition`, `get_eq_zero_of_not_mem`, `foldSegment_add_eq_sum`, `foldInner_add_eq_sum` from `Fold.lean`);
+  `NumLean.Sparse.Internal.Compressed.{SegmentLoop, SearchSegment, Positions, PositionsSpec, Kernels}` →
+  `NumLean.Tensor.Internal.Compressed.{SegmentLoop, SearchSegment, Positions, PositionsSpec, Kernels}`.
+  `NumLean.Sparse.Internal.Compressed.Fold` is deleted (its imports → `NumLean.Tensor.CompressedLemmas`). `Segment`, `Linear`,
+  `Algebra`, `Raw`, `CompressByInner*`, `ConversionKernels`, `GatherIndices` stay in `NumLean/Sparse/Internal/Compressed/`.
+- `NumLean.SparseVector.Internal.entry`, `entry_map`, `entry_add` (`Internal/SparseVector/Algebra.lean`) →
+  `NumLean.Tensor.Internal.entry`, `entry_map`, `entry_add`, `NumLean/Tensor/Internal/Compressed/Entry.lean` (statements
+  unchanged); the uses in `Sparse/` switch. No IR test changes: no IR test names a moved or renamed declaration.
+
 ## Phase 3: Documentation and close
 
 - `NumLean/README.md` gets a short section on sparse formats (what exists, where); the module docstrings of

@@ -38,7 +38,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat} [HasDefa
 /-- The meaning of `toDense`: the entry at the position `i` is the stored value found by the search, `0` if
 there is none. The cold branch of the size rule and the fallback of the kernel. -/
 @[noinline] def toDenseFormula (p : Pattern nI) (values : Tensor X (Fin p.nnz)) : Tensor X I :=
-  Tensor.ofFn fun i => entry values (p.indices.findSorted 0 p.nnz (toFin i).1)
+  Tensor.ofFn fun i => Tensor.Internal.entry values (p.indices.findSorted 0 p.nnz (toFin i).1)
 
 variable {ι : Type} [IndexInteger ι]
 
@@ -108,7 +108,7 @@ theorem toDense_eq (p : Pattern nI) (values : Tensor X (Fin p.nnz)) :
 
 /-- The entry at `i` is the stored value found by the search, `0` if there is none. -/
 theorem getElem_toDense (p : Pattern nI) (values : Tensor X (Fin p.nnz)) (i : I) :
-    (toDense (I := I) p values)[i] = entry values (p.indices.findSorted 0 p.nnz (toFin i).1) := by
+    (toDense (I := I) p values)[i] = Tensor.Internal.entry values (p.indices.findSorted 0 p.nnz (toFin i).1) := by
   rw [toDense_eq, toDenseFormula]
   exact Tensor.getElem_ofFn _ _
 

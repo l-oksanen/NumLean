@@ -15,7 +15,7 @@ public import NumLean.Storage
 public import NumLean.Tactic
 public import NumLean.Tensor
 public import NumLean.Sparse.SparseVector
-public import NumLean.Sparse.Internal.Compressed.Pattern
+public import NumLean.Tensor.Compressed
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.Internal.CsrMatrix.ToDense
 public import NumLean.Sparse.Internal.CsrMatrix.Construct
@@ -32,7 +32,7 @@ and `values[k]` is the entry at the column `indices[k]`. Entries that are not st
 
 ## The layout and its invariant
 
-`CsrMatrix` holds a `CompressedLayout X nI nJ` (`Internal/Compressed/Pattern.lean`), the layout that
+`CsrMatrix` holds a `CompressedLayout X nI nJ` (`Tensor/Compressed.lean`), the layout that
 `CscMatrix` shares with the outer index meaning the column. Its `CompressedPattern` is checked data: the
 pointers are monotone from `0` to `nnz`, and in every row the indices are below `nJ` and strictly
 increasing (sorted, no duplicate). There is one type `CsrMatrix X I J`; the pattern is not part of a

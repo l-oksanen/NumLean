@@ -106,7 +106,7 @@ variable [Zero X]
 /-- The entry at `i`: the stored value if `i` is a stored position, found by binary search, and `0`
 otherwise. -/
 def get (x : SparseVector X I) (i : I) : X :=
-  Internal.entry x.values (x.indices.findSorted 0 x.nnz (toFin i).1)
+  Tensor.Internal.entry x.values (x.indices.findSorted 0 x.nnz (toFin i).1)
 
 instance : GetElem (SparseVector X I) I X (fun _ _ => True) where
   getElem x i _ := x.get i
@@ -251,14 +251,14 @@ theorem toDense_smul [SMul K X] [HasFlatRepr.LawfulSMul K X Ks] (a : K) (x : Spa
     toDense (a • x) = a • toDense x :=
   Tensor.ext fun i => by
     rw [getElem_toDense, Tensor.getElem_smul, getElem_toDense]
-    exact Internal.entry_map x.values (x.indices.findSorted 0 x.nnz (toFin i).1) _ (a • ·)
+    exact Tensor.Internal.entry_map x.values (x.indices.findSorted 0 x.nnz (toFin i).1) _ (a • ·)
       (Internal.smul_zero_of_flat a) fun k => Tensor.getElem_smul a x.values k
 
 theorem toDense_neg [Neg X] [HasFlatRepr.LawfulNeg X Ks] (x : SparseVector X I) :
     toDense (-x) = -toDense x :=
   Tensor.ext fun i => by
     rw [getElem_toDense, Tensor.getElem_neg, getElem_toDense]
-    exact Internal.entry_map x.values (x.indices.findSorted 0 x.nnz (toFin i).1) _ Neg.neg
+    exact Tensor.Internal.entry_map x.values (x.indices.findSorted 0 x.nnz (toFin i).1) _ Neg.neg
       Internal.neg_zero_of_flat fun k => Tensor.getElem_neg x.values k
 
 theorem toDense_addSamePattern [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : SparseVector X I)
@@ -268,7 +268,7 @@ theorem toDense_addSamePattern [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : Spars
   cases h
   refine Tensor.ext fun i => ?_
   rw [getElem_toDense, Tensor.getElem_add, getElem_toDense, getElem_toDense]
-  exact Internal.entry_add vx (px.indices.findSorted 0 px.nnz (toFin i).1) vy _
+  exact Tensor.Internal.entry_add vx (px.indices.findSorted 0 px.nnz (toFin i).1) vy _
     Internal.add_zero_of_flat fun k => Tensor.getElem_add _ _ k
 
 /-- `axpy` is the dense `a • toDense x + y`. -/

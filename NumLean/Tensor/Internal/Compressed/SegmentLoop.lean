@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.Compressed.Pattern
+public import NumLean.Tensor.Compressed
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Storage.IndexIntegerLemmas
 

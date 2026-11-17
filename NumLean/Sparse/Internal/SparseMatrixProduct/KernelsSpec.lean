@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.SparseMatrixProduct.Kernels
-public import NumLean.Sparse.Internal.Compressed.SegmentLoop
+public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
 
 /-!
@@ -13,7 +13,7 @@ a result of `segmentProductKernel` is `L.foldSegment o 0 fun acc j v => acc + v 
 no laws: the kernel performs the additions of the fold, in stored order from `0`, with the stored value
 on the left.
 
-The proof uses the shared lemmas of `Internal/Compressed/SegmentLoop.lean`:
+The proof uses the shared lemmas of `Tensor/Internal/Compressed/SegmentLoop.lean`:
 
 * `segmentProductLoop` from the start `pointers[0]` is the `Fin.foldl` over the segments of its body,
   at the start `p.start o` and the end `p.stop o` of each segment (`segmentLoop_eq_foldl`);

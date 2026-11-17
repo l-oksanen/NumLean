@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Mathlib.Data.UInt
-public import NumLean.Sparse.Internal.Compressed.Fold
+public import NumLean.Tensor.CompressedLemmas
 
 /-!
 # The row kernel of the products: gather, multiply and segmented sum in one pass

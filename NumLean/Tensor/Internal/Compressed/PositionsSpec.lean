@@ -1,15 +1,15 @@
 module
 
-public import NumLean.Sparse.Internal.Compressed.Kernels
-public import NumLean.Sparse.Internal.Compressed.PatternLemmas
-public import NumLean.Sparse.Internal.Compressed.SegmentLoop
+public import NumLean.Tensor.Internal.Compressed.Kernels
+public import NumLean.Tensor.CompressedLemmas
+public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
 # What the expansion loops of `positions` push
 
-The loops `positionsSegment`, `positionsLoop` and `positionsRun` of `Internal/Compressed/Kernels.lean`
+The loops `positionsSegment`, `positionsLoop` and `positionsRun` of `Tensor/Internal/Compressed/Kernels.lean`
 push, in the order of the stored positions `k`, the entries `entry (base o) indices[k]`, `o` the segment
 of `k`. The statements are on the stores and their `USize` positions, with `Nat` sizes:
 

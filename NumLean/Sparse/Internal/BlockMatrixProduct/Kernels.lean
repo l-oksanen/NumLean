@@ -16,7 +16,7 @@ public import NumLean.Storage
 public import NumLean.Tactic
 public import NumLean.Tensor
 public import NumLean.Sparse.CsrMatrix
-public import NumLean.Sparse.Internal.Compressed.Fold
+public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Storage.Internal.IndexArray.Raw
 
 /-!

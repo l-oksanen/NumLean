@@ -14,7 +14,7 @@ public import NumLean.SmallTensor
 public import NumLean.Storage
 public import NumLean.Tactic
 public import NumLean.Tensor
-public import NumLean.Sparse.Internal.Compressed.Pattern
+public import NumLean.Tensor.Compressed
 public import NumLean.Sparse.SparseVector
 
 /-!
@@ -35,16 +35,6 @@ namespace NumLean
 namespace CompressedPattern
 
 variable {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
-
-/-- The number of stored entries of the segment `o`. -/
-def segmentLength (o : Fin nOuter) : Nat := p.stop o - p.start o
-
-theorem start_add_segmentLength (o : Fin nOuter) : p.start o + p.segmentLength o = p.stop o := by
-  have := p.start_le_stop o
-  unfold segmentLength; omega
-
-theorem start_add_segmentLength_le (o : Fin nOuter) : p.start o + p.segmentLength o ≤ p.nnz :=
-  (p.start_add_segmentLength o).symm ▸ p.stop_le_nnz o
 
 /-- The stored indices of the segment `o`, copied: `indices[start o + k]` for `k < segmentLength o`, in the
 storage of `indices`. -/
@@ -106,9 +96,9 @@ variable [Zero X]
 /-- The entry found in the segment by searching its copy is the entry found in the layout by searching
 the segment `o`. -/
 theorem entry_segment (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (n : Nat) :
-    SparseVector.Internal.entry (L.segmentValues o)
+    Tensor.Internal.entry (L.segmentValues o)
         ((L.pattern.segmentIndices o).findSorted 0 (L.pattern.segmentLength o) n) =
-      SparseVector.Internal.entry L.values (L.pattern.find o n) := by
+      Tensor.Internal.entry L.values (L.pattern.find o n) := by
   have hs : (L.pattern.segmentIndices o).Sorted 0 (L.pattern.segmentLength o) :=
     (L.pattern.segmentPattern o).sorted
   have hlen := L.pattern.start_add_segmentLength o

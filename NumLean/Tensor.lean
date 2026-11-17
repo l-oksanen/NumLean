@@ -16,6 +16,8 @@ public import NumLean.Tensor.Append
 public import NumLean.Tensor.Basic
 public import NumLean.Tensor.BasicLemmas
 public import NumLean.Tensor.Bucket
+public import NumLean.Tensor.Compressed
+public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Tensor.Convert
 public import NumLean.Tensor.Gather
 public import NumLean.Tensor.HasFlatRepr
@@ -23,6 +25,12 @@ public import NumLean.Tensor.Instances.CopyInto
 public import NumLean.Tensor.Instances.ScalarOf
 public import NumLean.Tensor.Internal.BucketCertificate
 public import NumLean.Tensor.Internal.BucketSort
+public import NumLean.Tensor.Internal.Compressed.Entry
+public import NumLean.Tensor.Internal.Compressed.Kernels
+public import NumLean.Tensor.Internal.Compressed.Positions
+public import NumLean.Tensor.Internal.Compressed.PositionsSpec
+public import NumLean.Tensor.Internal.Compressed.SearchSegment
+public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 public import NumLean.Tensor.Internal.CountOffsets
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
 public import NumLean.Tensor.Internal.CountOffsetsSpec

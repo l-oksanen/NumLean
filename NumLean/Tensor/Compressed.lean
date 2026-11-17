@@ -1,22 +1,9 @@
 module
 
-public import NumLean.Algebra
-public import NumLean.Algorithms
-public import NumLean.Index
-public import NumLean.Interface
-public import NumLean.Kernel
-public import NumLean.Loop
-public import NumLean.Mathlib
-public import NumLean.Meta
-public import NumLean.Rounding
-public import NumLean.Scalar
-public import NumLean.SmallTensor
-public import NumLean.Storage
-public import NumLean.Tactic
-public import NumLean.Tensor
+public import NumLean.Mathlib.Data.Fin.Foldl
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
-public import NumLean.Sparse.Internal.SparseVector.Algebra
+public import NumLean.Tensor.Internal.Compressed.Entry
 
 /-!
 # `CompressedPattern`: the layout of CSR and CSC
@@ -35,7 +22,11 @@ for any storage) together with an inner index array that shares the offsets. `Ra
 `Buffer UInt64` at the pin, so the layout is written here (`NUMLEAN_GAPS.md`).
 
 `find` looks up an inner index in a segment by bisection, `outer` is the segment that holds a stored
-position, and `CompressedLayout.get` is the entry at `(o, n)`.
+position, `segmentLength` is the number of stored entries of a segment, and `CompressedLayout.get` is the entry
+at `(o, n)`. `foldSegment`, `foldInner` and `foldStored` fold the stored entries in stored order (`@[specialize]`);
+their laws, and the laws of `outer`, are in `Tensor/CompressedLemmas.lean`. The kernels over the pointers and
+indices (the segment loops, the search of a segment, the expansion of the positions) are in
+`Tensor/Internal/Compressed/`.
 -/
 
 @[expose] public section
@@ -185,6 +176,16 @@ theorem exists_lt_stop (k : Fin p.nnz) : ∃ o : Fin nOuter, k.1 < p.stop o := b
 def outer (k : Fin p.nnz) : Fin nOuter :=
   Fin.find (fun o : Fin nOuter => k.1 < p.stop o) (p.exists_lt_stop k)
 
+/-- The number of stored entries of the segment `o`. -/
+def segmentLength (o : Fin nOuter) : Nat := p.stop o - p.start o
+
+theorem start_add_segmentLength (o : Fin nOuter) : p.start o + p.segmentLength o = p.stop o := by
+  have := p.start_le_stop o
+  unfold segmentLength; omega
+
+theorem start_add_segmentLength_le (o : Fin nOuter) : p.start o + p.segmentLength o ≤ p.nnz :=
+  (p.start_add_segmentLength o).symm ▸ p.stop_le_nnz o
+
 end CompressedPattern
 
 /-- A compressed matrix: a pattern and the values at its stored entries, `values[k]` at the stored
@@ -214,16 +215,68 @@ def mk? {k : Nat} (pointers : IndexArray (nOuter + 1)) (indices : IndexArray k)
 /-- The entry at the segment `o` and the inner index `n`: the stored value if `n` is stored in the
 segment `o`, found by binary search, and `0` otherwise. -/
 def get [Zero X] (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (n : Fin nInner) : X :=
-  SparseVector.Internal.entry L.values (L.pattern.find o n.1)
+  Tensor.Internal.entry L.values (L.pattern.find o n.1)
 
 theorem get_of_find_eq_some [Zero X] (L : CompressedLayout X nOuter nInner) (o : Fin nOuter)
     (n : Fin nInner) (k : Fin L.pattern.nnz) (h : L.pattern.find o n.1 = some k) :
     L.get o n = L.values[k] := by
-  simp only [get, h, SparseVector.Internal.entry]
+  simp only [get, h, Tensor.Internal.entry]
 
 theorem get_of_find_eq_none [Zero X] (L : CompressedLayout X nOuter nInner) (o : Fin nOuter)
     (n : Fin nInner) (h : L.pattern.find o n.1 = none) : L.get o n = 0 := by
-  simp only [get, h, SparseVector.Internal.entry]
+  simp only [get, h, Tensor.Internal.entry]
+
+/-! ### The folds
+
+`foldSegment L o init f` folds the stored entries of the segment `o` (a row of CSR, a column of CSC) in
+stored order; `foldInner L n init f` folds the stored entries whose inner index is `n`, segment by segment, so
+in increasing stored position; `foldStored L init f` folds all the stored entries, segment by segment. They are
+the loops the products and the symmetry check are stated with: the fold fixes the order of the additions, so
+at floats they are the specification of a sequential evaluation and nothing more. They are `@[specialize]`, so
+that the loops of a caller are compiled for its function `f`. For a commutative monoid the order does not matter
+and the folds that add are sums over the dense entries `L.get o n` (`foldSegment_add_eq_sum`,
+`foldInner_add_eq_sum`, in `CompressedLemmas.lean`). -/
+
+section Fold
+
+universe w
+
+variable {Y : Type w}
+
+/-- The stored position of the entry `t` of the segment `o`: `start o + t`. -/
+def segmentPosition (L : CompressedLayout X nOuter nInner) (o : Fin nOuter)
+    (t : Fin (L.pattern.segmentLength o)) : Fin L.pattern.nnz :=
+  ⟨L.pattern.start o + t.1, by have := L.pattern.start_add_segmentLength_le o; omega⟩
+
+/-- The inner index of the stored position `k`, as a `Fin nInner` (the pattern is bounded). -/
+def innerIndex (L : CompressedLayout X nOuter nInner) (k : Fin L.pattern.nnz) : Fin nInner :=
+  ⟨L.pattern.indices[k], L.pattern.bounded k⟩
+
+/-- Fold `f` over the stored entries of the segment `o`, in stored order: `f acc n v` for the inner
+index `n` and the value `v` at `start o`, then `start o + 1`, …, up to `stop o`. The additions of a
+fold that adds happen in stored order. -/
+@[specialize] def foldSegment (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (init : Y)
+    (f : Y → Fin nInner → X → Y) : Y :=
+  Fin.foldl (L.pattern.segmentLength o)
+    (fun acc t => f acc (L.innerIndex (L.segmentPosition o t)) L.values[L.segmentPosition o t]) init
+
+/-- Fold `f` over the stored entries whose inner index is `n`: `f acc o v` for every segment `o` that
+stores `n`, with the value `v` stored there. The segments are visited in order and each one by
+`foldSegment`, so the additions of a fold that adds happen in increasing stored position; the work is
+one pass over the stored entries, with no search of the segment of a position. -/
+@[specialize] def foldInner (L : CompressedLayout X nOuter nInner) (n : Fin nInner) (init : Y)
+    (f : Y → Fin nOuter → X → Y) : Y :=
+  Fin.foldl nOuter
+    (fun acc o => L.foldSegment o acc fun acc' n' v => if n' = n then f acc' o v else acc') init
+
+/-- Fold `f` over all the stored entries, segment by segment and in stored order within a segment:
+`f acc o n v` for the segment `o`, the inner index `n` and the value `v` of every stored entry, in
+increasing stored position. -/
+@[specialize] def foldStored (L : CompressedLayout X nOuter nInner) (init : Y)
+    (f : Y → Fin nOuter → Fin nInner → X → Y) : Y :=
+  Fin.foldl nOuter (fun acc o => L.foldSegment o acc fun acc' n v => f acc' o n v) init
+
+end Fold
 
 end CompressedLayout
 

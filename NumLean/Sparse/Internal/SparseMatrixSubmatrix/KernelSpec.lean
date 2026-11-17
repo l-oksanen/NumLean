@@ -3,7 +3,7 @@ module
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Kernel
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Segments
 public import NumLean.Tensor.Internal.CountOffsetsSpec
-public import NumLean.Sparse.Internal.Compressed.SegmentLoop
+public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 public import NumLean.Sparse.SparseVectorLemmas
 
 /-!
@@ -30,7 +30,7 @@ The kernel of `Kernel.lean` on the stores of the pointers and of the indices of 
   (`getElem_indices_submatrixFormula`).
 
 The loops are described as folds by `rangeLoop_eq_foldl`, and the counters, written one slot per selected
-segment, by `obs_foldl_eq_foldl` (`Internal/Compressed/SegmentLoop.lean`). A store holding a list of values is
+segment, by `obs_foldl_eq_foldl` (`Tensor/Internal/Compressed/SegmentLoop.lean`). A store holding a list of values is
 `StoreHolds`; the pushes of the fill of one segment are `storeHolds_foldl_ite_push`, over the offsets of the
 segment (`keptInSegment_eq_map`), and the segments one after the other are `Fin.foldl_append_of_step`.
 -/

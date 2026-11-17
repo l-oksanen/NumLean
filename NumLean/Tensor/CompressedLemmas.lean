@@ -1,26 +1,73 @@
 module
 
 public import NumLean.Mathlib.Data.Fin.Foldl
-public import NumLean.Sparse.Internal.Compressed.Segment
+public import NumLean.Tensor.Compressed
 
 /-!
-# The folds of a compressed layout
+# `CompressedPattern.outer`: the segment of a stored entry
 
-`foldSegment L o init f` folds the stored entries of the segment `o` (a row of CSR, a column of CSC) in
-stored order; `foldInner L n init f` folds the stored entries whose inner index is `n`, segment by
-segment, so in increasing stored position; `foldStored L init f` folds all the stored entries,
-segment by segment. They are the loops the products and the symmetry check are stated with:
-the fold fixes the order of the additions, so at floats they are the specification of a sequential
-evaluation and nothing more.
+The segment `outer p k` that holds the stored position `k` is the one with
+`start ≤ k < stop` (`start_outer_le`, `lt_stop_outer`), and the only one (`outer_eq_of_mem`). The
+segments of the stored positions are in order (`outer_mono`).
 
-For a commutative monoid the order does not matter and the folds that add are sums over the dense
-entries `L.get o n` (`foldSegment_add_eq_sum`, `foldInner_add_eq_sum`): an index that is not stored
-contributes `g n 0`, which is `0`.
+The folds of a compressed layout (`CompressedLayout.foldSegment`, `foldInner`, `foldStored` of `Compressed.lean`)
+have the laws of the entries: the inner indices of the stored entries of a segment are distinct
+(`innerIndex_segmentPosition_injective`), a stored entry is an entry of the layout
+(`get_innerIndex_segmentPosition`), an inner index that is not stored has the entry `0`
+(`get_eq_zero_of_not_mem`), and for a commutative monoid the folds that add are sums over the dense entries
+(`foldSegment_add_eq_sum`, `foldInner_add_eq_sum`): an index that is not stored contributes `g n 0`, which is `0`.
 -/
 
 @[expose] public section
 
 namespace NumLean
+
+namespace CompressedPattern
+
+variable {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
+
+/-- The segment of `k` ends after `k`. -/
+theorem lt_stop_outer (k : Fin p.nnz) : k.1 < p.stop (p.outer k) :=
+  Fin.find_spec (p := fun o : Fin nOuter => k.1 < p.stop o) (p.exists_lt_stop k)
+
+/-- The segment of `k` starts at or before `k`: the segment before it ends at or before `k`. -/
+theorem start_outer_le (k : Fin p.nnz) : p.start (p.outer k) ≤ k.1 := by
+  have hmin := fun {j : Fin nOuter} (hj : j < p.outer k) =>
+    Fin.find_min (p := fun o : Fin nOuter => k.1 < p.stop o) (p.exists_lt_stop k) hj
+  generalize p.outer k = o at hmin ⊢
+  rw [start_eq]
+  rcases Nat.eq_zero_or_pos o.1 with h0 | hpos
+  · have := p.pointersValid.zero
+    have e : p.pointers[o.1] = p.pointers[(⟨0, p.pointersValid.size_pos⟩ : Fin (nOuter + 1))] :=
+      congrArg p.pointers.get (Fin.ext h0)
+    omega
+  · have := hmin (j := ⟨o.1 - 1, by omega⟩) (Fin.lt_def.2 (by show o.1 - 1 < o.1; omega))
+    rw [stop_eq] at this
+    have e : o.1 - 1 + 1 = o.1 := by omega
+    simp only [e] at this
+    omega
+
+/-- A segment with `start ≤ k < stop` is the segment of `k`. -/
+theorem outer_eq_of_mem (k : Fin p.nnz) (o : Fin nOuter) (h1 : p.start o ≤ k.1)
+    (h2 : k.1 < p.stop o) : p.outer k = o := by
+  rcases lt_trichotomy (p.outer k) o with h | h | h
+  · have := p.stop_le_start h
+    have := p.lt_stop_outer k
+    omega
+  · exact h
+  · exact absurd h2
+      (Fin.find_min (p := fun o : Fin nOuter => k.1 < p.stop o) (p.exists_lt_stop k) h)
+
+/-- The segment of a later stored position is not before the segment of an earlier one. -/
+theorem outer_mono {k k' : Fin p.nnz} (h : k ≤ k') : p.outer k ≤ p.outer k' := by
+  refine Fin.not_lt.1 fun hlt => ?_
+  have := p.stop_le_start hlt
+  have := p.start_outer_le k
+  have := p.lt_stop_outer k'
+  have := Fin.le_def.1 h
+  omega
+
+end CompressedPattern
 
 namespace CompressedLayout
 
@@ -28,39 +75,6 @@ universe u w
 
 variable {X : Type u} {nOuter nInner : Nat} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] {Y : Type w}
-
-/-- The stored position of the entry `t` of the segment `o`: `start o + t`. -/
-def segmentPosition (L : CompressedLayout X nOuter nInner) (o : Fin nOuter)
-    (t : Fin (L.pattern.segmentLength o)) : Fin L.pattern.nnz :=
-  ⟨L.pattern.start o + t.1, by have := L.pattern.start_add_segmentLength_le o; omega⟩
-
-/-- The inner index of the stored position `k`, as a `Fin nInner` (the pattern is bounded). -/
-def innerIndex (L : CompressedLayout X nOuter nInner) (k : Fin L.pattern.nnz) : Fin nInner :=
-  ⟨L.pattern.indices[k], L.pattern.bounded k⟩
-
-/-- Fold `f` over the stored entries of the segment `o`, in stored order: `f acc n v` for the inner
-index `n` and the value `v` at `start o`, then `start o + 1`, …, up to `stop o`. The additions of a
-fold that adds happen in stored order. -/
-@[specialize] def foldSegment (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (init : Y)
-    (f : Y → Fin nInner → X → Y) : Y :=
-  Fin.foldl (L.pattern.segmentLength o)
-    (fun acc t => f acc (L.innerIndex (L.segmentPosition o t)) L.values[L.segmentPosition o t]) init
-
-/-- Fold `f` over the stored entries whose inner index is `n`: `f acc o v` for every segment `o` that
-stores `n`, with the value `v` stored there. The segments are visited in order and each one by
-`foldSegment`, so the additions of a fold that adds happen in increasing stored position; the work is
-one pass over the stored entries, with no search of the segment of a position. -/
-@[specialize] def foldInner (L : CompressedLayout X nOuter nInner) (n : Fin nInner) (init : Y)
-    (f : Y → Fin nOuter → X → Y) : Y :=
-  Fin.foldl nOuter
-    (fun acc o => L.foldSegment o acc fun acc' n' v => if n' = n then f acc' o v else acc') init
-
-/-- Fold `f` over all the stored entries, segment by segment and in stored order within a segment:
-`f acc o n v` for the segment `o`, the inner index `n` and the value `v` of every stored entry, in
-increasing stored position. -/
-@[specialize] def foldStored (L : CompressedLayout X nOuter nInner) (init : Y)
-    (f : Y → Fin nOuter → Fin nInner → X → Y) : Y :=
-  Fin.foldl nOuter (fun acc o => L.foldSegment o acc fun acc' n v => f acc' o n v) init
 
 section Sum
 
