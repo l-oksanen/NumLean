@@ -26,7 +26,7 @@ public import NumLean.Sparse.Internal.SparseVector.MergeDispatch
 public import NumLean.Sparse.Internal.SparseVector.Algebra
 public import NumLean.Sparse.Internal.SparseVector.AxpySpec
 public import NumLean.Sparse.Internal.SparseVector.Dot
-public import NumLean.Sparse.Gather
+public import NumLean.Tensor.Gather
 
 /-!
 # `SparseVector X I`: a vector with stored entries at some of its positions

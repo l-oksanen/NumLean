@@ -3,7 +3,7 @@ module
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerSpec
 public import NumLean.Sparse.Internal.Compressed.GatherIndices
-public import NumLean.Sparse.Internal.Gather.Spec
+public import NumLean.Tensor.Internal.GatherAt.Spec
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 
 /-!
@@ -27,7 +27,7 @@ kernel is a counting sort by the inner index, composed of kernels:
 2. the new pointers, `countOffsets b indices` (the inner indices need no sort to be counted);
 3. the new inner indices, the outer index of every stored entry (`positions 1 0 a`, one pass over the
    segments) gathered through the permutation (`Internal.gatherIndices`), in the storage chosen from `a`;
-4. the values gathered through the permutation table (`Gather.Internal.gatherKernel` with the table as a
+4. the values gathered through the permutation table (`Tensor.Internal.gatherAtKernel` with the table as a
    64-bit index store; NumLean's `Tensor.gather` needs `X : Type` and `TensorType`, which the signature of
    `compressByInner` does not have): moved, bit for bit.
 
@@ -86,7 +86,7 @@ theorem Internal.sorted_gatherIndices_of_sort (L : CompressedLayout X a b)
 /-- The conversion on the store `s` of the inner indices of `L` (the link `hx`): the stable sort
 permutation of the inner indices (`sortPermutation`, bound `b`), the counted pointers (`countOffsets`),
 the outer indices gathered through the permutation (`gatherIndices` of `positions 1 0 a`) and the values
-gathered through its table (`Gather.Internal.gatherKernel`). `none` where the sort is rejected or the gather
+gathered through its table (`Tensor.Internal.gatherAtKernel`). `none` where the sort is rejected or the gather
 of the values does not fit; the caller then runs the formula. Every fact of the new pattern is a proof. -/
 @[specialize] def Internal.compressByInnerKernel [Zero X] (L : CompressedLayout X a b) (s : Store ι)
     (hs : size s = L.pattern.nnz) (_hn : L.pattern.nnz < USize.size)
@@ -94,7 +94,7 @@ of the values does not fit; the caller then runs the formula. Every fact of the 
   match h : sortPermutation s hs b with
   | none => none
   | some perm =>
-    match Gather.Internal.gatherKernel (ι := UInt64) perm.table perm.table_size L.values
+    match Tensor.Internal.gatherAtKernel (ι := UInt64) perm.table perm.table_size L.values
         (fun k hk => uget_table_lt perm k hk) with
     | some vals =>
       some ⟨⟨L.pattern.nnz, Tensor.countOffsets b L.pattern.indices L.pattern.bounded,
@@ -177,7 +177,7 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
         simp only [Nat.mul_one, Nat.mul_zero, Nat.add_zero]
         exact (congrArg Fin.val (kept_div_mod L hσ j.1 j.2 _).2).symm
       · -- the values: the stored values along the sort
-        rw [Gather.Internal.getElem_gatherKernel _ _ _ _ hvals j]
+        rw [Tensor.Internal.getElem_gatherAtKernel _ _ _ _ hvals j]
         refine Eq.trans ?_ (Tensor.getElem_ofFn _ _).symm
         have hj' : j.1 < (keptPositions (b * a) (Internal.storedByInner L)).length := by
           rw [hlen]; exact j.2

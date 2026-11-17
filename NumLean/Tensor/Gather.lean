@@ -4,6 +4,9 @@ public import NumLean.Tensor.BasicLemmas
 public import NumLean.Tensor.Lookup
 public import NumLean.Interface.TensorType
 public import NumLean.Interface.Host.Internal.TensorType
+public import NumLean.Storage.IndexArray
+public import NumLean.Storage.IndexArrayLemmas
+public import NumLean.Tensor.Internal.GatherAt.GatherAt
 
 /-!
 # Gathering tensor entries through a lookup map
@@ -11,6 +14,15 @@ public import NumLean.Interface.Host.Internal.TensorType
 `Tensor.gather xs map` is the tensor whose entry `i` is `xs[map.get i]`, for a packed lookup map
 `LookupMap m n` (`Tensor/Lookup.lean`) that need not be affine. It is one `TensorType.copyGather`
 on the flat components, and `getElem_gather` is its entry law.
+
+`Tensor.gatherAt xs idx h` is the tensor of the entries `xs[idx[k]]`, `k < m`, for an `IndexArray` `idx` whose
+entries are below the length `n` of `xs` (`h`): the same gather with the index array in place of a
+`LookupMap`, which is a `Buffer UInt64` and so a 64-bit table. `gatherAt` is one line, a call of
+`Tensor.Internal.gatherAt` (`Internal/GatherAt/GatherAt.lean`), and `@[inline]`: it is generic in the entry
+type, so a caller specialises it, as for `IndexArray.foldl`. The size rule and one match on the storage of
+`idx` run one kernel (`Internal/GatherAt/Kernels.lean`, spec in `Internal/GatherAt/Spec.lean`) at `UInt32`,
+`UInt64` or `Nat`, built like `copyGatherImpl` (one `ArrayType.ofFnBlocks`, the reads unchecked); the cold
+formula runs where a size does not fit a `USize`. Its meaning is the theorem `getElem_gatherAt`.
 -/
 
 @[expose] public section
@@ -42,6 +54,26 @@ theorem getElem_gather {m n : Nat} (xs : Tensor X (Fin n)) (map : LookupMap m n)
     exact Nat.mul_add_lt_mul_of_lt_of_lt_right (map.get i).2 hcomponent
   rw [← get_data_eq_getElem_flat xs _ hk] at h
   exact (get_data_eq_getElem_flat _ _ _).trans h
+
+end Tensor
+
+namespace Tensor
+
+variable {X : Type} {Ks : Type} {K : Type} {nX n m : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
+  [HasFlatRepr X Ks nX]
+
+/-- The tensor of the entries `xs[idx[k]]`: the size rule and one match on the storage of `idx`, which runs
+the gather kernel at the entry type of the storage. -/
+@[inline] def gatherAt [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : Tensor X (Fin n))
+    (idx : IndexArray m) (h : idx.Bounded n) : Tensor X (Fin m) :=
+  Internal.gatherAt xs idx h
+
+@[simp] theorem getElem_gatherAt [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : Tensor X (Fin n))
+    (idx : IndexArray m) (h : idx.Bounded n) (k : Fin m) :
+    (xs.gatherAt idx h)[k] = xs[(⟨idx[k], h k⟩ : Fin n)] :=
+  Internal.getElem_gatherAt xs idx h k
+
+attribute [irreducible] gatherAt
 
 end Tensor
 end NumLean

@@ -8,7 +8,7 @@ public import Tests.Sparse.IndexArrayRun
 @[expose] public section
 
 /-! Run-time tests of `Tensor.gatherAt`: the three storages of the index array (all three run the local
-gather kernel, `Gather.Internal.gatherKernel`, which must apply: `kernelApplies`), random indices with
+gather kernel, `Tensor.Internal.gatherAtKernel`, which must apply: `kernelApplies`), random indices with
 repeats, `Float64` entries and entries with two components (`Float64 × Float64`), against the model
 `xs[idx[k]]`, bit for bit. -/
 
@@ -40,7 +40,7 @@ def indices (m n bound seed : Nat) (hn : 0 < n) (hb : n ≤ bound) :
 visible to the logic there): `some`, that is, the kernel applies and `gatherAt` does not run its formula. -/
 unsafe def kernelApplies {m n : Nat} (xs : Tensor Float64 (Fin n)) (idx : IndexArray m) : Bool :=
   NumLean.Tests.unsafeWithStorage idx fun s hs =>
-    (Gather.Internal.gatherKernel s hs xs lcProof).isSome
+    (Tensor.Internal.gatherAtKernel s hs xs lcProof).isSome
 
 unsafe def checkGather (m n bound seed : Nat) (hn : 0 < n) (hb : n ≤ bound) : IO Unit := do
   let ⟨idx, h⟩ := indices m n bound seed hn hb
@@ -49,7 +49,7 @@ unsafe def checkGather (m n bound seed : Nat) (hn : 0 < n) (hb : n ≤ bound) : 
   -- `Float64`
   let xs : Tensor Float64 (Fin n) := Tensor.ofFn fun i => value seed i.1
   let ys := xs.gatherAt idx h
-  check (kernelApplies xs idx) s!"gatherKernel applies (m = {m}, n = {n}, width {w})"
+  check (kernelApplies xs idx) s!"gatherAtKernel applies (m = {m}, n = {n}, width {w})"
   for k in [0:m] do
     if hk : k < m then
       let want := xs[(⟨idx[(⟨k, hk⟩ : Fin m)], h ⟨k, hk⟩⟩ : Fin n)]

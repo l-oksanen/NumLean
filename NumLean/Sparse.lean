@@ -8,7 +8,6 @@ public import NumLean.Sparse.CscMatrixLemmas
 public import NumLean.Sparse.CsrCscConversion
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CsrMatrixLemmas
-public import NumLean.Sparse.Gather
 public import NumLean.Sparse.Internal.BlockMatrixProduct.Expand
 public import NumLean.Sparse.Internal.BlockMatrixProduct.ExpandSpec
 public import NumLean.Sparse.Internal.BlockMatrixProduct.Kernels
@@ -41,9 +40,6 @@ public import NumLean.Sparse.Internal.CscMatrix.Coo
 public import NumLean.Sparse.Internal.CscMatrix.ToDense
 public import NumLean.Sparse.Internal.CsrMatrix.Construct
 public import NumLean.Sparse.Internal.CsrMatrix.ToDense
-public import NumLean.Sparse.Internal.Gather.GatherAt
-public import NumLean.Sparse.Internal.Gather.Kernels
-public import NumLean.Sparse.Internal.Gather.Spec
 public import NumLean.Sparse.Internal.SparseMatrixDiagonal.Dispatch
 public import NumLean.Sparse.Internal.SparseMatrixDiagonal.Kernel
 public import NumLean.Sparse.Internal.SparseMatrixDiagonal.KernelSpec

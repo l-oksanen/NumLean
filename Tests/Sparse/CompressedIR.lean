@@ -178,7 +178,7 @@ indices, whose function is one call of `compressByInnerArray` (the kernel `compr
 back to the formula). Each kernel copy runs the stable sort of the inner indices (`sortPermutation` at the width
 of the storage), the gather of the outer indices through the permutation (`gatherIndices`, its own dispatch on
 the storage of `positions 1 0 a`) and the gather of the values through the permutation table
-(`Gather.Internal.gatherKernel`), with no closure and no instance object; the 32-bit and 64-bit stores are read
+(`Tensor.Internal.gatherAtKernel`), with no closure and no instance object; the 32-bit and 64-bit stores are read
 as packed words. `positions` and `countOffsets` are called, compiled (the tier-1 definitions, whose body is the
 dispatch of `Internal`), with their own probes above. `checkDispatch` asserts the shape (one size test, the
 formula once in the cold branch, one specialised kernel per storage). The formula is `nospecialize`: the
@@ -206,7 +206,7 @@ run_meta do
         Lean.throwError "{d.name} mentions `{needle}`:\n{text}"
   assertIRHas ``compressByInnerProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
     "NumLean.CooTensor.Internal.sortPermutation", "NumLean.CompressedLayout.Internal.gatherIndices",
-    "NumLean.Gather.Internal.gatherKernel", "NumLean.CompressedPattern.Internal.positions",
+    "NumLean.Tensor.Internal.gatherAtKernel", "NumLean.CompressedPattern.Internal.positions",
     "NumLean.Tensor.countOffsets"] (family := true)
   checkDispatch ``compressByInnerProbe ``CompressedLayout.Internal.compressByInnerFormula
     (coldSize ++ ["Nat.mul", "Nat.land"]) (coldInstances := true)

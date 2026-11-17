@@ -1,29 +1,17 @@
 module
 
 public import NumLean.Mathlib.Data.UInt
-public import NumLean.Algebra
-public import NumLean.Algorithms
-public import NumLean.Index
-public import NumLean.Interface
-public import NumLean.Kernel
-public import NumLean.Loop
-public import NumLean.Mathlib
-public import NumLean.Meta
-public import NumLean.Rounding
-public import NumLean.Scalar
-public import NumLean.SmallTensor
-public import NumLean.Storage
-public import NumLean.Tactic
-public import NumLean.Tensor
+public import NumLean.Tensor.BasicLemmas
+public import NumLean.Interface.TensorType
 public import NumLean.Storage.IndexInteger
 public import NumLean.Storage.Internal.IndexArray.Raw
 
 /-!
 # `Tensor.gatherAt`: the gather kernel
 
-The kernel of `Tensor.gatherAt` (`NumLean/Sparse/Gather.lean`) over `[IndexInteger ι]`, one kernel for the
-three storages of the indices (`UInt32`, `UInt64`, `Nat`; the dispatch is `Internal/Gather/GatherAt.lean`,
-the spec `Internal/Gather/Spec.lean`). It is built like NumLean's
+The kernel of `Tensor.gatherAt` (`NumLean/Tensor/Gather.lean`) over `[IndexInteger ι]`, one kernel for the
+three storages of the indices (`UInt32`, `UInt64`, `Nat`; the dispatch is `Internal/GatherAt/GatherAt.lean`,
+the spec `Internal/GatherAt/Spec.lean`). It is built like NumLean's
 `copyGatherImpl`: one `ArrayType.ofFnBlocks`, the block `k` starting at `idx[k] * nX` and its components
 read with `uget`. The base of a block carries the proof that the block is in range, so no read is
 unchecked without a reason: the entries of the index store are below `n` (`hb`), and the size test made
@@ -35,7 +23,7 @@ the caller runs the formula.
 
 namespace NumLean
 
-namespace Gather.Internal
+namespace Tensor.Internal
 
 open IndexInteger IndexArray.Internal
 
@@ -46,26 +34,26 @@ variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks
 
 /-- The tensor whose entry `k` is `xs[idx[k]]`, for the entries of the store `s` of the indices. `hb`:
 every entry of `s` is below `n`. `none` if a size or a product does not fit a `USize`. -/
-@[specialize] def gatherKernel (s : Store ι) (hs : size s = m) (xs : Tensor X (Fin n))
-    (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < n) :
+@[specialize] def gatherAtKernel (s : Store ι) (hs : IndexInteger.size s = m) (xs : Tensor X (Fin n))
+    (hb : ∀ (k : USize) (hk : k.toNat < IndexInteger.size s), toNat (IndexInteger.uget s k hk) < n) :
     Option (Tensor X (Fin m)) :=
   if hfit : nX < USize.size ∧ n * nX < USize.size ∧ m < USize.size ∧ n < USize.size then
     some
       { data := ArrayType.ofFnBlocks m nX
           (α := { b : USize // b.toNat + nX ≤ ArrayType.size xs.data })
           (fun i =>
-            have hi : i.val.toUSize.toNat < size s := by
+            have hi : i.val.toUSize.toNat < IndexInteger.size s := by
               rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans i.2 hfit.2.2.1)]; omega
             have he := hb i.val.toUSize hi
-            have e1 : (toUSize (uget s i.val.toUSize hi)).toNat = toNat (uget s i.val.toUSize hi) :=
+            have e1 : (toUSize (IndexInteger.uget s i.val.toUSize hi)).toNat = toNat (IndexInteger.uget s i.val.toUSize hi) :=
               toNat_toUSize _ (by omega)
             have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hfit.1
-            have hmul : toNat (uget s i.val.toUSize hi) * nX < USize.size := by
+            have hmul : toNat (IndexInteger.uget s i.val.toUSize hi) * nX < USize.size := by
               have := Nat.mul_le_mul_right nX (Nat.le_of_lt he); omega
-            have e2 : (toUSize (uget s i.val.toUSize hi) * nX.toUSize).toNat =
-                toNat (uget s i.val.toUSize hi) * nX := by
+            have e2 : (toUSize (IndexInteger.uget s i.val.toUSize hi) * nX.toUSize).toNat =
+                toNat (IndexInteger.uget s i.val.toUSize hi) * nX := by
               rw [USize.toNat_mul_of_lt _ _ (by rw [e1, hw]; exact hmul), e1, hw]
-            ⟨toUSize (uget s i.val.toUSize hi) * nX.toUSize, by
+            ⟨toUSize (IndexInteger.uget s i.val.toUSize hi) * nX.toUSize, by
               rw [e2, xs.size_data]; exact Nat.mul_add_le_mul_of_lt _ he⟩)
           (fun b j =>
             have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hfit.1
@@ -78,6 +66,6 @@ every entry of `s` is below `n`. `none` if a size or a product does not fit a `U
         size_data := (ArrayType.size_eq _).trans (ArrayType.toArray_ofFnBlocks_size m nX _ _) }
   else none
 
-end Gather.Internal
+end Tensor.Internal
 
 end NumLean

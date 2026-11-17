@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.KernelSpec
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerSpec
-public import NumLean.Sparse.Internal.Gather.Spec
+public import NumLean.Tensor.Internal.GatherAt.Spec
 
 /-!
 # The submatrix kernel: assembly and its result
@@ -11,7 +11,7 @@ public import NumLean.Sparse.Internal.Gather.Spec
 layout `L`, after the one size test `SubmatrixFit`: the selection table of `outerSel` and the rank table of
 `innerSel`, the counts of the selected segments, the pointers (their prefix sum), the fill of the source
 positions, and two gathers through them: the new inner indices (`submatrixIndices`) and the values
-(`Gather.Internal.gatherKernel` with the source buffer as a 64-bit index store, as `compressByInnerKernel`
+(`Tensor.Internal.gatherAtKernel` with the source buffer as a 64-bit index store, as `compressByInnerKernel`
 gathers through its permutation table). The `USize` sizes are bound once, before the loops.
 
 The facts of the new pattern are proofs, not checks: the arrays are those of
@@ -242,7 +242,7 @@ values up to `nnz` (`hμ`) and up to `innerSel.nnz` (`hμ'`). `none` where the s
       sources hf.1 (fun t ht hu => (hf.2 t ht hu).1) hsrc hμ'
     have hs : size (ι := UInt64) sources = size indices :=
       hf.1.trans ((nnz_submatrixFormula L outerSel innerSel).symm.trans hi.1.symm)
-    match Gather.Internal.gatherKernel (ι := UInt64) sources hs L.values
+    match Tensor.Internal.gatherAtKernel (ι := UInt64) sources hs L.values
         (toNat_uget_sources_lt L outerSel innerSel sources hf.1 hf.2) with
     | none => none
     | some vals =>
@@ -303,7 +303,7 @@ theorem submatrixKernel_eq [Zero X] {ι κ : Type} [IndexInteger ι] [IndexInteg
       · exact getElem_indices_of_fill L outerSel innerSel hfit.2.2 _
           (hI _ _ _ _ _ _ (hF _ _ _ _ _ _ hm _).1 (fun t ht hu => ((hF _ _ _ _ _ _ hm _).2 t ht hu).1) _ hμ').1
           (hI _ _ _ _ _ _ (hF _ _ _ _ _ _ hm _).1 (fun t ht hu => ((hF _ _ _ _ _ _ hm _).2 t ht hu).1) _ hμ').2 j
-      · refine (Gather.Internal.getElem_gatherKernel _ _ _ _ hg j).trans ?_
+      · refine (Tensor.Internal.getElem_gatherAtKernel _ _ _ _ hg j).trans ?_
         rw [getElem_values_submatrixFormula]
         refine congrArg (fun k => L.values[k]) (Fin.ext ?_)
         exact ((hF _ _ _ _ _ _ hm _).2 j.1 _ _).1

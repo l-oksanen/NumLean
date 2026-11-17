@@ -495,6 +495,16 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
 - `NumLean.SparseVector.Internal.entry`, `entry_map`, `entry_add` (`Internal/SparseVector/Algebra.lean`) →
   `NumLean.Tensor.Internal.entry`, `entry_map`, `entry_add`, `NumLean/Tensor/Internal/Compressed/Entry.lean` (statements
   unchanged); the uses in `Sparse/` switch. No IR test changes: no IR test names a moved or renamed declaration.
+- `Tensor.gatherAt`, `Tensor.getElem_gatherAt` (`NumLean/Sparse/Gather.lean`) → same names, `NumLean/Tensor/Gather.lean`
+  (statements unchanged). Module `NumLean.Sparse.Gather`: deleted.
+- Modules `NumLean.Sparse.Internal.Gather.{GatherAt,Kernels,Spec}` → `NumLean.Tensor.Internal.GatherAt.{GatherAt,Kernels,Spec}`;
+  namespace `Gather.Internal` → `Tensor.Internal`. `Gather.Internal.gatherKernel` → `Tensor.Internal.gatherAtKernel`,
+  `fit_of_gatherKernel_eq_some` → `fit_of_gatherAtKernel_eq_some`, `getElem_gatherKernel` → `getElem_gatherAtKernel`.
+  In these files the index-store operations are written `IndexInteger.size` and `IndexInteger.uget`, because
+  `Tensor.Internal` has its own `uget`. `Compressed.gatherKernel` (`ConversionKernels.lean`) is another function and
+  keeps its name.
+- IR: `Tests/Sparse/CompressedIR.lean` changes only the name `NumLean.Gather.Internal.gatherKernel` →
+  `NumLean.Tensor.Internal.gatherAtKernel` (and the docstring); `GatherRun.lean` changes the name in a check label.
 
 ## Phase 3: Documentation and close
 

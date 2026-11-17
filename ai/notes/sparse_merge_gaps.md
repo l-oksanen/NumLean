@@ -349,6 +349,8 @@ Status (Phase 2): done — `NumLean.scatter_obs_eq_foldl`, `NumLean.foldl_write_
 
 ### A gather through an index table of any width
 
+Status (Phase 2): provisional — `Tensor.gatherAt` and `Tensor.getElem_gatherAt` are in `NumLean/Tensor/Gather.lean`, with the kernel, spec and dispatch in `NumLean/Tensor/Internal/GatherAt/` (namespace `Tensor.Internal`, `gatherKernel` → `gatherAtKernel`); per decision 8(2) there is no `TensorType.copyGatherAt` and no `LookupMap` over `IndexArray`. `IndexArray.gather` is step s8.
+
 `TensorType.copyGather` and `Tensor.gather` (`Tensor/Gather.lean`) take a `LookupMap m n`, whose table
 is a `Buffer UInt64`, so a gather through a 32-bit index array (SuiteSparse's `int32_t` indices, and the
 default of `IndexArray` below `2 ^ 31`) first widens the indices to a new 64-bit buffer, and a gather through

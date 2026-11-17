@@ -8,7 +8,7 @@ public import NumLean.Storage.IndexIntegerLemmas
 
 On stores linked to the pattern of a square layout `L` (`hlp`, `hlx`), entry `o` of a result of
 `diagonalKernel` is `L.get o o` (`getElem_diagonalKernel`), for every entry type `X`: the values are moved,
-not computed. The proof is that of `Gather.Internal.getElem_gatherKernel`: the entries agree component by
+not computed. The proof is that of `Tensor.Internal.getElem_gatherAtKernel`: the entries agree component by
 component (`HasFlatRepr.ext`), component `j` of block `o` is the component function at the block value
 (`ArrayType.get_ofFnBlocks`), and the block value is `r * nX` for the answer `r` of the search, which is
 the position that `L.pattern.find o o` finds, or `nnz` (`toNat_searchSegment`). A found position `k` gives

@@ -1,23 +1,9 @@
 module
 
-public import NumLean.Algebra
-public import NumLean.Algorithms
-public import NumLean.Index
-public import NumLean.Interface
-public import NumLean.Kernel
-public import NumLean.Loop
-public import NumLean.Mathlib
-public import NumLean.Meta
-public import NumLean.Rounding
-public import NumLean.Scalar
-public import NumLean.SmallTensor
-public import NumLean.Storage
-public import NumLean.Tactic
-public import NumLean.Tensor
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Storage.Internal.IndexArray.Dispatch
-public import NumLean.Sparse.Internal.Gather.Spec
+public import NumLean.Tensor.Internal.GatherAt.Spec
 
 /-!
 # `Tensor.Internal.gatherAt`: the dispatch of the gather kernel
@@ -27,12 +13,12 @@ public import NumLean.Sparse.Internal.Gather.Spec
 
 * one `withStorage` on the storage of the indices, whose function is one call of `gatherAtArray`, at the
   entry type of the storage: `UInt32`, `UInt64` and `Nat` all run the one generic kernel
-  `Gather.Internal.gatherKernel`, built like NumLean's `copyGatherImpl` (one `ArrayType.ofFnBlocks`, the block
+  `Tensor.Internal.gatherAtKernel`, built like NumLean's `copyGatherImpl` (one `ArrayType.ofFnBlocks`, the block
   `k` starting at `idx[k] * nX`, its components read with `uget`);
 * `gatherAtArray` runs the kernel and falls back to the formula where it gives `none` (a size or a product
-  that does not fit a `USize`): `match gatherKernel … with | some t => t | none => gatherAtFormula …`. The
+  that does not fit a `USize`): `match gatherAtKernel … with | some t => t | none => gatherAtFormula …`. The
   bound of the entries that the kernel needs comes from `h` through the link of the store to `idx`, so no
-  proof by assumption is used. On the store of `idx` its `some` result is the formula (`getElem_gatherKernel`), so
+  proof by assumption is used. On the store of `idx` its `some` result is the formula (`getElem_gatherAtKernel`), so
   `gatherAtArray_eq`, and by `withStorage_eq` `gatherAt_eq`.
 
 NumLean's `Tensor.gather` is not used for the 64-bit storage: it takes a `LookupMap` (a `Buffer UInt64`), and its
@@ -64,7 +50,7 @@ variable {ι : Type} [IndexInteger ι]
 /-- The gather kernel on the store `s` of `idx`, as a tensor; the formula where the kernel gives `none`. -/
 @[specialize] def gatherAtArray (xs : Tensor X (Fin n)) (idx : IndexArray m) (h : idx.Bounded n)
     (s : Store ι) (hs : size s = m) (hlx : Quot.mk _ (wrap s hs) = idx) : Tensor X (Fin m) :=
-  match Gather.Internal.gatherKernel s hs xs (toNat_uget_lt_of_entry_lt hlx h) with
+  match Tensor.Internal.gatherAtKernel s hs xs (toNat_uget_lt_of_entry_lt hlx h) with
   | some t => t
   | none => gatherAtFormula xs idx h
 
@@ -75,10 +61,10 @@ theorem gatherAtArray_eq (xs : Tensor X (Fin n)) (idx : IndexArray m) (h : idx.B
   unfold gatherAtArray
   split
   · rename_i t ht
-    have hm := (Gather.Internal.fit_of_gatherKernel_eq_some s hs xs _ ht).2.2.1
+    have hm := (Tensor.Internal.fit_of_gatherAtKernel_eq_some s hs xs _ ht).2.2.1
     apply Tensor.ext
     intro k
-    rw [Gather.Internal.getElem_gatherKernel s hs xs _ ht k, gatherAtFormula, Tensor.getElem_ofFn]
+    rw [Tensor.Internal.getElem_gatherAtKernel s hs xs _ ht k, gatherAtFormula, Tensor.getElem_ofFn]
     congr 1
     apply Fin.ext
     exact (entry_eq_toNat_uget hlx (hs ▸ hm) k).symm
