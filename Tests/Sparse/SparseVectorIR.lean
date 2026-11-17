@@ -1,0 +1,87 @@
+module
+
+public import NumLean.Sparse
+public import NumLean
+public import NumLean.Meta.CodegenCheck
+public meta import NumLean.Meta.CodegenCheck
+public meta import Tests.Sparse.DispatchCheck
+
+/-!
+# IR checks of the `SparseVector.toDense`, `ofDense`, `axpy` and `add` bodies
+
+`SparseVector.Internal.toDense` at `Float64` is the template of `Internal/IndexArray/Dispatch.lean`: the size rule, then one `withStorage`;
+it dispatches once on the storage of the indices and runs the scatter kernel
+in a copy specialised to that width: the family of the dispatch has no closure and no instance object,
+and the scatter loops of the 32-bit and 64-bit branches read the packed words directly and do not box.
+
+`SparseVector.Internal.ofDense` at `Float64` has one size test (`nI` against `USize.size`, folded for a literal `nI`),
+the compaction kernel in a copy specialised to the entry type that `nI` chooses, and the cold formula
+`ofDenseFormula` (`nospecialize`, called once). The family has no closure and no instance object once its closed
+constants are left out: they hold the instance objects that the cold call is passed.
+
+`SparseVector.Internal.add` at `Float64` on `Fin 100` chooses the 32-bit output (the literal `nI` folds the
+choice away) and is the two-input form of the template: `checkNestedDispatch` asserts one size test per input
+array, the formula `addFormula` once in each cold branch, and nine kernel copies, one per pair of storages,
+whose merge loops read the packed words of both inputs at their widths, with no `box`. The loops pass the
+hot-path preset with three exemptions: the `Nat.shiftRight`/`Nat.mul` of `Buffer.push` and `HasFlatRepr.push`
+on the output buffers, the `Nat.mul` of the `Nat` offsets at which `HasFlatRepr.get` reads the two entries of
+a two-sided position (both recorded in `NUMLEAN_GAPS.md`), and the pair that the loop returns once at its
+exit. The family has no closure and no instance object, and a two-sided entry is one `Float.add`.
+-/
+
+namespace NumLean.SparseVectorIRTests
+
+open NumLean NumLean.CodegenCheck NumLean.DispatchCheck
+
+@[noinline] def toDenseProbe (x : SparseVector Float64 (Fin 100)) : Tensor Float64 (Fin 100) :=
+  SparseVector.Internal.toDense x.pattern x.values
+
+@[noinline] def ofDenseProbe (x : Tensor Float64 (Fin 100)) :
+    (p : SparseVector.Pattern 100) × Tensor Float64 (Fin p.nnz) :=
+  SparseVector.Internal.ofDense x
+
+@[noinline] def axpyProbe (a : Float64) (x : SparseVector Float64 (Fin 100))
+    (y : Tensor Float64 (Fin 100)) : Tensor Float64 (Fin 100) :=
+  SparseVector.Internal.axpy a x.pattern x.values y
+
+@[noinline] def addProbe (x y : SparseVector Float64 (Fin 100)) :
+    (p : SparseVector.Pattern 100) × Tensor Float64 (Fin p.nnz) :=
+  SparseVector.Internal.add x.pattern y.pattern x.values y.values
+
+run_meta do
+  assertIRLacks ``toDenseProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
+  assertIRHas ``toDenseProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
+    "NumLean.Bytes.uwriteFloat"] (family := true)
+  checkDispatch ``toDenseProbe ``SparseVector.Internal.toDenseFormula
+  assertIRLacks ``axpyProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
+  assertIRHas ``axpyProbe ["NumLean.Bytes.uwriteFloat", "Float.add"] (family := true)
+  checkDispatch ``axpyProbe ``SparseVector.Internal.axpyFormula
+  -- the family without its closed constants: those hold the instance objects that the cold call of
+  -- `ofDenseFormula` (`nospecialize`) is passed, which are partial applications built once
+  let ds ← irDeclsOfFamily ``ofDenseProbe (boxed := false) (closed := false)
+  for d in ds do
+    let text := toString (Lean.format d)
+    for needle in ["app ", "pap ", "IndexInteger.mk"] do
+      if containsStr text needle then
+        Lean.throwError "{d.name} mentions `{needle}`:\n{text}"
+  assertIRHas ``ofDenseProbe ["compactLoop", "ofDenseFormula"] (family := true)
+  assertIRLacks ``addProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
+  assertIRHas ``addProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64", "Array.uget",
+    "Float.add"] (family := true)
+  -- the exemptions of the merge loops: `Nat.shiftRight`/`Nat.mul` of `Buffer.push` and `HasFlatRepr.push`
+  -- (the byte size of the output buffers) and `Nat.mul` of the `Nat` offsets of `HasFlatRepr.get` at a
+  -- two-sided position (`NUMLEAN_GAPS.md`), and the pair of the output store and values that the loop
+  -- returns once, at its exit
+  checkNestedDispatch ``addProbe ``SparseVector.Internal.addFormula
+    (allow := ["Nat.shiftRight", "Nat.mul", "ctor_0[Prod.mk]"])
+
+@[noinline] def cscToDenseProbe (L : CompressedLayout Float64 7 9) : Tensor Float64 (Fin 9 × Fin 7) :=
+  CscMatrix.Internal.toDense L
+
+run_meta do
+  assertIRLacks ``cscToDenseProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
+  checkDispatchLoops ``cscToDenseProbe coldSize (some ``CscMatrix.Internal.toDenseFormula)
+  checkDispatchShape ``cscToDenseProbe ``CscMatrix.Internal.toDenseFormula
+    (sizeCalls := [Lean.Name.str ``CompressedPattern.positions "_redArg"])
+
+end NumLean.SparseVectorIRTests

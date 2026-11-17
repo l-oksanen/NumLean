@@ -1,0 +1,160 @@
+module
+
+public import NumLean.Sparse
+public import NumLean.Meta.CodegenCheck
+public import NumLean
+public meta import NumLean.Meta.CodegenCheck
+public meta import Tests.Sparse.DispatchCheck
+
+/-!
+# IR checks of the row kernel of the block product
+
+`blockProduct` at `Float64`, blocks `h(3, 3)` and literal sizes: the dispatch is two nested `withStorage` on
+the storages of the pointers and the indices, each function one call of a specialised definition, and the
+block step, built in the inlined `blockProduct`, reaches the loops at the literal shape.
+`checkNestedDispatch` asserts the shape against the cold formula `blockProductFormula`: one size test per
+array (folded at the literal sizes), the formula once in each cold branch and as the fall back of each of the
+nine kernel copies, which read the packed words with no `box`. The family has no closure (`app`, `pap`) and
+no instance object (no `IndexInteger.mk`, no `SmallTensorOps` instance) outside the cold fall back: the 32-bit and
+64-bit stores are read as packed words, and the step is specialised into the loops. The formula is
+`@[nospecialize]` (at a concrete scalar and a symbolic shape `SmallTensor.matVecMul` does not compile,
+`NUMLEAN_GAPS.md`, "Code generation of `SmallTensor.matVecMul` at a concrete scalar"), so the cold branches pass it
+the instance objects of `Float64`: closed constants, built once, and only the declarations that call the
+formula mention an `SmallTensorOps` instance (`assertNoInstancesOutsideFallback`, and `checkNestedDispatch` with
+`coldInstances`).
+
+The inner loop (`blockSegmentLoop`, one copy per storage of the indices) passes the hot-path preset with
+nothing exempted, at 32 and at 64 bits: no `Nat` operation, no boxing, no allocation. Its body is
+straight-line, with no dispatch on the shape: one `case` (the loop test), the 9 + 3 + 3 loads of the block,
+of the block of `x` and of the output block, the 9 products and 6 additions of the unrolled
+`SmallTensor.matVecMul`, the 3 additions to the accumulator and the 3 in-place stores. So does the loop over the
+rows (`blockProductLoop`) where the pointers are packed words.
+-/
+
+namespace NumLean.BlockMatrixProductIRTests
+
+open NumLean NumLean.CodegenCheck NumLean.DispatchCheck
+
+@[noinline] def blockProductProbe (L : CompressedLayout (SmallTensor Float64 h(3, 3)) 10 30)
+    (x : Tensor (SmallTensor Float64 h(3)) (Fin 30)) : Tensor (SmallTensor Float64 h(3)) (Fin 10) :=
+  CompressedLayout.Internal.blockProduct L x
+
+/-- The family of `decl` has no closure (`app`, `pap`) and no instance object (`IndexInteger.mk`, an
+`SmallTensorOps` instance) outside the cold fall back to `formula`: the closed constants (built once at
+initialization) are not read, and an `SmallTensorOps` instance is mentioned only by the declarations that call
+`formula`, which is `@[nospecialize]` and takes the instance objects of the scalar (`NUMLEAN_GAPS.md`, "Code
+generation of `SmallTensor.matVecMul` at a concrete scalar"). The kernels and their loops mention none. -/
+meta def assertNoInstancesOutsideFallback (decl formula : Lean.Name) : Lean.CoreM Unit := do
+  for d in ← irDeclsOfFamily decl (boxed := false) (closed := false) do
+    let t := toString (Lean.format d)
+    for s in ["app ", "pap ", "IndexInteger.mk"] do
+      if containsStr t s then throwError "IR of {d.name} mentions `{s}`:\n{t}"
+    if containsStr t "instSmallTensorOps" && !containsStr t formula.toString then
+      throwError "IR of {d.name} mentions an `SmallTensorOps` instance outside the fall back:\n{t}"
+
+run_meta do
+  assertNoInstancesOutsideFallback ``blockProductProbe ``CompressedLayout.Internal.blockProductFormula
+  assertIRHas ``blockProductProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
+    "NumLean.CompressedLayout.Internal.blockProductLoop",
+    "NumLean.CompressedLayout.Internal.blockSegmentLoop", "NumLean.Bytes.ureadFloat",
+    "NumLean.Bytes.uwriteFloat", "Float.add", "Float.mul"]
+    (family := true)
+  let text (d : Lean.IR.Decl) : String := toString (Lean.format d)
+  let family ← irDeclsOfFamily ``blockProductProbe (boxed := false) (closed := false)
+  let packed (d : Lean.IR.Decl) : Bool :=
+    containsStr (text d) "ureadUInt32" || containsStr (text d) "ureadUInt64"
+  -- the inner loop, per packed width of the indices
+  let inner := family.filter fun d =>
+    containsStr d.name.toString ".spec_" &&
+      containsStr d.name.toString "NumLean.CompressedLayout.Internal.blockSegmentLoop._at_"
+  let inner32 := inner.filter fun d => containsStr (text d) "ureadUInt32"
+  let inner64 := inner.filter fun d => containsStr (text d) "ureadUInt64"
+  unless inner32.size ≥ 1 && inner64.size ≥ 1 do
+    throwError "blockProductProbe: expected an inner loop per packed width, found {inner.map (·.name)}"
+  for d in inner32 ++ inner64 do
+    assertHotPath d.name (family := false)
+    assertIRLacks d.name ["box ", "unbox ", "Nat."]
+    -- straight-line at `h(3, 3)`: the operation counts of one block, and no branch but the loop test
+    for (needle, count) in [("case ", 1), ("NumLean.Bytes.ureadFloat", 15), ("Float.mul", 9),
+        ("Float.add", 9), ("NumLean.Bytes.uwriteFloat", 3)] do
+      let c ← countIn d.name needle (family := false)
+      unless c == count do
+        throwError "{d.name}: expected {count} of `{needle}` (one block at h(3, 3)), found {c}"
+  -- the loop over the rows, where the pointers are packed words
+  let outer := family.filter fun d =>
+    containsStr d.name.toString ".spec_" &&
+      containsStr d.name.toString "NumLean.CompressedLayout.Internal.blockProductLoop._at_" &&
+      !containsStr d.name.toString "blockSegmentLoop" && packed d
+  unless outer.size ≥ 2 do
+    throwError m!"blockProductProbe: expected the loop over the rows per packed width, " ++
+      m!"found {outer.map (·.name)}"
+  for d in outer do
+    assertHotPath d.name (family := false)
+    assertIRLacks d.name ["box ", "unbox ", "Nat."]
+  checkNestedDispatch ``blockProductProbe ``CompressedLayout.Internal.blockProductFormula
+    (coldInstances := true)
+
+/-! ## The scatter kernel of the transposed block product
+
+`blockScatter` at `Float64`, blocks `h(3, 3)` and literal sizes: the same nested dispatch, asserted by
+`checkNestedDispatch` against `blockScatterFormula` (with `coldInstances`, as for `blockProduct`), no closure
+and no instance object outside the cold fall back, the 32-bit and 64-bit stores read as packed words. The
+inner loop (`blockScatterSegmentLoop`, one copy per storage of the indices) passes the hot-path preset with
+nothing exempted, at 32 and at 64 bits. Its body is straight-line: one `case` (the loop test), the 9 + 3 loads
+of the stored block and of the output block, the 3 components of the block of `x` read from the small tensor of
+the row (`sproj`, no load), the 9 products and 6 additions of the unrolled `SmallTensor.matVecMul` of the
+transposed block, the 3 additions to the accumulator and the 3 in-place stores. The loop over the rows
+(`blockScatterLoop`) where the pointers are packed words passes the preset with one exemption: the constructor
+of the small tensor `x[o]` (`SmallTensor.Float64.T3.mk`), built once per row and borrowed by the inner loop. -/
+
+@[noinline] def blockScatterProbe (L : CompressedLayout (SmallTensor Float64 h(3, 3)) 10 30)
+    (x : Tensor (SmallTensor Float64 h(3)) (Fin 10)) : Tensor (SmallTensor Float64 h(3)) (Fin 30) :=
+  CompressedLayout.Internal.blockScatter L x
+
+run_meta do
+  assertNoInstancesOutsideFallback ``blockScatterProbe ``CompressedLayout.Internal.blockScatterFormula
+  assertIRHas ``blockScatterProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
+    "NumLean.CompressedLayout.Internal.blockScatterLoop",
+    "NumLean.CompressedLayout.Internal.blockScatterSegmentLoop", "NumLean.Bytes.ureadFloat",
+    "NumLean.Bytes.uwriteFloat", "Float.add", "Float.mul"]
+    (family := true)
+  -- the loop over the rows builds the small tensor `x[o]` once per row, the one allowed constructor
+  checkNestedDispatch ``blockScatterProbe ``CompressedLayout.Internal.blockScatterFormula
+    (allow := ["NumLean.SmallTensor.Float64.T3.mk"]) (coldInstances := true)
+  let text (d : Lean.IR.Decl) : String := toString (Lean.format d)
+  let family ← irDeclsOfFamily ``blockScatterProbe (boxed := false) (closed := false)
+  let packed (d : Lean.IR.Decl) : Bool :=
+    containsStr (text d) "ureadUInt32" || containsStr (text d) "ureadUInt64"
+  -- the inner loop, per packed width of the indices
+  let inner := family.filter fun d =>
+    containsStr d.name.toString ".spec_" &&
+      containsStr d.name.toString "NumLean.CompressedLayout.Internal.blockScatterSegmentLoop._at_"
+  let inner32 := inner.filter fun d => containsStr (text d) "ureadUInt32"
+  let inner64 := inner.filter fun d => containsStr (text d) "ureadUInt64"
+  unless inner32.size ≥ 1 && inner64.size ≥ 1 do
+    throwError "blockScatterProbe: expected an inner loop per packed width, found {inner.map (·.name)}"
+  for d in inner32 ++ inner64 do
+    assertHotPath d.name (family := false)
+    assertIRLacks d.name ["box ", "unbox ", "Nat."]
+    -- straight-line at `h(3, 3)`: the operation counts of one block, and no branch but the loop test
+    for (needle, count) in [("case ", 1), ("NumLean.Bytes.ureadFloat", 12), ("sproj", 3),
+        ("Float.mul", 9), ("Float.add", 9), ("NumLean.Bytes.uwriteFloat", 3)] do
+      let c ← countIn d.name needle (family := false)
+      unless c == count do
+        throwError "{d.name}: expected {count} of `{needle}` (one block at h(3, 3)), found {c}"
+  -- the loop over the rows, where the pointers are packed words: one small tensor `x[o]` per row
+  let outer := family.filter fun d =>
+    containsStr d.name.toString ".spec_" &&
+      containsStr d.name.toString "NumLean.CompressedLayout.Internal.blockScatterLoop._at_" &&
+      !containsStr d.name.toString "blockScatterSegmentLoop" && packed d
+  unless outer.size ≥ 2 do
+    throwError m!"blockScatterProbe: expected the loop over the rows per packed width, " ++
+      m!"found {outer.map (·.name)}"
+  for d in outer do
+    assertHotPath d.name (allow := ["NumLean.SmallTensor.Float64.T3.mk"]) (family := false)
+    assertIRLacks d.name ["box ", "unbox ", "Nat."]
+    let c ← countIn d.name "ctor_" (family := false)
+    unless c == 1 do
+      throwError "{d.name}: expected one constructor (the block `x[o]`), found {c}"
+
+end NumLean.BlockMatrixProductIRTests
