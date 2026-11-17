@@ -168,6 +168,35 @@ public import Tests.Sparse.SparseMatrixMathlib
 public import Tests.Sparse.BlockMatrixProductIR
 public import Tests.Sparse.BlockLayout
 public import Tests.Sparse.BlockMatrixProduct
+public import Tests.Sparse.UnsafeStorage
+public import Tests.Sparse.IndexArrayRun
+public import Tests.Sparse.IndexArrayKernelsRun
+public import Tests.Sparse.IndexArrayPredicatesRun
+public import Tests.Sparse.IndexArraySearchRun
+public import Tests.Sparse.SparseVectorRun
+public import Tests.Sparse.SparseVectorOpsRun
+public import Tests.Sparse.GatherRun
+public import Tests.Sparse.SparseVectorAddRun
+public import Tests.Sparse.IndexIntegerRun
+public import Tests.Sparse.CooTensorRun
+public import Tests.Sparse.CooTensorSortRun
+public import Tests.Sparse.CooTensorCompressRun
+public import Tests.Sparse.CompressedPatternRun
+public import Tests.Sparse.CsrMatrixRun
+public import Tests.Sparse.CompressedOpsRun
+public import Tests.Sparse.CompressedRawRun
+public import Tests.Sparse.CscMatrixRun
+public import Tests.Sparse.CompressedConversionRun
+public import Tests.Sparse.CompressedKernelsRun
+public import Tests.Sparse.SparseMatrixProductRun
+public import Tests.Sparse.SparseMatrixProductKernelsRun
+public import Tests.Sparse.BlockLayoutRun
+public import Tests.Sparse.BlockMatrixProductRun
+public import Tests.Sparse.BlockMatrixProductKernelsRun
+public import Tests.Sparse.SparseMatrixDiagonalRun
+public import Tests.Sparse.SparseMatrixSymmetryRun
+public import Tests.Sparse.SparseMatrixSubmatrixRun
+public import Tests.Sparse.Main
 
 @[expose] public section
 
@@ -199,4 +228,5 @@ def main : IO Unit := do
   NumLean.Tests.Bucket.run
   NumLean.Tests.BucketScatter.run
   NumLean.Tests.Buffer.run
+  NumLean.Tests.Sparse.run
   IO.println "tests done!"
