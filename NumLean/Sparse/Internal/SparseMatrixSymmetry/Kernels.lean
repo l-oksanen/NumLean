@@ -1,8 +1,8 @@
 module
 
+public import NumLean.Mathlib.Data.UInt
 public import NumLean.Sparse.Internal.Compressed.Fold
 public import NumLean.Sparse.Internal.Compressed.SearchSegment
-public import NumLean.Sparse.Internal.IndexArray.USize
 
 /-!
 # The mirrored-entry fold: each stored value with the entry across the diagonal
@@ -103,8 +103,8 @@ not fit a `USize`. -/
     (hb : ∀ (k : USize) (hk : k.toNat < size sx), toNat (uget sx k hk) < n) (vals : Tensor R (Fin nnz))
     (init : Y) (f : Y → R → R → Y) : Option Y :=
   if hfit : n + 1 < USize.size ∧ nnz < USize.size then
-    have hno : n.toUSize.toNat = n := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-    have hnx : nnz.toUSize.toNat = nnz := toNat_toUSize_of_lt _ hfit.2
+    have hno : n.toUSize.toNat = n := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+    have hnx : nnz.toUSize.toNat = nnz := USize.toNat_toUSize_of_lt _ hfit.2
     have hvals : ArrayType.size vals.data = nnz := by rw [vals.size_data, Nat.mul_one]
     have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _
     some (mirrorFoldLoop sp sx vals.data n.toUSize nnz.toUSize

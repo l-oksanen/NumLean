@@ -97,7 +97,7 @@ theorem getElem_gatherKernel {x : Quot (IndexArray.Storage.Equiv (n := n))} (s :
   split at hr
   · rename_i h
     cases hr
-    have hinv := gatherLoop_inv s hs hx perm hn n.toUSize (toNat_toUSize_of_lt n hn) n 0
+    have hinv := gatherLoop_inv s hs hx perm hn n.toUSize (USize.toNat_toUSize_of_lt n hn) n 0
       (emptyWithCapacity n) (by simp) (by simp) (by simp [size_emptyWithCapacity])
       (fun j hj => by simp [size_emptyWithCapacity] at hj)
     exact (entry_wrap_eq _ h p).trans (hinv.2 p.1 (by omega) p.2)

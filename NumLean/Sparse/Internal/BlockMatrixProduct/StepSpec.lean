@@ -84,7 +84,7 @@ theorem getElem_blockRead {r : Rank} {s : Shape r} (ks : Ks) (base : USize)
   unfold blockRead
   rw [SmallTensor.getElem_ofFn, ArrayType.uget_eq]
   have := (SmallTensor.flatIndex i).2
-  exact ArrayType.get_congr _ (toNat_add_toUSize base _ (by omega)) _ _
+  exact ArrayType.get_congr _ (USize.toNat_add_toUSize base _ (by omega)) _ _
 
 /-- Position `q` of the store after writing `r` at `base` is `r[q - base]` for `base ≤ q < base + m`, and
 that of `ks` otherwise. -/
@@ -99,7 +99,7 @@ theorem get_blockWrites {m : Nat} (ks : Ks) (base : USize) (r : SmallTensor R h(
   simp only [blockWrites, BlockWrites.run_unrolledSum]
   refine (obs_foldl_eq_foldl _ obs (fun a : Fin m => base.toNat + a.1) (fun a _ => r[a]) q ?_ _).trans ?_
   · intro a s
-    have e := toNat_add_toUSize base a.1 (by have := a.2; omega)
+    have e := USize.toNat_add_toUSize base a.1 (by have := a.2; omega)
     simp only [obs, ArrayType.uset_eq]
     rw [ArrayType.get_set]
     by_cases hc : base.toNat + a.1 = q
@@ -133,18 +133,18 @@ theorem get_blockStep (m n : Nat) {nOuter nInner nnz : Nat} (vals xs : Ks)
         (by rw [Subtype.property (p := fun y : Ks => ArrayType.size y = nOuter * m)]; exact hq) =
       if hb : o.toNat * m ≤ q ∧ q < o.toNat * m + m then
         ((blockRead out (o * m.toUSize)
-            (by rw [hout]; exact (toNat_mul_toUSize_block o m nOuter ho (by have := hfit.2.2.2.1; omega)).2)
+            (by rw [hout]; exact (USize.toNat_mul_toUSize_block o m nOuter ho (by have := hfit.2.2.2.1; omega)).2)
             (by rw [hout]; exact hfit.2.2.2.1) : SmallTensor R h(m)) +
           (blockRead vals (k * (m * n).toUSize)
             (by
               rw [hvals]
-              exact (toNat_mul_toUSize_block k (m * n) nnz hk (by have := hfit.2.2.2.2.2; omega)).2)
+              exact (USize.toNat_mul_toUSize_block k (m * n) nnz hk (by have := hfit.2.2.2.2.2; omega)).2)
             (by rw [hvals]; exact hfit.2.2.2.2.2) : SmallTensor R h(m, n)).matVecMul
             (blockRead xs (j * n.toUSize)
-              (by rw [hxs]; exact (toNat_mul_toUSize_block j n nInner hj (by have := hfit.2.2.2.2.1; omega)).2)
+              (by rw [hxs]; exact (USize.toNat_mul_toUSize_block j n nInner hj (by have := hfit.2.2.2.2.1; omega)).2)
               (by rw [hxs]; exact hfit.2.2.2.2.1) : SmallTensor R h(n)))[(⟨q - o.toNat * m, by omega⟩ : Fin m)]
       else ArrayType.get out q (by rw [hout]; exact hq) := by
-  have hbe := (toNat_mul_toUSize_block o m nOuter ho (by have := hfit.2.2.2.1; omega)).1
+  have hbe := (USize.toNat_mul_toUSize_block o m nOuter ho (by have := hfit.2.2.2.1; omega)).1
   simp only [blockStep]
   rw [get_blockWrites _ _ _ _ _ q (by rw [hout]; exact hq)]
   by_cases hb : o.toNat * m ≤ q ∧ q < o.toNat * m + m
@@ -165,16 +165,16 @@ theorem get_blockScatterStep (m n : Nat) {nOuter nInner nnz : Nat} (vals : Ks)
         (by rw [Subtype.property (p := fun y : Ks => ArrayType.size y = nInner * n)]; exact hq) =
       if hb : j.toNat * n ≤ q ∧ q < j.toNat * n + n then
         ((blockRead out (j * n.toUSize)
-            (by rw [hout]; exact (toNat_mul_toUSize_block j n nInner hj (by have := hfit.2.2.2.2.1; omega)).2)
+            (by rw [hout]; exact (USize.toNat_mul_toUSize_block j n nInner hj (by have := hfit.2.2.2.2.1; omega)).2)
             (by rw [hout]; exact hfit.2.2.2.2.1) : SmallTensor R h(n)) +
           (SmallTensor.transpose (blockRead vals (k * (m * n).toUSize)
             (by
               rw [hvals]
-              exact (toNat_mul_toUSize_block k (m * n) nnz hk (by have := hfit.2.2.2.2.2; omega)).2)
+              exact (USize.toNat_mul_toUSize_block k (m * n) nnz hk (by have := hfit.2.2.2.2.2; omega)).2)
             (by rw [hvals]; exact hfit.2.2.2.2.2) : SmallTensor R h(m, n))).matVecMul xo)[
             (⟨q - j.toNat * n, by omega⟩ : Fin n)]
       else ArrayType.get out q (by rw [hout]; exact hq) := by
-  have hbe := (toNat_mul_toUSize_block j n nInner hj (by have := hfit.2.2.2.2.1; omega)).1
+  have hbe := (USize.toNat_mul_toUSize_block j n nInner hj (by have := hfit.2.2.2.2.1; omega)).1
   simp only [blockScatterStep]
   rw [get_blockWrites _ _ _ _ _ q (by rw [hout]; exact hq)]
   by_cases hb : j.toNat * n ≤ q ∧ q < j.toNat * n + n

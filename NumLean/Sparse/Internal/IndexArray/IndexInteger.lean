@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Mathlib.Data.UInt
 public import NumLean.Algebra
 public import NumLean.Algorithms
 public import NumLean.Index
@@ -15,7 +16,6 @@ public import NumLean.Storage
 public import NumLean.Tactic
 public import NumLean.Tensor
 public import NumLean.Sparse.Internal.IndexArray.Storage
-public import NumLean.Sparse.Internal.IndexArray.USize
 
 /-!
 # `IndexInteger`: the entry type of a storage, for kernels written once
@@ -278,7 +278,7 @@ variable {ι : Type} [IndexInteger ι]
 
 /-- `toUSize` is exact on the values that fit a `USize`. -/
 theorem toNat_toUSize (x : ι) (h : toNat x < USize.size) : (toUSize x).toNat = toNat x := by
-  rw [toUSize_eq]; exact IndexArray.Internal.toNat_toUSize_of_lt _ h
+  rw [toUSize_eq]; exact USize.toNat_toUSize_of_lt _ h
 
 /-- `ofNat` at `UInt64` is exact below `2 ^ 63`, the threshold of the 64-bit storage. -/
 theorem toNat_ofNat_uint64 (v : Nat) (h : v < 2 ^ 63) : toNat (ofNat v : UInt64) = v :=
@@ -303,15 +303,15 @@ theorem toNat_ofNatUSize_nat (v : Nat) (u : USize) : toNat (ofNatUSize v u : Nat
 theorem toNat_ofNatUSize_uint32 {bound : Nat} (hb : bound ≤ 2 ^ 31) (v : Nat) (hv : v < bound) :
     toNat (ofNatUSize v v.toUSize : UInt32) = v :=
   toNat_ofNatUSize v _
-    (IndexArray.Internal.toNat_toUSize_of_lt _ (Nat.lt_of_lt_of_le (by omega)
-      IndexArray.Internal.pow31_le_usizeSize)) (by omega)
+    (USize.toNat_toUSize_of_lt _ (Nat.lt_of_lt_of_le (by omega)
+      USize.pow31_le_size)) (by omega)
 
 /-- `ofNatUSize` at `UInt64` is exact below a bound `bound ≤ USize.size`: the `hμ` of an output kernel into
 the 64-bit storage. The bound `2 ^ 63` of the 64-bit storage is not needed: the value is that of the
 `USize`, which a 64-bit word holds. -/
 theorem toNat_ofNatUSize_uint64_of_le {bound : Nat} (hb : bound ≤ USize.size) (v : Nat)
     (hv : v < bound) : toNat (ofNatUSize v v.toUSize : UInt64) = v :=
-  toNat_ofNatUSize_uint64 v _ (IndexArray.Internal.toNat_toUSize_of_lt _ (by omega))
+  toNat_ofNatUSize_uint64 v _ (USize.toNat_toUSize_of_lt _ (by omega))
 
 /-- The number of entries of `s` as a `USize`, the end of the full range; truncating, so exact at run
 time, where a store has fewer than `USize.size` entries. -/

@@ -79,7 +79,7 @@ theorem runLoop_inv (Inv : Nat → ι → USize → Store κ → Buffer UInt64 �
     intro p prev runs idx slot hslot hd hpn hinv
     have hp : p.toNat < n := by omega
     have hpu : p < nu := USize.lt_iff_toNat_lt.mpr (by omega)
-    have hp1 : (p + 1).toNat = p.toNat + 1 := toNat_succ_of_lt p (by omega)
+    have hp1 : (p + 1).toNat = p.toNat + 1 := USize.toNat_succ_of_lt p (by omega)
     rw [runLoop]; simp only [hpu, ↓reduceDIte]
     split
     · next he =>
@@ -175,7 +175,7 @@ theorem runNumbers_slot_lt (κ : Type) [IndexInteger κ] (s : Store ι) (hs : si
       · rw [get_uset_self _ _ _ _ _ _ e, toNat_toUInt64_sub_one _ h1]; omega
       · rw [get_uset_of_ne _ _ _ _ _ _ e]; exact hslot _ _)
     (fun p hp prev runs idx slot hss hsrc ⟨hidx, h1, hle, hslot⟩ _ => by
-      have hr1 : (runs + 1).toNat = runs.toNat + 1 := toNat_succ_of_lt runs (by omega)
+      have hr1 : (runs + 1).toNat = runs.toNat + 1 := USize.toNat_succ_of_lt runs (by omega)
       refine ⟨by rw [size_push, hidx, hr1], by omega, by omega, fun k hk => ?_⟩
       rw [hr1]
       by_cases e : k = (sourceAt perm hn p hp).1.toNat
@@ -223,7 +223,7 @@ theorem RunsOf.slot_eq_iff {κ : Type} [IndexInteger κ] {key : Fin n → Nat} {
     have hv := h.slot_lt k hk
     have hle := h.size_le
     have hv' : (toNat (uget (ι := UInt64) slot k hk)).toUSize.toNat =
-        toNat (uget (ι := UInt64) slot k hk) := toNat_toUSize_of_lt _ (by omega)
+        toNat (uget (ι := UInt64) slot k hk) := USize.toNat_toUSize_of_lt _ (by omega)
     have h' := h.key_slot k hk _ (by rw [hv']; exact hv) hv'.symm
     rcases Nat.lt_trichotomy (toNat (uget (ι := UInt64) slot k hk)) r.toNat with c | c | c
     · have := h.lt_of_lt _ r (by rw [hv']; exact hv) hr (by rw [hv']; exact c)
@@ -350,7 +350,7 @@ private theorem runState_ne (p : USize) (hp : p.toNat < n) (prev : ι) (runs : U
       rw [hsrcv] at e
       have := congrArg Fin.val (hσ.injective (Fin.ext e))
       simp at this; omega
-  have hr1 : (runs + 1).toNat = runs.toNat + 1 := toNat_succ_of_lt runs (by omega)
+  have hr1 : (runs + 1).toNat = runs.toNat + 1 := USize.toNat_succ_of_lt runs (by omega)
   have hsize : size (push idx (cast (uget s (sourceAt perm hn p hp).1 hsrc) : κ)) = size idx + 1 :=
     size_push _ _
   -- the reads of the pushed store
@@ -364,7 +364,7 @@ private theorem runState_ne (p : USize) (hp : p.toNat < n) (prev : ι) (runs : U
   have hle_last : ∀ (a : USize) (ha : a.toNat < size idx),
       toNat (uget idx a ha) ≤ key (perm.get ⟨p.toNat - 1, by omega⟩) := by
     intro a ha
-    have hlu : (size idx - 1).toUSize.toNat = size idx - 1 := toNat_toUSize_of_lt _ (by omega)
+    have hlu : (size idx - 1).toUSize.toNat = size idx - 1 := USize.toNat_toUSize_of_lt _ (by omega)
     rcases Nat.lt_or_ge a.toNat (size idx - 1) with c | c
     · have := st.lt_of_lt a (size idx - 1).toUSize ha (by omega) (by omega)
       rw [st.last_eq ⟨p.toNat - 1, by omega⟩ (by simp; omega) (size idx - 1).toUSize (by omega)

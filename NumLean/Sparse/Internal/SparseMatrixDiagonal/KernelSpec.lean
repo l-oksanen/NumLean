@@ -55,13 +55,13 @@ theorem getElem_diagonalKernel {n : Nat} (L : CompressedLayout X n n) {sp : Stor
   rw [Tensor.getComp_getElem_eq_get]
   refine (ArrayType.get_ofFnBlocks (Ks := Ks) n nX _ _ o ⟨j, hj⟩ _).trans ?_
   dsimp only
-  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := toNat_toUSize_of_lt _ hnnz
+  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hnnz
   have hs := toNat_searchSegment L.pattern hlp hlx h1 (by omega) hnx o o
   have hle := Nat.le_trans (toNat_searchSegment_le sp sx L.pattern.nnz.toUSize (hnx.trans hx.symm).le
     o.1.toUSize (toNat_toUSize_add_one_lt_size hp h1 o) o.1.toUSize) (Nat.le_of_eq hnx)
   have hmul := toNat_mul_toUSize_of_le hw hm _ hle
-  have hend : (L.pattern.nnz * nX).toUSize.toNat = L.pattern.nnz * nX := toNat_toUSize_of_lt _ hm
-  have hj' : j.toUSize.toNat = j := toNat_toUSize_of_lt _ (Nat.lt_trans hj hw)
+  have hend : (L.pattern.nnz * nX).toUSize.toNat = L.pattern.nnz * nX := USize.toNat_toUSize_of_lt _ hm
+  have hj' : j.toUSize.toNat = j := USize.toNat_toUSize_of_lt _ (Nat.lt_trans hj hw)
   split
   · rename_i hb
     have hb' := USize.lt_iff_toNat_lt.mp hb
@@ -76,7 +76,7 @@ theorem getElem_diagonalKernel {n : Nat} (L : CompressedLayout X n n) {sp : Stor
       refine ArrayType.get_congr _ ?_ _ _
       have : k.1 * nX + nX ≤ L.pattern.nnz * nX := Nat.mul_add_le_mul_of_lt nX k.2
       rw [hs] at hmul
-      rw [toNat_add_of_lt _ _ (by rw [hmul, hj']; omega), hmul, hj']
+      rw [USize.toNat_add_of_lt_size (by rw [hmul, hj']; omega), hmul, hj']
       rfl
   · rename_i hb
     have hb' : ¬ _ := fun h => hb (USize.lt_iff_toNat_lt.mpr h)

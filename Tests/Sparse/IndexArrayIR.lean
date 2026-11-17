@@ -124,7 +124,7 @@ theorem sumKernel_eq (x : IndexArray n) (s : Store ι) (h : size s = n) (hn : n 
   funext acc k
   rw [toUSize_eq, toNat_uget_eq_entry hx]
   congr 4
-  exact Fin.ext (IndexArray.Internal.toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hs))
+  exact Fin.ext (USize.toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hs))
 
 /-- The obligation of `increasingImpl`: the kernel on a store linked to `x` is the formula. -/
 theorem increasingKernel_eq (x : IndexArray n) (s : Store ι) (h : size s = n) (hn : n < USize.size)
@@ -139,7 +139,7 @@ theorem increasingKernel_eq (x : IndexArray n) (s : Store ι) (h : size s = n) (
   have he (j : Nat) (hj : j < size s) (hk : j.toUSize.toNat < size s) :
       toNat (uget s j.toUSize hk) = x[j] := by
     rw [toNat_uget_eq_entry hx]
-    exact congrArg (entry x) (Fin.ext (IndexArray.Internal.toNat_toUSize_of_lt _ (Nat.lt_trans hj hs)))
+    exact congrArg (entry x) (Fin.ext (USize.toNat_toUSize_of_lt _ (Nat.lt_trans hj hs)))
   constructor
   · intro hall i
     have := hall i (by omega) (Nat.zero_le _)

@@ -64,7 +64,7 @@ theorem foldlKernel_eq {β : Type} {ι : Type} [IndexInteger ι] (x : Quot (Stor
   funext acc k
   rw [toNat_uget_eq_entry hx]
   congr 3
-  exact toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hs)
+  exact USize.toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hs)
 
 /-- The left fold of `f` over the entries of `x`: the size rule, one match on the storage, then
 `foldlKernel`. `IndexArray.foldl` is this definition. -/
@@ -261,9 +261,9 @@ theorem sortedKernel_eq {ι : Type} [IndexInteger ι] (x : Quot (Storage.Equiv (
   rw [Nat.all_eq_true_iff_forall_fin (fun i : Fin (size s - 1) =>
     start ≤ i.1 → i.1 + 1 < stop → entry x ⟨i.1, by omega⟩ < entry x ⟨i.1 + 1, by omega⟩)]
   by_cases hc : start + 1 < min stop (size s)
-  · have h1 : start.toUSize.toNat = start := toNat_toUSize_of_lt _ (by omega)
+  · have h1 : start.toUSize.toNat = start := USize.toNat_toUSize_of_lt _ (by omega)
     have h2 : (min stop (size s)).toUSize.toNat = min stop (size s) :=
-      toNat_toUSize_of_lt _ (by omega)
+      USize.toNat_toUSize_of_lt _ (by omega)
     simp only [hc, ↓reduceIte]
     rw [allAdjacent_eq_true_iff]
     constructor
@@ -509,8 +509,8 @@ theorem findSortedKernel_eq {ι : Type} [IndexInteger ι] (x : Quot (Storage.Equ
   subst h
   by_cases hc : start < min stop (size s) ∧ toNat (ofNat v : ι) = v
   · obtain ⟨hst, hv⟩ := hc
-    have h1 : start.toUSize.toNat = start := toNat_toUSize_of_lt _ (by omega)
-    have h2 : (min stop (size s)).toUSize.toNat = min stop (size s) := toNat_toUSize_of_lt _ (by omega)
+    have h1 : start.toUSize.toNat = start := USize.toNat_toUSize_of_lt _ (by omega)
+    have h2 : (min stop (size s)).toUSize.toNat = min stop (size s) := USize.toNat_toUSize_of_lt _ (by omega)
     simp only [hst, hv, and_self, ↓reduceIte]
     have hr := toNat_lowerBoundLoop s (fun e => decide (e < (ofNat v : ι))) v
       (fun _ _ => by rw [decide_eq_decide, lt_iff_toNat_lt, hv]) g hentry start.toUSize
@@ -544,9 +544,9 @@ theorem findSortedKernel_eq {ι : Type} [IndexInteger ι] (x : Quot (Storage.Equ
       have hall : ∀ k, start ≤ k → k < min stop (size s) → g k < v := by
         intro k _ hk
         have hk' : k.toUSize.toNat < size s := by
-          rw [toNat_toUSize_of_lt _ (by omega)]; omega
+          rw [USize.toNat_toUSize_of_lt _ (by omega)]; omega
         have := hentry k.toUSize hk'
-        rw [toNat_toUSize_of_lt _ (by omega)] at this
+        rw [USize.toNat_toUSize_of_lt _ (by omega)] at this
         rw [← this]
         exact toNat_lt_of_toNat_ofNat_ne _ _ hv
       rw [lowerBound_eq_of_forall_lt g v start _ (by omega) hall]

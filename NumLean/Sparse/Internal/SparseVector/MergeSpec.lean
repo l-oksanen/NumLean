@@ -75,7 +75,7 @@ private theorem get_pushBlock_loop (src : Ks) (off w : USize)
     intro c hc out hout hk hd
     have hcw : c < w := USize.lt_iff_toNat_lt.mpr (by omega)
     have hc' := USize.lt_iff_toNat_lt.mp hcw
-    have e : (off + c).toNat = off.toNat + c.toNat := toNat_add_of_lt _ _ (by omega)
+    have e : (off + c).toNat = off.toNat + c.toNat := USize.toNat_add_of_lt_size (by omega)
     have e1 := USize.toNat_add_one_of_lt hcw
     have hl : (pushBlock.loop src off w hsrc hv m c hc out hout).1 =
         (pushBlock.loop src off w hsrc hv m (c + 1) (by omega)
@@ -458,7 +458,7 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
     simp [entriesOf]
   | succ d ih =>
     intro i j idx vals hv hd hU
-    have hw : nX.toUSize.toNat = nX := toNat_toUSize_of_lt nX hfit.1
+    have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hfit.1
     rw [mergeLoop]
     by_cases hi : i < na
     · have hi' : i.toNat < size sa := hna ▸ USize.lt_iff_toNat_lt.mp hi

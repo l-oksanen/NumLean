@@ -59,15 +59,15 @@ theorem getElem_gatherKernel (s : Store ι) (hs : size s = m) (xs : Tensor X (Fi
   have he := hb _ hk
   have e1 : (toUSize (uget s k.1.toUSize hk)).toNat = toNat (uget s k.1.toUSize hk) :=
     toNat_toUSize _ (by have := hfit.2.2.2; omega)
-  have hw : nX.toUSize.toNat = nX := toNat_toUSize_of_lt nX hfit.1
+  have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hfit.1
   have hxn : (toNat (uget s k.1.toUSize hk) + 1) * nX ≤ n * nX := Nat.mul_le_mul_right nX he
   rw [Nat.succ_mul] at hxn
   have e2 : (toUSize (uget s k.1.toUSize hk) * nX.toUSize).toNat = toNat (uget s k.1.toUSize hk) * nX := by
-    rw [toNat_mul_of_lt _ _ (by rw [e1, hw]; have := hfit.2.1; omega), e1, hw]
-  have hj' : j.toUSize.toNat = j := toNat_toUSize_of_lt _ (Nat.lt_trans hj hfit.1)
+    rw [USize.toNat_mul_of_lt _ _ (by rw [e1, hw]; have := hfit.2.1; omega), e1, hw]
+  have hj' : j.toUSize.toNat = j := USize.toNat_toUSize_of_lt _ (Nat.lt_trans hj hfit.1)
   have epos : (toUSize (uget s k.1.toUSize hk) * nX.toUSize + j.toUSize).toNat =
       toNat (uget s k.1.toUSize hk) * nX + j := by
-    rw [toNat_add_of_lt _ _ (by rw [e2, hj']; have := hfit.2.1; omega), e2, hj']
+    rw [USize.toNat_add_of_lt_size (by rw [e2, hj']; have := hfit.2.1; omega), e2, hj']
   dsimp only
   rw [ArrayType.uget_eq]
   exact ArrayType.get_congr _ epos _ _

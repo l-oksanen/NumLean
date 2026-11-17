@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Mathlib.Data.UInt
 public import NumLean.Algebra
 public import NumLean.Algorithms
 public import NumLean.Index
@@ -16,7 +17,6 @@ public import NumLean.Tactic
 public import NumLean.Tensor
 public import NumLean.Sparse.Internal.IndexArray.IndexInteger
 public import NumLean.Sparse.Internal.IndexArray.Storage
-public import NumLean.Sparse.Internal.IndexArray.USize
 
 /-!
 # `SparseVector.toDense`: the scatter kernel
@@ -39,7 +39,7 @@ namespace NumLean
 
 namespace SparseVector.Internal
 
-open IndexInteger IndexArray.Internal
+open IndexInteger
 
 universe u v
 
@@ -56,8 +56,8 @@ theorem size_uset {Ks : Type u} {K : Type v} [ArrayType Ks K] (xs : Ks) (i : USi
     { o : Ks // ArrayType.size o = m } :=
   if hj : j < w then
     have hj' := USize.lt_iff_toNat_lt.mp hj
-    have e1 : (src + j).toNat = src.toNat + j.toNat := toNat_add_of_lt _ _ (by omega)
-    have e2 : (dst + j).toNat = dst.toNat + j.toNat := toNat_add_of_lt _ _ (by omega)
+    have e1 : (src + j).toNat = src.toNat + j.toNat := USize.toNat_add_of_lt_size (by omega)
+    have e2 : (dst + j).toNat = dst.toNat + j.toNat := USize.toNat_add_of_lt_size (by omega)
     have hd : (dst + j).toNat < ArrayType.size out := by omega
     have hs : (src + j).toNat < ArrayType.size vals := by omega
     have := USize.toNat_add_one_of_lt hj
@@ -87,8 +87,8 @@ decreasing_by
     { o : Ks // ArrayType.size o = m } :=
   if hj : j < w then
     have hj' := USize.lt_iff_toNat_lt.mp hj
-    have e1 : (src + j).toNat = src.toNat + j.toNat := toNat_add_of_lt _ _ (by omega)
-    have e2 : (dst + j).toNat = dst.toNat + j.toNat := toNat_add_of_lt _ _ (by omega)
+    have e1 : (src + j).toNat = src.toNat + j.toNat := USize.toNat_add_of_lt_size (by omega)
+    have e2 : (dst + j).toNat = dst.toNat + j.toNat := USize.toNat_add_of_lt_size (by omega)
     have hd : (dst + j).toNat < ArrayType.size out := by omega
     have hs : (src + j).toNat < ArrayType.size vals := by omega
     have := USize.toNat_add_one_of_lt hj
@@ -132,32 +132,32 @@ block at the offset `indices[k] * nX` of `out`. -/
   if hk' : k < nnz.toUSize then
     have hk : k.toNat < nnz := by
       have := USize.lt_iff_toNat_lt.mp hk'
-      rwa [toNat_toUSize_of_lt nnz hn] at this
+      rwa [USize.toNat_toUSize_of_lt nnz hn] at this
     have hks : k.toNat < size s := hs ▸ hk
     have he := hb k hks
     have e1 : (toUSize (uget s k hks)).toNat = toNat (uget s k hks) :=
       toNat_toUSize _ (by omega)
-    have hw : nX.toUSize.toNat = nX := toNat_toUSize_of_lt nX hnX
+    have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hnX
     have hmul1 : k.toNat * nX < USize.size := by
       have := Nat.mul_le_mul_right nX (Nat.le_of_lt hk); omega
     have hmul2 : toNat (uget s k hks) * nX < USize.size := by
       have := Nat.mul_le_mul_right nX (Nat.le_of_lt he); omega
     have e2 : (toUSize (uget s k hks) * nX.toUSize).toNat = toNat (uget s k hks) * nX := by
-      rw [toNat_mul_of_lt _ _ (by rw [e1, hw]; exact hmul2), e1, hw]
+      rw [USize.toNat_mul_of_lt _ _ (by rw [e1, hw]; exact hmul2), e1, hw]
     have e3 : (k * nX.toUSize).toNat = k.toNat * nX := by
-      rw [toNat_mul_of_lt _ _ (by rw [hw]; exact hmul1), hw]
+      rw [USize.toNat_mul_of_lt _ _ (by rw [hw]; exact hmul1), hw]
     have h1 : (k * nX.toUSize).toNat + nX.toUSize.toNat ≤ ArrayType.size vals := by
       rw [e3, hw, hvals]; exact Nat.mul_add_le_mul_of_lt _ hk
     have h2 : (toUSize (uget s k hks) * nX.toUSize).toNat + nX.toUSize.toNat ≤ nI * nX := by
       rw [e2, hw]; exact Nat.mul_add_le_mul_of_lt _ he
-    have hk1 : (k + 1).toNat = k.toNat + 1 := toNat_succ_of_lt k (by omega)
+    have hk1 : (k + 1).toNat = k.toNat + 1 := USize.toNat_succ_of_lt k (by omega)
     let r := blk vals (k * nX.toUSize) (toUSize (uget s k hks) * nX.toUSize) nX.toUSize
       (nI * nX) h1 (by omega) h2 hI out hout
     scatterLoop s vals nX nI nnz hs hvals hb hnX hnI hI hN hn blk (k + 1) r.1 r.2
   else ⟨out, hout⟩
 termination_by nnz - k.toNat
 decreasing_by
-  have := toNat_succ_of_lt k (by omega)
+  have := USize.toNat_succ_of_lt k (by omega)
   omega
 
 variable {nnz : Nat} {X : Type*} {I : Type*} {nX nI : Nat} [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]

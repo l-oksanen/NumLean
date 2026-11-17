@@ -58,7 +58,6 @@ public import NumLean.Sparse.Internal.Compressed.GatherIndices
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
 public import NumLean.Sparse.Internal.Compressed.CompressByInner
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerSpec
-public import NumLean.Sparse.Internal.IndexArray.USize
 public import NumLean.Sparse.Internal.Gather.Kernels
 public import NumLean.Sparse.Internal.Gather.Spec
 public import NumLean.Sparse.Internal.Gather.GatherAt

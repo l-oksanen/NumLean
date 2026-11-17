@@ -31,7 +31,7 @@ namespace NumLean
 
 namespace SparseVector.Internal
 
-open IndexInteger IndexArray.Internal
+open IndexInteger
 
 universe u v
 
@@ -44,7 +44,7 @@ variable {Ks : Type u} {K : Type v} [ArrayType Ks K]
     (hout : ArrayType.size out = m + c.toNat) : { o : Ks // ArrayType.size o = m + w.toNat } :=
   if h : c < w then
     have h' := USize.lt_iff_toNat_lt.mp h
-    have e : (off + c).toNat = off.toNat + c.toNat := toNat_add_of_lt _ _ (by omega)
+    have e : (off + c).toNat = off.toNat + c.toNat := USize.toNat_add_of_lt_size (by omega)
     have e1 := USize.toNat_add_one_of_lt h
     pushBlock.loop src off w hsrc hv m (c + 1) (by omega)
       (ArrayType.push out (ArrayType.uget src (off + c) (by omega)))
@@ -77,10 +77,10 @@ variable {X : Type*} {nX : Nat} [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX] 
 theorem off_le {nX p : Nat} (hX : nX < USize.size) (hp : p * nX < USize.size) (i : USize)
     (hi : i.toNat < p) :
     (i * nX.toUSize).toNat = i.toNat * nX ∧ i.toNat * nX + nX ≤ p * nX := by
-  have hw : nX.toUSize.toNat = nX := toNat_toUSize_of_lt nX hX
+  have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hX
   have hle : i.toNat * nX + nX ≤ p * nX := Nat.mul_add_le_mul_of_lt _ hi
   refine ⟨?_, hle⟩
-  rw [toNat_mul_of_lt _ _ (by rw [hw]; omega), hw]
+  rw [USize.toNat_mul_of_lt _ _ (by rw [hw]; omega), hw]
 
 /-- The merge from the positions `i` of `sa` and `j` of `sb` on: push the smaller entry (cast to `κ`)
 with its values, or, for equal entries, the entry once with the sum of the two values. `na`, `nb`
@@ -91,7 +91,7 @@ are the store sizes as `USize`s. -/
     (hfit : MergeFits nX (size sa) (size sb)) (i j : USize) (idx : Store κ) (vals : Ks)
     (hv : ArrayType.size vals = size idx * nX) :
     { r : Store κ × Ks // ArrayType.size r.2 = size r.1 * nX } :=
-  have hw : nX.toUSize.toNat = nX := toNat_toUSize_of_lt nX hfit.1
+  have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hfit.1
   if hi : i < na then
     have hi' : i.toNat < size sa := hna ▸ USize.lt_iff_toNat_lt.mp hi
     have hi1 := USize.toNat_add_one_of_lt hi
@@ -149,7 +149,7 @@ The positions are exact when the entries fit `κ` and a `USize`. -/
   if hfit : MergeFits nX p q ∧ p + q < USize.size then
     have hfit' : MergeFits nX (size sa) (size sb) := by rw [ha, hb]; exact hfit.1
     let r := mergeLoop (X := X) (κ := κ) sa sb xv yv (size sa).toUSize (size sb).toUSize
-      (toNat_toUSize_of_lt _ hfit'.2.1) (toNat_toUSize_of_lt _ hfit'.2.2.1) (by rw [ha]; exact hxv)
+      (USize.toNat_toUSize_of_lt _ hfit'.2.1) (USize.toNat_toUSize_of_lt _ hfit'.2.2.1) (by rw [ha]; exact hxv)
       (by rw [hb]; exact hyv) hfit' 0 0 (emptyWithCapacity (p + q))
       (ArrayType.emptyWithCapacity ((p + q) * nX))
       (by rw [ArrayType.size_emptyWithCapacity, size_emptyWithCapacity, Nat.zero_mul])

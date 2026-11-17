@@ -72,9 +72,9 @@ theorem get_scatterSegmentLoop (L : CompressedLayout R nOuter nInner) (sx : Stor
       L.foldSegment o (ArrayType.get out n.1 (by rw [hout]; exact n.2))
         fun acc n' v => if n' = n then acc + v * xo else acc := by
   have hstart : (L.pattern.start o).toUSize.toNat = L.pattern.start o :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz o) hnnz)
   have hstop' : (L.pattern.stop o).toUSize.toNat = L.pattern.stop o :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz o) hnnz)
   have hn : (L.pattern.stop o).toUSize.toNat - (L.pattern.start o).toUSize.toNat =
       L.pattern.segmentLength o := by
     rw [hstart, hstop']; rfl
@@ -99,7 +99,7 @@ theorem get_scatterSegmentLoop (L : CompressedLayout R nOuter nInner) (sx : Stor
     -- the stored position `start o + t`, as a `USize`, and the index stored there
     have hK : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat = L.pattern.start o + t.1 := by
       have := L.pattern.start_add_segmentLength_le o
-      rw [hstart, toNat_toUSize_of_lt _ (by omega)]
+      rw [hstart, USize.toNat_toUSize_of_lt _ (by omega)]
     have hpos : (L.segmentPosition o t).1 = L.pattern.start o + t.1 := rfl
     have hks : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat < size sx := by
       rw [hK, hx]; exact (L.segmentPosition o t).2
@@ -142,8 +142,8 @@ theorem getElem_scatterProductKernel (L : CompressedLayout R nOuter nInner) (sp 
     (hy : scatterProductKernel sp hp sx hx hb L.values x = some y) (n : Fin nInner) :
     y[n] = L.foldInner n 0 fun acc o v => acc + v * x[o] := by
   have hfit := fit_of_scatterProductKernel_eq_some sp hp sx hx hb L.values x hy
-  have hno : nOuter.toUSize.toNat = nOuter := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := toNat_toUSize_of_lt _ hfit.2.1
+  have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
   unfold scatterProductKernel at hy
   rw [dite_eq_left_of_eq_true (eq_true hfit)] at hy
   obtain rfl := Option.some.inj hy
@@ -177,7 +177,7 @@ theorem getElem_scatterProductKernel (L : CompressedLayout R nOuter nInner) (sp 
           L.foldSegment k (obs s) (fun acc n' v => if n' = n then acc + v * x[k] else acc)
         else obs s := by
     intro k s
-    have hk : k.1.toUSize.toNat = k.1 := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+    have hk : k.1.toUSize.toNat = k.1 := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
     have hxo : ArrayType.uget x.data k.1.toUSize
         (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp (toUSize_lt_of_lt hno k.2)) hxs) = x[k] := by
       rw [ArrayType.uget_eq, getElem_eq_get_data x k (by rw [x.size_data, Nat.mul_one]; exact k.2)]

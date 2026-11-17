@@ -1,7 +1,7 @@
 module
 
+public import NumLean.Mathlib.Data.UInt
 public import NumLean.Sparse.Internal.IndexArray.Raw
-public import NumLean.Sparse.Internal.IndexArray.USize
 public import NumLean.Algebra
 public import NumLean.Algorithms
 public import NumLean.Index
@@ -39,7 +39,7 @@ and that the result is the formula on the stores of a pattern is `Internal/Compr
 (`positionsRun_get`, `positionsKernel_eq`, `positionsKernelNat_eq`).
 
 The arithmetic is on `USize` (`positionsKernel`) when `bound ≤ USize.size`, with `so` and `si`
-truncated to `USize`, and it is exact (`toNat_affine_toUSize`). A stored value `o * so + indices[k] * si`
+truncated to `USize`, and it is exact (`USize.toNat_affine_toUSize`). A stored value `o * so + indices[k] * si`
 is below `bound`. Where `o ≥ 1` this gives `so < bound`, so `so` is exact; where `o = 0` the product is
 `0` whatever the truncation (and the same for `si` and `indices[k]`). The two products are at most the
 value, so nothing overflows. Above `USize.size` the output is `Nat` and the arithmetic is on `Nat`
@@ -116,10 +116,10 @@ instance (nOuter nnz : Nat) : Decidable (PositionsFit nOuter nnz) := by
     (entry : β → κ → μ) : Option (IndexArray.Storage nnz) :=
   if hfit : PositionsFit nOuter nnz then
     have hno : (nOuter.toUSize).toNat < size sp := by
-      rw [toNat_toUSize_of_lt _ (Nat.lt_trans (Nat.lt_succ_self _) hfit.1), hp]
+      rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans (Nat.lt_succ_self _) hfit.1), hp]
       exact Nat.lt_succ_self _
     have hnx : (nnz.toUSize).toNat ≤ size sx := by
-      rw [toNat_toUSize_of_lt _ hfit.2, hx]
+      rw [USize.toNat_toUSize_of_lt _ hfit.2, hx]
     have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _
     let out := positionsLoop sp sx nOuter.toUSize nnz.toUSize hno hnx base entry 0
       (toUSize (uget sp 0 h0)) (emptyWithCapacity nnz)
@@ -213,11 +213,11 @@ pass into an empty store of capacity `nSeg + 1`, starting with `0`; `none` when 
     (hk : size sk = n) (nSeg : Nat) : Option (IndexArray.Storage (nSeg + 1)) :=
   if hfit : CountFit nSeg n then
     have hn : (n.toUSize).toNat ≤ size sk := by
-      rw [toNat_toUSize_of_lt _ hfit.2, hk]
-    let counts := countLoop sk n.toUSize hn nSeg nSeg.toUSize (toNat_toUSize_of_lt _ hfit.1) (Buffer.replicate nSeg (0 : UInt64))
+      rw [USize.toNat_toUSize_of_lt _ hfit.2, hk]
+    let counts := countLoop sk n.toUSize hn nSeg nSeg.toUSize (USize.toNat_toUSize_of_lt _ hfit.1) (Buffer.replicate nSeg (0 : UInt64))
       (Buffer.size_replicate _ _) 0
     have hm : (nSeg.toUSize).toNat ≤ counts.1.size := by
-      rw [toNat_toUSize_of_lt _ hfit.1, counts.2]
+      rw [USize.toNat_toUSize_of_lt _ hfit.1, counts.2]
     let out := prefixLoop counts.1 nSeg.toUSize hm 0 0
       (push (emptyWithCapacity (ι := μ) (nSeg + 1)) (ofNatUSize 0 0))
     if h : size out = nSeg + 1 then some (wrap out h) else none

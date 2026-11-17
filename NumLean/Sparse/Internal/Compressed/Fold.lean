@@ -66,13 +66,6 @@ section Sum
 
 variable {M : Type w} [AddCommMonoid M]
 
-/-- A `Fin.foldl` loop that adds `h t` from `a` is `a` plus the sum of the `h t`. -/
-theorem _root_.Fin.foldl_add_eq_add_sum (m : Nat) (a : M) (h : Fin m → M) :
-    Fin.foldl m (fun acc t => acc + h t) a = a + ∑ t, h t := by
-  induction m with
-  | zero => simp
-  | succ m ih => rw [Fin.foldl_succ_last, ih, Fin.sum_univ_castSucc, add_assoc]
-
 /-- The inner indices of the stored entries of a segment are distinct. -/
 theorem innerIndex_segmentPosition_injective (L : CompressedLayout X nOuter nInner)
     (o : Fin nOuter) : Function.Injective fun t => L.innerIndex (L.segmentPosition o t) := by

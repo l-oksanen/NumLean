@@ -89,9 +89,9 @@ theorem mirrorSegmentLoop_eq_foldSegment {Y : Type} (L : CompressedLayout R n n)
       L.foldSegment o acc fun acc' j v => f acc' v (L.get j o) := by
   have hnnz : L.pattern.nnz < USize.size := hnx ▸ nx.toNat_lt_size
   have hstart : (L.pattern.start o).toUSize.toNat = L.pattern.start o :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz o) hnnz)
   have hstop' : (L.pattern.stop o).toUSize.toNat = L.pattern.stop o :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz o) hnnz)
   have hlen : (L.pattern.stop o).toUSize.toNat - (L.pattern.start o).toUSize.toNat =
       L.pattern.segmentLength o := by
     rw [hstart, hstop']; rfl
@@ -105,7 +105,7 @@ theorem mirrorSegmentLoop_eq_foldSegment {Y : Type} (L : CompressedLayout R n n)
   -- the stored position `start o + t`, as a `USize`
   have hK : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat = L.pattern.start o + t.1 := by
     have := L.pattern.start_add_segmentLength_le o
-    rw [hstart, toNat_toUSize_of_lt _ (by omega)]
+    rw [hstart, USize.toNat_toUSize_of_lt _ (by omega)]
   have hpos : (L.segmentPosition o t).1 = L.pattern.start o + t.1 := rfl
   have hks : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat < size sx := by
     rw [hK, hx]; exact (L.segmentPosition o t).2
@@ -118,7 +118,7 @@ theorem mirrorSegmentLoop_eq_foldSegment {Y : Type} (L : CompressedLayout R n n)
     exact congrArg _ (Fin.ext (hK.trans hpos.symm))
   have hjn : (toUSize (uget sx ((L.pattern.start o).toUSize.toNat + t.1).toUSize hks)).toNat < n := by
     rw [hj]; exact (L.innerIndex _).2
-  have ho : o.1.toUSize.toNat = o.1 := toNat_toUSize_of_lt _ (by omega)
+  have ho : o.1.toUSize.toNat = o.1 := USize.toNat_toUSize_of_lt _ (by omega)
   have hs := toNat_searchSegment_of_lt L.pattern hlp hlx hn (by omega) hnx hnxs _ hjn
     (hb _ hks) o.1.toUSize
   have e1 : (⟨_, hjn⟩ : Fin n) = L.innerIndex (L.segmentPosition o t) := Fin.ext hj
@@ -144,8 +144,8 @@ theorem mirrorFoldKernel_eq {Y : Type} (L : CompressedLayout R n n) {sp : Store 
     (f : Y → R → R → Y) {y : Y} (hy : mirrorFoldKernel sp hp sx hx hb L.values init f = some y) :
     y = L.foldStored init fun acc o j v => f acc v (L.get j o) := by
   have hfit := fit_of_mirrorFoldKernel_eq_some sp hp sx hx hb L.values init f hy
-  have hno : n.toUSize.toNat = n := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := toNat_toUSize_of_lt _ hfit.2
+  have hno : n.toUSize.toNat = n := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hfit.2
   unfold mirrorFoldKernel at hy
   rw [dite_eq_left_of_eq_true (eq_true hfit)] at hy
   obtain rfl := Option.some.inj hy

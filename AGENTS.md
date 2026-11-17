@@ -95,10 +95,11 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Mathlib/Analysis/InnerProductSpace/`: not tiered, 1 file
     - `Mathlib/Analysis/Normed/`: not tiered, 1 file
     - `Mathlib/Analysis/SpecialFunctions/`: not tiered, 3 files
-  - `Mathlib/Data/`: not tiered, 11 files
+  - `Mathlib/Data/`: not tiered, 14 files
     - `Mathlib/Data/Fin/`: not tiered, 1 file
+    - `Mathlib/Data/Fintype/`: not tiered, 2 files
     - `Mathlib/Data/Int/`: not tiered, 2 files
-    - `Mathlib/Data/List/`: not tiered, 2 files
+    - `Mathlib/Data/List/`: not tiered, 3 files
     - `Mathlib/Data/Nat/`: not tiered, 3 files
     - `Mathlib/Data/Real/`: not tiered, 1 file
     - `Mathlib/Data/Vector/`: not tiered, 1 file
@@ -177,6 +178,21 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `SmallTensor/Perm.lean`: The permanent of `SmallTensor R h(n, n)`, for every `n`
   - `SmallTensor/Internal/`: tier 3, 10 files
     - `SmallTensor/Internal/Scalars/`: tier 3, 5 files
+- `Sparse/`: NumLean.Sparse: Sparse vectors, tensors and matrices on NumLean.
+  - `Sparse/Internal/`: not tiered, 94 files
+    - `Sparse/Internal/BlockMatrixProduct/`: not tiered, 11 files
+    - `Sparse/Internal/Compressed/`: not tiered, 21 files
+    - `Sparse/Internal/CooTensor/`: not tiered, 9 files
+    - `Sparse/Internal/CscMatrix/`: not tiered, 2 files
+    - `Sparse/Internal/CsrMatrix/`: not tiered, 2 files
+    - `Sparse/Internal/Gather/`: not tiered, 3 files
+    - `Sparse/Internal/IndexArray/`: not tiered, 8 files
+    - `Sparse/Internal/SparseMatrixDiagonal/`: not tiered, 3 files
+    - `Sparse/Internal/SparseMatrixMathlib/`: not tiered, 1 file
+    - `Sparse/Internal/SparseMatrixProduct/`: not tiered, 10 files
+    - `Sparse/Internal/SparseMatrixSubmatrix/`: not tiered, 7 files
+    - `Sparse/Internal/SparseMatrixSymmetry/`: not tiered, 4 files
+    - `Sparse/Internal/SparseVector/`: not tiered, 13 files
 - `Storage/`: Storage: packed arrays of scalars
   - `Storage/Buffer.lean`: `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
   - `Storage/BufferBuild.lean`: `Buffer K`: uninitialised memory and in-place construction

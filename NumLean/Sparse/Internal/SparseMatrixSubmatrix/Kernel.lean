@@ -73,14 +73,14 @@ output entry type `UInt64`: `countLoop`, then `prefixLoop` from `0`. Its size te
 @[inline] def rankTable {n : Nat} (p : SparseVector.Pattern n) (words : Buffer UInt64)
     (hwords : words = selectionTable p) (hfit : CountFit n p.nnz) : { t : Buffer UInt64 // t.size = n + 1 } :=
   have hn : (p.nnz.toUSize).toNat ≤ size (ι := UInt64) words := by
-    rw [toNat_toUSize_of_lt _ hfit.2, hwords]; exact Nat.le_of_eq p.indices.size_toBuffer64Wrapping.symm
+    rw [USize.toNat_toUSize_of_lt _ hfit.2, hwords]; exact Nat.le_of_eq p.indices.size_toBuffer64Wrapping.symm
   let counts := countLoop (ι := UInt64) words p.nnz.toUSize hn n n.toUSize
-    (toNat_toUSize_of_lt _ hfit.1) (Buffer.replicate n (0 : UInt64)) (Buffer.size_replicate _ _) 0
-  have hm : (n.toUSize).toNat ≤ counts.1.size := by rw [toNat_toUSize_of_lt _ hfit.1, counts.2]
+    (USize.toNat_toUSize_of_lt _ hfit.1) (Buffer.replicate n (0 : UInt64)) (Buffer.size_replicate _ _) 0
+  have hm : (n.toUSize).toNat ≤ counts.1.size := by rw [USize.toNat_toUSize_of_lt _ hfit.1, counts.2]
   ⟨prefixLoop counts.1 n.toUSize hm 0 0 (push (emptyWithCapacity (ι := UInt64) (n + 1)) (ofNatUSize 0 0)), by
     have := size_prefixLoop (μ := UInt64) counts.1 n.toUSize hm 0 0
       (push (emptyWithCapacity (ι := UInt64) (n + 1)) (ofNatUSize 0 0))
-    rw [size_push, size_emptyWithCapacity, toNat_toUSize_of_lt _ hfit.1, USize.toNat_zero] at this
+    rw [size_push, size_emptyWithCapacity, USize.toNat_toUSize_of_lt _ hfit.1, USize.toNat_zero] at this
     change size (ι := UInt64) _ = n + 1
     omega⟩
 

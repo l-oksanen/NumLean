@@ -7,7 +7,7 @@ public import NumLean.Storage.BufferOps
 
 The laws of the operations of `NumLean/Storage/BufferOps.lean`: the sizes and elements after an
 update (`Buffer.size_set`, `Buffer.get_set_eq`, `Buffer.get_set_ne`, `Buffer.toArray_set`,
-`Buffer.set!_eq_set`, `Buffer.uset_eq_set`, `Buffer.toArray_swap`), after the size-changing
+`Buffer.set!_eq_set`, `Buffer.uset_eq_set`, `Buffer.get_uset_eq_ite`, `Buffer.toArray_swap`), after the size-changing
 operations (`Buffer.size_push`, `Buffer.get_push_lt`, `Buffer.toArray_push`, `Buffer.reserve_eq`,
 `Buffer.get_pop`, `Buffer.toArray_append`, `Buffer.get_extract`, `Buffer.toArray_extract`) and after
 `Buffer.copyRange` (`Buffer.size_copyRange`, `Buffer.get_copyRange`, `Buffer.toArray_copyRange`),
@@ -70,6 +70,17 @@ theorem get_set_ne (xs : Buffer K) (i j : Nat) (x : K) (h : i < xs.size) (hij : 
     (xs.set i x h).get j hj = xs.get j (by simpa using hj) := by
   induction xs using Buffer.ind with | _ bs => ?_
   exact read_write_of_disjoint (W := K) _ _ (Nat.mul_add_le_or_mul_add_le_of_ne n hij)
+
+/-- Reading a slot of a buffer after a write: the written value at the written slot, the old one elsewhere. -/
+theorem get_uset_eq_ite (xs : Buffer K) (u : USize) (v : K)
+    (h : u.toNat < xs.size) (q : Nat) (hq : q < (xs.uset u v h).size) :
+    (xs.uset u v h).get q hq = if u.toNat = q then v else xs.get q (by simpa using hq) := by
+  simp only [uset_eq_set]
+  by_cases e : u.toNat = q
+  · subst e
+    simp
+  · simp only [e, ↓reduceIte]
+    exact get_set_ne _ _ _ _ _ (Ne.symm e) _
 
 theorem toArray_set (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size) :
     (xs.set i x h).toArray = xs.toArray.set i x (by simpa using h) := by

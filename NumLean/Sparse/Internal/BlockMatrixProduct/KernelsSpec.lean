@@ -47,7 +47,7 @@ theorem blockRead_eq_getElem {r : Rank} {s : Shape r} {N : Nat} (t : Tensor (Sma
     (h : (i * s.numel.toUSize).toNat + s.numel ≤ ArrayType.size t.data)
     (hs : ArrayType.size t.data < USize.size) :
     blockRead t.data (i * s.numel.toUSize) h hs = t[(⟨i.toNat, hi⟩ : Fin N)] := by
-  have hb := (toNat_mul_toUSize_block i s.numel N hi (by rw [← t.size_data]; exact hs)).1
+  have hb := (USize.toNat_mul_toUSize_block i s.numel N hi (by rw [← t.size_data]; exact hs)).1
   refine SmallTensor.ext fun a => ?_
   rw [getElem_blockRead]
   conv_rhs => rw [← SmallTensor.unflatten_flatIndex a]
@@ -63,7 +63,7 @@ theorem getElem_blockWrites {w N : Nat} (out : Ks) (hout : ArrayType.size out = 
     (⟨blockWrites out (o * w.toUSize) r h hs, by rw [size_blockWrites, hout]; rfl⟩ :
         Tensor (SmallTensor R h(w)) (Fin N))[q] =
       if o.toNat = q.1 then r else (⟨out, hout⟩ : Tensor (SmallTensor R h(w)) (Fin N))[q] := by
-  have hbe := (toNat_mul_toUSize_block o w N ho (by rw [← hout]; exact hs)).1
+  have hbe := (USize.toNat_mul_toUSize_block o w N ho (by rw [← hout]; exact hs)).1
   refine SmallTensor.ext fun a => ?_
   obtain ⟨c, rfl⟩ : ∃ c, a = SmallTensor.unflatten c := ⟨_, (SmallTensor.unflatten_flatIndex a).symm⟩
   have hc : c.1 < w := c.2
@@ -130,13 +130,13 @@ theorem getElem_blockSegmentLoop (L : CompressedLayout (SmallTensor R h(m, n)) n
       else (⟨out, hout⟩ : Tensor (SmallTensor R h(m)) (Fin nOuter))[q] := by
   have hnnz : L.pattern.nnz < USize.size := hfit.2.1
   have hstart : (L.pattern.start k).toUSize.toNat = L.pattern.start k :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz k) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz k) hnnz)
   have hstop' : (L.pattern.stop k).toUSize.toNat = L.pattern.stop k :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz k) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz k) hnnz)
   have hn : (L.pattern.stop k).toUSize.toNat - (L.pattern.start k).toUSize.toNat =
       L.pattern.segmentLength k := by
     rw [hstart, hstop']; rfl
-  have hkk : k.1.toUSize.toNat = k.1 := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+  have hkk : k.1.toUSize.toNat = k.1 := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
   -- the loop, its state, its step and the observation of the block `q`
   let σ := { z : Ks // ArrayType.size z = nOuter * m }
   let stp := blockStep m n L.values.data x.data L.values.size_data x.size_data hfit
@@ -156,7 +156,7 @@ theorem getElem_blockSegmentLoop (L : CompressedLayout (SmallTensor R h(m, n)) n
     intro t s
     have hK : ((L.pattern.start k).toUSize.toNat + t.1).toUSize.toNat = L.pattern.start k + t.1 := by
       have := L.pattern.start_add_segmentLength_le k
-      rw [hstart, toNat_toUSize_of_lt _ (by omega)]
+      rw [hstart, USize.toNat_toUSize_of_lt _ (by omega)]
     have hpos : (L.segmentPosition k t).1 = L.pattern.start k + t.1 := rfl
     have hks : ((L.pattern.start k).toUSize.toNat + t.1).toUSize.toNat < size sx := by
       rw [hK, hx]; exact (L.segmentPosition k t).2
@@ -217,8 +217,8 @@ theorem getElem_blockProductKernel (L : CompressedLayout (SmallTensor R h(m, n))
     (⟨y.1, y.2⟩ : Tensor (SmallTensor R h(m)) (Fin nOuter))[o] =
       L.foldSegment o 0 fun acc j v => acc + v.matVecMul x[j] := by
   have hfit := fit_of_blockProductKernel_eq_some sp hp sx hx hb _ hy
-  have hno : nOuter.toUSize.toNat = nOuter := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := toNat_toUSize_of_lt _ hfit.2.1
+  have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
   unfold blockProductKernel at hy
   rw [dite_eq_left_of_eq_true (eq_true hfit)] at hy
   obtain rfl := Option.some.inj hy

@@ -130,7 +130,7 @@ theorem toDenseArray_eq (L : CompressedLayout X nJ nI) (s : Store ι) (hs : size
       have ho : L.pattern.outer k = toFin j := L.pattern.outer_eq_of_mem k _ h1 h2
       have hlt : k.1.toUSize.toNat < size s := toNat_toUSize_lt_size s _ k.1 hs.ge hn k.2
       have ek : (⟨k.1.toUSize.toNat, lt_of_lt_of_eq hlt hs⟩ : Fin L.pattern.nnz) = k :=
-        Fin.ext (toNat_toUSize_of_lt k.1 (Nat.lt_trans k.isLt hn))
+        Fin.ext (USize.toNat_toUSize_of_lt k.1 (Nat.lt_trans k.isLt hn))
       have hu : IndexInteger.toNat (IndexInteger.uget s k.1.toUSize hlt) = (toFin (i, j)).1 := by
         rw [toNat_uget_eq L s hs hlx, Tensor.val_toFin_pair, ek, ho, h3]
         omega

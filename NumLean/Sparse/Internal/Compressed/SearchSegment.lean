@@ -120,7 +120,7 @@ theorem toNat_searchSegment_of_lt (hlp : Quot.mk _ (wrap sp hp) = p.pointers)
       | none => p.nnz := by
   have hnnz : p.nnz < USize.size := hnx ▸ nx.toNat_lt_size
   -- the range of the segment
-  have hno : (nOuter.toUSize).toNat = nOuter := toNat_toUSize_of_lt _ (by omega)
+  have hno : (nOuter.toUSize).toNat = nOuter := USize.toNat_toUSize_of_lt _ (by omega)
   have hoo : o < nOuter.toUSize := USize.lt_iff_toNat_lt.mpr (by rw [hno]; exact ho)
   have hlo : (toUSize (uget sp o (by omega))).toNat = p.start ⟨o.toNat, ho⟩ :=
     toNat_toUSize_uget_pointers p hlp hnnz o _
@@ -157,7 +157,7 @@ theorem toNat_searchSegment_of_lt (hlp : Quot.mk _ (wrap sp hp) = p.pointers)
 store of the pointers. -/
 theorem toNat_toUSize_add_one_lt_size (hp : size sp = nOuter + 1) (hnOuter : nOuter + 1 < USize.size)
     (o : Fin nOuter) : o.1.toUSize.toNat + 1 < size sp := by
-  rw [toNat_toUSize_of_lt _ (by omega), hp]
+  rw [USize.toNat_toUSize_of_lt _ (by omega), hp]
   exact Nat.succ_lt_succ o.2
 
 /-- **The search in a segment.** On stores linked to `p` (`hlp`, `hlx`), with `nx = nnz` and `nOuter + 1`,
@@ -172,11 +172,11 @@ theorem toNat_searchSegment (hlp : Quot.mk _ (wrap sp hp) = p.pointers)
       match p.find o v.1 with
       | some k => k.1
       | none => p.nnz := by
-  have ho : o.1.toUSize.toNat < nOuter := by rw [toNat_toUSize_of_lt _ (by omega)]; exact o.2
+  have ho : o.1.toUSize.toNat < nOuter := by rw [USize.toNat_toUSize_of_lt _ (by omega)]; exact o.2
   have h := toNat_searchSegment_of_lt p hlp hlx hnOuter hnInner hnx (hnx.trans hx.symm).le
     o.1.toUSize ho (toNat_toUSize_add_one_lt_size hp hnOuter o) v.1.toUSize
-  have eo : (⟨o.1.toUSize.toNat, ho⟩ : Fin nOuter) = o := Fin.ext (toNat_toUSize_of_lt _ (by omega))
-  rw [eo, toNat_toUSize_of_lt _ (by omega)] at h
+  have eo : (⟨o.1.toUSize.toNat, ho⟩ : Fin nOuter) = o := Fin.ext (USize.toNat_toUSize_of_lt _ (by omega))
+  rw [eo, USize.toNat_toUSize_of_lt _ (by omega)] at h
   exact h
 
 end CompressedPattern.Internal

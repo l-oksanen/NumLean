@@ -52,13 +52,13 @@ written as a whole `X`, in place when `out` is exclusive. -/
   if hk' : k < nnz.toUSize then
     have hk : k.toNat < nnz := by
       have := USize.lt_iff_toNat_lt.mp hk'
-      rwa [toNat_toUSize_of_lt nnz hn] at this
+      rwa [USize.toNat_toUSize_of_lt nnz hn] at this
     have hks : k.toNat < size s := hs ▸ hk
     have h1 : k.toNat * nX + nX ≤ ArrayType.size vals := by
       rw [hvals]; exact Nat.mul_add_le_mul_of_lt _ hk
     have h2 : toNat (uget s k hks) * nX + nX ≤ ArrayType.size out := by
       rw [hout]; exact Nat.mul_add_le_mul_of_lt _ (hb k hks)
-    have hk1 : (k + 1).toNat = k.toNat + 1 := toNat_succ_of_lt k (by omega)
+    have hk1 : (k + 1).toNat = k.toNat + 1 := USize.toNat_succ_of_lt k (by omega)
     let e : X := HasFlatRepr.get vals (k.toNat * nX) h1
     let o : X := HasFlatRepr.get out (toNat (uget s k hks) * nX) h2
     scatterAddLoop s vals hs hvals hb hn (k + 1)
@@ -67,7 +67,7 @@ written as a whole `X`, in place when `out` is exclusive. -/
   else ⟨out, hout⟩
 termination_by nnz - k.toNat
 decreasing_by
-  have := toNat_succ_of_lt k (by omega)
+  have := USize.toNat_succ_of_lt k (by omega)
   omega
 
 variable {I : Type*} [IndexType I nI]
@@ -131,7 +131,7 @@ runs so far. -/
     let src := sourceAt perm hn p hp
     have hsrc : src.1.toNat < size s := hs ▸ src.2
     have hss : src.1.toNat < slot.size := hslot ▸ src.2
-    have hp1 : (p + 1).toNat = p.toNat + 1 := toNat_succ_of_lt p (by omega)
+    have hp1 : (p + 1).toNat = p.toNat + 1 := USize.toNat_succ_of_lt p (by omega)
     let key := uget s src.1 hsrc
     if key = prev then
       runLoop s hs perm hn nu hnu (p + 1) prev runs idx (slot.uset src.1 (runs - 1).toUInt64 hss)
@@ -158,7 +158,7 @@ position `k` the number `slot[k]` of the run of its entry. One pass along the so
     have hsrc : src.1.toNat < size s := by rw [hs]; exact src.2
     have hss : src.1.toNat < slot.size := by rw [hslot]; exact src.2
     let key := uget s src.1 hsrc
-    runLoop s hs perm hn n.toUSize (toNat_toUSize_of_lt n hn) 1 key 1 (push (emptyWithCapacity n) (cast key))
+    runLoop s hs perm hn n.toUSize (USize.toNat_toUSize_of_lt n hn) 1 key 1 (push (emptyWithCapacity n) (cast key))
       (slot.uset src.1 0 hss) (by rw [Buffer.size_uset, hslot])
   else (emptyWithCapacity 0, ⟨slot, hslot⟩)
 

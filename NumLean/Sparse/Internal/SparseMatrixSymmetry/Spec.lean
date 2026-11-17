@@ -25,18 +25,6 @@ entry `L.get n o` (`Internal/SparseMatrixSymmetry/Dispatch.lean`). This file say
 
 namespace NumLean
 
-/-- A `Fin.foldl` of a step `g` from `a` is `true` iff `a` is and every step passes, when a step keeps the
-accumulator `true` iff its own test `Q o` holds. -/
-theorem Fin.foldl_eq_true_iff {n : Nat} (g : Bool → Fin n → Bool) (Q : Fin n → Prop)
-    (hg : ∀ (a : Bool) (o : Fin n), g a o = true ↔ a = true ∧ Q o) (a : Bool) :
-    Fin.foldl n g a = true ↔ a = true ∧ ∀ o, Q o := by
-  induction n generalizing a with
-  | zero => simp [Fin.foldl_zero]
-  | succ n ih =>
-    rw [Fin.foldl_succ, ih (fun x i => g x i.succ) (fun i => Q i.succ) (fun a o => hg a o.succ),
-      hg, Fin.forall_fin_succ]
-    tauto
-
 namespace CompressedLayout.Internal
 
 open CompressedLayout

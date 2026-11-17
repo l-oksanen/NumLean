@@ -48,7 +48,7 @@ the lookup map `perm`, pushed in order into a store of capacity `n` (a loop of i
 is `Array.ofFn` of a closure). `none` if the output does not have `n` entries, which does not happen. -/
 @[specialize] def gatherKernel (s : Store ι) (hs : size s = n) (perm : LookupMap n n)
     (hn : n < USize.size) : Option (IndexArray.Storage n) :=
-  let out := gatherLoop s hs perm hn n.toUSize (toNat_toUSize_of_lt n hn) 0 (emptyWithCapacity n)
+  let out := gatherLoop s hs perm hn n.toUSize (USize.toNat_toUSize_of_lt n hn) 0 (emptyWithCapacity n)
   if h : size out = n then some (wrap out h) else none
 
 end CompressedLayout.Internal

@@ -143,8 +143,8 @@ proof. `none` where a size does not fit a `USize` (`BlockProductFit`). -/
       X → (out : Ks) → ArrayType.size out = nInner * n → { y : Ks // ArrayType.size y = nInner * n }) :
     Option { y : Ks // ArrayType.size y = nInner * n } :=
   if hfit : BlockProductFit nOuter nInner nnz m n then
-    have hno : nOuter.toUSize.toNat = nOuter := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-    have hnx : nnz.toUSize.toNat = nnz := toNat_toUSize_of_lt _ hfit.2.1
+    have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+    have hnx : nnz.toUSize.toNat = nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
     have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _
     some (blockScatterLoop sp sx hx
       (fun k hk => by rw [toNat_toUSize _ (by have := hb k hk; have := hfit.2.2.1; omega)]; exact hb k hk)
@@ -175,11 +175,11 @@ the output, so every read and write is in range and the `USize` offsets are exac
   let nu := n.toUSize
   fun hfit k j hk hj xo out hout =>
     let v : SmallTensor R h(m, n) := blockRead vals (k * mn)
-      (by rw [hvals]; exact (toNat_mul_toUSize_block k (m * n) nnz hk (by have := hfit.2.2.2.2.2; omega)).2)
+      (by rw [hvals]; exact (USize.toNat_mul_toUSize_block k (m * n) nnz hk (by have := hfit.2.2.2.2.2; omega)).2)
       (by rw [hvals]; exact hfit.2.2.2.2.2)
     let base := j * nu
     have hbase : base.toNat + n ≤ ArrayType.size out := by
-      rw [hout]; exact (toNat_mul_toUSize_block j n nInner hj (by have := hfit.2.2.2.2.1; omega)).2
+      rw [hout]; exact (USize.toNat_mul_toUSize_block j n nInner hj (by have := hfit.2.2.2.2.1; omega)).2
     have hs : ArrayType.size out < USize.size := by rw [hout]; exact hfit.2.2.2.2.1
     let acc : SmallTensor R h(n) := blockRead out base hbase hs
     ⟨blockWrites out base (acc + (SmallTensor.transpose v).matVecMul xo) hbase hs,
@@ -192,7 +192,7 @@ kernel gives the size test and the loop gives `o < nOuter`. -/
     BlockProductFit nOuter nInner nnz m n → (o : USize) → o.toNat < nOuter → SmallTensor R h(m) :=
   let mu := m.toUSize
   fun hfit o ho => blockRead xs (o * mu)
-    (by rw [hxs]; exact (toNat_mul_toUSize_block o m nOuter ho (by have := hfit.2.2.2.1; omega)).2)
+    (by rw [hxs]; exact (USize.toNat_mul_toUSize_block o m nOuter ho (by have := hfit.2.2.2.1; omega)).2)
     (by rw [hxs]; exact hfit.2.2.2.1)
 
 end Step

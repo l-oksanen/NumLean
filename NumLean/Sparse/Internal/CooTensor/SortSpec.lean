@@ -297,14 +297,14 @@ theorem getNat!_passDigits (s : Store ι) (hs : size s = n) (word : Bool) (bits 
     unfold passDigits wordDigits
     simp only [↓reduceIte]
     rw [getNat!_map_uint64 s _ k hk, USize.toNat_toUInt64, USize.toNat_and, USize.toNat_shiftRight,
-      toNat_toUSize _ hxu, IndexArray.Internal.toNat_toUSize_of_lt _ (by omega),
+      toNat_toUSize _ hxu, USize.toNat_toUSize_of_lt _ (by omega),
       Nat.mod_eq_of_lt hsh, Nat.shiftRight_eq_div_pow]
     split
     · next htop =>
       have := hlt htop
-      rw [IndexArray.Internal.toNat_toUSize_of_lt _ (by omega), hU, Nat.and_two_pow_sub_one_eq_mod,
+      rw [USize.toNat_toUSize_of_lt _ (by omega), hU, Nat.and_two_pow_sub_one_eq_mod,
         Nat.mod_eq_of_lt (by rw [← hU]; omega), Nat.mod_eq_of_lt this]
-    · rw [Nat.one_shiftLeft, IndexArray.Internal.toNat_toUSize_of_lt _ (by omega),
+    · rw [Nat.one_shiftLeft, USize.toNat_toUSize_of_lt _ (by omega),
         Nat.and_two_pow_sub_one_eq_mod]
 
 /-! ### The radix loop -/
@@ -383,7 +383,7 @@ theorem passDigits_sortPlan (s : Store ι) (hs : size s = n) (bound : Nat) (key 
         pass).1.getNat! k =
       key k / 2 ^ ((sortPlan n bound).1 * pass) % 2 ^ (sortPlan n bound).1 := by
   obtain ⟨hp1, hL, hbits, hbL, hsh⟩ := sortPlan_spec n bound hn.2
-  have hku : (k.1.toUSize).toNat = k.1 := IndexArray.Internal.toNat_toUSize_of_lt _ (by omega)
+  have hku : (k.1.toUSize).toNat = k.1 := USize.toNat_toUSize_of_lt _ (by omega)
   have hk : (k.1.toUSize).toNat < size s := by rw [hku, hs]; exact k.2
   have hkey' : key k = toNat (uget s _ hk) := by
     rw [← hkey _ hk]; congr 1; exact Fin.ext hku.symm

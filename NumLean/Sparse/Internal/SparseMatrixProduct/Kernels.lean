@@ -1,7 +1,7 @@
 module
 
+public import NumLean.Mathlib.Data.UInt
 public import NumLean.Sparse.Internal.Compressed.Fold
-public import NumLean.Sparse.Internal.IndexArray.USize
 
 /-!
 # The row kernel of the products: gather, multiply and segmented sum in one pass
@@ -120,8 +120,8 @@ where a size does not fit a `USize`. -/
     (hb : ∀ (k : USize) (hk : k.toNat < size sx), toNat (uget sx k hk) < nInner)
     (vals : Tensor R (Fin nnz)) (x : Tensor R (Fin nInner)) : Option (Tensor R (Fin nOuter)) :=
   if hfit : SegmentProductFit nOuter nInner nnz then
-    have hno : nOuter.toUSize.toNat = nOuter := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-    have hnx : nnz.toUSize.toNat = nnz := toNat_toUSize_of_lt _ hfit.2.1
+    have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+    have hnx : nnz.toUSize.toNat = nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
     have hvals : ArrayType.size vals.data = nnz := by rw [vals.size_data, Nat.mul_one]
     have hxs : ArrayType.size x.data = nInner := by rw [x.size_data, Nat.mul_one]
     have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _

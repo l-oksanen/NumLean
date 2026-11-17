@@ -104,7 +104,7 @@ theorem compressesTo_of_runs {κ : Type} [IndexInteger κ] (nI : Nat) (idx : Sto
     CompressesTo (⟨size idx, wrap idx rfl, t.data, t.size_data⟩ : Compacted Ks nX) key vals nI := by
   have hm : size idx < USize.size := lt_of_le_of_lt hR.size_le hn
   have hu : ∀ (j : Nat) (hj : j < size idx), (j.toUSize).toNat < size idx := fun j hj => by
-    rw [toNat_toUSize_of_lt j (by omega)]; exact hj
+    rw [USize.toNat_toUSize_of_lt j (by omega)]; exact hj
   have hget : ∀ (j : Nat) (hj : j < size idx), (wrap idx rfl).get ⟨j, hj⟩ =
       toNat (uget idx j.toUSize (hu j hj)) := fun j hj =>
     get_wrap_eq_toNat_uget_of_lt idx rfl ⟨j, hj⟩ (by simp only; omega)
@@ -116,7 +116,7 @@ theorem compressesTo_of_runs {κ : Type} [IndexInteger κ] (nI : Nat) (idx : Sto
     simp only [List.getElem_map, List.getElem_range, List.length_map, List.length_range] at hi hj ⊢
     simp only [g, hi, hj, ↓reduceDIte, hget]
     exact hR.lt_of_lt _ _ (hu i hi) (hu j hj)
-      (by rw [toNat_toUSize_of_lt i (by omega), toNat_toUSize_of_lt j (by omega)]; exact hij)
+      (by rw [USize.toNat_toUSize_of_lt i (by omega), USize.toNat_toUSize_of_lt j (by omega)]; exact hij)
   have hL2 : ((keptPositions nI P).map (·.1)).Pairwise (· < ·) :=
     List.Pairwise.map _ (fun _ _ h => h) (pairwise_keptPositions nI P)
   have hmem : ∀ a, a ∈ (List.range (size idx)).map g ↔ a ∈ (keptPositions nI P).map (·.1) := by
@@ -132,16 +132,16 @@ theorem compressesTo_of_runs {κ : Type} [IndexInteger κ] (nI : Nat) (idx : Sto
       obtain ⟨k, hk⟩ : ∃ k, key k = q.1 := by
         simpa [P] using (mem_keptPositions nI P q).1 hq
       have hks : k.1.toUSize.toNat < size (ι := UInt64) slot := by
-        rw [toNat_toUSize_of_lt k.1 (by omega)]; omega
+        rw [USize.toNat_toUSize_of_lt k.1 (by omega)]; omega
       have hr := hR.slot_lt _ hks
       refine ⟨toNat (uget (ι := UInt64) slot k.1.toUSize hks), hr, ?_⟩
       have hr' : (toNat (uget (ι := UInt64) slot k.1.toUSize hks)).toUSize.toNat =
-          toNat (uget (ι := UInt64) slot k.1.toUSize hks) := toNat_toUSize_of_lt _ (by omega)
+          toNat (uget (ι := UInt64) slot k.1.toUSize hks) := USize.toNat_toUSize_of_lt _ (by omega)
       have := hR.key_slot _ hks _ (by rw [hr']; exact hr) hr'.symm
       simp only [g, hr, ↓reduceDIte, hget]
       rw [this, ← hk]
       congr 1
-      exact Fin.ext (toNat_toUSize_of_lt k.1 (by omega))
+      exact Fin.ext (USize.toNat_toUSize_of_lt k.1 (by omega))
   have hEq := hL1.eq_of_mem_iff hL2 hmem
   have hlen : size idx = (keptPositions nI P).length := by
     have := congrArg List.length hEq
@@ -158,11 +158,11 @@ theorem compressesTo_of_runs {κ : Type} [IndexInteger κ] (nI : Nat) (idx : Sto
       (⟨j, hj'⟩ : Fin (size idx))]
     refine congrArg (fun f => Fin.foldl n f 0) (funext fun acc => funext fun k => ?_)
     have hks : k.1.toUSize.toNat < size (ι := UInt64) slot := by
-      rw [toNat_toUSize_of_lt k.1 (by omega)]; omega
+      rw [USize.toNat_toUSize_of_lt k.1 (by omega)]; omega
     have hiff := hR.slot_eq_iff hn k.1.toUSize hks j.toUSize (hu j hj')
-    rw [toNat_toUSize_of_lt j (by omega)] at hiff
+    rw [USize.toNat_toUSize_of_lt j (by omega)] at hiff
     have hk : (⟨k.1.toUSize.toNat, hR.size_slot ▸ hks⟩ : Fin n) = k :=
-      Fin.ext (toNat_toUSize_of_lt k.1 (by omega))
+      Fin.ext (USize.toNat_toUSize_of_lt k.1 (by omega))
     rw [hk, ← hget j hj', hidx j hj'] at hiff
     simp only [IndexType.toFin, hiff]
     rfl

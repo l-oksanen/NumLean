@@ -75,9 +75,9 @@ theorem segmentDotLoop_eq_foldSegment (L : CompressedLayout R nOuter nInner) (sx
         (L.pattern.start o).toUSize 0 =
       L.foldSegment o 0 fun acc j v => acc + v * x[j] := by
   have hstart : (L.pattern.start o).toUSize.toNat = L.pattern.start o :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz o) hnnz)
   have hstop' : (L.pattern.stop o).toUSize.toNat = L.pattern.stop o :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz o) hnnz)
   have hn : (L.pattern.stop o).toUSize.toNat - (L.pattern.start o).toUSize.toNat =
       L.pattern.segmentLength o := by
     rw [hstart, hstop']; rfl
@@ -90,7 +90,7 @@ theorem segmentDotLoop_eq_foldSegment (L : CompressedLayout R nOuter nInner) (sx
   -- the stored position `start o + t`, as a `USize`
   have hK : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat = L.pattern.start o + t.1 := by
     have := L.pattern.start_add_segmentLength_le o
-    rw [hstart, toNat_toUSize_of_lt _ (by omega)]
+    rw [hstart, USize.toNat_toUSize_of_lt _ (by omega)]
   have hpos : (L.segmentPosition o t).1 = L.pattern.start o + t.1 := rfl
   simp only [ArrayType.uget_eq]
   congr 2
@@ -119,8 +119,8 @@ theorem getElem_segmentProductKernel (L : CompressedLayout R nOuter nInner) (sp 
     (hy : segmentProductKernel sp hp sx hx hb L.values x = some y) (o : Fin nOuter) :
     y[o] = L.foldSegment o 0 fun acc j v => acc + v * x[j] := by
   have hfit := fit_of_segmentProductKernel_eq_some sp hp sx hx hb L.values x hy
-  have hno : nOuter.toUSize.toNat = nOuter := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := toNat_toUSize_of_lt _ hfit.2.1
+  have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
   unfold segmentProductKernel at hy
   rw [dite_eq_left_of_eq_true (eq_true hfit)] at hy
   obtain rfl := Option.some.inj hy
@@ -156,7 +156,7 @@ theorem getElem_segmentProductKernel (L : CompressedLayout R nOuter nInner) (sp 
         (L.pattern.stop k).toUSize (toNat_toUSize_stop_le L.pattern hnx k) s) =
         if id k = o then (fun k (_ : R) => w k) k (obs s) else obs s := by
     intro k s
-    have hk : k.1.toUSize.toNat = k.1 := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+    have hk : k.1.toUSize.toNat = k.1 := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
     simp only [obs, body, ArrayType.uset_eq, ArrayType.get_set, hk, id, Fin.val_inj]
     by_cases hko : k = o
     · simp only [hko, ↓reduceIte, w]

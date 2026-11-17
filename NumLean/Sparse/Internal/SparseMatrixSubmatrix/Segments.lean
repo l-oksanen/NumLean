@@ -26,17 +26,6 @@ increase and the rank is strictly monotone on the members of `innerSel`) and the
 
 namespace NumLean
 
-/-- The number of positions `k` of a list whose entry satisfies `P` is the length of the filter of the
-list by `P`. Mathlib has the form for `List.count` of a `List.Vector`
-(`Fin.card_filter_univ_eq_vector_get_eq_count`) but not this one. -/
-theorem List.card_filter_getElem {α : Type*} (l : List α) (P : α → Prop) [DecidablePred P] :
-    (Finset.univ.filter fun k : Fin l.length => P l[k.1]).card =
-      (l.filter fun a => decide (P a)).length := by
-  rw [Finset.card_filter, Fin.sum_univ_def]
-  conv_rhs => rw [← List.map_getElem_finRange l]
-  rw [List.filter_map, List.length_map, ← SparseVector.Internal.sum_ite_eq_length_filter]
-  simp
-
 namespace CompressedPattern
 
 variable {nOuter nInner : Nat}

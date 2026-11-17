@@ -796,6 +796,8 @@ dispatch (`CompressedPattern.Internal.positions` and the functions it applies: `
 
 ### A `Fin.foldl` that adds, from any start
 
+Status (Phase 2): done — `Fin.foldl_add_eq_add_sum` in `NumLean/Mathlib/Data/Fin/Foldl.lean`; `Fin.foldl_add_eq_sum` is reproved as its case `a = 0`.
+
 NumLean's `Fin.foldl_add_eq_sum` (`Mathlib/Data/Fin/Foldl.lean`) evaluates an additive `Fin.foldl` loop
 that starts at `0`; a loop that continues an accumulator (the fold of a segment of a compressed layout,
 started at the sum of the earlier segments) starts at any `a`, and neither NumLean nor Mathlib has that
@@ -810,6 +812,8 @@ At the merge it moves next to `Fin.foldl_add_eq_sum` in `Mathlib/Data/Fin/Foldl.
 its case `a = 0`.
 
 ### A `Fin.foldl` of a Bool test
+
+Status (Phase 2): done — `Fin.foldl_eq_true_iff` in `NumLean/Mathlib/Data/Fin/Foldl.lean` (root namespace `Fin`, no longer `NumLean.Fin`).
 
 A `Fin.foldl` that keeps a `Bool` accumulator with a test per index (`acc && p i`, or a step `g` that is
 `true` from `a` iff `a` is and its own test holds) is `true` iff the start is and every test holds. Neither
@@ -912,6 +916,7 @@ Lemmas and one attribute that the dispatches and the sort needed, each a few lin
   and goes at the merge. The rest belongs in `Mathlib/Data/UInt.lean` next to it, and is what every loop over a
   store that reads at `USize` offsets needs (the entries "The enumeration of a `USize` range" and "Reads and
   writes of a small tensor at a `USize` offset").
+  Status (Phase 2): done — `USize.toNat_add_lt_of_lt`, `USize.toNat_mul_of_lt`, `USize.toNat_succ_of_lt`, `USize.toNat_toUSize_of_lt`, `USize.pow31_le_size` (renamed from `pow31_le_usizeSize`), `USize.toNat_toUSize_mul_toUSize`, `USize.toNat_affine_toUSize`, `USize.toNat_mul_block`, `USize.toNat_mul_toUSize_block`, `USize.toNat_add_toUSize` in `NumLean/Mathlib/Data/UInt.lean`; the local `toNat_add_of_lt` is deleted, its uses take `USize.toNat_add_of_lt_size`; `Internal/IndexArray/USize.lean` is deleted.
 * `List.card_filter_getElem` (`Internal/SparseMatrixSubmatrix/Segments.lean`, declared inside `namespace NumLean`,
   so its full name is `NumLean.List.card_filter_getElem`): the number of positions `k : Fin l.length` with
   `P l[k]` is `(l.filter P).length`. Mathlib has only the form for `List.count` of a `List.Vector`
@@ -919,6 +924,7 @@ Lemmas and one attribute that the dispatches and the sort needed, each a few lin
   `List.filter`: nothing). The pointers of the submatrix (`getElem_pointers_submatrixFormula`) count the
   entries of a `countPointers` through it. It belongs in Mathlib's `Mathlib/Data/Fintype/Fin.lean`, next to
   `Fin.card_filter_univ_eq_vector_get_eq_count`.
+  Status (Phase 2): done — `List.card_filter_getElem` in `NumLean/Mathlib/Data/Fintype/Fin.lean` (root namespace `List`, no longer `NumLean.List`; the proof no longer uses `SparseVector.Internal.sum_ite_eq_length_filter`).
 * `Internal/SparseMatrixSubmatrix/KernelSpec.lean` (namespace `CompressedPattern.Internal`) has four small lemmas
   that the counting loops of the submatrix kernel need and that neither NumLean nor Mathlib has (Loogle on
   `Fin.foldl` with an `if`, LeanSearch on the sums; core has only `Fin.foldl_succ_last` and the like):
@@ -935,6 +941,7 @@ Lemmas and one attribute that the dispatches and the sort needed, each a few lin
   agree and the maps agree on the kept entries (next to `List.filter_congr` in Lean core), and
   `foldl_append_of_step`, the invariant of a `Fin.foldl` whose step `t` appends a list `L t`: the fold appends
   `(finRange n).flatMap L` (next to `Fin.foldl_succ_last`).
+  Status (Phase 2): done — `Buffer.get_uset_eq_ite` (every `Buffer K`) in `NumLean/Storage/BufferOpsLemmas.lean`; `UInt64.toNat_foldl_ite_add_one` in `NumLean/Mathlib/Data/UInt.lean`; `Fin.foldl_ite_eq` and `Fin.foldl_append_of_step` in `NumLean/Mathlib/Data/Fin/Foldl.lean`; `Fin.sum_filter_castSucc_lt` in `NumLean/Mathlib/Data/Fintype/BigOperators.lean`; `List.map_filter_congr` in `NumLean/Mathlib/Data/List/Filter.lean`.
 
 ### A segmented block product with a gathered operand (the BSR product)
 

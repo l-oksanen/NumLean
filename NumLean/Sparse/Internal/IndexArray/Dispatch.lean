@@ -210,17 +210,17 @@ theorem get_wrap_eq_toNat_uget (t : Store ι) {m : Nat} (h : size t = m) (hm : m
   subst h
   rw [toNat_uget]
   congr 2
-  exact Fin.ext (toNat_toUSize_of_lt _ (Nat.lt_trans i.2 hm)).symm
+  exact Fin.ext (USize.toNat_toUSize_of_lt _ (Nat.lt_trans i.2 hm)).symm
 
 /-- Entry `i` of a wrapped store is the value of the entry read at the position `i.toUSize`, if the
 position fits a `USize` (the size need not: an output of `USize.size` entries in the logic). -/
 theorem get_wrap_eq_toNat_uget_of_lt (t : Store ι) {m : Nat} (h : size t = m) (i : Fin m)
     (hi : i.1 < USize.size) :
-    (wrap t h).get i = toNat (uget t i.1.toUSize (by rw [toNat_toUSize_of_lt _ hi]; omega)) := by
+    (wrap t h).get i = toNat (uget t i.1.toUSize (by rw [USize.toNat_toUSize_of_lt _ hi]; omega)) := by
   subst h
   rw [toNat_uget]
   congr 2
-  exact Fin.ext (toNat_toUSize_of_lt _ hi).symm
+  exact Fin.ext (USize.toNat_toUSize_of_lt _ hi).symm
 
 /-- An old position of `push s y` (below `USize.size`) holds the old entry. -/
 theorem get_wrap_push_lt (s : Store ι) (y : ι) (j : Nat) (hj : j < size (push s y)) (h : j < size s)
@@ -232,7 +232,7 @@ theorem get_wrap_push_lt (s : Store ι) (y : ι) (j : Nat) (hj : j < size (push 
 theorem get_wrap_push_size (s : Store ι) (y : ι) (j : Nat) (hj : j < size (push s y)) (h : j = size s)
     (hU : j < USize.size) : (wrap (push s y) rfl).get ⟨j, hj⟩ = toNat y := by
   rw [get_wrap_eq_toNat_uget_of_lt _ rfl ⟨j, hj⟩ hU]
-  exact toNat_uget_push_size _ _ _ _ (by rw [toNat_toUSize_of_lt j hU]; exact h)
+  exact toNat_uget_push_size _ _ _ _ (by rw [USize.toNat_toUSize_of_lt j hU]; exact h)
 
 /-- Through the link `hx`, entry `i` of `x` is the value of the entry that the kernel reads at the position
 `i.toUSize`, if `n` fits a `USize`. -/

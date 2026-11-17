@@ -27,7 +27,7 @@ exact for every `R` with `Zero`, `Add` and `Mul` and no laws. The proof uses the
   with `v` the stored value and `j` the stored index, read through `toNat_uget_eq_entry hlx`
   (`get_rowAxpyLoop`).
 
-The `USize` block offsets are exact by `toNat_mul_block` and the size test of the kernel
+The `USize` block offsets are exact by `USize.toNat_mul_block` and the size test of the kernel
 (`fit_of_rowMatrixKernel_eq_some`).
 
 On the same stores, the entry `(n, l)` of a result of `scatterMatrixKernel`, at the flat position
@@ -96,9 +96,9 @@ theorem get_rowAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store κ)
             (by rw [hbs]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 (by omega))
       else ArrayType.get out i (by omega) := by
   have hstart : (L.pattern.start o).toUSize.toNat = L.pattern.start o :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz o) hnnz)
   have hstop' : (L.pattern.stop o).toUSize.toNat = L.pattern.stop o :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz o) hnnz)
   have hn : (L.pattern.stop o).toUSize.toNat - (L.pattern.start o).toUSize.toNat =
       L.pattern.segmentLength o := by
     rw [hstart, hstop']; rfl
@@ -109,7 +109,7 @@ theorem get_rowAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store κ)
       hdst hm k s.1 s.2
   let step : (k : USize) → k < (L.pattern.stop o).toUSize → σ → σ := fun k hk s =>
     have hks := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hstop
-    have hj := toNat_mul_block (toUSize (uget sx k hks)) nL nInner (hb k hks) hnj
+    have hj := USize.toNat_mul_block (toUSize (uget sx k hks)) nL nInner (hb k hks) hnj
     addScaledBlock (ArrayType.uget L.values.data k (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hv)) bs
       (toUSize (uget sx k hks) * nL) dst nL nOut (by rw [hbs]; exact hj.2) (by rw [hbs]; exact hnj)
       hdst hm s.1 s.2
@@ -131,7 +131,7 @@ theorem get_rowAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store κ)
       intro t s
       have hK : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat = L.pattern.start o + t.1 := by
         have := L.pattern.start_add_segmentLength_le o
-        rw [hstart, toNat_toUSize_of_lt _ (by omega)]
+        rw [hstart, USize.toNat_toUSize_of_lt _ (by omega)]
       have hpos : (L.segmentPosition o t).1 = L.pattern.start o + t.1 := rfl
       have hks : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat < size sx := by
         rw [hK, hx]; exact (L.segmentPosition o t).2
@@ -141,7 +141,7 @@ theorem get_rowAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store κ)
         rw [toNat_toUSize _ (by rw [he]; exact Nat.lt_trans (L.pattern.bounded _) hnI), he]
         show entry L.pattern.indices _ = entry L.pattern.indices (L.segmentPosition o t)
         exact congrArg _ (Fin.ext (hK.trans hpos.symm))
-      have hjb := (toNat_mul_block _ nL nInner (hb _ hks) hnj).1
+      have hjb := (USize.toNat_mul_block _ nL nInner (hb _ hks) hnj).1
       rw [ite_eq_left rfl]
       simp only [obs, step, gs]
       rw [get_addScaledBlock (hi := hi), dite_eq_left h, ArrayType.uget_eq]
@@ -192,9 +192,9 @@ theorem get_scatterAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store �
         fun acc n' v => if n' = n then acc + v * ArrayType.get bs (src.toNat + c) (by omega) else acc := by
   have hi : n.1 * nL.toNat + c < nM := by rw [← hnM]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right n.2 hc
   have hstart : (L.pattern.start o).toUSize.toNat = L.pattern.start o :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz o) hnnz)
   have hstop' : (L.pattern.stop o).toUSize.toNat = L.pattern.stop o :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz o) hnnz)
   have hn : (L.pattern.stop o).toUSize.toNat - (L.pattern.start o).toUSize.toNat =
       L.pattern.segmentLength o := by
     rw [hstart, hstop']; rfl
@@ -205,7 +205,7 @@ theorem get_scatterAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store �
       hnM hm hb k s.1 s.2
   let step : (k : USize) → k < (L.pattern.stop o).toUSize → σ → σ := fun k hk s =>
     have hks := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hstop
-    have hj := toNat_mul_block (toUSize (uget sx k hks)) nL nInner (hb k hks) (hnM ▸ hm)
+    have hj := USize.toNat_mul_block (toUSize (uget sx k hks)) nL nInner (hb k hks) (hnM ▸ hm)
     addScaledBlock (ArrayType.uget L.values.data k (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hv)) bs
       src (toUSize (uget sx k hks) * nL) nL nM hsrc hbs (hnM ▸ hj.2) hm s.1 s.2
   let obs : σ → R := fun s => ArrayType.get s.1 (n.1 * nL.toNat + c) (by rw [s.2]; exact hi)
@@ -219,7 +219,7 @@ theorem get_scatterAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store �
     intro t s
     have hK : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat = L.pattern.start o + t.1 := by
       have := L.pattern.start_add_segmentLength_le o
-      rw [hstart, toNat_toUSize_of_lt _ (by omega)]
+      rw [hstart, USize.toNat_toUSize_of_lt _ (by omega)]
     have hpos : (L.segmentPosition o t).1 = L.pattern.start o + t.1 := rfl
     have hks : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat < size sx := by
       rw [hK, hx]; exact (L.segmentPosition o t).2
@@ -229,7 +229,7 @@ theorem get_scatterAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store �
       rw [toNat_toUSize _ (by rw [he]; exact Nat.lt_trans (L.pattern.bounded _) hnI), he]
       show entry L.pattern.indices _ = entry L.pattern.indices (L.segmentPosition o t)
       exact congrArg _ (Fin.ext (hK.trans hpos.symm))
-    have hjb := (toNat_mul_block _ nL nInner (hb _ hks) (hnM ▸ hm)).1
+    have hjb := (USize.toNat_mul_block _ nL nInner (hb _ hks) (hnM ▸ hm)).1
     rw [hj] at hjb
     simp only [obs, step, g]
     rw [get_addScaledBlock (hi := hi)]
@@ -278,9 +278,9 @@ theorem getElem_rowMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nInner
       L.foldSegment o 0 fun acc j v =>
         acc + v * B[(⟨j.1 * nL + l.1, Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 l.2⟩ : Fin (nInner * nL))] := by
   have hfit := fit_of_rowMatrixKernel_eq_some sp hp sx hx hb L.values B hy
-  have hno : nOuter.toUSize.toNat = nOuter := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := toNat_toUSize_of_lt _ hfit.2.1
-  have hnL : nL.toUSize.toNat = nL := toNat_toUSize_of_lt _ hfit.2.2.2.1
+  have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
+  have hnL : nL.toUSize.toNat = nL := USize.toNat_toUSize_of_lt _ hfit.2.2.2.1
   unfold rowMatrixKernel at hy
   rw [dite_eq_left_of_eq_true (eq_true hfit)] at hy
   obtain rfl := Option.some.inj hy
@@ -303,7 +303,7 @@ theorem getElem_rowMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nInner
       stop.toNat ≤ L.pattern.nnz.toUSize.toNat → σ → σ := fun o ho cur stop hstop s =>
     rowAxpyLoop sx L.values.data B.data nL.toUSize (o * nL.toUSize) stop nInner (nOuter * nL)
       (Nat.le_trans hstop hnxs) (Nat.le_trans hstop hnv) hbs hnj hb'
-      (hnO ▸ (toNat_mul_block o nL.toUSize nOuter.toUSize.toNat (USize.lt_iff_toNat_lt.mp ho)
+      (hnO ▸ (USize.toNat_mul_block o nL.toUSize nOuter.toUSize.toNat (USize.lt_iff_toNat_lt.mp ho)
         (hnO ▸ hm)).2) hm cur s.1 s.2
   have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _
   let s0 : σ := ⟨ArrayType.replicate (nOuter * nL) 0, ArrayType.size_replicate _ _⟩
@@ -320,9 +320,9 @@ theorem getElem_rowMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nInner
         if id k = o then g k (obs s) else obs s := by
     intro k s
     have hkb : (k.1.toUSize * nL.toUSize).toNat = k.1 * nL := by
-      rw [(toNat_mul_block k.1.toUSize nL.toUSize nOuter.toUSize.toNat
-        (by rw [toNat_toUSize_of_lt _ (by have := hfit.1; omega), hno]; exact k.2) (hnO ▸ hm)).1,
-        toNat_toUSize_of_lt _ (by have := hfit.1; omega), hnL]
+      rw [(USize.toNat_mul_block k.1.toUSize nL.toUSize nOuter.toUSize.toNat
+        (by rw [USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega), hno]; exact k.2) (hnO ▸ hm)).1,
+        USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega), hnL]
     simp only [obs, body]
     rw [get_rowAxpyLoop L sx hx hlx hfit.2.1 hfit.2.2.1 (hi := hc)]
     by_cases hko : k = o
@@ -372,9 +372,9 @@ theorem getElem_scatterMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nI
       L.foldInner n 0 fun acc o v =>
         acc + v * B[(⟨o.1 * nL + l.1, Nat.mul_add_lt_mul_of_lt_of_lt_right o.2 l.2⟩ : Fin (nOuter * nL))] := by
   have hfit := fit_of_scatterMatrixKernel_eq_some sp hp sx hx hb L.values B hy
-  have hno : nOuter.toUSize.toNat = nOuter := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := toNat_toUSize_of_lt _ hfit.2.1
-  have hnL : nL.toUSize.toNat = nL := toNat_toUSize_of_lt _ hfit.2.2.2.1
+  have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
+  have hnL : nL.toUSize.toNat = nL := USize.toNat_toUSize_of_lt _ hfit.2.2.2.1
   unfold scatterMatrixKernel at hy
   rw [dite_eq_left_of_eq_true (eq_true hfit)] at hy
   obtain rfl := Option.some.inj hy
@@ -399,7 +399,7 @@ theorem getElem_scatterMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nI
       stop.toNat ≤ L.pattern.nnz.toUSize.toNat → σ → σ := fun o ho cur stop hstop s =>
     scatterAxpyLoop sx L.values.data B.data nL.toUSize (o * nL.toUSize) stop nInner (nInner * nL)
       (Nat.le_trans hstop hnxs) (Nat.le_trans hstop hnv)
-      (by rw [hbs]; exact (toNat_mul_block o nL.toUSize nOuter.toUSize.toNat
+      (by rw [hbs]; exact (USize.toNat_mul_block o nL.toUSize nOuter.toUSize.toNat
         (USize.lt_iff_toNat_lt.mp ho) hnoL).2)
       (by rw [hbs]; exact hnoL) hnM hm hb' cur s.1 s.2
   have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _
@@ -419,9 +419,9 @@ theorem getElem_scatterMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nI
         if (fun _ => ()) k = () then G k (obs s) else obs s := by
     intro k s
     have hkb : (k.1.toUSize * nL.toUSize).toNat = k.1 * nL := by
-      rw [(toNat_mul_block k.1.toUSize nL.toUSize nOuter.toUSize.toNat
-        (by rw [toNat_toUSize_of_lt _ (by have := hfit.1; omega), hno]; exact k.2) hnoL).1,
-        toNat_toUSize_of_lt _ (by have := hfit.1; omega), hnL]
+      rw [(USize.toNat_mul_block k.1.toUSize nL.toUSize nOuter.toUSize.toNat
+        (by rw [USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega), hno]; exact k.2) hnoL).1,
+        USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega), hnL]
     have hcL : l.1 < nL.toUSize.toNat := by rw [hnL]; exact l.2
     have hi' : n.1 * nL.toUSize.toNat + l.1 < ArrayType.size (body k.1.toUSize (toUSize_lt_of_lt hno k.2)
         (L.pattern.start k).toUSize (L.pattern.stop k).toUSize (toNat_toUSize_stop_le L.pattern hnx k) s).1 := by

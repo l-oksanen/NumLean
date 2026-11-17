@@ -161,13 +161,13 @@ theorem toNat_get_countLoop (sk : Store ι) (n : USize) (hn : n.toNat ≤ size s
       toNat (uget sk j hj) = key j.toNat := by
     intro j hj hjn
     have hjj : j.toNat.toUSize = j :=
-      USize.toNat_inj.mp (IndexArray.Internal.toNat_toUSize_of_lt _ j.toNat_lt_size)
+      USize.toNat_inj.mp (USize.toNat_toUSize_of_lt _ j.toNat_lt_size)
     simp only [key, hjn, ↓reduceDIte]
     rw [uget_congr sk hjj (toNat_toUSize_lt_size_of_lt hn hjn) hj]
   have hlt : ∀ j, j < n.toNat → key j < m := by
     intro j hj
     simp only [key, hj, ↓reduceDIte]
-    exact hkeys _ _ (by rw [IndexArray.Internal.toNat_toUSize_of_lt _ (Nat.lt_trans hj n.toNat_lt_size)]; exact hj)
+    exact hkeys _ _ (by rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans hj n.toNat_lt_size)]; exact hj)
   have hn64 : n.toNat < 2 ^ 64 := by
     have := n.toNat_lt_size
     rcases USize.size_eq with e | e <;> omega
@@ -246,7 +246,7 @@ decreasing_by
 
 /-- A `USize` is the `USize` of its value. -/
 private theorem toUSize_toNat (u : USize) : u.toNat.toUSize = u :=
-  USize.toNat_inj.mp (toNat_toUSize_of_lt _ u.toNat_lt_size)
+  USize.toNat_inj.mp (USize.toNat_toUSize_of_lt _ u.toNat_lt_size)
 
 /-- The new position `size out + t` of the prefix loop from `s` holds the running total plus the
 counters `s ≤ s' ≤ s + t`: `C s'` is the value of the counter `s'` (`hC`), and the totals stay at most
@@ -273,7 +273,7 @@ theorem toNat_uget_prefixLoop_of_le (C : Nat → Nat)
       have : C s.toNat < USize.size := by omega
       exact Nat.mod_eq_of_lt this
     have htotal : (total + (counts.uget s hsc).toUSize).toNat = total.toNat + C s.toNat := by
-      rw [toNat_add_of_lt _ _ (by rw [hc]; omega), hc]
+      rw [USize.toNat_add_of_lt_size (by rw [hc]; omega), hc]
     rw [prefixLoop_of_lt counts m hm total s out hsm] at hr
     by_cases hjo : j.toNat = size out
     · rw [uget_prefixLoop_of_lt _ _ _ _ _ _ r hr j hj (by rw [size_push]; omega), uget_push]
@@ -341,10 +341,10 @@ theorem countPointersKernel_eq (μ : Type) [IndexInteger μ] {n : Nat} (keys : I
       rw [IndexArray.Storage.get_ofFn,
         get_wrap_eq_toNat_uget_of_lt _ hsize i (by have := i.2; have := hfit.1; omega)]
       have hn := hfit.2
-      have hnu : n.toUSize.toNat = n := toNat_toUSize_of_lt _ hn
-      have hsu : nSeg.toUSize.toNat = nSeg := toNat_toUSize_of_lt _ hfit.1
+      have hnu : n.toUSize.toNat = n := USize.toNat_toUSize_of_lt _ hn
+      have hsu : nSeg.toUSize.toNat = nSeg := USize.toNat_toUSize_of_lt _ hfit.1
       have hiu : i.1.toUSize.toNat = i.1 :=
-        toNat_toUSize_of_lt _ (by have := i.2; have := hfit.1; omega)
+        USize.toNat_toUSize_of_lt _ (by have := i.2; have := hfit.1; omega)
       have hn' : n.toUSize.toNat ≤ size sk := by rw [hnu, hk]
       set cl := countLoop sk n.toUSize hn' nSeg nSeg.toUSize hsu (Buffer.replicate nSeg 0)
         (Buffer.size_replicate _ _) 0 with hcl
@@ -355,7 +355,7 @@ theorem countPointersKernel_eq (μ : Type) [IndexInteger μ] {n : Nat} (keys : I
         intro j hj hj'
         rw [toNat_uget_eq_entry hlk j.toUSize hj']
         congr 1
-        exact Fin.ext (toNat_toUSize_of_lt _ (Nat.lt_trans hj hn))
+        exact Fin.ext (USize.toNat_toUSize_of_lt _ (Nat.lt_trans hj hn))
       have hkeys : ∀ (j : USize) (hj : j.toNat < size sk), j.toNat < n.toUSize.toNat →
           toNat (uget sk j hj) < nSeg := by
         intro j hj _

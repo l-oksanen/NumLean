@@ -78,12 +78,12 @@ private theorem foldl_eq_of_map_eq {α β γ : Type _} (φ : α → Nat) (ψ : �
       exact ih ys h.2 _
 
 theorem toNat_usize (s : Store ι) (h : size s < USize.size) : (usize s).toNat = size s :=
-  IndexArray.Internal.toNat_toUSize_of_lt _ h
+  USize.toNat_toUSize_of_lt _ h
 
 /-- The `USize` of a position below `stop` is a position of `s`. -/
 theorem toNat_toUSize_lt_size (s : Store ι) (stop k : Nat) (hstop : stop ≤ size s)
     (hsize : stop < USize.size) (hk : k < stop) : k.toUSize.toNat < size s := by
-  rw [IndexArray.Internal.toNat_toUSize_of_lt _ (Nat.lt_trans hk hsize)]
+  rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans hk hsize)]
   omega
 
 /-- The position `j.toUSize` of a position `j < n` of a range `n ≤ size s` is a position of the store. -/
@@ -121,7 +121,7 @@ theorem foldRange_eq_foldl {β : Type _} (s : Store ι) (start stop : USize)
     simp only at hak
     have : k.toUSize = a := by
       apply USize.toNat_inj.mp
-      rw [IndexArray.Internal.toNat_toUSize_of_lt _ (Nat.lt_trans (lt_of_mem_range' hk)
+      rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans (lt_of_mem_range' hk)
         stop.toNat_lt_size), hak]
     subst this
     rfl
@@ -144,7 +144,7 @@ theorem foldRange_full_eq_foldl {β : Type _} (s : Store ι) (hs : size s < USiz
     simp only at hak
     have : k.1.toUSize = a := by
       apply USize.toNat_inj.mp
-      rw [IndexArray.Internal.toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hs), hak]
+      rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hs), hak]
     subst this
     rfl
 
@@ -196,13 +196,13 @@ theorem allRange_eq_true_iff (s : Store ι) (start stop : USize) (h : stop.toNat
   constructor
   · intro hall k hk hsk
     refine hall _ _ ?_ ?_
-    · rw [IndexArray.Internal.toNat_toUSize_of_lt _ (Nat.lt_trans hk stop.toNat_lt_size)]
+    · rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans hk stop.toNat_lt_size)]
       exact hsk
-    · rw [IndexArray.Internal.toNat_toUSize_of_lt _ (Nat.lt_trans hk stop.toNat_lt_size)]
+    · rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans hk stop.toNat_lt_size)]
       exact hk
   · intro hall j hj hsj hjs
     have hjj : j.toNat.toUSize = j :=
-      USize.toNat_inj.mp (IndexArray.Internal.toNat_toUSize_of_lt _ j.toNat_lt_size)
+      USize.toNat_inj.mp (USize.toNat_toUSize_of_lt _ j.toNat_lt_size)
     have := hall j.toNat hjs hsj
     rwa [uget_congr s hjj _ hj] at this
 
@@ -264,7 +264,7 @@ theorem allAdjacent_eq_true_iff (s : Store ι) (start stop : USize) (h : stop.to
           (uget s (j + 1).toUSize (toNat_toUSize_lt_size s stop.toNat (j + 1) h
               stop.toNat_lt_size hj)) = true := by
   have hto : ∀ k : Nat, k < stop.toNat → k.toUSize.toNat = k := fun k hk =>
-    IndexArray.Internal.toNat_toUSize_of_lt _ (Nat.lt_trans hk stop.toNat_lt_size)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_trans hk stop.toNat_lt_size)
   have hlt : ∀ k : Nat, k < stop.toNat → k.toUSize.toNat < size s := fun k hk =>
     toNat_toUSize_lt_size s stop.toNat k h stop.toNat_lt_size hk
   unfold allAdjacent

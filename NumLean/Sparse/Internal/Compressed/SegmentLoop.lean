@@ -51,14 +51,14 @@ theorem toUSize_add_lt (start stop : USize) {n : Nat} (hn : stop.toNat - start.t
     (ht : t < n) : (start.toNat + t).toUSize < stop := by
   have := stop.toNat_lt_size
   apply USize.lt_iff_toNat_lt.mpr
-  rw [toNat_toUSize_of_lt _ (by omega)]
+  rw [USize.toNat_toUSize_of_lt _ (by omega)]
   omega
 
 /-- The step at the position `j` of the range below `stop`, and nothing from `stop` on. -/
 private def guardedStep (stop : USize) (step : (k : USize) → k < stop → σ → σ) (j : Nat) (s : σ) : σ :=
   if h : j < stop.toNat then
     step j.toUSize (USize.lt_iff_toNat_lt.mpr (by
-      rw [toNat_toUSize_of_lt _ (Nat.lt_trans h stop.toNat_lt_size)]; exact h)) s
+      rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans h stop.toNat_lt_size)]; exact h)) s
   else s
 
 /-- A step does not depend on how its position is written. -/
@@ -187,14 +187,14 @@ theorem toUSize_lt_of_lt {no : USize} (hno : no.toNat = nOuter) {o : Nat} (ho : 
     o.toUSize < no := by
   have := no.toNat_lt_size
   apply USize.lt_iff_toNat_lt.mpr
-  rw [toNat_toUSize_of_lt _ (by omega)]; omega
+  rw [USize.toNat_toUSize_of_lt _ (by omega)]; omega
 
 /-- The end of a segment as a `USize` is at most `nx = nnz`. -/
 theorem toNat_toUSize_stop_le {nx : USize} (hnx : nx.toNat = p.nnz) (o : Fin nOuter) :
     (p.stop o).toUSize.toNat ≤ nx.toNat := by
   have := nx.toNat_lt_size
   have := p.stop_le_nnz o
-  rw [toNat_toUSize_of_lt _ (by omega)]; omega
+  rw [USize.toNat_toUSize_of_lt _ (by omega)]; omega
 
 /-- The body of the segment `j`, at its start and end, and nothing from `nOuter` on. -/
 private def guardedBody {no nx : USize} (hno : no.toNat = nOuter) (hnx : nx.toNat = p.nnz)
@@ -249,10 +249,10 @@ private theorem segmentLoop_eq_foldl_guarded (hlp : Quot.mk _ (wrap sp hp) = p.p
       simp only [guardedBody, Fin.val_zero, Nat.add_zero, hlt, ↓reduceDIte]
       refine body_congr body (by rw [Nat.toUSize_eq]; exact USize.ofNat_toNat.symm) ?_ ?_ _ _ _ _ s
       · apply USize.toNat_inj.mp
-        rw [hcur, toNat_toUSize_of_lt _ (by have := p.start_le_nnz ⟨o.toNat, hlt⟩; omega)]
+        rw [hcur, USize.toNat_toUSize_of_lt _ (by have := p.start_le_nnz ⟨o.toNat, hlt⟩; omega)]
         rfl
       · apply USize.toNat_inj.mp
-        rw [hstop, toNat_toUSize_of_lt _ (by omega)]
+        rw [hstop, USize.toNat_toUSize_of_lt _ (by omega)]
   · have : ¬ o.toNat < no.toNat := fun h => ho (USize.lt_iff_toNat_lt.mpr h)
     simp only [ho, ↓reduceDIte, show nOuter - o.toNat = 0 by omega, Fin.foldl_zero]
 termination_by nOuter - o.toNat

@@ -43,7 +43,7 @@ theorem blockScatterLoad_eq_getElem {nnz : Nat} (x : Tensor (SmallTensor R h(m))
     (hfit : BlockProductFit nOuter nInner nnz m n) (o : USize) (ho : o.toNat < nOuter) :
     blockScatterLoad m n (nInner := nInner) x.data x.size_data hfit o ho = x[(⟨o.toNat, ho⟩ : Fin nOuter)] :=
   blockRead_eq_getElem x o ho
-    (by rw [x.size_data]; exact (toNat_mul_toUSize_block o m nOuter ho (by have := hfit.2.2.2.1; omega)).2)
+    (by rw [x.size_data]; exact (USize.toNat_mul_toUSize_block o m nOuter ho (by have := hfit.2.2.2.1; omega)).2)
     (by rw [x.size_data]; exact hfit.2.2.2.1)
 
 variable [Zero R] [Add R] [Mul R]
@@ -92,9 +92,9 @@ theorem getElem_blockScatterSegmentLoop (L : CompressedLayout (SmallTensor R h(m
         fun acc n' v => if n' = q then acc + (SmallTensor.transpose v).matVecMul xo else acc := by
   have hnnz : L.pattern.nnz < USize.size := hfit.2.1
   have hstart : (L.pattern.start k).toUSize.toNat = L.pattern.start k :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz k) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz k) hnnz)
   have hstop' : (L.pattern.stop k).toUSize.toNat = L.pattern.stop k :=
-    toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz k) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz k) hnnz)
   have hn : (L.pattern.stop k).toUSize.toNat - (L.pattern.start k).toUSize.toNat =
       L.pattern.segmentLength k := by
     rw [hstart, hstop']; rfl
@@ -117,7 +117,7 @@ theorem getElem_blockScatterSegmentLoop (L : CompressedLayout (SmallTensor R h(m
     intro t s
     have hK : ((L.pattern.start k).toUSize.toNat + t.1).toUSize.toNat = L.pattern.start k + t.1 := by
       have := L.pattern.start_add_segmentLength_le k
-      rw [hstart, toNat_toUSize_of_lt _ (by omega)]
+      rw [hstart, USize.toNat_toUSize_of_lt _ (by omega)]
     have hpos : (L.segmentPosition k t).1 = L.pattern.start k + t.1 := rfl
     have hks : ((L.pattern.start k).toUSize.toNat + t.1).toUSize.toNat < size sx := by
       rw [hK, hx]; exact (L.segmentPosition k t).2
@@ -172,8 +172,8 @@ theorem getElem_blockScatterKernel (L : CompressedLayout (SmallTensor R h(m, n))
     (⟨y.1, y.2⟩ : Tensor (SmallTensor R h(n)) (Fin nInner))[j] =
       L.foldInner j 0 fun acc o v => acc + (SmallTensor.transpose v).matVecMul x[o] := by
   have hfit := fit_of_blockScatterKernel_eq_some sp hp sx hx hb _ _ hy
-  have hno : nOuter.toUSize.toNat = nOuter := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := toNat_toUSize_of_lt _ hfit.2.1
+  have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+  have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
   unfold blockScatterKernel at hy
   rw [dite_eq_left_of_eq_true (eq_true hfit)] at hy
   obtain rfl := Option.some.inj hy
@@ -212,7 +212,7 @@ theorem getElem_blockScatterKernel (L : CompressedLayout (SmallTensor R h(m, n))
     simp only [G, ld]
     rw [blockScatterLoad_eq_getElem x hfit k.1.toUSize _]
     rw [show (⟨k.1.toUSize.toNat, _⟩ : Fin nOuter) = k from
-      Fin.ext (toNat_toUSize_of_lt _ (by have := hfit.1; omega))]
+      Fin.ext (USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega))]
   -- the zero output
   have h0j : obs s0 = 0 := by
     refine SmallTensor.ext fun a => ?_

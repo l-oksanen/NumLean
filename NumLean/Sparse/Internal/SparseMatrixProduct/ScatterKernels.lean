@@ -113,8 +113,8 @@ of `sx` is below `nInner`. `none` where a size does not fit a `USize`. -/
     (hb : ∀ (k : USize) (hk : k.toNat < size sx), toNat (uget sx k hk) < nInner)
     (vals : Tensor R (Fin nnz)) (x : Tensor R (Fin nOuter)) : Option (Tensor R (Fin nInner)) :=
   if hfit : SegmentProductFit nOuter nInner nnz then
-    have hno : nOuter.toUSize.toNat = nOuter := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-    have hnx : nnz.toUSize.toNat = nnz := toNat_toUSize_of_lt _ hfit.2.1
+    have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+    have hnx : nnz.toUSize.toNat = nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
     have hvals : ArrayType.size vals.data = nnz := by rw [vals.size_data, Nat.mul_one]
     have hxs : ArrayType.size x.data = nOuter := by rw [x.size_data, Nat.mul_one]
     have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _

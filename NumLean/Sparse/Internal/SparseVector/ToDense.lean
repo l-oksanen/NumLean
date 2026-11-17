@@ -86,11 +86,11 @@ theorem toDenseArray_eq (p : Pattern nI) (values : Tensor X (Fin p.nnz)) (s : St
       have hlt : k.1.toUSize.toNat < size s := toNat_toUSize_lt_size s p.nnz k.1 hs.ge hn k.2
       have hu : IndexInteger.toNat (IndexInteger.uget s k.1.toUSize hlt) = (toFin i).1 := by
         rw [toNat_uget_eq_entry hlx]
-        have e : k.1.toUSize.toNat = k.1 := toNat_toUSize_of_lt k.1 (Nat.lt_trans k.isLt hn)
+        have e : k.1.toUSize.toNat = k.1 := USize.toNat_toUSize_of_lt k.1 (Nat.lt_trans k.isLt hn)
         exact (congrArg (IndexArray.Internal.entry p.indices) (Fin.ext e)).trans hk.2.2
       rw [getElem_scatterKernel s hs values _ hd (fun k k' hk hk' h => uget_injective p s hs hlx k k' hk hk' h)
         i k.1.toUSize hlt hu]
-      exact congrArg (fun j : Fin p.nnz => values[j]) (Fin.ext (toNat_toUSize_of_lt k.1 (Nat.lt_trans k.isLt hn)))
+      exact congrArg (fun j : Fin p.nnz => values[j]) (Fin.ext (USize.toNat_toUSize_of_lt k.1 (Nat.lt_trans k.isLt hn)))
   · rfl
 
 /-- The dense vector of a pattern and its values: the size rule and one match on the storage of the

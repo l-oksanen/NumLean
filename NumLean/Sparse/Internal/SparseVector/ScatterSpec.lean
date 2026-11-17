@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.IndexArray.USize
+public import NumLean.Mathlib.Data.UInt
 public import NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas
 public import NumLean.Sparse.Internal.SparseVector.Kernels
 public import NumLean.Sparse.Internal.Compressed.SegmentLoop
@@ -61,7 +61,7 @@ theorem scatter_obs_eq_foldl
     (s : σ) (p : P) :
     obs p (loop 0 s) =
       Fin.foldl n (fun acc k => if idx k = p then g k acc else acc) (obs p s) := by
-  have hN : n.toUSize.toNat = n := IndexArray.Internal.toNat_toUSize_of_lt n hn
+  have hN : n.toUSize.toNat = n := USize.toNat_toUSize_of_lt n hn
   have hlt : ∀ k : USize, k < n.toUSize → k.toNat < n := fun k hk =>
     hN ▸ USize.lt_iff_toNat_lt.mp hk
   have hloop' : ∀ (k : USize) (s : σ),
@@ -80,7 +80,7 @@ theorem scatter_obs_eq_foldl
         (by rw [hN, USize.toNat_zero, Nat.sub_zero]) t.2)⟩ : Fin n) = t :=
     Fin.ext (by
       simp only [USize.toNat_zero, Nat.zero_add]
-      exact IndexArray.Internal.toNat_toUSize_of_lt _ (by omega))
+      exact USize.toNat_toUSize_of_lt _ (by omega))
   rw [hstep, ek]
 
 end Scatter
@@ -203,9 +203,9 @@ theorem get_blockLoop (f : K → K → K) (vals : Ks) (src dst w : USize) (m : N
     (hloop : ∀ (j : USize) (s : { o : Ks // ArrayType.size o = m }), loop j s =
       if hj : j < w then
         loop (j + 1) ⟨ArrayType.uset s.1 (dst + j)
-            (f (ArrayType.uget vals (src + j) (toNat_add_lt_of_lt src w j hsrc hv hj))
-              (ArrayType.uget s.1 (dst + j) (by rw [s.2]; exact toNat_add_lt_of_lt dst w j hdst hm hj)))
-            (by rw [s.2]; exact toNat_add_lt_of_lt dst w j hdst hm hj),
+            (f (ArrayType.uget vals (src + j) (USize.toNat_add_lt_of_lt src w j hsrc hv hj))
+              (ArrayType.uget s.1 (dst + j) (by rw [s.2]; exact USize.toNat_add_lt_of_lt dst w j hdst hm hj)))
+            (by rw [s.2]; exact USize.toNat_add_lt_of_lt dst w j hdst hm hj),
           by rw [ArrayType.size_uset]; exact s.2⟩
       else s)
     (out : Ks) (hout : ArrayType.size out = m) (i : Nat) (hi : i < m) :
@@ -216,9 +216,9 @@ theorem get_blockLoop (f : K → K → K) (vals : Ks) (src dst w : USize) (m : N
   let σ := { o : Ks // ArrayType.size o = m }
   let step : (j : USize) → j < w → σ → σ := fun j hj s =>
     ⟨ArrayType.uset s.1 (dst + j)
-        (f (ArrayType.uget vals (src + j) (toNat_add_lt_of_lt src w j hsrc hv hj))
-          (ArrayType.uget s.1 (dst + j) (by rw [s.2]; exact toNat_add_lt_of_lt dst w j hdst hm hj)))
-        (by rw [s.2]; exact toNat_add_lt_of_lt dst w j hdst hm hj),
+        (f (ArrayType.uget vals (src + j) (USize.toNat_add_lt_of_lt src w j hsrc hv hj))
+          (ArrayType.uget s.1 (dst + j) (by rw [s.2]; exact USize.toNat_add_lt_of_lt dst w j hdst hm hj)))
+        (by rw [s.2]; exact USize.toNat_add_lt_of_lt dst w j hdst hm hj),
       by rw [ArrayType.size_uset]; exact s.2⟩
   let obs : σ → K := fun s => ArrayType.get s.1 i (by rw [s.2]; exact hi)
   have hn : w.toNat - (0 : USize).toNat = w.toNat := by simp
@@ -231,11 +231,11 @@ theorem get_blockLoop (f : K → K → K) (vals : Ks) (src dst w : USize) (m : N
     have hJ : ((0 : USize).toNat + t.1).toUSize.toNat = t.1 := by
       have := w.toNat_lt_size
       simp only [USize.toNat_zero, Nat.zero_add]
-      exact toNat_toUSize_of_lt _ (by have := t.2; omega)
+      exact USize.toNat_toUSize_of_lt _ (by have := t.2; omega)
     have e1 : (src + ((0 : USize).toNat + t.1).toUSize).toNat = src.toNat + t.1 := by
-      rw [toNat_add_of_lt _ _ (by rw [hJ]; have := t.2; omega), hJ]
+      rw [USize.toNat_add_of_lt_size (by rw [hJ]; have := t.2; omega), hJ]
     have e2 : (dst + ((0 : USize).toNat + t.1).toUSize).toNat = dst.toNat + t.1 := by
-      rw [toNat_add_of_lt _ _ (by rw [hJ]; have := t.2; omega), hJ]
+      rw [USize.toNat_add_of_lt_size (by rw [hJ]; have := t.2; omega), hJ]
     simp only [obs, step, ArrayType.uset_eq, ArrayType.uget_eq]
     rw [ArrayType.get_set]
     by_cases hc : dst.toNat + t.1 = i
@@ -299,20 +299,20 @@ variable {Ks : Type u} {K : Type v} [ArrayType Ks K] {ι : Type} [IndexInteger �
 /-- The source offset `k * nX` of the entry `k` is exact. -/
 private theorem toNat_src (nX nnz : Nat) (hnX : nX < USize.size) (hN : nnz * nX < USize.size)
     (k : USize) (hk : k.toNat < nnz) : (k * nX.toUSize).toNat = k.toNat * nX := by
-  have hw : nX.toUSize.toNat = nX := toNat_toUSize_of_lt nX hnX
+  have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hnX
   have : k.toNat * nX < USize.size := by
     have := Nat.mul_le_mul_right nX (Nat.le_of_lt hk); omega
-  rw [toNat_mul_of_lt _ _ (by rw [hw]; exact this), hw]
+  rw [USize.toNat_mul_of_lt _ _ (by rw [hw]; exact this), hw]
 
 /-- The destination offset `indices[k] * nX` of the entry `k` is exact. -/
 private theorem toNat_dst (nX nI : Nat) (hnX : nX < USize.size) (hnI : nI < USize.size)
     (hI : nI * nX < USize.size) (x : ι) (hx : toNat x < nI) :
     (toUSize x * nX.toUSize).toNat = toNat x * nX := by
-  have hw : nX.toUSize.toNat = nX := toNat_toUSize_of_lt nX hnX
+  have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hnX
   have e1 : (toUSize x).toNat = toNat x := toNat_toUSize _ (by omega)
   have : toNat x * nX < USize.size := by
     have := Nat.mul_le_mul_right nX (Nat.le_of_lt hx); omega
-  rw [toNat_mul_of_lt _ _ (by rw [e1, hw]; exact this), e1, hw]
+  rw [USize.toNat_mul_of_lt _ _ (by rw [e1, hw]; exact this), e1, hw]
 
 /-- The component `p * nX + c` lies in the block of the position `q` exactly when `q = p`. -/
 theorem mem_block_iff (nX p q c : Nat) (hc : c < nX) :
@@ -353,7 +353,7 @@ theorem get_scatterLoop (s : Store ι) (vals : Ks) (nX nI nnz : Nat) (hs : size 
             g k ⟨c, hc⟩ acc
           else acc)
         (ArrayType.get out (p * nX + c) ((Nat.mul_add_lt_mul_of_lt_of_lt_right hp hc).trans_eq hout.symm)) := by
-  have hw : nX.toUSize.toNat = nX := toNat_toUSize_of_lt nX hnX
+  have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hnX
   -- the loop on the state `{o // size o = nI * nX}`, one block operation per entry
   let step : (k : USize) → k.toNat < nnz → { o : Ks // ArrayType.size o = nI * nX } →
       { o : Ks // ArrayType.size o = nI * nX } := fun k hk st =>
@@ -376,11 +376,11 @@ theorem get_scatterLoop (s : Store ι) (vals : Ks) (nX nI nnz : Nat) (hs : size 
       rw [scatterLoop.eq_1]
       by_cases hk : k.toNat < nnz
       · have hk' : k < nnz.toUSize := by
-          rw [USize.lt_iff_toNat_lt, toNat_toUSize_of_lt nnz hn]; exact hk
+          rw [USize.lt_iff_toNat_lt, USize.toNat_toUSize_of_lt nnz hn]; exact hk
         simp only [hk, hk', ↓reduceDIte]
         rfl
       · have hk' : ¬ k < nnz.toUSize := by
-          rw [USize.lt_iff_toNat_lt, toNat_toUSize_of_lt nnz hn]; exact hk
+          rw [USize.lt_iff_toNat_lt, USize.toNat_toUSize_of_lt nnz hn]; exact hk
         simp only [hk, hk', ↓reduceDIte])
     (by
       intro k hk st q
@@ -439,7 +439,7 @@ private theorem getComp_scatterKernel (s : Store ι) (hs : size s = nnz)
           else acc)
         (HasFlatRepr.getComp (Ks := Ks) (0 : X) c hc) := by
   have hfit := fit_of_scatterKernel_eq_some s hs vals hb hd
-  have hw : nX.toUSize.toNat = nX := toNat_toUSize_of_lt nX hfit.1
+  have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hfit.1
   unfold scatterKernel at hd
   split at hd
   · obtain rfl := Option.some.inj hd
@@ -475,8 +475,8 @@ theorem getElem_scatterKernel (s : Store ι) (hs : size s = nnz) (vals : Tensor 
   · intro a b hab
     have hab' := hdist _ _ _ _ hab
     exact Fin.ext (by
-      rw [← toNat_toUSize_of_lt a.1 (Nat.lt_trans a.2 hn),
-        ← toNat_toUSize_of_lt b.1 (Nat.lt_trans b.2 hn), hab'])
+      rw [← USize.toNat_toUSize_of_lt a.1 (Nat.lt_trans a.2 hn),
+        ← USize.toNat_toUSize_of_lt b.1 (Nat.lt_trans b.2 hn), hab'])
   · exact (congrArg toNat (uget_congr s (USize.ofNat_toNat (x := k)) _ hk)).trans hki
 
 /-- **The read of `scatterKernel` off the positions.** The entry `i` of a result of `scatterKernel`
@@ -507,7 +507,7 @@ theorem get_scatterAddKernel [Mul K] [Add K] (a : K) (s : Store ι) (hs : size s
             a * ArrayType.get vals.data (k.1 * nX + c) (vals.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 hc)) + acc
           else acc)
         (ArrayType.get y.data (p * nX + c) (y.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right hp hc))) := by
-  have hw : nX.toUSize.toNat = nX := toNat_toUSize_of_lt nX hfit.1
+  have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hfit.1
   refine (get_scatterLoop s vals.data nX nI nnz hs vals.size_data hb _ _ _ _ _ (axpyBlock a)
     (fun k c acc => a * ArrayType.get vals.data (k.1 * nX + c.1) (vals.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 c.2)) + acc)
     ?_ _ _ p hp c hc).trans ?_

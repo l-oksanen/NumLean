@@ -85,11 +85,11 @@ theorem getElem_scatterAddKernel (s : Store ι) (hs : size s = nnz) (vals : Tens
         rw [scatterAddLoop.eq_1]
         by_cases hk : k.toNat < nnz
         · have hk' : k < nnz.toUSize := by
-            rw [USize.lt_iff_toNat_lt, toNat_toUSize_of_lt nnz hn]; exact hk
+            rw [USize.lt_iff_toNat_lt, USize.toNat_toUSize_of_lt nnz hn]; exact hk
           simp only [hk, hk', ↓reduceDIte]
           rfl
         · have hk' : ¬ k < nnz.toUSize := by
-            rw [USize.lt_iff_toNat_lt, toNat_toUSize_of_lt nnz hn]; exact hk
+            rw [USize.lt_iff_toNat_lt, USize.toNat_toUSize_of_lt nnz hn]; exact hk
           simp only [hk, hk', ↓reduceDIte])
       (by
         intro k hk st q

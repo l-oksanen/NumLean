@@ -32,7 +32,7 @@ The kernel of `Kernel.lean` on the stores of the pointers and of the indices of 
 The loops are described as folds by `rangeLoop_eq_foldl`, and the counters, written one slot per selected
 segment, by `obs_foldl_eq_foldl` (`Internal/Compressed/SegmentLoop.lean`). A store holding a list of values is
 `StoreHolds`; the pushes of the fill of one segment are `storeHolds_foldl_ite_push`, over the offsets of the
-segment (`keptInSegment_eq_map`), and the segments one after the other are `foldl_append_of_step`.
+segment (`keptInSegment_eq_map`), and the segments one after the other are `Fin.foldl_append_of_step`.
 -/
 
 @[expose] public section
@@ -46,45 +46,6 @@ open IndexInteger IndexArray.Internal SparseVector.Pattern.Internal
 variable {ι κ μ : Type} [IndexInteger ι] [IndexInteger κ] [IndexInteger μ]
 
 /-! ### Two folds -/
-
-/-- A count in a `UInt64`: the fold of `c ↦ if Q t then c + 1 else c` over `t < n` from `c` adds the number
-of `t` with `Q t`, if no sum reaches `2 ^ 64`. -/
-theorem toNat_foldl_ite_add_one {n : Nat} (Q : Fin n → Prop) [DecidablePred Q] (c : UInt64)
-    (hc : c.toNat + n < 2 ^ 64) :
-    (Fin.foldl n (fun c t => if Q t then c + 1 else c) c).toNat =
-      c.toNat + (Finset.univ.filter Q).card := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    have hsplit : (Finset.univ.filter Q).card =
-        (Finset.univ.filter fun t : Fin n => Q t.castSucc).card + if Q (Fin.last n) then 1 else 0 := by
-      rw [Finset.card_filter, Finset.card_filter, Fin.sum_univ_castSucc]
-    rw [Fin.foldl_succ_last, hsplit]
-    have := ih (fun t => Q t.castSucc) (by omega)
-    have hle : (Finset.univ.filter fun t : Fin n => Q t.castSucc).card ≤ n :=
-      (Finset.card_le_univ _).trans_eq (Fintype.card_fin n)
-    by_cases h : Q (Fin.last n)
-    · simp only [h, ↓reduceIte, UInt64.toNat_add, UInt64.toNat_one]
-      rw [this, Nat.mod_eq_of_lt (by omega)]
-      omega
-    · simp only [h, ↓reduceIte]
-      rw [this]
-      omega
-
-/-- The fold that overwrites its state at the step `q` only, with `g q`, ends with `g q`. -/
-theorem foldl_ite_eq {α : Type _} {n : Nat} (g : Fin n → α) (q : Nat) (hq : q < n) (a : α) :
-    Fin.foldl n (fun acc t => if t.1 = q then g t else acc) a = g ⟨q, hq⟩ := by
-  induction n with
-  | zero => exact absurd hq (Nat.not_lt_zero _)
-  | succ n ih =>
-    rw [Fin.foldl_succ_last]
-    by_cases h : n = q
-    · subst h
-      simp only [Fin.val_last, ↓reduceIte]
-      rfl
-    · have := ih (fun t => g t.castSucc) (by omega)
-      simp only [Fin.val_last, h, ↓reduceIte, Fin.val_castSucc] at this ⊢
-      exact this
 
 /-! ### The tables -/
 
@@ -171,13 +132,13 @@ theorem toNat_submatrixSegmentCount (p : CompressedPattern nOuter nInner)
     (fun k c => by rw [submatrixSegmentCount]) start (n := p.stop o - p.start o) (by rw [hstart, hstop']) 0]
   have hs := p.stop_le_nnz o
   have hU : USize.size ≤ 2 ^ 64 := USize.size_le
-  rw [toNat_foldl_ite_add_one _ 0 (by simp only [UInt64.toNat_zero]; omega), UInt64.toNat_zero, Nat.zero_add,
+  rw [UInt64.toNat_foldl_ite_add_one _ 0 (by simp only [UInt64.toNat_zero]; omega), UInt64.toNat_zero, Nat.zero_add,
     length_keptInSegment]
   congr 1
   refine Finset.filter_congr fun t _ => ?_
   -- the stored position `start o + t` and its inner index `j`
   have hK : (start.toNat + t.1).toUSize.toNat = p.start o + t.1 := by
-    rw [hstart, toNat_toUSize_of_lt _ (by omega)]
+    rw [hstart, USize.toNat_toUSize_of_lt _ (by omega)]
   have hKs : (start.toNat + t.1).toUSize.toNat < size sx := by rw [hK, hx]; omega
   have he : toNat (uget sx (start.toNat + t.1).toUSize hKs) =
       p.indices[p.start o + t.1]'(by omega) := by
@@ -202,17 +163,6 @@ theorem toNat_submatrixSegmentCount (p : CompressedPattern nOuter nInner)
   exact rank_lt_rank_succ_iff ⟨_, hjb⟩
 
 /-! ### The counts of the selected segments -/
-
-/-- Reading a slot of a buffer after a write: the written word at the written slot, the old word elsewhere. -/
-theorem get_uset_eq_ite (b : Buffer UInt64) (u : USize) (v : UInt64)
-    (h : u.toNat < b.size) (q : Nat) (hq : q < (b.uset u v h).size) :
-    (b.uset u v h).get q hq = if u.toNat = q then v else b.get q (by simpa using hq) := by
-  simp only [Buffer.uset_eq_set]
-  by_cases e : u.toNat = q
-  · subst e
-    simp
-  · simp only [e, ↓reduceIte]
-    exact Buffer.get_set_ne _ _ _ _ _ (Ne.symm e) _
 
 /-- The selected segment `t`, read at the position `u = t` of the table `rows` of the positions of `outerSel`
 (`hrow`): the start `sp[o]` and the clamped end `min sp[o + 1] nx` of the segment `o := rows[u]` are those of
@@ -314,11 +264,11 @@ theorem toNat_get_submatrixCounts (p : CompressedPattern nOuter nInner)
   refine (obs_foldl_eq_foldl _ (fun s : { c : Buffer UInt64 // c.size = outerSel.nnz } =>
     (s.1.get o'.1 (by rw [s.2]; exact o'.2)).toNat) (fun t => t.1)
     (fun t _ => (keptInSegment p innerSel outerSel[t]).length) o'.1 (fun t s => ?_) _).trans
-    (foldl_ite_eq _ o'.1 o'.2 _)
+    (Fin.foldl_ite_eq _ o'.1 o'.2 _)
   have hU : ((0 : USize).toNat + t.1).toUSize.toNat = t.1 := by
-    rw [USize.toNat_zero, Nat.zero_add, toNat_toUSize_of_lt _ (by have := no.toNat_lt_size; omega)]
+    rw [USize.toNat_zero, Nat.zero_add, USize.toNat_toUSize_of_lt _ (by have := no.toNat_lt_size; omega)]
   dsimp only
-  rw [get_uset_eq_ite, hU]
+  rw [Buffer.get_uset_eq_ite, hU]
   by_cases e : t.1 = o'.1
   · simp only [eq_true e, ↓reduceIte]
     exact toNat_submatrixSegmentCount_selected p outerSel innerSel hlp hlx hnnz hnInner rows hrs hrow ranks hks
@@ -344,7 +294,7 @@ theorem StoreHolds.push {ι : Type} [IndexInteger ι] {s : Store ι} {l : List N
     (x : ι) (hl : l.length + 1 < USize.size) : StoreHolds (push s x) (l ++ [toNat x]) := by
   refine ⟨by rw [size_push, h.1, List.length_append, List.length_singleton], fun i hi hu => ?_⟩
   rw [List.length_append, List.length_singleton] at hi
-  have hiu : i.toUSize.toNat = i := toNat_toUSize_of_lt _ (by omega)
+  have hiu : i.toUSize.toNat = i := USize.toNat_toUSize_of_lt _ (by omega)
   by_cases hil : i < l.length
   · rw [toNat_uget_push_lt _ _ _ hu (by rw [hiu, h.1]; exact hil), h.2 i hil, List.getElem_append_left hil]
   · have e : i = l.length := by omega
@@ -378,25 +328,6 @@ theorem storeHolds_foldl_ite_push {n : Nat} (Q : Fin n → Prop) [DecidablePred 
       exact StoreHolds.push (ι := UInt64) h2 (y (Fin.last n)) (by rw [List.length_append, List.length_map]; omega)
     · simp only [h, ↓reduceIte, List.map_map, List.append_nil] at h2 ⊢
       exact h2
-
-/-- **A fold that appends a list per step.** If every step `F t` takes a state of the list `l` to a state of
-`l ++ L t` while the length stays at most `B`, the fold of the steps takes a state of `l` to a state of
-`l ++ (finRange n).flatMap L`. -/
-theorem foldl_append_of_step {σ α : Type _} {n : Nat} (F : Fin n → σ → σ) (L : Fin n → List α)
-    (P : σ → List α → Prop) (B : Nat)
-    (hF : ∀ (t : Fin n) (s : σ) (l : List α), (l ++ L t).length ≤ B → P s l → P (F t s) (l ++ L t))
-    (s : σ) (l : List α) (h : P s l) (hB : (l ++ (List.finRange n).flatMap L).length ≤ B) :
-    P (Fin.foldl n (fun s t => F t s) s) (l ++ (List.finRange n).flatMap L) := by
-  induction n with
-  | zero => simpa using h
-  | succ n ih =>
-    rw [Fin.foldl_succ_last, List.finRange_succ_last, List.flatMap_append, List.flatMap_map,
-      List.flatMap_singleton, ← List.append_assoc]
-    rw [List.finRange_succ_last, List.flatMap_append, List.flatMap_map, List.flatMap_singleton,
-      ← List.append_assoc] at hB
-    refine hF (Fin.last n) _ _ hB ?_
-    exact ih (fun t => F t.castSucc) (fun t => L t.castSucc) (fun t s l => hF t.castSucc s l)
-      (by simp only [List.length_append] at hB ⊢; omega)
 
 /-- `storeHolds_foldl_ite_push` with the appended list named (`hKb`), so that the fold is found from the
 goal. -/
@@ -432,14 +363,6 @@ theorem keptInSegment_eq_map (p : CompressedPattern nOuter nInner) (innerSel : S
     · rintro ⟨t, ht, rfl⟩
       simp only [List.mem_filter, List.mem_finRange, true_and, decide_eq_true_eq] at ht
       exact ⟨Nat.le_add_right _ _, by simp only; omega, ht⟩
-
-/-- Two filters of one list mapped: equal where the tests agree on the list and the maps agree on the kept
-entries. -/
-theorem map_filter_congr {α β : Type _} {l : List α} {P Q : α → Bool} {f g : α → β}
-    (hPQ : ∀ t ∈ l, P t = Q t) (hfg : ∀ t ∈ l, Q t = true → f t = g t) :
-    (l.filter P).map f = (l.filter Q).map g := by
-  rw [List.filter_congr hPQ]
-  exact List.map_congr_left fun t ht => hfg t (List.mem_filter.1 ht).1 (List.mem_filter.1 ht).2
 
 /-- One step of `submatrixSegmentFill` at the position `k < stop`. -/
 def segmentFillStep (sx : Store κ) (ranks : Buffer UInt64) (ni : USize) (hni : ni.toNat < ranks.size)
@@ -513,10 +436,10 @@ theorem storeHolds_submatrixSegmentFill (p : CompressedPattern nOuter nInner)
   simp only [segmentFillStep]
   -- the stored position `start o + t` read at the step `t`
   have hK : ∀ t : Nat, t < p.stop o - p.start o → (start.toNat + t).toUSize.toNat = p.start o + t :=
-    fun t ht => by rw [hstart, toNat_toUSize_of_lt _ (by have := stop.toNat_lt_size; omega)]
+    fun t ht => by rw [hstart, USize.toNat_toUSize_of_lt _ (by have := stop.toNat_lt_size; omega)]
   refine storeHolds_foldl_ite_push_of_eq _ _ b lb _ ?_ hb ?_
   · rw [keptInSegment_eq_map, List.map_map]
-    refine map_filter_congr (fun t _ => ?_) (fun t _ _ => ?_)
+    refine List.map_filter_congr (fun t _ => ?_) (fun t _ _ => ?_)
     · refine decide_eq_decide.mpr
         ((kept_read p innerSel hlx hnInner ranks hks hranks ni hj _ _ _ _).1.trans ?_)
       simp only [hK t t.2]
@@ -562,13 +485,13 @@ theorem storeHolds_submatrixFill (p : CompressedPattern nOuter nInner)
     (Buffer.emptyWithCapacity cap)
   have e : submatrixFill sp sx rows ranks nseg ni nx no hnseg hrows hno hni hj hnx cap = _ := hloop
   rw [e]
-  refine foldl_append_of_step (P := fun (s : Buffer UInt64) (l : List (Fin p.nnz)) =>
+  refine Fin.foldl_append_of_step (P := fun (s : Buffer UInt64) (l : List (Fin p.nnz)) =>
       StoreHolds (ι := UInt64) s (l.map Fin.val))
     (L := fun t => keptInSegment p innerSel outerSel[t]) (B := p.nnz) _ ?_ _ []
     (storeHolds_emptyWithCapacity (ι := UInt64) cap) (length_submatrixSources_le p outerSel innerSel)
   intro t s l hl h
   have hU : ((0 : USize).toNat + t.1).toUSize.toNat = t.1 := by
-    rw [USize.toNat_zero, Nat.zero_add, toNat_toUSize_of_lt _ (by have := no.toNat_lt_size; omega)]
+    rw [USize.toNat_zero, Nat.zero_add, USize.toNat_toUSize_of_lt _ (by have := no.toNat_lt_size; omega)]
   rw [List.length_append] at hl
   simp only [List.map_append]
   obtain ⟨hstart, hstop'⟩ := selected_segment_bounds p outerSel hlp hnnz rows hrs hrow nseg nx hnseg' hnx'
@@ -589,24 +512,6 @@ theorem sum_length_keptInSegment_le (p : CompressedPattern nOuter nInner)
   rw [submatrixSources, List.length_flatMap] at this
   rw [Fin.sum_univ_def]
   exact this
-
-/-- A sum over the segments before `o'` is a sum over `range o'`. -/
-theorem sum_filter_castSucc_lt {m : Nat} (f : Fin m → Nat) (o' : Fin (m + 1)) :
-    ∑ o'' : Fin m with o''.castSucc < o', f o'' =
-      ∑ i ∈ Finset.range o'.1, (if h : i < m then f ⟨i, h⟩ else 0) := by
-  have ho := o'.2
-  rw [Finset.sum_filter]
-  calc ∑ o'' : Fin m, (if o''.castSucc < o' then f o'' else 0)
-      = ∑ o'' : Fin m, (fun i => if i < o'.1 then (if h : i < m then f ⟨i, h⟩ else 0) else 0) o''.1 :=
-        Finset.sum_congr rfl fun o'' _ => by simp [Fin.lt_def, o''.2]
-    _ = ∑ i ∈ Finset.range m, (if i < o'.1 then (if h : i < m then f ⟨i, h⟩ else 0) else 0) :=
-        Fin.sum_univ_eq_sum_range (fun i => if i < o'.1 then (if h : i < m then f ⟨i, h⟩ else 0) else 0) m
-    _ = _ := by
-        rw [← Finset.sum_filter]
-        congr 1
-        ext i
-        simp only [Finset.mem_filter, Finset.mem_range]
-        omega
 
 end CompressedPattern.Internal
 
@@ -640,14 +545,14 @@ theorem toNat_uget_submatrixPointers [Zero X] (L : CompressedLayout X nOuter nIn
     (o' : Fin (outerSel.nnz + 1)) (ho' : o'.1.toUSize.toNat < size (submatrixPointers μ counts m hm cap)) :
     toNat (uget (submatrixPointers μ counts m hm cap) o'.1.toUSize ho') =
       (submatrixFormula L outerSel innerSel).pattern.pointers[o'] := by
-  rw [getElem_pointers_submatrixFormula, sum_filter_castSucc_lt]
+  rw [getElem_pointers_submatrixFormula, Fin.sum_filter_castSucc_lt]
   let C : Nat → Nat := fun i =>
     if h : i < outerSel.nnz then (keptInSegment L.pattern innerSel outerSel[(⟨i, h⟩ : Fin _)]).length else 0
   have hC : ∀ (i : Nat) (hi : i < m.toNat), (counts.get i (by omega)).toNat = C i := by
     intro i hi
     simp only [C, show i < outerSel.nnz by omega, ↓reduceDIte]
     exact hcounts ⟨i, by omega⟩
-  have hiu : o'.1.toUSize.toNat = o'.1 := toNat_toUSize_of_lt _ (by have := m.toNat_lt_size; omega)
+  have hiu : o'.1.toUSize.toNat = o'.1 := USize.toNat_toUSize_of_lt _ (by have := m.toNat_lt_size; omega)
   have hsize0 : size (push (emptyWithCapacity (ι := μ) cap) (ofNatUSize 0 0)) = 1 := by
     rw [size_push, size_emptyWithCapacity]
   have htot : (0 : USize).toNat + ∑ i ∈ Finset.Ico (0 : USize).toNat m.toNat, C i ≤ L.pattern.nnz := by
@@ -763,7 +668,7 @@ theorem submatrixIndices_eq_formula [Zero X] (L : CompressedLayout X nOuter nInn
     rw [UInt64.toNat_toUSize]
     exact Nat.mod_eq_of_lt (show r.toNat < USize.size by rw [h2']; omega)
   have e : r.toUSize.toNat.toUSize = r.toUSize :=
-    USize.toNat_inj.mp (toNat_toUSize_of_lt _ r.toUSize.toNat_lt_size)
+    USize.toNat_inj.mp (USize.toNat_toUSize_of_lt _ r.toUSize.toNat_lt_size)
   have := hμ r.toUSize.toNat (by rw [hv, h2']; omega)
   rw [e] at this
   rw [this, hv, h2']

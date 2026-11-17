@@ -23,7 +23,7 @@ of `k`. The statements are on the stores and their `USize` positions, with `Nat`
   entry `k` of the result is `entry (base (outer k)) indices[k]`;
 * `positionsKernel_eq`, `positionsKernelNat_eq`: a result of the kernel with the `USize` arithmetic, and
   of the kernel with the `Nat` arithmetic, is `IndexArray.ofFn` of the formula `outer k * so + indices[k] *
-  si`. The `USize` arithmetic is exact by `toNat_affine_toUSize`, and the output entry by `ofNatUSize`
+  si`. The `USize` arithmetic is exact by `USize.toNat_affine_toUSize`, and the output entry by `ofNatUSize`
   being exact below the bound (`IndexInteger.toNat_ofNatUSize_uint32`,
   `IndexInteger.toNat_ofNatUSize_uint64_of_le`, `IndexInteger.toNat_ofNatUSize_nat`, in `IndexInteger.lean`).
 -/
@@ -282,8 +282,8 @@ theorem positionsRun_get (p : CompressedPattern nOuter nInner) (sp : Store ι)
         (positionsRun_fit sp hp sx hx base entry hr).2 k.2))) := by
   have hfit := positionsRun_fit sp hp sx hx base entry hr
   have hno' : (nOuter.toUSize).toNat = nOuter :=
-    toNat_toUSize_of_lt _ (Nat.lt_trans (Nat.lt_succ_self _) hfit.1)
-  have hnx' : (p.nnz.toUSize).toNat = p.nnz := toNat_toUSize_of_lt _ hfit.2
+    USize.toNat_toUSize_of_lt _ (Nat.lt_trans (Nat.lt_succ_self _) hfit.1)
+  have hnx' : (p.nnz.toUSize).toNat = p.nnz := USize.toNat_toUSize_of_lt _ hfit.2
   -- the pointers as a function of `Nat`, constant from `nOuter` on
   let P : Nat → Nat := fun i => p.pointers[min i nOuter]'(Nat.lt_succ_of_le (Nat.min_le_right _ _))
   have hPi : ∀ i (hi : i ≤ nOuter), P i = p.pointers[i] := fun i hi => by
@@ -294,8 +294,8 @@ theorem positionsRun_get (p : CompressedPattern nOuter nInner) (sp : Store ι)
   · rename_i h
     obtain rfl := Option.some.inj hr
     rw [get_wrap_eq_toNat_uget _ h hfit.2 k]
-    have hk := toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hfit.2)
-    have ho := toNat_toUSize_of_lt _ (Nat.lt_trans (p.outer k).2
+    have hk := USize.toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hfit.2)
+    have ho := USize.toNat_toUSize_of_lt _ (Nat.lt_trans (p.outer k).2
       (Nat.lt_trans (Nat.lt_succ_self _) hfit.1))
     have h1 := p.start_outer_le k
     have h2 := p.lt_stop_outer k
@@ -322,7 +322,7 @@ theorem positionsRun_get (p : CompressedPattern nOuter nInner) (sp : Store ι)
 /-- On the stores of the pointers and the indices of `p`, a result of `positionsKernel` is the formula
 `outer k * so + indices[k] * si`, if every value is below `bound ≤ USize.size` and `ofNatUSize` is exact
 at `μ` below `bound` (`hμ`: `toNat_ofNatUSize_uint32 hb`, `toNat_ofNatUSize_uint64_of_le hb`, and
-`fun v _ => toNat_ofNatUSize_nat v _` at `Nat`). The `USize` arithmetic is exact by `toNat_affine_toUSize`. -/
+`fun v _ => toNat_ofNatUSize_nat v _` at `Nat`). The `USize` arithmetic is exact by `USize.toNat_affine_toUSize`. -/
 theorem positionsKernel_eq (μ : Type) [IndexInteger μ] (p : CompressedPattern nOuter nInner)
     (sp : Store ι) (hp : size sp = nOuter + 1) (sx : Store κ) (hx : size sx = p.nnz)
     (hlp : Quot.mk _ (wrap sp hp) = p.pointers) (hlx : Quot.mk _ (wrap sx hx) = p.indices)
@@ -346,9 +346,9 @@ theorem positionsKernel_eq (μ : Type) [IndexInteger μ] (p : CompressedPattern 
       ((p.outer k).1 * so + p.indices[k] * si).toUSize := by
     rw [toUSize_eq, hi]
     apply USize.toNat_inj.mp
-    rw [toNat_affine_toUSize _ _ _ _ (by omega), toNat_toUSize_of_lt _ (by omega)]
+    rw [USize.toNat_affine_toUSize _ _ _ _ (by omega), USize.toNat_toUSize_of_lt _ (by omega)]
   simp only [he]
-  rw [toNat_toUSize_of_lt _ (by omega)]
+  rw [USize.toNat_toUSize_of_lt _ (by omega)]
   exact hμ _ hk
 
 /-- On the stores of the pointers and the indices of `p`, a result of `positionsKernelNat` is the formula
@@ -369,7 +369,7 @@ theorem positionsKernelNat_eq (p : CompressedPattern nOuter nInner) (sp : Store 
       (toNat_toUSize_lt_size sx p.nnz k.1 (Nat.le_of_eq hx.symm) hfit.2 k.2)) = p.indices[k] :=
     (entry_eq_toNat_uget hlx hfit.2 k).symm
   have ho : (p.outer k).1.toUSize.toNat = (p.outer k).1 :=
-    toNat_toUSize_of_lt _ (by have := (p.outer k).2; have := hfit.1; omega)
+    USize.toNat_toUSize_of_lt _ (by have := (p.outer k).2; have := hfit.1; omega)
   show (p.outer k).1.toUSize.toNat * so + toNat (uget sx k.1.toUSize _) * si = _
   rw [ho, hi]
 

@@ -70,7 +70,7 @@ theorem toUSize_uget_selectionTable_lt {n : Nat} (p : SparseVector.Pattern n) (h
   have e := toNat_get_selectionTable p hn o'.toNat h
   have hb : p.indices[o'.toNat]'(hsz ▸ h) < n := p.bounded _
   apply USize.lt_iff_toNat_lt.mpr
-  rw [UInt64.toNat_toUSize, Buffer.uget_eq_get, e, toNat_toUSize_of_lt _ hn]
+  rw [UInt64.toNat_toUSize, Buffer.uget_eq_get, e, USize.toNat_toUSize_of_lt _ hn]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hb
 
 /-- Through the link `hlx`, the entries of a store of an array bounded by `b < USize.size`, read as
@@ -80,7 +80,7 @@ theorem toUSize_uget_lt_of_bounded {κ : Type} [IndexInteger κ] {m : Nat} {x : 
     (k : USize) (hk : k.toNat < size sx) : toUSize (uget sx k hk) < b.toUSize := by
   have h := toNat_uget_lt_of_entry_lt hlx hb k hk
   apply USize.lt_iff_toNat_lt.mpr
-  rw [toNat_toUSize _ (by omega), toNat_toUSize_of_lt _ hbU]
+  rw [toNat_toUSize _ (by omega), USize.toNat_toUSize_of_lt _ hbU]
   exact h
 
 /-! ### The arrays of the kernel are those of the formula -/
@@ -126,7 +126,7 @@ theorem submatrixPointers_eq_formula [Zero X] {ι κ μ : Type} [IndexInteger ι
     (toNat_get_selectionTable_of_fit outerSel hnO rowsW hrowsW) (rankTable innerSel colsW hcolsW hc).1
     (rankTable innerSel colsW hcolsW hc).2 (toNat_get_rankTable innerSel colsW hcolsW hc) nOuter.toUSize
     nInner.toUSize L.pattern.nnz.toUSize outerSel.nnz.toUSize
-    (toNat_toUSize_of_lt _ hnO) (toNat_toUSize_of_lt _ hfit.2.2) hnseg hrows hno hni hj hnx hm counts hcounts
+    (USize.toNat_toUSize_of_lt _ hnO) (USize.toNat_toUSize_of_lt _ hfit.2.2) hnseg hrows hno hni hj hnx hm counts hcounts
   refine IndexArray.ext fun i => ?_
   show (wrap _ hps).get i = _
   rw [get_wrap_eq_toNat_uget _ hps hsel i]
@@ -161,7 +161,7 @@ theorem toNat_uget_sources_lt (L : CompressedLayout X nOuter nInner) (outerSel :
       (b.uget t.toUSize hu).toNat = ((submatrixSources L.pattern outerSel innerSel)[t]).1 ∧
         (b.uget t.toUSize hu).toNat < L.pattern.nnz)
     (k : USize) (hk : k.toNat < size (ι := UInt64) b) : toNat (uget (ι := UInt64) b k hk) < L.pattern.nnz := by
-  have e : k.toNat.toUSize = k := USize.toNat_inj.mp (toNat_toUSize_of_lt _ k.toNat_lt_size)
+  have e : k.toNat.toUSize = k := USize.toNat_inj.mp (USize.toNat_toUSize_of_lt _ k.toNat_lt_size)
   have h2 := (he k.toNat (by rw [← hb]; exact hk) (by rw [e]; exact hk)).2
   simp only [e] at h2
   exact h2
@@ -179,7 +179,7 @@ theorem toUSize_uget_sources_lt (L : CompressedLayout X nOuter nInner) (outerSel
     (b.uget t ht).toUSize < L.pattern.nnz.toUSize := by
   have h := toNat_uget_sources_lt L outerSel innerSel b hb he t ht
   apply USize.lt_iff_toNat_lt.mpr
-  rw [UInt64.toNat_toUSize, toNat_toUSize_of_lt _ hnnz]
+  rw [UInt64.toNat_toUSize, USize.toNat_toUSize_of_lt _ hnnz]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
 
 /-! ### The kernel -/
@@ -211,12 +211,12 @@ values up to `nnz` (`hμ`) and up to `innerSel.nnz` (`hμ'`). `none` where the s
     let ni := nInner.toUSize
     let nx := L.pattern.nnz.toUSize
     let no := outerSel.nnz.toUSize
-    have hm : no.toNat = outerSel.nnz := toNat_toUSize_of_lt _ hselO
-    have hnseg : nseg.toNat < size sp := by rw [toNat_toUSize_of_lt _ hnO, hp]; omega
+    have hm : no.toNat = outerSel.nnz := USize.toNat_toUSize_of_lt _ hselO
+    have hnseg : nseg.toNat < size sp := by rw [USize.toNat_toUSize_of_lt _ hnO, hp]; omega
     have hno : no.toNat ≤ rowsW.size :=
       Nat.le_of_eq (hm.trans (size_selectionTable_of_eq outerSel rowsW hrowsW).symm)
-    have hni : ni.toNat < ranks.1.size := by rw [ranks.2, toNat_toUSize_of_lt _ hnI]; omega
-    have hnx : nx.toNat ≤ size sx := by rw [toNat_toUSize_of_lt _ hfit.2.2, hx]
+    have hni : ni.toNat < ranks.1.size := by rw [ranks.2, USize.toNat_toUSize_of_lt _ hnI]; omega
+    have hnx : nx.toNat ≤ size sx := by rw [USize.toNat_toUSize_of_lt _ hfit.2.2, hx]
     let counts := submatrixCounts sp sx rowsW ranks.1 nseg ni nx no hnseg
       (toUSize_uget_selectionTable_lt outerSel hnO rowsW hrowsW) hno hni
       (toUSize_uget_lt_of_bounded hlx L.pattern.bounded hnI) hnx outerSel.nnz hm
@@ -230,8 +230,8 @@ values up to `nnz` (`hμ`) and up to `innerSel.nnz` (`hμ'`). `none` where the s
     have hf := submatrixFill_eq_formula L outerSel innerSel hlp hlx hfit.2.2 hnI rowsW
       (size_selectionTable_of_eq outerSel rowsW hrowsW)
       (toNat_get_selectionTable_of_fit outerSel hnO rowsW hrowsW) ranks.1
-      ranks.2 (toNat_get_rankTable innerSel colsW hcolsW hc) nseg ni nx no (toNat_toUSize_of_lt _ hnO)
-      (toNat_toUSize_of_lt _ hfit.2.2) hnseg (toUSize_uget_selectionTable_lt outerSel hnO rowsW hrowsW) hno hni
+      ranks.2 (toNat_get_rankTable innerSel colsW hcolsW hc) nseg ni nx no (USize.toNat_toUSize_of_lt _ hnO)
+      (USize.toNat_toUSize_of_lt _ hfit.2.2) hnseg (toUSize_uget_selectionTable_lt outerSel hnO rowsW hrowsW) hno hni
       (toUSize_uget_lt_of_bounded hlx L.pattern.bounded hnI) hnx hm (toNat (uget ptrs no hlast))
     have hsrc := toUSize_uget_sources_lt L outerSel innerSel sources hf.1 hf.2 hfit.2.2
     let indices := submatrixIndices μ sx ranks.1 ni hni (toUSize_uget_lt_of_bounded hlx L.pattern.bounded hnI)
@@ -287,13 +287,13 @@ theorem submatrixKernel_eq [Zero X] {ι κ : Type} [IndexInteger ι] [IndexInteg
         (toNat_get_selectionTable_of_fit outerSel hnO rowsW hrowsW) (rankTable innerSel colsW hcolsW hc).1
         (rankTable innerSel colsW hcolsW hc).2
         (toNat_get_rankTable innerSel colsW hcolsW hc)
-        nOuter.toUSize nInner.toUSize L.pattern.nnz.toUSize outerSel.nnz.toUSize (toNat_toUSize_of_lt _ hnO)
-        (toNat_toUSize_of_lt _ hfit.2.2)
+        nOuter.toUSize nInner.toUSize L.pattern.nnz.toUSize outerSel.nnz.toUSize (USize.toNat_toUSize_of_lt _ hnO)
+        (USize.toNat_toUSize_of_lt _ hfit.2.2)
       have hI := submatrixIndices_eq_formula (μ := μ) L outerSel innerSel hlx hfit.2.2 hnI
         (rankTable innerSel colsW hcolsW hc).1 (rankTable innerSel colsW hcolsW hc).2
         (toNat_get_rankTable innerSel colsW hcolsW hc)
       have hm : outerSel.nnz.toUSize.toNat = outerSel.nnz :=
-        toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt outerSel.nnz_le hnO)
+        USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt outerSel.nnz_le hnO)
       refine eq_of_entries
         (hI _ _ _ _ _ _ (hF _ _ _ _ _ _ hm _).1 (fun t ht hu => ((hF _ _ _ _ _ _ hm _).2 t ht hu).1) _ hμ').1
         (fun i => ?_) (fun j => ?_) (fun j => ?_)

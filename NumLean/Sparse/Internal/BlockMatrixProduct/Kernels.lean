@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Mathlib.Data.UInt
 public import NumLean.Algebra
 public import NumLean.Algorithms
 public import NumLean.Index
@@ -17,7 +18,6 @@ public import NumLean.Tensor
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.Internal.Compressed.Fold
 public import NumLean.Sparse.Internal.IndexArray.Raw
-public import NumLean.Sparse.Internal.IndexArray.USize
 
 /-!
 # The row kernel of the block product: gather, block product and segmented sum in one pass
@@ -174,8 +174,8 @@ below `nInner` (`hb`). The step gets the size test as a proof. `none` where a si
       { y : Ks // ArrayType.size y = nOuter * m }) :
     Option { y : Ks // ArrayType.size y = nOuter * m } :=
   if hfit : BlockProductFit nOuter nInner nnz m n then
-    have hno : nOuter.toUSize.toNat = nOuter := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-    have hnx : nnz.toUSize.toNat = nnz := toNat_toUSize_of_lt _ hfit.2.1
+    have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+    have hnx : nnz.toUSize.toNat = nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
     have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _
     some (blockProductLoop sp sx hx
       (fun k hk => by rw [toNat_toUSize _ (by have := hb k hk; have := hfit.2.2.1; omega)]; exact hb k hk)
@@ -217,7 +217,7 @@ kernel that holds the offset as a `USize` (`NUMLEAN_GAPS.md`). -/
     (h : base.toNat + m ≤ ArrayType.size ks) (hs : ArrayType.size ks < USize.size) : Ks :=
   ((@SmallTensor.unrolledSum (BlockWrites Ks (ArrayType.size ks)) ⟨BlockWrites.andThen⟩ ⟨⟨fun ks => ks⟩⟩ m
     fun a => ⟨fun ks' => ⟨ArrayType.uset ks'.1 (base + a.val.toUSize) r[a]
-      (by rw [ks'.2, toNat_add_toUSize base a.val (by have := a.2; omega)]; have := a.2; omega),
+      (by rw [ks'.2, USize.toNat_add_toUSize base a.val (by have := a.2; omega)]; have := a.2; omega),
       (ArrayType.size_uset _ _ _ _).trans ks'.2⟩⟩).run ⟨ks, rfl⟩).1
 
 /-- `blockWrites` keeps the size of the store. -/
@@ -226,7 +226,7 @@ theorem size_blockWrites {m : Nat} (ks : Ks) (base : USize) (r : SmallTensor R h
     ArrayType.size (blockWrites ks base r h hs) = ArrayType.size ks :=
   ((@SmallTensor.unrolledSum (BlockWrites Ks (ArrayType.size ks)) ⟨BlockWrites.andThen⟩ ⟨⟨fun ks => ks⟩⟩ m
     fun a => ⟨fun ks' => ⟨ArrayType.uset ks'.1 (base + a.val.toUSize) r[a]
-      (by rw [ks'.2, toNat_add_toUSize base a.val (by have := a.2; omega)]; have := a.2; omega),
+      (by rw [ks'.2, USize.toNat_add_toUSize base a.val (by have := a.2; omega)]; have := a.2; omega),
       (ArrayType.size_uset _ _ _ _).trans ks'.2⟩⟩).run ⟨ks, rfl⟩).2
 
 /-- The small tensor stored row-major at `base, …` of `ks`, read with `USize` offsets: the body of
@@ -237,7 +237,7 @@ theorem size_blockWrites {m : Nat} (ks : Ks) (base : USize) (r : SmallTensor R h
   SmallTensor.ofFn fun i => ArrayType.uget ks (base + (SmallTensor.flatIndex i).val.toUSize)
     (by
       have := (SmallTensor.flatIndex i).2
-      rw [toNat_add_toUSize base _ (by omega)]; omega)
+      rw [USize.toNat_add_toUSize base _ (by omega)]; omega)
 
 variable [Zero R] [Add R] [Mul R]
 
@@ -257,14 +257,14 @@ write is in range and the `USize` offsets are exact. -/
   let mu := m.toUSize
   fun hfit k j o hk hj ho out hout =>
     let v : SmallTensor R h(m, n) := blockRead vals (k * mn)
-      (by rw [hvals]; exact (toNat_mul_toUSize_block k (m * n) nnz hk (by have := hfit.2.2.2.2.2; omega)).2)
+      (by rw [hvals]; exact (USize.toNat_mul_toUSize_block k (m * n) nnz hk (by have := hfit.2.2.2.2.2; omega)).2)
       (by rw [hvals]; exact hfit.2.2.2.2.2)
     let xb : SmallTensor R h(n) := blockRead xs (j * nu)
-      (by rw [hxs]; exact (toNat_mul_toUSize_block j n nInner hj (by have := hfit.2.2.2.2.1; omega)).2)
+      (by rw [hxs]; exact (USize.toNat_mul_toUSize_block j n nInner hj (by have := hfit.2.2.2.2.1; omega)).2)
       (by rw [hxs]; exact hfit.2.2.2.2.1)
     let base := o * mu
     have hbase : base.toNat + m ≤ ArrayType.size out := by
-      rw [hout]; exact (toNat_mul_toUSize_block o m nOuter ho (by have := hfit.2.2.2.1; omega)).2
+      rw [hout]; exact (USize.toNat_mul_toUSize_block o m nOuter ho (by have := hfit.2.2.2.1; omega)).2
     have hs : ArrayType.size out < USize.size := by rw [hout]; exact hfit.2.2.2.1
     let acc : SmallTensor R h(m) := blockRead out base hbase hs
     ⟨blockWrites out base (acc + v.matVecMul xb) hbase hs,

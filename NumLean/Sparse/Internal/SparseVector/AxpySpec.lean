@@ -95,8 +95,8 @@ theorem axpyArray_eq (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Te
       intro a' b' hab
       have hab' := uget_injective p s hs hlx _ _ _ _ hab
       exact Fin.ext (by
-        rw [← toNat_toUSize_of_lt a'.1 (Nat.lt_trans a'.2 hn),
-          ← toNat_toUSize_of_lt b'.1 (Nat.lt_trans b'.2 hn), hab'])
+        rw [← USize.toNat_toUSize_of_lt a'.1 (Nat.lt_trans a'.2 hn),
+          ← USize.toNat_toUSize_of_lt b'.1 (Nat.lt_trans b'.2 hn), hab'])
     have hidx : ∀ k : Fin p.nnz,
         toNat (uget s k.1.toUSize (toNat_toUSize_lt_size s p.nnz k.1 hs.ge hn k.2)) = p.indices[k] :=
       fun k => (entry_eq_toNat_uget hlx hn k).symm

@@ -188,7 +188,7 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
           rw [Fin.getElem_fin, hd, hm]
           exact get_of_find_eq_some L _ _ _ ((L.pattern.find_eq_some_iff _ _ _).2
             ⟨L.pattern.start_outer_le _, L.pattern.lt_stop_outer _, rfl⟩)
-        have hju : (j.1.toUSize).toNat = j.1 := toNat_toUSize_of_lt _ (Nat.lt_trans j.2 hn)
+        have hju : (j.1.toUSize).toNat = j.1 := USize.toNat_toUSize_of_lt _ (Nat.lt_trans j.2 hn)
         refine Eq.trans ?_ hv.symm
         exact congrArg (fun q => L.values[q]) (Fin.ext ((toNat_uget_table perm _ _ (by
           rw [hju]; exact j.2)).trans (congrArg (fun q => (perm.get q).1) (Fin.ext hju))))

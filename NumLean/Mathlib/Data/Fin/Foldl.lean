@@ -7,7 +7,9 @@ public import Mathlib.Algebra.Ring.Parity
 # `Fin.foldl` loops as sums
 
 The value of an additive loop over `Fin n`, in `AddCommMonoid` and, for the alternating sum, in
-`CommRing`. They do not apply at floats, which have no such instance.
+`CommRing`. They do not apply at floats, which have no such instance. Also the loops of a `Bool` test
+(`foldl_eq_true_iff`), of a single overwriting step (`foldl_ite_eq`) and of a list-appending step
+(`foldl_append_of_step`).
 -/
 
 public section
@@ -16,13 +18,63 @@ namespace Fin
 
 variable {R : Type*}
 
+/-- A `Fin.foldl` loop that adds `h t` from `a` is `a` plus the sum of the `h t`. -/
+theorem foldl_add_eq_add_sum [AddCommMonoid R] (m : Nat) (a : R) (h : Fin m → R) :
+    Fin.foldl m (fun acc t => acc + h t) a = a + ∑ t, h t := by
+  induction m with
+  | zero => simp
+  | succ m ih => rw [Fin.foldl_succ_last, ih, Fin.sum_univ_castSucc, add_assoc]
+
 /-- A `Fin.foldl` loop that adds `f i` from `0` is the sum of the `f i`. -/
 theorem foldl_add_eq_sum [AddCommMonoid R] (n : Nat) (f : Fin n → R) :
     Fin.foldl n (fun acc i => acc + f i) 0 = ∑ i, f i := by
-  induction n with
-  | zero => simp
+  rw [foldl_add_eq_add_sum, zero_add]
+
+/-- A `Fin.foldl` of a step `g` from `a` is `true` iff `a` is and every step passes, when a step keeps the
+accumulator `true` iff its own test `Q o` holds. -/
+theorem foldl_eq_true_iff {n : Nat} (g : Bool → Fin n → Bool) (Q : Fin n → Prop)
+    (hg : ∀ (a : Bool) (o : Fin n), g a o = true ↔ a = true ∧ Q o) (a : Bool) :
+    Fin.foldl n g a = true ↔ a = true ∧ ∀ o, Q o := by
+  induction n generalizing a with
+  | zero => simp [Fin.foldl_zero]
   | succ n ih =>
-    rw [Fin.foldl_succ_last, Fin.sum_univ_castSucc, ih]
+    rw [Fin.foldl_succ, ih (fun x i => g x i.succ) (fun i => Q i.succ) (fun a o => hg a o.succ),
+      hg, Fin.forall_fin_succ]
+    tauto
+
+/-- The fold that overwrites its state at the step `q` only, with `g q`, ends with `g q`. -/
+theorem foldl_ite_eq {α : Type _} {n : Nat} (g : Fin n → α) (q : Nat) (hq : q < n) (a : α) :
+    Fin.foldl n (fun acc t => if t.1 = q then g t else acc) a = g ⟨q, hq⟩ := by
+  induction n with
+  | zero => exact absurd hq (Nat.not_lt_zero _)
+  | succ n ih =>
+    rw [Fin.foldl_succ_last]
+    by_cases h : n = q
+    · subst h
+      simp only [Fin.val_last, ↓reduceIte]
+      rfl
+    · have := ih (fun t => g t.castSucc) (by omega)
+      simp only [Fin.val_last, h, ↓reduceIte, Fin.val_castSucc] at this ⊢
+      exact this
+
+/-- **A fold that appends a list per step.** If every step `F t` takes a state of the list `l` to a state of
+`l ++ L t` while the length stays at most `B`, the fold of the steps takes a state of `l` to a state of
+`l ++ (finRange n).flatMap L`. -/
+theorem foldl_append_of_step {σ α : Type _} {n : Nat} (F : Fin n → σ → σ) (L : Fin n → List α)
+    (P : σ → List α → Prop) (B : Nat)
+    (hF : ∀ (t : Fin n) (s : σ) (l : List α), (l ++ L t).length ≤ B → P s l → P (F t s) (l ++ L t))
+    (s : σ) (l : List α) (h : P s l) (hB : (l ++ (List.finRange n).flatMap L).length ≤ B) :
+    P (Fin.foldl n (fun s t => F t s) s) (l ++ (List.finRange n).flatMap L) := by
+  induction n with
+  | zero => simpa using h
+  | succ n ih =>
+    rw [Fin.foldl_succ_last, List.finRange_succ_last, List.flatMap_append, List.flatMap_map,
+      List.flatMap_singleton, ← List.append_assoc]
+    rw [List.finRange_succ_last, List.flatMap_append, List.flatMap_map, List.flatMap_singleton,
+      ← List.append_assoc] at hB
+    refine hF (Fin.last n) _ _ hB ?_
+    exact ih (fun t => F t.castSucc) (fun t => L t.castSucc) (fun t s l => hF t.castSucc s l)
+      (by simp only [List.length_append] at hB ⊢; omega)
 
 /-- A `Fin.foldl` loop from `0` that adds the terms of even index and subtracts the others is the
 alternating sum. -/

@@ -68,8 +68,8 @@ variable {R Rs : Type} [ArrayType Rs R] [Zero R] [Add R] [Mul R] {ι κ : Type} 
     (hout : ArrayType.size out = m) : { y : Rs // ArrayType.size y = m } :=
   if hl : l < w then
     have hl' := USize.lt_iff_toNat_lt.mp hl
-    have e1 : (src + l).toNat = src.toNat + l.toNat := toNat_add_of_lt _ _ (by omega)
-    have e2 : (dst + l).toNat = dst.toNat + l.toNat := toNat_add_of_lt _ _ (by omega)
+    have e1 : (src + l).toNat = src.toNat + l.toNat := USize.toNat_add_of_lt_size (by omega)
+    have e2 : (dst + l).toNat = dst.toNat + l.toNat := USize.toNat_add_of_lt_size (by omega)
     have hd : (dst + l).toNat < ArrayType.size out := by omega
     have hs : (src + l).toNat < ArrayType.size vals := by omega
     have := USize.toNat_add_one_of_lt hl
@@ -106,7 +106,7 @@ in order, in place; `sx` holds the indices `idx`, which are below `nj`, the numb
     have hk' := USize.lt_iff_toNat_lt.mp hk
     have hks : k.toNat < size sx := Nat.lt_of_lt_of_le hk' hstop
     let j := toUSize (uget sx k hks)
-    have hj := toNat_mul_block j nL nj (hb k hks) hnj
+    have hj := USize.toNat_mul_block j nL nj (hb k hks) hnj
     let r := addScaledBlock (ArrayType.uget vals k (Nat.lt_of_lt_of_le hk' hv)) bs (j * nL) dst nL nOut
       (by rw [hbs]; exact hj.2) (by rw [hbs]; exact hnj) hdst hm out hout
     rowAxpyLoop sx vals bs nL dst stop nj nOut hstop hv hbs hnj hb hdst hm (k + 1) r.1 r.2
@@ -132,7 +132,7 @@ rows of `out`, which has `nM = ni * nL` entries. -/
     have hk' := USize.lt_iff_toNat_lt.mp hk
     have hks : k.toNat < size sx := Nat.lt_of_lt_of_le hk' hstop
     let j := toUSize (uget sx k hks)
-    have hj := toNat_mul_block j nL ni (hb k hks) (hnM ▸ hm)
+    have hj := USize.toNat_mul_block j nL ni (hb k hks) (hnM ▸ hm)
     let r := addScaledBlock (ArrayType.uget vals k (Nat.lt_of_lt_of_le hk' hv)) bs src (j * nL) nL nM hsrc
       hbs (hnM ▸ hj.2) hm out hout
     scatterAxpyLoop sx vals bs nL src stop ni nM hstop hv hsrc hbs hnM hm hb (k + 1) r.1 r.2
@@ -167,7 +167,7 @@ decreasing_by
       · exact Nat.le_refl _
     let r := rowAxpyLoop sx vals bs nL (o * nL) stop nj nO
       (Nat.le_trans hstop hnx) (Nat.le_trans hstop hnv) hbs hnj hb
-      (hnO ▸ (toNat_mul_block o nL no.toNat ho' (hnO ▸ hm)).2) hm cur out hout
+      (hnO ▸ (USize.toNat_mul_block o nL no.toNat ho' (hnO ▸ hm)).2) hm cur out hout
     rowMatrixLoop sp sx vals bs no nx nL nj nO hno hnx hnv hbs hnj hnO hm hb (o + 1) next r.1 r.2
   else
     ⟨out, hout⟩
@@ -200,7 +200,7 @@ all. -/
       · exact Nat.le_refl _
     let r := scatterAxpyLoop sx vals bs nL (o * nL) stop ni nM
       (Nat.le_trans hstop hnx) (Nat.le_trans hstop hnv)
-      (by rw [hbs]; exact (toNat_mul_block o nL no.toNat ho' hnoL).2) (by rw [hbs]; exact hnoL) hnM hm
+      (by rw [hbs]; exact (USize.toNat_mul_block o nL no.toNat ho' hnoL).2) (by rw [hbs]; exact hnoL) hnM hm
       hb cur out hout
     scatterMatrixLoop sp sx vals bs no nx nL ni nM hno hnx hnv hbs hnoL hnM hm hb (o + 1) next
       r.1 r.2
@@ -233,9 +233,9 @@ the indices, `hb`: every index of `sx` is below `nInner`. `none` where a size do
     (vals : Tensor R (Fin nnz)) (B : Tensor R (Fin (nInner * nL))) :
     Option (Tensor R (Fin (nOuter * nL))) :=
   if hfit : MatrixProductFit nOuter nInner nL nnz then
-    have hno : nOuter.toUSize.toNat = nOuter := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-    have hnx : nnz.toUSize.toNat = nnz := toNat_toUSize_of_lt _ hfit.2.1
-    have hnL : nL.toUSize.toNat = nL := toNat_toUSize_of_lt _ hfit.2.2.2.1
+    have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+    have hnx : nnz.toUSize.toNat = nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
+    have hnL : nL.toUSize.toNat = nL := USize.toNat_toUSize_of_lt _ hfit.2.2.2.1
     have hvals : ArrayType.size vals.data = nnz := by rw [vals.size_data, Nat.mul_one]
     have hbs : ArrayType.size B.data = nInner * nL := by rw [B.size_data, Nat.mul_one]
     have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _
@@ -262,9 +262,9 @@ is below `nInner`. `none` where a size does not fit a `USize`. -/
     (vals : Tensor R (Fin nnz)) (B : Tensor R (Fin (nOuter * nL))) :
     Option (Tensor R (Fin (nInner * nL))) :=
   if hfit : MatrixProductFit nOuter nInner nL nnz then
-    have hno : nOuter.toUSize.toNat = nOuter := toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-    have hnx : nnz.toUSize.toNat = nnz := toNat_toUSize_of_lt _ hfit.2.1
-    have hnL : nL.toUSize.toNat = nL := toNat_toUSize_of_lt _ hfit.2.2.2.1
+    have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+    have hnx : nnz.toUSize.toNat = nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
+    have hnL : nL.toUSize.toNat = nL := USize.toNat_toUSize_of_lt _ hfit.2.2.2.1
     have hvals : ArrayType.size vals.data = nnz := by rw [vals.size_data, Nat.mul_one]
     have hbs : ArrayType.size B.data = nOuter * nL := by rw [B.size_data, Nat.mul_one]
     have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _

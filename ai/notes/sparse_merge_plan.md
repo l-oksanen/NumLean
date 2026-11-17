@@ -33,6 +33,27 @@ NumLean", the table of target files) and `NUMLEAN_GAPS.md` (the entries, with pr
 7. **One guarded edit of an IR test** (Tomáš, 2026-11-17 13:49, "sure go with (a)"): `isFormula` in
    `checkDispatchShape` of `Tests/Sparse/DispatchCheck.lean` became `!isClosed c && (…)`; no `run_meta` assertion
    changed (Phase 1 record, section 4).
+8. **Phase 2 scope** (Tomáš, 2026-11-17 20:22, "Yes I agree with 1(b) and all (2)"):
+   - (1)(b): `Tensor.Ragged` stays as it is (`offsets : Buffer UInt64`). Deferred to the index-storage unification of
+     decision 5 are the entry "`Ragged.offsets` and `Tensor.OffsetsValid` are fixed to `Buffer UInt64`" and the
+     entries written against a `Ragged` over `IndexArray`: searchSegment as a `Ragged` search, `scatterAddScaled`,
+     `scatterAddBlockMatVec`, `scatterAddScaledRows`, `Runs`/`segmentFold`, `CompressedLayout.segment` as
+     `Ragged.segment`, `segmentIds`/`affinePositions`, `selectSegments`, `segmentFoldIdx`/`segmentGatherDot`,
+     `segmentGatherBlockMatVec` and `segmentGatherRowsDot`. Their kernels move unchanged, under their current
+     names, with `CompressedPattern`/`CompressedLayout` and the folds to `Tensor/Compressed.lean` (with an
+     `Internal/` directory).
+   - (2): additions only.
+     - `Tensor.gatherAt` and `IndexArray.gather` are plain definitions in `Tensor/Gather.lean`. There is no
+       `TensorType.copyGatherAt` and no `LookupMap` over `IndexArray`, and `Tensor.gather` keeps its universe.
+     - `ArrayType.scatterBlocks` and `scatterAddBlocks` are plain definitions over `ArrayType.uset` with their
+       laws. There is no class field and no `Buffer` or `TensorScatterAddOps` instance.
+     - `SmallTensor.ureadFlat`/`uwriteFlat` are the safe `blockRead`/`blockWrites` in
+       `SmallTensor/Internal/HasFlatRepr.lean`. Nothing is `unsafe`, and `readFlatImpl`/`writeFlatImpl` are unchanged.
+     - `Tensor.transposeBlocks` is added and `Tensor.transpose` is unchanged.
+     - `Buffer.usize` is a safe definition from `ByteArray.usize`, with no `implemented_by`.
+     - `Buffer.size_lt_usize_size` is not added, because no proof of it exists from the available facts, short of assuming it as a new hypothesis; the size test of
+       `withStorage` stays.
+     - `bucketCounts` stays as it is.
 
 ## Rules
 
@@ -362,6 +383,34 @@ plan added an equivalent (e.g. in `Index/`, `Loop/`, `Storage/`), use it.
 or carries a reason; a search over `NumLean/` finds no second definition of what an entry moved; the public
 sparse API (the topic files of `NumLean/Sparse/`) has the same statements as after Phase 1; build, `lake test`,
 IR tests, `check_trusted_sparse.py` pass; the benchmarks whose kernels moved are rerun in a gated run (`spmv`, `bsrmv` within budget; `select` by the regression check of Rule 6). The IR tests may change only the names that this phase renames or deletes, each listed in the phase record, and the property each assertion checks stays the same.
+
+### Phase 2 record
+
+#### Renames, moves and deletions (running list)
+
+Old full name → new full name and file, or "deleted, uses → X"; moved modules, old → new.
+
+- `NumLean.IndexArray.Internal.toNat_add_lt_of_lt`, `toNat_mul_of_lt`, `toNat_succ_of_lt`, `toNat_toUSize_of_lt`,
+  `toNat_toUSize_mul_toUSize`, `toNat_affine_toUSize`, `toNat_mul_block`, `toNat_mul_toUSize_block`,
+  `toNat_add_toUSize` → `USize.<same name>` in `NumLean/Mathlib/Data/UInt.lean` (statements unchanged).
+- `NumLean.IndexArray.Internal.pow31_le_usizeSize` → `USize.pow31_le_size`, `NumLean/Mathlib/Data/UInt.lean`.
+- `NumLean.IndexArray.Internal.toNat_add_of_lt`: deleted, uses → `USize.toNat_add_of_lt_size` (implicit arguments).
+  `toNat_toUSize_of_lt` is kept: it is `USize.toNat_ofNat_of_lt'` stated for `Nat.toUSize`, which the call sites use.
+- Module `NumLean.Sparse.Internal.IndexArray.USize`: deleted (content in `NumLean/Mathlib/Data/UInt.lean`).
+- `Fin.foldl_add_eq_add_sum` (`_root_` lemma of `Sparse/Internal/Compressed/Fold.lean`) → `Fin.foldl_add_eq_add_sum`,
+  `NumLean/Mathlib/Data/Fin/Foldl.lean`; `Fin.foldl_add_eq_sum` is now its case `a = 0` (statement unchanged).
+- `NumLean.Fin.foldl_eq_true_iff` → `Fin.foldl_eq_true_iff`, `NumLean/Mathlib/Data/Fin/Foldl.lean`.
+- `NumLean.CompressedPattern.Internal.foldl_ite_eq` → `Fin.foldl_ite_eq`, `NumLean/Mathlib/Data/Fin/Foldl.lean`.
+- `NumLean.CompressedPattern.Internal.foldl_append_of_step` → `Fin.foldl_append_of_step`,
+  `NumLean/Mathlib/Data/Fin/Foldl.lean`.
+- `NumLean.CompressedPattern.Internal.toNat_foldl_ite_add_one` → `UInt64.toNat_foldl_ite_add_one`,
+  `NumLean/Mathlib/Data/UInt.lean`.
+- `NumLean.CompressedPattern.Internal.map_filter_congr` → `List.map_filter_congr`, `NumLean/Mathlib/Data/List/Filter.lean` (new).
+- `NumLean.List.card_filter_getElem` → `List.card_filter_getElem`, `NumLean/Mathlib/Data/Fintype/Fin.lean` (new).
+- `NumLean.CompressedPattern.Internal.sum_filter_castSucc_lt` → `Fin.sum_filter_castSucc_lt`,
+  `NumLean/Mathlib/Data/Fintype/BigOperators.lean` (new).
+- `NumLean.CompressedPattern.Internal.get_uset_eq_ite` (`Buffer UInt64`) → `NumLean.Buffer.get_uset_eq_ite`
+  (every `Buffer K`), `NumLean/Storage/BufferOpsLemmas.lean`.
 
 ## Phase 3: Documentation and close
 

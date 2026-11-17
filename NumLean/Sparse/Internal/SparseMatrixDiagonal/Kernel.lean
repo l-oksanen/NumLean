@@ -48,9 +48,9 @@ instance (n nnz nX : Nat) : Decidable (DiagonalFit n nnz nX) := by
 /-- The block base `r * w` of a position `r ≤ m` is exact when `m * w` fits a `USize`. -/
 theorem toNat_mul_toUSize_of_le {m w : Nat} (hw : w < USize.size) (hm : m * w < USize.size)
     (r : USize) (hr : r.toNat ≤ m) : (r * w.toUSize).toNat = r.toNat * w := by
-  have hww : w.toUSize.toNat = w := toNat_toUSize_of_lt _ hw
+  have hww : w.toUSize.toNat = w := USize.toNat_toUSize_of_lt _ hw
   have : r.toNat * w ≤ m * w := Nat.mul_le_mul_right w hr
-  rw [toNat_mul_of_lt _ _ (by rw [hww]; omega), hww]
+  rw [USize.toNat_mul_of_lt _ _ (by rw [hww]; omega), hww]
 
 /-- A block base `r * w` of a position `r ≤ m` that is below `m * w` starts a whole block of `m` blocks
 of width `w`. -/
@@ -59,7 +59,7 @@ theorem toNat_mul_toUSize_add_le {m w : Nat} (hw : w < USize.size) (hm : m * w <
     (r * w.toUSize).toNat + w ≤ m * w := by
   have e := toNat_mul_toUSize_of_le hw hm r hr
   have h' := USize.lt_iff_toNat_lt.mp h
-  rw [e, toNat_toUSize_of_lt _ hm] at h'
+  rw [e, USize.toNat_toUSize_of_lt _ hm] at h'
   rw [e]
   exact Nat.mul_add_le_mul_of_lt w (Nat.lt_of_mul_lt_mul_right h')
 
@@ -71,7 +71,7 @@ block by block (`ArrayType.ofFnBlocks`). `none` if a size does not fit a `USize`
     (sp : Store ι) (hp : size sp = n + 1) (sx : Store κ) (hx : size sx = nnz)
     (vals : Tensor X (Fin nnz)) : Option (Tensor X (Fin n)) :=
   if hfit : DiagonalFit n nnz nX then
-    have hnx : nnz.toUSize.toNat ≤ size sx := by rw [toNat_toUSize_of_lt _ hfit.2.1, hx]
+    have hnx : nnz.toUSize.toNat ≤ size sx := by rw [USize.toNat_toUSize_of_lt _ hfit.2.1, hx]
     have hsz : ArrayType.size vals.data = nnz * nX := vals.size_data
     -- the machine words of the sizes, computed once, outside the loops
     let nnzU := nnz.toUSize
@@ -86,16 +86,16 @@ block by block (`ArrayType.ofFnBlocks`). `none` if a size does not fit a `USize`
             have hr : r.toNat ≤ nnz := by
               have := toNat_searchSegment_le sp sx nnzU hnx o.1.toUSize
                 (toNat_toUSize_add_one_lt_size hp hfit.1 o) o.1.toUSize
-              rwa [toNat_toUSize_of_lt _ hfit.2.1] at this
+              rwa [USize.toNat_toUSize_of_lt _ hfit.2.1] at this
             ⟨r * wU, fun h => by
               rw [hsz]; exact toNat_mul_toUSize_add_le hfit.2.2.1 hfit.2.2.2.2 r hr h⟩)
           (fun b j =>
             if hb : b.1 < endU then
-              have hj : j.1.toUSize.toNat = j.1 := toNat_toUSize_of_lt _ (Nat.lt_trans j.2 hfit.2.2.1)
+              have hj : j.1.toUSize.toNat = j.1 := USize.toNat_toUSize_of_lt _ (Nat.lt_trans j.2 hfit.2.2.1)
               have h1 := b.2 hb
               have hlt : nnz * nX < USize.size := hfit.2.2.2.2
               ArrayType.uget vals.data (b.1 + j.1.toUSize) (by
-                rw [toNat_add_of_lt _ _ (by rw [hj]; have := j.2; omega), hj]
+                rw [USize.toNat_add_of_lt_size (by rw [hj]; have := j.2; omega), hj]
                 have := j.2; omega)
             else HasFlatRepr.getComp (Ks := Ks) (0 : X) j.1 j.2)
         size_data := (ArrayType.size_eq _).trans (ArrayType.toArray_ofFnBlocks_size n nX _ _) }
