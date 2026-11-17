@@ -705,6 +705,8 @@ theorem Tensor.getElem_transposeBlocks ... : (A.transposeBlocks)[j, i] = A[i, j]
 with `Tensor.transpose` its scalar special case (`nX = 1`), which at the merge becomes a one-line wrapper
 and gets `toDense_transpose` for the compressed matrices as a corollary for every entry type.
 
+Status (Phase 2): done — `Tensor.transposeBlocks`, `Tensor.getElem_transposeBlocks` and `Tensor.transposeBlocks_eq_transpose` in `NumLean/Tensor/Transpose.lean`, with the signature of the entry (binders as in `Tensor/Reshape.lean`). The body is one `Tensor.ofFn fun ji => A[ji.2, ji.1]` (one `HasFlatRepr.ofFn` pass, nothing filled first, no `Array`), so it needs no `Tensor/Internal/` file. `Tensor.transpose` and its lemmas are unchanged (decision 8(2)), so `transpose` is not a one-line wrapper of `transposeBlocks`: it keeps its `View.extract` gather, and the equivalence is the theorem `transposeBlocks_eq_transpose`. `toDense_transpose` of the compressed matrices for every entry type is not added: the public sparse API keeps its Phase 1 statements, and the entrywise `getElem_toDense_transpose` already holds for every `X`. Test: `Tests/Tensor/TransposeBlocks.lean` (`SmallTensor Float64 h(2)` over `Fin 2 × Fin 3`, and the scalar case against `Tensor.transpose`).
+
 ### Runs of equal keys: a run numbering and a segmented reduction
 
 After the sort, `compress` needs the runs of equal keys along the sorted order: the distinct keys, each

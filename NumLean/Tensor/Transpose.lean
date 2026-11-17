@@ -16,6 +16,13 @@ Products with a transposed operand need no copy: `Tensor.conjTransposeMatMul` an
 `Tensor.matMulConjTranspose` read the transposed operand through its layout (`star` is the identity
 at a real scalar), and the `View` products take the swap view directly.
 
+`Tensor.transposeBlocks` is the transpose of a matrix whose entries have a flat representation
+(`HasFlatRepr X Ks nX`), such as the small tensors of a block matrix: entry `(j, i)` is `A[i, j]`
+(`getElem_transposeBlocks`), the blocks of `nX` components moved whole and not transposed inside. It is
+one `Tensor.ofFn`, one pass that reads the block `(i, j)` and writes it at `(j, i)` into a fresh store,
+with nothing filled first and no conversion to an `Array`. At a scalar entry it is `Tensor.transpose`
+(`transposeBlocks_eq_transpose`), which is unchanged and keeps its gather.
+
 The laws hold on every storage, floats included: the logical body of `View.extract` only moves
 entries.
 -/
@@ -68,5 +75,33 @@ theorem transpose_transpose (A : Tensor R (I × J)) : A.transpose.transpose = A 
   rw [getElem_transpose, getElem_transpose]
 
 end Lemmas
+
+section Blocks
+
+universe u
+
+variable {X : Type u} {Ks K : Type} {nX : ℕ} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
+  [HasFlatRepr X Ks nX] {I : Type*} {J : Type*} {nI nJ : ℕ} [IndexType I nI] [IndexType J nJ]
+
+/-- The transpose of a matrix of entries with a flat representation: entry `(j, i)` is `A[i, j]`
+(`getElem_transposeBlocks`), each block of `nX` components moved whole. One `Tensor.ofFn`: a single
+pass that copies the components of the block `(i, j)` to the block `(j, i)` of a fresh store.
+`Tensor.transpose` is the scalar case (`transposeBlocks_eq_transpose`). -/
+@[inline]
+def transposeBlocks (A : Tensor X (I × J)) : Tensor X (J × I) :=
+  Tensor.ofFn fun ji => A[ji.2, ji.1]
+
+/-- Entry `(j, i)` of the transpose is entry `(i, j)` of the matrix. -/
+@[simp]
+theorem getElem_transposeBlocks (A : Tensor X (I × J)) (i : I) (j : J) :
+    A.transposeBlocks[j, i] = A[i, j] := by
+  simp only [transposeBlocks, getElem_ofFn]
+
+/-- At a scalar entry `transposeBlocks` is `transpose`. -/
+theorem transposeBlocks_eq_transpose (A : Tensor R (I × J)) : A.transposeBlocks = A.transpose := by
+  ext ⟨j, i⟩
+  rw [getElem_transposeBlocks, getElem_transpose]
+
+end Blocks
 
 end NumLean.Tensor

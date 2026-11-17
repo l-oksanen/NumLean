@@ -130,6 +130,7 @@ public import Tests.Tensor.TensorNotation
 public import Tests.Tensor.TensorSliceFallback
 public import Tests.Tensor.TensorAccess
 public import Tests.Tensor.TensorOuterTranspose
+public import Tests.Tensor.TransposeBlocks
 public import Tests.Tensor.TensorReductions
 public import Tests.Tensor.TensorReshape
 public import Tests.Index.TupleOrderNotation

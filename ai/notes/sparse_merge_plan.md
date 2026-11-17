@@ -570,6 +570,10 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   and is not added. The local theorems `blockRead_eq_getElem` and `getElem_blockWrites` (`KernelsSpec.lean`) are renamed `ureadFlat_eq_getElem` and `getElem_uwriteFlat_block`.
 - `SmallTensor.unrolledSum_eq_foldl` → `NumLean/SmallTensor/Internal/Sum.lean`, statement unchanged; `SmallTensor.unrolledSum_eq_foldl_of_le` is a private helper there,
   its public name disappears.
+- `Tensor.transposeBlocks`, `Tensor.getElem_transposeBlocks`, `Tensor.transposeBlocks_eq_transpose` (new, `NumLean/Tensor/Transpose.lean`): the transpose of `Tensor X (I × J)` for any
+  `X` with a flat representation, one `Tensor.ofFn`; `Tensor.transpose` and its lemmas unchanged (decision 8(2)). `toDense_transpose` of the compressed matrices for every entry
+  type is not added (public sparse API keeps its Phase 1 statements; the entrywise `getElem_toDense_transpose` already holds for every `X`). New test
+  `Tests/Tensor/TransposeBlocks.lean`, imported by `Tests.lean`.
 
 ## Phase 3: Documentation and close
 
