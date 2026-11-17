@@ -12,6 +12,7 @@ public import NumLean.SmallTensor.GetElemLemmas
 public import NumLean.SmallTensor.Internal.AdaptiveFloatDet
 public import NumLean.SmallTensor.Internal.Generate
 public import NumLean.SmallTensor.Internal.HasFlatRepr
+public import NumLean.SmallTensor.Internal.HasFlatReprLemmas
 public import NumLean.SmallTensor.Internal.Packed
 public import NumLean.SmallTensor.Internal.Scalars.AdaptiveFloat
 public import NumLean.SmallTensor.Internal.Scalars.Float32

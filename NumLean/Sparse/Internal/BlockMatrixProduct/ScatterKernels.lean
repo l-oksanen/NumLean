@@ -48,8 +48,8 @@ What it computes is `ScatterKernelsSpec.lean`, and its dispatch on the storages 
 The shape reaches the loops as in the row kernel. The loops take the load of `x[o]` and the block step
 `(k, j, xo, out) ↦ out'` as function arguments, which the specialiser compiles into them, and
 `blockScatter` (`ScatterDispatch.lean`) and the tier-1 `blockVecMatMul` are `@[inline]`. At a call with a literal shape the
-step is straight-line scalar code at a covered shape (`blockRead`, NumLean's `transpose` and
-`matVecMul`, `blockWrites`). `x[o]` is passed from the row loop to the inner loop as a small tensor: one
+step is straight-line scalar code at a covered shape (`SmallTensor.ureadFlat`, NumLean's `transpose` and
+`matVecMul`, `SmallTensor.uwriteFlat`). `x[o]` is passed from the row loop to the inner loop as a small tensor: one
 small tensor per row, none per stored block.
 
 ## The reads and writes
@@ -174,16 +174,16 @@ the output, so every read and write is in range and the `USize` offsets are exac
   let mn := (m * n).toUSize
   let nu := n.toUSize
   fun hfit k j hk hj xo out hout =>
-    let v : SmallTensor R h(m, n) := blockRead vals (k * mn)
+    let v : SmallTensor R h(m, n) := SmallTensor.ureadFlat vals (k * mn)
       (by rw [hvals]; exact (USize.toNat_mul_toUSize_block k (m * n) nnz hk (by have := hfit.2.2.2.2.2; omega)).2)
       (by rw [hvals]; exact hfit.2.2.2.2.2)
     let base := j * nu
     have hbase : base.toNat + n ≤ ArrayType.size out := by
       rw [hout]; exact (USize.toNat_mul_toUSize_block j n nInner hj (by have := hfit.2.2.2.2.1; omega)).2
     have hs : ArrayType.size out < USize.size := by rw [hout]; exact hfit.2.2.2.2.1
-    let acc : SmallTensor R h(n) := blockRead out base hbase hs
-    ⟨blockWrites out base (acc + (SmallTensor.transpose v).matVecMul xo) hbase hs,
-      (size_blockWrites out base _ hbase hs).trans hout⟩
+    let acc : SmallTensor R h(n) := SmallTensor.ureadFlat out base hbase hs
+    ⟨SmallTensor.uwriteFlat out base (acc + (SmallTensor.transpose v).matVecMul xo) hbase hs,
+      (SmallTensor.size_uwriteFlat out base _ hbase hs).trans hout⟩
 
 /-- The load of the scatter kernel: the block `o` of `x` (`nOuter` blocks of `m` scalars), at `o * m`. The
 kernel gives the size test and the loop gives `o < nOuter`. -/
@@ -191,7 +191,7 @@ kernel gives the size test and the loop gives `o < nOuter`. -/
     (hxs : ArrayType.size xs = nOuter * m) :
     BlockProductFit nOuter nInner nnz m n → (o : USize) → o.toNat < nOuter → SmallTensor R h(m) :=
   let mu := m.toUSize
-  fun hfit o ho => blockRead xs (o * mu)
+  fun hfit o ho => SmallTensor.ureadFlat xs (o * mu)
     (by rw [hxs]; exact (USize.toNat_mul_toUSize_block o m nOuter ho (by have := hfit.2.2.2.1; omega)).2)
     (by rw [hxs]; exact hfit.2.2.2.1)
 

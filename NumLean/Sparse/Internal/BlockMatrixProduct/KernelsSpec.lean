@@ -13,11 +13,11 @@ tensors and NumLean's `matVecMul`, so no law of `R` or of the small-tensor arith
 
 The output is observed block by block, as the tensor of small vectors on its store:
 
-* `blockRead_eq_getElem`: the small tensor read at `i * numel` of the store of a tensor of small tensors
-  is its entry `i` (`getElem_blockRead` and NumLean's `SmallTensor.get_getElem_eq_array_get`);
-* `getElem_blockWrites`: writing a small vector at the block `o` replaces the entry `o` and leaves the
-  others alone (`get_blockWrites`, the blocks being disjoint by `ArrayType.mem_block_iff`);
-  the scatter kernel (`ScatterKernelsSpec.lean`) shares it and `blockRead_eq_getElem`;
+* `ureadFlat_eq_getElem`: the small tensor read at `i * numel` of the store of a tensor of small tensors
+  is its entry `i` (`SmallTensor.getElem_ureadFlat` and NumLean's `SmallTensor.get_getElem_eq_array_get`);
+* `getElem_uwriteFlat_block`: writing a small vector at the block `o` replaces the entry `o` and leaves the
+  others alone (`SmallTensor.get_uwriteFlat`, the blocks being disjoint by `ArrayType.mem_block_iff`);
+  the scatter kernel (`ScatterKernelsSpec.lean`) shares it and `ureadFlat_eq_getElem`;
 * `getElem_blockStep`: the step at the stored position `k`, the index `j` and the segment `o'` adds
   `L.values[k].matVecMul x[j]` to the block `o'` and leaves the other blocks alone;
 * `getElem_blockSegmentLoop`: the loop over the stored positions of the segment `k` (`rangeLoop_eq_foldl`)
@@ -42,25 +42,25 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs]
 
 /-- The small tensor read at `i * numel s` of the store of a tensor `t` of small tensors is the entry `i`
 of `t`. -/
-theorem blockRead_eq_getElem {r : Rank} {s : Shape r} {N : Nat} (t : Tensor (SmallTensor R s) (Fin N))
+theorem ureadFlat_eq_getElem {r : Rank} {s : Shape r} {N : Nat} (t : Tensor (SmallTensor R s) (Fin N))
     (i : USize) (hi : i.toNat < N)
     (h : (i * s.numel.toUSize).toNat + s.numel ≤ ArrayType.size t.data)
     (hs : ArrayType.size t.data < USize.size) :
-    blockRead t.data (i * s.numel.toUSize) h hs = t[(⟨i.toNat, hi⟩ : Fin N)] := by
+    SmallTensor.ureadFlat t.data (i * s.numel.toUSize) h hs = t[(⟨i.toNat, hi⟩ : Fin N)] := by
   have hb := (USize.toNat_mul_toUSize_block i s.numel N hi (by rw [← t.size_data]; exact hs)).1
   refine SmallTensor.ext fun a => ?_
-  rw [getElem_blockRead]
+  rw [SmallTensor.getElem_ureadFlat]
   conv_rhs => rw [← SmallTensor.unflatten_flatIndex a]
   rw [SmallTensor.get_getElem_eq_array_get]
   exact ArrayType.get_congr _ (by rw [hb]; rfl) _ _
 
 /-- Writing the small vector `r` at the block `o` of the store of a tensor of `N` small vectors replaces
-its entry `o` by `r`, and leaves the other entries alone (`get_blockWrites`, the blocks being disjoint by
+its entry `o` by `r`, and leaves the other entries alone (`SmallTensor.get_uwriteFlat`, the blocks being disjoint by
 `ArrayType.mem_block_iff`). -/
-theorem getElem_blockWrites {w N : Nat} (out : Ks) (hout : ArrayType.size out = N * w) (o : USize)
+theorem getElem_uwriteFlat_block {w N : Nat} (out : Ks) (hout : ArrayType.size out = N * w) (o : USize)
     (ho : o.toNat < N) (r : SmallTensor R h(w)) (h : (o * w.toUSize).toNat + w ≤ ArrayType.size out)
     (hs : ArrayType.size out < USize.size) (q : Fin N) :
-    (⟨blockWrites out (o * w.toUSize) r h hs, by rw [size_blockWrites, hout]; rfl⟩ :
+    (⟨SmallTensor.uwriteFlat out (o * w.toUSize) r h hs, by rw [SmallTensor.size_uwriteFlat, hout]; rfl⟩ :
         Tensor (SmallTensor R h(w)) (Fin N))[q] =
       if o.toNat = q.1 then r else (⟨out, hout⟩ : Tensor (SmallTensor R h(w)) (Fin N))[q] := by
   have hbe := (USize.toNat_mul_toUSize_block o w N ho (by rw [← hout]; exact hs)).1
@@ -70,8 +70,8 @@ theorem getElem_blockWrites {w N : Nat} (out : Ks) (hout : ArrayType.size out = 
   have hq : q.1 * w + c.1 < ArrayType.size out := by rw [hout]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right q.2 hc
   rw [SmallTensor.get_getElem_eq_array_get,
     ArrayType.get_congr _ (show (toFin q).1 * h(w).numel + c.1 = q.1 * w + c.1 from rfl) _
-      (by rw [size_blockWrites]; exact hq),
-    get_blockWrites out _ r h hs _ hq]
+      (by rw [SmallTensor.size_uwriteFlat]; exact hq),
+    SmallTensor.get_uwriteFlat out _ r h hs _ hq]
   by_cases hqo : o.toNat = q.1
   · rw [dite_eq_left (by rw [hbe, hqo]; omega), ite_eq_left hqo]
     exact congrArg (fun z : Fin w => r[z])
@@ -98,15 +98,15 @@ theorem getElem_blockStep (L : CompressedLayout (SmallTensor R h(m, n)) nOuter n
           L.values[(⟨k.toNat, hk⟩ : Fin L.pattern.nnz)].matVecMul x[(⟨j.toNat, hj⟩ : Fin nInner)]
       else (⟨out, hout⟩ : Tensor (SmallTensor R h(m)) (Fin nOuter))[q] := by
   simp only [blockStep]
-  rw [getElem_blockWrites out hout o' ho]
+  rw [getElem_uwriteFlat_block out hout o' ho]
   by_cases hqo : o'.toNat = q.1
   · rw [ite_eq_left hqo, ite_eq_left hqo]
-    have eacc := blockRead_eq_getElem (⟨out, hout⟩ : Tensor (SmallTensor R h(m)) (Fin nOuter)) o' ho
+    have eacc := ureadFlat_eq_getElem (⟨out, hout⟩ : Tensor (SmallTensor R h(m)) (Fin nOuter)) o' ho
     rw [show (⟨o'.toNat, ho⟩ : Fin nOuter) = q from Fin.ext hqo] at eacc
-    have ev : ∀ h1 h2, (blockRead L.values.data (k * (m * n).toUSize) h1 h2 : SmallTensor R h(m, n)) =
-        L.values[(⟨k.toNat, hk⟩ : Fin L.pattern.nnz)] := fun h1 h2 => blockRead_eq_getElem L.values k hk h1 h2
-    have ex : ∀ h1 h2, (blockRead x.data (j * n.toUSize) h1 h2 : SmallTensor R h(n)) =
-        x[(⟨j.toNat, hj⟩ : Fin nInner)] := fun h1 h2 => blockRead_eq_getElem x j hj h1 h2
+    have ev : ∀ h1 h2, (SmallTensor.ureadFlat L.values.data (k * (m * n).toUSize) h1 h2 : SmallTensor R h(m, n)) =
+        L.values[(⟨k.toNat, hk⟩ : Fin L.pattern.nnz)] := fun h1 h2 => ureadFlat_eq_getElem L.values k hk h1 h2
+    have ex : ∀ h1 h2, (SmallTensor.ureadFlat x.data (j * n.toUSize) h1 h2 : SmallTensor R h(n)) =
+        x[(⟨j.toNat, hj⟩ : Fin nInner)] := fun h1 h2 => ureadFlat_eq_getElem x j hj h1 h2
     erw [eacc, ev, ex]
   · rw [ite_eq_right hqo, ite_eq_right hqo]
 

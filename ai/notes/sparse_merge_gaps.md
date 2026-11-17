@@ -1048,6 +1048,8 @@ the code is the same (`Tests/Sparse/BlockMatrixProductIR.lean`). NumLean's would
 proofs, with the laws of `NumLean/Sparse/Internal/BlockMatrixProduct/StepSpec.lean` (`getElem_blockRead`,
 `get_blockWrites`).
 
+Status (Phase 2): done — `SmallTensor.ureadFlat`, `SmallTensor.uwriteFlat` and `SmallTensor.BlockWrites` (with `andThen`) in `NumLean/SmallTensor/Internal/HasFlatRepr.lean`, with the laws `SmallTensor.getElem_ureadFlat`, `SmallTensor.get_uwriteFlat`, `SmallTensor.size_uwriteFlat` and `SmallTensor.BlockWrites.run_unrolledSum` in `NumLean/SmallTensor/Internal/HasFlatReprLemmas.lean`. They are the local `blockRead`, `blockWrites` and `BlockWrites` moved, still safe (the bound of the block and `size ks < USize.size` are proof arguments); no `unsafe`, `implemented_by` or `lcProof` is added, and the IR is unchanged (`Tests/Sparse/BlockMatrixProductIR.lean` passes unchanged). `readFlatImpl` and `writeFlatImpl` are unchanged (decision 8(2)), so they are not defined through `ureadFlat`/`uwriteFlat`. The reader is for any shape; the writer is for rank 1 (`SmallTensor R h(m)`), like the local one: the any-shape writer of the entry has no caller and is not added. The local theorems `blockRead_eq_getElem` and `getElem_blockWrites` of `KernelsSpec.lean` are renamed `ureadFlat_eq_getElem` and `getElem_uwriteFlat_block`.
+
 ### A law of `SmallTensor.unrolledSum` with no algebraic structure
 
 NumLean states the value of `SmallTensor.unrolledSum` only in an `AddCommMonoid` (`unrolledSum_eq_sum`,
@@ -1072,6 +1074,8 @@ same cost: it reads and writes `X` with `HasFlatRepr.get`/`set` at the `Nat` off
 (`SparseVector.Internal.mergeLoop`) reads the two entries of a two-sided position with `HasFlatRepr.get` at
 `i.toNat * nX` and `j.toNat * nX`, the same `Nat.mul` (`Tests/Sparse/SparseVectorIR.lean`). A
 `USize`-offset `HasFlatRepr.get`/`set` would remove them.
+
+Status (Phase 2): done — `SmallTensor.unrolledSum_eq_foldl` in `NumLean/SmallTensor/Internal/Sum.lean`, next to `unrolledSum_eq_sum`, with the statement of the entry. `unrolledSum_eq_foldl_of_le` is a private helper there: the public name disappears. The `USize`-offset `HasFlatRepr.get`/`set` mentioned at the end of the entry is not done: it proposes no declaration (no name, no signature, no law), and the loops that would use it (`CooTensor.Internal.scatterAddLoop`, `SparseVector.Internal.mergeLoop`) stay as they are, so there is nothing to move.
 
 
 ### The products with a dense matrix: the row-block forms of the two kernels above

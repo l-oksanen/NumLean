@@ -177,7 +177,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `SmallTensor/Notation.lean`: `⊞` builder notation for `SmallTensor`
   - `SmallTensor/Ops.lean`: Componentwise operations on `SmallTensor`
   - `SmallTensor/Perm.lean`: The permanent of `SmallTensor R h(n, n)`, for every `n`
-  - `SmallTensor/Internal/`: tier 3, 10 files
+  - `SmallTensor/Internal/`: tier 3, 11 files
     - `SmallTensor/Internal/Scalars/`: tier 3, 5 files
 - `Sparse/`: NumLean.Sparse: Sparse vectors, tensors and matrices on NumLean.
   - `Sparse/Internal/`: not tiered, 65 files

@@ -13,7 +13,7 @@ the output block `j` receives its additions in increasing stored position, from 
 the left, for every scalar with `Zero`, `Add` and `Mul`. No distinctness of the stored indices is used.
 
 The output is observed block by block, as the tensor of small vectors on its store, with the links of the
-row kernel (`KernelsSpec.lean`: `blockRead_eq_getElem`, `getElem_blockWrites`):
+row kernel (`KernelsSpec.lean`: `ureadFlat_eq_getElem`, `getElem_uwriteFlat_block`):
 
 * `blockScatterLoad_eq_getElem`: the load of the row `o` is `x[o]`;
 * `getElem_blockScatterStep`: the step at the stored position `k` and the index `j'` adds
@@ -42,7 +42,7 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs]
 theorem blockScatterLoad_eq_getElem {nnz : Nat} (x : Tensor (SmallTensor R h(m)) (Fin nOuter))
     (hfit : BlockProductFit nOuter nInner nnz m n) (o : USize) (ho : o.toNat < nOuter) :
     blockScatterLoad m n (nInner := nInner) x.data x.size_data hfit o ho = x[(⟨o.toNat, ho⟩ : Fin nOuter)] :=
-  blockRead_eq_getElem x o ho
+  ureadFlat_eq_getElem x o ho
     (by rw [x.size_data]; exact (USize.toNat_mul_toUSize_block o m nOuter ho (by have := hfit.2.2.2.1; omega)).2)
     (by rw [x.size_data]; exact hfit.2.2.2.1)
 
@@ -63,13 +63,13 @@ theorem getElem_blockScatterStep (L : CompressedLayout (SmallTensor R h(m, n)) n
           (SmallTensor.transpose L.values[(⟨k.toNat, hk⟩ : Fin L.pattern.nnz)]).matVecMul xo
       else (⟨out, hout⟩ : Tensor (SmallTensor R h(n)) (Fin nInner))[q] := by
   simp only [blockScatterStep]
-  rw [getElem_blockWrites out hout j' hj]
+  rw [getElem_uwriteFlat_block out hout j' hj]
   by_cases hqj : j'.toNat = q.1
   · rw [ite_eq_left hqj, ite_eq_left hqj]
-    have eacc := blockRead_eq_getElem (⟨out, hout⟩ : Tensor (SmallTensor R h(n)) (Fin nInner)) j' hj
+    have eacc := ureadFlat_eq_getElem (⟨out, hout⟩ : Tensor (SmallTensor R h(n)) (Fin nInner)) j' hj
     rw [show (⟨j'.toNat, hj⟩ : Fin nInner) = q from Fin.ext hqj] at eacc
-    have ev : ∀ h1 h2, (blockRead L.values.data (k * (m * n).toUSize) h1 h2 : SmallTensor R h(m, n)) =
-        L.values[(⟨k.toNat, hk⟩ : Fin L.pattern.nnz)] := fun h1 h2 => blockRead_eq_getElem L.values k hk h1 h2
+    have ev : ∀ h1 h2, (SmallTensor.ureadFlat L.values.data (k * (m * n).toUSize) h1 h2 : SmallTensor R h(m, n)) =
+        L.values[(⟨k.toNat, hk⟩ : Fin L.pattern.nnz)] := fun h1 h2 => ureadFlat_eq_getElem L.values k hk h1 h2
     erw [eacc, ev]
   · rw [ite_eq_right hqj, ite_eq_right hqj]
 

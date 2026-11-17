@@ -562,6 +562,14 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `NumLean.CooTensor.Internal.bucketPass` → `NumLean.Tensor.Internal.bucketPass`; `Tests/Sparse/CompressedIR.lean`:
   `NumLean.CooTensor.Internal.sortPermutation` → `NumLean.Tensor.Internal.radixSortAt?`. The run tests `CooTensorSortRun.lean` and
   `CompressedConversionRun.lean` switch `sortPermutationStorage` and `CooTensor.Internal.sortPlan` likewise.
+- `CompressedLayout.Internal.blockRead` → `SmallTensor.ureadFlat` (any shape), `blockWrites` → `SmallTensor.uwriteFlat` (rank 1, `SmallTensor R h(m)`),
+  `CompressedLayout.Internal.BlockWrites` (with `andThen`) → `SmallTensor.BlockWrites`, all in `NumLean/SmallTensor/Internal/HasFlatRepr.lean`; the laws
+  `getElem_blockRead` → `SmallTensor.getElem_ureadFlat`, `get_blockWrites` → `SmallTensor.get_uwriteFlat`, `size_blockWrites` → `SmallTensor.size_uwriteFlat`,
+  `BlockWrites.run_unrolledSum` → `SmallTensor.BlockWrites.run_unrolledSum` in the new `NumLean/SmallTensor/Internal/HasFlatReprLemmas.lean`.
+  Still safe, no `unsafe`, `implemented_by` or `lcProof`; `readFlatImpl` and `writeFlatImpl` unchanged (decision 8(2)). The entry's any-shape writer has no caller
+  and is not added. The local theorems `blockRead_eq_getElem` and `getElem_blockWrites` (`KernelsSpec.lean`) are renamed `ureadFlat_eq_getElem` and `getElem_uwriteFlat_block`.
+- `SmallTensor.unrolledSum_eq_foldl` → `NumLean/SmallTensor/Internal/Sum.lean`, statement unchanged; `SmallTensor.unrolledSum_eq_foldl_of_le` is a private helper there,
+  its public name disappears.
 
 ## Phase 3: Documentation and close
 
