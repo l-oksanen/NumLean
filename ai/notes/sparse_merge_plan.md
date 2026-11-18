@@ -1593,6 +1593,18 @@ Mechanical. No kernel and no public statement changes.
 `Tests/`, `Benchmarks/`, `scripts/` finds nothing except this script's own allow-list if any; the record lists
 every deletion with the declaration that replaces it.
 
+### Phase 4 record
+
+#### 1. Deleted declarations and their replacements
+
+#### 2. Moved and renamed declarations
+
+#### 3. Moved, renamed and deleted files
+
+#### 4. Details settled in the phase
+
+#### 5. Outputs
+
 ## Phase 5: One segment walk, one dispatch, one store invariant
 
 The repeated kernels and proofs. Kernels change, so the IR tests and Rule 6 apply.

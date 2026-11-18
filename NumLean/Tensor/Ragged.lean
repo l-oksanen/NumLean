@@ -172,7 +172,7 @@ namespace IndexArray
 
 variable {n : Nat}
 
-/-- `OffsetsValid` of a wrapped 64-bit buffer is NumLean's `Tensor.OffsetsValid` of the buffer. -/
+/-- `OffsetsValid` of a wrapped 64-bit buffer is `Tensor.OffsetsValid` of the buffer. -/
 theorem offsetsValid_ofBuffer64_iff (b : Buffer UInt64) (h : b.size = n) (nValues : Nat) :
     (ofBuffer64 b h).OffsetsValid nValues ↔ Tensor.OffsetsValid nValues b := by
   subst h

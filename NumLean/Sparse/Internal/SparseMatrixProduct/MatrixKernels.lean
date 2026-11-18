@@ -29,9 +29,8 @@ For a stored entry the loop over `l` is an axpy of a row of `B`: `addScaledBlock
 loop with the sum the other way round (`a * b + out`), which `SparseVector.axpy` depends on, so it is not
 reused: the two differ for a `+` that is not commutative, and at `Float64` in the payload of a NaN that is
 added to a NaN. The axpy `tensorAxpy` is called through a `Layout` per stored entry, so each entry
-would pay for the layout and the dispatch; the block form is a loop of its own on `USize`. The gap entry in
-`ai/notes/sparse_merge_gaps.md`, "The products with a dense matrix: the row-block forms of the two kernels above",
-is deferred to the index-storage unification, so these kernels stay.
+would pay for the layout and the dispatch; the block form is a loop of its own on `USize`. Rewriting these kernels as the row-block
+forms of the two kernels above is deferred to the index-storage unification, so they stay.
 
 ## Structure
 

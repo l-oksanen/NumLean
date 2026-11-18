@@ -63,7 +63,7 @@ with scalar entries.
 (`Internal/BlockMatrixProduct/Kernels.lean`, `Internal/BlockMatrixProduct/ScatterKernels.lean`), one pass each over the stored
 blocks, with the additions of the sums above in their order; the meaning is the `getElem_` theorems. A
 batched GEMV takes affine layouts and cannot read the blocks of `x` at `idx[k] * n`
-(`ai/notes/sparse_merge_gaps.md`, "A segmented block product with a gathered operand"). The bodies are inlined so
+(a segmented block product with a gathered operand has no batched form). The bodies are inlined so
 that the shape reaches the loops: call the products at a literal shape.
 
 ## The specification
@@ -139,8 +139,7 @@ At run time the row kernel (`Internal.blockMatVecMul`): the blocks of `x` gather
 block product per stored block and the sum over the row, in one pass with the accumulator in the
 output, and the same additions, so the same bits at `Float64`. The definition is inlined into the
 caller, so that the shape reaches the loop: call it at a literal shape. At a concrete scalar and a
-variable shape, the code generator does not finish (`ai/notes/sparse_merge_gaps.md`, "Code generation of
-`SmallTensor.matVecMul` at a concrete scalar"). -/
+variable shape, the code generator does not finish (`SmallTensor.matVecMul` at a concrete scalar). -/
 @[inline] def blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J) (x : Tensor (SmallTensor R h(n)) J) :
     Tensor (SmallTensor R h(m)) I :=
   Internal.blockMatVecMul A x

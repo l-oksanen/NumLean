@@ -28,7 +28,7 @@ layout read the other way: the rows of a CSR matrix are the columns of its trans
 `getElem_toDense_transpose` holds for every `X`. `toDense_transpose` states it with
 `Tensor.transpose`, which takes scalar entries (`[ArrayType Rs R] [HasDefaultFlatRepr R Rs]`),
 so it is stated for scalars (`Tensor.transposeBlocks` transposes entries with a flat representation, but the
-statement stays; `ai/notes/sparse_merge_gaps.md`, "`Tensor.transpose` for entries with a flat representation").
+statement stays).
 
 ## CSR ↔ CSC
 
@@ -186,8 +186,7 @@ end Matrix
 
 `Tensor.transpose` takes scalar entries (`[ArrayType Rs R] [HasDefaultFlatRepr R Rs]`), so these two
 statements are for a scalar entry type `R`; a matrix of blocks has `getElem_toDense_transpose` only
-(`ai/notes/sparse_merge_gaps.md`, "`Tensor.transpose` for entries with a flat representation": `Tensor.transposeBlocks`
-exists, the statements here are not restated with it). -/
+(`Tensor.transposeBlocks` exists, the statements here are not restated with it). -/
 
 section Scalar
 

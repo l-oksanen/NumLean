@@ -121,8 +121,6 @@ against it.
 * **Tests and benchmarks.** `Tests/Sparse/`: the `*IR.lean` files check the generated code, and the `*Run.lean` files run
   under `lake test`. The benchmark is `sparseBenchmark`, run by `scripts/bench_spmv.sh`, `scripts/bench_bsrmv.sh` and
   `scripts/bench_select.sh` against the C baselines of `Benchmarks/CBaseline/sparse/`.
-* **Origin.** Merged from NumLeanSparse. The merge plan is `ai/notes/sparse_merge_plan.md`; the design notes are
-  `ai/notes/sparse_first_pass_plan.md`, `ai/notes/sparse_kernel_definitions_plan.md` and `ai/notes/sparse_fem_support_plan.md`.
 
 # Layout
 

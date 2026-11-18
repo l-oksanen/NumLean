@@ -54,7 +54,7 @@ compiled expansion of the pointers and a compiled scatter, `O(nI * nJ + nnz)`, n
 
 `A.row i` is the row `i` as a `SparseVector X J`: the stored indices and values of the row, copied
 (`O(entries of the row)`). A `SparseVector` owns its arrays and no view type is added, since a second
-sparse-vector type would go against decision 1 of the plan (`ai/notes/sparse_first_pass_plan.md`).
+sparse-vector type would be a duplicate.
 
 ## The values of a fixed pattern
 

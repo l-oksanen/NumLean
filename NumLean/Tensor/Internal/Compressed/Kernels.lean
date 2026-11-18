@@ -36,9 +36,8 @@ is below `bound`. Where `o ≥ 1` this gives `so < bound`, so `so` is exact; whe
 value, so nothing overflows. Above `USize.size` the output is `Nat` and the arithmetic is on `Nat`
 (`positionsKernelNat`).
 
-`Ragged` has no expansion of its offsets into the segment of each value; `ai/notes/sparse_merge_gaps.md`
-("The segment of each value of a `Ragged`") defers it to the index-storage unification, and this kernel
-stays until then.
+`Ragged` has no expansion of its offsets into the segment of each value; adding it is deferred to the
+index-storage unification, and this kernel stays until then.
 -/
 
 @[expose] public section

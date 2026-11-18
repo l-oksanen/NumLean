@@ -22,15 +22,15 @@ public import NumLean.Storage.Internal.IndexArray.Raw
 /-!
 # The row kernel of the block product: gather, block product and segmented sum in one pass
 
-`A *ᵥ x` for `A : CsrMatrix (SmallTensor R h(m, n)) I J` and `x : Tensor (SmallTensor R h(n)) J` is, per rule 3 of `ai/notes/sparse_first_pass_plan.md`,
+`A *ᵥ x` for `A : CsrMatrix (SmallTensor R h(m, n)) I J` and `x : Tensor (SmallTensor R h(n)) J` is
 a gather of the blocks of `x` at the column indices, one small product `v.matVecMul xb` per stored
 block, and a segmented sum over the row pointers. As in the product with scalar entries
 (`Internal/SparseMatrixProduct/Kernels.lean`), the kernel does the three in one pass over the pointers:
 neither the gathered blocks (`nnz * n` scalars) nor the products (`nnz * m`) are stored. A batched
-GEMV would store both (`ai/notes/sparse_merge_gaps.md`, "A segmented block product with a gathered operand").
+GEMV would store both.
 
-The values are the flat storage of `A.values`, block `k` at `k * (m * n)`, row-major (decision 6,
-`SmallTensor.getElem_getElem_eq_getElem_flat`), and the blocks of `x` are those of `x.data`, block `j` at
+The values are the flat storage of `A.values`, block `k` at `k * (m * n)`, row-major
+(`SmallTensor.getElem_getElem_eq_getElem_flat`), and the blocks of `x` are those of `x.data`, block `j` at
 `j * n`. Block `o` of the output, at `o * m`, is the accumulator of the row `o`: it starts at `0` and every
 stored block of the row adds `v.matVecMul xb` to it, in place, in stored order: the additions of the
 fold (`CompressedLayout.foldSegment`, from `0`, the accumulator on the left, the small product of
@@ -60,8 +60,7 @@ straight-line scalar code at a covered shape (`SmallTensor.ofFn` of loads, the u
 `matVecMul`, one store per component, `SmallTensor.uwriteFlat`). At a variable shape the step dispatches on the shape
 at run time. A caller at a concrete scalar should call the product at a literal shape: with a variable
 shape, the step built at the concrete scalar is the dispatch over every covered shape for every
-component, which the code generator does not finish (`ai/notes/sparse_merge_gaps.md`, "Code generation of
-`SmallTensor.matVecMul` at a concrete scalar").
+component, which the code generator does not finish.
 
 ## The reads and writes
 
