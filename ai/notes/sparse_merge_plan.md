@@ -1173,3 +1173,311 @@ New modules with no NumLeanSparse source (the list 'New modules' of Phase 2 sect
 A downstream import of `NumLeanSparse` becomes `import NumLean` (everything) or `import NumLean.Sparse` (the sparse topic). An import of one module `NumLeanSparse.X` becomes the module on its line above; where a module moved out of `NumLean/Sparse/` (Phase 2), import it by its new name. The declaration names are those of Phase 1 section 4 and Phase 2 section 2 (renamed and deleted declarations). The test root `NumLeanSparseTests` becomes `Tests` (`Tests.lean`).
 
 Check (a script outside the repository, run on this tree). Counts: 117 library lines (84 stay under `NumLean.Sparse.*` with the same path, 23 moved by Phase 2, 10 deleted) and 51 test lines; the 51 tests are all `Tests.Sparse.*`. Every backticked target module is a file under `NumLean/` or `Tests/`. The 84 files of `NumLean/Sparse/` and `NumLean/Sparse.lean` (`find NumLean/Sparse -name '*.lean' | wc -l` plus 1) are the targets of exactly one line each, and no line has another `NumLean.Sparse.*` target. All 23 modules of the Phase 2 list 'Moved' are targets, all 10 modules of 'Deleted' are marked deleted (`Compressed.Fold`, `CooTensor.Sort` and `CooTensor.SortSpec`, which Phase 2 also lists as deleted, are the targets of moves above), and all 14 'New modules' are files. Every file of `Tests/Sparse/` is the target of one test line.
+
+#### 2. Renamed and deleted declarations
+
+**Phase 1:** none (Rule 1: the package was copied with no declaration renamed).
+
+The list below is Phase 2 section 2 written out, one declaration per line, with every `{…}` group and every "the same names with …" expanded and every name made full; the names in `…`, which the Phase 2 text leaves open, are filled in from the declaration names of `13b3695` (the end of Phase 1) and of today. A line is `` `old` → `new` (`module`) ``, or `` `old`: deleted, uses → `X` ``; `(new, …)` is a declaration with no old name. Names without `NumLean.` belong to Mathlib or core namespaces (`Fin`, `List`, `USize`, `UInt64`). A line with the same name on both sides is a declaration whose file moved. Where a declaration went through a Phase 2 name and a Phase 3 name (the `Fin.foldl` lemmas), the line goes from the Phase 1 name to the final one; the intermediate Phase 2 names are in 2.13. The module moves are in section 1; statements are unchanged unless the line says so.
+
+##### 2.1 Upstream-bound lemmas (`NumLean/Mathlib/`) and `Buffer.get_uset_eq_ite`
+
+- `NumLean.IndexArray.Internal.toNat_add_lt_of_lt` → `USize.toNat_add_lt_of_lt` (`NumLean.Mathlib.Data.UInt`)
+- `NumLean.IndexArray.Internal.toNat_mul_of_lt` → `USize.toNat_mul_of_lt` (`NumLean.Mathlib.Data.UInt`)
+- `NumLean.IndexArray.Internal.toNat_succ_of_lt` → `USize.toNat_succ_of_lt` (`NumLean.Mathlib.Data.UInt`)
+- `NumLean.IndexArray.Internal.toNat_toUSize_of_lt` → `USize.toNat_toUSize_of_lt` (`NumLean.Mathlib.Data.UInt`)
+- `NumLean.IndexArray.Internal.toNat_toUSize_mul_toUSize` → `USize.toNat_toUSize_mul_toUSize` (`NumLean.Mathlib.Data.UInt`)
+- `NumLean.IndexArray.Internal.toNat_affine_toUSize` → `USize.toNat_affine_toUSize` (`NumLean.Mathlib.Data.UInt`)
+- `NumLean.IndexArray.Internal.toNat_mul_block` → `USize.toNat_mul_block` (`NumLean.Mathlib.Data.UInt`)
+- `NumLean.IndexArray.Internal.toNat_mul_toUSize_block` → `USize.toNat_mul_toUSize_block` (`NumLean.Mathlib.Data.UInt`)
+- `NumLean.IndexArray.Internal.toNat_add_toUSize` → `USize.toNat_add_toUSize` (`NumLean.Mathlib.Data.UInt`)
+- `NumLean.IndexArray.Internal.pow31_le_usizeSize` → `USize.pow31_le_size` (`NumLean.Mathlib.Data.UInt`)
+- `NumLean.IndexArray.Internal.toNat_add_of_lt`: deleted, uses → `USize.toNat_add_of_lt_size` (implicit arguments)
+- `Fin.foldl_add_eq_add_sum` → `Fin.foldl_add_eq_add_sum` (`NumLean.Mathlib.Data.Fin.Foldl`; was a `_root_` lemma of `Sparse/Internal/Compressed/Fold.lean`)
+- `Fin.foldl_add_eq_sum` → `Fin.foldl_add_eq_sum` (`NumLean.Mathlib.Data.Fin.Foldl`; statement unchanged; reproved as the case `a = 0` of `Fin.foldl_add_eq_add_sum`)
+- `NumLean.Fin.foldl_eq_true_iff` → `Fin.foldl_eq_true_iff` (`NumLean.Mathlib.Data.Fin.Foldl`)
+- `NumLean.CompressedPattern.Internal.foldl_ite_eq` → `Fin.foldl_ite_eq` (`NumLean.Mathlib.Data.Fin.Foldl`)
+- `NumLean.CompressedPattern.Internal.foldl_append_of_step` → `Fin.foldl_append_of_step` (`NumLean.Mathlib.Data.Fin.Foldl`)
+- `NumLean.CompressedPattern.Internal.toNat_foldl_ite_add_one` → `UInt64.toNat_foldl_ite_add_one` (`NumLean.Mathlib.Data.UInt`)
+- `NumLean.CompressedPattern.Internal.map_filter_congr` → `List.map_filter_congr` (`NumLean.Mathlib.Data.List.Filter`)
+- `NumLean.List.card_filter_getElem` → `List.card_filter_getElem` (`NumLean.Mathlib.Data.Fintype.Fin`)
+- `NumLean.CompressedPattern.Internal.sum_filter_castSucc_lt` → `Fin.sum_filter_castSucc_lt` (`NumLean.Mathlib.Data.Fintype.BigOperators`)
+- `NumLean.CompressedPattern.Internal.get_uset_eq_ite` → `NumLean.Buffer.get_uset_eq_ite` (`NumLean.Storage.BufferOpsLemmas`; was for `Buffer UInt64`, now for every `Buffer K`)
+
+##### 2.2 Small `Tensor`, `Index` and `SmallTensor` lemmas and the primed reindex lemmas
+
+- `NumLean.Tensor.getElem_reindex_of_fin'`: deleted, uses → `NumLean.Tensor.getElem_reindex_of_fin`
+- `NumLean.Tensor.getElem_reindex_to_fin'`: deleted, uses → `NumLean.Tensor.getElem_reindex_to_fin`
+- `NumLean.Tensor.toFin_pair` → `NumLean.IndexType.toFin_pair` (`NumLean.Index.Instances.IndexType`)
+- `NumLean.Tensor.val_toFin_pair` → `NumLean.IndexType.val_toFin_pair` (`NumLean.Index.Instances.IndexType`)
+- `NumLean.CompressedLayout.Internal.getElem_eq_get_data` → `NumLean.Tensor.getElem_eq_get_data` (`NumLean.Tensor.Internal.Flat`)
+- `NumLean.Tensor.matrixEquiv_transpose` → `NumLean.Tensor.matrixEquiv_transpose` (`NumLean.Tensor.Algebra.ProductsLemmas`; was in `Internal/SparseMatrixMathlib/TensorEquiv.lean`)
+- `NumLean.SmallTensor.size_flat_blocks` → `NumLean.SmallTensor.size_flat_blocks` (`NumLean.SmallTensor.Convert`; was in `Internal/BlockMatrixProduct/Layout.lean`)
+- `NumLean.SmallTensor.blockIndex_lt` → `NumLean.SmallTensor.blockIndex_lt` (`NumLean.SmallTensor.Convert`; was in `Internal/BlockMatrixProduct/Layout.lean`)
+- `NumLean.SmallTensor.getElem_getElem_eq_getElem_flat` → `NumLean.SmallTensor.getElem_getElem_eq_getElem_flat` (`NumLean.SmallTensor.Convert`; was in `Internal/BlockMatrixProduct/Layout.lean`)
+- `NumLean.Internal.getElem_sum_stensor` → `NumLean.SmallTensor.getElem_sum` (`NumLean.SmallTensor.Equiv`)
+- `NumLean.Internal.matVecMul_zero_left` → `NumLean.SmallTensor.matVecMul_zero_left` (`NumLean.SmallTensor.LinAlgLemmas`)
+- `NumLean.Internal.transpose_matVecMul_zero_left` → `NumLean.SmallTensor.transpose_matVecMul_zero_left` (`NumLean.SmallTensor.LinAlgLemmas`)
+
+##### 2.3 Early-exit and `USize` loops in `Loop/`; `IndexInteger.allRange`
+
+- `NumLean.IndexInteger.rcoNativeEntriesFrom_usize_map_toNat` → `NumLean.rcoNativeEntriesFrom_usize_map_toNat` (`NumLean.Loop.Internal.RcoNative`)
+- `NumLean.CompressedPattern.Internal.rangeLoop_eq_foldl` → `NumLean.rangeLoop_eq_foldl` (`NumLean.Loop.Internal.RcoNative`)
+- `NumLean.CompressedPattern.Internal.toUSize_add_lt` → `NumLean.toUSize_add_lt` (`NumLean.Loop.Internal.RcoNative`)
+- `NumLean.CompressedPattern.Internal.obs_foldl_eq_foldl` → `Fin.obs_foldl_eq_foldl` (`NumLean.Mathlib.Data.Fin.Foldl`; Phase 2 moved it to `NumLean.obs_foldl_eq_foldl`; Phase 3 to `Fin.`)
+- `NumLean.SparseVector.Internal.scatter_obs_eq_foldl` → `NumLean.scatter_obs_eq_foldl` (`NumLean.Loop.Internal.RcoNative`)
+- `NumLean.SparseVector.Internal.foldl_write_of_eq` → `Fin.foldl_write_of_eq` (`NumLean.Mathlib.Data.Fin.Foldl`; Phase 2 moved it to `NumLean.foldl_write_of_eq`; Phase 3 to `Fin.`)
+- `NumLean.SparseVector.Internal.foldl_write_of_forall_ne` → `Fin.foldl_write_of_forall_ne` (`NumLean.Mathlib.Data.Fin.Foldl`; Phase 2 moved it to `NumLean.foldl_write_of_forall_ne`; Phase 3 to `Fin.`)
+- `NumLean.SparseVector.Internal.foldl_update_of_eq` → `Fin.foldl_update_of_eq` (`NumLean.Mathlib.Data.Fin.Foldl`; Phase 2 moved it to `NumLean.foldl_update_of_eq`; Phase 3 to `Fin.`)
+- `NumLean.SparseVector.Internal.foldl_update_of_forall_ne` → `Fin.foldl_update_of_forall_ne` (`NumLean.Mathlib.Data.Fin.Foldl`; Phase 2 moved it to `NumLean.foldl_update_of_forall_ne`; Phase 3 to `Fin.`)
+- `NumLean.allRcoNative` (new, `NumLean.Loop.Internal.RcoNative`)
+- `NumLean.allRcoNativeLoop` (new, `NumLean.Loop.Internal.RcoNative`)
+- `NumLean.allRcoNativeLoop_eq_all` (new, `NumLean.Loop.Internal.RcoNative`)
+- `NumLean.allRcoNative_eq_true` (new, `NumLean.Loop.Internal.RcoNative`)
+- `NumLean.IndexInteger.allRange`: deleted, uses → `NumLean.allRcoNative` (`allRcoNative (start...stop) fun k hk => p (uget s k _)`)
+- `NumLean.IndexInteger.allRange.loop`: deleted, uses → `NumLean.allRcoNative` (`allRcoNative (start...stop) fun k hk => p (uget s k _)`)
+- `NumLean.IndexInteger.allRange.loop_eq_true_iff`: deleted, uses → `NumLean.allRcoNative` (`allRcoNative (start...stop) fun k hk => p (uget s k _)`)
+- `NumLean.IndexInteger.allRange_eq_true_iff`: deleted, uses → `NumLean.allRcoNative` (`allRcoNative (start...stop) fun k hk => p (uget s k _)`)
+
+##### 2.4 `IndexArray` and `IndexInteger` in `Storage/`
+
+- `NumLean.IndexArray.offsetsValid_ofBuffer64_iff` → `NumLean.IndexArray.offsetsValid_ofBuffer64_iff` (`NumLean.Tensor.Ragged`; was in `Internal/IndexArray/Raw.lean`)
+
+##### 2.5 `Tensor.countOffsets` for `countPointers`
+
+- `NumLean.CompressedPattern.countPointers` → `NumLean.Tensor.countOffsets` (`NumLean.Tensor.Bucket`; parameter `nSeg` is now `nBuckets`)
+- `NumLean.CompressedPattern.getElem_countPointers` → `NumLean.Tensor.getElem_countOffsets` (`NumLean.Tensor.Bucket`)
+- `NumLean.CompressedPattern.offsetsValid_countPointers` → `NumLean.Tensor.offsetsValid_countOffsets` (`NumLean.Tensor.Bucket`)
+- `NumLean.CompressedPattern.getElem_countPointers_last` → `NumLean.Tensor.getElem_countOffsets_last` (`NumLean.Tensor.Bucket`)
+- `NumLean.CompressedPattern.lt_countPointers_iff` → `NumLean.Tensor.lt_countOffsets_iff` (`NumLean.Tensor.Bucket`)
+- `NumLean.CompressedPattern.countPointers_le_and_lt_iff` → `NumLean.Tensor.countOffsets_le_and_lt_iff` (`NumLean.Tensor.Bucket`)
+- `NumLean.CompressedPattern.Internal.countPointers` → `NumLean.Tensor.Internal.countOffsets` (`NumLean.Tensor.Internal.CountOffsetsDispatch`)
+- `NumLean.CompressedPattern.Internal.countPointersFormula` → `NumLean.Tensor.Internal.countOffsetsFormula` (`NumLean.Tensor.Internal.CountOffsets`)
+- `NumLean.CompressedPattern.Internal.countPointersArray` → `NumLean.Tensor.Internal.countOffsetsArray` (`NumLean.Tensor.Internal.CountOffsets`)
+- `NumLean.CompressedPattern.Internal.countPointersArray_eq` → `NumLean.Tensor.Internal.countOffsetsArray_eq` (`NumLean.Tensor.Internal.CountOffsetsDispatch`)
+- `NumLean.CompressedPattern.Internal.countPointers_eq` → `NumLean.Tensor.Internal.countOffsets_eq` (`NumLean.Tensor.Internal.CountOffsetsDispatch`)
+- `NumLean.CompressedPattern.Internal.getElem_countPointers` → `NumLean.Tensor.Internal.getElem_countOffsets` (`NumLean.Tensor.Internal.CountOffsetsDispatch`)
+- `NumLean.CompressedPattern.Internal.countPointersKernel` → `NumLean.Tensor.Internal.countOffsetsKernel` (`NumLean.Tensor.Internal.CountOffsets`)
+- `NumLean.CompressedPattern.Internal.countPointersKernel_eq` → `NumLean.Tensor.Internal.countOffsetsKernel_eq` (`NumLean.Tensor.Internal.CountOffsetsSpec`)
+- `NumLean.CompressedPattern.Internal.countLoop` → `NumLean.Tensor.Internal.countLoop` (`NumLean.Tensor.Internal.CountOffsets`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CompressedPattern.Internal.prefixLoop` → `NumLean.Tensor.Internal.prefixLoop` (`NumLean.Tensor.Internal.CountOffsets`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CompressedPattern.Internal.CountFit` → `NumLean.Tensor.Internal.CountFit` (`NumLean.Tensor.Internal.CountOffsets`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CompressedPattern.Internal.toNat_get_countLoop_aux` → `NumLean.Tensor.Internal.toNat_get_countLoop_aux` (`NumLean.Tensor.Internal.CountOffsetsSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CompressedPattern.Internal.toNat_get_countLoop` → `NumLean.Tensor.Internal.toNat_get_countLoop` (`NumLean.Tensor.Internal.CountOffsetsSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CompressedPattern.Internal.size_prefixLoop` → `NumLean.Tensor.Internal.size_prefixLoop` (`NumLean.Tensor.Internal.CountOffsetsSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CompressedPattern.Internal.uget_prefixLoop_of_lt` → `NumLean.Tensor.Internal.uget_prefixLoop_of_lt` (`NumLean.Tensor.Internal.CountOffsetsSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CompressedPattern.Internal.toNat_uget_prefixLoop_of_le` → `NumLean.Tensor.Internal.toNat_uget_prefixLoop_of_le` (`NumLean.Tensor.Internal.CountOffsetsSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CompressedPattern.Internal.sum_card_filter_eq_card_filter_lt` → `NumLean.Tensor.Internal.sum_card_filter_eq_card_filter_lt` (`NumLean.Tensor.Internal.CountOffsetsSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CompressedPattern.Internal.countPointersKernel_selectionTable` → `NumLean.CompressedPattern.Internal.countOffsetsKernel_selectionTable` (`NumLean.Sparse.Internal.SparseMatrixSubmatrix.KernelSpec`)
+- `NumLean.CompressedLayout.Internal.lt_countPointers_iff_of_sort` → `NumLean.CompressedLayout.Internal.lt_countOffsets_iff_of_sort` (`NumLean.Sparse.Internal.Compressed.CompressByInnerSpec`)
+- `NumLean.CompressedLayout.Internal.countPointers_segment_iff_of_sort` → `NumLean.CompressedLayout.Internal.countOffsets_segment_iff_of_sort` (`NumLean.Sparse.Internal.Compressed.CompressByInnerSpec`)
+- `NumLean.Tensor.Internal.getElem_countOffsets` (new, `NumLean.Tensor.Internal.CountOffsetsDispatch`; the proof of the tier-1 law `Tensor.getElem_countOffsets`)
+- `NumLean.Tensor.Internal.offsetsValid_countOffsets` (new, `NumLean.Tensor.Internal.CountOffsetsDispatch`; the proof of the tier-1 law `Tensor.offsetsValid_countOffsets`)
+- `NumLean.Tensor.Internal.getElem_countOffsets_last` (new, `NumLean.Tensor.Internal.CountOffsetsDispatch`; the proof of the tier-1 law `Tensor.getElem_countOffsets_last`)
+- `NumLean.Tensor.Internal.lt_countOffsets_iff` (new, `NumLean.Tensor.Internal.CountOffsetsDispatch`; the proof of the tier-1 law `Tensor.lt_countOffsets_iff`)
+- `NumLean.Tensor.Internal.countOffsets_le_and_lt_iff` (new, `NumLean.Tensor.Internal.CountOffsetsDispatch`; the proof of the tier-1 law `Tensor.countOffsets_le_and_lt_iff`)
+
+##### 2.6 `CompressedPattern`, `CompressedLayout` and the folds in `Tensor/Compressed.lean`; `entry`
+
+- `NumLean.CompressedPattern.segmentLength` → `NumLean.CompressedPattern.segmentLength` (`NumLean.Tensor.Compressed`; module moved, name unchanged)
+- `NumLean.CompressedPattern.start_add_segmentLength` → `NumLean.CompressedPattern.start_add_segmentLength` (`NumLean.Tensor.Compressed`; module moved, name unchanged)
+- `NumLean.CompressedPattern.start_add_segmentLength_le` → `NumLean.CompressedPattern.start_add_segmentLength_le` (`NumLean.Tensor.Compressed`; module moved, name unchanged)
+- `NumLean.CompressedLayout.segmentPosition` → `NumLean.CompressedLayout.segmentPosition` (`NumLean.Tensor.Compressed`; module moved, name unchanged)
+- `NumLean.CompressedLayout.innerIndex` → `NumLean.CompressedLayout.innerIndex` (`NumLean.Tensor.Compressed`; module moved, name unchanged)
+- `NumLean.CompressedLayout.foldSegment` → `NumLean.CompressedLayout.foldSegment` (`NumLean.Tensor.Compressed`; module moved, name unchanged)
+- `NumLean.CompressedLayout.foldInner` → `NumLean.CompressedLayout.foldInner` (`NumLean.Tensor.Compressed`; module moved, name unchanged)
+- `NumLean.CompressedLayout.foldStored` → `NumLean.CompressedLayout.foldStored` (`NumLean.Tensor.Compressed`; module moved, name unchanged)
+- `NumLean.CompressedLayout.innerIndex_segmentPosition_injective` → `NumLean.CompressedLayout.innerIndex_segmentPosition_injective` (`NumLean.Tensor.CompressedLemmas`; module moved, name unchanged)
+- `NumLean.CompressedLayout.get_innerIndex_segmentPosition` → `NumLean.CompressedLayout.get_innerIndex_segmentPosition` (`NumLean.Tensor.CompressedLemmas`; module moved, name unchanged)
+- `NumLean.CompressedLayout.get_eq_zero_of_not_mem` → `NumLean.CompressedLayout.get_eq_zero_of_not_mem` (`NumLean.Tensor.CompressedLemmas`; module moved, name unchanged)
+- `NumLean.CompressedLayout.foldSegment_add_eq_sum` → `NumLean.CompressedLayout.foldSegment_add_eq_sum` (`NumLean.Tensor.CompressedLemmas`; module moved, name unchanged)
+- `NumLean.CompressedLayout.foldInner_add_eq_sum` → `NumLean.CompressedLayout.foldInner_add_eq_sum` (`NumLean.Tensor.CompressedLemmas`; module moved, name unchanged)
+- `NumLean.CompressedPattern` → `NumLean.CompressedPattern` (`NumLean.Tensor.Compressed`; module moved, name unchanged)
+- `NumLean.CompressedLayout` → `NumLean.CompressedLayout` (`NumLean.Tensor.Compressed`; module moved, name unchanged)
+- `NumLean.SparseVector.Internal.entry` → `NumLean.Tensor.Internal.entry` (`NumLean.Tensor.Internal.Compressed.Entry`)
+- `NumLean.SparseVector.Internal.entry_map` → `NumLean.Tensor.Internal.entry_map` (`NumLean.Tensor.Internal.Compressed.Entry`)
+- `NumLean.SparseVector.Internal.entry_add` → `NumLean.Tensor.Internal.entry_add` (`NumLean.Tensor.Internal.Compressed.Entry`)
+
+##### 2.7 `Tensor.gatherAt` and `IndexArray.gather`
+
+- `NumLean.Tensor.gatherAt` → `NumLean.Tensor.gatherAt` (`NumLean.Tensor.Gather`; was in `Sparse/Gather.lean`)
+- `NumLean.Tensor.getElem_gatherAt` → `NumLean.Tensor.getElem_gatherAt` (`NumLean.Tensor.Gather`; was in `Sparse/Gather.lean`)
+- `NumLean.Gather.Internal.gatherKernel` → `NumLean.Tensor.Internal.gatherAtKernel` (`NumLean.Tensor.Internal.GatherAt.Kernels`)
+- `NumLean.Gather.Internal.fit_of_gatherKernel_eq_some` → `NumLean.Tensor.Internal.fit_of_gatherAtKernel_eq_some` (`NumLean.Tensor.Internal.GatherAt.Spec`)
+- `NumLean.Gather.Internal.getElem_gatherKernel` → `NumLean.Tensor.Internal.getElem_gatherAtKernel` (`NumLean.Tensor.Internal.GatherAt.Spec`)
+- `NumLean.CompressedLayout.Internal.gatherLoop` → `NumLean.IndexArray.Internal.gatherLoop` (`NumLean.Tensor.Internal.IndexArrayGather`; generalised from `LookupMap n n` to `LookupMap m n`)
+- `NumLean.CompressedLayout.Internal.gatherKernel` → `NumLean.IndexArray.Internal.gatherKernel` (`NumLean.Tensor.Internal.IndexArrayGather`; generalised from `LookupMap n n` to `LookupMap m n`)
+- `NumLean.CompressedLayout.Internal.gatherLoop_inv` → `NumLean.IndexArray.Internal.gatherLoop_inv` (`NumLean.Tensor.Internal.IndexArrayGather`)
+- `NumLean.CompressedLayout.Internal.entry_wrap_eq` → `NumLean.IndexArray.Internal.entry_wrap_eq` (`NumLean.Tensor.Internal.IndexArrayGather`)
+- `NumLean.CompressedLayout.Internal.getElem_gatherKernel` → `NumLean.IndexArray.Internal.getElem_gatherKernel` (`NumLean.Tensor.Internal.IndexArrayGather`)
+- `NumLean.CompressedLayout.Internal.gatherIndicesFormula` → `NumLean.IndexArray.Internal.gatherFormula` (`NumLean.Tensor.Internal.IndexArrayGather`)
+- `NumLean.CompressedLayout.Internal.gatherIndicesArray` → `NumLean.IndexArray.Internal.gatherArray` (`NumLean.Tensor.Internal.IndexArrayGather`)
+- `NumLean.CompressedLayout.Internal.gatherIndicesArray_eq` → `NumLean.IndexArray.Internal.gatherArray_eq` (`NumLean.Tensor.Internal.IndexArrayGather`)
+- `NumLean.CompressedLayout.Internal.gatherIndices` → `NumLean.IndexArray.Internal.gather` (`NumLean.Tensor.Internal.IndexArrayGather`; no `bound` argument)
+- `NumLean.CompressedLayout.Internal.gatherIndices_eq` → `NumLean.IndexArray.Internal.gather_eq` (`NumLean.Tensor.Internal.IndexArrayGather`)
+- `NumLean.CompressedLayout.Internal.getElem_gatherIndices` → `NumLean.IndexArray.Internal.getElem_gather` (`NumLean.Tensor.Internal.IndexArrayGather`)
+- `NumLean.CompressedLayout.Internal.bounded_gatherIndices` → `NumLean.IndexArray.Bounded.gather` (`NumLean.Tensor.Gather`)
+- `NumLean.IndexArray.Internal.getElem_gatherFormula` (new, `NumLean.Tensor.Internal.IndexArrayGather`)
+- `NumLean.IndexArray.gather` (new, `NumLean.Tensor.Gather`)
+- `NumLean.IndexArray.getElem_gather` (new, `NumLean.Tensor.Gather`)
+- `NumLean.CooTensor.Internal.uget_table_lt` → `NumLean.Tensor.LookupMap.Internal.uget_table_lt` (`NumLean.Tensor.Internal.LookupMapRead`; now for `LookupMap m n`)
+- `NumLean.CooTensor.Internal.sourceAt` → `NumLean.Tensor.LookupMap.Internal.sourceAt` (`NumLean.Tensor.Internal.LookupMapRead`; now for `LookupMap m n`)
+- `NumLean.CooTensor.Internal.toNat_sourceAt` → `NumLean.Tensor.LookupMap.Internal.toNat_sourceAt` (`NumLean.Tensor.Internal.LookupMapRead`; now for `LookupMap m n`)
+- `NumLean.CompressedLayout.Internal.sorted_gatherIndices_of_sort` → `NumLean.CompressedLayout.Internal.sorted_gather_of_sort` (`NumLean.Sparse.Internal.Compressed.CompressByInner`)
+
+##### 2.8 `ArrayType.scatterBlocks` and `scatterAddBlocks`
+
+- `NumLean.SparseVector.Internal.copyBlock`: deleted, uses → `NumLean.ArrayType.scatterBlocks`, `NumLean.ArrayType.scatterAddBlocks`
+- `NumLean.SparseVector.Internal.copyBlock.loop`: deleted, uses → `NumLean.ArrayType.scatterBlocks`, `NumLean.ArrayType.scatterAddBlocks`
+- `NumLean.SparseVector.Internal.axpyBlock`: deleted, uses → `NumLean.ArrayType.scatterBlocks`, `NumLean.ArrayType.scatterAddBlocks`
+- `NumLean.SparseVector.Internal.axpyBlock.loop`: deleted, uses → `NumLean.ArrayType.scatterBlocks`, `NumLean.ArrayType.scatterAddBlocks`
+- `NumLean.SparseVector.Internal.BlockOp`: deleted, uses → `NumLean.ArrayType.scatterBlocks`, `NumLean.ArrayType.scatterAddBlocks`
+- `NumLean.SparseVector.Internal.scatterLoop`: deleted, uses → `NumLean.ArrayType.scatterBlocks`, `NumLean.ArrayType.scatterAddBlocks`
+- `NumLean.ArrayType.scatterBlocks` (new, `NumLean.Interface.ArrayTypeScatter`)
+- `NumLean.ArrayType.scatterAddBlocks` (new, `NumLean.Interface.ArrayTypeScatter`)
+- `NumLean.ArrayType.ScatterFit` (new, `NumLean.Interface.ArrayTypeScatter`)
+- `NumLean.ArrayType.Internal.writeBlockLoop` (new, `NumLean.Interface.ArrayTypeScatter`)
+- `NumLean.ArrayType.Internal.writeBlock` (new, `NumLean.Interface.ArrayTypeScatter`)
+- `NumLean.ArrayType.Internal.addBlockLoop` (new, `NumLean.Interface.ArrayTypeScatter`)
+- `NumLean.ArrayType.Internal.addBlock` (new, `NumLean.Interface.ArrayTypeScatter`)
+- `NumLean.ArrayType.Internal.blocksLoop` (new, `NumLean.Interface.ArrayTypeScatter`)
+- `NumLean.SparseVector.Internal.get_scatterLoop`: deleted, uses → `NumLean.ArrayType.get_scatterBlocks`, `NumLean.ArrayType.get_scatterAddBlocks`, `NumLean.ArrayType.Internal.get_blocksLoop`
+- `NumLean.SparseVector.Internal.get_copyBlock`: deleted, uses → `NumLean.ArrayType.Internal.get_writeBlock`
+- `NumLean.SparseVector.Internal.get_axpyBlock`: deleted, uses → `NumLean.ArrayType.Internal.get_addBlock`
+- `NumLean.ArrayType.get_scatterBlocks_of_injective` (new, `NumLean.Interface.ArrayTypeScatterLemmas`)
+- `NumLean.ArrayType.get_scatterBlocks_of_forall_ne` (new, `NumLean.Interface.ArrayTypeScatterLemmas`)
+- `NumLean.ArrayType.size_scatterBlocks` (new, `NumLean.Interface.ArrayTypeScatterLemmas`)
+- `NumLean.ArrayType.size_scatterAddBlocks` (new, `NumLean.Interface.ArrayTypeScatterLemmas`)
+- `NumLean.SparseVector.Internal.get_blockLoop` → `NumLean.ArrayType.get_blockLoop` (`NumLean.Interface.ArrayTypeScatterLemmas`)
+- `NumLean.SparseVector.Internal.mem_block_iff` → `NumLean.ArrayType.mem_block_iff` (`NumLean.Interface.ArrayTypeScatterLemmas`)
+- `NumLean.SparseVector.Internal.size_uset`: deleted, uses → `NumLean.ArrayType.size_uset` (a duplicate)
+
+##### 2.9 `LookupMap.comp` and the radix sort
+
+- `NumLean.CooTensor.Internal.lookupComp` → `NumLean.Tensor.LookupMap.comp` (`NumLean.Tensor.Lookup`)
+- `NumLean.CooTensor.Internal.get_lookupComp` → `NumLean.Tensor.LookupMap.get_comp` (`NumLean.Tensor.Lookup`)
+- `NumLean.CooTensor.Internal.lookupTensor` → `NumLean.Tensor.LookupMap.toTensor` (`NumLean.Tensor.Lookup`)
+- `NumLean.CooTensor.Internal.getNat!_data_eq` → `NumLean.Tensor.getNat!_data_eq` (`NumLean.Tensor.Lookup`)
+- `NumLean.CooTensor.Internal.getNat!_lookupComp`: deleted (no user)
+- `NumLean.CooTensor.Internal.StableSortOf` → `NumLean.Tensor.StableSortOf` (`NumLean.Tensor.Bucket`)
+- `NumLean.CooTensor.Internal.StableSortOf.surjective` → `NumLean.Tensor.StableSortOf.surjective` (`NumLean.Tensor.Bucket`)
+- `NumLean.CooTensor.Internal.StableSortOf.bijective` → `NumLean.Tensor.StableSortOf.bijective` (`NumLean.Tensor.Bucket`)
+- `NumLean.CooTensor.Internal.StableSortOf.congr` → `NumLean.Tensor.StableSortOf.congr` (`NumLean.Tensor.Bucket`)
+- `NumLean.CooTensor.Internal.StableSortOf.eq_sort` → `NumLean.Tensor.StableSortOf.eq_sort` (`NumLean.Tensor.Bucket`)
+- `NumLean.CooTensor.Internal.StableSortOf.comp` → `NumLean.Tensor.StableSortOf.comp` (`NumLean.Tensor.Bucket`)
+- `NumLean.CooTensor.Internal.sortPermutation` → `NumLean.Tensor.radixSortAt?` (`NumLean.Tensor.RadixSort`; a wrapper of the kernel `Tensor.Internal.radixSortAt?`)
+- `NumLean.CooTensor.Internal.sortPermutation_spec` → `NumLean.Tensor.radixSortAt?_spec` (`NumLean.Tensor.RadixSort`; proved by `Tensor.Internal.radixSortAt?_spec`)
+- `NumLean.CooTensor.Internal.sortPermutationStorage` → `NumLean.Tensor.Internal.radixSortStorage` (`NumLean.Tensor.Internal.RadixSort`)
+- `NumLean.Tensor.radixSort?` (new, `NumLean.Tensor.RadixSort`)
+- `NumLean.Tensor.radixSort?_spec` (new, `NumLean.Tensor.RadixSort`)
+- `NumLean.Tensor.Internal.radixSortAt?` (new, `NumLean.Tensor.Internal.RadixSort`)
+- `NumLean.Tensor.Internal.radixSortAt?_spec` (new, `NumLean.Tensor.Internal.RadixSortSpec`)
+- `NumLean.CooTensor.Internal.wordDigits` → `NumLean.Tensor.Internal.wordDigits` (`NumLean.Tensor.Internal.RadixSort`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.natDigits` → `NumLean.Tensor.Internal.natDigits` (`NumLean.Tensor.Internal.RadixSort`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.passDigits` → `NumLean.Tensor.Internal.passDigits` (`NumLean.Tensor.Internal.RadixSort`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.passBuckets` → `NumLean.Tensor.Internal.passBuckets` (`NumLean.Tensor.Internal.RadixSort`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.bucketPass` → `NumLean.Tensor.Internal.bucketPass` (`NumLean.Tensor.Internal.RadixSort`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.radixLoop` → `NumLean.Tensor.Internal.radixLoop` (`NumLean.Tensor.Internal.RadixSort`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.boundBits` → `NumLean.Tensor.Internal.boundBits` (`NumLean.Tensor.Internal.RadixSort`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.sortPlan` → `NumLean.Tensor.Internal.sortPlan` (`NumLean.Tensor.Internal.RadixSort`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.stableSortOf_bucketPass` → `NumLean.Tensor.Internal.stableSortOf_bucketPass` (`NumLean.Tensor.Internal.RadixSortSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.bucket?_keys` → `NumLean.Tensor.Internal.bucket?_keys` (`NumLean.Tensor.Internal.RadixSortSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.sortPlan_spec` → `NumLean.Tensor.Internal.sortPlan_spec` (`NumLean.Tensor.Internal.RadixSortSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.getNat!_passDigits` → `NumLean.Tensor.Internal.getNat!_passDigits` (`NumLean.Tensor.Internal.RadixSortSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.radixLoop_spec` → `NumLean.Tensor.Internal.radixLoop_spec` (`NumLean.Tensor.Internal.RadixSortSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.sortPasses_spec` → `NumLean.Tensor.Internal.sortPasses_spec` (`NumLean.Tensor.Internal.RadixSortSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.passDigits_sortPlan` → `NumLean.Tensor.Internal.passDigits_sortPlan` (`NumLean.Tensor.Internal.RadixSortSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.boundBits_le` → `NumLean.Tensor.Internal.boundBits_le` (`NumLean.Tensor.Internal.RadixSortSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.le_two_pow_boundBits` → `NumLean.Tensor.Internal.le_two_pow_boundBits` (`NumLean.Tensor.Internal.RadixSortSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.getNat!_gather_data` → `NumLean.Tensor.Internal.getNat!_gather_data` (`NumLean.Tensor.Internal.RadixSortSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CooTensor.Internal.getNat!_map_uint64` → `NumLean.Tensor.Internal.getNat!_map_uint64` (`NumLean.Tensor.Internal.RadixSortSpec`; name unchanged, namespace `Tensor.Internal`)
+- `NumLean.CompressedLayout.Internal.stableSortOf_sortPermutation` → `NumLean.CompressedLayout.Internal.stableSortOf_radixSortAt?` (`NumLean.Sparse.Internal.Compressed.CompressByInner`)
+- `NumLean.Tensor.LookupMap.getNat!_table_eq_get` (new, `NumLean.Tensor.Lookup`; not named in the record; found by the name comparison)
+
+##### 2.10 Small tensor reads and writes at a `USize` offset, `unrolledSum_eq_foldl`, `Tensor.transposeBlocks`
+
+- `NumLean.CompressedLayout.Internal.blockRead` → `NumLean.SmallTensor.ureadFlat` (`NumLean.SmallTensor.Internal.HasFlatRepr`; any shape)
+- `NumLean.CompressedLayout.Internal.blockWrites` → `NumLean.SmallTensor.uwriteFlat` (`NumLean.SmallTensor.Internal.HasFlatRepr`; rank 1, `SmallTensor R h(m)`)
+- `NumLean.CompressedLayout.Internal.BlockWrites` → `NumLean.SmallTensor.BlockWrites` (`NumLean.SmallTensor.Internal.HasFlatRepr`)
+- `NumLean.CompressedLayout.Internal.BlockWrites.andThen` → `NumLean.SmallTensor.BlockWrites.andThen` (`NumLean.SmallTensor.Internal.HasFlatRepr`)
+- `NumLean.CompressedLayout.Internal.getElem_blockRead` → `NumLean.SmallTensor.getElem_ureadFlat` (`NumLean.SmallTensor.Internal.HasFlatReprLemmas`)
+- `NumLean.CompressedLayout.Internal.get_blockWrites` → `NumLean.SmallTensor.get_uwriteFlat` (`NumLean.SmallTensor.Internal.HasFlatReprLemmas`)
+- `NumLean.CompressedLayout.Internal.size_blockWrites` → `NumLean.SmallTensor.size_uwriteFlat` (`NumLean.SmallTensor.Internal.HasFlatReprLemmas`)
+- `NumLean.CompressedLayout.Internal.BlockWrites.run_unrolledSum` → `NumLean.SmallTensor.BlockWrites.run_unrolledSum` (`NumLean.SmallTensor.Internal.HasFlatReprLemmas`)
+- `NumLean.CompressedLayout.Internal.blockRead_eq_getElem` → `NumLean.CompressedLayout.Internal.ureadFlat_eq_getElem` (`NumLean.Sparse.Internal.BlockMatrixProduct.KernelsSpec`)
+- `NumLean.CompressedLayout.Internal.getElem_blockWrites` → `NumLean.CompressedLayout.Internal.getElem_uwriteFlat_block` (`NumLean.Sparse.Internal.BlockMatrixProduct.KernelsSpec`)
+- `NumLean.SmallTensor.unrolledSum_eq_foldl` → `NumLean.SmallTensor.unrolledSum_eq_foldl` (`NumLean.SmallTensor.Internal.Sum`; now in `Internal/Sum.lean`, statement unchanged)
+- `NumLean.SmallTensor.unrolledSum_eq_foldl_of_le`: deleted (now a private helper; the public name disappears)
+- `NumLean.Tensor.transposeBlocks` (new, `NumLean.Tensor.Transpose`)
+- `NumLean.Tensor.getElem_transposeBlocks` (new, `NumLean.Tensor.Transpose`)
+- `NumLean.Tensor.transposeBlocks_eq_transpose` (new, `NumLean.Tensor.Transpose`)
+
+##### 2.11 `Buffer.usize`, `Buffer.pushAt` and the loops that use `pushAt`
+
+- `NumLean.Buffer.usize` (new, `NumLean.Storage.Buffer`)
+- `NumLean.Buffer.usizeCold` (new, `NumLean.Storage.Buffer`)
+- `NumLean.Buffer.usize_ofByteArray` (new, `NumLean.Storage.BufferLemmas`)
+- `NumLean.Buffer.toNat_usize_le` (new, `NumLean.Storage.BufferLemmas`)
+- `NumLean.Buffer.toNat_usize` (new, `NumLean.Storage.BufferLemmas`)
+- `NumLean.Buffer.usize_eq` (new, `NumLean.Storage.BufferLemmas`)
+- `NumLean.Buffer.pushAt` (new, `NumLean.Storage.BufferOps`)
+- `NumLean.Buffer.pushAt_eq` (new, `NumLean.Storage.BufferOpsLemmas`)
+- `NumLean.Buffer.pushAt_ofByteArray` (new, `NumLean.Storage.BufferOpsLemmas`)
+- `NumLean.Buffer.size_pushAt` (new, `NumLean.Storage.BufferOpsLemmas`)
+- `NumLean.Buffer.pushAtBytes` (new, `NumLean.Storage.Internal.BufferOps`)
+- `NumLean.Buffer.rel_pushAtBytes` (new, `NumLean.Storage.Internal.BufferOps`)
+- `NumLean.Buffer.pushAtBody` (new, `NumLean.Storage.Internal.BufferOps`)
+- `NumLean.Buffer.pushAtBody_eq` (new, `NumLean.Storage.Internal.BufferOps`)
+- `NumLean.Buffer.growCold` (new, `NumLean.Storage.Internal.BufferOps`)
+- `NumLean.Buffer.endCold` (new, `NumLean.Storage.Internal.BufferOps`)
+- `NumLean.Buffer.endCold_add_le_size_growCold` (new, `NumLean.Storage.Internal.BufferOps`)
+- `NumLean.Buffer.pushCold`: deleted, uses → `NumLean.Buffer.growCold`, `NumLean.Buffer.endCold` (added in s13 and deleted in s14.1, never in a release)
+- `USize.toNat_mul_toUSize_le` (new, `NumLean.Mathlib.Data.UInt`)
+- `USize.toNat_mul_toUSize_of_div_eq` (new, `NumLean.Mathlib.Data.UInt`)
+- `USize.dvd_size_of_div_mul_eq` (new, `NumLean.Mathlib.Data.UInt`)
+- `USize.toNat_toUSize_div_toUSize` (new, `NumLean.Mathlib.Data.UInt`)
+- `NumLean.IndexInteger.pushAt` (new, `NumLean.Storage.IndexInteger`; class field)
+- `NumLean.IndexInteger.pushAt_eq` (new, `NumLean.Storage.IndexInteger`; class field)
+- `NumLean.IndexInteger.size_pushAt` (new, `NumLean.Storage.IndexIntegerLemmas`)
+
+##### 2.12 Declarations that no bullet of Phase 2 section 2 names (found by comparing the declaration names of `13b3695` and today)
+
+- `NumLean.CompressedIRTests.countPointersProbe` → `NumLean.CompressedIRTests.countOffsetsProbe` (`Tests/Sparse/CompressedIR.lean`; test probe)
+- `NumLean.CompressedIRTests.gatherIndicesProbe` → `NumLean.CompressedIRTests.gatherProbe` (`Tests/Sparse/CompressedIR.lean`; test probe)
+
+##### 2.13 Renames of Phase 3 (the `Fin.foldl` lemmas)
+
+`NumLean/Loop/Internal/RcoNative.lean` → `NumLean/Mathlib/Data/Fin/Foldl.lean`, namespace `NumLean` → `Fin`, statements and proofs unchanged (the private helper `foldl_write_list_of_forall_ne` moved along, and `Fin.foldl_ite_eq` is now proved as an instance of `Fin.foldl_write_of_eq`). `NumLean.scatter_obs_eq_foldl` stays in `RcoNative.lean`. No module moved or was created by this: only these declarations changed their file.
+
+- `NumLean.obs_foldl_eq_foldl` → `Fin.obs_foldl_eq_foldl` (`NumLean.Mathlib.Data.Fin.Foldl`; Phase 3)
+- `NumLean.foldl_write_of_eq` → `Fin.foldl_write_of_eq` (`NumLean.Mathlib.Data.Fin.Foldl`; Phase 3)
+- `NumLean.foldl_write_of_forall_ne` → `Fin.foldl_write_of_forall_ne` (`NumLean.Mathlib.Data.Fin.Foldl`; Phase 3)
+- `NumLean.foldl_update_of_eq` → `Fin.foldl_update_of_eq` (`NumLean.Mathlib.Data.Fin.Foldl`; Phase 3)
+- `NumLean.foldl_update_of_forall_ne` → `Fin.foldl_update_of_forall_ne` (`NumLean.Mathlib.Data.Fin.Foldl`; Phase 3)
+
+##### Statements that changed (Internal only)
+
+The conclusions are unchanged; each of these gained an argument that the `pushAt` loops need (Phase 2 record 2.11, s14.2 and s14.3). No tier-1 or topic-file statement changed.
+
+- `NumLean.Tensor.Internal.prefixLoop` (`NumLean.Tensor.Internal.CountOffsets`): new last argument `hout : size out = s.toNat + 1`
+- `NumLean.Tensor.Internal.size_prefixLoop` (`NumLean.Tensor.Internal.CountOffsetsSpec`): takes the argument of `prefixLoop`
+- `NumLean.Tensor.Internal.uget_prefixLoop_of_lt` (`NumLean.Tensor.Internal.CountOffsetsSpec`): takes the argument of `prefixLoop`
+- `NumLean.Tensor.Internal.toNat_uget_prefixLoop_of_le` (`NumLean.Tensor.Internal.CountOffsetsSpec`): takes the argument of `prefixLoop`
+- `NumLean.IndexArray.Internal.gatherLoop` (`NumLean.Tensor.Internal.IndexArrayGather`): new argument `hout : IndexInteger.size out = p.toNat`
+- `NumLean.IndexArray.Internal.gatherLoop_inv` (`NumLean.Tensor.Internal.IndexArrayGather`): the size hypothesis is now the dependent binder `∀ hsz : IndexInteger.size out = p.toNat`
+- `NumLean.CooTensor.Internal.runLoop` (`NumLean.Sparse.Internal.CooTensor.Kernels`): new arguments `hidx : size idx = runs.toNat` and `hrp : runs.toNat ≤ p.toNat`
+- `NumLean.CooTensor.Internal.runLoop_inv` (`NumLean.Sparse.Internal.CooTensor.RunsSpec`): binds `hidx` and `hrp`
+- `NumLean.CompressedPattern.Internal.positionsSegment` (`NumLean.Tensor.Internal.Compressed.Kernels`): new argument `hout : size out = k.toNat`
+- `NumLean.CompressedPattern.Internal.positionsLoop` (`NumLean.Tensor.Internal.Compressed.Kernels`): new argument `hout : size out = cur.toNat`; the clamp of the end of a segment is replaced by the test `cur ≤ next ∧ next ≤ nx`, and its `example` is removed from `Tests/Sparse/SegmentLoop.lean`
+- `NumLean.CompressedPattern.Internal.size_positionsSegment` (`NumLean.Tensor.Internal.Compressed.Kernels`): moved from `PositionsSpec.lean` to `Kernels.lean`; the statement gained `hout`
+- `NumLean.CompressedPattern.Internal.uget_positionsSegment_of_lt` (`NumLean.Tensor.Internal.Compressed.PositionsSpec`): takes the size argument
+- `NumLean.CompressedPattern.Internal.uget_positionsSegment_of_le` (`NumLean.Tensor.Internal.Compressed.PositionsSpec`): takes the size argument
+- `NumLean.CompressedPattern.Internal.size_positionsLoop` (`NumLean.Tensor.Internal.Compressed.PositionsSpec`): takes the size argument
+- `NumLean.CompressedPattern.Internal.uget_positionsLoop_of_lt` (`NumLean.Tensor.Internal.Compressed.PositionsSpec`): takes the size argument
+- `NumLean.CompressedPattern.Internal.uget_positionsLoop_of_le` (`NumLean.Tensor.Internal.Compressed.PositionsSpec`): takes the size argument
+
+The private step lemmas `prefixLoop_of_lt` and `prefixLoop_of_not_lt` gained the same argument. `positionsRun_get`, `positionsKernel_eq` and `positionsKernelNat_eq` (`NumLean.CompressedPattern.Internal`, `PositionsSpec.lean`) are unchanged.
+
+##### Check
+
+234 lines in 2.1 to 2.13: 158 `→` lines, 20 `deleted` lines, 56 `new` lines; the 16 names above are the changed statements. Checked with `/tmp/p3names.lean` (not committed): `import NumLean`, then `run_cmd` over the names with `(← getEnv).contains`, run by `lake env lean`. All 225 names that must resolve (every new name, every name after `→` and every `uses →` name, `Fin.` and `USize.` ones included) resolve, and all 151 old and deleted names are absent: 0 problems. The two test probes (`CompressedIRTests.countOffsetsProbe`, `gatherProbe`) are private to their test module, so they are checked by `grep` (the old names `countPointersProbe` and `gatherIndicesProbe` occur nowhere in `Tests/`). Completeness: every declaration name of `13b3695` that is missing today (146 by a name extractor over the sources) is the old name of a line, and every declaration that exists today and not at `13b3695` (without the test helpers) is a new name of a line; the extractor skips private declarations.
