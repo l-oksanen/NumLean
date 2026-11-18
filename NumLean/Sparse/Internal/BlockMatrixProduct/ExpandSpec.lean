@@ -48,7 +48,7 @@ theorem blockPosition_inj {nI nJ m n p p' a a' b b' : Nat} (hp : p < nI * nJ) (h
   simp only [Prod.mk.injEq, EmbeddingLike.apply_eq_iff_eq, Fin.mk.injEq] at e
   obtain ⟨⟨e1, e2⟩, e3, e4⟩ := e
   refine ⟨?_, e2, e4⟩
-  rw [← Nat.mod_add_div p nJ, ← Nat.mod_add_div p' nJ, e1, e3]
+  exact Nat.ext_div_mod e1 e3
 
 variable (A : CsrMatrix (SmallTensor R h(m, n)) I J)
 

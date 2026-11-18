@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Storage.IndexArray
+public import NumLean.Mathlib.Data.Nat.Chain
 
 /-!
 # `IndexArray`: lemmas
@@ -205,14 +206,15 @@ theorem Sorted.extract {x : IndexArray n} {a b : Nat} (hx : x.Sorted a b) (start
 theorem sorted_iff_adjacent (x : IndexArray n) (start stop : Nat) :
     x.Sorted start stop ↔ ∀ (i : Nat) (h : i + 1 < min stop n), start ≤ i →
       x[i]'(by omega) < x[i + 1]'(by omega) := by
-  have e := Internal.pairwise_iff_adjacent (fun k => if h : k < n then x[k] else 0) n start stop
   constructor
   · intro h i hi hs
     have := h ⟨i, by omega⟩ ⟨i + 1, by omega⟩ hs (by simp [Fin.lt_def]) (by show i + 1 < stop; omega)
     exact this
   · intro h i j hi hij hj
-    have := e.2 (fun k hk hk2 hk3 => by
-      simpa [show k < n by omega, hk3] using h k (by omega) hk) i j hi hij hj j.2
+    have := Nat.rel_of_forall_rel_succ_of_Ico (· < ·) (f := fun k => if h : k < n then x[k] else 0)
+      (a := i.1) (b := j.1) (fun k hk hkj => by
+        have hkn : k + 1 < n := by have := j.2; omega
+        simpa [hkn, show k < n by omega] using h k (by omega) (by omega)) hij
     have this' : x[i.1]'i.2 < x[j.1]'j.2 := by simpa [i.2, j.2] using this
     exact this'
 

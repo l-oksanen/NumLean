@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Mathlib.Data.Nat.All
+public import NumLean.Mathlib.Data.Nat.Chain
 
 /-!
 # `Sorted` and `OffsetsValid` on positions: the formulas of the checks
@@ -8,7 +9,7 @@ public import NumLean.Mathlib.Data.Nat.All
 The facts behind `IndexArray.Sorted` and `IndexArray.OffsetsValid` (`NumLean/Storage/IndexArray.lean`),
 stated for a function `g` of the positions so that they do not mention `IndexArray`. Strictly increasing on
 the positions `start ≤ k < stop` is the same as `g k < g (k + 1)` for the neighbouring positions in the
-range (`pairwise_iff_adjacent`), and the `Nat.all` loop `adjacentIncreasing` over the neighbours decides it.
+range, and the `Nat.all` loop `adjacentIncreasing` over the neighbours decides it.
 `offsetsValidCheck` decides the pointer conditions. They are the meaning (the cold formula) of `isSorted`
 and `isOffsetsValid`, which the kernels in `Storage/Internal/IndexArray/Kernels.lean` are proved equal to.
 -/
@@ -18,17 +19,6 @@ and `isOffsetsValid`, which the kernels in `Storage/Internal/IndexArray/Kernels.
 namespace NumLean
 
 namespace IndexArray.Internal
-
-/-- Strictly increasing on `start ≤ k < stop` below `n`, pairwise or by neighbours. -/
-theorem pairwise_iff_adjacent (g : Nat → Nat) (n start stop : Nat) :
-    (∀ i j, start ≤ i → i < j → j < stop → j < n → g i < g j) ↔
-      ∀ i, start ≤ i → i + 1 < stop → i + 1 < n → g i < g (i + 1) := by
-  refine ⟨fun h i h1 h2 h3 => h i (i + 1) h1 (Nat.lt_succ_self i) h2 h3, fun h i j hi hij hj hn => ?_⟩
-  obtain ⟨d, rfl⟩ : ∃ d, j = i + d + 1 := ⟨j - i - 1, by omega⟩
-  induction d with
-  | zero => exact h i hi hj hn
-  | succ d ih =>
-    exact Nat.lt_trans (ih (by omega) (by omega) (by omega)) (h (i + d + 1) (by omega) hj hn)
 
 /-- The neighbours `k`, `k + 1` of the positions `start ≤ k`, `k + 1 < stop` of `g` are strictly
 increasing, as a loop over the `n - 1` neighbouring pairs. -/
@@ -45,17 +35,16 @@ theorem adjacentIncreasing_eq_true_iff (n start stop : Nat) (g : Fin n → Nat) 
     (fun i : Fin (n - 1) => start ≤ i.1 → i.1 + 1 < stop → g ⟨i.1, by omega⟩ < g ⟨i.1 + 1, by omega⟩)
   unfold adjacentIncreasing
   rw [e]
-  have e2 := pairwise_iff_adjacent g' n start stop
   constructor
   · intro h i j hi hij hj
-    have := e2.2 (fun k hk hk2 hk3 => by
-      have := h ⟨k, by omega⟩ hk hk2
-      simpa [g', hk3, show k < n by omega] using this) i j hi hij hj j.2
+    have := Nat.rel_of_forall_rel_succ_of_Ico (· < ·) (f := g') (a := i.1) (b := j.1)
+      (fun k hk hkj => by
+        have := h ⟨k, by have := j.2; omega⟩ (show start ≤ k by omega) (show k + 1 < stop by omega)
+        simpa [g', show k + 1 < n by have := j.2; omega, show k < n by have := j.2; omega] using this)
+      hij
     rwa [hg, hg] at this
   · intro h k hk hk2
-    have := (e2.1 (fun i j hi hij hj hn => by
-      simpa [g', hn, show i < n by omega] using h ⟨i, by omega⟩ ⟨j, hn⟩ hi hij hj)) k hk hk2 (by omega)
-    simpa [g', show k < n by omega, show k + 1 < n by omega] using this
+    exact h ⟨k.1, by omega⟩ ⟨k.1 + 1, by omega⟩ hk (by simp [Fin.lt_def]) hk2
 
 /-- The pointer conditions on `g` over `k` positions, as `Nat.all` loops: not empty, the first entry
 `0`, every entry at most the next one, every entry at most `nValues`. -/

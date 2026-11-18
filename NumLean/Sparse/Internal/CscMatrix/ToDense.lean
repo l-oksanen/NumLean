@@ -40,23 +40,21 @@ theorem columnMajor_lt (k : Fin p.nnz) :
     _ = (p.indices[k] + 1) * nOuter := (Nat.succ_mul _ _).symm
     _ ≤ nInner * nOuter := Nat.mul_le_mul_right _ hi
 
-/-- The row-major position `c + b * n` of an entry determines `c` and `b`, for `c < n`. -/
-theorem eq_of_add_mul_eq {c c' b b' n : Nat} (hc : c < n) (hc' : c' < n)
-    (h : c + b * n = c' + b' * n) : c = c' ∧ b = b' := by
-  have hn : 0 < n := Nat.lt_of_le_of_lt (Nat.zero_le _) hc
-  have h1 := congrArg (· % n) h
-  have h2 := congrArg (· / n) h
-  simp only [Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hc, Nat.mod_eq_of_lt hc',
-    Nat.add_mul_div_right _ _ hn, Nat.div_eq_of_lt hc, Nat.div_eq_of_lt hc'] at h1 h2
-  exact ⟨h1, by simpa using h2⟩
-
 /-- Two stored entries at the same position `(outer k) * 1 + indices[k] * nOuter` of the dense matrix are the
 same entry: they have the same column and the same row, so they are in one column, where the indices are
 strictly increasing. -/
 theorem eq_of_columnMajor_eq {k k' : Fin p.nnz}
     (h : (p.outer k).1 * 1 + p.indices[k] * nOuter = (p.outer k').1 * 1 + p.indices[k'] * nOuter) :
     k = k' := by
-  obtain ⟨ho, hi⟩ := eq_of_add_mul_eq (by simp) (by simp) h
+  have hn : 0 < nOuter := Nat.pos_of_ne_zero fun e => by have := (p.outer k).2; omega
+  have key : ∀ k : Fin p.nnz, ((p.outer k).1 * 1 + p.indices[k] * nOuter) / nOuter = p.indices[k] ∧
+      ((p.outer k).1 * 1 + p.indices[k] * nOuter) % nOuter = (p.outer k).1 * 1 :=
+    fun k => (Nat.div_mod_unique hn).2 ⟨by rw [Nat.mul_comm nOuter], by simp⟩
+  have e1 := key k
+  have e2 := key k'
+  rw [h] at e1
+  obtain ⟨ho, hi⟩ : (p.outer k).1 * 1 = (p.outer k').1 * 1 ∧ p.indices[k] = p.indices[k'] :=
+    ⟨e1.2.symm.trans e2.2, e1.1.symm.trans e2.1⟩
   have ho' : p.outer k = p.outer k' := Fin.ext (by simpa using ho)
   have h1 := (p.find_eq_some_iff (p.outer k) p.indices[k] k).2
     ⟨p.start_outer_le k, p.lt_stop_outer k, rfl⟩
@@ -120,7 +118,15 @@ theorem toDenseArray_eq (L : CompressedLayout X nJ nI) (s : Store ι) (hs : size
       rw [CompressedLayout.get, hf]
       refine SparseVector.Internal.getElem_scatterKernel_eq_zero s hs L.values _ hd (i, j) fun k hk hki => ?_
       rw [toNat_uget_eq L s hs hlx k hk, IndexType.val_toFin_pair, Nat.mul_one, Nat.add_comm ((toFin i).1 * nJ)] at hki
-      obtain ⟨ho, hi⟩ := CompressedPattern.eq_of_add_mul_eq (by simp) (by simp) hki
+      have hJ : 0 < nJ := Nat.pos_of_ne_zero fun e => by have := (toFin j).2; omega
+      have key : ∀ c b : Nat, c < nJ → (c + b * nJ) / nJ = b ∧ (c + b * nJ) % nJ = c :=
+        fun c b hc => (Nat.div_mod_unique hJ).2 ⟨by rw [Nat.mul_comm nJ], hc⟩
+      let kk : Fin L.pattern.nnz := ⟨k.toNat, lt_of_lt_of_eq hk hs⟩
+      have e1 := key (L.pattern.outer kk).1 L.pattern.indices[kk] (L.pattern.outer kk).2
+      have e2 := key (toFin j).1 (toFin i).1 (toFin j).2
+      rw [hki] at e1
+      obtain ⟨hi, ho⟩ : L.pattern.indices[kk] = (toFin i).1 ∧ (L.pattern.outer kk).1 = (toFin j).1 :=
+        ⟨e1.1.symm.trans e2.1, e1.2.symm.trans e2.2⟩
       have ho' : L.pattern.outer ⟨k.toNat, lt_of_lt_of_eq hk hs⟩ = toFin j := Fin.ext (by simpa using ho)
       exact (L.pattern.find_eq_none_iff _ _).1 hf ⟨k.toNat, lt_of_lt_of_eq hk hs⟩
         (ho' ▸ L.pattern.start_outer_le _) (ho' ▸ L.pattern.lt_stop_outer _) hi

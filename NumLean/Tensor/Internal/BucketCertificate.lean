@@ -2,6 +2,7 @@ module
 
 public import NumLean.Storage.Buffer
 public import NumLean.Mathlib.Data.Nat.All
+public import NumLean.Mathlib.Data.Nat.Chain
 import Mathlib.Order.Monotone.Basic
 
 /-!
@@ -165,28 +166,6 @@ instance linearCertificateDecidable (nBuckets n : Nat)
     Decidable (LinearCertificate nBuckets n keys permutation inverse offsets) :=
   decideLinearCertificate nBuckets n keys permutation inverse offsets
 
-private theorem le_of_adjacent_le {f : Nat → Nat} {i j : Nat}
-    (hstep : ∀ k, i ≤ k → k < j → f k ≤ f (k + 1)) (hij : i ≤ j) : f i ≤ f j := by
-  revert hstep
-  induction j, hij using Nat.le_induction with
-  | base =>
-    intro _
-    exact le_rfl
-  | succ k hk ih =>
-    intro hstep
-    exact (ih (fun l hil hlt => hstep l hil (by omega))).trans
-      (hstep k (by omega) (by omega))
-
-private theorem lt_of_adjacent_lt {f : Nat → Nat} {i j : Nat}
-    (hstep : ∀ k, i ≤ k → k < j → f k < f (k + 1)) (hij : i < j) : f i < f j := by
-  revert hstep
-  refine Nat.le_induction ?_ ?_ j (Nat.succ_le_iff.mpr hij)
-  · intro hstep
-    simpa using hstep i le_rfl (by omega)
-  · intro k hk ih hstep
-    exact (ih (fun l hil hlt => hstep l hil (by omega))).trans
-      (hstep k (by omega) (by omega))
-
 namespace LinearCertificate
 
 variable {nBuckets n : Nat} {keys permutation inverse offsets : Buffer UInt64}
@@ -195,14 +174,16 @@ variable {nBuckets n : Nat} {keys permutation inverse offsets : Buffer UInt64}
 theorem keyAt_le_keyAt (h : LinearCertificate nBuckets n keys permutation inverse offsets)
     {p q : Nat} (hpq : p ≤ q) (hq : q < n) :
     keyAt keys permutation p ≤ keyAt keys permutation q :=
-  le_of_adjacent_le (fun k _ hk => h.sorted_succ ⟨k, by omega⟩) hpq
+  Nat.rel_of_forall_rel_succ_of_Icc (· ≤ ·) (f := keyAt keys permutation)
+    (fun k _ hk => h.sorted_succ ⟨k, by omega⟩) hpq
 
 /-- The adjacent stability gives stability between any two sorted positions of the same key. -/
 theorem sourceAt_lt_sourceAt (h : LinearCertificate nBuckets n keys permutation inverse offsets)
     {p q : Nat} (hpq : p < q) (hq : q < n)
     (hkey : keyAt keys permutation p = keyAt keys permutation q) :
     sourceAt permutation p < sourceAt permutation q := by
-  refine lt_of_adjacent_lt (fun k hpk hkq => h.stable_succ ⟨k, by omega⟩ ?_) hpq
+  refine Nat.rel_of_forall_rel_succ_of_Ico (· < ·) (f := sourceAt permutation)
+    (fun k hpk hkq => h.stable_succ ⟨k, by omega⟩ ?_) hpq
   have hpk' := h.keyAt_le_keyAt hpk (by omega)
   have hk1q := h.keyAt_le_keyAt (p := k + 1) (by omega) hq
   have hkk1 := h.keyAt_le_keyAt (p := k) (q := k + 1) (by omega) (by omega)
@@ -245,7 +226,8 @@ theorem toCertificate (h : LinearCertificate nBuckets n keys permutation inverse
     sorted := fun p q hpq => h.keyAt_le_keyAt hpq q.2
     stable := fun p q hpq hkey => h.sourceAt_lt_sourceAt hpq q.2 hkey
     offsets_mono := fun b c hbc =>
-      le_of_adjacent_le (f := offsets.getNat!) (fun k _ hk => h.offsets_le_succ ⟨k, by omega⟩) hbc
+      Nat.rel_of_forall_rel_succ_of_Icc (· ≤ ·) (f := offsets.getNat!)
+        (fun k _ hk => h.offsets_le_succ ⟨k, by omega⟩) hbc
     offset_span_iff := h.offset_span_iff }
 
 end LinearCertificate

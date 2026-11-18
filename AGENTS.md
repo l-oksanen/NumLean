@@ -97,12 +97,12 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Mathlib/Analysis/InnerProductSpace/`: not tiered, 1 file
     - `Mathlib/Analysis/Normed/`: not tiered, 1 file
     - `Mathlib/Analysis/SpecialFunctions/`: not tiered, 3 files
-  - `Mathlib/Data/`: not tiered, 14 files
+  - `Mathlib/Data/`: not tiered, 15 files
     - `Mathlib/Data/Fin/`: not tiered, 1 file
     - `Mathlib/Data/Fintype/`: not tiered, 2 files
     - `Mathlib/Data/Int/`: not tiered, 2 files
     - `Mathlib/Data/List/`: not tiered, 3 files
-    - `Mathlib/Data/Nat/`: not tiered, 3 files
+    - `Mathlib/Data/Nat/`: not tiered, 4 files
     - `Mathlib/Data/Real/`: not tiered, 1 file
     - `Mathlib/Data/Vector/`: not tiered, 1 file
   - `Mathlib/LinearAlgebra/`: not tiered, 2 files

@@ -200,13 +200,6 @@ private theorem key_lt_of_lt {d d' M low low' : Nat} (hd : d < d') (hl : low < M
   rw [Nat.add_mul, Nat.one_mul] at this
   omega
 
-private theorem digit_eq_of_key_eq {d d' M low low' : Nat} (hl : low < M) (hl' : low' < M)
-    (h : d * M + low = d' * M + low') : d = d' ∧ low = low' := by
-  rcases lt_trichotomy d d' with hd | hd | hd
-  · exact absurd h (key_lt_of_lt hd hl).ne
-  · subst hd; exact ⟨rfl, by omega⟩
-  · exact absurd h.symm (key_lt_of_lt hd hl').ne
-
 /-- The step of the LSD radix sort: `σ` sorts by the lower key `low`, and `τ` sorts stably the digits
 `d` read along `σ`, so that `σ ∘ τ` sorts by `d * M + low`. -/
 theorem comp {low d : Fin n → Nat} {M : Nat} {σ τ : Fin n → Fin n} (hσ : StableSortOf low σ)
@@ -226,7 +219,14 @@ theorem comp {low d : Fin n → Nat} {M : Nat} {σ τ : Fin n → Fin n} (hσ : 
       · exact (key_lt_of_lt hd (hlow _)).le
   stable p q hpq he := by
     simp only [Function.comp] at he ⊢
-    obtain ⟨hd, hl⟩ := digit_eq_of_key_eq (hlow _) (hlow _) he
+    have hM : 0 < M := Nat.lt_of_le_of_lt (Nat.zero_le _) (hlow (σ (τ p)))
+    have key : ∀ k, (d k * M + low k) / M = d k ∧ (d k * M + low k) % M = low k := fun k =>
+      (Nat.div_mod_unique hM).2 ⟨by rw [Nat.mul_comm M, Nat.add_comm], hlow k⟩
+    have e1 := key (σ (τ p))
+    have e2 := key (σ (τ q))
+    rw [he] at e1
+    obtain ⟨hd, hl⟩ : d (σ (τ p)) = d (σ (τ q)) ∧ low (σ (τ p)) = low (σ (τ q)) :=
+      ⟨e1.1.symm.trans e2.1, e1.2.symm.trans e2.2⟩
     have hτpq := hτ.stable p q hpq hd
     exact hσ.stable _ _ hτpq hl
 

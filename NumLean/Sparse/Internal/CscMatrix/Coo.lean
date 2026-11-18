@@ -36,12 +36,6 @@ theorem swapPosition_lt {nI nJ p : Nat} (h : p < nI * nJ) : swapPosition nI nJ p
     _ ≤ nI * nJ := Nat.mul_le_mul_left _ h2
     _ = nJ * nI := Nat.mul_comm _ _
 
-/-- Splitting `x + n * y` by `n` when `x < n`. -/
-theorem add_mul_div_mod {x y n : Nat} (hn : 0 < n) (hx : x < n) :
-    (x + n * y) / n = y ∧ (x + n * y) % n = x :=
-  ⟨by rw [Nat.add_mul_div_left _ _ hn, Nat.div_eq_of_lt hx, Nat.zero_add],
-    by rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hx]⟩
-
 /-- The swapped position of `p` is `a + nI * b` (`a < nI`, `b < nJ`) exactly when `p` is `b + nJ * a`. -/
 theorem swapPosition_eq_iff {nI nJ p a b : Nat} (hp : p < nI * nJ) (ha : a < nI) (hb : b < nJ) :
     swapPosition nI nJ p = a + nI * b ↔ p = b + nJ * a := by
@@ -50,8 +44,8 @@ theorem swapPosition_eq_iff {nI nJ p a b : Nat} (hp : p < nI * nJ) (ha : a < nI)
   have h1 : p / nJ < nI := Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm] at hp)
   constructor
   · intro h
-    have e1 := add_mul_div_mod (y := p % nJ) hI h1
-    have e2 := add_mul_div_mod (y := b) hI ha
+    have e1 := (Nat.div_mod_unique (d := p % nJ) hI).2 ⟨rfl, h1⟩
+    have e2 := (Nat.div_mod_unique (d := b) hI).2 ⟨rfl, ha⟩
     unfold swapPosition at h
     rw [h] at e1
     have hmod : p % nJ = b := e1.1.symm.trans e2.1
@@ -59,7 +53,7 @@ theorem swapPosition_eq_iff {nI nJ p a b : Nat} (hp : p < nI * nJ) (ha : a < nI)
     rw [← hmod, ← hdiv]
     exact (Nat.mod_add_div p nJ).symm
   · rintro rfl
-    have e := add_mul_div_mod (y := a) hJ hb
+    have e := (Nat.div_mod_unique (d := a) hJ).2 ⟨rfl, hb⟩
     unfold swapPosition
     rw [e.1, e.2]
 
@@ -71,7 +65,7 @@ theorem _root_.NumLean.CompressedPattern.getElem_columnMajor_eq_swap {nOuter nIn
     (p.positions 1 nOuter (nInner * nOuter) p.columnMajor_lt)[k] =
       swapPosition nOuter nInner (p.indices[k] + nInner * (p.outer k).1) := by
   have hI : 0 < nInner := Nat.pos_of_ne_zero fun e => by have := p.bounded k; omega
-  have e := add_mul_div_mod (y := (p.outer k).1) hI (p.bounded k)
+  have e := (Nat.div_mod_unique (d := (p.outer k).1) hI).2 ⟨rfl, p.bounded k⟩
   rw [CompressedPattern.getElem_positions]
   unfold swapPosition
   rw [e.1, e.2, Nat.mul_one, Nat.mul_comm]
