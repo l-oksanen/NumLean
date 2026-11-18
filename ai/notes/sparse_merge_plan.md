@@ -651,6 +651,58 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   in the IR test files unchanged: those of `CompressedIR.lean` now match nothing in the positions, prefix and gather loops, and those of
   `SparseMatrixSubmatrixIR.lean` and `SparseVectorIR.lean` are still used by the fill and the merge.
 
+#### Close of Phase 2 (s15): the audit
+
+- **Gap file.** Every `###` entry of `ai/notes/sparse_merge_gaps.md` (30) and every bullet of "Smaller gaps" (8) has one status line:
+  `grep -c 'Status (Phase 2)' ai/notes/sparse_merge_gaps.md` is 38. The entries deferred by decision 8(1)(b) say "not done — deferred:
+  needs a `Ragged` over `IndexArray`, part of the index-storage unification (decisions 5 and 8)" and name where their kernels are:
+  `Ragged.offsets` and `Tensor.OffsetsValid` (with `IndexArray` and `IndexArray.OffsetsValid` in `Storage/IndexArray.lean`), the search in
+  one segment (`searchSegment` in `Tensor/Internal/Compressed/SearchSegment.lean`, `lowerBoundLoop` in `Storage/Internal/IndexArray/Kernels.lean`),
+  the segmented selection and the runs (stay in `Sparse/Internal/SparseMatrixSubmatrix/` and `CooTensor/`), the segment of an `IndexArray` (done:
+  `IndexArray.extract`, `getElem_extract`, `Sorted.extract`; the `Ragged` part deferred), the segment of each value, the CSR and BSR products and
+  the products with a dense matrix (stay in `Sparse/Internal/SparseMatrixProduct/` and `BlockMatrixProduct/`), and the scaled segment forms of
+  the scatter-add. "Code generation of `SmallTensor.matVecMul` at a concrete scalar": not done, the entry proposes no declaration. The two
+  statuses of the scatter-of-blocks entry are one line. The intro of the file now says that it is the Phase 2 work list with statuses.
+- **No second definition.** For the 173 declaration names of the running list above (moved, new, or deleted), a scan of every declaration
+  (`def`, `theorem`, `lemma`, `structure`, `class`, `abbrev`, `instance`, `inductive`, `opaque`) in `NumLean/**/*.lean` finds: 148 names with
+  exactly one definition, at the file the list gives, and none for the deleted names (`getElem_reindex_of_fin'`, `getElem_reindex_to_fin'`,
+  `getElem_sum_stensor`, `pow31_le_usizeSize`, `allRange`, `countPointers*`, `gatherIndices*`, `bounded_gatherIndices`, `copyBlock`,
+  `axpyBlock`, `BlockOp`, `scatterLoop`, `get_scatterLoop`, `get_copyBlock`, `get_axpyBlock`, `lookupComp`, `get_lookupComp`, `lookupTensor`,
+  `getNat!_lookupComp`, `sortPermutation*`, `blockRead`, `blockWrites`, `getElem_blockRead`, `get_blockWrites`, `size_blockWrites`, `pushCold`,
+  `gatherKernel` in `Gather.Internal`, `loop_eq_true_iff` of `allRange`). The other 25 short names have several definitions, and the full names
+  (namespaces resolved) are all different: the tier-1 statement and its `Internal` dispatch (`Tensor.countOffsets`/`Tensor.Internal.countOffsets`,
+  `getElem_countOffsets`, `offsetsValid_countOffsets`, `getElem_countOffsets_last`, `lt_countOffsets_iff`, `countOffsets_le_and_lt_iff`,
+  `Tensor.gatherAt`/`Tensor.Internal.gatherAt`, `getElem_gatherAt`, `Tensor.radixSortAt?`/`Tensor.Internal.radixSortAt?` and its `_spec`), and
+  unrelated declarations with the same last component (`Buffer.usize`/`IndexInteger.usize`, `toNat_usize`, `size_pushAt`, `ArrayType.size_uset`/
+  `Buffer.size_uset`, `Tensor.LookupMap.comp`/`StableSortOf.comp`/`HTupleMap.comp`, `LookupMap.toTensor`/`SmallTensor.toTensor`,
+  `Tensor.LookupMap.Internal.sourceAt`/`Tensor.Bucketed.sourceAt`, `Tensor.Internal.entry`/`IndexArray.Internal.entry`, `entry_map`,
+  `CompressedPattern.segmentLength`/`Tensor.Ragged.segmentLength`, `Tensor.matrixEquiv_transpose`/`SmallTensor.matrixEquiv_transpose`/
+  `CsrMatrix.matrixEquiv_transpose`, `Tensor.matVecMul_zero_left`/`SmallTensor.matVecMul_zero_left`, `IndexArray.Internal.gatherKernel`).
+  `IndexInteger.allAdjacent.loop_eq_true_iff` stays with `allAdjacent`.
+- **Public sparse API.** The headers (name, binders, type, after removing comments and attributes) of all 371 declarations of the 21 topic files
+  that `NumLean/Sparse/` had at `13b3695` (`NumLean/Sparse/*.lean`, `Storage/IndexArray.lean`, `Storage/IndexArrayLemmas.lean`, and `Sparse/Gather.lean`
+  as `Tensor/Gather.lean`) were compared with the current ones by a script (`git show 13b3695:<old>` against the current file, namespaces
+  resolved): none is gone and none changed. `Tensor/Gather.lean` has five declarations that the old `Sparse/Gather.lean` had not (`Tensor.gather` and `Tensor.getElem_gather`, which master's file already had, and the new `IndexArray.gather`, `IndexArray.getElem_gather`, `IndexArray.Bounded.gather`). `git diff -M 13b3695` of those files
+  changes only imports, docstrings and proofs. No exception.
+- **Trusted code.** `scripts/check_trusted_sparse.py` now also scans the files that Phase 2 created from sparse code (`PHASE2_FILES` and
+  `PHASE2_DIRS`: `Tensor/Compressed*.lean`, `Tensor/Internal/Compressed/`, `Tensor/Internal/GatherAt/`, `CountOffsets*`, `IndexArrayGather`,
+  `LookupMapRead`, `RadixSort*`, `Tensor/RadixSort.lean`, `Interface/ArrayTypeScatter*.lean`, `SmallTensor/Internal/HasFlatReprLemmas.lean`, the three new
+  `Mathlib/` files). It exits 0, also with `--all`; the only site is still `unsafeStorage` in `Storage/Internal/IndexArray/Raw.lean`. For the
+  other files of `git diff 13b3695 -- NumLean` (the 130 files added, renamed or changed), the sites
+  (`unsafe`, `unsafeCast`, `implemented_by`, `extern`, `lcProof`, comments and strings removed, by the checker's own scanner) of the new version
+  are not more than those of the old version, for each file: none added. The word `lcProof` or `implemented_by` appears in four added docstring lines
+  that say that there is none.
+- **IR tests.** `git diff 13b3695 -- 'Tests/Sparse/*IR.lean' Tests/Sparse/DispatchCheck.lean` changes only names that the list above renames or
+  deletes, docstring paths, and the `allRange` probe calls of s3; every assertion is the same: `CompressedIR.lean` (`countPointers*` → `countOffsets*`,
+  `countLoop`/`prefixLoop` namespace, `gatherIndices*` → `IndexArray.Internal.gather*` with the probe `gatherProbe x perm`, `sortPermutation` →
+  `radixSortAt?`, `Gather.Internal.gatherKernel` → `Tensor.Internal.gatherAtKernel`), `CooTensorIR.lean` (`sortPermutationStorage` →
+  `radixSortStorage`, `bucketPass`, `sortPermutation`), `SparseMatrixSubmatrixIR.lean` (the two `named` strings), `IndexArrayIR.lean` (the bodies of
+  `below32`, `below64`, and `IndexArray.Internal.toNat_toUSize_of_lt` → `USize.toNat_toUSize_of_lt` in two proofs), `GatherIR.lean`,
+  `SparseVectorIR.lean`, `DispatchCheck.lean` (docstring paths and one comment). `BlockMatrixProductIR.lean`, `SparseMatrixProductIR.lean` and
+  `SparseMatrixDiagonalIR.lean` and `SparseMatrixSymmetryIR.lean` are unchanged. (s14 changed no test file.)
+- **Build and tests.** `lake build NumLeanAll Tests` and `lake test` pass with no new warning (results in the answer of the step). The
+  benchmarks of the exit criterion are not run in this step.
+
 ## Phase 3: Documentation and close
 
 - `NumLean/README.md` gets a short section on sparse formats (what exists, where); the module docstrings of

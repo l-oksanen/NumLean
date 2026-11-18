@@ -6,7 +6,11 @@ Usage: python3 -I scripts/check_trusted_sparse.py [--root DIR] [--all]
 Scans NumLean/Sparse.lean and NumLean/Sparse/**/*.lean, and the index arrays that Phase 2 moved out of
 `NumLean/Sparse/` (NumLean/Storage/IndexArray.lean, IndexArrayLemmas.lean, IndexInteger.lean,
 IndexIntegerLemmas.lean and NumLean/Storage/Internal/IndexArray/**/*.lean; the `unsafeStorage` site is in
-NumLean/Storage/Internal/IndexArray/Raw.lean), with --all also Tests/Sparse/ and
+NumLean/Storage/Internal/IndexArray/Raw.lean) and the other files that Phase 2 created from sparse code
+(PHASE2_FILES and PHASE2_DIRS below: `Tensor/Compressed*.lean`, `Tensor/Internal/Compressed/`,
+`Tensor/Internal/GatherAt/`, the count, gather, lookup and radix-sort kernels of `Tensor/Internal/`,
+`Tensor/RadixSort.lean`, `Interface/ArrayTypeScatter*.lean`, `SmallTensor/Internal/HasFlatReprLemmas.lean`, the new
+`Mathlib/` files), with --all also Tests/Sparse/ and
 Benchmarks/SparseBenchmark.lean, for information only, after removing comments and string literals.
 Sites: `unsafe`, `unsafeCast`, `implemented_by`, `extern`, `lcProof`.
 Exit status 1 when a site is not allowed, exceeds its entry, or an entry allows
@@ -34,12 +38,35 @@ MOVED_FILES = [
     "NumLean/Storage/IndexIntegerLemmas.lean",
 ]
 MOVED_DIR = "NumLean/Storage/Internal/IndexArray"
+# The other files that Phase 2 created from sparse code (moved from `NumLean/Sparse/` or new): scanned and
+# checked like the sparse files. Additions to existing NumLean files are checked with
+# `git diff 13b3695 -- <file>`, which must add none of the sites below.
+PHASE2_FILES = [
+    "NumLean/Interface/ArrayTypeScatter.lean",
+    "NumLean/Interface/ArrayTypeScatterLemmas.lean",
+    "NumLean/Mathlib/Data/Fintype/BigOperators.lean",
+    "NumLean/Mathlib/Data/Fintype/Fin.lean",
+    "NumLean/Mathlib/Data/List/Filter.lean",
+    "NumLean/SmallTensor/Internal/HasFlatReprLemmas.lean",
+    "NumLean/Tensor/Compressed.lean",
+    "NumLean/Tensor/CompressedLemmas.lean",
+    "NumLean/Tensor/RadixSort.lean",
+    "NumLean/Tensor/Internal/CountOffsets.lean",
+    "NumLean/Tensor/Internal/CountOffsetsDispatch.lean",
+    "NumLean/Tensor/Internal/CountOffsetsSpec.lean",
+    "NumLean/Tensor/Internal/IndexArrayGather.lean",
+    "NumLean/Tensor/Internal/LookupMapRead.lean",
+    "NumLean/Tensor/Internal/RadixSort.lean",
+    "NumLean/Tensor/Internal/RadixSortSpec.lean",
+]
+PHASE2_DIRS = ["NumLean/Tensor/Internal/Compressed", "NumLean/Tensor/Internal/GatherAt"]
 
 
 def checked(rel):
     """Whether `rel` is under the allow-list (a sparse file or a moved index-array file)."""
     return (rel.startswith("NumLean/Sparse/") or rel == "NumLean/Sparse.lean" or rel in MOVED_FILES
-            or rel.startswith(MOVED_DIR + "/"))
+            or rel.startswith(MOVED_DIR + "/") or rel in PHASE2_FILES
+            or any(rel.startswith(d + "/") for d in PHASE2_DIRS))
 
 
 KINDS = [
@@ -135,10 +162,10 @@ def files(root, sub_all):
     top = os.path.join(root, "NumLean/Sparse.lean")
     if os.path.exists(top):
         res.append("NumLean/Sparse.lean")
-    for f in MOVED_FILES:
+    for f in MOVED_FILES + PHASE2_FILES:
         if os.path.exists(os.path.join(root, f)):
             res.append(f)
-    dirs = ["NumLean/Sparse", MOVED_DIR] + (["Tests/Sparse"] if sub_all else [])
+    dirs = (["NumLean/Sparse", MOVED_DIR] + PHASE2_DIRS) + (["Tests/Sparse"] if sub_all else [])
     for d in dirs:
         for dp, _, fs in os.walk(os.path.join(root, d)):
             for f in fs:
