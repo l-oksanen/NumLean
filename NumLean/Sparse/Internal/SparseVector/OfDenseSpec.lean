@@ -74,13 +74,6 @@ private theorem getElem_fromFin_eq_get (x : Tensor X I) (k : Nat) (hk : k < nI)
     x[(fromFin ⟨k, hk⟩ : I)] = HasFlatRepr.get (X := X) x.data (k * nX) h := by
   simp only [Tensor.getElem_eq_get, Tensor.get, Tensor.offset, IndexType.toFin_fromFin]
 
-omit [HasDefaultFlatRepr X Ks] [Zero X] [BEq X] in
-/-- Reading a block at two equal offsets gives the same `X`. -/
-private theorem get_congr_offset (ks : Ks) {off off' : Nat} (h : off = off')
-    (h1 : off + nX ≤ ArrayType.size ks) (h2 : off' + nX ≤ ArrayType.size ks) :
-    HasFlatRepr.get (X := X) ks off h1 = HasFlatRepr.get ks off' h2 := by
-  subst h; rfl
-
 /-- The kept positions as the `Nat`s `m < nI` with `keptNat`. -/
 private theorem map_keptOfDense (x : Tensor X I) :
     (keptOfDense x).map (·.1) = (List.range nI).filter (keptNat x) := by
@@ -168,8 +161,8 @@ private theorem compactLoop_inv {κ : Type} [IndexInteger κ] (x : Tensor X I)
             (by rw [hinv.vals_size]; exact Nat.mul_add_le_mul_of_lt _ hjs), hinv.vals_get j hjs, List.getD_append _ _ _ _ (by omega)]
         · have hj' : j = size idx := by rw [size_push] at hj; omega
           have hoffj : j * nX = ArrayType.size vals := by rw [hj', hinv.vals_size]
-          rw [get_congr_offset _ hoffj _ (HasFlatRepr.size_add_le_size_push _ _),
-            HasFlatRepr.get_push_eq, List.getD_append_right _ _ _ _ (by omega)]
+          simp only [hoffj]
+          rw [HasFlatRepr.get_push_eq, List.getD_append_right _ _ _ _ (by omega)]
           simp only [hj', hsz, Nat.sub_self, List.getD_cons_zero]
           exact hE.symm
 

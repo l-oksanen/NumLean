@@ -115,13 +115,6 @@ private theorem eq_of_lt_iff {x y N : Nat} (hx : x ≤ N) (hy : y ≤ N)
   · exact c
   · exact absurd ((h y (by omega)).1 c) (Nat.lt_irrefl y)
 
-/-- An entry of the table of a lookup map, read as an entry of a 64-bit store, is the lookup. -/
-private theorem toNat_uget_table {m : Nat} (perm : LookupMap m m) (k : USize)
-    (hk : k.toNat < size (ι := UInt64) perm.table) (hkm : k.toNat < m) :
-    toNat (uget (ι := UInt64) perm.table k hk) = (perm.get ⟨k.toNat, hkm⟩).1 := by
-  show (perm.table.uget k hk).toNat = perm.table.getNat! k.toNat
-  rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ hk, Buffer.uget_eq_get]
-
 /-- The kept positions of the formula, at a position `j` of the sort: the inner-major position of the
 stored position `perm j`, so its quotient by `a` is the inner index and its remainder the segment. -/
 private theorem kept_div_mod (L : CompressedLayout X a b) {σ : Fin L.pattern.nnz → Fin L.pattern.nnz}
@@ -188,7 +181,11 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
             ⟨L.pattern.start_outer_le _, L.pattern.lt_stop_outer _, rfl⟩)
         have hju : (j.1.toUSize).toNat = j.1 := USize.toNat_toUSize_of_lt _ (Nat.lt_trans j.2 hn)
         refine Eq.trans ?_ hv.symm
-        exact congrArg (fun q => L.values[q]) (Fin.ext ((toNat_uget_table perm _ _ (by
+        have hread : ∀ (k : USize) (hk : k.toNat < size (ι := UInt64) perm.table) (hkm : k.toNat < L.pattern.nnz),
+            toNat (uget (ι := UInt64) perm.table k hk) = (perm.get ⟨k.toNat, hkm⟩).1 := fun k hk hkm => by
+          rw [toNat_uget_uint64, Tensor.LookupMap.get_val, Buffer.getNat!_eq, Buffer.get!_eq_getD,
+            Buffer.getD_of_lt _ _ hk]
+        exact congrArg (fun q => L.values[q]) (Fin.ext ((hread _ _ (by
           rw [hju]; exact j.2)).trans (congrArg (fun q => (perm.get q).1) (Fin.ext hju))))
     · cases h
 

@@ -86,27 +86,6 @@ private theorem toNat_toUInt64_sub_one (runs : USize) (h : 1 ≤ runs.toNat) :
   rw [USize.toNat_toUInt64, USize.toNat_sub_of_le _ _ (USize.le_iff_toNat_le.mpr (by simpa using h))]
   simp
 
-/-- Entry `i` of a buffer written at `i`. -/
-private theorem get_uset_self (slot : Buffer UInt64) (i : USize) (v : UInt64) (hi : i.toNat < slot.size)
-    (k : Nat) (hk : k < (slot.uset i v hi).size) (e : k = i.toNat) :
-    (slot.uset i v hi).get k hk = v := by
-  subst e
-  simp only [Buffer.uset_eq_set]
-  exact Buffer.get_set_eq _ _ _ _ _
-
-/-- Entry `k ≠ i` of a buffer written at `i` is the old one. -/
-private theorem get_uset_of_ne (slot : Buffer UInt64) (i : USize) (v : UInt64)
-    (hi : i.toNat < slot.size) (k : Nat) (hk : k < (slot.uset i v hi).size) (e : k ≠ i.toNat) :
-    (slot.uset i v hi).get k hk = slot.get k (by simpa using hk) := by
-  simp only [Buffer.uset_eq_set]
-  exact Buffer.get_set_ne _ _ _ _ _ e _
-
-/-- An entry of a `UInt64` store read with `uget` is the `Buffer` entry. -/
-private theorem toNat_uget_uint64 (b : Buffer UInt64) (k : USize) (hk : k.toNat < size (ι := UInt64) b) :
-    toNat (uget (ι := UInt64) b k hk) = (b.get k.toNat hk).toNat := by
-  show (b.uget k hk).toNat = _
-  rw [Buffer.uget_eq_get]
-
 /-- `runNumbers` through `runLoop_inv`: an invariant that holds after the first sorted position
 (`hinit`) and is kept by the two branches of a step holds at the end, for `n ≥ 1`. -/
 theorem runNumbers_inv {κ : Type} [IndexInteger κ] (s : Store ι) (hs : size s = n)
@@ -163,21 +142,21 @@ theorem runNumbers_slot_lt (κ : Type) [IndexInteger κ] (s : Store ι) (hs : si
     (fun p hp prev runs idx slot hss hsrc ⟨hidx, h1, hle, hslot⟩ _ => by
       refine ⟨hidx, h1, by omega, fun k hk => ?_⟩
       by_cases e : k = (sourceAt perm hn p hp).1.toNat
-      · rw [get_uset_self _ _ _ _ _ _ e, toNat_toUInt64_sub_one _ h1]; omega
-      · rw [get_uset_of_ne _ _ _ _ _ _ e]; exact hslot _ _)
+      · rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true e.symm), toNat_toUInt64_sub_one _ h1]; omega
+      · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm e))]; exact hslot _ _)
     (fun p hp prev runs idx slot hss hsrc ⟨hidx, h1, hle, hslot⟩ _ => by
       have hr1 : (runs + 1).toNat = runs.toNat + 1 := by
         rw [USize.toNat_add_of_lt_size (by rw [USize.toNat_one]; omega), USize.toNat_one]
       refine ⟨by rw [size_push, hidx, hr1], by omega, by omega, fun k hk => ?_⟩
       rw [hr1]
       by_cases e : k = (sourceAt perm hn p hp).1.toNat
-      · rw [get_uset_self _ _ _ _ _ _ e, USize.toNat_toUInt64]; omega
-      · rw [get_uset_of_ne _ _ _ _ _ _ e]; have := hslot k (by simpa using hk); omega)
+      · rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true e.symm), USize.toNat_toUInt64]; omega
+      · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm e))]; have := hslot k (by simpa using hk); omega)
     (fun h0 hss hsrc => by
       refine ⟨by rw [size_push, size_emptyWithCapacity]; simp, by simp, by simp, fun k hk => ?_⟩
       by_cases e : k = (sourceAt perm hn 0 h0).1.toNat
-      · rw [get_uset_self _ _ _ _ _ _ e]; simp
-      · rw [get_uset_of_ne _ _ _ _ _ _ e, Buffer.get_replicate]; simp)
+      · rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true e.symm)]; simp
+      · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm e)), Buffer.get_replicate]; simp)
     hpos
   rw [toNat_uget_uint64, hidx]
   exact hslot _ _
@@ -233,10 +212,6 @@ theorem toNat_uget_sourceAt (s : Store ι) (hs : size s = n) (perm : LookupMap n
   rw [← hkey]
   congr 1
   exact Fin.ext (toNat_sourceAt perm hn p hp)
-
-private theorem get_congr_index (b : Buffer UInt64) {i j : Nat} (e : i = j) (hi : i < b.size)
-    (hj : j < b.size) : b.get i hi = b.get j hj := by
-  subst e; rfl
 
 /-- The invariant of `runLoop` along a sort `perm` of the keys `key`, before the sorted position `P`:
 `idx` holds `runs ≥ 1` strictly increasing keys, the last one the key at the sorted position `P - 1`,
@@ -300,17 +275,17 @@ private theorem runState_eq (p : USize) (hp : p.toNat < n) (prev : ι) (runs : U
   · by_cases e : Q.1 = p.toNat
     · have hQ' : Q = ⟨p.toNat, hp⟩ := Fin.ext e
       subst hQ'
-      rw [get_uset_self _ _ _ _ _ _ hsrcv.symm, hval]
+      rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), hval]
       omega
-    · rw [get_uset_of_ne _ _ _ _ _ _ (hne_src Q (by omega))]
+    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm (hne_src Q (by omega))))]
       exact st.slot_lt Q (by omega) _
   · by_cases e : Q.1 = p.toNat
     · have hQ' : Q = ⟨p.toNat, hp⟩ := Fin.ext e
       subst hQ'
-      rw [get_uset_self _ _ _ _ _ _ hsrcv.symm, hval] at hrv
+      rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), hval] at hrv
       rw [hyeq]
       exact st.last_eq _ (by simp; omega) r hr (by omega)
-    · rw [get_uset_of_ne _ _ _ _ _ _ (hne_src Q (by omega))] at hrv
+    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm (hne_src Q (by omega))))] at hrv
       exact st.slot_key Q (by omega) _ r hr hrv
 
 include hkey hb hκ hσ in
@@ -381,17 +356,17 @@ private theorem runState_ne (p : USize) (hp : p.toNat < n) (prev : ι) (runs : U
     by_cases e : Q.1 = p.toNat
     · have hQ' : Q = ⟨p.toNat, hp⟩ := Fin.ext e
       subst hQ'
-      rw [get_uset_self _ _ _ _ _ _ hsrcv.symm, USize.toNat_toUInt64]
+      rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), USize.toNat_toUInt64]
       omega
-    · rw [get_uset_of_ne _ _ _ _ _ _ (hne_src Q (by omega))]
+    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm (hne_src Q (by omega))))]
       have := st.slot_lt Q (by omega) (by simpa using h)
       omega
   · by_cases e : Q.1 = p.toNat
     · have hQ' : Q = ⟨p.toNat, hp⟩ := Fin.ext e
       subst hQ'
-      rw [get_uset_self _ _ _ _ _ _ hsrcv.symm, USize.toNat_toUInt64] at hrv
+      rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), USize.toNat_toUInt64] at hrv
       exact hnew r hr (by omega)
-    · rw [get_uset_of_ne _ _ _ _ _ _ (hne_src Q (by omega))] at hrv
+    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm (hne_src Q (by omega))))] at hrv
       have := st.slot_lt Q (by omega) (by simpa using h)
       rw [hold r hr (by omega)]
       exact st.slot_key Q (by omega) _ r _ hrv
@@ -426,7 +401,7 @@ private theorem runState_init (h0 : (0 : USize).toNat < n)
     fun r hr => ⟨_, hread r hr⟩⟩
   · rw [hQ0 Q (by omega), hy]
   · rw [hQ0 Q (by omega)]; exact hread r hr
-  · rw [hsize, get_uset_self _ _ _ _ _ _ (by rw [hQ0 Q hQ, ← hsrcv])]; simp
+  · rw [hsize, Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true (Eq.symm (by rw [hQ0 Q hQ, ← hsrcv])))]; simp
   · rw [hQ0 Q hQ]; exact hread r hr
 
 include hkey hb hκ hσ in
@@ -454,10 +429,12 @@ theorem runNumbers_spec :
   refine ⟨hsz, by have := st.runs_le; have := st.size_idx; omega, st.lt_of_lt, fun k hk => ?_,
     fun k hk r hr hrv => ?_, st.exists_key⟩
   · obtain ⟨Q, hQ⟩ := hpre k hk
-    rw [toNat_uget_uint64, get_congr_index _ hQ.symm _ (by rw [hQ]; exact hk)]
+    rw [toNat_uget_uint64]
+    simp only [← hQ]
     exact st.slot_lt Q Q.2 _
   · obtain ⟨Q, hQ⟩ := hpre k hk
-    rw [toNat_uget_uint64, get_congr_index _ hQ.symm _ (by rw [hQ]; exact hk)] at hrv
+    rw [toNat_uget_uint64] at hrv
+    simp only [← hQ] at hrv
     rw [st.slot_key Q Q.2 _ r hr hrv.symm]
     congr 1
     exact Fin.ext hQ

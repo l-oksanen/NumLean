@@ -40,11 +40,6 @@ open IndexInteger IndexArray.Internal
 
 variable {ι κ μ β : Type} [IndexInteger ι] [IndexInteger κ] [IndexInteger μ]
 
-/-- Reading the same position of two equal stores gives the same entry. -/
-private theorem uget_eq_of_eq {s t : Store μ} (e : s = t) (j : USize) (hs : j.toNat < size s)
-    (ht : j.toNat < size t) : uget s j hs = uget t j ht := by
-  subst e; rfl
-
 /-! ### One segment -/
 
 section Segment
@@ -74,9 +69,10 @@ theorem uget_positionsSegment_of_lt (k : USize) (out : Store μ) (hout : size ou
   · have e := positionsSegment_of_lt sx stop hstop entry b k out hout hk
     have hj' := hj
     rw [e] at hj'
-    rw [uget_eq_of_eq e j hj hj', uget_positionsSegment_of_lt (k + 1) _ _ j hj'
+    simp only [e]
+    rw [uget_positionsSegment_of_lt (k + 1) _ _ j hj'
       (by rw [size_push]; omega), uget_push]; simp only [h, ↓reduceDIte]
-  · exact uget_eq_of_eq (positionsSegment_of_not_lt sx stop hstop entry b k out hout hk) j hj h
+  · simp only [positionsSegment_of_not_lt sx stop hstop entry b k out hout hk]
 termination_by stop.toNat - k.toNat
 decreasing_by
   have := USize.toNat_add_one_of_lt hk
@@ -94,7 +90,7 @@ theorem uget_positionsSegment_of_le (k : USize) (out : Store μ) (hout : size ou
     have e' := positionsSegment_of_lt sx stop hstop entry b k out hout hk
     have hj' := hj
     rw [e'] at hj'
-    rw [uget_eq_of_eq e' j hj hj']
+    simp only [e']
     by_cases hjo : j.toNat = size out
     · have hkk : k' = k := USize.toNat_inj.mp (by omega)
       subst hkk
@@ -210,11 +206,11 @@ theorem uget_positionsLoop_of_lt (o cur : USize) (out : Store μ) (hout : size o
       have hj' := hj
       rw [e] at hj'
       have hseg := size_positionsSegment sx _ hstop entry (base o) cur out hout
-      rw [uget_eq_of_eq e j hj hj', uget_positionsLoop_of_lt (o + 1) _ _ _ j hj' (by omega),
+      simp only [e]
+      rw [uget_positionsLoop_of_lt (o + 1) _ _ _ j hj' (by omega),
         uget_positionsSegment_of_lt _ _ _ _ _ _ _ _ j _ h]
-    · exact uget_eq_of_eq
-        (positionsLoop_of_not_le sp sx no nx hno hnx base entry o cur out hout ho h1 hcn) j hj h
-  · exact uget_eq_of_eq (positionsLoop_of_not_lt sp sx no nx hno hnx base entry o cur out hout ho) j hj h
+    · simp only [positionsLoop_of_not_le sp sx no nx hno hnx base entry o cur out hout ho h1 hcn]
+  · simp only [positionsLoop_of_not_lt sp sx no nx hno hnx base entry o cur out hout ho]
 termination_by no.toNat - o.toNat
 decreasing_by
   have := USize.toNat_add_one_of_lt ho
@@ -244,7 +240,7 @@ theorem uget_positionsLoop_of_le (o cur : USize) (out : Store μ) (hout : size o
   rw [eq] at hj'
   have hseg := size_positionsSegment sx _ hstop entry (base o) cur out hout
   rw [hnext, hcur] at hseg
-  rw [uget_eq_of_eq eq j hj hj']
+  simp only [eq]
   by_cases hoo' : o'.toNat = o.toNat
   · have hoe : o' = o := USize.toNat_inj.mp hoo'
     subst hoe

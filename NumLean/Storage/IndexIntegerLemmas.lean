@@ -13,6 +13,7 @@ The kernel proofs of `Storage/Internal/IndexArray/` use only these statements.
 * `foldRange_eq_foldl`, `foldRange_full_eq_foldl`: the fold, over a range and over a whole store;
 * `allAdjacent_eq_true_iff`: the early-exit test, as the `∀` it decides;
 * `uget_map`: reading the mapped store;
+* `toNat_uget_uint64`: reading a `UInt64` store is reading the `Buffer`;
 * `toNat_usize`: the size of a store as a `USize`;
 * `toNat_toUSize_lt_size`, `toNat_toUSize_lt_size_of_lt`: the position `k.toUSize` of a position below a
   range of the store is a position of the store;
@@ -239,6 +240,12 @@ theorem uget_map {κ : Type} [IndexInteger κ] (s : Store ι) (f : ι → κ) (k
     (hk : k.toNat < size s) :
     uget (map s f) k (by rw [size_map]; exact hk) = f (uget s k hk) :=
   uget_ofUFn (size s) (fun k hk => f (uget s k hk)) k hk
+
+/-- An entry of a `UInt64` store read with `uget` is the `Buffer` entry. -/
+theorem toNat_uget_uint64 (b : Buffer UInt64) (k : USize) (hk : k.toNat < size (ι := UInt64) b) :
+    toNat (uget (ι := UInt64) b k hk) = (b.get k.toNat hk).toNat := by
+  show (b.uget k hk).toNat = _
+  rw [Buffer.uget_eq_get]
 
 /-- `pushAt` appends one entry. -/
 @[simp] theorem size_pushAt (s : Store ι) (k : USize) (hk : k.toNat = size s) (x : ι) :
