@@ -17,8 +17,8 @@ do not box, and the add of an entry into the output is one `Float.add`. `checkDi
 size test, the formula once in the cold branch, one specialised kernel per storage) and holds the 32-bit and
 64-bit loops to the hot-path preset with one exemption, `Nat.mul`: the loop reads and writes a whole `X` with
 `HasFlatRepr.get` and `set`, which take the offsets `k * nX` and `indices[k] * nX` as `Nat`s, a multiply of small
-tagged `Nat`s before the packed read and write. The entry "Reads and writes of a small tensor at a `USize` offset"
-of `ai/notes/sparse_merge_gaps.md` is done for `SmallTensor.ureadFlat` and `uwriteFlat` (the block products), but a
+tagged `Nat`s before the packed read and write. Reads and writes of a small tensor at a `USize` offset exist
+for `SmallTensor.ureadFlat` and `uwriteFlat` (the block products), but a
 `USize`-offset `HasFlatRepr.get` and `set` was not added, and the scatter-add loop here keeps the `Nat` offsets, so
 the exemption stays. The test of the loop is on `USize`.
 -/
@@ -64,10 +64,10 @@ object; `checkDispatch` asserts the shape (one size test, the formula once in th
 kernel per storage) and holds the 32-bit and 64-bit loops to the hot-path preset. The exemptions are the
 recorded costs and the work that the kernels do once per call or per pass, not per entry of a hot loop:
 `Nat.mul` (the scatter-add reads and writes a whole `X` with `HasFlatRepr.get` and `set`, at the offsets
-`k * nX` and `indices[k] * nX`; "Reads and writes of a small tensor at a `USize` offset" of
-`ai/notes/sparse_merge_gaps.md`: only `SmallTensor.ureadFlat` and `uwriteFlat` were added, not a `USize`-offset
+`k * nX` and `indices[k] * nX`; reads and writes of a small tensor at a `USize` offset:
+only `SmallTensor.ureadFlat` and `uwriteFlat` were added, not a `USize`-offset
 `HasFlatRepr.get` and `set`), `Nat.shiftRight` (`Buffer.size`, and the pushes of the run store outside `runLoop`:
-`runLoop` itself pushes with `Buffer.pushAt` since Phase 2, section 2.11 of `ai/notes/sparse_merge_plan.md`, and the
+`runLoop` itself pushes with `Buffer.pushAt`, and the
 assertion keeps the exemption), `ctor_0[Prod.mk]` (the state that a loop
 returns once, at its exit), `Nat.decLt` (`0 < n` of the run numbering, once), `ByteArray.emptyWithCapacity` (the
 one allocation of the run store), and the two `Nat` operations of the copies at the `Nat` storage and digit

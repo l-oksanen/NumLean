@@ -24,10 +24,10 @@ gather of the new inner indices through the sources (the loop of `ofUFn`) and th
 over the blocks and the loop over the components of `ArrayType.ofFnBlocks`). Each passes the hot-path preset and
 has no boxing and no closure; the pointers and the indices are read as packed words. The loops that build their
 output by pushing (`submatrixSegmentFill`, `prefixLoop`) are allowed `Nat.shiftRight` and `Nat.mul`, the byte-size
-arithmetic of `Buffer.push` (`ai/notes/sparse_merge_gaps.md`, "`Buffer.push` without `Nat` arithmetic"); every other
+arithmetic of `Buffer.push`; every other
 loop has no `Nat` operation at all. `submatrixSegmentFill` still pushes with `Buffer.push`, because its count (the
 positions kept so far) is not at hand, and still needs the exemption. `prefixLoop` now pushes with `Buffer.pushAt`
-and has neither instruction in its IR (section 2.11 of the Phase 2 record in `ai/notes/sparse_merge_plan.md`);
+and has neither instruction in its IR;
 the exemption stays in the assertion, which is unchanged, so the check does not tell whether it is used.
 
 The submatrix kernel reads 64-bit tables of its own (the selection table, the rank table, the counters, the
@@ -63,8 +63,7 @@ meta def kernelDecls (probe : Lean.Name) : Lean.CoreM (Array Lean.Name) := do
         unless ds.contains d do ds := ds.push d
   return ds
 
-/-- The `Nat` operations of `Buffer.push` (`ai/notes/sparse_merge_gaps.md`, "`Buffer.push` without `Nat`
-arithmetic"): the one exemption of the loops that build their output by pushing. -/
+/-- The `Nat` operations of `Buffer.push`: the one exemption of the loops that build their output by pushing. -/
 meta def pushArithmetic : List String := ["Nat.shiftRight", "Nat.mul"]
 
 /-- The loops of the dispatch `probe`: the loops over the selected segments of the counting and of the fill
@@ -106,7 +105,7 @@ meta def checkLoops (probe : Lean.Name) : Lean.CoreM Unit := do
     assertHotPath d (family := false)
     assertIRLacks d ["box ", "unbox ", "Nat.", "app ", "pap ", "IndexInteger.mk"]
   -- the loops that build their output by pushing: `Nat.shiftRight` and `Nat.mul` are the byte-size arithmetic of
-  -- `Buffer.push` (`ai/notes/sparse_merge_gaps.md`, "`Buffer.push` without `Nat` arithmetic"), and nothing else;
+  -- `Buffer.push`, and nothing else;
   -- `submatrixSegmentFill` still pushes with `push`, `prefixLoop` pushes with `Buffer.pushAt` and does not use them
   for d in fillInner ++ prefixes do
     assertHotPath d (allow := pushArithmetic) (family := false)

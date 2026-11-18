@@ -251,7 +251,7 @@ section MachineStencil
 
 variable (n : Nat)
 
-/-- The three-point stencil of Phase 1 at an `Int64` index, on a tensor with ghost cells. -/
+/-- The three-point stencil at an `Int64` index, on a tensor with ghost cells. -/
 def stencilInt64 (x : Float^[Idx (-1) (n + 1)]) (i : Int64) (h0 : 0 ≤ i.toInt) (h1 : i.toInt < n)
     (hn : n < 2^63) : Float :=
   x[i - 1] - 2 * x[i] + x[i + 1]
@@ -466,7 +466,7 @@ section IdxArithmetic
 
 variable (n : Nat)
 
-/-- The Phase-1 stencil with `Idx64` indices, written with the arithmetic of the index. -/
+/-- The three-point stencil with `Idx64` indices, written with the arithmetic of the index. -/
 def stencilIdx64Arith (x : Float^[Idx (-1) (n + 1)]) (i : Idx64 0 n) (hn : n < 2^63) : Float :=
   x[i - 1] - 2 * x[i] + x[i + 1]
 
@@ -537,7 +537,7 @@ example (hn : n < 2^63) : (i.addInt64 1).toIdx = i.toIdx.addInt (1 : Int64).toIn
 
 end IdxArithmetic
 
-/-! ### The exit criterion of Phase 2 in one place
+/-! ### The indexing styles side by side
 
 `A[i, j]` on `A : Float^[m, n]` and on `A : Float^[Idx 0 m, Idx 0 n]` with (a) raw `Int64` indices and
 hypotheses, (b) `i : Idx 0 m`, `j : Idx 0 n`, (c) `i : Idx64 0 m`, `j : Idx64 0 n`, (d) `Nat` and `Int`

@@ -39,8 +39,7 @@ the number of entries (a shift) and the offset of the new entry (a multiply), bo
 loops that hold their count (`CompressedPattern.Internal.positionsSegment` and `positionsLoop`,
 `Tensor.Internal.prefixLoop`, `IndexArray.Internal.gatherLoop`) now push with `Buffer.pushAt` (through
 `IndexInteger.pushAt`), a `USize` offset and no `Nat` arithmetic, so `Nat.shiftRight` and `Nat.mul` match
-nothing in them (`ai/notes/sparse_merge_gaps.md`, "`Buffer.push` without `Nat` arithmetic", and section 2.11 of
-the Phase 2 record in `ai/notes/sparse_merge_plan.md`). The assertions are unchanged, so an instruction outside
+nothing in them. The assertions are unchanged, so an instruction outside
 the exemption still fails them; the one `Nat.shiftRight` that remains is the cold size read before the loops
 (`coldSize`). -/
 
@@ -150,8 +149,7 @@ run_meta do
   assertIRHas ``countOffsetsProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
     "NumLean.Tensor.Internal.countLoop", "NumLean.Tensor.Internal.prefixLoop",
     "USize.add", "UInt64.toUSize"] (family := true)
-  -- the prefix loop pushes with `Buffer.pushAt` (`ai/notes/sparse_merge_gaps.md`, "`Buffer.push` without `Nat`
-  -- arithmetic"), so the `Nat.mul` of the `allow` below matches nothing in it
+  -- the prefix loop pushes with `Buffer.pushAt`, so the `Nat.mul` of the `allow` below matches nothing in it
   checkDispatch ``countOffsetsProbe ``Tensor.Internal.countOffsetsFormula
     (coldSize ++ ["Nat.mul"])
 
@@ -160,8 +158,7 @@ run_meta do
 `IndexArray.Internal.gather` dispatches once on the storage of the array, the function only
 applying `gatherArray` (the kernel `gatherKernel` with its fall back to the formula): the loop reads the
 packed words of the array at the positions of the permutation and pushes them into a store of the same width, with
-no closure, no instance object and no boxing. The loop pushes with `Buffer.pushAt`
-(`ai/notes/sparse_merge_gaps.md`, "`Buffer.push` without `Nat` arithmetic"), so the exemption of `Nat.shiftRight`
+no closure, no instance object and no boxing. The loop pushes with `Buffer.pushAt`, so the exemption of `Nat.shiftRight`
 (the cold size read) and `Nat.mul` is kept but matches nothing in it. The probe is a safe `@[noinline]` caller with a literal size. -/
 
 @[noinline] def gatherProbe (x : IndexArray 40) (perm : Tensor.LookupMap 40 40) : IndexArray 40 :=
@@ -188,8 +185,7 @@ as packed words. `positions` and `countOffsets` are called, compiled (the tier-1
 dispatch of `Internal`), with their own probes above. `checkDispatch` asserts the shape (one size test, the
 formula once in the cold branch, one specialised kernel per storage). The formula is `nospecialize`: the
 closed constants of the family hold the instance objects that its cold call is passed, built once. The
-exemptions are `Nat.mul` (kept from before the gather of the outer indices pushed with `Buffer.pushAt`;
-`ai/notes/sparse_merge_gaps.md`, "`Buffer.push` without `Nat` arithmetic") and
+exemptions are `Nat.mul` (kept from before the gather of the outer indices pushed with `Buffer.pushAt`) and
 `Nat.land`: the digit pass of the sort on `Nat`s (`natDigits`), which the sort takes only where the bound
 `b` exceeds `USize.size` and which is compiled in every copy because the test of the bound runs at run
 time. -/

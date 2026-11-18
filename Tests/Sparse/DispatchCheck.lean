@@ -314,8 +314,7 @@ the fall back to `formula`): it runs once per call, before the first loop, and t
 are the only part that the preset has to bound.
 
 `coldInstances`: the formula is not specialised (`@[nospecialize]`, as the block products' formula is, because
-`SmallTensor.matVecMul` at a concrete scalar and a symbolic shape does not compile, `ai/notes/sparse_merge_gaps.md`, "Code
-generation of `SmallTensor.matVecMul` at a concrete scalar", not done), so the cold branch passes it the instance objects of
+`SmallTensor.matVecMul` at a concrete scalar and a symbolic shape does not compile), so the cold branch passes it the instance objects of
 the entry type, as closed constants built once at initialization; the closure check skips the closed
 constants. `ownReads`: the reads of the kernel's own fixed-width tables (`checkKernelCopy`). -/
 public meta def checkNestedDispatch (decl formula : Lean.Name) (sizeCalls : List Lean.Name := [``Nat.add])

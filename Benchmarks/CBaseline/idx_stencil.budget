@@ -3,7 +3,7 @@
 # One max_ratio per kernel holds for all its sizes. Every entry is 1.5 times the largest ratio of the kernel over its sizes in the GATED 8-round run of
 # perf/kernels/idx_stencil.jsonl (2026-11-16, cpu 11 idle at every gate, load 1.0 to 3.3): `scripts/c_baseline.sh --bench idx_stencil --rounds 8`.
 # The worst size is the cache-resident one (1D n = 1024, 2D m = 32), where the C loop is vectorised and takes 0.1 to 0.2 ns per point. These are the
-# ratios to C reported by rule 8 of ai/notes/int_index_plan.md, not its 1.10 limit, which is between the styles (the table of the Phase 3 record).
+# ratios to C that are reported, not the 1.10 limit, which is between the styles.
 stencil1d_best 23.4 gated calibration (8 rounds, 8 gated): worst ratio 15.63 at n=1024, 1.5x
 stencil1d_int64 24.7 gated calibration (8 rounds, 8 gated): worst ratio 16.44 at n=1024, 1.5x
 stencil1d_idx64 23.8 gated calibration (8 rounds, 8 gated): worst ratio 15.84 at n=1024, 1.5x

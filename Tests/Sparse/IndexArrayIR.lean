@@ -13,7 +13,7 @@ The loops of `NumLean/Storage/IndexInteger.lean`, instantiated at `UInt32` and a
 boxing, no closure, no allocation, no `Nat` arithmetic. The wrappers themselves compute the end of the
 range once, before the loop: `Buffer.size` is the byte size divided by the word size, a `Nat.shiftRight`
 (`Buffer.usize` exists, but `IndexInteger.usize` stays `(size s).toUSize` and the loops here are not rewritten
-with it; `ai/notes/sparse_merge_gaps.md`, "The number of elements of a `Buffer` as a `USize`"). That is the one cold
+with it). That is the one cold
 instruction that is allowed, and only outside the loops: every loop declaration (a `_spec` copy) is checked on its own
 with nothing allowed.
 

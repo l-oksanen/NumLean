@@ -1603,6 +1603,8 @@ every deletion with the declaration that replaces it.
 
 #### 4. Details settled in the phase
 
+- Plan references in `Tests/`, `Benchmarks/` and `scripts/c_baseline.sh` are removed. The reason column of the `.budget` files lost its `rule 3:`/`rule 5:` prefix (`scripts/c_baseline.sh` takes it as free text); `Tests/IR/IdxIR.lean` said "a finding for Phase 4" and now says the offset path "is left as it is".
+
 #### 5. Outputs
 
 ## Phase 5: One segment walk, one dispatch, one store invariant

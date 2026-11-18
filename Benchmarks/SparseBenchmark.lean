@@ -4,7 +4,7 @@ import NumLean
 /-!
 # Benchmark of the products of a CSR matrix with a dense vector, against a C CSR loop
 
-Rule 5 of the plan (`ai/notes/sparse_first_pass_plan.md`): `A *ᵥ x` (the row kernel) and `x *ᵥ A` (the scatter kernel) of a `CsrMatrix Float64`
+The budget is 1.5 times the C loop: `A *ᵥ x` (the row kernel) and `x *ᵥ A` (the scatter kernel) of a `CsrMatrix Float64`
 against the plain C loops of `Benchmarks/CBaseline/sparse/spmv.c`, which builds the same matrices with the same
 generators. Two matrices, each with the pointers and the indices at both storage widths (forced with
 `CsrMatrix.ofBuffers32`/`ofBuffers64`, since `IndexArray.ofFn` would choose 32 bits for both):
@@ -34,7 +34,7 @@ Before the timing the 32-bit and 64-bit matrices are checked once to give bit-id
 
 `sparseBenchmark --lines --blocks` measures the products of a block matrix
 `CsrMatrix (SmallTensor Float64 h(3, 3)) (Fin n) (Fin n)` with vectors `Tensor (SmallTensor Float64 h(3)) (Fin n)`
-against the plain BSR loops of `Benchmarks/CBaseline/sparse/bsrmv.c` (Phase 6): `A *ᵥ x` (the fused row kernel) and
+against the plain BSR loops of `Benchmarks/CBaseline/sparse/bsrmv.c`: `A *ᵥ x` (the fused row kernel) and
 `x *ᵥ A` (the scatter kernel). The matrix is the pattern of the 5-point Laplacian of the `g × g` grid with a
 `3 × 3` block at every stored position (`g = 1000`: `n = 10^6` block rows, `nnz = 4 996 000` blocks,
 `44 964 000` scalars, 360 MB of values; the same pattern as `laplace5` above, the machine has the memory for

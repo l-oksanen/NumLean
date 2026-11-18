@@ -43,7 +43,7 @@ of this module (`NumLean.CodegenCheck`):
   ```
 
   Removing it would need a run-time offset path for `Idx` (an offset computed on the machine integer, not
-  through `IndexType.toFin` on `Int`), which is a design change; it is a finding for Phase 4. The test pins
+  through `IndexType.toFin` on `Int`), which is a design change; it is left as it is. The test pins
   these calls, so that a change of the path shows here.
 * (f) **`Reverse`.** The reverse reads `x[i.rev]`, `x[n.toInt64 - 1 - i]` and `x[i.rev64]` on `Float64^[n]`:
   no allocation and no float boxing in all three; `Int` arithmetic on the bounds per read only for `rev64`.
