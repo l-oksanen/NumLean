@@ -75,6 +75,8 @@ public import NumLean.Tensor.ViewLemmas
   reductions, reindexing, growing, the transpose.
 * `Gather.lean`, `Lookup.lean`, `Scatter.lean`, `Bucket.lean`, `Ragged.lean`: gathers, scatters, packed
   lookup maps, stable bucketing and ragged tensors.
+* `Compressed.lean`: `CompressedPattern` and `CompressedLayout`, the layout of CSR and CSC, and its folds.
+  `RadixSort.lean`: radix sort of packed keys.
 * `View.lean`: views of tensors. `NDArray.lean`: tensors of runtime rank and shape.
   `HasFlatRepr.lean`: tensors as elements of tensors. `Notation.lean`: the tensor notation.
 * `Algebra/`: entry-wise operations, products, the module and normed structures, the real image
@@ -82,8 +84,8 @@ public import NumLean.Tensor.ViewLemmas
 * `Instances/`: `CopyInto` and the scalar markers for tensors.
 
 The lemmas are in `BasicLemmas.lean`, `MapLemmas.lean`, `ViewLemmas.lean`, `NDArrayLemmas.lean` and the
-`…Lemmas` files of `Algebra/`. `Internal/` has the flat access, the notation elaborators and the
-bucketing proofs.
+`…Lemmas` files of `Algebra/` and `CompressedLemmas.lean`. `Internal/` has the flat access, the notation
+elaborators, the bucketing proofs and the compressed, gather-at, count-offsets and radix-sort kernels.
 -/
 
 @[expose] public section

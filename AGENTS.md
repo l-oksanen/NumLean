@@ -179,18 +179,30 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `SmallTensor/Perm.lean`: The permanent of `SmallTensor R h(n, n)`, for every `n`
   - `SmallTensor/Internal/`: tier 3, 11 files
     - `SmallTensor/Internal/Scalars/`: tier 3, 5 files
-- `Sparse/`: NumLean.Sparse: Sparse vectors, tensors and matrices on NumLean.
-  - `Sparse/Internal/`: not tiered, 65 files
-    - `Sparse/Internal/BlockMatrixProduct/`: not tiered, 10 files
-    - `Sparse/Internal/Compressed/`: not tiered, 7 files
-    - `Sparse/Internal/CooTensor/`: not tiered, 7 files
-    - `Sparse/Internal/CscMatrix/`: not tiered, 2 files
-    - `Sparse/Internal/CsrMatrix/`: not tiered, 2 files
-    - `Sparse/Internal/SparseMatrixDiagonal/`: not tiered, 3 files
-    - `Sparse/Internal/SparseMatrixProduct/`: not tiered, 10 files
-    - `Sparse/Internal/SparseMatrixSubmatrix/`: not tiered, 7 files
-    - `Sparse/Internal/SparseMatrixSymmetry/`: not tiered, 4 files
-    - `Sparse/Internal/SparseVector/`: not tiered, 13 files
+- `Sparse/`: Sparse: sparse vectors, tensors and matrices
+  - `Sparse/BlockMatrixProduct.lean`: Products of a block matrix with a vector of small vectors
+  - `Sparse/CooTensor.lean`: `CooTensor X I`: a list of entries (index, value), duplicates allowed
+  - `Sparse/CscMatrix.lean`: `CscMatrix X I J`: a matrix in compressed sparse column layout
+  - `Sparse/CsrCscConversion.lean`: CSR ↔ CSC: `transpose` and the conversions
+  - `Sparse/CsrMatrix.lean`: `CsrMatrix X I J`: a matrix in compressed sparse row layout
+  - `Sparse/SparseMatrixDiagonal.lean`: The diagonal of a square sparse matrix
+  - `Sparse/SparseMatrixMathlib.lean`: A sparse matrix as a Mathlib matrix
+  - `Sparse/SparseMatrixProduct.lean`: Products of a sparse matrix with scalar entries and a dense tensor
+  - `Sparse/SparseMatrixSubmatrix.lean`: The submatrix of a sparse matrix by selections of rows and columns
+  - `Sparse/SparseMatrixSymmetry.lean`: Symmetry of a square sparse matrix
+  - `Sparse/SparseVector.lean`: `SparseVector X I`: a vector with stored entries at some of its positions
+  - `Sparse/SparseVectorPattern.lean`: `SparseVector.Pattern n`: the positions of the stored entries
+  - `Sparse/Internal/`: tier 3, 65 files
+    - `Sparse/Internal/BlockMatrixProduct/`: tier 3, 10 files
+    - `Sparse/Internal/Compressed/`: tier 3, 7 files
+    - `Sparse/Internal/CooTensor/`: tier 3, 7 files
+    - `Sparse/Internal/CscMatrix/`: tier 3, 2 files
+    - `Sparse/Internal/CsrMatrix/`: tier 3, 2 files
+    - `Sparse/Internal/SparseMatrixDiagonal/`: tier 3, 3 files
+    - `Sparse/Internal/SparseMatrixProduct/`: tier 3, 10 files
+    - `Sparse/Internal/SparseMatrixSubmatrix/`: tier 3, 7 files
+    - `Sparse/Internal/SparseMatrixSymmetry/`: tier 3, 4 files
+    - `Sparse/Internal/SparseVector/`: tier 3, 13 files
 - `Storage/`: Storage: packed arrays of scalars
   - `Storage/Buffer.lean`: `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
   - `Storage/BufferBuild.lean`: `Buffer K`: uninitialised memory and in-place construction

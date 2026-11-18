@@ -84,6 +84,29 @@ public import NumLean.Sparse.SparseVector
 public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.SparseVectorPattern
 
-/-! # NumLean.Sparse
+/-!
+# Sparse: sparse vectors, tensors and matrices
 
-Sparse vectors, tensors and matrices on NumLean. -/
+Sparse formats over packed storage, each with a `toDense` into the corresponding `Tensor` that is its
+specification.
+
+* `SparseVectorPattern.lean`, `SparseVector.lean`: the positions of the stored entries of a sparse vector, and
+  `SparseVector X I`.
+* `CooTensor.lean`: `CooTensor X I`, a list of entries (index, value), duplicates allowed.
+* `CsrMatrix.lean`, `CscMatrix.lean`: matrices in compressed sparse row and column layout.
+* `CsrCscConversion.lean`: `transpose` and the conversions between CSR and CSC.
+* `SparseMatrixProduct.lean`, `BlockMatrixProduct.lean`: products of a sparse matrix with a dense tensor, with
+  scalar entries and with small-tensor blocks.
+* `SparseMatrixDiagonal.lean`, `SparseMatrixSubmatrix.lean`, `SparseMatrixSymmetry.lean`: the diagonal, the
+  submatrix by selections of rows and columns, and symmetry of a square sparse matrix.
+* `SparseMatrixMathlib.lean`: a sparse matrix as a Mathlib matrix.
+
+The lemmas are in `SparseVectorLemmas.lean`, `CooTensorLemmas.lean`, `CsrMatrixLemmas.lean`,
+`CscMatrixLemmas.lean`, `SparseMatrixSymmetryLemmas.lean` and `SparseMatrixMathlibLemmas.lean`. `Internal/` has
+the reference definitions and kernels behind the operations, their dispatch on the index storage and their
+specifications.
+
+Shared pieces live in other topics: `Storage/IndexArray.lean` and `Storage/IndexInteger.lean` (the index
+arrays and their entry class), `Tensor/Compressed.lean` (the layout of CSR and CSC), `Tensor/RadixSort.lean`,
+`Tensor/Gather.lean` (`Tensor.gatherAt`) and `Interface/ArrayTypeScatter.lean` (the scatter of blocks).
+-/

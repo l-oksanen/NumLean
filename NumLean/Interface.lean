@@ -33,8 +33,10 @@ The classes that the storage of tensors implements.
 * `TensorAlgebra.lean`: `TensorRingOps`, the tensor algebra operations (dot, gemv, gemm, …).
 * `TensorKernel.lean`, `ComplexTensorKernel.lean`: the kernel maps.
 * `TensorScatter.lean`: `TensorScatterAddOps`, the ordered scatter-add.
+* `ArrayTypeScatter.lean`: `ArrayType.scatterBlocks` and `scatterAddBlocks`, the scatter of blocks through an
+  index table.
 
-The entry lemmas are in `ArrayTypeLemmas.lean` and `TensorAlgebraLemmas.lean`. `Spec/` has the `Vector`
+The entry lemmas are in `ArrayTypeLemmas.lean`, `ArrayTypeScatterLemmas.lean` and `TensorAlgebraLemmas.lean`. `Spec/` has the `Vector`
 specifications of the operations and their lemmas, the exact model of each class. `Host.lean` brings
 the implementations on packed `Buffer` storage; they are in `Host/Internal/`, including the C kernels
 of `Complex64`.
