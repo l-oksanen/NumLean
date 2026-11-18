@@ -273,6 +273,86 @@ theorem toNat_cast_of_lt {κ : Type} [IndexInteger κ] {nI : Nat}
   rw [toUSize_eq]
   exact hκ _ hx
 
+/-! ### The entries of a store as a list -/
+
+/-- The entries of a store as values, in order: the one view that the specifications of the kernels that push
+onto a store speak of (`toList_push`, `toList_foldl_ite_push`). -/
+def toList (s : Store ι) : List Nat :=
+  List.ofFn fun i : Fin (size s) => (wrap (n := size s) s rfl).get i
+
+@[simp] theorem length_toList (s : Store ι) : (toList s).length = size s :=
+  List.length_ofFn
+
+/-- Entry `i` of `toList s` is the entry `i` of the `IndexArray` storage that wraps `s`. -/
+theorem getElem_toList_wrap (s : Store ι) (i : Nat) (hi : i < (toList s).length) :
+    (toList s)[i] = (wrap (n := size s) s rfl).get ⟨i, by simpa using hi⟩ := by
+  simp [toList]
+
+/-- Entry `k` of `toList s`, at a `USize` position, is the value of the entry read with `uget`. -/
+theorem getElem_toList (s : Store ι) (k : USize) (hk : k.toNat < size s) :
+    (toList s)[k.toNat]'(by simpa using hk) = toNat (uget s k hk) := by
+  rw [getElem_toList_wrap, toNat_uget]
+
+/-- An empty store has no entries. -/
+@[simp] theorem toList_emptyWithCapacity (c : Nat) : toList (emptyWithCapacity (ι := ι) c) = [] :=
+  List.eq_nil_of_length_eq_zero (by rw [length_toList, size_emptyWithCapacity])
+
+/-- Pushing `x` appends its value. No bound on the size of the store. -/
+theorem toList_push (s : Store ι) (x : ι) : toList (push s x) = toList s ++ [toNat x] := by
+  apply List.ext_getElem
+  · simp [size_push]
+  · intro i h1 h2
+    rw [getElem_toList_wrap, get_wrap_push]
+    by_cases h : i < size s
+    · simp only [h, ↓reduceDIte]
+      rw [List.getElem_append_left (by simpa using h), getElem_toList_wrap]
+    · simp only [h, ↓reduceDIte]
+      have hlen : i = (toList s).length := by
+        have : i < size s + 1 := by simpa [size_push] using h1
+        rw [length_toList]; omega
+      rw [List.getElem_append_right (by omega)]
+      simp [hlen]
+
+/-- `pushAt` appends the value of `x`, as `push`. -/
+theorem toList_pushAt (s : Store ι) (k : USize) (hk : k.toNat = size s) (x : ι) :
+    toList (pushAt s k hk x) = toList s ++ [toNat x] := by
+  rw [pushAt_eq, toList_push]
+
+/-- **Pushes at the counted steps.** The fold that pushes `y t` onto a store at the steps `t` with `Q t` appends
+the values of the pushed entries, for the steps in order. -/
+theorem toList_foldl_ite_push {n : Nat} (Q : Fin n → Prop) [DecidablePred Q] (y : Fin n → ι)
+    (b : Store ι) :
+    toList (Fin.foldl n (fun (s : Store ι) t => if Q t then push s (y t) else s) b) =
+      toList b ++ ((List.finRange n).filter fun t => decide (Q t)).map fun t => toNat (y t) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hf : ((List.finRange (n + 1)).filter fun t => decide (Q t)) =
+        ((List.finRange n).filter fun t => decide (Q t.castSucc)).map Fin.castSucc ++
+          if Q (Fin.last n) then [Fin.last n] else [] := by
+      rw [List.finRange_succ_last, List.filter_append, List.filter_map]
+      by_cases h : Q (Fin.last n) <;> simp [h, Function.comp_def]
+    rw [hf, Fin.foldl_succ_last]
+    have h2 := ih (fun t => Q t.castSucc) (fun t => y t.castSucc)
+    by_cases h : Q (Fin.last n)
+    · simp only [h, ↓reduceIte, toList_push, h2, List.map_append, List.map_map, List.map_cons,
+        List.map_nil, List.append_assoc, Function.comp_def]
+    · simp only [h, ↓reduceIte, h2, List.map_map, List.append_nil, Function.comp_def]
+
+/-- `toList_foldl_ite_push` with every step pushing: the values of the pushed entries, in order. -/
+theorem toList_foldl_push {n : Nat} (y : Fin n → ι) (b : Store ι) :
+    toList (Fin.foldl n (fun (s : Store ι) t => push s (y t)) b) =
+      toList b ++ (List.finRange n).map fun t => toNat (y t) := by
+  have := toList_foldl_ite_push (fun _ : Fin n => True) y b
+  simpa using this
+
+/-- `toList_foldl_ite_push` with the appended list named, so that the fold is found from the goal. -/
+theorem toList_foldl_ite_push_of_eq {n : Nat} (Q : Fin n → Prop) [DecidablePred Q] (y : Fin n → ι)
+    (b : Store ι) (K : List Nat)
+    (hK : (((List.finRange n).filter fun t => decide (Q t)).map fun t => toNat (y t)) = K) :
+    toList (Fin.foldl n (fun (s : Store ι) t => if Q t then push s (y t) else s) b) = toList b ++ K := by
+  rw [toList_foldl_ite_push, hK]
+
 end IndexInteger
 
 end NumLean

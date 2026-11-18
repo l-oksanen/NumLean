@@ -26,14 +26,14 @@ The kernel of `Kernel.lean` on the stores of the pointers and of the indices of 
   `CompressedLayout.Internal.submatrixFormula` (`getElem_pointers_submatrixFormula`), where the output entry
   type holds the values up to `nnz` (`hμ`).
 
-* `storeHolds_submatrixFill`, `submatrixFill_eq_formula`: the fill holds, segment by segment in stored order,
+* `toList_submatrixFill`, `submatrixFill_eq_formula`: the fill holds, segment by segment in stored order,
   the sources `submatrixSources`, each below `nnz` (`length_submatrixSources_le` bounds their number);
 * `submatrixIndices_eq_formula`: the gather through the sources has the new inner indices of `submatrixFormula`
   (`getElem_indices_submatrixFormula`).
 
 The loops are described as folds by `rangeLoop_eq_foldl`, and the counters, written one slot per selected
 segment, by `Fin.obs_foldl_eq_foldl` (`Mathlib/Data/Fin/Foldl.lean`). A store holding a list of values is
-`StoreHolds`; the pushes of the fill of one segment are `storeHolds_foldl_ite_push`, over the offsets of the
+`IndexInteger.toList s = l`; the pushes of the fill of one segment are `toList_foldl_ite_push`, over the offsets of the
 segment (`keptInSegment_eq_map`), and the segments one after the other are `Fin.foldl_append_of_step`.
 -/
 
@@ -281,68 +281,6 @@ theorem toNat_get_submatrixCounts (p : CompressedPattern nOuter nInner)
 
 section Fill
 
-/-- The store `s` holds the values `l`: it has `l.length` entries and entry `i` has the value `l[i]`. -/
-def StoreHolds {ι : Type} [IndexInteger ι] (s : Store ι) (l : List Nat) : Prop :=
-  size s = l.length ∧
-    ∀ (i : Nat) (hi : i < l.length) (hu : i.toUSize.toNat < size s), toNat (uget s i.toUSize hu) = l[i]
-
-/-- An empty store holds no values. -/
-theorem storeHolds_emptyWithCapacity {ι : Type} [IndexInteger ι] (c : Nat) :
-    StoreHolds (emptyWithCapacity (ι := ι) c) [] :=
-  ⟨size_emptyWithCapacity c, fun _ hi => absurd hi (Nat.not_lt_zero _)⟩
-
-/-- Pushing `x` appends its value, while the length fits a `USize`. -/
-theorem StoreHolds.push {ι : Type} [IndexInteger ι] {s : Store ι} {l : List Nat} (h : StoreHolds s l)
-    (x : ι) (hl : l.length + 1 < USize.size) : StoreHolds (push s x) (l ++ [toNat x]) := by
-  refine ⟨by rw [size_push, h.1, List.length_append, List.length_singleton], fun i hi hu => ?_⟩
-  rw [List.length_append, List.length_singleton] at hi
-  have hiu : i.toUSize.toNat = i := USize.toNat_toUSize_of_lt _ (by omega)
-  by_cases hil : i < l.length
-  · rw [toNat_uget_push_lt _ _ _ hu (by rw [hiu, h.1]; exact hil), h.2 i hil, List.getElem_append_left hil]
-  · have e : i = l.length := by omega
-    rw [toNat_uget_push_size _ _ _ hu (by rw [hiu, h.1]; exact e)]
-    simp [e]
-
-/-- **Pushes at the counted steps.** The fold that pushes `y t` to a buffer at the steps with `Q t` appends the
-values of the pushed words, while the length fits a `USize`. -/
-theorem storeHolds_foldl_ite_push {n : Nat} (Q : Fin n → Prop) [DecidablePred Q] (y : Fin n → UInt64)
-    (b : Buffer UInt64) (lb : List Nat) (hb : StoreHolds (ι := UInt64) b lb)
-    (hnb : lb.length + ((List.finRange n).filter fun t => decide (Q t)).length < USize.size) :
-    StoreHolds (ι := UInt64) (Fin.foldl n (fun (s : Buffer UInt64) t => if Q t then s.push (y t) else s) b)
-      (lb ++ ((List.finRange n).filter fun t => decide (Q t)).map fun t => (y t).toNat) := by
-  induction n with
-  | zero => simpa using hb
-  | succ n ih =>
-    have hf : ((List.finRange (n + 1)).filter fun t => decide (Q t)) =
-        ((List.finRange n).filter fun t => decide (Q t.castSucc)).map Fin.castSucc ++
-          if Q (Fin.last n) then [Fin.last n] else [] := by
-      rw [List.finRange_succ_last, List.filter_append, List.filter_map]
-      by_cases h : Q (Fin.last n) <;> simp [h, Function.comp_def]
-    rw [hf] at hnb ⊢
-    have hlen : ∀ l : List (Fin n), (l.map Fin.castSucc).length = l.length := fun l => List.length_map _
-    have h2 := ih (fun t => Q t.castSucc) (fun t => y t.castSucc)
-      (by rw [List.length_append, hlen] at hnb; omega)
-    rw [Fin.foldl_succ_last]
-    by_cases h : Q (Fin.last n)
-    · simp only [h, ↓reduceIte, List.map_append, List.map_map, List.map_cons, List.map_nil,
-        ← List.append_assoc] at h2 hnb ⊢
-      rw [List.length_append, hlen, List.length_singleton] at hnb
-      exact StoreHolds.push (ι := UInt64) h2 (y (Fin.last n)) (by rw [List.length_append, List.length_map]; omega)
-    · simp only [h, ↓reduceIte, List.map_map, List.append_nil] at h2 ⊢
-      exact h2
-
-/-- `storeHolds_foldl_ite_push` with the appended list named (`hKb`), so that the fold is found from the
-goal. -/
-theorem storeHolds_foldl_ite_push_of_eq {n : Nat} (Q : Fin n → Prop) [DecidablePred Q] (y : Fin n → UInt64)
-    (b : Buffer UInt64) (lb Kb : List Nat)
-    (hKb : (((List.finRange n).filter fun t => decide (Q t)).map fun t => (y t).toNat) = Kb)
-    (hb : StoreHolds (ι := UInt64) b lb) (hnb : lb.length + Kb.length < USize.size) :
-    StoreHolds (ι := UInt64) (Fin.foldl n (fun (s : Buffer UInt64) t => if Q t then s.push (y t) else s) b)
-      (lb ++ Kb) := by
-  subst hKb
-  rw [List.length_map] at hnb
-  exact storeHolds_foldl_ite_push Q y b lb hb hnb
-
 /-- The kept positions of the segment `o`, as the offsets `t` from its start whose inner index is selected. -/
 theorem keptInSegment_eq_map (p : CompressedPattern nOuter nInner) (innerSel : SparseVector.Pattern nInner)
     (o : Fin nOuter) :
@@ -416,8 +354,8 @@ theorem kept_read (p : CompressedPattern nOuter nInner) (innerSel : SparseVector
 
 /-- **The fill of one segment.** From the start `p.start o` to the end `p.stop o` of the segment `o`, on the
 store `sx` of the indices of `p` (linked by `hlx`) and the table `ranks` of the words of `rank innerSel`,
-`submatrixSegmentFill` appends the kept positions of the segment, while the length fits a `USize`. -/
-theorem storeHolds_submatrixSegmentFill (p : CompressedPattern nOuter nInner)
+`submatrixSegmentFill` appends the kept positions of the segment. -/
+theorem toList_submatrixSegmentFill (p : CompressedPattern nOuter nInner)
     (innerSel : SparseVector.Pattern nInner) {sx : Store κ} {hx : size sx = p.nnz}
     (hlx : Quot.mk _ (wrap sx hx) = p.indices) (hnInner : nInner < USize.size)
     (ranks : Buffer UInt64) (hks : ranks.size = nInner + 1)
@@ -427,10 +365,9 @@ theorem storeHolds_submatrixSegmentFill (p : CompressedPattern nOuter nInner)
     (hj : ∀ (k : USize) (hk : k.toNat < size sx), toUSize (uget sx k hk) < ni)
     (o : Fin nOuter) (start stop : USize) (hstart : start.toNat = p.start o)
     (hstop' : stop.toNat = p.stop o) (hstop : stop.toNat ≤ size sx)
-    (b : Buffer UInt64) (lb : List Nat) (hb : StoreHolds (ι := UInt64) b lb)
-    (hnb : lb.length + (keptInSegment p innerSel o).length < USize.size) :
-    StoreHolds (ι := UInt64) (submatrixSegmentFill sx ranks ni hni hj stop hstop start b)
-      (lb ++ (keptInSegment p innerSel o).map Fin.val) := by
+    (b : Buffer UInt64) (lb : List Nat) (hb : toList (ι := UInt64) b = lb) :
+    toList (ι := UInt64) (submatrixSegmentFill sx ranks ni hni hj stop hstop start b) =
+      lb ++ (keptInSegment p innerSel o).map Fin.val := by
   rw [rangeLoop_eq_foldl stop (fun k s => submatrixSegmentFill sx ranks ni hni hj stop hstop k s)
     (segmentFillStep sx ranks ni hni hj stop hstop) (fun k s => by rw [submatrixSegmentFill]; rfl)
     start (n := p.stop o - p.start o) (by rw [hstart, hstop']) b]
@@ -439,15 +376,15 @@ theorem storeHolds_submatrixSegmentFill (p : CompressedPattern nOuter nInner)
   -- the stored position `start o + t` read at the step `t`
   have hK : ∀ t : Nat, t < p.stop o - p.start o → (start.toNat + t).toUSize.toNat = p.start o + t :=
     fun t ht => by rw [hstart, USize.toNat_toUSize_of_lt _ (by have := stop.toNat_lt_size; omega)]
-  refine storeHolds_foldl_ite_push_of_eq _ _ b lb _ ?_ hb ?_
-  · rw [keptInSegment_eq_map, List.map_map]
-    refine List.map_filter_congr (fun t _ => ?_) (fun t _ _ => ?_)
-    · refine decide_eq_decide.mpr
-        ((kept_read p innerSel hlx hnInner ranks hks hranks ni hj _ _ _ _).1.trans ?_)
-      simp only [hK t t.2]
-    · simp only [Function.comp_apply, USize.toNat_toUInt64]
-      exact hK t t.2
-  · rw [List.length_map]; exact hnb
+  subst hb
+  refine toList_foldl_ite_push_of_eq (ι := UInt64) _ _ b _ ?_
+  rw [keptInSegment_eq_map, List.map_map]
+  refine List.map_filter_congr (fun t _ => ?_) (fun t _ _ => ?_)
+  · refine decide_eq_decide.mpr
+      ((kept_read p innerSel hlx hnInner ranks hks hranks ni hj _ _ _ _).1.trans ?_)
+    simp only [hK t t.2]
+  · simp only [Function.comp_apply]
+    exact hK t t.2
 
 /-- The sources of the submatrix are at most the stored positions: they are distinct, since their linear
 positions increase (`pairwise_map_submatrixSources`). -/
@@ -462,7 +399,7 @@ theorem length_submatrixSources_le (p : CompressedPattern nOuter nInner)
 `hlp` and `hlx`), with the table `rows` of the positions of `outerSel` (`hrow`) and the table `ranks` of the
 words of `rank innerSel` (`hranks`), `submatrixFill` holds the sources of the submatrix, segment by segment in
 stored order. The proofs of the bounds are any proofs. -/
-theorem storeHolds_submatrixFill (p : CompressedPattern nOuter nInner)
+theorem toList_submatrixFill (p : CompressedPattern nOuter nInner)
     (outerSel : SparseVector.Pattern nOuter) (innerSel : SparseVector.Pattern nInner)
     {sp : Store ι} {hp : size sp = nOuter + 1} {sx : Store κ} {hx : size sx = p.nnz}
     (hlp : Quot.mk _ (wrap sp hp) = p.pointers) (hlx : Quot.mk _ (wrap sx hx) = p.indices)
@@ -479,8 +416,8 @@ theorem storeHolds_submatrixFill (p : CompressedPattern nOuter nInner)
     (hno : no.toNat ≤ rows.size) (hni : ni.toNat < ranks.size)
     (hj : ∀ (k : USize) (hk : k.toNat < size sx), toUSize (uget sx k hk) < ni) (hnx : nx.toNat ≤ size sx)
     (hm : no.toNat = outerSel.nnz) (cap : Nat) :
-    StoreHolds (ι := UInt64) (submatrixFill sp sx rows ranks nseg ni nx no hnseg hrows hno hni hj hnx cap)
-      ((submatrixSources p outerSel innerSel).map Fin.val) := by
+    toList (ι := UInt64) (submatrixFill sp sx rows ranks nseg ni nx no hnseg hrows hno hni hj hnx cap) =
+      (submatrixSources p outerSel innerSel).map Fin.val := by
   have hloop := rangeLoop_eq_foldl no
     (fun o' s => submatrixFillLoop sp sx rows ranks nseg ni nx no hnseg hrows hno hni hj hnx o' s) _
     (fun o' s => by rw [submatrixFillLoop]) 0 (n := outerSel.nnz) (by rw [hm]; rfl)
@@ -488,18 +425,17 @@ theorem storeHolds_submatrixFill (p : CompressedPattern nOuter nInner)
   have e : submatrixFill sp sx rows ranks nseg ni nx no hnseg hrows hno hni hj hnx cap = _ := hloop
   rw [e]
   refine Fin.foldl_append_of_step (P := fun (s : Buffer UInt64) (l : List (Fin p.nnz)) =>
-      StoreHolds (ι := UInt64) s (l.map Fin.val))
+      toList (ι := UInt64) s = l.map Fin.val)
     (L := fun t => keptInSegment p innerSel outerSel[t]) (B := p.nnz) _ ?_ _ []
-    (storeHolds_emptyWithCapacity (ι := UInt64) cap) (length_submatrixSources_le p outerSel innerSel)
-  intro t s l hl h
+    (toList_emptyWithCapacity (ι := UInt64) cap) (length_submatrixSources_le p outerSel innerSel)
+  intro t s l _ h
   have hU : ((0 : USize).toNat + t.1).toUSize.toNat = t.1 := by
     rw [USize.toNat_zero, Nat.zero_add, USize.toNat_toUSize_of_lt _ (by have := no.toNat_lt_size; omega)]
-  rw [List.length_append] at hl
   simp only [List.map_append]
   obtain ⟨hstart, hstop'⟩ := selected_segment_bounds p outerSel hlp hnnz rows hrs hrow nseg nx hnseg' hnx'
     hrows _ _ t hU _ _
-  exact storeHolds_submatrixSegmentFill p innerSel hlx hnInner ranks hks hranks ni hni hj outerSel[t] _ _
-    hstart hstop' _ s _ h (by rw [List.length_map]; omega)
+  exact toList_submatrixSegmentFill p innerSel hlx hnInner ranks hks hranks ni hni hj outerSel[t] _ _
+    hstart hstop' _ s _ h
 
 end Fill
 
@@ -575,7 +511,7 @@ theorem toNat_uget_submatrixPointers [Zero X] (L : CompressedLayout X nOuter nIn
       (submatrixPointers μ counts m hm cap) rfl _ _ (by rw [hsize0, hiu]; omega), hsize0, hiu, USize.toNat_zero,
       Nat.zero_add, show 0 + (o'.1 - 1) + 1 = o'.1 by omega, ← Finset.range_eq_Ico]
 
-/-- **The sources against the formula.** Under the hypotheses of `storeHolds_submatrixFill`, on the layout `L`:
+/-- **The sources against the formula.** Under the hypotheses of `toList_submatrixFill`, on the layout `L`:
 the buffer of the sources has one entry per source, entry `t` the source `t` (`submatrixSources`), so below
 `L.pattern.nnz`. -/
 theorem submatrixFill_eq_formula (L : CompressedLayout X nOuter nInner)
@@ -603,13 +539,24 @@ theorem submatrixFill_eq_formula (L : CompressedLayout X nOuter nInner)
         (b.uget t.toUSize hu).toNat = ((submatrixSources L.pattern outerSel innerSel)[t]).1 ∧
           (b.uget t.toUSize hu).toNat < L.pattern.nnz) := by
   intro b
-  obtain ⟨hs2, he2⟩ := storeHolds_submatrixFill L.pattern outerSel innerSel hlp hlx hnnz
+  have hL : toList (ι := UInt64) b = (submatrixSources L.pattern outerSel innerSel).map Fin.val :=
+    toList_submatrixFill L.pattern outerSel innerSel hlp hlx hnnz
     hnInner rows hrs hrow ranks hks hranks nseg ni nx no hnseg' hnx' hnseg hrows hno hni hj hnx hm cap
-  rw [List.length_map] at hs2
+  have hs2 : b.size = (submatrixSources L.pattern outerSel innerSel).length := by
+    have := length_toList (ι := UInt64) b
+    rw [hL, List.length_map] at this
+    exact this.symm
   refine ⟨hs2, fun t ht hu => ?_⟩
-  have := he2 t (by rw [List.length_map]; exact ht) hu
-  rw [List.getElem_map] at this
-  have hv : (b.uget t.toUSize hu).toNat = ((submatrixSources L.pattern outerSel innerSel)[t]).1 := this
+  have htu : t.toUSize.toNat = t :=
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_lt_of_le ht ((length_submatrixSources_le L.pattern outerSel innerSel).trans_lt hnnz).le)
+  have hv : (b.uget t.toUSize hu).toNat = ((submatrixSources L.pattern outerSel innerSel)[t]).1 := by
+    have hget := getElem_toList (ι := UInt64) b t.toUSize hu
+    have h1 : t.toUSize.toNat < (toList (ι := UInt64) b).length := by rw [length_toList]; exact hu
+    have e2 : (toList (ι := UInt64) b)[t.toUSize.toNat]'h1 =
+        ((submatrixSources L.pattern outerSel innerSel)[t]).1 := by
+      rw [List.getElem_of_eq hL h1, List.getElem_map]
+      simp only [htu]
+    exact hget.symm.trans e2
   exact ⟨hv, by rw [hv]; exact ((submatrixSources L.pattern outerSel innerSel)[t]).2⟩
 
 /-- **The new inner indices against the formula.** From a buffer `b` of the sources of the submatrix (`hbs`,

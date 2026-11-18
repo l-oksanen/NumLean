@@ -122,6 +122,11 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
   /-- Reading `push s x`: an old position gives the old entry, the new position gives `x`. -/
   uget_push (s : Store) (x : ι) (k : USize) (hk : k.toNat < size (push s x)) :
     uget (push s x) k hk = if h : k.toNat < size s then uget s k h else x
+  /-- Reading `wrap (push s x)` at a `Nat` position: an old position gives the old entry, the new position
+  gives the value of `x`. No bound on the size: this is `uget_push` without a `USize` position. -/
+  get_wrap_push (s : Store) (x : ι) (i : Fin (size (push s x))) :
+    (wrap (n := size (push s x)) (push s x) rfl).get i =
+      if h : i.1 < size s then (wrap (n := size s) s rfl).get ⟨i.1, h⟩ else toNat x
   /-- `ofNatUSize v u` is exact when `u` is `v` as a `USize` and `v < 2 ^ 31`. -/
   toNat_ofNatUSize (v : Nat) (u : USize) (hu : u.toNat = v) (h : v < 2 ^ 31) :
     toNat (ofNatUSize v u : ι) = v
@@ -185,6 +190,14 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
       have : k.toNat = s.size := by omega
       simp only [Buffer.uget_eq_get]
       simp [this]
+  get_wrap_push s x i := by
+    by_cases h : i.1 < s.size
+    · simp only [h, ↓reduceDIte]
+      exact congrArg UInt32.toNat (Buffer.get_push_lt s x h _)
+    · simp only [h, ↓reduceDIte]
+      have : i.1 = s.size := by have := i.2; simp only [Buffer.size_push] at this; omega
+      show ((s.push x).get i.1 _).toNat = x.toNat
+      simp [this]
   toNat_ofNatUSize v u hu h := by
     subst hu
     simp
@@ -234,6 +247,14 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
       have : k.toNat = s.size := by omega
       simp only [Buffer.uget_eq_get]
       simp [this]
+  get_wrap_push s x i := by
+    by_cases h : i.1 < s.size
+    · simp only [h, ↓reduceDIte]
+      exact congrArg UInt64.toNat (Buffer.get_push_lt s x h _)
+    · simp only [h, ↓reduceDIte]
+      have : i.1 = s.size := by have := i.2; simp only [Buffer.size_push] at this; omega
+      show ((s.push x).get i.1 _).toNat = x.toNat
+      simp [this]
   toNat_ofNatUSize v u hu h := by
     subst hu
     simp
@@ -276,6 +297,15 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
     · simp only [h, ↓reduceDIte]
       have : k.toNat = s.size := by omega
       simp [Array.uget, Array.getElem_push, this]
+  get_wrap_push s x i := by
+    by_cases h : i.1 < s.size
+    · simp only [h, ↓reduceDIte]
+      show (s.push x)[i.1]'_ = s[i.1]
+      simp [Array.getElem_push, h]
+    · simp only [h, ↓reduceDIte]
+      have : i.1 = s.size := by have := i.2; simp only [Array.size_push] at this; omega
+      show (s.push x)[i.1]'_ = x
+      simp [Array.getElem_push, this]
   toNat_ofNatUSize v _ _ _ := rfl
 
 namespace IndexInteger
