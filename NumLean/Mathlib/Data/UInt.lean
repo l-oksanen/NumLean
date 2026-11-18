@@ -15,8 +15,6 @@ public import Mathlib.Algebra.BigOperators.Fin
   `toNat_add_toUSize`: the `USize` sum, product and conversion are the `Nat` ones below `USize.size`.
 * `USize.toNat_mul_toUSize_le`, `USize.toNat_mul_toUSize_of_div_eq`: the product `k * n.toUSize` is at
   most the `Nat` product, and equals it when dividing it by `n.toUSize` gives `k` back (the overflow test).
-* `USize.dvd_size_of_div_mul_eq`, `USize.toNat_toUSize_div_toUSize`: a divisor of `2 ^ 32` divides
-  `USize.size`, and for such an `n` the quotient of two truncated `Nat`s is `a / n` modulo `USize.size / n`.
 * `UInt64.toNat_foldl_ite_add_one`: a counting loop over `Fin n` adds the number of passing indices.
 * `UInt64.toNat_mod_toUInt64_lt`, `UInt64.div_add_mod'`, `UInt64.mod_toUInt64_eq_self`: generic `UInt64` facts.
 -/
@@ -188,20 +186,5 @@ theorem toNat_mul_toUSize_of_div_eq {k : USize} {n : Nat} (hn : n.toUSize.toNat 
     have := Nat.div_mul_le_self (k * n.toUSize).toNat n
     rw [h1] at this; exact this
   omega
-
-/-- An `n` with `2 ^ 32 / n * n = 2 ^ 32`, i.e. a divisor of `2 ^ 32`, divides `USize.size`. -/
-theorem dvd_size_of_div_mul_eq {n : Nat} (h : 2 ^ 32 / n * n = 2 ^ 32) : n ∣ USize.size :=
-  Nat.dvd_trans ⟨2 ^ 32 / n, by rw [Nat.mul_comm]; exact h.symm⟩ UInt32.size_dvd_usizeSize
-
-/-- The quotient of truncated `Nat`s by an `n` that divides `USize.size`: `a / n` modulo `USize.size / n`.
-Whole blocks of `n` fit `USize.size` exactly, so the truncation of `a` cuts whole blocks. -/
-theorem toNat_toUSize_div_toUSize (a n : Nat) (hn : n ∣ USize.size) (hlt : n < USize.size) :
-    (a.toUSize / n.toUSize).toNat = a / n % (USize.size / n) := by
-  rw [USize.toNat_div, Nat.toUSize_eq, USize.toNat_ofNat', toNat_toUSize_of_lt n hlt]
-  obtain ⟨c, hc⟩ := hn
-  rcases Nat.eq_zero_or_pos n with rfl | hpos
-  · simp
-  change a % USize.size / n = _
-  rw [hc, Nat.mod_mul_right_div_self, Nat.mul_div_cancel_left _ hpos]
 
 end USize

@@ -16,8 +16,7 @@ public import NumLean.Mathlib.Data.Nat.All
 (`LookupMap.Valid`, `mk?`), for the non-affine index maps (permutations, gathers) that a `Layout`
 cannot express. Indices and offsets are `UInt64` (`UInt64.toUSize` is free on 64-bit targets), read as a
 `Nat` with `Buffer.getNat!`; `LookupMap`, `Ragged` and `Bucketed` each carry one `valid` field, of a `Prop`
-structure with named fields, which `mk?` decides with `Nat.decideForallFin`. `get` reads an entry, `ofFn` and `identity` build tables, `comp` composes two maps (`get_comp`), `toTensor` is
-the table as a `UInt64` tensor (the source of a gather, read back by `Tensor.getNat!_data_eq`), and `Tensor.gather`
+structure with named fields, which `mk?` decides with `Nat.decideForallFin`. `get` reads an entry, `ofFn` and `identity` build tables, `comp` composes two maps (`get_comp`), and `Tensor.gather`
 (`Tensor/Gather.lean`) uses a map to read a tensor.
 -/
 
@@ -136,10 +135,6 @@ theorem identity_table (n : Nat) (hn : n < 2 ^ 64) :
 @[simp]
 theorem get_identity (n : Nat) (hn : n < 2 ^ 64) (i : Fin n) :
     (identity n hn).get i = i := get_ofFn n n id hn i
-
-/-- The table of `map` as a `UInt64` tensor, the source of a gather. -/
-def toTensor {m n : Nat} (map : LookupMap m n) : Tensor UInt64 (Fin m) :=
-  ⟨map.table, by simp [ArrayType.size]⟩
 
 /-- The word `i` of a table is the value that `get` reads, as a `UInt64` read of the buffer. -/
 theorem getNat!_table_eq_get {m n : Nat} (map : LookupMap m n) (i : Nat) (hi : i < m) :

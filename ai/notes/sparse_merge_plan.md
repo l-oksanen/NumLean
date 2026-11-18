@@ -1597,9 +1597,17 @@ every deletion with the declaration that replaces it.
 
 #### 1. Deleted declarations and their replacements
 
+
+- `Buffer.usize`, `Buffer.usizeCold`, `Buffer.usize_ofByteArray`, `Buffer.toNat_usize_le`, `Buffer.toNat_usize`, `Buffer.usize_eq`: none (no use). `IndexInteger.usize` and `ByteArray.usize` stay.
+- `USize.dvd_size_of_div_mul_eq`, `USize.toNat_toUSize_div_toUSize`: none (no use after `Buffer.usize`).
+- `Tensor.LookupMap.toTensor`: none (no use). `Tensor.getNat!_data_eq` stays: `Tensor/Internal/RadixSortSpec.lean` uses it.
+
 #### 2. Moved and renamed declarations
 
 #### 3. Moved, renamed and deleted files
+
+
+- `Tests/Storage/BufferUSize.lean` is deleted; its `pushAt` guards, `copyByPush.loop` and `copyByPush` are in `Tests/Storage/BufferPushAt.lean` (`NumLean.Tests.BufferPushAt`), imported by `Tests.lean` in its place. `copyByPush` is bounded by `src.size.toUSize`. The `usize` guards, `usizeProbe` and the `usizeCold` assertions are gone. `assertHotPath ``copyByPush` is dropped: the cold size read `src.size` is a `Nat.shiftRight`; `assertHotPath ``copyByPush.loop` and the `assertIRHas` on it stay.
 
 #### 4. Details settled in the phase
 

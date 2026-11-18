@@ -9,8 +9,7 @@ The `Inhabited` and `Repr` instances of `Buffer K` and the theorems about the ty
 `NumLean/Storage/Buffer.lean`: induction on the representing bytes (`Buffer.ind`, which the bodies
 of the operations in `NumLean/Storage/BufferOps.lean` use), the lifts and the access on `Buffer.ofByteArray`
 (`Buffer.size_ofByteArray`, `Buffer.liftIdx_ofByteArray`, `Buffer.get_ofByteArray`,
-`Buffer.uget_eq_get`), the `USize` number of elements (`Buffer.usize_ofByteArray`,
-`Buffer.toNat_usize_le`, `Buffer.toNat_usize`, `Buffer.usize_eq`), the spec view (`Buffer.size_toArray`, `Buffer.getElem_toArray`),
+`Buffer.uget_eq_get`), the spec view (`Buffer.size_toArray`, `Buffer.getElem_toArray`),
 extensionality (`Buffer.ext_get`, `Buffer.ext`, `Buffer.toArray_injective`), the checked access
 (`Buffer.getD_of_lt`, `Buffer.getD_of_le`, `Buffer.get!_eq_getD`) and `Buffer.ofArray`, with the
 invariants of its loop (`Buffer.size_ofArray_loop`, `Buffer.read_ofArray_loop_of_lt`,
@@ -35,46 +34,6 @@ protected theorem ind {motive : Buffer K → Prop} (h : ∀ bs, motive (ofByteAr
 
 @[simp] theorem size_ofByteArray (bs : ByteArray) : (ofByteArray bs : Buffer K).size = bs.size / n :=
   rfl
-
-theorem usize_ofByteArray (bs : ByteArray) :
-    (ofByteArray bs : Buffer K).usize =
-      if 2 ^ 32 / n * n = 2 ^ 32 ∧ n.toUSize.toNat = n then bs.usize / n.toUSize
-      else usizeCold n bs :=
-  rfl
-
-/-- The number of elements as a `USize` is at most the number of elements. -/
-theorem toNat_usize_le (xs : Buffer K) : xs.usize.toNat ≤ xs.size := by
-  induction xs using Buffer.ind with | _ bs => ?_
-  rw [usize_ofByteArray, size_ofByteArray]
-  split
-  · rename_i hn
-    rw [ByteArray.usize, USize.toNat_toUSize_div_toUSize _ _ (USize.dvd_size_of_div_mul_eq hn.1)
-      (hn.2 ▸ USize.toNat_lt_size _)]
-    exact Nat.mod_le _ _
-  · rw [usizeCold, Nat.toUSize_eq, USize.toNat_ofNat']
-    exact Nat.mod_le _ _
-
-/-- The number of elements as a `USize` is exact when the bytes of the elements fit a `USize`. -/
-theorem toNat_usize (xs : Buffer K) (h : xs.size * n < USize.size) : xs.usize.toNat = xs.size := by
-  induction xs using Buffer.ind with | _ bs => ?_
-  rw [size_ofByteArray] at h
-  rw [usize_ofByteArray, size_ofByteArray]
-  split
-  · rename_i hn
-    have hdvd := USize.dvd_size_of_div_mul_eq hn.1
-    rw [ByteArray.usize, USize.toNat_toUSize_div_toUSize _ _ hdvd (hn.2 ▸ USize.toNat_lt_size _)]
-    obtain ⟨c, hc⟩ := hdvd
-    have h' : n * (bs.size / n) < n * c := by rw [Nat.mul_comm, ← hc]; exact h
-    rw [hc, Nat.mul_div_cancel_left _ (Nat.pos_of_neZero n)]
-    exact Nat.mod_eq_of_lt (Nat.lt_of_mul_lt_mul_left h')
-  · rw [usizeCold, USize.toNat_toUSize_of_lt _
-      (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ (Nat.pos_of_neZero n)) h)]
-
-/-- `usize` is `size` as a `USize` when the bytes of the elements fit a `USize`. -/
-theorem usize_eq (xs : Buffer K) (h : xs.size * n < USize.size) : xs.usize = xs.size.toUSize :=
-  USize.toNat_inj.mp (by
-    rw [toNat_usize xs h, USize.toNat_toUSize_of_lt _
-      (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ (Nat.pos_of_neZero n)) h)])
 
 @[simp] theorem liftIdx_ofByteArray {ι α : Type} (idx : ι → Nat)
     (f : (bs : ByteArray) → (i : ι) → idx i < bs.size / n → α)
