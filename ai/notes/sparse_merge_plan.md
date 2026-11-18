@@ -592,6 +592,21 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `NumLean/Mathlib/Data/UInt.lean`). New test `Tests/Storage/BufferUSize.lean` (values, trailing bytes, a 3-byte element, and the IR check of a copy loop
   into a `Buffer UInt64` with `usize` and `pushAt`: `assertHotPath` with no exemption, and no `usizeCold` in the IR), imported by `Tests.lean`.
 - Not added: `Buffer.size_lt_usize_size` (decision 8(2)); `withStorage` keeps its size test.
+- s14.1 (`pushAt` in `IndexInteger`): new class fields `IndexInteger.pushAt (s : Store) (k : USize) (hk : k.toNat = size s) (x : ι) : Store`
+  and `IndexInteger.pushAt_eq : pushAt s k hk x = push s x` (`NumLean/Storage/IndexInteger.lean`), instances `Buffer.pushAt`/`Buffer.pushAt_eq` at
+  `UInt32` and `UInt64`, `Array.push`/`rfl` at `Nat`; new lemma `IndexInteger.size_pushAt` (`@[simp]`, `IndexIntegerLemmas.lean`). No loop calls
+  `pushAt` yet (s14b, s14c). **`Buffer.pushCold` (s13) deleted**, replaced by the instance-free `Buffer.growCold (n : Nat) (bs : ByteArray) : ByteArray`
+  and `Buffer.endCold (n : Nat) (bs : @& ByteArray) : Nat` (`@[noinline]`), with the lemma `Buffer.endCold_add_le_size_growCold`
+  (`NumLean/Storage/Internal/BufferOps.lean`); the cold branch of `Buffer.pushAtBody` writes the element through the instance in the caller, at
+  `endCold n bs` in `growCold n bs`. `pushAtBody_eq`, `Buffer.pushAt_eq`, `Buffer.pushAt_ofByteArray` and `Buffer.size_pushAt` keep their
+  statements. Reason (found in the blocked attempt of s14): as a `nospecialize` call taking the `ByteRepr` instance, `pushCold` made every
+  specialised loop that pushes with `pushAt` build the instance as closed constants (`pap NumLean.Bytes.readUInt32._boxed`, …) and box the
+  element, which the IR checks of `CompressedIR`, `CooTensorIR` and `SparseMatrixSubmatrixIR` reject. **`IndexInteger.usize` stays** the definition
+  `(size s).toUSize`: it is not a class field and does not use `Buffer.usize`; `toNat_usize` and `toNat_usize_le` are unchanged. Under the
+  `n < USize.size` that `withStorage` gives, `Buffer.usize` is not exact at `UInt64`: `2 ^ 61` words are `2 ^ 64` bytes on a 64-bit platform,
+  `ByteArray.usize` wraps to `0`, and `Buffer.toNat_usize` needs `size * 8 < USize.size`, so `toNat_usize (h : size s < USize.size)` would be false;
+  decision 8(2) keeps the size test of `withStorage` and adds no size bound. The full-range size reads keep one `Nat.shiftRight` per call, before
+  the loops, as the IR tests already allow.
 
 ## Phase 3: Documentation and close
 

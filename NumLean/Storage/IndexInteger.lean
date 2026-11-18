@@ -26,6 +26,11 @@ The loops over a position range `start ≤ k < stop` of a store run on a `USize`
 `cast` converts an entry to another entry type (through `toUSize` and `ofNatUSize`), so that a kernel
 on two arrays of different widths compares their entries in one type.
 
+A loop that builds a store by pushing and counts the entries it has written as a `USize` appends with
+`pushAt s k hk x` (`hk : k.toNat = size s`), which is `push` (`pushAt_eq`): at the word stores it is
+`Buffer.pushAt`, whose byte offset is the `USize` product `k * n`, so the push has no `Nat` arithmetic, where
+`push` divides the byte size and multiplies back on `Nat`s.
+
 Instantiated at `UInt32` and `UInt64` they compile to loops on unboxed integers
 (`Tests/Sparse/IndexArrayIR.lean` checks it); at `Nat` they are the exact `Nat` arithmetic.
 `IndexArray.Internal.withStorage` (`Storage/Internal/IndexArray/Dispatch.lean`) picks the instance of an array.
@@ -37,8 +42,8 @@ run time): reading a store gives the entry of the storage that wraps it (`toNat_
 those of the values (`lt_iff_toNat_lt`, `le_iff_toNat_le`, `toNat_inj`), `ofNat` is exact below `2 ^ 31`
 (`toNat_ofNat`; below `2 ^ 63` at `UInt64` and `Nat`, `toNat_ofNat_uint64` and `toNat_ofNat_nat`) and a value
 it does not represent is above every entry (`toNat_lt_of_toNat_ofNat_ne`), `toUSize` truncates the value
-(`toUSize_eq`), and `ofUFn` writes `f k` at position `k` (`uget_ofUFn`). The loops are described in `Nat`
-positions in `IndexIntegerLemmas.lean`.
+(`toUSize_eq`), `ofUFn` writes `f k` at position `k` (`uget_ofUFn`), and `pushAt` is `push` (`pushAt_eq`).
+The loops are described in `Nat` positions in `IndexIntegerLemmas.lean`.
 
 The truncating `ofNat` and `toUSize` are exact only below the storage thresholds (`2 ^ 31`, `2 ^ 63`)
 and below `USize.size`: a kernel uses them on values it knows to be in range.
@@ -81,6 +86,12 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
   /-- `s` with the entry `x` appended; in place when `s` is exclusive. -/
   push (s : Store) (x : ι) : Store
   size_push (s : Store) (x : ι) : size (push s x) = size s + 1
+  /-- `push s x`, given the number of entries `k` of `s` as a `USize` (`hk`): a loop that counts what it
+  has written appends with no `Nat` arithmetic (the word stores form the byte offset as a `USize`
+  product, `Buffer.pushAt`). -/
+  pushAt (s : Store) (k : USize) (hk : k.toNat = size s) (x : ι) : Store
+  /-- `pushAt` is `push`. -/
+  pushAt_eq (s : Store) (k : USize) (hk : k.toNat = size s) (x : ι) : pushAt s k hk x = push s x
   /-- The `IndexArray` storage that holds `s`, without a copy. -/
   wrap {n : Nat} (s : Store) (h : size s = n) : IndexArray.Storage n
   /-- `<` on entries is decided by the machine comparison. -/
@@ -144,6 +155,8 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
   size_emptyWithCapacity c := Buffer.size_emptyWithCapacity c
   push s x := s.push x
   size_push s x := Buffer.size_push s x
+  pushAt s k hk x := s.pushAt k hk x
+  pushAt_eq s k hk x := Buffer.pushAt_eq s k hk x
   wrap s h := .u32 s h
   decLt x y := inferInstanceAs (Decidable (x < y))
   decLe x y := inferInstanceAs (Decidable (x ≤ y))
@@ -191,6 +204,8 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
   size_emptyWithCapacity c := Buffer.size_emptyWithCapacity c
   push s x := s.push x
   size_push s x := Buffer.size_push s x
+  pushAt s k hk x := s.pushAt k hk x
+  pushAt_eq s k hk x := Buffer.pushAt_eq s k hk x
   wrap s h := .u64 s h
   decLt x y := inferInstanceAs (Decidable (x < y))
   decLe x y := inferInstanceAs (Decidable (x ≤ y))
@@ -238,6 +253,8 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
   size_emptyWithCapacity c := by simp
   push s x := s.push x
   size_push s x := Array.size_push x
+  pushAt s _ _ x := s.push x
+  pushAt_eq _ _ _ _ := rfl
   wrap s h := .nat s h
   decLt x y := inferInstanceAs (Decidable (x < y))
   decLe x y := inferInstanceAs (Decidable (x ≤ y))
