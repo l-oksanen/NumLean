@@ -703,6 +703,52 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
 - **Build and tests.** `lake build NumLeanAll Tests` and `lake test` pass with no new warning (results in the answer of the step). The
   benchmarks of the exit criterion are not run in this step.
 
+#### Gated benchmark runs after the Phase 2 moves (s16)
+
+Tree: commit `d3e691a` (the end of s15), clean except for the three `perf/kernels/` files the runs append to. Each benchmark: `scripts/bench_<name>.sh --rounds 8`
+(CPU 11, load gate at its defaults), one benchmark at a time on the machine, which is shared with other sessions (load average 2 to 4 during the runs).
+Six lines were appended in all: `spmv` ×2, `bsrmv` ×2, `select` ×2 (the first set, then a rerun of each). Ratio of Lean to C (median of the rounds), budget 1.5.
+The Phase 1 numbers are those of section 5 (`fe0191d`).
+
+| kernel | Phase 1 (`fe0191d`) | run 1 | run 2 (rerun) |
+| --- | --- | --- | --- |
+| `csr_matvec_laplace5_i32` | 1.022 | 1.193 (ungated) | **1.085** |
+| `csr_matvec_laplace5_i64` | 1.049 | 1.273 (ungated) | **1.147** |
+| `csr_vecmat_laplace5_i32` | 1.133 | 1.351 (ungated) | **1.218** |
+| `csr_vecmat_laplace5_i64` | 1.135 | 1.379 (ungated) | **1.244** |
+| `csr_matvec_random10_i32` | 1.066 | 1.063 (ungated) | **1.027** |
+| `csr_matvec_random10_i64` | 1.017 | 1.055 (ungated) | **1.039** |
+| `csr_vecmat_random10_i32` | 1.012 | 1.175 (ungated) | **0.963** |
+| `csr_vecmat_random10_i64` | 1.029 | 1.110 (ungated) | **1.086** |
+| `bsr3_matvec_laplace5_i32` | 1.462 | **1.544 (over)** | **1.432** |
+| `bsr3_matvec_laplace5_i64` | 1.347 | 1.402 | **1.377** |
+| `bsr3_vecmat_laplace5_i32` | 1.202 | 1.187 | **1.169** |
+| `bsr3_vecmat_laplace5_i64` | 1.407 | 1.400 | **1.337** |
+| `csr_diagonal_laplace5_i32` | 1.950 | 1.993 | 2.159 |
+| `csr_diagonal_laplace5_i64` | 1.616 | 1.698 | 1.841 |
+| `csr_submatrix_ff_laplace5_i32` | 1.803 | 2.105 | 2.161 |
+| `csr_submatrix_ff_laplace5_i64` | 1.820 | 1.990 | 1.924 |
+| `csr_submatrix_fc_laplace5_i32` | 1.709 | 1.797 | 1.584 |
+| `csr_submatrix_fc_laplace5_i64` | 1.631 | 1.637 | 1.498 |
+
+- **`spmv`: within budget.** Run 1 was **ungated** (`gated: false`, 6 of 8 rounds gated, load_max 6.67: another session was running); it does not settle the budget
+  and is not quoted as a result. Its ratios are higher (1.19 to 1.38 on the Laplace kernels) than in either gated run, with a C side that was also faster, which is what
+  a loaded machine does. The rerun is gated (8 of 8, load_max 4.22) and all eight ratios are at most 1.244 (`ok`), the same range as Phase 1 (1.01 to 1.14) up to
+  the Laplace kernels, which are 0.06 to 0.11 higher; their absolute Lean times are lower than in Phase 1 (4.57 against 4.95 ms for `matvec_laplace5_i32`), so the rise is the C baseline
+  (4.19 against 4.76 ms) and the machine, not the kernel.
+- **`bsrmv`: within budget.** Run 1 (gated, load_max 3.62) had `bsr3_matvec_laplace5_i32` at 1.544, over 1.5, with a C baseline of 24.9 ms (Phase 1: 23.9 ms) and a Lean time
+  of 38.9 ms (Phase 1: 32.8 ms), so it was a slow Lean round set; the other three were within. The rerun (gated, load_max 2.62) is within budget: 1.432, 1.377, 1.169, 1.337, all at or below
+  the Phase 1 ratios (1.462, 1.347, 1.202, 1.407) except `bsr3_matvec_laplace5_i64` (+0.03). As the goal says, the over-budget kernel was rerun once and passes, so no IR comparison with `13b3695`
+  was made. The BSR kernels changed in this phase only through `SmallTensor.ureadFlat` and `uwriteFlat` (s11), and `BlockMatrixProductIR` passes unchanged.
+- **`select`: over budget as before (decision 6), no regression found.** Both runs gated, 8 of 8 (load_max 2.32 and 2.80); all six kernels over 1.5 in run 1, five of six in run 2.
+  The ratios of both runs are inside or at the edge of the run-to-run noise of the two earlier records (1.53 to 2.09 over the kernels, and 1.62 to 1.95 at Phase 1):
+  run 1 has 1.64 to 2.11 and run 2 has 1.50 to 2.16. Three values are above 2.09: `ff_i32` 2.105 and 2.161 and `diagonal_i32` 2.159. These are ratios, and the Lean times behind
+  them are **not** higher than at Phase 1: `ff_i32` 43.9 ms at Phase 1, 37.8 and 41.0 ms now; `ff_i64` 47.8, 39.4, 43.7; `diagonal_i32` 6.65, 5.91, 6.21; `diagonal_i64` 6.76, 6.24, 6.38;
+  `fc_i32` 14.4, 11.9, 13.2; `fc_i64` 15.3, 12.9, 14.5. The C baselines moved more than the Lean side (`ff_i32` 22.7 ms at Phase 1, 19.0 and 20.9 ms now: the C loop is
+  10 to 17 % faster in these runs), and they differ by up to 10 % between the two runs of this step on the same tree. So the rise of the ratio comes from the C side, not from a
+  slower kernel. I did not compare the IR with `13b3695`: no Lean time rose, and every IR assertion of the select kernels (`SparseMatrixSubmatrixIR`, `SparseMatrixDiagonalIR`) passes unchanged.
+  If Tomáš wants a stricter check than the ratio (for example the Lean time alone, or an interleaved run against a build of `13b3695`), that is a separate run.
+
 ## Phase 3: Documentation and close
 
 - `NumLean/README.md` gets a short section on sparse formats (what exists, where); the module docstrings of
