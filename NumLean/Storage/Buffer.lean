@@ -9,6 +9,7 @@ public import NumLean.Storage.Internal.NativeLemmas
 public import NumLean.Storage.Internal.ByteReprScalars
 public import NumLean.Mathlib.Data.Nat.Block
 public import NumLean.Mathlib.Logic.HEq
+public import NumLean.Mathlib.Data.UInt
 
 /-!
 # `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
@@ -26,7 +27,7 @@ peels to alignment or uses unaligned loads), and there are no shifted layouts an
 Absolute 16/32/64-byte alignment would need a core change (aligned scalar-array allocation). There is no
 `Buffer K → ByteArray` in the logic; `Buffer.unsafeToByteArray` is the reinterpreting view.
 
-This file has the type, `Buffer.ofByteArray`, `Buffer.size`, the two lifts of a bounded access on
+This file has the type, `Buffer.ofByteArray`, `Buffer.size`, its `USize` form `Buffer.usize`, the two lifts of a bounded access on
 the bytes (`Buffer.liftIdx`, `Buffer.liftSize`), the access `Buffer.get` and `Buffer.uget`, the
 spec views `Buffer.toArray` and `Buffer.ofArray`, `Buffer.emptyWithCapacity`, and the checked
 access `Buffer.getD`, `Buffer.get!` and `Buffer.getNat!`. The `unsafe` run-time bodies of the
@@ -73,6 +74,36 @@ variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
 /-- Number of elements. -/
 @[inline] def size (xs : Buffer K) : Nat :=
   Quot.lift (fun bs : ByteArray => bs.size / n) (fun _ _ h => h.1) xs
+
+/-- The number of elements of `bs` as a `USize`, by `Nat` arithmetic: the branch of `Buffer.usize` for an
+element size that does not divide `2 ^ 32`. Not inlined, so that the dead branch of a `usize` at a
+power-of-two size adds no `Nat` operation to the code of the caller. -/
+@[noinline] def usizeCold (n : Nat) (bs : @& ByteArray) : USize := (bs.size / n).toUSize
+
+/-- Number of elements, as a `USize`: the byte count `ByteArray.usize` (a load) divided by the element
+size, with no `Nat` arithmetic. A plain definition, run as written.
+
+In the logic the byte count is unbounded and `ByteArray.usize` wraps at `USize.size`. When the element
+size `n` divides `2 ^ 32` (hence `USize.size`) the wrap cuts whole elements, so the quotient depends only
+on the number of elements and the definition respects `Buffer.Rel`. For another `n` it would not (for
+`n = 3`, `2 ^ 64 - 1` and `2 ^ 64 + 1` bytes hold the same number of elements), and the `Nat` quotient
+`usizeCold` is taken. At a literal `n` (a buffer of `UInt32`, `UInt64`, `Float64`, …) the compiler folds
+the test, which is written with `/` and `*` for that reason, and only one branch is left; in code
+specialised over a `ByteRepr` instance, where `n` is a run-time argument, the test is computed.
+The laws are `Buffer.toNat_usize_le`, and `Buffer.toNat_usize` and `Buffer.usize_eq` when the bytes of
+the elements fit a `USize` (`xs.size * n < USize.size`, which holds at run time). -/
+@[inline] def usize (xs : @& Buffer K) : USize :=
+  Quot.lift (fun bs : ByteArray =>
+      if 2 ^ 32 / n * n = 2 ^ 32 ∧ n.toUSize.toNat = n then bs.usize / n.toUSize else usizeCold n bs)
+    (fun a b h => by
+      by_cases hn : 2 ^ 32 / n * n = 2 ^ 32 ∧ n.toUSize.toNat = n
+      · simp only [hn, and_self, ↓reduceIte]
+        have hdvd : n ∣ USize.size := USize.dvd_size_of_div_mul_eq hn.1
+        have hlt : n < USize.size := hn.2 ▸ USize.toNat_lt_size n.toUSize
+        apply USize.toNat_inj.mp
+        rw [ByteArray.usize, ByteArray.usize, USize.toNat_toUSize_div_toUSize _ _ hdvd hlt,
+          USize.toNat_toUSize_div_toUSize _ _ hdvd hlt, h.1]
+      · simp only [hn, ↓reduceIte, usizeCold, h.1]) xs
 
 /-- Lift a bounded access on the bytes to the buffer. The index `i : ι` is in bounds when
 `idx i < size xs`. This is the single dependent lift used by `get` and `uget`; it is erased to

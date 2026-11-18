@@ -115,6 +115,8 @@ already branch on `m < USize.size`), which gives `n < USize.size` for the stores
 merge this extends `Storage/BufferLemmas.lean`; with it, the size test and the cold branch of `withStorage`
 disappear and the hypothesis `hn` comes from the store.
 
+Status (Phase 2): not done — decision 8(2): `Buffer.size_lt_usize_size` has no proof from the available facts short of assuming it (the logic does not bound `ByteArray.size`), so it is not added; the size test and the cold branch of `withStorage` stay. `Buffer.toNat_usize` and `Buffer.usize_eq` take the bound as a hypothesis instead (`xs.size * n < USize.size`).
+
 ### The number of elements of a `Buffer` as a `USize`
 
 `Buffer.size` is the byte size divided by the element size, a `Nat` division (`Nat.shiftRight` for
@@ -128,6 +130,8 @@ disappear and the hypothesis `hn` comes from the store.
 ```
 
 At the merge this extends `Storage/Buffer.lean`.
+
+Status (Phase 2): done — `Buffer.usize (xs : @& Buffer K) : USize` in `NumLean/Storage/Buffer.lean`, a safe definition (no `implemented_by`, decision 8(2)): `ByteArray.usize` divided by `n.toUSize` when `n` divides `2 ^ 32` (and fits a `USize`), and the `Nat` quotient `Buffer.usizeCold` (out of line) for any other `n`. Well-definedness: the logic does not bound the byte count and `ByteArray.usize` wraps at `USize.size`; when `n ∣ 2 ^ 32` (hence `n ∣ USize.size`) the wrap cuts whole elements, so the quotient is `(size) % (USize.size / n)`, a function of the number of elements (`USize.toNat_toUSize_div_toUSize`); for other `n` it is not (`n = 3`: `2 ^ 64 - 1` and `2 ^ 64 + 1` bytes hold the same number of elements, but `ByteArray.usize / 3` gives `(2 ^ 64 - 1) / 3` and `0`), hence the `Nat` branch rather than a hypothesis on `usize`. The test is written `2 ^ 32 / n * n = 2 ^ 32 ∧ n.toUSize.toNat = n` so that the compiler folds it at a literal `n` (`Nat.mod` and `∣` do not fold). Laws in `NumLean/Storage/BufferLemmas.lean`: `Buffer.usize_ofByteArray`, `Buffer.toNat_usize_le` (no hypothesis), and `Buffer.toNat_usize` and `Buffer.usize_eq` with the hypothesis `xs.size * n < USize.size` — the entry's `xs.size < USize.size` is false for `n > 1` (`n = 8`, `2 ^ 62` elements are `2 ^ 65` bytes, and the byte count wraps to `0`). Tests and IR check: `Tests/Storage/BufferUSize.lean`. Its use in `IndexInteger` (replacing `IndexInteger.usize s = (size s).toUSize`) is step s14.
 
 ### `Buffer.push` without `Nat` arithmetic
 
@@ -152,6 +156,8 @@ theorem Buffer.pushAt_eq (xs : Buffer K) (k : USize) (hk : k.toNat = xs.size) (x
 
 At the merge this extends `Storage/BufferOps.lean` (`pushAt_eq` in `Storage/BufferOpsLemmas.lean`); `IndexInteger.push` would then take the position, and the
 two exemptions disappear.
+
+Status (Phase 2): done — `Buffer.pushAt (xs : Buffer K) (k : USize) (hk : k.toNat = xs.size) (x : K) : Buffer K` in `NumLean/Storage/BufferOps.lean`, with the signature of the entry, safe. The byte offset is the `USize` product `k * n.toUSize`; the bytes are `Bytes.pushZeros bs n` with `x` written at that offset (`Buffer.pushAtBytes`), in place when exclusive, and trailing bytes of the representing array are not cut: `x` overwrites them, and as many zero bytes are left after it as trailing bytes, which `Rel` does not see. Because the logic does not bound the size, the product can wrap; the body (`Buffer.pushAtBody`, `NumLean/Storage/Internal/BufferOps.lean`) tests `n.toUSize.toNat = n ∧ k * n.toUSize / n.toUSize = k` and otherwise calls `Buffer.pushCold` (`push` through `pushBytes`, `@[noinline, nospecialize]`), so `pushAt_eq` needs no hypothesis. At a literal `n` the test of `n` folds and the overflow test is a shift and a compare; in a loop specialised over a `ByteRepr` instance, where `n` is a run-time `Nat` argument, the test of `n` stays (`USize.ofNat`, `USize.toNat`, `Nat.decEq`; still no `Nat.mul` or `Nat.shiftRight`). Laws in `NumLean/Storage/BufferOpsLemmas.lean`: `Buffer.pushAt_eq : xs.pushAt k hk x = xs.push x`, `Buffer.pushAt_ofByteArray`, `Buffer.size_pushAt`. The IR check of `Tests/Storage/BufferUSize.lean` (a copy loop into a `Buffer UInt64` bounded by `usize`) passes `assertHotPath` with no exemption. Its use in `IndexInteger.push` and the removal of the two exemptions is step s14.
 
 ### An index-integer class: packed word stores and `Array Nat` behind one interface
 

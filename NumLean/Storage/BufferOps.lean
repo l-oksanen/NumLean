@@ -12,10 +12,12 @@ in place when the buffer is exclusive and copies the bytes otherwise. Respect of
 follows from `size_write`, `read_write`, the frame law and `read_congr` of the class
 (`Buffer.rel_write` in `NumLean/Storage/Internal/BufferOps.lean`).
 
-`push`, `pop` and `append` change the size, through the native helpers
+`push`, `pushAt`, `pop` and `append` change the size, through the native helpers
 `Bytes.shrink` and `Bytes.pushZeros` (`replicate` is in `NumLean/Storage/BufferBuild.lean`): `push` is
-amortised `O(1)` and `pop` is in place on an exclusive buffer. `append` concatenates bytes, which
-relies on `read_congr_offset` (a read does not depend on the offset of its bytes).
+amortised `O(1)` and `pop` is in place on an exclusive buffer. `pushAt` is `push` given the number of
+elements as a `USize`, so the byte offset is a `USize` product and the call has no `Nat` arithmetic.
+`append` concatenates bytes, which relies on `read_congr_offset` (a read does not depend on the offset
+of its bytes).
 
 `copyRange` replaces `len` elements of a destination by `len` elements of a source: one `memcpy`
 (`Bytes.copyRange`), in place when the destination is exclusive. It is lifted over both quotients
@@ -84,6 +86,21 @@ theorem set_ofByteArray (bs : ByteArray) (i : Nat) (x : K)
     · rw [read_pushBytes_lt _ _ hi, read_pushBytes_lt _ _ (hab.1 ▸ hi)]
       exact hab.2 i hi (hab.1 ▸ hi)
     · rw [read_pushBytes_eq _ _ (by omega), read_pushBytes_eq _ _ (by omega)])) xs
+
+/-- Append `x` as element `k`, where `k` is the number of elements (`hk`): `push` with the byte offset of
+the new element formed as the `USize` product `k * n`, so the call has no `Nat` division or
+multiplication (a loop that pushes knows how many elements it has written). Equal to `push`
+(`pushAt_eq`); amortised `O(1)`, in place when the buffer is exclusive. Trailing bytes of the
+representing byte array are not cut: the new element is written over them. Safe: the branch for a
+product that wraps in `USize` (no buffer at run time has that many bytes) is the out-of-line
+`pushCold`. -/
+@[inline] def pushAt (xs : Buffer K) (k : USize) (hk : k.toNat = xs.size) (x : K) : Buffer K :=
+  liftSize (fun s => k.toNat = s) (fun bs h => pushAtBody bs k x h)
+    (fun a b hab ha hb => by
+      rw [pushAtBody_eq, pushAtBody_eq]
+      have hab' : (ofByteArray a : Buffer K) = ofByteArray b := Quot.sound hab
+      exact congrArg (fun ys : Buffer K => ys.push x) hab')
+    xs hk
 
 /-- Room for at least `m` elements, the elements unchanged. In place when the buffer is exclusive
 and has the capacity, otherwise one allocation and a `memcpy`. -/

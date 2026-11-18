@@ -574,6 +574,24 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `X` with a flat representation, one `Tensor.ofFn`; `Tensor.transpose` and its lemmas unchanged (decision 8(2)). `toDense_transpose` of the compressed matrices for every entry
   type is not added (public sparse API keeps its Phase 1 statements; the entrywise `getElem_toDense_transpose` already holds for every `X`). New test
   `Tests/Tensor/TransposeBlocks.lean`, imported by `Tests.lean`.
+- `Buffer.usize`, `Buffer.usizeCold` (new, `NumLean/Storage/Buffer.lean`), with `Buffer.usize_ofByteArray`, `Buffer.toNat_usize_le`, `Buffer.toNat_usize`,
+  `Buffer.usize_eq` (`NumLean/Storage/BufferLemmas.lean`): safe, no `implemented_by` (decision 8(2)). **Well-definedness of `usize`, settled:** the quotient
+  `ByteArray.usize / n.toUSize` respects `Buffer.Rel` exactly when the wrap of the byte count at `USize.size` cuts whole elements, i.e. when `n` divides
+  `USize.size`; for other `n` it does not (`n = 3`: `2 ^ 64 - 1` and `2 ^ 64 + 1` bytes are the same number of elements, with quotients `(2 ^ 64 - 1) / 3`
+  and `0`). Rather than a hypothesis on `usize`, the body tests `2 ^ 32 / n * n = 2 ^ 32 ∧ n.toUSize.toNat = n` (written with `/` and `*`, which the
+  compiler folds at a literal `n`; `Nat.mod` and `∣` do not fold) and takes the `Nat` quotient `usizeCold` (out of line) otherwise, so `usize` has the
+  entry's signature; the proof is `USize.toNat_toUSize_div_toUSize`. The entry's `toNat_usize (h : xs.size < USize.size)` is false for `n > 1` (`n = 8`:
+  `2 ^ 62` elements are `2 ^ 65` bytes, which wrap to `0`), so `toNat_usize` and `usize_eq` take `h : xs.size * n < USize.size` (the bytes fit).
+- `Buffer.pushAt`, `Buffer.pushAt_eq`, `Buffer.pushAt_ofByteArray`, `Buffer.size_pushAt` (new, `NumLean/Storage/BufferOps.lean`, `BufferOpsLemmas.lean`),
+  with the byte helpers `Buffer.pushAtBytes`, `Buffer.rel_pushAtBytes`, `Buffer.pushCold`, `Buffer.pushAtBody`, `Buffer.pushAtBody_eq`
+  (`NumLean/Storage/Internal/BufferOps.lean`): the entry's signature, safe. The byte offset is `k * n.toUSize`; the body tests that `n` fits a `USize` and
+  that the product does not wrap (`k * n.toUSize / n.toUSize = k`), and otherwise calls the out-of-line `pushCold` (`push`), so `pushAt_eq` has no
+  hypothesis. Trailing bytes are not cut (`x` is written over them). At a literal `n` the test of `n` folds away; in a loop specialised over a
+  `ByteRepr` instance (`n` a run-time argument) it is computed (`USize.ofNat`, `USize.toNat`, `Nat.decEq`, no `Nat.mul` or `Nat.shiftRight`).
+- `USize.toNat_mul_toUSize_le`, `USize.toNat_mul_toUSize_of_div_eq`, `USize.dvd_size_of_div_mul_eq`, `USize.toNat_toUSize_div_toUSize` (new,
+  `NumLean/Mathlib/Data/UInt.lean`). New test `Tests/Storage/BufferUSize.lean` (values, trailing bytes, a 3-byte element, and the IR check of a copy loop
+  into a `Buffer UInt64` with `usize` and `pushAt`: `assertHotPath` with no exemption, and no `usizeCold` in the IR), imported by `Tests.lean`.
+- Not added: `Buffer.size_lt_usize_size` (decision 8(2)); `withStorage` keeps its size test.
 
 ## Phase 3: Documentation and close
 

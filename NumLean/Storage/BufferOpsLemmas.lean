@@ -8,11 +8,11 @@ public import NumLean.Storage.BufferOps
 The laws of the operations of `NumLean/Storage/BufferOps.lean`: the sizes and elements after an
 update (`Buffer.size_set`, `Buffer.get_set_eq`, `Buffer.get_set_ne`, `Buffer.toArray_set`,
 `Buffer.set!_eq_set`, `Buffer.uset_eq_set`, `Buffer.get_uset_eq_ite`, `Buffer.toArray_swap`), after the size-changing
-operations (`Buffer.size_push`, `Buffer.get_push_lt`, `Buffer.toArray_push`, `Buffer.reserve_eq`,
+operations (`Buffer.size_push`, `Buffer.get_push_lt`, `Buffer.toArray_push`, `Buffer.pushAt_eq`, `Buffer.size_pushAt`, `Buffer.reserve_eq`,
 `Buffer.get_pop`, `Buffer.toArray_append`, `Buffer.get_extract`, `Buffer.toArray_extract`) and after
 `Buffer.copyRange` (`Buffer.size_copyRange`, `Buffer.get_copyRange`, `Buffer.toArray_copyRange`),
 with the equations of each operation on `Buffer.ofByteArray` (`Buffer.uset_ofByteArray`,
-`Buffer.push_ofByteArray`, …).
+`Buffer.push_ofByteArray`, `Buffer.pushAt_ofByteArray`, …).
 -/
 
 @[expose] public section
@@ -112,6 +112,17 @@ theorem push_ofByteArray (bs : ByteArray) (x : K) :
     (ofByteArray bs : Buffer K).push x = ofByteArray (pushBytes bs x) :=
   rfl
 
+theorem pushAt_ofByteArray (bs : ByteArray) (k : USize)
+    (hk : k.toNat = (ofByteArray bs : Buffer K).size) (x : K) :
+    (ofByteArray bs : Buffer K).pushAt k hk x = pushAtBody bs k x hk :=
+  rfl
+
+/-- `pushAt` is `push`. -/
+theorem pushAt_eq (xs : Buffer K) (k : USize) (hk : k.toNat = xs.size) (x : K) :
+    xs.pushAt k hk x = xs.push x := by
+  induction xs using Buffer.ind with | _ bs => ?_
+  exact pushAtBody_eq bs k x hk
+
 @[simp] theorem reserve_eq (xs : Buffer K) (m : Nat) : xs.reserve m = xs := by
   induction xs using Buffer.ind with | _ bs => ?_
   rfl
@@ -140,6 +151,10 @@ theorem copyRange_ofByteArray (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
 @[simp] theorem size_push (xs : Buffer K) (x : K) : (xs.push x).size = xs.size + 1 := by
   induction xs using Buffer.ind with | _ bs => ?_
   exact size_pushBytes_div bs x
+
+@[simp] theorem size_pushAt (xs : Buffer K) (k : USize) (hk : k.toNat = xs.size) (x : K) :
+    (xs.pushAt k hk x).size = xs.size + 1 := by
+  rw [pushAt_eq]; exact size_push xs x
 
 theorem get_push_lt (xs : Buffer K) (x : K) {i : Nat} (hi : i < xs.size)
     (h : i < (xs.push x).size) : (xs.push x).get i h = xs.get i hi := by
@@ -264,7 +279,7 @@ theorem toArray_copyRange (src : Buffer K) (srcOff : Nat) (dst : Buffer K) (dstO
     have e₁ : min dstOff dst.size = dstOff := Nat.min_eq_left (by omega)
     have e₂ : min (srcOff + len) src.size = srcOff + len := Nat.min_eq_left hsrc
     simp only [e₁, e₂, Nat.sub_zero, Nat.zero_add, Nat.add_sub_cancel_left]
-    split <;> split <;> (try split) <;> first | omega | (congr 1 <;> omega)
+    split <;> split <;> (try split) <;> first | omega | (congr 1; try omega)
 
 end Buffer
 

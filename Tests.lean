@@ -11,6 +11,7 @@ public import Tests.Tensor.Bucket
 public import Tests.Storage.ByteRepr
 public import Tests.Tensor.BucketScatter
 public import Tests.Storage.Buffer
+public import Tests.Storage.BufferUSize
 public import Tests.SmallTensor.Basic
 public import Tests.SmallTensor.Convert
 public import Tests.IR.CodegenCheck

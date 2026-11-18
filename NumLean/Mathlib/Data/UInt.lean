@@ -13,6 +13,10 @@ public import Mathlib.Algebra.BigOperators.Fin
 * `USize.toNat_add_lt_of_lt`, `toNat_mul_of_lt`, `toNat_succ_of_lt`, `toNat_toUSize_of_lt`, `pow31_le_size`,
   `toNat_toUSize_mul_toUSize`, `toNat_affine_toUSize`, `toNat_mul_block`, `toNat_mul_toUSize_block`,
   `toNat_add_toUSize`: the `USize` sum, product and conversion are the `Nat` ones below `USize.size`.
+* `USize.toNat_mul_toUSize_le`, `USize.toNat_mul_toUSize_of_div_eq`: the product `k * n.toUSize` is at
+  most the `Nat` product, and equals it when dividing it by `n.toUSize` gives `k` back (the overflow test).
+* `USize.dvd_size_of_div_mul_eq`, `USize.toNat_toUSize_div_toUSize`: a divisor of `2 ^ 32` divides
+  `USize.size`, and for such an `n` the quotient of two truncated `Nat`s is `a / n` modulo `USize.size / n`.
 * `UInt64.toNat_foldl_ite_add_one`: a counting loop over `Fin n` adds the number of passing indices.
 * `UInt64.toNat_mod_toUInt64_lt`, `UInt64.div_add_mod'`, `UInt64.mod_toUInt64_eq_self`: generic `UInt64` facts.
 -/
@@ -167,5 +171,37 @@ theorem toNat_add_toUSize (base : USize) (a : Nat) (h : base.toNat + a < USize.s
     (base + a.toUSize).toNat = base.toNat + a := by
   rw [toNat_add_of_lt_size (by rw [toNat_toUSize_of_lt a (by omega)]; exact h),
     toNat_toUSize_of_lt a (by omega)]
+
+/-- The truncated product `k * n.toUSize` is at most the `Nat` product. -/
+theorem toNat_mul_toUSize_le (k : USize) (n : Nat) : (k * n.toUSize).toNat ≤ k.toNat * n := by
+  rw [USize.toNat_mul, Nat.toUSize_eq, USize.toNat_ofNat']
+  exact Nat.le_trans (Nat.mod_le _ _) (Nat.mul_le_mul_left _ (Nat.mod_le _ _))
+
+/-- The overflow test of a product: if `k * n.toUSize / n.toUSize = k` (and `n` fits a `USize`), the
+product did not wrap. -/
+theorem toNat_mul_toUSize_of_div_eq {k : USize} {n : Nat} (hn : n.toUSize.toNat = n)
+    (h : k * n.toUSize / n.toUSize = k) : (k * n.toUSize).toNat = k.toNat * n := by
+  have h1 := congrArg USize.toNat h
+  rw [USize.toNat_div, hn] at h1
+  have h2 := toNat_mul_toUSize_le k n
+  have h3 : k.toNat * n ≤ (k * n.toUSize).toNat := by
+    have := Nat.div_mul_le_self (k * n.toUSize).toNat n
+    rw [h1] at this; exact this
+  omega
+
+/-- An `n` with `2 ^ 32 / n * n = 2 ^ 32`, i.e. a divisor of `2 ^ 32`, divides `USize.size`. -/
+theorem dvd_size_of_div_mul_eq {n : Nat} (h : 2 ^ 32 / n * n = 2 ^ 32) : n ∣ USize.size :=
+  Nat.dvd_trans ⟨2 ^ 32 / n, by rw [Nat.mul_comm]; exact h.symm⟩ UInt32.size_dvd_usizeSize
+
+/-- The quotient of truncated `Nat`s by an `n` that divides `USize.size`: `a / n` modulo `USize.size / n`.
+Whole blocks of `n` fit `USize.size` exactly, so the truncation of `a` cuts whole blocks. -/
+theorem toNat_toUSize_div_toUSize (a n : Nat) (hn : n ∣ USize.size) (hlt : n < USize.size) :
+    (a.toUSize / n.toUSize).toNat = a / n % (USize.size / n) := by
+  rw [USize.toNat_div, Nat.toUSize_eq, USize.toNat_ofNat', toNat_toUSize_of_lt n hlt]
+  obtain ⟨c, hc⟩ := hn
+  rcases Nat.eq_zero_or_pos n with rfl | hpos
+  · simp
+  change a % USize.size / n = _
+  rw [hc, Nat.mod_mul_right_div_self, Nat.mul_div_cancel_left _ hpos]
 
 end USize

@@ -10,7 +10,8 @@ The bodies of the updates and size-changing operations of `NumLean/Storage/Buffe
 the representing bytes, and each is lifted over the quotient `Buffer.Rel`. This file has the parts
 they use, with their laws: `Buffer.rel_write` (writing the same element at the same index respects
 `Rel`), the run-time body `Buffer.setBangImpl` of `Buffer.set!`, and the byte operations
-`Buffer.trimBytes`, `Buffer.pushBytes`, `Buffer.popBytes`, `Buffer.appendBytes`,
+`Buffer.trimBytes`, `Buffer.pushBytes`, `Buffer.pushAtBytes` (with the body `Buffer.pushAtBody` of
+`Buffer.pushAt` and its cold branch `Buffer.pushCold`), `Buffer.popBytes`, `Buffer.appendBytes`,
 `Buffer.extractBytes` and `Buffer.copyRangeBytes` with their `size_*` and `read_*` lemmas and the
 facts that they respect `Rel` (`Buffer.rel_copyRangeBytes_src`, `Buffer.rel_copyRangeBytes_dst`).
 -/
@@ -106,6 +107,67 @@ theorem read_pushBytes_eq (bs : ByteArray) (x : K) {i : Nat} (hi : i = bs.size /
     (read (pushBytes bs x) (i * n) h : K) = x := by
   refine (ByteRepr.read_eq_of_offset_eq (off' := bs.size / n * n) (by rw [hi]) h (by simp)).trans ?_
   exact read_write
+
+/-- `bs` followed by `n` zero bytes, with `x` written at the byte offset `o` (a `USize`): the bytes of
+`Buffer.pushAt`. Trailing bytes of `bs` (after its last whole element) are not cut, so no `Nat`
+arithmetic forms a size: at `o = bs.size / n * n` the write of `x` covers them, and as many zero bytes
+are left after it as trailing bytes, which `Rel` does not see. In place when `bs` is exclusive and has
+the capacity (`Bytes.pushZeros`). -/
+@[inline] def pushAtBytes (bs : ByteArray) (o : USize) (x : K) (ho : o.toNat ≤ bs.size) : ByteArray :=
+  uwrite (Bytes.pushZeros bs n) o x (by rw [Bytes.size_pushZeros]; omega)
+
+/-- At the offset of the first byte after the last whole element, `pushAtBytes` is `pushBytes`. -/
+theorem rel_pushAtBytes (bs : ByteArray) (o : USize) (x : K) (ho : o.toNat = bs.size / n * n) :
+    Rel K (pushAtBytes bs o x (ho ▸ Nat.div_mul_le_self _ _)) (pushBytes bs x) := by
+  have hsz : (pushAtBytes bs o x (ho ▸ Nat.div_mul_le_self _ _)).size = bs.size + n := by
+    simp [pushAtBytes, uwrite_eq]
+  have hd : (bs.size + n) / n = bs.size / n + 1 := Nat.add_div_right _ (Nat.pos_of_neZero n)
+  have hdm := Nat.div_mul_le_self bs.size n
+  refine ⟨by rw [hsz, size_pushBytes_div, hd], fun i ha _ => ?_⟩
+  rw [hsz, hd] at ha
+  by_cases hi : i < bs.size / n
+  · rw [read_pushBytes_lt _ _ hi]
+    have hle := Nat.mul_add_le_mul_of_lt n hi
+    simp only [pushAtBytes, uwrite_eq]
+    refine (read_write_of_disjoint (W := K) (h' := by rw [Bytes.size_pushZeros]; omega) _
+      (Or.inl (by omega))).trans ?_
+    exact read_congr fun j _ hj => Bytes.getElem?_pushZeros_of_lt _ _ (by omega)
+  · rw [read_pushBytes_eq _ _ (by omega)]
+    simp only [pushAtBytes, uwrite_eq]
+    refine (ByteRepr.read_eq_of_offset_eq (off' := o.toNat) (by rw [ho]; congr 1; omega) _
+      (by simp; omega)).trans ?_
+    exact read_write
+
+/-- `bs` with `x` appended through `pushBytes`: the branch of `Buffer.pushAt` for a product `k * n` that
+wraps in `USize`, which no buffer reaches at run time. Not inlined and not specialised, so that this dead
+branch adds no `Nat` operation to the code of the caller. -/
+@[noinline, nospecialize] def pushCold (bs : ByteArray) (x : K) : Buffer K :=
+  ofByteArray (pushBytes bs x)
+
+/-- The body of `Buffer.pushAt` on the bytes `bs` of a buffer of `k` elements: `pushAtBytes` at the
+`USize` offset `k * n`, when `n` fits a `USize` and the product does not wrap, and `pushCold` otherwise.
+At a literal `n` the test of `n` folds away and the overflow test is a shift and a comparison; in code
+specialised over a `ByteRepr` instance, where `n` is a run-time argument, the test of `n` is computed
+(`USize.ofNat`, `USize.toNat` and a `Nat` comparison, no `Nat` product or quotient). -/
+@[inline] def pushAtBody (bs : ByteArray) (k : USize) (x : K) (h : k.toNat = bs.size / n) :
+    Buffer K :=
+  if n.toUSize.toNat = n ∧ k * n.toUSize / n.toUSize = k then
+    ofByteArray (pushAtBytes bs (k * n.toUSize) x (by
+      have h1 := USize.toNat_mul_toUSize_le k n
+      have h2 := Nat.div_mul_le_self bs.size n
+      rw [← h] at h2
+      omega))
+  else pushCold bs x
+
+/-- `pushAtBody` is `push` on the bytes. -/
+theorem pushAtBody_eq (bs : ByteArray) (k : USize) (x : K) (h : k.toNat = bs.size / n) :
+    pushAtBody bs k x h = ofByteArray (pushBytes bs x) := by
+  unfold pushAtBody
+  split
+  · rename_i ho
+    exact Quot.sound (rel_pushAtBytes bs _ x (by
+      rw [USize.toNat_mul_toUSize_of_div_eq ho.1 ho.2, h]))
+  · rfl
 
 /-- The first `bs.size / n - 1` elements of `bs`. -/
 @[inline] def popBytes (n : Nat) (bs : ByteArray) : ByteArray :=
