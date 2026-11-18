@@ -9,7 +9,7 @@ public import Mathlib.Logic.Equiv.Fin.Basic
 # `IndexType`
 
 The class `IndexType I n` (`I` is in bijection with `Fin n`, with `toFin`/`fromFin`) and its basic
-lemmas: `fromFin_toFin`, `toFin_fromFin`, `equivFin`, `sum_fromFin`, `card_eq`, `ofEquiv`.
+lemmas: `fromFin_toFin`, `toFin_fromFin`, `fromFin_eq_of_val`, `equivFin`, `sum_fromFin`, `card_eq`, `ofEquiv`.
 
 The instances are in `NumLean/Index/Instances/IndexType.lean`: `Empty`, `Unit`, `Fin n`, `Bool`,
 products `α × β` and sums `α ⊕ β`.
@@ -58,6 +58,12 @@ theorem fromFin_toFin (i : I) : fromFin (toFin i) = i :=
 @[simp]
 theorem toFin_fromFin (i : Fin n) : toFin (fromFin i : I) = i :=
   IndexType.right_inv i
+
+/-- A position stored as `(toFin i).1` is `i`. -/
+theorem fromFin_eq_of_val (i : I) (q : Nat) (hq : q < n) (h : q = (toFin i).1) :
+    (fromFin ⟨q, hq⟩ : I) = i := by
+  rw [show (⟨q, hq⟩ : Fin n) = toFin i from Fin.ext h]
+  exact fromFin_toFin i
 
 /-- `I` is in bijection with `Fin n`. -/
 def equivFin : I ≃ Fin n where

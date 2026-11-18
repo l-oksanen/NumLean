@@ -23,7 +23,7 @@ public import NumLean.Sparse.Internal.CooTensor.CompressDispatch
 public import NumLean.Sparse.Internal.CooTensor.ToDenseSpec
 public import NumLean.Sparse.Internal.CooTensor.Compress
 public import NumLean.Sparse.SparseVector
-public import NumLean.Sparse.Internal.SparseVector.Algebra
+public import NumLean.Tensor.Algebra.Module
 
 /-!
 # `CooTensor X I`: a list of entries (index, value), duplicates allowed
@@ -195,7 +195,7 @@ theorem toDense_append [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : CooTensor X I
   Tensor.ext fun i => by
     rw [Tensor.getElem_add, getElem_toDense, getElem_toDense, getElem_toDense]
     exact Internal.condFold_append x.indices x.values y.indices y.values (toFin i).1
-      SparseVector.Internal.add_assoc_of_flat SparseVector.Internal.add_zero_right_of_flat
+      HasFlatRepr.add_assoc_of_flat HasFlatRepr.add_zero_right_of_flat
 
 end Lawful
 
@@ -246,7 +246,7 @@ theorem getElem_toSparseVector (x : CooTensor X I) (i : I) :
   rw [SparseVector.getElem_eq_get, SparseVector.get]
   refine Internal.entry_findSorted _ (sorted_compress x) _ _ _ (fun j hj => ?_) (fun h => ?_)
   · exact (getElem_values_compress x j).trans
-      (by rw [Internal.fromFin_eq_of_val i _ ((compress x).bounded j) hj])
+      (by rw [IndexType.fromFin_eq_of_val i _ ((compress x).bounded j) hj])
   · refine getElem_toDense_of_forall_ne x i fun k hk => ?_
     obtain ⟨j, hj⟩ := (exists_indices_compress_iff x _).2 ⟨k, hk⟩
     exact h j hj
@@ -279,8 +279,8 @@ theorem toDense_compress (x : CooTensor X I) : toDense (compress x) = toDense x 
           · exact absurd (hj.trans hk.symm) (sorted_compress x j k (Nat.zero_le _) c k.2).ne,
           fun e => e ▸ hj⟩
       refine (Internal.condFold_of_unique _ _ _ j hu 0).trans ?_
-      rw [SparseVector.Internal.zero_add_of_flat, getElem_values_compress,
-        Internal.fromFin_eq_of_val i _ _ hj]
+      rw [HasFlatRepr.zero_add_of_flat, getElem_values_compress,
+        IndexType.fromFin_eq_of_val i _ _ hj]
     · refine (Internal.condFold_of_forall_ne _ _ _ (fun j hj => h ?_) 0).trans
         (getElem_toDense_of_forall_ne x i fun k hk => h ⟨k, hk⟩).symm
       exact (exists_indices_compress_iff x _).1 ⟨j, hj⟩

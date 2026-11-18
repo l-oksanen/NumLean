@@ -418,14 +418,6 @@ section Loop
 variable {Ks : Type u} {K : Type v} [ArrayType Ks K] {X : Type*} {nX : Nat}
   [HasFlatRepr X Ks nX] [Add X] {ι ι' κ : Type} [IndexInteger ι] [IndexInteger ι'] [IndexInteger κ]
 
-/-- `cast` into `κ` keeps the value of an entry below `nI`, when `κ` represents the values below `nI`
-(through `ofNatUSize`, as `cast` converts). -/
-theorem toNat_cast_of_lt {nI : Nat} (hκ : ∀ v, v < nI → toNat (ofNatUSize v v.toUSize : κ) = v) (x : ι)
-    (hx : toNat x < nI) : toNat (IndexInteger.cast x : κ) = toNat x := by
-  unfold IndexInteger.cast
-  rw [toUSize_eq]
-  exact hκ _ hx
-
 /-- The entries of a result of the loop. -/
 private def entriesOf (r : { r : Store κ × Ks // ArrayType.size r.2 = size r.1 * nX }) :
     List (Nat × X) :=
@@ -588,7 +580,7 @@ theorem entryList_mergeLoop {nI : Nat} (sa : Store ι) (sb : Store ι') (xv yv :
         mergeList ((entryList (X := X) sa xv hxv).drop i.toNat)
           ((entryList (X := X) sb yv hyv).drop j.toNat) :=
   mergeLoop_sim sa sb xv yv na nb hna hnb hxv hyv hfit
-    (fun k hk => toNat_cast_of_lt hκ _ (hba k hk)) (fun k hk => toNat_cast_of_lt hκ _ (hbb k hk))
+    (fun k hk => IndexInteger.toNat_cast_of_lt hκ _ (hba k hk)) (fun k hk => IndexInteger.toNat_cast_of_lt hκ _ (hbb k hk))
     _ i j idx vals hv (Nat.le_refl _) (by rw [hna, hnb]; exact hU)
 
 /-- **The whole merge loop.** From the positions `0, 0` and an empty output, the entries of the result of

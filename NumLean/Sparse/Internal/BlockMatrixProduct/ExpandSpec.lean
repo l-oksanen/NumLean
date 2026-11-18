@@ -129,7 +129,7 @@ theorem getElem_toDense_expandedCoo (i : I) (a : Fin m) (j : J) (b : Fin n) :
   by_cases hs : ∃ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices[k] = (toFin (i, j)).1
   · obtain ⟨k, hk⟩ := hs
     rw [getElem_toDense_expandedCoo_of_stored A i a j b k hk,
-      ← CooTensor.Internal.fromFin_eq_of_val (i, j) _ (A.pattern.toLinear.bounded k) hk]
+      ← IndexType.fromFin_eq_of_val (i, j) _ (A.pattern.toLinear.bounded k) hk]
     exact congrArg (·[a, b]) (SparseVector.getElem_toDense_index A.toSparseVector k).symm
   · have hne : ∀ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices[k] ≠ (toFin (i, j)).1 :=
       fun k hk => hs ⟨k, hk⟩

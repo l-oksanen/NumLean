@@ -14,6 +14,7 @@ The kernel proofs of `Storage/Internal/IndexArray/` use only these statements.
 * `allAdjacent_eq_true_iff`: the early-exit test, as the `∀` it decides;
 * `uget_map`: reading the mapped store;
 * `toNat_uget_uint64`: reading a `UInt64` store is reading the `Buffer`;
+* `toNat_cast_of_lt`: `cast` into another store type keeps the value of an entry below a bound that it represents;
 * `toNat_usize`: the size of a store as a `USize`;
 * `toNat_toUSize_lt_size`, `toNat_toUSize_lt_size_of_lt`: the position `k.toUSize` of a position below a
   range of the store is a position of the store;
@@ -261,6 +262,15 @@ theorem toNat_uget_push_lt (s : Store ι) (x : ι) (k : USize) (hk : k.toNat < s
 theorem toNat_uget_push_size (s : Store ι) (x : ι) (k : USize) (hk : k.toNat < size (push s x))
     (h : k.toNat = size s) : toNat (uget (push s x) k hk) = toNat x := by
   simp only [uget_push, show ¬ k.toNat < size s by omega, ↓reduceDIte]
+
+/-- `cast` into `κ` keeps the value of an entry below `nI`, when `κ` represents the values below `nI`
+(through `ofNatUSize`, as `cast` converts). -/
+theorem toNat_cast_of_lt {κ : Type} [IndexInteger κ] {nI : Nat}
+    (hκ : ∀ v, v < nI → toNat (ofNatUSize v v.toUSize : κ) = v) (x : ι) (hx : toNat x < nI) :
+    toNat (IndexInteger.cast x : κ) = toNat x := by
+  unfold IndexInteger.cast
+  rw [toUSize_eq]
+  exact hκ _ hx
 
 end IndexInteger
 

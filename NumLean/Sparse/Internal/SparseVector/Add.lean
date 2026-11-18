@@ -1,7 +1,8 @@
 module
 
 public import NumLean.Sparse.Internal.SparseVector.Union
-public import NumLean.Sparse.Internal.SparseVector.Algebra
+public import NumLean.Tensor.Algebra.Module
+public import NumLean.Tensor.Internal.Compressed.Entry
 
 /-!
 # `SparseVector.add`: the values of the merge
