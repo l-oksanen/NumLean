@@ -63,6 +63,10 @@ macro "rco_native_mprod_loop " k:num : command => do
   let vsT' : Array Term := vs'.map (⟨·.raw⟩)
   let loop := mkIdent <| Name.mkSimple s!"forAllInRcoNativeMProd{n}Loop"
   let thm := mkIdent <| Name.mkSimple s!"forAllInRcoNativeMProd{n}Loop_eq_foldRcoNativeLoop"
+  let core := mkIdent <| Name.mkSimple s!"forAllInRcoNativeMProd{n}Core"
+  let coreThm := mkIdent <| Name.mkSimple s!"forAllInRcoNativeMProd{n}Core_eq"
+  let impl := mkIdent <| Name.mkSimple s!"forAllInRcoNativeMProd{n}LoopImpl"
+  let implThm := mkIdent <| Name.mkSimple s!"forAllInRcoNativeMProd{n}Loop_eq_impl"
   let inst := mkIdent <| Name.mkSimple s!"instForAllIn'RcoNativeMProd{n}"
   let lawfulInst := mkIdent <| Name.mkSimple s!"instLawfulForAllIn'RcoNativeMProd{n}"
   let prio := Syntax.mkNumLit (toString ((n - 1) * 100))
@@ -97,6 +101,74 @@ macro "rco_native_mprod_loop " k:num : command => do
       · rfl
     termination_by RcoNativeStep.measure xs i
     decreasing_by exact RcoNativeStep.measure_next_lt (by assumption)
+
+    /-- The arity loop on the bounds alone (no range object), the run-time body of the loop. -/
+    @[specialize] def $core {α : Type u}
+        {$tys* : Type v} [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
+        (lower upper : α) (i : α) (hlo : lower ≤ i) $binders*
+        (f : (a : α) → a ∈ (⟨lower, upper⟩ : Std.Rco α) → $stateTy → $stateTy) : $stateTy :=
+      if hhi : i < upper then
+        let $pat:term := f i ⟨hlo, hhi⟩ $stateMk
+        $core lower upper (RcoNativeStep.next i)
+          (RcoNativeStep.lower_le_next (xs := ⟨lower, upper⟩) hlo hhi) $vsT'* f
+      else
+        $stateMk
+    termination_by RcoNativeStep.measure ⟨lower, upper⟩ i
+    decreasing_by exact RcoNativeStep.measure_next_lt (xs := ⟨lower, upper⟩) hhi
+
+    theorem $coreThm {α : Type u} {$tys* : Type v}
+        [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
+        (lower upper : α) (i : α) (hlo : lower ≤ i) $binders*
+        (f : (a : α) → a ∈ (⟨lower, upper⟩ : Std.Rco α) → $stateTy → $stateTy) :
+        $core lower upper i hlo $vsT* f = $loop ⟨lower, upper⟩ upper rfl i hlo $vsT* f := by
+      unfold $core:ident $loop:ident
+      split
+      · rename_i hhi
+        let next := f i ⟨hlo, hhi⟩ $stateMk
+        exact $coreThm lower upper (RcoNativeStep.next i)
+          (RcoNativeStep.lower_le_next (xs := ⟨lower, upper⟩) hlo hhi) $(projs `next)* f
+      · rfl
+    termination_by RcoNativeStep.measure ⟨lower, upper⟩ i
+    decreasing_by exact RcoNativeStep.measure_next_lt (xs := ⟨lower, upper⟩) (by assumption)
+
+    /-- The run-time body of the arity loop: its core on the bounds of `xs` (no range object),
+    after the machine prefix for a step that has one (`foldRcoNativeLoopImpl`). -/
+    @[always_inline, inline] def $impl {α : Type u}
+        {$tys* : Type v} [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
+        (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) (i : α)
+        (hlo : xs.lower ≤ i) $binders*
+        (f : (a : α) → a ∈ xs → $stateTy → $stateTy) : $stateTy :=
+      if hfast : RcoNativeStep.hasFast α = true then
+        let st := $core (RcoNativeStep.fastLower i upper) (RcoNativeStep.fastUpper i upper)
+          (RcoNativeStep.fastLower i upper) (RcoNativeStep.le_refl _) $vsT*
+          (rcoNativeFastBody hfast xs upper hupper i hlo f)
+        if RcoNativeStep.fastDone i upper = true then st
+        else
+          $core xs.lower upper (RcoNativeStep.fastRest i upper)
+            (lower_le_fastRest hfast xs upper hupper i hlo) $(projs `st)*
+            (fun a h s => f a (by cases hupper; exact h) s)
+      else
+        $core xs.lower upper i hlo $vsT* (fun a h s => f a (by cases hupper; exact h) s)
+
+    @[csimp] theorem $implThm : @$loop = @$impl := by
+      funext α $tys* _ _ _ _ xs upper hupper i hlo $vs* f
+      cases hupper
+      unfold $impl:ident
+      split
+      · rename_i hfast
+        rw [$thm xs xs.upper rfl i hlo $vsT* f, foldRcoNativeLoop_eq_fast hfast]
+        have h1 := ($coreThm (RcoNativeStep.fastLower i xs.upper) (RcoNativeStep.fastUpper i xs.upper)
+          (RcoNativeStep.fastLower i xs.upper) (RcoNativeStep.le_refl _) $vsT*
+          (rcoNativeFastBody hfast xs xs.upper rfl i hlo f)).trans
+          ($thm _ _ rfl _ _ $vsT* _)
+        rw [h1]
+        dsimp only
+        split
+        · rename_i hd
+          exact foldRcoNativeLoop_of_not_lt xs xs.upper rfl _ _ _ f
+            ((RcoNativeStep.fast_laws hfast).not_lt_of_fastDone i xs.upper hd)
+        · rw [$coreThm:ident, $thm:ident]
+      · exact ($coreThm xs.lower xs.upper i hlo $vsT* f).symm
 
     @[always_inline, inline, default_instance $prio] instance $inst:ident {α : Type u}
         {$tys* : Type v} [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] :

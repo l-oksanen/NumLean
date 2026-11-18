@@ -27,9 +27,34 @@ for `Nat`, `Int`, `UInt64`, `USize`, `Int64` and `Int32` are in `NumLean/Loop/In
 
 namespace NumLean
 
+/-- The laws of the machine prefix of a native-step range (`RcoNativeStep.hasFast`): the loop from
+`i` below `upper` first visits `ofFast i j` for the machine counters `j` of
+`[fastLower i upper, fastUpper i upper)`, in order, and then goes on from `fastRest i upper`. -/
+structure RcoNativeFastLaws {α : Type u} [LE α] [LT α] (next : α → α)
+    (fastLower fastUpper : α → α → UInt64) (ofFast : α → UInt64 → α) (fastRest : α → α → α)
+    (fastDone : α → α → Bool) : Prop where
+  ofFast_lower : ∀ i upper, fastLower i upper < fastUpper i upper →
+    ofFast i (fastLower i upper) = i
+  ofFast_lt : ∀ i upper j, fastLower i upper ≤ j → j < fastUpper i upper → ofFast i j < upper
+  ofFast_succ : ∀ i upper j, fastLower i upper ≤ j → j < fastUpper i upper →
+    j + 1 < fastUpper i upper → ofFast i (j + 1) = next (ofFast i j)
+  fastRest_of_lt : ∀ i upper, fastLower i upper < fastUpper i upper →
+    fastRest i upper = next (ofFast i (fastUpper i upper - 1))
+  fastRest_of_not_lt : ∀ i upper, ¬ fastLower i upper < fastUpper i upper → fastRest i upper = i
+  not_lt_of_fastDone : ∀ i upper, fastDone i upper = true → ¬ fastRest i upper < upper
+  le_ofFast : ∀ lower i upper j, lower ≤ i → fastLower i upper ≤ j → j < fastUpper i upper →
+    lower ≤ ofFast i j
+
 /-- Native stepping support for half-open ranges.
 
-The executable loop uses `next`; `measure` and its laws are only for termination proofs. -/
+The executable loop uses `next`; `measure` and its laws are only for termination proofs.
+
+**Machine prefix.** A type whose counter is a boxed object (`Nat`) can run the first part of a loop
+on a `UInt64` counter: with `hasFast := true`, the compiled loop from `i` below `upper`
+(`foldRcoNativeLoopImpl`) runs the machine counters `j` of `[fastLower i upper, fastUpper i upper)`
+with the element `ofFast i j`, and then the ordinary loop from `fastRest i upper` (skipped when
+`fastDone i upper`); `fast_laws` says that this visits the same elements in the same order. The
+defaults (`hasFast := false`) leave the ordinary loop. -/
 class RcoNativeStep (α : Type u) [LE α] [LT α] where
   next : α → α
   measure : Std.Rco α → α → Nat
@@ -38,6 +63,17 @@ class RcoNativeStep (α : Type u) [LE α] [LT α] where
   measure_next_lt : ∀ {xs : Std.Rco α} {i : α}, i < xs.upper → measure xs (next i) < measure xs i
   lt_next : ∀ {i j : α}, i < j → i < next i
   next_le_of_lt : ∀ {i j : α}, i < j → next i ≤ j
+  hasFast : Bool := false
+  fastLower : α → α → UInt64 := fun _ _ => 0
+  fastUpper : α → α → UInt64 := fun _ _ => 0
+  ofFast : α → UInt64 → α := fun i _ => i
+  fastRest : α → α → α := fun i _ => i
+  fastDone : α → α → Bool := fun _ _ => false
+  fast_laws : hasFast = true →
+    RcoNativeFastLaws next fastLower fastUpper ofFast fastRest fastDone := by intro h; cases h
+
+attribute [always_inline, inline] RcoNativeStep.hasFast RcoNativeStep.fastLower
+  RcoNativeStep.fastUpper RcoNativeStep.ofFast RcoNativeStep.fastRest RcoNativeStep.fastDone
 
 attribute [always_inline, inline] RcoNativeStep.next
 

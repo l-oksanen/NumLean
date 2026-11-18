@@ -122,28 +122,110 @@ theorem allRcoNative_eq_true {α : Type u}
   · intro hall a _
     exact hall a.1 a.2
 
-@[always_inline, inline, default_instance low] instance instFoldEntriesRcoNative {α : Type u}
-    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] :
-    FoldEntries (Std.Rco α) α inferInstance where
-  entries := rcoNativeEntries
+/-- The loop of `foldRcoNativeLoop` on the bounds alone: the range is `⟨lower, upper⟩`, so no range
+object is passed (the specialised copies of `foldRcoNativeLoop` keep `xs` as an argument that is
+never read, and their callers allocate it on every entry of the loop). It is the run-time body of
+`foldRcoNativeLoop` (`foldRcoNativeLoop_eq_impl`). -/
+@[specialize] def foldRcoNativeCore {α : Type u} {β : Type v}
+    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
+    (lower upper : α) (i : α) (hlo : lower ≤ i) (acc : β)
+    (f : (a : α) → a ∈ (⟨lower, upper⟩ : Std.Rco α) → β → β) : β :=
+  if hhi : i < upper then
+    foldRcoNativeCore lower upper (RcoNativeStep.next i)
+      (RcoNativeStep.lower_le_next (xs := ⟨lower, upper⟩) hlo hhi) (f i ⟨hlo, hhi⟩ acc) f
+  else
+    acc
+termination_by RcoNativeStep.measure ⟨lower, upper⟩ i
+decreasing_by exact RcoNativeStep.measure_next_lt (xs := ⟨lower, upper⟩) hhi
 
-@[always_inline, inline, default_instance low] instance instFoldRcoNative {α : Type u}
-    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] :
-    Fold (Std.Rco α) where
-  fold xs init f :=
-    foldRcoNativeLoop xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) init f
+theorem foldRcoNativeCore_eq {α : Type u} {β : Type v}
+    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
+    (lower upper : α) (i : α) (hlo : lower ≤ i) (acc : β)
+    (f : (a : α) → a ∈ (⟨lower, upper⟩ : Std.Rco α) → β → β) :
+    foldRcoNativeCore lower upper i hlo acc f =
+      foldRcoNativeLoop ⟨lower, upper⟩ upper rfl i hlo acc f := by
+  unfold foldRcoNativeCore foldRcoNativeLoop
+  split
+  · rename_i hhi
+    exact foldRcoNativeCore_eq lower upper (RcoNativeStep.next i) _ _ f
+  · rfl
+termination_by RcoNativeStep.measure ⟨lower, upper⟩ i
+decreasing_by exact RcoNativeStep.measure_next_lt (xs := ⟨lower, upper⟩) (by assumption)
 
-instance (priority := low) instLawfulFoldRcoNative {α : Type u}
-    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] [LawfulRcoNativeStep α] :
-    LawfulFold (Std.Rco α) α inferInstance where
-  mem_entries {xs} {a} h := by
-    exact LawfulRcoNativeStep.mem_entries h
-  entries_nodup xs := by
-    exact LawfulRcoNativeStep.entries_nodup xs
-  fold_eq_foldl xs init f := by
-    change foldRcoNativeLoop xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) init f =
-      (rcoNativeEntries xs).foldl (fun acc a => f a.1 a.2 acc) init
-    exact foldRcoNativeLoop_eq_foldl xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) init f
+/-! ### The machine prefix of a `Nat` range
+
+A `Nat` range runs on a `UInt64` counter below `2 ^ 63` (`instRcoNativeStepNat`, the `fast` fields).
+The bound is tested with `hi >>> 63 = 0` and not against the literal `2 ^ 63 - 1`: a `Nat` literal of
+that size is parsed from a string at run time, on every entry of the loop. -/
+
+namespace RcoNatFast
+
+/-- `j.toNat` with the top bit masked off: the same number below `2 ^ 63` (`maskNat_eq`). The mask
+shows the C compiler that the `Nat` is a scalar, so no big-number branch stays in the loop. -/
+@[inline] def maskNat (j : UInt64) : Nat := (j &&& 0x7FFFFFFFFFFFFFFF).toNat
+
+theorem maskNat_eq {j : UInt64} (h : j.toNat < 2 ^ 63) : maskNat j = j.toNat := by
+  rw [maskNat, UInt64.toNat_and]
+  show j.toNat &&& (2 ^ 63 - 1) = _
+  rw [Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt h]
+
+/-- `hi` clamped to `2 ^ 63 - 1`, as a machine word. -/
+@[inline] def hi64 (hi : Nat) : UInt64 := if hi >>> 63 = 0 then hi.toUInt64 else 0x7FFFFFFFFFFFFFFF
+
+/-- `lo` clamped to `hi64 hi`, as a machine word. -/
+@[inline] def lo64 (lo hi : Nat) : UInt64 :=
+  if lo >>> 63 = 0 then (if lo.toUInt64 < hi64 hi then lo.toUInt64 else hi64 hi) else hi64 hi
+
+theorem lt_of_shift {n : Nat} (h : n >>> 63 = 0) : n < 2 ^ 63 := by
+  rw [Nat.shiftRight_eq_div_pow] at h
+  exact (Nat.div_eq_zero_iff_lt (by decide)).mp h
+
+theorem shift_of_lt {n : Nat} (h : n < 2 ^ 63) : n >>> 63 = 0 := by
+  rw [Nat.shiftRight_eq_div_pow]; exact (Nat.div_eq_zero_iff_lt (by decide)).mpr h
+
+theorem toNat_toUInt64_of_shift {n : Nat} (h : n >>> 63 = 0) : n.toUInt64.toNat = n := by
+  have := lt_of_shift h
+  simp only [Nat.toUInt64, UInt64.toNat_ofNat']
+  exact Nat.mod_eq_of_lt (by omega)
+
+theorem hi64_le (hi : Nat) : (hi64 hi).toNat ≤ hi ∧ (hi64 hi).toNat < 2 ^ 63 := by
+  unfold hi64; split
+  · rename_i h; rw [toNat_toUInt64_of_shift h]; exact ⟨Nat.le_refl _, lt_of_shift h⟩
+  · rename_i h
+    have : ¬ hi < 2 ^ 63 := fun hlt => h (shift_of_lt hlt)
+    refine ⟨?_, by decide⟩
+    show 2 ^ 63 - 1 ≤ hi
+    omega
+
+theorem hi64_of_shift {hi : Nat} (h : hi >>> 63 = 0) : (hi64 hi).toNat = hi := by
+  simp only [hi64, h, ↓reduceIte]; exact toNat_toUInt64_of_shift h
+
+/-- Below the clamped bound, `lo64` is `lo`. -/
+theorem lo64_toNat_of_lt {lo hi : Nat} (h : lo64 lo hi < hi64 hi) : (lo64 lo hi).toNat = lo := by
+  unfold lo64 at h ⊢
+  split
+  · rename_i hlo
+    split
+    · rw [toNat_toUInt64_of_shift hlo]
+    · rename_i h'; simp only [hlo, h', ite_true, ite_false] at h; exact absurd h (UInt64.lt_irrefl _)
+  · rename_i hlo; simp only [hlo, ite_false] at h; exact absurd h (UInt64.lt_irrefl _)
+
+/-- At or above the clamped bound, the bound is at most `lo`. -/
+theorem hi64_le_of_not_lt {lo hi : Nat} (h : ¬ lo64 lo hi < hi64 hi) : (hi64 hi).toNat ≤ lo := by
+  unfold lo64 at h
+  split at h
+  · rename_i hlo
+    split at h
+    · rename_i h'; exact absurd h' h
+    · rename_i h'
+      have := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp h')
+      rwa [toNat_toUInt64_of_shift hlo] at this
+  · rename_i hlo
+    have h1 := (hi64_le hi).2
+    have h2 : ¬ lo < 2 ^ 63 := fun hlt => hlo (shift_of_lt hlt)
+    omega
+
+end RcoNatFast
 
 @[always_inline, inline] instance instRcoNativeStepNat : RcoNativeStep Nat where
   next i := i + 1
@@ -161,6 +243,57 @@ instance (priority := low) instLawfulFoldRcoNative {α : Type u}
   next_le_of_lt := by
     intro i j h
     omega
+  hasFast := true
+  fastLower i upper := RcoNatFast.lo64 i upper
+  fastUpper _ upper := RcoNatFast.hi64 upper
+  ofFast _ j := RcoNatFast.maskNat j
+  fastRest i upper := max i (RcoNatFast.hi64 upper).toNat
+  fastDone _ upper := decide (upper >>> 63 = 0)
+  fast_laws _ := by
+    open RcoNatFast in
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · intro i upper h
+      have h1 := lo64_toNat_of_lt h
+      have h2 := UInt64.lt_iff_toNat_lt.mp h
+      have h3 := hi64_le upper
+      show maskNat (lo64 i upper) = i
+      rw [maskNat_eq (by omega), h1]
+    · intro i upper j _ h
+      have h2 := UInt64.lt_iff_toNat_lt.mp h
+      have h3 := hi64_le upper
+      show maskNat j < upper
+      rw [maskNat_eq (by omega)]; omega
+    · intro i upper j _ h h'
+      have h2 := UInt64.lt_iff_toNat_lt.mp h
+      have h2' := UInt64.lt_iff_toNat_lt.mp h'
+      have h3 := hi64_le upper
+      show maskNat (j + 1) = maskNat j + 1
+      rw [maskNat_eq (by omega), maskNat_eq (by omega), UInt64.toNat_add_one_of_lt h]
+    · intro i upper h
+      have h1 := lo64_toNat_of_lt h
+      have h2 := UInt64.lt_iff_toNat_lt.mp h
+      have h3 := hi64_le upper
+      have h4 : (hi64 upper - 1).toNat = (hi64 upper).toNat - 1 := by
+        rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]; rfl
+      show max i (hi64 upper).toNat = maskNat (hi64 upper - 1) + 1
+      rw [maskNat_eq (by omega), h4]; omega
+    · intro i upper h
+      have := hi64_le_of_not_lt h
+      show max i (hi64 upper).toNat = i
+      omega
+    · intro i upper h
+      have h1 : upper >>> 63 = 0 := by simpa using h
+      have := hi64_of_shift h1
+      show ¬ max i (hi64 upper).toNat < upper
+      omega
+    · intro lower i upper j hlo hj h
+      have h0 : lo64 i upper < hi64 upper := UInt64.lt_of_le_of_lt hj h
+      have h1 := lo64_toNat_of_lt h0
+      have h2 := UInt64.lt_iff_toNat_lt.mp h
+      have h3 := hi64_le upper
+      have h4 := UInt64.le_iff_toNat_le.mp hj
+      show lower ≤ maskNat j
+      rw [maskNat_eq (by omega)]; omega
 
 @[always_inline, inline] instance instRcoNativeStepInt : RcoNativeStep Int where
   next i := i + 1
@@ -294,6 +427,183 @@ theorem int32_toInt_add_one_of_lt {i j : Int32} (h : i < j) : (i + 1).toInt = i.
     intro i j h
     rw [Int32.le_iff_toInt_le, int32_toInt_add_one_of_lt h]
     exact Int32.lt_iff_toInt_lt.mp h
+
+/-! ### The run-time body of the loop
+
+`foldRcoNativeLoopImpl` runs the machine prefix of a range whose step has one
+(`RcoNativeStep.hasFast`, the `Nat` instance), then `foldRcoNativeCore`; `foldRcoNativeLoop_eq_fast`
+is the equation behind it. -/
+
+section Fast
+
+variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]
+
+theorem foldRcoNativeLoop_of_lt (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) (i : α)
+    (hlo : xs.lower ≤ i) (acc : β) (f : (a : α) → a ∈ xs → β → β) (hhi : i < upper) :
+    foldRcoNativeLoop xs upper hupper i hlo acc f =
+      foldRcoNativeLoop xs upper hupper (RcoNativeStep.next i)
+        (RcoNativeStep.lower_le_next hlo (hupper ▸ hhi)) (f i ⟨hlo, hupper ▸ hhi⟩ acc) f := by
+  rw [foldRcoNativeLoop]; simp only [hhi, ↓reduceDIte]
+
+theorem foldRcoNativeLoop_of_not_lt (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) (i : α)
+    (hlo : xs.lower ≤ i) (acc : β) (f : (a : α) → a ∈ xs → β → β) (hhi : ¬ i < upper) :
+    foldRcoNativeLoop xs upper hupper i hlo acc f = acc := by
+  rw [foldRcoNativeLoop]; simp only [hhi, ↓reduceDIte]
+
+theorem foldRcoNativeLoop_congr (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) {i i' : α}
+    (h : i = i') (hlo : xs.lower ≤ i) (hlo' : xs.lower ≤ i') (acc : β)
+    (f : (a : α) → a ∈ xs → β → β) :
+    foldRcoNativeLoop xs upper hupper i hlo acc f = foldRcoNativeLoop xs upper hupper i' hlo' acc f := by
+  subst h; rfl
+
+/-- The body of the machine prefix: the body of the loop at the element `ofFast i j`. -/
+@[always_inline, inline] def rcoNativeFastBody (hfast : RcoNativeStep.hasFast α = true)
+    (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) (i : α) (hlo : xs.lower ≤ i)
+    (f : (a : α) → a ∈ xs → β → β) (j : UInt64)
+    (hj : j ∈ (⟨RcoNativeStep.fastLower i upper, RcoNativeStep.fastUpper i upper⟩ : Std.Rco UInt64))
+    (acc : β) : β :=
+  f (RcoNativeStep.ofFast i j)
+    ⟨(RcoNativeStep.fast_laws hfast).le_ofFast _ i upper j hlo (Std.Rco.mem_iff.mp hj).1
+        (Std.Rco.mem_iff.mp hj).2,
+      hupper ▸ (RcoNativeStep.fast_laws hfast).ofFast_lt i upper j (Std.Rco.mem_iff.mp hj).1
+        (Std.Rco.mem_iff.mp hj).2⟩ acc
+
+omit [DecidableLT α] in
+theorem lower_le_fastRest (hfast : RcoNativeStep.hasFast α = true)
+    (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) (i : α) (hlo : xs.lower ≤ i) :
+    xs.lower ≤ RcoNativeStep.fastRest i upper := by
+  have L := RcoNativeStep.fast_laws hfast
+  by_cases h : RcoNativeStep.fastLower i upper < RcoNativeStep.fastUpper i upper
+  · rw [L.fastRest_of_lt i upper h]
+    have hle : RcoNativeStep.fastLower i upper ≤ RcoNativeStep.fastUpper i upper - 1 := by
+      have := UInt64.lt_iff_toNat_lt.mp h
+      rw [UInt64.le_iff_toNat_le, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]
+      simp; omega
+    have hlt : RcoNativeStep.fastUpper i upper - 1 < RcoNativeStep.fastUpper i upper := by
+      have := UInt64.lt_iff_toNat_lt.mp h
+      rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]
+      simp; omega
+    exact RcoNativeStep.lower_le_next (L.le_ofFast _ i upper _ hlo hle hlt)
+      (hupper ▸ L.ofFast_lt i upper _ hle hlt)
+  · rw [L.fastRest_of_not_lt i upper h]; exact hlo
+
+theorem foldRcoNativeLoop_fast_aux (hfast : RcoNativeStep.hasFast α = true)
+    (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) (i : α) (hlo : xs.lower ≤ i)
+    (f : (a : α) → a ∈ xs → β → β) (j : UInt64)
+    (hj : RcoNativeStep.fastLower i upper ≤ j) (hjlt : j < RcoNativeStep.fastUpper i upper) (acc : β)
+    (hlo' : xs.lower ≤ RcoNativeStep.ofFast i j) :
+    foldRcoNativeLoop xs upper hupper (RcoNativeStep.ofFast i j) hlo' acc f =
+      foldRcoNativeLoop xs upper hupper (RcoNativeStep.fastRest i upper)
+        (lower_le_fastRest hfast xs upper hupper i hlo)
+        (foldRcoNativeLoop
+          (⟨RcoNativeStep.fastLower i upper, RcoNativeStep.fastUpper i upper⟩ : Std.Rco UInt64)
+          (RcoNativeStep.fastUpper i upper) rfl j hj acc
+          (rcoNativeFastBody hfast xs upper hupper i hlo f)) f := by
+  have L := RcoNativeStep.fast_laws hfast
+  have hlt := L.ofFast_lt i upper j hj hjlt
+  have hjlt' := UInt64.lt_iff_toNat_lt.mp hjlt
+  rw [foldRcoNativeLoop_of_lt xs upper hupper _ hlo' acc f hlt,
+    foldRcoNativeLoop_of_lt (⟨_, _⟩ : Std.Rco UInt64) _ rfl j hj acc _ hjlt]
+  by_cases hnext : j + 1 < RcoNativeStep.fastUpper i upper
+  · have e := L.ofFast_succ i upper j hj hjlt hnext
+    have hj1 : RcoNativeStep.fastLower i upper ≤ j + 1 := by
+      have := UInt64.le_iff_toNat_le.mp hj
+      rw [UInt64.le_iff_toNat_le, UInt64.toNat_add_one_of_lt hjlt]; omega
+    rw [foldRcoNativeLoop_congr xs upper hupper e.symm _
+      (L.le_ofFast _ i upper _ hlo hj1 hnext)]
+    exact foldRcoNativeLoop_fast_aux hfast xs upper hupper i hlo f (j + 1) hj1 hnext _ _
+  · rw [foldRcoNativeLoop_of_not_lt (⟨_, _⟩ : Std.Rco UInt64) _ rfl (RcoNativeStep.next j) _ _ _ hnext]
+    have hfu : RcoNativeStep.fastUpper i upper - 1 = j := by
+      have h1 := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp hnext)
+      rw [UInt64.toNat_add_one_of_lt hjlt] at h1
+      apply UInt64.toNat_inj.mp
+      rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]
+      simp; omega
+    have e : RcoNativeStep.fastRest i upper = RcoNativeStep.next (RcoNativeStep.ofFast i j) := by
+      rw [L.fastRest_of_lt i upper (UInt64.lt_of_le_of_lt hj hjlt), hfu]
+    exact foldRcoNativeLoop_congr xs upper hupper e.symm _ _ _ f
+termination_by (RcoNativeStep.fastUpper i upper).toNat - j.toNat
+decreasing_by
+  rw [UInt64.toNat_add_one_of_lt hjlt]; omega
+
+/-- A loop whose step has a machine prefix is the machine loop followed by the loop from
+`fastRest`. -/
+theorem foldRcoNativeLoop_eq_fast (hfast : RcoNativeStep.hasFast α = true)
+    (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) (i : α) (hlo : xs.lower ≤ i) (acc : β)
+    (f : (a : α) → a ∈ xs → β → β) :
+    foldRcoNativeLoop xs upper hupper i hlo acc f =
+      foldRcoNativeLoop xs upper hupper (RcoNativeStep.fastRest i upper)
+        (lower_le_fastRest hfast xs upper hupper i hlo)
+        (foldRcoNativeLoop
+          (⟨RcoNativeStep.fastLower i upper, RcoNativeStep.fastUpper i upper⟩ : Std.Rco UInt64)
+          (RcoNativeStep.fastUpper i upper) rfl (RcoNativeStep.fastLower i upper)
+          (RcoNativeStep.le_refl _) acc
+          (rcoNativeFastBody hfast xs upper hupper i hlo f)) f := by
+  have L := RcoNativeStep.fast_laws hfast
+  by_cases h : RcoNativeStep.fastLower i upper < RcoNativeStep.fastUpper i upper
+  · have e := L.ofFast_lower i upper h
+    rw [foldRcoNativeLoop_congr xs upper hupper e.symm hlo (e.symm ▸ hlo)]
+    exact foldRcoNativeLoop_fast_aux hfast xs upper hupper i hlo f _ _ h acc _
+  · rw [foldRcoNativeLoop_of_not_lt (⟨_, _⟩ : Std.Rco UInt64) _ rfl _ _ _ _ h]
+    exact foldRcoNativeLoop_congr xs upper hupper (L.fastRest_of_not_lt i upper h).symm _ _ _ f
+
+/-- The run-time body of `foldRcoNativeLoop`: no range object (`foldRcoNativeCore` on the bounds of
+`xs`), and for a step with a machine prefix (`Nat`) the prefix on a `UInt64` counter first. -/
+@[always_inline, inline] def foldRcoNativeLoopImpl
+    (xs : Std.Rco α) (upper : α) (hupper : xs.upper = upper) (i : α)
+    (hlo : xs.lower ≤ i) (acc : β)
+    (f : (a : α) → a ∈ xs → β → β) : β :=
+  if hfast : RcoNativeStep.hasFast α = true then
+    let acc := foldRcoNativeCore (RcoNativeStep.fastLower i upper) (RcoNativeStep.fastUpper i upper)
+      (RcoNativeStep.fastLower i upper) (RcoNativeStep.le_refl _) acc
+      (rcoNativeFastBody hfast xs upper hupper i hlo f)
+    if RcoNativeStep.fastDone i upper = true then acc
+    else
+      foldRcoNativeCore xs.lower upper (RcoNativeStep.fastRest i upper)
+        (lower_le_fastRest hfast xs upper hupper i hlo) acc
+        (fun a h acc => f a (by cases hupper; exact h) acc)
+  else
+    foldRcoNativeCore xs.lower upper i hlo acc (fun a h acc => f a (by cases hupper; exact h) acc)
+
+end Fast
+
+/-- Compiled code runs `foldRcoNativeLoopImpl`. -/
+@[csimp] theorem foldRcoNativeLoop_eq_impl : @foldRcoNativeLoop = @foldRcoNativeLoopImpl := by
+  funext α β _ _ _ _ xs upper hupper i hlo acc f
+  cases hupper
+  unfold foldRcoNativeLoopImpl
+  split
+  · rename_i hfast
+    rw [foldRcoNativeLoop_eq_fast hfast, foldRcoNativeCore_eq]
+    split
+    · rename_i hd
+      exact foldRcoNativeLoop_of_not_lt xs xs.upper rfl _ _ _ f
+        ((RcoNativeStep.fast_laws hfast).not_lt_of_fastDone i xs.upper hd)
+    · exact (foldRcoNativeCore_eq xs.lower xs.upper _ _ _ f).symm
+  · exact (foldRcoNativeCore_eq xs.lower xs.upper i hlo acc f).symm
+
+@[always_inline, inline, default_instance low] instance instFoldEntriesRcoNative {α : Type u}
+    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] :
+    FoldEntries (Std.Rco α) α inferInstance where
+  entries := rcoNativeEntries
+
+@[always_inline, inline, default_instance low] instance instFoldRcoNative {α : Type u}
+    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] :
+    Fold (Std.Rco α) where
+  fold xs init f :=
+    foldRcoNativeLoop xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) init f
+
+instance (priority := low) instLawfulFoldRcoNative {α : Type u}
+    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] [LawfulRcoNativeStep α] :
+    LawfulFold (Std.Rco α) α inferInstance where
+  mem_entries {xs} {a} h := by
+    exact LawfulRcoNativeStep.mem_entries h
+  entries_nodup xs := by
+    exact LawfulRcoNativeStep.entries_nodup xs
+  fold_eq_foldl xs init f := by
+    change foldRcoNativeLoop xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) init f =
+      (rcoNativeEntries xs).foldl (fun acc a => f a.1 a.2 acc) init
+    exact foldRcoNativeLoop_eq_foldl xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) init f
 
 section Lawful
 

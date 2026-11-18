@@ -139,6 +139,36 @@ class HasFlatRepr (X : Type u) (Ks : Type v) (nX : outParam Nat)
         (Nat.mul_add_lt_mul_of_lt_of_lt_right hi hj)) =
       getComp (f ⟨i, hi⟩) j hj
 
+  /-- `get` at a `USize` offset (`uget_eq`), the read of compiled tensor indexing. The default is
+  `get` at `off.toNat`; the scalar instance reads with `ArrayType.uget`. -/
+  uget (ks : Ks) (off : USize) (h : off.toNat + nX ≤ ArrayType.size ks) : X := get ks off.toNat h
+  uget_eq (ks : Ks) (off : USize) (h : off.toNat + nX ≤ ArrayType.size ks) :
+    uget ks off h = get ks off.toNat h := by intros; rfl
+  /-- `set` at a `USize` offset (`uset_eq`), the write of compiled tensor indexing. The default is
+  `set` at `off.toNat`; the scalar instance writes with `ArrayType.uset`. -/
+  uset (ks : Ks) (off : USize) (x : X) (h : off.toNat + nX ≤ ArrayType.size ks) : Ks :=
+    set ks off.toNat x h
+  uset_eq (ks : Ks) (off : USize) (x : X) (h : off.toNat + nX ≤ ArrayType.size ks) :
+    uset ks off x h = set ks off.toNat x h := by intros; rfl
+  /-- The width `nX` as a machine word, reduced modulo the word size (`nXUSize_eq`). -/
+  nXUSize : USize := nX.toUSize
+  nXUSize_eq : nXUSize = nX.toUSize := by rfl
+
+/-- Run-time body of `fitsWord`. -/
+@[inline] def fitsWordImpl (_n : Nat) : Bool := true
+
+/-- Whether `n` scalars are addressed by a machine word: logically `decide (n < USize.size)`, at
+run time the constant `true` (`fitsWordImpl`), so a branch on it costs nothing in compiled code.
+
+Trusted: sound when `n` is the number of scalars of a storage that exists in memory (a storage of
+`USize.size` or more scalars does not fit the address space). The callers pass the size
+`nI * nX` of a tensor's storage (`Tensor.getImpl`, `Tensor.setImpl`) and compute its offsets in
+`USize` in the `true` branch, with the `Nat` specification in the other. -/
+@[implemented_by fitsWordImpl] def fitsWord (n : Nat) : Bool := decide (n < USize.size)
+
+theorem lt_usize_size_of_fitsWord {n : Nat} (h : fitsWord n = true) : n < USize.size := by
+  simpa [fitsWord] using h
+
 /-- The default flat storage for `X`. -/
 class HasDefaultFlatRepr (X : Type u) (Ks : outParam (Type v))
 
@@ -174,6 +204,12 @@ attribute [simp]
     subst h
     exact ArrayType.get_congr _ (by omega) _ _
   set xs off x h := ArrayType.set xs off x (by omega)
+  uget xs off h := ArrayType.uget xs off (by omega)
+  uget_eq xs off h := ArrayType.uget_eq xs off (by omega)
+  uset xs off x h := ArrayType.uset xs off x (by omega)
+  uset_eq xs off x h := ArrayType.uset_eq xs off x (by omega)
+  nXUSize := 1
+  nXUSize_eq := rfl
   size_set := by intros; simp
   array_get_set_eq := by
     intro xs off i x hoff hi

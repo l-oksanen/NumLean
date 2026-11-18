@@ -171,11 +171,12 @@ end Obligations
 allocation, before the loop. -/
 meta def coldMap : List String := coldSize ++ ["Nat.mul", "NumLean.Bytes.allocUninit"]
 
-/-- The `_spec` copies of a loop alone, without the specialised kernels around them (which run the
-cold set-up of the range once). -/
+/-- The `_spec` copies of a loop alone (`foldRcoNativeCore` is the loop of a fold), without the specialised
+kernels around them (which run the cold set-up of the range once). -/
 meta def pureLoopsOf (decl : Lean.Name) : Lean.CoreM (Array Lean.IR.Decl) := do
   return (← loopsOf decl).filter fun d =>
-    containsStr d.name.toString "loop" || containsStr d.name.toString "Loop"
+    containsStr d.name.toString "loop" || containsStr d.name.toString "Loop" ||
+      containsStr d.name.toString "foldRcoNativeCore"
 
 /-- `decl` passes the hot-path preset with only `allow` exempted, has no `box`/`unbox` at all (so no
 boxed index integer), and every loop of its family (at least `minLoops` of them) passes the preset with

@@ -420,7 +420,7 @@ end NestedInstanceCheck
 
 /-! ### `for_all_fast` over `USize` and `UInt64` ranges with bounds that are function arguments
 
-The loops read the bound as a parameter (`foldRcoNativeLoop`, `forAllInRcoNativeMProd{2,3}Loop`),
+The loops read the bound as a parameter (the run-time bodies `foldRcoNativeCore`, `forAllInRcoNativeMProd{2,3}Core`),
 with 1, 2 and 3 mutable variables. The functions are `@[noinline]` and take the bounds as
 arguments, so the generated C (`.lake/build/ir/Tests/Loop/ForAllNotation.c`) has loops with an unboxed
 `upper` and call sites without a range object. -/
@@ -538,8 +538,8 @@ end RcoBounds
 
 /-! ### `for_all` over `USize` and `UInt64` ranges with run-time bounds
 
-`for_all` runs `foldRcoNativeLoop`, which takes the bound as a parameter. As above, the generated C
-has `foldRcoNativeLoop___at___…` loops with an unboxed `upper` and callers without a range object. -/
+`for_all` runs `foldRcoNativeCore` (the run-time body of `foldRcoNativeLoop`), which takes the bound as a parameter. As above, the generated C
+has `foldRcoNativeCore___at___…` loops with an unboxed `upper` and callers without a range object. -/
 
 section FoldBounds
 

@@ -34,6 +34,16 @@ class IndexType (I : Type*) (n : outParam Nat) extends Fintype I where
   left_inv : LeftInverse fromFin toFin
   right_inv : RightInverse fromFin toFin
 
+  /-- The flat index as a machine word: `toFin i` reduced modulo the word size (`toUSize_eq`, which
+  holds for every `n`). It is `toFin i` itself when `n < USize.size`; compiled tensor reads and
+  writes compute their storage offset from it without `Nat` arithmetic (`Tensor.getImpl`). An
+  instance overrides it to compute in `USize` (the product instance does). -/
+  toUSize : I → USize := fun i => (toFin i).1.toUSize
+  toUSize_eq : ∀ i, toUSize i = (toFin i).1.toUSize := by intros; rfl
+  /-- The size `n` as a machine word, reduced modulo the word size (`sizeUSize_eq`). -/
+  sizeUSize : USize := n.toUSize
+  sizeUSize_eq : sizeUSize = n.toUSize := by rfl
+
 
 export IndexType (toFin fromFin)
 
@@ -71,6 +81,10 @@ def ofEquiv {J : Type*} (I : Type*) {n} [IndexType I n] (e : I ≃ J) : IndexTyp
   toFintype := Fintype.ofEquiv I e
   toFin y := toFin (e.symm y)
   fromFin i := e (fromFin i)
+  toUSize y := toUSize (e.symm y)
+  toUSize_eq y := toUSize_eq (e.symm y)
+  sizeUSize := sizeUSize I
+  sizeUSize_eq := sizeUSize_eq
   left_inv := fun y => by
     dsimp only
     rw [IndexType.fromFin_toFin, Equiv.apply_symm_apply]
