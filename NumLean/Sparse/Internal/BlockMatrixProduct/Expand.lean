@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.CsrMatrix
+public import NumLean.Index.Internal.FlatPosition
 
 /-!
 # The scalar entries of a block matrix
@@ -22,21 +23,6 @@ namespace Internal
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {Ks : Type} [ArrayType Ks R]
   [HasDefaultFlatRepr R Ks] {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ] {m n : Nat}
-
-/-- The row-major position of `((i, a), (j, b))` in `(I × Fin m) × (J × Fin n)`, the block `(i, j)` having
-the linear position `p = toFin j + nJ * toFin i`: the product instance of `IndexType` twice,
-`(b + n * (p % nJ)) + (nJ * n) * (a + m * (p / nJ))`. -/
-abbrev blockPosition (nJ m n p a b : Nat) : Nat :=
-  (b + n * (p % nJ)) + (nJ * n) * (a + m * (p / nJ))
-
-/-- The position of a scalar of a block is below the scalar count: the bound of `finProdFinEquiv` twice. -/
-theorem blockPosition_lt {nI nJ m n p a b : Nat} (hp : p < nI * nJ) (ha : a < m) (hb : b < n) :
-    blockPosition nJ m n p a b < nI * m * (nJ * n) := by
-  have hJ : 0 < nJ := Nat.pos_of_ne_zero fun h => by simp [h] at hp
-  let i : Fin nI := ⟨p / nJ, Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm] at hp)⟩
-  let j : Fin nJ := ⟨p % nJ, Nat.mod_lt _ hJ⟩
-  exact (finProdFinEquiv (finProdFinEquiv (i, (⟨a, ha⟩ : Fin m)),
-    finProdFinEquiv (j, (⟨b, hb⟩ : Fin n)))).2
 
 /-- The scalars of the blocks of `A` as a `CooTensor` over `(I × Fin m) × (J × Fin n)`: `A.nnz * (m * n)`
 entries, the entry `k * (m * n) + a * n + b` being the component `(a, b)` of the block `k`, at the

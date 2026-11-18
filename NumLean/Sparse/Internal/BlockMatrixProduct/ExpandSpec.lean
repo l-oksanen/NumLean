@@ -3,6 +3,7 @@ module
 public import NumLean.Sparse.CooTensor
 public import NumLean.Sparse.Internal.CooTensor.Compress
 public import NumLean.Sparse.Internal.BlockMatrixProduct.Expand
+public import NumLean.Index.Internal.FlatPosition
 
 /-!
 # The dense tensor of the scalar entries of a block matrix
@@ -25,30 +26,6 @@ namespace Internal
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {Ks : Type} [ArrayType Ks R]
   [HasDefaultFlatRepr R Ks] {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ] {m n : Nat}
-
-/-- `blockPosition` is `finProdFinEquiv` of `finProdFinEquiv (p / nJ, a)` and
-`finProdFinEquiv (p % nJ, b)`. -/
-theorem blockPosition_eq_finProdFinEquiv {nJ m n p a b : Nat} (hi : p / nJ < nI) (hj : p % nJ < nJ)
-    (ha : a < m) (hb : b < n) :
-    blockPosition nJ m n p a b =
-      (finProdFinEquiv (finProdFinEquiv ((⟨p / nJ, hi⟩ : Fin nI), (⟨a, ha⟩ : Fin m)),
-        finProdFinEquiv ((⟨p % nJ, hj⟩ : Fin nJ), (⟨b, hb⟩ : Fin n)))).1 :=
-  rfl
-
-/-- `blockPosition` is injective in the block position `p < nI * nJ` and the component `(a, b)`. -/
-theorem blockPosition_inj {nI nJ m n p p' a a' b b' : Nat} (hp : p < nI * nJ) (hp' : p' < nI * nJ)
-    (ha : a < m) (ha' : a' < m) (hb : b < n) (hb' : b' < n)
-    (h : blockPosition nJ m n p a b = blockPosition nJ m n p' a' b') : p = p' ∧ a = a' ∧ b = b' := by
-  have hJ : 0 < nJ := Nat.pos_of_ne_zero fun h => by simp [h] at hp
-  have hi : ∀ {q}, q < nI * nJ → q / nJ < nI := fun hq =>
-    Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm] at hq)
-  rw [blockPosition_eq_finProdFinEquiv (hi hp) (Nat.mod_lt _ hJ) ha hb,
-    blockPosition_eq_finProdFinEquiv (hi hp') (Nat.mod_lt _ hJ) ha' hb'] at h
-  have e := finProdFinEquiv.injective (Fin.ext h)
-  simp only [Prod.mk.injEq, EmbeddingLike.apply_eq_iff_eq, Fin.mk.injEq] at e
-  obtain ⟨⟨e1, e2⟩, e3, e4⟩ := e
-  refine ⟨?_, e2, e4⟩
-  exact Nat.ext_div_mod e1 e3
 
 variable (A : CsrMatrix (SmallTensor R h(m, n)) I J)
 

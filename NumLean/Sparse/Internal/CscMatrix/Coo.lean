@@ -2,6 +2,7 @@ module
 
 public import NumLean.Sparse.CooTensor
 public import NumLean.Storage.IndexArrayLemmas
+public import NumLean.Index.Internal.FlatPosition
 public import NumLean.Sparse.Internal.CscMatrix.ToDense
 
 /-!
@@ -21,41 +22,9 @@ namespace NumLean
 
 namespace CscMatrix.Internal
 
+open NumLean.Internal (swapPosition swapPosition_lt swapPosition_eq_iff)
+
 universe u v w
-
-/-- The position `p = j + nJ * i` of `I × J` as the position `i + nI * j` of `J × I`. -/
-def swapPosition (nI nJ p : Nat) : Nat := p / nJ + nI * (p % nJ)
-
-theorem swapPosition_lt {nI nJ p : Nat} (h : p < nI * nJ) : swapPosition nI nJ p < nJ * nI := by
-  have hJ : 0 < nJ := Nat.pos_of_ne_zero fun e => by simp [e] at h
-  have h1 : p / nJ < nI := Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm] at h)
-  have h2 : p % nJ < nJ := Nat.mod_lt _ hJ
-  unfold swapPosition
-  calc p / nJ + nI * (p % nJ) < nI + nI * (p % nJ) := by omega
-    _ = nI * (p % nJ + 1) := by rw [Nat.mul_succ]; omega
-    _ ≤ nI * nJ := Nat.mul_le_mul_left _ h2
-    _ = nJ * nI := Nat.mul_comm _ _
-
-/-- The swapped position of `p` is `a + nI * b` (`a < nI`, `b < nJ`) exactly when `p` is `b + nJ * a`. -/
-theorem swapPosition_eq_iff {nI nJ p a b : Nat} (hp : p < nI * nJ) (ha : a < nI) (hb : b < nJ) :
-    swapPosition nI nJ p = a + nI * b ↔ p = b + nJ * a := by
-  have hJ : 0 < nJ := by omega
-  have hI : 0 < nI := by omega
-  have h1 : p / nJ < nI := Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm] at hp)
-  constructor
-  · intro h
-    have e1 := (Nat.div_mod_unique (d := p % nJ) hI).2 ⟨rfl, h1⟩
-    have e2 := (Nat.div_mod_unique (d := b) hI).2 ⟨rfl, ha⟩
-    unfold swapPosition at h
-    rw [h] at e1
-    have hmod : p % nJ = b := e1.1.symm.trans e2.1
-    have hdiv : p / nJ = a := e1.2.symm.trans e2.2
-    rw [← hmod, ← hdiv]
-    exact (Nat.mod_add_div p nJ).symm
-  · rintro rfl
-    have e := (Nat.div_mod_unique (d := a) hJ).2 ⟨rfl, hb⟩
-    unfold swapPosition
-    rw [e.1, e.2]
 
 /-- The column-major position of the stored entry `k` of a CSC pattern is the swap of its row-major
 position in the transposed reading: `outer k * 1 + indices[k] * nOuter` is `swapPosition nOuter nInner`

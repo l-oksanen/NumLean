@@ -132,7 +132,7 @@ theorem toCoo_eq_transposeCoo (A : CscMatrix X I J) :
     A.toCoo = Internal.transposeCoo A.transpose.toCoo := by
   have hi : A.toCoo.indices = (Internal.transposeCoo A.transpose.toCoo).indices :=
     IndexArray.ext fun k =>
-      (CompressedPattern.getElem_columnMajor_eq_swap A.pattern k).trans ((congrArg (Internal.swapPosition nJ nI) (A.pattern.getElem_toLinear k).symm).trans
+      (CompressedPattern.getElem_columnMajor_eq_swap A.pattern k).trans ((congrArg (NumLean.Internal.swapPosition nJ nI) (A.pattern.getElem_toLinear k).symm).trans
         (IndexArray.getElem_map _ _ _ _ k).symm)
   show CooTensor.mk _ _ _ _ = CooTensor.mk _ _ _ _
   congr 1
