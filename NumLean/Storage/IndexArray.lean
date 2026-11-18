@@ -173,12 +173,9 @@ theorem isBounded_eq_true_iff (x : IndexArray n) (m : Nat) :
 
 attribute [irreducible] isBounded
 
-/-- `Bounded` is decided by the loop `isBounded`. The compiler does not specialise the body of an
-`instance` declaration, so the decision procedure is a `def` and the instance only names it. -/
-def decideBounded (x : IndexArray n) (m : Nat) : Decidable (x.Bounded m) :=
+/-- `Bounded` is decided by the loop `isBounded`. -/
+instance (x : IndexArray n) (m : Nat) : Decidable (x.Bounded m) :=
   decidable_of_iff _ (isBounded_eq_true_iff x m)
-
-instance (x : IndexArray n) (m : Nat) : Decidable (x.Bounded m) := decideBounded x m
 
 /-- The entries at the positions `start ≤ k < stop` are strictly increasing, tested on the neighbouring
 positions: one comparison of `n` with `USize.size`, one match on the storage, one loop over the pairs that
@@ -191,12 +188,9 @@ theorem isSorted_eq_true_iff (x : IndexArray n) (start stop : Nat) :
 
 attribute [irreducible] isSorted
 
-/-- `Sorted` is decided by the loop `isSorted`; a `def` that the instance names, as `decideBounded`. -/
-def decideSorted (x : IndexArray n) (start stop : Nat) : Decidable (x.Sorted start stop) :=
-  decidable_of_iff _ (isSorted_eq_true_iff x start stop)
-
+/-- `Sorted` is decided by the loop `isSorted`. -/
 instance (x : IndexArray n) (start stop : Nat) : Decidable (x.Sorted start stop) :=
-  decideSorted x start stop
+  decidable_of_iff _ (isSorted_eq_true_iff x start stop)
 
 /-- The position of `v` among the positions `start ≤ k < stop`, by binary search; correct when
 `x.Sorted start stop`. One comparison of `n` with `USize.size`, one match on the storage, then a bisection
@@ -242,13 +236,9 @@ theorem isOffsetsValid_eq_true_iff (nValues : Nat) (p : IndexArray k) :
 
 attribute [irreducible] isOffsetsValid
 
-/-- `OffsetsValid` is decided by the loop `isOffsetsValid`; a `def` that the instance names, as
-`decideBounded`. -/
-def decideOffsetsValid (nValues : Nat) (p : IndexArray k) : Decidable (p.OffsetsValid nValues) :=
-  decidable_of_iff _ (isOffsetsValid_eq_true_iff nValues p)
-
+/-- `OffsetsValid` is decided by the loop `isOffsetsValid`. -/
 instance (nValues : Nat) (p : IndexArray k) : Decidable (p.OffsetsValid nValues) :=
-  decideOffsetsValid nValues p
+  decidable_of_iff _ (isOffsetsValid_eq_true_iff nValues p)
 
 /-- Arrays with the same entries are equal, whatever their storage. -/
 @[ext] theorem ext {x y : IndexArray n} (h : ∀ i : Fin n, x[i] = y[i]) : x = y := by
@@ -256,14 +246,10 @@ instance (nValues : Nat) (p : IndexArray k) : Decidable (p.OffsetsValid nValues)
   induction y using Quot.ind with | _ b =>
   exact Quot.sound h
 
-/-- Equality of arrays, decided by the loop over the entries. The compiler does not specialise the
-body of an `instance` declaration, so the decision procedure is a `def` and the instance only names
-it. -/
-def decideEq (x y : IndexArray n) : Decidable (x = y) :=
+/-- Equality of arrays, decided by the loop over the entries. -/
+instance (x y : IndexArray n) : Decidable (x = y) :=
   haveI := Nat.decideForallFin n fun i => x[i] = y[i]
   decidable_of_iff _ ⟨ext, fun h _ => h ▸ rfl⟩
-
-instance (x y : IndexArray n) : Decidable (x = y) := decideEq x y
 
 instance : Inhabited (IndexArray n) := ⟨ofFn 1 (fun _ => 0) (fun _ => Nat.one_pos)⟩
 

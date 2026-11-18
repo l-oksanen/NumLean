@@ -64,15 +64,14 @@ def Valid (nInner : Nat) (pointers : IndexArray (nOuter + 1)) (indices : IndexAr
   pointers.OffsetsValid k ∧ pointers[nOuter] = k ∧ indices.Bounded nInner ∧
     ∀ o : Fin nOuter, indices.Sorted pointers[o.castSucc] pointers[o.succ]
 
-/-- `Valid` is decided by the checks of the four facts: `IndexArray.decideOffsetsValid` (one loop), the
-last pointer, `IndexArray.decideBounded` (one loop) and `IndexArray.decideSorted` for every segment
-(`Nat.decideForallFin`, one loop per segment). A `def` that the instance names, as
-`IndexArray.decideBounded`. -/
+/-- `Valid` is decided by the checks of the four facts: `IndexArray.isOffsetsValid` (one loop), the
+last pointer, `IndexArray.isBounded` (one loop) and `IndexArray.isSorted` for every segment
+(`Nat.decideForallFin`, one loop per segment). It is a `def` and the instance only names it: the
+compiler specialises `Nat.decideForallFin` to the loop over the segments in a `def`, and compiles it in the
+body of an `instance` to a closure `pap` and the generic `Nat.allTR.loop`. -/
 def decideValid (nInner : Nat) (pointers : IndexArray (nOuter + 1)) (indices : IndexArray k) :
     Decidable (Valid nInner pointers indices) :=
-  haveI := IndexArray.decideOffsetsValid k pointers
   haveI : Decidable (pointers[nOuter] = k) := Nat.decEq _ _
-  haveI := IndexArray.decideBounded indices nInner
   haveI := Nat.decideForallFin nOuter fun o : Fin nOuter =>
     indices.Sorted pointers[o.castSucc] pointers[o.succ]
   inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _))
@@ -97,7 +96,9 @@ end Valid
 variable {nOuter nInner : Nat}
 
 /-- Equality of patterns: the numbers of entries, then the pointers and the indices, decided by the
-loops over the entries. A `def` that the instance names, as `SparseVector.Pattern.decideEq`. -/
+loops over the entries. It is a `def` and the instance only names it: in the body of an `instance` the
+compiler turns the two loops `Nat.decideForallFin` into closures `pap` and the generic `Nat.allTR.loop`,
+and in a `def` it specialises them to the packed loops. -/
 def decideEq (p q : CompressedPattern nOuter nInner) : Decidable (p = q) :=
   match p, q with
   | ⟨a, ptr, x, h1, h2, h3, h4⟩, ⟨b, ptr', y, h1', h2', h3', h4'⟩ =>

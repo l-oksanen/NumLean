@@ -39,7 +39,9 @@ namespace SparseVector.Pattern
 variable {n : Nat}
 
 /-- Equality of patterns: the numbers of entries, then the arrays, decided by the loop over the
-entries. A `def` that the instance names, as `IndexArray.decideEq`. -/
+entries. It is a `def` and the instance only names it: in the body of an `instance` the compiler turns
+the loop `Nat.decideForallFin` into a closure `pap` and the generic `Nat.allTR.loop`, and in a `def` it
+specialises it to the packed loop. -/
 def decideEq (p q : Pattern n) : Decidable (p = q) :=
   match p, q with
   | ⟨a, x, hs, hb⟩, ⟨b, y, hs', hb'⟩ =>

@@ -1601,6 +1601,8 @@ every deletion with the declaration that replaces it.
 - `Buffer.usize`, `Buffer.usizeCold`, `Buffer.usize_ofByteArray`, `Buffer.toNat_usize_le`, `Buffer.toNat_usize`, `Buffer.usize_eq`: none (no use). `IndexInteger.usize` and `ByteArray.usize` stay.
 - `USize.dvd_size_of_div_mul_eq`, `USize.toNat_toUSize_div_toUSize`: none (no use after `Buffer.usize`).
 - `Tensor.LookupMap.toTensor`: none (no use). `Tensor.getNat!_data_eq` stays: `Tensor/Internal/RadixSortSpec.lean` uses it.
+- `IndexArray.decideBounded`, `IndexArray.decideSorted`, `IndexArray.decideOffsetsValid`: inlined, replaced by the `Decidable` instances (`IndexArray.instDecidableBounded`, `instDecidableSorted`, `instDecidableOffsetsValid`), whose bodies are now the `decidable_of_iff _ (isX_eq_true_iff …)`. The IR of the probes `decide (x.Bounded m)`, `decide (x.Sorted a b)` and `decide (x.OffsetsValid m)` is identical to before.
+- `IndexArray.decideEq`: inlined, replaced by `IndexArray.instDecidableEq` (body `decidable_of_iff` over `Nat.decideForallFin`). A `@[noinline]` probe `decide (x = y)` still compiles to the loop specialised to the packed reads (`Nat.allTR.loop._at_.pEq.spec_0`, no closure); the specialised copy is now in each caller instead of one shared copy in `decideEq`.
 
 #### 2. Moved and renamed declarations
 
@@ -1612,6 +1614,11 @@ every deletion with the declaration that replaces it.
 #### 4. Details settled in the phase
 
 - Plan references in `Tests/`, `Benchmarks/` and `scripts/c_baseline.sh` are removed. The reason column of the `.budget` files lost its `rule 3:`/`rule 5:` prefix (`scripts/c_baseline.sh` takes it as free text); `Tests/IR/IdxIR.lean` said "a finding for Phase 4" and now says the offset path "is left as it is".
+- Decision procedures kept as `def`s, checked against the IR (a scratch file of `@[noinline]` probes `decide (…)` with `trace.compiler.ir.result`; the compiled body of an `instance` is not specialised, so the loop is a closure there):
+  - `CompressedPattern.decideValid` is kept: with the body in the instance, the loop over the segments is a `pap …instDecidableValid._lam_0._boxed` and a call of the generic `Nat.allTR.loop`; in the `def` it is `Nat.allTR.loop._at_.…decideValid.spec_0`, no closure, with the segment check `isSorted` called on the packed reads. Its three leaf checks are now found by instance search (`isOffsetsValid`, `isBounded`); the IR of the callers `CompressedPattern.mk?`, `CsrMatrix.mk?` and `CscMatrix.mk?` is identical to before.
+  - `CompressedPattern.decideEq` is kept: in the instance body the two loops over the pointers and the indices are `pap …instDecidableEq._redArg._lam_0/_lam_1` and the generic `Nat.allTR.loop`; in the `def` they are specialised.
+  - `SparseVector.Pattern.decideEq` is kept for the same reason: one `pap …_lam_0` and the generic `Nat.allTR.loop` in the instance body, one specialised loop in the `def`. In the probe `decide (p = q)` the specialised copy now sits in `SparseVector.Pattern.decideEq` instead of `IndexArray.decideEq`.
+  - The IR of `SparseVector.mk?` changed shape only: the two `none` branches are one join point (`block_5`) after the test `isSorted` then `isBounded`; no closure, no box, no instance object, same calls.
 
 #### 5. Outputs
 
