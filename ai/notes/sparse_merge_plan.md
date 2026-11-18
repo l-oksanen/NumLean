@@ -1747,7 +1747,8 @@ the closing part of section 7. Sections 5 and 6 were written at the start of the
 
 #### 1. Deleted declarations and their replacements
 
-(nothing yet)
+- `IndexArray.Storage.set32`, `set64`, `push32`, `push64` (`Storage/Internal/IndexArray/Storage.lean`): `Storage.setWord` and `Storage.pushWord`, written once over the new class `IndexArray.Storage.IndexWord` (instances `UInt32`, `UInt64`, both `@[inline]`; fields `bound` = `2 ^ 31`, `2 ^ 63`, `toStorage` = `.u32`/`.u64`, `ofNat`, `toNat`, laws `toNat_ofNat` and `get_toStorage`). `setWord data h i v wider` is `if v < bound then toStorage (data.set i (ofNat v) _) _ else wider ()`, `pushWord` the same for `push`; `Storage.set` and `Storage.push` call them with the fallbacks u32 → u64 → `Nat` and u64 → `Nat`, as nested thunks (`fun _ => …`, inlined, no closure).
+- `get_set32`, `get_set64`, `get_push32`, `get_push64`: `get_setWord` and `get_pushWord`, one law each; the hypothesis of each is the law of the fallback `wider ()` (the entries of the storage with `v` written or pushed). `get_set` and `get_push` keep their statements; their proofs apply the word law once per width and the laws of `setNat`/`pushNat`, `get_nat_natsOfU32/U64` and `get_u64_map` for the fallbacks. `setNat`, `pushNat`, `natsOfU32`, `natsOfU64`, `get_setNat`, `get_pushNat`, `get_nat_natsOfU32`, `get_nat_natsOfU64` and `get_u64_map` stay.
 
 #### 2. Moved and renamed declarations
 
@@ -1759,7 +1760,9 @@ the closing part of section 7. Sections 5 and 6 were written at the start of the
 
 #### 4. Details settled in the phase
 
-(nothing yet)
+- `IndexWord` is `class IndexWord (W : Type) {nW : outParam Nat} [ByteRepr W nW] [NeZero nW]`: `Buffer W` needs the byte size and `NeZero`, and `nW` is an `outParam` so that `[IndexWord UInt32]` is found without naming it. It is in `Storage.lean` after `Storage.get`, because the law `get_toStorage` speaks of it. The statements of `Storage.set`, `Storage.push`, `get_set`, `get_push`, `IndexArray.set`, `IndexArray.push` and the lemmas of `IndexArrayLemmas.lean` are unchanged.
+- `mapKernel32`/`mapKernel64` (`Kernels.lean`) are not written over `IndexWord`: they are not three copies that the IR test sees. `Tests/IR/IndexArrayIR.lean` checks `map` through `mapCaller`, whose bound is the literal `5`, so the output type is fixed (32-bit) and there is one `withStorage` and one kernel copy (`checkDispatch ``mapCaller … true`); no assertion names or counts `mapKernel32`/`mapKernel64`/`mapKernelNat`. The three are already one definition, `mapKernel κ` over `IndexInteger κ`, wrapped three times only so that the function given to `withStorage` is one call (the specialisation rule of `Dispatch.lean`); `Nat` is the third output type and has no `IndexWord`. Merging the wrappers would need a different change (one `@[specialize]` wrapper over `IndexInteger κ`, not `IndexWord`) and the test would not tell whether the specialiser kept three copies, so they are left.
+- Run time: `Tests/IR/IndexArrayIR.lean` and `Tests/Storage/IndexArrayRun.lean` are unchanged and build; the IR test has no assertion on `set`/`push`, and the run test (`checkSets`, `checkWidths`) passes in the full test binary (section 7). The IR of an `IndexArray.set`/`push` probe has the three nested thresholds with direct `ctor_` of the storage in each branch and no closure for `wider`; the only `pap`s are those of `Buffer.toArray` in the cold re-pack to `Nat`s, as before.
 
 #### 5. Element access before the changes
 
@@ -2061,6 +2064,7 @@ tests, the benchmark) are added by that step with their lines. The column "lines
 - The two widths: the executable that builds the matrix with `CsrMatrix.ofBuffers32` and `ofBuffers64` prints `A32: storage 32/32`,
   `A64: storage 64/64` and the same twelve entries (`0 1.5 0 2.5 0 0 0 0 3.5 0 4.5 0`).
 - The three raw-index probes (`A[i, j]` at `Idx64`, at `Int64`, `v[i]` at `Idx64`) are rejected by instance search (`synthInstanceFailed`, one error quoted in section 5).
+- Step s2 (`IndexWord`, `setWord`, `pushWord`): `lake build NumLean.Storage.Internal.IndexArray.Storage` (no warning), `NumLean.Storage.IndexArrayLemmas`, `NumLean.Storage.IndexArray`, `Tests.IR.IndexArrayIR` and `Tests.Storage.IndexArrayRun` build; `.lake/build/bin/tests` ends `tests done!`, exit 0.
 - The after-values of the IR (and the benchmarks) of this section are the exit criterion of the phase: the element-access IR tests and
   the benchmark of item 8 are what the later steps add; this section is what they are compared with.
 

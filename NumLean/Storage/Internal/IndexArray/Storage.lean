@@ -47,6 +47,46 @@ variable {n : Nat}
 /-- Two storages hold the same entries. -/
 def Equiv (a b : Storage n) : Prop := ∀ i, a.get i = b.get i
 
+/-- A packed width of an `IndexArray` storage: 32-bit or 64-bit words (`UInt32`, `UInt64`). `bound` is the
+threshold below which a value is stored in the words (`2 ^ 31`, `2 ^ 63`, so that the signed and the unsigned
+reading agree), `toStorage` the constructor of the storage, `ofNat` and `toNat` the conversion of a value,
+exact below `bound`. The operations whose only difference between the two widths is this data are written once
+over the class (`setWord`, `pushWord`). -/
+class IndexWord (W : Type) {nW : outParam Nat} [ByteRepr W nW] [NeZero nW] where
+  /-- The values below `bound` are stored in the words. -/
+  bound : Nat
+  /-- The storage that holds the words `data`. -/
+  toStorage {n : Nat} (data : Buffer W) (size_eq : data.size = n) : Storage n
+  /-- The word of a value; truncating. -/
+  ofNat : Nat → W
+  /-- The value of a word. -/
+  toNat : W → Nat
+  /-- `ofNat` is exact below `bound`. -/
+  toNat_ofNat (v : Nat) (h : v < bound) : toNat (ofNat v) = v
+  /-- The entries of `toStorage data` are the values of the words. -/
+  get_toStorage {n : Nat} (data : Buffer W) (size_eq : data.size = n) (i : Fin n) :
+    (toStorage data size_eq).get i = toNat (data.get i.1 (size_eq ▸ i.2))
+
+@[inline] instance : IndexWord UInt32 where
+  bound := 2 ^ 31
+  toStorage data size_eq := .u32 data size_eq
+  ofNat v := v.toUInt32
+  toNat x := x.toNat
+  toNat_ofNat v h := by
+    have : v < 4294967296 := by omega  -- `UInt32.size`, as simp shows it
+    simp [Nat.toUInt32, this]
+  get_toStorage _ _ _ := rfl
+
+@[inline] instance : IndexWord UInt64 where
+  bound := 2 ^ 63
+  toStorage data size_eq := .u64 data size_eq
+  ofNat v := v.toUInt64
+  toNat x := x.toNat
+  toNat_ofNat v h := by
+    have : v < 18446744073709551616 := by omega  -- `UInt64.size`, as simp shows it
+    simp [Nat.toUInt64, this]
+  get_toStorage _ _ _ := rfl
+
 set_option linter.unusedVariables false in
 /-- The storage of the entries `f i`, all below `bound`: 32-bit words if `bound ≤ 2 ^ 31`, 64-bit
 words if `bound ≤ 2 ^ 63`, `Nat`s otherwise. The hypothesis `h` is only used by `get_ofFn`. -/
@@ -84,31 +124,80 @@ def width (a : Storage n) : Nat :=
     Storage n :=
   .nat (data.set i.1 v (size_eq ▸ i.2)) (by simp [size_eq])
 
-/-- Set entry `i` of a 64-bit storage: in place if `v < 2 ^ 63`, otherwise after re-packing to `Nat`s. -/
-@[inline] def set64 (data : Buffer UInt64) (size_eq : data.size = n) (i : Fin n) (v : Nat) :
-    Storage n :=
-  if v < 2 ^ 63 then
-    .u64 (data.set i.1 v.toUInt64 (size_eq ▸ i.2)) (by simp [size_eq])
-  else
-    setNat (natsOfU64 data) (by simp [natsOfU64, size_eq]) i v
+section Word
 
-/-- Set entry `i` of a 32-bit storage: in place if `v < 2 ^ 31`, otherwise after re-packing to 64-bit
-words if `v < 2 ^ 63` and to `Nat`s if not. -/
-@[inline] def set32 (data : Buffer UInt32) (size_eq : data.size = n) (i : Fin n) (v : Nat) :
-    Storage n :=
-  if v < 2 ^ 31 then
-    .u32 (data.set i.1 v.toUInt32 (size_eq ▸ i.2)) (by simp [size_eq])
-  else if v < 2 ^ 63 then
-    set64 (data.map UInt32.toUInt64) (by simp [size_eq]) i v
-  else
-    setNat (natsOfU32 data) (by simp [natsOfU32, size_eq]) i v
+variable {W : Type} {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
+
+/-- Set entry `i` of a storage of words of `W`: in place if `v < IndexWord.bound`, otherwise the storage
+`wider ()`, which holds the entries of the storage with `v` written. `wider` is a thunk of the caller
+(inlined, no closure at run time). -/
+@[inline] def setWord (data : Buffer W) (size_eq : data.size = n) (i : Fin n) (v : Nat)
+    (wider : Unit → Storage n) : Storage n :=
+  if v < IndexWord.bound W then
+    IndexWord.toStorage (data.set i.1 (IndexWord.ofNat v) (size_eq ▸ i.2)) (by simp [size_eq])
+  else wider ()
+
+/-- `setWord` has the entries of the storage with `v` written at `i`, given that `wider ()` has them for the
+values that do not fit. -/
+theorem get_setWord (data : Buffer W) (size_eq : data.size = n) (i j : Fin n) (v : Nat)
+    (wider : Unit → Storage n)
+    (hw : (wider ()).get j = if j = i then v else (IndexWord.toStorage data size_eq).get j) :
+    (setWord data size_eq i v wider).get j =
+      if j = i then v else (IndexWord.toStorage data size_eq).get j := by
+  unfold setWord
+  by_cases hv : v < IndexWord.bound W
+  · simp only [hv, ↓reduceIte]
+    by_cases hji : j = i
+    · subst hji
+      simp [IndexWord.get_toStorage, IndexWord.toNat_ofNat _ hv]
+    · simp [IndexWord.get_toStorage, hji, Buffer.get_set_ne _ _ _ _ _ (Fin.val_ne_of_ne hji)]
+  · simp only [hv, ↓reduceIte]
+    exact hw
+
+/-- Append `v` to a storage of words of `W`: in place if `v < IndexWord.bound`, otherwise the storage
+`wider ()`, which holds the entries of the storage followed by `v`. -/
+@[inline] def pushWord (data : Buffer W) (size_eq : data.size = n) (v : Nat)
+    (wider : Unit → Storage (n + 1)) : Storage (n + 1) :=
+  if v < IndexWord.bound W then
+    IndexWord.toStorage (data.push (IndexWord.ofNat v)) (by simp [size_eq])
+  else wider ()
+
+/-- `pushWord` has the entries of the storage followed by `v`, given that `wider ()` has them for the
+values that do not fit. -/
+theorem get_pushWord (data : Buffer W) (size_eq : data.size = n) (v : Nat)
+    (wider : Unit → Storage (n + 1)) (i : Fin (n + 1))
+    (hw : (wider ()).get i =
+      if hi : i.1 < n then (IndexWord.toStorage data size_eq).get ⟨i.1, hi⟩ else v) :
+    (pushWord data size_eq v wider).get i =
+      if hi : i.1 < n then (IndexWord.toStorage data size_eq).get ⟨i.1, hi⟩ else v := by
+  unfold pushWord
+  by_cases hv : v < IndexWord.bound W
+  · simp only [hv, ↓reduceIte]
+    rw [IndexWord.get_toStorage]
+    by_cases hi : i.1 < n
+    · simp only [hi, ↓reduceDIte]
+      rw [IndexWord.get_toStorage]
+      exact congrArg IndexWord.toNat (Buffer.get_push_lt _ _ (size_eq ▸ hi) _)
+    · simp only [hi, ↓reduceDIte]
+      have : i.1 = data.size := by have := i.2; omega
+      simp only [this]
+      rw [Buffer.get_push_eq]
+      exact IndexWord.toNat_ofNat _ hv
+  · simp only [hv, ↓reduceIte]
+    exact hw
+
+end Word
 
 /-- Replace entry `i` by `v`. A value that does not fit the words of the storage re-packs the array to
 64-bit words or to `Nat`s first; the storage never re-packs down. -/
 @[inline] def set (a : Storage n) (i : Fin n) (v : Nat) : Storage n :=
   match a with
-  | .u32 data h => set32 data h i v
-  | .u64 data h => set64 data h i v
+  | .u32 data h =>
+    setWord data h i v fun _ =>
+      setWord (data.map UInt32.toUInt64) (by simp [h]) i v fun _ =>
+        setNat (natsOfU32 data) (by simp [natsOfU32, h]) i v
+  | .u64 data h =>
+    setWord data h i v fun _ => setNat (natsOfU64 data) (by simp [natsOfU64, h]) i v
   | .nat data h => setNat data h i v
 
 theorem get_setNat (data : Array Nat) (h : data.size = n) (i j : Fin n) (v : Nat) :
@@ -130,68 +219,37 @@ theorem get_u64_map (data : Buffer UInt32) (h : data.size = n)
     (Storage.u64 (data.map UInt32.toUInt64) h').get j = (Storage.u32 data h).get j := by
   simp [get]
 
-theorem get_set64 (data : Buffer UInt64) (h : data.size = n) (i j : Fin n) (v : Nat) :
-    (set64 data h i v).get j = if j = i then v else (Storage.u64 data h).get j := by
-  by_cases hv : v < 2 ^ 63
-  · by_cases hji : j = i
-    · subst hji
-      have : v < 18446744073709551616 := by omega  -- `UInt64.size`, as simp shows it
-      simp [set64, hv, get, Nat.toUInt64, this]
-    · simp [set64, hv, hji, get, Buffer.get_set_ne _ _ _ _ _ (Fin.val_ne_of_ne hji)]
-  · by_cases hji : j = i
-    · subst hji; simp [set64, hv, get_setNat]
-    · simp [set64, hv, hji, get_setNat]; exact get_nat_natsOfU64 ..
-
-theorem get_set32 (data : Buffer UInt32) (h : data.size = n) (i j : Fin n) (v : Nat) :
-    (set32 data h i v).get j = if j = i then v else (Storage.u32 data h).get j := by
-  by_cases hv : v < 2 ^ 31
-  · by_cases hji : j = i
-    · subst hji
-      have : v < 4294967296 := by omega  -- `UInt32.size`, as simp shows it
-      simp [set32, hv, get, Nat.toUInt32, this]
-    · simp [set32, hv, hji, get, Buffer.get_set_ne _ _ _ _ _ (Fin.val_ne_of_ne hji)]
-  · by_cases hv' : v < 2 ^ 63
-    · by_cases hji : j = i
-      · subst hji; simp [set32, hv, hv', get_set64]
-      · simp [set32, hv, hv', hji, get_set64]; exact get_u64_map ..
-    · by_cases hji : j = i
-      · subst hji; simp [set32, hv, hv', get_setNat]
-      · simp [set32, hv, hv', hji, get_setNat]; exact get_nat_natsOfU32 ..
-
 theorem get_set (a : Storage n) (i j : Fin n) (v : Nat) :
     (a.set i v).get j = if j = i then v else a.get j := by
   cases a with
-  | u32 data h => exact get_set32 data h i j v
-  | u64 data h => exact get_set64 data h i j v
+  | u32 data h =>
+    unfold set
+    refine get_setWord data h i j v _ ?_
+    refine (get_setWord (data.map UInt32.toUInt64) (by simp [h]) i j v _ ?_).trans ?_
+    · rw [get_setNat]
+      exact congrArg (fun x => if j = i then v else x) ((get_nat_natsOfU32 data h _ j).trans (get_u64_map data h _ j).symm)
+    · exact congrArg (fun x => if j = i then v else x) (get_u64_map ..)
+  | u64 data h =>
+    unfold set
+    refine get_setWord data h i j v _ ?_
+    rw [get_setNat]
+    exact congrArg (fun x => if j = i then v else x) (get_nat_natsOfU64 ..)
   | nat data h => exact get_setNat data h i j v
 
 /-- Append `v` to a `Nat` storage. -/
 @[inline] def pushNat (data : Array Nat) (size_eq : data.size = n) (v : Nat) : Storage (n + 1) :=
   .nat (data.push v) (by simp [size_eq])
 
-/-- Append `v` to a 64-bit storage: in place if `v < 2 ^ 63`, otherwise after re-packing to `Nat`s. -/
-@[inline] def push64 (data : Buffer UInt64) (size_eq : data.size = n) (v : Nat) : Storage (n + 1) :=
-  if v < 2 ^ 63 then
-    .u64 (data.push v.toUInt64) (by simp [size_eq])
-  else
-    pushNat (natsOfU64 data) (by simp [natsOfU64, size_eq]) v
-
-/-- Append `v` to a 32-bit storage: in place if `v < 2 ^ 31`, otherwise after re-packing to 64-bit
-words if `v < 2 ^ 63` and to `Nat`s if not. -/
-@[inline] def push32 (data : Buffer UInt32) (size_eq : data.size = n) (v : Nat) : Storage (n + 1) :=
-  if v < 2 ^ 31 then
-    .u32 (data.push v.toUInt32) (by simp [size_eq])
-  else if v < 2 ^ 63 then
-    push64 (data.map UInt32.toUInt64) (by simp [size_eq]) v
-  else
-    pushNat (natsOfU32 data) (by simp [natsOfU32, size_eq]) v
-
 /-- Append `v` to the entries. A value that does not fit the words of the storage re-packs the array
 to wider words first; the storage never re-packs down. -/
 @[inline] def push (a : Storage n) (v : Nat) : Storage (n + 1) :=
   match a with
-  | .u32 data h => push32 data h v
-  | .u64 data h => push64 data h v
+  | .u32 data h =>
+    pushWord data h v fun _ =>
+      pushWord (data.map UInt32.toUInt64) (by simp [h]) v fun _ =>
+        pushNat (natsOfU32 data) (by simp [natsOfU32, h]) v
+  | .u64 data h =>
+    pushWord data h v fun _ => pushNat (natsOfU64 data) (by simp [natsOfU64, h]) v
   | .nat data h => pushNat data h v
 
 theorem get_pushNat (data : Array Nat) (h : data.size = n) (v : Nat) (i : Fin (n + 1)) :
@@ -205,58 +263,21 @@ theorem get_pushNat (data : Array Nat) (h : data.size = n) (v : Nat) (i : Fin (n
     have : i.1 = data.size := by have := i.2; omega
     simp [pushNat, get, this]
 
-theorem get_push64 (data : Buffer UInt64) (h : data.size = n) (v : Nat) (i : Fin (n + 1)) :
-    (push64 data h v).get i =
-      if hi : i.1 < n then (Storage.u64 data h).get ⟨i.1, hi⟩ else v := by
-  subst h
-  by_cases hv : v < 2 ^ 63
-  · have hv' : v < 18446744073709551616 := by omega  -- `UInt64.size`, as simp shows it
-    by_cases hi : i.1 < data.size
-    · simp only [hi, ↓reduceDIte]
-      simp only [push64, hv, ite_true, get]
-      exact congrArg UInt64.toNat (Buffer.get_push_lt _ _ hi _)
-    · simp only [hi, ↓reduceDIte]
-      have : i.1 = data.size := by have := i.2; omega
-      simp [push64, hv, get, this, Nat.toUInt64, hv']
-  · by_cases hi : i.1 < data.size
-    · simp only [hi, ↓reduceDIte]
-      simp only [push64, hv, ite_false, get_pushNat, hi, ↓reduceDIte]
-      exact get_nat_natsOfU64 ..
-    · simp only [hi, ↓reduceDIte]
-      simp [push64, hv, get_pushNat, hi]
-
-theorem get_push32 (data : Buffer UInt32) (h : data.size = n) (v : Nat) (i : Fin (n + 1)) :
-    (push32 data h v).get i =
-      if hi : i.1 < n then (Storage.u32 data h).get ⟨i.1, hi⟩ else v := by
-  subst h
-  by_cases hv : v < 2 ^ 31
-  · have hv' : v < 4294967296 := by omega  -- `UInt32.size`, as simp shows it
-    by_cases hi : i.1 < data.size
-    · simp only [hi, ↓reduceDIte]
-      simp only [push32, hv, ite_true, get]
-      exact congrArg UInt32.toNat (Buffer.get_push_lt _ _ hi _)
-    · simp only [hi, ↓reduceDIte]
-      have : i.1 = data.size := by have := i.2; omega
-      simp [push32, hv, get, this, Nat.toUInt32, hv']
-  · by_cases hv' : v < 2 ^ 63
-    · by_cases hi : i.1 < data.size
-      · simp only [hi, ↓reduceDIte]
-        simp only [push32, hv, hv', ite_true, ite_false, get_push64, hi, ↓reduceDIte]
-        exact get_u64_map ..
-      · simp only [hi, ↓reduceDIte]
-        simp [push32, hv, hv', get_push64, hi]
-    · by_cases hi : i.1 < data.size
-      · simp only [hi, ↓reduceDIte]
-        simp only [push32, hv, hv', ite_false, get_pushNat, hi, ↓reduceDIte]
-        exact get_nat_natsOfU32 ..
-      · simp only [hi, ↓reduceDIte]
-        simp [push32, hv, hv', get_pushNat, hi]
-
 theorem get_push (a : Storage n) (v : Nat) (i : Fin (n + 1)) :
     (a.push v).get i = if hi : i.1 < n then a.get ⟨i.1, hi⟩ else v := by
   cases a with
-  | u32 data h => exact get_push32 data h v i
-  | u64 data h => exact get_push64 data h v i
+  | u32 data h =>
+    unfold push
+    refine get_pushWord data h v _ i ?_
+    refine (get_pushWord (data.map UInt32.toUInt64) (by simp [h]) v _ i ?_).trans ?_
+    · rw [get_pushNat]
+      exact dite_congr rfl (fun hi => (get_nat_natsOfU32 data h _ _).trans (get_u64_map data h _ _).symm) (fun _ => rfl)
+    · exact dite_congr rfl (fun hi => get_u64_map ..) (fun _ => rfl)
+  | u64 data h =>
+    unfold push
+    refine get_pushWord data h v _ i ?_
+    rw [get_pushNat]
+    exact dite_congr rfl (fun hi => get_nat_natsOfU64 ..) (fun _ => rfl)
   | nat data h => exact get_pushNat data h v i
 
 variable {m : Nat}
