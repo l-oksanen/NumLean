@@ -14,7 +14,7 @@ one pass over the pointers: for each segment `o` an accumulator starts at `0`, t
 `out[o]`. Neither the gathered vector nor the products are materialised. The loop is bound by memory
 traffic (one value, one index and one random read of `x` per stored entry), and writing the gathered
 vector and the products out and reading them back would double or triple that traffic, missing the 1.5×
-budget of rule 5 against a C CSR loop.
+budget against a C CSR loop (`Benchmarks/CBaseline/sparse/spmv.budget`).
 
 The additions are those of the fold (`CompressedLayout.foldSegment`): in stored order, from `0`, the
 stored value on the left. At `Float64` the kernel gives the bits of the fold.
