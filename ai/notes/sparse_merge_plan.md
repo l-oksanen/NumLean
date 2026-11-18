@@ -358,7 +358,7 @@ Applied in this order to every copied file (a later one must not run before an e
 
 `AGENTS.md` and `scripts/lint-layout.sh` (the file map, regenerated); docstring wording that names `NUMLEAN_GAPS.md` or `scripts/check_trusted.py` (the sources still say so); and the package's plan notes (`sparse_first_pass_plan.md` and the like: archive them as in the Phase 3 text).
 
-## Phase 2: The gap entries
+## Phase 2: The gap entries [done]
 
 Work through `ai/notes/sparse_merge_gaps.md` and the target table of the merge section. The table is written at
 the pin's C5d layout, which is the layout of master; recheck each target file exists, and where the int-index
@@ -938,6 +938,12 @@ The Phase 1 numbers are those of section 5 (`fe0191d`).
 - **The archived plan notes**: `sparse_first_pass_plan.md`, `sparse_fem_support_plan.md` and `sparse_kernel_definitions_plan.md` (Phase 3 text), with the `Workflow-archived` line.
 - **The downstream mapping** of Phase 3 is sections 1 and 2 above, on top of the Phase 1 mapping; SciLeanFEM imports `NumLean` or `NumLean.Sparse.*`.
 - **Deferred by decision 8** to the index-storage unification (decision 5): the nine `Ragged`-over-`IndexArray` entries of the gap file, the scaled segment forms of the scatter-add, and a rebasing of `bucketCounts`.
+- **Noted by the Phase 2 gate (not blocking).** `foldl_write_of_eq`, `foldl_write_of_forall_ne`, `foldl_update_of_eq`, `foldl_update_of_forall_ne` and `obs_foldl_eq_foldl` are pure `Fin.foldl` lemmas, but they sit in the root namespace `NumLean`
+  in `Loop/Internal/RcoNative.lean` (s3), not in `NumLean/Mathlib/Data/Fin/Foldl.lean`; there `Fin.foldl_ite_eq` is a special case of `foldl_write_of_eq`. They are tier-3 helpers with all uses switched. Phase 3 may move them
+  to `Mathlib/Data/Fin/Foldl.lean` (under `Fin.`) and derive `Fin.foldl_ite_eq` from `foldl_write_of_eq`, if that is done by `scripts/mv`-style renames with every use switched and no statement changed; otherwise it stays.
+- **Gate verdict on the benchmarks.** `spmv` and `bsrmv` are within budget in the gated reruns (s16). `select` (decision 6) has `ff_i32` 2.105 and 2.161 and `diagonal_i32` 2.159 over its Phase 1 range, but its Lean times are below Phase 1 and
+  the Lean median over the C median rises only about 3 %, so the gate accepts the judgment of section 5 that this is the C side and not a regression. The gate relied on s15 for `lake test` and `check_trusted_sparse.py` (nothing but notes and
+  `perf/` changed after s15).
 
 
 ## Phase 3: Documentation and close
@@ -948,6 +954,8 @@ The Phase 1 numbers are those of section 5 (`fe0191d`).
 - The package's plan notes are copied for reference as `ai/notes/sparse_first_pass_plan.md`,
   `ai/notes/sparse_fem_support_plan.md` and `ai/notes/sparse_kernel_definitions_plan.md`, each with a
   `Workflow-archived: merged from NumLeanSparse 2026-11-17, kept as a record` line so that they are not run.
+- Phase 3 also takes the items of "6. Left for Phase 3" of the Phase 2 record (the `NUMLEAN_GAPS.md` and Phase 1 path
+  citations in docstrings, the optional move of the `Fin.foldl` scatter lemmas to `Mathlib/Data/Fin/Foldl.lean`).
 - The record of this plan lists, for downstream: the module mapping (from Phase 1, updated by Phase 2's moves),
   every renamed or deleted declaration, and what SciLeanFEM's bump needs (import `NumLean` or `NumLean.Sparse.*`
   instead of `NumLeanSparse.*`).
