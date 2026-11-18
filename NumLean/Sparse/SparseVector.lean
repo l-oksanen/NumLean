@@ -252,14 +252,14 @@ theorem toDense_smul [SMul K X] [HasFlatRepr.LawfulSMul K X Ks] (a : K) (x : Spa
   Tensor.ext fun i => by
     rw [getElem_toDense, Tensor.getElem_smul, getElem_toDense]
     exact Tensor.Internal.entry_map x.values (x.indices.findSorted 0 x.nnz (toFin i).1) _ (a • ·)
-      (Internal.smul_zero_of_flat a) fun k => Tensor.getElem_smul a x.values k
+      (HasFlatRepr.smul_zero_of_flat a) fun k => Tensor.getElem_smul a x.values k
 
 theorem toDense_neg [Neg X] [HasFlatRepr.LawfulNeg X Ks] (x : SparseVector X I) :
     toDense (-x) = -toDense x :=
   Tensor.ext fun i => by
     rw [getElem_toDense, Tensor.getElem_neg, getElem_toDense]
     exact Tensor.Internal.entry_map x.values (x.indices.findSorted 0 x.nnz (toFin i).1) _ Neg.neg
-      Internal.neg_zero_of_flat fun k => Tensor.getElem_neg x.values k
+      HasFlatRepr.neg_zero_of_flat fun k => Tensor.getElem_neg x.values k
 
 theorem toDense_addSamePattern [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : SparseVector X I)
     (h : x.pattern = y.pattern) : toDense (x.addSamePattern y h) = toDense x + toDense y := by
@@ -269,7 +269,7 @@ theorem toDense_addSamePattern [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : Spars
   refine Tensor.ext fun i => ?_
   rw [getElem_toDense, Tensor.getElem_add, getElem_toDense, getElem_toDense]
   exact Tensor.Internal.entry_add vx (px.indices.findSorted 0 px.nnz (toFin i).1) vy _
-    Internal.add_zero_of_flat fun k => Tensor.getElem_add _ _ k
+    HasFlatRepr.add_zero_of_flat fun k => Tensor.getElem_add _ _ k
 
 /-- `axpy` is the dense `a • toDense x + y`. -/
 theorem axpy_eq [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.LawfulSMul K X Ks]
@@ -292,11 +292,12 @@ theorem toDense_add [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : SparseVector X I
       rw [getElem_toDense, getElem_toDense, getElem_toDense]
       exact Internal.entry_mergeValues nI x.pattern.indices y.pattern.indices x.pattern.bounded
         y.pattern.bounded x.values y.values _ (Pattern.mem_union.1 hv)
-        Internal.add_zero_right_of_flat Internal.zero_add_of_flat Internal.add_zero_of_flat)
+        HasFlatRepr.add_zero_right_of_flat HasFlatRepr.zero_add_of_flat
+        HasFlatRepr.add_zero_of_flat)
     (fun (i : I) hv => ⟨getElem_toDense_of_forall_ne _ i fun k hk => hv ⟨k, hk⟩,
       getElem_toDense_of_forall_ne x i fun k hk => hv (Pattern.mem_union.2 (Or.inl ⟨k, hk⟩)),
       getElem_toDense_of_forall_ne y i fun k hk => hv (Pattern.mem_union.2 (Or.inr ⟨k, hk⟩))⟩)
-    Internal.add_zero_of_flat
+    HasFlatRepr.add_zero_of_flat
 
 attribute [irreducible] add
 

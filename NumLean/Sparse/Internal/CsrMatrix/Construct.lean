@@ -40,9 +40,8 @@ end CompressedLayout.Internal
 namespace CooTensor.Internal
 
 variable {X : Type u} {J : Type v} {Ks : Type} {K : Type} {nX nJ : Nat} [HasDefaultFlatRepr X Ks]
-  [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType J nJ] [Zero X] [Add X]
-  [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K] [LawfulRingOps K]
-  [LawfulTensorRingOps Ks K] [HasFlatRepr.LawfulZero X Ks] [HasFlatRepr.LawfulAdd X Ks]
+  [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType J nJ] [Zero X] [Add X] [RingOps K]
+  [LawfulRingOps K] [HasFlatRepr.LawfulZero X Ks] [HasFlatRepr.LawfulAdd X Ks]
 
 /-- The stored entries of a sparse vector as a COO tensor have the dense tensor of the vector: the
 positions are distinct, so the fold at a position is `0 + value`, and `0 + a = a` by the flat laws. -/
@@ -57,7 +56,7 @@ theorem toDense_ofSparseVector (x : SparseVector X J) :
     · have hu : ∀ k : Fin x.nnz, x.indices[k] = (toFin i).1 ↔ k = j := fun k =>
         ⟨fun hk => x.pattern.sorted.injective (hk.trans hj.symm), fun h => h ▸ hj⟩
       exact ((Internal.condFold_of_unique x.indices x.values (toFin i).1 j hu 0).trans
-        (SparseVector.Internal.zero_add_of_flat _)).symm
+        (HasFlatRepr.zero_add_of_flat _)).symm
     · exact Internal.condFold_of_forall_ne x.indices x.values (toFin i).1 h 0
 
 end CooTensor.Internal

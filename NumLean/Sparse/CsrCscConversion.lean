@@ -139,8 +139,7 @@ theorem toCoo_eq_transposeCoo (A : CscMatrix X I J) :
 
 section Lawful
 
-variable [Zero X] [Add X] [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K]
-  [LawfulRingOps K] [LawfulTensorRingOps Ks K] [HasFlatRepr.LawfulZero X Ks]
+variable [Zero X] [Add X] [RingOps K] [LawfulRingOps K] [HasFlatRepr.LawfulZero X Ks]
   [HasFlatRepr.LawfulAdd X Ks]
 
 /-- The dense tensor of `toCoo A` is the dense matrix of `A`. The `toDense` of a COO tensor adds each

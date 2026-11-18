@@ -195,7 +195,7 @@ theorem toDense_append [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : CooTensor X I
   Tensor.ext fun i => by
     rw [Tensor.getElem_add, getElem_toDense, getElem_toDense, getElem_toDense]
     exact Internal.condFold_append x.indices x.values y.indices y.values (toFin i).1
-      SparseVector.Internal.add_assoc_of_flat SparseVector.Internal.add_zero_right_of_flat
+      HasFlatRepr.add_assoc_of_flat HasFlatRepr.add_zero_right_of_flat
 
 end Lawful
 
@@ -260,8 +260,7 @@ end Compress
 
 section LawfulCompress
 
-variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K] [Zero X] [Add X]
-  [LawfulRingOps K] [LawfulTensorRingOps Ks K] [HasFlatRepr.LawfulZero X Ks]
+variable [RingOps K] [Zero X] [Add X] [LawfulRingOps K] [HasFlatRepr.LawfulZero X Ks]
   [HasFlatRepr.LawfulAdd X Ks]
 
 /-- Compressing keeps the dense tensor. A position with an entry holds `0 + (the sum there)`, which
@@ -279,7 +278,7 @@ theorem toDense_compress (x : CooTensor X I) : toDense (compress x) = toDense x 
           · exact absurd (hj.trans hk.symm) (sorted_compress x j k (Nat.zero_le _) c k.2).ne,
           fun e => e ▸ hj⟩
       refine (Internal.condFold_of_unique _ _ _ j hu 0).trans ?_
-      rw [SparseVector.Internal.zero_add_of_flat, getElem_values_compress,
+      rw [HasFlatRepr.zero_add_of_flat, getElem_values_compress,
         IndexType.fromFin_eq_of_val i _ _ hj]
     · refine (Internal.condFold_of_forall_ne _ _ _ (fun j hj => h ?_) 0).trans
         (getElem_toDense_of_forall_ne x i fun k hk => h ⟨k, hk⟩).symm

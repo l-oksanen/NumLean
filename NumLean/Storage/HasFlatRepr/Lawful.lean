@@ -18,7 +18,9 @@ The classes `HasFlatRepr.LawfulZero`, `LawfulOne`, `LawfulOfNat`, `LawfulNeg`, `
 operations of `X` act componentwise through `getComp`. The laws hold for exact scalars, not for
 floats in general, so they are separate from the class `HasFlatRepr` of
 `NumLean/Storage/HasFlatRepr.lean`. The instances at a scalar `R` (`HasFlatRepr R Rs 1`) follow
-the classes.
+the classes. From the classes, the values of `X` obey the laws of the scalar operations:
+`smul_zero_of_flat`, `neg_zero_of_flat`, `add_zero_of_flat`, `add_zero_right_of_flat`,
+`zero_add_of_flat` and `add_assoc_of_flat`.
 -/
 
 @[expose] public section
@@ -166,6 +168,69 @@ instance [RCLike R] : LawfulInner R Rs where
   inner_eq_sum := by intros; simp[inner,getComp,mul_comm]
 
 end ScalarInstances
+
+section FlatLaws
+
+/-! ### Laws of the values of a flat representation
+
+The values `0`, `+`, `-` and `•` of `X` act on the components like the scalar operations of `K` (the
+`Lawful*` classes above), so `a • 0 = 0`, `-0 = 0`, `0 + 0 = 0`, `y + 0 = y`, `0 + y = y` and `+` is
+associative in `X`. Each is read off the components (`HasFlatRepr.ext`). -/
+
+variable {K : Type} [RingOps K] [LawfulRingOps K]
+
+private theorem neg_zero_scalar : -(0 : K) = 0 := by
+  have := NumLean.LawfulAddGroupOps.neg_add_cancel (0 : K)
+  rwa [NumLean.LawfulAddMonoidOps.add_zero] at this
+
+/- Each law takes `[HasDefaultFlatRepr X Ks]` in its own signature: the proofs do not use it, but
+its `Ks` is an `outParam` (it is not one in `HasFlatRepr`), so it determines `Ks` where a law is
+applied. As a section variable it would be reported as unused. -/
+variable {X : Type u} {Ks : Type} {nX : Nat} [ArrayType Ks K] [HasFlatRepr X Ks nX]
+
+/-- `a • 0 = 0` in `X`, from the components. -/
+theorem smul_zero_of_flat [HasDefaultFlatRepr X Ks] [Zero X] [SMul K X] [LawfulZero X Ks]
+    [LawfulSMul K X Ks] (a : K) : a • (0 : X) = 0 :=
+  HasFlatRepr.ext (Ks := Ks) _ _ fun i hi => by
+    rw [LawfulSMul.getComp_smul, LawfulZero.getComp_zero]
+    exact NumLean.LawfulSemiringOps.mul_zero a
+
+/-- `-0 = 0` in `X`, from the components. -/
+theorem neg_zero_of_flat [HasDefaultFlatRepr X Ks] [Zero X] [Neg X] [LawfulZero X Ks]
+    [LawfulNeg X Ks] : -(0 : X) = 0 :=
+  HasFlatRepr.ext (Ks := Ks) _ _ fun i hi => by
+    rw [LawfulNeg.getComp_neg, LawfulZero.getComp_zero]
+    exact neg_zero_scalar
+
+/-- `0 + 0 = 0` in `X`, from the components. -/
+theorem add_zero_of_flat [HasDefaultFlatRepr X Ks] [Zero X] [Add X] [LawfulZero X Ks]
+    [LawfulAdd X Ks] : (0 : X) + 0 = 0 :=
+  HasFlatRepr.ext (Ks := Ks) _ _ fun i hi => by
+    rw [LawfulAdd.getComp_add, LawfulZero.getComp_zero]
+    exact NumLean.LawfulAddMonoidOps.add_zero (0 : K)
+
+/-- `y + 0 = y` in `X`, from the components. -/
+theorem add_zero_right_of_flat [HasDefaultFlatRepr X Ks] [Zero X] [Add X] [LawfulZero X Ks]
+    [LawfulAdd X Ks] (y : X) : y + 0 = y :=
+  HasFlatRepr.ext (Ks := Ks) _ _ fun i hi => by
+    rw [LawfulAdd.getComp_add, LawfulZero.getComp_zero]
+    exact NumLean.LawfulAddMonoidOps.add_zero _
+
+/-- `0 + y = y` in `X`, from the components. -/
+theorem zero_add_of_flat [HasDefaultFlatRepr X Ks] [Zero X] [Add X] [LawfulZero X Ks]
+    [LawfulAdd X Ks] (y : X) : (0 : X) + y = y :=
+  HasFlatRepr.ext (Ks := Ks) _ _ fun i hi => by
+    rw [LawfulAdd.getComp_add, LawfulZero.getComp_zero]
+    exact NumLean.LawfulAddMonoidOps.zero_add _
+
+/-- `+` is associative in `X`, from the components. -/
+theorem add_assoc_of_flat [HasDefaultFlatRepr X Ks] [Add X] [LawfulAdd X Ks] (a b c : X) :
+    a + b + c = a + (b + c) :=
+  HasFlatRepr.ext (Ks := Ks) _ _ fun i hi => by
+    simp only [LawfulAdd.getComp_add]
+    exact NumLean.LawfulAddMonoidOps.add_assoc _ _ _
+
+end FlatLaws
 
 end HasFlatRepr
 
