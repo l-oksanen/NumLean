@@ -100,8 +100,9 @@ NumLean", the table of target files) and `NUMLEAN_GAPS.md` (the entries, with pr
    imports of `SparseMatrixMathlib` (`Mathlib.LinearAlgebra.Matrix.Symmetric`, `Mathlib.LinearAlgebra.Matrix.PosDef`)
    are in the cache.
 8. **Trusted code:** the sparse code adds no `implemented_by`, `extern`, `unsafe`, `unsafeCast` or `lcProof`
-   beyond the 2 allowed sites; `scripts/check_trusted_sparse.py` (Phase 1) checks it on `NumLean/Sparse/` and
-   whatever Phase 2 moves out of it.
+   beyond the 2 allowed sites; since Phase 4 `python3 -I scripts/check_trusted.py` checks it over all of `NumLean/`
+   against `scripts/trusted_allowlist.txt` (one line `<path> <kind> <count>`; run by `scripts/lint-layout.sh`, report
+   part 6, not by `lake test`). A new trusted site means a new allow-list line, reviewed.
 
 9. **Phases 4 to 7** (decision 9) replace Rule 1 for the sparse code: names, files and statements of declarations
    that this plan added may change; statements of declarations that master had before this plan do not. Every
@@ -110,7 +111,10 @@ NumLean", the table of target files) and `NUMLEAN_GAPS.md` (the entries, with pr
    A phase that changes a kernel or what a kernel is specialised over keeps the IR tests' properties (a test may
    change the names it probes, not what it asserts) and reruns the affected benchmarks under Rule 6.
    Code and docstrings say what the code is, not how it came to be: no reference to a plan, phase, decision, gap
-   entry, the former package, or `ai/notes/`.
+   entry, the former package, or `ai/notes/`. The `git grep` of the Phase 4 exit criterion (also for `rule N` and
+   `section N`) over `NumLean/`, `Tests/`, `Benchmarks/` and `scripts/` stays empty in every later phase. Run-time tests
+   are registered in `Tests.lean` (`Tests/Sparse/Main.lean` is gone), test namespaces are `NumLean.Tests.<FileStem>`,
+   IR tests live in `Tests/IR/`, and the benchmarks run through `scripts/bench_sparse.sh <spmv|bsrmv|select>`.
 
 ## Phase 1: Plain copy [done]
 
@@ -1551,7 +1555,7 @@ Run on this tree after the other steps of the phase (the record sections are the
 
 The exit criterion of Phase 3 holds: `lake build NumLeanAll Tests`, `lake test` and `scripts/lint-layout.sh` pass; the README section and the docstrings are done (the gate checks them); the downstream mapping is complete (sections 1 to 3).
 
-## Phase 4: Removal: plan references, dead code, duplicate lemmas, misplaced tests
+## Phase 4: Removal: plan references, dead code, duplicate lemmas, misplaced tests [done]
 
 Mechanical. No kernel and no public statement changes.
 
@@ -1587,6 +1591,10 @@ Mechanical. No kernel and no public statement changes.
    out simple, delete it and extend the "Trusted run-time code" section of `scripts/lint-layout.sh` instead (say
    which). The three `bench_*.sh` wrappers become one script, `scripts/bench_sparse.sh`, with the benchmark as its
    argument.
+
+**Status: all seven items done and the exit criterion holds** (the outputs are in section 5 of the record). Item 7:
+the script stayed (not deleted) and is run by the lint, not by `lake test`; item 3: `Tensor.getNat!_data_eq` stays
+(used by `RadixSortSpec.lean`); item 4: `USize.toNat_toUSize_of_lt` is kept in `toUSize` form with core's proof.
 
 **Exit criterion:** `lake build NumLeanAll Tests` with no new warnings, `lake test`, `scripts/lint-layout.sh`;
 `git grep -n -i -E "ai/notes|decision [0-9]|phase [0-9]|gap entry|NumLeanSparse|sparse package"` over `NumLean/`,
@@ -1658,6 +1666,7 @@ every deletion with the declaration that replaces it.
 - Imports, tier 1: the 10 tier-1 files (`SparseVector`, `CooTensor`, `CsrMatrix`, `CsrCscConversion`, `SparseMatrixProduct`, `SparseMatrixDiagonal`, `SparseMatrixSubmatrix`, `SparseMatrixSymmetry`, `SparseMatrixMathlib`, `BlockMatrixProduct`) lost their 14 umbrella imports and need no replacement: the modules they already imported bring what they use. With the 8 Internal files of the step before, all 19 files now import what they use (the `grep` of the step for umbrella imports over `NumLean/Sparse` prints nothing). Nine modules had relied on the transitive umbrellas and got direct imports: `Internal/Compressed/Segment.lean` (`Tensor.ViewLemmas`), `Internal/SparseMatrixSubmatrix/Segments.lean` (`Mathlib.Data.Fintype.Fin`), `Internal/SparseMatrixSubmatrix/KernelSpec.lean` (`Mathlib.Data.Fintype.BigOperators`, `Mathlib.Data.List.Filter`), `Internal/BlockMatrixProduct/Expand.lean` (`SmallTensor.Convert`), `Kernels.lean` (`SmallTensor.Internal.HasFlatReprLemmas`, `SmallTensor.LinAlg`), `ExpandSpec.lean` (`SmallTensor.Ops`), `KernelsSpec.lean` (`SmallTensor.Convert`), `CsrCscConversion.lean` (`Tensor.Transpose`) and `SparseMatrixProduct.lean` (`Tensor.Algebra.ProductsLemmas`). `lake shake --keep-public` still lists imports of the tier-1 files that other imports imply (for example `Sparse.CsrMatrix` in `SparseMatrixProduct`); they are kept, since the file uses them directly. No test or benchmark needed a new import.
 - Test namespaces and registration: every moved or sparse test file has the namespace `NumLean.Tests.<FileStem>`, with the `Run` suffix dropped (`CooTensorCompressRun.lean` is `NumLean.Tests.CooTensorCompress`, `RadixSortRun.lean` `NumLean.Tests.RadixSort`, `CompressedSegmentLoop.lean` `NumLean.Tests.CompressedSegmentLoop`, the IR files `NumLean.Tests.<X>IR`, `DispatchCheck` `NumLean.Tests.DispatchCheck`, `UnsafeStorage` `NumLean.Tests.UnsafeStorage`), and a `<X>Run.lean` shares the namespace of `<X>.lean`. Master's runners have no `Run` in their names either (`NumLean.Tests.Lookup`, `NumLean.Tests.Bucket`). The namespace `NumLean.Tests.SparseVector` etc. is also the name of a library namespace, so one `open SparseVector in` (in `Tests/Sparse/SparseVector.lean`) became `open _root_.NumLean.SparseVector in`; Lean warned about it, and no other file is affected. No assertion matches a namespace by string (`checkDispatch`, `assertIRHas`, the `allow` lists were read), and the IR assertions are unchanged. `Tests/Sparse/Main.lean` is deleted: `main` of `Tests.lean` calls the 28 runners in the order and with the `unsafe` prefixes of the old `Main.lean`, and 'sparse tests: all passed' is gone. `lake test` prints the messages of the runners that print one (`BlockLayoutTests`, `BlockMatrixProductTests`, `BlockMatrixProductKernelsTests`: passed).
 - Trusted-code check: the script stays (`scripts/check_trusted_sparse.py` became `scripts/check_trusted.py`, the old file is deleted). It keeps the scanner and scans all of `NumLean/` and `NumLean.lean`; the allow-list is `scripts/trusted_allowlist.txt`, one line `<path> <kind> <count>` for each of the 38 files with sites (generated from the tree; no hashes, phase lists or moved-file lists). It is run by `scripts/lint-layout.sh` as report part 6 (its error lines, or `(none)`; the lint still exits 0), not by `lake test`: a new trusted site is a review item, not a test failure. A stray `unsafe def` in a scratch copy of `NumLean/` makes it exit 1. The `Trusted run-time code` bullet of `AGENTS.md` names the script.
+- Plan citations went with their sentence where they carried no reason; where they did, the reason stays (for example the 1.5× budget in `SparseMatrixProduct/Kernels.lean` now points to `Benchmarks/CBaseline/sparse/spmv.budget`).
 - `pushAt` tests: `Tests/Storage/BufferUSize.lean` is replaced by `Tests/Storage/BufferPushAt.lean`, which keeps the `pushAt` guards and `copyByPush.loop`; `assertHotPath ``copyByPush` is dropped because the cold size read is a `Nat.shiftRight`.
 - `USize.toNat_toUSize_of_lt` is kept in `toUSize` form with core's `USize.toNat_ofNat_of_lt'` as its proof; the other details of the `decide*` defs, the namespace convention, the trusted-code script and the 19 import lists are the lines above.
 
