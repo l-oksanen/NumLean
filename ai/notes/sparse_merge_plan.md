@@ -55,6 +55,26 @@ NumLean", the table of target files) and `NUMLEAN_GAPS.md` (the entries, with pr
        `withStorage` stays.
      - `bucketCounts` stays as it is.
 
+9. **Cleanup before the merge** (Tomáš, 2026-11-18): the PR is not merged as it stands after Phase 3. A review of
+   the PR (three read-only reviewers; the findings are the work lists of Phases 4 to 7) found repeated kernels and
+   proofs, a public tier that only re-exports `Internal`, and references to plans in the code. Nothing downstream
+   is bumped to the merged NumLean before this is done, so Phases 4 to 7 may change names, files and statements
+   of the sparse code (Rule 9). Master `132b211` (machine-word offsets for tensor indexing, machine counter for
+   `Nat` loops) was merged into the plan's branch by hand before Phase 4.
+   Not in Phases 4 to 7 (they belong to the index-storage unification of decision 5): the five gather entry points
+   (`Tensor.gather`, `Tensor.gatherAt`, `IndexArray.gather`, `LookupMap.comp`, `Bucketed.gather`), the two
+   `OffsetsValid`, the three bounded-index predicates, the two segment APIs (`Ragged`, `CompressedPattern`),
+   `countOffsets` next to `bucketCounts`/`bucketOffsets`, and any bridge between `IndexInteger` and `Idx32`/`Idx64`.
+   Also not here: a general dependent-state fold in `Loop/` with a port of every hand-written `USize` recursion
+   (Phase 5 removes the repeated ones only), a CSR/CSC structure with an orientation parameter (`CsrMatrix` and
+   `CscMatrix` stay two structures), and faster `select` kernels (decision 6).
+
+10. **Indexing of sparse matrices and vectors compiles to good native code** (Tomáš, 2026-11-18). Master `132b211`
+   made dense tensor indexing compute its offset in machine words (`IndexType.toUSize`, `HasFlatRepr.uget`/`uset`,
+   `fitsWord`; pinned by `Tests/IR/IdxIR.lean`, measured by `Benchmarks/FinIndexBench.lean`, design in
+   `ai/notes/index_offset_findings.md`). The sparse element access gets the same treatment and the same evidence
+   (Phase 5, item 8).
+
 ## Rules
 
 1. **Phase 1 changes no name and no statement** of either side: only module paths, imports and the lakefile.
@@ -82,6 +102,15 @@ NumLean", the table of target files) and `NUMLEAN_GAPS.md` (the entries, with pr
 8. **Trusted code:** the sparse code adds no `implemented_by`, `extern`, `unsafe`, `unsafeCast` or `lcProof`
    beyond the 2 allowed sites; `scripts/check_trusted_sparse.py` (Phase 1) checks it on `NumLean/Sparse/` and
    whatever Phase 2 moves out of it.
+
+9. **Phases 4 to 7** (decision 9) replace Rule 1 for the sparse code: names, files and statements of declarations
+   that this plan added may change; statements of declarations that master had before this plan do not. Every
+   rename, move and deletion is listed in the phase record, and Phase 7 rewrites the downstream record of Phase 3
+   from those lists. No transitional code: no deprecated aliases, no old name kept next to the new one.
+   A phase that changes a kernel or what a kernel is specialised over keeps the IR tests' properties (a test may
+   change the names it probes, not what it asserts) and reruns the affected benchmarks under Rule 6.
+   Code and docstrings say what the code is, not how it came to be: no reference to a plan, phase, decision, gap
+   entry, the former package, or `ai/notes/`.
 
 ## Phase 1: Plain copy [done]
 
@@ -1521,3 +1550,172 @@ Run on this tree after the other steps of the phase (the record sections are the
 - `git grep -n NumLeanSparse -- NumLean Tests Benchmarks scripts c`: one line, `NumLean/README.md:124`, the origin sentence "Merged from NumLeanSparse".
 
 The exit criterion of Phase 3 holds: `lake build NumLeanAll Tests`, `lake test` and `scripts/lint-layout.sh` pass; the README section and the docstrings are done (the gate checks them); the downstream mapping is complete (sections 1 to 3).
+
+## Phase 4: Removal: plan references, dead code, duplicate lemmas, misplaced tests
+
+Mechanical. No kernel and no public statement changes.
+
+1. **Plan references.** Remove every reference to plans, phases, decisions, sections, gap entries, `ai/notes/` and
+   "the sparse package"/NumLeanSparse from `NumLean/`, `Tests/`, `Benchmarks/` and `scripts/` (about 50 lines; e.g.
+   `Sparse/CsrMatrix.lean` "decision 1 of the plan", `Tensor/Internal/CountOffsets.lean` "decision 8(2)",
+   `Tests/Sparse/CooTensorIR.lean` "since Phase 2, section 2.11", the "Origin" paragraph of `NumLean/README.md`).
+   Where the sentence carried a technical reason, keep the reason and drop the citation.
+2. **Imports.** The 19 files that import every topic umbrella (`CsrMatrix.lean` and its like) import what they use.
+3. **Dead code.** Delete `Buffer.usize`, `usizeCold`, their lemmas, `USize.dvd_size_of_div_mul_eq`,
+   `USize.toNat_toUSize_div_toUSize` and `Tests/Storage/BufferUSize.lean` (no user; this takes back that item of
+   decision 8(2)); `LookupMap.toTensor` and `Tensor.getNat!_data_eq` if still unused. `decideEq`/`decideBounded`/
+   `decideSorted` that exist only to be named by an instance are inlined.
+4. **Duplicate lemmas** are deleted and their uses switched:
+   `USize.toNat_toUSize_of_lt` (core `USize.toNat_ofNat_of_lt'` with `Nat.toUSize_eq`; if the 207 uses need the
+   `toUSize` form, keep one lemma whose proof is that core lemma, and say so), `USize.toNat_succ_of_lt`,
+   `USize.pow31_le_size`; the local copies of `USize.toNat_mul_toUSize_block` (`SparseMatrixDiagonal/Kernel.lean`,
+   `SparseVector/Merge.lean` `off_le`), of `Buffer.get_uset_eq_ite` and `ArrayType.get_congr` (`CooTensor/RunsSpec.lean`,
+   `OfDenseSpec.lean`, `PositionsSpec.lean`), of `Nat.div_mod_unique` (`CscMatrix/ToDense.lean`, `Tensor/Bucket.lean`,
+   `BlockMatrixProduct/ExpandSpec.lean`, `CscMatrix/Coo.lean`), `pairwise_iff_adjacent` next to `lt_of_adjacent_lt`,
+   `sum_ite_eq_length_filter`, `foldl_single`, `toUSize_toNat`, `toNat_uget_table`/`toNat_uget_uint64`.
+   Search Mathlib, Batteries and core before keeping any helper lemma about `Nat`, `USize`, `List` or `Fin.foldl`.
+5. **Stranded general lemmas** move to their topic (same statements): the `Fin.foldl` facts of `CooTensor/ToDense.lean`,
+   `fromFin_eq_of_val`, the `*_of_flat` laws of `SparseVector/Algebra.lean` (to `HasFlatRepr`), `dot_eq_sum_getComp`,
+   `toNat_cast_of_lt`, `toNat_add_one_le`, the flat-index arithmetic (`blockPosition`, `swapPosition` and their
+   lemmas) in one place.
+6. **Tests.** Test files follow what they test: the tests of `IndexArray`, `IndexInteger`, gather, the segment
+   loop, the compressed pattern and `unsafeStorage` move to `Tests/Storage/` and `Tests/Tensor/`; the IR tests
+   move to `Tests/IR/`; run-time tests are registered in `Tests.lean` like the other topics' (no
+   `Tests/Sparse/Main.lean`); namespaces as on master (`Tests.X`). Assertions unchanged.
+7. **Scripts.** `scripts/check_trusted_sparse.py` becomes `scripts/check_trusted.py` over `NumLean/` with the
+   allow-list file `scripts/trusted_allowlist.txt` and no commit hashes or phase lists in it, run by `lake test` or the lint; if that does not come
+   out simple, delete it and extend the "Trusted run-time code" section of `scripts/lint-layout.sh` instead (say
+   which). The three `bench_*.sh` wrappers become one script, `scripts/bench_sparse.sh`, with the benchmark as its
+   argument.
+
+**Exit criterion:** `lake build NumLeanAll Tests` with no new warnings, `lake test`, `scripts/lint-layout.sh`;
+`git grep -n -i -E "ai/notes|decision [0-9]|phase [0-9]|gap entry|NumLeanSparse|sparse package"` over `NumLean/`,
+`Tests/`, `Benchmarks/`, `scripts/` finds nothing except this script's own allow-list if any; the record lists
+every deletion with the declaration that replaces it.
+
+## Phase 5: One segment walk, one dispatch, one store invariant
+
+The repeated kernels and proofs. Kernels change, so the IR tests and Rule 6 apply.
+
+Workflow-step-build: changed
+
+1. **Segment walk.** `segmentProductLoop`, `scatterProductLoop`, `rowMatrixLoop`, `scatterMatrixLoop`,
+   `blockProductLoop`, `blockScatterLoop` and `mirrorFoldLoop` repeat one outer loop, and their seven specs repeat one
+   proof skeleton (the preamble, the kernel wrapper of about 50 lines, `fit_of_*Kernel_eq_some`). The block loops
+   already take `step` and `load`. Write the walk once in `Tensor/Internal/Compressed/SegmentLoop.lean`
+   (`@[specialize]`, `step` and `load` as arguments) with one theorem: a step that updates the slot of the segment
+   gives `foldSegment` (row form) and `foldInner` (scatter form). Each product supplies its step and a short step
+   lemma. The scalar row kernel keeps its accumulator in a register today: it joins the generic walk only if its
+   IR test and the `spmv` benchmark hold; otherwise it stays the one exception and the record says why.
+2. **Dispatch.** The about 13 `*Dispatch.lean` files share one ladder (cold formula, kernel-or-formula on the
+   arrays, on the inner storage, on the pattern, each with its `_eq`). One combinator on `CompressedPattern` (and
+   one on a pair of `IndexArray`s where a pattern is not involved) does the storage matches and the `Option`
+   fallback with one proof; each operation gives its formula, its kernel and the kernel's spec. It must keep
+   `checkNestedDispatch` and the "one call per branch" rule of `Storage/Internal/IndexArray/Dispatch.lean`; if the
+   specialiser defeats the combinator, stop with a `decision` showing the IR, do not work around it with copies.
+   The template is explained once, in the combinator's docstring.
+3. **Store invariant.** "Pushing onto a store gives this list" is proved five ways (`StoreHolds`, `Inv` of
+   `OfDenseSpec`, `entryList_push`, `RunsOf`, the `uget_positionsSegment_*`/`uget_prefixLoop_*` families). One
+   `toList` view of `IndexInteger.Store` with `toList_push` and the filter-push fold lemma in
+   `Storage/IndexIntegerLemmas.lean`; the specs use it.
+4. **Loop proofs.** The specs with private `loop_of_lt`/`loop_of_not_lt` and an induction of their own
+   (`CountOffsetsSpec`, `PositionsSpec`, `OfDenseSpec`, `MergeSpec`, `RunsSpec`, `IndexArrayGather`) use
+   `rangeLoop_eq_foldl`/`Fin.obs_foldl_eq_foldl` like the newer ones, or the loop itself becomes `foldRcoNative`/
+   `allRcoNative` of `Loop/` where the IR is unchanged (master `132b211` changed the run-time body of these loops;
+   read `ai/notes/index_offset_findings.md` first).
+5. **Scatter.** `CooTensor`'s `scatterAddLoop` is `ArrayType.scatterAddBlocks` at `a = 1`: use it. `pushBlock` of
+   `SparseVector/Merge.lean` moves next to `ArrayType.Internal.writeBlock` or is replaced by it.
+6. **Sparse vector merge.** One model: the formula of `add` is defined through `mergeList`, `Union.lean` and the
+   bridge in `MergeSpec.lean` go, and `sorted_bounded_of_mergesTo` is not proved twice. The public statements about
+   `add` (`toDense_add` and the like) keep their meaning.
+7. **Width pairs.** The `set32/set64`, `push32/push64` pairs and the 32/64 raw accessors (pattern, CSR, CSC) are
+   written once over the width where that costs nothing at run time.
+
+8. **Element access** (decision 10). Reading one entry, `A[i, j]` of a `CsrMatrix`/`CscMatrix`, `v[i]` of a
+   `SparseVector`, the entry access of `CooTensor`, the stored-entry accessors (`values`, positions, segment
+   bounds), and the dense reads and writes inside the sparse kernels (`x[j]`, `out[i]`, block reads), must compile
+   to machine-word code: the index goes through `IndexType.toUSize` (not `toFin` and boxed `Nat` arithmetic), the
+   segment search runs on `USize` with unboxed index entries for the 32- and 64-bit storage, and the loop of a
+   caller that indexes in a `for_all` has no allocation, no `Nat` big-number branch and no reference counting of
+   the matrix inside the loop. Read `ai/notes/index_offset_findings.md` and do what it did for `Tensor`: look at
+   the IR and the C of each access first and record what is there after the merge of `132b211`, then fix what is
+   not machine-word.
+   Evidence: IR tests in `Tests/IR/` for each access (scalar entries `Float64`, index types `Fin n` and a product
+   index, storage 32 and 64, and `Idx32`/`Idx64` indices where the instances exist), in the style of
+   `Tests/IR/IdxIR.lean`; and a benchmark next to `Benchmarks/FinIndexBench.lean` with a C baseline and a budget
+   (`Benchmarks/CBaseline/sparse/`): random `A[i, j]` reads on CSR (binary search in the row), `v[i]` on a sparse
+   vector, and a loop summing `A[i, j] * x[j]` by element access against the `matVecMul` kernel (the element loop
+   is expected to be slower by the search; the number is recorded so a user sees the cost). Budget 1.5 times C
+   like the other sparse benchmarks; an access that cannot meet it is a `decision` with the IR attached, not a
+   silent exception.
+
+**Exit criterion:** build, `lake test`, IR tests (properties unchanged), `lint-layout.sh`; `spmv`, `bsrmv` within
+budget and `select` by Rule 6, gated runs appended to `perf/kernels/`; the record gives, per item, the lines before
+and after and what was not unified and why. The seven loops of item 1 and the ladders of item 2 exist once (plus
+recorded exceptions). The element-access IR tests of item 8 pass and its benchmark is within budget.
+
+## Phase 6: A public tier that defines and states
+
+Workflow-step-build: changed
+
+1. **No pass-through tier.** `CsrMatrix.Internal.op`/`CscMatrix.Internal.op` wrappers with restated theorems are
+   deleted; a public operation calls the layout operation. Each theorem exists once per format, not once per tier.
+2. **Tier 1 holds the definition a reader checks.** A tier-1 operation is not `:= Internal.op …`: its body is the
+   logical definition (the formula), and the kernel is attached under `Internal/` the way the rest of NumLean does
+   it without `implemented_by` (decision 4): the dispatch of Phase 5 is the run-time body, proved equal. If that
+   costs the kernel its code generation, tier 1 keeps the dispatch call and the *statement* right below it gives the
+   formula; either way no tier-1 statement mentions an `Internal.` name (`keptPositions`, `keptIndices`,
+   `mergeValues`, `transposeCoo` get public names or the statements are restated without them).
+3. **Textbook statements first.** The headline law of a product is the sum: `(A.matVecMul x)[i] = ∑ j, A[i, j] * x[j]`
+   over real-like scalars, in the operation's own file, and the `foldSegment` form that fixes the evaluation is the
+   lemma for floats, stated second and said to be that. The same for `matMul`, `vecMatMul`, `diagonal`,
+   `isSymmetric`, `symmetryDefect` (a `let`-named constant and a norm, not a fold of `ROps.max`). Write `A[i, j]`,
+   not `A[(i, j)]`; keep `toFin`/`fromFin` out of statements where an index-typed form exists.
+4. **Public API out of tier 3.** `CompressedLayout.compressByInner`, `.segment`, `.ofLinear`,
+   `CompressedPattern.toLinear`, the `Zero`/`SMul`/`Neg` instances and `addSamePattern`, and the raw-buffer
+   accessors of `CsrMatrix`/`CscMatrix` (the foreign-code interface) are declared in tier-1 files, their proofs
+   stay internal. `Compressed` lives in one topic: what only sparse code uses moves under `Sparse/`, what is
+   generic stays in `Tensor/` and does not depend on `SparseVector.Pattern`.
+5. **Loop bodies out of tier 1.** `Interface/ArrayTypeScatter.lean` keeps `scatterBlocks`/`scatterAddBlocks` with
+   their statements; `writeBlockLoop`, `addBlockLoop`, `blocksLoop` go to `Internal/`. Is `Interface/` the right
+   topic for plain definitions over `ArrayType.uset` that no class provides? If not, move them (record the choice).
+   `Tensor/RadixSort.lean`: no `USize` hypothesis and no `IndexInteger.Store` in the tier-1 statement.
+6. **Proof arguments.** `IndexArray.ofFn bound f h`, `map bound f x h`, `gatherAt idx h`, `submatrix` over
+   `SparseVector.Pattern`: where the argument is a decidable bound, offer the checked form (`?`-suffixed or with
+   `by` auto-param, as the neighbouring NumLean API does) and keep the proof-taking form as the primitive.
+7. **Size and prose.** `IndexInteger.lean`, `SparseVector.lean`, `CsrMatrix.lean` under the lint's size limit
+   (instances with proofs go to tier 2). Module docstrings say what the file offers in a screen at most; the
+   paragraphs narrating the implementation ("one comparison of `n` with `USize.size`, one match on the storage, …")
+   are written once, internally.
+8. The Mathlib bridge (`SparseMatrixMathlib*.lean`) moves to `Sparse/Bridge/` like `Algebra/Bridge/`.
+
+**Exit criterion:** build, `lake test`, IR tests, lint; `grep -n "Internal\." NumLean/Sparse/*.lean` finds no
+definition body that is a bare `Internal` call and no statement naming an `Internal` declaration (exceptions
+listed with the IR evidence of item 2); every product has its sum statement in tier 1; benchmarks rerun if a
+kernel's call path changed.
+
+## Phase 7: Names, layout, records
+
+Workflow-step-build: changed
+
+1. **File names.** There is no type `SparseMatrix`: `SparseMatrix{Product,Diagonal,Submatrix,Symmetry}.lean` and
+   their `Internal/` folders become `Sparse/{Product,Diagonal,Submatrix,Symmetry}.lean` (`BlockMatrixProduct` →
+   `BlockProduct`); `CsrCscConversion.lean` is named for what it holds (`transpose` and the conversions). Use
+   `scripts/mv`.
+2. **Internal families.** One vocabulary for the files of an internal folder, used everywhere in `Sparse/Internal/`,
+   `Storage/Internal/IndexArray/` and `Tensor/Internal/Compressed/`: `Kernels.lean` (loops), `KernelsSpec.lean`
+   (what the loops compute), `Dispatch.lean` (storage dispatch and the public equation), `Formula.lean` (the logical
+   definition, if not in tier 1). No `Kernel` next to `Kernels`, no bare `Spec.lean` with a meaning that differs by
+   folder, no `StepSpec`. The README's kernel rule describes the family in a few lines.
+3. **Names of declarations** against the naming rules of `NumLean/README.md` (dot notation, no history words,
+   conventional terms); the record lists every rename.
+4. `AGENTS.md` regenerated; `NumLean/README.md` sparse section matches (short); `scripts/lint-layout.sh` knows the
+   topic as it is now.
+5. **Downstream record.** The Phase 3 record's module mapping and list of renamed or deleted declarations are
+   rewritten from the records of Phases 4 to 7, as one flat table from NumLeanSparse `64d8dbb` names to final
+   names, and the SciLeanFEM section is checked against it.
+6. **Count.** The record ends with the lines of `NumLean/Sparse/`, of what the plan added elsewhere, and of
+   `Tests/`, before Phase 4 and now.
+
+**Exit criterion:** build, `lake test`, IR tests, `scripts/lint-layout.sh` (no size or tier finding in the files
+this plan added), benchmarks within Rule 6 on a final gated run; the downstream table is complete.
