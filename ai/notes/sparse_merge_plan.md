@@ -592,6 +592,38 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `NumLean/Mathlib/Data/UInt.lean`). New test `Tests/Storage/BufferUSize.lean` (values, trailing bytes, a 3-byte element, and the IR check of a copy loop
   into a `Buffer UInt64` with `usize` and `pushAt`: `assertHotPath` with no exemption, and no `usizeCold` in the IR), imported by `Tests.lean`.
 - Not added: `Buffer.size_lt_usize_size` (decision 8(2)); `withStorage` keeps its size test.
+- s14 (`pushAt` in `IndexInteger`): new class fields `IndexInteger.pushAt (s : Store) (k : USize) (hk : k.toNat = size s) (x : ι) : Store` and
+  `IndexInteger.pushAt_eq : pushAt s k hk x = push s x` (`NumLean/Storage/IndexInteger.lean`), instances `Buffer.pushAt`/`Buffer.pushAt_eq` at `UInt32`
+  and `UInt64`, `Array.push`/`rfl` at `Nat`; new lemma `IndexInteger.size_pushAt` (`IndexIntegerLemmas.lean`). **Loops that use `pushAt`:**
+  `Tensor.Internal.prefixLoop` (count `s + 1`; new argument `hout : size out = s.toNat + 1`), `IndexArray.Internal.gatherLoop` (count `p`;
+  `hout : size out = p.toNat`), `CooTensor.Internal.runLoop` (count `runs`; `hidx : size idx = runs.toNat`, `hrp : runs.toNat ≤ p.toNat`, so
+  `runs + 1` does not wrap), `CompressedPattern.Internal.positionsSegment` (count `k`; `hout : size out = k.toNat`) with `positionsLoop`
+  (`hout : size out = cur.toNat`). **Keep `push`:** `submatrixSegmentFill` (its count, the kept positions so far, is not at hand: the segment
+  loop returns only the store, and the outer loop would need the count back, a pair per segment, which the IR check forbids, or the counts of the
+  count pass with a proof that the two passes agree; not local), `SparseVector.Internal.mergeLoop` and `compactLoop` (as the step says), and the
+  single pushes into an empty store before the loops (`countOffsetsKernel`, `rankTable`, `submatrixPointers`, `runNumbers`; once per call).
+  **`positionsLoop` changed shape:** the start of a segment is its count only if every segment starts where the previous one ended, so instead of
+  clamping the end of a segment to `nnz` it tests `cur ≤ next ∧ next ≤ nx` and stops where the test fails (pointers of a pattern never fail it), and
+  `positionsRun` starts at `0` (the first pointer of a pattern) instead of reading `pointers[0]`; the results on the stores of a pattern are
+  unchanged (`positionsRun_get`, `positionsKernel_eq`), and on other pointers no theorem says anything. It is no longer one of the segment loops
+  of `SegmentLoop.lean` (docstring updated), and its example is removed from `Tests/Sparse/SegmentLoop.lean`. `size_positionsSegment` moved from
+  `PositionsSpec.lean` to `Kernels.lean` (the loop over the segments needs it), statement as before. **Statements:** the loop lemmas whose
+  statement applies a changed loop take its new argument (`size_prefixLoop`, `uget_prefixLoop_of_lt`, `toNat_uget_prefixLoop_of_le`,
+  `runLoop_inv`, `gatherLoop_inv`, `size_positionsSegment`, `uget_positionsSegment_of_lt`, `uget_positionsSegment_of_le`, `size_positionsLoop`,
+  `uget_positionsLoop_of_lt`, `uget_positionsLoop_of_le`), with the same conclusion and otherwise the same hypotheses; no other statement changed.
+  **`Buffer.pushCold` (s13) deleted**, replaced by the instance-free `Buffer.growCold (n : Nat) (bs : ByteArray)` and
+  `Buffer.endCold (n : Nat) (bs : @& ByteArray) : Nat` (`@[noinline]`, `NumLean/Storage/Internal/BufferOps.lean`) with the write of the element
+  through the instance in the caller: as a `nospecialize` call taking the `ByteRepr` instance, `pushCold` made every specialised loop build the
+  instance as closed constants (`pap NumLean.Bytes.readUInt32._boxed`, …) and box the element, which the IR checks of `CompressedIR`,
+  `CooTensorIR` and `SparseMatrixSubmatrixIR` reject. **IR:** no IR test file changed, all assertions pass. Inspected with a temporary
+  probe walking the IR of the kernels (the probes of the IR tests, at `UInt32` output): `positionsSegment`, `positionsLoop`, `prefixLoop` (all
+  three output widths), `gatherLoop` and `runLoop` have no `Nat.shiftRight` and no `Nat.mul` any more (`runLoop` at the `Nat` input storage keeps
+  its `Nat.beq` key comparison); `submatrixSegmentFill` keeps both (it keeps `push`). The `allow`s of `Nat.shiftRight`/`Nat.mul` in
+  `CompressedIR.lean` and `SparseMatrixSubmatrixIR.lean` now match nothing in those loops. **`usize`: not done**, the step's part (a) is
+  blocked: `IndexInteger.usize` stays the definition `(size s).toUSize`, so the full-range size reads keep their one `Nat.shiftRight`, once per
+  call before the loops. With `usize := Buffer.usize` at `UInt64`, `toNat_usize (h : size s < USize.size)` would be false (a store of `2 ^ 61`
+  words on a 64-bit platform has `2 ^ 64` bytes, `ByteArray.usize` wraps to `0`, so `Buffer.usize = 0 ≠ 2 ^ 61`), and the step asks to keep that
+  statement, which `Tests/Sparse/IndexArrayIR.lean` (`increasingKernel_eq`) uses with the `hn : n < USize.size` of `withStorage`.
 
 ## Phase 3: Documentation and close
 

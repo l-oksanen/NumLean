@@ -197,30 +197,32 @@ section Prefix
 variable {μ : Type} [IndexInteger μ] (counts : Buffer UInt64) (m : USize) (hm : m.toNat ≤ counts.size)
 
 /-- At `m`, `prefixLoop` returns `out`. -/
-private theorem prefixLoop_of_not_lt (total s : USize) (out : Store μ) (hs : ¬ s < m) :
-    prefixLoop counts m hm total s out = out := by
+private theorem prefixLoop_of_not_lt (total s : USize) (out : Store μ) (hout : size out = s.toNat + 1)
+    (hs : ¬ s < m) : prefixLoop counts m hm total s out hout = out := by
   rw [prefixLoop]; simp only [hs, ↓reduceDIte]
 
 /-- One step of `prefixLoop` below `m`: add the counter `s` to the total and push it. -/
-private theorem prefixLoop_of_lt (total s : USize) (out : Store μ) (hs : s < m) :
-    prefixLoop counts m hm total s out =
+private theorem prefixLoop_of_lt (total s : USize) (out : Store μ) (hout : size out = s.toNat + 1)
+    (hs : s < m) :
+    prefixLoop counts m hm total s out hout =
       prefixLoop counts m hm
         (total + (counts.uget s (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hs) hm)).toUSize) (s + 1)
         (push out (ofNatUSize
           (total + (counts.uget s (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hs) hm)).toUSize).toNat
-          (total + (counts.uget s (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hs) hm)).toUSize))) := by
-  rw [prefixLoop]; simp only [hs, ↓reduceDIte]
+          (total + (counts.uget s (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hs) hm)).toUSize)))
+        (by rw [size_push, hout, USize.toNat_add_one_of_lt hs]) := by
+  rw [prefixLoop]; simp only [hs, ↓reduceDIte, pushAt_eq]
 
 /-- The prefix loop from `s` appends one entry per counter `s ≤ s' < m`. -/
-theorem size_prefixLoop (total s : USize) (out : Store μ) :
-    size (prefixLoop counts m hm total s out) = size out + (m.toNat - s.toNat) := by
+theorem size_prefixLoop (total s : USize) (out : Store μ) (hout : size out = s.toNat + 1) :
+    size (prefixLoop counts m hm total s out hout) = size out + (m.toNat - s.toNat) := by
   by_cases hs : s < m
   · have h1 := USize.toNat_add_one_of_lt hs
     have h2 := USize.lt_iff_toNat_lt.mp hs
-    rw [prefixLoop_of_lt counts m hm total s out hs, size_prefixLoop, size_push, h1]
+    rw [prefixLoop_of_lt counts m hm total s out hout hs, size_prefixLoop, size_push, h1]
     omega
   · have : ¬ s.toNat < m.toNat := fun h => hs (USize.lt_iff_toNat_lt.mpr h)
-    rw [prefixLoop_of_not_lt counts m hm total s out hs]
+    rw [prefixLoop_of_not_lt counts m hm total s out hout hs]
     omega
 termination_by m.toNat - s.toNat
 decreasing_by
@@ -229,14 +231,14 @@ decreasing_by
   omega
 
 /-- The prefix loop keeps the entries of `out`. -/
-theorem uget_prefixLoop_of_lt (total s : USize) (out : Store μ) (r : Store μ)
-    (hr : prefixLoop counts m hm total s out = r) (j : USize) (hj : j.toNat < size r)
+theorem uget_prefixLoop_of_lt (total s : USize) (out : Store μ) (hout : size out = s.toNat + 1)
+    (r : Store μ) (hr : prefixLoop counts m hm total s out hout = r) (j : USize) (hj : j.toNat < size r)
     (h : j.toNat < size out) : uget r j hj = uget out j h := by
   by_cases hs : s < m
-  · rw [prefixLoop_of_lt counts m hm total s out hs] at hr
-    rw [uget_prefixLoop_of_lt _ _ _ r hr j hj (by rw [size_push]; omega), uget_push]
+  · rw [prefixLoop_of_lt counts m hm total s out hout hs] at hr
+    rw [uget_prefixLoop_of_lt _ _ _ _ r hr j hj (by rw [size_push]; omega), uget_push]
     simp only [h, ↓reduceDIte]
-  · rw [prefixLoop_of_not_lt counts m hm total s out hs] at hr
+  · rw [prefixLoop_of_not_lt counts m hm total s out hout hs] at hr
     subst hr
     rfl
 termination_by m.toNat - s.toNat
@@ -255,12 +257,12 @@ counters `s ≤ s' ≤ s + t`: `C s'` is the value of the counter `s'` (`hC`), a
 theorem toNat_uget_prefixLoop_of_le (C : Nat → Nat)
     (hC : ∀ (i : Nat) (hi : i < m.toNat), (counts.get i (by omega)).toNat = C i) (B : Nat)
     (hB : B < USize.size) (hμ : ∀ v, v < B + 1 → toNat (ofNatUSize v v.toUSize : μ) = v)
-    (total s : USize) (out : Store μ) (hs : s.toNat ≤ m.toNat)
+    (total s : USize) (out : Store μ) (hout : size out = s.toNat + 1) (hs : s.toNat ≤ m.toNat)
     (htot : total.toNat + ∑ i ∈ Finset.Ico s.toNat m.toNat, C i ≤ B) (r : Store μ)
-    (hr : prefixLoop counts m hm total s out = r) (j : USize) (hj : j.toNat < size r)
+    (hr : prefixLoop counts m hm total s out hout = r) (j : USize) (hj : j.toNat < size r)
     (h : size out ≤ j.toNat) :
     toNat (uget r j hj) = total.toNat + ∑ i ∈ Finset.Ico s.toNat (s.toNat + (j.toNat - size out) + 1), C i := by
-  have hsize := size_prefixLoop counts m hm total s out
+  have hsize := size_prefixLoop counts m hm total s out hout
   rw [hr] at hsize
   by_cases hsm : s < m
   · have hs1 := USize.lt_iff_toNat_lt.mp hsm
@@ -275,15 +277,15 @@ theorem toNat_uget_prefixLoop_of_le (C : Nat → Nat)
       exact Nat.mod_eq_of_lt this
     have htotal : (total + (counts.uget s hsc).toUSize).toNat = total.toNat + C s.toNat := by
       rw [USize.toNat_add_of_lt_size (by rw [hc]; omega), hc]
-    rw [prefixLoop_of_lt counts m hm total s out hsm] at hr
+    rw [prefixLoop_of_lt counts m hm total s out hout hsm] at hr
     by_cases hjo : j.toNat = size out
-    · rw [uget_prefixLoop_of_lt _ _ _ _ _ _ r hr j hj (by rw [size_push]; omega), uget_push]
+    · rw [uget_prefixLoop_of_lt _ _ _ _ _ _ _ r hr j hj (by rw [size_push]; omega), uget_push]
       simp only [show ¬ j.toNat < size out by omega, ↓reduceDIte]
       have hv := hμ (total + (counts.uget s hsc).toUSize).toNat (by rw [htotal]; omega)
       rw [toUSize_toNat] at hv
       rw [hv, htotal, hjo, Nat.sub_self, Nat.add_zero, Finset.sum_Ico_succ_top (Nat.le_refl _), Finset.Ico_self,
         Finset.sum_empty, Nat.zero_add]
-    · have := toNat_uget_prefixLoop_of_le C hC B hB hμ _ (s + 1) _ (by omega)
+    · have := toNat_uget_prefixLoop_of_le C hC B hB hμ _ (s + 1) _ _ (by omega)
         (by rw [htotal, hadd]; omega) r hr j hj (by rw [size_push]; omega)
       rw [this, htotal, hadd, size_push, Finset.sum_eq_sum_Ico_succ_bot (show s.toNat < s.toNat +
         (j.toNat - size out) + 1 by omega) C]
@@ -389,7 +391,7 @@ theorem countOffsetsKernel_eq (μ : Type) [IndexInteger μ] {n : Nat} (keys : In
       have hsize0 : size (push (emptyWithCapacity (ι := μ) (nBuckets + 1)) (ofNatUSize 0 0)) = 1 := by
         rw [size_push, size_emptyWithCapacity]
       rcases Nat.eq_zero_or_pos i.1 with hi0 | hi0
-      · rw [uget_prefixLoop_of_lt cl.1 nBuckets.toUSize hm' 0 0 _ _ rfl _ _ (by rw [hsize0, hiu]; omega),
+      · rw [uget_prefixLoop_of_lt cl.1 nBuckets.toUSize hm' 0 0 _ _ _ rfl _ _ (by rw [hsize0, hiu]; omega),
           uget_push]
         simp only [size_emptyWithCapacity, Nat.not_lt_zero, ↓reduceDIte]
         rw [hi0]
@@ -398,7 +400,7 @@ theorem countOffsetsKernel_eq (μ : Type) [IndexInteger μ] {n : Nat} (keys : In
         rw [e0] at h0
         rw [h0]
         simp
-      · rw [toNat_uget_prefixLoop_of_le cl.1 nBuckets.toUSize hm' C hC n hn hμ 0 0 _ (Nat.zero_le _) htot _ rfl
+      · rw [toNat_uget_prefixLoop_of_le cl.1 nBuckets.toUSize hm' C hC n hn hμ 0 0 _ _ (Nat.zero_le _) htot _ rfl
           _ _ (by rw [hsize0, hiu]; omega), hsize0, hiu, USize.toNat_zero, Nat.zero_add,
           show 0 + (i.1 - 1) + 1 = i.1 by omega, hsum]
     · exact absurd hr (by simp)
