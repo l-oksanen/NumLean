@@ -107,7 +107,7 @@ With this, the specialiser compiles a copy of the kernel and of its loops for ea
 64-bit branches loop on unboxed integers, and on the unbounded storage the kernel runs at `Nat`, where its
 arithmetic is exact. No branch panics.
 
-**What the IR checks assert** (`Tests/Sparse/IndexArrayIR.lean`). The loops of `IndexInteger` at
+**What the IR checks assert** (`Tests/IR/IndexArrayIR.lean`). The loops of `IndexInteger` at
 `UInt32` and `UInt64` have no boxing, closure, allocation or `Nat` arithmetic. `checkDispatch` is applied to a
 test-local template operation and to a `@[noinline]` caller of each of the six operations (`foldl` and `map`
 with a function passed in, `map` with a literal bound; the four others through their `Internal` operation,
@@ -117,8 +117,8 @@ a kernel specialised to its width (no closure, no instance object); the only oth
 in the branch where the test fails; and the loops of the 32-bit and 64-bit kernels read the packed words, with
 no `box` and only the `Nat` operations of the function that the caller passes. A dispatch whose function is
 more than one call, so that the three branches share one kernel, is rejected (the same file checks that it is).
-`Tests/Sparse/DispatchCheck.lean` has `checkNestedDispatch` for the two-input form, applied to a
-`@[noinline]` caller of `positions` in `Tests/Sparse/CompressedIR.lean`, which also rejects two nested
+`Tests/IR/DispatchCheck.lean` has `checkNestedDispatch` for the two-input form, applied to a
+`@[noinline]` caller of `positions` in `Tests/IR/CompressedIR.lean`, which also rejects two nested
 dispatches whose function is two instructions.
 -/
 

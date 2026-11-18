@@ -32,9 +32,9 @@ A loop that builds a store by pushing and counts the entries it has written as a
 `push` divides the byte size and multiplies back on `Nat`s.
 
 Instantiated at `UInt32` and `UInt64` they compile to loops on unboxed integers
-(`Tests/Sparse/IndexArrayIR.lean` checks it); at `Nat` they are the exact `Nat` arithmetic.
+(`Tests/IR/IndexArrayIR.lean` checks it); at `Nat` they are the exact `Nat` arithmetic.
 `IndexArray.Internal.withStorage` (`Storage/Internal/IndexArray/Dispatch.lean`) picks the instance of an array.
-The unchecked dispatch of `Tests/Sparse/UnsafeStorage.lean` serves
+The unchecked dispatch of `Tests/Storage/UnsafeStorage.lean` serves
 the tests that call a kernel on a store directly.
 
 The class states the laws that the proofs about the kernels need, once, as `Prop` fields (they are erased at

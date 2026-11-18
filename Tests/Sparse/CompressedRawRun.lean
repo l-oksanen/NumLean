@@ -2,8 +2,8 @@ module
 
 public import NumLean.Sparse
 public import NumLean
-public import Tests.Sparse.IndexArrayRun
-public import Tests.Sparse.CompressedPatternRun
+public import Tests.Storage.IndexArrayRun
+public import Tests.Tensor.CompressedPatternRun
 public import Tests.Sparse.SparseVectorRun
 
 public section

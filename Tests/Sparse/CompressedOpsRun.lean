@@ -2,8 +2,8 @@ module
 
 public import NumLean.Sparse
 public import NumLean
-public import Tests.Sparse.IndexArrayRun
-public import Tests.Sparse.CompressedPatternRun
+public import Tests.Storage.IndexArrayRun
+public import Tests.Tensor.CompressedPatternRun
 public import Tests.Sparse.SparseVectorRun
 public import Tests.Sparse.CsrMatrixRun
 
@@ -11,7 +11,7 @@ public import Tests.Sparse.CsrMatrixRun
 
 /-! Run-time tests of the operations on the values of a fixed pattern: `0`, `c • A`, `-A` and
 `addSamePattern A B h` of `CsrMatrix` and `CscMatrix`, at `Float64`, on the valid cases of
-`CompressedPatternRun` (empty segments, `nnz = 0`, no segment) and its random patterns, with the pointers and
+`Tests/Tensor/CompressedPatternRun.lean` (empty segments, `nnz = 0`, no segment) and its random patterns, with the pointers and
 the indices in the 9 pairs of storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`), with 8 inner indices (where the
 dense matrix is compared) and with `ib - 1`. The values of the result are compared bit for bit with the
 tensor operations on the values (`c • A.values`, `-A.values`, `A.values + B.values`) and with the model

@@ -4,7 +4,7 @@ public import NumLean.Sparse
 public import NumLean.Meta.CodegenCheck
 public import NumLean
 public meta import NumLean.Meta.CodegenCheck
-public meta import Tests.Sparse.DispatchCheck
+public meta import Tests.IR.DispatchCheck
 
 /-!
 # IR checks of the kernels of the compressed layout
@@ -24,7 +24,7 @@ folds to the 32-bit output and one nested dispatch is left, with the sizes `nOut
 that its two size tests run. Its cold calls are the formula `positionsFormula` (`@[noinline]`, whose
 segment search `Fin.find` takes its predicate as a closure), which is not part of the family.
 
-`checkNestedDispatch` (`Tests/Sparse/DispatchCheck.lean`) asserts the shape: one size test of the
+`checkNestedDispatch` (`Tests/IR/DispatchCheck.lean`) asserts the shape: one size test of the
 pointers (`Nat.add` for their size `nOuter + 1`, then `Nat.decLt` against the closed constant `USize.size`),
 the formula once in the cold branch, three branches each one call of a specialised inner dispatch; each of
 those has its own size test (of the indices), the formula once in its cold branch, and three branches each

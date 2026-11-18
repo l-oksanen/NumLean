@@ -2,8 +2,8 @@ module
 
 public import NumLean.Sparse
 public import NumLean
-public import Tests.Sparse.IndexArrayRun
-public import Tests.Sparse.CompressedPatternRun
+public import Tests.Storage.IndexArrayRun
+public import Tests.Tensor.CompressedPatternRun
 public import Tests.Sparse.SparseVectorRun
 
 @[expose] public section
@@ -11,7 +11,7 @@ public import Tests.Sparse.SparseVectorRun
 /-! Run-time tests of `CsrMatrix`: `mk?` against the invariant, `A[i, j]` against a model, and `toDense`
 (compiled: the scatter of the linear sparse vector) against its definition spelled out with `Tensor.ofFn` and
 against a dense model, bit for bit (`Float.toBits`, so `-0.0` and NaN are distinguished). The matrices are
-the valid cases of `CompressedPatternRun` (empty rows, full rows, `nnz = 0`, `nOuter = 0`) and its random
+the valid cases of `Tests/Tensor/CompressedPatternRun.lean` (empty rows, full rows, `nnz = 0`, `nOuter = 0`) and its random
 patterns, with `Float64` values that include `-0.0`, `0.0`, NaN and huge numbers, with the pointers and the
 indices in the 9 pairs of storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`): with 8 columns, where the dense
 matrix is compared, and with `ib - 1` columns, where `A[i, j]` is compared at the stored columns and

@@ -2,8 +2,8 @@ module
 
 public import NumLean.Sparse
 public import NumLean
-public import Tests.Sparse.IndexArrayRun
-public import Tests.Sparse.CompressedPatternRun
+public import Tests.Storage.IndexArrayRun
+public import Tests.Tensor.CompressedPatternRun
 public import Tests.Sparse.SparseVectorRun
 public import Tests.Sparse.CsrMatrixRun
 
@@ -15,7 +15,7 @@ for the bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`, against a column-major model that s
 (compiled: a scatter through the positions `positions 1 nJ`) against its definition spelled out with
 `Tensor.ofFn` and against a dense model, bit for bit (`Float.toBits`, so `-0.0` and NaN are
 distinguished), and `transpose` (a CSR matrix read as CSC, and a CSC matrix read as CSR) against the
-transposed dense model. The matrices are the valid cases of `CompressedPatternRun` (empty columns,
+transposed dense model. The matrices are the valid cases of `Tests/Tensor/CompressedPatternRun.lean` (empty columns,
 full columns, `nnz = 0`, no column) and its random patterns, read with the segments as columns, with
 `Float64` values that include `-0.0`, `0.0`, NaN and huge numbers, with the pointers and the row
 indices in the 9 pairs of storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`): with 8 rows, where the dense

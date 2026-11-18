@@ -4,7 +4,7 @@ public import NumLean.Sparse
 public import NumLean.Meta.CodegenCheck
 public import NumLean
 public meta import NumLean.Meta.CodegenCheck
-public meta import Tests.Sparse.DispatchCheck
+public meta import Tests.IR.DispatchCheck
 
 /-!
 # IR checks of the diagonal

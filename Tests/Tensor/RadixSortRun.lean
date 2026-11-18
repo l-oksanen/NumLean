@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse
-public import Tests.Sparse.IndexArrayRun
+public import Tests.Storage.IndexArrayRun
 
 @[expose] public section
 

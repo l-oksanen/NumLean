@@ -1,10 +1,10 @@
 module
 
 public import NumLean.Sparse
-public import Tests.Sparse.UnsafeStorage
+public import Tests.Storage.UnsafeStorage
 public import NumLean
-public import Tests.Sparse.IndexArrayRun
-public import Tests.Sparse.CompressedPatternRun
+public import Tests.Storage.IndexArrayRun
+public import Tests.Tensor.CompressedPatternRun
 public import Tests.Sparse.SparseVectorRun
 public import Tests.Sparse.CsrMatrixRun
 
@@ -12,7 +12,7 @@ public import Tests.Sparse.CsrMatrixRun
 
 /-! Run-time tests of the CSR ↔ CSC conversion (`CsrMatrix.toCsc`, `CscMatrix.toCsr`, both the kernel and the formula
 of `CompressedLayout.compressByInner`) and of `CscMatrix.ofDense`, bit for bit (`Float.toBits`, so `-0.0`
-and NaN are distinguished). The matrices are the valid cases of `CompressedPatternRun` (empty segments,
+and NaN are distinguished). The matrices are the valid cases of `Tests/Tensor/CompressedPatternRun.lean` (empty segments,
 full segments, `nnz = 0`, no segment) and its random patterns, with 8 inner indices (the formula
 searches every position of the matrix), with the pointers and the indices in the 9 pairs of storages
 (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`) and `Float64` values that include `-0.0`, `0.0` and NaN; empty rows

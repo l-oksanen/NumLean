@@ -1,15 +1,15 @@
 module
 
 public import NumLean.Sparse
-public import Tests.Sparse.UnsafeStorage
-public import Tests.Sparse.IndexArrayRun
-public import Tests.Sparse.CompressedPatternRun
+public import Tests.Storage.UnsafeStorage
+public import Tests.Storage.IndexArrayRun
+public import Tests.Tensor.CompressedPatternRun
 
 @[expose] public section
 
 /-! Run-time tests of the counting kernel of `Tensor.countOffsets` (see the end of the file)
 and of `CompressedPattern.positions` against its formula `CompressedPattern.Internal.positionsFormula`
-(compiled as written, the cold branch of the dispatch): the valid cases of `CompressedPatternRun` (empty and full segments,
+(compiled as written, the cold branch of the dispatch): the valid cases of `Tests/Tensor/CompressedPatternRun.lean` (empty and full segments,
 `nnz = 0`, `nOuter = 0`) and its random patterns, with the pointers and the indices in the 9 pairs of
 storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`), the indices small (`nInner = 8`) or close to the
 storage bound, at `(so, si) = (nInner, 1)`, `(1, nOuter)` and `(1, 0)`, and at bounds that choose each
@@ -166,7 +166,7 @@ unsafe def searchSegmentAt {nOuter nInner : Nat} (p : CompressedPattern nOuter n
         else none
       else none
 
-/-- The search in every segment of `p` for the probes of `CompressedPatternRun` (the stored indices,
+/-- The search in every segment of `p` for the probes of `Tests/Tensor/CompressedPatternRun.lean` (the stored indices,
 their neighbours, `0`, the last indices and the values around the storage thresholds below `USize.size`)
 against `p.find`, with `p.nnz` for a value that the segment does not store. -/
 unsafe def checkSearchSegment {nOuter nInner : Nat} (tag : String) (p : CompressedPattern nOuter nInner) :
