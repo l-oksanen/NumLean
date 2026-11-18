@@ -16,8 +16,7 @@ The kernel proofs of `Storage/Internal/IndexArray/` use only these statements.
 * `toNat_usize`: the size of a store as a `USize`;
 * `toNat_toUSize_lt_size`, `toNat_toUSize_lt_size_of_lt`: the position `k.toUSize` of a position below a
   range of the store is a position of the store;
-* `toNat_uget_push_lt`, `toNat_uget_push_size`: reading a pushed store, in values;
-* `size_pushAt`: the size after `pushAt` (which is `push`, `pushAt_eq`).
+* `toNat_uget_push_lt`, `toNat_uget_push_size`: reading a pushed store, in values.
 -/
 
 @[expose] public section
@@ -239,11 +238,6 @@ theorem uget_map {κ : Type} [IndexInteger κ] (s : Store ι) (f : ι → κ) (k
     (hk : k.toNat < size s) :
     uget (map s f) k (by rw [size_map]; exact hk) = f (uget s k hk) :=
   uget_ofUFn (size s) (fun k hk => f (uget s k hk)) k hk
-
-/-- `pushAt` appends one entry. -/
-@[simp] theorem size_pushAt (s : Store ι) (k : USize) (hk : k.toNat = size s) (x : ι) :
-    size (pushAt s k hk x) = size s + 1 := by
-  rw [pushAt_eq, size_push]
 
 /-- An old position of `push s x` reads the old entry. -/
 theorem toNat_uget_push_lt (s : Store ι) (x : ι) (k : USize) (hk : k.toNat < size (push s x))

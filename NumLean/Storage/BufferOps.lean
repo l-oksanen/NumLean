@@ -92,9 +92,8 @@ the new element formed as the `USize` product `k * n`, so the call has no `Nat` 
 multiplication (a loop that pushes knows how many elements it has written). Equal to `push`
 (`pushAt_eq`); amortised `O(1)`, in place when the buffer is exclusive. Trailing bytes of the
 representing byte array are not cut: the new element is written over them. Safe: the branch for a
-product that wraps in `USize` (no buffer at run time has that many bytes) is `push`, through the
-out-of-line byte helpers `growCold` and `endCold`, which take the element size and not the instance, so that
-the branch adds no `Nat` operation, instance object or boxed element to the caller. -/
+product that wraps in `USize` (no buffer at run time has that many bytes) is the out-of-line
+`pushCold`. -/
 @[inline] def pushAt (xs : Buffer K) (k : USize) (hk : k.toNat = xs.size) (x : K) : Buffer K :=
   liftSize (fun s => k.toNat = s) (fun bs h => pushAtBody bs k x h)
     (fun a b hab ha hb => by

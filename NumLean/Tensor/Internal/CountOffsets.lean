@@ -19,9 +19,8 @@ One pass over the keys adds one to the counter of each key (`countLoop`), then o
 counters pushes the running total (`prefixLoop`), the exclusive prefix sum: entry `s` of the output is
 the number of keys below `s`. The keys are in a store of entry type `ι`, the output is a store of entry
 type `μ`, chosen from `n + 1` outside the loops. The counters are a `Buffer UInt64` (written in place,
-one read and one write per key), and the running total is a `USize`; the prefix loop knows the number of
-entries it has written (`s + 1`) and appends with `pushAt`, so the output is built with no `Nat`.
-NumLean's `Tensor.bucketCounts` and `Tensor.bucketOffsets` count the same, but only the keys of a
+one read and one write per key), and the running total is a `USize`, so the output is built with no
+`Nat`. NumLean's `Tensor.bucketCounts` and `Tensor.bucketOffsets` count the same, but only the keys of a
 `Buffer UInt64`, with `Nat` arithmetic, and they stay as they are (decision 8(2) of
 `ai/notes/sparse_merge_plan.md`).
 
@@ -74,16 +73,13 @@ decreasing_by
     omega
 
 /-- The exclusive prefix sum of the counters `s ≤ s' < m`: push the running total `total` plus the
-counter, `total` being the sum of the counters before `s`. `out` holds the entries before `s` and the first
-one (`hout`), so `s + 1` is its number of entries and the push is `pushAt` at `s + 1`. -/
+counter, `total` being the sum of the counters before `s`. -/
 @[specialize] def prefixLoop (counts : Buffer UInt64) (m : USize) (hm : m.toNat ≤ counts.size)
-    (total s : USize) (out : Store μ) (hout : size out = s.toNat + 1) : Store μ :=
+    (total s : USize) (out : Store μ) : Store μ :=
   if hs : s < m then
     have hs' : s.toNat < counts.size := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hs) hm
-    have hs1 : (s + 1).toNat = size out := by rw [USize.toNat_add_one_of_lt hs, hout]
     let total := total + (counts.uget s hs').toUSize
-    prefixLoop counts m hm total (s + 1) (pushAt out (s + 1) hs1 (ofNatUSize total.toNat total))
-      (by rw [size_pushAt, hs1])
+    prefixLoop counts m hm total (s + 1) (push out (ofNatUSize total.toNat total))
   else
     out
 termination_by m.toNat - s.toNat
@@ -112,7 +108,6 @@ pass into an empty store of capacity `nBuckets + 1`, starting with `0`; `none` w
       rw [USize.toNat_toUSize_of_lt _ hfit.1, counts.2]
     let out := prefixLoop counts.1 nBuckets.toUSize hm 0 0
       (push (emptyWithCapacity (ι := μ) (nBuckets + 1)) (ofNatUSize 0 0))
-      (by rw [size_push, size_emptyWithCapacity]; rfl)
     if h : size out = nBuckets + 1 then some (wrap out h) else none
   else
     none

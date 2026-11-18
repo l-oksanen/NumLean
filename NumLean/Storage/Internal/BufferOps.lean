@@ -11,8 +11,7 @@ the representing bytes, and each is lifted over the quotient `Buffer.Rel`. This 
 they use, with their laws: `Buffer.rel_write` (writing the same element at the same index respects
 `Rel`), the run-time body `Buffer.setBangImpl` of `Buffer.set!`, and the byte operations
 `Buffer.trimBytes`, `Buffer.pushBytes`, `Buffer.pushAtBytes` (with the body `Buffer.pushAtBody` of
-`Buffer.pushAt` and the helpers `Buffer.growCold`, `Buffer.endCold` of its cold branch), `Buffer.popBytes`,
-`Buffer.appendBytes`,
+`Buffer.pushAt` and its cold branch `Buffer.pushCold`), `Buffer.popBytes`, `Buffer.appendBytes`,
 `Buffer.extractBytes` and `Buffer.copyRangeBytes` with their `size_*` and `read_*` lemmas and the
 facts that they respect `Rel` (`Buffer.rel_copyRangeBytes_src`, `Buffer.rel_copyRangeBytes_dst`).
 -/
@@ -139,28 +138,14 @@ theorem rel_pushAtBytes (bs : ByteArray) (o : USize) (x : K) (ho : o.toNat = bs.
       (by simp; omega)).trans ?_
     exact read_write
 
-omit [ByteRepr K n] [NeZero n] in
-/-- The bytes of the whole elements of `bs` followed by `n` zero bytes, the room of a pushed element:
-`pushBytes` without the write of the element. The cold branch of `Buffer.pushAt` (a product `k * n` that wraps
-in `USize`, which no buffer reaches at run time). It takes the element size `n`, not an instance, and is not
-inlined, so that this dead branch adds no `Nat` operation, no instance object and no boxed element to the code
-of the caller: the element is written there, through the instance (`write`), at the offset `endCold n bs`. -/
-@[noinline] def growCold (n : Nat) (bs : ByteArray) : ByteArray :=
-  Bytes.pushZeros (trimBytes n bs) n
-
-omit [ByteRepr K n] [NeZero n] in
-/-- `bs.size / n * n`, the offset of the first byte after the last whole element of `bs`: the offset of the
-write in the cold branch of `Buffer.pushAt`. Not inlined, as `growCold`. -/
-@[noinline] def endCold (n : Nat) (bs : @& ByteArray) : Nat := bs.size / n * n
-
-omit [ByteRepr K n] [NeZero n] in
-theorem endCold_add_le_size_growCold (n : Nat) (bs : ByteArray) :
-    endCold n bs + n ≤ (growCold n bs).size := by
-  simp [endCold, growCold]
+/-- `bs` with `x` appended through `pushBytes`: the branch of `Buffer.pushAt` for a product `k * n` that
+wraps in `USize`, which no buffer reaches at run time. Not inlined and not specialised, so that this dead
+branch adds no `Nat` operation to the code of the caller. -/
+@[noinline, nospecialize] def pushCold (bs : ByteArray) (x : K) : Buffer K :=
+  ofByteArray (pushBytes bs x)
 
 /-- The body of `Buffer.pushAt` on the bytes `bs` of a buffer of `k` elements: `pushAtBytes` at the
-`USize` offset `k * n`, when `n` fits a `USize` and the product does not wrap, and otherwise `pushBytes`,
-written as the out-of-line `growCold` and `endCold` and the write of `x` at the `Nat` offset.
+`USize` offset `k * n`, when `n` fits a `USize` and the product does not wrap, and `pushCold` otherwise.
 At a literal `n` the test of `n` folds away and the overflow test is a shift and a comparison; in code
 specialised over a `ByteRepr` instance, where `n` is a run-time argument, the test of `n` is computed
 (`USize.ofNat`, `USize.toNat` and a `Nat` comparison, no `Nat` product or quotient). -/
@@ -172,9 +157,7 @@ specialised over a `ByteRepr` instance, where `n` is a run-time argument, the te
       have h2 := Nat.div_mul_le_self bs.size n
       rw [← h] at h2
       omega))
-  else
-    let o := endCold n bs
-    ofByteArray (write (growCold n bs) o x (endCold_add_le_size_growCold n bs))
+  else pushCold bs x
 
 /-- `pushAtBody` is `push` on the bytes. -/
 theorem pushAtBody_eq (bs : ByteArray) (k : USize) (x : K) (h : k.toNat = bs.size / n) :

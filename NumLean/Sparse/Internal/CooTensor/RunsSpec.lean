@@ -53,30 +53,28 @@ theorem runLoop_inv (Inv : Nat → ι → USize → Store κ → Buffer UInt64 �
         (push idx (cast (uget s (sourceAt perm hn p hp).1 hsrc)))
         (slot.uset (sourceAt perm hn p hp).1 runs.toUInt64 hss))
     (d : Nat) :
-    ∀ (p : USize) (prev : ι) (runs : USize) (idx : Store κ) (hidx : size idx = runs.toNat)
-      (hrp : runs.toNat ≤ p.toNat) (slot : Buffer UInt64)
+    ∀ (p : USize) (prev : ι) (runs : USize) (idx : Store κ) (slot : Buffer UInt64)
       (hslot : slot.size = n), n - p.toNat = d → p.toNat ≤ n → Inv p.toNat prev runs idx slot →
       ∃ (prev' : ι) (runs' : USize), Inv n prev' runs'
-        (runLoop s hs perm hn nu hnu p prev runs idx hidx hrp slot hslot).1
-        (runLoop s hs perm hn nu hnu p prev runs idx hidx hrp slot hslot).2.1 := by
+        (runLoop s hs perm hn nu hnu p prev runs idx slot hslot).1
+        (runLoop s hs perm hn nu hnu p prev runs idx slot hslot).2.1 := by
   induction d with
   | zero =>
-    intro p prev runs idx hidx hrp slot hslot hd hpn hinv
+    intro p prev runs idx slot hslot hd hpn hinv
     have hpu : ¬ p < nu := fun h => by have := USize.lt_iff_toNat_lt.mp h; omega
     rw [runLoop]; simp only [hpu, ↓reduceDIte]
     exact ⟨prev, runs, (show p.toNat = n by omega) ▸ hinv⟩
   | succ d ih =>
-    intro p prev runs idx hidx hrp slot hslot hd hpn hinv
+    intro p prev runs idx slot hslot hd hpn hinv
     have hp : p.toNat < n := by omega
     have hpu : p < nu := USize.lt_iff_toNat_lt.mpr (by omega)
     have hp1 : (p + 1).toNat = p.toNat + 1 := USize.toNat_succ_of_lt p (by omega)
     rw [runLoop]; simp only [hpu, ↓reduceDIte]
     split
     · next he =>
-      exact ih _ _ _ _ _ _ _ _ (by omega) (by omega) (hp1 ▸ heq p hp prev runs idx slot _ _ hinv he)
+      exact ih _ _ _ _ _ _ (by omega) (by omega) (hp1 ▸ heq p hp prev runs idx slot _ _ hinv he)
     · next he =>
-      simp only [pushAt_eq]
-      exact ih _ _ _ _ _ _ _ _ (by omega) (by omega) (hp1 ▸ hne p hp prev runs idx slot _ _ hinv he)
+      exact ih _ _ _ _ _ _ (by omega) (by omega) (hp1 ▸ hne p hp prev runs idx slot _ _ hinv he)
 
 end Loop
 
@@ -136,7 +134,7 @@ theorem runNumbers_inv {κ : Type} [IndexInteger κ] (s : Store ι) (hs : size s
   have h0 : (0 : USize).toNat < n := by simpa using hpos
   unfold runNumbers
   simp only [h0, ↓reduceDIte]
-  exact runLoop_inv s hs perm hn _ _ Inv heq hne (n - 1) _ _ _ _ _ _ _ _ (by simp) (by simp; omega)
+  exact runLoop_inv s hs perm hn _ _ Inv heq hne (n - 1) _ _ _ _ _ _ (by simp) (by simp; omega)
     ((show (1 : USize).toNat = 1 by simp) ▸ hinit h0 _ _)
 
 /-! ### The bound of the run numbers -/

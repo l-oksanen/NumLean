@@ -22,7 +22,7 @@ As the row kernel (`Kernels.lean`):
 * `scatterSegmentLoop`: the inner loop over `k < stop`, on `USize`, the output threaded through it
   (written in place when it is exclusive, which it is: it is fresh);
 * `scatterProductLoop`: the loop over the segments, the pointers in an `[IndexInteger ι]` store, the end
-  of each segment clamped to `nnz` (as `segmentProductLoop`), `x[o]` read once per segment;
+  of each segment clamped to `nnz` (as `positionsLoop`), `x[o]` read once per segment;
 * `scatterProductKernel`: over `[IndexInteger ι] [IndexInteger κ]`, `none` where a size does not fit a
   `USize` (`SegmentProductFit`).
 

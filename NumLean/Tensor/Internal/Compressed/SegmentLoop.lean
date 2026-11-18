@@ -7,10 +7,9 @@ public import NumLean.Storage.IndexIntegerLemmas
 /-!
 # The segment loops of the compressed kernels
 
-The kernels over a compressed pattern (the product kernels `segmentProductLoop`,
+The kernels over a compressed pattern (`positionsLoop`, the product kernels `segmentProductLoop`,
 `scatterProductLoop`, `rowMatrixLoop`, `scatterMatrixLoop`, `blockProductLoop`, `blockScatterLoop`) share
-one shape. (`positionsLoop`, `Kernels.lean`, does not: it tests the end of a segment instead of clamping it, so
-that the start of every segment is the number of entries it has pushed, the count of `pushAt`.) An outer `USize` loop runs over the segments `o < no`; `cur` is the start of the segment `o`,
+one shape. An outer `USize` loop runs over the segments `o < no`; `cur` is the start of the segment `o`,
 `next := toUSize sp[o + 1]` and `stop := min next nx` (the kernels write `if next ≤ nx then next else nx`,
 which is `min` at `USize`); the body of the segment runs an inner `USize` loop over `cur ≤ k < stop`, and
 the outer loop goes on at `o + 1` from `next`. The facts that the specifications of these loops need are

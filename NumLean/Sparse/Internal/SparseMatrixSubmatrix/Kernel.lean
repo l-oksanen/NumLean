@@ -77,11 +77,9 @@ output entry type `UInt64`: `countLoop`, then `prefixLoop` from `0`. Its size te
   let counts := countLoop (ι := UInt64) words p.nnz.toUSize hn n n.toUSize
     (USize.toNat_toUSize_of_lt _ hfit.1) (Buffer.replicate n (0 : UInt64)) (Buffer.size_replicate _ _) 0
   have hm : (n.toUSize).toNat ≤ counts.1.size := by rw [USize.toNat_toUSize_of_lt _ hfit.1, counts.2]
-  have h1 : size (push (emptyWithCapacity (ι := UInt64) (n + 1)) (ofNatUSize 0 0)) = (0 : USize).toNat + 1 := by
-    rw [size_push, size_emptyWithCapacity]; rfl
-  ⟨prefixLoop counts.1 n.toUSize hm 0 0 (push (emptyWithCapacity (ι := UInt64) (n + 1)) (ofNatUSize 0 0)) h1, by
+  ⟨prefixLoop counts.1 n.toUSize hm 0 0 (push (emptyWithCapacity (ι := UInt64) (n + 1)) (ofNatUSize 0 0)), by
     have := size_prefixLoop (μ := UInt64) counts.1 n.toUSize hm 0 0
-      (push (emptyWithCapacity (ι := UInt64) (n + 1)) (ofNatUSize 0 0)) h1
+      (push (emptyWithCapacity (ι := UInt64) (n + 1)) (ofNatUSize 0 0))
     rw [size_push, size_emptyWithCapacity, USize.toNat_toUSize_of_lt _ hfit.1, USize.toNat_zero] at this
     change size (ι := UInt64) _ = n + 1
     omega⟩
@@ -170,7 +168,6 @@ totals (`prefixLoop`), into a store of the entry type `μ` with room for `cap` e
 @[inline] def submatrixPointers (μ : Type) [IndexInteger μ] (counts : Buffer UInt64) (m : USize)
     (hm : m.toNat ≤ counts.size) (cap : Nat) : Store μ :=
   prefixLoop counts m hm 0 0 (push (emptyWithCapacity (ι := μ) cap) (ofNatUSize 0 0))
-    (by rw [size_push, size_emptyWithCapacity]; rfl)
 
 /-! ### The source positions and the new inner indices -/
 

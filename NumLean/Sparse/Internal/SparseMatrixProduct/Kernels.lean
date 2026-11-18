@@ -24,9 +24,8 @@ stored value on the left. At `Float64` the kernel gives the bits of the fold.
 * `segmentDotLoop`: the inner loop over `k < stop`, a loop of its own on `USize` (no `Std.Rco` object per
   segment, as `CompressedPattern.Internal.positionsSegment`);
 * `segmentProductLoop`: the loop over the segments, the pointers in an `[IndexInteger ι]` store; the end
-  of each segment is clamped to `nnz` (the segment loops of `Tensor/Internal/Compressed/SegmentLoop.lean`), so
-  the reads of the values and of the indices are in range whatever the pointers, and `out[o]` is written in
-  place into a fresh output;
+  of each segment is clamped to `nnz` (as `positionsLoop`), so the reads of the values and of the indices
+  are in range whatever the pointers, and `out[o]` is written in place into a fresh output;
 * `segmentProductKernel`: the kernel over `[IndexInteger ι] [IndexInteger κ]`, `none` where a size does
   not fit a `USize`.
 

@@ -15,16 +15,12 @@ The kernel of `CompressedPattern.positions`. (The counting kernel of the pointer
 `positions so si bound` of a compressed pattern is `outer k * so + indices[k] * si` at every stored
 position `k`, where `outer k` is the segment of `k`. At run time the segment of `k` is not searched:
 one loop over the segments `o` and, inside it, over the positions `pointers[o] ≤ k < pointers[o + 1]`
-pushes `o * so + indices[k] * si` in the order of `k`. The output then has `k` entries before the push of
-position `k`, so `k` is the count that `pushAt` takes, and a push has no `Nat` arithmetic.
+pushes `o * so + indices[k] * si` in the order of `k`.
 
 The kernel is written over the entry types `ι` of the pointers, `κ` of the indices and `μ` of the
-output, on the stores. It is safe code: the loops start at `0` (the first pointer of a pattern), the end
-`next` of every segment is tested, `cur ≤ next ≤ nnz`, before the inner loop, which stops the loop where it
-fails (never on the pointers of a pattern), and the size of the output is compared with `nnz` once at the end
-(`none` otherwise), so every read is in range whatever the pointers and no `lcProof` is used. Unlike the
-other segment loops (`SegmentLoop.lean`), which clamp the end of a segment to `nnz`, this test keeps the start
-of every segment equal to the number of entries pushed. The dispatch (the choice of `μ` from `bound`
+output, on the stores. It is safe code: the end of every segment is clamped to `nnz` before the inner
+loop, and the size of the output is compared with `nnz` once at the end (`none` otherwise), so every read
+is in range whatever the pointers and no `lcProof` is used. The dispatch (the choice of `μ` from `bound`
 and the two nested `withStorage` on the pointers and the indices) is `Tensor/Internal/Compressed/Positions.lean`,
 and that the result is the formula on the stores of a pattern is `Tensor/Internal/Compressed/PositionsSpec.lean`
 (`positionsRun_get`, `positionsKernel_eq`, `positionsKernelNat_eq`).
@@ -50,17 +46,15 @@ open IndexInteger IndexArray.Internal
 
 variable {ι κ μ : Type} [IndexInteger ι] [IndexInteger κ] [IndexInteger μ]
 
-/-- The positions `k ≤ k' < stop` of one segment: push `entry b indices[k']`. `out` has one entry per
-position before `k` (`hout`), so `k` is its number of entries and the push is `pushAt` at `k`, with no `Nat`
-arithmetic. A loop of its own and not `IndexInteger.foldRange`, whose range `start...stop` is an object
-allocated at every call, here once per segment. -/
+/-- The positions `k ≤ k' < stop` of one segment: push `entry b indices[k']`. A loop of its own and
+not `IndexInteger.foldRange`, whose range `start...stop` is an object allocated at every call, here once
+per segment. -/
 @[specialize] def positionsSegment {β : Type} (sx : Store κ) (stop : USize)
-    (hstop : stop.toNat ≤ size sx) (entry : β → κ → μ) (b : β) (k : USize) (out : Store μ)
-    (hout : size out = k.toNat) : Store μ :=
+    (hstop : stop.toNat ≤ size sx) (entry : β → κ → μ) (b : β) (k : USize) (out : Store μ) :
+    Store μ :=
   if hk : k < stop then
     have hk' : k.toNat < size sx := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hstop
-    positionsSegment sx stop hstop entry b (k + 1) (pushAt out k hout.symm (entry b (uget sx k hk')))
-      (by rw [size_pushAt, hout, USize.toNat_add_one_of_lt hk])
+    positionsSegment sx stop hstop entry b (k + 1) (push out (entry b (uget sx k hk')))
   else
     out
 termination_by stop.toNat - k.toNat
@@ -69,50 +63,25 @@ decreasing_by
   have := USize.lt_iff_toNat_lt.mp hk
   omega
 
-/-- The segment from `k` to `stop` appends `stop - k` entries. -/
-theorem size_positionsSegment {β : Type} (sx : Store κ) (stop : USize) (hstop : stop.toNat ≤ size sx)
-    (entry : β → κ → μ) (b : β) (k : USize) (out : Store μ) (hout : size out = k.toNat) :
-    size (positionsSegment sx stop hstop entry b k out hout) = size out + (stop.toNat - k.toNat) := by
-  by_cases hk : k < stop
-  · have h1 := USize.toNat_add_one_of_lt hk
-    have h2 := USize.lt_iff_toNat_lt.mp hk
-    rw [positionsSegment]
-    simp only [hk, ↓reduceDIte]
-    rw [size_positionsSegment, size_pushAt, h1]
-    omega
-  · have : ¬ k.toNat < stop.toNat := fun h => hk (USize.lt_iff_toNat_lt.mpr h)
-    rw [positionsSegment]
-    simp only [hk, ↓reduceDIte]
-    omega
-termination_by stop.toNat - k.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt hk
-  have := USize.lt_iff_toNat_lt.mp hk
-  omega
-
-/-- The expansion from the segment `o` on, `cur` being the start of the segment `o` and the number of
-entries of `out` (`hout`): push `entry (base o) indices[k]` for the positions `cur ≤ k < pointers[o + 1]` of
-every segment `o < no`. `sp` holds the pointers and `sx` the `nx` indices. The end `next` of a segment is
-tested, `cur ≤ next ≤ nx`, and the loop stops where the test fails, which pointers of a pattern never do:
-then every read is in range, and the end of a segment is the number of entries pushed so far, the start
-and the count of the next segment. -/
+/-- The expansion from the segment `o` on, `cur` being the start of the segment `o`: push
+`entry (base o) indices[k]` for the positions `cur ≤ k < min pointers[o + 1] nx` of every segment
+`o < no`. `sp` holds the pointers and `sx` the `nx` indices. -/
 @[specialize] def positionsLoop {β : Type} (sp : Store ι) (sx : Store κ) (no nx : USize)
     (hno : no.toNat < size sp) (hnx : nx.toNat ≤ size sx) (base : USize → β) (entry : β → κ → μ)
-    (o cur : USize) (out : Store μ) (hout : size out = cur.toNat) : Store μ :=
+    (o cur : USize) (out : Store μ) : Store μ :=
   if ho : o < no then
     have ho' := USize.lt_iff_toNat_lt.mp ho
     have h1 : (o + 1).toNat < size sp := by rw [USize.toNat_add_one_of_lt ho]; omega
     let next := toUSize (uget sp (o + 1) h1)
-    if hseg : cur ≤ next ∧ next ≤ nx then
-      have hstop : next.toNat ≤ size sx := Nat.le_trans (USize.le_iff_toNat_le.mp hseg.2) hnx
-      positionsLoop sp sx no nx hno hnx base entry (o + 1) next
-        (positionsSegment sx next hstop entry (base o) cur out hout)
-        (by
-          have := USize.le_iff_toNat_le.mp hseg.1
-          rw [size_positionsSegment, hout]
-          omega)
-    else
-      out
+    let stop := if next ≤ nx then next else nx
+    have hstop : stop.toNat ≤ size sx := by
+      dsimp only [stop]
+      split
+      · rename_i h
+        exact Nat.le_trans (USize.le_iff_toNat_le.mp h) hnx
+      · exact hnx
+    positionsLoop sp sx no nx hno hnx base entry (o + 1) next
+      (positionsSegment sx stop hstop entry (base o) cur out)
   else
     out
 termination_by no.toNat - o.toNat
@@ -127,9 +96,8 @@ def PositionsFit (nOuter nnz : Nat) : Prop := nOuter + 1 < USize.size ∧ nnz < 
 instance (nOuter nnz : Nat) : Decidable (PositionsFit nOuter nnz) := by
   unfold PositionsFit; infer_instance
 
-/-- `positionsLoop` over all segments, from the start `0` (the first pointer of a pattern), into an empty
-store of capacity `nnz`; `none` when a size does not fit a `USize` or the output does not have `nnz`
-entries. -/
+/-- `positionsLoop` over all segments, from the start `pointers[0]`, into an empty store of capacity
+`nnz`; `none` when a size does not fit a `USize` or the output does not have `nnz` entries. -/
 @[inline] def positionsRun {β : Type} {nOuter nnz : Nat} (sp : Store ι)
     (hp : size sp = nOuter + 1) (sx : Store κ) (hx : size sx = nnz) (base : USize → β)
     (entry : β → κ → μ) : Option (IndexArray.Storage nnz) :=
@@ -139,8 +107,9 @@ entries. -/
       exact Nat.lt_succ_self _
     have hnx : (nnz.toUSize).toNat ≤ size sx := by
       rw [USize.toNat_toUSize_of_lt _ hfit.2, hx]
-    let out := positionsLoop sp sx nOuter.toUSize nnz.toUSize hno hnx base entry 0 0
-      (emptyWithCapacity nnz) (by rw [size_emptyWithCapacity, USize.toNat_zero])
+    have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _
+    let out := positionsLoop sp sx nOuter.toUSize nnz.toUSize hno hnx base entry 0
+      (toUSize (uget sp 0 h0)) (emptyWithCapacity nnz)
     if h : size out = nnz then some (wrap out h) else none
   else
     none
