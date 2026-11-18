@@ -1601,10 +1601,18 @@ every deletion with the declaration that replaces it.
 - `Buffer.usize`, `Buffer.usizeCold`, `Buffer.usize_ofByteArray`, `Buffer.toNat_usize_le`, `Buffer.toNat_usize`, `Buffer.usize_eq`: none (no use). `IndexInteger.usize` and `ByteArray.usize` stay.
 - `USize.dvd_size_of_div_mul_eq`, `USize.toNat_toUSize_div_toUSize`: none (no use after `Buffer.usize`).
 - `Tensor.LookupMap.toTensor`: none (no use). `Tensor.getNat!_data_eq` stays: `Tensor/Internal/RadixSortSpec.lean` uses it.
+- `USize.toNat_succ_of_lt`: `USize.toNat_add_one_of_lt` where the loop test `k < upper` (`hk'`, `hpu`) is at hand (`Interface/ArrayTypeScatter.lean`, `CooTensor/Kernels.lean`, `RunsSpec.lean`); where only `runs.toNat + 1 < USize.size` is known (`runs + 1` in `RunsSpec.lean`) `USize.toNat_add_of_lt_size` with `USize.toNat_one`. `Kernels.lean`'s `runs + 1` uses `USize.toNat_add_one_of_lt (upper := nu)`.
+- `USize.pow31_le_size`: core `USize.le_size : 2 ^ 32 ≤ USize.size` with `omega` (`Storage/IndexInteger.lean`, `Tensor/Internal/Compressed/Positions.lean`).
+- `SparseVector.Internal.off_le` (`SparseVector/Merge.lean`): `USize.toNat_mul_toUSize_block`; its uses restate the second conjunct in terms of `i.toNat * nX` with `omega`.
+- `SparseMatrixDiagonal.Internal.toNat_mul_toUSize_add_le`: inlined into its one use in `diagonalKernel`. `toNat_mul_toUSize_of_le` (a bound `r ≤ m`, not `r < m`) is moved to `UInt.lean` as `USize.toNat_mul_toUSize_of_le`, because the diagonal kernel and its spec both need it (two uses; the step asked for more than two, kept anyway to avoid two copies).
+- `toUSize_toNat` (private, `Tensor/Internal/CountOffsetsSpec.lean`): `Nat.toUSize_eq` and core `USize.ofNat_toNat`.
+- `USize.toNat_toUSize_of_lt` is kept in its `toUSize` form (209 uses read `n.toUSize.toNat`; none switched); its proof is core's `USize.toNat_ofNat_of_lt'` and its docstring says so.
 - `IndexArray.decideBounded`, `IndexArray.decideSorted`, `IndexArray.decideOffsetsValid`: inlined, replaced by the `Decidable` instances (`IndexArray.instDecidableBounded`, `instDecidableSorted`, `instDecidableOffsetsValid`), whose bodies are now the `decidable_of_iff _ (isX_eq_true_iff …)`. The IR of the probes `decide (x.Bounded m)`, `decide (x.Sorted a b)` and `decide (x.OffsetsValid m)` is identical to before.
 - `IndexArray.decideEq`: inlined, replaced by `IndexArray.instDecidableEq` (body `decidable_of_iff` over `Nat.decideForallFin`). A `@[noinline]` probe `decide (x = y)` still compiles to the loop specialised to the packed reads (`Nat.allTR.loop._at_.pEq.spec_0`, no closure); the specialised copy is now in each caller instead of one shared copy in `decideEq`.
 
 #### 2. Moved and renamed declarations
+
+- `CompressedPattern.Internal.toNat_add_one_le` (`Tensor/Internal/Compressed/SearchSegment.lean`): moved to `USize.toNat_add_one_le` in `NumLean/Mathlib/Data/UInt.lean`, same statement; core, Batteries and Mathlib have no such lemma (searched `USize.toNat_add_one`, `toNat_add_le`, grep of `.lake/packages`). Uses renamed.
 
 #### 3. Moved, renamed and deleted files
 

@@ -45,24 +45,6 @@ def DiagonalFit (n nnz nX : Nat) : Prop :=
 instance (n nnz nX : Nat) : Decidable (DiagonalFit n nnz nX) := by
   unfold DiagonalFit; infer_instance
 
-/-- The block base `r * w` of a position `r ≤ m` is exact when `m * w` fits a `USize`. -/
-theorem toNat_mul_toUSize_of_le {m w : Nat} (hw : w < USize.size) (hm : m * w < USize.size)
-    (r : USize) (hr : r.toNat ≤ m) : (r * w.toUSize).toNat = r.toNat * w := by
-  have hww : w.toUSize.toNat = w := USize.toNat_toUSize_of_lt _ hw
-  have : r.toNat * w ≤ m * w := Nat.mul_le_mul_right w hr
-  rw [USize.toNat_mul_of_lt _ _ (by rw [hww]; omega), hww]
-
-/-- A block base `r * w` of a position `r ≤ m` that is below `m * w` starts a whole block of `m` blocks
-of width `w`. -/
-theorem toNat_mul_toUSize_add_le {m w : Nat} (hw : w < USize.size) (hm : m * w < USize.size)
-    (r : USize) (hr : r.toNat ≤ m) (h : r * w.toUSize < (m * w).toUSize) :
-    (r * w.toUSize).toNat + w ≤ m * w := by
-  have e := toNat_mul_toUSize_of_le hw hm r hr
-  have h' := USize.lt_iff_toNat_lt.mp h
-  rw [e, USize.toNat_toUSize_of_lt _ hm] at h'
-  rw [e]
-  exact Nat.mul_add_le_mul_of_lt w (Nat.lt_of_mul_lt_mul_right h')
-
 /-- The diagonal of the square compressed layout with the pointers in the store `sp`, the indices in
 the store `sx` and the stored values `vals`: entry `o` is the value stored at the inner index `o` of the
 segment `o`, or `0`. One search per segment (`searchSegment`), then the components of the value moved
@@ -88,7 +70,11 @@ block by block (`ArrayType.ofFnBlocks`). `none` if a size does not fit a `USize`
                 (toNat_toUSize_add_one_lt_size hp hfit.1 o) o.1.toUSize
               rwa [USize.toNat_toUSize_of_lt _ hfit.2.1] at this
             ⟨r * wU, fun h => by
-              rw [hsz]; exact toNat_mul_toUSize_add_le hfit.2.2.1 hfit.2.2.2.2 r hr h⟩)
+              have e := USize.toNat_mul_toUSize_of_le hfit.2.2.1 hfit.2.2.2.2 r hr
+              have h' := USize.lt_iff_toNat_lt.mp h
+              rw [e, USize.toNat_toUSize_of_lt _ hfit.2.2.2.2] at h'
+              rw [hsz, e]
+              exact Nat.mul_add_le_mul_of_lt nX (Nat.lt_of_mul_lt_mul_right h')⟩)
           (fun b j =>
             if hb : b.1 < endU then
               have hj : j.1.toUSize.toNat = j.1 := USize.toNat_toUSize_of_lt _ (Nat.lt_trans j.2 hfit.2.2.1)

@@ -144,7 +144,7 @@ variable {ι : Type} [IndexInteger ι]
   else ⟨out, hout⟩
 termination_by m - k.toNat
 decreasing_by
-  have := USize.toNat_succ_of_lt k (by omega)
+  have := USize.toNat_add_one_of_lt hk'
   omega
 
 end Internal

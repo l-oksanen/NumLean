@@ -247,10 +247,6 @@ decreasing_by
   have := USize.lt_iff_toNat_lt.mp hs
   omega
 
-/-- A `USize` is the `USize` of its value. -/
-private theorem toUSize_toNat (u : USize) : u.toNat.toUSize = u :=
-  USize.toNat_inj.mp (USize.toNat_toUSize_of_lt _ u.toNat_lt_size)
-
 /-- The new position `size out + t` of the prefix loop from `s` holds the running total plus the
 counters `s ≤ s' ≤ s + t`: `C s'` is the value of the counter `s'` (`hC`), and the totals stay at most
 `B < USize.size` (`hB`, `htot`), where `μ` holds the values (`hμ`). -/
@@ -282,7 +278,7 @@ theorem toNat_uget_prefixLoop_of_le (C : Nat → Nat)
     · rw [uget_prefixLoop_of_lt _ _ _ _ _ _ _ r hr j hj (by rw [size_push]; omega), uget_push]
       simp only [show ¬ j.toNat < size out by omega, ↓reduceDIte]
       have hv := hμ (total + (counts.uget s hsc).toUSize).toNat (by rw [htotal]; omega)
-      rw [toUSize_toNat] at hv
+      rw [Nat.toUSize_eq, USize.ofNat_toNat] at hv
       rw [hv, htotal, hjo, Nat.sub_self, Nat.add_zero, Finset.sum_Ico_succ_top (Nat.le_refl _), Finset.Ico_self,
         Finset.sum_empty, Nat.zero_add]
     · have := toNat_uget_prefixLoop_of_le C hC B hB hμ _ (s + 1) _ _ (by omega)

@@ -30,11 +30,6 @@ namespace CompressedPattern.Internal
 
 open IndexInteger IndexArray.Internal
 
-/-- The position `o + 1` of `USize`s is at most `o.toNat + 1`: it is that, or `0` if it wraps around. -/
-theorem toNat_add_one_le (o : USize) : (o + 1).toNat ≤ o.toNat + 1 := by
-  rw [USize.toNat_add, USize.toNat_one]
-  exact Nat.mod_le _ _
-
 /-- The stored position of the inner index `v` in the segment `o`, read from the stores of the pointers
 `sp` and of the indices `sx` with `nx` stored entries: the bisection on `lo := sp[o] ≤ k < hi`, with
 `hi := min sp[o + 1] nx`, for the first entry not below `v`, then `r` if `r < hi` and `sx[r] = v`, and the
@@ -43,7 +38,7 @@ sentinel `nx` otherwise. Neither dispatch nor allocation; `ho` asks that `sp[o +
     (sx : Store κ) (nx : USize) (hnx : nx.toNat ≤ size sx) (o : USize) (ho : o.toNat + 1 < size sp)
     (v : USize) : USize :=
   let lo := toUSize (uget sp o (by omega))
-  let hi := min (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (toNat_add_one_le o) ho))) nx
+  let hi := min (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (USize.toNat_add_one_le o) ho))) nx
   have hhi : hi.toNat ≤ size sx := Nat.le_trans (toNat_min_le _ _) hnx
   let r := lowerBoundLoop sx (fun e => decide (toUSize e < v)) lo hi hhi
   if hr : r < hi then
@@ -60,7 +55,7 @@ theorem toNat_searchSegment_le {ι κ : Type} [IndexInteger ι] [IndexInteger κ
   split
   · rename_i hr
     have := USize.lt_iff_toNat_lt.mp hr
-    have := toNat_min_le (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (toNat_add_one_le o) ho))) nx
+    have := toNat_min_le (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (USize.toNat_add_one_le o) ho))) nx
     split <;> omega
   · exact Nat.le_refl _
 
@@ -124,7 +119,7 @@ theorem toNat_searchSegment_of_lt (hlp : Quot.mk _ (wrap sp hp) = p.pointers)
   have hoo : o < nOuter.toUSize := USize.lt_iff_toNat_lt.mpr (by rw [hno]; exact ho)
   have hlo : (toUSize (uget sp o (by omega))).toNat = p.start ⟨o.toNat, ho⟩ :=
     toNat_toUSize_uget_pointers p hlp hnnz o _
-  have hhi : (min (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (toNat_add_one_le o) hos))) nx).toNat =
+  have hhi : (min (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (USize.toNat_add_one_le o) hos))) nx).toNat =
       p.stop ⟨o.toNat, ho⟩ :=
     toNat_min_toUSize_uget_pointers p hlp hno hnx hoo _
   -- the bisection is `lowerBound` on the values of the indices
@@ -141,12 +136,12 @@ theorem toNat_searchSegment_of_lt (hlp : Quot.mk _ (wrap sp hp) = p.pointers)
   have hr := toNat_lowerBoundLoop sx (fun e => decide (toUSize e < v)) v.toNat hb
     (fun k => if h : k < p.nnz then entry p.indices ⟨k, h⟩ else 0) hentry
     (toUSize (uget sp o (by omega)))
-    (min (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (toNat_add_one_le o) hos))) nx)
+    (min (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (USize.toNat_add_one_le o) hos))) nx)
     (Nat.le_trans (toNat_min_le _ _) hnxs)
   have hr' : lowerBound (fun k => if h : k < p.nnz then entry p.indices ⟨k, h⟩ else 0) v.toNat
       (p.start ⟨o.toNat, ho⟩) (p.stop ⟨o.toNat, ho⟩) =
       (lowerBoundLoop sx (fun e => decide (toUSize e < v)) (toUSize (uget sp o (by omega)))
-        (min (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (toNat_add_one_le o) hos))) nx)
+        (min (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (USize.toNat_add_one_le o) hos))) nx)
         (Nat.le_trans (toNat_min_le _ _) hnxs)).toNat := by
     rw [← hlo, ← hhi]; exact hr.symm
   -- `find` is the same bisection, followed by the same last step

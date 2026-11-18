@@ -59,7 +59,7 @@ theorem getElem_diagonalKernel {n : Nat} (L : CompressedLayout X n n) {sp : Stor
   have hs := toNat_searchSegment L.pattern hlp hlx h1 (by omega) hnx o o
   have hle := Nat.le_trans (toNat_searchSegment_le sp sx L.pattern.nnz.toUSize (hnx.trans hx.symm).le
     o.1.toUSize (toNat_toUSize_add_one_lt_size hp h1 o) o.1.toUSize) (Nat.le_of_eq hnx)
-  have hmul := toNat_mul_toUSize_of_le hw hm _ hle
+  have hmul := USize.toNat_mul_toUSize_of_le hw hm _ hle
   have hend : (L.pattern.nnz * nX).toUSize.toNat = L.pattern.nnz * nX := USize.toNat_toUSize_of_lt _ hm
   have hj' : j.toUSize.toNat = j := USize.toNat_toUSize_of_lt _ (Nat.lt_trans hj hw)
   split

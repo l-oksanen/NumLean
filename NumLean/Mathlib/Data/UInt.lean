@@ -10,9 +10,11 @@ public import Mathlib.Algebra.BigOperators.Fin
 
 * `UInt64.toNat_add_one_of_lt`, `USize.toNat_add_one_of_lt`: `i + 1` does not wrap when `i < upper`.
 * `USize.toNat_add_of_lt_size`: `a + b` does not wrap when `a.toNat + b.toNat < USize.size`.
-* `USize.toNat_add_lt_of_lt`, `toNat_mul_of_lt`, `toNat_succ_of_lt`, `toNat_toUSize_of_lt`, `pow31_le_size`,
+* `USize.toNat_add_one_le`: `(o + 1).toNat ≤ o.toNat + 1`, whether or not it wraps.
+* `USize.toNat_add_lt_of_lt`, `toNat_mul_of_lt`, `toNat_toUSize_of_lt`,
   `toNat_toUSize_mul_toUSize`, `toNat_affine_toUSize`, `toNat_mul_block`, `toNat_mul_toUSize_block`,
   `toNat_add_toUSize`: the `USize` sum, product and conversion are the `Nat` ones below `USize.size`.
+* `USize.toNat_mul_toUSize_of_le`: the block base `r * w.toUSize` of `r ≤ m` is exact when `m * w` fits.
 * `USize.toNat_mul_toUSize_le`, `USize.toNat_mul_toUSize_of_div_eq`: the product `k * n.toUSize` is at
   most the `Nat` product, and equals it when dividing it by `n.toUSize` gives `k` back (the overflow test).
 * `UInt64.toNat_foldl_ite_add_one`: a counting loop over `Fin n` adds the number of passing indices.
@@ -110,18 +112,15 @@ theorem toNat_mul_of_lt (a b : USize) (h : a.toNat * b.toNat < USize.size) :
     (a * b).toNat = a.toNat * b.toNat := by
   rw [USize.toNat_mul]; exact Nat.mod_eq_of_lt h
 
-theorem toNat_succ_of_lt (k : USize) (h : k.toNat + 1 < USize.size) :
-    (k + 1).toNat = k.toNat + 1 := by
-  rw [USize.toNat_add]
-  have : (1 : USize).toNat = 1 := by simp
-  rw [this]; exact Nat.mod_eq_of_lt h
+/-- Core's `USize.toNat_ofNat_of_lt'` in the form `n.toUSize`, the one that the code writes (`Nat.toUSize_eq`
+is `rfl`). -/
+theorem toNat_toUSize_of_lt (n : Nat) (h : n < USize.size) : n.toUSize.toNat = n :=
+  USize.toNat_ofNat_of_lt' h
 
-theorem toNat_toUSize_of_lt (n : Nat) (h : n < USize.size) : n.toUSize.toNat = n := by
-  simp only [Nat.toUSize_eq, USize.toNat_ofNat']; exact Nat.mod_eq_of_lt h
-
-/-- `USize.size` is at least `2 ^ 31`: a bound of the 32-bit storage is one of the `USize` arithmetic. -/
-theorem pow31_le_size : 2 ^ 31 ≤ USize.size := by
-  rcases USize.size_eq with e | e <;> omega
+/-- The position `o + 1` of `USize`s is at most `o.toNat + 1`: it is that, or `0` if it wraps around. -/
+theorem toNat_add_one_le (o : USize) : (o + 1).toNat ≤ o.toNat + 1 := by
+  rw [USize.toNat_add, USize.toNat_one]
+  exact Nat.mod_le _ _
 
 /-- The product of two truncated factors is exact when the product of the `Nat`s fits, whatever the
 factors: if one of them is `0` the product is `0` after the truncation too, and otherwise each factor is
@@ -169,6 +168,14 @@ theorem toNat_add_toUSize (base : USize) (a : Nat) (h : base.toNat + a < USize.s
     (base + a.toUSize).toNat = base.toNat + a := by
   rw [toNat_add_of_lt_size (by rw [toNat_toUSize_of_lt a (by omega)]; exact h),
     toNat_toUSize_of_lt a (by omega)]
+
+/-- The block base `r * w` of a position `r ≤ m` is exact when `m * w` fits a `USize`: the block lemma
+`toNat_mul_toUSize_block` for `r = m` too. -/
+theorem toNat_mul_toUSize_of_le {m w : Nat} (hw : w < USize.size) (hm : m * w < USize.size)
+    (r : USize) (hr : r.toNat ≤ m) : (r * w.toUSize).toNat = r.toNat * w := by
+  have hww : w.toUSize.toNat = w := toNat_toUSize_of_lt _ hw
+  have : r.toNat * w ≤ m * w := Nat.mul_le_mul_right w hr
+  rw [toNat_mul_of_lt _ _ (by rw [hww]; omega), hww]
 
 /-- The truncated product `k * n.toUSize` is at most the `Nat` product. -/
 theorem toNat_mul_toUSize_le (k : USize) (n : Nat) : (k * n.toUSize).toNat ≤ k.toNat * n := by

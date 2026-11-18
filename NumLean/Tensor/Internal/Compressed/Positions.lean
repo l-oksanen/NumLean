@@ -135,9 +135,9 @@ dispatch on the indices. `CompressedPattern.positions` is this definition. -/
   if h1 : bound ≤ 2 ^ 31 then
     withStorage p.pointers (fun _ => positionsFormula p so si bound h)
       (fun sp hp _ hlp => positionsInner UInt32 p so si bound h
-        (Nat.le_trans h1 USize.pow31_le_size) (toNat_ofNatUSize_uint32 h1) sp hp hlp)
+        (by have := USize.le_size; omega) (toNat_ofNatUSize_uint32 h1) sp hp hlp)
       (fun sp hp _ hlp => positionsInner_eq UInt32 p so si bound h
-        (Nat.le_trans h1 USize.pow31_le_size) (toNat_ofNatUSize_uint32 h1) sp hp hlp)
+        (by have := USize.le_size; omega) (toNat_ofNatUSize_uint32 h1) sp hp hlp)
   else if bound ≤ 2 ^ 63 then
     if h3 : bound ≤ USize.size then
       withStorage p.pointers (fun _ => positionsFormula p so si bound h)

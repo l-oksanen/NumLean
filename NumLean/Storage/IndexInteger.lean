@@ -311,8 +311,7 @@ theorem toNat_ofNatUSize_nat (v : Nat) (u : USize) : toNat (ofNatUSize v u : Nat
 theorem toNat_ofNatUSize_uint32 {bound : Nat} (hb : bound ≤ 2 ^ 31) (v : Nat) (hv : v < bound) :
     toNat (ofNatUSize v v.toUSize : UInt32) = v :=
   toNat_ofNatUSize v _
-    (USize.toNat_toUSize_of_lt _ (Nat.lt_of_lt_of_le (by omega)
-      USize.pow31_le_size)) (by omega)
+    (USize.toNat_toUSize_of_lt _ (by have := USize.le_size; omega)) (by omega)
 
 /-- `ofNatUSize` at `UInt64` is exact below a bound `bound ≤ USize.size`: the `hμ` of an output kernel into
 the 64-bit storage. The bound `2 ^ 63` of the 64-bit storage is not needed: the value is that of the

@@ -74,14 +74,6 @@ instance (nX p q : Nat) : Decidable (MergeFits nX p q) := by unfold MergeFits; i
 variable {X : Type*} {nX : Nat} [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX] [Add X]
   {ι ι' κ : Type} [IndexInteger ι] [IndexInteger ι'] [IndexInteger κ]
 
-theorem off_le {nX p : Nat} (hX : nX < USize.size) (hp : p * nX < USize.size) (i : USize)
-    (hi : i.toNat < p) :
-    (i * nX.toUSize).toNat = i.toNat * nX ∧ i.toNat * nX + nX ≤ p * nX := by
-  have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hX
-  have hle : i.toNat * nX + nX ≤ p * nX := Nat.mul_add_le_mul_of_lt _ hi
-  refine ⟨?_, hle⟩
-  rw [USize.toNat_mul_of_lt _ _ (by rw [hw]; omega), hw]
-
 /-- The merge from the positions `i` of `sa` and `j` of `sb` on: push the smaller entry (cast to `κ`)
 with its values, or, for equal entries, the entry once with the sum of the two values. `na`, `nb`
 are the store sizes as `USize`s. -/
@@ -95,12 +87,14 @@ are the store sizes as `USize`s. -/
   if hi : i < na then
     have hi' : i.toNat < size sa := hna ▸ USize.lt_iff_toNat_lt.mp hi
     have hi1 := USize.toNat_add_one_of_lt hi
-    have ox := off_le hfit.1 hfit.2.2.2.1 i hi'
+    have ox : (i * nX.toUSize).toNat = i.toNat * nX ∧ i.toNat * nX + nX ≤ size sa * nX := by
+      have h := USize.toNat_mul_toUSize_block i nX (size sa) hi' hfit.2.2.2.1; omega
     let a : κ := cast (uget sa i hi')
     if hj : j < nb then
       have hj' : j.toNat < size sb := hnb ▸ USize.lt_iff_toNat_lt.mp hj
       have hj1 := USize.toNat_add_one_of_lt hj
-      have oy := off_le hfit.1 hfit.2.2.2.2 j hj'
+      have oy : (j * nX.toUSize).toNat = j.toNat * nX ∧ j.toNat * nX + nX ≤ size sb * nX := by
+        have h := USize.toNat_mul_toUSize_block j nX (size sb) hj' hfit.2.2.2.2; omega
       let b : κ := cast (uget sb j hj')
       if a < b then
         let r := pushBlock xv (i * nX.toUSize) nX.toUSize (by rw [ox.1, hw, hxv]; exact ox.2)
@@ -126,7 +120,8 @@ are the store sizes as `USize`s. -/
   else if hj : j < nb then
     have hj' : j.toNat < size sb := hnb ▸ USize.lt_iff_toNat_lt.mp hj
     have hj1 := USize.toNat_add_one_of_lt hj
-    have oy := off_le hfit.1 hfit.2.2.2.2 j hj'
+    have oy : (j * nX.toUSize).toNat = j.toNat * nX ∧ j.toNat * nX + nX ≤ size sb * nX := by
+      have h := USize.toNat_mul_toUSize_block j nX (size sb) hj' hfit.2.2.2.2; omega
     let r := pushBlock yv (j * nX.toUSize) nX.toUSize (by rw [oy.1, hw, hyv]; exact oy.2)
       (by rw [hyv]; exact hfit.2.2.2.2) vals
     mergeLoop sa sb xv yv na nb hna hnb hxv hyv hfit i (j + 1) (push idx (cast (uget sb j hj'))) r.1

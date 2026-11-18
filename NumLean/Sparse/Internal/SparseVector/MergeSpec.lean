@@ -463,7 +463,8 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
     by_cases hi : i < na
     · have hi' : i.toNat < size sa := hna ▸ USize.lt_iff_toNat_lt.mp hi
       have hi1 := USize.toNat_add_one_of_lt hi
-      have ox := off_le hfit.1 hfit.2.2.2.1 i hi'
+      have ox : (i * nX.toUSize).toNat = i.toNat * nX ∧ i.toNat * nX + nX ≤ size sa * nX := by
+        have h := USize.toNat_mul_toUSize_block i nX (size sa) hi' hfit.2.2.2.1; omega
       have ka : toNat (IndexInteger.cast (uget sa i hi') : κ) = (wrap sa rfl).get ⟨i.toNat, hi'⟩ :=
         (hca i hi').trans (toNat_uget sa i hi')
       have hA := drop_entryList (X := X) sa xv hxv i.toNat hi'
@@ -472,7 +473,8 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
       by_cases hj : j < nb
       · have hj' : j.toNat < size sb := hnb ▸ USize.lt_iff_toNat_lt.mp hj
         have hj1 := USize.toNat_add_one_of_lt hj
-        have oy := off_le hfit.1 hfit.2.2.2.2 j hj'
+        have oy : (j * nX.toUSize).toNat = j.toNat * nX ∧ j.toNat * nX + nX ≤ size sb * nX := by
+          have h := USize.toNat_mul_toUSize_block j nX (size sb) hj' hfit.2.2.2.2; omega
         have kb : toNat (IndexInteger.cast (uget sb j hj') : κ) =
             (wrap sb rfl).get ⟨j.toNat, hj'⟩ :=
           (hcb j hj').trans (toNat_uget sb j hj')
@@ -544,7 +546,8 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
       rw [not_not] at hj
       have hj' : j.toNat < size sb := hnb ▸ USize.lt_iff_toNat_lt.mp hj
       have hj1 := USize.toNat_add_one_of_lt hj
-      have oy := off_le hfit.1 hfit.2.2.2.2 j hj'
+      have oy : (j * nX.toUSize).toNat = j.toNat * nX ∧ j.toNat * nX + nX ≤ size sb * nX := by
+        have h := USize.toNat_mul_toUSize_block j nX (size sb) hj' hfit.2.2.2.2; omega
       have kb : toNat (IndexInteger.cast (uget sb j hj') : κ) = (wrap sb rfl).get ⟨j.toNat, hj'⟩ :=
         (hcb j hj').trans (toNat_uget sb j hj')
       have hB := drop_entryList (X := X) sb yv hyv j.toNat hj'

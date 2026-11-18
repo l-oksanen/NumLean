@@ -59,7 +59,7 @@ written as a whole `X`, in place when `out` is exclusive. -/
       rw [hvals]; exact Nat.mul_add_le_mul_of_lt _ hk
     have h2 : toNat (uget s k hks) * nX + nX ≤ ArrayType.size out := by
       rw [hout]; exact Nat.mul_add_le_mul_of_lt _ (hb k hks)
-    have hk1 : (k + 1).toNat = k.toNat + 1 := USize.toNat_succ_of_lt k (by omega)
+    have hk1 : (k + 1).toNat = k.toNat + 1 := USize.toNat_add_one_of_lt hk'
     let e : X := HasFlatRepr.get vals (k.toNat * nX) h1
     let o : X := HasFlatRepr.get out (toNat (uget s k hks) * nX) h2
     scatterAddLoop s vals hs hvals hb hn (k + 1)
@@ -68,7 +68,7 @@ written as a whole `X`, in place when `out` is exclusive. -/
   else ⟨out, hout⟩
 termination_by nnz - k.toNat
 decreasing_by
-  have := USize.toNat_succ_of_lt k (by omega)
+  have := USize.toNat_add_one_of_lt hk'
   omega
 
 variable {I : Type*} [IndexType I nI]
@@ -114,13 +114,13 @@ runs so far, the number of entries of `idx` (`hidx`), so the push is `pushAt` at
     let src := sourceAt perm hn p hp
     have hsrc : src.1.toNat < size s := hs ▸ src.2
     have hss : src.1.toNat < slot.size := hslot ▸ src.2
-    have hp1 : (p + 1).toNat = p.toNat + 1 := USize.toNat_succ_of_lt p (by omega)
+    have hp1 : (p + 1).toNat = p.toNat + 1 := USize.toNat_add_one_of_lt hpu
     let key := uget s src.1 hsrc
     if key = prev then
       runLoop s hs perm hn nu hnu (p + 1) prev runs idx hidx (by omega)
         (slot.uset src.1 (runs - 1).toUInt64 hss) (by rw [Buffer.size_uset, hslot])
     else
-      have hr1 : (runs + 1).toNat = runs.toNat + 1 := USize.toNat_succ_of_lt runs (by omega)
+      have hr1 : (runs + 1).toNat = runs.toNat + 1 := USize.toNat_add_one_of_lt (upper := nu) (USize.lt_iff_toNat_lt.mpr (by omega))
       runLoop s hs perm hn nu hnu (p + 1) key (runs + 1) (pushAt idx runs hidx.symm (cast key))
         (by rw [size_pushAt, hidx, hr1]) (by omega)
         (slot.uset src.1 runs.toUInt64 hss) (by rw [Buffer.size_uset, hslot])
