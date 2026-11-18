@@ -88,6 +88,42 @@ Files to read: `Index/Idx.lean`, `Index/IdxMachine.lean`, `Index/Instances/Idx.l
 `Index/Instances/UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Loop/IdxRange.lean`, and the tests
 `Tests/Index/Idx.lean`, `Tests/Index/RawIndex.lean`, `Tests/Loop/IdxForAll.lean`, `Tests/IR/IdxIR.lean`.
 
+# Sparse formats
+
+`NumLean/Sparse/` has the sparse vectors, tensors and matrices. Each format has a dense meaning and its operations are checked
+against it.
+
+* **The formats.** `SparseVector X I` stores entries at some positions, with the positions in `SparseVector.Pattern n`
+  (strictly increasing, bounded). `CooTensor X I` is a list of entries, duplicates allowed, and `CooTensor.compress` sums
+  duplicates and sorts. `CsrMatrix X I J` and `CscMatrix X I J` are one compressed layout read by rows or by columns, with the
+  three arrays of SuiteSparse (the pointers, the inner indices, the values): `CompressedPattern` and `CompressedLayout` in
+  `Tensor/Compressed.lean`.
+* **The index arrays.** `IndexArray n` (`Storage/IndexArray.lean`) stores its entries in 32-bit words, 64-bit words or
+  `Nat`s, chosen from the bound. A kernel is written once over `IndexInteger` (`Storage/IndexInteger.lean`) and dispatched
+  once on the storage.
+* **The dense meaning.** Every format has a `toDense`. The `getElem_…` theorems state what each operation does to the entries.
+* **The operations, by file** (in `Sparse/`):
+  * `CsrMatrix.ofDense`, `ofCoo`, `toCoo` and `CscMatrix.ofDense`, `ofCoo`, `toCoo` are in `CsrMatrix.lean` and `CscMatrix.lean`;
+    `transpose` (which moves no data), `toCsc` and `toCsr` are in `CsrCscConversion.lean`;
+  * the products `A *ᵥ x`, `x *ᵥ A` and `matMul` (with a dense matrix) are in `SparseMatrixProduct.lean`;
+  * `CsrMatrix (SmallTensor R h(m, n)) I J` has the same products, and `expandBlocks` gives its scalar matrix
+    (`BlockMatrixProduct.lean`);
+  * `diagonal` (`SparseMatrixDiagonal.lean`), `submatrix` (`SparseMatrixSubmatrix.lean`), and `IsSymmetric`, `isSymmetric`
+    and `symmetryDefect` (`SparseMatrixSymmetry.lean`);
+  * `SparseMatrixMathlib.lean` is the bridge to Mathlib: the matrix of `A` is `Tensor.matrixEquiv (toDense A)`, and
+    `matVecMulLinearMap` is `A *ᵥ ·` as a linear map.
+* **The shared machinery is in other topics.** The radix sort `Tensor.radixSort?` (`Tensor/RadixSort.lean`), the offsets
+  `Tensor.countOffsets` (`Tensor/Bucket.lean`), the gather through an index table `Tensor.gatherAt` (`Tensor/Gather.lean`), and
+  the scatters `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks` (`Interface/ArrayTypeScatter.lean`).
+* **The kernel rule.** Each operation is one call of its kernel, and its meaning is a theorem about the kernel; there is no
+  `implemented_by`. The only trusted code is the view `IndexArray.unsafeStorage` for foreign code and tests.
+  `python3 -I scripts/check_trusted_sparse.py` lists the trusted sites and compares them with an allow-list.
+* **Tests and benchmarks.** `Tests/Sparse/`: the `*IR.lean` files check the generated code, and the `*Run.lean` files run
+  under `lake test`. The benchmark is `sparseBenchmark`, run by `scripts/bench_spmv.sh`, `scripts/bench_bsrmv.sh` and
+  `scripts/bench_select.sh` against the C baselines of `Benchmarks/CBaseline/sparse/`.
+* **Origin.** Merged from NumLeanSparse. The merge plan is `ai/notes/sparse_merge_plan.md`; the design notes are
+  `ai/notes/sparse_first_pass_plan.md`, `ai/notes/sparse_kernel_definitions_plan.md` and `ai/notes/sparse_fem_support_plan.md`.
+
 # Layout
 
 NumLean is organised by topic. A folder `NumLean/<Topic>/` holds everything the library offers on that
@@ -133,16 +169,20 @@ the lines per topic.
 * `Index/`: index types, hierarchical tuples (`HTuple`), shapes, layouts, ranges and orders, and the integer
   indices `Idx`, `Idx64`, `Idx32`.
 * `Loop/`: the `Fold` class, range folds, the `for_all` loop notation and loops over integer index ranges.
-* `Storage/`: packed arrays of scalars: `ByteRepr`, `HasFlatRepr`, `Buffer`, `SetElem`, `CopyInto`.
+* `Storage/`: packed arrays of scalars: `ByteRepr`, `HasFlatRepr`, `Buffer`, `SetElem`, `CopyInto`, and the index
+  arrays `IndexArray` and `IndexInteger`.
 * `Interface/`: the contract between `Tensor` and an implementation of storage and compute: `ArrayType`,
   `TensorType`, `TensorAlgebra`, `TensorKernel`, `TensorScatter`. `Spec/` has the `Vector` reference
   definitions that the laws are stated against; `Host.lean` lists the host CPU instances, which are in
   `Host/Internal/`. A class belongs here only if the author of an implementation has to provide or read it.
 * `Kernel/`: kernel expressions, their C printers and the `compile_kernel` tactic.
-* `Tensor/`: `Tensor`, its notation, views, reshapes, gathers, scatters and maps, and under `Algebra/` its
-  products and its module and normed structures.
+* `Tensor/`: `Tensor`, its notation, views, reshapes, gathers, scatters and maps, the compressed layout of CSR and
+  CSC (`Compressed.lean`) and the radix sort (`RadixSort.lean`), and under `Algebra/` its products and its module and
+  normed structures.
 * `SmallTensor/`: tensors of static shape that live in registers, with determinant, permanent and cross
   product.
+* `Sparse/`: sparse vectors, COO tensors and CSR and CSC matrices, with their conversions, products, diagonal,
+  submatrix and symmetry checks (see `# Sparse formats`).
 * `Algorithms/`: example algorithms written once for every scalar (`linearInterp`, `logsumexp`, `softmax`).
 * Not tiered: `Mathlib/` (results that Mathlib does not have, in Mathlib's folder structure and with no
   NumLean type), `Meta/` (metaprogramming helpers) and `Tactic/` (tactics).
