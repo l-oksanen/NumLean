@@ -1740,6 +1740,330 @@ budget and `select` by Rule 6, gated runs appended to `perf/kernels/`; the recor
 and after and what was not unified and why. The seven loops of item 1 and the ladders of item 2 exist once (plus
 recorded exceptions). The element-access IR tests of item 8 pass and its benchmark is within budget.
 
+### Phase 5 record
+
+Every later step of the phase appends its entries to sections 1 to 4; the last step fills the column "lines after" of section 6 and
+the closing part of section 7. Sections 5 and 6 were written at the start of the phase, on `1416f08`.
+
+#### 1. Deleted declarations and their replacements
+
+(nothing yet)
+
+#### 2. Moved and renamed declarations
+
+(nothing yet)
+
+#### 3. Moved, renamed and deleted files
+
+(nothing yet)
+
+#### 4. Details settled in the phase
+
+(nothing yet)
+
+#### 5. Element access before the changes
+
+State of the library: `1416f08` (`lake build NumLean --no-build` reports the build up to date). Nothing of this section is in the
+repository: the probes are scratch modules outside it (`/tmp/s1probe/*.lean`, `import NumLean`), compiled with
+`lake env lean --root=/tmp/s1probe -c out.c Probes.lean` and `set_option trace.compiler.ir.result true`, the method of
+`ai/notes/index_offset_findings.md`. Three more views were needed because the cost is mostly in library functions that a probe only calls:
+
+- the IR of a library function is read from the built `.olean` with `Lean.IR.findEnvDecl` (`run_meta`, `IO.println (Lean.format decl)`);
+  the C of the library is `.lake/build/ir/NumLean/**.c`;
+- "the C" below means the generated C compiled to assembly, `leanc -S -O3 -DNDEBUG -mfma -ffp-contract=off`, and the calls that
+  remain in a function (`lean_*_big_*` are the big-number branches of `lean_nat_*`, `lean_usize_of_nat`, `lean_uint64_to_nat`, …; the
+  C compiler folds a branch that a range fact excludes, such as `lean_uint32_to_nat`, and keeps the others);
+- the two widths: the same 3 × 4 matrix (pointers `#[0, 2, 2, 4]`, indices `#[1, 3, 0, 2]`, four values) is built with
+  `CsrMatrix.ofBuffers32` and `CsrMatrix.ofBuffers64` in a scratch executable linked against the built objects (the link line of
+  `sparseBenchmark` with its own main). `IndexArray.unsafeStorage` reports `32/32` and `64/64` (pointers, indices), and the twelve entries
+  `A[i, j]` agree.
+
+**Both widths are one IR.** `IndexArray` is a quotient of three storages (`u32`, `u64`, `nat`), so a probe has one body for every width
+and the width is a run-time tag; a probe takes its matrix as a borrowed (`@&`) argument at `Float64`, in `Fin` indices. The entries
+below say what the 32- and the 64-bit branch do where they differ. The third storage (`nat`) is not a width of the request: it reads with
+`Array.getInternalBorrowed` and `inc`, and searches with `instIndexIntegerNat._lam_10`.
+
+**The segment search.** `A[i, j]` of a `CsrMatrix` and of a `CscMatrix` is `CompressedLayout.get`: `CompressedPattern.find o n`, then
+`Tensor.Internal.entry values`. `find` and everything under it is library code that the probe calls (IR of the library, `find._redArg`):
+
+- `find._redArg (pattern : obj) (o n : @& tobj)` is not inlined. It takes `nnz` and the indices out of the pattern (`proj[0]`, `proj[2]`,
+  `inc` both), then `start o`, `stop o`, `dec pattern`, then `IndexArray.findSorted nnz indices start stop n`.
+- `start o` (`CompressedPattern.start._redArg`) is a `case` on the storage of the pointers, then `Bytes.unboxIndex o` (the `Fin` as a
+  `Nat` to a `USize`), `USize.shiftLeft`, `Bytes.ureadUInt32`/`ureadUInt64`, and `UInt32.toNat`/`UInt64.toNat`: the pointer is answered as
+  a boxed `Nat`. `stop o` is the same on `Fin.succ._redArg o` (an out-of-line call: `Nat.add o 1`, then `dec`).
+- `findSorted` is not inlined. It tests `Nat.decLt nnz (USize.size)` (the size rule, a closed constant), does a `case` on the storage of
+  the indices and calls `findSortedKernel` specialised to the storage: `spec_0` (`u32`), `spec_1` (`u64`), `spec_2` (`nat`). The kernel
+  takes `start`, `stop` and `n` as boxed `Nat`s and spends `ByteArray.size`, `Nat.shiftRight`, `Nat.decLe`, `Nat.decLt`,
+  `UInt32.ofNat n`/`UInt64.ofNat n` and back with `UInt32.toNat`/`UInt64.toNat` and `Nat.decEq` (the test that `n` fits the entry type),
+  `USize.ofNat` twice (the bounds), and `USize.toNat` for the position it answers, in `ctor_1[Option.some]` (one allocation on a hit,
+  the scalar `Option.none` on a miss).
+- The bisection `lowerBoundLoop` is machine-word: `usize` positions, an unboxed `u32`/`u64` entry read per step. The comparison of each
+  step is a call, `NumLean.instIndexIntegerUInt32._lam_7` (`UInt64` likewise): the IR is `UInt32.toBitVec x`, `Nat.add · 1`,
+  `UInt32.toBitVec y`, `Nat.ble`. That is `x < y` of `IndexInteger.decLt`, computed in `Nat` and not inlined (a function of another
+  module). At `-O3` the 32-bit one is a handful of instructions (`leaq`, `cmpq`, `setbe`) behind a call; the 64-bit one keeps
+  `lean_big_uint64_to_nat`, `lean_nat_big_add`, `lean_nat_big_le`, with four callee-saved registers pushed on entry. `CompressedPattern.Internal.searchSegment`
+  (the diagonal and the symmetry kernels) compares `USize`s instead and has none of this.
+- Reference counts and the 32/64 difference are in each entry; `entry` of the values is: `case` on the `Option`, `none` the closed
+  constant `0.0` (`floatOfNatFast 0`, built once), `some k` `USize.ofNat k`, `USize.shiftLeft`, `Bytes.ureadFloat`.
+
+Per storage width, in the `-O3` assembly of the kernel `findSortedKernel`: 32-bit (`spec_0`) keeps `lean_uint32_of_big_nat`,
+`lean_nat_big_eq`, `lean_usize_of_big_nat` (twice), `lean_nat_big_lt`, `lean_nat_big_le`, `lean_big_usize_to_nat`, `lean_alloc_small_object_core`;
+64-bit (`spec_1`) has these and a second `lean_nat_big_eq`, `lean_uint64_of_big_nat` and `lean_big_uint64_to_nat`. In `stop`, in `find` (with
+`start` inlined) and in the accessors of the probes the 64-bit branch keeps `lean_big_uint64_to_nat`; the 32-bit branch has no big-number call
+(`lean_uint32_to_nat` is folded).
+
+**Entries.** In every entry the index path is `toFin`, never `IndexType.toUSize`: no sparse module calls `IndexType.toUSize` or `sizeUSize`
+(`grep` of `NumLean/Sparse`, `Tensor/Compressed.lean`, `Tensor/Internal/Compressed/` and `IndexArray`: nothing). For `Fin n` `toFin` is the identity, so the index is the boxed `Nat` it already is.
+
+- **`csrGetFin`: `A[i, j]`, `CsrMatrix Float64 (Fin m) (Fin n)`, `Fin` indices.** IR (`@& tobj` for `i`, `j`, `@& obj` for `A`):
+  `inc A; CompressedLayout.get._at_…spec_0.spec_0._redArg 1 A i j; ret`. `get` takes the layout owned: `proj[0]`, `proj[1]`, `inc` both,
+  `dec A`, `find._redArg pattern i j`, `entry values opt`, `dec opt`, `dec values`.
+  - Index path: `toFin` of a `Fin`, the identity; `i` and `j` are boxed `Nat`s all the way (`i` to `start`/`stop` and `unboxIndex`, `j` as
+    `n` of the kernel).
+  - `Nat` calls in the probe family: none. In the library, per read: `Nat.add` (`Fin.succ`), `UInt32.toNat`/`UInt64.toNat` twice
+    (start and stop), then the kernel's list above, and per bisection step the `_lam_7` pair `Nat.add`, `Nat.ble`; at the end `USize.ofNat`
+    of the position in `entry`.
+  - Allocations: one `Option.some` on a hit (freed by `dec opt` in `get`), none on a miss; no closure, no `pap`, no `app`.
+  - Dispatch per call: three storage matches: `start` (pointers), `stop` (pointers), `findSorted` (indices, behind the size rule).
+  - Big-number branches in the C of the probe family: `lean_usize_of_big_nat` (the `USize.ofNat` of `entry`), `lean_dec_ref_cold`; in the
+    library as listed above.
+  - Reference counting per read: `inc A` and the `dec` of the layout in `get`, `inc`/`dec` of the pattern, of the values, of the indices
+    (inside `find`/`findSorted`) and of the storage data (`inc data; dec indices; …; dec data`): five objects incremented and decremented.
+  - 32: `ureadUInt32`, `UInt32.toNat`, kernel `spec_0`, `UInt32.decEq`. 64: `ureadUInt64`, `UInt64.toNat`, kernel `spec_1`,
+    `UInt64.decEq`, and the 64-bit `_lam_7`.
+- **`csrGetProd`: the same at the row `Fin a × Fin b`.** The index is a borrowed pair (`@& obj`, built by the caller); the IR does
+  `proj[0]`, `proj[1]`, `Nat.mul b i₁`, `Nat.add i₂ ·`, `dec` of the product, and passes it as `o` to the search of `csrGetFin`
+  (`toFin (i₁, i₂) = toFin i₂ + b * toFin i₁` of the product `IndexType`, in `Nat`). Everything else is as above. Extra big-number
+  branches in the C of the probe: `lean_nat_overflow_mul`, `lean_nat_big_mul`, `lean_nat_big_add` (twice), `lean_big_usize_to_nat`. The
+  `toUSize` of the product (`toUSize j + sizeUSize J * toUSize i`, in `USize`) that `Tensor` reads use is not on this path.
+  Widths: as `csrGetFin`.
+- **`cscGetFin`: `A[i, j]`, `CscMatrix`.** `CscMatrix.get` is `layout.get (toFin j) (toFin i)`: the IR is the call of
+  `csrGetFin`'s `CompressedLayout.get` with the arguments swapped (`x_5 x_4`); the entry is identical in every item above, also
+  per width.
+- **`svGetFin`: `v[i]`, `SparseVector Float64 (Fin n)`.** `inc v; SparseVector.get._at_…spec_0._redArg v i`: `proj[0]` (pattern) and
+  `proj[1]` (values), `inc` both, `inc[2]` of `nnz`, then `IndexArray.findSorted nnz indices 0 nnz i` (one search, no `start`/`stop`),
+  `entry values opt`. Index path: `toFin` (identity). Dispatch: one match (indices). `Nat` calls, allocation (`Option.some` on a hit),
+  big-number branches, 32/64 differences: those of `findSorted` above. No loop, no `Fin.succ`.
+- **`cooIndex`: `x.indices[k]`, `CooTensor Float64 (Fin n)`, `k : Fin x.nnz`.** `IndexArray.get` is `Internal.entry`: `case` on the storage
+  of the indices; `u32`: `Bytes.unboxIndex k`, `USize.shiftLeft 2`, `ureadUInt32`, `UInt32.toNat`; `u64`: the same with shift 3,
+  `ureadUInt64`, `UInt64.toNat`; `nat`: `Array.getInternalBorrowed`, `inc`. The answer is a boxed `Nat`. One dispatch, no allocation, no
+  `inc`/`dec` of anything but the `Nat` storage. Big-number branch in the C: `lean_big_uint64_to_nat` (the 64-bit branch only). No
+  `Nat` arithmetic.
+- **`cooValue`: `x.values[k]`.** `proj[2] x` (the value data), `USize.ofNat k`, `USize.shiftLeft 3`, `Bytes.ureadFloat`. This is
+  `Tensor.getImpl` at the index type `Fin`: `IndexType.toUSize` of `Fin` is `k.1.toUSize`, so it is machine-word (the one call is
+  `USize.ofNat` of the boxed `Nat`, the branch `lean_usize_of_big_nat` in the C). No dispatch, no allocation, no `inc`/`dec`, no `Nat`
+  arithmetic. The width of the indices plays no part.
+- **`csrValue`: `A.values[k]`, `k : Fin A.nnz`.** The same as `cooValue` (`proj[1]` of the layout).
+- **`csrPointer`: `A.pointers[o]`, `o : Fin (m + 1)`; `csrIndex`: `A.indices[k]`.** As `cooIndex`: one three-way `case`,
+  `unboxIndex`, `ureadUInt32`/`ureadUInt64`, `UInt32.toNat`/`UInt64.toNat`; `lean_big_uint64_to_nat` in the 64-bit branch of the C.
+- **`csrStart`, `csrStop`: `A.pattern.start o`, `A.pattern.stop o`, `o : Fin m`.** Calls of the library functions `start._redArg` and
+  `stop._redArg` (not inlined): the entry of `csrPointer` at `o`, and at `Fin.succ o` for `stop` (an extra call and `Nat.add`, `dec`).
+  One dispatch each. 32: `UInt32.toNat`; 64: `UInt64.toNat` and `lean_big_uint64_to_nat`.
+- **`csrLoop`: `for_all_fast (i : Fin m) in 0...m do for_all_fast (j : Fin n) in 0...n do s := s + A[i, j] * x[j]`**, `x : @& Float64^[n]`.
+  The innermost loop that runs (`foldRcoNativeCore._at_.…csrLoop.spec_0.spec_0`) has a `u64` counter, `UInt64.land` with `2^63 - 1`,
+  `UInt64.toNat`, and per element: `inc A; CompressedLayout.get … A i j` (the call of `csrGetFin`, not inlined, so `get`, `find`,
+  `findSorted`, the kernel, `Fin.succ`, a `_lam_7` per bisection step), `USize.ofNat j`, `USize.shiftLeft 3`, `ureadFloat x`, `Float.mul`,
+  `Float.add`, and a tail call (a `goto` in the C). So:
+  - Index path: `i`, `j` are masked `UInt64` counters made `Nat`s; the C compiler folds the `lean_uint64_to_nat` (the innermost
+    function has no `lean_big_*` call; its only calls are `get` and the assert hook of a build without `NDEBUG`). `x[j]` is machine-word.
+    The entry `A[i, j]` is not (the search above).
+  - `Nat` calls in the loop family: `UInt64.toNat` per element, `USize.ofNat` for `x[j]`; the `Nat` tail loops (`spec_1`, `spec_3`) hold
+    `Nat.decLt`, `Nat.add` and `lean_nat_big_*` but run only for a bound of at least `2^63`.
+  - Allocations: none in the IR of the loop (no `ctor_`, `pap`, `app`, closure); one `Option.some` per stored entry inside `findSorted`.
+  - Dispatch: three storage matches per element (as `csrGetFin`).
+  - `inc`/`dec` of the matrix in the loop: yes, per element and in the innermost loop only. `A` is borrowed by every loop function (`@& obj`);
+    the call of `get` needs it owned, so `inc A` is emitted before it and the `dec_ref` of the layout is in `get` (the pattern, the values and the
+    index array are `inc`/`dec` again below it). `x` is borrowed and has no `inc`/`dec`.
+  - 32/64: as `csrGetFin`; the loop itself is the same.
+
+**Kernel loops whose dense reads and writes use `Nat` offsets.** Checked on the IR of `toDense`/`compress`/`add`/`ofDense` at
+`Float64` and of the product, block, diagonal, submatrix and symmetry probes of `Tests/IR/` (scratch copies):
+
+- `CooTensor.Internal.scatterAddLoop` (also under `compress`): `HasFlatRepr.get vals (k.toNat * nX)` and `HasFlatRepr.get`/`set out
+  (toNat (uget s k) * nX)`. The loop counter and the entry read are machine words, but each entry costs `USize.toNat k`, `Nat.mul · nX`,
+  `UInt32.toNat`/`UInt64.toNat` of the index, a second `Nat.mul · nX`, and two `Bytes.unboxIndex` (the offsets go back to `USize`).
+  `nX` is a boxed argument of the loop, not folded to 1. Two `ureadFloat`, one `uwriteFloat` (in place), no allocation. The
+  unspecialised copy `scatterAddLoop._redArg` has `app` closures; it is not on the `Float64` path.
+- `CooTensor/CompressKernel.lean`: no value read in run-time code. `compressKernel` calls `scatterAddKernel` and so `scatterAddLoop`
+  above; the two `HasFlatRepr.get … (j * nX)` of the file are in the statement of `CompressesTo` and in `get_data_eq_getElem`.
+- `SparseVector.Internal.mergeLoop` (in `addInner`, ten specialisations for the width pairs): the position reads are `USize`; the
+  value reads of the equal case, `HasFlatRepr.get xv (i.toNat * nX)` and `HasFlatRepr.get yv (j.toNat * nX)`, are `USize.toNat`,
+  `Nat.mul · nX`, `Bytes.unboxIndex`, `ureadFloat`, twice. The unequal cases use `pushBlock` on `USize` offsets (`uget`), but
+  every push (`push idx a`, `HasFlatRepr.push vals e`) is `ByteArray.size`, `Nat.shiftRight`, `Nat.mul`, `Bytes.shrink`, `Bytes.pushZeros`,
+  `Bytes.write…`: `Nat` arithmetic on the size per pushed entry (eight `Nat.mul` in a specialisation).
+- `SparseVector.Internal.compactLoop` (in `ofDense`): the counter `k` is a boxed `Nat` (`Nat.decLt`, `Nat.add`), the read is
+  `Nat.mul k nX`, `Bytes.unboxIndex`, `ureadFloat`, and each kept entry is two pushes with the same `Nat` size arithmetic
+  (`Nat.shiftRight`, `Nat.mul`, `shrink`, `pushZeros`, `writeUInt32`/`writeFloat`); one `Prod.mk` at the exit.
+
+The loops of item 1 (`segmentProductLoop`, `scatterProductLoop`, `rowMatrixLoop`, `scatterMatrixLoop`, `blockProductLoop`,
+`blockScatterLoop`, `mirrorFoldLoop`) have `USize.ofNat` (the bounds) and `ureadFloat`/`uwriteFloat` on `USize` offsets and no `Nat`
+arithmetic in the loop; the `Nat.mul` of their kernel wrappers (`nX` products) run once per call. `submatrixKernel` and
+`Buffer.ofFnBlocks` have `Nat.mul`, `Nat.shiftRight` and `Bytes.shrink`/`pushZeros` for the sizes of the pushed output; they are not dense reads.
+
+**No `Idx32`/`Idx64` probes.** No sparse type has an `UntypedIndex` instance, and none of the entries above accepts a raw index:
+`git grep UntypedIndex NumLean/Sparse` prints nothing, and the only entry access is the `GetElem` at the typed index (`I × J`, `I`).
+A scratch `A[i, j]` at `Idx64 0 m`, `v[i]` at `Idx64 0 n` and `A[i, j]` at raw `Int64` with bound hypotheses each fail with
+`failed to synthesize GetElem (CsrMatrix Float64 (Fin m) (Fin n)) (Idx64 0 ↑m × Idx64 0 ↑n) …` (for `Tensor` the low-priority
+`GetElem (Tensor X I) I' X` through `UntypedIndex I I' dom` is what accepts them; `Idx64 0 m` is not an index type of a sparse matrix).
+So the `Idx32`/`Idx64` IR tests of item 8 exist only if the phase adds such instances (a design change, not a probe).
+
+#### 6. Lines per item
+
+The files are those named in the Phase 5 text and the files that hold the named declarations at `1416f08` (`git show 1416f08:<path> |
+wc -l`); a file that two items touch is listed under each, so the totals do not add up. Files that a step creates (the combinator, new
+tests, the benchmark) are added by that step with their lines. The column "lines after" is filled by the last step.
+
+**1. Segment walk.** The seven loops, their seven specs, the walk module, and the tests that pin them.
+
+| file | lines at `1416f08` | lines after |
+|---|---:|---:|
+| `NumLean/Sparse/Internal/SparseMatrixProduct/Kernels.lean` | 143 | |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/KernelsSpec.lean` | 168 | |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/ScatterKernels.lean` | 135 | |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/ScatterKernelsSpec.lean` | 200 | |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/MatrixKernels.lean` | 286 | |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/MatrixKernelsSpec.lean` | 455 | |
+| `NumLean/Sparse/Internal/BlockMatrixProduct/Kernels.lean` | 213 | |
+| `NumLean/Sparse/Internal/BlockMatrixProduct/KernelsSpec.lean` | 264 | |
+| `NumLean/Sparse/Internal/BlockMatrixProduct/ScatterKernels.lean` | 188 | |
+| `NumLean/Sparse/Internal/BlockMatrixProduct/ScatterKernelsSpec.lean` | 229 | |
+| `NumLean/Sparse/Internal/SparseMatrixSymmetry/Kernels.lean` | 122 | |
+| `NumLean/Sparse/Internal/SparseMatrixSymmetry/KernelsSpec.lean` | 178 | |
+| `NumLean/Tensor/Internal/Compressed/SegmentLoop.lean` | 218 | |
+| `Tests/IR/SparseMatrixProductIR.lean` | 257 | |
+| `Tests/IR/BlockMatrixProductIR.lean` | 160 | |
+| `Tests/IR/SparseMatrixSymmetryIR.lean` | 108 | |
+| `Tests/Tensor/CompressedSegmentLoop.lean` | 282 | |
+| total | 3606 | |
+
+**2. Dispatch.** The twelve `*Dispatch.lean` files (the `IndexArray` one is the template), the pattern the combinator goes on, and the dispatch check.
+
+| file | lines at `1416f08` | lines after |
+|---|---:|---:|
+| `NumLean/Storage/Internal/IndexArray/Dispatch.lean` | 247 | |
+| `NumLean/Tensor/Internal/CountOffsetsDispatch.lean` | 148 | |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/RowDispatch.lean` | 156 | |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/ScatterDispatch.lean` | 148 | |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/MatrixDispatch.lean` | 312 | |
+| `NumLean/Sparse/Internal/BlockMatrixProduct/RowDispatch.lean` | 170 | |
+| `NumLean/Sparse/Internal/BlockMatrixProduct/ScatterDispatch.lean` | 179 | |
+| `NumLean/Sparse/Internal/CooTensor/CompressDispatch.lean` | 182 | |
+| `NumLean/Sparse/Internal/SparseMatrixDiagonal/Dispatch.lean` | 122 | |
+| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/Dispatch.lean` | 228 | |
+| `NumLean/Sparse/Internal/SparseMatrixSymmetry/Dispatch.lean` | 179 | |
+| `NumLean/Sparse/Internal/SparseVector/MergeDispatch.lean` | 138 | |
+| `NumLean/Tensor/Compressed.lean` | 286 | |
+| `Tests/IR/DispatchCheck.lean` | 326 | |
+| total | 2821 | |
+
+**3. Store invariant.** The five proofs of "push gives this list" and the file that gets the one `toList` view.
+
+| file | lines at `1416f08` | lines after |
+|---|---:|---:|
+| `NumLean/Storage/IndexInteger.lean` | 377 | |
+| `NumLean/Storage/IndexIntegerLemmas.lean` | 278 | |
+| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/KernelSpec.lean` | 680 | |
+| `NumLean/Sparse/Internal/SparseVector/OfDenseSpec.lean` | 289 | |
+| `NumLean/Sparse/Internal/SparseVector/MergeSpec.lean` | 823 | |
+| `NumLean/Sparse/Internal/CooTensor/RunsSpec.lean` | 446 | |
+| `NumLean/Tensor/Internal/Compressed/PositionsSpec.lean` | 379 | |
+| `NumLean/Tensor/Internal/CountOffsetsSpec.lean` | 407 | |
+| total | 3679 | |
+
+**4. Loop proofs.** The six specs with a loop induction of their own, and the loop lemmas they should use.
+
+| file | lines at `1416f08` | lines after |
+|---|---:|---:|
+| `NumLean/Tensor/Internal/CountOffsetsSpec.lean` | 407 | |
+| `NumLean/Tensor/Internal/Compressed/PositionsSpec.lean` | 379 | |
+| `NumLean/Sparse/Internal/SparseVector/OfDenseSpec.lean` | 289 | |
+| `NumLean/Sparse/Internal/SparseVector/MergeSpec.lean` | 823 | |
+| `NumLean/Sparse/Internal/CooTensor/RunsSpec.lean` | 446 | |
+| `NumLean/Tensor/Internal/IndexArrayGather.lean` | 199 | |
+| `NumLean/Loop/Internal/RcoNative.lean` | 851 | |
+| `NumLean/Mathlib/Data/Fin/Foldl.lean` | 227 | |
+| total | 3621 | |
+
+**5. Scatter.** `scatterAddLoop`, `ArrayType.scatterAddBlocks` and `writeBlock`, `pushBlock`.
+
+| file | lines at `1416f08` | lines after |
+|---|---:|---:|
+| `NumLean/Sparse/Internal/CooTensor/Kernels.lean` | 155 | |
+| `NumLean/Sparse/Internal/CooTensor/CompressKernel.lean` | 201 | |
+| `NumLean/Interface/ArrayTypeScatter.lean` | 179 | |
+| `NumLean/Interface/ArrayTypeScatterLemmas.lean` | 369 | |
+| `NumLean/Sparse/Internal/SparseVector/Merge.lean` | 156 | |
+| `Tests/IR/CooTensorIR.lean` | 103 | |
+| total | 1163 | |
+
+**6. Sparse vector merge.** The formula of `add`, `Union.lean`, the bridge, and the public statements about `add`.
+
+| file | lines at `1416f08` | lines after |
+|---|---:|---:|
+| `NumLean/Sparse/Internal/SparseVector/Union.lean` | 109 | |
+| `NumLean/Sparse/Internal/SparseVector/MergeSpec.lean` | 823 | |
+| `NumLean/Sparse/Internal/SparseVector/Merge.lean` | 156 | |
+| `NumLean/Sparse/Internal/SparseVector/MergeDispatch.lean` | 138 | |
+| `NumLean/Sparse/Internal/SparseVector/Add.lean` | 96 | |
+| `NumLean/Sparse/SparseVector.lean` | 323 | |
+| `NumLean/Sparse/SparseVectorLemmas.lean` | 149 | |
+| `Tests/IR/SparseVectorIR.lean` | 89 | |
+| total | 1883 | |
+
+**7. Width pairs.** The `set32/set64`, `push32/push64` pairs and the 32/64 raw accessors.
+
+| file | lines at `1416f08` | lines after |
+|---|---:|---:|
+| `NumLean/Storage/Internal/IndexArray/Storage.lean` | 333 | |
+| `NumLean/Storage/Internal/IndexArray/Raw.lean` | 193 | |
+| `NumLean/Storage/IndexArray.lean` | 261 | |
+| `NumLean/Sparse/Internal/Compressed/Raw.lean` | 194 | |
+| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/Assembly.lean` | 314 | |
+| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/Kernel.lean` | 265 | |
+| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/KernelSpec.lean` | 680 | |
+| `NumLean/Tensor/Ragged.lean` | 198 | |
+| total | 2438 | |
+
+**8. Element access.** The accessors, the segment search, the dense reads and writes of the kernels, the IR tests and the benchmark that exist before the phase (new test and benchmark files are not counted).
+
+| file | lines at `1416f08` | lines after |
+|---|---:|---:|
+| `NumLean/Sparse/CsrMatrix.lean` | 306 | |
+| `NumLean/Sparse/CscMatrix.lean` | 250 | |
+| `NumLean/Sparse/SparseVector.lean` | 323 | |
+| `NumLean/Sparse/CooTensor.lean` | 277 | |
+| `NumLean/Tensor/Compressed.lean` | 286 | |
+| `NumLean/Storage/Internal/IndexArray/Search.lean` | 159 | |
+| `NumLean/Storage/Internal/IndexArray/Kernels.lean` | 605 | |
+| `NumLean/Storage/IndexInteger.lean` | 377 | |
+| `NumLean/Tensor/Internal/Compressed/SearchSegment.lean` | 179 | |
+| `NumLean/Sparse/Internal/CooTensor/Kernels.lean` | 155 | |
+| `NumLean/Sparse/Internal/SparseVector/Merge.lean` | 156 | |
+| `NumLean/Sparse/Internal/SparseVector/Kernels.lean` | 128 | |
+| `Tests/IR/IdxIR.lean` | 323 | |
+| `Tests/IR/CompressedIR.lean` | 216 | |
+| `Tests/IR/SparseVectorIR.lean` | 89 | |
+| `Tests/IR/CooTensorIR.lean` | 103 | |
+| `Benchmarks/FinIndexBench.lean` | 330 | |
+| `Benchmarks/CBaseline/sparse/spmv.c` | 216 | |
+| `Benchmarks/CBaseline/sparse/spmv.budget` | 14 | |
+| total | 4492 | |
+
+#### 7. Outputs
+
+- Step s1 (the record, no code): `lake build NumLeanAll Tests`: `Build completed successfully (4203 jobs).` The only changed file is
+  `ai/notes/sparse_merge_plan.md` (`git status`).
+- Probes of section 5, all compiled and run outside the repository (`/tmp/s1probe`): 12 `@[noinline]` probes with `@&` borrowed
+  arguments at `Float64` (`csrGetFin`, `csrGetProd`, `cscGetFin`, `svGetFin`, `cooIndex`, `cooValue`, `csrValue`, `csrPointer`,
+  `csrIndex`, `csrStart`, `csrStop`, `csrLoop`); the kernel probes `toDenseProbe`, `compressProbe`, `ofDenseProbe`, `addProbe` (copies of
+  the probes of `Tests/IR/`), and scratch copies of the probes of the product, block, diagonal, submatrix, symmetry, gather and compressed IR tests.
+  The IR of the probes has no `ctor_`, `pap`, `app` or closure; the library IR was read with `Lean.IR.findEnvDecl`.
+- The two widths: the executable that builds the matrix with `CsrMatrix.ofBuffers32` and `ofBuffers64` prints `A32: storage 32/32`,
+  `A64: storage 64/64` and the same twelve entries (`0 1.5 0 2.5 0 0 0 0 3.5 0 4.5 0`).
+- The three raw-index probes (`A[i, j]` at `Idx64`, at `Int64`, `v[i]` at `Idx64`) are rejected by instance search (`synthInstanceFailed`, one error quoted in section 5).
+- The after-values of the IR (and the benchmarks) of this section are the exit criterion of the phase: the element-access IR tests and
+  the benchmark of item 8 are what the later steps add; this section is what they are compared with.
+
 ## Phase 6: A public tier that defines and states
 
 Workflow-step-build: changed
