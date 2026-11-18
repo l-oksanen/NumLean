@@ -30,7 +30,7 @@ The kernel of `Kernel.lean` on the stores of the pointers and of the indices of 
   (`getElem_indices_submatrixFormula`).
 
 The loops are described as folds by `rangeLoop_eq_foldl`, and the counters, written one slot per selected
-segment, by `obs_foldl_eq_foldl` (`Tensor/Internal/Compressed/SegmentLoop.lean`). A store holding a list of values is
+segment, by `Fin.obs_foldl_eq_foldl` (`Mathlib/Data/Fin/Foldl.lean`). A store holding a list of values is
 `StoreHolds`; the pushes of the fill of one segment are `storeHolds_foldl_ite_push`, over the offsets of the
 segment (`keptInSegment_eq_map`), and the segments one after the other are `Fin.foldl_append_of_step`.
 -/
@@ -261,7 +261,7 @@ theorem toNat_get_submatrixCounts (p : CompressedPattern nOuter nInner)
     ⟨Buffer.replicate outerSel.nnz 0, Buffer.size_replicate _ _⟩
   refine (congrArg (fun s : { c : Buffer UInt64 // c.size = outerSel.nnz } =>
     (s.1.get o'.1 (by rw [s.2]; exact o'.2)).toNat) hloop).trans ?_
-  refine (obs_foldl_eq_foldl _ (fun s : { c : Buffer UInt64 // c.size = outerSel.nnz } =>
+  refine (Fin.obs_foldl_eq_foldl _ (fun s : { c : Buffer UInt64 // c.size = outerSel.nnz } =>
     (s.1.get o'.1 (by rw [s.2]; exact o'.2)).toNat) (fun t => t.1)
     (fun t _ => (keptInSegment p innerSel outerSel[t]).length) o'.1 (fun t s => ?_) _).trans
     (Fin.foldl_ite_eq _ o'.1 o'.2 _)

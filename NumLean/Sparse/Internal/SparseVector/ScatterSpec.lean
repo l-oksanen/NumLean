@@ -91,7 +91,7 @@ theorem getElem_scatterKernel (s : Store ι) (hs : size s = nnz) (vals : Tensor 
   apply HasFlatRepr.ext (Ks := Ks)
   intro c hc
   rw [getComp_scatterKernel s hs vals hb hd i c hc, Tensor.getComp_getElem_eq_get]
-  refine (foldl_write_of_eq _ (fun k : Fin nnz => ArrayType.get vals.data (k.1 * nX + c)
+  refine (Fin.foldl_write_of_eq _ (fun k : Fin nnz => ArrayType.get vals.data (k.1 * nX + c)
     (vals.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 hc))) _ _ ⟨k.toNat, hs ▸ hk⟩ ?_ ?_).trans rfl
   · intro a b hab
     have hab' := hdist _ _ _ _ hab
@@ -111,7 +111,7 @@ theorem getElem_scatterKernel_eq_zero (s : Store ι) (hs : size s = nnz)
   apply HasFlatRepr.ext (Ks := Ks)
   intro c hc
   rw [getComp_scatterKernel s hs vals hb hd i c hc]
-  exact foldl_write_of_forall_ne _ _ _ _ fun k => hi _ _
+  exact Fin.foldl_write_of_forall_ne _ _ _ _ fun k => hi _ _
 
 omit [Zero X] in
 /-- **The law of `scatterAddKernel`.** Component `p * nX + c` of the result is the fold, in table order, of

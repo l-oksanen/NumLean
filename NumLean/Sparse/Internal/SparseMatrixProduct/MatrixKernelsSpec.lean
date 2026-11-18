@@ -19,8 +19,8 @@ exact for every `R` with `Zero`, `Add` and `Mul` and no laws. The proof uses the
 
 * `rowMatrixLoop` from `pointers[0]` is the `Fin.foldl` over the segments of its body
   (`segmentLoop_eq_foldl`). The body of the segment `k` changes only the block `k * nL` of the output,
-  so the entry `o * nL + l` is changed by the segment `o` alone (`obs_foldl_eq_foldl`, then
-  `foldl_update_of_eq`; `ArrayType.mem_block_iff` places the entry in
+  so the entry `o * nL + l` is changed by the segment `o` alone (`Fin.obs_foldl_eq_foldl`, then
+  `Fin.foldl_update_of_eq`; `ArrayType.mem_block_iff` places the entry in
   its block);
 * in the segment, `rowAxpyLoop` is the `Fin.foldl` of its steps over the stored positions
   (`rangeLoop_eq_foldl`), and every step adds `v * B[j * nL + l]` to the entry by `get_addScaledBlock`,
@@ -36,12 +36,12 @@ the entry receives its additions in increasing stored position, from `0`, the st
 The entry is observed through `ArrayType.get`:
 
 * `scatterMatrixLoop` from `pointers[0]` is the `Fin.foldl` over the segments of its body
-  (`segmentLoop_eq_foldl`), and every body changes the entry by its fold (`obs_foldl_eq_foldl` with one
+  (`segmentLoop_eq_foldl`), and every body changes the entry by its fold (`Fin.obs_foldl_eq_foldl` with one
   slot), which gives `foldInner`;
 * in the segment `o`, `scatterAxpyLoop` is the `Fin.foldl` of its steps (`rangeLoop_eq_foldl`); the step at
   a stored position adds `v * B[o * nL + l]` to the row of its stored index by `get_addScaledBlock`, and
   to no other row, the rows being disjoint (`ArrayType.mem_block_iff`), so the entry changes
-  only where the stored index is `n` (`obs_foldl_eq_foldl`, in `get_scatterAxpyLoop`). No distinctness
+  only where the stored index is `n` (`Fin.obs_foldl_eq_foldl`, in `get_scatterAxpyLoop`). No distinctness
   of the stored indices is used.
 -/
 
@@ -150,7 +150,7 @@ theorem get_rowAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store κ)
           (by rw [L.values.size_data, Nat.mul_one]; exact (L.segmentPosition o t).2)]
         exact ArrayType.get_congr _ (hK.trans hpos.symm) _ _
       · exact ArrayType.get_congr _ (by rw [hjb, hj]) _ _
-    rw [obs_foldl_eq_foldl _ obs (fun _ => ()) gs () hstep ⟨out, hout⟩]
+    rw [Fin.obs_foldl_eq_foldl _ obs (fun _ => ()) gs () hstep ⟨out, hout⟩]
     simp only [↓reduceIte]
     rfl
   · rename_i h
@@ -162,8 +162,8 @@ theorem get_rowAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store κ)
       rw [ite_eq_right Bool.false_ne_true]
       simp only [obs, step]
       rw [get_addScaledBlock (hi := hi), dite_eq_right h]
-    rw [obs_foldl_eq_foldl _ obs (fun _ => false) (fun _ acc => acc) true hstep ⟨out, hout⟩,
-      foldl_update_of_forall_ne _ _ _ _ (fun _ => Bool.false_ne_true)]
+    rw [Fin.obs_foldl_eq_foldl _ obs (fun _ => false) (fun _ acc => acc) true hstep ⟨out, hout⟩,
+      Fin.foldl_update_of_forall_ne _ _ _ _ (fun _ => Bool.false_ne_true)]
 
 /-- The inner loop of the scatter kernel with a dense matrix over the segment `o` of `L`, from
 `p.start o` to `p.stop o`, on the store `sx` of the indices (linked by `hlx`), the block at `src` of `bs`
@@ -246,7 +246,7 @@ theorem get_scatterAxpyLoop (L : CompressedLayout R nOuter nInner) (sx : Store �
   change obs (loop (L.pattern.start o).toUSize ⟨out, hout⟩) = _
   rw [rangeLoop_eq_foldl (L.pattern.stop o).toUSize loop step
       (fun k s => by simp only [loop, step]; rw [scatterAxpyLoop]) _ hn ⟨out, hout⟩,
-    obs_foldl_eq_foldl _ obs (fun t => L.innerIndex (L.segmentPosition o t)) g n hstep ⟨out, hout⟩]
+    Fin.obs_foldl_eq_foldl _ obs (fun t => L.innerIndex (L.segmentPosition o t)) g n hstep ⟨out, hout⟩]
   rfl
 
 variable [Zero R]
@@ -340,8 +340,8 @@ theorem getElem_rowMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nInner
     show o.1 * nL + l.1 < ArrayType.size (loop 0 (toUSize (uget sp 0 h0)) s0).1
     rw [(loop 0 (toUSize (uget sp 0 h0)) s0).2]; exact hc)]
   change obs (loop 0 (toUSize (uget sp 0 h0)) s0) = _
-  rw [hloop, obs_foldl_eq_foldl _ obs id g o hstep s0,
-    foldl_update_of_eq id g o (obs s0) o Function.injective_id rfl]
+  rw [hloop, Fin.obs_foldl_eq_foldl _ obs id g o hstep s0,
+    Fin.foldl_update_of_eq id g o (obs s0) o Function.injective_id rfl]
   have h0c : obs s0 = 0 := ArrayType.get_replicate _ _ _ _
   rw [h0c]
 
@@ -443,7 +443,7 @@ theorem getElem_scatterMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nI
     show n.1 * nL + l.1 < ArrayType.size (loop 0 (toUSize (uget sp 0 h0)) s0).1
     rw [(loop 0 (toUSize (uget sp 0 h0)) s0).2]; exact hc)]
   change obs (loop 0 (toUSize (uget sp 0 h0)) s0) = _
-  rw [hloop, obs_foldl_eq_foldl _ obs (fun _ => ()) G () hstep s0]
+  rw [hloop, Fin.obs_foldl_eq_foldl _ obs (fun _ => ()) G () hstep s0]
   have h0c : obs s0 = 0 := ArrayType.get_replicate _ _ _ _
   rw [h0c]
   unfold foldInner

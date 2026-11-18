@@ -22,7 +22,7 @@ block `p`, and the result is the `Fin.foldl`, over the table in order, of the co
 
 They are the specification of every scatter kernel: the loop is the `Fin.foldl` of its steps
 (`rangeLoop_eq_foldl`), the steps change one slot each, so the observation of a slot is the fold of the updates
-(`obs_foldl_eq_foldl`, `scatter_obs_eq_foldl`, `Loop/Internal/RcoNative.lean`). `ArrayType.get_blockLoop` is the law
+(`Fin.obs_foldl_eq_foldl` in `Mathlib/Data/Fin/Foldl.lean`, `scatter_obs_eq_foldl` in `Loop/Internal/RcoNative.lean`). `ArrayType.get_blockLoop` is the law
 of the loop over the components of one block, for any block operation `f vals[src + j] out[dst + j]`, and
 `ArrayType.mem_block_iff` places a component in a block.
 -/
@@ -41,7 +41,7 @@ variable {Ks : Type u} {K : Type v} [ArrayType Ks K]
 unfolding equation `hloop`, whose step writes `f vals[src + j] out[dst + j]` at `dst + j`, run from `0`:
 component `dst + c` (`c < w`) of the result is `f vals[src + c] out[dst + c]`, and every other component
 is that of `out`. It is the range loop (`rangeLoop_eq_foldl`) of steps that change one slot each
-(`obs_foldl_eq_foldl`), and each slot `dst + c` is hit once. `writeBlock`, `addBlock` and the block
+(`Fin.obs_foldl_eq_foldl`), and each slot `dst + c` is hit once. `writeBlock`, `addBlock` and the block
 operation of the products with a dense matrix (`addScaledBlock`) are instances. -/
 theorem get_blockLoop (f : K → K → K) (vals : Ks) (src dst w : USize) (m : Nat)
     (hsrc : src.toNat + w.toNat ≤ ArrayType.size vals) (hv : ArrayType.size vals < USize.size)
@@ -93,14 +93,14 @@ theorem get_blockLoop (f : K → K → K) (vals : Ks) (src dst w : USize) (m : N
     · rw [ite_eq_right (by omega), ite_eq_right hc]
   change obs (loop 0 ⟨out, hout⟩) = _
   rw [rangeLoop_eq_foldl w loop step hloop 0 hn ⟨out, hout⟩,
-    obs_foldl_eq_foldl _ obs (fun t : Fin w.toNat => dst.toNat + t.1)
+    Fin.obs_foldl_eq_foldl _ obs (fun t : Fin w.toNat => dst.toNat + t.1)
       (fun t acc => f (ArrayType.get vals (src.toNat + t.1) (by have := t.2; omega)) acc) i hstep]
   split
   · rename_i h
-    rw [foldl_update_of_eq _ _ i _ ⟨i - dst.toNat, by omega⟩
+    rw [Fin.foldl_update_of_eq _ _ i _ ⟨i - dst.toNat, by omega⟩
       (fun a b e => Fin.ext (Nat.add_left_cancel e)) (by simp only; omega)]
   · rename_i h
-    rw [foldl_update_of_forall_ne _ _ i _ (fun k hk => h ⟨by omega, by have := k.2; omega⟩)]
+    rw [Fin.foldl_update_of_forall_ne _ _ i _ (fun k hk => h ⟨by omega, by have := k.2; omega⟩)]
 
 
 /-- The component `p * w + c` lies in the block of the position `q` exactly when `q = p`. -/
@@ -343,7 +343,7 @@ theorem get_scatterBlocks_of_injective
   have hlt : IndexInteger.toNat (IndexInteger.uget map k hk) * width + c < ArrayType.size dst := by
     have := hmap k hk; omega
   rw [get_scatterBlocks src m width map hmap_size hsrc dst hmap hfit _ c hc hlt]
-  refine (foldl_write_of_eq _ (fun j : Fin m => ArrayType.get src (j.1 * width + c)
+  refine (Fin.foldl_write_of_eq _ (fun j : Fin m => ArrayType.get src (j.1 * width + c)
     (by rw [hsrc]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 hc)) _ _ ⟨k.toNat, hmap_size ▸ hk⟩ ?_ ?_).trans rfl
   · intro a b hab
     have hab' := hdist _ _ _ _ hab
@@ -359,7 +359,7 @@ theorem get_scatterBlocks_of_forall_ne (p c : Nat) (hc : c < width) (hpc : p * w
         (hpc.trans_eq (size_scatterBlocks src m width map hmap_size hsrc dst hmap hfit).symm) =
       ArrayType.get dst (p * width + c) hpc := by
   rw [get_scatterBlocks src m width map hmap_size hsrc dst hmap hfit p c hc hpc]
-  exact foldl_write_of_forall_ne _ (fun j : Fin m => ArrayType.get src (j.1 * width + c)
+  exact Fin.foldl_write_of_forall_ne _ (fun j : Fin m => ArrayType.get src (j.1 * width + c)
     (by rw [hsrc]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 hc)) _ _ fun k => hne _ _
 
 end Laws

@@ -15,7 +15,7 @@ The laws of `SmallTensor.ureadFlat` and `SmallTensor.uwriteFlat` (`HasFlatRepr.l
   `base ≤ q < base + m`, and unchanged otherwise. The writes are composed by `SmallTensor.unrolledSum`, a
   left fold of the writes with no `0 +` where it is unrolled: it is the `Fin.foldl` of the writes
   (`unrolledSum_eq_foldl`, for a zero that is a left unit, which the identity write is; see
-  `BlockWrites.run_unrolledSum`), so the law is the slot lemma `obs_foldl_eq_foldl` with one write per
+  `BlockWrites.run_unrolledSum`), so the law is the slot lemma `Fin.obs_foldl_eq_foldl` with one write per
   component.
 -/
 
@@ -73,7 +73,7 @@ theorem get_uwriteFlat {m : Nat} (ks : Ks) (base : USize) (r : SmallTensor R h(m
   let obs : { ks' : Ks // ArrayType.size ks' = ArrayType.size ks } → R := fun s =>
     ArrayType.get s.1 q (by rw [s.2]; exact hq)
   simp only [uwriteFlat, BlockWrites.run_unrolledSum]
-  refine (obs_foldl_eq_foldl _ obs (fun a : Fin m => base.toNat + a.1) (fun a _ => r[a]) q ?_ _).trans ?_
+  refine (Fin.obs_foldl_eq_foldl _ obs (fun a : Fin m => base.toNat + a.1) (fun a _ => r[a]) q ?_ _).trans ?_
   · intro a s
     have e := USize.toNat_add_toUSize base a.1 (by have := a.2; omega)
     simp only [obs, ArrayType.uset_eq]
@@ -83,10 +83,10 @@ theorem get_uwriteFlat {m : Nat} (ks : Ks) (base : USize) (r : SmallTensor R h(m
     · rw [ite_eq_right (by omega), ite_eq_right hc]
   · split
     · rename_i hb
-      exact foldl_update_of_eq _ _ q _ ⟨q - base.toNat, by omega⟩
+      exact Fin.foldl_update_of_eq _ _ q _ ⟨q - base.toNat, by omega⟩
         (fun a b e => Fin.ext (Nat.add_left_cancel e)) (by simp only; omega)
     · rename_i hb
-      exact foldl_update_of_forall_ne _ _ q _
+      exact Fin.foldl_update_of_forall_ne _ _ q _
         (fun a ha => hb ⟨by omega, by have := a.2; omega⟩)
 
 end SmallTensor

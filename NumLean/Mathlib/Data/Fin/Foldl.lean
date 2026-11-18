@@ -10,6 +10,11 @@ The value of an additive loop over `Fin n`, in `AddCommMonoid` and, for the alte
 `CommRing`. They do not apply at floats, which have no such instance. Also the loops of a `Bool` test
 (`foldl_eq_true_iff`), of a single overwriting step (`foldl_ite_eq`) and of a list-appending step
 (`foldl_append_of_step`).
+
+The slot lemma `obs_foldl_eq_foldl` (if every step of a `Fin.foldl` changes one slot, the observation of the
+slot `q` after the fold is the fold of the conditional updates of the slot) and the folds of the conditional
+updates at a slot that an index table hits once or never: `foldl_write_of_eq`, `foldl_write_of_forall_ne`,
+`foldl_update_of_eq` and `foldl_update_of_forall_ne`. `foldl_ite_eq` is the write lemma at `idx = Fin.val`.
 -/
 
 public section
@@ -42,20 +47,131 @@ theorem foldl_eq_true_iff {n : Nat} (g : Bool → Fin n → Bool) (Q : Fin n →
       hg, Fin.forall_fin_succ]
     tauto
 
+/-! ### The observation of one slot, and writes at a slot -/
+
+section Slot
+
+variable {σ α P : Type _} [DecidableEq P]
+
+/-- **The slot lemma.** If the step `k` changes the observation of the slot `q` by `g k` when it writes to
+`q` (`idx k = q`) and leaves it alone otherwise, the observation of the slot `q` after the `Fin.foldl` of
+the steps is the `Fin.foldl` of the conditional updates, from the observation of the start state. -/
+theorem obs_foldl_eq_foldl {n : Nat} (step : Fin n → σ → σ) (obs : σ → α) (idx : Fin n → P)
+    (g : Fin n → α → α) (q : P)
+    (hstep : ∀ (k : Fin n) (s : σ), obs (step k s) = if idx k = q then g k (obs s) else obs s)
+    (s : σ) :
+    obs (Fin.foldl n (fun s k => step k s) s) =
+      Fin.foldl n (fun acc k => if idx k = q then g k acc else acc) (obs s) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Fin.foldl_succ_last, Fin.foldl_succ_last, hstep,
+      ih (fun k => step k.castSucc) (fun k => idx k.castSucc) (fun k => g k.castSucc)
+        (fun k s => hstep k.castSucc s)]
+
+end Slot
+
+section Writes
+
+variable {α : Type _} {P : Type _} [DecidableEq P] {n : Nat}
+
+private theorem foldl_write_list_of_forall_ne (idx : Fin n → P) (w : Fin n → α) (p : P)
+    (l : List (Fin n)) (x : α) (hne : ∀ k ∈ l, idx k ≠ p) :
+    l.foldl (fun acc j => if idx j = p then w j else acc) x = x := by
+  induction l generalizing x with
+  | nil => rfl
+  | cons a t ih =>
+    simp only [List.foldl_cons, hne a List.mem_cons_self, ite_false]
+    exact ih x fun k hk => hne k (List.mem_cons_of_mem a hk)
+
+/-- A write at the position `p`: when the table hits `p` at the entry `k` and nowhere else, the fold of
+the writes `g k _ = w k` is `w k`. -/
+theorem foldl_write_of_eq (idx : Fin n → P) (w : Fin n → α) (p : P) (x : α) (k : Fin n)
+    (hinj : Function.Injective idx) (hk : idx k = p) :
+    Fin.foldl n (fun acc j => if idx j = p then w j else acc) x = w k := by
+  have key : ∀ (l : List (Fin n)) (x : α), k ∈ l →
+      l.foldl (fun acc j => if idx j = p then w j else acc) x = w k := by
+    intro l
+    induction l with
+    | nil => intro x h; simp at h
+    | cons a t ih =>
+      intro x h
+      by_cases hkt : k ∈ t
+      · simpa only [List.foldl_cons] using ih _ hkt
+      · have hka : a = k := by
+          rcases List.mem_cons.1 h with h | h
+          · exact h.symm
+          · exact absurd h hkt
+        subst hka
+        simp only [List.foldl_cons, hk, ite_true]
+        exact foldl_write_list_of_forall_ne idx w p t _ fun j hj hjp =>
+          hkt (hinj (hjp.trans hk.symm) ▸ hj)
+  rw [Fin.foldl_eq_finRange_foldl]
+  exact key _ x (List.mem_finRange k)
+
+/-- A position that the table never hits keeps its start value. -/
+theorem foldl_write_of_forall_ne (idx : Fin n → P) (w : Fin n → α) (p : P) (x : α)
+    (hne : ∀ k : Fin n, idx k ≠ p) :
+    Fin.foldl n (fun acc j => if idx j = p then w j else acc) x = x := by
+  rw [Fin.foldl_eq_finRange_foldl]
+  exact foldl_write_list_of_forall_ne idx w p _ x fun k _ => hne k
+
+/-- A position that the table never hits keeps its start value, for any update `g`. -/
+theorem foldl_update_of_forall_ne (idx : Fin n → P) (g : Fin n → α → α) (p : P) (x : α)
+    (hne : ∀ k : Fin n, idx k ≠ p) :
+    Fin.foldl n (fun acc j => if idx j = p then g j acc else acc) x = x := by
+  have key : ∀ (l : List (Fin n)) (x : α),
+      l.foldl (fun acc j => if idx j = p then g j acc else acc) x = x := by
+    intro l
+    induction l with
+    | nil => intro x; rfl
+    | cons a t ih => intro x; simp only [List.foldl_cons, hne a, ite_false]; exact ih x
+  rw [Fin.foldl_eq_finRange_foldl]
+  exact key _ x
+
+/-- An update at the position `p`: when the table hits `p` at the entry `k` and nowhere else, the fold of the
+conditional updates `g` is `g k` applied to the start value. -/
+theorem foldl_update_of_eq (idx : Fin n → P) (g : Fin n → α → α) (p : P) (x : α) (k : Fin n)
+    (hinj : Function.Injective idx) (hk : idx k = p) :
+    Fin.foldl n (fun acc j => if idx j = p then g j acc else acc) x = g k x := by
+  have none : ∀ (l : List (Fin n)) (x : α), k ∉ l →
+      l.foldl (fun acc j => if idx j = p then g j acc else acc) x = x := by
+    intro l
+    induction l with
+    | nil => intro x _; rfl
+    | cons a t ih =>
+      intro x h
+      have hne : idx a ≠ p := fun h' => h (List.mem_cons.2 (Or.inl (hinj (h'.trans hk.symm)).symm))
+      simp only [List.foldl_cons, hne, ite_false]
+      exact ih x fun h' => h (List.mem_cons_of_mem a h')
+  have key : ∀ (l : List (Fin n)) (x : α), l.Nodup → k ∈ l →
+      l.foldl (fun acc j => if idx j = p then g j acc else acc) x = g k x := by
+    intro l
+    induction l with
+    | nil => intro x _ h; simp at h
+    | cons a t ih =>
+      intro x hnd h
+      by_cases hkt : k ∈ t
+      · have hak : a ≠ k := fun e => (List.nodup_cons.1 hnd).1 (e ▸ hkt)
+        have hne : idx a ≠ p := fun h' => hak (hinj (h'.trans hk.symm))
+        simp only [List.foldl_cons, hne, ite_false]
+        exact ih x (List.nodup_cons.1 hnd).2 hkt
+      · have hka : a = k := by
+          rcases List.mem_cons.1 h with h | h
+          · exact h.symm
+          · exact absurd h hkt
+        subst hka
+        simp only [List.foldl_cons, hk, ite_true]
+        exact none t _ hkt
+  rw [Fin.foldl_eq_finRange_foldl]
+  exact key _ x (List.nodup_finRange n) (List.mem_finRange k)
+
+end Writes
+
 /-- The fold that overwrites its state at the step `q` only, with `g q`, ends with `g q`. -/
 theorem foldl_ite_eq {α : Type _} {n : Nat} (g : Fin n → α) (q : Nat) (hq : q < n) (a : α) :
-    Fin.foldl n (fun acc t => if t.1 = q then g t else acc) a = g ⟨q, hq⟩ := by
-  induction n with
-  | zero => exact absurd hq (Nat.not_lt_zero _)
-  | succ n ih =>
-    rw [Fin.foldl_succ_last]
-    by_cases h : n = q
-    · subst h
-      simp only [Fin.val_last, ↓reduceIte]
-      rfl
-    · have := ih (fun t => g t.castSucc) (by omega)
-      simp only [Fin.val_last, h, ↓reduceIte, Fin.val_castSucc] at this ⊢
-      exact this
+    Fin.foldl n (fun acc t => if t.1 = q then g t else acc) a = g ⟨q, hq⟩ :=
+  foldl_write_of_eq (fun t => t.1) g q a ⟨q, hq⟩ Fin.val_injective rfl
 
 /-- **A fold that appends a list per step.** If every step `F t` takes a state of the list `l` to a state of
 `l ++ L t` while the length stays at most `B`, the fold of the steps takes a state of `l` to a state of

@@ -16,7 +16,8 @@ An outer `USize` loop runs over the segments `o < no`; `cur` is the start of the
 which is `min` at `USize`); the body of the segment runs an inner `USize` loop over `cur ≤ k < stop`, and
 the outer loop goes on at `o + 1` from `next`. The facts that the specifications of these loops need are
 stated here once, for any loop given by its unfolding equation. The inner loops are
-`rangeLoop_eq_foldl` and the slot of a fold is `obs_foldl_eq_foldl` (both in `NumLean/Loop/Internal/RcoNative.lean`):
+`rangeLoop_eq_foldl` (in `NumLean/Loop/Internal/RcoNative.lean`) and the slot of a fold is
+`Fin.obs_foldl_eq_foldl` (in `NumLean/Mathlib/Data/Fin/Foldl.lean`):
 
 * the pointer facts through the link `hlp : Quot.mk _ (wrap sp hp) = p.pointers` of a store `sp` with the
   pointers of `p`: the read `toNat_toUSize_uget_pointers`, the first pointer `toUSize_uget_pointers_zero`,
@@ -25,7 +26,7 @@ stated here once, for any loop given by its unfolding equation. The inner loops 
   (also `p.stop o`, which is `p.start (o + 1)`, the next `cur`);
 * `segmentLoop_eq_foldl`: the outer loop from `o = 0` and `cur = pointers[0]` is the `Fin.foldl nOuter` of
   its body at `cur = p.start o` and `stop = p.stop o`;
-* `obs_foldl_eq_foldl` is the shape of `CompressedLayout.foldInner` per segment.
+* `Fin.obs_foldl_eq_foldl` is the shape of `CompressedLayout.foldInner` per segment.
 -/
 
 @[expose] public section

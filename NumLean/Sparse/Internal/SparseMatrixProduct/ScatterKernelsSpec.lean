@@ -20,12 +20,12 @@ output observed through `ArrayType.get`:
 * `scatterProductLoop` from the start `pointers[0]` is the `Fin.foldl` over the segments of its body, at
   the start `p.start o` and the end `p.stop o` of each segment (`segmentLoop_eq_foldl`); every body
   changes the entry `n` by the fold of its segment, so the entry `n` of the result is the `Fin.foldl`
-  over the segments of these folds (`obs_foldl_eq_foldl` with one slot), which is `foldInner`;
+  over the segments of these folds (`Fin.obs_foldl_eq_foldl` with one slot), which is `foldInner`;
 * in a segment, `scatterSegmentLoop` is the `Fin.foldl` of its steps over the `segmentLength o` stored
   positions (`rangeLoop_eq_foldl`); the step at `start o + t` changes only the slot of the stored index,
   `innerIndex (segmentPosition o t)` through `toNat_uget_eq_entry hlx`, by adding
   `L.values[segmentPosition o t] * xo`, so the entry `n` after the segment is `foldSegment` with
-  `if n' = n` (`obs_foldl_eq_foldl`, in `get_scatterSegmentLoop`).
+  `if n' = n` (`Fin.obs_foldl_eq_foldl`, in `get_scatterSegmentLoop`).
 
 The `USize` conversions are exact by the size test of the kernel (`fit_of_scatterProductKernel_eq_some`),
 and the scalar entries are read as the elements of their storages (`Tensor.getElem_eq_get_data`).
@@ -125,7 +125,7 @@ theorem get_scatterSegmentLoop (L : CompressedLayout R nOuter nInner) (sx : Stor
   change obs (loop (L.pattern.start o).toUSize ⟨out, hout⟩) = _
   rw [rangeLoop_eq_foldl (L.pattern.stop o).toUSize loop step
       (fun k s => by simp only [loop, step]; rw [scatterSegmentLoop]) _ hn ⟨out, hout⟩,
-    obs_foldl_eq_foldl _ obs (fun t => L.innerIndex (L.segmentPosition o t))
+    Fin.obs_foldl_eq_foldl _ obs (fun t => L.innerIndex (L.segmentPosition o t))
       (fun t acc => acc + L.values[L.segmentPosition o t] * xo) n hstep ⟨out, hout⟩]
   rfl
 
@@ -188,7 +188,7 @@ theorem getElem_scatterProductKernel (L : CompressedLayout R nOuter nInner) (sp 
     show n.1 < ArrayType.size (loop 0 (toUSize (uget sp 0 h0)) s0).1
     rw [(loop 0 (toUSize (uget sp 0 h0)) s0).2]; exact n.2)]
   change obs (loop 0 (toUSize (uget sp 0 h0)) s0) = _
-  rw [hloop, obs_foldl_eq_foldl _ obs (fun _ => ()) _ () hstep s0]
+  rw [hloop, Fin.obs_foldl_eq_foldl _ obs (fun _ => ()) _ () hstep s0]
   have h0n : obs s0 = 0 := ArrayType.get_replicate _ _ _ _
   rw [h0n]
   unfold foldInner

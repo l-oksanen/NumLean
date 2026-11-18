@@ -20,9 +20,9 @@ row kernel (`KernelsSpec.lean`: `ureadFlat_eq_getElem`, `getElem_uwriteFlat_bloc
   `(transpose L.values[k]).matVecMul xo` to the block `j'` and leaves the other blocks alone;
 * `getElem_blockScatterSegmentLoop`: the loop over the stored positions of the row `k`
   (`rangeLoop_eq_foldl`) changes the block `q` by the fold of the row over the stored index `q`
-  (`obs_foldl_eq_foldl`, the slot of a step being its stored index, read through `toNat_uget_eq_entry hlx`);
+  (`Fin.obs_foldl_eq_foldl`, the slot of a step being its stored index, read through `toNat_uget_eq_entry hlx`);
 * `getElem_blockScatterKernel`: the loop over the rows (`segmentLoop_eq_foldl`) from the zero output
-  changes the block `j` row by row (`obs_foldl_eq_foldl` with one slot), which is `foldInner`.
+  changes the block `j` row by row (`Fin.obs_foldl_eq_foldl` with one slot), which is `foldInner`.
 -/
 
 @[expose] public section
@@ -138,7 +138,7 @@ theorem getElem_blockScatterSegmentLoop (L : CompressedLayout (SmallTensor R h(m
   change obs (loop (L.pattern.start k).toUSize ⟨out, hout⟩) = _
   rw [rangeLoop_eq_foldl (L.pattern.stop k).toUSize loop step
       (fun kk s => by simp only [loop, step]; rw [blockScatterSegmentLoop]) _ hn ⟨out, hout⟩,
-    obs_foldl_eq_foldl _ obs (fun t => L.innerIndex (L.segmentPosition k t)) g q hstep ⟨out, hout⟩]
+    Fin.obs_foldl_eq_foldl _ obs (fun t => L.innerIndex (L.segmentPosition k t)) g q hstep ⟨out, hout⟩]
   rfl
 
 omit [HasDefaultFlatRepr R Ks] [Add R] [Mul R] in
@@ -219,7 +219,7 @@ theorem getElem_blockScatterKernel (L : CompressedLayout (SmallTensor R h(m, n))
     obtain ⟨c, rfl⟩ : ∃ c, a = SmallTensor.unflatten c := ⟨_, (SmallTensor.unflatten_flatIndex a).symm⟩
     rw [SmallTensor.get_getElem_eq_array_get, ArrayType.get_replicate, SmallTensor.getElem_zero]
   change obs (loop 0 (toUSize (uget sp 0 h0)) s0) = _
-  rw [hloop, obs_foldl_eq_foldl _ obs (fun _ => ()) G () hstep s0, h0j]
+  rw [hloop, Fin.obs_foldl_eq_foldl _ obs (fun _ => ()) G () hstep s0, h0j]
   unfold foldInner
   simp only [↓reduceIte]
   rfl
