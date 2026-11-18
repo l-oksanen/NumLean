@@ -18,7 +18,7 @@ The exact-arithmetic laws of the entry-wise tensor operations of `Tensor/Algebra
 (`getElem_zero`, `getElem_add`, `get_data_smul`, `flatEquiv_add`, …), the instances
 `instLawfulModuleOps`, `instLawfulAxpy`, `instLawfulAddMonoidOps`, `instLawfulAddGroupOps`,
 `instAddMonoid`, `instAddCommGroup`, `instModule` that `Ops.lean` lists, and the flat sum
-formulas `dot_eq_sum_data`, `sum_fin_flat`.
+formulas `dot_eq_sum_data`, `sum_fin_flat`, `dot_eq_sum_getComp`.
 -/
 
 @[expose] public section
@@ -272,5 +272,17 @@ theorem sum_fin_flat {M : Type*} [AddCommMonoid M] (g : Fin (nI * nX) → M) :
   ext
   simp [finProdFinEquiv_apply_val, IndexType.equivFin, IndexType.toFin_fromFin, Nat.mul_comm,
     Nat.add_comm]
+
+open scoped Bridge in
+variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K] [LawfulRingOps K]
+  [LawfulTensorRingOps Ks K] in
+/-- `Tensor.dot` as a sum over the entries and their flat components. -/
+theorem dot_eq_sum_getComp (x y : Tensor X I) :
+    x.dot (R := K) y =
+      ∑ i : I, ∑ j : Fin nX,
+        star (HasFlatRepr.getComp (Ks := Ks) x[i] j.1 j.2) *
+          HasFlatRepr.getComp (Ks := Ks) y[i] j.1 j.2 := by
+  rw [Tensor.dot_eq_sum_data, Tensor.sum_fin_flat (I := I)]
+  simp only [Tensor.flatEquiv_apply_get, Tensor.getComp_getElem_eq_get]
 
 end NumLean.Tensor

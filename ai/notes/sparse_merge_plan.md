@@ -1628,6 +1628,10 @@ every deletion with the declaration that replaces it.
 
 - `CooTensor.Internal.foldl_cond_start` (`CooTensor/ToDense.lean`): moved to `Fin.foldl_cond_start` in `NumLean/Mathlib/Data/Fin/Foldl.lean` (same statement, `[Add X] [Zero X]`; the file still imports only Mathlib). The use in `condFold_append` is renamed.
 
+- `CooTensor.Internal.fromFin_eq_of_val` (`CooTensor/Compress.lean`) -> `IndexType.fromFin_eq_of_val` (`Index/IndexType.lean`, after `toFin_fromFin`, same statement); no `IndexType` lemma in `NumLean/Index/` gave it. Uses in `CooTensor.lean` and `BlockMatrixProduct/ExpandSpec.lean` renamed.
+- `SparseVector.Internal.toNat_cast_of_lt` (`SparseVector/MergeSpec.lean`) -> `IndexInteger.toNat_cast_of_lt` (`Storage/IndexIntegerLemmas.lean`, same statement). The two uses in `entryList_mergeLoop` renamed.
+- `SparseVector.Internal.dot_eq_sum_getComp` (`SparseVector/Dot.lean`) -> `Tensor.dot_eq_sum_getComp` (`Tensor/Algebra/Module.lean`, after `sum_fin_flat`, same statement). The uses in `dot_gatherAt_eq_dot` renamed; no new import.
+
 #### 3. Moved, renamed and deleted files
 
 

@@ -76,13 +76,6 @@ theorem entry_findSorted {len : Nat} (idx : IndexArray len) (hs : idx.Sorted 0 l
   | none =>
     exact (hnone fun j hj => (IndexArray.findSorted_eq_none_iff hs c).1 hf j (Nat.zero_le _) j.2 hj).symm
 
-omit [Add X] [Zero X] in
-/-- A position stored as `(toFin i).1` is `i`. -/
-theorem fromFin_eq_of_val {I : Type*} {nI : Nat} [IndexType I nI] (i : I) (q : Nat) (hq : q < nI)
-    (h : q = (toFin i).1) : (fromFin ⟨q, hq⟩ : I) = i := by
-  rw [show (⟨q, hq⟩ : Fin nI) = toFin i from Fin.ext h]
-  exact IndexType.fromFin_toFin i
-
 end CooTensor.Internal
 
 end NumLean

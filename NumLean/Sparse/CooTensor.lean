@@ -246,7 +246,7 @@ theorem getElem_toSparseVector (x : CooTensor X I) (i : I) :
   rw [SparseVector.getElem_eq_get, SparseVector.get]
   refine Internal.entry_findSorted _ (sorted_compress x) _ _ _ (fun j hj => ?_) (fun h => ?_)
   · exact (getElem_values_compress x j).trans
-      (by rw [Internal.fromFin_eq_of_val i _ ((compress x).bounded j) hj])
+      (by rw [IndexType.fromFin_eq_of_val i _ ((compress x).bounded j) hj])
   · refine getElem_toDense_of_forall_ne x i fun k hk => ?_
     obtain ⟨j, hj⟩ := (exists_indices_compress_iff x _).2 ⟨k, hk⟩
     exact h j hj
@@ -280,7 +280,7 @@ theorem toDense_compress (x : CooTensor X I) : toDense (compress x) = toDense x 
           fun e => e ▸ hj⟩
       refine (Internal.condFold_of_unique _ _ _ j hu 0).trans ?_
       rw [SparseVector.Internal.zero_add_of_flat, getElem_values_compress,
-        Internal.fromFin_eq_of_val i _ _ hj]
+        IndexType.fromFin_eq_of_val i _ _ hj]
     · refine (Internal.condFold_of_forall_ne _ _ _ (fun j hj => h ?_) 0).trans
         (getElem_toDense_of_forall_ne x i fun k hk => h ⟨k, hk⟩).symm
       exact (exists_indices_compress_iff x _).1 ⟨j, hj⟩
