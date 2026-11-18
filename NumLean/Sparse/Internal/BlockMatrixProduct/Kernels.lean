@@ -22,8 +22,8 @@ public import NumLean.Storage.Internal.IndexArray.Raw
 /-!
 # The row kernel of the block product: gather, block product and segmented sum in one pass
 
-`A *ᵥ x` for `A : CsrMatrix (SmallTensor R h(m, n)) I J` and `x : Tensor (SmallTensor R h(n)) J` is, per rule 3 of the
-plan, a gather of the blocks of `x` at the column indices, one small product `v.matVecMul xb` per stored
+`A *ᵥ x` for `A : CsrMatrix (SmallTensor R h(m, n)) I J` and `x : Tensor (SmallTensor R h(n)) J` is, per rule 3 of `ai/notes/sparse_first_pass_plan.md`,
+a gather of the blocks of `x` at the column indices, one small product `v.matVecMul xb` per stored
 block, and a segmented sum over the row pointers. As in the product with scalar entries
 (`Internal/SparseMatrixProduct/Kernels.lean`), the kernel does the three in one pass over the pointers:
 neither the gathered blocks (`nnz * n` scalars) nor the products (`nnz * m`) are stored. NumLean's batched

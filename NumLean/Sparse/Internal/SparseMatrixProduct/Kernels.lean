@@ -7,7 +7,7 @@ public import NumLean.Tensor.CompressedLemmas
 # The row kernel of the products: gather, multiply and segmented sum in one pass
 
 The product that sums over the stored entries of one segment (`CsrMatrix *ᵥ x`, a row of CSR;
-`x *ᵥ CscMatrix`, a column of CSC) is, per rule 3 of the plan, a gather of `x` at the stored indices, a
+`x *ᵥ CscMatrix`, a column of CSC) is, per rule 3 of the plan (`ai/notes/sparse_first_pass_plan.md`), a gather of `x` at the stored indices, a
 multiplication by the stored values, and a segmented sum over the pointers. The kernel does the three in
 one pass over the pointers: for each segment `o` an accumulator starts at `0`, then
 `acc + vals[k] * x[idx[k]]` runs for the stored positions `k` of the segment, and the result is written to

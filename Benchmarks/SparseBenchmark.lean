@@ -4,7 +4,7 @@ import NumLean
 /-!
 # Benchmark of the products of a CSR matrix with a dense vector, against a C CSR loop
 
-Rule 5 of the plan: `A *ᵥ x` (the row kernel) and `x *ᵥ A` (the scatter kernel) of a `CsrMatrix Float64`
+Rule 5 of the plan (`ai/notes/sparse_first_pass_plan.md`): `A *ᵥ x` (the row kernel) and `x *ᵥ A` (the scatter kernel) of a `CsrMatrix Float64`
 against the plain C loops of `Benchmarks/CBaseline/sparse/spmv.c`, which builds the same matrices with the same
 generators. Two matrices, each with the pointers and the indices at both storage widths (forced with
 `CsrMatrix.ofBuffers32`/`ofBuffers64`, since `IndexArray.ofFn` would choose 32 bits for both):

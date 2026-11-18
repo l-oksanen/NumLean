@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Benchmark of `diagonal` and `submatrix` of a `CsrMatrix Float64` against a C loop (rule 3 of
-# ai/notes/fem_support_plan.md), on the 5-point Laplacian of a 1000 x 1000 grid (n = 10^6 rows, 4 996 000
+# ai/notes/sparse_fem_support_plan.md), on the 5-point Laplacian of a 1000 x 1000 grid (n = 10^6 rows, 4 996 000
 # entries), pointers and indices at 32 and 64 bits: the diagonal, `A.submatrix free free` and
 # `A.submatrix free fixed`, `free` the interior nodes of the grid and `fixed` the boundary nodes.
 #

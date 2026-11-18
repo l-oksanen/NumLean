@@ -1,7 +1,7 @@
 # kernel max_ratio reason
 # Budget of the library side of `sparseBenchmark --lines --select` against Benchmarks/CBaseline/sparse/select.c (median
 # over the rounds of lean/c), run by scripts/bench_select.sh on an idle machine. Rule 3 of
-# ai/notes/fem_support_plan.md: at most 1.5 times a plain C loop. A measured ratio above the budget is a finding,
+# ai/notes/sparse_fem_support_plan.md: at most 1.5 times a plain C loop. A measured ratio above the budget is a finding,
 # not a reason to raise it. A record with `gated: false` does not settle the budget.
 csr_diagonal_laplace5_i32 1.5 rule 3: at most 1.5x the C loop (one bisection per row)
 csr_diagonal_laplace5_i64 1.5 rule 3: at most 1.5x the C loop (one bisection per row)

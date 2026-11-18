@@ -6,7 +6,7 @@ public import NumLean.Sparse.Internal.SparseMatrixProduct.Kernels
 # The column kernel of the products: a scaled scatter-add, segment by segment
 
 The product that sums over the stored entries of one inner index (`CscMatrix *ᵥ x`, a row of a CSC
-matrix; `x *ᵥ CsrMatrix`, a column of a CSR matrix) is, per rule 3 of the plan, a scatter-add: the
+matrix; `x *ᵥ CsrMatrix`, a column of a CSR matrix) is, per rule 3 of the plan (`ai/notes/sparse_first_pass_plan.md`), a scatter-add: the
 output starts at `0` (`ArrayType.replicate`, the storage of `Tensor.replicate 0`), and for the segments
 `o` in increasing order, `xo = x[o]` is read once, then for the stored positions `k` of the segment
 `out[idx[k]] := out[idx[k]] + vals[k] * xo` is written in place. An output entry so receives its

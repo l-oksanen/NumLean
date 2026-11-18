@@ -24,7 +24,7 @@ import sys
 # (path, kind) -> allowed count. Every entry is permanent; a site that is added needs a reason here.
 ALLOW = {
     # Permanent: the reinterpreting view `IndexArray.unsafeStorage` for foreign code and tests; it defines
-    # no logical value (rule 1 of ai/notes/kernel_definitions_plan.md)
+    # no logical value (rule 1 of ai/notes/sparse_kernel_definitions_plan.md)
     ("NumLean/Storage/Internal/IndexArray/Raw.lean", "unsafeCast"): 1,
     # the same view, `unsafe def unsafeStorage`
     ("NumLean/Storage/Internal/IndexArray/Raw.lean", "unsafe"): 1,
