@@ -84,6 +84,11 @@ lean_exe prodIndexBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe finIndexBench where
+  root := `Benchmarks.FinIndexBench
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe scalarCompareBenchmark where
   root := `Benchmarks.ScalarCompareBenchmark
   supportInterpreter := true

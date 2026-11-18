@@ -63,18 +63,31 @@ theorem int32_toNat_toUInt32_of_toInt_nonneg {i : Int32} (h : 0 ≤ i.toInt) :
     i.toUInt32.toNat = i.toNatClampNeg :=
   Int32.toNat_toUInt32_of_le (Int32.le_iff_toInt_le.mpr (by simpa using h))
 
-/-- The run-time body of `instUntypedIndexFinInt64`: `ofRaw i h` is `i.toUInt64.toNat`, a machine
+/-- `i.toUInt64.toNat` with the sign bit masked off: the same number when `0 ≤ i.toInt`
+(`int64ToNatMasked_eq`). The mask shows the C compiler that the value is below `2 ^ 63`, a scalar
+`Nat`, so the big-number branch of `lean_uint64_to_nat` and of the conversions after it is removed
+(with it, a `Nat` made from a loop counter keeps the accumulators of the loop on the stack). -/
+@[inline] def int64ToNatMasked (i : Int64) : Nat := (i.toUInt64 &&& 0x7FFFFFFFFFFFFFFF).toNat
+
+theorem int64ToNatMasked_eq {i : Int64} (h : 0 ≤ i.toInt) : int64ToNatMasked i = i.toNatClampNeg := by
+  have h1 := int64_toNat_toUInt64_of_toInt_nonneg h
+  have h2 : i.toInt < 2 ^ 63 := Int64.toInt_lt i
+  have h3 : i.toUInt64.toNat < 2 ^ 63 := by rw [h1]; simp only [Int64.toNatClampNeg]; omega
+  rw [int64ToNatMasked, UInt64.toNat_and, ← h1]
+  show i.toUInt64.toNat &&& (2 ^ 63 - 1) = _
+  rw [Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt h3]
+
+/-- The run-time body of `instUntypedIndexFinInt64`: `ofRaw i h` is `int64ToNatMasked i`, a machine
 conversion, instead of `i.toNatClampNeg = i.toInt.toNat`; equal on the domain `0 ≤ i.toInt`
 (`instUntypedIndexFinInt64_eq_impl`). Not an instance. -/
 @[instance_reducible]
 def instUntypedIndexFinInt64Impl {n : Nat} :
     UntypedIndex (Fin n) Int64 (fun i => 0 ≤ i.toInt ∧ i.toInt < n) where
-  ofRaw i h := ⟨i.toUInt64.toNat, by
-    rw [int64_toNat_toUInt64_of_toInt_nonneg h.1]; simp only [Int64.toNatClampNeg]; omega⟩
+  ofRaw i h := ⟨int64ToNatMasked i, by
+    rw [int64ToNatMasked_eq h.1]; simp only [Int64.toNatClampNeg]; omega⟩
   ofRaw_injective {i j} hi hj h := by
     have := congrArg Fin.val h
-    simp only [int64_toNat_toUInt64_of_toInt_nonneg hi.1, int64_toNat_toUInt64_of_toInt_nonneg hj.1,
-      Int64.toNatClampNeg] at this
+    simp only [int64ToNatMasked_eq hi.1, int64ToNatMasked_eq hj.1, Int64.toNatClampNeg] at this
     exact Int64.toInt_inj.mp (by omega)
 
 /-- Compiled code reads through `instUntypedIndexFinInt64Impl`: no `Int` at run time. -/
@@ -84,7 +97,7 @@ def instUntypedIndexFinInt64Impl {n : Nat} :
   unfold instUntypedIndexFinInt64 instUntypedIndexFinInt64Impl
   congr 1
   funext i h
-  exact Fin.ext (int64_toNat_toUInt64_of_toInt_nonneg h.1).symm
+  exact Fin.ext (int64ToNatMasked_eq h.1).symm
 
 /-- The run-time body of `instUntypedIndexFinInt32`: `ofRaw i h` is `i.toUInt32.toNat`, a machine
 conversion, instead of `i.toNatClampNeg = i.toInt.toNat`; equal on the domain `0 ≤ i.toInt`

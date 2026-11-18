@@ -15,12 +15,13 @@ of this module (`NumLean.CodegenCheck`):
   `mem` is erased, so the structure `IdxOf` is the machine integer itself.
 * (b) **Machine reads on `Float64^[m, n]`.** `A[i, j]` with `i j : Idx64 0 _`, with raw `Int64` and bound
   hypotheses, with `Idx32`, and the write `setElem A (i, j) v` with `Idx64`, compile to `UInt64.toNat`
-  (`UInt32.toNat`) of the two values, the row-major offset `j + m * i` of `Tensor.get` (one `Nat.mul`, one
-  `Nat.add`, on scalars: the same instructions as the reference read at `Fin` indices), and one
-  `ureadFloat`/`uwriteFloat`. There is no `Int` operation: the run-time bodies
+  (`UInt32.toNat`) of the two values, the row-major offset `j + m * i` in `USize` (one `USize.mul`, one
+  `USize.add`: `IndexType.toUSize` of the product instance, through `Tensor.getImpl`/`setImpl`; the same
+  instructions as the reference read at `Fin` indices), and one `ureadFloat`/`uwriteFloat`. There is no
+  `Nat` arithmetic and no `Int` operation: the run-time bodies
   `instUntypedIndexFinInt64Impl`/`instUntypedIndexFinInt32Impl` (`@[csimp]`,
-  `NumLean/Index/Instances/UntypedIndex.lean`) replace the logical `i.toInt.toNat` by `i.toUInt64.toNat`.
-  The hot-path preset allows only `Nat.mul` and `Nat.add`, and their counts equal those of the `Fin` read.
+  `NumLean/Index/Instances/UntypedIndex.lean`) replace the logical `i.toInt.toNat` by the machine
+  conversion. The branch on `fitsWord` leaves no trace.
 * (c) **`Idx` tensors.** `A[i, j]` with `Idx64` indices on `Float64^[Idx 0 m, Idx 0 n]` has no float boxing,
   no closure and no constructor, but it does `Int` arithmetic, by design of the index type:
   `Idx.instIndexType` (`NumLean/Index/Instances/Idx.lean`) has the size `(hi - lo).toNat` and the offset
@@ -98,21 +99,21 @@ run_meta do
   setElem A (i, j) v (by get_elem_tactic)
 
 run_meta do
-  -- The reference itself is the scalar row-major offset and one read.
-  assertHotPath ``readFinRef (allow := ["Nat.mul", "Nat.add"])
+  -- The reference itself is the machine-word row-major offset and one read.
+  assertHotPath ``readFinRef
   assertIRHas ``readFinRef ["NumLean.Bytes.ureadFloat"] (family := true)
-  let refMul ← countIn ``readFinRef "Nat.mul"
-  let refAdd ← countIn ``readFinRef "Nat.add"
+  let refMul ← countIn ``readFinRef "USize.mul"
+  let refAdd ← countIn ``readFinRef "USize.add"
   unless refMul == 1 && refAdd == 1 do
-    throwError "readFinRef: expected one Nat.mul and one Nat.add, got {refMul} and {refAdd}"
-  for decl in [``readIdx64Fin, ``readInt64Fin, ``readIdx32Fin, ``writeIdx64Fin] do
-    assertIRLacks decl ["Int64.toInt", "Int32.toInt", "Int.toNat", "Int.sub", "Int.ofNat"]
-      (family := true)
-    assertHotPath decl (allow := ["Nat.mul", "Nat.add"])
-    let mul ← countIn decl "Nat.mul"
-    let add ← countIn decl "Nat.add"
+    throwError "readFinRef: expected one USize.mul and one USize.add, got {refMul} and {refAdd}"
+  for decl in [``readFinRef, ``readIdx64Fin, ``readInt64Fin, ``readIdx32Fin, ``writeIdx64Fin] do
+    assertIRLacks decl ["Int64.toInt", "Int32.toInt", "Int.toNat", "Int.sub", "Int.ofNat", "Nat.mul",
+      "Nat.add", "fitsWord", "Nat.decLt"] (family := true)
+    assertHotPath decl
+    let mul ← countIn decl "USize.mul"
+    let add ← countIn decl "USize.add"
     unless mul == refMul && add == refAdd do
-      throwError "{decl}: {mul} Nat.mul and {add} Nat.add, the Fin read has {refMul} and {refAdd}"
+      throwError "{decl}: {mul} USize.mul and {add} USize.add, the Fin read has {refMul} and {refAdd}"
   for decl in [``readIdx64Fin, ``readInt64Fin, ``writeIdx64Fin] do
     assertIRHas decl ["UInt64.toNat"] (family := true)
   assertIRHas ``readIdx32Fin ["UInt32.toNat"] (family := true)
@@ -139,8 +140,8 @@ run_meta do
 
 /-! ### (d) The loop `for_all (i : Idx64 0 n) in 0...n` (`NumLean/Loop/IdxRange.lean`)
 
-The forward stencil on `Float64^[n + 2]`. The loop function is the copy of `foldRcoNativeLoop` specialised
-for it (`foldRcoNativeLoop._at_.….spec_…`): its counter is a `u64`, stepped by `Int64.add`, and it has no `Int`
+The forward stencil on `Float64^[n + 2]`. The loop function is the copy of `foldRcoNativeCore` specialised
+for it (`foldRcoNativeCore._at_.….spec_…`): its counter is a `u64`, stepped by `Int64.add`, and it has no `Int`
 operation, no allocation, no float boxing and no `Nat` arithmetic (a read is `UInt64.toNat` of the index and
 one `ureadFloat`). The bounds are converted once, before the loop: `Int.ofNat` of `0` (an initialisation
 constant) and of `n`, the clamp `max 0 n` (`Int.decLe`), and `Int64.ofInt` of each bound. -/
@@ -160,10 +161,10 @@ def intNeedles : List String :=
 
 run_meta do
   let decl := ``forwardLoopIdx64
-  -- The loop functions of the family: the specialised `foldRcoNativeLoop` (and its `_redArg`).
+  -- The loop functions of the family: the specialised `foldRcoNativeCore` (and its `_redArg`).
   let loops := (← irDeclsOfFamily decl (boxed := false) (closed := false)).filter fun d =>
-    containsStr d.name.toString "foldRcoNativeLoop"
-  if loops.isEmpty then throwError "{decl}: no specialised foldRcoNativeLoop in the family"
+    containsStr d.name.toString "foldRcoNativeCore"
+  if loops.isEmpty then throwError "{decl}: no specialised foldRcoNativeCore in the family"
   for d in loops do
     -- The whole preset, with nothing allowed, and no `Int` operation.
     assertHotPath d.name (family := false)
@@ -189,7 +190,7 @@ run_meta do
 /-! ### (e) Form 2: `for_all (i : Idx 0 n) in 0...n` (`NumLean/Loop/IdxRange.lean`)
 
 A read-only reduction on `Float64^[n]`. The body is elaborated twice, so the family has two specialised copies
-of `foldRcoNativeLoop`:
+of `foldRcoNativeCore`:
 
 * the machine copy (`Int64.decLt`, `Int64.add`): a `u64` counter, the `Float` accumulator unboxed, a read is
   `UInt64.toNat` of the index and one `ureadFloat`; no `Int` operation, no allocation, nothing of the hot-path
@@ -211,7 +212,7 @@ set_option backward.do.legacy false in
 run_meta do
   let decl := ``reduceSqForm2
   let loops := (← irDeclsOfFamily decl (boxed := false) (closed := false)).filter fun d =>
-    containsStr d.name.toString "foldRcoNativeLoop"
+    containsStr d.name.toString "foldRcoNativeCore"
   let mut machine := #[]
   let mut intLoops := #[]
   for d in loops do

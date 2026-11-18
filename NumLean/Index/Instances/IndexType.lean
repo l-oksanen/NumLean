@@ -69,6 +69,14 @@ instance instProd {I J nI nJ} [IndexType I nI] [IndexType J nJ] : IndexType (I �
   toFin := fun ab =>
     ⟨(toFin ab.2).1 + nJ * (toFin ab.1).1, (finProdFinEquiv (toFin ab.1, toFin ab.2)).2⟩
   fromFin := fun k => (fromFin k.divNat, fromFin k.modNat)
+  toUSize := fun ab => toUSize ab.2 + sizeUSize J * toUSize ab.1
+  toUSize_eq := fun ab => by
+    rw [toUSize_eq, toUSize_eq, sizeUSize_eq]
+    show _ = USize.ofNat ((toFin ab.2).1 + nJ * (toFin ab.1).1)
+    simp [Nat.toUSize]
+  sizeUSize := sizeUSize I * sizeUSize J
+  sizeUSize_eq := by
+    rw [sizeUSize_eq, sizeUSize_eq]; simp [Nat.toUSize]
   left_inv := fun ab => by
     change
       (fromFin (finProdFinEquiv.symm (finProdFinEquiv (toFin ab.1, toFin ab.2))).1,
