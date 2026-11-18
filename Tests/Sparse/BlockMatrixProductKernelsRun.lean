@@ -27,7 +27,7 @@ infinities and the payloads of NaN are distinguished):
   `v[a, b] * y[i][a]`). Several rows store the same column (checked on the
   pattern `random`), so an output block receives several additions.
 
-The block shapes are `h(3, 3)` and `h(2, 3)`, which NumLean's small tensors store as structures (generated
+The block shapes are `h(3, 3)` and `h(2, 3)`, which small tensors store as structures (generated
 code), and `h(5, 2)`, which they store packed (no generated code). The patterns are those of the kernel
 tests of the products with scalar entries: empty rows, one full row, `nnz = 0`, no row and no column,
 pseudo-random rows; the pointers and the indices are in each of the three storages independently

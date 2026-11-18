@@ -24,9 +24,12 @@ choice away) and is the two-input form of the template: `checkNestedDispatch` as
 array, the formula `addFormula` once in each cold branch, and nine kernel copies, one per pair of storages,
 whose merge loops read the packed words of both inputs at their widths, with no `box`. The loops pass the
 hot-path preset with three exemptions: the `Nat.shiftRight`/`Nat.mul` of `Buffer.push` and `HasFlatRepr.push`
-on the output buffers, the `Nat.mul` of the `Nat` offsets at which `HasFlatRepr.get` reads the two entries of
-a two-sided position (both recorded in `NUMLEAN_GAPS.md`), and the pair that the loop returns once at its
-exit. The family has no closure and no instance object, and a two-sided entry is one `Float.add`.
+on the output buffers (the merge and compaction loops, `mergeLoop` and `compactLoop`, still push with `push`, because
+their output count is not a loop variable, so `Buffer.pushAt` is not used there; `ai/notes/sparse_merge_gaps.md`,
+"`Buffer.push` without `Nat` arithmetic"), the `Nat.mul` of the `Nat` offsets at which `HasFlatRepr.get` reads the
+two entries of a two-sided position (`ai/notes/sparse_merge_gaps.md`, "Reads and writes of a small tensor at a
+`USize` offset": only `SmallTensor.ureadFlat` and `uwriteFlat` were added, not a `USize`-offset `HasFlatRepr.get`),
+and the pair that the loop returns once at its exit. The family has no closure and no instance object, and a two-sided entry is one `Float.add`.
 -/
 
 namespace NumLean.SparseVectorIRTests
@@ -70,8 +73,9 @@ run_meta do
     "Float.add"] (family := true)
   -- the exemptions of the merge loops: `Nat.shiftRight`/`Nat.mul` of `Buffer.push` and `HasFlatRepr.push`
   -- (the byte size of the output buffers) and `Nat.mul` of the `Nat` offsets of `HasFlatRepr.get` at a
-  -- two-sided position (`NUMLEAN_GAPS.md`), and the pair of the output store and values that the loop
-  -- returns once, at its exit
+  -- two-sided position (`ai/notes/sparse_merge_gaps.md`, "Reads and writes of a small tensor at a `USize`
+  -- offset": no `USize`-offset `HasFlatRepr.get` was added), and the pair of the output store and values that the
+  -- loop returns once, at its exit; `mergeLoop` and `compactLoop` keep `push` (their count is not at hand)
   checkNestedDispatch ``addProbe ``SparseVector.Internal.addFormula
     (allow := ["Nat.shiftRight", "Nat.mul", "ctor_0[Prod.mk]"])
 

@@ -18,7 +18,7 @@ nine kernel copies, which read the packed words with no `box`. The family has no
 no instance object (no `IndexInteger.mk`, no `SmallTensorOps` instance) outside the cold fall back: the 32-bit and
 64-bit stores are read as packed words, and the step is specialised into the loops. The formula is
 `@[nospecialize]` (at a concrete scalar and a symbolic shape `SmallTensor.matVecMul` does not compile,
-`NUMLEAN_GAPS.md`, "Code generation of `SmallTensor.matVecMul` at a concrete scalar"), so the cold branches pass it
+`ai/notes/sparse_merge_gaps.md`, "Code generation of `SmallTensor.matVecMul` at a concrete scalar", not done), so the cold branches pass it
 the instance objects of `Float64`: closed constants, built once, and only the declarations that call the
 formula mention an `SmallTensorOps` instance (`assertNoInstancesOutsideFallback`, and `checkNestedDispatch` with
 `coldInstances`).
@@ -42,8 +42,8 @@ open NumLean NumLean.CodegenCheck NumLean.DispatchCheck
 /-- The family of `decl` has no closure (`app`, `pap`) and no instance object (`IndexInteger.mk`, an
 `SmallTensorOps` instance) outside the cold fall back to `formula`: the closed constants (built once at
 initialization) are not read, and an `SmallTensorOps` instance is mentioned only by the declarations that call
-`formula`, which is `@[nospecialize]` and takes the instance objects of the scalar (`NUMLEAN_GAPS.md`, "Code
-generation of `SmallTensor.matVecMul` at a concrete scalar"). The kernels and their loops mention none. -/
+`formula`, which is `@[nospecialize]` and takes the instance objects of the scalar (`ai/notes/sparse_merge_gaps.md`, "Code
+generation of `SmallTensor.matVecMul` at a concrete scalar", not done). The kernels and their loops mention none. -/
 meta def assertNoInstancesOutsideFallback (decl formula : Lean.Name) : Lean.CoreM Unit := do
   for d in ← irDeclsOfFamily decl (boxed := false) (closed := false) do
     let t := toString (Lean.format d)

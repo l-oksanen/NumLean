@@ -62,7 +62,7 @@ abbrev BlockVecMat (m n : Nat) : Type :=
 /-- The block matrix of the pattern `ptrs`, `inds` (valid, in the storages of bounds `pb` and `ib`), checked
 at the shape `h(m, n)` of the blocks. `mv` is `A *ᵥ x` and `vm` is `x *ᵥ A`, given by the caller at a literal
 shape: their bodies are inlined into the caller, so that the block step of the kernel is built at the literal shape, and at the
-variable shape of `checkShape` the code generator does not finish (`NUMLEAN_GAPS.md`). -/
+variable shape of `checkShape` the code generator does not finish (`ai/notes/sparse_merge_gaps.md`, "Code generation of `SmallTensor.matVecMul` at a concrete scalar", not done). -/
 unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed pb ib m n : Nat)
     (integral : Bool) (hpb : 0 < pb) (hib : 0 < ib) (mv : BlockMatVec m n) (vm : BlockVecMat m n) :
     IO Unit := do

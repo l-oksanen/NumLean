@@ -31,7 +31,7 @@ example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) (i : Fin 2) (j : Fin 4) :
     (CscMatrix.toDense A.transpose)[j, i] = (CsrMatrix.toDense A)[i, j] :=
   CsrMatrix.getElem_toDense_transpose A i j
 
--- for scalar entries, with NumLean's `Tensor.transpose`
+-- for scalar entries, with `Tensor.transpose`
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) :
     CscMatrix.toDense A.transpose = (CsrMatrix.toDense A).transpose := CsrMatrix.toDense_transpose A
 

@@ -14,7 +14,7 @@ generators. Two matrices, each with the pointers and the indices at both storage
 * `random10`: `n = 10^6` rows with 10 distinct sorted columns each, drawn by xorshift64 (rejection of
   repeated columns), the values in `[-1, 1)` from a second xorshift64 stream.
 
-The vector `x` has the entries `2 u - 1` of a third stream. The generators are the xorshift64 of NumLean's
+The vector `x` has the entries `2 u - 1` of a third stream. The generators are the xorshift64 of
 `FmaBenchmark` (`nextRand`), and a draw `s` becomes `(s >>> 11) / 2^53 ∈ [0, 1)`; the C side has the same
 constants and the same order of draws, so both sides time the same matrix.
 
@@ -25,7 +25,7 @@ Kernel names `csr_matvec_<matrix>_<width>` and `csr_vecmat_<matrix>_<width>` wit
 `@[noinline]` function that computes the whole product and returns a checksum (three entries of the result
 and the token), so that nothing is hoisted out of the timing loop or shared between passes. The line is
 `kernel n ns_per_op`, with `n` the number of rows and `ns_per_op` the minimum over the passes of the time of
-one product (the line format of NumLean's `scripts/c_baseline.sh`), on stdout; the checksum of the last pass
+one product (the line format of `scripts/c_baseline.sh`), on stdout; the checksum of the last pass
 goes to stderr as `guard <kernel> <bits>`, equal to the C side's. Everything else goes to stderr.
 
 Before the timing the 32-bit and 64-bit matrices are checked once to give bit-identical products.
@@ -43,7 +43,7 @@ the stored blocks and row-major in the block; `x` is `3 n` draws `2 u - 1` of th
 names `bsr3_matvec_laplace5_<width>` and `bsr3_vecmat_laplace5_<width>`, `width` being `i32` or `i64`, and
 `n` the number of block rows. The checksum is that of the flat scalars of the product (`3 n` of them): three
 entries and the token. The values and the vector are generated straight into `Buffer Float64`, the storage
-of a `Tensor Float64` at the pin, and wrapped as `Tensor (SmallTensor Float64 h(3, 3)) (Fin nnz)` without a copy
+of a `Tensor Float64`, and wrapped as `Tensor (SmallTensor Float64 h(3, 3)) (Fin nnz)` without a copy
 (`Tensor.ofFlat`); the pointers and the indices are forced to both widths as above. The C side sums in the
 order of the fold, so the guards agree bit for bit. Run through `scripts/bench_bsrmv.sh`.
 
@@ -75,14 +75,14 @@ to check the format; `runs` defaults to 10. Run only through `scripts/bench_spmv
 `scripts/bench_bsrmv.sh` with `--blocks`, `scripts/bench_select.sh` with `--select`), on an idle machine.
 
 The code is in this file, not in a module that it imports: Lake builds the root module of an executable
-and the modules of the libraries of the package, and the lakefile has no library for the benchmarks.
+and the modules of the libraries of the lakefile, and the lakefile has no library for the benchmarks.
 -/
 
 open NumLean
 
 namespace Benchmarks.SparseBenchmark.SparseMatrixProduct
 
-/-- The xorshift64 step of NumLean's `FmaBenchmark`. -/
+/-- The xorshift64 step of `FmaBenchmark`. -/
 @[inline] def nextRand (s : UInt64) : UInt64 :=
   let s := s ^^^ (s <<< 13)
   let s := s ^^^ (s >>> 7)
