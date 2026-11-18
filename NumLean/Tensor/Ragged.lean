@@ -173,10 +173,10 @@ namespace IndexArray
 variable {n : Nat}
 
 /-- `OffsetsValid` of a wrapped 64-bit buffer is `Tensor.OffsetsValid` of the buffer. -/
-theorem offsetsValid_ofBuffer64_iff (b : Buffer UInt64) (h : b.size = n) (nValues : Nat) :
-    (ofBuffer64 b h).OffsetsValid nValues ↔ Tensor.OffsetsValid nValues b := by
+theorem offsetsValid_ofBuffer_iff (b : Buffer UInt64) (h : b.size = n) (nValues : Nat) :
+    (ofBuffer b h).OffsetsValid nValues ↔ Tensor.OffsetsValid nValues b := by
   subst h
-  have e (i : Nat) (hi : i < b.size) : b.getNat! i = (ofBuffer64 b rfl)[i] := getNat!_eq_getElem b rfl ⟨i, hi⟩
+  have e (i : Nat) (hi : i < b.size) : b.getNat! i = (ofBuffer b rfl)[i] := getNat!_eq_getElem b rfl ⟨i, hi⟩
   constructor
   · intro v
     refine ⟨v.size_pos, ?_, fun i => ?_, fun i => ?_⟩

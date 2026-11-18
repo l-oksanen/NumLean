@@ -81,42 +81,42 @@ def checkRaw {nSeg nInner : Nat} (tag : String) (p : CompressedPattern nSeg nInn
   let x := xBuffer nSeg
   if h32 : p.nnz < 2 ^ 31 then
     if hi32 : nInner ≤ 2 ^ 31 then
-      let pb := p.pointersBuffer32 h32
-      let ib := p.indicesBuffer32 hi32
+      let pb := p.pointersBuffer UInt32 h32
+      let ib := p.indicesBuffer UInt32 hi32
       let got := (csGaxpyDi pb ib values nInner.toUSize nSeg.toUSize x).toBits
       check (got == want) s!"cs_di gaxpy ({tag}): {got}, {want}"
       check (words32 pb p.pointers.toList && words32 ib p.indices.toList) s!"32-bit words ({tag})"
       if width p.pointers == 32 then check (addr pb == addr32 p.pointers) s!"32-bit pointers are not copied ({tag})"
       if width p.indices == 32 then check (addr ib == addr32 p.indices) s!"32-bit indices are not copied ({tag})"
-      match CompressedPattern.ofBuffers32 (nInner := nInner) pb (CompressedPattern.size_pointersBuffer32 p h32)
-          ib (CompressedPattern.size_indicesBuffer32 p hi32) with
+      match CompressedPattern.ofBuffers (nInner := nInner) pb (CompressedPattern.size_pointersBuffer p h32)
+          ib (CompressedPattern.size_indicesBuffer p hi32) with
       | some q =>
-        check (decide (q = p)) s!"ofBuffers32 round trip ({tag})"
-        check (addr32 q.pointers == addr pb && addr32 q.indices == addr ib) s!"ofBuffers32 copies ({tag})"
-      | none => throw (IO.userError s!"CompressedRaw test failed: ofBuffers32 rejects ({tag})")
+        check (decide (q = p)) s!"ofBuffers (32-bit) round trip ({tag})"
+        check (addr32 q.pointers == addr pb && addr32 q.indices == addr ib) s!"ofBuffers (32-bit) copies ({tag})"
+      | none => throw (IO.userError s!"CompressedRaw test failed: ofBuffers (32-bit) rejects ({tag})")
       -- a negative `int32_t` as an index, and a first pointer that is not 0, are rejected
       if h : 0 < p.nnz then
         let bad : Buffer UInt32 := Buffer.ofFn p.nnz fun _ => (0xFFFFFFFF : UInt32)
-        check (CompressedPattern.ofBuffers32 (nInner := nInner) pb (CompressedPattern.size_pointersBuffer32 p h32)
-          bad (Buffer.size_ofFn ..)).isNone s!"ofBuffers32 accepts a negative index ({tag})"
-        let bad0 : Buffer UInt32 := pb.set 0 1 (by rw [CompressedPattern.size_pointersBuffer32]; omega)
-        check (CompressedPattern.ofBuffers32 (nInner := nInner) bad0 (by rw [Buffer.size_set]; exact CompressedPattern.size_pointersBuffer32 p h32)
-          ib (CompressedPattern.size_indicesBuffer32 p hi32)).isNone s!"ofBuffers32 accepts a first pointer 1 ({tag})"
+        check (CompressedPattern.ofBuffers (nInner := nInner) pb (CompressedPattern.size_pointersBuffer p h32)
+          bad (Buffer.size_ofFn ..)).isNone s!"ofBuffers (32-bit) accepts a negative index ({tag})"
+        let bad0 : Buffer UInt32 := pb.set 0 1 (by rw [CompressedPattern.size_pointersBuffer]; omega)
+        check (CompressedPattern.ofBuffers (nInner := nInner) bad0 (by rw [Buffer.size_set]; exact CompressedPattern.size_pointersBuffer p h32)
+          ib (CompressedPattern.size_indicesBuffer p hi32)).isNone s!"ofBuffers (32-bit) accepts a first pointer 1 ({tag})"
   if h64 : p.nnz < 2 ^ 63 then
     if hi64 : nInner ≤ 2 ^ 63 then
-      let pb := p.pointersBuffer64 h64
-      let ib := p.indicesBuffer64 hi64
+      let pb := p.pointersBuffer UInt64 h64
+      let ib := p.indicesBuffer UInt64 hi64
       let got := (csGaxpyDl pb ib values nInner.toUSize nSeg.toUSize x).toBits
       check (got == want) s!"cs_dl gaxpy ({tag}): {got}, {want}"
       check (words64 pb p.pointers.toList && words64 ib p.indices.toList) s!"64-bit words ({tag})"
       if width p.pointers == 64 then check (addr pb == addr64 p.pointers) s!"64-bit pointers are not copied ({tag})"
       if width p.indices == 64 then check (addr ib == addr64 p.indices) s!"64-bit indices are not copied ({tag})"
-      match CompressedPattern.ofBuffers64 (nInner := nInner) pb (CompressedPattern.size_pointersBuffer64 p h64)
-          ib (CompressedPattern.size_indicesBuffer64 p hi64) with
+      match CompressedPattern.ofBuffers (nInner := nInner) pb (CompressedPattern.size_pointersBuffer p h64)
+          ib (CompressedPattern.size_indicesBuffer p hi64) with
       | some q =>
-        check (decide (q = p)) s!"ofBuffers64 round trip ({tag})"
-        check (addr64 q.pointers == addr pb && addr64 q.indices == addr ib) s!"ofBuffers64 copies ({tag})"
-      | none => throw (IO.userError s!"CompressedRaw test failed: ofBuffers64 rejects ({tag})")
+        check (decide (q = p)) s!"ofBuffers (64-bit) round trip ({tag})"
+        check (addr64 q.pointers == addr pb && addr64 q.indices == addr ib) s!"ofBuffers (64-bit) copies ({tag})"
+      | none => throw (IO.userError s!"CompressedRaw test failed: ofBuffers (64-bit) rejects ({tag})")
 
 /-- One case at one pair of storages, with 8 inner indices: the CSC matrix (the `cs` itself) and the CSR
 matrix (the `cs` of its transpose) with the same arrays. The matrix-level wrappers hand out the same
@@ -145,23 +145,23 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO U
     -- the matrix-level wrappers are the pattern's buffers, and wrap back to the same matrix
     if h : A.nnz < 2 ^ 31 then
       if hi : 8 ≤ 2 ^ 31 then
-        check (words32 (A.pointersBuffer32 h) A.pointers.toList && words32 (A.indicesBuffer32 hi) A.indices.toList)
+        check (words32 (A.pointersBuffer UInt32 h) A.pointers.toList && words32 (A.indicesBuffer UInt32 hi) A.indices.toList)
           s!"CSC buffers ({tag})"
-        match (CscMatrix.ofBuffers32 (I := Fin 8) (J := Fin nSeg) (A.pointersBuffer32 h)
-          (CompressedPattern.size_pointersBuffer32 A.pattern h) (A.indicesBuffer32 hi)
-          (CompressedPattern.size_indicesBuffer32 A.pattern hi) A.values) with
+        match (CscMatrix.ofBuffers (I := Fin 8) (J := Fin nSeg) (A.pointersBuffer UInt32 h)
+          (CompressedPattern.size_pointersBuffer A.pattern h) (A.indicesBuffer UInt32 hi)
+          (CompressedPattern.size_indicesBuffer A.pattern hi) A.values) with
         | some B =>
-          check (decide (B.pattern = A.pattern)) s!"CSC ofBuffers32 ({tag})"
-          check (bitsOf B.values == bitsOf A.values) s!"CSC ofBuffers32 values ({tag})"
-        | none => throw (IO.userError s!"CompressedRaw test failed: CSC ofBuffers32 ({tag})")
+          check (decide (B.pattern = A.pattern)) s!"CSC ofBuffers (32-bit) ({tag})"
+          check (bitsOf B.values == bitsOf A.values) s!"CSC ofBuffers (32-bit) values ({tag})"
+        | none => throw (IO.userError s!"CompressedRaw test failed: CSC ofBuffers (32-bit) ({tag})")
     if hR : R.nnz < 2 ^ 31 then
       if hi : 8 ≤ 2 ^ 31 then
-        match (CsrMatrix.ofBuffers32 (I := Fin nSeg) (J := Fin 8) (R.pointersBuffer32 hR)
-          (CompressedPattern.size_pointersBuffer32 R.pattern hR) (R.indicesBuffer32 hi)
-          (CompressedPattern.size_indicesBuffer32 R.pattern hi) R.values) with
+        match (CsrMatrix.ofBuffers (I := Fin nSeg) (J := Fin 8) (R.pointersBuffer UInt32 hR)
+          (CompressedPattern.size_pointersBuffer R.pattern hR) (R.indicesBuffer UInt32 hi)
+          (CompressedPattern.size_indicesBuffer R.pattern hi) R.values) with
         | some B =>
-          check (decide (B.pattern = R.pattern)) s!"CSR ofBuffers32 ({tag})"
-        | none => throw (IO.userError s!"CompressedRaw test failed: CSR ofBuffers32 ({tag})")
+          check (decide (B.pattern = R.pattern)) s!"CSR ofBuffers (32-bit) ({tag})"
+        | none => throw (IO.userError s!"CompressedRaw test failed: CSR ofBuffers (32-bit) ({tag})")
   | none, none => check (!c.valid) s!"mk? rejected a valid matrix ({tag})"
   | _, _ => throw (IO.userError s!"CompressedRaw test failed: mk? disagree ({tag})")
 

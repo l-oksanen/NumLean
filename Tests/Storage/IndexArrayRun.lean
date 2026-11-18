@@ -112,7 +112,7 @@ unsafe def addrImpl {α : Type} (a : α) : USize := ptrAddrUnsafe a
 /-- The address of the object `a`. Test code only. -/
 @[implemented_by addrImpl] opaque addr {α : Type} (a : α) : USize
 
-/-- `toBuffer32`/`toBuffer64` of an array with entries below `small`, stored with the bound `bound`:
+/-- `toBuffer UInt32`/`toBuffer UInt64` of an array with entries below `small`, stored with the bound `bound`:
 the values, the round trips, and no copy when the width fits. -/
 def checkRaw (n bound small seed : Nat) (hb : 0 < small) (h31 : small ≤ 2 ^ 31)
     (hbound : small ≤ bound) : IO Unit := do
@@ -120,37 +120,37 @@ def checkRaw (n bound small seed : Nat) (hb : 0 < small) (h31 : small ≤ 2 ^ 31
   let x := IndexArray.ofFn bound f (fun i => Nat.lt_of_lt_of_le (entry_lt small seed i.1 hb) hbound)
   have hx : ∀ i : Fin n, x[i] < small := fun i => by
     simp only [x, IndexArray.getElem_ofFn]; exact entry_lt small seed i.1 hb
-  let b32 := x.toBuffer32 (fun i => Nat.lt_of_lt_of_le (hx i) h31)
-  let b64 := x.toBuffer64 (fun i => Nat.lt_of_lt_of_le (hx i)
+  let b32 := x.toBuffer UInt32 (fun i => Nat.lt_of_lt_of_le (hx i) h31)
+  let b64 := x.toBuffer UInt64 (fun i => Nat.lt_of_lt_of_le (hx i)
     (Nat.le_trans h31 (by decide)))
-  have e32 : b32.size = n := IndexArray.size_toBuffer32 x _
-  have e64 : b64.size = n := IndexArray.size_toBuffer64 x _
+  have e32 : b32.size = n := IndexArray.size_toBuffer x _
+  have e64 : b64.size = n := IndexArray.size_toBuffer x _
   let w := width x
   check ((List.finRange n).all fun i => (b32.get i (by have := i.2; omega)).toNat == f i)
-    s!"toBuffer32 values (width {w})"
+    s!"toBuffer UInt32 values (width {w})"
   check ((List.finRange n).all fun i => (b64.get i (by have := i.2; omega)).toNat == f i)
-    s!"toBuffer64 values (width {w})"
+    s!"toBuffer UInt64 values (width {w})"
   check (b32.size == n && b64.size == n) s!"toBuffer sizes (width {w})"
-  check (agrees (IndexArray.ofBuffer32 b32 e32) (Array.ofFn f)) s!"ofBuffer32 (toBuffer32 x) (width {w})"
-  check (agrees (IndexArray.ofBuffer64 b64 e64) (Array.ofFn f)) s!"ofBuffer64 (toBuffer64 x) (width {w})"
+  check (agrees (IndexArray.ofBuffer b32 e32) (Array.ofFn f)) s!"ofBuffer (toBuffer UInt32 x) (width {w})"
+  check (agrees (IndexArray.ofBuffer b64 e64) (Array.ofFn f)) s!"ofBuffer (toBuffer UInt64 x) (width {w})"
   if w == 32 then
-    check (addr b32 == addr32 x) "toBuffer32 of a 32-bit array copies"
-    check (addr b64 != addr32 x) "toBuffer64 of a 32-bit array does not widen"
+    check (addr b32 == addr32 x) "toBuffer UInt32 of a 32-bit array copies"
+    check (addr b64 != addr32 x) "toBuffer UInt64 of a 32-bit array does not widen"
   if w == 64 then
-    check (addr b64 == addr64 x) "toBuffer64 of a 64-bit array copies"
+    check (addr b64 == addr64 x) "toBuffer UInt64 of a 64-bit array copies"
 
-/-- `ofBuffer32`/`ofBuffer64` keep the buffer and the width; the entries are the words. -/
+/-- `ofBuffer` of a 32-bit and of a 64-bit buffer keeps the buffer and the width; the entries are the words. -/
 def checkWrap (n seed : Nat) : IO Unit := do
   let f32 : Fin n → UInt32 := fun i => (prng (seed + i.1)).toUInt32
   let f64 : Fin n → UInt64 := fun i => (prng (seed + i.1)).toUInt64
   let b32 := Buffer.ofFn n f32
   let b64 := Buffer.ofFn n f64
-  let x := IndexArray.ofBuffer32 b32 (Buffer.size_ofFn ..)
-  let y := IndexArray.ofBuffer64 b64 (Buffer.size_ofFn ..)
+  let x := IndexArray.ofBuffer b32 (Buffer.size_ofFn ..)
+  let y := IndexArray.ofBuffer b64 (Buffer.size_ofFn ..)
   check (width x == 32 && width y == 64) "ofBuffer width"
   check (addr32 x == addr b32 && addr64 y == addr b64) "ofBuffer copies"
-  check (agrees x (Array.ofFn fun i => (f32 i).toNat)) "ofBuffer32 entries"
-  check (agrees y (Array.ofFn fun i => (f64 i).toNat)) "ofBuffer64 entries"
+  check (agrees x (Array.ofFn fun i => (f32 i).toNat)) "ofBuffer entries (32-bit)"
+  check (agrees y (Array.ofFn fun i => (f64 i).toNat)) "ofBuffer entries (64-bit)"
 
 /-- The width that a stored value needs: 32, 64 or 0 (`Nat`). -/
 def neededWidth (v : Nat) : Nat := if v < 2 ^ 31 then 32 else if v < 2 ^ 63 then 64 else 0

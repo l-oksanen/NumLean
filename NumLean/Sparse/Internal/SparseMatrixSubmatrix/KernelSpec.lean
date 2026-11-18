@@ -76,7 +76,7 @@ theorem toNat_get_rankTable {n : Nat} (p : SparseVector.Pattern n) (words : Buff
   have hn64 : n < 2 ^ 64 := Nat.lt_of_lt_of_le hfit.1 USize.size_le
   have hlk : Quot.mk _ (wrap (ι := UInt64) (selectionTable p) p.indices.size_toBuffer64Wrapping) =
       p.indices :=
-    IndexArray.ofBuffer64_toBuffer64Wrapping p.indices fun i => Nat.lt_trans (p.bounded i) hn64
+    IndexArray.ofBuffer_toBuffer64Wrapping p.indices fun i => Nat.lt_trans (p.bounded i) hn64
   have hμ : ∀ v, v < p.nnz + 1 → toNat (ofNatUSize v v.toUSize : UInt64) = v :=
     fun v hv => toNat_ofNatUSize_uint64_of_le (bound := p.nnz + 1) (by have := hfit.2; omega) v hv
   have e := countOffsetsKernel_eq UInt64 p.indices _ _ hlk n p.bounded hμ

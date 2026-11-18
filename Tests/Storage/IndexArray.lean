@@ -36,7 +36,7 @@ end NumLean.Tests.IndexArray
 namespace NumLean.Tests.IndexArray
 
 example (b : Buffer UInt32) (h : b.size = 3) (i : Fin 3) :
-    (IndexArray.ofBuffer32 b h)[i] = (b.get i (by have := i.2; omega)).toNat := by
+    (IndexArray.ofBuffer b h)[i] = (b.get i (by have := i.2; omega)).toNat := by
   simp
 
 end NumLean.Tests.IndexArray

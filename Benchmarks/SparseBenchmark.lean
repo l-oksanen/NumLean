@@ -7,7 +7,7 @@ import NumLean
 The budget is 1.5 times the C loop: `A *ᵥ x` (the row kernel) and `x *ᵥ A` (the scatter kernel) of a `CsrMatrix Float64`
 against the plain C loops of `Benchmarks/CBaseline/sparse/spmv.c`, which builds the same matrices with the same
 generators. Two matrices, each with the pointers and the indices at both storage widths (forced with
-`CsrMatrix.ofBuffers32`/`ofBuffers64`, since `IndexArray.ofFn` would choose 32 bits for both):
+`CsrMatrix.ofBuffers` at `UInt32` and at `UInt64` buffers, since `IndexArray.ofFn` would choose 32 bits for both):
 
 * `laplace5`: the 5-point Laplacian of a `g × g` grid, `n = g * g` (`g = 1000`: `n = 10^6`,
   `nnz = 4 996 000`), `4` on the diagonal and `-1` off it;
@@ -173,7 +173,7 @@ def random10 (n : Nat) : Raw := Id.run do
 def matrix32 (r : Raw) : IO (CsrMatrix Float64 (Fin r.n) (Fin r.n)) := do
   if hp : r.ptr32.size = r.n + 1 then
     let vals : Tensor Float64 (Fin r.idx32.size) := Tensor.ofFn fun i => r.vals[i.1]!
-    match CsrMatrix.ofBuffers32 r.ptr32 hp r.idx32 rfl vals with
+    match CsrMatrix.ofBuffers r.ptr32 hp r.idx32 rfl vals with
     | some A => pure A
     | none => throw (IO.userError "matrix32: the arrays do not satisfy the invariant")
   else throw (IO.userError "matrix32: wrong number of pointers")
@@ -182,7 +182,7 @@ def matrix32 (r : Raw) : IO (CsrMatrix Float64 (Fin r.n) (Fin r.n)) := do
 def matrix64 (r : Raw) : IO (CsrMatrix Float64 (Fin r.n) (Fin r.n)) := do
   if hp : r.ptr64.size = r.n + 1 then
     let vals : Tensor Float64 (Fin r.idx64.size) := Tensor.ofFn fun i => r.vals[i.1]!
-    match CsrMatrix.ofBuffers64 r.ptr64 hp r.idx64 rfl vals with
+    match CsrMatrix.ofBuffers r.ptr64 hp r.idx64 rfl vals with
     | some A => pure A
     | none => throw (IO.userError "matrix64: the arrays do not satisfy the invariant")
   else throw (IO.userError "matrix64: wrong number of pointers")
@@ -359,7 +359,7 @@ def smallTensors {r : Rank} {s : Shape r} {k : Nat} (b : Buffer Float64) (h : b.
 def matrix32 (r : BlockRaw) : IO (CsrMatrix (SmallTensor Float64 h(3, 3)) (Fin r.n) (Fin r.n)) := do
   if hp : r.ptr32.size = r.n + 1 then
     if hv : r.vals.size = r.idx32.size * (3 * 3) then
-      match CsrMatrix.ofBuffers32 r.ptr32 hp r.idx32 rfl (smallTensors (s := h(3, 3)) r.vals hv) with
+      match CsrMatrix.ofBuffers r.ptr32 hp r.idx32 rfl (smallTensors (s := h(3, 3)) r.vals hv) with
       | some A => pure A
       | none => throw (IO.userError "matrix32: the arrays do not satisfy the invariant")
     else throw (IO.userError "matrix32: wrong number of values")
@@ -369,7 +369,7 @@ def matrix32 (r : BlockRaw) : IO (CsrMatrix (SmallTensor Float64 h(3, 3)) (Fin r
 def matrix64 (r : BlockRaw) : IO (CsrMatrix (SmallTensor Float64 h(3, 3)) (Fin r.n) (Fin r.n)) := do
   if hp : r.ptr64.size = r.n + 1 then
     if hv : r.vals.size = r.idx64.size * (3 * 3) then
-      match CsrMatrix.ofBuffers64 r.ptr64 hp r.idx64 rfl (smallTensors (s := h(3, 3)) r.vals hv) with
+      match CsrMatrix.ofBuffers r.ptr64 hp r.idx64 rfl (smallTensors (s := h(3, 3)) r.vals hv) with
       | some A => pure A
       | none => throw (IO.userError "matrix64: the arrays do not satisfy the invariant")
     else throw (IO.userError "matrix64: wrong number of values")

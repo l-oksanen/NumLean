@@ -44,8 +44,8 @@ which also describes the template). The operations `foldl`, `map`, `isBounded`, 
 meaning is the theorem below each: `foldl_eq_finFoldl`, `getElem_map`, `isBounded_eq_true_iff`,
 `isSorted_eq_true_iff`, `findSorted_eq_some_iff` and `findSorted_eq_none_iff`,
 `isOffsetsValid_eq_true_iff`. No operation has a second body.
-Foreign code reads the 32-bit and 64-bit storages as `Buffer`s without a copy, through `toBuffer32` and
-`toBuffer64` (`Storage/Internal/IndexArray/Raw.lean`, which also has the view `unsafeStorage` of the stored
+Foreign code reads the 32-bit and 64-bit storages as `Buffer`s without a copy, through `toBuffer UInt32` and
+`toBuffer UInt64` (`Storage/Internal/IndexArray/Raw.lean`, which also has the view `unsafeStorage` of the stored
 representation).
 
 The tier-2 file `IndexArrayLemmas.lean` has the lemmas (`getElem_ofFn`, `getElem_set`, `getElem_push`,

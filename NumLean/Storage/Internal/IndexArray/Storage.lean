@@ -47,6 +47,8 @@ variable {n : Nat}
 /-- Two storages hold the same entries. -/
 def Equiv (a b : Storage n) : Prop := ∀ i, a.get i = b.get i
 
+end Storage
+
 /-- A packed width of an `IndexArray` storage: 32-bit or 64-bit words (`UInt32`, `UInt64`). `bound` is the
 threshold below which a value is stored in the words (`2 ^ 31`, `2 ^ 63`, so that the signed and the unsigned
 reading agree), `toStorage` the constructor of the storage, `ofNat` and `toNat` the conversion of a value,
@@ -66,6 +68,17 @@ class IndexWord (W : Type) {nW : outParam Nat} [ByteRepr W nW] [NeZero nW] where
   /-- The entries of `toStorage data` are the values of the words. -/
   get_toStorage {n : Nat} (data : Buffer W) (size_eq : data.size = n) (i : Fin n) :
     (toStorage data size_eq).get i = toNat (data.get i.1 (size_eq ▸ i.2))
+  /-- The entries of a storage as words (their `ofNat`): the stored buffer when the storage has this width
+  (no copy), a converted buffer otherwise. -/
+  ofStorage {n : Nat} (a : Storage n) : Buffer W
+  /-- `ofStorage` of the storage that holds `data` is `data`, the same buffer. -/
+  ofStorage_toStorage {n : Nat} (data : Buffer W) (size_eq : data.size = n) :
+    ofStorage (toStorage data size_eq) = data
+  /-- `ofStorage` has `n` words. -/
+  size_ofStorage {n : Nat} (a : Storage n) : (ofStorage a).size = n
+  /-- A word of `ofStorage a` is the `ofNat` of the entry. -/
+  get_ofStorage {n : Nat} (a : Storage n) (i : Fin n) :
+    (ofStorage a).get i.1 (by rw [size_ofStorage]; exact i.2) = ofNat (a.get i)
 
 @[inline] instance : IndexWord UInt32 where
   bound := 2 ^ 31
@@ -76,6 +89,21 @@ class IndexWord (W : Type) {nW : outParam Nat} [ByteRepr W nW] [NeZero nW] where
     have : v < 4294967296 := by omega  -- `UInt32.size`, as simp shows it
     simp [Nat.toUInt32, this]
   get_toStorage _ _ _ := rfl
+  ofStorage a :=
+    match a with
+    | .u32 data _ => data
+    | _ => Buffer.ofFn _ fun i => (a.get i).toUInt32
+  ofStorage_toStorage _ _ := rfl
+  size_ofStorage a := by
+    cases a with
+    | u32 data h => simpa using h
+    | u64 _ _ => simp
+    | nat _ _ => simp
+  get_ofStorage a i := by
+    cases a with
+    | u32 data h => simp [Storage.get, Nat.toUInt32]
+    | u64 _ _ => simp [Buffer.get_ofFn]
+    | nat _ _ => simp [Buffer.get_ofFn]
 
 @[inline] instance : IndexWord UInt64 where
   bound := 2 ^ 63
@@ -86,6 +114,26 @@ class IndexWord (W : Type) {nW : outParam Nat} [ByteRepr W nW] [NeZero nW] where
     have : v < 18446744073709551616 := by omega  -- `UInt64.size`, as simp shows it
     simp [Nat.toUInt64, this]
   get_toStorage _ _ _ := rfl
+  ofStorage a :=
+    match a with
+    | .u64 data _ => data
+    | .u32 data _ => data.map UInt32.toUInt64
+    | .nat _ _ => Buffer.ofFn _ fun i => (a.get i).toUInt64
+  ofStorage_toStorage _ _ := rfl
+  size_ofStorage a := by
+    cases a with
+    | u32 data h => simpa using h
+    | u64 data h => simpa using h
+    | nat _ _ => simp
+  get_ofStorage a i := by
+    cases a with
+    | u32 data h => simp [Storage.get, Nat.toUInt64]
+    | u64 data h => simp [Storage.get, Nat.toUInt64]
+    | nat _ _ => simp [Buffer.get_ofFn]
+
+namespace Storage
+
+variable {n : Nat}
 
 set_option linter.unusedVariables false in
 /-- The storage of the entries `f i`, all below `bound`: 32-bit words if `bound ≤ 2 ^ 31`, 64-bit
