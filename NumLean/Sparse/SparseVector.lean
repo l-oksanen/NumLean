@@ -23,7 +23,7 @@ public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
 public import NumLean.Sparse.SparseVectorPattern
 public import NumLean.Sparse.Internal.SparseVector.Add
 public import NumLean.Sparse.Internal.SparseVector.MergeDispatch
-public import NumLean.Sparse.Internal.SparseVector.Algebra
+public import NumLean.Storage.HasFlatRepr.Lawful
 public import NumLean.Sparse.Internal.SparseVector.AxpySpec
 public import NumLean.Sparse.Internal.SparseVector.Dot
 public import NumLean.Tensor.Gather

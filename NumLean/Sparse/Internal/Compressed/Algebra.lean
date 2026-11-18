@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Tensor.Compressed
-public import NumLean.Sparse.Internal.SparseVector.Algebra
+public import NumLean.Storage.HasFlatRepr.Lawful
 public import NumLean.Sparse.SparseVector
 
 /-!

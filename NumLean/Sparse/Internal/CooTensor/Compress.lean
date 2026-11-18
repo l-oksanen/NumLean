@@ -2,7 +2,6 @@ module
 
 public import NumLean.Sparse.Internal.CooTensor.ToDense
 public import NumLean.Sparse.Internal.SparseVector.OfDense
-public import NumLean.Sparse.Internal.SparseVector.Algebra
 
 /-!
 # `CooTensor.compress`: the folds over sorted, distinct positions
