@@ -102,10 +102,12 @@ variable {Ks : Type u'} {K : Type v'} [ArrayType Ks K] {ι : Type} [IndexInteger
 /-- The run numbering from the sorted position `p` on: the entry `key` at the source position
 `perm[p]` is pushed (cast to `κ`) as a new run if it differs from the entry `prev` of the previous
 sorted position, and `slot[perm[p]]` is written with the number of its run. `runs` is the number of
-runs so far. -/
+runs so far, the number of entries of `idx` (`hidx`), so the push is `pushAt` at `runs`; it is at most `p`
+(`hrp`), so `runs + 1` does not wrap. -/
 @[specialize] def runLoop {κ : Type} [IndexInteger κ] (s : Store ι) (hs : size s = n)
     (perm : LookupMap n n) (hn : n < USize.size) (nu : USize) (hnu : nu.toNat = n) (p : USize)
-    (prev : ι) (runs : USize) (idx : Store κ) (slot : Buffer UInt64) (hslot : slot.size = n) :
+    (prev : ι) (runs : USize) (idx : Store κ) (hidx : size idx = runs.toNat) (hrp : runs.toNat ≤ p.toNat)
+    (slot : Buffer UInt64) (hslot : slot.size = n) :
     Store κ × { b : Buffer UInt64 // b.size = n } :=
   if hpu : p < nu then
     have hp : p.toNat < n := hnu ▸ USize.lt_iff_toNat_lt.mp hpu
@@ -115,10 +117,12 @@ runs so far. -/
     have hp1 : (p + 1).toNat = p.toNat + 1 := USize.toNat_succ_of_lt p (by omega)
     let key := uget s src.1 hsrc
     if key = prev then
-      runLoop s hs perm hn nu hnu (p + 1) prev runs idx (slot.uset src.1 (runs - 1).toUInt64 hss)
-        (by rw [Buffer.size_uset, hslot])
+      runLoop s hs perm hn nu hnu (p + 1) prev runs idx hidx (by omega)
+        (slot.uset src.1 (runs - 1).toUInt64 hss) (by rw [Buffer.size_uset, hslot])
     else
-      runLoop s hs perm hn nu hnu (p + 1) key (runs + 1) (push idx (cast key))
+      have hr1 : (runs + 1).toNat = runs.toNat + 1 := USize.toNat_succ_of_lt runs (by omega)
+      runLoop s hs perm hn nu hnu (p + 1) key (runs + 1) (pushAt idx runs hidx.symm (cast key))
+        (by rw [size_pushAt, hidx, hr1]) (by omega)
         (slot.uset src.1 runs.toUInt64 hss) (by rw [Buffer.size_uset, hslot])
   else (idx, ⟨slot, hslot⟩)
 termination_by n - p.toNat
@@ -140,6 +144,7 @@ position `k` the number `slot[k]` of the run of its entry. One pass along the so
     have hss : src.1.toNat < slot.size := by rw [hslot]; exact src.2
     let key := uget s src.1 hsrc
     runLoop s hs perm hn n.toUSize (USize.toNat_toUSize_of_lt n hn) 1 key 1 (push (emptyWithCapacity n) (cast key))
+      (by rw [size_push, size_emptyWithCapacity]; simp) (Nat.le_refl _)
       (slot.uset src.1 0 hss) (by rw [Buffer.size_uset, hslot])
   else (emptyWithCapacity 0, ⟨slot, hslot⟩)
 

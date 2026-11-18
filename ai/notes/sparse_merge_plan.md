@@ -594,8 +594,8 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
 - Not added: `Buffer.size_lt_usize_size` (decision 8(2)); `withStorage` keeps its size test.
 - s14.1 (`pushAt` in `IndexInteger`): new class fields `IndexInteger.pushAt (s : Store) (k : USize) (hk : k.toNat = size s) (x : ι) : Store`
   and `IndexInteger.pushAt_eq : pushAt s k hk x = push s x` (`NumLean/Storage/IndexInteger.lean`), instances `Buffer.pushAt`/`Buffer.pushAt_eq` at
-  `UInt32` and `UInt64`, `Array.push`/`rfl` at `Nat`; new lemma `IndexInteger.size_pushAt` (`@[simp]`, `IndexIntegerLemmas.lean`). No loop calls
-  `pushAt` yet (s14b, s14c). **`Buffer.pushCold` (s13) deleted**, replaced by the instance-free `Buffer.growCold (n : Nat) (bs : ByteArray) : ByteArray`
+  `UInt32` and `UInt64`, `Array.push`/`rfl` at `Nat`; new lemma `IndexInteger.size_pushAt` (`@[simp]`, `IndexIntegerLemmas.lean`). The loops
+  that call `pushAt` are in the s14.2 bullet below (and the positions loops, a later step). **`Buffer.pushCold` (s13) deleted**, replaced by the instance-free `Buffer.growCold (n : Nat) (bs : ByteArray) : ByteArray`
   and `Buffer.endCold (n : Nat) (bs : @& ByteArray) : Nat` (`@[noinline]`), with the lemma `Buffer.endCold_add_le_size_growCold`
   (`NumLean/Storage/Internal/BufferOps.lean`); the cold branch of `Buffer.pushAtBody` writes the element through the instance in the caller, at
   `endCold n bs` in `growCold n bs`. `pushAtBody_eq`, `Buffer.pushAt_eq`, `Buffer.pushAt_ofByteArray` and `Buffer.size_pushAt` keep their
@@ -607,6 +607,23 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `ByteArray.usize` wraps to `0`, and `Buffer.toNat_usize` needs `size * 8 < USize.size`, so `toNat_usize (h : size s < USize.size)` would be false;
   decision 8(2) keeps the size test of `withStorage` and adds no size bound. The full-range size reads keep one `Nat.shiftRight` per call, before
   the loops, as the IR tests already allow.
+- s14.2 (the loops that hold their count call `IndexInteger.pushAt`): `Tensor.Internal.prefixLoop` (`Tensor/Internal/CountOffsets.lean`; count
+  `s + 1`, the push is `pushAt out (s + 1)`; new last argument `hout : size out = s.toNat + 1`, passed by `countOffsetsKernel`, the rank table
+  and `submatrixPointers` from the one-entry initial store), `IndexArray.Internal.gatherLoop` (`Tensor/Internal/IndexArrayGather.lean`; count `p`,
+  the push is `pushAt out p`; new argument `hout : IndexInteger.size out = p.toNat`, `gatherKernel` passes `size_emptyWithCapacity m`) and
+  `CooTensor.Internal.runLoop` (`Sparse/Internal/CooTensor/Kernels.lean`; count `runs`, the new-run push is `pushAt idx runs`; new arguments
+  `hidx : size idx = runs.toNat` and `hrp : runs.toNat ≤ p.toNat`, which gives `(runs + 1).toNat = runs.toNat + 1`; `runNumbers` passes the size
+  of the one-entry initial store and `Nat.le_refl _`). The single pushes into an empty store before these loops stay `push`. **Internal lemma
+  statements that gained the loop's argument** (conclusions unchanged, proofs unfold with `pushAt_eq`): `Tensor.Internal.size_prefixLoop`,
+  `Tensor.Internal.uget_prefixLoop_of_lt`, `Tensor.Internal.toNat_uget_prefixLoop_of_le` (and the private step lemmas `prefixLoop_of_lt`,
+  `prefixLoop_of_not_lt`), `IndexArray.Internal.gatherLoop_inv` (the size hypothesis is now the dependent binder
+  `∀ hsz : IndexInteger.size out = p.toNat`), `CooTensor.Internal.runLoop_inv` (binds `hidx` and `hrp`). No tier-1 or topic-file statement
+  changed, and no test file. **IR** (a temporary probe, not committed, walking the IR reachable from the probes of `CompressedIR`,
+  `CooTensorIR` and `SparseMatrixSubmatrixIR`, and a `countOffsets` probe with a 64-bit output): `prefixLoop` at each output width (`UInt32`,
+  `UInt64`, `Nat`), `gatherLoop` (each storage) and `runLoop` have no `Nat.shiftRight` and no `Nat.mul` any more; the push is `pushZeros` and
+  `uwriteUInt32`/`uwriteUInt64` at a `USize` offset, with the call of `growCold` in the cold branch, and `Array.push` at `Nat`. `runLoop` at the
+  `Nat` input storage keeps its `Nat.beq` key comparison. `submatrixSegmentFill` still pushes with `push` and keeps `Nat.shiftRight` and
+  `Nat.mul`.
 
 ## Phase 3: Documentation and close
 

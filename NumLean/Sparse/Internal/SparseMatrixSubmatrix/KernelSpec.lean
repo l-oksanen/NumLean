@@ -562,14 +562,14 @@ theorem toNat_uget_submatrixPointers [Zero X] (L : CompressedLayout X nOuter nIn
     refine Finset.sum_congr rfl fun i _ => ?_
     simp only [C, i.2, ↓reduceDIte]
   rcases Nat.eq_zero_or_pos o'.1 with hi0 | hi0
-  · rw [uget_prefixLoop_of_lt counts m hm 0 0 _ (submatrixPointers μ counts m hm cap) rfl _ _
+  · rw [uget_prefixLoop_of_lt counts m hm 0 0 _ _ (submatrixPointers μ counts m hm cap) rfl _ _
       (by rw [hsize0, hiu]; omega), uget_push]
     simp only [size_emptyWithCapacity, Nat.not_lt_zero, ↓reduceDIte]
     have h0 := hμ 0 (Nat.succ_pos _)
     have e0 : (0 : Nat).toUSize = 0 := rfl
     rw [e0] at h0
     rw [h0, hi0, Finset.range_zero, Finset.sum_empty]
-  · rw [toNat_uget_prefixLoop_of_le counts m hm C hC L.pattern.nnz hnnz hμ 0 0 _ (Nat.zero_le _) htot
+  · rw [toNat_uget_prefixLoop_of_le counts m hm C hC L.pattern.nnz hnnz hμ 0 0 _ _ (Nat.zero_le _) htot
       (submatrixPointers μ counts m hm cap) rfl _ _ (by rw [hsize0, hiu]; omega), hsize0, hiu, USize.toNat_zero,
       Nat.zero_add, show 0 + (o'.1 - 1) + 1 = o'.1 by omega, ← Finset.range_eq_Ico]
 
