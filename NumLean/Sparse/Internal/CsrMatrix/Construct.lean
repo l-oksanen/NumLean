@@ -57,7 +57,7 @@ theorem toDense_ofSparseVector (x : SparseVector X J) :
     · have hu : ∀ k : Fin x.nnz, x.indices[k] = (toFin i).1 ↔ k = j := fun k =>
         ⟨fun hk => x.pattern.sorted.injective (hk.trans hj.symm), fun h => h ▸ hj⟩
       exact ((Internal.condFold_of_unique x.indices x.values (toFin i).1 j hu 0).trans
-        (HasFlatRepr.zero_add_of_flat _)).symm
+        (SparseVector.Internal.zero_add_of_flat _)).symm
     · exact Internal.condFold_of_forall_ne x.indices x.values (toFin i).1 h 0
 
 end CooTensor.Internal

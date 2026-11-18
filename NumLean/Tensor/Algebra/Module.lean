@@ -18,10 +18,7 @@ The exact-arithmetic laws of the entry-wise tensor operations of `Tensor/Algebra
 (`getElem_zero`, `getElem_add`, `get_data_smul`, `flatEquiv_add`, …), the instances
 `instLawfulModuleOps`, `instLawfulAxpy`, `instLawfulAddMonoidOps`, `instLawfulAddGroupOps`,
 `instAddMonoid`, `instAddCommGroup`, `instModule` that `Ops.lean` lists, and the flat sum
-formulas `dot_eq_sum_data`, `sum_fin_flat`, `dot_eq_sum_getComp`, and the laws `HasFlatRepr.smul_zero_of_flat`,
-`neg_zero_of_flat`, `add_zero_of_flat`, `add_zero_right_of_flat`, `zero_add_of_flat`, `add_assoc_of_flat`: the
-values of a flat representation obey the laws of the scalar operations, through the tensor on a one-point
-index type.
+formulas `dot_eq_sum_data`, `sum_fin_flat`.
 -/
 
 @[expose] public section
@@ -276,104 +273,4 @@ theorem sum_fin_flat {M : Type*} [AddCommMonoid M] (g : Fin (nI * nX) → M) :
   simp [finProdFinEquiv_apply_val, IndexType.equivFin, IndexType.toFin_fromFin, Nat.mul_comm,
     Nat.add_comm]
 
-open scoped Bridge in
-variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K] [LawfulRingOps K]
-  [LawfulTensorRingOps Ks K] in
-/-- `Tensor.dot` as a sum over the entries and their flat components. -/
-theorem dot_eq_sum_getComp (x y : Tensor X I) :
-    x.dot (R := K) y =
-      ∑ i : I, ∑ j : Fin nX,
-        star (HasFlatRepr.getComp (Ks := Ks) x[i] j.1 j.2) *
-          HasFlatRepr.getComp (Ks := Ks) y[i] j.1 j.2 := by
-  rw [Tensor.dot_eq_sum_data, Tensor.sum_fin_flat (I := I)]
-  simp only [Tensor.flatEquiv_apply_get, Tensor.getComp_getElem_eq_get]
-
 end NumLean.Tensor
-
-namespace NumLean.HasFlatRepr
-
-open Tensor
-
-variable {X : Type*} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
-  [HasFlatRepr X Ks nX] [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K]
-  [LawfulRingOps K] [LawfulTensorRingOps Ks K] [Zero X]
-
-/-! ### The laws of the values of a flat representation
-
-The values `0`, `+`, `-` and `•` of `X` act on the flat data like the scalar operations of `K` (the
-`HasFlatRepr.Lawful*` classes), so `a • 0 = 0`, `-0 = 0`, `0 + 0 = 0`, `y + 0 = y`, `0 + y = y` and `+` is
-associative. They are read off the tensor on a one-point index type, where the operations act on the flat
-data (`Tensor.get_data_add`, …). -/
-
-omit [Star K] in
-private theorem neg_zero_scalar : -(0 : K) = 0 := by
-  have := LawfulAddGroupOps.neg_add_cancel (0 : K)
-  rwa [LawfulAddMonoidOps.add_zero] at this
-
-theorem smul_zero_of_flat [SMul K X] [HasFlatRepr.LawfulZero X Ks] [HasFlatRepr.LawfulSMul K X Ks]
-    (a : K) : a • (0 : X) = 0 := by
-  have h : a • (0 : Tensor X Unit) = 0 := by
-    apply Tensor.data_ext
-    intro k hk
-    rw [Tensor.get_data_smul, Tensor.get_data_zero]
-    exact LawfulSemiringOps.mul_zero a
-  have := congrArg (fun t : Tensor X Unit => t[()]) h
-  simpa only [Tensor.getElem_smul, Tensor.getElem_zero] using this
-
-theorem neg_zero_of_flat [Neg X] [HasFlatRepr.LawfulZero X Ks] [HasFlatRepr.LawfulNeg X Ks] :
-    -(0 : X) = 0 := by
-  have h : -(0 : Tensor X Unit) = 0 := by
-    apply Tensor.data_ext
-    intro k hk
-    rw [Tensor.get_data_neg, Tensor.get_data_zero]
-    exact neg_zero_scalar
-  have := congrArg (fun t : Tensor X Unit => t[()]) h
-  simpa only [Tensor.getElem_neg, Tensor.getElem_zero] using this
-
-theorem add_zero_of_flat [Add X] [HasFlatRepr.LawfulZero X Ks] [HasFlatRepr.LawfulAdd X Ks] :
-    (0 : X) + 0 = 0 := by
-  have h : (0 : Tensor X Unit) + 0 = 0 := by
-    apply Tensor.data_ext
-    intro k hk
-    rw [Tensor.get_data_add, Tensor.get_data_zero]
-    exact LawfulAddMonoidOps.add_zero (0 : K)
-  have := congrArg (fun t : Tensor X Unit => t[()]) h
-  simpa only [Tensor.getElem_add, Tensor.getElem_zero] using this
-
-theorem add_zero_right_of_flat [Add X] [HasFlatRepr.LawfulZero X Ks] [HasFlatRepr.LawfulAdd X Ks]
-    (y : X) : y + 0 = y := by
-  let t : Tensor X Unit := Tensor.ofFn fun _ => y
-  have h : t + (0 : Tensor X Unit) = t := by
-    apply Tensor.data_ext
-    intro k hk
-    rw [Tensor.get_data_add, Tensor.get_data_zero]
-    exact LawfulAddMonoidOps.add_zero _
-  have := congrArg (fun t : Tensor X Unit => t[()]) h
-  simpa only [Tensor.getElem_add, Tensor.getElem_zero, t, Tensor.getElem_ofFn] using this
-
-theorem zero_add_of_flat [Add X] [HasFlatRepr.LawfulZero X Ks] [HasFlatRepr.LawfulAdd X Ks]
-    (y : X) : (0 : X) + y = y := by
-  let t : Tensor X Unit := Tensor.ofFn fun _ => y
-  have h : (0 : Tensor X Unit) + t = t := by
-    apply Tensor.data_ext
-    intro k hk
-    rw [Tensor.get_data_add, Tensor.get_data_zero]
-    exact LawfulAddMonoidOps.zero_add _
-  have := congrArg (fun t : Tensor X Unit => t[()]) h
-  simpa only [Tensor.getElem_add, Tensor.getElem_zero, t, Tensor.getElem_ofFn] using this
-
-omit [Zero X] in
-theorem add_assoc_of_flat [Add X] [HasFlatRepr.LawfulAdd X Ks] (a b c : X) :
-    a + b + c = a + (b + c) := by
-  let ta : Tensor X Unit := Tensor.ofFn fun _ => a
-  let tb : Tensor X Unit := Tensor.ofFn fun _ => b
-  let tc : Tensor X Unit := Tensor.ofFn fun _ => c
-  have h : ta + tb + tc = ta + (tb + tc) := by
-    apply Tensor.data_ext
-    intro k hk
-    simp only [Tensor.get_data_add]
-    exact LawfulAddMonoidOps.add_assoc _ _ _
-  have := congrArg (fun t : Tensor X Unit => t[()]) h
-  simpa only [Tensor.getElem_add, ta, tb, tc, Tensor.getElem_ofFn] using this
-
-end NumLean.HasFlatRepr

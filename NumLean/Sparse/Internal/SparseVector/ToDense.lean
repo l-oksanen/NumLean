@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.SparseVectorPattern
 public import NumLean.Storage.Internal.IndexArray.Dispatch
-public import NumLean.Tensor.Algebra.Module
+public import NumLean.Sparse.Internal.SparseVector.Algebra
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
 
 /-!
