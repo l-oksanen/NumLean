@@ -19,9 +19,9 @@ entries, on the listed cases and on random valid patterns (with empty segments a
 position) is checked against a model of the CSR arrays, with the round trip `toLinear (ofLinear q) = q`
 and the entries of `CompressedLayout.ofLinear`, for linear positions in the three storages. -/
 
-namespace NumLean.CompressedPatternTests
+namespace NumLean.Tests.CompressedPattern
 
-open NumLean.IndexArrayTests
+open NumLean.Tests.IndexArray
 
 /-- The bounds of the storages, of the pointers and of the indices. -/
 def bounds : List Nat := [2 ^ 31, 2 ^ 40, 2 ^ 70]
@@ -290,4 +290,4 @@ def run : IO Unit := do
                   checkEq pb pb' ib ib' hpb hpb' hib hib'
   runOfLinear
 
-end NumLean.CompressedPatternTests
+end NumLean.Tests.CompressedPattern

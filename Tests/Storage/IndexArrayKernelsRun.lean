@@ -8,9 +8,9 @@ public import Tests.Storage.IndexArrayRun
 /-! Run-time tests of `IndexArray.foldl` and `IndexArray.map`: the dispatching kernels against models
 computed on `toList`, for every input storage and, for `map`, every output storage. -/
 
-namespace NumLean.IndexArrayKernelsTests
+namespace NumLean.Tests.IndexArrayKernels
 
-open NumLean.IndexArrayTests
+open NumLean.Tests.IndexArray
 
 /-- The bounds of the input arrays, one per storage; the entries are pseudo-random below the bound
 and the first one is `bound - 1`. -/
@@ -52,4 +52,4 @@ def run : IO Unit := do
           else throw (IO.userError "bound")
         else throw (IO.userError "bound")
 
-end NumLean.IndexArrayKernelsTests
+end NumLean.Tests.IndexArrayKernels

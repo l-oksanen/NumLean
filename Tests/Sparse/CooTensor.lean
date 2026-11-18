@@ -7,7 +7,7 @@ public import NumLean
 
 /-! Compile-time tests of `CooTensor`. -/
 
-namespace NumLean.CooTensorTests
+namespace NumLean.Tests.CooTensor
 
 /-- The positions `1`, `3`, `1` of a vector of length 5: a duplicate. -/
 def positions : IndexArray 3 :=
@@ -102,4 +102,4 @@ example (y : CooTensor ℝ (Fin 3 × Fin 4)) :
     CooTensor.toDense (CooTensor.compress y) = CooTensor.toDense y :=
   CooTensor.toDense_compress y
 
-end NumLean.CooTensorTests
+end NumLean.Tests.CooTensor

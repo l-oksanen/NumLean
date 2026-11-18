@@ -27,10 +27,10 @@ For both formats the submatrix is checked against
 * the kernel: a test-local `unsafe` `kernelRuns` runs `submatrixKernel` on the storages of the layout and
   checks that it gives `some`, so the dispatch does not fall back to the formula. -/
 
-namespace NumLean.SparseMatrixSubmatrixTests
+namespace NumLean.Tests.SparseMatrixSubmatrix
 
-open NumLean NumLean.IndexArrayTests NumLean.SparseMatrixProductKernelsTests NumLean.CompressedPatternTests
-  NumLean.CsrMatrixTests NumLean.SparseMatrixDiagonalTests IndexType
+open NumLean NumLean.Tests.IndexArray NumLean.Tests.SparseMatrixProductKernels NumLean.Tests.CompressedPattern
+  NumLean.Tests.CsrMatrix NumLean.Tests.SparseMatrixDiagonal IndexType
 
 /-- The model of the result: the pointers, the inner indices and the source positions (the stored position of
 the original that each stored entry of the result is) of the submatrix of the layout with the pointers `ptrs`
@@ -83,8 +83,8 @@ unsafe def kernelRuns {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X 
     [HasFlatRepr X Ks nX] [Zero X] {nOuter nInner : Nat} (L : CompressedLayout X nOuter nInner)
     (outerSel : SparseVector.Pattern nOuter) (innerSel : SparseVector.Pattern nInner) : Bool :=
   if h1 : CompressedLayout.Internal.submatrixBound L innerSel + 1 ≤ 2 ^ 31 then
-    (NumLean.Tests.unsafeWithStorage L.pattern.pointers fun sp hp =>
-      NumLean.Tests.unsafeWithStorage L.pattern.indices fun sx hx =>
+    (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
+      NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
         CompressedLayout.Internal.submatrixKernel UInt32 L outerSel innerSel sp hp sx hx lcProof lcProof
           (CompressedPattern.Internal.selectionTable outerSel) (CompressedPattern.Internal.selectionTable innerSel)
           rfl rfl
@@ -172,7 +172,7 @@ def checkPair {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [Arr
   | _, _ => throw (IO.userError s!"SparseMatrixSubmatrix test failed: the pattern is not valid ({tag})")
 
 /-- The bits of a block value (a list of its components). -/
-def bits6 (t : SmallTensor Float64 h(2, 3)) : List UInt64 := SparseMatrixDiagonalTests.bits t
+def bits6 (t : SmallTensor Float64 h(2, 3)) : List UInt64 := Tests.SparseMatrixDiagonal.bits t
 
 /-- The matrices of the shape `nI × nJ`: random segments (an empty segment every fourth, a full first one if
 `full`) and the matrices without a stored entry, at all nine storage pairs, at `Float64` and at blocks. -/
@@ -199,4 +199,4 @@ def run : IO Unit := do
       for full in [false, true] do
         checkShape nI nJ seed full
 
-end NumLean.SparseMatrixSubmatrixTests
+end NumLean.Tests.SparseMatrixSubmatrix

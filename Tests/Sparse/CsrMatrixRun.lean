@@ -24,9 +24,9 @@ linear positions are in the three storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`)
 three arrays, bit for bit, with the storage widths of the arrays produced (pointers from `nnz + 1`,
 indices from `nJ`). -/
 
-namespace NumLean.CsrMatrixTests
+namespace NumLean.Tests.CsrMatrix
 
-open NumLean.IndexArrayTests NumLean.CompressedPatternTests
+open NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern
 
 /-- The definition of `toDense`, spelled out (`referenceToDense`): its compiled body is the scatter. -/
 def referenceToDense {nI nJ : Nat} (A : CsrMatrix Float64 (Fin nI) (Fin nJ)) :
@@ -36,13 +36,13 @@ def referenceToDense {nI nJ : Nat} (A : CsrMatrix Float64 (Fin nI) (Fin nJ)) :
 /-- The value of the model at the row `o` and the column `n`. -/
 def modelAt (c : Case) (inds : List Nat) (seed o n : Nat) : Float64 :=
   match modelFind c.ptrs inds o n with
-  | some k => SparseVectorTests.value seed k
+  | some k => Tests.SparseVector.value seed k
   | none => 0.0
 
 /-- The stored entries of the model as `(linear position, value)`. -/
 def storedModel (c : Case) (inds : List Nat) (nInner seed : Nat) : List (Nat × Float64) :=
   (List.range inds.length).map fun k =>
-    ((modelOuter c.ptrs k).getD 0 * nInner + inds[k]!, SparseVectorTests.value seed k)
+    ((modelOuter c.ptrs k).getD 0 * nInner + inds[k]!, Tests.SparseVector.value seed k)
 
 /-- `toCoo` against the model: `nnz`, the linear positions and the values, and, with 8 columns, the
 dense tensor of the COO tensor against `0.0 + v` at the stored positions and `0.0` elsewhere. -/
@@ -76,7 +76,7 @@ def checkSegment (tag : String) (c : Case) (inds : List Nat) (seed o nInner : Na
   check (width v.indices == width') s!"segment {o} width ({tag}): {width v.indices}, {width'}"
   for h : k in [0:v.nnz] do
     if hk : k < v.nnz then
-      check ((v.values[(⟨k, hk⟩ : Fin v.nnz)]).toBits == (SparseVectorTests.value seed (lo + k)).toBits)
+      check ((v.values[(⟨k, hk⟩ : Fin v.nnz)]).toBits == (Tests.SparseVector.value seed (lo + k)).toBits)
         s!"segment {o} value {k} ({tag})"
   for n in probes nInner inds do
     if h : n < nInner then
@@ -99,7 +99,7 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) (small
   let ind : IndexArray c.offsets.length := IndexArray.ofFn ib
     (fun i => (base + c.offsets[i.1]!) % ib) (fun _ => Nat.mod_lt _ hib)
   let values : Tensor Float64 (Fin c.offsets.length) :=
-    Tensor.ofFn fun k => SparseVectorTests.value seed k.1
+    Tensor.ofFn fun k => Tests.SparseVector.value seed k.1
   let tag := s!"{c.name}, pointers {pb}, indices {ib}, small {small}, seed {seed}"
   match (CsrMatrix.mk? ptr ind values : Option (CsrMatrix Float64 (Fin nOuter) (Fin nInner))) with
   | none => check (!c.valid) s!"mk? rejected a valid matrix ({tag})"
@@ -183,8 +183,8 @@ def checkStored {nI nJ : Nat} (tag : String) (A : CsrMatrix Float64 (Fin nI) (Fi
 not `0` (`-0.0` dropped, NaN kept), in row-major order. -/
 def checkOfDense (nI nJ variant seed : Nat) : IO Unit := do
   let x : Tensor Float64 (Fin nI × Fin nJ) :=
-    Tensor.ofFn fun ij => SparseVectorTests.denseValue variant seed (toFin ij).1
-  let stored := SparseVectorTests.keptModel (nI * nJ) variant seed
+    Tensor.ofFn fun ij => Tests.SparseVector.denseValue variant seed (toFin ij).1
+  let stored := Tests.SparseVector.keptModel (nI * nJ) variant seed
   checkStored s!"ofDense {nI}×{nJ}, variant {variant}, seed {seed}" (CsrMatrix.ofDense x) stored true
 
 /-- The linear positions that a COO test uses: all of them if there are few, otherwise the first and the
@@ -195,12 +195,12 @@ def palette (nI nJ : Nat) : List Nat :=
   else ([0, 1, 2, nJ - 1, nJ, nJ + 1, p / 2, p / 2 + 1, p - nJ, p - 2, p - 1].filter (· < p)).eraseDups
 
 /-- The entries of a COO test: `cnt` positions from the palette (so duplicates occur and the order is not
-sorted) with the values of `SparseVectorTests.value`. -/
+sorted) with the values of `Tests.SparseVector.value`. -/
 def cooEntries (nI nJ cnt seed : Nat) : List (Nat × Float64) :=
   let pal := palette nI nJ
   if pal.isEmpty then []
   else (List.range cnt).map fun k =>
-    (pal[prng (seed + 17 * k) / 2 ^ 9 % pal.length]!, SparseVectorTests.value seed k)
+    (pal[prng (seed + 17 * k) / 2 ^ 9 % pal.length]!, Tests.SparseVector.value seed k)
 
 /-- The sorted distinct positions of the entries with the sum of the entries at each, from `0.0` in
 stored order. -/
@@ -234,8 +234,8 @@ def checkOfCoo (nI nJ cnt seed sb : Nat) (hsb : 0 < sb) (dense : Bool) : IO Unit
 the row-major position `toFin`. -/
 def checkProductIndex (variant seed : Nat) : IO Unit := do
   let x : Tensor Float64 ((Fin 2 × Fin 3) × Fin 4) :=
-    Tensor.ofFn fun ij => SparseVectorTests.denseValue variant seed (toFin ij).1
-  let stored := SparseVectorTests.keptModel 24 variant seed
+    Tensor.ofFn fun ij => Tests.SparseVector.denseValue variant seed (toFin ij).1
+  let stored := Tests.SparseVector.keptModel 24 variant seed
   let model := denseOf 24 stored
   let d := CsrMatrix.toDense (CsrMatrix.ofDense x)
   for ij in List.finRange 24 do
@@ -282,4 +282,4 @@ def run : IO Unit := do
               checkCase c pb ib seed hpb hib true
               checkCase c pb ib seed hpb hib false
 
-end NumLean.CsrMatrixTests
+end NumLean.Tests.CsrMatrix

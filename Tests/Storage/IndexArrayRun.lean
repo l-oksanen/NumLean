@@ -7,7 +7,7 @@ public import NumLean.Sparse
 /-! Run-time tests of `IndexArray`: the chosen storage, the entries and `set` with re-packing, for the
 three storages. The width is observed through the unsafe representative, in test code only. -/
 
-namespace NumLean.IndexArrayTests
+namespace NumLean.Tests.IndexArray
 
 unsafe def widthImpl {n : Nat} (x : IndexArray n) : Nat := x.unsafeStorage.width
 
@@ -309,4 +309,4 @@ def run : IO Unit := do
   for n in [0, 1, 2, 7, 100] do
     checkPushAppend n
 
-end NumLean.IndexArrayTests
+end NumLean.Tests.IndexArray

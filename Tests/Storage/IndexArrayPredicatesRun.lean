@@ -9,9 +9,9 @@ public import Tests.Storage.IndexArrayRun
 that name them): the kernels against models computed on `toList`, for the three storages, sorted,
 unsorted and equal-neighbour arrays, and ranges that are empty, reversed or beyond the array. -/
 
-namespace NumLean.IndexArrayPredicatesTests
+namespace NumLean.Tests.IndexArrayPredicates
 
-open NumLean.IndexArrayTests
+open NumLean.Tests.IndexArray
 
 /-- The entries of the variant `v` below `bound` (`0 < bound`): `0` increasing up to `bound - 1`,
 `1` with an equal neighbour, `2` with a dip, `3` pseudo-random, `4` constant. -/
@@ -101,4 +101,4 @@ def run : IO Unit := do
   check (!(IndexArray.ofArray #[5, 3]).isSorted 0 2) "descending"
   check (x.isBounded 10 && !x.isBounded 9) "bounds of ofArray"
 
-end NumLean.IndexArrayPredicatesTests
+end NumLean.Tests.IndexArrayPredicates

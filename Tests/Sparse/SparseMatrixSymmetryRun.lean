@@ -20,16 +20,16 @@ cases: `n = 0`, `nnz = 0`, empty rows, a missing diagonal entry, an explicit `0.
 stored) with the indices in each of the three storages, from `mk?` at all nine storages of the pointers and
 the indices, and from `toCsc`. The kernel applies (`isSome`) on every layout. -/
 
-namespace NumLean.SparseMatrixSymmetryTests
+namespace NumLean.Tests.SparseMatrixSymmetry
 
-open NumLean NumLean.IndexArrayTests NumLean.SparseMatrixProductKernelsTests NumLean.CompressedPatternTests
-  NumLean.CsrMatrixTests NumLean.SparseMatrixDiagonalTests
+open NumLean NumLean.Tests.IndexArray NumLean.Tests.SparseMatrixProductKernels NumLean.Tests.CompressedPattern
+  NumLean.Tests.CsrMatrix NumLean.Tests.SparseMatrixDiagonal
 
 /-- The mirrored fold kernel on the storages of `L`, taken as they are (`unsafeWithStorage`): `some` where the
 sizes fit a `USize`. The checks dispatch to it and fall back to the formula on `none`. -/
 unsafe def kernelRuns {n : Nat} (L : CompressedLayout Float64 n n) : Bool :=
-  (NumLean.Tests.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.unsafeWithStorage L.pattern.indices fun sx hx =>
+  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
       CompressedLayout.Internal.mirrorFoldKernel sp hp sx hx lcProof L.values true
         (fun (acc : Bool) (v w : Float64) => acc && v == w)).isSome
 
@@ -43,20 +43,20 @@ def checkOne (tag : String) (n : Nat) (D : Tensor Float64 (Fin n × Fin n)) (sto
       let x := ROps.abs (D[((⟨i, hi⟩ : Fin n), (⟨j, hj⟩ : Fin n))] - D[((⟨j, hj⟩ : Fin n), (⟨i, hi⟩ : Fin n))])
       if acc < x then x else acc
     else acc else acc) (0.0 : Float64)
-  SparseMatrixDiagonalTests.check (isSym == refSym) s!"isSymmetric {isSym}, reference {refSym} ({tag})"
-  SparseMatrixDiagonalTests.check (defect.toBits == refDefect.toBits) s!"symmetryDefect {defect}, reference {refDefect} ({tag})"
+  Tests.SparseMatrixDiagonal.check (isSym == refSym) s!"isSymmetric {isSym}, reference {refSym} ({tag})"
+  Tests.SparseMatrixDiagonal.check (defect.toBits == refDefect.toBits) s!"symmetryDefect {defect}, reference {refDefect} ({tag})"
   if let some e := expect then
-    SparseMatrixDiagonalTests.check (isSym == e) s!"isSymmetric {isSym}, expected {e} ({tag})"
+    Tests.SparseMatrixDiagonal.check (isSym == e) s!"isSymmetric {isSym}, expected {e} ({tag})"
 
 /-- Both formats of one matrix: `A` (CSR), its conversion and the CSC matrix `C`, with `stored` the stored
 positions of `A` (those of `C` are the transposed ones if `C` is `A.toCsc`, hence `storedC`). -/
 def checkMatrix (tag : String) (n : Nat) (A : CsrMatrix Float64 (Fin n) (Fin n))
     (C : CscMatrix Float64 (Fin n) (Fin n)) (stored storedC : List (Nat × Nat)) (expect : Option Bool) :
     IO Unit := do
-  SparseMatrixDiagonalTests.check (unsafe kernelRuns A.layout) s!"the kernel does not apply to the CSR layout ({tag})"
-  SparseMatrixDiagonalTests.check (unsafe kernelRuns C.layout) s!"the kernel does not apply to the CSC layout ({tag})"
+  Tests.SparseMatrixDiagonal.check (unsafe kernelRuns A.layout) s!"the kernel does not apply to the CSR layout ({tag})"
+  Tests.SparseMatrixDiagonal.check (unsafe kernelRuns C.layout) s!"the kernel does not apply to the CSC layout ({tag})"
   let B := A.toCsc
-  SparseMatrixDiagonalTests.check (unsafe kernelRuns B.layout) s!"the kernel does not apply to the converted CSC layout ({tag})"
+  Tests.SparseMatrixDiagonal.check (unsafe kernelRuns B.layout) s!"the kernel does not apply to the converted CSC layout ({tag})"
   checkOne s!"CSR, {tag}" n (CsrMatrix.toDense A) stored A.isSymmetric A.symmetryDefect expect
   checkOne s!"CSR toCsc, {tag}" n (CscMatrix.toDense B) stored B.isSymmetric B.symmetryDefect expect
   checkOne s!"CSC, {tag}" n (CscMatrix.toDense C) storedC C.isSymmetric C.symmetryDefect expect
@@ -87,20 +87,20 @@ def named : List (String × Nat × List (Nat × Float64) × Bool) :=
    ("explicit 0.0, mirror not stored", 3, [at' 3 0 1 0.0, at' 3 2 2 1.0], true),
    ("explicit 0.0 and -0.0 on the diagonal", 3, [at' 3 0 0 0.0, at' 3 1 1 (-0.0), at' 3 0 2 1.5, at' 3 2 0 1.5],
     true),
-   ("full symmetric", 3, (List.range 9).map fun p => (p, SparseMatrixDiagonalTests.value 1 (min (p / 3) (p % 3) * 3 + max (p / 3) (p % 3)) 0 0),
+   ("full symmetric", 3, (List.range 9).map fun p => (p, Tests.SparseMatrixDiagonal.value 1 (min (p / 3) (p % 3) * 3 + max (p / 3) (p % 3)) 0 0),
     true)]
 
 /-- Random entries: about a third of the positions, in a scrambled order. -/
 def randomEntries (n seed : Nat) : List (Nat × Float64) :=
   ((List.range (n * n)).filterMap fun p =>
-    if prng (seed + 977 * p) / 2 ^ 13 % 3 == 0 then some (p, SparseMatrixDiagonalTests.value seed p 0 0) else none).reverse
+    if prng (seed + 977 * p) / 2 ^ 13 % 3 == 0 then some (p, Tests.SparseMatrixDiagonal.value seed p 0 0) else none).reverse
 
 /-- Mirrored entries: a position `(i, j)` with `i ≤ j` kept (about half), stored with its mirror and the same
 value. -/
 def mirroredEntries (n seed : Nat) : List (Nat × Float64) :=
   ((List.range (n * n)).filter (fun p => p / n ≤ p % n && prng (seed + 613 * p) / 2 ^ 11 % 2 == 0)).flatMap
     (fun p =>
-      let v := SparseMatrixDiagonalTests.value seed p 0 0
+      let v := Tests.SparseMatrixDiagonal.value seed p 0 0
       if p / n == p % n then [(p, v)] else [(p, v), ((p % n) * n + p / n, v)]) |>.reverse
 
 /-- A near-symmetric variant: the first off-diagonal entry is perturbed (`1`), or its mirror is dropped (`2`). -/
@@ -115,7 +115,7 @@ def nearEntries (variant : Nat) (n : Nat) (entries : List (Nat × Float64)) : Li
 def checkMk (n seed : Nat) (full : Bool) (pb ib : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO Unit := do
   let (ptrs, inds, ptr, ind) := stores n seed full pb ib hpb hib
   let tag := s!"mk?, n = {n}, seed {seed}, full {full}, pointers {pb}, indices {ib}"
-  let vals : Tensor Float64 (Fin _) := Tensor.ofFn fun k => SparseMatrixDiagonalTests.value seed k.1 0 0
+  let vals : Tensor Float64 (Fin _) := Tensor.ofFn fun k => Tests.SparseMatrixDiagonal.value seed k.1 0 0
   let stored : List (Nat × Nat) := (List.range n).flatMap fun o =>
     (List.range' ptrs[o]! (ptrs[o + 1]! - ptrs[o]!)).map fun k => (o, inds[k]!)
   match (CsrMatrix.mk? ptr ind vals : Option (CsrMatrix Float64 (Fin n) (Fin n))),
@@ -142,4 +142,4 @@ def run : IO Unit := do
               if hib : 0 < ib then
                 checkMk n seed full pb ib hpb hib
 
-end NumLean.SparseMatrixSymmetryTests
+end NumLean.Tests.SparseMatrixSymmetry

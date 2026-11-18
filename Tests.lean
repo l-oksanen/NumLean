@@ -198,7 +198,6 @@ public import Tests.Sparse.BlockMatrixProductKernelsRun
 public import Tests.Sparse.SparseMatrixDiagonalRun
 public import Tests.Sparse.SparseMatrixSymmetryRun
 public import Tests.Sparse.SparseMatrixSubmatrixRun
-public import Tests.Sparse.Main
 
 @[expose] public section
 
@@ -230,5 +229,32 @@ def main : IO Unit := do
   NumLean.Tests.Bucket.run
   NumLean.Tests.BucketScatter.run
   NumLean.Tests.Buffer.run
-  NumLean.Tests.Sparse.run
+  NumLean.Tests.IndexArray.run
+  NumLean.Tests.IndexArrayKernels.run
+  NumLean.Tests.IndexArrayPredicates.run
+  NumLean.Tests.IndexArraySearch.run
+  NumLean.Tests.SparseVector.run
+  NumLean.Tests.SparseVectorOps.run
+  unsafe NumLean.Tests.Gather.run
+  NumLean.Tests.SparseVectorAdd.run
+  NumLean.Tests.CooTensor.run
+  NumLean.Tests.CooTensorCompress.run
+  unsafe NumLean.Tests.CooTensorCompress.runKernelApplies
+  NumLean.Tests.CompressedPattern.run
+  NumLean.Tests.CsrMatrix.run
+  NumLean.Tests.CompressedOps.run
+  NumLean.Tests.CompressedRaw.run
+  NumLean.Tests.CscMatrix.run
+  NumLean.Tests.CompressedConversion.run
+  NumLean.Tests.SparseMatrixProduct.run
+  unsafe NumLean.Tests.IndexInteger.run
+  unsafe NumLean.Tests.RadixSort.run
+  unsafe NumLean.Tests.CompressedKernels.run
+  unsafe NumLean.Tests.SparseMatrixProductKernels.run
+  unsafe NumLean.Tests.BlockLayout.run
+  unsafe NumLean.Tests.BlockMatrixProduct.run
+  unsafe NumLean.Tests.BlockMatrixProductKernels.run
+  NumLean.Tests.SparseMatrixDiagonal.run
+  NumLean.Tests.SparseMatrixSymmetry.run
+  NumLean.Tests.SparseMatrixSubmatrix.run
   IO.println "tests done!"

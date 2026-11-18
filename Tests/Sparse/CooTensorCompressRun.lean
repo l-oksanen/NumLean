@@ -23,9 +23,9 @@ and large values, compared bit for bit (`Float.toBits`):
 The patterns: random positions with many duplicates, spread over the whole space, sorted, reversed, all
 equal, one entry, and no entry. -/
 
-namespace NumLean.CooTensorCompressTests
+namespace NumLean.Tests.CooTensorCompress
 
-open NumLean NumLean.IndexArrayTests NumLean.SparseVectorTests
+open NumLean NumLean.Tests.IndexArray NumLean.Tests.SparseVector
 
 /-- `compress` as the formula spells it, `Internal.compressFormula` with the values read from `toDense`:
 the compiled `compress` is the kernel, so the test spells the formula out to run it. -/
@@ -118,7 +118,7 @@ def checkAll {I : Type} {nI : Nat} [IndexType I nI] (counts : List Nat) (referen
 store of the indices of `x` (read through `unsafeStorage`, at each of the three storages): it gives `some`, so the
 formula is not the branch that ran in the checks above. -/
 unsafe def kernelApplies {I : Type} {nI : Nat} [IndexType I nI] (x : CooTensor Float64 I) : Bool :=
-  NumLean.Tests.unsafeWithStorage x.indices fun s h =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage x.indices fun s h =>
     if hn : x.nnz < USize.size then
       if nI ≤ 2 ^ 31 then
         (CooTensor.Internal.compressKernel (Ks := Buffer Float64) UInt32 nI s h x.values hn).isSome
@@ -168,4 +168,4 @@ def run : IO Unit := do
     "compress empty, Fin (2 ^ 70)"
   checkAgainst (CooTensor.compress (CooTensor.empty : CooTensor Float64 (Fin 5))) [] "compress empty, Fin 5"
 
-end NumLean.CooTensorCompressTests
+end NumLean.Tests.CooTensorCompress

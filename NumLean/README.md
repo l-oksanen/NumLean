@@ -118,8 +118,8 @@ against it.
 * **The kernel rule.** Each operation is one call of its kernel, and its meaning is a theorem about the kernel; there is no
   `implemented_by`. The only trusted code is the view `IndexArray.unsafeStorage` for foreign code and tests.
   `python3 -I scripts/check_trusted_sparse.py` lists the trusted sites and compares them with an allow-list.
-* **Tests and benchmarks.** `Tests/Sparse/` (the formats), `Tests/Storage/`, `Tests/Tensor/` and `Tests/SmallTensor/`; the `Tests/IR/*IR.lean` files check the generated code, and the `*Run.lean` files run
-  under `lake test`. The benchmark is `sparseBenchmark`, run by `scripts/bench_spmv.sh`, `scripts/bench_bsrmv.sh` and
+* **Tests and benchmarks.** The sparse-format tests are in `Tests/Sparse/`; the tests of `IndexArray` and `IndexInteger` are in `Tests/Storage/`, those of gather, the compressed pattern and the segment loop in `Tests/Tensor/`, the block layout in `Tests/SmallTensor/`. The IR tests, which check the generated code, are in `Tests/IR/`. The run-time tests are registered in `Tests.lean` and run under `lake test`.
+  The benchmark is `sparseBenchmark`, run by `scripts/bench_spmv.sh`, `scripts/bench_bsrmv.sh` and
   `scripts/bench_select.sh` against the C baselines of `Benchmarks/CBaseline/sparse/`.
 
 # Layout

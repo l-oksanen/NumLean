@@ -39,9 +39,9 @@ into the caller, with the choice of the output entry type: its loops are those o
 an importer of the generic operation gets.
 -/
 
-namespace NumLean.SparseMatrixSubmatrixIRTests
+namespace NumLean.Tests.SparseMatrixSubmatrixIR
 
-open NumLean NumLean.CodegenCheck NumLean.DispatchCheck IndexInteger
+open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck IndexInteger
 
 @[noinline] def submatrixProbe {nO nI : Nat} (L : CompressedLayout Float64 nO nI)
     (rows : SparseVector.Pattern nO) (cols : SparseVector.Pattern nI) (rowsW colsW : Buffer UInt64)
@@ -140,4 +140,4 @@ run_meta do
   assertNoClosure ``submatrixTier1Probe
   assertIRHas ``submatrixTier1Probe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64"] (family := true)
 
-end NumLean.SparseMatrixSubmatrixIRTests
+end NumLean.Tests.SparseMatrixSubmatrixIR

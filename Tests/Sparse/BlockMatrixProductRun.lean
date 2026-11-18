@@ -24,9 +24,9 @@ stored position for the transposed product) added to `0.0`, each block product t
 `A.expandBlocks` and the flattened vectors `(SmallTensor.toTensors x).uncurry`, on the integer-valued data (every
 sum is exact, so the order of the additions does not matter). -/
 
-namespace NumLean.BlockMatrixProductTests
+namespace NumLean.Tests.BlockMatrixProduct
 
-open NumLean NumLean.IndexArrayTests NumLean.SparseMatrixProductKernelsTests  NumLean.CompressedPatternTests
+open NumLean NumLean.Tests.IndexArray NumLean.Tests.SparseMatrixProductKernels  NumLean.Tests.CompressedPattern
 
 /-- Component `(a, b)` of the block `k`: a small fraction, never `-0.0`. -/
 def blockValue (seed k a b : Nat) : Float64 :=
@@ -148,4 +148,4 @@ unsafe def run : IO Unit := do
                 (fun _ _ A x => A *ᵥ x) (fun _ _ y A => y *ᵥ A)
   IO.println "BlockMatrixProductTests: passed"
 
-end NumLean.BlockMatrixProductTests
+end NumLean.Tests.BlockMatrixProduct

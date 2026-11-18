@@ -12,9 +12,9 @@ entries, and `n = 0`, `n = 1`. The result is checked to be a permutation of `0, 
 entries are non-decreasing and equal entries keep their source order, and against the stable sort of
 the model (`List.mergeSort`). The stores come from `IndexArray.unsafeStorage`. -/
 
-namespace NumLean.CooTensorSortTests
+namespace NumLean.Tests.RadixSort
 
-open NumLean NumLean.IndexArrayTests CooTensor.Internal Tensor.Internal
+open NumLean NumLean.Tests.IndexArray CooTensor.Internal Tensor.Internal
 
 /-- The index array of the entries `f i % sortBound`, stored for `storeBound`. -/
 def store (n storeBound sortBound : Nat) (f : Nat → Nat) (h0 : 0 < sortBound)
@@ -107,4 +107,4 @@ unsafe def run : IO Unit := do
     for (name, f) in patterns 40000 80000 do
       checkSort 40000 storeBound 80000 f false s!"one large pass, {name}"
 
-end NumLean.CooTensorSortTests
+end NumLean.Tests.RadixSort

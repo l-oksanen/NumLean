@@ -24,9 +24,9 @@ branch calls a copy of the kernel specialised to its width, with no closure and 
 formula is called only where the size test fails.
 -/
 
-namespace NumLean.IndexArrayIRTests
+namespace NumLean.Tests.IndexArrayIR
 
-open NumLean NumLean.IndexInteger NumLean.CodegenCheck NumLean.DispatchCheck
+open NumLean NumLean.IndexInteger NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
 /-! ### The loops at `UInt32` and `UInt64` -/
 
@@ -291,4 +291,4 @@ run_meta do
   unless rejected do
     throwError "checkDispatch accepted a kernel shared by the three storages"
 
-end NumLean.IndexArrayIRTests
+end NumLean.Tests.IndexArrayIR

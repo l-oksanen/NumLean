@@ -7,7 +7,7 @@ public import NumLean
 
 /-! Compile-time tests of `CsrMatrix`. -/
 
-namespace NumLean.CsrMatrixTests
+namespace NumLean.Tests.CsrMatrix
 
 /-- The row pointers of a `2 × 4` matrix with the entries `(0, 1)`, `(0, 3)` and `(1, 2)`. -/
 def pointers : IndexArray 3 :=
@@ -82,4 +82,4 @@ example (A B : CsrMatrix ℝ (Fin 2) (Fin 4)) (h : A.pattern = B.pattern) :
     CsrMatrix.toDense (A.addSamePattern B h) = CsrMatrix.toDense A + CsrMatrix.toDense B :=
   CsrMatrix.toDense_addSamePattern A B h
 
-end NumLean.CsrMatrixTests
+end NumLean.Tests.CsrMatrix

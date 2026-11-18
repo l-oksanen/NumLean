@@ -12,9 +12,9 @@ gather kernel, `Tensor.Internal.gatherAtKernel`, which must apply: `kernelApplie
 repeats, `Float64` entries and entries with two components (`Float64 × Float64`), against the model
 `xs[idx[k]]`, bit for bit. -/
 
-namespace NumLean.GatherTests
+namespace NumLean.Tests.Gather
 
-open NumLean.IndexArrayTests
+open NumLean.Tests.IndexArray
 
 /-- Pairs of `Float64` are stored in a `Buffer Float64`, two components per entry. -/
 instance : HasDefaultFlatRepr (Float64 × Float64) (Buffer Float64) where
@@ -39,7 +39,7 @@ def indices (m n bound seed : Nat) (hn : 0 < n) (hb : n ≤ bound) :
 /-- The gather kernel on the store of `idx`, read through `unsafeStorage` (the bound of the entries is not
 visible to the logic there): `some`, that is, the kernel applies and `gatherAt` does not run its formula. -/
 unsafe def kernelApplies {m n : Nat} (xs : Tensor Float64 (Fin n)) (idx : IndexArray m) : Bool :=
-  NumLean.Tests.unsafeWithStorage idx fun s hs =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage idx fun s hs =>
     (Tensor.Internal.gatherAtKernel s hs xs lcProof).isSome
 
 unsafe def checkGather (m n bound seed : Nat) (hn : 0 < n) (hb : n ≤ bound) : IO Unit := do
@@ -73,4 +73,4 @@ unsafe def run : IO Unit := do
           if hn : 0 < n then checkGather m n bound (m + n) hn hb else throw (IO.userError "n")
         else throw (IO.userError "bound")
 
-end NumLean.GatherTests
+end NumLean.Tests.Gather

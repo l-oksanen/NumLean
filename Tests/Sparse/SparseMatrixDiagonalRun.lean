@@ -19,10 +19,10 @@ and the patterns have empty segments, a full segment, rows without a diagonal en
 The pointers and the indices are in each of the three storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`), so the
 nine kernel copies of the dispatch run for each format. -/
 
-namespace NumLean.SparseMatrixDiagonalTests
+namespace NumLean.Tests.SparseMatrixDiagonal
 
-open NumLean NumLean.IndexArrayTests NumLean.SparseMatrixProductKernelsTests NumLean.CompressedPatternTests
-  NumLean.CsrMatrixTests
+open NumLean NumLean.Tests.IndexArray NumLean.Tests.SparseMatrixProductKernels NumLean.Tests.CompressedPattern
+  NumLean.Tests.CsrMatrix
 
 /-- Component `(a, b)` of the value `k`: a small fraction; `-0.0` at every fifth value, component `(0, 0)`. -/
 def value (seed k a b : Nat) : Float64 :=
@@ -107,8 +107,8 @@ def checkBlocks (n seed : Nat) (full : Bool) (pb ib : Nat) (hpb : 0 < pb) (hib :
 and falls back to the formula where it gives `none`; this checks that the fall back is not what runs. -/
 unsafe def kernelRuns {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
     [HasFlatRepr X Ks nX] [Zero X] {n : Nat} (L : CompressedLayout X n n) : Bool :=
-  (NumLean.Tests.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.unsafeWithStorage L.pattern.indices fun sx hx =>
+  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
       CompressedLayout.Internal.diagonalKernel sp hp sx hx L.values).isSome
 
 /-- The value of the diagonal entry `i` of the model of `entries` (positions `i * n + j`, summed from
@@ -173,7 +173,7 @@ def randomEntries (n seed : Nat) : List (Nat × Float64) :=
   ((List.range (n * n)).filterMap fun p =>
     let diag := p / n == p % n
     if prng (seed + 977 * p) / 2 ^ 13 % (if diag then 2 else 4) == 0
-    then some (p, SparseVectorTests.value seed p) else none).reverse
+    then some (p, Tests.SparseVector.value seed p) else none).reverse
 
 /-- Random matrices through `CsrMatrix.mk?` and `CscMatrix.mk?` on the random patterns of `segments`, with
 the pointers in each storage, against the model of the segments. -/
@@ -241,4 +241,4 @@ def run : IO Unit := do
       checkCoo s!"random ofCoo, n = {n}, seed {seed}" n (randomEntries n seed)
       checkBlockCoo n seed
 
-end NumLean.SparseMatrixDiagonalTests
+end NumLean.Tests.SparseMatrixDiagonal

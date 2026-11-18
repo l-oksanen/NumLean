@@ -17,9 +17,9 @@ pairs: exactly for values that are small integers (every partial sum is an integ
 so every summation order gives the same `Float64`), and within `1e-12` relative to `∑ₖ |v_k * y[idx_k]|`
 for random values in `[-1, 1)`. -/
 
-namespace NumLean.SparseVectorOpsTests
+namespace NumLean.Tests.SparseVectorOps
 
-open NumLean.IndexArrayTests NumLean.SparseVectorTests
+open NumLean.Tests.IndexArray NumLean.Tests.SparseVector
 
 /-- Finite stored values, two families: `value1` and `value2` (with exact zeros among them). -/
 def finite (seed k : Nat) : Float64 :=
@@ -172,4 +172,4 @@ def run : IO Unit := do
               checkAxpy a n nnz bound spread (n + nnz) hb
           else throw (IO.userError "bound")
 
-end NumLean.SparseVectorOpsTests
+end NumLean.Tests.SparseVectorOps

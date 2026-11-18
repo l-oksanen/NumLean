@@ -19,9 +19,9 @@ stores gives `some`, `kernelApplies`) on all of them (on a 64-bit platform). The
 `CompressedPattern.Internal.searchSegment`, on the stores of the same patterns (empty segments, `nnz = 0`,
 absent values) in the 9 pairs of storages, against `CompressedPattern.find`. -/
 
-namespace NumLean.CompressedKernelsTests
+namespace NumLean.Tests.CompressedKernels
 
-open NumLean NumLean.IndexArrayTests NumLean.CompressedPatternTests
+open NumLean NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern
 
 /-- The kernel of the dispatch of `positions` at `bound` applies to the stores of `p`: the kernel that
 `CompressedPattern.Internal.positions` runs (`USize` arithmetic into the output entry type chosen from
@@ -29,8 +29,8 @@ open NumLean NumLean.IndexArrayTests NumLean.CompressedPatternTests
 indices, read through `unsafeStorage`. -/
 unsafe def kernelApplies {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
     (so si bound : Nat) : Bool :=
-  NumLean.Tests.unsafeWithStorage p.pointers fun sp hp =>
-    NumLean.Tests.unsafeWithStorage p.indices fun sx hx =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage p.pointers fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage p.indices fun sx hx =>
       if bound ≤ USize.size then
         if bound ≤ 2 ^ 31 then
           (CompressedPattern.Internal.positionsKernel UInt32 sp hp sx hx so.toUSize si.toUSize).isSome
@@ -102,7 +102,7 @@ def keysOf (n range seed : Nat) (sorted : Bool) : List Nat :=
 store of the keys read through `unsafeStorage`: `some` where the kernel applies. -/
 unsafe def countKernelAt (μ : Type) [IndexInteger μ] {n : Nat} (keys : IndexArray n) (nSeg : Nat) :
     Option (IndexArray.Storage (nSeg + 1)) :=
-  NumLean.Tests.unsafeWithStorage keys fun sk hk =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage keys fun sk hk =>
     Tensor.Internal.countOffsetsKernel μ sk hk nSeg
 
 /-- The compiled `countOffsets`, the kernel at each of the three output entry types, and the dispatch,
@@ -157,8 +157,8 @@ pointers and the indices of `p` read through `unsafeStorage`, with `nx = nnz`; `
 it asks for are not in the stores. -/
 unsafe def searchSegmentAt {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner) (o v : Nat) :
     Option Nat :=
-  NumLean.Tests.unsafeWithStorage p.pointers fun sp _ =>
-    NumLean.Tests.unsafeWithStorage p.indices fun sx _ =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage p.pointers fun sp _ =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage p.indices fun sx _ =>
       if hnx : p.nnz.toUSize.toNat ≤ IndexInteger.size sx then
         if ho : o.toUSize.toNat + 1 < IndexInteger.size sp then
           some (CompressedPattern.Internal.searchSegment sp sx p.nnz.toUSize hnx o.toUSize ho
@@ -221,4 +221,4 @@ unsafe def run : IO Unit := do
             checkCase c pb ib hpb hib true
             checkCase c pb ib hpb hib false
 
-end NumLean.CompressedKernelsTests
+end NumLean.Tests.CompressedKernels

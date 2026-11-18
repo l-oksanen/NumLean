@@ -29,9 +29,9 @@ allocation. The tier-1 `CsrMatrix.isSymmetric` and `CscMatrix.symmetryDefect` ar
 specialised at `Float64` into the caller: their families are those of the layout probes.
 -/
 
-namespace NumLean.SparseMatrixSymmetryIRTests
+namespace NumLean.Tests.SparseMatrixSymmetryIR
 
-open NumLean NumLean.CodegenCheck NumLean.DispatchCheck
+open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
 @[noinline] def isSymmetricProbe {n : Nat} (L : CompressedLayout Float64 n n) : Bool :=
   CompressedLayout.Internal.mirrorFold L true fun acc v w => acc && v == w
@@ -105,4 +105,4 @@ run_meta do
   checkProbe ``symmetryDefectCsrProbe
   checkProbe ``symmetryDefectCscProbe
 
-end NumLean.SparseMatrixSymmetryIRTests
+end NumLean.Tests.SparseMatrixSymmetryIR

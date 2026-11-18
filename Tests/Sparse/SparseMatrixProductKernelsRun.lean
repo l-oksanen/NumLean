@@ -39,9 +39,9 @@ signalling) and huge numbers. The kernels must apply (`segmentProductKernel` thr
 `scatterKernelRuns`, `rowMatrixKernelRuns` and `scatterMatrixKernelRuns` give `some`) on all of them (on a 64-bit platform), so
 that the comparison is not the formula against itself. -/
 
-namespace NumLean.SparseMatrixProductKernelsTests
+namespace NumLean.Tests.SparseMatrixProductKernels
 
-open NumLean NumLean.IndexArrayTests NumLean.CompressedPatternTests
+open NumLean NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern
 
 /-- The special values: signed zeros, infinities, NaN with payloads, huge numbers. -/
 def specials : Array Float64 :=
@@ -97,29 +97,29 @@ def shapes : List (String × Nat × Nat × Bool × Nat) :=
 where it gives `none`; this checks that the fall back is not what runs. -/
 unsafe def kernelRuns {nOuter nInner : Nat} (L : CompressedLayout Float64 nOuter nInner)
     (x : Tensor Float64 (Fin nInner)) : Bool :=
-  (NumLean.Tests.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.unsafeWithStorage L.pattern.indices fun sx hx =>
+  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
       CompressedLayout.Internal.segmentProductKernel sp hp sx hx lcProof L.values x).isSome
 
 /-- The scatter kernel on the storages of the pointers and of the indices of `L`, as `kernelRuns`. -/
 unsafe def scatterKernelRuns {nOuter nInner : Nat} (L : CompressedLayout Float64 nOuter nInner)
     (y : Tensor Float64 (Fin nOuter)) : Bool :=
-  (NumLean.Tests.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.unsafeWithStorage L.pattern.indices fun sx hx =>
+  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
       CompressedLayout.Internal.scatterProductKernel (nInner := nInner) sp hp sx hx lcProof L.values y).isSome
 
 /-- The row kernel with a dense matrix on the storages of `L`, as `kernelRuns`. -/
 unsafe def rowMatrixKernelRuns {nOuter nInner : Nat} (nL : Nat)
     (L : CompressedLayout Float64 nOuter nInner) (B : Tensor Float64 (Fin (nInner * nL))) : Bool :=
-  (NumLean.Tests.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.unsafeWithStorage L.pattern.indices fun sx hx =>
+  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
       CompressedLayout.Internal.rowMatrixKernel sp hp sx hx lcProof L.values B).isSome
 
 /-- The scatter kernel with a dense matrix on the storages of `L`, as `kernelRuns`. -/
 unsafe def scatterMatrixKernelRuns {nOuter nInner : Nat} (nL : Nat)
     (L : CompressedLayout Float64 nOuter nInner) (B : Tensor Float64 (Fin (nOuter * nL))) : Bool :=
-  (NumLean.Tests.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.unsafeWithStorage L.pattern.indices fun sx hx =>
+  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
       CompressedLayout.Internal.scatterMatrixKernel (nInner := nInner) sp hp sx hx lcProof L.values B).isSome
 
 /-- The bits of the entries of a tensor. -/
@@ -221,4 +221,4 @@ unsafe def run : IO Unit := do
           if hib : 0 < ib then
             checkShape name nOuter nInner full seed pb ib hpb hib
 
-end NumLean.SparseMatrixProductKernelsTests
+end NumLean.Tests.SparseMatrixProductKernels

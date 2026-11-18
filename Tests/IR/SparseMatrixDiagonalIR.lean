@@ -30,9 +30,9 @@ into the caller: its family is that of the first probe, which is what an importe
 gets.
 -/
 
-namespace NumLean.SparseMatrixDiagonalIRTests
+namespace NumLean.Tests.SparseMatrixDiagonalIR
 
-open NumLean NumLean.CodegenCheck NumLean.DispatchCheck
+open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
 @[noinline] def diagonalProbe {n : Nat} (L : CompressedLayout Float64 n n) : Tensor Float64 (Fin n) :=
   CompressedLayout.Internal.diagonal L
@@ -100,4 +100,4 @@ run_meta do
   checkNestedDispatch ``diagonalTier1Probe ``CompressedLayout.Internal.diagonalFormula
   checkPerRowCode ``diagonalTier1Probe
 
-end NumLean.SparseMatrixDiagonalIRTests
+end NumLean.Tests.SparseMatrixDiagonalIR

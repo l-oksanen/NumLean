@@ -23,9 +23,9 @@ for `SmallTensor.ureadFlat` and `uwriteFlat` (the block products), but a
 the exemption stays. The test of the loop is on `USize`.
 -/
 
-namespace NumLean.CooTensorIRTests
+namespace NumLean.Tests.CooTensorIR
 
-open NumLean NumLean.CodegenCheck NumLean.DispatchCheck
+open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
 @[noinline] def toDenseProbe (x : CooTensor Float64 (Fin 100)) : Tensor Float64 (Fin 100) :=
   CooTensor.Internal.toDense x.indices x.bounded x.values
@@ -36,13 +36,13 @@ run_meta do
     "Float.add"] (family := true)
   checkDispatch ``toDenseProbe ``CooTensor.Internal.toDenseFormula (coldSize ++ ["Nat.mul"])
 
-end NumLean.CooTensorIRTests
+end NumLean.Tests.CooTensorIR
 
 /-! The sorting kernel of `compress`, dispatched once on the storage: the family has no closure and no
 instance object, the digit loops read the packed words of the 32-bit and 64-bit stores and take the
 digit with one word shift and mask, and every pass calls `bucket?` through `bucketPass`. -/
 
-namespace NumLean.CooTensorIRTests
+namespace NumLean.Tests.CooTensorIR
 
 open NumLean NumLean.CodegenCheck
 
@@ -55,7 +55,7 @@ run_meta do
   assertIRHas ``sortProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
     "USize.shiftRight", "USize.land", "NumLean.Tensor.Internal.bucketPass"] (family := true)
 
-end NumLean.CooTensorIRTests
+end NumLean.Tests.CooTensorIR
 
 /-! The dispatch of `compress` (`CooTensor.Internal.compress`): the output entry type is chosen from `nI`
 (a literal here, below `2 ^ 31`: the 32-bit output, one dispatch), then the size rule and one `withStorage` on
@@ -76,9 +76,9 @@ that the kernel takes on `Nat`s only where `nI > USize.size`). The sort is the c
 scatter-add loop at `Float64` is the copy of `toDenseProbe`: the specialiser reuses them, so this family only
 calls them. -/
 
-namespace NumLean.CooTensorIRTests
+namespace NumLean.Tests.CooTensorIR
 
-open NumLean NumLean.CodegenCheck NumLean.DispatchCheck
+open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
 @[noinline] def compressProbe (n : Nat) (indices : IndexArray n) (hb : indices.Bounded 1000)
     (values : Tensor Float64 (Fin n)) : (p : SparseVector.Pattern 1000) × Tensor Float64 (Fin p.nnz) :=
@@ -100,4 +100,4 @@ run_meta do
   checkDispatch ``compressProbe ``CooTensor.Internal.compressFormula
     (coldSize ++ ["Nat.mul", "ctor_0[Prod.mk]", "Nat.decLt", "ByteArray.emptyWithCapacity", "Nat.land", "Nat.beq"]) (coldInstances := true)
 
-end NumLean.CooTensorIRTests
+end NumLean.Tests.CooTensorIR

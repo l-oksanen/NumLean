@@ -7,7 +7,7 @@ public import NumLean
 
 /-! Compile-time tests of `SparseVector`. -/
 
-namespace NumLean.SparseVectorTests
+namespace NumLean.Tests.SparseVector
 
 /-- The positions `1` and `4`. -/
 def positions : IndexArray 2 := IndexArray.ofFn 5 (fun k => 3 * k.1 + 1) (fun k => by have := k.2; omega)
@@ -44,9 +44,9 @@ example : SparseVector.mk? (I := Fin 5) positions (Tensor.ofFn fun _ : Fin 2 => 
     some ⟨⟨2, positions, positions_sorted, positions_bounded⟩, Tensor.ofFn fun _ => 1⟩ :=
   SparseVector.mk?_eq_some _ _ positions_sorted positions_bounded
 
-end NumLean.SparseVectorTests
+end NumLean.Tests.SparseVector
 
-namespace NumLean.SparseVectorTests
+namespace NumLean.Tests.SparseVector
 
 /-- A dense vector of `Float64`: `ofDense` drops `-0.0` and keeps NaN, and has no theorem. -/
 def dense : Tensor Float64 (Fin 5) :=
@@ -87,24 +87,24 @@ example (y : SparseVector Float64 (Fin 5)) : SparseVector Float64 (Fin 5) := x +
 -- at floats `dot` computes (gather, then `tensorDot`) and has no exact law
 example (y : Tensor Float64 (Fin 5)) : Float64 := x.dot y
 
-end NumLean.SparseVectorTests
+end NumLean.Tests.SparseVector
 
-namespace NumLean.SparseVectorTests
+namespace NumLean.Tests.SparseVector
 
-open SparseVector in
+open _root_.NumLean.SparseVector in
 example (p q : Pattern 5) (v : Nat) : v ∈ p.union q ↔ v ∈ p ∨ v ∈ q := Pattern.mem_union
 
-open SparseVector in
+open _root_.NumLean.SparseVector in
 example (p q : Pattern 5) : p.union q = q.union p := Pattern.union_comm p q
 
-open SparseVector in
+open _root_.NumLean.SparseVector in
 example : x.pattern.union x.pattern = x.pattern := by simp
 
-open SparseVector in
+open _root_.NumLean.SparseVector in
 example (p q : Pattern 5) (h : ∀ v, v ∈ p ↔ v ∈ q) : p = q := Pattern.ext_of_mem h
 
 -- membership is decidable (by the search)
-open SparseVector in
+open _root_.NumLean.SparseVector in
 example (p : Pattern 5) : Decidable (3 ∈ p) := inferInstance
 
-end NumLean.SparseVectorTests
+end NumLean.Tests.SparseVector

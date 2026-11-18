@@ -16,7 +16,7 @@ array, nine kernel copies); `checkNestedShape` is its shape without the loops, w
 `CompressedIR.lean` use on toy dispatches.
 -/
 
-namespace NumLean.DispatchCheck
+namespace NumLean.Tests.DispatchCheck
 
 open NumLean.CodegenCheck
 
@@ -323,4 +323,4 @@ public meta def checkNestedDispatch (decl formula : Lean.Name) (sizeCalls : List
   for (kernel, outerCtor, innerCtor) in ← checkNestedShape decl formula sizeCalls coldInstances do
     checkKernelCopy kernel formula [outerCtor, innerCtor] allow ownReads
 
-end NumLean.DispatchCheck
+end NumLean.Tests.DispatchCheck

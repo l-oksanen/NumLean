@@ -30,9 +30,9 @@ two entries of a two-sided position (only `SmallTensor.ureadFlat` and `uwriteFla
 and the pair that the loop returns once at its exit. The family has no closure and no instance object, and a two-sided entry is one `Float.add`.
 -/
 
-namespace NumLean.SparseVectorIRTests
+namespace NumLean.Tests.SparseVectorIR
 
-open NumLean NumLean.CodegenCheck NumLean.DispatchCheck
+open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
 @[noinline] def toDenseProbe (x : SparseVector Float64 (Fin 100)) : Tensor Float64 (Fin 100) :=
   SparseVector.Internal.toDense x.pattern x.values
@@ -86,4 +86,4 @@ run_meta do
   checkDispatchShape ``cscToDenseProbe ``CscMatrix.Internal.toDenseFormula
     (sizeCalls := [Lean.Name.str ``CompressedPattern.positions "_redArg"])
 
-end NumLean.SparseVectorIRTests
+end NumLean.Tests.SparseVectorIR

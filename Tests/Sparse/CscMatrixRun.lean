@@ -22,9 +22,9 @@ indices in the 9 pairs of storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`): with 8
 matrix is compared, and with `ib - 1` rows, where `A[i, j]` is compared at the stored rows and their
 neighbours. -/
 
-namespace NumLean.CscMatrixTests
+namespace NumLean.Tests.CscMatrix
 
-open NumLean.IndexArrayTests NumLean.CompressedPatternTests NumLean.CsrMatrixTests
+open NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern NumLean.Tests.CsrMatrix
 
 /-- The definition of `toDense`, spelled out: its compiled body is the scatter. -/
 def referenceToDense {nI nJ : Nat} (A : CscMatrix Float64 (Fin nI) (Fin nJ)) :
@@ -35,7 +35,7 @@ def referenceToDense {nI nJ : Nat} (A : CscMatrix Float64 (Fin nI) (Fin nJ)) :
 column, for a case read with the segments as columns. -/
 def storedModel (c : Case) (inds : List Nat) (nCols seed : Nat) : List (Nat × Float64) :=
   (List.range inds.length).map fun k =>
-    ((modelOuter c.ptrs k).getD 0 + nCols * inds[k]!, SparseVectorTests.value seed k)
+    ((modelOuter c.ptrs k).getD 0 + nCols * inds[k]!, Tests.SparseVector.value seed k)
 
 /-- `toCoo` against the model: `nnz`, the row-major positions and the values, and, with 8 rows, the
 dense tensor of the COO tensor against `0.0 + v` at the stored positions and `0.0` elsewhere. -/
@@ -70,7 +70,7 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) (small
   let ind : IndexArray c.offsets.length := IndexArray.ofFn ib
     (fun i => (base + c.offsets[i.1]!) % ib) (fun _ => Nat.mod_lt _ hib)
   let values : Tensor Float64 (Fin c.offsets.length) :=
-    Tensor.ofFn fun k => SparseVectorTests.value seed k.1
+    Tensor.ofFn fun k => Tests.SparseVector.value seed k.1
   let tag := s!"{c.name}, pointers {pb}, indices {ib}, small {small}, seed {seed}"
   match (CscMatrix.mk? ptr ind values : Option (CscMatrix Float64 (Fin nRows) (Fin nCols))),
       (CsrMatrix.mk? ptr ind values : Option (CsrMatrix Float64 (Fin nCols) (Fin nRows))) with
@@ -200,4 +200,4 @@ def run : IO Unit := do
               checkCase c pb ib seed hpb hib true
               checkCase c pb ib seed hpb hib false
 
-end NumLean.CscMatrixTests
+end NumLean.Tests.CscMatrix

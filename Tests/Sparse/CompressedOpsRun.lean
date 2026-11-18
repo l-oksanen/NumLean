@@ -19,9 +19,9 @@ tensor operations on the values (`c • A.values`, `-A.values`, `A.values + B.va
 has these values at the stored positions and `0.0` elsewhere (a stored `-0.0` or NaN is kept, and `-3 • 0.0`
 is not formed at an entry that is not stored). -/
 
-namespace NumLean.CompressedOpsTests
+namespace NumLean.Tests.CompressedOps
 
-open NumLean.IndexArrayTests NumLean.CompressedPatternTests NumLean.CsrMatrixTests
+open NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern NumLean.Tests.CsrMatrix
 
 /-- The bits of the entries of a tensor over `Fin n`. -/
 def bitsOf {n : Nat} (t : Tensor Float64 (Fin n)) : List UInt64 :=
@@ -74,8 +74,8 @@ def checkOps {M : Type} [Zero M] [SMul Float64 M] [Neg M] (tag : String) (c : Ca
     (nSeg nInner : Nat) (seed : Nat) (small : Bool) (A S : M)
     (access : M → Access) (valuesOf : M → List UInt64)
     (smulValues : Float64 → List UInt64) (sumValues : List UInt64) : IO Unit := do
-  let v := fun k => SparseVectorTests.value seed k
-  let w := fun k => SparseVectorTests.value (seed + 7) k
+  let v := fun k => Tests.SparseVector.value seed k
+  let w := fun k => Tests.SparseVector.value (seed + 7) k
   checkAccess s!"zero, {tag}" ⟨"zero", List.replicate (nSeg + 1) 0, [], true⟩ [] nSeg nInner
     (fun _ => 0.0) (access 0) small
   for a in scalars do
@@ -97,9 +97,9 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) (small
   let ind : IndexArray c.offsets.length := IndexArray.ofFn ib
     (fun i => (base + c.offsets[i.1]!) % ib) (fun _ => Nat.mod_lt _ hib)
   let values1 : Tensor Float64 (Fin c.offsets.length) :=
-    Tensor.ofFn fun k => SparseVectorTests.value seed k.1
+    Tensor.ofFn fun k => Tests.SparseVector.value seed k.1
   let values2 : Tensor Float64 (Fin c.offsets.length) :=
-    Tensor.ofFn fun k => SparseVectorTests.value (seed + 7) k.1
+    Tensor.ofFn fun k => Tests.SparseVector.value (seed + 7) k.1
   let tag := s!"{c.name}, pointers {pb}, indices {ib}, small {small}, seed {seed}"
   match (CsrMatrix.mk? ptr ind values1 : Option (CsrMatrix Float64 (Fin nSeg) (Fin nInner))),
       (CsrMatrix.mk? ptr ind values2 : Option (CsrMatrix Float64 (Fin nSeg) (Fin nInner))),
@@ -135,4 +135,4 @@ def run : IO Unit := do
               checkCase c pb ib seed hpb hib true
               checkCase c pb ib seed hpb hib false
 
-end NumLean.CompressedOpsTests
+end NumLean.Tests.CompressedOps

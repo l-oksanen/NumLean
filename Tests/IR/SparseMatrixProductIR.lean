@@ -28,9 +28,9 @@ The scatter kernel (`scatterProduct`, below) and the two kernels of the products
 (`rowMatrix`, `scatterMatrix`, the end of the file) are checked the same way.
 -/
 
-namespace NumLean.SparseMatrixProductIRTests
+namespace NumLean.Tests.SparseMatrixProductIR
 
-open NumLean NumLean.CodegenCheck NumLean.DispatchCheck
+open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
 @[noinline] def segmentProductProbe {nOuter nInner : Nat} (L : CompressedLayout Float64 nOuter nInner)
     (x : Tensor Float64 (Fin nInner)) : Tensor Float64 (Fin nOuter) :=
@@ -254,4 +254,4 @@ run_meta do
     ``CompressedLayout.Internal.scatterMatrixFormula
   checkBlockLoop [``rowMatrixProbe, ``scatterMatrixProbe]
 
-end NumLean.SparseMatrixProductIRTests
+end NumLean.Tests.SparseMatrixProductIR

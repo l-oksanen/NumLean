@@ -11,9 +11,9 @@ against a model, bit for bit (`Float.toBits`, so `-0.0` and NaN are distinguishe
 storages of the indices. The dense model is an `Array Float64`; on the index spaces `Fin (2 ^ 40)` and
 `Fin (2 ^ 70)`, where no dense tensor exists, `x[i]` is compared with the stored pairs. -/
 
-namespace NumLean.SparseVectorTests
+namespace NumLean.Tests.SparseVector
 
-open NumLean.IndexArrayTests
+open NumLean.Tests.IndexArray
 
 /-- The stored values: `-0.0`, `0.0`, a NaN with a payload, ordinary numbers, arbitrary bit
 patterns and a huge number. -/
@@ -151,4 +151,4 @@ def run : IO Unit := do
     check1 (2 ^ 40) nnz (2 ^ 40) (2 ^ 30) (nnz + 6) (by decide) false
     check1 (2 ^ 70) nnz (2 ^ 70) (2 ^ 60) (nnz + 7) (by decide) false
 
-end NumLean.SparseVectorTests
+end NumLean.Tests.SparseVector

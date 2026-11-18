@@ -6,7 +6,7 @@ public import NumLean.Sparse
 
 /-! Compile-time tests of `IndexArray`. No `decide`: kernel reduction through `ByteArray` is slow. -/
 
-namespace NumLean.IndexArrayTests
+namespace NumLean.Tests.IndexArray
 
 example (i : Fin 3) :
     (IndexArray.ofFn 10 (fun j : Fin 3 => 2 * j.1 + 1) (by omega))[i] = 2 * i.1 + 1 := by
@@ -31,17 +31,17 @@ example :
   ext i
   simp
 
-end NumLean.IndexArrayTests
+end NumLean.Tests.IndexArray
 
-namespace NumLean.IndexArrayTests
+namespace NumLean.Tests.IndexArray
 
 example (b : Buffer UInt32) (h : b.size = 3) (i : Fin 3) :
     (IndexArray.ofBuffer32 b h)[i] = (b.get i (by have := i.2; omega)).toNat := by
   simp
 
-end NumLean.IndexArrayTests
+end NumLean.Tests.IndexArray
 
-namespace NumLean.IndexArrayTests
+namespace NumLean.Tests.IndexArray
 
 example (x : IndexArray 5) (h : x.Sorted 1 4) (k : Fin 5) (hk : x.findSorted 1 4 7 = some k) :
     1 ≤ k.1 ∧ k.1 < 4 ∧ x[k] = 7 :=
@@ -54,9 +54,9 @@ example (x : IndexArray 5) (h : x.Sorted 0 5) (hn : x.findSorted 0 5 3 = none) (
 example (x : IndexArray 5) (k : Fin 5) (hk : x.findSorted 2 9 7 = some k) : x[k] = 7 :=
   (IndexArray.findSorted_eq_some_spec hk).2.2
 
-end NumLean.IndexArrayTests
+end NumLean.Tests.IndexArray
 
-namespace NumLean.IndexArrayTests
+namespace NumLean.Tests.IndexArray
 
 open IndexArray.Internal IndexInteger in
 /-- A kernel obligation that needs an invariant of `x`: through the link `hx` of `withStorage`, a bound
@@ -67,4 +67,4 @@ example {n m : Nat} (x : IndexArray n) (hb : x.Bounded m) {ι : Type} [IndexInte
   rw [get_wrap_eq_entry hx]
   exact hb i
 
-end NumLean.IndexArrayTests
+end NumLean.Tests.IndexArray

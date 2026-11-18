@@ -10,7 +10,7 @@ segment the one of `rangeLoop_eq_foldl`. Each `example` is the hypothesis
 `hloop` of the lemma at one loop, with the step or the body of that loop written out, and is proved by
 unfolding the loop once. -/
 
-namespace NumLean.SegmentLoopTests
+namespace NumLean.Tests.CompressedSegmentLoop
 
 open IndexInteger IndexArray.Internal CompressedLayout.Internal CompressedPattern.Internal
 
@@ -279,4 +279,4 @@ example {Ks : Type} [ArrayType Ks R] {nnz nInner : Nat} (hx : size sx = nnz)
 
 end Segments
 
-end NumLean.SegmentLoopTests
+end NumLean.Tests.CompressedSegmentLoop

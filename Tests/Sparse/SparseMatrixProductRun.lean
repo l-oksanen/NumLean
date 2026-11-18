@@ -14,9 +14,9 @@ not depend on the order of the additions. The matrices have empty rows and colum
 every fourth column), one has no stored entry at all, and the shapes include `nI = 0`, `nJ = 0` and
 `nL = 0`. -/
 
-namespace NumLean.SparseMatrixProductTests
+namespace NumLean.Tests.SparseMatrixProduct
 
-open NumLean.IndexArrayTests
+open NumLean.Tests.IndexArray
 
 /-- A small integer, `-3 ≤ v ≤ 3`, pseudo-random in `seed` and `k`. -/
 def smallInt (seed k : Nat) : Float64 := ((prng (seed + 977 * k) / 2 ^ 9 % 7 : Nat).toFloat) - 3.0
@@ -78,4 +78,4 @@ def run : IO Unit := do
       for keep in [0, 3, 8] do
         checkShape nI nJ nL seed keep
 
-end NumLean.SparseMatrixProductTests
+end NumLean.Tests.SparseMatrixProduct

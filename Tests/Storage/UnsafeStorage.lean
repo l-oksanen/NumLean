@@ -8,7 +8,7 @@ public import NumLean.Sparse
 applies"). The library dispatches with the safe `IndexArray.Internal.withStorage`; this one reads the
 stored representative with `IndexArray.unsafeStorage` and exists only for tests. -/
 
-namespace NumLean.Tests
+namespace NumLean.Tests.UnsafeStorage
 
 universe u
 
@@ -29,4 +29,4 @@ copy that takes the instance as a run-time object). -/
   | .u64 data h => k (ι := UInt64) data h
   | .nat data h => k (ι := Nat) data h
 
-end NumLean.Tests
+end NumLean.Tests.UnsafeStorage

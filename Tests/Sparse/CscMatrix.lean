@@ -7,7 +7,7 @@ public import NumLean
 
 /-! Compile-time tests of `CscMatrix` and `transpose`. -/
 
-namespace NumLean.CscMatrixTests
+namespace NumLean.Tests.CscMatrix
 
 example (A : CscMatrix Float64 (Fin 2) (Fin 4)) (i : Fin 2) (j : Fin 4) :
     A[i, j] = A.layout.get (toFin j) (toFin i) := rfl
@@ -66,4 +66,4 @@ example (A B : CscMatrix ℝ (Fin 2) (Fin 4)) (h : A.pattern = B.pattern) :
     CscMatrix.toDense (A.addSamePattern B h) = CscMatrix.toDense A + CscMatrix.toDense B :=
   CscMatrix.toDense_addSamePattern A B h
 
-end NumLean.CscMatrixTests
+end NumLean.Tests.CscMatrix

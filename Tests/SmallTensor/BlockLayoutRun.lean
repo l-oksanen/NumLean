@@ -10,7 +10,7 @@ the tensor `Tensor.ofFn fun k => SmallTensor.ofFn2 fun a b => 100 k + 10 a + b` 
 `k * (m * n) + a * n + b`, for `h(3, 3)`, `h(2, 3)` and `h(5, 2)` (no generated code), and its flat view
 shares the storage with the tensor of tensors `SmallTensor.toTensors`. -/
 
-namespace NumLean.BlockLayoutTests
+namespace NumLean.Tests.BlockLayout
 
 /-- Fails unless `a` and `b` are the same object. -/
 unsafe def checkSame {α : Type} (msg : String) (a b : α) : IO Unit :=
@@ -42,4 +42,4 @@ unsafe def run : IO Unit := do
   checkShape 4 5 2
   IO.println "BlockLayoutTests: passed"
 
-end NumLean.BlockLayoutTests
+end NumLean.Tests.BlockLayout

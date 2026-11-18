@@ -12,7 +12,7 @@ the operations of the library and no operation of its own. The matrix `A` of the
 `A.submatrix free free`, and the block `A_fc` of the free rows and the fixed columns, whose product with the
 values `g` of the fixed unknowns is `A.submatrix free fixed *ᵥ g`. -/
 
-namespace NumLean.SparseMatrixSubmatrixTests
+namespace NumLean.Tests.SparseMatrixSubmatrix
 
 variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {n : Nat}
 
@@ -79,4 +79,4 @@ example (A : CsrMatrix Float64 (Fin 2 × Fin 3) (Fin 5)) (rows : SparseVector.Pa
     (cols : SparseVector.Pattern 5) : CsrMatrix Float64 (Fin rows.nnz) (Fin cols.nnz) :=
   A.submatrix rows cols
 
-end NumLean.SparseMatrixSubmatrixTests
+end NumLean.Tests.SparseMatrixSubmatrix

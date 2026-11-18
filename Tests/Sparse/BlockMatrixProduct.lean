@@ -10,7 +10,7 @@ small vectors (`NumLean/Sparse/BlockMatrixProduct.lean`): `A *ᵥ x` and `x *ᵥ
 types, and are the block products, not the products with scalar entries of `SparseMatrixProduct.lean`
 (the instance chosen is that of `blockMatVecMul`, `blockVecMatMul`: the equations are `rfl`). -/
 
-namespace NumLean.BlockMatrixProductTests
+namespace NumLean.Tests.BlockMatrixProduct
 
 section Square
 
@@ -43,4 +43,4 @@ example : (y *ᵥ A : Tensor (SmallTensor Float64 h(3)) (Fin 4 × Fin 2)) = CsrM
 
 end Rectangular
 
-end NumLean.BlockMatrixProductTests
+end NumLean.Tests.BlockMatrixProduct

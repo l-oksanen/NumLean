@@ -26,9 +26,9 @@ values, and at `2 ^ 20` columns (the sort takes LSD radix passes) the conversion
 column-major model, every column pointer included. `CscMatrix.ofDense` is checked against the
 column-major model of the kept entries (`-0.0` dropped, NaN kept). -/
 
-namespace NumLean.CompressedConversionTests
+namespace NumLean.Tests.CompressedConversion
 
-open NumLean.IndexArrayTests NumLean.CompressedPatternTests
+open NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern
 
 /-- The compressed arrays of the entries `(o, n, v)` (outer index, inner index, value) with `nOuter`
 segments: sorted by `(o, n)`, the pointers count the entries per segment, the indices are the inner
@@ -92,7 +92,7 @@ def checkCsr {nI nJ : Nat} (tag : String) (A : CsrMatrix Float64 (Fin nI) (Fin n
 not the branch that ran in the checks. The link of the store to the indices is the view itself (`lcProof`
 in this unsafe test). -/
 unsafe def kernelApplies {o i : Nat} (L : CompressedLayout Float64 o i) : Bool :=
-  NumLean.Tests.unsafeWithStorage L.pattern.indices fun s h =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun s h =>
     if hn : L.pattern.nnz < USize.size then
       (CompressedLayout.Internal.compressByInnerKernel L s h hn lcProof).isSome
     else false
@@ -127,10 +127,10 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO U
   let ind : IndexArray c.offsets.length := IndexArray.ofFn ib (fun i => c.offsets[i.1]! % ib)
     (fun _ => Nat.mod_lt _ hib)
   let values : Tensor Float64 (Fin c.offsets.length) :=
-    Tensor.ofFn fun k => SparseVectorTests.value seed k.1
+    Tensor.ofFn fun k => Tests.SparseVector.value seed k.1
   -- the stored entries `(outer, inner, value)`
   let stored := (List.range c.offsets.length).map fun k =>
-    ((modelOuter c.ptrs k).getD 0, c.offsets[k]!, SparseVectorTests.value seed k)
+    ((modelOuter c.ptrs k).getD 0, c.offsets[k]!, Tests.SparseVector.value seed k)
   let tag := s!"{c.name}, pointers {pb}, indices {ib}, seed {seed}"
   match (CsrMatrix.mk? ptr ind values : Option (CsrMatrix Float64 (Fin nOuter) (Fin 8))),
       (CscMatrix.mk? ptr ind values : Option (CscMatrix Float64 (Fin 8) (Fin nOuter))) with
@@ -160,8 +160,8 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO U
 that are not `0` (`-0.0` dropped, NaN kept) in column-major order, and the dense matrix back. -/
 def checkOfDense (nI nJ variant seed : Nat) : IO Unit := do
   let x : Tensor Float64 (Fin nI × Fin nJ) :=
-    Tensor.ofFn fun ij => SparseVectorTests.denseValue variant seed (toFin ij).1
-  let kept := SparseVectorTests.keptModel (nI * nJ) variant seed
+    Tensor.ofFn fun ij => Tests.SparseVector.denseValue variant seed (toFin ij).1
+  let kept := Tests.SparseVector.keptModel (nI * nJ) variant seed
   let es := kept.map fun (p, v) => (p / nJ, p % nJ, v)
   let tag := s!"ofDense {nI}×{nJ}, variant {variant}, seed {seed}"
   let A := CscMatrix.ofDense x
@@ -199,12 +199,12 @@ def checkRadix (nRows pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO Unit 
   let ptr : IndexArray (nRows + 1) := IndexArray.ofFn pb (fun i => ptrs[i.1]! % pb)
     (fun _ => Nat.mod_lt _ hpb)
   let ind : IndexArray nnz := IndexArray.ofFn ib (fun i => cols[i.1]! % ib) (fun _ => Nat.mod_lt _ hib)
-  let values : Tensor Float64 (Fin nnz) := Tensor.ofFn fun k => SparseVectorTests.value seed k.1
+  let values : Tensor Float64 (Fin nnz) := Tensor.ofFn fun k => Tests.SparseVector.value seed k.1
   match (CsrMatrix.mk? ptr ind values : Option (CsrMatrix Float64 (Fin nRows) (Fin nCols))) with
   | none => throw (IO.userError s!"CompressedConversion test failed: mk? ({tag})")
   | some A =>
     let stored := (List.range nnz).map fun k =>
-      ((modelOuter ptrs k).getD 0, cols[k]!, SparseVectorTests.value seed k)
+      ((modelOuter ptrs k).getD 0, cols[k]!, Tests.SparseVector.value seed k)
     let sorted := stored.mergeSort fun a b => a.2.1 < b.2.1 || (a.2.1 == b.2.1 && a.1 ≤ b.1)
     check (unsafe kernelApplies A.layout)
       s!"kernel applies ({tag})"
@@ -246,4 +246,4 @@ def run : IO Unit := do
       for seed in [3, 4] do
         checkOfDense nI nJ variant seed
 
-end NumLean.CompressedConversionTests
+end NumLean.Tests.CompressedConversion

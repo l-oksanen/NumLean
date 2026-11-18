@@ -33,15 +33,15 @@ tests of the products with scalar entries: empty rows, one full row, `nnz = 0`, 
 pseudo-random rows; the pointers and the indices are in each of the three storages independently
 (`IndexArray.ofFn` at the bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`, nine pairs, the widths checked through
 `unsafeStorage`). The values of the blocks and of `x` mix small fractions with `-0.0`, `0.0`, `±inf`, NaN
-with payloads (quiet and signalling) and huge numbers (`SparseMatrixProductKernelsTests.valueAt`).
+with payloads (quiet and signalling) and huge numbers (`Tests.SparseMatrixProductKernels.valueAt`).
 
 The kernels and the products are given by the caller at a literal shape (`BlockRuns`, `BlockScatterRuns`, `BlockMatVec`):
 their bodies are inlined, so that the block step is built at the literal shape. -/
 
-namespace NumLean.BlockMatrixProductKernelsTests
+namespace NumLean.Tests.BlockMatrixProductKernels
 
-open NumLean NumLean.IndexArrayTests NumLean.CompressedPatternTests NumLean.SparseMatrixProductKernelsTests
-open NumLean.BlockMatrixProductTests (BlockMatVec BlockVecMat leftSum smallBits)
+open NumLean NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern NumLean.Tests.SparseMatrixProductKernels
+open NumLean.Tests.BlockMatrixProduct (BlockMatVec BlockVecMat leftSum smallBits)
 
 /-- Whether the block row kernel gives `some` on the storages of the layout of `A`, at the shape `h(m, n)`,
 for every number of rows and columns. -/
@@ -56,8 +56,8 @@ built at the literal shape): whether it gives `some`. The product dispatches to 
 what runs. -/
 @[inline] unsafe def blockKernelRuns {m n nO nI : Nat} (L : CompressedLayout (SmallTensor Float64 h(m, n)) nO nI)
     (x : Tensor (SmallTensor Float64 h(n)) (Fin nI)) : Bool :=
-  (NumLean.Tests.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.unsafeWithStorage L.pattern.indices fun sx hx =>
+  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
       CompressedLayout.Internal.blockProductKernel (nInner := nI) m n sp hp sx hx lcProof
         (CompressedLayout.Internal.blockStep m n L.values.data x.data L.values.size_data x.size_data)).isSome
 
@@ -72,8 +72,8 @@ the load and the step at the shape of the caller. -/
 @[inline] unsafe def blockScatterKernelRuns {m n nO nI : Nat}
     (L : CompressedLayout (SmallTensor Float64 h(m, n)) nO nI) (y : Tensor (SmallTensor Float64 h(m)) (Fin nO)) :
     Bool :=
-  (NumLean.Tests.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.unsafeWithStorage L.pattern.indices fun sx hx =>
+  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
       CompressedLayout.Internal.blockScatterKernel (nInner := nI) m n sp hp sx hx lcProof
         (CompressedLayout.Internal.blockScatterLoad m n (nInner := nI) (nnz := L.pattern.nnz) y.data
           y.size_data)
@@ -160,4 +160,4 @@ unsafe def run : IO Unit := do
               (fun _ _ y A => y *ᵥ A)
   IO.println "BlockMatrixProductKernelsTests: passed"
 
-end NumLean.BlockMatrixProductKernelsTests
+end NumLean.Tests.BlockMatrixProductKernels

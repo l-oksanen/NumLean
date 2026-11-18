@@ -9,9 +9,9 @@ public import Tests.Storage.IndexArrayRun
 written once over `[IndexInteger ι]` against models computed from `toList`, on full ranges and on
 subranges. -/
 
-namespace NumLean.IndexIntegerTests
+namespace NumLean.Tests.IndexInteger
 
-open NumLean NumLean.IndexInteger NumLean.IndexArrayTests
+open NumLean NumLean.IndexInteger NumLean.Tests.IndexArray
 
 /-- The range `start ≤ k < stop` of `s` as `USize` bounds, if `stop` is in `s`. -/
 @[inline] def withRange {ι : Type} [IndexInteger ι] {α : Type} (s : Store ι) (start stop : Nat)
@@ -145,4 +145,4 @@ unsafe def run : IO Unit := do
         check (width x == w) s!"width of the ramp (n = {n}, base = {base})"
         checkLoops x s!"ramp n = {n}, base = {base}, drop = {drop}, same = {same}"
 
-end NumLean.IndexIntegerTests
+end NumLean.Tests.IndexInteger

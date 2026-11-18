@@ -11,9 +11,9 @@ search on `toList` for sorted arrays, and against `Internal.findSortedFn` evalua
 unsorted ones, on the three storages, for present and absent values (also at or above `2 ^ 32` and
 `2 ^ 64`) and for ranges that are empty, reversed, a sub-range or beyond the array. -/
 
-namespace NumLean.IndexArraySearchTests
+namespace NumLean.Tests.IndexArraySearch
 
-open NumLean.IndexArrayTests
+open NumLean.Tests.IndexArray
 
 /-- The bounds of the arrays, one per storage. -/
 def inputBounds : List Nat := [2 ^ 31, 2 ^ 40, 2 ^ 70]
@@ -60,7 +60,7 @@ def checkSorted (n bound seed : Nat) (hb : 0 < bound) : IO Unit := do
 follows the same probes, so it returns the same position. -/
 def checkUnsorted (n bound variant seed : Nat) (hb : 0 < bound) : IO Unit := do
   let x := IndexArray.ofFn (n := n) bound
-    (fun i => IndexArrayPredicatesTests.raw variant n bound seed i.1 % bound) (fun _ => Nat.mod_lt _ hb)
+    (fun i => Tests.IndexArrayPredicates.raw variant n bound seed i.1 % bound) (fun _ => Nat.mod_lt _ hb)
   let w := width x
   check (w == expectedWidth bound) s!"findSorted input width {w}"
   for v in probes x.toList bound (n ≤ 2) do
@@ -80,4 +80,4 @@ def run : IO Unit := do
           checkUnsorted n bound variant (n + 11) hb
       else throw (IO.userError "bound")
 
-end NumLean.IndexArraySearchTests
+end NumLean.Tests.IndexArraySearch

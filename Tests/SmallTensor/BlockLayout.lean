@@ -8,7 +8,7 @@ public import NumLean
 /-! Compile-time tests of the layout of a tensor of small matrices: the entry `(a, b)` of block `i` is the
 flat scalar at `toFin i * (m * n) + a * n + b`. -/
 
-namespace NumLean.BlockLayoutTests
+namespace NumLean.Tests.BlockLayout
 
 variable {nnz : Nat} (t : Tensor (SmallTensor Float64 h(3, 3)) (Fin nnz)) (i : Fin nnz) (a b : Nat)
 
@@ -23,4 +23,4 @@ example (u : Tensor (SmallTensor Float64 h(2, 3)) (Fin nnz)) (ha : a < 2) (hb : 
     u[i][a, b] = u.flat[(toFin i).1 * (2 * 3) + a * 3 + b]'(SmallTensor.blockIndex_lt (toFin i).2 ha hb) :=
   SmallTensor.getElem_getElem_eq_getElem_flat u i a b ha hb
 
-end NumLean.BlockLayoutTests
+end NumLean.Tests.BlockLayout

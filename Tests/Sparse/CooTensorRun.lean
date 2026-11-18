@@ -12,9 +12,9 @@ with duplicate indices, and `toDense` against a model that adds the entries in s
 bit for bit (`Float.toBits`: `-0.0` and NaN are distinguished). On the index spaces `Fin (2 ^ 40)` and
 `Fin (2 ^ 70)`, where no dense tensor exists, the stored indices and values are compared. -/
 
-namespace NumLean.CooTensorTests
+namespace NumLean.Tests.CooTensor
 
-open NumLean.IndexArrayTests NumLean.SparseVectorTests
+open NumLean.Tests.IndexArray NumLean.Tests.SparseVector
 
 /-- The position of entry `k` in `Fin n`: every position appears for two neighbouring `k`. -/
 def pos (n seed k : Nat) : Nat := entry n seed (k / 2)
@@ -215,4 +215,4 @@ def run : IO Unit := do
       else throw (IO.userError "b")
     else throw (IO.userError "a")
 
-end NumLean.CooTensorTests
+end NumLean.Tests.CooTensor

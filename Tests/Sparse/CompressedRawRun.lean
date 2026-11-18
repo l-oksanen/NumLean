@@ -22,9 +22,9 @@ the stored words have the width the C struct asks for the buffer is the stored o
 with the one of `unsafeStorage`), otherwise it is a converted copy; both go to C. The extern functions are
 never evaluated at compile time. -/
 
-namespace NumLean.CompressedRawTests
+namespace NumLean.Tests.CompressedRaw
 
-open NumLean.IndexArrayTests NumLean.CompressedPatternTests
+open NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern
 
 /-- `cs_gaxpy` on a `cs_di` (`int32_t` pointers and indices, `double` values): the three buffers are
 read in place, the checksum `Σ y[i] * (i + 1)` of `y = A x` is returned. `m` and `n` are the numbers of
@@ -174,4 +174,4 @@ def run : IO Unit := do
             for seed in [1, 2] do
               checkCase c pb ib seed hpb hib
 
-end NumLean.CompressedRawTests
+end NumLean.Tests.CompressedRaw

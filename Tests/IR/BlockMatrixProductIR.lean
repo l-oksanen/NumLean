@@ -31,9 +31,9 @@ of the block of `x` and of the output block, the 9 products and 6 additions of t
 rows (`blockProductLoop`) where the pointers are packed words.
 -/
 
-namespace NumLean.BlockMatrixProductIRTests
+namespace NumLean.Tests.BlockMatrixProductIR
 
-open NumLean NumLean.CodegenCheck NumLean.DispatchCheck
+open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
 @[noinline] def blockProductProbe (L : CompressedLayout (SmallTensor Float64 h(3, 3)) 10 30)
     (x : Tensor (SmallTensor Float64 h(3)) (Fin 30)) : Tensor (SmallTensor Float64 h(3)) (Fin 10) :=
@@ -157,4 +157,4 @@ run_meta do
     unless c == 1 do
       throwError "{d.name}: expected one constructor (the block `x[o]`), found {c}"
 
-end NumLean.BlockMatrixProductIRTests
+end NumLean.Tests.BlockMatrixProductIR

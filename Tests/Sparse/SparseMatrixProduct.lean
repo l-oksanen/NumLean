@@ -7,7 +7,7 @@ public import NumLean
 
 /-! Compile-time tests of the products of `CsrMatrix` and `CscMatrix` with dense tensors. -/
 
-namespace NumLean.SparseMatrixProductTests
+namespace NumLean.Tests.SparseMatrixProduct
 
 section Csr
 
@@ -46,4 +46,4 @@ example (A : CsrMatrix Float64 (Fin 2 × Fin 3) (Fin 4)) (x : Tensor Float64 (Fi
 example (A : CscMatrix Float64 (Fin 2) (Fin 4 × Fin 3)) (x : Tensor Float64 (Fin 2)) :
     Tensor Float64 (Fin 4 × Fin 3) := x *ᵥ A
 
-end NumLean.SparseMatrixProductTests
+end NumLean.Tests.SparseMatrixProduct

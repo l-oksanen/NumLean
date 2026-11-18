@@ -43,9 +43,9 @@ nothing in them. The assertions are unchanged, so an instruction outside
 the exemption still fails them; the one `Nat.shiftRight` that remains is the cold size read before the loops
 (`coldSize`). -/
 
-namespace NumLean.CompressedIRTests
+namespace NumLean.Tests.CompressedIR
 
-open NumLean NumLean.CodegenCheck NumLean.DispatchCheck
+open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
 @[noinline] def positionsProbe {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner) (so si : Nat)
     (h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < 2 ^ 20) : IndexArray p.nnz :=
@@ -171,7 +171,7 @@ run_meta do
   checkDispatch ``gatherProbe ``IndexArray.Internal.gatherFormula
     (coldSize ++ ["Nat.mul"])
 
-end NumLean.CompressedIRTests
+end NumLean.Tests.CompressedIR
 
 /-! ## The CSR ↔ CSC conversion
 
@@ -190,9 +190,9 @@ exemptions are `Nat.mul` (kept from before the gather of the outer indices pushe
 `b` exceeds `USize.size` and which is compiled in every copy because the test of the bound runs at run
 time. -/
 
-namespace NumLean.CompressedIRTests
+namespace NumLean.Tests.CompressedIR
 
-open NumLean NumLean.CodegenCheck NumLean.DispatchCheck
+open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
 @[noinline] def compressByInnerProbe (L : CompressedLayout Float64 7 9) : CompressedLayout Float64 9 7 :=
   CompressedLayout.Internal.compressByInner L
@@ -213,4 +213,4 @@ run_meta do
   checkDispatch ``compressByInnerProbe ``CompressedLayout.Internal.compressByInnerFormula
     (coldSize ++ ["Nat.mul", "Nat.land"]) (coldInstances := true)
 
-end NumLean.CompressedIRTests
+end NumLean.Tests.CompressedIR

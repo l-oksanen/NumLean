@@ -26,9 +26,9 @@ caller at `Float64`: its family is the same as the first, which is what an impor
 operation gets.
 -/
 
-namespace NumLean.GatherIRTests
+namespace NumLean.Tests.GatherIR
 
-open NumLean NumLean.CodegenCheck NumLean.DispatchCheck
+open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
 @[noinline] def gatherProbe (xs : Tensor Float64 (Fin 100)) (idx : IndexArray 50)
     (h : idx.Bounded 100) : Tensor Float64 (Fin 50) :=
@@ -64,4 +64,4 @@ run_meta do
   unless containsStr text "ureadFloat" do
     throwError "the loops of the kernels of gatherTier1Probe do not read `Float64` entries:\n{text}"
 
-end NumLean.GatherIRTests
+end NumLean.Tests.GatherIR

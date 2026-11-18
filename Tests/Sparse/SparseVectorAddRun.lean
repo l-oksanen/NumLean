@@ -16,9 +16,9 @@ model merge of the stored pairs computed here, and the width of the output with 
 bound of the space chooses. The kernel is also called directly, through the test-local `kernelRuns`, to
 check that it runs (and not the formula) on every input. -/
 
-namespace NumLean.SparseVectorAddTests
+namespace NumLean.Tests.SparseVectorAdd
 
-open NumLean.IndexArrayTests
+open NumLean.Tests.IndexArray
 
 /-- The values: `-0.0`, `0.0`, ordinary numbers and a large one; no NaN. -/
 def value (seed k : Nat) : Float64 :=
@@ -69,8 +69,8 @@ termination_by xs.length + ys.length
 dispatch `unsafeWithStorage` (test only): whether it runs, that is, gives `some`. -/
 unsafe def kernelRunsAt (κ : Type) [IndexInteger κ] {n : Nat} (x y : SparseVector Float64 (Fin n)) :
     Bool :=
-  NumLean.Tests.unsafeWithStorage x.indices fun sa ha =>
-    NumLean.Tests.unsafeWithStorage y.indices fun sb hb =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage x.indices fun sa ha =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage y.indices fun sb hb =>
       (SparseVector.Internal.mergeKernel (X := Float64) κ sa ha sb hb x.values.data x.values.size_data
         y.values.data y.values.size_data).isSome
 
@@ -131,4 +131,4 @@ def run : IO Unit := do
         check1 (2 ^ 40) bx by' kind kind false
         check1 (2 ^ 70) bx by' kind kind false
 
-end NumLean.SparseVectorAddTests
+end NumLean.Tests.SparseVectorAdd
