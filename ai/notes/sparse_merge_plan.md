@@ -595,7 +595,7 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
 - s14.1 (`pushAt` in `IndexInteger`): new class fields `IndexInteger.pushAt (s : Store) (k : USize) (hk : k.toNat = size s) (x : ι) : Store`
   and `IndexInteger.pushAt_eq : pushAt s k hk x = push s x` (`NumLean/Storage/IndexInteger.lean`), instances `Buffer.pushAt`/`Buffer.pushAt_eq` at
   `UInt32` and `UInt64`, `Array.push`/`rfl` at `Nat`; new lemma `IndexInteger.size_pushAt` (`@[simp]`, `IndexIntegerLemmas.lean`). The loops
-  that call `pushAt` are in the s14.2 bullet below (and the positions loops, a later step). **`Buffer.pushCold` (s13) deleted**, replaced by the instance-free `Buffer.growCold (n : Nat) (bs : ByteArray) : ByteArray`
+  that call `pushAt` are in the s14.2 and s14.3 bullets below. **`Buffer.pushCold` (s13) deleted**, replaced by the instance-free `Buffer.growCold (n : Nat) (bs : ByteArray) : ByteArray`
   and `Buffer.endCold (n : Nat) (bs : @& ByteArray) : Nat` (`@[noinline]`), with the lemma `Buffer.endCold_add_le_size_growCold`
   (`NumLean/Storage/Internal/BufferOps.lean`); the cold branch of `Buffer.pushAtBody` writes the element through the instance in the caller, at
   `endCold n bs` in `growCold n bs`. `pushAtBody_eq`, `Buffer.pushAt_eq`, `Buffer.pushAt_ofByteArray` and `Buffer.size_pushAt` keep their
@@ -624,6 +624,32 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `uwriteUInt32`/`uwriteUInt64` at a `USize` offset, with the call of `growCold` in the cold branch, and `Array.push` at `Nat`. `runLoop` at the
   `Nat` input storage keeps its `Nat.beq` key comparison. `submatrixSegmentFill` still pushes with `push` and keeps `Nat.shiftRight` and
   `Nat.mul`.
+- s14.3 (the positions kernel pushes with `pushAt`): `CompressedPattern.Internal.positionsSegment`
+  (`Tensor/Internal/Compressed/Kernels.lean`; count `k`, the push is `pushAt out k`; new argument `hout : size out = k.toNat`) and
+  `CompressedPattern.Internal.positionsLoop` (new argument `hout : size out = cur.toNat`). **Shape change of `positionsLoop`:** the start `cur` of a
+  segment is its count only if every segment starts where the previous one ended, which the clamp `stop := if next ≤ nx then next else nx` does
+  not give on arbitrary pointers. So the clamp is replaced by the test `if hseg : cur ≤ next ∧ next ≤ nx then <segment from cur to next, go on at
+  o + 1 from next> else out`; the pointers of a pattern never fail it, and on other pointers no theorem says anything (the result then has the
+  wrong size, and `positionsRun` gives `none`). `positionsRun` starts at `cur = 0`, the first pointer of a pattern, into `emptyWithCapacity nnz`,
+  instead of reading `pointers[0]`. `positionsLoop` is therefore no longer one of the segment loops of `Tensor/Internal/Compressed/SegmentLoop.lean`
+  (docstring updated, and the two docstrings of `SparseMatrixProduct/Kernels.lean` and `ScatterKernels.lean` that said "as `positionsLoop`"),
+  and **its `example` is removed from `Tests/Sparse/SegmentLoop.lean`** (not an IR test), since it stated the clamped shape. `size_positionsSegment`
+  moved from `PositionsSpec.lean` to `Kernels.lean` (the loop over the segments needs it in a proof term), statement as before plus `hout`.
+  **Statements:** `positionsRun_get`, `positionsKernel_eq` and `positionsKernelNat_eq` are unchanged; `uget_positionsSegment_of_lt`,
+  `uget_positionsSegment_of_le`, `size_positionsLoop`, `uget_positionsLoop_of_lt` and `uget_positionsLoop_of_le` (`PositionsSpec.lean`) take the
+  size argument, with their conclusions unchanged (proofs unfold with `pushAt_eq`). No `Tests/Sparse/*IR.lean` change. **IR** (a temporary
+  probe, not committed, walking the IR reachable from a `positions` probe at the `UInt32` output, bound `2 ^ 20` as in `CompressedIR.lean`, and at
+  the `UInt64` output, bound `2 ^ 40`): `positionsSegment` and `positionsLoop` have no `Nat.shiftRight` and no `Nat.mul` any more (and no `box` or
+  `pap`); the push is `pushZeros` and `uwriteUInt32`/`uwriteUInt64` at a `USize` offset, with `growCold` in the cold branch.
+- s14, summary. **Loops that push with `pushAt`:** `Tensor.Internal.prefixLoop`, `IndexArray.Internal.gatherLoop`, `CooTensor.Internal.runLoop`
+  (s14.2), `CompressedPattern.Internal.positionsSegment` and `positionsLoop` (s14.3); none of them has `Nat.shiftRight` or `Nat.mul` in its IR.
+  **Loops that keep `push`, with reasons:** `CompressedPattern.Internal.submatrixSegmentFill`, because its count (the kept positions so far) is
+  not at hand: the segment loop returns only the store, and passing the count back to the loop over the segments would mean a pair per segment,
+  which the IR check forbids; `SparseVector.Internal.mergeLoop` and `compactLoop`, because their output count is not a loop variable (the merge
+  pushes once per union position, not once per `i + j`; the compaction once per kept position); the single pushes into an empty store before the
+  loops (`countOffsetsKernel`, the rank table, `submatrixPointers`, `runNumbers`), once per call. The `allow`s of `Nat.shiftRight` and `Nat.mul` stay
+  in the IR test files unchanged: those of `CompressedIR.lean` now match nothing in the positions, prefix and gather loops, and those of
+  `SparseMatrixSubmatrixIR.lean` and `SparseVectorIR.lean` are still used by the fill and the merge.
 
 ## Phase 3: Documentation and close
 

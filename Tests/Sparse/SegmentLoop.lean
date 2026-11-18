@@ -237,18 +237,6 @@ example {Ks X : Type} [ArrayType Ks R] {nnz nInner : Nat} (hx : size sx = nnz)
         else s := by
   intro o cur s; rw [blockScatterLoop]; rfl
 
-example {μ β : Type} [IndexInteger μ] (base : USize → β) (entry : β → κ → μ) :
-    ∀ (o cur : USize) (out : Store μ),
-      positionsLoop sp sx no nx (no_lt_size sp hp no hno) hnx base entry o cur out =
-        if ho : o < no then
-          positionsLoop sp sx no nx (no_lt_size sp hp no hno) hnx base entry (o + 1)
-            (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho)))
-            ((fun (stop : USize) (hstop : stop.toNat ≤ nx.toNat) =>
-              positionsSegment sx stop (Nat.le_trans hstop hnx) entry (base o) cur out)
-              (min (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho))) nx) (toNat_min_le _ _))
-        else out := by
-  intro o cur out; rw [positionsLoop]; rfl
-
 /-- The lemmas applied: the block row kernel from `pointers[0]` is the fold over the segments of the
 inner loop at `p.start o` and `p.stop o`, and the inner loop is a fold over its stored positions. -/
 example {Ks : Type} [ArrayType Ks R] {nInner nnz : Nat} (p : CompressedPattern nOuter nInner)
