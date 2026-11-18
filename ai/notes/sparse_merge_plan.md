@@ -386,9 +386,90 @@ IR tests, `check_trusted_sparse.py` pass; the benchmarks whose kernels moved are
 
 ### Phase 2 record
 
-#### Renames, moves and deletions (running list)
+Where the record differs from the phase text above, the record wins. Names are full names; a module is a path
+without `.lean`, with `/` as `.`. Sections: 1 module moves, 2 renamed and deleted declarations, 3 IR-test changes, 4 details
+settled in the phase, 5 outputs, 6 left for Phase 3.
 
-Old full name → new full name and file, or "deleted, uses → X"; moved modules, old → new.
+#### 1. Module moves (generated from the file lists)
+
+Generated from `git diff -M30% --name-status 13b3695 -- NumLean Tests Benchmarks scripts` (`13b3695` is the end of Phase 1); the
+percentage is git's similarity. Files whose content was merged into one module are listed under the module that took them
+(`Compressed/Fold.lean` and `Compressed/Segment.lean` into `Tensor/Compressed*.lean`, `Compressed/Kernels.lean` split, the
+`Compressed/ConversionKernels.lean` and `GatherIndices.lean` kernels into `Tensor/Internal/IndexArrayGather.lean`). Phase 3 updates the
+downstream mapping of Phase 1 section 1 from this list: a downstream import of an old module becomes the new one.
+
+**Moved (old → new):**
+
+- `NumLean.Sparse.IndexArray` → `NumLean.Storage.IndexArray` (095 %)
+- `NumLean.Sparse.IndexArrayLemmas` → `NumLean.Storage.IndexArrayLemmas` (099 %)
+- `NumLean.Sparse.Internal.IndexArray.IndexInteger` → `NumLean.Storage.IndexInteger` (088 %)
+- `NumLean.Sparse.Internal.IndexArray.IndexIntegerLemmas` → `NumLean.Storage.IndexIntegerLemmas` (071 %)
+- `NumLean.Sparse.Internal.IndexArray.Dispatch` → `NumLean.Storage.Internal.IndexArray.Dispatch` (096 %)
+- `NumLean.Sparse.Internal.IndexArray.Kernels` → `NumLean.Storage.Internal.IndexArray.Kernels` (094 %)
+- `NumLean.Sparse.Internal.IndexArray.Predicates` → `NumLean.Storage.Internal.IndexArray.Predicates` (096 %)
+- `NumLean.Sparse.Internal.IndexArray.Raw` → `NumLean.Storage.Internal.IndexArray.Raw` (084 %)
+- `NumLean.Sparse.Internal.IndexArray.Search` → `NumLean.Storage.Internal.IndexArray.Search` (097 %)
+- `NumLean.Sparse.Internal.IndexArray.Storage` → `NumLean.Storage.Internal.IndexArray.Storage` (096 %)
+- `NumLean.Sparse.Internal.Compressed.Pattern` → `NumLean.Tensor.Compressed` (069 %)
+- `NumLean.Sparse.Internal.Compressed.Fold` → `NumLean.Tensor.CompressedLemmas` (057 %)
+- `NumLean.Sparse.Internal.Compressed.Kernels` → `NumLean.Tensor.Internal.Compressed.Kernels` (038 %)
+- `NumLean.Sparse.Internal.Compressed.Positions` → `NumLean.Tensor.Internal.Compressed.Positions` (097 %)
+- `NumLean.Sparse.Internal.Compressed.PositionsSpec` → `NumLean.Tensor.Internal.Compressed.PositionsSpec` (073 %)
+- `NumLean.Sparse.Internal.Compressed.SearchSegment` → `NumLean.Tensor.Internal.Compressed.SearchSegment` (095 %)
+- `NumLean.Sparse.Internal.Compressed.SegmentLoop` → `NumLean.Tensor.Internal.Compressed.SegmentLoop` (064 %)
+- `NumLean.Sparse.Internal.Compressed.CountPointersSpec` → `NumLean.Tensor.Internal.CountOffsetsSpec` (080 %)
+- `NumLean.Sparse.Internal.Gather.GatherAt` → `NumLean.Tensor.Internal.GatherAt.GatherAt` (075 %)
+- `NumLean.Sparse.Internal.Gather.Kernels` → `NumLean.Tensor.Internal.GatherAt.Kernels` (051 %)
+- `NumLean.Sparse.Internal.Gather.Spec` → `NumLean.Tensor.Internal.GatherAt.Spec` (039 %)
+- `NumLean.Sparse.Internal.CooTensor.Sort` → `NumLean.Tensor.Internal.RadixSort` (058 %)
+- `NumLean.Sparse.Internal.CooTensor.SortSpec` → `NumLean.Tensor.Internal.RadixSortSpec` (067 %)
+
+**Deleted (content moved into the modules named, or the declarations deleted; section 2 has the names):**
+
+- `NumLean.Sparse.Gather`: `Tensor.gatherAt`, `Tensor.getElem_gatherAt` → `NumLean.Tensor.Gather`
+- `NumLean.Sparse.Internal.BlockMatrixProduct.Layout`: → `NumLean.SmallTensor.Convert`
+- `NumLean.Sparse.Internal.Compressed.ConversionKernels`: → `NumLean.Tensor.Internal.IndexArrayGather`
+- `NumLean.Sparse.Internal.Compressed.CountPointers`: → `NumLean.Tensor.Internal.CountOffsets`, `CountOffsetsDispatch`
+- `NumLean.Sparse.Internal.Compressed.GatherIndices`: → `NumLean.Tensor.Internal.IndexArrayGather`, `NumLean.Tensor.Gather`
+- `NumLean.Sparse.Internal.Compressed.PatternLemmas`: → `NumLean.Tensor.CompressedLemmas` (git matched `Fold.lean` to it instead)
+- `NumLean.Sparse.Internal.Compressed.Pointers`: → `NumLean.Tensor.Internal.CountOffsets`
+- `NumLean.Sparse.Internal.Compressed.Reindex`: deleted, uses → `Tensor.getElem_reindex_of_fin`, `Tensor.getElem_reindex_to_fin`
+- `NumLean.Sparse.Internal.IndexArray.USize`: → `NumLean.Mathlib.Data.UInt`
+- `NumLean.Sparse.Internal.SparseMatrixMathlib.TensorEquiv`: → `NumLean.Tensor.Algebra.ProductsLemmas`
+
+Also deleted, not in the list because git pairs them with a new file: `NumLean.Sparse.Internal.Compressed.Fold` (→ `NumLean.Tensor.CompressedLemmas`
+and `NumLean.Tensor.Compressed`), `NumLean.Sparse.Internal.CooTensor.Sort` and `SortSpec` (→ `NumLean.Tensor.Internal.RadixSort`, `RadixSortSpec`).
+`NumLean.Sparse.Internal.Compressed.Segment` stays, without the `segmentLength` trio.
+
+**New modules (no old module):**
+
+- `NumLean.Interface.ArrayTypeScatter`
+- `NumLean.Interface.ArrayTypeScatterLemmas`
+- `NumLean.Mathlib.Data.Fintype.BigOperators`
+- `NumLean.Mathlib.Data.Fintype.Fin`
+- `NumLean.Mathlib.Data.List.Filter`
+- `NumLean.SmallTensor.Internal.HasFlatReprLemmas`
+- `NumLean.Tensor.Internal.Compressed.Entry`
+- `NumLean.Tensor.Internal.CountOffsets`
+- `NumLean.Tensor.Internal.CountOffsetsDispatch`
+- `NumLean.Tensor.Internal.IndexArrayGather`
+- `NumLean.Tensor.Internal.LookupMapRead`
+- `NumLean.Tensor.RadixSort`
+- `Tests.Storage.BufferUSize`
+- `Tests.Tensor.TransposeBlocks`
+
+The Phase 2 files that are not in `NumLean/` but changed with it: `Tests/Sparse/*` (imports and names), `scripts/check_trusted_sparse.py`
+(scans the moved and new files), `scripts/fix-imports.sh` output (`NumLean/Sparse.lean`, `Storage.lean`, `Tensor.lean`, `Interface.lean`, `SmallTensor.lean`,
+`Mathlib.lean`) and `AGENTS.md`. The `NumLean/Mathlib/` files declare no `NumLean` name; no moved or new file imports a topic umbrella or a
+`NumLean.Sparse.*` module, except `Tensor/Basic.lean` and `Tensor/Map.lean`, which already imported umbrellas before Phase 2.
+
+#### 2. Renamed and deleted declarations
+
+Old full name → new full name and file, or "deleted, uses → X". Grouped by gap entry (the entry's heading in `ai/notes/sparse_merge_gaps.md`
+is in each title; its status line there has the final names too), then the declarations that no entry names (kernel renames, `entry`). Statements are unchanged
+unless the bullet says so.
+
+##### 2.1 Upstream-bound lemmas (`NumLean/Mathlib/`) and `Buffer.get_uset_eq_ite`  [gaps: `Fin.foldl` that adds / of a Bool test; smaller gaps `USize.lean`, `List.card_filter_getElem`, `KernelSpec.lean`]
 
 - `NumLean.IndexArray.Internal.toNat_add_lt_of_lt`, `toNat_mul_of_lt`, `toNat_succ_of_lt`, `toNat_toUSize_of_lt`,
   `toNat_toUSize_mul_toUSize`, `toNat_affine_toUSize`, `toNat_mul_block`, `toNat_mul_toUSize_block`,
@@ -411,6 +492,9 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `NumLean/Mathlib/Data/Fintype/BigOperators.lean` (new).
 - `NumLean.CompressedPattern.Internal.get_uset_eq_ite` (`Buffer UInt64`) → `NumLean.Buffer.get_uset_eq_ite`
   (every `Buffer K`), `NumLean/Storage/BufferOpsLemmas.lean`.
+
+##### 2.2 Small `Tensor`, `Index` and `SmallTensor` lemmas and the primed reindex lemmas
+
 - `Tensor.getElem_reindex_of_fin'` and `Tensor.getElem_reindex_to_fin'`: deleted, uses → `Tensor.getElem_reindex_of_fin` and
   `Tensor.getElem_reindex_to_fin` (`NumLean/Tensor/Reshape.lean`; same statements). Module
   `NumLean.Sparse.Internal.Compressed.Reindex`: deleted.
@@ -426,6 +510,9 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
 - `NumLean.Internal.matVecMul_zero_left`, `NumLean.Internal.transpose_matVecMul_zero_left` →
   `SmallTensor.matVecMul_zero_left`, `SmallTensor.transpose_matVecMul_zero_left`, `NumLean/SmallTensor/LinAlgLemmas.lean`
   (not `Equiv.lean`: the proofs use `SmallTensor.matrixEquiv_mulVec`, in `LinAlgLemmas.lean`, which imports `Equiv.lean`).
+
+##### 2.3 Early-exit and `USize` loops in `Loop/`; `IndexInteger.allRange`
+
 - `NumLean.IndexInteger.rcoNativeEntriesFrom_usize_map_toNat` → `NumLean.rcoNativeEntriesFrom_usize_map_toNat`,
   `NumLean/Loop/Internal/RcoNative.lean`.
 - `NumLean.CompressedPattern.Internal.rangeLoop_eq_foldl` (with `toUSize_add_lt` and the private helpers) and
@@ -443,8 +530,9 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `IndexInteger.allAdjacent` stays (it carries the previous entry and reads each entry once). `Buffer.allRange` and
   `Buffer.allAdjacent` are not added: these loops run over `IndexInteger.Store`, which is also `Array Nat`, so a
   `Buffer`-only form would have no caller.
-- IR test change: `Tests/Sparse/IndexArrayIR.lean`, the bodies of the probes `below32` and `below64` call `allRcoNative`
-  instead of `allRange`; every assertion is unchanged.
+
+##### 2.4 `IndexArray` and `IndexInteger` in `Storage/`
+
 - Module moves (old → new), declaration names unchanged: `NumLean.Sparse.IndexArray` → `NumLean.Storage.IndexArray`;
   `NumLean.Sparse.IndexArrayLemmas` → `NumLean.Storage.IndexArrayLemmas`;
   `NumLean.Sparse.Internal.IndexArray.IndexInteger` → `NumLean.Storage.IndexInteger`;
@@ -459,6 +547,9 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
 - `NumLean.IndexArray.offsetsValid_ofBuffer64_iff` (`Internal/IndexArray/Raw.lean`) → same name, `NumLean/Tensor/Ragged.lean`
   (next to `Tensor.OffsetsValid`, which it names), so that `Storage/` imports nothing of `Tensor/`; `Ragged.lean` imports
   `NumLean.Storage.Internal.IndexArray.Raw`. Statement unchanged.
+
+##### 2.5 `Tensor.countOffsets` for `countPointers`
+
 - `NumLean.CompressedPattern.countPointers` → `NumLean.Tensor.countOffsets` (`NumLean/Tensor/Bucket.lean`; parameter `nSeg` →
   `nBuckets`); `getElem_countPointers`, `offsetsValid_countPointers`, `getElem_countPointers_last`, `lt_countPointers_iff`,
   `countPointers_le_and_lt_iff` (`CompressedPattern.`) → `Tensor.getElem_countOffsets`, `Tensor.offsetsValid_countOffsets`,
@@ -475,12 +566,8 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `countOffsetsKernel_selectionTable`, `lt_countOffsets_iff_of_sort`, `countOffsets_segment_iff_of_sort`.
 - Modules deleted: `NumLean.Sparse.Internal.Compressed.Pointers`, `CountPointers`, `CountPointersSpec`. The positions part of
   `Internal/Compressed/Kernels.lean` stays.
-- IR test changes (names only; every assertion is unchanged): `Tests/Sparse/CompressedIR.lean`: the probe `countPointersProbe` →
-  `countOffsetsProbe`, `CompressedPattern.Internal.countPointers` → `Tensor.Internal.countOffsets`, `…countPointersFormula` →
-  `Tensor.Internal.countOffsetsFormula`, `NumLean.CompressedPattern.Internal.{countLoop, prefixLoop}` →
-  `NumLean.Tensor.Internal.{countLoop, prefixLoop}`, `NumLean.CompressedPattern.countPointers` → `NumLean.Tensor.countOffsets`;
-  `Tests/Sparse/SparseMatrixSubmatrixIR.lean`: the two `named` strings `NumLean.CompressedPattern.Internal.{countLoop, prefixLoop}`
-  → `NumLean.Tensor.Internal.{countLoop, prefixLoop}`.
+
+##### 2.6 `CompressedPattern`, `CompressedLayout` and the folds in `Tensor/Compressed.lean`; `entry`
 
 - Module moves (old → new), declaration names unchanged: `NumLean.Sparse.Internal.Compressed.Pattern` → `NumLean.Tensor.Compressed`
   (`CompressedPattern`, `CompressedLayout`, with `CompressedPattern.segmentLength`, `start_add_segmentLength`,
@@ -495,6 +582,9 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
 - `NumLean.SparseVector.Internal.entry`, `entry_map`, `entry_add` (`Internal/SparseVector/Algebra.lean`) →
   `NumLean.Tensor.Internal.entry`, `entry_map`, `entry_add`, `NumLean/Tensor/Internal/Compressed/Entry.lean` (statements
   unchanged); the uses in `Sparse/` switch. No IR test changes: no IR test names a moved or renamed declaration.
+
+##### 2.7 `Tensor.gatherAt` and `IndexArray.gather`
+
 - `Tensor.gatherAt`, `Tensor.getElem_gatherAt` (`NumLean/Sparse/Gather.lean`) → same names, `NumLean/Tensor/Gather.lean`
   (statements unchanged). Module `NumLean.Sparse.Gather`: deleted.
 - Modules `NumLean.Sparse.Internal.Gather.{GatherAt,Kernels,Spec}` → `NumLean.Tensor.Internal.GatherAt.{GatherAt,Kernels,Spec}`;
@@ -503,9 +593,6 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   In these files the index-store operations are written `IndexInteger.size` and `IndexInteger.uget`, because
   `Tensor.Internal` has its own `uget`. `Compressed.gatherKernel` (`ConversionKernels.lean`) is another function and
   keeps its name.
-- IR: `Tests/Sparse/CompressedIR.lean` changes only the name `NumLean.Gather.Internal.gatherKernel` →
-  `NumLean.Tensor.Internal.gatherAtKernel` (and the docstring); `GatherRun.lean` changes the name in a check label.
-
 - `NumLean.CompressedLayout.Internal.gatherLoop`, `gatherKernel`, `gatherLoop_inv`, `entry_wrap_eq`, `getElem_gatherKernel`
   (`Internal/Compressed/ConversionKernels.lean`, `GatherIndices.lean`) → `NumLean.IndexArray.Internal.gatherLoop`, `gatherKernel`,
   `gatherLoop_inv`, `entry_wrap_eq`, `getElem_gatherKernel`, `NumLean/Tensor/Internal/IndexArrayGather.lean`; generalised from
@@ -519,10 +606,8 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   (for `LookupMap m n`), `NumLean/Tensor/Internal/LookupMapRead.lean`; the users in `CooTensor/Kernels.lean`, `RunsSpec.lean` and
   `Compressed/CompressByInner.lean` switch. `CompressByInner`'s `Internal.sorted_gatherIndices_of_sort` →
   `Internal.sorted_gather_of_sort`.
-- IR test changes (names, and the probe's arguments): `Tests/Sparse/CompressedIR.lean`: the probe `gatherIndicesProbe x bound hb perm` →
-  `gatherProbe x perm` (the call is `IndexArray.Internal.gather`, which has no `bound`), `NumLean.CompressedLayout.Internal.gatherLoop` →
-  `NumLean.IndexArray.Internal.gatherLoop`, `CompressedLayout.Internal.gatherIndicesFormula` → `IndexArray.Internal.gatherFormula`,
-  `NumLean.CompressedLayout.Internal.gatherIndices` → `NumLean.IndexArray.Internal.gather`; every assertion is unchanged and passes.
+
+##### 2.8 `ArrayType.scatterBlocks` and `scatterAddBlocks`
 
 - `NumLean.SparseVector.Internal.copyBlock`, `copyBlock.loop`, `axpyBlock`, `axpyBlock.loop`, `BlockOp`, `scatterLoop`
   (`Internal/SparseVector/Kernels.lean`) → deleted; replaced by `NumLean.ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks`
@@ -541,8 +626,8 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
 - `scatterKernel` and `scatterAddKernel` (`Internal/SparseVector/Kernels.lean`) call the two operations; `getComp_scatterKernel`,
   `getElem_scatterKernel` and `get_scatterAddKernel` (`Internal/SparseVector/ScatterSpec.lean`) are proved from the new laws (same statements).
   The COO scatter-add stays (it adds whole `X`s with `X`'s `+`).
-- IR test change: `Tests/Sparse/DispatchCheck.lean`, a comment only: `scatterLoop` → `ArrayType.Internal.blocksLoop`. No assertion
-  of `SparseVectorIR`, `CooTensorIR` or `SparseMatrixProductIR` changed, and all pass.
+
+##### 2.9 `LookupMap.comp` and the radix sort
 
 - `NumLean.CooTensor.Internal.lookupComp` → `NumLean.Tensor.LookupMap.comp`, `get_lookupComp` → `Tensor.LookupMap.get_comp`
   (`NumLean/Tensor/Lookup.lean`; the table is built with `Buffer.ofFn`, not `Tensor.gather`); `lookupTensor` →
@@ -557,11 +642,9 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `sortPasses_spec`, `passDigits_sortPlan`, …) → `NumLean.Tensor.Internal.*`, `NumLean/Tensor/Internal/RadixSort.lean` and `RadixSortSpec.lean`.
   Modules `NumLean.Sparse.Internal.CooTensor.Sort` and `SortSpec`: deleted. Not added (reasons in the gap file): `Sorted`,
   `Sorted.Certificate`, `inverse`, `Tensor.bucket?_eq_some_of_keysInRange`.
-- IR test changes (names only; every assertion is unchanged and passes): `Tests/Sparse/CooTensorIR.lean`: `CooTensor.Internal.sortPermutationStorage` →
-  `Tensor.Internal.radixSortStorage`, `NumLean.CooTensor.Internal.sortPermutation` → `NumLean.Tensor.Internal.radixSortAt?`,
-  `NumLean.CooTensor.Internal.bucketPass` → `NumLean.Tensor.Internal.bucketPass`; `Tests/Sparse/CompressedIR.lean`:
-  `NumLean.CooTensor.Internal.sortPermutation` → `NumLean.Tensor.Internal.radixSortAt?`. The run tests `CooTensorSortRun.lean` and
-  `CompressedConversionRun.lean` switch `sortPermutationStorage` and `CooTensor.Internal.sortPlan` likewise.
+
+##### 2.10 Small tensor reads and writes at a `USize` offset, `unrolledSum_eq_foldl`, `Tensor.transposeBlocks`
+
 - `CompressedLayout.Internal.blockRead` → `SmallTensor.ureadFlat` (any shape), `blockWrites` → `SmallTensor.uwriteFlat` (rank 1, `SmallTensor R h(m)`),
   `CompressedLayout.Internal.BlockWrites` (with `andThen`) → `SmallTensor.BlockWrites`, all in `NumLean/SmallTensor/Internal/HasFlatRepr.lean`; the laws
   `getElem_blockRead` → `SmallTensor.getElem_ureadFlat`, `get_blockWrites` → `SmallTensor.get_uwriteFlat`, `size_blockWrites` → `SmallTensor.size_uwriteFlat`,
@@ -574,6 +657,9 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   `X` with a flat representation, one `Tensor.ofFn`; `Tensor.transpose` and its lemmas unchanged (decision 8(2)). `toDense_transpose` of the compressed matrices for every entry
   type is not added (public sparse API keeps its Phase 1 statements; the entrywise `getElem_toDense_transpose` already holds for every `X`). New test
   `Tests/Tensor/TransposeBlocks.lean`, imported by `Tests.lean`.
+
+##### 2.11 `Buffer.usize`, `Buffer.pushAt` and the loops that use `pushAt`
+
 - `Buffer.usize`, `Buffer.usizeCold` (new, `NumLean/Storage/Buffer.lean`), with `Buffer.usize_ofByteArray`, `Buffer.toNat_usize_le`, `Buffer.toNat_usize`,
   `Buffer.usize_eq` (`NumLean/Storage/BufferLemmas.lean`): safe, no `implemented_by` (decision 8(2)). **Well-definedness of `usize`, settled:** the quotient
   `ByteArray.usize / n.toUSize` respects `Buffer.Rel` exactly when the wrap of the byte count at `USize.size` cuts whole elements, i.e. when `n` divides
@@ -651,7 +737,100 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
   in the IR test files unchanged: those of `CompressedIR.lean` now match nothing in the positions, prefix and gather loops, and those of
   `SparseMatrixSubmatrixIR.lean` and `SparseVectorIR.lean` are still used by the fill and the merge.
 
-#### Close of Phase 2 (s15): the audit
+#### 3. IR-test changes
+
+`git diff 13b3695 -- 'Tests/Sparse/*IR.lean' Tests/Sparse/DispatchCheck.lean` changes only the names below, docstring paths and the `allRange` probe calls.
+**Every assertion is unchanged**, and the property each checks (no closure, no instance object, no boxing, `Nat.shiftRight` and `Nat.mul` only
+where `allow`ed) is the same; all pass. `BlockMatrixProductIR`, `SparseMatrixProductIR`, `SparseMatrixDiagonalIR` and `SparseMatrixSymmetryIR` are unchanged; s14
+changed no test file except the removed `example` of `positionsLoop` in `Tests/Sparse/SegmentLoop.lean` (not an IR test).
+
+| file | old → new |
+| --- | --- |
+| `Tests/Sparse/IndexArrayIR.lean` | the bodies of the probes `below32` and `below64`: `IndexInteger.allRange …` → `allRcoNative (0...usize s) fun k hk => …`; `IndexArray.Internal.toNat_toUSize_of_lt` → `USize.toNat_toUSize_of_lt` in two proofs |
+| `Tests/Sparse/CompressedIR.lean` | `countPointersProbe` → `countOffsetsProbe`; `CompressedPattern.Internal.countPointers` → `Tensor.Internal.countOffsets`; `…countPointersFormula` → `Tensor.Internal.countOffsetsFormula`; `NumLean.CompressedPattern.Internal.{countLoop, prefixLoop}` → `NumLean.Tensor.Internal.{countLoop, prefixLoop}`; `NumLean.CompressedPattern.countPointers` → `NumLean.Tensor.countOffsets`; `NumLean.Gather.Internal.gatherKernel` → `NumLean.Tensor.Internal.gatherAtKernel`; probe `gatherIndicesProbe x bound hb perm` → `gatherProbe x perm`; `NumLean.CompressedLayout.Internal.gatherLoop` → `NumLean.IndexArray.Internal.gatherLoop`; `CompressedLayout.Internal.gatherIndicesFormula` → `IndexArray.Internal.gatherFormula`; `NumLean.CompressedLayout.Internal.gatherIndices` → `NumLean.IndexArray.Internal.gather`; `NumLean.CooTensor.Internal.sortPermutation` → `NumLean.Tensor.Internal.radixSortAt?` |
+| `Tests/Sparse/SparseMatrixSubmatrixIR.lean` | the two `named` strings `NumLean.CompressedPattern.Internal.{countLoop, prefixLoop}` → `NumLean.Tensor.Internal.{countLoop, prefixLoop}` |
+| `Tests/Sparse/CooTensorIR.lean` | `CooTensor.Internal.sortPermutationStorage` → `Tensor.Internal.radixSortStorage`; `NumLean.CooTensor.Internal.sortPermutation` → `NumLean.Tensor.Internal.radixSortAt?`; `NumLean.CooTensor.Internal.bucketPass` → `NumLean.Tensor.Internal.bucketPass` |
+| `Tests/Sparse/DispatchCheck.lean` | a comment only: `scatterLoop` → `ArrayType.Internal.blocksLoop` |
+| `Tests/Sparse/GatherIR.lean`, `SparseVectorIR.lean` | docstring paths and the imports that `scripts/mv` rewrote |
+
+The run tests change likewise: `GatherRun.lean` (`gatherKernel` → `gatherAtKernel`, one label), `CooTensorSortRun.lean` and `CompressedConversionRun.lean`
+(`sortPermutationStorage`, `sortPlan`), `CompressedKernelsRun.lean` (names), `IndexIntegerRun.lean` (`belowKernel` calls `allRcoNative`, and the new `checkAllRcoNativeRanges`).
+New tests: `Tests/Tensor/TransposeBlocks.lean` and `Tests/Storage/BufferUSize.lean`, both imported by `Tests.lean`. The details of each IR change are in the
+bullets of section 2, which this table summarises:
+
+- IR test change: `Tests/Sparse/IndexArrayIR.lean`, the bodies of the probes `below32` and `below64` call `allRcoNative`
+  instead of `allRange`; every assertion is unchanged.
+- IR test changes (names only; every assertion is unchanged): `Tests/Sparse/CompressedIR.lean`: the probe `countPointersProbe` →
+  `countOffsetsProbe`, `CompressedPattern.Internal.countPointers` → `Tensor.Internal.countOffsets`, `…countPointersFormula` →
+  `Tensor.Internal.countOffsetsFormula`, `NumLean.CompressedPattern.Internal.{countLoop, prefixLoop}` →
+  `NumLean.Tensor.Internal.{countLoop, prefixLoop}`, `NumLean.CompressedPattern.countPointers` → `NumLean.Tensor.countOffsets`;
+  `Tests/Sparse/SparseMatrixSubmatrixIR.lean`: the two `named` strings `NumLean.CompressedPattern.Internal.{countLoop, prefixLoop}`
+  → `NumLean.Tensor.Internal.{countLoop, prefixLoop}`.
+- IR: `Tests/Sparse/CompressedIR.lean` changes only the name `NumLean.Gather.Internal.gatherKernel` →
+  `NumLean.Tensor.Internal.gatherAtKernel` (and the docstring); `GatherRun.lean` changes the name in a check label.
+- IR test changes (names, and the probe's arguments): `Tests/Sparse/CompressedIR.lean`: the probe `gatherIndicesProbe x bound hb perm` →
+  `gatherProbe x perm` (the call is `IndexArray.Internal.gather`, which has no `bound`), `NumLean.CompressedLayout.Internal.gatherLoop` →
+  `NumLean.IndexArray.Internal.gatherLoop`, `CompressedLayout.Internal.gatherIndicesFormula` → `IndexArray.Internal.gatherFormula`,
+  `NumLean.CompressedLayout.Internal.gatherIndices` → `NumLean.IndexArray.Internal.gather`; every assertion is unchanged and passes.
+- IR test change: `Tests/Sparse/DispatchCheck.lean`, a comment only: `scatterLoop` → `ArrayType.Internal.blocksLoop`. No assertion
+  of `SparseVectorIR`, `CooTensorIR` or `SparseMatrixProductIR` changed, and all pass.
+- IR test changes (names only; every assertion is unchanged and passes): `Tests/Sparse/CooTensorIR.lean`: `CooTensor.Internal.sortPermutationStorage` →
+  `Tensor.Internal.radixSortStorage`, `NumLean.CooTensor.Internal.sortPermutation` → `NumLean.Tensor.Internal.radixSortAt?`,
+  `NumLean.CooTensor.Internal.bucketPass` → `NumLean.Tensor.Internal.bucketPass`; `Tests/Sparse/CompressedIR.lean`:
+  `NumLean.CooTensor.Internal.sortPermutation` → `NumLean.Tensor.Internal.radixSortAt?`. The run tests `CooTensorSortRun.lean` and
+  `CompressedConversionRun.lean` switch `sortPermutationStorage` and `CooTensor.Internal.sortPlan` likewise.
+
+#### 4. Details settled in the phase
+
+**Decision 8** (Tomáš, 2026-11-17 20:22) is the scope of the phase: `Tensor.Ragged` stays with `offsets : Buffer UInt64`, the entries written
+against a `Ragged` over `IndexArray` are deferred to the index-storage unification (decision 5) with their kernels moved unchanged, and the
+declarations of (2) are additions only. Every resolution below is "in the spirit of the entry" (phase text, item 4); none changes an existing NumLean statement,
+and none was a `decision` beyond decision 8.
+
+**Signatures that differ from the proposals of the gap file.**
+- `ArrayType.scatterBlocks` and `scatterAddBlocks`: the table is indexed by `USize` as the local loop does (`hmap : ∀ k hk, toNat (uget map k hk) * width + width ≤ size dst`),
+  and there is one extra hypothesis `hfit : ArrayType.ScatterFit m width (size dst)`, which holds the `USize` fit facts of the loop. The laws
+  are folds in table order, valid with repeated positions (`get_scatterBlocks`, `get_scatterAddBlocks`), with injective-table corollaries.
+- `IndexArray.gather` has no `bound` argument: the entry-type dispatch needs only `n < USize.size`, and the cold formula builds `Nat` storage, which is always valid. The kernel tests
+  `m < USize.size` itself and returns `none` otherwise (generalised from `LookupMap n n` to `LookupMap m n`).
+- `SmallTensor.uwriteFlat` is for rank 1 (`SmallTensor R h(m)`); the entry's any-shape writer has no caller and is not added. `ureadFlat` is for any shape.
+- `Buffer.toNat_usize` and `Buffer.usize_eq` take `xs.size * n < USize.size` (the bytes fit), because the entry's `xs.size < USize.size` is false for `n > 1` (`n = 8`: `2 ^ 62` elements are `2 ^ 65` bytes, which wrap to `0`).
+- `Tensor.radixSortAt?` returns `Option (LookupMap n n)`, and `Tensor.radixSort?` is the new 64-bit case; `LookupMap.comp` builds its table with `Buffer.ofFn` (one word per entry of `inner`, no bound on `n`) instead of `Tensor.gather`.
+- `SmallTensor.getElem_sum` is stated for vectors only (the proof goes through `vecEquiv`), statement unchanged; it is not generalised to every shape.
+
+**File choices.**
+- `ArrayType.scatterBlocks` and its laws are in `Interface/ArrayTypeScatter.lean` and `ArrayTypeScatterLemmas.lean`, not `ArrayType.lean`: they are written against `IndexInteger.Store`, and
+  `Storage/Internal/BufferBuild.lean` imports `ArrayType.lean` and `ArrayTypeLemmas.lean`, so importing `Storage/IndexInteger.lean` there would be a cycle.
+- The scatter lemma `scatter_obs_eq_foldl` (with `foldl_write_of_*`, `foldl_update_of_*`) is in `Loop/Internal/RcoNative.lean`, not `Interface/ArrayTypeLemmas.lean`: the specification of every scatter kernel uses it and none mentions an `ArrayType`.
+- `IndexArray.offsetsValid_ofBuffer64_iff` is in `Tensor/Ragged.lean`, next to `Tensor.OffsetsValid`, so that `Storage/` imports nothing of `Tensor/`.
+- `Tensor.getElem_eq_get_data` is in `Tensor/Internal/Flat.lean`, not `Basic.lean`: its proof uses `getElem_eq_getElem_flat`, which is in `Flat.lean` (which imports `Basic.lean`).
+- `SmallTensor.matVecMul_zero_left` and `transpose_matVecMul_zero_left` are in `SmallTensor/LinAlgLemmas.lean`, not `Equiv.lean`: they use `matrixEquiv_mulVec`, in `LinAlgLemmas.lean`, which imports `Equiv.lean`.
+- `Tensor.radixSortAt?` is in the new `Tensor/RadixSort.lean`, not `Bucket.lean`: the kernel calls `bucket?`, so `Bucket.lean` cannot import it. `StableSortOf` is in `Bucket.lean`.
+- The counting kernel is three files (`CountOffsets`, `CountOffsetsSpec`, `CountOffsetsDispatch`), not two: the dispatch needs the spec, which needs the kernel.
+
+**`Buffer.usize` is well defined.** `ByteArray.usize / n.toUSize` respects `Buffer.Rel` exactly when `n` divides `USize.size`; for other `n` it does not (`n = 3`: `2 ^ 64 - 1` and `2 ^ 64 + 1` bytes
+are the same number of elements, with quotients `(2 ^ 64 - 1) / 3` and `0`). So the body tests `2 ^ 32 / n * n = 2 ^ 32 ∧ n.toUSize.toNat = n` (folded by the compiler at a literal `n`) and takes the `Nat` quotient
+`usizeCold` otherwise, and `usize` has the entry's signature, with no `implemented_by`.
+
+**The loops that use `pushAt`** (s14): `Tensor.Internal.prefixLoop`, `IndexArray.Internal.gatherLoop`, `CooTensor.Internal.runLoop`, `CompressedPattern.Internal.positionsSegment` and `positionsLoop`, each with its
+count as a new proof argument; none has `Nat.shiftRight` or `Nat.mul` in its IR. `Buffer.pushCold` of s13 was replaced by the instance-free `growCold` and `endCold`, because a `nospecialize` call taking the `ByteRepr`
+instance made every specialised loop build the instance as closed constants and box the element. `positionsLoop` tests `cur ≤ next ∧ next ≤ nx` instead of clamping (the start of a segment is its count only if
+the previous segment ended there), `positionsRun` starts at `cur = 0`, and the `positionsLoop` example of `Tests/Sparse/SegmentLoop.lean` is removed. The loops that keep `push`: `submatrixSegmentFill`,
+`mergeLoop`, `compactLoop` (their count is not at hand) and the single pushes before the loops. `IndexInteger.usize` stays the definition `(size s).toUSize` and does not use `Buffer.usize`.
+
+**Not added, and why.**
+- `Sorted`, `Sorted.Certificate` and `inverse`: the order is the theorem `radixSortAt?_spec`, and no caller uses an inverse.
+- `Tensor.bucket?_eq_some_of_keysInRange`: its proof needs what `bucketCounts` and `bucketMaps` compute, which no theorem states, and they stay as they are (decision 8(2)), so the `none` fallbacks of `compressKernel` and `compressByInnerKernel` stay.
+- `Buffer.allRange` and `Buffer.allAdjacent`: the loops run over `IndexInteger.Store`, which is also `Array Nat`, so a `Buffer`-only form has no caller. `IndexInteger.allAdjacent` stays.
+- `Buffer.size_lt_usize_size`: no proof of it exists from the available facts (decision 8(2)), and `withStorage` keeps its size test.
+- The compressed `toDense_transpose` for every entry type: the public sparse API keeps its Phase 1 statements, and the entrywise `getElem_toDense_transpose` already holds for every `X`; `Tensor.transposeBlocks` is added, `Tensor.transpose` unchanged.
+- `TensorType.copyGatherAt`, a `LookupMap` over `IndexArray`, a universe change of `Tensor.gather`, and a `Buffer` or `TensorScatterAddOps` instance of `scatterBlocks` (decision 8(2)); the COO scatter-add stays, because it adds whole `X`s with `X`'s `+`.
+- `readFlatImpl` and `writeFlatImpl` are unchanged; `bucketCounts` is unchanged.
+- `toNat_toUSize_of_lt` is kept (it is `USize.toNat_ofNat_of_lt'` stated for `Nat.toUSize`, which the call sites use).
+
+#### 5. Outputs
+
+**The exit-criterion checks (s15).**
 
 - **Gap file.** Every `###` entry of `ai/notes/sparse_merge_gaps.md` (30) and every bullet of "Smaller gaps" (8) has one status line:
   `grep -c 'Status (Phase 2)' ai/notes/sparse_merge_gaps.md` is 38. The entries deferred by decision 8(1)(b) say "not done — deferred:
@@ -703,7 +882,7 @@ Old full name → new full name and file, or "deleted, uses → X"; moved module
 - **Build and tests.** `lake build NumLeanAll Tests` and `lake test` pass with no new warning (results in the answer of the step). The
   benchmarks of the exit criterion are not run in this step.
 
-#### Gated benchmark runs after the Phase 2 moves (s16)
+**The gated benchmark runs (s16).**
 
 Tree: commit `d3e691a` (the end of s15), clean except for the three `perf/kernels/` files the runs append to. Each benchmark: `scripts/bench_<name>.sh --rounds 8`
 (CPU 11, load gate at its defaults), one benchmark at a time on the machine, which is shared with other sessions (load average 2 to 4 during the runs).
@@ -748,6 +927,18 @@ The Phase 1 numbers are those of section 5 (`fe0191d`).
   10 to 17 % faster in these runs), and they differ by up to 10 % between the two runs of this step on the same tree. So the rise of the ratio comes from the C side, not from a
   slower kernel. I did not compare the IR with `13b3695`: no Lean time rose, and every IR assertion of the select kernels (`SparseMatrixSubmatrixIR`, `SparseMatrixDiagonalIR`) passes unchanged.
   If Tomáš wants a stricter check than the ratio (for example the Lean time alone, or an interleaved run against a build of `13b3695`), that is a separate run.
+
+#### 6. Left to Phase 3
+
+- **Docstrings that name NumLeanSparse paths.** `grep -rl NUMLEAN_GAPS NumLean Tests Benchmarks` finds 16 files that say "(`NUMLEAN_GAPS.md`)", a file of the package that is not in this repository; the content is `ai/notes/sparse_merge_gaps.md`. A search for the old relative paths
+  (`Internal/IndexArray/`, `Internal/Gather/`, `Compressed/Fold`, `Pattern`, `Reindex`, `ConversionKernels`, `GatherIndices`, `CountPointers`, `Internal/CooTensor/Sort`, `Sparse/IndexArray`) in docstrings finds 32 files whose text still names a Phase 1 location; the moved
+  files and the running list above give the new ones. No file names `NumLeanSparse`.
+- **`AGENTS.md`** matches `scripts/lint-layout.sh --agents`, but `Sparse/` is still one heading plus `Internal/` counts, and the new files of `Storage/`, `Tensor/` and `Interface/` are in it only by their headings: Phase 3 checks that the module docstrings
+  read as the Phase 3 text asks and that `NumLean/README.md` gets the section on the sparse formats.
+- **The archived plan notes**: `sparse_first_pass_plan.md`, `sparse_fem_support_plan.md` and `sparse_kernel_definitions_plan.md` (Phase 3 text), with the `Workflow-archived` line.
+- **The downstream mapping** of Phase 3 is sections 1 and 2 above, on top of the Phase 1 mapping; SciLeanFEM imports `NumLean` or `NumLean.Sparse.*`.
+- **Deferred by decision 8** to the index-storage unification (decision 5): the nine `Ragged`-over-`IndexArray` entries of the gap file, the scaled segment forms of the scatter-add, and a rebasing of `bucketCounts`.
+
 
 ## Phase 3: Documentation and close
 
