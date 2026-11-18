@@ -53,32 +53,14 @@ theorem exists_compressedIndices_iff {m n : Nat} (idx : IndexArray m) (hb : idx.
 variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
   [HasFlatRepr X Ks nX] [Add X]
 
-/-- The fold of the conditional adds of `w`, when exactly one position `j` satisfies the condition. -/
-theorem foldl_single {n : Nat} (p : Fin n → Prop) [DecidablePred p] (w : Fin n → X) (j : Fin n)
-    (hj : ∀ k, p k ↔ k = j) (a : X) :
-    Fin.foldl n (fun acc k => if p k then acc + w k else acc) a = a + w j := by
-  induction n generalizing a with
-  | zero => exact j.elim0
-  | succ n ih =>
-    rw [Fin.foldl_succ_last]
-    by_cases hl : j = Fin.last n
-    · subst hl
-      have : ∀ k : Fin n, ¬ p k.castSucc := fun k => by
-        rw [hj]; exact fun h => absurd (Fin.castSucc_lt_last k) (by rw [h]; exact lt_irrefl _)
-      simp only [this, ↓reduceIte, (hj _).2 rfl]
-      rw [foldl_const_acc]
-    · obtain ⟨j', rfl⟩ := Fin.exists_castSucc_eq.2 hl
-      have hn : ¬ p (Fin.last n) := by
-        rw [hj]; exact fun h => hl h.symm
-      simp only [hn, ↓reduceIte]
-      exact ih (fun k => p k.castSucc) (fun k => w k.castSucc) j'
-        (fun k => by rw [hj]; exact Fin.castSucc_inj) a
-
 /-- With exactly one entry `j` at the position `c`, the fold is the start plus that entry. -/
 theorem condFold_of_unique {n : Nat} (idx : IndexArray n) (v : Tensor X (Fin n)) (c : Nat)
     (j : Fin n) (hj : ∀ k : Fin n, idx[k] = c ↔ k = j) (a : X) :
     condFold idx v c a = a + v[j] :=
-  foldl_single (fun k => idx[k] = c) (fun k => v[k]) j hj a
+  by
+    unfold condFold
+    simp only [hj]
+    exact Fin.foldl_update_of_eq (idx := id) (fun k acc => acc + v[k]) j a j Function.injective_id rfl
 
 variable [Zero X]
 

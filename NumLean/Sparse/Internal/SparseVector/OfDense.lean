@@ -45,20 +45,11 @@ theorem pairwise_keptPositions (n : Nat) (p : Fin n → Bool) :
     (keptPositions n p).Pairwise (· < ·) :=
   (List.pairwise_lt_finRange n).filter p
 
-theorem sum_ite_eq_length_filter {α : Type u} (r : α → Bool) (l : List α) :
-    (l.map fun i => if r i = true then 1 else 0).sum = (l.filter r).length := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    by_cases h : r a = true
-    · simp [h, ih]; omega
-    · simp [h, ih]
-
 /-- The number of kept positions. -/
 theorem length_keptPositions (n : Nat) (p : Fin n → Bool) :
     (keptPositions n p).length = (Finset.univ.filter fun k : Fin n => p k = true).card := by
-  rw [Finset.card_filter, Fin.sum_univ_def, sum_ite_eq_length_filter]
-  rfl
+  rw [Finset.card_filter, Fin.sum_univ_def]
+  simp [keptPositions, List.sum_map_ite]
 
 /-- The number of positions of `I` with `q`, counted on the positions `fromFin k`. -/
 theorem card_filter_fromFin {I : Type v} {nI : Nat} [IndexType I nI] (q : I → Bool) :

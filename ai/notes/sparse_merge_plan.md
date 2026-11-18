@@ -1616,12 +1616,17 @@ every deletion with the declaration that replaces it.
 - `digit_eq_of_key_eq` (private, `Tensor/Bucket.lean`): `Nat.div_mod_unique` at its one use. `key_lt_of_lt` stays: the `monotone` field uses it.
 - the hand-made div/mod tail of `blockPosition_inj` (`BlockMatrixProduct/ExpandSpec.lean`): `Nat.ext_div_mod`.
 - `IndexArray.Internal.pairwise_iff_adjacent` (`Storage/Internal/IndexArray/Predicates.lean`) and the private `lt_of_adjacent_lt`, `le_of_adjacent_le` (`Tensor/Internal/BucketCertificate.lean`): Mathlib's `Nat.rel_of_forall_rel_succ_of_le_of_lt` asks for the step at every `n ≥ a`, but the steps hold only below the end of the chain (a store of `n` entries), and extending `f` past the bound does not keep a strict step. So one new lemma pair in `NumLean/Mathlib/Data/Nat/Chain.lean`, `Nat.rel_of_forall_rel_succ_of_Ico` and `Nat.rel_of_forall_rel_succ_of_Icc` (the step is needed on `a ≤ n < b` only), used by `adjacentIncreasing_eq_true_iff`, `sorted_iff_adjacent`, `keyAt_le_keyAt`, `sourceAt_lt_sourceAt` and `toCertificate`. `AGENTS.md` regenerated (`Mathlib/Data/Nat/` has 4 files).
+- `SparseVector.Internal.sum_ite_eq_length_filter` (`SparseVector/OfDense.lean`): `List.sum_map_ite` in `simp` at its one use in `length_keptPositions`.
+- `CooTensor.Internal.foldl_single` (`CooTensor/Compress.lean`): `Fin.foldl_update_of_eq` (`idx := id`, `Function.injective_id`) after `simp only [hj]` in `condFold_of_unique`.
+- `CooTensor.Internal.foldl_const_acc` (`CooTensor/ToDense.lean`): `Fin.foldl_eq_finRange_foldl` with core `List.foldl_fixed` in `condFold_of_forall_ne`.
 - `IndexArray.decideBounded`, `IndexArray.decideSorted`, `IndexArray.decideOffsetsValid`: inlined, replaced by the `Decidable` instances (`IndexArray.instDecidableBounded`, `instDecidableSorted`, `instDecidableOffsetsValid`), whose bodies are now the `decidable_of_iff _ (isX_eq_true_iff …)`. The IR of the probes `decide (x.Bounded m)`, `decide (x.Sorted a b)` and `decide (x.OffsetsValid m)` is identical to before.
 - `IndexArray.decideEq`: inlined, replaced by `IndexArray.instDecidableEq` (body `decidable_of_iff` over `Nat.decideForallFin`). A `@[noinline]` probe `decide (x = y)` still compiles to the loop specialised to the packed reads (`Nat.allTR.loop._at_.pEq.spec_0`, no closure); the specialised copy is now in each caller instead of one shared copy in `decideEq`.
 
 #### 2. Moved and renamed declarations
 
 - `CompressedPattern.Internal.toNat_add_one_le` (`Tensor/Internal/Compressed/SearchSegment.lean`): moved to `USize.toNat_add_one_le` in `NumLean/Mathlib/Data/UInt.lean`, same statement; core, Batteries and Mathlib have no such lemma (searched `USize.toNat_add_one`, `toNat_add_le`, grep of `.lake/packages`). Uses renamed.
+
+- `CooTensor.Internal.foldl_cond_start` (`CooTensor/ToDense.lean`): moved to `Fin.foldl_cond_start` in `NumLean/Mathlib/Data/Fin/Foldl.lean` (same statement, `[Add X] [Zero X]`; the file still imports only Mathlib). The use in `condFold_append` is renamed.
 
 #### 3. Moved, renamed and deleted files
 

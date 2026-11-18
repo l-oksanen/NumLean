@@ -56,34 +56,14 @@ theorem condFold_ofFn {n : Nat} (bound : Nat) (p : Fin n → Nat) (hp : ∀ k, p
       Fin.foldl n (fun acc k => if p k = c then acc + w k else acc) 0 := by
   simp only [condFold, IndexArray.getElem_ofFn, Tensor.getElem_ofFn]
 
-theorem foldl_const_acc {α : Type u} (n : Nat) (a : α) :
-    Fin.foldl n (fun acc (_ : Fin n) => acc) a = a := by
-  induction n generalizing a with
-  | zero => rfl
-  | succ n ih => rw [Fin.foldl_succ]; exact ih _
-
 omit [Zero X] in
 /-- With no entry at `c`, the fold is its start. -/
 theorem condFold_of_forall_ne {n : Nat} (idx : IndexArray n) (v : Tensor X (Fin n)) (c : Nat)
     (h : ∀ k : Fin n, idx[k] ≠ c) (a : X) : condFold idx v c a = a := by
   unfold condFold
   simp only [h, ↓reduceIte]
-  exact foldl_const_acc n a
-
-/-- The fold of the conditional adds of `w` started at `a` is `a` plus the fold started at `0`, for an
-associative `+` with right unit `0`. -/
-theorem foldl_cond_start {n : Nat} (p : Fin n → Prop) [DecidablePred p] (w : Fin n → X)
-    (assoc : ∀ a b d : X, a + b + d = a + (b + d)) (add_zero : ∀ a : X, a + 0 = a) (a : X) :
-    Fin.foldl n (fun acc k => if p k then acc + w k else acc) a =
-      a + Fin.foldl n (fun acc k => if p k then acc + w k else acc) 0 := by
-  induction n generalizing a with
-  | zero => exact (add_zero a).symm
-  | succ n ih =>
-    rw [Fin.foldl_succ_last, Fin.foldl_succ_last,
-      ih (fun k => p k.castSucc) (fun k => w k.castSucc) a]
-    split_ifs
-    · exact assoc ..
-    · rfl
+  rw [Fin.foldl_eq_finRange_foldl]
+  exact List.foldl_fixed _
 
 /-- The entries of an append: the fold over the first part, then the fold over the second, which is
 added to the first. -/
@@ -98,7 +78,7 @@ theorem condFold_append {n m : Nat} (idx : IndexArray n) (v : Tensor X (Fin n))
   have e' : ∀ k : Fin n, (v.append w)[k.castLE (Nat.le_add_right n m)] = v[k] := fun k =>
     Tensor.getElem_append_castAdd v w k
   simp only [e, e', IndexArray.getElem_append_natAdd, Tensor.getElem_append_natAdd]
-  exact foldl_cond_start (fun k : Fin m => idy[k] = c) (fun k => w[k]) assoc add_zero _
+  exact Fin.foldl_cond_start (fun k : Fin m => idy[k] = c) (fun k => w[k]) assoc add_zero _
 
 end CooTensor.Internal
 

@@ -9,7 +9,8 @@ public import Mathlib.Algebra.Ring.Parity
 The value of an additive loop over `Fin n`, in `AddCommMonoid` and, for the alternating sum, in
 `CommRing`. They do not apply at floats, which have no such instance. Also the loops of a `Bool` test
 (`foldl_eq_true_iff`), of a single overwriting step (`foldl_ite_eq`) and of a list-appending step
-(`foldl_append_of_step`).
+(`foldl_append_of_step`), and `foldl_cond_start`: the conditional adds from `a` are `a` plus those from `0`, for an
+associative `+` with right unit `0` (no `AddCommMonoid`, so it applies to floats' models too).
 
 The slot lemma `obs_foldl_eq_foldl` (if every step of a `Fin.foldl` changes one slot, the observation of the
 slot `q` after the fold is the fold of the conditional updates of the slot) and the folds of the conditional
@@ -167,6 +168,22 @@ theorem foldl_update_of_eq (idx : Fin n → P) (g : Fin n → α → α) (p : P)
   exact key _ x (List.nodup_finRange n) (List.mem_finRange k)
 
 end Writes
+
+/-- The fold of the conditional adds of `w` started at `a` is `a` plus the fold started at `0`, for an
+associative `+` with right unit `0`. -/
+theorem foldl_cond_start {X : Type*} [Add X] [Zero X] {n : Nat} (p : Fin n → Prop) [DecidablePred p]
+    (w : Fin n → X) (assoc : ∀ a b d : X, a + b + d = a + (b + d)) (add_zero : ∀ a : X, a + 0 = a)
+    (a : X) :
+    Fin.foldl n (fun acc k => if p k then acc + w k else acc) a =
+      a + Fin.foldl n (fun acc k => if p k then acc + w k else acc) 0 := by
+  induction n generalizing a with
+  | zero => exact (add_zero a).symm
+  | succ n ih =>
+    rw [Fin.foldl_succ_last, Fin.foldl_succ_last,
+      ih (fun k => p k.castSucc) (fun k => w k.castSucc) a]
+    split_ifs
+    · exact assoc ..
+    · rfl
 
 /-- The fold that overwrites its state at the step `q` only, with `g q`, ends with `g q`. -/
 theorem foldl_ite_eq {α : Type _} {n : Nat} (g : Fin n → α) (q : Nat) (hq : q < n) (a : α) :
