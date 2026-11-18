@@ -1,23 +1,6 @@
 module
 
-public import NumLean.Mathlib.Data.UInt
-public import NumLean.Algebra
-public import NumLean.Algorithms
-public import NumLean.Index
-public import NumLean.Interface
-public import NumLean.Kernel
-public import NumLean.Loop
-public import NumLean.Mathlib
-public import NumLean.Meta
-public import NumLean.Rounding
-public import NumLean.Scalar
-public import NumLean.SmallTensor
-public import NumLean.Storage
-public import NumLean.Tactic
-public import NumLean.Tensor
 public import NumLean.Sparse.CsrMatrix
-public import NumLean.Tensor.CompressedLemmas
-public import NumLean.Storage.Internal.IndexArray.Raw
 
 /-!
 # The row kernel of the block product: gather, block product and segmented sum in one pass

@@ -2,6 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.SparseMatrixProduct.Kernels
 public import NumLean.Tensor.Internal.Compressed.SegmentLoop
+public import NumLean.Tensor.Internal.Flat
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
 
 /-!

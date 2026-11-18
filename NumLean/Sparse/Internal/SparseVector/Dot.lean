@@ -1,21 +1,7 @@
 module
 
-public import NumLean.Algebra
-public import NumLean.Algorithms
-public import NumLean.Index
-public import NumLean.Interface
-public import NumLean.Kernel
-public import NumLean.Loop
-public import NumLean.Mathlib
-public import NumLean.Meta
-public import NumLean.Rounding
-public import NumLean.Scalar
-public import NumLean.SmallTensor
-public import NumLean.Storage
-public import NumLean.Tactic
-public import NumLean.Tensor
+public import NumLean.Tensor.Algebra.Module
 public import NumLean.Tensor.Gather
-public import NumLean.Storage.IndexArrayLemmas
 
 /-!
 # `SparseVector.dot`: the dense dot product through the stored positions

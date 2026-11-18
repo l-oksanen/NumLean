@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.CooTensor.ToDense
+public import NumLean.Tensor.Internal.Compressed.Entry
 public import NumLean.Sparse.Internal.SparseVector.OfDense
 
 /-!

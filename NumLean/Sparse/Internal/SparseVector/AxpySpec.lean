@@ -3,6 +3,7 @@ module
 public import NumLean.Sparse.Internal.SparseVector.ToDense
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
 public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Tensor.Algebra.Module
 
 /-!
 # `SparseVector.Internal.axpy`: the dispatch of the scatter-add kernel
