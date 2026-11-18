@@ -1,6 +1,6 @@
 # kernel max_ratio reason
 # Budget of the library side of `sparseBenchmark --lines` against Benchmarks/CBaseline/sparse/spmv.c (median over the
-# rounds of lean/c), run by scripts/bench_spmv.sh on an idle machine. The budget is
+# rounds of lean/c), run by scripts/bench_sparse.sh spmv on an idle machine. The budget is
 # at most 1.5 times a plain C CSR loop. A measured ratio above the budget is a finding, not a
 # reason to raise it.
 # Calibration (2026-11-15, commit e721d06): gated, 4 of 4 rounds, load_max 8.92; ratios 0.85 to 1.14. First pass (2026-11-14, 3c45859): gated, ratios 1.01 to 1.22.

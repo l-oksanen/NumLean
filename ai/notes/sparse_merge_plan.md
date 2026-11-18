@@ -1644,6 +1644,7 @@ every deletion with the declaration that replaces it.
   - to `Tests/Tensor/`: `GatherRun`, `CompressedPatternRun`, `CompressedKernelsRun`, `SegmentLoop` -> `CompressedSegmentLoop`, `CooTensorSortRun` -> `RadixSortRun`;
   - to `Tests/SmallTensor/`: `BlockLayout`, `BlockLayoutRun`;
   - to `Tests/IR/`: `BlockMatrixProductIR`, `CompressedIR`, `CooTensorIR`, `GatherIR`, `IndexArrayIR`, `SparseMatrixDiagonalIR`, `SparseMatrixProductIR`, `SparseMatrixSubmatrixIR`, `SparseMatrixSymmetryIR`, `SparseVectorIR`, `DispatchCheck`.
+- `scripts/bench_spmv.sh`, `bench_bsrmv.sh` and `bench_select.sh` are deleted (with the untracked `scripts/__pycache__`); `scripts/bench_sparse.sh <spmv|bsrmv|select> [c_baseline.sh options]` replaces them, with the same help text, gate and exit codes, and exit 2 for a missing or unknown benchmark. The three `.budget` files, `Benchmarks/SparseBenchmark.lean` and `NumLean/README.md` name the new script.
 
 #### 4. Details settled in the phase
 

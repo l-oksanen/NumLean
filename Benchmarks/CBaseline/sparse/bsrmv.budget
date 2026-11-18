@@ -1,6 +1,6 @@
 # kernel max_ratio reason
 # Budget of the library side of `sparseBenchmark --lines --blocks` against Benchmarks/CBaseline/sparse/bsrmv.c (median
-# over the rounds of lean/c), run by scripts/bench_bsrmv.sh on an idle machine. The budget is
+# over the rounds of lean/c), run by scripts/bench_sparse.sh bsrmv on an idle machine. The budget is
 # at most 1.5 times a plain C BSR loop with 3 x 3 blocks. A measured ratio
 # above the budget is a finding, not a reason to raise it.
 # Calibration (2026-11-15, commit e721d06): gated, 4 of 4 rounds, load_max 2.88; ratios 1.29 to 1.45, all within 1.5.

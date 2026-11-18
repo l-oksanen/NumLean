@@ -45,7 +45,7 @@ names `bsr3_matvec_laplace5_<width>` and `bsr3_vecmat_laplace5_<width>`, `width`
 entries and the token. The values and the vector are generated straight into `Buffer Float64`, the storage
 of a `Tensor Float64`, and wrapped as `Tensor (SmallTensor Float64 h(3, 3)) (Fin nnz)` without a copy
 (`Tensor.ofFlat`); the pointers and the indices are forced to both widths as above. The C side sums in the
-order of the fold, so the guards agree bit for bit. Run through `scripts/bench_bsrmv.sh`.
+order of the fold, so the guards agree bit for bit. Run through `scripts/bench_sparse.sh bsrmv`.
 
 ## The diagonal and the submatrices (`--select`)
 
@@ -66,13 +66,13 @@ values (three of them and the token). The C side does the same in three steps: t
 selected columns below each column, a count per selected row with the prefix sum, a fill of the new column
 indices and of the values; its tables and its output (32-bit pointers and indices, whatever the input width) are
 allocated at every pass, as the Lean side's are. Before the timing the two widths are checked once to give
-identical diagonals and submatrices. Run through `scripts/bench_select.sh`.
+identical diagonals and submatrices. Run through `scripts/bench_sparse.sh select`.
 
 ## Usage
 
 `sparseBenchmark --lines [--blocks | --select] [--quick] [runs]`: `--quick` uses a `30 × 30` grid and `n = 900` rows,
-to check the format; `runs` defaults to 10. Run only through `scripts/bench_spmv.sh` (and
-`scripts/bench_bsrmv.sh` with `--blocks`, `scripts/bench_select.sh` with `--select`), on an idle machine.
+to check the format; `runs` defaults to 10. Run only through `scripts/bench_sparse.sh` (`spmv` for `--lines`,
+`bsrmv` for `--lines --blocks`, `select` for `--lines --select`), on an idle machine.
 
 The code is in this file, not in a module that it imports: Lake builds the root module of an executable
 and the modules of the libraries of the lakefile, and the lakefile has no library for the benchmarks.
@@ -512,7 +512,7 @@ def run (args : List String) : IO Unit := do
 end Benchmarks.SparseBenchmark.SparseMatrixSelect
 
 /-- Benchmarks: `sparseBenchmark --lines [--blocks | --select] [--quick] [runs]`, run by
-`scripts/bench_spmv.sh`, `scripts/bench_bsrmv.sh` (`--blocks`) and `scripts/bench_select.sh` (`--select`). -/
+`scripts/bench_sparse.sh spmv`, `bsrmv` (`--blocks`) or `select` (`--select`). -/
 def main (args : List String) : IO Unit :=
   if args.contains "--blocks" then Benchmarks.SparseBenchmark.BlockMatrixProduct.run args
   else if args.contains "--select" then Benchmarks.SparseBenchmark.SparseMatrixSelect.run args
