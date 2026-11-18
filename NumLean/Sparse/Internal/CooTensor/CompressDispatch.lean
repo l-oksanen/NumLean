@@ -11,7 +11,7 @@ public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
 `compress indices hb values` is the kept positions of `indices` (those at which an entry is stored), in
 increasing order, as a `SparseVector.Pattern` with the value of each: the sum of the entries stored there, in
 stored order from `0`. Its meaning is the cold formula `compressFormula` (`keptIndices` of `hasEntry`, the
-values `condFold`), and its code is the template of `Dispatch.lean`:
+values `condFold`), and its code is the template of `Storage/Internal/IndexArray/Dispatch.lean`:
 
 * the entry type `κ` of the new positions is chosen from `nI` outside the loops: `UInt32` if
   `nI ≤ 2 ^ 31`, `UInt64` if `nI ≤ 2 ^ 63` (the formula where `nI > USize.size`, which only a 32-bit platform

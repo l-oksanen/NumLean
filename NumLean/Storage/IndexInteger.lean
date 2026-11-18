@@ -17,7 +17,7 @@ is written once over `[IndexInteger ι]` and compiled for each width by speciali
 
 The loops over a position range `start ≤ k < stop` of a store run on a `USize` counter:
 
-* `foldRange`: a left fold, through NumLean's native `Fold` over `start...stop : Std.Rco USize`;
+* `foldRange`: a left fold, through the native `Fold` over `start...stop : Std.Rco USize`;
 * `allRcoNative` (of `NumLean/Loop/Internal/RcoNative.lean`) over `start...stop`: a test on each entry, stopping
   at the first failure; `IndexInteger` has no loop of its own for it;
 * `allAdjacent`: a test on each pair of neighbouring entries, stopping at the first failure;
@@ -330,7 +330,7 @@ theorem toNat_usize_le (s : Store ι) : (usize s).toNat ≤ size s := by
   exact Nat.mod_le _ _
 
 /-- `f (… (f (f init s[start]) s[start + 1]) …) s[stop - 1]`: the left fold of the entries at the
-positions `start ≤ k < stop`, through NumLean's native `Fold` over `start...stop`. -/
+positions `start ≤ k < stop`, through the native `Fold` over `start...stop`. -/
 @[inline] def foldRange {β : Type u} (s : Store ι) (start stop : USize) (h : stop.toNat ≤ size s)
     (init : β) (f : β → ι → β) : β :=
   Fold.fold (start...stop) init fun k hk acc =>

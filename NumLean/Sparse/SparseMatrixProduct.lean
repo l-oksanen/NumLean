@@ -39,13 +39,13 @@ column, a fold of the compressed layout (`CompressedLayout.foldSegment`, `foldIn
 only `Zero`, `Add` and `Mul` on the entries. The definitions are the code that runs; the theorems `getElem_…`
 are their meaning.
 `CsrMatrix.matVecMul` and `CscMatrix.vecMatMul`, the products over the entries of one segment, are one line
-each, a call of the row kernel (`Internal/SparseMatrixProduct/RowDispatch.lean`, kernel in `Kernels.lean`,
-specification in `KernelsSpec.lean`) with the additions of the fold. `CscMatrix.matVecMul` and
+each, a call of the row kernel (`Internal/SparseMatrixProduct/RowDispatch.lean`, kernel in `Internal/SparseMatrixProduct/Kernels.lean`,
+specification in `Internal/SparseMatrixProduct/KernelsSpec.lean`) with the additions of the fold. `CscMatrix.matVecMul` and
 `CsrMatrix.vecMatMul`, the products over the entries of one inner index, are one line each as well, a call of
-the scatter kernel (`ScatterDispatch.lean`, kernel in `ScatterKernels.lean`, specification in
-`ScatterKernelsSpec.lean`). The two products with a dense matrix, `CsrMatrix.matMul` and
+the scatter kernel (`Internal/SparseMatrixProduct/ScatterDispatch.lean`, kernel in `Internal/SparseMatrixProduct/ScatterKernels.lean`, specification in
+`Internal/SparseMatrixProduct/ScatterKernelsSpec.lean`). The two products with a dense matrix, `CsrMatrix.matMul` and
 `CscMatrix.matMul`, are one line each too: the same two kernels with an inner loop over the entries of a row
-of `B` (`MatrixDispatch.lean`, kernels in `MatrixKernels.lean`, specification in `MatrixKernelsSpec.lean`).
+of `B` (`Internal/SparseMatrixProduct/MatrixDispatch.lean`, kernels in `Internal/SparseMatrixProduct/MatrixKernels.lean`, specification in `Internal/SparseMatrixProduct/MatrixKernelsSpec.lean`).
 Each of the six runs its kernel, and its meaning is the theorem `getElem_…`.
 
 ## The summation order

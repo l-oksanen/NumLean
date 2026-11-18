@@ -24,15 +24,15 @@ the storages of the pointers and of the indices to the expansion kernel. Its mea
 `getElem_positions` (and `bounded_positions`), after which it is irreducible.
 
 `toLinear` reads the compressed pattern as the pattern of a sparse vector over
-`Fin nOuter × Fin nInner`, in NumLean's row-major order (`toFin (o, n) = n + nInner * o`). The stored
+`Fin nOuter × Fin nInner`, in the row-major order of `IndexType` (`toFin (o, n) = n + nInner * o`). The stored
 positions are in the same order: the segments follow each other and the indices are sorted within a
 segment (`sorted_toLinear`). The search in a segment is the search of the linear position
 (`findSorted_toLinear`), so the entry of a compressed layout at `(o, n)` is the entry of the sparse
 vector of its linear pattern and its values (`CompressedLayout.get_eq_getElem_toLinear`).
 
 `ofLinear` goes back: the linear position `v` is the inner index `v % nInner` in the segment
-`v / nInner`, and the pointers count the positions per segment (`countOffsets`,
-`Internal/Compressed/Pointers.lean`). `toLinear_ofLinear` is the round trip, and
+`v / nInner`, and the pointers count the positions per segment (`Tensor.countOffsets`,
+`Tensor/Bucket.lean`; the kernel is in `Tensor/Internal/CountOffsets.lean`). `toLinear_ofLinear` is the round trip, and
 `CompressedLayout.get_ofLinear` says that the layout of a sparse vector has its entries.
 -/
 
@@ -102,7 +102,7 @@ theorem bounded_toLinear :
 
 /-- The compressed pattern as the pattern of a sparse vector over `Fin nOuter × Fin nInner`: the
 stored position `k` at the row-major linear position `indices[k] + nInner * outer k`
-(`getElem_toLinear`), the order of NumLean's `toFin (o, n) = n + nInner * o`. -/
+(`getElem_toLinear`), the order of `toFin (o, n) = n + nInner * o` of `IndexType`. -/
 def toLinear : SparseVector.Pattern (nOuter * nInner) :=
   ⟨p.nnz, p.positions nInner 1 (nOuter * nInner) p.linear_lt, p.sorted_toLinear, p.bounded_toLinear⟩
 

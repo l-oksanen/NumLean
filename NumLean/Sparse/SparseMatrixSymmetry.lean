@@ -58,7 +58,7 @@ exactly that fold, for every `R`; there are no identities about the order of flo
 * `symmetryDefect` is the check for noisy data: the `Bool` check demands equal entries, the defect lets the
   caller choose the tolerance.
 
-The kernel is `Internal/SparseMatrixSymmetry/Kernels.lean` (specification in `KernelsSpec.lean`) and the
+The kernel is `Internal/SparseMatrixSymmetry/Kernels.lean` (specification in `Internal/SparseMatrixSymmetry/KernelsSpec.lean`) and the
 dispatch over the storages of the pointers and of the indices is `Internal/SparseMatrixSymmetry/Dispatch.lean`.
 -/
 

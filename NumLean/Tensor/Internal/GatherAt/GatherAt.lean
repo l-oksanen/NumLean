@@ -9,11 +9,11 @@ public import NumLean.Tensor.Internal.GatherAt.Spec
 # `Tensor.Internal.gatherAt`: the dispatch of the gather kernel
 
 `gatherAt xs idx h` is the tensor of the entries `xs[idx[k]]`. Its meaning is the cold formula
-`gatherAtFormula` (`Tensor.ofFn` of the entries), and its code is the template of `Dispatch.lean`:
+`gatherAtFormula` (`Tensor.ofFn` of the entries), and its code is the template of `Storage/Internal/IndexArray/Dispatch.lean`:
 
 * one `withStorage` on the storage of the indices, whose function is one call of `gatherAtArray`, at the
   entry type of the storage: `UInt32`, `UInt64` and `Nat` all run the one generic kernel
-  `Tensor.Internal.gatherAtKernel`, built like NumLean's `copyGatherImpl` (one `ArrayType.ofFnBlocks`, the block
+  `Tensor.Internal.gatherAtKernel`, built like `copyGatherImpl` (one `ArrayType.ofFnBlocks`, the block
   `k` starting at `idx[k] * nX`, its components read with `uget`);
 * `gatherAtArray` runs the kernel and falls back to the formula where it gives `none` (a size or a product
   that does not fit a `USize`): `match gatherAtKernel … with | some t => t | none => gatherAtFormula …`. The
@@ -21,7 +21,7 @@ public import NumLean.Tensor.Internal.GatherAt.Spec
   proof by assumption is used. On the store of `idx` its `some` result is the formula (`getElem_gatherAtKernel`), so
   `gatherAtArray_eq`, and by `withStorage_eq` `gatherAt_eq`.
 
-NumLean's `Tensor.gather` is not used for the 64-bit storage: it takes a `LookupMap` (a `Buffer UInt64`), and its
+`Tensor.gather` is not used for the 64-bit storage: it takes a `LookupMap` (a `Buffer UInt64`), and its
 body `copyGatherImpl` is itself an `implemented_by` with an assumed bound inside NumLean, so it cannot be the code
 of a definition whose meaning is a theorem here.
 -/

@@ -25,7 +25,7 @@ public import NumLean.Sparse.CsrCscConversion
 /-!
 # A sparse matrix as a Mathlib matrix
 
-The matrix of a sparse `A : CsrMatrix R I J` (or `CscMatrix R I J`) with scalar entries is NumLean's
+The matrix of a sparse `A : CsrMatrix R I J` (or `CscMatrix R I J`) with scalar entries is
 `Tensor.matrixEquiv (toDense A) : Matrix I J R`. This file adds no `toMatrix` definition: `matrixEquiv`
 and `Tensor.linearEquivFun` are the bridge, and the theorems below say how the operations of `A` read on it.
 
@@ -45,7 +45,7 @@ and `Tensor.linearEquivFun` are the bridge, and the theorems below say how the o
   the identity, so the maps are `rows.orderEmbedding` and `cols.orderEmbedding` themselves.
 
 Mathlib's products are written `Matrix.mulVec` and `Matrix.vecMul` rather than `*ᵥ`, because `*ᵥ` is
-NumLean's `VMul` here. NumLean's `Tensor.matrixEquiv_mulVec` etc. are referred to by their full names,
+NumLean's `VMul` here. `Tensor.matrixEquiv_mulVec` etc. are referred to by their full names,
 since the local names of the same shape shadow them. The facts at `ℝ` are in
 `SparseMatrixMathlibLemmas.lean`. Entries are scalars; block matrices are out of scope.
 -/

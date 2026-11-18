@@ -48,7 +48,7 @@ What it computes is `ScatterKernelsSpec.lean`, and its dispatch on the storages 
 The shape reaches the loops as in the row kernel. The loops take the load of `x[o]` and the block step
 `(k, j, xo, out) ↦ out'` as function arguments, which the specialiser compiles into them, and
 `blockScatter` (`ScatterDispatch.lean`) and the tier-1 `blockVecMatMul` are `@[inline]`. At a call with a literal shape the
-step is straight-line scalar code at a covered shape (`SmallTensor.ureadFlat`, NumLean's `transpose` and
+step is straight-line scalar code at a covered shape (`SmallTensor.ureadFlat`, `transpose` and
 `matVecMul`, `SmallTensor.uwriteFlat`). `x[o]` is passed from the row loop to the inner loop as a small tensor: one
 small tensor per row, none per stored block.
 

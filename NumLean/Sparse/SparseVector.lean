@@ -306,7 +306,7 @@ end SparseVector
 
 /-! ### Dot product with a dense vector
 
-`x.dot y` gathers the entries of `y` at the stored positions and takes NumLean's `Tensor.dot` of the
+`x.dot y` gathers the entries of `y` at the stored positions and takes `Tensor.dot` of the
 stored values with them. The entry type is in `Type`, as for `Tensor.gather`. -/
 
 namespace SparseVector
@@ -317,7 +317,7 @@ variable {X : Type} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat}
 
 /-- The sesquilinear dot product `∑ star xᵢ * yᵢ` of the sparse vector `x` with the dense vector `y`,
 conjugating `x` as `Tensor.dot` conjugates its left argument. Two kernels and no search: the entries of
-`y` at the stored positions are gathered (`Tensor.gatherAt`), then NumLean's `tensorDot` takes the dot
+`y` at the stored positions are gathered (`Tensor.gatherAt`), then `tensorDot` takes the dot
 product of the stored values with them, `O(nnz)`. At floats the value is that of `tensorDot` over the
 stored entries in increasing order of their positions, each entry's components in their flat order;
 the exact law is `dot_eq_dot_toDense`. -/

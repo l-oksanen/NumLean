@@ -160,7 +160,7 @@ theorem fit_of_blockScatterKernel_eq_some {X : Type} {nnz : Nat} (sp : Store ι)
 `sx` of the indices of `L` (linked by `hlp` and `hlx`), the block `j` of a result of `blockScatterKernel`
 with the load of `x` and the scatter step of the values of `L`, read as a tensor of small vectors, is
 `L.foldInner j 0 fun acc o v => acc + (SmallTensor.transpose v).matVecMul x[o]`: the additions to the block `j`
-happen in increasing stored position, from `0`, the accumulator on the left, with NumLean's transpose and
+happen in increasing stored position, from `0`, the accumulator on the left, with the transpose and
 small product. `hb` is any proof. -/
 theorem getElem_blockScatterKernel (L : CompressedLayout (SmallTensor R h(m, n)) nOuter nInner) (sp : Store ι)
     (hp : size sp = nOuter + 1) (sx : Store κ) (hx : size sx = L.pattern.nnz)

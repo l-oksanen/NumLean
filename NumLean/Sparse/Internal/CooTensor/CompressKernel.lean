@@ -84,7 +84,7 @@ structure CompressesTo (c : Compacted Ks nX) {n : Nat} (key : Fin n → Nat) (va
 
 omit [Zero X] [Add X] in
 /-- The block `j` of the flat data of a tensor on `Fin m` is its entry `j`. The same as
-`getElem_fromFin_eq_get` of `OfDenseSpec.lean` (private there), on `Fin m`. -/
+`getElem_fromFin_eq_get` of `Internal/SparseVector/OfDenseSpec.lean` (private there), on `Fin m`. -/
 theorem get_data_eq_getElem {m : Nat} (t : Tensor X (Fin m)) (j : Nat) (hj : j < m)
     (h : j * nX + nX ≤ ArrayType.size t.data) :
     HasFlatRepr.get (X := X) t.data (j * nX) h = t[(⟨j, hj⟩ : Fin m)] := by

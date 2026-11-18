@@ -18,8 +18,10 @@ segment the indices are below `nInner` and strictly increasing (sorted, no dupli
 the same layout for both formats, which differ only in what the outer index means.
 
 A compressed matrix is a ragged array of sparse segments: `Ragged` offsets (`IndexArray.OffsetsValid`
-for any storage) together with an inner index array that shares the offsets. `Ragged` is fixed to
-`Buffer UInt64` at the pin, so the layout is written here (`NUMLEAN_GAPS.md`).
+for any storage) together with an inner index array that shares the offsets. `Tensor.Ragged` has
+`offsets : Buffer UInt64`, so the layout is written here; a `Ragged` over `IndexArray` is deferred to the
+index-storage unification (`ai/notes/sparse_merge_gaps.md`, "`Ragged.offsets` and `Tensor.OffsetsValid` are
+fixed to `Buffer UInt64`").
 
 `find` looks up an inner index in a segment by bisection, `outer` is the segment that holds a stored
 position, `segmentLength` is the number of stored entries of a segment, and `CompressedLayout.get` is the entry

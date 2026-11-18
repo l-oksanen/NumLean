@@ -45,7 +45,7 @@ The values are moved, not computed: the laws hold for every entry type `X` with 
 (floats, small tensors, …), exactly, with no condition on `X` and no rounding. A stored `-0.0` is returned
 as `-0.0`; a missing entry is `0`.
 
-The kernel is `Internal/SparseMatrixDiagonal/Kernel.lean` (specification in `KernelSpec.lean`) and the
+The kernel is `Internal/SparseMatrixDiagonal/Kernel.lean` (specification in `Internal/SparseMatrixDiagonal/KernelSpec.lean`) and the
 dispatch over the storages of the pointers and of the indices is `Internal/SparseMatrixDiagonal/Dispatch.lean`.
 -/
 

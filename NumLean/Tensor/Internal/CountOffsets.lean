@@ -21,7 +21,7 @@ the number of keys below `s`. The keys are in a store of entry type `ι`, the ou
 type `μ`, chosen from `n + 1` outside the loops. The counters are a `Buffer UInt64` (written in place,
 one read and one write per key), and the running total is a `USize`; the prefix loop knows the number of
 entries it has written (`s + 1`) and appends with `pushAt`, so the output is built with no `Nat`.
-NumLean's `Tensor.bucketCounts` and `Tensor.bucketOffsets` count the same, but only the keys of a
+`Tensor.bucketCounts` and `Tensor.bucketOffsets` count the same, but only the keys of a
 `Buffer UInt64`, with `Nat` arithmetic, and they stay as they are (decision 8(2) of
 `ai/notes/sparse_merge_plan.md`).
 

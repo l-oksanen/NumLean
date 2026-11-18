@@ -9,12 +9,12 @@ On the stores of the pointers and of the indices of a layout `L` of small matric
 `hlx`), the block `o` of a result of `blockProductKernel` with the step `blockStep m n L.values.data x.data`
 is `L.foldSegment o 0 fun acc j v => acc + v.matVecMul x[j]` (`getElem_blockProductKernel`). The fact is
 exact for every scalar with `Zero`, `Add` and `Mul`: the kernel performs the same additions of small
-tensors and NumLean's `matVecMul`, so no law of `R` or of the small-tensor arithmetic is used.
+tensors and `SmallTensor.matVecMul`, so no law of `R` or of the small-tensor arithmetic is used.
 
 The output is observed block by block, as the tensor of small vectors on its store:
 
 * `ureadFlat_eq_getElem`: the small tensor read at `i * numel` of the store of a tensor of small tensors
-  is its entry `i` (`SmallTensor.getElem_ureadFlat` and NumLean's `SmallTensor.get_getElem_eq_array_get`);
+  is its entry `i` (`SmallTensor.getElem_ureadFlat` and `SmallTensor.get_getElem_eq_array_get`);
 * `getElem_uwriteFlat_block`: writing a small vector at the block `o` replaces the entry `o` and leaves the
   others alone (`SmallTensor.get_uwriteFlat`, the blocks being disjoint by `ArrayType.mem_block_iff`);
   the scatter kernel (`ScatterKernelsSpec.lean`) shares it and `ureadFlat_eq_getElem`;
@@ -206,7 +206,7 @@ theorem fit_of_blockProductKernel_eq_some {nnz : Nat} (sp : Store ι) (hp : size
 of `L` (linked by `hlp` and `hlx`), the block `o` of a result of `blockProductKernel` with the block step of
 the values of `L` and of `x`, read as a tensor of small vectors, is
 `L.foldSegment o 0 fun acc j v => acc + v.matVecMul x[j]`: the additions of the fold, in stored order from
-`0`, the accumulator on the left, with NumLean's small product. `hb` is any proof. -/
+`0`, the accumulator on the left, with the small product. `hb` is any proof. -/
 theorem getElem_blockProductKernel (L : CompressedLayout (SmallTensor R h(m, n)) nOuter nInner) (sp : Store ι)
     (hp : size sp = nOuter + 1) (sx : Store κ) (hx : size sx = L.pattern.nnz)
     (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices)

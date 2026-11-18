@@ -10,7 +10,7 @@ public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
 
 The facts behind `CscMatrix.toDense` (`NumLean/Sparse/CscMatrix.lean`). The stored position `k` of the
 column `c` (`outer k`) with the row `indices[k]` is at the row-major position `c + nJ * indices[k]` of
-`I × J` (NumLean's `toFin (i, j) = toFin j + nJ * toFin i`): it is `positions 1 nJ`, and it is below
+`I × J` (`toFin (i, j) = toFin j + nJ * toFin i` of `IndexType`): it is `positions 1 nJ`, and it is below
 `nI * nJ`. The positions of different entries are different (`eq_of_columnMajor_eq`), but they are not sorted.
 
 `CscMatrix.Internal.toDense` is the template of `Storage/Internal/IndexArray/Dispatch.lean` on the array of these

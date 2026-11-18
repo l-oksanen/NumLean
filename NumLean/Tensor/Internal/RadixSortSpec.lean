@@ -11,7 +11,7 @@ public import NumLean.Tensor.Internal.RadixSort
 order and keeps the source order of equal keys. It is the specification of `radixSortAt?` and of each pass of the radix
 loop in `Internal/RadixSort.lean`.
 
-* `stableSortOf_bucketPass`: the table returned by one `bucketPass` (one call of NumLean's `bucket?`)
+* `stableSortOf_bucketPass`: the table returned by one `bucketPass` (one call of `bucket?`)
   is a stable sort of the keys it was given, read from the certificate of `Bucketed`.
 * `sortPlan_spec`: the facts of the pass plan (`bits`, `passes`): at least one pass, the passes cover the
   bit length of `bound`, `bits ≤ 64`, and on the word path every shift is below the word size.

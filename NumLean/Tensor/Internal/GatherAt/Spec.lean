@@ -8,7 +8,7 @@ public import NumLean.Storage.IndexIntegerLemmas
 
 Entry `k` of a result of `gatherAtKernel` is the entry `xs[idx[k]]` of the gathered tensor, `idx[k]` being the
 value of the entry read at `k.toUSize` (`getElem_gatherAtKernel`). The values are moved, not computed, so the
-statement holds for every entry type `X` with the kernel's instances. The proof is that of NumLean's
+statement holds for every entry type `X` with the kernel's instances. The proof is that of
 `Tensor.getElem_gather`: the entries agree component by component (`HasFlatRepr.ext`), component `j` of
 block `k` of the result is the read of `xs.data` at `b + j.toUSize` (`ArrayType.get_ofFnBlocks`), and the
 `USize` position of the block base `idx[k] * nX` and of the component are exact by the size test of the

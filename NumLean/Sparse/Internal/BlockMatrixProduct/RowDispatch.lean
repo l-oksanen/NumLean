@@ -31,8 +31,8 @@ the block step as an argument (`Kernels.lean`). `blockProduct` is `@[inline]`, a
 the inner dispatch and the kernel are specialised on it (an erased proof `hstep` says that it is
 `blockStep m n L.values.data x.data`), and the small tensors of the step fold to straight-line scalar code at a
 covered shape. The formula is `@[nospecialize]`: it stays one call in the inlined caller, and is not
-compiled again at each scalar (at a concrete scalar its generic shape would be NumLean's dispatch over every
-covered shape, `NUMLEAN_GAPS.md`, "Code generation of `SmallTensor.matVecMul` at a concrete scalar").
+compiled again at each scalar (at a concrete scalar its generic shape would be the dispatch over every
+covered shape, `ai/notes/sparse_merge_gaps.md`, "Code generation of `SmallTensor.matVecMul` at a concrete scalar").
 -/
 
 @[expose] public section

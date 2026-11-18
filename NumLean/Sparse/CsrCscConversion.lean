@@ -25,9 +25,10 @@ public import NumLean.Sparse.Internal.Compressed.CompressByInner
 `CsrMatrix.transpose A : CscMatrix X J I` and `CscMatrix.transpose A : CsrMatrix X J I` are the same
 layout read the other way: the rows of a CSR matrix are the columns of its transpose. The entries are
 `A.transpose[j, i] = A[i, j]` (`getElem_transpose`), `transpose_transpose` is `rfl`, and
-`getElem_toDense_transpose` holds for every `X`. `toDense_transpose` states it with NumLean's
-`Tensor.transpose`, which at the pin takes scalar entries (`[ArrayType Rs R] [HasDefaultFlatRepr R Rs]`),
-so it is stated for scalars (`NUMLEAN_GAPS.md`).
+`getElem_toDense_transpose` holds for every `X`. `toDense_transpose` states it with
+`Tensor.transpose`, which takes scalar entries (`[ArrayType Rs R] [HasDefaultFlatRepr R Rs]`),
+so it is stated for scalars (`Tensor.transposeBlocks` transposes entries with a flat representation, but the
+statement stays; `ai/notes/sparse_merge_gaps.md`, "`Tensor.transpose` for entries with a flat representation").
 
 ## CSR ↔ CSC
 
@@ -183,9 +184,10 @@ end Matrix
 
 /-! ### `toDense` of the transpose is the transpose of `toDense`
 
-NumLean's `Tensor.transpose` takes scalar entries (`[ArrayType Rs R] [HasDefaultFlatRepr R Rs]` at the
-pin), so these two statements are for a scalar entry type `R`; a matrix of blocks has
-`getElem_toDense_transpose` only (`NUMLEAN_GAPS.md`). -/
+`Tensor.transpose` takes scalar entries (`[ArrayType Rs R] [HasDefaultFlatRepr R Rs]`), so these two
+statements are for a scalar entry type `R`; a matrix of blocks has `getElem_toDense_transpose` only
+(`ai/notes/sparse_merge_gaps.md`, "`Tensor.transpose` for entries with a flat representation": `Tensor.transposeBlocks`
+exists, the statements here are not restated with it). -/
 
 section Scalar
 

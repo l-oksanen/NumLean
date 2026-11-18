@@ -28,7 +28,7 @@ kernel is a counting sort by the inner index, composed of kernels:
 3. the new inner indices, the outer index of every stored entry (`positions 1 0 a`, one pass over the
    segments) gathered through the permutation (`IndexArray.gather`), in the storage chosen from `a`;
 4. the values gathered through the permutation table (`Tensor.Internal.gatherAtKernel` with the table as a
-   64-bit index store; NumLean's `Tensor.gather` needs `X : Type` and `TensorType`, which the signature of
+   64-bit index store; `Tensor.gather` needs `X : Type` and `TensorType`, which the signature of
    `compressByInner` does not have): moved, bit for bit.
 
 The facts of the new pattern are proofs: the pointers are `countOffsets` (`offsetsValid_countOffsets`,

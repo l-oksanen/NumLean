@@ -70,7 +70,7 @@ second part start from the sum of the first; at `Float64` an append is checked b
 `Internal/CooTensor/CompressDispatch.lean`, which sorts the positions (stable, by `bucket?` passes), numbers
 the runs of equal positions into a storage of the width that `nI` chooses, and scatter-adds the values
 through the run numbers; the three theorems are its meaning, proved from the specifications of the sort, the
-run numbering and the scatter-add (`Tensor/Internal/RadixSortSpec.lean`, `Internal/CooTensor/RunsSpec.lean`, `CompressKernel.lean`).
+run numbering and the scatter-add (`Tensor/Internal/RadixSortSpec.lean`, `Internal/CooTensor/RunsSpec.lean`, `Internal/CooTensor/CompressKernel.lean`).
 `toDense_compress` needs `0 + a = a`: a position with an entry holds `0 + (the sum)`. `toSparseVector x` is
 `compress x` as a `SparseVector X I`, for every `I`: rank 1 is `I = Fin n`, and for `I × J` it is the vector of
 the linear positions. `getElem_toSparseVector` and `toDense_toSparseVector` are exact.

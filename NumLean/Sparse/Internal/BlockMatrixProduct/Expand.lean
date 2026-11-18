@@ -8,7 +8,7 @@ public import NumLean.Sparse.CsrMatrix
 `expandedCoo A` lists the scalars of the blocks of `A : CsrMatrix (SmallTensor R h(m, n)) I J` as a
 `CooTensor` over `(I × Fin m) × (J × Fin n)`: the entry `e = k * (m * n) + a * n + b` is component `(a, b)`
 of the block `k`, so the values are the flat storage of `A.values` (the block sparse row layout, see
-`Layout.lean`), without a copy, and the positions are computed from the linear positions of the
+`SmallTensor.getElem_getElem_eq_getElem_flat` in `SmallTensor/Convert.lean`), without a copy, and the positions are computed from the linear positions of the
 blocks.
 -/
 

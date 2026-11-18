@@ -27,7 +27,7 @@ of `k`. The statements are on the stores and their `USize` positions, with `Nat`
   of the kernel with the `Nat` arithmetic, is `IndexArray.ofFn` of the formula `outer k * so + indices[k] *
   si`. The `USize` arithmetic is exact by `USize.toNat_affine_toUSize`, and the output entry by `ofNatUSize`
   being exact below the bound (`IndexInteger.toNat_ofNatUSize_uint32`,
-  `IndexInteger.toNat_ofNatUSize_uint64_of_le`, `IndexInteger.toNat_ofNatUSize_nat`, in `IndexInteger.lean`).
+  `IndexInteger.toNat_ofNatUSize_uint64_of_le`, `IndexInteger.toNat_ofNatUSize_nat`, in `Storage/IndexInteger.lean`).
 -/
 
 @[expose] public section

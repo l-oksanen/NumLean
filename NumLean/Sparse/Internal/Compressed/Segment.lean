@@ -23,7 +23,7 @@ public import NumLean.Sparse.SparseVector
 The segment `o` of a `CompressedLayout` (a row of CSR, a column of CSC) is a sparse vector over the
 inner index: its indices are the stored indices `pointers[o] ≤ k < pointers[o + 1]`, copied out
 (`IndexArray.extract`, in the storage of the layout), sorted and bounded because the layout is; its values are
-the slice of `L.values` at the same positions, copied by NumLean's `Tensor.View.extract` of the
+the slice of `L.values` at the same positions, copied by `Tensor.View.extract` of the
 contiguous view `Layout.contiguous1D`, as `Ragged.segment` builds the view of a segment. The entry law:
 the vector's entry at `n` is `L.get o n` (`entry_segment`).
 -/

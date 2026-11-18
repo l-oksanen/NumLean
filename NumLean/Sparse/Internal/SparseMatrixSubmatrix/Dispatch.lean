@@ -20,7 +20,7 @@ template of `Storage/Internal/IndexArray/Dispatch.lean`, with an output entry ty
 * the output entry type `μ` of the new pointers and inner indices is chosen once, outside the dispatch, from
   `submatrixBound L innerSel`, a bound of every new pointer (at most `nnz`) and every new inner index (below
   `innerSel.nnz`): `UInt32` if the bound is at most `2 ^ 31`, `UInt64` if at most `2 ^ 63` and `USize.size`, with
-  the exactness `hμ` of `ofNatUSize` from `IndexInteger.lean`. Beyond, the layout or the selection has `2 ^ 63`
+  the exactness `hμ` of `ofNatUSize` from `Storage/IndexInteger.lean`. Beyond, the layout or the selection has `2 ^ 63`
   entries, which no machine holds, and the cold formula runs (as `positions` does beyond its machine words); a
   `Nat` output would build the new inner indices through `Array.ofFn`, which takes a closure;
 * the outer `withStorage` on the pointers (`submatrixAt`) applies one call, `submatrixInner`, whose

@@ -325,7 +325,7 @@ theorem sum_card_filter_eq_card_filter_lt {n : Nat} (f : Fin n → Nat) (t : Nat
 the keys below each segment: entry `s` is the number of positions `k` with `keys[k] < s`, the body of
 `countOffsetsFormula`. `μ` holds the values up to `n` (`hμ`: `toNat_ofNatUSize_uint32` for
 `n + 1 ≤ 2 ^ 31`, `toNat_ofNatUSize_uint64_of_le` for `n + 1 ≤ USize.size`, and
-`fun v _ => toNat_ofNatUSize_nat v _` at `Nat`, in `IndexInteger.lean`). -/
+`fun v _ => toNat_ofNatUSize_nat v _` at `Nat`, in `Storage/IndexInteger.lean`). -/
 theorem countOffsetsKernel_eq (μ : Type) [IndexInteger μ] {n : Nat} (keys : IndexArray n)
     (sk : Store ι) (hk : size sk = n) (hlk : Quot.mk _ (wrap sk hk) = keys) (nBuckets : Nat)
     (h : keys.Bounded nBuckets) (hμ : ∀ v, v < n + 1 → toNat (ofNatUSize v v.toUSize : μ) = v)

@@ -37,7 +37,7 @@ first. The three are lifted through the quotient from `Storage.set`, `Storage.pu
 ## Who sees the storage
 
 Only kernels and foreign code. A kernel is written once over `IndexInteger` (the `UInt32`, `UInt64` and
-`Nat` instances, `Storage/Internal/IndexArray/IndexInteger.lean`), with its meaning proved from the laws of that
+`Nat` instances, `Storage/IndexInteger.lean`), with its meaning proved from the laws of that
 class, and dispatched once on the storage (`Internal.withStorage`, `Storage/Internal/IndexArray/Dispatch.lean`,
 which also describes the template). The operations `foldl`, `map`, `isBounded`, `isSorted`, `findSorted` and
 `isOffsetsValid` are one line, a call of their kernel (`Storage/Internal/IndexArray/Kernels.lean`), and their

@@ -11,10 +11,10 @@ position to a source position, `none` where a size does not fit or a pass is rej
 `radixSortAt?_spec`: the permutation is a `StableSortOf` the entries (`Tensor/Bucket.lean`). `radixSort? bound keys` is
 the case of 64-bit keys, a `Buffer UInt64`.
 
-It is an LSD radix sort whose every pass is one call of NumLean's stable `bucket?` on a `Buffer UInt64` of digit keys
+It is an LSD radix sort whose every pass is one call of the stable `bucket?` on a `Buffer UInt64` of digit keys
 (`Tensor/Bucket.lean`), so it is in its own file: the kernel (`Internal/RadixSort.lean`) calls `bucket?`, and
 `Bucket.lean` cannot import it. The kernel and its proofs are in `Tensor/Internal/RadixSort.lean` and
-`RadixSortSpec.lean`; `radixSortAt?` is `@[inline]`, so that a caller gets the kernel specialised to its entry type.
+`Tensor/Internal/RadixSortSpec.lean`; `radixSortAt?` is `@[inline]`, so that a caller gets the kernel specialised to its entry type.
 -/
 
 @[expose] public section

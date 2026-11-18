@@ -50,7 +50,7 @@ sums over the stored blocks. The two are the definitions `blockMatVecMul` and
   (`foldSegment`), from `0`, the accumulator on the left;
 * `x *ᵥ A`: the block products `(SmallTensor.transpose v).matVecMul x[i]` into a column are added in
   increasing stored position (`foldInner`), from `0`, the accumulator on the left;
-* a block product is NumLean's `SmallTensor.matVecMul`, a left-associated `unrolledSum` of the scalar
+* a block product is `SmallTensor.matVecMul`, a left-associated `unrolledSum` of the scalar
   products.
 
 The stored scalar is the left factor of every scalar product, `v[a, b] * x[j][b]` and
@@ -60,10 +60,10 @@ with scalar entries.
 ## The kernels
 
 `A *ᵥ x` runs a row kernel and `x *ᵥ A` a scatter kernel
-(`Internal/BlockMatrixProduct/Kernels.lean`, `ScatterKernels.lean`), one pass each over the stored
-blocks, with the additions of the sums above in their order; the meaning is the `getElem_` theorems. NumLean's
+(`Internal/BlockMatrixProduct/Kernels.lean`, `Internal/BlockMatrixProduct/ScatterKernels.lean`), one pass each over the stored
+blocks, with the additions of the sums above in their order; the meaning is the `getElem_` theorems. A
 batched GEMV takes affine layouts and cannot read the blocks of `x` at `idx[k] * n`
-(`NUMLEAN_GAPS.md`, "A segmented block product with a gathered operand"). The bodies are inlined so
+(`ai/notes/sparse_merge_gaps.md`, "A segmented block product with a gathered operand"). The bodies are inlined so
 that the shape reaches the loops: call the products at a literal shape.
 
 ## The specification
@@ -130,7 +130,7 @@ variable [Zero R] [Add R] [Mul R]
 
 /-- The product `A *ᵥ x` of a block matrix with a vector of small vectors: entry `i` adds the small
 products `v.matVecMul x[j]` over the stored blocks `v` of the row `i`, in stored order
-(`foldSegment`), from `0`, with the accumulator on the left. Each block product is NumLean's
+(`foldSegment`), from `0`, with the accumulator on the left. Each block product is
 `SmallTensor.matVecMul`, whose sums are left-associated (`unrolledSum`), and the stored scalar is the
 left factor of every scalar product, `v[a, b] * x[j][b]`, as in the products with scalar entries
 (`CsrMatrix.matVecMul`).
@@ -139,7 +139,7 @@ At run time the row kernel (`Internal.blockMatVecMul`): the blocks of `x` gather
 block product per stored block and the sum over the row, in one pass with the accumulator in the
 output, and the same additions, so the same bits at `Float64`. The definition is inlined into the
 caller, so that the shape reaches the loop: call it at a literal shape. At a concrete scalar and a
-variable shape, the code generator does not finish (`NUMLEAN_GAPS.md`, "Code generation of
+variable shape, the code generator does not finish (`ai/notes/sparse_merge_gaps.md`, "Code generation of
 `SmallTensor.matVecMul` at a concrete scalar"). -/
 @[inline] def blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J) (x : Tensor (SmallTensor R h(n)) J) :
     Tensor (SmallTensor R h(m)) I :=
