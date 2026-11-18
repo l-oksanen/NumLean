@@ -2,6 +2,7 @@ module
 
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Index.Internal.FlatPosition
+public import NumLean.SmallTensor.Convert
 
 /-!
 # The scalar entries of a block matrix

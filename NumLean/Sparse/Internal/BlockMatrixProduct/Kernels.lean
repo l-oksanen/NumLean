@@ -1,5 +1,7 @@
 module
 
+public import NumLean.SmallTensor.Internal.HasFlatReprLemmas
+public import NumLean.SmallTensor.LinAlg
 public import NumLean.Sparse.CsrMatrix
 
 /-!

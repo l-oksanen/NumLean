@@ -2,6 +2,8 @@ module
 
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Kernel
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Segments
+public import NumLean.Mathlib.Data.Fintype.BigOperators
+public import NumLean.Mathlib.Data.List.Filter
 public import NumLean.Tensor.Internal.CountOffsetsSpec
 public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 public import NumLean.Sparse.SparseVectorLemmas

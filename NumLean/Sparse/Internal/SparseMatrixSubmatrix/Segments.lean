@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Formula
+public import NumLean.Mathlib.Data.Fintype.Fin
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Rank
 
 /-!

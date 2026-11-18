@@ -1,5 +1,6 @@
 module
 
+public import NumLean.SmallTensor.Convert
 public import NumLean.Sparse.Internal.BlockMatrixProduct.StepSpec
 
 /-!

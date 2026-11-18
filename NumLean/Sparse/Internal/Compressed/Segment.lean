@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.SparseVector
+public import NumLean.Tensor.ViewLemmas
 
 /-!
 # The segment of a compressed layout as a sparse vector
