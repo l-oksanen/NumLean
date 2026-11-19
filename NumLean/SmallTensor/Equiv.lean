@@ -30,6 +30,7 @@ open NumLean.SmallTensor.Lemmas
 
 namespace NumLean
 
+open NumLean.FinHTuple.Lemmas
 open Tensor
 
 open Tensor FinHTuple

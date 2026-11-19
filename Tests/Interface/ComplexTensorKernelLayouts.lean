@@ -37,13 +37,13 @@ def mkC (n seed : Nat) : Tensor Complex64 (Fin n) :=
 /-- Rank 2, column-major (transposed) layout of the `3 × 4` index space. -/
 abbrev colT : Layout h(3, 4) h(3 * 4) := FinHTupleMap.colMajorMap h(3, 4)
 
-theorem injective_colT : colT.Injective := (FinHTupleMap.bijective_colMajorMap _).1
+theorem injective_colT : colT.Injective := (FinHTupleMap.Lemmas.bijective_colMajorMap _).1
 
 /-- Rank 2, row-major layout of the `3 × 4` index space (the destination of the transposed
 source). -/
 abbrev rowT : Layout h(3, 4) h(3 * 4) := FinHTupleMap.rowMajorMap h(3, 4)
 
-theorem injective_rowT : rowT.Injective := FinHTupleMap.injective_rowMajorMap _
+theorem injective_rowT : rowT.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap _
 
 /-- Rank 2, transposed (column-major) source with offset in `h(5, 6)`. -/
 abbrev srcT : Layout h(3, 4) h(5 * 6) :=

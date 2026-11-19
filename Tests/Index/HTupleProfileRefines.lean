@@ -12,6 +12,7 @@ public import NumLean.Index.RangeLemmas
 
 namespace NumLean
 
+open NumLean.HTuple.Profile.Lemmas
 namespace Tests
 
 namespace HTupleProfileRefines
@@ -28,7 +29,7 @@ example {p q : HTuple.Profile} [p.StrictlyRefines q] : p.Refines q :=
   inferInstance
 
 example (p : HTuple.Profile) : p.StrictlyRefines p → False :=
-  HTuple.Profile.not_strictlyRefines_self p
+  HTuple.Profile.Lemmas.not_strictlyRefines_self p
 
 end HTupleProfileRefines
 

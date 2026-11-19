@@ -32,7 +32,7 @@ binders (`⊞ _ => c`) elaborates to `SmallTensor.const c`: `ofFn` of a constant
 a covered shape (see `Operations.lean`), and every fill goes through `const`. App unexpanders print `ofFn`,
 `ofFn1` and `ofFn2` back as `⊞ …`.
 
-The theorems (`getElem_ofFn1`, `getElem_ofFn2`, `FinHTuple.toFin1_ix1`, …) are in
+The theorems (`getElem_ofFn1`, `getElem_ofFn2`, `FinHTuple.Lemmas.toFin1_ix1`, …) are in
 `SmallTensor/BasicLemmas.lean`.
 -/
 

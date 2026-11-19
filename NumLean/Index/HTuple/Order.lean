@@ -50,69 +50,71 @@ attribute [grind_htuple_order =] elementwiseLE_iff_mk_le
 section ElwiseSimps
 
 @[simp, grind =, grind_htuple_order =]
-theorem elementwiseLE_unit [LE α] :
+theorem Lemmas.elementwiseLE_unit [LE α] :
     ((HTuple.unit : HTuple α .unit) ≤ₑ HTuple.unit) ↔ True := Iff.rfl
 
+open NumLean.HTuple.Lemmas
+
 @[simp, grind =, grind_htuple_order =]
-theorem elementwiseLT_unit [LT α] :
+theorem Lemmas.elementwiseLT_unit [LT α] :
     ((HTuple.unit : HTuple α .unit) <ₑ HTuple.unit) ↔ True := Iff.rfl
 
 @[simp, grind ←, grind_htuple_order ←]
-theorem elementwiseLE_leaf [LE α] {x y : α} :
+theorem Lemmas.elementwiseLE_leaf [LE α] {x y : α} :
     ((.leaf x : HTuple α .leaf) ≤ₑ .leaf y) ↔ x ≤ y := by  rfl
 
 @[simp, grind =, grind_htuple_order _=_]
-theorem elementwiseLE_leaf' [LE α] {x : α} {y : HTuple α .leaf} :
+theorem Lemmas.elementwiseLE_leaf' [LE α] {x : α} {y : HTuple α .leaf} :
     (.leaf x ≤ₑ y) ↔ x ≤ (y : α) := by have .leaf y := y; rfl
 
 @[simp, grind =, grind_htuple_order _=_]
-theorem elementwiseLE_leaf'' [LE α] {x : HTuple α .leaf} {y : α} :
+theorem Lemmas.elementwiseLE_leaf'' [LE α] {x : HTuple α .leaf} {y : α} :
     (x ≤ₑ .leaf y) ↔ (x : α) ≤ y := by have .leaf x := x; rfl
 
 @[simp, grind ←, grind_htuple_order ←]
-theorem elementwiseLT_leaf [LT α] {x y : α} :
+theorem Lemmas.elementwiseLT_leaf [LT α] {x y : α} :
     ((.leaf x : HTuple α .leaf) <ₑ .leaf y) ↔ x < y := by rfl
 
 @[simp, grind =, grind_htuple_order _=_]
-theorem elementwiseLT_leaf' [LT α] {x : α} {y : HTuple α .leaf} :
+theorem Lemmas.elementwiseLT_leaf' [LT α] {x : α} {y : HTuple α .leaf} :
     (.leaf x <ₑ y) ↔ x < (y : α) := by have .leaf y := y; rfl
 
 @[simp, grind =, grind_htuple_order _=_]
-theorem elementwiseLT_leaf'' [LT α] {x : HTuple α .leaf} {y : α} :
+theorem Lemmas.elementwiseLT_leaf'' [LT α] {x : HTuple α .leaf} {y : α} :
     (x <ₑ .leaf y) ↔ (x : α) < y := by have .leaf x := x; rfl
 
 @[simp, grind =, grind_htuple_order =]
-theorem elementwiseLE_natCast_left {x : Nat} {y : HTuple Nat .leaf} :
+theorem Lemmas.elementwiseLE_natCast_left {x : Nat} {y : HTuple Nat .leaf} :
     ((Nat.cast x : HTuple Nat .leaf) ≤ₑ y) ↔ x ≤ (y : Nat) := by
   cases y
   rfl
 
 @[simp, grind =, grind_htuple_order =]
-theorem elementwiseLE_natCast_right {x : HTuple Nat .leaf} {y : Nat} :
+theorem Lemmas.elementwiseLE_natCast_right {x : HTuple Nat .leaf} {y : Nat} :
     (x ≤ₑ (Nat.cast y : HTuple Nat .leaf)) ↔ (x : Nat) ≤ y := by
   cases x
   rfl
 
 @[simp, grind =, grind_htuple_order =]
-theorem elementwiseLT_natCast_left {x : Nat} {y : HTuple Nat .leaf} :
+theorem Lemmas.elementwiseLT_natCast_left {x : Nat} {y : HTuple Nat .leaf} :
     ((Nat.cast x : HTuple Nat .leaf) <ₑ y) ↔ x < (y : Nat) := by
   cases y
   rfl
 
 @[simp, grind =, grind_htuple_order =]
-theorem elementwiseLT_natCast_right {x : HTuple Nat .leaf} {y : Nat} :
+theorem Lemmas.elementwiseLT_natCast_right {x : HTuple Nat .leaf} {y : Nat} :
     (x <ₑ (Nat.cast y : HTuple Nat .leaf)) ↔ (x : Nat) < y := by
   cases x
   rfl
 
 @[simp, grind =, grind_htuple_order =]
-theorem elementwiseLE_prod [LE α] {p q : Profile}
+theorem Lemmas.elementwiseLE_prod [LE α] {p q : Profile}
     {x₀ y₀ : HTuple α p} {x₁ y₁ : HTuple α q} :
     ((.prod x₀ x₁ : HTuple α (.prod p q)) ≤ₑ .prod y₀ y₁) ↔
       x₀ ≤ₑ y₀ ∧ x₁ ≤ₑ y₁ := by rfl
 
 @[simp, grind =, grind_htuple_order =]
-theorem elementwiseLT_prod [LT α] {p q : Profile}
+theorem Lemmas.elementwiseLT_prod [LT α] {p q : Profile}
     {x₀ y₀ : HTuple α p} {x₁ y₁ : HTuple α q} :
     ((.prod x₀ x₁ : HTuple α (.prod p q)) <ₑ .prod y₀ y₁) ↔
       x₀ <ₑ y₀ ∧ x₁ <ₑ y₁ := by rfl
@@ -158,7 +160,7 @@ instance instElementwiseOrderPreorder [Preorder α] {p : Profile} :
 /-- On a nonempty profile, a strict elementwise inequality excludes the reverse weak one.
 
 The size hypothesis is necessary: the empty tuple satisfies both relations vacuously. -/
-theorem elementwise_lt_not_le_of_pos [LinearOrder α] {p : Profile} (hsize : 0 < p.size)
+theorem Lemmas.elementwise_lt_not_le_of_pos [LinearOrder α] {p : Profile} (hsize : 0 < p.size)
     {a b : HTuple α p} (hab : a <ₑ b) : ¬ b ≤ₑ a := by
   induction p with
   | unit => simp at hsize
@@ -178,7 +180,7 @@ theorem elementwise_lt_not_le_of_pos [LinearOrder α] {p : Profile} (hsize : 0 <
 /-- On a nonempty profile, a weak elementwise inequality excludes the reverse strict one.
 
 The size hypothesis is necessary: the empty tuple satisfies both relations vacuously. -/
-theorem elementwise_le_not_lt_of_pos [LinearOrder α] {p : Profile} (hsize : 0 < p.size)
+theorem Lemmas.elementwise_le_not_lt_of_pos [LinearOrder α] {p : Profile} (hsize : 0 < p.size)
     {a b : HTuple α p} (hab : a ≤ₑ b) : ¬ b <ₑ a := by
   induction p with
   | unit => simp at hsize
@@ -195,7 +197,7 @@ theorem elementwise_le_not_lt_of_pos [LinearOrder α] {p : Profile} (hsize : 0 <
         exact ihq hq hab.2 hba.2
       · exact ihp hp hab.1 hba.1
 
-theorem elementwiseLE_iff_get [LE α] {p : Profile} {x y : HTuple α p} :
+theorem Lemmas.elementwiseLE_iff_get [LE α] {p : Profile} {x y : HTuple α p} :
     x ≤ₑ y ↔ ∀ i : Index p, x.get i ≤ y.get i := by
   induction p with
   | unit =>
@@ -229,7 +231,7 @@ theorem elementwiseLE_iff_get [LE α] {p : Profile} {x y : HTuple α p} :
       · intro h
         exact ⟨fun i => h (.left i), fun i => h (.right i)⟩
 
-theorem elementwiseLT_iff_get [LT α] {p : Profile} {x y : HTuple α p} :
+theorem Lemmas.elementwiseLT_iff_get [LT α] {p : Profile} {x y : HTuple α p} :
     x <ₑ y ↔ ∀ i : Index p, x.get i < y.get i := by
   induction p with
   | unit =>
@@ -264,31 +266,31 @@ theorem elementwiseLT_iff_get [LT α] {p : Profile} {x y : HTuple α p} :
         exact ⟨fun i => h (.left i), fun i => h (.right i)⟩
 
 @[simp, grind =, grind_htuple_order =]
-theorem elementwiseLE_zero_leaf [Zero α] [LE α] {x : α} :
+theorem Lemmas.elementwiseLE_zero_leaf [Zero α] [LE α] {x : α} :
     ((0 : HTuple α .leaf) ≤ₑ .leaf x) ↔ 0 ≤ x := by
   rw [zero_leaf, elementwiseLE_leaf]
 
 @[simp, grind =, grind_htuple_order =]
-theorem elementwiseLT_zero_leaf [Zero α] [LT α] {x : α} :
+theorem Lemmas.elementwiseLT_zero_leaf [Zero α] [LT α] {x : α} :
     ((0 : HTuple α .leaf) <ₑ .leaf x) ↔ 0 < x := by
   rw [zero_leaf, elementwiseLT_leaf]
 
 @[simp, grind =, grind_htuple_order =]
-theorem elementwiseLE_zero_prod [Zero α] [LE α] {p q : Profile}
+theorem Lemmas.elementwiseLE_zero_prod [Zero α] [LE α] {p q : Profile}
     {x₀ : HTuple α p} {x₁ : HTuple α q} :
     ((0 : HTuple α (.prod p q)) ≤ₑ .prod x₀ x₁) ↔
       (0 : HTuple α p) ≤ₑ x₀ ∧ (0 : HTuple α q) ≤ₑ x₁ := by
   rw [zero_prod, elementwiseLE_prod]
 
 @[simp, grind =, grind_htuple_order =]
-theorem elementwiseLT_zero_prod [Zero α] [LT α] {p q : Profile}
+theorem Lemmas.elementwiseLT_zero_prod [Zero α] [LT α] {p q : Profile}
     {x₀ : HTuple α p} {x₁ : HTuple α q} :
     ((0 : HTuple α (.prod p q)) <ₑ .prod x₀ x₁) ↔
       (0 : HTuple α p) <ₑ x₀ ∧ (0 : HTuple α q) <ₑ x₁ := by
   rw [zero_prod, elementwiseLT_prod]
 
 /-- `0` is below every tuple of a type whose elements are all nonnegative. -/
-theorem zero_elementwiseLE [Zero α] [LE α] {p : Profile} {x : HTuple α p}
+theorem Lemmas.zero_elementwiseLE [Zero α] [LE α] {p : Profile} {x : HTuple α p}
     (h : ∀ a : α, 0 ≤ a) : (0 : HTuple α p) ≤ₑ x := by
   induction p with
   | unit => cases x; exact True.intro
@@ -297,19 +299,19 @@ theorem zero_elementwiseLE [Zero α] [LE α] {p : Profile} {x : HTuple α p}
       cases x with | prod x₀ x₁ => exact elementwiseLE_zero_prod.2 ⟨hp, hq⟩
 
 @[simp, grind ←, grind_htuple_order ←]
-theorem elementwiseLE_zero_nat {p} (x : HTuple ℕ p) : 0 ≤ₑ x :=
+theorem Lemmas.elementwiseLE_zero_nat {p} (x : HTuple ℕ p) : 0 ≤ₑ x :=
   zero_elementwiseLE fun _ => Nat.zero_le _
 
 @[simp, grind ←, grind_htuple_order ←]
-theorem elementwiseLE_zero_usize {p} (x : HTuple USize p) : 0 ≤ₑ x :=
+theorem Lemmas.elementwiseLE_zero_usize {p} (x : HTuple USize p) : 0 ≤ₑ x :=
   zero_elementwiseLE fun a => by simp
 
 @[simp, grind ←, grind_htuple_order ←]
-theorem elementwiseLE_zero_uint32 {p} (x : HTuple UInt32 p) : 0 ≤ₑ x :=
+theorem Lemmas.elementwiseLE_zero_uint32 {p} (x : HTuple UInt32 p) : 0 ≤ₑ x :=
   zero_elementwiseLE fun a => by simp
 
 @[simp, grind ←, grind_htuple_order ←]
-theorem elementwiseLE_zero_uint64 {p} (x : HTuple UInt64 p) : 0 ≤ₑ x :=
+theorem Lemmas.elementwiseLE_zero_uint64 {p} (x : HTuple UInt64 p) : 0 ≤ₑ x :=
   zero_elementwiseLE fun a => by simp
 
 end Elementwise
@@ -322,7 +324,7 @@ instance instLexOrderLinearOrder [LinearOrder α] {p : Profile} :
     intro x y h
     cases x with | mk x =>
     cases y with | mk y =>
-    exact congrArg LexOrder.mk (HTuple.toList_injective h))
+    exact congrArg LexOrder.mk (HTuple.Lemmas.toList_injective h))
 
 instance instColexOrderLinearOrder [LinearOrder α] {p : Profile} :
     LinearOrder (ColexOrder (HTuple α p)) :=
@@ -331,7 +333,7 @@ instance instColexOrderLinearOrder [LinearOrder α] {p : Profile} :
     cases x with | mk x =>
     cases y with | mk y =>
     apply congrArg ColexOrder.mk
-    apply HTuple.toList_injective
+    apply HTuple.Lemmas.toList_injective
     exact List.reverse_injective h)
 
 attribute [grind_htuple_order =]

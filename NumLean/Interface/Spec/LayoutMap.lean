@@ -47,8 +47,8 @@ def map {C : Type u} {α : Type v} {valid : C → Nat → Prop}
   Fold.fold (0...shape) xs fun i hi xs =>
     setElem xs (layout i : Nat)
       (f ⟨i, (HTuple.Range.lt_of_mem_zero_range hi)⟩ (getElem xs (layout i : Nat)
-        (hvalid xs (layout i : Nat) (by simpa using layout.eval_toScalar_lt_of_mem i hi))))
-      (hvalid xs (layout i : Nat) (by simpa using layout.eval_toScalar_lt_of_mem i hi))
+        (hvalid xs (layout i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i hi))))
+      (hvalid xs (layout i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i hi))
 
 set_option backward.do.legacy false
 
@@ -66,10 +66,10 @@ def map₂ {C : Type u} {α : Type v} {valid : C → Nat → Prop}
   Fold.fold (0...shape) xs fun i hi xs =>
     let j : Nat := layout i
     let j' : Nat := layout' i
-    let xj := getElem xs j (hvalid xs j (by simpa using layout.eval_toScalar_lt_of_mem i hi))
-    let xj' := getElem xs j' (hvalid xs j' (by simpa using layout'.eval_toScalar_lt_of_mem i hi))
+    let xj := getElem xs j (hvalid xs j (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i hi))
+    let xj' := getElem xs j' (hvalid xs j' (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout') i hi))
     setElem xs j (f ⟨i, (HTuple.Range.lt_of_mem_zero_range hi)⟩ xj xj')
-      (hvalid xs j (by simpa using layout.eval_toScalar_lt_of_mem i hi))
+      (hvalid xs j (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i hi))
 
 end Layout
 end Tensor

@@ -40,11 +40,13 @@ def numelRec {p : Profile} : HTuple Nat p → Nat
   | .leaf n => n
   | .prod l r => l.numelRec * r.numelRec
 
-theorem numelRec_eq_numel {p : Profile} (s : HTuple Nat p) : s.numelRec = s.numel := by
+theorem Lemmas.numelRec_eq_numel {p : Profile} (s : HTuple Nat p) : s.numelRec = s.numel := by
   induction s with
   | unit => rfl
   | leaf n => rfl
   | prod l r hl hr => simp only [numelRec, numel, hl, hr]
+
+open NumLean.HTuple.Lemmas
 
 /-- Run-time body of `numel` (by `numel_eq_numelImpl`, `@[csimp]`): non-recursive at ranks 1 and 2,
 so that `numel` of a literal shape `h(n)` or `h(m, n)` folds to a literal at compile time; the
@@ -63,7 +65,7 @@ projections. -/
   | .unit, s | .prod .unit _, s | .prod (.prod _ _) _, s | .prod .leaf .unit, s
   | .prod .leaf (.prod _ _), s => s.numelRec
 
-@[csimp] theorem numel_eq_numelImpl : @numel = @numelImpl := by
+@[csimp] theorem Lemmas.numel_eq_numelImpl : @numel = @numelImpl := by
   funext p s
   match p, s with
   | .leaf, .leaf _ => rfl

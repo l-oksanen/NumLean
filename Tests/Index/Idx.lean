@@ -85,7 +85,7 @@ example : Idx (0 + 1) (n + 1) := i.addInt 1
 example : Idx (0 - 1) (n - 1) := i.subInt 1
 example : (i.rev : Int) = n - 1 - i := by simp
 example : i.rev.rev = i := by simp
-example (j : Idx 0 n) (h : i.rev = j.rev) : i = j := Idx.rev_injective h
+example (j : Idx 0 n) (h : i.rev = j.rev) : i = j := Idx.Lemmas.rev_injective h
 
 example (h : (i : Int) + 1 < n) : Idx 0 n := Idx.ofInt (i + 1) ⟨by have := i.lo_le; omega, h⟩
 example (h : (i : Int) + 1 < n) : Idx 0 n := ⟨i + 1, by have := i.lo_le; omega, h⟩
@@ -125,34 +125,34 @@ example : (fun (i : Idx 0 n) (k : Int) => HSub.hSub i k) = fun (i : Idx 0 n) (k 
 /- The simp lemmas apply to the unascribed `i + 1`; they fail if the instance is removed. -/
 example : (fun (i : Idx 0 n) => i + 1) = fun (i : Idx 0 n) => (i : Int) + 1 := by
   funext i
-  simp only [Idx.hAdd_nat, Nat.cast_one]
+  simp only [Idx.Lemmas.hAdd_nat, Nat.cast_one]
 example : (fun (i : Idx 0 n) => i - 1) = fun (i : Idx 0 n) => (i : Int) - 1 := by
   funext i
-  simp only [Idx.hSub_nat, Nat.cast_one]
-example : (HAdd.hAdd i k) = (i : Int) + k := by simp only [Idx.hAdd_int]
-example : (HSub.hSub i k) = (i : Int) - k := by simp only [Idx.hSub_int]
+  simp only [Idx.Lemmas.hSub_nat, Nat.cast_one]
+example : (HAdd.hAdd i k) = (i : Int) + k := by simp only [Idx.Lemmas.hAdd_int]
+example : (HSub.hSub i k) = (i : Int) - k := by simp only [Idx.Lemmas.hSub_int]
 
 end instances
 
 /-! `Fintype` and the transfer of sums. -/
 
 example : Fintype.card (Idx (-1) 3) = 4 := by decide
-example : Fintype.card (Idx (-1) 3) = 4 := by rw [Idx.card_eq]; rfl
+example : Fintype.card (Idx (-1) 3) = 4 := by rw [Idx.Lemmas.card_eq]; rfl
 example : ∑ i : Idx (-1) 3, (i : Int) = 2 := by decide
 example : ∑ i : Idx (-1) 3, (i : Int) = 2 := by
-  refine (Idx.sum_val_eq_sum_Ico (-1) 3 (fun k => k)).trans ?_
+  refine (Idx.Lemmas.sum_val_eq_sum_Ico (-1) 3 (fun k => k)).trans ?_
   decide
 
 section sums
 variable (lo hi : Int) (n : Nat) (g : Int → Int) (f : Idx lo hi → Int) (h : Idx 0 n → Int)
 
-example : Fintype.card (Idx lo hi) = (hi - lo).toNat := Idx.card_eq lo hi
-example : Fintype.card (Idx 0 n) = n := by rw [Idx.card_eq]; simp
-example : ∑ i : Idx lo hi, g i = ∑ k ∈ Finset.Ico lo hi, g k := Idx.sum_val_eq_sum_Ico lo hi g
+example : Fintype.card (Idx lo hi) = (hi - lo).toNat := Idx.Lemmas.card_eq lo hi
+example : Fintype.card (Idx 0 n) = n := by rw [Idx.Lemmas.card_eq]; simp
+example : ∑ i : Idx lo hi, g i = ∑ k ∈ Finset.Ico lo hi, g k := Idx.Lemmas.sum_val_eq_sum_Ico lo hi g
 example : ∑ i : Idx lo hi, f i =
     ∑ k ∈ Finset.Ico lo hi, if h : lo ≤ k ∧ k < hi then f ⟨k, h.1, h.2⟩ else 0 :=
-  Idx.sum_eq_sum_Ico lo hi f
-example : ∑ i : Idx 0 n, h i = ∑ k : Fin n, h k.toIdx := Idx.sum_eq_sum_fin h
+  Idx.Lemmas.sum_eq_sum_Ico lo hi f
+example : ∑ i : Idx 0 n, h i = ∑ k : Fin n, h k.toIdx := Idx.Lemmas.sum_eq_sum_fin h
 
 end sums
 
@@ -298,7 +298,7 @@ example (n m : Nat) (x : Float^[Idx (-1) (n + 1), Idx 0 m]) (i : Idx 0 n) (j : I
 
 end Stencil
 
-/-! #### `Idx.getElem_eq_getElem_val` does not capture the direct instance
+/-! #### `Idx.Lemmas.getElem_eq_getElem_val` does not capture the direct instance
 
 At a tensor's own index type `Idx lo hi`, `x[i]` is the direct instance of `Tensor`: the simp lemma of the
 generic instance does not rewrite it, and the entry lemmas of `Tensor` still fire. -/
@@ -309,7 +309,7 @@ variable (lo hi : Int) (i : Idx lo hi)
 example (x y : ℝ^[Idx lo hi]) : (x + y)[i] = x[i] + y[i] := by simp
 example (f : Idx lo hi → ℝ) : (Tensor.ofFn f)[i] = f i := by simp
 example (x : ℝ^[Idx lo hi]) (c : ℝ) (h : x[i] = c) : x[i] = c := by
-  fail_if_success simp only [Idx.getElem_eq_getElem_val]
+  fail_if_success simp only [Idx.Lemmas.getElem_eq_getElem_val]
   exact h
 example (x : ℝ^[Idx lo hi]) (v : ℝ) : (setElem x i v)[i] = v := by simp
 
@@ -333,7 +333,7 @@ example (n : Nat) (i : Idx 0 n) :
 /-! ### The simp normal form of raw `Int` indices
 
 A tensor's own typed index stays typed (the generic `getElem_ofFn`, `getElem_add`, … fire); a raw
-`Int` index, and an `Idx` of other bounds (which `Idx.getElem_eq_getElem_val` turns into one), is the normal
+`Int` index, and an `Idx` of other bounds (which `Idx.Lemmas.getElem_eq_getElem_val` turns into one), is the normal
 form of every other access, with the lemmas `Tensor.Lemmas.getElem_ofFn_int`, `getElem_replicate_int`,
 `getElem_setElem_int_eq` and `getElem_setElem_int_ne`. -/
 

@@ -37,7 +37,7 @@ theorem tensorSum_eq_sum [AddCommMonoid K] (xs : Vector K n) (xmap : Layout shap
   rw [tensorSum]
   change Fold.fold (0...shape) 0 (fun i _hi acc => acc + xs[xmap i]) = _
   rw [Fold.fold_eq_sum (f := fun i _hi => xs[xmap i]), zero_add]
-  exact FinHTuple.sum_entries_zeroRange shape (fun i => xs[xmap i])
+  exact FinHTuple.Lemmas.sum_entries_zeroRange shape (fun i => xs[xmap i])
 
 
 @[simp]
@@ -133,7 +133,7 @@ theorem tensorDot_eq_sum
   rw [tensorDot]
   change Fold.fold (0...shape) 0 (fun i _hi acc => acc + star xs[xmap i] * ys[ymap i]) = _
   rw [Fold.fold_eq_sum (f := fun i _hi => star xs[xmap i] * ys[ymap i]), zero_add]
-  exact FinHTuple.sum_entries_zeroRange shape (fun i => star xs[xmap i] * ys[ymap i])
+  exact FinHTuple.Lemmas.sum_entries_zeroRange shape (fun i => star xs[xmap i] * ys[ymap i])
 
 section Gemv
 
@@ -160,7 +160,7 @@ theorem getElem_tensorGemv (beta : Option K)
   by_cases h : idx ∈ ymap.rangeNat
   · simp only [h, ↓reduceDIte]
     rw [Fold.fold_eq_sum, zero_add]
-    have hs := FinHTuple.sum_entries_zeroRange cols
+    have hs := FinHTuple.Lemmas.sum_entries_zeroRange cols
         (fun j => starIf conjA A[amap ((ymap.rangeNatInv idx h).prod j)] * x[xmap j])
     cases beta with
     | none => exact congrArg (alpha * ·) hs
@@ -176,8 +176,8 @@ theorem getElem_tensorGemvNew
     alpha * ∑ j : FinHTuple cols, starIf conjA A[amap (i.prod j)] * x[xmap j] := by
   unfold tensorGemvNew
   rw [getElem_tensorGemv]
-  simp only [FinHTupleMap.mem_rangeNat_eval, ↓reduceDIte,
-    FinHTupleMap.rangeNatInv_eval _ _ (FinHTupleMap.injective_rowMajorMap rows)]
+  simp only [FinHTupleMap.Lemmas.mem_rangeNat_eval, ↓reduceDIte,
+    FinHTupleMap.Lemmas.rangeNatInv_eval _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap rows)]
 
 end Gemv
 
@@ -212,7 +212,7 @@ theorem getElem_tensorGemm (beta : Option K)
     rcases bij with ⟨val, hij⟩
     cases val with | prod b ij =>
     cases ij with | prod i j =>
-    have hs := FinHTuple.sum_entries_zeroRange ks
+    have hs := FinHTuple.Lemmas.sum_entries_zeroRange ks
         (fun k => starIf conjA A[amap ((⟨b, hij.1⟩ : FinHTuple bs).prod
             ((⟨i, hij.2.1⟩ : FinHTuple is).prod k))] *
           starIf conjB B[bmap ((⟨b, hij.1⟩ : FinHTuple bs).prod
@@ -235,8 +235,8 @@ theorem getElem_tensorGemmNew
       starIf conjA A[amap (b.prod (i.prod k))] * starIf conjB B[bmap (b.prod (k.prod j))] := by
   unfold tensorGemmNew
   rw [getElem_tensorGemm]
-  simp only [FinHTupleMap.mem_rangeNat_eval, ↓reduceDIte,
-    FinHTupleMap.rangeNatInv_eval _ _ (FinHTupleMap.injective_rowMajorMap _)]
+  simp only [FinHTupleMap.Lemmas.mem_rangeNat_eval, ↓reduceDIte,
+    FinHTupleMap.Lemmas.rangeNatInv_eval _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)]
   rfl
 
 end Gemm
@@ -272,13 +272,13 @@ theorem tensorGemvNew_eq_tensorGemv
     tensorGemvNew conjA alpha A amap x xmap
     =
     tensorGemv conjA alpha none A amap x xmap y
-      (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.injective_rowMajorMap rows) := by
+      (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.Lemmas.injective_rowMajorMap rows) := by
   apply Vector.ext
   intro idx hidx
-  have h := FinHTupleMap.mem_rangeNat_rowMajorMap rows hidx
+  have h := FinHTupleMap.Lemmas.mem_rangeNat_rowMajorMap rows hidx
   unfold tensorGemvNew tensorGemv
-  rw [Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.injective_rowMajorMap rows),
-    Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.injective_rowMajorMap rows)]
+  rw [Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap rows),
+    Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap rows)]
   simp only [h, ↓reduceDIte]
 
 /-- At a scalar with `star x = x` the conjugation flag of `tensorGemvNew` changes nothing. -/
@@ -321,13 +321,13 @@ theorem tensorGemmNew_eq_tensorGemm
     =
     tensorGemm conjA conjB alpha none A amap B bmap C
       (FinHTupleMap.rowMajorMap (bs.prod (is.prod js)))
-      (FinHTupleMap.injective_rowMajorMap _) := by
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _) := by
   apply Vector.ext
   intro idx hidx
-  have h := FinHTupleMap.mem_rangeNat_rowMajorMap (bs.prod (is.prod js)) hidx
+  have h := FinHTupleMap.Lemmas.mem_rangeNat_rowMajorMap (bs.prod (is.prod js)) hidx
   unfold tensorGemmNew tensorGemm
-  rw [Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.injective_rowMajorMap _),
-    Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.injective_rowMajorMap _)]
+  rw [Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _),
+    Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)]
   simp only [h, ↓reduceDIte]
 
 /-- At a scalar with `star x = x` the conjugation flags of `tensorGemmNew` change nothing. -/
@@ -357,7 +357,7 @@ theorem getElem_tensorAxpy_eval [Add K] [Mul K] (a : K)
   have hmem : (ymap i : Nat) ∈ ymap.rangeNat := by simp
   rw [getElem_tensorAxpy]
   simp only [hmem, ↓reduceDIte]
-  simp only [FinHTupleMap.rangeNatInv_eval _ _ hymap]
+  simp only [FinHTupleMap.Lemmas.rangeNatInv_eval _ _ hymap]
   rfl
 
 theorem getElem_tensorAxpySelf_eval [Add K] [Mul K] (a : K)
@@ -369,7 +369,7 @@ theorem getElem_tensorAxpySelf_eval [Add K] [Mul K] (a : K)
   have hmem : (dstMap i : Nat) ∈ dstMap.rangeNat := by simp
   rw [getElem_tensorAxpySelf]
   simp only [hmem, ↓reduceDIte]
-  simp only [FinHTupleMap.rangeNatInv_eval _ _ hdst]
+  simp only [FinHTupleMap.Lemmas.rangeNatInv_eval _ _ hdst]
   rfl
 
 theorem getElem_tensorScal_eval [Mul K] (a : K)
@@ -389,7 +389,7 @@ theorem getElem_tensorMul_eval [Mul K]
   have hmem : (ymap i : Nat) ∈ ymap.rangeNat := by simp
   rw [getElem_tensorMul]
   simp only [hmem, ↓reduceDIte]
-  simp only [FinHTupleMap.rangeNatInv_eval _ _ hymap]
+  simp only [FinHTupleMap.Lemmas.rangeNatInv_eval _ _ hymap]
   rfl
 
 theorem getElem_tensorGer_eval [Add K] [Mul K] {an xn yn : Nat}
@@ -405,7 +405,7 @@ theorem getElem_tensorGer_eval [Add K] [Mul K] {an xn yn : Nat}
   have hmem : (amap (i.prod j) : Nat) ∈ amap.rangeNat := by simp
   rw [getElem_tensorGer]
   simp only [hmem, ↓reduceDIte]
-  rw [FinHTupleMap.rangeNatInv_eval _ _ hamap]
+  rw [FinHTupleMap.Lemmas.rangeNatInv_eval _ _ hamap]
   rfl
 
 end NumLean.Vector

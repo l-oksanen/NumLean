@@ -13,7 +13,7 @@ public import NumLean.Index.Shape
 `TensorIndexTypeOfRank`, `TensorIndexType` and `RowMajor` for `Unit`, `Fin n`, `FinHTuple shape` and
 products, `IndexType (FinHTuple shape)` (`finHTupleIndexType`), `indexTypeOfShapeIndexType` and
 `indexTypeOfShapeTensorIndexType`, and the lemmas on the conversions between flat and tensor-shaped
-indices (`FinHTuple.fromFin_leaf`, `FinHTuple.ofIndex`, `FinHTuple.sum_fromFin`, …). It serves the
+indices (`FinHTuple.Lemmas.fromFin_leaf`, `FinHTuple.ofIndex`, `FinHTuple.Lemmas.sum_fromFin`, …). It serves the
 classes in `NumLean/Index/Shape.lean`; it imports `Index/Layout` and its lemmas for `Tensor.layout_id_fromFin`.
 -/
 
@@ -42,37 +42,39 @@ instance {I nI} [IndexType I nI] : TensorIndexTypeOfRank I nI .leaf (.leaf nI) w
 build the nested `Equiv`s of `equivFin` on every access. -/
 instance finHTupleIndexType {r} {shape : HTuple Nat r} :
     IndexType (FinHTuple shape) shape.numel where
-  toFin i := ⟨i.val.rowMajorIndex shape, HTuple.rowMajorIndex_lt_numel i.2⟩
+  toFin i := ⟨i.val.rowMajorIndex shape, HTuple.Lemmas.rowMajorIndex_lt_numel i.2⟩
   fromFin i := (FinHTuple.equivFin shape).symm i
   left_inv := by
     intro i
-    have h : (⟨i.val.rowMajorIndex shape, HTuple.rowMajorIndex_lt_numel i.2⟩ : Fin shape.numel)
+    have h : (⟨i.val.rowMajorIndex shape, HTuple.Lemmas.rowMajorIndex_lt_numel i.2⟩ : Fin shape.numel)
         = FinHTuple.equivFin shape i := by
-      ext; rw [FinHTuple.equivFin_val_eq_linearIndex_zero, HTuple.Range.linearIndex_zero]
+      ext; rw [FinHTuple.Lemmas.equivFin_val_eq_linearIndex_zero, HTuple.Range.linearIndex_zero]
     change (FinHTuple.equivFin shape).symm ⟨_, _⟩ = i
     rw [h, Equiv.symm_apply_apply]
   right_inv := by
     intro i
     apply Fin.ext
-    have h := FinHTuple.equivFin_val_eq_linearIndex_zero shape ((FinHTuple.equivFin shape).symm i)
+    have h := FinHTuple.Lemmas.equivFin_val_eq_linearIndex_zero shape ((FinHTuple.equivFin shape).symm i)
     rw [Equiv.apply_symm_apply, HTuple.Range.linearIndex_zero] at h
     exact h.symm
 
 /-- `fromFin` of the leaf tuple `FinHTuple h(n)` wraps the index. -/
-theorem _root_.NumLean.FinHTuple.fromFin_leaf (n : Nat) (j : Fin n) :
+theorem _root_.NumLean.FinHTuple.Lemmas.fromFin_leaf (n : Nat) (j : Fin n) :
     fromFin (I := FinHTuple h(n)) j = ⟨h(j.1), j.2⟩ :=
   rfl
 
+open NumLean.FinHTuple.Lemmas
+
 /-- The one-entry tuple of an index `i : I` of an `IndexType I n`: its flat position `toFin i` as a
 leaf of `FinHTuple h(n)` (the row index the products of `Tensor/LinAlg.lean` pass to the kernels).
-It is `fromFin (toFin i)` (`FinHTuple.fromFin_leaf`); an `abbrev`, so that the anonymous constructor
+It is `fromFin (toFin i)` (`FinHTuple.Lemmas.fromFin_leaf`); an `abbrev`, so that the anonymous constructor
 it stands for matches it. -/
 abbrev _root_.NumLean.FinHTuple.ofIndex {I : Type*} {n : Nat} [IndexType I n] (i : I) :
     FinHTuple h(n) :=
   ⟨h((toFin i).1), (toFin i).2⟩
 
 /-- The row-major index of the tuple at flat position `k` is `k`. -/
-@[simp] theorem _root_.NumLean.FinHTuple.rowMajorIndex_fromFin {r} (shape : HTuple Nat r)
+@[simp] theorem _root_.NumLean.FinHTuple.Lemmas.rowMajorIndex_fromFin {r} (shape : HTuple Nat r)
     (k : Fin shape.numel) :
     (fromFin (I := FinHTuple shape) k).val.rowMajorIndex shape = k.val :=
   congrArg Fin.val (IndexType.toFin_fromFin (I := FinHTuple shape) k)
@@ -88,21 +90,21 @@ theorem _root_.NumLean.Tensor.layout_id_fromFin (N : Nat) (j : Fin (HTuple.numel
 theorem finHTuple_toFin_eq_equivFin {r} {shape : HTuple Nat r} (i : FinHTuple shape) :
     toFin i = FinHTuple.equivFin shape i := by
   ext; change i.val.rowMajorIndex shape = _
-  rw [FinHTuple.equivFin_val_eq_linearIndex_zero, HTuple.Range.linearIndex_zero]
+  rw [FinHTuple.Lemmas.equivFin_val_eq_linearIndex_zero, HTuple.Range.linearIndex_zero]
 
 theorem finHTuple_fromFin_eq_equivFin_symm {r} {shape : HTuple Nat r} (i : Fin shape.numel) :
     (fromFin i : FinHTuple shape) = (FinHTuple.equivFin shape).symm i := rfl
 
 /-- A sum over `Fin shape.numel` of a function of `fromFin j` is the sum over the tuples of `shape`
 (the form in which the kernel laws sum over the entries of an operand). -/
-theorem _root_.NumLean.FinHTuple.sum_fromFin {M : Type*} [AddCommMonoid M] {r}
+theorem _root_.NumLean.FinHTuple.Lemmas.sum_fromFin {M : Type*} [AddCommMonoid M] {r}
     (shape : HTuple Nat r) (g : FinHTuple shape → M) :
     ∑ j : Fin shape.numel, g (fromFin j) = ∑ i : FinHTuple shape, g i :=
   Fintype.sum_equiv (FinHTuple.equivFin shape).symm _ _ fun _ => rfl
 
 /-- A sum over the leaf tuples `FinHTuple h(n)` is the sum over an index type `I` with `n` elements,
 at `FinHTuple.ofIndex`. -/
-theorem _root_.NumLean.FinHTuple.sum_ofIndex {M : Type*} [AddCommMonoid M] {I : Type*} {n : Nat}
+theorem _root_.NumLean.FinHTuple.Lemmas.sum_ofIndex {M : Type*} [AddCommMonoid M] {I : Type*} {n : Nat}
     [IndexType I n] (f : FinHTuple h(n) → M) :
     ∑ i : I, f (FinHTuple.ofIndex i) = ∑ k : FinHTuple h(n), f k :=
   Fintype.sum_equiv ((IndexType.equivFin (I := I)).trans (FinHTuple.equivFin h(n)).symm) _ _

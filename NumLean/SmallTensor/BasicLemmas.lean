@@ -10,7 +10,7 @@ The theorems about `SmallTensor/Basic.lean` and `SmallTensor/Notation.lean`, in 
 lemmas `get_eq_getElem`, `getElem_ix1`, `getElem_ix2`, `getElem_fin`, `getElem_ofFn`, `getElem_ofFn_nat`,
 `getElem_const`, `getElem_ofFn1`, `getElem_ofFn2`, …, `ofFn_get`, `ofFn_getElem`, and extensionality
 `ext` (`@[ext]`). The lemmas about the multi-indices keep the namespace `FinHTuple`
-(`FinHTuple.ix1_eq_ofFin`, `toFin1_ix1`, …).
+(`FinHTuple.Lemmas.ix1_eq_ofFin`, `toFin1_ix1`, …).
 -/
 
 @[expose] public section
@@ -24,9 +24,11 @@ open Tensor
 namespace FinHTuple
 
 /-- The compiled rank-1 multi-index is `FinHTuple.ofFin`. -/
-theorem ix1_eq_ofFin {n : Nat} (i : Fin n) : ix1 i = FinHTuple.ofFin i := by
-  apply FinHTuple.ext
+theorem Lemmas.ix1_eq_ofFin {n : Nat} (i : Fin n) : ix1 i = FinHTuple.ofFin i := by
+  apply FinHTuple.Lemmas.ext
   rfl
+
+open NumLean.FinHTuple.Lemmas
 
 end FinHTuple
 
@@ -137,14 +139,14 @@ namespace FinHTuple
 
 variable {m n : Nat}
 
-@[simp] theorem toFin1_ix1 (i : Fin n) : toFin1 (ix1 i) = i := rfl
+@[simp] theorem Lemmas.toFin1_ix1 (i : Fin n) : toFin1 (ix1 i) = i := rfl
 
 /-- The destructuring `toFin1` is `FinHTuple.toFin`. -/
-theorem toFin1_eq_toFin (i : FinHTuple h(n)) : toFin1 i = i.toFin := by
-  calc toFin1 i = toFin1 (ix1 i.toFin) := by rw [ix1_eq_ofFin, FinHTuple.ofFin_toFin]
+theorem Lemmas.toFin1_eq_toFin (i : FinHTuple h(n)) : toFin1 i = i.toFin := by
+  calc toFin1 i = toFin1 (ix1 i.toFin) := by rw [ix1_eq_ofFin, FinHTuple.Lemmas.ofFin_toFin]
     _ = i.toFin := toFin1_ix1 _
 
-@[simp] theorem toFin2_ix2 (i : Fin m) (j : Fin n) : toFin2 (ix2 i j) = (i, j) := rfl
+@[simp] theorem Lemmas.toFin2_ix2 (i : Fin m) (j : Fin n) : toFin2 (ix2 i j) = (i, j) := rfl
 
 end FinHTuple
 

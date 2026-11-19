@@ -9,7 +9,7 @@ public import NumLean.Index.Instances.Idx
 domain of the raw type `α` (the `UntypedIndex (Idx lo hi) α dom` instances of
 `NumLean/Index/Instances/Idx.lean`). For `α = Int64` the field `mem` is `lo ≤ val.toInt ∧ val.toInt < hi`,
 so a value is exactly an `Idx lo hi` that fits the width: `IdxOf.toIdx : IdxOf α lo hi → Idx lo hi` is
-`UntypedIndex.ofRaw val mem` and injective (`IdxOf.toIdx_injective` in `IdxMachineLemmas.lean`).
+`UntypedIndex.ofRaw val mem` and injective (`IdxOf.Lemmas.toIdx_injective` in `IdxMachineLemmas.lean`).
 
 * `Idx64 lo hi` and `Idx32 lo hi` are notations for `IdxOf Int64 lo hi` and `IdxOf Int32 lo hi`, printed back
   as `Idx64 lo hi` and `Idx32 lo hi`. There is one structure for every integer type, so the API and the
@@ -85,7 +85,7 @@ An `i : IdxOf α lo hi` is a raw index into every index type `I` that accepts ra
 value: `UntypedIndex I (IdxOf α lo hi) (fun i => dom i.val)` from `UntypedIndex I α dom`, with
 `ofRaw i h = ofRaw i.val h`. So `A[i]` with `i : Idx64 lo hi` works on `R^[Idx lo hi]` (raw `Int64` of
 `Idx`) and with `i : Idx64 0 n` on `R^[n]` (raw `Int64` of `Fin n`); the bound is found by `idx_bounds` from
-`i.mem`. The simp lemmas `IdxOf.getElem_eq_getElem_val` and `IdxOf.setElem_eq_setElem_val`, which turn the read
+`i.mem`. The simp lemmas `IdxOf.Lemmas.getElem_eq_getElem_val` and `IdxOf.Lemmas.setElem_eq_setElem_val`, which turn the read
 into the read at `i.val`, are in `Tensor/BasicLemmas.lean`. -/
 
 /-- An `i : IdxOf α lo hi` is a raw index into `I` through its value `i.val`, when `I` accepts raw `α`
@@ -131,18 +131,20 @@ bounds and the shift, an auto-param proved by `get_elem_tactic` (`idx_bounds`) f
 `hi + k.toInt ≤ 2^63` with `hi` a tensor size and the hypothesis `n < 2^63`. The shifts of an `Idx32` have
 the suffix `32`. (There is one structure `IdxOf` for both widths, so the names carry the width.) -/
 
-theorem toInt_add_int64 (a b : Int64) (h1 : -2^63 ≤ a.toInt + b.toInt) (h2 : a.toInt + b.toInt < 2^63) :
+theorem Lemmas.toInt_add_int64 (a b : Int64) (h1 : -2^63 ≤ a.toInt + b.toInt) (h2 : a.toInt + b.toInt < 2^63) :
     (a + b).toInt = a.toInt + b.toInt := by
   rw [Int64.toInt_add]
   exact Int.bmod_eq_of_le (by simp; omega) (by simp; omega)
 
-theorem toInt_sub_int64 (a b : Int64) (h1 : -2^63 ≤ a.toInt - b.toInt) (h2 : a.toInt - b.toInt < 2^63) :
+open NumLean.IdxOf.Lemmas
+
+theorem Lemmas.toInt_sub_int64 (a b : Int64) (h1 : -2^63 ≤ a.toInt - b.toInt) (h2 : a.toInt - b.toInt < 2^63) :
     (a - b).toInt = a.toInt - b.toInt := by
   rw [Int64.toInt_sub]
   exact Int.bmod_eq_of_le (by simp; omega) (by simp; omega)
 
 /-- `Int64.ofInt c - v` is the integer `c - v.toInt` when that fits the width: `c` itself may not. -/
-theorem toInt_ofInt_sub_int64 (c : Int) (v : Int64) (h1 : -2^63 ≤ c - v.toInt) (h2 : c - v.toInt < 2^63) :
+theorem Lemmas.toInt_ofInt_sub_int64 (c : Int) (v : Int64) (h1 : -2^63 ≤ c - v.toInt) (h2 : c - v.toInt < 2^63) :
     (Int64.ofInt c - v).toInt = c - v.toInt := by
   rw [← Int64.ofInt_toInt v, ← Int64.ofInt_sub, Int64.toInt_ofInt_of_le (by simpa using h1) (by simpa using h2)]
   simp
@@ -174,18 +176,18 @@ def rev64 {lo hi : Int} (i : Idx64 lo hi) (h : -2^63 ≤ lo ∧ hi ≤ 2^63 := b
     toInt_ofInt_sub_int64 _ _ (by omega) (by omega)
   ⟨Int64.ofInt (lo + hi - 1) - i.val, by omega, by omega⟩
 
-theorem toInt_add_int32 (a b : Int32) (h1 : -2^31 ≤ a.toInt + b.toInt) (h2 : a.toInt + b.toInt < 2^31) :
+theorem Lemmas.toInt_add_int32 (a b : Int32) (h1 : -2^31 ≤ a.toInt + b.toInt) (h2 : a.toInt + b.toInt < 2^31) :
     (a + b).toInt = a.toInt + b.toInt := by
   rw [Int32.toInt_add]
   exact Int.bmod_eq_of_le (by simp; omega) (by simp; omega)
 
-theorem toInt_sub_int32 (a b : Int32) (h1 : -2^31 ≤ a.toInt - b.toInt) (h2 : a.toInt - b.toInt < 2^31) :
+theorem Lemmas.toInt_sub_int32 (a b : Int32) (h1 : -2^31 ≤ a.toInt - b.toInt) (h2 : a.toInt - b.toInt < 2^31) :
     (a - b).toInt = a.toInt - b.toInt := by
   rw [Int32.toInt_sub]
   exact Int.bmod_eq_of_le (by simp; omega) (by simp; omega)
 
 /-- `Int32.ofInt c - v` is the integer `c - v.toInt` when that fits the width: `c` itself may not. -/
-theorem toInt_ofInt_sub_int32 (c : Int) (v : Int32) (h1 : -2^31 ≤ c - v.toInt) (h2 : c - v.toInt < 2^31) :
+theorem Lemmas.toInt_ofInt_sub_int32 (c : Int) (v : Int32) (h1 : -2^31 ≤ c - v.toInt) (h2 : c - v.toInt < 2^31) :
     (Int32.ofInt c - v).toInt = c - v.toInt := by
   rw [← Int32.ofInt_toInt v, ← Int32.ofInt_sub, Int32.toInt_ofInt_of_le (by simpa using h1) (by simpa using h2)]
   simp

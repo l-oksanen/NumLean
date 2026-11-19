@@ -35,7 +35,7 @@ theorem getElem_copySlice
       dst[i] := by
   simp [copySlice, Id.run, bind, pure]
   erw[Fold.fold_layout_ext (init := dst) (f := fun i hi _ =>
-    getElem src (srcMap i : Nat) (by simpa using srcMap.eval_toScalar_lt i hi))]
+    getElem src (srcMap i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt srcMap) i hi))]
   exact h
 
 

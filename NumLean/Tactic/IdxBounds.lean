@@ -18,7 +18,7 @@ bound of `x[i + 1]` on `R^[n]`), from the hypotheses at hand:
    (`Idx64`, `Idx32`) and the target mentions none of `Idx`, `IdxOf`, `Int64.toInt`, `Int32.toInt`;
 2. it rewrites the raw arithmetic `i ± k` and the typed `Idx.addInt`, `Idx.subInt`, `Idx.rev` to `Int`
    arithmetic on `Idx.val` (the `simp` lemmas of `NumLean/Index/IdxLemmas.lean`), the raw arithmetic `i ± k` of
-   an `Idx64` or `Idx32` to machine arithmetic on `IdxOf.val` (`IdxOf.hAdd_nat_int64` and the others of
+   an `Idx64` or `Idx32` to machine arithmetic on `IdxOf.val` (`IdxOf.Lemmas.hAdd_nat_int64` and the others of
    `NumLean/Index/IdxMachineLemmas.lean`), and reduces the tuple projections of product indices;
 3. it adds `lo ≤ e.val` and `e.val < hi` for every local `e : Idx lo hi` and every `Idx.val e` of the
    target, the domain `e.mem` of every local `e : IdxOf α lo hi` and every `IdxOf.val e` of the target, such
@@ -127,9 +127,9 @@ meta def idxBoundsCore : TacticM Unit := do
   -- Fail fast: this rule is tried first on every `get_elem_tactic` goal of the library.
   if locals.isEmpty && !mentionsIdx target && !mentionsToInt target then
     throwError "idx_bounds: neither the goal nor the context mentions `Idx`"
-  evalTactic (← `(tactic| try simp only [Idx.hAdd_int, Idx.hSub_int, Idx.hAdd_nat, Idx.hSub_nat,
-    Idx.val_addInt, Idx.val_subInt, Idx.val_rev, IdxOf.hAdd_val, IdxOf.hSub_val, IdxOf.hAdd_nat_int64,
-    IdxOf.hSub_nat_int64, IdxOf.hAdd_nat_int32, IdxOf.hSub_nat_int32, and_true, true_and]))
+  evalTactic (← `(tactic| try simp only [Idx.Lemmas.hAdd_int, Idx.Lemmas.hSub_int, Idx.Lemmas.hAdd_nat, Idx.Lemmas.hSub_nat,
+    Idx.Lemmas.val_addInt, Idx.Lemmas.val_subInt, Idx.Lemmas.val_rev, IdxOf.Lemmas.hAdd_val, IdxOf.Lemmas.hSub_val, IdxOf.Lemmas.hAdd_nat_int64,
+    IdxOf.Lemmas.hSub_nat_int64, IdxOf.Lemmas.hAdd_nat_int32, IdxOf.Lemmas.hSub_nat_int32, and_true, true_and]))
   if (← getGoals).isEmpty then return
   let machine ← withMainContext do
     let target ← instantiateMVars (← getMainTarget)

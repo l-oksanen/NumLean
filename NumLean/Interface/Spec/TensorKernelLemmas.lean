@@ -67,7 +67,7 @@ theorem getElem_tensorZip_eval (f : K → K → K)
   have hmem : (xmap i : Nat) ∈ xmap.rangeNat := by simp
   rw [getElem_tensorZip]
   simp only [hmem, ↓reduceDIte]
-  simp only [FinHTupleMap.rangeNatInv_eval _ _ hxmap]
+  simp only [FinHTupleMap.Lemmas.rangeNatInv_eval _ _ hxmap]
   rfl
 
 end NumLean.Vector

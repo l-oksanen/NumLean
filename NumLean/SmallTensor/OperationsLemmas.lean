@@ -121,7 +121,7 @@ variable {m n : Nat}
     exact getElem_set_self x (ix1 i) v
   · simp only [h, ↓reduceIte]
     refine getElem_set_of_ne x (j := ix1 ⟨j, hj⟩) (fun he => h ?_) v
-    simpa [FinHTuple.ext_iff, ix1] using he
+    simpa [FinHTuple.Lemmas.ext_iff, ix1] using he
 
 @[simp] theorem getElem_set_ix2 (x : R^⟦m, n⟧) (i : Fin m) (j : Fin n)
     (k l : ℕ) (hk : k < m) (hl : l < n) (v : R) :
@@ -132,7 +132,7 @@ variable {m n : Nat}
     exact getElem_set_self x (ix2 i j) v
   · simp only [h, ↓reduceIte]
     refine getElem_set_of_ne x (j := ix2 ⟨k, hk⟩ ⟨l, hl⟩) (fun he => h ?_) v
-    simpa [FinHTuple.ext_iff, ix2, ix1, FinHTuple.prod] using he
+    simpa [FinHTuple.Lemmas.ext_iff, ix2, ix1, FinHTuple.prod] using he
 
 end SetIx
 

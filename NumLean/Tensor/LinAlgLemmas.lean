@@ -64,7 +64,7 @@ theorem getElem_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
     (A *ᵥ x)[i] = ∑ j : J, A[i, j] * x[j] := by
   simp only [VMul.vmul, matVecMul]
   rw [getElem_gemvOut_eq_sum (J := J)]
-  simp only [starIf_false, one_mul, HTuple.getElem_leaf, getElem_flat_rowMajor_cast,
+  simp only [starIf_false, one_mul, HTuple.Lemmas.getElem_leaf, getElem_flat_rowMajor_cast,
     getElem_flat_id_cast]
 
 /-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[i, j]`. -/
@@ -73,7 +73,7 @@ theorem getElem_vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) (j : J) :
     (x *ᵥ A)[j] = ∑ i : I, x[i] * A[i, j] := by
   simp only [VMul.vmul, vecMatMul]
   rw [getElem_gemvOut_eq_sum (J := I)]
-  simp only [starIf_false, one_mul, HTuple.getElem_leaf, getElem_flat_colMajor_cast,
+  simp only [starIf_false, one_mul, HTuple.Lemmas.getElem_leaf, getElem_flat_colMajor_cast,
     getElem_flat_id_cast]
   exact Finset.sum_congr rfl fun i _ => mul_comm _ _
 
@@ -83,7 +83,7 @@ theorem getElem_matMul (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (
     (A *ᵥ B)[i, l] = ∑ j : J, A[i, j] * B[j, l] := by
   simp only [VMul.vmul, matMul]
   rw [getElem_gemmOutUnit_eq_sum (J := J)]
-  simp only [starIf_false, one_mul, HTuple.getElem_leaf, getElem_flat_rowMajor_cast]
+  simp only [starIf_false, one_mul, HTuple.Lemmas.getElem_leaf, getElem_flat_rowMajor_cast]
 
 @[simp]
 theorem matVecMul_zero_right (A : Tensor R (I × J)) : A *ᵥ (0 : Tensor R J) = 0 := by
@@ -174,7 +174,7 @@ theorem getElem_batchMatMul (A : Tensor R (S × I × J)) (B : Tensor R (S × J �
     (s : S) (i : I) (l : L) :
     (batchMatMul A B)[s, i, l] = ∑ j : J, A[s, i, j] * B[s, j, l] := by
   rw [batchMatMul, getElem_gemmOut_eq_sum (J := J)]
-  simp only [starIf_false, one_mul, HTuple.getElem_leaf, getElem_flat_batchRowMajor_cast]
+  simp only [starIf_false, one_mul, HTuple.Lemmas.getElem_leaf, getElem_flat_batchRowMajor_cast]
 
 /-- Entry `(s, i, l)` of `batchMatMulSharedLeft A B` is `∑ j, A[i, j] * B[s, j, l]`. -/
 @[simp]
@@ -182,7 +182,7 @@ theorem getElem_batchMatMulSharedLeft (A : Tensor R (I × J)) (B : Tensor R (S �
     (s : S) (i : I) (l : L) :
     (batchMatMulSharedLeft A B)[s, i, l] = ∑ j : J, A[i, j] * B[s, j, l] := by
   rw [batchMatMulSharedLeft, getElem_gemmOut_eq_sum (J := J)]
-  simp only [starIf_false, one_mul, HTuple.getElem_leaf, getElem_flat_sharedRowMajor_cast,
+  simp only [starIf_false, one_mul, HTuple.Lemmas.getElem_leaf, getElem_flat_sharedRowMajor_cast,
     getElem_flat_batchRowMajor_cast]
 
 /-- Entry `(s, i, l)` of `batchMatMulSharedRight A B` is `∑ j, A[s, i, j] * B[j, l]`. -/
@@ -191,7 +191,7 @@ theorem getElem_batchMatMulSharedRight (A : Tensor R (S × I × J)) (B : Tensor 
     (s : S) (i : I) (l : L) :
     (batchMatMulSharedRight A B)[s, i, l] = ∑ j : J, A[s, i, j] * B[j, l] := by
   rw [batchMatMulSharedRight, getElem_gemmOut_eq_sum (J := J)]
-  simp only [starIf_false, one_mul, HTuple.getElem_leaf, getElem_flat_batchRowMajor_cast,
+  simp only [starIf_false, one_mul, HTuple.Lemmas.getElem_leaf, getElem_flat_batchRowMajor_cast,
     getElem_flat_sharedRowMajor_cast]
 
 /-- Entry `(i, l)` of `Aᴴ B` is `∑ j, star (A[j, i]) * B[j, l]`. -/
@@ -200,7 +200,7 @@ theorem getElem_conjTransposeMatMul (A : Tensor R (J × I)) (B : Tensor R (J × 
     (i : I) (l : L) :
     (conjTransposeMatMul A B)[i, l] = ∑ j : J, star (A[j, i]) * B[j, l] := by
   rw [conjTransposeMatMul, getElem_gemmOutUnit_eq_sum (J := J)]
-  simp only [starIf_true, starIf_false, one_mul, HTuple.getElem_leaf, getElem_flat_colMajor_cast,
+  simp only [starIf_true, starIf_false, one_mul, HTuple.Lemmas.getElem_leaf, getElem_flat_colMajor_cast,
     getElem_flat_rowMajor_cast]
 
 /-- Entry `(i, l)` of `A Bᴴ` is `∑ j, A[i, j] * star (B[l, j])`. -/
@@ -209,7 +209,7 @@ theorem getElem_matMulConjTranspose (A : Tensor R (I × J)) (B : Tensor R (L × 
     (i : I) (l : L) :
     (matMulConjTranspose A B)[i, l] = ∑ j : J, A[i, j] * star (B[l, j]) := by
   rw [matMulConjTranspose, getElem_gemmOutUnit_eq_sum (J := J)]
-  simp only [starIf_true, starIf_false, one_mul, HTuple.getElem_leaf, getElem_flat_rowMajor_cast,
+  simp only [starIf_true, starIf_false, one_mul, HTuple.Lemmas.getElem_leaf, getElem_flat_rowMajor_cast,
     getElem_flat_colMajor_cast]
 
 open Matrix in
@@ -287,9 +287,9 @@ private theorem eval_id_comp_swap_linearize (t : HTuple Nat jrank) (s : HTuple N
         (Layout.swap jshape ishape)).linearizeRowMajor
         (t.prod s) : HTuple Nat .leaf) : Nat) =
       t.rowMajorIndex jshape + jshape.numel * s.rowMajorIndex ishape := by
-  simp only [FinHTupleMap.linearizeRowMajor, FinHTupleMap.eval_comp, FinHTupleMap.eval_prod,
-    FinHTupleMap.eval_snd, FinHTupleMap.eval_fst, FinHTupleMap.id_eval,
-    FinHTupleMap.eval_rowMajorMap]
+  simp only [FinHTupleMap.linearizeRowMajor, FinHTupleMap.Lemmas.eval_comp, FinHTupleMap.Lemmas.eval_prod,
+    FinHTupleMap.Lemmas.eval_snd, FinHTupleMap.Lemmas.eval_fst, FinHTupleMap.Lemmas.id_eval,
+    FinHTupleMap.Lemmas.eval_rowMajorMap]
   simp [HTuple.rowMajorIndex]
 
 /-- The matrix layout of `View.matVecMul` at an identity view: for the result index `t` and the
@@ -297,8 +297,8 @@ summation index `s` it reads the row-major position of `(t, s)`. -/
 private theorem eval_id_linearize_prod (t : HTuple Nat irank) (s : HTuple Nat jrank) :
     (((Layout.id (ishape.prod jshape)).linearizeRowMajor (t.prod s) : HTuple Nat .leaf) : Nat) =
       s.rowMajorIndex jshape + jshape.numel * t.rowMajorIndex ishape := by
-  simp only [FinHTupleMap.linearizeRowMajor, FinHTupleMap.eval_comp, FinHTupleMap.id_eval,
-    FinHTupleMap.eval_rowMajorMap]
+  simp only [FinHTupleMap.linearizeRowMajor, FinHTupleMap.Lemmas.eval_comp, FinHTupleMap.Lemmas.id_eval,
+    FinHTupleMap.Lemmas.eval_rowMajorMap]
   simp [HTuple.rowMajorIndex]
 
 end Helpers
@@ -377,7 +377,7 @@ private theorem getElem_viewGemmOutUnit_eq_sum {an bn : Nat} (conjA conjB : Bool
   rw [getElem_eq_getElem_flat]
   simp only [flat_ofFlat, getElem_nat_reindex]
   rw [getElem_nat_congr _ hw _ (toFin _).2, ← getElem_fin_eq_getElem_nat, getElem_tensorGemmNew]
-  simp only [FinHTupleMap.eval_unitBatch, FinHTuple.prod, HTuple.snd_prod]
+  simp only [FinHTupleMap.Lemmas.eval_unitBatch, FinHTuple.prod, HTuple.Lemmas.snd_prod]
   exact congrArg (alpha * ·) (sum_rowMajorTuple _).symm
 
 /-- Entry `(s, i, l)` of a `tensorGemmNew` output over `sshape`, `ishape`, `lshape`, cast to

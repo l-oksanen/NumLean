@@ -52,11 +52,13 @@ variable {lo hi : Int}
 
 /-- The value of `fromFin k` is `lo + k`. -/
 @[simp]
-theorem val_fromFin (k : Fin (hi - lo).toNat) : ((IndexType.fromFin k : Idx lo hi) : Int) = lo + k := rfl
+theorem Lemmas.val_fromFin (k : Fin (hi - lo).toNat) : ((IndexType.fromFin k : Idx lo hi) : Int) = lo + k := rfl
+
+open NumLean.Idx.Lemmas
 
 /-- The position `toFin i` of an index is `(i - lo).toNat`. -/
 @[simp]
-theorem indexType_toFin_val (i : Idx lo hi) :
+theorem Lemmas.indexType_toFin_val (i : Idx lo hi) :
     ((IndexType.toFin i : Fin (hi - lo).toNat) : Nat) = (i.val - lo).toNat :=
   rfl
 
@@ -103,8 +105,8 @@ value: `UntypedIndex I (Idx lo hi) (fun i => dom i.val)` from `UntypedIndex I In
 `ofRaw i h = ofRaw i.val h`. The `GetElem` and `SetElem` instances of `Tensor` at an untyped index then give
 `x[i]` for `i : Idx 0 n` on `R^[Idx (-1) (n + 1)]` and on `R^[m]`, and `x[i, j]` with components of other
 bounds, with the bound `-1 ≤ i.val ∧ i.val < n + 1` found by `idx_bounds`
-(`NumLean/Tactic/IdxBounds.lean`). The simp lemmas `Idx.getElem_eq_getElem_val` and
-`Idx.setElem_eq_setElem_val` that turn it into the raw `Int` read are in `Tensor/BasicLemmas.lean`.
+(`NumLean/Tactic/IdxBounds.lean`). The simp lemmas `Idx.Lemmas.getElem_eq_getElem_val` and
+`Idx.Lemmas.setElem_eq_setElem_val` that turn it into the raw `Int` read are in `Tensor/BasicLemmas.lean`.
 
 Priority below the reflexive instance `UntypedIndex.instRefl` (`low`): a product component whose type is the
 tensor's own `Idx lo hi` keeps the reflexive instance, with domain `True` and no bound to prove. -/

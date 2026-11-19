@@ -22,7 +22,7 @@ Each is the entrywise bound of `Tensor.dot`, `A *ᵥ x` or `A *ᵥ B` against th
 (`toRealVec`, `toRealMatrix`) from the kernel law of `LawfulRoundingTensorRingOps`, through the
 private `dot_entry_error_le`, `matVecMul_entry_error_le` and `matMul_entry_error_le`, which state it
 with sums over the index types of the tensor entries (the law's sum over `FinHTuple` reindexed by
-`FinHTuple.sum_ofIndex`, and `IndexType.sum_fromFin` for the dot product). The index lemmas of
+`FinHTuple.Lemmas.sum_ofIndex`, and `IndexType.sum_fromFin` for the dot product). The index lemmas of
 `Tensor/Internal/ProductEntries.lean` (`getElem_gemvOut`, `getElem_gemmOutUnit`, the
 operand reads `getElem_flat_cast`, …) read the law's entries at the layouts of `matVecMul` and
 `matMul` as tensor entries. `matVecMul_abs_nonneg` and `matMul_abs_nonneg` are used by the norm
@@ -191,7 +191,7 @@ private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
     x.flat ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
     (FinHTuple.ofIndex i) (by rwa [← hout]) hn
   simp only [atLayout_def] at hlaw
-  rw [← FinHTuple.sum_ofIndex (I := J), ← FinHTuple.sum_ofIndex (I := J), ← hout] at hlaw
+  rw [← FinHTuple.Lemmas.sum_ofIndex (I := J), ← FinHTuple.Lemmas.sum_ofIndex (I := J), ← hout] at hlaw
   simp only [LawfulRoundingROps.toReal_one, one_mul, abs_one, getElem_flat_rowMajor_cast,
     getElem_flat_id_cast, abs_mul] at hlaw
   exact hlaw
@@ -258,8 +258,8 @@ private theorem matMul_entry_error_le (A : Tensor R (I × J))
     B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1)).unitBatch
     ⟨h(), trivial⟩ (FinHTuple.ofIndex i) (FinHTuple.ofIndex k) (by rwa [← hout]) hn
   simp only [atLayout_def] at hlaw
-  rw [← FinHTuple.sum_ofIndex (I := J), ← FinHTuple.sum_ofIndex (I := J), ← hout] at hlaw
-  simp only [LawfulRoundingROps.toReal_one, one_mul, abs_one, FinHTupleMap.eval_unitBatch] at hlaw
+  rw [← FinHTuple.Lemmas.sum_ofIndex (I := J), ← FinHTuple.Lemmas.sum_ofIndex (I := J), ← hout] at hlaw
+  simp only [LawfulRoundingROps.toReal_one, one_mul, abs_one, FinHTupleMap.Lemmas.eval_unitBatch] at hlaw
   convert hlaw using 3
   all_goals try rfl
   all_goals refine Finset.sum_congr rfl fun j _ => ?_

@@ -169,9 +169,9 @@ def stridedLayout (n : Nat) : Tensor.Layout h(n, n) h(2 * n, 2 * n) :=
     (FinHTupleMap.strided1D 0 2 (by omega) : FinHTupleMap h(n) h(2 * n))
 
 theorem injective_stridedLayout (n : Nat) : (stridedLayout n).Injective :=
-  FinHTupleMap.injective_of_pair
-    (FinHTupleMap.injective_strided1D 0 2 (by omega))
-    (FinHTupleMap.injective_strided1D 0 2 (by omega))
+  FinHTupleMap.Lemmas.injective_of_pair
+    (FinHTupleMap.Lemmas.injective_strided1D 0 2 (by omega))
+    (FinHTupleMap.Lemmas.injective_strided1D 0 2 (by omega))
 
 /-- The transpose: `(j, i) ↦ (i, j)`. -/
 def transposeLayout (n : Nat) : Tensor.Layout h(n, n) h(n, n) :=

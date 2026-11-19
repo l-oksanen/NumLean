@@ -4,6 +4,7 @@ public import NumLean
 
 @[expose] public section
 
+open NumLean.TriangularIndex.Lemmas
 /-!
 # Triangular index types
 

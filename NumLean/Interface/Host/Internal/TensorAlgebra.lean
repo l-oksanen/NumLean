@@ -283,7 +283,7 @@ theorem getElem_tensorGemvNew_eq_foldl (i : FinHTuple rows) :
     toVector_tensorGemvNew]
   have h := Vector.getElem_tensorGemvNew_eq_foldl conjA alpha A.toVector amap x.toVector xmap i
   simp only [atLayout_eq_getElem_toVector, TensorRingOps.val_toFin_finHTuple]
-  simp only [FinHTupleMap.eval_rowMajorMap] at h
+  simp only [FinHTupleMap.Lemmas.eval_rowMajorMap] at h
   exact h
 
 end GemvNew
@@ -363,7 +363,7 @@ theorem getElem_tensorGemmNew_eq_foldl (b : FinHTuple bs) (i : FinHTuple is) (j 
   have h := Vector.getElem_tensorGemmNew_eq_foldl conjA conjB alpha A.toVector amap B.toVector
     bmap b i j
   simp only [atLayout_eq_getElem_toVector, TensorRingOps.val_toFin_finHTuple]
-  simp only [FinHTupleMap.eval_rowMajorMap] at h
+  simp only [FinHTupleMap.Lemmas.eval_rowMajorMap] at h
   exact h
 
 end GemmNew

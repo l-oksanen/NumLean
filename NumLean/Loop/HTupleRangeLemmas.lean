@@ -43,7 +43,7 @@ def zeroRangeEquivNatRange {p : HTuple.Profile} (ns : HTuple Nat p) :
     ((zeroRangeEquivFin ns).trans (Fin.equivZeroRange ns.numel))
 
 open Classical in
-private theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommMonoid M]
+private theorem Lemmas.sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommMonoid M]
     (ns : HTuple Nat p)
     (f : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} → M) :
     (∑ idx ∈ (NumLean.entries ((0 : HTuple Nat p)...ns)).toFinset, f idx) =
@@ -79,11 +79,13 @@ private theorem sum_zeroRange_eq_fin {p : HTuple.Profile} {M : Type u} [AddCommM
           simp [e, zeroRangeEquivFin]
         simp [hfin, zeroRangeEquiv, ofEntry]
 
+open NumLean.FinHTuple.Lemmas
+
 section EntriesZeroRange
 
 open Classical
 
-private theorem sum_map_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
+private theorem Lemmas.sum_map_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
     (ns : HTuple Nat p) (g : {idx : HTuple Nat p // idx ∈ ((0 : HTuple Nat p)...ns)} → M) :
     ((NumLean.entries ((0 : HTuple Nat p)...ns)).map g).sum =
       ∑ i : Fin ns.numel,
@@ -94,7 +96,7 @@ private theorem sum_map_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddC
 
 /-- The sum of `f` over the entries of `0...ns`, read as index tuples, is the sum over the index
 type `FinHTuple ns`. -/
-theorem sum_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
+theorem Lemmas.sum_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
     (ns : HTuple Nat p) (f : FinHTuple ns → M) :
     ∑ idx ∈ (NumLean.entries ((0 : HTuple Nat p)...ns)).toFinset, f (ofEntry idx) =
       ∑ i : FinHTuple ns, f i := by
@@ -103,14 +105,14 @@ theorem sum_entries_zeroRange {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
 
 /-- A loop sum over the entries of `0...ns`, read as index tuples (`FinHTuple.ofEntry`), is the
 sum over the index type `FinHTuple ns`. -/
-theorem sum_map_entries_ofEntry {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
+theorem Lemmas.sum_map_entries_ofEntry {p : HTuple.Profile} {M : Type*} [AddCommMonoid M]
     (ns : HTuple Nat p) (f : FinHTuple ns → M) :
     ((NumLean.entries ((0 : HTuple Nat p)...ns)).map fun a => f (ofEntry a)).sum =
       ∑ i : FinHTuple ns, f i := by
   rw [← sum_entries_zeroRange,
     ← List.sum_toFinset _ (LawfulFold.entries_nodup.{0, 0, 0} ((0 : HTuple Nat p)...ns))]
 
-theorem length_entries_zeroRange {p : HTuple.Profile} (ns : HTuple Nat p) :
+theorem Lemmas.length_entries_zeroRange {p : HTuple.Profile} (ns : HTuple Nat p) :
     (NumLean.entries ((0 : HTuple Nat p)...ns)).length = ns.numel := by
   have h := sum_map_entries_zeroRange ns (fun _ => (1 : ℕ))
   simpa using h

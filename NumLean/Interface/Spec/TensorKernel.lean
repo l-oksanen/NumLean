@@ -47,7 +47,7 @@ def tensorZip (f : K → K → K)
     (_hxmap : xmap.Injective)
     (ys : Vector K m) (ymap : Layout shape h(m)) : Vector K n :=
   Layout.map xmap xs fun i xi => f xi (getElem ys (ymap i : Nat) (by
-    simpa using ymap.eval_toScalar_lt i.val i.isLt))
+    simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt ymap) i.val i.isLt))
 
 end Vector
 end NumLean

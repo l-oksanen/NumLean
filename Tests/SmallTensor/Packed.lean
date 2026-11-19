@@ -54,13 +54,13 @@ example (f : Fin 25 → Float) (i : Fin 25) : (Packed.ofFn (Ks := Buffer Float) 
 
 example (f : FinHTuple h(5, 5) → Float) (i : FinHTuple h(5, 5)) :
     (Packed.ofFn (Ks := Buffer Float) fun k =>
-        f ⟨HTuple.rowMajorUnflatten h(5, 5) k, HTuple.rowMajorUnflatten_lt _ k.2⟩).read
-      ⟨i.val.rowMajorIndex h(5, 5), HTuple.rowMajorIndex_lt_numel i.isLt⟩ = f i :=
+        f ⟨HTuple.rowMajorUnflatten h(5, 5) k, HTuple.Lemmas.rowMajorUnflatten_lt _ k.2⟩).read
+      ⟨i.val.rowMajorIndex h(5, 5), HTuple.Lemmas.rowMajorIndex_lt_numel i.isLt⟩ = f i :=
   Packed.read_rowMajorIndex_ofFn _ f i
 
 example (x : Packed (Buffer Float) (HTuple.numel h(5, 5))) :
     Packed.ofFn (fun k => x.read ⟨(HTuple.rowMajorUnflatten h(5, 5) k).rowMajorIndex h(5, 5),
-      HTuple.rowMajorIndex_lt_numel (HTuple.rowMajorUnflatten_lt _ k.2)⟩) = x :=
+      HTuple.Lemmas.rowMajorIndex_lt_numel (HTuple.Lemmas.rowMajorUnflatten_lt _ k.2)⟩) = x :=
   Packed.ofFn_read_rowMajorIndex _ x
 
 @[noinline] def readLit (x : P) : Float := x.read ⟨7, by decide⟩

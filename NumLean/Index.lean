@@ -42,7 +42,9 @@ public import NumLean.Index.UntypedIndex
 /-!
 # Index: index types, shapes and layouts
 
-How tensor entries are addressed.
+How tensor entries are addressed. The theorems about the index types are in the namespace `X.Lemmas`
+(`HTuple.Lemmas.…`, `FinHTuple.Lemmas.…`, `FinHTupleMap.Lemmas.…`, `Idx.Lemmas.…`, `IdxOf.Lemmas.…`), so that
+`x.` completion offers the functions only; the lemmas of the `Prop` predicates keep their names.
 
 * `IndexType.lean`, `Order.lean`, `UntypedIndex.lean`: the class of finite index types, the order
   wrappers and the untyped indices.

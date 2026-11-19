@@ -36,22 +36,22 @@ theorem Float.tensorGemv_err {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {
     (hymap : ymap.Injective) (i : FinHTuple rows)
     (hfin : ROps.IsFinite ((TensorRingOps.tensorGemv (Ks := Buffer Float) (K := Float)
       false alpha (some beta) A amap x xmap y ymap
-      hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))
+      hymap)[(ymap i : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _)))
     (hn : (((cols.numel + 2 : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1)) :
     |toReal ((TensorRingOps.tensorGemv (Ks := Buffer Float) (K := Float)
           false alpha (some beta) A amap x xmap y ymap
-          hymap)[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) -
+          hymap)[(ymap i : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _)) -
         (toReal alpha *
             (∑ j : FinHTuple cols,
-              toReal (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-                toReal (x[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) +
-          toReal beta * toReal (y[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)))| ≤
+              toReal (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _)) *
+                toReal (x[(xmap j : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _))) +
+          toReal beta * toReal (y[(ymap i : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _)))| ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) (cols.numel + 2) *
           (|toReal alpha| *
               (∑ j : FinHTuple cols,
-                |toReal (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-                  toReal (x[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
-            |toReal beta * toReal (y[(ymap i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
+                |toReal (A[(amap (i.prod j) : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _)) *
+                  toReal (x[(xmap j : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _))|) +
+            |toReal beta * toReal (y[(ymap i : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _))|) +
         ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (cols.numel - 1)) *
             |toReal alpha| * cols.numel + 2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
   have := LawfulRoundingTensorRingOps.tensorGemv_error_le (Ks := Buffer Float) (R := Float)
@@ -67,12 +67,12 @@ theorem Float.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
     (hn : ((shape.numel : ℝ) * 2 ^ (-53 : ℤ) < 1)) :
     |toReal (TensorRingOps.tensorDot (Ks := Buffer Float) (K := Float) xs xmap ys ymap) -
         ∑ j : FinHTuple shape,
-          toReal (xs[(xmap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-            toReal (ys[(ymap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))| ≤
+          toReal (xs[(xmap j)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _)) *
+            toReal (ys[(ymap j)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _))| ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) shape.numel *
           (∑ j : FinHTuple shape,
-            |toReal (xs[(xmap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)) *
-              toReal (ys[(ymap j)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))|) +
+            |toReal (xs[(xmap j)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _)) *
+              toReal (ys[(ymap j)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _))|) +
         (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (shape.numel - 1)) * shape.numel *
           2 ^ (-1075 : ℤ) := by
   have := LawfulRoundingTensorRingOps.tensorDot_error_le (Ks := Buffer Float) (R := Float)
@@ -91,12 +91,12 @@ theorem Complex64.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
     ‖RCOps.toComplex (TensorRingOps.tensorDot (Ks := Buffer Complex64) (K := Complex64)
           xs xmap ys ymap) -
         ∑ j : FinHTuple shape,
-          (starRingEnd ℂ) (RCOps.toComplex (xs[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))) *
-            RCOps.toComplex (ys[(ymap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))‖ ≤
+          (starRingEnd ℂ) (RCOps.toComplex (xs[(xmap j : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _))) *
+            RCOps.toComplex (ys[(ymap j : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _))‖ ≤
       Real.sqrt 2 * Rounding.gamma (2 ^ (-53 : ℤ)) (shape.numel + 1) *
           (∑ j : FinHTuple shape,
-            ‖RCOps.toComplex (xs[(xmap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))‖ *
-              ‖RCOps.toComplex (ys[(ymap j : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _))‖) +
+            ‖RCOps.toComplex (xs[(xmap j : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _))‖ *
+              ‖RCOps.toComplex (ys[(ymap j : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _))‖) +
         Real.sqrt 2 * ((1 + Rounding.gamma (2 ^ (-53 : ℤ)) (shape.numel - 1)) * shape.numel *
           (2 * (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ))) := by
   have := LawfulRoundingComplexTensorRingOps.tensorDot_error_le (Ks := Buffer Complex64)

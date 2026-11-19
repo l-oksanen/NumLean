@@ -122,7 +122,7 @@ theorem segment_layout (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
 theorem segment_layout_apply (xs : Ragged X nValues) (i : Fin xs.segmentCount)
     (j : Fin (xs.segmentLength i)) :
     (xs.segment i).layout h(j.1) = h((xs.segmentIndex i j).1) := by
-  simp [Ragged.segment, Ragged.segmentIndex, FinHTupleMap.eval_contiguous1D]
+  simp [Ragged.segment, Ragged.segmentIndex, FinHTupleMap.Lemmas.eval_contiguous1D]
 
 end Ragged
 

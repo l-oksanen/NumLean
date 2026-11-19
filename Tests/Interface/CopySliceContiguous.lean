@@ -32,8 +32,8 @@ def blockMap {p : Rank} (shape : Shape p) (off M : Nat) (h : off + shape.numel �
 
 theorem injective_blockMap {p : Rank} (shape : Shape p) (off M : Nat) (h : off + shape.numel ≤ M) :
     (blockMap shape off M h).Injective :=
-  FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_contiguous1D off h)
-    (FinHTupleMap.injective_rowMajorMap shape)
+  FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_contiguous1D off h)
+    (FinHTupleMap.Lemmas.injective_rowMajorMap shape)
 
 /-- The column-major block of `shape` at offset `off`: a transpose of the row-major one. -/
 def transposeMap {p : Rank} (shape : Shape p) (off M : Nat) (h : off + shape.numel ≤ M) :
@@ -42,8 +42,8 @@ def transposeMap {p : Rank} (shape : Shape p) (off M : Nat) (h : off + shape.num
 
 theorem injective_transposeMap {p : Rank} (shape : Shape p) (off M : Nat)
     (h : off + shape.numel ≤ M) : (transposeMap shape off M h).Injective :=
-  FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_contiguous1D off h)
-    (FinHTupleMap.bijective_colMajorMap shape).1
+  FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_contiguous1D off h)
+    (FinHTupleMap.Lemmas.bijective_colMajorMap shape).1
 
 /-- The `2 × 3` block of rows of width `5` (row stride `5`, column stride `1`) at offset `off`. -/
 def wideRows (off : Nat) (h : off + 5 + 2 < 20 := by omega) : Layout h(2, 3) h(20) where
@@ -58,7 +58,7 @@ def wideRows (off : Nat) (h : off + 5 + 2 < 20 := by omega) : Layout h(2, 3) h(2
 
 theorem injective_wideRows (off : Nat) (h : off + 5 + 2 < 20) : (wideRows off h).Injective := by
   intro ⟨.prod (.leaf a) (.leaf b), ha⟩ ⟨.prod (.leaf c) (.leaf d), hc⟩ e
-  apply FinHTuple.ext
+  apply FinHTuple.Lemmas.ext
   have hval := congrArg FinHTuple.val e
   simp [FinHTupleMap.evalFin, FinHTupleMap.eval, wideRows, HTupleMap.eval, HTuple.dot,
     HTuple.dotWith] at hval ha hc ⊢
@@ -103,10 +103,10 @@ def runCases (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Un
   -- contiguous: `memcpy`
   checkCopy (name "contiguous1D") src (Layout.contiguous1D (len := 5) (n := 12) 3 (by omega))
     dst (Layout.contiguous1D (len := 5) (n := 14) 4 (by omega))
-    (FinHTupleMap.injective_contiguous1D _ _)
+    (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
   checkCopy (name "contiguous1D whole") src (Layout.contiguous1D (len := 12) (n := 12) 0 (by omega))
     dst (Layout.contiguous1D (len := 12) (n := 14) 2 (by omega))
-    (FinHTupleMap.injective_contiguous1D _ _)
+    (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
   checkCopy (name "rank-2 block") src (blockMap h(2, 3) 2 12 (by simp [HTuple.numel]))
     dst (blockMap h(2, 3) 5 14 (by simp [HTuple.numel])) (injective_blockMap _ _ _ _)
   checkCopy (name "rank-3 block") src (blockMap h(2, 2, 3) 0 12 (by simp [HTuple.numel]))
@@ -115,10 +115,10 @@ def runCases (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Un
   checkCopy (name "extent-1 axis, stride 7") src
     (FinHTupleMap.strided1D (len := 1) (n := 12) 2 7 (by omega))
     dst (FinHTupleMap.strided1D (len := 1) (n := 14) 3 9 (by omega))
-    (FinHTupleMap.injective_strided1D _ _ _)
+    (FinHTupleMap.Lemmas.injective_strided1D _ _ _)
   checkCopy (name "empty shape") src (Layout.contiguous1D (len := 0) (n := 12) 5 (by omega))
     dst (Layout.contiguous1D (len := 0) (n := 14) 14 (by omega))
-    (FinHTupleMap.injective_contiguous1D _ _)
+    (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
   -- non-contiguous: the loop
   checkCopy (name "wider rows (src)") (mk 20 3) (wideRows 1 (by omega))
     dst (blockMap h(2, 3) 5 14 (by simp [HTuple.numel])) (injective_blockMap _ _ _ _)
@@ -127,26 +127,26 @@ def runCases (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Un
   checkCopy (name "stride 2 (src)") src
     (FinHTupleMap.strided1D (len := 5) (n := 12) 1 2 (by omega))
     dst (Layout.contiguous1D (len := 5) (n := 14) 4 (by omega))
-    (FinHTupleMap.injective_contiguous1D _ _)
+    (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
   checkCopy (name "stride 2 (dst)") src (Layout.contiguous1D (len := 5) (n := 12) 3 (by omega))
     dst (FinHTupleMap.strided1D (len := 5) (n := 14) 1 2 (by omega))
-    (FinHTupleMap.injective_strided1D _ _ _)
+    (FinHTupleMap.Lemmas.injective_strided1D _ _ _)
   checkCopy (name "transpose (src)") src (transposeMap h(2, 3) 1 12 (by simp [HTuple.numel]))
     dst (blockMap h(2, 3) 4 14 (by simp [HTuple.numel])) (injective_blockMap _ _ _ _)
   checkCopy (name "transpose (dst)") src (blockMap h(2, 3) 1 12 (by simp [HTuple.numel]))
     dst (transposeMap h(2, 3) 4 14 (by simp [HTuple.numel])) (injective_transposeMap _ _ _ _)
   checkCopy (name "broadcast src") (mk 20 5) (broadcast4 3 (by omega))
     (mk 20 6) (Layout.contiguous1D (len := 4) (n := 20) 8 (by omega))
-    (FinHTupleMap.injective_contiguous1D _ _)
+    (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
   -- a shared destination stays unchanged
   checkShared (name "contiguous1D") src (Layout.contiguous1D (len := 5) (n := 12) 3 (by omega))
     dst (Layout.contiguous1D (len := 5) (n := 14) 4 (by omega))
-    (FinHTupleMap.injective_contiguous1D _ _)
+    (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
   checkShared (name "rank-2 block") src (blockMap h(2, 3) 2 12 (by simp [HTuple.numel]))
     dst (blockMap h(2, 3) 5 14 (by simp [HTuple.numel])) (injective_blockMap _ _ _ _)
   checkShared (name "stride 2") src (FinHTupleMap.strided1D (len := 5) (n := 12) 1 2 (by omega))
     dst (Layout.contiguous1D (len := 5) (n := 14) 4 (by omega))
-    (FinHTupleMap.injective_contiguous1D _ _)
+    (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
 
 end Generic
 

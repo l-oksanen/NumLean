@@ -116,7 +116,7 @@ namespace FinHTuple
 /-- The multi-index `h(i)` of a vector. Built directly from `HTuple.leaf`, not through an `Equiv`,
 so it folds at literal indices. -/
 @[inline] def ix1 {n : Nat} (i : Fin n) : FinHTuple h(n) :=
-  ⟨.leaf i.val, HTuple.elementwiseLT_leaf.2 i.2⟩
+  ⟨.leaf i.val, HTuple.Lemmas.elementwiseLT_leaf.2 i.2⟩
 
 /-- The multi-index `h(i, j)` of a matrix. -/
 @[inline] def ix2 {m n : Nat} (i : Fin m) (j : Fin n) : FinHTuple h(m, n) :=

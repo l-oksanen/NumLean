@@ -138,10 +138,12 @@ variable {n k : Nat} {part : Part} {order : Order}
   | .lower, .rowMajor => ⟨growHi f, growLo f, grow_le f⟩
   | .lower, .colMajor => ⟨shrinkHi f, shrinkLo f, shrink_le f⟩
 
-theorem fromFin_toFin (x : TriangularIndex n k part order) : fromFin (toFin x) = x := by
+theorem Lemmas.fromFin_toFin (x : TriangularIndex n k part order) : fromFin (toFin x) = x := by
   cases part <;> cases order <;> ext <;> simp [fromFin, toFin]
 
-theorem toFin_fromFin (f : Fin (size n k)) :
+open NumLean.TriangularIndex.Lemmas
+
+theorem Lemmas.toFin_fromFin (f : Fin (size n k)) :
     toFin (fromFin f : TriangularIndex n k part order) = f := by
   cases part <;> cases order
   · exact Internal.Triangular.shrinkFin_lo_hi f
@@ -157,7 +159,7 @@ theorem toFin_fromFin (f : Fin (size n k)) :
   | .lower, .rowMajor => Internal.Triangular.growUSize k x.j x.i
   | .lower, .colMajor => Internal.Triangular.shrinkUSize n k x.j x.i
 
-theorem toUSize_eq (h : size n k < USize.size / 2) (x : TriangularIndex n k part order) :
+theorem Lemmas.toUSize_eq (h : size n k < USize.size / 2) (x : TriangularIndex n k part order) :
     toUSize x = (toFin x).1.toUSize := by
   cases part <;> cases order
   · exact Internal.Triangular.shrinkUSize_eq x.le x.j.2 h
@@ -223,10 +225,12 @@ variable {n : Nat}
 @[inline] def fromFin (f : Fin (size n)) : UpperHessenbergIndex n :=
   ⟨hessRow f, hessCol f, hess_le f⟩
 
-theorem fromFin_toFin (x : UpperHessenbergIndex n) : fromFin (toFin x) = x := by
+theorem Lemmas.fromFin_toFin (x : UpperHessenbergIndex n) : fromFin (toFin x) = x := by
   ext <;> simp [fromFin, toFin]
 
-theorem toFin_fromFin (f : Fin (size n)) : toFin (fromFin f) = f :=
+open NumLean.UpperHessenbergIndex.Lemmas
+
+theorem Lemmas.toFin_fromFin (f : Fin (size n)) : toFin (fromFin f) = f :=
   Internal.Triangular.hessFin_row_col f
 
 /-- The flat index in machine words: `j * (j + 3) / 2 + i`. -/

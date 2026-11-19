@@ -96,66 +96,68 @@ def basisTuple [Zero α] [One α] : (p : Profile) → HTuple (HTuple α p) p
         (map (fun x => HTuple.prod (0 : HTuple α left) x) (basisTuple right))
 
 @[simp]
-theorem zero_unit [Zero α] : (0 : HTuple α .unit) = .unit := rfl
+theorem Lemmas.zero_unit [Zero α] : (0 : HTuple α .unit) = .unit := rfl
+
+open NumLean.HTuple.Lemmas
 
 @[simp]
-theorem zero_leaf [Zero α] : (0 : HTuple α .leaf) = .leaf 0 := rfl
+theorem Lemmas.zero_leaf [Zero α] : (0 : HTuple α .leaf) = .leaf 0 := rfl
 
 @[simp]
-theorem zero_prod [Zero α] {p q : Profile} :
+theorem Lemmas.zero_prod [Zero α] {p q : Profile} :
     (0 : HTuple α (.prod p q)) = .prod (0 : HTuple α p) (0 : HTuple α q) := rfl
 
 @[simp]
-theorem one_unit [One α] : (1 : HTuple α .unit) = .unit := rfl
+theorem Lemmas.one_unit [One α] : (1 : HTuple α .unit) = .unit := rfl
 
 @[simp]
-theorem one_leaf [One α] : (1 : HTuple α .leaf) = .leaf 1 := rfl
+theorem Lemmas.one_leaf [One α] : (1 : HTuple α .leaf) = .leaf 1 := rfl
 
 @[simp]
-theorem one_prod [One α] {p q : Profile} :
+theorem Lemmas.one_prod [One α] {p q : Profile} :
     (1 : HTuple α (.prod p q)) = .prod (1 : HTuple α p) (1 : HTuple α q) := rfl
 
 @[simp]
-theorem add_leaf [Add α] (x y : α) :
+theorem Lemmas.add_leaf [Add α] (x y : α) :
     (.leaf x : HTuple α .leaf) + .leaf y = .leaf (x + y) := rfl
 
 @[simp]
-theorem add_prod [Add α] {p q : Profile}
+theorem Lemmas.add_prod [Add α] {p q : Profile}
     (x₀ y₀ : HTuple α p) (x₁ y₁ : HTuple α q) :
     (.prod x₀ x₁ : HTuple α (.prod p q)) + .prod y₀ y₁ = .prod (x₀ + y₀) (x₁ + y₁) := rfl
 
 @[simp]
-theorem mul_leaf [Mul α] (x y : α) :
+theorem Lemmas.mul_leaf [Mul α] (x y : α) :
     (.leaf x : HTuple α .leaf) * .leaf y = .leaf (x * y) := rfl
 
 @[simp]
-theorem mul_prod [Mul α] {p q : Profile}
+theorem Lemmas.mul_prod [Mul α] {p q : Profile}
     (x₀ y₀ : HTuple α p) (x₁ y₁ : HTuple α q) :
     (.prod x₀ x₁ : HTuple α (.prod p q)) * .prod y₀ y₁ = .prod (x₀ * y₀) (x₁ * y₁) := rfl
 
 @[simp]
-theorem neg_leaf [Neg α] (x : α) :
+theorem Lemmas.neg_leaf [Neg α] (x : α) :
     -(.leaf x : HTuple α .leaf) = .leaf (-x) := rfl
 
 @[simp]
-theorem neg_prod [Neg α] {p q : Profile} (x₀ : HTuple α p) (x₁ : HTuple α q) :
+theorem Lemmas.neg_prod [Neg α] {p q : Profile} (x₀ : HTuple α p) (x₁ : HTuple α q) :
     -(.prod x₀ x₁ : HTuple α (.prod p q)) = .prod (-x₀) (-x₁) := rfl
 
 @[simp]
-theorem sub_leaf [Sub α] (x y : α) :
+theorem Lemmas.sub_leaf [Sub α] (x y : α) :
     (.leaf x : HTuple α .leaf) - .leaf y = .leaf (x - y) := rfl
 
 @[simp]
-theorem sub_prod [Sub α] {p q : Profile}
+theorem Lemmas.sub_prod [Sub α] {p q : Profile}
     (x₀ y₀ : HTuple α p) (x₁ y₁ : HTuple α q) :
     (.prod x₀ x₁ : HTuple α (.prod p q)) - .prod y₀ y₁ = .prod (x₀ - y₀) (x₁ - y₁) := rfl
 
 @[simp]
-theorem smul_leaf {R : Type u} {α : Type v} [SMul R α] (r : R) (x : α) :
+theorem Lemmas.smul_leaf {R : Type u} {α : Type v} [SMul R α] (r : R) (x : α) :
     r • (.leaf x : HTuple α .leaf) = .leaf (r • x) := rfl
 
 @[simp]
-theorem smul_prod {R : Type u} {α : Type v} [SMul R α] {p q : Profile}
+theorem Lemmas.smul_prod {R : Type u} {α : Type v} [SMul R α] {p q : Profile}
     (r : R) (x₀ : HTuple α p) (x₁ : HTuple α q) :
     r • (.prod x₀ x₁ : HTuple α (.prod p q)) = .prod (r • x₀) (r • x₁) := rfl
 

@@ -166,8 +166,8 @@ theorem index_mkView_swapLayout {X : Type*} {nX : ℕ} [HasDefaultFlatRepr X Rs]
     {m n : ℕ} (B : Tensor X (Fin m × Fin n)) (a : Fin n) (b : Fin m) :
     (B.mkView (Layout.swap h(n) h(m)) (J := Fin n × Fin m)).index (a, b) = (b, a) := by
   simp only [View.index, Tensor.mkView, TensorIndexType.fromFinHTuple, Equiv.symm_apply_eq]
-  apply FinHTuple.ext
-  simp [FinHTupleMap.evalFin_val, TensorIndexType.toFinHTuple, TensorIndexTypeOfRank.tensorEquiv,
+  apply FinHTuple.Lemmas.ext
+  simp [FinHTupleMap.Lemmas.evalFin_val, TensorIndexType.toFinHTuple, TensorIndexTypeOfRank.tensorEquiv,
     FinHTuple.prodEquiv, FinHTuple.equivFin, IndexType.equivFin]
 
 /-- Entry `(j, i)` of the transpose is entry `(i, j)` of the matrix. -/

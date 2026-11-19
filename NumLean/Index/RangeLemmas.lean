@@ -21,21 +21,23 @@ namespace NumLean
 namespace HTuple
 
 @[simp]
-theorem numel_leaf (n : Nat) : (h(n) : HTuple Nat .leaf).numel = n := rfl
+theorem Lemmas.numel_leaf (n : Nat) : (h(n) : HTuple Nat .leaf).numel = n := rfl
+
+open NumLean.HTuple.Lemmas
 
 @[simp]
-theorem numel_unit : (h() : HTuple Nat .unit).numel = 1 := rfl
+theorem Lemmas.numel_unit : (h() : HTuple Nat .unit).numel = 1 := rfl
 
 @[simp]
-theorem numel_prod {p q : Profile} (ns : HTuple Nat p) (ms : HTuple Nat q) :
+theorem Lemmas.numel_prod {p q : Profile} (ns : HTuple Nat p) (ms : HTuple Nat q) :
     (HTuple.prod ns ms).numel = ns.numel * ms.numel := rfl
 
 @[simp]
-theorem rowMajorIndex_prod_leaf_leaf (i j n m : Nat) :
+theorem Lemmas.rowMajorIndex_prod_leaf_leaf (i j n m : Nat) :
     (HTuple.prod (HTuple.leaf i) (HTuple.leaf j)).rowMajorIndex
       (HTuple.prod (HTuple.leaf n) (HTuple.leaf m)) = j + m * i := rfl
 
-theorem dot_map_mul_left (n : Nat) {p : Profile} (i stride : HTuple Nat p) :
+theorem Lemmas.dot_map_mul_left (n : Nat) {p : Profile} (i stride : HTuple Nat p) :
     i.dot (stride.map (fun x => n * x)) = n * i.dot stride := by
   induction p with
   | unit =>
@@ -55,7 +57,7 @@ theorem dot_map_mul_left (n : Nat) {p : Profile} (i stride : HTuple Nat p) :
       rw [hp il sl, hq ir sr, Nat.left_distrib]
 
 /-- Recursive row-major indexing agrees with evaluating against the row-major stride. -/
-theorem rowMajorIndex_eq_dot_rowMajorStride {p : Profile} (i shape : HTuple Nat p) :
+theorem Lemmas.rowMajorIndex_eq_dot_rowMajorStride {p : Profile} (i shape : HTuple Nat p) :
     rowMajorIndex i shape = i.dot (rowMajorStride shape) := by
   induction p with
   | unit =>
@@ -75,7 +77,7 @@ theorem rowMajorIndex_eq_dot_rowMajorStride {p : Profile} (i shape : HTuple Nat 
       omega
 
 /-- Recursive column-major indexing agrees with evaluating against the column-major stride. -/
-theorem colMajorIndex_eq_dot_colMajorStride {p : Profile} (i shape : HTuple Nat p) :
+theorem Lemmas.colMajorIndex_eq_dot_colMajorStride {p : Profile} (i shape : HTuple Nat p) :
     colMajorIndex i shape = i.dot (colMajorStride shape) := by
   induction p with
   | unit =>
@@ -95,7 +97,7 @@ theorem colMajorIndex_eq_dot_colMajorStride {p : Profile} (i shape : HTuple Nat 
 
 variable {α : Type u}
 
-private theorem sub_zero_nat {p : Profile} (x : HTuple Nat p) : x - 0 = x := by
+private theorem Lemmas.sub_zero_nat {p : Profile} (x : HTuple Nat p) : x - 0 = x := by
   induction p with
   | unit =>
       cases x
@@ -175,8 +177,8 @@ theorem mem_rco_mono {α : Type u} [Preorder α] {p : Profile}
       cases lo' with | leaf lo' =>
       cases hi' with | leaf hi' =>
       cases idx with | leaf idx =>
-      rw [HTuple.elementwiseLE_leaf] at hlo hhi
-      rw [mem_iff_le_lt, HTuple.elementwiseLE_leaf, HTuple.elementwiseLT_leaf] at hmem ⊢
+      rw [HTuple.Lemmas.elementwiseLE_leaf] at hlo hhi
+      rw [mem_iff_le_lt, HTuple.Lemmas.elementwiseLE_leaf, HTuple.Lemmas.elementwiseLT_leaf] at hmem ⊢
       exact ⟨_root_.le_trans hlo hmem.1, _root_.lt_of_lt_of_le hmem.2 hhi⟩
   | prod p q hp hq =>
       intro hmem hlo hhi
@@ -185,8 +187,8 @@ theorem mem_rco_mono {α : Type u} [Preorder α] {p : Profile}
       cases lo' with | prod lo₀' lo₁' =>
       cases hi' with | prod hi₀' hi₁' =>
       cases idx with | prod idx₀ idx₁ =>
-      rw [mem_iff_le_lt, HTuple.elementwiseLE_prod, HTuple.elementwiseLT_prod] at hmem ⊢
-      rw [HTuple.elementwiseLE_prod] at hlo hhi
+      rw [mem_iff_le_lt, HTuple.Lemmas.elementwiseLE_prod, HTuple.Lemmas.elementwiseLT_prod] at hmem ⊢
+      rw [HTuple.Lemmas.elementwiseLE_prod] at hlo hhi
       have hleft := mem_iff_le_lt.mp (hp (mem_iff_le_lt.2 ⟨hmem.1.1, hmem.2.1⟩) hlo.1 hhi.1)
       have hright := mem_iff_le_lt.mp (hq (mem_iff_le_lt.2 ⟨hmem.1.2, hmem.2.2⟩) hlo.2 hhi.2)
       exact ⟨⟨hleft.1, hright.1⟩, ⟨hleft.2, hright.2⟩⟩

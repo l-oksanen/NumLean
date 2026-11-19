@@ -31,7 +31,7 @@ theorem Lemmas.getElem_of_toVector_eq_tensorMap {Ks K : Type} [ArrayType Ks K]
     (h : y.toVector = Vector.tensorMap f xs.toVector xmap hxmap) (idx : Nat) (hidx : idx < n) :
     y[idx] = open Classical in if _hi : idx ∈ xmap.rangeNat then f xs[idx] else xs[idx] := by
   rw [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, h]
-  simpa only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] using
+  simpa only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf] using
     (Vector.getElem_tensorMap (f := f) (xs := xs.toVector) (xmap := xmap)
       (hxmap := hxmap) idx hidx)
 
@@ -48,7 +48,7 @@ theorem Lemmas.getElem_of_toVector_eq_tensorZip {Ks K : Type} [ArrayType Ks K]
       if hi : idx ∈ xmap.rangeNat then f xs[idx] ys[ymap (xmap.rangeNatInv idx hi)]
       else xs[idx] := by
   rw [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, h]
-  simpa only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] using
+  simpa only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf] using
     (Vector.getElem_tensorZip (f := f) (xs := xs.toVector) (xmap := xmap)
       (hxmap := hxmap) (ys := ys.toVector) (ymap := ymap) idx hidx)
 

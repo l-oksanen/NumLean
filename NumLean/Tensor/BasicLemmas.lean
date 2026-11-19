@@ -23,9 +23,9 @@ The theorems about `Tensor/Basic.lean`, in the namespace `NumLean.Tensor.Lemmas`
   into the raw `Int` one; the raw `Nat` index lemmas of `Tensor X (Fin n)` (`getElem_ofFn_nat`,
   `getElem_replicate_nat`, `getElem_setElem_nat_eq`, `getElem_setElem_nat_ne`), with the simp lemmas
   that turn a raw `Int`, `Int64`, `Int32` or `USize` index into the raw `Nat` one;
-* the reads and updates at an `Idx` of other bounds (`Idx.getElem_eq_getElem_val`,
-  `Idx.setElem_eq_setElem_val`) and at an `Idx64`/`Idx32` (`IdxOf.getElem_eq_getElem_val`,
-  `IdxOf.setElem_eq_setElem_val`), which keep their names in the `Idx` and `IdxOf` namespaces;
+* the reads and updates at an `Idx` of other bounds (`Idx.Lemmas.getElem_eq_getElem_val`,
+  `Idx.Lemmas.setElem_eq_setElem_val`) and at an `Idx64`/`Idx32` (`IdxOf.Lemmas.getElem_eq_getElem_val`,
+  `IdxOf.Lemmas.setElem_eq_setElem_val`), which keep their names in the `Idx` and `IdxOf` namespaces;
 * the reindexing lemmas of `atLayout` (`atLayout_id`, `sum_id_atLayout`).
 
 The proof obligations `lt_size_data`, `offset_add_width_le_size`, `uoffset_toNat` and the `@[csimp]` lemmas
@@ -150,7 +150,7 @@ theorem toVector_injective : Function.Injective (toVector (X := X) (I := I)) := 
 
 theorem atLayout_def {n : Nat} {r : Rank} {shape : Shape r} (xs : Tensor X (Fin n))
     (m : Layout shape h(n)) (i : FinHTuple shape) :
-    xs.atLayout m i = xs[(m i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) := rfl
+    xs.atLayout m i = xs[(m i : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _) := rfl
 
 section ScalarFlat
 
@@ -213,7 +213,7 @@ theorem getElem_nat_congr {n : Nat} (xs : Tensor X (Fin n)) {a b : Nat} (h : a =
 
 theorem atLayout_eq_getElem_toVector {n : Nat} {r : Rank} {shape : Shape r}
     (xs : Tensor X (Fin n)) (m : Layout shape h(n)) (i : FinHTuple shape) :
-    xs.atLayout m i = xs.toVector[(m i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) :=
+    xs.atLayout m i = xs.toVector[(m i : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _) :=
   getElem_nat_eq_getElem_toVector xs _ _
 
 /-- At the identity layout, the entry at the tuple `i` is the entry at the index `i` of `Fin n`. -/
@@ -237,7 +237,7 @@ theorem atLayout_id_ofFin (xs : Tensor X (Fin n)) (i : Fin n) :
 
 /-- **Reindexing at the identity layout.** A sum over the tuples of `h(n)` of entries read at the
 identity layout `Layout.id h(n)` is the sum over `Fin n` of the entries. With
-`FinHTuple.sum_fromFin` it turns the kernel laws of `TensorRingOps` at `Layout.id` into sums over
+`FinHTuple.Lemmas.sum_fromFin` it turns the kernel laws of `TensorRingOps` at `Layout.id` into sums over
 `Fin n`. -/
 theorem sum_id_atLayout {M : Type*} [AddCommMonoid M] (xs ys : Tensor X (Fin n))
     (f : X → X → M) :
@@ -440,14 +440,16 @@ direct instance, which these lemmas do not match. -/
 
 /-- An entry at an `Idx` of other bounds is the entry at its value. -/
 @[simp]
-theorem _root_.NumLean.Idx.getElem_eq_getElem_val {lo hi : Int} {dom : Int → Prop} [UntypedIndex I Int dom]
+theorem _root_.NumLean.Idx.Lemmas.getElem_eq_getElem_val {lo hi : Int} {dom : Int → Prop} [UntypedIndex I Int dom]
     (xs : Tensor X I) (i : Idx lo hi) (h : dom i.val) :
     xs[i]'h = xs[(i : Int)]'h :=
   rfl
 
+open NumLean.Idx.Lemmas
+
 /-- An update at an `Idx` of other bounds is the update at its value. -/
 @[simp]
-theorem _root_.NumLean.Idx.setElem_eq_setElem_val {lo hi : Int} {dom : Int → Prop} [UntypedIndex I Int dom]
+theorem _root_.NumLean.Idx.Lemmas.setElem_eq_setElem_val {lo hi : Int} {dom : Int → Prop} [UntypedIndex I Int dom]
     (xs : Tensor X I) (i : Idx lo hi) (v : X) (h : dom i.val) :
     setElem xs i v h = setElem xs (i : Int) v h :=
   rfl
@@ -460,15 +462,17 @@ machine integers then take it to the normal form of `I` (raw `Int` for `Idx`, ra
 
 /-- An entry at an `IdxOf α lo hi` is the entry at its raw value. -/
 @[simp]
-theorem _root_.NumLean.IdxOf.getElem_eq_getElem_val {α : Type} {lo hi : Int} {dom' : α → Prop}
+theorem _root_.NumLean.IdxOf.Lemmas.getElem_eq_getElem_val {α : Type} {lo hi : Int} {dom' : α → Prop}
     [UntypedIndex (Idx lo hi) α dom'] {dom : α → Prop} [UntypedIndex I α dom]
     (xs : Tensor X I) (i : IdxOf α lo hi) (h : dom i.val) :
     xs[i]'h = xs[i.val]'h :=
   rfl
 
+open NumLean.IdxOf.Lemmas
+
 /-- An update at an `IdxOf α lo hi` is the update at its raw value. -/
 @[simp]
-theorem _root_.NumLean.IdxOf.setElem_eq_setElem_val {α : Type} {lo hi : Int} {dom' : α → Prop}
+theorem _root_.NumLean.IdxOf.Lemmas.setElem_eq_setElem_val {α : Type} {lo hi : Int} {dom' : α → Prop}
     [UntypedIndex (Idx lo hi) α dom'] {dom : α → Prop} [UntypedIndex I α dom]
     (xs : Tensor X I) (i : IdxOf α lo hi) (v : X) (h : dom i.val) :
     setElem xs i v h = setElem xs i.val v h :=

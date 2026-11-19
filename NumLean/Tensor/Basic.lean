@@ -239,7 +239,7 @@ def toVector (xs : Tensor X I) : Vector X nI :=
 (`Tensor.at` is not possible: `at` is a keyword.) -/
 def atLayout {n : Nat} {r : Rank} {shape : Shape r} (xs : Tensor X (Fin n)) (m : Layout shape h(n))
     (i : FinHTuple shape) : X :=
-  xs[(m i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _)
+  xs[(m i : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _)
 
 section ScalarFlat
 

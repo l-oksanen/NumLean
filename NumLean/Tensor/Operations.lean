@@ -352,7 +352,7 @@ variable {X : Type u} {I : Type v}
 the flat view is in the range of `Layout.id`. -/
 theorem Lemmas.copySlice_id_eq {n : Nat} (x dst : Tensor K (Fin n)) :
     TensorType.copySlice x (Layout.id h(n)) dst (Layout.id h(n))
-      (FinHTupleMap.injective_id h(n)) = x := by
+      (FinHTupleMap.Lemmas.injective_id h(n)) = x := by
   apply Tensor.Lemmas.ext
   intro i
   have hmem : (i : ℕ) ∈ (Layout.id h(n)).rangeNat := ⟨⟨h(i.1), by simp⟩, by simp⟩

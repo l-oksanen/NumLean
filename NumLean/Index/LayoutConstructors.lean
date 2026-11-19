@@ -29,8 +29,10 @@ def id (src : HTuple Nat p) : FinHTupleMap src src where
     simpa using hi
 
 @[simp]
-theorem id_eval (src : HTuple Nat p) (i : HTuple Nat p) : id src i = i := by
+theorem Lemmas.id_eval (src : HTuple Nat p) (i : HTuple Nat p) : id src i = i := by
   simp [id, eval]
+
+open NumLean.FinHTupleMap.Lemmas
 
 /-- Constant bounded affine map. -/
 def const (src : HTuple Nat p) (dst : HTuple Nat q)
@@ -39,10 +41,10 @@ def const (src : HTuple Nat p) (dst : HTuple Nat q)
   toHTupleMap := HTupleMap.const p x
   inBounds := by
     intro i hi
-    simpa only [HTupleMap.eval_const] using hx
+    simpa only [HTupleMap.Lemmas.eval_const] using hx
 
 @[simp]
-theorem eval_const (src : HTuple Nat p) {dst : HTuple Nat q}
+theorem Lemmas.eval_const (src : HTuple Nat p) {dst : HTuple Nat q}
     (x : HTuple Nat q) (hx : x <ₑ dst) (i : HTuple Nat p) :
     const src dst x hx i = x := by
   simp [const, eval]
@@ -54,7 +56,7 @@ def strided1D {len n : Nat} (off inc : Nat)
   inBounds := by
     intro i hi
     cases i with | leaf i =>
-    simp only [HTuple.elementwiseLT_leaf] at hi ⊢
+    simp only [HTuple.Lemmas.elementwiseLT_leaf] at hi ⊢
     have hinc : 0 < inc := Nat.pos_of_ne_zero hb.2
     have hidx : i * inc < len * inc := Nat.mul_lt_mul_of_pos_right hi hinc
     simp [HTupleMap.eval, HTuple.dot, HTuple.dotWith]
@@ -65,14 +67,14 @@ def contiguous1D {len n : Nat} (off : Nat) (h : off + len ≤ n) : FinHTupleMap 
   strided1D off 1 (by omega)
 
 @[simp]
-theorem eval_strided1D {len n : Nat} (off inc : Nat)
+theorem Lemmas.eval_strided1D {len n : Nat} (off inc : Nat)
     (hb : off + len * inc ≤ n ∧ inc ≠ 0) (i : HTuple Nat .leaf) :
     strided1D off inc hb i = h(off + i.toScalar * inc) := by
   cases i
   simp [strided1D, eval, HTupleMap.eval, HTuple.dot, HTuple.dotWith, nsmul_eq_mul]
 
 @[simp]
-theorem eval_contiguous1D {len n : Nat} (off : Nat) (hb : off + len ≤ n)
+theorem Lemmas.eval_contiguous1D {len n : Nat} (off : Nat) (hb : off + len ≤ n)
     (i : HTuple Nat .leaf) :
     contiguous1D off hb i = h(off + i.toScalar) := by
   cases i
@@ -84,11 +86,11 @@ def comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
   toHTupleMap := HTupleMap.comp g.toHTupleMap f.toHTupleMap
   inBounds := by
     intro i hi
-    rw [HTupleMap.eval_comp]
+    rw [HTupleMap.Lemmas.eval_comp]
     exact g.inBounds (f.toHTupleMap.eval i) (f.inBounds i hi)
 
 @[simp]
-theorem eval_comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
+theorem Lemmas.eval_comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
     (g : FinHTupleMap mid dst) (f : FinHTupleMap src mid) (i : HTuple Nat p) :
     g.comp f i = g (f i) := by
   simp [comp, eval]
@@ -101,7 +103,7 @@ def fst {r : HTuple.Profile} {dst' : HTuple Nat r}
     intro i hi
     have h := f.inBounds i hi
     cases hf : f.toHTupleMap.eval i with | prod x y =>
-      simp [HTupleMap.eval_fst, hf] at h ⊢
+      simp [HTupleMap.Lemmas.eval_fst, hf] at h ⊢
       exact h.1
 
 /-- Canonical bounded projection onto the left component of a product shape. -/
@@ -109,7 +111,7 @@ abbrev fstMap {r : HTuple.Profile} (shape : HTuple Nat p) (shape' : HTuple Nat r
     FinHTupleMap (HTuple.prod shape shape') shape := (id (shape.prod shape')).fst
 
 @[simp]
-theorem eval_fst {r : HTuple.Profile} {dst' : HTuple Nat r}
+theorem Lemmas.eval_fst {r : HTuple.Profile} {dst' : HTuple Nat r}
     (f : FinHTupleMap src (HTuple.prod dst dst')) (i : HTuple Nat p) :
     f.fst i = (f i).fst := by
   simp [fst, eval]
@@ -122,7 +124,7 @@ def snd {r : HTuple.Profile} {dst' : HTuple Nat r}
     intro i hi
     have h := f.inBounds i hi
     cases hf : f.toHTupleMap.eval i with | prod x y =>
-      simp [HTupleMap.eval_snd, hf] at h ⊢
+      simp [HTupleMap.Lemmas.eval_snd, hf] at h ⊢
       exact h.2
 
 /-- Canonical bounded projection onto the right component of a product shape. -/
@@ -130,7 +132,7 @@ abbrev sndMap {r : HTuple.Profile} (shape : HTuple Nat p) (shape' : HTuple Nat r
     FinHTupleMap (HTuple.prod shape shape') shape' := (id (shape.prod shape')).snd
 
 @[simp]
-theorem eval_snd {r : HTuple.Profile} {dst' : HTuple Nat r}
+theorem Lemmas.eval_snd {r : HTuple.Profile} {dst' : HTuple Nat r}
     (f : FinHTupleMap src (HTuple.prod dst' dst)) (i : HTuple Nat p) :
     f.snd i = (f i).snd := by
   simp [snd, eval]
@@ -138,7 +140,7 @@ theorem eval_snd {r : HTuple.Profile} {dst' : HTuple Nat r}
 /-- A map composed with the projection `sndMap` ignores the first (batch) coordinate: the layout
 `g.comp (sndMap bs m)` has stride `0` along `bs`. -/
 @[simp]
-theorem eval_comp_sndMap {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
+theorem Lemmas.eval_comp_sndMap {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
     (g : FinHTupleMap mid dst) (bs : HTuple Nat p) (b : HTuple Nat p) (x : HTuple Nat q) :
     (g.comp (sndMap bs mid)) (HTuple.prod b x) = g x := by
   simp [sndMap, eval_snd, eval_comp]
@@ -150,10 +152,10 @@ def prod {r : HTuple.Profile} {dst' : HTuple Nat r}
   toHTupleMap := HTupleMap.prod f.toHTupleMap g.toHTupleMap
   inBounds := by
     intro i hi
-    simpa [eval, HTupleMap.eval_prod] using And.intro (f.inBounds i hi) (g.inBounds i hi)
+    simpa [eval, HTupleMap.Lemmas.eval_prod] using And.intro (f.inBounds i hi) (g.inBounds i hi)
 
 @[simp]
-theorem eval_prod {r : HTuple.Profile} {dst' : HTuple Nat r}
+theorem Lemmas.eval_prod {r : HTuple.Profile} {dst' : HTuple Nat r}
     (f : FinHTupleMap src dst) (g : FinHTupleMap src dst') (i : HTuple Nat p) :
     f.prod g i = HTuple.prod (f i) (g i) := by
   simp [prod, eval]
@@ -171,7 +173,7 @@ def unitBatch (f : FinHTupleMap src dst) : FinHTupleMap (HTuple.prod h() src) ds
     simpa [HTupleMap.eval, HTuple.dot, HTuple.dotWith] using this
 
 @[simp]
-theorem eval_unitBatch (f : FinHTupleMap src dst) (i : HTuple Nat (.prod .unit p)) :
+theorem Lemmas.eval_unitBatch (f : FinHTupleMap src dst) (i : HTuple Nat (.prod .unit p)) :
     f.unitBatch i = f i.snd := by
   cases i with | prod b i =>
   cases b
@@ -184,7 +186,7 @@ def pair {p' q' : HTuple.Profile} {src' : HTuple Nat p'} {dst' : HTuple Nat q'}
   (f.comp (fstMap src src')).prod (g.comp (sndMap src src'))
 
 @[simp]
-theorem eval_pair {p' q' : HTuple.Profile} {src' : HTuple Nat p'} {dst' : HTuple Nat q'}
+theorem Lemmas.eval_pair {p' q' : HTuple.Profile} {src' : HTuple Nat p'} {dst' : HTuple Nat q'}
     (f : FinHTupleMap src dst) (g : FinHTupleMap src' dst')
     (i : HTuple Nat (.prod p p')) :
     f.pair g i = HTuple.prod (f i.fst) (g i.snd) := by
@@ -195,14 +197,14 @@ def rowMajorMap (shape : HTuple Nat p) : FinHTupleMap shape h(shape.numel) where
   toHTupleMap := HTupleMap.rowMajorMap shape
   inBounds := by
     intro i hi
-    exact HTupleMap.eval_rowMajorMap_lt_card hi
+    exact HTupleMap.Lemmas.eval_rowMajorMap_lt_card hi
 
 @[simp]
-theorem eval_rowMajorMap (shape : HTuple Nat p) (i : HTuple Nat p) :
+theorem Lemmas.eval_rowMajorMap (shape : HTuple Nat p) (i : HTuple Nat p) :
     rowMajorMap shape i = h(i.rowMajorIndex shape) := by
   simp [rowMajorMap, eval]
 
-theorem eval_rowMajorMap_eq_linearIndex (shape : HTuple Nat p) (i : HTuple Nat p) :
+theorem Lemmas.eval_rowMajorMap_eq_linearIndex (shape : HTuple Nat p) (i : HTuple Nat p) :
     rowMajorMap shape i = h(HTuple.Range.linearIndex 0 shape i) := by
   simp [HTuple.Range.linearIndex_zero]
 
@@ -215,10 +217,10 @@ def colMajorMap (shape : HTuple Nat p) : FinHTupleMap shape h(shape.numel) where
   toHTupleMap := HTupleMap.colMajorMap shape
   inBounds := by
     intro i hi
-    exact HTupleMap.eval_colMajorMap_lt_card hi
+    exact HTupleMap.Lemmas.eval_colMajorMap_lt_card hi
 
 @[simp]
-theorem eval_colMajorMap (shape : HTuple Nat p) (i : HTuple Nat p) :
+theorem Lemmas.eval_colMajorMap (shape : HTuple Nat p) (i : HTuple Nat p) :
     colMajorMap shape i = h(i.colMajorIndex shape) := by
   simp [colMajorMap, eval]
 
@@ -234,7 +236,7 @@ def point (shape : HTuple Nat p) (x : HTuple Nat p) (h : x <ₑ shape := by get_
     simp [h]
 
 @[simp]
-theorem eval_point (shape : HTuple Nat p) (x : HTuple Nat .leaf) (y : HTuple Nat p)
+theorem Lemmas.eval_point (shape : HTuple Nat p) (x : HTuple Nat .leaf) (y : HTuple Nat p)
     (h : y <ₑ shape := by get_elem_tactic) :
   (point shape y) x = y := by simp [point]
 
@@ -250,7 +252,7 @@ def cast {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
     simp_all
 
 @[simp]
-theorem eval_cast {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
+theorem Lemmas.eval_cast {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
     (f : FinHTupleMap src dst) (src' dst')
     (hsrc : src' = src) (hdst : dst' = dst) (i : HTuple Nat p) :
     f.cast src' dst' hsrc hdst i = f i := by
@@ -260,7 +262,7 @@ theorem eval_cast {p q} {src : HTuple Nat p} {dst : HTuple Nat q}
 would first rewrite `shape.numel` inside the arguments of the cast, after which `eval_cast` and
 `eval_rowMajorMap` no longer match the stated `dst'`. -/
 @[simp ↓]
-theorem eval_cast_rowMajorMap {p} (shape : HTuple Nat p) (src' dst')
+theorem Lemmas.eval_cast_rowMajorMap {p} (shape : HTuple Nat p) (src' dst')
     (hsrc : src' = shape) (hdst : dst' = h(shape.numel)) (i : HTuple Nat p) :
     ((rowMajorMap shape).cast src' dst' hsrc hdst) i = h(i.rowMajorIndex shape) := by
   rw [eval_cast, eval_rowMajorMap]

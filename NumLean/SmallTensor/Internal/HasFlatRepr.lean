@@ -54,28 +54,28 @@ it is `i.val.rowMajorIndex s`. -/
   -- the other profiles, one complete non-overlapping pattern each
   | .unit, s, i | .prod .unit _, s, i | .prod (.prod _ _) _, s, i | .prod .leaf .unit, s, i
   | .prod .leaf (.prod _ _), s, i =>
-    ⟨i.val.rowMajorIndex s, HTuple.rowMajorIndex_lt_numel i.isLt⟩
+    ⟨i.val.rowMajorIndex s, HTuple.Lemmas.rowMajorIndex_lt_numel i.isLt⟩
 
 @[simp] theorem Lemmas.flatIndex_val (i : FinHTuple s) : (flatIndex i).val = i.val.rowMajorIndex s :=
   match r, s, i with
   | .leaf, .leaf _, ⟨.leaf _, _⟩ => rfl
   | .prod .leaf .leaf, .prod (.leaf _) (.leaf _), ⟨.prod (.leaf _) (.leaf _), _⟩ => by
-    simp only [flatIndex, HTuple.rowMajorIndex_prod_leaf_leaf]
+    simp only [flatIndex, HTuple.Lemmas.rowMajorIndex_prod_leaf_leaf]
     rw [Nat.add_comm, Nat.mul_comm]
   | .unit, _, _ | .prod .unit _, _, _ | .prod (.prod _ _) _, _, _ | .prod .leaf .unit, _, _
   | .prod .leaf (.prod _ _), _, _ => rfl
 
 /-- The multi-index of the row-major offset `k`. -/
 @[inline] def unflatten (k : Fin s.numel) : FinHTuple s :=
-  ⟨HTuple.rowMajorUnflatten s k, HTuple.rowMajorUnflatten_lt s k.2⟩
+  ⟨HTuple.rowMajorUnflatten s k, HTuple.Lemmas.rowMajorUnflatten_lt s k.2⟩
 
 @[simp] theorem Lemmas.unflatten_flatIndex (i : FinHTuple s) : unflatten (flatIndex i) = i := by
-  apply FinHTuple.ext
-  simp [unflatten, HTuple.rowMajorUnflatten_rowMajorIndex s i.val i.isLt]
+  apply FinHTuple.Lemmas.ext
+  simp [unflatten, HTuple.Lemmas.rowMajorUnflatten_rowMajorIndex s i.val i.isLt]
 
 @[simp] theorem Lemmas.flatIndex_unflatten (k : Fin s.numel) : flatIndex (unflatten k) = k := by
   apply Fin.ext
-  simp [unflatten, HTuple.rowMajorIndex_rowMajorUnflatten s k.2]
+  simp [unflatten, HTuple.Lemmas.rowMajorIndex_rowMajorUnflatten s k.2]
 
 /-! ### Flat view -/
 

@@ -24,7 +24,7 @@ entry formulas (`Tensor/LinAlgLemmas.lean`) and the rounding bounds
   matrices) and `getElem_flat_sharedRowMajor_cast` (a matrix shared by the batch) are the flat
   entries at the tuples of tensor indices as the tensor entries; they are stated with the `Nat`
   index, so the `HTuple .leaf` index of the kernel laws is first turned into it by
-  `HTuple.getElem_leaf`;
+  `HTuple.Lemmas.getElem_leaf`;
 * exact entries, under `[CommRing R] [LawfulTensorRingOps Rs R]`: `getElem_gemvOut_eq_sum`,
   `getElem_gemmOutUnit_eq_sum` and `getElem_gemmOut_eq_sum` compose the output positions with
   `getElem_tensorGemvNew`/`getElem_tensorGemmNew` and write the sum over the summed index type `J`, so that
@@ -61,7 +61,7 @@ on `h(nJ)`, cast to `h(nJ * 1)`), at the tuple `h(toFin j)` of `j` (`FinHTuple.o
 leaves it), is the entry `x[j]`. -/
 theorem Lemmas.getElem_flat_id_cast (x : Tensor R J) (j : J) :
     x.flat[(((Layout.id h(nJ)).cast h(nJ) h(nJ * 1)) h((toFin j).1) :
-        Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ (FinHTuple.ofIndex j)) =
+        Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ (FinHTuple.ofIndex j)) =
       x[j] := by
   rw [getElem_eq_getElem_flat x]
   apply getElem_nat_congr
@@ -73,11 +73,11 @@ entry `A[i, j]`. -/
 theorem Lemmas.getElem_flat_rowMajor_cast (A : Tensor R (I × J)) (i : I) (j : J) :
     A.flat[(((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
         ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex j)).val :
-          Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) =
+          Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _) =
       A[i, j] := by
   rw [getElem_eq_getElem_flat A]
   apply getElem_nat_congr
-  simp [toFin_prod, HTuple.leaf_toScalar, FinHTuple.prod]
+  simp [toFin_prod, HTuple.Lemmas.leaf_toScalar, FinHTuple.prod]
 
 /-- The flat entry of a matrix `A : Tensor R (J × I)` at its column-major operand layout
 (column-major on `h(nI, nJ)`, cast to `h(nJ * nI * 1)`, the transposed read of `vecMatMul`,
@@ -87,12 +87,12 @@ theorem Lemmas.getElem_flat_colMajor_cast (A : Tensor R (J × I)) (i : I) (j : J
     A.flat[(((Layout.colMajor h(nI, nJ)).cast h(nI, nJ) h(nJ * nI * 1) rfl
           (by simp [HTuple.numel]; ring))
         ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex j)).val :
-          Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) =
+          Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _) =
       A[j, i] := by
   rw [getElem_eq_getElem_flat A]
   apply getElem_nat_congr
   simp [toFin_prod, Layout.colMajor, FinHTupleMap.colMajorMap, FinHTupleMap.cast,
-    FinHTupleMap.eval, HTupleMap.eval_colMajorMap, HTuple.leaf_toScalar, FinHTuple.prod,
+    FinHTupleMap.eval, HTupleMap.Lemmas.eval_colMajorMap, HTuple.Lemmas.leaf_toScalar, FinHTuple.prod,
     HTuple.colMajorIndex]
 
 /-- The flat entry of a batch of matrices at its row-major operand layout (row-major on
@@ -101,11 +101,11 @@ and `j`, is the entry `A[s, i, j]`. -/
 theorem Lemmas.getElem_flat_batchRowMajor_cast (A : Tensor R (S × I × J)) (s : S) (i : I) (j : J) :
     A.flat[(((Layout.rowMajor h(nS, nI, nJ)).cast h(nS, nI, nJ) h(nS * (nI * nJ) * 1))
         ((FinHTuple.ofIndex s).prod ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex j))).val :
-          Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) =
+          Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _) =
       A[s, i, j] := by
   rw [getElem_eq_getElem_flat A]
   apply getElem_nat_congr
-  simp [toFin_prod, HTuple.leaf_toScalar, FinHTuple.prod, HTuple.rowMajorIndex, HTuple.numel]
+  simp [toFin_prod, HTuple.Lemmas.leaf_toScalar, FinHTuple.prod, HTuple.rowMajorIndex, HTuple.numel]
 
 /-- The flat entry of a matrix shared by every batch entry (its row-major operand layout composed
 with the projection `sndMap` that drops the batch tuple, as in `batchMatMulSharedLeft/Right`), at
@@ -115,9 +115,9 @@ theorem Lemmas.getElem_flat_sharedRowMajor_cast (A : Tensor R (I × J)) (b : Fin
     A.flat[((((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1)).comp
           (FinHTupleMap.sndMap h(nS) h(nI, nJ)))
         (b.prod ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex j))).val :
-          Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) =
+          Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _) =
       A[i, j] := by
-  simp only [FinHTuple.prod, FinHTupleMap.eval_comp_sndMap]
+  simp only [FinHTuple.prod, FinHTupleMap.Lemmas.eval_comp_sndMap]
   exact getElem_flat_rowMajor_cast A i j
 
 end OperandReads
@@ -186,7 +186,7 @@ section ExactEntries
 
 The output positions followed by the exact kernel laws `getElem_tensorGemvNew`/`getElem_tensorGemmNew`,
 with the sum over the summed tuples `FinHTuple h(nJ)` written over the summed index type `J`
-(`FinHTuple.sum_ofIndex`). `J` does not occur on the left, so callers name it: `(J := J)`. -/
+(`FinHTuple.Lemmas.sum_ofIndex`). `J` does not occur on the left, so callers name it: `(J := J)`. -/
 
 variable [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
 
@@ -200,7 +200,7 @@ theorem Lemmas.getElem_gemvOut_eq_sum {an xn : Nat} (conjA : Bool) (alpha : R)
       alpha * ∑ j : J, starIf conjA A[amap ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex j))] *
         x[xmap (FinHTuple.ofIndex j).val] := by
   rw [getElem_gemvOut, getElem_tensorGemvNew]
-  exact congrArg (alpha * ·) (FinHTuple.sum_ofIndex (I := J) _).symm
+  exact congrArg (alpha * ·) (FinHTuple.Lemmas.sum_ofIndex (I := J) _).symm
 
 /-- Entry `(i, l)` of the cast `tensorGemmNew` output with a rank-0 batch (as in `matMul`,
 `conjTransposeMatMul`, `matMulConjTranspose`, whose layouts are `unitBatch`es) is
@@ -215,8 +215,8 @@ theorem Lemmas.getElem_gemmOutUnit_eq_sum {an bn : Nat} (conjA conjB : Bool) (al
         starIf conjA A[amap ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex j))] *
           starIf conjB B[bmap ((FinHTuple.ofIndex j).prod (FinHTuple.ofIndex l))] := by
   rw [getElem_gemmOutUnit, getElem_tensorGemmNew]
-  simp only [FinHTupleMap.eval_unitBatch]
-  exact congrArg (alpha * ·) (FinHTuple.sum_ofIndex (I := J) fun k =>
+  simp only [FinHTupleMap.Lemmas.eval_unitBatch]
+  exact congrArg (alpha * ·) (FinHTuple.Lemmas.sum_ofIndex (I := J) fun k =>
     starIf conjA A[amap ((FinHTuple.ofIndex i).prod k).val] *
       starIf conjB B[bmap (k.prod (FinHTuple.ofIndex l)).val]).symm
 
@@ -236,7 +236,7 @@ theorem Lemmas.getElem_gemmOut_eq_sum {an bn : Nat} (conjA conjB : Bool) (alpha 
         starIf conjB B[bmap ((FinHTuple.ofIndex s).prod
           ((FinHTuple.ofIndex j).prod (FinHTuple.ofIndex l)))] := by
   rw [getElem_gemmOut, getElem_tensorGemmNew]
-  exact congrArg (alpha * ·) (FinHTuple.sum_ofIndex (I := J) _).symm
+  exact congrArg (alpha * ·) (FinHTuple.Lemmas.sum_ofIndex (I := J) _).symm
 
 end ExactEntries
 

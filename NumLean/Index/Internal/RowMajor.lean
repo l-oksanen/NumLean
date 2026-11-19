@@ -21,7 +21,7 @@ namespace NumLean
 namespace HTuple
 
 /-- Row-major indices of bounded coordinates are bounded by the shape's cardinality. -/
-theorem rowMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
+theorem Lemmas.rowMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
     (hi : i <ₑ shape) : i.rowMajorIndex shape < shape.numel := by
   induction p with
   | unit =>
@@ -42,8 +42,10 @@ theorem rowMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
       rw [Nat.add_comm, Nat.mul_comm shape₁.numel]
       exact h
 
+open NumLean.HTuple.Lemmas
+
 /-- Column-major indices of bounded coordinates are bounded by the shape's cardinality. -/
-theorem colMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
+theorem Lemmas.colMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
     (hi : i <ₑ shape) : i.colMajorIndex shape < shape.numel := by
   induction p with
   | unit =>
@@ -64,7 +66,7 @@ theorem colMajorIndex_lt_numel {p : Profile} {shape i : HTuple Nat p}
       rw [Nat.add_comm, Nat.mul_comm shape₀.numel, Nat.mul_comm shape₀.numel]
       exact h
 
-theorem rowMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
+theorem Lemmas.rowMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
     (hi : i < shape.numel) : rowMajorUnflatten shape i <ₑ shape := by
   induction shape generalizing i with
   | unit => simp [rowMajorUnflatten]
@@ -77,7 +79,7 @@ theorem rowMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
       · exact hl (Nat.div_lt_of_lt_mul_comm hi')
       · exact hr (Nat.mod_lt_of_lt_mul hi')
 
-theorem colMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
+theorem Lemmas.colMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
     (hi : i < shape.numel) : colMajorUnflatten shape i <ₑ shape := by
   induction shape generalizing i with
   | unit => simp [colMajorUnflatten]
@@ -90,7 +92,7 @@ theorem colMajorUnflatten_lt {p : Profile} (shape : HTuple Nat p) {i : Nat}
       · exact hl (Nat.mod_lt_of_lt_mul (n := r.numel) (by rwa [Nat.mul_comm]))
       · exact hr (Nat.div_lt_of_lt_mul hi')
 
-theorem rowMajorIndex_rowMajorUnflatten {p : Profile} (shape : HTuple Nat p) {i : Nat}
+theorem Lemmas.rowMajorIndex_rowMajorUnflatten {p : Profile} (shape : HTuple Nat p) {i : Nat}
     (hi : i < shape.numel) : (rowMajorUnflatten shape i).rowMajorIndex shape = i := by
   induction shape generalizing i with
   | unit =>
@@ -104,7 +106,7 @@ theorem rowMajorIndex_rowMajorUnflatten {p : Profile} (shape : HTuple Nat p) {i 
       have hmod : i % r.numel < r.numel := Nat.mod_lt_of_lt_mul hi'
       simp [rowMajorUnflatten, rowMajorIndex, hl hdiv, hr hmod, Nat.mod_add_div]
 
-theorem colMajorIndex_colMajorUnflatten {p : Profile} (shape : HTuple Nat p) {i : Nat}
+theorem Lemmas.colMajorIndex_colMajorUnflatten {p : Profile} (shape : HTuple Nat p) {i : Nat}
     (hi : i < shape.numel) : (colMajorUnflatten shape i).colMajorIndex shape = i := by
   induction shape generalizing i with
   | unit =>
@@ -119,7 +121,7 @@ theorem colMajorIndex_colMajorUnflatten {p : Profile} (shape : HTuple Nat p) {i 
       have hdiv : i / l.numel < r.numel := Nat.div_lt_of_lt_mul hi'
       simp [colMajorUnflatten, colMajorIndex, hl hmod, hr hdiv, Nat.mod_add_div]
 
-theorem rowMajorUnflatten_rowMajorIndex {p : Profile} (shape i : HTuple Nat p)
+theorem Lemmas.rowMajorUnflatten_rowMajorIndex {p : Profile} (shape i : HTuple Nat p)
     (hi : i <ₑ shape) : rowMajorUnflatten shape (i.rowMajorIndex shape) = i := by
   induction shape with
   | unit =>
@@ -136,7 +138,7 @@ theorem rowMajorUnflatten_rowMajorIndex {p : Profile} (shape i : HTuple Nat p)
         exact Nat.mul_add_div_of_lt hir
       simp [rowMajorUnflatten, rowMajorIndex, hdiv, Nat.mod_eq_of_lt hir, hl il hi.1, hr ir hi.2]
 
-theorem colMajorUnflatten_colMajorIndex {p : Profile} (shape i : HTuple Nat p)
+theorem Lemmas.colMajorUnflatten_colMajorIndex {p : Profile} (shape i : HTuple Nat p)
     (hi : i <ₑ shape) : colMajorUnflatten shape (i.colMajorIndex shape) = i := by
   induction shape with
   | unit =>

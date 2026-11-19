@@ -20,7 +20,7 @@ variable {α : Type u}
 variable {R : Type v}
 
 /-- Extensionality for hierarchical tuples. -/
-theorem ext {p : Profile} {x y : HTuple α p} (h : ∀ i : Index p, x.get i = y.get i) : x = y := by
+theorem Lemmas.ext {p : Profile} {x y : HTuple α p} (h : ∀ i : Index p, x.get i = y.get i) : x = y := by
   induction p with
   | unit =>
       cases x
@@ -39,46 +39,48 @@ theorem ext {p : Profile} {x y : HTuple α p} (h : ∀ i : Index p, x.get i = y.
       have h₁ : x₁ = y₁ := hq fun i => h (.right i)
       simp [h₀, h₁]
 
+open NumLean.HTuple.Lemmas
+
 @[simp]
-theorem get_zero [Zero α] {p : Profile} (i : Index p) : (0 : HTuple α p).get i = 0 := by
+theorem Lemmas.get_zero [Zero α] {p : Profile} (i : Index p) : (0 : HTuple α p).get i = 0 := by
   induction p with
   | unit => exact nomatch i
   | leaf => cases i; rfl
   | prod p q hp hq => cases i <;> simp [hp, hq]
 
 @[simp]
-theorem get_one [One α] {p : Profile} (i : Index p) : (1 : HTuple α p).get i = 1 := by
+theorem Lemmas.get_one [One α] {p : Profile} (i : Index p) : (1 : HTuple α p).get i = 1 := by
   induction p with
   | unit => exact nomatch i
   | leaf => cases i; rfl
   | prod p q hp hq => cases i <;> simp [hp, hq]
 
 @[simp]
-theorem get_add [Add α] {p : Profile} (x y : HTuple α p) (i : Index p) :
+theorem Lemmas.get_add [Add α] {p : Profile} (x y : HTuple α p) (i : Index p) :
     (x + y).get i = x.get i + y.get i :=
   get_map₂ _ x y i
 
 @[simp]
-theorem get_mul [Mul α] {p : Profile} (x y : HTuple α p) (i : Index p) :
+theorem Lemmas.get_mul [Mul α] {p : Profile} (x y : HTuple α p) (i : Index p) :
     (x * y).get i = x.get i * y.get i :=
   get_map₂ _ x y i
 
 @[simp]
-theorem get_neg [Neg α] {p : Profile} (x : HTuple α p) (i : Index p) :
+theorem Lemmas.get_neg [Neg α] {p : Profile} (x : HTuple α p) (i : Index p) :
     (-x).get i = -x.get i :=
   get_map _ x i
 
 @[simp]
-theorem get_sub [Sub α] {p : Profile} (x y : HTuple α p) (i : Index p) :
+theorem Lemmas.get_sub [Sub α] {p : Profile} (x y : HTuple α p) (i : Index p) :
     (x - y).get i = x.get i - y.get i :=
   get_map₂ _ x y i
 
 @[simp]
-theorem get_smul [SMul R α] {p : Profile} (r : R) (x : HTuple α p) (i : Index p) :
+theorem Lemmas.get_smul [SMul R α] {p : Profile} (r : R) (x : HTuple α p) (i : Index p) :
     (r • x).get i = r • x.get i :=
   get_map _ x i
 
-theorem get_injective {p : Profile} : Function.Injective (HTuple.get : HTuple α p → Index p → α) :=
+theorem Lemmas.get_injective {p : Profile} : Function.Injective (HTuple.get : HTuple α p → Index p → α) :=
   fun _ _ h => ext (congrFun h)
 
 /-- Pointwise natural powers on hierarchical tuples. -/
@@ -86,7 +88,7 @@ def npow [Pow α Nat] {p : Profile} (n : Nat) (a : HTuple α p) : HTuple α p :=
   a.map (fun x => x ^ n)
 
 @[simp]
-theorem get_npow [Pow α Nat] {p : Profile} (n : Nat) (a : HTuple α p) (i : Index p) :
+theorem Lemmas.get_npow [Pow α Nat] {p : Profile} (n : Nat) (a : HTuple α p) (i : Index p) :
     (a.npow n).get i = a.get i ^ n :=
   get_map _ a i
 
@@ -95,7 +97,7 @@ def natCast [NatCast α] {p : Profile} (n : Nat) : HTuple α p :=
   ofFn fun _ => (n : α)
 
 @[simp]
-theorem get_natCast [NatCast α] {p : Profile} (n : Nat) (i : Index p) :
+theorem Lemmas.get_natCast [NatCast α] {p : Profile} (n : Nat) (i : Index p) :
     (natCast n : HTuple α p).get i = n :=
   get_ofFn _ i
 
@@ -104,7 +106,7 @@ def intCast [IntCast α] {p : Profile} (n : Int) : HTuple α p :=
   ofFn fun _ => (n : α)
 
 @[simp]
-theorem get_intCast [IntCast α] {p : Profile} (n : Int) (i : Index p) :
+theorem Lemmas.get_intCast [IntCast α] {p : Profile} (n : Int) (i : Index p) :
     (intCast n : HTuple α p).get i = n :=
   get_ofFn _ i
 
@@ -201,13 +203,13 @@ instance instCommRing [CommRing α] {p : Profile} : CommRing (HTuple α p) :=
 end Transfer
 
 @[simp]
-theorem natCast_eq_toScalar (n : Nat) : (n.cast : HTuple ℕ .leaf).toScalar = n := by rfl
+theorem Lemmas.natCast_eq_toScalar (n : Nat) : (n.cast : HTuple ℕ .leaf).toScalar = n := by rfl
 
 @[simp]
-theorem natCast_leaf (n : Nat) : (n : HTuple Nat .leaf) = .leaf n := rfl
+theorem Lemmas.natCast_leaf (n : Nat) : (n : HTuple Nat .leaf) = .leaf n := rfl
 
 /-- The dot product is the sum over the leaf selectors of the leafwise products. -/
-theorem dot_eq_sum {β : Type v} [AddCommMonoid β] [SMul α β] {p : Profile}
+theorem Lemmas.dot_eq_sum {β : Type v} [AddCommMonoid β] [SMul α β] {p : Profile}
     (x : HTuple α p) (y : HTuple β p) :
     x.dot y = ∑ i : Index p, x.get i • y.get i := by
   induction p with
@@ -235,7 +237,7 @@ theorem dot_eq_sum {β : Type v} [AddCommMonoid β] [SMul α β] {p : Profile}
       rfl
 
 /-- Scaling the right argument of a dot product scales the resulting dot product. -/
-theorem dot_smul_right {R : Type u} {S : Type v} {D : Type w}
+theorem Lemmas.dot_smul_right {R : Type u} {S : Type v} {D : Type w}
     [Semiring R] [Monoid S] [AddCommMonoid D] [Module R D] [DistribSMul S D]
     [SMulCommClass R S D]
     {p : Profile} (idx : HTuple R p) (stride : HTuple D p) (s : S) :
@@ -243,30 +245,30 @@ theorem dot_smul_right {R : Type u} {S : Type v} {D : Type w}
   simp [dot_eq_sum, Finset.smul_sum, smul_comm]
 
 @[simp]
-theorem dot_zero_left {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] [Module R D]
+theorem Lemmas.dot_zero_left {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] [Module R D]
     {p : Profile} (stride : HTuple D p) :
     HTuple.dot (0 : HTuple R p) stride = 0 := by
   simp [dot_eq_sum]
 
 @[simp]
-theorem dot_zero_right {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] [Module R D]
+theorem Lemmas.dot_zero_right {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] [Module R D]
     {p : Profile} (idx : HTuple R p) :
     HTuple.dot idx (0 : HTuple D p) = 0 := by
   simp [dot_eq_sum]
 
-theorem dot_add_left {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] [Module R D]
+theorem Lemmas.dot_add_left {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] [Module R D]
     {p : Profile} (idx idx' : HTuple R p) (stride : HTuple D p) :
     HTuple.dot (idx + idx') stride = HTuple.dot idx stride + HTuple.dot idx' stride := by
   simp [dot_eq_sum, add_smul, Finset.sum_add_distrib]
 
-theorem dot_smul_left {R : Type u} {S : Type v} {D : Type w}
+theorem Lemmas.dot_smul_left {R : Type u} {S : Type v} {D : Type w}
     [Semiring R] [Semiring S] [AddCommMonoid D]
     [Module R S] [Module S D] [Module R D] [IsScalarTower R S D]
     {p : Profile} (n : R) (idx : HTuple S p) (stride : HTuple D p) :
     HTuple.dot (n • idx) stride = n • HTuple.dot idx stride := by
   simp [dot_eq_sum, Finset.smul_sum, smul_assoc]
 
-theorem dot_map_dot {R : Type u} {S : Type v} {D : Type w}
+theorem Lemmas.dot_map_dot {R : Type u} {S : Type v} {D : Type w}
     [Semiring R] [Semiring S] [AddCommMonoid D]
     [Module R S] [Module S D] [Module R D] [IsScalarTower R S D]
     {p q : Profile} (idx : HTuple R q) (strides : HTuple (HTuple S p) q)
@@ -291,7 +293,7 @@ theorem dot_map_dot {R : Type u} {S : Type v} {D : Type w}
       rw [h₀ idx₀ strides₀, h₁ idx₁ strides₁]
       exact (dot_add_left (HTuple.dot idx₀ strides₀) (HTuple.dot idx₁ strides₁) stride).symm
 
-theorem dot_map_prod_left {R : Type u} [Semiring R] {p q r : Profile}
+theorem Lemmas.dot_map_prod_left {R : Type u} [Semiring R] {p q r : Profile}
     (idx : HTuple R r) (strides : HTuple (HTuple R p) r) :
     HTuple.dot idx (HTuple.map (fun x => HTuple.prod x (0 : HTuple R q)) strides) =
       HTuple.prod (HTuple.dot idx strides) 0 := by
@@ -304,7 +306,7 @@ theorem dot_map_prod_left {R : Type u} [Semiring R] {p q r : Profile}
       cases idx with | leaf i =>
       cases strides with | leaf stride =>
       change i • HTuple.prod stride (0 : HTuple R q) = HTuple.prod (i • stride) 0
-      simp [HTuple.smul_prod]
+      simp [HTuple.Lemmas.smul_prod]
   | prod r₀ r₁ h₀ h₁ =>
       cases idx with | prod idx₀ idx₁ =>
       cases strides with | prod strides₀ strides₁ =>
@@ -314,7 +316,7 @@ theorem dot_map_prod_left {R : Type u} [Semiring R] {p q r : Profile}
       rw [h₀ idx₀ strides₀, h₁ idx₁ strides₁]
       simp
 
-theorem dot_map_prod_right {R : Type u} [Semiring R] {p q r : Profile}
+theorem Lemmas.dot_map_prod_right {R : Type u} [Semiring R] {p q r : Profile}
     (idx : HTuple R r) (strides : HTuple (HTuple R q) r) :
     HTuple.dot idx (HTuple.map (fun x => HTuple.prod (0 : HTuple R p) x) strides) =
       HTuple.prod 0 (HTuple.dot idx strides) := by
@@ -327,7 +329,7 @@ theorem dot_map_prod_right {R : Type u} [Semiring R] {p q r : Profile}
       cases idx with | leaf i =>
       cases strides with | leaf stride =>
       change i • HTuple.prod (0 : HTuple R p) stride = HTuple.prod 0 (i • stride)
-      simp [HTuple.smul_prod]
+      simp [HTuple.Lemmas.smul_prod]
   | prod r₀ r₁ h₀ h₁ =>
       cases idx with | prod idx₀ idx₁ =>
       cases strides with | prod strides₀ strides₁ =>
@@ -337,7 +339,7 @@ theorem dot_map_prod_right {R : Type u} [Semiring R] {p q r : Profile}
       rw [h₀ idx₀ strides₀, h₁ idx₁ strides₁]
       simp
 
-theorem dot_map_prod_fst {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
+theorem Lemmas.dot_map_prod_fst {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
     {p q r : Profile} (idx : HTuple R p)
     (strides : HTuple (HTuple D (.prod q r)) p) :
     HTuple.dot idx (HTuple.map HTuple.fst strides) = (HTuple.dot idx strides).fst := by
@@ -362,7 +364,7 @@ theorem dot_map_prod_fst {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
       cases HTuple.dot idx₁ strides₁ with | prod x₁ y₁ =>
       rfl
 
-theorem dot_map_prod_snd {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
+theorem Lemmas.dot_map_prod_snd {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
     {p q r : Profile} (idx : HTuple R p)
     (strides : HTuple (HTuple D (.prod q r)) p) :
     HTuple.dot idx (HTuple.map HTuple.snd strides) = (HTuple.dot idx strides).snd := by
@@ -387,7 +389,7 @@ theorem dot_map_prod_snd {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
       cases HTuple.dot idx₁ strides₁ with | prod x₁ y₁ =>
       rfl
 
-theorem dot_map₂_prod {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
+theorem Lemmas.dot_map₂_prod {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
     {p q r : Profile} (idx : HTuple R p)
     (strides₀ : HTuple (HTuple D q) p) (strides₁ : HTuple (HTuple D r) p) :
     HTuple.dot idx (HTuple.map₂ (fun x y => HTuple.prod x y) strides₀ strides₁) =
@@ -414,7 +416,7 @@ theorem dot_map₂_prod {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
       rw [hp₀ idx₀ strides₀₀ strides₁₀, hp₁ idx₁ strides₀₁ strides₁₁]
       rfl
 
-theorem dot_map_leaf {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
+theorem Lemmas.dot_map_leaf {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
     {p : Profile} (idx : HTuple R p) (stride : HTuple D p) :
     HTuple.dot idx (HTuple.map HTuple.leaf stride) = HTuple.leaf (HTuple.dot idx stride) := by
   induction p with
@@ -435,13 +437,13 @@ theorem dot_map_leaf {R : Type u} {D : Type v} [Zero D] [Add D] [SMul R D]
       rw [hp₀ idx₀ stride₀, hp₁ idx₁ stride₁]
       rfl
 
-theorem get_sum [AddCommMonoid α] {p : Profile} {ι : Type*} (s : Finset ι)
+theorem Lemmas.get_sum [AddCommMonoid α] {p : Profile} {ι : Type*} (s : Finset ι)
     (f : ι → HTuple α p) (i : Index p) : (∑ j ∈ s, f j).get i = ∑ j ∈ s, (f j).get i := by
   have h := congrFun (map_sum (getAddMonoidHom (α := α) (p := p)) f s) i
   rw [Finset.sum_apply] at h
   exact h
 
-theorem get_basis [Zero α] [One α] {p : Profile} (i j : Index p) :
+theorem Lemmas.get_basis [Zero α] [One α] {p : Profile} (i j : Index p) :
     (basis i : HTuple α p).get j = if i = j then 1 else 0 := by
   induction p with
   | unit => exact nomatch i
@@ -449,7 +451,7 @@ theorem get_basis [Zero α] [One α] {p : Profile} (i j : Index p) :
   | prod p q hp hq =>
       cases i <;> cases j <;> simp [basis, hp, hq]
 
-theorem get_basisTuple [Zero α] [One α] {p : Profile} (i : Index p) :
+theorem Lemmas.get_basisTuple [Zero α] [One α] {p : Profile} (i : Index p) :
     (basisTuple p : HTuple (HTuple α p) p).get i = basis i := by
   induction p with
   | unit => exact nomatch i
@@ -457,14 +459,14 @@ theorem get_basisTuple [Zero α] [One α] {p : Profile} (i : Index p) :
   | prod p q hp hq => cases i <;> simp [basisTuple, basis, hp, hq]
 
 @[simp]
-theorem dot_basisTuple {R : Type u} [Semiring R] {p : Profile} (idx : HTuple R p) :
+theorem Lemmas.dot_basisTuple {R : Type u} [Semiring R] {p : Profile} (idx : HTuple R p) :
     HTuple.dot idx (HTuple.basisTuple p) = idx := by
   apply ext
   intro i
   simp [dot_eq_sum, get_sum, get_smul, get_basisTuple, get_basis]
 
 @[simp]
-theorem map_dot_basisTuple {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] [Module R D]
+theorem Lemmas.map_dot_basisTuple {R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] [Module R D]
     {p : Profile} (stride : HTuple D p) :
     HTuple.map (fun coord : HTuple R p => HTuple.dot coord stride) (HTuple.basisTuple p) = stride := by
   apply ext

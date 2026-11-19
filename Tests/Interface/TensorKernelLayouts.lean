@@ -36,8 +36,8 @@ abbrev dst2 : Layout h(3, 4) h(7 * 10) :=
   (FinHTupleMap.rowMajorMap h(7, 10)).comp ((s1 3 7 1 2).pair (s1 4 10 2 2))
 
 theorem injective_dst2 : dst2.Injective :=
-  FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-    (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _))
+  FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+    (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (injective_s1 _))
 
 /-- Rank 2, transposed (column-major) source, offset 11. -/
 abbrev srcT : Layout h(3, 4) h(5 * 6) :=
@@ -53,8 +53,8 @@ abbrev dstU1 : Layout (h().prod h(4)) h(1 * 11) :=
   (FinHTupleMap.rowMajorMap (h().prod h(11))).comp ((FinHTupleMap.id h()).pair (s1 4 11 2 2))
 
 theorem injective_dstU1 : dstU1.Injective :=
-  FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-    (FinHTupleMap.injective_of_pair (FinHTupleMap.injective_id _) (injective_s1 _))
+  FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+    (FinHTupleMap.Lemmas.injective_of_pair (FinHTupleMap.Lemmas.injective_id _) (injective_s1 _))
 
 abbrev srcU1 : Layout (h().prod h(4)) h(1 * 15) :=
   (FinHTupleMap.rowMajorMap (h().prod h(15))).comp ((FinHTupleMap.id h()).pair (s1 4 15 3 3))
@@ -64,8 +64,8 @@ abbrev dstU2 : Layout (h(4).prod h()) h(11 * 1) :=
   (FinHTupleMap.rowMajorMap (h(11).prod h())).comp ((s1 4 11 2 2).pair (FinHTupleMap.id h()))
 
 theorem injective_dstU2 : dstU2.Injective :=
-  FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-    (FinHTupleMap.injective_of_pair (injective_s1 _) (FinHTupleMap.injective_id _))
+  FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+    (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (FinHTupleMap.Lemmas.injective_id _))
 
 abbrev srcU2 : Layout (h(4).prod h()) h(15 * 1) :=
   (FinHTupleMap.rowMajorMap (h(15).prod h())).comp ((s1 4 15 3 3).pair (FinHTupleMap.id h()))

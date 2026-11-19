@@ -96,20 +96,20 @@ variable {r : Rank}
 /-- Building in row-major order, then reading at the row-major offset of `i`, gives `f i`. -/
 theorem read_rowMajorIndex_ofFn (s : Shape r) (f : FinHTuple s → R) (i : FinHTuple s) :
     (Packed.ofFn (Ks := Ks) fun k =>
-        f ⟨HTuple.rowMajorUnflatten s k, HTuple.rowMajorUnflatten_lt s k.2⟩).read
-      ⟨i.val.rowMajorIndex s, HTuple.rowMajorIndex_lt_numel i.isLt⟩ = f i := by
+        f ⟨HTuple.rowMajorUnflatten s k, HTuple.Lemmas.rowMajorUnflatten_lt s k.2⟩).read
+      ⟨i.val.rowMajorIndex s, HTuple.Lemmas.rowMajorIndex_lt_numel i.isLt⟩ = f i := by
   simp only [read_eq_get, get_ofFn]
   congr 1
   ext
-  exact HTuple.rowMajorUnflatten_rowMajorIndex s i.val i.isLt
+  exact HTuple.Lemmas.rowMajorUnflatten_rowMajorIndex s i.val i.isLt
 
 /-- Reading at the row-major offset of every multi-index, then building in row-major order, gives
 the packed tensor back. -/
 theorem ofFn_read_rowMajorIndex (s : Shape r) (x : Packed Ks s.numel) :
     Packed.ofFn (fun k => x.read ⟨(HTuple.rowMajorUnflatten s k).rowMajorIndex s,
-      HTuple.rowMajorIndex_lt_numel (HTuple.rowMajorUnflatten_lt s k.2)⟩) = x := by
+      HTuple.Lemmas.rowMajorIndex_lt_numel (HTuple.Lemmas.rowMajorUnflatten_lt s k.2)⟩) = x := by
   ext k
-  simp [HTuple.rowMajorIndex_rowMajorUnflatten s k.2]
+  simp [HTuple.Lemmas.rowMajorIndex_rowMajorUnflatten s k.2]
 
 end Packed
 
@@ -117,8 +117,8 @@ end Packed
 entry at the row-major offset of `i`, and `ofFn` fills the storage in row-major order. -/
 @[instance_reducible] def packedOps (Ks : Type) {R : Type} [ArrayType Ks R] :
     SmallTensorOps R (fun s => SmallTensor.Packed Ks s.numel) where
-  get x i := Packed.read x ⟨i.val.rowMajorIndex _, HTuple.rowMajorIndex_lt_numel i.isLt⟩
-  ofFn {_ s} f := Packed.ofFn fun k => f ⟨HTuple.rowMajorUnflatten s k, HTuple.rowMajorUnflatten_lt s k.2⟩
+  get x i := Packed.read x ⟨i.val.rowMajorIndex _, HTuple.Lemmas.rowMajorIndex_lt_numel i.isLt⟩
+  ofFn {_ s} f := Packed.ofFn fun k => f ⟨HTuple.rowMajorUnflatten s k, HTuple.Lemmas.rowMajorUnflatten_lt s k.2⟩
   const c := Packed.ofFn fun _ => c
   get_ofFn {_ s} f i := Packed.read_rowMajorIndex_ofFn s f i
   ofFn_get {_ s} x := Packed.ofFn_read_rowMajorIndex s x

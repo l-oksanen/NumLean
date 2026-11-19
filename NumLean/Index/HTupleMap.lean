@@ -36,9 +36,11 @@ def eval [Zero J] [Add J] [SMul I J] (f : HTupleMap J p q) (x : HTuple I p) : HT
   f.offset + x.dot f.stride
 
 @[simp]
-theorem eval_mk [Zero J] [Add J] [SMul I J]
+theorem Lemmas.eval_mk [Zero J] [Add J] [SMul I J]
     (offset : HTuple J q) (strides : HTuple (HTuple J q) p) (x : HTuple I p) :
     (HTupleMap.mk offset strides).eval x = offset + x.dot strides := rfl
+
+open NumLean.HTupleMap.Lemmas
 
 /-- Apply a natural-number affine map as a function. -/
 instance : CoeFun (HTupleMap Nat p q) (fun _ => HTuple Nat p → HTuple Nat q) := ⟨eval⟩
@@ -50,7 +52,7 @@ def id [Zero K] [One K] (p : HTuple.Profile) : HTupleMap K p p where
   stride := HTuple.basisTuple p
 
 @[simp]
-theorem eval_id [Semiring I] (x : HTuple I p) : (id I p).eval x = x := by
+theorem Lemmas.eval_id [Semiring I] (x : HTuple I p) : (id I p).eval x = x := by
   simp [id, eval]
 
 /-- Constant affine map. -/
@@ -59,7 +61,7 @@ def const [Zero K] (p : HTuple.Profile) (x : HTuple K q) : HTupleMap K p q where
   stride := 0
 
 @[simp]
-theorem eval_const [Semiring I] [AddCommMonoid K] [Module I K]
+theorem Lemmas.eval_const [Semiring I] [AddCommMonoid K] [Module I K]
     (x : HTuple K q) (i : HTuple I p) :
     (const p x).eval i = x := by
   simp [const, eval]
@@ -71,12 +73,12 @@ def comp [Zero K] [Add K] [SMul J K] (g : HTupleMap K q r) (f : HTupleMap J p q)
   stride := f.stride.map fun fs => fs.dot g.stride
 
 @[simp]
-theorem eval_comp [Semiring I] [Semiring J] [AddCommMonoid K] [Module I J]
+theorem Lemmas.eval_comp [Semiring I] [Semiring J] [AddCommMonoid K] [Module I J]
     [Module J K] [Module I K] [IsScalarTower I J K]
     (g : HTupleMap K q r) (f : HTupleMap J p q) (x : HTuple I p) :
     (g.comp f).eval x = g.eval (f.eval x) := by
   simp [comp, eval]
-  rw [HTuple.dot_add_left, HTuple.dot_map_dot]
+  rw [HTuple.Lemmas.dot_add_left, HTuple.Lemmas.dot_map_dot]
   simp [add_assoc]
 
 /-- Project the left component of a product-valued affine map. -/
@@ -85,12 +87,12 @@ def fst (f : HTupleMap K p (.prod q r)) : HTupleMap K p q where
   stride := f.stride.map HTuple.fst
 
 @[simp]
-theorem eval_fst [Zero K] [Add K] [SMul I K] (f : HTupleMap K p (.prod q r))
+theorem Lemmas.eval_fst [Zero K] [Add K] [SMul I K] (f : HTupleMap K p (.prod q r))
     (i : HTuple I p) :
     f.fst.eval i = (f.eval i).fst := by
   cases f with | mk offset stride =>
   cases offset with | prod offset₀ offset₁ =>
-  simp [fst, eval, HTuple.dot_map_prod_fst]
+  simp [fst, eval, HTuple.Lemmas.dot_map_prod_fst]
   cases i.dot stride with | prod x y => rfl
 
 /-- Project the right component of a product-valued affine map. -/
@@ -99,12 +101,12 @@ def snd (f : HTupleMap K p (.prod q r)) : HTupleMap K p r where
   stride := f.stride.map HTuple.snd
 
 @[simp]
-theorem eval_snd [Zero K] [Add K] [SMul I K] (f : HTupleMap K p (.prod q r))
+theorem Lemmas.eval_snd [Zero K] [Add K] [SMul I K] (f : HTupleMap K p (.prod q r))
     (i : HTuple I p) :
     f.snd.eval i = (f.eval i).snd := by
   cases f with | mk offset stride =>
   cases offset with | prod offset₀ offset₁ =>
-  simp [snd, eval, HTuple.dot_map_prod_snd]
+  simp [snd, eval, HTuple.Lemmas.dot_map_prod_snd]
   cases i.dot stride with | prod x y => rfl
 
 /-- Pair two affine maps with the same source profile. -/
@@ -113,12 +115,12 @@ def prod (f : HTupleMap K p q) (g : HTupleMap K p r) : HTupleMap K p (.prod q r)
   stride := HTuple.map₂ (fun x y => HTuple.prod x y) f.stride g.stride
 
 @[simp]
-theorem eval_prod [Zero K] [Add K] [SMul I K] (f : HTupleMap K p q) (g : HTupleMap K p r)
+theorem Lemmas.eval_prod [Zero K] [Add K] [SMul I K] (f : HTupleMap K p q) (g : HTupleMap K p r)
     (i : HTuple I p) :
     (f.prod g).eval i = HTuple.prod (f.eval i) (g.eval i) := by
   cases f with | mk offset₀ stride₀ =>
   cases g with | mk offset₁ stride₁ =>
-  simp [prod, eval, HTuple.dot_map₂_prod]
+  simp [prod, eval, HTuple.Lemmas.dot_map₂_prod]
 
 /-- Cast an affine map across definitionally/simp-equal source and destination profiles. -/
 def cast {p q : HTuple.Profile} (f : HTupleMap K p q) (p' q' : HTuple.Profile)
@@ -129,7 +131,7 @@ def cast {p q : HTuple.Profile} (f : HTupleMap K p q) (p' q' : HTuple.Profile)
   exact f
 
 @[simp]
-theorem eval_cast [Zero J] [Add J] [SMul I J]
+theorem Lemmas.eval_cast [Zero J] [Add J] [SMul I J]
     {p q : HTuple.Profile} (f : HTupleMap J p q) (p' q' : HTuple.Profile)
     (hp : p' = p) (hq : q' = q) (i : HTuple I p') :
     (f.cast p' q' hp hq).eval i = hq.symm ▸ f.eval (hp ▸ i) := by
@@ -144,15 +146,15 @@ def rowMajorMap (shape : HTuple Nat q) : HTupleMap Nat q .leaf where
 
 /-- The row-major map sends `i` to its row-major index in `shape`. -/
 @[simp]
-theorem eval_rowMajorMap (shape : HTuple Nat q) (i : HTuple Nat q) :
+theorem Lemmas.eval_rowMajorMap (shape : HTuple Nat q) (i : HTuple Nat q) :
     rowMajorMap shape i = h(i.rowMajorIndex shape) := by
-  simp [rowMajorMap, HTuple.rowMajorIndex_eq_dot_rowMajorStride, HTuple.dot_map_leaf]
+  simp [rowMajorMap, HTuple.Lemmas.rowMajorIndex_eq_dot_rowMajorStride, HTuple.Lemmas.dot_map_leaf]
 
 /-- The row-major map sends coordinates bounded by `shape` into `0...shape.numel`. -/
-theorem eval_rowMajorMap_lt_card {shape : HTuple Nat q} {i : HTuple Nat q}
+theorem Lemmas.eval_rowMajorMap_lt_card {shape : HTuple Nat q} {i : HTuple Nat q}
     (hi : i <ₑ shape) : rowMajorMap shape i <ₑ h(shape.numel) := by
   rw [eval_rowMajorMap]
-  simpa using HTuple.rowMajorIndex_lt_numel hi
+  simpa using HTuple.Lemmas.rowMajorIndex_lt_numel hi
 
 /-- Column-major affine linearization map from `0...shape` into a flat natural coordinate. -/
 def colMajorMap (shape : HTuple Nat q) : HTupleMap Nat q .leaf where
@@ -161,15 +163,15 @@ def colMajorMap (shape : HTuple Nat q) : HTupleMap Nat q .leaf where
 
 /-- The column-major map sends `i` to its column-major index in `shape`. -/
 @[simp]
-theorem eval_colMajorMap (shape : HTuple Nat q) (i : HTuple Nat q) :
+theorem Lemmas.eval_colMajorMap (shape : HTuple Nat q) (i : HTuple Nat q) :
     colMajorMap shape i = h(i.colMajorIndex shape) := by
-  simp [colMajorMap, HTuple.colMajorIndex_eq_dot_colMajorStride, HTuple.dot_map_leaf]
+  simp [colMajorMap, HTuple.Lemmas.colMajorIndex_eq_dot_colMajorStride, HTuple.Lemmas.dot_map_leaf]
 
 /-- The column-major map sends coordinates bounded by `shape` into `0...shape.numel`. -/
-theorem eval_colMajorMap_lt_card {shape : HTuple Nat q} {i : HTuple Nat q}
+theorem Lemmas.eval_colMajorMap_lt_card {shape : HTuple Nat q} {i : HTuple Nat q}
     (hi : i <ₑ shape) : colMajorMap shape i <ₑ h(shape.numel) := by
   rw [eval_colMajorMap]
-  simpa using HTuple.colMajorIndex_lt_numel hi
+  simpa using HTuple.Lemmas.colMajorIndex_lt_numel hi
 
 end HTupleMap
 

@@ -167,7 +167,7 @@ def extract (x : View X J I) : Tensor X J :=
     let idx : FinHTuple (jshape.prod h(nX)) :=
       fromFin (I := FinHTuple (jshape.prod h(nX))) (Fin.cast (by simp [← hj]) k)
     have hlt : (srcMap idx : Nat) < nI * nX := by
-      simpa using srcMap.eval_toScalar_lt idx.val idx.isLt
+      simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt srcMap) idx.val idx.isLt
     x.data.flat.get (⟨(srcMap idx : Nat), hlt⟩ : Fin (nI * nX)))
 
 end View

@@ -18,11 +18,13 @@ open HTuple
 
 namespace FinHTuple
 
-theorem val_injective {p : Profile} {ns : HTuple Nat p} :
+theorem Lemmas.val_injective {p : Profile} {ns : HTuple Nat p} :
     Function.Injective (FinHTuple.val : FinHTuple ns → HTuple Nat p) :=
   fun _ _ h => ext h
+
+open NumLean.FinHTuple.Lemmas
 @[simp]
-theorem getElem_val {p : Profile} {ns : HTuple Nat p}
+theorem Lemmas.getElem_val {p : Profile} {ns : HTuple Nat p}
     {dom : cont → HTuple Nat p → Prop}
     [GetElem cont (HTuple Nat p) elem dom]
     (xs : cont) (i : FinHTuple ns) (h) :
@@ -30,7 +32,7 @@ theorem getElem_val {p : Profile} {ns : HTuple Nat p}
   rfl
 
 @[simp]
-theorem setElem_val {p : Profile} {ns : HTuple Nat p}
+theorem Lemmas.setElem_val {p : Profile} {ns : HTuple Nat p}
     {dom : cont → HTuple Nat p → Prop}
     [SetElem cont (HTuple Nat p) elem dom]
     (xs : cont) (i : FinHTuple ns) (x : elem) (h) :
@@ -38,8 +40,8 @@ theorem setElem_val {p : Profile} {ns : HTuple Nat p}
   rfl
 
 @[simp]
-theorem unitEquiv_apply (i : FinHTuple (h() : HTuple Nat .unit)) : unitEquiv i = 0 := rfl
-theorem equivFin_val_eq_linearIndex_zero {p : Profile} (ns : HTuple Nat p)
+theorem Lemmas.unitEquiv_apply (i : FinHTuple (h() : HTuple Nat .unit)) : unitEquiv i = 0 := rfl
+theorem Lemmas.equivFin_val_eq_linearIndex_zero {p : Profile} (ns : HTuple Nat p)
     (i : FinHTuple ns) :
     (equivFin ns i).val = HTuple.Range.linearIndex 0 ns i.val := by
   induction ns with
@@ -67,14 +69,14 @@ theorem equivFin_val_eq_linearIndex_zero {p : Profile} (ns : HTuple Nat p)
         simp [HTuple.Range.linearIndex, HTuple.Range.card, HTuple.rowMajorIndex]
 
 @[simp]
-theorem toNat_eq_val_toScalar (i : FinHTuple h(n)) : i.toNat = i.val.toScalar := by
+theorem Lemmas.toNat_eq_val_toScalar (i : FinHTuple h(n)) : i.toNat = i.val.toScalar := by
   cases i with
   | mk val h =>
       cases val
       rfl
 
 @[simp]
-theorem toFin_val_eq_val_toScalar (i : FinHTuple h(n)) :
+theorem Lemmas.toFin_val_eq_val_toScalar (i : FinHTuple h(n)) :
     (i.toFin : Nat) = i.val.toScalar := by
   cases i with
   | mk val h =>
@@ -82,20 +84,20 @@ theorem toFin_val_eq_val_toScalar (i : FinHTuple h(n)) :
       rfl
 
 @[simp]
-theorem toFin_ofFin {n} (i : Fin n) : (ofFin i).toFin = i := by
+theorem Lemmas.toFin_ofFin {n} (i : Fin n) : (ofFin i).toFin = i := by
   rfl
 
 @[simp]
-theorem ofFin_toFin {n} (i : FinHTuple h(n)) : ofFin i.toFin = i := by
+theorem Lemmas.ofFin_toFin {n} (i : FinHTuple h(n)) : ofFin i.toFin = i := by
   simpa [ofFin, toFin] using (leafEquiv n).left_inv i
 
 @[simp]
-theorem ofNatLt_val_toScalar {n} (i : Nat) (hi : i < n) :
+theorem Lemmas.ofNatLt_val_toScalar {n} (i : Nat) (hi : i < n) :
     (ofNatLt i hi : FinHTuple h(n)).val.toScalar = i := by
   rfl
 
 @[simp]
-theorem coe_eq_val_toScalar (i : FinHTuple h(n)) : (i : Nat) = i.val.toScalar := by
+theorem Lemmas.coe_eq_val_toScalar (i : FinHTuple h(n)) : (i : Nat) = i.val.toScalar := by
   cases i with
   | mk val h =>
       cases val
@@ -104,11 +106,11 @@ theorem coe_eq_val_toScalar (i : FinHTuple h(n)) : (i : Nat) = i.val.toScalar :=
 variable {n} (i : FinHTuple h(n)) (j : Fin n)
 
 @[simp]
-theorem getElem_toFin [GetElem cont (Fin n) elem dom] (xs : cont) (i : FinHTuple (.leaf n)) (h) :
+theorem Lemmas.getElem_toFin [GetElem cont (Fin n) elem dom] (xs : cont) (i : FinHTuple (.leaf n)) (h) :
   xs[i]'h = xs[i.toFin] := by rfl
 
 @[simp]
-theorem setElem_toFin [SetElem cont (Fin n) elem dom]
+theorem Lemmas.setElem_toFin [SetElem cont (Fin n) elem dom]
     (xs : cont) (i : FinHTuple (.leaf n)) (x : elem) (h) :
     setElem xs i x h = setElem xs i.toFin x h := by
   rfl

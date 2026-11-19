@@ -89,7 +89,7 @@ theorem data_mkView (x : Tensor X I) {r} {shape : Shape r} (layout : Layout shap
 /-- The identity view of a tensor reads entry `i` at index `i`. -/
 @[simp]
 theorem index_toView (x : Tensor X I) (i : I) : x.asView.index i = i := by
-  simp only [index, Tensor.asView, Tensor.toView, FinHTupleMap.evalFin, FinHTupleMap.id_eval]
+  simp only [index, Tensor.asView, Tensor.toView, FinHTupleMap.evalFin, FinHTupleMap.Lemmas.id_eval]
   exact TensorIndexType.fromFinHTuple_toFinHTuple i
 
 /-- The tuple of `jshape.prod h(nX)` at the flat position of component `c` of entry `j` is the
@@ -114,11 +114,11 @@ private theorem flatLayout_eval_prod [TensorIndexType.RowMajor I nI irank ishape
     (j : J) (c : ℕ) :
     (v.flatLayout (.prod (TensorIndexType.toFinHTuple j).val h(c)) : Nat)
       = (toFin (v.index j)).1 * nX + c := by
-  simp only [flatLayout, FinHTupleMap.eval_cast, FinHTupleMap.linearizeRowMajor,
-    FinHTupleMap.eval_comp, FinHTupleMap.eval_pair, FinHTupleMap.id_eval,
-    FinHTupleMap.eval_rowMajorMap]
+  simp only [flatLayout, FinHTupleMap.Lemmas.eval_cast, FinHTupleMap.linearizeRowMajor,
+    FinHTupleMap.Lemmas.eval_comp, FinHTupleMap.Lemmas.eval_pair, FinHTupleMap.Lemmas.id_eval,
+    FinHTupleMap.Lemmas.eval_rowMajorMap]
   simp [HTuple.rowMajorIndex, index, TensorIndexType.RowMajor.toFin_eq_rowMajorIndex (I := I),
-    TensorIndexType.fromFinHTuple, FinHTupleMap.evalFin_val]
+    TensorIndexType.fromFinHTuple, FinHTupleMap.Lemmas.evalFin_val]
   ring
 
 /-- Entry `j` of the copy `v.extract` of a view is the entry of `v.data` at `v.index j`. Both index
@@ -162,9 +162,9 @@ theorem getElem_set [HasDefaultFlatRepr R Rs] [TensorType Rs]
   have hdst := View.flatLayout_eval_prod dst.toView j c
   have hsrc := View.flatLayout_eval_prod src j c
   simp only [InjectiveView.set, flat_ofFlat]
-  have hmem := FinHTupleMap.mem_rangeNat_of_eval_eq _ t hdst
+  have hmem := FinHTupleMap.Lemmas.mem_rangeNat_of_eval_eq _ t hdst
   simp only [TensorType.getElem_copySlice, hmem, ↓reduceDIte,
-    FinHTupleMap.rangeNatInv_eq_of_eval_eq _ (InjectiveView.injective_flatLayout dst) t hdst]
+    FinHTupleMap.Lemmas.rangeNatInv_eq_of_eval_eq _ (InjectiveView.injective_flatLayout dst) t hdst]
   exact getElem_nat_congr _ hsrc _ _
 
 /-- Writing into the injective view `dst` leaves every index of `dst.data` that no entry of `dst`

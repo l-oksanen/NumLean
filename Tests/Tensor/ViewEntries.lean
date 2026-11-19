@@ -55,8 +55,8 @@ example {m n : ℕ} (A : Tensor (ℝ^[2]) (Fin m × Fin n)) (a : Fin n) (b : Fin
 theorem index_row2 (A : ℝ^[3, 4]) (j : Fin 4) : (A[2, :]&).toView.index j = (2, j) := by
   simp only [View.index, View.toInjective, Tensor.mkView, TensorIndexType.fromFinHTuple,
     Equiv.symm_apply_eq]
-  apply FinHTuple.ext
-  simp [FinHTupleMap.evalFin_val, TensorIndexType.toFinHTuple, TensorIndexTypeOfRank.tensorEquiv,
+  apply FinHTuple.Lemmas.ext
+  simp [FinHTupleMap.Lemmas.evalFin_val, TensorIndexType.toFinHTuple, TensorIndexTypeOfRank.tensorEquiv,
     FinHTuple.prodEquiv, FinHTuple.equivFin, IndexType.equivFin]
   rfl
 
