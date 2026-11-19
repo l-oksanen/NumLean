@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Loop.HTupleRangeLemmas
+public import NumLean.Loop.Range.HTupleLemmas
 
 @[expose] public section
 

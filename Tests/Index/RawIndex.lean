@@ -208,7 +208,7 @@ example (A : Float^[m, n]) (hn : 0 < n) : Float := A[i, 0]
 
 /-- `toIdx` names the index of `Idx 0 m`, with the integer value of `i`. -/
 example : ((i.toIdx : Idx 0 m) : Int) = i.val.toInt := by simp
-example (i' : Idx64 0 m) (h : i.toIdx = i'.toIdx) : i = i' := IdxOf.toIdx_injective h
+example (i' : Idx64 0 m) (h : i.toIdx = i'.toIdx) : i = i' := IdxOf.Lemmas.toIdx_injective h
 
 /-- The constructor from an `Int64`, with the bound found by `get_elem_tactic`. -/
 example (k : Int64) (hk : 0 ≤ k.toInt) (hk' : k.toInt < m) : Idx64 0 m := IdxOf.ofVal k
@@ -232,7 +232,7 @@ variable (m n : Nat) (i : Idx32 0 m) (j : Idx32 0 n)
 example (A : Float^[m, n]) : Float := A[i, j]
 example (A : Float^[Idx 0 m, Idx 0 n]) : Float := A[i, j]
 example : ((i.toIdx : Idx 0 m) : Int) = i.val.toInt := by simp
-example (i' : Idx32 0 m) (h : i.toIdx = i'.toIdx) : i = i' := IdxOf.toIdx_injective h
+example (i' : Idx32 0 m) (h : i.toIdx = i'.toIdx) : i = i' := IdxOf.Lemmas.toIdx_injective h
 
 /-- info: i : Idx32 0 ↑m -/
 #guard_msgs in
@@ -511,29 +511,29 @@ example (k : Int64) : i + k = i.val + k := rfl
 /-- The commutation of the shifts with `toIdx`. -/
 example (k : Int64) (h : -2^63 ≤ 0 + k.toInt ∧ (n : Int) + k.toInt ≤ 2^63) :
     (i.addInt64 k h).toIdx = i.toIdx.addInt k.toInt :=
-  IdxOf.toIdx_addInt64 i k h
+  IdxOf.Lemmas.toIdx_addInt64 i k h
 
 example (k : Int64) (h : -2^63 ≤ 0 - k.toInt ∧ (n : Int) - k.toInt ≤ 2^63) :
     (i.subInt64 k h).toIdx = i.toIdx.subInt k.toInt :=
-  IdxOf.toIdx_subInt64 i k h
+  IdxOf.Lemmas.toIdx_subInt64 i k h
 
 example (h : -2^63 ≤ 0 ∧ (n : Int) ≤ 2^63) : (i.rev64 h).toIdx = i.toIdx.rev :=
-  IdxOf.toIdx_rev64 i h
+  IdxOf.Lemmas.toIdx_rev64 i h
 
 example (k : Int32) (h : -2^31 ≤ 0 + k.toInt ∧ (n : Int) + k.toInt ≤ 2^31) :
     (j.addInt32 k h).toIdx = j.toIdx.addInt k.toInt :=
-  IdxOf.toIdx_addInt32 j k h
+  IdxOf.Lemmas.toIdx_addInt32 j k h
 
 example (k : Int32) (h : -2^31 ≤ 0 - k.toInt ∧ (n : Int) - k.toInt ≤ 2^31) :
     (j.subInt32 k h).toIdx = j.toIdx.subInt k.toInt :=
-  IdxOf.toIdx_subInt32 j k h
+  IdxOf.Lemmas.toIdx_subInt32 j k h
 
 example (h : -2^31 ≤ 0 ∧ (n : Int) ≤ 2^31) : (j.rev32 h).toIdx = j.toIdx.rev :=
-  IdxOf.toIdx_rev32 j h
+  IdxOf.Lemmas.toIdx_rev32 j h
 
 /-- The shifts with the bound found by the tactic from `n < 2^63`. -/
 example (hn : n < 2^63) : (i.addInt64 1).toIdx = i.toIdx.addInt (1 : Int64).toInt :=
-  IdxOf.toIdx_addInt64 i 1 (by get_elem_tactic)
+  IdxOf.Lemmas.toIdx_addInt64 i 1 (by get_elem_tactic)
 
 end IdxArithmetic
 

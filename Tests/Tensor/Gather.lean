@@ -1,9 +1,9 @@
 module
 
-public import NumLean.Tensor.Gather
+public import NumLean.Tensor.IndirectLemmas
 public import NumLean
 public meta import NumLean
-public import NumLean.Storage.Internal.HasFlatReprProd
+public import NumLean.Storage.HasFlatRepr.Instances
 import Mathlib.Tactic
 
 @[expose] public section
@@ -27,17 +27,17 @@ def pairs : Tensor (Nat × Nat) (Fin 3) := Tensor.ofFn fun i => (10 * (i.val + 1
 
 /-- A lookup map can select elements in an order no affine view can express. -/
 example : (Tensor.gather scalars nonAffineMap)[(0 : Fin 3)] = scalars[nonAffineMap.get 0] := by
-  exact Tensor.getElem_gather scalars nonAffineMap 0
+  exact Tensor.Lemmas.getElem_gather scalars nonAffineMap 0
 
 example : (Tensor.gather scalars nonAffineMap)[(1 : Fin 3)] = scalars[nonAffineMap.get 1] := by
-  exact Tensor.getElem_gather scalars nonAffineMap 1
+  exact Tensor.Lemmas.getElem_gather scalars nonAffineMap 1
 
 /-- Gathering keeps both scalar components of each packed product element contiguous. -/
 example : (Tensor.gather pairs pairMap)[(0 : Fin 2)] = pairs[pairMap.get 0] := by
-  exact Tensor.getElem_gather pairs pairMap 0
+  exact Tensor.Lemmas.getElem_gather pairs pairMap 0
 
 example : (Tensor.gather pairs pairMap)[(1 : Fin 2)] = pairs[pairMap.get 1] := by
-  exact Tensor.getElem_gather pairs pairMap 1
+  exact Tensor.Lemmas.getElem_gather pairs pairMap 1
 
 
 /-! ### `View.extract` at run time

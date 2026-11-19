@@ -2,39 +2,37 @@ module
 
 public import NumLean.Scalar.AdaptiveFloat
 public import NumLean.Scalar.AdaptiveFloat.InputRange
-public import NumLean.Scalar.AdaptiveFloat.Instances
+public import NumLean.Scalar.AdaptiveFloat.Ops
 public import NumLean.Scalar.AdaptiveFloat.Within
-public import NumLean.Scalar.AdaptiveFloatSpec
+public import NumLean.Scalar.AdaptiveFloat.Spec
 public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
 public import NumLean.Scalar.Internal.AdaptiveFloat.Mul
 public import NumLean.Scalar.Internal.AdaptiveFloat.Sign
 public import NumLean.Scalar.Internal.AdaptiveFloat.Sum
-public import NumLean.SmallTensor.MapLemmas
-public import NumLean.SmallTensor.Internal.Scalars.AdaptiveFloat
+public import NumLean.SmallTensor.LinAlgLemmas
+public import NumLean.SmallTensor.Scalars
 public import NumLean.SmallTensor.Notation
-public import NumLean.SmallTensor.DetLemmas
 public import NumLean.Rounding.Internal.IEEE.OfBits
 public import NumLean.Rounding.Instances
 public meta import NumLean.Scalar.AdaptiveFloat
 public meta import NumLean.Scalar.AdaptiveFloat.InputRange
-public meta import NumLean.Scalar.AdaptiveFloat.Instances
+public meta import NumLean.Scalar.AdaptiveFloat.Ops
 public meta import NumLean.Scalar.AdaptiveFloat.Within
-public meta import NumLean.Scalar.AdaptiveFloatSpec
+public meta import NumLean.Scalar.AdaptiveFloat.Spec
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Grow
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Mul
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Sign
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Sum
-public meta import NumLean.SmallTensor.MapLemmas
-public meta import NumLean.SmallTensor.Internal.Scalars.AdaptiveFloat
+public meta import NumLean.SmallTensor.LinAlgLemmas
+public meta import NumLean.SmallTensor.Scalars
 public meta import NumLean.SmallTensor.Notation
-public meta import NumLean.SmallTensor.DetLemmas
 public meta import NumLean.Rounding.Internal.IEEE.OfBits
 public meta import NumLean.Rounding.Instances
 
 /-!
 # Exit tests of the exact scalar `AdaptiveFloat Float64`
 
-* `det` at `SmallTensor (AdaptiveFloat Float) h(n, n)`, `n = 2, 3, 4, 5`, against `det` at `SmallTensor ℚ`
+* `det` at `(AdaptiveFloat Float)^⟦n, n⟧`, `n = 2, 3, 4, 5`, against `det` at `SmallTensor ℚ`
   of the `IEEEBinary.toRat` of the entries, through `evalRat`, on random integer, random dyadic and
   wide entries, near-singular matrices (a row equal to another one plus a small perturbation) and
   exactly singular matrices (a repeated row, a zero row, a row that is an integer combination of two
@@ -140,8 +138,8 @@ def inputsValid (n : Nat) (r : InputRange) (g : Nat → Nat → Float) : Bool :=
 /-- `det` of the matrix `g` at `AdaptiveFloat Float` against `det` at `ℚ`: the value, the invariant,
 the sign, emptiness iff zero, and the grading of `eval_det`/`within_det` in `ℚ`. -/
 def checkDet (n : Nat) (r : InputRange) (g : Nat → Nat → Float) : RowOut :=
-  let A : SmallTensor (AdaptiveFloat Float) h(n, n) := ⊞ i j => AdaptiveFloat.ofFloat (g i j)
-  let B : SmallTensor ℚ h(n, n) := ⊞ i j => IEEEBinary.toRat (g i j)
+  let A : (AdaptiveFloat Float)^⟦n, n⟧ := ⊞ i j => AdaptiveFloat.ofFloat (g i j)
+  let B : ℚ^⟦n, n⟧ := ⊞ i j => IEEEBinary.toRat (g i j)
   let d := A.det
   let q := B.det
   let comps := d.toList.map IEEEBinary.toRat

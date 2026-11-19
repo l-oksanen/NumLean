@@ -21,40 +21,42 @@ variable (vars : Fin nvar → K) (rparams : Fin nrparam → R) (cparams : Fin nc
 
 namespace ComplexKernelExpr
 
-@[simp] theorem eval_var (i : Fin nvar) :
+@[simp] theorem Lemmas.eval_var (i : Fin nvar) :
     (var i : ComplexKernelExpr R K nvar nrparam ncparam).eval vars rparams cparams = vars i := rfl
 
-@[simp] theorem eval_param (i : Fin ncparam) :
+open NumLean.ComplexKernelExpr.Lemmas
+
+@[simp] theorem Lemmas.eval_param (i : Fin ncparam) :
     (param i : ComplexKernelExpr R K nvar nrparam ncparam).eval vars rparams cparams =
       cparams i := rfl
 
-@[simp] theorem eval_lit (c : K) :
+@[simp] theorem Lemmas.eval_lit (c : K) :
     (lit c : ComplexKernelExpr R K nvar nrparam ncparam).eval vars rparams cparams = c := rfl
 
 
-@[simp] theorem eval_add (a b : ComplexKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_add (a b : ComplexKernelExpr R K nvar nrparam ncparam) :
     (a.add b).eval vars rparams cparams =
       a.eval vars rparams cparams + b.eval vars rparams cparams := rfl
 
-@[simp] theorem eval_sub (a b : ComplexKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_sub (a b : ComplexKernelExpr R K nvar nrparam ncparam) :
     (a.sub b).eval vars rparams cparams =
       a.eval vars rparams cparams - b.eval vars rparams cparams := rfl
 
-@[simp] theorem eval_mul (a b : ComplexKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_mul (a b : ComplexKernelExpr R K nvar nrparam ncparam) :
     (a.mul b).eval vars rparams cparams =
       a.eval vars rparams cparams * b.eval vars rparams cparams := rfl
 
-@[simp] theorem eval_div (a b : ComplexKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_div (a b : ComplexKernelExpr R K nvar nrparam ncparam) :
     (a.div b).eval vars rparams cparams =
       a.eval vars rparams cparams / b.eval vars rparams cparams := rfl
 
-@[simp] theorem eval_neg (a : ComplexKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_neg (a : ComplexKernelExpr R K nvar nrparam ncparam) :
     a.neg.eval vars rparams cparams = -a.eval vars rparams cparams := rfl
 
-@[simp] theorem eval_conj (a : ComplexKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_conj (a : ComplexKernelExpr R K nvar nrparam ncparam) :
     a.conj.eval vars rparams cparams = star (a.eval vars rparams cparams) := rfl
 
-@[simp] theorem eval_make (a b : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_make (a b : RealKernelExpr R K nvar nrparam ncparam) :
     (make a b).eval vars rparams cparams =
       RCOps.make (a.eval vars rparams cparams) (b.eval vars rparams cparams) := rfl
 
@@ -62,66 +64,68 @@ end ComplexKernelExpr
 
 namespace RealKernelExpr
 
-@[simp] theorem eval_param (i : Fin nrparam) :
+@[simp] theorem Lemmas.eval_param (i : Fin nrparam) :
     (param i : RealKernelExpr R K nvar nrparam ncparam).eval vars rparams cparams =
       rparams i := rfl
 
-@[simp] theorem eval_lit (c : R) :
+open NumLean.RealKernelExpr.Lemmas
+
+@[simp] theorem Lemmas.eval_lit (c : R) :
     (lit c : RealKernelExpr R K nvar nrparam ncparam).eval vars rparams cparams = c := rfl
 
 
-@[simp] theorem eval_add (a b : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_add (a b : RealKernelExpr R K nvar nrparam ncparam) :
     (a.add b).eval vars rparams cparams =
       a.eval vars rparams cparams + b.eval vars rparams cparams := rfl
 
-@[simp] theorem eval_sub (a b : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_sub (a b : RealKernelExpr R K nvar nrparam ncparam) :
     (a.sub b).eval vars rparams cparams =
       a.eval vars rparams cparams - b.eval vars rparams cparams := rfl
 
-@[simp] theorem eval_mul (a b : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_mul (a b : RealKernelExpr R K nvar nrparam ncparam) :
     (a.mul b).eval vars rparams cparams =
       a.eval vars rparams cparams * b.eval vars rparams cparams := rfl
 
-@[simp] theorem eval_div (a b : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_div (a b : RealKernelExpr R K nvar nrparam ncparam) :
     (a.div b).eval vars rparams cparams =
       a.eval vars rparams cparams / b.eval vars rparams cparams := rfl
 
-@[simp] theorem eval_neg (a : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_neg (a : RealKernelExpr R K nvar nrparam ncparam) :
     a.neg.eval vars rparams cparams = -a.eval vars rparams cparams := rfl
 
-@[simp] theorem eval_abs (a : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_abs (a : RealKernelExpr R K nvar nrparam ncparam) :
     a.abs.eval vars rparams cparams = ROps.abs (a.eval vars rparams cparams) := rfl
 
-@[simp] theorem eval_sqrt (a : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_sqrt (a : RealKernelExpr R K nvar nrparam ncparam) :
     a.sqrt.eval vars rparams cparams = ROps.sqrt (a.eval vars rparams cparams) := rfl
 
-@[simp] theorem eval_exp (a : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_exp (a : RealKernelExpr R K nvar nrparam ncparam) :
     a.exp.eval vars rparams cparams = ROps.exp (a.eval vars rparams cparams) := rfl
 
-@[simp] theorem eval_log (a : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_log (a : RealKernelExpr R K nvar nrparam ncparam) :
     a.log.eval vars rparams cparams = ROps.log (a.eval vars rparams cparams) := rfl
 
-@[simp] theorem eval_sin (a : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_sin (a : RealKernelExpr R K nvar nrparam ncparam) :
     a.sin.eval vars rparams cparams = ROps.sin (a.eval vars rparams cparams) := rfl
 
-@[simp] theorem eval_cos (a : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_cos (a : RealKernelExpr R K nvar nrparam ncparam) :
     a.cos.eval vars rparams cparams = ROps.cos (a.eval vars rparams cparams) := rfl
 
-@[simp] theorem eval_min (a b : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_min (a b : RealKernelExpr R K nvar nrparam ncparam) :
     (a.min b).eval vars rparams cparams =
       ROps.min (a.eval vars rparams cparams) (b.eval vars rparams cparams) := rfl
 
-@[simp] theorem eval_max (a b : RealKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_max (a b : RealKernelExpr R K nvar nrparam ncparam) :
     (a.max b).eval vars rparams cparams =
       ROps.max (a.eval vars rparams cparams) (b.eval vars rparams cparams) := rfl
 
-@[simp] theorem eval_re (a : ComplexKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_re (a : ComplexKernelExpr R K nvar nrparam ncparam) :
     (RealKernelExpr.re a).eval vars rparams cparams = RCOps.re (a.eval vars rparams cparams) := rfl
 
-@[simp] theorem eval_im (a : ComplexKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_im (a : ComplexKernelExpr R K nvar nrparam ncparam) :
     (RealKernelExpr.im a).eval vars rparams cparams = RCOps.im (a.eval vars rparams cparams) := rfl
 
-@[simp] theorem eval_cabs (a : ComplexKernelExpr R K nvar nrparam ncparam) :
+@[simp] theorem Lemmas.eval_cabs (a : ComplexKernelExpr R K nvar nrparam ncparam) :
     (RealKernelExpr.cabs a).eval vars rparams cparams = RCOps.cabs (a.eval vars rparams cparams) := rfl
 
 end RealKernelExpr

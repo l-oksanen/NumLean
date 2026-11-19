@@ -8,6 +8,7 @@ public import Tests.Interface.ArrayType
 public import Tests.Tensor.Axpy
 public import Tests.BatteriesCompat
 public import Tests.Tensor.Bucket
+public import Tests.Tensor.HasFlatReprLemmas
 public import Tests.Storage.ByteRepr
 public import Tests.Tensor.BucketScatter
 public import Tests.Storage.Buffer
@@ -72,10 +73,12 @@ public import Tests.Index.LayoutCast
 public import Tests.Index.Idx
 public import Tests.Index.IdxTrial
 public import Tests.Index.RawIndex
+public import Tests.Index.Triangular
 public import Tests.Tensor.FloatTensor
 public import Tests.Loop.FoldEmbedding
 public import Tests.Loop.FoldFin
 public import Tests.Loop.ForAllNotation
+public import Tests.Loop.ForAllLemmas
 public import Tests.Loop.IdxForAll
 public import Tests.Tensor.Gather
 public import Tests.Index.HTupleCoercions
@@ -98,8 +101,8 @@ public import Tests.Tensor.LawfulRNorm
 public import Tests.Interface.LayoutWalkKernels
 public import Tests.Interface.SliceRangeOps
 public import Tests.Scalar.ScalarOf
-public import Tests.Algorithms.LogSumExp
-public import Tests.Algorithms.LinearInterp
+public import Tests.Tensor.LogSumExp
+public import Tests.Tensor.LinearInterp
 public import Tests.Tensor.Lookup
 public import Tests.Scalar.MachinePrec
 public import Tests.Rounding.MatrixRounding
@@ -122,6 +125,7 @@ public import Tests.Tensor.TensorAlgebraLemmas
 public import Tests.Interface.TensorKernelCoherence
 public import Tests.IR.TensorKernelIR
 public import Tests.IR.IdxIR
+public import Tests.IR.TriangularIR
 public import Tests.Interface.TensorKernelLayouts
 public import Tests.Tensor.TensorMap
 public import Tests.Tensor.TensorMapEval
@@ -258,4 +262,5 @@ def main : IO Unit := do
   NumLean.Tests.SparseMatrixDiagonal.run
   NumLean.Tests.SparseMatrixSymmetry.run
   NumLean.Tests.SparseMatrixSubmatrix.run
+  NumLean.Tests.Triangular.run
   IO.println "tests done!"

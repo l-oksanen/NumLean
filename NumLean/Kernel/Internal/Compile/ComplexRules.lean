@@ -55,45 +55,47 @@ variable {R K : Type} [ROps R] [RCOps R K] {nvar nrparam ncparam : Nat} {vars : 
 namespace ComplexKernelExpr
 
 @[compile_kernel]
-theorem compile_var (i : Fin nvar) :
+theorem Lemmas.compile_var (i : Fin nvar) :
     (var i : ComplexKernelExpr R K nvar nrparam ncparam).eval vars rparams cparams = vars i := rfl
 
+open NumLean.ComplexKernelExpr.Lemmas
+
 @[compile_kernel]
-theorem compile_add {a b : ComplexKernelExpr R K nvar nrparam ncparam} {x y : K}
+theorem Lemmas.compile_add {a b : ComplexKernelExpr R K nvar nrparam ncparam} {x y : K}
     (ha : a.eval vars rparams cparams = x) (hb : b.eval vars rparams cparams = y) :
     (a.add b).eval vars rparams cparams = x + y := by
   rw [eval_add, ha, hb]
 
 @[compile_kernel]
-theorem compile_sub {a b : ComplexKernelExpr R K nvar nrparam ncparam} {x y : K}
+theorem Lemmas.compile_sub {a b : ComplexKernelExpr R K nvar nrparam ncparam} {x y : K}
     (ha : a.eval vars rparams cparams = x) (hb : b.eval vars rparams cparams = y) :
     (a.sub b).eval vars rparams cparams = x - y := by
   rw [eval_sub, ha, hb]
 
 @[compile_kernel]
-theorem compile_mul {a b : ComplexKernelExpr R K nvar nrparam ncparam} {x y : K}
+theorem Lemmas.compile_mul {a b : ComplexKernelExpr R K nvar nrparam ncparam} {x y : K}
     (ha : a.eval vars rparams cparams = x) (hb : b.eval vars rparams cparams = y) :
     (a.mul b).eval vars rparams cparams = x * y := by
   rw [eval_mul, ha, hb]
 
 @[compile_kernel]
-theorem compile_div {a b : ComplexKernelExpr R K nvar nrparam ncparam} {x y : K}
+theorem Lemmas.compile_div {a b : ComplexKernelExpr R K nvar nrparam ncparam} {x y : K}
     (ha : a.eval vars rparams cparams = x) (hb : b.eval vars rparams cparams = y) :
     (a.div b).eval vars rparams cparams = x / y := by
   rw [eval_div, ha, hb]
 
 @[compile_kernel]
-theorem compile_neg {a : ComplexKernelExpr R K nvar nrparam ncparam} {x : K}
+theorem Lemmas.compile_neg {a : ComplexKernelExpr R K nvar nrparam ncparam} {x : K}
     (ha : a.eval vars rparams cparams = x) : a.neg.eval vars rparams cparams = -x := by
   rw [eval_neg, ha]
 
 @[compile_kernel]
-theorem compile_conj {a : ComplexKernelExpr R K nvar nrparam ncparam} {x : K}
+theorem Lemmas.compile_conj {a : ComplexKernelExpr R K nvar nrparam ncparam} {x : K}
     (ha : a.eval vars rparams cparams = x) : a.conj.eval vars rparams cparams = star x := by
   rw [eval_conj, ha]
 
 @[compile_kernel]
-theorem compile_make {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
+theorem Lemmas.compile_make {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
     (ha : a.eval vars rparams cparams = x) (hb : b.eval vars rparams cparams = y) :
     (make a b).eval vars rparams cparams = RCOps.make x y := by
   rw [eval_make, ha, hb]
@@ -103,90 +105,92 @@ end ComplexKernelExpr
 namespace RealKernelExpr
 
 @[compile_kernel]
-theorem compile_add {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
+theorem Lemmas.compile_add {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
     (ha : a.eval vars rparams cparams = x) (hb : b.eval vars rparams cparams = y) :
     (a.add b).eval vars rparams cparams = x + y := by
   rw [eval_add, ha, hb]
 
+open NumLean.RealKernelExpr.Lemmas
+
 @[compile_kernel]
-theorem compile_sub {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
+theorem Lemmas.compile_sub {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
     (ha : a.eval vars rparams cparams = x) (hb : b.eval vars rparams cparams = y) :
     (a.sub b).eval vars rparams cparams = x - y := by
   rw [eval_sub, ha, hb]
 
 @[compile_kernel]
-theorem compile_mul {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
+theorem Lemmas.compile_mul {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
     (ha : a.eval vars rparams cparams = x) (hb : b.eval vars rparams cparams = y) :
     (a.mul b).eval vars rparams cparams = x * y := by
   rw [eval_mul, ha, hb]
 
 @[compile_kernel]
-theorem compile_div {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
+theorem Lemmas.compile_div {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
     (ha : a.eval vars rparams cparams = x) (hb : b.eval vars rparams cparams = y) :
     (a.div b).eval vars rparams cparams = x / y := by
   rw [eval_div, ha, hb]
 
 @[compile_kernel]
-theorem compile_neg {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
+theorem Lemmas.compile_neg {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
     (ha : a.eval vars rparams cparams = x) : a.neg.eval vars rparams cparams = -x := by
   rw [eval_neg, ha]
 
 @[compile_kernel]
-theorem compile_abs {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
+theorem Lemmas.compile_abs {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
     (ha : a.eval vars rparams cparams = x) : a.abs.eval vars rparams cparams = ROps.abs x := by
   rw [eval_abs, ha]
 
 @[compile_kernel]
-theorem compile_sqrt {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
+theorem Lemmas.compile_sqrt {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
     (ha : a.eval vars rparams cparams = x) : a.sqrt.eval vars rparams cparams = ROps.sqrt x := by
   rw [eval_sqrt, ha]
 
 @[compile_kernel]
-theorem compile_exp {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
+theorem Lemmas.compile_exp {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
     (ha : a.eval vars rparams cparams = x) : a.exp.eval vars rparams cparams = ROps.exp x := by
   rw [eval_exp, ha]
 
 @[compile_kernel]
-theorem compile_log {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
+theorem Lemmas.compile_log {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
     (ha : a.eval vars rparams cparams = x) : a.log.eval vars rparams cparams = ROps.log x := by
   rw [eval_log, ha]
 
 @[compile_kernel]
-theorem compile_sin {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
+theorem Lemmas.compile_sin {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
     (ha : a.eval vars rparams cparams = x) : a.sin.eval vars rparams cparams = ROps.sin x := by
   rw [eval_sin, ha]
 
 @[compile_kernel]
-theorem compile_cos {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
+theorem Lemmas.compile_cos {a : RealKernelExpr R K nvar nrparam ncparam} {x : R}
     (ha : a.eval vars rparams cparams = x) : a.cos.eval vars rparams cparams = ROps.cos x := by
   rw [eval_cos, ha]
 
 @[compile_kernel]
-theorem compile_min {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
+theorem Lemmas.compile_min {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
     (ha : a.eval vars rparams cparams = x) (hb : b.eval vars rparams cparams = y) :
     (a.min b).eval vars rparams cparams = ROps.min x y := by
   rw [eval_min, ha, hb]
 
 @[compile_kernel]
-theorem compile_max {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
+theorem Lemmas.compile_max {a b : RealKernelExpr R K nvar nrparam ncparam} {x y : R}
     (ha : a.eval vars rparams cparams = x) (hb : b.eval vars rparams cparams = y) :
     (a.max b).eval vars rparams cparams = ROps.max x y := by
   rw [eval_max, ha, hb]
 
 @[compile_kernel]
-theorem compile_re {a : ComplexKernelExpr R K nvar nrparam ncparam} {z : K}
+theorem Lemmas.compile_re {a : ComplexKernelExpr R K nvar nrparam ncparam} {z : K}
     (ha : a.eval vars rparams cparams = z) :
     (RealKernelExpr.re a).eval vars rparams cparams = RCOps.re z := by
   rw [eval_re, ha]
 
 @[compile_kernel]
-theorem compile_im {a : ComplexKernelExpr R K nvar nrparam ncparam} {z : K}
+theorem Lemmas.compile_im {a : ComplexKernelExpr R K nvar nrparam ncparam} {z : K}
     (ha : a.eval vars rparams cparams = z) :
     (RealKernelExpr.im a).eval vars rparams cparams = RCOps.im z := by
   rw [eval_im, ha]
 
 @[compile_kernel]
-theorem compile_cabs {a : ComplexKernelExpr R K nvar nrparam ncparam} {z : K}
+theorem Lemmas.compile_cabs {a : ComplexKernelExpr R K nvar nrparam ncparam} {z : K}
     (ha : a.eval vars rparams cparams = z) :
     (RealKernelExpr.cabs a).eval vars rparams cparams = RCOps.cabs z := by
   rw [eval_cabs, ha]
@@ -247,7 +251,7 @@ ruleproc compileLit , {R K : Type} [ROps R] [RCOps R K] {nvar nrparam ncparam : 
   fun _ _ =>
     KernelExpr.kernelLit? e k
       (fun e => mkAppN (mkConst ``ComplexKernelExpr.lit) #[R, K, nvar, nrparam, ncparam, e])
-      fun e => mkAppOptM ``ComplexKernelExpr.eval_lit
+      fun e => mkAppOptM ``ComplexKernelExpr.Lemmas.eval_lit
         #[R, K, none, none, nvar, nrparam, ncparam, vars, rparams, cparams, e]
 
 /-- The error rule of the complex sort: no other rule handled the term `e : K`, so `compile_kernel`
@@ -306,7 +310,7 @@ ruleproc compileLit , {R K : Type} [ROps R] [RCOps R K] {nvar nrparam ncparam : 
   fun _ _ =>
     KernelExpr.kernelLit? e k
       (fun e => mkAppN (mkConst ``RealKernelExpr.lit) #[R, K, nvar, nrparam, ncparam, e])
-      fun e => mkAppOptM ``RealKernelExpr.eval_lit
+      fun e => mkAppOptM ``RealKernelExpr.Lemmas.eval_lit
         #[R, K, none, none, nvar, nrparam, ncparam, vars, rparams, cparams, e]
 
 /-- The error rule of the real sort: no other rule handled the term `e : R`, so `compile_kernel`

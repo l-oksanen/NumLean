@@ -1,8 +1,7 @@
 module
 
 public import NumLean.Index.HTuple
-public import NumLean.Index.HTuple.Ops
-public import NumLean.Index.HTuple.Algebra
+public import NumLean.Index.HTuple.AlgebraLemmas
 
 /-!
 # Refinement of profiles
@@ -14,6 +13,8 @@ type classes with their instances, `refines?` (decide refinement) and `allCoarse
 Also the operations across refined profiles: `coarsenMap`, `allCoarseningsMap`, `coarsenMap₂`,
 `refineMap`, `refineMap₂`, `refinedSMul`, the heterogeneous `SMul (HTuple α p) (HTuple β q)` and
 `instModuleRefined` (the module structure), with their lemmas.
+
+The theorems that the definitions and instances do not need are in `Index/HTuple/RefinesLemmas.lean`.
 -/
 
 @[expose] public section
@@ -61,19 +62,7 @@ instance {p₁ p₂ q₁ q₂ : Profile} [h₁ : p₁.Refines q₁] [h₂ : p₂
     (Profile.prod p₁ p₂).StrictlyRefines (Profile.prod q₁ q₂) :=
   .prodRight h₁ h₂
 
-theorem not_strictlyRefines_self (p : Profile) : p.StrictlyRefines p → False := by
-  induction p with
-  | unit =>
-      intro h
-      cases h
-  | leaf =>
-      intro h
-      cases h
-  | prod p₁ p₂ ih₁ ih₂ =>
-      intro h
-      cases h with
-      | prodLeft h₁ _ => exact ih₁ h₁
-      | prodRight _ h₂ => exact ih₂ h₂
+open NumLean.HTuple.Profile.Lemmas
 
 /-- Decide whether `p` refines `q`, returning the refinement proof when it does. -/
 def refines? : (p q : Profile) → Option (p.Refines q)
@@ -106,7 +95,6 @@ instance {p₁ p₂ q₁ q₂ : Profile} [h₁ : p₁.Refines q₁] [h₂ : p₂
     (Profile.prod p₁ p₂).Refines (Profile.prod q₁ q₂) := .prod h₁ h₂
 
 end Profile
-
 
 variable {α : Type u} {β : Type v} {γ : Type w}
 /-- Map a refined tuple to a coarser profile by collapsing each refined subtree. -/
@@ -168,23 +156,24 @@ instance [SMul α β] {p q : Profile} [q.Refines p] :
     SMul (HTuple α p) (HTuple β q) where
   smul := refinedSMul
 
-
 @[simp]
-theorem coarsenMap_leaf {q : Profile} (x : HTuple α q)
+theorem Lemmas.coarsenMap_leaf {q : Profile} (x : HTuple α q)
     (f : {q' : Profile} → HTuple α q' → β) [h : q.Refines .leaf] :
     coarsenMap .leaf x f = .leaf (f x) := by
   cases h
   simp [coarsenMap]
 
+open NumLean.HTuple.Lemmas
+
 @[simp]
-theorem coarsenMap_prod {p₁ p₂ q₁ q₂ : Profile}
+theorem Lemmas.coarsenMap_prod {p₁ p₂ q₁ q₂ : Profile}
     [q₁.Refines p₁] [q₂.Refines p₂] (x₁ : HTuple α q₁) (x₂ : HTuple α q₂)
     (f : {q' : Profile} → HTuple α q' → β) :
     coarsenMap (.prod p₁ p₂) (.prod x₁ x₂) f =
       .prod (coarsenMap p₁ x₁ f) (coarsenMap p₂ x₂ f) := rfl
 
 @[simp]
-theorem coarsenMap₂_leaf {q : Profile}
+theorem Lemmas.coarsenMap₂_leaf {q : Profile}
     (x : HTuple α q) (y : HTuple β q)
     (f : {q' : Profile} → HTuple α q' → HTuple β q' → γ) [h : q.Refines .leaf] :
     coarsenMap₂ .leaf x y f = .leaf (f x y) := by
@@ -192,7 +181,7 @@ theorem coarsenMap₂_leaf {q : Profile}
   simp [coarsenMap₂]
 
 @[simp]
-theorem coarsenMap₂_prod {p₁ p₂ q₁ q₂ : Profile}
+theorem Lemmas.coarsenMap₂_prod {p₁ p₂ q₁ q₂ : Profile}
     [q₁.Refines p₁] [q₂.Refines p₂] (x₁ : HTuple α q₁) (x₂ : HTuple α q₂)
     (y₁ : HTuple β q₁) (y₂ : HTuple β q₂)
     (f : {q' : Profile} → HTuple α q' → HTuple β q' → γ) :
@@ -200,35 +189,35 @@ theorem coarsenMap₂_prod {p₁ p₂ q₁ q₂ : Profile}
       .prod (coarsenMap₂ p₁ x₁ y₁ f) (coarsenMap₂ p₂ x₂ y₂ f) := rfl
 
 @[simp]
-theorem refineMap_leaf {q : Profile} (x : α) (f : α → β) :
+theorem Lemmas.refineMap_leaf {q : Profile} (x : α) (f : α → β) :
     refineMap q (.leaf x) f = HTuple.ofFn (p := q) (fun _ => f x) := rfl
 
 @[simp]
-theorem refineMap_prod {p₁ p₂ q₁ q₂ : Profile}
+theorem Lemmas.refineMap_prod {p₁ p₂ q₁ q₂ : Profile}
     [q₁.Refines p₁] [q₂.Refines p₂] (x₁ : HTuple α p₁) (x₂ : HTuple α p₂)
     (f : α → β) :
     refineMap (.prod q₁ q₂) (.prod x₁ x₂) f =
       .prod (refineMap q₁ x₁ f) (refineMap q₂ x₂ f) := rfl
 
 @[simp]
-theorem refineMap₂_leaf {q : Profile}
+theorem Lemmas.refineMap₂_leaf {q : Profile}
     (x : α) (y : HTuple β q) (f : α → β → γ) :
     refineMap₂ q (.leaf x) y f = y.map (f x) := rfl
 
 @[simp]
-theorem refineMap₂_prod {p₁ p₂ q₁ q₂ : Profile}
+theorem Lemmas.refineMap₂_prod {p₁ p₂ q₁ q₂ : Profile}
     [q₁.Refines p₁] [q₂.Refines p₂] (x₁ : HTuple α p₁) (x₂ : HTuple α p₂)
     (y₁ : HTuple β q₁) (y₂ : HTuple β q₂) (f : α → β → γ) :
     refineMap₂ (.prod q₁ q₂) (.prod x₁ x₂) (.prod y₁ y₂) f =
       .prod (refineMap₂ q₁ x₁ y₁ f) (refineMap₂ q₂ x₂ y₂ f) := rfl
 
 @[simp]
-theorem smul_leaf_refined {q : Profile} [SMul α β]
+theorem Lemmas.smul_leaf_refined {q : Profile} [SMul α β]
     (x : α) (y : HTuple β q) :
     (.leaf x : HTuple α .leaf) • y = y.map (x • ·) := rfl
 
 @[simp]
-theorem smul_prod_refined [SMul α β]
+theorem Lemmas.smul_prod_refined [SMul α β]
     {p₁ p₂ q₁ q₂ : Profile} [q₁.Refines p₁] [q₂.Refines p₂]
     (x₁ : HTuple α p₁) (x₂ : HTuple α p₂) (y₁ : HTuple β q₁) (y₂ : HTuple β q₂) :
     (.prod x₁ x₂ : HTuple α (.prod p₁ p₂)) • (.prod y₁ y₂ : HTuple β (.prod q₁ q₂)) =

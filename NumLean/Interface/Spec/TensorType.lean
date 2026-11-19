@@ -3,13 +3,13 @@ module
 public import NumLean.Storage.SetElem
 public import NumLean.Interface.Spec.LayoutMap
 public import NumLean.Index.Layout
-public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.FinHTuple.MapLemmas
 public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Loop.FoldLemmas
 public import NumLean.Meta.GetElemSetElemLinter
-public import NumLean.Tensor.Lookup
+public import NumLean.Tensor.LookupLemmas
 
 /-!
 # `Vector` specifications of the data movement

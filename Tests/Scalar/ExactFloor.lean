@@ -1,11 +1,9 @@
 module
 
-public import NumLean.Scalar.Internal.Float64.Algebra
-public import NumLean.Scalar.Internal.Float64.Floor
-public import NumLean.Scalar.Internal.Float32.Algebra
-public import NumLean.Scalar.Internal.Float32.Floor
-public meta import NumLean.Scalar.Internal.Float64.Floor
-public meta import NumLean.Scalar.Internal.Float32.Floor
+public import NumLean.Scalar.Float64
+public import NumLean.Scalar.Float32
+public meta import NumLean.Scalar.Float64
+public meta import NumLean.Scalar.Float32
 
 /-!
 # Tests of `NumLean.Scalar.Internal.Float{64,32}.Floor`

@@ -95,7 +95,7 @@ Base: master at or after `612b185`. Never `lake update`, never `lake clean`, nev
   this commit with no warnings; no code was changed and neither benchmark was deleted.
 - **H10 (`basis`, `getAddMonoidHom` unused): wrong.** `HTuple.basis` is used by `get_basis` and `get_basisTuple`
   and by the simp proofs of `dot_basisTuple`/`map_dot_basisTuple`; `HTuple.getAddMonoidHom` is used by
-  `instModule` and `get_sum` (`HTuple/Algebra.lean`). Both stay.
+  `instModule` and `get_sum` (`HTupleAlgebra.lean`). Both stay.
 - **H10 ("six unused range `Membership` kinds"): the finding names seven.** `Rci`, `Roc`, `Roo`, `Roi`, `Ric`,
   `Rio`, `Rii` were deleted with their `mem_r*_iff` lemmas.
 

@@ -27,7 +27,7 @@ abbrev s1 (len n off inc : Nat) (h : off + len * inc ≤ n ∧ inc ≠ 0 := by d
 
 theorem injective_s1 {len n off inc : Nat} (h : off + len * inc ≤ n ∧ inc ≠ 0) :
     (s1 len n off inc h).Injective :=
-  FinHTupleMap.injective_strided1D off inc h
+  FinHTupleMap.Lemmas.injective_strided1D off inc h
 
 /-- `() ↦ off` on the rank-0 shape. -/
 def at0 (n off : Nat) (h : off < n := by omega) : Layout h() h(n) :=

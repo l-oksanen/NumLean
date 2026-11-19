@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Storage.Internal.Native
-public import NumLean.Scalar.Internal.Float64.Basic
+public import NumLean.Scalar.Float64
 public import Batteries.Data.Float.Lemmas
 
 /-!
@@ -9,7 +9,7 @@ public import Batteries.Data.Float.Lemmas
 
 The statements are in the shape of the laws of `NumLean.ByteRepr` (`read_write`,
 `getElem?_write_of_disjoint`, `read_congr_offset`), so that every instance field is a one-liner.
-They serve the instances of `NumLean/Storage/Internal/ByteReprScalars.lean`, on the native
+They serve the instances of `NumLean/Storage/ByteRepr/Instances.lean`, on the native
 accessors of `NumLean/Storage/Internal/Native.lean`.
 -/
 
@@ -122,7 +122,7 @@ theorem getElem?_copyRange_add (src : ByteArray) (srcOff : Nat) (dst : ByteArray
   rw [getElem?_pos (dst.extract 0 dstOff ++ src.extract srcOff (srcOff + len) ++
     dst.extract (dstOff + len) dst.size) _ (by simp; omega), getElem?_pos src _ (by omega)]
   congr 1
-  rw [ByteArray.getElem_append_left (by simp; omega), ByteArray.getElem_append_right (by simp; omega),
+  rw [ByteArray.getElem_append_left (by simp; omega), ByteArray.getElem_append_right (by simp),
     ByteArray.getElem_extract]
   congr 1
   simp; omega

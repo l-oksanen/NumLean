@@ -28,11 +28,11 @@ Versions, with the same arithmetic in the same order, so the output buffers agre
    structure by value; inside, the loop carries the `PotGrad`;
 3. `Tensor F3 (Fin n)` read as `.x .y .z`, one tail-recursive function on the scalars
    `go o k e pot gx gy gz` (the `nearGo` form of SciLeanFMM's `Laplace3DStyles`);
-4. the `SmallTensor` API: the points `P : Tensor (SmallTensor Float h(3)) (Fin n)` are version 1's
-   `(Float^[3])^[n]` through `SmallTensor.ofTensors` (the same buffer, no copy; the driver asserts it);
+4. the `SmallTensor` API: the points `P : Tensor (Float^⟦3⟧) (Fin n)` are version 1's
+   `(Float^[3])^[n]` through `Tensor.toSmallTensors` (the same buffer, no copy; the driver asserts it);
    version 1's tail-recursive loop over the near leaves and their sources with `z - P[k]`,
-   `d.dot d` and `g - t3 • d` on `SmallTensor Float h(3)`; the state is `pot : Float` and
-   `g : SmallTensor Float h(3)` (the accumulator starts at `0`), the target `z` passed as its three
+   `d.dot d` and `g - t3 • d` on `Float^⟦3⟧`; the state is `pot : Float` and
+   `g : Float^⟦3⟧` (the accumulator starts at `0`), the target `z` passed as its three
    coordinates and rebuilt as a `SmallTensor` in the body; the four results are written at `4 t` at the
    end of the loop, as in version 3.
 
@@ -248,16 +248,16 @@ end V3
 namespace V4
 
 /-- Version 1's loop over the near leaves (`o`) and the sources `[k, e)` of the current one, on
-`SmallTensor Float h(3)`: `d = z - P[k]`, `r2 = d.dot d` and `g - t3 • d`. The target is passed as its
+`Float^⟦3⟧`: `d = z - P[k]`, `r2 = d.dot d` and `g - t3 • d`. The target is passed as its
 three coordinates and rebuilt as a `SmallTensor` in the loop body (the compiler then keeps it in
 registers; a `SmallTensor` argument of this non-inlined function would be one allocation per target).
 At the end the four results are written to `out` at `4 t`. -/
-partial def near {n : Nat} (P : Tensor (SmallTensor Float h(3)) (Fin n)) (q : Float^[n])
+partial def near {n : Nat} (P : Tensor (Float^⟦3⟧) (Fin n)) (q : Float^[n])
     (nLeaf : Nat) (z0 z1 z2 : Float) (t o k e : Nat) (pot : Float)
-    (g : SmallTensor Float h(3)) (out : Buffer Float) : Buffer Float :=
+    (g : Float^⟦3⟧) (out : Buffer Float) : Buffer Float :=
   if k < e then
     if hk : k < n then
-      let z : SmallTensor Float h(3) := ⊞ i => match i.val with | 0 => z0 | 1 => z1 | _ => z2
+      let z : Float^⟦3⟧ := ⊞ i => match i.val with | 0 => z0 | 1 => z1 | _ => z2
       let d := z - P[(⟨k, hk⟩ : Fin n)]
       let r2 := d.dot d
       if !(r2 == 0) then
@@ -274,14 +274,14 @@ partial def near {n : Nat} (P : Tensor (SmallTensor Float h(3)) (Fin n)) (q : Fl
   else write4 out (4 * t) pot g[0] g[1] g[2]
 
 /-- All targets; the output is rewritten. -/
-partial def go {n : Nat} (P : Tensor (SmallTensor Float h(3)) (Fin n)) (q : Float^[n]) (nLeaf : Nat)
+partial def go {n : Nat} (P : Tensor (Float^⟦3⟧) (Fin n)) (q : Float^[n]) (nLeaf : Nat)
     (t : Nat) (out : Buffer Float) : Buffer Float :=
   if ht : t < n then
     let z := P[(⟨t, ht⟩ : Fin n)]
     go P q nLeaf (t + 1) (near P q nLeaf z[0] z[1] z[2] t 0 0 0 0 0 out)
   else out
 
-def run {n : Nat} (P : Tensor (SmallTensor Float h(3)) (Fin n)) (q : Float^[n])
+def run {n : Nat} (P : Tensor (Float^⟦3⟧) (Fin n)) (q : Float^[n])
     (out : Buffer Float) : Buffer Float :=
   go P q ((n + leaf - 1) / leaf) 0 out
 
@@ -295,12 +295,12 @@ unsafe def sameBufferUnsafe (a b : Buffer Float) : Bool := ptrAddrUnsafe a == pt
 @[implemented_by sameBufferUnsafe] opaque sameBuffer (a b : Buffer Float) : Bool
 
 /-- The inputs of the timed region: the points as `F3` (versions 2, 3), as `Float^[3]` (version 1)
-and as `SmallTensor Float h(3)` (version 4, version 1's buffer, asserted), and the charges. -/
+and as `Float^⟦3⟧` (version 4, version 1's buffer, asserted), and the charges. -/
 structure Inputs (n : Nat) where
   P3 : Tensor F3 (Fin n)
   P1 : Tensor (Float^[3]) (Fin n)
   Q : Tensor Float (Fin n)
-  P4 : Tensor (SmallTensor Float h(3)) (Fin n)
+  P4 : Tensor (Float^⟦3⟧) (Fin n)
 
 /-- The inputs for `n` points from `seed`. -/
 def mkTensors (n : Nat) (seed : UInt64) : IO (Inputs n) := do
@@ -309,15 +309,15 @@ def mkTensors (n : Nat) (seed : UInt64) : IO (Inputs n) := do
       some (⟨pts, h⟩ : Tensor F3 (Fin n)) else none)
     | throw <| IO.userError "bad points"
   let some P1 := (if h : ArrayType.size pts = n * 3 then
-      some (⟨pts, by simpa [Tensor.flatLength_one] using h⟩ : Tensor (Float^[3]) (Fin n)) else none)
+      some (⟨pts, by simpa [Tensor.Lemmas.flatLength_one] using h⟩ : Tensor (Float^[3]) (Fin n)) else none)
     | throw <| IO.userError "bad points"
   let some Q := (if h : ArrayType.size qs = n * 1 then
       some (⟨qs, h⟩ : Tensor Float (Fin n)) else none)
     | throw <| IO.userError "bad charges"
   -- version 4: version 1's points as a tensor of small tensors, the same buffer
-  let P4 : Tensor (SmallTensor Float h(3)) (Fin n) := SmallTensor.ofTensors P1
+  let P4 : Tensor (Float^⟦3⟧) (Fin n) := Tensor.toSmallTensors P1
   unless sameBuffer P4.data P1.data do
-    throw <| IO.userError "SmallTensor.ofTensors copied the point buffer"
+    throw <| IO.userError "Tensor.toSmallTensors copied the point buffer"
   return { P3, P1, Q, P4 }
 
 /-- `--lines [trials [n [reps [seed]]]]`: version 4 alone, one line on stdout. -/

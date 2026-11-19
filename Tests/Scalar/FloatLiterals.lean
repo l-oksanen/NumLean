@@ -1,8 +1,8 @@
 module
 
 public import NumLean
-public meta import NumLean.Scalar.Internal.Float32.Algebra
-public meta import NumLean.Scalar.Internal.Complex64.Algebra
+public meta import NumLean.Scalar.Float32
+public meta import NumLean.Scalar.Complex64
 public import Tests.Util
 public meta import Tests.Util
 

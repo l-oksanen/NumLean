@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Tensor.Append
-public import NumLean.Tensor.Reshape
+public import NumLean.Tensor.Basic
+public import NumLean.Tensor.HasFlatRepr
 
 /-!
 # Tensors of runtime rank and shape
@@ -9,8 +9,9 @@ public import NumLean.Tensor.Reshape
 `NDArray X` stores a rank, a shape and a packed payload whose size is the packed length of that
 shape, for data whose shape is known only at run time. `NDArray.mk?` checks raw storage against a
 shape, `push` and `append` grow it along the leading axis, and `toTensor?`, `withTensor` and
-`toNDArray` convert to and from `Tensor X I` when the shape matches. The `@[simp]` equations and the
-conversion lemmas are in `Tensor/NDArrayLemmas.lean`.
+`toNDArray` convert to and from `Tensor X I` when the shape matches. The theorems are in
+`Tensor/NDArrayLemmas.lean`, in the namespace `Tensor.Lemmas`, except the proof obligation
+`Lemmas.NDArray.pushShape_eq` of `push`.
 -/
 
 @[expose] public section
@@ -46,17 +47,6 @@ def mk? (rank : Rank) (shape : Shape rank) (data : Ks) : Option (NDArray X) :=
   else
     none
 
-@[simp]
-theorem mk?_eq_some (rank : Rank) (shape : Shape rank) (data : Ks)
-    (h : ArrayType.size data = shape.numel * nX) :
-    mk? rank shape data = some ({ rank, shape, data, size_data := h } : NDArray X) := by
-  simp [mk?, h]
-
-@[simp]
-theorem mk?_eq_none {rank : Rank} {shape : Shape rank} (data : Ks)
-    (h : ArrayType.size data ≠ shape.numel * nX) : mk? (X := X) rank shape data = none := by
-  simp [mk?, h]
-
 /-! ### Growing along the leading axis -/
 
 /-- The empty rank-1 array, with room for `c` elements. -/
@@ -76,7 +66,9 @@ def pushShape : {r : Rank} → Shape r → Shape hp(•)
   | _, .leaf n => .leaf (n + 1)
   | _, s => .leaf (s.numel + 1)
 
-theorem pushShape_eq {r : Rank} (s : Shape r) : pushShape s = h(s.numel + 1) := by
+/-- The proof obligation of `push`. -/
+theorem _root_.NumLean.Tensor.Lemmas.NDArray.pushShape_eq {r : Rank} (s : Shape r) :
+    pushShape s = h(s.numel + 1) := by
   cases s <;> rfl
 
 /-- Add one element at the end. On a rank-1 array this is the push of the storage; any other
@@ -91,7 +83,7 @@ def push (xs : NDArray X) (x : X) : NDArray X :=
       shape := pushShape shape
       data := HasFlatRepr.push data x
       size_data := by
-        rw [HasFlatRepr.size_push, size_data, pushShape_eq]
+        rw [HasFlatRepr.size_push, size_data, Lemmas.NDArray.pushShape_eq]
         simp [HTuple.numel, Nat.add_mul] }
 
 /-- Concatenate two arrays along the leading axis. The shapes must agree except in the size of
@@ -103,7 +95,7 @@ def append (xs ys : NDArray X) (h : xs.shape.SameExceptLeading ys.shape) : NDArr
     data := ArrayType.append xs.data ys.data
     size_data := by
       rw [ArrayType.size_append, xs.size_data, ys.size_data,
-        Shape.numel_withLeading_leading_add h, Nat.add_mul] }
+        Shape.Lemmas.numel_withLeading_leading_add h, Nat.add_mul] }
 
 end NDArray
 
@@ -139,19 +131,6 @@ def NDArray.toTensor? {r : Rank} {targetShape : Shape r} [TensorIndexType I nI r
 def NDArray.withTensor {r : Rank} (xs : NDArray X) (shape : Shape r)
     (k : Tensor X (indexTypeOfShape shape) → α) : Option α :=
   Option.map k (xs.toTensor? (I := indexTypeOfShape shape))
-
-@[simp]
-theorem toTensor?_toNDArray {r : Rank} {shape : Shape r} [TensorIndexType I nI r shape]
-    (xs : Tensor X I) : (xs.toNDArray).toTensor? (I := I) = some xs := by
-  unfold NDArray.toTensor? toNDArray
-  dsimp
-  simp only [↓reduceDIte]
-
-theorem NDArray.withTensor_eq_some {r : Rank} (xs : NDArray X) (shape : Shape r)
-    (k : Tensor X (indexTypeOfShape shape) → α) (tensor : Tensor X (indexTypeOfShape shape))
-    (h : xs.toTensor? (I := indexTypeOfShape shape) = some tensor) :
-    xs.withTensor shape k = some (k tensor) := by
-  simp [NDArray.withTensor, h]
 
 end Tensor
 end NumLean

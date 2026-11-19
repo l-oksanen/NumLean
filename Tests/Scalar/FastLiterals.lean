@@ -2,10 +2,10 @@ module
 
 public import NumLean
 public meta import NumLean.Scalar.Internal.FastLiterals
-public meta import NumLean.Scalar.Internal.Float64.Algebra
-public meta import NumLean.Scalar.Internal.Float32.Algebra
-public meta import NumLean.Scalar.Internal.Complex64.Algebra
-public meta import NumLean.Scalar.Internal.Complex32.Algebra
+public meta import NumLean.Scalar.Float64
+public meta import NumLean.Scalar.Float32
+public meta import NumLean.Scalar.Complex64
+public meta import NumLean.Scalar.Complex32
 
 /-! Tests of `NumLean.Scalar.Internal.FastLiterals` and of decimal literals through `FieldOps`. -/
 
@@ -13,7 +13,7 @@ public meta import NumLean.Scalar.Internal.Complex32.Algebra
 
 namespace NumLean.Tests.FastLiterals
 
-open NumLean FastLiterals
+open NumLean NumLean.FastLiterals
 open scoped NNRat
 
 /-! ### Bit-exact against core

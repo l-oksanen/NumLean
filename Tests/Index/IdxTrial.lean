@@ -2,16 +2,18 @@ module
 
 public import NumLean
 public meta import NumLean
-public meta import NumLean.Scalar.Internal.Float64.RealModel
+public meta import NumLean.Scalar.Model
 
 @[expose] public section
+
+open NumLean.Tensor.Lemmas
 
 /-!
 # Trial of `R^[n] := Tensor R (Idx 0 n)`
 
 This file is the trial of replacing `Fin` indices by `Idx`. It writes
 the statements about the matrix-vector product twice: once at `R^[m, n]` (that is, `Fin`), as they stand in
-`Tensor/Algebra/ProductsLemmas.lean` and `Tensor/Algebra/Equiv.lean`, and once at `Idx 0 m × Idx 0 n`,
+`Tensor/LinAlgLemmas.lean` and `Tensor/Algebra/Equiv.lean`, and once at `Idx 0 m × Idx 0 n`,
 with the same bridge lemmas, to show what changes in a statement and in a proof. Nothing here is imported
 by `NumLean`.
 
@@ -19,7 +21,7 @@ by `NumLean`.
 * The entries, the sums over `Idx`, `Fin` and `Finset.Ico`, the Mathlib specification, the Euclidean form,
   and the specification against a `Fin`-indexed `Matrix`.
 * A concrete 2 × 2 product at `ℝ` and at `Float64`.
-* The iterative part of `Algorithms/LogSumExp.lean`, `sumExp` and `logSumExpNaive`, ported to a loop over the
+* The iterative part of `Tensor/Operations.lean`, `sumExp` and `logSumExpNaive`, ported to a loop over the
   integer range `0...n`, with the exact values `toReal_sumExp` and `toReal_logSumExpNaive` and a bit-for-bit
   `#guard` against `Tensor.sumExp` at `Float64`.
 -/
@@ -52,7 +54,7 @@ end notation_pins
 
 /-! ## The matrix-vector product
 
-Generic in the scalar and the storage, like `Tensor/Algebra/ProductsLemmas.lean`. -/
+Generic in the scalar and the storage, like `Tensor/LinAlgLemmas.lean`. -/
 
 section MatVec
 
@@ -80,18 +82,18 @@ example (A : R^ᶻ[m, n]) (x : R^ᶻ[n]) (i : Int) (hi : 0 ≤ i ∧ i < m) :
 
 /-! ### The same sum over `Fin` and over `Finset.Ico` -/
 
-/-- The sum over `Idx 0 n` as a sum over `Fin n`: `Idx.sum_eq_sum_fin`. Every entry is read at
+/-- The sum over `Idx 0 n` as a sum over `Fin n`: `Idx.Lemmas.sum_eq_sum_fin`. Every entry is read at
 `k.toIdx`. -/
 example (A : R^ᶻ[m, n]) (x : R^ᶻ[n]) (i : Idx 0 m) :
     (A *ᵥ x)[i] = ∑ k : Fin n, A[i, k.toIdx] * x[k.toIdx] := by
-  rw [getElem_matVecMul, Idx.sum_eq_sum_fin]
+  rw [getElem_matVecMul, Idx.Lemmas.sum_eq_sum_fin]
 
-/-- The sum over `Idx 0 n` as a sum over the integers `0 ≤ k < n`: `Idx.sum_eq_sum_Ico`. The summand
+/-- The sum over `Idx 0 n` as a sum over the integers `0 ≤ k < n`: `Idx.Lemmas.sum_eq_sum_Ico`. The summand
 is read at the integer `k`, which has to carry its bounds in a `dite`. -/
 example (A : R^ᶻ[m, n]) (x : R^ᶻ[n]) (i : Idx 0 m) :
     (A *ᵥ x)[i] =
       ∑ k ∈ Finset.Ico (0 : Int) n, if h : 0 ≤ k ∧ k < n then A[i, k] * x[k] else 0 := by
-  rw [getElem_matVecMul, Idx.sum_eq_sum_Ico]
+  rw [getElem_matVecMul, Idx.Lemmas.sum_eq_sum_Ico]
   rfl
 
 /-! ### The Mathlib specification: `matrixEquiv_mulVec` -/
@@ -148,14 +150,14 @@ example (A : ℝ^ᶻ[m, n]) (x : ℝ^ᶻ[n]) :
         (linearEquivFun x ∘ (Idx.equivFin n).symm) =
       linearEquivFun (A *ᵥ x) ∘ (Idx.equivFin m).symm := by
   funext k
-  simp [Matrix.mulVec, dotProduct, Idx.sum_eq_sum_fin]
+  simp [Matrix.mulVec, dotProduct, Idx.Lemmas.sum_eq_sum_fin]
 
 /-- The same, entry by entry: a Mathlib matrix `B` whose entries are those of `A`. The statement
 needs `Fin.toIdx` at every entry. -/
 example (A : ℝ^ᶻ[m, n]) (x : ℝ^ᶻ[n]) (B : Matrix (Fin m) (Fin n) ℝ)
     (hB : ∀ i j, B i j = A[i.toIdx, j.toIdx]) (k : Fin m) :
     B.mulVec (fun j => x[j.toIdx]) k = (A *ᵥ x)[k.toIdx] := by
-  simp [Matrix.mulVec, dotProduct, hB, Idx.sum_eq_sum_fin]
+  simp [Matrix.mulVec, dotProduct, hB, Idx.Lemmas.sum_eq_sum_fin]
 
 end MatVecReal
 
@@ -207,18 +209,18 @@ example : (AFin *ᵥ xFin)[(0 : Fin 2)] = 5 := by
   norm_num
 
 example : (AIdx *ᵥ xIdx)[(0 : Int)] = 5 := by
-  rw [getElem_int_eq_getElem_idx _ 0 ⟨by decide, by decide⟩, getElem_matVecMul, Idx.sum_eq_sum_Ico]
+  rw [getElem_int_eq_getElem_idx _ 0 ⟨by decide, by decide⟩, getElem_matVecMul, Idx.Lemmas.sum_eq_sum_Ico]
   simp [AIdx, xIdx]
   -- no `Fin.sum_univ_two` for `Finset.Ico (0 : ℤ) 2`: the interval is spelled out by `decide`
   rw [show Finset.Ico (0 : Int) 2 = {0, 1} by decide, Finset.sum_pair (by decide)]
   norm_num
 
-/-- The second entry, through `Idx.sum_eq_sum_fin` and `Fin.sum_univ_two`: the `Fin` API is still there,
+/-- The second entry, through `Idx.Lemmas.sum_eq_sum_fin` and `Fin.sum_univ_two`: the `Fin` API is still there,
 one rewrite away. -/
 example : (AIdx *ᵥ xIdx)[(1 : Int)] = 11 := by
   rw [getElem_int_eq_getElem_idx _ 1 ⟨by decide, by decide⟩, getElem_matVecMul]
   -- the bound is the literal `2 : ℤ`, not `↑(2 : ℕ)`: `rw` does not see `Idx 0 ↑n` in it
-  erw [Idx.sum_eq_sum_fin (n := 2)]
+  erw [Idx.Lemmas.sum_eq_sum_fin (n := 2)]
   rw [Fin.sum_univ_two]
   simp [AIdx, xIdx]
   norm_num
@@ -239,7 +241,7 @@ end Float2x2
 
 /-! ## An iterative algorithm: `sumExp` and `logSumExpNaive`
 
-The port of the loop of `NumLean/Algorithms/LogSumExp.lean`. The original is
+The port of the loop of `NumLean/Tensor/Operations.lean`. The original is
 `Fin.foldl n (fun s i => s + ROps.exp x[i]) 0`; here the loop runs over the integer range `0...n` with
 `Fold.fold`, and the counter `k` with its membership proof `h` is the index `⟨k, h.1, h.2⟩ : Idx 0 n`. -/
 
@@ -275,7 +277,7 @@ private theorem sum_entries_rco_eq_sum_idx {M : Type} [AddCommMonoid M] (lo hi :
 variable [ToReal R] [LawfulROps R]
 
 /-- `Fin`, for comparison: the exact value of `Tensor.sumExp`. The proof is the one of
-`toReal_foldl_add` (private in `Algorithms/LogSumExp.lean`): induction on the length with
+`toReal_foldl_add` (private in `Tensor/Operations.lean`): induction on the length with
 `Fin.foldl_succ` and `Fin.sum_univ_succ`. -/
 example {n : ℕ} (x : R^[n]) :
     toReal (Tensor.sumExp x) = ∑ i : Fin n, Real.exp (toRealVec x i) := by

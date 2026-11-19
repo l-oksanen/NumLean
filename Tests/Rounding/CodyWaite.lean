@@ -26,7 +26,7 @@ This file shows how a kernel uses the exactness toolkit:
   hypotheses are on `toReal` values and finiteness (no lemmas about float arithmetic): no overflow and no underflow of
   `k L`, and `x` within a factor `4/3` of `k L` in the sense of `hclose`.
 * The `#guard`s instantiate it at `Float` and check, in exact rational arithmetic read off the
-  bits (`NumLean.bitsValue64`; its meaning is `Float64.toReal_ofBits`), the hypotheses and the
+  bits (`NumLean.bitsValue64`; its meaning is `Float64.Lemmas.toReal_ofBits`), the hypotheses and the
   conclusion on pseudo-random rows and on rows next to the ties `(m + 1/2) ln 2`, and that the naive
   `x - k * L` is not exact.
 -/

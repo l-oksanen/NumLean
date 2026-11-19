@@ -6,17 +6,19 @@ public import NumLean.Storage.HasFlatRepr
 public import NumLean.Storage.HasFlatReprLemmas
 public import NumLean.Loop.FoldLemmas
 public import NumLean.Index.IndexType
-public import NumLean.Index.Instances.IndexType
+public import NumLean.Index.IndexTypeLemmas
 public import NumLean.Storage.SetElem
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
-public import NumLean.Index.Instances.TensorIndexType
+public import NumLean.Index.TensorIndexTypeLemmas
 public import NumLean.Index.UntypedIndex
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
-public import NumLean.Interface.Host.Internal.Array
+public import NumLean.Interface.Host.Array
 public import NumLean.Loop.ForAll
-public import NumLean.Loop.Internal.ForAllRcoNative
+public import NumLean.Loop.Range.RcoLoops
+public import Mathlib.Tactic.Ring
+public import NumLean.Scalar.ScalarOf
 
 /-!
 # Tensors
@@ -25,29 +27,31 @@ public import NumLean.Loop.Internal.ForAllRcoNative
 them by index: `xs[i]`, `xs.set i x`.
 
 * `Tensor` (the structure), `offset`, `shape`, `rank`;
-* `get`/`getElem`, `head`, `last`; `set`/`setElem`;
-* `ext`: two tensors with the same entries are equal;
-* `replicate` and `ofFn`, with their defining laws `getElem_replicate` and `getElem_ofFn`.
+* access: `get`/`xs[i]`, `head`, `last`; `set`/`xs[i] := x`;
+* construction: `replicate`, `ofFn`;
+* conversion: `ofVector`/`toVector` (the entries in the order of `toFin`), `ofArray`/`toArray`
+  (tensors of scalars and `Array`), `atLayout` (the entry at the image of an index tuple under a
+  layout, the reading that the kernel and rounding laws are stated with);
+* reinterpretation of the storage: `reindex` (to an index type of the same cardinality) and
+  `reshape` (to the index type of a `Shape`).
 
-Conversions are in `Tensor/Convert.lean` (`ofVector`/`toVector`, `ofArray`/`toArray`, `atLayout`,
-the equivalences `equivFun` and `flatEquiv`), the routine lemmas and instances in
-`Tensor/BasicLemmas.lean`, the flat view of the storage (`flat`, `uget`, `uset`) in
+The other operations are in `Tensor/Operations.lean` (tensors of tensors, growing, transpose, maps
+and reductions), `Tensor/Indirect.lean` (gathers, scatters, bucketing, ragged tensors) and
+`Tensor/LinAlg.lean` (products). The theorems about this file are in `Tensor/BasicLemmas.lean`, in
+the namespace `Tensor.Lemmas` (`Tensor.Lemmas.getElem_ofFn`, `Tensor.Lemmas.ext`, …), so that `x.`
+completion offers the functions only. The flat view of the storage (`flat`, `uget`, `uset`) is in
 `Tensor/Internal/Flat.lean`.
-
-`getElem_eq_get`, `getElem_mk`, `getComp_getElem_eq_get` and `setElem_eq_set` are lemmas that the
-proofs below need; they stay here.
 
 Instances (here): `GetElem` and `SetElem` of a `Tensor` at its own index type `I` and, at low
 priority, at an untyped index (`UntypedIndex`): on `Fin n` the raw types `Nat`, `Int`, `Int64`, `Int32`, `USize`;
-on `Idx lo hi` `Int`, `Nat`, `Int64`, `Int32`; and an `Idx` or `IdxOf` of other bounds. The normal-form simp
-lemmas (`getElem_int_eq_getElem_nat`, `getElem_nat_eq_getElem_int`, `Idx.getElem_eq_getElem_val`,
-`IdxOf.getElem_eq_getElem_val`) are in `Tensor/BasicLemmas.lean`. Instances elsewhere:
-* `Tensor/BasicLemmas.lean`: `LawfulSetElem (Tensor X I) I`, `Inhabited (Tensor X I)` (the tensor
-  of `default`) and `ToString (Tensor X I)`;
+on `Idx lo hi` `Int`, `Nat`, `Int64`, `Int32`; and an `Idx` or `IdxOf` of other bounds. `Inhabited` (the
+tensor of `default`), `ToString`, and `RealScalarOf`/`ComplexScalarOf` (the scalar of the storage).
+Instances elsewhere:
+* `Tensor/BasicLemmas.lean`: `LawfulSetElem (Tensor X I) I`, a law, next to the lemmas it rests on;
 * `Tensor/HasFlatRepr.lean`: `HasDefaultFlatRepr` and `HasFlatRepr` of `Tensor X I`, so that a
   tensor is an element of a tensor;
-* `Tensor/Instances/CopyInto.lean`: `CopyInto (Tensor X I)`;
-* `Tensor/Instances/ScalarOf.lean`: `RealScalarOf` and `ComplexScalarOf` of `Tensor X I`.
+* `Tensor/Algebra/`: the algebraic operations (`+`, `•`, …) and the Mathlib structures;
+* `Tensor/Operations.lean`: `CopyInto (Tensor X I)`.
 -/
 
 @[expose] public section
@@ -69,14 +73,21 @@ namespace Tensor
 variable {X : Type u} {I : Type v}
     {Ks K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
 
-/-! ### Preliminary definitions and theorems -/
-
+/-- The offset in the storage of the components of entry `i`. -/
 @[inline]
 def offset (i : I) : Nat := (IndexType.toFin i).1 * nX
 
+/-- The shape of a tensor whose index type has a `TensorIndexType` shape. -/
 def shape {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) : Shape r := shape
 
+/-- The rank of a tensor whose index type has a `TensorIndexType` shape. -/
 def rank {r shape} [TensorIndexType I nI r shape] (_xs : Tensor X I) : Rank := r
+
+/-! ### Proof obligations of the accessors
+
+The bounds that `get` and `set` need, and the `USize` offset of their run-time bodies. -/
+
+namespace Lemmas
 
 /-- An index below `nI * nX` is in bounds of the storage of a tensor. -/
 theorem lt_size_data (x : Tensor X I) {k : Nat} (hk : k < nI * nX) : k < ArrayType.size x.data :=
@@ -86,38 +97,46 @@ theorem offset_add_width_le_size (xs : Tensor X I) (i : I) :
     offset (nX := nX) i + nX ≤ ArrayType.size xs.data := by
   rw [xs.size_data]; exact Nat.mul_add_le_mul_of_lt nX (toFin i).2
 
-/-! ### Indexing -/
-
-@[inline]
-def get (xs : Tensor X I) (i : I) : X :=
-  HasFlatRepr.get xs.data (offset (nX := nX) i) (xs.offset_add_width_le_size i)
-
-omit [HasDefaultFlatRepr X Ks] in
-/-- Under `fitsWord`, the machine-word offset `toUSize i * nXUSize` is `offset i`. -/
-theorem uoffset_toNat (i : I) (h : fitsWord (nI * nX) = true) :
+/-- Under `fitsWord` of the storage, the machine-word offset `toUSize i * nXUSize` is `offset i`. -/
+theorem uoffset_toNat (xs : Tensor X I) (i : I) (h : fitsWord xs.data = true) :
     (IndexType.toUSize i * HasFlatRepr.nXUSize X Ks).toNat = offset (nX := nX) i := by
-  have h := lt_usize_size_of_fitsWord h
+  have h := lt_usize_size_half_of_fitsWord h
+  rw [xs.size_data] at h
   have hi : (toFin i).1 * nX < USize.size :=
-    Nat.lt_of_le_of_lt (Nat.mul_le_mul_right nX (Nat.le_of_lt (toFin i).2)) h
-  rw [IndexType.toUSize_eq, HasFlatRepr.nXUSize_eq]
+    Nat.lt_of_le_of_lt (Nat.mul_le_mul_right nX (Nat.le_of_lt (toFin i).2)) (by omega)
+  rcases Nat.eq_zero_or_pos nX with h0 | h0
+  · subst h0
+    rw [HasFlatRepr.nXUSize_eq]
+    simp [offset]
+  rw [IndexType.toUSize_eq (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right nI h0) h),
+    HasFlatRepr.nXUSize_eq]
   show (USize.ofNat (toFin i).1 * USize.ofNat nX).toNat = (toFin i).1 * nX
   rw [← USize.ofNat_mul, USize.toNat_ofNat', Nat.mod_eq_of_lt (by simpa [USize.size] using hi)]
 
-/-- The run-time body of `get` (`get_eq_getImpl`): the offset is computed in `USize`
+end Lemmas
+
+/-! ### Reading -/
+
+/-- The entry at `i`; written `xs[i]`. -/
+@[inline]
+def get (xs : Tensor X I) (i : I) : X :=
+  HasFlatRepr.get xs.data (offset (nX := nX) i) (Lemmas.offset_add_width_le_size xs i)
+
+/-- The run-time body of `get` (`Lemmas.get_eq_getImpl`): the offset is computed in `USize`
 (`IndexType.toUSize`) and the block is read with `HasFlatRepr.uget`, with no `Nat` arithmetic. The
 branch on `fitsWord` is the constant `true` in compiled code. -/
 @[inline]
 def getImpl (xs : Tensor X I) (i : I) : X :=
-  if h : fitsWord (nI * nX) then
+  if h : fitsWord xs.data then
     HasFlatRepr.uget xs.data (IndexType.toUSize i * HasFlatRepr.nXUSize X Ks)
-      (by rw [uoffset_toNat i h]; exact xs.offset_add_width_le_size i)
+      (by rw [Lemmas.uoffset_toNat xs i h]; exact Lemmas.offset_add_width_le_size xs i)
   else get xs i
 
 /-- Compiled code reads through `getImpl`. -/
-@[csimp] theorem get_eq_getImpl : @get = @getImpl := by
+@[csimp] theorem Lemmas.get_eq_getImpl : @get = @getImpl := by
   funext X I Ks K nX nI _ _ _ _ xs i
   unfold getImpl; split
-  · rename_i h; rw [HasFlatRepr.uget_eq]; simp only [uoffset_toNat i h]; rfl
+  · rename_i h; rw [HasFlatRepr.uget_eq]; simp only [Lemmas.uoffset_toNat xs i h]; rfl
   · rfl
 
 instance : GetElem (Tensor X I) I X (fun _ _ => True) where
@@ -138,49 +157,31 @@ def head {n : Nat} (x : Tensor X (Fin (n + 1))) : X := x[0]
 over a length `n + 1`. -/
 def last {n : Nat} (x : Tensor X (Fin (n + 1))) : X := x[n]
 
-theorem getElem_eq_get (xs : Tensor X I) (i : I) :
-    xs[i] = get xs i := by
-  rfl
+/-! ### Writing -/
 
-@[simp]
-theorem getElem_mk (xs : Ks) (hxs : ArrayType.size xs = nI * nX) (i : I) :
-    (Tensor.mk (X:=X) (I:=I) xs hxs)[i]
-    =
-    HasFlatRepr.get xs (offset (nX := nX) i) ((Nat.mul_add_le_mul_of_lt nX (toFin i).2).trans_eq hxs.symm) :=
-  rfl
-
-@[simp]
-theorem getComp_getElem_eq_get (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) :
-    HasFlatRepr.getComp (Ks := Ks) xs[i] j hj
-    =
-    ArrayType.get xs.data ((toFin i).1 * nX + j) (xs.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 hj)) := by
-  rw [getElem_eq_get]
-  simp [get, HasFlatRepr.getComp_get_eq_array_get, offset]
-
-/-! ### Setting -/
-
+/-- The tensor with entry `i` replaced by `x`; written `xs[i] := x` in `do` notation. -/
 @[inline]
 def set (xs : Tensor X I) (i : I) (x : X) : Tensor X I :=
-  { data := HasFlatRepr.set xs.data (offset (nX := nX) i) x (xs.offset_add_width_le_size i)
+  { data := HasFlatRepr.set xs.data (offset (nX := nX) i) x (Lemmas.offset_add_width_le_size xs i)
     size_data := by rw [HasFlatRepr.size_set]; exact xs.size_data }
 
-/-- The run-time body of `set` (`set_eq_setImpl`): the offset is computed in `USize`
+/-- The run-time body of `set` (`Lemmas.set_eq_setImpl`): the offset is computed in `USize`
 (`IndexType.toUSize`) and the block is written with `HasFlatRepr.uset`, with no `Nat` arithmetic. The
 branch on `fitsWord` is the constant `true` in compiled code. -/
 @[inline]
 def setImpl (xs : Tensor X I) (i : I) (x : X) : Tensor X I :=
-  if h : fitsWord (nI * nX) then
+  if h : fitsWord xs.data then
     { data := HasFlatRepr.uset xs.data (IndexType.toUSize i * HasFlatRepr.nXUSize X Ks) x
-        (by rw [uoffset_toNat i h]; exact xs.offset_add_width_le_size i)
+        (by rw [Lemmas.uoffset_toNat xs i h]; exact Lemmas.offset_add_width_le_size xs i)
       size_data := by rw [HasFlatRepr.uset_eq, HasFlatRepr.size_set]; exact xs.size_data }
   else set xs i x
 
 /-- Compiled code writes through `setImpl`. -/
-@[csimp] theorem set_eq_setImpl : @set = @setImpl := by
+@[csimp] theorem Lemmas.set_eq_setImpl : @set = @setImpl := by
   funext X I Ks K nX nI _ _ _ _ xs i x
   unfold setImpl; split
   · rename_i h
-    simp only [set, HasFlatRepr.uset_eq, uoffset_toNat i h]
+    simp only [set, HasFlatRepr.uset_eq, Lemmas.uoffset_toNat xs i h]
   · rfl
 
 instance : SetElem (Tensor X I) I X (fun _ _ => True) where
@@ -195,53 +196,11 @@ instance (priority := low) {I' dom} [ui : UntypedIndex I I' dom] : SetElem (Tens
   setElem xs i x h := setElem xs (UntypedIndex.ofRaw (idx := I) i h) x .intro
   setElem_valid := by intros; simp
 
-theorem setElem_eq_set (xs : Tensor X I) (i : I) (x : X) (h : True) :
-    setElem xs i x h = set xs i x := by
-  rfl
-
-@[simp]
-theorem getElem_set_eq (xs : Tensor X I) (i : I) (x : X) (h : True) :
-    (setElem xs i x h)[i] = x := by
-  simp [setElem_eq_set, set, offset]
-
-@[simp]
-theorem getElem_set_ne (xs : Tensor X I) (i j : I) (x : X)
-    (hi : True) (hj : True) (h : i ≠ j) :
-    (setElem xs i x hi)[j] = xs[j] := by
-  have hne : (IndexType.toFin j).1 ≠ (IndexType.toFin i).1 := fun heq =>
-    h ((IndexType.equivFin (I := I)).injective (Fin.ext heq.symm))
-  have hsep : offset (nX := nX) j + nX ≤ offset (nX := nX) i ∨
-      offset (nX := nX) i + nX ≤ offset (nX := nX) j :=
-    Nat.mul_add_le_or_mul_add_le_of_ne nX hne
-  simpa [setElem_eq_set, getElem_eq_get, get, set, offset] using
-    (HasFlatRepr.get_set_ne xs.data (offset (nX := nX) i) (offset (nX := nX) j) x
-      (xs.offset_add_width_le_size i) hsep (xs.offset_add_width_le_size j))
-
-/-! ### Extensionality -/
-
-@[ext]
-theorem ext {xs ys : Tensor X I} (h : (i : I) → xs[i] = ys[i]) : xs = ys := by
-  rcases xs with ⟨xs, hxs⟩
-  rcases ys with ⟨ys, hys⟩
-  simp only [mk.injEq]
-  apply HasFlatRepr.array_ext (nX := nX) xs ys hxs hys
-  intro k j hk hj
-  have hi : k < nI := Nat.lt_of_mul_lt_mul_right
-    (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right (Nat.zero_lt_of_lt hj)) hk)
-  have hcomp := congrArg (fun x => HasFlatRepr.getComp (Ks := Ks) x j hj)
-    (h (IndexType.fromFin ⟨k, hi⟩))
-  simpa [IndexType.toFin_fromFin, offset] using hcomp
-
 /-! ### Construction -/
 
+/-- The tensor with every entry equal to `x`. -/
 def replicate (x : X) : Tensor X I :=
   { data := HasFlatRepr.replicate (Ks := Ks) nI x, size_data := HasFlatRepr.size_replicate nI x }
-
-@[simp]
-theorem getElem_replicate (x : X) (i : I) :
-    (replicate (X := X) (I := I) x)[i] = x := by
-  simp only [getElem_eq_get, get, replicate, offset]
-  exact HasFlatRepr.get_replicate_eq nI x _ (toFin i).2
 
 /-- The tensor with entry `f i` at `i`: one `HasFlatRepr.ofFn`, nothing is filled first. -/
 @[inline]
@@ -249,11 +208,94 @@ def ofFn (f : I → X) : Tensor X I :=
   { data := HasFlatRepr.ofFn (Ks := Ks) nI fun k => f (fromFin k)
     size_data := HasFlatRepr.size_ofFn nI _ }
 
-@[simp]
-theorem getElem_ofFn (f : I → X) (i : I) : (ofFn f)[i] = f i := by
-  simp only [getElem_eq_get, get, ofFn, offset]
-  rw [HasFlatRepr.get_ofFn nI _ _ (toFin i).2]
-  simp [IndexType.fromFin_toFin]
+instance [Inhabited X] : Inhabited (Tensor X I) where
+  default := replicate default
+
+open TensorIndexType in
+instance {I nI r shape} [IndexType I nI] [TensorIndexType I nI r shape] [ToString X] :
+    ToString (Tensor X I) where
+  toString x := FinHTuple.printTensor shape (fun i => x[fromFinHTuple (I:=I) i])
+
+/-- The real scalar of a tensor is the real scalar of its storage scalar. Nested tensors
+`Tensor (Complex64^[2]) (Fin 3)` read the same storage scalar. -/
+instance instRealScalarOf {R : Type} [RealScalarOf K R] : RealScalarOf (Tensor X I) R := ⟨⟩
+
+/-- The complex scalar of a tensor is the complex scalar of its storage scalar. -/
+instance instComplexScalarOf {C : Type} [ComplexScalarOf K C] : ComplexScalarOf (Tensor X I) C :=
+  ⟨⟩
+
+/-! ### Conversion -/
+
+/-- The tensor whose entry `i` is `xs[toFin i]`. -/
+def ofVector (xs : Vector X nI) : Tensor X I :=
+  ofFn fun i => xs[IndexType.toFin i]
+
+/-- The values of the tensor, in the order of `toFin`. -/
+def toVector (xs : Tensor X I) : Vector X nI :=
+  Vector.ofFn fun k => xs[(fromFin k : I)]
+
+/-- The entry of `xs` at the image `m i` of the index tuple `i` under a layout `m` into `h(n)`:
+`xs[(m i : Nat)]`, with the bound from the layout. The kernel laws address their operands with it.
+(`Tensor.at` is not possible: `at` is a keyword.) -/
+def atLayout {n : Nat} {r : Rank} {shape : Shape r} (xs : Tensor X (Fin n)) (m : Layout shape h(n))
+    (i : FinHTuple shape) : X :=
+  xs[(m i : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _)
+
+section ScalarFlat
+
+variable {R Rs : Type _} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {I' : Type _} {n : Nat}
+  [IndexType I' n]
+
+/-- The tensor of scalars whose storage is the array `a` (`ArrayType.ofArray`; at `Buffer` this is
+`Buffer.ofArray`). The entries are taken in the order of `IndexType.toFin`, i.e. row-major for
+products: entry `i` is `a[toFin i]` (`Lemmas.getElem_ofArray`). -/
+@[inline]
+def ofArray (a : Array R) (h : a.size = n) : Tensor R I' :=
+  { data := ArrayType.ofArray a
+    size_data := by rw [ArrayType.size_eq, ArrayType.toArray_ofArray, h, Nat.mul_one] }
+
+/-- The scalars of a tensor in storage order (`ArrayType.toArray`); the inverse of `ofArray`. -/
+@[inline]
+def toArray (x : Tensor R I') : Array R := ArrayType.toArray x.data
+
+end ScalarFlat
+
+/-! ### Reindexing and reshaping
+
+`reindex` and `reshape` reinterpret the storage under another index type of the same cardinality,
+with no copy. `reshape` finds the index type of the target shape with the class `IndexTypeOfShape`
+(`Index/Shape.lean`). -/
+
+/-- Tactic used to prove that reshaping a tensor is valid. -/
+macro "valid_reshape_tactic" : tactic =>
+  `(tactic| (first | simp | decide | ring | (simp; ring) | (cbv; ring)))
+
+section Reindex
+
+variable {J : Type w} {nJ : Nat}
+
+/-- Reinterpret tensor storage with a directly supplied new index type of the same cardinality. -/
+def reindex [IndexType J nJ] (x : Tensor X I)
+    (matching_size : nI = nJ := by valid_reshape_tactic) : Tensor X J :=
+  { data := x.data, size_data := by rw [x.size_data, matching_size] }
+
+/-- Reshape tensor given `shape : Shape r` which is usually given as `h(n₁, ..., nᵣ)` where
+`n₁, ..., nᵣ` are the dimension sizes of the new shape.
+
+Examples:
+  - `x.reshape h(3,5) : Float64^[3,5]` for `x : Float64^[15]`
+  - `A.reshape h(12) : Float64^[12]` for `A : Float64^[4,3]`
+  - `A.reshape h(3,2,2) : Float64^[3,2,2]` for `A : Float64^[4,3]`
+  - `y.reshape h(m + 1, n) : Float64^[m + 1, n]` for `y : Float64^[m * n + n]`
+
+This function requires a proof `matching_size` that the new shape has the same number of elements
+as the old shape. Use `reindex` when the target index type `J` is already known. -/
+def reshape {r : Rank} (x : Tensor X I) (shape : Shape r)
+    {J} [IndexTypeOfShape shape J] [IndexType J nJ]
+    (matching_size : nI = nJ := by valid_reshape_tactic) : Tensor X J :=
+  x.reindex (J := J) matching_size
+
+end Reindex
 
 end Tensor
 

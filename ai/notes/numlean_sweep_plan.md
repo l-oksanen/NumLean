@@ -167,7 +167,7 @@ Removed:
 - S15 / T24 / `Rounding.lean:23` docstrings and comments (no declaration changed): the `Complex*/RealAction.lean` docs now say the real action has no rounding law yet and point to `Complex*/Rounding.lean` (`LawfulRoundingRCOps`) and `Complex*/TensorRounding.lean` (`LawfulRoundingComplexTensorRingOps`), as do the `Complex*/Basic.lean` docs of the `OfScientific` instances; history words removed from `Real/ComplexModel.lean` ('hierarchy cleanup A7') and `IEEE/OfBits.lean` (LeanSpecialFunctions); the `rnorm_error_le` bullet of `Tensor/Algebra/Rounding.lean` cites the class law `ROps.re_eq` instead of 're a = a'; `Tensor/View.lean` lost the todo, the commented notation sketches and the 'maybe call this copy' comment; typos fixed in `Tensor/View.lean` and `Tensor/Algebra/Ops.lean`.
 - I24 / I27 docs and empty files: the `IndexType` docstring now describes `toFin`/`fromFin` and the unconditional inverse laws. Removed module: `NumLean/Interfaces/Module/Basic.lean` (only a comment; its explanation, no `ModuleOps` because the operation is `SMul K X`, is now the module docstring of `Interfaces/Module.lean` (moved to `Interfaces/Algebra/Module.lean` in review round 1); `Module/Lawful.lean` imports `Mathlib.Algebra.Module.Basic` itself). `Interfaces/Algebra/RNorm.lean` lost the `export` that repeated `Interfaces/Algebra.lean` and the `Field` import that existed only for it, and `class RNorm` has a docstring; `NormedGroup/Basic.lean`, which got the exported names through it, imports `NumLean.Interfaces.Algebra` instead. `VMul` carries the matrix-multiplication docstring (the `*ᵥ` notation is unchanged); typos fixed. The empty heading `### The specification storage` of `ArrayType.lean` is gone.
 - Doubled `public section`: 13 files (`Interfaces/Fold/{Basic,Commute,Embedding,Fin,RangeIso,RcoNative}`, `Meta/ForAll/{Basic,HTuple,Notation,RcoNative}`, `Data/HTuple/Fold`, `Data/Prod/{Fold,Order}`) had `@[expose] public section` followed by a plain `public section`. Tested with a two-module scratch project: a nested plain `public section` does NOT reset exposure (the body of a `def` in `@[expose] public section` followed by `public section` is still unfolded by `rfl` in an importing module), so the second line was redundant and is removed; the remaining line is `@[expose] public section`.
-- V24 docstrings: `Data/Vector/TensorType.lean` (own docstrings for `copySliceSelf`, `swapSlice`, `swapSliceSelf` and the `getElem_*SliceSelf` lemmas, 'slice' for 'splice'), `FinHTupleMap.Bijective`, 'For every' in two `FinHTupleMap` docstrings, the `rowMajorMap`/`colMajorMap` lemma docstrings, and `section Lexicographic` in `HTuple/Order.lean` now ends before the `Range` part (an empty `section Elementwise` was dropped). Removed the unused `{m}` binder of `Vector.getElem_copySliceSelf` (its one caller in `Interfaces/TensorType.lean` passed `(m := n)`). Removed `set_option linter.unusedVariables false` from `Data/Vector/TensorType.lean` and `Data/Vector/TensorAlgebra/Core.lean`; the unused hypothesis binders it uncovered are now prefixed with `_` (`_h`, `_hdst`, `_hxmap`, `_hymap`, `_hamap`, `_hcmap`, `_hmap'`, ...), a rename of binder names only.
+- V24 docstrings: `Data/Vector/TensorType.lean` (own docstrings for `copySliceSelf`, `swapSlice`, `swapSliceSelf` and the `getElem_*SliceSelf` lemmas, 'slice' for 'splice'), `FinHTupleMap.Bijective`, 'For every' in two `FinHTupleMap` docstrings, the `rowMajorMap`/`colMajorMap` lemma docstrings, and `section Lexicographic` in `HTupleOrder.lean` now ends before the `Range` part (an empty `section Elementwise` was dropped). Removed the unused `{m}` binder of `Vector.getElem_copySliceSelf` (its one caller in `Interfaces/TensorType.lean` passed `(m := n)`). Removed `set_option linter.unusedVariables false` from `Data/Vector/TensorType.lean` and `Data/Vector/TensorAlgebra/Core.lean`; the unused hypothesis binders it uncovered are now prefixed with `_` (`_h`, `_hdst`, `_hxmap`, `_hymap`, `_hamap`, `_hcmap`, `_hmap'`, ...), a rename of binder names only.
 - Kept (decision 1): `Mathlib/AdjointSpace/{Basic,Adjoint,Calculus,Submodule}`.
 
 `Tests/Visualize.lean` keeps only the generic `#visualize` examples on `NumLean.Meta.Visualize` (LaTeX values, `prodBox`, arrays, `animation`, `scene3D`); the CuTe layouts, `CuteVis.*`, `highRankLayout` and the `HTuple.Profile`/`Shape` visualizations are removed.
@@ -3521,8 +3521,8 @@ not a free-standing bound.
 ### s10: HTuple pointwise operations through `map`/`map₂` (V13, 2026-10-29)
 
 `HTuple.add`, `mul`, `sub` are `map₂ (· + ·)` etc., `neg` and `smul r` are `map (- ·)` and
-`map (r • ·)`, all `@[inline, specialize]` one-liners in `HTuple/Ops.lean`. `HTuple.get_map₂` is new
-(`HTuple/Basic.lean`); `get_add`, `get_mul`, `get_sub`, `get_neg`, `get_smul` in `HTuple/Algebra.lean` are
+`map (r • ·)`, all `@[inline, specialize]` one-liners in `HTupleAlgebra.lean`. `HTuple.get_map₂` is new
+(`HTuple/Basic.lean`); `get_add`, `get_mul`, `get_sub`, `get_neg`, `get_smul` in `HTupleAlgebra.lean` are
 one-liners from `get_map`/`get_map₂`. `HTuple.zipWith` (alias of `map₂`) and `HTuple.foldMap` had no
 user and are deleted. `innerWith` keeps its recursive definition (layout evaluation path).
 
@@ -3544,7 +3544,7 @@ boxing, so the benchmarks were not rerun.
 
 ### s11: HTuple and Vector pointwise algebra by transfer (V10, 2026-10-29)
 
-`HTuple/Algebra.lean` and `Vector/Algebra.lean` build `Semigroup`, `CommSemigroup`, `Monoid`,
+`HTupleAlgebra.lean` and `Vector/Algebra.lean` build `Semigroup`, `CommSemigroup`, `Monoid`,
 `CommMonoid`, `AddCommMonoid`, `AddCommGroup`, `Module`, `Semiring`, `CommSemiring` (and `Ring`, new
 for HTuple together with `CommRing`) with `Function.Injective.*` along `HTuple.get` /
 `Vector.toFn` (`fun x i => x[i]`, injective by `HTuple.ext` / `Vector.ext`). The data arguments are
@@ -3601,7 +3601,7 @@ are not `FinHTuple`s (`(f x).toScalar`, `h(k).toScalar`), which is what the layo
 `coe_coe`, `coe_toFin_nat`, `coe_toFin_nat'` (same statement as `coe_toFin_nat`), `coe_eq_toNat`
 (rewrote the other way and fought `coe_eq_val_toScalar`), `ofNatLt_toNat`, `coe_ofNatLt`,
 `coe_val_ofNatLt` (each follows from the normal form and `ofNatLt_val_toScalar`); none had a user by
-name. In `HTuple/Algebra.lean`, `coe_natCast_leaf` is deleted and `natCast_eq_toScalar` stays
+name. In `HTupleAlgebra.lean`, `coe_natCast_leaf` is deleted and `natCast_eq_toScalar` stays
 (`natCast_leaf` is the different statement `(n : HTuple Nat .leaf) = .leaf n`). No other module needed
 a change.
 
@@ -3669,7 +3669,7 @@ lambdas (`instAddF2._lam_0` etc.) differ only in binder names (Mathlib's `x y` a
   `Real.sqrt_sq_add_sq_le_mul` in `Mathlib/Analysis/SpecialFunctions/Sqrt.lean`; a grep of Mathlib finds
   no equivalent. `Prod/Algebra/NormedGroup.lean` imports that file.
 - `nat_lt_of_mem_zero_div` (`HTuple.Range`) is now `Nat.lt_of_mem_zero_div` in
-  `Mathlib/Data/Nat/Block.lean` (no `RcoNative` import is needed there); `HTuple/Order.lean` keeps its
+  `Mathlib/Data/Nat/Block.lean` (no `RcoNative` import is needed there); `HTupleOrder.lean` keeps its
   `grind_htuple_order →` tag with `attribute [grind_htuple_order →] Nat.lt_of_mem_zero_div`.
 - `blockComponent_lt` no longer exists (Phase 5 s2), nothing to move.
 
@@ -3890,7 +3890,7 @@ Raw outputs are in `/tmp/p6s25/` (solo `tensorOpsBenchmark.N.out`, `shortRowBenc
 | `get_tensorGer_rowMajor`, `get_tensorGemv_rowMajor`, `get_tensorGemm_rowMajor` with `(by get_elem_tactic)` in the statement | same names, stated over `FinHTuple` arguments and `toFin` | s4 |
 | `Tensor.Layout.mem_rangeNat_id`, `Tensor.Layout.rangeNatInv_id` | new `@[simp]` lemmas (`Data/Tensor/Layout.lean`) | s4 |
 | the 18 rounding law fields summing over `Fin N` (`LawfulRoundingTensorRingOps`, `LawfulRoundingComplexTensorRingOps`: `tensorSum_error_le`, `tensorDot_error_le`, `tensorGemv_error_le`, `tensorGemm_error_le`) | same names, sums over `FinHTuple shape`/`cols`/`ks`; `tensorDot_id_error_le` keeps `Fin N` | s6, s7 |
-| the hand-written `(HTuple.Range.mem_iff_le_lt.mp h).2` (≈ 20 sites) | `HTuple.Range.lt_of_mem_zero_range` (new, `HTuple/Order.lean`) | s9 |
+| the hand-written `(HTuple.Range.mem_iff_le_lt.mp h).2` (≈ 20 sites) | `HTuple.Range.lt_of_mem_zero_range` (new, `HTupleOrder.lean`) | s9 |
 | `HTuple.zipWith`, `HTuple.foldMap` | deleted (no user); `HTuple.add/mul/sub` are `map₂`, `neg`/`smul` are `map`; new `HTuple.get_map₂` | s10 |
 | hand-written `HTuple` algebra instance fields (`instSemigroup` … `instCommSemiring`), `Vector` ones, `instNumLeanRing` | same instance names, `Function.Injective.*` along `HTuple.get` / `Vector.toFn`; new `instRing`, `instCommRing` (HTuple), `get_injective`, `get_npow`, `get_natCast`, `get_intCast`, `getAddMonoidHom`, `Vector.getElem_npow`, `toFn_*` | s11 |
 | `HTuple.inner`, `HTuple.innerWith`, `HTuple.inner_*` | `HTuple.dot`, `HTuple.dotWith`, `HTuple.dot_*` (also `rowMajorIndex_eq_dot_rowMajorStride`, `colMajorIndex_eq_dot_colMajorStride`, `map_dot_basisTuple`) | s12 |
@@ -5174,7 +5174,7 @@ per-phase table has one, the step.
 | `get_tensorGer_rowMajor`, `get_tensorGemv_rowMajor`, `get_tensorGemm_rowMajor` with `(by get_elem_tactic)` in the statement | same names, stated over `FinHTuple` arguments and `toFin` | 6 s4 |
 | `Tensor.Layout.mem_rangeNat_id`, `Tensor.Layout.rangeNatInv_id` | new `@[simp]` lemmas (`Data/Tensor/Layout.lean`) | 6 s4 |
 | the 18 rounding law fields summing over `Fin N` (`LawfulRoundingTensorRingOps`, `LawfulRoundingComplexTensorRingOps`: `tensorSum_error_le`, `tensorDot_error_le`, `tensorGemv_error_le`, `tensorGemm_error_le`) | same names, sums over `FinHTuple shape`/`cols`/`ks`; `tensorDot_id_error_le` keeps `Fin N` | 6 s6, s7 |
-| the hand-written `(HTuple.Range.mem_iff_le_lt.mp h).2` (≈ 20 sites) | `HTuple.Range.lt_of_mem_zero_range` (new, `HTuple/Order.lean`) | 6 s9 |
+| the hand-written `(HTuple.Range.mem_iff_le_lt.mp h).2` (≈ 20 sites) | `HTuple.Range.lt_of_mem_zero_range` (new, `HTupleOrder.lean`) | 6 s9 |
 | `HTuple.zipWith`, `HTuple.foldMap` | deleted (no user); `HTuple.add/mul/sub` are `map₂`, `neg`/`smul` are `map`; new `HTuple.get_map₂` | 6 s10 |
 | hand-written `HTuple` algebra instance fields (`instSemigroup` … `instCommSemiring`), `Vector` ones, `instNumLeanRing` | same instance names, `Function.Injective.*` along `HTuple.get` / `Vector.toFn`; new `instRing`, `instCommRing` (HTuple), `get_injective`, `get_npow`, `get_natCast`, `get_intCast`, `getAddMonoidHom`, `Vector.getElem_npow`, `toFn_*` | 6 s11 |
 | `HTuple.inner`, `HTuple.innerWith`, `HTuple.inner_*` | `HTuple.dot`, `HTuple.dotWith`, `HTuple.dot_*` (also `rowMajorIndex_eq_dot_rowMajorStride`, `colMajorIndex_eq_dot_colMajorStride`, `map_dot_basisTuple`) | 6 s12 |

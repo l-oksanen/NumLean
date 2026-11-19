@@ -2,16 +2,17 @@ module
 
 public import NumLean.Index.HTuple
 public import NumLean.Index.HTupleLemmas
-public import NumLean.Index.HTupleNotation
-public import NumLean.Index.HTuple.Refines
+public import NumLean.Index.HTuple.Notation
+public import NumLean.Index.HTuple.RefinesLemmas
 public import NumLean.Index.Internal.Descriptor
-public import NumLean.Index.Range
-public import NumLean.Index.RangeLemmas
+public import NumLean.Index.HTuple.Range
+public import NumLean.Index.HTuple.RangeLemmas
 
 @[expose] public section
 
 namespace NumLean
 
+open NumLean.HTuple.Profile.Lemmas
 namespace Tests
 
 namespace HTupleProfileRefines
@@ -28,7 +29,7 @@ example {p q : HTuple.Profile} [p.StrictlyRefines q] : p.Refines q :=
   inferInstance
 
 example (p : HTuple.Profile) : p.StrictlyRefines p → False :=
-  HTuple.Profile.not_strictlyRefines_self p
+  HTuple.Profile.Lemmas.not_strictlyRefines_self p
 
 end HTupleProfileRefines
 

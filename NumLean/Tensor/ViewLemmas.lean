@@ -5,12 +5,12 @@ public import NumLean.Tensor.View
 /-!
 # Lemmas about views
 
-The laws of `Tensor/View.lean`:
+The laws of `Tensor/View.lean`, in the namespace `NumLean.Tensor.Lemmas`:
 
 * `InjectiveView.add_toView`, `add_tensor_toView`, `sub_toView`, `sub_tensor_toView`: the `+` and `-`
   of an injective view with another view or tensor are the ones with its `View`;
-* `View.index`, the index of the data that entry `j` of a view reads, with `data_toView`,
-  `data_mkView`, `index_toView`;
+* `View.data_toView`, `View.data_mkView`, `View.index_toView`: the data of the identity view and of
+  a view by a layout, and the index `View.index` of the identity view;
 * `View.getElem_extract`, `InjectiveView.getElem_set` and `InjectiveView.getElem_set_ne`: the
   entries of the copy of a view and of a view written into an injective view. They need the index
   types to be flat-indexed row-major (`TensorIndexType.RowMajor`).
@@ -18,7 +18,9 @@ The laws of `Tensor/View.lean`:
 
 @[expose] public section
 
-namespace NumLean.Tensor
+open NumLean.Tensor.Lemmas
+
+namespace NumLean.Tensor.Lemmas
 
 section BasicOperations
 
@@ -54,7 +56,7 @@ section Entries
 
 /-! ### Entries of a view
 
-`View.index v j` is the index of `v.data` that entry `j` of the view reads, and
+Entry `j` of the view reads `v.data[v.index j]` (`View.index`, in `Tensor/View.lean`), and
 `View.getElem_extract` says that entry `j` of the copy `v.extract` is `v.data[v.index j]`. Writing
 `src` into an injective view `dst` puts `src.data[src.index j]` at `dst.toView.index j`
 (`InjectiveView.getElem_set`) and leaves every index that `dst` does not read unchanged
@@ -72,10 +74,7 @@ variable
 
 namespace View
 
-/-- The index of `v.data` that entry `j` of the view `v` reads: the tuple of `j` mapped by the
-layout of `v`. -/
-def index (v : View X J I) (j : J) : I :=
-  TensorIndexType.fromFinHTuple (v.layout.evalFin (TensorIndexType.toFinHTuple j))
+open NumLean.Tensor.View
 
 /-- The data of the identity view of `x` is `x`. -/
 @[simp]
@@ -90,7 +89,7 @@ theorem data_mkView (x : Tensor X I) {r} {shape : Shape r} (layout : Layout shap
 /-- The identity view of a tensor reads entry `i` at index `i`. -/
 @[simp]
 theorem index_toView (x : Tensor X I) (i : I) : x.asView.index i = i := by
-  simp only [index, Tensor.asView, Tensor.toView, FinHTupleMap.evalFin, FinHTupleMap.id_eval]
+  simp only [index, Tensor.asView, Tensor.toView, FinHTupleMap.evalFin, FinHTupleMap.Lemmas.id_eval]
   exact TensorIndexType.fromFinHTuple_toFinHTuple i
 
 /-- The tuple of `jshape.prod h(nX)` at the flat position of component `c` of entry `j` is the
@@ -115,11 +114,11 @@ private theorem flatLayout_eval_prod [TensorIndexType.RowMajor I nI irank ishape
     (j : J) (c : ℕ) :
     (v.flatLayout (.prod (TensorIndexType.toFinHTuple j).val h(c)) : Nat)
       = (toFin (v.index j)).1 * nX + c := by
-  simp only [flatLayout, FinHTupleMap.eval_cast, FinHTupleMap.linearizeRowMajor,
-    FinHTupleMap.eval_comp, FinHTupleMap.eval_pair, FinHTupleMap.id_eval,
-    FinHTupleMap.eval_rowMajorMap]
+  simp only [flatLayout, FinHTupleMap.Lemmas.eval_cast, FinHTupleMap.linearizeRowMajor,
+    FinHTupleMap.Lemmas.eval_comp, FinHTupleMap.Lemmas.eval_pair, FinHTupleMap.Lemmas.id_eval,
+    FinHTupleMap.Lemmas.eval_rowMajorMap]
   simp [HTuple.rowMajorIndex, index, TensorIndexType.RowMajor.toFin_eq_rowMajorIndex (I := I),
-    TensorIndexType.fromFinHTuple, FinHTupleMap.evalFin_val]
+    TensorIndexType.fromFinHTuple, FinHTupleMap.Lemmas.evalFin_val]
   ring
 
 /-- Entry `j` of the copy `v.extract` of a view is the entry of `v.data` at `v.index j`. Both index
@@ -144,6 +143,8 @@ end View
 
 namespace InjectiveView
 
+open NumLean.Tensor.InjectiveView
+
 /-- Writing `src` into the injective view `dst` puts entry `j` of `src` at the index of `dst.data`
 that entry `j` of `dst` reads. `I` and `L` must be flat-indexed row-major
 (`TensorIndexType.RowMajor`). -/
@@ -160,10 +161,10 @@ theorem getElem_set [HasDefaultFlatRepr R Rs] [TensorType Rs]
     ⟨.prod (TensorIndexType.toFinHTuple j).val h(c), ⟨(TensorIndexType.toFinHTuple j).2, hc⟩⟩
   have hdst := View.flatLayout_eval_prod dst.toView j c
   have hsrc := View.flatLayout_eval_prod src j c
-  simp only [set, flat_ofFlat]
-  have hmem := FinHTupleMap.mem_rangeNat_of_eval_eq _ t hdst
+  simp only [InjectiveView.set, flat_ofFlat]
+  have hmem := FinHTupleMap.Lemmas.mem_rangeNat_of_eval_eq _ t hdst
   simp only [TensorType.getElem_copySlice, hmem, ↓reduceDIte,
-    FinHTupleMap.rangeNatInv_eq_of_eval_eq _ dst.injective_flatLayout t hdst]
+    FinHTupleMap.Lemmas.rangeNatInv_eq_of_eval_eq _ (InjectiveView.injective_flatLayout dst) t hdst]
   exact getElem_nat_congr _ hsrc _ _
 
 /-- Writing into the injective view `dst` leaves every index of `dst.data` that no entry of `dst`
@@ -178,7 +179,7 @@ theorem getElem_set_ne [HasDefaultFlatRepr R Rs] [TensorType Rs]
   intro c hc
   rw [getComp_getElem_eq_get, getComp_getElem_eq_get, get_data_eq_getElem_flat,
     get_data_eq_getElem_flat]
-  simp only [set, flat_ofFlat]
+  simp only [InjectiveView.set, flat_ofFlat]
   have hmem : (toFin i).1 * nX + c ∉ dst.toView.flatLayout.rangeNat := by
     rintro ⟨⟨t, ht⟩, heq⟩
     cases t with | prod a b => cases b with | leaf b =>
@@ -198,4 +199,4 @@ end InjectiveView
 
 end Entries
 
-end NumLean.Tensor
+end NumLean.Tensor.Lemmas

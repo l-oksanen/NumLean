@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Scalar.Internal.Complex64.HasFlatRepr
+public import NumLean.Scalar.Complex64.Storage
 public import NumLean.Tensor.BasicLemmas
 public import Tests.Util
 

@@ -99,8 +99,8 @@ example {a b : HTuple Nat .leaf} {c d : HTuple Nat q} : (a.prod c) <ₑ (b.prod 
   intro h hle
   cases a
   cases b
-  simp only [HTuple.elementwiseLT_prod, HTuple.elementwiseLT_leaf,
-    HTuple.elementwiseLE_leaf] at h hle
+  simp only [HTuple.Lemmas.elementwiseLT_prod, HTuple.Lemmas.elementwiseLT_leaf,
+    HTuple.Lemmas.elementwiseLE_leaf] at h hle
   exact (Nat.not_le_of_gt h.1) hle
 
 example [LE α] {a : α} {b : HTuple α .leaf} :
@@ -135,27 +135,27 @@ example {p : HTuple.Profile} {src : HTuple Nat p} {dst : HTuple Nat .leaf}
     False := by
   cases dst with
   | leaf n =>
-      have hlt := map.eval_toScalar_lt_of_mem i h
+      have hlt := (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem map) i h
       exact (Nat.not_le_of_gt hlt) (by
-        simpa [HTuple.elementwiseLE_leaf] using h')
+        simpa [HTuple.Lemmas.elementwiseLE_leaf] using h')
 
 example {m : Nat}
     {r : HTuple.Profile} {shape : HTuple Nat r} {dstMap : FinHTupleMap shape h(m)} {i : HTuple ℕ r}
     {h : i ∈ 0...shape} :
     (dstMap i).toScalar < m := by
-  exact dstMap.eval_toScalar_lt_of_mem i h
+  exact (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem dstMap) i h
 
 example {m n : Nat}
     {r : HTuple.Profile} {shape : HTuple Nat r} {dstMap : FinHTupleMap shape h(m)} {i : HTuple ℕ r}
     {h : i ∈ 0...shape} :
     (dstMap i).toScalar < m + n := by
-  have hlt := dstMap.eval_toScalar_lt_of_mem i h
+  have hlt := (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem dstMap) i h
   omega
 
 theorem t4 {p} (x : HTuple ℕ p) : 0 ≤ₑ x := by grind only [grind_htuple_order]
 theorem t5 {p} {shape : HTuple ℕ p} (x : FinHTuple shape) : x.1 <ₑ shape := by grind only [grind_htuple_order]
 theorem t6 {p q} {src : HTuple ℕ p} {dst : HTuple ℕ q} (f : FinHTupleMap src dst) (i : HTuple ℕ p) (h : i <ₑ src) : f i <ₑ dst := by grind
-theorem t9 {i : HTuple ℕ .leaf} {n : Nat} : n ≤ (i : Nat) ↔ h(n) ≤ₑ i := by grind only [= HTuple.elementwiseLE_leaf']
+theorem t9 {i : HTuple ℕ .leaf} {n : Nat} : n ≤ (i : Nat) ↔ h(n) ≤ₑ i := by grind only [= HTuple.Lemmas.elementwiseLE_leaf']
 variable {p} {src : HTuple ℕ p} {n} (f : FinHTupleMap src h(n)) (xs : Vector α n) (i : HTuple ℕ p) (hi : i ∈ 0...src)
 
 example : f i <ₑ h(n) := by grind

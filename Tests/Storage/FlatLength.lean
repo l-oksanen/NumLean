@@ -8,7 +8,7 @@ public import NumLean
 The flat length of tensors is normalized: `HasFlatRepr` gives `nI` at `Float^[I]`,
 `nI * nJ` at `Float^[I, J]` and `nI + nJ` at `Float^[I] × Float^[J]`, not `nI * 1`,
 `nI * nJ * 1`, `nI * 1 + nJ * 1`; numerals evaluate. A nested `Tensor (Float^[J]) I` has length
-`Tensor.flatLength nI nJ`, equal to `nI * nJ` by `Tensor.flatLength_eq_mul`.
+`Tensor.flatLength nI nJ`, equal to `nI * nJ` by `Tensor.Lemmas.flatLength_eq_mul`.
 -/
 
 namespace NumLean.Tests.FlatLength
@@ -40,7 +40,7 @@ example : lenOf (Float^[I] × Float^[J]) = nI + nJ := rfl
 example : lenOf (Float^[3, 4]) = 12 := rfl
 
 /-- The residue: a nested tensor has length `flatLength nI nJ`, `nI * nJ` by a lemma. -/
-example : lenOf (Tensor (Float^[J]) I) = nI * nJ := Tensor.flatLength_eq_mul nI nJ
+example : lenOf (Tensor (Float^[J]) I) = nI * nJ := Tensor.Lemmas.flatLength_eq_mul nI nJ
 
 /-! ## A SciLean-style Jacobian signature -/
 
@@ -61,7 +61,7 @@ end Generic
 /-! ## Entries of tensors of tensors
 
 `flatLength_one` is not `[simp]`, so `simp` does not rewrite the instance index
-`flatLength nJ 1` and `Tensor.getElem_ofFn` still matches. -/
+`flatLength nJ 1` and `Tensor.Lemmas.getElem_ofFn` still matches. -/
 
 section Nested
 

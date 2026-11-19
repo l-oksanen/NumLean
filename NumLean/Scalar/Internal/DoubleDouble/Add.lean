@@ -6,10 +6,10 @@ public import NumLean.Scalar.DoubleDoubleLemmas
 /-!
 # Proofs for double-double addition
 
-`NumLean.Internal.DoubleDouble.normalize_spec`, the proof behind `DoubleDouble.normalize_spec`,
+`NumLean.Internal.DoubleDouble.normalize_spec`, the proof behind `DoubleDouble.Lemmas.normalize_spec`,
 and the two cases of the accuracy of `DoubleDouble.add`: `add_spec_of_not_isBinaryFloat` (the sum of
-the high parts rounds) and `add_spec_of_isBinaryFloat` (it is exact); `DoubleDouble.add_spec` in
-`NumLean/Scalar/DoubleDoubleSpec.lean` combines them.
+the high parts rounds) and `add_spec_of_isBinaryFloat` (it is exact); `DoubleDouble.Lemmas.add_spec` in
+`NumLean/Scalar/DoubleDouble/Spec.lean` combines them.
 
 The two cases (the pure-ℝ analysis is in `NumLean/Mathlib/Rounding/DoubleWord.lean`):
 
@@ -39,11 +39,11 @@ open IEEEBinary
 
 namespace Internal.DoubleDouble
 
-open NumLean.DoubleDouble
+open NumLean.DoubleDouble NumLean.DoubleDouble.Lemmas
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
-/-- The proof of `DoubleDouble.normalize_spec`: `normalize` is exact on a pair with `|lo| ≤ |hi|`,
+/-- The proof of `DoubleDouble.Lemmas.normalize_spec`: `normalize` is exact on a pair with `|lo| ≤ |hi|`,
 and the result is normalized. -/
 theorem normalize_spec {x : DoubleDouble F} (hhi : ROps.IsFinite x.hi) (hlo : ROps.IsFinite x.lo)
     (hord : |toReal x.lo| ≤ |toReal x.hi|) (hover : |x.eval| ≤ maxFinite F) :
@@ -58,10 +58,12 @@ end Internal.DoubleDouble
 
 namespace DoubleDouble
 
+
+open NumLean.DoubleDouble.Lemmas
 variable {F : Type} [ROps F] [IEEEBinary F]
 
 /-- The rounding error of the sum of a TwoSum, in the standard model. -/
-private theorem abs_twoSum_snd_le {a b : F} (hs : ROps.IsFinite (twoSum a b).1)
+private theorem Lemmas.abs_twoSum_snd_le {a b : F} (hs : ROps.IsFinite (twoSum a b).1)
     (h : toReal (twoSum a b).1 + toReal (twoSum a b).2 = toReal a + toReal b) :
     |toReal (twoSum a b).2| ≤ unitRoundoff F * |toReal a + toReal b| := by
   have he := add_error_le (a := a) (b := b) hs
@@ -70,13 +72,14 @@ private theorem abs_twoSum_snd_le {a b : F} (hs : ROps.IsFinite (twoSum a b).1)
     linarith
   rw [this, abs_neg]; exact he
 
+
 /-- **`add` is accurate to `5 u² / (1 - 4 u)` when the sum of the high parts rounds.** For
 normalized `x = ⟨a, α⟩`, `y = ⟨b, β⟩` with no overflow (`2 (|a| + |b|) ≤ maxFinite F`) and
 `a + b` not a float, `z = x.add y` is normalized and
 `|z - (x + y)| ≤ 5 u² / (1 - 4 u) · |x + y|`, for the unit roundoff `u = unitRoundoff F`; `3 ≤ p`
 makes `1 - 4 u` positive and gives the preconditions of both Fast2Sums. There is no underflow
 hypothesis (additions are exact with subnormals). -/
-theorem add_spec_of_not_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDouble F}
+theorem Lemmas.add_spec_of_not_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDouble F}
     (hx : x.IsNormalized) (hy : y.IsNormalized)
     (hover : 2 * (|toReal x.hi| + |toReal y.hi|) ≤ maxFinite F)
     (hinex : ¬ Rounding.IsBinaryFloat (precision F) (emin F) (toReal x.hi + toReal y.hi)) :
@@ -149,7 +152,7 @@ hypotheses of `add_spec_of_not_isBinaryFloat`, with `a + b` a float. Then `sh = 
 and `c = th`. Without cancellation in `sh + th` the only error is the rounding of `w`
 (`2 u² / (1 - u)`); with cancellation (`|sh + th| < |th|`, so `a`, `b` within a factor 2 of each
 other) both Fast2Sums are exact under the exponent condition and the result is exact. -/
-theorem add_spec_of_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDouble F}
+theorem Lemmas.add_spec_of_isBinaryFloat (hp : 3 ≤ precision F) {x y : DoubleDouble F}
     (hx : x.IsNormalized) (hy : y.IsNormalized)
     (hover : 2 * (|toReal x.hi| + |toReal y.hi|) ≤ maxFinite F)
     (hex : Rounding.IsBinaryFloat (precision F) (emin F) (toReal x.hi + toReal y.hi)) :

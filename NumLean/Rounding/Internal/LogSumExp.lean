@@ -4,11 +4,12 @@ public import NumLean.Rounding.AlgorithmsLemmas
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
 /-!
 # The proofs of the `logsumexp` and `softmax` error bounds
 
-The proofs of `Tensor.logSumExpNaive_error_le`, `Tensor.softmaxNaive_error_le`,
-`Tensor.softmax_error_le_of_huge_spread` and `Tensor.softmax_error_le`
+The proofs of `Tensor.Lemmas.logSumExpNaive_error_le`, `Tensor.Lemmas.softmaxNaive_error_le`,
+`Tensor.Lemmas.softmax_error_le_of_huge_spread` and `Tensor.Lemmas.softmax_error_le`
 (`NumLean/Rounding/Algorithms.lean`), as the theorems of the same names in
 `NumLean.Internal.Tensor`, from the error constants and lemmas of `NumLean/Rounding/AlgorithmsLemmas.lean`.
 -/
@@ -47,8 +48,7 @@ private theorem sumExp_facts {n : ℕ} (x : R^[n]) (hx : ∀ i : Fin n, ROps.IsF
   have := (abs_le.mp herr).1
   refine ⟨hS, by nlinarith, by linarith, by positivity, herr⟩
 
-
-/-- The proof of `Tensor.logSumExpNaive_error_le` (`NumLean/Rounding/Algorithms.lean`). -/
+/-- The proof of `Tensor.Lemmas.logSumExpNaive_error_le` (`NumLean/Rounding/Algorithms.lean`). -/
 theorem logSumExpNaive_error_le {n : ℕ} (x : R^[n])
     (hx : ∀ i : Fin n, ROps.IsFinite x[i]) (hs : ROps.IsFinite x.sumExp)
     (hfin : ROps.IsFinite x.logSumExpNaive) (hn : GammaValid (unitRoundoff R) (n - 1)) :
@@ -84,8 +84,7 @@ theorem logSumExpNaive_error_le {n : ℕ} (x : R^[n])
   have h3 : b' * u * |Real.log ŝ| ≤ b' * u * (|L| + δ) := mul_le_mul_of_nonneg_left h1 hB
   nlinarith
 
-
-/-- The proof of `Tensor.softmaxNaive_error_le` (`NumLean/Rounding/Algorithms.lean`). -/
+/-- The proof of `Tensor.Lemmas.softmaxNaive_error_le` (`NumLean/Rounding/Algorithms.lean`). -/
 theorem softmaxNaive_error_le {n : ℕ} (x : R^[n])
     (hx : ∀ i : Fin n, ROps.IsFinite x[i]) (hs : ROps.IsFinite x.sumExp)
     (i : Fin n) (hfin : ROps.IsFinite x.softmaxNaive[i])
@@ -157,7 +156,7 @@ section ShiftedBounds
 
 variable [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] {n : ℕ} (x : R^[n + 1])
 
-/-- The proof of `Tensor.softmax_error_le_of_huge_spread` (`NumLean/Rounding/Algorithms.lean`). -/
+/-- The proof of `Tensor.Lemmas.softmax_error_le_of_huge_spread` (`NumLean/Rounding/Algorithms.lean`). -/
 theorem softmax_error_le_of_huge_spread
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
     (hs : ROps.IsFinite (x.sumExpSub x.maxEntry))
@@ -182,8 +181,7 @@ theorem softmax_error_le_of_huge_spread
   refine this.trans (le_of_eq ?_)
   ring
 
-
-/-- The proof of `Tensor.softmax_error_le` (`NumLean/Rounding/Algorithms.lean`). -/
+/-- The proof of `Tensor.Lemmas.softmax_error_le` (`NumLean/Rounding/Algorithms.lean`). -/
 theorem softmax_error_le (A : ℝ) (hA0 : 0 ≤ A)
     (hA : ∀ i j : Fin (n + 1), toReal x[i] - toReal x[j] ≤ A)
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))

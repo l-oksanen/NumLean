@@ -92,7 +92,7 @@ def slice {pb ps : Rank} {bs : Shape pb} {s : Shape ps} {n : Nat}
 theorem injective_slice {pb ps : Rank} {bs : Shape pb} {s : Shape ps} {n : Nat}
     {f : Layout (.prod bs s) h(n)} (hf : f.Injective) (b : FinHTuple bs) :
     (slice f b).Injective := by
-  refine FinHTupleMap.injective_comp _ _ hf (FinHTupleMap.injective_of_pair ?_ (FinHTupleMap.injective_id _))
+  refine FinHTupleMap.Lemmas.injective_comp _ _ hf (FinHTupleMap.Lemmas.injective_of_pair ?_ (FinHTupleMap.Lemmas.injective_id _))
   intro ⟨.unit, _⟩ ⟨.unit, _⟩ _
   rfl
 
@@ -196,7 +196,7 @@ def gemmNewCase (S : TestScalar Ks K) (name : String) {rb ri rj rk : Rank}
   let B0 := S.tensor B.1 2
   let alpha : K := (S.tensor 1 4).toVector[0]
   let cmap := FinHTupleMap.rowMajorMap (bs.prod (is.prod js))
-  let hc := FinHTupleMap.injective_rowMajorMap (bs.prod (is.prod js))
+  let hc := FinHTupleMap.Lemmas.injective_rowMajorMap (bs.prod (is.prod js))
   let Cnan : Tensor K (Fin (bs.prod (is.prod js)).numel) := Tensor.ofFn fun _ => S.nan
   let nm := s!"GEMM new {name}"
   for cA in [false, true] do
@@ -227,7 +227,7 @@ def gemmNewSuite (S : TestScalar Ks K) (label : String) {rb ri rj rk : Rank}
 /-- The GEMM configurations for one batch shape and one matrix size. -/
 def gemmSuite (S : TestScalar Ks K) (label : String) {rb ri rj rk : Rank}
     (bs : Shape rb) (is : Shape ri) (js : Shape rj) (ks : Shape rk) : IO Unit := do
-  let hc := FinHTupleMap.injective_rowMajorMap (bs.prod (is.prod js))
+  let hc := FinHTupleMap.Lemmas.injective_rowMajorMap (bs.prod (is.prod js))
   let c : LayoutOf (.prod bs (.prod is js)) := rmOp _
   gemmCase S s!"{label} rm·rm" (rmOp (bs.prod (is.prod ks))) (rmOp (bs.prod (ks.prod js))) c hc
   gemmCase S s!"{label} tr·rm" (trOp bs is ks) (rmOp (bs.prod (ks.prod js))) c hc
@@ -291,7 +291,7 @@ def gemvNewCase (S : TestScalar Ks K) (name : String) {ra rc : Rank} {rows : Sha
   let x0 := S.tensor x.1 2
   let alpha : K := (S.tensor 1 4).toVector[0]
   let ymap := FinHTupleMap.rowMajorMap rows
-  let hy := FinHTupleMap.injective_rowMajorMap rows
+  let hy := FinHTupleMap.Lemmas.injective_rowMajorMap rows
   let ynan : Tensor K (Fin rows.numel) := Tensor.ofFn fun _ => S.nan
   let nm := s!"GEMV new {name}"
   for cA in [false, true] do
@@ -319,7 +319,7 @@ def gemvNewSuite (S : TestScalar Ks K) (label : String) (nr nc : Nat) : IO Unit 
 def gemvSuite (S : TestScalar Ks K) (label : String) (nr nc : Nat) : IO Unit := do
   let rows : Shape .leaf := h(nr)
   let cols : Shape .leaf := h(nc)
-  let hy := FinHTupleMap.injective_rowMajorMap rows
+  let hy := FinHTupleMap.Lemmas.injective_rowMajorMap rows
   gemvCase S s!"{label} rm" (rmOp (rows.prod cols)) (rmOp cols) (rmOp rows) hy
   gemvCase S s!"{label} tr" (trMat rows cols) (rmOp cols) (rmOp rows) hy
   -- strided `x` inside a larger vector (`y` stays dense: every entry of `y` is selected, so the

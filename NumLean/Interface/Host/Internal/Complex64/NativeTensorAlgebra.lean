@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Scalar.Internal.Complex64.HasFlatRepr
-public import NumLean.Scalar.Internal.Complex64.Algebra
+public import NumLean.Scalar.Complex64.Storage
+public import NumLean.Scalar.Complex64
 public import NumLean.Interface.Host.Internal.Complex64.NativeKernels
 public import NumLean.Interface.Host.Internal.StridedTensorType
 public import NumLean.Storage.Internal.Native

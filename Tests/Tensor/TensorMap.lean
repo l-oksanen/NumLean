@@ -4,7 +4,7 @@ public import NumLean
 public meta import NumLean
 
 /-! The user API `Tensor.map`, `Tensor.zipWith`, `Tensor.mapMax` and `Tensor.mapSum`
-(`NumLean/Tensor/Map.lean`): the kernel and its proof are inferred by `compile_kernel`, at
+(`NumLean/Tensor/Operations.lean`): the kernel and its proof are inferred by `compile_kernel`, at
 `Float64`, `Float32` and `ℝ`. -/
 
 @[expose] public section
@@ -40,7 +40,7 @@ example (x : Float64^[5]) (i : Fin 5) :
 
 example (x : ℝ^[5]) :
     mapReal x = (Tensor.ofFn fun i : Fin 5 => 2 * ROps.sin x[i] + ROps.exp x[i] : ℝ^[5]) :=
-  Tensor.map_eq_ofFn _ _ _
+  Tensor.Lemmas.map_eq_ofFn _ _ _
 
 /-- Bit-equal to `Tensor.ofFn` at `Float64` and `Float32`. -/
 def sample64 : Float64^[5] := ⊞[0.5, -1.25, 3.0, 0.0, 7.5]
@@ -85,23 +85,23 @@ def sumExpFloat64Mat (m : Float64) (A : Float64^[2, 3]) : Float64 :=
 /-- The laws, in the shapes of `Tensor.maxEntry` and `sumExpSub`. -/
 example (x : Float64^[5]) :
     maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[0] :=
-  Tensor.mapMax_eq_foldl _ _ _
+  Tensor.Lemmas.mapMax_eq_foldl _ _ _
 
 example (x : Float64^[5]) : maxFloat64 x = x.maxEntry :=
-  Tensor.mapMax_eq_foldl _ _ _
+  Tensor.Lemmas.mapMax_eq_foldl _ _ _
 
 example (m : Float64) (x : Float64^[5]) :
     sumExpFloat64 m x = Fin.foldl 5 (fun s i => s + ROps.exp (x[i] - m)) 0 :=
-  Tensor.mapSum_eq_foldl_fin _ _ _
+  Tensor.Lemmas.mapSum_eq_foldl_fin _ _ _
 
 example (m : ℝ) (x : ℝ^[5]) :
     sumExpReal m x = Fin.foldl 5 (fun s i => s + ROps.exp (x[i] - m)) 0 :=
-  Tensor.mapSum_eq_foldl_fin _ _ _
+  Tensor.Lemmas.mapSum_eq_foldl_fin _ _ _
 
 example (m : Float64) (A : Float64^[2, 3]) :
     sumExpFloat64Mat m A =
       Fin.foldl 6 (fun s j => s + ROps.exp (A[(IndexType.fromFin j : Fin 2 × Fin 3)] - m)) 0 :=
-  Tensor.mapSum_eq_foldl _ _ _
+  Tensor.Lemmas.mapSum_eq_foldl _ _ _
 
 /-- Bit-equal to the `Fin.foldl` loops at `Float64` and `Float32`, with a `NaN` entry for the
 max. -/
@@ -201,21 +201,25 @@ end Generic
    let s := Fin.foldl 8 (fun s i => s + e[i]) 0
    bits8 (Tensor.ofFn fun i => e[i] / s))
 
+-- The two-pass `Tensor.softmax` (`exp` recomputed in the final map) is bit for bit the form that
+-- stores the exponentials first.
+#guard bits8 sample8.softmax == bits8 (softmaxShape sample8)
+
 /-- The proof filled by `compile_kernel` has the type `IsKernel₁ k params f`, so the laws rewrite
 after `unfold`, which needs the proof to have the type `IsKernel₁ k params f` and not the unfolded
 `∀ vars, …` type. -/
 example (x : Float64^[5]) :
-    maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[0] := by
+    maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[(0 : Fin 5)] := by
   unfold maxFloat64
-  rw [Tensor.mapMax_eq_foldl]
+  rw [Tensor.Lemmas.mapMax_eq_foldl]
 
 example (x : Float64^[5]) :
-    maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[0] := by
-  simp only [maxFloat64, Tensor.mapMax_eq_foldl]
+    maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[(0 : Fin 5)] := by
+  simp only [maxFloat64, Tensor.Lemmas.mapMax_eq_foldl]
 
 example (x : Float64^[8]) (c : Float64) (i : Fin 8) : (mapUnderFun x c)[i] = x[i] * c := by
   unfold mapUnderFun
-  rw [Tensor.getElem_map]
+  rw [Tensor.Lemmas.getElem_map]
 
 /-- Point-free functions: `x.map ROps.exp` and `x.zipWith ROps.max y` (the point-free form that
 `compile_kernel` accepts, see its docstring in `NumLean/Kernel/Compile.lean`). -/
@@ -225,10 +229,10 @@ def zipPointFree (x y : Float64^[5]) : Float64^[5] := x.zipWith ROps.max y
 
 example (x : Float64^[5]) (i : Fin 5) : (mapPointFree x)[i] = ROps.exp x[i] := by
   unfold mapPointFree
-  rw [Tensor.getElem_map]
+  rw [Tensor.Lemmas.getElem_map]
 
 example (x y : Float64^[5]) (i : Fin 5) : (zipPointFree x y)[i] = ROps.max x[i] y[i] := by
   unfold zipPointFree
-  rw [Tensor.getElem_zipWith]
+  rw [Tensor.Lemmas.getElem_zipWith]
 
 end NumLean.Tests.TensorMap

@@ -24,7 +24,7 @@ them (`NumLean.CodegenCheck`, as `Tests/IR/TensorKernelIR.lean` does for the rea
 * the one leftover of the generic path, in `cmapMax`: `Complex64.abs` is not inlined, so the
   element read from the storage (two `ureadFloat`) is passed to it as a `Complex64` constructor
   (`ctor_0[NumLean.Complex64.mk]`, a heap object, freed by the `dec` after the call) once per
-  element. `@[unbox]` has no effect in Lean 4.35, so the hot-path preset reports exactly this
+  element. `@[unbox]` has no effect in Lean 4.36, so the hot-path preset reports exactly this
   constructor and nothing else; it is pinned below by name. It disappears when `Complex64.abs`
   is inlined or specialized to its two float arguments, a change of the scalar definition that is not
   made here.

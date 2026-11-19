@@ -13,7 +13,7 @@ One kernel-free set of logical definitions (`ArrayType.tensorMap`, `tensorZip`, 
 `tensorMapSum`) serves every storage `Ks` of scalars `K`, real and complex alike. The operations
 are the `Vector` specifications (`Vector.tensorMap`, `Vector.tensorZip`, `Vector.tensorSum` of the
 mapped vector) and the `Fin.foldl` of `ROps.max` over `f`, run through `Tensor.toVector` and
-`Tensor.ofVector`, so each refinement law is `Tensor.toVector_ofVector` or `rfl`. The reductions
+`Tensor.ofVector`, so each refinement law is `Tensor.Lemmas.toVector_ofVector` or `rfl`. The reductions
 take a result type `R`: `R = K` for the real instance, the real scalar of `K` for the complex one.
 At run time each operation is an `unsafe` strided loop that calls `f` directly
 (`NumLean/Interface/Host/Internal/StridedTensorKernel.lean`), attached with `@[implemented_by]`.
@@ -83,14 +83,17 @@ def tensorMapSum {R : Type} [Add R] [Zero R] (f : K → R) {r : Rank} {n : Nat} 
 
 end ArrayType
 
-/-- The element-wise maps and map-reductions on every storage of scalars. Low priority:
-storage-specific instances (a device storage that runs the tree) take precedence. -/
-instance (priority := low) instTensorKernelOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]
+/-- The construction of the instance `TensorKernelOps Ks K` (declared in
+`Interface/Host/TensorKernel.lean`). -/
+@[instance_reducible]
+def Internal.instTensorKernelOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]
     [HasDefaultFlatRepr K Ks] [ROps K] : TensorKernelOps Ks K where
   tensorMap f _ _ _ := ArrayType.tensorMap f
   tensorZip f _ _ _ := ArrayType.tensorZip f
   tensorMapMax f _ _ _ := ArrayType.tensorMapMax f
   tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
+
+attribute [local instance] Internal.instTensorKernelOpsOfArrayType
 
 /-- Lawful on every storage, floats included: the laws only fix the evaluation order (`f` entry by
 entry, the sum as `Vector.tensorSum`, the maximum as a left `Fin.foldl`), and they add no arithmetic law.
@@ -98,20 +101,21 @@ Trusted: the `implemented_by` loops of `ArrayType.tensorMap`, `tensorZip`, `tens
 `tensorMapSum` run in that order, as pinned by the tests named in the module doc. -/
 instance instLawfulTensorKernelOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]
     [HasDefaultFlatRepr K Ks] [ROps K] : LawfulTensorKernelOps Ks K where
-  toVector_tensorMap := by intros; exact Tensor.toVector_ofVector _
-  toVector_tensorZip := by intros; exact Tensor.toVector_ofVector _
+  toVector_tensorMap := by intros; exact Tensor.Lemmas.toVector_ofVector _
+  toVector_tensorZip := by intros; exact Tensor.Lemmas.toVector_ofVector _
   tensorMapMax_eq_foldl := by intros; rfl
   tensorMapSum_eq_vector_tensorSum := by intros; rfl
 
-/-- The element-wise maps and map-reductions on every storage of complex scalars. Low priority:
-storage-specific instances (a device storage that runs the tree) take precedence. -/
-instance (priority := low) instComplexTensorKernelOpsOfArrayType {Ks : Type} {K : Type}
-    {R : Type} [ROps R] [RCOps R K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] :
-    ComplexTensorKernelOps Ks K where
+/-- The construction of the instance `ComplexTensorKernelOps Ks K` (declared in
+`Interface/Host/TensorKernel.lean`). -/
+@[instance_reducible] def Internal.instComplexTensorKernelOpsOfArrayType {Ks : Type} {K : Type}
+    {R : Type} [ROps R] [RCOps R K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] : ComplexTensorKernelOps Ks K where
   tensorMap f _ _ _ _ := ArrayType.tensorMap f
   tensorZip f _ _ _ _ := ArrayType.tensorZip f
   tensorMapMax f _ _ _ _ := ArrayType.tensorMapMax f
   tensorMapSum f _ _ _ _ := ArrayType.tensorMapSum f
+
+attribute [local instance] Internal.instComplexTensorKernelOpsOfArrayType
 
 /-- Lawful on every storage, floats included, for the same reason as `instLawfulTensorKernelOpsOfArrayType`
 (the maps, and the reductions with a real result, only fix the evaluation order). Trusted: the same
@@ -119,8 +123,8 @@ instance (priority := low) instComplexTensorKernelOpsOfArrayType {Ks : Type} {K 
 instance instLawfulComplexTensorKernelOpsOfArrayType {Ks : Type} {K : Type} {R : Type}
     [ROps R] [RCOps R K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] :
     LawfulComplexTensorKernelOps Ks K where
-  toVector_tensorMap := by intros; exact Tensor.toVector_ofVector _
-  toVector_tensorZip := by intros; exact Tensor.toVector_ofVector _
+  toVector_tensorMap := by intros; exact Tensor.Lemmas.toVector_ofVector _
+  toVector_tensorZip := by intros; exact Tensor.Lemmas.toVector_ofVector _
   tensorMapMax_eq_foldl := by intros; rfl
   tensorMapSum_eq_vector_tensorSum := by intros; rfl
 

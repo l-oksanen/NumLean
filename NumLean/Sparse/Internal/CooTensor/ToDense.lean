@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Storage.IndexArrayLemmas
-public import NumLean.Tensor.Append
+public import NumLean.Tensor.OperationsLemmas
 
 /-!
 # `CooTensor.toDense`: the folds of the entries at one position

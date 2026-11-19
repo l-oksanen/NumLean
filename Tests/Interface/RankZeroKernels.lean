@@ -73,22 +73,22 @@ def runRing (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Uni
   let ymap := FinHTupleMap.rowMajorMap h(3)
   check s!"{label} GEMV rank-0 columns" <| vecEq
     (TensorRingOps.tensorGemv false a (some b) A amap y (at0 4 2) x ymap
-      (FinHTupleMap.injective_rowMajorMap _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
     (Vector.tensorGemv false a (some b) A.toVector amap y.toVector (at0 4 2) x.toVector ymap
-      (FinHTupleMap.injective_rowMajorMap _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   -- GER with rank-0 rows / rank-0 columns
   let amap := FinHTupleMap.rowMajorMap (h().prod h(3))
   check s!"{label} GER rank-0 rows" <| vecEq
     (TensorRingOps.tensorGer a y (at0 4 3) x (FinHTupleMap.rowMajorMap h(3)) A amap
-      (FinHTupleMap.injective_rowMajorMap _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
     (Vector.tensorGer a y.toVector (at0 4 3) x.toVector (FinHTupleMap.rowMajorMap h(3))
-      A.toVector amap (FinHTupleMap.injective_rowMajorMap _))
+      A.toVector amap (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   let amap := FinHTupleMap.rowMajorMap (h(3).prod h())
   check s!"{label} GER rank-0 columns" <| vecEq
     (TensorRingOps.tensorGer a x (FinHTupleMap.rowMajorMap h(3)) y (at0 4 3) A amap
-      (FinHTupleMap.injective_rowMajorMap _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
     (Vector.tensorGer a x.toVector (FinHTupleMap.rowMajorMap h(3)) y.toVector (at0 4 3)
-      A.toVector amap (FinHTupleMap.injective_rowMajorMap _))
+      A.toVector amap (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   -- GEMM with a rank-0 group in each position
   let A := mk 2 7
   let B := mk 3 8
@@ -98,10 +98,10 @@ def runRing (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Uni
   let cm := FinHTupleMap.rowMajorMap h(2, 3)
   check s!"{label} GEMM rank-0 k" <| vecEq
     (TensorRingOps.tensorGemm false false a (some b) A am.unitBatch B bm.unitBatch C cm.unitBatch
-      (FinHTupleMap.injective_unitBatch (FinHTupleMap.injective_rowMajorMap _)))
+      (FinHTupleMap.Lemmas.injective_unitBatch (FinHTupleMap.Lemmas.injective_rowMajorMap _)))
     (Vector.tensorGemm false false a (some b) A.toVector am.unitBatch B.toVector bm.unitBatch
       C.toVector cm.unitBatch
-      (FinHTupleMap.injective_unitBatch (FinHTupleMap.injective_rowMajorMap _)))
+      (FinHTupleMap.Lemmas.injective_unitBatch (FinHTupleMap.Lemmas.injective_rowMajorMap _)))
   let am := FinHTupleMap.rowMajorMap (h().prod h(2))
   let bm := FinHTupleMap.rowMajorMap h(2, 3)
   let cm := FinHTupleMap.rowMajorMap (h().prod h(3))
@@ -109,10 +109,10 @@ def runRing (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Uni
   let C := mk 3 11
   check s!"{label} GEMM rank-0 i" <| vecEq
     (TensorRingOps.tensorGemm false false a (some b) A am.unitBatch B bm.unitBatch C cm.unitBatch
-      (FinHTupleMap.injective_unitBatch (FinHTupleMap.injective_rowMajorMap _)))
+      (FinHTupleMap.Lemmas.injective_unitBatch (FinHTupleMap.Lemmas.injective_rowMajorMap _)))
     (Vector.tensorGemm false false a (some b) A.toVector am.unitBatch B.toVector bm.unitBatch
       C.toVector cm.unitBatch
-      (FinHTupleMap.injective_unitBatch (FinHTupleMap.injective_rowMajorMap _)))
+      (FinHTupleMap.Lemmas.injective_unitBatch (FinHTupleMap.Lemmas.injective_rowMajorMap _)))
   let A := mk 6 12
   let am := FinHTupleMap.rowMajorMap h(3, 2)
   let bm := FinHTupleMap.rowMajorMap (h(2).prod h())
@@ -120,19 +120,19 @@ def runRing (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Uni
   let B := mk 2 13
   check s!"{label} GEMM rank-0 j" <| vecEq
     (TensorRingOps.tensorGemm false false a (some b) A am.unitBatch B bm.unitBatch C cm.unitBatch
-      (FinHTupleMap.injective_unitBatch (FinHTupleMap.injective_rowMajorMap _)))
+      (FinHTupleMap.Lemmas.injective_unitBatch (FinHTupleMap.Lemmas.injective_rowMajorMap _)))
     (Vector.tensorGemm false false a (some b) A.toVector am.unitBatch B.toVector bm.unitBatch
       C.toVector cm.unitBatch
-      (FinHTupleMap.injective_unitBatch (FinHTupleMap.injective_rowMajorMap _)))
+      (FinHTupleMap.Lemmas.injective_unitBatch (FinHTupleMap.Lemmas.injective_rowMajorMap _)))
   let am := FinHTupleMap.rowMajorMap (h().prod h())
   let cm : Layout (h().prod h()) h(3) := FinHTupleMap.const _ h(3) h(1)
   let A := mk 1 14
   let B := mk 1 15
   check s!"{label} GEMM all rank 0" <| vecEq
     (TensorRingOps.tensorGemm false false a (some b) A am.unitBatch B am.unitBatch C
-      cm.unitBatch (FinHTupleMap.injective_unitBatch (injective_rank00 _)))
+      cm.unitBatch (FinHTupleMap.Lemmas.injective_unitBatch (injective_rank00 _)))
     (Vector.tensorGemm false false a (some b) A.toVector am.unitBatch B.toVector am.unitBatch
-      C.toVector cm.unitBatch (FinHTupleMap.injective_unitBatch (injective_rank00 _)))
+      C.toVector cm.unitBatch (FinHTupleMap.Lemmas.injective_unitBatch (injective_rank00 _)))
   -- the batch position written out in the layouts: rank-0 batch with rank-0 `k`, `i`, `j`
   let A := mk 2 16
   let B := mk 3 17
@@ -142,9 +142,9 @@ def runRing (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Uni
   let cm := FinHTupleMap.rowMajorMap (h().prod (h(2).prod h(3)))
   check s!"{label} GEMM rank-0 batch, rank-0 k" <| vecEq
     (TensorRingOps.tensorGemm false false a (some b) A am B bm C cm
-      (FinHTupleMap.injective_rowMajorMap _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
     (Vector.tensorGemm false false a (some b) A.toVector am B.toVector bm C.toVector cm
-      (FinHTupleMap.injective_rowMajorMap _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   let am := FinHTupleMap.rowMajorMap (h().prod (h().prod h(2)))
   let bm := FinHTupleMap.rowMajorMap (h().prod h(2, 3))
   let cm := FinHTupleMap.rowMajorMap (h().prod (h().prod h(3)))
@@ -153,9 +153,9 @@ def runRing (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Uni
   let C := mk 3 23
   check s!"{label} GEMM rank-0 batch, rank-0 i" <| vecEq
     (TensorRingOps.tensorGemm false false a (some b) A am B bm C cm
-      (FinHTupleMap.injective_rowMajorMap _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
     (Vector.tensorGemm false false a (some b) A.toVector am B.toVector bm C.toVector cm
-      (FinHTupleMap.injective_rowMajorMap _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   let am := FinHTupleMap.rowMajorMap (h().prod h(3, 2))
   let bm := FinHTupleMap.rowMajorMap (h().prod (h(2).prod h()))
   let cm := FinHTupleMap.rowMajorMap (h().prod (h(3).prod h()))
@@ -164,9 +164,9 @@ def runRing (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Uni
   let C := mk 3 26
   check s!"{label} GEMM rank-0 batch, rank-0 j" <| vecEq
     (TensorRingOps.tensorGemm false false a (some b) A am B bm C cm
-      (FinHTupleMap.injective_rowMajorMap _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
     (Vector.tensorGemm false false a (some b) A.toVector am B.toVector bm C.toVector cm
-      (FinHTupleMap.injective_rowMajorMap _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
 
 end Generic
 
@@ -191,7 +191,7 @@ theorem disjoint_at1 {n a b : Nat} (ha : a < n) (hb : b < n) (hab : a ≠ b) :
   obtain ⟨jv, hj'⟩ := j
   cases iv with | leaf iv =>
   cases jv with | leaf jv =>
-  simp only [HTuple.elementwiseLT_leaf] at hi hj'
+  simp only [HTuple.Lemmas.elementwiseLT_leaf] at hi hj'
   simp at hj
   omega
 
@@ -214,13 +214,13 @@ def runSlices : IO Unit := do
     floatArr (TensorType.copySliceSelf dst (at0 4 0) (at0 4 3) (injective_rank0 _)
         (disjoint_at0 (by omega) (by omega) (by omega)))
       == floatArr (TensorType.copySliceSelf dst (at1 4 0) (at1 4 3)
-        (FinHTupleMap.injective_strided1D _ _ _)
+        (FinHTupleMap.Lemmas.injective_strided1D _ _ _)
         (disjoint_at1 (by omega) (by omega) (by omega)))
   check "Float64 swapSliceSelf" <|
     floatArr (TensorType.swapSliceSelf dst (at0 4 0) (at0 4 3) (injective_rank0 _)
         (injective_rank0 _) (disjoint_at0 (by omega) (by omega) (by omega)))
       == floatArr (TensorType.swapSliceSelf dst (at1 4 0) (at1 4 3)
-        (FinHTupleMap.injective_strided1D _ _ _) (FinHTupleMap.injective_strided1D _ _ _)
+        (FinHTupleMap.Lemmas.injective_strided1D _ _ _) (FinHTupleMap.Lemmas.injective_strided1D _ _ _)
         (disjoint_at1 (by omega) (by omega) (by omega)))
   check "Float64 scatterAdd" <|
     floatArr (scatterAt src dst).1 == floatArr (scatterAt src dst).2
@@ -245,9 +245,9 @@ def runComplexGeneric : IO Unit := do
   let amap := FinHTupleMap.rowMajorMap (h(3).prod h())
   check "Complex64 GEMV generic rank-0 columns" <|
     (ArrayType.tensorGemv false a (some b) A amap y (at0 4 2) x
-      (FinHTupleMap.rowMajorMap h(3)) (FinHTupleMap.injective_rowMajorMap _)).toVector.toArray
+      (FinHTupleMap.rowMajorMap h(3)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)).toVector.toArray
     == (Vector.tensorGemv false a (some b) A.toVector amap y.toVector (at0 4 2) x.toVector
-      (FinHTupleMap.rowMajorMap h(3)) (FinHTupleMap.injective_rowMajorMap _)).toArray
+      (FinHTupleMap.rowMajorMap h(3)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)).toArray
   let B := mkComplex 3 33
   let C := mkComplex 9 34
   let am := FinHTupleMap.rowMajorMap (h(3).prod h())
@@ -255,10 +255,10 @@ def runComplexGeneric : IO Unit := do
   let cm := FinHTupleMap.rowMajorMap h(3, 3)
   check "Complex64 GEMM generic rank-0 k" <|
     (ArrayType.tensorGemm false false a (some b) A am.unitBatch B bm.unitBatch C cm.unitBatch
-      (FinHTupleMap.injective_unitBatch (FinHTupleMap.injective_rowMajorMap _))).toVector.toArray
+      (FinHTupleMap.Lemmas.injective_unitBatch (FinHTupleMap.Lemmas.injective_rowMajorMap _))).toVector.toArray
     == (Vector.tensorGemm false false a (some b) A.toVector am.unitBatch B.toVector bm.unitBatch
       C.toVector cm.unitBatch
-      (FinHTupleMap.injective_unitBatch (FinHTupleMap.injective_rowMajorMap _))).toArray
+      (FinHTupleMap.Lemmas.injective_unitBatch (FinHTupleMap.Lemmas.injective_rowMajorMap _))).toArray
 
 def run : IO Unit := do
   runRing (Ks := Buffer Float) "Float64" mkFloat

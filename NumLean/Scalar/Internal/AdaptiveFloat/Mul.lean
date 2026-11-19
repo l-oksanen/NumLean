@@ -19,7 +19,7 @@ nonoverlap and round-to-even.
 
 `mul e f` sums `scale e y` over the components `y` of `f`. `mulInvariant_mulFold` is the loop over a
 list, `mul_bound` the fine form, `Internal.AdaptiveFloat.mul_spec` the graded exactness theorem.
-The statements of `scale_spec` and `mul_spec` are in `NumLean/Scalar/AdaptiveFloatSpec.lean`. The loop goes through
+The statements of `scale_spec` and `mul_spec` are in `NumLean/Scalar/AdaptiveFloat/Spec.lean`. The loop goes through
 `sum_bound`, not `sum_spec`, which would lose a constant at every step.
 -/
 
@@ -38,19 +38,21 @@ variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
 def scaleParts (l : List F) (b : F) : List F :=
   l.flatMap fun x => [(IEEEBinary.twoProd x b).1, (IEEEBinary.twoProd x b).2]
 
-theorem scaleParts_nil (b : F) : scaleParts ([] : List F) b = [] := rfl
+theorem Lemmas.scaleParts_nil (b : F) : scaleParts ([] : List F) b = [] := rfl
 
-theorem scaleParts_cons (x : F) (l : List F) (b : F) :
+open NumLean.AdaptiveFloat.Lemmas
+
+theorem Lemmas.scaleParts_cons (x : F) (l : List F) (b : F) :
     scaleParts (x :: l) b =
       (IEEEBinary.twoProd x b).1 :: (IEEEBinary.twoProd x b).2 :: scaleParts l b := by
   simp [scaleParts]
 
-theorem length_scaleParts (l : List F) (b : F) : (scaleParts l b).length = 2 * l.length := by
+theorem Lemmas.length_scaleParts (l : List F) (b : F) : (scaleParts l b).length = 2 * l.length := by
   induction l with
   | nil => rfl
   | cons x l ih => rw [scaleParts_cons]; simp only [List.length_cons, ih]; omega
 
-theorem growAll_scaleParts (acc : AdaptiveFloat F) (l : List F) (b : F) :
+theorem Lemmas.growAll_scaleParts (acc : AdaptiveFloat F) (l : List F) (b : F) :
     growAll acc (scaleParts l b) =
       l.foldl (fun acc x =>
         let st := IEEEBinary.twoProd x b
@@ -60,14 +62,14 @@ theorem growAll_scaleParts (acc : AdaptiveFloat F) (l : List F) (b : F) :
   | cons x l ih => rw [scaleParts_cons, growAll_cons, growAll_cons, ih]; rfl
 
 /-- `scale` is `growAll` of the parts. -/
-theorem scale_eq_growAll (e : AdaptiveFloat F) (b : F) :
+theorem Lemmas.scale_eq_growAll (e : AdaptiveFloat F) (b : F) :
     scale e b = growAll empty (scaleParts e.toList b) := by
   rw [growAll_scaleParts, scale, foldComps_eq_foldl]
 
 /-! ### Facts about `twoProd` -/
 
 /-- The parts of `twoProd` have magnitude sum at most `growFactor F * |a b|`. -/
-theorem abs_fst_add_abs_snd_twoProd_le {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
+theorem Lemmas.abs_fst_add_abs_snd_twoProd_le {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     (hover : |toReal a * toReal b| ≤ maxFinite F)
     (hunder : toReal a * toReal b = 0 ∨ exactProductBound F ≤ |toReal a * toReal b|) :
     |toReal (twoProd a b).1| + |toReal (twoProd a b).2| ≤ growFactor F * |toReal a * toReal b| := by
@@ -90,7 +92,7 @@ theorem abs_fst_add_abs_snd_twoProd_le {a b : F} (ha : ROps.IsFinite a) (hb : RO
 
 /-- A product of numbers on the grids `2 ^ g₁` and `2 ^ g₂`, with `ProductExact F (g₁ + g₂)`, is
 zero or at least `exactProductBound F`: the underflow hypothesis of `twoProd_spec`. -/
-theorem mul_eq_zero_or_exactProductBound_le_of_onGrid {a b : F} {g₁ g₂ : ℤ}
+theorem Lemmas.mul_eq_zero_or_exactProductBound_le_of_onGrid {a b : F} {g₁ g₂ : ℤ}
     (ha : Rounding.OnGrid g₁ (toReal a))
     (hb : Rounding.OnGrid g₂ (toReal b)) (hexact : ProductExact F (g₁ + g₂)) :
     toReal a * toReal b = 0 ∨ exactProductBound F ≤ |toReal a * toReal b| := by
@@ -105,7 +107,7 @@ abbrev TwoProdOK (x b : F) : Prop :=
   ROps.IsFinite x ∧ |toReal x * toReal b| ≤ maxFinite F ∧
     (toReal x * toReal b = 0 ∨ exactProductBound F ≤ |toReal x * toReal b|)
 
-theorem isFinite_scaleParts {l : List F} {b : F} (hb : ROps.IsFinite b)
+theorem Lemmas.isFinite_scaleParts {l : List F} {b : F} (hb : ROps.IsFinite b)
     (hP : ∀ x ∈ l, TwoProdOK x b) : ∀ y ∈ scaleParts l b, ROps.IsFinite y := by
   induction l with
   | nil => simp [scaleParts_nil]
@@ -120,7 +122,7 @@ theorem isFinite_scaleParts {l : List F} {b : F} (hb : ROps.IsFinite b)
     · exact he
     · exact ih (fun z hz => hP z (List.mem_cons_of_mem _ hz)) y hy
 
-theorem onGrid_scaleParts {l : List F} {b : F} {g₁ g₂ : ℤ} (hb : ROps.IsFinite b)
+theorem Lemmas.onGrid_scaleParts {l : List F} {b : F} {g₁ g₂ : ℤ} (hb : ROps.IsFinite b)
     (hP : ∀ x ∈ l, TwoProdOK x b) (hlg : ∀ x ∈ l, Rounding.OnGrid g₁ (toReal x))
     (hbg : Rounding.OnGrid g₂ (toReal b)) :
     ∀ y ∈ scaleParts l b, Rounding.OnGrid (g₁ + g₂) (toReal y) := by
@@ -138,7 +140,7 @@ theorem onGrid_scaleParts {l : List F} {b : F} {g₁ g₂ : ℤ} (hb : ROps.IsFi
     · exact ih (fun z hz => hP z (List.mem_cons_of_mem _ hz))
         (fun z hz => hlg z (List.mem_cons_of_mem _ hz)) y hy
 
-theorem sum_scaleParts {l : List F} {b : F} (hb : ROps.IsFinite b)
+theorem Lemmas.sum_scaleParts {l : List F} {b : F} (hb : ROps.IsFinite b)
     (hP : ∀ x ∈ l, TwoProdOK x b) :
     ((scaleParts l b).map toReal).sum = (l.map toReal).sum * toReal b := by
   induction l with
@@ -150,7 +152,7 @@ theorem sum_scaleParts {l : List F} {b : F} (hb : ROps.IsFinite b)
       ih (fun z hz => hP z (List.mem_cons_of_mem _ hz)), List.map_cons, List.sum_cons]
     linarith
 
-theorem magSum_scaleParts_le {l : List F} {b : F} (hb : ROps.IsFinite b)
+theorem Lemmas.magSum_scaleParts_le {l : List F} {b : F} (hb : ROps.IsFinite b)
     (hP : ∀ x ∈ l, TwoProdOK x b) :
     Rounding.magSum ((scaleParts l b).map toReal) ≤
       growFactor F * (Rounding.magSum (l.map toReal) * |toReal b|) := by
@@ -170,7 +172,7 @@ section Graded
 
 variable {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ}
 
-/-- The proof of `AdaptiveFloat.scale_spec` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+/-- The proof of `AdaptiveFloat.Lemmas.scale_spec` (`NumLean/Scalar/AdaptiveFloat/Spec.lean`). -/
 theorem _root_.NumLean.Internal.AdaptiveFloat.scale_spec
     {b : F} (he : Within U₁ g₁ e)
     (hb : ROps.IsFinite b) (hbU : |toReal b| ≤ 2 ^ U₂) (hbg : Rounding.OnGrid g₂ (toReal b))
@@ -246,7 +248,7 @@ theorem _root_.NumLean.Internal.AdaptiveFloat.scale_spec
 def mulFold (e acc : AdaptiveFloat F) (l : List F) : AdaptiveFloat F :=
   l.foldl (fun acc y => sum acc (scale e y)) acc
 
-theorem mul_eq_mulFold (e f : AdaptiveFloat F) : mul e f = mulFold e empty f.toList :=
+theorem Lemmas.mul_eq_mulFold (e f : AdaptiveFloat F) : mul e f = mulFold e empty f.toList :=
   foldComps_eq_foldl ..
 
 /-- The exponent of `growFactor F` in the magnitude bound of the accumulator of `mul`, after `J`
@@ -261,7 +263,7 @@ to the growth of the `grow` calls) and at most `2 * e.size * J` components (two 
 components); the conclusion is the same after `y`, with value `V + e.eval * toReal y`. The hypothesis `hbound` is the invariant's
 bound after the step, which `sum_bound` needs as its overflow margin. `sum_spec` would not do: it
 loses the constant the graded exponent of `mul` has no room for. -/
-theorem mulInvariant_step {acc : AdaptiveFloat F} {y : F} {J : ℕ} {S V : ℝ}
+theorem Lemmas.mulInvariant_step {acc : AdaptiveFloat F} {y : F} {J : ℕ} {S V : ℝ}
     (he : Within U₁ g₁ e) (hy : ROps.IsFinite y) (hyU : |toReal y| ≤ 2 ^ U₂)
     (hyg : Rounding.OnGrid g₂ (toReal y)) (hexact : ProductExact F (g₁ + g₂))
     (hV : FitsMargin F (U₁ + U₂ + 1)) (hk : GrowBudget F (2 * e.size + 1))
@@ -309,7 +311,7 @@ theorem mulInvariant_step {acc : AdaptiveFloat F} {y : F} {J : ℕ} {S V : ℝ}
 /-- The loop of `mul` over the list `l`, by induction: the invariant holds after every component,
 as long as the bound after the last one, `hbound`, fits the margin. The value of the accumulator
 grows by `e.eval` times the sum of the components of `l`. -/
-theorem mulInvariant_mulFold {acc : AdaptiveFloat F} {l : List F} {J : ℕ}
+theorem Lemmas.mulInvariant_mulFold {acc : AdaptiveFloat F} {l : List F} {J : ℕ}
     {S V : ℝ} (he : Within U₁ g₁ e) (hl : ∀ y ∈ l, ROps.IsFinite y)
     (hlU : ∀ y ∈ l, |toReal y| ≤ 2 ^ U₂) (hlg : ∀ y ∈ l, Rounding.OnGrid g₂ (toReal y))
     (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
@@ -359,7 +361,7 @@ nonoverlapping, on the grid `2 ^ (g₁ + g₂)`, exact (value `e.eval * f.eval`)
 most `growFactor F ^ (4 * e.size * f.size + 1) * (e.magSum * f.magSum)` (that of the products, up to
 the growth of the `grow` calls) and at most `2 * e.size * f.size` components (two per pair of
 components), as `ExactResult` says. -/
-theorem mul_bound (he : Within U₁ g₁ e)
+theorem Lemmas.mul_bound (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
     (hk : GrowBudget F (4 * e.size * f.size + 1)) :
     ExactResult (g₁ + g₂) (e.eval * f.eval)
@@ -415,7 +417,7 @@ theorem mul_bound (he : Within U₁ g₁ e)
       rw [zero_add, hlen] at hpow
       exact hpow
 
-/-- The proof of `AdaptiveFloat.mul_spec` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+/-- The proof of `AdaptiveFloat.Lemmas.mul_spec` (`NumLean/Scalar/AdaptiveFloat/Spec.lean`). -/
 theorem _root_.NumLean.Internal.AdaptiveFloat.mul_spec
     (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))

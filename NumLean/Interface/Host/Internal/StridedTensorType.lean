@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interface.TensorType
 public import NumLean.Interface.Host.Internal.LayoutWalk
+public import NumLean.Tensor.Internal.Flat
 
 /-!
 # Run-time bodies of the generic `TensorType` instance

@@ -3,13 +3,14 @@ module
 public import NumLean.SmallTensor.Internal.Generate
 public import NumLean.SmallTensor.Internal.Sum
 public import NumLean.Mathlib.Data.UInt
-public import NumLean.SmallTensor.GetElemLemmas
+public import NumLean.SmallTensor.BasicLemmas
 public import NumLean.Storage.Internal.OfFlatFn
 
 /-!
-# `HasFlatRepr` of `SmallTensor R s`
+# `HasFlatRepr` of `SmallTensor R s`: construction
 
-One instance `SmallTensor.instHasFlatRepr : HasFlatRepr (SmallTensor R s) Ks s.numel` for every family
+The construction `SmallTensor.Internal.hasFlatRepr : HasFlatRepr (SmallTensor R s) Ks s.numel`
+behind the instance `SmallTensor.instHasFlatRepr` (declared in `SmallTensor/Operations.lean`), for every family
 `[SmallTensorOps R Rs]` and every storage `[ArrayType Ks R]`, declared on `SmallTensor R s` so that it is
 found at a variable shape, and `HasDefaultFlatRepr (SmallTensor R s) Ks` from `HasDefaultFlatRepr R Ks`.
 The components are stored row-major.
@@ -32,7 +33,7 @@ The components are stored row-major.
   `writeFlatImpl` take a `Nat` offset and convert it per call. They are checked: the proofs of the
   bounds are arguments, with no trusted code. Their laws are in `HasFlatReprLemmas.lean`.
 
-It serves `Basic.lean` and `Ops.lean`: it is the flat storage of a `SmallTensor` inside a `Tensor`.
+It serves `Operations.lean`: it is the flat storage of a `SmallTensor` inside a `Tensor`.
 -/
 
 @[expose] public section
@@ -42,6 +43,8 @@ namespace NumLean
 open Tensor FinHTuple
 
 namespace SmallTensor
+
+open NumLean.SmallTensor.Lemmas
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {r : Rank} {s : Shape r}
 
@@ -58,28 +61,28 @@ it is `i.val.rowMajorIndex s`. -/
   -- the other profiles, one complete non-overlapping pattern each
   | .unit, s, i | .prod .unit _, s, i | .prod (.prod _ _) _, s, i | .prod .leaf .unit, s, i
   | .prod .leaf (.prod _ _), s, i =>
-    ⟨i.val.rowMajorIndex s, HTuple.rowMajorIndex_lt_numel i.isLt⟩
+    ⟨i.val.rowMajorIndex s, HTuple.Lemmas.rowMajorIndex_lt_numel i.isLt⟩
 
-@[simp] theorem flatIndex_val (i : FinHTuple s) : (flatIndex i).val = i.val.rowMajorIndex s :=
+@[simp] theorem Lemmas.flatIndex_val (i : FinHTuple s) : (flatIndex i).val = i.val.rowMajorIndex s :=
   match r, s, i with
   | .leaf, .leaf _, ⟨.leaf _, _⟩ => rfl
   | .prod .leaf .leaf, .prod (.leaf _) (.leaf _), ⟨.prod (.leaf _) (.leaf _), _⟩ => by
-    simp only [flatIndex, HTuple.rowMajorIndex_prod_leaf_leaf]
+    simp only [flatIndex, HTuple.Lemmas.rowMajorIndex_prod_leaf_leaf]
     rw [Nat.add_comm, Nat.mul_comm]
   | .unit, _, _ | .prod .unit _, _, _ | .prod (.prod _ _) _, _, _ | .prod .leaf .unit, _, _
   | .prod .leaf (.prod _ _), _, _ => rfl
 
 /-- The multi-index of the row-major offset `k`. -/
 @[inline] def unflatten (k : Fin s.numel) : FinHTuple s :=
-  ⟨HTuple.rowMajorUnflatten s k, HTuple.rowMajorUnflatten_lt s k.2⟩
+  ⟨HTuple.rowMajorUnflatten s k, HTuple.Lemmas.rowMajorUnflatten_lt s k.2⟩
 
-@[simp] theorem unflatten_flatIndex (i : FinHTuple s) : unflatten (flatIndex i) = i := by
-  apply FinHTuple.ext
-  simp [unflatten, HTuple.rowMajorUnflatten_rowMajorIndex s i.val i.isLt]
+@[simp] theorem Lemmas.unflatten_flatIndex (i : FinHTuple s) : unflatten (flatIndex i) = i := by
+  apply FinHTuple.Lemmas.ext
+  simp [unflatten, HTuple.Lemmas.rowMajorUnflatten_rowMajorIndex s i.val i.isLt]
 
-@[simp] theorem flatIndex_unflatten (k : Fin s.numel) : flatIndex (unflatten k) = k := by
+@[simp] theorem Lemmas.flatIndex_unflatten (k : Fin s.numel) : flatIndex (unflatten k) = k := by
   apply Fin.ext
-  simp [unflatten, HTuple.rowMajorIndex_rowMajorUnflatten s k.2]
+  simp [unflatten, HTuple.Lemmas.rowMajorIndex_rowMajorUnflatten s k.2]
 
 /-! ### Flat view -/
 
@@ -91,11 +94,11 @@ it is `i.val.rowMajorIndex s`. -/
 @[inline] def ofFlat (f : Fin s.numel → R) : SmallTensor R s :=
   ofFn fun i => f (flatIndex i)
 
-@[simp] theorem getFlat_ofFlat (f : Fin s.numel → R) (k : Fin s.numel) :
+@[simp] theorem Lemmas.getFlat_ofFlat (f : Fin s.numel → R) (k : Fin s.numel) :
     getFlat (ofFlat f : SmallTensor R s) k = f k := by
   simp [getFlat, ofFlat]
 
-@[simp] theorem ofFlat_getFlat (x : SmallTensor R s) : ofFlat (getFlat x) = x := by
+@[simp] theorem Lemmas.ofFlat_getFlat (x : SmallTensor R s) : ofFlat (getFlat x) = x := by
   ext i
   simp [getFlat, ofFlat]
 
@@ -178,23 +181,22 @@ kernel that holds the offset as a `USize`. The writer is for vectors (rank 1). I
       (by rw [ks'.2, USize.toNat_add_toUSize base a.val (by have := a.2; omega)]; have := a.2; omega),
       (ArrayType.size_uset _ _ _ _).trans ks'.2⟩⟩).run ⟨ks, rfl⟩).1
 
-/-! ### Instances -/
+/-! ### The `HasFlatRepr` structures
+
+The instances that use them are declared in `SmallTensor/Operations.lean`. -/
 
 /-- The small tensors are stored flat, row-major, in any `ArrayType Ks R`:
 `HasFlatRepr.ofFlatFnWithGetSet` of the flat view, with the reader `readFlat` as `get` and the
 straight-line writer `writeFlat` as `set`. -/
-instance instHasFlatRepr {Ks : Type} [ArrayType Ks R] : HasFlatRepr (SmallTensor R s) Ks s.numel :=
+@[instance_reducible] def Internal.hasFlatRepr {Ks : Type} [ArrayType Ks R] :
+    HasFlatRepr (SmallTensor R s) Ks s.numel :=
   HasFlatRepr.ofFlatFnWithGetSet Ks getFlat ofFlat getFlat_ofFlat ofFlat_getFlat
     (fun ks off h => readFlat ks off h) (fun _ _ _ => rfl)
     (fun ks off x _ => writeFlat ks off x) (fun _ _ _ _ => rfl)
 
-instance instHasDefaultFlatRepr {Ks : Type} [HasDefaultFlatRepr R Ks] :
-    HasDefaultFlatRepr (SmallTensor R s) Ks where
-
-/-- The flat components are the components at the row-major multi-indices. -/
-@[simp] theorem getComp_eq_getElem {Ks : Type} [ArrayType Ks R] (x : SmallTensor R s) (k : Nat)
-    (h : k < s.numel) : HasFlatRepr.getComp (Ks := Ks) x k h = x[unflatten ⟨k, h⟩] :=
-  rfl
+/-- The default storage of a small tensor is the default storage of its scalar. -/
+@[instance_reducible] def Internal.hasDefaultFlatRepr {Ks : Type} [HasDefaultFlatRepr R Ks] :
+    HasDefaultFlatRepr (SmallTensor R s) Ks := {}
 
 end SmallTensor
 

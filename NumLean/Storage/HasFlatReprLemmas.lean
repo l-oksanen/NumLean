@@ -145,7 +145,7 @@ theorem get_set_ne (ks : Ks) (off off' : Nat) (x : X) (hoff : off + nX ≤ Array
   intro i hi
   simp only [getComp_get_eq_array_get]
   rw [array_get_set_ne]
-  all_goals grind
+  grind
 
 @[simp]
 theorem get_push_eq (ks : Ks) (x : X) :

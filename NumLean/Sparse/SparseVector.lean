@@ -12,7 +12,7 @@ public import NumLean.Sparse.Internal.SparseVector.MergeDispatch
 public import NumLean.Storage.HasFlatRepr.Lawful
 public import NumLean.Sparse.Internal.SparseVector.AxpySpec
 public import NumLean.Sparse.Internal.SparseVector.Dot
-public import NumLean.Tensor.Gather
+public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Sparse.Internal.SparseVector.Get
 
 /-!

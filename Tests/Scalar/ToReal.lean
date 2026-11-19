@@ -4,6 +4,8 @@ public import NumLean
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
+
 /-!
 Tests for `ToReal`: the single map from a scalar to `ℝ` that the exact laws are stated through.
 

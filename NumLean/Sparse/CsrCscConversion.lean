@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.CscMatrix
-public import NumLean.Tensor.Transpose
+public import NumLean.Tensor.OperationsLemmas
 public import NumLean.Sparse.Internal.Compressed.CompressByInner
 
 /-!

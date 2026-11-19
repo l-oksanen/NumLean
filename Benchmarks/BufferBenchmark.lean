@@ -1,15 +1,15 @@
 import NumLean.Storage.Buffer
 import NumLean.Storage.BufferLemmas
-import NumLean.Storage.BufferOps
-import NumLean.Storage.BufferOpsLemmas
+import NumLean.Storage.Buffer.Ops
+import NumLean.Storage.Buffer.OpsLemmas
 import NumLean.Storage.Internal.BufferOps
-import NumLean.Storage.BufferBuild
-import NumLean.Storage.BufferBuildLemmas
+import NumLean.Storage.Buffer.Build
+import NumLean.Storage.Buffer.BuildLemmas
 import NumLean.Storage.Internal.BufferBuild
 import NumLean.Storage.Internal.BufferBuildMap
 import NumLean.Storage.Internal.BufferBuildBlocks
-import NumLean.Interface.Host.Internal.Buffer
-import NumLean.Storage.Internal.ByteReprScalars
+import NumLean.Interface.Host.Buffer
+import NumLean.Storage.ByteRepr.Instances
 
 /-!
 Element loops on `Buffer Float` against `FloatArray`: sum and axpy `y[i] := a * x[i] + y[i]`.
@@ -232,7 +232,7 @@ def buildBench (name : String) (n runs : Nat) (build : Nat → Buffer Float) : I
   report s!"{name} n={n}" runs (stop - start) acc
 
 /-- `a` is a run-time argument and `r` is converted with `UInt64.toFloat` on purpose: in Lean
-v4.35.0 `Float.ofScientific` (float literals) and `Float.ofNat`/`Nat.toFloat` are implemented in
+v4.36.0 `Float.ofScientific` (float literals) and `Float.ofNat`/`Nat.toFloat` are implemented in
 Lean through `Float.Model`, about 100 ns per call, and a literal that specialisation substitutes
 into a loop is recomputed at every element. -/
 def runInit (n runs : Nat) (a : Float) : IO Unit := do

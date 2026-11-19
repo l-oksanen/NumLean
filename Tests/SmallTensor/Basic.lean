@@ -21,7 +21,7 @@ example (x : SmallTensor R s) (i : FinHTuple s) : R := x[i]
 
 example (x : SmallTensor R s) : SmallTensor R s := SmallTensor.ofFn fun i => x[i]
 
-example (x y : SmallTensor R s) (h : ∀ i : FinHTuple s, x[i] = y[i]) : x = y := SmallTensor.ext h
+example (x y : SmallTensor R s) (h : ∀ i : FinHTuple s, x[i] = y[i]) : x = y := SmallTensor.Lemmas.ext h
 
 example (x y : SmallTensor R s) (h : ∀ i : FinHTuple s, x[i] = y[i]) : x = y := by ext i; exact h i
 
@@ -36,19 +36,19 @@ section Real
 
 #synth SmallTensorOps ℝ _
 
-example : SmallTensor ℝ h(3) = (FinHTuple h(3) → ℝ) := rfl
+example : ℝ^⟦3⟧ = (FinHTuple h(3) → ℝ) := rfl
 
 example : True := by
   fail_if_success
-    have : SmallTensor ℝ h(3) = (FinHTuple h(3) → ℝ) := by with_reducible rfl
+    have : ℝ^⟦3⟧ = (FinHTuple h(3) → ℝ) := by with_reducible rfl
   trivial
 
-example (x : SmallTensor ℝ h(3)) : SmallTensor.ofFn (fun i => x[i]) = x := rfl
+example (x : ℝ^⟦3⟧) : SmallTensor.ofFn (fun i => x[i]) = x := rfl
 
 example (f : FinHTuple h(2, 2) → ℝ) (i : FinHTuple h(2, 2)) :
-    (SmallTensor.ofFn f : SmallTensor ℝ h(2, 2))[i] = f i := rfl
+    (SmallTensor.ofFn f : ℝ^⟦2, 2⟧)[i] = f i := rfl
 
-example (x : SmallTensor ℝ h(3)) : (SmallTensor.ofFn (fun i => x[i]) : SmallTensor ℝ h(3))[1] = x[1] := rfl
+example (x : ℝ^⟦3⟧) : (SmallTensor.ofFn (fun i => x[i]) : ℝ^⟦3⟧)[1] = x[1] := rfl
 
 end Real
 

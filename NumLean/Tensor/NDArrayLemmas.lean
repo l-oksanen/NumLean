@@ -1,22 +1,62 @@
 module
 
 public import NumLean.Tensor.NDArray
+public import NumLean.Tensor.OperationsLemmas
 
 /-!
 # `NDArray` lemmas
 
 The `@[simp]` equations of `emptyWithCapacity`, `push` and `append`, the failure cases and the
 round trip of the checked conversion `NDArray.toTensor?`, the lemmas about `NDArray.withTensor`, and
-the compatibility of the conversion with `push` and `append` (`Growth`). The definitions and
-the characterising statements are in `Tensor/NDArray.lean`.
+the compatibility of the conversion with `push` and `append` (`Growth`). The definitions are in `Tensor/NDArray.lean`. Everything here is in the namespace
+`NumLean.Tensor.Lemmas`.
 -/
 
 @[expose] public section
 
-namespace NumLean
-namespace Tensor
+namespace NumLean.Tensor.Lemmas
 
 namespace NDArray
+
+open NumLean.Tensor.NDArray
+
+variable {X : Type u} {Ks : Type v} {K : Type w} {nX : Nat}
+  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+
+@[simp]
+theorem mk?_eq_some (rank : Rank) (shape : Shape rank) (data : Ks)
+    (h : ArrayType.size data = shape.numel * nX) :
+    mk? rank shape data = some ({ rank, shape, data, size_data := h } : NDArray X) := by
+  simp [mk?, h]
+
+@[simp]
+theorem mk?_eq_none {rank : Rank} {shape : Shape rank} (data : Ks)
+    (h : ArrayType.size data ≠ shape.numel * nX) : mk? (X := X) rank shape data = none := by
+  simp [mk?, h]
+
+/-! ### Growing along the leading axis -/
+
+end NDArray
+
+variable {X : Type u} {I : Type v} {Ks : Type w} {K : Type z} {nX nI : Nat}
+  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
+
+@[simp]
+theorem toTensor?_toNDArray {r : Rank} {shape : Shape r} [TensorIndexType I nI r shape]
+    (xs : Tensor X I) : (xs.toNDArray).toTensor? (I := I) = some xs := by
+  unfold NDArray.toTensor? toNDArray
+  dsimp
+  simp only [↓reduceDIte]
+
+theorem NDArray.withTensor_eq_some {r : Rank} (xs : NDArray X) (shape : Shape r)
+    (k : Tensor X (indexTypeOfShape shape) → α) (tensor : Tensor X (indexTypeOfShape shape))
+    (h : xs.toTensor? (I := indexTypeOfShape shape) = some tensor) :
+    xs.withTensor shape k = some (k tensor) := by
+  simp [NDArray.withTensor, h]
+
+namespace NDArray
+
+open NumLean.Tensor.NDArray
 
 variable {X : Type u} {Ks : Type v} {K : Type w} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
@@ -137,8 +177,8 @@ theorem NDArray.withTensor_toNDArray {r : Rank} {shape : Shape r}
 /-! ### Growth and the checked conversion
 
 If an `NDArray` converts to a tensor `t`, then pushing onto it (or appending to it) converts to the
-tensor `t.push x` (`t.append u`, `t.appendRows u`) of `Tensor/Append.lean`: the old elements keep
-their indices and the new ones come after them, as `Tensor.getElem_push_castSucc`, `getElem_push_last`,
+tensor `t.push x` (`t.append u`, `t.appendRows u`) of `Tensor/Operations.lean`: the old elements keep
+their indices and the new ones come after them, as `Tensor.Lemmas.getElem_push_castSucc`, `getElem_push_last`,
 `getElem_append_castAdd`, `getElem_append_natAdd` and the `appendRows` versions state. -/
 
 section Growth
@@ -192,5 +232,4 @@ theorem NDArray.toTensor?_appendRows {J : Type v} {nJ : Nat} {q : Rank} {sJ : Sh
 
 end Growth
 
-end Tensor
-end NumLean
+end NumLean.Tensor.Lemmas

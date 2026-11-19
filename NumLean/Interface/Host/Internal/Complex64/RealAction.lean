@@ -1,19 +1,20 @@
 module
 
-public import NumLean.Scalar.Internal.Complex64.HasFlatRepr
-public import NumLean.Scalar.Internal.Complex64.Algebra
+public import NumLean.Scalar.Complex64.Storage
+public import NumLean.Scalar.Complex64
 public import NumLean.Interface.Host.Internal.Complex64.NativeKernels
 public import NumLean.Tensor.Internal.RealAction
 
 /-! # The native real action on `Complex64` tensors
 
-The generic real action of `Tensor/Internal/RealAction.lean` (`Tensor.realScal`, `realAxpy`,
+The generic real action of `Tensor/Internal/RealAction.lean` (`Tensor.Internal.realScal`, `realAxpy`,
 `realInner`) at `Buffer Complex64`, run by the native kernels `Native.realScal/realAxpy/realDot`
 over the interleaved `re, im` data. `Complex64.realScal`, `realAxpy` and `realInner` have the
 generic definitions as logical bodies and the kernels as `@[implemented_by]` bodies, called inline
-with the element count taken from the byte size of the storage (`elemCount`). The instances
-`Tensor.instSMulRealComplex64`, `instAxpyRealComplex64` and `instInnerRealComplex64` (default
-priority) are chosen over the low-priority generic ones, to which they are definitionally equal. -/
+with the element count taken from the byte size of the storage (`elemCount`). The instances that
+use them, `Tensor.instSMulRealComplex64`, `instAxpyRealComplex64` and `instInnerRealComplex64` (default
+priority, chosen over the low-priority generic ones, to which they are definitionally equal), are
+declared in `Tensor/Algebra/Ops.lean`. -/
 
 @[expose] public section
 
@@ -65,40 +66,21 @@ NaN-payload caveat of `Buffer.unsafeToByteArray` does not reach the logic. -/
   let bs := Buffer.unsafeToByteArray x.data
   Native.realDot (elemCount bs) bs (Buffer.unsafeToByteArray y.data)
 
-/-- `Tensor.realScal` at `Buffer Complex64`, run natively. -/
+/-- `Tensor.Internal.realScal` at `Buffer Complex64`, run natively. -/
 @[implemented_by realScalNative]
 def realScal (a : Float64) (x : Tensor X I) : Tensor X I :=
-  Tensor.realScal a x
+  Tensor.Internal.realScal a x
 
-/-- `Tensor.realAxpy` at `Buffer Complex64`, run natively. -/
+/-- `Tensor.Internal.realAxpy` at `Buffer Complex64`, run natively. -/
 @[implemented_by realAxpyNative]
 def realAxpy (a : Float64) (x y : Tensor X I) : Tensor X I :=
-  Tensor.realAxpy a x y
+  Tensor.Internal.realAxpy a x y
 
-/-- `Tensor.realInner` at `Buffer Complex64`, run natively. -/
+/-- `Tensor.Internal.realInner` at `Buffer Complex64`, run natively. -/
 @[implemented_by realInnerNative]
 def realInner (x y : Tensor X I) : Float64 :=
-  Tensor.realInner x y
+  Tensor.Internal.realInner x y
 
 end Complex64
-
-namespace Tensor
-
-variable {X : Type u} {I : Type v} {nX nI : Nat}
-  [HasDefaultFlatRepr X (Buffer Complex64)] [HasFlatRepr X (Buffer Complex64) nX] [IndexType I nI]
-
-/-- `Tensor.instSMulReal` at `Buffer Complex64`, run natively. -/
-instance instSMulRealComplex64 : SMul Float64 (Tensor X I) :=
-  ⟨Complex64.realScal⟩
-
-/-- `Tensor.instAxpyReal` at `Buffer Complex64`, run natively; it mutates `y` when it can. -/
-instance instAxpyRealComplex64 : Axpy Float64 (Tensor X I) :=
-  ⟨Complex64.realAxpy⟩
-
-/-- `Tensor.instInnerReal` at `Buffer Complex64`, run natively. -/
-instance instInnerRealComplex64 : Inner Float64 (Tensor X I) :=
-  ⟨Complex64.realInner⟩
-
-end Tensor
 
 end NumLean

@@ -79,20 +79,20 @@ example : (InputRange.mk (-190) 190).SupportsDegree Float64 4 := by decide
 
 /-! ### Kernels at literal sizes -/
 
-@[noinline] def detAF₂ (A : @& SmallTensor (AdaptiveFloat Float64) h(2, 2)) : AdaptiveFloat Float64 :=
+@[noinline] def detAF₂ (A : @& (AdaptiveFloat Float64)^⟦2, 2⟧) : AdaptiveFloat Float64 :=
   A.det
 
-@[noinline] def detAF₃ (A : @& SmallTensor (AdaptiveFloat Float64) h(3, 3)) : AdaptiveFloat Float64 :=
+@[noinline] def detAF₃ (A : @& (AdaptiveFloat Float64)^⟦3, 3⟧) : AdaptiveFloat Float64 :=
   A.det
 
-@[noinline] def detAF₄ (A : @& SmallTensor (AdaptiveFloat Float64) h(4, 4)) : AdaptiveFloat Float64 :=
+@[noinline] def detAF₄ (A : @& (AdaptiveFloat Float64)^⟦4, 4⟧) : AdaptiveFloat Float64 :=
   A.det
 
-@[noinline] def detQ₂ (A : @& SmallTensor ℚ h(2, 2)) : ℚ := A.det
+@[noinline] def detQ₂ (A : @& ℚ^⟦2, 2⟧) : ℚ := A.det
 
-@[noinline] def detQ₃ (A : @& SmallTensor ℚ h(3, 3)) : ℚ := A.det
+@[noinline] def detQ₃ (A : @& ℚ^⟦3, 3⟧) : ℚ := A.det
 
-@[noinline] def detQ₄ (A : @& SmallTensor ℚ h(4, 4)) : ℚ := A.det
+@[noinline] def detQ₄ (A : @& ℚ^⟦4, 4⟧) : ℚ := A.det
 
 /-- The code of a sign in the checksum. -/
 def signCode (s : SignType) : UInt64 :=
@@ -106,12 +106,12 @@ def signCode (s : SignType) : UInt64 :=
 
 /-- The timed pass at `AdaptiveFloat Float64`: `det` and its sign of every matrix, folded into the
 checksum `acc`. -/
-def passAF {n : Nat} (kern : SmallTensor (AdaptiveFloat Float64) h(n, n) → AdaptiveFloat Float64)
-    (As : Array (SmallTensor (AdaptiveFloat Float64) h(n, n))) (acc : UInt64) : UInt64 :=
+def passAF {n : Nat} (kern : (AdaptiveFloat Float64)^⟦n, n⟧ → AdaptiveFloat Float64)
+    (As : Array ((AdaptiveFloat Float64)^⟦n, n⟧)) (acc : UInt64) : UInt64 :=
   As.foldl (fun a A => mix a (signCode (kern A).sign)) acc
 
 /-- The timed pass at `ℚ`: `det` and its sign of every matrix, folded into the checksum `acc`. -/
-def passQ {n : Nat} (kern : SmallTensor ℚ h(n, n) → ℚ) (Bs : Array (SmallTensor ℚ h(n, n)))
+def passQ {n : Nat} (kern : ℚ^⟦n, n⟧ → ℚ) (Bs : Array (ℚ^⟦n, n⟧))
     (acc : UInt64) : UInt64 :=
   Bs.foldl (fun a B => mix a (signCode (SignType.sign (kern B)))) acc
 
@@ -251,7 +251,7 @@ def Stats.add (st : Stats) (d : AdaptiveFloat Float64) (q : ℚ) : Stats :=
 
 /-- The matrices of one family at one size, at both scalars. -/
 def build (n : Nat) (fam : Family) (count seed : Nat) :
-    Array (SmallTensor (AdaptiveFloat Float64) h(n, n)) × Array (SmallTensor ℚ h(n, n)) :=
+    Array ((AdaptiveFloat Float64)^⟦n, n⟧) × Array (ℚ^⟦n, n⟧) :=
   let g := fun s => fam.gen (seed * 7919 + s)
   ((Array.range count).map fun s => ⊞ i j => AdaptiveFloat.ofFloat (g s i j),
    (Array.range count).map fun s => ⊞ i j => IEEEBinary.toRat (g s i j))
@@ -262,8 +262,8 @@ def validInputs (n : Nat) (fam : Family) (g : Nat → Nat → Nat → Float) (s 
 
 /-- Runs one family at the size `n` with the kernels `kAF`, `kQ`: the untimed checks, the timing,
 and one row of the report. Returns the number of failed checks. -/
-def runCase {n : Nat} (fam : Family) (kAF : SmallTensor (AdaptiveFloat Float64) h(n, n) → AdaptiveFloat Float64)
-    (kQ : SmallTensor ℚ h(n, n) → ℚ) (trials count reps seed : Nat) : IO Nat := do
+def runCase {n : Nat} (fam : Family) (kAF : (AdaptiveFloat Float64)^⟦n, n⟧ → AdaptiveFloat Float64)
+    (kQ : ℚ^⟦n, n⟧ → ℚ) (trials count reps seed : Nat) : IO Nat := do
   let g := fun s => fam.gen (seed * 7919 + s)
   let (As, Bs) := build n fam count seed
   -- untimed: validity of the inputs, the value against `ℚ`, nonoverlap, sign, regrowth

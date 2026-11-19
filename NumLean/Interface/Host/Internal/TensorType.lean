@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interface.TensorType
 public import NumLean.Interface.Host.Internal.StridedTensorType
+public import NumLean.Tensor.Internal.Flat
 
 /-!
 # `TensorType` for every `ArrayType`
@@ -13,7 +14,7 @@ storage `Ks` of scalars `K` (`Buffer Float64`, `Array ℝ`, …) and is lawful f
   value is the source block `srcMap.get i`, the components are read from `src`.
 * `copySlice`, `copySliceSelf` and `swapSliceSelf` are logically the `for_all` loops of the
   `Vector` specifications (`Vector.copySlice`, …), run on `Tensor.toVector` and turned back with
-  `Tensor.ofVector`; their laws are `Tensor.toVector_ofVector`.
+  `Tensor.ofVector`; their laws are `Tensor.Lemmas.toVector_ofVector`.
 
 Every operation runs as an `unsafe` `USize` loop over `ArrayType.uget`/`uset`
 (`NumLean/Interface/Host/Internal/StridedTensorType.lean`), attached with `@[implemented_by]`. `copySlice` of two
@@ -22,6 +23,8 @@ instead one `ArrayType.copyRange`, a single `memcpy` for `Buffer`; the loop is t
 -/
 
 @[expose] public section
+
+open NumLean.Tensor.Lemmas
 
 namespace NumLean
 
@@ -82,17 +85,20 @@ def swapSliceSelf {n : Nat} {r : Rank} {shape : Shape r}
 
 end ArrayType
 
-/-- The data-moving tensor operations on every storage of scalars. Low priority, like the other generic
-instances: a storage-specific instance, such as the `TensorType` field of a `ComplexModelOps`, wins
-whatever the order of the imports. -/
-instance (priority := low) {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] : TensorType Ks where
+/-- The construction of the instance `TensorType Ks` (declared in `Interface/Host/TensorType.lean`).
+-/
+@[instance_reducible]
+def Internal.instTensorTypeKs {Ks : Type} {K : Type} [ArrayType Ks K]
+    [HasDefaultFlatRepr K Ks] : TensorType Ks where
   copyGather := ArrayType.copyGather
   toVector_copyGather := ArrayType.toVector_copyGather
   copySlice := ArrayType.copySlice
-  toVector_copySlice _ _ _ _ _ := Tensor.toVector_ofVector _
+  toVector_copySlice _ _ _ _ _ := Tensor.Lemmas.toVector_ofVector _
   copySliceSelf := ArrayType.copySliceSelf
-  toVector_copySliceSelf _ _ _ _ _ := Tensor.toVector_ofVector _
+  toVector_copySliceSelf _ _ _ _ _ := Tensor.Lemmas.toVector_ofVector _
   swapSliceSelf := ArrayType.swapSliceSelf
-  toVector_swapSliceSelf _ _ _ _ _ _ := Tensor.toVector_ofVector _
+  toVector_swapSliceSelf _ _ _ _ _ _ := Tensor.Lemmas.toVector_ofVector _
+
+attribute [local instance] Internal.instTensorTypeKs
 
 end NumLean

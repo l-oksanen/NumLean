@@ -1,39 +1,75 @@
 module
 
-public import NumLean.Index.IdxMachine
-public import NumLean.Index.Instances.Idx
-public import NumLean.Index.Instances.UntypedIndex
-public import NumLean.Tensor.Convert
-public import NumLean.Tensor.Internal.Flat
+public import NumLean.Index.Idx.Machine
+public import NumLean.Index.Idx.InstancesLemmas
+public import NumLean.Index.UntypedIndex
+public import NumLean.Tensor.Basic
 
 /-!
 # Lemmas and routine instances of `Tensor`
 
-The simp lemmas that unfold `head`, `last`, `getElem` and the `Inhabited`, `LawfulSetElem` and
-`ToString` instances of `Tensor`; the `Nat`- and `Fin`-index lemmas of `Tensor X (Fin n)`
-(`getElem_nat_eq_getElem_toVector`, …); the raw `Int` index lemmas of `Tensor X (Idx lo hi)`
-(`getElem_ofFn_int`, `getElem_replicate_int`, `getElem_setElem_int_eq`, `getElem_setElem_int_ne`, and the
-non-simp bridge `getElem_int_eq_getElem_idx`), with the simp lemmas that turn a raw `Nat`, `Int64` or `Int32`
-index into the raw `Int` one; the raw `Nat` index lemmas of `Tensor X (Fin n)` (`getElem_ofFn_nat`,
-`getElem_replicate_nat`, `getElem_setElem_nat_eq`, `getElem_setElem_nat_ne`), with the simp lemmas that turn a
-raw `Int`, `Int64`, `Int32` or `USize` index into the raw `Nat` one; the reads and updates at an `Idx` of other bounds
-(`Idx.getElem_eq_getElem_val`, `Idx.setElem_eq_setElem_val`) and at an `Idx64`/`Idx32` (`IdxOf.getElem_eq_getElem_val`,
-`IdxOf.setElem_eq_setElem_val`); and the reindexing lemmas of `atLayout` (`atLayout_id`,
-`sum_id_atLayout`).
+The theorems about `Tensor/Basic.lean`, in the namespace `NumLean.Tensor.Lemmas`:
+
+* the entry laws of the constructions and conversions: `getElem_ofFn`, `getElem_replicate`,
+  `getElem_set_eq`, `getElem_set_ne`, `getElem_ofVector`, `getElem_toVector`, `getElem_ofArray`,
+  `getElem_reindex`, …, and the round trips `toVector_ofVector`, `toArray_ofArray`, …;
+* extensionality: `ext` (`@[ext]`, by entries) and `data_ext` (by flat storage index);
+* the simp lemmas that unfold `head` and `last`, and the `LawfulSetElem` instance (a law, so it
+  lives with the lemmas it rests on);
+* the `Nat`- and `Fin`-index lemmas of `Tensor X (Fin n)` (`getElem_nat_eq_getElem_toVector`, …);
+* the raw `Int` index lemmas of `Tensor X (Idx lo hi)` (`getElem_ofFn_int`, `getElem_replicate_int`,
+  `getElem_setElem_int_eq`, `getElem_setElem_int_ne`, and the non-simp bridge
+  `getElem_int_eq_getElem_idx`), with the simp lemmas that turn a raw `Nat`, `Int64` or `Int32` index
+  into the raw `Int` one; the raw `Nat` index lemmas of `Tensor X (Fin n)` (`getElem_ofFn_nat`,
+  `getElem_replicate_nat`, `getElem_setElem_nat_eq`, `getElem_setElem_nat_ne`), with the simp lemmas
+  that turn a raw `Int`, `Int64`, `Int32` or `USize` index into the raw `Nat` one;
+* the reads and updates at an `Idx` of other bounds (`Idx.Lemmas.getElem_eq_getElem_val`,
+  `Idx.Lemmas.setElem_eq_setElem_val`) and at an `Idx64`/`Idx32` (`IdxOf.Lemmas.getElem_eq_getElem_val`,
+  `IdxOf.Lemmas.setElem_eq_setElem_val`), which keep their names in the `Idx` and `IdxOf` namespaces;
+* the reindexing lemmas of `atLayout` (`atLayout_id`, `sum_id_atLayout`).
+
+The proof obligations `lt_size_data`, `offset_add_width_le_size`, `uoffset_toNat` and the `@[csimp]` lemmas
+`get_eq_getImpl`, `set_eq_setImpl` are in `Tensor/Basic.lean`, also in `Tensor.Lemmas`.
 -/
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
+
 namespace NumLean
 
-namespace Tensor
+namespace Tensor.Lemmas
 
 variable {X : Type u} {I : Type v}
     {Ks K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
 
-@[simp] theorem head_eq_getElem {n : Nat} (x : Tensor X (Fin (n + 1))) : x.head = x[0] := rfl
+/-! ### Reading and writing -/
 
-@[simp] theorem last_eq_getElem {n : Nat} (x : Tensor X (Fin (n + 1))) : x.last = x[n] := rfl
+theorem getElem_eq_get (xs : Tensor X I) (i : I) :
+    xs[i] = get xs i := by
+  rfl
+
+theorem setElem_eq_set (xs : Tensor X I) (i : I) (x : X) (h : True) :
+    setElem xs i x h = set xs i x := by
+  rfl
+
+@[simp]
+theorem getElem_set_eq (xs : Tensor X I) (i : I) (x : X) (h : True) :
+    (setElem xs i x h)[i] = x := by
+  simp [setElem_eq_set, getElem_eq_get, get, set, offset]
+
+@[simp]
+theorem getElem_set_ne (xs : Tensor X I) (i j : I) (x : X)
+    (hi : True) (hj : True) (h : i ≠ j) :
+    (setElem xs i x hi)[j] = xs[j] := by
+  have hne : (IndexType.toFin j).1 ≠ (IndexType.toFin i).1 := fun heq =>
+    h ((IndexType.equivFin (I := I)).injective (Fin.ext heq.symm))
+  have hsep : offset (nX := nX) j + nX ≤ offset (nX := nX) i ∨
+      offset (nX := nX) i + nX ≤ offset (nX := nX) j :=
+    Nat.mul_add_le_or_mul_add_le_of_ne nX hne
+  simpa [setElem_eq_set, getElem_eq_get, get, set, offset] using
+    (HasFlatRepr.get_set_ne xs.data (offset (nX := nX) i) (offset (nX := nX) j) x
+      (offset_add_width_le_size xs i) hsep (offset_add_width_le_size xs j))
 
 set_option linter.unnecessarySimpa false in
 instance : LawfulSetElem (Tensor X I) I where
@@ -42,8 +78,123 @@ instance : LawfulSetElem (Tensor X I) I where
   getElem_setElem_ne xs i j v hi hj hne := by
     simpa using getElem_set_ne xs i j v hi hj hne
 
-instance [Inhabited X] : Inhabited (Tensor X I) where
-  default := replicate default
+@[simp]
+theorem getElem_mk (xs : Ks) (hxs : ArrayType.size xs = nI * nX) (i : I) :
+    (Tensor.mk (X:=X) (I:=I) xs hxs)[i]
+    =
+    HasFlatRepr.get xs (offset (nX := nX) i) ((Nat.mul_add_le_mul_of_lt nX (toFin i).2).trans_eq hxs.symm) :=
+  rfl
+
+@[simp]
+theorem getComp_getElem_eq_get (xs : Tensor X I) (i : I) (j : Nat) (hj : j < nX) :
+    HasFlatRepr.getComp (Ks := Ks) xs[i] j hj
+    =
+    ArrayType.get xs.data ((toFin i).1 * nX + j) (lt_size_data xs (Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 hj)) := by
+  rw [getElem_eq_get]
+  simp [get, HasFlatRepr.getComp_get_eq_array_get, offset]
+
+/-! ### Extensionality -/
+
+@[ext]
+theorem ext {xs ys : Tensor X I} (h : (i : I) → xs[i] = ys[i]) : xs = ys := by
+  rcases xs with ⟨xs, hxs⟩
+  rcases ys with ⟨ys, hys⟩
+  simp only [mk.injEq]
+  apply HasFlatRepr.array_ext (nX := nX) xs ys hxs hys
+  intro k j hk hj
+  have hi : k < nI := Nat.lt_of_mul_lt_mul_right
+    (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right (Nat.zero_lt_of_lt hj)) hk)
+  have hcomp := congrArg (fun x => HasFlatRepr.getComp (Ks := Ks) x j hj)
+    (h (IndexType.fromFin ⟨k, hi⟩))
+  simpa [IndexType.toFin_fromFin, offset] using hcomp
+
+/-! ### Construction -/
+
+@[simp]
+theorem getElem_replicate (x : X) (i : I) :
+    (replicate (X := X) (I := I) x)[i] = x := by
+  simp only [getElem_eq_get, get, replicate, offset]
+  exact HasFlatRepr.get_replicate_eq nI x _ (toFin i).2
+
+@[simp]
+theorem getElem_ofFn (f : I → X) (i : I) : (ofFn f)[i] = f i := by
+  simp only [getElem_eq_get, get, ofFn, offset]
+  rw [HasFlatRepr.get_ofFn nI _ _ (toFin i).2]
+  simp [IndexType.fromFin_toFin]
+
+/-! ### Conversions -/
+
+@[simp]
+theorem getElem_ofVector (xs : Vector X nI) (i : I) :
+    (ofVector (I := I) xs)[i] = xs[(IndexType.toFin i).1]'(IndexType.toFin i).2 := by
+  rw [ofVector, getElem_ofFn]
+  rfl
+
+@[simp]
+theorem getElem_toVector (xs : Tensor X I) (k : Nat) (hk : k < nI) :
+    (toVector xs)[k] = xs[(fromFin ⟨k, hk⟩ : I)] := by
+  simp [toVector]
+
+@[simp]
+theorem toVector_ofVector (xs : Vector X nI) : toVector (ofVector (I := I) xs) = xs := by
+  ext k hk
+  simp [IndexType.toFin_fromFin]
+
+@[simp]
+theorem ofVector_toVector (xs : Tensor X I) : ofVector (toVector xs) = xs := by
+  ext i
+  simp [IndexType.fromFin_toFin]
+
+theorem toVector_injective : Function.Injective (toVector (X := X) (I := I)) := fun a b h => by
+  rw [← ofVector_toVector a, ← ofVector_toVector b, h]
+
+theorem atLayout_def {n : Nat} {r : Rank} {shape : Shape r} (xs : Tensor X (Fin n))
+    (m : Layout shape h(n)) (i : FinHTuple shape) :
+    xs.atLayout m i = xs[(m i : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _) := rfl
+
+section ScalarFlat
+
+variable {R Rs : Type _} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {I' : Type _} {n : Nat}
+  [IndexType I' n]
+
+@[simp]
+theorem size_toArray (x : Tensor R I') : x.toArray.size = n := by
+  have := x.size_data
+  rw [ArrayType.size_eq, Nat.mul_one] at this
+  exact this
+
+@[simp]
+theorem toArray_ofArray (a : Array R) (h : a.size = n) :
+    (ofArray a h : Tensor R I').toArray = a :=
+  ArrayType.toArray_ofArray a
+
+@[simp]
+theorem ofArray_toArray (x : Tensor R I') : ofArray x.toArray (size_toArray x) = x := by
+  cases x
+  simp [ofArray, toArray, ArrayType.ofArray_toArray]
+
+@[simp]
+theorem getElem_ofArray (a : Array R) (h : a.size = n) (i : I') :
+    (ofArray a h : Tensor R I')[i] = a[(toFin i : ℕ)] := by
+  simp only [getElem_eq_get, get]
+  refine (ArrayType.get_eq (ArrayType.ofArray a) (offset (nX := 1) i) _).trans ?_
+  simp [ArrayType.toArray_ofArray, offset]
+
+end ScalarFlat
+
+/-- Two tensors are equal when their storages agree at every flat index. -/
+theorem data_ext {xs ys : Tensor X I}
+    (h : ∀ (k : Nat) (hk : k < nI * nX),
+      ArrayType.get xs.data k (lt_size_data xs hk) = ArrayType.get ys.data k (lt_size_data ys hk)) :
+    xs = ys := by
+  rcases xs with ⟨xs, hxs⟩
+  rcases ys with ⟨ys, hys⟩
+  simp only [mk.injEq]
+  exact ArrayType.ext (hxs.trans hys.symm) fun k hk => h k (hxs ▸ hk)
+
+@[simp] theorem head_eq_getElem {n : Nat} (x : Tensor X (Fin (n + 1))) : x.head = x[0] := rfl
+
+@[simp] theorem last_eq_getElem {n : Nat} (x : Tensor X (Fin (n + 1))) : x.last = x[n] := rfl
 
 /-- A `Nat` index into a tensor over `Fin n` reads the specification vector. -/
 theorem getElem_nat_eq_getElem_toVector {n : Nat} (xs : Tensor X (Fin n)) (idx : Nat) (hidx : idx < n) :
@@ -62,7 +213,7 @@ theorem getElem_nat_congr {n : Nat} (xs : Tensor X (Fin n)) {a b : Nat} (h : a =
 
 theorem atLayout_eq_getElem_toVector {n : Nat} {r : Rank} {shape : Shape r}
     (xs : Tensor X (Fin n)) (m : Layout shape h(n)) (i : FinHTuple shape) :
-    xs.atLayout m i = xs.toVector[(m i : Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) :=
+    xs.atLayout m i = xs.toVector[(m i : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _) :=
   getElem_nat_eq_getElem_toVector xs _ _
 
 /-- At the identity layout, the entry at the tuple `i` is the entry at the index `i` of `Fin n`. -/
@@ -86,7 +237,7 @@ theorem atLayout_id_ofFin (xs : Tensor X (Fin n)) (i : Fin n) :
 
 /-- **Reindexing at the identity layout.** A sum over the tuples of `h(n)` of entries read at the
 identity layout `Layout.id h(n)` is the sum over `Fin n` of the entries. With
-`FinHTuple.sum_fromFin` it turns the kernel laws of `TensorRingOps` at `Layout.id` into sums over
+`FinHTuple.Lemmas.sum_fromFin` it turns the kernel laws of `TensorRingOps` at `Layout.id` into sums over
 `Fin n`. -/
 theorem sum_id_atLayout {M : Type*} [AddCommMonoid M] (xs ys : Tensor X (Fin n))
     (f : X → X → M) :
@@ -265,6 +416,20 @@ theorem getElem_setElem_nat_ne (xs : Tensor X (Fin n)) (k k' : Nat) (v : X) (h :
     (hne : k ≠ k') : (setElem xs k v h)[k']'h' = xs[k']'h' :=
   getElem_set_ne xs ⟨k, h⟩ ⟨k', h'⟩ v trivial trivial fun heq => hne (congrArg Fin.val heq)
 
+/-- A raw `Nat` pair into a tensor over `Fin m × Fin n` is the typed pair with those values; not
+`simp`, as `getElem_nat_eq_getElem_fin`. -/
+theorem getElem_prod_nat_eq_getElem {m : Nat} (xs : Tensor X (Fin m × Fin n)) (i j : Nat)
+    (h : i < m ∧ j < n) :
+    xs[(i, j)]'h = xs[((⟨i, h.1⟩ : Fin m), (⟨j, h.2⟩ : Fin n))] :=
+  rfl
+
+/-- Writing at a raw `Nat` pair of a tensor over `Fin m × Fin n` is writing at the typed pair; the
+`setElem` twin of `getElem_prod_nat_eq_getElem`. -/
+theorem setElem_prod_nat_eq_setElem {m : Nat} (xs : Tensor X (Fin m × Fin n)) (i j : Nat) (v : X)
+    (h : i < m ∧ j < n) :
+    setElem xs (i, j) v h = setElem xs ((⟨i, h.1⟩ : Fin m), (⟨j, h.2⟩ : Fin n)) v trivial :=
+  rfl
+
 end Fin
 
 /-! ### An `Idx` of other bounds as a raw index
@@ -275,14 +440,16 @@ direct instance, which these lemmas do not match. -/
 
 /-- An entry at an `Idx` of other bounds is the entry at its value. -/
 @[simp]
-theorem _root_.NumLean.Idx.getElem_eq_getElem_val {lo hi : Int} {dom : Int → Prop} [UntypedIndex I Int dom]
+theorem _root_.NumLean.Idx.Lemmas.getElem_eq_getElem_val {lo hi : Int} {dom : Int → Prop} [UntypedIndex I Int dom]
     (xs : Tensor X I) (i : Idx lo hi) (h : dom i.val) :
     xs[i]'h = xs[(i : Int)]'h :=
   rfl
 
+open NumLean.Idx.Lemmas
+
 /-- An update at an `Idx` of other bounds is the update at its value. -/
 @[simp]
-theorem _root_.NumLean.Idx.setElem_eq_setElem_val {lo hi : Int} {dom : Int → Prop} [UntypedIndex I Int dom]
+theorem _root_.NumLean.Idx.Lemmas.setElem_eq_setElem_val {lo hi : Int} {dom : Int → Prop} [UntypedIndex I Int dom]
     (xs : Tensor X I) (i : Idx lo hi) (v : X) (h : dom i.val) :
     setElem xs i v h = setElem xs (i : Int) v h :=
   rfl
@@ -295,25 +462,55 @@ machine integers then take it to the normal form of `I` (raw `Int` for `Idx`, ra
 
 /-- An entry at an `IdxOf α lo hi` is the entry at its raw value. -/
 @[simp]
-theorem _root_.NumLean.IdxOf.getElem_eq_getElem_val {α : Type} {lo hi : Int} {dom' : α → Prop}
+theorem _root_.NumLean.IdxOf.Lemmas.getElem_eq_getElem_val {α : Type} {lo hi : Int} {dom' : α → Prop}
     [UntypedIndex (Idx lo hi) α dom'] {dom : α → Prop} [UntypedIndex I α dom]
     (xs : Tensor X I) (i : IdxOf α lo hi) (h : dom i.val) :
     xs[i]'h = xs[i.val]'h :=
   rfl
 
+open NumLean.IdxOf.Lemmas
+
 /-- An update at an `IdxOf α lo hi` is the update at its raw value. -/
 @[simp]
-theorem _root_.NumLean.IdxOf.setElem_eq_setElem_val {α : Type} {lo hi : Int} {dom' : α → Prop}
+theorem _root_.NumLean.IdxOf.Lemmas.setElem_eq_setElem_val {α : Type} {lo hi : Int} {dom' : α → Prop}
     [UntypedIndex (Idx lo hi) α dom'] {dom : α → Prop} [UntypedIndex I α dom]
     (xs : Tensor X I) (i : IdxOf α lo hi) (v : X) (h : dom i.val) :
     setElem xs i v h = setElem xs i.val v h :=
   rfl
 
-open TensorIndexType in
-instance {I nI r shape} [IndexType I nI] [TensorIndexType I nI r shape] [ToString X] :
-    ToString (Tensor X I) where
-  toString x := FinHTuple.printTensor shape (fun i => x[fromFinHTuple (I:=I) i])
+/-! ### Reindexing -/
 
-end Tensor
+section Reindex
+
+variable {J : Type w} {nJ : Nat}
+
+@[simp] theorem data_reindex [IndexType J nJ] (x : Tensor X I) (h : nI = nJ) :
+    (x.reindex (J := J) h).data = x.data := rfl
+
+/-- The entry `j` of `x.reindex h` is the entry of `x` at the same flat position: `fromFin` of
+`toFin j`, cast along `h : nI = nJ`. -/
+theorem getElem_reindex [IndexType J nJ] (x : Tensor X I) (h : nI = nJ) (j : J) :
+    (x.reindex (J := J) h)[j] = x[(IndexType.fromFin (Fin.cast h.symm (IndexType.toFin j)) : I)] := by
+  simp only [getElem_eq_get, get]
+  congr 1
+  simp [offset, IndexType.toFin_fromFin]
+
+/-- The entry `i` of a tensor reindexed from `Fin nI` is the entry `toFin i`. -/
+theorem getElem_reindex_of_fin (y : Tensor X (Fin nI)) (i : I) :
+    (y.reindex (I := Fin nI) (J := I) rfl)[i] = y[IndexType.toFin i] := rfl
+
+/-- The entry `j` of `x` reindexed to `Fin nI` is the entry `fromFin j`. -/
+theorem getElem_reindex_to_fin (x : Tensor X I) (j : Fin nI) :
+    (x.reindex (J := Fin nI) rfl)[j] = x[(IndexType.fromFin j : I)] :=
+  getElem_reindex x rfl j
+
+/-- Entry `k` of a vector reindexed along `h : m = n` is entry `k` of the vector. -/
+theorem getElem_nat_reindex {m n : Nat} (t : Tensor X (Fin m)) (h : m = n) (k : Nat)
+    (hk : k < n) : (t.reindex (J := Fin n) h)[k]'hk = t[k]'(h ▸ hk) :=
+  rfl
+
+end Reindex
+
+end Tensor.Lemmas
 
 end NumLean

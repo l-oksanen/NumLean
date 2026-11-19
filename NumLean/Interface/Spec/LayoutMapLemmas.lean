@@ -7,7 +7,7 @@ public import NumLean.Interface.Spec.LayoutMap
 
 The entries of the updates of `NumLean/Interface/Spec/LayoutMap.lean`: the fold over a layout
 (`Fold.fold_layout_ext`) and the entries of `Tensor.Layout.map` and `Tensor.Layout.map₂`
-(`Tensor.Layout.getElem_map`, `Tensor.Layout.getElem_map₂`).
+(`Tensor.Layout.Lemmas.getElem_map`, `Tensor.Layout.Lemmas.getElem_map₂`).
 -/
 
 @[expose] public section
@@ -25,10 +25,10 @@ theorem fold_layout_ext {r : HTuple.Profile} {shape : HTuple Nat r}
     getElem (Fold.fold (0...shape) (init := init) (fun i hi xs =>
       xs.set (map.eval i).toScalar
         (f i (by grind) (getElem xs (map.eval i).toScalar (by
-          apply map.mem_rangeNat_lt
+          apply (NumLean.FinHTupleMap.Lemmas.mem_rangeNat_lt (f := map))
           exact ⟨⟨i, by grind⟩, rfl⟩)))
         (by
-          apply map.mem_rangeNat_lt
+          apply (NumLean.FinHTupleMap.Lemmas.mem_rangeNat_lt (f := map))
           exact ⟨⟨i, by grind⟩, rfl⟩))) j hj
     =
     if hj : j ∈ map.rangeNat then
@@ -41,9 +41,9 @@ theorem fold_layout_ext {r : HTuple.Profile} {shape : HTuple Nat r}
   let f' : (i : HTuple Nat r) → i ∈ ((0 : HTuple Nat r)...shape) → α → α := fun i hi x => f i (by grind) x
   have himap : ∀ i hi, imap i hi < n := by
     intro i hi
-    exact FinHTupleMap.mem_rangeNat_lt (f := map) (by exact ⟨⟨i, by grind⟩, rfl⟩)
+    exact FinHTupleMap.Lemmas.mem_rangeNat_lt (f := map) (by exact ⟨⟨i, by grind⟩, rfl⟩)
   have himap' : Injective (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) := by
-    exact map.indexFun_injective hmap
+    exact NumLean.FinHTupleMap.Lemmas.indexFun_injective (f := map) hmap
   have hfold := Fold.fold_ext
     (range := ((0 : HTuple Nat r)...shape))
     (imap := imap) (f := f') (init := init)
@@ -54,20 +54,20 @@ theorem fold_layout_ext {r : HTuple.Profile} {shape : HTuple Nat r}
   rw [Vector.getElem_mapFinIdx]
   by_cases h : j ∈ map.rangeNat
   · have hset : j ∈ Set.range (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) := by
-      rw [map.mem_rangeNat_iff_mem_range_indexFun] at h
+      rw [(NumLean.FinHTupleMap.Lemmas.mem_rangeNat_iff_mem_range_indexFun map)] at h
       simpa [imap, FinHTupleMap.indexFun] using h
     have : Nonempty {i' // i' ∈ ((0 : HTuple Nat r)...shape)} := by
       rcases hset with ⟨i, _⟩
       exact ⟨i⟩
     have hinv : invFun (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) j =
-        ⟨(map.rangeNatInv j h).val, FinHTuple.val_mem_zero_shape _⟩ := by
+        ⟨(map.rangeNatInv j h).val, FinHTuple.Lemmas.val_mem_zero_shape _⟩ := by
       change invFun map.indexFun j = _
-      exact map.invFun_indexFun_eq_rangeNatInv j h hmap
+      exact (NumLean.FinHTupleMap.Lemmas.invFun_indexFun_eq_rangeNatInv map) j h hmap
     simp only [hset, h, dite_eq_left, hinv, f']
   · have hset : ¬ j ∈ Set.range (fun i : {i' // i' ∈ ((0 : HTuple Nat r)...shape)} => imap i.1 i.2) := by
       intro hset
       apply h
-      rw [map.mem_rangeNat_iff_mem_range_indexFun]
+      rw [(NumLean.FinHTupleMap.Lemmas.mem_rangeNat_iff_mem_range_indexFun map)]
       simpa [imap, FinHTupleMap.indexFun] using hset
     simp [hset, h]
 
@@ -80,7 +80,7 @@ namespace Layout
 open Classical
 
 @[simp]
-theorem getElem_map {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
+theorem Lemmas.getElem_map {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
     (layout : Layout shape h(n)) (xs : Vector α n) (f : FinHTuple shape → α → α)
     (hlayout : layout.Injective) (j : Nat) (hj : j < n) :
     (map layout xs f)[j]
@@ -92,20 +92,22 @@ theorem getElem_map {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
     Fold.fold_layout_ext (map := layout) (init := xs) (hmap := hlayout)
       (f := fun i hi xi => f ⟨i, hi⟩ xi) (j := j) (hj := hj)
 
+open NumLean.Tensor.Layout.Lemmas
+
 set_option backward.do.legacy false
 
-private theorem ne_apply_of_disjoint_range {n : Nat} {r : Rank} {shape : Shape r}
+private theorem Lemmas.ne_apply_of_disjoint_range {n : Nat} {r : Rank} {shape : Shape r}
     {layout layout' : Layout shape h(n)}
     (h : Disjoint layout.range layout'.range) (i j : FinHTuple shape) :
     (layout i : Nat) ≠ (layout' j : Nat) := by
   intro hij
   have htuple : layout i = layout' j := by
-    apply HTuple.toScalar_injective
+    apply HTuple.Lemmas.toScalar_injective
     simpa using hij
   exact (Set.disjoint_left.mp h) ⟨i, rfl⟩ ⟨j, htuple.symm⟩
 
 @[simp]
-theorem getElem_map₂ {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
+theorem Lemmas.getElem_map₂ {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
     (layout layout' : Layout shape h(n)) (xs : Vector α n) (f : FinHTuple shape → α → α → α)
     (hlayout : layout.Injective) (h : Disjoint layout.range layout'.range) (j : Nat) (hj : j < n) :
     (map₂ layout layout' xs f)[j]
@@ -119,38 +121,38 @@ theorem getElem_map₂ {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
   let stepCur : Vector α n → {i // i ∈ range} → Vector α n := fun ys i =>
     let hlt := (HTuple.Range.lt_of_mem_zero_range i.2)
     let hlayout : (layout i.1 : Nat) < n := by
-      simpa using layout.eval_toScalar_lt_of_mem i.1 i.2
+      simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i.1 i.2
     let hlayout' : (layout' i.1 : Nat) < n := by
-      simpa using layout'.eval_toScalar_lt_of_mem i.1 i.2
+      simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout') i.1 i.2
     setElem ys (layout i.1 : Nat)
       (f ⟨i.1, hlt⟩ (getElem ys (layout i.1 : Nat) hlayout)
         (getElem ys (layout' i.1 : Nat) hlayout')) hlayout
   let stepInit : Vector α n → {i // i ∈ range} → Vector α n := fun ys i =>
     let hlt := (HTuple.Range.lt_of_mem_zero_range i.2)
     let hlayout : (layout i.1 : Nat) < n := by
-      simpa using layout.eval_toScalar_lt_of_mem i.1 i.2
+      simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i.1 i.2
     let hlayout' : (layout' i.1 : Nat) < n := by
-      simpa using layout'.eval_toScalar_lt_of_mem i.1 i.2
+      simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout') i.1 i.2
     setElem ys (layout i.1 : Nat)
       (f ⟨i.1, hlt⟩ (getElem ys (layout i.1 : Nat) hlayout)
         (getElem xs (layout' i.1 : Nat) hlayout')) hlayout
   let sourcePreserved : Vector α n → Prop := fun ys =>
     ∀ k : FinHTuple shape,
-      getElem ys (layout' k : Nat) (by simpa using layout'.eval_toScalar_lt k.val k.isLt) =
-        getElem xs (layout' k : Nat) (by simpa using layout'.eval_toScalar_lt k.val k.isLt)
+      getElem ys (layout' k : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt layout') k.val k.isLt) =
+        getElem xs (layout' k : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt layout') k.val k.isLt)
   have hfold_eq :
       Fold.fold (0...shape) (init := xs) (fun i hi ys =>
         setElem ys (layout i : Nat)
           (f ⟨i, (HTuple.Range.lt_of_mem_zero_range hi)⟩
-            (getElem ys (layout i : Nat) (by simpa using layout.eval_toScalar_lt_of_mem i hi))
-            (getElem ys (layout' i : Nat) (by simpa using layout'.eval_toScalar_lt_of_mem i hi)))
-          (by simpa using layout.eval_toScalar_lt_of_mem i hi)) =
+            (getElem ys (layout i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i hi))
+            (getElem ys (layout' i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout') i hi)))
+          (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i hi)) =
       Fold.fold (0...shape) (init := xs) (fun i hi ys =>
         setElem ys (layout i : Nat)
           (f ⟨i, (HTuple.Range.lt_of_mem_zero_range hi)⟩
-            (getElem ys (layout i : Nat) (by simpa using layout.eval_toScalar_lt_of_mem i hi))
-            (getElem xs (layout' i : Nat) (by simpa using layout'.eval_toScalar_lt_of_mem i hi)))
-          (by simpa using layout.eval_toScalar_lt_of_mem i hi)) := by
+            (getElem ys (layout i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i hi))
+            (getElem xs (layout' i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout') i hi)))
+          (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i hi)) := by
     rw [LawfulFold.fold_eq_foldl, LawfulFold.fold_eq_foldl]
     change (NumLean.entries range).foldl stepCur xs = (NumLean.entries range).foldl stepInit xs
     have hmain : ∀ entries : List {i // i ∈ range}, ∀ ysCur ysInit : Vector α n,
@@ -166,9 +168,9 @@ theorem getElem_map₂ {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
           intro ysCur ysInit heq hsrc
           have hreadInit :
               getElem ysInit (layout' i.1 : Nat)
-                (by simpa using layout'.eval_toScalar_lt_of_mem i.1 i.2) =
+                (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout') i.1 i.2) =
                 getElem xs (layout' i.1 : Nat)
-                  (by simpa using layout'.eval_toScalar_lt_of_mem i.1 i.2) :=
+                  (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout') i.1 i.2) :=
             hsrc (⟨i.1, (HTuple.Range.lt_of_mem_zero_range i.2)⟩ : FinHTuple shape)
           have hstep : stepCur ysCur i = stepInit ysInit i := by
             simp [stepCur, stepInit, heq, hreadInit]
@@ -181,8 +183,8 @@ theorem getElem_map₂ {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
               ysInit (layout i.1 : Nat) (layout' k : Nat)
               (f ⟨i.1, (HTuple.Range.lt_of_mem_zero_range i.2)⟩ ysInit[(layout i.1 : Nat)]
                 xs[(layout' i.1 : Nat)])
-              (by simpa using layout.eval_toScalar_lt_of_mem i.1 i.2)
-              (by simpa using layout'.eval_toScalar_lt k.val k.isLt) hneq
+              (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i.1 i.2)
+              (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt layout') k.val k.isLt) hneq
             calc
               (stepInit ysInit i)[(layout' k : Nat)]
                   = ysInit[(layout' k : Nat)] := by
@@ -194,27 +196,27 @@ theorem getElem_map₂ {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
     (Fold.fold (0...shape) (init := xs) (fun i hi ys =>
         setElem ys (layout i : Nat)
           (f ⟨i, (HTuple.Range.lt_of_mem_zero_range hi)⟩
-            (getElem ys (layout i : Nat) (by simpa using layout.eval_toScalar_lt_of_mem i hi))
-            (getElem ys (layout' i : Nat) (by simpa using layout'.eval_toScalar_lt_of_mem i hi)))
-          (by simpa using layout.eval_toScalar_lt_of_mem i hi)))[j]
+            (getElem ys (layout i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i hi))
+            (getElem ys (layout' i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout') i hi)))
+          (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i hi)))[j]
         = (Fold.fold (0...shape) (init := xs) (fun i hi ys =>
             setElem ys (layout i : Nat)
               (f ⟨i, (HTuple.Range.lt_of_mem_zero_range hi)⟩
-                (getElem ys (layout i : Nat) (by simpa using layout.eval_toScalar_lt_of_mem i hi))
-                (getElem xs (layout' i : Nat) (by simpa using layout'.eval_toScalar_lt_of_mem i hi)))
-              (by simpa using layout.eval_toScalar_lt_of_mem i hi)))[j] := by
+                (getElem ys (layout i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i hi))
+                (getElem xs (layout' i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout') i hi)))
+              (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem layout) i hi)))[j] := by
           exact congrArg (fun ys => ys[j]) hfold_eq
     _ = (if h : j ∈ layout.rangeNat then
           f (layout.rangeNatInv j h) xs[j]
             (getElem xs (layout' (layout.rangeNatInv j h) : Nat) (by
-              simpa using layout'.eval_toScalar_lt (layout.rangeNatInv j h).val
+              simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt layout') (layout.rangeNatInv j h).val
                 (layout.rangeNatInv j h).isLt))
         else
           xs[j]) := by
           simpa [FinHTupleMap.eval, SetElem.setElem] using
             (Fold.fold_layout_ext (map := layout) (init := xs) (hmap := hlayout)
               (f := fun i hi xi => f ⟨i, hi⟩ xi
-                (getElem xs (layout' i : Nat) (by simpa using layout'.eval_toScalar_lt i hi)))
+                (getElem xs (layout' i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt layout') i hi)))
               (j := j) (hj := hj))
 
 end Layout

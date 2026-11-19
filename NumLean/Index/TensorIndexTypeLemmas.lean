@@ -1,0 +1,57 @@
+module
+
+public import NumLean.Index.TensorIndexTypeInstances
+
+/-!
+# Lemmas of `Index/TensorIndexTypeInstances.lean`
+
+The theorems about the instances of `Index/TensorIndexTypeInstances.lean` that the instances do not need.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+open Tensor
+
+namespace TensorIndexType
+
+open TensorIndexTypeOfRank
+
+open NumLean.FinHTuple.Lemmas
+
+/-- The row-major index of the tuple at flat position `k` is `k`. -/
+@[simp] theorem _root_.NumLean.FinHTuple.Lemmas.rowMajorIndex_fromFin {r} (shape : HTuple Nat r)
+    (k : Fin shape.numel) :
+    (fromFin (I := FinHTuple shape) k).val.rowMajorIndex shape = k.val :=
+  congrArg Fin.val (IndexType.toFin_fromFin (I := FinHTuple shape) k)
+
+/-- The identity layout at a `Fin` index. -/
+@[simp]
+theorem _root_.NumLean.Tensor.Lemmas.layout_id_fromFin (N : Nat) (j : Fin (HTuple.numel (h(N) : HTuple Nat _))) :
+    ((Tensor.Layout.id h(N) : Tensor.Layout h(N) h(N)) (fromFin (I := FinHTuple h(N)) j) : Nat) =
+      j.val := by
+  simp [fromFin, FinHTuple.equivFin]
+  rfl
+
+theorem finHTuple_fromFin_eq_equivFin_symm {r} {shape : HTuple Nat r} (i : Fin shape.numel) :
+    (fromFin i : FinHTuple shape) = (FinHTuple.equivFin shape).symm i := rfl
+
+/-- A sum over `Fin shape.numel` of a function of `fromFin j` is the sum over the tuples of `shape`
+(the form in which the kernel laws sum over the entries of an operand). -/
+theorem _root_.NumLean.FinHTuple.Lemmas.sum_fromFin {M : Type*} [AddCommMonoid M] {r}
+    (shape : HTuple Nat r) (g : FinHTuple shape → M) :
+    ∑ j : Fin shape.numel, g (fromFin j) = ∑ i : FinHTuple shape, g i :=
+  Fintype.sum_equiv (FinHTuple.equivFin shape).symm _ _ fun _ => rfl
+
+/-- A sum over the leaf tuples `FinHTuple h(n)` is the sum over an index type `I` with `n` elements,
+at `FinHTuple.ofIndex`. -/
+theorem _root_.NumLean.FinHTuple.Lemmas.sum_ofIndex {M : Type*} [AddCommMonoid M] {I : Type*} {n : Nat}
+    [IndexType I n] (f : FinHTuple h(n) → M) :
+    ∑ i : I, f (FinHTuple.ofIndex i) = ∑ k : FinHTuple h(n), f k :=
+  Fintype.sum_equiv ((IndexType.equivFin (I := I)).trans (FinHTuple.equivFin h(n)).symm) _ _
+    fun _ => rfl
+
+end TensorIndexType
+
+end NumLean

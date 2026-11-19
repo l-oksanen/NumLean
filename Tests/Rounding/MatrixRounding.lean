@@ -7,6 +7,8 @@ public import NumLean.Tensor.Internal.Notation.Elab
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
+
 /-!
 # Tests of the real images of float tensors
 
@@ -38,17 +40,17 @@ matrix is its `matrixEquiv` image. -/
 example (A : ℝ^[2, 3]) : toRealMatrix A = matrixEquiv A := by
   rw [toRealMatrix_eq_matrixEquiv]
   congr 2
-  apply Tensor.ext
+  apply Tensor.Lemmas.ext
   intro ij
-  simp [Tensor.getElem_ofFn]
+  simp [Tensor.Lemmas.getElem_ofFn]
   rfl
 
 example (x : ℝ^[3]) : toRealVec x = linearEquivFun x := by
   rw [toRealVec_eq_linearEquivFun]
   congr 2
-  apply Tensor.ext
+  apply Tensor.Lemmas.ext
   intro i
-  simp [Tensor.getElem_ofFn]
+  simp [Tensor.Lemmas.getElem_ofFn]
   rfl
 
 /-- `gemvUnderflow` at `Float` and `α = 1`: nonnegative once `(N - 1) u < 1`. -/
@@ -70,9 +72,9 @@ theorem Float.matVecMul_err {m n : Nat} (A : Float^[m, n]) (x : Float^[n]) (i : 
         ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
   have := matVecMul_error_le A x i hfin
-    (by rwa [Float64.unitRoundoff_eq_two_zpow])
-  simpa [Rounding.gemvUnderflow, Float64.unitRoundoff_eq_two_zpow,
-    Float64.underflowBound_eq_two_zpow] using this
+    (by rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow])
+  simpa [Rounding.gemvUnderflow, Float64.Lemmas.unitRoundoff_eq_two_zpow,
+    Float64.Lemmas.underflowBound_eq_two_zpow] using this
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
@@ -88,9 +90,9 @@ theorem Float.matMul_err {m n p : Nat} (A : Float^[m, n]) (B : Float^[n, p]) (i 
         ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n +
           2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
   have := matMul_error_le A B i k hfin
-    (by rwa [Float64.unitRoundoff_eq_two_zpow])
-  simpa [Rounding.gemvUnderflow, Float64.unitRoundoff_eq_two_zpow,
-    Float64.underflowBound_eq_two_zpow] using this
+    (by rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow])
+  simpa [Rounding.gemvUnderflow, Float64.Lemmas.unitRoundoff_eq_two_zpow,
+    Float64.Lemmas.underflowBound_eq_two_zpow] using this
 
 /-- `x.dot y` on `Float^[n]` with the constants filled in: if the computed dot product is finite
 and `n 2⁻⁵³ < 1`, it is within `γ_n |x|·|y| + (1 + γ_{n-1}) n η` of `x·y`, `u = 2⁻⁵³`,
@@ -100,8 +102,8 @@ theorem Float.dot_err {n : Nat} (x y : Float^[n]) (hfin : ROps.IsFinite (x.dot y
     |toReal (x.dot y) - toRealVec x ⬝ᵥ toRealVec y| ≤
       Rounding.gamma (2 ^ (-53 : ℤ)) n * (|toRealVec x| ⬝ᵥ |toRealVec y|) +
         (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (n - 1)) * n * 2 ^ (-1075 : ℤ) := by
-  have := dot_error_le x y hfin (by rwa [Float64.unitRoundoff_eq_two_zpow])
-  rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
+  have := dot_error_le x y hfin (by rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow])
+  rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow, Float64.Lemmas.underflowBound_eq_two_zpow] at this
 
 /-! The norm and backward forms apply at `Float` with their named constants. -/
 

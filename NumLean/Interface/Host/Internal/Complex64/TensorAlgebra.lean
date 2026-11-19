@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Scalar.Internal.Complex64.HasFlatRepr
-public import NumLean.Scalar.Internal.Complex64.Algebra
+public import NumLean.Scalar.Complex64.Storage
+public import NumLean.Scalar.Complex64
 public import NumLean.Interface.Host.Internal.Complex64.NativeTensorAlgebra
 
 /-! # `TensorRingOps` on `Buffer Complex64` with the native kernels
@@ -75,9 +75,10 @@ def tensorGemmNew {an bn : Nat} {rb ri rj rk : Rank}
 
 end Complex64
 
-/-- The tensor algebra of `Complex64` tensors: the generic loops, with the native `dot`, `gemv`,
-`gemm`, `gemvNew` and `gemmNew`. Default priority, so it is chosen over the low-priority generic instance. -/
-instance instTensorRingOpsBufferComplex64 : TensorRingOps (Buffer Complex64) Complex64 where
+/-- The construction of the instance `TensorRingOps (Buffer Complex64) Complex64` (declared in
+`Interface/Host/Complex64/TensorAlgebra.lean`). -/
+@[instance_reducible]
+def Internal.instTensorRingOpsBufferComplex64  : TensorRingOps (Buffer Complex64) Complex64 where
   tensorSum := ArrayType.tensorSum
   tensorAxpy := ArrayType.tensorAxpy
   tensorAxpySelf := ArrayType.tensorAxpySelf
@@ -89,5 +90,7 @@ instance instTensorRingOpsBufferComplex64 : TensorRingOps (Buffer Complex64) Com
   tensorGemm := Complex64.tensorGemm
   tensorGemvNew := Complex64.tensorGemvNew
   tensorGemmNew := Complex64.tensorGemmNew
+
+attribute [local instance] Internal.instTensorRingOpsBufferComplex64
 
 end NumLean

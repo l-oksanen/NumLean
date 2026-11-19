@@ -2,15 +2,15 @@ module
 
 public import NumLean.Storage.Buffer
 public import NumLean.Storage.BufferLemmas
-public import NumLean.Storage.BufferOps
-public import NumLean.Storage.BufferOpsLemmas
+public import NumLean.Storage.Buffer.Ops
+public import NumLean.Storage.Buffer.OpsLemmas
 public import NumLean.Storage.Internal.BufferOps
-public import NumLean.Storage.BufferBuild
-public import NumLean.Storage.BufferBuildLemmas
+public import NumLean.Storage.Buffer.Build
+public import NumLean.Storage.Buffer.BuildLemmas
 public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
-public import NumLean.Interface.Host.Internal.Buffer
+public import NumLean.Interface.Host.Buffer
 public import NumLean.Rounding.ErrorFreeLemmas
 public import NumLean.Rounding.Internal.IEEE.OfBits
 
@@ -36,12 +36,14 @@ variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
 /-- The run-time zero test; `-0` counts as zero. `IEEEBinary` has laws for `<` and none for `==`. -/
 @[inline] def isNonzero (x : F) : Bool := decide (x < 0) || decide (0 < x)
 
-theorem isNonzero_iff {x : F} (hx : ROps.IsFinite x) : isNonzero x = true ↔ toReal x ≠ 0 := by
+theorem Lemmas.isNonzero_iff {x : F} (hx : ROps.IsFinite x) : isNonzero x = true ↔ toReal x ≠ 0 := by
   simp only [isNonzero, Bool.or_eq_true, decide_eq_true_eq]
   rw [lt_iff_toReal_lt hx isFinite_zero, lt_iff_toReal_lt isFinite_zero hx, toReal_zero]
   exact ⟨fun h => h.elim ne_of_lt ne_of_gt, fun h => h.lt_or_gt⟩
 
-theorem toReal_eq_zero_of_not_isNonzero {x : F} (hx : ROps.IsFinite x)
+open NumLean.AdaptiveFloat.Lemmas
+
+theorem Lemmas.toReal_eq_zero_of_not_isNonzero {x : F} (hx : ROps.IsFinite x)
     (h : ¬ isNonzero x = true) : toReal x = 0 :=
   by_contra fun h0 => h ((isNonzero_iff hx).2 h0)
 
@@ -49,7 +51,7 @@ omit [IEEEBinary F] in
 /-- The sign of a float: `1`, `-1` or `0` (also at `-0`). -/
 @[inline] def signOf (x : F) : SignType := if 0 < x then 1 else if x < 0 then -1 else 0
 
-theorem signOf_eq {x : F} (hx : ROps.IsFinite x) : signOf x = SignType.sign (toReal x) := by
+theorem Lemmas.signOf_eq {x : F} (hx : ROps.IsFinite x) : signOf x = SignType.sign (toReal x) := by
   have h1 := lt_iff_toReal_lt isFinite_zero hx
   have h2 := lt_iff_toReal_lt hx isFinite_zero
   rw [toReal_zero] at h1 h2
@@ -84,7 +86,7 @@ decreasing_by have := USize.toNat_add_one_of_lt hi; omega
 
 omit [IEEEBinary F] in
 /-- `grow.loop` computes `growList` on the components from `i` on, appended to `out`. -/
-theorem toList_grow_loop (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.size) (i : USize)
+theorem Lemmas.toList_grow_loop (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.size) (i : USize)
     (q : F) (out : Buffer F) :
     (grow.loop e mu hmu i q out).toArray.toList =
       out.toArray.toList ++ growList q (e.toArray.toList.drop i.toNat) := by
@@ -93,16 +95,16 @@ theorem toList_grow_loop (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.size) (
     have hlen : i.toNat < e.toArray.toList.length := by simpa using hi'
     have hdrop : e.toArray.toList.drop i.toNat =
         e.uget i hi' :: e.toArray.toList.drop (i + 1).toNat := by
-      rw [USize.toNat_add_one_of_lt hi, List.drop_eq_getElem_cons hlen, Buffer.uget_eq_get,
-        Buffer.get_eq_getElem_toArray]
+      rw [USize.toNat_add_one_of_lt hi, List.drop_eq_getElem_cons hlen, Buffer.Lemmas.uget_eq_get,
+        Buffer.Lemmas.get_eq_getElem_toArray]
       simp only [Array.getElem_toList]
     simp only [dite_eq_ite] at ih
     rw [ih, hdrop, growList]
-    split_ifs <;> simp [Buffer.toArray_push, st]
+    split_ifs <;> simp [Buffer.Lemmas.toArray_push, st]
   | case2 i q out hi hq =>
     have : ¬ i.toNat < e.size := fun h => hi (USize.lt_iff_toNat_lt.mpr (hmu ▸ h))
     rw [List.drop_of_length_le (by simpa using (by omega : e.size ≤ i.toNat)), growList]
-    simp [hq, Buffer.toArray_push]
+    simp [hq, Buffer.Lemmas.toArray_push]
   | case3 i q out hi hq =>
     have : ¬ i.toNat < e.size := fun h => hi (USize.lt_iff_toNat_lt.mpr (hmu ▸ h))
     rw [List.drop_of_length_le (by simpa using (by omega : e.size ≤ i.toNat)), growList]
@@ -128,7 +130,7 @@ termination_by e.size - i.toNat
 decreasing_by have := USize.toNat_add_one_of_lt hi; omega
 
 /-- `foldComps.loop` is `List.foldl` on the components from `i` on. -/
-theorem foldComps_loop_eq (g : β → F → β) (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.size)
+theorem Lemmas.foldComps_loop_eq (g : β → F → β) (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.size)
     (i : USize) (acc : β) :
     foldComps.loop g e mu hmu i acc = (e.toArray.toList.drop i.toNat).foldl g acc := by
   fun_induction foldComps.loop g e mu hmu i acc with
@@ -136,8 +138,8 @@ theorem foldComps_loop_eq (g : β → F → β) (e : Buffer F) (mu : USize) (hmu
     have hlen : i.toNat < e.toArray.toList.length := by simpa using hi'
     have hdrop : e.toArray.toList.drop i.toNat =
         e.uget i hi' :: e.toArray.toList.drop (i + 1).toNat := by
-      rw [USize.toNat_add_one_of_lt hi, List.drop_eq_getElem_cons hlen, Buffer.uget_eq_get,
-        Buffer.get_eq_getElem_toArray]
+      rw [USize.toNat_add_one_of_lt hi, List.drop_eq_getElem_cons hlen, Buffer.Lemmas.uget_eq_get,
+        Buffer.Lemmas.get_eq_getElem_toArray]
       simp only [Array.getElem_toList]
     rw [ih, hdrop, List.foldl_cons]
   | case2 i acc hi =>

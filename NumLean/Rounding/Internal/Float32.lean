@@ -2,7 +2,7 @@ module
 
 public import NumLean.Rounding.Internal.IEEE.Binary
 public import NumLean.Rounding.Internal.IEEE.Literals
-public import NumLean.Scalar.Internal.Float32.Algebra
+public import NumLean.Scalar.Float32
 public import NumLean.Rounding.Scalar
 public import Mathlib.Analysis.Real.Pi.Bounds
 public import Mathlib.Tactic.IntervalCases
@@ -19,7 +19,7 @@ from which `LawfulRoundingROps.ofIEEEBinary` builds `LawfulRoundingROps Float32`
 
 For the literals, the table `Float32.exactlyRepresentablePowersOfTen` has 11 rows, each the normalized `10 ^ e`
 (`IEEEBinary.toReal_of_unpack_eq_pow_ten`, one `rfl` and one `decide` for every row), and
-`Float32.ofScientific_error_le` states the shape of core's `Float32.ofScientific` (fast path for `m < 2 ^ P` and
+`Float32.Lemmas.ofScientific_error_le` states the shape of core's `Float32.ofScientific` (fast path for `m < 2 ^ P` and
 `e ≤ E`, the model's `ofScientific` otherwise) for `IEEEBinary.ofScientific_error_le_of_table`. `π` is
 an `unpack` equation (`rfl`) and a numeric bound, over `IEEEBinary.toReal_of_unpack_eq_finite` and
 `IEEEBinary.abs_toReal_sub_le_of_unpack_eq`.
@@ -93,14 +93,16 @@ open Float.Model Float.Model.UnpackedFloat
 section Literals
 
 /-- The table of exact powers of ten used by `Float32.ofScientific`. -/
-private theorem pow10 (e : ℕ) (h : e ≤ 10) :
+private theorem Lemmas.pow10 (e : ℕ) (h : e ≤ 10) :
     ROps.IsFinite (Float32.exactlyRepresentablePowersOfTen.getD e 0) ∧
       toReal (Float32.exactlyRepresentablePowersOfTen.getD e 0) = 10 ^ e := by
   interval_cases e <;>
     exact IEEEBinary.toReal_of_unpack_eq_pow_ten rfl (by decide)
 
+open NumLean.Float32.Lemmas
+
 /-- `Float32.ofScientific` has the shape that `IEEEBinary.ofScientific_error_le_of_table` needs. -/
-theorem ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
+theorem Lemmas.ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
     (h : ROps.IsFinite (OfScientific.ofScientific m s e : Float32)) :
     |toReal (OfScientific.ofScientific m s e : Float32) - scientificValue m s e| ≤
       unitRoundoff Float32 * |scientificValue m s e| + underflowBound Float32 :=
@@ -115,15 +117,15 @@ theorem ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
     (fun m s e hn => by
       simp only [Float32.ofScientific, hn, ↓reduceDIte]; rfl) h
 
-private theorem unpack_pi :
+private theorem Lemmas.unpack_pi :
     IEEEBinary.unpack (ROps.pi : Float32) =
       .finite .positive 13176795 (-22) (by norm_num) :=
   rfl
 
-theorem isFinite_pi : ROps.IsFinite (ROps.pi : Float32) :=
+theorem Lemmas.isFinite_pi : ROps.IsFinite (ROps.pi : Float32) :=
   (IEEEBinary.toReal_of_unpack_eq_finite unpack_pi).1
 
-theorem pi_error_le :
+theorem Lemmas.pi_error_le :
     |toReal (ROps.pi : Float32) - Real.pi| ≤ unitRoundoff Float32 * Real.pi := by
   rw [Internal.Float32.unitRoundoff_eq_two_zpow]
   refine IEEEBinary.abs_toReal_sub_le_of_unpack_eq unpack_pi ?_

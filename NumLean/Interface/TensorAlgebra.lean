@@ -108,7 +108,7 @@ class TensorRingOps (Ks : Type) (K : Type)
 
   The batch is the first factor of the source of all three layouts; a layout that ignores it
   (stride `0`) marks a shared operand: the layout of the matrix composed with `FinHTupleMap.sndMap`
-  (`FinHTupleMap.eval_comp_sndMap` for the index goals). An unbatched call is the rank-0 batch: a layout
+  (`FinHTupleMap.Lemmas.eval_comp_sndMap` for the index goals). An unbatched call is the rank-0 batch: a layout
   over `.prod is ks` becomes one over `.prod .unit (.prod is ks)` by `FinHTupleMap.unitBatch`. An entry
   of the product is indexed by `b.prod (i.prod j)`. `conjA`, `conjB` conjugate the entries of that
   operand. With `beta = none`, `C` is a destination only: not read, the selected entries overwritten;

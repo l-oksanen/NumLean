@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Index.Layout
-public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.FinHTuple.MapLemmas
 
 /-!
 # Injectivity and bijectivity of bounded affine maps
@@ -20,56 +20,58 @@ namespace FinHTupleMap
 variable {p q : HTuple.Profile} {src : HTuple Nat p} {dst : HTuple Nat q}
 
 @[grind ←]
-theorem injective_strided1D {len n : Nat} (off inc : Nat)
+theorem Lemmas.injective_strided1D {len n : Nat} (off inc : Nat)
     (hb : off + len * inc ≤ n ∧ inc ≠ 0) :
     (strided1D (len := len) (n := n) off inc hb).Injective := by
   intro ⟨.leaf i, hi⟩ ⟨.leaf j, hj⟩ h
-  apply FinHTuple.ext
+  apply FinHTuple.Lemmas.ext
   have hval := congrArg FinHTuple.val h
   simp [evalFin, eval_strided1D] at hval ⊢
   have hinc : 0 < inc := Nat.pos_of_ne_zero hb.2
   omega
 
+open NumLean.FinHTupleMap.Lemmas
+
 @[grind ←]
-theorem injective_contiguous1D {len n : Nat} (off : Nat) (h : off + len ≤ n) :
+theorem Lemmas.injective_contiguous1D {len n : Nat} (off : Nat) (h : off + len ≤ n) :
     (contiguous1D (len := len) (n := n) off h).Injective := by
   simpa [contiguous1D] using
     (injective_strided1D (len := len) (n := n) off 1 (by omega))
 
 @[grind ←]
-theorem injective_const_singleton {dst : HTuple Nat q} (x : HTuple Nat q)
+theorem Lemmas.injective_const_singleton {dst : HTuple Nat q} (x : HTuple Nat q)
     (hx : x <ₑ dst := by get_elem_tactic) :
     (const h(1) dst x hx).Injective := by
   intro ⟨.leaf i, hi⟩ ⟨.leaf j, hj⟩ _h
-  apply FinHTuple.ext
+  apply FinHTuple.Lemmas.ext
   simp at hi hj ⊢
   omega
 
 @[grind ←]
-theorem injective_id (src : HTuple Nat p) : (id src).Injective := by
+theorem Lemmas.injective_id (src : HTuple Nat p) : (id src).Injective := by
   intro i j h
-  apply FinHTuple.ext
+  apply FinHTuple.Lemmas.ext
   simpa using congrArg FinHTuple.val h
 
 @[grind ←]
-theorem injective_comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
+theorem Lemmas.injective_comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
     (g : FinHTupleMap mid dst) (f : FinHTupleMap src mid)
     (hg : g.Injective) (hf : f.Injective) : (g.comp f).Injective := by
   intro i j h
   apply hf
   apply hg
-  apply FinHTuple.ext
+  apply FinHTuple.Lemmas.ext
   simpa using congrArg FinHTuple.val h
 
 @[grind ←]
-theorem injective_unitBatch {f : FinHTupleMap src dst} (hf : f.Injective) :
+theorem Lemmas.injective_unitBatch {f : FinHTupleMap src dst} (hf : f.Injective) :
     f.unitBatch.Injective := by
   rintro ⟨i, hi⟩ ⟨j, hj⟩ h
   cases i with | prod bi i' =>
   cases j with | prod bj j' =>
   cases bi; cases bj
   have : f.evalFin ⟨i', hi.2⟩ = f.evalFin ⟨j', hj.2⟩ := by
-    apply FinHTuple.ext
+    apply FinHTuple.Lemmas.ext
     have := congrArg FinHTuple.val h
     simpa [evalFin] using this
   have := congrArg FinHTuple.val (hf this)
@@ -78,58 +80,58 @@ theorem injective_unitBatch {f : FinHTupleMap src dst} (hf : f.Injective) :
   rfl
 
 @[grind ←]
-theorem injective_of_fst {r : HTuple.Profile} {dst' : HTuple Nat r}
+theorem Lemmas.injective_of_fst {r : HTuple.Profile} {dst' : HTuple Nat r}
     (f : FinHTupleMap src dst) (g : FinHTupleMap src dst') (hf : f.Injective) :
     (f.prod g).Injective := by
   intro i j h
   apply hf
-  apply FinHTuple.ext
+  apply FinHTuple.Lemmas.ext
   have hval := congrArg FinHTuple.val h
   simpa using congrArg HTuple.fst hval
 
 @[grind ←]
-theorem injective_of_snd {r : HTuple.Profile} {dst' : HTuple Nat r}
+theorem Lemmas.injective_of_snd {r : HTuple.Profile} {dst' : HTuple Nat r}
     (f : FinHTupleMap src dst) (g : FinHTupleMap src dst') (hf : g.Injective) :
     (f.prod g).Injective := by
   intro i j h
   apply hf
-  apply FinHTuple.ext
+  apply FinHTuple.Lemmas.ext
   have hval := congrArg FinHTuple.val h
   simpa using congrArg HTuple.snd hval
 
 @[grind ←]
-theorem injective_rowMajorMap (shape : HTuple Nat p) : (rowMajorMap shape).Injective := by
+theorem Lemmas.injective_rowMajorMap (shape : HTuple Nat p) : (rowMajorMap shape).Injective := by
   intro i j h
   apply (FinHTuple.equivFin shape).injective
   apply Fin.ext
   have hval := congrArg FinHTuple.val h
-  have hi := FinHTuple.equivFin_val_eq_linearIndex_zero shape i
-  have hj := FinHTuple.equivFin_val_eq_linearIndex_zero shape j
+  have hi := FinHTuple.Lemmas.equivFin_val_eq_linearIndex_zero shape i
+  have hj := FinHTuple.Lemmas.equivFin_val_eq_linearIndex_zero shape j
   simp [evalFin, eval_rowMajorMap] at hval
   simpa [hi, hj, HTuple.Range.linearIndex_zero] using hval
 
 @[grind ←]
-theorem injective_prod_left {r : HTuple.Profile} {dst' : HTuple Nat r}
+theorem Lemmas.injective_prod_left {r : HTuple.Profile} {dst' : HTuple Nat r}
     {f : FinHTupleMap src dst} {g : FinHTupleMap src dst'}
     (hf : f.Injective) : (f.prod g).Injective := by
   intro i j h
   apply hf
-  apply FinHTuple.ext
+  apply FinHTuple.Lemmas.ext
   have hval := congrArg FinHTuple.val h
   simpa using congrArg HTuple.fst hval
 
 @[grind ←]
-theorem injective_prod_right {r : HTuple.Profile} {dst' : HTuple Nat r}
+theorem Lemmas.injective_prod_right {r : HTuple.Profile} {dst' : HTuple Nat r}
     {f : FinHTupleMap src dst} {g : FinHTupleMap src dst'}
     (hg : g.Injective) : (f.prod g).Injective := by
   intro i j h
   apply hg
-  apply FinHTuple.ext
+  apply FinHTuple.Lemmas.ext
   have hval := congrArg FinHTuple.val h
   simpa using congrArg HTuple.snd hval
 
 @[grind ←]
-theorem injective_of_pair {p' q' : HTuple.Profile} {src' : HTuple Nat p'} {dst' : HTuple Nat q'}
+theorem Lemmas.injective_of_pair {p' q' : HTuple.Profile} {src' : HTuple Nat p'} {dst' : HTuple Nat q'}
     {f : FinHTupleMap src dst} {g : FinHTupleMap src' dst'}
     (hf : f.Injective) (hg : g.Injective) : (f.pair g).Injective := by
   intro i j h
@@ -140,18 +142,18 @@ theorem injective_of_pair {p' q' : HTuple.Profile} {src' : HTuple Nat p'} {dst' 
   have hval := congrArg FinHTuple.val h
   have hl : (⟨il, hi.1⟩ : FinHTuple src) = ⟨jl, hj.1⟩ := by
     apply hf
-    apply FinHTuple.ext
+    apply FinHTuple.Lemmas.ext
     simpa [evalFin] using congrArg HTuple.fst hval
   have hr : (⟨ir, hi.2⟩ : FinHTuple src') = ⟨jr, hj.2⟩ := by
     apply hg
-    apply FinHTuple.ext
+    apply FinHTuple.Lemmas.ext
     simpa [evalFin] using congrArg HTuple.snd hval
   cases hl
   cases hr
   rfl
 
 @[grind ←]
-theorem injective_point (shape : HTuple Nat p) (y : HTuple Nat p)
+theorem Lemmas.injective_point (shape : HTuple Nat p) (y : HTuple Nat p)
     (h : y <ₑ shape := by get_elem_tactic) :
     (point shape y).Injective := by
   intro ⟨.leaf i,hi⟩ ⟨.leaf j,hj⟩ h
@@ -159,7 +161,7 @@ theorem injective_point (shape : HTuple Nat p) (y : HTuple Nat p)
   simp [h']
 
 @[grind ←]
-theorem injective_of_cast {src' : HTuple Nat p} {dst' : HTuple Nat q}
+theorem Lemmas.injective_of_cast {src' : HTuple Nat p} {dst' : HTuple Nat q}
     {f : FinHTupleMap src dst} (hsrc : src' = src) (hdst : dst' = dst)
     (hf : f.Injective) : (f.cast src' dst' hsrc hdst).Injective := by
   subst hsrc
@@ -167,14 +169,14 @@ theorem injective_of_cast {src' : HTuple Nat p} {dst' : HTuple Nat q}
   simpa [cast] using hf
 
 @[grind ←]
-theorem bijective_id (src : HTuple Nat p) : (id src).Bijective := by
+theorem Lemmas.bijective_id (src : HTuple Nat p) : (id src).Bijective := by
   constructor
   · exact injective_id src
   · intro i
     exact ⟨i, by ext; simp [evalFin]⟩
 
 @[grind ←]
-theorem bijective_comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
+theorem Lemmas.bijective_comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple Nat r}
     (g : FinHTupleMap mid dst) (f : FinHTupleMap src mid)
     (hg : g.Bijective) (hf : f.Bijective) : (g.comp f).Bijective := by
   constructor
@@ -185,7 +187,7 @@ theorem bijective_comp {mid : HTuple Nat q} {r : HTuple.Profile} {dst : HTuple N
     exact ⟨i, by ext; simp [evalFin]⟩
 
 @[grind ←]
-theorem bijective_pair {p' q' : HTuple.Profile} {src' : HTuple Nat p'} {dst' : HTuple Nat q'}
+theorem Lemmas.bijective_pair {p' q' : HTuple.Profile} {src' : HTuple Nat p'} {dst' : HTuple Nat q'}
     {f : FinHTupleMap src dst} {g : FinHTupleMap src' dst'}
     (hf : f.Bijective) (hg : g.Bijective) : (f.pair g).Bijective := by
   constructor
@@ -201,7 +203,7 @@ theorem bijective_pair {p' q' : HTuple.Profile} {src' : HTuple Nat p'} {dst' : H
       (congrArg FinHTuple.val hir)
 
 @[grind ←]
-theorem bijective_contiguous1D_self (n : Nat) :
+theorem Lemmas.bijective_contiguous1D_self (n : Nat) :
     (contiguous1D (len := n) (n := n) 0 (Nat.zero_add n).le).Bijective := by
   constructor
   · exact injective_contiguous1D (len := n) (n := n) 0 (by omega)
@@ -213,44 +215,44 @@ theorem bijective_contiguous1D_self (n : Nat) :
     simp [evalFin]
 
 @[grind ←]
-theorem bijective_rowMajorMap (shape : HTuple Nat p) : (rowMajorMap shape).Bijective := by
+theorem Lemmas.bijective_rowMajorMap (shape : HTuple Nat p) : (rowMajorMap shape).Bijective := by
   constructor
   · exact injective_rowMajorMap shape
   · intro j
     cases j with | mk jval hj =>
     cases jval with | leaf j =>
     let i : FinHTuple shape := ⟨HTuple.rowMajorUnflatten shape j,
-      HTuple.rowMajorUnflatten_lt shape (by simpa using hj)⟩
+      HTuple.Lemmas.rowMajorUnflatten_lt shape (by simpa using hj)⟩
     refine ⟨i, ?_⟩
     have hidx : (HTuple.rowMajorUnflatten shape j).rowMajorIndex shape = j :=
-      HTuple.rowMajorIndex_rowMajorUnflatten shape (by simpa using hj)
-    apply FinHTuple.ext
+      HTuple.Lemmas.rowMajorIndex_rowMajorUnflatten shape (by simpa using hj)
+    apply FinHTuple.Lemmas.ext
     simp [i, evalFin, hidx]
 
 @[grind ←]
-theorem bijective_colMajorMap (shape : HTuple Nat p) : (colMajorMap shape).Bijective := by
+theorem Lemmas.bijective_colMajorMap (shape : HTuple Nat p) : (colMajorMap shape).Bijective := by
   constructor
   · intro i j h
-    apply FinHTuple.ext
+    apply FinHTuple.Lemmas.ext
     have hval := congrArg FinHTuple.val h
     have hidx : i.val.colMajorIndex shape = j.val.colMajorIndex shape := by
       simpa [evalFin, eval_colMajorMap] using congrArg HTuple.toScalar hval
     have hunflatten := congrArg (HTuple.colMajorUnflatten shape) hidx
-    simpa [HTuple.colMajorUnflatten_colMajorIndex shape i.val i.isLt,
-      HTuple.colMajorUnflatten_colMajorIndex shape j.val j.isLt] using hunflatten
+    simpa [HTuple.Lemmas.colMajorUnflatten_colMajorIndex shape i.val i.isLt,
+      HTuple.Lemmas.colMajorUnflatten_colMajorIndex shape j.val j.isLt] using hunflatten
   · intro j
     cases j with | mk jval hj =>
     cases jval with | leaf j =>
     let i : FinHTuple shape := ⟨HTuple.colMajorUnflatten shape j,
-      HTuple.colMajorUnflatten_lt shape (by simpa using hj)⟩
+      HTuple.Lemmas.colMajorUnflatten_lt shape (by simpa using hj)⟩
     refine ⟨i, ?_⟩
     have hidx : (HTuple.colMajorUnflatten shape j).colMajorIndex shape = j :=
-      HTuple.colMajorIndex_colMajorUnflatten shape (by simpa using hj)
-    apply FinHTuple.ext
+      HTuple.Lemmas.colMajorIndex_colMajorUnflatten shape (by simpa using hj)
+    apply FinHTuple.Lemmas.ext
     simp [i, evalFin, hidx]
 
 @[grind ←]
-theorem bijective_of_cast {src' : HTuple Nat p} {dst' : HTuple Nat q}
+theorem Lemmas.bijective_of_cast {src' : HTuple Nat p} {dst' : HTuple Nat q}
     {f : FinHTupleMap src dst} (hsrc : src' = src) (hdst : dst' = dst)
     (hf : f.Bijective) : (f.cast src' dst' hsrc hdst).Bijective := by
   subst hsrc

@@ -5,11 +5,13 @@ public import Tests.Util
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
+
 /-!
 # `*ᵥ` with `View` operands
 
 The `View` products at identity views are the `Tensor` products: in exact arithmetic as theorems
-(`View.vecMatMul_toView`, `View.matVecMul_toView`, `View.matMul_toView`, `Tensor/Algebra/ViewProductsLemmas.lean`), and at
+(`View.vecMatMul_toView`, `View.matVecMul_toView`, `View.matMul_toView`, `Tensor/LinAlgLemmas.lean`), and at
 run time on `Float` tensors with small integer entries, where every product is exact and `==` is
 meaningful. The run-time checks cover the four operand forms of each product (Tensor/Tensor,
 View/View, Tensor/View, View/Tensor) and transposed and strided `mkView` operands, which are compared

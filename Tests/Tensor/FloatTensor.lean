@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public import NumLean.Scalar.Internal.Float64.RealModel
+public import NumLean.Scalar.Model
 public meta import NumLean
 -- public meta import NumLean.Index.Internal.Pretty
 

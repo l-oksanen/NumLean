@@ -16,7 +16,7 @@ the last `q` is output when it is nonzero.
 loop `grow.loop` are in `NumLean/Scalar/Internal/AdaptiveFloat/Loops.lean`. This file proves
 `eval_grow` and `nonoverlapping_grow`, and the namesakes in `NumLean.Internal.AdaptiveFloat` of
 `grow_spec` (Theorem 10), `size_grow_le`, `onGrid_grow` and `magSum_grow_le`, whose statements
-are in `NumLean/Scalar/AdaptiveFloatSpec.lean`.
+are in `NumLean/Scalar/AdaptiveFloat/Spec.lean`.
 -/
 
 @[expose] public section
@@ -32,7 +32,7 @@ variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
 /-! ### The carry bound and exactness -/
 
 /-- The margins of one step of the loop. -/
-theorem growBound_margins {q x : F} {xs : List F} (h : 2 * growBound q (x :: xs) ≤ maxFinite F) :
+theorem Lemmas.growBound_margins {q x : F} {xs : List F} (h : 2 * growBound q (x :: xs) ≤ maxFinite F) :
     2 * |toReal q| ≤ maxFinite F ∧ 2 * |toReal x| ≤ maxFinite F := by
   unfold growBound at h
   rw [List.map_cons, Rounding.magSum_cons] at h
@@ -41,8 +41,10 @@ theorem growBound_margins {q x : F} {xs : List F} (h : 2 * growBound q (x :: xs)
   have := abs_nonneg (toReal x)
   constructor <;> linarith
 
+open NumLean.AdaptiveFloat.Lemmas
+
 /-- The carry of one step stays within the bound. -/
-theorem growBound_fst_twoSum_le {q x : F} {xs : List F} (hq : ROps.IsFinite q)
+theorem Lemmas.growBound_fst_twoSum_le {q x : F} {xs : List F} (hq : ROps.IsFinite q)
     (hx : ROps.IsFinite x) (hA : 2 * |toReal q| ≤ maxFinite F) (hB : 2 * |toReal x| ≤ maxFinite F) :
     growBound (twoSum q x).1 xs ≤ growBound q (x :: xs) := by
   have := abs_fst_twoSum_le hq hx hA hB
@@ -52,7 +54,7 @@ theorem growBound_fst_twoSum_le {q x : F} {xs : List F} (hq : ROps.IsFinite q)
 
 /-- One step of the loop: with the margin of `q :: x :: xs`, `twoSum q x` is finite and exact, and
 the carry satisfies the margin of the rest. -/
-theorem growStep {q x : F} {xs : List F} (hq : ROps.IsFinite q) (hx : ROps.IsFinite x)
+theorem Lemmas.growStep {q x : F} {xs : List F} (hq : ROps.IsFinite q) (hx : ROps.IsFinite x)
     (hm : 2 * growBound q (x :: xs) ≤ maxFinite F) :
     ROps.IsFinite (twoSum q x).1 ∧ ROps.IsFinite (twoSum q x).2 ∧
       toReal (twoSum q x).1 + toReal (twoSum q x).2 = toReal q + toReal x ∧
@@ -62,7 +64,7 @@ theorem growStep {q x : F} {xs : List F} (hq : ROps.IsFinite q) (hx : ROps.IsFin
   exact ⟨hs, ht, hsum, (by linarith [growBound_fst_twoSum_le (xs := xs) hq hx hA hB])⟩
 
 /-- `growList` is exact: it sums to `toReal q` plus the sum of the list. -/
-theorem sum_growList {q : F} {xs : List F} (hq : ROps.IsFinite q)
+theorem Lemmas.sum_growList {q : F} {xs : List F} (hq : ROps.IsFinite q)
     (hxs : ∀ x ∈ xs, ROps.IsFinite x) (hm : 2 * growBound q xs ≤ maxFinite F) :
     ((growList q xs).map toReal).sum = toReal q + (xs.map toReal).sum := by
   induction xs generalizing q with
@@ -91,7 +93,7 @@ nonoverlapping, and its first output lies on a grid above `ℓ`.
 `ℓ` is the magnitude of the last output so far (`0` at the start) and `K` a grid of the carry `q`
 above `ℓ`. The head hypothesis says the same of the next component. Only nonoverlapping is used:
 no tie rule and no hypothesis on `precision F`. -/
-theorem nonoverlapping_growList {q : F} {xs : List F} {ℓ : ℝ} {K : ℤ}
+theorem Lemmas.nonoverlapping_growList {q : F} {xs : List F} {ℓ : ℝ} {K : ℤ}
     (hq : ROps.IsFinite q) (hxs : Rounding.Nonoverlapping (xs.map toReal))
     (hm : 2 * growBound q xs ≤ maxFinite F)
     (hqK : Rounding.OnGrid K (toReal q)) (hℓK : ℓ < 2 ^ K)
@@ -163,7 +165,7 @@ theorem nonoverlapping_growList {q : F} {xs : List F} {ℓ : ℝ} {K : ℤ}
 
 /-- `grow` is exact: `(grow e b).eval = e.eval + toReal b`, if `e` is nonoverlapping and `b` is
 finite, with no overflow (`GrowMargin`). -/
-theorem eval_grow {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping) (hb : ROps.IsFinite b)
+theorem Lemmas.eval_grow {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping) (hb : ROps.IsFinite b)
     (hm : GrowMargin e b) : (grow e b).eval = e.eval + toReal b := by
   have h := sum_growList hb (fun x hx => he.isFinite hx) hm
   unfold eval values
@@ -171,7 +173,7 @@ theorem eval_grow {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping) (hb : RO
   simp [add_comm]
 
 /-- `grow` keeps the invariant: the result is nonoverlapping, with zeros eliminated. -/
-theorem nonoverlapping_grow {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping)
+theorem Lemmas.nonoverlapping_grow {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping)
     (hb : ROps.IsFinite b) (hm : GrowMargin e b) : (grow e b).Nonoverlapping := by
   have hgrid : ∀ x : F, Rounding.OnGrid (emin F) (toReal x) := fun x =>
     (isBinaryFloat_toReal x).onGrid_emin
@@ -181,7 +183,7 @@ theorem nonoverlapping_grow {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping
   unfold Nonoverlapping values
   rwa [toList_grow]
 
-/-- The proof of `AdaptiveFloat.grow_spec` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+/-- The proof of `AdaptiveFloat.Lemmas.grow_spec` (`NumLean/Scalar/AdaptiveFloat/Spec.lean`). -/
 theorem _root_.NumLean.Internal.AdaptiveFloat.grow_spec
     {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping) (hb : ROps.IsFinite b)
     (hm : GrowMargin e b) : (grow e b).Nonoverlapping ∧ (grow e b).eval = e.eval + toReal b :=
@@ -190,7 +192,7 @@ theorem _root_.NumLean.Internal.AdaptiveFloat.grow_spec
 /-! ### Size and grid -/
 
 omit [IEEEBinary F] in
-theorem length_growList_le (q : F) (xs : List F) : (growList q xs).length ≤ xs.length + 1 := by
+theorem Lemmas.length_growList_le (q : F) (xs : List F) : (growList q xs).length ≤ xs.length + 1 := by
   induction xs generalizing q with
   | nil =>
     unfold growList
@@ -207,7 +209,7 @@ theorem length_growList_le (q : F) (xs : List F) : (growList q xs).length ≤ xs
       omega
 
 omit [IEEEBinary F] in
-/-- The proof of `AdaptiveFloat.size_grow_le` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+/-- The proof of `AdaptiveFloat.Lemmas.size_grow_le` (`NumLean/Scalar/AdaptiveFloat/Spec.lean`). -/
 theorem _root_.NumLean.Internal.AdaptiveFloat.size_grow_le
     (e : AdaptiveFloat F) (b : F) : (grow e b).size ≤ e.size + 1 := by
   have h := length_growList_le b e.toList
@@ -215,7 +217,7 @@ theorem _root_.NumLean.Internal.AdaptiveFloat.size_grow_le
   exact h
 
 /-- Everything `growList` outputs is on the grid of the inputs. -/
-theorem onGrid_growList {q : F} {xs : List F} {k : ℤ} (hq : ROps.IsFinite q)
+theorem Lemmas.onGrid_growList {q : F} {xs : List F} {k : ℤ} (hq : ROps.IsFinite q)
     (hxs : ∀ x ∈ xs, ROps.IsFinite x) (hm : 2 * growBound q xs ≤ maxFinite F)
     (hqk : Rounding.OnGrid k (toReal q)) (hxk : ∀ x ∈ xs, Rounding.OnGrid k (toReal x)) :
     ∀ y ∈ growList q xs, Rounding.OnGrid k (toReal y) := by
@@ -241,7 +243,7 @@ theorem onGrid_growList {q : F} {xs : List F} {k : ℤ} (hq : ROps.IsFinite q)
       · exact hrest y hy
     · exact hrest y hy
 
-/-- The proof of `AdaptiveFloat.onGrid_grow` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+/-- The proof of `AdaptiveFloat.Lemmas.onGrid_grow` (`NumLean/Scalar/AdaptiveFloat/Spec.lean`). -/
 theorem _root_.NumLean.Internal.AdaptiveFloat.onGrid_grow
     {e : AdaptiveFloat F} {b : F} {k : ℤ} (he : e.Nonoverlapping)
     (hb : ROps.IsFinite b) (hm : GrowMargin e b) (heg : ∀ x ∈ e.values, Rounding.OnGrid k x)
@@ -255,11 +257,11 @@ theorem _root_.NumLean.Internal.AdaptiveFloat.onGrid_grow
 
 /-! ### The magnitude bound -/
 
-theorem growFactor_eq : growFactor F = 1 + 8 * unitRoundoff F := by
+theorem Lemmas.growFactor_eq : growFactor F = 1 + 8 * unitRoundoff F := by
   rw [growFactor, unitRoundoff_eq_zpow, sub_eq_add_neg, zpow_add₀ two_ne_zero]
   norm_num
 
-theorem one_le_growFactor : 1 ≤ growFactor F := by
+theorem Lemmas.one_le_growFactor : 1 ≤ growFactor F := by
   rw [growFactor_eq]
   have := unitRoundoff_pos (F := F)
   linarith
@@ -269,7 +271,7 @@ output so far and `A` is `|b|` plus the magnitudes of the components consumed so
 magnitude sum plus `S` stays within `1 + 8 u` times `A` plus the rest. The invariant `S ≤ 4 u A`
 holds because each error kept is at most `u |s|` and, being above the grid of the earlier errors,
 at least their sum. -/
-theorem magSum_growList_add_le {q : F} {xs : List F} {S A : ℝ} {K : ℤ}
+theorem Lemmas.magSum_growList_add_le {q : F} {xs : List F} {S A : ℝ} {K : ℤ}
     (hq : ROps.IsFinite q) (hxs : Rounding.Nonoverlapping (xs.map toReal))
     (hm : 2 * growBound q xs ≤ maxFinite F)
     (hqK : Rounding.OnGrid K (toReal q)) (hSK : S < 2 ^ K)
@@ -364,7 +366,7 @@ theorem magSum_growList_add_le {q : F} {xs : List F} {S A : ℝ} {K : ℤ}
       rw [hout, List.map_cons, Rounding.magSum_cons]
       nlinarith
 
-/-- The proof of `AdaptiveFloat.magSum_grow_le` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+/-- The proof of `AdaptiveFloat.Lemmas.magSum_grow_le` (`NumLean/Scalar/AdaptiveFloat/Spec.lean`). -/
 theorem _root_.NumLean.Internal.AdaptiveFloat.magSum_grow_le
     {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping)
     (hb : ROps.IsFinite b) (hm : GrowMargin e b) :

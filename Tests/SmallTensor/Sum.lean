@@ -7,6 +7,8 @@ public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
+open NumLean.SmallTensor.Lemmas
+
 namespace NumLean.Tests.SmallTensorSum
 
 open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.CodegenCheck
@@ -44,7 +46,7 @@ def term (n : Nat) (i : Fin n) : Float := i.val.toFloat + 1.0
 
 -- the function can be a component read
 #guard
-  let x : SmallTensor Float h(5) := ⊞ i => i.val.toFloat
+  let x : Float^⟦5⟧ := ⊞ i => i.val.toFloat
   unrolledSum (fun i : Fin 5 => x[ix1 i] * x[ix1 i]) == 30.0
 
 /-! ### Laws -/
@@ -67,15 +69,15 @@ example (n : Nat) (f : Fin n → ℤ) :
 
 /-! ### Compiled code at `Float` -/
 
-@[noinline] def dot2 (x y : SmallTensor Float h(2)) : Float :=
+@[noinline] def dot2 (x y : Float^⟦2⟧) : Float :=
   unrolledSum fun (i : Fin 2) => x[i] * y[i]
-@[noinline] def dot3 (x y : SmallTensor Float h(3)) : Float :=
+@[noinline] def dot3 (x y : Float^⟦3⟧) : Float :=
   unrolledSum fun (i : Fin 3) => x[i] * y[i]
-@[noinline] def alt2 (x : SmallTensor Float h(2)) : Float := unrolledAltSum fun (i : Fin 2) => x[i]
-@[noinline] def alt3 (x : SmallTensor Float h(3)) : Float := unrolledAltSum fun (i : Fin 3) => x[i]
-@[noinline] def altDot2 (x y : SmallTensor Float h(2)) : Float :=
+@[noinline] def alt2 (x : Float^⟦2⟧) : Float := unrolledAltSum fun (i : Fin 2) => x[i]
+@[noinline] def alt3 (x : Float^⟦3⟧) : Float := unrolledAltSum fun (i : Fin 3) => x[i]
+@[noinline] def altDot2 (x y : Float^⟦2⟧) : Float :=
   unrolledAltSum fun (i : Fin 2) => x[i] * y[i]
-@[noinline] def altDot3 (x y : SmallTensor Float h(3)) : Float :=
+@[noinline] def altDot3 (x y : Float^⟦3⟧) : Float :=
   unrolledAltSum fun (i : Fin 3) => x[i] * y[i]
 
 run_meta do
@@ -92,8 +94,8 @@ run_meta do
 
 -- the values
 #guard
-  let x : SmallTensor Float h(3) := ⊞ i => i.val.toFloat + 1.0
-  let y : SmallTensor Float h(3) := ⊞ i => 2.0 * (i.val.toFloat + 1.0)
+  let x : Float^⟦3⟧ := ⊞ i => i.val.toFloat + 1.0
+  let y : Float^⟦3⟧ := ⊞ i => 2.0 * (i.val.toFloat + 1.0)
   dot3 x y == 28.0 && altDot3 x y == 12.0 && alt3 x == 2.0 &&
     alt2 (⊞ i => i.val.toFloat + 1.0) == -1.0
 

@@ -2,20 +2,21 @@ module
 
 public import NumLean.Loop
 public import NumLean.Index.Layout
-public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.FinHTuple.MapLemmas
 public import NumLean.Index.Internal.LayoutInjective
 public import NumLean.Index.Internal.LayoutRange
 import all NumLean.Index.Layout
-import all NumLean.Index.LayoutConstructors
+import all NumLean.Index.FinHTuple.Map
+import all NumLean.Index.FinHTuple.MapLemmas
 import all NumLean.Index.Internal.LayoutInjective
 import all NumLean.Index.Internal.LayoutRange
 import all NumLean.Index.HTuple
 import all NumLean.Index.HTupleLemmas
-import all NumLean.Index.HTupleNotation
-import all NumLean.Index.HTuple.Refines
+import all NumLean.Index.HTuple.Notation
+import all NumLean.Index.HTuple.RefinesLemmas
 import all NumLean.Index.Internal.Descriptor
-import all NumLean.Index.Range
-import all NumLean.Index.RangeLemmas
+import all NumLean.Index.HTuple.Range
+import all NumLean.Index.HTuple.RangeLemmas
 
 @[expose] public section
 

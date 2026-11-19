@@ -3,10 +3,9 @@ module
 public import NumLean.Storage.ByteRepr
 public import NumLean.Storage.ByteReprLemmas
 public import NumLean.Storage.Internal.ByteReprElem
-public import NumLean.Storage.Internal.ByteReprProd
+public import NumLean.Storage.ByteRepr.Instances
 public import NumLean.Storage.Internal.Native
 public import NumLean.Storage.Internal.NativeLemmas
-public import NumLean.Storage.Internal.ByteReprScalars
 public import NumLean.Mathlib.Data.Nat.Block
 public import NumLean.Mathlib.Logic.HEq
 public import NumLean.Mathlib.Data.UInt
@@ -17,7 +16,7 @@ public import NumLean.Mathlib.Data.UInt
 `Buffer K` is the quotient of `ByteArray` by `Buffer.Rel K`: two byte arrays are identified when
 they hold the same number of elements and decode to the same element at every index. Trailing
 bytes (beyond the last whole element), padding bytes and non-canonical `NaN` patterns are therefore
-invisible, so extensionality (`Buffer.ext`) and `ofArray ∘ toArray = id` hold for every `K`.
+invisible, so extensionality (`Buffer.Lemmas.ext`) and `ofArray ∘ toArray = id` hold for every `K`.
 
 Quotients are erased at run time, so a `Buffer K` is a `ByteArray`. Element access goes through
 `ByteRepr.read` / `ByteRepr.ureadElem` (`uread` at the `USize` byte offset `i * n`), inline-C memcpys
@@ -35,10 +34,10 @@ checked access (`getDImpl`, `getBangImpl`, `getNatBangImpl`) stand directly befo
 definitions: they take a `Buffer` and use `unsafeToByteArray`, so no `Internal/` file can sit
 between the type and them.
 
-The lemmas (`Buffer.ext`, `Buffer.get_ofArray`, `Buffer.toArray_ofArray`, …) and the `Inhabited`
+The lemmas (`Buffer.Lemmas.ext`, `Buffer.Lemmas.get_ofArray`, `Buffer.Lemmas.toArray_ofArray`, …) and the `Inhabited`
 and `Repr` instances are in `NumLean/Storage/BufferLemmas.lean`. The updates and size-changing
-operations are in `NumLean/Storage/BufferOps.lean`, the construction and maps in
-`NumLean/Storage/BufferBuild.lean`; the `ArrayType` instance is in
+operations are in `NumLean/Storage/Buffer/Ops.lean`, the construction and maps in
+`NumLean/Storage/Buffer/Build.lean`; the `ArrayType` instance is in
 `NumLean/Interface/Host/Internal/Buffer.lean`.
 -/
 
@@ -187,6 +186,14 @@ Sound for the reasons of `getBangImpl`. -/
 permutations and offsets of `Lookup`, `Ragged` and `Bucket`. -/
 @[implemented_by getNatBangImpl] def getNat! (xs : Buffer UInt64) (i : Nat) : Nat :=
   (xs.get! i).toNat
+
+
+/-- The empty buffer. -/
+instance : Inhabited (Buffer K) := ⟨emptyWithCapacity 0⟩
+
+/-- A buffer prints as `NumLean.Buffer.ofArray #[…]`. -/
+instance [Repr K] : Repr (Buffer K) where
+  reprPrec xs p := Repr.addAppParen ("NumLean.Buffer.ofArray " ++ reprArg xs.toArray) p
 
 end Buffer
 

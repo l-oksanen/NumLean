@@ -8,7 +8,7 @@ import Mathlib.Order.Monotone.Basic
 /-!
 # Certificates of stable bucket metadata
 
-The checkable certificates that `Tensor.Bucketed` (`Tensor/Bucket.lean`) carries, over packed
+The checkable certificates that `Tensor.Bucketed` (`Tensor/Indirect.lean`) carries, over packed
 `Buffer UInt64` tables:
 * `sourceAt` and `keyAt`, the two reads of the sorted position `p` (`@[macro_inline]`);
 * `Tables`, the part that both certificates check (sizes, ranges, `permutation` and `inverse`

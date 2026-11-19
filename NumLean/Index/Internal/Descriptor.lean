@@ -2,6 +2,7 @@ module
 
 public import NumLean.Index.HTuple
 public import NumLean.Index.Layout
+public import NumLean.Index.FinHTuple.MapLemmas
 
 /-!
 # Run-time descriptors of the native kernels

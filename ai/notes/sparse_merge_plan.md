@@ -402,7 +402,7 @@ plan added an equivalent (e.g. in `Index/`, `Loop/`, `Storage/`), use it.
    `CompressedLayout` and the compressed folds to `Tensor/Compressed.lean` (the folds keep `@[specialize]`).
 2. Each generic helper moves to its target file (`Loop/Internal/RcoNative.lean`, `Storage/BufferOps*.lean`,
    `Interface/ArrayType*.lean`, `Tensor/{Gather,Ragged,Bucket,Lookup,Basic,Transpose}.lean`,
-   `Index/Instances/IndexType.lean`, `SmallTensor/…`, `Mathlib/Data/Fin/Foldl.lean`, `Mathlib/Data/UInt.lean`, …)
+   `Index/IndexTypeLemmas.lean`, `SmallTensor/…`, `Mathlib/Data/Fin/Foldl.lean`, `Mathlib/Data/UInt.lean`, …)
    under the name the entry gives; the upstream-bound lemmas (Lean core, Mathlib) go to the matching
    `NumLean/Mathlib/` file.
 3. The local duplicates that "go away at the merge" are deleted and their uses switched (`IndexInteger.allRange`,

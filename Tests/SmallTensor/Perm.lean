@@ -8,6 +8,8 @@ public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
+open NumLean.SmallTensor.Lemmas
+
 /-!
 Checks of `SmallTensor.perm` (`NumLean/SmallTensor/Perm.lean`): generic code elaborates with only
 `Add`, `Mul`, `Zero`, `One`; the laws at a generic `CommRing`, at `ℝ` and at `ℚ` with exact values
@@ -26,12 +28,12 @@ section Generic
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {n : Nat}
 
-example [Add R] [Mul R] [Zero R] [One R] (A : SmallTensor R h(n, n)) : R := A.perm
+example [Add R] [Mul R] [Zero R] [One R] (A : R^⟦n, n⟧) : R := A.perm
 
-example [CommRing R] (A : SmallTensor R h(n, n)) : A.perm = (matrixEquiv A).permanent :=
+example [CommRing R] (A : R^⟦n, n⟧) : A.perm = (matrixEquiv A).permanent :=
   perm_eq_permanent A
 
-example [CommRing R] (A : SmallTensor R h(n, n)) :
+example [CommRing R] (A : R^⟦n, n⟧) :
     A.perm = ∑ σ : Equiv.Perm (Fin n), ∏ i : Fin n, A[(i : ℕ), (σ i : ℕ)] := perm_eq_sum_prod A
 
 example [CommRing R] (a : Fin n → Fin n → R) : permFn n a = (Matrix.of a).permanent :=
@@ -43,27 +45,27 @@ example [Add R] [Mul R] [Zero R] [One R] (a : Fin (n + 2) → Fin (n + 2) → R)
 
 end Generic
 
-example (A : SmallTensor ℝ h(3, 3)) : A.perm = (matrixEquiv A).permanent := perm_real A
+example (A : ℝ^⟦3, 3⟧) : A.perm = (matrixEquiv A).permanent := perm_real A
 
 /-! ### Values at `ℚ` -/
 
 /-- The Hilbert matrix `1 / (i + j + 1)`. -/
-def hilbert {n : Nat} : SmallTensor ℚ h(n, n) := ⊞ i j => 1 / (i.val + j.val + 1 : ℚ)
+def hilbert {n : Nat} : ℚ^⟦n, n⟧ := ⊞ i j => 1 / (i.val + j.val + 1 : ℚ)
 
-#guard (hilbert : SmallTensor ℚ h(1, 1)).perm == 1
-#guard (hilbert : SmallTensor ℚ h(2, 2)).perm == 7 / 12
-#guard (hilbert : SmallTensor ℚ h(3, 3)).perm == 647 / 2160
-#guard (hilbert : SmallTensor ℚ h(3, 3)).perm == (matrixEquiv (hilbert : SmallTensor ℚ h(3, 3))).permanent
-#guard (hilbert : SmallTensor ℚ h(5, 5)).perm == (matrixEquiv (hilbert : SmallTensor ℚ h(5, 5))).permanent
-#guard (hilbert : SmallTensor ℚ h(5, 5)).perm == permFn 5 fun i j => 1 / (i.val + j.val + 1 : ℚ)
+#guard (hilbert : ℚ^⟦1, 1⟧).perm == 1
+#guard (hilbert : ℚ^⟦2, 2⟧).perm == 7 / 12
+#guard (hilbert : ℚ^⟦3, 3⟧).perm == 647 / 2160
+#guard (hilbert : ℚ^⟦3, 3⟧).perm == (matrixEquiv (hilbert : ℚ^⟦3, 3⟧)).permanent
+#guard (hilbert : ℚ^⟦5, 5⟧).perm == (matrixEquiv (hilbert : ℚ^⟦5, 5⟧)).permanent
+#guard (hilbert : ℚ^⟦5, 5⟧).perm == permFn 5 fun i j => 1 / (i.val + j.val + 1 : ℚ)
 
 /-! ### Compiled code at `Float` -/
 
-@[noinline] def perm11 (A : @& SmallTensor Float h(1, 1)) : Float := A.perm
-@[noinline] def perm22 (A : @& SmallTensor Float h(2, 2)) : Float := A.perm
-@[noinline] def perm33 (A : @& SmallTensor Float h(3, 3)) : Float := A.perm
-@[noinline] def perm44 (A : @& SmallTensor Float h(4, 4)) : Float := A.perm
-@[noinline] def perm55 (A : @& SmallTensor Float h(5, 5)) : Float := A.perm
+@[noinline] def perm11 (A : @& Float^⟦1, 1⟧) : Float := A.perm
+@[noinline] def perm22 (A : @& Float^⟦2, 2⟧) : Float := A.perm
+@[noinline] def perm33 (A : @& Float^⟦3, 3⟧) : Float := A.perm
+@[noinline] def perm44 (A : @& Float^⟦4, 4⟧) : Float := A.perm
+@[noinline] def perm55 (A : @& Float^⟦5, 5⟧) : Float := A.perm
 
 run_meta do
   for d in [``perm11, ``perm22, ``perm33, ``perm44] do
@@ -81,25 +83,25 @@ run_meta do
 /-! ### Values at `Float` -/
 
 #guard
-  let A : SmallTensor Float h(1, 1) := ⊞ _ _ => 3.0
+  let A : Float^⟦1, 1⟧ := ⊞ _ _ => 3.0
   A.perm == 3.0 && perm11 A == 3.0
 
 #guard
-  let A : SmallTensor Float h(2, 2) := ⊞ i j => i.val.toFloat * 2.0 + j.val.toFloat + 1.0
+  let A : Float^⟦2, 2⟧ := ⊞ i j => i.val.toFloat * 2.0 + j.val.toFloat + 1.0
   A.perm == 1.0 * 4.0 + 2.0 * 3.0 && perm22 A == 10.0
 
 #guard
-  let A : SmallTensor Float h(3, 3) := ⊞ i j => i.val.toFloat * 3.0 + j.val.toFloat + 1.0
+  let A : Float^⟦3, 3⟧ := ⊞ i j => i.val.toFloat * 3.0 + j.val.toFloat + 1.0
   perm33 A == 1.0 * (5.0 * 9.0 + 6.0 * 8.0) + 2.0 * (4.0 * 9.0 + 6.0 * 7.0) +
     3.0 * (4.0 * 8.0 + 5.0 * 7.0)
 
 -- the all-ones matrix has permanent `n!`
 #guard
-  let A : SmallTensor Float h(4, 4) := ⊞ _ _ => 1.0
+  let A : Float^⟦4, 4⟧ := ⊞ _ _ => 1.0
   perm44 A == 24.0
 
 #guard
-  let A : SmallTensor Float h(5, 5) := ⊞ _ _ => 1.0
+  let A : Float^⟦5, 5⟧ := ⊞ _ _ => 1.0
   perm55 A == 120.0 && A.perm == 120.0
 
 end NumLean.Tests.SmallTensorPerm

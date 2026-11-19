@@ -1,9 +1,11 @@
 module
 
-public import NumLean.Tensor.Lookup
+public import NumLean.Tensor.LookupLemmas
 import Mathlib.Tactic
 
 @[expose] public section
+
+open NumLean.Tensor.Lemmas
 
 open NumLean NumLean.Tensor
 

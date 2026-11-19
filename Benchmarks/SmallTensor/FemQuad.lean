@@ -29,13 +29,13 @@ Versions, with the same arithmetic in the same order, so the output buffers agre
    four accumulators carried through the point loop as `F3` structures;
 3. `F3`/`F9` read from the packed buffers with `HasFlatRepr.get`, every operation `@[inline]`, and
    the point loop's state passed as 12 scalars;
-4. the `SmallTensor` API: `V4.femQuad` on `Tensor (SmallTensor Float h(4, 3)) (Fin n)` (a view of the
+4. the `SmallTensor` API: `V4.femQuad` on `Tensor (Float^⟦4, 3⟧) (Fin n)` (a view of the
    same node buffer), with no hand-written offsets and no closed forms: `X[e]` read once per
-   element, a `Fin.foldl` over the points with an `SmallTensor Float h(4, 3)` accumulator starting at
+   element, a `Fin.foldl` over the points with an `Float^⟦4, 3⟧` accumulator starting at
    `0`, per point `J = Xeᵀ Dq` (`transpose`, `matMul`), `acc + (w[q] * J.det) • Dq.matMul J.inv`
    (the generic `det` and `inv` of `NumLean/SmallTensor/Det.lean`), and `out.set e acc` after the
    last point. The table is split outside the timed region into the reference gradients
-   (`Tensor (SmallTensor Float h(4, 3)) (Fin Q)`) and the weights (`Float^[Q]`). The four `gₐ` are the
+   (`Tensor (Float^⟦4, 3⟧) (Fin Q)`) and the weights (`Float^[Q]`). The four `gₐ` are the
    rows of `D J⁻¹`, whose products `D a j * J⁻¹ j i` are those of version 3's `J⁻ᵀ i j * dₐ j`
    with the factors swapped; the entries of `inv` are `minor * (-r)` where version 3 has
    `cofactor * r` with `minor = -cofactor`, which IEEE gives bit for bit. The nodes of the
@@ -302,14 +302,14 @@ end V3
 namespace V4
 
 /-- The element loop (`Fin.foldl n`) over the nodes `X[e]`, read once per element; the point loop
-(`Fin.foldl Q`) with an `SmallTensor Float h(4, 3)` accumulator starting at `0`; per point the Jacobian
+(`Fin.foldl Q`) with an `Float^⟦4, 3⟧` accumulator starting at `0`; per point the Jacobian
 `J = Xeᵀ Dq` and `acc + (w[q] * det J) • Dq J⁻¹`; after the last point `out.set e acc`. -/
-def femQuad {n Q : Nat} (X : Tensor (SmallTensor Float h(4, 3)) (Fin n))
-    (D : Tensor (SmallTensor Float h(4, 3)) (Fin Q)) (w : Float^[Q])
-    (out : Tensor (SmallTensor Float h(4, 3)) (Fin n)) : Tensor (SmallTensor Float h(4, 3)) (Fin n) :=
+def femQuad {n Q : Nat} (X : Tensor (Float^⟦4, 3⟧) (Fin n))
+    (D : Tensor (Float^⟦4, 3⟧) (Fin Q)) (w : Float^[Q])
+    (out : Tensor (Float^⟦4, 3⟧) (Fin n)) : Tensor (Float^⟦4, 3⟧) (Fin n) :=
   Fin.foldl n (fun out e =>
     let Xe := X[e]
-    let acc := Fin.foldl Q (fun (acc : SmallTensor Float h(4, 3)) q =>
+    let acc := Fin.foldl Q (fun (acc : Float^⟦4, 3⟧) q =>
       let Dq := D[q]
       let J := Xe.transpose.matMul Dq
       acc + (w[q] * J.det) • Dq.matMul J.inv) 0
@@ -318,8 +318,8 @@ def femQuad {n Q : Nat} (X : Tensor (SmallTensor Float h(4, 3)) (Fin n))
 /-- One repetition on the buffers of versions 2 and 3: `X` is a view of `xs` (no copy), `D` and
 `w` are the two parts of the table, split outside the timed region; the output buffer is
 rewritten in place. -/
-def run {n : Nat} (X : Tensor (SmallTensor Float h(4, 3)) (Fin n))
-    (D : Tensor (SmallTensor Float h(4, 3)) (Fin Q)) (w : Float^[Q]) (out : Buffer Float) :
+def run {n : Nat} (X : Tensor (Float^⟦4, 3⟧) (Fin n))
+    (D : Tensor (Float^⟦4, 3⟧) (Fin Q)) (w : Float^[Q]) (out : Buffer Float) :
     Buffer Float :=
   if h : ArrayType.size out = n * 12 then (femQuad X D w ⟨out, h⟩).data else out
 
@@ -334,8 +334,8 @@ structure Inputs (n : Nat) where
   tab : Buffer Float
   dN : Array (Float^[3])
   ws : Array Float
-  X : Tensor (SmallTensor Float h(4, 3)) (Fin n)
-  D : Tensor (SmallTensor Float h(4, 3)) (Fin Q)
+  X : Tensor (Float^⟦4, 3⟧) (Fin n)
+  D : Tensor (Float^⟦4, 3⟧) (Fin Q)
   w : Float^[Q]
 
 /-- The inputs for `n` elements from `seed`; the nodes as a tensor over `xs` (the same buffer),
@@ -350,11 +350,11 @@ def mkInputs (n : Nat) (seed : UInt64) : IO (Inputs n) := do
     return a
   let ws : Array Float := (List.range Q).toArray.map fun q => tab.get! (48 + q)
   let some X := (if h : ArrayType.size xs = n * 12 then
-      some (⟨xs, h⟩ : Tensor (SmallTensor Float h(4, 3)) (Fin n)) else none)
+      some (⟨xs, h⟩ : Tensor (Float^⟦4, 3⟧) (Fin n)) else none)
     | throw (IO.userError "node buffer of the wrong size")
   let tabD : Buffer Float := Buffer.ofArray ((List.range (12 * Q)).toArray.map tab.get!)
   let some D := (if h : ArrayType.size tabD = Q * 12 then
-      some (⟨tabD, h⟩ : Tensor (SmallTensor Float h(4, 3)) (Fin Q)) else none)
+      some (⟨tabD, h⟩ : Tensor (Float^⟦4, 3⟧) (Fin Q)) else none)
     | throw (IO.userError "table of the wrong size")
   let w : Float^[Q] := ⊞ (q : Fin Q) => ws[q.val]!
   return { xs, tab, dN, ws, X, D, w }

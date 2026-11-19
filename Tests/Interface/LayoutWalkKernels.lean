@@ -41,14 +41,14 @@ def mkComplex (n seed : Nat) : Tensor Complex64 (Fin n) :=
 /-- Even and odd positions of a stride-2 walk do not meet. -/
 theorem disjoint_s1 {len n : Nat} (h₀ : 0 + len * 2 ≤ n ∧ 2 ≠ 0) (h₁ : 1 + len * 2 ≤ n ∧ 2 ≠ 0) :
     Disjoint (s1 len n 0 2 h₀).range (s1 len n 1 2 h₁).range := by
-  apply FinHTupleMap.disjoint_range_of_eval_ne
+  apply FinHTupleMap.Lemmas.disjoint_range_of_eval_ne
   intro ⟨.leaf i, _⟩ ⟨.leaf j, _⟩ hij
   simp [s1] at hij
   omega
 
 theorem disjoint_at0 {n a b : Nat} (ha : a < n) (hb : b < n) (hab : a ≠ b) :
     Disjoint (at0 n a ha).range (at0 n b hb).range := by
-  apply FinHTupleMap.disjoint_range_of_eval_ne
+  apply FinHTupleMap.Lemmas.disjoint_range_of_eval_ne
   intro i j hij
   simp [at0] at hij
   exact hab hij
@@ -91,7 +91,7 @@ def gather {r : Rank} {shape : Shape r} {n : Nat} (src : Tensor K (Fin n))
     (map : Layout shape h(n)) : Tensor K (Fin shape.numel) :=
   Tensor.ofFn fun k =>
     let idx : FinHTuple shape := fromFin (I := FinHTuple shape) k
-    src.get ⟨(map idx.val : HTuple Nat .leaf).toScalar, map.eval_toScalar_lt_fin idx⟩
+    src.get ⟨(map idx.val : HTuple Nat .leaf).toScalar, (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_fin map) idx⟩
 
 /-- `gather x map` (the run-time `layoutGatherImpl`) against `refOffsets` read off `x`. -/
 def checkGather {r : Rank} {shape : Shape r} {n : Nat} (label : String) (x : Tensor K (Fin n))
@@ -191,17 +191,17 @@ def runAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit
     ((FinHTupleMap.rowMajorMap h(1, 6)).comp
       ((FinHTupleMap.const h(3) h(1) h(0)).pair (s1 4 6 1 1)))
     ((FinHTupleMap.rowMajorMap h(7, 10)).comp ((s1 3 7 1 2).pair (s1 4 10 2 2)))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (injective_s1 _)))
     ((FinHTupleMap.rowMajorMap h(7, 5)).comp ((s1 3 7 0 2).pair (s1 4 5 1 1)))
     ((FinHTupleMap.rowMajorMap h(7, 5)).comp ((s1 3 7 1 2).pair (s1 4 5 1 1)))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)))
-    (FinHTupleMap.disjoint_range_comp_of_injective
-      (FinHTupleMap.disjoint_range_pair_left (disjoint_s1 _ _))
-      (FinHTupleMap.injective_rowMajorMap _))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (injective_s1 _)))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (injective_s1 _)))
+    (FinHTupleMap.Lemmas.disjoint_range_comp_of_injective
+      (FinHTupleMap.Lemmas.disjoint_range_pair_left (disjoint_s1 _ _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   -- `hp(•,•,•)`
   runCase (Ks := Ks) s!"{label} hp(•,•,•)" mk
     ((FinHTupleMap.colMajorMap h(3, 4, 5)).comp
@@ -210,22 +210,22 @@ def runAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit
       ((s1 2 3 1 1).pair ((FinHTupleMap.const h(3) h(1) h(0)).pair (s1 2 5 1 2))))
     ((FinHTupleMap.rowMajorMap h(5, 4, 3)).comp
       ((s1 2 5 1 2).pair ((s1 3 4 1 1).pair (s1 2 3 0 1))))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair (injective_s1 _)
-        (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _))))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _)
+        (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (injective_s1 _))))
     ((FinHTupleMap.rowMajorMap h(5, 3, 3)).comp
       ((s1 2 5 0 2).pair ((s1 3 3 0 1).pair (s1 2 3 1 1))))
     ((FinHTupleMap.rowMajorMap h(5, 3, 3)).comp
       ((s1 2 5 1 2).pair ((s1 3 3 0 1).pair (s1 2 3 1 1))))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair (injective_s1 _)
-        (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _))))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair (injective_s1 _)
-        (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _))))
-    (FinHTupleMap.disjoint_range_comp_of_injective
-      (FinHTupleMap.disjoint_range_pair_left (disjoint_s1 _ _))
-      (FinHTupleMap.injective_rowMajorMap _))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _)
+        (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (injective_s1 _))))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _)
+        (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (injective_s1 _))))
+    (FinHTupleMap.Lemmas.disjoint_range_comp_of_injective
+      (FinHTupleMap.Lemmas.disjoint_range_pair_left (disjoint_s1 _ _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   -- `hp((•,•),•)`: left-nested
   runCase (Ks := Ks) s!"{label} hp((•,•),•)" mk
     ((FinHTupleMap.colMajorMap h((3, 4), 5)).comp
@@ -234,23 +234,23 @@ def runAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit
       (((s1 2 3 1 1).pair (s1 3 4 0 1)).pair (FinHTupleMap.const h(2) h(1) h(0))))
     ((FinHTupleMap.rowMajorMap h((5, 4), 3)).comp
       (((s1 2 5 1 2).pair (s1 3 4 1 1)).pair (s1 2 3 0 1)))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair
-        (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)) (injective_s1 _)))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair
+        (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (injective_s1 _)) (injective_s1 _)))
     ((FinHTupleMap.rowMajorMap h((5, 3), 3)).comp
       (((s1 2 5 0 2).pair (s1 3 3 0 1)).pair (s1 2 3 1 1)))
     ((FinHTupleMap.rowMajorMap h((5, 3), 3)).comp
       (((s1 2 5 1 2).pair (s1 3 3 0 1)).pair (s1 2 3 1 1)))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair
-        (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)) (injective_s1 _)))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair
-        (FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)) (injective_s1 _)))
-    (FinHTupleMap.disjoint_range_comp_of_injective
-      (FinHTupleMap.disjoint_range_pair_left
-        (FinHTupleMap.disjoint_range_pair_left (disjoint_s1 _ _)))
-      (FinHTupleMap.injective_rowMajorMap _))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair
+        (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (injective_s1 _)) (injective_s1 _)))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair
+        (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (injective_s1 _)) (injective_s1 _)))
+    (FinHTupleMap.Lemmas.disjoint_range_comp_of_injective
+      (FinHTupleMap.Lemmas.disjoint_range_pair_left
+        (FinHTupleMap.Lemmas.disjoint_range_pair_left (disjoint_s1 _ _)))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   -- `hp((),•)`: a unit factor first
   runCase (Ks := Ks) s!"{label} hp((),•)" mk
     ((FinHTupleMap.rowMajorMap (h().prod h(15))).comp
@@ -258,17 +258,17 @@ def runAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit
     ((FinHTupleMap.rowMajorMap (h().prod h(15))).comp
       ((FinHTupleMap.id h()).pair (FinHTupleMap.const h(4) h(15) h(2))))
     ((FinHTupleMap.rowMajorMap (h().prod h(11))).comp ((FinHTupleMap.id h()).pair (s1 4 11 2 2)))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair (FinHTupleMap.injective_id _) (injective_s1 _)))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair (FinHTupleMap.Lemmas.injective_id _) (injective_s1 _)))
     ((FinHTupleMap.rowMajorMap (h().prod h(9))).comp ((FinHTupleMap.id h()).pair (s1 4 9 0 2)))
     ((FinHTupleMap.rowMajorMap (h().prod h(9))).comp ((FinHTupleMap.id h()).pair (s1 4 9 1 2)))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair (FinHTupleMap.injective_id _) (injective_s1 _)))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair (FinHTupleMap.injective_id _) (injective_s1 _)))
-    (FinHTupleMap.disjoint_range_comp_of_injective
-      (FinHTupleMap.disjoint_range_pair_right (disjoint_s1 _ _))
-      (FinHTupleMap.injective_rowMajorMap _))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair (FinHTupleMap.Lemmas.injective_id _) (injective_s1 _)))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair (FinHTupleMap.Lemmas.injective_id _) (injective_s1 _)))
+    (FinHTupleMap.Lemmas.disjoint_range_comp_of_injective
+      (FinHTupleMap.Lemmas.disjoint_range_pair_right (disjoint_s1 _ _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   -- `hp(•,())`: a unit factor last (the last leaf is not the last group)
   runCase (Ks := Ks) s!"{label} hp(•,())" mk
     ((FinHTupleMap.rowMajorMap (h(15).prod h())).comp
@@ -276,17 +276,17 @@ def runAll (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit
     ((FinHTupleMap.rowMajorMap (h(15).prod h())).comp
       ((FinHTupleMap.const h(4) h(15) h(2)).pair (FinHTupleMap.id h())))
     ((FinHTupleMap.rowMajorMap (h(11).prod h())).comp ((s1 4 11 2 2).pair (FinHTupleMap.id h())))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair (injective_s1 _) (FinHTupleMap.injective_id _)))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (FinHTupleMap.Lemmas.injective_id _)))
     ((FinHTupleMap.rowMajorMap (h(9).prod h())).comp ((s1 4 9 0 2).pair (FinHTupleMap.id h())))
     ((FinHTupleMap.rowMajorMap (h(9).prod h())).comp ((s1 4 9 1 2).pair (FinHTupleMap.id h())))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair (injective_s1 _) (FinHTupleMap.injective_id _)))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair (injective_s1 _) (FinHTupleMap.injective_id _)))
-    (FinHTupleMap.disjoint_range_comp_of_injective
-      (FinHTupleMap.disjoint_range_pair_left (disjoint_s1 _ _))
-      (FinHTupleMap.injective_rowMajorMap _))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (FinHTupleMap.Lemmas.injective_id _)))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (FinHTupleMap.Lemmas.injective_id _)))
+    (FinHTupleMap.Lemmas.disjoint_range_comp_of_injective
+      (FinHTupleMap.Lemmas.disjoint_range_pair_left (disjoint_s1 _ _))
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _))
 
 /-! ### Contiguous layouts (`copySlice` is one `copyRange`) -/
 
@@ -297,8 +297,8 @@ def blockMap {p : Rank} (shape : Shape p) (off M : Nat) (h : off + shape.numel �
 
 theorem injective_blockMap {p : Rank} (shape : Shape p) (off M : Nat) (h : off + shape.numel ≤ M) :
     (blockMap shape off M h).Injective :=
-  FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_contiguous1D off h)
-    (FinHTupleMap.injective_rowMajorMap shape)
+  FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_contiguous1D off h)
+    (FinHTupleMap.Lemmas.injective_rowMajorMap shape)
 
 /-- `copySlice` between a contiguous source and a contiguous destination (and the transposed
 source, which is not contiguous), against `Vector.copySlice`; `layoutContiguous` must say yes
@@ -421,14 +421,14 @@ def runMatVec {pr pc qr qc : Rank} {rows : Shape pr} {cols : Shape pc} {gr : Sha
     (er : Layout rows gr) (her : er.Injective) (ec : Layout cols gc) (hec : ec.Injective) :
     IO Unit := do
   let amap := (FinHTupleMap.rowMajorMap (gr.prod gc)).comp (er.pair ec)
-  let hamap : amap.Injective := FinHTupleMap.injective_comp _ _
-    (FinHTupleMap.injective_rowMajorMap _) (FinHTupleMap.injective_of_pair her hec)
+  let hamap : amap.Injective := FinHTupleMap.Lemmas.injective_comp _ _
+    (FinHTupleMap.Lemmas.injective_rowMajorMap _) (FinHTupleMap.Lemmas.injective_of_pair her hec)
   let atmap := (FinHTupleMap.colMajorMap (gr.prod gc)).comp (er.pair ec)
   let xmap := (FinHTupleMap.rowMajorMap gc).comp ec
   let xtmap := (FinHTupleMap.colMajorMap gc).comp ec
   let ymap := (FinHTupleMap.rowMajorMap gr).comp er
   let hymap : ymap.Injective :=
-    FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _) her
+    FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _) her
   let A := mk (gr.prod gc).numel 11
   let x := mk gc.numel 12
   let y := mk gr.numel 13
@@ -460,8 +460,8 @@ def runMatMul {pi pj pk qi qj qk : Rank} {is : Shape pi} {js : Shape pj} {ks : S
   let bmap := ((FinHTupleMap.rowMajorMap (gk.prod gj)).comp (ek.pair ej)).unitBatch
   let btmap := ((FinHTupleMap.colMajorMap (gk.prod gj)).comp (ek.pair ej)).unitBatch
   let cmap := ((FinHTupleMap.rowMajorMap (gi.prod gj)).comp (ei.pair ej)).unitBatch
-  let hcmap : cmap.Injective := FinHTupleMap.injective_unitBatch (FinHTupleMap.injective_comp _ _
-    (FinHTupleMap.injective_rowMajorMap _) (FinHTupleMap.injective_of_pair hei hej))
+  let hcmap : cmap.Injective := FinHTupleMap.Lemmas.injective_unitBatch (FinHTupleMap.Lemmas.injective_comp _ _
+    (FinHTupleMap.Lemmas.injective_rowMajorMap _) (FinHTupleMap.Lemmas.injective_of_pair hei hej))
   let A := mk (gi.prod gk).numel 21
   let B := mk (gk.prod gj).numel 22
   let C := mk (gi.prod gj).numel 23
@@ -486,9 +486,9 @@ def runBatchMatMul {pb pi pj pk qb qi qj qk : Rank} {bs : Shape pb} {is : Shape 
   let amap := (FinHTupleMap.rowMajorMap (gb.prod (gi.prod gk))).comp (eb.pair (ei.pair ek))
   let bmap := (FinHTupleMap.rowMajorMap (gb.prod (gk.prod gj))).comp (eb.pair (ek.pair ej))
   let cmap := (FinHTupleMap.rowMajorMap (gb.prod (gi.prod gj))).comp (eb.pair (ei.pair ej))
-  let hcmap : cmap.Injective := FinHTupleMap.injective_comp _ _
-    (FinHTupleMap.injective_rowMajorMap _)
-    (FinHTupleMap.injective_of_pair heb (FinHTupleMap.injective_of_pair hei hej))
+  let hcmap : cmap.Injective := FinHTupleMap.Lemmas.injective_comp _ _
+    (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+    (FinHTupleMap.Lemmas.injective_of_pair heb (FinHTupleMap.Lemmas.injective_of_pair hei hej))
   let A := mk (gb.prod (gi.prod gk)).numel 31
   let B := mk (gb.prod (gk.prod gj)).numel 32
   let C := mk (gb.prod (gi.prod gj)).numel 33
@@ -510,13 +510,13 @@ abbrev g2 : Layout h(2, 3) h(5, 4) := (s1 2 5 1 2).pair (s1 3 4 0 1)
 /-- Rank 2: `h(2, 2)` at `(1, 1)`, strides `(1, 2)` in `h(4, 6)`. -/
 abbrev g2' : Layout h(2, 2) h(4, 6) := (s1 2 4 1 1).pair (s1 2 6 1 2)
 
-theorem injective_g0 : g0.Injective := FinHTupleMap.injective_id _
+theorem injective_g0 : g0.Injective := FinHTupleMap.Lemmas.injective_id _
 theorem injective_g1 : g1.Injective := injective_s1 _
 theorem injective_g1' : g1'.Injective := injective_s1 _
 theorem injective_g2 : g2.Injective :=
-  FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)
+  FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (injective_s1 _)
 theorem injective_g2' : g2'.Injective :=
-  FinHTupleMap.injective_of_pair (injective_s1 _) (injective_s1 _)
+  FinHTupleMap.Lemmas.injective_of_pair (injective_s1 _) (injective_s1 _)
 
 /-- `gemv`, `ger` and `gemm` with groups of rank 0, 1 and 2 in every position. -/
 def runMatrix (label : String) (mk : (n seed : Nat) → Tensor K (Fin n)) : IO Unit := do

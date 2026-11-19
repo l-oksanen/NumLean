@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Meta.Visualize.Basic
-public import NumLean.Scalar.Internal.Float64.Basic
+public import NumLean.Scalar.Float64
 
 /-!
 # Stock visualizers

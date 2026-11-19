@@ -2,7 +2,7 @@ module
 
 public import NumLean.Storage.SetElem
 public import NumLean.Index.Layout
-public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.FinHTuple.MapLemmas
 public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.ShapeLemmas
@@ -42,11 +42,11 @@ def tensorScatterAdd [Add K]
     (dst : Vector K m) (dstMap : Layout shape h(m)) : Vector K m :=
   Fold.fold (0...shape) dst fun i hi acc =>
     let source := getElem src (srcMap i : Nat) (by
-      simpa using srcMap.eval_toScalar_lt_of_mem i hi)
+      simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem srcMap) i hi)
     let destination := getElem acc (dstMap i : Nat) (by
-      simpa using dstMap.eval_toScalar_lt_of_mem i hi)
+      simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem dstMap) i hi)
     setElem acc (dstMap i : Nat) (destination + source) (by
-      simpa using dstMap.eval_toScalar_lt_of_mem i hi)
+      simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem dstMap) i hi)
 
 /-- The source contribution selected by a logical scatter position. -/
 def tensorScatterContribution
@@ -61,7 +61,7 @@ def tensorScatterAddAt [Add K]
   Fold.fold (0...shape) dst[destination] fun i hi acc =>
     if (dstMap i : Nat) = destination.1 then
       acc + getElem src (srcMap i : Nat) (by
-        simpa using srcMap.eval_toScalar_lt_of_mem i hi)
+        simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem srcMap) i hi)
     else
       acc
 

@@ -78,8 +78,9 @@ theorem copyRangeLoop_zero {K : Type w} (src : Array K) (srcOff : Nat) (dst : Ar
 
 end ArrayType
 
-/-- `Array K` is its own specification storage. -/
-instance {K : Type w} : ArrayType (Array K) K where
+/-- The construction of the instance `ArrayType (Array K) K` (declared in
+`Interface/Host/Array.lean`). -/
+@[instance_reducible] def Internal.instArrayTypeArray {K : Type w} : ArrayType (Array K) K where
   toArray xs := xs
   ofArray a := a
   toArray_ofArray _ := rfl
@@ -118,4 +119,7 @@ instance {K : Type w} : ArrayType (Array K) K where
   getElem_toArray_ofFnBlocks :=
     ArrayType.getElem_toArray_ofFnBlocks_default (toArray := fun xs => xs)
       (ofFn := fun _ f => Array.ofFn f) (fun _ _ => rfl)
+
+attribute [local instance] Internal.instArrayTypeArray
+
 end NumLean
