@@ -193,3 +193,8 @@ lean_exe sparseBenchmark where
   root := `Benchmarks.SparseBenchmark
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
+
+lean_exe sparseIndexBench where
+  root := `Benchmarks.SparseIndexBench
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]

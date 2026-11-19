@@ -126,7 +126,7 @@ against it.
   branch on `fitsWord` (`Storage/HasFlatRepr.lean`) as the reads of a `Tensor` do.
   `python3 -I scripts/check_trusted.py` lists the trusted sites of all of `NumLean/` and compares them with the allow-list `scripts/trusted_allowlist.txt`; `scripts/lint-layout.sh` runs it.
 * **Tests and benchmarks.** The sparse-format tests are in `Tests/Sparse/`; the tests of `IndexArray` and `IndexInteger` are in `Tests/Storage/`, those of gather, the compressed pattern and the segment loop in `Tests/Tensor/`, the block layout in `Tests/SmallTensor/`. The IR tests, which check the generated code, are in `Tests/IR/`. The run-time tests are registered in `Tests.lean` and run under `lake test`.
-  The benchmark is `sparseBenchmark`, run by `scripts/bench_sparse.sh <spmv|bsrmv|select>` against the C baselines of `Benchmarks/CBaseline/sparse/`.
+  The benchmarks are `sparseBenchmark` (the products, the diagonal and the submatrices) and `sparseIndexBench` (the element access `A[i, j]` and `v[i]`, and a loop of element reads against the `A *ᵥ x` kernel), run by `scripts/bench_sparse.sh <spmv|bsrmv|select|access>` against the C baselines of `Benchmarks/CBaseline/sparse/`.
 
 # Layout
 
