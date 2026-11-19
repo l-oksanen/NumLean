@@ -61,8 +61,8 @@ the bound from `fitsWord`, which is free at run time.
 representative of `x`. Through it the entries and invariants of `x` (`Bounded`, `Sorted`, `OffsetsValid`,
 sizes) are those of the store (`get_wrap_eq_entry`, `toNat_uget_eq_entry`, `toNat_uget_lt_of_entry_lt` (the
 bound of the reads), `entry_eq_toNat_uget`, `get_wrap_eq_toNat_uget`), so a kernel that needs such a fact takes it as a real hypothesis, derived from a
-hypothesis of the operation, never checked at run time. A kernel that pushes onto an output store reads the
-pushed entries with `get_wrap_push_lt` and `get_wrap_push_size`.
+hypothesis of the operation, never checked at run time. A kernel that pushes onto an output store has the
+pushed entries as a list, `IndexInteger.toList` (`toList_push`, `toList_foldl_push` of `Storage/IndexIntegerLemmas.lean`).
 
 **The obligation `hk`.** For every storage the kernel gives the formula. Since both sides of the
 well-definedness of the quotient are then the formula, it costs nothing beyond the characterizing proof,
@@ -282,18 +282,6 @@ theorem get_wrap_eq_toNat_uget_of_lt (t : Store ι) {m : Nat} (h : size t = m) (
   rw [toNat_uget]
   congr 2
   exact Fin.ext (USize.toNat_toUSize_of_lt _ hi).symm
-
-/-- An old position of `push s y` (below `USize.size`) holds the old entry. -/
-theorem get_wrap_push_lt (s : Store ι) (y : ι) (j : Nat) (hj : j < size (push s y)) (h : j < size s)
-    (hU : j < USize.size) : (wrap (push s y) rfl).get ⟨j, hj⟩ = (wrap s rfl).get ⟨j, h⟩ := by
-  rw [get_wrap_eq_toNat_uget_of_lt _ rfl ⟨j, hj⟩ hU, get_wrap_eq_toNat_uget_of_lt s rfl ⟨j, h⟩ hU]
-  exact toNat_uget_push_lt _ _ _ _ _
-
-/-- The new last position of `push s y` (below `USize.size`) holds `y`. -/
-theorem get_wrap_push_size (s : Store ι) (y : ι) (j : Nat) (hj : j < size (push s y)) (h : j = size s)
-    (hU : j < USize.size) : (wrap (push s y) rfl).get ⟨j, hj⟩ = toNat y := by
-  rw [get_wrap_eq_toNat_uget_of_lt _ rfl ⟨j, hj⟩ hU]
-  exact toNat_uget_push_size _ _ _ _ (by rw [USize.toNat_toUSize_of_lt j hU]; exact h)
 
 /-- Through the link `hx`, entry `i` of `x` is the value of the entry that the kernel reads at the position
 `i.toUSize`, if `n` fits a `USize`. -/

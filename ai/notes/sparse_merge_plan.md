@@ -1738,6 +1738,17 @@ Workflow-step-build: changed
    like the other sparse benchmarks; an access that cannot meet it is a `decision` with the IR attached, not a
    silent exception.
 
+**Status: all eight items done and the exit criterion holds** (the outputs are in section 7 of the record, the lines per item in
+section 6). Item 1: the seven loops are `segmentWalk` with a step each, except the scalar row kernel, which keeps `segmentProductLoop`
+(10 to 25 % slower on the walk, step s10); item 2: closed as not unified by the owner's decision of 2026-11-19, the ladders stay
+per operation; item 3: one `toList` view; item 4: the loop proofs use the range theorems, except `positionsLoop` (early exit) and
+`mergeLoop_sim` (two pointers); item 5: `scatterAddLoop` is `blocksLoop` with an element operation, not `scatterAddBlocks` at `a = 1`
+(`X`'s `+` against `K`'s `*` and `+`), and `pushBlock` moved next to `writeBlock`; item 6: one model, `mergeList`; item 7: written once
+over `IndexWord`, but for `mapKernel32/64`, `toBuffer64Wrapping` and `Ragged.offsets`; item 8: `A[i, j]` and `v[i]` on machine words with one
+`Nat.decLe` per read, no `Idx32`/`Idx64` probes (no sparse type has an `UntypedIndex` instance). Gated runs, all 8 of 8 rounds gated:
+`spmv` and `bsrmv` within 1.5, `select` over 1.5 as before with no regression, `access` with `csr_get_random_i32` at 1.556 (budget 1.6),
+`csr_get_random_i64` at 1.499 and `csr_elem_matvec` held by a regression check (decisions of 2026-11-19 on s31).
+
 **Exit criterion:** build, `lake test`, IR tests (properties unchanged), `lint-layout.sh`; `spmv`, `bsrmv` within
 budget and `select` by Rule 6, gated runs appended to `perf/kernels/`; the record gives, per item, the lines before
 and after and what was not unified and why. The seven loops of item 1 exist once (plus recorded exceptions); the
@@ -1813,6 +1824,8 @@ the closing part of section 7. Sections 5 and 6 were written at the start of the
   statement and is proved by the new `toNat_searchSorted`. `withStorage` (statement and IR unchanged) is its size test followed by the new
   `IndexArray.Internal.matchStorage`, the match alone. Nothing public was deleted; `CsrMatrix.get`, `CscMatrix.get`, `SparseVector.get`
   and their statements are unchanged and get a run-time body each (`getImpl`, `@[csimp] get_eq_getImpl`).
+
+- Step s32. `IndexArray.Internal.get_wrap_push_lt` and `get_wrap_push_size` (`Storage/Internal/IndexArray/Dispatch.lean`): deleted. They were the read of a pushed store that `OfDenseSpec` and `MergeSpec` used before steps s16 and s20; nothing used them any more (`git grep -w` over `NumLean Tests Benchmarks`), and `IndexInteger.toList` with `toList_push` is the one statement of the same fact. The docstring of `Dispatch.lean` names `toList_push` and `toList_foldl_push` instead.
 
 #### 2. Moved and renamed declarations
 
@@ -2180,143 +2193,159 @@ So the `Idx32`/`Idx64` IR tests of item 8 exist only if the phase adds such inst
 
 The files are those named in the Phase 5 text and the files that hold the named declarations at `1416f08` (`git show 1416f08:<path> |
 wc -l`); a file that two items touch is listed under each, so the totals do not add up. Files that a step creates (the combinator, new
-tests, the benchmark) are added by that step with their lines. The column "lines after" is filled by the last step.
+tests, the benchmark) are added by that step with their lines. The column "lines after" is `wc -l` on the tree at step s32. The lines before are those of `1416f08`, before the port to master's layout; the port added `module`/`public import` headers and `Lemmas` namespaces to most files, a few lines each, which are in the lines after.
 
 **1. Segment walk.** The seven loops, their seven specs, the walk module, and the tests that pin them.
 
 | file | lines at `1416f08` | lines after |
 |---|---:|---:|
-| `NumLean/Sparse/Internal/SparseMatrixProduct/Kernels.lean` | 143 | |
-| `NumLean/Sparse/Internal/SparseMatrixProduct/KernelsSpec.lean` | 168 | |
-| `NumLean/Sparse/Internal/SparseMatrixProduct/ScatterKernels.lean` | 135 | |
-| `NumLean/Sparse/Internal/SparseMatrixProduct/ScatterKernelsSpec.lean` | 200 | |
-| `NumLean/Sparse/Internal/SparseMatrixProduct/MatrixKernels.lean` | 286 | |
-| `NumLean/Sparse/Internal/SparseMatrixProduct/MatrixKernelsSpec.lean` | 455 | |
-| `NumLean/Sparse/Internal/BlockMatrixProduct/Kernels.lean` | 213 | |
-| `NumLean/Sparse/Internal/BlockMatrixProduct/KernelsSpec.lean` | 264 | |
-| `NumLean/Sparse/Internal/BlockMatrixProduct/ScatterKernels.lean` | 188 | |
-| `NumLean/Sparse/Internal/BlockMatrixProduct/ScatterKernelsSpec.lean` | 229 | |
-| `NumLean/Sparse/Internal/SparseMatrixSymmetry/Kernels.lean` | 122 | |
-| `NumLean/Sparse/Internal/SparseMatrixSymmetry/KernelsSpec.lean` | 178 | |
-| `NumLean/Tensor/Internal/Compressed/SegmentLoop.lean` | 218 | |
-| `Tests/IR/SparseMatrixProductIR.lean` | 257 | |
-| `Tests/IR/BlockMatrixProductIR.lean` | 160 | |
-| `Tests/IR/SparseMatrixSymmetryIR.lean` | 108 | |
-| `Tests/Tensor/CompressedSegmentLoop.lean` | 282 | |
-| total | 3606 | |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/Kernels.lean` | 143 | 151 |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/KernelsSpec.lean` | 168 | 162 |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/ScatterKernels.lean` | 135 | 90 |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/ScatterKernelsSpec.lean` | 200 | 106 |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/MatrixKernels.lean` | 286 | 204 |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/MatrixKernelsSpec.lean` | 455 | 233 |
+| `NumLean/Sparse/Internal/BlockMatrixProduct/Kernels.lean` | 213 | 164 |
+| `NumLean/Sparse/Internal/BlockMatrixProduct/KernelsSpec.lean` | 264 | 177 |
+| `NumLean/Sparse/Internal/BlockMatrixProduct/ScatterKernels.lean` | 188 | 135 |
+| `NumLean/Sparse/Internal/BlockMatrixProduct/ScatterKernelsSpec.lean` | 229 | 140 |
+| `NumLean/Sparse/Internal/SparseMatrixSymmetry/Kernels.lean` | 122 | 88 |
+| `NumLean/Sparse/Internal/SparseMatrixSymmetry/KernelsSpec.lean` | 178 | 106 |
+| `NumLean/Tensor/Internal/Compressed/SegmentLoop.lean` | 218 | 478 |
+| `Tests/IR/SparseMatrixProductIR.lean` | 257 | 260 |
+| `Tests/IR/BlockMatrixProductIR.lean` | 160 | 162 |
+| `Tests/IR/SparseMatrixSymmetryIR.lean` | 108 | 111 |
+| `Tests/Tensor/CompressedSegmentLoop.lean` | 282 | 134 |
+| total | 3606 | 2901 |
+
+New files: none (the walk is in `SegmentLoop.lean`, 218 → 478 lines: the walk, its start and its three theorems). The six spec files of the table (two loops share `MatrixKernelsSpec.lean`) went from 1 494 lines to 924 and the six kernel files from 1 087 to 832 (a step each). **The seven loops exist once**: `scatterProductLoop`, `rowMatrixLoop`, `scatterMatrixLoop`, `blockProductLoop`, `blockScatterLoop` and `mirrorFoldLoop` are `segmentWalk` with a step; `git grep -w` finds a definition of none of them. **Not unified:** (a) `segmentProductLoop`/`segmentDotLoop`, the scalar row kernel `A *ᵥ x`: on the walk it is 10 to 25 % slower on `spmv`, because the walk's state is the output and the sum of a row goes through memory from one entry to the next, while `segmentDotLoop` keeps it in a register (step s10, section 4); the walk has no end-of-segment hook, and adding one is a change of the walk; (b) `positionsLoop` (not one of the seven, listed in the docstring of `SegmentLoop.lean`): it stops early where the test of a segment end fails, and its state is an end read from the pointers, not a position of a range (step s6).
 
 **2. Dispatch.** The twelve `*Dispatch.lean` files (the `IndexArray` one is the template), the pattern the combinator goes on, and the dispatch check.
 
 | file | lines at `1416f08` | lines after |
 |---|---:|---:|
-| `NumLean/Storage/Internal/IndexArray/Dispatch.lean` | 247 | |
-| `NumLean/Tensor/Internal/CountOffsetsDispatch.lean` | 148 | |
-| `NumLean/Sparse/Internal/SparseMatrixProduct/RowDispatch.lean` | 156 | |
-| `NumLean/Sparse/Internal/SparseMatrixProduct/ScatterDispatch.lean` | 148 | |
-| `NumLean/Sparse/Internal/SparseMatrixProduct/MatrixDispatch.lean` | 312 | |
-| `NumLean/Sparse/Internal/BlockMatrixProduct/RowDispatch.lean` | 170 | |
-| `NumLean/Sparse/Internal/BlockMatrixProduct/ScatterDispatch.lean` | 179 | |
-| `NumLean/Sparse/Internal/CooTensor/CompressDispatch.lean` | 182 | |
-| `NumLean/Sparse/Internal/SparseMatrixDiagonal/Dispatch.lean` | 122 | |
-| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/Dispatch.lean` | 228 | |
-| `NumLean/Sparse/Internal/SparseMatrixSymmetry/Dispatch.lean` | 179 | |
-| `NumLean/Sparse/Internal/SparseVector/MergeDispatch.lean` | 138 | |
-| `NumLean/Tensor/Compressed.lean` | 286 | |
-| `Tests/IR/DispatchCheck.lean` | 326 | |
-| total | 2821 | |
+| `NumLean/Storage/Internal/IndexArray/Dispatch.lean` | 247 | 296 |
+| `NumLean/Tensor/Internal/CountOffsetsDispatch.lean` | 148 | 149 |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/RowDispatch.lean` | 156 | 156 |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/ScatterDispatch.lean` | 148 | 148 |
+| `NumLean/Sparse/Internal/SparseMatrixProduct/MatrixDispatch.lean` | 312 | 312 |
+| `NumLean/Sparse/Internal/BlockMatrixProduct/RowDispatch.lean` | 170 | 171 |
+| `NumLean/Sparse/Internal/BlockMatrixProduct/ScatterDispatch.lean` | 179 | 180 |
+| `NumLean/Sparse/Internal/CooTensor/CompressDispatch.lean` | 182 | 182 |
+| `NumLean/Sparse/Internal/SparseMatrixDiagonal/Dispatch.lean` | 122 | 122 |
+| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/Dispatch.lean` | 228 | 228 |
+| `NumLean/Sparse/Internal/SparseMatrixSymmetry/Dispatch.lean` | 179 | 179 |
+| `NumLean/Sparse/Internal/SparseVector/MergeDispatch.lean` | 138 | 251 |
+| `NumLean/Tensor/Compressed.lean` | 286 | 317 |
+| `Tests/IR/DispatchCheck.lean` | 326 | 335 |
+| total | 2821 | 3026 |
+
+New files: none (no combinator was written). **Not unified, by the owner's decision of 2026-11-19 (option B):** the eleven two-level and fifteen one-level ladders of section 4, step s21, stay per operation, each with its formula and its `_eq`; the specialiser defeats a combinator that takes the kernel as a function (`eagerLambdaLifting` runs before `specialize`). The template stays explained once, in `Storage/Internal/IndexArray/Dispatch.lean` (247 → 296 lines: it grew by `matchStorage` and the `ugetUSize`/`uentry` reads of s28 and s29, and then lost the two unused lemmas `get_wrap_push_lt` and `get_wrap_push_size`, step s32). The dispatches without an `Option` fallback (`axpy`, the `Bool` decisions of `IndexArray` and `findSorted`) are `withStorage` ladders of one level and were never candidates for the `Option` fallback. The growth of the table is `MergeDispatch.lean` (138 → 251, the formula of `add` through `mergeList`, step s19), `Compressed.lean` (286 → 317) and `DispatchCheck.lean` (326 → 335), which the port to master's layout and s29 changed.
 
 **3. Store invariant.** The five proofs of "push gives this list" and the file that gets the one `toList` view.
 
 | file | lines at `1416f08` | lines after |
 |---|---:|---:|
-| `NumLean/Storage/IndexInteger.lean` | 377 | |
-| `NumLean/Storage/IndexIntegerLemmas.lean` | 278 | |
-| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/KernelSpec.lean` | 680 | |
-| `NumLean/Sparse/Internal/SparseVector/OfDenseSpec.lean` | 289 | |
-| `NumLean/Sparse/Internal/SparseVector/MergeSpec.lean` | 823 | |
-| `NumLean/Sparse/Internal/CooTensor/RunsSpec.lean` | 446 | |
-| `NumLean/Tensor/Internal/Compressed/PositionsSpec.lean` | 379 | |
-| `NumLean/Tensor/Internal/CountOffsetsSpec.lean` | 407 | |
-| total | 3679 | |
+| `NumLean/Storage/IndexInteger.lean` | 377 | 409 |
+| `NumLean/Storage/IndexIntegerLemmas.lean` | 278 | 358 |
+| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/KernelSpec.lean` | 680 | 626 |
+| `NumLean/Sparse/Internal/SparseVector/OfDenseSpec.lean` | 289 | 324 |
+| `NumLean/Sparse/Internal/SparseVector/MergeSpec.lean` | 823 | 405 |
+| `NumLean/Sparse/Internal/CooTensor/RunsSpec.lean` | 446 | 463 |
+| `NumLean/Tensor/Internal/Compressed/PositionsSpec.lean` | 379 | 239 |
+| `NumLean/Tensor/Internal/CountOffsetsSpec.lean` | 407 | 293 |
+| total | 3679 | 3117 |
+
+New files: none (`IndexInteger.toList` and its lemmas are in the existing `IndexInteger.lean` and `IndexIntegerLemmas.lean`: 377 → 409 and 278 → 358). **The five proofs are one**: `StoreHolds`, `Inv` of `OfDenseSpec`, `entryList_push`, `RunsOf` and the `uget_positionsSegment_*`/`uget_prefixLoop_*` families are stated through `IndexInteger.toList` with `toList_push` and the filter-push fold; `get_wrap_push_lt` and `get_wrap_push_size` of `Dispatch.lean`, which nothing used any more, are deleted (step s32). **Not unified:** nothing is left of the five; `RunsOf` keeps its slot fields (`size_slot`, `size_le`, `slot_lt`), which are about the slots and not about a pushed store.
 
 **4. Loop proofs.** The six specs with a loop induction of their own, and the loop lemmas they should use.
 
 | file | lines at `1416f08` | lines after |
 |---|---:|---:|
-| `NumLean/Tensor/Internal/CountOffsetsSpec.lean` | 407 | |
-| `NumLean/Tensor/Internal/Compressed/PositionsSpec.lean` | 379 | |
-| `NumLean/Sparse/Internal/SparseVector/OfDenseSpec.lean` | 289 | |
-| `NumLean/Sparse/Internal/SparseVector/MergeSpec.lean` | 823 | |
-| `NumLean/Sparse/Internal/CooTensor/RunsSpec.lean` | 446 | |
-| `NumLean/Tensor/Internal/IndexArrayGather.lean` | 199 | |
-| `NumLean/Loop/Internal/RcoNative.lean` | 851 | |
-| `NumLean/Mathlib/Data/Fin/Foldl.lean` | 227 | |
-| total | 3621 | |
+| `NumLean/Tensor/Internal/CountOffsetsSpec.lean` | 407 | 293 |
+| `NumLean/Tensor/Internal/Compressed/PositionsSpec.lean` | 379 | 239 |
+| `NumLean/Sparse/Internal/SparseVector/OfDenseSpec.lean` | 289 | 324 |
+| `NumLean/Sparse/Internal/SparseVector/MergeSpec.lean` | 823 | 405 |
+| `NumLean/Sparse/Internal/CooTensor/RunsSpec.lean` | 446 | 463 |
+| `NumLean/Tensor/Internal/IndexArrayGather.lean` | 199 | 189 |
+| `NumLean/Loop/Internal/RcoNative.lean` | 851 | 902 |
+| `NumLean/Mathlib/Data/Fin/Foldl.lean` | 227 | 240 |
+| total | 3621 | 3055 |
+
+New files: none. `CountOffsetsSpec`, `OfDenseSpec`, `RunsSpec`, `IndexArrayGather` and the segment of `PositionsSpec` use `rangeLoop_eq_foldl`/`rangeLoop_eq_foldl_dep`/`Fin.foldl_induction` (new, `RcoNative.lean` 851 → 902, `Foldl.lean` 227 → 240); the private `loop_of_lt`/`loop_of_not_lt` families and the fuel inductions are gone. **Not unified:** (a) `positionsLoop` keeps one well-founded recursion (early exit, state an end read from the pointers; step s6); (b) `mergeLoop_sim` keeps its induction on the entries left (two pointers, one moves per step, a three-way branch on the keys; it is the simulation of `mergeList`, step s20); (c) no loop became a `foldRcoNative`/`allRcoNative` of `Loop/`: each would have changed the kernel and its IR, and the specs were reached without that. `RunsSpec.lean` did not get shorter (446 → 463): the new invariants state the store through `toList`.
 
 **5. Scatter.** `scatterAddLoop`, `ArrayType.scatterAddBlocks` and `writeBlock`, `pushBlock`.
 
 | file | lines at `1416f08` | lines after |
 |---|---:|---:|
-| `NumLean/Sparse/Internal/CooTensor/Kernels.lean` | 155 | |
-| `NumLean/Sparse/Internal/CooTensor/CompressKernel.lean` | 201 | |
-| `NumLean/Interface/ArrayTypeScatter.lean` | 179 | |
-| `NumLean/Interface/ArrayTypeScatterLemmas.lean` | 369 | |
-| `NumLean/Sparse/Internal/SparseVector/Merge.lean` | 156 | |
-| `Tests/IR/CooTensorIR.lean` | 103 | |
-| total | 1163 | |
+| `NumLean/Sparse/Internal/CooTensor/Kernels.lean` | 155 | 149 |
+| `NumLean/Sparse/Internal/CooTensor/CompressKernel.lean` | 201 | 182 |
+| `NumLean/Interface/ArrayTypeScatter.lean` | 179 | 216 |
+| `NumLean/Interface/ArrayTypeScatterLemmas.lean` | 369 | 477 |
+| `NumLean/Sparse/Internal/SparseVector/Merge.lean` | 156 | 131 |
+| `Tests/IR/CooTensorIR.lean` | 103 | 99 |
+| total | 1163 | 1254 |
+
+New files: none. **Not unified:** (a) `scatterAddLoop` is `ArrayType.Internal.blocksLoop` with the element operation `addElem`, **not** `scatterAddBlocks` at `a = 1`: that adds the components with `K`'s `*` and `+` and the accumulator on the right (`1 * v + o`), which is not `X`'s `+` (`o + v`), and no law says they agree; at `Float64` they differ in the sign of a zero (step s15); (b) `pushBlock` moved next to `writeBlock` and was not replaced by it: it appends and grows its output, `writeBlock` writes into a destination of fixed size, and `mergeLoop` does not know its count in advance (step s14). `ArrayTypeScatterLemmas.lean` grew (369 → 477) by the moved laws of `pushBlock` and the flat lemmas.
 
 **6. Sparse vector merge.** The formula of `add`, `Union.lean`, the bridge, and the public statements about `add`.
 
 | file | lines at `1416f08` | lines after |
 |---|---:|---:|
-| `NumLean/Sparse/Internal/SparseVector/Union.lean` | 109 | |
-| `NumLean/Sparse/Internal/SparseVector/MergeSpec.lean` | 823 | |
-| `NumLean/Sparse/Internal/SparseVector/Merge.lean` | 156 | |
-| `NumLean/Sparse/Internal/SparseVector/MergeDispatch.lean` | 138 | |
-| `NumLean/Sparse/Internal/SparseVector/Add.lean` | 96 | |
-| `NumLean/Sparse/SparseVector.lean` | 323 | |
-| `NumLean/Sparse/SparseVectorLemmas.lean` | 149 | |
-| `Tests/IR/SparseVectorIR.lean` | 89 | |
-| total | 1883 | |
+| `NumLean/Sparse/Internal/SparseVector/Union.lean` | 109 | deleted |
+| `NumLean/Sparse/Internal/SparseVector/MergeSpec.lean` | 823 | 405 |
+| `NumLean/Sparse/Internal/SparseVector/Merge.lean` | 156 | 131 |
+| `NumLean/Sparse/Internal/SparseVector/MergeDispatch.lean` | 138 | 251 |
+| `NumLean/Sparse/Internal/SparseVector/Add.lean` | 96 | 386 |
+| `NumLean/Sparse/SparseVector.lean` | 323 | 353 |
+| `NumLean/Sparse/SparseVectorLemmas.lean` | 149 | 150 |
+| `Tests/IR/SparseVectorIR.lean` | 89 | 102 |
+| total | 1883 | 1778 (without `Union.lean`) |
+
+New files: none; `Union.lean` is deleted (109 lines), `Add.lean` is the list model only (96 → 386, with `entries`, `unionKeys` and the lemmas of `mergeList` that were in `MergeSpec.lean`), `MergeSpec.lean` 823 → 405. One model, `mergeList`: `Pattern.union`, `addFormula` and `mergeKernel_spec` are defined through it, `sorted_bounded_of_mergesTo` and the bridge are gone, `sorted_bounded_of_entries_eq_mergeList` is the one proof of sortedness and bound. **Not unified:** the run-time form of the formula computes the merge once into an `Array` (outside `Tensor.ofFn`/`IndexArray.ofFn`, whose closure recomputed it per entry), which the IR test `addProbe` requires; `mergeLoop` keeps `Nat.mul` in the pushes (six per copy, the byte-size arithmetic of `Buffer.push`).
 
 **7. Width pairs.** The `set32/set64`, `push32/push64` pairs and the 32/64 raw accessors.
 
 | file | lines at `1416f08` | lines after |
 |---|---:|---:|
-| `NumLean/Storage/Internal/IndexArray/Storage.lean` | 333 | |
-| `NumLean/Storage/Internal/IndexArray/Raw.lean` | 193 | |
-| `NumLean/Storage/IndexArray.lean` | 261 | |
-| `NumLean/Sparse/Internal/Compressed/Raw.lean` | 194 | |
-| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/Assembly.lean` | 314 | |
-| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/Kernel.lean` | 265 | |
-| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/KernelSpec.lean` | 680 | |
-| `NumLean/Tensor/Ragged.lean` | 198 | |
-| total | 2438 | |
+| `NumLean/Storage/Internal/IndexArray/Storage.lean` | 333 | 418 |
+| `NumLean/Storage/Internal/IndexArray/Raw.lean` | 193 | 122 |
+| `NumLean/Storage/IndexArray.lean` | 261 | 275 |
+| `NumLean/Sparse/Internal/Compressed/Raw.lean` | 194 | 148 |
+| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/Assembly.lean` | 314 | 315 |
+| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/Kernel.lean` | 265 | 267 |
+| `NumLean/Sparse/Internal/SparseMatrixSubmatrix/KernelSpec.lean` | 680 | 626 |
+| `NumLean/Tensor/Ragged.lean` | 198 | moved (see below) |
+| total | 2438 | 2171 (without `Ragged.lean`) |
+
+New files: none. `set32/set64`, `push32/push64` are `setWord`/`pushWord` over `IndexWord` (`Storage.lean` 333 → 418, with the class and its laws); the raw accessors `ofBuffer`, `toBuffer W`, `pointersBuffer W`, `indicesBuffer W`, `ofBuffers` of `IndexArray`, `CompressedPattern`, `CsrMatrix` and `CscMatrix` are written once (`Raw.lean` 193 → 122, `Compressed/Raw.lean` 194 → 148). `Tensor/Ragged.lean` is not in the tree any more: master's layout moved it into `Tensor/Indirect.lean` (396 lines) and `IndirectLemmas.lean` (357); the table's total leaves it out. **Not written over the width:** (a) `mapKernel32`/`mapKernel64`/`mapKernelNat` (`IndexArray/Kernels.lean`): one definition `mapKernel κ` over `IndexInteger κ`, wrapped three times so that the function given to `withStorage` is one call, and `Nat` has no `IndexWord`; (b) `toBuffer64Wrapping` and its lemmas: one width (`UInt64`), no bound; (c) the inline-C externs of the tests and benchmarks keep their `Buffer UInt32`/`Buffer UInt64` types; (d) `Ragged.offsets` stays `Buffer UInt64` (decision 8(1)(b)).
 
 **8. Element access.** The accessors, the segment search, the dense reads and writes of the kernels, the IR tests and the benchmark that exist before the phase (new test and benchmark files are not counted).
 
 | file | lines at `1416f08` | lines after |
 |---|---:|---:|
-| `NumLean/Sparse/CsrMatrix.lean` | 306 | |
-| `NumLean/Sparse/CscMatrix.lean` | 250 | |
-| `NumLean/Sparse/SparseVector.lean` | 323 | |
-| `NumLean/Sparse/CooTensor.lean` | 277 | |
-| `NumLean/Tensor/Compressed.lean` | 286 | |
-| `NumLean/Storage/Internal/IndexArray/Search.lean` | 159 | |
-| `NumLean/Storage/Internal/IndexArray/Kernels.lean` | 605 | |
-| `NumLean/Storage/IndexInteger.lean` | 377 | |
-| `NumLean/Tensor/Internal/Compressed/SearchSegment.lean` | 179 | |
-| `NumLean/Sparse/Internal/CooTensor/Kernels.lean` | 155 | |
-| `NumLean/Sparse/Internal/SparseVector/Merge.lean` | 156 | |
-| `NumLean/Sparse/Internal/SparseVector/Kernels.lean` | 128 | |
-| `Tests/IR/IdxIR.lean` | 323 | |
-| `Tests/IR/CompressedIR.lean` | 216 | |
-| `Tests/IR/SparseVectorIR.lean` | 89 | |
-| `Tests/IR/CooTensorIR.lean` | 103 | |
-| `Benchmarks/FinIndexBench.lean` | 330 | |
-| `Benchmarks/CBaseline/sparse/spmv.c` | 216 | |
-| `Benchmarks/CBaseline/sparse/spmv.budget` | 14 | |
-| total | 4492 | |
+| `NumLean/Sparse/CsrMatrix.lean` | 306 | 345 |
+| `NumLean/Sparse/CscMatrix.lean` | 250 | 288 |
+| `NumLean/Sparse/SparseVector.lean` | 323 | 353 |
+| `NumLean/Sparse/CooTensor.lean` | 277 | 277 |
+| `NumLean/Tensor/Compressed.lean` | 286 | 317 |
+| `NumLean/Storage/Internal/IndexArray/Search.lean` | 159 | 159 |
+| `NumLean/Storage/Internal/IndexArray/Kernels.lean` | 605 | 675 |
+| `NumLean/Storage/IndexInteger.lean` | 377 | 409 |
+| `NumLean/Tensor/Internal/Compressed/SearchSegment.lean` | 179 | 130 |
+| `NumLean/Sparse/Internal/CooTensor/Kernels.lean` | 155 | 149 |
+| `NumLean/Sparse/Internal/SparseVector/Merge.lean` | 156 | 131 |
+| `NumLean/Sparse/Internal/SparseVector/Kernels.lean` | 128 | 148 |
+| `Tests/IR/IdxIR.lean` | 323 | 323 |
+| `Tests/IR/CompressedIR.lean` | 216 | 216 |
+| `Tests/IR/SparseVectorIR.lean` | 89 | 102 |
+| `Tests/IR/CooTensorIR.lean` | 103 | 99 |
+| `Benchmarks/FinIndexBench.lean` | 330 | 330 |
+| `Benchmarks/CBaseline/sparse/spmv.c` | 216 | 216 |
+| `Benchmarks/CBaseline/sparse/spmv.budget` | 14 | 14 |
+| total | 4492 | 4681 |
+
+New files: `Tensor/Internal/Compressed/Get.lean` (193), `Sparse/Internal/SparseVector/Get.lean` (105), `Storage/Internal/IndexArray/Fits.lean` (64), `Tests/IR/SparseAccessIR.lean` (454), `Benchmarks/SparseIndexBench.lean` (374), `Benchmarks/CBaseline/sparse/access.c` (281) and `access.budget` (19). `CsrMatrix.lean`, `CscMatrix.lean` and `SparseVector.lean` grew by `getImpl`, its `@[csimp]` theorem and the cold branch; `Kernels.lean` of `IndexArray` (605 → 675) by `searchSorted` and `toNat_pickSorted`; `SearchSegment.lean` shrank (179 → 130: `searchSegment` is `searchSorted` on the clamped segment). **Done:** `A[i, j]`, `v[i]`, the stored-entry reads (`uentry`, `ustart`, `ustop`) and the dense reads of the kernels compile to machine-word code, pinned by `SparseAccessIR`; the gated benchmark is in section 4, step s31. **Not done, with the reason:** (a) no `Idx32`/`Idx64` probes: no sparse type has an `UntypedIndex` instance (a design change, not a probe); (b) one `Nat.decLe` per read, the dimension test `fitsUSize`, the recorded exception; (c) the `Nat`-valued `x[i]` keeps `UInt64.toNat` (decision of s28: no bound on the stored words, no masking; the bound belongs to the later index-storage plan); (d) the entry access of `CooTensor` is `IndexArray.get` (a `Nat`) and `values[k]`, both unchanged and measured in section 5; (e) `Buffer.push` in `compactLoop` and `mergeLoop` does its byte-size arithmetic in `Nat` (`HasFlatRepr` has no `pushAt`); (f) the per-entry counter of `Buffer.ofFnBlocks.loop`, under `gatherAt`, round-trips through `USize.toNat`/`USize.ofNat` (it is not a stored-entry read); (g) `csr_get_random_i32` is at 1.556 (budget 1.6) and `csr_elem_matvec` is held by a regression check (decisions of 2026-11-19 on s31), and the fusion of `getInner`, `getKernel` and `lowerBoundLoop` into one copy per storage was tried and fails in the IR (the three branches share one copy with the instance as an object).
 
 #### 7. Outputs
 
@@ -2380,6 +2409,15 @@ tests, the benchmark) are added by that step with their lines. The column "lines
 - Step s31 (gated runs and the step on `csr_get_random`): `lake build NumLeanAll Tests`: `Build completed successfully (8458 jobs).`; the
   `spmv`, `bsrmv`, `select` and `access` lines (two for `access`) are appended to `perf/kernels/*.jsonl`, all `gated: true` with 8 of 8 rounds gated
   (section 4, step s31); `scripts/lint-layout.sh` exits 0. `Tests/IR/SparseAccessIR.lean` is unchanged and passes.
+- Step s32 (the record and the exit checks), run on the tree of this step:
+  - `lake build NumLeanAll Tests`: `Build completed successfully (8458 jobs).`; the replayed log has 112 `info:` lines and no `warning:` line (the baseline's `info` lines of `Tests/Algebra/VectorSpaceDiamonds.lean` and the like). This builds the twenty IR tests of `Tests/IR/` (all imported by `Tests.lean`), with their assertions as in the steps; none was changed in this step.
+  - `lake test`: ends `tests done!`, exit 0.
+  - `scripts/lint-layout.sh`: exit 0, no out-of-date line (parts 5 and 6 `(none)`); `diff <(scripts/lint-layout.sh --agents) AGENTS.md` is empty (no module added or removed in this step).
+  - `python3 -I scripts/check_trusted.py`: exit 0, the sites are those of the allow-list; no trusted site was added in this phase.
+  - `git grep -n -i -E "ai/notes|decision [0-9]|phase [0-9]|gap entry|NumLeanSparse|sparse package|rule [0-9]|section [0-9]" -- NumLean Tests Benchmarks scripts` prints nothing.
+  - `git grep -n -w <name>` over `NumLean Tests Benchmarks scripts perf lakefile.lean` for each of the 121 deleted or renamed names of sections 1 and 2 (the `set32`/`set64`/`push32`/`push64` pairs, the `StoreHolds` family, the `loop_of_lt` families and `uget_*` families, the loops of item 1, `scatterAddLoop`, `compactLoop_inv`, the `mergeValues`/`Union`/`MergesTo` family, the 32/64 raw accessors, `get_pushBlock_loop`, `toNat_pickSegment`): no match. `SparseVector.Internal.pushBlock` is not used under its old name either; `get_wrap_push_lt`/`get_wrap_push_size` are deleted (section 1).
+  - `NumLean/README.md` (sparse section): the index-array bullet names `IndexWord`, the raw accessors written once and `IndexInteger.toList`, and a new bullet names the segment walk and its exception. The names of the old 32/64 accessors were not in it.
+  - Benchmarks: the gated runs of step s31 (section 4).
 - The after-values of the IR (and the benchmarks) of this section are the exit criterion of the phase: the element-access IR tests and
   the benchmark of item 8 are what the later steps add; this section is what they are compared with.
 

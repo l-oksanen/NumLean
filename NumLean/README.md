@@ -100,7 +100,14 @@ against it.
   `Tensor/Compressed.lean`.
 * **The index arrays.** `IndexArray n` (`Storage/IndexArray.lean`) stores its entries in 32-bit words, 64-bit words or
   `Nat`s, chosen from the bound. A kernel is written once over `IndexInteger` (`Storage/IndexInteger.lean`) and dispatched
-  once on the storage.
+  once on the storage. The 32- and 64-bit storages are one class `IndexArray.IndexWord` (`UInt32`, `UInt64`): `set` and `push`
+  (`Storage.setWord`, `pushWord`), the raw buffers (`IndexArray.ofBuffer`, `toBuffer W`, and `pointersBuffer W`, `indicesBuffer W`,
+  `ofBuffers` of the compressed layouts) are written once over the width. The proofs about a store that is pushed onto read it
+  as a list, `IndexInteger.toList` (`Storage/IndexIntegerLemmas.lean`: `toList_push`, `toList_foldl_push`).
+* **The segment walk.** The scalar product `x *ᵥ A`, the products with a dense matrix, the block products and the
+  mirrored fold run one loop, `CompressedPattern.Internal.segmentWalk` (`Tensor/Internal/Compressed/SegmentLoop.lean`), with a
+  `load` of the data of a segment and a `step` per stored entry; its theorems give `foldSegment` and `foldInner`. The scalar row
+  product `A *ᵥ x` keeps its own loop, which holds the sum of a row in a register (the walk was 10 to 25 % slower on `spmv`).
 * **The dense meaning.** Every format has a `toDense`. The `getElem_…` theorems state what each operation does to the entries.
 * **Element access.** `A[i, j]` of a `CsrMatrix`/`CscMatrix` and `v[i]` of a `SparseVector` are a binary search. Compiled code
   reads through `getImpl` (`@[csimp]`): the indices as machine words (`IndexType.toUSize`), one match per index array, a bisection
