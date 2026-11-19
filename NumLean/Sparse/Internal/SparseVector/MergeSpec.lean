@@ -11,9 +11,9 @@ public import NumLean.Sparse.Internal.SparseVector.Add
 flat values. This file states what it computes, on the stores, the flat data and `Nat` keys, without
 `SparseVector`:
 
-* `get_pushBlock`: the law of `pushBlock`, component by component. The components of `out` are kept and
-  component `size out + c` is `src[off + c]`. At the width `nX`, `get_pushBlock_flat_lt` and
-  `get_pushBlock_flat_size` read it by blocks (`HasFlatRepr.get`): earlier blocks are unchanged and the
+* the law of `pushBlock` (`ArrayType.get_pushBlock`, `Interface/ArrayTypeScatterLemmas.lean`): the components of `out`
+  are kept and component `size out + c` is `src[off + c]`. At the width `nX`, `ArrayType.get_pushBlock_flat_lt` and
+  `ArrayType.get_pushBlock_flat_size` read it by blocks (`HasFlatRepr.get`): earlier blocks are unchanged and the
   new block is the block of `src` at `off`.
 * `mergeList`: the merge of two lists of (key, value), with the branch order of `mergeLoop`. The smaller key
   comes first, an equal key once with the sum of the two values (`X`'s `+`), and the leftover of either side
@@ -51,91 +51,6 @@ open IndexInteger IndexArray.Internal
 
 universe u v
 
-section PushBlock
-
-variable {Ks : Type u} {K : Type v} [ArrayType Ks K]
-
-private theorem get_pushBlock_loop (src : Ks) (off w : USize)
-    (hsrc : off.toNat + w.toNat ≤ ArrayType.size src) (hv : ArrayType.size src < USize.size)
-    (m k : Nat) (d : Nat) :
-    ∀ (c : USize) (hc : c.toNat ≤ w.toNat) (out : Ks) (hout : ArrayType.size out = m + c.toNat)
-      (hk : k < m + w.toNat), w.toNat - c.toNat = d →
-      ArrayType.get (pushBlock.loop src off w hsrc hv m c hc out hout).1 k
-          (by rw [(pushBlock.loop src off w hsrc hv m c hc out hout).2]; exact hk) =
-        if h : k < m + c.toNat then ArrayType.get out k (by omega)
-        else ArrayType.get src (off.toNat + (k - m)) (by omega) := by
-  induction d with
-  | zero =>
-    intro c hc out hout hk hd
-    have hcw : ¬ c < w := fun h => by have := USize.lt_iff_toNat_lt.mp h; omega
-    have hl : (pushBlock.loop src off w hsrc hv m c hc out hout).1 = out := by
-      rw [pushBlock.loop, dite_eq_right hcw]
-    rw [ArrayType.get_of_eq hl _ _ (by omega), dite_eq_left (by omega)]
-  | succ d ih =>
-    intro c hc out hout hk hd
-    have hcw : c < w := USize.lt_iff_toNat_lt.mpr (by omega)
-    have hc' := USize.lt_iff_toNat_lt.mp hcw
-    have e : (off + c).toNat = off.toNat + c.toNat := USize.toNat_add_of_lt_size (by omega)
-    have e1 := USize.toNat_add_one_of_lt hcw
-    have hl : (pushBlock.loop src off w hsrc hv m c hc out hout).1 =
-        (pushBlock.loop src off w hsrc hv m (c + 1) (by omega)
-          (ArrayType.push out (ArrayType.uget src (off + c) (by omega)))
-          (by rw [ArrayType.size_push, hout, e1]; omega)).1 := by
-      rw [pushBlock.loop, dite_eq_left hcw]
-    rw [ArrayType.get_of_eq hl _ _ (by
-      rw [(pushBlock.loop src off w hsrc hv m _ _ _ _).2]; exact hk)]
-    rw [ih (c + 1) _ _ _ hk (by omega)]
-    by_cases hk1 : k < m + c.toNat
-    · rw [dite_eq_left (by omega), dite_eq_left hk1, ArrayType.get_push_lt _ _ (by omega)]
-    · rw [dite_eq_right hk1]
-      by_cases hk2 : k = m + c.toNat
-      · rw [dite_eq_left (by omega), ArrayType.get_push, dite_eq_right (by omega),
-          ArrayType.uget_eq]
-        exact ArrayType.get_congr _ (by omega) _ _
-      · rw [dite_eq_right (by omega)]
-
-/-- **The law of `pushBlock`.** The components of `out` are kept, and component `size out + c` (`c < w`)
-of the result is component `off + c` of `src`. -/
-theorem get_pushBlock (src : Ks) (off w : USize) (hsrc : off.toNat + w.toNat ≤ ArrayType.size src)
-    (hv : ArrayType.size src < USize.size) (out : Ks) (k : Nat)
-    (hk : k < ArrayType.size (pushBlock src off w hsrc hv out).1) :
-    ArrayType.get (pushBlock src off w hsrc hv out).1 k hk =
-      if h : k < ArrayType.size out then ArrayType.get out k h
-      else ArrayType.get src (off.toNat + (k - ArrayType.size out))
-        (by rw [(pushBlock src off w hsrc hv out).2] at hk; omega) := by
-  have hk' : k < ArrayType.size out + w.toNat := by
-    rw [(pushBlock src off w hsrc hv out).2] at hk; exact hk
-  refine (get_pushBlock_loop src off w hsrc hv (ArrayType.size out) k _ 0 (by simp) out (by simp)
-    hk' rfl).trans ?_
-  simp only [USize.toNat_zero, Nat.add_zero]
-
-variable {X : Type*} {nX : Nat} [HasFlatRepr X Ks nX]
-
-/-- At the width `nX`, the blocks of `out` are kept by `pushBlock`. -/
-theorem get_pushBlock_flat_lt (src : Ks) (off w : USize)
-    (hsrc : off.toNat + w.toNat ≤ ArrayType.size src) (hv : ArrayType.size src < USize.size)
-    (out : Ks) (o : Nat) (ho : o + nX ≤ ArrayType.size out)
-    (ho' : o + nX ≤ ArrayType.size (pushBlock src off w hsrc hv out).1) :
-    HasFlatRepr.get (X := X) (pushBlock src off w hsrc hv out).1 o ho' =
-      HasFlatRepr.get (X := X) out o ho := by
-  apply HasFlatRepr.ext (Ks := Ks)
-  intro c hc
-  rw [HasFlatRepr.getComp_get_eq_array_get, HasFlatRepr.getComp_get_eq_array_get, get_pushBlock,
-    dite_eq_left (by omega)]
-
-/-- At the width `w = nX`, the block that `pushBlock` appends is the block of `src` at `off`. -/
-theorem get_pushBlock_flat_size (src : Ks) (off w : USize) (hw : w.toNat = nX)
-    (hsrc : off.toNat + w.toNat ≤ ArrayType.size src) (hv : ArrayType.size src < USize.size)
-    (out : Ks) (ho : ArrayType.size out + nX ≤ ArrayType.size (pushBlock src off w hsrc hv out).1) :
-    HasFlatRepr.get (X := X) (pushBlock src off w hsrc hv out).1 (ArrayType.size out) ho =
-      HasFlatRepr.get (X := X) src off.toNat (by omega) := by
-  apply HasFlatRepr.ext (Ks := Ks)
-  intro c hc
-  rw [HasFlatRepr.getComp_get_eq_array_get, HasFlatRepr.getComp_get_eq_array_get, get_pushBlock,
-    dite_eq_right (by omega)]
-  exact ArrayType.get_congr _ (by omega) _ _
-
-end PushBlock
 
 section MergeList
 
@@ -478,10 +393,10 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
           rw [lt_iff_toNat_lt, ka, kb] at hab
           rw [ih (i + 1) j _ _ _ (by omega) (by rw [size_push]; omega),
             entryList_push idx vals hv _ _ _ (by omega)
-              (fun o ho ho' => get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
+              (fun o ho ho' => ArrayType.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
               (HasFlatRepr.get (X := X) xv (i.toNat * nX) (by rw [hxv]; exact ox.2))
               (fun ho => by
-                rw [get_pushBlock_flat_size _ _ _ hw]
+                rw [ArrayType.get_pushBlock_flat_size _ _ _ hw]
                 congr 1
                 exact ox.1),
             List.append_assoc, hi1, hA, hB, mergeList_cons_cons, ite_eq_left hab, ka]
@@ -492,10 +407,10 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
             rw [lt_iff_toNat_lt, ka, kb] at hba
             rw [ih i (j + 1) _ _ _ (by omega) (by rw [size_push]; omega),
               entryList_push idx vals hv _ _ _ (by omega)
-                (fun o ho ho' => get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
+                (fun o ho ho' => ArrayType.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
                 (HasFlatRepr.get (X := X) yv (j.toNat * nX) (by rw [hyv]; exact oy.2))
                 (fun ho => by
-                  rw [get_pushBlock_flat_size _ _ _ hw]
+                  rw [ArrayType.get_pushBlock_flat_size _ _ _ hw]
                   congr 1
                   exact oy.1),
               List.append_assoc, hj1, hA, hB, mergeList_cons_cons, ite_eq_right (by omega),
@@ -519,10 +434,10 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
           (by have := USize.lt_iff_toNat_lt.not.mp hj; omega)
         rw [ih (i + 1) j _ _ _ (by omega) (by rw [size_push]; omega),
           entryList_push idx vals hv _ _ _ (by omega)
-            (fun o ho ho' => get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
+            (fun o ho ho' => ArrayType.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
             (HasFlatRepr.get (X := X) xv (i.toNat * nX) (by rw [hxv]; exact ox.2))
             (fun ho => by
-              rw [get_pushBlock_flat_size _ _ _ hw]
+              rw [ArrayType.get_pushBlock_flat_size _ _ _ hw]
               congr 1
               exact ox.1),
           List.append_assoc, hi1, hA, hB, mergeList_nil_right, mergeList_nil_right, ka]
@@ -547,10 +462,10 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
       dsimp only
       rw [ih i (j + 1) _ _ _ (by omega) (by rw [size_push]; omega),
         entryList_push idx vals hv _ _ _ (by omega)
-          (fun o ho ho' => get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
+          (fun o ho ho' => ArrayType.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
           (HasFlatRepr.get (X := X) yv (j.toNat * nX) (by rw [hyv]; exact oy.2))
           (fun ho => by
-            rw [get_pushBlock_flat_size _ _ _ hw]
+            rw [ArrayType.get_pushBlock_flat_size _ _ _ hw]
             congr 1
             exact oy.1),
         List.append_assoc, hj1, hA, hB, mergeList_nil_left, mergeList_nil_left, kb]

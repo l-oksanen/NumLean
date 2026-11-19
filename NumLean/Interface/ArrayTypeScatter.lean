@@ -24,6 +24,11 @@ They are `@[inline]` definitions, not class fields: there is no `implemented_by`
 against `Storage/IndexInteger.lean` (the index table is a store of any of the three entry types), and so they
 cannot live in `Interface/ArrayType.lean` or `ArrayTypeLemmas.lean`, which `Storage/Internal/BufferBuild.lean`
 imports (a cycle). Their laws are in `Interface/ArrayTypeScatterLemmas.lean`.
+
+`Internal.pushBlock` is the block operation that appends: it grows its output by one block, where `writeBlock`
+writes into a destination of fixed size. A loop that does not know its count in advance (the merge of two sparse
+vectors, `SparseVector/Merge.lean`) pushes; with `writeBlock` it would need an output of the largest size,
+`(p + q) * nX`, and a truncation.
 -/
 
 @[expose] public section
@@ -74,6 +79,36 @@ decreasing_by
     (hdst : dst.toNat + w.toNat ≤ m) (hm : m < USize.size) (out : Ks)
     (hout : ArrayType.size out = m) : { o : Ks // ArrayType.size o = m } :=
   writeBlockLoop vals src dst w m hsrc hv hdst hm 0 out hout
+
+/-- `pushBlock` from the element `c` on: append `src[off + c']` for `c ≤ c' < w`. -/
+@[specialize] def pushBlock.loop (src : Ks) (off w : USize)
+    (hsrc : off.toNat + w.toNat ≤ ArrayType.size src) (hv : ArrayType.size src < USize.size)
+    (m : Nat) (c : USize) (hc : c.toNat ≤ w.toNat) (out : Ks)
+    (hout : ArrayType.size out = m + c.toNat) : { o : Ks // ArrayType.size o = m + w.toNat } :=
+  if h : c < w then
+    have h' := USize.lt_iff_toNat_lt.mp h
+    have e : (off + c).toNat = off.toNat + c.toNat := USize.toNat_add_of_lt_size (by omega)
+    have e1 := USize.toNat_add_one_of_lt h
+    pushBlock.loop src off w hsrc hv m (c + 1) (by omega)
+      (ArrayType.push out (ArrayType.uget src (off + c) (by omega)))
+      (by rw [ArrayType.size_push, hout, e1]; omega)
+  else
+    have : ¬ c.toNat < w.toNat := fun h' => h (USize.lt_iff_toNat_lt.mpr h')
+    ⟨out, by rw [hout]; omega⟩
+termination_by w.toNat - c.toNat
+decreasing_by
+  have := USize.toNat_add_one_of_lt h
+  have := USize.lt_iff_toNat_lt.mp h
+  omega
+
+/-- `out` with the `w` elements of `src` at `off` appended, one by one. It grows its output, where
+`writeBlock` writes into a destination of fixed size: a loop that does not know its count in advance (the
+merge of two sparse vectors) pushes, and with `writeBlock` it would need an output of the largest size and a
+truncation. -/
+@[inline] def pushBlock (src : Ks) (off w : USize) (hsrc : off.toNat + w.toNat ≤ ArrayType.size src)
+    (hv : ArrayType.size src < USize.size) (out : Ks) :
+    { o : Ks // ArrayType.size o = ArrayType.size out + w.toNat } :=
+  pushBlock.loop src off w hsrc hv (ArrayType.size out) 0 (by simp) out (by simp)
 
 /-- `addBlock` from the component `j` on: `out[dst + j'] := a * vals[src + j'] + out[dst + j']` for
 `j ≤ j' < w`, each component read and written once. -/

@@ -3,6 +3,7 @@ module
 public import NumLean.Interface.ArrayTypeScatter
 public import NumLean.Loop.Internal.RcoNative
 public import NumLean.Storage.IndexIntegerLemmas
+public import NumLean.Storage.HasFlatReprLemmas
 
 /-!
 # The laws of `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks`
@@ -18,7 +19,9 @@ block `p`, and the result is the `Fin.foldl`, over the table in order, of the co
   repeated positions in the table;
 * `get_scatterBlocks_of_injective`, `get_scatterBlocks_of_forall_ne`: for a table without repeated positions,
   block `map[k]` of the result is block `k` of `src`, and a block that the table never hits keeps `dst`;
-* `size_scatterBlocks`, `size_scatterAddBlocks`: the size of `dst` is kept.
+* `size_scatterBlocks`, `size_scatterAddBlocks`: the size of `dst` is kept;
+* `get_pushBlock` (and `get_pushBlock_flat_lt`, `get_pushBlock_flat_size` at the width of a flat type): the law of
+  `ArrayType.Internal.pushBlock`, which appends a block to its output where `writeBlock` writes into a fixed size.
 
 They are the specification of every scatter kernel: the loop is the `Fin.foldl` of its steps
 (`rangeLoop_eq_foldl`), the steps change one slot each, so the observation of a slot is the fold of the updates
@@ -363,6 +366,110 @@ theorem get_scatterBlocks_of_forall_ne (p c : Nat) (hc : c < width) (hpc : p * w
     (by rw [hsrc]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 hc)) _ _ fun k => hne _ _
 
 end Laws
+
+/-! ### The law of `pushBlock` -/
+
+section PushBlock
+
+variable {Ks : Type u} {K : Type v} [ArrayType Ks K]
+
+/-- **The law of `pushBlock`.** The components of `out` are kept, and component `size out + c` (`c < w`) of the
+result is component `off + c` of `src`. The loop is the `Fin.foldl` of its pushes over the range
+(`rangeLoop_eq_foldl_dep`: its state carries `size out = m + c`), and a fold that pushes keeps what it has pushed
+(`Fin.foldl_induction`). -/
+theorem get_pushBlock (src : Ks) (off w : USize) (hsrc : off.toNat + w.toNat ≤ ArrayType.size src)
+    (hv : ArrayType.size src < USize.size) (out : Ks) (k : Nat)
+    (hk : k < ArrayType.size (Internal.pushBlock src off w hsrc hv out).1) :
+    ArrayType.get (Internal.pushBlock src off w hsrc hv out).1 k hk =
+      if h : k < ArrayType.size out then ArrayType.get out k h
+      else ArrayType.get src (off.toNat + (k - ArrayType.size out))
+        (by rw [(Internal.pushBlock src off w hsrc hv out).2] at hk; omega) := by
+  have hsz := (Internal.pushBlock src off w hsrc hv out).2
+  -- the loop is a fold of pushes
+  let step : (c : USize) → c < w → Ks → Ks := fun c hc s =>
+    ArrayType.push s (ArrayType.uget src (off + c) (by
+      have := USize.lt_iff_toNat_lt.mp hc
+      rw [USize.toNat_add_of_lt_size (by omega)]; omega))
+  have hfold : (Internal.pushBlock src off w hsrc hv out).1 =
+      Fin.foldl w.toNat (fun s t => step ((0 : USize).toNat + t.1).toUSize
+        (toUSize_add_lt 0 w (by rw [USize.toNat_zero]; rfl) t.2) s) out := by
+    have := rangeLoop_eq_foldl_dep (n := w.toNat) w
+      (fun (c : USize) (s : Ks) => ArrayType.size s = ArrayType.size out + c.toNat ∧ c.toNat ≤ w.toNat) id
+      (fun c s h => (Internal.pushBlock.loop src off w hsrc hv (ArrayType.size out) c h.2 s h.1).1) step
+      (fun c hc s h => ⟨by simp only [step, ArrayType.size_push, h.1, USize.toNat_add_one_of_lt hc]; omega,
+        by have := USize.toNat_add_one_of_lt hc; have := USize.lt_iff_toNat_lt.mp hc; omega⟩)
+      (fun c s h => by
+        by_cases hc : c < w
+        · simp only [hc, ↓reduceDIte]
+          rw [Internal.pushBlock.loop]
+          simp only [hc, ↓reduceDIte]
+          rfl
+        · simp only [hc, ↓reduceDIte, id]
+          rw [Internal.pushBlock.loop]
+          simp only [hc, ↓reduceDIte])
+      0 (by rw [USize.toNat_zero]; rfl) out ⟨by simp, by simp⟩
+    exact this
+  rw [ArrayType.get_of_eq hfold _ hk (by rw [← hfold]; exact hk)]
+  -- what the fold has pushed after `i` steps
+  have key := Fin.foldl_induction (n := w.toNat)
+    (fun (i : Nat) (s : Ks) => ∀ (_ : i ≤ w.toNat), ∃ (hs : ArrayType.size s = ArrayType.size out + i),
+      ∀ (j : Nat) (hj : j < ArrayType.size s), ArrayType.get s j hj =
+        if h : j < ArrayType.size out then ArrayType.get out j h
+        else ArrayType.get src (off.toNat + (j - ArrayType.size out)) (by omega))
+    (fun s t => step ((0 : USize).toNat + t.1).toUSize
+        (toUSize_add_lt 0 w (by rw [USize.toNat_zero]; rfl) t.2) s) out
+    (fun _ => ⟨by simp, fun j hj => by
+      have : j < ArrayType.size out := by simpa using hj
+      simp only [this, ↓reduceDIte]⟩)
+    (fun t s ih hi => by
+      obtain ⟨hs, hget⟩ := ih (by omega)
+      refine ⟨by simp only [step, ArrayType.size_push, hs]; omega, fun j hj => ?_⟩
+      simp only [step] at hj ⊢
+      by_cases hjs : j < ArrayType.size s
+      · rw [ArrayType.get_push_lt _ _ hjs hj, hget j hjs]
+      · have hj' := hj
+        rw [ArrayType.size_push] at hj'
+        have hje : j = ArrayType.size out + t.1 := by omega
+        refine (ArrayType.get_push _ _ _ hj).trans ?_
+        simp only [hjs, show ¬ j < ArrayType.size out by omega, ↓reduceDIte]
+        have hc' : ((0 : USize).toNat + t.1).toUSize.toNat = t.1 := by
+          rw [USize.toNat_zero, Nat.zero_add]
+          exact USize.toNat_toUSize_of_lt _ (by have := w.toNat_lt_size; have := t.2; omega)
+        have hoff : (off + ((0 : USize).toNat + t.1).toUSize).toNat = off.toNat + t.1 := by
+          rw [USize.toNat_add_of_lt_size (by rw [hc']; have := t.2; omega), hc']
+        refine (ArrayType.uget_eq _ _ _).trans (ArrayType.get_congr _ ?_ _ _)
+        rw [hoff]
+        omega)
+  obtain ⟨hs2, hget2⟩ := key (Nat.le_refl _)
+  exact hget2 k (by rw [hs2]; omega)
+
+variable {X : Type*} {nX : Nat} [HasFlatRepr X Ks nX]
+
+/-- At the width `nX`, the blocks of `out` are kept by `pushBlock`. -/
+theorem get_pushBlock_flat_lt (src : Ks) (off w : USize)
+    (hsrc : off.toNat + w.toNat ≤ ArrayType.size src) (hv : ArrayType.size src < USize.size)
+    (out : Ks) (o : Nat) (ho : o + nX ≤ ArrayType.size out)
+    (ho' : o + nX ≤ ArrayType.size (Internal.pushBlock src off w hsrc hv out).1) :
+    HasFlatRepr.get (X := X) (Internal.pushBlock src off w hsrc hv out).1 o ho' =
+      HasFlatRepr.get (X := X) out o ho := by
+  apply HasFlatRepr.ext (Ks := Ks)
+  intro c hc
+  rw [HasFlatRepr.getComp_get_eq_array_get, HasFlatRepr.getComp_get_eq_array_get, get_pushBlock,
+    dite_eq_left (by omega)]
+
+/-- At the width `w = nX`, the block that `pushBlock` appends is the block of `src` at `off`. -/
+theorem get_pushBlock_flat_size (src : Ks) (off w : USize) (hw : w.toNat = nX)
+    (hsrc : off.toNat + w.toNat ≤ ArrayType.size src) (hv : ArrayType.size src < USize.size)
+    (out : Ks) (ho : ArrayType.size out + nX ≤ ArrayType.size (Internal.pushBlock src off w hsrc hv out).1) :
+    HasFlatRepr.get (X := X) (Internal.pushBlock src off w hsrc hv out).1 (ArrayType.size out) ho =
+      HasFlatRepr.get (X := X) src off.toNat (by omega) := by
+  apply HasFlatRepr.ext (Ks := Ks)
+  intro c hc
+  rw [HasFlatRepr.getComp_get_eq_array_get, HasFlatRepr.getComp_get_eq_array_get, get_pushBlock,
+    dite_eq_right (by omega)]
+  exact ArrayType.get_congr _ (by omega) _ _
+
+end PushBlock
 
 end ArrayType
 

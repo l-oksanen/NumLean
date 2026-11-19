@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.SparseVector.Kernels
+public import NumLean.Interface.ArrayTypeScatter
 
 /-!
 # `SparseVector.add`: the merge kernel
@@ -18,7 +19,8 @@ two-pointer pass over both index arrays pushes the union positions and the merge
 The kernel is written over the input entry types `ι`, `ι'` and the output entry type `κ`, and the
 entries of both inputs are compared after `IndexInteger.cast` to `κ`: between two fixed widths no `Nat`
 is formed. The caller chooses `κ` from the bound `nI` and dispatches on the two storages
-(`Internal/SparseVector/MergeDispatch.lean`); its specification is `Internal/SparseVector/MergeSpec.lean`.
+(`Internal/SparseVector/MergeDispatch.lean`); its specification is `Internal/SparseVector/MergeSpec.lean`. The values of a
+one-sided position are appended by `ArrayType.Internal.pushBlock` (`Interface/ArrayTypeScatter.lean`).
 
 The reads are unchecked; the sizes of the stores, of the value data and of the output (`p + q` entries at
 most) are tested once against `USize.size` before the loop, and the kernel returns `none` (the caller runs
@@ -36,33 +38,6 @@ open IndexInteger
 universe u v
 
 variable {Ks : Type u} {K : Type v} [ArrayType Ks K]
-
-/-- `pushBlock` from the element `c` on: append `src[off + c']` for `c ≤ c' < w`. -/
-@[specialize] def pushBlock.loop (src : Ks) (off w : USize)
-    (hsrc : off.toNat + w.toNat ≤ ArrayType.size src) (hv : ArrayType.size src < USize.size)
-    (m : Nat) (c : USize) (hc : c.toNat ≤ w.toNat) (out : Ks)
-    (hout : ArrayType.size out = m + c.toNat) : { o : Ks // ArrayType.size o = m + w.toNat } :=
-  if h : c < w then
-    have h' := USize.lt_iff_toNat_lt.mp h
-    have e : (off + c).toNat = off.toNat + c.toNat := USize.toNat_add_of_lt_size (by omega)
-    have e1 := USize.toNat_add_one_of_lt h
-    pushBlock.loop src off w hsrc hv m (c + 1) (by omega)
-      (ArrayType.push out (ArrayType.uget src (off + c) (by omega)))
-      (by rw [ArrayType.size_push, hout, e1]; omega)
-  else
-    have : ¬ c.toNat < w.toNat := fun h' => h (USize.lt_iff_toNat_lt.mpr h')
-    ⟨out, by rw [hout]; omega⟩
-termination_by w.toNat - c.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt h
-  have := USize.lt_iff_toNat_lt.mp h
-  omega
-
-/-- `out` with the `w` elements of `src` from `off` on appended, one by one. -/
-@[inline] def pushBlock (src : Ks) (off w : USize) (hsrc : off.toNat + w.toNat ≤ ArrayType.size src)
-    (hv : ArrayType.size src < USize.size) (out : Ks) :
-    { o : Ks // ArrayType.size o = ArrayType.size out + w.toNat } :=
-  pushBlock.loop src off w hsrc hv (ArrayType.size out) 0 (by simp) out (by simp)
 
 /-- The sizes that the merge loop forms as `USize`s fit: the two stores, their value data and the
 width `nX`. -/
@@ -97,12 +72,12 @@ are the store sizes as `USize`s. -/
         have h := USize.toNat_mul_toUSize_block j nX (size sb) hj' hfit.2.2.2.2; omega
       let b : κ := cast (uget sb j hj')
       if a < b then
-        let r := pushBlock xv (i * nX.toUSize) nX.toUSize (by rw [ox.1, hw, hxv]; exact ox.2)
+        let r := ArrayType.Internal.pushBlock xv (i * nX.toUSize) nX.toUSize (by rw [ox.1, hw, hxv]; exact ox.2)
           (by rw [hxv]; exact hfit.2.2.2.1) vals
         mergeLoop sa sb xv yv na nb hna hnb hxv hyv hfit (i + 1) j (push idx a) r.1
           (by rw [r.2, size_push, hv, hw, Nat.add_mul, Nat.one_mul])
       else if b < a then
-        let r := pushBlock yv (j * nX.toUSize) nX.toUSize (by rw [oy.1, hw, hyv]; exact oy.2)
+        let r := ArrayType.Internal.pushBlock yv (j * nX.toUSize) nX.toUSize (by rw [oy.1, hw, hyv]; exact oy.2)
           (by rw [hyv]; exact hfit.2.2.2.2) vals
         mergeLoop sa sb xv yv na nb hna hnb hxv hyv hfit i (j + 1) (push idx b) r.1
           (by rw [r.2, size_push, hv, hw, Nat.add_mul, Nat.one_mul])
@@ -113,7 +88,7 @@ are the store sizes as `USize`s. -/
           (HasFlatRepr.push vals e)
           (by rw [HasFlatRepr.size_push, size_push, hv, Nat.add_mul, Nat.one_mul])
     else
-      let r := pushBlock xv (i * nX.toUSize) nX.toUSize (by rw [ox.1, hw, hxv]; exact ox.2)
+      let r := ArrayType.Internal.pushBlock xv (i * nX.toUSize) nX.toUSize (by rw [ox.1, hw, hxv]; exact ox.2)
         (by rw [hxv]; exact hfit.2.2.2.1) vals
       mergeLoop sa sb xv yv na nb hna hnb hxv hyv hfit (i + 1) j (push idx a) r.1
         (by rw [r.2, size_push, hv, hw, Nat.add_mul, Nat.one_mul])
@@ -122,7 +97,7 @@ are the store sizes as `USize`s. -/
     have hj1 := USize.toNat_add_one_of_lt hj
     have oy : (j * nX.toUSize).toNat = j.toNat * nX ∧ j.toNat * nX + nX ≤ size sb * nX := by
       have h := USize.toNat_mul_toUSize_block j nX (size sb) hj' hfit.2.2.2.2; omega
-    let r := pushBlock yv (j * nX.toUSize) nX.toUSize (by rw [oy.1, hw, hyv]; exact oy.2)
+    let r := ArrayType.Internal.pushBlock yv (j * nX.toUSize) nX.toUSize (by rw [oy.1, hw, hyv]; exact oy.2)
       (by rw [hyv]; exact hfit.2.2.2.2) vals
     mergeLoop sa sb xv yv na nb hna hnb hxv hyv hfit i (j + 1) (push idx (cast (uget sb j hj'))) r.1
       (by rw [r.2, size_push, hv, hw, Nat.add_mul, Nat.one_mul])
