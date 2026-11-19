@@ -35,21 +35,6 @@ example (xs : Rs)
       else acc := by
   intro k acc; rw [segmentDotLoop]
 
-example (xo : R) (m : Nat)
-    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < m) :
-    ∀ (k : USize) (s : { y : Rs // ArrayType.size y = m }),
-      scatterSegmentLoop sx vals xo stop hstop hv m hb k s.1 s.2 =
-        if hk : k < stop then
-          (fun s : { y : Rs // ArrayType.size y = m } =>
-            scatterSegmentLoop sx vals xo stop hstop hv m hb (k + 1) s.1 s.2)
-          (have hks := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hstop
-           have hj : (toUSize (uget sx k hks)).toNat < ArrayType.size s.1 := by rw [s.2]; exact hb k hks
-           ⟨ArrayType.uset s.1 (toUSize (uget sx k hks)) (ArrayType.uget s.1 _ hj +
-              ArrayType.uget vals k (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hv) * xo) hj,
-            by rw [ArrayType.size_uset]; exact s.2⟩)
-        else s := by
-  intro k s; rw [scatterSegmentLoop]
-
 example (bs : Rs) (nL dst : USize) (nj nOut : Nat) (hbs : ArrayType.size bs = nj * nL.toNat)
     (hnj : nj * nL.toNat < USize.size)
     (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nj)
@@ -152,23 +137,6 @@ example (xs : Rs)
             (min (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho))) nx) (toNat_min_le _ _))
         else s := by
   intro o cur s; rw [segmentProductLoop]; rfl
-
-example (xs : Rs) (hxs : no.toNat ≤ ArrayType.size xs) (m : Nat)
-    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < m) :
-    ∀ (o cur : USize) (s : { y : Rs // ArrayType.size y = m }),
-      scatterProductLoop sp sx vals xs no nx (no_lt_size sp hp no hno) hnx hnv hxs m hb o cur s.1 s.2 =
-        if ho : o < no then
-          (fun (cur : USize) (s : { y : Rs // ArrayType.size y = m }) =>
-            scatterProductLoop sp sx vals xs no nx (no_lt_size sp hp no hno) hnx hnv hxs m hb (o + 1) cur s.1
-              s.2)
-          (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho)))
-          ((fun (stop : USize) (hstop : stop.toNat ≤ nx.toNat) =>
-            scatterSegmentLoop sx vals (ArrayType.uget xs o
-                (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp ho) hxs)) stop
-              (Nat.le_trans hstop hnx) (Nat.le_trans hstop hnv) m hb cur s.1 s.2)
-            (min (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho))) nx) (toNat_min_le _ _))
-        else s := by
-  intro o cur s; rw [scatterProductLoop]; rfl
 
 example (bs : Rs) (nL : USize) (nj nO : Nat) (hbs : ArrayType.size bs = nj * nL.toNat)
     (hnj : nj * nL.toNat < USize.size) (hnO : no.toNat * nL.toNat = nO) (hm : nO < USize.size)

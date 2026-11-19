@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.SparseMatrixProduct.Kernels
+public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 
 /-!
 # The column kernel of the products: a scaled scatter-add, segment by segment
@@ -17,13 +18,12 @@ that store the same inner index add into the same output entry one after the oth
 
 ## Structure
 
-As the row kernel (`Kernels.lean`):
+The kernel is the segment walk (`Tensor/Internal/Compressed/SegmentLoop.lean`) with one step:
 
-* `scatterSegmentLoop`: the inner loop over `k < stop`, on `USize`, the output threaded through it
-  (written in place when it is exclusive, which it is: it is fresh);
-* `scatterProductLoop`: the loop over the segments, the pointers in an `[IndexInteger ι]` store, the end
-  of each segment clamped to `nnz` (as `segmentProductLoop`), `x[o]` read once per segment;
-* `scatterProductKernel`: over `[IndexInteger ι] [IndexInteger κ]`, `none` where a size does not fit a
+* `scatterProductStep`: `out[j] := out[j] + vals[k] * xo` at the stored position `k` with the inner index `j`
+  (written in place when the output is exclusive, which it is: it is fresh); the walk reads `x[o]` once per
+  segment (`load`) and clamps the end of each segment to `nnz`;
+* `scatterProductKernel`: the walk over `[IndexInteger ι] [IndexInteger κ]`, `none` where a size does not fit a
   `USize` (`SegmentProductFit`).
 
 What it computes is `ScatterKernelsSpec.lean`, and its dispatch on the storages of a layout is
@@ -43,71 +43,26 @@ namespace NumLean
 
 namespace CompressedLayout.Internal
 
-open IndexInteger IndexArray.Internal
+open IndexInteger IndexArray.Internal CompressedPattern.Internal
 
 variable {R Rs : Type} [ArrayType Rs R] [Zero R] [Add R] [Mul R] {ι κ : Type} [IndexInteger ι]
   [IndexInteger κ]
 
-/-- `out[idx[k']] := out[idx[k']] + vals[k'] * xo` for `k ≤ k' < stop`, in order, in place; `sx` holds
-the indices `idx`. `hb`: every index of `sx` is a position of `out`, which has `m` entries. -/
-@[specialize] def scatterSegmentLoop (sx : Store κ) (vals : Rs) (xo : R) (stop : USize)
-    (hstop : stop.toNat ≤ size sx) (hv : stop.toNat ≤ ArrayType.size vals) (m : Nat)
-    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < m)
-    (k : USize) (out : Rs) (hout : ArrayType.size out = m) : { y : Rs // ArrayType.size y = m } :=
-  if hk : k < stop then
-    have hk' := USize.lt_iff_toNat_lt.mp hk
-    have hks : k.toNat < size sx := Nat.lt_of_lt_of_le hk' hstop
-    let j := toUSize (uget sx k hks)
-    have hj : j.toNat < ArrayType.size out := hout ▸ hb k hks
-    scatterSegmentLoop sx vals xo stop hstop hv m hb (k + 1)
-      (ArrayType.uset out j
-        (ArrayType.uget out j hj + ArrayType.uget vals k (Nat.lt_of_lt_of_le hk' hv) * xo) hj)
-      (by rw [ArrayType.size_uset]; exact hout)
-  else
-    ⟨out, hout⟩
-termination_by stop.toNat - k.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt hk
-  have := USize.lt_iff_toNat_lt.mp hk
-  omega
-
-/-- The segments from `o` on, `cur` being the start of the segment `o`: for every `o ≤ o' < no`,
-`scatterSegmentLoop` with the scale `xs[o']` over `cur ≤ k < min pointers[o' + 1] nx`. `sp` holds the
-pointers, `sx` the `nx` indices; `vals` has at least `nx` values and `xs` at least `no`. -/
-@[specialize] def scatterProductLoop (sp : Store ι) (sx : Store κ) (vals xs : Rs) (no nx : USize)
-    (hno : no.toNat < size sp) (hnx : nx.toNat ≤ size sx) (hnv : nx.toNat ≤ ArrayType.size vals)
-    (hxs : no.toNat ≤ ArrayType.size xs) (m : Nat)
-    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < m)
-    (o cur : USize) (out : Rs) (hout : ArrayType.size out = m) :
-    { y : Rs // ArrayType.size y = m } :=
-  if ho : o < no then
-    have ho' := USize.lt_iff_toNat_lt.mp ho
-    have h1 : (o + 1).toNat < size sp := by rw [USize.toNat_add_one_of_lt ho]; omega
-    let next := toUSize (uget sp (o + 1) h1)
-    let stop := if next ≤ nx then next else nx
-    have hstop : stop.toNat ≤ nx.toNat := by
-      dsimp only [stop]
-      split
-      · exact USize.le_iff_toNat_le.mp (by assumption)
-      · exact Nat.le_refl _
-    let xo := ArrayType.uget xs o (Nat.lt_of_lt_of_le ho' hxs)
-    let r := scatterSegmentLoop sx vals xo stop (Nat.le_trans hstop hnx) (Nat.le_trans hstop hnv) m
-      hb cur out hout
-    scatterProductLoop sp sx vals xs no nx hno hnx hnv hxs m hb (o + 1) next r.1 r.2
-  else
-    ⟨out, hout⟩
-termination_by no.toNat - o.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt ho
-  have := USize.lt_iff_toNat_lt.mp ho
-  omega
-
 variable [HasDefaultFlatRepr R Rs]
 
+/-- One update of the scatter kernel at the stored position `k` with the inner index `j`, in the segment whose
+scale is `xo`: `out[j] := out[j] + vals[k] * xo`, in place, the stored value on the left. -/
+@[inline] def scatterProductStep {nInner nnz : Nat} (vals : Rs) (hvals : ArrayType.size vals = nnz)
+    (k j : USize) (hk : k.toNat < nnz) (hj : j.toNat < nInner) (xo : R)
+    (s : { y : Rs // ArrayType.size y = nInner }) : { y : Rs // ArrayType.size y = nInner } :=
+  have hj' : j.toNat < ArrayType.size s.1 := by rw [s.2]; exact hj
+  ⟨ArrayType.uset s.1 j (ArrayType.uget s.1 j hj' + ArrayType.uget vals k (hvals ▸ hk) * xo) hj',
+    by rw [ArrayType.size_uset]; exact s.2⟩
+
 /-- The tensor whose entry `n` adds `vals[k] * x[o]` over the stored positions `k` of every segment `o`
-with `idx[k] = n`, in increasing stored position, from `0`: `scatterProductLoop` from the start
-`pointers[0]` into a fresh output of zeros. `sp` holds the pointers, `sx` the indices. `hb`: every index
-of `sx` is below `nInner`. `none` where a size does not fit a `USize`. -/
+with `idx[k] = n`, in increasing stored position, from `0`: the segment walk (`segmentWalkStart`) with
+`load o := x[o]` and the step `scatterProductStep`, from a fresh output of zeros. `sp` holds the pointers,
+`sx` the indices. `hb`: every index of `sx` is below `nInner`. `none` where a size does not fit a `USize`. -/
 @[specialize] def scatterProductKernel {nOuter nInner nnz : Nat} (sp : Store ι)
     (hp : size sp = nOuter + 1) (sx : Store κ) (hx : size sx = nnz)
     (hb : ∀ (k : USize) (hk : k.toNat < size sx), toNat (uget sx k hk) < nInner)
@@ -117,15 +72,16 @@ of `sx` is below `nInner`. `none` where a size does not fit a `USize`. -/
     have hnx : nnz.toUSize.toNat = nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
     have hvals : ArrayType.size vals.data = nnz := by rw [vals.size_data, Nat.mul_one]
     have hxs : ArrayType.size x.data = nOuter := by rw [x.size_data, Nat.mul_one]
-    have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _
-    let out := scatterProductLoop sp sx vals.data x.data nOuter.toUSize nnz.toUSize
-      (by rw [hno, hp]; exact Nat.lt_succ_self _) (by rw [hnx, hx]) (by rw [hnx, hvals])
-      (by rw [hno, hxs]) nInner
+    let out := segmentWalkStart sp sx hx
       (fun k hk => by
         have := hb k hk
         rw [toNat_toUSize _ (by have := hfit.2.2; omega)]
         exact this)
-      0 (toUSize (uget sp 0 h0)) (ArrayType.replicate nInner 0) (ArrayType.size_replicate _ _)
+      (fun o ho => ArrayType.uget x.data o (by rw [hxs]; exact ho))
+      (scatterProductStep vals.data hvals)
+      nOuter.toUSize nnz.toUSize
+      (by rw [hno, hp]; exact Nat.lt_succ_self _) (Nat.le_of_eq hno) (by rw [hnx, hx])
+      ⟨ArrayType.replicate nInner 0, ArrayType.size_replicate _ _⟩
     some ⟨out.1, by rw [out.2, Nat.mul_one]⟩
   else
     none

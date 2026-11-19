@@ -106,11 +106,13 @@ run_meta do
 
 `CompressedLayout.Internal.scatterProduct` at `Float64`: the same nested dispatch (`scatterProductInner`, then
 `scatterProductArray`), no closure and no instance object in the family, the 32-bit and 64-bit stores read as
-packed words; `checkNestedDispatch` asserts the shape against `scatterProductFormula`. The inner loop
-(`scatterSegmentLoop`, one copy per storage of the indices) reads `out[idx[k]]` and writes it back in place
-(`ureadFloat`, `uwriteFloat`) with an unboxed multiply and add, and passes the hot-path preset with nothing
-exempted: no `Nat` operation, no boxing, no allocation; so does the loop over the segments
-(`scatterProductLoop`) where the pointers are packed words, which reads the scale `x[o]` once per segment.
+packed words; `checkNestedDispatch` asserts the shape against `scatterProductFormula`. The kernel is the segment walk
+(`CompressedPattern.Internal.segmentWalk`, `Tensor/Internal/Compressed/SegmentLoop.lean`) with the step
+`scatterProductStep`. Its inner loop (`segmentWalkSegment`, one copy per storage of the indices) reads
+`out[idx[k]]` and writes it back in place (`ureadFloat`, `uwriteFloat`) with an unboxed multiply and add, and
+passes the hot-path preset with nothing exempted: no `Nat` operation, no boxing, no allocation; so does the
+loop over the segments (`segmentWalk`) where the pointers are packed words, which reads the scale `x[o]` once
+per segment.
 The second probe calls the tier-1 `CscMatrix.matVecMul`, which is `@[inline]`, as for the row kernel. -/
 
 @[noinline] def scatterProductProbe {nOuter nInner : Nat} (L : CompressedLayout Float64 nOuter nInner)
@@ -121,8 +123,8 @@ run_meta do
   assertIRLacks ``scatterProductProbe ["app ", "pap ", "IndexInteger.mk"] (family := true)
     (boxed := false)
   assertIRHas ``scatterProductProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
-    "NumLean.CompressedLayout.Internal.scatterProductLoop",
-    "NumLean.CompressedLayout.Internal.scatterSegmentLoop", "NumLean.Bytes.ureadFloat",
+    "NumLean.CompressedPattern.Internal.segmentWalk",
+    "NumLean.CompressedPattern.Internal.segmentWalkSegment", "NumLean.Bytes.ureadFloat",
     "NumLean.Bytes.uwriteFloat", "Float.add", "Float.mul"]
     (family := true)
   checkNestedDispatch ``scatterProductProbe ``CompressedLayout.Internal.scatterProductFormula
@@ -132,7 +134,7 @@ run_meta do
     containsStr (text d) "ureadUInt32" || containsStr (text d) "ureadUInt64"
   -- the inner loop, per packed width of the indices
   let inner := family.filter fun d =>
-    containsStr d.name.toString ".spec_" && containsStr d.name.toString "scatterSegmentLoop"
+    containsStr d.name.toString ".spec_" && containsStr d.name.toString "segmentWalkSegment"
   let inner32 := inner.filter fun d => containsStr (text d) "ureadUInt32"
   let inner64 := inner.filter fun d => containsStr (text d) "ureadUInt64"
   unless inner32.size ≥ 1 && inner64.size ≥ 1 do
@@ -142,8 +144,8 @@ run_meta do
     assertIRLacks d.name ["box ", "unbox ", "Nat."]
   -- the loop over the segments, where the pointers are packed words
   let outer := family.filter fun d =>
-    containsStr d.name.toString ".spec_" && containsStr d.name.toString "scatterProductLoop._at_" &&
-      !containsStr d.name.toString "scatterSegmentLoop" && packed d
+    containsStr d.name.toString ".spec_" && containsStr d.name.toString "segmentWalk._at_" &&
+      !containsStr d.name.toString "segmentWalkSegment" && packed d
   unless outer.size ≥ 2 do
     throwError m!"scatterProductProbe: expected the loop over the segments per packed width, " ++
       m!"found {outer.map (·.name)}"
@@ -170,8 +172,8 @@ run_meta do
           seen := seen.push d
           text := text ++ (← irOf d)
   for needle in ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
-      "NumLean.CompressedLayout.Internal.scatterProductLoop",
-      "NumLean.CompressedLayout.Internal.scatterSegmentLoop", "NumLean.Bytes.ureadFloat",
+      "NumLean.CompressedPattern.Internal.segmentWalk",
+      "NumLean.CompressedPattern.Internal.segmentWalkSegment", "NumLean.Bytes.ureadFloat",
       "NumLean.Bytes.uwriteFloat", "Float.add", "Float.mul"] do
     unless containsStr text needle do
       throwError "scatterTier1Probe: the kernels do not reach `{needle}`:\n{text}"
