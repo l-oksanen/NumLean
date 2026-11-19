@@ -4,12 +4,12 @@ public import NumLean.Sparse
 
 @[expose] public section
 
-/-! Compile-time tests: every segment loop of the compressed kernels, and the walk
-`CompressedPattern.Internal.segmentWalk`, has the unfolding equation of
-`CompressedPattern.Internal.segmentLoop_eq_foldl`, and every loop over the stored positions of one
-segment, and the inner loop `segmentWalkSegment` of the walk, the one of `rangeLoop_eq_foldl`. Each
-`example` is the hypothesis `hloop` of the lemma at one loop, with the step or the body of that loop
-written out, and is proved by unfolding the loop once. -/
+/-! Compile-time tests: the walk `CompressedPattern.Internal.segmentWalk` (the loop of the kernels of the
+compressed formats, `Tensor/Internal/Compressed/SegmentLoop.lean`) has the unfolding equation of
+`CompressedPattern.Internal.segmentLoop_eq_foldl` and its inner loop `segmentWalkSegment` the one of
+`rangeLoop_eq_foldl`; so have the loops of the exception, the scalar row kernel (`segmentProductLoop` and
+`segmentDotLoop`), which keeps loops of its own. Each `example` is the hypothesis `hloop` of the lemma at one
+loop, with the step or the body of that loop written out, and is proved by unfolding the loop once. -/
 
 namespace NumLean.Tests.CompressedSegmentLoop
 

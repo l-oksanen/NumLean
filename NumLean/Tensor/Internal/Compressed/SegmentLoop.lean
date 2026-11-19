@@ -8,14 +8,27 @@ public import NumLean.Loop.Internal.RcoNative
 /-!
 # The segment walk of the compressed kernels
 
-The kernels over a compressed pattern share one shape, the walk, written here once as `segmentWalk`: the
-scalar scatter kernel `scatterProductKernel`, the kernels with a dense matrix `rowMatrixKernel` and
-`scatterMatrixKernel`, and the block kernels `blockProductKernel` and `blockScatterKernel` run it, and the
-symmetry fold (`mirrorFoldLoop`) has its shape. (`positionsLoop`, `Kernels.lean`, does not: it tests the end of a segment
-instead of clamping it, so that the start of every segment is the number of entries it has pushed, the count
-of `pushAt`. The scalar row kernel `segmentProductLoop` has the shape but keeps loops of its own: its sum stays
-in a register, where the walk's state, the output, would be read and written at every stored entry; see
-`Sparse/Internal/SparseMatrixProduct/Kernels.lean`.)
+The kernels over a compressed pattern share one shape, the walk, written here once as `segmentWalk`. Its users,
+each with its `load` and its `step`:
+
+* `scatterProductKernel` (`Sparse/Internal/SparseMatrixProduct/ScatterKernels.lean`): `load o := x[o]`, the
+  step `out[j] += vals[k] * xo`;
+* `rowMatrixKernel` and `scatterMatrixKernel` (`MatrixKernels.lean`): `load o :=` the block offset of the segment,
+  the step `addScaledBlock`;
+* `blockProductKernel` and `blockScatterKernel` (`Sparse/Internal/BlockMatrixProduct/`): the block steps;
+* `mirrorFoldKernel` (`Sparse/Internal/SparseMatrixSymmetry/Kernels.lean`): `load o := o`, the step
+  `f acc vals[k] w` with `w` read at the search of `o` in the segment `j`.
+
+Two kernels have the shape and keep loops of their own, recorded exceptions:
+
+* the scalar row kernel `segmentProductKernel` (`segmentProductLoop`, `segmentDotLoop`): its sum stays in a
+  register, where the walk's state, the output, would be read and written at every stored entry (about 10 to
+  25 % slower in the `spmv` benchmark; see `Sparse/Internal/SparseMatrixProduct/Kernels.lean`). Its
+  specification (`getElem_segmentProductKernel`) uses `segmentLoop_eq_foldl`, the outer-loop theorem below, so
+  that theorem and the lemmas of its statement (`toUSize_lt_of_lt`, `toNat_toUSize_stop_le`,
+  `succ_lt_size_pointers`) are public;
+* `positionsLoop` (`Kernels.lean`): it tests the end of a segment instead of clamping it, so that the start of
+  every segment is the number of entries it has pushed, the count of `pushAt`.
 
 **The walk.** An outer `USize` loop runs over the segments `o < no`, with the pointers in the store `sp`;
 `cur` is the start of the segment `o`. It reads `next := toUSize sp[o + 1]` and clamps it to the number `nx` of
@@ -47,10 +60,9 @@ is needed.
 The facts that these proofs need, stated once for any loop given by its unfolding equation:
 
 * the pointer facts through the link `hlp : Quot.mk _ (wrap sp hp) = p.pointers` of a store `sp` with the
-  pointers of `p`: the read `toNat_toUSize_uget_pointers`, the first pointer `toUSize_uget_pointers_zero`,
-  the clamped end of a segment `toNat_min_toUSize_uget_pointers` (`p.stop o`, the clamp returns the
-  pointer since the pointers are at most `nnz`) and the unclamped one `toNat_toUSize_uget_pointers_succ`
-  (also `p.stop o`, which is `p.start (o + 1)`, the next `cur`);
+  pointers of `p`: the read `toNat_toUSize_uget_pointers`, the clamped end of a segment
+  `toNat_min_toUSize_uget_pointers` (`p.stop o`, the clamp returns the pointer since the pointers are at most
+  `nnz`); the first pointer and the unclamped end (`p.stop o`, the next `cur`) are private lemmas;
 * `segmentLoop_eq_foldl`: the outer loop from `o = 0` and `cur = pointers[0]` is the `Fin.foldl nOuter` of
   its body at `cur = p.start o` and `stop = p.stop o`.
 -/
@@ -80,7 +92,7 @@ theorem toNat_toUSize_uget_pointers (hlp : Quot.mk _ (wrap sp hp) = p.pointers)
   rw [toNat_toUSize _ (by rw [he]; exact Nat.lt_of_le_of_lt hle hnnz), he]
 
 /-- Through the link `hlp`, the first pointer read as a `USize` is `0`. -/
-theorem toUSize_uget_pointers_zero (hlp : Quot.mk _ (wrap sp hp) = p.pointers)
+private theorem toUSize_uget_pointers_zero (hlp : Quot.mk _ (wrap sp hp) = p.pointers)
     (hnnz : p.nnz < USize.size) (h0 : (0 : USize).toNat < size sp) : toUSize (uget sp 0 h0) = 0 := by
   apply USize.toNat_inj.mp
   rw [toNat_toUSize_uget_pointers p hlp hnnz 0 h0]
@@ -95,7 +107,7 @@ theorem succ_lt_size_pointers {no : USize} (hno : no.toNat = nOuter) (hp : size 
 
 /-- Through the link `hlp`, the pointer `o + 1` of a segment `o < no = nOuter`, read as a `USize`, is the
 end of the segment `o`, which is the start of the segment `o + 1`, the next `cur` of a segment loop. -/
-theorem toNat_toUSize_uget_pointers_succ (hlp : Quot.mk _ (wrap sp hp) = p.pointers)
+private theorem toNat_toUSize_uget_pointers_succ (hlp : Quot.mk _ (wrap sp hp) = p.pointers)
     (hnnz : p.nnz < USize.size) {no : USize} (hno : no.toNat = nOuter) {o : USize} (ho : o < no)
     (h1 : (o + 1).toNat < size sp) :
     (toUSize (uget sp (o + 1) h1)).toNat = p.stop ⟨o.toNat, hno ▸ USize.lt_iff_toNat_lt.mp ho⟩ := by

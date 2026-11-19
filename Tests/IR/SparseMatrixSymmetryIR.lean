@@ -18,11 +18,14 @@ the family has no closure (no `app`, no `pap`) and no instance object: `checkNes
 The size `n + 1` of the pointers is computed by `Nat.add`, which is the default `sizeCalls` (`n` is a
 variable, so that both size tests run).
 
+The kernel is the segment walk of `Tensor/Internal/Compressed/SegmentLoop.lean` with the step
+`mirrorFoldStep`.
+
 Two folds are probed, the combining functions of the checks: `isSymmetric` (`acc && v == w`, accumulator
 `Bool`) and `symmetryDefect` (`max acc |v - w|`, accumulator `Float64`). In the nine kernel copies of each
 the function is specialised into the loops, which have no closure, no instance object and no boxing: the loop
-over the segments (`mirrorFoldLoop`, one copy per storage of the pointers) and the loop over the stored
-positions of a segment (`mirrorSegmentLoop`, with the search of the mirrored entry inlined: the pointer
+over the segments (`segmentWalk`, one copy per storage of the pointers) and the loop over the stored
+positions of a segment (`segmentWalkSegment`, with the search of the mirrored entry inlined: the pointer
 reads, the bisection `lowerBoundLoop`, one copy per storage of the indices) read the 32-bit and 64-bit stores
 as packed words, and pass the hot-path preset with nothing exempted: no `Nat` operation, no boxing, no
 allocation. The tier-1 `CsrMatrix.isSymmetric` and `CscMatrix.symmetryDefect` are `@[inline]` and so
@@ -50,8 +53,8 @@ meta def kernelDecls (probe : Lean.Name) : Lean.CoreM (Array Lean.Name) := do
         unless ds.contains d do ds := ds.push d
   return ds
 
-/-- The loops of the dispatch `probe`: the loop over the segments (`mirrorFoldLoop`, the pointers as packed
-words), the loop over the stored positions of a segment (`mirrorSegmentLoop`, the indices and the search of
+/-- The loops of the dispatch `probe`: the loop over the segments (`segmentWalk`, the pointers as packed
+words), the loop over the stored positions of a segment (`segmentWalkSegment`, the indices and the search of
 the mirrored entry) and the bisection of the search (`lowerBoundLoop`, one copy per storage of the indices).
 They pass the hot-path preset with nothing exempted and have no `Nat` operation, no boxing and no closure;
 the loop over the segments and the bisection have a copy per packed width. -/
@@ -59,8 +62,8 @@ meta def checkLoops (probe : Lean.Name) : Lean.CoreM Unit := do
   let ds ← kernelDecls probe
   let named (prefixStr : String) : Array Lean.Name :=
     ds.filter fun d => (d.toString.splitOn "._at_.").head! == prefixStr
-  let segments := named "NumLean.CompressedLayout.Internal.mirrorFoldLoop"
-  let inner := named "NumLean.CompressedLayout.Internal.mirrorSegmentLoop"
+  let segments := named "NumLean.CompressedPattern.Internal.segmentWalk"
+  let inner := named "NumLean.CompressedPattern.Internal.segmentWalkSegment"
   let bisect := named "NumLean.IndexArray.Internal.lowerBoundLoop"
   for (what, loops) in [("the loop over the segments", segments), ("the bisection", bisect)] do
     let mut u32 := 0
