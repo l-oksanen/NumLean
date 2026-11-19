@@ -1952,16 +1952,30 @@ Step s19: `decideMem`, `sortedLT_toList` and `eq_of_mem` (namespace `SparseVecto
     `Tensor.Internal.entryAt` (new, `Tensor/Internal/Compressed/Entry.lean`: `HasFlatRepr.uget` at `r * nX`, `0` at the sentinel; `entryAt_eq`
     relates it to `entry`). `SparseVector.Internal.getUSize` (`Sparse/Internal/SparseVector/Get.lean`) is one match and a kernel on
     `searchSorted` over `0 ≤ k < nnz`. Proofs: `getKernel_eq` from `toNat_searchSorted` and `entryAt_eq`; the cold branch is `rfl`.
-  - **The size tests.** `getFit` is `fitsWord` of the number of pointers, of `nnz` and of `nnz * nX` (sizes of storages in memory, the
-    constant `true` at run time; `fitsWord`'s docstring and the trusted section of `AGENTS.md` name the new callers; no new trusted site,
-    `check_trusted.py` unchanged) and `fitsUSize` of the inner dimension (`nJ` of CSR, `nI` of CSC and of a sparse vector). `fitsUSize n`
-    (new, `Storage/HasFlatRepr.lean`, next to `fitsWord`) is `decide (n ≤ USize.size / 2 - 1)`: the bound is the largest scalar `Nat`
-    (`LEAN_MAX_SMALL_NAT`, right on 32 and 64 bits), a closed constant computed once, so for a dimension below `2 ^ 63` the test is one
-    comparison of two scalars (`lean_nat_dec_le`, whose big-number branch is not reached); `lt_usize_size_of_fitsUSize` is the
-    sufficiency proof. It does not reuse the shift test of `RcoNatFast.hi64` (`n >>> 63 = 0`): the shift forms a `Nat` that is released
-    after the test (a `dec` in a caller's loop) and `63` is right on 64 bits only. A dimension from `2 ^ 63` on takes the `Nat` search;
-    `Tests/Sparse/CsrMatrixRun.lean` (`checkWideInner`) checks it on the counterexample of the decision (`2 ^ 64 + 8` columns, one entry
-    at `5`: `A[0, 5] = 7`, `A[0, 2 ^ 64 + 5] = 0`, and the same for `v[i]`).
+  - **The size tests** (as repaired on master's layout, `c43f03a`; the version of this step tested the three numbers with `fitsWord` and
+    three `fitsUSize` comparisons, which master's `e1b941f` made unsound, `fitsWord` taking a storage and not a number). `getFit` of a layout
+    (`CompressedLayout.Internal.getFit`, `Tensor/Internal/Compressed/Get.lean`) is `fitsUSize nInner && fitsWord L.values.data &&
+    fits L.pattern.pointers && fits L.pattern.indices`; that of a sparse vector (`SparseVector.Internal.getFit`,
+    `Sparse/Internal/SparseVector/Get.lean`) is `fitsUSize nI && fitsWord vals.data && fits p.indices`. The sizes of the stores that exist in
+    memory (the `nOuter + 1` pointers, the `nnz` indices, the `nnz * nX` scalars of the values) are tested by `fitsWord` on the stores
+    themselves, through `IndexArray.Internal.fits` for the two index arrays (the constant `true` at run time, like `fitsWord`; no new
+    assumption, no new trusted site, `check_trusted.py` unchanged). `nOuter`, `nnz` and `nnz * nX` follow from those sizes:
+    `GetFit` asks `nOuter < USize.size / 2`, `nnz < USize.size`, `nnz * nX < USize.size` and `nInner < USize.size / 2`, and
+    `getFit_spec` derives the first three from `lt_usize_size_half_of_fits` and `lt_usize_size_half_of_fitsWord`. **The one comparison that
+    remains is `fitsUSize` of the inner dimension** (`nJ` of CSR, `nI` of CSC, the length `n` of a sparse vector), because that dimension is the
+    size of no store: a matrix with `2 ^ 64 + 8` columns and one entry is a small object. So a read has one dimension test, and
+    `SparseAccessIR` still asserts one. `fitsUSize n` (new, `Storage/HasFlatRepr.lean`, next to `fitsWord`) is `decide (n ≤ USize.size / 2 - 1)`:
+    the bound is the largest scalar `Nat` (`LEAN_MAX_SMALL_NAT`, right on 32 and 64 bits), a closed constant computed once, so for a dimension
+    below `2 ^ 63` the test is one comparison of two scalars (`lean_nat_dec_le`, whose big-number branch is not reached);
+    `lt_usize_size_half_of_fitsUSize` is the sufficiency proof. It does not reuse the shift test of `RcoNatFast.hi64` (`n >>> 63 = 0`): the shift
+    forms a `Nat` that is released after the test (a `dec` in a caller's loop) and `63` is right on 64 bits only. A dimension from `2 ^ 63` on takes
+    the `Nat` search; `Tests/Sparse/CsrMatrixRun.lean` (`checkWideInner`) checks it on the counterexample of the decision (`2 ^ 64 + 8` columns,
+    one entry at `5`: `A[0, 5] = 7`, `A[0, 2 ^ 64 + 5] = 0`, and the same for `v[i]`). New in the repair, in the new file
+    `Storage/Internal/IndexArray/Fits.lean`: `IndexArray.Storage.fits` (`fitsWord` of the store of a representation), `IndexArray.Storage.fits_eq`
+    (it is `decide (n < USize.size / 2)` on a storage of `n` entries), `IndexArray.Internal.fits` (its lift through the quotient) and
+    `IndexArray.Internal.lt_usize_size_half_of_fits`. `fitsWord`'s docstring and the trusted section of `AGENTS.md` name only
+    `Tensor.getImpl`/`setImpl` and are left so: the assumption is about a storage that exists in memory, whoever tests it, so the sparse callers
+    need no mention for soundness.
   - **The recorded exception of item 8.** The test `fitsUSize` is the one `Nat` operation of `A[i, j]` and `v[i]`: one `Nat.decLe`
     per read. It depends on the dimension only, but the compiler moves no code out of a loop, so in a `for_all` loop it is evaluated per
     element; it is a scalar comparison and reaches no big-number call for a dimension below `2 ^ 63`.
@@ -2393,6 +2407,11 @@ New files: `Tensor/Internal/Compressed/Get.lean` (193), `Sparse/Internal/SparseV
   `Tensor/Internal/Compressed/Get.lean` and `Sparse/Internal/SparseVector/Get.lean` (`NumLean/Tensor.lean`, `NumLean/Sparse.lean`
   regenerated by `scripts/fix-imports.sh`, `AGENTS.md` by `lint-layout.sh --agents`); `Tests/IR/SparseAccessIR.lean` gains (e),
   `Tests/Sparse/CsrMatrixRun.lean` gains `checkWideInner`.
+- Repair `c43f03a` (the build after the port, `Tests/IR/SparseAccessIR.lean` failing with "expected one dimension test, found 3"): the three
+  `fitsUSize` comparisons of the port became `fitsWord` on the stores (`IndexArray.Internal.fits`, new `Storage/Internal/IndexArray/Fits.lean`,
+  `NumLean/Storage.lean` imports it) and the one `fitsUSize` of the inner dimension, so one read has one dimension test again and the assertion of
+  `SparseAccessIR` is unchanged; the comparison that remains and why are in section 4, step s29. `lake build NumLeanAll Tests` green with no new
+  warning; the plan references of step s10 were removed from `SparseMatrixProduct/Kernels.lean` and `KernelsSpec.lean`.
 - Step s30 (the element-access benchmark): `Benchmarks/SparseIndexBench.lean` (`lean_exe sparseIndexBench` in `lakefile.lean`, with
   `supportInterpreter := true` and `moreLinkLibs := #[libNumLeanNative]`), the C baseline `Benchmarks/CBaseline/sparse/access.c` and
   `access.budget` (1.5 for each of the eight kernels), and the case `access` of `scripts/bench_sparse.sh` (it builds and runs
