@@ -9,9 +9,9 @@ public import NumLean.Loop.Internal.RcoNative
 # The segment walk of the compressed kernels
 
 The kernels over a compressed pattern share one shape, the walk, written here once as `segmentWalk`: the
-scalar scatter kernel `scatterProductKernel` and the kernels with a dense matrix `rowMatrixKernel` and
-`scatterMatrixKernel` run it, and the block kernels (`blockProductLoop`, `blockScatterLoop`) and the
-symmetry fold (`mirrorFoldLoop`) have its shape. (`positionsLoop`, `Kernels.lean`, does not: it tests the end of a segment
+scalar scatter kernel `scatterProductKernel`, the kernels with a dense matrix `rowMatrixKernel` and
+`scatterMatrixKernel`, and the block kernels `blockProductKernel` and `blockScatterKernel` run it, and the
+symmetry fold (`mirrorFoldLoop`) has its shape. (`positionsLoop`, `Kernels.lean`, does not: it tests the end of a segment
 instead of clamping it, so that the start of every segment is the number of entries it has pushed, the count
 of `pushAt`. The scalar row kernel `segmentProductLoop` has the shape but keeps loops of its own: its sum stays
 in a register, where the walk's state, the output, would be read and written at every stored entry; see

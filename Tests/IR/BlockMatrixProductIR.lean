@@ -23,12 +23,13 @@ the instance objects of `Float64`: closed constants, built once, and only the de
 formula mention an `SmallTensorOps` instance (`assertNoInstancesOutsideFallback`, and `checkNestedDispatch` with
 `coldInstances`).
 
-The inner loop (`blockSegmentLoop`, one copy per storage of the indices) passes the hot-path preset with
+The kernel is the segment walk (`CompressedPattern.Internal.segmentWalk`) with the block step. Its inner
+loop (`segmentWalkSegment`, one copy per storage of the indices) passes the hot-path preset with
 nothing exempted, at 32 and at 64 bits: no `Nat` operation, no boxing, no allocation. Its body is
 straight-line, with no dispatch on the shape: one `case` (the loop test), the 9 + 3 + 3 loads of the block,
 of the block of `x` and of the output block, the 9 products and 6 additions of the unrolled
 `SmallTensor.matVecMul`, the 3 additions to the accumulator and the 3 in-place stores. So does the loop over the
-rows (`blockProductLoop`) where the pointers are packed words.
+rows (`segmentWalk`) where the pointers are packed words.
 -/
 
 namespace NumLean.Tests.BlockMatrixProductIR
@@ -55,8 +56,8 @@ meta def assertNoInstancesOutsideFallback (decl formula : Lean.Name) : Lean.Core
 run_meta do
   assertNoInstancesOutsideFallback ``blockProductProbe ``CompressedLayout.Internal.blockProductFormula
   assertIRHas ``blockProductProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
-    "NumLean.CompressedLayout.Internal.blockProductLoop",
-    "NumLean.CompressedLayout.Internal.blockSegmentLoop", "NumLean.Bytes.ureadFloat",
+    "NumLean.CompressedPattern.Internal.segmentWalk",
+    "NumLean.CompressedPattern.Internal.segmentWalkSegment", "NumLean.Bytes.ureadFloat",
     "NumLean.Bytes.uwriteFloat", "Float.add", "Float.mul"]
     (family := true)
   let text (d : Lean.IR.Decl) : String := toString (Lean.format d)
@@ -66,7 +67,7 @@ run_meta do
   -- the inner loop, per packed width of the indices
   let inner := family.filter fun d =>
     containsStr d.name.toString ".spec_" &&
-      containsStr d.name.toString "NumLean.CompressedLayout.Internal.blockSegmentLoop._at_"
+      containsStr d.name.toString "NumLean.CompressedPattern.Internal.segmentWalkSegment._at_"
   let inner32 := inner.filter fun d => containsStr (text d) "ureadUInt32"
   let inner64 := inner.filter fun d => containsStr (text d) "ureadUInt64"
   unless inner32.size ≥ 1 && inner64.size ≥ 1 do
@@ -83,8 +84,8 @@ run_meta do
   -- the loop over the rows, where the pointers are packed words
   let outer := family.filter fun d =>
     containsStr d.name.toString ".spec_" &&
-      containsStr d.name.toString "NumLean.CompressedLayout.Internal.blockProductLoop._at_" &&
-      !containsStr d.name.toString "blockSegmentLoop" && packed d
+      containsStr d.name.toString "NumLean.CompressedPattern.Internal.segmentWalk._at_" &&
+      !containsStr d.name.toString "segmentWalkSegment" && packed d
   unless outer.size ≥ 2 do
     throwError m!"blockProductProbe: expected the loop over the rows per packed width, " ++
       m!"found {outer.map (·.name)}"
@@ -99,12 +100,12 @@ run_meta do
 `blockScatter` at `Float64`, blocks `h(3, 3)` and literal sizes: the same nested dispatch, asserted by
 `checkNestedDispatch` against `blockScatterFormula` (with `coldInstances`, as for `blockProduct`), no closure
 and no instance object outside the cold fall back, the 32-bit and 64-bit stores read as packed words. The
-inner loop (`blockScatterSegmentLoop`, one copy per storage of the indices) passes the hot-path preset with
+inner loop of the segment walk (`segmentWalkSegment`, one copy per storage of the indices) passes the hot-path preset with
 nothing exempted, at 32 and at 64 bits. Its body is straight-line: one `case` (the loop test), the 9 + 3 loads
 of the stored block and of the output block, the 3 components of the block of `x` read from the small tensor of
 the row (`sproj`, no load), the 9 products and 6 additions of the unrolled `SmallTensor.matVecMul` of the
 transposed block, the 3 additions to the accumulator and the 3 in-place stores. The loop over the rows
-(`blockScatterLoop`) where the pointers are packed words passes the preset with one exemption: the constructor
+(`segmentWalk`) where the pointers are packed words passes the preset with one exemption: the constructor
 of the small tensor `x[o]` (`SmallTensor.Float64.T3.mk`), built once per row and borrowed by the inner loop. -/
 
 @[noinline] def blockScatterProbe (L : CompressedLayout (SmallTensor Float64 h(3, 3)) 10 30)
@@ -114,8 +115,8 @@ of the small tensor `x[o]` (`SmallTensor.Float64.T3.mk`), built once per row and
 run_meta do
   assertNoInstancesOutsideFallback ``blockScatterProbe ``CompressedLayout.Internal.blockScatterFormula
   assertIRHas ``blockScatterProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
-    "NumLean.CompressedLayout.Internal.blockScatterLoop",
-    "NumLean.CompressedLayout.Internal.blockScatterSegmentLoop", "NumLean.Bytes.ureadFloat",
+    "NumLean.CompressedPattern.Internal.segmentWalk",
+    "NumLean.CompressedPattern.Internal.segmentWalkSegment", "NumLean.Bytes.ureadFloat",
     "NumLean.Bytes.uwriteFloat", "Float.add", "Float.mul"]
     (family := true)
   -- the loop over the rows builds the small tensor `x[o]` once per row, the one allowed constructor
@@ -128,7 +129,7 @@ run_meta do
   -- the inner loop, per packed width of the indices
   let inner := family.filter fun d =>
     containsStr d.name.toString ".spec_" &&
-      containsStr d.name.toString "NumLean.CompressedLayout.Internal.blockScatterSegmentLoop._at_"
+      containsStr d.name.toString "NumLean.CompressedPattern.Internal.segmentWalkSegment._at_"
   let inner32 := inner.filter fun d => containsStr (text d) "ureadUInt32"
   let inner64 := inner.filter fun d => containsStr (text d) "ureadUInt64"
   unless inner32.size ≥ 1 && inner64.size ≥ 1 do
@@ -145,8 +146,8 @@ run_meta do
   -- the loop over the rows, where the pointers are packed words: one small tensor `x[o]` per row
   let outer := family.filter fun d =>
     containsStr d.name.toString ".spec_" &&
-      containsStr d.name.toString "NumLean.CompressedLayout.Internal.blockScatterLoop._at_" &&
-      !containsStr d.name.toString "blockScatterSegmentLoop" && packed d
+      containsStr d.name.toString "NumLean.CompressedPattern.Internal.segmentWalk._at_" &&
+      !containsStr d.name.toString "segmentWalkSegment" && packed d
   unless outer.size ≥ 2 do
     throwError m!"blockScatterProbe: expected the loop over the rows per packed width, " ++
       m!"found {outer.map (·.name)}"

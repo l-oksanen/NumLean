@@ -21,11 +21,11 @@ The output is observed block by block, as the tensor of small vectors on its sto
   the scatter kernel (`ScatterKernelsSpec.lean`) shares it and `ureadFlat_eq_getElem`;
 * `getElem_blockStep`: the step at the stored position `k`, the index `j` and the segment `o'` adds
   `L.values[k].matVecMul x[j]` to the block `o'` and leaves the other blocks alone;
-* `getElem_blockSegmentLoop`: the loop over the stored positions of the segment `k` (`rangeLoop_eq_foldl`)
-  changes the block `k` by its `foldSegment`, and no other block (`Fin.obs_foldl_eq_foldl`);
-* `getElem_blockProductKernel`: the loop over the segments (`segmentLoop_eq_foldl`) from the zero output
-  (`SmallTensor.getElem_zero`) changes the block `o` in the segment `o` only (`Fin.obs_foldl_eq_foldl`, then
-  `Fin.foldl_update_of_eq`).
+* `getElem_blockProductKernel`: the kernel is the segment walk (`Tensor/Internal/Compressed/SegmentLoop.lean`)
+  with `load o := o`, so by its row form `obs_segmentWalk_eq_foldSegment`, with `getElem_blockStep` as the
+  step lemma, the block `o` of the result is the `foldSegment` of the segment `o` from the zero output
+  (`SmallTensor.getElem_zero`); that a result `some y` has passed the size test is
+  `Option.dite_none_right_eq_some`.
 -/
 
 @[expose] public section
@@ -111,98 +111,6 @@ theorem getElem_blockStep (L : CompressedLayout (SmallTensor R h(m, n)) nOuter n
     erw [eacc, ev, ex]
   · rw [ite_eq_right hqo, ite_eq_right hqo]
 
-/-- **The block row loop over one segment.** The loop over the stored positions of the segment `k` of `L`,
-from `p.start k` to `p.stop k`, on the store `sx` of the indices (linked by `hlx`), changes the block `k` of
-the output by the fold of the segment that adds `v.matVecMul x[j]`, and no other block. -/
-theorem getElem_blockSegmentLoop (L : CompressedLayout (SmallTensor R h(m, n)) nOuter nInner) (sx : Store κ)
-    (hx : size sx = L.pattern.nnz) (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices)
-    (x : Tensor (SmallTensor R h(n)) (Fin nInner)) (hfit : BlockProductFit nOuter nInner L.pattern.nnz m n)
-    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner)
-    (k : Fin nOuter) (hk : k.1.toUSize.toNat < nOuter) (hstop : (L.pattern.stop k).toUSize.toNat ≤ size sx)
-    (out : Ks) (hout : ArrayType.size out = nOuter * m) (q : Fin nOuter) :
-    (⟨(blockSegmentLoop sx hx hb (nOuter * m)
-        (blockStep m n L.values.data x.data L.values.size_data x.size_data hfit) k.1.toUSize hk
-        (L.pattern.stop k).toUSize hstop (L.pattern.start k).toUSize out hout).1,
-      by rw [Subtype.property (p := fun y : Ks => ArrayType.size y = nOuter * m)]; rfl⟩ :
-        Tensor (SmallTensor R h(m)) (Fin nOuter))[q] =
-      if k = q then
-        L.foldSegment k (⟨out, hout⟩ : Tensor (SmallTensor R h(m)) (Fin nOuter))[q]
-          fun acc j v => acc + v.matVecMul x[j]
-      else (⟨out, hout⟩ : Tensor (SmallTensor R h(m)) (Fin nOuter))[q] := by
-  have hnnz : L.pattern.nnz < USize.size := hfit.2.1
-  have hstart : (L.pattern.start k).toUSize.toNat = L.pattern.start k :=
-    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz k) hnnz)
-  have hstop' : (L.pattern.stop k).toUSize.toNat = L.pattern.stop k :=
-    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz k) hnnz)
-  have hn : (L.pattern.stop k).toUSize.toNat - (L.pattern.start k).toUSize.toNat =
-      L.pattern.segmentLength k := by
-    rw [hstart, hstop']; rfl
-  have hkk : k.1.toUSize.toNat = k.1 := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
-  -- the loop, its state, its step and the observation of the block `q`
-  let σ := { z : Ks // ArrayType.size z = nOuter * m }
-  let stp := blockStep m n L.values.data x.data L.values.size_data x.size_data hfit
-  let loop : USize → σ → σ := fun kk s =>
-    blockSegmentLoop sx hx hb (nOuter * m) stp k.1.toUSize hk (L.pattern.stop k).toUSize hstop kk s.1 s.2
-  let step : (kk : USize) → kk < (L.pattern.stop k).toUSize → σ → σ := fun kk hkk s =>
-    have hks := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hkk) hstop
-    stp kk (toUSize (uget sx kk hks)) k.1.toUSize (hx ▸ hks) (hb kk hks) hk s.1 s.2
-  let obs : σ → SmallTensor R h(m) := fun s => (⟨s.1, s.2⟩ : Tensor (SmallTensor R h(m)) (Fin nOuter))[q]
-  let g : Fin (L.pattern.segmentLength k) → SmallTensor R h(m) → SmallTensor R h(m) := fun t acc =>
-    acc + L.values[L.segmentPosition k t].matVecMul x[L.innerIndex (L.segmentPosition k t)]
-  -- the step at the stored position `t` adds its product to the block `k`
-  have hstep : ∀ (t : Fin (L.pattern.segmentLength k)) (s : σ),
-      obs (step ((L.pattern.start k).toUSize.toNat + t.1).toUSize
-        (toUSize_add_lt (L.pattern.start k).toUSize (L.pattern.stop k).toUSize hn t.2) s) =
-        if (fun _ => k) t = q then g t (obs s) else obs s := by
-    intro t s
-    have hK : ((L.pattern.start k).toUSize.toNat + t.1).toUSize.toNat = L.pattern.start k + t.1 := by
-      have := L.pattern.start_add_segmentLength_le k
-      rw [hstart, USize.toNat_toUSize_of_lt _ (by omega)]
-    have hpos : (L.segmentPosition k t).1 = L.pattern.start k + t.1 := rfl
-    have hks : ((L.pattern.start k).toUSize.toNat + t.1).toUSize.toNat < size sx := by
-      rw [hK, hx]; exact (L.segmentPosition k t).2
-    have he := toNat_uget_eq_entry hlx _ hks
-    have hj : (toUSize (uget sx ((L.pattern.start k).toUSize.toNat + t.1).toUSize hks)).toNat =
-        (L.innerIndex (L.segmentPosition k t)).1 := by
-      rw [toNat_toUSize _ (by rw [he]; exact Nat.lt_trans (L.pattern.bounded _) hfit.2.2.1), he]
-      show entry L.pattern.indices _ = entry L.pattern.indices (L.segmentPosition k t)
-      exact congrArg _ (Fin.ext (hK.trans hpos.symm))
-    simp only [obs, step, stp]
-    rw [getElem_blockStep]
-    by_cases hkq : k = q
-    · rw [ite_eq_left (by rw [hkk, hkq]), ite_eq_left hkq]
-      simp only [g]
-      rw [show (⟨((L.pattern.start k).toUSize.toNat + t.1).toUSize.toNat, hx ▸ hks⟩ : Fin L.pattern.nnz) =
-          L.segmentPosition k t from Fin.ext (hK.trans hpos.symm),
-        show (⟨(toUSize (uget sx ((L.pattern.start k).toUSize.toNat + t.1).toUSize hks)).toNat,
-          hb _ hks⟩ : Fin nInner) = L.innerIndex (L.segmentPosition k t) from Fin.ext hj]
-    · rw [ite_eq_right (fun e => hkq (Fin.ext (by rw [← hkk]; exact e))), ite_eq_right hkq]
-  change obs (loop (L.pattern.start k).toUSize ⟨out, hout⟩) = _
-  rw [rangeLoop_eq_foldl (L.pattern.stop k).toUSize loop step
-      (fun kk s => by simp only [loop, step]; rw [blockSegmentLoop]) _ hn ⟨out, hout⟩,
-    Fin.obs_foldl_eq_foldl _ obs (fun _ => k) g q hstep ⟨out, hout⟩]
-  by_cases hkq : k = q
-  · subst hkq
-    rw [ite_eq_left rfl]
-    simp only [↓reduceIte]
-    rfl
-  · rw [ite_eq_right hkq, Fin.foldl_update_of_forall_ne _ _ _ _ (fun _ => hkq)]
-
-omit [HasDefaultFlatRepr R Ks] [Add R] [Mul R] in
-/-- A result of `blockProductKernel` has passed the size test. -/
-theorem fit_of_blockProductKernel_eq_some {nnz : Nat} (sp : Store ι) (hp : size sp = nOuter + 1)
-    (sx : Store κ) (hx : size sx = nnz)
-    (hb : ∀ (k : USize) (hk : k.toNat < size sx), toNat (uget sx k hk) < nInner)
-    (step : BlockProductFit nOuter nInner nnz m n → (k j o : USize) → k.toNat < nnz → j.toNat < nInner →
-      o.toNat < nOuter → (out : Ks) → ArrayType.size out = nOuter * m →
-      { y : Ks // ArrayType.size y = nOuter * m })
-    {y : { y : Ks // ArrayType.size y = nOuter * m }} (hy : blockProductKernel m n sp hp sx hx hb step = some y) :
-    BlockProductFit nOuter nInner nnz m n := by
-  unfold blockProductKernel at hy
-  split at hy
-  · assumption
-  · cases hy
-
 /-- **The block row kernel computes the fold.** On the stores `sp` of the pointers and `sx` of the indices
 of `L` (linked by `hlp` and `hlx`), the block `o` of a result of `blockProductKernel` with the block step of
 the values of `L` and of `x`, read as a tensor of small vectors, is
@@ -217,47 +125,50 @@ theorem getElem_blockProductKernel (L : CompressedLayout (SmallTensor R h(m, n))
       (blockStep m n L.values.data x.data L.values.size_data x.size_data) = some y) (o : Fin nOuter) :
     (⟨y.1, y.2⟩ : Tensor (SmallTensor R h(m)) (Fin nOuter))[o] =
       L.foldSegment o 0 fun acc j v => acc + v.matVecMul x[j] := by
-  have hfit := fit_of_blockProductKernel_eq_some sp hp sx hx hb _ hy
+  unfold blockProductKernel at hy
+  obtain ⟨hfit, hy⟩ := Option.dite_none_right_eq_some.mp hy
+  obtain rfl := Option.some.inj hy
   have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
   have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
-  unfold blockProductKernel at hy
-  rw [dite_eq_left_of_eq_true (eq_true hfit)] at hy
-  obtain rfl := Option.some.inj hy
-  -- the loop over the segments, its state, its body and the observation of the block `o`
-  have hnolt : nOuter.toUSize.toNat < size sp := by rw [hno, hp]; exact Nat.lt_succ_self _
-  have hnxs : L.pattern.nnz.toUSize.toNat ≤ size sx := by rw [hnx, hx]
   have hb' : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner :=
     fun k hk => by rw [toNat_toUSize _ (Nat.lt_trans (hb k hk) hfit.2.2.1)]; exact hb k hk
+  -- the walk: its state, its load (the segment), its step and the observation of the block `q`
   let σ := { z : Ks // ArrayType.size z = nOuter * m }
   let stp := blockStep m n L.values.data x.data L.values.size_data x.size_data hfit
-  let loop : USize → USize → σ → σ := fun o cur s =>
-    blockProductLoop sp sx hx hb' (nOuter * m) stp nOuter.toUSize L.pattern.nnz.toUSize hnolt
-      (Nat.le_of_eq hno) hnxs o cur s.1 s.2
-  let body : (o : USize) → o < nOuter.toUSize → (cur stop : USize) →
-      stop.toNat ≤ L.pattern.nnz.toUSize.toNat → σ → σ := fun o ho cur stop hstop s =>
-    blockSegmentLoop sx hx hb' (nOuter * m) stp o (by have := USize.lt_iff_toNat_lt.mp ho; omega) stop
-      (Nat.le_trans hstop hnxs) cur s.1 s.2
-  have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _
+  let load : (o : USize) → o.toNat < nOuter → { o : USize // o.toNat < nOuter } := fun o ho => ⟨o, ho⟩
+  let step : (k j : USize) → k.toNat < L.pattern.nnz → j.toNat < nInner → { o : USize // o.toNat < nOuter } →
+      σ → σ := fun k j hk hj o s => stp k j o.1 hk hj o.2 s.1 s.2
+  let obs : Fin nOuter → σ → SmallTensor R h(m) := fun q s =>
+    (⟨s.1, s.2⟩ : Tensor (SmallTensor R h(m)) (Fin nOuter))[q]
   let s0 : σ := ⟨ArrayType.replicate (nOuter * m) 0, ArrayType.size_replicate _ _⟩
-  let obs : σ → SmallTensor R h(m) := fun s => (⟨s.1, s.2⟩ : Tensor (SmallTensor R h(m)) (Fin nOuter))[o]
-  let g : Fin nOuter → SmallTensor R h(m) → SmallTensor R h(m) := fun k acc =>
-    L.foldSegment k acc fun acc j v => acc + v.matVecMul x[j]
-  have hloop := segmentLoop_eq_foldl L.pattern hlp hno hnx loop body
-    (fun o cur s => by simp only [loop, body]; rw [blockProductLoop]; rfl) h0 s0
-  -- the segment `k` changes the block `o` only if `k = o`, by its fold
-  have hstep : ∀ (k : Fin nOuter) (s : σ),
-      obs (body k.1.toUSize (toUSize_lt_of_lt hno k.2) (L.pattern.start k).toUSize
-        (L.pattern.stop k).toUSize (toNat_toUSize_stop_le L.pattern hnx k) s) =
-        if id k = o then g k (obs s) else obs s :=
-    fun k s => getElem_blockSegmentLoop L sx hx hlx x hfit hb' k _ _ s.1 s.2 o
+  -- one step adds its product to the block of its segment
+  have hstep : ∀ (o' : Fin nOuter) (k : Fin L.pattern.nnz) (s : σ) (q : Fin nOuter),
+      obs q (step k.1.toUSize (L.innerIndex k).1.toUSize
+        (USize.toNat_toUSize_lt_of_lt k.2 (hnx ▸ L.pattern.nnz.toUSize.toNat_lt_size))
+        (USize.toNat_toUSize_lt_of_lt (L.innerIndex k).2 hfit.2.2.1)
+        (load o'.1.toUSize (USize.toNat_toUSize_lt_of_lt o'.2 (hno ▸ nOuter.toUSize.toNat_lt_size))) s) =
+        if o' = q then obs q s + L.values[k].matVecMul x[L.innerIndex k] else obs q s := by
+    intro o' k s q
+    have ho' : o'.1.toUSize.toNat = o'.1 := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
+    have ek : (⟨k.1.toUSize.toNat, USize.toNat_toUSize_lt_of_lt k.2 (hnx ▸ L.pattern.nnz.toUSize.toNat_lt_size)⟩ :
+        Fin L.pattern.nnz) = k := Fin.ext (USize.toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hfit.2.1))
+    have ej : (⟨(L.innerIndex k).1.toUSize.toNat, USize.toNat_toUSize_lt_of_lt (L.innerIndex k).2 hfit.2.2.1⟩ :
+        Fin nInner) = L.innerIndex k :=
+      Fin.ext (USize.toNat_toUSize_of_lt _ (Nat.lt_trans (L.innerIndex k).2 hfit.2.2.1))
+    simp only [obs, step, load, stp]
+    rw [getElem_blockStep, ek, ej]
+    by_cases h : o' = q
+    · rw [ite_eq_left (by rw [ho', h]), ite_eq_left h]
+    · rw [ite_eq_right (fun e => h (Fin.ext (ho'.symm.trans e))), ite_eq_right h]
+  have key := obs_segmentWalk_eq_foldSegment L sp hp sx hx hlp hlx hb' load step (no := nOuter.toUSize)
+    (nx := L.pattern.nnz.toUSize) hno hnx hfit.2.2.1 obs (fun acc j v => acc + v.matVecMul x[j]) hstep s0 o
   -- the zero output
-  have h0o : obs s0 = 0 := by
+  have h0o : obs o s0 = 0 := by
     refine SmallTensor.ext fun a => ?_
     obtain ⟨c, rfl⟩ : ∃ c, a = SmallTensor.unflatten c := ⟨_, (SmallTensor.unflatten_flatIndex a).symm⟩
     rw [SmallTensor.get_getElem_eq_array_get, ArrayType.get_replicate, SmallTensor.getElem_zero]
-  change obs (loop 0 (toUSize (uget sp 0 h0)) s0) = _
-  rw [hloop, Fin.obs_foldl_eq_foldl _ obs id g o hstep s0,
-    Fin.foldl_update_of_eq id g o (obs s0) o Function.injective_id rfl, h0o]
+  rw [h0o] at key
+  exact key
 
 end CompressedLayout.Internal
 

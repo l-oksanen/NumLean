@@ -3,6 +3,7 @@ module
 public import NumLean.SmallTensor.Internal.HasFlatReprLemmas
 public import NumLean.SmallTensor.LinAlg
 public import NumLean.Sparse.CsrMatrix
+public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 
 /-!
 # The row kernel of the block product: gather, block product and segmented sum in one pass
@@ -23,10 +24,10 @@ NumLean). At `Float64` the kernel gives the bits of the fold.
 
 ## Structure
 
-* `blockSegmentLoop`: the stored positions of one segment, a loop on `USize`; each position applies the
-  block step to the output;
-* `blockProductLoop`: the segments, the pointers in an `[IndexInteger ι]` store; the end of each segment
-  is clamped to `nnz`, as `segmentProductLoop` does;
+* the loops are the segment walk (`CompressedPattern.Internal.segmentWalk`,
+  `Tensor/Internal/Compressed/SegmentLoop.lean`): the segments, the pointers in an `[IndexInteger ι]` store and
+  the end of each segment clamped to `nnz`, and the stored positions of a segment, each applying the block
+  step to the output; `load o` is the segment `o` with its bound, which the block step takes;
 * `blockProductKernel`: over `[IndexInteger ι] [IndexInteger κ]`, the fresh output of zeros, `none` where
   `nOuter * m`, `nInner * n` or `nnz * (m * n)` does not fit a `USize` (`BlockProductFit`);
 * the dispatch is in `RowDispatch.lean` (`blockProduct`: two nested `withStorage`, each function one
@@ -77,7 +78,7 @@ open Tensor FinHTuple
 
 namespace CompressedLayout.Internal
 
-open IndexInteger IndexArray.Internal
+open IndexInteger IndexArray.Internal CompressedPattern.Internal
 
 /-- The sizes that the loops and the block step form as `USize`s fit: the pointers, the stored blocks,
 the columns, and the scalars of the output (`nOuter * m`), of `x` (`nInner * n`) and of the values
@@ -93,63 +94,11 @@ section Loops
 
 variable {R Ks : Type} [ArrayType Ks R] {ι κ : Type} [IndexInteger ι] [IndexInteger κ]
 
-/-- The stored positions `k ≤ k' < stop` of the segment `o`, in order: `out` becomes
-`step k' idx[k'] o out` for each. `sx` holds the column indices `idx`, `nnz` of them, below `nInner`
-(`hb`); the segment `o` is below `nOuter`. The step gets these facts as proofs, and keeps the size `N` of
-the output. -/
-@[specialize] def blockSegmentLoop {nnz nInner nOuter : Nat} (sx : Store κ) (hx : size sx = nnz)
-    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner) (N : Nat)
-    (step : (k j o : USize) → k.toNat < nnz → j.toNat < nInner → o.toNat < nOuter → (out : Ks) →
-      ArrayType.size out = N → { y : Ks // ArrayType.size y = N })
-    (o : USize) (ho : o.toNat < nOuter) (stop : USize) (hstop : stop.toNat ≤ size sx) (k : USize)
-    (out : Ks) (hout : ArrayType.size out = N) : { y : Ks // ArrayType.size y = N } :=
-  if hk : k < stop then
-    have hks : k.toNat < size sx := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hstop
-    let y := step k (toUSize (uget sx k hks)) o (hx ▸ hks) (hb k hks) ho out hout
-    blockSegmentLoop sx hx hb N step o ho stop hstop (k + 1) y.1 y.2
-  else
-    ⟨out, hout⟩
-termination_by stop.toNat - k.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt hk
-  have := USize.lt_iff_toNat_lt.mp hk
-  omega
-
-/-- The segments from `o` on, `cur` being the start of the segment `o`: `blockSegmentLoop` over
-`cur ≤ k < min pointers[o' + 1] nx` for every `o ≤ o' < no`, in order. `sp` holds the pointers, `sx` the
-`nx` indices; `no ≤ nOuter`. -/
-@[specialize] def blockProductLoop {nnz nInner nOuter : Nat} (sp : Store ι) (sx : Store κ)
-    (hx : size sx = nnz)
-    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner) (N : Nat)
-    (step : (k j o : USize) → k.toNat < nnz → j.toNat < nInner → o.toNat < nOuter → (out : Ks) →
-      ArrayType.size out = N → { y : Ks // ArrayType.size y = N })
-    (no nx : USize) (hno : no.toNat < size sp) (hnoO : no.toNat ≤ nOuter) (hnx : nx.toNat ≤ size sx)
-    (o cur : USize) (out : Ks) (hout : ArrayType.size out = N) : { y : Ks // ArrayType.size y = N } :=
-  if ho : o < no then
-    have ho' := USize.lt_iff_toNat_lt.mp ho
-    have h1 : (o + 1).toNat < size sp := by rw [USize.toNat_add_one_of_lt ho]; omega
-    let next := toUSize (uget sp (o + 1) h1)
-    let stop := if next ≤ nx then next else nx
-    have hstop : stop.toNat ≤ nx.toNat := by
-      dsimp only [stop]
-      split
-      · exact USize.le_iff_toNat_le.mp (by assumption)
-      · exact Nat.le_refl _
-    let y := blockSegmentLoop sx hx hb N step o (by omega) stop (Nat.le_trans hstop hnx) cur out hout
-    blockProductLoop sp sx hx hb N step no nx hno hnoO hnx (o + 1) next y.1 y.2
-  else
-    ⟨out, hout⟩
-termination_by no.toNat - o.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt ho
-  have := USize.lt_iff_toNat_lt.mp ho
-  omega
-
-/-- The output of the block product, `nOuter` blocks of `m` scalars: `blockProductLoop` from the start
-`pointers[0]` into a fresh output of zeros, `step` adding the product of the stored block `k` with the
-block `j` of `x` to the block `o` of the output. `sp` holds the pointers, `sx` the indices, which are
-below `nInner` (`hb`). The step gets the size test as a proof. `none` where a size does not fit a
-`USize`. -/
+/-- The output of the block product, `nOuter` blocks of `m` scalars: the segment walk (`segmentWalkStart`)
+from a fresh output of zeros, `load o := o` (the segment, with its bound) and `step` adding the product of the
+stored block `k` with the block `j` of `x` to the block `o` of the output. `sp` holds the pointers, `sx` the
+indices, which are below `nInner` (`hb`). The step gets the size test as a proof. `none` where a size does not
+fit a `USize`. -/
 @[specialize] def blockProductKernel [Zero R] {nOuter nInner nnz : Nat} (m n : Nat) (sp : Store ι)
     (hp : size sp = nOuter + 1) (sx : Store κ) (hx : size sx = nnz)
     (hb : ∀ (k : USize) (hk : k.toNat < size sx), toNat (uget sx k hk) < nInner)
@@ -160,12 +109,12 @@ below `nInner` (`hb`). The step gets the size test as a proof. `none` where a si
   if hfit : BlockProductFit nOuter nInner nnz m n then
     have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
     have hnx : nnz.toUSize.toNat = nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
-    have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _
-    some (blockProductLoop sp sx hx
+    some (segmentWalkStart sp sx hx
       (fun k hk => by rw [toNat_toUSize _ (by have := hb k hk; have := hfit.2.2.1; omega)]; exact hb k hk)
-      (nOuter * m) (step hfit) nOuter.toUSize nnz.toUSize (by rw [hno, hp]; exact Nat.lt_succ_self _)
-      (by rw [hno]) (by rw [hnx, hx]) 0 (toUSize (uget sp 0 h0)) (ArrayType.replicate (nOuter * m) 0)
-      (ArrayType.size_replicate _ _))
+      (fun o ho => (⟨o, ho⟩ : { o : USize // o.toNat < nOuter }))
+      (fun k j hk hj o s => step hfit k j o.1 hk hj o.2 s.1 s.2)
+      nOuter.toUSize nnz.toUSize (by rw [hno, hp]; exact Nat.lt_succ_self _) (Nat.le_of_eq hno)
+      (by rw [hnx, hx]) ⟨ArrayType.replicate (nOuter * m) 0, ArrayType.size_replicate _ _⟩)
   else
     none
 
