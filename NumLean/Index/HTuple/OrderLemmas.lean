@@ -1,11 +1,11 @@
 module
 
-public import NumLean.Index.HTupleOrder
+public import NumLean.Index.HTuple.Order
 
 /-!
-# Lemmas of `Index/HTupleOrder.lean`
+# Lemmas of `Index/HTuple/Order.lean`
 
-The theorems about the definitions and instances of `Index/HTupleOrder.lean` that they do not need
+The theorems about the definitions and instances of `Index/HTuple/Order.lean` that they do not need
 themselves.
 -/
 

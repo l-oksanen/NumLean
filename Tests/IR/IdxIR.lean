@@ -24,7 +24,7 @@ of this module (`NumLean.CodegenCheck`):
   conversion. The branch on `fitsWord` leaves no trace.
 * (c) **`Idx` tensors.** `A[i, j]` with `Idx64` indices on `Float64^[Idx 0 m, Idx 0 n]` has no float boxing,
   no closure and no constructor, but it does `Int` arithmetic, by design of the index type:
-  `Idx.instIndexType` (`NumLean/Index/IdxInstancesLemmas.lean`) has the size `(hi - lo).toNat` and the offset
+  `Idx.instIndexType` (`NumLean/Index/Idx/InstancesLemmas.lean`) has the size `(hi - lo).toNat` and the offset
   `toFin i = (i.val - lo).toNat`, both on `Int`, and the raw `Int64` index of `Idx lo hi` goes through its
   value `i.toInt`. The IR (the `_redArg` copy, `x_1 = m`, `x_3 x_4` the indices, `x_5 = (0 : Int)`) is
 

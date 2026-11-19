@@ -40,24 +40,27 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Algebra/Bridge/`: tier 2, 5 files
 - `Index/`: Index: index types, shapes and layouts
   - `Index/FinHTuple.lean`: Bounded hierarchical tuples
-  - `Index/FinHTupleMap.lean`: `FinHTupleMap`: bounded affine maps between hierarchical tuples
   - `Index/HTuple.lean`: Hierarchical tuples
-  - `Index/HTupleAlgebra.lean`: Operations and algebra of `HTuple`
-  - `Index/HTupleMap.lean`: Affine maps between hierarchical tuples
-  - `Index/HTupleNotation.lean`: Notation for hierarchical tuples
-  - `Index/HTupleOrder.lean`: Orders on hierarchical tuples
-  - `Index/HTupleRefines.lean`: Refinement of profiles
   - `Index/Idx.lean`: Idx: integer indices with bounds
-  - `Index/IdxInstances.lean`: Index-type instances of `Idx`
-  - `Index/IdxMachine.lean`: Machine-integer indices `Idx64 lo hi` and `Idx32 lo hi`
   - `Index/IndexType.lean`: `IndexType`: The class `IndexType I n` (`I` is in bijection with `Fin n`, with `toFin`/`fromFin`) and its basic lemmas: `fromFin_toFin`,…
   - `Index/Layout.lean`: Layouts: `Tensor.Layout src dst` is a `FinHTupleMap` between shapes: the layout of a tensor of shape `src` in storage of shape `dst`.
   - `Index/Order.lean`: Order wrappers
-  - `Index/Range.lean`: Ranges of hierarchical tuples
   - `Index/Shape.lean`: Tensor ranks, shapes, indices and the tensor index type classes
   - `Index/TensorIndexTypeInstances.lean`: Instances of the tensor index type classes
   - `Index/Triangular.lean`: Triangular index types
   - `Index/UntypedIndex.lean`: Untyped indices
+  - `Index/FinHTuple/`: Bounded hierarchical tuples
+    - `Index/FinHTuple/Map.lean`: `FinHTupleMap`: bounded affine maps between hierarchical tuples
+  - `Index/HTuple/`: Hierarchical tuples
+    - `Index/HTuple/Algebra.lean`: Operations and algebra of `HTuple`
+    - `Index/HTuple/Map.lean`: Affine maps between hierarchical tuples
+    - `Index/HTuple/Notation.lean`: Notation for hierarchical tuples
+    - `Index/HTuple/Order.lean`: Orders on hierarchical tuples
+    - `Index/HTuple/Range.lean`: Ranges of hierarchical tuples
+    - `Index/HTuple/Refines.lean`: Refinement of profiles
+  - `Index/Idx/`: Idx: integer indices with bounds
+    - `Index/Idx/Instances.lean`: Index-type instances of `Idx`
+    - `Index/Idx/Machine.lean`: Machine-integer indices `Idx64 lo hi` and `Idx32 lo hi`
   - `Index/Internal/`: tier 3, 6 files
 - `Interface/`: Interface: the tensor classes and their host implementations
   - `Interface/ArrayType.lean`: `ArrayType`: unsized array storage
@@ -173,6 +176,8 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Scalar/ScalarOf.lean`: Marker classes for the scalar of a space
   - `Scalar/ToReal.lean`: The real value of a scalar
   - `Scalar/AdaptiveFloat/`: Adaptive-precision floats (Shewchuk's floating-point expansions)
+    - `Scalar/AdaptiveFloat/InputRange.lean`: Valid inputs of the exact scalar
+    - `Scalar/AdaptiveFloat/Within.lean`: The validity predicate `Within` and its side conditions
   - `Scalar/Bridge/`: tier 2, 1 file
   - `Scalar/DoubleDouble/`: Double-double numbers
   - `Scalar/Internal/`: tier 3, 13 files
@@ -204,6 +209,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Storage/HasFlatReprInstances.lean`: Instances of `HasFlatRepr`
   - `Storage/SetElem.lean`: `SetElem`: functional element update
   - `Storage/HasFlatRepr/`: `HasFlatRepr`: flat scalar storage of a type
+    - `Storage/HasFlatRepr/Equiv.lean`: `HasFlatRepr` along an equivalence
   - `Storage/Internal/`: tier 3, 11 files
 - `Tactic/`: Tactic: tactics of the library
   - `Tactic/ApplyRuleSets.lean`: The `apply_rulesets` tactic

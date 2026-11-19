@@ -84,7 +84,7 @@ Run-time advice:
 * element access by integer index is for code that is index arithmetic by nature (stencils, assembly); whole-array
   work stays in the kernels.
 
-Files to read: `Index/Idx.lean`, `Index/IdxMachine.lean`, `Index/IdxInstancesLemmas.lean`,
+Files to read: `Index/Idx.lean`, `Index/Idx/Machine.lean`, `Index/Idx/InstancesLemmas.lean`,
 `Index/UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Loop/IdxRange.lean`, and the tests
 `Tests/Index/Idx.lean`, `Tests/Index/RawIndex.lean`, `Tests/Loop/IdxForAll.lean`, `Tests/IR/IdxIR.lean`.
 
@@ -96,14 +96,15 @@ by `scripts/lint-layout.sh --agents`.
 
 ## The three tiers
 
-* **Tier 1, to read: `X.lean`.** The classes, types, definitions and notation of one topic, with the
+* **Tier 1, to read: `X.lean`, and `X/Y.lean`.** The classes, types, definitions and notation of one topic, with the
   statements that say what they mean or guarantee. There is no hard size limit; a file past about
   1000 lines deserves a look and one past 2000 most likely wants splitting. Reading tier 1 is
   enough to know what a topic offers; each file starts with what it offers and where its lemmas are.
+  A type whose API spans several files has a folder named after it next to its core file, as in
+  Mathlib: `Index/HTuple.lean` is the type, `Index/HTuple/Algebra.lean` builds on it.
 * **Tier 2, to search: `XLemmas.lean`** next to `X.lean` (a folder `XLemmas/` when it grows too
-  large, usually past about 2000 lines). Public lemmas used by name or by `simp`, and routine instances. Other tier-2 forms are the
-  folders `Bridge/` (connections to Mathlib's structures) and a folder named after a tier-1
-  file that has content of its own (`Index/HTuple/`, `Storage/HasFlatRepr/`, `Scalar/AdaptiveFloat/`).
+  large, usually past about 2000 lines). Public lemmas used by name or by `simp`, and routine instances. Another tier-2 form is the
+  folder `Bridge/` (connections to Mathlib's structures).
 * **Tier 3, not to read: `Internal/`.** Proofs, loop bodies and their invariants, unsafe and native
   run-time code, proof toolkits, per-type tables. It can be imported and reused, but nothing there is
   needed to understand the API.

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Index.IdxMachine
+public import NumLean.Index.Idx.Machine
 
 /-!
 # Lemmas about `IdxOf`, `Idx64` and `Idx32`
@@ -11,7 +11,7 @@ for every raw type; at `Int64` and `Int32` the value bounds `IdxOf.Lemmas.lo_le_
 `((i.toIdx : Idx lo hi) : Int) = i.val.toInt` (`IdxOf.Lemmas.val_toIdx_int64`, `IdxOf.Lemmas.val_toIdx_int32`, simp, `rfl`).
 The simp lemmas of the raw arithmetic `i + k`, `i - k` (`IdxOf.Lemmas.hAdd_val`, `hAdd_nat_int64`, ...), and the
 values of the typed shifts with their commutation with `toIdx` (`IdxOf.Lemmas.toIdx_addInt64`, `toIdx_subInt64`,
-`toIdx_rev64` and the `Int32` ones). The definitions are in `NumLean/Index/IdxMachine.lean`.
+`toIdx_rev64` and the `Int32` ones). The definitions are in `NumLean/Index/Idx/Machine.lean`.
 -/
 
 @[expose] public section
@@ -70,7 +70,7 @@ theorem Lemmas.val_toIdx_int32 (i : Idx32 lo hi) : ((i.toIdx : Idx lo hi) : Int)
 
 /-! ### Arithmetic
 
-The raw arithmetic `i + k` and `i - k` of `IdxMachine.lean` unfolds to arithmetic on `i.val`. The left sides are
+The raw arithmetic `i + k` and `i - k` of `Idx/Machine.lean` unfolds to arithmetic on `i.val`. The left sides are
 written with `HAdd.hAdd`, as for `Idx` (`Idx.Lemmas.hAdd_nat`): with `+`, `binop%` would coerce `i` and the statement
 would not mention the instance. They are in the simp set of `idx_bounds`. -/
 

@@ -20,14 +20,14 @@
 #   * Tier 2:
 #       - a file named `*Lemmas.lean`, and a file under a folder `*Lemmas/`, `Bridge/` or
 #         `Instances/`;
-#       - a file under a folder `Foo/` whose namesake `Foo.lean` (next to the folder) has content of
-#         its own, i.e. anything besides comments, `module`, imports and `@[expose] public section`
-#         (`Index/HTuple/`, `Storage/HasFlatRepr/`, `Scalar/AdaptiveFloat/`);
 #       - the files that are tier 2 without that naming (EXPLICIT_TIER2 below): `Algebra/Equiv`,
 #         `Loop/RangeIso`, `Interface/Spec/TensorAlgebraFoldl`, `Kernel/CExpr`, `Kernel/ComplexCExpr`,
-#         `SmallTensor/RealSpec`.
+#         `SmallTensor/RealSpec`, `Storage/HasFlatRepr/Lawful`, `Scalar/AdaptiveFloat/Spec`,
+#         `Scalar/DoubleDouble/Spec`.
 #   * Tier 1: every other file of a tiered topic, so also `Interface/Spec/*` (except the lemma
-#     files) and declaration-free listing files such as `Interface/Host.lean`.
+#     files), declaration-free listing files such as `Interface/Host.lean`, and the files of a
+#     folder `Foo/` next to a `Foo.lean` with content: `Foo.lean` is the core of a type or subject
+#     and `Foo/Bar.lean` builds on it (`Index/HTuple/`, `Storage/HasFlatRepr/`), as in Mathlib.
 #
 # The report has five parts. Lines are counted as `wc -l` does (the number of newlines).
 #   1. Tier-1 files over 1000 lines: candidates for a split (there is no hard limit).
@@ -90,7 +90,8 @@ my %TIERED = map { $_ => 1 } @TOPICS;
 my %EXPLICIT_TIER2 = map { $_ => 1 } qw(
     Algebra/Equiv.lean Loop/RangeIso.lean Interface/Spec/TensorAlgebraFoldl.lean
     Kernel/CExpr.lean Kernel/ComplexCExpr.lean
-    SmallTensor/RealSpec.lean);
+    SmallTensor/RealSpec.lean Storage/HasFlatRepr/Lawful.lean Scalar/AdaptiveFloat/Spec.lean
+    Scalar/DoubleDouble/Spec.lean);
 my $TIER1_LIMIT = 1000;
 my $TIER2_LIMIT = 1000;
 my $PROOF_LIMIT = 25;
@@ -149,11 +150,6 @@ sub tier_of {
     return 2 if $stem =~ /Lemmas$/;
     return 2 if grep { /Lemmas$/ || $_ eq "Bridge" || $_ eq "Instances" } @parts;
     return 2 if $EXPLICIT_TIER2{$rel};
-    for my $k (1 .. $#parts) {
-        # the folder NumLean/<parts[0..k]>/ has the namesake NumLean/<parts[0..k-1]>/<parts[k]>.lean
-        my $namesake = "NumLean/" . join("/", @parts[0 .. $k - 1], $parts[$k] . ".lean");
-        return 2 if has_content($namesake);
-    }
     return 1;
 }
 

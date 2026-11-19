@@ -2,19 +2,19 @@ module
 
 public meta import NumLean.Index.HTuple
 public meta import NumLean.Index.HTupleLemmas
-public meta import NumLean.Index.HTupleNotation
-public meta import NumLean.Index.HTupleRefinesLemmas
+public meta import NumLean.Index.HTuple.Notation
+public meta import NumLean.Index.HTuple.RefinesLemmas
 public meta import NumLean.Index.Internal.Descriptor
-public meta import NumLean.Index.Range
-public meta import NumLean.Index.RangeLemmas
-public meta import NumLean.Index.HTupleAlgebraLemmas
-public meta import NumLean.Index.HTupleMap
-public meta import NumLean.Index.HTupleOrderLemmas
+public meta import NumLean.Index.HTuple.Range
+public meta import NumLean.Index.HTuple.RangeLemmas
+public meta import NumLean.Index.HTuple.AlgebraLemmas
+public meta import NumLean.Index.HTuple.Map
+public meta import NumLean.Index.HTuple.OrderLemmas
 public meta import NumLean.Index.Internal.RowMajor
 public meta import NumLean.Tactic.GetTensorElem
 public meta import NumLean.Loop
 public meta import NumLean.Index.Layout
-public meta import NumLean.Index.FinHTupleMapLemmas
+public meta import NumLean.Index.FinHTuple.MapLemmas
 public meta import NumLean.Index.Internal.LayoutInjective
 public meta import NumLean.Index.Internal.LayoutRange
 

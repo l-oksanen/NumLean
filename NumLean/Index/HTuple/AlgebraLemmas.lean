@@ -1,11 +1,11 @@
 module
 
-public import NumLean.Index.HTupleAlgebra
+public import NumLean.Index.HTuple.Algebra
 
 /-!
-# Lemmas of `Index/HTupleAlgebra.lean`
+# Lemmas of `Index/HTuple/Algebra.lean`
 
-The theorems about the definitions and instances of `Index/HTupleAlgebra.lean` that they do not need
+The theorems about the definitions and instances of `Index/HTuple/Algebra.lean` that they do not need
 themselves.
 -/
 
@@ -23,7 +23,7 @@ open NumLean.HTuple.Lemmas
 section Transfer
 
 /-! The pointwise algebra is transferred along the injective map `HTuple.get`, with the operations
-of `Index/HTupleAlgebra.lean` as the data, so the compiled `+`, `*`, `•`, `npow` and casts are the
+of `Index/HTuple/Algebra.lean` as the data, so the compiled `+`, `*`, `•`, `npow` and casts are the
 pointwise
 functions defined there. -/
 

@@ -13,7 +13,7 @@ Instances: `Fin n` (raw `Nat`, with `(· < n)`), products (componentwise), and t
 reflexive instance `UntypedIndex.instRefl` (an index type is its own raw type, with no condition).
 The raw integer types of `Fin n` (`Int`, `Int64`, `Int32`, `USize`) are in
 `NumLean/Index/UntypedIndex.lean`; those of `Idx lo hi` (`Int`, `Nat`, `Int64`, `Int32`) in
-`NumLean/Index/IdxInstancesLemmas.lean`.
+`NumLean/Index/Idx/InstancesLemmas.lean`.
 -/
 
 @[expose] public section

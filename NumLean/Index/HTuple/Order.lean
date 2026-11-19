@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Index.HTupleAlgebraLemmas
+public import NumLean.Index.HTuple.AlgebraLemmas
 public import NumLean.Tactic.GetTensorElemInit
 public import Mathlib.Data.List.Lex
 
@@ -12,9 +12,9 @@ instances, notation `<ₑ`, `≤ₑ`), its simp lemmas at leaves, products, `0` 
 `instElementwiseOrderPreorder`, the comparison with `get`, and the lexicographic and
 colexicographic linear orders. The lemmas are tagged `grind_htuple_order` for the tactic in
 `NumLean/Tactic/GetTensorElem.lean`. It serves the wrappers in `NumLean/Index/Order.lean`
-and the range membership in `NumLean/Index/Range.lean`.
+and the range membership in `NumLean/Index/HTuple/Range.lean`.
 
-The theorems that the definitions and instances do not need are in `Index/HTupleOrderLemmas.lean`.
+The theorems that the definitions and instances do not need are in `Index/HTuple/OrderLemmas.lean`.
 -/
 
 @[expose] public section

@@ -4,7 +4,7 @@ public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Index.IndexTypeLemmas
 public import NumLean.Index.Internal.RowMajor
-public import NumLean.Index.RangeLemmas
+public import NumLean.Index.HTuple.RangeLemmas
 public import NumLean.Index.Shape
 
 /-!

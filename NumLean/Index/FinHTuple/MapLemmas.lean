@@ -1,11 +1,11 @@
 module
 
-public import NumLean.Index.FinHTupleMap
+public import NumLean.Index.FinHTuple.Map
 
 /-!
 # Lemmas of `FinHTupleMap`
 
-The theorems about `Index/FinHTupleMap.lean`, in the namespace `FinHTupleMap.Lemmas`: `eval_mk`,
+The theorems about `Index/FinHTuple/Map.lean`, in the namespace `FinHTupleMap.Lemmas`: `eval_mk`,
 `evalFin_val`, `getElem_val`, `getElem_isLt`, `not_le_toScalar_of_mem`, and the `eval_*` laws of the
 constructors (`eval_id`, `eval_strided1D`, `eval_rowMajorMap`, `eval_cast`, …).
 -/

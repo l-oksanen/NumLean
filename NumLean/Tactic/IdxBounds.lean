@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Index.IdxLemmas
-public import NumLean.Index.IdxMachine
-public import NumLean.Index.IdxMachineLemmas
+public import NumLean.Index.Idx.Machine
+public import NumLean.Index.Idx.MachineLemmas
 public import NumLean.Tactic.GetTensorElem
 public import NumLean.Tactic.TBounds
 
@@ -19,7 +19,7 @@ bound of `x[i + 1]` on `R^[n]`), from the hypotheses at hand:
 2. it rewrites the raw arithmetic `i ± k` and the typed `Idx.addInt`, `Idx.subInt`, `Idx.rev` to `Int`
    arithmetic on `Idx.val` (the `simp` lemmas of `NumLean/Index/IdxLemmas.lean`), the raw arithmetic `i ± k` of
    an `Idx64` or `Idx32` to machine arithmetic on `IdxOf.val` (`IdxOf.Lemmas.hAdd_nat_int64` and the others of
-   `NumLean/Index/IdxMachineLemmas.lean`), and reduces the tuple projections of product indices;
+   `NumLean/Index/Idx/MachineLemmas.lean`), and reduces the tuple projections of product indices;
 3. it adds `lo ≤ e.val` and `e.val < hi` for every local `e : Idx lo hi` and every `Idx.val e` of the
    target, the domain `e.mem` of every local `e : IdxOf α lo hi` and every `IdxOf.val e` of the target, such
    as `e = i.rev64` (for `Idx64 lo hi`, `lo ≤ e.val.toInt ∧ e.val.toInt < hi`), and the range of the width, `-2^63 ≤ e.toInt` and

@@ -2,7 +2,7 @@ module
 
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.IndexType
-public import NumLean.Index.Range
+public import NumLean.Index.HTuple.Range
 
 /-!
 # Tensor ranks, shapes, indices and the tensor index type classes

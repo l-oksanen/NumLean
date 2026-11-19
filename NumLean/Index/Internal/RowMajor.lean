@@ -1,15 +1,15 @@
 module
 
-public import NumLean.Index.HTupleOrderLemmas
+public import NumLean.Index.HTuple.OrderLemmas
 public import NumLean.Mathlib.Data.Nat.Block
-public import NumLean.Index.Range
+public import NumLean.Index.HTuple.Range
 
 /-!
 # Bijection proofs of the row- and column-major index
 
 For a shape `s` and `i <ₑ s` the index `rowMajorIndex i s` (`colMajorIndex`) is below `s.numel`, and
 `rowMajorUnflatten` (`colMajorUnflatten`) is its inverse. It proves the statements about the
-numbering defined in `NumLean/Index/Range.lean`.
+numbering defined in `NumLean/Index/HTuple/Range.lean`.
 -/
 
 @[expose] public section

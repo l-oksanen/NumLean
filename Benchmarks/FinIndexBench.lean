@@ -16,7 +16,7 @@ Every tensor read and write goes through
 * `Tensor.offset i = (IndexType.toFin i).1 * nX` (`NumLean/Tensor/Basic.lean`): a `Nat` product;
 * `IndexType.toFin`, which is `Fin`-valued for every index type: for a product
   `toFin (a, b) = toFin a * nB + toFin b` in `Nat` (`Index/IndexTypeLemmas.lean`, `instProd`),
-  for `Idx lo hi` `⟨(i.val - lo).toNat, _⟩` (`Index/IdxInstancesLemmas.lean`);
+  for `Idx lo hi` `⟨(i.val - lo).toNat, _⟩` (`Index/Idx/InstancesLemmas.lean`);
 * a raw `Int64`/`Idx64` index into a `Fin n` tensor is first made a `Fin n` by
   `UntypedIndex.ofRaw`, at run time `i.toUInt64.toNat` (`Index/UntypedIndex.lean`);
 * `HasFlatRepr.get` turning the `Nat` offset back into a `USize`;

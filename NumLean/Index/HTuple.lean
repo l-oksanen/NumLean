@@ -21,11 +21,11 @@ shape, `HTuple.Index p` selects a leaf).
   `get`, `set`,
 * `join` and `split` (an `HTuple` of `HTuple`s against the product profile).
 
-The notation `h(..)` and `hp(..)` is in `NumLean/Index/HTupleNotation.lean`; `numel` and the
-row/column-major index functions are in `NumLean/Index/Range.lean`. The `Profile` size and `tmul`
+The notation `h(..)` and `hp(..)` is in `NumLean/Index/HTuple/Notation.lean`; `numel` and the
+row/column-major index functions are in `NumLean/Index/HTuple/Range.lean`. The `Profile` size and `tmul`
 lemmas, the simp lemmas of the operations above and `joinEquiv` are in
 `NumLean/Index/HTupleLemmas.lean`; the refinement relation on profiles is in
-`NumLean/Index/HTupleRefines.lean`.
+`NumLean/Index/HTuple/Refines.lean`.
 -/
 
 @[expose] public section

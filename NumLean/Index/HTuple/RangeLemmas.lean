@@ -1,8 +1,8 @@
 module
 
-public import NumLean.Index.HTupleNotation
+public import NumLean.Index.HTuple.Notation
 public import NumLean.Mathlib.Data.Nat.Block
-public import NumLean.Index.Range
+public import NumLean.Index.HTuple.Range
 
 /-!
 # Lemmas on ranges of hierarchical tuples
@@ -11,7 +11,7 @@ The simp lemmas of `HTuple.numel`, `dot_map_mul_left`, the agreement of `rowMajo
 `colMajorIndex` with the dot product against their strides, the lemmas on the membership in
 `lo...hi` (`lt_of_mem_zero_range`, `mem_zero_iff_lt`, `mem_prod_iff`, `mem_rco_mono`, …) and on
 `Range.card` and `Range.linearIndex`. They are tagged `grind_htuple_order` where the tactic in
-`NumLean/Tactic/GetTensorElem.lean` uses them. It serves `NumLean/Index/Range.lean`.
+`NumLean/Tactic/GetTensorElem.lean` uses them. It serves `NumLean/Index/HTuple/Range.lean`.
 -/
 
 @[expose] public section

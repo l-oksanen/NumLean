@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Index.IdxMachine
-public import NumLean.Index.IdxInstancesLemmas
+public import NumLean.Index.Idx.Machine
+public import NumLean.Index.Idx.InstancesLemmas
 public import NumLean.Index.UntypedIndex
 public import NumLean.Tensor.Basic
 

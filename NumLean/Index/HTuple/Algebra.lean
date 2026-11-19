@@ -2,7 +2,7 @@ module
 
 public import NumLean.Index.HTuple
 public import NumLean.Index.HTupleLemmas
-public import NumLean.Index.HTupleNotation
+public import NumLean.Index.HTuple.Notation
 public import NumLean.Index.Order
 
 /-!
@@ -12,15 +12,15 @@ public import NumLean.Index.Order
 
 Pointwise `zero`, `one`, `add`, `mul`, `neg`, `sub`, `smul`, `basis`, `basisTuple` with their
 instances and `simp` lemmas. They serve `HTuple` in `NumLean/Index/HTuple.lean`; the operations
-across refined profiles are in `NumLean/Index/HTupleRefines.lean`.
+across refined profiles are in `NumLean/Index/HTuple/Refines.lean`.
 
 ## Algebra of `HTuple`
 
 `ext`, the algebraic instances (semiring, module, casts, ...) of `HTuple α p` and the dot product as
 a sum over the leaves. It serves `HTuple` in `NumLean/Index/HTuple.lean`; the module structure
-across refined profiles is in `NumLean/Index/HTupleRefines.lean`.
+across refined profiles is in `NumLean/Index/HTuple/Refines.lean`.
 
-The theorems that the definitions and instances do not need are in `Index/HTupleAlgebraLemmas.lean`.
+The theorems that the definitions and instances do not need are in `Index/HTuple/AlgebraLemmas.lean`.
 -/
 
 @[expose] public section
@@ -276,7 +276,7 @@ theorem Lemmas.get_intCast [IntCast α] {p : Profile} (n : Int) (i : Index p) :
 section Transfer
 
 /-! The pointwise algebra is transferred along the injective map `HTuple.get`, with the operations
-of `Index/HTupleAlgebra.lean` as the data, so the compiled `+`, `*`, `•`, `npow` and casts are the
+of `Index/HTuple/Algebra.lean` as the data, so the compiled `+`, `*`, `•`, `npow` and casts are the
 pointwise
 functions defined there. -/
 

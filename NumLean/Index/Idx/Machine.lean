@@ -1,15 +1,15 @@
 module
 
-public import NumLean.Index.IdxInstancesLemmas
+public import NumLean.Index.Idx.InstancesLemmas
 
 /-!
 # Machine-integer indices `Idx64 lo hi` and `Idx32 lo hi`
 
 `IdxOf α lo hi` is a raw index `val : α` of `Idx lo hi` together with the proof `mem` that it is in the
 domain of the raw type `α` (the `UntypedIndex (Idx lo hi) α dom` instances of
-`NumLean/Index/IdxInstancesLemmas.lean`). For `α = Int64` the field `mem` is `lo ≤ val.toInt ∧ val.toInt < hi`,
+`NumLean/Index/Idx/InstancesLemmas.lean`). For `α = Int64` the field `mem` is `lo ≤ val.toInt ∧ val.toInt < hi`,
 so a value is exactly an `Idx lo hi` that fits the width: `IdxOf.toIdx : IdxOf α lo hi → Idx lo hi` is
-`UntypedIndex.ofRaw val mem` and injective (`IdxOf.Lemmas.toIdx_injective` in `IdxMachineLemmas.lean`).
+`UntypedIndex.ofRaw val mem` and injective (`IdxOf.Lemmas.toIdx_injective` in `Idx/MachineLemmas.lean`).
 
 * `Idx64 lo hi` and `Idx32 lo hi` are notations for `IdxOf Int64 lo hi` and `IdxOf Int32 lo hi`, printed back
   as `Idx64 lo hi` and `Idx32 lo hi`. There is one structure for every integer type, so the API and the
@@ -101,7 +101,7 @@ instance IdxOf.instUntypedIndex {I : Type u} {α : Type} {lo hi : Int} {dom' : �
 As for `Idx` (`NumLean/Index/Idx.lean`), `i + k` and `i - k` are raw values, here machine integers: for
 `i : Idx64 lo hi` they are `Int64`, and the bounds of a typed result would depend on the value `k`, which
 `HAdd` cannot express (the typed shifts are `IdxOf.addInt64`, `subInt64` and `rev64`, and the `Int32` ones, in
-`IdxMachineLemmas.lean`). The right operand is a raw value `k : α` (`i.val + k`) or a `Nat` (`i.val + k.toInt64`
+`Idx/MachineLemmas.lean`). The right operand is a raw value `k : α` (`i.val + k`) or a `Nat` (`i.val + k.toInt64`
 at `Int64`, `i.val + k.toInt32` at `Int32`), because a numeral inside `x[·]` elaborates as `Nat`. The result
 wraps around like any machine arithmetic; the bounds of `x[i + 1]` are proved by `idx_bounds` from the
 bounds of `i` and a hypothesis on the size (`n < 2^63`). There is no `Nat - Idx64`: write `n.toInt64 - 1 - i`.

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Index.HTupleOrderLemmas
+public import NumLean.Index.HTuple.OrderLemmas
 
 /-!
 # Ranges of hierarchical tuples
@@ -16,7 +16,7 @@ For a shape `s : HTuple Nat p`, the rectangle `0...s`:
 
 The simp lemmas of `numel`, the identities `rowMajorIndex_eq_dot_rowMajorStride`,
 `colMajorIndex_eq_dot_colMajorStride` and the lemmas on membership (`mem_zero_iff_lt`, `mem_prod_iff`,
-`mem_rco_mono`, `card_prod`, `numel_eq_range_card_zero`, …) are in `NumLean/Index/RangeLemmas.lean`.
+`mem_rco_mono`, `card_prod`, `numel_eq_range_card_zero`, …) are in `NumLean/Index/HTuple/RangeLemmas.lean`.
 The bijection proofs of the row- and column-major index are in
 `NumLean/Index/Internal/RowMajor.lean`.
 -/

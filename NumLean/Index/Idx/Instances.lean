@@ -23,7 +23,7 @@ not be reducibly equal to the generic instance (`((n : Int) - 0).toNat = n` is n
 so every `Idx` lemma would need a second copy. The type is in `NumLean/Index/Idx.lean` and the `Fintype`
 instance in `NumLean/Index/IdxLemmas.lean`.
 
-The theorems that the instances do not need are in `Index/IdxInstancesLemmas.lean`.
+The theorems that the instances do not need are in `Index/Idx/InstancesLemmas.lean`.
 -/
 
 @[expose] public section

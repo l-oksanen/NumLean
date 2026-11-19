@@ -5,7 +5,7 @@ public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Loop.HTupleLoops
 public import NumLean.Index.Layout
-public import NumLean.Index.FinHTupleMapLemmas
+public import NumLean.Index.FinHTuple.MapLemmas
 public import NumLean.Index.Internal.LayoutInjective
 public import NumLean.Index.Internal.LayoutRange
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Index.FinHTupleMap
+public import NumLean.Index.FinHTuple.Map
 
 /-!
 # Layouts
@@ -13,7 +13,7 @@ storage of shape `dst`. The layouts that tensors and views use:
 * `Layout.contiguous1D off h`: a run of `len` entries at `off` in storage of length `n`;
 * `Layout.swap s t`: `t.prod s` read at `s.prod t`, the transpose.
 
-General layouts are built with the constructors of `FinHTupleMap` (`Index/FinHTupleMap.lean`). The
+General layouts are built with the constructors of `FinHTupleMap` (`Index/FinHTuple/Map.lean`). The
 theorems are in `Index/LayoutLemmas.lean`.
 -/
 

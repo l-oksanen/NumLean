@@ -2,11 +2,11 @@ module
 
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
-public import NumLean.Index.HTupleMap
+public import NumLean.Index.HTuple.Map
 public import NumLean.Index.Shape
 public import NumLean.Tactic.GetTensorElem
-public import NumLean.Index.Range
-public import NumLean.Index.RangeLemmas
+public import NumLean.Index.HTuple.Range
+public import NumLean.Index.HTuple.RangeLemmas
 public import NumLean.Index.Internal.RowMajor
 
 /-!
@@ -22,7 +22,7 @@ strides) of a layout of a tensor of shape `src` inside storage of shape `dst`.
   `point`, `cast`.
 
 `Tensor.Layout` (`Index/Layout.lean`) is `FinHTupleMap` between shapes. The theorems (the `eval_*`
-laws of the constructors, …) are in `Index/FinHTupleMapLemmas.lean`, in the namespace
+laws of the constructors, …) are in `Index/FinHTuple/MapLemmas.lean`, in the namespace
 `FinHTupleMap.Lemmas`, except the bound and evaluation laws that the definitions use
 (`Lemmas.eval_lt`, `eval_toScalar_lt*`, `eval_comp`, `eval_const`, `eval_fst`, `eval_snd`, `eval_prod`),
 which stay here. Injectivity and ranges of the constructors: `Internal/LayoutInjective.lean`,

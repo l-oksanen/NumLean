@@ -2,11 +2,11 @@ module
 
 public import NumLean.Index.HTuple
 public import NumLean.Index.HTupleLemmas
-public import NumLean.Index.HTupleNotation
-public import NumLean.Index.HTupleRefinesLemmas
+public import NumLean.Index.HTuple.Notation
+public import NumLean.Index.HTuple.RefinesLemmas
 public import NumLean.Index.Internal.Descriptor
-public import NumLean.Index.Range
-public import NumLean.Index.RangeLemmas
+public import NumLean.Index.HTuple.Range
+public import NumLean.Index.HTuple.RangeLemmas
 
 @[expose] public section
 

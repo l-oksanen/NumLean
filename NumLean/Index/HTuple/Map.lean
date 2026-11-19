@@ -1,12 +1,12 @@
 module
 
-public import NumLean.Index.HTupleOrderLemmas
-public import NumLean.Index.Range
-public import NumLean.Index.RangeLemmas
+public import NumLean.Index.HTuple.OrderLemmas
+public import NumLean.Index.HTuple.Range
+public import NumLean.Index.HTuple.RangeLemmas
 public import NumLean.Tactic.GetTensorElemInit
 public import NumLean.Index.Internal.RowMajor
-public import NumLean.Index.HTupleAlgebraLemmas
-public import NumLean.Index.HTupleRefinesLemmas
+public import NumLean.Index.HTuple.AlgebraLemmas
+public import NumLean.Index.HTuple.RefinesLemmas
 
 /-!
 # Affine maps between hierarchical tuples

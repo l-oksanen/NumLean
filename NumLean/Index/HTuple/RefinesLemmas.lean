@@ -1,11 +1,11 @@
 module
 
-public import NumLean.Index.HTupleRefines
+public import NumLean.Index.HTuple.Refines
 
 /-!
-# Lemmas of `Index/HTupleRefines.lean`
+# Lemmas of `Index/HTuple/Refines.lean`
 
-The theorems about the definitions and instances of `Index/HTupleRefines.lean` that they do not need
+The theorems about the definitions and instances of `Index/HTuple/Refines.lean` that they do not need
 themselves.
 -/
 

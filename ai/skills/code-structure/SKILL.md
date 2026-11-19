@@ -9,8 +9,8 @@ NumLean is read by people who want to know **what they can call**, and searched 
 `simp`) who need **what is true about it**. The two audiences get different files. `NumLean/Tensor/`
 is the reference layout; when in doubt, copy what it does.
 
-The three tiers (tier 1 `X.lean`, tier 2 `XLemmas.lean`/`Bridge/`/`Instances/`, tier 3 `Internal/`)
-are defined in `NumLean/README.md`; this rubric says how to use them.
+The three tiers (tier 1 `X.lean` and `X/Y.lean`, tier 2 `XLemmas.lean`/`Bridge/`/`Instances/`, tier 3
+`Internal/`) are defined in `NumLean/README.md`; this rubric says how to use them.
 
 ## The rules
 
@@ -97,6 +97,24 @@ A **type** with its own API gets its own file (`View.lean`, `Lookup.lean`, `NDAr
 anything that a lower layer imports (`Lookup.lean`: `Interface/` uses `LookupMap`, so it cannot live
 in `Indirect.lean`, which imports `Interface/`).
 
+A type or subject whose API spans several files gets a **folder named after it, next to its core
+file**, as in Mathlib: `Foo.lean` holds the type and its basic API, and `Foo/Bar.lean` builds on it,
+each with its lemma file beside it (`Foo/BarLemmas.lean`). The files of `Foo/` are tier 1 like any
+other API file. In `Index/`:
+
+```
+HTuple.lean  HTupleLemmas.lean      -- the type
+HTuple/      Notation, Map, Algebra, Order, Refines, Range  (+ …Lemmas)
+FinHTuple.lean  FinHTupleLemmas.lean
+FinHTuple/   Map (+ MapLemmas)
+Idx.lean  IdxLemmas.lean
+Idx/         Machine, Instances (+ …Lemmas)
+```
+
+Prefer the folder to a run of prefixed names (`HTupleAlgebra.lean`, `HTupleOrder.lean`, …): when
+several files of a topic share a prefix, they want a folder. The module names follow
+(`NumLean.Index.HTuple.Algebra`); the namespaces do not change.
+
 Inside a grouped file, each former topic is a section with a heading and the old module docstring
 as its text, and its own `variable`s:
 
@@ -181,6 +199,8 @@ passes all of them, and every failure needs a stated reason.
    `Lemmas.…`, documented, and listed in the module docstring.
 2. No file holds just one or two functions; small topics are sections of a grouped file.
 3. Each file is one level of abstraction; a reader can say in one sentence what it is for.
+   Several files of one type or subject sit in a folder named after it (`HTuple/`), next to its core
+   file (`HTuple.lean`), not as a run of prefixed names.
 4. Every public `def` has a docstring; the module docstring lists the functions and says where the
    theorems are.
 5. Not oversized: a file past about 1000 lines has one subject, and one past 2000 has a stated

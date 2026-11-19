@@ -1,11 +1,11 @@
 module
 
-public import NumLean.Index.IdxInstances
+public import NumLean.Index.Idx.Instances
 
 /-!
-# Lemmas of `Index/IdxInstances.lean`
+# Lemmas of `Index/Idx/Instances.lean`
 
-The theorems about the instances of `Index/IdxInstances.lean` that the instances do not need.
+The theorems about the instances of `Index/Idx/Instances.lean` that the instances do not need.
 -/
 
 @[expose] public section

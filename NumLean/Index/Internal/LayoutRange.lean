@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Index.Layout
-public import NumLean.Index.FinHTupleMapLemmas
+public import NumLean.Index.FinHTuple.MapLemmas
 public import NumLean.Index.Internal.LayoutInjective
 
 /-!

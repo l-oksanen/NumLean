@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Index.HTuple
-public import NumLean.Index.HTupleAlgebraLemmas
+public import NumLean.Index.HTuple.AlgebraLemmas
 
 /-!
 # Refinement of profiles
@@ -14,7 +14,7 @@ Also the operations across refined profiles: `coarsenMap`, `allCoarseningsMap`, 
 `refineMap`, `refineMap₂`, `refinedSMul`, the heterogeneous `SMul (HTuple α p) (HTuple β q)` and
 `instModuleRefined` (the module structure), with their lemmas.
 
-The theorems that the definitions and instances do not need are in `Index/HTupleRefinesLemmas.lean`.
+The theorems that the definitions and instances do not need are in `Index/HTuple/RefinesLemmas.lean`.
 -/
 
 @[expose] public section

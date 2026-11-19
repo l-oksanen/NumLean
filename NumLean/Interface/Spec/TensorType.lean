@@ -3,7 +3,7 @@ module
 public import NumLean.Storage.SetElem
 public import NumLean.Interface.Spec.LayoutMap
 public import NumLean.Index.Layout
-public import NumLean.Index.FinHTupleMapLemmas
+public import NumLean.Index.FinHTuple.MapLemmas
 public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.ShapeLemmas
