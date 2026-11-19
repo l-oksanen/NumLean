@@ -22,7 +22,9 @@ enumeration lemmas for `Nat` and `USize`. It serves `RcoNativeStep` in `NumLean/
 * `rcoNativeEntriesFrom_usize_map_toNat`: the enumeration of a `USize` range, as that of `Nat`.
 * `rangeLoop_eq_foldl`: a loop over a `USize` range, given by its unfolding equation
   `loop k s = if k < stop then loop (k + 1) (step k s) else s`, is the `Fin.foldl` of its steps at
-  `start, start + 1, …, stop - 1`.
+  `start, start + 1, …, stop - 1`; `rangeLoop_eq_foldl_dep` is the same for a loop whose state carries a
+  proof tied to the counter (`hout : size out = k.toNat + 1` of a loop that pushes at `k + 1`): the step
+  keeps the invariant, and the loop is the fold of its steps on the state without the proof.
 * `scatter_obs_eq_foldl`: the specification of every scatter kernel (a loop over the entries `k < n` of an index
   table that changes the slot `idx k`): `rangeLoop_eq_foldl` and the slot lemma `Fin.obs_foldl_eq_foldl`
   in a row. The slot lemma and the folds of the conditional updates at a slot that the table hits once or never
@@ -757,22 +759,25 @@ private theorem step_congr {stop : USize} (step : (k : USize) → k < stop → �
     (e : a = b) (ha : a < stop) (hb : b < stop) (s : σ) : step a ha s = step b hb s := by
   subst e; rfl
 
-/-- The loop from `k` is the fold of the guarded steps at `k, k + 1, …, stop - 1`. -/
-private theorem rangeLoop_eq_foldl_guarded (stop : USize) (loop : USize → σ → σ)
-    (step : (k : USize) → k < stop → σ → σ)
-    (hloop : ∀ (k : USize) (s : σ), loop k s = if hk : k < stop then loop (k + 1) (step k hk s) else s)
-    (k : USize) (s : σ) :
-    loop k s =
-      Fin.foldl (stop.toNat - k.toNat) (fun s t => guardedStep stop step (k.toNat + t.1) s) s := by
+/-- The loop from `k` is `done` of the fold of the guarded steps at `k, k + 1, …, stop - 1`; the state
+carries the invariant `P k`, which a step keeps (`hP`). -/
+private theorem rangeLoop_eq_foldl_guarded {β : Type _} (stop : USize) (P : USize → σ → Prop)
+    (done : σ → β) (loop : (k : USize) → (s : σ) → P k s → β) (step : (k : USize) → k < stop → σ → σ)
+    (hP : ∀ (k : USize) (hk : k < stop) (s : σ), P k s → P (k + 1) (step k hk s))
+    (hloop : ∀ (k : USize) (s : σ) (h : P k s),
+      loop k s h = if hk : k < stop then loop (k + 1) (step k hk s) (hP k hk s h) else done s)
+    (k : USize) (s : σ) (h : P k s) :
+    loop k s h =
+      done (Fin.foldl (stop.toNat - k.toNat) (fun s t => guardedStep stop step (k.toNat + t.1) s) s) := by
   rw [hloop]
   by_cases hk : k < stop
   · have hk' := USize.lt_iff_toNat_lt.mp hk
     have h1 := USize.toNat_add_one_of_lt hk
     simp only [hk, ↓reduceDIte]
-    rw [rangeLoop_eq_foldl_guarded stop loop step hloop (k + 1), h1]
+    rw [rangeLoop_eq_foldl_guarded stop P done loop step hP hloop (k + 1), h1]
     obtain ⟨m, hm⟩ : ∃ m, stop.toNat - k.toNat = m + 1 := ⟨stop.toNat - k.toNat - 1, by omega⟩
     rw [hm, Fin.foldl_succ, show stop.toNat - (k.toNat + 1) = m by omega]
-    congr 1
+    congr 2
     · funext s t
       simp only [Fin.val_succ, show k.toNat + 1 + t.1 = k.toNat + (t.1 + 1) by omega]
     · simp only [guardedStep, Fin.val_zero, Nat.add_zero, hk', ↓reduceDIte]
@@ -785,23 +790,40 @@ decreasing_by
   have := USize.lt_iff_toNat_lt.mp hk
   omega
 
-/-- **A range loop is a fold.** A loop over `start ≤ k < stop` with the `USize` test of the kernels,
-given by its unfolding equation `hloop` (the step may use the proof of `k < stop`), is the `Fin.foldl`
-of its steps at `start + t` for the `n = stop - start` positions `t < n` (`n` is `0` when
-`stop ≤ start`). -/
-theorem rangeLoop_eq_foldl (stop : USize) (loop : USize → σ → σ)
-    (step : (k : USize) → k < stop → σ → σ)
-    (hloop : ∀ (k : USize) (s : σ), loop k s = if hk : k < stop then loop (k + 1) (step k hk s) else s)
-    (start : USize) {n : Nat} (hn : stop.toNat - start.toNat = n) (s : σ) :
-    loop start s =
-      Fin.foldl n (fun s t => step (start.toNat + t.1).toUSize (toUSize_add_lt start stop hn t.2) s) s := by
-  rw [rangeLoop_eq_foldl_guarded stop loop step hloop start, hn]
-  congr 1
+/-- **A range loop whose state carries a proof is a fold.** A loop over `start ≤ k < stop` with the `USize`
+test of the kernels, whose state `s` comes with a proof of `P k s` tied to the counter (as
+`hout : size out = k.toNat + 1` of a loop that pushes at `k + 1`), given by its unfolding equation `hloop`,
+is `done` of the `Fin.foldl` of its steps at `start + t` for the `n = stop - start` positions `t < n`. The
+step does not see the proof; it keeps the invariant (`hP`), and `done` is what the loop returns of its last
+state (the projection to `out` when the state is a tuple). -/
+theorem rangeLoop_eq_foldl_dep {β : Type _} (stop : USize) (P : USize → σ → Prop) (done : σ → β)
+    (loop : (k : USize) → (s : σ) → P k s → β) (step : (k : USize) → k < stop → σ → σ)
+    (hP : ∀ (k : USize) (hk : k < stop) (s : σ), P k s → P (k + 1) (step k hk s))
+    (hloop : ∀ (k : USize) (s : σ) (h : P k s),
+      loop k s h = if hk : k < stop then loop (k + 1) (step k hk s) (hP k hk s h) else done s)
+    (start : USize) {n : Nat} (hn : stop.toNat - start.toNat = n) (s : σ) (h : P start s) :
+    loop start s h =
+      done (Fin.foldl n (fun s t => step (start.toNat + t.1).toUSize (toUSize_add_lt start stop hn t.2) s) s) := by
+  rw [rangeLoop_eq_foldl_guarded stop P done loop step hP hloop start s h, hn]
+  congr 2
   funext s t
   have := toUSize_add_lt start stop hn t.2
   have := stop.toNat_lt_size
   have h : start.toNat + t.1 < stop.toNat := by omega
   simp only [guardedStep, h, ↓reduceDIte]
+
+/-- **A range loop is a fold.** A loop over `start ≤ k < stop` with the `USize` test of the kernels,
+given by its unfolding equation `hloop` (the step may use the proof of `k < stop`), is the `Fin.foldl`
+of its steps at `start + t` for the `n = stop - start` positions `t < n` (`n` is `0` when
+`stop ≤ start`). `rangeLoop_eq_foldl_dep` with no proof in the state. -/
+theorem rangeLoop_eq_foldl (stop : USize) (loop : USize → σ → σ)
+    (step : (k : USize) → k < stop → σ → σ)
+    (hloop : ∀ (k : USize) (s : σ), loop k s = if hk : k < stop then loop (k + 1) (step k hk s) else s)
+    (start : USize) {n : Nat} (hn : stop.toNat - start.toNat = n) (s : σ) :
+    loop start s =
+      Fin.foldl n (fun s t => step (start.toNat + t.1).toUSize (toUSize_add_lt start stop hn t.2) s) s :=
+  rangeLoop_eq_foldl_dep stop (fun _ _ => True) id (fun k s _ => loop k s) step (fun _ _ _ _ => trivial)
+    (fun k s _ => hloop k s) start hn s trivial
 
 end RangeLoop
 

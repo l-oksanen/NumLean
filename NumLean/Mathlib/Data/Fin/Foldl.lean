@@ -9,8 +9,9 @@ public import Mathlib.Algebra.Ring.Parity
 The value of an additive loop over `Fin n`, in `AddCommMonoid` and, for the alternating sum, in
 `CommRing`. They do not apply at floats, which have no such instance. Also the loops of a `Bool` test
 (`foldl_eq_true_iff`), of a single overwriting step (`foldl_ite_eq`) and of a list-appending step
-(`foldl_append_of_step`), and `foldl_cond_start`: the conditional adds from `a` are `a` plus those from `0`, for an
-associative `+` with right unit `0` (no `AddCommMonoid`, so it applies to floats' models too).
+(`foldl_append_of_step`), the induction over the steps (`foldl_induction`), and `foldl_cond_start`: the
+conditional adds from `a` are `a` plus those from `0`, for an associative `+` with right unit `0` (no
+`AddCommMonoid`, so it applies to floats' models too).
 
 The slot lemma `obs_foldl_eq_foldl` (if every step of a `Fin.foldl` changes one slot, the observation of the
 slot `q` after the fold is the fold of the conditional updates of the slot) and the folds of the conditional
@@ -189,6 +190,18 @@ theorem foldl_cond_start {X : Type*} [Add X] [Zero X] {n : Nat} (p : Fin n → P
 theorem foldl_ite_eq {α : Type _} {n : Nat} (g : Fin n → α) (q : Nat) (hq : q < n) (a : α) :
     Fin.foldl n (fun acc t => if t.1 = q then g t else acc) a = g ⟨q, hq⟩ :=
   foldl_write_of_eq (fun t => t.1) g q a ⟨q, hq⟩ Fin.val_injective rfl
+
+/-- **Induction over a fold.** A property `motive i s` of the state `s` after `i` steps, which the start has
+(`h0`) and every step keeps (`hf`), holds after the `n` steps. The `Fin.foldl` analogue of core's
+`Array.foldl_induction`. -/
+theorem foldl_induction {σ : Type _} {n : Nat} (motive : Nat → σ → Prop) (f : σ → Fin n → σ) (init : σ)
+    (h0 : motive 0 init) (hf : ∀ (t : Fin n) (s : σ), motive t.1 s → motive (t.1 + 1) (f s t)) :
+    motive n (Fin.foldl n f init) := by
+  induction n with
+  | zero => simpa using h0
+  | succ n ih =>
+    rw [Fin.foldl_succ_last]
+    exact hf (Fin.last n) _ (ih (fun s t => f s t.castSucc) (fun t s h => hf t.castSucc s h))
 
 /-- **A fold that appends a list per step.** If every step `F t` takes a state of the list `l` to a state of
 `l ++ L t` while the length stays at most `B`, the fold of the steps takes a state of `l` to a state of

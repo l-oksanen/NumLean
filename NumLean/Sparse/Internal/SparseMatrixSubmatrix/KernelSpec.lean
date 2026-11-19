@@ -465,8 +465,11 @@ variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks
 /-- The pointer pass appends one entry per counter to the first pointer. -/
 theorem size_submatrixPointers (counts : Buffer UInt64) (m : USize) (hm : m.toNat ≤ counts.size) (cap : Nat) :
     size (submatrixPointers μ counts m hm cap) = m.toNat + 1 := by
-  rw [submatrixPointers, size_prefixLoop, size_push, size_emptyWithCapacity]
-  simp only [USize.toNat_zero]
+  have := congrArg List.length (toList_prefixLoop (μ := μ) counts m hm 0
+    (push (emptyWithCapacity (ι := μ) cap) (ofNatUSize 0 0)) (by rw [size_push, size_emptyWithCapacity]; rfl))
+  simp only [length_toList, List.length_append, List.length_map, List.length_range, size_push,
+    size_emptyWithCapacity] at this
+  rw [submatrixPointers, this]
   omega
 
 /-- **The pointers of the submatrix.** From counters `o'` equal to the numbers of the kept positions of the
@@ -491,25 +494,19 @@ theorem toNat_uget_submatrixPointers [Zero X] (L : CompressedLayout X nOuter nIn
     simp only [C, show i < outerSel.nnz by omega, ↓reduceDIte]
     exact hcounts ⟨i, by omega⟩
   have hiu : o'.1.toUSize.toNat = o'.1 := USize.toNat_toUSize_of_lt _ (by have := m.toNat_lt_size; omega)
-  have hsize0 : size (push (emptyWithCapacity (ι := μ) cap) (ofNatUSize 0 0)) = 1 := by
-    rw [size_push, size_emptyWithCapacity]
-  have htot : (0 : USize).toNat + ∑ i ∈ Finset.Ico (0 : USize).toNat m.toNat, C i ≤ L.pattern.nnz := by
-    rw [USize.toNat_zero, Nat.zero_add, ← Finset.range_eq_Ico, hm']
+  have htot : ∑ i ∈ Finset.range m.toNat, C i ≤ L.pattern.nnz := by
+    rw [hm']
     refine le_of_eq_of_le ?_ (sum_length_keptInSegment_le L.pattern outerSel innerSel)
     rw [← Fin.sum_univ_eq_sum_range C outerSel.nnz]
     refine Finset.sum_congr rfl fun i _ => ?_
     simp only [C, i.2, ↓reduceDIte]
-  rcases Nat.eq_zero_or_pos o'.1 with hi0 | hi0
-  · rw [uget_prefixLoop_of_lt counts m hm 0 0 _ _ (submatrixPointers μ counts m hm cap) rfl _ _
-      (by rw [hsize0, hiu]; omega), uget_push]
-    simp only [size_emptyWithCapacity, Nat.not_lt_zero, ↓reduceDIte]
-    have h0 := hμ 0 (Nat.succ_pos _)
-    have e0 : (0 : Nat).toUSize = 0 := rfl
-    rw [e0] at h0
-    rw [h0, hi0, Finset.range_zero, Finset.sum_empty]
-  · rw [toNat_uget_prefixLoop_of_le counts m hm C hC L.pattern.nnz hnnz hμ 0 0 _ _ (Nat.zero_le _) htot
-      (submatrixPointers μ counts m hm cap) rfl _ _ (by rw [hsize0, hiu]; omega), hsize0, hiu, USize.toNat_zero,
-      Nat.zero_add, show 0 + (o'.1 - 1) + 1 = o'.1 by omega, ← Finset.range_eq_Ico]
+  have h0 : toNat (ofNatUSize 0 0 : μ) = 0 := hμ 0 (Nat.succ_pos _)
+  -- the pointers are the running totals of the counters
+  have hL : toList (submatrixPointers μ counts m hm cap) = _ :=
+    toList_prefixLoop_of_le counts m hm C hC L.pattern.nnz hnnz hμ htot
+      (push (emptyWithCapacity (ι := μ) cap) (ofNatUSize 0 0)) (by rw [size_push, size_emptyWithCapacity]; rfl)
+      (by rw [toList_push, toList_emptyWithCapacity, h0, List.nil_append])
+  rw [← getElem_toList, List.getElem_of_eq hL, List.getElem_map, List.getElem_range, hiu]
 
 /-- **The sources against the formula.** Under the hypotheses of `toList_submatrixFill`, on the layout `L`:
 the buffer of the sources has one entry per source, entry `t` the source `t` (`submatrixSources`), so below
