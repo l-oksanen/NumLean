@@ -3,8 +3,8 @@ module
 public import NumLean.Sparse.Internal.SparseVector.Kernels
 public import NumLean.Sparse.Internal.SparseVector.OfDense
 public import NumLean.Sparse.SparseVectorPattern
-public import Mathlib.Data.List.GetD
 public import NumLean.Storage.IndexIntegerLemmas
+public import NumLean.Loop.Internal.RcoNative
 
 /-!
 # The compaction kernel of `SparseVector.ofDense`: its specification
@@ -18,15 +18,17 @@ of the indices and the flat values), without `SparseVector`:
 
 * `CompactsTo c x`: the number of entries of `c` is the number of kept positions, entry `j` of its indices is
   the position `(keptPositions nI q)[j]`, and block `j` of its values is `x` at that position;
-* `compactKernel_spec`: `compactKernel κ x` compacts `x`, when the entry type `κ` holds the positions
-  (`hκ : ∀ k < nI, toNat (ofNat k : κ) = k`) and `nI < USize.size` (so that every position of the result is read
-  by a `USize`: the logic has no bound on the size of a store, and `IndexInteger` reads only at `USize`);
-* `compactStorage_spec`: the same for `compactStorage x`, each of its three branches with its `hκ` from the laws
-  of `IndexInteger` (`toNat_ofNat` below `2 ^ 31`, `toNat_ofNat_uint64` below `2 ^ 63`, `toNat_ofNat_nat`).
+* `compactKernel_spec`: `compactKernel κ x hfit` compacts `x`, when the entry type `κ` holds the positions written
+  from their `USize` (`hκ : ∀ m < nI, toNat (ofNatUSize m m.toUSize : κ) = m`); the sizes fit (`CompactFit`:
+  `nI`, `nX` and `nI * nX` below `USize.size`), so that the counter and the offsets of the loop are exact;
+* `compactStorage_spec`: the same for `compactStorage x hfit`, each of its three branches with its `hκ` from the laws
+  of `IndexInteger` (`toNat_ofNatUSize_uint32` below `2 ^ 31`, `toNat_ofNatUSize_uint64_of_le`, `toNat_ofNatUSize_nat`).
 
-The proof is an invariant of `compactLoop` over the position `k`: the pushed positions are `(List.range k).filter P`
-(`P m` the keptness of the position `m`, `false` from `nI` on), so that a step either leaves them (`e == 0`) or
-appends `k`, and the loop ends at `k = nI` with the kept positions.
+The loop is the fold of its steps over the positions (`rangeLoop_eq_foldl`). The store of the positions is the fold
+that pushes at the kept steps, so its list of values (`IndexInteger.toList`) is the kept positions
+(`toList_foldl_ite_push` at `Q := kept`); the values pushed at the same steps are the entries there, block by block
+(`Fin.foldl_induction` over the steps with `HasFlatRepr.get_push_lt`/`get_push_eq`: after `j` steps, block `i` is the
+entry at the `i`-th kept position below `j`).
 -/
 
 @[expose] public section
@@ -84,133 +86,164 @@ private theorem map_keptOfDense (x : Tensor X I) :
   intro k _
   simp [keptNat, k.2]
 
-/-- The invariant of the loop: the store `idx` holds the positions `A` and `vals` their entries, a block each. -/
-private structure Inv {κ : Type} [IndexInteger κ] (x : Tensor X I) (A : List Nat) (idx : Store κ)
-    (vals : Ks) : Prop where
-  size_eq : size idx = A.length
-  vals_size : ArrayType.size vals = size idx * nX
-  idx_get : ∀ (j : Nat) (hj : j < size idx), (wrap idx rfl).get ⟨j, hj⟩ = A.getD j 0
-  vals_get : ∀ (j : Nat) (hj : j < size idx),
-    HasFlatRepr.get (X := X) vals (j * nX) (by rw [vals_size]; exact Nat.mul_add_le_mul_of_lt _ hj) =
-      entryNat x (A.getD j 0)
-
-private theorem length_filter_range_le (P : Nat → Bool) (k : Nat) :
-    ((List.range k).filter P).length ≤ k :=
-  (List.length_filter_le _ _).trans (List.length_range.le)
-
-/-- **The loop invariant.** From the position `k` on, with the positions `(List.range k).filter keptNat` pushed,
-`compactLoop` ends with the kept positions `(List.range nI).filter keptNat` pushed. -/
-private theorem compactLoop_inv {κ : Type} [IndexInteger κ] (x : Tensor X I)
-    (hκ : ∀ m, m < nI → toNat (ofNat m : κ) = m) (hI : nI < USize.size) :
-    ∀ (d k : Nat) (idx : Store κ) (vals : Ks) (hv : ArrayType.size vals = size idx * nX),
-      nI - k = d → k ≤ nI → Inv x ((List.range k).filter (keptNat x)) idx vals →
-      Inv x ((List.range nI).filter (keptNat x))
-        (compactLoop (X := X) (κ := κ) x.data x.size_data k idx vals hv).1.1
-        (compactLoop (X := X) (κ := κ) x.data x.size_data k idx vals hv).1.2 := by
-  intro d
-  induction d with
-  | zero =>
-    intro k idx vals hv hd hk hinv
-    have hk' : k = nI := by omega
-    subst hk'
-    rw [compactLoop]
-    simpa only [Nat.lt_irrefl, ↓reduceDIte] using hinv
-  | succ d ih =>
-    intro k idx vals hv hd hk hinv
-    have hk' : k < nI := by omega
-    have hoff : k * nX + nX ≤ ArrayType.size x.data := by
-      rw [x.size_data]; exact Nat.mul_add_le_mul_of_lt _ hk'
-    have hex : x[(fromFin ⟨k, hk'⟩ : I)] = HasFlatRepr.get (X := X) x.data (k * nX) hoff :=
-      getElem_fromFin_eq_get x k hk' hoff
-    have hP : keptNat x k = !(HasFlatRepr.get (X := X) x.data (k * nX) hoff == 0) := by
-      simp only [keptNat, hk', ↓reduceDIte, hex]
-    have hE : entryNat x k = HasFlatRepr.get (X := X) x.data (k * nX) hoff := by
-      simp only [entryNat, hk', ↓reduceDIte, hex]
-    have hAle := length_filter_range_le (keptNat x) k
-    rw [compactLoop]
-    simp only [hk', ↓reduceDIte]
-    split
-    · rename_i he
-      have hP' : keptNat x k = false := by rw [hP, he]; rfl
-      refine ih (k + 1) idx vals hv (by omega) (by omega) ?_
-      rw [List.range_succ, List.filter_append]
-      simpa [hP'] using hinv
-    · rename_i he
-      have hP' : keptNat x k = true := by rw [hP]; simpa using he
-      refine ih (k + 1) _ _ _ (by omega) (by omega) ?_
-      rw [List.range_succ, List.filter_append]
-      simp only [List.filter_cons, List.filter_nil, hP', ↓reduceIte]
-      have hsz := hinv.size_eq
-      have hU : ∀ j, j ≤ k → j < USize.size := fun j hj => by omega
-      have hvs : ArrayType.size (HasFlatRepr.push (X := X) vals
-          (HasFlatRepr.get (X := X) x.data (k * nX) hoff)) = (size (push idx (ofNat k)) * nX) := by
-        rw [HasFlatRepr.size_push, size_push, hinv.vals_size]
-        exact (Nat.succ_mul _ _).symm
-      refine ⟨?_, hvs, ?_, ?_⟩
-      · simp [size_push, hsz]
-      · intro j hj
-        by_cases hjs : j < size idx
-        · rw [get_wrap_push_lt idx _ j hj hjs (hU j (by omega)), hinv.idx_get j hjs,
-            List.getD_append _ _ _ _ (by omega)]
-        · have hj' : j = size idx := by rw [size_push] at hj; omega
-          rw [get_wrap_push_size idx _ j hj hj' (hU j (by omega)), hκ k hk', List.getD_append_right _ _ _ _ (by omega)]
-          simp [hj', hsz]
-      · intro j hj
-        by_cases hjs : j < size idx
-        · rw [HasFlatRepr.get_push_lt vals (j * nX) _
-            (by rw [hinv.vals_size]; exact Nat.mul_add_le_mul_of_lt _ hjs), hinv.vals_get j hjs, List.getD_append _ _ _ _ (by omega)]
-        · have hj' : j = size idx := by rw [size_push] at hj; omega
-          have hoffj : j * nX = ArrayType.size vals := by rw [hj', hinv.vals_size]
-          simp only [hoffj]
-          rw [HasFlatRepr.get_push_eq, List.getD_append_right _ _ _ _ (by omega)]
-          simp only [hj', hsz, Nat.sub_self, List.getD_cons_zero]
-          exact hE.symm
-
-/-- A store and values with the invariant at the kept positions are the compaction. -/
-private theorem compactsTo_of_inv {κ : Type} [IndexInteger κ] (x : Tensor X I)
+/-- A store and values whose list of positions is the kept positions and whose block `i` is the entry of `x` at the
+`i`-th kept position are the compaction. -/
+private theorem compactsTo_of_toList {κ : Type} [IndexInteger κ] (x : Tensor X I)
     (r : { r : Store κ × Ks // ArrayType.size r.2 = size r.1 * nX })
-    (hinv : Inv x ((List.range nI).filter (keptNat x)) r.1.1 r.1.2) :
+    (hidx : toList r.1.1 = (keptOfDense x).map (·.1))
+    (hvals : ∀ (i : Nat) (hi : i < (keptOfDense x).length),
+      HasFlatRepr.get (X := X) r.1.2 (i * nX) (by
+        rw [r.2, ← length_toList, hidx, List.length_map]; exact Nat.mul_add_le_mul_of_lt _ hi) =
+        x[(fromFin (keptOfDense x)[i] : I)]) :
     CompactsTo (⟨size r.1.1, wrap r.1.1 rfl, r.1.2, r.2⟩ : Compacted Ks nX) x := by
-  have hL := map_keptOfDense x
-  have hlen : size r.1.1 = (keptOfDense x).length := by
-    rw [hinv.size_eq, ← hL, List.length_map]
-  refine ⟨hlen, fun j hj => ?_, fun j hj => ?_⟩
-  · have hj' : j < size r.1.1 := hlen ▸ hj
-    refine (hinv.idx_get j hj').trans ?_
-    rw [← hL, List.getD_eq_getElem _ _ (by simpa using hj), List.getElem_map]
-  · have hj' : j < size r.1.1 := hlen ▸ hj
-    refine (hinv.vals_get j hj').trans ?_
-    rw [← hL, List.getD_eq_getElem _ _ (by simpa using hj), List.getElem_map]
-    simp only [entryNat, (keptOfDense x)[j].2, ↓reduceDIte]
+  have hlen : size r.1.1 = (keptOfDense x).length := by rw [← length_toList, hidx, List.length_map]
+  refine ⟨hlen, fun j hj => ?_, fun j hj => hvals j hj⟩
+  have h := getElem_toList_wrap r.1.1 j (by rw [length_toList, hlen]; exact hj)
+  refine h.symm.trans ?_
+  rw [List.getElem_of_eq hidx, List.getElem_map]
 
-/-- **The compaction kernel.** If the entry type `κ` holds every position below `nI` and `nI < USize.size`, the
-result of `compactKernel κ x` has the kept positions of `x`, in order, with their entries. -/
+/-- **The compaction kernel.** If the entry type `κ` holds every position below `nI` (written from its `USize`,
+`ofNatUSize`) and the sizes fit, the result of `compactKernel κ x` has the kept positions of `x`, in order, with
+their entries. The loop is the fold of its steps over the positions (`rangeLoop_eq_foldl`); the positions pushed are
+the kept ones (`toList_foldl_ite_push`), and the value blocks are their entries (`Fin.foldl_induction`, with
+`HasFlatRepr.get_push_lt`/`get_push_eq`). -/
 theorem compactKernel_spec (κ : Type) [IndexInteger κ] (x : Tensor X I)
-    (hκ : ∀ m, m < nI → toNat (ofNat m : κ) = m) (hI : nI < USize.size) :
-    CompactsTo (compactKernel (Ks := Ks) κ x) x :=
-  compactsTo_of_inv x _ (compactLoop_inv x hκ hI nI 0 (emptyWithCapacity 0)
-    (ArrayType.emptyWithCapacity 0)
-    (by rw [size_emptyWithCapacity, ArrayType.size_emptyWithCapacity, Nat.zero_mul]) (by omega)
-    (Nat.zero_le _)
-    ⟨by simp [size_emptyWithCapacity], by simp [size_emptyWithCapacity, ArrayType.size_emptyWithCapacity],
-      fun j hj => by simp [size_emptyWithCapacity] at hj,
-      fun j hj => by simp [size_emptyWithCapacity] at hj⟩)
+    (hκ : ∀ m, m < nI → toNat (ofNatUSize m m.toUSize : κ) = m) (hfit : CompactFit nI nX) :
+    CompactsTo (compactKernel (Ks := Ks) κ x hfit) x := by
+  have hn : nI.toUSize.toNat = nI := USize.toNat_toUSize_of_lt _ hfit.1
+  -- the state and the step of the loop at the position `k`
+  let σ := { r : Store κ × Ks // ArrayType.size r.2 = size r.1 * nX }
+  have hoff : ∀ (k : USize), k < nI.toUSize → (k * nX.toUSize).toNat + nX ≤ ArrayType.size x.data :=
+    fun k hk => by
+      rw [x.size_data]
+      exact (USize.toNat_mul_toUSize_block k nX nI (hn ▸ USize.lt_iff_toNat_lt.mp hk) hfit.2.2).2
+  let step : (k : USize) → k < nI.toUSize → σ → σ := fun k hk r =>
+    if HasFlatRepr.uget (X := X) x.data (k * nX.toUSize) (hoff k hk) == 0 then r
+    else ⟨(push r.1.1 (ofNatUSize k.toNat k),
+        HasFlatRepr.push r.1.2 (HasFlatRepr.uget (X := X) x.data (k * nX.toUSize) (hoff k hk))),
+      by rw [size_push, HasFlatRepr.size_push, r.2, Nat.add_mul, Nat.one_mul]⟩
+  let r0 : σ := ⟨(emptyWithCapacity 0, ArrayType.emptyWithCapacity 0),
+    by rw [size_emptyWithCapacity, ArrayType.size_emptyWithCapacity, Nat.zero_mul]⟩
+  have hloop := rangeLoop_eq_foldl nI.toUSize
+    (fun k (r : σ) => compactLoop (X := X) x.data x.size_data nI.toUSize hn nX.toUSize
+      (USize.toNat_toUSize_of_lt _ hfit.2.1) hfit k r.1.1 r.1.2 r.2) step
+    (fun k r => by
+      rw [compactLoop]
+      by_cases hk : k < nI.toUSize
+      · simp only [hk, ↓reduceDIte, step]
+        split <;> rfl
+      · simp only [hk, ↓reduceDIte]; rfl)
+    0 (n := nI) (by rw [hn, USize.toNat_zero, Nat.sub_zero]) r0
+  -- the step at the position `t` reads the entry of `x` at `t`
+  have hpos : ∀ t : Fin nI, ((0 : USize).toNat + t.1).toUSize.toNat = t.1 := fun t => by
+    rw [USize.toNat_zero, Nat.zero_add]; exact USize.toNat_toUSize_of_lt _ (Nat.lt_trans t.2 hfit.1)
+  have he : ∀ (t : Fin nI) (h : (((0 : USize).toNat + t.1).toUSize * nX.toUSize).toNat + nX ≤
+      ArrayType.size x.data),
+      HasFlatRepr.uget (X := X) x.data (((0 : USize).toNat + t.1).toUSize * nX.toUSize) h =
+        x[(fromFin t : I)] := by
+    intro t h
+    have hm := (USize.toNat_mul_toUSize_block ((0 : USize).toNat + t.1).toUSize nX nI
+      (by rw [hpos]; exact t.2) hfit.2.2).1
+    rw [HasFlatRepr.uget_eq, getElem_fromFin_eq_get x t.1 t.2
+      (by rw [x.size_data]; exact Nat.mul_add_le_mul_of_lt _ t.2)]
+    exact HasFlatRepr.get_congr _ _ rfl _ _ (by rw [hm, hpos]) _ _
+  -- the store: the positions pushed at the kept steps
+  let p : Fin nI → Bool := fun t => !(x[(fromFin t : I)] == 0)
+  let y : Fin nI → κ := fun t => ofNatUSize t.1 t.1.toUSize
+  have hidxStep : ∀ (t : Fin nI) (r : σ),
+      (step ((0 : USize).toNat + t.1).toUSize (toUSize_add_lt 0 nI.toUSize
+          (by rw [hn, USize.toNat_zero, Nat.sub_zero]) t.2) r).1.1 =
+        if (fun _ => ()) t = () then (fun t s => if p t = true then push s (y t) else s) t r.1.1 else r.1.1 := by
+    intro t r
+    simp only [step, he, p, y, ↓reduceIte]
+    have hu : ((0 : USize).toNat + t.1).toUSize = t.1.toUSize := by rw [USize.toNat_zero, Nat.zero_add]
+    by_cases h0 : (x[(fromFin t : I)] == 0) = true
+    · simp [h0]
+    · have h0' : (x[(fromFin t : I)] == 0) = false := by simpa using h0
+      simp only [h0', Bool.false_eq_true, ↓reduceIte, Bool.not_false]
+      rw [hpos, hu]
+  have hidx := Fin.obs_foldl_eq_foldl (fun t r => step ((0 : USize).toNat + t.1).toUSize (toUSize_add_lt 0
+      nI.toUSize (by rw [hn, USize.toNat_zero, Nat.sub_zero]) t.2) r) (fun r : σ => r.1.1) (fun _ => ())
+    (fun t s => if p t = true then push s (y t) else s) () hidxStep r0
+  simp only [↓reduceIte] at hidx
+  have hlist : toList (Fin.foldl nI (fun r t => step ((0 : USize).toNat + t.1).toUSize
+      (toUSize_add_lt 0 nI.toUSize (by rw [hn, USize.toNat_zero, Nat.sub_zero]) t.2) r) r0).1.1 =
+      (keptOfDense x).map (·.1) := by
+    rw [hidx, toList_foldl_ite_push (fun t => p t = true) y]
+    simp only [r0, toList_emptyWithCapacity, List.nil_append, keptOfDense, keptPositions]
+    refine List.map_congr_left fun t _ => ?_
+    exact hκ t.1 t.2
+  -- the values: the entries of `x` at the kept positions, a block each
+  have hvals := Fin.foldl_induction (motive := fun j (r : σ) =>
+      ∃ hs : ArrayType.size r.1.2 = ((List.range j).filter (keptNat x)).length * nX,
+        ∀ (i : Nat) (hi : i < ((List.range j).filter (keptNat x)).length),
+          HasFlatRepr.get (X := X) r.1.2 (i * nX) (by rw [hs]; exact Nat.mul_add_le_mul_of_lt _ hi) =
+            entryNat x ((List.range j).filter (keptNat x))[i])
+    (fun r t => step ((0 : USize).toNat + t.1).toUSize (toUSize_add_lt 0 nI.toUSize
+      (by rw [hn, USize.toNat_zero, Nat.sub_zero]) t.2) r) r0
+    ⟨by simp [r0, ArrayType.size_emptyWithCapacity], fun i hi => by simp at hi⟩
+    (fun t r h => by
+      obtain ⟨hs, hv⟩ := h
+      have hK : keptNat x t.1 = !(x[(fromFin t : I)] == 0) := by simp only [keptNat, t.2, ↓reduceDIte]
+      have hE : entryNat x t.1 = x[(fromFin t : I)] := by simp only [entryNat, t.2, ↓reduceDIte]
+      by_cases h0 : (x[(fromFin t : I)] == 0) = true
+      · have hst : step ((0 : USize).toNat + t.1).toUSize (toUSize_add_lt 0 nI.toUSize
+            (by rw [hn, USize.toNat_zero, Nat.sub_zero]) t.2) r = r := by
+          simp only [step, he, h0, ↓reduceIte]
+        rw [hst]
+        have hA : (List.range (t.1 + 1)).filter (keptNat x) = (List.range t.1).filter (keptNat x) := by
+          rw [List.range_succ, List.filter_append]; simp [hK, h0]
+        rw [hA]
+        exact ⟨hs, hv⟩
+      · have hst : (step ((0 : USize).toNat + t.1).toUSize (toUSize_add_lt 0 nI.toUSize
+            (by rw [hn, USize.toNat_zero, Nat.sub_zero]) t.2) r).1.2 =
+            HasFlatRepr.push r.1.2 x[(fromFin t : I)] := by
+          simp only [step, he, h0, Bool.false_eq_true, ↓reduceIte]
+        have hA : (List.range (t.1 + 1)).filter (keptNat x) = (List.range t.1).filter (keptNat x) ++ [t.1] := by
+          rw [List.range_succ, List.filter_append]; simp [hK, h0]
+        rw [hA]
+        refine ⟨by rw [hst, HasFlatRepr.size_push, hs, List.length_append, List.length_singleton,
+          Nat.add_mul, Nat.one_mul], fun i hi => ?_⟩
+        rw [List.length_append, List.length_singleton] at hi
+        have hbound : i * nX + nX ≤ ArrayType.size (HasFlatRepr.push (X := X) r.1.2 x[(fromFin t : I)]) := by
+          rw [HasFlatRepr.size_push, hs]
+          have := Nat.mul_le_mul_right nX (show i ≤ ((List.range t.1).filter (keptNat x)).length by omega)
+          omega
+        rw [HasFlatRepr.get_congr _ _ hst _ _ rfl _ hbound]
+        by_cases hil : i < ((List.range t.1).filter (keptNat x)).length
+        · rw [HasFlatRepr.get_push_lt r.1.2 (i * nX) _ (by rw [hs]; exact Nat.mul_add_le_mul_of_lt _ hil),
+            hv i hil, List.getElem_append_left hil]
+        · have hi' : i = ((List.range t.1).filter (keptNat x)).length := by omega
+          have hoffi : i * nX = ArrayType.size r.1.2 := by rw [hs, hi']
+          rw [HasFlatRepr.get_congr _ _ rfl _ _ hoffi _ (HasFlatRepr.size_add_le_size_push r.1.2 _),
+            HasFlatRepr.get_push_eq, List.getElem_append_right (by omega)]
+          simp only [hi', Nat.sub_self, List.getElem_cons_zero, hE])
+  obtain ⟨hs, hv⟩ := hvals
+  -- the kernel is the fold, which holds the kept positions and their entries
+  have hk : (keptOfDense x).map (·.1) = (List.range nI).filter (keptNat x) := map_keptOfDense x
+  have key := compactsTo_of_toList x _ hlist fun i hi => by
+    have hi' : i < ((List.range nI).filter (keptNat x)).length := by rw [← hk, List.length_map]; exact hi
+    refine (hv i hi').trans ?_
+    rw [List.getElem_of_eq hk.symm, List.getElem_map]
+    simp only [entryNat, (keptOfDense x)[i].2, ↓reduceDIte]
+  rw [← hloop] at key
+  exact key
 
 /-- **`compactStorage`.** The compaction in the entry type that `nI` chooses: each of the three branches has its
 `hκ` from the laws of `IndexInteger`. -/
-theorem compactStorage_spec (x : Tensor X I) (hI : nI < USize.size) :
-    CompactsTo (compactStorage (Ks := Ks) x) x := by
+theorem compactStorage_spec (x : Tensor X I) (hfit : CompactFit nI nX) :
+    CompactsTo (compactStorage (Ks := Ks) x hfit) x := by
   unfold compactStorage
   split_ifs with h1 h2
-  · exact compactKernel_spec UInt32 x (fun m hm => IndexInteger.toNat_ofNat m (by omega)) hI
-  · exact compactKernel_spec UInt64 x (fun m hm => toNat_ofNat_uint64 m (by omega)) hI
-  · exact compactKernel_spec Nat x (fun m _ => toNat_ofNat_nat m) hI
+  · exact compactKernel_spec UInt32 x (fun m hm => toNat_ofNatUSize_uint32 h1 m hm) hfit
+  · exact compactKernel_spec UInt64 x (fun m hm => toNat_ofNatUSize_uint64_of_le (Nat.le_of_lt hfit.1) m hm) hfit
+  · exact compactKernel_spec Nat x (fun m _ => toNat_ofNatUSize_nat m _) hfit
 
 /-! ### `ofDense` -/
 
 /-- The kept positions of `x` as a sparse pattern and the values there, by the formula: the indices are
 `IndexArray.ofFn nI …` (the storage is chosen from the bound `nI`), the values are `Tensor.ofFn` of the kept
-entries. The meaning of `ofDense`, and its branch where `nI` does not fit a `USize`. `nospecialize`: it is the cold
+entries. The meaning of `ofDense`, and its branch where the sizes do not fit a `USize`. `nospecialize`: it is the cold
 branch, called once, so that the compiled `ofDense` has no copy of it. -/
 @[noinline, nospecialize] def ofDenseFormula (x : Tensor X I) :
     (p : Pattern nI) × Tensor X (Fin p.nnz) :=
@@ -250,13 +283,14 @@ theorem sigma_eq_of_entries {p q : Pattern nI} (v : Tensor X (Fin p.nnz)) (w : T
   rfl
 
 /-- The kept positions and their entries, as a pattern and its values: the compaction kernel in the entry type
-that `nI` chooses, `compactStorage`, if `nI` fits a `USize`, and the formula otherwise. The indices are the
+that `nI` chooses, `compactStorage`, if the sizes fit a `USize` (`CompactFit`), and the formula otherwise. The indices are the
 store of the kernel, the values its flat data; sortedness and boundedness are proved from the spec of the kernel
 (`compactStorage_spec`): its positions are the kept ones, in increasing order. There is no input array of
-indices, and the loop counts with `Nat` and writes `ofNat k`, exact in the width that `nI` chooses. -/
+indices, and the loop counts with a `USize` and writes `ofNatUSize k`, exact in the width that `nI` chooses; the
+size test is `CompactFit` (`nI`, `nX` and `nI * nX` fit a `USize`). -/
 @[inline] def ofDense (x : Tensor X I) : (p : Pattern nI) × Tensor X (Fin p.nnz) :=
-  if hI : nI < USize.size then
-    let c := compactStorage (Ks := Ks) x
+  if hI : CompactFit nI nX then
+    let c := compactStorage (Ks := Ks) x hI
     let hc := compactStorage_spec (Ks := Ks) x hI
     ⟨⟨c.nnz, (Quot.mk _ c.indices : IndexArray c.nnz),
         (sorted_bounded_of_entries _ (pairwise_keptPositions nI _) c.nnz hc.nnz_eq _

@@ -118,14 +118,18 @@ values against the model. -/
 def checkKernel (κ : Type) [IndexInteger κ] (w : Nat) (n variant seed : Nat) : IO Unit := do
   let d : Tensor Float64 (Fin n) := Tensor.ofFn fun i => denseValue variant seed i.1
   let model := keptModel n variant seed
-  let c := SparseVector.Internal.compactKernel κ d
-  check (c.nnz == model.length) s!"compactKernel nnz at width {w} (n = {n}, variant {variant})"
-  check (c.indices.width == w) s!"compactKernel width {c.indices.width}, expected {w}"
-  let vals : Tensor Float64 (Fin c.nnz) := ⟨c.values, c.size_values⟩
-  for h : k in [0:c.nnz] do
-    check (c.indices.get ⟨k, h.2.1⟩ == model[k]!.1) s!"compactKernel index {k} at width {w} (n = {n})"
-    check ((vals[(⟨k, h.2.1⟩ : Fin c.nnz)]).toBits == model[k]!.2.toBits)
-      s!"compactKernel value {k} at width {w} (n = {n})"
+  -- the size test of the caller (`ofDense`): the sizes fit a `USize`
+  if hfit : SparseVector.Internal.CompactFit n 1 then
+    let c := SparseVector.Internal.compactKernel κ d hfit
+    check (c.nnz == model.length) s!"compactKernel nnz at width {w} (n = {n}, variant {variant})"
+    check (c.indices.width == w) s!"compactKernel width {c.indices.width}, expected {w}"
+    let vals : Tensor Float64 (Fin c.nnz) := ⟨c.values, c.size_values⟩
+    for h : k in [0:c.nnz] do
+      check (c.indices.get ⟨k, h.2.1⟩ == model[k]!.1) s!"compactKernel index {k} at width {w} (n = {n})"
+      check ((vals[(⟨k, h.2.1⟩ : Fin c.nnz)]).toBits == model[k]!.2.toBits)
+        s!"compactKernel value {k} at width {w} (n = {n})"
+  else
+    check false s!"compactKernel: the sizes do not fit a USize (n = {n})"
 
 def runOfDense : IO Unit := do
   for n in [0, 1, 2, 300] do

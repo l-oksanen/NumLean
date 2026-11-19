@@ -133,8 +133,8 @@ not: `-0.0 == 0.0`, so `-0.0` is dropped (and `toDense` gives back `0.0`), and `
 kept. At run time one pass over the entries pushes the kept positions, in the entry type that `nI` chooses
 (`IndexArray.ofFn`'s rule), and the kept values (`Internal/SparseVector/Kernels.lean`); sortedness and
 boundedness of the indices are proved from the kernel's spec (`Internal/SparseVector/OfDenseSpec.lean`), not
-checked. It is `@[inline]` and generic in `X`, so that a caller specialises it; where `nI` does not fit a
-`USize` the indices and values are the formula of `ofDense_eq`. -/
+checked. It is `@[inline]` and generic in `X`, so that a caller specialises it; where `nI`, `nX` or `nI * nX` does
+not fit a `USize` the indices and values are the formula of `ofDense_eq`. -/
 @[inline] def ofDense [BEq X] (x : Tensor X I) : SparseVector X I :=
   ⟨(Internal.ofDense x).1, (Internal.ofDense x).2⟩
 
