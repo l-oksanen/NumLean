@@ -138,6 +138,21 @@ variable {n : Nat}
 @[inline] def entry (x : Quot (Storage.Equiv (n := n))) (i : Fin n) : Nat :=
   Quot.lift (fun a : Storage n => a.get i) (fun _ _ h => h i) x
 
+/-- Entry `i` of an array as a `USize`, read at the `USize` position `i` (`Storage.ugetUSize`): one match on the
+storage, then at the 32-bit and 64-bit storages one word read and `UInt32.toUSize`/`UInt64.toUSize`, with no `Nat`
+formed and no size test. It is `(entry x i).toUSize` for every entry (`uentry_eq`, no bound on the entries), so it
+is exact where the entry fits a `USize`. The accessors that use an entry as a position or a bound
+(`CompressedPattern.Internal.ustart`, `ustop`) read with it; `entry`, the value of the entry, keeps the `Nat`
+conversion of the word. -/
+@[inline] def uentry (x : Quot (Storage.Equiv (n := n))) (i : USize) (hi : i.toNat < n) : USize :=
+  Quot.lift (fun a : Storage n => a.ugetUSize i hi)
+    (fun a b h => by rw [Storage.ugetUSize_eq, Storage.ugetUSize_eq, h]) x
+
+/-- The `USize` read of an entry is the truncation of its value, for every entry. -/
+theorem uentry_eq (x : Quot (Storage.Equiv (n := n))) (i : USize) (hi : i.toNat < n) :
+    uentry x i hi = (entry x ⟨i.toNat, hi⟩).toUSize := by
+  induction x using Quot.ind with | _ a => exact Storage.ugetUSize_eq a i hi
+
 /-- Run `k` on the stored entries of `x`, at the entry type of its storage, if `n < USize.size`, and the
 formula otherwise (the size rule of the module docstring). `k` receives the store `s`, its size, the size
 rule `n < USize.size` and the link `hx` of `s` to `x`; `hk` says that it computes the formula on every

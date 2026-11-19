@@ -132,6 +132,37 @@ theorem start_eq (o : Fin nOuter) : p.start o = p.pointers[o.1] := rfl
 
 theorem stop_eq (o : Fin nOuter) : p.stop o = p.pointers[o.1 + 1] := rfl
 
+/-- The start of the segment `o` as a `USize`, read at the `USize` position `o`: `pointers[o]` by the machine-word
+read `IndexArray.Internal.uentry` (a word read and its `USize` conversion, no `Nat` formed). It is
+`(p.start o).toUSize` (`Internal.ustart_eq`). -/
+@[inline] def Internal.ustart (o : USize) (ho : o.toNat < nOuter) : USize :=
+  IndexArray.Internal.uentry p.pointers o (Nat.lt_succ_of_lt ho)
+
+/-- The position `o + 1` of the pointers, in `USize` arithmetic, is a position of the pointers: it is `o.toNat + 1`
+or, where it wraps, `0`. -/
+theorem Internal.toNat_add_one_lt (o : USize) (ho : o.toNat < nOuter) : (o + 1).toNat < nOuter + 1 := by
+  rw [USize.toNat_add, USize.toNat_one]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (Nat.succ_lt_succ ho)
+
+/-- The end of the segment `o` as a `USize`, read at the `USize` position `o + 1` (a `USize` addition, no `Nat`
+arithmetic): `pointers[o + 1]` by the machine-word read `IndexArray.Internal.uentry`. It is `(p.stop o).toUSize`
+where `o + 1` does not wrap (`Internal.ustop_eq`). -/
+@[inline] def Internal.ustop (o : USize) (ho : o.toNat < nOuter) : USize :=
+  IndexArray.Internal.uentry p.pointers (o + 1) (Internal.toNat_add_one_lt o ho)
+
+theorem Internal.ustart_eq (o : USize) (ho : o.toNat < nOuter) :
+    Internal.ustart p o ho = (p.start ⟨o.toNat, ho⟩).toUSize :=
+  IndexArray.Internal.uentry_eq_getElem _ _ _
+
+theorem Internal.ustop_eq (o : USize) (ho : o.toNat < nOuter) (hU : o.toNat + 1 < USize.size) :
+    Internal.ustop p o ho = (p.stop ⟨o.toNat, ho⟩).toUSize := by
+  have e : (o + 1).toNat = o.toNat + 1 := by
+    rw [USize.toNat_add, USize.toNat_one, Nat.mod_eq_of_lt hU]
+  refine (IndexArray.Internal.uentry_eq_getElem _ _ _).trans ?_
+  show (p.pointers.get ⟨(o + 1).toNat, _⟩).toUSize = (p.pointers.get _).toUSize
+  congr 2
+  exact Fin.ext e
+
 theorem start_le_stop (o : Fin nOuter) : p.start o ≤ p.stop o :=
   p.pointersValid.le_of_le (Fin.le_def.2 (by simp))
 

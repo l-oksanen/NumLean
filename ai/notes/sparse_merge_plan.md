@@ -1895,6 +1895,30 @@ Step s19: `decideMem`, `sortedLT_toList` and `eq_of_mem` (namespace `SparseVecto
   have the same lines as at `1416f08` except `MergeDispatch.lean` (138 → 251, step s19, the formula of `add`); no
   combinator file was created.
 
+- Step s28 (machine-word reads of stored entries, item 8; the owner's decision of 2026-11-19 on s28, option B). The
+  `Nat`-valued read `x[i]` (`IndexArray.get` → `Internal.entry` → `Storage.get`) is unchanged: its offset is already a
+  `USize` (`Bytes.unboxIndex` of the `Fin`, one shift, `ureadUInt32`/`ureadUInt64`), and it keeps `UInt32.toNat`/
+  `UInt64.toNat`; no top bit is masked, in the code or in the logic, and no bound on the stored words is added. New,
+  all internal: `IndexArray.Storage.ugetUSize` (entry `i` at a `USize` position, to a `USize`: the word read and
+  `UInt32.toUSize`/`UInt64.toUSize`, `USize.ofNat` at the `Nat` storage) with `ugetUSize_eq` (it is
+  `(a.get ⟨i.toNat, _⟩).toUSize`, every entry, no bound); `IndexArray.Internal.uentry` (its lift through the quotient)
+  with `uentry_eq` and, on `IndexArray`, `uentry_eq_getElem` (`= x[i.toNat].toUSize`); `CompressedPattern.Internal.ustart`
+  and `ustop` (`pointers[o]`, `pointers[o + 1]` by `uentry`, the `o + 1` a `USize.add`) with `ustart_eq`, `ustop_eq`
+  (`= (p.start ⟨o.toNat, _⟩).toUSize`, `ustop_eq` where `o.toNat + 1 < USize.size`) and `toNat_add_one_lt` (the
+  position `o + 1` is a position of the pointers, wrapped or not). No public statement changed, nothing was deleted,
+  no `@[csimp]` was needed (the new reads are new definitions; the logical definitions are untouched). The `start`
+  and `stop` that return a `Nat` keep their definitions; `ustart`/`ustop` are for the search of `A[i, j]` (s29),
+  which still calls `find` on the `Nat` bounds.
+  The kernels that use a stored entry as a position in a dense tensor (`gatherAt`, the scalar, dense-matrix and
+  block products in both forms, the diagonal, the symmetry fold, COO and sparse-vector `toDense`, `axpy`) already
+  read the store word and convert it with `IndexInteger.toUSize` (`UInt32.toUSize`/`UInt64.toUSize`): in their IR
+  families `UInt32.toNat`/`UInt64.toNat` occur only in the cold formulas (`gatherAtFormula`, `segmentProductFormula`,
+  `CooTensor.Internal.toDenseFormula`), so no kernel changed. Seen in the IR and not changed (not a read of a stored
+  entry): the per-entry loop of `gatherAtKernel` (`Buffer.ofFnBlocks.loop`) turns its `USize` counter into the
+  `Fin` of `ofFnBlocks` and back (`USize.toNat`, then `USize.ofNat` of `i.val.toUSize`) and converts `nX` by
+  `USize.ofNat` at every entry; this is the counter of `ArrayType.ofFnBlocks`, for a later step of item 8.
+  `Tests/IR/SparseAccessIR.lean` pins all of this (its docstring lists what each family may contain).
+
 #### 5. Element access before the changes
 
 State of the library: `1416f08` (`lake build NumLean --no-build` reports the build up to date). Nothing of this section is in the
@@ -2215,6 +2239,11 @@ tests, the benchmark) are added by that step with their lines. The column "lines
 - Step s19 (one model for `add`): `lake build NumLeanAll Tests tests`: `Build completed successfully (8375 jobs).`, no warning line. This builds `Tests/IR/SparseVectorIR.lean`, whose assertions are unchanged and which names `addFormula`, and `Tests/Sparse/SparseVectorAddRun.lean`, whose model is now the library's `SparseVector.Internal.mergeList` and whose `kernelRuns` check is unchanged. `lake exe tests` ends with `tests done!`, exit 0. `scripts/lint-layout.sh` exits 0. `AGENTS.md` was regenerated: `Sparse/Internal/` has 63 files and `Sparse/Internal/SparseVector/` 11. `git grep` finds none of `MergesTo`, `mergeValues`, `sorted_bounded_of_mergesTo` or `Union.lean` in `NumLean`, `Tests` or `Benchmarks`. Line counts: `Add.lean` 369 → 386, `MergeSpec.lean` 528 → 367, `MergeDispatch.lean` 138 → 251, `SparseVectorPattern.lean` 102 → 157, and `Union.lean` (109) is deleted. Net: 1246 → 1161 lines.
 - Step s20 (merge spec through `toList`, `mergeLoop` reads at `USize` offsets): `lake build NumLeanAll Tests tests`, `lake exe tests` and `scripts/lint-layout.sh`: see the answer of the step; `Tests/IR/SparseVectorIR.lean` builds with the assertions unchanged (the `Nat.mul` exemption of `addProbe` stays, for the pushes, six `Nat.mul` in a `mergeLoop` copy without it). `Tests/Sparse/SparseVectorAddRun.lean` is unchanged and passes in the tests binary.
 - Step s21 (item 2 closed as not unified): no code changed; only this note (the text of item 2, the exit criterion, Phase 6 item 2, record section 4). `git status` lists only `ai/notes/sparse_merge_plan.md`; `scripts/lint-layout.sh` exits 0; `AGENTS.md` needs no regeneration (no module added or removed).
+- Step s28 (machine-word reads of stored entries): `lake build NumLeanAll Tests`: `Build completed successfully (4202 jobs).`, no
+  warning line; `scripts/lint-layout.sh` exits 0 and `--agents` matches `AGENTS.md`. It builds the
+  new `Tests/IR/SparseAccessIR.lean` (imported by `Tests.lean`): six `Nat`-valued probes (a), eight `USize`-valued probes
+  (b), two value probes (c) and thirteen kernel probes (d), all passing. A temporary assertion that `idxArrayEntry`
+  lacks `UInt64.toNat` failed as it should (the error "IR of … mentions UInt64.toNat") and was removed.
 - The after-values of the IR (and the benchmarks) of this section are the exit criterion of the phase: the element-access IR tests and
   the benchmark of item 8 are what the later steps add; this section is what they are compared with.
 

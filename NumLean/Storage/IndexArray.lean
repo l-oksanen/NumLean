@@ -34,6 +34,14 @@ same way (in place and amortised `O(1)` when exclusive). `append` concatenates t
 take one copy, and for different widths the result has the wider storage, the narrower operand widened
 first. The three are lifted through the quotient from `Storage.set`, `Storage.push` and `Storage.append`.
 
+## Reading an entry
+
+`x[i]` is the value of entry `i`, a `Nat`: one match on the storage, a word read at the position `i`, and its
+conversion `UInt32.toNat`/`UInt64.toNat`. An entry that is used as a position or a bound in another array is
+read by `Internal.uentry x i hi` instead, at a `USize` position and to a `USize`: the word converted by
+`UInt32.toUSize`/`UInt64.toUSize`, with no `Nat` formed. It is `x[i]` truncated, for every entry
+(`Internal.uentry_eq_getElem`). Kernels read their store directly (`IndexInteger.uget` and `toUSize`).
+
 ## Who sees the storage
 
 Only kernels and foreign code. A kernel is written once over `IndexInteger` (the `UInt32`, `UInt64` and
@@ -72,6 +80,12 @@ instance : GetElem (IndexArray n) (Fin n) Nat (fun _ _ => True) where
 
 instance : GetElem (IndexArray n) Nat Nat (fun _ i => i < n) where
   getElem x i h := x.get ⟨i, h⟩
+
+/-- The machine-word read `Internal.uentry x i` (a word read and its `USize` conversion, for an entry that is
+used as a position) is `x[i]` truncated to a `USize`, for every entry. -/
+theorem Internal.uentry_eq_getElem (x : IndexArray n) (i : USize) (hi : i.toNat < n) :
+    Internal.uentry x i hi = x[i.toNat].toUSize :=
+  Internal.uentry_eq x i hi
 
 /-- The array of the entries `f i`, all below `bound`. The storage is chosen from the bound: 32-bit
 words if `bound ≤ 2 ^ 31`, 64-bit words if `bound ≤ 2 ^ 63`, `Nat`s otherwise. -/

@@ -166,6 +166,7 @@ public import Tests.IR.SparseMatrixDiagonalIR
 public import Tests.IR.SparseMatrixSymmetryIR
 public import Tests.Sparse.SparseMatrixSubmatrix
 public import Tests.IR.SparseMatrixSubmatrixIR
+public import Tests.IR.SparseAccessIR
 public import Tests.Sparse.SparseMatrixMathlib
 public import Tests.IR.BlockMatrixProductIR
 public import Tests.SmallTensor.BlockLayout

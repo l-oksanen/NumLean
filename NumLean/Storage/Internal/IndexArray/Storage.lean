@@ -44,6 +44,24 @@ variable {n : Nat}
   | .u64 data h => (data.get i (h ▸ i.2)).toNat
   | .nat data h => data[i.1]'(h ▸ i.2)
 
+/-- Entry `i` as a `USize` (truncated, `(a.get i).toUSize`, `ugetUSize_eq`), read at the `USize` position `i`:
+at the 32-bit and 64-bit storages the word read at that position (`ureadUInt32`, `ureadUInt64`) converted by
+`UInt32.toUSize`, `UInt64.toUSize`, so no `Nat` is formed; at the `Nat` storage the `Nat` truncated. This is the
+read of an entry that is used as a position or a bound in another array; `get` is the read of its value. -/
+@[inline] def ugetUSize (a : Storage n) (i : USize) (hi : i.toNat < n) : USize :=
+  match a with
+  | .u32 data h => (data.uget i (h ▸ hi)).toUSize
+  | .u64 data h => (data.uget i (h ▸ hi)).toUSize
+  | .nat data h => (data.uget i (h ▸ hi)).toUSize
+
+/-- The `USize` read of an entry is the truncation of its value, for every entry (no bound). -/
+theorem ugetUSize_eq (a : Storage n) (i : USize) (hi : i.toNat < n) :
+    a.ugetUSize i hi = (a.get ⟨i.toNat, hi⟩).toUSize := by
+  cases a with
+  | u32 data h => exact USize.toNat_inj.mp (by simp [ugetUSize, get, Nat.toUSize_eq])
+  | u64 data h => exact USize.toNat_inj.mp (by simp [ugetUSize, get, Nat.toUSize_eq])
+  | nat data h => rfl
+
 /-- Two storages hold the same entries. -/
 def Equiv (a b : Storage n) : Prop := ∀ i, a.get i = b.get i
 
