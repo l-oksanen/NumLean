@@ -2508,6 +2508,43 @@ definition body that is a bare `Internal` call and no statement naming an `Inter
 listed with the IR evidence of item 2); every product has its sum statement as the first lemma of its lemma file; benchmarks rerun if a
 kernel's call path changed.
 
+### Phase 6 record
+
+Every later step of the phase appends its renames, moves and deletions to sections 1 to 3 (Rule 9) and its build output to section 6.
+Section 4 was written at the start of the phase and holds the details that the phase text leaves open; a step that settles another
+detail appends it there.
+
+#### 1. Deleted declarations and their replacements
+
+(Appended by the steps.)
+
+#### 2. Moved and renamed declarations
+
+Old full name → new full name, file. (Appended by the steps.)
+
+#### 3. Moved, renamed and deleted files
+
+(Appended by the steps.)
+
+#### 4. Details settled in the phase
+
+- **(a) Attaching a kernel (item 2)**, the way `Tensor.get`/`getImpl`/`Lemmas.get_eq_getImpl` do it. The tier-1 `def op` has the logical definition as body, in public names only. Example: `def matVecMul (A : CsrMatrix R I J) (x : R^[J]) : R^[I] := Tensor.ofFn fun i => A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)]`. Right after it comes `@[inline] def opImpl` with the same binders, a one-line call of the existing dispatch in `Internal/` and a one-line docstring (the run-time body of `op`, `Lemmas.op_eq_opImpl`). In the proof-obligation block comes `@[csimp] theorem Lemmas.op_eq_opImpl : @op = @opImpl`, proved in a few lines from the dispatch's `_eq` theorem (kernel = cold formula, already in `Internal/`). The cold branch of a dispatch keeps calling its `@[noinline]` `Internal.…Formula`, never the tier-1 `op`: csimp rewrites `op` to `opImpl` in compiled code, so a cold branch through `op` would recurse. The IR tests keep their assertions; a probe may call the tier-1 operation or `opImpl` instead of a deleted name. Only where an IR test shows that this route loses the kernel's code generation does tier 1 keep the dispatch call as body, with the formula as the first lemma of the lemma file; the IR output then goes to section 5. The only `Internal.` names the exit grep may find in a definition body are the `…Impl` bodies, `getImpl`/`Internal.getCold` of the element reads, and data instances written as one call into `Internal/` (item 7); section 5 lists each with its IR test.
+- **(b) Scope of item 2**: the operations of `NumLean/Sparse/` (the exit grep). The tier-1 operations the plan added under `Storage/` and `Tensor/` keep their kernel call as body: `IndexArray.get`, `foldl`, `map`, `isBounded`, `isSorted`, `isOffsetsValid`, `findSorted` (its bisection is its definition: on an unsorted range no formula agrees with it), `Tensor.gatherAt`, `IndexArray.gather`, `countOffsets`, `radixSort?`. The layout rules apply to them: theorems in the lemma file, `Lemmas` namespaces, no `Internal.` declaration in a tier-1 file.
+- **(c) Namespaces**: the types get `T.Lemmas` with nested types below it: `IndexArray.Lemmas` (with `.OffsetsValid`, `.Sorted`, `.Bounded`), `CompressedPattern.Lemmas`, `CompressedLayout.Lemmas`, `SparseVector.Lemmas` (with `.Pattern`), `CooTensor.Lemmas`, `CsrMatrix.Lemmas`, `CscMatrix.Lemmas`. The classes `IndexInteger` and `ArrayType` keep their own namespace, as master's `ArrayType` and `HasFlatRepr` theorems do.
+- **(d) `Compressed` (item 4)**: `SparseVector`'s kernels use the segment walk (`Sparse/Internal/SparseVector/ScatterSpec.lean` imports `Tensor/Internal/Compressed/SegmentLoop.lean`). So the generic part stays in `Tensor/`, below `SparseVector`, and imports nothing of `Sparse/`: `CompressedPattern`, `CompressedLayout`, their folds, `get`, the segment walk, the algebra (`Zero`, `SMul`, `Neg`, `addSamePattern`) and the raw pattern buffers. What needs `SparseVector` (`CompressedPattern.toLinear`, `CompressedPattern.ofLinear`, `CompressedLayout.ofLinear`, `segmentPattern`, `segment`, `compressByInner`) is declared in a new tier-1 file `Sparse/Compressed.lean`, with its lemmas in `Sparse/CompressedLemmas.lean`. The public names under `Sparse/Internal/Compressed/` go.
+- **(e) Item 5**: `Interface/` holds the classes that an implementation provides or reads (`NumLean/README.md`, section Layout). `scatterBlocks`/`scatterAddBlocks` are plain functions over an `ArrayType` storage and an `IndexInteger` table, so they move to `Storage/Scatter.lean` (laws in `Storage/ScatterLemmas.lean`, loops in `Storage/Internal/Scatter.lean`). `Tensor/RadixSort.lean` keeps `radixSort?` (64-bit keys) and its law. The store-level `radixSortAt?` and its `USize` law are used only by kernels; they become `Tensor.Internal.radixSortAt?` and `Internal.radixSortAt?_spec`.
+- **(f) Checked forms (item 6)**: `?`-suffixed functions returning `Option` that decide the bound at run time with one compiled loop, like `mk?`: `IndexArray.ofFn?`, `IndexArray.map?`, `Tensor.gatherAt?`, `SparseVector.Pattern.mk?`, and `CsrMatrix.submatrix?`/`CscMatrix.submatrix?` over `IndexArray`s. Each has a `…?_eq_some` lemma, and the proof-taking form stays the primitive.
+- **(g) Headline lemmas (item 3)**: the textbook law gets the plain name (`getElem_matVecMul : (A *ᵥ x)[i] = ∑ j, A[i, j] * x[j]`), and the evaluation at floats gets a suffixed one (`getElem_matVecMul_eq_foldSegment`, `…_eq_foldInner`, `isSymmetric_eq_foldStored`, `symmetryDefect_eq_foldStored`).
+- **(h) Public names for what tier-1 statements took from `Internal/`**: `SparseVector.Pattern.filter n keep` (the positions `k` with `keep k`, in increasing order) replaces `keptPositions`/`keptIndices` in definitions and statements, and `CooTensor.transpose` replaces `CscMatrix.Internal.transposeCoo`. `add`'s values are written with `x[i]`, `y[i]` and pattern membership, not with `mergeValues`/`addValues`.
+
+#### 5. Exceptions of the exit grep, with their IR evidence
+
+(Appended by the steps: each `Internal.` name that stays in a definition body of `NumLean/Sparse/*.lean`, with its IR test and output.)
+
+#### 6. Outputs
+
+(Appended by the steps: the build output of each step.)
+
 ## Phase 7: Names, layout, records
 
 Workflow-step-build: changed
