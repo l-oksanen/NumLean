@@ -4,6 +4,7 @@ public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Loop.Internal.RcoNative
 public import NumLean.Tensor.Internal.LookupMapRead
 
 /-!
@@ -21,10 +22,10 @@ runs `gatherKernel` on the store and falls back to the formula where it gives `n
   position `p`, which is the number of entries written (no `Nat` arithmetic at a push). Each source position
   is read through `Tensor.LookupMap.Internal.sourceAt` (`LookupMapRead.lean`), which carries its bound from the
   validity of the lookup map. No read needs a fact that the logic does not see.
-* `getElem_gatherKernel`: the law of the kernel, `entry (Quot.mk _ r) p = entry x (perm.get p)` for the store of
-  `x`. The loop pushes the entries in order, so an entry already pushed is read with `get_wrap_push_lt`, the new
-  one with `get_wrap_push_size`, and the source entry through the link `hx` (`toNat_uget_eq_entry`) at the
-  position that `sourceAt` reads (`toNat_sourceAt`).
+* `toList_gatherLoop`, `getElem_gatherKernel`: the law of the kernel, `entry (Quot.mk _ r) p = entry x (perm.get p)`
+  for the store of `x`. The loop is the fold of its pushes over the range (`rangeLoop_eq_foldl_dep`), so the store it
+  ends with has the values `x[perm j]` in order (`toList_foldl_push`): the source entry is read through the link
+  `hx` (`toNat_uget_eq_entry`) at the position that `sourceAt` reads (`toNat_sourceAt`).
 * `gatherArray_eq`, `gather_eq`, `getElem_gather`: the characterizing facts.
 
 `gather` is `@[inline]`, as every `Internal` operation of the template: its body is one `withStorage` call, so a
@@ -73,54 +74,39 @@ output does not have `m` entries, which does not happen. -/
   else
     none
 
-/-- The loop invariant of `gatherLoop`: from the position `p` on, with the entries `x[perm j]` pushed for
-`j < p`, the loop ends with those for `j < m`. -/
-theorem gatherLoop_inv {x : Quot (IndexArray.Storage.Equiv (n := n))} (s : Store ι) (hs : IndexInteger.size s = n)
-    (hx : Quot.mk _ (wrap s hs) = x) (perm : LookupMap m n) (hn : n < USize.size) (mu : USize)
-    (hmu : mu.toNat = m) :
-    ∀ (d : Nat) (p : USize) (out : Store ι), m - p.toNat = d → p.toNat ≤ m →
-      ∀ hsz : IndexInteger.size out = p.toNat,
-      (∀ (j : Nat) (hj : j < IndexInteger.size out) (hjm : j < m),
-        (wrap out rfl).get ⟨j, hj⟩ = entry x (perm.get ⟨j, hjm⟩)) →
-      size (gatherLoop s hs perm hn mu hmu p out hsz) = m ∧
-        ∀ (j : Nat) (hj : j < size (gatherLoop s hs perm hn mu hmu p out hsz)) (hjm : j < m),
-          (wrap (gatherLoop s hs perm hn mu hmu p out hsz) rfl).get ⟨j, hj⟩ =
-            entry x (perm.get ⟨j, hjm⟩) := by
-  have hmU : m < USize.size := hmu ▸ mu.toNat_lt_size
-  intro d
-  induction d with
-  | zero =>
-    intro p out hd hp hsz hinv
-    have hpu : ¬ p < mu := fun h => by have := USize.lt_iff_toNat_lt.mp h; omega
-    have e : gatherLoop s hs perm hn mu hmu p out hsz = out := by
-      rw [gatherLoop]; simp only [hpu, ↓reduceDIte]
-    rw [e]
-    exact ⟨by omega, hinv⟩
-  | succ d ih =>
-    intro p out hd hp hsz hinv
-    have hpu : p < mu := by rw [USize.lt_iff_toNat_lt]; omega
-    have hp' : p.toNat < m := hmu ▸ USize.lt_iff_toNat_lt.mp hpu
-    have hp1 := USize.toNat_add_one_of_lt hpu
-    have e : gatherLoop s hs perm hn mu hmu p out hsz = gatherLoop s hs perm hn mu hmu (p + 1)
-        (IndexInteger.push out (IndexInteger.uget s (sourceAt perm hn p hp').1 (hs ▸ (sourceAt perm hn p hp').2)))
-        (by rw [IndexInteger.size_push, hsz, hp1]) := by
-      rw [gatherLoop]; simp only [hpu, ↓reduceDIte, IndexInteger.pushAt_eq]
-    rw [e]
-    have hsrc := toNat_sourceAt perm hn p hp'
-    have hread : toNat (IndexInteger.uget s (sourceAt perm hn p hp').1 (hs ▸ (sourceAt perm hn p hp').2)) =
-        entry x (perm.get ⟨p.toNat, hp'⟩) := by
-      rw [toNat_uget_eq_entry hx]
-      congr 1
-      exact Fin.ext hsrc
-    refine ih (p + 1) _ (by omega) (by omega) _ (fun j hj hjm => ?_)
-    have hj' : j < IndexInteger.size out + 1 := by rwa [IndexInteger.size_push] at hj
-    by_cases hlt : j < IndexInteger.size out
-    · rw [get_wrap_push_lt out _ j hj hlt (by omega)]
-      exact hinv j hlt hjm
-    · have hjp : j = IndexInteger.size out := by omega
-      rw [get_wrap_push_size out _ j hj hjp (by omega), hread]
-      congr 2
-      exact Fin.ext (by simp only; omega)
+/-- **The entries of `gatherLoop`.** On the store `s` of `x` (the link `hx`), the loop from `0` into an empty
+store has the values `x[perm j]` for `j < m`, in order. The loop is the fold of its pushes over the range
+(`rangeLoop_eq_foldl_dep`, the state being a store of `p` entries), and a fold of pushes appends the values of
+the pushed entries (`toList_foldl_push`). -/
+theorem toList_gatherLoop {x : Quot (IndexArray.Storage.Equiv (n := n))} (s : Store ι)
+    (hs : IndexInteger.size s = n) (hx : Quot.mk _ (wrap s hs) = x) (perm : LookupMap m n)
+    (hn : n < USize.size) (hm : m < USize.size) (c : Nat) :
+    IndexInteger.toList (gatherLoop s hs perm hn m.toUSize (USize.toNat_toUSize_of_lt m hm) 0
+        (IndexInteger.emptyWithCapacity c) (by simp [IndexInteger.size_emptyWithCapacity])) =
+      List.ofFn fun j : Fin m => entry x (perm.get j) := by
+  have hmu : m.toUSize.toNat = m := USize.toNat_toUSize_of_lt m hm
+  have hsrc : ∀ (k : USize) (hk : k < m.toUSize), k.toNat < m := fun k hk => by
+    have := USize.lt_iff_toNat_lt.mp hk
+    omega
+  rw [rangeLoop_eq_foldl_dep (n := m) m.toUSize (fun p out => IndexInteger.size out = p.toNat) id
+    (fun p out h => gatherLoop s hs perm hn m.toUSize hmu p out h)
+    (fun k hk out => IndexInteger.push out (IndexInteger.uget s (sourceAt perm hn k (hsrc k hk)).1
+      (hs ▸ (sourceAt perm hn k (hsrc k hk)).2)))
+    (fun k hk out h => by rw [IndexInteger.size_push, h, USize.toNat_add_one_of_lt hk])
+    (fun k out h => by
+      rw [gatherLoop]
+      simp only [IndexInteger.pushAt_eq]
+      rfl)
+    0 (by rw [USize.toNat_zero, hmu]; rfl) _ (by simp [IndexInteger.size_emptyWithCapacity])]
+  rw [id, IndexInteger.toList_foldl_push, IndexInteger.toList_emptyWithCapacity, List.nil_append, List.ofFn_eq_map]
+  refine List.map_congr_left fun t _ => ?_
+  have hp : ((0 : USize).toNat + t.1).toUSize.toNat = t.1 := by
+    rw [USize.toNat_zero, Nat.zero_add, USize.toNat_toUSize_of_lt _ (by have := t.2; omega)]
+  have h1 := toNat_sourceAt perm hn ((0 : USize).toNat + t.1).toUSize
+    (hsrc _ (toUSize_add_lt (0 : USize) m.toUSize (by rw [USize.toNat_zero, hmu]; rfl) t.2))
+  rw [toNat_uget_eq_entry hx]
+  congr 1
+  exact Fin.ext (h1.trans (by simp only [hp]))
 
 /-- Entry `p` of `wrap out h` is that of `wrap out rfl` at the same position. -/
 theorem entry_wrap_eq (out : Store ι) (h : IndexInteger.size out = m) (p : Fin m) :
@@ -140,10 +126,12 @@ theorem getElem_gatherKernel {x : Quot (IndexArray.Storage.Equiv (n := n))} (s :
     split at hr
     · rename_i h
       cases hr
-      have hinv := gatherLoop_inv s hs hx perm hn m.toUSize (USize.toNat_toUSize_of_lt m hm) m 0
-        (IndexInteger.emptyWithCapacity m) (by simp) (by simp) (by simp [IndexInteger.size_emptyWithCapacity])
-        (fun j hj => by simp [IndexInteger.size_emptyWithCapacity] at hj)
-      exact (entry_wrap_eq _ h p).trans (hinv.2 p.1 (by omega) p.2)
+      have hL := toList_gatherLoop (c := m) s hs hx perm hn hm
+      refine (entry_wrap_eq _ h p).trans ?_
+      have h1 : p.1 < (IndexInteger.toList (gatherLoop s hs perm hn m.toUSize (USize.toNat_toUSize_of_lt m hm) 0
+          (IndexInteger.emptyWithCapacity m) (by simp [IndexInteger.size_emptyWithCapacity]))).length := by
+        rw [IndexInteger.length_toList]; omega
+      rw [← IndexInteger.getElem_toList_wrap _ _ h1, List.getElem_of_eq hL h1, List.getElem_ofFn]
     · cases hr
   · cases hr
 
