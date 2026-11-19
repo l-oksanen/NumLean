@@ -11,7 +11,7 @@ public import Mathlib.Algebra.BigOperators.Fin
 * `UInt64.toNat_add_one_of_lt`, `USize.toNat_add_one_of_lt`: `i + 1` does not wrap when `i < upper`.
 * `USize.toNat_add_of_lt_size`: `a + b` does not wrap when `a.toNat + b.toNat < USize.size`.
 * `USize.toNat_add_one_le`: `(o + 1).toNat ≤ o.toNat + 1`, whether or not it wraps.
-* `USize.toNat_add_lt_of_lt`, `toNat_mul_of_lt`, `toNat_toUSize_of_lt`,
+* `USize.toNat_add_lt_of_lt`, `toNat_mul_of_lt`, `toNat_toUSize_of_lt`, `toNat_toUSize_lt_of_lt`,
   `toNat_toUSize_mul_toUSize`, `toNat_affine_toUSize`, `toNat_mul_block`, `toNat_mul_toUSize_block`,
   `toNat_add_toUSize`: the `USize` sum, product and conversion are the `Nat` ones below `USize.size`.
 * `USize.toNat_mul_toUSize_of_le`: the block base `r * w.toUSize` of `r ≤ m` is exact when `m * w` fits.
@@ -116,6 +116,10 @@ theorem toNat_mul_of_lt (a b : USize) (h : a.toNat * b.toNat < USize.size) :
 is `rfl`). -/
 theorem toNat_toUSize_of_lt (n : Nat) (h : n < USize.size) : n.toUSize.toNat = n :=
   USize.toNat_ofNat_of_lt' h
+
+/-- A `Nat` below `n < USize.size`, written as a `USize`, is still below `n`. -/
+theorem toNat_toUSize_lt_of_lt {i n : Nat} (hi : i < n) (hn : n < USize.size) : i.toUSize.toNat < n := by
+  rw [toNat_toUSize_of_lt i (Nat.lt_trans hi hn)]; exact hi
 
 /-- The position `o + 1` of `USize`s is at most `o.toNat + 1`: it is that, or `0` if it wraps around. -/
 theorem toNat_add_one_le (o : USize) : (o + 1).toNat ≤ o.toNat + 1 := by

@@ -3,21 +3,45 @@ module
 public import NumLean.Tensor.Compressed
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Storage.IndexIntegerLemmas
+public import NumLean.Loop.Internal.RcoNative
 
 /-!
-# The segment loops of the compressed kernels
+# The segment walk of the compressed kernels
 
-The kernels over a compressed pattern (the product kernels `segmentProductLoop`,
-`scatterProductLoop`, `rowMatrixLoop`, `scatterMatrixLoop`, `blockProductLoop`, `blockScatterLoop`) share
-one shape. (`positionsLoop`, `Kernels.lean`, does not: it tests the end of a segment instead of clamping
-it, so that the start of every segment is the number of entries it has pushed, the count of `pushAt`.)
-An outer `USize` loop runs over the segments `o < no`; `cur` is the start of the segment `o`,
-`next := toUSize sp[o + 1]` and `stop := min next nx` (the kernels write `if next ≤ nx then next else nx`,
-which is `min` at `USize`); the body of the segment runs an inner `USize` loop over `cur ≤ k < stop`, and
-the outer loop goes on at `o + 1` from `next`. The facts that the specifications of these loops need are
-stated here once, for any loop given by its unfolding equation. The inner loops are
-`rangeLoop_eq_foldl` (in `NumLean/Loop/Internal/RcoNative.lean`) and the slot of a fold is
-`Fin.obs_foldl_eq_foldl` (in `NumLean/Mathlib/Data/Fin/Foldl.lean`):
+The kernels over a compressed pattern (the product kernels `segmentProductLoop`, `scatterProductLoop`,
+`rowMatrixLoop`, `scatterMatrixLoop`, `blockProductLoop`, `blockScatterLoop`, and `mirrorFoldLoop`) share
+one shape, the walk, written here once as `segmentWalk`. (`positionsLoop`, `Kernels.lean`, does not: it tests
+the end of a segment instead of clamping it, so that the start of every segment is the number of entries it
+has pushed, the count of `pushAt`.)
+
+**The walk.** An outer `USize` loop runs over the segments `o < no`, with the pointers in the store `sp`;
+`cur` is the start of the segment `o`. It reads `next := toUSize sp[o + 1]` and clamps it to the number `nx` of
+stored positions, `stop := if next ≤ nx then next else nx` (which is `min next nx` at `USize`), so that every
+read of `sx` is in range whatever the pointers, with no `lcProof`; the clamp never acts on the pointers of a
+pattern. For the segment it reads `x := load o` once, then the inner loop `segmentWalkSegment` runs over
+`cur ≤ k < stop` and applies `step k j hk hj x s` at every stored position, `j := toUSize sx[k]` its inner
+index, bounded by `hb`. The outer loop goes on at `o + 1` from `next`. `segmentWalkStart` starts it at the
+segment `0` from `cur = toUSize sp[0]`. A product gives its `load` (the segment's entry of the input, or
+the segment itself) and its `step` (one update of the state, often a subtype carrying the size of the
+output), all `@[specialize]`, so the walk is compiled for them.
+
+**What it computes.** On the stores of a pattern (`hlp`, `hlx`), with `no = nOuter`, `nx = nnz` and inner
+indices that fit a `USize`:
+
+* `segmentWalk_eq_foldl`: the walk is the `Fin.foldl` over the segments of the `Fin.foldl` of `step` over
+  the stored positions `start o + t` of the segment, with the inner index and `x = load o`, the order of
+  `CompressedLayout.foldStored`. It is `segmentLoop_eq_foldl` for the outer loop and `rangeLoop_eq_foldl`
+  (in `NumLean/Loop/Internal/RcoNative.lean`) for the inner one;
+* `obs_segmentWalk_eq_foldSegment` (row form): if every step changes only the slot of its segment, the slot
+  `q` after the walk is `L.foldSegment q`; `obs_segmentWalk_eq_foldInner` (scatter form): if every step
+  changes only the slot of its inner index, it is `L.foldInner q`. Both are `Fin.obs_foldl_eq_foldl` (in
+  `NumLean/Mathlib/Data/Fin/Foldl.lean`) twice; a product's specification needs only its step lemma.
+
+A kernel runs the walk under a size test (`if h : fit then some (segmentWalkStart …) else none`); that a
+result `some y` has passed the test is core's `Option.dite_none_right_eq_some`, so no fit lemma of its own
+is needed.
+
+The facts that these proofs need, stated once for any loop given by its unfolding equation:
 
 * the pointer facts through the link `hlp : Quot.mk _ (wrap sp hp) = p.pointers` of a store `sp` with the
   pointers of `p`: the read `toNat_toUSize_uget_pointers`, the first pointer `toUSize_uget_pointers_zero`,
@@ -25,8 +49,7 @@ stated here once, for any loop given by its unfolding equation. The inner loops 
   pointer since the pointers are at most `nnz`) and the unclamped one `toNat_toUSize_uget_pointers_succ`
   (also `p.stop o`, which is `p.start (o + 1)`, the next `cur`);
 * `segmentLoop_eq_foldl`: the outer loop from `o = 0` and `cur = pointers[0]` is the `Fin.foldl nOuter` of
-  its body at `cur = p.start o` and `stop = p.stop o`;
-* `Fin.obs_foldl_eq_foldl` is the shape of `CompressedLayout.foldInner` per segment.
+  its body at `cur = p.start o` and `stop = p.stop o`.
 -/
 
 @[expose] public section
@@ -212,6 +235,227 @@ theorem segmentLoop_eq_foldl (hlp : Quot.mk _ (wrap sp hp) = p.pointers) {no nx 
   simp only [guardedBody, Fin.val_cast, o.2, ↓reduceDIte]
 
 end SegmentLoop
+
+/-! ### The walk -/
+
+section Walk
+
+variable {σ X : Type _} {ι κ : Type} [IndexInteger ι] [IndexInteger κ] {nOuter nInner nnz : Nat}
+
+/-- The inner loop of the walk: the stored positions `k ≤ k' < stop` of one segment, in order, the state
+`s` becoming `step k' j hk hj x s` with the inner index `j := toUSize sx[k']`. `sx` holds the `nnz` inner
+indices, each below `nInner` (`hb`). -/
+@[specialize] def segmentWalkSegment (sx : Store κ) (hx : size sx = nnz)
+    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner)
+    (step : (k j : USize) → k.toNat < nnz → j.toNat < nInner → X → σ → σ) (x : X) (stop : USize)
+    (hstop : stop.toNat ≤ size sx) (k : USize) (s : σ) : σ :=
+  if hk : k < stop then
+    have hks : k.toNat < size sx := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hstop
+    segmentWalkSegment sx hx hb step x stop hstop (k + 1)
+      (step k (toUSize (uget sx k hks)) (hx ▸ hks) (hb k hks) x s)
+  else
+    s
+termination_by stop.toNat - k.toNat
+decreasing_by
+  have := USize.toNat_add_one_of_lt hk
+  have := USize.lt_iff_toNat_lt.mp hk
+  omega
+
+/-- The walk from the segment `o` on, `cur` being the start of the segment `o`: for every segment
+`o ≤ o' < no`, `next := toUSize sp[o' + 1]`, the inner loop `segmentWalkSegment` with `x := load o'` over
+`cur ≤ k < stop`, `stop := if next ≤ nx then next else nx`, and the walk goes on from `next`. `sp` holds the
+pointers and `sx` the `nx` inner indices; `no ≤ nOuter`, and `load` gets `o' < nOuter` as a proof. -/
+@[specialize] def segmentWalk (sp : Store ι) (sx : Store κ) (hx : size sx = nnz)
+    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner)
+    (load : (o : USize) → o.toNat < nOuter → X)
+    (step : (k j : USize) → k.toNat < nnz → j.toNat < nInner → X → σ → σ) (no nx : USize)
+    (hno : no.toNat < size sp) (hnoO : no.toNat ≤ nOuter) (hnx : nx.toNat ≤ size sx) (o cur : USize)
+    (s : σ) : σ :=
+  if ho : o < no then
+    have ho' := USize.lt_iff_toNat_lt.mp ho
+    have h1 : (o + 1).toNat < size sp := by rw [USize.toNat_add_one_of_lt ho]; omega
+    let next := toUSize (uget sp (o + 1) h1)
+    let stop := if next ≤ nx then next else nx
+    have hstop : stop.toNat ≤ nx.toNat := by
+      dsimp only [stop]
+      split
+      · exact USize.le_iff_toNat_le.mp (by assumption)
+      · exact Nat.le_refl _
+    segmentWalk sp sx hx hb load step no nx hno hnoO hnx (o + 1) next
+      (segmentWalkSegment sx hx hb step (load o (by omega)) stop (Nat.le_trans hstop hnx) cur s)
+  else
+    s
+termination_by no.toNat - o.toNat
+decreasing_by
+  have := USize.toNat_add_one_of_lt ho
+  have := USize.lt_iff_toNat_lt.mp ho
+  omega
+
+/-- The walk from its start: the segment `0`, from `cur = toUSize sp[0]` (the first pointer, `0` for the
+pointers of a pattern). -/
+@[inline] def segmentWalkStart (sp : Store ι) (sx : Store κ) (hx : size sx = nnz)
+    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner)
+    (load : (o : USize) → o.toNat < nOuter → X)
+    (step : (k j : USize) → k.toNat < nnz → j.toNat < nInner → X → σ → σ) (no nx : USize)
+    (hno : no.toNat < size sp) (hnoO : no.toNat ≤ nOuter) (hnx : nx.toNat ≤ size sx) (s : σ) : σ :=
+  segmentWalk sp sx hx hb load step no nx hno hnoO hnx 0
+    (toUSize (uget sp 0 (Nat.lt_of_le_of_lt (Nat.zero_le _) hno))) s
+
+/-- A step does not depend on how its position and its inner index are written. -/
+private theorem step_congr (step : (k j : USize) → k.toNat < nnz → j.toNat < nInner → X → σ → σ)
+    {k k' j j' : USize} (ek : k = k') (ej : j = j') (hk : k.toNat < nnz) (hk' : k'.toNat < nnz)
+    (hj : j.toNat < nInner) (hj' : j'.toNat < nInner) (x : X) (s : σ) :
+    step k j hk hj x s = step k' j' hk' hj' x s := by
+  subst ek ej; rfl
+
+universe u
+
+variable {V : Type u} {Vs K : Type} {nV : Nat} [HasDefaultFlatRepr V Vs] [ArrayType Vs K]
+  [HasFlatRepr V Vs nV]
+
+/-- **The walk is the fold of its steps in the order of `foldStored`.** On the stores `sp` of the pointers and
+`sx` of the inner indices of the pattern of `L` (linked by `hlp` and `hlx`), with `no = nOuter` segments,
+`nx = nnz` positions and inner indices that fit a `USize` (`hnInner`), the walk from its start is the
+`Fin.foldl` over the segments `o` of the `Fin.foldl` over the stored positions `start o + t` of the segment
+of `step` at that position, its inner index and `x = load o`. -/
+theorem segmentWalk_eq_foldl (L : CompressedLayout V nOuter nInner) (sp : Store ι) (hp : size sp = nOuter + 1)
+    (sx : Store κ) (hx : size sx = L.pattern.nnz) (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers)
+    (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices)
+    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner)
+    (load : (o : USize) → o.toNat < nOuter → X)
+    (step : (k j : USize) → k.toNat < L.pattern.nnz → j.toNat < nInner → X → σ → σ) {no nx : USize}
+    (hno : no.toNat = nOuter) (hnx : nx.toNat = L.pattern.nnz) (hnInner : nInner < USize.size) (s : σ) :
+    segmentWalkStart sp sx hx hb load step no nx (by rw [hno, hp]; exact Nat.lt_succ_self _)
+        (Nat.le_of_eq hno) (by rw [hnx, hx]) s =
+      Fin.foldl nOuter (fun s o => Fin.foldl (L.pattern.segmentLength o) (fun s t =>
+        step (L.segmentPosition o t).1.toUSize (L.innerIndex (L.segmentPosition o t)).1.toUSize
+          (USize.toNat_toUSize_lt_of_lt (L.segmentPosition o t).2 (hnx ▸ nx.toNat_lt_size))
+          (USize.toNat_toUSize_lt_of_lt (L.innerIndex (L.segmentPosition o t)).2 hnInner)
+          (load o.1.toUSize (USize.toNat_toUSize_lt_of_lt o.2 (hno ▸ no.toNat_lt_size))) s) s) s := by
+  have hnnz : L.pattern.nnz < USize.size := hnx ▸ nx.toNat_lt_size
+  have hnoO : no.toNat ≤ nOuter := Nat.le_of_eq hno
+  have hnxs : nx.toNat ≤ size sx := by rw [hnx, hx]
+  have h0 : (0 : USize).toNat < size sp := by rw [hp]; exact Nat.succ_pos _
+  refine (segmentLoop_eq_foldl L.pattern hlp hno hnx
+    (fun o cur s => segmentWalk sp sx hx hb load step no nx (by rw [hno, hp]; exact Nat.lt_succ_self _)
+      hnoO hnxs o cur s)
+    (fun o ho cur stop hstop s => segmentWalkSegment sx hx hb step
+      (load o (by have := USize.lt_iff_toNat_lt.mp ho; omega)) stop (Nat.le_trans hstop hnxs) cur s)
+    (fun o cur s => by rw [segmentWalk]; rfl) h0 s).trans ?_
+  congr 1
+  funext s o
+  -- the segment `o`: its stored positions, a range loop
+  have hstart : (L.pattern.start o).toUSize.toNat = L.pattern.start o :=
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz o) hnnz)
+  have hstop : (L.pattern.stop o).toUSize.toNat = L.pattern.stop o :=
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz o) hnnz)
+  have hn : (L.pattern.stop o).toUSize.toNat - (L.pattern.start o).toUSize.toNat =
+      L.pattern.segmentLength o := by
+    rw [hstart, hstop]; rfl
+  have hst : (L.pattern.stop o).toUSize.toNat ≤ size sx :=
+    Nat.le_trans (toNat_toUSize_stop_le L.pattern hnx o) hnxs
+  refine (rangeLoop_eq_foldl (L.pattern.stop o).toUSize
+    (fun k s => segmentWalkSegment sx hx hb step
+      (load o.1.toUSize (by have := USize.lt_iff_toNat_lt.mp (toUSize_lt_of_lt hno o.2); omega))
+      (L.pattern.stop o).toUSize hst k s)
+    (fun k hk s =>
+      have hks := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hst
+      step k (toUSize (uget sx k hks)) (hx ▸ hks) (hb k hks)
+        (load o.1.toUSize (by have := USize.lt_iff_toNat_lt.mp (toUSize_lt_of_lt hno o.2); omega)) s)
+    (fun k s => by rw [segmentWalkSegment]) _ hn s).trans ?_
+  congr 1
+  funext s t
+  -- the position `start o + t` and its inner index
+  have hK : ((L.pattern.start o).toUSize.toNat + t.1).toUSize = (L.segmentPosition o t).1.toUSize := by
+    rw [hstart]; rfl
+  have hks : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat < size sx := by
+    rw [hK, hx]; exact USize.toNat_toUSize_lt_of_lt (L.segmentPosition o t).2 hnnz
+  have hKn : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat = (L.segmentPosition o t).1 := by
+    rw [hK]; exact USize.toNat_toUSize_of_lt _ (Nat.lt_trans (L.segmentPosition o t).2 hnnz)
+  have he := toNat_uget_eq_entry hlx _ hks
+  have hj : toUSize (uget sx ((L.pattern.start o).toUSize.toNat + t.1).toUSize hks) =
+      (L.innerIndex (L.segmentPosition o t)).1.toUSize := by
+    have hi : toNat (uget sx ((L.pattern.start o).toUSize.toNat + t.1).toUSize hks) =
+        (L.innerIndex (L.segmentPosition o t)).1 := by
+      rw [he]
+      show entry L.pattern.indices _ = entry L.pattern.indices (L.segmentPosition o t)
+      exact congrArg _ (Fin.ext hKn)
+    apply USize.toNat_inj.mp
+    rw [toNat_toUSize _ (by rw [hi]; exact Nat.lt_trans (L.innerIndex _).2 hnInner), hi,
+      USize.toNat_toUSize_of_lt _ (Nat.lt_trans (L.innerIndex _).2 hnInner)]
+  exact step_congr step hK hj _ _ _ _ _ s
+
+/-- **The slot of a segment (row form).** If the step at a stored position `k`, in the segment `o` (whose
+`load o` it gets), changes only the slot `o` of the state, by `f` with the inner index and the value of `k`
+(`hstep`), then the slot `q` after the walk is `L.foldSegment q` of `f`, from the slot `q` of the start
+state. The hypotheses are those of `segmentWalk_eq_foldl`. -/
+theorem obs_segmentWalk_eq_foldSegment {α : Type _} (L : CompressedLayout V nOuter nInner) (sp : Store ι)
+    (hp : size sp = nOuter + 1) (sx : Store κ) (hx : size sx = L.pattern.nnz)
+    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices)
+    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner)
+    (load : (o : USize) → o.toNat < nOuter → X)
+    (step : (k j : USize) → k.toNat < L.pattern.nnz → j.toNat < nInner → X → σ → σ) {no nx : USize}
+    (hno : no.toNat = nOuter) (hnx : nx.toNat = L.pattern.nnz) (hnInner : nInner < USize.size)
+    (obs : Fin nOuter → σ → α) (f : α → Fin nInner → V → α)
+    (hstep : ∀ (o : Fin nOuter) (k : Fin L.pattern.nnz) (s : σ) (q : Fin nOuter),
+      obs q (step k.1.toUSize (L.innerIndex k).1.toUSize
+        (USize.toNat_toUSize_lt_of_lt k.2 (hnx ▸ nx.toNat_lt_size))
+        (USize.toNat_toUSize_lt_of_lt (L.innerIndex k).2 hnInner)
+        (load o.1.toUSize (USize.toNat_toUSize_lt_of_lt o.2 (hno ▸ no.toNat_lt_size))) s) =
+        if o = q then f (obs q s) (L.innerIndex k) L.values[k] else obs q s)
+    (s : σ) (q : Fin nOuter) :
+    obs q (segmentWalkStart sp sx hx hb load step no nx (by rw [hno, hp]; exact Nat.lt_succ_self _)
+        (Nat.le_of_eq hno) (by rw [hnx, hx]) s) =
+      L.foldSegment q (obs q s) f := by
+  rw [segmentWalk_eq_foldl L sp hp sx hx hlp hlx hb load step hno hnx hnInner s]
+  -- the segment `o` changes the slot `q` only if `o = q`, by its fold
+  refine (Fin.obs_foldl_eq_foldl _ (obs q) id (fun o acc => L.foldSegment o acc f) q (fun o s => ?_) s).trans
+    (Fin.foldl_update_of_eq id _ q (obs q s) q Function.injective_id rfl)
+  rw [Fin.obs_foldl_eq_foldl _ (obs q) (fun _ => o)
+    (fun t acc => f acc (L.innerIndex (L.segmentPosition o t)) L.values[L.segmentPosition o t]) q
+    (fun t s => hstep o (L.segmentPosition o t) s q) s]
+  by_cases hoq : o = q
+  · subst hoq
+    simp only [id, ↓reduceIte]
+    rfl
+  · rw [ite_eq_right (show ¬ id o = q from hoq)]
+    exact Fin.foldl_update_of_forall_ne _ _ _ _ (fun _ => hoq)
+
+/-- **The slot of an inner index (scatter form).** If the step at a stored position `k`, in the segment `o`
+(whose `load o` it gets), changes only the slot of its inner index, by `f` with `o` and the value of `k`
+(`hstep`), then the slot `q` after the walk is `L.foldInner q` of `f`, from the slot `q` of the start state.
+The hypotheses are those of `segmentWalk_eq_foldl`. -/
+theorem obs_segmentWalk_eq_foldInner {α : Type _} (L : CompressedLayout V nOuter nInner) (sp : Store ι)
+    (hp : size sp = nOuter + 1) (sx : Store κ) (hx : size sx = L.pattern.nnz)
+    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices)
+    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner)
+    (load : (o : USize) → o.toNat < nOuter → X)
+    (step : (k j : USize) → k.toNat < L.pattern.nnz → j.toNat < nInner → X → σ → σ) {no nx : USize}
+    (hno : no.toNat = nOuter) (hnx : nx.toNat = L.pattern.nnz) (hnInner : nInner < USize.size)
+    (obs : Fin nInner → σ → α) (f : α → Fin nOuter → V → α)
+    (hstep : ∀ (o : Fin nOuter) (k : Fin L.pattern.nnz) (s : σ) (q : Fin nInner),
+      obs q (step k.1.toUSize (L.innerIndex k).1.toUSize
+        (USize.toNat_toUSize_lt_of_lt k.2 (hnx ▸ nx.toNat_lt_size))
+        (USize.toNat_toUSize_lt_of_lt (L.innerIndex k).2 hnInner)
+        (load o.1.toUSize (USize.toNat_toUSize_lt_of_lt o.2 (hno ▸ no.toNat_lt_size))) s) =
+        if L.innerIndex k = q then f (obs q s) o L.values[k] else obs q s)
+    (s : σ) (q : Fin nInner) :
+    obs q (segmentWalkStart sp sx hx hb load step no nx (by rw [hno, hp]; exact Nat.lt_succ_self _)
+        (Nat.le_of_eq hno) (by rw [hnx, hx]) s) =
+      L.foldInner q (obs q s) f := by
+  rw [segmentWalk_eq_foldl L sp hp sx hx hlp hlx hb load step hno hnx hnInner s]
+  -- every segment changes the slot `q` by its fold over the stored index `q`
+  refine (Fin.obs_foldl_eq_foldl _ (obs q) (fun _ => ()) (fun o acc =>
+    L.foldSegment o acc fun acc' n' v => if n' = q then f acc' o v else acc') () (fun o s => ?_) s).trans ?_
+  · rw [Fin.obs_foldl_eq_foldl _ (obs q) (fun t => L.innerIndex (L.segmentPosition o t))
+      (fun t acc => f acc o L.values[L.segmentPosition o t]) q
+      (fun t s => hstep o (L.segmentPosition o t) s q) s]
+    simp only [↓reduceIte]
+    rfl
+  · simp only [↓reduceIte]
+    rfl
+
+end Walk
 
 end CompressedPattern.Internal
 

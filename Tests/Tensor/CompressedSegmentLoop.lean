@@ -4,11 +4,12 @@ public import NumLean.Sparse
 
 @[expose] public section
 
-/-! Compile-time tests: every segment loop of the compressed kernels has the unfolding equation of
+/-! Compile-time tests: every segment loop of the compressed kernels, and the walk
+`CompressedPattern.Internal.segmentWalk`, has the unfolding equation of
 `CompressedPattern.Internal.segmentLoop_eq_foldl`, and every loop over the stored positions of one
-segment the one of `rangeLoop_eq_foldl`. Each `example` is the hypothesis
-`hloop` of the lemma at one loop, with the step or the body of that loop written out, and is proved by
-unfolding the loop once. -/
+segment, and the inner loop `segmentWalkSegment` of the walk, the one of `rangeLoop_eq_foldl`. Each
+`example` is the hypothesis `hloop` of the lemma at one loop, with the step or the body of that loop
+written out, and is proved by unfolding the loop once. -/
 
 namespace NumLean.Tests.CompressedSegmentLoop
 
@@ -109,6 +110,17 @@ example {Ks X : Type} [ArrayType Ks R] {nnz nInner : Nat} (hx : size sx = nnz)
            step k (toUSize (uget sx k hks)) (hx ▸ hks) (hb k hks) xo s.1 s.2)
         else s := by
   intro k s; rw [blockScatterSegmentLoop]
+
+example {σ X : Type} {nnz nInner : Nat} (hx : size sx = nnz)
+    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner)
+    (step : (k j : USize) → k.toNat < nnz → j.toNat < nInner → X → σ → σ) (x : X) :
+    ∀ (k : USize) (s : σ), segmentWalkSegment sx hx hb step x stop hstop k s =
+      if hk : k < stop then
+        segmentWalkSegment sx hx hb step x stop hstop (k + 1)
+          (have hks := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hstop
+           step k (toUSize (uget sx k hks)) (hx ▸ hks) (hb k hks) x s)
+      else s := by
+  intro k s; rw [segmentWalkSegment]
 
 end Range
 
@@ -236,6 +248,22 @@ example {Ks X : Type} [ArrayType Ks R] {nnz nInner : Nat} (hx : size sx = nnz)
             (min (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho))) nx) (toNat_min_le _ _))
         else s := by
   intro o cur s; rw [blockScatterLoop]; rfl
+
+example {σ X : Type} {nnz nInner : Nat} (hx : size sx = nnz)
+    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner)
+    (load : (o : USize) → o.toNat < nOuter → X)
+    (step : (k j : USize) → k.toNat < nnz → j.toNat < nInner → X → σ → σ) :
+    ∀ (o cur : USize) (s : σ),
+      segmentWalk sp sx hx hb load step no nx (no_lt_size sp hp no hno) (Nat.le_of_eq hno) hnx o cur s =
+        if ho : o < no then
+          segmentWalk sp sx hx hb load step no nx (no_lt_size sp hp no hno) (Nat.le_of_eq hno) hnx (o + 1)
+            (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho)))
+            ((fun (stop : USize) (hstop : stop.toNat ≤ nx.toNat) =>
+              segmentWalkSegment sx hx hb step (load o (by have := USize.lt_iff_toNat_lt.mp ho; omega)) stop
+                (Nat.le_trans hstop hnx) cur s)
+              (min (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho))) nx) (toNat_min_le _ _))
+        else s := by
+  intro o cur s; rw [segmentWalk]; rfl
 
 /-- The lemmas applied: the block row kernel from `pointers[0]` is the fold over the segments of the
 inner loop at `p.start o` and `p.stop o`, and the inner loop is a fold over its stored positions. -/
