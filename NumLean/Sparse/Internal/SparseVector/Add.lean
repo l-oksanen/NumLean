@@ -1,16 +1,27 @@
 module
 
-public import NumLean.Sparse.Internal.SparseVector.Union
-public import NumLean.Tensor.Algebra.Module
-public import NumLean.Tensor.Internal.Compressed.Entry
+public import NumLean.Storage.IndexArrayLemmas
+public import Mathlib.Algebra.Group.PUnit
 
 /-!
-# `SparseVector.add`: the values of the merge
+# `SparseVector.add`: the list model of the merge
 
-The facts behind `SparseVector.add` (`NumLean/Sparse/SparseVector.lean`), on the components: the
-indices of the two vectors, their values, and the sorted union of the indices
-(`Internal/SparseVector/Union.lean`). At a union position the merged value is the sum of the two
-entries found, one of them `0` when the position is on one side only.
+The meaning of `SparseVector.add` (`NumLean/Sparse/SparseVector.lean`) and of `SparseVector.Pattern.union`, on
+lists of (key, value) pairs, without `SparseVector`:
+
+* `mergeList A B`: the two-pointer merge of two lists of (key, value), with the branch order of the merge kernel
+  `mergeLoop` (`Internal/SparseVector/Merge.lean`): the smaller key first, an equal key once with the sum of the
+  two values (`X`'s `+`), and the leftover of either side last. No sortedness is assumed.
+* For lists with strictly increasing keys: the keys of `mergeList A B` are strictly increasing
+  (`pairwise_mergeList`), they are the keys of `A` and of `B` (`mem_keys_mergeList`), they do not depend on the
+  values (`map_fst_mergeList`), and the value of each entry is the sum of the values of its key on both sides, or
+  the one value of a key on one side (`mergedValue_of_mem_mergeList`, `MergedValue`).
+* `entries a v`: the (key, value) list of an index array `a` with the values `v`. `unionKeys a b` is the list of
+  the keys of the merge of the entries of `a` and `b` without values (`Unit`): the positions of `Pattern.union`.
+  `map_fst_mergeList_entries`: with any values the keys of the merge are `unionKeys a b`.
+* `sorted_bounded_of_entries_eq_mergeList`: an index array whose entries are the merge of the entries of two
+  sorted arrays bounded by `n` is sorted and bounded by `n`; the pattern of the result of the merge kernel is
+  proved by it (`Internal/SparseVector/MergeDispatch.lean`).
 -/
 
 @[expose] public section
@@ -294,75 +305,81 @@ theorem mergedValue_of_mem_mergeList (A B : List (Nat × X)) (hA : A.Pairwise (�
 
 end MergeListSorted
 
-variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
-  [HasFlatRepr X Ks nX] [Add X] [Zero X] {n p q : Nat}
+section Entries
 
-/-- The merged entry from the two searches: sum if found on both sides, the one entry if on one side,
-`0` (which cannot occur at a union position) if on neither. -/
-def mergeEntry (xv : Tensor X (Fin p) (Ks := Ks) (K := K) (nX := nX) (nI := p))
-    (yv : Tensor X (Fin q) (Ks := Ks) (K := K) (nX := nX) (nI := q)) (rx : Option (Fin p))
-    (ry : Option (Fin q)) : X :=
-  match rx, ry with
-  | some k, some l => xv[k] + yv[l]
-  | some k, none => xv[k]
-  | none, some l => yv[l]
-  | none, none => 0
+variable {X : Type*} {p q m n : Nat}
 
-/-- The values of the merge, indexed by the union positions. -/
-def mergeValues (a : IndexArray p) (b : IndexArray q)
-    (xv : Tensor X (Fin p) (Ks := Ks) (K := K) (nX := nX) (nI := p))
-    (yv : Tensor X (Fin q) (Ks := Ks) (K := K) (nX := nX) (nI := q)) :
-    Tensor X (Fin (unionList a b).length) :=
-  Tensor.ofFn fun u =>
-    mergeEntry xv yv (a.findSorted 0 p (unionList a b)[u]) (b.findSorted 0 q (unionList a b)[u])
+/-- The entries of the index array `a` with the values `v`, in order: entry `k` is `(a[k], v k)`. It is
+`List.ofFn` (`entries_eq_ofFn`) written as its body `Fin.foldr` and `@[inline]`, so that a caller specialises the
+loop to its `v` (core's `List.ofFn` is not `@[inline]`, and a call of it is passed a closure). -/
+@[inline] def entries (a : IndexArray p) (v : Fin p → X) : List (Nat × X) :=
+  Fin.foldr p (fun k acc => (a[k], v k) :: acc) []
 
-/-- `mergeEntry` is the sum of the entries found, given `v + 0 = v` and `0 + v = v`. -/
-theorem mergeEntry_eq (xv : Tensor X (Fin p) (Ks := Ks) (K := K) (nX := nX) (nI := p))
-    (yv : Tensor X (Fin q) (Ks := Ks) (K := K) (nX := nX) (nI := q)) (rx : Option (Fin p))
-    (ry : Option (Fin q)) (h1 : ∀ w : X, w + 0 = w) (h2 : ∀ w : X, 0 + w = w) (h0 : (0 : X) + 0 = 0) :
-    mergeEntry xv yv rx ry = Tensor.Internal.entry xv rx + Tensor.Internal.entry yv ry := by
-  rcases rx with _ | k <;> rcases ry with _ | l
-  · exact h0.symm
-  · exact (h2 _).symm
-  · exact (h1 _).symm
-  · rfl
+theorem entries_eq_ofFn (a : IndexArray p) (v : Fin p → X) :
+    entries a v = List.ofFn fun k => (a[k], v k) :=
+  rfl
 
-/-- At a position `v` of the union, the entry of the merged values is the sum of the entries of the
-two vectors. -/
-theorem entry_mergeValues (n : Nat) (a : IndexArray p) (b : IndexArray q) (ha : a.Bounded n)
-    (hb : b.Bounded n)
-    (xv : Tensor X (Fin p) (Ks := Ks) (K := K) (nX := nX) (nI := p))
-    (yv : Tensor X (Fin q) (Ks := Ks) (K := K) (nX := nX) (nI := q)) (v : Nat)
-    (hv : (∃ k : Fin p, a[k] = v) ∨ ∃ k : Fin q, b[k] = v) (h1 : ∀ w : X, w + 0 = w)
-    (h2 : ∀ w : X, 0 + w = w) (h0 : (0 : X) + 0 = 0) :
-    Tensor.Internal.entry (mergeValues a b xv yv) ((unionIndices n a b ha hb).findSorted 0 (unionList a b).length v) =
-      Tensor.Internal.entry xv (a.findSorted 0 p v) + Tensor.Internal.entry yv (b.findSorted 0 q v) := by
-  obtain ⟨u, hu⟩ := (exists_unionIndices_iff n a b ha hb v).2 hv
-  have e := IndexArray.findSorted_getElem (sorted_unionIndices n a b ha hb) u (Nat.zero_le _) u.2
-  rw [hu] at e
-  have hl : (unionList a b)[u] = v := (getElem_unionIndices n a b ha hb u).symm.trans hu
-  have hm : Tensor.Internal.entry (mergeValues a b xv yv) (some u) =
-      mergeEntry xv yv (a.findSorted 0 p v) (b.findSorted 0 q v) := by
-    show (mergeValues a b xv yv)[u] = _
-    unfold mergeValues
-    rw [Tensor.getElem_ofFn]
-    simp only [hl]
-  rw [e, hm, mergeEntry_eq xv yv _ _ h1 h2 h0]
+@[simp] theorem length_entries (a : IndexArray p) (v : Fin p → X) : (entries a v).length = p := by
+  simp [entries_eq_ofFn]
 
-/-- A tensor `a` equals `b + c` if it does so at the positions with `P`, and all three are `0` at the
-others. -/
-theorem eq_add_of_cases {I : Type v} {nI : Nat} [IndexType I nI] [HasDefaultFlatRepr K Ks] [RingOps K]
-    [Star K] [TensorRingOps Ks K] [LawfulRingOps K] [LawfulTensorRingOps Ks K]
-    [HasFlatRepr.LawfulAdd X Ks] (a b c : Tensor X I) (P : I → Prop)
-    (hin : ∀ i, P i → a[i] = b[i] + c[i])
-    (hout : ∀ i, ¬ P i → a[i] = 0 ∧ b[i] = 0 ∧ c[i] = 0) (h0 : (0 : X) + 0 = 0) :
-    a = b + c :=
-  Tensor.ext fun i => by
-    rw [Tensor.getElem_add]
-    by_cases hi : P i
-    · exact hin i hi
-    · obtain ⟨h1, h2, h3⟩ := hout i hi
-      rw [h1, h2, h3, h0]
+theorem getElem_entries (a : IndexArray p) (v : Fin p → X) (k : Fin p) :
+    (entries a v)[k.1]'(by simp) = (a[k], v k) := by
+  simp [entries_eq_ofFn]
+
+@[simp] theorem map_fst_entries (a : IndexArray p) (v : Fin p → X) :
+    (entries a v).map (·.1) = a.toList := by
+  simp [entries_eq_ofFn, IndexArray.toList, List.map_ofFn, Function.comp_def]
+
+theorem mem_entries {a : IndexArray p} {v : Fin p → X} {w : Nat} {x : X} :
+    (w, x) ∈ entries a v ↔ ∃ k : Fin p, a[k] = w ∧ v k = x := by
+  simp [entries_eq_ofFn, List.mem_ofFn, Prod.ext_iff]
+
+/-- The entries of a sorted array have strictly increasing keys. -/
+theorem pairwise_entries (a : IndexArray p) (v : Fin p → X) (h : a.Sorted 0 p) :
+    (entries a v).Pairwise (·.1 < ·.1) :=
+  entries_eq_ofFn a v ▸ List.pairwise_ofFn.2 fun i j hij => h i j (Nat.zero_le _) hij j.2
+
+/-- The keys of the merge of the entries of `a` and of `b`, without values: the positions of `a` and of `b`,
+in increasing order and each once when `a` and `b` are sorted. -/
+def unionKeys (a : IndexArray p) (b : IndexArray q) : List Nat :=
+  (mergeList (entries a fun _ => ()) (entries b fun _ => ())).map (·.1)
+
+theorem mem_unionKeys {a : IndexArray p} {b : IndexArray q} {v : Nat} :
+    v ∈ unionKeys a b ↔ (∃ k : Fin p, a[k] = v) ∨ ∃ k : Fin q, b[k] = v := by
+  rw [unionKeys, mem_keys_mergeList, map_fst_entries, map_fst_entries, IndexArray.mem_toList,
+    IndexArray.mem_toList]
+
+theorem pairwise_unionKeys {a : IndexArray p} {b : IndexArray q} (ha : a.Sorted 0 p)
+    (hb : b.Sorted 0 q) : (unionKeys a b).Pairwise (· < ·) :=
+  List.pairwise_map.2 (pairwise_mergeList _ _ (pairwise_entries a _ ha) (pairwise_entries b _ hb))
+
+theorem lt_of_mem_unionKeys {a : IndexArray p} {b : IndexArray q} (ha : a.Bounded n)
+    (hb : b.Bounded n) {v : Nat} (hv : v ∈ unionKeys a b) : v < n := by
+  rcases mem_unionKeys.1 hv with ⟨k, rfl⟩ | ⟨k, rfl⟩
+  · exact ha k
+  · exact hb k
+
+/-- With any values, the keys of the merge of the entries of `a` and `b` are `unionKeys a b`. -/
+theorem map_fst_mergeList_entries [Add X] (a : IndexArray p) (b : IndexArray q) (v : Fin p → X)
+    (w : Fin q → X) : (mergeList (entries a v) (entries b w)).map (·.1) = unionKeys a b :=
+  map_fst_mergeList _ _ _ _ (by rw [map_fst_entries, map_fst_entries])
+    (by rw [map_fst_entries, map_fst_entries])
+
+/-- An index array `c` whose entries (with values `w`) are the merge of the entries of the sorted arrays `a`
+and `b` bounded by `n` is sorted and bounded by `n`. -/
+theorem sorted_bounded_of_entries_eq_mergeList [Add X] {a : IndexArray p} {b : IndexArray q}
+    {c : IndexArray m} {u : Fin p → X} {v : Fin q → X} {w : Fin m → X}
+    (h : entries c w = mergeList (entries a u) (entries b v)) (hsa : a.Sorted 0 p)
+    (hsb : b.Sorted 0 q) (hba : a.Bounded n) (hbb : b.Bounded n) : c.Sorted 0 m ∧ c.Bounded n := by
+  have hkeys : c.toList = unionKeys a b := by
+    rw [← map_fst_entries c w, h, map_fst_mergeList_entries]
+  refine ⟨fun i j _ hij _ => ?_, fun j => ?_⟩
+  · have hp := pairwise_unionKeys hsa hsb
+    rw [← hkeys] at hp
+    simpa using List.pairwise_iff_getElem.1 hp i j (by simp) (by simp) hij
+  · exact lt_of_mem_unionKeys hba hbb (hkeys ▸ (IndexArray.mem_toList c _).2 ⟨j, rfl⟩)
+
+end Entries
 
 end SparseVector.Internal
 

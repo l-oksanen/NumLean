@@ -178,15 +178,17 @@ it; where a size does not fit a `USize` the result is the formula of `add_eq`. -
 @[inline] def add [Add X] (x y : SparseVector X I) : SparseVector X I :=
   let r := Internal.add x.pattern y.pattern x.values y.values; ⟨r.1, r.2⟩
 
-/-- `add` stores the sorted union of the patterns, with the merged values. -/
+omit [Zero X] in
+/-- `add` stores the sorted union of the patterns, with the values of the merge `mergeList` of the entries of
+`x` and `y` (`Internal.addValues`). -/
 theorem add_eq [Add X] (x y : SparseVector X I) :
-    x.add y = ⟨x.pattern.union y.pattern,
-      Internal.mergeValues x.pattern.indices y.pattern.indices x.values y.values⟩ :=
+    x.add y = ⟨x.pattern.union y.pattern, Internal.addValues x.pattern y.pattern x.values y.values⟩ :=
   congrArg (fun s : (p : Pattern nI) × Tensor X (Fin p.nnz) => (⟨s.1, s.2⟩ : SparseVector X I))
     (Internal.add_eq x.pattern y.pattern x.values y.values)
 
 instance [Add X] : Add (SparseVector X I) := ⟨add⟩
 
+omit [Zero X] in
 /-- `x + y` is `x.add y`. -/
 theorem add_def [Add X] (x y : SparseVector X I) : x + y = x.add y := rfl
 
@@ -272,18 +274,16 @@ attribute [irreducible] axpy
 theorem toDense_add [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : SparseVector X I) :
     toDense (x + y) = toDense x + toDense y := by
   rw [add_def, add_eq]
-  exact Internal.eq_add_of_cases _ (toDense x) (toDense y)
-    (fun i : I => (toFin i).1 ∈ x.pattern.union y.pattern)
-    (fun (i : I) hv => by
-      rw [getElem_toDense, getElem_toDense, getElem_toDense]
-      exact Internal.entry_mergeValues nI x.pattern.indices y.pattern.indices x.pattern.bounded
-        y.pattern.bounded x.values y.values _ (Pattern.mem_union.1 hv)
-        HasFlatRepr.add_zero_right_of_flat HasFlatRepr.zero_add_of_flat
-        HasFlatRepr.add_zero_of_flat)
-    (fun (i : I) hv => ⟨getElem_toDense_of_forall_ne _ i fun k hk => hv ⟨k, hk⟩,
+  refine Tensor.ext fun i => ?_
+  rw [Tensor.getElem_add]
+  by_cases hv : (toFin i).1 ∈ x.pattern.union y.pattern
+  · rw [getElem_toDense, getElem_toDense, getElem_toDense]
+    exact Internal.entry_addValues x.pattern y.pattern x.values y.values _ hv
+      HasFlatRepr.add_zero_right_of_flat HasFlatRepr.zero_add_of_flat
+  · rw [getElem_toDense_of_forall_ne _ i fun k hk => hv ⟨k, hk⟩,
       getElem_toDense_of_forall_ne x i fun k hk => hv (Pattern.mem_union.2 (Or.inl ⟨k, hk⟩)),
-      getElem_toDense_of_forall_ne y i fun k hk => hv (Pattern.mem_union.2 (Or.inr ⟨k, hk⟩))⟩)
-    HasFlatRepr.add_zero_of_flat
+      getElem_toDense_of_forall_ne y i fun k hk => hv (Pattern.mem_union.2 (Or.inr ⟨k, hk⟩)),
+      HasFlatRepr.add_zero_of_flat]
 
 attribute [irreducible] add
 

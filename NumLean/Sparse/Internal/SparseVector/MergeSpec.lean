@@ -15,9 +15,8 @@ flat values. This file states what it computes, on the stores, the flat data and
   are kept and component `size out + c` is `src[off + c]`. At the width `nX`, `ArrayType.get_pushBlock_flat_lt` and
   `ArrayType.get_pushBlock_flat_size` read it by blocks (`HasFlatRepr.get`): earlier blocks are unchanged and the
   new block is the block of `src` at `off`.
-* `mergeList`: the merge of two lists of (key, value), with the branch order of `mergeLoop`. The smaller key
-  comes first, an equal key once with the sum of the two values (`X`'s `+`), and the leftover of either side
-  comes last. No sortedness is assumed.
+* `mergeList` (`Internal/SparseVector/Add.lean`): the merge of two lists of (key, value), with the branch order
+  of `mergeLoop`, the model of the loop.
 * `entryList s v hv`: the (key, value) list of a store `s` and its flat values `v`. Entry `j` is the key
   `(wrap s rfl).get j` (which is `toNat (uget s j)`, `toNat_uget`) and the block `j` of `v`.
 * `entryList_mergeLoop`: the simulation. The entries of the result of `mergeLoop … i j idx vals` are those
@@ -25,20 +24,10 @@ flat values. This file states what it computes, on the stores, the flat data and
   two inputs. It holds when `cast` into the output entry type `κ` is exact on the keys of both inputs
   (`hκ`, for keys below `nI`) and when every pushed position fits a `USize` (`hU`): `IndexInteger` reads
   a store only at `USize` positions, and the logic has no bound on the size of a store.
-
-For inputs with strictly increasing keys (sorted arrays):
-
-* `pairwise_mergeList`, `mem_keys_mergeList`, `mergedValue_of_mem_mergeList`: the keys of `mergeList A B` are
-  strictly increasing, they are the keys of `A` and of `B`, and the value of each entry is the sum of the
-  values of its key on both sides, or the one value of a key on one side (`MergedValue`).
-* `map_fst_mergeList_entryList`, `snd_mem_mergeList_entryList`: through the links to `a`, `b`, the keys of the
-  merge of the entries are `unionList a b` and the value of an entry is `mergeEntry` of the positions of its
-  key in `a` and `b`, as in `mergeValues`.
-* `mergeKernel_spec`: a result `c` of `mergeKernel` is the merge (`MergesTo`): `c.nnz` is the length of the
-  union, entry `j` of the indices is entry `j` of the union, and block `j` of the values is entry `j` of
-  `mergeValues`. Exact for every `X`: one-sided values are copies and two-sided values are `X`'s `+`.
-  `getElem_of_mergesTo` and `sorted_bounded_of_mergesTo` read the indices as the array
-  `Quot.mk _ c.indices`, sorted and bounded by `nI`.
+* `mergeKernel_spec`: the entries of a result `c` of `mergeKernel`, its indices `Quot.mk _ c.indices` with its
+  values (`entries`, `Add.lean`), are `mergeList` of the entries of the two inputs. Exact for every `X`:
+  one-sided values are copies and two-sided values are `X`'s `+`. No sortedness is assumed; for sorted inputs
+  the lemmas of `mergeList` in `Add.lean` give the sortedness, the keys and the values of the result.
 -/
 
 @[expose] public section
@@ -316,209 +305,59 @@ end Loop
 section Kernel
 
 variable {Ks : Type} {K : Type} [ArrayType Ks K] {X : Type u} {nX : Nat} [HasDefaultFlatRepr X Ks]
-  [HasFlatRepr X Ks nX] {ι ι' κ : Type} [IndexInteger ι] [IndexInteger ι'] [IndexInteger κ]
-  {p q nI : Nat}
+  [HasFlatRepr X Ks nX] {ι : Type} [IndexInteger ι] {p q nI : Nat}
 
-omit [HasDefaultFlatRepr X Ks] in
-/-- Through the link `hla`, the keys of the entries of `sa` are the entries of `a`. -/
-theorem map_fst_entryList {a : IndexArray p} (sa : Store ι) (ha : size sa = p)
-    (hla : Quot.mk _ (wrap sa ha) = a) (xv : Ks) (hxv : ArrayType.size xv = size sa * nX) :
-    (entryList (X := X) sa xv hxv).map (·.1) = a.toList := by
+/-- Through the link `hla`, the entries of the store `sa` with the flat values `xv` are the entries of the
+array `a` with the values of the tensor `⟨xv, hxv⟩`. -/
+private theorem entryList_eq_entries {a : IndexArray p} (sa : Store ι) (ha : size sa = p)
+    (hla : Quot.mk _ (wrap sa ha) = a) (xv : Ks) (hxv : ArrayType.size xv = p * nX)
+    (hxv' : ArrayType.size xv = size sa * nX) :
+    entryList (X := X) sa xv hxv' = entries a fun k => (⟨xv, hxv⟩ : Tensor X (Fin p))[k] := by
   subst ha
-  simp only [entryList, List.map_ofFn, IndexArray.toList]
+  rw [entries_eq_ofFn]
+  simp only [entryList]
   congr 1
   funext k
-  exact get_wrap_eq_entry hla k
+  exact Prod.ext (get_wrap_eq_entry hla k) rfl
 
-/-- Through the link `hla`, `(v, x)` is an entry of `sa` with the values `xv` exactly when `v` is the entry
-`k` of `a` and `x` the entry `k` of the value tensor. -/
-theorem mem_entryList_iff {a : IndexArray p} (sa : Store ι) (ha : size sa = p)
-    (hla : Quot.mk _ (wrap sa ha) = a) (xv : Ks) (hxv : ArrayType.size xv = p * nX)
-    (hxv' : ArrayType.size xv = size sa * nX) (v : Nat) (x : X) :
-    (v, x) ∈ entryList (X := X) sa xv hxv' ↔
-      ∃ k : Fin p, a[k] = v ∧ (⟨xv, hxv⟩ : Tensor X (Fin p))[k] = x := by
-  subst ha
-  simp only [entryList, List.mem_ofFn, Prod.mk.injEq]
-  constructor
-  · rintro ⟨k, hk, hx⟩
-    exact ⟨k, (get_wrap_eq_entry hla k).symm.trans hk, hx⟩
-  · rintro ⟨k, hk, hx⟩
-    exact ⟨k, (get_wrap_eq_entry hla k).trans hk, hx⟩
+/-- The entries of a result `r` of the loop, as an array and a tensor, are its `entryList`. -/
+private theorem entries_eq_entryList {κ : Type} [IndexInteger κ]
+    (r : { r : Store κ × Ks // ArrayType.size r.2 = size r.1 * nX }) :
+    entries (Quot.mk _ (wrap r.1.1 rfl) : IndexArray (size r.1.1))
+        (fun k => (⟨r.1.2, r.2⟩ : Tensor X (Fin (size r.1.1)))[k]) =
+      entryList (X := X) r.1.1 r.1.2 r.2 :=
+  (entryList_eq_entries _ rfl rfl _ _ _).symm
 
-omit [HasDefaultFlatRepr X Ks] in
-/-- Through the link `hla`, the keys of the entries of `sa` are strictly increasing when `a` is sorted. -/
-theorem pairwise_entryList {a : IndexArray p} (sa : Store ι) (ha : size sa = p)
-    (hla : Quot.mk _ (wrap sa ha) = a) (hsa : a.Sorted 0 p) (xv : Ks)
-    (hxv : ArrayType.size xv = size sa * nX) :
-    (entryList (X := X) sa xv hxv).Pairwise (·.1 < ·.1) := by
-  subst ha
-  refine List.pairwise_ofFn.2 fun i j hij => ?_
-  show (wrap sa rfl).get i < (wrap sa rfl).get j
-  rw [get_wrap_eq_entry hla i, get_wrap_eq_entry hla j]
-  exact hsa i j (Nat.zero_le _) hij j.2
+variable {ι' : Type} [IndexInteger ι'] [Add X]
 
-variable [Add X]
-
-omit [HasDefaultFlatRepr X Ks] in
-/-- The keys of the merge of the entries of two sorted arrays are their sorted union. -/
-theorem map_fst_mergeList_entryList {a : IndexArray p} {b : IndexArray q} (sa : Store ι)
-    (ha : size sa = p) (hla : Quot.mk _ (wrap sa ha) = a) (hsa : a.Sorted 0 p) (sb : Store ι')
-    (hb : size sb = q) (hlb : Quot.mk _ (wrap sb hb) = b) (hsb : b.Sorted 0 q) (xv yv : Ks)
-    (hxv : ArrayType.size xv = size sa * nX) (hyv : ArrayType.size yv = size sb * nX) :
-    (mergeList (entryList (X := X) sa xv hxv) (entryList (X := X) sb yv hyv)).map (·.1) =
-      unionList a b := by
-  refine List.SortedLT.eq_of_mem_iff ?_ (Finset.sortedLT_sort _) fun v => ?_
-  · rw [List.sortedLT_iff_pairwise, List.pairwise_map]
-    exact pairwise_mergeList _ _ (pairwise_entryList sa ha hla hsa xv hxv)
-      (pairwise_entryList sb hb hlb hsb yv hyv)
-  · rw [mem_keys_mergeList, map_fst_entryList sa ha hla, map_fst_entryList sb hb hlb, mem_toList,
-      mem_toList, mem_unionList]
-
-variable [Zero X]
-
-/-- The value of an entry of the merge of the entries of two sorted arrays is the merged entry
-(`mergeEntry`) of the positions of its key in the two arrays. -/
-theorem snd_mem_mergeList_entryList {a : IndexArray p} {b : IndexArray q} (sa : Store ι)
-    (ha : size sa = p) (hla : Quot.mk _ (wrap sa ha) = a) (hsa : a.Sorted 0 p) (sb : Store ι')
-    (hb : size sb = q) (hlb : Quot.mk _ (wrap sb hb) = b) (hsb : b.Sorted 0 q) (xv yv : Ks)
-    (hxv : ArrayType.size xv = p * nX) (hyv : ArrayType.size yv = q * nX)
-    (hxv' : ArrayType.size xv = size sa * nX) (hyv' : ArrayType.size yv = size sb * nX)
-    (g : Nat × X)
-    (hg : g ∈ mergeList (entryList (X := X) sa xv hxv') (entryList (X := X) sb yv hyv')) :
-    g.2 = mergeEntry (⟨xv, hxv⟩ : Tensor X (Fin p)) (⟨yv, hyv⟩ : Tensor X (Fin q))
-      (a.findSorted 0 p g.1) (b.findSorted 0 q g.1) := by
-  have hm := mergedValue_of_mem_mergeList _ _ (pairwise_entryList sa ha hla hsa xv hxv')
-    (pairwise_entryList sb hb hlb hsb yv hyv') g hg
-  have memA := mem_entryList_iff (X := X) sa ha hla xv hxv hxv' g.1
-  have memB := mem_entryList_iff (X := X) sb hb hlb yv hyv hyv' g.1
-  have hkey := (mem_keys_mergeList _ _ g.1).1 (List.mem_map_of_mem hg)
-  rw [map_fst_entryList sa ha hla, map_fst_entryList sb hb hlb, mem_toList, mem_toList] at hkey
-  rcases hfa : a.findSorted 0 p g.1 with _ | k <;> rcases hfb : b.findSorted 0 q g.1 with _ | l
-  · exfalso
-    rcases hkey with ⟨k, hk⟩ | ⟨l, hl⟩
-    · exact (IndexArray.findSorted_eq_none_iff hsa _).1 hfa k (Nat.zero_le _) k.2 hk
-    · exact (IndexArray.findSorted_eq_none_iff hsb _).1 hfb l (Nat.zero_le _) l.2 hl
-  · have hl := ((IndexArray.findSorted_eq_some_iff hsb _ l).1 hfb).2.2
-    exact hm.2.2 _ ((memB _).2 ⟨l, hl, rfl⟩) fun x hx => by
-      obtain ⟨k, hk, _⟩ := (memA x).1 hx
-      exact (IndexArray.findSorted_eq_none_iff hsa _).1 hfa k (Nat.zero_le _) k.2 hk
-  · have hk := ((IndexArray.findSorted_eq_some_iff hsa _ k).1 hfa).2.2
-    exact hm.2.1 _ ((memA _).2 ⟨k, hk, rfl⟩) fun y hy => by
-      obtain ⟨l, hl, _⟩ := (memB y).1 hy
-      exact (IndexArray.findSorted_eq_none_iff hsb _).1 hfb l (Nat.zero_le _) l.2 hl
-  · have hk := ((IndexArray.findSorted_eq_some_iff hsa _ k).1 hfa).2.2
-    have hl := ((IndexArray.findSorted_eq_some_iff hsb _ l).1 hfb).2.2
-    exact hm.1 _ _ ((memA _).2 ⟨k, hk, rfl⟩) ((memB _).2 ⟨l, hl, rfl⟩)
-
-/-- `c` is the merge of the sparse vectors with the indices `a`, `b` and the values `xv`, `yv`: its
-number of entries is that of the sorted union of the indices, entry `j` of its indices is entry `j` of
-the union, and block `j` of its values is the merged value there (`mergeValues`). The entry of the
-indices is read with `Storage.get`, which is the entry of the array `Quot.mk _ c.indices`
-(`getElem_of_mergesTo`). -/
-structure MergesTo (c : Compacted Ks nX) (a : IndexArray p) (b : IndexArray q)
-    (xv : Tensor X (Fin p)) (yv : Tensor X (Fin q)) : Prop where
-  nnz_eq : c.nnz = (unionList a b).length
-  indices_get : ∀ (j : Nat) (hj : j < (unionList a b).length),
-    c.indices.get ⟨j, nnz_eq ▸ hj⟩ = (unionList a b)[j]
-  values_get : ∀ (j : Nat) (hj : j < (unionList a b).length),
-    HasFlatRepr.get (X := X) c.values (j * nX)
-        (by rw [c.size_values, nnz_eq]; exact Nat.mul_add_le_mul_of_lt _ hj) =
-      (mergeValues a b xv yv)[(⟨j, hj⟩ : Fin (unionList a b).length)]
-
-/-- Entry `j` of the indices of a merge, as an array (`x = Quot.mk _ c.indices`), is entry `j` of the
-sorted union. -/
-theorem getElem_of_mergesTo {c : Compacted Ks nX} {a : IndexArray p} {b : IndexArray q}
-    {xv : Tensor X (Fin p)} {yv : Tensor X (Fin q)} (h : MergesTo c a b xv yv)
-    {x : IndexArray c.nnz} (hx : Quot.mk _ c.indices = x) (j : Nat) (hj : j < c.nnz) :
-    x[j] = (unionList a b)[j]'(h.nnz_eq ▸ hj) := by
-  subst hx
-  exact h.indices_get j _
-
-/-- The indices of a merge, as an array (`x = Quot.mk _ c.indices`), are sorted, and bounded by `nI`
-when the inputs are. -/
-theorem sorted_bounded_of_mergesTo {c : Compacted Ks nX} {a : IndexArray p} {b : IndexArray q}
-    {xv : Tensor X (Fin p)} {yv : Tensor X (Fin q)} (h : MergesTo c a b xv yv) (ha : a.Bounded nI)
-    (hb : b.Bounded nI) {x : IndexArray c.nnz} (hx : Quot.mk _ c.indices = x) :
-    x.Sorted 0 c.nnz ∧ x.Bounded nI := by
-  have hs := List.sortedLT_iff_pairwise.1 (Finset.sortedLT_sort (entrySet a ∪ entrySet b))
-  refine ⟨fun i j _ hij _ => ?_, fun j => ?_⟩
-  · show x[i.1] < x[j.1]
-    rw [getElem_of_mergesTo h hx i i.2, getElem_of_mergesTo h hx j j.2]
-    exact List.pairwise_iff_getElem.1 hs i j _ _ hij
-  · show x[j.1] < nI
-    rw [getElem_of_mergesTo h hx j j.2]
-    rcases (mem_unionList a b _).1 (List.getElem_mem (by rw [← h.nnz_eq]; exact j.2)) with ⟨k, hk⟩ | ⟨k, hk⟩
-    · exact hk ▸ ha k
-    · exact hk ▸ hb k
-
-/-- A result of the loop whose entries are the merge of the entries of two sorted arrays is their merge
-(`MergesTo`). -/
-private theorem mergesTo_of_entryList {a : IndexArray p} {b : IndexArray q} (sa : Store ι)
-    (ha : size sa = p) (hla : Quot.mk _ (wrap sa ha) = a) (hsa : a.Sorted 0 p) (sb : Store ι')
-    (hb : size sb = q) (hlb : Quot.mk _ (wrap sb hb) = b) (hsb : b.Sorted 0 q) (xv yv : Ks)
-    (hxv : ArrayType.size xv = p * nX) (hyv : ArrayType.size yv = q * nX)
-    (hxv' : ArrayType.size xv = size sa * nX) (hyv' : ArrayType.size yv = size sb * nX)
-    (r : { r : Store κ × Ks // ArrayType.size r.2 = size r.1 * nX })
-    (hr : entryList (X := X) r.1.1 r.1.2 r.2 =
-      mergeList (entryList (X := X) sa xv hxv') (entryList (X := X) sb yv hyv')) :
-    MergesTo (⟨size r.1.1, wrap r.1.1 rfl, r.1.2, r.2⟩ : Compacted Ks nX) a b
-      (⟨xv, hxv⟩ : Tensor X (Fin p)) (⟨yv, hyv⟩ : Tensor X (Fin q)) := by
-  have hkeys := map_fst_mergeList_entryList (X := X) sa ha hla hsa sb hb hlb hsb xv yv hxv' hyv'
-  have hlen : size r.1.1 = (unionList a b).length := by
-    rw [← hkeys, List.length_map, ← hr, length_entryList]
-  -- entry `j` of the result is entry `j` of the merge
-  have hent : ∀ (j : Nat) (hj : j < size r.1.1),
-      ((wrap r.1.1 rfl).get ⟨j, hj⟩,
-          HasFlatRepr.get (X := X) r.1.2 (j * nX)
-            (by rw [r.2]; exact Nat.mul_add_le_mul_of_lt _ hj)) =
-        (mergeList (entryList (X := X) sa xv hxv') (entryList (X := X) sb yv hyv'))[j]'(by
-          rw [← hr, length_entryList]; exact hj) := by
-    intro j hj
-    refine Eq.trans ?_ (List.getElem_of_eq hr (by rw [length_entryList]; exact hj))
-    simp [entryList]
-  have hkey : ∀ (j : Nat) (hj : j < size r.1.1),
-      (wrap r.1.1 rfl).get ⟨j, hj⟩ = (unionList a b)[j]'(hlen ▸ hj) := by
-    intro j hj
-    have hjL : j < ((mergeList (entryList (X := X) sa xv hxv')
-        (entryList (X := X) sb yv hyv')).map (·.1)).length := by
-      rw [List.length_map, ← hr, length_entryList]; exact hj
-    refine (congrArg Prod.fst (hent j hj)).trans ?_
-    exact (List.getElem_map (f := fun g : Nat × X => g.1) (h := hjL)).symm.trans
-      (List.getElem_of_eq hkeys hjL)
-  refine ⟨hlen, fun j hj => hkey j (hlen ▸ hj), fun j hj => ?_⟩
-  have hj' : j < size r.1.1 := hlen ▸ hj
-  refine (congrArg Prod.snd (hent j hj')).trans ?_
-  rw [snd_mem_mergeList_entryList sa ha hla hsa sb hb hlb hsb xv yv hxv hyv hxv' hyv' _
-    (List.getElem_mem _)]
-  have h1 := (congrArg Prod.fst (hent j hj')).symm.trans (hkey j hj')
-  rw [h1]
-  unfold mergeValues
-  rw [Tensor.getElem_ofFn]
-  rfl
-
-/-- **The merge kernel.** If `mergeKernel κ sa ha sb hb xv hxv yv hyv` returns `c`, the stores `sa`,
-`sb` hold the sorted indices `a`, `b` (the links `hla`, `hlb`) bounded by `nI`, and `κ` represents
-the values below `nI` (`hκ`, see `entryList_mergeLoop`), then `c` is the merge of the two sparse vectors:
-the indices are the sorted union, the values are copies of the one-sided values and `X`'s `+` of the
-two-sided ones. The `p + q` positions that the loop may push fit a `USize` by the size test of the
-kernel. -/
+/-- **The merge kernel.** If `mergeKernel κ sa ha sb hb xv hxv yv hyv` returns `c`, the stores `sa`, `sb` hold
+the indices `a`, `b` (the links `hla`, `hlb`) bounded by `nI`, and `κ` represents the values below `nI` (`hκ`,
+see `entryList_mergeLoop`), then the entries of `c` (its indices with its values) are the merge `mergeList` of
+the entries of the two inputs. No sortedness is needed. The `p + q` positions that the loop may push fit a
+`USize` by the size test of the kernel. -/
 theorem mergeKernel_spec (κ : Type) [IndexInteger κ] {a : IndexArray p} {b : IndexArray q}
     (sa : Store ι) (ha : size sa = p) (sb : Store ι') (hb : size sb = q) (xv : Ks)
     (hxv : ArrayType.size xv = p * nX) (yv : Ks) (hyv : ArrayType.size yv = q * nX)
     {c : Compacted Ks nX} (hc : mergeKernel (X := X) κ sa ha sb hb xv hxv yv hyv = some c)
-    (hla : Quot.mk _ (wrap sa ha) = a) (hlb : Quot.mk _ (wrap sb hb) = b) (hsa : a.Sorted 0 p)
-    (hsb : b.Sorted 0 q) (hba : a.Bounded nI) (hbb : b.Bounded nI)
-    (hκ : ∀ v, v < nI → toNat (ofNatUSize v v.toUSize : κ) = v) :
-    MergesTo c a b (⟨xv, hxv⟩ : Tensor X (Fin p)) (⟨yv, hyv⟩ : Tensor X (Fin q)) := by
+    (hla : Quot.mk _ (wrap sa ha) = a) (hlb : Quot.mk _ (wrap sb hb) = b) (hba : a.Bounded nI)
+    (hbb : b.Bounded nI) (hκ : ∀ v, v < nI → toNat (ofNatUSize v v.toUSize : κ) = v) :
+    let x : Tensor X (Fin p) := ⟨xv, hxv⟩
+    let y : Tensor X (Fin q) := ⟨yv, hyv⟩
+    let z : Tensor X (Fin c.nnz) := ⟨c.values, c.size_values⟩
+    entries (Quot.mk _ c.indices : IndexArray c.nnz) (z[·]) =
+      mergeList (entries a (x[·])) (entries b (y[·])) := by
+  intro x y z
   unfold mergeKernel at hc
   split at hc
   · rename_i hfit
     obtain rfl := Option.some.inj hc
-    refine mergesTo_of_entryList sa ha hla hsa sb hb hlb hsb xv yv hxv hyv _ _ _
-      (entryList_mergeLoop_zero (nI := nI) _ _ _ _ _ _ _ _ _ _ _ hκ
-        (fun k hk => by rw [toNat_uget_eq_entry hla]; exact hba _)
-        (fun k hk => by rw [toNat_uget_eq_entry hlb]; exact hbb _) _ _ _
-        (size_emptyWithCapacity _) (by rw [ha, hb]; exact hfit.2))
+    rw [← entryList_eq_entries sa ha hla xv hxv (by rw [ha]; exact hxv),
+      ← entryList_eq_entries sb hb hlb yv hyv (by rw [hb]; exact hyv)]
+    refine (entries_eq_entryList _).trans ?_
+    exact entryList_mergeLoop_zero (nI := nI) _ _ _ _ _ _ _ _ _ _ _ hκ
+      (fun k hk => by rw [toNat_uget_eq_entry hla]; exact hba _)
+      (fun k hk => by rw [toNat_uget_eq_entry hlb]; exact hbb _) _ _ _
+      (size_emptyWithCapacity _) (by rw [ha, hb]; exact hfit.2)
   · cases hc
 
 end Kernel

@@ -71,7 +71,6 @@ public import NumLean.Sparse.Internal.SparseVector.OfDense
 public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
 public import NumLean.Sparse.Internal.SparseVector.ToDense
-public import NumLean.Sparse.Internal.SparseVector.Union
 public import NumLean.Sparse.SparseMatrixDiagonal
 public import NumLean.Sparse.SparseMatrixMathlib
 public import NumLean.Sparse.SparseMatrixMathlibLemmas

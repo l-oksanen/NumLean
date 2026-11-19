@@ -11,8 +11,9 @@ public import Tests.Storage.IndexArrayRun
 (index arrays built for the bounds `2 ^ 31`, `2 ^ 40` and `2 ^ 70`), patterns that overlap, are
 disjoint, identical or nested, or have one or both sides empty, on the index spaces `Fin n` for small
 `n` (output storage 32-bit, also checked through `toDense`), `Fin (2 ^ 40)` (64-bit) and `Fin (2 ^ 70)`
-(`Nat`). The indices and the values (by `Float.toBits`, with `-0.0` among them) are compared with a
-model merge of the stored pairs computed here, and the width of the output with the one that the
+(`Nat`). The indices and the values (by `Float.toBits`, with `-0.0` among them) are compared with the
+model of the merge, `SparseVector.Internal.mergeList` of the stored pairs (the model that `addFormula` and
+`mergeKernel_spec` speak of), run here, and the width of the output with the one that the
 bound of the space chooses. The kernel is also called directly, through the test-local `kernelRuns`, to
 check that it runs (and not the formula) on every input. -/
 
@@ -54,17 +55,6 @@ def positions (kind m lx ly : Nat) : List Nat × List Nat :=
   | 5 => (normalize (small (3 * ·) lx ++ [lx - 1]), [])
   | _ => ([], [])
 
-/-- The model merge of two sorted lists of stored pairs. -/
-def mergeModel (xs ys : List (Nat × Float64)) : List (Nat × Float64) :=
-  match xs, ys with
-  | [], ys => ys
-  | xs, [] => xs
-  | (p, v) :: xs', (q, w) :: ys' =>
-    if p < q then (p, v) :: mergeModel xs' ((q, w) :: ys')
-    else if q < p then (q, w) :: mergeModel ((p, v) :: xs') ys'
-    else (p, v + w) :: mergeModel xs' ys'
-termination_by xs.length + ys.length
-
 /-- The merge kernel at the output entry type `κ` on the storages of `x` and `y`, through the unchecked
 dispatch `unsafeWithStorage` (test only): whether it runs, that is, gives `some`. -/
 unsafe def kernelRunsAt (κ : Type) [IndexInteger κ] {n : Nat} (x y : SparseVector Float64 (Fin n)) :
@@ -104,7 +94,7 @@ def check1 (n bx by' kind seed : Nat) (dense : Bool) : IO Unit := do
   let what := s!"(n = {n}, widths {width x.indices}/{width y.indices}, kind {kind})"
   let ran := unsafe kernelRuns x y
   check ran s!"add: the merge kernel does not run {what}"
-  let model := mergeModel xs ys
+  let model := SparseVector.Internal.mergeList xs ys
   let z := x + y
   check (z.nnz == model.length) s!"add nnz {z.nnz}, expected {model.length} {what}"
   check (width z.indices == expectedWidth n) s!"add output width {width z.indices} {what}"

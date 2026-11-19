@@ -5,13 +5,17 @@ public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.SparseVector.Add
 public import NumLean.Sparse.Internal.SparseVector.MergeSpec
 public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
+public import NumLean.Tensor.Internal.Compressed.Entry
 
 /-!
 # `SparseVector.Internal.add`: the dispatch of the merge kernel
 
-`add px py xv yv` is the sum of the sparse vectors with the patterns `px`, `py` and the values `xv`, `yv`: the
-pattern is the sorted union `px.union py` and the values are `mergeValues` (`addFormula`). Its code is the
-two-input form of the template of `Storage/Internal/IndexArray/Dispatch.lean`, as `CompressedPattern.Internal.positions`:
+`add px py xv yv` is the sum of the sparse vectors with the patterns `px`, `py` and the values `xv`, `yv`. Its
+meaning (`addFormula`) is the model `mergeList` (`Internal/SparseVector/Add.lean`) of the merge of the entries
+of the two vectors: the pattern is the sorted union `px.union py` (the keys of the merge,
+`map_fst_mergeList_entries`) and the values are those of the merge, in order (`addValues`). At a position of
+the union the value is the sum of the entries of the two vectors (`entry_addValues`, from
+`mergedValue_of_mem_mergeList`). Its code is the two-input form of the template of `Storage/Internal/IndexArray/Dispatch.lean`, as `CompressedPattern.Internal.positions`:
 
 * the output entry type `κ` is chosen from `nI` outside the loops, as `IndexArray.ofFn` chooses: `UInt32` if
   `nI ≤ 2 ^ 31`, `UInt64` if `nI ≤ 2 ^ 63` (and `nI ≤ USize.size`, so that `cast` is exact; the formula
@@ -21,11 +25,12 @@ two-input form of the template of `Storage/Internal/IndexArray/Dispatch.lean`, a
   and its link, and the exactness `hκ` of `κ`; its `withStorage` on `py.indices` applies one call, `addArray`,
   at each of the 9 pairs of storages;
 * `addArray` runs the merge kernel (`Internal/SparseVector/Merge.lean`) and falls back to the formula where it
-  gives `none` (a size that does not fit a `USize`). Its `some` result is a pattern whose sortedness and bound
-  are proved from the kernel's specification (`mergeKernel_spec`, `sorted_bounded_of_mergesTo` of
-  `MergeSpec.lean`), with the links of both stores, so no proof by assumption is used; the same specification
-  makes it the formula (`addArray_eq`), so each level is the formula (`addInner_eq`, by `withStorage_eq`) and
-  `add_eq` holds.
+  gives `none` (a size that does not fit a `USize`). The kernel's specification (`mergeKernel_spec`,
+  `MergeSpec.lean`) says that the entries of its result are `mergeList` of the entries of the inputs, with the
+  links of both stores. The sortedness and bound of the resulting pattern follow from it
+  (`sorted_bounded_of_entries_eq_mergeList`), so no proof by assumption is used, and so does its equality with the
+  formula (`eq_addFormula_of_entries`, `addArray_eq`); each level is the formula (`addInner_eq`, by
+  `withStorage_eq`) and `add_eq` holds.
 -/
 
 @[expose] public section
@@ -39,13 +44,126 @@ namespace SparseVector.Internal
 open IndexInteger IndexArray.Internal
 
 variable {X : Type u} {Ks : Type} {K : Type} {nX nI : Nat} [HasDefaultFlatRepr X Ks]
-  [ArrayType Ks K] [HasFlatRepr X Ks nX] [Add X] [Zero X]
+  [ArrayType Ks K] [HasFlatRepr X Ks nX] [Add X]
 
-/-- The meaning of `add`: the sorted union of the patterns, with the merged values. The cold branch of the
-size rules and the fallback of the kernel. -/
+/-- The merge of the entries of two patterns with their values has as many entries as the union. -/
+theorem length_mergeList_entries {Y : Type*} [Add Y] (px py : Pattern nI) (v : Fin px.nnz → Y)
+    (w : Fin py.nnz → Y) :
+    (mergeList (entries px.indices v) (entries py.indices w)).length = (px.union py).nnz := by
+  rw [← List.length_map (f := (·.1)), map_fst_mergeList_entries]
+  rfl
+
+/-- The key of entry `j` of the merge of the entries of two patterns with their values is position `j` of the
+union. -/
+theorem fst_getElem_mergeList_entries {Y : Type*} [Add Y] (px py : Pattern nI) (v : Fin px.nnz → Y)
+    (w : Fin py.nnz → Y) (j : Nat) (hj : j < (mergeList (entries px.indices v) (entries py.indices w)).length) :
+    ((mergeList (entries px.indices v) (entries py.indices w))[j]'hj).1 =
+      (px.union py).indices[(⟨j, by rw [← length_mergeList_entries px py v w]; exact hj⟩ :
+        Fin (px.union py).nnz)] := by
+  refine Eq.trans ?_ (Pattern.getElem_indices_union px py _).symm
+  have hjL : j < ((mergeList (entries px.indices v) (entries py.indices w)).map (·.1)).length := by
+    rw [List.length_map]; exact hj
+  exact (List.getElem_map (f := fun g : Nat × Y => g.1) (h := hjL)).symm.trans
+    (List.getElem_of_eq (map_fst_mergeList_entries px.indices py.indices v w) hjL)
+
+/-- The values of the sum of the sparse vectors with the patterns `px`, `py` and the values `xv`, `yv`: the
+values of the merge `mergeList` of their entries, in order. -/
+def addValues (px py : Pattern nI) (xv : Tensor X (Fin px.nnz)) (yv : Tensor X (Fin py.nnz)) :
+    Tensor X (Fin (px.union py).nnz) :=
+  let merged := (mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·]))).toArray
+  Tensor.ofFn fun j =>
+    (merged[j.1]'(by simp only [merged, List.size_toArray, length_mergeList_entries]; exact j.2)).2
+
+/-- Entry `j` of `addValues` is the value of entry `j` of the merge. -/
+theorem getElem_addValues (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
+    (yv : Tensor X (Fin py.nnz)) (j : Fin (px.union py).nnz) :
+    (addValues px py xv yv)[j] =
+      ((mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·])))[j.1]'(by
+        rw [length_mergeList_entries]; exact j.2)).2 := by
+  rw [addValues, Tensor.getElem_ofFn, List.getElem_toArray]
+
+/-- The meaning of `add`: the sorted union of the patterns, with the values of the merge of the entries. The
+cold branch of the size rules and the fallback of the kernel. `nospecialize`: a specialised copy would build the
+closures of `Tensor.ofFn` over the merged list, and the formula is called once per cold branch, so that the
+compiled `add` has no copy of it. -/
 @[noinline] def addFormula (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
     (yv : Tensor X (Fin py.nnz)) : (p : Pattern nI) × Tensor X (Fin p.nnz) :=
-  ⟨px.union py, mergeValues px.indices py.indices xv yv⟩
+  ⟨px.union py, addValues px py xv yv⟩
+
+/-- A pattern `p` with the values `v` whose entries are the merge of the entries of `px` with `xv` and of `py`
+with `yv` is the formula. -/
+theorem eq_addFormula_of_entries (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
+    (yv : Tensor X (Fin py.nnz)) (p : Pattern nI) (v : Tensor X (Fin p.nnz))
+    (h : entries p.indices (v[·]) =
+      mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·]))) :
+    (⟨p, v⟩ : (p : Pattern nI) × Tensor X (Fin p.nnz)) = addFormula px py xv yv := by
+  have hn : p.nnz = (px.union py).nnz := by
+    rw [← length_mergeList_entries px py (xv[·]) (yv[·]), ← h, length_entries]
+  have e : ∀ j : Fin p.nnz, (p.indices[j], v[j]) =
+      (mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·])))[j.1]'(by
+        rw [← h, length_entries]; exact j.2) := fun j =>
+    (getElem_entries p.indices (v[·]) j).symm.trans (List.getElem_of_eq h _)
+  refine sigma_eq_of_entries _ _ hn (fun j => ?_) (fun j => ?_)
+  · exact (congrArg Prod.fst (e j)).trans (fst_getElem_mergeList_entries px py _ _ _ _)
+  · refine (congrArg Prod.snd (e j)).trans ?_
+    show _ = (addValues px py xv yv)[_]
+    rw [getElem_addValues]
+
+section Zero
+
+variable [Zero X]
+
+/-- The value of an entry `g` of the merge of the entries of two sorted arrays is the sum of the entries of the
+two value tensors at its key, given `w + 0 = w` and `0 + w = w`. -/
+theorem snd_of_mem_mergeList_entries {p q : Nat} {a : IndexArray p} {b : IndexArray q}
+    (hsa : a.Sorted 0 p) (hsb : b.Sorted 0 q) (xv : Tensor X (Fin p)) (yv : Tensor X (Fin q))
+    (h1 : ∀ w : X, w + 0 = w) (h2 : ∀ w : X, 0 + w = w) (g : Nat × X)
+    (hg : g ∈ mergeList (entries a (xv[·])) (entries b (yv[·]))) :
+    g.2 = Tensor.Internal.entry xv (a.findSorted 0 p g.1) +
+      Tensor.Internal.entry yv (b.findSorted 0 q g.1) := by
+  have hm := mergedValue_of_mem_mergeList _ _ (pairwise_entries a _ hsa) (pairwise_entries b _ hsb) g hg
+  have hkey := (mem_keys_mergeList _ _ g.1).1 (List.mem_map_of_mem hg)
+  rw [map_fst_entries, map_fst_entries, IndexArray.mem_toList, IndexArray.mem_toList] at hkey
+  rcases hfa : a.findSorted 0 p g.1 with _ | k <;> rcases hfb : b.findSorted 0 q g.1 with _ | l
+  · exfalso
+    rcases hkey with ⟨k, hk⟩ | ⟨l, hl⟩
+    · exact (IndexArray.findSorted_eq_none_iff hsa _).1 hfa k (Nat.zero_le _) k.2 hk
+    · exact (IndexArray.findSorted_eq_none_iff hsb _).1 hfb l (Nat.zero_le _) l.2 hl
+  · have hl := ((IndexArray.findSorted_eq_some_iff hsb _ l).1 hfb).2.2
+    rw [hm.2.2 _ (mem_entries.2 ⟨l, hl, rfl⟩) fun x hx => by
+      obtain ⟨k, hk, _⟩ := mem_entries.1 hx
+      exact (IndexArray.findSorted_eq_none_iff hsa _).1 hfa k (Nat.zero_le _) k.2 hk]
+    exact (h2 _).symm
+  · have hk := ((IndexArray.findSorted_eq_some_iff hsa _ k).1 hfa).2.2
+    rw [hm.2.1 _ (mem_entries.2 ⟨k, hk, rfl⟩) fun y hy => by
+      obtain ⟨l, hl, _⟩ := mem_entries.1 hy
+      exact (IndexArray.findSorted_eq_none_iff hsb _).1 hfb l (Nat.zero_le _) l.2 hl]
+    exact (h1 _).symm
+  · have hk := ((IndexArray.findSorted_eq_some_iff hsa _ k).1 hfa).2.2
+    have hl := ((IndexArray.findSorted_eq_some_iff hsb _ l).1 hfb).2.2
+    exact hm.1 _ _ (mem_entries.2 ⟨k, hk, rfl⟩) (mem_entries.2 ⟨l, hl, rfl⟩)
+
+/-- At a position `v` of the union, the entry of `addValues` is the sum of the entries of the two vectors,
+given `w + 0 = w` and `0 + w = w`. -/
+theorem entry_addValues (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
+    (yv : Tensor X (Fin py.nnz)) (v : Nat) (hv : v ∈ px.union py) (h1 : ∀ w : X, w + 0 = w)
+    (h2 : ∀ w : X, 0 + w = w) :
+    Tensor.Internal.entry (addValues px py xv yv)
+        ((px.union py).indices.findSorted 0 (px.union py).nnz v) =
+      Tensor.Internal.entry xv (px.indices.findSorted 0 px.nnz v) +
+        Tensor.Internal.entry yv (py.indices.findSorted 0 py.nnz v) := by
+  obtain ⟨u, rfl⟩ := hv
+  rw [IndexArray.findSorted_getElem (px.union py).sorted u (Nat.zero_le _) u.2]
+  have hu : u.1 < (mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·]))).length := by
+    rw [length_mergeList_entries]; exact u.2
+  have hkey : ((mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·])))[u.1]'hu).1 =
+      (px.union py).indices[u] :=
+    fst_getElem_mergeList_entries px py _ _ _ _
+  show (addValues px py xv yv)[u] = _
+  rw [getElem_addValues, ← hkey]
+  exact snd_of_mem_mergeList_entries px.sorted py.sorted xv yv h1 h2 _ (List.getElem_mem hu)
+
+end Zero
 
 variable {ι ι' : Type} [IndexInteger ι] [IndexInteger ι']
 
@@ -61,10 +179,10 @@ positions below `nI`. -/
   match hc : mergeKernel (X := X) κ sa ha sb hb xv.data xv.size_data yv.data yv.size_data with
   | some c =>
     ⟨⟨c.nnz, Quot.mk _ c.indices,
-        (sorted_bounded_of_mergesTo (mergeKernel_spec κ sa ha sb hb _ _ _ _ hc hla hlb px.sorted
-          py.sorted px.bounded py.bounded hκ) px.bounded py.bounded rfl).1,
-        (sorted_bounded_of_mergesTo (mergeKernel_spec κ sa ha sb hb _ _ _ _ hc hla hlb px.sorted
-          py.sorted px.bounded py.bounded hκ) px.bounded py.bounded rfl).2⟩,
+        (sorted_bounded_of_entries_eq_mergeList (mergeKernel_spec κ sa ha sb hb _ _ _ _ hc hla hlb
+          px.bounded py.bounded hκ) px.sorted py.sorted px.bounded py.bounded).1,
+        (sorted_bounded_of_entries_eq_mergeList (mergeKernel_spec κ sa ha sb hb _ _ _ _ hc hla hlb
+          px.bounded py.bounded hκ) px.sorted py.sorted px.bounded py.bounded).2⟩,
       ⟨c.values, c.size_values⟩⟩
   | none => addFormula px py xv yv
 
@@ -77,13 +195,8 @@ theorem addArray_eq (κ : Type) [IndexInteger κ] (px py : Pattern nI) (xv : Ten
   unfold addArray
   split
   · rename_i c hc
-    have hm := mergeKernel_spec κ sa ha sb hb _ _ _ _ hc hla hlb px.sorted py.sorted px.bounded
-      py.bounded hκ
-    refine sigma_eq_of_entries _ _ hm.nnz_eq (fun j => ?_) (fun j => ?_)
-    · exact (getElem_of_mergesTo hm rfl j.1 j.2).trans
-        (getElem_unionIndices nI px.indices py.indices px.bounded py.bounded
-          ⟨j.1, hm.nnz_eq ▸ j.2⟩).symm
-    · exact hm.values_get j.1 (hm.nnz_eq ▸ j.2)
+    exact eq_addFormula_of_entries px py xv yv _ _
+      (mergeKernel_spec κ sa ha sb hb _ _ _ _ hc hla hlb px.bounded py.bounded hκ)
   · rfl
 
 /-- The dispatch on the storage of `py.indices`, on the store `sa` of `px.indices` (linked by `hla`): the size

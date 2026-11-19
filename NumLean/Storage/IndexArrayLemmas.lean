@@ -132,6 +132,15 @@ theorem toList_injective : Function.Injective (toList : IndexArray n → List Na
   have := congrArg (fun l => l[i.1]?) h
   simpa [toList] using this
 
+/-- `v` is an entry of the list exactly when it is an entry of the array. -/
+theorem mem_toList (x : IndexArray n) (v : Nat) : v ∈ x.toList ↔ ∃ k : Fin n, x[k] = v := by
+  rw [List.mem_iff_getElem]
+  constructor
+  · rintro ⟨j, hj, e⟩
+    exact ⟨⟨j, by simpa using hj⟩, by simpa using e⟩
+  · rintro ⟨k, hk⟩
+    exact ⟨k, by simp, by simpa using hk⟩
+
 theorem foldl_ofFn {β : Type} (f : β → Nat → β) (m : Nat) (g : Fin m → Nat) (init : β) :
     Fin.foldl m (fun acc i => f acc (g i)) init = (List.ofFn g).foldl f init := by
   induction m generalizing init with

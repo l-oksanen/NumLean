@@ -102,6 +102,7 @@ theorem mk?_eq_none {k : Nat} (indices : IndexArray k) (values : Tensor X (Fin k
     (h : ¬ (indices.Sorted 0 k ∧ indices.Bounded nI)) : mk? (I := I) indices values = none := by
   simp only [mk?, dite_eq_right h]
 
+omit [Zero X] in
 @[simp] theorem pattern_add [Add X] (x y : SparseVector X I) :
     (x + y).pattern = x.pattern.union y.pattern := by
   rw [add_def, add_eq]
