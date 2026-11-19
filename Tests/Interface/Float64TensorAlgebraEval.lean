@@ -4,8 +4,8 @@ public import NumLean
 public meta import NumLean.Scalar.Model
 public meta import NumLean.Scalar.Internal.Float64.Algebra
 public meta import NumLean.Scalar.Internal.Float64.RealModel
-public meta import NumLean.Tensor.Algebra.Ops
-public meta import NumLean.Tensor.Algebra.Products
+public meta import NumLean.Tensor.Algebra.OpsLemmas
+public meta import NumLean.Tensor.LinAlg
 public import Tests.Util
 public meta import Tests.Util
 

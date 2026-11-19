@@ -6,11 +6,15 @@ public import NumLean.Tensor.Internal.ReadBlock
 /-!
 # Tensors as elements of tensors
 
+The flat representation of a tensor: `Tensor X I` as an element of a tensor (the `HasFlatRepr`
+instance), and the two equivalences `equivFun` (with the function of the entries) and `flatEquiv`
+(with the scalar coordinates of the storage). The theorems are in `Tensor/HasFlatReprLemmas.lean`.
+
 `Tensor X I` is a value with `nI * nX` scalar components, stored in the same storage `Ks` as `X`.
 Its flat length is stated as `flatLength nI nX`, which is `nI` by definition for scalar elements
 (`nX = 1`) and `nI * nX` otherwise (`flatLength_eq_mul`).
 A tensor of tensors is therefore one flat storage, and `Tensor.curry`/`uncurry` (in
-`NumLean/Tensor/Reshape.lean`) reinterpret it without copying.
+`NumLean/Tensor/Operations.lean`) reinterpret it without copying.
 
 * `get` builds the sub-tensor with one `ArrayType.ofFn`, `replicate` and `ofFn` with one
   `ArrayType.ofFnBlocks` (each sub-tensor is evaluated once, nothing is filled first);
@@ -27,6 +31,37 @@ namespace NumLean
 
 namespace Tensor
 
+open Lemmas
+
+/-! ### The equivalences -/
+
+section Equiv
+
+variable {X : Type u} {I : Type v}
+    {Ks : Type w} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+    [IndexType I nI]
+
+/-- The canonical equivalence of a tensor with the function of its entries. -/
+def equivFun : Tensor X I ≃ (I → X) where
+  toFun x := fun i => x[i]
+  invFun := Tensor.ofFn
+  left_inv x := by ext i; simp
+  right_inv f := by funext i; simp
+
+/-- The canonical equivalence of a tensor with its flat scalar coordinates. -/
+def flatEquiv : Tensor X I ≃ (Fin (nI * nX) → K) where
+  toFun x k := ArrayType.get x.data k.1 (Lemmas.lt_size_data x k.2)
+  invFun f := ⟨ArrayType.ofFn (nI * nX) f, ArrayType.size_ofFn ..⟩
+  left_inv x := by
+    apply Lemmas.data_ext
+    intro k hk
+    simp
+  right_inv f := by
+    funext k
+    simp
+
+end Equiv
+
 variable {X : Type u} {I : Type v}
     {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
     [IndexType I nI]
@@ -39,30 +74,26 @@ scalars is `nI` (`Float64^[I] ↦ nI`, `Float64^[I, J] ↦ nI * nJ`, `Float64^[I
 and numerals evaluate. A nested `Tensor (Float64^[J]) I` has length `flatLength nI nJ`, equal to `nI * nJ`
 by `flatLength_eq_mul` and not by `rfl`; a length written `n * 1` does not match in instance search.
 Neither `flatLength_one` nor `flatLength_eq_mul` is `@[simp]`: a simp rewrite of `flatLength nJ 1` in
-the instance index would stop the entry lemmas (`Tensor.getElem_ofFn`, …) from matching on tensors of
+the instance index would stop the entry lemmas (`Tensor.Lemmas.getElem_ofFn`, …) from matching on tensors of
 tensors. The tensor's own `size_data` is `nI * nX`; `Tests/Storage/FlatLength.lean` checks the lengths. -/
 def flatLength (nI : Nat) : Nat → Nat
   | 1 => nI
   | nX => nI * nX
 
-theorem flatLength_one (n : Nat) : flatLength n 1 = n := rfl
-
-theorem flatLength_eq_mul (nI nX : Nat) : flatLength nI nX = nI * nX := by
+/-- The proof obligation of the instance below. -/
+theorem Lemmas.flatLength_eq_mul (nI nX : Nat) : flatLength nI nX = nI * nX := by
   unfold flatLength
   split <;> simp
 
 /-! ### The instance -/
 
 /-- The block function of `ofFnBlocks` in the instance: component `j` of a tensor, element `j` of
-its storage. It is `flatEquiv t j` (`blockComp_eq_flatEquiv`), but a plain `@[inline]` function: with
+its storage. It is `flatEquiv t j` (`Lemmas.blockComp_eq_flatEquiv`), but a plain `@[inline]` function: with
 `flatEquiv` itself as the block function, the compiled `ofFn` and `replicate` of a tensor of
 tensors build the `Equiv` structure (closures and an `ofUFn` loop for its inverse) and call it
 through a closure for every block. -/
 @[inline] def blockComp (t : Tensor X I) (j : Fin (nI * nX)) : K :=
-  ArrayType.get t.data j.1 (t.lt_size_data j.2)
-
-theorem blockComp_eq_flatEquiv (t : Tensor X I) (j : Fin (nI * nX)) :
-    blockComp t j = flatEquiv t j := rfl
+  ArrayType.get t.data j.1 (Lemmas.lt_size_data t j.2)
 
 instance instHasDefaultFlatReprTensor : HasDefaultFlatRepr (Tensor X I) Ks where
 

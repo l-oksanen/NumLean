@@ -8,6 +8,8 @@ public import NumLean.Mathlib.Rounding.Loop
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
+
 /-!
 # Error constants and lemmas of the `logsumexp` and `softmax` bounds
 

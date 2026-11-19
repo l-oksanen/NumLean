@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interface.Host.Internal.StridedTensorType
-public import NumLean.Tensor.Reshape
+public import NumLean.Tensor.Internal.Flat
 public import NumLean.Algebra.VMul
 public import NumLean.Interface.TensorAlgebra
 public import NumLean.Interface.TensorAlgebraLemmas
@@ -17,16 +17,19 @@ needs, `BijectiveView` is a reordering of the whole tensor.
 
 * `View`, `InjectiveView`, `BijectiveView` and the coercions between them; `Tensor.toView`,
   `Tensor.asView` (the identity view) and `Tensor.mkView` (a view by a layout);
-* `View.extract` (the entries as a fresh tensor), `InjectiveView.set` (write a view into a view),
+* `View.index` (the index of the data that an entry of the view reads), `View.extract` (the
+  entries as a fresh tensor), `InjectiveView.set` (write a view into a view),
   `InjectiveView.fill`;
 * `View.flatLayout`, `View.linearLayout`: the layouts of the flat components, which the kernels
   take as operands;
 * `+`, `-`, unary `-` and `•` of an injective view with a view, in place on its data;
   `View.dot` and `View.sum`.
 
-The entries of a view (`View.index`, `View.getElem_extract`, `InjectiveView.getElem_set`) are in
-`Tensor/ViewLemmas.lean`, the matrix products of views (`View.matMul`, …) in
-`Tensor/Algebra/ViewProducts.lean`.
+The theorems (`View.getElem_extract`, `InjectiveView.getElem_set`, …) are in `Tensor/ViewLemmas.lean`,
+in the namespace `Tensor.Lemmas`; the matrix products of views (`View.matMul`, …) are in
+`Tensor/LinAlg.lean`, the scatter-add of views in `Tensor/Indirect.lean`. The two `@[grind ←]` lemmas
+`Lemmas.InjectiveView.injective_flatLayout` and `injective_linearLayout` stay here: the kernels
+below need them for their disjointness side conditions.
 
 `View.extractImpl` is declared directly before `View.extract`, which it implements (`implemented_by`):
 it takes a `View`, which this file declares, so it cannot be in `Internal/`.
@@ -35,6 +38,8 @@ it takes a `View`, which this file declares, so it cannot be in `Internal/`.
 @[expose] public section
 
 namespace NumLean.Tensor
+
+open NumLean.Tensor.Lemmas
 
 /-- A `J`-shaped view into `Tensor X I`.
 
@@ -75,6 +80,21 @@ structure BijectiveView (X : Type u) (J : Type v) (I : Type w)
 attribute [coe] InjectiveView.toView BijectiveView.toInjectiveView
 attribute [grind ←] InjectiveView.injective BijectiveView.bijective
 
+section Index
+
+variable
+    {R : Type} {Rs : Type} [ArrayType Rs R]
+    {X : Type*} {nX} [HasDefaultFlatRepr X Rs] [HasFlatRepr X Rs nX]
+    {I : Type*} {nI irank ishape} [IndexType I nI] [TensorIndexType I nI irank ishape]
+    {J : Type*} {nJ jrank jshape} [IndexType J nJ] [TensorIndexType J nJ jrank jshape]
+
+/-- The index of `v.data` that entry `j` of the view `v` reads: the tuple of `j` mapped by the
+layout of `v`. -/
+def View.index (v : View X J I) (j : J) : I :=
+  TensorIndexType.fromFinHTuple (v.layout.evalFin (TensorIndexType.toFinHTuple j))
+
+end Index
+
 section BasicOperations
 
 variable
@@ -110,7 +130,7 @@ omit [HasDefaultFlatRepr R Rs] [RingOps R] [Star R] [TensorRingOps Rs R] in
 /-- The flat layout of an injective view is injective; `grind` uses it for the disjointness side
 conditions of the kernels. -/
 @[grind ←]
-theorem _root_.NumLean.Tensor.InjectiveView.injective_flatLayout (x : InjectiveView X J I) :
+theorem _root_.NumLean.Tensor.Lemmas.InjectiveView.injective_flatLayout (x : InjectiveView X J I) :
     x.toView.flatLayout.Injective := by
   unfold flatLayout
   grind
@@ -119,7 +139,7 @@ omit [HasDefaultFlatRepr R Rs] [RingOps R] [Star R] [TensorRingOps Rs R] in
 /-- The linear layout of an injective view is injective; `grind` uses it for the disjointness side
 conditions of the kernels. -/
 @[grind ←]
-theorem _root_.NumLean.Tensor.InjectiveView.injective_linearLayout (x : InjectiveView X J I) :
+theorem _root_.NumLean.Tensor.Lemmas.InjectiveView.injective_linearLayout (x : InjectiveView X J I) :
     x.toView.linearLayout.Injective := by
   unfold linearLayout
   grind

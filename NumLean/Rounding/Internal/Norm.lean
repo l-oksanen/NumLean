@@ -2,11 +2,13 @@ module
 
 public import NumLean.Rounding.Internal.Products
 public import NumLean.Rounding.Internal.ComplexScalarBounds
-public import NumLean.Tensor.Algebra.Ops
-public import NumLean.Tensor.Algebra.ToRn
+public import NumLean.Tensor.Algebra.OpsLemmas
+public import NumLean.Tensor.Algebra.ToRnLemmas
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
 
 @[expose] public section
+
+open NumLean.Tensor.Lemmas
 
 /-!
 # The proof of the `rnorm` bounds

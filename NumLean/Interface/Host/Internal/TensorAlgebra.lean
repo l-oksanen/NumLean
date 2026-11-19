@@ -11,7 +11,7 @@ public import NumLean.Interface.Spec.TensorAlgebraFoldl
 One generic instance serves every storage `Ks` of scalars `K` with `[RingOps K] [Star K]`. The
 operations are the `Vector` specifications of `NumLean/Interface/Spec/TensorAlgebra.lean` (the
 `for_all` loops) run through `Tensor.toVector`/`Tensor.ofVector`, so each refinement equation is
-`Tensor.toVector_ofVector`. The reductions `tensorSum` and `tensorDot` are the `Vector`
+`Tensor.Lemmas.toVector_ofVector`. The reductions `tensorSum` and `tensorDot` are the `Vector`
 reductions on `Tensor.toVector`; the scalar constants `0` of the accumulators are evaluated once
 per call, outside the loops.
 
@@ -34,6 +34,8 @@ from any reordered mathematical sum.
 -/
 
 @[expose] public section
+
+open NumLean.Tensor.Lemmas
 
 namespace NumLean
 
@@ -277,7 +279,7 @@ theorem getElem_tensorGemvNew_eq_foldl (i : FinHTuple rows) :
       alpha * (NumLean.entries ((0 : Shape rc)...cols)).foldl
         (fun acc a => acc + starIf conjA (A.atLayout amap (i.prod (FinHTuple.ofEntry a))) *
           x.atLayout xmap (FinHTuple.ofEntry a)) 0 := by
-  rw [Tensor.getElem_fin_eq_getElem_nat, Tensor.getElem_nat_eq_getElem_toVector,
+  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_nat_eq_getElem_toVector,
     toVector_tensorGemvNew]
   have h := Vector.getElem_tensorGemvNew_eq_foldl conjA alpha A.toVector amap x.toVector xmap i
   simp only [atLayout_eq_getElem_toVector, TensorRingOps.val_toFin_finHTuple]
@@ -356,7 +358,7 @@ theorem getElem_tensorGemmNew_eq_foldl (b : FinHTuple bs) (i : FinHTuple is) (j 
         (fun acc a => acc +
           starIf conjA (A.atLayout amap (b.prod (i.prod (FinHTuple.ofEntry a)))) *
           starIf conjB (B.atLayout bmap (b.prod ((FinHTuple.ofEntry a).prod j)))) 0 := by
-  rw [Tensor.getElem_fin_eq_getElem_nat, Tensor.getElem_nat_eq_getElem_toVector,
+  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_nat_eq_getElem_toVector,
     toVector_tensorGemmNew]
   have h := Vector.getElem_tensorGemmNew_eq_foldl conjA conjB alpha A.toVector amap B.toVector
     bmap b i j

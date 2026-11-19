@@ -220,7 +220,7 @@ example (x : Float^[Idx lo hi]) (i : Idx lo hi) (v : Float) : (setElem x i v (by
 example (x : ℝ^[Idx lo hi]) (i : Idx lo hi) (v : ℝ) : (setElem x i v (by trivial))[i] = v := by simp
 
 /-- The sum of a tensor. -/
-example (x : ℝ^[Idx lo hi]) : x.sum = ∑ i : Idx lo hi, x[i] := Tensor.sum_eq_sum x
+example (x : ℝ^[Idx lo hi]) : x.sum = ∑ i : Idx lo hi, x[i] := Tensor.Lemmas.sum_eq_sum x
 
 /-- `IndexType.sum_fromFin` at `Idx lo hi`. -/
 example (f : Idx lo hi → ℝ) : ∑ k : Fin (hi - lo).toNat, f (fromFin k) = ∑ i : Idx lo hi, f i :=
@@ -334,7 +334,7 @@ example (n : Nat) (i : Idx 0 n) :
 
 A tensor's own typed index stays typed (the generic `getElem_ofFn`, `getElem_add`, … fire); a raw
 `Int` index, and an `Idx` of other bounds (which `Idx.getElem_eq_getElem_val` turns into one), is the normal
-form of every other access, with the lemmas `Tensor.getElem_ofFn_int`, `getElem_replicate_int`,
+form of every other access, with the lemmas `Tensor.Lemmas.getElem_ofFn_int`, `getElem_replicate_int`,
 `getElem_setElem_int_eq` and `getElem_setElem_int_ne`. -/
 
 section NormalForm
@@ -357,7 +357,7 @@ example (x : ℝ^[Idx lo hi]) (k k' : Int) (v : ℝ) (h : lo ≤ k ∧ k < hi) (
 
 /-- The bridge to the typed accessor is `rfl`, and is not a simp lemma. -/
 example (x : ℝ^[Idx lo hi]) (k : Int) (h : lo ≤ k ∧ k < hi) :
-    x[k]'h = x[(⟨k, h.1, h.2⟩ : Idx lo hi)] := Tensor.getElem_int_eq_getElem_idx x k h
+    x[k]'h = x[(⟨k, h.1, h.2⟩ : Idx lo hi)] := Tensor.Lemmas.getElem_int_eq_getElem_idx x k h
 
 /-- The stencil at a typed `i` is the raw `Int` reads; no bound proof is written. -/
 example (x : ℝ^[Idx (-1) (n + 1)]) (i : Idx 0 n) :

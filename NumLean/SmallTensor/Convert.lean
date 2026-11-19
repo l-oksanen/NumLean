@@ -6,6 +6,7 @@ public import NumLean.Tensor.HasFlatRepr
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.Instances.TensorIndexType
+public import NumLean.Tensor.Internal.Flat
 
 /-!
 # Conversions between `R^[…]` and `SmallTensor R s`
@@ -38,6 +39,8 @@ A fallback element read from a packed tensor, `(ofTensors t)[i]`, copies `numel 
 -/
 
 @[expose] public section
+
+open NumLean.Tensor.Lemmas
 
 namespace NumLean
 
@@ -75,7 +78,7 @@ theorem unflatten_eq_fromFin (k : Fin s.numel) :
 
 @[simp] theorem getElem_toTensor (x : SmallTensor R s) (j : J) :
     (SmallTensor.toTensor (J := J) x)[j] = x[TensorIndexType.toFinHTuple j] :=
-  Tensor.getElem_ofFn _ _
+  Tensor.Lemmas.getElem_ofFn _ _
 
 @[simp] theorem getElem_ofTensor (t : Tensor R J) (i : FinHTuple s) :
     (ofTensor t : SmallTensor R s)[i] = t[TensorIndexType.fromFinHTuple (I := J) i] :=
@@ -102,7 +105,7 @@ omit [TensorIndexType J nJ r s] in
 
 @[simp] theorem toTensor_ofTensor (t : Tensor R J) :
     SmallTensor.toTensor (ofTensor t : SmallTensor R s) = t := by
-  apply Tensor.ext
+  apply Tensor.Lemmas.ext
   intro j
   simp
 
@@ -140,17 +143,17 @@ variable {I : Type} {nI : Nat} [IndexType I nI]
 the small tensors are stored row-major. -/
 theorem get_getElem_eq_array_get (t : Tensor (SmallTensor R s) I) (i : I) (k : Fin s.numel) :
     t[i][unflatten k] = ArrayType.get t.data ((toFin i).1 * s.numel + k.1)
-      (t.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 k.2)) := by
+      (lt_size_data t (Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 k.2)) := by
   have := HasFlatRepr.getComp_get_eq_array_get (X := SmallTensor R s) (Ks := Ks)
-    t.data (Tensor.offset (nX := s.numel) i) k.1 (t.offset_add_width_le_size i) k.2
+    t.data (Tensor.offset (nX := s.numel) i) k.1 (offset_add_width_le_size t i) k.2
   rw [getComp_eq_getElem] at this
   exact this
 
 /-- Component `j` of the tensor stored at `i` is the stored scalar at `toFin i * nJ + toFin j`. -/
 theorem getElem_getElem_eq_array_get (t : Tensor (Tensor R J) I) (i : I) (j : J) :
     t[i][j] = ArrayType.get t.data ((toFin i).1 * nJ + (toFin j).1)
-      (t.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 (toFin j).2)) := by
-  refine Eq.trans ?_ (Tensor.getComp_getElem_eq_get t i (toFin j).1 (toFin j).2)
+      (lt_size_data t (Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 (toFin j).2)) := by
+  refine Eq.trans ?_ (Tensor.Lemmas.getComp_getElem_eq_get t i (toFin j).1 (toFin j).2)
   change ArrayType.get t[i].data ((toFin j).1 * 1) _ = ArrayType.get t[i].data (toFin j).1 _
   exact ArrayType.get_congr _ (Nat.mul_one _) _ _
 
@@ -180,7 +183,7 @@ conversion. -/
 theorem getElem_toTensors (t : Tensor (SmallTensor R s) I) (i : I) :
     (toTensors t : Tensor (Tensor R J) I)[i] = toTensor t[i] := by
   have hJ : nJ = s.numel := TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := r)
-  apply Tensor.ext
+  apply Tensor.Lemmas.ext
   intro j
   have h := get_getElem_eq_array_get (Ks := Ks) t i (flatIndex (TensorIndexType.toFinHTuple j))
   rw [unflatten_flatIndex] at h

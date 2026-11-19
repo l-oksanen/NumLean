@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Tensor.Algebra.Ops
+public import NumLean.Tensor.Basic
 public import NumLean.Storage.Buffer
 public import NumLean.Storage.BufferLemmas
 public import NumLean.Storage.BufferOps
@@ -15,8 +15,9 @@ public import NumLean.Interface.Host.Internal.Buffer
 
 /-! # The real action on complex tensors
 
-The instances that complete the entry-wise operations of `Tensor/Algebra/Ops.lean` at complex
-storages.
+The constructions behind the real-action instances `Tensor.instSMulReal`, `instAxpyReal` and
+`instInnerReal`, which are declared in `Tensor/Algebra/Ops.lean`; the definitions here are
+`Tensor.Internal.realScal`, `realAxpy`, `realInner`.
 
 `SMul R`, `Axpy R` and `Inner R` on every tensor stored in `Buffer K`, for a complex pair `K` over
 its real scalar `R` (`[RCOps R K] [ComplexPairOps R K]`: `Complex64` over `Float64`, `Complex32`
@@ -58,6 +59,10 @@ with the route through the complex scalar is checked on finite data in
 @[expose] public section
 
 namespace NumLean.Tensor
+
+open NumLean.Tensor.Lemmas
+
+namespace Internal
 
 variable {X : Type u} {I : Type v} {R K : Type} {nK nX nI : Nat} [ByteRepr K nK] [NeZero nK]
   [HasDefaultFlatRepr X (Buffer K)] [HasFlatRepr X (Buffer K) nX] [IndexType I nI]
@@ -119,20 +124,6 @@ def realInner (x y : Tensor X I) : R :=
     (0, 0, 0, 0)
   (lanes.1 + lanes.2.1) + (lanes.2.2.1 + lanes.2.2.2)
 
-/-- `r • x` scales every real component of the interleaved data by `r`. Low priority, so the
-native `Complex64` instance (`instSMulRealComplex64`) is chosen at `Buffer Complex64`. Like
-`Tensor.instSMul`, it updates `x` in place when its storage is exclusive; a shared `x` is copied
-first (one allocation). -/
-instance (priority := low) instSMulReal : SMul R (Tensor X I) :=
-  ⟨realScal⟩
-
-/-- `axpy a x y = y + a • x`; like `Tensor.instAxpy` it updates `y` in place when its storage is
-exclusive (`x` is only read); a shared `y` is copied first (one allocation). -/
-instance (priority := low) instAxpyReal : Axpy R (Tensor X I) :=
-  ⟨realAxpy⟩
-
-/-- The real part of the sesquilinear complex `dot`: `∑ re x * re y + im x * im y`. -/
-instance (priority := low) instInnerReal : Inner R (Tensor X I) :=
-  ⟨realInner⟩
+end Internal
 
 end NumLean.Tensor

@@ -11,6 +11,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
 
 ## Conventions
 
+- Where code goes (API files hold functions, theorems in `XLemmas.lean` under the namespace `T.Lemmas`, grouping by level, proof obligations), with a rubric to check a folder against; the reference layout is `Tensor/`: `ai/skills/code-structure/SKILL.md`.
 - Checking that a kernel compiles as intended (IR assertions, the C checker, the C-baseline harness): `ai/skills/lean-performance/codegen-checks.md`.
 - Two routes to the same class are checked at the transparency of instance unification, `with_reducible_and_instances rfl`, not plain `rfl`; the diamond matrix is `Tests/Algebra/VectorSpaceDiamonds.lean`.
 - Style: write full types, do not make class bundles `abbrev`s, put `@[hierarchy_graph ...]` on new classes, and use `module`, `public import` and `@[expose]` like the neighbouring files.
@@ -202,31 +203,21 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Tactic/ApplyRuleSets/RuleProc.lean`: Rule procedures
     - `Tactic/ApplyRuleSets/Types.lean`: Types of `apply_rulesets`
 - `Tensor/`: Tensor: tensors of static shape over packed storage
-  - `Tensor/Append.lean`: Growing a tensor along its leading axis
   - `Tensor/Basic.lean`: Tensors: `Tensor X I` stores one `X` value for every index in `I` in a packed array, and reads and writes them by index: `xs[i]`, `xs.set i x`.
-  - `Tensor/Bucket.lean`: Stable bucketing of packed keys
-  - `Tensor/Convert.lean`: Converting tensors
-  - `Tensor/Gather.lean`: Gathering tensor entries through a lookup map
   - `Tensor/HasFlatRepr.lean`: Tensors as elements of tensors
+  - `Tensor/Indirect.lean`: Indirect access: lookup maps, gathers, scatters, ragged tensors, bucketing
+  - `Tensor/LinAlg.lean`: Linear algebra on tensors and views
   - `Tensor/Lookup.lean`: Packed lookup maps
-  - `Tensor/Map.lean`: Element-wise maps and map-reductions of tensors
-  - `Tensor/MaxEntry.lean`: The max and min reductions of a nonempty vector tensor
   - `Tensor/NDArray.lean`: Tensors of runtime rank and shape
   - `Tensor/Notation.lean`: Notation for tensors
-  - `Tensor/Ragged.lean`: Ragged tensors
-  - `Tensor/Reshape.lean`: Reindexing, reshaping, currying
-  - `Tensor/Scatter.lean`: Scatter-add of tensors
-  - `Tensor/Transpose.lean`: The transpose of a matrix tensor
+  - `Tensor/Operations.lean`: Operations on tensors
   - `Tensor/View.lean`: Views of tensors
-  - `Tensor/Algebra/`: tiers 1 and 2, 12 files
+  - `Tensor/Algebra/`: tiers 1 and 2, 11 files
     - `Tensor/Algebra/Equiv.lean`: Entry-coordinate equivalences of tensors
+    - `Tensor/Algebra/Module.lean`: `Tensor X I` is a module
     - `Tensor/Algebra/Normed.lean`: Normed tensors
     - `Tensor/Algebra/NormedRCLike.lean`: Normed tensors over a Mathlib `RCLike` scalar
     - `Tensor/Algebra/Ops.lean`: Entry-wise tensor operations
-    - `Tensor/Algebra/Products.lean`: Products of tensors
-    - `Tensor/Algebra/RealImag.lean`: Real embedding, real and imaginary parts of scalar tensors
     - `Tensor/Algebra/ToRn.lean`: The exact real image `toRn` of a tensor
-    - `Tensor/Algebra/ViewProducts.lean`: Matrix products of views
-  - `Tensor/Instances/`: tier 2, 2 files
   - `Tensor/Internal/`: tier 3, 10 files
     - `Tensor/Internal/Notation/`: tier 3, 3 files

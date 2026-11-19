@@ -9,7 +9,7 @@ public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Loop.FoldLemmas
 public import NumLean.Meta.GetElemSetElemLinter
-public import NumLean.Tensor.Lookup
+public import NumLean.Tensor.LookupLemmas
 
 /-!
 # `Vector` specifications of the data movement

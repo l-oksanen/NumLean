@@ -2,8 +2,8 @@ module
 
 public import NumLean.Scalar.Float32
 public meta import NumLean.Scalar.Float32
-public import NumLean.Tensor.Algebra.Ops
-public meta import NumLean.Tensor.Algebra.Ops
+public import NumLean.Tensor.Algebra.OpsLemmas
+public meta import NumLean.Tensor.Algebra.OpsLemmas
 
 /-! `#eval` on packed `Float32` storage: `Buffer Float32` and `Float32^[n]`. -/
 

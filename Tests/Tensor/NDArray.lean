@@ -6,13 +6,15 @@ public import NumLean.Scalar.Real
 public import NumLean.Scalar.Internal.Real.HasFlatRepr
 public import NumLean.Scalar.Internal.Real.RealModel
 public import NumLean.Scalar.Float64
-public import NumLean.Tensor.Append
+public import NumLean.Tensor.OperationsLemmas
 public meta import NumLean.Scalar.Float64
-public meta import NumLean.Tensor.Append
+public meta import NumLean.Tensor.OperationsLemmas
 public meta import NumLean.Tensor.NDArray
 public meta import NumLean.Tensor.NDArrayLemmas
 
 @[expose] public section
+
+open NumLean.Tensor.Lemmas
 
 open NumLean
 open NumLean.Tensor
@@ -32,12 +34,12 @@ theorem size_vector (n : Nat) : ArrayType.size (vector n).data = h(n).numel * 1 
 
 example (n : Nat) : runtimeVector n ≠ none := by
   unfold runtimeVector
-  rw [Tensor.NDArray.mk?_eq_some _ _ _ (size_vector n)]
+  rw [Tensor.Lemmas.NDArray.mk?_eq_some _ _ _ (size_vector n)]
   exact Option.some_ne_none _
 
 example : (runtimeVector 2).bind (fun xs => xs.toTensor? (I := Fin 2)) = some (vector 2) := by
   unfold runtimeVector
-  rw [Tensor.NDArray.mk?_eq_some _ _ _ (size_vector 2)]
+  rw [Tensor.Lemmas.NDArray.mk?_eq_some _ _ _ (size_vector 2)]
   simp [Tensor.NDArray.toTensor?, vector]
 
 /-- The data law also applies to arrays constructed from runtime packed storage, rather than
@@ -46,7 +48,7 @@ example (n : Nat) (xs : Tensor.NDArray Real) (hxs : runtimeVector n = some xs) :
     (∃ t : Tensor Real (Fin n), t.toNDArray = xs ∧ n = ArrayType.size t.data) ∧
       (xs.withTensor h(n) (fun t => ArrayType.size t.data)).isSome := by
   unfold runtimeVector at hxs
-  rw [Tensor.NDArray.mk?_eq_some _ _ _ (size_vector n)] at hxs
+  rw [Tensor.Lemmas.NDArray.mk?_eq_some _ _ _ (size_vector n)] at hxs
   have hxs := Option.some.inj hxs
   have hkernel : xs.withTensor h(n) (fun t => ArrayType.size t.data) = some n := by
     rw [← hxs]
@@ -54,28 +56,28 @@ example (n : Nat) (xs : Tensor.NDArray Real) (hxs : runtimeVector n = some xs) :
       { rank := hp(•), shape := h(n), data := (vector n).data, size_data := size_vector n }
     have ht :
         ys.toTensor? (I := Fin n) = some (vector n) :=
-      Tensor.NDArray.toTensor?_mk_self (X := Real) (I := Fin n) (vector n).data (size_vector n)
+      Tensor.Lemmas.NDArray.toTensor?_mk_self (X := Real) (I := Fin n) (vector n).data (size_vector n)
     calc
       ys.withTensor h(n) (fun t => ArrayType.size t.data) =
           some ((fun t => ArrayType.size t.data) (vector n)) :=
-        Tensor.NDArray.withTensor_eq_some _ h(n) (fun t => ArrayType.size t.data) (vector n) ht
+        Tensor.Lemmas.NDArray.withTensor_eq_some _ h(n) (fun t => ArrayType.size t.data) (vector n) ht
       _ = some n := by simp [(vector n).size_data]
   have hdata :=
-    Tensor.NDArray.withTensor_eq_some_data xs h(n) (fun t => ArrayType.size t.data) n hkernel
+    Tensor.Lemmas.NDArray.withTensor_eq_some_data xs h(n) (fun t => ArrayType.size t.data) n hkernel
   constructor
   · exact hdata
-  · rw [Tensor.NDArray.withTensor_isSome_iff]
+  · rw [Tensor.Lemmas.NDArray.withTensor_isSome_iff]
     exact ⟨hdata.choose, hdata.choose_spec.1⟩
 
 example : Tensor.NDArray.mk? (X := Real) hp(•) h(2) (vector 1).data = none := by
-  apply Tensor.NDArray.mk?_eq_none
+  apply Tensor.Lemmas.NDArray.mk?_eq_none
   decide
 
 example (n : Nat) : (vector n).toNDArray.toTensor? (I := Fin n) = some (vector n) := by
-  exact Tensor.toTensor?_toNDArray (vector n)
+  exact Tensor.Lemmas.toTensor?_toNDArray (vector n)
 
 example : (vector 1).toNDArray.toTensor? (I := Fin 2) = none := by
-  exact Tensor.NDArray.toTensor?_eq_none_of_shape_ne (X := Real) (I := Fin 2)
+  exact Tensor.Lemmas.NDArray.toTensor?_eq_none_of_shape_ne (X := Real) (I := Fin 2)
     (shape := h(2)) (shape' := h(1)) (vector 1).data (size_vector 1) (by
       intro h
       have h' := congrArg HTuple.toScalar h
@@ -87,12 +89,12 @@ theorem vector_withTensor : (vector 2).toNDArray.withTensor h(2) vectorKernel = 
   calc
     (vector 2).toNDArray.withTensor h(2) vectorKernel =
         some (vectorKernel (vector 2)) :=
-      Tensor.NDArray.withTensor_toNDArray (X := Real) (shape := h(2)) (vector 2) vectorKernel
+      Tensor.Lemmas.NDArray.withTensor_toNDArray (X := Real) (shape := h(2)) (vector 2) vectorKernel
     _ = some 8 := by
       congr 1
       change (Tensor.replicate (I := Fin 2) (4 : Real))[(0 : Fin 2)] +
         (Tensor.replicate (I := Fin 2) (4 : Real))[(1 : Fin 2)] = 8
-      rw [Tensor.getElem_replicate, Tensor.getElem_replicate]
+      rw [Tensor.Lemmas.getElem_replicate, Tensor.Lemmas.getElem_replicate]
       norm_num
 
 def scalar : Tensor Real Unit := Tensor.replicate 9
@@ -103,13 +105,13 @@ def selectedShape (scalarCase : Bool) : Tensor.NDArray Real :=
   | false => (vector 2).toNDArray
 
 example : scalar.toNDArray.toTensor? (I := Fin 1) = none := by
-  exact Tensor.NDArray.toTensor?_eq_none_of_rank_ne (X := Real) (I := Fin 1)
+  exact Tensor.Lemmas.NDArray.toTensor?_eq_none_of_rank_ne (X := Real) (I := Fin 1)
     scalar.toNDArray (by decide)
 
 example : scalar.toNDArray.withTensor h() (fun xs : Tensor Real Unit => xs[()]) = some 9 := by
   set_option backward.isDefEq.respectTransparency false in
     simpa [scalar] using
-      (Tensor.NDArray.withTensor_toNDArray (X := Real) (shape := h()) scalar
+      (Tensor.Lemmas.NDArray.withTensor_toNDArray (X := Real) (shape := h()) scalar
         (fun xs : Tensor Real Unit => xs[()]))
 
 example : (selectedShape false).withTensor h(2) vectorKernel = some 8 := by
@@ -121,7 +123,7 @@ example : empty.toNDArray.withTensor h(0) (fun xs => ArrayType.size xs.data) = s
   let k : Tensor Real (Tensor.indexTypeOfShape h(0)) → Nat := fun xs => ArrayType.size xs.data
   change empty.toNDArray.withTensor h(0) k = some 0
   unfold Tensor.NDArray.withTensor
-  rw [Tensor.toTensor?_toNDArray]
+  rw [Tensor.Lemmas.toTensor?_toNDArray]
   rfl
 
 /-! ### Growing a tensor: `push`, `append`, `appendRows` at `Float` -/
@@ -216,16 +218,16 @@ example (a b c : Float) (e : Tensor Float (Fin 0)) :
     let t := ((e.push a).push b).push c
     t[(0 : Fin 3)] = a ∧ t[(1 : Fin 3)] = b ∧ t[(2 : Fin 3)] = c := by
   refine ⟨?_, ?_, ?_⟩
-  · exact (Tensor.getElem_push_castSucc _ c (Fin.castSucc (0 : Fin 1))).trans
-      ((Tensor.getElem_push_castSucc _ b (0 : Fin 1)).trans (Tensor.getElem_push_last e a))
-  · exact (Tensor.getElem_push_castSucc _ c (Fin.last 1)).trans (Tensor.getElem_push_last _ b)
-  · exact Tensor.getElem_push_last _ c
+  · exact (Tensor.Lemmas.getElem_push_castSucc _ c (Fin.castSucc (0 : Fin 1))).trans
+      ((Tensor.Lemmas.getElem_push_castSucc _ b (0 : Fin 1)).trans (Tensor.Lemmas.getElem_push_last e a))
+  · exact (Tensor.Lemmas.getElem_push_castSucc _ c (Fin.last 1)).trans (Tensor.Lemmas.getElem_push_last _ b)
+  · exact Tensor.Lemmas.getElem_push_last _ c
 
 -- Appending a `1×3` to a `2×3` array is the tensor `appendRows`.
 example (t : Tensor Float (Fin 2 × Fin 3)) (u : Tensor Float (Fin 1 × Fin 3)) :
     (t.toNDArray.append u.toNDArray (show Shape.SameExceptLeading (h(2, 3) : Shape hp(•,•)) h(1, 3) by decide)).toTensor? (I := Fin 3 × Fin 3) =
       some (t.appendRows u) :=
-  NDArray.toTensor?_appendRows (Tensor.toTensor?_toNDArray _) (Tensor.toTensor?_toNDArray _) _
+  NDArray.toTensor?_appendRows (Tensor.Lemmas.toTensor?_toNDArray _) (Tensor.Lemmas.toTensor?_toNDArray _) _
 
 end Growth
 

@@ -25,13 +25,13 @@
 #         (`Index/HTuple/`, `Storage/HasFlatRepr/`, `Scalar/AdaptiveFloat/`);
 #       - the files that are tier 2 without that naming (EXPLICIT_TIER2 below): `Algebra/Equiv`,
 #         `Loop/RangeIso`, `Interface/Spec/TensorAlgebraFoldl`, `Kernel/CExpr`, `Kernel/ComplexCExpr`,
-#         `Tensor/Algebra/Module`, `SmallTensor/Module`, `SmallTensor/RealSpec`.
+#         `SmallTensor/Module`, `SmallTensor/RealSpec`.
 #   * Tier 1: every other file of a tiered topic, so also `Interface/Spec/*` (except the lemma
 #     files) and declaration-free listing files such as `Interface/Host.lean`.
 #
 # The report has five parts. Lines are counted as `wc -l` does (the number of newlines).
-#   1. Tier-1 files over 300 lines.
-#   2. Tier-2 files over 500 lines.
+#   1. Tier-1 files over 1000 lines: candidates for a split (there is no hard limit).
+#   2. Tier-2 files over 1000 lines: candidates for a split into a folder `XLemmas/`.
 #   3. Proofs longer than 25 lines in the files of `NumLean/` outside `Internal/` and `Mathlib/`
 #      (tier 3 and the pure-real toolkit are meant to hold the long proofs). Heuristic: a declaration
 #      is a `theorem` or `lemma` at column 0, after optional attributes (`@[...]`) and modifiers
@@ -89,10 +89,10 @@ my @TOPICS = qw(Algebra Scalar Rounding Index Loop Storage Interface Kernel Tens
 my %TIERED = map { $_ => 1 } @TOPICS;
 my %EXPLICIT_TIER2 = map { $_ => 1 } qw(
     Algebra/Equiv.lean Loop/RangeIso.lean Interface/Spec/TensorAlgebraFoldl.lean
-    Kernel/CExpr.lean Kernel/ComplexCExpr.lean Tensor/Algebra/Module.lean
+    Kernel/CExpr.lean Kernel/ComplexCExpr.lean
     SmallTensor/Module.lean SmallTensor/RealSpec.lean);
-my $TIER1_LIMIT = 300;
-my $TIER2_LIMIT = 500;
+my $TIER1_LIMIT = 1000;
+my $TIER2_LIMIT = 1000;
 my $PROOF_LIMIT = 25;
 
 # Reads FILE; returns the raw text, its lines, the lines without comments (`--`, nested `/- -/`),
@@ -217,11 +217,11 @@ for my $file (@files) {
     }
 }
 
-print "== 1. Tier-1 files over $TIER1_LIMIT lines ==\n";
+print "== 1. Tier-1 files over $TIER1_LIMIT lines (candidates for a split, not violations) ==\n";
 print @over1 ? "" : "(none)\n";
 printf "%6d  %s\n", $_->[1], $_->[0] for sort { $b->[1] <=> $a->[1] || $a->[0] cmp $b->[0] } @over1;
 
-print "\n== 2. Tier-2 files over $TIER2_LIMIT lines ==\n";
+print "\n== 2. Tier-2 files over $TIER2_LIMIT lines (candidates for a split, not violations) ==\n";
 print @over2 ? "" : "(none)\n";
 printf "%6d  %s\n", $_->[1], $_->[0] for sort { $b->[1] <=> $a->[1] || $a->[0] cmp $b->[0] } @over2;
 
@@ -376,6 +376,7 @@ sub agents_text {
     $out .= <<EOT;
 ## Conventions
 
+- Where code goes (API files hold functions, theorems in `XLemmas.lean` under the namespace `T.Lemmas`, grouping by level, proof obligations), with a rubric to check a folder against; the reference layout is `Tensor/`: `ai/skills/code-structure/SKILL.md`.
 - Checking that a kernel compiles as intended (IR assertions, the C checker, the C-baseline harness): `ai/skills/lean-performance/codegen-checks.md`.
 - Two routes to the same class are checked at the transparency of instance unification, `with_reducible_and_instances rfl`, not plain `rfl`; the diamond matrix is `Tests/Algebra/VectorSpaceDiamonds.lean`.
 - Style: write full types, do not make class bundles `abbrev`s, put `\@[hierarchy_graph ...]` on new classes, and use `module`, `public import` and `\@[expose]` like the neighbouring files.

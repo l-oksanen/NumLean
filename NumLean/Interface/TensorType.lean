@@ -23,6 +23,8 @@ of `NumLean/Interface/TensorAlgebra.lean`.
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
+
 namespace NumLean
 
 open Tensor in

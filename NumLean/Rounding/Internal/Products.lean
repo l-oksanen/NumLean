@@ -3,13 +3,15 @@ module
 public import NumLean.Rounding.Interface
 public import NumLean.Rounding.ComplexInterface
 public import NumLean.Rounding.ScalarLemmas
-public import NumLean.Tensor.Algebra.Ops
-public import NumLean.Tensor.Algebra.ToRn
-public import NumLean.Tensor.Algebra.ProductsLemmas
+public import NumLean.Tensor.Algebra.OpsLemmas
+public import NumLean.Tensor.Algebra.ToRnLemmas
+public import NumLean.Tensor.LinAlgLemmas
 public import NumLean.Tensor.Internal.ProductEntries
 public import NumLean.Mathlib.LinearAlgebra.Matrix.EntrywiseOrder
 
 @[expose] public section
+
+open NumLean.Tensor.Lemmas
 
 /-!
 # The proofs of the dot, matrix-vector and matrix-matrix bounds
@@ -56,8 +58,8 @@ theorem tensorDot_id_error_le {N : Nat} (xs ys : Tensor R (Fin N)) :
   have hd := tensorDot_error_le (Ks := Ks) (R := R) xs (Layout.id h(N)) ys (Layout.id h(N))
     hfin (by rwa [hnum])
   simp only at hd
-  rw [Tensor.sum_id_atLayout xs ys fun a b => toReal a * toReal b,
-    Tensor.sum_id_atLayout xs ys fun a b => |toReal a * toReal b|, hnum] at hd
+  rw [Tensor.Lemmas.sum_id_atLayout xs ys fun a b => toReal a * toReal b,
+    Tensor.Lemmas.sum_id_atLayout xs ys fun a b => |toReal a * toReal b|, hnum] at hd
   exact hd
 
 end LawfulRoundingTensorRingOps
@@ -84,9 +86,9 @@ theorem tensorDot_id_error_le {N : Nat} (xs ys : Tensor K (Fin N)) :
   have hd := tensorDot_error_le (Ks := Ks) xs (Layout.id h(N)) ys (Layout.id h(N))
     hfin (by rwa [hnum])
   simp only at hd
-  rw [Tensor.sum_id_atLayout xs ys fun a b =>
+  rw [Tensor.Lemmas.sum_id_atLayout xs ys fun a b =>
         (starRingEnd ℂ) (RCOps.toComplex a) * RCOps.toComplex b,
-    Tensor.sum_id_atLayout xs ys fun a b => ‖RCOps.toComplex a‖ * ‖RCOps.toComplex b‖,
+    Tensor.Lemmas.sum_id_atLayout xs ys fun a b => ‖RCOps.toComplex a‖ * ‖RCOps.toComplex b‖,
     hnum] at hd
   exact hd
 

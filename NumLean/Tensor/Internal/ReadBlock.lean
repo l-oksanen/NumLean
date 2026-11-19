@@ -16,6 +16,8 @@ namespace NumLean
 
 namespace Tensor
 
+open NumLean.Tensor.Lemmas
+
 variable {X : Type u} {I : Type v}
     {Ks : Type} {K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
     [IndexType I nI]

@@ -168,7 +168,7 @@ theorem getElem_tensorMap {n : Nat}
       f xs[idx]
     else
       xs[idx] := by
-  exact Tensor.getElem_of_toVector_eq_tensorMap
+  exact Tensor.Lemmas.getElem_of_toVector_eq_tensorMap
     (LawfulComplexTensorKernelOps.toVector_tensorMap ..) idx hidx
 
 @[simp mid+1]
@@ -199,7 +199,7 @@ theorem getElem_tensorZip {m n : Nat}
       f xs[idx] ys[ymap (xmap.rangeNatInv idx hi)]
     else
       xs[idx] := by
-  exact Tensor.getElem_of_toVector_eq_tensorZip
+  exact Tensor.Lemmas.getElem_of_toVector_eq_tensorZip
     (LawfulComplexTensorKernelOps.toVector_tensorZip ..) idx hidx
 
 @[simp mid+1]

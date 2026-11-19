@@ -97,10 +97,11 @@ by `scripts/lint-layout.sh --agents`.
 ## The three tiers
 
 * **Tier 1, to read: `X.lean`.** The classes, types, definitions and notation of one topic, with the
-  statements that say what they mean or guarantee. A file is at most about 300 lines. Reading tier 1 is
+  statements that say what they mean or guarantee. There is no hard size limit; a file past about
+  1000 lines deserves a look and one past 2000 most likely wants splitting. Reading tier 1 is
   enough to know what a topic offers; each file starts with what it offers and where its lemmas are.
-* **Tier 2, to search: `XLemmas.lean`** next to `X.lean` (a folder `XLemmas/` when it grows past about 500
-  lines). Public lemmas used by name or by `simp`, and routine instances. Other tier-2 forms are the
+* **Tier 2, to search: `XLemmas.lean`** next to `X.lean` (a folder `XLemmas/` when it grows too
+  large, usually past about 2000 lines). Public lemmas used by name or by `simp`, and routine instances. Other tier-2 forms are the
   folders `Bridge/` (connections to Mathlib's structures), `Instances/`, and a folder named after a tier-1
   file that has content of its own (`Index/HTuple/`, `Storage/HasFlatRepr/`, `Scalar/AdaptiveFloat/`).
 * **Tier 3, not to read: `Internal/`.** Proofs, loop bodies and their invariants, unsafe and native
@@ -118,6 +119,13 @@ the lines per topic.
   unsafe code) is in `Internal/`. Generated code is checked by the IR tests and `scripts/codegen_check.py`.
 * Tier 1 lists, in one line each, the instances a reader should know about (a scalar satisfies a contract,
   `Tensor` is a module); the constructions are in tiers 2 and 3.
+* Theorems about a type are in the namespace `<Type>.Lemmas`, with nested types below it
+  (`Tensor.Lemmas.getElem_ofFn`, `Tensor.Lemmas.View.getElem_extract`), so that `x.` completion offers the
+  functions to call, not the theorems; `open NumLean.Tensor.Lemmas` gives back the short names. A tier-1
+  file keeps only the theorems its own definitions need (bounds, `@[csimp]`, `@[grind]` side conditions),
+  also in `Lemmas`. So far `Tensor/` follows this: its tier-1 files `Basic`, `Operations`, `Indirect`,
+  `LinAlg`, `View`, `Lookup`, `NDArray` hold the functions, each `…Lemmas.lean` next to them the theorems.
+  The full rules and a rubric to check a folder against are in `ai/skills/code-structure/SKILL.md`.
 * Imports follow the folders, not the tiers: any file may import an `Internal/` file.
 * `scripts/fix-imports.sh` generates the umbrella `Topic.lean` of each topic, which imports every module
   of the folder, and `NumLean.lean`, which imports the topics. Import `NumLean` or a topic umbrella.

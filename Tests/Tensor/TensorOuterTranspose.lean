@@ -3,17 +3,17 @@ module
 public import NumLean
 public meta import NumLean
 
-/-! `Tensor.outer` (`NumLean/Tensor/Algebra/Products.lean`): the outer product `x ⊗ y` with entries
+/-! `Tensor.outer` (`NumLean/Tensor/LinAlg.lean`): the outer product `x ⊗ y` with entries
 `x[i] * y[j]`, one fresh-output `tensorGemmNew` over an inner axis of length `1`.
 
 At `Float64` it is bit-equal to `Tensor.ofFn fun ij => x[ij.1] * y[ij.2]`. The samples have no zero
 entries: if the kernel accumulates from `0`, a `-0` product comes out as `+0`, so the bits of a
-zero entry are not pinned. At `ℝ` the entry law is `Tensor.getElem_outer`; `Tensor.getElem_reindex`
+zero entry are not pinned. At `ℝ` the entry law is `Tensor.Lemmas.getElem_outer`; `Tensor.Lemmas.getElem_reindex`
 is the general entry law of `reindex`.
 
-`Tensor.transpose` (`NumLean/Tensor/Transpose.lean`): one `View.extract` gather of the swap
+`Tensor.transpose` (`NumLean/Tensor/Operations.lean`): one `View.extract` gather of the swap
 view. At `Float64` it is bit-equal to `Tensor.ofFn fun ji => A[ji.2, ji.1]`, for a plain and for a
-nested row index type; `Tensor.getElem_transpose` holds at every storage, floats included. -/
+nested row index type; `Tensor.Lemmas.getElem_transpose` holds at every storage, floats included. -/
 
 @[expose] public section
 
@@ -39,12 +39,12 @@ def yp : Float64^[4] := ⊞[1.5, -0.3, 7.0, -1e10]
     Tensor Float64 ((Fin 2 × Fin 3) × Fin 4)).toVector.toArray.map Float.toBits
 
 example (x : ℝ^[3]) (y : ℝ^[4]) (i : Fin 3) (j : Fin 4) : (x.outer y)[i, j] = x[i] * y[j] :=
-  Tensor.getElem_outer x y i j
+  Tensor.Lemmas.getElem_outer x y i j
 
 example (x : ℝ^[6]) (j : Fin 2 × Fin 3) :
     (x.reindex (J := Fin 2 × Fin 3) rfl)[j] =
       x[(IndexType.fromFin (Fin.cast rfl (IndexType.toFin j)) : Fin 6)] :=
-  Tensor.getElem_reindex x rfl j
+  Tensor.Lemmas.getElem_reindex x rfl j
 
 /-! ### `Tensor.transpose` -/
 

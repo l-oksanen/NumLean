@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Tensor.Convert
+public import NumLean.Tensor.HasFlatReprLemmas
 
 /-!
 # Flat access to the storage of a tensor
@@ -15,6 +15,8 @@ read and write a component by its flat `USize` index, and `flatEquiv_apply` rela
 namespace NumLean
 
 namespace Tensor
+
+open NumLean.Tensor.Lemmas
 
 variable {X : Type u} {I : Type v}
     {Ks K nX nI} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
@@ -39,26 +41,26 @@ def flat (xs : Tensor X I) : Tensor K (Fin (nI * nX)) :=
 def ofFlat (xs : Tensor K (Fin (nI * nX))) : Tensor X I :=
   { data := xs.data, size_data := by have := xs.size_data; rwa [Nat.mul_one] at this }
 
-@[simp] theorem data_flat (xs : Tensor X I) : (flat xs).data = xs.data := rfl
+@[simp] theorem Lemmas.data_flat (xs : Tensor X I) : (flat xs).data = xs.data := rfl
 
-@[simp] theorem data_ofFlat (xs : Tensor K (Fin (nI * nX))) :
+@[simp] theorem Lemmas.data_ofFlat (xs : Tensor K (Fin (nI * nX))) :
     (ofFlat (X := X) (I := I) xs).data = xs.data := rfl
 
 @[simp]
-theorem flat_ofFlat (xs : Tensor K (Fin (nI * nX))) : flat (ofFlat (X := X) (I := I) xs) = xs :=
+theorem Lemmas.flat_ofFlat (xs : Tensor K (Fin (nI * nX))) : flat (ofFlat (X := X) (I := I) xs) = xs :=
   rfl
 
 @[simp]
-theorem ofFlat_flat (xs : Tensor X I) : ofFlat (flat xs) = xs := rfl
+theorem Lemmas.ofFlat_flat (xs : Tensor X I) : ofFlat (flat xs) = xs := rfl
 
 /-- Component `k` of `xs` is element `k` of its storage. -/
-theorem getElem_flat (xs : Tensor X I) (k : Fin (nI * nX)) :
-    (flat xs)[(k : Fin (nI * nX))] = ArrayType.get xs.data k.1 (xs.lt_size_data k.2) := by
+theorem Lemmas.getElem_flat (xs : Tensor X I) (k : Fin (nI * nX)) :
+    (flat xs)[(k : Fin (nI * nX))] = ArrayType.get xs.data k.1 (lt_size_data xs k.2) := by
   simp [getElem_eq_get, get, flat, offset, IndexType.toFin]
   rfl
 
 /-- Element `k` of the storage is entry `k` of the flat view. -/
-theorem get_data_eq_getElem_flat (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size x.data) :
+theorem Lemmas.get_data_eq_getElem_flat (x : Tensor X I) (k : Nat) (hk : k < ArrayType.size x.data) :
     ArrayType.get x.data k hk = x.flat[k]'(by rw [x.size_data] at hk; exact hk) :=
   (ArrayType.get_congr x.data (Nat.mul_one k) _ _).symm
 
@@ -71,7 +73,7 @@ variable {R Rs : Type _} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {I' : Type _
 
 /-- The entry of a tensor of scalars at `i` is the entry `toFin i` of its flat view (the cast
 `n * 1 = n` hidden). -/
-theorem getElem_eq_getElem_flat (A : Tensor R I') (i : I') :
+theorem Lemmas.getElem_eq_getElem_flat (A : Tensor R I') (i : I') :
     A[i] = A.flat[(toFin i).1]'(by have := (toFin i).2; omega) :=
   rfl
 
@@ -83,41 +85,41 @@ variable [HasDefaultFlatRepr K Ks]
 
 /-- The one bridge between the coordinates `flatEquiv x k` and the entries `x.flat[k]` of the flat
 view. -/
-theorem flatEquiv_apply (x : Tensor X I) (k : Fin (nI * nX)) :
+theorem Lemmas.flatEquiv_apply (x : Tensor X I) (k : Fin (nI * nX)) :
     flatEquiv x k = (x.flat : Tensor K (Fin (nI * nX)))[k] := by
   rw [flatEquiv_apply_get, getElem_flat]
 
 end FlatBridge
 
 /-- Two tensors of the same type have storages of the same size. -/
-theorem lt_size_data_of {x : Tensor X I} (y : Tensor X I) {k : Nat}
+theorem Lemmas.lt_size_data_of {x : Tensor X I} (y : Tensor X I) {k : Nat}
     (hk : k < ArrayType.size x.data) : k < ArrayType.size y.data :=
-  y.lt_size_data (x.size_data ▸ hk)
+  lt_size_data y (x.size_data ▸ hk)
 
 /-- Component `i` of the storage, by a `USize` index. -/
 @[inline]
 def uget (xs : Tensor X I) (i : USize) (h : i.toNat < nI * nX) : K :=
-  ArrayType.uget xs.data i (xs.lt_size_data h)
+  ArrayType.uget xs.data i (lt_size_data xs h)
 
 /-- Replace component `i` of the storage, by a `USize` index. -/
 @[inline]
 def uset (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) : Tensor X I :=
-  { data := ArrayType.uset xs.data i x (xs.lt_size_data h)
+  { data := ArrayType.uset xs.data i x (lt_size_data xs h)
     size_data := by rw [ArrayType.size_uset]; exact xs.size_data }
 
-theorem uget_eq (xs : Tensor X I) (i : USize) (h : i.toNat < nI * nX) :
-    xs.uget i h = ArrayType.get xs.data i.toNat (xs.lt_size_data h) := by
+theorem Lemmas.uget_eq (xs : Tensor X I) (i : USize) (h : i.toNat < nI * nX) :
+    xs.uget i h = ArrayType.get xs.data i.toNat (lt_size_data xs h) := by
   simp [uget]
 
-theorem data_uset (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) :
-    (xs.uset i x h).data = ArrayType.set xs.data i.toNat x (xs.lt_size_data h) := by
+theorem Lemmas.data_uset (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) :
+    (xs.uset i x h).data = ArrayType.set xs.data i.toNat x (lt_size_data xs h) := by
   simp [uset]
 
-theorem uget_uset_eq (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) :
+theorem Lemmas.uget_uset_eq (xs : Tensor X I) (i : USize) (x : K) (h : i.toNat < nI * nX) :
     (xs.uset i x h).uget i h = x := by
   simp [uget, uset]
 
-theorem uget_uset_ne (xs : Tensor X I) (i j : USize) (x : K) (hi : i.toNat < nI * nX)
+theorem Lemmas.uget_uset_ne (xs : Tensor X I) (i j : USize) (x : K) (hi : i.toNat < nI * nX)
     (hj : j.toNat < nI * nX) (hij : i ≠ j) :
     (xs.uset i x hi).uget j hj = xs.uget j hj := by
   simp only [uget, uset]
@@ -127,7 +129,7 @@ section Flat
 
 variable [HasDefaultFlatRepr K Ks]
 
-theorem uget_eq_getElem_flat (xs : Tensor X I) (i : USize) (h : i.toNat < nI * nX) :
+theorem Lemmas.uget_eq_getElem_flat (xs : Tensor X I) (i : USize) (h : i.toNat < nI * nX) :
     xs.uget i h = (flat xs)[(⟨i.toNat, h⟩ : Fin (nI * nX))] := by
   rw [getElem_flat, uget_eq]
 

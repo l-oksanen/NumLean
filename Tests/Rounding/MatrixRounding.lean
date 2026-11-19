@@ -7,6 +7,8 @@ public import NumLean.Tensor.Internal.Notation.Elab
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
+
 /-!
 # Tests of the real images of float tensors
 
@@ -38,17 +40,17 @@ matrix is its `matrixEquiv` image. -/
 example (A : ℝ^[2, 3]) : toRealMatrix A = matrixEquiv A := by
   rw [toRealMatrix_eq_matrixEquiv]
   congr 2
-  apply Tensor.ext
+  apply Tensor.Lemmas.ext
   intro ij
-  simp [Tensor.getElem_ofFn]
+  simp [Tensor.Lemmas.getElem_ofFn]
   rfl
 
 example (x : ℝ^[3]) : toRealVec x = linearEquivFun x := by
   rw [toRealVec_eq_linearEquivFun]
   congr 2
-  apply Tensor.ext
+  apply Tensor.Lemmas.ext
   intro i
-  simp [Tensor.getElem_ofFn]
+  simp [Tensor.Lemmas.getElem_ofFn]
   rfl
 
 /-- `gemvUnderflow` at `Float` and `α = 1`: nonnegative once `(N - 1) u < 1`. -/

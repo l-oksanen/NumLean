@@ -1,15 +1,15 @@
 module
 
-public import NumLean.Tensor.Algebra.Products
+public import NumLean.Tensor.LinAlg
 
 /-!
 # Entries of the fresh-output products at their cast layouts
 
-The fresh-output products of `Tensor/Algebra/Products.lean` (`matVecMul`, `vecMatMul`, `matMul`, `batchMatMul`,
+The fresh-output products of `Tensor/LinAlg.lean` (`matVecMul`, `vecMatMul`, `matMul`, `batchMatMul`,
 …) cast the output of one `tensorGemvNew`/`tensorGemmNew` call to `Tensor R I`, `Tensor R (I × L)`
 or `Tensor R (S × I × L)`, and pass their operands through cast row-major, column-major or identity
 layouts. This module holds the exact index facts behind their entry lemmas, so that the exact
-entry formulas (`Tensor/Algebra/ProductsLemmas.lean`) and the rounding bounds
+entry formulas (`Tensor/LinAlgLemmas.lean`) and the rounding bounds
 (`Rounding/Internal/Products.lean`) read the kernel at the same positions:
 
 * output positions, for indices of the tensor's own index types: `getElem_gemvOut` (entry `i` of
@@ -28,7 +28,7 @@ entry formulas (`Tensor/Algebra/ProductsLemmas.lean`) and the rounding bounds
 * exact entries, under `[CommRing R] [LawfulTensorRingOps Rs R]`: `getElem_gemvOut_eq_sum`,
   `getElem_gemmOutUnit_eq_sum` and `getElem_gemmOut_eq_sum` compose the output positions with
   `getElem_tensorGemvNew`/`getElem_tensorGemmNew` and write the sum over the summed index type `J`, so that
-  an entry lemma of `ProductsLemmas.lean` is this rewrite and one `simp only` with
+  an entry lemma of `Tensor/LinAlgLemmas.lean` is this rewrite and one `simp only` with
   the operand reads.
 
 Only the exact entries need a ring law: the output positions and operand reads hold at float
@@ -36,6 +36,8 @@ scalars (`Rounding/Internal/Products.lean`).
 -/
 
 @[expose] public section
+
+open NumLean.Tensor.Lemmas
 
 namespace NumLean.Tensor
 
@@ -48,7 +50,7 @@ variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
 section OperandReads
 
 /-- The flat entry `j` of a vector of scalars, `j : Fin (nI * 1)`, is the entry `fromFin j`. -/
-theorem getElem_flat_cast (x : Tensor R I) (j : Fin nI) :
+theorem Lemmas.getElem_flat_cast (x : Tensor R I) (j : Fin nI) :
     x.flat[Fin.cast (Nat.mul_one nI).symm j] = x[fromFin (I := I) j] := by
   rw [getElem_eq_getElem_flat x, getElem_fin_eq_getElem_nat]
   apply getElem_nat_congr
@@ -57,7 +59,7 @@ theorem getElem_flat_cast (x : Tensor R I) (j : Fin nI) :
 /-- The flat entry of a vector at its operand layout in `matVecMul` and `vecMatMul` (the identity
 on `h(nJ)`, cast to `h(nJ * 1)`), at the tuple `h(toFin j)` of `j` (`FinHTuple.ofIndex j` as `simp`
 leaves it), is the entry `x[j]`. -/
-theorem getElem_flat_id_cast (x : Tensor R J) (j : J) :
+theorem Lemmas.getElem_flat_id_cast (x : Tensor R J) (j : J) :
     x.flat[(((Layout.id h(nJ)).cast h(nJ) h(nJ * 1)) h((toFin j).1) :
         Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ (FinHTuple.ofIndex j)) =
       x[j] := by
@@ -68,7 +70,7 @@ theorem getElem_flat_id_cast (x : Tensor R J) (j : J) :
 /-- The flat entry of a matrix at its row-major operand layout (row-major on `h(nI, nJ)`, cast to
 `h(nI * nJ * 1)`, as in `matVecMul` and `matMul`), at the pair of the tuples of `i` and `j`, is the
 entry `A[i, j]`. -/
-theorem getElem_flat_rowMajor_cast (A : Tensor R (I × J)) (i : I) (j : J) :
+theorem Lemmas.getElem_flat_rowMajor_cast (A : Tensor R (I × J)) (i : I) (j : J) :
     A.flat[(((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1))
         ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex j)).val :
           Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) =
@@ -81,7 +83,7 @@ theorem getElem_flat_rowMajor_cast (A : Tensor R (I × J)) (i : I) (j : J) :
 (column-major on `h(nI, nJ)`, cast to `h(nJ * nI * 1)`, the transposed read of `vecMatMul`,
 `conjTransposeMatMul` and `matMulConjTranspose`), at the pair of the tuples of `i` and `j`, is the
 transposed entry `A[j, i]`. -/
-theorem getElem_flat_colMajor_cast (A : Tensor R (J × I)) (i : I) (j : J) :
+theorem Lemmas.getElem_flat_colMajor_cast (A : Tensor R (J × I)) (i : I) (j : J) :
     A.flat[(((Layout.colMajor h(nI, nJ)).cast h(nI, nJ) h(nJ * nI * 1) rfl
           (by simp [HTuple.numel]; ring))
         ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex j)).val :
@@ -96,7 +98,7 @@ theorem getElem_flat_colMajor_cast (A : Tensor R (J × I)) (i : I) (j : J) :
 /-- The flat entry of a batch of matrices at its row-major operand layout (row-major on
 `h(nS, nI, nJ)`, cast to `h(nS * (nI * nJ) * 1)`, as in `batchMatMul`), at the tuples of `s`, `i`
 and `j`, is the entry `A[s, i, j]`. -/
-theorem getElem_flat_batchRowMajor_cast (A : Tensor R (S × I × J)) (s : S) (i : I) (j : J) :
+theorem Lemmas.getElem_flat_batchRowMajor_cast (A : Tensor R (S × I × J)) (s : S) (i : I) (j : J) :
     A.flat[(((Layout.rowMajor h(nS, nI, nJ)).cast h(nS, nI, nJ) h(nS * (nI * nJ) * 1))
         ((FinHTuple.ofIndex s).prod ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex j))).val :
           Nat)]'(FinHTupleMap.eval_toScalar_lt_fin _ _) =
@@ -108,7 +110,7 @@ theorem getElem_flat_batchRowMajor_cast (A : Tensor R (S × I × J)) (s : S) (i 
 /-- The flat entry of a matrix shared by every batch entry (its row-major operand layout composed
 with the projection `sndMap` that drops the batch tuple, as in `batchMatMulSharedLeft/Right`), at
 any batch tuple `b` and the tuples of `i` and `j`, is the entry `A[i, j]`. -/
-theorem getElem_flat_sharedRowMajor_cast (A : Tensor R (I × J)) (b : FinHTuple h(nS)) (i : I)
+theorem Lemmas.getElem_flat_sharedRowMajor_cast (A : Tensor R (I × J)) (b : FinHTuple h(nS)) (i : I)
     (j : J) :
     A.flat[((((Layout.rowMajor h(nI, nJ)).cast h(nI, nJ) h(nI * nJ * 1)).comp
           (FinHTupleMap.sndMap h(nS) h(nI, nJ)))
@@ -126,21 +128,21 @@ variable [RingOps R] [Star R] [TensorRingOps Rs R]
 
 /-- Entry `i` of the output of a `tensorGemvNew` call, cast to `Tensor R I` as in `matVecMul` and
 `vecMatMul`, is the kernel output at the tuple of `i` (its row-major position). -/
-theorem getElem_gemvOut {an xn : Nat} {rc : Rank} {cols : Shape rc}
+theorem Lemmas.getElem_gemvOut {an xn : Nat} {rc : Rank} {cols : Shape rc}
     (conjA : Bool) (alpha : R)
     (A : Tensor R (Fin an)) (amap : Layout (.prod h(nI) cols) h(an))
     (x : Tensor R (Fin xn)) (xmap : Layout cols h(xn)) (i : I) :
     (ofFlat ((tensorGemvNew (Ks := Rs) conjA alpha A amap x xmap).reindex
       (J := Fin (nI * 1)) (Nat.mul_one nI).symm) : Tensor R I)[i] =
       (tensorGemvNew (Ks := Rs) conjA alpha A amap x xmap)[toFin (FinHTuple.ofIndex i)] := by
-  rw [getElem_eq_getElem_flat, Tensor.getElem_fin_eq_getElem_nat]
+  rw [getElem_eq_getElem_flat, Tensor.Lemmas.getElem_fin_eq_getElem_nat]
   simp only [flat_ofFlat]
   exact getElem_nat_congr _ rfl _ (Nat.lt_of_lt_of_eq (toFin _).2 (Nat.mul_one nI).symm)
 
 /-- Entry `(i, l)` of the output of a `tensorGemmNew` call with a rank-0 batch, cast to
 `Tensor R (I × L)` as in `matMul`, `conjTransposeMatMul` and `matMulConjTranspose`, is the kernel
 output at the empty batch tuple and the tuples of `i` and `l`. -/
-theorem getElem_gemmOutUnit {an bn : Nat} {rk : Rank} {ks : Shape rk}
+theorem Lemmas.getElem_gemmOutUnit {an bn : Nat} {rk : Rank} {ks : Shape rk}
     (conjA conjB : Bool) (alpha : R)
     (A : Tensor R (Fin an)) (amap : Layout (.prod h() (.prod h(nI) ks)) h(an))
     (B : Tensor R (Fin bn)) (bmap : Layout (.prod h() (.prod ks h(nL))) h(bn))
@@ -151,7 +153,7 @@ theorem getElem_gemmOutUnit {an bn : Nat} {rk : Rank} {ks : Shape rk}
       (tensorGemmNew (Ks := Rs) conjA conjB alpha A amap B bmap)[toFin
         ((⟨h(), trivial⟩ : FinHTuple h()).prod
           ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex l)))] := by
-  rw [getElem_eq_getElem_flat, Tensor.getElem_fin_eq_getElem_nat]
+  rw [getElem_eq_getElem_flat, Tensor.Lemmas.getElem_fin_eq_getElem_nat]
   simp only [flat_ofFlat]
   refine getElem_nat_congr _ ?_ _ (Nat.lt_of_lt_of_eq (toFin _).2 (by simp [HTuple.numel]))
   rw [val_toFin_finHTuple]
@@ -160,7 +162,7 @@ theorem getElem_gemmOutUnit {an bn : Nat} {rk : Rank} {ks : Shape rk}
 /-- Entry `(s, i, l)` of the output of a `tensorGemmNew` call, cast to `Tensor R (S × I × L)` as
 in `batchMatMul`, `batchMatMulSharedLeft` and `batchMatMulSharedRight`, is the kernel output at the
 tuples of `s`, `i` and `l`. -/
-theorem getElem_gemmOut {an bn : Nat} {rk : Rank} {ks : Shape rk}
+theorem Lemmas.getElem_gemmOut {an bn : Nat} {rk : Rank} {ks : Shape rk}
     (conjA conjB : Bool) (alpha : R)
     (A : Tensor R (Fin an)) (amap : Layout (.prod h(nS) (.prod h(nI) ks)) h(an))
     (B : Tensor R (Fin bn)) (bmap : Layout (.prod h(nS) (.prod ks h(nL))) h(bn))
@@ -170,7 +172,7 @@ theorem getElem_gemmOut {an bn : Nat} {rk : Rank} {ks : Shape rk}
         Tensor R (S × I × L))[s, i, l] =
       (tensorGemmNew (Ks := Rs) conjA conjB alpha A amap B bmap)[toFin
         ((FinHTuple.ofIndex s).prod ((FinHTuple.ofIndex i).prod (FinHTuple.ofIndex l)))] := by
-  rw [getElem_eq_getElem_flat, Tensor.getElem_fin_eq_getElem_nat]
+  rw [getElem_eq_getElem_flat, Tensor.Lemmas.getElem_fin_eq_getElem_nat]
   simp only [flat_ofFlat]
   refine getElem_nat_congr _ ?_ _ (Nat.lt_of_lt_of_eq (toFin _).2 (by simp [HTuple.numel]))
   rw [val_toFin_finHTuple]
@@ -190,7 +192,7 @@ variable [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
 
 /-- Entry `i` of the cast `tensorGemvNew` output (as in `matVecMul`, `vecMatMul`) is
 `alpha * ∑ j, op(A)[i, j] * x[j]` at the operand layouts, summed over `J`. -/
-theorem getElem_gemvOut_eq_sum {an xn : Nat} (conjA : Bool) (alpha : R)
+theorem Lemmas.getElem_gemvOut_eq_sum {an xn : Nat} (conjA : Bool) (alpha : R)
     (A : Tensor R (Fin an)) (amap : Layout (.prod h(nI) h(nJ)) h(an))
     (x : Tensor R (Fin xn)) (xmap : Layout h(nJ) h(xn)) (i : I) :
     (ofFlat ((tensorGemvNew (Ks := Rs) conjA alpha A amap x xmap).reindex
@@ -203,7 +205,7 @@ theorem getElem_gemvOut_eq_sum {an xn : Nat} (conjA : Bool) (alpha : R)
 /-- Entry `(i, l)` of the cast `tensorGemmNew` output with a rank-0 batch (as in `matMul`,
 `conjTransposeMatMul`, `matMulConjTranspose`, whose layouts are `unitBatch`es) is
 `alpha * ∑ j, op(A)[i, j] * op(B)[j, l]` at the unbatched operand layouts, summed over `J`. -/
-theorem getElem_gemmOutUnit_eq_sum {an bn : Nat} (conjA conjB : Bool) (alpha : R)
+theorem Lemmas.getElem_gemmOutUnit_eq_sum {an bn : Nat} (conjA conjB : Bool) (alpha : R)
     (A : Tensor R (Fin an)) (amap : Layout (.prod h(nI) h(nJ)) h(an))
     (B : Tensor R (Fin bn)) (bmap : Layout (.prod h(nJ) h(nL)) h(bn)) (i : I) (l : L) :
     (ofFlat ((tensorGemmNew (Ks := Rs) conjA conjB alpha A amap.unitBatch B bmap.unitBatch).reindex
@@ -221,7 +223,7 @@ theorem getElem_gemmOutUnit_eq_sum {an bn : Nat} (conjA conjB : Bool) (alpha : R
 /-- Entry `(s, i, l)` of the cast batched `tensorGemmNew` output (as in `batchMatMul`,
 `batchMatMulSharedLeft/Right`) is `alpha * ∑ j, op(A)[s, i, j] * op(B)[s, j, l]` at the operand
 layouts, summed over `J`. -/
-theorem getElem_gemmOut_eq_sum {an bn : Nat} (conjA conjB : Bool) (alpha : R)
+theorem Lemmas.getElem_gemmOut_eq_sum {an bn : Nat} (conjA conjB : Bool) (alpha : R)
     (A : Tensor R (Fin an)) (amap : Layout (.prod h(nS) (.prod h(nI) h(nJ))) h(an))
     (B : Tensor R (Fin bn)) (bmap : Layout (.prod h(nS) (.prod h(nJ) h(nL))) h(bn))
     (s : S) (i : I) (l : L) :

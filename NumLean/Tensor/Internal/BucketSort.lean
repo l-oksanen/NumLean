@@ -10,7 +10,7 @@ import Mathlib.Order.Monotone.Basic
 /-!
 # The counting sort of `Tensor.bucket?`
 
-The packed-buffer kernel behind `Tensor.bucket?` (`Tensor/Bucket.lean`): `KeysInRange` (every key
+The packed-buffer kernel behind `Tensor.bucket?` (`Tensor/Indirect.lean`): `KeysInRange` (every key
 is a bucket index, with its decision procedure), then `bucketCounts` (keys per bucket),
 `bucketOffsets` (the CSR offsets, a prefix sum), `bucketCursors` (a copy of the first `nBuckets`
 offsets) and `bucketMaps` (the stable permutation and its inverse, filled by source order through

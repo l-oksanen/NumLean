@@ -12,7 +12,8 @@ public import NumLean.Index.Range
   `Shape.SameExceptLeading` with its decision procedure `Shape.decSameExceptLeading`,
   `Shape.HasLeadingAxis`,
 * `Tensor.indexTypeOfShape`, the dense index type `Unit`, `Fin n` or a product of those that a
-  shape stands for,
+  shape stands for, and the class `Tensor.IndexTypeOfShape shape I` that computes it by instance
+  search (its instances are here),
 * the classes `TensorIndexTypeOfRank` and `TensorIndexType` (an `IndexType I n` with a row-major
   equivalence to `FinHTuple shape`), the conversions `TensorIndexType.toFinHTuple` and
   `fromFinHTuple`, and the class `TensorIndexType.RowMajor`.
@@ -117,6 +118,22 @@ def indexTypeOfShape {r} (shape : Shape r) : Type :=
   | .unit => Unit
   | .leaf n => Fin n
   | .prod s s' => indexTypeOfShape s × indexTypeOfShape s'
+
+/-- This class statically evaluates `indexTypeOfShape shape` and provides its result as
+`I : outParam Type`: `Unit`, `Fin n` and products of those. `Tensor.reshape` uses it to find the
+index type of the target shape. -/
+class IndexTypeOfShape {r} (shape : Shape r) (I : outParam Type) where
+  valid : indexTypeOfShape shape = I
+
+instance : IndexTypeOfShape h() Unit where
+  valid := rfl
+
+instance : IndexTypeOfShape h(n) (Fin n) where
+  valid := rfl
+
+instance {I I'} [inst : IndexTypeOfShape s I] [inst' : IndexTypeOfShape s' I'] :
+    IndexTypeOfShape (.prod s s') (I × I') where
+  valid := by rw [indexTypeOfShape, inst.valid, inst'.valid]
 
 end Tensor
 

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Tensor.Reshape
+public import NumLean.Tensor.OperationsLemmas
 
 @[expose] public section
 
@@ -34,7 +34,7 @@ example (x : Tensor Float (Fin 2 × Fin 3)) (i : Fin 2) (j : Fin 3) : x.curry[i]
   simp
 
 example (x : Tensor Float (Fin 2 × Fin 3)) (i : Fin 2) (j : Fin 3) : x.curry[i][j] = x[(i, j)] :=
-  Tensor.getElem_curry x i j
+  Tensor.Lemmas.getElem_curry x i j
 
 example (x : Tensor (Tensor Float (Fin 3)) (Fin 2)) (i : Fin 2) (j : Fin 3) :
     x.uncurry[(i, j)] = x[i][j] := by
@@ -42,7 +42,7 @@ example (x : Tensor (Tensor Float (Fin 3)) (Fin 2)) (i : Fin 2) (j : Fin 3) :
 
 example (x : Tensor (Tensor Float (Fin 3)) (Fin 2)) (i : Fin 2) (j : Fin 3) :
     x.uncurry[(i, j)] = x[i][j] :=
-  Tensor.getElem_uncurry x i j
+  Tensor.Lemmas.getElem_uncurry x i j
 
 example (x : Tensor Float (Fin 2 × Fin 3)) : x.curry.uncurry = x := by simp
 

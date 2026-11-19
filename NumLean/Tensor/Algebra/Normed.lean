@@ -59,6 +59,8 @@ complex one (e.g. `ℂ` over `ℝ`). Nothing is required of `X` beyond its flat 
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
+
 namespace NumLean.Tensor
 
 open Tensor
@@ -79,7 +81,7 @@ variable [HasDefaultFlatRepr K Ks]
 variable {R : Type} [ROps R] [RCOps R K] [ToReal R] [LawfulROps R] [LawfulRCOps (R := R) K]
 
 omit [LawfulROps R] in
-private theorem reK_star_mul_self (a : K) :
+private theorem Lemmas.reK_star_mul_self (a : K) :
     toReal (RCOps.re (R := R) (star a * a)) = toReal (RNorm.rnorm (R := R) a) ^ 2 := by
   rw [LawfulRCOps.mul_re, LawfulRCOps.conj_re, LawfulRCOps.conj_im, LawfulRCOps.rnorm_sq_eq_def]
   ring
@@ -92,7 +94,7 @@ open scoped Bridge
 
 omit [LawfulROps R] in
 /-- Conjugate symmetry of the sesquilinear `dot`: `star ⟪y, x⟫ = ⟪x, y⟫`. -/
-theorem star_inner (x y : Tensor X I) : star (inner K y x) = inner K x y := by
+theorem Lemmas.star_inner (x y : Tensor X I) : star (inner K y x) = inner K x y := by
   change star (y.dot x) = x.dot y
   rw [dot_eq_sum_data, dot_eq_sum_data]
   refine (map_sum (LawfulRCOps.starAddMonoidHom (R := R) (K := K)) _ _).trans
@@ -100,7 +102,7 @@ theorem star_inner (x y : Tensor X I) : star (inner K y x) = inner K x y := by
   rw [LawfulRCOps.starAddMonoidHom_apply, LawfulRCOps.star_mul, LawfulRCOps.star_star, mul_comm]
 
 omit [LawfulROps R] in
-theorem dot_add_left (x y z : Tensor X I) :
+theorem Lemmas.dot_add_left (x y z : Tensor X I) :
     inner K (x + y) z = inner K x z + inner K y z := by
   change (x + y).dot z = x.dot z + y.dot z
   rw [dot_eq_sum_data, dot_eq_sum_data, dot_eq_sum_data, ← Finset.sum_add_distrib]
@@ -110,7 +112,7 @@ theorem dot_add_left (x y z : Tensor X I) :
   rw [get_data_add, LawfulRCOps.star_add, add_mul]
 
 omit [LawfulROps R] in
-theorem dot_smul_left (a : K) (x y : Tensor X I) :
+theorem Lemmas.dot_smul_left (a : K) (x y : Tensor X I) :
     inner K (a • x) y = star a * inner K x y := by
   change (a • x).dot y = star a * x.dot y
   rw [dot_eq_sum_data, dot_eq_sum_data, Finset.mul_sum]
@@ -121,7 +123,7 @@ theorem dot_smul_left (a : K) (x y : Tensor X I) :
 
 omit [LawfulROps R] in
 /-- `re ⟪x, x⟫ = ∑ₖ ‖xₖ‖²` over the flat coordinates. -/
-private theorem toReal_re_inner_self (x : Tensor X I) :
+private theorem Lemmas.toReal_re_inner_self (x : Tensor X I) :
     toReal (RCOps.re (R := R) (inner K x x)) =
       ∑ k : Fin (nI * nX), toReal (RNorm.rnorm (R := R) (flatEquiv x k)) ^ 2 := by
   change toReal (RCOps.re (R := R) (x.dot x)) = _
@@ -130,7 +132,7 @@ private theorem toReal_re_inner_self (x : Tensor X I) :
     (Finset.sum_congr rfl fun k _ => reK_star_mul_self _)
 
 /-- The tensor norm in flat coordinates: `‖x‖ = √(∑ₖ ‖xₖ‖²)`. -/
-private theorem toReal_rnorm_eq_sqrt_sum (x : Tensor X I) :
+private theorem Lemmas.toReal_rnorm_eq_sqrt_sum (x : Tensor X I) :
     toReal (RNorm.rnorm (R := R) x) =
       Real.sqrt (∑ k : Fin (nI * nX), toReal (RNorm.rnorm (R := R) (flatEquiv x k)) ^ 2) := by
   rw [rnorm_def, LawfulROps.toReal_sqrt]
@@ -138,7 +140,7 @@ private theorem toReal_rnorm_eq_sqrt_sum (x : Tensor X I) :
 
 /-- The norm of the flat coordinates `flatEquiv x` in `ℓ²(Fin (nI * nX), K)` (bridged normed field
 `K`) is the tensor norm. -/
-private theorem norm_toLp_flatEquiv (x : Tensor X I) :
+private theorem Lemmas.norm_toLp_flatEquiv (x : Tensor X I) :
     ‖(WithLp.toLp 2 (flatEquiv x) : PiLp 2 fun _ : Fin (nI * nX) => K)‖ =
       toReal (RNorm.rnorm (R := R) x) := by
   rw [toReal_rnorm_eq_sqrt_sum, PiLp.norm_eq_of_L2]
@@ -165,10 +167,10 @@ end BridgeInner
 noncomputable instance instNormedAddCommGroup : NormedAddCommGroup (Tensor X I) :=
   Bridge.instNormedAddCommGroupOfOps
 
-theorem norm_def (x : Tensor X I) : ‖x‖ = toReal (RNorm.rnorm (R := R) x) := rfl
+theorem Lemmas.norm_def (x : Tensor X I) : ‖x‖ = toReal (RNorm.rnorm (R := R) x) := rfl
 
 /-- `‖x‖² = re ⟪x, x⟫`. -/
-theorem norm_sq_eq_toReal_re_inner (x : Tensor X I) :
+theorem Lemmas.norm_sq_eq_toReal_re_inner (x : Tensor X I) :
     ‖x‖ ^ 2 = toReal (RCOps.re (R := R) (inner K x x)) := by
   rw [norm_def, toReal_rnorm_eq_sqrt_sum, toReal_re_inner_self,
     Real.sq_sqrt (Finset.sum_nonneg fun _ _ => sq_nonneg _)]
@@ -178,7 +180,7 @@ section BridgeComplete
 open scoped Bridge
 
 /-- `‖a • x‖ = ‖a‖ ‖x‖` with the scalar norm `toReal (rnorm a)` of `K`. -/
-theorem norm_smul_eq (a : K) (x : Tensor X I) :
+theorem Lemmas.norm_smul_eq (a : K) (x : Tensor X I) :
     ‖a • x‖ = toReal (RNorm.rnorm (R := R) a) * ‖x‖ := by
   rw [norm_def, norm_def, ← norm_toLp_flatEquiv, ← norm_toLp_flatEquiv, flatEquiv_smul,
     WithLp.toLp_smul, norm_smul]
@@ -212,24 +214,24 @@ variable [ROps K] [ToReal K] [LawfulROps K] [HasDefaultFlatRepr K Ks] [TensorRin
   [LawfulTensorRingOps Ks K]
 
 @[simp]
-theorem toRn_add (x y : Tensor X I) : toRn (x + y) = toRn x + toRn y := by
+theorem Lemmas.toRn_add (x y : Tensor X I) : toRn (x + y) = toRn x + toRn y := by
   ext k; simp [LawfulRCOps.toReal_add (K := K)]
 
 @[simp]
-theorem toRn_neg (x : Tensor X I) : toRn (-x) = -toRn x := by
+theorem Lemmas.toRn_neg (x : Tensor X I) : toRn (-x) = -toRn x := by
   ext k; simp [LawfulRCOps.toReal_neg (K := K)]
 
 @[simp]
-theorem toRn_sub (x y : Tensor X I) : toRn (x - y) = toRn x - toRn y := by
+theorem Lemmas.toRn_sub (x y : Tensor X I) : toRn (x - y) = toRn x - toRn y := by
   ext k; simp [sub_eq_add_neg]
 
 @[simp]
-theorem toRn_smul (a : K) (x : Tensor X I) : toRn (a • x) = toReal a • toRn x := by
+theorem Lemmas.toRn_smul (a : K) (x : Tensor X I) : toRn (a • x) = toReal a • toRn x := by
   ext k; simp [LawfulROps.toReal_mul]
 
 open scoped Bridge in
 /-- The inner product `dot` in flat coordinates (`star` is the identity on a real scalar). -/
-theorem toReal_inner (x y : Tensor X I) :
+theorem Lemmas.toReal_inner (x y : Tensor X I) :
     toReal (inner K x y) = inner ℝ (toRn x) (toRn y) := by
   change toReal (x.dot y) = _
   rw [dot_eq_sum_data]
@@ -241,12 +243,12 @@ theorem toReal_inner (x y : Tensor X I) :
   simp [mul_comm]
 
 /-- The tensor norm in flat coordinates. -/
-theorem norm_toRn (x : Tensor X I) : ‖toRn x‖ = ‖x‖ := by
+theorem Lemmas.norm_toRn (x : Tensor X I) : ‖toRn x‖ = ‖x‖ := by
   rw [← sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _), norm_sq_eq_toReal_re_inner,
     LawfulROps.re_eq]
   rw [toReal_inner, real_inner_self_eq_norm_sq]
 
-theorem dist_toRn (x y : Tensor X I) : dist (toRn x) (toRn y) = dist x y := by
+theorem Lemmas.dist_toRn (x y : Tensor X I) : dist (toRn x) (toRn y) = dist x y := by
   rw [dist_eq_norm, dist_eq_norm, ← toRn_sub, norm_toRn]
 
 /-- Flat coordinates as an isometric bijection onto a Euclidean space, with inverse `fromRn`. -/

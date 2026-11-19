@@ -13,7 +13,7 @@ One kernel-free set of logical definitions (`ArrayType.tensorMap`, `tensorZip`, 
 `tensorMapSum`) serves every storage `Ks` of scalars `K`, real and complex alike. The operations
 are the `Vector` specifications (`Vector.tensorMap`, `Vector.tensorZip`, `Vector.tensorSum` of the
 mapped vector) and the `Fin.foldl` of `ROps.max` over `f`, run through `Tensor.toVector` and
-`Tensor.ofVector`, so each refinement law is `Tensor.toVector_ofVector` or `rfl`. The reductions
+`Tensor.ofVector`, so each refinement law is `Tensor.Lemmas.toVector_ofVector` or `rfl`. The reductions
 take a result type `R`: `R = K` for the real instance, the real scalar of `K` for the complex one.
 At run time each operation is an `unsafe` strided loop that calls `f` directly
 (`NumLean/Interface/Host/Internal/StridedTensorKernel.lean`), attached with `@[implemented_by]`.
@@ -98,8 +98,8 @@ Trusted: the `implemented_by` loops of `ArrayType.tensorMap`, `tensorZip`, `tens
 `tensorMapSum` run in that order, as pinned by the tests named in the module doc. -/
 instance instLawfulTensorKernelOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]
     [HasDefaultFlatRepr K Ks] [ROps K] : LawfulTensorKernelOps Ks K where
-  toVector_tensorMap := by intros; exact Tensor.toVector_ofVector _
-  toVector_tensorZip := by intros; exact Tensor.toVector_ofVector _
+  toVector_tensorMap := by intros; exact Tensor.Lemmas.toVector_ofVector _
+  toVector_tensorZip := by intros; exact Tensor.Lemmas.toVector_ofVector _
   tensorMapMax_eq_foldl := by intros; rfl
   tensorMapSum_eq_vector_tensorSum := by intros; rfl
 
@@ -119,8 +119,8 @@ instance (priority := low) instComplexTensorKernelOpsOfArrayType {Ks : Type} {K 
 instance instLawfulComplexTensorKernelOpsOfArrayType {Ks : Type} {K : Type} {R : Type}
     [ROps R] [RCOps R K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] :
     LawfulComplexTensorKernelOps Ks K where
-  toVector_tensorMap := by intros; exact Tensor.toVector_ofVector _
-  toVector_tensorZip := by intros; exact Tensor.toVector_ofVector _
+  toVector_tensorMap := by intros; exact Tensor.Lemmas.toVector_ofVector _
+  toVector_tensorZip := by intros; exact Tensor.Lemmas.toVector_ofVector _
   tensorMapMax_eq_foldl := by intros; rfl
   tensorMapSum_eq_vector_tensorSum := by intros; rfl
 

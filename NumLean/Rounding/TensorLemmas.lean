@@ -2,7 +2,7 @@ module
 
 public import NumLean.Rounding.Tensor
 public import NumLean.Rounding.Internal.Products
-public import NumLean.Tensor.MaxEntry
+public import NumLean.Tensor.OperationsLemmas
 public import NumLean.Mathlib.Analysis.Backward
 public import NumLean.Mathlib.Rounding.Loop
 
@@ -21,6 +21,8 @@ operand entrywise relatively. The finite-entry laws of `Tensor.maxEntry` and `Te
 -/
 
 namespace NumLean.Tensor
+
+open NumLean.Tensor.Lemmas
 
 open Tensor IndexType
 

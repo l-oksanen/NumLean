@@ -1,11 +1,13 @@
 module
 
 public import NumLean.Algorithms.LinearInterp
-public import NumLean.Tensor.Algebra.ToRn
+public import NumLean.Tensor.Algebra.ToRnLemmas
 public import NumLean.Rounding.ScalarLemmas
 public import NumLean.Mathlib.Analysis.LinearInterp
 
 @[expose] public section
+
+open NumLean.Tensor.Lemmas
 
 /-!
 # The proof of the linear-interpolation error bounds

@@ -77,7 +77,7 @@ theorem toVector_tensorScatterAdd {m n : Nat} {r : Rank} {shape : Shape r}
     (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) :
     (tensorScatterAdd src srcMap dst dstMap).toVector =
       Vector.tensorScatterAdd src.toVector srcMap dst.toVector dstMap :=
-  Tensor.toVector_ofVector _
+  Tensor.Lemmas.toVector_ofVector _
 
 end ArrayType
 

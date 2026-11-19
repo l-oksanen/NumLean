@@ -109,8 +109,8 @@ specification on a layout that is the whole storage in order; see the module doc
 `NumLean/Interface/Host/Internal/TensorKernel.lean` for the tests that pin it. -/
 instance instLawfulTensorKernelOpsBuffer {K : Type} {nb : Nat} [ByteRepr K nb] [NeZero nb]
     [ROps K] [HasDefaultFlatRepr K (Buffer K)] : LawfulTensorKernelOps (Buffer K) K where
-  toVector_tensorMap := by intros; exact Tensor.toVector_ofVector _
-  toVector_tensorZip := by intros; exact Tensor.toVector_ofVector _
+  toVector_tensorMap := by intros; exact Tensor.Lemmas.toVector_ofVector _
+  toVector_tensorZip := by intros; exact Tensor.Lemmas.toVector_ofVector _
   tensorMapMax_eq_foldl := by intros; rfl
   tensorMapSum_eq_vector_tensorSum := by intros; rfl
 

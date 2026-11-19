@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Tensor.Reshape
+public import NumLean.Tensor.OperationsLemmas
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.Instances.TensorIndexType
@@ -56,7 +56,7 @@ example : scalar[()] = 7 := by simp [scalar]
 
 example : (scalar.set () 11)[()] = 11 := by
   change (setElem scalar () 11 True.intro)[()] = 11
-  exact Tensor.getElem_set_eq scalar () 11 True.intro
+  exact Tensor.Lemmas.getElem_set_eq scalar () 11 True.intro
 
 example : ¬ ((h(2, 3) : HTuple Nat hp(•, •)) ≤ₑ h(1, 2)) := by
   exact HTuple.elementwise_lt_not_le_of_pos (p := hp(•, •)) (by decide) (by simp)

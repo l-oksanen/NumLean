@@ -29,6 +29,8 @@ public meta import NumLean.Interface.Host.Internal.Buffer
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
+
 /-!
 Checks of the generated `Float` and `Float32` families (`NumLean/SmallTensor/Internal/Scalars/Float64.lean`,
 `NumLean/SmallTensor/Internal/Scalars/Float32.lean`, generator `NumLean/SmallTensor/Internal/Generate.lean`): `Rep` reduces

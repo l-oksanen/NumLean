@@ -9,11 +9,13 @@ for every element type, when both index types are row-major (`TensorIndexType.Ro
 `InjectiveView.getElem_set` and `InjectiveView.getElem_set_ne` describe writing through an injective
 view: a vector written into a row view of a matrix is that row, the other rows are unchanged.
 
-The identity view (`View.index_toView`) and the swap view (`Tensor.index_mkView_swapLayout`) evaluate
+The identity view (`View.index_toView`) and the swap view (`Tensor.Lemmas.index_mkView_swapLayout`) evaluate
 by `simp`; at `Float64` the `#guard`s check the lemma on concrete data, entries of a tensor of tensors
 included. -/
 
 @[expose] public section
+
+open NumLean.Tensor.Lemmas
 
 namespace NumLean.Tests.ViewEntries
 

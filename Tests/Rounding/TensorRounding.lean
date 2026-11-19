@@ -101,7 +101,7 @@ theorem Complex64.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
           (2 * (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ))) := by
   have := LawfulRoundingComplexTensorRingOps.tensorDot_error_le (Ks := Buffer Complex64)
     (K := Complex64) xs xmap ys ymap hfin (by rwa [Float64.unitRoundoff_eq_two_zpow])
-  simp only [cdotAbsErr, Rounding.loopUnderflow, Tensor.atLayout_def] at this
+  simp only [cdotAbsErr, Rounding.loopUnderflow, Tensor.Lemmas.atLayout_def] at this
   rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
 
 /-- At `ℝ` the `tensorDot` at the identity layouts is the exact sum `∑ k, star xs[k] * ys[k]`
