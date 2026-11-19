@@ -19,6 +19,7 @@ public import NumLean.Tensor.Bucket
 public import NumLean.Tensor.Convert
 public import NumLean.Tensor.Gather
 public import NumLean.Tensor.HasFlatRepr
+public import NumLean.Tensor.HasFlatReprLemmas
 public import NumLean.Tensor.Instances.CopyInto
 public import NumLean.Tensor.Instances.ScalarOf
 public import NumLean.Tensor.Internal.BucketCertificate

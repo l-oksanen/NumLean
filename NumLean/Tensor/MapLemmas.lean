@@ -48,11 +48,10 @@ theorem map_eq_ofFn (x : Tensor K I) (hk : IsKernel₁ k params f) :
 /-- `mapMax` is the left fold of `ROps.max` over `f` of the entries, starting at the first
 entry. -/
 theorem mapMax_eq_foldl {n : Nat} (x : Tensor K (Fin (n + 1))) (hk : IsKernel₁ k params f) :
-    x.mapMax f hk = Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[0]) := by
+    x.mapMax f hk = Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))]) := by
   unfold mapMax
   rw [LawfulTensorKernelOps.tensorMapMax_eq_foldl]
   simp only [Tensor.atLayout_id_ofFin]
-  rfl
 
 /-- `mapSum` is the left fold of `+` over `f` of the entries, from `0`, in the order of
 `IndexType.fromFin`. -/
@@ -148,11 +147,10 @@ variable {k : RealKernelExpr R K 1 nrparam ncparam}
 entry. -/
 theorem cmapMax_eq_foldl {n : Nat} (x : Tensor K (Fin (n + 1)))
     (hk : IsRealKernel₁ k rparams cparams f) :
-    x.cmapMax f hk = Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[0]) := by
+    x.cmapMax f hk = Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))]) := by
   unfold cmapMax
   rw [LawfulComplexTensorKernelOps.tensorMapMax_eq_foldl]
   simp only [Tensor.atLayout_id_ofFin]
-  rfl
 
 /-- `cmapSum` is the left fold of `+` over `f` of the entries, from `0`, in the order of
 `IndexType.fromFin`. -/

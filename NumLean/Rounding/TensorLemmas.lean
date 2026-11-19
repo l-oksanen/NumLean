@@ -276,7 +276,7 @@ private theorem minEntry_spec (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
       (toReal x.minEntry = toReal x[0] ∨ ∃ i : Fin n, toReal x.minEntry = toReal x[i.succ]) := by
   have hneg : ∀ i : Fin (n + 1), ROps.IsFinite (-x[i]) := fun i =>
     LawfulRoundingROps.isFinite_neg.2 (hx i)
-  have H : ∀ F : K, F = Fin.foldl n (fun m i => ROps.max m (-x[i.succ])) (-x[0]) →
+  have H : ∀ F : K, F = Fin.foldl n (fun m i => ROps.max m (-x[i.succ])) (-x[(0 : Fin (n + 1))]) →
       ROps.IsFinite F ∧ toReal (-x[0]) ≤ toReal F ∧
         (∀ i : Fin n, toReal (-x[i.succ]) ≤ toReal F) ∧
         (toReal F = toReal (-x[0]) ∨ ∃ i : Fin n, toReal F = toReal (-x[i.succ])) := by
@@ -287,7 +287,7 @@ private theorem minEntry_spec (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
       LawfulRoundingROps.toReal_max (fun i : Fin n => -x[i.succ]) (fun i => hneg _) _ (hneg 0)
   have hH := H _ rfl
   rw [minEntry_eq_neg_foldl]
-  generalize Fin.foldl n (fun m i => ROps.max m (-x[i.succ])) (-x[0]) = F at hH
+  generalize Fin.foldl n (fun m i => ROps.max m (-x[i.succ])) (-x[(0 : Fin (n + 1))]) = F at hH
   obtain ⟨hf, h0, hall, hor⟩ := hH
   have hn : ∀ i : Fin (n + 1), toReal (-x[i]) = -toReal x[i] := fun i =>
     LawfulRoundingROps.toReal_neg (hx i)

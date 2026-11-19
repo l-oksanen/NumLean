@@ -201,16 +201,20 @@ end Generic
    let s := Fin.foldl 8 (fun s i => s + e[i]) 0
    bits8 (Tensor.ofFn fun i => e[i] / s))
 
+-- The two-pass `Tensor.softmax` (`exp` recomputed in the final map) is bit for bit the form that
+-- stores the exponentials first.
+#guard bits8 sample8.softmax == bits8 (softmaxShape sample8)
+
 /-- The proof filled by `compile_kernel` has the type `IsKernel₁ k params f`, so the laws rewrite
 after `unfold`, which needs the proof to have the type `IsKernel₁ k params f` and not the unfolded
 `∀ vars, …` type. -/
 example (x : Float64^[5]) :
-    maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[0] := by
+    maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[(0 : Fin 5)] := by
   unfold maxFloat64
   rw [Tensor.mapMax_eq_foldl]
 
 example (x : Float64^[5]) :
-    maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[0] := by
+    maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[(0 : Fin 5)] := by
   simp only [maxFloat64, Tensor.mapMax_eq_foldl]
 
 example (x : Float64^[8]) (c : Float64) (i : Fin 8) : (mapUnderFun x c)[i] = x[i] * c := by

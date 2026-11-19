@@ -15,6 +15,7 @@ public import Batteries.Data.List.Lemmas
 * `Fold.FinRangeView xs`, a folded range as a finite range (an equivalence of the members of `xs`
   with `Fin size` whose inverse lists the entries), with `fromFin`, `toFin`, `fold_eq_fin_foldl`
   (its defining law) and the fallback view `ofEntries`.
+* `Fin.ofMem i h`, the index `i ∈ 0...n` of a loop over a `Nat` range as a `Fin n`.
 
 The `Fold` instances of `Std.Rco α` (`instFoldEntriesRcoNative`, `instFoldRcoNative`,
 `instLawfulFoldRcoNative`, the run-time loop `foldRcoNativeLoop`) and the `RcoNativeStep` instances
@@ -166,5 +167,11 @@ def ofEntries [DecidableEq {a : α // a ∈ xs}] : FinRangeView xs where
 end FinRangeView
 
 end Fold
+
+/-- The index `i` of a loop over `0...n` (`for_all_fast h : i in 0...n`, with `h : i ∈ 0...n`) as a
+`Fin n`: the same number, for `x[i, j]`, `i.succ`, `i.rev` and the `Fin`-indexed helpers. Its
+value is `i` (`Fin.val_ofMem`). -/
+@[inline] def _root_.Fin.ofMem {n : Nat} (i : Nat) (h : i ∈ (0...n : Std.Rco Nat)) : Fin n :=
+  ⟨i, (Std.Rco.mem_iff.mp h).2⟩
 
 end NumLean

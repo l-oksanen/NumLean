@@ -11,7 +11,7 @@ public import Mathlib.Algebra.BigOperators.Ring.Finset
 
 The laws of `Fold.FinRangeView` (`toFin_fromFin`, `fromFin_toFin`, `prod_entries_eq_fin_prod`,
 `fold_eq_fin_prod`), the view `finViewNat` of the Nat range `lo...hi` with `fold_nat_eq_fin_foldl`,
-the fallback `fold_eq_fin_foldl_of_entries`, and `Fin.equivZeroRange`. It serves `FinRangeView` in
+the fallback `fold_eq_fin_foldl_of_entries`, `Fin.equivZeroRange` and `Fin.val_ofMem`. It serves `FinRangeView` in
 `NumLean/Loop/Range.lean`; it imports `Loop/Internal/RcoNative` because the Nat-range view needs the
 instances of `Std.Rco Nat`.
 -/
@@ -119,6 +119,10 @@ theorem fold_eq_fin_foldl_of_entries {ρ : Type u} {α : Type v}
   (FinRangeView.ofEntries (xs := xs)).fold_eq_fin_foldl init f
 
 end Fold
+
+@[simp] theorem _root_.Fin.val_ofMem {n : Nat} (i : Nat) (h : i ∈ (0...n : Std.Rco Nat)) :
+    (Fin.ofMem i h).val = i :=
+  rfl
 
 /-- Scalar finite indices are exactly the zero-origin native range `0...n`. -/
 def _root_.Fin.equivZeroRange (n : Nat) : Fin n ≃ {i : Nat // i ∈ (0...n : Std.Rco Nat)} where

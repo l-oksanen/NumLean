@@ -119,6 +119,14 @@ theorem toReal_ofScientific (m : ℕ) (s : Bool) (e : ℕ) :
   rw [← ofScientific_eq_scientificValue, LawfulFieldOps.ofScientific_def]
   exact map_nnratCast (toRealHom (R := R)) _
 
+/-- `Nat.cast` is exact in the exact model. -/
+theorem toReal_natCast (n : ℕ) : toReal (n : R) = n := by
+  induction n with
+  | zero => rw [LawfulSemiringOps.natCast_zero (K := R), LawfulRCOps.toReal_zero (K := R)]; simp
+  | succ n ih =>
+    rw [LawfulSemiringOps.natCast_succ (K := R), LawfulRCOps.toReal_add (K := R), toReal_one_eq, ih]
+    simp
+
 
 /-- The order of `R` is the order of `ℝ` through `toReal`: from the componentwise order of
 `LawfulRCOps` (`le_iff_re_im`) with `re x = x` and `im x = 0`. -/
@@ -187,6 +195,10 @@ instance (priority := low) LawfulROps.toLawfulRoundingROps {R : Type u} [ROps R]
   ofScientific_error_le _ := by
     simp [LawfulROps.unitRoundoff_eq_zero, LawfulROps.underflowBound_eq_zero,
       LawfulROps.toReal_ofScientific]
+  natCast_error_le _ := by
+    rw [LawfulROps.toReal_natCast, LawfulROps.unitRoundoff_eq_zero,
+      LawfulROps.underflowBound_eq_zero]
+    simp
   isFinite_pi := LawfulROps.isFinite _
   pi_error_le := by
     simp [LawfulROps.unitRoundoff_eq_zero, LawfulROps.pi_eq_ofReal, LawfulROps.toReal_ofReal]

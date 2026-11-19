@@ -16,7 +16,8 @@ The simp lemmas that unfold `head`, `last`, `getElem` and the `Inhabited`, `Lawf
 non-simp bridge `getElem_int_eq_getElem_idx`), with the simp lemmas that turn a raw `Nat`, `Int64` or `Int32`
 index into the raw `Int` one; the raw `Nat` index lemmas of `Tensor X (Fin n)` (`getElem_ofFn_nat`,
 `getElem_replicate_nat`, `getElem_setElem_nat_eq`, `getElem_setElem_nat_ne`), with the simp lemmas that turn a
-raw `Int`, `Int64`, `Int32` or `USize` index into the raw `Nat` one; the reads and updates at an `Idx` of other bounds
+raw `Int`, `Int64`, `Int32` or `USize` index into the raw `Nat` one, and the bridges of a raw `Nat` pair of
+`Tensor X (Fin m × Fin n)` to the typed pair (`getElem_prod_nat_eq_getElem`, `setElem_prod_nat_eq_setElem`); the reads and updates at an `Idx` of other bounds
 (`Idx.getElem_eq_getElem_val`, `Idx.setElem_eq_setElem_val`) and at an `Idx64`/`Idx32` (`IdxOf.getElem_eq_getElem_val`,
 `IdxOf.setElem_eq_setElem_val`); and the reindexing lemmas of `atLayout` (`atLayout_id`,
 `sum_id_atLayout`).
@@ -264,6 +265,20 @@ theorem getElem_setElem_nat_eq (xs : Tensor X (Fin n)) (k : Nat) (v : X) (h : k 
 theorem getElem_setElem_nat_ne (xs : Tensor X (Fin n)) (k k' : Nat) (v : X) (h : k < n) (h' : k' < n)
     (hne : k ≠ k') : (setElem xs k v h)[k']'h' = xs[k']'h' :=
   getElem_set_ne xs ⟨k, h⟩ ⟨k', h'⟩ v trivial trivial fun heq => hne (congrArg Fin.val heq)
+
+/-- A raw `Nat` pair into a tensor over `Fin m × Fin n` is the typed pair with those values; not
+`simp`, as `getElem_nat_eq_getElem_fin`. -/
+theorem getElem_prod_nat_eq_getElem {m : Nat} (xs : Tensor X (Fin m × Fin n)) (i j : Nat)
+    (h : i < m ∧ j < n) :
+    xs[(i, j)]'h = xs[((⟨i, h.1⟩ : Fin m), (⟨j, h.2⟩ : Fin n))] :=
+  rfl
+
+/-- Writing at a raw `Nat` pair of a tensor over `Fin m × Fin n` is writing at the typed pair; the
+`setElem` twin of `getElem_prod_nat_eq_getElem`. -/
+theorem setElem_prod_nat_eq_setElem {m : Nat} (xs : Tensor X (Fin m × Fin n)) (i j : Nat) (v : X)
+    (h : i < m ∧ j < n) :
+    setElem xs (i, j) v h = setElem xs ((⟨i, h.1⟩ : Fin m), (⟨j, h.2⟩ : Fin n)) v trivial :=
+  rfl
 
 end Fin
 

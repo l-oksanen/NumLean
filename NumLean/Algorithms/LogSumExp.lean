@@ -24,8 +24,9 @@ Max-shifted versions, on `R^[n+1]`: `m = x.maxEntry` (exact), `dᵢ = fl(xᵢ - 
 `logSumExpNaive` and `softmaxNaive`.
 
 They are written on the element-wise API of `Tensor.map`: the shifted sum `sumExpSub` is one
-`mapSum`, and `softmax` maps `exp (xᵢ - m)` once into `e`, sums `e` with one `mapSum` and divides
-with a second `map` (in place into `e`), so `exp` is computed once per entry. The sum is still the
+`mapSum`, and `softmax` is `sumExpSub` followed by one `map` of `exp (xᵢ - m) / s`: two passes over
+`x` after the maximum and no intermediate tensor, with `exp` computed twice per entry (the cheap
+choice on a device, where memory traffic costs more than `exp`). The sum is still the
 left-to-right loop `Fin.foldl` from `0` over the terms `exp (xᵢ - m)` (`sumExpSub_eq_foldl`), and
 `softmax x i = exp (xᵢ - m) / sumExpSub x m` (`getElem_softmax`). The unshifted `sumExp`,
 `logSumExpNaive` and `softmaxNaive` keep their loops. The shifted functions need
@@ -74,15 +75,18 @@ def logSumExp {n : ℕ} (x : R^[n + 1]) : R :=
   let m := x.maxEntry
   m + ROps.log (sumExpSub x m)
 
-/-- Max-shifted `softmax`: `exp (xᵢ - m) / Σ exp (xⱼ - m)` with `m = max xᵢ`. It computes `exp`
-once per entry: `e` is the mapped tensor `exp (xᵢ - m)`, `s` its sum and the result `e` divided by
-`s`, written in place into `e`. The captured scalars are bound by `have`, so that they are kernel
-parameters. The value is that of `getElem_softmax`. -/
+/-- Max-shifted `softmax`: `exp (xᵢ - m) / Σ exp (xⱼ - m)` with `m = max xᵢ`. Two passes after the
+maximum: `s` is `sumExpSub x m` (one `mapSum`, nothing stored), and the result is one `map`
+`exp (xᵢ - m) / s` (in place into `x` when `x` is not shared). So `exp` is computed twice per entry,
+but `x` is read twice and written once, with no intermediate tensor: on a device, where `exp` is
+much cheaper than memory traffic, this is the fast form. The two `exp (xᵢ - m)` are the same
+rounded value, so the result is the one of storing the exponentials first, bit for bit. The
+captured scalars are bound by `have`, so that they are kernel parameters. The value is that of
+`getElem_softmax`. -/
 def softmax {n : ℕ} (x : R^[n + 1]) : R^[n + 1] :=
   have m := x.maxEntry
-  have e := x.map fun v => ROps.exp (v - m)
-  have s := e.mapSum fun v => v
-  e.map fun v => v / s
+  have s := x.sumExpSub m
+  x.map fun v => ROps.exp (v - m) / s
 
 end Def
 
@@ -99,11 +103,10 @@ theorem sumExpSub_eq_foldl (m : R) :
     x.sumExpSub m = Fin.foldl (n + 1) (fun s i => s + ROps.exp (x[i] - m)) 0 :=
   mapSum_eq_foldl_fin _ x _
 
-/-- The entries of `softmax`: `exp (xᵢ - m) / Σ exp (xⱼ - m)` with `m = max xᵢ`. The sum of the
-mapped tensor `e` is the loop of `sumExpSub`, as `e[i] = exp (xᵢ - m)`. -/
+/-- The entries of `softmax`: `exp (xᵢ - m) / Σ exp (xⱼ - m)` with `m = max xᵢ`. -/
 theorem getElem_softmax (i : Fin (n + 1)) :
     x.softmax[i] = ROps.exp (x[i] - x.maxEntry) / x.sumExpSub x.maxEntry := by
-  simp only [softmax, getElem_map, mapSum_eq_foldl_fin, sumExpSub_eq_foldl]
+  simp only [softmax, getElem_map]
 
 end Spec
 

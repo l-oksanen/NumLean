@@ -6,7 +6,7 @@ public import NumLean.Index.IndexType
 # `IndexType` instances
 
 Instances of `IndexType` for `Empty`, `Unit`, `Fin n`, `Bool`, products `α × β` and sums `α ⊕ β`,
-with the conversion lemmas `toFin_bool`/`fromFin_bool`, `toFin_prod`/`fromFin_prod` and
+with the conversion lemmas `toFin_fin`/`fromFin_fin`, `toFin_bool`/`fromFin_bool`, `toFin_prod`/`fromFin_prod` and
 `toFin_sum`/`fromFin_sum`. The class is in `NumLean/Index/IndexType.lean`.
 -/
 
@@ -42,6 +42,13 @@ instance : IndexType (Fin n) n where
   fromFin i := i
   left_inv := fun _ => rfl
   right_inv := fun _ => rfl
+
+/-- At `Fin n` the flat index is the index itself. Not `@[simp]`: it would rewrite every `toFin` at
+`Fin n` in statements that are about the generic `I`. -/
+theorem toFin_fin (i : Fin n) : (toFin i : Fin n) = i := rfl
+
+/-- At `Fin n` the index of a flat index is the flat index itself. Not `@[simp]`, as `toFin_fin`. -/
+theorem fromFin_fin (i : Fin n) : (fromFin i : Fin n) = i := rfl
 
 /-- `false ↦ 0`, `true ↦ 1` (the order of `finTwoEquiv`, see `toFin_bool`), written out so that
 compiled code does not go through the `Equiv`. -/

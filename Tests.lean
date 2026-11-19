@@ -8,6 +8,7 @@ public import Tests.Interface.ArrayType
 public import Tests.Tensor.Axpy
 public import Tests.BatteriesCompat
 public import Tests.Tensor.Bucket
+public import Tests.Tensor.HasFlatReprLemmas
 public import Tests.Storage.ByteRepr
 public import Tests.Tensor.BucketScatter
 public import Tests.Storage.Buffer
@@ -76,6 +77,7 @@ public import Tests.Tensor.FloatTensor
 public import Tests.Loop.FoldEmbedding
 public import Tests.Loop.FoldFin
 public import Tests.Loop.ForAllNotation
+public import Tests.Loop.ForAllLemmas
 public import Tests.Loop.IdxForAll
 public import Tests.Tensor.Gather
 public import Tests.Index.HTupleCoercions

@@ -122,4 +122,15 @@ example (z w : Complex64) (h : ROps.IsFinite (RCOps.re (R := Float) (z * w))) :
   have := LawfulRoundingRCOps.re_mul_error_le (R := Float) z w h
   rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
 
+/-- `Nat.cast` at `Float` (SciLean gap N28): the literal law, with `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`. -/
+example (n : ℕ) (h : ROps.IsFinite (n : Float)) :
+    |toReal (n : Float) - n| ≤ 2 ^ (-53 : ℤ) * n + 2 ^ (-1075 : ℤ) := by
+  have := LawfulRoundingROps.natCast_error_le h
+  rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
+
+/-- `Nat.cast` is exact at `ℝ`. -/
+example (n : ℕ) : |toReal (n : ℝ) - n| ≤ 0 := by
+  have := LawfulRoundingROps.natCast_error_le (R := ℝ) (n := n) (LawfulROps.isFinite _)
+  rwa [unitRoundoff_real, underflowBound_real, zero_mul, add_zero] at this
+
 end NumLean.Tests.Rounding
