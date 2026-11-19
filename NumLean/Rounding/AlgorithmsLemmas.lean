@@ -17,7 +17,7 @@ The error constants that the bounds of `NumLean/Rounding/Algorithms.lean` are st
 (`LogSumExpNaive.sumRelError`, `LogSumExp.termErrorOfHugeSpread`,
 `LogSumExp.sumRelErrorOfHugeSpread`, `LogSumExp.shiftPerturbation`, `LogSumExp.termError`,
 `LogSumExp.sumRelError`) with their nonnegativity, and the intermediate bounds: the sum of
-exponentials (`Tensor.sumExp_error_le`), each shifted exponential (`LogSumExp.exp_sub_error_le…`),
+exponentials (`Tensor.Lemmas.sumExp_error_le`), each shifted exponential (`LogSumExp.exp_sub_error_le…`),
 the shifted sum and the reductions of the `logsumexp` and `softmax` bounds to a bound on that sum
 (`Tensor.LogSumExp.*`).
 -/
@@ -57,14 +57,16 @@ variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToRe
 
 omit [ElementaryFnAccuracy R] in
 /-- A finite `sumExp` has finite terms. -/
-theorem isFinite_exp_of_isFinite_sumExp {n : ℕ} (x : R^[n])
+theorem Lemmas.isFinite_exp_of_isFinite_sumExp {n : ℕ} (x : R^[n])
     (hs : ROps.IsFinite x.sumExp) (i : Fin n) : ROps.IsFinite (ROps.exp x[i]) :=
   ((LawfulRoundingROps.isRoundingModel (R := R)).isFinite_of_isFinite_finFoldl_add
     (fun i : Fin n => ROps.exp x[i]) 0 hs).2 i
 
+open NumLean.Tensor.Lemmas
+
 /-- **The sum of exponentials**: with `S = Σ exp xᵢ`, `θ = LogSumExpNaive.sumRelError R n` and
 `D = Rounding.loopUnderflow u η n`, `|fl(Σ exp xᵢ) - S| ≤ θ S + D`. -/
-theorem sumExp_error_le {n : ℕ} (x : R^[n]) (hx : ∀ i : Fin n, ROps.IsFinite x[i])
+theorem Lemmas.sumExp_error_le {n : ℕ} (x : R^[n]) (hx : ∀ i : Fin n, ROps.IsFinite x[i])
     (hfin : ROps.IsFinite x.sumExp) (hn : GammaValid (unitRoundoff R) (n - 1)) :
     let u := unitRoundoff R
     let η := underflowBound R

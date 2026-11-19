@@ -32,8 +32,8 @@ example (n : Nat) (i : Fin n) : (Fold.finViewNat 0 n).fromFin i = i := by
 
 example (n : Nat) (i : Fin n) :
     (Fold.finViewNat 0 n).toFin ((Fold.finViewNat 0 n).fromFin i)
-      ((Fold.finViewNat 0 n).mem_fromFin i) = i := by
-  exact (Fold.finViewNat 0 n).toFin_fromFin i
+      ((NumLean.Fold.FinRangeView.Lemmas.mem_fromFin (Fold.finViewNat 0 n)) i) = i := by
+  exact (NumLean.Fold.FinRangeView.Lemmas.toFin_fromFin (Fold.finViewNat 0 n)) i
 
 example (n : Nat) (i : Nat) (h : i ∈ (0...n : Std.Rco Nat)) :
     (Fold.finViewNat 0 n).fromFin ((Fold.finViewNat 0 n).toFin i h) = i := by
@@ -44,7 +44,7 @@ example (n : Nat) (init : β)
     Fold.fold (0...n : Std.Rco Nat) init f =
       Fin.foldl (Fold.finViewNat 0 n).size
         (fun acc i => f ((Fold.finViewNat 0 n).fromFin i)
-          ((Fold.finViewNat 0 n).mem_fromFin i) acc)
+          ((NumLean.Fold.FinRangeView.Lemmas.mem_fromFin (Fold.finViewNat 0 n)) i) acc)
         init := by
   rw [Fold.fold_nat_eq_fin_foldl]
 
@@ -58,7 +58,7 @@ example (lo hi : Nat) (init : β)
     Fold.fold (lo...hi : Std.Rco Nat) init f =
       Fin.foldl (Fold.finViewNat lo hi).size
         (fun acc i => f ((Fold.finViewNat lo hi).fromFin i)
-          ((Fold.finViewNat lo hi).mem_fromFin i) acc)
+          ((NumLean.Fold.FinRangeView.Lemmas.mem_fromFin (Fold.finViewNat lo hi)) i) acc)
         init := by
   rw [Fold.fold_nat_eq_fin_foldl]
 
@@ -67,28 +67,28 @@ example (n : Nat) :
       ∑ i : Fin n, (i : Nat) := by
   set_option backward.isDefEq.respectTransparency false in
     simpa [Fold.finViewNat, Fold.FinRangeView.fromFin] using
-      (Fold.finViewNat.{0} 0 n).sum_entries_eq_fin_sum (fun a => (a.1 : Nat))
+      Fold.FinRangeView.Lemmas.sum_entries_eq_fin_sum (Fold.finViewNat.{0} 0 n) (fun a => (a.1 : Nat))
 
 example (n : Nat) :
     ∏ a ∈ (NumLean.entries (0...n : Std.Rco Nat)).toFinset, (a.1 + 1) =
       ∏ i : Fin n, ((i : Nat) + 1) := by
   set_option backward.isDefEq.respectTransparency false in
     simpa [Fold.finViewNat, Fold.FinRangeView.fromFin] using
-      (Fold.finViewNat.{0} 0 n).prod_entries_eq_fin_prod (fun a => (a.1 : Nat) + 1)
+      (NumLean.Fold.FinRangeView.Lemmas.prod_entries_eq_fin_prod (Fold.finViewNat.{0} 0 n)) (fun a => (a.1 : Nat) + 1)
 
 example (n : Nat) :
     Fold.fold (0...n : Std.Rco Nat) 0 (fun i _h acc => acc + i) =
       0 + ∑ i : Fin n, (i : Nat) := by
   set_option backward.isDefEq.respectTransparency false in
     simpa [Fold.finViewNat, Fold.FinRangeView.fromFin] using
-      (Fold.finViewNat 0 n).fold_eq_fin_sum 0 (fun i _ => i)
+      Fold.FinRangeView.Lemmas.fold_eq_fin_sum (Fold.finViewNat 0 n) 0 (fun i _ => i)
 
 example (n : Nat) :
     Fold.fold (0...n : Std.Rco Nat) 1 (fun i _h acc => acc * (i + 1)) =
       1 * (∏ i : Fin n, ((i : Nat) + 1)) := by
   set_option backward.isDefEq.respectTransparency false in
     simpa [Fold.finViewNat, Fold.FinRangeView.fromFin] using
-      (Fold.finViewNat 0 n).fold_eq_fin_prod 1 (fun i _ => i + 1)
+      (NumLean.Fold.FinRangeView.Lemmas.fold_eq_fin_prod (Fold.finViewNat 0 n)) 1 (fun i _ => i + 1)
 
 example (lo hi : Int) (init : β)
     (f : (i : Int) → i ∈ (lo...hi : Std.Rco Int) → β → β) :
@@ -96,7 +96,7 @@ example (lo hi : Int) (init : β)
       Fin.foldl (Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco Int))).size
         (fun acc i => f
           ((Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco Int))).fromFin i)
-          ((Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco Int))).mem_fromFin i) acc)
+          ((NumLean.Fold.FinRangeView.Lemmas.mem_fromFin (Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco Int)))) i) acc)
         init :=
   Fold.fold_eq_fin_foldl_of_entries (xs := (lo...hi : Std.Rco Int)) init f
 
@@ -105,11 +105,11 @@ example (lo hi : Nat) (init : β)
     Fold.fold (lo...hi : Std.Rco Nat) init f =
       Fin.foldl (Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco Nat))).size
         (fun acc i => f ((Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco Nat))).fromFin i)
-          ((Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco Nat))).mem_fromFin i) acc)
+          ((NumLean.Fold.FinRangeView.Lemmas.mem_fromFin (Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco Nat)))) i) acc)
         init := by
   let view := Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco Nat))
   change Fold.fold (lo...hi : Std.Rco Nat) init f =
-    Fin.foldl view.size (fun acc i => f (view.fromFin i) (view.mem_fromFin i) acc) init
+    Fin.foldl view.size (fun acc i => f (view.fromFin i) ((NumLean.Fold.FinRangeView.Lemmas.mem_fromFin view) i) acc) init
   exact Fold.fold_eq_fin_foldl_of_entries (xs := (lo...hi : Std.Rco Nat)) init f
 
 example (lo hi : Nat × Nat) (init : β)
@@ -119,7 +119,7 @@ example (lo hi : Nat × Nat) (init : β)
       Fin.foldl (Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco (Nat × Nat)))).size
         (fun acc i => f
           ((Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco (Nat × Nat)))).fromFin i)
-          ((Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco (Nat × Nat)))).mem_fromFin i) acc)
+          ((NumLean.Fold.FinRangeView.Lemmas.mem_fromFin (Fold.FinRangeView.ofEntries (xs := (lo...hi : Std.Rco (Nat × Nat))))) i) acc)
         init :=
   Fold.fold_eq_fin_foldl_of_entries (xs := (lo...hi : Std.Rco (Nat × Nat))) init f
 
@@ -130,7 +130,7 @@ example {p : HTuple.Profile} (shape : HTuple Nat p) (init : β)
       Fin.foldl (Fold.FinRangeView.ofEntries (xs := ((0 : HTuple Nat p)...shape))).size
         (fun acc i => f
           ((Fold.FinRangeView.ofEntries (xs := ((0 : HTuple Nat p)...shape))).fromFin i)
-          ((Fold.FinRangeView.ofEntries (xs := ((0 : HTuple Nat p)...shape))).mem_fromFin i) acc)
+          ((NumLean.Fold.FinRangeView.Lemmas.mem_fromFin (Fold.FinRangeView.ofEntries (xs := ((0 : HTuple Nat p)...shape)))) i) acc)
         init :=
   Fold.fold_eq_fin_foldl_of_entries (xs := ((0 : HTuple Nat p)...shape)) init f
 

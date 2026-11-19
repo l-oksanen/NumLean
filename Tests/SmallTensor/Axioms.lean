@@ -85,9 +85,9 @@ namespace NumLean.Tests.SmallTensorAxioms
 #guard_axioms NumLean.SmallTensor.Lemmas.getElem_min
   NumLean.SmallTensor.Lemmas.getElem_max
   NumLean.SmallTensor.Lemmas.getElem_abs
-  NumLean.SmallTensor.toReal_getElem_min
-  NumLean.SmallTensor.toReal_getElem_max
-  NumLean.SmallTensor.toReal_getElem_abs
+  NumLean.SmallTensor.Lemmas.toReal_getElem_min
+  NumLean.SmallTensor.Lemmas.toReal_getElem_max
+  NumLean.SmallTensor.Lemmas.toReal_getElem_abs
 
 #guard_axioms NumLean.SmallTensor.Lemmas.cofactorFn_eq
   NumLean.SmallTensor.Lemmas.dot_cross
@@ -134,14 +134,14 @@ namespace NumLean.Tests.SmallTensorAxioms
   NumLean.AdaptiveFloat.Lemmas.foldComps_eq_foldl
   NumLean.AdaptiveFloat.Lemmas.onGrid_grow
   NumLean.AdaptiveFloat.Within.size_le
-  NumLean.AdaptiveFloat.detFn_spec
-  NumLean.AdaptiveFloat.within_det
-  NumLean.AdaptiveFloat.eval_det
-  NumLean.AdaptiveFloat.nonoverlapping_det
-  NumLean.AdaptiveFloat.sign_det
-  NumLean.AdaptiveFloat.size_det_eq_zero_iff
-  NumLean.AdaptiveFloat.within_perm
-  NumLean.AdaptiveFloat.eval_perm
+  NumLean.AdaptiveFloat.Lemmas.detFn_spec
+  NumLean.AdaptiveFloat.Lemmas.within_det
+  NumLean.AdaptiveFloat.Lemmas.eval_det
+  NumLean.AdaptiveFloat.Lemmas.nonoverlapping_det
+  NumLean.AdaptiveFloat.Lemmas.sign_det
+  NumLean.AdaptiveFloat.Lemmas.size_det_eq_zero_iff
+  NumLean.AdaptiveFloat.Lemmas.within_perm
+  NumLean.AdaptiveFloat.Lemmas.eval_perm
   NumLean.SmallTensor.Lemmas.unrolledAltSum_induction
   NumLean.IEEEBinary.onGrid_twoProd
   NumLean.InputRange.Lemmas.isValidInput_iff

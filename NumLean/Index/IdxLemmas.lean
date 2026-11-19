@@ -8,8 +8,8 @@ public import NumLean.Index.Idx
 # Lemmas about `Idx`
 
 `Idx.Lemmas.val_injective`, `Idx.Lemmas.val_ofInt`, `Idx.Lemmas.le_iff_val_le`, `Idx.Lemmas.lt_iff_val_lt`, and the lemmas of the
-equivalence with `Fin`: `Idx.Lemmas.val_toFin`, `Fin.val_toIdx`, `Idx.toFin_toIdx`, `Fin.toIdx_toFin`,
-`Idx.equivFin_apply`, `Idx.equivFin_symm_apply`. The definitions are in `NumLean/Index/Idx.lean`.
+equivalence with `Fin`: `Idx.Lemmas.val_toFin`, `Fin.val_toIdx`, `Idx.Lemmas.toFin_toIdx`, `Fin.toIdx_toFin`,
+`Idx.Lemmas.equivFin_apply`, `Idx.Lemmas.equivFin_symm_apply`. The definitions are in `NumLean/Index/Idx.lean`.
 
 The `Fintype (Idx lo hi)` instance is computed from `Finset.Ico lo hi` (`Idx.equivIco`); `Idx.Lemmas.card_eq` is
 its cardinality, and `Idx.Lemmas.sum_val_eq_sum_Ico`, `Idx.Lemmas.sum_eq_sum_Ico`, `Idx.Lemmas.sum_eq_sum_fin` move sums over
@@ -121,17 +121,19 @@ theorem _root_.Fin.val_toIdx {n : Nat} (i : Fin n) : (Fin.toIdx i : Idx 0 n).val
   rfl
 
 @[simp]
-theorem Idx.toFin_toIdx {n : Nat} (i : Fin n) : Idx.toFin (Fin.toIdx i) = i :=
+theorem Idx.Lemmas.toFin_toIdx {n : Nat} (i : Fin n) : Idx.toFin (Fin.toIdx i) = i :=
   (Idx.equivFin n).right_inv i
+
+open NumLean.Idx.Lemmas
 
 @[simp]
 theorem _root_.Fin.toIdx_toFin {n : Nat} (i : Idx 0 n) : Fin.toIdx (Idx.toFin i) = i :=
   (Idx.equivFin n).left_inv i
 
 @[simp]
-theorem Idx.equivFin_apply {n : Nat} (i : Idx 0 n) : Idx.equivFin n i = Idx.toFin i := rfl
+theorem Idx.Lemmas.equivFin_apply {n : Nat} (i : Idx 0 n) : Idx.equivFin n i = Idx.toFin i := rfl
 
 @[simp]
-theorem Idx.equivFin_symm_apply {n : Nat} (i : Fin n) : (Idx.equivFin n).symm i = Fin.toIdx i := rfl
+theorem Idx.Lemmas.equivFin_symm_apply {n : Nat} (i : Fin n) : (Idx.equivFin n).symm i = Fin.toIdx i := rfl
 
 end NumLean

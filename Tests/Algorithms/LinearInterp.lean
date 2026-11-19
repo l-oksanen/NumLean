@@ -9,6 +9,7 @@ public meta import NumLean
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
 /-!
 # Tests of the piecewise-linear interpolant
 
@@ -82,8 +83,8 @@ theorem Float64.linearInterp_err {n : ℕ} (f : Float64^[n + 1]) (s : Float64) {
     |toReal (linearInterp f s) - Real.linearInterp (toRealVec f) (toReal s)| ≤
       γ * (M + L) + (1 + u) * η := by
   have := linearInterp_error_le f s hs h0 hsn hfin
-    (by norm_num [Rounding.GammaValid, Float64.unitRoundoff_eq_two_zpow]) hM hL hL0
-  simp only [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
+    (by norm_num [Rounding.GammaValid, Float64.Lemmas.unitRoundoff_eq_two_zpow]) hM hL hL0
+  simp only [Float64.Lemmas.unitRoundoff_eq_two_zpow, Float64.Lemmas.underflowBound_eq_two_zpow] at this
   exact this
 
 /-- The cell flip at `Float64`: against the interpolant at any real `σ ∈ [0, n]`, for example the

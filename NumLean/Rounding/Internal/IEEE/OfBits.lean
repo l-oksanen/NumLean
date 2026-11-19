@@ -25,7 +25,7 @@ the sign bit `s`, the exponent field `E` (`eb` bits) and the mantissa field `m` 
 * `bitsValue64 : UInt64 → ℚ`, `bitsValue32 : UInt32 → ℚ`: the same value for `.binary64`/`.binary32`
   from the integer `b.toNat` (sign `b / 2^63`, exponent `b / 2^52 % 2^11`, mantissa `b % 2^52`),
   as one would write it for a coefficient given by its bits (`bitsValue_eq_toNat` reads `bitsValue`
-  of any format off `b.toNat`; `bitsValue_binary64`/`_binary32` instantiate it); `Float64.toReal_ofBits`
+  of any format off `b.toNat`; `bitsValue_binary64`/`_binary32` instantiate it); `Float64.Lemmas.toReal_ofBits`
   and `Float32.toReal_ofBits` close the trust gap: `toReal (Float.ofBits b) = bitsValue64 b`.
 
 It serves the `IEEEBinary` layer, `Internal/IEEE/Binary.lean`.
@@ -239,12 +239,14 @@ theorem bitsValue_binary32 (b : UInt32) : bitsValue Format.binary32 b.toBitVec =
 
 /-- **`toReal (Float.ofBits b)` is `bitsValue64 b`**: the float with the bit pattern `b` has exactly
 the rational value read off its sign, exponent and mantissa fields. -/
-theorem Float64.toReal_ofBits (b : UInt64) : toReal (Float.ofBits b) = (bitsValue64 b : ℝ) := by
+theorem Float64.Lemmas.toReal_ofBits (b : UInt64) : toReal (Float.ofBits b) = (bitsValue64 b : ℝ) := by
   have h := IEEEBinary.toReal_ofBits (F := Float64) b.toBitVec
   rw [show bitsValue (IEEEBinary.format Float64) b.toBitVec = bitsValue64 b from bitsValue_binary64 b] at h
   exact h
 
-/-- As `Float64.toReal_ofBits` for `Float32`. -/
+open NumLean.Float64.Lemmas
+
+/-- As `Float64.Lemmas.toReal_ofBits` for `Float32`. -/
 theorem Float32.toReal_ofBits (b : UInt32) : toReal (Float32.ofBits b) = (bitsValue32 b : ℝ) := by
   have h := IEEEBinary.toReal_ofBits (F := Float32) b.toBitVec
   rw [show bitsValue (IEEEBinary.format Float32) b.toBitVec = bitsValue32 b from bitsValue_binary32 b] at h

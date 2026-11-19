@@ -28,21 +28,23 @@ variable {ρ : Type u} {α : Type v} {d : Membership α ρ}
     [FoldEntries ρ α d] [Fold ρ] [LawfulFold ρ α d] {xs : ρ}
 
 @[simp]
-theorem toFin_fromFin (view : FinRangeView xs) (i : Fin view.size) :
-    view.toFin (view.fromFin i) (view.mem_fromFin i) = i :=
+theorem Lemmas.toFin_fromFin (view : FinRangeView xs) (i : Fin view.size) :
+    view.toFin (view.fromFin i) ((NumLean.Fold.FinRangeView.Lemmas.mem_fromFin view) i) = i :=
   view.equiv.apply_symm_apply i
 
+open NumLean.Fold.FinRangeView.Lemmas
+
 @[simp]
-theorem fromFin_toFin (view : FinRangeView xs) (a : α) (h : a ∈ xs) :
+theorem Lemmas.fromFin_toFin (view : FinRangeView xs) (a : α) (h : a ∈ xs) :
     view.fromFin (view.toFin a h) = a :=
   congrArg Subtype.val (view.equiv.symm_apply_apply ⟨a, h⟩)
 
 @[to_additive]
-theorem prod_entries_eq_fin_prod [DecidableEq {a : α // a ∈ xs}] [CommMonoid A]
+theorem Lemmas.prod_entries_eq_fin_prod [DecidableEq {a : α // a ∈ xs}] [CommMonoid A]
     (view : FinRangeView xs)
     (f : {a : α // a ∈ xs} → A) :
     ∏ a ∈ (NumLean.entries xs).toFinset, f a =
-      ∏ i : Fin view.size, f ⟨view.fromFin i, view.mem_fromFin i⟩ := by
+      ∏ i : Fin view.size, f ⟨view.fromFin i, (NumLean.Fold.FinRangeView.Lemmas.mem_fromFin view) i⟩ := by
   rw [view.entries_eq]
   have hnodup : ((List.finRange view.size).map view.equiv.symm).Nodup := by
     rw [← view.entries_eq]
@@ -53,11 +55,11 @@ theorem prod_entries_eq_fin_prod [DecidableEq {a : α // a ∈ xs}] [CommMonoid 
   rfl
 
 @[to_additive]
-theorem fold_eq_fin_prod [CommMonoid A] (view : FinRangeView xs) (init : A)
+theorem Lemmas.fold_eq_fin_prod [CommMonoid A] (view : FinRangeView xs) (init : A)
     (f : (a : α) → a ∈ xs → A) :
     Fold.fold xs init (fun a h acc => acc * f a h) =
-      init * ∏ i : Fin view.size, f (view.fromFin i) (view.mem_fromFin i) := by
-  rw [view.fold_eq_fin_foldl]
+      init * ∏ i : Fin view.size, f (view.fromFin i) ((NumLean.Fold.FinRangeView.Lemmas.mem_fromFin view) i) := by
+  rw [(NumLean.Fold.FinRangeView.Lemmas.fold_eq_fin_foldl view)]
   rw [Fin.foldl_eq_foldl_finRange]
   rw [List.foldl_mul_eq_mul_prod]
   rw [Fin.prod_univ_def]
@@ -100,9 +102,9 @@ theorem fold_nat_eq_fin_foldl {β : Type u} (lo hi : Nat) (init : β)
     (f : (i : Nat) → i ∈ (lo...hi : Std.Rco Nat) → β → β) :
     Fold.fold (lo...hi : Std.Rco Nat) init f =
       Fin.foldl (finViewNat lo hi).size
-        (fun acc i => f ((finViewNat lo hi).fromFin i) ((finViewNat lo hi).mem_fromFin i) acc)
+        (fun acc i => f ((finViewNat lo hi).fromFin i) ((NumLean.Fold.FinRangeView.Lemmas.mem_fromFin (finViewNat lo hi)) i) acc)
         init :=
-  (finViewNat lo hi).fold_eq_fin_foldl init f
+  (NumLean.Fold.FinRangeView.Lemmas.fold_eq_fin_foldl (finViewNat lo hi)) init f
 
 /-- Fallback conversion of any lawful fold to `Fin.foldl` by indexing its concrete `entries` list.
 
@@ -114,9 +116,9 @@ theorem fold_eq_fin_foldl_of_entries {ρ : Type u} {α : Type v}
     Fold.fold xs init f =
       Fin.foldl (FinRangeView.ofEntries (xs := xs)).size
         (fun acc i => f ((FinRangeView.ofEntries (xs := xs)).fromFin i)
-          ((FinRangeView.ofEntries (xs := xs)).mem_fromFin i) acc)
+          ((NumLean.Fold.FinRangeView.Lemmas.mem_fromFin (FinRangeView.ofEntries (xs := xs))) i) acc)
         init :=
-  (FinRangeView.ofEntries (xs := xs)).fold_eq_fin_foldl init f
+  (NumLean.Fold.FinRangeView.Lemmas.fold_eq_fin_foldl (FinRangeView.ofEntries (xs := xs))) init f
 
 end Fold
 

@@ -56,7 +56,7 @@ terms `f 0, f 1, f 2, …` with the signs `+` (even index) and `-` (odd index), 
 fits (`FitsMargin`) and every operand is within the budget of `grow` calls (`GrowBudget`). The even
 steps are `sum_spec`; the odd steps are `hsub`. `altSum_spec` (`ε = -1`) and `sumAll_spec`
 (`ε = 1`, `SmallTensor.addAsSub`) are its instances. -/
-private theorem signedFold_spec [Sub (AdaptiveFloat F)] {ε : ℝ} (hε : ε ^ 2 = 1)
+private theorem Lemmas.signedFold_spec [Sub (AdaptiveFloat F)] {ε : ℝ} (hε : ε ^ 2 = 1)
     (hsub : ∀ (x y : AdaptiveFloat F) (U₁ U₂ g₁ g₂ : ℤ), Within U₁ g₁ x → Within U₂ g₂ y →
       FitsMargin F (max U₁ U₂ + 2) → GrowBudget F y.size →
       Within (max U₁ U₂ + 2) (min g₁ g₂) (x - y) ∧ (x - y).eval = x.eval + ε * y.eval)
@@ -106,11 +106,13 @@ private theorem signedFold_spec [Sub (AdaptiveFloat F)] {ε : ℝ} (hε : ε ^ 2
     rw [Finset.sum_range_succ, ← hx.2, hG]
     exact hse
 
+open NumLean.AdaptiveFloat.Lemmas
+
 /-- **The alternating sum is exact and graded.** The sum `f 0 - f 1 + f 2 - …` of `k + 1` values
 `Within T g` is `Within (T + 2 k) g`: each of the `k` operations adds `2` to the exponent
 (`sum_spec`, `sub_spec`), if that fits (`FitsMargin`) and each operand is within the budget of `grow`
 calls (`GrowBudget`). -/
-theorem altSum_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
+theorem Lemmas.altSum_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
     (hf : ∀ j, Within T g (f j)) (hV : FitsMargin F (T + 2 * k))
     (hk : ∀ j, GrowBudget F (f j).size) :
     Within (T + 2 * k) g (SmallTensor.unrolledAltSum f) ∧
@@ -124,7 +126,7 @@ theorem altSum_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
 /-- **The sum is exact and graded.** The sum `f 0 + f 1 + …` of `k + 1` values `Within T g` is
 `Within (T + 2 k) g`, under the same side conditions as `altSum_spec`. By `signedFold_spec` at
 `SmallTensor.addAsSub`, as `unrolledAltSum` there is `unrolledSum` (`SmallTensor.Lemmas.unrolledAltSum_addAsSub`). -/
-theorem sumAll_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
+theorem Lemmas.sumAll_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
     (hf : ∀ j, Within T g (f j)) (hV : FitsMargin F (T + 2 * k))
     (hk : ∀ j, GrowBudget F (f j).size) :
     Within (T + 2 * k) g (SmallTensor.unrolledSum f) ∧
@@ -144,7 +146,7 @@ is `Within (r.detMagExp (m + 1)) ((m + 1) * r.gridExp)` and `r.SupportsDegree F 
 term `a 0 j * minor` is `Within (r.magExp + r.detMagExp (m + 1) + 1) ((m + 2) * r.gridExp)` with
 value the product of the values, and it is within the budget of `grow` calls of the sum of the
 terms. The side conditions are derived here once, for the determinant and the permanent. -/
-theorem laplaceTerm_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1 + 1))
+theorem Lemmas.laplaceTerm_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1 + 1))
     (a : Fin (m + 1 + 1) → Fin (m + 1 + 1) → AdaptiveFloat F)
     (ha : ∀ i j, Within r.magExp r.gridExp (a i j))
     (minor : Fin (m + 1 + 1) → AdaptiveFloat F)
@@ -196,7 +198,7 @@ of the values, given by its expansion along the first row, `hM2`, and `hM1` at s
 `Within (r.detMagExp (m + 1)) ((m + 1) * r.gridExp)` and its value is `M` of the values of the
 entries. One induction on `m`, with `laplaceTerm_spec` for the terms. `detFn_spec` and `permFn_spec`
 are its two instances. -/
-private theorem laplaceFn_spec [Sub (AdaptiveFloat F)] {ε : ℝ}
+private theorem Lemmas.laplaceFn_spec [Sub (AdaptiveFloat F)] {ε : ℝ}
     (M : {n : ℕ} → Matrix (Fin n) (Fin n) ℝ → ℝ)
     (hM1 : ∀ A : Matrix (Fin 1) (Fin 1) ℝ, M A = A 0 0)
     (hM2 : ∀ {n : ℕ} (A : Matrix (Fin (n + 1 + 1)) (Fin (n + 1 + 1)) ℝ),
@@ -244,7 +246,7 @@ private theorem laplaceFn_spec [Sub (AdaptiveFloat F)] {ε : ℝ}
 `Within r.magExp r.gridExp` and `r.SupportsDegree F (m + 1)`, then `detFn (m + 1) a` is
 `Within (r.detMagExp (m + 1)) ((m + 1) * r.gridExp)` and its value is the determinant of the values
 of the entries. -/
-theorem detFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
+theorem Lemmas.detFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
     (a : Fin (m + 1) → Fin (m + 1) → AdaptiveFloat F)
     (ha : ∀ i j, Within r.magExp r.gridExp (a i j)) :
     let d := SmallTensor.detFn (m + 1) a
@@ -255,7 +257,7 @@ theorem detFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
 
 /-- **The permanent recursion is exact and graded**, for every size, under the same conditions as
 `detFn_spec`: every sign is `+`, so the grading and the step count are those of the determinant. -/
-theorem permFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
+theorem Lemmas.permFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
     (a : Fin (m + 1) → Fin (m + 1) → AdaptiveFloat F)
     (ha : ∀ i j, Within r.magExp r.gridExp (a i j)) :
     let d := SmallTensor.permFn (m + 1) a

@@ -8,6 +8,7 @@ public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
+open NumLean.SmallTensor.Lemmas
 /-!
 Checks of the elementwise `SmallTensor.min`, `max` and `abs` (`NumLean/SmallTensor/Elementwise.lean`):
 the component laws and the float facts at `Float64`, `Float32` and `ℝ`, values including a NaN

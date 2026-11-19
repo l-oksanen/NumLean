@@ -96,7 +96,7 @@ variable {n : ℕ} (f : R^[n + 1]) (s : R)
 `η = underflowBound R`, `γ₃ = Rounding.gamma u 3`, for node values bounded by `M` and consecutive
 differences by `L`; `interp(f, s) = Real.linearInterp (toRealVec f) s`. The
 hypothesis `0 ≤ L` is only needed for `n = 0`, where `hL` is vacuous. -/
-theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toReal s)
+theorem Lemmas.linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toReal s)
     (hsn : toReal s ≤ n) (hfin : ROps.IsFinite (linearInterp f s))
     (hu : GammaValid (unitRoundoff R) 3) (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
     (hL : ∀ j : Fin n, |toReal f[j.succ] - toReal f[j.castSucc]| ≤ L) (hL0 : 0 ≤ L) :
@@ -107,11 +107,13 @@ theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toR
       γ * (M + L) + (1 + u) * η :=
   Internal.Tensor.linearInterp_error_le f s hs h0 hsn hfin hu hM hL hL0
 
+open NumLean.Tensor.Lemmas
+
 /-- **Cell flip** (`linearInterp_error_le` against any real coordinate): for `σ ∈ [0, n]`, for
 example the exact coordinate that the computed `s` approximates,
 `|fl(interp f s) - interp(f, σ)| ≤ L |s - σ| + γ₃ (M + L) + (1 + u) η`, with `interp(f, σ) =
 Real.linearInterp (toRealVec f) σ`. -/
-theorem linearInterp_error_le_of_perturb {M L σ : ℝ} (hs : ROps.IsFinite s)
+theorem Lemmas.linearInterp_error_le_of_perturb {M L σ : ℝ} (hs : ROps.IsFinite s)
     (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n) (hσ0 : 0 ≤ σ) (hσn : σ ≤ n)
     (hfin : ROps.IsFinite (linearInterp f s)) (hu : GammaValid (unitRoundoff R) 3)
     (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
@@ -132,7 +134,7 @@ variable [ElementaryFnAccuracy R]
 /-- **`logsumexp`, unshifted**: with `S = Σ exp xᵢ`, `L = log S` (`Real.logSumExp`), `θ`, `D` as
 in `sumExp_error_le`, `M = (1 - θ) S - D > 0` and `b'` the `log` budget,
 `|fl(lse x) - L| ≤ (1 + b' u) (θ S + D) / M + b' u |L| + η`. -/
-theorem logSumExpNaive_error_le {n : ℕ} (x : R^[n])
+theorem Lemmas.logSumExpNaive_error_le {n : ℕ} (x : R^[n])
     (hx : ∀ i : Fin n, ROps.IsFinite x[i]) (hs : ROps.IsFinite x.sumExp)
     (hfin : ROps.IsFinite x.logSumExpNaive) (hn : GammaValid (unitRoundoff R) (n - 1)) :
     let u := unitRoundoff R
@@ -150,7 +152,7 @@ theorem logSumExpNaive_error_le {n : ℕ} (x : R^[n])
 /-- **`softmax`, unshifted**: with `Eᵢ = exp xᵢ`, `S`, `θ`, `D`, `M` as above, `σᵢ = Eᵢ / S`
 (`Real.softmax`) and `b` the `exp` budget,
 `|fl(softmax x i) - σᵢ| ≤ (1 + u) ((b u + θ) Eᵢ S + η S + Eᵢ D) / (M S) + u σᵢ + η`. -/
-theorem softmaxNaive_error_le {n : ℕ} (x : R^[n])
+theorem Lemmas.softmaxNaive_error_le {n : ℕ} (x : R^[n])
     (hx : ∀ i : Fin n, ROps.IsFinite x[i]) (hs : ROps.IsFinite x.sumExp)
     (i : Fin n) (hfin : ROps.IsFinite x.softmaxNaive[i])
     (hn : GammaValid (unitRoundoff R) (n - 1)) :
@@ -179,7 +181,7 @@ variable [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] [ElementaryFnAccura
 `L = Real.logSumExp (toRealVec x)`, `b'` the `log` budget and
 `θ = LogSumExp.sumRelErrorOfHugeSpread R (n + 1) < 1`,
 `|fl(lse x) - L| ≤ u |L| + (1 + u) ((1 + b' u) θ/(1-θ) + b' u log (n+1) + η)`. -/
-theorem logSumExp_error_le_of_huge_spread
+theorem Lemmas.logSumExp_error_le_of_huge_spread
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
     (hs : ROps.IsFinite (x.sumExpSub x.maxEntry))
     (hfin : ROps.IsFinite x.logSumExp) (hu2 : unitRoundoff R ≤ 1 / 2)
@@ -201,7 +203,7 @@ theorem logSumExp_error_le_of_huge_spread
 `pᵢ = Real.softmax (toRealVec x) i`, with `ε = LogSumExp.termErrorOfHugeSpread R` and
 `θ = LogSumExp.sumRelErrorOfHugeSpread R (n + 1) < 1`:
 `|fl(softmax x i) - pᵢ| ≤ (1 + u) (ε + θ pᵢ)/(1 - θ) + u pᵢ + η`. -/
-theorem softmax_error_le_of_huge_spread
+theorem Lemmas.softmax_error_le_of_huge_spread
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
     (hs : ROps.IsFinite (x.sumExpSub x.maxEntry))
     (i : Fin (n + 1)) (hfin : ROps.IsFinite x.softmax[i])
@@ -219,7 +221,7 @@ theorem softmax_error_le_of_huge_spread
 and `θ = LogSumExp.sumRelError R (n + 1) A < 1`,
 `|fl(lse x) - L| ≤ u |L| + (1 + u) ((1 + b' u) θ/(1-θ) + b' u log (n+1) + η)`, about
 `u |L| + (N + b + A) u + b' u log N`: as good as the naive bound but valid for all inputs. -/
-theorem logSumExp_error_le (A : ℝ) (hA0 : 0 ≤ A)
+theorem Lemmas.logSumExp_error_le (A : ℝ) (hA0 : 0 ≤ A)
     (hA : ∀ i j : Fin (n + 1), toReal x[i] - toReal x[j] ≤ A)
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
     (hs : ROps.IsFinite (x.sumExpSub x.maxEntry))
@@ -244,7 +246,7 @@ theorem logSumExp_error_le (A : ℝ) (hA0 : 0 ≤ A)
 `ε = LogSumExp.termError R A` and `θ = LogSumExp.sumRelError R (n + 1) A < 1`,
 `|fl(softmax x i) - pᵢ| ≤ (1 + u) ((ε + θ) pᵢ + η)/(1 - θ) + u pᵢ + η`: relative in
 `pᵢ = Real.softmax (toRealVec x) i` up to underflow. -/
-theorem softmax_error_le (A : ℝ) (hA0 : 0 ≤ A)
+theorem Lemmas.softmax_error_le (A : ℝ) (hA0 : 0 ≤ A)
     (hA : ∀ i j : Fin (n + 1), toReal x[i] - toReal x[j] ≤ A)
     (hd : ∀ i : Fin (n + 1), ROps.IsFinite (x[i] - x.maxEntry))
     (hs : ROps.IsFinite (x.sumExpSub x.maxEntry))

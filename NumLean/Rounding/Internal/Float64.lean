@@ -19,7 +19,7 @@ from which `LawfulRoundingROps.ofIEEEBinary` builds `LawfulRoundingROps Float64`
 
 For the literals, the table `Float.exactlyRepresentablePowersOfTen` has 23 rows, each the normalized `10 ^ e`
 (`IEEEBinary.toReal_of_unpack_eq_pow_ten`, one `rfl` and one `decide` for every row), and
-`Float64.ofScientific_error_le` states the shape of core's `Float.ofScientific` (fast path for `m < 2 ^ P` and
+`Float64.Lemmas.ofScientific_error_le` states the shape of core's `Float.ofScientific` (fast path for `m < 2 ^ P` and
 `e ≤ E`, the model's `ofScientific` otherwise) for `IEEEBinary.ofScientific_error_le_of_table`. `π` is
 an `unpack` equation (`rfl`) and a numeric bound, over `IEEEBinary.toReal_of_unpack_eq_finite` and
 `IEEEBinary.abs_toReal_sub_le_of_unpack_eq`.
@@ -93,14 +93,16 @@ open Float.Model Float.Model.UnpackedFloat
 section Literals
 
 /-- The table of exact powers of ten used by `Float.ofScientific`. -/
-private theorem pow10 (e : ℕ) (h : e ≤ 22) :
+private theorem Lemmas.pow10 (e : ℕ) (h : e ≤ 22) :
     ROps.IsFinite (Float.exactlyRepresentablePowersOfTen.getD e 0) ∧
       toReal (Float.exactlyRepresentablePowersOfTen.getD e 0) = 10 ^ e := by
   interval_cases e <;>
     exact IEEEBinary.toReal_of_unpack_eq_pow_ten rfl (by decide)
 
+open NumLean.Float64.Lemmas
+
 /-- `Float.ofScientific` has the shape that `IEEEBinary.ofScientific_error_le_of_table` needs. -/
-theorem ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
+theorem Lemmas.ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
     (h : ROps.IsFinite (OfScientific.ofScientific m s e : Float64)) :
     |toReal (OfScientific.ofScientific m s e : Float64) - scientificValue m s e| ≤
       unitRoundoff Float64 * |scientificValue m s e| + underflowBound Float64 :=
@@ -115,15 +117,15 @@ theorem ofScientific_error_le {m : ℕ} {s : Bool} {e : ℕ}
     (fun m s e hn => by
       simp only [Float.ofScientific, hn, ↓reduceDIte]; rfl) h
 
-private theorem unpack_pi :
+private theorem Lemmas.unpack_pi :
     IEEEBinary.unpack (ROps.pi : Float64) =
       .finite .positive 7074237752028440 (-51) (by norm_num) :=
   rfl
 
-theorem isFinite_pi : ROps.IsFinite (ROps.pi : Float64) :=
+theorem Lemmas.isFinite_pi : ROps.IsFinite (ROps.pi : Float64) :=
   (IEEEBinary.toReal_of_unpack_eq_finite unpack_pi).1
 
-theorem pi_error_le :
+theorem Lemmas.pi_error_le :
     |toReal (ROps.pi : Float64) - Real.pi| ≤ unitRoundoff Float64 * Real.pi := by
   rw [Internal.Float64.unitRoundoff_eq_two_zpow]
   refine IEEEBinary.abs_toReal_sub_le_of_unpack_eq unpack_pi ?_

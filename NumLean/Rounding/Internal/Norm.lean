@@ -13,7 +13,7 @@ open NumLean.Tensor.Lemmas
 /-!
 # The proof of the `rnorm` bounds
 
-The proofs of `Tensor.rnorm_error_le` and `Tensor.rnorm_error_le_complex`
+The proofs of `Tensor.Lemmas.rnorm_error_le` and `Tensor.Lemmas.rnorm_error_le_complex`
 (`NumLean/Rounding/Tensor.lean`), as the theorems of the same names in `NumLean.Internal.Tensor`.
 `Tensor.instRNorm` is `rnorm x = ROps.sqrt (RCOps.re (x.dot x))`, `x.dot x` the sesquilinear
 `tensorDot x.flat id x.flat id` over the `N = nI * nX` scalar components of `x`. The dot law
@@ -39,7 +39,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {R : Type} {nX nI : Nat}
   [LawfulRoundingTensorRingOps Ks R]
 
 
-/-- The proof of `Tensor.rnorm_error_le` (`Rounding/Tensor.lean`). -/
+/-- The proof of `Tensor.Lemmas.rnorm_error_le` (`Rounding/Tensor.lean`). -/
 theorem rnorm_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX)) :
     let N := nI * nX
@@ -76,7 +76,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {R : Type} {nX nI : Na
   [LawfulRoundingComplexTensorRingOps Ks K]
 
 
-/-- The proof of `Tensor.rnorm_error_le_complex` (`Rounding/Tensor.lean`). -/
+/-- The proof of `Tensor.Lemmas.rnorm_error_le_complex` (`Rounding/Tensor.lean`). -/
 theorem rnorm_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
     (hfin_im : ROps.IsFinite (RCOps.im (x.dot x : K)))
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX + 2)) :

@@ -81,10 +81,10 @@ elab "#audit_numlean_axioms" : command => liftTermElabM do
       ``NumLean.instLawfulRoundingTensorRingOpsBufferFloat64,
       ``NumLean.instLawfulRoundingComplexTensorRingOpsBufferComplex64Float64,
       ``Float.Model.UnpackedFloat.toReal_floorToIntegral,
-      ``NumLean.ArrayType.lawfulRoundingTensorRingOps, ``NumLean.Tensor.rnorm_error_le,
-      ``NumLean.Tensor.matVecMul_error_le, ``NumLean.Tensor.dot_backward,
-      ``NumLean.Tensor.logSumExp_error_le_of_huge_spread,
-      ``NumLean.Tensor.linearInterp_error_le] do
+      ``NumLean.ArrayType.lawfulRoundingTensorRingOps, ``NumLean.Tensor.Lemmas.rnorm_error_le,
+      ``NumLean.Tensor.Lemmas.matVecMul_error_le, ``NumLean.Tensor.Lemmas.dot_backward,
+      ``NumLean.Tensor.Lemmas.logSumExp_error_le_of_huge_spread,
+      ``NumLean.Tensor.Lemmas.linearInterp_error_le] do
     unless names.contains n do
       throwError "audit did not check `{n}`"
 

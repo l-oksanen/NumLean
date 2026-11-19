@@ -14,7 +14,7 @@ public import NumLean.Index.Shape
 products, `IndexType (FinHTuple shape)` (`finHTupleIndexType`), `indexTypeOfShapeIndexType` and
 `indexTypeOfShapeTensorIndexType`, and the lemmas on the conversions between flat and tensor-shaped
 indices (`FinHTuple.Lemmas.fromFin_leaf`, `FinHTuple.ofIndex`, `FinHTuple.Lemmas.sum_fromFin`, …). It serves the
-classes in `NumLean/Index/Shape.lean`; it imports `Index/Layout` and its lemmas for `Tensor.layout_id_fromFin`.
+classes in `NumLean/Index/Shape.lean`; it imports `Index/Layout` and its lemmas for `Tensor.Lemmas.layout_id_fromFin`.
 -/
 
 @[expose] public section
@@ -81,11 +81,12 @@ abbrev _root_.NumLean.FinHTuple.ofIndex {I : Type*} {n : Nat} [IndexType I n] (i
 
 /-- The identity layout at a `Fin` index. -/
 @[simp]
-theorem _root_.NumLean.Tensor.layout_id_fromFin (N : Nat) (j : Fin (HTuple.numel (h(N) : HTuple Nat _))) :
+theorem _root_.NumLean.Tensor.Lemmas.layout_id_fromFin (N : Nat) (j : Fin (HTuple.numel (h(N) : HTuple Nat _))) :
     ((Tensor.Layout.id h(N) : Tensor.Layout h(N) h(N)) (fromFin (I := FinHTuple h(N)) j) : Nat) =
       j.val := by
   simp [fromFin, FinHTuple.equivFin]
   rfl
+
 
 theorem finHTuple_toFin_eq_equivFin {r} {shape : HTuple Nat r} (i : FinHTuple shape) :
     toFin i = FinHTuple.equivFin shape i := by

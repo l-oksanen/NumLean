@@ -527,15 +527,17 @@ variable {n : ℕ} {A : (AdaptiveFloat F)^⟦n, n⟧}
 
 /-- **The grading of the exact determinant**: for `n ≥ 1`, `det A` is
 `Within (r.detMagExp n) (n * r.gridExp)`. At `n = 0`, `det A = 1`, which is not on that range. -/
-theorem within_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) (hn : 1 ≤ n) :
+theorem Lemmas.within_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) (hn : 1 ≤ n) :
     Within (r.detMagExp n) (n * r.gridExp) A.det := by
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
   rw [SmallTensor.Lemmas.det_eq_detFn]
   exact (detFn_spec hr _ fun i j => hA i j i.2 j.2).1
 
+open NumLean.AdaptiveFloat.Lemmas
+
 /-- **The exact determinant**: the value of `det A` is the determinant of the image of `A` in `ℝ`,
 for every `n`. -/
-theorem eval_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+theorem Lemmas.eval_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
     A.det.eval = (SmallTensor.matrixEquiv A.toReal).det := by
   rw [SmallTensor.Lemmas.det_eq_detFn]
   cases n with
@@ -548,7 +550,7 @@ theorem eval_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
     congr 1
 
 /-- The components of `det A` are nonoverlapping, for every `n`. -/
-theorem nonoverlapping_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+theorem Lemmas.nonoverlapping_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
     A.det.Nonoverlapping := by
   cases n with
   | zero =>
@@ -557,18 +559,18 @@ theorem nonoverlapping_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) 
   | succ m => exact (within_det hA hr (by omega)).nonoverlapping
 
 /-- The sign of `det A` is the exact sign of the determinant of the image of `A` in `ℝ`. -/
-theorem sign_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+theorem Lemmas.sign_det (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
     A.det.sign = SignType.sign (SmallTensor.matrixEquiv A.toReal).det := by
   rw [sign_eq_sign_eval (nonoverlapping_det hA hr), eval_det hA hr]
 
 /-- An exactly singular matrix, and only such a matrix, gives the empty value. -/
-theorem size_det_eq_zero_iff (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+theorem Lemmas.size_det_eq_zero_iff (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
     A.det.size = 0 ↔ (SmallTensor.matrixEquiv A.toReal).det = 0 := by
   rw [← eval_det hA hr, eval_eq_zero_iff (nonoverlapping_det hA hr)]
 
 /-- **The grading of the exact permanent**: for `n ≥ 1`, `perm A` is
 `Within (r.detMagExp n) (n * r.gridExp)`. At `n = 0`, `perm A = 1`, which is not on that range. -/
-theorem within_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) (hn : 1 ≤ n) :
+theorem Lemmas.within_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) (hn : 1 ≤ n) :
     Within (r.detMagExp n) (n * r.gridExp) A.perm := by
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
   rw [SmallTensor.Lemmas.perm_eq_permFn]
@@ -576,7 +578,7 @@ theorem within_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) (hn : 1
 
 /-- **The exact permanent**: the value of `perm A` is the permanent of the image of `A` in `ℝ`, for
 every `n`. -/
-theorem eval_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+theorem Lemmas.eval_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
     A.perm.eval = (SmallTensor.matrixEquiv A.toReal).permanent := by
   rw [SmallTensor.Lemmas.perm_eq_permFn]
   cases n with
@@ -589,7 +591,7 @@ theorem eval_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
     congr 1
 
 /-- The components of `perm A` are nonoverlapping, for every `n`. -/
-theorem nonoverlapping_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
+theorem Lemmas.nonoverlapping_perm (hA : EntriesWithin r A) (hr : r.SupportsDegree F n) :
     A.perm.Nonoverlapping := by
   cases n with
   | zero =>

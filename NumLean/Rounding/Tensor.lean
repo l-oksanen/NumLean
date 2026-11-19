@@ -45,7 +45,7 @@ variable [ToReal R] [LawfulRoundingTensorRingOps Rs R]
 open Matrix in
 /-- Dot product against Mathlib's `dotProduct`:
 `|fl(x·y) - x·y| ≤ γ N |x|·|y| + (1 + γ(N-1)) N η`, `N = nI`. -/
-theorem dot_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
+theorem Lemmas.dot_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
     (hn : Rounding.GammaValid (unitRoundoff R) nI) :
     let N := nI
     let u := unitRoundoff R
@@ -55,6 +55,8 @@ theorem dot_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
     |toReal (x.dot y) - x.toRealVec ⬝ᵥ y.toRealVec| ≤
       γ * (|x.toRealVec| ⬝ᵥ |y.toRealVec|) + ε :=
   Internal.Tensor.dot_error_le x y hfin hn
+
+open NumLean.Tensor.Lemmas
 
 end Dot
 
@@ -75,7 +77,7 @@ open scoped Matrix.EntrywiseOrder in
 `|fl(A x)ᵢ - (A x)ᵢ| ≤ γ(N+2) (|A| |x|)ᵢ + gemvUnderflow u η N 1`, `N = nJ`.
 The constant is `γ(N+2)`, not `γN`, because `matVecMul` is `tensorGemvNew` at `α = 1`, whose law
 (`tensorGemvNew_error_le`) keeps the `γ(N+2)` of the general `tensorGemv` law. -/
-theorem matVecMul_error_le (A : Tensor R (I × J)) (x : Tensor R J)
+theorem Lemmas.matVecMul_error_le (A : Tensor R (I × J)) (x : Tensor R J)
     (i : I) (hfin : ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     let N := nJ
@@ -106,7 +108,7 @@ open scoped Matrix.EntrywiseOrder in
 `|fl(A B)ᵢₖ - (A B)ᵢₖ| ≤ γ(N+2) (|A| |B|)ᵢₖ + gemvUnderflow u η N 1`, `N = nJ`.
 `matMul` is `tensorGemmNew` at `α = 1`, whose law (`tensorGemmNew_error_le`) keeps the `γ(N+2)` of
 the general `tensorGemm` law. -/
-theorem matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
+theorem Lemmas.matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
     (i : I) (k : L)
     (hfin : ROps.IsFinite ((A *ᵥ B)[i, k]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
@@ -133,7 +135,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {R : Type} {nX nI : Nat}
 `N = nI * nX` scalar components: with `u = unitRoundoff R`, `η = underflowBound R`, `γ = γ_N` and
 `D = 2 * Rounding.loopUnderflow u η N` (`= 2 (1 + γ_{N-1}) N η`),
 `|rnorm x - ‖x‖| ≤ ((1 + u)(1 + 2 γ) - 1) ‖x‖ + (1 + u) √D + η`. -/
-theorem rnorm_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
+theorem Lemmas.rnorm_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX)) :
     let N := nI * nX
     let u := unitRoundoff R
@@ -161,7 +163,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {R : Type} {nX nI : Na
 The finiteness of `rnorm x` only gives that of the real part of `x.dot x`; the imaginary part
 enters the norm of the complex error of the dot product, so its finiteness is a separate
 hypothesis `hfin_im`. -/
-theorem rnorm_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
+theorem Lemmas.rnorm_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
     (hfin_im : ROps.IsFinite (RCOps.im (x.dot x : K)))
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX + 2)) :
     let N := nI * nX

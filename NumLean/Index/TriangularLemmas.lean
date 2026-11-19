@@ -6,7 +6,7 @@ public import NumLean.Index.Triangular
 # Lemmas about the triangular index types
 
 The sizes as formulas (`TriangularIndex.Lemmas.size_eq`, `size_zero`, `size_one`,
-`UpperHessenbergIndex.size_eq`) and the coordinates of the transpose (`i_transpose`, `j_transpose`,
+`UpperHessenbergIndex.Lemmas.size_eq`) and the coordinates of the transpose (`i_transpose`, `j_transpose`,
 simp). The types are in `NumLean/Index/Triangular.lean`.
 -/
 
@@ -38,6 +38,8 @@ variable {n k : Nat} {part : Part} {order : Order}
 
 end TriangularIndex
 
-theorem UpperHessenbergIndex.size_eq (n : Nat) : UpperHessenbergIndex.size n = n * (n + 3) / 2 := rfl
+theorem UpperHessenbergIndex.Lemmas.size_eq (n : Nat) : UpperHessenbergIndex.size n = n * (n + 3) / 2 := rfl
+
+open NumLean.UpperHessenbergIndex.Lemmas
 
 end NumLean

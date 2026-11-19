@@ -337,7 +337,7 @@ def magicSample32 (i : Nat) : Float32 :=
 
 /-! ### The exact value of a bit pattern
 
-`toReal (Float.ofBits b) = bitsValue64 b` is `NumLean.Float64.toReal_ofBits` (and `bitsValue32`,
+`toReal (Float.ofBits b) = bitsValue64 b` is `NumLean.Float64.Lemmas.toReal_ofBits` (and `bitsValue32`,
 `Float32.toReal_ofBits`). `bitsValue64` is the library's reading of the fields; `ratOf64` above is an
 independent one, from the bits of an actual `Float`: they agree on every sample, and on the
 extreme patterns. -/

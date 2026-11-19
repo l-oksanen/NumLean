@@ -16,6 +16,7 @@ public meta import NumLean.Scalar.Float32Storage
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
 /-!
 # Tests of the max reduction `Tensor.maxEntry` and the `logsumexp`/`softmax` algorithms
 
@@ -164,9 +165,9 @@ theorem Float64.logSumExpNaive_err [ElementaryFnAccuracy Float64] {n : ℕ} (x :
       |toReal x.logSumExpNaive - L| ≤ (1 + b' * u) * ((θ * S + D) / M) + b' * u * |L| + η := by
   intro u η b b' S L γ θ D M hn hM
   have h := logSumExpNaive_error_le x hx hs hfin
-    (by rwa [GammaValid, Float64.unitRoundoff_eq_two_zpow])
+    (by rwa [GammaValid, Float64.Lemmas.unitRoundoff_eq_two_zpow])
   simp only [NumLean.LogSumExpNaive.sumRelError, Rounding.loopUnderflow,
-    Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at h
+    Float64.Lemmas.unitRoundoff_eq_two_zpow, Float64.Lemmas.underflowBound_eq_two_zpow] at h
   exact h hM
 
 /-- `softmaxNaive` at `Float64`, through the named constants of `softmaxNaive_error_le`
@@ -211,7 +212,7 @@ example [ElementaryFnAccuracy Float64] {n : ℕ} (x : Float64^[n])
 
 /-- `unitRoundoff Float64 ≤ 1/2`, the hypothesis `u ≤ 1/2` of the uniform-spread bounds. -/
 theorem Float64.unitRoundoff_le_half : unitRoundoff Float64 ≤ 1 / 2 := by
-  rw [Float64.unitRoundoff_eq_two_zpow]; norm_num
+  rw [Float64.Lemmas.unitRoundoff_eq_two_zpow]; norm_num
 
 /-! The max-shifted bounds at `Float64`, through their named constants
 (`LogSumExp.sumRelErrorOfHugeSpread`, `LogSumExp.sumRelError`, `LogSumExp.termError`, ...); the

@@ -10,7 +10,7 @@ public import NumLean.Rounding.Internal.IEEE.Grid
 
 The format-generic part of the laws of `ofScientific` and of the constants: the exact values of the
 table entries and of small naturals, and the error of both paths of core's `ofScientific`
-(`ofScientific_error_le_of_table`). The per-type laws (`Float64.ofScientific_error_le`, ...) only
+(`ofScientific_error_le_of_table`). The per-type laws (`Float64.Lemmas.ofScientific_error_le`, ...) only
 state the shape of the type's `ofScientific` and apply it; `π` is `toReal_of_unpack_eq_finite` and
 `abs_toReal_sub_le_of_unpack_eq` with the per-type `unpack` equation and numeric bound.
 

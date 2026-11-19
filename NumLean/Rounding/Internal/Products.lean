@@ -16,7 +16,7 @@ open NumLean.Tensor.Lemmas
 /-!
 # The proofs of the dot, matrix-vector and matrix-matrix bounds
 
-The proofs of `Tensor.dot_error_le`, `Tensor.matVecMul_error_le` and `Tensor.matMul_error_le`
+The proofs of `Tensor.Lemmas.dot_error_le`, `Tensor.Lemmas.matVecMul_error_le` and `Tensor.Lemmas.matMul_error_le`
 (`NumLean/Rounding/Tensor.lean`), as the theorems of the same names in `NumLean.Internal.Tensor`.
 Each is the entrywise bound of `Tensor.dot`, `A *ᵥ x` or `A *ᵥ B` against the real image
 (`toRealVec`, `toRealMatrix`) from the kernel law of `LawfulRoundingTensorRingOps`, through the
@@ -130,7 +130,7 @@ private theorem dot_entry_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.d
   simp only [Nat.mul_one]
 
 open Matrix in
-/-- The proof of `Tensor.dot_error_le` (`Rounding/Tensor.lean`). -/
+/-- The proof of `Tensor.Lemmas.dot_error_le` (`Rounding/Tensor.lean`). -/
 theorem dot_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
     (hn : Rounding.GammaValid (unitRoundoff R) nI) :
     let N := nI
@@ -198,7 +198,7 @@ private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
-/-- The proof of `Tensor.matVecMul_error_le` (`Rounding/Tensor.lean`). -/
+/-- The proof of `Tensor.Lemmas.matVecMul_error_le` (`Rounding/Tensor.lean`). -/
 theorem matVecMul_error_le (A : Tensor R (I × J)) (x : Tensor R J)
     (i : I) (hfin : ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
@@ -268,7 +268,7 @@ private theorem matMul_entry_error_le (A : Tensor R (I × J))
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
-/-- The proof of `Tensor.matMul_error_le` (`Rounding/Tensor.lean`). -/
+/-- The proof of `Tensor.Lemmas.matMul_error_le` (`Rounding/Tensor.lean`). -/
 theorem matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
     (i : I) (k : L)
     (hfin : ROps.IsFinite ((A *ᵥ B)[i, k]))

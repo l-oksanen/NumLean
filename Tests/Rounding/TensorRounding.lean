@@ -55,8 +55,8 @@ theorem Float.tensorGemv_err {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {
         ((1 + 2 ^ (-53 : ℤ)) ^ 2 * (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (cols.numel - 1)) *
             |toReal alpha| * cols.numel + 2 * (1 + 2 ^ (-53 : ℤ))) * 2 ^ (-1075 : ℤ) := by
   have := LawfulRoundingTensorRingOps.tensorGemv_error_le (Ks := Buffer Float) (R := Float)
-    false alpha (some beta) A amap x xmap y ymap hymap i hfin (by rwa [Float64.unitRoundoff_eq_two_zpow])
-  rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
+    false alpha (some beta) A amap x xmap y ymap hymap i hfin (by rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow])
+  rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow, Float64.Lemmas.underflowBound_eq_two_zpow] at this
 
 /-- `tensorDot` on `Buffer Float` with the constants filled in. -/
 theorem Float.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
@@ -76,8 +76,8 @@ theorem Float.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
         (1 + Rounding.gamma (2 ^ (-53 : ℤ)) (shape.numel - 1)) * shape.numel *
           2 ^ (-1075 : ℤ) := by
   have := LawfulRoundingTensorRingOps.tensorDot_error_le (Ks := Buffer Float) (R := Float)
-    xs xmap ys ymap hfin (by rwa [Float64.unitRoundoff_eq_two_zpow])
-  rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
+    xs xmap ys ymap hfin (by rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow])
+  rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow, Float64.Lemmas.underflowBound_eq_two_zpow] at this
 
 /-- `tensorDot` on `Buffer Complex64` (the native kernel) with the constants filled in
 (`u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`): the sesquilinear dot product `∑ conj xᵢ yᵢ` errs by at most
@@ -100,9 +100,9 @@ theorem Complex64.tensorDot_err {r : Rank} {m n : Nat} {shape : Shape r}
         Real.sqrt 2 * ((1 + Rounding.gamma (2 ^ (-53 : ℤ)) (shape.numel - 1)) * shape.numel *
           (2 * (1 + 2 ^ (-53 : ℤ)) * 2 ^ (-1075 : ℤ))) := by
   have := LawfulRoundingComplexTensorRingOps.tensorDot_error_le (Ks := Buffer Complex64)
-    (K := Complex64) xs xmap ys ymap hfin (by rwa [Float64.unitRoundoff_eq_two_zpow])
+    (K := Complex64) xs xmap ys ymap hfin (by rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow])
   simp only [cdotAbsErr, Rounding.loopUnderflow, Tensor.Lemmas.atLayout_def] at this
-  rwa [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
+  rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow, Float64.Lemmas.underflowBound_eq_two_zpow] at this
 
 /-- At `ℝ` the `tensorDot` at the identity layouts is the exact sum `∑ k, star xs[k] * ys[k]`
 (`tensorDot_id_eq_sum`; the error bounds have `u = η = 0`). -/
@@ -176,9 +176,9 @@ theorem Float.rnorm_err {X : Type} {I : Type} {nX nI : Nat} [HasFlatRepr X (Buff
         (1 + 2 ^ (-53 : ℤ)) *
           Real.sqrt (2 * Rounding.loopUnderflow (2 ^ (-53 : ℤ)) (2 ^ (-1075 : ℤ)) (nI * nX)) +
         2 ^ (-1075 : ℤ) := by
-  have := Tensor.rnorm_error_le (Ks := Buffer Float) (R := Float) x hfin
-    (by rwa [Float64.unitRoundoff_eq_two_zpow])
-  simp only [Float64.unitRoundoff_eq_two_zpow, Float64.underflowBound_eq_two_zpow] at this
+  have := Tensor.Lemmas.rnorm_error_le (Ks := Buffer Float) (R := Float) x hfin
+    (by rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow])
+  simp only [Float64.Lemmas.unitRoundoff_eq_two_zpow, Float64.Lemmas.underflowBound_eq_two_zpow] at this
   exact this
 
 end NumLean.Tests.TensorRounding

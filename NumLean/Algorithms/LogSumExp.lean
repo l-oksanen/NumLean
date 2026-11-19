@@ -101,12 +101,14 @@ section Spec
 variable {n : ℕ} (x : R^[n + 1])
 
 /-- `sumExpSub` is the left-to-right loop from `0` over the shifted exponentials. -/
-theorem sumExpSub_eq_foldl (m : R) :
+theorem Lemmas.sumExpSub_eq_foldl (m : R) :
     x.sumExpSub m = Fin.foldl (n + 1) (fun s i => s + ROps.exp (x[i] - m)) 0 :=
   mapSum_eq_foldl_fin _ x _
 
+open NumLean.Tensor.Lemmas
+
 /-- The entries of `softmax`: `exp (xᵢ - m) / Σ exp (xⱼ - m)` with `m = max xᵢ`. -/
-theorem getElem_softmax (i : Fin (n + 1)) :
+theorem Lemmas.getElem_softmax (i : Fin (n + 1)) :
     x.softmax[i] = ROps.exp (x[i] - x.maxEntry) / x.sumExpSub x.maxEntry := by
   simp only [softmax, getElem_map]
 
@@ -117,7 +119,7 @@ section Exact
 variable [ToReal R] [LawfulROps R] {n : ℕ} (x : R^[n + 1])
 
 /-- `toReal` of a left-to-right sum is the sum of the `toReal`s: `toReal` is additive. -/
-private theorem toReal_foldl_add {k : ℕ} (f : Fin k → R) (a : R) :
+private theorem Lemmas.toReal_foldl_add {k : ℕ} (f : Fin k → R) (a : R) :
     toReal (Fin.foldl k (fun s i => s + f i) a) = toReal a + ∑ i, toReal (f i) := by
   induction k generalizing a with
   | zero => simp
@@ -126,7 +128,7 @@ private theorem toReal_foldl_add {k : ℕ} (f : Fin k → R) (a : R) :
     ring
 
 /-- The exact value of the shifted sum: `sumExpSub x m` is `∑ i, exp (xᵢ - m)` for any shift `m`. -/
-theorem toReal_sumExpSub (m : R) :
+theorem Lemmas.toReal_sumExpSub (m : R) :
     toReal (x.sumExpSub m) = ∑ i, Real.exp (toRealVec x i - toReal m) := by
   rw [sumExpSub_eq_foldl, toReal_foldl_add, LawfulRCOps.toReal_zero (K := R), zero_add]
   refine Finset.sum_congr rfl fun i _ => ?_
@@ -134,7 +136,7 @@ theorem toReal_sumExpSub (m : R) :
 
 /-- `logSumExp` is exact at an exact `R`: `toReal x.logSumExp = log (Σ exp xᵢ)`. The shift
 `m = x.maxEntry` cancels for every `m`, so nothing is known about `maxEntry`. -/
-theorem logSumExp_eq : toReal x.logSumExp = Real.logSumExp (toRealVec x) := by
+theorem Lemmas.logSumExp_eq : toReal x.logSumExp = Real.logSumExp (toRealVec x) := by
   rw [logSumExp, LawfulRCOps.toReal_add (K := R), LawfulROps.log_eq_ofReal,
     LawfulROps.toReal_ofReal, toReal_sumExpSub]
   have h := Real.logSumExp_sub_const (toRealVec x) (toReal x.maxEntry)
@@ -142,7 +144,7 @@ theorem logSumExp_eq : toReal x.logSumExp = Real.logSumExp (toRealVec x) := by
   linarith
 
 /-- `softmax` is exact at an exact `R`: `toReal x.softmax[i] = exp xᵢ / Σ exp xⱼ`. -/
-theorem softmax_eq (i : Fin (n + 1)) :
+theorem Lemmas.softmax_eq (i : Fin (n + 1)) :
     toReal (x.softmax[i]) = Real.softmax (toRealVec x) i := by
   rw [getElem_softmax, LawfulROps.toReal_div, LawfulROps.exp_eq_ofReal,
     LawfulROps.toReal_ofReal, LawfulROps.toReal_sub, toReal_sumExpSub,

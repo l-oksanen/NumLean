@@ -12,7 +12,7 @@ open NumLean.Tensor.Lemmas
 /-!
 # The proof of the linear-interpolation error bounds
 
-The proofs of `Tensor.linearInterp_error_le` and `Tensor.linearInterp_error_le_of_perturb`
+The proofs of `Tensor.Lemmas.linearInterp_error_le` and `Tensor.Lemmas.linearInterp_error_le_of_perturb`
 (`NumLean/Rounding/Algorithms.lean`), as the theorems of the same names in `NumLean.Internal.Tensor`.
 The cell index is `⌊s⌋` (`LawfulRoundingROps.cellIndex_eq_clamp_floor`) and the fractional part is
 exact (`toReal_sub_floor`), so only the three arithmetic operations of
@@ -31,7 +31,7 @@ variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToRe
 
 variable {n : ℕ} (f : R^[n + 1]) (s : R)
 
-/-- The proof of `Tensor.linearInterp_error_le` (`Rounding/Algorithms.lean`). -/
+/-- The proof of `Tensor.Lemmas.linearInterp_error_le` (`Rounding/Algorithms.lean`). -/
 theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toReal s)
     (hsn : toReal s ≤ n) (hfin : ROps.IsFinite (linearInterp f s))
     (hu : GammaValid (unitRoundoff R) 3) (hM : ∀ j : Fin (n + 1), |toReal f[j]| ≤ M)
@@ -117,7 +117,7 @@ theorem linearInterp_error_le {M L : ℝ} (hs : ROps.IsFinite s) (h0 : 0 ≤ toR
     mul_le_mul_of_nonneg_right hfin3 (mul_nonneg hτ0 (abs_nonneg Δ)),
     mul_le_mul_of_nonneg_left hsz' hγ0, mul_nonneg hτ0 (abs_nonneg Δ), abs_nonneg A]
 
-/-- The proof of `Tensor.linearInterp_error_le_of_perturb` (`Rounding/Algorithms.lean`). -/
+/-- The proof of `Tensor.Lemmas.linearInterp_error_le_of_perturb` (`Rounding/Algorithms.lean`). -/
 theorem linearInterp_error_le_of_perturb {M L σ : ℝ} (hs : ROps.IsFinite s)
     (h0 : 0 ≤ toReal s) (hsn : toReal s ≤ n) (hσ0 : 0 ≤ σ) (hσn : σ ≤ n)
     (hfin : ROps.IsFinite (linearInterp f s)) (hu : GammaValid (unitRoundoff R) 3)

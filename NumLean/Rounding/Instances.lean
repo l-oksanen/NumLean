@@ -46,8 +46,8 @@ open Tensor
 
 /-- `Float64` satisfies the standard model (Higham §2.2) with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`. -/
 instance : LawfulRoundingROps Float64 :=
-  LawfulRoundingROps.ofIEEEBinary Float64.ofScientific_error_le Float64.isFinite_pi
-    Float64.pi_error_le (fun _ => rfl) (fun _ => rfl)
+  LawfulRoundingROps.ofIEEEBinary Float64.Lemmas.ofScientific_error_le Float64.Lemmas.isFinite_pi
+    Float64.Lemmas.pi_error_le (fun _ => rfl) (fun _ => rfl)
 
 /-- `Float32` satisfies the standard model (Higham §2.2) with `u = 2⁻²⁴` and `η = 2⁻¹⁵⁰`. -/
 instance : LawfulRoundingROps Float32 :=
@@ -67,12 +67,14 @@ noncomputable instance : LawfulRoundingRCOps (R := ℝ) ℂ :=
   Internal.instLawfulRoundingRCOpsRealComplex
 
 /-- `u = 2⁻⁵³` for `Float64`. -/
-theorem Float64.unitRoundoff_eq_two_zpow :
+theorem Float64.Lemmas.unitRoundoff_eq_two_zpow :
     unitRoundoff Float64 = 2 ^ (-53 : ℤ) :=
   Internal.Float64.unitRoundoff_eq_two_zpow
 
+open NumLean.Float64.Lemmas
+
 /-- `η = 2⁻¹⁰⁷⁵` for `Float64`. -/
-theorem Float64.underflowBound_eq_two_zpow :
+theorem Float64.Lemmas.underflowBound_eq_two_zpow :
     underflowBound Float64 = 2 ^ (-1075 : ℤ) :=
   Internal.Float64.underflowBound_eq_two_zpow
 
