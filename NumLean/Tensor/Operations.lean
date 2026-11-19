@@ -4,6 +4,7 @@ public import NumLean.Kernel
 public import NumLean.Interface.TensorKernel
 public import NumLean.Interface.ComplexTensorKernel
 public import NumLean.Scalar.ROps
+public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Scalar.Model
 public import NumLean.Tensor.HasFlatRepr
 public import NumLean.Tensor.View
@@ -21,6 +22,8 @@ The functions on `Tensor` beyond access and construction (`Tensor/Basic.lean`):
   `mapSum`, and for complex scalars `cmap`, `czipWith`, `cmapMax`, `cmapSum`;
 * the max and min reductions `maxEntry`, `minEntry`;
 * real embedding, real and imaginary parts: `ofReal`, `re`, `im`;
+* 1-D linear interpolation `linearInterp`, and `sumExp`, `logSumExp`, `softmax` (shifted by the
+  maximum) with their naive versions;
 * the instance `CopyInto (Tensor X I)`.
 
 Gathers, scatters and bucketing are in `Tensor/Indirect.lean`, the products in
@@ -156,7 +159,7 @@ needs nothing else. This module imports `NumLean.Kernel` publicly, which provide
 (`LawfulTensorKernelOps`, `LawfulComplexTensorKernelOps`).
 
 `x.mapMax fun v => v` is `Tensor.maxEntry x` (`Tensor/Operations.lean`, which also says why there is no
-min kernel: `minEntry` is the max kernel on negated entries). `softmax` (`Algorithms/LogSumExp.lean`)
+min kernel: `minEntry` is the max kernel on negated entries). `softmax` (`Tensor/Operations.lean`)
 is one max, two maps and one sum, with `exp` run once per entry. The laws are in
 `Tensor/OperationsLemmas.lean`; they mention `f` only, never the kernel: the proofs reason about `f` as a
 function, and `compile_kernel` only has to make the kernel agree with it (`IsKernel₁ k params f`). -/
@@ -269,7 +272,7 @@ from the first entry in the order of `maxEntry_eq_foldl`. For finite entries
 (`LawfulRoundingROps`, whose `max` is exact) the result is finite, an upper bound of all entries
 and attained (`isFinite_maxEntry`, `toReal_le_toReal_maxEntry`, `exists_toReal_maxEntry_eq`, in
 `NumLean/Rounding/TensorLemmas.lean`). It is the `vmax` of the max-shifted `logsumexp`/`softmax`
-of `NumLean/Algorithms/LogSumExp.lean`. `mapMax_eq_maxEntry_map` turns `x.mapMax f` into
+of `NumLean/Tensor/Operations.lean`. `mapMax_eq_maxEntry_map` turns `x.mapMax f` into
 `(x.map f).maxEntry`, so these bounds apply to `mapMax` too.
 
 `Tensor.minEntry x` is the minimum, with the laws of `maxEntry`. `TensorKernelOps` has no min
@@ -371,5 +374,112 @@ instance instCopyInto : CopyInto (Tensor X I) where
     refine Eq.trans (congrArg ofFlat (Lemmas.copySlice_id_eq x.flat dst.flat)) (Lemmas.ofFlat_flat x)
 
 end CopyInto
+
+/-! ## Linear interpolation
+
+`Tensor.linearInterp f s` (`f.linearInterp s`) interpolates the nodes `f : R^[n+1]`, at unit
+spacing `0, …, n`, at the grid coordinate `s`: with `k = cellIndex s n` (the clamped `⌊s⌋`, so
+that every `s`, even `NaN` or `±∞`, indexes safely) and the fractional part `t = s - floor s`, it
+returns `f[k] + t * (f[k'] - f[k])` with `k'` the next node. The real counterpart and its
+Lipschitz bound are the toolkit of `NumLean/Mathlib/Analysis/LinearInterp.lean`.
+
+The rounding error of `linearInterp` is bounded in `NumLean/Rounding/Algorithms.lean`. -/
+
+section LinearInterp
+
+section Def
+
+variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+
+/-- Linear interpolation of the nodes `f 0, …, f n` (unit spacing) at the grid coordinate `s`:
+`f[k] + t * (f[k'] - f[k])` with `k = cellIndex s n` and `t = s - floor s`. The cell index is
+clamped to `[0, n]`, so every `s`, finite or not, is memory-safe. -/
+@[inline] def linearInterp {n : ℕ} (f : R^[n + 1]) (s : R) : R :=
+  let k := ROps.cellIndex s n
+  let t := s - ROps.floor s
+  f[k] + t * (f[Fin.clamp (k + 1) n] - f[k])
+
+end Def
+
+end LinearInterp
+
+/-! ## `logsumexp` and `softmax`
+
+`logsumexp` and `softmax` on `R^[n]`. The sum of exponentials is the left-to-right loop `Fin.foldl` from `0`, as in the
+reference kernels. The operations are in namespace `NumLean.Tensor` (`x.softmax`, `x.sumExp`).
+
+Plain (unshifted) versions: `logSumExpNaive x = log (Σ exp xᵢ)` and
+`softmaxNaive x i = exp xᵢ / Σ exp xⱼ`. Overflow of `exp` makes the result non-finite.
+
+Max-shifted versions, on `R^[n+1]`: `m = x.maxEntry` (exact), `dᵢ = fl(xᵢ - m) ≤ 0`,
+`eᵢ = fl(exp dᵢ)`, `s = Σ eᵢ` (`sumExpSub`), then `logSumExp x = fl(m + fl(log s))` and
+`softmax x i = fl(eᵢ / s)`. They are the default `logSumExp` and `softmax`; the unshifted ones are
+`logSumExpNaive` and `softmaxNaive`.
+
+They are written on the element-wise API of `Tensor.map`: the shifted sum `sumExpSub` is one
+`mapSum`, and `softmax` is `sumExpSub` followed by one `map` of `exp (xᵢ - m) / s`: two passes over
+`x` after the maximum and no intermediate tensor, with `exp` computed twice per entry (the cheap
+choice on a device, where memory traffic costs more than `exp`). The sum is still the
+left-to-right loop `Fin.foldl` from `0` over the terms `exp (xᵢ - m)` (`sumExpSub_eq_foldl`), and
+`softmax x i = exp (xᵢ - m) / sumExpSub x m` (`getElem_softmax`). The unshifted `sumExp`,
+`logSumExpNaive` and `softmaxNaive` keep their loops. The shifted functions need
+`[TensorKernelOps Rs R]`.
+
+Exact values: at an exact scalar (`[LawfulROps R]`, `[LawfulTensorKernelOps Rs R]`)
+`toReal_sumExpSub : toReal (x.sumExpSub m) = ∑ i, exp (xᵢ - toReal m)`,
+`logSumExp_eq : toReal x.logSumExp = Real.logSumExp (toRealVec x)` and
+`softmax_eq : toReal x.softmax[i] = Real.softmax (toRealVec x) i`. The shift `m = x.maxEntry`
+cancels for every `m` (`Real.logSumExp_sub_const`, `Real.softmax_sub_const`).
+
+The rounding-error bounds of all six functions at float scalars are in
+`NumLean/Rounding/Algorithms.lean`. -/
+
+section LogSumExp
+
+variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+
+section Def
+
+/-- The sum of the exponentials of the entries: a left-to-right loop from `0`. -/
+@[inline] def sumExp {n : ℕ} (x : R^[n]) : R :=
+  Fin.foldl n (fun s i => s + ROps.exp x[i]) 0
+
+/-- `logsumexp`, unshifted: `log (Σ exp xᵢ)`. Overflows for large entries; see `logSumExp` for the
+max-shifted version. -/
+def logSumExpNaive {n : ℕ} (x : R^[n]) : R := ROps.log (sumExp x)
+
+/-- `softmax`, unshifted: `exp xᵢ / Σ exp xⱼ`. -/
+def softmaxNaive {n : ℕ} (x : R^[n]) : R^[n] :=
+  let s := sumExp x
+  Tensor.ofFn fun i => ROps.exp x[i] / s
+
+variable [TensorKernelOps Rs R]
+
+/-- The sum of the shifted exponentials `exp (xᵢ - m)`: one `mapSum`, a left-to-right loop from `0`
+(`sumExpSub_eq_foldl`). -/
+@[inline] def sumExpSub {n : ℕ} (x : R^[n + 1]) (m : R) : R :=
+  x.mapSum fun v => ROps.exp (v - m)
+
+/-- Max-shifted `logsumexp`: `m + log (Σ exp (xᵢ - m))` with `m = max xᵢ`. -/
+def logSumExp {n : ℕ} (x : R^[n + 1]) : R :=
+  let m := x.maxEntry
+  m + ROps.log (sumExpSub x m)
+
+/-- Max-shifted `softmax`: `exp (xᵢ - m) / Σ exp (xⱼ - m)` with `m = max xᵢ`. Two passes after the
+maximum: `s` is `sumExpSub x m` (one `mapSum`, nothing stored), and the result is one `map`
+`exp (xᵢ - m) / s` (in place into `x` when `x` is not shared). So `exp` is computed twice per entry,
+but `x` is read twice and written once, with no intermediate tensor: on a device, where `exp` is
+much cheaper than memory traffic, this is the fast form. The two `exp (xᵢ - m)` are the same
+rounded value, so the result is the one of storing the exponentials first, bit for bit. The
+captured scalars are bound by `have`, so that they are kernel parameters. The value is that of
+`getElem_softmax`. -/
+def softmax {n : ℕ} (x : R^[n + 1]) : R^[n + 1] :=
+  have m := x.maxEntry
+  have s := x.sumExpSub m
+  x.map fun v => ROps.exp (v - m) / s
+
+end Def
+
+end LogSumExp
 
 end NumLean.Tensor

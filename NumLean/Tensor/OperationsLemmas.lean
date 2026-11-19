@@ -6,6 +6,8 @@ public import NumLean.Tensor.ViewLemmas
 public import NumLean.Tensor.Internal.KernelEntries
 public import NumLean.Interface.Spec.TensorAlgebraFoldl
 public import NumLean.Scalar.ROpsLemmas
+public import NumLean.Tensor.Algebra.ToRnLemmas
+public import NumLean.Mathlib.Analysis.SpecialFunctions.ExpLog
 
 /-!
 # Lemmas of the operations on tensors
@@ -22,7 +24,8 @@ The theorems about `Tensor/Operations.lean`, in the namespace `NumLean.Tensor.Le
   as folds, `mapMax_eq_foldl`, `mapSum_eq_foldl`, `mapSum_eq_foldl_fin`; the same for `cmap`,
   `czipWith`, `cmapMax`, `cmapSum`;
 * `maxEntry_eq_foldl`, `minEntry_eq_foldl`, `minEntry_eq_neg_foldl`, `mapMax_eq_maxEntry_map`;
-* `getElem_ofReal`, `getElem_re`, `getElem_im`.
+* `getElem_ofReal`, `getElem_re`, `getElem_im`;
+* `sumExpSub_eq_foldl`, `getElem_softmax`, `logSumExp_eq`, `softmax_eq`.
 -/
 
 @[expose] public section
@@ -427,3 +430,79 @@ variable {R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks
 end RealImag
 
 end NumLean.Tensor.Lemmas
+
+/-! ## `logsumexp` and `softmax`
+
+`sumExpSub_eq_foldl`, `getElem_softmax`, and at exact arithmetic `logSumExp_eq` (Mathlib-style
+`Real.logSumExp` of the real image) and `softmax_eq`. -/
+
+namespace NumLean.Tensor
+
+open NumLean.Tensor.Lemmas NumLean.Rounding
+
+variable {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+
+section Kernel
+
+variable [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R]
+
+section Spec
+
+variable {n : ℕ} (x : R^[n + 1])
+
+/-- `sumExpSub` is the left-to-right loop from `0` over the shifted exponentials. -/
+theorem Lemmas.sumExpSub_eq_foldl (m : R) :
+    x.sumExpSub m = Fin.foldl (n + 1) (fun s i => s + ROps.exp (x[i] - m)) 0 :=
+  mapSum_eq_foldl_fin _ x _
+
+open NumLean.Tensor.Lemmas
+
+/-- The entries of `softmax`: `exp (xᵢ - m) / Σ exp (xⱼ - m)` with `m = max xᵢ`. -/
+theorem Lemmas.getElem_softmax (i : Fin (n + 1)) :
+    x.softmax[i] = ROps.exp (x[i] - x.maxEntry) / x.sumExpSub x.maxEntry := by
+  simp only [softmax, getElem_map]
+
+end Spec
+
+section Exact
+
+variable [ToReal R] [LawfulROps R] {n : ℕ} (x : R^[n + 1])
+
+/-- `toReal` of a left-to-right sum is the sum of the `toReal`s: `toReal` is additive. -/
+private theorem Lemmas.toReal_foldl_add {k : ℕ} (f : Fin k → R) (a : R) :
+    toReal (Fin.foldl k (fun s i => s + f i) a) = toReal a + ∑ i, toReal (f i) := by
+  induction k generalizing a with
+  | zero => simp
+  | succ k ih =>
+    rw [Fin.foldl_succ, ih, LawfulRCOps.toReal_add (K := R), Fin.sum_univ_succ]
+    ring
+
+/-- The exact value of the shifted sum: `sumExpSub x m` is `∑ i, exp (xᵢ - m)` for any shift `m`. -/
+theorem Lemmas.toReal_sumExpSub (m : R) :
+    toReal (x.sumExpSub m) = ∑ i, Real.exp (toRealVec x i - toReal m) := by
+  rw [sumExpSub_eq_foldl, toReal_foldl_add, LawfulRCOps.toReal_zero (K := R), zero_add]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [LawfulROps.exp_eq_ofReal, LawfulROps.toReal_ofReal, LawfulROps.toReal_sub, toRealVec_apply]
+
+/-- `logSumExp` is exact at an exact `R`: `toReal x.logSumExp = log (Σ exp xᵢ)`. The shift
+`m = x.maxEntry` cancels for every `m`, so nothing is known about `maxEntry`. -/
+theorem Lemmas.logSumExp_eq : toReal x.logSumExp = Real.logSumExp (toRealVec x) := by
+  rw [logSumExp, LawfulRCOps.toReal_add (K := R), LawfulROps.log_eq_ofReal,
+    LawfulROps.toReal_ofReal, toReal_sumExpSub]
+  have h := Real.logSumExp_sub_const (toRealVec x) (toReal x.maxEntry)
+  simp only [Real.logSumExp] at h ⊢
+  linarith
+
+/-- `softmax` is exact at an exact `R`: `toReal x.softmax[i] = exp xᵢ / Σ exp xⱼ`. -/
+theorem Lemmas.softmax_eq (i : Fin (n + 1)) :
+    toReal (x.softmax[i]) = Real.softmax (toRealVec x) i := by
+  rw [getElem_softmax, LawfulROps.toReal_div, LawfulROps.exp_eq_ofReal,
+    LawfulROps.toReal_ofReal, LawfulROps.toReal_sub, toReal_sumExpSub,
+    ← Real.softmax_sub_const (toRealVec x) (toReal x.maxEntry) i]
+  simp [Real.softmax]
+
+end Exact
+
+end Kernel
+
+end NumLean.Tensor

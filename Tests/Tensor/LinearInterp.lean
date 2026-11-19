@@ -3,7 +3,7 @@ module
 public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Rounding.Instances
 public import NumLean.Mathlib.Analysis.LinearInterp
-public import NumLean.Algorithms.LinearInterp
+public import NumLean.Tensor.Operations
 public import NumLean.Rounding.Algorithms
 public meta import NumLean
 

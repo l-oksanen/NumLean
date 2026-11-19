@@ -38,9 +38,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Algebra/VMul.lean`: Matrix and vector products
   - `Algebra/Bridge/`: tier 2, 5 files
   - `Algebra/Instances/`: tier 2, 1 file
-- `Algorithms/`: Algorithms: examples written once for every scalar
-  - `Algorithms/LinearInterp.lean`: 1-D linear interpolation as an example algorithm
-  - `Algorithms/LogSumExp.lean`: `logsumexp` and `softmax` as example algorithms
 - `Index/`: Index: index types, shapes and layouts
   - `Index/FinHTuple.lean`: Bounded hierarchical tuples
   - `Index/HTuple.lean`: Hierarchical tuples

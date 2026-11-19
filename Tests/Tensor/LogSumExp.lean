@@ -3,7 +3,6 @@ module
 public import NumLean.Tensor.OperationsLemmas
 public import NumLean.Rounding.Instances
 public import NumLean.Tensor.Internal.Notation.Elab
-public import NumLean.Algorithms.LogSumExp
 public import NumLean.Rounding.Algorithms
 public meta import NumLean
 public meta import NumLean.Tensor.OperationsLemmas

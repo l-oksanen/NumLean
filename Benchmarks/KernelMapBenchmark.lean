@@ -21,7 +21,7 @@ print equal guards (the checksum of every entry of the result of the call with `
 | `softmax`    | `Tensor.softmax`                                       | `Master.softmax`                            |
 
 `Master` holds verbatim copies of `maxEntry` (`NumLean/Tensor/Operations.lean`) and of `sumExpSub`,
-`logSumExp` and `softmax` (`NumLean/Algorithms/LogSumExp.lean`) as they were written with
+`logSumExp` and `softmax` (`NumLean/Tensor/Operations.lean`) as they were written with
 `Fin.foldl` (`Fin.foldl` max, `Fin.foldl` sum of `exp (x[i] - m)`, `Tensor.ofFn` quotient).
 
 **Harness.** Every call gets a fresh input, built outside the timed region from a run-time `salt`

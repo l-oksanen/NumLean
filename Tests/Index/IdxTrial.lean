@@ -21,7 +21,7 @@ by `NumLean`.
 * The entries, the sums over `Idx`, `Fin` and `Finset.Ico`, the Mathlib specification, the Euclidean form,
   and the specification against a `Fin`-indexed `Matrix`.
 * A concrete 2 × 2 product at `ℝ` and at `Float64`.
-* The iterative part of `Algorithms/LogSumExp.lean`, `sumExp` and `logSumExpNaive`, ported to a loop over the
+* The iterative part of `Tensor/Operations.lean`, `sumExp` and `logSumExpNaive`, ported to a loop over the
   integer range `0...n`, with the exact values `toReal_sumExp` and `toReal_logSumExpNaive` and a bit-for-bit
   `#guard` against `Tensor.sumExp` at `Float64`.
 -/
@@ -241,7 +241,7 @@ end Float2x2
 
 /-! ## An iterative algorithm: `sumExp` and `logSumExpNaive`
 
-The port of the loop of `NumLean/Algorithms/LogSumExp.lean`. The original is
+The port of the loop of `NumLean/Tensor/Operations.lean`. The original is
 `Fin.foldl n (fun s i => s + ROps.exp x[i]) 0`; here the loop runs over the integer range `0...n` with
 `Fold.fold`, and the counter `k` with its membership proof `h` is the index `⟨k, h.1, h.2⟩ : Idx 0 n`. -/
 
@@ -277,7 +277,7 @@ private theorem sum_entries_rco_eq_sum_idx {M : Type} [AddCommMonoid M] (lo hi :
 variable [ToReal R] [LawfulROps R]
 
 /-- `Fin`, for comparison: the exact value of `Tensor.sumExp`. The proof is the one of
-`toReal_foldl_add` (private in `Algorithms/LogSumExp.lean`): induction on the length with
+`toReal_foldl_add` (private in `Tensor/Operations.lean`): induction on the length with
 `Fin.foldl_succ` and `Fin.sum_univ_succ`. -/
 example {n : ℕ} (x : R^[n]) :
     toReal (Tensor.sumExp x) = ∑ i : Fin n, Real.exp (toRealVec x i) := by

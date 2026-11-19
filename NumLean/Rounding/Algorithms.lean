@@ -5,7 +5,7 @@ public import NumLean.Rounding.Internal.LogSumExp
 public import NumLean.Rounding.AlgorithmsLemmas
 public import NumLean.Rounding.ScalarLemmas
 public import NumLean.Tensor.Algebra.ToRnLemmas
-public import NumLean.Algorithms.LinearInterp
+public import NumLean.Tensor.Operations
 
 @[expose] public section
 
@@ -17,7 +17,7 @@ The rounding error of the algorithms of `NumLean/Algorithms/`, for float scalars
 
 ## Linear interpolation
 
-`Tensor.linearInterp f s` (`NumLean/Algorithms/LinearInterp.lean`) is exact in the cell index
+`Tensor.linearInterp f s` (`NumLean/Tensor/Operations.lean`) is exact in the cell index
 (`LawfulRoundingROps.cellIndex_eq_clamp_floor`) and in the fractional part (`toReal_sub_floor`), so
 for `s ∈ [0, n]` only the three arithmetic operations round. With `|f j| ≤ M` and consecutive
 differences at most `L` (`0 ≤ L`):
@@ -30,7 +30,7 @@ differences at most `L` (`0 ≤ L`):
 
 ## `logsumexp` and `softmax`
 
-The functions of `NumLean/Algorithms/LogSumExp.lean`, under the assumption `ElementaryFnAccuracy`
+The functions of `NumLean/Tensor/Operations.lean`, under the assumption `ElementaryFnAccuracy`
 (the `exp` and `log` of `R` are accurate to `ulpBudget` units of the unit roundoff). The bounds
 assume a finite result. The statements name their constants with `let`: `u` the unit roundoff, `η`
 the underflow bound, `b` and `b'` the `exp` and `log` budgets, `N` the number of terms, and

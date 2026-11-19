@@ -123,8 +123,8 @@ the lines per topic.
   (`Tensor.Lemmas.getElem_ofFn`, `Tensor.Lemmas.View.getElem_extract`), so that `x.` completion offers the
   functions to call, not the theorems; `open NumLean.Tensor.Lemmas` gives back the short names. A tier-1
   file keeps only the theorems its own definitions need (bounds, `@[csimp]`, `@[grind]` side conditions),
-  also in `Lemmas`. So far `Tensor/` follows this: its tier-1 files `Basic`, `Operations`, `Indirect`,
-  `LinAlg`, `View`, `Lookup`, `NDArray` hold the functions, each `…Lemmas.lean` next to them the theorems.
+  also in `Lemmas`. `Tensor/` is the model: its tier-1 files `Basic`, `Operations`, `Indirect`, `LinAlg`, `View`,
+  `Lookup`, `NDArray` hold the functions, each `…Lemmas.lean` next to them the theorems.
   The full rules and a rubric to check a folder against are in `ai/skills/code-structure/SKILL.md`.
 * Imports follow the folders, not the tiers: any file may import an `Internal/` file.
 * `scripts/fix-imports.sh` generates the umbrella `Topic.lean` of each topic, which imports every module
@@ -147,10 +147,9 @@ the lines per topic.
   definitions that the laws are stated against; `Host.lean` lists the host CPU instances, which are in
   `Host/Internal/`. A class belongs here only if the author of an implementation has to provide or read it.
 * `Kernel/`: kernel expressions, their C printers and the `compile_kernel` tactic.
-* `Tensor/`: `Tensor`, its notation, views, reshapes, gathers, scatters and maps, and under `Algebra/` its
-  products and its module and normed structures.
+* `Tensor/`: `Tensor`, its notation, views, reshapes, gathers, scatters, maps and reductions, linear
+  interpolation, `logsumexp` and `softmax`, and under `Algebra/` its module and normed structures.
 * `SmallTensor/`: tensors of static shape that live in registers, with determinant, permanent and cross
   product.
-* `Algorithms/`: example algorithms written once for every scalar (`linearInterp`, `logsumexp`, `softmax`).
 * Not tiered: `Mathlib/` (results that Mathlib does not have, in Mathlib's folder structure and with no
   NumLean type), `Meta/` (metaprogramming helpers) and `Tactic/` (tactics).

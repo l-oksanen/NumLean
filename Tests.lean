@@ -100,8 +100,8 @@ public import Tests.Tensor.LawfulRNorm
 public import Tests.Interface.LayoutWalkKernels
 public import Tests.Interface.SliceRangeOps
 public import Tests.Scalar.ScalarOf
-public import Tests.Algorithms.LogSumExp
-public import Tests.Algorithms.LinearInterp
+public import Tests.Tensor.LogSumExp
+public import Tests.Tensor.LinearInterp
 public import Tests.Tensor.Lookup
 public import Tests.Scalar.MachinePrec
 public import Tests.Rounding.MatrixRounding

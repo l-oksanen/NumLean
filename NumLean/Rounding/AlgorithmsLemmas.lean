@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Algorithms.LogSumExp
+public import NumLean.Tensor.OperationsLemmas
 public import NumLean.Rounding.ElementaryFnLemmas
 public import NumLean.Rounding.ScalarLemmas
 public import NumLean.Rounding.TensorLemmas

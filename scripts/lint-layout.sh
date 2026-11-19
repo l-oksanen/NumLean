@@ -14,7 +14,7 @@
 # Tiers of the files of `NumLean/`.
 #
 #   * The tiered topics are Algebra, Scalar, Rounding, Index, Loop, Storage, Interface, Kernel,
-#     Tensor, SmallTensor and Algorithms (the folders `NumLean/<Topic>/`).
+#     Tensor and SmallTensor (the folders `NumLean/<Topic>/`).
 #   * `Mathlib/`, `Meta/`, `Tactic/` and the topic umbrellas `NumLean/<Topic>.lean` are not tiered.
 #   * Tier 3: a path with an `Internal/` component.
 #   * Tier 2:
@@ -85,7 +85,7 @@ use strict; use warnings;
 use File::Find;
 binmode(STDOUT, ":utf8");
 
-my @TOPICS = qw(Algebra Scalar Rounding Index Loop Storage Interface Kernel Tensor SmallTensor Algorithms);
+my @TOPICS = qw(Algebra Scalar Rounding Index Loop Storage Interface Kernel Tensor SmallTensor);
 my %TIERED = map { $_ => 1 } @TOPICS;
 my %EXPLICIT_TIER2 = map { $_ => 1 } qw(
     Algebra/Equiv.lean Loop/RangeIso.lean Interface/Spec/TensorAlgebraFoldl.lean
