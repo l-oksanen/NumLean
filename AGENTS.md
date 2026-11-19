@@ -246,8 +246,8 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Storage/HasFlatRepr/`: `HasFlatRepr`: flat scalar storage of a type
     - `Storage/HasFlatRepr/Equiv.lean`: `HasFlatRepr` along an equivalence
     - `Storage/HasFlatRepr/Instances.lean`: Instances of `HasFlatRepr`
-  - `Storage/Internal/`: tier 3, 17 files
-    - `Storage/Internal/IndexArray/`: tier 3, 6 files
+  - `Storage/Internal/`: tier 3, 18 files
+    - `Storage/Internal/IndexArray/`: tier 3, 7 files
 - `Tactic/`: Tactic: tactics of the library
   - `Tactic/ApplyRuleSets.lean`: The `apply_rulesets` tactic
   - `Tactic/GetTensorElem.lean`: The tactic `get_tensor_elem_tactic`

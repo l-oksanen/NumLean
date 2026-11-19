@@ -129,11 +129,11 @@ loop would count references to the matrix. The index conversions `toFin` are in 
 search of the column and the value read run on machine words (`CompressedLayout.Internal.getUSize`: one match on
 the storage of the pointers and one on the storage of the indices, a bisection on `USize` positions over
 unboxed entries, `HasFlatRepr.uget` of the value, no allocation). The sizes are tested by `getFit`: `fitsWord`
-of the storage of the values (the constant `true` in compiled code) and one comparison of scalars each on the
-outer dimension, the number of stored entries and the inner dimension `nI`; where that test fails, the
+of the storages of the values, the pointers and the indices (the constant `true` in compiled code) and one
+comparison of scalars on the inner dimension `nI`; where that test fails, the
 `Nat` search of `get` (`Internal.getCold`) runs. Every argument is read, none consumed. -/
 @[inline] def getImpl (A : CscMatrix X I J) (i : I) (j : J) : X :=
-  if h : CompressedLayout.Internal.getFit A.layout.values nJ nI then
+  if h : CompressedLayout.Internal.getFit A.layout then
     CompressedLayout.Internal.getUSize A.layout (CompressedLayout.Internal.getFit_spec h)
       (IndexType.toUSize j)
       (IndexType.toNat_toUSize_lt j (CompressedLayout.Internal.getFit_spec h).1)

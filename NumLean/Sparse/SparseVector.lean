@@ -106,11 +106,11 @@ references to the vector. The index conversion `toFin` is in it, out of the call
 /-- The run-time body of `get` (`get_eq_getImpl`): the index goes through `IndexType.toUSize`, and the search
 and the value read run on machine words (`SparseVector.Internal.getUSize`: one match on the storage of the
 positions, a bisection on `USize` positions over unboxed entries, `HasFlatRepr.uget` of the value, no
-allocation). The sizes are tested by `getFit`: `fitsWord` of the storage of the values (the constant `true` in
-compiled code) and one comparison of scalars each on the number of stored entries and the length `nI`; where that
+allocation). The sizes are tested by `getFit`: `fitsWord` of the storages of the values and of the positions
+(the constant `true` in compiled code) and one comparison of scalars on the length `nI`; where that
 test fails, the `Nat` search of `get` (`Internal.getCold`) runs. Every argument is read, none consumed. -/
 @[inline] def getImpl (x : SparseVector X I) (i : I) : X :=
-  if h : Internal.getFit x.values nI then
+  if h : Internal.getFit x.pattern x.values then
     Internal.getUSize x.pattern x.values (Internal.getFit_spec h) (IndexType.toUSize i)
   else Internal.getCold x i
 

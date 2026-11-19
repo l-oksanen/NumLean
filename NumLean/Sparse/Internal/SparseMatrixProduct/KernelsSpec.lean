@@ -31,7 +31,7 @@ The `USize` conversions are exact by the size test of the kernel, which a result
 The kernel is the one product kernel that does not run the segment walk (`segmentWalk`,
 `Tensor/Internal/Compressed/SegmentLoop.lean`): it keeps the sum of a segment in a register and writes
 `out[o]` once per segment, where the walk's step would read and write `out[o]` at every stored entry; on the
-walk it took 23 to 25 % more time on the 5-point Laplacian (`Kernels.lean`; the record of Phase 5 has the
+walk it took 23 to 25 % more time on the 5-point Laplacian (`Kernels.lean` has the
 numbers).
 The entries of `x`, of the values and of the output are read as the elements of their storages
 (`Tensor.Lemmas.getElem_eq_get_data`), which the specifications of the other product kernels share.

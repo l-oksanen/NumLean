@@ -2,6 +2,7 @@ module
 
 public import NumLean.Tensor.Internal.Compressed.SearchSegment
 public import NumLean.Tensor.Internal.Compressed.Entry
+public import NumLean.Storage.Internal.IndexArray.Fits
 
 /-!
 # The read of one entry of a compressed layout, on machine words
@@ -27,10 +28,11 @@ value if `n` is stored in the segment `o`, found by `find`, and `0` otherwise. I
   which does not mention them, nor `getInner`, whose unused parameters the compiler removes (which needs
   `matchStorage` to have no value argument, as its docstring says).
 
-`getFit` decides `GetFit` for the callers: the size `nnz * nX` of the values by `fitsWord` of their storage (the
-constant `true` at run time), and the outer dimension, the number of stored entries and the inner dimension by
-the exact test `fitsUSize` (one machine comparison each): `fitsWord` takes a storage of scalars, and an index
-array is not one.
+`getFit` decides `GetFit` for the callers, in master's way: the sizes of the stores (the `nOuter + 1` pointers, the
+`nnz` indices, the `nnz * nX` scalars of the values) by `fitsWord` (`IndexArray.Internal.fits`, the constant `true`
+at run time), from which the bounds on `nOuter` and `nnz` follow; the inner dimension, the size of no store, by the
+exact test `fitsUSize`, one machine comparison, which depends on the matrix only and so can be hoisted out of a
+loop over the queries. This is the one comparison that remains.
 Where the test fails the caller runs the `Nat` search of `CompressedLayout.get` (`CsrMatrix.Internal.getCold`,
 `CscMatrix.Internal.getCold`).
 -/
@@ -61,20 +63,22 @@ theorem GetFit.pointers_lt {nOuter nInner nnz nX : Nat} (h : GetFit nOuter nInne
   have h0 : 0 < USize.size / 2 := by omega
   omega
 
-/-- The test of `GetFit` in compiled code: `fitsWord` of the storage of the values (free at run time) and
-`fitsUSize` of the outer dimension, of the number of stored entries and of the inner dimension (one
-comparison of scalars each). -/
-@[inline] def getFit {nnz : Nat} (vals : Tensor X (Fin nnz)) (nOuter nInner : Nat) : Bool :=
-  fitsUSize nOuter && fitsUSize nnz && fitsWord vals.data && fitsUSize nInner
+/-- The test of `GetFit` in compiled code: `fitsWord` of the storage of the values and `fits` of the stores of the
+pointers and of the indices (the constant `true` at run time), and `fitsUSize` of the inner dimension (one
+comparison of scalars). -/
+@[inline] def getFit (L : CompressedLayout X nOuter nInner) : Bool :=
+  fitsUSize nInner && fitsWord L.values.data && fits L.pattern.pointers && fits L.pattern.indices
 
 omit [Zero X] in
-theorem getFit_spec {nnz : Nat} {vals : Tensor X (Fin nnz)} (h : getFit vals nOuter nInner = true) :
-    GetFit nOuter nInner nnz nX := by
+theorem getFit_spec {L : CompressedLayout X nOuter nInner} (h : getFit L = true) :
+    GetFit nOuter nInner L.pattern.nnz nX := by
   simp only [getFit, Bool.and_eq_true] at h
-  have hv := lt_usize_size_half_of_fitsWord h.1.2
-  rw [vals.size_data] at hv
-  exact ⟨lt_usize_size_half_of_fitsUSize h.1.1.1, lt_usize_size_of_fitsUSize h.1.1.2,
-    Nat.lt_of_lt_of_le hv (Nat.div_le_self _ _), lt_usize_size_half_of_fitsUSize h.2⟩
+  have hv := lt_usize_size_half_of_fitsWord h.1.1.2
+  rw [L.values.size_data] at hv
+  have hp := lt_usize_size_half_of_fits h.1.2
+  have hx := lt_usize_size_half_of_fits h.2
+  exact ⟨by omega, Nat.lt_trans hx (Nat.div_lt_self USize.size_pos (by decide)), Nat.lt_of_lt_of_le hv (Nat.div_le_self _ _),
+    lt_usize_size_half_of_fitsUSize h.1.1.1⟩
 
 /-- The entry that the search of the segment `o` finds, on the store `sp` of the pointers: the value of `vals`
 at the position of `v` among the stored entries `lo ≤ k < hi` of `indices` (`findSortedFn` on their entries),
