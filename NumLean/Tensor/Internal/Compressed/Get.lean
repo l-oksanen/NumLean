@@ -1,0 +1,167 @@
+module
+
+public import NumLean.Tensor.Internal.Compressed.SearchSegment
+public import NumLean.Tensor.Internal.Compressed.Entry
+
+/-!
+# The read of one entry of a compressed layout, on machine words
+
+`CompressedLayout.get L o n` (the meaning of `A[i, j]` of a `CsrMatrix` and of a `CscMatrix`) is the stored
+value if `n` is stored in the segment `o`, found by `find`, and `0` otherwise. Its compiled form is
+`getUSize L hfit o ho n hn`, at a `USize` segment `o` and a `USize` inner index `n` (the caller's
+`IndexType.toUSize` of its indices), and `getUSize_eq` says that it is `L.get o n`:
+
+* `getKernel`, on the stores `sp` of the pointers and `sx` of the indices: the search of the segment on `USize`
+  positions over unboxed entries (`CompressedPattern.Internal.searchSegment`, with the sentinel `nnz`, no
+  `Option`), then the value read `Tensor.Internal.entryAt` (`HasFlatRepr.uget` at the offset `r * nX`). It
+  neither allocates nor converts a stored word to a `Nat`;
+* `getInner` and `getUSize`: the two-input dispatch of `Storage/Internal/IndexArray/Dispatch.lean`, one match on
+  the storage of the pointers whose branch is one call of `getInner`, one match on the storage of the indices
+  whose branch is one call of `getKernel`, so nine kernels, one per pair of widths. The matches are
+  `matchStorage`, with no size test: the sizes that the kernel needs are the hypothesis `hfit : GetFit …`,
+  taken before the dispatch. All arguments are read, never consumed, so a caller that holds the layout
+  borrowed does not count references to it.
+* the function of each match is one call: `getUSize` passes the layout whole to `getInner`, which binds the
+  values before its match and passes the arrays to `getKernel`. The kernel's meaning is `segmentEntry`, which
+  `segmentEntry_eq` connects to `L.get`. No compiled copy takes a dimension of the matrix: neither the kernel,
+  which does not mention them, nor `getInner`, whose unused parameters the compiler removes (which needs
+  `matchStorage` to have no value argument, as its docstring says).
+
+`getFit` decides `GetFit` for the callers: the number of pointers, the number of stored entries and the size
+`nnz * nX` of the values by `fitsWord` (the sizes of storages in memory, the constant `true` at run time), and
+the inner dimension, which is the size of no storage, by the exact test `fitsUSize` (one machine comparison).
+Where the test fails the caller runs the `Nat` search of `CompressedLayout.get` (`CsrMatrix.Internal.getCold`,
+`CscMatrix.Internal.getCold`).
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+namespace CompressedLayout.Internal
+
+open IndexInteger IndexArray.Internal CompressedPattern.Internal
+
+universe u
+
+variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
+  [HasFlatRepr X Ks nX] [Zero X] {nOuter nInner : Nat}
+
+/-- The sizes of the read of one entry fit a `USize`: the `nOuter + 1` pointers, the `nnz` stored entries, the
+`nnz * nX` scalars of the values, and the inner dimension `nInner`. -/
+def GetFit (nOuter nInner nnz nX : Nat) : Prop :=
+  nOuter + 1 < USize.size ∧ nnz < USize.size ∧ nnz * nX < USize.size ∧ nInner < USize.size
+
+/-- The test of `GetFit` in compiled code: `fitsWord` of the three sizes of storages (free at run time) and
+`fitsUSize` of the inner dimension (one comparison of scalars). -/
+@[inline] def getFit (nOuter nInner nnz nX : Nat) : Bool :=
+  fitsWord (nOuter + 1) && fitsWord nnz && fitsWord (nnz * nX) && fitsUSize nInner
+
+theorem getFit_spec {nnz : Nat} (h : getFit nOuter nInner nnz nX = true) : GetFit nOuter nInner nnz nX := by
+  simp only [getFit, Bool.and_eq_true] at h
+  exact ⟨lt_usize_size_of_fitsWord h.1.1.1, lt_usize_size_of_fitsWord h.1.1.2,
+    lt_usize_size_of_fitsWord h.1.2, lt_usize_size_of_fitsUSize h.2⟩
+
+/-- The entry that the search of the segment `o` finds, on the store `sp` of the pointers: the value of `vals`
+at the position of `v` among the stored entries `lo ≤ k < hi` of `indices` (`findSortedFn` on their entries),
+with `lo := sp[o]` and `hi := min sp[o + 1] nnz` as `USize`s, and `0` if `v` is not there. The meaning of
+`getKernel`; `segmentEntry_eq` connects it to `CompressedLayout.get`. -/
+def segmentEntry {ι : Type} [IndexInteger ι] {nnz : Nat} (indices : IndexArray nnz)
+    (vals : Tensor X (Fin nnz)) (sp : Store ι) (o : USize) (ho : o.toNat + 1 < size sp) (v : USize) : X :=
+  Tensor.Internal.entry vals
+    (findSortedFn nnz (toUSize (uget sp o (by omega))).toNat
+      (min (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (USize.toNat_add_one_le o) ho))) nnz.toUSize).toNat
+      (entry indices) v.toNat)
+
+/-- On the store `sp` of the pointers of `L` (linked by `hlp`), `segmentEntry` is the entry `L.get o v`. -/
+theorem segmentEntry_eq {ι : Type} [IndexInteger ι] (L : CompressedLayout X nOuter nInner) {sp : Store ι}
+    {hp : size sp = nOuter + 1} (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers)
+    (hnOuter : nOuter + 1 < USize.size) (hnnz : L.pattern.nnz < USize.size) (o : USize)
+    (ho : o.toNat < nOuter) (hos : o.toNat + 1 < size sp) (v : USize) (hv : v.toNat < nInner) :
+    segmentEntry L.pattern.indices L.values sp o hos v = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ := by
+  have hno : (nOuter.toUSize).toNat = nOuter := USize.toNat_toUSize_of_lt _ (by omega)
+  have hoo : o < nOuter.toUSize := USize.lt_iff_toNat_lt.mpr (by rw [hno]; exact ho)
+  have hlo : (toUSize (uget sp o (by omega))).toNat = L.pattern.start ⟨o.toNat, ho⟩ :=
+    toNat_toUSize_uget_pointers L.pattern hlp hnnz o _
+  have hhi : (min (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (USize.toNat_add_one_le o) hos)))
+      L.pattern.nnz.toUSize).toNat = L.pattern.stop ⟨o.toNat, ho⟩ :=
+    toNat_min_toUSize_uget_pointers L.pattern hlp hno (USize.toNat_toUSize_of_lt _ hnnz) hoo _
+  unfold segmentEntry
+  rw [hlo, hhi, ← find_eq_findSortedFn]
+  rfl
+
+/-- The entry at the segment `o` and the inner index `v`, on the store `sp` of the pointers and the store `sx`
+of the indices, with the stored values `vals`: `searchSegment` (the bisection of the segment on `USize`
+positions, with the sentinel `nnz`), then `entryAt` of the values. `hnnz`, `hvals`: the sizes fit a `USize`.
+It takes the arrays and not the layout: a compiled copy keeps as arguments the `Nat`s that its caller passes
+on, so a kernel that took the layout would make `getInner` take the dimensions of the matrix, computed at
+every read for a product index (`a * b`). -/
+@[specialize] def getKernel {ι κ : Type} [IndexInteger ι] [IndexInteger κ] {nnz : Nat} (sp : Store ι)
+    (sx : Store κ) (hx : size sx = nnz) (vals : Tensor X (Fin nnz)) (hnnz : nnz < USize.size)
+    (hvals : nnz * nX < USize.size) (o : USize) (ho : o.toNat + 1 < size sp) (v : USize) : X :=
+  let nx := nnz.toUSize
+  have hnx : nx.toNat = nnz := USize.toNat_toUSize_of_lt _ hnnz
+  Tensor.Internal.entryAt vals nx hnx hvals (searchSegment sp sx nx (by rw [hnx, hx]) o ho v)
+
+/-- On a store `sx` linked to `indices` whose entries are below `USize.size` (`hb`), the kernel is
+`segmentEntry`. -/
+theorem getKernel_eq {ι κ : Type} [IndexInteger ι] [IndexInteger κ] {nnz : Nat} (indices : IndexArray nnz)
+    (sp : Store ι) {sx : Store κ} {hx : size sx = nnz} (hlx : Quot.mk _ (wrap sx hx) = indices)
+    (hb : ∀ i, entry indices i < USize.size) (vals : Tensor X (Fin nnz)) (hnnz : nnz < USize.size)
+    (hvals : nnz * nX < USize.size) (o : USize) (ho : o.toNat + 1 < size sp) (v : USize) :
+    getKernel sp sx hx vals hnnz hvals o ho v = segmentEntry indices vals sp o ho v := by
+  have hnx : nnz.toUSize.toNat = nnz := USize.toNat_toUSize_of_lt _ hnnz
+  have h := toNat_searchSorted hlx hb hnx (toUSize (uget sp o (by omega)))
+    (min (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (USize.toNat_add_one_le o) ho))) nnz.toUSize)
+    (Nat.le_trans (toNat_min_le _ _) (by rw [hnx, hx])) v
+  refine Tensor.Internal.entryAt_eq vals _ hnx hvals _ _ (h.trans ?_)
+  -- the two `match`es are the statements' own matchers
+  rcases findSortedFn nnz _ _ (entry indices) v.toNat with _ | k <;> rfl
+
+/-- On the stores of `L`, the kernel is the entry `L.get o v`. -/
+theorem getKernel_eq_get {ι κ : Type} [IndexInteger ι] [IndexInteger κ] (L : CompressedLayout X nOuter nInner)
+    (hfit : GetFit nOuter nInner L.pattern.nnz nX) {sp : Store ι} {hp : size sp = nOuter + 1}
+    {sx : Store κ} {hx : size sx = L.pattern.nnz} (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers)
+    (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices) (o : USize) (ho : o.toNat < nOuter)
+    (hos : o.toNat + 1 < size sp) (v : USize) (hv : v.toNat < nInner) :
+    getKernel sp sx hx L.values hfit.2.1 hfit.2.2.1 o hos v = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ :=
+  (getKernel_eq L.pattern.indices sp hlx (fun i => Nat.lt_trans (L.pattern.bounded i) hfit.2.2.2) L.values
+    hfit.2.1 hfit.2.2.1 o hos v).trans (segmentEntry_eq L hlp hfit.1 hfit.2.1 o ho hos v hv)
+
+/-- The dispatch on the storage of the indices, on the store `sp` of the pointers (linked by `hlp`): one
+`matchStorage`, whose function is one call of `getKernel`. The values are bound before the match, so that
+the function stays one call (a projection there would make the three branches share one copy, compiled with
+the instance as an object). -/
+@[specialize] def getInner (L : CompressedLayout X nOuter nInner) (hfit : GetFit nOuter nInner L.pattern.nnz nX)
+    (o : USize) (ho : o.toNat < nOuter) (v : USize) (hv : v.toNat < nInner) {ι : Type} [IndexInteger ι]
+    (sp : Store ι) (hp : size sp = nOuter + 1) (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) : X :=
+  let vals := L.values
+  have hos : o.toNat + 1 < size sp := by rw [hp]; omega
+  matchStorage L.pattern.indices (fun sx hx _ => getKernel sp sx hx vals hfit.2.1 hfit.2.2.1 o hos v)
+    (matchStorage_wd fun _ _ hlx => getKernel_eq_get L hfit hlp hlx o ho hos v hv)
+
+theorem getInner_eq (L : CompressedLayout X nOuter nInner) (hfit : GetFit nOuter nInner L.pattern.nnz nX)
+    (o : USize) (ho : o.toNat < nOuter) (v : USize) (hv : v.toNat < nInner) {ι : Type} [IndexInteger ι]
+    (sp : Store ι) (hp : size sp = nOuter + 1) (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) :
+    getInner L hfit o ho v hv sp hp hlp = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ :=
+  matchStorage_eq _ _ (matchStorage_wd fun _ _ hlx => getKernel_eq_get L hfit hlp hlx o ho _ v hv) _
+    fun _ _ hlx => getKernel_eq_get L hfit hlp hlx o ho _ v hv
+
+/-- The entry of `L` at the `USize` segment `o` and the `USize` inner index `v`, the compiled form of
+`L.get`: one match on the storage of the pointers, whose branch is one call of `getInner` (the match on the
+storage of the indices and the kernel). -/
+@[inline] def getUSize (L : CompressedLayout X nOuter nInner) (hfit : GetFit nOuter nInner L.pattern.nnz nX)
+    (o : USize) (ho : o.toNat < nOuter) (v : USize) (hv : v.toNat < nInner) : X :=
+  matchStorage L.pattern.pointers (fun sp hp hlp => getInner L hfit o ho v hv sp hp hlp)
+    (matchStorage_wd fun sp hp hlp => getInner_eq L hfit o ho v hv sp hp hlp)
+
+/-- `getUSize` is the entry `L.get o v`. -/
+theorem getUSize_eq (L : CompressedLayout X nOuter nInner) (hfit : GetFit nOuter nInner L.pattern.nnz nX)
+    (o : USize) (ho : o.toNat < nOuter) (v : USize) (hv : v.toNat < nInner) :
+    getUSize L hfit o ho v hv = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ :=
+  matchStorage_eq _ _ (matchStorage_wd fun sp hp hlp => getInner_eq L hfit o ho v hv sp hp hlp) _
+    fun sp hp hlp => getInner_eq L hfit o ho v hv sp hp hlp
+
+end CompressedLayout.Internal
+
+end NumLean

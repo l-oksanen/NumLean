@@ -1,0 +1,98 @@
+module
+
+public import NumLean.Sparse.SparseVectorPattern
+public import NumLean.Storage.Internal.IndexArray.Kernels
+public import NumLean.Tensor.Internal.Compressed.Entry
+
+/-!
+# The read `v[i]` of a sparse vector, on machine words
+
+`SparseVector.get x i` (`x[i]`) is `Tensor.Internal.entry x.values (x.indices.findSorted 0 x.nnz (toFin i))`:
+the stored value if `i` is a stored position, `0` otherwise. Its compiled form is `getUSize p vals hfit v`,
+at the `USize` position `v` (the caller's `IndexType.toUSize i`), and `getUSize_eq` says that it is that entry:
+
+* `getKernel`, on the store `s` of the positions: `IndexArray.Internal.searchSorted` on `0 ≤ k < nnz` (the
+  bisection `lowerBoundLoop` on `USize` positions over unboxed entries, then one equality test, with the
+  sentinel `nnz`, no `Option`), then the value read `Tensor.Internal.entryAt` (`HasFlatRepr.uget` at the
+  offset `r * nX`). It neither allocates nor converts a stored word to a `Nat`;
+* `getUSize`: one `matchStorage` on the storage of the positions, whose branch is one call of `getKernel`, so
+  one kernel per width. There is no size test: the sizes that the kernel needs are the hypothesis
+  `hfit : GetFit …`, taken before the match. All arguments are read, never consumed.
+
+`getFit` decides `GetFit` for the caller: the number of stored entries and the size `nnz * nX` of the values by
+`fitsWord` (the sizes of storages in memory, the constant `true` at run time), and the length `nI`, which is the
+size of no storage, by the exact test `fitsUSize` (one comparison of scalars). Where the test fails the caller
+runs the `Nat` search of `get` (`SparseVector.Internal.getCold`).
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+namespace SparseVector.Internal
+
+open IndexInteger IndexArray.Internal
+
+universe u
+
+variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
+  [HasFlatRepr X Ks nX] [Zero X] {nI : Nat}
+
+/-- The sizes of the read of one entry fit a `USize`: the `nnz` stored entries, the `nnz * nX` scalars of the
+values, and the length `nI`. -/
+def GetFit (nI nnz nX : Nat) : Prop :=
+  nnz < USize.size ∧ nnz * nX < USize.size ∧ nI < USize.size
+
+/-- The test of `GetFit` in compiled code: `fitsWord` of the two sizes of storages (free at run time) and
+`fitsUSize` of the length (one comparison of scalars). -/
+@[inline] def getFit (nI nnz nX : Nat) : Bool :=
+  fitsWord nnz && fitsWord (nnz * nX) && fitsUSize nI
+
+theorem getFit_spec {nnz : Nat} (h : getFit nI nnz nX = true) : GetFit nI nnz nX := by
+  simp only [getFit, Bool.and_eq_true] at h
+  exact ⟨lt_usize_size_of_fitsWord h.1.1, lt_usize_size_of_fitsWord h.1.2, lt_usize_size_of_fitsUSize h.2⟩
+
+/-- The entry at the position `v`, on the store `s` of the positions and the values `vals`: `searchSorted`
+on `0 ≤ k < nnz` (with the sentinel `nnz`), then `entryAt` of the values. `hnnz`, `hvals`: the sizes fit a
+`USize`. The kernel does not mention the length of the vector, so that its compiled copies take no `Nat` but
+`nnz`. -/
+@[specialize] def getKernel {ι : Type} [IndexInteger ι] {nnz : Nat} (s : Store ι) (hs : size s = nnz)
+    (vals : Tensor X (Fin nnz)) (hnnz : nnz < USize.size) (hvals : nnz * nX < USize.size) (v : USize) : X :=
+  let nx := nnz.toUSize
+  have hnx : nx.toNat = nnz := USize.toNat_toUSize_of_lt _ hnnz
+  Tensor.Internal.entryAt vals nx hnx hvals (searchSorted s nx 0 nx (by rw [hnx, hs]) v)
+
+/-- On the store of the positions of `p`, the kernel is the entry found by `findSorted`. -/
+theorem getKernel_eq {ι : Type} [IndexInteger ι] (p : Pattern nI) {s : Store ι} {hs : size s = p.nnz}
+    (hx : Quot.mk _ (wrap s hs) = p.indices) (vals : Tensor X (Fin p.nnz)) (hfit : GetFit nI p.nnz nX)
+    (v : USize) :
+    getKernel s hs vals hfit.1 hfit.2.1 v =
+      Tensor.Internal.entry vals (p.indices.findSorted 0 p.nnz v.toNat) := by
+  have hnx : p.nnz.toUSize.toNat = p.nnz := USize.toNat_toUSize_of_lt _ hfit.1
+  have h := toNat_searchSorted hx (fun i => Nat.lt_trans (p.bounded i) hfit.2.2) hnx 0 p.nnz.toUSize
+    (by rw [hnx, hs]) v
+  simp only [USize.toNat_zero, hnx] at h
+  have e : p.indices.findSorted 0 p.nnz v.toNat = findSortedFn p.nnz 0 p.nnz (entry p.indices) v.toNat := by
+    unfold IndexArray.findSorted; exact IndexArray.Internal.findSorted_eq _ _ _ _
+  refine Tensor.Internal.entryAt_eq vals _ hnx hfit.2.1 _ _ (h.trans ?_)
+  simp only [e]
+  -- the two `match`es are the statements' own matchers
+  rcases findSortedFn p.nnz 0 p.nnz (entry p.indices) v.toNat with _ | k <;> rfl
+
+/-- The entry of the sparse vector with the positions `p` and the values `vals` at the `USize` position `v`,
+the compiled form of `SparseVector.get`: one match on the storage of the positions, whose branch is one call of
+`getKernel`. -/
+@[inline] def getUSize (p : Pattern nI) (vals : Tensor X (Fin p.nnz)) (hfit : GetFit nI p.nnz nX)
+    (v : USize) : X :=
+  matchStorage p.indices (fun s hs _ => getKernel s hs vals hfit.1 hfit.2.1 v)
+    (matchStorage_wd fun _ _ hx => getKernel_eq p hx vals hfit v)
+
+/-- `getUSize` is the entry found by `findSorted`. -/
+theorem getUSize_eq (p : Pattern nI) (vals : Tensor X (Fin p.nnz)) (hfit : GetFit nI p.nnz nX) (v : USize) :
+    getUSize p vals hfit v = Tensor.Internal.entry vals (p.indices.findSorted 0 p.nnz v.toNat) :=
+  matchStorage_eq _ _ (matchStorage_wd fun _ _ hx => getKernel_eq p hx vals hfit v) _
+    fun _ _ hx => getKernel_eq p hx vals hfit v
+
+end SparseVector.Internal
+
+end NumLean

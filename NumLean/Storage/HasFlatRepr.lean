@@ -162,12 +162,33 @@ run time the constant `true` (`fitsWordImpl`), so a branch on it costs nothing i
 
 Trusted: sound when `n` is the number of scalars of a storage that exists in memory (a storage of
 `USize.size` or more scalars does not fit the address space). The callers pass the size
-`nI * nX` of a tensor's storage (`Tensor.getImpl`, `Tensor.setImpl`) and compute its offsets in
-`USize` in the `true` branch, with the `Nat` specification in the other. -/
+`nI * nX` of a tensor's storage (`Tensor.getImpl`, `Tensor.setImpl`), and the element reads of the sparse
+formats (`CsrMatrix.getImpl`, `CscMatrix.getImpl`, `SparseVector.getImpl`) pass the number of entries of
+their index arrays (the words of a `Buffer UInt32`/`Buffer UInt64`, the elements of an `Array Nat`) and the
+size `nnz * nX` of their values; they compute their offsets in `USize` in the `true` branch, with the `Nat`
+specification in the other. A size that is the size of no storage (the inner dimension of a sparse matrix)
+is tested with `fitsUSize`, never with `fitsWord`. -/
 @[implemented_by fitsWordImpl] def fitsWord (n : Nat) : Bool := decide (n < USize.size)
 
 theorem lt_usize_size_of_fitsWord {n : Nat} (h : fitsWord n = true) : n < USize.size := by
   simpa [fitsWord] using h
+
+/-- Whether `n` is below `USize.size`, by an exact test with no trust (a sufficient condition): `n` is at most
+the largest scalar `Nat`, `USize.size / 2 - 1` (`LEAN_MAX_SMALL_NAT`, `2 ^ 63 - 1` on a 64-bit and
+`2 ^ 31 - 1` on a 32-bit platform). The bound is a closed constant computed once, so for a scalar `n` the test
+is one machine comparison (`Nat.decLe` of two scalars): no big-number call is reached and no `Nat` is
+formed. A larger `n` fails the test, also where it is below `USize.size`; the caller then runs its `Nat`
+specification. It is the test of a dimension that is the size of no storage (the inner dimension of a
+sparse matrix, the length of a sparse vector), which `fitsWord` may not be applied to. Not
+`decide (n < USize.size)`: `USize.size` is a big number, so that comparison calls `lean_nat_big_lt`. Not the
+shift test `n >>> 63 = 0` of `RcoNatFast.hi64`: the shift forms a `Nat`, released after the test (a `dec`
+in a caller's loop), and `63` is right on a 64-bit platform only. -/
+@[inline] def fitsUSize (n : Nat) : Bool := decide (n ≤ USize.size / 2 - 1)
+
+theorem lt_usize_size_of_fitsUSize {n : Nat} (h : fitsUSize n = true) : n < USize.size := by
+  have h1 : n ≤ USize.size / 2 - 1 := of_decide_eq_true h
+  have h2 := USize.size_pos
+  omega
 
 /-- The default flat storage for `X`. -/
 class HasDefaultFlatRepr (X : Type u) (Ks : outParam (Type v))

@@ -9,7 +9,8 @@ public import Mathlib.Logic.Equiv.Fin.Basic
 # `IndexType`
 
 The class `IndexType I n` (`I` is in bijection with `Fin n`, with `toFin`/`fromFin`) and its basic
-lemmas: `fromFin_toFin`, `toFin_fromFin`, `fromFin_eq_of_val`, `equivFin`, `sum_fromFin`, `card_eq`, `ofEquiv`.
+lemmas: `fromFin_toFin`, `toFin_fromFin`, `fromFin_eq_of_val`, `toNat_toUSize_lt`, `toNat_toUSize_of_lt`, `equivFin`,
+`sum_fromFin`, `card_eq`, `ofEquiv`.
 
 The instances are in `NumLean/Index/Instances/IndexType.lean`: `Empty`, `Unit`, `Fin n`, `Bool`,
 products `α × β` and sums `α ⊕ β`.
@@ -64,6 +65,17 @@ theorem fromFin_eq_of_val (i : I) (q : Nat) (hq : q < n) (h : q = (toFin i).1) :
     (fromFin ⟨q, hq⟩ : I) = i := by
   rw [show (⟨q, hq⟩ : Fin n) = toFin i from Fin.ext h]
   exact fromFin_toFin i
+
+/-- The machine word of an index is a position below `n`, for every `n`: it is `toFin i` reduced modulo the
+word size. -/
+theorem toNat_toUSize_lt (i : I) : (toUSize i).toNat < n := by
+  rw [toUSize_eq, Nat.toUSize_eq, USize.toNat_ofNat']
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (toFin i).2
+
+/-- The machine word of an index is `toFin i` when `n < USize.size`. -/
+theorem toNat_toUSize_of_lt (i : I) (h : n < USize.size) : (toUSize i).toNat = (toFin i).1 := by
+  rw [toUSize_eq, Nat.toUSize_eq, USize.toNat_ofNat']
+  exact Nat.mod_eq_of_lt (Nat.lt_trans (toFin i).2 h)
 
 /-- `I` is in bijection with `Fin n`. -/
 def equivFin : I ≃ Fin n where

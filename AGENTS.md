@@ -20,7 +20,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
 - Every `unsafe` declaration has a docstring with the logical definition it implements and the assumption that makes it sound.
 - Find trusted code with `python3 -I scripts/check_trusted.py` (allow-list `scripts/trusted_allowlist.txt`).
 - The kernel instances (`instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer`, `instLawfulComplexTensorKernelOpsOfArrayType`) trust that the loops evaluate in the order of the `Vector.tensorSum` and `Fin.foldl` specifications; nothing in the logic checks it.
-- `fitsWord` (`NumLean/Storage/HasFlatRepr.lean`) is `decide (n < USize.size)` in the logic and the constant `true` at run time: it trusts that a storage in memory has fewer than `USize.size` scalars. `Tensor.getImpl`/`setImpl` branch on it and compute offsets in `USize`; their equality with `Tensor.get`/`set` is proved (`@[csimp]`). Pinned by `Tests/IR/IdxIR.lean` (b).
+- `fitsWord` (`NumLean/Storage/HasFlatRepr.lean`) is `decide (n < USize.size)` in the logic and the constant `true` at run time: it trusts that a storage in memory has fewer than `USize.size` scalars. `Tensor.getImpl`/`setImpl` branch on it and compute offsets in `USize`; their equality with `Tensor.get`/`set` is proved (`@[csimp]`). Pinned by `Tests/IR/IdxIR.lean` (b). The element reads `CsrMatrix.getImpl`, `CscMatrix.getImpl` and `SparseVector.getImpl` branch on it with the numbers of entries of their index arrays and the size of their values (`@[csimp]` too); the inner dimension, the size of no storage, is tested exactly by `fitsUSize`. Pinned by `Tests/IR/SparseAccessIR.lean` (e).
 - Tests that pin the kernel loops bit for bit: `Tests/Interface/TensorKernelLayouts.lean`, `ComplexTensorKernelLayouts.lean`, `TensorKernelBuffer.lean`, `Tests/Tensor/TensorMapEval.lean`, `ComplexTensorMap.lean`.
 - Tests that pin their code generation: `Tests/IR/TensorKernelIR.lean`, `ComplexTensorKernelIR.lean`.
 - Tests that pin the native gemm and fresh outputs: `Tests/Interface/GemmBatchConj.lean`, `Tests/Tensor/MatMulNoFill.lean`.
@@ -193,7 +193,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Sparse/SparseMatrixSymmetry.lean`: Symmetry of a square sparse matrix
   - `Sparse/SparseVector.lean`: `SparseVector X I`: a vector with stored entries at some of its positions
   - `Sparse/SparseVectorPattern.lean`: `SparseVector.Pattern n`: the positions of the stored entries
-  - `Sparse/Internal/`: tier 3, 63 files
+  - `Sparse/Internal/`: tier 3, 64 files
     - `Sparse/Internal/BlockMatrixProduct/`: tier 3, 10 files
     - `Sparse/Internal/Compressed/`: tier 3, 7 files
     - `Sparse/Internal/CooTensor/`: tier 3, 7 files
@@ -203,7 +203,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Sparse/Internal/SparseMatrixProduct/`: tier 3, 10 files
     - `Sparse/Internal/SparseMatrixSubmatrix/`: tier 3, 7 files
     - `Sparse/Internal/SparseMatrixSymmetry/`: tier 3, 4 files
-    - `Sparse/Internal/SparseVector/`: tier 3, 11 files
+    - `Sparse/Internal/SparseVector/`: tier 3, 12 files
 - `Storage/`: Storage: packed arrays of scalars
   - `Storage/Buffer.lean`: `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
   - `Storage/BufferBuild.lean`: `Buffer K`: uninitialised memory and in-place construction
@@ -258,7 +258,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Tensor/Algebra/ToRn.lean`: The exact real image `toRn` of a tensor
     - `Tensor/Algebra/ViewProducts.lean`: Matrix products of views
   - `Tensor/Instances/`: tier 2, 2 files
-  - `Tensor/Internal/`: tier 3, 26 files
-    - `Tensor/Internal/Compressed/`: tier 3, 6 files
+  - `Tensor/Internal/`: tier 3, 27 files
+    - `Tensor/Internal/Compressed/`: tier 3, 7 files
     - `Tensor/Internal/GatherAt/`: tier 3, 3 files
     - `Tensor/Internal/Notation/`: tier 3, 3 files

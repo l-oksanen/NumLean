@@ -497,6 +497,76 @@ decreasing_by
     have := toNat_midpoint lo hi hlt
     omega
 
+/-- The position of the entry `v` among the positions `lo ≤ k < hi` of the store `s`, compared as `USize`s:
+the bisection `lowerBoundLoop` for the first entry not below `v`, then `r` if `r < hi` and its entry is `v`,
+and the sentinel `nx` otherwise. Neither dispatch nor allocation: it answers a `USize`, not an `Option`. The
+search of a segment (`CompressedPattern.Internal.searchSegment`) runs it on `sp[o] ≤ k < sp[o + 1]`, and the
+read `v[i]` of a sparse vector on `0 ≤ k < nnz`. -/
+@[inline] def searchSorted {ι : Type} [IndexInteger ι] (s : Store ι) (nx lo hi : USize)
+    (hhi : hi.toNat ≤ size s) (v : USize) : USize :=
+  let r := lowerBoundLoop s (fun e => decide (toUSize e < v)) lo hi hhi
+  if hr : r < hi then
+    if toUSize (uget s r (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hr) hhi)) = v then r else nx
+  else nx
+
+/-- The last step of `searchSorted`, at the lower bound `r` of a range ending at `hi = stop`: `r` if it is in
+the range and its entry is `v`, the sentinel `nx = n` otherwise, which is `pickAt` on the entries. The entries
+must be below `USize.size` (`hb`), so that comparing them as `USize`s compares their values. -/
+theorem toNat_pickSorted {ι : Type} [IndexInteger ι] {x : Quot (Storage.Equiv (n := n))} {s : Store ι}
+    {h : size s = n} (hx : Quot.mk _ (wrap s h) = x) (hb : ∀ i : Fin n, entry x i < USize.size)
+    {nx : USize} (hnx : nx.toNat = n) {hi : USize} (hhi : hi.toNat ≤ size s) {stop : Nat}
+    (hstop : hi.toNat = stop) (r v : USize) :
+    (if hr : r < hi then
+        if toUSize (uget s r (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hr) hhi)) = v then r
+        else nx
+      else nx).toNat =
+      match pickAt n stop (entry x) v.toNat r.toNat with
+      | some k => k.1
+      | none => n := by
+  unfold pickAt
+  by_cases hlt : r < hi
+  · have hlt' := USize.lt_iff_toNat_lt.mp hlt
+    have hrs : r.toNat < size s := by omega
+    have hrn : r.toNat < min stop n := by omega
+    have hval : (toUSize (uget s r hrs)).toNat = entry x ⟨r.toNat, by omega⟩ := by
+      rw [toNat_toUSize _ (toNat_uget_lt_of_entry_lt hx hb r hrs), toNat_uget_eq_entry hx]
+    simp only [hlt, ↓reduceDIte, hrn]
+    by_cases hv : toUSize (uget s r hrs) = v
+    · have hv' : entry x ⟨r.toNat, by omega⟩ = v.toNat := by rw [← hval, hv]
+      simp only [hv, ↓reduceIte, hv']
+    · have hv' : ¬ entry x ⟨r.toNat, by omega⟩ = v.toNat := fun h =>
+        hv (USize.toNat_inj.mp (by rw [hval, h]))
+      simp only [hv, ↓reduceIte, hv', hnx]
+  · have hrn : ¬ r.toNat < min stop n := fun h => hlt (USize.lt_iff_toNat_lt.mpr (by omega))
+    simp only [hlt, ↓reduceDIte, hrn, hnx]
+
+/-- **The search with a sentinel.** On a store linked to `x` (`hx`) whose entries are below `USize.size`
+(`hb`), with the sentinel `nx = n`, `searchSorted` on `lo ≤ k < hi` answers the position that
+`findSortedFn n lo hi (entry x) v` finds, or `n` if it finds none. -/
+theorem toNat_searchSorted {ι : Type} [IndexInteger ι] {x : Quot (Storage.Equiv (n := n))} {s : Store ι}
+    {h : size s = n} (hx : Quot.mk _ (wrap s h) = x) (hb : ∀ i : Fin n, entry x i < USize.size)
+    {nx : USize} (hnx : nx.toNat = n) (lo hi : USize) (hhi : hi.toNat ≤ size s) (v : USize) :
+    (searchSorted s nx lo hi hhi v).toNat =
+      match findSortedFn n lo.toNat hi.toNat (entry x) v.toNat with
+      | some k => k.1
+      | none => n := by
+  have hentry : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) =
+      (fun k => if h : k < n then entry x ⟨k, h⟩ else 0) k.toNat := by
+    intro k hk
+    rw [toNat_uget_eq_entry hx]
+    simp only [show k.toNat < n by omega, ↓reduceDIte]
+  have hbelow : ∀ (k : USize) (hk : k.toNat < size s),
+      decide (toUSize (uget s k hk) < v) = decide (toNat (uget s k hk) < v.toNat) := by
+    intro k hk
+    rw [decide_eq_decide, USize.lt_iff_toNat_lt,
+      toNat_toUSize _ (toNat_uget_lt_of_entry_lt hx hb k hk)]
+  have hr := toNat_lowerBoundLoop s (fun e => decide (toUSize e < v)) v.toNat hbelow
+    (fun k => if h : k < n then entry x ⟨k, h⟩ else 0) hentry lo hi hhi
+  have hmin : min hi.toNat n = hi.toNat := Nat.min_eq_left (h ▸ hhi)
+  unfold findSortedFn
+  rw [hmin, ← hr]
+  exact toNat_pickSorted hx hb hnx hhi rfl _ v
+
 /-- The meaning of `findSorted`: the bisection on the `Nat` entries (`findSortedFn`). The cold formula of
 the size rule. -/
 @[noinline] def findSortedFormula (x : Quot (Storage.Equiv (n := n))) (start stop v : Nat) :

@@ -51,6 +51,11 @@ that comparison as the hypothesis `hn`, so the kernel's `USize` positions are ex
 a check of its own. Otherwise it runs the formula. An array of `USize.size` entries or more does not fit
 in memory, so the formula never runs in practice: it is the one cold branch of the compiled code. (The
 logic has no bound `size < USize.size` for `Array` or `Buffer`, so the proof needs this test.)
+`matchStorage` is the match alone, with no test: `withStorage` is the test followed by `matchStorage`. An
+operation that runs in a caller's loop takes the bound as a hypothesis and calls `matchStorage` (the element
+reads `A[i, j]` and `v[i]`, `Tensor/Internal/Compressed/Get.lean` and `Sparse/Internal/SparseVector/Get.lean`),
+because the comparison with the big constant `USize.size` is a big-number call on every read; its callers have
+the bound from `fitsWord`, which is free at run time.
 
 **The link `hx`.** The kernel receives `hx : Quot.mk _ (IndexInteger.wrap s h) = x`: the store `s` is a
 representative of `x`. Through it the entries and invariants of `x` (`Bounded`, `Sorted`, `OffsetsValid`,
@@ -153,30 +158,73 @@ theorem uentry_eq (x : Quot (Storage.Equiv (n := n))) (i : USize) (hi : i.toNat 
     uentry x i hi = (entry x ⟨i.toNat, hi⟩).toUSize := by
   induction x using Quot.ind with | _ a => exact Storage.ugetUSize_eq a i hi
 
+/-- Run `k` on the stored entries of `x`, at the entry type of its storage: one match, with no size test. `k`
+receives the store `s`, its size and the link `hx` of `s` to `x`; `hk` says that it computes the same value on
+any two storages of `x`, so the result is that value (`matchStorage_eq`). This is the match of `withStorage`,
+for a caller that has the size bound its kernel needs from elsewhere (the element reads
+`CompressedLayout.Internal.getUSize` and `SparseVector.Internal.getUSize` have it from `fitsWord`, which is free
+at run time, where the test of `withStorage` would be a big-number comparison on every read).
+
+There is no argument for the value itself, only the proof `hk`: a value argument is dead code that the
+compiler removes late, after it has fixed the parameters of the specialised copy of the caller, so every
+`Nat` that the value mentions (the dimensions of a matrix, `a * b` for a product index) would stay a
+parameter, computed at every call. The result type `α` is any type, not a proposition, so the lift through
+the quotient is `Quot.hrecOn` over the equal propositions `q = x`; its well-definedness is a `HEq` fact,
+proved with Mathlib's `Function.hfunext` from `hk`. -/
+@[inline] def matchStorage {α : Type u} (x : Quot (Storage.Equiv (n := n)))
+    (k : {ι : Type} → [IndexInteger ι] → (s : Store ι) → (h : size s = n) →
+      Quot.mk _ (wrap s h) = x → α)
+    (hk : ∀ {ι : Type} [IndexInteger ι] (s : Store ι) (h : size s = n) (hx : Quot.mk _ (wrap s h) = x)
+      {ι' : Type} [IndexInteger ι'] (s' : Store ι') (h' : size s' = n) (hx' : Quot.mk _ (wrap s' h') = x),
+      k s h hx = k s' h' hx') : α :=
+  Quot.hrecOn (motive := fun q => q = x → α) x
+    (fun a hx => match a, hx with
+      | .u32 data h, hx => k (ι := UInt32) data h hx
+      | .u64 data h, hx => k (ι := UInt64) data h hx
+      | .nat data h, hx => k (ι := Nat) data h hx)
+    -- both sides are values of `k`; `Function.hfunext` over the equal propositions `_ = x`
+    (fun a b hab => Function.hfunext (by rw [Quot.sound hab]) fun ha hb _ => heq_of_eq <| by
+      rcases a with ⟨data, h⟩ | ⟨data, h⟩ | ⟨data, h⟩ <;>
+      rcases b with ⟨data', h'⟩ | ⟨data', h'⟩ | ⟨data', h'⟩ <;>
+      exact hk _ _ _ _ _ _)
+    rfl
+
+/-- `matchStorage` is the value `value` that its function computes on every storage. -/
+theorem matchStorage_eq {α : Type u} (x : Quot (Storage.Equiv (n := n)))
+    (k : {ι : Type} → [IndexInteger ι] → (s : Store ι) → (h : size s = n) →
+      Quot.mk _ (wrap s h) = x → α)
+    (hk : ∀ {ι : Type} [IndexInteger ι] (s : Store ι) (h : size s = n) (hx : Quot.mk _ (wrap s h) = x)
+      {ι' : Type} [IndexInteger ι'] (s' : Store ι') (h' : size s' = n) (hx' : Quot.mk _ (wrap s' h') = x),
+      k s h hx = k s' h' hx')
+    (value : α) (hv : ∀ {ι : Type} [IndexInteger ι] (s : Store ι) (h : size s = n)
+      (hx : Quot.mk _ (wrap s h) = x), k s h hx = value) :
+    matchStorage x k hk = value := by
+  induction x using Quot.ind with | _ a => ?_
+  rcases a with ⟨data, h⟩ | ⟨data, h⟩ | ⟨data, h⟩ <;> exact hv _ _ _
+
+/-- The well-definedness of `matchStorage` from a value that `k` computes on every storage. -/
+theorem matchStorage_wd {α : Type u} {x : Quot (Storage.Equiv (n := n))}
+    {k : {ι : Type} → [IndexInteger ι] → (s : Store ι) → (h : size s = n) →
+      Quot.mk _ (wrap s h) = x → α}
+    {value : α} (hv : ∀ {ι : Type} [IndexInteger ι] (s : Store ι) (h : size s = n)
+      (hx : Quot.mk _ (wrap s h) = x), k s h hx = value)
+    {ι : Type} [IndexInteger ι] (s : Store ι) (h : size s = n) (hx : Quot.mk _ (wrap s h) = x)
+    {ι' : Type} [IndexInteger ι'] (s' : Store ι') (h' : size s' = n) (hx' : Quot.mk _ (wrap s' h') = x) :
+    k s h hx = k s' h' hx' :=
+  (hv s h hx).trans (hv s' h' hx').symm
+
 /-- Run `k` on the stored entries of `x`, at the entry type of its storage, if `n < USize.size`, and the
 formula otherwise (the size rule of the module docstring). `k` receives the store `s`, its size, the size
 rule `n < USize.size` and the link `hx` of `s` to `x`; `hk` says that it computes the formula on every
-storage, so the result is the formula (`withStorage_eq`). One comparison and one match, outside every
-loop. The result type `α` is any type, not a proposition, so the lift through the quotient is
-`Quot.hrecOn` over the equal propositions `q = x`; its well-definedness is a `HEq` fact, proved with
-Mathlib's `Function.hfunext` from `hk`. -/
+storage, so the result is the formula (`withStorage_eq`). One comparison and one match (`matchStorage`),
+outside every loop. -/
 @[inline] def withStorage {α : Type u} (x : Quot (Storage.Equiv (n := n))) (formula : Unit → α)
     (k : {ι : Type} → [IndexInteger ι] → (s : Store ι) → (h : size s = n) → n < USize.size →
       Quot.mk _ (wrap s h) = x → α)
     (hk : ∀ {ι : Type} [IndexInteger ι] (s : Store ι) (h : size s = n) (hn : n < USize.size)
       (hx : Quot.mk _ (wrap s h) = x), k s h hn hx = formula ()) : α :=
   if hn : n < USize.size then
-    Quot.hrecOn (motive := fun q => q = x → α) x
-      (fun a hx => match a, hx with
-        | .u32 data h, hx => k (ι := UInt32) data h hn hx
-        | .u64 data h, hx => k (ι := UInt64) data h hn hx
-        | .nat data h, hx => k (ι := Nat) data h hn hx)
-      -- both sides are the formula; `Function.hfunext` over the equal propositions `_ = x`
-      (fun a b hab => Function.hfunext (by rw [Quot.sound hab]) fun ha hb _ => heq_of_eq <| by
-        rcases a with ⟨data, h⟩ | ⟨data, h⟩ | ⟨data, h⟩ <;>
-        rcases b with ⟨data', h'⟩ | ⟨data', h'⟩ | ⟨data', h'⟩ <;>
-        exact (hk _ _ hn _).trans (hk _ _ hn _).symm)
-      rfl
+    matchStorage x (fun s h hx => k s h hn hx) (matchStorage_wd fun s h hx => hk s h hn hx)
   else
     formula ()
 
@@ -189,9 +237,7 @@ theorem withStorage_eq {α : Type u} (x : Quot (Storage.Equiv (n := n))) (formul
     withStorage x formula k hk = formula () := by
   unfold withStorage
   split
-  · rename_i hn
-    induction x using Quot.ind with | _ a => ?_
-    rcases a with ⟨data, h⟩ | ⟨data, h⟩ | ⟨data, h⟩ <;> exact hk _ _ hn _
+  · exact matchStorage_eq _ _ (matchStorage_wd fun s h hx => hk s h _ hx) _ fun s h hx => hk s h _ hx
   · rfl
 
 variable {ι : Type} [IndexInteger ι]

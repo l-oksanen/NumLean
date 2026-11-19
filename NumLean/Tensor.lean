@@ -26,6 +26,7 @@ public import NumLean.Tensor.Instances.ScalarOf
 public import NumLean.Tensor.Internal.BucketCertificate
 public import NumLean.Tensor.Internal.BucketSort
 public import NumLean.Tensor.Internal.Compressed.Entry
+public import NumLean.Tensor.Internal.Compressed.Get
 public import NumLean.Tensor.Internal.Compressed.Kernels
 public import NumLean.Tensor.Internal.Compressed.Positions
 public import NumLean.Tensor.Internal.Compressed.PositionsSpec

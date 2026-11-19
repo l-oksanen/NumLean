@@ -102,6 +102,12 @@ against it.
   `Nat`s, chosen from the bound. A kernel is written once over `IndexInteger` (`Storage/IndexInteger.lean`) and dispatched
   once on the storage.
 * **The dense meaning.** Every format has a `toDense`. The `getElem_…` theorems state what each operation does to the entries.
+* **Element access.** `A[i, j]` of a `CsrMatrix`/`CscMatrix` and `v[i]` of a `SparseVector` are a binary search. Compiled code
+  reads through `getImpl` (`@[csimp]`): the indices as machine words (`IndexType.toUSize`), one match per index array, a bisection
+  on `USize` positions over the unboxed 32- or 64-bit entries, one `HasFlatRepr.uget`, no allocation, and the matrix only read, so
+  a `for_all` loop over `A[i, j]` counts no references to it (`Tests/IR/SparseAccessIR.lean`). The sizes of the arrays are tested
+  by `fitsWord`; the inner dimension, the size of no array, by `fitsUSize`, one comparison, and from `2 ^ 63` (`2 ^ 31` on 32 bits)
+  on the `Nat` search runs. An element loop pays a search per entry: whole-matrix work stays in the kernels (`A *ᵥ x`).
 * **The operations, by file** (in `Sparse/`):
   * `CsrMatrix.ofDense`, `ofCoo`, `toCoo` and `CscMatrix.ofDense`, `ofCoo`, `toCoo` are in `CsrMatrix.lean` and `CscMatrix.lean`;
     `transpose` (which moves no data), `toCsc` and `toCsr` are in `CsrCscConversion.lean`;
@@ -116,7 +122,8 @@ against it.
   `Tensor.countOffsets` (`Tensor/Bucket.lean`), the gather through an index table `Tensor.gatherAt` (`Tensor/Gather.lean`), and
   the scatters `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks` (`Interface/ArrayTypeScatter.lean`).
 * **The kernel rule.** Each operation is one call of its kernel, and its meaning is a theorem about the kernel; there is no
-  `implemented_by`. The only trusted code is the view `IndexArray.unsafeStorage` for foreign code and tests.
+  `implemented_by`. The only trusted code is the view `IndexArray.unsafeStorage` for foreign code and tests; the element reads
+  branch on `fitsWord` (`Storage/HasFlatRepr.lean`) as the reads of a `Tensor` do.
   `python3 -I scripts/check_trusted.py` lists the trusted sites of all of `NumLean/` and compares them with the allow-list `scripts/trusted_allowlist.txt`; `scripts/lint-layout.sh` runs it.
 * **Tests and benchmarks.** The sparse-format tests are in `Tests/Sparse/`; the tests of `IndexArray` and `IndexInteger` are in `Tests/Storage/`, those of gather, the compressed pattern and the segment loop in `Tests/Tensor/`, the block layout in `Tests/SmallTensor/`. The IR tests, which check the generated code, are in `Tests/IR/`. The run-time tests are registered in `Tests.lean` and run under `lake test`.
   The benchmark is `sparseBenchmark`, run by `scripts/bench_sparse.sh <spmv|bsrmv|select>` against the C baselines of `Benchmarks/CBaseline/sparse/`.

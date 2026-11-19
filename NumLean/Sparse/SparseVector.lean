@@ -13,6 +13,7 @@ public import NumLean.Storage.HasFlatRepr.Lawful
 public import NumLean.Sparse.Internal.SparseVector.AxpySpec
 public import NumLean.Sparse.Internal.SparseVector.Dot
 public import NumLean.Tensor.Gather
+public import NumLean.Sparse.Internal.SparseVector.Get
 
 /-!
 # `SparseVector X I`: a vector with stored entries at some of its positions
@@ -33,7 +34,8 @@ statements speak `Nat` positions and no signature mentions the width of the inde
 ## `x[i]` and `toDense`
 
 `x[i]` is the stored value if `i` is a stored position and `0` otherwise, found by binary search
-(`IndexArray.findSorted`). `toDense x : Tensor X I` has the entries `x[i]` (`getElem_toDense`) and is
+(`IndexArray.findSorted`). Compiled code reads through `getImpl` (`@[csimp]`): the index as a machine word
+(`IndexType.toUSize`), the bisection on `USize` positions over the unboxed index words, no allocation. `toDense x : Tensor X I` has the entries `x[i]` (`getElem_toDense`) and is
 the meaning that every operation speaks of; `getElem_toDense_index` and `getElem_toDense_of_forall_ne`
 characterize it without the search.
 
@@ -93,6 +95,34 @@ variable [Zero X]
 otherwise. -/
 def get (x : SparseVector X I) (i : I) : X :=
   Tensor.Internal.entry x.values (x.indices.findSorted 0 x.nnz (toFin i).1)
+
+/-- `x.get i` taking its arguments borrowed: the branch of `getImpl` where the size test fails. It is the body
+of `get` written out (more than one call), so that its specialisation stays a call: a specialisation that is
+one call is inlined into the caller, and `findSorted` takes the positions owned, so a caller's loop would count
+references to the vector. The index conversion `toFin` is in it, out of the caller. -/
+@[noinline] def Internal.getCold (x : @& SparseVector X I) (i : @& I) : X :=
+  Tensor.Internal.entry x.values (x.indices.findSorted 0 x.nnz (toFin i).1)
+
+/-- The run-time body of `get` (`get_eq_getImpl`): the index goes through `IndexType.toUSize`, and the search
+and the value read run on machine words (`SparseVector.Internal.getUSize`: one match on the storage of the
+positions, a bisection on `USize` positions over unboxed entries, `HasFlatRepr.uget` of the value, no
+allocation). The sizes are tested by `getFit`: `fitsWord` of the sizes of the arrays (the constant `true` in
+compiled code) and one comparison of scalars on the length `nI`, which is the size of no storage; where that
+test fails, the `Nat` search of `get` (`Internal.getCold`) runs. Every argument is read, none consumed. -/
+@[inline] def getImpl (x : SparseVector X I) (i : I) : X :=
+  if h : Internal.getFit nI x.nnz nX then
+    Internal.getUSize x.pattern x.values (Internal.getFit_spec h) (IndexType.toUSize i)
+  else Internal.getCold x i
+
+/-- Compiled code reads `x[i]` through `getImpl`. -/
+@[csimp] theorem get_eq_getImpl : @get = @getImpl := by
+  funext X I Ks K nX nI _ _ _ _ _ x i
+  unfold getImpl
+  split
+  · rename_i h
+    rw [Internal.getUSize_eq, IndexType.toNat_toUSize_of_lt i (Internal.getFit_spec h).2.2]
+    rfl
+  · rfl
 
 instance : GetElem (SparseVector X I) I X (fun _ _ => True) where
   getElem x i _ := x.get i

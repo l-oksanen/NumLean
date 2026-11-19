@@ -1803,6 +1803,15 @@ the closing part of section 7. Sections 5 and 6 were written at the start of the
 - Step s20. `SparseVector.Internal.entryList` (`Sparse/Internal/SparseVector/MergeSpec.lean`) is `(IndexInteger.toList s).zip (valueList v (size s) hv)`: the key half is `toList` (`Storage/IndexIntegerLemmas.lean`), no longer an `ofFn` over `(wrap s rfl).get`. New: `valueList` (the blocks of the flat values as a list of `X`), `length_valueList`, `valueList_push` (pushing a block that keeps the old blocks and has `e` as the new block appends `e`; the value half, from `HasFlatRepr` block reads only), `entryList_eq_ofFn` (the old definition as a lemma, for `drop_entryList` and `entryList_eq_entries`). `entryList_push` is `toList_push`, `valueList_push` and `List.zip_append`; it no longer proves the keys by hand with `get_wrap_push_lt`/`get_wrap_push_size`, and its hypothesis `hU : size idx < USize.size` is gone (the five call sites in `mergeLoop_sim` lose their argument). `entryList_mergeLoop`, `mergeKernel_spec` and the other statements are unchanged.
 - `SparseVector.Internal.mergeLoop` (`Merge.lean`): the two entries of a two-sided position are read with `HasFlatRepr.uget xv (i * nX.toUSize)` and `HasFlatRepr.uget yv (j * nX.toUSize)` instead of `HasFlatRepr.get xv (i.toNat * nX)`; `mergeLoop` has no `Nat` offset (the offsets `ox.1`/`oy.1` the loop already had for `pushBlock` are reused). In `mergeLoop_sim` the equal-key case rewrites the two reads to `get` with `uget_eq` and `HasFlatRepr.get_congr`.
 
+- Step s29 (element access on machine words). `CompressedPattern.Internal.toNat_pickSegment` (`Tensor/Internal/Compressed/SearchSegment.lean`)
+  -> `IndexArray.Internal.toNat_pickSorted` (`Storage/Internal/IndexArray/Kernels.lean`): the same last step of the search, stated on any
+  store linked to an array whose entries are below `USize.size` instead of on the indices of a pattern. `searchSegment` is now
+  `IndexArray.Internal.searchSorted` (new: the bisection `lowerBoundLoop` and the equality test with the sentinel, on a range `lo ≤ k < hi`
+  of one store) on the clamped segment, so its search is written once with the sparse-vector read; `toNat_searchSegment_of_lt` keeps its
+  statement and is proved by the new `toNat_searchSorted`. `withStorage` (statement and IR unchanged) is its size test followed by the new
+  `IndexArray.Internal.matchStorage`, the match alone. Nothing public was deleted; `CsrMatrix.get`, `CscMatrix.get`, `SparseVector.get`
+  and their statements are unchanged and get a run-time body each (`getImpl`, `@[csimp] get_eq_getImpl`).
+
 #### 2. Moved and renamed declarations
 
 Step s3 (raw accessors written once over `IndexWord`; the 32/64 pairs are deleted, not kept as aliases):
@@ -1918,6 +1927,52 @@ Step s19: `decideMem`, `sortedLT_toList` and `eq_of_mem` (namespace `SparseVecto
   `Fin` of `ofFnBlocks` and back (`USize.toNat`, then `USize.ofNat` of `i.val.toUSize`) and converts `nX` by
   `USize.ofNat` at every entry; this is the counter of `ArrayType.ofFnBlocks`, for a later step of item 8.
   `Tests/IR/SparseAccessIR.lean` pins all of this (its docstring lists what each family may contain).
+
+- Step s29 (`A[i, j]` and `v[i]` on machine words, decision of 2026-11-19 on s29, option (B), exact).
+  - **The bodies.** `CsrMatrix.getImpl`, `CscMatrix.getImpl` and `SparseVector.getImpl` (`@[inline]`, attached by `@[csimp]` theorems placed
+    before the `GetElem` instances, so that the instances compile to them; no `implemented_by`) take the indices through
+    `IndexType.toUSize` and branch on `getFit`. In the hot branch, `CompressedLayout.Internal.getUSize` (`Tensor/Internal/Compressed/Get.lean`)
+    matches on the storage of the pointers and calls `getInner`, which matches on the storage of the indices and calls `getKernel`:
+    `searchSegment` (the bisection on `USize` positions over the unboxed words, the sentinel `nnz`, no `Option`) and
+    `Tensor.Internal.entryAt` (new, `Tensor/Internal/Compressed/Entry.lean`: `HasFlatRepr.uget` at `r * nX`, `0` at the sentinel; `entryAt_eq`
+    relates it to `entry`). `SparseVector.Internal.getUSize` (`Sparse/Internal/SparseVector/Get.lean`) is one match and a kernel on
+    `searchSorted` over `0 ≤ k < nnz`. Proofs: `getKernel_eq` from `toNat_searchSorted` and `entryAt_eq`; the cold branch is `rfl`.
+  - **The size tests.** `getFit` is `fitsWord` of the number of pointers, of `nnz` and of `nnz * nX` (sizes of storages in memory, the
+    constant `true` at run time; `fitsWord`'s docstring and the trusted section of `AGENTS.md` name the new callers; no new trusted site,
+    `check_trusted.py` unchanged) and `fitsUSize` of the inner dimension (`nJ` of CSR, `nI` of CSC and of a sparse vector). `fitsUSize n`
+    (new, `Storage/HasFlatRepr.lean`, next to `fitsWord`) is `decide (n ≤ USize.size / 2 - 1)`: the bound is the largest scalar `Nat`
+    (`LEAN_MAX_SMALL_NAT`, right on 32 and 64 bits), a closed constant computed once, so for a dimension below `2 ^ 63` the test is one
+    comparison of two scalars (`lean_nat_dec_le`, whose big-number branch is not reached); `lt_usize_size_of_fitsUSize` is the
+    sufficiency proof. It does not reuse the shift test of `RcoNatFast.hi64` (`n >>> 63 = 0`): the shift forms a `Nat` that is released
+    after the test (a `dec` in a caller's loop) and `63` is right on 64 bits only. A dimension from `2 ^ 63` on takes the `Nat` search;
+    `Tests/Sparse/CsrMatrixRun.lean` (`checkWideInner`) checks it on the counterexample of the decision (`2 ^ 64 + 8` columns, one entry
+    at `5`: `A[0, 5] = 7`, `A[0, 2 ^ 64 + 5] = 0`, and the same for `v[i]`).
+  - **The recorded exception of item 8.** The test `fitsUSize` is the one `Nat` operation of `A[i, j]` and `v[i]`: one `Nat.decLe`
+    per read. It depends on the dimension only, but the compiler moves no code out of a loop, so in a `for_all` loop it is evaluated per
+    element; it is a scalar comparison and reaches no big-number call for a dimension below `2 ^ 63`.
+  - **`matchStorage` has no value argument.** Its well-definedness is stated pairwise (`k s = k s'` on any two storages,
+    `matchStorage_wd` builds it from a value). A value argument (`L.get …`) is dead code that the compiler removes only after it has fixed
+    the parameters of the specialised `getInner`, so the dimensions of the matrix stayed parameters, and for a product row index
+    `Fin a × Fin b` the caller computed `a * b` (`Nat.mul`) at every read.
+  - **Three shapes the specialiser needs** (each found in the IR): the function of each match is one call, so `getUSize` passes the layout
+    whole to `getInner`, `getInner` binds `L.values` before its match and passes arrays to `getKernel` (a projection inside the function
+    made the three branches share one copy with the instance as an object, and a kernel that took the layout made `getInner` keep the
+    dimensions); the cold branches `CsrMatrix.Internal.getCold`, `CscMatrix.Internal.getCold`, `SparseVector.Internal.getCold` take their
+    arguments borrowed and are written as the body of `get` (more than one call): a specialisation of a one-call function is inlined, and
+    `CompressedLayout.get` takes the layout owned, which put an `inc` of the matrix into the caller's loop. The conversions `toFin` are in
+    them, so the product index costs no `Nat` arithmetic in the caller.
+  - **IR test (`Tests/IR/SparseAccessIR.lean` (e)).** The code each probe reaches (its call graph: specialised kernels are shared between
+    probes with the same instances) passes the hot-path preset with `Nat.decLe` exempted, has no `UInt32.toNat`/`UInt64.toNat`/`USize.toNat`,
+    `Option.some`, closure or `findSorted`, reads both word widths, and has 9 kernels (CSR, CSC, CSR at a product row) or 3 (the vector);
+    the probes have no `inc`/`dec`. The loop `for_all i, j, s := s + A[i, j] * x[j]`: the inner loop on the machine counter has the same
+    preset and one dimension test, and no reference counting but the `dec` of the loop counter made a `Fin` (`UInt64.toNat`, a scalar), which
+    a loop over `x[j]` alone has too, so the step's "no `inc x_`/`dec x_` lines" cannot hold literally for a `Fin` loop; every loop copy (the
+    outer loop and the `Nat` tails included) has no `inc`/`dec` on the matrix (an `obj` parameter or a projection) and takes the matrix
+    borrowed. The outer loop keeps the per-row set-up of the inner `for_all` (`Nat.shiftRight` of the bound by 63), which is `for_all`'s
+    own and not of the matrix. No `Idx32`/`Idx64` probes: no sparse type has an `UntypedIndex` instance. The assertions bite: a wrong kernel
+    count and a cold branch taking the matrix owned each fail the test.
+  - Not in this step: the benchmark of item 8 (random `A[i, j]`, `v[i]`, the element loop against `matVecMul`, with a C baseline) and the
+    entry access of `CooTensor`.
 
 #### 5. Element access before the changes
 
@@ -2244,6 +2299,15 @@ tests, the benchmark) are added by that step with their lines. The column "lines
   new `Tests/IR/SparseAccessIR.lean` (imported by `Tests.lean`): six `Nat`-valued probes (a), eight `USize`-valued probes
   (b), two value probes (c) and thirteen kernel probes (d), all passing. A temporary assertion that `idxArrayEntry`
   lacks `UInt64.toNat` failed as it should (the error "IR of … mentions UInt64.toNat") and was removed.
+- Step s29 (`A[i, j]`, `v[i]` on machine words): `lake build NumLeanAll Tests tests`: `Build completed successfully (8381 jobs).`, no
+  warning line; `lake exe tests` ends `tests done!`, exit 0 (it runs `checkWideInner` and the unchanged `A[i, j]`/`v[i]` checks of the
+  run tests at the nine pairs of widths); `scripts/lint-layout.sh` and `python3 -I scripts/check_trusted.py` exit 0. The C of `csrGetFin`
+  (`.lake/build/ir/Tests/IR/SparseAccessIR.c`): `lean_nat_dec_le(n, c)` with `c` the closed constant read by `lean_obj_once`, then
+  `lean_usize_of_nat` of the two indices and the `switch` on the storage of the pointers; `lean_nat_dec_le` is `lean_nat_le`, inline,
+  one comparison when both operands are scalars, so no `lean_nat_big_*` call is reached for a dimension below `2 ^ 63`. New files
+  `Tensor/Internal/Compressed/Get.lean` and `Sparse/Internal/SparseVector/Get.lean` (`NumLean/Tensor.lean`, `NumLean/Sparse.lean`
+  regenerated by `scripts/fix-imports.sh`, `AGENTS.md` by `lint-layout.sh --agents`); `Tests/IR/SparseAccessIR.lean` gains (e),
+  `Tests/Sparse/CsrMatrixRun.lean` gains `checkWideInner`.
 - The after-values of the IR (and the benchmarks) of this section are the exit criterion of the phase: the element-access IR tests and
   the benchmark of item 8 are what the later steps add; this section is what they are compared with.
 

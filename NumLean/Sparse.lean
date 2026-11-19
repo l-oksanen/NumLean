@@ -63,6 +63,7 @@ public import NumLean.Sparse.Internal.SparseMatrixSymmetry.Spec
 public import NumLean.Sparse.Internal.SparseVector.Add
 public import NumLean.Sparse.Internal.SparseVector.AxpySpec
 public import NumLean.Sparse.Internal.SparseVector.Dot
+public import NumLean.Sparse.Internal.SparseVector.Get
 public import NumLean.Sparse.Internal.SparseVector.Kernels
 public import NumLean.Sparse.Internal.SparseVector.Merge
 public import NumLean.Sparse.Internal.SparseVector.MergeDispatch

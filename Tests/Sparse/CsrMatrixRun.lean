@@ -271,8 +271,29 @@ def runConstruct : IO Unit := do
     for seed in [1, 2, 3] do
       checkProductIndex variant seed
 
+/-- `A[i, j]` and `v[i]` past `USize.size`: a matrix with `2 ^ 64 + 8` columns and a vector of that length, each
+with one stored entry at `5`. The inner dimension fails the size test `fitsUSize`, so the reads run the `Nat`
+search; a read that truncated the index to a `USize` would find the entry `5` at `2 ^ 64 + 5`. -/
+def checkWideInner : IO Unit := do
+  let n := 2 ^ 64 + 8
+  let ptr : IndexArray 2 := IndexArray.ofFn 2 (fun i => i.1) (fun i => i.2)
+  let ind : IndexArray 1 := IndexArray.ofFn n (fun _ => 5) (fun _ => by decide)
+  let values : Tensor Float64 (Fin 1) := Tensor.ofFn fun _ => 7.0
+  match (CsrMatrix.mk? ptr ind values : Option (CsrMatrix Float64 (Fin 1) (Fin n))) with
+  | none => check false "mk? rejected the matrix with 2 ^ 64 + 8 columns"
+  | some A =>
+    check (A[((0 : Fin 1), (⟨5, by decide⟩ : Fin n))] == 7.0) "A[0, 5], 2 ^ 64 + 8 columns"
+    check (A[((0 : Fin 1), (⟨2 ^ 64 + 5, by decide⟩ : Fin n))] == 0.0) "A[0, 2 ^ 64 + 5], 2 ^ 64 + 8 columns"
+    check (A[((0 : Fin 1), (⟨2 ^ 64, by decide⟩ : Fin n))] == 0.0) "A[0, 2 ^ 64], 2 ^ 64 + 8 columns"
+  match (SparseVector.mk? ind values : Option (SparseVector Float64 (Fin n))) with
+  | none => check false "mk? rejected the vector of length 2 ^ 64 + 8"
+  | some v =>
+    check (v[(⟨5, by decide⟩ : Fin n)] == 7.0) "v[5], length 2 ^ 64 + 8"
+    check (v[(⟨2 ^ 64 + 5, by decide⟩ : Fin n)] == 0.0) "v[2 ^ 64 + 5], length 2 ^ 64 + 8"
+
 def run : IO Unit := do
   runConstruct
+  checkWideInner
   for pb in bounds do
     for ib in bounds do
       if hpb : 0 < pb then

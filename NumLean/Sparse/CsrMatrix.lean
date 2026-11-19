@@ -2,6 +2,7 @@ module
 
 public import NumLean.Sparse.SparseVector
 public import NumLean.Tensor.Compressed
+public import NumLean.Tensor.Internal.Compressed.Get
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.Internal.CsrMatrix.ToDense
 public import NumLean.Sparse.Internal.CsrMatrix.Construct
@@ -30,8 +31,10 @@ statement and no signature mentions a width.
 ## `A[i, j]` and `toDense`
 
 `A[i, j]` is the stored value if `j` is stored in the row `i`, found by binary search in the row
-(`CompressedLayout.get`), and `0` otherwise. `toSparseVector A` is the same matrix as a sparse vector
-over `I × J` (the row-major linear positions, `getElem_toSparseVector`). `toDense A : Tensor X (I × J)`
+(`CompressedLayout.get`), and `0` otherwise. Compiled code reads through `getImpl` (`@[csimp]`): the indices as
+machine words (`IndexType.toUSize`), the bisection on `USize` positions over the unboxed index words, no
+allocation, and the matrix only read, so a loop that indexes it does not count references to it.
+`toSparseVector A` is the same matrix as a sparse vector over `I × J` (the row-major linear positions, `getElem_toSparseVector`). `toDense A : Tensor X (I × J)`
 has the entries `A[i, j]` (`getElem_toDense`); it is the scatter of `toSparseVector A`, a
 compiled expansion of the pointers and a compiled scatter, `O(nI * nJ + nnz)`, not `nI * nJ` searches
 (`toDense_toSparseVector`).
@@ -119,6 +122,40 @@ variable [Zero X]
 the row, and `0` otherwise. -/
 def get (A : CsrMatrix X I J) (i : I) (j : J) : X :=
   A.layout.get (toFin i) (toFin j)
+
+/-- `A.get i j` taking its arguments borrowed: the branch of `getImpl` where the size test fails. It is the
+body of `get` written out (more than one call), so that its specialisation stays a call: a specialisation
+that is one call is inlined into the caller, and `CompressedLayout.get` takes the layout owned, so a caller's
+loop would count references to the matrix. The index conversions `toFin` are in it, out of the caller. -/
+@[noinline] def Internal.getCold (A : @& CsrMatrix X I J) (i : @& I) (j : @& J) : X :=
+  Tensor.Internal.entry A.values (A.pattern.find (toFin i) (toFin j).1)
+
+/-- The run-time body of `get` (`get_eq_getImpl`): the indices go through `IndexType.toUSize`, and the
+search of the row and the value read run on machine words (`CompressedLayout.Internal.getUSize`: one match on
+the storage of the pointers and one on the storage of the indices, a bisection on `USize` positions over
+unboxed entries, `HasFlatRepr.uget` of the value, no allocation). The sizes are tested by `getFit`: `fitsWord`
+of the sizes of the arrays (the constant `true` in compiled code) and one comparison of scalars on the inner
+dimension `nJ`, which is the size of no storage; where that test fails, the `Nat` search of `get`
+(`Internal.getCold`) runs. Every argument is read, none consumed. -/
+@[inline] def getImpl (A : CsrMatrix X I J) (i : I) (j : J) : X :=
+  if h : CompressedLayout.Internal.getFit nI nJ A.nnz nX then
+    CompressedLayout.Internal.getUSize A.layout (CompressedLayout.Internal.getFit_spec h)
+      (IndexType.toUSize i) (IndexType.toNat_toUSize_lt i) (IndexType.toUSize j) (IndexType.toNat_toUSize_lt j)
+  else Internal.getCold A i j
+
+/-- Compiled code reads `A[i, j]` through `getImpl`. -/
+@[csimp] theorem get_eq_getImpl : @get = @getImpl := by
+  funext X I J Ks K nX nI nJ _ _ _ _ _ _ A i j
+  unfold getImpl
+  split
+  · rename_i h
+    have hfit := CompressedLayout.Internal.getFit_spec h
+    rw [CompressedLayout.Internal.getUSize_eq]
+    show A.layout.get (toFin i) (toFin j) = _
+    congr 1 <;> apply Fin.ext
+    · exact (IndexType.toNat_toUSize_of_lt i (by have := hfit.1; omega)).symm
+    · exact (IndexType.toNat_toUSize_of_lt j hfit.2.2.2).symm
+  · rfl
 
 instance : GetElem (CsrMatrix X I J) (I × J) X (fun _ _ => True) where
   getElem A ij _ := A.get ij.1 ij.2
