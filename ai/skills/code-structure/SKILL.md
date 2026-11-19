@@ -145,6 +145,13 @@ end Append
 * Every public `def` has a docstring.
 * The topic umbrella (`NumLean/Tensor.lean`) has a short map of the folder.
 
+### 5a. Notation
+
+Write the types with the library's notation, in code and in docstrings: `R^[m, n]` for
+`Tensor R (Fin m × Fin n)`, `R^⟦m, n⟧` for `SmallTensor R h(m, n)` (nested shapes `R^⟦(m, n), k⟧`).
+Both are printed that way, so the source reads like the goals. `R^⟦…⟧` binds like an exponent:
+`List ℝ^⟦n⟧` is `List (ℝ^⟦n⟧)`.
+
 ### 6. Sizes
 
 There is no hard line limit: a file is split because it has more than one subject, not because it
@@ -200,6 +207,8 @@ passes all of them, and every failure needs a stated reason.
     `AGENTS.md`.
 14. No theorem other than the exceptions of rule 2 is directly under a type's namespace. Check it
     with a script like the one below.
+
+15. Types are written `R^[…]` and `R^⟦…⟧`, not `Tensor R (Fin …)` or `SmallTensor R h(…)` (rule 5a).
 
 ```lean
 import NumLean.Tensor

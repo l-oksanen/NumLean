@@ -20,17 +20,17 @@ namespace NumLean.Tests.SmallTensorAxioms
 
 /-! ### Sums and component laws -/
 
-#guard_axioms NumLean.SmallTensor.unrolledSum_eq_sum
-  NumLean.SmallTensor.unrolledAltSum_eq_sum
-  NumLean.SmallTensor.getElem_set
-  NumLean.SmallTensor.getElem_set_self
-  NumLean.SmallTensor.getElem_set_of_ne
-  NumLean.SmallTensor.getElem_set_ix1
-  NumLean.SmallTensor.getElem_set_ix2
-  NumLean.SmallTensor.getElem_outer
-  NumLean.SmallTensor.getElem_transpose
-  NumLean.SmallTensor.getElem_matVecMul
-  NumLean.SmallTensor.getElem_matMul
+#guard_axioms NumLean.SmallTensor.Lemmas.unrolledSum_eq_sum
+  NumLean.SmallTensor.Lemmas.unrolledAltSum_eq_sum
+  NumLean.SmallTensor.Lemmas.getElem_set
+  NumLean.SmallTensor.Lemmas.getElem_set_self
+  NumLean.SmallTensor.Lemmas.getElem_set_of_ne
+  NumLean.SmallTensor.Lemmas.getElem_set_ix1
+  NumLean.SmallTensor.Lemmas.getElem_set_ix2
+  NumLean.SmallTensor.Lemmas.getElem_outer
+  NumLean.SmallTensor.Lemmas.getElem_transpose
+  NumLean.SmallTensor.Lemmas.getElem_matVecMul
+  NumLean.SmallTensor.Lemmas.getElem_matMul
 
 /-! ### The Mathlib images and the exact contraction laws -/
 
@@ -40,70 +40,70 @@ namespace NumLean.Tests.SmallTensorAxioms
   NumLean.SmallTensor.linearEquivFun
   NumLean.SmallTensor.vecEquiv
   NumLean.SmallTensor.matrixEquiv
-  NumLean.SmallTensor.matrixEquiv_transpose
-  NumLean.SmallTensor.matrixEquiv_outer
-  NumLean.SmallTensor.dot_eq_sum
-  NumLean.SmallTensor.dot_eq_dotProduct
-  NumLean.SmallTensor.getElem_matVecMul_eq_sum
-  NumLean.SmallTensor.matrixEquiv_mulVec
-  NumLean.SmallTensor.getElem_matMul_eq_sum
-  NumLean.SmallTensor.matrixEquiv_mul
-  NumLean.SmallTensor.trace_eq_trace
-  NumLean.SmallTensor.ddot_eq_sum
-  NumLean.SmallTensor.ddot_eq_trace
+  NumLean.SmallTensor.Lemmas.matrixEquiv_transpose
+  NumLean.SmallTensor.Lemmas.matrixEquiv_outer
+  NumLean.SmallTensor.Lemmas.dot_eq_sum
+  NumLean.SmallTensor.Lemmas.dot_eq_dotProduct
+  NumLean.SmallTensor.Lemmas.getElem_matVecMul_eq_sum
+  NumLean.SmallTensor.Lemmas.matrixEquiv_mulVec
+  NumLean.SmallTensor.Lemmas.getElem_matMul_eq_sum
+  NumLean.SmallTensor.Lemmas.matrixEquiv_mul
+  NumLean.SmallTensor.Lemmas.trace_eq_trace
+  NumLean.SmallTensor.Lemmas.ddot_eq_sum
+  NumLean.SmallTensor.Lemmas.ddot_eq_trace
 
 /-! ### Determinant and inverse -/
 
-#guard_axioms NumLean.SmallTensor.detFn_eq_det
-  NumLean.SmallTensor.det_eq_det
-  NumLean.SmallTensor.matrixEquiv_inv
-  NumLean.SmallTensor.matrixEquiv_matMul_inv
-  NumLean.SmallTensor.matrixEquiv_inv_matMul
+#guard_axioms NumLean.SmallTensor.Lemmas.detFn_eq_det
+  NumLean.SmallTensor.Lemmas.det_eq_det
+  NumLean.SmallTensor.Lemmas.matrixEquiv_inv
+  NumLean.SmallTensor.Lemmas.matrixEquiv_matMul_inv
+  NumLean.SmallTensor.Lemmas.matrixEquiv_inv_matMul
 
 /-! ### The ℝ specifications -/
 
-#guard_axioms NumLean.SmallTensor.toEuclidean_apply
-  NumLean.SmallTensor.dot_real
-  NumLean.SmallTensor.matrixEquiv_mulVec_real
-  NumLean.SmallTensor.matrixEquiv_mul_real
-  NumLean.SmallTensor.trace_real
-  NumLean.SmallTensor.det_real
-  NumLean.SmallTensor.matrixEquiv_inv_real
-  NumLean.SmallTensor.matrixEquiv_matMul_inv_real
-  NumLean.SmallTensor.matrixEquiv_inv_matMul_real
-  NumLean.SmallTensor.isUnit_matrixEquiv_real
-  NumLean.SmallTensor.inner_real
-  NumLean.SmallTensor.norm_real
-  NumLean.SmallTensor.rnorm_real
+#guard_axioms NumLean.SmallTensor.Lemmas.toEuclidean_apply
+  NumLean.SmallTensor.Lemmas.dot_real
+  NumLean.SmallTensor.Lemmas.matrixEquiv_mulVec_real
+  NumLean.SmallTensor.Lemmas.matrixEquiv_mul_real
+  NumLean.SmallTensor.Lemmas.trace_real
+  NumLean.SmallTensor.Lemmas.det_real
+  NumLean.SmallTensor.Lemmas.matrixEquiv_inv_real
+  NumLean.SmallTensor.Lemmas.matrixEquiv_matMul_inv_real
+  NumLean.SmallTensor.Lemmas.matrixEquiv_inv_matMul_real
+  NumLean.SmallTensor.Lemmas.isUnit_matrixEquiv_real
+  NumLean.SmallTensor.Lemmas.inner_real
+  NumLean.SmallTensor.Lemmas.norm_real
+  NumLean.SmallTensor.Lemmas.rnorm_real
 
 /-! ### Cross, permanent, elementwise, exact scalars -/
 
 #guard_axioms Matrix.permanent_succ_row_zero
-  NumLean.SmallTensor.perm_eq_permanent
-  NumLean.SmallTensor.perm_eq_sum_prod
+  NumLean.SmallTensor.Lemmas.perm_eq_permanent
+  NumLean.SmallTensor.Lemmas.perm_eq_sum_prod
 
-#guard_axioms NumLean.SmallTensor.getElem_min
-  NumLean.SmallTensor.getElem_max
-  NumLean.SmallTensor.getElem_abs
+#guard_axioms NumLean.SmallTensor.Lemmas.getElem_min
+  NumLean.SmallTensor.Lemmas.getElem_max
+  NumLean.SmallTensor.Lemmas.getElem_abs
   NumLean.SmallTensor.toReal_getElem_min
   NumLean.SmallTensor.toReal_getElem_max
   NumLean.SmallTensor.toReal_getElem_abs
 
-#guard_axioms NumLean.SmallTensor.cofactorFn_eq
-  NumLean.SmallTensor.dot_cross
-  NumLean.SmallTensor.dot_cross_row
-  NumLean.SmallTensor.vecEquiv_cross₃
-  NumLean.SmallTensor.cross₃_eq_cross
+#guard_axioms NumLean.SmallTensor.Lemmas.cofactorFn_eq
+  NumLean.SmallTensor.Lemmas.dot_cross
+  NumLean.SmallTensor.Lemmas.dot_cross_row
+  NumLean.SmallTensor.Lemmas.vecEquiv_cross₃
+  NumLean.SmallTensor.Lemmas.cross₃_eq_cross
 
 #guard_axioms NumLean.SmallTensor.packedOps
-  NumLean.SmallTensor.map_det
-  NumLean.SmallTensor.map_perm
-  NumLean.SmallTensor.map_dot
-  NumLean.SmallTensor.map_cross
-  NumLean.SmallTensor.toReal_det
-  NumLean.SmallTensor.toReal_perm
-  NumLean.SmallTensor.toReal_dot
-  NumLean.SmallTensor.toReal_cross
+  NumLean.SmallTensor.Lemmas.map_det
+  NumLean.SmallTensor.Lemmas.map_perm
+  NumLean.SmallTensor.Lemmas.map_dot
+  NumLean.SmallTensor.Lemmas.map_cross
+  NumLean.SmallTensor.Lemmas.toReal_det
+  NumLean.SmallTensor.Lemmas.toReal_perm
+  NumLean.SmallTensor.Lemmas.toReal_dot
+  NumLean.SmallTensor.Lemmas.toReal_cross
 
 #guard_axioms NumLean.IEEEBinary.toRat
   NumLean.IEEEBinary.cast_toRat
@@ -142,7 +142,7 @@ namespace NumLean.Tests.SmallTensorAxioms
   NumLean.AdaptiveFloat.size_det_eq_zero_iff
   NumLean.AdaptiveFloat.within_perm
   NumLean.AdaptiveFloat.eval_perm
-  NumLean.SmallTensor.unrolledAltSum_induction
+  NumLean.SmallTensor.Lemmas.unrolledAltSum_induction
   NumLean.IEEEBinary.onGrid_twoProd
   NumLean.InputRange.isValidInput_iff
   NumLean.AdaptiveFloat.within_ofFloat_of_validInput

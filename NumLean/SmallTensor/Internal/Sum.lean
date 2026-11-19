@@ -33,6 +33,7 @@ namespace NumLean
 
 namespace SmallTensor
 
+
 generate_unrolled_sums
 
 variable {R : Type}
@@ -44,19 +45,21 @@ Each unrolled alternative for `n + 1 ≤ 16` is the alternative for `n` applied 
 `n`, so no `simp` normalises the 16-term bodies. The laws then follow by induction on `n ≤ 16` from
 `Fin.sum_univ_castSucc`. -/
 
-theorem unrolledSum_castSucc [Add R] [Zero R] {n : Nat} (h1 : 1 ≤ n) (h2 : n ≤ 15)
+theorem Lemmas.unrolledSum_castSucc [Add R] [Zero R] {n : Nat} (h1 : 1 ≤ n) (h2 : n ≤ 15)
     (f : Fin (n + 1) → R) :
     unrolledSum f = unrolledSum (fun i : Fin n => f i.castSucc) + f (Fin.last n) := by
   interval_cases n <;> rfl
 
-theorem unrolledAltSum_castSucc [Add R] [Sub R] [Zero R] {n : Nat} (h1 : 1 ≤ n) (h2 : n ≤ 15)
+open NumLean.SmallTensor.Lemmas
+
+theorem Lemmas.unrolledAltSum_castSucc [Add R] [Sub R] [Zero R] {n : Nat} (h1 : 1 ≤ n) (h2 : n ≤ 15)
     (f : Fin (n + 1) → R) :
     unrolledAltSum f =
       if n % 2 = 0 then unrolledAltSum (fun i : Fin n => f i.castSucc) + f (Fin.last n)
       else unrolledAltSum (fun i : Fin n => f i.castSucc) - f (Fin.last n) := by
   interval_cases n <;> rfl
 
-theorem unrolledSum_eq_sum_of_le [AddCommMonoid R] :
+theorem Lemmas.unrolledSum_eq_sum_of_le [AddCommMonoid R] :
     ∀ (n : Nat), n ≤ 16 → ∀ f : Fin n → R, unrolledSum f = ∑ i, f i
   | 0, _, f => by simp [unrolledSum]
   | 1, _, f => (Fin.sum_univ_one f).symm
@@ -64,7 +67,7 @@ theorem unrolledSum_eq_sum_of_le [AddCommMonoid R] :
     rw [unrolledSum_castSucc (by omega) (by omega) f, unrolledSum_eq_sum_of_le (n + 1) (by omega),
       Fin.sum_univ_castSucc f]
 
-theorem unrolledAltSum_eq_sum_of_le [CommRing R] :
+theorem Lemmas.unrolledAltSum_eq_sum_of_le [CommRing R] :
     ∀ (n : Nat), n ≤ 16 → ∀ f : Fin n → R, unrolledAltSum f = ∑ i : Fin n, (-1) ^ (i : ℕ) * f i
   | 0, _, f => by simp [unrolledAltSum]
   | 1, _, f => by simp [unrolledAltSum]
@@ -76,14 +79,14 @@ theorem unrolledAltSum_eq_sum_of_le [CommRing R] :
     · simp [Nat.even_iff.mp he, he.neg_one_pow]
     · simp [Nat.odd_iff.mp ho, ho.neg_one_pow, sub_eq_add_neg]
 
-@[simp] theorem unrolledSum_eq_sum [AddCommMonoid R] {n : Nat} (f : Fin n → R) :
+@[simp] theorem Lemmas.unrolledSum_eq_sum [AddCommMonoid R] {n : Nat} (f : Fin n → R) :
     unrolledSum f = ∑ i, f i := by
   by_cases h : n ≤ 16
   · exact unrolledSum_eq_sum_of_le n h f
   · obtain ⟨m, rfl⟩ : ∃ m, n = m + 17 := ⟨n - 17, by omega⟩
     exact Fin.foldl_add_eq_sum _ _
 
-@[simp] theorem unrolledAltSum_eq_sum [CommRing R] {n : Nat} (f : Fin n → R) :
+@[simp] theorem Lemmas.unrolledAltSum_eq_sum [CommRing R] {n : Nat} (f : Fin n → R) :
     unrolledAltSum f = ∑ i : Fin n, (-1) ^ (i : ℕ) * f i := by
   by_cases h : n ≤ 16
   · exact unrolledAltSum_eq_sum_of_le n h f
@@ -96,7 +99,7 @@ the `(k - 1)`-st term plus (`k` even) or minus (`k` odd) the `k`-th term, and th
 It holds in any `[Add R] [Sub R] [Zero R]`, with no law, because `unrolledAltSum_eq_sum` needs
 `CommRing`, which `AdaptiveFloat` is not. The hypothesis `hzero` is needed because the unrolled
 alternatives (`n + 1 ≤ 16`) have no `0 +`, while the loop (`n + 1 ≥ 17`) starts with `0 + f 0`. -/
-theorem unrolledAltSum_induction [Add R] [Sub R] [Zero R] {motive : ℕ → R → Prop} {n : ℕ}
+theorem Lemmas.unrolledAltSum_induction [Add R] [Sub R] [Zero R] {motive : ℕ → R → Prop} {n : ℕ}
     (f : Fin (n + 1) → R) (hzero : (0 : R) + f 0 = f 0) (h0 : motive 0 (f 0))
     (hadd : ∀ (k : ℕ) (hk : k + 1 < n + 1) (x : R), motive k x → (k + 1) % 2 = 0 →
       motive (k + 1) (x + f ⟨k + 1, hk⟩))
@@ -135,6 +138,31 @@ theorem unrolledAltSum_induction [Add R] [Sub R] [Zero R] {motive : ℕ → R �
         · exact hadd j (by omega) _ this (by simpa using hp)
         · exact hsub j (by omega) _ this (by simpa using hp)
     exact key (m + 16) (by omega)
+
+/-! ### The alternating sum with every sign `+`
+
+`addAsSub` is `+` used as the `Sub` of the Laplace recursion of `det`: `SmallTensor.perm` is `det`'s
+recursion at this `Sub`, and its alternating sums are the plain sums (`Lemmas.unrolledAltSum_addAsSub`). -/
+
+section AddAsSub
+
+variable {R : Type} {n : Nat}
+
+/-- `+` as the `Sub` of the Laplace recursion: every sign `+`. Never an instance. -/
+@[instance_reducible, inline] def addAsSub [Add R] : Sub R := ⟨fun a b => a + b⟩
+
+/-- The alternating sum with every sign `+` is the sum. -/
+theorem Lemmas.unrolledAltSum_addAsSub [Add R] [Zero R] (f : Fin n → R) :
+    @unrolledAltSum R _ addAsSub _ n f = unrolledSum f := by
+  by_cases h : n ≤ 16
+  · interval_cases n <;> rfl
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 17 := ⟨n - 17, by omega⟩
+    simp only [unrolledAltSum, unrolledSum]
+    congr 1
+    funext acc i
+    split <;> rfl
+
+end AddAsSub
 
 end SmallTensor
 

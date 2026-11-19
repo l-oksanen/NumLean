@@ -169,17 +169,14 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
 - `SmallTensor/`: `SmallTensor`: small tensors of static shape
   - `SmallTensor/Basic.lean`: Small tensors `SmallTensor R s`
   - `SmallTensor/Convert.lean`: Conversions between `R^[…]` and `SmallTensor R s`
-  - `SmallTensor/Cross.lean`: The cross product of `n` vectors in dimension `n + 1`
-  - `SmallTensor/Det.lean`: The determinant and the inverse of `SmallTensor R h(n, n)`, for every `n`
-  - `SmallTensor/Elementwise.lean`: Elementwise `min`, `max` and `abs` on `SmallTensor`
   - `SmallTensor/Equiv.lean`: Entry-coordinate equivalences of `SmallTensor`
-  - `SmallTensor/LinAlg.lean`: Contractions on `SmallTensor`, written once
-  - `SmallTensor/Map.lean`: Componentwise maps of `SmallTensor`, and the bridge to `ℝ`
+  - `SmallTensor/LinAlg.lean`: Linear algebra on small tensors
+  - `SmallTensor/Module.lean`: The module structure of `SmallTensor`
   - `SmallTensor/Notation.lean`: `⊞` builder notation for `SmallTensor`
-  - `SmallTensor/Ops.lean`: Componentwise operations on `SmallTensor`
-  - `SmallTensor/Perm.lean`: The permanent of `SmallTensor R h(n, n)`, for every `n`
-  - `SmallTensor/Internal/`: tier 3, 10 files
-    - `SmallTensor/Internal/Scalars/`: tier 3, 5 files
+  - `SmallTensor/Operations.lean`: Componentwise operations on small tensors
+  - `SmallTensor/Scalars.lean`: The scalars of `SmallTensor`
+  - `SmallTensor/Internal/`: tier 3, 7 files
+    - `SmallTensor/Internal/Scalars/`: tier 3, 2 files
 - `Storage/`: Storage: packed arrays of scalars
   - `Storage/Buffer.lean`: `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
   - `Storage/BufferBuild.lean`: `Buffer K`: uninitialised memory and in-place construction

@@ -97,13 +97,13 @@ def sample17 : Rep h(17) := Float64.ofFn fun i => (i.val.rowMajorIndex h(17)).to
 #synth SmallTensorOps Float _
 #synth SmallTensorOps Float32 _
 
-example : SmallTensor Float h(3,3) = Float64.T3x3 := rfl
-example : SmallTensor Float32 h(3,3) = Float32.T3x3 := rfl
-example : SmallTensor Float h(5,5) = Packed (Buffer Float) h(5,5).numel := rfl
+example : Float^⟦3,3⟧ = Float64.T3x3 := rfl
+example : Float32^⟦3,3⟧ = Float32.T3x3 := rfl
+example : Float^⟦5,5⟧ = Packed (Buffer Float) h(5,5).numel := rfl
 
 example : True := by
   fail_if_success
-    have : SmallTensor Float h(3,3) = Float64.T3x3 := by with_reducible rfl
+    have : Float^⟦3,3⟧ = Float64.T3x3 := by with_reducible rfl
   trivial
 
 /-! ### Run-time round trips
@@ -141,15 +141,15 @@ round_trip_checks
 /-! ### The laws, by `simp` -/
 
 example (f : FinHTuple h(3,3) → Float) (i : FinHTuple h(3,3)) :
-    (SmallTensor.ofFn f : SmallTensor Float h(3,3))[i] = f i := by simp
-example (x : SmallTensor Float h(3,3)) : SmallTensor.ofFn (fun i => x[i]) = x := by simp
+    (SmallTensor.ofFn f : Float^⟦3,3⟧)[i] = f i := by simp
+example (x : Float^⟦3,3⟧) : SmallTensor.ofFn (fun i => x[i]) = x := by simp
 example (f : FinHTuple h(5,5) → Float) (i : FinHTuple h(5,5)) :
-    (SmallTensor.ofFn f : SmallTensor Float h(5,5))[i] = f i := by simp
-example (x : SmallTensor Float h(17)) : SmallTensor.ofFn (fun i => x[i]) = x := by simp
+    (SmallTensor.ofFn f : Float^⟦5,5⟧)[i] = f i := by simp
+example (x : Float^⟦17⟧) : SmallTensor.ofFn (fun i => x[i]) = x := by simp
 example (f : FinHTuple h(2) → Float32) (i : FinHTuple h(2)) :
-    (SmallTensor.ofFn f : SmallTensor Float32 h(2))[i] = f i := by simp
-example (x : SmallTensor Float32 h(4,4)) : SmallTensor.ofFn (fun i => x[i]) = x := by simp
-example (x y : SmallTensor Float h(3,3)) (h : ∀ i : FinHTuple h(3,3), x[i] = y[i]) : x = y := by ext i; exact h i
+    (SmallTensor.ofFn f : Float32^⟦2⟧)[i] = f i := by simp
+example (x : Float32^⟦4,4⟧) : SmallTensor.ofFn (fun i => x[i]) = x := by simp
+example (x y : Float^⟦3,3⟧) (h : ∀ i : FinHTuple h(3,3), x[i] = y[i]) : x = y := by ext i; exact h i
 
 /-- The generated laws themselves, at a symbolic shape. -/
 example {r : Rank} {s : Shape r} (f : FinHTuple s → Float) (i : FinHTuple s) :

@@ -1,14 +1,13 @@
 module
 
-public import NumLean.SmallTensor.Ops
-public import NumLean.SmallTensor.GetElemLemmas
+public import NumLean.SmallTensor.OperationsLemmas
 public import Mathlib.Algebra.Module.Defs
 
 /-!
 # The module structure of `SmallTensor`
 
 `instAddCommGroup` and `instModule`: `SmallTensor R s` is an additive group, and an `R`-module, when
-`R` is, with the componentwise operations of `Ops.lean`. They serve `Equiv.lean`, whose linear
+`R` is, with the componentwise operations of `Operations.lean`. They serve `Equiv.lean`, whose linear
 equivalences use them.
 -/
 
@@ -19,6 +18,8 @@ namespace NumLean
 open Tensor FinHTuple
 
 namespace SmallTensor
+
+open NumLean.SmallTensor.Lemmas
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {r : Rank} {s : Shape r}
 

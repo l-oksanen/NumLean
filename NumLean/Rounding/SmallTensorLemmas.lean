@@ -1,9 +1,11 @@
 module
 
-public import NumLean.SmallTensor.Elementwise
+public import NumLean.SmallTensor.OperationsLemmas
 public import NumLean.Rounding.Scalar
 
 @[expose] public section
+
+open NumLean.SmallTensor.Lemmas
 
 /-!
 # Elementwise `min`, `max` and `abs` on `SmallTensor` at floats

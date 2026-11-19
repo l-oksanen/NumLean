@@ -25,7 +25,7 @@
 #         (`Index/HTuple/`, `Storage/HasFlatRepr/`, `Scalar/AdaptiveFloat/`);
 #       - the files that are tier 2 without that naming (EXPLICIT_TIER2 below): `Algebra/Equiv`,
 #         `Loop/RangeIso`, `Interface/Spec/TensorAlgebraFoldl`, `Kernel/CExpr`, `Kernel/ComplexCExpr`,
-#         `SmallTensor/Module`, `SmallTensor/RealSpec`.
+#         `SmallTensor/RealSpec`.
 #   * Tier 1: every other file of a tiered topic, so also `Interface/Spec/*` (except the lemma
 #     files) and declaration-free listing files such as `Interface/Host.lean`.
 #
@@ -90,7 +90,7 @@ my %TIERED = map { $_ => 1 } @TOPICS;
 my %EXPLICIT_TIER2 = map { $_ => 1 } qw(
     Algebra/Equiv.lean Loop/RangeIso.lean Interface/Spec/TensorAlgebraFoldl.lean
     Kernel/CExpr.lean Kernel/ComplexCExpr.lean
-    SmallTensor/Module.lean SmallTensor/RealSpec.lean);
+    SmallTensor/RealSpec.lean);
 my $TIER1_LIMIT = 1000;
 my $TIER2_LIMIT = 1000;
 my $PROOF_LIMIT = 25;

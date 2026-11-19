@@ -3,9 +3,8 @@ module
 public import NumLean.Scalar.AdaptiveFloat.InputRange
 public import NumLean.Scalar.AdaptiveFloatSpec
 public import NumLean.Scalar.AdaptiveFloat.Instances
-public import NumLean.SmallTensor.Internal.Scalars.AdaptiveFloat
-public import NumLean.SmallTensor.Det
-public import NumLean.SmallTensor.Perm
+public import NumLean.SmallTensor.Scalars
+public import NumLean.SmallTensor.LinAlg
 public import NumLean.SmallTensor.Internal.Sum
 public import NumLean.Mathlib.LinearAlgebra.Matrix.Permanent
 public import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
@@ -15,11 +14,11 @@ public import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 
 The Laplace induction behind the exact `SmallTensor.det` and `SmallTensor.perm` at `AdaptiveFloat F`;
 the theorems on `SmallTensor` (`within_det`, `eval_det`, `within_perm`, `eval_perm`, …) are in
-`DetLemmas.lean`. For entries `Within r.magExp r.gridExp` under `r.SupportsDegree F n`, the
+`LinAlgLemmas.lean`. For entries `Within r.magExp r.gridExp` under `r.SupportsDegree F n`, the
 recursions `SmallTensor.detFn` and `SmallTensor.permFn` are exact, for every `n`, by one induction
-on the Laplace recursion. The file serves `DetLemmas.lean`.
+on the Laplace recursion. The file serves `LinAlgLemmas.lean`.
 
-* `signedFold_spec` (private): the one induction, by `SmallTensor.unrolledAltSum_induction`, because
+* `signedFold_spec` (private): the one induction, by `SmallTensor.Lemmas.unrolledAltSum_induction`, because
   `AdaptiveFloat F` is not a ring and `unrolledAltSum_eq_sum` does not apply. It is generic in the
   subtraction `x - y` (it adds `ε * y`, `ε ^ 2 = 1`) and in the sign `ε`.
 * `altSum_spec`: the alternating sum of `k + 1` values `Within T g` is `Within (T + 2 k) g`, with the
@@ -81,7 +80,7 @@ private theorem signedFold_spec [Sub (AdaptiveFloat F)] {ε : ℝ} (hε : ε ^ 2
     obtain ⟨t, rfl⟩ : ∃ t, m = 2 * t + 1 := ⟨m / 2, by omega⟩
     rw [pow_succ, pow_mul, hε, one_pow, one_mul]
   rw [hsum]
-  refine SmallTensor.unrolledAltSum_induction
+  refine SmallTensor.Lemmas.unrolledAltSum_induction
     (motive := fun j x => Within (T + 2 * (j : ℤ)) g x ∧ x.eval = ∑ i ∈ Finset.range (j + 1), G i)
     f (zero_add_eq _) ⟨by simpa using hf 0, by simp [G]⟩ ?_ ?_
   · intro j hj x hx hpar
@@ -122,7 +121,7 @@ theorem altSum_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
 
 /-- **The sum is exact and graded.** The sum `f 0 + f 1 + …` of `k + 1` values `Within T g` is
 `Within (T + 2 k) g`, under the same side conditions as `altSum_spec`. By `signedFold_spec` at
-`SmallTensor.addAsSub`, as `unrolledAltSum` there is `unrolledSum` (`SmallTensor.unrolledAltSum_addAsSub`). -/
+`SmallTensor.addAsSub`, as `unrolledAltSum` there is `unrolledSum` (`SmallTensor.Lemmas.unrolledAltSum_addAsSub`). -/
 theorem sumAll_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
     (hf : ∀ j, Within T g (f j)) (hV : FitsMargin F (T + 2 * k))
     (hk : ∀ j, GrowBudget F (f j).size) :
@@ -133,7 +132,7 @@ theorem sumAll_spec {k : ℕ} (f : Fin (k + 1) → AdaptiveFloat F) {T g : ℤ}
       obtain ⟨hs, hse⟩ := sum_spec hx hy hfit hky
       exact ⟨hs, by rw [one_mul]; exact hse⟩)
     k f T g hf hV hk
-  rw [SmallTensor.unrolledAltSum_addAsSub] at h
+  rw [SmallTensor.Lemmas.unrolledAltSum_addAsSub] at h
   simpa using h
 
 variable {r : InputRange}
@@ -265,7 +264,7 @@ theorem permFn_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1))
     (fun A => by rw [Matrix.permanent_succ_row_zero]; simp)
     (fun {k} f {T g} hf hV hk => by
       obtain ⟨h1, h2⟩ := sumAll_spec f hf hV hk
-      rw [← SmallTensor.unrolledAltSum_addAsSub] at h1 h2
+      rw [← SmallTensor.Lemmas.unrolledAltSum_addAsSub] at h1 h2
       simpa using ⟨h1, h2⟩)
     m hr a ha
 

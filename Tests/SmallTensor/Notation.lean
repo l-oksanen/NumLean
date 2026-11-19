@@ -32,13 +32,13 @@ example [Add R] (acc : SmallTensor R s) (f : FinHTuple s → R) (i : FinHTuple s
     (acc + ⊞ k => f k)[i] = acc[i] + f i := by simp
 
 /-- `Fin` binders at `h(n)` and `h(m, n)`, one binder over `FinHTuple` at `h(m, n)`. -/
-example {n : Nat} (f : Fin n → R) (i : Fin n) : (⊞ i => f i : SmallTensor R h(n))[i] = f i := by simp
+example {n : Nat} (f : Fin n → R) (i : Fin n) : (⊞ i => f i : R^⟦n⟧)[i] = f i := by simp
 
-example {m n : Nat} (A : SmallTensor R h(m, n)) (i : Fin m) (j : Fin n) :
-    (⊞ i j => A[i, j] : SmallTensor R h(m, n))[i, j] = A[i, j] := by simp
+example {m n : Nat} (A : R^⟦m, n⟧) (i : Fin m) (j : Fin n) :
+    (⊞ i j => A[i, j] : R^⟦m, n⟧)[i, j] = A[i, j] := by simp
 
-example {m n : Nat} (A : SmallTensor R h(m, n)) (ij : FinHTuple h(m, n)) :
-    (⊞ ij => A[ij] : SmallTensor R h(m, n))[ij] = A[ij] := by simp
+example {m n : Nat} (A : R^⟦m, n⟧) (ij : FinHTuple h(m, n)) :
+    (⊞ ij => A[ij] : R^⟦m, n⟧)[ij] = A[ij] := by simp
 
 /-- A body that does not depend on the binders is `const`. -/
 example (c : R) : (⊞ _ => c : SmallTensor R s) = SmallTensor.const c := rfl
@@ -49,16 +49,16 @@ end Generic
 
 def f3 (i : Fin 3) : Float := (i.val * i.val).toFloat
 
-def v3 : SmallTensor Float h(3) := ⊞ i => f3 i
-def A33 : SmallTensor Float h(3, 3) := ⊞ i j => (10 * i.val + j.val).toFloat
-def B33 : SmallTensor Float h(3, 3) := ⊞ i j => A33[i, j]
-def acc3 : SmallTensor Float h(3) := v3 + ⊞ k => (k.val + 1).toFloat
-def acc3G : SmallTensor Float h(3) := v3 + ⊞ (k : FinHTuple h(3)) => v3[k]
-def c22 : SmallTensor Float h(2, 2) := ⊞ _ _ => 7.0
-def P55 : SmallTensor Float h(5, 5) := ⊞ i j => (10 * i.val + j.val).toFloat
+def v3 : Float^⟦3⟧ := ⊞ i => f3 i
+def A33 : Float^⟦3, 3⟧ := ⊞ i j => (10 * i.val + j.val).toFloat
+def B33 : Float^⟦3, 3⟧ := ⊞ i j => A33[i, j]
+def acc3 : Float^⟦3⟧ := v3 + ⊞ k => (k.val + 1).toFloat
+def acc3G : Float^⟦3⟧ := v3 + ⊞ (k : FinHTuple h(3)) => v3[k]
+def c22 : Float^⟦2, 2⟧ := ⊞ _ _ => 7.0
+def P55 : Float^⟦5, 5⟧ := ⊞ i j => (10 * i.val + j.val).toFloat
 
-example : SmallTensor Float h(3) := v3
-example : SmallTensor Float h(3, 3) := B33
+example : Float^⟦3⟧ := v3
+example : Float^⟦3, 3⟧ := B33
 
 #guard v3[0] == 0.0 && v3[1] == 1.0 && v3[2] == 4.0
 #guard (List.finRange 3).all fun i => (List.finRange 3).all fun j =>
@@ -86,26 +86,26 @@ example (acc : Float^[3]) : Float^[3] := acc + ⊞ k => (k.val.toFloat : Float)
 
 /-! ### Printing -/
 
-/-- info: ⊞ i => f3 i : SmallTensor Float (h(3)) -/
+/-- info: ⊞ i => f3 i : Float^⟦3⟧ -/
 #guard_msgs in
-#check (⊞ i => f3 i : SmallTensor Float h(3))
+#check (⊞ i => f3 i : Float^⟦3⟧)
 
-/-- info: ⊞ i j => (10 * ↑i + ↑j).toFloat : SmallTensor Float (h(3, 3)) -/
+/-- info: ⊞ i j => (10 * ↑i + ↑j).toFloat : Float^⟦3, 3⟧ -/
 #guard_msgs in
-#check (⊞ i j => (10 * i.val + j.val).toFloat : SmallTensor Float h(3, 3))
+#check (⊞ i j => (10 * i.val + j.val).toFloat : Float^⟦3, 3⟧)
 
-/-- info: ⊞ ij => B33.get ij : SmallTensor Float (h(3, 3)) -/
+/-- info: ⊞ ij => B33.get ij : Float^⟦3, 3⟧ -/
 #guard_msgs in
-#check (⊞ ij => B33.get ij : SmallTensor Float h(3, 3))
+#check (⊞ ij => B33.get ij : Float^⟦3, 3⟧)
 
 /-! ### Compiled code -/
 
 /-- `⊞ i j => a * x[i, j]` at `h(3, 3)`: one constructor, no closure. -/
-def scaleNot33 (a : Float) (x : SmallTensor Float h(3, 3)) : SmallTensor Float h(3, 3) :=
+def scaleNot33 (a : Float) (x : Float^⟦3, 3⟧) : Float^⟦3, 3⟧ :=
   ⊞ i j => a * x[i, j]
 
 /-- `acc + ⊞ k => a * x[k]` at `h(3)`: straight-line. -/
-def axpyNot3 (acc x : SmallTensor Float h(3)) (a : Float) : SmallTensor Float h(3) :=
+def axpyNot3 (acc x : Float^⟦3⟧) (a : Float) : Float^⟦3⟧ :=
   acc + ⊞ k => a * x[k]
 
 open Lean in

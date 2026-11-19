@@ -9,7 +9,7 @@ Tier 2: the instances of the type `AdaptiveFloat F` of `NumLean/Scalar/AdaptiveF
 
 The notation instances `0 1 + - * -` (the operations `sum`, `neg`, `sub`, `mul`), `ToReal` with
 `toReal = eval` and `RingOps`, so that `SmallTensor.det` and `SmallTensor.perm` run at
-`SmallTensor (AdaptiveFloat F) h(n, n)` once the `SmallTensorOps` instance of
+`(AdaptiveFloat F)^⟦n, n⟧` once the `SmallTensorOps` instance of
 `NumLean/SmallTensor/Internal/Scalars/AdaptiveFloat.lean` is in scope.
 
 `RingOps (AdaptiveFloat F)` has data fields only (the class carries no laws): the `Nat`, `Int`

@@ -42,34 +42,34 @@ end Generic
 `x[k]` and `x[i, j]` at numerals, and `get` at a literal index, are one field read; `ofFn` and `⊞`
 are one constructor. -/
 
-@[noinline] def numV2 (x : SmallTensor Float h(2)) : Float := x[1]
-@[noinline] def numV3 (x : SmallTensor Float h(3)) : Float := x[2]
-@[noinline] def numM22 (x : SmallTensor Float h(2, 2)) : Float := x[1, 1]
-@[noinline] def numM33 (x : SmallTensor Float h(3, 3)) : Float := x[1, 2]
+@[noinline] def numV2 (x : Float^⟦2⟧) : Float := x[1]
+@[noinline] def numV3 (x : Float^⟦3⟧) : Float := x[2]
+@[noinline] def numM22 (x : Float^⟦2, 2⟧) : Float := x[1, 1]
+@[noinline] def numM33 (x : Float^⟦3, 3⟧) : Float := x[1, 2]
 
-@[noinline] def getV2 (x : SmallTensor Float h(2)) : Float := x.get (ix1 ⟨1, by decide⟩)
-@[noinline] def getV3 (x : SmallTensor Float h(3)) : Float := x.get (ix1 ⟨2, by decide⟩)
-@[noinline] def getM22 (x : SmallTensor Float h(2, 2)) : Float :=
+@[noinline] def getV2 (x : Float^⟦2⟧) : Float := x.get (ix1 ⟨1, by decide⟩)
+@[noinline] def getV3 (x : Float^⟦3⟧) : Float := x.get (ix1 ⟨2, by decide⟩)
+@[noinline] def getM22 (x : Float^⟦2, 2⟧) : Float :=
   x.get (ix2 ⟨1, by decide⟩ ⟨1, by decide⟩)
-@[noinline] def getM33 (x : SmallTensor Float h(3, 3)) : Float :=
+@[noinline] def getM33 (x : Float^⟦3, 3⟧) : Float :=
   x.get (ix2 ⟨1, by decide⟩ ⟨2, by decide⟩)
 
-@[noinline] def ofFnV2 (a : Float) (x : SmallTensor Float h(2)) : SmallTensor Float h(2) :=
+@[noinline] def ofFnV2 (a : Float) (x : Float^⟦2⟧) : Float^⟦2⟧ :=
   SmallTensor.ofFn fun i => a * x[i]
-@[noinline] def ofFnV3 (a : Float) (x : SmallTensor Float h(3)) : SmallTensor Float h(3) :=
+@[noinline] def ofFnV3 (a : Float) (x : Float^⟦3⟧) : Float^⟦3⟧ :=
   SmallTensor.ofFn fun i => a * x[i]
-@[noinline] def ofFnM22 (a : Float) (x : SmallTensor Float h(2, 2)) : SmallTensor Float h(2, 2) :=
+@[noinline] def ofFnM22 (a : Float) (x : Float^⟦2, 2⟧) : Float^⟦2, 2⟧ :=
   SmallTensor.ofFn fun i => a * x[i]
-@[noinline] def ofFnM33 (a : Float) (x : SmallTensor Float h(3, 3)) : SmallTensor Float h(3, 3) :=
+@[noinline] def ofFnM33 (a : Float) (x : Float^⟦3, 3⟧) : Float^⟦3, 3⟧ :=
   SmallTensor.ofFn fun i => a * x[i]
 
-@[noinline] def bldV2 (a : Float) (x : SmallTensor Float h(2)) : SmallTensor Float h(2) :=
+@[noinline] def bldV2 (a : Float) (x : Float^⟦2⟧) : Float^⟦2⟧ :=
   ⊞ i => a * x[i]
-@[noinline] def bldV3 (a : Float) (x : SmallTensor Float h(3)) : SmallTensor Float h(3) :=
+@[noinline] def bldV3 (a : Float) (x : Float^⟦3⟧) : Float^⟦3⟧ :=
   ⊞ i => a * x[i]
-@[noinline] def bldM22 (a : Float) (x : SmallTensor Float h(2, 2)) : SmallTensor Float h(2, 2) :=
+@[noinline] def bldM22 (a : Float) (x : Float^⟦2, 2⟧) : Float^⟦2, 2⟧ :=
   ⊞ i j => a * x[i, j]
-@[noinline] def bldM33 (a : Float) (x : SmallTensor Float h(3, 3)) : SmallTensor Float h(3, 3) :=
+@[noinline] def bldM33 (a : Float) (x : Float^⟦3, 3⟧) : Float^⟦3, 3⟧ :=
   ⊞ i j => a * x[i, j]
 
 run_meta do
@@ -89,7 +89,7 @@ run_meta do
 
 -- the values
 #guard
-  let x : SmallTensor Float h(3, 3) := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
+  let x : Float^⟦3, 3⟧ := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
   numM33 x == 12.0 && getM33 x == 12.0 && (bldM33 2.0 x)[2, 1] == 42.0 && (ofFnM33 2.0 x)[0, 2] == 4.0
 
 end NumLean.Tests.SmallTensorExit

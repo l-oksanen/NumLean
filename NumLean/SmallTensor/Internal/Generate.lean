@@ -3,7 +3,6 @@ module
 public import NumLean.SmallTensor.Basic
 public import NumLean.Mathlib.Data.Nat.Block
 public import NumLean.SmallTensor.Internal.Packed
-public import NumLean.SmallTensor.Internal.Scalars.Rat
 public meta import Lean.Elab.Command
 
 /-!
@@ -37,8 +36,8 @@ fallback storage `Ks R` (`Ks` a type constructor, e.g. `Buffer`), in the absolut
 * the dispatched laws `get_ofFn`, `ofFn_get` and `get_const`, by a match with the same alternatives:
   covered branches by `T….get_ofFn` (resp. structure eta, `rfl`, `T….get_const`), fallback branches
   by the fields `get_ofFn` (resp. `ofFn_get`, `get_const`) of `SmallTensor.packedOps (Ks R)`;
-* the instance `ns.instSmallTensorOps : SmallTensorOps R @ns.Rep` with `get`, `ofFn`, `const` and the three
-  laws.
+* the structure `ns.ops : SmallTensorOps R @ns.Rep` with `get`, `ofFn`, `const` and the three laws. It is
+  not an instance: the instance is declared in the public file `SmallTensor/Scalars.lean`, as `ns.ops`.
 
 The generator code has two shared helpers: `literalFinAlts` builds the literal `Fin` alternatives
 (`get`, `get_ofFn` at rank 1, `get_const`) and `dispatchAlts` the alternatives of the shape match
@@ -438,12 +437,13 @@ meta def genLaws (ns : Name) (scalar storage : Ident) (as : Array Alt) : Command
           $get ($const c : $(mkCIdent (ns ++ `Rep)) $sId) i = c :=
       match $rId:term, $sId:term with $ms:matchAlt*))
 
-/-- The instance `SmallTensorOps R @ns.Rep`: `get`, `ofFn`, `const` and their three laws. -/
+/-- The structure `ns.ops : SmallTensorOps R @ns.Rep`: `get`, `ofFn`, `const` and their three laws. The
+instance that uses it is declared in `SmallTensor/Scalars.lean`. -/
 meta def genInstance (ns : Name) (scalar : Ident) (scalarName : Name) : CommandElabM Unit := do
   let doc := mkDoc s!"The small tensors of `{scalarName}`: the generated structures at the covered \
     shapes, `SmallTensor.Packed` elsewhere."
   elabCommand (← `($doc:docComment
-    instance $(declIdent ns `instSmallTensorOps):ident :
+    @[instance_reducible] def $(declIdent ns `ops):ident :
         NumLean.SmallTensorOps $scalar @$(mkCIdent (ns ++ `Rep)) where
       get := $(mkCIdent (ns ++ `get))
       ofFn := $(mkCIdent (ns ++ `ofFn))
@@ -455,7 +455,7 @@ meta def genInstance (ns : Name) (scalar : Ident) (scalarName : Name) : CommandE
 /-- `generate_small_tensor_family ns (scalar := R) (storage := Ks)`: the per-shape structures of the
 covered set with their `get`, `ofFn`, `const` and laws, the family `ns.Rep` with fallback
 `SmallTensor.Packed (Ks R) s.numel`, the dispatched `ns.get`, `ns.ofFn`, `ns.const`, their laws
-`ns.get_ofFn`, `ns.ofFn_get` and `ns.get_const`, and the instance `ns.instSmallTensorOps`. `ns` is absolute. -/
+`ns.get_ofFn`, `ns.ofFn_get` and `ns.get_const`, and the structure `ns.ops` (declare the instance from it). `ns` is absolute. -/
 syntax (name := generateSmallTensorFamily) "generate_small_tensor_family " ident
   " (" &"scalar" " := " ident ")" " (" &"storage" " := " ident ")" : command
 
