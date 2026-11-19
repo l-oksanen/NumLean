@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Storage.BufferOps
-public import NumLean.Storage.BufferOpsLemmas
+public import NumLean.Storage.Buffer.Ops
+public import NumLean.Storage.Buffer.OpsLemmas
 public import NumLean.Storage.Internal.BufferOps
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
@@ -12,7 +12,7 @@ public import NumLean.Mathlib.Data.UInt
 # Filling a `Buffer` with a function of the index
 
 The loops, invariants and run-time machinery of `Buffer.uninit`, `Buffer.ofUFnInPlace` and
-`Buffer.ofFnInPlace` of `NumLean/Storage/BufferBuild.lean`: `Buffer.uninitImpl`, the loop
+`Buffer.ofFnInPlace` of `NumLean/Storage/Buffer/Build.lean`: `Buffer.uninitImpl`, the loop
 `Buffer.ofUFn.loop` with `size_ofUFn_loop` and `read_ofUFn_loop`, `Buffer.ofFnBytes` with
 `ofFnBytes_congr` and `get_ofFnBytes`, `Buffer.ofFnInPlaceCore`, the `unsafe`
 `Buffer.ofFnInPlaceGenImpl` and `Buffer.ofFnInPlaceGen`, with `ofFnInPlaceGen_ofByteArray`,

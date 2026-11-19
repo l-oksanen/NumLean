@@ -3,7 +3,7 @@ module
 public import NumLean.Storage.ByteRepr
 public import NumLean.Storage.ByteReprLemmas
 public import NumLean.Storage.Internal.ByteReprElem
-public import NumLean.Storage.ByteReprInstances
+public import NumLean.Storage.ByteRepr.Instances
 public import NumLean.Storage.Internal.Native
 public import NumLean.Storage.Internal.NativeLemmas
 public import NumLean.Mathlib.Data.Nat.Block
@@ -35,8 +35,8 @@ between the type and them.
 
 The lemmas (`Buffer.Lemmas.ext`, `Buffer.Lemmas.get_ofArray`, `Buffer.Lemmas.toArray_ofArray`, …) and the `Inhabited`
 and `Repr` instances are in `NumLean/Storage/BufferLemmas.lean`. The updates and size-changing
-operations are in `NumLean/Storage/BufferOps.lean`, the construction and maps in
-`NumLean/Storage/BufferBuild.lean`; the `ArrayType` instance is in
+operations are in `NumLean/Storage/Buffer/Ops.lean`, the construction and maps in
+`NumLean/Storage/Buffer/Build.lean`; the `ArrayType` instance is in
 `NumLean/Interface/Host/Internal/Buffer.lean`.
 -/
 

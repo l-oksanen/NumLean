@@ -2,7 +2,7 @@ module
 
 public import NumLean.Scalar.AdaptiveFloat
 public import NumLean.Scalar.AdaptiveFloat.InputRange
-public import NumLean.Scalar.AdaptiveFloatOps
+public import NumLean.Scalar.AdaptiveFloat.Ops
 public import NumLean.Scalar.AdaptiveFloat.Within
 public import NumLean.Scalar.AdaptiveFloat.Spec
 public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
@@ -16,7 +16,7 @@ public import NumLean.Rounding.Internal.IEEE.OfBits
 public import NumLean.Rounding.Instances
 public meta import NumLean.Scalar.AdaptiveFloat
 public meta import NumLean.Scalar.AdaptiveFloat.InputRange
-public meta import NumLean.Scalar.AdaptiveFloatOps
+public meta import NumLean.Scalar.AdaptiveFloat.Ops
 public meta import NumLean.Scalar.AdaptiveFloat.Within
 public meta import NumLean.Scalar.AdaptiveFloat.Spec
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Grow

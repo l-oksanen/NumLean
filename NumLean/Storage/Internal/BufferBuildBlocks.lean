@@ -6,7 +6,7 @@ public import NumLean.Storage.Internal.BufferBuild
 # The block-wise construction of a `Buffer`
 
 The loops, invariants and run-time machinery of `Buffer.ofFnBlocksInPlace` and `Buffer.ofFnBlocks` of
-`NumLean/Storage/BufferBuild.lean`: `Buffer.ofFnBlocks.inner` and `Buffer.ofFnBlocks.loop` with their
+`NumLean/Storage/Buffer/Build.lean`: `Buffer.ofFnBlocks.inner` and `Buffer.ofFnBlocks.loop` with their
 `size_*` and `read_*` invariants, `Buffer.ofFnBlocksBytes` with `size_ofFnBlocksBytes`,
 `get_ofFnBlocksBytes` and `ofFnBlocksBytes_congr`, `Buffer.ofFnBlocksInPlaceCore` and the `unsafe`
 `Buffer.ofFnBlocksInPlaceImpl`. A loop evaluates the block value `f i` once per block and the

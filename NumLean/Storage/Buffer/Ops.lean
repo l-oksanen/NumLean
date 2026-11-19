@@ -13,7 +13,7 @@ follows from `size_write`, `read_write`, the frame law and `read_congr` of the c
 (`Buffer.Lemmas.rel_write` in `NumLean/Storage/Internal/BufferOps.lean`).
 
 `push`, `pop` and `append` change the size, through the native helpers
-`Bytes.shrink` and `Bytes.pushZeros` (`replicate` is in `NumLean/Storage/BufferBuild.lean`): `push` is
+`Bytes.shrink` and `Bytes.pushZeros` (`replicate` is in `NumLean/Storage/Buffer/Build.lean`): `push` is
 amortised `O(1)` and `pop` is in place on an exclusive buffer. `append` concatenates bytes, which
 relies on `read_congr_offset` (a read does not depend on the offset of its bytes).
 
@@ -23,7 +23,7 @@ with the bound proofs (`liftSize`); the relation is respected because an element
 on its `n` bytes (`read_congr`, `read_congr_offset`).
 
 The bodies are in `NumLean/Storage/Internal/BufferOps.lean` (the byte helpers and `setBangImpl`),
-on the type of `NumLean/Storage/Buffer.lean`. The laws are in `NumLean/Storage/BufferOpsLemmas.lean`.
+on the type of `NumLean/Storage/Buffer.lean`. The laws are in `NumLean/Storage/Buffer/OpsLemmas.lean`.
 The theorem `Buffer.Lemmas.set_ofByteArray` is here because the body of `swap` uses it.
 -/
 

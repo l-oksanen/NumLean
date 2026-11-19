@@ -5,19 +5,19 @@ public import NumLean.Scalar.AdaptiveFloat.InputRange
 public import NumLean.Scalar.AdaptiveFloat.Spec
 public import NumLean.Scalar.AdaptiveFloat.Within
 public import NumLean.Scalar.AdaptiveFloatLemmas
-public import NumLean.Scalar.AdaptiveFloatOps
+public import NumLean.Scalar.AdaptiveFloat.Ops
 public import NumLean.Scalar.Bridge.RCLike
 public import NumLean.Scalar.Complex32
-public import NumLean.Scalar.Complex32Storage
+public import NumLean.Scalar.Complex32.Storage
 public import NumLean.Scalar.Complex64
-public import NumLean.Scalar.Complex64Storage
+public import NumLean.Scalar.Complex64.Storage
 public import NumLean.Scalar.DoubleDouble
 public import NumLean.Scalar.DoubleDouble.Spec
 public import NumLean.Scalar.DoubleDoubleLemmas
 public import NumLean.Scalar.Float32
-public import NumLean.Scalar.Float32Storage
+public import NumLean.Scalar.Float32.Storage
 public import NumLean.Scalar.Float64
-public import NumLean.Scalar.Float64Storage
+public import NumLean.Scalar.Float64.Storage
 public import NumLean.Scalar.Integers
 public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
 public import NumLean.Scalar.Internal.AdaptiveFloat.Loops
@@ -39,7 +39,7 @@ public import NumLean.Scalar.ROps
 public import NumLean.Scalar.ROpsLemmas
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.RealLemmas
-public import NumLean.Scalar.RealStorage
+public import NumLean.Scalar.Real.Storage
 public import NumLean.Scalar.ScalarOf
 public import NumLean.Scalar.ToReal
 public import NumLean.Scalar.ToRealLemmas
@@ -55,10 +55,10 @@ public file; the theorems are in the `…Lemmas` files and, for the value types,
   marker classes for the scalar of a space; `ToReal.lean`: the real value of a scalar; `Model.lean`:
   the model bundles `RealModelOps`/`ComplexModelOps` and their instance for every scalar.
 * `Float64.lean`, `Float32.lean`, `Complex64.lean`, `Complex32.lean`: the machine scalars, their types
-  and algebra instances; `Float64Storage.lean`, …, `Complex32Storage.lean`, `RealStorage.lean`: the
+  and algebra instances; `Float64/Storage.lean`, …, `Complex32/Storage.lean`, `Real/Storage.lean`: the
   default tensor storage of each scalar.
 * `Real.lean`, `Integers.lean`: `ℝ`, `ℂ` and the integer scalars.
-* `DoubleDouble.lean` and `AdaptiveFloat.lean` (with `AdaptiveFloatOps.lean`, the arithmetic instances):
+* `DoubleDouble.lean` and `AdaptiveFloat.lean` (with `AdaptiveFloat/Ops.lean`, the arithmetic instances):
   the double-double numbers and the adaptive-precision floats. Their theorems: `DoubleDoubleLemmas.lean`,
   `DoubleDouble/Spec.lean` (the exactness of the operations), `AdaptiveFloatLemmas.lean`,
   `AdaptiveFloat/Spec.lean`, and the graded vocabulary `AdaptiveFloat/Within.lean`, `InputRange.lean`.

@@ -25,7 +25,7 @@ uses it. The other instances and builders are in other files:
   the components, and their instances for scalars;
 * `NumLean/Storage/HasFlatRepr/Equiv.lean`: `HasFlatRepr.ofEquiv`, an instance moved along an
   equivalence;
-* `NumLean/Storage/HasFlatReprInstances.lean`: the instances of `X × Y` (the components one after the
+* `NumLean/Storage/HasFlatRepr/Instances.lean`: the instances of `X × Y` (the components one after the
   other; construction in `Internal/HasFlatReprProd.lean`), of the sigma type `(_ : X) × Y` and of `Unit`;
 * `NumLean/Storage/Internal/OfFlatFn.lean`: `HasFlatRepr.ofFlatFn`, the instance of a type that is
   isomorphic to `Fin n → K`;

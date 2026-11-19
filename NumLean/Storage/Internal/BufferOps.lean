@@ -6,7 +6,7 @@ public import NumLean.Storage.BufferLemmas
 /-!
 # Byte helpers of the `Buffer` operations
 
-The bodies of the updates and size-changing operations of `NumLean/Storage/BufferOps.lean` work on
+The bodies of the updates and size-changing operations of `NumLean/Storage/Buffer/Ops.lean` work on
 the representing bytes, and each is lifted over the quotient `Buffer.Rel`. This file has the parts
 they use, with their laws: `Buffer.Lemmas.rel_write` (writing the same element at the same index respects
 `Rel`), the run-time body `Buffer.setBangImpl` of `Buffer.set!`, and the byte operations

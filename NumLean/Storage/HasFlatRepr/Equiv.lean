@@ -10,7 +10,7 @@ public import NumLean.Storage.HasFlatReprLemmas
 
 `HasFlatRepr.ofEquiv` moves the instance of `X` to `Y` along an equivalence `X ≃ Y`. It supports
 the derived instances of structures and of other representation-equivalent types (the sigma
-instance in `NumLean/Storage/HasFlatReprInstances.lean`, the handler in
+instance in `NumLean/Storage/HasFlatRepr/Instances.lean`, the handler in
 `NumLean/Storage/Internal/HasFlatReprDeriving.lean`). The class is in
 `NumLean/Storage/HasFlatRepr.lean`.
 -/

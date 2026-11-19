@@ -51,7 +51,7 @@ Where the rest is:
   graded exactness theorems `sum_spec`, `neg_spec`, `sub_spec`, `scale_spec`, `mul_spec`.
 * `Scalar/AdaptiveFloat/`: the side conditions, `Within` (with `ProductExact`, `FitsMargin`,
   `GrowBudget`) and `InputRange`.
-* `Scalar/AdaptiveFloatOps.lean`: the scalar instances (`0 1 + - *`, `ToReal`, `RingOps`).
+* `Scalar/AdaptiveFloat/Ops.lean`: the scalar instances (`0 1 + - *`, `ToReal`, `RingOps`).
 * `Scalar/Internal/AdaptiveFloat/`: the loops (`Loops.lean`) and the proofs of the specification
   statements (`Grow`, `Sign`, `Sum`, `Mul`), as namesakes in `NumLean.Internal.AdaptiveFloat`.
 * `SmallTensor/Internal/Scalars/AdaptiveFloat.lean`, `SmallTensor/Internal/AdaptiveFloatDet.lean`,

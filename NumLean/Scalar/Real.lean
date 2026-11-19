@@ -25,7 +25,7 @@ functions are those of
 `instRCOpsOfRCLike`.
 
 Other modules that complete the scalar `ℝ`:
-* `NumLean/Scalar/RealStorage.lean`: the storage `Array ℝ` and `Array ℂ` of tensors
+* `NumLean/Scalar/Real/Storage.lean`: the storage `Array ℝ` and `Array ℂ` of tensors
   (`HasDefaultFlatRepr`). It imports `Storage/HasFlatRepr.lean`, which `Real.lean` cannot.
 * `NumLean/Scalar/Model.lean`: `RealModelOps ℝ (Array ℝ)` and `ComplexModelOps ℝ ℂ (Array ℂ)`.
 * `NumLean/Rounding/Instances.lean`: the rounding instances of `ℝ`.

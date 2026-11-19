@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Scalar.AdaptiveFloatOps
+public import NumLean.Scalar.AdaptiveFloat.Ops
 public import NumLean.Scalar.AdaptiveFloat.InputRange
 public import NumLean.Scalar.AdaptiveFloat.Within
 public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
@@ -47,7 +47,7 @@ open IEEEBinary
 
 namespace AdaptiveFloat
 
-/-! ### Definitional equations of the instances of `AdaptiveFloatOps.lean` -/
+/-! ### Definitional equations of the instances of `AdaptiveFloat/Ops.lean` -/
 
 section Instances
 

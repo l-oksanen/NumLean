@@ -7,7 +7,7 @@ public import NumLean.Storage.Buffer
 
 The `Inhabited` and `Repr` instances of `Buffer K` and the theorems about the type of
 `NumLean/Storage/Buffer.lean`: induction on the representing bytes (`Buffer.Lemmas.ind`, which the bodies
-of the operations in `NumLean/Storage/BufferOps.lean` use), the lifts and the access on `Buffer.ofByteArray`
+of the operations in `NumLean/Storage/Buffer/Ops.lean` use), the lifts and the access on `Buffer.ofByteArray`
 (`Buffer.Lemmas.size_ofByteArray`, `Buffer.Lemmas.liftIdx_ofByteArray`, `Buffer.Lemmas.get_ofByteArray`,
 `Buffer.Lemmas.uget_eq_get`), the spec view (`Buffer.Lemmas.size_toArray`, `Buffer.Lemmas.getElem_toArray`),
 extensionality (`Buffer.Lemmas.ext_get`, `Buffer.Lemmas.ext`, `Buffer.Lemmas.toArray_injective`), the checked access

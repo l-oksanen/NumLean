@@ -2,7 +2,7 @@ module
 
 public import NumLean.Scalar.AdaptiveFloat.InputRange
 public import NumLean.Scalar.AdaptiveFloat.Spec
-public import NumLean.Scalar.AdaptiveFloatOps
+public import NumLean.Scalar.AdaptiveFloat.Ops
 public import NumLean.SmallTensor.Scalars
 public import NumLean.SmallTensor.LinAlg
 public import NumLean.SmallTensor.Internal.Sum

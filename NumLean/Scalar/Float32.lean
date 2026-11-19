@@ -17,7 +17,7 @@ rounding functions `exactFloor`, `exactCeil`, `exactRound`, `floorInt`, and the 
 powers, scalar multiplications, `FieldOps`, `RCOps`, `ROps`, `Axpy`.
 
 Elsewhere:
-* `HasDefaultFlatRepr Float32 (Buffer Float32)`: `Scalar/Float32Storage.lean`;
+* `HasDefaultFlatRepr Float32 (Buffer Float32)`: `Scalar/Float32/Storage.lean`;
 * `RealModelOps Float32 (Buffer Float32)`: `Scalar/Model.lean`;
 * the C names `KernelCNames.cFloat32` (a definition, not an instance): `Internal/Float32/CNames.lean`;
 * `LawfulRoundingROps Float32` and the headline values `u`, `η`: `Rounding/Instances.lean`;

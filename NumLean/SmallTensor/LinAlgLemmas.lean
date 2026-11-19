@@ -11,7 +11,7 @@ public import NumLean.SmallTensor.Equiv
 public import NumLean.SmallTensor.Internal.AdaptiveFloatDet
 public import NumLean.Scalar.AdaptiveFloat.InputRange
 public import NumLean.Scalar.AdaptiveFloat.Spec
-public import NumLean.Scalar.AdaptiveFloatOps
+public import NumLean.Scalar.AdaptiveFloat.Ops
 public import NumLean.SmallTensor.Scalars
 public import NumLean.Mathlib.LinearAlgebra.Matrix.Permanent
 public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse

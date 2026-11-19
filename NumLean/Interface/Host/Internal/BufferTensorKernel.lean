@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Interface.Host.Buffer
-public import NumLean.Storage.BufferBuild
-public import NumLean.Storage.BufferBuildLemmas
+public import NumLean.Storage.Buffer.Build
+public import NumLean.Storage.Buffer.BuildLemmas
 public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks

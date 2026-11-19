@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Scalar.Real
-public import NumLean.Scalar.RealStorage
+public import NumLean.Scalar.Real.Storage
 public import NumLean.Scalar.Model
 public import NumLean.Tensor.IndirectLemmas
 

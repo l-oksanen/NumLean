@@ -1,11 +1,11 @@
 module
 
-public import NumLean.Storage.BufferBuild
+public import NumLean.Storage.Buffer.Build
 
 /-!
 # Lemmas of the `Buffer` construction
 
-The laws of the operations of `NumLean/Storage/BufferBuild.lean`: `uninit_ext` and `size_toUninit`,
+The laws of the operations of `NumLean/Storage/Buffer/Build.lean`: `uninit_ext` and `size_toUninit`,
 the sizes and elements of the filled buffers (`size_ofFnInPlace`, `get_ofFnInPlace`,
 `toArray_ofFnInPlace`, `size_ofFn`, `get_ofFn`, `toArray_ofFn`, `get_ofUFn`, `get_replicateInPlace`),
 of the maps (`get_mapIdxInPlace`, `get_mapInPlace`, `get_zipWithInPlace`, `get_map`, `get_zipWith`),

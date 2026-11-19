@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Storage.BufferBuild
-public import NumLean.Storage.BufferBuildLemmas
+public import NumLean.Storage.Buffer.Build
+public import NumLean.Storage.Buffer.BuildLemmas
 public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
@@ -16,8 +16,8 @@ public import NumLean.Interface.Host.Array
 reference to the `Buffer` function (`@[inline]` definitions, themselves inline-C memcpys for the
 scalar types), so generic code against `ArrayType.uget`/`uset` specialised at `Buffer K` compiles
 to the same loop as code written against `Buffer.uget`/`Buffer.uset`. The laws are the `Buffer`
-lemmas of `Storage/BufferLemmas.lean`, `Storage/BufferOpsLemmas.lean` and
-`Storage/BufferBuildLemmas.lean`.
+lemmas of `Storage/BufferLemmas.lean`, `Storage/Buffer/OpsLemmas.lean` and
+`Storage/Buffer/BuildLemmas.lean`.
 -/
 
 @[expose] public section

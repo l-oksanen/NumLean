@@ -157,29 +157,32 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
       - `Rounding/Internal/IEEE/Model/`: tier 3, 10 files
 - `Scalar/`: Scalar: scalar types and their operations
   - `Scalar/AdaptiveFloat.lean`: Adaptive-precision floats (Shewchuk's floating-point expansions)
-  - `Scalar/AdaptiveFloatOps.lean`: The arithmetic of `AdaptiveFloat F`
   - `Scalar/Complex32.lean`: `Complex32`: The type `@[unbox] structure Complex32 where (re im : Float32)` with decimal literals, and the instances `RCOps Float32 Complex32`,…
-  - `Scalar/Complex32Storage.lean`: `Complex32` on host storage
   - `Scalar/Complex64.lean`: `Complex64`: The type `@[unbox] structure Complex64 where (re im : Float64)` with decimal literals, and the instances `RCOps Float64 Complex64`,…
-  - `Scalar/Complex64Storage.lean`: `Complex64` on host storage
   - `Scalar/DoubleDouble.lean`: Double-double numbers
   - `Scalar/Float32.lean`: `Float32`: The type is core's `Float32`, the helpers `unpack`, `pack`, `signBit`, `copySign`, the exact rounding functions `exactFloor`,…
-  - `Scalar/Float32Storage.lean`: `Float32` on host storage
   - `Scalar/Float64.lean`: `Float64`: The type `abbrev Float64 := Float`, the helpers `unpack`, `pack`, `signBit`, `copySign`, the exact rounding functions `exactFloor`,…
-  - `Scalar/Float64Storage.lean`: `Float64` on host storage
   - `Scalar/Integers.lean`: Integer scalars
   - `Scalar/Model.lean`: Scalar model bundles
   - `Scalar/RCOps.lean`: Operations of a real or complex scalar
   - `Scalar/ROps.lean`: Operations of a real scalar
   - `Scalar/Real.lean`: The scalars `ℝ` and `ℂ`
-  - `Scalar/RealStorage.lean`: `ℝ` and `ℂ` on host storage
   - `Scalar/ScalarOf.lean`: Marker classes for the scalar of a space
   - `Scalar/ToReal.lean`: The real value of a scalar
   - `Scalar/AdaptiveFloat/`: Adaptive-precision floats (Shewchuk's floating-point expansions)
     - `Scalar/AdaptiveFloat/InputRange.lean`: Valid inputs of the exact scalar
+    - `Scalar/AdaptiveFloat/Ops.lean`: The arithmetic of `AdaptiveFloat F`
     - `Scalar/AdaptiveFloat/Within.lean`: The validity predicate `Within` and its side conditions
   - `Scalar/Bridge/`: tier 2, 1 file
+  - `Scalar/Complex32/`: `Complex32`: The type `@[unbox] structure Complex32 where (re im : Float32)` with decimal literals, and the instances `RCOps Float32 Complex32`,…
+    - `Scalar/Complex32/Storage.lean`: `Complex32` on host storage
+  - `Scalar/Complex64/`: `Complex64`: The type `@[unbox] structure Complex64 where (re im : Float64)` with decimal literals, and the instances `RCOps Float64 Complex64`,…
+    - `Scalar/Complex64/Storage.lean`: `Complex64` on host storage
   - `Scalar/DoubleDouble/`: Double-double numbers
+  - `Scalar/Float32/`: `Float32`: The type is core's `Float32`, the helpers `unpack`, `pack`, `signBit`, `copySign`, the exact rounding functions `exactFloor`,…
+    - `Scalar/Float32/Storage.lean`: `Float32` on host storage
+  - `Scalar/Float64/`: `Float64`: The type `abbrev Float64 := Float`, the helpers `unpack`, `pack`, `signBit`, `copySign`, the exact rounding functions `exactFloor`,…
+    - `Scalar/Float64/Storage.lean`: `Float64` on host storage
   - `Scalar/Internal/`: tier 3, 13 files
     - `Scalar/Internal/AdaptiveFloat/`: tier 3, 5 files
     - `Scalar/Internal/Complex32/`: tier 3, 1 file
@@ -187,6 +190,8 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Scalar/Internal/DoubleDouble/`: tier 3, 2 files
     - `Scalar/Internal/Float32/`: tier 3, 1 file
     - `Scalar/Internal/Float64/`: tier 3, 1 file
+  - `Scalar/Real/`: The scalars `ℝ` and `ℂ`
+    - `Scalar/Real/Storage.lean`: `ℝ` and `ℂ` on host storage
 - `SmallTensor/`: `SmallTensor`: small tensors of static shape
   - `SmallTensor/Basic.lean`: Small tensors `SmallTensor R s`
   - `SmallTensor/Convert.lean`: Conversions between `R^[…]` and `SmallTensor R s`
@@ -200,16 +205,18 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `SmallTensor/Internal/Scalars/`: tier 3, 2 files
 - `Storage/`: Storage: packed arrays of scalars
   - `Storage/Buffer.lean`: `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
-  - `Storage/BufferBuild.lean`: `Buffer K`: uninitialised memory and in-place construction
-  - `Storage/BufferOps.lean`: `Buffer K`: updates and size-changing operations
   - `Storage/ByteRepr.lean`: `ByteRepr`: fixed-size byte encodings of values
-  - `Storage/ByteReprInstances.lean`: `ByteRepr` instances: the scalar types and pairs
   - `Storage/CopyInto.lean`: `CopyInto`: in-place copy
   - `Storage/HasFlatRepr.lean`: `HasFlatRepr`: flat scalar storage of a type
-  - `Storage/HasFlatReprInstances.lean`: Instances of `HasFlatRepr`
   - `Storage/SetElem.lean`: `SetElem`: functional element update
+  - `Storage/Buffer/`: `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
+    - `Storage/Buffer/Build.lean`: `Buffer K`: uninitialised memory and in-place construction
+    - `Storage/Buffer/Ops.lean`: `Buffer K`: updates and size-changing operations
+  - `Storage/ByteRepr/`: `ByteRepr`: fixed-size byte encodings of values
+    - `Storage/ByteRepr/Instances.lean`: `ByteRepr` instances: the scalar types and pairs
   - `Storage/HasFlatRepr/`: `HasFlatRepr`: flat scalar storage of a type
     - `Storage/HasFlatRepr/Equiv.lean`: `HasFlatRepr` along an equivalence
+    - `Storage/HasFlatRepr/Instances.lean`: Instances of `HasFlatRepr`
   - `Storage/Internal/`: tier 3, 11 files
 - `Tactic/`: Tactic: tactics of the library
   - `Tactic/ApplyRuleSets.lean`: The `apply_rulesets` tactic

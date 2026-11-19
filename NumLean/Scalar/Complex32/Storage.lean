@@ -1,18 +1,17 @@
 module
 
-public import NumLean.Scalar.Float32
 public import NumLean.Storage.Buffer
 public import NumLean.Storage.BufferLemmas
-public import NumLean.Storage.BufferOps
-public import NumLean.Storage.BufferOpsLemmas
+public import NumLean.Storage.Buffer.Ops
+public import NumLean.Storage.Buffer.OpsLemmas
 public import NumLean.Storage.Internal.BufferOps
-public import NumLean.Storage.BufferBuild
-public import NumLean.Storage.BufferBuildLemmas
+public import NumLean.Storage.Buffer.Build
+public import NumLean.Storage.Buffer.BuildLemmas
 public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
 public import NumLean.Interface.Host.Buffer
-public import NumLean.Scalar.Internal.FastLiterals
+public import NumLean.Scalar.Complex32
 public import NumLean.Storage.HasFlatRepr
 public import NumLean.Storage.HasFlatReprLemmas
 public import NumLean.Interface.Host.TensorType
@@ -20,22 +19,23 @@ public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Interface.Host.TensorScatter
 
 /-!
-# `Float32` on host storage
+# `Complex32` on host storage
 
-The default storage of tensors of `Float32`: packed `Buffer Float32`
+The default storage of tensors of `Complex32`: packed `Buffer Complex32`
 (`HasDefaultFlatRepr`), whose `TensorType`, `TensorRingOps` and `TensorScatterAddOps` are the generic
-`ArrayType` instances (natively accelerated where noted). The model instance `RealModelOps Float32 (Buffer Float32)`
+`ArrayType` instances (natively accelerated where noted). The model instance `ComplexModelOps Float32 Complex32 (Buffer Complex32)`
 is declared in `Scalar/Model.lean`: it needs the tensor algebra, which needs this storage.
 -/
 
 @[expose] public section
 
-/-! `HasDefaultFlatRepr Float32` with `Buffer Float32` storage and the tensor instances at it. -/
+/-! `HasDefaultFlatRepr Complex32 (Buffer Complex32)`. -/
 
 namespace NumLean
 
-/-- Tensors of `Float32` are stored in packed `Buffer Float32`; their tensor algebra comes from the
+/-- Tensors of `Complex32` are stored in packed `Buffer Complex32` (interleaved `re, im` floats,
+8 bytes per element). Their `TensorType`, `TensorRingOps` and `TensorScatterAddOps` are the
 generic `ArrayType` instances. -/
-instance : HasDefaultFlatRepr Float32 (Buffer Float32) where
+instance : HasDefaultFlatRepr Complex32 (Buffer Complex32) where
 
 end NumLean

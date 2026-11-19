@@ -1,11 +1,11 @@
 module
 
-public import NumLean.Storage.BufferOps
+public import NumLean.Storage.Buffer.Ops
 
 /-!
 # Lemmas of the `Buffer` operations
 
-The laws of the operations of `NumLean/Storage/BufferOps.lean`: the sizes and elements after an
+The laws of the operations of `NumLean/Storage/Buffer/Ops.lean`: the sizes and elements after an
 update (`Buffer.Lemmas.size_set`, `Buffer.Lemmas.get_set_eq`, `Buffer.Lemmas.get_set_ne`, `Buffer.Lemmas.toArray_set`,
 `Buffer.Lemmas.set!_eq_set`, `Buffer.Lemmas.uset_eq_set`, `Buffer.Lemmas.toArray_swap`), after the size-changing
 operations (`Buffer.Lemmas.size_push`, `Buffer.Lemmas.get_push_lt`, `Buffer.Lemmas.toArray_push`, `Buffer.Lemmas.reserve_eq`,

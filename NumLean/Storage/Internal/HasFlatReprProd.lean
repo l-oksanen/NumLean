@@ -77,7 +77,7 @@ def prodOfFn (n : Nat) (f : Fin n → X × Y) : Ks :=
   ArrayType.ofFnBlocks (Ks := Ks) n (nX + nY) f (prodBlock (Ks := Ks))
 
 /-- The construction of the instance `HasFlatRepr (X × Y)` (declared in
-`Storage/HasFlatReprInstances.lean`). -/
+`Storage/HasFlatRepr/Instances.lean`). -/
 @[instance_reducible] def Internal.prodHasFlatRepr : HasFlatRepr (X × Y) Ks (nX + nY) where
   toVector := prodToVector (Ks := Ks)
   fromVector := prodFromVector (Ks := Ks)

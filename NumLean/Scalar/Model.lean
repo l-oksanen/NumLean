@@ -14,20 +14,20 @@ public import NumLean.Interface.TensorAlgebraLemmas
 public import NumLean.Interface.TensorKernel
 public import NumLean.Interface.TensorType
 public import NumLean.Scalar.ROps
-public import NumLean.Scalar.Float64Storage
+public import NumLean.Scalar.Float64.Storage
 public import NumLean.Scalar.Float64
 public import NumLean.Interface.Host.BufferTensorKernel
-public import NumLean.Scalar.Float32Storage
+public import NumLean.Scalar.Float32.Storage
 public import NumLean.Scalar.Float32
 public import NumLean.Scalar.Real
-public import NumLean.Scalar.RealStorage
+public import NumLean.Scalar.Real.Storage
 public import NumLean.Interface.Host.TensorKernel
 public import NumLean.Interface.Host.TensorType
 public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Interface.Host.Complex64.TensorAlgebra
-public import NumLean.Scalar.Complex64Storage
+public import NumLean.Scalar.Complex64.Storage
 public import NumLean.Scalar.Complex64
-public import NumLean.Scalar.Complex32Storage
+public import NumLean.Scalar.Complex32.Storage
 public import NumLean.Scalar.Complex32
 
 /-!

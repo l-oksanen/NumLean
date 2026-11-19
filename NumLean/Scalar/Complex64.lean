@@ -13,7 +13,7 @@ instances `RCOps Float64 Complex64`, `ComplexPairOps Float64 Complex64`, `Comple
 the arithmetic and `Axpy`.
 
 Elsewhere:
-* `HasDefaultFlatRepr Complex64 (Buffer Complex64)`: `Scalar/Complex64Storage.lean`;
+* `HasDefaultFlatRepr Complex64 (Buffer Complex64)`: `Scalar/Complex64/Storage.lean`;
 * `ComplexModelOps Float64 Complex64 (Buffer Complex64)`: `Scalar/Model.lean`;
 * the native `TensorRingOps` at `Buffer Complex64`: `Interface/Host/Internal/Complex64/TensorAlgebra.lean`;
 * the C names `ComplexKernelCNames.cComplex64` (a definition): `Internal/Complex64/CNames.lean`;

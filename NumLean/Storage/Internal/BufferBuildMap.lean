@@ -6,7 +6,7 @@ public import NumLean.Storage.Internal.BufferBuild
 # The maps of a `Buffer` that reuse the memory
 
 The loops, invariants and run-time machinery of `Buffer.mapUIdxInPlace`, `Buffer.mapIdxInPlace`,
-`Buffer.mapInPlace` and `Buffer.zipWithInPlace` of `NumLean/Storage/BufferBuild.lean`:
+`Buffer.mapInPlace` and `Buffer.zipWithInPlace` of `NumLean/Storage/Buffer/Build.lean`:
 `Buffer.mapUIdx.loop` with `size_mapUIdx_loop` and `read_mapUIdx_loop`, `Buffer.mapIdxBytes` with
 `read_mapIdxBytes` and `mapIdxBytes_congr`, `Buffer.mapIdxInPlaceCore`, the `unsafe`
 `Buffer.mapIdxInPlaceGenImpl` and `Buffer.mapIdxInPlaceGen`, with `size_mapIdxInPlaceGen` and

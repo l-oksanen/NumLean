@@ -35,7 +35,7 @@ declared in a file of `Interface/Host/` (named below) as a one-line call to its 
 * `ArrayType (Array K) K`: `Host/Array.lean`; `Array K` is the specification storage (used at `ℝ`
   and for the exact laws).
 * `ArrayType (Buffer K) K` for every `ByteRepr K`: `Host/Buffer.lean`; every method is a direct
-  `Buffer` function, `copyRange` is a `memcpy` (`Storage/BufferOps.lean`).
+  `Buffer` function, `copyRange` is a `memcpy` (`Storage/Buffer/Ops.lean`).
 
 **Generic instances** for every `ArrayType Ks K` (all of them `low` priority, so that a
 storage-specific instance wins). They run the strided walks of `Internal/LayoutWalk.lean`

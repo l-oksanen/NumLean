@@ -30,7 +30,7 @@ overwritten.
 The loops, their invariants and the `unsafe` implementations are in
 `NumLean/Storage/Internal/BufferBuild.lean`, `NumLean/Storage/Internal/BufferBuildMap.lean` and
 `NumLean/Storage/Internal/BufferBuildBlocks.lean`; the laws (`uninit_ext`, `size_ofFnInPlace`, `get_map`,
-`toArray_replicate`, `toArray_ofFnBlocks`, …) are in `NumLean/Storage/BufferBuildLemmas.lean`. The
+`toArray_replicate`, `toArray_ofFnBlocks`, …) are in `NumLean/Storage/Buffer/BuildLemmas.lean`. The
 wrappers are `@[inline]`.
 -/
 

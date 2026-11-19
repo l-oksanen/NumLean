@@ -1,11 +1,11 @@
 module
 
-public import NumLean.Scalar.Complex32Storage
+public import NumLean.Scalar.Complex32.Storage
 public import NumLean.Interface.Host.Complex64.TensorAlgebra
 public import NumLean.Scalar.Float32
-public import NumLean.Scalar.Float32Storage
+public import NumLean.Scalar.Float32.Storage
 public import NumLean.Scalar.Float64
-public import NumLean.Scalar.Float64Storage
+public import NumLean.Scalar.Float64.Storage
 public import NumLean.Scalar.Model
 public import NumLean.Rounding.Internal.ComplexHost
 public import NumLean.Rounding.Internal.Float64

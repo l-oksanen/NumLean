@@ -6,7 +6,7 @@ public import NumLean.Interface.Host.Internal.Buffer
 # `Buffer` as an `ArrayType`
 
 The instance `ArrayType (Buffer K) K` for every `ByteRepr K`: every method is a direct `Buffer`
-function, `copyRange` is a `memcpy` (`Storage/BufferOps.lean`). Construction:
+function, `copyRange` is a `memcpy` (`Storage/Buffer/Ops.lean`). Construction:
 `Internal/Buffer.lean`.
 -/
 

@@ -1,15 +1,15 @@
 import NumLean.Storage.Buffer
 import NumLean.Storage.BufferLemmas
-import NumLean.Storage.BufferOps
-import NumLean.Storage.BufferOpsLemmas
+import NumLean.Storage.Buffer.Ops
+import NumLean.Storage.Buffer.OpsLemmas
 import NumLean.Storage.Internal.BufferOps
-import NumLean.Storage.BufferBuild
-import NumLean.Storage.BufferBuildLemmas
+import NumLean.Storage.Buffer.Build
+import NumLean.Storage.Buffer.BuildLemmas
 import NumLean.Storage.Internal.BufferBuild
 import NumLean.Storage.Internal.BufferBuildMap
 import NumLean.Storage.Internal.BufferBuildBlocks
 import NumLean.Interface.Host.Buffer
-import NumLean.Storage.ByteReprInstances
+import NumLean.Storage.ByteRepr.Instances
 
 /-!
 Element loops on `Buffer Float` against `FloatArray`: sum and axpy `y[i] := a * x[i] + y[i]`.

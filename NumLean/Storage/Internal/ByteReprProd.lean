@@ -110,7 +110,7 @@ Sound at run time: `_h` bounds the access by the byte size, which is below `USiz
 end ByteRepr
 
 open ByteRepr in
-/-- The construction of the instance `ByteRepr (X × Y)` (declared in `Storage/ByteReprInstances.lean`).
+/-- The construction of the instance `ByteRepr (X × Y)` (declared in `Storage/ByteRepr/Instances.lean`).
 C layout of a pair: `fst` at offset `0`, `snd` at `roundUp nX (alignOf Y)`. Padding is never
 touched. `@[inline]` so that the compiler sees the components' instances and folds the layout
 arithmetic into constants. -/

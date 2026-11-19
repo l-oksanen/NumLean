@@ -15,7 +15,7 @@ instances `RCOps Float32 Complex32`, `ComplexPairOps Float32 Complex32`, `Comple
 the arithmetic and `Axpy`.
 
 Elsewhere:
-* `HasDefaultFlatRepr Complex32 (Buffer Complex32)`: `Scalar/Complex32Storage.lean`;
+* `HasDefaultFlatRepr Complex32 (Buffer Complex32)`: `Scalar/Complex32/Storage.lean`;
 * `ComplexModelOps Float32 Complex32 (Buffer Complex32)`: `Scalar/Model.lean`;
 * the native `TensorRingOps` at `Buffer Complex32`: `Interface/Host/Internal/Complex32/TensorAlgebra.lean`;
 * the C names `ComplexKernelCNames.cComplex32` (a definition): `Internal/Complex32/CNames.lean`;
