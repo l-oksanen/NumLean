@@ -1,0 +1,41 @@
+module
+
+public import NumLean.Index.Triangular
+
+/-!
+# Lemmas about the triangular index types
+
+The sizes as formulas (`TriangularIndex.size_eq`, `size_zero`, `size_one`,
+`UpperHessenbergIndex.size_eq`) and the coordinates of the transpose (`i_transpose`, `j_transpose`,
+simp). The types are in `NumLean/Index/Triangular.lean`.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+namespace TriangularIndex
+
+theorem size_eq (n k : Nat) : size n k = (n - k) * (n - k + 1) / 2 := rfl
+
+/-- With the diagonal: `n * (n + 1) / 2` entries. -/
+theorem size_zero (n : Nat) : size n 0 = n * (n + 1) / 2 := rfl
+
+/-- Without the diagonal: `n * (n - 1) / 2` entries. -/
+theorem size_one (n : Nat) : size n 1 = n * (n - 1) / 2 := by
+  rw [size_eq]
+  rcases n with _ | n
+  · rfl
+  · simp [Nat.mul_comm]
+
+variable {n k : Nat} {part : Part} {order : Order}
+
+@[simp] theorem i_transpose (x : TriangularIndex n k part order) : x.transpose.i = x.j := rfl
+
+@[simp] theorem j_transpose (x : TriangularIndex n k part order) : x.transpose.j = x.i := rfl
+
+end TriangularIndex
+
+theorem UpperHessenbergIndex.size_eq (n : Nat) : UpperHessenbergIndex.size n = n * (n + 3) / 2 := rfl
+
+end NumLean

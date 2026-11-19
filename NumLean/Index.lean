@@ -26,6 +26,7 @@ public import NumLean.Index.Internal.LayoutInjective
 public import NumLean.Index.Internal.LayoutRange
 public import NumLean.Index.Internal.Pretty
 public import NumLean.Index.Internal.RowMajor
+public import NumLean.Index.Internal.Triangular
 public import NumLean.Index.Layout
 public import NumLean.Index.LayoutConstructors
 public import NumLean.Index.LayoutLemmas
@@ -34,6 +35,8 @@ public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
+public import NumLean.Index.Triangular
+public import NumLean.Index.TriangularLemmas
 public import NumLean.Index.UntypedIndex
 
 /-!

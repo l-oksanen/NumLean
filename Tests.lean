@@ -71,6 +71,7 @@ public import Tests.Index.LayoutCast
 public import Tests.Index.Idx
 public import Tests.Index.IdxTrial
 public import Tests.Index.RawIndex
+public import Tests.Index.Triangular
 public import Tests.Tensor.FloatTensor
 public import Tests.Loop.FoldEmbedding
 public import Tests.Loop.FoldFin
@@ -121,6 +122,7 @@ public import Tests.Tensor.TensorAlgebraLemmas
 public import Tests.Interface.TensorKernelCoherence
 public import Tests.IR.TensorKernelIR
 public import Tests.IR.IdxIR
+public import Tests.IR.TriangularIR
 public import Tests.Interface.TensorKernelLayouts
 public import Tests.Tensor.TensorMap
 public import Tests.Tensor.TensorMapEval
@@ -177,4 +179,5 @@ def main : IO Unit := do
   NumLean.Tests.Bucket.run
   NumLean.Tests.BucketScatter.run
   NumLean.Tests.Buffer.run
+  NumLean.Tests.Triangular.run
   IO.println "tests done!"

@@ -53,10 +53,11 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Index/Order.lean`: Order wrappers
   - `Index/Range.lean`: Ranges of hierarchical tuples
   - `Index/Shape.lean`: Tensor ranks, shapes, indices and the tensor index type classes
+  - `Index/Triangular.lean`: Triangular index types
   - `Index/UntypedIndex.lean`: Untyped indices
   - `Index/HTuple/`: Hierarchical tuples
   - `Index/Instances/`: tier 2, 6 files
-  - `Index/Internal/`: tier 3, 5 files
+  - `Index/Internal/`: tier 3, 6 files
 - `Interface/`: Interface: the tensor classes and their host implementations
   - `Interface/ArrayType.lean`: `ArrayType`: unsized array storage
   - `Interface/ComplexTensorKernel.lean`: Interfaces for element-wise maps and map-reductions over tensors of complex scalars `Tensor K (Fin n)`, stored in any `ArrayType`, written so that a…
