@@ -15,7 +15,7 @@ public meta import NumLean.Index.Internal.RowMajor
 public meta import NumLean.Tactic.GetTensorElem
 public meta import NumLean.Loop
 public meta import NumLean.Index.Layout
-public meta import NumLean.Index.LayoutConstructors
+public meta import NumLean.Index.FinHTupleMapLemmas
 public meta import NumLean.Index.Internal.LayoutInjective
 public meta import NumLean.Index.Internal.LayoutRange
 

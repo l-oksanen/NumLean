@@ -40,14 +40,14 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Algebra/Instances/`: tier 2, 1 file
 - `Index/`: Index: index types, shapes and layouts
   - `Index/FinHTuple.lean`: Bounded hierarchical tuples
+  - `Index/FinHTupleMap.lean`: `FinHTupleMap`: bounded affine maps between hierarchical tuples
   - `Index/HTuple.lean`: Hierarchical tuples
   - `Index/HTupleMap.lean`: Affine maps between hierarchical tuples
   - `Index/HTupleNotation.lean`: Notation for hierarchical tuples
   - `Index/Idx.lean`: Idx: integer indices with bounds
   - `Index/IdxMachine.lean`: Machine-integer indices `Idx64 lo hi` and `Idx32 lo hi`
   - `Index/IndexType.lean`: `IndexType`: The class `IndexType I n` (`I` is in bijection with `Fin n`, with `toFin`/`fromFin`) and its basic lemmas: `fromFin_toFin`,…
-  - `Index/Layout.lean`: Bounded affine maps between hierarchical tuples
-  - `Index/LayoutConstructors.lean`: Constructors of bounded affine maps
+  - `Index/Layout.lean`: Layouts: `Tensor.Layout src dst` is a `FinHTupleMap` between shapes: the layout of a tensor of shape `src` in storage of shape `dst`.
   - `Index/Order.lean`: Order wrappers
   - `Index/Range.lean`: Ranges of hierarchical tuples
   - `Index/Shape.lean`: Tensor ranks, shapes, indices and the tensor index type classes

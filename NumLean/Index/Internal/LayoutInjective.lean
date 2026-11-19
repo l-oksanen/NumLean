@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Index.Layout
-public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.FinHTupleMapLemmas
 
 /-!
 # Injectivity and bijectivity of bounded affine maps

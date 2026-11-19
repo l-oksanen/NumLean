@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.Layout
+public import NumLean.Index.FinHTupleMapLemmas
 public import NumLean.Index.Internal.LayoutInjective
 public import NumLean.Index.Internal.LayoutRange
 

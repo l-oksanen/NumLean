@@ -6,7 +6,7 @@ public import NumLean.Index.Internal.Descriptor
 public import NumLean.Loop.Internal.HTupleFold
 public import NumLean.Loop.Internal.HTupleForAllIn
 public import NumLean.Index.Layout
-public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.FinHTupleMapLemmas
 public import NumLean.Index.Internal.LayoutInjective
 public import NumLean.Index.Internal.LayoutRange
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic

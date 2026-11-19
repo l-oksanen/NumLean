@@ -2,6 +2,8 @@ module
 
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
+public import NumLean.Index.FinHTupleMap
+public import NumLean.Index.FinHTupleMapLemmas
 public import NumLean.Index.HTuple
 public import NumLean.Index.HTuple.Algebra
 public import NumLean.Index.HTuple.Ops
@@ -28,7 +30,6 @@ public import NumLean.Index.Internal.Pretty
 public import NumLean.Index.Internal.RowMajor
 public import NumLean.Index.Internal.Triangular
 public import NumLean.Index.Layout
-public import NumLean.Index.LayoutConstructors
 public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.Order
 public import NumLean.Index.Range
@@ -55,8 +56,8 @@ How tensor entries are addressed. The theorems about the index types are in the 
 * `IdxMachine.lean`: machine-integer indices `Idx64 lo hi` and `Idx32 lo hi` (one structure `IdxOf`).
 * `Range.lean`: ranges of hierarchical tuples.
 * `Shape.lean`: tensor ranks, shapes and indices and the tensor index type classes.
-* `Layout.lean`, `LayoutConstructors.lean`: bounded affine maps between tuples (the layouts of
-  strided storage).
+* `FinHTupleMap.lean`: bounded affine maps between tuples and their constructors; `Layout.lean`: the
+  layouts of tensors (`Tensor.Layout`, `id`, `rowMajor`, `colMajor`, `contiguous1D`, `swap`).
 
 The lemmas are in `HTupleLemmas.lean`, `FinHTupleLemmas.lean`, `RangeLemmas.lean`, `ShapeLemmas.lean`,
 `LayoutLemmas.lean`, `IdxLemmas.lean` and `IdxMachineLemmas.lean`. The instances for the types of core and Mathlib (`IndexType`,

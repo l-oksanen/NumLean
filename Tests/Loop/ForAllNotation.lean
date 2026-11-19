@@ -2,11 +2,12 @@ module
 
 public import NumLean.Loop
 public import NumLean.Index.Layout
-public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.FinHTupleMapLemmas
 public import NumLean.Index.Internal.LayoutInjective
 public import NumLean.Index.Internal.LayoutRange
 import all NumLean.Index.Layout
-import all NumLean.Index.LayoutConstructors
+import all NumLean.Index.FinHTupleMap
+import all NumLean.Index.FinHTupleMapLemmas
 import all NumLean.Index.Internal.LayoutInjective
 import all NumLean.Index.Internal.LayoutRange
 import all NumLean.Index.HTuple
