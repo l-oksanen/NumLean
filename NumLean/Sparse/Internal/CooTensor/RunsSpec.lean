@@ -3,6 +3,7 @@ module
 public import NumLean.Sparse.Internal.CooTensor.Kernels
 public import NumLean.Tensor.RadixSort
 public import NumLean.Storage.IndexIntegerLemmas
+public import NumLean.Loop.Internal.RcoNative
 
 /-!
 # What the run numbering of `compress` computes
@@ -12,13 +13,16 @@ public import NumLean.Storage.IndexIntegerLemmas
 differs from the previous one, and writes the number of its run into `slot` at its source position.
 
 * `runLoop_inv`, `runNumbers_inv`: the induction principle of the loop, an invariant kept by the two
-  branches of a step (repeated entry, new run).
+  branches of a step (repeated entry, new run). The loop is a range loop whose state carries `size idx = runs`
+  and `runs ≤ p`, tied to the counter, so it is the fold of its steps (`rangeLoop_eq_foldl_dep`), and the
+  invariant goes along the fold (`Fin.foldl_induction`).
 * `runNumbers_slot_lt`: for any `perm`, every run number is below the number of runs `size idx`, the
   bound that `scatterAddKernel` needs.
-* `RunsOf`, `runNumbers_spec`: along a stable sort of the keys (`Tensor.StableSortOf`, `Tensor/Bucket.lean`), `idx`
-  holds the distinct keys in increasing order and `slot[k]` is the run of `key k`
-  (`RunsOf.slot_eq_iff`: `slot[k] = r ↔ key k = idx[r]`). The writes go to distinct source positions
-  because `perm` is injective.
+* `RunsOf`, `runNumbers_spec`: along a stable sort of the keys (`Tensor.StableSortOf`, `Tensor/Bucket.lean`), the
+  values of `idx` (`IndexInteger.toList idx`) are the distinct keys in increasing order and `slot[k]` is the run
+  of `key k` (`RunsOf.slot_eq_iff`: `slot[k] = r ↔ key k = (toList idx)[r]`). A new run is pushed
+  (`toList_push`), the last value of `idx` is the previous key, and the writes of the slots go to distinct source
+  positions because `perm` is injective (`source_ne`).
 -/
 
 @[expose] public section
@@ -38,7 +42,9 @@ variable {κ : Type} [IndexInteger κ] (s : Store ι) (hs : size s = n) (perm : 
 
 /-- The induction principle of `runLoop`: an invariant `Inv P prev runs idx slot` of the sorted position
 `P` and the state, kept by the two branches of a step (`heq`: the entry repeats the previous one;
-`hne`: it starts a new run), holds at the end, at `P = n`, for some last entry and number of runs. -/
+`hne`: it starts a new run), holds at the end, at `P = n`, for some last entry and number of runs. The loop is
+a range loop whose state carries `size idx = runs` and `runs ≤ p`, tied to the counter (`rangeLoop_eq_foldl_dep`),
+and the invariant goes along the fold of its steps (`Fin.foldl_induction`). -/
 theorem runLoop_inv (Inv : Nat → ι → USize → Store κ → Buffer UInt64 → Prop)
     (heq : ∀ (p : USize) (hp : p.toNat < n) (prev : ι) (runs : USize) (idx : Store κ)
       (slot : Buffer UInt64) (hss : (sourceAt perm hn p hp).1.toNat < slot.size)
@@ -52,31 +58,72 @@ theorem runLoop_inv (Inv : Nat → ι → USize → Store κ → Buffer UInt64 �
       Inv (p.toNat + 1) (uget s (sourceAt perm hn p hp).1 hsrc) (runs + 1)
         (push idx (cast (uget s (sourceAt perm hn p hp).1 hsrc)))
         (slot.uset (sourceAt perm hn p hp).1 runs.toUInt64 hss))
-    (d : Nat) :
-    ∀ (p : USize) (prev : ι) (runs : USize) (idx : Store κ) (hidx : size idx = runs.toNat)
-      (hrp : runs.toNat ≤ p.toNat) (slot : Buffer UInt64)
-      (hslot : slot.size = n), n - p.toNat = d → p.toNat ≤ n → Inv p.toNat prev runs idx slot →
-      ∃ (prev' : ι) (runs' : USize), Inv n prev' runs'
-        (runLoop s hs perm hn nu hnu p prev runs idx hidx hrp slot hslot).1
-        (runLoop s hs perm hn nu hnu p prev runs idx hidx hrp slot hslot).2.1 := by
-  induction d with
-  | zero =>
-    intro p prev runs idx hidx hrp slot hslot hd hpn hinv
-    have hpu : ¬ p < nu := fun h => by have := USize.lt_iff_toNat_lt.mp h; omega
-    rw [runLoop]; simp only [hpu, ↓reduceDIte]
-    exact ⟨prev, runs, (show p.toNat = n by omega) ▸ hinv⟩
-  | succ d ih =>
-    intro p prev runs idx hidx hrp slot hslot hd hpn hinv
-    have hp : p.toNat < n := by omega
-    have hpu : p < nu := USize.lt_iff_toNat_lt.mpr (by omega)
-    have hp1 : (p + 1).toNat = p.toNat + 1 := USize.toNat_add_one_of_lt hpu
-    rw [runLoop]; simp only [hpu, ↓reduceDIte]
+    (p : USize) (prev : ι) (runs : USize) (idx : Store κ) (hidx : size idx = runs.toNat)
+    (hrp : runs.toNat ≤ p.toNat) (slot : Buffer UInt64) (hslot : slot.size = n) (hpn : p.toNat ≤ n)
+    (hinv : Inv p.toNat prev runs idx slot) :
+    ∃ (prev' : ι) (runs' : USize), Inv n prev' runs'
+      (runLoop s hs perm hn nu hnu p prev runs idx hidx hrp slot hslot).1
+      (runLoop s hs perm hn nu hnu p prev runs idx hidx hrp slot hslot).2.1 := by
+  -- the state: the previous entry, the number of runs, the store of the runs and the slots
+  let σ := ι × USize × Store κ × { b : Buffer UInt64 // b.size = n }
+  let P : USize → σ → Prop := fun k st => size st.2.2.1 = st.2.1.toNat ∧ st.2.1.toNat ≤ k.toNat
+  have hlt : ∀ k : USize, k < nu → k.toNat < n := fun k hk => hnu ▸ USize.lt_iff_toNat_lt.mp hk
+  let step : (k : USize) → k < nu → σ → σ := fun k hk st =>
+    have hss : (sourceAt perm hn k (hlt k hk)).1.toNat < st.2.2.2.1.size := by
+      rw [st.2.2.2.2]; exact (sourceAt perm hn k (hlt k hk)).2
+    have hsrc : (sourceAt perm hn k (hlt k hk)).1.toNat < size s := hs ▸ (sourceAt perm hn k (hlt k hk)).2
+    if uget s (sourceAt perm hn k (hlt k hk)).1 hsrc = st.1 then
+      (st.1, st.2.1, st.2.2.1, ⟨st.2.2.2.1.uset _ (st.2.1 - 1).toUInt64 hss, by
+        rw [Buffer.size_uset]; exact st.2.2.2.2⟩)
+    else
+      (uget s (sourceAt perm hn k (hlt k hk)).1 hsrc, st.2.1 + 1,
+        push st.2.2.1 (cast (uget s (sourceAt perm hn k (hlt k hk)).1 hsrc)),
+        ⟨st.2.2.2.1.uset _ st.2.1.toUInt64 hss, by rw [Buffer.size_uset]; exact st.2.2.2.2⟩)
+  have hP : ∀ (k : USize) (hk : k < nu) (st : σ), P k st → P (k + 1) (step k hk st) := by
+    intro k hk st h
+    obtain ⟨ha, hb⟩ := h
+    have h1 := USize.toNat_add_one_of_lt hk
+    have := hlt k hk
+    simp only [step]
     split
-    · next he =>
-      exact ih _ _ _ _ _ _ _ _ (by omega) (by omega) (hp1 ▸ heq p hp prev runs idx slot _ _ hinv he)
-    · next he =>
-      simp only [pushAt_eq]
-      exact ih _ _ _ _ _ _ _ _ (by omega) (by omega) (hp1 ▸ hne p hp prev runs idx slot _ _ hinv he)
+    · refine ⟨ha, ?_⟩
+      show st.2.1.toNat ≤ (k + 1).toNat
+      rw [h1]; omega
+    · have hr1 : (st.2.1 + 1).toNat = st.2.1.toNat + 1 :=
+        USize.toNat_add_one_of_lt (upper := nu) (USize.lt_iff_toNat_lt.mpr (by omega))
+      refine ⟨?_, ?_⟩
+      · show size (push st.2.2.1 _) = (st.2.1 + 1).toNat
+        rw [size_push, ha, hr1]
+      · show (st.2.1 + 1).toNat ≤ (k + 1).toNat
+        rw [hr1, h1]; omega
+  have hloop := rangeLoop_eq_foldl_dep nu P (fun st : σ => (st.2.2.1, st.2.2.2))
+    (fun k st h => runLoop s hs perm hn nu hnu k st.1 st.2.1 st.2.2.1 h.1 h.2 st.2.2.2.1 st.2.2.2.2) step hP
+    (fun k st h => by
+      rw [runLoop]
+      by_cases hk : k < nu
+      · simp only [hk, ↓reduceDIte, step]
+        split <;> simp only [pushAt_eq]
+      · simp only [hk, ↓reduceDIte])
+    p (n := n - p.toNat) (by rw [hnu]) (prev, runs, idx, ⟨slot, hslot⟩) ⟨hidx, hrp⟩
+  -- the invariant along the fold of the steps
+  have hfold := Fin.foldl_induction
+    (motive := fun j (st : σ) => Inv (p.toNat + j) st.1 st.2.1 st.2.2.1 st.2.2.2.1)
+    (fun st t => step (p.toNat + t.1).toUSize (toUSize_add_lt p nu (by rw [hnu]) t.2) st)
+    (prev, runs, idx, ⟨slot, hslot⟩) (by simpa using hinv)
+    (fun t st h => by
+      have hk := toUSize_add_lt p nu (by rw [hnu]) t.2
+      have hkn : ((p.toNat + t.1).toUSize).toNat = p.toNat + t.1 :=
+        USize.toNat_toUSize_of_lt _ (by have := t.2; omega)
+      have e : ((p.toNat + t.1).toUSize).toNat + 1 = p.toNat + (t.1 + 1) := by rw [hkn]; omega
+      have h' : Inv ((p.toNat + t.1).toUSize).toNat st.1 st.2.1 st.2.2.1 st.2.2.2.1 :=
+        (congrArg (fun P => Inv P st.1 st.2.1 st.2.2.1 st.2.2.2.1) hkn).mpr h
+      simp only [step]
+      split
+      · next he => exact e ▸ heq _ (hlt _ hk) st.1 st.2.1 st.2.2.1 st.2.2.2.1 _ _ h' he
+      · next he => exact e ▸ hne _ (hlt _ hk) st.1 st.2.1 st.2.2.1 st.2.2.2.1 _ _ h' he)
+  have hend : p.toNat + (n - p.toNat) = n := by omega
+  rw [hloop]
+  exact ⟨_, _, hend ▸ hfold⟩
 
 end Loop
 
@@ -115,7 +162,7 @@ theorem runNumbers_inv {κ : Type} [IndexInteger κ] (s : Store ι) (hs : size s
   have h0 : (0 : USize).toNat < n := by simpa using hpos
   unfold runNumbers
   simp only [h0, ↓reduceDIte]
-  exact runLoop_inv s hs perm hn _ _ Inv heq hne (n - 1) _ _ _ _ _ _ _ _ (by simp) (by simp; omega)
+  exact runLoop_inv s hs perm hn _ _ Inv heq hne _ _ _ _ _ _ _ _ (by simp; omega)
     ((show (1 : USize).toNat = 1 by simp) ▸ hinit h0 _ _)
 
 /-! ### The bound of the run numbers -/
@@ -163,45 +210,31 @@ theorem runNumbers_slot_lt (κ : Type) [IndexInteger κ] (s : Store ι) (hs : si
 
 /-! ### The runs under a sort -/
 
-/-- The result `(idx, slot)` of a run numbering of the keys `key`: the entries of `idx` are strictly
-increasing (`lt_of_lt`), the entry of `idx` at the run `slot[k]` of every source position `k` is
-`key k` (`slot_lt`, `key_slot`), and every entry of `idx` is a key (`exists_key`). So `idx` holds the
-distinct keys in increasing order, each once, and `slot[k]` is the rank of `key k` among them
-(`RunsOf.slot_eq_iff`). -/
+/-- The result `(idx, slot)` of a run numbering of the keys `key`: the values of `idx` (`IndexInteger.toList`) are
+strictly increasing (`sorted`), the value of `idx` at the run `slot[k]` of every source position `k` is `key k`
+(`slot_lt`, `key_slot`), and every value of `idx` is a key (`mem_key`). So `idx` holds the distinct keys in
+increasing order, each once, and `slot[k]` is the rank of `key k` among them (`RunsOf.slot_eq_iff`). -/
 structure RunsOf {κ : Type} [IndexInteger κ] (key : Fin n → Nat) (idx : Store κ) (slot : Buffer UInt64) :
     Prop where
   size_slot : size (ι := UInt64) slot = n
   size_le : size idx ≤ n
-  lt_of_lt : ∀ (a b : USize) (ha : a.toNat < size idx) (hb : b.toNat < size idx),
-    a.toNat < b.toNat → toNat (uget idx a ha) < toNat (uget idx b hb)
+  sorted : (toList idx).Pairwise (· < ·)
   slot_lt : ∀ (k : USize) (hk : k.toNat < size (ι := UInt64) slot),
     toNat (uget (ι := UInt64) slot k hk) < size idx
-  key_slot : ∀ (k : USize) (hk : k.toNat < size (ι := UInt64) slot) (r : USize)
-    (hr : r.toNat < size idx), toNat (uget (ι := UInt64) slot k hk) = r.toNat →
-      toNat (uget idx r hr) = key ⟨k.toNat, size_slot ▸ hk⟩
-  exists_key : ∀ (r : USize) (hr : r.toNat < size idx), ∃ k, toNat (uget idx r hr) = key k
+  key_slot : ∀ (k : USize) (hk : k.toNat < size (ι := UInt64) slot),
+    (toList idx)[toNat (uget (ι := UInt64) slot k hk)]'(by rw [length_toList]; exact slot_lt k hk) =
+      key ⟨k.toNat, size_slot ▸ hk⟩
+  mem_key : ∀ v ∈ toList idx, ∃ k, v = key k
 
-/-- The run of the source position `k` is `r` exactly when entry `r` of `idx` is `key k`. -/
+/-- The run of the source position `k` is `r` exactly when the value `r` of `idx` is `key k`. -/
 theorem RunsOf.slot_eq_iff {κ : Type} [IndexInteger κ] {key : Fin n → Nat} {idx : Store κ}
-    {slot : Buffer UInt64} (h : RunsOf key idx slot) (hn : n < USize.size) (k : USize)
-    (hk : k.toNat < size (ι := UInt64) slot) (r : USize) (hr : r.toNat < size idx) :
-    toNat (uget (ι := UInt64) slot k hk) = r.toNat ↔
-      key ⟨k.toNat, h.size_slot ▸ hk⟩ = toNat (uget idx r hr) := by
-  constructor
-  · intro e
-    exact (h.key_slot k hk r hr e).symm
-  · intro e
-    have hv := h.slot_lt k hk
-    have hle := h.size_le
-    have hv' : (toNat (uget (ι := UInt64) slot k hk)).toUSize.toNat =
-        toNat (uget (ι := UInt64) slot k hk) := USize.toNat_toUSize_of_lt _ (by omega)
-    have h' := h.key_slot k hk _ (by rw [hv']; exact hv) hv'.symm
-    rcases Nat.lt_trichotomy (toNat (uget (ι := UInt64) slot k hk)) r.toNat with c | c | c
-    · have := h.lt_of_lt _ r (by rw [hv']; exact hv) hr (by rw [hv']; exact c)
-      omega
-    · exact c
-    · have := h.lt_of_lt r _ hr (by rw [hv']; exact hv) (by rw [hv']; exact c)
-      omega
+    {slot : Buffer UInt64} (h : RunsOf key idx slot) (k : USize)
+    (hk : k.toNat < size (ι := UInt64) slot) (r : Nat) (hr : r < (toList idx).length) :
+    toNat (uget (ι := UInt64) slot k hk) = r ↔ key ⟨k.toNat, h.size_slot ▸ hk⟩ = (toList idx)[r] := by
+  have hnd : (toList idx).Nodup := h.sorted.imp (fun hab => Nat.ne_of_lt hab)
+  have hv : toNat (uget (ι := UInt64) slot k hk) < (toList idx).length := by
+    rw [length_toList]; exact h.slot_lt k hk
+  rw [← h.key_slot k hk, hnd.getElem_inj_iff]
 
 /-- The entry at the sorted position `p` is the key of the source position `perm.get p`. -/
 theorem toNat_uget_sourceAt (s : Store ι) (hs : size s = n) (perm : LookupMap n n)
@@ -213,26 +246,22 @@ theorem toNat_uget_sourceAt (s : Store ι) (hs : size s = n) (perm : LookupMap n
   congr 1
   exact Fin.ext (toNat_sourceAt perm hn p hp)
 
-/-- The invariant of `runLoop` along a sort `perm` of the keys `key`, before the sorted position `P`:
-`idx` holds `runs ≥ 1` strictly increasing keys, the last one the key at the sorted position `P - 1`,
-which is also `prev`; the slots of the sorted positions below `P` hold their runs; every entry of `idx`
-is a key. -/
+/-- The invariant of `runLoop` along a sort `perm` of the keys `key`, before the sorted position `P`: the values
+of `idx` are `runs ≥ 1` strictly increasing keys, the last one `prev`, which is the key at the sorted position
+`P - 1`; the slots of the sorted positions below `P` hold their runs; every value of `idx` is a key. -/
 private structure RunState {κ : Type} [IndexInteger κ] (key : Fin n → Nat) (perm : LookupMap n n)
     (P : Nat) (prev : ι) (runs : USize) (idx : Store κ) (slot : Buffer UInt64) : Prop where
   size_idx : size idx = runs.toNat
   one_le : 1 ≤ runs.toNat
   runs_le : runs.toNat ≤ P
   prev_eq : ∀ Q : Fin n, Q.1 + 1 = P → toNat prev = key (perm.get Q)
-  last_eq : ∀ Q : Fin n, Q.1 + 1 = P → ∀ (r : USize) (hr : r.toNat < size idx),
-    r.toNat + 1 = size idx → toNat (uget idx r hr) = key (perm.get Q)
-  lt_of_lt : ∀ (a b : USize) (ha : a.toNat < size idx) (hb : b.toNat < size idx),
-    a.toNat < b.toNat → toNat (uget idx a ha) < toNat (uget idx b hb)
+  last_eq : (toList idx).getLast? = some (toNat prev)
+  sorted : (toList idx).Pairwise (· < ·)
   slot_lt : ∀ Q : Fin n, Q.1 < P → ∀ (h : (perm.get Q).1 < slot.size),
     (slot.get (perm.get Q) h).toNat < size idx
-  slot_key : ∀ Q : Fin n, Q.1 < P → ∀ (h : (perm.get Q).1 < slot.size) (r : USize)
-    (hr : r.toNat < size idx), r.toNat = (slot.get (perm.get Q) h).toNat →
-      toNat (uget idx r hr) = key (perm.get Q)
-  exists_key : ∀ (r : USize) (hr : r.toNat < size idx), ∃ k, toNat (uget idx r hr) = key k
+  slot_key : ∀ Q : Fin n, Q.1 < P → ∀ (h : (perm.get Q).1 < slot.size),
+    (toList idx)[(slot.get (perm.get Q) h).toNat]? = some (key (perm.get Q))
+  mem_key : ∀ v ∈ toList idx, ∃ k, v = key k
 
 section Sorted
 
@@ -241,6 +270,13 @@ variable {κ : Type} [IndexInteger κ] (s : Store ι) (hs : size s = n) (perm : 
   (hkey : ∀ (k : USize) (hk : k.toNat < size s), key ⟨k.toNat, hs ▸ hk⟩ = toNat (uget s k hk))
   (hb : ∀ k, key k < bound) (hκ : ∀ x : ι, toNat x < bound → toNat (cast x : κ) = toNat x)
   (hσ : Tensor.StableSortOf key perm.get)
+
+/-- A sorted position `Q` below `p` has another source position than `p`: `perm` is injective. -/
+private theorem source_ne (hσ : Tensor.StableSortOf key perm.get) (p : USize) (hp : p.toNat < n) (Q : Fin n)
+    (hQ : Q.1 < p.toNat) : (perm.get Q).1 ≠ (sourceAt perm hn p hp).1.toNat := fun e => by
+  rw [toNat_sourceAt perm hn p hp] at e
+  have := congrArg Fin.val (hσ.injective (Fin.ext e))
+  simp at this; omega
 
 include hkey hσ in
 /-- A repeated entry keeps the invariant: its slot gets the last run. -/
@@ -253,44 +289,34 @@ private theorem runState_eq (p : USize) (hp : p.toNat < n) (prev : ι) (runs : U
   have hy := toNat_uget_sourceAt s hs perm hn key hkey p hp hsrc
   have hsrcv := toNat_sourceAt perm hn p hp
   have h1 := st.one_le
-  have hle := st.runs_le
   have hidx := st.size_idx
-  have hprev := st.prev_eq ⟨p.toNat - 1, by omega⟩ (by simp; omega)
-  have hyeq : key (perm.get ⟨p.toNat, hp⟩) = key (perm.get ⟨p.toNat - 1, by omega⟩) := by
-    rw [← hy, he, hprev]
-  have hne_src : ∀ Q : Fin n, Q.1 < p.toNat → (perm.get Q).1 ≠ (sourceAt perm hn p hp).1.toNat :=
-    fun Q hQ e => by
-      rw [hsrcv] at e
-      have := congrArg Fin.val (hσ.injective (Fin.ext e))
-      simp at this; omega
-  have hval : ((runs - 1).toUInt64).toNat = size idx - 1 := by
-    rw [toNat_toUInt64_sub_one _ h1, hidx]
-  refine ⟨hidx, h1, by omega, fun Q hQ => ?_, fun Q hQ r hr hlast => ?_, st.lt_of_lt,
-    fun Q hQ h => ?_, fun Q hQ h r hr hrv => ?_, st.exists_key⟩
-  · have : Q = ⟨p.toNat, hp⟩ := Fin.ext (show Q.1 = p.toNat by omega)
-    rw [this, hyeq, hprev]
-  · have : Q = ⟨p.toNat, hp⟩ := Fin.ext (show Q.1 = p.toNat by omega)
-    rw [this, hyeq]
-    exact st.last_eq _ (by simp; omega) r hr hlast
+  have hprev : toNat prev = key (perm.get ⟨p.toNat, hp⟩) := by rw [← hy, he]
+  -- the last run is the value `runs - 1` of `idx`
+  have hlast : (toList idx)[runs.toNat - 1]? = some (key (perm.get ⟨p.toNat, hp⟩)) := by
+    rw [← hprev, ← st.last_eq, List.getLast?_eq_getElem?, length_toList, hidx]
+  have hval : ((runs - 1).toUInt64).toNat = runs.toNat - 1 := toNat_toUInt64_sub_one _ h1
+  refine ⟨hidx, h1, by have := st.runs_le; omega, fun Q hQ => ?_, st.last_eq, st.sorted,
+    fun Q hQ h => ?_, fun Q hQ h => ?_, st.mem_key⟩
+  · rw [show Q = ⟨p.toNat, hp⟩ from Fin.ext (show Q.1 = p.toNat by omega), hprev]
   · by_cases e : Q.1 = p.toNat
     · have hQ' : Q = ⟨p.toNat, hp⟩ := Fin.ext e
       subst hQ'
       rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), hval]
       omega
-    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm (hne_src Q (by omega))))]
+    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _
+        (eq_false (Ne.symm (source_ne perm hn key hσ p hp Q (by omega))))]
       exact st.slot_lt Q (by omega) _
   · by_cases e : Q.1 = p.toNat
     · have hQ' : Q = ⟨p.toNat, hp⟩ := Fin.ext e
       subst hQ'
-      rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), hval] at hrv
-      rw [hyeq]
-      exact st.last_eq _ (by simp; omega) r hr (by omega)
-    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm (hne_src Q (by omega))))] at hrv
-      exact st.slot_key Q (by omega) _ r hr hrv
+      rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), hval, hlast]
+    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _
+        (eq_false (Ne.symm (source_ne perm hn key hσ p hp Q (by omega))))]
+      exact st.slot_key Q (by omega) _
 
 include hkey hb hκ hσ in
-/-- A new entry keeps the invariant: it is pushed as a new run, above the last one, and its slot gets
-the new run. -/
+/-- A new entry keeps the invariant: it is pushed as a new run (`toList_push`), above the last one, and its slot
+gets the new run. -/
 private theorem runState_ne (p : USize) (hp : p.toNat < n) (prev : ι) (runs : USize) (idx : Store κ)
     (slot : Buffer UInt64) (hss : (sourceAt perm hn p hp).1.toNat < slot.size)
     (hsrc : (sourceAt perm hn p hp).1.toNat < size s) (st : RunState key perm p.toNat prev runs idx slot)
@@ -304,76 +330,60 @@ private theorem runState_ne (p : USize) (hp : p.toNat < n) (prev : ι) (runs : U
   have hle := st.runs_le
   have hidx := st.size_idx
   have hprev := st.prev_eq ⟨p.toNat - 1, by omega⟩ (by simp; omega)
-  have hlt : key (perm.get ⟨p.toNat - 1, by omega⟩) < key (perm.get ⟨p.toNat, hp⟩) := by
+  have hlt : toNat prev < key (perm.get ⟨p.toNat, hp⟩) := by
     have hm := hσ.monotone ⟨p.toNat - 1, by omega⟩ ⟨p.toNat, hp⟩ (Fin.mk_le_mk.mpr (by omega))
     have hne : toNat (uget s (sourceAt perm hn p hp).1 hsrc) ≠ toNat prev :=
       fun h => he ((toNat_inj _ _).1 h)
     omega
-  have hcast : toNat (cast (uget s (sourceAt perm hn p hp).1 hsrc) : κ) =
-      key (perm.get ⟨p.toNat, hp⟩) := by
+  have hcast : toNat (cast (uget s (sourceAt perm hn p hp).1 hsrc) : κ) = key (perm.get ⟨p.toNat, hp⟩) := by
     rw [hκ _ (by rw [hy]; exact hb _), hy]
-  have hne_src : ∀ Q : Fin n, Q.1 < p.toNat → (perm.get Q).1 ≠ (sourceAt perm hn p hp).1.toNat :=
-    fun Q hQ e => by
-      rw [hsrcv] at e
-      have := congrArg Fin.val (hσ.injective (Fin.ext e))
-      simp at this; omega
   have hr1 : (runs + 1).toNat = runs.toNat + 1 := by
-        rw [USize.toNat_add_of_lt_size (by rw [USize.toNat_one]; omega), USize.toNat_one]
-  have hsize : size (push idx (cast (uget s (sourceAt perm hn p hp).1 hsrc) : κ)) = size idx + 1 :=
-    size_push _ _
-  -- the reads of the pushed store
-  have hold : ∀ (r : USize) (hr : r.toNat < size (push idx (cast (uget s (sourceAt perm hn p hp).1 hsrc) : κ)))
-      (h : r.toNat < size idx), toNat (uget (push idx _) r hr) = toNat (uget idx r h) :=
-    fun r hr h => toNat_uget_push_lt _ _ r hr h
-  have hnew : ∀ (r : USize) (hr : r.toNat < size (push idx (cast (uget s (sourceAt perm hn p hp).1 hsrc) : κ))),
-      r.toNat = size idx → toNat (uget (push idx _) r hr) = key (perm.get ⟨p.toNat, hp⟩) :=
-    fun r hr h => by rw [toNat_uget_push_size _ _ r hr h, hcast]
-  -- every old entry is at most the last one
-  have hle_last : ∀ (a : USize) (ha : a.toNat < size idx),
-      toNat (uget idx a ha) ≤ key (perm.get ⟨p.toNat - 1, by omega⟩) := by
-    intro a ha
-    have hlu : (size idx - 1).toUSize.toNat = size idx - 1 := USize.toNat_toUSize_of_lt _ (by omega)
-    rcases Nat.lt_or_ge a.toNat (size idx - 1) with c | c
-    · have := st.lt_of_lt a (size idx - 1).toUSize ha (by omega) (by omega)
-      rw [st.last_eq ⟨p.toNat - 1, by omega⟩ (by simp; omega) (size idx - 1).toUSize (by omega)
-        (by omega)] at this
-      omega
-    · rw [st.last_eq ⟨p.toNat - 1, by omega⟩ (by simp; omega) a ha (by omega)]
-  refine ⟨by rw [hsize, hidx, hr1], by omega, by omega, fun Q hQ => ?_, fun Q hQ r hr hlast => ?_,
-    fun a b ha hb' hab => ?_, fun Q hQ h => ?_, fun Q hQ h r hr hrv => ?_, fun r hr => ?_⟩
-  · have : Q = ⟨p.toNat, hp⟩ := Fin.ext (show Q.1 = p.toNat by omega)
-    rw [this, hy]
-  · have : Q = ⟨p.toNat, hp⟩ := Fin.ext (show Q.1 = p.toNat by omega)
-    rw [this]
-    exact hnew r hr (by omega)
-  · by_cases hb2 : b.toNat < size idx
-    · rw [hold a ha (by omega), hold b hb' hb2]
-      exact st.lt_of_lt a b _ _ hab
-    · rw [hold a ha (by omega), hnew b hb' (by omega)]
-      have := hle_last a (by omega)
-      omega
+    rw [USize.toNat_add_of_lt_size (by rw [USize.toNat_one]; omega), USize.toNat_one]
+  have hL : toList (push idx (cast (uget s (sourceAt perm hn p hp).1 hsrc) : κ)) =
+      toList idx ++ [key (perm.get ⟨p.toNat, hp⟩)] := by rw [toList_push, hcast]
+  have hsize : size (push idx (cast (uget s (sourceAt perm hn p hp).1 hsrc) : κ)) = size idx + 1 := size_push _ _
+  -- every old value is at most the last one, `prev`
+  have hle_prev : ∀ v ∈ toList idx, v ≤ toNat prev := by
+    intro v hv
+    have hsplit := List.dropLast_append_getLast? (toNat prev) st.last_eq
+    rw [← hsplit, List.mem_append, List.mem_singleton] at hv
+    have hs' := st.sorted
+    rw [← hsplit, List.pairwise_append] at hs'
+    rcases hv with hv | hv
+    · exact Nat.le_of_lt (hs'.2.2 v hv _ (List.mem_singleton_self _))
+    · exact Nat.le_of_eq hv
+  refine ⟨by rw [hsize, hidx, hr1], by omega, by omega, fun Q hQ => ?_, ?_, ?_, fun Q hQ h => ?_,
+    fun Q hQ h => ?_, fun v hv => ?_⟩
+  · rw [show Q = ⟨p.toNat, hp⟩ from Fin.ext (show Q.1 = p.toNat by omega), hy]
+  · rw [hL, List.getLast?_concat, hy]
+  · rw [hL, List.pairwise_append]
+    exact ⟨st.sorted, List.pairwise_singleton _ _, fun v hv w hw => by
+      rw [List.mem_singleton] at hw; subst hw; exact Nat.lt_of_le_of_lt (hle_prev v hv) hlt⟩
   · rw [hsize]
     by_cases e : Q.1 = p.toNat
     · have hQ' : Q = ⟨p.toNat, hp⟩ := Fin.ext e
       subst hQ'
       rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), USize.toNat_toUInt64]
       omega
-    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm (hne_src Q (by omega))))]
+    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _
+        (eq_false (Ne.symm (source_ne perm hn key hσ p hp Q (by omega))))]
       have := st.slot_lt Q (by omega) (by simpa using h)
       omega
-  · by_cases e : Q.1 = p.toNat
+  · rw [hL]
+    by_cases e : Q.1 = p.toNat
     · have hQ' : Q = ⟨p.toNat, hp⟩ := Fin.ext e
       subst hQ'
-      rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), USize.toNat_toUInt64] at hrv
-      exact hnew r hr (by omega)
-    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm (hne_src Q (by omega))))] at hrv
+      rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), USize.toNat_toUInt64, ← hidx,
+        ← length_toList, List.getElem?_concat_length]
+    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _
+        (eq_false (Ne.symm (source_ne perm hn key hσ p hp Q (by omega))))]
       have := st.slot_lt Q (by omega) (by simpa using h)
-      rw [hold r hr (by omega)]
-      exact st.slot_key Q (by omega) _ r _ hrv
-  · by_cases hr2 : r.toNat < size idx
-    · rw [hold r hr hr2]
-      exact st.exists_key r hr2
-    · exact ⟨_, hnew r hr (by omega)⟩
+      rw [List.getElem?_append_left (by rw [length_toList]; exact this)]
+      exact st.slot_key Q (by omega) _
+  · rw [hL, List.mem_append, List.mem_singleton] at hv
+    rcases hv with hv | hv
+    · exact st.mem_key v hv
+    · exact ⟨_, hv⟩
 
 include hkey hb hκ in
 /-- The invariant after the first sorted position. -/
@@ -384,25 +394,24 @@ private theorem runState_init (h0 : (0 : USize).toNat < n)
       (push (emptyWithCapacity n) (cast (uget s (sourceAt perm hn 0 h0).1 hsrc) : κ))
       ((Buffer.replicate n (0 : UInt64)).uset (sourceAt perm hn 0 h0).1 0 hss) := by
   have hy := toNat_uget_sourceAt s hs perm hn key hkey 0 h0 hsrc
-  have hsrcv := toNat_sourceAt perm hn 0 h0
-  have hcast : toNat (cast (uget s (sourceAt perm hn 0 h0).1 hsrc) : κ) =
-      key (perm.get ⟨(0 : USize).toNat, h0⟩) := by
-    rw [hκ _ (by rw [hy]; exact hb _), hy]
-  have hsize : size (push (emptyWithCapacity n) (cast (uget s (sourceAt perm hn 0 h0).1 hsrc) : κ)) = 1 := by
-    rw [size_push, size_emptyWithCapacity]
-  have hread : ∀ (r : USize) (hr : r.toNat < size (push (emptyWithCapacity n)
-      (cast (uget s (sourceAt perm hn 0 h0).1 hsrc) : κ))),
-      toNat (uget (push (emptyWithCapacity n) _) r hr) = key (perm.get ⟨(0 : USize).toNat, h0⟩) :=
-    fun r hr => by
-      rw [toNat_uget_push_size _ _ r hr (by rw [size_emptyWithCapacity]; omega), hcast]
+  have hL : toList (push (emptyWithCapacity n) (cast (uget s (sourceAt perm hn 0 h0).1 hsrc) : κ)) =
+      [key (perm.get ⟨(0 : USize).toNat, h0⟩)] := by
+    rw [toList_push, toList_emptyWithCapacity, List.nil_append, hκ _ (by rw [hy]; exact hb _), hy]
   have hQ0 : ∀ Q : Fin n, Q.1 < 1 → Q = ⟨(0 : USize).toNat, h0⟩ := fun Q hQ => Fin.ext (by simp; omega)
-  refine ⟨by rw [hsize]; simp, by simp, by simp, fun Q hQ => ?_, fun Q hQ r hr _ => ?_,
-    fun a b ha hb' hab => by omega, fun Q hQ h => ?_, fun Q hQ h r hr _ => ?_,
-    fun r hr => ⟨_, hread r hr⟩⟩
+  refine ⟨by rw [size_push, size_emptyWithCapacity]; simp, by simp, by simp, fun Q hQ => ?_, ?_,
+    by rw [hL]; exact List.pairwise_singleton _ _, fun Q hQ h => ?_, fun Q hQ h => ?_, fun v hv => ?_⟩
   · rw [hQ0 Q (by omega), hy]
-  · rw [hQ0 Q (by omega)]; exact hread r hr
-  · rw [hsize, Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true (Eq.symm (by rw [hQ0 Q hQ, ← hsrcv])))]; simp
-  · rw [hQ0 Q hQ]; exact hread r hr
+  · rw [hL, hy]; rfl
+  · rw [size_push, size_emptyWithCapacity, Buffer.get_uset_eq_ite]
+    split
+    · simp
+    · rw [Buffer.get_replicate]; simp
+  · have hQ' := hQ0 Q hQ
+    subst hQ'
+    rw [hL, Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true (toNat_sourceAt perm hn 0 h0))]
+    rfl
+  · rw [hL, List.mem_singleton] at hv
+    exact ⟨_, hv⟩
 
 include hkey hb hκ hσ in
 /-- The run numbering along a stable sort `perm` of the keys `key` (the entries of `s`, `hkey`, all below
@@ -412,13 +421,14 @@ theorem runNumbers_spec :
     RunsOf key (runNumbers κ s hs perm hn).1 (runNumbers κ s hs perm hn).2.1 := by
   have hsz : size (ι := UInt64) (runNumbers κ s hs perm hn).2.1 = n := (runNumbers κ s hs perm hn).2.2
   rcases Nat.eq_zero_or_pos n with h0 | hpos
-  · have hidx : size (runNumbers κ s hs perm hn).1 = 0 := by
+  · have hidx : toList (runNumbers κ s hs perm hn).1 = [] := by
       have h0' : ¬ (0 : USize).toNat < n := by simp; omega
       unfold runNumbers
       simp only [h0', ↓reduceDIte]
-      exact size_emptyWithCapacity 0
-    exact ⟨hsz, by omega, fun _ _ ha _ _ => by omega, fun _ hk => by omega,
-      fun _ hk _ _ _ => by omega, fun _ hr => by omega⟩
+      exact toList_emptyWithCapacity 0
+    have hidx' : size (runNumbers κ s hs perm hn).1 = 0 := by rw [← length_toList, hidx]; rfl
+    exact ⟨hsz, by omega, by rw [hidx]; exact List.Pairwise.nil, fun _ hk => by omega,
+      fun _ hk => by omega, fun v hv => by rw [hidx] at hv; simp at hv⟩
   obtain ⟨_, runs, st⟩ := runNumbers_inv s hs perm hn (RunState (κ := κ) key perm)
     (runState_eq s hs perm hn key hkey hσ) (runState_ne s hs perm hn bound key hkey hb hκ hσ)
     (runState_init s hs perm hn bound key hkey hb hκ) hpos
@@ -426,18 +436,23 @@ theorem runNumbers_spec :
       ∃ Q : Fin n, (perm.get Q).1 = k.toNat := fun k hk => by
     obtain ⟨Q, hQ⟩ := hσ.surjective ⟨k.toNat, by omega⟩
     exact ⟨Q, by rw [hQ]⟩
-  refine ⟨hsz, by have := st.runs_le; have := st.size_idx; omega, st.lt_of_lt, fun k hk => ?_,
-    fun k hk r hr hrv => ?_, st.exists_key⟩
-  · obtain ⟨Q, hQ⟩ := hpre k hk
+  have hslot_lt : ∀ (k : USize) (hk : k.toNat < size (ι := UInt64) (runNumbers κ s hs perm hn).2.1),
+      toNat (uget (ι := UInt64) (runNumbers κ s hs perm hn).2.1 k hk) < size (runNumbers κ s hs perm hn).1 :=
+    fun k hk => by
+      obtain ⟨Q, hQ⟩ := hpre k hk
+      rw [toNat_uget_uint64]
+      simp only [← hQ]
+      exact st.slot_lt Q Q.2 _
+  refine ⟨hsz, by have := st.runs_le; have := st.size_idx; omega, st.sorted, hslot_lt, fun k hk => ?_,
+    st.mem_key⟩
+  obtain ⟨Q, hQ⟩ := hpre k hk
+  have h := st.slot_key Q Q.2 (by rw [hQ]; exact hk)
+  have e : (⟨k.toNat, hsz ▸ hk⟩ : Fin n) = perm.get Q := Fin.ext hQ.symm
+  rw [e, ← Option.some_inj, ← h, List.getElem?_eq_getElem]
+  · congr 2
     rw [toNat_uget_uint64]
     simp only [← hQ]
-    exact st.slot_lt Q Q.2 _
-  · obtain ⟨Q, hQ⟩ := hpre k hk
-    rw [toNat_uget_uint64] at hrv
-    simp only [← hQ] at hrv
-    rw [st.slot_key Q Q.2 _ r hr hrv.symm]
-    congr 1
-    exact Fin.ext hQ
+  · rw [length_toList]; exact st.slot_lt Q Q.2 _
 
 end Sorted
 
