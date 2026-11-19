@@ -142,6 +142,8 @@ def lseSoftmax32 (y : Float32^[100]) : Bool :=
 #guard_msgs in
 #eval (softmaxNaive (⊞[0.0, 1, 2] : Float64^[3]))[(2 : Fin 3)]
 
+-- `ElementaryFnAccuracy Float64` is the accuracy assumption on `exp`/`log`, not an instance to declare.
+set_option linter.concreteInstances false in
 /-- `logSumExpNaive` on `Float64^[n]` with the constants filled in: if the entries, the sum of
 exponentials and the result are finite, `(n - 1) u < 1` and `M = (1 - θ) S - D > 0`, then
 `|fl(lse x) - L| ≤ (1 + b' u) ((θ S + D) / M) + b' u |L| + η`, with `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`,

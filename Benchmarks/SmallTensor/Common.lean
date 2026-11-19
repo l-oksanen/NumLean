@@ -282,7 +282,8 @@ instance instHasFlatReprF9 {Ks : Type} [ArrayType Ks Float] : HasFlatRepr F9 Ks 
   array_get_push_eq := by
     intro ks A i hi
     simp only [get_pushF3, HasFlatRepr.size_push]
-    interval_cases i <;> (simp [F3.comp, F9.comp, F9.row0, F9.row1, F9.row2]; try omega)
+    interval_cases i <;>
+      first | (simp [F3.comp, F9.comp, F9.row0, F9.row1, F9.row2]; done) | (simp [F3.comp, F9.comp, F9.row0, F9.row2]; omega)
   replicate n A := ArrayType.ofFnBlocks n 9 (fun _ => A) F9.block
   size_replicate := by
     intros

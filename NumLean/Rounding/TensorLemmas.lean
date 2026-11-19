@@ -201,7 +201,7 @@ theorem Lemmas.matMul_sup_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L
   rw [Real.norm_eq_abs, Matrix.sub_apply]
   refine (matMul_error_le A B i k (hfin i k) hn).trans ?_
   gcongr
-  exact (Real.le_norm_self _).trans (Matrix.norm_entry_le_entrywise_sup_norm _)
+  exact (Real.le_norm_self _).trans (Matrix.norm_apply_le_norm _)
 
 end Sup
 

@@ -56,11 +56,11 @@ instance : LawfulRoundingROps Float32 :=
 
 /-- Rounding laws of `Complex64` over `Float64`, componentwise by `rfl`. -/
 instance : LawfulRoundingRCOps (R := Float64) Complex64 :=
-  Internal.instLawfulRoundingRCOpsFloat64Complex64
+  Internal.instLawfulRoundingRCOpsFloat64Complex64 inferInstance
 
 /-- Rounding laws of `Complex32` over `Float32`, componentwise by `rfl`. -/
 instance : LawfulRoundingRCOps (R := Float32) Complex32 :=
-  Internal.instLawfulRoundingRCOpsFloat32Complex32
+  Internal.instLawfulRoundingRCOpsFloat32Complex32 inferInstance
 
 /-- Rounding laws of `ℂ` over `ℝ`: the exact model. -/
 noncomputable instance : LawfulRoundingRCOps (R := ℝ) ℂ :=

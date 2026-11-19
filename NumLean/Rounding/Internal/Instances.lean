@@ -24,7 +24,7 @@ toolkit's `mul_sub_mul_error_le` and `mul_add_mul_error_le`, with `2 u < 1`
 
 namespace NumLean.Internal
 
-theorem instLawfulRoundingRCOpsFloat64Complex64 [LawfulRoundingROps Float64] : LawfulRoundingRCOps (R := Float64) Complex64 where
+theorem instLawfulRoundingRCOpsFloat64Complex64 (_ : LawfulRoundingROps Float64) : LawfulRoundingRCOps (R := Float64) Complex64 where
   isFinite_of_isFinite_re_mul z w h := by
     change ROps.IsFinite (z.re * w.re - z.im * w.im) at h
     obtain ⟨h1, h2⟩ := LawfulRoundingROps.isFinite_sub h
@@ -44,7 +44,7 @@ theorem instLawfulRoundingRCOpsFloat64Complex64 [LawfulRoundingROps Float64] : L
     (LawfulRoundingROps.isRoundingModel (R := Float64)).mul_add_mul_error_le
       (p := z.re) (q := w.im) (r := z.im) (s := w.re) h IEEEBinary.gammaValid_two
 
-theorem instLawfulRoundingRCOpsFloat32Complex32 [LawfulRoundingROps Float32] : LawfulRoundingRCOps (R := Float32) Complex32 where
+theorem instLawfulRoundingRCOpsFloat32Complex32 (_ : LawfulRoundingROps Float32) : LawfulRoundingRCOps (R := Float32) Complex32 where
   isFinite_of_isFinite_re_mul z w h := by
     change ROps.IsFinite (z.re * w.re - z.im * w.im) at h
     obtain ⟨h1, h2⟩ := LawfulRoundingROps.isFinite_sub h

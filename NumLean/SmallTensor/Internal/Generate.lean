@@ -126,7 +126,8 @@ meta def natLit (n : Nat) : Term := Syntax.mkNumLit (toString n)
 
 /-- A docstring as syntax. -/
 meta def mkDoc (text : String) : TSyntax ``Lean.Parser.Command.docComment :=
-  ⟨mkNode ``Lean.Parser.Command.docComment #[mkAtom "/--", mkAtom (text ++ " -/")]⟩
+  ⟨mkNode ``Lean.Parser.Command.docComment #[mkAtom "/--",
+    mkNode ``Lean.Parser.Command.commentBody #[mkAtom (" " ++ text ++ " "), mkAtom "-/"]]⟩
 
 /-- The declaration name `ns.n`, absolute. -/
 meta def declIdent (ns n : Name) : Ident := mkIdent (`_root_ ++ ns ++ n)

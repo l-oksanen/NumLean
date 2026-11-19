@@ -5,7 +5,7 @@ public import Init
 /-!
 # Fast float literals and `Nat` conversions
 
-In Lean v4.35.0 `Float.ofScientific` (every float literal), `Float.ofNat` and `Nat.toFloat` (and the
+In Lean v4.36.0 (as in v4.35.0) `Float.ofScientific` (every float literal), `Float.ofNat` and `Nat.toFloat` (and the
 `Float32` versions) are Lean code built on `Float.Model`, about 100 ns per call. The compiler does
 not fold them, and closed-term extraction often fails to hoist a literal (e.g. when the literal's
 `Bool` argument is shared with a loop condition, or after specialisation), so a literal in a loop
