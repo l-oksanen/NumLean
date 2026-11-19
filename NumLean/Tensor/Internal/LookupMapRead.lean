@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Storage.IndexInteger
+public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Tensor.Lookup
 public import NumLean.Tensor.LookupLemmas
 

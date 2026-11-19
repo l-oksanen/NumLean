@@ -2522,9 +2522,13 @@ detail appends it there.
 
 Old full name → new full name, file. (Appended by the steps.)
 
+s2 (`IndexInteger`), all in namespace `NumLean.IndexInteger`, from `Storage/IndexInteger.lean` to `Storage/IndexIntegerLemmas.lean`, names unchanged: `toNat_toUSize`, `toNat_ofNat_uint64`, `toNat_ofNat_nat`, `toNat_ofNatUSize_uint64`, `toNat_ofNatUSize_nat`, `toNat_ofNatUSize_uint32`, `toNat_ofNatUSize_uint64_of_le`, `toNat_usize_le`, `size_map`. The proofs of `allAdjacent.loop_eq_true_iff` and `allAdjacent_eq_true_iff`, and of the helpers `toNat_toUSize_lt_size` and `uget_congr`, are now `IndexInteger.Internal.allAdjacent_loop_eq_true_iff`, `…allAdjacent_eq_true_iff`, `…toNat_toUSize_lt_size`, `…uget_congr` in `Storage/Internal/IndexArray/Adjacent.lean`; the public statements stay in `IndexIntegerLemmas.lean` with `:= Internal.…`. The narration of the module docstring moved to the docstring of `Storage/Internal/IndexArray/Kernels.lean`.
+
 #### 3. Moved, renamed and deleted files
 
 (Appended by the steps.)
+
+s2: new `NumLean/Storage/Internal/IndexArray/Adjacent.lean` (the long proofs of the `allAdjacent` laws). `NumLean/Tensor/Internal/LookupMapRead.lean` imports `Storage.IndexIntegerLemmas` instead of `Storage.IndexInteger` (it uses `toNat_toUSize`).
 
 #### 4. Details settled in the phase
 

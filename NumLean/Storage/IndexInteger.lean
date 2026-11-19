@@ -12,48 +12,18 @@ public import NumLean.Storage.Internal.IndexArray.Storage
 /-!
 # `IndexInteger`: the entry type of a storage, for kernels written once
 
-A kernel on an `IndexArray` runs on one of its three storages (`IndexArray.Storage`): 32-bit words,
-64-bit words or `Nat`s. `IndexInteger ι` is the class of the three entry types `UInt32`, `UInt64` and
-`Nat`, with the store that holds them (`Buffer UInt32`, `Buffer UInt64`, `Array Nat`), so that a kernel
-is written once over `[IndexInteger ι]` and compiled for each width by specialisation.
+`IndexInteger ι` is the class of the three entry types of an `IndexArray` storage, `UInt32`, `UInt64` and `Nat`,
+with the store that holds them (`Buffer UInt32`, `Buffer UInt64`, `Array Nat`), so that a kernel is written once
+over `[IndexInteger ι]` and compiled for each width by specialisation
+(`IndexArray.Internal.withStorage`, `Storage/Internal/IndexArray/Dispatch.lean`).
 
-The loops over a position range `start ≤ k < stop` of a store run on a `USize` counter:
+* the class, with its laws as `Prop` fields (erased at run time), and the three instances;
+* the loops over a range of positions of a store, on a `USize` counter: `foldRange`, `allAdjacent`, `map`;
+* `usize`, `cast`: the size of a store and an entry converted to another entry type.
 
-* `foldRange`: a left fold, through the native `Fold` over `start...stop : Std.Rco USize`;
-* `allRcoNative` (of `NumLean/Loop/Internal/RcoNative.lean`) over `start...stop`: a test on each entry, stopping
-  at the first failure; `IndexInteger` has no loop of its own for it;
-* `allAdjacent`: a test on each pair of neighbouring entries, stopping at the first failure;
-* `map`: a store of another `IndexInteger` from the entries, through the store builder.
-
-`cast` converts an entry to another entry type (through `toUSize` and `ofNatUSize`), so that a kernel
-on two arrays of different widths compares their entries in one type.
-
-A loop that builds a store by pushing and counts the entries it has written as a `USize` appends with
-`pushAt s k hk x` (`hk : k.toNat = size s`), which is `push` (`pushAt_eq`): at the word stores it is
-`Buffer.pushAt`, whose byte offset is the `USize` product `k * n`, so the push has no `Nat` arithmetic, where
-`push` divides the byte size and multiplies back on `Nat`s.
-
-Instantiated at `UInt32` and `UInt64` they compile to loops on unboxed integers
-(`Tests/IR/IndexArrayIR.lean` checks it); at `Nat` they are the exact `Nat` arithmetic.
-`IndexArray.Internal.withStorage` (`Storage/Internal/IndexArray/Dispatch.lean`) picks the instance of an array.
-The unchecked dispatch of `Tests/Storage/UnsafeStorage.lean` serves
-the tests that call a kernel on a store directly.
-
-The class states the laws that the proofs about the kernels need, once, as `Prop` fields (they are erased at
-run time): reading a store gives the entry of the storage that wraps it (`toNat_uget`), the comparisons are
-those of the values (`lt_iff_toNat_lt`, `le_iff_toNat_le`, `toNat_inj`), `ofNat` is exact below `2 ^ 31`
-(`toNat_ofNat`; below `2 ^ 63` at `UInt64` and `Nat`, `toNat_ofNat_uint64` and `toNat_ofNat_nat`) and a value
-it does not represent is above every entry (`toNat_lt_of_toNat_ofNat_ne`), `toUSize` truncates the value
-(`toUSize_eq`), `ofUFn` writes `f k` at position `k` (`uget_ofUFn`), and `pushAt` is `push` (`pushAt_eq`).
-The loops are described in `Nat` positions in `IndexIntegerLemmas.lean`.
-
-The truncating `ofNat` and `toUSize` are exact only below the storage thresholds (`2 ^ 31`, `2 ^ 63`)
-and below `USize.size`: a kernel uses them on values it knows to be in range.
-
-Lemmas on the three instances, for the kernels that write an output store through `ofNatUSize` (the `hμ` of
-their theorems): `toNat_ofNatUSize_uint32` (below a bound `≤ 2 ^ 31`), `toNat_ofNatUSize_uint64_of_le`
-(below a bound `≤ USize.size`; `toNat_ofNatUSize_uint64` for any `USize`) and `toNat_ofNatUSize_nat`
-(no bound).
+The theorems (the loops in `Nat` positions, the exactness of `ofNat` and `ofNatUSize`) are in
+`Storage/IndexIntegerLemmas.lean`. How the kernels use the class, and the thresholds of its laws, are in
+`Storage/Internal/IndexArray/Kernels.lean`.
 -/
 
 @[expose] public section
@@ -316,49 +286,9 @@ universe u
 
 variable {ι : Type} [IndexInteger ι]
 
-/-- `toUSize` is exact on the values that fit a `USize`. -/
-theorem toNat_toUSize (x : ι) (h : toNat x < USize.size) : (toUSize x).toNat = toNat x := by
-  rw [toUSize_eq]; exact USize.toNat_toUSize_of_lt _ h
-
-/-- `ofNat` at `UInt64` is exact below `2 ^ 63`, the threshold of the 64-bit storage. -/
-theorem toNat_ofNat_uint64 (v : Nat) (h : v < 2 ^ 63) : toNat (ofNat v : UInt64) = v :=
-  have : v < 18446744073709551616 := by omega
-  by simp [IndexInteger.ofNat, IndexInteger.toNat, Nat.toUInt64, this]
-
-/-- `ofNat` at `Nat` is exact. -/
-theorem toNat_ofNat_nat (v : Nat) : toNat (ofNat v : Nat) = v := rfl
-
-/-- `ofNatUSize` at `UInt64` is exact on a `USize` (so below `2 ^ 64`; the field `toNat_ofNatUSize`
-needs only `2 ^ 31`). -/
-theorem toNat_ofNatUSize_uint64 (v : Nat) (u : USize) (hu : u.toNat = v) :
-    toNat (ofNatUSize v u : UInt64) = v := by
-  subst hu
-  simp [IndexInteger.ofNatUSize, IndexInteger.toNat]
-
-/-- `ofNatUSize` at `Nat` keeps the value: no bound. -/
-theorem toNat_ofNatUSize_nat (v : Nat) (u : USize) : toNat (ofNatUSize v u : Nat) = v := rfl
-
-/-- `ofNatUSize` at `UInt32` is exact below a bound `bound ≤ 2 ^ 31`: the `hμ` of an output kernel into the
-32-bit storage (`positionsKernel_eq`, `countOffsetsKernel_eq`). -/
-theorem toNat_ofNatUSize_uint32 {bound : Nat} (hb : bound ≤ 2 ^ 31) (v : Nat) (hv : v < bound) :
-    toNat (ofNatUSize v v.toUSize : UInt32) = v :=
-  toNat_ofNatUSize v _
-    (USize.toNat_toUSize_of_lt _ (by have := USize.le_size; omega)) (by omega)
-
-/-- `ofNatUSize` at `UInt64` is exact below a bound `bound ≤ USize.size`: the `hμ` of an output kernel into
-the 64-bit storage. The bound `2 ^ 63` of the 64-bit storage is not needed: the value is that of the
-`USize`, which a 64-bit word holds. -/
-theorem toNat_ofNatUSize_uint64_of_le {bound : Nat} (hb : bound ≤ USize.size) (v : Nat)
-    (hv : v < bound) : toNat (ofNatUSize v v.toUSize : UInt64) = v :=
-  toNat_ofNatUSize_uint64 v _ (USize.toNat_toUSize_of_lt _ (by omega))
-
 /-- The number of entries of `s` as a `USize`, the end of the full range; truncating, so exact at run
 time, where a store has fewer than `USize.size` entries. -/
 @[inline] def usize (s : Store ι) : USize := (size s).toUSize
-
-theorem toNat_usize_le (s : Store ι) : (usize s).toNat ≤ size s := by
-  simp only [usize, Nat.toUSize_eq, USize.toNat_ofNat']
-  exact Nat.mod_le _ _
 
 /-- `f (… (f (f init s[start]) s[start + 1]) …) s[stop - 1]`: the left fold of the entries at the
 positions `start ≤ k < stop`, through the native `Fold` over `start...stop`. -/
@@ -399,10 +329,6 @@ written once. -/
 /-- The entry `x` of a storage of entry type `ι` as an entry of `κ`, without a `Nat` between two fixed
 widths; exact when the value of `x` fits `κ` and a `USize` (`Nat` keeps every value). -/
 @[inline] def cast {κ : Type} [IndexInteger κ] (x : ι) : κ := ofNatUSize (toNat x) (toUSize x)
-
-@[simp] theorem size_map {κ : Type} [IndexInteger κ] (s : Store ι) (f : ι → κ) :
-    size (map s f) = size s :=
-  size_ofUFn _ _
 
 end IndexInteger
 

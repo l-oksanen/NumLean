@@ -28,6 +28,36 @@ entries (`Storage/Internal/IndexArray/Search.lean`). The statements are about th
 Each kernel is a named `@[specialize]` definition that the dispatch only applies, so that every branch gets
 its own copy, with the function `f` of the caller specialised into it. None of them panics: the `Nat`
 branch is the exact `Nat` arithmetic.
+
+## The class `IndexInteger` as the kernels use it (`Storage/IndexInteger.lean`)
+
+The loops over a position range `start ≤ k < stop` of a store run on a `USize` counter:
+`foldRange` is a left fold through the native `Fold` over `start...stop : Std.Rco USize`; `allRcoNative`
+(`Loop/Internal/RcoNative.lean`) tests each entry and stops at the first failure (`IndexInteger` has no loop
+of its own for it); `allAdjacent` does the same on each pair of neighbouring entries; `map` builds a store of
+another `IndexInteger` through the store builder. `cast` converts an entry to another entry type (through
+`toUSize` and `ofNatUSize`), so that a kernel on two arrays of different widths compares their entries in
+one type. Instantiated at `UInt32` and `UInt64` the loops compile to loops on unboxed integers
+(`Tests/IR/IndexArrayIR.lean` checks it); at `Nat` they are the exact `Nat` arithmetic. The unchecked
+dispatch of `Tests/Storage/UnsafeStorage.lean` serves the tests that call a kernel on a store directly.
+
+A loop that builds a store by pushing and counts the entries it has written as a `USize` appends with
+`pushAt s k hk x` (`hk : k.toNat = size s`), which is `push` (`pushAt_eq`): at the word stores it is
+`Buffer.pushAt`, whose byte offset is the `USize` product `k * n`, so the push has no `Nat` arithmetic, where
+`push` divides the byte size and multiplies back on `Nat`s.
+
+The class states the laws that the proofs about the kernels need, once, as `Prop` fields: reading a store
+gives the entry of the storage that wraps it (`toNat_uget`), the comparisons are those of the values
+(`lt_iff_toNat_lt`, `le_iff_toNat_le`, `toNat_inj`), `ofNat` is exact below `2 ^ 31` (`toNat_ofNat`; below
+`2 ^ 63` at `UInt64` and `Nat`, `toNat_ofNat_uint64` and `toNat_ofNat_nat`) and a value it does not represent
+is above every entry (`toNat_lt_of_toNat_ofNat_ne`), `toUSize` truncates the value (`toUSize_eq`), `ofUFn`
+writes `f k` at position `k` (`uget_ofUFn`), and `pushAt` is `push` (`pushAt_eq`). The truncating `ofNat` and
+`toUSize` are exact only below the storage thresholds (`2 ^ 31`, `2 ^ 63`) and below `USize.size`: a kernel
+uses them on values it knows to be in range. For the kernels that write an output store through
+`ofNatUSize` (the `hμ` of their theorems) the lemmas are `toNat_ofNatUSize_uint32` (below a bound `≤ 2 ^ 31`),
+`toNat_ofNatUSize_uint64_of_le` (below a bound `≤ USize.size`; `toNat_ofNatUSize_uint64` for any `USize`) and
+`toNat_ofNatUSize_nat` (no bound). The loops are described in `Nat` positions in
+`Storage/IndexIntegerLemmas.lean`.
 -/
 
 @[expose] public section

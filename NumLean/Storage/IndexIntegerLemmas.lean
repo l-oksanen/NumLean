@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Storage.IndexInteger
+public import NumLean.Storage.Internal.IndexArray.Adjacent
 
 /-!
 # The loops of `IndexInteger`, in `Nat` positions
@@ -31,6 +32,51 @@ namespace IndexInteger
 
 variable {ι : Type} [IndexInteger ι]
 
+/-- `toUSize` is exact on the values that fit a `USize`. -/
+theorem toNat_toUSize (x : ι) (h : toNat x < USize.size) : (toUSize x).toNat = toNat x := by
+  rw [toUSize_eq]; exact USize.toNat_toUSize_of_lt _ h
+
+/-- `ofNat` at `UInt64` is exact below `2 ^ 63`, the threshold of the 64-bit storage. -/
+theorem toNat_ofNat_uint64 (v : Nat) (h : v < 2 ^ 63) : toNat (ofNat v : UInt64) = v :=
+  have : v < 18446744073709551616 := by omega
+  by simp [IndexInteger.ofNat, IndexInteger.toNat, Nat.toUInt64, this]
+
+/-- `ofNat` at `Nat` is exact. -/
+theorem toNat_ofNat_nat (v : Nat) : toNat (ofNat v : Nat) = v := rfl
+
+/-- `ofNatUSize` at `UInt64` is exact on a `USize` (so below `2 ^ 64`; the field `toNat_ofNatUSize`
+needs only `2 ^ 31`). -/
+theorem toNat_ofNatUSize_uint64 (v : Nat) (u : USize) (hu : u.toNat = v) :
+    toNat (ofNatUSize v u : UInt64) = v := by
+  subst hu
+  simp [IndexInteger.ofNatUSize, IndexInteger.toNat]
+
+/-- `ofNatUSize` at `Nat` keeps the value: no bound. -/
+theorem toNat_ofNatUSize_nat (v : Nat) (u : USize) : toNat (ofNatUSize v u : Nat) = v := rfl
+
+/-- `ofNatUSize` at `UInt32` is exact below a bound `bound ≤ 2 ^ 31`: the `hμ` of an output kernel into the
+32-bit storage (`positionsKernel_eq`, `countOffsetsKernel_eq`). -/
+theorem toNat_ofNatUSize_uint32 {bound : Nat} (hb : bound ≤ 2 ^ 31) (v : Nat) (hv : v < bound) :
+    toNat (ofNatUSize v v.toUSize : UInt32) = v :=
+  toNat_ofNatUSize v _
+    (USize.toNat_toUSize_of_lt _ (by have := USize.le_size; omega)) (by omega)
+
+/-- `ofNatUSize` at `UInt64` is exact below a bound `bound ≤ USize.size`: the `hμ` of an output kernel into
+the 64-bit storage. The bound `2 ^ 63` of the 64-bit storage is not needed: the value is that of the
+`USize`, which a 64-bit word holds. -/
+theorem toNat_ofNatUSize_uint64_of_le {bound : Nat} (hb : bound ≤ USize.size) (v : Nat)
+    (hv : v < bound) : toNat (ofNatUSize v v.toUSize : UInt64) = v :=
+  toNat_ofNatUSize_uint64 v _ (USize.toNat_toUSize_of_lt _ (by omega))
+
+/-- The size of a store as a `USize` is at most the size. -/
+theorem toNat_usize_le (s : Store ι) : (usize s).toNat ≤ size s := by
+  simp only [usize, Nat.toUSize_eq, USize.toNat_ofNat']
+  exact Nat.mod_le _ _
+
+@[simp] theorem size_map {κ : Type} [IndexInteger κ] (s : Store ι) (f : ι → κ) :
+    size (map s f) = size s :=
+  size_ofUFn _ _
+
 /-- A fold over two lists whose elements have the same positions is the same fold. -/
 private theorem foldl_eq_of_map_eq {α β γ : Type _} (φ : α → Nat) (ψ : β → Nat) (xs : List α)
     (ys : List β) (h : xs.map φ = ys.map ψ) (F : γ → α → γ) (G : γ → β → γ)
@@ -55,9 +101,8 @@ theorem toNat_usize (s : Store ι) (h : size s < USize.size) : (usize s).toNat =
 
 /-- The `USize` of a position below `stop` is a position of `s`. -/
 theorem toNat_toUSize_lt_size (s : Store ι) (stop k : Nat) (hstop : stop ≤ size s)
-    (hsize : stop < USize.size) (hk : k < stop) : k.toUSize.toNat < size s := by
-  rw [USize.toNat_toUSize_of_lt _ (Nat.lt_trans hk hsize)]
-  omega
+    (hsize : stop < USize.size) (hk : k < stop) : k.toUSize.toNat < size s :=
+  Internal.toNat_toUSize_lt_size s stop k hstop hsize hk
 
 /-- The position `j.toUSize` of a position `j < n` of a range `n ≤ size s` is a position of the store. -/
 theorem toNat_toUSize_lt_size_of_lt {s : Store ι} {n : USize} (hn : n.toNat ≤ size s) {j : Nat}
@@ -66,8 +111,8 @@ theorem toNat_toUSize_lt_size_of_lt {s : Store ι} {n : USize} (hn : n.toNat ≤
 
 /-- Reading two equal positions gives the same entry. -/
 theorem uget_congr (s : Store ι) {a b : USize} (h : a = b) (ha : a.toNat < size s)
-    (hb : b.toNat < size s) : uget s a ha = uget s b hb := by
-  subst h; rfl
+    (hb : b.toNat < size s) : uget s a ha = uget s b hb :=
+  Internal.uget_congr s h ha hb
 
 /-- The position of `k ∈ List.range' start (stop - start)` is below `stop`. -/
 theorem lt_of_mem_range' {start stop k : Nat}
@@ -129,44 +174,8 @@ theorem allAdjacent.loop_eq_true_iff (s : Store ι) (stop : USize) (h : stop.toN
     allAdjacent.loop s stop h p prev k = true ↔
       (∀ hk : k.toNat < stop.toNat, p prev (uget s k (Nat.lt_of_lt_of_le hk h)) = true) ∧
       ∀ (j j' : USize) (hj : j.toNat < size s) (hj' : j'.toNat < size s), k.toNat ≤ j.toNat →
-        j'.toNat = j.toNat + 1 → j'.toNat < stop.toNat → p (uget s j hj) (uget s j' hj') = true := by
-  rw [allAdjacent.loop]
-  by_cases hk : k < stop
-  · have hk' := USize.lt_iff_toNat_lt.mp hk
-    have hadd := USize.toNat_add_one_of_lt hk
-    simp only [hk, ↓reduceDIte]
-    by_cases hp : p prev (uget s k (Nat.lt_of_lt_of_le hk' h)) = true
-    · rw [show ∀ A : Bool, (if p prev (uget s k (Nat.lt_of_lt_of_le hk' h)) = true then A else false) = A
-          from fun A => by simp [hp], allAdjacent.loop_eq_true_iff]
-      constructor
-      · rintro ⟨h1, h2⟩
-        refine ⟨fun _ => hp, ?_⟩
-        intro j j' hj hj' hkj hj'j hj's
-        by_cases hjk : j.toNat = k.toNat
-        · have e1 : j = k := USize.toNat_inj.mp hjk
-          subst e1
-          have e2 : j' = j + 1 := USize.toNat_inj.mp (by rw [hadd, hj'j])
-          subst e2
-          exact h1 hj's
-        · exact h2 j j' hj hj' (by rw [hadd]; omega) hj'j hj's
-      · rintro ⟨_, h2⟩
-        refine ⟨fun hk1 => ?_, fun j j' hj hj' hkj hj'j hj's => ?_⟩
-        · exact h2 k (k + 1) (Nat.lt_of_lt_of_le hk' h) (Nat.lt_of_lt_of_le hk1 h) (Nat.le_refl _)
-            hadd hk1
-        · exact h2 j j' hj hj' (by rw [hadd] at hkj; omega) hj'j hj's
-    · rw [show ∀ A : Bool, (if p prev (uget s k (Nat.lt_of_lt_of_le hk' h)) = true then A else false) =
-          false from fun A => by simp [hp]]
-      exact ⟨fun hf => absurd hf (by decide), fun ⟨h1, _⟩ => absurd (h1 hk') hp⟩
-  · have hk' : ¬ k.toNat < stop.toNat := fun hh => hk (USize.lt_iff_toNat_lt.mpr hh)
-    simp only [hk, ↓reduceDIte, true_iff]
-    refine ⟨fun hh => absurd hh hk', ?_⟩
-    intro j j' hj hj' hkj hj'j hj's
-    omega
-termination_by stop.toNat - k.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt hk
-  have := USize.lt_iff_toNat_lt.mp hk
-  omega
+        j'.toNat = j.toNat + 1 → j'.toNat < stop.toNat → p (uget s j hj) (uget s j' hj') = true :=
+  Internal.allAdjacent_loop_eq_true_iff s stop h p prev k
 
 /-- `p s[j] s[j + 1]` holds for every pair of positions `start.toNat ≤ j`, `j + 1 < stop.toNat`:
 what `allAdjacent` decides. -/
@@ -177,48 +186,8 @@ theorem allAdjacent_eq_true_iff (s : Store ι) (start stop : USize) (h : stop.to
         p (uget s j.toUSize (toNat_toUSize_lt_size s stop.toNat j h stop.toNat_lt_size
               (Nat.lt_of_succ_lt hj)))
           (uget s (j + 1).toUSize (toNat_toUSize_lt_size s stop.toNat (j + 1) h
-              stop.toNat_lt_size hj)) = true := by
-  have hto : ∀ k : Nat, k < stop.toNat → k.toUSize.toNat = k := fun k hk =>
-    USize.toNat_toUSize_of_lt _ (Nat.lt_trans hk stop.toNat_lt_size)
-  have hlt : ∀ k : Nat, k < stop.toNat → k.toUSize.toNat < size s := fun k hk =>
-    toNat_toUSize_lt_size s stop.toNat k h stop.toNat_lt_size hk
-  unfold allAdjacent
-  by_cases hs : start < stop
-  · have hs' := USize.lt_iff_toNat_lt.mp hs
-    have hadd := USize.toNat_add_one_of_lt hs
-    simp only [hs, ↓reduceDIte]
-    rw [allAdjacent.loop_eq_true_iff]
-    constructor
-    · rintro ⟨h1, h2⟩ j hj hsj
-      by_cases hjs : j = start.toNat
-      · subst hjs
-        have e1 : start.toNat.toUSize = start := USize.toNat_inj.mp (hto _ hs')
-        have e2 : (start.toNat + 1).toUSize = start + 1 :=
-          USize.toNat_inj.mp (by rw [hto _ hj, hadd])
-        rw [uget_congr s e1 _ (Nat.lt_of_lt_of_le hs' h),
-          uget_congr s e2 _ (by rw [hadd]; exact Nat.lt_of_lt_of_le hj h)]
-        exact h1 (by rw [hadd]; exact hj)
-      · exact h2 _ _ (hlt j (Nat.lt_of_succ_lt hj)) (hlt (j + 1) hj)
-          (by rw [hadd, hto _ (Nat.lt_of_succ_lt hj)]; omega)
-          (by rw [hto _ hj, hto _ (Nat.lt_of_succ_lt hj)]) (by rw [hto _ hj]; exact hj)
-    · intro hall
-      refine ⟨fun hk => ?_, fun j j' hj hj' hsj hj'j hj's => ?_⟩
-      · rw [hadd] at hk
-        have := hall start.toNat hk (Nat.le_refl _)
-        have e1 : start.toNat.toUSize = start := USize.toNat_inj.mp (hto _ hs')
-        have e2 : (start.toNat + 1).toUSize = start + 1 :=
-          USize.toNat_inj.mp (by rw [hto _ hk, hadd])
-        rwa [uget_congr s e1 _ (Nat.lt_of_lt_of_le hs' h),
-          uget_congr s e2 _ (by rw [hadd]; exact Nat.lt_of_lt_of_le hk h)] at this
-      · have hjs : j.toNat + 1 < stop.toNat := by omega
-        have := hall j.toNat hjs (by rw [hadd] at hsj; omega)
-        have e1 : j.toNat.toUSize = j := USize.toNat_inj.mp (hto _ (by omega))
-        have e2 : (j.toNat + 1).toUSize = j' := USize.toNat_inj.mp (by rw [hto _ hjs, hj'j])
-        rwa [uget_congr s e1 _ hj, uget_congr s e2 _ hj'] at this
-  · have hs' : ¬ start.toNat < stop.toNat := fun hh => hs (USize.lt_iff_toNat_lt.mpr hh)
-    simp only [hs, ↓reduceDIte, true_iff]
-    intro j hj hsj
-    omega
+              stop.toNat_lt_size hj)) = true :=
+  Internal.allAdjacent_eq_true_iff s start stop h p
 
 /-- On a whole store (`size s < USize.size`), `allAdjacent s 0 (usize s) _ p` decides `p s[j] s[j + 1]` for
 every `j + 1 < size s`. -/
