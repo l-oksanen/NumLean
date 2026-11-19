@@ -7,7 +7,7 @@ public import NumLean.Interface.Spec.LayoutMap
 
 The entries of the updates of `NumLean/Interface/Spec/LayoutMap.lean`: the fold over a layout
 (`Fold.fold_layout_ext`) and the entries of `Tensor.Layout.map` and `Tensor.Layout.map₂`
-(`Tensor.Layout.getElem_map`, `Tensor.Layout.getElem_map₂`).
+(`Tensor.Layout.Lemmas.getElem_map`, `Tensor.Layout.Lemmas.getElem_map₂`).
 -/
 
 @[expose] public section
@@ -80,7 +80,7 @@ namespace Layout
 open Classical
 
 @[simp]
-theorem getElem_map {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
+theorem Lemmas.getElem_map {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
     (layout : Layout shape h(n)) (xs : Vector α n) (f : FinHTuple shape → α → α)
     (hlayout : layout.Injective) (j : Nat) (hj : j < n) :
     (map layout xs f)[j]
@@ -92,9 +92,11 @@ theorem getElem_map {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
     Fold.fold_layout_ext (map := layout) (init := xs) (hmap := hlayout)
       (f := fun i hi xi => f ⟨i, hi⟩ xi) (j := j) (hj := hj)
 
+open NumLean.Tensor.Layout.Lemmas
+
 set_option backward.do.legacy false
 
-private theorem ne_apply_of_disjoint_range {n : Nat} {r : Rank} {shape : Shape r}
+private theorem Lemmas.ne_apply_of_disjoint_range {n : Nat} {r : Rank} {shape : Shape r}
     {layout layout' : Layout shape h(n)}
     (h : Disjoint layout.range layout'.range) (i j : FinHTuple shape) :
     (layout i : Nat) ≠ (layout' j : Nat) := by
@@ -105,7 +107,7 @@ private theorem ne_apply_of_disjoint_range {n : Nat} {r : Rank} {shape : Shape r
   exact (Set.disjoint_left.mp h) ⟨i, rfl⟩ ⟨j, htuple.symm⟩
 
 @[simp]
-theorem getElem_map₂ {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
+theorem Lemmas.getElem_map₂ {α : Type u} {n : Nat} {r : Rank} {shape : Shape r}
     (layout layout' : Layout shape h(n)) (xs : Vector α n) (f : FinHTuple shape → α → α → α)
     (hlayout : layout.Injective) (h : Disjoint layout.range layout'.range) (j : Nat) (hj : j < n) :
     (map₂ layout layout' xs f)[j]

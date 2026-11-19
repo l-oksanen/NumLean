@@ -85,7 +85,7 @@ theorem getElem_tensorGemv_eq_foldl (beta : Option K)
     | some β => s + β * y[ymap i]
     | none => s := by
   have hmem : (ymap i : Nat) ∈ ymap.rangeNat := by simp
-  rw [tensorGemv, Tensor.Layout.getElem_map _ _ _ hymap]
+  rw [tensorGemv, Tensor.Layout.Lemmas.getElem_map _ _ _ hymap]
   simp only [hmem, ↓reduceDIte]
   rw [FinHTupleMap.Lemmas.rangeNatInv_eval _ _ hymap]
   rw [LawfulFold.fold_eq_foldl]
@@ -125,7 +125,7 @@ theorem getElem_tensorGemm_eq_foldl (beta : Option K)
     | some β => s + β * C[cmap (b.prod (i.prod j))]
     | none => s := by
   have hmem : (cmap (b.prod (i.prod j)) : Nat) ∈ cmap.rangeNat := by simp
-  rw [tensorGemm, Tensor.Layout.getElem_map _ _ _ hcmap]
+  rw [tensorGemm, Tensor.Layout.Lemmas.getElem_map _ _ _ hcmap]
   simp only [hmem, ↓reduceDIte]
   rw [FinHTupleMap.Lemmas.rangeNatInv_eval _ _ hcmap]
   dsimp only [FinHTuple.prod]

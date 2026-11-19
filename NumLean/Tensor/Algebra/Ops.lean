@@ -65,24 +65,24 @@ as `(x₁ + x₂) + x₃`, so the left operand is usually a temporary. A shared 
 (one allocation). -/
 instance instAdd : Add (Tensor X I) := ⟨fun x y =>
   ofFlat (tensorAxpy (1 : K) y.flat (Layout.id h(nI * nX)) x.flat (Layout.id h(nI * nX))
-    (Layout.injective_id _))⟩
+    (Layout.Lemmas.injective_id _))⟩
 
 /-- `x - y` is `tensorAxpy (-1) y x`: like `x + y`, the left operand `x` is the output, updated in
 place when its storage is exclusive; a shared operand is copied first (one allocation). -/
 instance instSub : Sub (Tensor X I) := ⟨fun x y =>
   ofFlat (tensorAxpy (-1 : K) y.flat (Layout.id h(nI * nX)) x.flat (Layout.id h(nI * nX))
-    (Layout.injective_id _))⟩
+    (Layout.Lemmas.injective_id _))⟩
 
 /-- `a • x` is `tensorScal a x`: it updates `x` in place when its storage is exclusive; a shared `x`
 is copied first (one allocation). -/
 instance instSMul : SMul K (Tensor X I) := ⟨fun s x =>
-  ofFlat (tensorScal s x.flat (Layout.id h(nI * nX)) (Layout.injective_id _))⟩
+  ofFlat (tensorScal s x.flat (Layout.id h(nI * nX)) (Layout.Lemmas.injective_id _))⟩
 
 /-- `Axpy.axpy a x y` is `tensorAxpy a x y`: it updates `y` in place when its storage is exclusive
 (`x` is only read); a shared `y` is copied first (one allocation). -/
 instance instAxpy : Axpy K (Tensor X I) := ⟨fun a x y =>
   ofFlat (tensorAxpy a x.flat (Layout.id h(nI * nX)) y.flat (Layout.id h(nI * nX))
-    (Layout.injective_id _))⟩
+    (Layout.Lemmas.injective_id _))⟩
 
 instance instAxpyNat : Axpy ℕ (Tensor X I) := ⟨fun n x y => Axpy.axpy (n : K) x y⟩
 

@@ -19,8 +19,8 @@ physical entry `xs[layout i]` by `f i xs[layout i]`; entries outside the range o
 unchanged. `Tensor.Layout.map₂` is the same with a second layout read at the same logical index. They
 are the building block of the other specifications in this folder: `NumLean/Interface/Spec/TensorType.lean`
 (`Vector.copySliceSelf`, `Vector.swapSliceSelf`) and `NumLean/Interface/Spec/TensorScatter.lean`. The entries
-of the result are in `NumLean/Interface/Spec/LayoutMapLemmas.lean` (`Tensor.Layout.getElem_map`,
-`Tensor.Layout.getElem_map₂`, `Fold.fold_layout_ext`).
+of the result are in `NumLean/Interface/Spec/LayoutMapLemmas.lean` (`Tensor.Layout.Lemmas.getElem_map`,
+`Tensor.Layout.Lemmas.getElem_map₂`, `Fold.fold_layout_ext`).
 -/
 
 @[expose] public section

@@ -51,8 +51,8 @@ instance : LawfulRoundingROps Float64 :=
 
 /-- `Float32` satisfies the standard model (Higham §2.2) with `u = 2⁻²⁴` and `η = 2⁻¹⁵⁰`. -/
 instance : LawfulRoundingROps Float32 :=
-  LawfulRoundingROps.ofIEEEBinary Float32.ofScientific_error_le Float32.isFinite_pi
-    Float32.pi_error_le (fun _ => rfl) (fun _ => rfl)
+  LawfulRoundingROps.ofIEEEBinary Float32.Lemmas.ofScientific_error_le Float32.Lemmas.isFinite_pi
+    Float32.Lemmas.pi_error_le (fun _ => rfl) (fun _ => rfl)
 
 /-- Rounding laws of `Complex64` over `Float64`, componentwise by `rfl`. -/
 instance : LawfulRoundingRCOps (R := Float64) Complex64 :=
@@ -79,12 +79,14 @@ theorem Float64.Lemmas.underflowBound_eq_two_zpow :
   Internal.Float64.underflowBound_eq_two_zpow
 
 /-- `u = 2⁻²⁴` for `Float32`. -/
-theorem Float32.unitRoundoff_eq_two_zpow :
+theorem Float32.Lemmas.unitRoundoff_eq_two_zpow :
     unitRoundoff Float32 = 2 ^ (-24 : ℤ) :=
   Internal.Float32.unitRoundoff_eq_two_zpow
 
+open NumLean.Float32.Lemmas
+
 /-- `η = 2⁻¹⁵⁰` for `Float32`. -/
-theorem Float32.underflowBound_eq_two_zpow :
+theorem Float32.Lemmas.underflowBound_eq_two_zpow :
     underflowBound Float32 = 2 ^ (-150 : ℤ) :=
   Internal.Float32.underflowBound_eq_two_zpow
 

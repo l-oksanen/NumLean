@@ -26,15 +26,17 @@ theorem SameExceptLeading.rank_eq {p q : Rank} {s : Shape p} {t : Shape q}
   | leaf => rfl
   | prod r _ ih => rw [ih]
 
-theorem leading_withLeading {r : Rank} (hr : HasLeadingAxis r) (s : Shape r) (n : Nat) :
+theorem Lemmas.leading_withLeading {r : Rank} (hr : HasLeadingAxis r) (s : Shape r) (n : Nat) :
     (s.withLeading n).leading = n := by
   induction s with
   | unit => exact hr.elim
   | leaf => rfl
   | prod l r ihl _ => exact ihl hr
 
+open NumLean.Tensor.Shape.Lemmas
+
 /-- Appending along the leading axis adds the numbers of elements. -/
-theorem numel_withLeading_leading_add {p q : Rank} {s : Shape p} {s' : Shape q}
+theorem Lemmas.numel_withLeading_leading_add {p q : Rank} {s : Shape p} {s' : Shape q}
     (h : SameExceptLeading s s') :
     (s.withLeading (s.leading + s'.leading)).numel = s.numel + s'.numel := by
   induction h with

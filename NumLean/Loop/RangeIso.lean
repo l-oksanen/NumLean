@@ -86,7 +86,7 @@ def trans {xs : ρ} {ys : σ} {zs : τ} (e : RangeEquiv xs ys) (f : RangeEquiv y
     refine hmap.trans (List.Perm.of_eq ?_)
     simp [List.map_map]
 
-theorem fold_eq_of_pairwise_commutes {δ : Type _}
+theorem Lemmas.fold_eq_of_pairwise_commutes {δ : Type _}
     [Fold ρ] [Fold σ] [LawfulFold ρ α dρ] [LawfulFold σ β dσ]
     {xs : ρ} {ys : σ} (e : RangeEquiv xs ys) (init : δ)
     (f : (b : β) → b ∈ ys → δ → δ) (hcomm : PairwiseCommutes ys f) :
@@ -107,6 +107,8 @@ theorem fold_eq_of_pairwise_commutes {δ : Type _}
     _ = (entries xs).foldl
         (fun acc a => f (e.toEquiv a).1 (e.toEquiv a).2 acc) init := by
         simp [List.foldl_map]
+
+open NumLean.Fold.RangeEquiv.Lemmas
 
 end RangeEquiv
 
@@ -142,7 +144,7 @@ def trans {xs : ρ} {ys : σ} {zs : τ} (e : RangeIso xs ys) (f : RangeIso ys zs
     rw [f.entries_eq, e.entries_eq]
     simp [List.map_map]
 
-theorem fold_eq {δ : Type _}
+theorem Lemmas.fold_eq {δ : Type _}
     [Fold ρ] [Fold σ] [LawfulFold ρ α dρ] [LawfulFold σ β dσ]
     {xs : ρ} {ys : σ} (e : RangeIso xs ys) (init : δ)
     (f : (b : β) → b ∈ ys → δ → δ) :
@@ -158,6 +160,8 @@ theorem fold_eq {δ : Type _}
       (fun acc a => f (e.toEquiv a).1 (e.toEquiv a).2 acc) init
   rw [e.entries_eq]
   simp [List.foldl_map]
+
+open NumLean.Fold.RangeIso.Lemmas
 
 end RangeIso
 

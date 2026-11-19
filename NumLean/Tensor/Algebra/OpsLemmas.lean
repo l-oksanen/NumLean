@@ -39,21 +39,21 @@ variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K]
 theorem add_def (x y : Tensor X I) :
     x + y =
       ofFlat (tensorAxpy (1 : K) y.flat (Layout.id h(nI * nX)) x.flat (Layout.id h(nI * nX))
-        (Layout.injective_id _)) := rfl
+        (Layout.Lemmas.injective_id _)) := rfl
 
 theorem sub_def (x y : Tensor X I) :
     x - y =
       ofFlat (tensorAxpy (-1 : K) y.flat (Layout.id h(nI * nX)) x.flat (Layout.id h(nI * nX))
-        (Layout.injective_id _)) := rfl
+        (Layout.Lemmas.injective_id _)) := rfl
 
 theorem smul_def (s : K) (x : Tensor X I) :
     s • x =
-      ofFlat (tensorScal s x.flat (Layout.id h(nI * nX)) (Layout.injective_id _)) := rfl
+      ofFlat (tensorScal s x.flat (Layout.id h(nI * nX)) (Layout.Lemmas.injective_id _)) := rfl
 
 theorem axpy_def (a : K) (x y : Tensor X I) :
     Axpy.axpy a x y =
       ofFlat (tensorAxpy a x.flat (Layout.id h(nI * nX)) y.flat (Layout.id h(nI * nX))
-        (Layout.injective_id _)) := rfl
+        (Layout.Lemmas.injective_id _)) := rfl
 
 theorem neg_def (x : Tensor X I) :
     -x = (-1 : K) • x := rfl

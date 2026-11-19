@@ -95,7 +95,7 @@ def append (xs ys : NDArray X) (h : xs.shape.SameExceptLeading ys.shape) : NDArr
     data := ArrayType.append xs.data ys.data
     size_data := by
       rw [ArrayType.size_append, xs.size_data, ys.size_data,
-        Shape.numel_withLeading_leading_add h, Nat.add_mul] }
+        Shape.Lemmas.numel_withLeading_leading_add h, Nat.add_mul] }
 
 end NDArray
 

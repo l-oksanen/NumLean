@@ -159,13 +159,13 @@ def maxCase {m n : Nat} (xmap : Layout h(m + 1) h(n)) : Bool :=
 
 /-! ### `tensorMap` -/
 
-#guard mapCase (Layout.id h(7)) (Layout.injective_id _)
+#guard mapCase (Layout.id h(7)) (Layout.Lemmas.injective_id _)
 #guard mapCase (s1 4 11 2 2) (injective_s1 _)
 #guard mapCase colT injective_colT
 
 /-! ### `tensorZip` -/
 
-#guard zipCase (Layout.id h(7)) (Layout.injective_id _) (Layout.id h(7))
+#guard zipCase (Layout.id h(7)) (Layout.Lemmas.injective_id _) (Layout.id h(7))
 #guard zipCase (s1 4 11 2 2) (injective_s1 _) (s1 4 15 3 3)
 #guard zipCase rowT injective_rowT srcT
 #guard zipCase colT injective_colT srcT

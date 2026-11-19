@@ -177,7 +177,7 @@ variable {K Ks I : Type} {nI : Nat} [ROps K] [ArrayType Ks K] [HasDefaultFlatRep
 @[inline] def map (f : K → K) (x : Tensor K I) {nparam : Nat} {k : KernelExpr K 1 nparam}
     {params : Fin nparam → K} (hk : IsKernel₁ k params f := by compile_kernel) : Tensor K I :=
   (TensorKernelOps.tensorMap (Ks := Ks) f k params hk (x.reindex (J := Fin nI) rfl)
-    (Layout.id h(nI)) (Layout.injective_id h(nI))).reindex (I := Fin nI) (J := I) rfl
+    (Layout.id h(nI)) (Layout.Lemmas.injective_id h(nI))).reindex (I := Fin nI) (J := I) rfl
 
 /-- `f x[i] y[i]` for every entry `i`. The kernel `k`, `params` and the proof `hk` are filled by
 `compile_kernel`, which needs `NumLean.Kernel` imported by the caller. Use it instead of
@@ -186,7 +186,7 @@ is not shared). -/
 @[inline] def zipWith (f : K → K → K) (x y : Tensor K I) {nparam : Nat} {k : KernelExpr K 2 nparam}
     {params : Fin nparam → K} (hk : IsKernel₂ k params f := by compile_kernel) : Tensor K I :=
   (TensorKernelOps.tensorZip (Ks := Ks) f k params hk (x.reindex (J := Fin nI) rfl)
-    (Layout.id h(nI)) (Layout.injective_id h(nI)) (y.reindex (J := Fin nI) rfl)
+    (Layout.id h(nI)) (Layout.Lemmas.injective_id h(nI)) (y.reindex (J := Fin nI) rfl)
     (Layout.id h(nI))).reindex (I := Fin nI) (J := I) rfl
 
 /-- The maximum of `f x[i]` over the entries of a nonempty `x`: the left fold
@@ -222,7 +222,7 @@ of `Tensor.ofFn fun i => f x[i]`. The storage of `x` is updated in place when `x
     {cparams : Fin ncparam → K}
     (hk : IsComplexKernel₁ k rparams cparams f := by compile_kernel) : Tensor K I :=
   (ComplexTensorKernelOps.tensorMap (Ks := Ks) f k rparams cparams hk
-    (x.reindex (J := Fin nI) rfl) (Layout.id h(nI)) (Layout.injective_id h(nI))).reindex
+    (x.reindex (J := Fin nI) rfl) (Layout.id h(nI)) (Layout.Lemmas.injective_id h(nI))).reindex
     (I := Fin nI) (J := I) rfl
 
 /-- `f x[i] y[i]` for every entry `i`. The kernel `k`, its parameters and the proof `hk` are filled
@@ -234,7 +234,7 @@ of `Tensor.ofFn fun i => f x[i] y[i]`. The result is written into the storage of
     {cparams : Fin ncparam → K}
     (hk : IsComplexKernel₂ k rparams cparams f := by compile_kernel) : Tensor K I :=
   (ComplexTensorKernelOps.tensorZip (Ks := Ks) f k rparams cparams hk
-    (x.reindex (J := Fin nI) rfl) (Layout.id h(nI)) (Layout.injective_id h(nI))
+    (x.reindex (J := Fin nI) rfl) (Layout.id h(nI)) (Layout.Lemmas.injective_id h(nI))
     (y.reindex (J := Fin nI) rfl) (Layout.id h(nI))).reindex (I := Fin nI) (J := I) rfl
 
 /-- The maximum of the real values `f x[i]` over the entries of a nonempty `x`: the left fold
@@ -369,7 +369,7 @@ theorem Lemmas.copySlice_id_eq {n : Nat} (x dst : Tensor K (Fin n)) :
 instance instCopyInto : CopyInto (Tensor X I) where
   copyInto x dst :=
     ofFlat (TensorType.copySlice x.flat (Layout.id h(nI * nX)) dst.flat (Layout.id h(nI * nX))
-      (Layout.injective_id _))
+      (Layout.Lemmas.injective_id _))
   copyInto_eq x dst := by
     refine Eq.trans (congrArg ofFlat (Lemmas.copySlice_id_eq x.flat dst.flat)) (Lemmas.ofFlat_flat x)
 

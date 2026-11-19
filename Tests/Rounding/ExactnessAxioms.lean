@@ -154,7 +154,7 @@ elab "#guard_axioms_negative_test" : command => liftTermElabM do
   NumLean.bitsValue_binary64
   NumLean.bitsValue_binary32
   NumLean.Float64.Lemmas.toReal_ofBits
-  NumLean.Float32.toReal_ofBits
+  NumLean.Float32.Lemmas.toReal_ofBits
 
 /-! ## Double-double -/
 

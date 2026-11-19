@@ -136,7 +136,7 @@ theorem getElem_tensorAxpy_id
     {n : Nat} (a : K)
     (xs ys : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
     (tensorAxpy (Ks := Ks)
-      a xs (Layout.id h(n)) ys (Layout.id h(n)) (Layout.injective_id h(n)))[idx]
+      a xs (Layout.id h(n)) ys (Layout.id h(n)) (Layout.Lemmas.injective_id h(n)))[idx]
     =
     ys[idx] + a * xs[idx] := by
   simp [hidx]
@@ -145,7 +145,7 @@ theorem getElem_tensorAxpy_id
 theorem getElem_tensorScal_id
     {n : Nat} (a : K)
     (xs : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
-    (tensorScal (Ks := Ks) a xs (Layout.id h(n)) (Layout.injective_id h(n)))[idx]
+    (tensorScal (Ks := Ks) a xs (Layout.id h(n)) (Layout.Lemmas.injective_id h(n)))[idx]
     =
     a * xs[idx] := by
   simp [hidx]
@@ -155,7 +155,7 @@ theorem getElem_tensorMul_id
     {n : Nat}
     (xs ys : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
     (tensorMul (Ks := Ks)
-      xs (Layout.id h(n)) ys (Layout.id h(n)) (Layout.injective_id h(n)))[idx]
+      xs (Layout.id h(n)) ys (Layout.id h(n)) (Layout.Lemmas.injective_id h(n)))[idx]
     =
     ys[idx] * xs[idx] := by
   simp [hidx]

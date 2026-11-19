@@ -175,7 +175,7 @@ theorem getElem_tensorMap {n : Nat}
 theorem getElem_tensorMap_id {n : Nat}
     (xs : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
     (tensorMap (Ks := Ks) f k rparams cparams hk xs (Layout.id h(n))
-      (Layout.injective_id h(n)))[idx]
+      (Layout.Lemmas.injective_id h(n)))[idx]
     =
     f xs[idx] := by
   simp [hidx]
@@ -205,7 +205,7 @@ theorem getElem_tensorZip {m n : Nat}
 @[simp mid+1]
 theorem getElem_tensorZip_id {n : Nat}
     (xs ys : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
-    (tensorZip (Ks := Ks) f k rparams cparams hk xs (Layout.id h(n)) (Layout.injective_id h(n))
+    (tensorZip (Ks := Ks) f k rparams cparams hk xs (Layout.id h(n)) (Layout.Lemmas.injective_id h(n))
       ys (Layout.id h(n)))[idx]
     =
     f xs[idx] ys[idx] := by

@@ -236,7 +236,7 @@ theorem fold_prod_eq_pair {γ : Type w}
       Fold.fold ((lo₀, lo₁)...(hi₀, hi₁) : Std.Rco (HTuple α p × HTuple α q)) init
         fun idx hidx acc =>
           f (idx.1.prod idx.2) ((prodRangeIso lo₀ hi₀ lo₁ hi₁).toEquiv ⟨idx, hidx⟩).2 acc := by
-  exact (prodRangeIso lo₀ hi₀ lo₁ hi₁).fold_eq init f
+  exact (NumLean.Fold.RangeIso.Lemmas.fold_eq (prodRangeIso lo₀ hi₀ lo₁ hi₁)) init f
 
 end HTuple.Range
 

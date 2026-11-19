@@ -65,9 +65,9 @@ example {a b : Float32} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
     toReal (ROps.min a b) = min (toReal a) (toReal b) := IEEEBinary.toReal_min ha hb
 
 example : unitRoundoff Float = 2 ^ (-53 : ℤ) := Float64.Lemmas.unitRoundoff_eq_two_zpow
-example : unitRoundoff Float32 = 2 ^ (-24 : ℤ) := Float32.unitRoundoff_eq_two_zpow
+example : unitRoundoff Float32 = 2 ^ (-24 : ℤ) := Float32.Lemmas.unitRoundoff_eq_two_zpow
 example : underflowBound Float = 2 ^ (-1075 : ℤ) := Float64.Lemmas.underflowBound_eq_two_zpow
-example : underflowBound Float32 = 2 ^ (-150 : ℤ) := Float32.underflowBound_eq_two_zpow
+example : underflowBound Float32 = 2 ^ (-150 : ℤ) := Float32.Lemmas.underflowBound_eq_two_zpow
 
 /-- `IsFinite` is a decidable `Prop` (decided by the `Bool` test `isFinite`): `decide` proves it for a literal. -/
 example : ROps.IsFinite (1 : Float) := by decide

@@ -15,6 +15,8 @@ The entries of the results of `NumLean/Interface/Spec/TensorType.lean`: `Vector.
 set_option backward.do.legacy false
 
 namespace NumLean
+
+open NumLean.Tensor.Layout.Lemmas
 namespace Vector
 
 open Tensor
@@ -38,7 +40,6 @@ theorem getElem_copySlice
     getElem src (srcMap i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt srcMap) i hi))]
   exact h
 
-
 open Classical in
 /-- The entries of `copySliceSelf`: `data[srcMap (dstMap.rangeNatInv j)]` on the range of `dstMap`
 and `data[j]` elsewhere. -/
@@ -54,9 +55,8 @@ theorem getElem_copySliceSelf
     else
       data[j] := by
   simpa [copySliceSelf] using
-    (Tensor.Layout.getElem_map₂ (layout := dstMap) (layout' := srcMap) (xs := data)
+    (Tensor.Layout.Lemmas.getElem_map₂ (layout := dstMap) (layout' := srcMap) (xs := data)
       (f := fun _ _ src => src) hdst h.symm j hj)
-
 
 open Classical in
 /-- The entries of `swapSliceSelf`: the entry at `map i` is `data[map' i]` and the entry at `map' i`
@@ -75,13 +75,13 @@ theorem getElem_swapSliceSelf
     else
       data[j] := by
   rw [swapSliceSelf]
-  rw [Tensor.Layout.getElem_map₂ (layout := map) (layout' := map')
+  rw [Tensor.Layout.Lemmas.getElem_map₂ (layout := map) (layout' := map')
     (xs := Layout.map₂ map' map data fun _ _ y => y)
     (f := fun i _ _ => data[map' i]) hmap h j hj]
   by_cases hjmap : j ∈ map.rangeNat
   · simp [hjmap]
   · simp [hjmap]
-    rw [Tensor.Layout.getElem_map₂ (layout := map') (layout' := map) (xs := data)
+    rw [Tensor.Layout.Lemmas.getElem_map₂ (layout := map') (layout' := map) (xs := data)
       (f := fun _ _ y => y) hmap' h.symm j hj]
     rfl
 

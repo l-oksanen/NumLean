@@ -66,7 +66,7 @@ theorem getElem_tensorAxpySelf [Add K] [Mul K] (a : K)
     else
       data[idx] := by
   simpa [tensorAxpySelf] using
-    (Tensor.Layout.getElem_map₂ (layout := dstMap) (layout' := srcMap) (xs := data)
+    (Tensor.Layout.Lemmas.getElem_map₂ (layout := dstMap) (layout' := srcMap) (xs := data)
       (f := fun _ x y => x + a * y) hdst h.symm idx hidx)
 
 
@@ -111,7 +111,7 @@ theorem getElem_tensorGer [Add K] [Mul K] {an xn yn : Nat}
       A[idx] + alpha * x[xmap i] * y[ymap j]
     else
       A[idx] := by
-  rw [tensorGer, Tensor.Layout.getElem_map _ _ _ hamap]
+  rw [tensorGer, Tensor.Layout.Lemmas.getElem_map _ _ _ hamap]
   by_cases h : idx ∈ amap.rangeNat
   · simp only [h, ↓reduceDIte]
     generalize amap.rangeNatInv idx h = ij
@@ -156,7 +156,7 @@ theorem getElem_tensorGemv (beta : Option K)
       | none => s
     else
       y[idx] := by
-  rw [tensorGemv, Tensor.Layout.getElem_map _ _ _ hymap]
+  rw [tensorGemv, Tensor.Layout.Lemmas.getElem_map _ _ _ hymap]
   by_cases h : idx ∈ ymap.rangeNat
   · simp only [h, ↓reduceDIte]
     rw [Fold.fold_eq_sum, zero_add]
@@ -205,7 +205,7 @@ theorem getElem_tensorGemm (beta : Option K)
       | none => s
     else
       C[idx] := by
-  rw [tensorGemm, Tensor.Layout.getElem_map _ _ _ hcmap]
+  rw [tensorGemm, Tensor.Layout.Lemmas.getElem_map _ _ _ hcmap]
   by_cases h : idx ∈ cmap.rangeNat
   · simp only [h, ↓reduceDIte]
     generalize cmap.rangeNatInv idx h = bij
@@ -277,8 +277,8 @@ theorem tensorGemvNew_eq_tensorGemv
   intro idx hidx
   have h := FinHTupleMap.Lemmas.mem_rangeNat_rowMajorMap rows hidx
   unfold tensorGemvNew tensorGemv
-  rw [Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap rows),
-    Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap rows)]
+  rw [Tensor.Layout.Lemmas.getElem_map _ _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap rows),
+    Tensor.Layout.Lemmas.getElem_map _ _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap rows)]
   simp only [h, ↓reduceDIte]
 
 /-- At a scalar with `star x = x` the conjugation flag of `tensorGemvNew` changes nothing. -/
@@ -326,8 +326,8 @@ theorem tensorGemmNew_eq_tensorGemm
   intro idx hidx
   have h := FinHTupleMap.Lemmas.mem_rangeNat_rowMajorMap (bs.prod (is.prod js)) hidx
   unfold tensorGemmNew tensorGemm
-  rw [Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _),
-    Tensor.Layout.getElem_map _ _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)]
+  rw [Tensor.Layout.Lemmas.getElem_map _ _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _),
+    Tensor.Layout.Lemmas.getElem_map _ _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)]
   simp only [h, ↓reduceDIte]
 
 /-- At a scalar with `star x = x` the conjugation flags of `tensorGemmNew` change nothing. -/
