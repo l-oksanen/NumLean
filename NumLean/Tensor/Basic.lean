@@ -92,14 +92,19 @@ theorem offset_add_width_le_size (xs : Tensor X I) (i : I) :
 def get (xs : Tensor X I) (i : I) : X :=
   HasFlatRepr.get xs.data (offset (nX := nX) i) (xs.offset_add_width_le_size i)
 
-omit [HasDefaultFlatRepr X Ks] in
-/-- Under `fitsWord`, the machine-word offset `toUSize i * nXUSize` is `offset i`. -/
-theorem uoffset_toNat (i : I) (h : fitsWord (nI * nX) = true) :
+/-- Under `fitsWord` of the storage, the machine-word offset `toUSize i * nXUSize` is `offset i`. -/
+theorem uoffset_toNat (xs : Tensor X I) (i : I) (h : fitsWord xs.data = true) :
     (IndexType.toUSize i * HasFlatRepr.nXUSize X Ks).toNat = offset (nX := nX) i := by
-  have h := lt_usize_size_of_fitsWord h
+  have h := lt_usize_size_half_of_fitsWord h
+  rw [xs.size_data] at h
   have hi : (toFin i).1 * nX < USize.size :=
-    Nat.lt_of_le_of_lt (Nat.mul_le_mul_right nX (Nat.le_of_lt (toFin i).2)) h
-  rw [IndexType.toUSize_eq, HasFlatRepr.nXUSize_eq]
+    Nat.lt_of_le_of_lt (Nat.mul_le_mul_right nX (Nat.le_of_lt (toFin i).2)) (by omega)
+  rcases Nat.eq_zero_or_pos nX with h0 | h0
+  · subst h0
+    rw [HasFlatRepr.nXUSize_eq]
+    simp [offset]
+  rw [IndexType.toUSize_eq (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right nI h0) h),
+    HasFlatRepr.nXUSize_eq]
   show (USize.ofNat (toFin i).1 * USize.ofNat nX).toNat = (toFin i).1 * nX
   rw [← USize.ofNat_mul, USize.toNat_ofNat', Nat.mod_eq_of_lt (by simpa [USize.size] using hi)]
 
@@ -108,16 +113,16 @@ theorem uoffset_toNat (i : I) (h : fitsWord (nI * nX) = true) :
 branch on `fitsWord` is the constant `true` in compiled code. -/
 @[inline]
 def getImpl (xs : Tensor X I) (i : I) : X :=
-  if h : fitsWord (nI * nX) then
+  if h : fitsWord xs.data then
     HasFlatRepr.uget xs.data (IndexType.toUSize i * HasFlatRepr.nXUSize X Ks)
-      (by rw [uoffset_toNat i h]; exact xs.offset_add_width_le_size i)
+      (by rw [uoffset_toNat xs i h]; exact xs.offset_add_width_le_size i)
   else get xs i
 
 /-- Compiled code reads through `getImpl`. -/
 @[csimp] theorem get_eq_getImpl : @get = @getImpl := by
   funext X I Ks K nX nI _ _ _ _ xs i
   unfold getImpl; split
-  · rename_i h; rw [HasFlatRepr.uget_eq]; simp only [uoffset_toNat i h]; rfl
+  · rename_i h; rw [HasFlatRepr.uget_eq]; simp only [uoffset_toNat xs i h]; rfl
   · rfl
 
 instance : GetElem (Tensor X I) I X (fun _ _ => True) where
@@ -169,9 +174,9 @@ def set (xs : Tensor X I) (i : I) (x : X) : Tensor X I :=
 branch on `fitsWord` is the constant `true` in compiled code. -/
 @[inline]
 def setImpl (xs : Tensor X I) (i : I) (x : X) : Tensor X I :=
-  if h : fitsWord (nI * nX) then
+  if h : fitsWord xs.data then
     { data := HasFlatRepr.uset xs.data (IndexType.toUSize i * HasFlatRepr.nXUSize X Ks) x
-        (by rw [uoffset_toNat i h]; exact xs.offset_add_width_le_size i)
+        (by rw [uoffset_toNat xs i h]; exact xs.offset_add_width_le_size i)
       size_data := by rw [HasFlatRepr.uset_eq, HasFlatRepr.size_set]; exact xs.size_data }
   else set xs i x
 
@@ -180,7 +185,7 @@ def setImpl (xs : Tensor X I) (i : I) (x : X) : Tensor X I :=
   funext X I Ks K nX nI _ _ _ _ xs i x
   unfold setImpl; split
   · rename_i h
-    simp only [set, HasFlatRepr.uset_eq, uoffset_toNat i h]
+    simp only [set, HasFlatRepr.uset_eq, uoffset_toNat xs i h]
   · rfl
 
 instance : SetElem (Tensor X I) I X (fun _ _ => True) where

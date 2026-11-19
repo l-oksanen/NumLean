@@ -385,6 +385,7 @@ sub agents_text {
 - Every `unsafe` declaration has a docstring with the logical definition it implements and the assumption that makes it sound.
 - Find trusted code with `grep -rn` for `unsafe`, `implemented_by`, `lcProof` and `\@[extern`.
 - The kernel instances (`instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer`, `instLawfulComplexTensorKernelOpsOfArrayType`) trust that the loops evaluate in the order of the `Vector.tensorSum` and `Fin.foldl` specifications; nothing in the logic checks it.
+- `fitsWord ks` (`NumLean/Storage/HasFlatRepr.lean`) is `decide (ArrayType.size ks < USize.size / 2)` in the logic and the constant `true` at run time: it trusts that a storage `ks` that exists in memory has fewer than `USize.size / 2` scalars. `Tensor.getImpl`/`setImpl` branch on it for the tensor storage and compute offsets in `USize`; their equality with `Tensor.get`/`set` is proved (`\@[csimp]`). The spare bit is the hypothesis of `IndexType.toUSize_eq` (`n < USize.size / 2`), so the `USize` offset of an index type may compute values up to `2 * n`. Pinned by `Tests/IR/IdxIR.lean` (b).
 - Tests that pin the kernel loops bit for bit: `Tests/Interface/TensorKernelLayouts.lean`, `ComplexTensorKernelLayouts.lean`, `TensorKernelBuffer.lean`, `Tests/Tensor/TensorMapEval.lean`, `ComplexTensorMap.lean`.
 - Tests that pin their code generation: `Tests/IR/TensorKernelIR.lean`, `ComplexTensorKernelIR.lean`.
 - Tests that pin the native gemm and fresh outputs: `Tests/Interface/GemmBatchConj.lean`, `Tests/Tensor/MatMulNoFill.lean`.

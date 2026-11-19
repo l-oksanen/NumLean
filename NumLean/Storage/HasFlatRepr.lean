@@ -155,18 +155,25 @@ class HasFlatRepr (X : Type u) (Ks : Type v) (nX : outParam Nat)
   nXUSize_eq : nXUSize = nX.toUSize := by rfl
 
 /-- Run-time body of `fitsWord`. -/
-@[inline] def fitsWordImpl (_n : Nat) : Bool := true
+@[inline] def fitsWordImpl {Ks : Type u} {K : Type w} [ArrayType Ks K] (_ks : Ks) : Bool := true
 
-/-- Whether `n` scalars are addressed by a machine word: logically `decide (n < USize.size)`, at
-run time the constant `true` (`fitsWordImpl`), so a branch on it costs nothing in compiled code.
+/-- Whether the scalars of the storage `ks` are addressed by a machine word with a bit to spare:
+logically `decide (ArrayType.size ks < USize.size / 2)`, at run time the constant `true`
+(`fitsWordImpl`), so a branch on it costs nothing in compiled code. The spare bit is the hypothesis
+of `IndexType.toUSize_eq`, so offset formulas may compute values up to twice the size (a packed
+triangle divides `i * (i + 1)` by two).
 
-Trusted: sound when `n` is the number of scalars of a storage that exists in memory (a storage of
-`USize.size` or more scalars does not fit the address space). The callers pass the size
-`nI * nX` of a tensor's storage (`Tensor.getImpl`, `Tensor.setImpl`) and compute its offsets in
-`USize` in the `true` branch, with the `Nat` specification in the other. -/
-@[implemented_by fitsWordImpl] def fitsWord (n : Nat) : Bool := decide (n < USize.size)
+Trusted: the run-time body is `true` for every storage that exists in memory, since a storage of
+`USize.size / 2` or more scalars, each at least a byte, does not fit the address space. The
+assumption is about the value `ks`, so it cannot be instantiated at a `Nat` that no storage has.
+`Tensor.getImpl` and `Tensor.setImpl` branch on it and compute offsets in `USize` in the `true`
+branch, with the `Nat` specification in the other. -/
+@[implemented_by fitsWordImpl]
+def fitsWord {Ks : Type u} {K : Type w} [ArrayType Ks K] (ks : Ks) : Bool :=
+  decide (ArrayType.size ks < USize.size / 2)
 
-theorem lt_usize_size_of_fitsWord {n : Nat} (h : fitsWord n = true) : n < USize.size := by
+theorem lt_usize_size_half_of_fitsWord {Ks : Type u} {K : Type w} [ArrayType Ks K] {ks : Ks}
+    (h : fitsWord ks = true) : ArrayType.size ks < USize.size / 2 := by
   simpa [fitsWord] using h
 
 /-- The default flat storage for `X`. -/

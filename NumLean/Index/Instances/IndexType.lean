@@ -70,13 +70,24 @@ instance instProd {I J nI nJ} [IndexType I nI] [IndexType J nJ] : IndexType (I �
     ⟨(toFin ab.2).1 + nJ * (toFin ab.1).1, (finProdFinEquiv (toFin ab.1, toFin ab.2)).2⟩
   fromFin := fun k => (fromFin k.divNat, fromFin k.modNat)
   toUSize := fun ab => toUSize ab.2 + sizeUSize J * toUSize ab.1
-  toUSize_eq := fun ab => by
-    rw [toUSize_eq, toUSize_eq, sizeUSize_eq]
+  toUSize_eq := fun h ab => by
+    have ha := (toFin ab.1).2
+    have hb := (toFin ab.2).2
+    have hI : nI < USize.size / 2 := Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right nI (by omega)) h
+    have hJ : nJ < USize.size / 2 := Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left nJ (by omega)) h
+    rw [toUSize_eq hI, toUSize_eq hJ, sizeUSize_eq hJ]
     show _ = USize.ofNat ((toFin ab.2).1 + nJ * (toFin ab.1).1)
     simp [Nat.toUSize]
   sizeUSize := sizeUSize I * sizeUSize J
-  sizeUSize_eq := by
-    rw [sizeUSize_eq, sizeUSize_eq]; simp [Nat.toUSize]
+  sizeUSize_eq := fun h => by
+    have h0 : 0 < USize.size / 2 := by rcases USize.size_eq with h' | h' <;> rw [h'] <;> decide
+    rcases Nat.eq_zero_or_pos nI with hI | hI
+    · rw [sizeUSize_eq (I := I) (by omega), hI, Nat.zero_mul]; exact USize.zero_mul
+    rcases Nat.eq_zero_or_pos nJ with hJ | hJ
+    · rw [sizeUSize_eq (I := J) (by omega), hJ, Nat.mul_zero]; exact USize.mul_zero
+    rw [sizeUSize_eq (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right nI hJ) h),
+      sizeUSize_eq (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left nJ hI) h)]
+    simp [Nat.toUSize]
   left_inv := fun ab => by
     change
       (fromFin (finProdFinEquiv.symm (finProdFinEquiv (toFin ab.1, toFin ab.2))).1,

@@ -34,15 +34,18 @@ class IndexType (I : Type*) (n : outParam Nat) extends Fintype I where
   left_inv : LeftInverse fromFin toFin
   right_inv : RightInverse fromFin toFin
 
-  /-- The flat index as a machine word: `toFin i` reduced modulo the word size (`toUSize_eq`, which
-  holds for every `n`). It is `toFin i` itself when `n < USize.size`; compiled tensor reads and
-  writes compute their storage offset from it without `Nat` arithmetic (`Tensor.getImpl`). An
-  instance overrides it to compute in `USize` (the product instance does). -/
+  /-- The flat index as a machine word: `toFin i` when `n < USize.size / 2` (`toUSize_eq`); compiled
+  tensor reads and writes compute their storage offset from it without `Nat` arithmetic
+  (`Tensor.getImpl`). An instance overrides it to compute in `USize` (the product instance does).
+
+  The law asks nothing of larger index types, so the `USize` code may compute intermediate values up
+  to `2 * n` without overflow: a packed triangle divides `i * (i + 1)`, which is at most `2 * n`, by
+  two. -/
   toUSize : I → USize := fun i => (toFin i).1.toUSize
-  toUSize_eq : ∀ i, toUSize i = (toFin i).1.toUSize := by intros; rfl
-  /-- The size `n` as a machine word, reduced modulo the word size (`sizeUSize_eq`). -/
+  toUSize_eq : n < USize.size / 2 → ∀ i, toUSize i = (toFin i).1.toUSize := by intros; rfl
+  /-- The size `n` as a machine word, when `n < USize.size / 2` (`sizeUSize_eq`). -/
   sizeUSize : USize := n.toUSize
-  sizeUSize_eq : sizeUSize = n.toUSize := by rfl
+  sizeUSize_eq : n < USize.size / 2 → sizeUSize = n.toUSize := by intros; rfl
 
 
 export IndexType (toFin fromFin)
@@ -82,9 +85,9 @@ def ofEquiv {J : Type*} (I : Type*) {n} [IndexType I n] (e : I ≃ J) : IndexTyp
   toFin y := toFin (e.symm y)
   fromFin i := e (fromFin i)
   toUSize y := toUSize (e.symm y)
-  toUSize_eq y := toUSize_eq (e.symm y)
+  toUSize_eq h y := toUSize_eq h (e.symm y)
   sizeUSize := sizeUSize I
-  sizeUSize_eq := sizeUSize_eq
+  sizeUSize_eq h := sizeUSize_eq (I := I) h
   left_inv := fun y => by
     dsimp only
     rw [IndexType.fromFin_toFin, Equiv.apply_symm_apply]
