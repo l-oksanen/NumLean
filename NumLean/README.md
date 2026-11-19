@@ -84,8 +84,8 @@ Run-time advice:
 * element access by integer index is for code that is index arithmetic by nature (stencils, assembly); whole-array
   work stays in the kernels.
 
-Files to read: `Index/Idx.lean`, `Index/IdxMachine.lean`, `Index/Instances/Idx.lean`,
-`Index/Instances/UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Loop/IdxRange.lean`, and the tests
+Files to read: `Index/Idx.lean`, `Index/IdxMachine.lean`, `Index/IdxInstancesLemmas.lean`,
+`Index/UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Loop/IdxRange.lean`, and the tests
 `Tests/Index/Idx.lean`, `Tests/Index/RawIndex.lean`, `Tests/Loop/IdxForAll.lean`, `Tests/IR/IdxIR.lean`.
 
 # Layout
@@ -102,7 +102,7 @@ by `scripts/lint-layout.sh --agents`.
   enough to know what a topic offers; each file starts with what it offers and where its lemmas are.
 * **Tier 2, to search: `XLemmas.lean`** next to `X.lean` (a folder `XLemmas/` when it grows too
   large, usually past about 2000 lines). Public lemmas used by name or by `simp`, and routine instances. Other tier-2 forms are the
-  folders `Bridge/` (connections to Mathlib's structures), `Instances/`, and a folder named after a tier-1
+  folders `Bridge/` (connections to Mathlib's structures) and a folder named after a tier-1
   file that has content of its own (`Index/HTuple/`, `Storage/HasFlatRepr/`, `Scalar/AdaptiveFloat/`).
 * **Tier 3, not to read: `Internal/`.** Proofs, loop bodies and their invariants, unsafe and native
   run-time code, proof toolkits, per-type tables. It can be imported and reused, but nothing there is

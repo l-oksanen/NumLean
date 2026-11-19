@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Index.Instances.Prod
+public import NumLean.Index.OrderLemmas
 public import NumLean.Loop.RangeIso
 public import NumLean.Loop.Fold
 public import NumLean.Loop.Range

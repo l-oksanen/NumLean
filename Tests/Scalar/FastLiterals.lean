@@ -13,7 +13,7 @@ public meta import NumLean.Scalar.Complex32
 
 namespace NumLean.Tests.FastLiterals
 
-open NumLean FastLiterals
+open NumLean NumLean.FastLiterals
 open scoped NNRat
 
 /-! ### Bit-exact against core

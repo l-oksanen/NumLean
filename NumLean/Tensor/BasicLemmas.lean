@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Index.IdxMachine
-public import NumLean.Index.Instances.Idx
-public import NumLean.Index.Instances.UntypedIndex
+public import NumLean.Index.IdxInstancesLemmas
+public import NumLean.Index.UntypedIndex
 public import NumLean.Tensor.Basic
 
 /-!

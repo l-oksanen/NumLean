@@ -133,7 +133,7 @@ Of the 170 (R) declarations at `Fin` tensors and the 696 without, these are the 
 2. **`TensorKernelOps.mk`**, **`ComplexTensorKernelOps.mk`**, **`TensorRingOps.mk`**, **`LawfulTensorRingOps.mk`**, **`TensorType.mk`**, **`TensorScatterAddOps.mk`** (with `LawfulTensorScatterAddOps.mk`): the classes whose fields are stated at `K^[n]` with `Layout` arguments. Every instance (`Array`, `Buffer`, `Complex64`) and every client that is not generic inherits the index type from them. This is where `R^[n]` enters the kernel layer.
 3. **`Tensor.Layout`** (a `def`) and **`FinHTupleMap`** (`Index/Layout.lean`, `LayoutConstructors.lean`): affine `Nat` maps between `FinHTuple` shapes (`eval`, `Injective`, `Bijective`, `range`, `rangeNat`, `rangeNatInv`, `rowMajorMap`, `colMajorMap`, `linearizeRowMajor`, `strided1D`, `unitBatch`, `comp`, `prod`, ...: 65 declarations). Offsets and strides are `Nat`; there is no signed stride and no `Int` offset (Phase 3, "Findings carried into Phase 4"). Nothing in it mentions `Fin n` as a tensor index, but all strided kernels and views are written over it.
 4. **`FinHTuple`** (structure, `equivFin`, `ofFin`, `toFin`, `leafEquiv`, `prodEquiv`, `ofEntry`, `ofNatLt`; `Index/FinHTuple.lean`, `FinHTupleLemmas.lean`: 44): bounded `Nat` coordinates. `TensorIndexType.tensorEquiv : I ≃ FinHTuple shape` is the door by which every index type, `Idx 0 n` included, reaches the kernels, so `Idx` tensors already go through `Fin` here.
-5. **`TensorIndexType.finHTupleIndexType`, `instFinHTupleNumel`** (`Index/Instances/TensorIndexType.lean`): `FinHTuple shape` as an index type of tensors. It stays.
+5. **`TensorIndexType.finHTupleIndexType`, `instFinHTupleNumel`** (`Index/TensorIndexTypeLemmas.lean`): `FinHTuple shape` as an index type of tensors. It stays.
 6. **`Vector.tensorSum`, `tensorDot`, `tensorGemm`, `tensorGemv`, `tensorGer`, `tensorAxpy`, `tensorMul`, `tensorScal`, `tensorMap`, `tensorZip`, `tensorScatterAdd`, `copySlice`, `copyGather`, `swapSliceSelf`** (`Interface/Spec/*.lean`: 66 (R) declarations with their lemmas): the `Vector` specifications at flat `Nat` positions through a `Layout`. Every refinement theorem (`ArrayType.toVector_tensorGemm`, ...) and every rounding bound rests on them.
 7. **`Vector.tensorSum_eq_foldl`, `tensorDot_eq_foldl`, `getElem_tensorGemm_eq_foldl`, `getElem_tensorGemv_eq_foldl`** (`Interface/Spec/TensorAlgebraFoldl.lean`) and **`Tensor.mapSum_eq_foldl_fin`, `maxEntry_eq_foldl`, `minEntry_eq_foldl`, `cmapMax_eq_foldl`, `Tensor.sumExpSub_eq_foldl`** (`Tensor/`, `Algorithms/LogSumExp`): the `Fin.foldl` order that the floating-point error bounds are proved for (`Rounding/`). The bounds are about an order of summation, and the order is the order of `Fin n`. An `Idx` version must state the same order as a fold over `Int` from `lo` to `hi`, or go through `toFin`.
 8. **The strided host implementations** (`Interface/Host/Internal/*`: 83 declarations: `ArrayType.tensorGemm`, `tensorGemmImpl`, `gemmRun`, `gemmWithBeta`, `tensorSumImpl`, `copySliceImpl`, `layoutGatherImpl`, `Complex64.tensorGemmNative`, `Buffer.tensorMapImpl`, ...): `Nat`/`USize` offsets and strides computed from a `Layout`. They are the run-time code that the rounding bounds and the C baseline depend on, and they are `unsafe`/`@[extern]` in part. A replacement must not touch them; it can only keep them behind the `Layout` interface.
@@ -420,7 +420,7 @@ The scan looks, among the 1832 tensor declarations that are not on the `Idx` sid
 
 The truncating `Nat` subtraction in a statement (`n - 1 - i`) occurs **0 times**; there are 5 definition bodies with one (`IndexType.instSum`, `Tensor.Ragged.segmentLength`, and three in `Tensor/Internal/Notation/Slice.lean`), and none of them is an index into a tensor. The reverse access of Phase 3 (`x[n - 1 - i]`) is new code on the `Int` side and is not in this count.
 
-The statement-level declarations by file: `Tensor/Append.lean` 6, `SmallTensor/CrossLemmas.lean` 3, `SmallTensor/Internal/Sum.lean` 3, `Tensor/MaxEntry.lean` 3, `Index/Instances/IndexType.lean`, `Rounding/Algorithms.lean`, `Rounding/Internal/LinearInterp.lean`, `Rounding/TensorLemmas.lean`, `Tensor/MapLemmas.lean` 2 each, and 1 each in 8 more files.
+The statement-level declarations by file: `Tensor/Append.lean` 6, `SmallTensor/CrossLemmas.lean` 3, `SmallTensor/Internal/Sum.lean` 3, `Tensor/MaxEntry.lean` 3, `Index/IndexTypeLemmas.lean`, `Rounding/Algorithms.lean`, `Rounding/Internal/LinearInterp.lean`, `Rounding/TensorLemmas.lean`, `Tensor/MapLemmas.lean` 2 each, and 1 each in 8 more files.
 
 **Named examples**, with the form they would take over `Idx`:
 
@@ -578,7 +578,7 @@ The six repositories have **8648 sites** that write `Fin` as a tensor index (465
 
 ## 5. Stored indices
 
-**Question.** NumLeanSparse's `IndexInteger` is unsigned (`UInt32`, `UInt64`, `Nat`); NumLean's index arithmetic (`Idx`, `Idx64`, `Idx32`) is signed (`Int`, `Int64`, `Int32`) and written once per width. What would one signed class, shared by index arithmetic and by stored index arrays, look like, and what changes at the NumLeanSparse merge? This is a proposal; nothing was written in either repository (read only: `IndexInteger.lean`, `IndexIntegerLemmas.lean`, `Storage.lean`, `Dispatch.lean`, `Raw.lean` of NumLeanSparse at `b8d7e58`; `Index/IdxMachine.lean`, `IdxMachineLemmas.lean`, `Index/Instances/Idx.lean`, `UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Scalar/Integers.lean`, `Interface/ArrayType.lean` of NumLean).
+**Question.** NumLeanSparse's `IndexInteger` is unsigned (`UInt32`, `UInt64`, `Nat`); NumLean's index arithmetic (`Idx`, `Idx64`, `Idx32`) is signed (`Int`, `Int64`, `Int32`) and written once per width. What would one signed class, shared by index arithmetic and by stored index arrays, look like, and what changes at the NumLeanSparse merge? This is a proposal; nothing was written in either repository (read only: `IndexInteger.lean`, `IndexIntegerLemmas.lean`, `Storage.lean`, `Dispatch.lean`, `Raw.lean` of NumLeanSparse at `b8d7e58`; `Index/IdxMachine.lean`, `IdxMachineLemmas.lean`, `Index/IdxInstancesLemmas.lean`, `UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Scalar/Integers.lean`, `Interface/ArrayType.lean` of NumLean).
 
 ### 5.1 What exists on the two sides
 
@@ -654,8 +654,8 @@ The per-width declarations that exist now (read from the sources; "pair" is one 
 |---|---:|---|
 | `Index/IdxMachine.lean` | 16: the four `HAdd`/`HSub (IdxOf …) Nat` instances; `toInt_add_int64/32`, `toInt_sub_int64/32`, `toInt_ofInt_sub_int64/32`; `addInt64/32`, `subInt64/32`, `rev64/32` | 8: two `HAdd`/`HSub` instances, the three `toInt_…` lemmas (corollaries of the class laws), `IdxOf.addInt`, `subInt`, `rev` (their overflow conditions become `Fits`) |
 | `Index/IdxMachineLemmas.lean` | 22: `lo_le_int64/32`, `lt_hi_int64/32`, `val_toIdx_int64/32`; `hAdd_nat_int64/32`, `hSub_nat_int64/32`; `val_`/`toIdx_` of `addInt`, `subInt`, `rev` at both widths | 11 |
-| `Index/Instances/Idx.lean` | 2: `Idx.instUntypedIndexInt64`, `…Int32` (with `Int` and `Nat`: 4) | 1 (+ `Nat`) |
-| `Index/Instances/UntypedIndex.lean` | 8: `instUntypedIndexFinInt64/32`, their `…Impl` bodies, the two `@[csimp]` theorems, `int64_toNat_toUInt64_of_toInt_nonneg`, `int32_…` | 1 instance; the four `Impl`/`csimp` declarations and the two conversion lemmas are the field `toUSize` and its law `toUSize_eq` (counted as removed) |
+| `Index/IdxInstancesLemmas.lean` | 2: `Idx.instUntypedIndexInt64`, `…Int32` (with `Int` and `Nat`: 4) | 1 (+ `Nat`) |
+| `Index/UntypedIndex.lean` | 8: `instUntypedIndexFinInt64/32`, their `…Impl` bodies, the two `@[csimp]` theorems, `int64_toNat_toUInt64_of_toInt_nonneg`, `int32_…` | 1 instance; the four `Impl`/`csimp` declarations and the two conversion lemmas are the field `toUSize` and its law `toUSize_eq` (counted as removed) |
 | `Tensor/BasicLemmas.lean` | 8: `getElem_`/`setElem_` `int64`/`int32` at `Idx` (4) and at `Fin` (4) | 4 |
 | `Tactic/IdxBounds.lean` | a table of two triples `(toInt, le_toInt, toInt_lt)` and two lists of 10 core lemma names (`Int64.toInt_add`, …, `Nat.toInt64`) | one `fits_toInt` fact per `toInt e` subterm and the class laws as the simp set; the 20 names go |
 
@@ -1178,7 +1178,6 @@ def finStruct : List String := ["succ", "castSucc", "last", "cons", "snoc", "cla
 It reads a list of names and prints each statement and the first 400 characters of the value of a `def`.
 
 ```lean
-import NumLeanAll
 open Lean Meta
 
 def userName (n : Name) : Name := (privateToUserName? n).getD n
@@ -1229,10 +1228,10 @@ Names are without the `NumLean.` prefix, grouped by file; `defs/structures/insta
 NumLean/Index/IndexType.lean
   defs/structures/instances (3): IndexType.equivFin, IndexType.mk, IndexType.ofEquiv
   theorems (3): IndexType.fromFin_toFin, IndexType.sum_fromFin, IndexType.toFin_fromFin
-NumLean/Index/Instances/IndexType.lean
+NumLean/Index/IndexTypeLemmas.lean
   defs/structures/instances (2): IndexType.instProd, IndexType.instSum
   theorems (4): IndexType.fromFin_prod, IndexType.fromFin_sum, IndexType.toFin_prod, IndexType.toFin_sum
-NumLean/Index/Instances/TensorIndexType.lean
+NumLean/Index/TensorIndexTypeLemmas.lean
   defs/structures/instances (3): FinHTuple.ofIndex, TensorIndexType.instTensorIndexTypeOfRankLeafLeafNat, TensorIndexType.instTensorIndexTypeOfRankProdHMulNatProdProd
   theorems (1): FinHTuple.sum_ofIndex
 NumLean/Index/Shape.lean
@@ -1314,12 +1313,12 @@ NumLean/Tensor/ViewLemmas.lean
 NumLean/Algorithms/LogSumExp.lean
   defs/structures/instances (5): Tensor.logSumExp, Tensor.logSumExpNaive, Tensor.softmax, Tensor.softmaxNaive, Tensor.sumExpSub
   theorems (4): Tensor.getElem_softmax, Tensor.logSumExp_eq, Tensor.softmax_eq, Tensor.toReal_sumExpSub
-NumLean/Index/Instances/IndexType.lean
+NumLean/Index/IndexTypeLemmas.lean
   defs/structures/instances (1): IndexType.instFin
-NumLean/Index/Instances/TensorIndexType.lean
+NumLean/Index/TensorIndexTypeLemmas.lean
   defs/structures/instances (1): TensorIndexType.instFinLeafLeafNat
   theorems (1): TensorIndexType.instRowMajorFinLeafLeafNat
-NumLean/Index/Instances/UntypedIndex.lean
+NumLean/Index/UntypedIndex.lean
   defs/structures/instances (6): instUntypedIndexFinInt, instUntypedIndexFinInt32, instUntypedIndexFinInt32Impl, instUntypedIndexFinInt64, instUntypedIndexFinInt64Impl, instUntypedIndexFinUSize
   theorems (2): instUntypedIndexFinInt32_eq_impl, instUntypedIndexFinInt64_eq_impl
 NumLean/Index/UntypedIndex.lean
@@ -1394,9 +1393,9 @@ NumLean/Index/FinHTuple.lean
   theorems (10): FinHTuple.card_eq_numel, FinHTuple.ext, FinHTuple.ext_iff, FinHTuple.instCanLiftHTupleNatValElementwiseLT, FinHTuple.instCanLiftNatLeafToScalarValLt, FinHTuple.leafEquiv_apply, FinHTuple.leafEquiv_symm_apply_val, FinHTuple.prodEquiv_apply, FinHTuple.prodEquiv_symm_apply_val, FinHTuple.val_mem_zero_shape
 NumLean/Index/FinHTupleLemmas.lean
   theorems (13): FinHTuple.coe_eq_val_toScalar, FinHTuple.equivFin_val_eq_linearIndex_zero, FinHTuple.getElem_toFin, FinHTuple.getElem_val, FinHTuple.ofFin_toFin, FinHTuple.ofNatLt_val_toScalar, FinHTuple.setElem_toFin, FinHTuple.setElem_val, FinHTuple.toFin_ofFin, FinHTuple.toFin_val_eq_val_toScalar, FinHTuple.toNat_eq_val_toScalar, FinHTuple.unitEquiv_apply, FinHTuple.val_injective
-NumLean/Index/Instances/IndexType.lean
+NumLean/Index/IndexTypeLemmas.lean
   defs/structures/instances (2): IndexType.instBoolOfNatNat, IndexType.instUnitOfNatNat
-NumLean/Index/Instances/TensorIndexType.lean
+NumLean/Index/TensorIndexTypeLemmas.lean
   defs/structures/instances (4): TensorIndexType.finHTupleIndexType, TensorIndexType.instFinHTupleNumel, TensorIndexType.instTensorIndexTypeOfRankFinHTupleNumel, TensorIndexType.instTensorIndexTypeOfRankUnitOfNatNatUnitUnit
   theorems (7): FinHTuple.fromFin_leaf, FinHTuple.rowMajorIndex_fromFin, FinHTuple.sum_fromFin, Tensor.layout_id_fromFin, TensorIndexType.finHTuple_fromFin_eq_equivFin_symm, TensorIndexType.finHTuple_toFin_eq_equivFin, TensorIndexType.instRowMajorFinHTupleNumel
 NumLean/Index/Internal/Descriptor.lean
@@ -1594,13 +1593,13 @@ NumLean/Index/Idx.lean
   defs/structures/instances (3): Fin.toIdx, Idx.equivFin, Idx.toFin
 NumLean/Index/IdxLemmas.lean
   theorems (7): Fin.toIdx_toFin, Fin.val_toIdx, Idx.equivFin_apply, Idx.equivFin_symm_apply, Idx.sum_eq_sum_fin, Idx.toFin_toIdx, Idx.val_toFin
-NumLean/Index/Instances/Idx.lean
+NumLean/Index/IdxInstancesLemmas.lean
   defs/structures/instances (1): Idx.instIndexType
   theorems (2): Idx.indexType_toFin_val, Idx.val_fromFin
-NumLean/Index/Instances/IndexType.lean
+NumLean/Index/IndexTypeLemmas.lean
   defs/structures/instances (1): IndexType.instEmptyOfNatNat
   theorems (2): IndexType.fromFin_bool, IndexType.toFin_bool
-NumLean/Index/Instances/Vector.lean
+NumLean/Index/OrderLemmas.lean
   defs/structures/instances (5): Vector.instLEElementwiseOrder, Vector.instLTColexOrder, Vector.instLTElementwiseOrder, Vector.instLTLexOrder, Vector.instPreorderElementwiseOrder
 NumLean/Index/Internal/Pretty.lean
   defs/structures/instances (1): FinHTuple.Pretty.lines.isSingleRowMatrix
@@ -1727,7 +1726,6 @@ NumLean/Tensor/Reshape.lean
 ### A.6 The scan script of section 3 (`/tmp/SimpCost.lean`, not part of the repository)
 
 ```lean
-import NumLeanAll
 open Lean Meta
 
 /-! Cost of the simp normal form `x[i]`, `i : Int`, for `R^[n] := Tensor R (Idx 0 n)`.

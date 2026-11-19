@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Index.IdxLemmas
-public import NumLean.Index.Instances.TensorIndexType
+public import NumLean.Index.TensorIndexTypeLemmas
 public import NumLean.Index.UntypedIndex
 
 /-!
@@ -22,6 +22,8 @@ and the simp set of Mathlib normalises `(↑n - 0).toNat` to `n`. A dedicated `I
 not be reducibly equal to the generic instance (`((n : Int) - 0).toNat = n` is not `with_reducible rfl`),
 so every `Idx` lemma would need a second copy. The type is in `NumLean/Index/Idx.lean` and the `Fintype`
 instance in `NumLean/Index/IdxLemmas.lean`.
+
+The theorems that the instances do not need are in `Index/IdxInstancesLemmas.lean`.
 -/
 
 @[expose] public section
@@ -45,24 +47,6 @@ instance Idx.instIndexType {lo hi : Int} : IndexType (Idx lo hi) (hi - lo).toNat
     apply Fin.ext
     show (lo + (k.val : Int) - lo).toNat = k.val
     omega
-
-namespace Idx
-
-variable {lo hi : Int}
-
-/-- The value of `fromFin k` is `lo + k`. -/
-@[simp]
-theorem Lemmas.val_fromFin (k : Fin (hi - lo).toNat) : ((IndexType.fromFin k : Idx lo hi) : Int) = lo + k := rfl
-
-open NumLean.Idx.Lemmas
-
-/-- The position `toFin i` of an index is `(i - lo).toNat`. -/
-@[simp]
-theorem Lemmas.indexType_toFin_val (i : Idx lo hi) :
-    ((IndexType.toFin i : Fin (hi - lo).toNat) : Nat) = (i.val - lo).toNat :=
-  rfl
-
-end Idx
 
 /-- `Idx lo hi` is a tensor index type of rank one. -/
 instance Idx.instTensorIndexType {lo hi : Int} :

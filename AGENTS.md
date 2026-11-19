@@ -45,16 +45,17 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Index/HTupleMap.lean`: Affine maps between hierarchical tuples
   - `Index/HTupleNotation.lean`: Notation for hierarchical tuples
   - `Index/Idx.lean`: Idx: integer indices with bounds
+  - `Index/IdxInstances.lean`: Index-type instances of `Idx`
   - `Index/IdxMachine.lean`: Machine-integer indices `Idx64 lo hi` and `Idx32 lo hi`
   - `Index/IndexType.lean`: `IndexType`: The class `IndexType I n` (`I` is in bijection with `Fin n`, with `toFin`/`fromFin`) and its basic lemmas: `fromFin_toFin`,…
   - `Index/Layout.lean`: Layouts: `Tensor.Layout src dst` is a `FinHTupleMap` between shapes: the layout of a tensor of shape `src` in storage of shape `dst`.
   - `Index/Order.lean`: Order wrappers
   - `Index/Range.lean`: Ranges of hierarchical tuples
   - `Index/Shape.lean`: Tensor ranks, shapes, indices and the tensor index type classes
+  - `Index/TensorIndexTypeInstances.lean`: Instances of the tensor index type classes
   - `Index/Triangular.lean`: Triangular index types
   - `Index/UntypedIndex.lean`: Untyped indices
   - `Index/HTuple/`: Hierarchical tuples
-  - `Index/Instances/`: tier 2, 6 files
   - `Index/Internal/`: tier 3, 6 files
 - `Interface/`: Interface: the tensor classes and their host implementations
   - `Interface/ArrayType.lean`: `ArrayType`: unsized array storage

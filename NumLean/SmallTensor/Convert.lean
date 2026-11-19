@@ -5,7 +5,7 @@ public import NumLean.SmallTensor.BasicLemmas
 public import NumLean.Tensor.HasFlatRepr
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
-public import NumLean.Index.Instances.TensorIndexType
+public import NumLean.Index.TensorIndexTypeLemmas
 public import NumLean.Tensor.Internal.Flat
 
 /-!
@@ -30,7 +30,7 @@ the type: the result shares `.data` (`Tensor.Lemmas.data_toSmallTensors`, `rfl`)
 The elements agree: `(Tensor.toSmallTensors t)[i] = Tensor.toSmallTensor t[i]` and `(Tensor.toTensors t)[i] = toTensor t[i]`
 (`Tensor.Lemmas.getElem_toSmallTensors`, `Tensor.Lemmas.getElem_toTensors`), for every scalar, floats included. They need the flat
 position of `J` to be the row-major offset of its tensor index (`TensorIndexType.RowMajor`, which
-every index type of `NumLean/Index/Instances/TensorIndexType.lean` has), because the small tensors are
+every index type of `NumLean/Index/TensorIndexTypeLemmas.lean` has), because the small tensors are
 stored row-major (`SmallTensor.Lemmas.getComp_eq_getElem`) and a tensor of tensors stores `t[i][j]` at
 `toFin i * nJ + toFin j`.
 

@@ -3,7 +3,7 @@ module
 public import NumLean.Tensor.OperationsLemmas
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
-public import NumLean.Index.Instances.TensorIndexType
+public import NumLean.Index.TensorIndexTypeLemmas
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.RealStorage
 public import NumLean.Scalar.Model

@@ -6,6 +6,8 @@ public import Mathlib.Data.Nat.Basic
 public import Mathlib.Data.Int.Basic
 public import Mathlib.Data.UInt
 public import NumLean.Scalar.Float64
+public import Mathlib.Order.Prod.Lex.Basic
+public import Init.Data.Vector.Basic
 
 /-!
 # Order wrappers
@@ -22,7 +24,7 @@ Wrappers that select an order on a type without changing its default one:
   fixed-width unsigned integers and the floating-point types),
 * the coercions `CoeOut (LexOrder α) α`, `CoeOut (ColexOrder α) α`, `CoeOut (ElementwiseOrder α) α`.
 
-The orders on products `α × β` are in `NumLean/Index/Instances/Prod.lean`.
+The orders on products `α × β` are in `NumLean/Index/OrderLemmas.lean`.
 -/
 
 @[expose] public section
@@ -232,3 +234,122 @@ instance : CoeOut (ElementwiseOrder α) α where
 end ElementwiseOrder
 
 end NumLean
+
+/-! ## Orders on products
+
+NumLean installs no `LT` or `LE` on `α × β`: `<` and `≤` on a product are Mathlib's, the
+componentwise `≤` (`Prod.instLE_mathlib`) and the `<` of `Prod.instPreorder`.
+
+The orders on products are the explicit ones on the wrappers of `NumLean/Index/Order.lean`,
+and none of them is the default:
+* lexicographic `<ˡ`/`≤ˡ` (`LexOrder (α × β)`, first component first; `lexLT_mk`, `lexLE_mk`),
+* colexicographic `<ᶜ`/`≤ᶜ` (`ColexOrder (α × β)`, second component first),
+* elementwise `<ₑ`/`≤ₑ` (`ElementwiseOrder (α × β)`, both components).
+
+The position of an index in the linearization of an `IndexType` is compared with
+`toFin i < toFin j`. -/
+namespace NumLean
+
+namespace Prod
+
+variable {α : Type u} {β : Type v}
+
+instance instElementwiseLT [LT (ElementwiseOrder α)] [LT (ElementwiseOrder β)] :
+    LT (ElementwiseOrder (α × β)) where
+  lt x y := x.val.1 <ₑ y.val.1 ∧ x.val.2 <ₑ y.val.2
+
+instance instElementwiseLE [LE (ElementwiseOrder α)] [LE (ElementwiseOrder β)] :
+    LE (ElementwiseOrder (α × β)) where
+  le x y := x.val.1 ≤ₑ y.val.1 ∧ x.val.2 ≤ₑ y.val.2
+
+instance instLexLT [LT (LexOrder α)] [LT (LexOrder β)] : LT (LexOrder (α × β)) where
+  lt x y := x.val.1 <ˡ y.val.1 ∨ (x.val.1 = y.val.1 ∧ x.val.2 <ˡ y.val.2)
+
+instance instLexLE [LT (LexOrder α)] [LT (LexOrder β)] : LE (LexOrder (α × β)) where
+  le x y := x.val = y.val ∨ x.val <ˡ y.val
+
+instance instColexLT [LT (ColexOrder α)] [LT (ColexOrder β)] : LT (ColexOrder (α × β)) where
+  lt x y := x.val.2 <ᶜ y.val.2 ∨ (x.val.2 = y.val.2 ∧ x.val.1 <ᶜ y.val.1)
+
+instance instColexLE [LT (ColexOrder α)] [LT (ColexOrder β)] : LE (ColexOrder (α × β)) where
+  le x y := x.val = y.val ∨ x.val <ᶜ y.val
+
+instance instLexOrderLinearOrder [LinearOrder α] [LinearOrder β] :
+    LinearOrder (LexOrder (α × β)) :=
+  LinearOrder.lift' (fun x : LexOrder (α × β) => toLex x.val) (by
+    intro x y h
+    cases x
+    cases y
+    simp only [LexOrder.mk.injEq]
+    exact toLex.injective h)
+
+instance instColexOrderLinearOrder [LinearOrder α] [LinearOrder β] :
+    LinearOrder (ColexOrder (α × β)) :=
+  LinearOrder.lift' (fun x : ColexOrder (α × β) => toLex (x.val.2, x.val.1)) (by
+    intro x y h
+    cases x with | mk x =>
+    cases y with | mk y =>
+    have hswap : (x.2, x.1) = (y.2, y.1) := toLex.injective h
+    exact congrArg ColexOrder.mk (Prod.ext (congrArg Prod.snd hswap) (congrArg Prod.fst hswap)))
+
+instance instElementwiseOrderPreorder [Preorder (ElementwiseOrder α)] [Preorder (ElementwiseOrder β)] :
+    Preorder (ElementwiseOrder (α × β)) where
+  le x y := x.val.1 ≤ₑ y.val.1 ∧ x.val.2 ≤ₑ y.val.2
+  lt x y := (x.val.1 ≤ₑ y.val.1 ∧ x.val.2 ≤ₑ y.val.2) ∧
+    ¬ (y.val.1 ≤ₑ x.val.1 ∧ y.val.2 ≤ₑ x.val.2)
+  le_refl _ := ⟨le_rfl, le_rfl⟩
+  le_trans _ _ _ hxy hyz := ⟨le_trans hxy.1 hyz.1, le_trans hxy.2 hyz.2⟩
+  lt_iff_le_not_ge _ _ := Iff.rfl
+
+end Prod
+
+end NumLean
+
+/-! ## Orders on `Vector α n`
+
+The orders on `Vector α n` are the explicit ones on the wrappers of `NumLean/Index/Order.lean`,
+as for products (`NumLean/Index/OrderLemmas.lean`):
+* elementwise `<ₑ`/`≤ₑ` (`ElementwiseOrder (Vector α n)`: every entry; the `≤ₑ` is a `Preorder`),
+* lexicographic `<ˡ`/`≤ˡ` (`LexOrder (Vector α n)`, first entry first),
+* colexicographic `<ᶜ`/`≤ᶜ` (`ColexOrder (Vector α n)`, last entry first). -/
+namespace Vector
+
+variable {α : Type u} {n : Nat}
+
+/-- Elementwise strict order on vectors. -/
+instance [LT α] : LT (NumLean.ElementwiseOrder (Vector α n)) where
+  lt x y := ∀ i : Fin n, x.val[i] < y.val[i]
+
+/-- Elementwise non-strict order on vectors. -/
+instance [LE α] : LE (NumLean.ElementwiseOrder (Vector α n)) where
+  le x y := ∀ i : Fin n, x.val[i] ≤ y.val[i]
+
+/-- The elementwise `≤` on vectors is a preorder. Its `<` (`x ≤ y ∧ ¬ y ≤ x`) is not the strict
+elementwise `<` of the instance above, which requires every entry to be strictly smaller; `<ₑ` keeps
+resolving to that instance. -/
+instance [Preorder α] : Preorder (NumLean.ElementwiseOrder (Vector α n)) where
+  le x y := ∀ i : Fin n, x.val[i] ≤ y.val[i]
+  lt x y := (∀ i : Fin n, x.val[i] ≤ y.val[i]) ∧ ¬ ∀ i : Fin n, y.val[i] ≤ x.val[i]
+  le_refl _ _ := le_rfl
+  le_trans _ _ _ hxy hyz i := le_trans (hxy i) (hyz i)
+  lt_iff_le_not_ge _ _ := Iff.rfl
+
+/-- Lexicographic strict order on vectors. -/
+instance [LT α] : LT (NumLean.LexOrder (Vector α n)) where
+  lt x y := ∃ i : Fin n, x.val[i] < y.val[i] ∧
+    ∀ j : Fin n, j.1 < i.1 → x.val[j] = y.val[j]
+
+/-- Lexicographic non-strict order on vectors. -/
+instance [LT α] : LE (NumLean.LexOrder (Vector α n)) where
+  le x y := x.val = y.val ∨ x.val <ˡ y.val
+
+/-- Colexicographic strict order on vectors. -/
+instance [LT α] : LT (NumLean.ColexOrder (Vector α n)) where
+  lt x y := ∃ i : Fin n, x.val[i] < y.val[i] ∧
+    ∀ j : Fin n, i.1 < j.1 → x.val[j] = y.val[j]
+
+/-- Colexicographic non-strict order on vectors. -/
+instance [LT α] : LE (NumLean.ColexOrder (Vector α n)) where
+  le x y := x.val = y.val ∨ x.val <ᶜ y.val
+
+end Vector

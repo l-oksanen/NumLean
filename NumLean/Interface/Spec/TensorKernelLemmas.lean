@@ -4,7 +4,7 @@ public import NumLean.Interface.Spec.TensorKernel
 public import NumLean.Interface.Spec.LayoutMapLemmas
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
-public import NumLean.Index.Instances.TensorIndexType
+public import NumLean.Index.TensorIndexTypeLemmas
 
 /-!
 # Lemmas of the `Vector` kernel-map specifications

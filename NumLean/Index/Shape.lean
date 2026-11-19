@@ -18,7 +18,7 @@ public import NumLean.Index.Range
   equivalence to `FinHTuple shape`), the conversions `TensorIndexType.toFinHTuple` and
   `fromFinHTuple`, and the class `TensorIndexType.RowMajor`.
 
-The instances are in `NumLean/Index/Instances/TensorIndexType.lean`: `TensorIndexTypeOfRank` for
+The instances are in `NumLean/Index/TensorIndexTypeLemmas.lean`: `TensorIndexTypeOfRank` for
 `Unit` and for every `IndexType` at rank 1 and for `FinHTuple shape` and products, `TensorIndexType`
 for `FinHTuple shape`, `Fin n`, `Unit` and products, `IndexType (FinHTuple shape)`
 (`finHTupleIndexType`), `RowMajor` for the same types, and `indexTypeOfShapeIndexType`,

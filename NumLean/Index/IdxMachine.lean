@@ -1,13 +1,13 @@
 module
 
-public import NumLean.Index.Instances.Idx
+public import NumLean.Index.IdxInstancesLemmas
 
 /-!
 # Machine-integer indices `Idx64 lo hi` and `Idx32 lo hi`
 
 `IdxOf α lo hi` is a raw index `val : α` of `Idx lo hi` together with the proof `mem` that it is in the
 domain of the raw type `α` (the `UntypedIndex (Idx lo hi) α dom` instances of
-`NumLean/Index/Instances/Idx.lean`). For `α = Int64` the field `mem` is `lo ≤ val.toInt ∧ val.toInt < hi`,
+`NumLean/Index/IdxInstancesLemmas.lean`). For `α = Int64` the field `mem` is `lo ≤ val.toInt ∧ val.toInt < hi`,
 so a value is exactly an `Idx lo hi` that fits the width: `IdxOf.toIdx : IdxOf α lo hi → Idx lo hi` is
 `UntypedIndex.ofRaw val mem` and injective (`IdxOf.Lemmas.toIdx_injective` in `IdxMachineLemmas.lean`).
 
