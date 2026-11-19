@@ -17,13 +17,17 @@ flat values. This file states what it computes, on the stores, the flat data and
   new block is the block of `src` at `off`.
 * `mergeList` (`Internal/SparseVector/Add.lean`): the merge of two lists of (key, value), with the branch order
   of `mergeLoop`, the model of the loop.
-* `entryList s v hv`: the (key, value) list of a store `s` and its flat values `v`. Entry `j` is the key
-  `(wrap s rfl).get j` (which is `toNat (uget s j)`, `toNat_uget`) and the block `j` of `v`.
+* `entryList s v hv`: the (key, value) list of a store `s` and its flat values `v`: the keys `IndexInteger.toList s`
+  (`Storage/IndexIntegerLemmas.lean`; entry `j` is `toNat (uget s j)`, `toNat_uget`) zipped with the blocks of `v`
+  (`valueList`). `entryList_push` takes its key half from `toList_push` and proves only the value half
+  (`valueList_push`) from the block lemmas of `HasFlatRepr`.
 * `entryList_mergeLoop`: the simulation. The entries of the result of `mergeLoop … i j idx vals` are those
   of `idx`/`vals` followed by `mergeList (A.drop i) (B.drop j)`, where `A` and `B` are the entry lists of the
   two inputs. It holds when `cast` into the output entry type `κ` is exact on the keys of both inputs
   (`hκ`, for keys below `nI`) and when every pushed position fits a `USize` (`hU`): `IndexInteger` reads
   a store only at `USize` positions, and the logic has no bound on the size of a store.
+  The proof is an induction of its own (on the number of entries left): the loop has two pointers `i` and `j`, one of
+  which moves at each step, so it is neither a range loop (`rangeLoop_eq_foldl`) nor a native fold.
 * `mergeKernel_spec`: the entries of a result `c` of `mergeKernel`, its indices `Quot.mk _ c.indices` with its
   values (`entries`, `Add.lean`), are `mergeList` of the entries of the two inputs. Exact for every `X`:
   one-sided values are copies and two-sided values are `X`'s `+`. No sortedness is assumed; for sorted inputs
@@ -46,17 +50,37 @@ section Entries
 variable {Ks : Type u} {K : Type v} [ArrayType Ks K] {X : Type*} {nX : Nat} [HasFlatRepr X Ks nX]
   {ι : Type} [IndexInteger ι]
 
-/-- The entries of the store `s` with the flat values `v`, in order: entry `j` is the key
-`(wrap s rfl).get j` (the value `toNat (uget s j)` of the entry read at `j`, `toNat_uget`) and the block
-`j` of `v`. -/
+/-- The blocks of the flat values `v`, in order: block `k < n` of `v`, as an `X`. The value half of
+`entryList`. -/
+def valueList (v : Ks) (n : Nat) (hv : ArrayType.size v = n * nX) : List X :=
+  List.ofFn fun k : Fin n =>
+    HasFlatRepr.get (X := X) v (k.1 * nX) (by rw [hv]; exact Nat.mul_add_le_mul_of_lt _ k.2)
+
+@[simp] theorem length_valueList (v : Ks) (n : Nat) (hv : ArrayType.size v = n * nX) :
+    (valueList (X := X) v n hv).length = n := by
+  simp [valueList]
+
+/-- The entries of the store `s` with the flat values `v`, in order: the keys `toList s`
+(`IndexInteger.toList`, entry `j` is `toNat (uget s j)`, `toNat_uget`) paired with the blocks of `v`
+(`valueList`). Pushing onto the store is `toList_push` on the key half; only the value half needs the block
+lemmas of `HasFlatRepr`. -/
 def entryList (s : Store ι) (v : Ks) (hv : ArrayType.size v = size s * nX) : List (Nat × X) :=
-  List.ofFn fun k : Fin (size s) =>
-    ((wrap s rfl).get k,
-      HasFlatRepr.get (X := X) v (k.1 * nX) (by rw [hv]; exact Nat.mul_add_le_mul_of_lt _ k.2))
+  (toList s).zip (valueList (X := X) v (size s) hv)
 
 @[simp] theorem length_entryList (s : Store ι) (v : Ks) (hv : ArrayType.size v = size s * nX) :
     (entryList (X := X) s v hv).length = size s := by
   simp [entryList]
+
+/-- The entry `j` of the entries is the key `(wrap s rfl).get j` and the block `j` of `v`. -/
+theorem entryList_eq_ofFn (s : Store ι) (v : Ks) (hv : ArrayType.size v = size s * nX) :
+    entryList (X := X) s v hv =
+      List.ofFn fun k : Fin (size s) =>
+        ((wrap s rfl).get k,
+          HasFlatRepr.get (X := X) v (k.1 * nX) (by rw [hv]; exact Nat.mul_add_le_mul_of_lt _ k.2)) := by
+  apply List.ext_getElem
+  · simp
+  · intro j h1 h2
+    simp only [entryList, valueList, List.getElem_zip, List.getElem_ofFn, getElem_toList_wrap]
 
 /-- A store without entries has no entries. -/
 theorem entryList_of_size_eq_zero (s : Store ι) (v : Ks) (hv : ArrayType.size v = size s * nX)
@@ -71,39 +95,49 @@ theorem drop_entryList (s : Store ι) (v : Ks) (hv : ArrayType.size v = size s *
         HasFlatRepr.get (X := X) v (i * nX) (by rw [hv]; exact Nat.mul_add_le_mul_of_lt _ hi)) ::
         (entryList (X := X) s v hv).drop (i + 1) := by
   rw [List.drop_eq_getElem_cons (by simpa using hi)]
-  simp [entryList]
+  simp [entryList_eq_ofFn]
 
 /-- From the position `size s` on, there are no entries. -/
 theorem drop_entryList_of_le (s : Store ι) (v : Ks) (hv : ArrayType.size v = size s * nX) (i : Nat)
     (hi : size s ≤ i) : (entryList (X := X) s v hv).drop i = [] :=
   List.drop_eq_nil_of_le (by simpa using hi)
 
+/-- The value half of a push: pushing a block that keeps the old blocks and has `e` as the new block
+appends `e` to the blocks. -/
+theorem valueList_push (vals vals' : Ks) (n n' : Nat) (hn : n' = n + 1)
+    (hv : ArrayType.size vals = n * nX) (hv' : ArrayType.size vals' = n' * nX)
+    (hold : ∀ (o : Nat) (ho : o + nX ≤ ArrayType.size vals) (ho' : o + nX ≤ ArrayType.size vals'),
+      HasFlatRepr.get (X := X) vals' o ho' = HasFlatRepr.get (X := X) vals o ho)
+    (e : X) (hnew : ∀ ho : ArrayType.size vals + nX ≤ ArrayType.size vals',
+      HasFlatRepr.get (X := X) vals' (ArrayType.size vals) ho = e) :
+    valueList (X := X) vals' n' hv' = valueList (X := X) vals n hv ++ [e] := by
+  subst hn
+  rw [valueList, List.ofFn_succ', List.concat_eq_append]
+  congr 1
+  · apply List.ext_getElem
+    · simp [valueList]
+    · intro j h1 h2
+      simp only [List.getElem_ofFn, valueList, Fin.val_castSucc]
+      exact hold _ _ _
+  · simp only [Fin.val_last]
+    refine congrArg (fun x => [x]) ?_
+    rw [← hnew (by rw [hv', hv]; exact Nat.le_of_eq (by rw [Nat.add_mul, Nat.one_mul]))]
+    exact HasFlatRepr.get_congr (X := X) _ _ rfl _ _ (by rw [hv]) _ _
+
 /-- Pushing the key `y` onto `idx` and a block onto the values, which keeps the old blocks and has
-`e` as the new block, appends `(toNat y, e)` to the entries. -/
+`e` as the new block, appends `(toNat y, e)` to the entries. The key half is `toList_push`
+(`Storage/IndexIntegerLemmas.lean`); the value half is `valueList_push`. -/
 theorem entryList_push (idx : Store ι) (vals : Ks) (hv : ArrayType.size vals = size idx * nX) (y : ι)
-    (vals' : Ks) (hv' : ArrayType.size vals' = size (push idx y) * nX) (hU : size idx < USize.size)
+    (vals' : Ks) (hv' : ArrayType.size vals' = size (push idx y) * nX)
     (hold : ∀ (o : Nat) (ho : o + nX ≤ ArrayType.size vals) (ho' : o + nX ≤ ArrayType.size vals'),
       HasFlatRepr.get (X := X) vals' o ho' = HasFlatRepr.get (X := X) vals o ho)
     (e : X) (hnew : ∀ ho : ArrayType.size vals + nX ≤ ArrayType.size vals',
       HasFlatRepr.get (X := X) vals' (ArrayType.size vals) ho = e) :
     entryList (X := X) (push idx y) vals' hv' = entryList (X := X) idx vals hv ++ [(toNat y, e)] := by
-  have hs := size_push idx y
-  apply List.ext_getElem
-  · simp [hs]
-  · intro j hj1 hj2
-    simp only [length_entryList] at hj1
-    rw [List.getElem_append]
-    simp only [entryList, List.getElem_ofFn, List.length_ofFn]
-    split
-    · rename_i hj
-      rw [get_wrap_push_lt idx y j hj1 hj (by omega),
-        hold _ (by rw [hv]; exact Nat.mul_add_le_mul_of_lt _ hj)]
-    · rename_i hj
-      have hj' : j = size idx := by omega
-      simp only [hj', Nat.sub_self, List.getElem_cons_zero]
-      rw [get_wrap_push_size idx y (size idx) (by omega) rfl hU, ← hnew (by rw [hv', hv, hs]; grind)]
-      congr 2
-      exact hv.symm
+  rw [entryList, entryList, toList_push,
+    valueList_push vals vals' (size idx) (size (push idx y)) (size_push idx y) hv hv' hold e hnew,
+    List.zip_append (by simp)]
+  rfl
 
 end Entries
 
@@ -171,7 +205,7 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
           rename_i hab
           rw [lt_iff_toNat_lt, ka, kb] at hab
           rw [ih (i + 1) j _ _ _ (by omega) (by rw [size_push]; omega),
-            entryList_push idx vals hv _ _ _ (by omega)
+            entryList_push idx vals hv _ _ _
               (fun o ho ho' => ArrayType.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
               (HasFlatRepr.get (X := X) xv (i.toNat * nX) (by rw [hxv]; exact ox.2))
               (fun ho => by
@@ -185,7 +219,7 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
             rename_i hab hba
             rw [lt_iff_toNat_lt, ka, kb] at hba
             rw [ih i (j + 1) _ _ _ (by omega) (by rw [size_push]; omega),
-              entryList_push idx vals hv _ _ _ (by omega)
+              entryList_push idx vals hv _ _ _
                 (fun o ho ho' => ArrayType.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
                 (HasFlatRepr.get (X := X) yv (j.toNat * nX) (by rw [hyv]; exact oy.2))
                 (fun ho => by
@@ -199,20 +233,25 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
             rename_i hab hba
             rw [lt_iff_toNat_lt, ka, kb] at hab hba
             rw [ih (i + 1) (j + 1) _ _ _ (by omega) (by rw [size_push]; omega),
-              entryList_push idx vals hv _ _ _ (by omega)
+              entryList_push idx vals hv _ _ _
                 (fun o ho ho' => HasFlatRepr.get_push_lt _ _ _ ho)
-                (HasFlatRepr.get (X := X) xv (i.toNat * nX) (by rw [hxv]; exact ox.2) +
-                  HasFlatRepr.get (X := X) yv (j.toNat * nX) (by rw [hyv]; exact oy.2))
+                (HasFlatRepr.uget (X := X) xv (i * nX.toUSize) (by rw [hxv, ox.1]; exact ox.2) +
+                  HasFlatRepr.uget (X := X) yv (j * nX.toUSize) (by rw [hyv, oy.1]; exact oy.2))
                 (fun ho => HasFlatRepr.get_push_eq _ _),
               List.append_assoc, hi1, hj1, hA, hB, mergeList_cons_cons, ite_eq_right hab,
               ite_eq_right hba, ka]
+            simp only [HasFlatRepr.uget_eq]
+            rw [HasFlatRepr.get_congr (X := X) xv xv rfl _ (i.toNat * nX) ox.1 _
+                (by rw [hxv]; exact ox.2),
+              HasFlatRepr.get_congr (X := X) yv yv rfl _ (j.toNat * nX) oy.1 _
+                (by rw [hyv]; exact oy.2)]
             rfl
       · -- `sb` is exhausted
         rw [dite_eq_right hj]
         have hB := drop_entryList_of_le (X := X) sb yv hyv j.toNat
           (by have := USize.lt_iff_toNat_lt.not.mp hj; omega)
         rw [ih (i + 1) j _ _ _ (by omega) (by rw [size_push]; omega),
-          entryList_push idx vals hv _ _ _ (by omega)
+          entryList_push idx vals hv _ _ _
             (fun o ho ho' => ArrayType.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
             (HasFlatRepr.get (X := X) xv (i.toNat * nX) (by rw [hxv]; exact ox.2))
             (fun ho => by
@@ -240,7 +279,7 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
       rw [dite_eq_left hj]
       dsimp only
       rw [ih i (j + 1) _ _ _ (by omega) (by rw [size_push]; omega),
-        entryList_push idx vals hv _ _ _ (by omega)
+        entryList_push idx vals hv _ _ _
           (fun o ho ho' => ArrayType.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
           (HasFlatRepr.get (X := X) yv (j.toNat * nX) (by rw [hyv]; exact oy.2))
           (fun ho => by
@@ -314,8 +353,7 @@ private theorem entryList_eq_entries {a : IndexArray p} (sa : Store ι) (ha : si
     (hxv' : ArrayType.size xv = size sa * nX) :
     entryList (X := X) sa xv hxv' = entries a fun k => (⟨xv, hxv⟩ : Tensor X (Fin p))[k] := by
   subst ha
-  rw [entries_eq_ofFn]
-  simp only [entryList]
+  rw [entries_eq_ofFn, entryList_eq_ofFn]
   congr 1
   funext k
   exact Prod.ext (get_wrap_eq_entry hla k) rfl

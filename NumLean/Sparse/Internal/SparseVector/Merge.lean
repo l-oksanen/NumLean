@@ -12,7 +12,7 @@ two-pointer pass over both index arrays pushes the union positions and the merge
 
 * a position stored on one side only is pushed with its `nX` components, copied one by one;
 * a position stored on both sides is pushed once, with `x[k] + y[l]`: `X`'s own `+` on the two entries
-  read with `HasFlatRepr.get`, as in the formula. (`SparseVector.add` takes `[Add X]` and no `Add K`,
+  read with `HasFlatRepr.uget` at the `USize` offsets `i * nX` and `j * nX`, as in the formula. (`SparseVector.add` takes `[Add X]` and no `Add K`,
   so the flat add on the components is not available to its body; where `X`'s `+` acts componentwise,
   as for scalars and pairs, it is the same thing.)
 
@@ -82,8 +82,8 @@ are the store sizes as `USize`s. -/
         mergeLoop sa sb xv yv na nb hna hnb hxv hyv hfit i (j + 1) (push idx b) r.1
           (by rw [r.2, size_push, hv, hw, Nat.add_mul, Nat.one_mul])
       else
-        let e : X := HasFlatRepr.get xv (i.toNat * nX) (by rw [hxv]; exact ox.2) +
-          HasFlatRepr.get yv (j.toNat * nX) (by rw [hyv]; exact oy.2)
+        let e : X := HasFlatRepr.uget xv (i * nX.toUSize) (by rw [hxv, ox.1]; exact ox.2) +
+          HasFlatRepr.uget yv (j * nX.toUSize) (by rw [hyv, oy.1]; exact oy.2)
         mergeLoop sa sb xv yv na nb hna hnb hxv hyv hfit (i + 1) (j + 1) (push idx a)
           (HasFlatRepr.push vals e)
           (by rw [HasFlatRepr.size_push, size_push, hv, Nat.add_mul, Nat.one_mul])
