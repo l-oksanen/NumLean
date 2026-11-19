@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Loop.HTupleRange
-public import NumLean.Loop.RcoLoops
+public import NumLean.Loop.Range.HTuple
+public import NumLean.Loop.Range.RcoLoops
 public import NumLean.Loop.FoldLemmas
 public import NumLean.Loop.Internal.Embedding
 
@@ -11,7 +11,7 @@ public import NumLean.Loop.Internal.Embedding
 The `FoldEntries`, `Fold` and `LawfulFold` instances of `Std.Rco (HTuple α p)` (row-major `entries`
 and `fold`), and the lemmas that a product range folds as an outer fold over an inner one
 (`prodRangeIso`, `fold_prod_eq_outer_inner`, `fold_prod_eq_pair`). It serves the loops in
-`NumLean/Loop/HTupleRange.lean`.
+`NumLean/Loop/Range/HTuple.lean`.
 -/
 
 @[expose] public section
@@ -69,7 +69,7 @@ def entries :
             HTuple.Range.mem_prod_iff.2 ⟨idx₀.2, idx₁.2⟩⟩
 
 /-- The construction of the instance `FoldEntries (Std.Rco (HTuple α p)) (HTuple α p)
-HTuple.Range.instMembershipRcoHTuple` (declared in `Loop/HTupleLoops.lean`). -/
+HTuple.Range.instMembershipRcoHTuple` (declared in `Loop/Range/HTupleLoops.lean`). -/
 @[instance_reducible]
 def Internal.instFoldEntriesStdRco
     {p : HTuple.Profile} : FoldEntries (Std.Rco (HTuple α p)) (HTuple α p) HTuple.Range.instMembershipRcoHTuple where
@@ -132,7 +132,7 @@ inner loop, so the right-most coordinate changes fastest. -/
             (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc
 
 /-- The construction of the instance `Fold (Std.Rco (HTuple α p))` (declared in
-`Loop/HTupleLoops.lean`). -/
+`Loop/Range/HTupleLoops.lean`). -/
 @[instance_reducible]
 def Internal.instFoldStdRco {p : HTuple.Profile} : Fold (Std.Rco (HTuple α p)) where
   fold xs init f :=

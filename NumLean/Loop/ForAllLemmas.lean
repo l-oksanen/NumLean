@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Loop.RcoLoops
+public import NumLean.Loop.Range.RcoLoops
 public import NumLean.Loop.Internal.ForAllSimpAttr
 
 /-!

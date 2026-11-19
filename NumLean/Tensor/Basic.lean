@@ -16,7 +16,7 @@ public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
 public import NumLean.Interface.Host.Array
 public import NumLean.Loop.ForAll
-public import NumLean.Loop.RcoLoops
+public import NumLean.Loop.Range.RcoLoops
 public import Mathlib.Tactic.Ring
 public import NumLean.Scalar.ScalarOf
 

@@ -138,7 +138,7 @@ run_meta do
       (← countIn ``readIdx64OnIdx "Int.toNat") == 3 do
     throwError "readIdx64OnIdx: the Int offset path changed; update the module docstring"
 
-/-! ### (d) The loop `for_all (i : Idx64 0 n) in 0...n` (`NumLean/Loop/IdxRange.lean`)
+/-! ### (d) The loop `for_all (i : Idx64 0 n) in 0...n` (`NumLean/Loop/Range/Idx.lean`)
 
 The forward stencil on `Float64^[n + 2]`. The loop function is the copy of `foldRcoNativeCore` specialised
 for it (`foldRcoNativeCore._at_.….spec_…`): its counter is a `u64`, stepped by `Int64.add`, and it has no `Int`
@@ -187,7 +187,7 @@ run_meta do
   for s in ["Int.toNat", "Int.sub", "Int.add", "Int64.toInt"] do
     if (← countIn decl s) != 0 then throwError "{decl}: unexpected `{s}`"
 
-/-! ### (e) Form 2: `for_all (i : Idx 0 n) in 0...n` (`NumLean/Loop/IdxRange.lean`)
+/-! ### (e) Form 2: `for_all (i : Idx 0 n) in 0...n` (`NumLean/Loop/Range/Idx.lean`)
 
 A read-only reduction on `Float64^[n]`. The body is elaborated twice, so the family has two specialised copies
 of `foldRcoNativeCore`:

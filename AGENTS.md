@@ -97,13 +97,14 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
 - `Loop/`: Loops: folds, ranges and the `for_all` notation
   - `Loop/Fold.lean`: Folds over a collection
   - `Loop/ForAll.lean`: `for_all` and `for_all_fast`
-  - `Loop/HTupleLoops.lean`: Folds and `for_all` over `HTuple` ranges
-  - `Loop/HTupleRange.lean`: Loops over `HTuple` ranges
-  - `Loop/IdxRange.lean`: Loops over integer index ranges
   - `Loop/Range.lean`: Ranges of a fold: native steps and finite views
-  - `Loop/RcoFold.lean`: Folds over `Std.Rco` ranges
-  - `Loop/RcoLoops.lean`: `for_all` over `Std.Rco` ranges and folds over product ranges
   - `Loop/Internal/`: tier 3, 10 files
+  - `Loop/Range/`: Ranges of a fold: native steps and finite views
+    - `Loop/Range/HTuple.lean`: Loops over `HTuple` ranges
+    - `Loop/Range/HTupleLoops.lean`: Folds and `for_all` over `HTuple` ranges
+    - `Loop/Range/Idx.lean`: Loops over integer index ranges
+    - `Loop/Range/Rco.lean`: Folds over `Std.Rco` ranges
+    - `Loop/Range/RcoLoops.lean`: `for_all` over `Std.Rco` ranges and folds over product ranges
 - `Mathlib/`: Mathlib: results that Mathlib does not have
   - `Mathlib/AdjointSpace/`: Adjoint spaces
   - `Mathlib/Algebra/`: not tiered, 1 file

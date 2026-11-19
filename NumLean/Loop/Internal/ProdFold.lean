@@ -1,11 +1,11 @@
 module
 
 public import NumLean.Index.OrderLemmas
-public import NumLean.Loop.RangeIso
+public import NumLean.Loop.Range.Iso
 public import NumLean.Loop.Fold
 public import NumLean.Loop.Range
 public import NumLean.Loop.RangeLemmas
-public import NumLean.Loop.RcoFold
+public import NumLean.Loop.Range.Rco
 
 /-!
 # `Fold` over products of ranges
@@ -24,7 +24,7 @@ namespace Fold
 variable {α : Type u} {β : Type v} [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
 
 /-- The construction of the instance `Membership (α × β) (Std.Rco (α × β))` (declared in
-`Loop/RcoLoops.lean`). -/
+`Loop/Range/RcoLoops.lean`). -/
 @[instance_reducible]
 def Internal.instMembershipRcoProd  : Membership (α × β) (Std.Rco (α × β)) where
   mem xs x := x.1 ∈ (xs.lower.1...xs.upper.1 : Std.Rco α) ∧
@@ -93,7 +93,7 @@ theorem prodEntries_nodup
       exact (congrArg (fun p : {p : α × β // p ∈ ((xs.lower, ys.lower)...(xs.upper, ys.upper) : Std.Rco (α × β))} => p.1.1) hp_b_eq).symm
 
 /-- The construction of the instance `FoldEntries (Std.Rco (α × β)) (α × β) inferInstance` (declared
-in `Loop/RcoLoops.lean`). -/
+in `Loop/Range/RcoLoops.lean`). -/
 @[always_inline, inline, instance_reducible]
 def Internal.instFoldEntriesRcoProd  : FoldEntries (Std.Rco (α × β)) (α × β) inferInstance where
   entries xs := prodEntries (xs.lower.1...xs.upper.1 : Std.Rco α)
@@ -103,7 +103,7 @@ attribute [local instance] Internal.instFoldEntriesRcoProd
 
 variable [Fold (Std.Rco α)] [Fold (Std.Rco β)]
 
-/-- The construction of the instance `Fold (Std.Rco (α × β))` (declared in `Loop/RcoLoops.lean`). -/
+/-- The construction of the instance `Fold (Std.Rco (α × β))` (declared in `Loop/Range/RcoLoops.lean`). -/
 @[always_inline, inline, instance_reducible]
 def Internal.instFoldRcoProd  : Fold (Std.Rco (α × β)) where
   fold xs init f :=

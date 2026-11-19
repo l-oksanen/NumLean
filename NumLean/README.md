@@ -74,7 +74,7 @@ The bounds are proved by `get_elem_tactic` through `idx_bounds`. Overflow is a h
 (`n < 2^63`), never part of the type. The simp normal form is raw `Nat` on `Fin` tensors and raw `Int` on `Idx`
 tensors; a tensor's own typed index stays typed.
 
-There are two loops over integer ranges (`Loop/IdxRange.lean`). Form 1, `for_all (i : Idx64 lo hi) in a...b`, has a
+There are two loops over integer ranges (`Loop/Range/Idx.lean`). Form 1, `for_all (i : Idx64 lo hi) in a...b`, has a
 static proof `hfits` that the range fits the width. Form 2, `for_all (i : Idx lo hi) in a...b`, does one run-time check.
 
 Run-time advice:
@@ -85,7 +85,7 @@ Run-time advice:
   work stays in the kernels.
 
 Files to read: `Index/Idx.lean`, `Index/Idx/Machine.lean`, `Index/Idx/InstancesLemmas.lean`,
-`Index/UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Loop/IdxRange.lean`, and the tests
+`Index/UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Loop/Range/Idx.lean`, and the tests
 `Tests/Index/Idx.lean`, `Tests/Index/RawIndex.lean`, `Tests/Loop/IdxForAll.lean`, `Tests/IR/IdxIR.lean`.
 
 # Layout

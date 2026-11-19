@@ -7,9 +7,9 @@ public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.Internal.Pretty
-public import NumLean.Loop.HTupleRangeLemmas
+public import NumLean.Loop.Range.HTupleLemmas
 public import NumLean.Loop.ForAll
-public import NumLean.Loop.RcoLoops
+public import NumLean.Loop.Range.RcoLoops
 
 /-!
 # `Tensor.Layout.map`: the `Vector` specification of a layout update

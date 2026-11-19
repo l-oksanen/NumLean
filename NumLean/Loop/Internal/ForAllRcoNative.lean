@@ -3,7 +3,7 @@ module
 public import NumLean.Loop.ForAll
 public import NumLean.Loop.Range
 public import NumLean.Loop.RangeLemmas
-public import NumLean.Loop.RcoFold
+public import NumLean.Loop.Range.Rco
 
 /-!
 # `ForAllIn'` over native-step ranges
@@ -187,7 +187,7 @@ macro "rco_native_mprod_loop " k:num : command => do
           (foldRcoNativeLoop_eq_foldl xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) _ f))
 
 /-- The construction of the instance `ForAllIn' (Std.Rco α) α β inferInstance` (declared in
-`Loop/RcoLoops.lean`). -/
+`Loop/Range/RcoLoops.lean`). -/
 @[always_inline, inline, instance_reducible] def Internal.instForAllIn'RcoNative {α : Type u}
     {β : Type v} [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] : ForAllIn' (Std.Rco α) α β inferInstance where
   forAllIn' xs init f :=

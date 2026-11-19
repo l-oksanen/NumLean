@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Loop.ForAll
-public import NumLean.Loop.RcoLoops
-public import NumLean.Loop.RcoFold
+public import NumLean.Loop.Range.RcoLoops
+public import NumLean.Loop.Range.Rco
 public import NumLean.Index.Idx.MachineLemmas
 public import NumLean.Tactic.IdxBounds
 

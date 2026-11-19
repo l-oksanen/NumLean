@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Loop.Range
-public import NumLean.Loop.RcoFold
+public import NumLean.Loop.Range.Rco
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.BigOperators.Ring.Finset

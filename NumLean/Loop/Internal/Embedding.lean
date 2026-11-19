@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Loop.RangeIso
+public import NumLean.Loop.Range.Iso
 public import NumLean.Mathlib.Data.List.Fold
 
 /-!

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Loop.HTupleRange
+public import NumLean.Loop.Range.HTuple
 public meta import NumLean.Index.HTuple
 public meta import NumLean.Index.HTupleLemmas
 public meta import NumLean.Index.HTuple.Notation
@@ -8,7 +8,7 @@ public meta import NumLean.Index.HTuple.RefinesLemmas
 public meta import NumLean.Index.Internal.Descriptor
 public meta import NumLean.Index.HTuple.Range
 public meta import NumLean.Index.HTuple.RangeLemmas
-public meta import NumLean.Loop.HTupleRange
+public meta import NumLean.Loop.Range.HTuple
 
 @[expose] public section
 

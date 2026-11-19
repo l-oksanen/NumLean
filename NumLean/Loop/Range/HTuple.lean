@@ -24,7 +24,7 @@ The instances on these ranges are in `Loop/Internal/`: `FoldEntries`, `Fold` and
 profile class `ForAllInProfile` with its leaf, unit and product instances and the `ForAllIn'` and
 `LawfulForAllIn'` instances of `Std.Rco (HTuple α p)` in `NumLean/Loop/Internal/HTupleForAllIn.lean`;
 the `Fold` instances of products of ranges in `NumLean/Loop/Internal/ProdFold.lean`. The lemmas on the
-zero-origin ranges `0...ns` and `FinHTuple ns` are in `NumLean/Loop/HTupleRangeLemmas.lean`.
+zero-origin ranges `0...ns` and `FinHTuple ns` are in `NumLean/Loop/Range/HTupleLemmas.lean`.
 -/
 
 @[expose] public section
