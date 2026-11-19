@@ -110,9 +110,9 @@ theorem toDenseArray_eq (L : CompressedLayout X nJ nI) (s : Store ι) (hs : size
   split
   · rename_i d hd
     have hn := (SparseVector.Internal.fit_of_scatterKernel_eq_some s hs L.values _ hd).2.2.2.2
-    apply Tensor.ext
+    apply Tensor.Lemmas.ext
     rintro ⟨i, j⟩
-    rw [toDenseFormula, Tensor.getElem_ofFn]
+    rw [toDenseFormula, Tensor.Lemmas.getElem_ofFn]
     cases hf : L.pattern.find (toFin j) (toFin i).1 with
     | none =>
       rw [CompressedLayout.get, hf]
@@ -164,7 +164,7 @@ theorem toDense_eq (L : CompressedLayout X nJ nI) :
 theorem getElem_toDense (L : CompressedLayout X nJ nI) (i : I) (j : J) :
     (toDense (I := I) (J := J) L)[(i, j)] = L.get (toFin j) (toFin i) := by
   rw [toDense_eq, toDenseFormula]
-  exact Tensor.getElem_ofFn _ _
+  exact Tensor.Lemmas.getElem_ofFn _ _
 
 end CscMatrix.Internal
 

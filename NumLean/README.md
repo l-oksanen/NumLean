@@ -119,7 +119,7 @@ against it.
   * `SparseMatrixMathlib.lean` is the bridge to Mathlib: the matrix of `A` is `Tensor.matrixEquiv (toDense A)`, and
     `matVecMulLinearMap` is `A *ᵥ ·` as a linear map.
 * **The shared machinery is in other topics.** The radix sort `Tensor.radixSort?` (`Tensor/RadixSort.lean`), the offsets
-  `Tensor.countOffsets` (`Tensor/Bucket.lean`), the gather through an index table `Tensor.gatherAt` (`Tensor/Gather.lean`), and
+  `Tensor.countOffsets` (`Tensor/Indirect.lean`), the gather through an index table `Tensor.gatherAt` (`Tensor/Indirect.lean`), and
   the scatters `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks` (`Interface/ArrayTypeScatter.lean`).
 * **The kernel rule.** Each operation is one call of its kernel, and its meaning is a theorem about the kernel; there is no
   `implemented_by`. The only trusted code is the view `IndexArray.unsafeStorage` for foreign code and tests; the element reads

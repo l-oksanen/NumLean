@@ -21,7 +21,7 @@ The products `A *ᵥ x` and `x *ᵥ A` (`blockMatVecMul`, `blockVecMatMul`) are 
 (`Float64.toBits`), with a model computed from the rows of `A`: the blocks in stored order (in increasing
 stored position for the transposed product) added to `0.0`, each block product the left-associated sum of
 `v[a, b] * x[j][b]` (of `v[a, b] * x[i][a]`). They are also compared with the scalar products of
-`A.expandBlocks` and the flattened vectors `(SmallTensor.toTensors x).uncurry`, on the integer-valued data (every
+`A.expandBlocks` and the flattened vectors `(Tensor.toTensors x).uncurry`, on the integer-valued data (every
 sum is exact, so the order of the additions does not matter). -/
 
 namespace NumLean.Tests.BlockMatrixProduct
@@ -120,8 +120,8 @@ unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed 
     check (smallBits yA == wantyA) s!"x *ᵥ A against the model ({tag})"
     -- the scalar products of the expanded matrix, on the flattened vectors
     if integral then
-      let xf : Tensor Float64 (Fin nInner × Fin n) := (SmallTensor.toTensors (J := Fin n) x).uncurry
-      let yf : Tensor Float64 (Fin nOuter × Fin m) := (SmallTensor.toTensors (J := Fin m) y).uncurry
+      let xf : Tensor Float64 (Fin nInner × Fin n) := (Tensor.toTensors (J := Fin n) x).uncurry
+      let yf : Tensor Float64 (Fin nOuter × Fin m) := (Tensor.toTensors (J := Fin m) y).uncurry
       let Ex := E *ᵥ xf
       let yE := yf *ᵥ E
       for i in List.finRange nOuter do

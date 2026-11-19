@@ -66,13 +66,13 @@ theorem getElem_segmentValues (L : CompressedLayout X nOuter nInner) (o : Fin nO
     (k : Fin (L.pattern.segmentLength o)) :
     (L.segmentValues o)[k] = L.values[(⟨L.pattern.start o + k.1, by
       have := L.pattern.start_add_segmentLength_le o; omega⟩ : Fin L.pattern.nnz)] := by
-  rw [segmentValues, Tensor.View.getElem_extract]
+  rw [segmentValues, Tensor.Lemmas.View.getElem_extract]
   congr 1
   apply Fin.ext
   have h1 : ∀ (t : Fin (L.pattern.segmentLength o)),
       (TensorIndexType.toFinHTuple t).val = HTuple.leaf t.1 := fun t => rfl
   simp [Tensor.View.index, segmentView, Tensor.Layout.contiguous1D, FinHTupleMap.evalFin,
-    FinHTupleMap.eval_contiguous1D, TensorIndexType.fromFinHTuple, TensorIndexType.toFinHTuple]
+    FinHTupleMap.Lemmas.eval_contiguous1D, TensorIndexType.fromFinHTuple, TensorIndexType.toFinHTuple]
   simp [TensorIndexTypeOfRank.tensorEquiv, FinHTuple.equivFin, IndexType.equivFin,
     HTuple.toScalar]
   rfl

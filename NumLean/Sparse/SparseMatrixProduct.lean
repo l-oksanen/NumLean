@@ -135,20 +135,20 @@ variable [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
 
 /-- The dense product of `toDense A` with `x` is the product with `A`. -/
 theorem toDense_matVecMul (A : CsrMatrix R I J) (x : Tensor R J) : toDense A *ᵥ x = A *ᵥ x :=
-  Tensor.ext fun i => by
-    rw [Tensor.getElem_matVecMul, getElem_matVecMul, CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun j => x[j])]
+  Tensor.Lemmas.ext fun i => by
+    rw [Tensor.Lemmas.getElem_matVecMul, getElem_matVecMul, CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun j => x[j])]
     exact Finset.sum_congr rfl fun j _ => by rw [getElem_toDense]; rfl
 
 /-- The dense product of `x` with `toDense A` is the product with `A`. -/
 theorem vecMatMul_toDense (x : Tensor R I) (A : CsrMatrix R I J) : x *ᵥ toDense A = x *ᵥ A :=
-  Tensor.ext fun j => by
-    rw [Tensor.getElem_vecMatMul, getElem_vecMatMul, CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun j => x[j])]
+  Tensor.Lemmas.ext fun j => by
+    rw [Tensor.Lemmas.getElem_vecMatMul, getElem_vecMatMul, CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun j => x[j])]
     exact Finset.sum_congr rfl fun i _ => by rw [getElem_toDense, mul_comm]; rfl
 
 /-- The dense product of `toDense A` with `B` is the product with `A`. -/
 theorem toDense_matMul (A : CsrMatrix R I J) (B : Tensor R (J × L)) : toDense A *ᵥ B = A *ᵥ B :=
-  Tensor.ext fun (i, l) => by
-    rw [Tensor.getElem_matMul, getElem_matMul,
+  Tensor.Lemmas.ext fun (i, l) => by
+    rw [Tensor.Lemmas.getElem_matMul, getElem_matMul,
       CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun j => B[(j, l)])]
     exact Finset.sum_congr rfl fun j _ => by rw [getElem_toDense]; rfl
 
@@ -216,20 +216,20 @@ variable [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
 
 /-- The dense product of `toDense A` with `x` is the product with `A`. -/
 theorem toDense_matVecMul (A : CscMatrix R I J) (x : Tensor R J) : toDense A *ᵥ x = A *ᵥ x :=
-  Tensor.ext fun i => by
-    rw [Tensor.getElem_matVecMul, getElem_matVecMul, CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun j => x[j])]
+  Tensor.Lemmas.ext fun i => by
+    rw [Tensor.Lemmas.getElem_matVecMul, getElem_matVecMul, CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun j => x[j])]
     exact Finset.sum_congr rfl fun j _ => by rw [getElem_toDense]; rfl
 
 /-- The dense product of `x` with `toDense A` is the product with `A`. -/
 theorem vecMatMul_toDense (x : Tensor R I) (A : CscMatrix R I J) : x *ᵥ toDense A = x *ᵥ A :=
-  Tensor.ext fun j => by
-    rw [Tensor.getElem_vecMatMul, getElem_vecMatMul, CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun j => x[j])]
+  Tensor.Lemmas.ext fun j => by
+    rw [Tensor.Lemmas.getElem_vecMatMul, getElem_vecMatMul, CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun j => x[j])]
     exact Finset.sum_congr rfl fun i _ => by rw [getElem_toDense, mul_comm]; rfl
 
 /-- The dense product of `toDense A` with `B` is the product with `A`. -/
 theorem toDense_matMul (A : CscMatrix R I J) (B : Tensor R (J × L)) : toDense A *ᵥ B = A *ᵥ B :=
-  Tensor.ext fun (i, l) => by
-    rw [Tensor.getElem_matMul, getElem_matMul,
+  Tensor.Lemmas.ext fun (i, l) => by
+    rw [Tensor.Lemmas.getElem_matMul, getElem_matMul,
       CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun j => B[(j, l)])]
     exact Finset.sum_congr rfl fun j _ => by rw [getElem_toDense]; rfl
 

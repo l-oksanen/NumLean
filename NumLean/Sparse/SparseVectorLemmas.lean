@@ -114,7 +114,7 @@ theorem ext_of_toDense (x y : SparseVector X I) (hp : x.pattern = y.pattern)
   obtain ⟨py, vy⟩ := y
   cases hp
   congr 1
-  exact Tensor.ext fun k => by
+  exact Tensor.Lemmas.ext fun k => by
     have h1 := getElem_toDense_index (⟨px, vx⟩ : SparseVector X I) k
     have h2 := getElem_toDense_index (⟨px, vy⟩ : SparseVector X I) k
     rw [← h1, ← h2, hd]

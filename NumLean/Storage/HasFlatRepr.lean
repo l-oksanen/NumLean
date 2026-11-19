@@ -191,6 +191,12 @@ theorem lt_usize_size_of_fitsUSize {n : Nat} (h : fitsUSize n = true) : n < USiz
   have h2 := USize.size_pos
   omega
 
+/-- `fitsUSize n` gives the bound of the machine-word law of an index type, `n < USize.size / 2`. -/
+theorem lt_usize_size_half_of_fitsUSize {n : Nat} (h : fitsUSize n = true) : n < USize.size / 2 := by
+  have h1 : n ≤ USize.size / 2 - 1 := of_decide_eq_true h
+  have h0 : 0 < USize.size / 2 := by rcases USize.size_eq with h' | h' <;> rw [h'] <;> decide
+  omega
+
 /-- The default flat storage for `X`. -/
 class HasDefaultFlatRepr (X : Type u) (Ks : outParam (Type v))
 

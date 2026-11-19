@@ -171,15 +171,15 @@ omit [HasDefaultFlatRepr K Ks] [Star K] [TensorRingOps Ks K] [LawfulRingOps K]
   [LawfulTensorRingOps Ks K] in
 /-- The empty tensor is `0`. -/
 theorem toDense_empty [Add X] : toDense (empty : CooTensor X I) = 0 :=
-  Tensor.ext fun i => (getElem_toDense_of_forall_ne _ i fun k => k.elim0).trans
-    (Tensor.getElem_zero i).symm
+  Tensor.Lemmas.ext fun i => (getElem_toDense_of_forall_ne _ i fun k => k.elim0).trans
+    (Tensor.Lemmas.getElem_zero i).symm
 
 /-- The dense tensor of an append is the sum: the entries of the second part are added to the sum of
 the first. This needs `+` associative with unit `0`, which the flat laws give (`HasFlatRepr.LawfulAdd`). -/
 theorem toDense_append [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : CooTensor X I) :
     toDense (x ++ y) = toDense x + toDense y :=
-  Tensor.ext fun i => by
-    rw [Tensor.getElem_add, getElem_toDense, getElem_toDense, getElem_toDense]
+  Tensor.Lemmas.ext fun i => by
+    rw [Tensor.Lemmas.getElem_add, getElem_toDense, getElem_toDense, getElem_toDense]
     exact Internal.condFold_append x.indices x.values y.indices y.values (toFin i).1
       HasFlatRepr.add_assoc_of_flat HasFlatRepr.add_zero_right_of_flat
 
@@ -240,7 +240,7 @@ theorem getElem_toSparseVector (x : CooTensor X I) (i : I) :
 /-- The dense tensor of `toSparseVector x` is that of `x`. Exact. -/
 theorem toDense_toSparseVector (x : CooTensor X I) :
     SparseVector.toDense (toSparseVector x) = toDense x :=
-  Tensor.ext fun i => by rw [SparseVector.getElem_toDense, getElem_toSparseVector]
+  Tensor.Lemmas.ext fun i => by rw [SparseVector.getElem_toDense, getElem_toSparseVector]
 
 end Compress
 
@@ -252,7 +252,7 @@ variable [RingOps K] [Zero X] [Add X] [LawfulRingOps K] [HasFlatRepr.LawfulZero 
 /-- Compressing keeps the dense tensor. A position with an entry holds `0 + (the sum there)`, which
 needs `0 + a = a`, given by the flat laws. -/
 theorem toDense_compress (x : CooTensor X I) : toDense (compress x) = toDense x :=
-  Tensor.ext fun i => by
+  Tensor.Lemmas.ext fun i => by
     rw [getElem_toDense]
     by_cases h : ∃ k : Fin x.nnz, x.indices[k] = (toFin i).1
     · obtain ⟨j, hj⟩ := (exists_indices_compress_iff x _).2 h

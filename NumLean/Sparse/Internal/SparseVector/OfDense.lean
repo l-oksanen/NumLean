@@ -2,6 +2,7 @@ module
 
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Tensor.Basic
+public import NumLean.Tensor.BasicLemmas
 
 /-!
 # `SparseVector.ofDense`: the kept positions

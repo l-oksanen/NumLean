@@ -9,7 +9,7 @@ public import NumLean.Storage.Internal.IndexArray.Raw
 /-!
 # `Tensor.gatherAt`: the gather kernel
 
-The kernel of `Tensor.gatherAt` (`NumLean/Tensor/Gather.lean`) over `[IndexInteger ι]`, one kernel for the
+The kernel of `Tensor.gatherAt` (`NumLean/Tensor/Indirect.lean`) over `[IndexInteger ι]`, one kernel for the
 three storages of the indices (`UInt32`, `UInt64`, `Nat`; the dispatch is `Internal/GatherAt/GatherAt.lean`,
 the spec `Internal/GatherAt/Spec.lean`). It is built like
 `copyGatherImpl`: one `ArrayType.ofFnBlocks`, the block `k` starting at `idx[k] * nX` and its components
@@ -24,6 +24,8 @@ the caller runs the formula.
 namespace NumLean
 
 namespace Tensor.Internal
+
+open NumLean.Tensor.Lemmas
 
 open IndexInteger IndexArray.Internal
 

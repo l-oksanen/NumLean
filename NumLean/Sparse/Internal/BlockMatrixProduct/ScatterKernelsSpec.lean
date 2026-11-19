@@ -30,6 +30,7 @@ row kernel (`KernelsSpec.lean`: `ureadFlat_eq_getElem`, `getElem_uwriteFlat_bloc
 namespace NumLean
 
 open Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 namespace CompressedLayout.Internal
 
@@ -128,9 +129,9 @@ theorem getElem_blockScatterKernel (L : CompressedLayout (SmallTensor R h(m, n))
     (fun acc o v => acc + (SmallTensor.transpose v).matVecMul x[o]) hstep s0 j
   -- the zero output
   have h0j : obs j s0 = 0 := by
-    refine SmallTensor.ext fun a => ?_
-    obtain ⟨c, rfl⟩ : ∃ c, a = SmallTensor.unflatten c := ⟨_, (SmallTensor.unflatten_flatIndex a).symm⟩
-    rw [SmallTensor.get_getElem_eq_array_get, ArrayType.get_replicate, SmallTensor.getElem_zero]
+    refine SmallTensor.Lemmas.ext fun a => ?_
+    obtain ⟨c, rfl⟩ : ∃ c, a = SmallTensor.unflatten c := ⟨_, (SmallTensor.Lemmas.unflatten_flatIndex a).symm⟩
+    rw [SmallTensor.Lemmas.get_getElem_eq_array_get, ArrayType.get_replicate, SmallTensor.Lemmas.getElem_zero]
   rw [h0j] at key
   exact key
 

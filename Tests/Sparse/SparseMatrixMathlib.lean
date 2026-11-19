@@ -46,7 +46,7 @@ example (i j : Fin n) :
       exact Fin.ext h3
     have := getElem_toDense_index A (toFin i) k h1 h2
     rw [hj, IndexType.fromFin_toFin] at this
-    rw [Tensor.matrixEquiv_apply]
+    rw [Tensor.Lemmas.matrixEquiv_apply]
     exact this
   · refine getElem_toDense_of_forall_ne A i j fun k h1 h2 h3 => h ⟨k, h1, h2, h3⟩
 

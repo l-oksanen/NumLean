@@ -4,6 +4,7 @@ public import NumLean.Sparse.Internal.CooTensor.Kernels
 public import NumLean.Tensor.RadixSort
 public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Loop.Internal.RcoNative
+public import NumLean.Loop.Range.RcoLoops
 
 /-!
 # What the run numbering of `compress` computes
@@ -18,7 +19,7 @@ differs from the previous one, and writes the number of its run into `slot` at i
   invariant goes along the fold (`Fin.foldl_induction`).
 * `runNumbers_slot_lt`: for any `perm`, every run number is below the number of runs `size idx`, the
   bound that `scatterAddKernel` needs.
-* `RunsOf`, `runNumbers_spec`: along a stable sort of the keys (`Tensor.StableSortOf`, `Tensor/Bucket.lean`), the
+* `RunsOf`, `runNumbers_spec`: along a stable sort of the keys (`Tensor.StableSortOf`, `Tensor/Indirect.lean`), the
   values of `idx` (`IndexInteger.toList idx`) are the distinct keys in increasing order and `slot[k]` is the run
   of `key k` (`RunsOf.slot_eq_iff`: `slot[k] = r ↔ key k = (toList idx)[r]`). A new run is pushed
   (`toList_push`), the last value of `idx` is the previous key, and the writes of the slots go to distinct source
@@ -32,6 +33,7 @@ namespace NumLean
 namespace CooTensor.Internal
 
 open IndexInteger IndexArray.Internal Tensor Tensor.LookupMap.Internal
+open NumLean.Tensor.Lemmas NumLean.Tensor.Lemmas.LookupMap
 
 variable {ι : Type} [IndexInteger ι] {n : Nat}
 
@@ -74,11 +76,11 @@ theorem runLoop_inv (Inv : Nat → ι → USize → Store κ → Buffer UInt64 �
     have hsrc : (sourceAt perm hn k (hlt k hk)).1.toNat < size s := hs ▸ (sourceAt perm hn k (hlt k hk)).2
     if uget s (sourceAt perm hn k (hlt k hk)).1 hsrc = st.1 then
       (st.1, st.2.1, st.2.2.1, ⟨st.2.2.2.1.uset _ (st.2.1 - 1).toUInt64 hss, by
-        rw [Buffer.size_uset]; exact st.2.2.2.2⟩)
+        rw [Buffer.Lemmas.size_uset]; exact st.2.2.2.2⟩)
     else
       (uget s (sourceAt perm hn k (hlt k hk)).1 hsrc, st.2.1 + 1,
         push st.2.2.1 (cast (uget s (sourceAt perm hn k (hlt k hk)).1 hsrc)),
-        ⟨st.2.2.2.1.uset _ st.2.1.toUInt64 hss, by rw [Buffer.size_uset]; exact st.2.2.2.2⟩)
+        ⟨st.2.2.2.1.uset _ st.2.1.toUInt64 hss, by rw [Buffer.Lemmas.size_uset]; exact st.2.2.2.2⟩)
   have hP : ∀ (k : USize) (hk : k < nu) (st : σ), P k st → P (k + 1) (step k hk st) := by
     intro k hk st h
     obtain ⟨ha, hb⟩ := h
@@ -189,21 +191,21 @@ theorem runNumbers_slot_lt (κ : Type) [IndexInteger κ] (s : Store ι) (hs : si
     (fun p hp prev runs idx slot hss hsrc ⟨hidx, h1, hle, hslot⟩ _ => by
       refine ⟨hidx, h1, by omega, fun k hk => ?_⟩
       by_cases e : k = (sourceAt perm hn p hp).1.toNat
-      · rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true e.symm), toNat_toUInt64_sub_one _ h1]; omega
-      · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm e))]; exact hslot _ _)
+      · rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true e.symm), toNat_toUInt64_sub_one _ h1]; omega
+      · rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm e))]; exact hslot _ _)
     (fun p hp prev runs idx slot hss hsrc ⟨hidx, h1, hle, hslot⟩ _ => by
       have hr1 : (runs + 1).toNat = runs.toNat + 1 := by
         rw [USize.toNat_add_of_lt_size (by rw [USize.toNat_one]; omega), USize.toNat_one]
       refine ⟨by rw [size_push, hidx, hr1], by omega, by omega, fun k hk => ?_⟩
       rw [hr1]
       by_cases e : k = (sourceAt perm hn p hp).1.toNat
-      · rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true e.symm), USize.toNat_toUInt64]; omega
-      · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm e))]; have := hslot k (by simpa using hk); omega)
+      · rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true e.symm), USize.toNat_toUInt64]; omega
+      · rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm e))]; have := hslot k (by simpa using hk); omega)
     (fun h0 hss hsrc => by
       refine ⟨by rw [size_push, size_emptyWithCapacity]; simp, by simp, by simp, fun k hk => ?_⟩
       by_cases e : k = (sourceAt perm hn 0 h0).1.toNat
-      · rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true e.symm)]; simp
-      · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm e)), Buffer.get_replicate]; simp)
+      · rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true e.symm)]; simp
+      · rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_right_of_eq_false _ _ (eq_false (Ne.symm e)), Buffer.Lemmas.get_replicate]; simp)
     hpos
   rw [toNat_uget_uint64, hidx]
   exact hslot _ _
@@ -301,16 +303,16 @@ private theorem runState_eq (p : USize) (hp : p.toNat < n) (prev : ι) (runs : U
   · by_cases e : Q.1 = p.toNat
     · have hQ' : Q = ⟨p.toNat, hp⟩ := Fin.ext e
       subst hQ'
-      rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), hval]
+      rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), hval]
       omega
-    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _
+    · rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_right_of_eq_false _ _
         (eq_false (Ne.symm (source_ne perm hn key hσ p hp Q (by omega))))]
       exact st.slot_lt Q (by omega) _
   · by_cases e : Q.1 = p.toNat
     · have hQ' : Q = ⟨p.toNat, hp⟩ := Fin.ext e
       subst hQ'
-      rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), hval, hlast]
-    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _
+      rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), hval, hlast]
+    · rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_right_of_eq_false _ _
         (eq_false (Ne.symm (source_ne perm hn key hσ p hp Q (by omega))))]
       exact st.slot_key Q (by omega) _
 
@@ -363,9 +365,9 @@ private theorem runState_ne (p : USize) (hp : p.toNat < n) (prev : ι) (runs : U
     by_cases e : Q.1 = p.toNat
     · have hQ' : Q = ⟨p.toNat, hp⟩ := Fin.ext e
       subst hQ'
-      rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), USize.toNat_toUInt64]
+      rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), USize.toNat_toUInt64]
       omega
-    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _
+    · rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_right_of_eq_false _ _
         (eq_false (Ne.symm (source_ne perm hn key hσ p hp Q (by omega))))]
       have := st.slot_lt Q (by omega) (by simpa using h)
       omega
@@ -373,9 +375,9 @@ private theorem runState_ne (p : USize) (hp : p.toNat < n) (prev : ι) (runs : U
     by_cases e : Q.1 = p.toNat
     · have hQ' : Q = ⟨p.toNat, hp⟩ := Fin.ext e
       subst hQ'
-      rw [Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), USize.toNat_toUInt64, ← hidx,
+      rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true hsrcv), USize.toNat_toUInt64, ← hidx,
         ← length_toList, List.getElem?_concat_length]
-    · rw [Buffer.get_uset_eq_ite, ite_eq_right_of_eq_false _ _
+    · rw [Buffer.Lemmas.get_uset_eq_ite, ite_eq_right_of_eq_false _ _
         (eq_false (Ne.symm (source_ne perm hn key hσ p hp Q (by omega))))]
       have := st.slot_lt Q (by omega) (by simpa using h)
       rw [List.getElem?_append_left (by rw [length_toList]; exact this)]
@@ -402,13 +404,13 @@ private theorem runState_init (h0 : (0 : USize).toNat < n)
     by rw [hL]; exact List.pairwise_singleton _ _, fun Q hQ h => ?_, fun Q hQ h => ?_, fun v hv => ?_⟩
   · rw [hQ0 Q (by omega), hy]
   · rw [hL, hy]; rfl
-  · rw [size_push, size_emptyWithCapacity, Buffer.get_uset_eq_ite]
+  · rw [size_push, size_emptyWithCapacity, Buffer.Lemmas.get_uset_eq_ite]
     split
     · simp
-    · rw [Buffer.get_replicate]; simp
+    · rw [Buffer.Lemmas.get_replicate]; simp
   · have hQ' := hQ0 Q hQ
     subst hQ'
-    rw [hL, Buffer.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true (toNat_sourceAt perm hn 0 h0))]
+    rw [hL, Buffer.Lemmas.get_uset_eq_ite, ite_eq_left_of_eq_true _ _ (eq_true (toNat_sourceAt perm hn 0 h0))]
     rfl
   · rw [hL, List.mem_singleton] at hv
     exact ⟨_, hv⟩
@@ -434,7 +436,7 @@ theorem runNumbers_spec :
     (runState_init s hs perm hn bound key hkey hb hκ) hpos
   have hpre : ∀ (k : USize) (hk : k.toNat < size (ι := UInt64) (runNumbers κ s hs perm hn).2.1),
       ∃ Q : Fin n, (perm.get Q).1 = k.toNat := fun k hk => by
-    obtain ⟨Q, hQ⟩ := hσ.surjective ⟨k.toNat, by omega⟩
+    obtain ⟨Q, hQ⟩ := (Tensor.Lemmas.StableSortOf.surjective hσ) ⟨k.toNat, by omega⟩
     exact ⟨Q, by rw [hQ]⟩
   have hslot_lt : ∀ (k : USize) (hk : k.toNat < size (ι := UInt64) (runNumbers κ s hs perm hn).2.1),
       toNat (uget (ι := UInt64) (runNumbers κ s hs perm hn).2.1 k hk) < size (runNumbers κ s hs perm hn).1 :=

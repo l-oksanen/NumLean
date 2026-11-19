@@ -78,11 +78,11 @@ theorem Lemmas.getElem_eq_getElem_flat (A : Tensor R I') (i : I') :
   rfl
 
 /-- Entry `i` of a tensor of scalars over `Fin n` is the element `i` of its storage. NumLean states the two
-halves, `Tensor.getElem_eq_getElem_flat` and `Tensor.get_data_eq_getElem_flat`, through the flat view;
+halves, `Tensor.Lemmas.getElem_eq_getElem_flat` and `Tensor.Lemmas.get_data_eq_getElem_flat`, through the flat view;
 this is their composition, for the kernels that read and write the storage. -/
-theorem getElem_eq_get_data {n : Nat} (z : Tensor R (Fin n)) (i : Fin n)
+theorem Lemmas.getElem_eq_get_data {n : Nat} (z : Tensor R (Fin n)) (i : Fin n)
     (h : i.1 < ArrayType.size z.data) : z[i] = ArrayType.get z.data i.1 h := by
-  rw [Tensor.getElem_eq_getElem_flat, Tensor.get_data_eq_getElem_flat]; rfl
+  rw [Tensor.Lemmas.getElem_eq_getElem_flat, Tensor.Lemmas.get_data_eq_getElem_flat]; rfl
 
 end ScalarFlat
 

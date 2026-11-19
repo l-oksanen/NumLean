@@ -56,11 +56,11 @@ theorem lt_countOffsets_iff_of_sort (hσ : Tensor.StableSortOf (fun k => L.patte
     refine (Finset.card_bij (fun q _ => σ q) (fun q hq => ?_) (fun q _ q' _ h => hσ.injective h)
       (fun k hk => ?_)).symm
     · simpa using hq
-    · obtain ⟨q, rfl⟩ := hσ.surjective k
+    · obtain ⟨q, rfl⟩ := (Tensor.Lemmas.StableSortOf.surjective hσ) k
       exact ⟨q, by simpa using hk, rfl⟩
   have hm : Monotone fun q : Fin L.pattern.nnz => L.pattern.indices[σ q] :=
     fun q q' h => hσ.monotone q q' h
-  rw [Tensor.getElem_countOffsets, hcard]
+  rw [Tensor.Lemmas.getElem_countOffsets, hcard]
   constructor
   · intro hp
     refine Nat.lt_of_not_le fun hs => Nat.lt_irrefl p.1 (Nat.lt_of_lt_of_le hp ?_)
@@ -170,7 +170,7 @@ theorem linear_eq_keptPositions_of_sort (hσ : Tensor.StableSortOf (fun k => L.p
   · rintro ⟨p, rfl⟩
     exact ⟨σ p, rfl⟩
   · rintro ⟨k, rfl⟩
-    obtain ⟨p, rfl⟩ := hσ.surjective k
+    obtain ⟨p, rfl⟩ := (Tensor.Lemmas.StableSortOf.surjective hσ) k
     exact ⟨p, rfl⟩
 
 /-- The formula keeps `nnz` positions. -/
@@ -199,7 +199,7 @@ theorem Internal.eq_of_entries {L M : CompressedLayout X a b} (hn : L.pattern.nn
   subst hptr
   have hidx : idx = idx' := IndexArray.ext hi
   subst hidx
-  have hvw : v = w := Tensor.ext fun j => hv j
+  have hvw : v = w := Tensor.Lemmas.ext fun j => hv j
   subst hvw
   rfl
 

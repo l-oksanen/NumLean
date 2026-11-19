@@ -9,11 +9,11 @@ public import NumLean.Storage.Internal.IndexArray.Dispatch
 /-!
 # The counting kernel of `Tensor.countOffsets`
 
-`Tensor.countOffsets nBuckets keys h` (`NumLean/Tensor/Bucket.lean`) is the array whose entry `s` is the
+`Tensor.countOffsets nBuckets keys h` (`NumLean/Tensor/Indirect.lean`) is the array whose entry `s` is the
 number of positions `k` with `keys[k] < s`: the offsets of the buckets of a counting sort, for keys in an
 `IndexArray` of any storage. This file has its kernel and its cold formula; `CountOffsetsSpec.lean` says what
 the kernel computes, and `CountOffsetsDispatch.lean` dispatches once on the storage of the keys and has the
-laws that `Tensor/Bucket.lean` states.
+laws that `Tensor/IndirectLemmas.lean` states.
 
 One pass over the keys adds one to the counter of each key (`countLoop`), then one pass over the
 counters pushes the running total (`prefixLoop`), the exclusive prefix sum: entry `s` of the output is
@@ -43,6 +43,8 @@ namespace NumLean
 
 namespace Tensor.Internal
 
+
+
 open IndexInteger IndexArray.Internal
 
 variable {ι μ : Type} [IndexInteger ι] [IndexInteger μ]
@@ -60,7 +62,7 @@ per key; it also keeps a write in range if `toUSize` truncated a key of the `Nat
       have hu : u.toNat < counts.size := by
         rw [hc, ← hmu]; exact USize.lt_iff_toNat_lt.mp hx
       countLoop sk n hn m mu hmu (counts.uset u (counts.uget u hu + 1) hu)
-        (by rw [Buffer.size_uset]; exact hc) (k + 1)
+        (by rw [Buffer.Lemmas.size_uset]; exact hc) (k + 1)
     else
       countLoop sk n hn m mu hmu counts hc (k + 1)
   else
@@ -106,7 +108,7 @@ pass into an empty store of capacity `nBuckets + 1`, starting with `0`; `none` w
     have hn : (n.toUSize).toNat ≤ size sk := by
       rw [USize.toNat_toUSize_of_lt _ hfit.2, hk]
     let counts := countLoop sk n.toUSize hn nBuckets nBuckets.toUSize (USize.toNat_toUSize_of_lt _ hfit.1) (Buffer.replicate nBuckets (0 : UInt64))
-      (Buffer.size_replicate _ _) 0
+      (Buffer.Lemmas.size_replicate _ _) 0
     have hm : (nBuckets.toUSize).toNat ≤ counts.1.size := by
       rw [USize.toNat_toUSize_of_lt _ hfit.1, counts.2]
     let out := prefixLoop counts.1 nBuckets.toUSize hm 0 0

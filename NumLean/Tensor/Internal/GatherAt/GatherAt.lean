@@ -32,6 +32,8 @@ namespace NumLean
 
 namespace Tensor
 
+open NumLean.Tensor.Lemmas
+
 namespace Internal
 
 open IndexInteger IndexArray.Internal
@@ -62,9 +64,9 @@ theorem gatherAtArray_eq (xs : Tensor X (Fin n)) (idx : IndexArray m) (h : idx.B
   split
   · rename_i t ht
     have hm := (Tensor.Internal.fit_of_gatherAtKernel_eq_some s hs xs _ ht).2.2.1
-    apply Tensor.ext
+    apply Tensor.Lemmas.ext
     intro k
-    rw [Tensor.Internal.getElem_gatherAtKernel s hs xs _ ht k, gatherAtFormula, Tensor.getElem_ofFn]
+    rw [Tensor.Internal.getElem_gatherAtKernel s hs xs _ ht k, gatherAtFormula, Tensor.Lemmas.getElem_ofFn]
     congr 1
     apply Fin.ext
     exact (entry_eq_toNat_uget hlx (hs ▸ hm) k).symm
@@ -88,7 +90,7 @@ theorem gatherAt_eq (xs : Tensor X (Fin n)) (idx : IndexArray m) (h : idx.Bounde
 theorem getElem_gatherAt (xs : Tensor X (Fin n)) (idx : IndexArray m) (h : idx.Bounded n) (k : Fin m) :
     (gatherAt xs idx h)[k] = xs[(⟨idx[k], h k⟩ : Fin n)] := by
   rw [gatherAt_eq, gatherAtFormula]
-  exact Tensor.getElem_ofFn _ _
+  exact Tensor.Lemmas.getElem_ofFn _ _
 
 end Internal
 

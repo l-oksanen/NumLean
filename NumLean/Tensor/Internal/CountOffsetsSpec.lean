@@ -38,6 +38,8 @@ namespace NumLean
 
 namespace Tensor.Internal
 
+
+
 open IndexInteger IndexArray.Internal
 
 variable {ι : Type} [IndexInteger ι]
@@ -51,8 +53,8 @@ theorem toNat_get_countLoop (sk : Store ι) (n : USize) (hn : n.toNat ≤ size s
     (hmu : mu.toNat = m)
     (hkeys : ∀ (j : USize) (hj : j.toNat < size sk), j.toNat < n.toNat → toNat (uget sk j hj) < m)
     (s : Nat) (hs : s < m) :
-    ((countLoop sk n hn m mu hmu (Buffer.replicate m 0) (Buffer.size_replicate _ _) 0).1.get s
-        (by rw [(countLoop sk n hn m mu hmu (Buffer.replicate m 0) (Buffer.size_replicate _ _) 0).2];
+    ((countLoop sk n hn m mu hmu (Buffer.replicate m 0) (Buffer.Lemmas.size_replicate _ _) 0).1.get s
+        (by rw [(countLoop sk n hn m mu hmu (Buffer.replicate m 0) (Buffer.Lemmas.size_replicate _ _) 0).2];
             exact hs)).toNat =
       (Finset.univ.filter fun j : Fin n.toNat =>
         toNat (uget sk j.1.toUSize (toNat_toUSize_lt_size_of_lt hn j.2)) = s).card := by
@@ -63,7 +65,7 @@ theorem toNat_get_countLoop (sk : Store ι) (n : USize) (hn : n.toNat ≤ size s
       if hx : toUSize (uget sk k hk') < mu then
         have hu : (toUSize (uget sk k hk')).toNat < c.1.size := by
           rw [c.2, ← hmu]; exact USize.lt_iff_toNat_lt.mp hx
-        ⟨c.1.uset _ (c.1.uget _ hu + 1) hu, by rw [Buffer.size_uset]; exact c.2⟩
+        ⟨c.1.uset _ (c.1.uget _ hu + 1) hu, by rw [Buffer.Lemmas.size_uset]; exact c.2⟩
       else c
   have hloop := rangeLoop_eq_foldl n (fun k c => countLoop sk n hn m mu hmu c.1 c.2 k) step
     (fun k c => by
@@ -72,7 +74,7 @@ theorem toNat_get_countLoop (sk : Store ι) (n : USize) (hn : n.toNat ≤ size s
       · simp only [hk, ↓reduceDIte, step]
         split <;> rfl
       · simp only [hk, ↓reduceDIte])
-    0 (n := n.toNat) (by rw [USize.toNat_zero, Nat.sub_zero]) ⟨Buffer.replicate m 0, Buffer.size_replicate _ _⟩
+    0 (n := n.toNat) (by rw [USize.toNat_zero, Nat.sub_zero]) ⟨Buffer.replicate m 0, Buffer.Lemmas.size_replicate _ _⟩
   -- the key at the step `t`
   let key : Fin n.toNat → Nat := fun j => toNat (uget sk j.1.toUSize (toNat_toUSize_lt_size_of_lt hn j.2))
   have hpos : ∀ t : Fin n.toNat, ((0 : USize).toNat + t.1).toUSize = t.1.toUSize := fun t => by
@@ -89,10 +91,10 @@ theorem toNat_get_countLoop (sk : Store ι) (n : USize) (hn : n.toNat ≤ size s
     have hx : toUSize (uget sk t.1.toUSize (toNat_toUSize_lt_size_of_lt hn t.2)) < mu :=
       USize.lt_iff_toNat_lt.mpr (by rw [hu]; omega)
     simp only [step, hpos t, hx, ↓reduceDIte]
-    rw [Buffer.get_uset_eq_ite]
+    rw [Buffer.Lemmas.get_uset_eq_ite]
     by_cases e : key t = s
     · have e' : (toUSize (uget sk t.1.toUSize (toNat_toUSize_lt_size_of_lt hn t.2))).toNat = s := hu.trans e
-      simp only [e', e, ↓reduceIte, Buffer.uget_eq_get]
+      simp only [e', e, ↓reduceIte, Buffer.Lemmas.uget_eq_get]
     · have e' : ¬ (toUSize (uget sk t.1.toUSize (toNat_toUSize_lt_size_of_lt hn t.2))).toNat = s := by
         rw [hu]; exact e
       simp only [e', e, ↓reduceIte]
@@ -147,7 +149,7 @@ theorem toList_prefixLoop (total : USize) (out : Store μ) (hout : size out = (0
       exact USize.toNat_toUSize_of_lt _ (Nat.lt_trans t.2 m.toNat_lt_size)
     have hc : ∀ h, (counts.uget ((0 : USize).toNat + t.1).toUSize h) = counts.getD t.1 0 := by
       intro h
-      rw [Buffer.uget_eq_get, Buffer.getD_of_lt _ _ ht]
+      rw [Buffer.Lemmas.uget_eq_get, Buffer.Lemmas.getD_of_lt _ _ ht]
       congr 1
     have htot : (st.1 + (counts.getD t.1 0).toUSize).toNat = R (t.1 + 1) := by
       rw [USize.toNat_add, UInt64.toNat_toUSize, h1]
@@ -182,7 +184,7 @@ theorem toList_prefixLoop_of_le (C : Nat → Nat)
   have hsum : ∑ i ∈ Finset.range (t + 1), (counts.getD i 0).toNat = ∑ i ∈ Finset.range (t + 1), C i :=
     Finset.sum_congr rfl fun i hi => by
       rw [Finset.mem_range] at hi
-      rw [Buffer.getD_of_lt _ _ (by omega), hC i (by omega)]
+      rw [Buffer.Lemmas.getD_of_lt _ _ (by omega), hC i (by omega)]
   have hle : ∑ i ∈ Finset.range (t + 1), C i ≤ B :=
     le_trans (Finset.sum_le_sum_of_subset (Finset.range_subset_range.mpr (by omega))) htot
   dsimp only [Function.comp_apply]
@@ -237,7 +239,7 @@ theorem countOffsetsKernel_eq (μ : Type) [IndexInteger μ] {n : Nat} (keys : In
         USize.toNat_toUSize_of_lt _ (by have := i.2; have := hfit.1; omega)
       have hn' : n.toUSize.toNat ≤ size sk := by rw [hnu, hk]
       set cl := countLoop sk n.toUSize hn' nBuckets nBuckets.toUSize hsu (Buffer.replicate nBuckets 0)
-        (Buffer.size_replicate _ _) 0 with hcl
+        (Buffer.Lemmas.size_replicate _ _) 0 with hcl
       have hm' : nBuckets.toUSize.toNat ≤ cl.1.size := by rw [hsu, cl.2]
       -- the keys of the store are those of `keys`
       have hkey : ∀ (j : Nat) (hj : j < n) (hj' : j.toUSize.toNat < size sk),

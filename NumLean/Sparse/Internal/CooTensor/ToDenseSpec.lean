@@ -206,9 +206,9 @@ theorem toDenseArray_eq (indices : IndexArray nnz) (hb : indices.Bounded nI)
   split
   · rename_i d hd
     have hn := (fit_of_scatterAddKernel_eq_some s hs values _ hd).2.2.2.2
-    apply Tensor.ext
+    apply Tensor.Lemmas.ext
     intro i
-    rw [getElem_scatterAddKernel s hs values _ hd i, toDenseFormula, Tensor.getElem_ofFn, condFold]
+    rw [getElem_scatterAddKernel s hs values _ hd i, toDenseFormula, Tensor.Lemmas.getElem_ofFn, condFold]
     congr 1
     funext acc k
     rw [(entry_eq_toNat_uget hlx hn k).symm]
@@ -234,7 +234,7 @@ theorem getElem_toDense (indices : IndexArray nnz) (hb : indices.Bounded nI) (va
     (i : I) :
     (toDense (I := I) indices hb values)[i] = condFold indices values (toFin i).1 0 := by
   rw [toDense_eq, toDenseFormula]
-  exact Tensor.getElem_ofFn _ _
+  exact Tensor.Lemmas.getElem_ofFn _ _
 
 end Dispatch
 

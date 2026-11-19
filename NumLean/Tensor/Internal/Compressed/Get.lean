@@ -27,9 +27,10 @@ value if `n` is stored in the segment `o`, found by `find`, and `0` otherwise. I
   which does not mention them, nor `getInner`, whose unused parameters the compiler removes (which needs
   `matchStorage` to have no value argument, as its docstring says).
 
-`getFit` decides `GetFit` for the callers: the number of pointers, the number of stored entries and the size
-`nnz * nX` of the values by `fitsWord` (the sizes of storages in memory, the constant `true` at run time), and
-the inner dimension, which is the size of no storage, by the exact test `fitsUSize` (one machine comparison).
+`getFit` decides `GetFit` for the callers: the size `nnz * nX` of the values by `fitsWord` of their storage (the
+constant `true` at run time), and the outer dimension, the number of stored entries and the inner dimension by
+the exact test `fitsUSize` (one machine comparison each): `fitsWord` takes a storage of scalars, and an index
+array is not one.
 Where the test fails the caller runs the `Nat` search of `CompressedLayout.get` (`CsrMatrix.Internal.getCold`,
 `CscMatrix.Internal.getCold`).
 -/
@@ -47,20 +48,33 @@ universe u
 variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
   [HasFlatRepr X Ks nX] [Zero X] {nOuter nInner : Nat}
 
-/-- The sizes of the read of one entry fit a `USize`: the `nOuter + 1` pointers, the `nnz` stored entries, the
-`nnz * nX` scalars of the values, and the inner dimension `nInner`. -/
+/-- The sizes of the read of one entry fit a machine word: the outer dimension `nOuter` and the inner dimension
+`nInner` are below `USize.size / 2` (the bound of `IndexType.toUSize_eq`; the `nOuter + 1` pointers are then
+below `USize.size`), the `nnz` stored entries and the `nnz * nX` scalars of the values below `USize.size`. -/
 def GetFit (nOuter nInner nnz nX : Nat) : Prop :=
-  nOuter + 1 < USize.size ∧ nnz < USize.size ∧ nnz * nX < USize.size ∧ nInner < USize.size
+  nOuter < USize.size / 2 ∧ nnz < USize.size ∧ nnz * nX < USize.size ∧ nInner < USize.size / 2
 
-/-- The test of `GetFit` in compiled code: `fitsWord` of the three sizes of storages (free at run time) and
-`fitsUSize` of the inner dimension (one comparison of scalars). -/
-@[inline] def getFit (nOuter nInner nnz nX : Nat) : Bool :=
-  fitsWord (nOuter + 1) && fitsWord nnz && fitsWord (nnz * nX) && fitsUSize nInner
+/-- Under `GetFit` the `nOuter + 1` pointers are fewer than `USize.size`. -/
+theorem GetFit.pointers_lt {nOuter nInner nnz nX : Nat} (h : GetFit nOuter nInner nnz nX) :
+    nOuter + 1 < USize.size := by
+  have h1 := h.1
+  have h0 : 0 < USize.size / 2 := by omega
+  omega
 
-theorem getFit_spec {nnz : Nat} (h : getFit nOuter nInner nnz nX = true) : GetFit nOuter nInner nnz nX := by
+/-- The test of `GetFit` in compiled code: `fitsWord` of the storage of the values (free at run time) and
+`fitsUSize` of the outer dimension, of the number of stored entries and of the inner dimension (one
+comparison of scalars each). -/
+@[inline] def getFit {nnz : Nat} (vals : Tensor X (Fin nnz)) (nOuter nInner : Nat) : Bool :=
+  fitsUSize nOuter && fitsUSize nnz && fitsWord vals.data && fitsUSize nInner
+
+omit [Zero X] in
+theorem getFit_spec {nnz : Nat} {vals : Tensor X (Fin nnz)} (h : getFit vals nOuter nInner = true) :
+    GetFit nOuter nInner nnz nX := by
   simp only [getFit, Bool.and_eq_true] at h
-  exact ⟨lt_usize_size_of_fitsWord h.1.1.1, lt_usize_size_of_fitsWord h.1.1.2,
-    lt_usize_size_of_fitsWord h.1.2, lt_usize_size_of_fitsUSize h.2⟩
+  have hv := lt_usize_size_half_of_fitsWord h.1.2
+  rw [vals.size_data] at hv
+  exact ⟨lt_usize_size_half_of_fitsUSize h.1.1.1, lt_usize_size_of_fitsUSize h.1.1.2,
+    Nat.lt_of_lt_of_le hv (Nat.div_le_self _ _), lt_usize_size_half_of_fitsUSize h.2⟩
 
 /-- The entry that the search of the segment `o` finds, on the store `sp` of the pointers: the value of `vals`
 at the position of `v` among the stored entries `lo ≤ k < hi` of `indices` (`findSortedFn` on their entries),
@@ -125,8 +139,8 @@ theorem getKernel_eq_get {ι κ : Type} [IndexInteger ι] [IndexInteger κ] (L :
     (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices) (o : USize) (ho : o.toNat < nOuter)
     (hos : o.toNat + 1 < size sp) (v : USize) (hv : v.toNat < nInner) :
     getKernel sp sx hx L.values hfit.2.1 hfit.2.2.1 o hos v = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ :=
-  (getKernel_eq L.pattern.indices sp hlx (fun i => Nat.lt_trans (L.pattern.bounded i) hfit.2.2.2) L.values
-    hfit.2.1 hfit.2.2.1 o hos v).trans (segmentEntry_eq L hlp hfit.1 hfit.2.1 o ho hos v hv)
+  (getKernel_eq L.pattern.indices sp hlx (fun i => Nat.lt_trans (L.pattern.bounded i) (Nat.lt_of_lt_of_le hfit.2.2.2 (Nat.div_le_self _ _))) L.values
+    hfit.2.1 hfit.2.2.1 o hos v).trans (segmentEntry_eq L hlp hfit.pointers_lt hfit.2.1 o ho hos v hv)
 
 /-- The dispatch on the storage of the indices, on the store `sp` of the pointers (linked by `hlp`): one
 `matchStorage`, whose function is one call of `getKernel`. The values are bound before the match, so that

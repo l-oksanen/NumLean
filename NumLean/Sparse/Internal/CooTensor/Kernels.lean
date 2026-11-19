@@ -85,6 +85,7 @@ end CooTensor.Internal
 namespace CooTensor.Internal
 
 open IndexInteger IndexArray.Internal SparseVector.Internal Tensor Tensor.LookupMap.Internal
+open NumLean.Tensor.Lemmas NumLean.Tensor.Lemmas.LookupMap
 
 universe u' v'
 
@@ -111,12 +112,12 @@ runs so far, the number of entries of `idx` (`hidx`), so the push is `pushAt` at
     let key := uget s src.1 hsrc
     if key = prev then
       runLoop s hs perm hn nu hnu (p + 1) prev runs idx hidx (by omega)
-        (slot.uset src.1 (runs - 1).toUInt64 hss) (by rw [Buffer.size_uset, hslot])
+        (slot.uset src.1 (runs - 1).toUInt64 hss) (by rw [Buffer.Lemmas.size_uset, hslot])
     else
       have hr1 : (runs + 1).toNat = runs.toNat + 1 := USize.toNat_add_one_of_lt (upper := nu) (USize.lt_iff_toNat_lt.mpr (by omega))
       runLoop s hs perm hn nu hnu (p + 1) key (runs + 1) (pushAt idx runs hidx.symm (cast key))
         (by rw [size_pushAt, hidx, hr1]) (by omega)
-        (slot.uset src.1 runs.toUInt64 hss) (by rw [Buffer.size_uset, hslot])
+        (slot.uset src.1 runs.toUInt64 hss) (by rw [Buffer.Lemmas.size_uset, hslot])
   else (idx, ⟨slot, hslot⟩)
 termination_by n - p.toNat
 decreasing_by
@@ -130,7 +131,7 @@ position `k` the number `slot[k]` of the run of its entry. One pass along the so
 @[specialize] def runNumbers (κ : Type) [IndexInteger κ] (s : Store ι) (hs : size s = n)
     (perm : LookupMap n n) (hn : n < USize.size) : Store κ × { b : Buffer UInt64 // b.size = n } :=
   let slot := Buffer.replicate n (0 : UInt64)
-  have hslot : slot.size = n := Buffer.size_replicate n 0
+  have hslot : slot.size = n := Buffer.Lemmas.size_replicate n 0
   if h0 : (0 : USize).toNat < n then
     let src := sourceAt perm hn 0 h0
     have hsrc : src.1.toNat < size s := by rw [hs]; exact src.2
@@ -138,7 +139,7 @@ position `k` the number `slot[k]` of the run of its entry. One pass along the so
     let key := uget s src.1 hsrc
     runLoop s hs perm hn n.toUSize (USize.toNat_toUSize_of_lt n hn) 1 key 1 (push (emptyWithCapacity n) (cast key))
       (by rw [size_push, size_emptyWithCapacity]; simp) (Nat.le_refl _)
-      (slot.uset src.1 0 hss) (by rw [Buffer.size_uset, hslot])
+      (slot.uset src.1 0 hss) (by rw [Buffer.Lemmas.size_uset, hslot])
   else (emptyWithCapacity 0, ⟨slot, hslot⟩)
 
 end Compress

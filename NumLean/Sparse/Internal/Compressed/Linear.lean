@@ -32,7 +32,7 @@ vector of its linear pattern and its values (`CompressedLayout.get_eq_getElem_to
 
 `ofLinear` goes back: the linear position `v` is the inner index `v % nInner` in the segment
 `v / nInner`, and the pointers count the positions per segment (`Tensor.countOffsets`,
-`Tensor/Bucket.lean`; the kernel is in `Tensor/Internal/CountOffsets.lean`). `toLinear_ofLinear` is the round trip, and
+`Tensor/Indirect.lean`; the kernel is in `Tensor/Internal/CountOffsets.lean`). `toLinear_ofLinear` is the round trip, and
 `CompressedLayout.get_ofLinear` says that the layout of a sparse vector has its entries.
 -/
 
@@ -180,13 +180,13 @@ def indicesOfLinear : IndexArray q.nnz := q.indices.map nInner (· % nInner) (mo
 theorem mem_segment_ofLinear (o : Fin nOuter) (k : Fin q.nnz) :
     (pointersOfLinear q)[o.castSucc] ≤ k.1 ∧ k.1 < (pointersOfLinear q)[o.succ] ↔
       q.indices[k] / nInner = o.1 := by
-  rw [pointersOfLinear, Tensor.countOffsets_le_and_lt_iff _ (monotone_outerOfLinear q), outerOfLinear,
+  rw [pointersOfLinear, Tensor.Lemmas.countOffsets_le_and_lt_iff _ (monotone_outerOfLinear q), outerOfLinear,
     IndexArray.getElem_map]
 
 /-- The arrays of `ofLinear q` satisfy the invariant: within a segment the positions of `q`
 increase and share the quotient by `nInner`, so their remainders increase. -/
 theorem valid_ofLinear : Valid nInner (pointersOfLinear q) (indicesOfLinear q) := by
-  refine ⟨Tensor.offsetsValid_countOffsets _ _ _, Tensor.getElem_countOffsets_last _ _ _, fun i => ?_,
+  refine ⟨Tensor.Lemmas.offsetsValid_countOffsets _ _ _, Tensor.Lemmas.getElem_countOffsets_last _ _ _, fun i => ?_,
     fun o i j hi hij hj => ?_⟩
   · rw [indicesOfLinear, IndexArray.getElem_map]
     exact mod_lt_of_linear q i

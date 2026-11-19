@@ -34,14 +34,14 @@ theorem condFold_push {n : Nat} (idx : IndexArray n) (v : Tensor X (Fin n)) (p :
   unfold condFold
   rw [Fin.foldl_succ_last]
   simp only [IndexArray.getElem_push_castSucc, IndexArray.getElem_push_last,
-    Tensor.getElem_push_castSucc, Tensor.getElem_push_last]
+    Tensor.Lemmas.getElem_push_castSucc, Tensor.Lemmas.getElem_push_last]
 
 /-- The entries of `ofFn`: the positions and values are those of the functions. -/
 theorem condFold_ofFn {n : Nat} (bound : Nat) (p : Fin n → Nat) (hp : ∀ k, p k < bound)
     (w : Fin n → X) (c : Nat) :
     condFold (IndexArray.ofFn bound p hp) (Tensor.ofFn w) c 0 =
       Fin.foldl n (fun acc k => if p k = c then acc + w k else acc) 0 := by
-  simp only [condFold, IndexArray.getElem_ofFn, Tensor.getElem_ofFn]
+  simp only [condFold, IndexArray.getElem_ofFn, Tensor.Lemmas.getElem_ofFn]
 
 omit [Zero X] in
 /-- With no entry at `c`, the fold is its start. -/
@@ -63,8 +63,8 @@ theorem condFold_append {n m : Nat} (idx : IndexArray n) (v : Tensor X (Fin n))
   have e : ∀ k : Fin n, (idx.append idy)[k.castLE (Nat.le_add_right n m)] = idx[k] := fun k =>
     IndexArray.getElem_append_castAdd idx idy k
   have e' : ∀ k : Fin n, (v.append w)[k.castLE (Nat.le_add_right n m)] = v[k] := fun k =>
-    Tensor.getElem_append_castAdd v w k
-  simp only [e, e', IndexArray.getElem_append_natAdd, Tensor.getElem_append_natAdd]
+    Tensor.Lemmas.getElem_append_castAdd v w k
+  simp only [e, e', IndexArray.getElem_append_natAdd, Tensor.Lemmas.getElem_append_natAdd]
   exact Fin.foldl_cond_start (fun k : Fin m => idy[k] = c) (fun k => w[k]) assoc add_zero _
 
 end CooTensor.Internal

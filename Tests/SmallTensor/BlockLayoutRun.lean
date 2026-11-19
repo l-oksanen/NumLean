@@ -5,10 +5,10 @@ public import NumLean
 
 @[expose] public section
 
-/-! Run-time test of the layout of a tensor of small matrices (`SmallTensor.getElem_getElem_eq_getElem_flat`):
+/-! Run-time test of the layout of a tensor of small matrices (`SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat`):
 the tensor `Tensor.ofFn fun k => SmallTensor.ofFn2 fun a b => 100 k + 10 a + b` stores the scalars in the order
 `k * (m * n) + a * n + b`, for `h(3, 3)`, `h(2, 3)` and `h(5, 2)` (no generated code), and its flat view
-shares the storage with the tensor of tensors `SmallTensor.toTensors`. -/
+shares the storage with the tensor of tensors `Tensor.toTensors`. -/
 
 namespace NumLean.Tests.BlockLayout
 
@@ -28,13 +28,13 @@ unsafe def checkShape (nnz m n : Nat) : IO Unit := do
     for a in List.finRange m do
       for b in List.finRange n do
         let q := k.1 * (m * n) + a.1 * n + b.1
-        let hq := SmallTensor.blockIndex_lt k.2 a.2 b.2
+        let hq := SmallTensor.Lemmas.blockIndex_lt k.2 a.2 b.2
         unless (t.flat[q]'hq == entry k.1 a.1 b.1) do
           throw (IO.userError s!"flat position {q}, shape ({m}, {n})")
         unless (t[k][a.1, b.1] == entry k.1 a.1 b.1) do
           throw (IO.userError s!"block entry ({k}, {a}, {b}), shape ({m}, {n})")
   checkSame s!"toTensors does not share the storage, shape ({m}, {n})" t.flat.data
-    (SmallTensor.toTensors (J := Fin m × Fin n) t).data
+    (Tensor.toTensors (J := Fin m × Fin n) t).data
 
 unsafe def run : IO Unit := do
   checkShape 4 3 3

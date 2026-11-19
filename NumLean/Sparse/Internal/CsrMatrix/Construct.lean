@@ -48,7 +48,7 @@ positions are distinct, so the fold at a position is `0 + value`, and `0 + a = a
 theorem toDense_ofSparseVector (x : SparseVector X J) :
     CooTensor.toDense (⟨x.nnz, x.indices, x.pattern.bounded, x.values⟩ : CooTensor X J) =
       SparseVector.toDense x :=
-  Tensor.ext fun i => by
+  Tensor.Lemmas.ext fun i => by
     rw [CooTensor.getElem_toDense, SparseVector.getElem_toDense, SparseVector.getElem_eq_get,
       SparseVector.get]
     refine (Internal.entry_findSorted x.indices x.pattern.sorted x.values (toFin i).1 _

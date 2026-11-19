@@ -247,7 +247,7 @@ theorem uget_map {κ : Type} [IndexInteger κ] (s : Store ι) (f : ι → κ) (k
 theorem toNat_uget_uint64 (b : Buffer UInt64) (k : USize) (hk : k.toNat < size (ι := UInt64) b) :
     toNat (uget (ι := UInt64) b k hk) = (b.get k.toNat hk).toNat := by
   show (b.uget k hk).toNat = _
-  rw [Buffer.uget_eq_get]
+  rw [Buffer.Lemmas.uget_eq_get]
 
 /-- `pushAt` appends one entry. -/
 @[simp] theorem size_pushAt (s : Store ι) (k : USize) (hk : k.toNat = size s) (x : ι) :

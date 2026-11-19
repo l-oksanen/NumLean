@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Tensor.Basic
+public import NumLean.Tensor.BasicLemmas
 public import NumLean.Storage.HasFlatReprLemmas
 
 /-!
@@ -22,6 +23,8 @@ namespace NumLean
 universe u
 
 namespace Tensor.Internal
+
+open NumLean.Tensor.Lemmas
 
 variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
   [HasFlatRepr X Ks nX] [Zero X]
@@ -76,7 +79,7 @@ theorem entryAt_eq (nx : USize) (hnx : nx.toNat = n) (hfit : n * nX < USize.size
     have hlt : r < nx := USize.lt_iff_toNat_lt.mpr (by rw [hr, hnx]; exact k.2)
     have hw : nX < USize.size := Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left nX (by have := k.2; omega)) hfit
     simp only [hlt, ↓reduceDIte, HasFlatRepr.uget_eq]
-    rw [Tensor.getElem_eq_get, Tensor.get]
+    rw [Tensor.Lemmas.getElem_eq_get, Tensor.get]
     apply HasFlatRepr.get_congr _ _ rfl
     rw [HasFlatRepr.nXUSize_eq, USize.toNat_mul_toUSize_of_le hw hfit r (by rw [hr]; exact Nat.le_of_lt k.2),
       hr]

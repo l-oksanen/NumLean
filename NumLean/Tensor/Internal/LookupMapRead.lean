@@ -2,6 +2,7 @@ module
 
 public import NumLean.Storage.IndexInteger
 public import NumLean.Tensor.Lookup
+public import NumLean.Tensor.LookupLemmas
 
 /-!
 # Reading the table of a lookup map as `USize` positions
@@ -21,6 +22,8 @@ namespace NumLean
 
 namespace Tensor.LookupMap.Internal
 
+open NumLean.Tensor.Lemmas NumLean.Tensor.Lemmas.LookupMap
+
 open IndexInteger
 
 variable {m n : Nat}
@@ -28,15 +31,15 @@ variable {m n : Nat}
 /-- An entry of the table of a lookup map is below its target size. -/
 theorem uget_table_lt (map : LookupMap m n) (p : USize) (hp : p.toNat < map.table.size) :
     (map.table.uget p hp).toNat < n := by
-  have h := map.valid.getNat!_lt ⟨p.toNat, by rw [← map.table_size]; exact hp⟩
-  rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ hp] at h
-  rw [Buffer.uget_eq_get]
+  have h := map.valid.getNat!_lt ⟨p.toNat, by rw [← (Tensor.Lemmas.LookupMap.table_size map)]; exact hp⟩
+  rw [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD, Buffer.Lemmas.getD_of_lt _ _ hp] at h
+  rw [Buffer.Lemmas.uget_eq_get]
   exact h
 
 /-- The source position of the position `p`, `perm[p]`, as a `USize` below `n`. -/
 @[inline] def sourceAt (perm : LookupMap m n) (hn : n < USize.size) (p : USize) (hp : p.toNat < m) :
     { src : USize // src.toNat < n } :=
-  have hpt : p.toNat < perm.table.size := by rw [perm.table_size]; exact hp
+  have hpt : p.toNat < perm.table.size := by rw [(Tensor.Lemmas.LookupMap.table_size perm)]; exact hp
   let w := perm.table.uget p hpt
   have hw : w.toNat < n := uget_table_lt perm p hpt
   ⟨w.toUSize, by
@@ -48,12 +51,12 @@ theorem uget_table_lt (map : LookupMap m n) (p : USize) (hp : p.toNat < map.tabl
 /-- The source position read by `sourceAt` at the position `p` is `perm.get p`. -/
 theorem toNat_sourceAt (perm : LookupMap m n) (hn : n < USize.size) (p : USize) (hp : p.toNat < m) :
     (sourceAt perm hn p hp).1.toNat = (perm.get ⟨p.toNat, hp⟩).1 := by
-  have hpt : p.toNat < perm.table.size := by rw [perm.table_size]; exact hp
+  have hpt : p.toNat < perm.table.size := by rw [(Tensor.Lemmas.LookupMap.table_size perm)]; exact hp
   have hw := uget_table_lt perm p hpt
   simp only [sourceAt, LookupMap.get_val]
   rw [show (perm.table.uget p hpt).toUSize.toNat = (perm.table.uget p hpt).toNat from
     toNat_toUSize (ι := UInt64) _ (by show (perm.table.uget p hpt).toNat < USize.size; omega)]
-  rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ hpt, ← Buffer.uget_eq_get]
+  rw [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD, Buffer.Lemmas.getD_of_lt _ _ hpt, ← Buffer.Lemmas.uget_eq_get]
 
 end Tensor.LookupMap.Internal
 

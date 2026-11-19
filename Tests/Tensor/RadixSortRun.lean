@@ -15,6 +15,7 @@ the model (`List.mergeSort`). The stores come from `IndexArray.unsafeStorage`. -
 namespace NumLean.Tests.RadixSort
 
 open NumLean NumLean.Tests.IndexArray CooTensor.Internal Tensor.Internal
+open NumLean.Tensor.Lemmas
 
 /-- The index array of the entries `f i % sortBound`, stored for `storeBound`. -/
 def store (n storeBound sortBound : Nat) (f : Nat → Nat) (h0 : 0 < sortBound)

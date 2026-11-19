@@ -34,6 +34,7 @@ namespace NumLean
 namespace CooTensor.Internal
 
 open IndexInteger IndexArray.Internal SparseVector.Internal Tensor
+open NumLean.Tensor.Lemmas
 
 universe u' v'
 
@@ -88,7 +89,7 @@ omit [Zero X] [Add X] in
 theorem get_data_eq_getElem {m : Nat} (t : Tensor X (Fin m)) (j : Nat) (hj : j < m)
     (h : j * nX + nX ≤ ArrayType.size t.data) :
     HasFlatRepr.get (X := X) t.data (j * nX) h = t[(⟨j, hj⟩ : Fin m)] := by
-  simp only [Tensor.getElem_eq_get, Tensor.get, Tensor.offset]
+  simp only [Tensor.Lemmas.getElem_eq_get, Tensor.get, Tensor.offset]
   rfl
 
 /-- The result of a run numbering and the scatter-add through it compresses: `idx` holds the distinct

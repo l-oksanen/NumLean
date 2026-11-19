@@ -100,7 +100,7 @@ theorem compressArray_eq (κ : Type) [IndexInteger κ] (indices : IndexArray n)
       show (⟨c.values, c.size_values⟩ : Tensor X (Fin c.nnz))[j] = _
       rw [← get_data_eq_getElem _ j.1 j.2 _]
       refine (hspec.values_get j.1 hj).trans ?_
-      rw [Tensor.getElem_ofFn]
+      rw [Tensor.Lemmas.getElem_ofFn]
       rfl
   · rfl
 
@@ -151,7 +151,7 @@ variable (indices : IndexArray n) (hb : indices.Bounded nI) (values : Tensor X (
 theorem getElem_snd_of_eq_formula (hr : r = compressFormula indices hb values) (j : Fin r.1.nnz) :
     r.2[j] = condFold indices values r.1.indices[j] 0 := by
   subst hr
-  refine (Tensor.getElem_ofFn _ j).trans ?_
+  refine (Tensor.Lemmas.getElem_ofFn _ j).trans ?_
   congr 1
   exact (getElem_keptIndices nI _ j).symm
 

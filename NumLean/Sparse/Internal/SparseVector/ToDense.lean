@@ -71,9 +71,9 @@ theorem toDenseArray_eq (p : Pattern nI) (values : Tensor X (Fin p.nnz)) (s : St
   split
   · rename_i d hd
     have hn := (fit_of_scatterKernel_eq_some s hs values _ hd).2.2.2.2
-    apply Tensor.ext
+    apply Tensor.Lemmas.ext
     intro i
-    rw [toDenseFormula, Tensor.getElem_ofFn]
+    rw [toDenseFormula, Tensor.Lemmas.getElem_ofFn]
     cases hf : p.indices.findSorted 0 p.nnz (toFin i).1 with
     | none =>
       refine getElem_scatterKernel_eq_zero s hs values _ hd i fun k hk hki => ?_
@@ -109,7 +109,7 @@ theorem toDense_eq (p : Pattern nI) (values : Tensor X (Fin p.nnz)) :
 theorem getElem_toDense (p : Pattern nI) (values : Tensor X (Fin p.nnz)) (i : I) :
     (toDense (I := I) p values)[i] = Tensor.Internal.entry values (p.indices.findSorted 0 p.nnz (toFin i).1) := by
   rw [toDense_eq, toDenseFormula]
-  exact Tensor.getElem_ofFn _ _
+  exact Tensor.Lemmas.getElem_ofFn _ _
 
 end SparseVector.Internal
 

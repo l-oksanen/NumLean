@@ -54,7 +54,7 @@ the size rules and the fallback of the kernel. -/
 theorem getElem_segmentProductFormula (L : CompressedLayout R nOuter nInner)
     (x : Tensor R (Fin nInner)) (o : Fin nOuter) :
     (segmentProductFormula L x)[o] = L.foldSegment o 0 fun acc j v => acc + v * x[j] := by
-  rw [Tensor.getElem_eq_get_data _ o (by rw [(segmentProductFormula L x).size_data, Nat.mul_one]; exact o.2)]
+  rw [Tensor.Lemmas.getElem_eq_get_data _ o (by rw [(segmentProductFormula L x).size_data, Nat.mul_one]; exact o.2)]
   simp only [segmentProductFormula, ArrayType.get_ofFn]
 
 variable {ι κ : Type} [IndexInteger ι] [IndexInteger κ]
@@ -78,7 +78,7 @@ theorem segmentProductArray_eq (L : CompressedLayout R nOuter nInner) (x : Tenso
   unfold segmentProductArray
   split
   · rename_i y hy
-    exact Tensor.ext fun o => by
+    exact Tensor.Lemmas.ext fun o => by
       rw [getElem_segmentProductKernel L sp hp sx hx hlp hlx _ x hy o,
         getElem_segmentProductFormula]
   · rfl
@@ -133,8 +133,8 @@ namespace CsrMatrix.Internal
 /-- Entry `i` of `A *ᵥ x`: the fold over the row `i`. -/
 theorem getElem_matVecMul (A : CsrMatrix R I J) (x : Tensor R J) (i : I) :
     (matVecMul A x)[i] = A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)] := by
-  rw [matVecMul, Tensor.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_segmentProduct]
-  simp only [Tensor.getElem_reindex_to_fin]
+  rw [matVecMul, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_segmentProduct]
+  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
 
 end CsrMatrix.Internal
 
@@ -148,8 +148,8 @@ copy). -/
 /-- Entry `j` of `x *ᵥ A`: the fold over the column `j`. -/
 theorem getElem_vecMatMul (x : Tensor R I) (A : CscMatrix R I J) (j : J) :
     (vecMatMul x A)[j] = A.layout.foldSegment (toFin j) 0 fun acc i v => acc + v * x[(fromFin i : I)] := by
-  rw [vecMatMul, Tensor.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_segmentProduct]
-  simp only [Tensor.getElem_reindex_to_fin]
+  rw [vecMatMul, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_segmentProduct]
+  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
 
 end CscMatrix.Internal
 

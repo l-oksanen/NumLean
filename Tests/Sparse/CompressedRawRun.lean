@@ -98,9 +98,9 @@ def checkRaw {nSeg nInner : Nat} (tag : String) (p : CompressedPattern nSeg nInn
       if h : 0 < p.nnz then
         let bad : Buffer UInt32 := Buffer.ofFn p.nnz fun _ => (0xFFFFFFFF : UInt32)
         check (CompressedPattern.ofBuffers (nInner := nInner) pb (CompressedPattern.size_pointersBuffer p h32)
-          bad (Buffer.size_ofFn ..)).isNone s!"ofBuffers (32-bit) accepts a negative index ({tag})"
+          bad (Buffer.Lemmas.size_ofFn ..)).isNone s!"ofBuffers (32-bit) accepts a negative index ({tag})"
         let bad0 : Buffer UInt32 := pb.set 0 1 (by rw [CompressedPattern.size_pointersBuffer]; omega)
-        check (CompressedPattern.ofBuffers (nInner := nInner) bad0 (by rw [Buffer.size_set]; exact CompressedPattern.size_pointersBuffer p h32)
+        check (CompressedPattern.ofBuffers (nInner := nInner) bad0 (by rw [Buffer.Lemmas.size_set]; exact CompressedPattern.size_pointersBuffer p h32)
           ib (CompressedPattern.size_indicesBuffer p hi32)).isNone s!"ofBuffers (32-bit) accepts a first pointer 1 ({tag})"
   if h64 : p.nnz < 2 ^ 63 then
     if hi64 : nInner ≤ 2 ^ 63 then

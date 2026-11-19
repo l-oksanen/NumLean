@@ -31,7 +31,7 @@ and `Tensor.linearEquivFun` are the bridge, and the theorems below say how the o
   the identity, so the maps are `rows.orderEmbedding` and `cols.orderEmbedding` themselves.
 
 Mathlib's products are written `Matrix.mulVec` and `Matrix.vecMul` rather than `*ᵥ`, because `*ᵥ` is
-NumLean's `VMul` here. `Tensor.matrixEquiv_mulVec` etc. are referred to by their full names,
+NumLean's `VMul` here. `Tensor.Lemmas.matrixEquiv_mulVec` etc. are referred to by their full names,
 since the local names of the same shape shadow them. The facts at `ℝ` are in
 `SparseMatrixMathlibLemmas.lean`. Entries are scalars; block matrices are out of scope.
 -/
@@ -62,41 +62,41 @@ namespace CsrMatrix
 /-- The entry `(i, j)` of the matrix of `A` is `A[(i, j)]`. -/
 @[simp] theorem matrixEquiv_toDense_apply (A : CsrMatrix R I J) (i : I) (j : J) :
     Tensor.matrixEquiv (toDense A) i j = A[(i, j)] := by
-  rw [Tensor.matrixEquiv_apply]; exact getElem_toDense A i j
+  rw [Tensor.Lemmas.matrixEquiv_apply]; exact getElem_toDense A i j
 
 /-- `A *ᵥ x` is `Matrix.mulVec` of the matrix of `A`. -/
 theorem matrixEquiv_mulVec (A : CsrMatrix R I J) (x : Tensor R J) :
     Tensor.linearEquivFun (A *ᵥ x) = (Tensor.matrixEquiv (toDense A)).mulVec (Tensor.linearEquivFun x) := by
-  rw [← Tensor.matrixEquiv_mulVec, toDense_matVecMul]
+  rw [← Tensor.Lemmas.matrixEquiv_mulVec, toDense_matVecMul]
 
 /-- `x *ᵥ A` is `Matrix.vecMul` of the matrix of `A`. -/
 theorem matrixEquiv_vecMul (x : Tensor R I) (A : CsrMatrix R I J) :
     Tensor.linearEquivFun (x *ᵥ A) =
       Matrix.vecMul (Tensor.linearEquivFun x) (Tensor.matrixEquiv (toDense A)) := by
-  rw [← Tensor.matrixEquiv_vecMul, vecMatMul_toDense]
+  rw [← Tensor.Lemmas.matrixEquiv_vecMul, vecMatMul_toDense]
 
 /-- `A *ᵥ B` is the matrix product with the matrix of `A`. -/
 theorem matrixEquiv_mul (A : CsrMatrix R I J) (B : Tensor R (J × L)) :
     Tensor.matrixEquiv (A *ᵥ B) = Tensor.matrixEquiv (toDense A) * Tensor.matrixEquiv B := by
-  rw [← Tensor.matrixEquiv_mul, toDense_matMul]
+  rw [← Tensor.Lemmas.matrixEquiv_mul, toDense_matMul]
 
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[(i, j)] * x[j]`. -/
 theorem getElem_matVecMul_eq_sum (A : CsrMatrix R I J) (x : Tensor R J) (i : I) :
     (A *ᵥ x)[i] = ∑ j : J, A[(i, j)] * x[j] := by
-  rw [← toDense_matVecMul, Tensor.getElem_matVecMul]
+  rw [← toDense_matVecMul, Tensor.Lemmas.getElem_matVecMul]
   simp only [getElem_toDense]
 
 /-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[(i, j)]`. -/
 theorem getElem_vecMatMul_eq_sum (x : Tensor R I) (A : CsrMatrix R I J) (j : J) :
     (x *ᵥ A)[j] = ∑ i : I, x[i] * A[(i, j)] := by
-  rw [← vecMatMul_toDense, Tensor.getElem_vecMatMul]
+  rw [← vecMatMul_toDense, Tensor.Lemmas.getElem_vecMatMul]
   simp only [getElem_toDense]
 
 /-- The matrix of the transpose of `A` is the transpose of the matrix of `A`. -/
 theorem matrixEquiv_transpose (A : CsrMatrix R I J) :
     Tensor.matrixEquiv (CscMatrix.toDense A.transpose) =
       (Tensor.matrixEquiv (toDense A)).transpose := by
-  rw [toDense_transpose, Tensor.matrixEquiv_transpose]
+  rw [toDense_transpose, Tensor.Lemmas.matrixEquiv_transpose]
 
 
 /-- `A.diagonal` is `Matrix.diag` of the matrix of `A`. -/
@@ -140,41 +140,41 @@ namespace CscMatrix
 /-- The entry `(i, j)` of the matrix of `A` is `A[(i, j)]`. -/
 @[simp] theorem matrixEquiv_toDense_apply (A : CscMatrix R I J) (i : I) (j : J) :
     Tensor.matrixEquiv (toDense A) i j = A[(i, j)] := by
-  rw [Tensor.matrixEquiv_apply]; exact getElem_toDense A i j
+  rw [Tensor.Lemmas.matrixEquiv_apply]; exact getElem_toDense A i j
 
 /-- `A *ᵥ x` is `Matrix.mulVec` of the matrix of `A`. -/
 theorem matrixEquiv_mulVec (A : CscMatrix R I J) (x : Tensor R J) :
     Tensor.linearEquivFun (A *ᵥ x) = (Tensor.matrixEquiv (toDense A)).mulVec (Tensor.linearEquivFun x) := by
-  rw [← Tensor.matrixEquiv_mulVec, toDense_matVecMul]
+  rw [← Tensor.Lemmas.matrixEquiv_mulVec, toDense_matVecMul]
 
 /-- `x *ᵥ A` is `Matrix.vecMul` of the matrix of `A`. -/
 theorem matrixEquiv_vecMul (x : Tensor R I) (A : CscMatrix R I J) :
     Tensor.linearEquivFun (x *ᵥ A) =
       Matrix.vecMul (Tensor.linearEquivFun x) (Tensor.matrixEquiv (toDense A)) := by
-  rw [← Tensor.matrixEquiv_vecMul, vecMatMul_toDense]
+  rw [← Tensor.Lemmas.matrixEquiv_vecMul, vecMatMul_toDense]
 
 /-- `A *ᵥ B` is the matrix product with the matrix of `A`. -/
 theorem matrixEquiv_mul (A : CscMatrix R I J) (B : Tensor R (J × L)) :
     Tensor.matrixEquiv (A *ᵥ B) = Tensor.matrixEquiv (toDense A) * Tensor.matrixEquiv B := by
-  rw [← Tensor.matrixEquiv_mul, toDense_matMul]
+  rw [← Tensor.Lemmas.matrixEquiv_mul, toDense_matMul]
 
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[(i, j)] * x[j]`. -/
 theorem getElem_matVecMul_eq_sum (A : CscMatrix R I J) (x : Tensor R J) (i : I) :
     (A *ᵥ x)[i] = ∑ j : J, A[(i, j)] * x[j] := by
-  rw [← toDense_matVecMul, Tensor.getElem_matVecMul]
+  rw [← toDense_matVecMul, Tensor.Lemmas.getElem_matVecMul]
   simp only [getElem_toDense]
 
 /-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[(i, j)]`. -/
 theorem getElem_vecMatMul_eq_sum (x : Tensor R I) (A : CscMatrix R I J) (j : J) :
     (x *ᵥ A)[j] = ∑ i : I, x[i] * A[(i, j)] := by
-  rw [← vecMatMul_toDense, Tensor.getElem_vecMatMul]
+  rw [← vecMatMul_toDense, Tensor.Lemmas.getElem_vecMatMul]
   simp only [getElem_toDense]
 
 /-- The matrix of the transpose of `A` is the transpose of the matrix of `A`. -/
 theorem matrixEquiv_transpose (A : CscMatrix R I J) :
     Tensor.matrixEquiv (CsrMatrix.toDense A.transpose) =
       (Tensor.matrixEquiv (toDense A)).transpose := by
-  rw [toDense_transpose, Tensor.matrixEquiv_transpose]
+  rw [toDense_transpose, Tensor.Lemmas.matrixEquiv_transpose]
 
 
 /-- `A.diagonal` is `Matrix.diag` of the matrix of `A`. -/

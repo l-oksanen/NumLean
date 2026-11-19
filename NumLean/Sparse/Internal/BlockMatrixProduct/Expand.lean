@@ -3,6 +3,7 @@ module
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Index.Internal.FlatPosition
 public import NumLean.SmallTensor.Convert
+public import NumLean.SmallTensor.ConvertLemmas
 
 /-!
 # The scalar entries of a block matrix
@@ -10,7 +11,7 @@ public import NumLean.SmallTensor.Convert
 `expandedCoo A` lists the scalars of the blocks of `A : CsrMatrix (SmallTensor R h(m, n)) I J` as a
 `CooTensor` over `(I × Fin m) × (J × Fin n)`: the entry `e = k * (m * n) + a * n + b` is component `(a, b)`
 of the block `k`, so the values are the flat storage of `A.values` (the block sparse row layout, see
-`SmallTensor.getElem_getElem_eq_getElem_flat` in `SmallTensor/Convert.lean`), without a copy, and the positions are computed from the linear positions of the
+`SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat` in `SmallTensor/ConvertLemmas.lean`), without a copy, and the positions are computed from the linear positions of the
 blocks.
 -/
 
@@ -19,6 +20,7 @@ blocks.
 namespace NumLean
 
 open Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 namespace Internal
 
@@ -47,7 +49,7 @@ variable (A : CsrMatrix (SmallTensor R h(m, n)) I J)
 /-- The position of the entry `k * (m * n) + a * n + b`: that of `((i, a), (j, b))` for the block `k`
 at the linear position `p = A.pattern.toLinear.indices[k]`. -/
 theorem getElem_indices_expandedCoo (k a b : Nat) (hk : k < A.nnz) (ha : a < m) (hb : b < n) :
-    (expandedCoo A).indices[(⟨k * (m * n) + a * n + b, SmallTensor.blockIndex_lt hk ha hb⟩ :
+    (expandedCoo A).indices[(⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt hk ha hb⟩ :
         Fin (expandedCoo A).nnz)] =
       blockPosition nJ m n (A.pattern.toLinear.indices[(⟨k, hk⟩ : Fin A.nnz)]) a b := by
   have hr : a * n + b < m * n := Nat.mul_add_lt_mul_of_lt_of_lt_right ha hb
@@ -67,9 +69,9 @@ theorem getElem_indices_expandedCoo (k a b : Nat) (hk : k < A.nnz) (ha : a < m) 
 
 /-- The value of the entry `k * (m * n) + a * n + b` is the component `(a, b)` of the block `k`. -/
 theorem getElem_values_expandedCoo (k a b : Nat) (hk : k < A.nnz) (ha : a < m) (hb : b < n) :
-    (expandedCoo A).values[(⟨k * (m * n) + a * n + b, SmallTensor.blockIndex_lt hk ha hb⟩ :
+    (expandedCoo A).values[(⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt hk ha hb⟩ :
         Fin (expandedCoo A).nnz)] = A.values[(⟨k, hk⟩ : Fin A.nnz)][a, b] :=
-  (SmallTensor.getElem_getElem_eq_getElem_flat A.values ⟨k, hk⟩ a b ha hb).symm
+  (SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat A.values ⟨k, hk⟩ a b ha hb).symm
 
 end Internal
 end NumLean

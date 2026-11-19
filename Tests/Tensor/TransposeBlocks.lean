@@ -3,9 +3,9 @@ module
 public import NumLean
 public meta import NumLean
 
-/-! `Tensor.transposeBlocks` (`NumLean/Tensor/Transpose.lean`): the transpose of a matrix whose entries
+/-! `Tensor.transposeBlocks` (`NumLean/Tensor/Operations.lean`): the transpose of a matrix whose entries
 have a flat representation, one `Tensor.ofFn`. Entry `(j, i)` is entry `(i, j)`, the blocks moved
-whole, not transposed inside (`Tensor.getElem_transposeBlocks`).
+whole, not transposed inside (`Tensor.Lemmas.getElem_transposeBlocks`).
 
 * at `SmallTensor Float64 h(2)` over `Fin 2 × Fin 3`, the components of the transpose are those of the
   matrix, block by block, bit for bit;
@@ -66,12 +66,12 @@ def ap : Tensor Float64 ((Fin 2 × Fin 3) × Fin 4) :=
 
 example (A : Tensor (SmallTensor ℝ h(2)) (Fin 2 × Fin 3)) (i : Fin 2) (j : Fin 3) :
     A.transposeBlocks[j, i] = A[i, j] :=
-  Tensor.getElem_transposeBlocks A i j
+  Tensor.Lemmas.getElem_transposeBlocks A i j
 
 example (A : ℝ^[3, 4]) : A.transposeBlocks = A.transpose :=
-  Tensor.transposeBlocks_eq_transpose A
+  Tensor.Lemmas.transposeBlocks_eq_transpose A
 
 example (A : Tensor Float64 ((Fin 2 × Fin 3) × Fin 4)) : A.transposeBlocks = A.transpose :=
-  Tensor.transposeBlocks_eq_transpose A
+  Tensor.Lemmas.transposeBlocks_eq_transpose A
 
 end NumLean.Tests.TransposeBlocks

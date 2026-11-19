@@ -21,6 +21,7 @@ at a `USize` offset of NumLean (`SmallTensor.ureadFlat` and `SmallTensor.uwriteF
 namespace NumLean
 
 open Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 namespace CompressedLayout.Internal
 

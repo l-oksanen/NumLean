@@ -7,7 +7,7 @@ public import NumLean.Tensor.Internal.RadixSort
 /-!
 # What the radix sort computes
 
-`Tensor.StableSortOf key σ` (`Tensor/Bucket.lean`) says that the permutation `σ` reads the keys `key` in non-decreasing
+`Tensor.StableSortOf key σ` (`Tensor/Indirect.lean`) says that the permutation `σ` reads the keys `key` in non-decreasing
 order and keeps the source order of equal keys. It is the specification of `radixSortAt?` and of each pass of the radix
 loop in `Internal/RadixSort.lean`.
 
@@ -27,6 +27,8 @@ loop in `Internal/RadixSort.lean`.
 namespace NumLean
 
 namespace Tensor.Internal
+
+open NumLean.Tensor.Lemmas
 
 
 /-! ### The law of one `bucket?` pass -/
@@ -77,7 +79,7 @@ position `perm.get i`. -/
 theorem getNat!_gather_data {n : Nat} (digits : Tensor UInt64 (Fin n)) (perm : LookupMap n n)
     (i : Fin n) :
     (Tensor.gather digits perm).data.getNat! i = digits.data.getNat! (perm.get i) := by
-  rw [Tensor.getNat!_data_eq, Tensor.getElem_gather, ← Tensor.getNat!_data_eq]
+  rw [Tensor.Lemmas.getNat!_data_eq, Tensor.Lemmas.getElem_gather, ← Tensor.Lemmas.getNat!_data_eq]
 
 /-! ### The pass plan -/
 
@@ -177,7 +179,7 @@ theorem getNat!_map_uint64 (s : IndexInteger.Store ι) (f : ι → UInt64) (k : 
     (IndexInteger.map (κ := UInt64) s f : Buffer UInt64).getNat! k.toNat = (f (IndexInteger.uget s k hk)).toNat := by
   have hk' : k.toNat < (IndexInteger.map (κ := UInt64) s f : Buffer UInt64).size :=
     lt_of_lt_of_eq hk (IndexInteger.size_map (κ := UInt64) s f).symm
-  rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ hk', ← Buffer.uget_eq_get]
+  rw [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD, Buffer.Lemmas.getD_of_lt _ _ hk', ← Buffer.Lemmas.uget_eq_get]
   exact congrArg UInt64.toNat (IndexInteger.uget_ofUFn (IndexInteger.size s) (fun k hk => f (IndexInteger.uget s k hk)) k hk)
 
 /-- The digit law of a pass: for an entry `x` below `2 ^ (bits * passes)`, word `k` of the digit keys of
@@ -262,14 +264,14 @@ theorem radixLoop_spec (s : IndexInteger.Store ι) (hs : IndexInteger.size s = n
       have hτ := stableSortOf_bucketPass _ _ _ hstep
       have hcomp := StableSortOf.comp hperm
         (d := fun k => key k / 2 ^ (bits * pass) % 2 ^ bits) (M := 2 ^ (bits * pass))
-        (hτ.congr fun p => by
+        (Tensor.Lemmas.StableSortOf.congr hτ fun p => by
           rw [getNat!_gather_data]
           exact hdig pass (by omega) _)
         (fun k => Nat.mod_lt _ (Nat.two_pow_pos _))
       have hget : (perm.comp step).get = perm.get ∘ step.get :=
         funext (LookupMap.get_comp perm step)
       rw [hget]
-      exact hcomp.congr fun k => (mod_two_pow_mul_succ (key k) bits pass).symm
+      exact (Tensor.Lemmas.StableSortOf.congr hcomp) fun k => (mod_two_pow_mul_succ (key k) bits pass).symm
     next => cases h
 
 /-! ### The kernel -/
@@ -291,8 +293,8 @@ theorem sortPasses_spec (s : IndexInteger.Store ι) (hs : IndexInteger.size s = 
   next first hfirst =>
     have h0 := stableSortOf_bucketPass _ _ _ hfirst
     have hres := radixLoop_spec s hs _ bound bits passes key hdig 1 (passes - 1) (by omega) first
-      (h0.congr fun k => by rw [hdig 0 hp1 k]; simp) h
-    exact hres.congr fun k => Nat.mod_eq_of_lt (hcover k)
+      (Tensor.Lemmas.StableSortOf.congr h0 fun k => by rw [hdig 0 hp1 k]; simp) h
+    exact (Tensor.Lemmas.StableSortOf.congr hres) fun k => Nat.mod_eq_of_lt (hcover k)
   next => cases h
 
 /-- The digit keys of a pass of `radixSortAt?` are the digits of the keys: `getNat!_passDigits` at

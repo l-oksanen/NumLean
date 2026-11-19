@@ -52,6 +52,7 @@ variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks
   [HasFlatRepr X Ks nX] {nOuter nInner : Nat}
 
 open IndexInteger IndexArray.Internal CompressedPattern.Internal Tensor.Internal SparseVector.Pattern.Internal
+open NumLean.Tensor.Lemmas
 
 /-! ### The proofs that the kernel passes to the loops -/
 
@@ -70,7 +71,7 @@ theorem toUSize_uget_selectionTable_lt {n : Nat} (p : SparseVector.Pattern n) (h
   have e := toNat_get_selectionTable p hn o'.toNat h
   have hb : p.indices[o'.toNat]'(hsz ▸ h) < n := p.bounded _
   apply USize.lt_iff_toNat_lt.mpr
-  rw [UInt64.toNat_toUSize, Buffer.uget_eq_get, e, USize.toNat_toUSize_of_lt _ hn]
+  rw [UInt64.toNat_toUSize, Buffer.Lemmas.uget_eq_get, e, USize.toNat_toUSize_of_lt _ hn]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hb
 
 /-- Through the link `hlx`, the entries of a store of an array bounded by `b < USize.size`, read as

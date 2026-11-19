@@ -261,6 +261,7 @@ end Benchmarks.SparseBenchmark.SparseMatrixProduct
 namespace Benchmarks.SparseBenchmark.BlockMatrixProduct
 
 open Benchmarks.SparseBenchmark.SparseMatrixProduct Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 /-- The arrays of a block matrix at both widths, as the C side builds them: the pointers and indices of
 the blocks, the values of the blocks (`9` per block, row-major in the block) and the vector (`3` per row), the

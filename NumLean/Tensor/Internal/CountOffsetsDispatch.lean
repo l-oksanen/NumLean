@@ -21,7 +21,7 @@ template of `Storage/Internal/IndexArray/Dispatch.lean`, in the form of `map` (o
 The kernel is generic over the output entry type `μ`: the instance is a constant at every call, and the
 specialiser gives each output type and each storage of the keys its own copy of the loops.
 
-The laws of `Tensor.countOffsets` (`Tensor/Bucket.lean`) are proved here, for the dispatch: `getElem_countOffsets`
+The laws of `Tensor.countOffsets` (`Tensor/Indirect.lean`) are proved here, for the dispatch: `getElem_countOffsets`
 (entry `s` is the number of keys below `s`), `offsetsValid_countOffsets`, `getElem_countOffsets_last`,
 `lt_countOffsets_iff` and `countOffsets_le_and_lt_iff` (for non-decreasing keys, the segment `s` is exactly the
 positions with the key `s`).
@@ -32,6 +32,7 @@ positions with the key `s`).
 namespace NumLean
 
 namespace Tensor.Internal
+
 
 open IndexInteger IndexArray.Internal
 

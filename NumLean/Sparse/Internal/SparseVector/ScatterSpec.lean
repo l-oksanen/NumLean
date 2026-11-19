@@ -60,7 +60,7 @@ private theorem getComp_scatterKernel (s : Store ι) (hs : size s = nnz)
       Fin.foldl nnz (fun acc k =>
           if toNat (uget s k.1.toUSize (toNat_toUSize_lt_size s nnz k.1 hs.ge
               (fit_of_scatterKernel_eq_some s hs vals hb hd).2.2.2.2 k.2)) = (toFin i).1 then
-            ArrayType.get vals.data (k.1 * nX + c) (vals.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 hc))
+            ArrayType.get vals.data (k.1 * nX + c) (Tensor.Lemmas.lt_size_data vals (Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 hc))
           else acc)
         (HasFlatRepr.getComp (Ks := Ks) (0 : X) c hc) := by
   have hfit := fit_of_scatterKernel_eq_some s hs vals hb hd
@@ -68,7 +68,7 @@ private theorem getComp_scatterKernel (s : Store ι) (hs : size s = nnz)
   unfold scatterKernel at hd
   split at hd
   · obtain rfl := Option.some.inj hd
-    rw [Tensor.getComp_getElem_eq_get]
+    rw [Tensor.Lemmas.getComp_getElem_eq_get]
     refine (ArrayType.get_scatterBlocks vals.data nnz nX s hs vals.size_data _ _
       ⟨hfit.1, by rw [(Tensor.replicate (X := X) (I := I) (0 : X)).size_data]; exact hfit.2.2.1,
         hfit.2.2.2.1, hfit.2.2.2.2⟩ (toFin i).1 c hc
@@ -90,9 +90,9 @@ theorem getElem_scatterKernel (s : Store ι) (hs : size s = nnz) (vals : Tensor 
   have hn := (fit_of_scatterKernel_eq_some s hs vals hb hd).2.2.2.2
   apply HasFlatRepr.ext (Ks := Ks)
   intro c hc
-  rw [getComp_scatterKernel s hs vals hb hd i c hc, Tensor.getComp_getElem_eq_get]
+  rw [getComp_scatterKernel s hs vals hb hd i c hc, Tensor.Lemmas.getComp_getElem_eq_get]
   refine (Fin.foldl_write_of_eq _ (fun k : Fin nnz => ArrayType.get vals.data (k.1 * nX + c)
-    (vals.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 hc))) _ _ ⟨k.toNat, hs ▸ hk⟩ ?_ ?_).trans rfl
+    (Tensor.Lemmas.lt_size_data vals (Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 hc))) _ _ ⟨k.toNat, hs ▸ hk⟩ ?_ ?_).trans rfl
   · intro a b hab
     have hab' := hdist _ _ _ _ hab
     exact Fin.ext (by
@@ -122,12 +122,12 @@ theorem get_scatterAddKernel [Mul K] [Add K] (a : K) (s : Store ι) (hs : size s
     (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) (hfit : Fits nX nI nnz)
     (y : Tensor X I) (p : Nat) (hp : p < nI) (c : Nat) (hc : c < nX) :
     ArrayType.get (scatterAddKernel a s hs vals hb hfit y).data (p * nX + c)
-        ((scatterAddKernel a s hs vals hb hfit y).lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right hp hc)) =
+        (Tensor.Lemmas.lt_size_data (scatterAddKernel a s hs vals hb hfit y) (Nat.mul_add_lt_mul_of_lt_of_lt_right hp hc)) =
       Fin.foldl nnz (fun acc k =>
           if toNat (uget s k.1.toUSize (toNat_toUSize_lt_size s nnz k.1 hs.ge hfit.2.2.2.2 k.2)) = p then
-            a * ArrayType.get vals.data (k.1 * nX + c) (vals.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 hc)) + acc
+            a * ArrayType.get vals.data (k.1 * nX + c) (Tensor.Lemmas.lt_size_data vals (Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 hc)) + acc
           else acc)
-        (ArrayType.get y.data (p * nX + c) (y.lt_size_data (Nat.mul_add_lt_mul_of_lt_of_lt_right hp hc))) := by
+        (ArrayType.get y.data (p * nX + c) (Tensor.Lemmas.lt_size_data y (Nat.mul_add_lt_mul_of_lt_of_lt_right hp hc))) := by
   exact ArrayType.get_scatterAddBlocks vals.data nnz nX s hs vals.size_data y.data _
     ⟨hfit.1, by rw [y.size_data]; exact hfit.2.2.1, hfit.2.2.2.1, hfit.2.2.2.2⟩ a p c hc
     ((Nat.mul_add_lt_mul_of_lt_of_lt_right hp hc).trans_eq y.size_data.symm)

@@ -1,6 +1,7 @@
 module
 
 public import NumLean.SmallTensor.Convert
+public import NumLean.SmallTensor.ConvertLemmas
 public import NumLean.Sparse.Internal.BlockMatrixProduct.StepSpec
 
 /-!
@@ -15,7 +16,7 @@ tensors and `SmallTensor.matVecMul`, so no law of `R` or of the small-tensor ari
 The output is observed block by block, as the tensor of small vectors on its store:
 
 * `ureadFlat_eq_getElem`: the small tensor read at `i * numel` of the store of a tensor of small tensors
-  is its entry `i` (`SmallTensor.getElem_ureadFlat` and `SmallTensor.get_getElem_eq_array_get`);
+  is its entry `i` (`SmallTensor.getElem_ureadFlat` and `SmallTensor.Lemmas.get_getElem_eq_array_get`);
 * `getElem_uwriteFlat_block`: writing a small vector at the block `o` replaces the entry `o` and leaves the
   others alone (`SmallTensor.get_uwriteFlat`, the blocks being disjoint by `ArrayType.mem_block_iff`);
   the scatter kernel (`ScatterKernelsSpec.lean`) shares it and `ureadFlat_eq_getElem`;
@@ -24,7 +25,7 @@ The output is observed block by block, as the tensor of small vectors on its sto
 * `getElem_blockProductKernel`: the kernel is the segment walk (`Tensor/Internal/Compressed/SegmentLoop.lean`)
   with `load o := o`, so by its row form `obs_segmentWalk_eq_foldSegment`, with `getElem_blockStep` as the
   step lemma, the block `o` of the result is the `foldSegment` of the segment `o` from the zero output
-  (`SmallTensor.getElem_zero`); that a result `some y` has passed the size test is
+  (`SmallTensor.Lemmas.getElem_zero`); that a result `some y` has passed the size test is
   `Option.dite_none_right_eq_some`.
 -/
 
@@ -33,6 +34,7 @@ The output is observed block by block, as the tensor of small vectors on its sto
 namespace NumLean
 
 open Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 namespace CompressedLayout.Internal
 
@@ -49,10 +51,10 @@ theorem ureadFlat_eq_getElem {r : Rank} {s : Shape r} {N : Nat} (t : Tensor (Sma
     (hs : ArrayType.size t.data < USize.size) :
     SmallTensor.ureadFlat t.data (i * s.numel.toUSize) h hs = t[(⟨i.toNat, hi⟩ : Fin N)] := by
   have hb := (USize.toNat_mul_toUSize_block i s.numel N hi (by rw [← t.size_data]; exact hs)).1
-  refine SmallTensor.ext fun a => ?_
+  refine SmallTensor.Lemmas.ext fun a => ?_
   rw [SmallTensor.getElem_ureadFlat]
-  conv_rhs => rw [← SmallTensor.unflatten_flatIndex a]
-  rw [SmallTensor.get_getElem_eq_array_get]
+  conv_rhs => rw [← SmallTensor.Lemmas.unflatten_flatIndex a]
+  rw [SmallTensor.Lemmas.get_getElem_eq_array_get]
   exact ArrayType.get_congr _ (by rw [hb]; rfl) _ _
 
 /-- Writing the small vector `r` at the block `o` of the store of a tensor of `N` small vectors replaces
@@ -65,11 +67,11 @@ theorem getElem_uwriteFlat_block {w N : Nat} (out : Ks) (hout : ArrayType.size o
         Tensor (SmallTensor R h(w)) (Fin N))[q] =
       if o.toNat = q.1 then r else (⟨out, hout⟩ : Tensor (SmallTensor R h(w)) (Fin N))[q] := by
   have hbe := (USize.toNat_mul_toUSize_block o w N ho (by rw [← hout]; exact hs)).1
-  refine SmallTensor.ext fun a => ?_
-  obtain ⟨c, rfl⟩ : ∃ c, a = SmallTensor.unflatten c := ⟨_, (SmallTensor.unflatten_flatIndex a).symm⟩
+  refine SmallTensor.Lemmas.ext fun a => ?_
+  obtain ⟨c, rfl⟩ : ∃ c, a = SmallTensor.unflatten c := ⟨_, (SmallTensor.Lemmas.unflatten_flatIndex a).symm⟩
   have hc : c.1 < w := c.2
   have hq : q.1 * w + c.1 < ArrayType.size out := by rw [hout]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right q.2 hc
-  rw [SmallTensor.get_getElem_eq_array_get,
+  rw [SmallTensor.Lemmas.get_getElem_eq_array_get,
     ArrayType.get_congr _ (show (toFin q).1 * h(w).numel + c.1 = q.1 * w + c.1 from rfl) _
       (by rw [SmallTensor.size_uwriteFlat]; exact hq),
     SmallTensor.get_uwriteFlat out _ r h hs _ hq]
@@ -79,7 +81,7 @@ theorem getElem_uwriteFlat_block {w N : Nat} (out : Ks) (hout : ArrayType.size o
       (Fin.ext (by simp only [hbe, hqo]; omega) :
         (⟨q.1 * w + c.1 - (o * w.toUSize).toNat, by rw [hbe, hqo]; omega⟩ : Fin w) = ⟨c.1, hc⟩)
   · rw [dite_eq_right (fun hb => hqo ((ArrayType.mem_block_iff w q.1 o.toNat c.1 hc).1
-      (by rw [hbe] at hb; exact hb))), ite_eq_right hqo, SmallTensor.get_getElem_eq_array_get]
+      (by rw [hbe] at hb; exact hb))), ite_eq_right hqo, SmallTensor.Lemmas.get_getElem_eq_array_get]
     rfl
 
 variable [Zero R] [Add R] [Mul R] {ι κ : Type} [IndexInteger ι] [IndexInteger κ] {m n nOuter nInner : Nat}
@@ -164,9 +166,9 @@ theorem getElem_blockProductKernel (L : CompressedLayout (SmallTensor R h(m, n))
     (nx := L.pattern.nnz.toUSize) hno hnx hfit.2.2.1 obs (fun acc j v => acc + v.matVecMul x[j]) hstep s0 o
   -- the zero output
   have h0o : obs o s0 = 0 := by
-    refine SmallTensor.ext fun a => ?_
-    obtain ⟨c, rfl⟩ : ∃ c, a = SmallTensor.unflatten c := ⟨_, (SmallTensor.unflatten_flatIndex a).symm⟩
-    rw [SmallTensor.get_getElem_eq_array_get, ArrayType.get_replicate, SmallTensor.getElem_zero]
+    refine SmallTensor.Lemmas.ext fun a => ?_
+    obtain ⟨c, rfl⟩ : ∃ c, a = SmallTensor.unflatten c := ⟨_, (SmallTensor.Lemmas.unflatten_flatIndex a).symm⟩
+    rw [SmallTensor.Lemmas.get_getElem_eq_array_get, ArrayType.get_replicate, SmallTensor.Lemmas.getElem_zero]
   rw [h0o] at key
   exact key
 

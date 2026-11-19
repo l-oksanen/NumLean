@@ -2,6 +2,7 @@ module
 
 public import NumLean.SmallTensor.Internal.HasFlatReprLemmas
 public import NumLean.SmallTensor.LinAlg
+public import NumLean.SmallTensor.LinAlgLemmas
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 
@@ -16,7 +17,7 @@ neither the gathered blocks (`nnz * n` scalars) nor the products (`nnz * m`) are
 GEMV would store both.
 
 The values are the flat storage of `A.values`, block `k` at `k * (m * n)`, row-major
-(`SmallTensor.getElem_getElem_eq_getElem_flat`), and the blocks of `x` are those of `x.data`, block `j` at
+(`SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat`), and the blocks of `x` are those of `x.data`, block `j` at
 `j * n`. Block `o` of the output, at `o * m`, is the accumulator of the row `o`: it starts at `0` and every
 stored block of the row adds `v.matVecMul xb` to it, in place, in stored order: the additions of the
 fold (`CompressedLayout.foldSegment`, from `0`, the accumulator on the left, the small product of
@@ -75,6 +76,7 @@ dispatch falls back to the formula.
 namespace NumLean
 
 open Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 namespace CompressedLayout.Internal
 

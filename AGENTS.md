@@ -279,7 +279,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Tensor/Algebra/NormedRCLike.lean`: Normed tensors over a Mathlib `RCLike` scalar
     - `Tensor/Algebra/Ops.lean`: Entry-wise tensor operations
     - `Tensor/Algebra/ToRn.lean`: The exact real image `toRn` of a tensor
-  - `Tensor/Internal/`: tier 3, 26 files
-    - `Tensor/Internal/Compressed/`: tier 3, 6 files
+  - `Tensor/Internal/`: tier 3, 27 files
+    - `Tensor/Internal/Compressed/`: tier 3, 7 files
     - `Tensor/Internal/GatherAt/`: tier 3, 3 files
     - `Tensor/Internal/Notation/`: tier 3, 3 files

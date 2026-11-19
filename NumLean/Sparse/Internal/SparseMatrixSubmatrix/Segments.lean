@@ -245,7 +245,7 @@ theorem getElem_values_submatrixFormula [Zero X] (t : Fin (submatrixFormula L ou
     (submatrixFormula L outerSel innerSel).values[t] =
       L.values[(submatrixSources L.pattern outerSel innerSel)[t.1]'
         (nnz_submatrixFormula L outerSel innerSel ▸ t.2)] := by
-  refine (Tensor.getElem_ofFn _ t).trans ?_
+  refine (Tensor.Lemmas.getElem_ofFn _ t).trans ?_
   have ht : t.1 < (submatrixSources L.pattern outerSel innerSel).length :=
     nnz_submatrixFormula L outerSel innerSel ▸ t.2
   have hs := List.getElem_mem ht
@@ -268,7 +268,7 @@ theorem getElem_pointers_submatrixFormula [Zero X] (o' : Fin (outerSel.nnz + 1))
         (keptInSegment L.pattern innerSel outerSel[o'']).length := by
   change (Tensor.countOffsets outerSel.nnz
     (CompressedPattern.outerOfLinear (submatrixLinearPattern L outerSel innerSel)) _)[o'] = _
-  rw [Tensor.getElem_countOffsets]
+  rw [Tensor.Lemmas.getElem_countOffsets]
   simp only [CompressedPattern.outerOfLinear, IndexArray.getElem_map]
   change (Finset.univ.filter fun k : Fin (keptPositions (outerSel.nnz * innerSel.nnz)
     (storedInSubmatrix L outerSel innerSel)).length =>

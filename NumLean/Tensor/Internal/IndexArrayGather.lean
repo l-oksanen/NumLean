@@ -5,12 +5,13 @@ public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Loop.Internal.RcoNative
+public import NumLean.Loop.Range.RcoLoops
 public import NumLean.Tensor.Internal.LookupMapRead
 
 /-!
 # `IndexArray.gather`: the gather of an index array through a lookup map
 
-`IndexArray.gather x map` (`NumLean/Tensor/Gather.lean`) is the array of the entries `x[map.get i]`, `i < m`: an
+`IndexArray.gather x map` (`NumLean/Tensor/Indirect.lean`) is the array of the entries `x[map.get i]`, `i < m`: an
 index array of `n` entries moved through a `LookupMap m n`, as `Tensor.gather` moves a tensor. The entries of `x`
 need no bound: the output keeps the entry type of the input. Its meaning is the cold formula `gatherFormula`
 (`Array.ofFn` of the entries, as `Nat`s, which are always valid), and its code is the template of
@@ -40,6 +41,7 @@ namespace NumLean
 namespace IndexArray.Internal
 
 open IndexInteger Tensor Tensor.LookupMap.Internal
+open NumLean.Tensor.Lemmas NumLean.Tensor.Lemmas.LookupMap
 
 variable {ι : Type} [IndexInteger ι] {m n : Nat}
 

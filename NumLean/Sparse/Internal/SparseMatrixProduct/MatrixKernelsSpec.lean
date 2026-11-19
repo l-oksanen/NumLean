@@ -115,7 +115,7 @@ theorem getElem_rowMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nInner
     have hvk : ArrayType.uget L.values.data k.1.toUSize
           (by rw [hvals]; exact USize.toNat_toUSize_lt_of_lt k.2 (hnx ▸ L.pattern.nnz.toUSize.toNat_lt_size)) =
         L.values[k] := by
-      rw [ArrayType.uget_eq, Tensor.getElem_eq_get_data L.values k (by rw [L.values.size_data, Nat.mul_one]; exact k.2)]
+      rw [ArrayType.uget_eq, Tensor.Lemmas.getElem_eq_get_data L.values k (by rw [L.values.size_data, Nat.mul_one]; exact k.2)]
       exact ArrayType.get_congr _ (USize.toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hfit.2.1)) _ _
     simp only [obs, step, load, rowMatrixStep]
     rw [get_addScaledBlock (hi := Nat.mul_add_lt_mul_of_lt_of_lt_right q.2 l.2), hvk]
@@ -125,7 +125,7 @@ theorem getElem_rowMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nInner
       congr 2
       have hB : (L.innerIndex k).1 * nL + l.1 < ArrayType.size B.data := by
         rw [B.size_data, Nat.mul_one]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right (L.innerIndex k).2 l.2
-      rw [Tensor.getElem_eq_get_data B _ hB]
+      rw [Tensor.Lemmas.getElem_eq_get_data B _ hB]
       exact ArrayType.get_congr _ (by rw [hsrc, hdst]; dsimp only; omega) _ _
     · rw [dite_eq_right (fun hh => h (Fin.ext ((ArrayType.mem_block_iff nL q.1 o'.1 l.1 l.2).1
         (by rw [hdst, hnL] at hh; exact hh)))), ite_eq_right h]
@@ -136,7 +136,7 @@ theorem getElem_rowMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nInner
     hstep s0 o
   have h0 : obs o s0 = 0 := ArrayType.get_replicate _ _ _ _
   rw [h0] at key
-  rw [Tensor.getElem_eq_get_data _ _ (by
+  rw [Tensor.Lemmas.getElem_eq_get_data _ _ (by
     show o.1 * nL + l.1 < ArrayType.size (segmentWalkStart sp sx hx hb' load step nOuter.toUSize
       L.pattern.nnz.toUSize _ _ _ s0).1
     rw [(segmentWalkStart sp sx hx hb' load step nOuter.toUSize L.pattern.nnz.toUSize _ _ _ s0).2]
@@ -200,7 +200,7 @@ theorem getElem_scatterMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nI
     have hvk : ArrayType.uget L.values.data k.1.toUSize
           (by rw [hvals]; exact USize.toNat_toUSize_lt_of_lt k.2 (hnx ▸ L.pattern.nnz.toUSize.toNat_lt_size)) =
         L.values[k] := by
-      rw [ArrayType.uget_eq, Tensor.getElem_eq_get_data L.values k (by rw [L.values.size_data, Nat.mul_one]; exact k.2)]
+      rw [ArrayType.uget_eq, Tensor.Lemmas.getElem_eq_get_data L.values k (by rw [L.values.size_data, Nat.mul_one]; exact k.2)]
       exact ArrayType.get_congr _ (USize.toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hfit.2.1)) _ _
     simp only [obs, step, load, scatterMatrixStep]
     rw [get_addScaledBlock (hi := Nat.mul_add_lt_mul_of_lt_of_lt_right q.2 l.2), hvk]
@@ -210,7 +210,7 @@ theorem getElem_scatterMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nI
       congr 2
       have hB : o'.1 * nL + l.1 < ArrayType.size B.data := by
         rw [B.size_data, Nat.mul_one]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right o'.2 l.2
-      rw [Tensor.getElem_eq_get_data B _ hB]
+      rw [Tensor.Lemmas.getElem_eq_get_data B _ hB]
       exact ArrayType.get_congr _ (by rw [hsrc, hdst]; dsimp only; omega) _ _
     · rw [dite_eq_right (fun hh => h (Fin.ext ((ArrayType.mem_block_iff nL q.1 (L.innerIndex k).1 l.1 l.2).1
         (by rw [hdst, hnL] at hh; exact hh)))), ite_eq_right h]
@@ -221,7 +221,7 @@ theorem getElem_scatterMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nI
     hstep s0 n
   have h0 : obs n s0 = 0 := ArrayType.get_replicate _ _ _ _
   rw [h0] at key
-  rw [Tensor.getElem_eq_get_data _ _ (by
+  rw [Tensor.Lemmas.getElem_eq_get_data _ _ (by
     show n.1 * nL + l.1 < ArrayType.size (segmentWalkStart sp sx hx hb' load step nOuter.toUSize
       L.pattern.nnz.toUSize _ _ _ s0).1
     rw [(segmentWalkStart sp sx hx hb' load step nOuter.toUSize L.pattern.nnz.toUSize _ _ _ s0).2]

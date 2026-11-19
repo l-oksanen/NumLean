@@ -3,6 +3,7 @@ module
 public import NumLean.Storage.IndexInteger
 public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Tensor.Lookup
+public import NumLean.Tensor.LookupLemmas
 
 /-!
 # The radix sort kernel: a stable sort permutation by `bucket?` passes
@@ -14,7 +15,7 @@ along it are non-decreasing and equal entries keep their source order. It is wri
 (`radixSortStorage`). `Tensor.radixSortAt?` (`NumLean/Tensor/RadixSort.lean`) is this definition, and its meaning is
 `Tensor.radixSortAt?_spec` (`Internal/RadixSortSpec.lean`).
 
-Every pass is one call of the stable bucket sort `Tensor.bucket?` (`Tensor/Bucket.lean`) on
+Every pass is one call of the stable bucket sort `Tensor.bucket?` (`Tensor/Indirect.lean`) on
 a `Buffer UInt64` of digit keys, so that the certificate of `Bucketed` (a permutation, sorted, stable) is
 checked by `bucket?`'s linear check once per pass; the kernel does not call the pieces of `bucket?`
 (`bucketCounts`, `bucketOffsets`, `bucketCursors`, `bucketMaps`) itself.
@@ -46,6 +47,8 @@ permutation when the entries are below `bound`.
 namespace NumLean
 
 namespace Tensor.Internal
+
+open NumLean.Tensor.Lemmas
 
 variable {ι : Type} [IndexInteger ι] {n : Nat}
 

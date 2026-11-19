@@ -2,6 +2,7 @@ module
 
 public import NumLean.Mathlib.Data.UInt
 public import NumLean.Loop.Internal.RcoNative
+public import NumLean.Loop.Range.RcoLoops
 public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Tensor.Compressed

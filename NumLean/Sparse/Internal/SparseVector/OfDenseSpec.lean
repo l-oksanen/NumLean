@@ -5,6 +5,7 @@ public import NumLean.Sparse.Internal.SparseVector.OfDense
 public import NumLean.Sparse.SparseVectorPattern
 public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Loop.Internal.RcoNative
+public import NumLean.Loop.Range.RcoLoops
 
 /-!
 # The compaction kernel of `SparseVector.ofDense`: its specification
@@ -74,7 +75,7 @@ omit [Zero X] [BEq X] in
 private theorem getElem_fromFin_eq_get (x : Tensor X I) (k : Nat) (hk : k < nI)
     (h : k * nX + nX ≤ ArrayType.size x.data) :
     x[(fromFin ⟨k, hk⟩ : I)] = HasFlatRepr.get (X := X) x.data (k * nX) h := by
-  simp only [Tensor.getElem_eq_get, Tensor.get, Tensor.offset, IndexType.toFin_fromFin]
+  simp only [Tensor.Lemmas.getElem_eq_get, Tensor.get, Tensor.offset, IndexType.toFin_fromFin]
 
 /-- The kept positions as the `Nat`s `m < nI` with `keptNat`. -/
 private theorem map_keptOfDense (x : Tensor X I) :
@@ -278,7 +279,7 @@ theorem sigma_eq_of_entries {p q : Pattern nI} (v : Tensor X (Fin p.nnz)) (w : T
   subst hn
   have hab : a = b := IndexArray.ext hi
   subst hab
-  have hvw : v = w := Tensor.ext fun j => hv j
+  have hvw : v = w := Tensor.Lemmas.ext fun j => hv j
   subst hvw
   rfl
 
@@ -312,7 +313,7 @@ theorem ofDense_eq (x : Tensor X I) : ofDense (Ks := Ks) x = ofDenseFormula x :=
       rw [getElem_keptIndices]
       rfl
     · refine (hc.values_get j.1 (hc.nnz_eq ▸ j.2)).trans ?_
-      rw [Tensor.getElem_ofFn]
+      rw [Tensor.Lemmas.getElem_ofFn]
       rfl
   · rfl
 

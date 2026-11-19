@@ -39,11 +39,11 @@ variable (p : Pattern n)
 /-- The positions of `p` below `j` are the first `rank p [j]` ones. -/
 theorem lt_rank_iff (j : Nat) (hj : j < n + 1) (k : Fin p.nnz) :
     k.1 < (rank p)[j] ↔ p.indices[k] < j :=
-  Tensor.lt_countOffsets_iff p.bounded (monotone_indices p) ⟨j, hj⟩ k
+  Tensor.Lemmas.lt_countOffsets_iff p.bounded (monotone_indices p) ⟨j, hj⟩ k
 
 /-- The entries of the rank table are at most the number of positions. -/
 theorem rank_le_nnz (j : Nat) (hj : j < n + 1) : (rank p)[j] ≤ p.nnz :=
-  (Tensor.offsetsValid_countOffsets n p.indices p.bounded).getElem_le ⟨j, hj⟩
+  (Tensor.Lemmas.offsetsValid_countOffsets n p.indices p.bounded).getElem_le ⟨j, hj⟩
 
 variable {p}
 
@@ -52,7 +52,7 @@ theorem rank_le_rank {j j' : Nat} (h : j ≤ j') (hj' : j' < n + 1) : (rank p)[j
   have hj : j < n + 1 := by omega
   change (Tensor.countOffsets n p.indices p.bounded)[(⟨j, hj⟩ : Fin (n + 1))] ≤
     (Tensor.countOffsets n p.indices p.bounded)[(⟨j', hj'⟩ : Fin (n + 1))]
-  rw [Tensor.getElem_countOffsets, Tensor.getElem_countOffsets]
+  rw [Tensor.Lemmas.getElem_countOffsets, Tensor.Lemmas.getElem_countOffsets]
   refine Finset.card_le_card fun k hk => ?_
   simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hk ⊢
   exact lt_of_lt_of_le hk h
@@ -96,7 +96,7 @@ theorem rank_lt_rank_succ_iff (j : Fin n) : (rank p)[j.1] < (rank p)[j.1 + 1] �
   · intro h
     have hk : (rank p)[j.1] < p.nnz := lt_of_lt_of_le h (rank_le_nnz p _ (by omega))
     refine ⟨⟨_, hk⟩, ?_⟩
-    exact (Tensor.countOffsets_le_and_lt_iff p.bounded (monotone_indices p) j ⟨_, hk⟩).1
+    exact (Tensor.Lemmas.countOffsets_le_and_lt_iff p.bounded (monotone_indices p) j ⟨_, hk⟩).1
       ⟨le_rfl, h⟩
   · rintro ⟨k, hk⟩
     rw [getElem_rank_getElem_eq k j hk, getElem_rank_getElem_succ k j hk]
@@ -109,7 +109,7 @@ theorem rank_lt_nnz {j : Fin n} (h : (rank p)[j.1] < (rank p)[j.1 + 1]) : (rank 
 /-- Where `rank[j] < rank[j + 1]`, the position with the number `rank[j]` is `j`. -/
 theorem indices_getElem_rank {j : Fin n} (h : (rank p)[j.1] < (rank p)[j.1 + 1]) :
     p.indices[(rank p)[j.1]]'(rank_lt_nnz h) = j.1 :=
-  (Tensor.countOffsets_le_and_lt_iff p.bounded (monotone_indices p) j
+  (Tensor.Lemmas.countOffsets_le_and_lt_iff p.bounded (monotone_indices p) j
     ⟨_, rank_lt_nnz h⟩).1 ⟨le_rfl, h⟩
 
 /-- The rank is strictly increasing at a position: `j ∈ p` and `j < j'` give `rank[j] < rank[j']`. -/

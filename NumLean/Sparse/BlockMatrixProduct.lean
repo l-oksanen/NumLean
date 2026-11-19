@@ -17,7 +17,7 @@ public import NumLean.Sparse.SparseMatrixProduct
 A block matrix is a `CsrMatrix (SmallTensor R h(m, n)) I J`: a sparse matrix whose stored entries are
 small `m × n` matrices. There is no block format (decisions 6 and 7): a tensor of small tensors is
 stored flat, so the values array has the block sparse row layout
-(`SmallTensor.getElem_getElem_eq_getElem_flat`: entry `(a, b)` of block `k` is the scalar
+(`SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat`: entry `(a, b)` of block `k` is the scalar
 `k * (m * n) + a * n + b`). With `A : CsrMatrix (SmallTensor R h(m, n)) I J`:
 
 | | | |
@@ -58,7 +58,7 @@ that the shape reaches the loops: call the products at a literal shape.
 `((i, a), (j, b))` is the component `(a, b)` of the block `A[i, j]` (`getElem_toDense_expandBlocks`,
 `getElem_expandBlocks`, for a scalar with `0 + v = v`). Over a commutative ring the products agree
 with the scalar products of `A.expandBlocks` on the flattened vectors
-`(SmallTensor.toTensors x).uncurry`, the zero-copy view as a scalar vector over `J × Fin n`:
+`(Tensor.toTensors x).uncurry`, the zero-copy view as a scalar vector over `J × Fin n`:
 `toDense_expandBlocks_blockMatVecMul`, `blockVecMatMul_toDense_expandBlocks` (dense matrix),
 `expandBlocks_blockMatVecMul` and `blockVecMatMul_expandBlocks` (sparse matrix). The additions are
 in different orders, so these are not facts about `Float64`.
@@ -69,6 +69,7 @@ in different orders, so these are not facts about `Float64`.
 namespace NumLean
 
 open Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {Ks : Type}
   [ArrayType Ks R] [HasDefaultFlatRepr R Ks] {I J : Type} {nI nJ : Nat} [IndexType I nI]
@@ -177,21 +178,21 @@ variable [CommRing R] [Star R] [TensorRingOps Ks R] [LawfulTensorRingOps Ks R]
 
 /-- The block product `A *ᵥ x`, flattened, is the dense scalar product of the expanded matrix with
 the flattened `x`: entry `(i, a)` of both is `∑ j, ∑ b, A[i, j][a, b] * x[j][b]`. The flattening is
-the zero-copy `SmallTensor.toTensors` followed by `Tensor.uncurry`. An identity of a commutative ring:
+the zero-copy `Tensor.toTensors` followed by `Tensor.uncurry`. An identity of a commutative ring:
 the two sides add the same products in different orders (by block, then within the block, against
 the row of the scalar matrix), so at `Float64` they agree up to rounding, which the run-time tests
 check. -/
 theorem toDense_expandBlocks_blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J)
     (x : Tensor (SmallTensor R h(n)) J) :
-    toDense A.expandBlocks *ᵥ (SmallTensor.toTensors (J := Fin n) x).uncurry =
-      (SmallTensor.toTensors (J := Fin m) (A *ᵥ x)).uncurry :=
-  Tensor.ext fun (i, a) => by
-    rw [Tensor.getElem_matVecMul, Fintype.sum_prod_type, Tensor.getElem_uncurry,
-      SmallTensor.getElem_toTensors, SmallTensor.getElem_toTensor, getElem_blockMatVecMul]
+    toDense A.expandBlocks *ᵥ (Tensor.toTensors (J := Fin n) x).uncurry =
+      (Tensor.toTensors (J := Fin m) (A *ᵥ x)).uncurry :=
+  Tensor.Lemmas.ext fun (i, a) => by
+    rw [Tensor.Lemmas.getElem_matVecMul, Fintype.sum_prod_type, Tensor.Lemmas.getElem_uncurry,
+      Tensor.Lemmas.getElem_toTensors, SmallTensor.Lemmas.getElem_toTensor, getElem_blockMatVecMul]
     refine (Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun b _ => ?_).trans
       (Internal.getElem_foldSegment_matVecMul A.layout (toFin i) (fun j => x[j]) a).symm
-    rw [getElem_toDense_expandBlocks, Tensor.getElem_uncurry, SmallTensor.getElem_toTensors,
-      SmallTensor.getElem_toTensor, getElem_toDense]
+    rw [getElem_toDense_expandBlocks, Tensor.Lemmas.getElem_uncurry, Tensor.Lemmas.getElem_toTensors,
+      SmallTensor.Lemmas.getElem_toTensor, getElem_toDense]
     rfl
 
 /-- The transposed block product `x *ᵥ A`, flattened, is the dense scalar product of the flattened
@@ -199,31 +200,31 @@ theorem toDense_expandBlocks_blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n
 identity of a commutative ring, as `toDense_expandBlocks_blockMatVecMul`. -/
 theorem blockVecMatMul_toDense_expandBlocks (x : Tensor (SmallTensor R h(m)) I)
     (A : CsrMatrix (SmallTensor R h(m, n)) I J) :
-    (SmallTensor.toTensors (J := Fin m) x).uncurry *ᵥ toDense A.expandBlocks =
-      (SmallTensor.toTensors (J := Fin n) (x *ᵥ A)).uncurry :=
-  Tensor.ext fun (j, b) => by
-    rw [Tensor.getElem_vecMatMul, Fintype.sum_prod_type, Tensor.getElem_uncurry,
-      SmallTensor.getElem_toTensors, SmallTensor.getElem_toTensor, getElem_blockVecMatMul]
+    (Tensor.toTensors (J := Fin m) x).uncurry *ᵥ toDense A.expandBlocks =
+      (Tensor.toTensors (J := Fin n) (x *ᵥ A)).uncurry :=
+  Tensor.Lemmas.ext fun (j, b) => by
+    rw [Tensor.Lemmas.getElem_vecMatMul, Fintype.sum_prod_type, Tensor.Lemmas.getElem_uncurry,
+      Tensor.Lemmas.getElem_toTensors, SmallTensor.Lemmas.getElem_toTensor, getElem_blockVecMatMul]
     refine (Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun a _ => ?_).trans
       (Internal.getElem_foldInner_transpose_matVecMul A.layout (toFin j) (fun i => x[i]) b).symm
-    rw [getElem_toDense_expandBlocks, Tensor.getElem_uncurry, SmallTensor.getElem_toTensors,
-      SmallTensor.getElem_toTensor, getElem_toDense]
+    rw [getElem_toDense_expandBlocks, Tensor.Lemmas.getElem_uncurry, Tensor.Lemmas.getElem_toTensors,
+      SmallTensor.Lemmas.getElem_toTensor, getElem_toDense]
     rfl
 
 /-- The block product `A *ᵥ x`, flattened, is the sparse scalar product of the expanded matrix with
 the flattened `x` (`toDense_expandBlocks_blockMatVecMul` and `toDense_matVecMul`). -/
 theorem expandBlocks_blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J)
     (x : Tensor (SmallTensor R h(n)) J) :
-    A.expandBlocks *ᵥ (SmallTensor.toTensors (J := Fin n) x).uncurry =
-      (SmallTensor.toTensors (J := Fin m) (A *ᵥ x)).uncurry :=
+    A.expandBlocks *ᵥ (Tensor.toTensors (J := Fin n) x).uncurry =
+      (Tensor.toTensors (J := Fin m) (A *ᵥ x)).uncurry :=
   (toDense_matVecMul _ _).symm.trans (toDense_expandBlocks_blockMatVecMul A x)
 
 /-- The transposed block product `x *ᵥ A`, flattened, is the sparse scalar product of the flattened
 `x` with the expanded matrix (`blockVecMatMul_toDense_expandBlocks` and `vecMatMul_toDense`). -/
 theorem blockVecMatMul_expandBlocks (x : Tensor (SmallTensor R h(m)) I)
     (A : CsrMatrix (SmallTensor R h(m, n)) I J) :
-    (SmallTensor.toTensors (J := Fin m) x).uncurry *ᵥ A.expandBlocks =
-      (SmallTensor.toTensors (J := Fin n) (x *ᵥ A)).uncurry :=
+    (Tensor.toTensors (J := Fin m) x).uncurry *ᵥ A.expandBlocks =
+      (Tensor.toTensors (J := Fin n) (x *ᵥ A)).uncurry :=
   (vecMatMul_toDense _ _).symm.trans (blockVecMatMul_toDense_expandBlocks x A)
 
 end Specification

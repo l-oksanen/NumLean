@@ -52,7 +52,7 @@ theorem getElem_diagonalKernel {n : Nat} (L : CompressedLayout X n n) {sp : Stor
   obtain ⟨h1, hnnz, hw, -, hm⟩ := hfit
   apply HasFlatRepr.ext (Ks := Ks)
   intro j hj
-  rw [Tensor.getComp_getElem_eq_get]
+  rw [Tensor.Lemmas.getComp_getElem_eq_get]
   refine (ArrayType.get_ofFnBlocks (Ks := Ks) n nX _ _ o ⟨j, hj⟩ _).trans ?_
   dsimp only
   have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hnnz
@@ -72,7 +72,7 @@ theorem getElem_diagonalKernel {n : Nat} (L : CompressedLayout X n n) {sp : Stor
       exact absurd hb' (Nat.lt_irrefl _)
     · rw [hfind] at hs
       simp only at hs
-      rw [L.get_of_find_eq_some o o k hfind, Tensor.getComp_getElem_eq_get, ArrayType.uget_eq]
+      rw [L.get_of_find_eq_some o o k hfind, Tensor.Lemmas.getComp_getElem_eq_get, ArrayType.uget_eq]
       refine ArrayType.get_congr _ ?_ _ _
       have : k.1 * nX + nX ≤ L.pattern.nnz * nX := Nat.mul_add_le_mul_of_lt nX k.2
       rw [hs] at hmul

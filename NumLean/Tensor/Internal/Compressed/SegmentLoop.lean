@@ -4,6 +4,7 @@ public import NumLean.Tensor.Compressed
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Loop.Internal.RcoNative
+public import NumLean.Loop.Range.RcoLoops
 
 /-!
 # The segment walk of the compressed kernels

@@ -72,7 +72,7 @@ theorem Internal.get_submatrixFormula [Zero X] (L : CompressedLayout X nOuter nI
   obtain ⟨hn, ho⟩ := Internal.divNat_modNat_toFin n' o'
   refine CooTensor.Internal.entry_findSorted _ (sorted_keptIndices _ _) _ _ _
     (fun j hj => ?_) (fun h => ?_)
-  · refine (Tensor.getElem_ofFn _ j).trans ?_
+  · refine (Tensor.Lemmas.getElem_ofFn _ j).trans ?_
     have hr : (keptPositions (outerSel.nnz * innerSel.nnz) (Internal.storedInSubmatrix L outerSel innerSel))[j] =
         toFin (o', n') :=
       Fin.ext ((getElem_keptIndices _ _ j).symm.trans hj)

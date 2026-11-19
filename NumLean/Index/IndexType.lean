@@ -68,16 +68,15 @@ theorem fromFin_eq_of_val (i : I) (q : Nat) (hq : q < n) (h : q = (toFin i).1) :
   rw [show (⟨q, hq⟩ : Fin n) = toFin i from Fin.ext h]
   exact fromFin_toFin i
 
-/-- The machine word of an index is a position below `n`, for every `n`: it is `toFin i` reduced modulo the
-word size. -/
-theorem toNat_toUSize_lt (i : I) : (toUSize i).toNat < n := by
-  rw [toUSize_eq, Nat.toUSize_eq, USize.toNat_ofNat']
+/-- The machine word of an index is a position below `n`, when `n < USize.size / 2`. -/
+theorem toNat_toUSize_lt (i : I) (h : n < USize.size / 2) : (toUSize i).toNat < n := by
+  rw [toUSize_eq h, Nat.toUSize_eq, USize.toNat_ofNat']
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (toFin i).2
 
-/-- The machine word of an index is `toFin i` when `n < USize.size`. -/
-theorem toNat_toUSize_of_lt (i : I) (h : n < USize.size) : (toUSize i).toNat = (toFin i).1 := by
-  rw [toUSize_eq, Nat.toUSize_eq, USize.toNat_ofNat']
-  exact Nat.mod_eq_of_lt (Nat.lt_trans (toFin i).2 h)
+/-- The machine word of an index is `toFin i` when `n < USize.size / 2`. -/
+theorem toNat_toUSize_of_lt (i : I) (h : n < USize.size / 2) : (toUSize i).toNat = (toFin i).1 := by
+  rw [toUSize_eq h, Nat.toUSize_eq, USize.toNat_ofNat']
+  exact Nat.mod_eq_of_lt (Nat.lt_trans (toFin i).2 (Nat.lt_of_lt_of_le h (Nat.div_le_self _ _)))
 
 /-- `I` is in bijection with `Fin n`. -/
 def equivFin : I ≃ Fin n where

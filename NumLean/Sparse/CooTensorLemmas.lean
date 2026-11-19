@@ -49,11 +49,11 @@ theorem getElem_indices_push_last (x : CooTensor X I) (i : I) (v : X) :
 
 theorem getElem_values_push_castSucc (x : CooTensor X I) (i : I) (v : X) (k : Fin x.nnz) :
     (x.push i v).values[Fin.cast (nnz_push x i v).symm k.castSucc] = x.values[k] :=
-  Tensor.getElem_push_castSucc ..
+  Tensor.Lemmas.getElem_push_castSucc ..
 
 theorem getElem_values_push_last (x : CooTensor X I) (i : I) (v : X) :
     (x.push i v).values[Fin.cast (nnz_push x i v).symm (Fin.last x.nnz)] = v :=
-  Tensor.getElem_push_last ..
+  Tensor.Lemmas.getElem_push_last ..
 
 theorem getElem_indices_append_castAdd (x y : CooTensor X I) (k : Fin x.nnz) :
     (x.append y).indices[Fin.cast (nnz_append x y).symm (k.castAdd y.nnz)] = x.indices[k] :=
@@ -65,11 +65,11 @@ theorem getElem_indices_append_natAdd (x y : CooTensor X I) (k : Fin y.nnz) :
 
 theorem getElem_values_append_castAdd (x y : CooTensor X I) (k : Fin x.nnz) :
     (x.append y).values[Fin.cast (nnz_append x y).symm (k.castAdd y.nnz)] = x.values[k] :=
-  Tensor.getElem_append_castAdd ..
+  Tensor.Lemmas.getElem_append_castAdd ..
 
 theorem getElem_values_append_natAdd (x y : CooTensor X I) (k : Fin y.nnz) :
     (x.append y).values[Fin.cast (nnz_append x y).symm (k.natAdd x.nnz)] = y.values[k] :=
-  Tensor.getElem_append_natAdd ..
+  Tensor.Lemmas.getElem_append_natAdd ..
 
 theorem getElem_indices_ofFn {n : Nat} (f : Fin n → I × X) (k : Fin n) :
     (ofFn f).indices[Fin.cast (nnz_ofFn f).symm k] = (toFin (f k).1).1 :=
@@ -77,7 +77,7 @@ theorem getElem_indices_ofFn {n : Nat} (f : Fin n → I × X) (k : Fin n) :
 
 theorem getElem_values_ofFn {n : Nat} (f : Fin n → I × X) (k : Fin n) :
     (ofFn f).values[Fin.cast (nnz_ofFn f).symm k] = (f k).2 :=
-  Tensor.getElem_ofFn ..
+  Tensor.Lemmas.getElem_ofFn ..
 
 section Sum
 

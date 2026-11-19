@@ -22,6 +22,7 @@ fold of `CooTensor.toDense` has one entry at a stored block, `0 + A.values[k][a,
 namespace NumLean
 
 open Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 namespace Internal
 
@@ -72,7 +73,7 @@ theorem getElem_toDense_expandedCoo_of_stored (i : I) (a : Fin m) (j : J) (b : F
     (k : Fin A.pattern.toLinear.nnz) (hk : A.pattern.toLinear.indices[k] = (toFin (i, j)).1) :
     (CooTensor.toDense (expandedCoo A))[((i, a), (j, b))] =
       A.values[(⟨k.1, k.2⟩ : Fin A.nnz)][a, b] := by
-  let e₀ : Fin (expandedCoo A).nnz := ⟨k * (m * n) + a * n + b, SmallTensor.blockIndex_lt k.2 a.2 b.2⟩
+  let e₀ : Fin (expandedCoo A).nnz := ⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt k.2 a.2 b.2⟩
   have hidx : ∀ e : Fin (expandedCoo A).nnz,
       (expandedCoo A).indices[e] = (toFin ((i, a), (j, b))).1 ↔ e = e₀ := by
     intro e

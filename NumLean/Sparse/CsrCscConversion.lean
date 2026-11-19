@@ -91,7 +91,7 @@ def toCsc (A : CsrMatrix X I J) : CscMatrix X I J := ⟨A.layout.compressByInner
 
 /-- The conversion keeps the dense matrix: exact, for every `X`. -/
 theorem toDense_toCsc (A : CsrMatrix X I J) : CscMatrix.toDense A.toCsc = toDense A :=
-  Tensor.ext fun ij => by
+  Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     rw [CscMatrix.getElem_toDense, getElem_toDense]
     exact CompressedLayout.get_compressByInner A.layout (toFin i) (toFin j)
@@ -134,7 +134,7 @@ entry to `0`, so this needs `0 + a = a`, given by the flat laws (at `Float64` a 
 as `0.0 + -0.0 = 0.0`). It is `CsrMatrix.toDense_toCoo` of the transpose, with the positions swapped
 (`Internal.getElem_toDense_transposeCoo`). -/
 theorem toDense_toCoo (A : CscMatrix X I J) : CooTensor.toDense A.toCoo = toDense A :=
-  Tensor.ext fun ij => by
+  Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     rw [toCoo_eq_transposeCoo, Internal.getElem_toDense_transposeCoo,
       CsrMatrix.toDense_toCoo A.transpose, getElem_toDense_transpose]
@@ -150,7 +150,7 @@ def toCsr (A : CscMatrix X I J) : CsrMatrix X I J := ⟨A.layout.compressByInner
 
 /-- The conversion keeps the dense matrix: exact, for every `X`. -/
 theorem toDense_toCsr (A : CscMatrix X I J) : CsrMatrix.toDense A.toCsr = toDense A :=
-  Tensor.ext fun ij => by
+  Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     rw [CsrMatrix.getElem_toDense, getElem_toDense]
     exact CompressedLayout.get_compressByInner A.layout (toFin j) (toFin i)
@@ -182,16 +182,16 @@ variable {R : Type} {Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [Zero
 /-- The dense matrix of the transpose is the transpose of the dense matrix, for scalar entries. -/
 theorem CsrMatrix.toDense_transpose (A : CsrMatrix R I J) :
     CscMatrix.toDense A.transpose = (CsrMatrix.toDense A).transpose :=
-  Tensor.ext fun ji => by
+  Tensor.Lemmas.ext fun ji => by
     obtain ⟨j, i⟩ := ji
-    rw [Tensor.getElem_transpose, CsrMatrix.getElem_toDense_transpose]
+    rw [Tensor.Lemmas.getElem_transpose, CsrMatrix.getElem_toDense_transpose]
 
 /-- The dense matrix of the transpose is the transpose of the dense matrix, for scalar entries. -/
 theorem CscMatrix.toDense_transpose (A : CscMatrix R I J) :
     CsrMatrix.toDense A.transpose = (CscMatrix.toDense A).transpose :=
-  Tensor.ext fun ji => by
+  Tensor.Lemmas.ext fun ji => by
     obtain ⟨j, i⟩ := ji
-    rw [Tensor.getElem_transpose, CscMatrix.getElem_toDense_transpose]
+    rw [Tensor.Lemmas.getElem_transpose, CscMatrix.getElem_toDense_transpose]
 
 end Scalar
 

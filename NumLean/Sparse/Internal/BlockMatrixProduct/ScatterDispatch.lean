@@ -31,6 +31,7 @@ what they are). The formula is `@[nospecialize]`, as `blockProductFormula`.
 namespace NumLean
 
 open Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 namespace CompressedLayout.Internal
 
@@ -52,7 +53,7 @@ theorem getElem_blockScatterFormula (L : CompressedLayout (SmallTensor R h(m, n)
     (x : Tensor (SmallTensor R h(m)) (Fin nOuter)) (j : Fin nInner) :
     (blockScatterFormula L x)[j] =
       L.foldInner j 0 fun acc o v => acc + (SmallTensor.transpose v).matVecMul x[o] :=
-  Tensor.getElem_ofFn _ _
+  Tensor.Lemmas.getElem_ofFn _ _
 
 variable {ι κ : Type} [IndexInteger ι] [IndexInteger κ]
 
@@ -91,7 +92,7 @@ theorem blockScatterArray_eq (L : CompressedLayout (SmallTensor R h(m, n)) nOute
   unfold blockScatterArray
   split
   · rename_i y hy
-    exact Tensor.ext fun j => by
+    exact Tensor.Lemmas.ext fun j => by
       rw [getElem_blockScatterKernel L sp hp sx hx hlp hlx _ x hy j, getElem_blockScatterFormula]
   · rfl
 
@@ -171,8 +172,8 @@ theorem getElem_blockVecMatMul (x : Tensor (SmallTensor R h(m)) I)
     (A : CsrMatrix (SmallTensor R h(m, n)) I J) (j : J) :
     (blockVecMatMul x A)[j] = A.layout.foldInner (toFin j) 0 fun acc i v =>
       acc + (SmallTensor.transpose v).matVecMul x[(fromFin i : I)] := by
-  rw [blockVecMatMul, Tensor.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_blockScatter]
-  simp only [Tensor.getElem_reindex_to_fin]
+  rw [blockVecMatMul, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_blockScatter]
+  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
 
 end CsrMatrix.Internal
 

@@ -55,7 +55,7 @@ theorem mirrorRead_eq (L : CompressedLayout R n n) {nx : USize} (hnx : nx.toNat 
     have hlt : r < nx := USize.lt_iff_toNat_lt.mpr (by rw [hr, hnx]; exact k.2)
     simp only [hlt, ↓reduceDIte]
     rw [L.get_of_find_eq_some a b k hfind, ArrayType.uget_eq,
-      Tensor.getElem_eq_get_data L.values k (by rw [L.values.size_data, Nat.mul_one]; exact k.2)]
+      Tensor.Lemmas.getElem_eq_get_data L.values k (by rw [L.values.size_data, Nat.mul_one]; exact k.2)]
     exact ArrayType.get_congr _ hr _ _
 
 /-- **The mirrored-entry fold.** On the stores `sp` of the pointers and `sx` of the indices of the
@@ -94,7 +94,7 @@ theorem mirrorFoldKernel_eq {Y : Type} (L : CompressedLayout R n n) {sp : Store 
   have hs := toNat_searchSegment L.pattern hlp hlx hfit.1 hnn hnx j o
   simp only [mirrorFoldStep]
   congr 1
-  · rw [ArrayType.uget_eq, Tensor.getElem_eq_get_data L.values pos
+  · rw [ArrayType.uget_eq, Tensor.Lemmas.getElem_eq_get_data L.values pos
       (by rw [L.values.size_data, Nat.mul_one]; exact pos.2)]
     exact ArrayType.get_congr _ hlt _ _
   · refine mirrorRead_eq L hnx (by rw [hnx, hvals]) j o _ ?_

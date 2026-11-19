@@ -40,6 +40,7 @@ covered shape).
 namespace NumLean
 
 open Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 namespace CompressedLayout.Internal
 
@@ -59,7 +60,7 @@ call in the callers into which `blockProduct` is inlined. -/
 theorem getElem_blockProductFormula (L : CompressedLayout (SmallTensor R h(m, n)) nOuter nInner)
     (x : Tensor (SmallTensor R h(n)) (Fin nInner)) (o : Fin nOuter) :
     (blockProductFormula L x)[o] = L.foldSegment o 0 fun acc j v => acc + v.matVecMul x[j] :=
-  Tensor.getElem_ofFn _ _
+  Tensor.Lemmas.getElem_ofFn _ _
 
 variable {ι κ : Type} [IndexInteger ι] [IndexInteger κ]
 
@@ -92,7 +93,7 @@ theorem blockProductArray_eq (L : CompressedLayout (SmallTensor R h(m, n)) nOute
   unfold blockProductArray
   split
   · rename_i y hy
-    exact Tensor.ext fun o => by
+    exact Tensor.Lemmas.ext fun o => by
       rw [getElem_blockProductKernel L sp hp sx hx hlp hlx _ x hy o, getElem_blockProductFormula]
   · rfl
 
@@ -162,8 +163,8 @@ theorem getElem_blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J) (x : 
     (i : I) :
     (blockMatVecMul A x)[i] =
       A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v.matVecMul x[(fromFin j : J)] := by
-  rw [blockMatVecMul, Tensor.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_blockProduct]
-  simp only [Tensor.getElem_reindex_to_fin]
+  rw [blockMatVecMul, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_blockProduct]
+  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
 
 end CsrMatrix.Internal
 

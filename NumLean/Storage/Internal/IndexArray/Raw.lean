@@ -37,7 +37,7 @@ variable {n : Nat}
 theorem ofStorage_congr {W : Type} {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
     {a b : Storage n} (h : Equiv a b) :
     IndexWord.ofStorage (W := W) a = IndexWord.ofStorage b :=
-  Buffer.ext_get ((IndexWord.size_ofStorage a).trans (IndexWord.size_ofStorage b).symm) fun i hx hy => by
+  Buffer.Lemmas.ext_get ((IndexWord.size_ofStorage a).trans (IndexWord.size_ofStorage b).symm) fun i hx hy => by
     have hi : i < n := by simpa [IndexWord.size_ofStorage] using hx
     have e1 := IndexWord.get_ofStorage (W := W) a ⟨i, hi⟩
     have e2 := IndexWord.get_ofStorage (W := W) b ⟨i, hi⟩
@@ -114,7 +114,7 @@ theorem toBuffer_ofBuffer (b : Buffer W) (hb : b.size = n)
 
 theorem getNat!_eq_getElem (b : Buffer UInt64) (h : b.size = n) (i : Fin n) :
     b.getNat! i = (ofBuffer b h)[i] := by
-  rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ (h ▸ i.2)]
+  rw [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD, Buffer.Lemmas.getD_of_lt _ _ (h ▸ i.2)]
   rfl
 
 end IndexArray

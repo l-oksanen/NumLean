@@ -4,6 +4,7 @@ public import NumLean.Sparse.Internal.SparseVector.ToDense
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Tensor.Algebra.Module
+public import NumLean.Tensor.Algebra.ModuleLemmas
 
 /-!
 # `SparseVector.Internal.axpy`: the dispatch of the scatter-add kernel
@@ -56,9 +57,9 @@ of the kernel. -/
   ⟨ArrayType.ofFn (nI * nX) fun q =>
       match p.indices.findSorted 0 p.nnz (q.1 / nX) with
       | some k =>
-        a * ArrayType.get v.data (k.1 * nX + q.1 % nX) (v.lt_size_data (block_comp_lt p.nnz q k)) +
-          ArrayType.get y.data q.1 (y.lt_size_data q.2)
-      | none => ArrayType.get y.data q.1 (y.lt_size_data q.2),
+        a * ArrayType.get v.data (k.1 * nX + q.1 % nX) (Tensor.Lemmas.lt_size_data v (block_comp_lt p.nnz q k)) +
+          ArrayType.get y.data q.1 (Tensor.Lemmas.lt_size_data y q.2)
+      | none => ArrayType.get y.data q.1 (Tensor.Lemmas.lt_size_data y q.2),
     ArrayType.size_ofFn ..⟩
 
 variable {ι : Type} [IndexInteger ι]
@@ -78,7 +79,7 @@ theorem axpyArray_eq (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Te
   by_cases hfit : Fits nX nI p.nnz
   · simp only [hfit, ↓reduceDIte]
     have hn := hfit.2.2.2.2
-    apply Tensor.data_ext
+    apply Tensor.Lemmas.data_ext
     intro q hq
     have hnX : 0 < nX := by
       rcases Nat.eq_zero_or_pos nX with h | h
@@ -88,7 +89,7 @@ theorem axpyArray_eq (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Te
     have hc : q % nX < nX := Nat.mod_lt _ hnX
     have e : q = q / nX * nX + q % nX := (Nat.div_add_mod' q nX).symm
     simp only [axpyFormula, ArrayType.get_ofFn]
-    refine (ArrayType.get_congr _ e _ ((scatterAddKernel a s hs v (toNat_uget_lt_of_entry_lt hlx p.bounded) hfit y).lt_size_data
+    refine (ArrayType.get_congr _ e _ ((Tensor.Lemmas.lt_size_data (scatterAddKernel a s hs v (toNat_uget_lt_of_entry_lt hlx p.bounded) hfit y))
         (Nat.mul_add_lt_mul_of_lt_of_lt_right hr hc))).trans
       ((get_scatterAddKernel a s hs v _ hfit y (q / nX) hr (q % nX) hc).trans ?_)
     have hinj : Function.Injective fun k : Fin p.nnz =>
@@ -149,8 +150,8 @@ position gets `a * 0 + y[i] = y[i]`. -/
 theorem axpy_eq [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.LawfulSMul K X Ks]
     (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Tensor X I) :
     axpy a p v y = a • toDenseFormula p v + y := by
-  refine Tensor.ext fun i => ?_
-  rw [Tensor.getElem_add, Tensor.getElem_smul, toDenseFormula, Tensor.getElem_ofFn]
+  refine Tensor.Lemmas.ext fun i => ?_
+  rw [Tensor.Lemmas.getElem_add, Tensor.Lemmas.getElem_smul, toDenseFormula, Tensor.Lemmas.getElem_ofFn]
   apply HasFlatRepr.ext (Ks := Ks)
   intro c hc
   have hnX : 0 < nX := Nat.lt_of_le_of_lt (Nat.zero_le _) hc
@@ -158,9 +159,9 @@ theorem axpy_eq [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.Law
     rw [Nat.add_comm, Nat.add_mul_div_right _ _ hnX, Nat.div_eq_of_lt hc, Nat.zero_add]
   have hmod : ((toFin i).1 * nX + c) % nX = c := by
     rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hc]
-  rw [axpy_eq_formula, Tensor.getComp_getElem_eq_get]
+  rw [axpy_eq_formula, Tensor.Lemmas.getComp_getElem_eq_get]
   rw [HasFlatRepr.LawfulAdd.getComp_add, HasFlatRepr.LawfulSMul.getComp_smul,
-    Tensor.getComp_getElem_eq_get y i c hc]
+    Tensor.Lemmas.getComp_getElem_eq_get y i c hc]
   simp only [axpyFormula, ArrayType.get_ofFn, hscr, hmod]
   cases hf : p.indices.findSorted 0 p.nnz (toFin i).1 with
   | none =>
@@ -169,7 +170,7 @@ theorem axpy_eq [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.Law
       LawfulAddMonoidOps.zero_add]
   | some k =>
     simp only [Tensor.Internal.entry]
-    rw [Tensor.getComp_getElem_eq_get v k c hc, smul_eq_mul]
+    rw [Tensor.Lemmas.getComp_getElem_eq_get v k c hc, smul_eq_mul]
     rfl
 
 end Law

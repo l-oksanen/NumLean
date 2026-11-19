@@ -50,7 +50,8 @@ meta def assertNoInstancesOutsideFallback (decl formula : Lean.Name) : Lean.Core
     let t := toString (Lean.format d)
     for s in ["app ", "pap ", "IndexInteger.mk"] do
       if containsStr t s then throwError "IR of {d.name} mentions `{s}`:\n{t}"
-    if containsStr t "instSmallTensorOps" && !containsStr t formula.toString then
+    if (containsStr t "instSmallTensorOps" || containsStr t "SmallTensor.Float64.ops") &&
+        !containsStr t formula.toString then
       throwError "IR of {d.name} mentions an `SmallTensorOps` instance outside the fall back:\n{t}"
 
 run_meta do

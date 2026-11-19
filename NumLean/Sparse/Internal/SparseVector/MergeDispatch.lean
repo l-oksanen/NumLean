@@ -80,7 +80,7 @@ theorem getElem_addValues (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
     (addValues px py xv yv)[j] =
       ((mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·])))[j.1]'(by
         rw [length_mergeList_entries]; exact j.2)).2 := by
-  rw [addValues, Tensor.getElem_ofFn, List.getElem_toArray]
+  rw [addValues, Tensor.Lemmas.getElem_ofFn, List.getElem_toArray]
 
 /-- The meaning of `add`: the sorted union of the patterns, with the values of the merge of the entries. The
 cold branch of the size rules and the fallback of the kernel. `nospecialize`: a specialised copy would build the

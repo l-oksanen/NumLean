@@ -51,6 +51,7 @@ variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks
   [HasFlatRepr X Ks nX] {a b : Nat}
 
 open SparseVector.Internal CompressedPattern CooTensor.Internal IndexInteger IndexArray.Internal Tensor
+open NumLean.Tensor.Lemmas
 
 variable {ι : Type} [IndexInteger ι]
 
@@ -93,12 +94,12 @@ of the values does not fit; the caller then runs the formula. Every fact of the 
   match h : radixSortAt? s hs b with
   | none => none
   | some perm =>
-    match Tensor.Internal.gatherAtKernel (ι := UInt64) perm.table perm.table_size L.values
+    match Tensor.Internal.gatherAtKernel (ι := UInt64) perm.table (Tensor.Lemmas.LookupMap.table_size perm) L.values
         (fun k hk => Tensor.LookupMap.Internal.uget_table_lt perm k hk) with
     | some vals =>
       some ⟨⟨L.pattern.nnz, Tensor.countOffsets b L.pattern.indices L.pattern.bounded,
         (L.pattern.positions 1 0 a (Internal.outer_lt L)).gather perm,
-        Tensor.offsetsValid_countOffsets _ _ _, Tensor.getElem_countOffsets_last _ _ _,
+        Tensor.Lemmas.offsetsValid_countOffsets _ _ _, Tensor.Lemmas.getElem_countOffsets_last _ _ _,
         (L.pattern.bounded_positions 1 0 a (Internal.outer_lt L)).gather perm,
         Internal.sorted_gather_of_sort L (Internal.stableSortOf_radixSortAt? L s hs hx h)⟩,
         vals⟩
@@ -149,8 +150,8 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
       · -- the pointers: both count the inner indices, the second along the sort
         show (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[t] =
           (pointersOfLinear (Internal.patternByInner L))[t]
-        refine eq_of_lt_iff ((Tensor.offsetsValid_countOffsets _ _ _).getElem_le t)
-          (hlen ▸ (Tensor.offsetsValid_countOffsets _ _ _).getElem_le t) fun j hj => ?_
+        refine eq_of_lt_iff ((Tensor.Lemmas.offsetsValid_countOffsets _ _ _).getElem_le t)
+          (hlen ▸ (Tensor.Lemmas.offsetsValid_countOffsets _ _ _).getElem_le t) fun j hj => ?_
         have hj' : j < (Internal.patternByInner L).nnz := by
           show j < (keptPositions (b * a) (Internal.storedByInner L)).length
           rw [hlen]; exact hj
@@ -160,7 +161,7 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
           exact (congrArg (· / a) (getElem_keptIndices _ _ ⟨j, hj'⟩)).trans
             (congrArg Fin.val (kept_div_mod L hσ j hj hj').1)
         rw [Internal.lt_countOffsets_iff_of_sort L hσ t ⟨j, hj⟩, pointersOfLinear,
-          Tensor.lt_countOffsets_iff (bounded_outerOfLinear _) (monotone_outerOfLinear _) t ⟨j, hj'⟩, hkey]
+          Tensor.Lemmas.lt_countOffsets_iff (bounded_outerOfLinear _) (monotone_outerOfLinear _) t ⟨j, hj'⟩, hkey]
       · -- the indices: the segments of the stored positions along the sort
         rw [IndexArray.getElem_gather, getElem_positions]
         refine Eq.trans ?_ (getElem_indices_ofLinear (Internal.patternByInner L) ⟨j.1, _⟩).symm
@@ -169,7 +170,7 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
         exact (congrArg Fin.val (kept_div_mod L hσ j.1 j.2 _).2).symm
       · -- the values: the stored values along the sort
         rw [Tensor.Internal.getElem_gatherAtKernel _ _ _ _ hvals j]
-        refine Eq.trans ?_ (Tensor.getElem_ofFn _ _).symm
+        refine Eq.trans ?_ (Tensor.Lemmas.getElem_ofFn _ _).symm
         have hj' : j.1 < (keptPositions (b * a) (Internal.storedByInner L)).length := by
           rw [hlen]; exact j.2
         obtain ⟨hd, hm⟩ := kept_div_mod L hσ j.1 j.2 hj'
@@ -183,8 +184,8 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
         refine Eq.trans ?_ hv.symm
         have hread : ∀ (k : USize) (hk : k.toNat < size (ι := UInt64) perm.table) (hkm : k.toNat < L.pattern.nnz),
             toNat (uget (ι := UInt64) perm.table k hk) = (perm.get ⟨k.toNat, hkm⟩).1 := fun k hk hkm => by
-          rw [toNat_uget_uint64, Tensor.LookupMap.get_val, Buffer.getNat!_eq, Buffer.get!_eq_getD,
-            Buffer.getD_of_lt _ _ hk]
+          rw [toNat_uget_uint64, Tensor.Lemmas.LookupMap.get_val, Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD,
+            Buffer.Lemmas.getD_of_lt _ _ hk]
         exact congrArg (fun q => L.values[q]) (Fin.ext ((hread _ _ (by
           rw [hju]; exact j.2)).trans (congrArg (fun q => (perm.get q).1) (Fin.ext hju))))
     · cases h

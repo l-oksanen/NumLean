@@ -19,6 +19,7 @@ matrix whose entries are the components of blocks are the same double sums (`Fin
 namespace NumLean
 
 open Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 namespace Internal
 
@@ -35,11 +36,11 @@ theorem getElem_foldSegment_matVecMul {J : Type} [IndexType J nInner]
     (L.foldSegment o 0 fun acc j v => acc + v.matVecMul (y (fromFin j)))[(a : ℕ)] =
       ∑ j : J, ∑ b : Fin n, (L.get o (toFin j))[(a : ℕ), (b : ℕ)] * (y j)[(b : ℕ)] := by
   rw [CompressedLayout.foldSegment_add_eq_sum L o 0 (fun j v => v.matVecMul (y (fromFin j)))
-    fun _ => SmallTensor.matVecMul_zero_left _, zero_add, SmallTensor.getElem_sum,
+    fun _ => SmallTensor.Lemmas.matVecMul_zero_left _, zero_add, SmallTensor.Lemmas.getElem_sum,
     ← IndexType.sum_fromFin (n := nInner) fun j : J =>
       ∑ b : Fin n, (L.get o (toFin j))[(a : ℕ), (b : ℕ)] * (y j)[(b : ℕ)]]
   refine Finset.sum_congr rfl fun j _ => ?_
-  rw [SmallTensor.getElem_matVecMul_eq_sum _ _ _ a.2, IndexType.toFin_fromFin]
+  rw [SmallTensor.Lemmas.getElem_matVecMul_eq_sum _ _ _ a.2, IndexType.toFin_fromFin]
 
 /-- The fold over the entries of the inner index `n'` that adds the transposed block products
 `(transpose v).matVecMul y[i]` is, at the component `b`, the sum over the outer indices `i` and the
@@ -51,12 +52,12 @@ theorem getElem_foldInner_transpose_matVecMul {I : Type} [IndexType I nOuter]
       ∑ i : I, ∑ a : Fin m, (y i)[(a : ℕ)] * (L.get (toFin i) n')[(a : ℕ), (b : ℕ)] := by
   rw [CompressedLayout.foldInner_add_eq_sum L n' 0
     (fun i v => (SmallTensor.transpose v).matVecMul (y (fromFin i)))
-    fun _ => SmallTensor.transpose_matVecMul_zero_left _, zero_add, SmallTensor.getElem_sum,
+    fun _ => SmallTensor.Lemmas.transpose_matVecMul_zero_left _, zero_add, SmallTensor.Lemmas.getElem_sum,
     ← IndexType.sum_fromFin (n := nOuter) fun i : I =>
       ∑ a : Fin m, (y i)[(a : ℕ)] * (L.get (toFin i) n')[(a : ℕ), (b : ℕ)]]
   refine Finset.sum_congr rfl fun i _ => ?_
-  rw [SmallTensor.getElem_matVecMul_eq_sum _ _ _ b.2, IndexType.toFin_fromFin]
-  exact Finset.sum_congr rfl fun a _ => by rw [SmallTensor.getElem_transpose _ _ _ b.2 a.2, mul_comm]
+  rw [SmallTensor.Lemmas.getElem_matVecMul_eq_sum _ _ _ b.2, IndexType.toFin_fromFin]
+  exact Finset.sum_congr rfl fun a _ => by rw [SmallTensor.Lemmas.getElem_transpose _ _ _ b.2 a.2, mul_comm]
 
 end Internal
 

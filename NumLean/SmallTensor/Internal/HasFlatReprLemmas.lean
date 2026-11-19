@@ -2,6 +2,7 @@ module
 
 public import NumLean.SmallTensor.Internal.HasFlatRepr
 public import NumLean.Loop.Internal.RcoNative
+public import NumLean.Loop.Range.RcoLoops
 
 /-!
 # Laws of the `USize`-offset reads and writes of a small tensor
@@ -24,8 +25,11 @@ The laws of `SmallTensor.ureadFlat` and `SmallTensor.uwriteFlat` (`HasFlatRepr.l
 namespace NumLean
 
 open Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 namespace SmallTensor
+
+open NumLean.SmallTensor.Lemmas
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {Ks : Type} [ArrayType Ks R]
 
@@ -49,7 +53,7 @@ theorem getElem_ureadFlat {r : Rank} {s : Shape r} (ks : Ks) (base : USize)
       ArrayType.get ks (base.toNat + (flatIndex i).val)
         (by have := (flatIndex i).2; omega) := by
   unfold ureadFlat
-  rw [getElem_ofFn, ArrayType.uget_eq]
+  rw [SmallTensor.Lemmas.getElem_ofFn, ArrayType.uget_eq]
   have := (flatIndex i).2
   exact ArrayType.get_congr _ (USize.toNat_add_toUSize base _ (by omega)) _ _
 

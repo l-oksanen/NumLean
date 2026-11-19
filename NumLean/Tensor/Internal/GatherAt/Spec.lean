@@ -9,7 +9,7 @@ public import NumLean.Storage.IndexIntegerLemmas
 Entry `k` of a result of `gatherAtKernel` is the entry `xs[idx[k]]` of the gathered tensor, `idx[k]` being the
 value of the entry read at `k.toUSize` (`getElem_gatherAtKernel`). The values are moved, not computed, so the
 statement holds for every entry type `X` with the kernel's instances. The proof is that of
-`Tensor.getElem_gather`: the entries agree component by component (`HasFlatRepr.ext`), component `j` of
+`Tensor.Lemmas.getElem_gather`: the entries agree component by component (`HasFlatRepr.ext`), component `j` of
 block `k` of the result is the read of `xs.data` at `b + j.toUSize` (`ArrayType.get_ofFnBlocks`), and the
 `USize` position of the block base `idx[k] * nX` and of the component are exact by the size test of the
 kernel (`hfit`).
@@ -20,6 +20,8 @@ kernel (`hfit`).
 namespace NumLean
 
 namespace Tensor.Internal
+
+open NumLean.Tensor.Lemmas
 
 open IndexInteger IndexArray.Internal
 
@@ -52,7 +54,7 @@ theorem getElem_gatherAtKernel (s : Store ι) (hs : IndexInteger.size s = m) (xs
   obtain rfl := Option.some.inj ht
   apply HasFlatRepr.ext (Ks := Ks)
   intro j hj
-  rw [Tensor.getComp_getElem_eq_get, Tensor.getComp_getElem_eq_get]
+  rw [Tensor.Lemmas.getComp_getElem_eq_get, Tensor.Lemmas.getComp_getElem_eq_get]
   refine (ArrayType.get_ofFnBlocks (Ks := Ks) m nX _ _ k ⟨j, hj⟩ _).trans ?_
   -- the exact `USize` position of the block base and of the component
   have hk := toNat_toUSize_lt_size s m k.1 hs.ge hfit.2.2.1 k.2

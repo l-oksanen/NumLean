@@ -55,8 +55,8 @@ theorem diagonalArray_eq (L : CompressedLayout X n n) (sp : Store ι) (hp : size
   unfold diagonalArray
   split
   · rename_i d hd
-    exact Tensor.ext fun o => by
-      rw [getElem_diagonalKernel L hlp hlx hd o, diagonalFormula, Tensor.getElem_ofFn]
+    exact Tensor.Lemmas.ext fun o => by
+      rw [getElem_diagonalKernel L hlp hlx hd o, diagonalFormula, Tensor.Lemmas.getElem_ofFn]
   · rfl
 
 /-- The dispatch on the storage of the indices, on the store `sp` of the pointers (linked by `hlp`): one
@@ -85,7 +85,7 @@ theorem diagonal_eq (L : CompressedLayout X n n) : diagonal L = diagonalFormula 
 
 /-- Entry `o` of `diagonal`: the entry `L.get o o` of the layout. Exact for every `X`. -/
 theorem getElem_diagonal (L : CompressedLayout X n n) (o : Fin n) : (diagonal L)[o] = L.get o o := by
-  rw [diagonal_eq, diagonalFormula, Tensor.getElem_ofFn]
+  rw [diagonal_eq, diagonalFormula, Tensor.Lemmas.getElem_ofFn]
 
 end CompressedLayout.Internal
 
@@ -100,7 +100,7 @@ namespace CsrMatrix.Internal
 
 /-- Entry `i` of the diagonal of `A` is `A[(i, i)]`. -/
 theorem getElem_diagonal (A : CsrMatrix X I I) (i : I) : (diagonal A)[i] = A[(i, i)] := by
-  rw [diagonal, Tensor.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_diagonal]
+  rw [diagonal, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_diagonal]
   rfl
 
 end CsrMatrix.Internal
@@ -114,7 +114,7 @@ namespace CscMatrix.Internal
 
 /-- Entry `i` of the diagonal of `A` is `A[(i, i)]`. -/
 theorem getElem_diagonal (A : CscMatrix X I I) (i : I) : (diagonal A)[i] = A[(i, i)] := by
-  rw [diagonal, Tensor.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_diagonal]
+  rw [diagonal, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_diagonal]
   rfl
 
 end CscMatrix.Internal

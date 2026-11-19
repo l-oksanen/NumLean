@@ -2,7 +2,9 @@ module
 
 public import NumLean.Mathlib.Data.UInt
 public import NumLean.Loop.Internal.RcoNative
+public import NumLean.Loop.Range.RcoLoops
 public import NumLean.Storage.Buffer
+public import NumLean.Storage.BufferLemmas
 public import NumLean.Storage.Buffer.BuildLemmas
 public import NumLean.Storage.Buffer.OpsLemmas
 public import NumLean.Storage.Internal.IndexArray.Storage
@@ -155,13 +157,13 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
   ofNat v := v.toUInt32
   ofNatUSize _ u := u.toUInt32
   ofUFn m f := Buffer.ofUFn m f
-  size_ofUFn m f := Buffer.size_ofUFn m f
+  size_ofUFn m f := Buffer.Lemmas.size_ofUFn m f
   emptyWithCapacity c := Buffer.emptyWithCapacity c
-  size_emptyWithCapacity c := Buffer.size_emptyWithCapacity c
+  size_emptyWithCapacity c := Buffer.Lemmas.size_emptyWithCapacity c
   push s x := s.push x
-  size_push s x := Buffer.size_push s x
+  size_push s x := Buffer.Lemmas.size_push s x
   pushAt s k hk x := s.pushAt k hk x
-  pushAt_eq s k hk x := Buffer.pushAt_eq s k hk x
+  pushAt_eq s k hk x := Buffer.Lemmas.pushAt_eq s k hk x
   wrap s h := .u32 s h
   decLt x y := inferInstanceAs (Decidable (x < y))
   decLe x y := inferInstanceAs (Decidable (x ≤ y))
@@ -179,23 +181,23 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
     · simp [Nat.toUInt32, hv] at h
     · omega
   toUSize_eq x := USize.toNat_inj.mp (by simp [Nat.toUSize_eq])
-  uget_ofUFn m f k hk := by simp [Buffer.uget_eq_get]
+  uget_ofUFn m f k hk := by simp [Buffer.Lemmas.uget_eq_get]
   uget_push s x k hk := by
-    have hk' : k.toNat < s.size + 1 := by simpa [Buffer.size_push] using hk
+    have hk' : k.toNat < s.size + 1 := by simpa [Buffer.Lemmas.size_push] using hk
     by_cases h : k.toNat < s.size
     · simp only [h, ↓reduceDIte]
-      simp only [Buffer.uget_eq_get]
-      exact Buffer.get_push_lt s x h _
+      simp only [Buffer.Lemmas.uget_eq_get]
+      exact Buffer.Lemmas.get_push_lt s x h _
     · simp only [h, ↓reduceDIte]
       have : k.toNat = s.size := by omega
-      simp only [Buffer.uget_eq_get]
+      simp only [Buffer.Lemmas.uget_eq_get]
       simp [this]
   get_wrap_push s x i := by
     by_cases h : i.1 < s.size
     · simp only [h, ↓reduceDIte]
-      exact congrArg UInt32.toNat (Buffer.get_push_lt s x h _)
+      exact congrArg UInt32.toNat (Buffer.Lemmas.get_push_lt s x h _)
     · simp only [h, ↓reduceDIte]
-      have : i.1 = s.size := by have := i.2; simp only [Buffer.size_push] at this; omega
+      have : i.1 = s.size := by have := i.2; simp only [Buffer.Lemmas.size_push] at this; omega
       show ((s.push x).get i.1 _).toNat = x.toNat
       simp [this]
   toNat_ofNatUSize v u hu h := by
@@ -212,13 +214,13 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
   ofNat v := v.toUInt64
   ofNatUSize _ u := u.toUInt64
   ofUFn m f := Buffer.ofUFn m f
-  size_ofUFn m f := Buffer.size_ofUFn m f
+  size_ofUFn m f := Buffer.Lemmas.size_ofUFn m f
   emptyWithCapacity c := Buffer.emptyWithCapacity c
-  size_emptyWithCapacity c := Buffer.size_emptyWithCapacity c
+  size_emptyWithCapacity c := Buffer.Lemmas.size_emptyWithCapacity c
   push s x := s.push x
-  size_push s x := Buffer.size_push s x
+  size_push s x := Buffer.Lemmas.size_push s x
   pushAt s k hk x := s.pushAt k hk x
-  pushAt_eq s k hk x := Buffer.pushAt_eq s k hk x
+  pushAt_eq s k hk x := Buffer.Lemmas.pushAt_eq s k hk x
   wrap s h := .u64 s h
   decLt x y := inferInstanceAs (Decidable (x < y))
   decLe x y := inferInstanceAs (Decidable (x ≤ y))
@@ -236,23 +238,23 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
     · simp [Nat.toUInt64, hv] at h
     · omega
   toUSize_eq x := USize.toNat_inj.mp (by simp [Nat.toUSize_eq])
-  uget_ofUFn m f k hk := by simp [Buffer.uget_eq_get]
+  uget_ofUFn m f k hk := by simp [Buffer.Lemmas.uget_eq_get]
   uget_push s x k hk := by
-    have hk' : k.toNat < s.size + 1 := by simpa [Buffer.size_push] using hk
+    have hk' : k.toNat < s.size + 1 := by simpa [Buffer.Lemmas.size_push] using hk
     by_cases h : k.toNat < s.size
     · simp only [h, ↓reduceDIte]
-      simp only [Buffer.uget_eq_get]
-      exact Buffer.get_push_lt s x h _
+      simp only [Buffer.Lemmas.uget_eq_get]
+      exact Buffer.Lemmas.get_push_lt s x h _
     · simp only [h, ↓reduceDIte]
       have : k.toNat = s.size := by omega
-      simp only [Buffer.uget_eq_get]
+      simp only [Buffer.Lemmas.uget_eq_get]
       simp [this]
   get_wrap_push s x i := by
     by_cases h : i.1 < s.size
     · simp only [h, ↓reduceDIte]
-      exact congrArg UInt64.toNat (Buffer.get_push_lt s x h _)
+      exact congrArg UInt64.toNat (Buffer.Lemmas.get_push_lt s x h _)
     · simp only [h, ↓reduceDIte]
-      have : i.1 = s.size := by have := i.2; simp only [Buffer.size_push] at this; omega
+      have : i.1 = s.size := by have := i.2; simp only [Buffer.Lemmas.size_push] at this; omega
       show ((s.push x).get i.1 _).toNat = x.toNat
       simp [this]
   toNat_ofNatUSize v u hu h := by

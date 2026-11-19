@@ -19,9 +19,9 @@ at the `USize` position `v` (the caller's `IndexType.toUSize i`), and `getUSize_
   one kernel per width. There is no size test: the sizes that the kernel needs are the hypothesis
   `hfit : GetFit …`, taken before the match. All arguments are read, never consumed.
 
-`getFit` decides `GetFit` for the caller: the number of stored entries and the size `nnz * nX` of the values by
-`fitsWord` (the sizes of storages in memory, the constant `true` at run time), and the length `nI`, which is the
-size of no storage, by the exact test `fitsUSize` (one comparison of scalars). Where the test fails the caller
+`getFit` decides `GetFit` for the caller: the size `nnz * nX` of the values by `fitsWord` of their storage (the
+constant `true` at run time), and the number of stored entries and the length `nI` by the exact test
+`fitsUSize` (one comparison of scalars each). Where the test fails the caller
 runs the `Nat` search of `get` (`SparseVector.Internal.getCold`).
 -/
 
@@ -41,16 +41,21 @@ variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks
 /-- The sizes of the read of one entry fit a `USize`: the `nnz` stored entries, the `nnz * nX` scalars of the
 values, and the length `nI`. -/
 def GetFit (nI nnz nX : Nat) : Prop :=
-  nnz < USize.size ∧ nnz * nX < USize.size ∧ nI < USize.size
+  nnz < USize.size ∧ nnz * nX < USize.size ∧ nI < USize.size / 2
 
-/-- The test of `GetFit` in compiled code: `fitsWord` of the two sizes of storages (free at run time) and
-`fitsUSize` of the length (one comparison of scalars). -/
-@[inline] def getFit (nI nnz nX : Nat) : Bool :=
-  fitsWord nnz && fitsWord (nnz * nX) && fitsUSize nI
+/-- The test of `GetFit` in compiled code: `fitsWord` of the storage of the values (free at run time) and
+`fitsUSize` of the number of stored entries and of the length (one comparison of scalars each). -/
+@[inline] def getFit {nnz : Nat} (vals : Tensor X (Fin nnz)) (nI : Nat) : Bool :=
+  fitsUSize nnz && fitsWord vals.data && fitsUSize nI
 
-theorem getFit_spec {nnz : Nat} (h : getFit nI nnz nX = true) : GetFit nI nnz nX := by
+omit [Zero X] in
+theorem getFit_spec {nnz : Nat} {vals : Tensor X (Fin nnz)} (h : getFit vals nI = true) :
+    GetFit nI nnz nX := by
   simp only [getFit, Bool.and_eq_true] at h
-  exact ⟨lt_usize_size_of_fitsWord h.1.1, lt_usize_size_of_fitsWord h.1.2, lt_usize_size_of_fitsUSize h.2⟩
+  have hv := lt_usize_size_half_of_fitsWord h.1.2
+  rw [vals.size_data] at hv
+  exact ⟨lt_usize_size_of_fitsUSize h.1.1, Nat.lt_of_lt_of_le hv (Nat.div_le_self _ _),
+    lt_usize_size_half_of_fitsUSize h.2⟩
 
 /-- The entry at the position `v`, on the store `s` of the positions and the values `vals`: `searchSorted`
 on `0 ≤ k < nnz` (with the sentinel `nnz`), then `entryAt` of the values. `hnnz`, `hvals`: the sizes fit a
@@ -69,7 +74,7 @@ theorem getKernel_eq {ι : Type} [IndexInteger ι] (p : Pattern nI) {s : Store �
     getKernel s hs vals hfit.1 hfit.2.1 v =
       Tensor.Internal.entry vals (p.indices.findSorted 0 p.nnz v.toNat) := by
   have hnx : p.nnz.toUSize.toNat = p.nnz := USize.toNat_toUSize_of_lt _ hfit.1
-  have h := toNat_searchSorted hx (fun i => Nat.lt_trans (p.bounded i) hfit.2.2) hnx 0 p.nnz.toUSize
+  have h := toNat_searchSorted hx (fun i => Nat.lt_trans (p.bounded i) (Nat.lt_of_lt_of_le hfit.2.2 (Nat.div_le_self _ _))) hnx 0 p.nnz.toUSize
     (by rw [hnx, hs]) v
   simp only [USize.toNat_zero, hnx] at h
   have e : p.indices.findSorted 0 p.nnz v.toNat = findSortedFn p.nnz 0 p.nnz (entry p.indices) v.toNat := by

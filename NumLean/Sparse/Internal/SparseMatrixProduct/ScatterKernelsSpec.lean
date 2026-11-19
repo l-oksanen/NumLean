@@ -19,7 +19,7 @@ The proof is the scatter form of the walk theorem (`obs_segmentWalk_eq_foldInner
 (`scatterProductStep`) at the stored position `k` of the segment `o` changes only the output entry of the inner
 index `innerIndex k`, by adding `L.values[k] * x[o]`. The entry `n` is observed through `ArrayType.get`; that a
 result `some y` has passed the size test is core's `Option.dite_none_right_eq_some`, and the scalar entries are
-read as the elements of their storages (`Tensor.getElem_eq_get_data`).
+read as the elements of their storages (`Tensor.Lemmas.getElem_eq_get_data`).
 -/
 
 @[expose] public section
@@ -70,12 +70,12 @@ theorem getElem_scatterProductKernel (L : CompressedLayout R nOuter nInner) (sp 
       USize.toNat_toUSize_of_lt _ (Nat.lt_trans (L.innerIndex k).2 hfit.2.2)
     have hxo : load o.1.toUSize (USize.toNat_toUSize_lt_of_lt o.2 (hno ▸ nOuter.toUSize.toNat_lt_size)) = x[o] := by
       simp only [load]
-      rw [ArrayType.uget_eq, Tensor.getElem_eq_get_data x o (by rw [x.size_data, Nat.mul_one]; exact o.2)]
+      rw [ArrayType.uget_eq, Tensor.Lemmas.getElem_eq_get_data x o (by rw [x.size_data, Nat.mul_one]; exact o.2)]
       exact ArrayType.get_congr _ (USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)) _ _
     have hvk : ArrayType.uget L.values.data k.1.toUSize
           (by rw [hvals]; exact USize.toNat_toUSize_lt_of_lt k.2 (hnx ▸ L.pattern.nnz.toUSize.toNat_lt_size)) =
         L.values[k] := by
-      rw [ArrayType.uget_eq, Tensor.getElem_eq_get_data L.values k (by rw [L.values.size_data, Nat.mul_one]; exact k.2)]
+      rw [ArrayType.uget_eq, Tensor.Lemmas.getElem_eq_get_data L.values k (by rw [L.values.size_data, Nat.mul_one]; exact k.2)]
       exact ArrayType.get_congr _ (USize.toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hfit.2.1)) _ _
     rw [hxo]
     simp only [obs, scatterProductStep, ArrayType.uset_eq, ArrayType.uget_eq]
@@ -94,7 +94,7 @@ theorem getElem_scatterProductKernel (L : CompressedLayout R nOuter nInner) (sp 
     hfit.2.2 obs (fun acc o v => acc + v * x[o]) hstep s0 n
   have h0n : obs n s0 = 0 := ArrayType.get_replicate _ _ _ _
   rw [h0n] at key
-  rw [Tensor.getElem_eq_get_data _ n (by
+  rw [Tensor.Lemmas.getElem_eq_get_data _ n (by
     show n.1 < ArrayType.size (segmentWalkStart sp sx hx hb' load (scatterProductStep L.values.data hvals)
       nOuter.toUSize L.pattern.nnz.toUSize _ _ _ s0).1
     rw [(segmentWalkStart sp sx hx hb' load (scatterProductStep L.values.data hvals)

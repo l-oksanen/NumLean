@@ -4,6 +4,7 @@ public import NumLean.Tensor.Indirect
 public import NumLean.Tensor.BasicLemmas
 public import NumLean.Tensor.ViewLemmas
 public import NumLean.Tensor.LookupLemmas
+public import NumLean.Scalar.Integers
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Storage.Internal.IndexArray.Raw
 public import Mathlib.Data.Fin.Tuple.Sort
@@ -264,7 +265,10 @@ theorem congr (h : StableSortOf key σ) (hk : ∀ i, key i = key' i) : StableSor
 /-- A stable sort permutation is Mathlib's `Tuple.sort`. -/
 theorem eq_sort (h : StableSortOf key σ) (p : Fin n) : σ p = Tuple.sort key p := by
   have h' := (Tuple.eq_sort_iff (f := key) (σ := Equiv.ofBijective σ (bijective h))).2
-    ⟨fun p q hpq => h.monotone p q hpq, h.stable⟩
+    ⟨fun p q hpq => h.monotone p q hpq, fun p q hpq he => by
+      rcases hpq.eq_or_lt with rfl | hlt
+      · exact le_rfl
+      · exact (h.stable p q hlt he).le⟩
   exact congrArg (fun e : Equiv.Perm (Fin n) => e p) h'
 
 /-- The key `d * M + low` with `low < M` is strictly monotone in `d`. -/

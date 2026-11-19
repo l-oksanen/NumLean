@@ -44,6 +44,7 @@ namespace NumLean
 namespace CompressedPattern.Internal
 
 open IndexInteger IndexArray.Internal Tensor.Internal SparseVector.Pattern.Internal
+open NumLean.Tensor.Lemmas
 
 variable {ι κ μ : Type} [IndexInteger ι] [IndexInteger κ] [IndexInteger μ]
 
@@ -85,7 +86,7 @@ theorem toNat_get_rankTable {n : Nat} (p : SparseVector.Pattern n) (words : Buff
   rw [IndexArray.getElem_ofFn] at ej
   refine ej.trans ?_
   change _ = (Tensor.countOffsets n p.indices p.bounded)[(⟨j, hj⟩ : Fin (n + 1))]
-  rw [Tensor.getElem_countOffsets]
+  rw [Tensor.Lemmas.getElem_countOffsets]
 
 /-! ### The count of one segment -/
 
@@ -154,7 +155,7 @@ theorem toNat_submatrixSegmentCount (p : CompressedPattern nOuter nInner)
   have hread : ∀ (u : USize) (h : u.toNat < ranks.size),
       (ranks.uget u h).toNat = (rank innerSel)[u.toNat]'(by rw [← hrs]; exact h) := by
     intro u h
-    rw [Buffer.uget_eq_get]
+    rw [Buffer.Lemmas.uget_eq_get]
     exact hranks u.toNat _
   have hjn := hj _ hKs
   have hj1 : (toUSize (uget sx (start.toNat + t.1).toUSize hKs) + 1).toNat =
@@ -185,7 +186,7 @@ theorem selected_segment_bounds (p : CompressedPattern nOuter nInner)
   have hos := hrows u hu
   have hb : outerSel.indices[t.1]'t.2 < nOuter := outerSel.bounded t
   have hseg : (rows.uget u hu).toUSize.toNat = outerSel.indices[t.1]'t.2 := by
-    rw [UInt64.toNat_toUSize, Buffer.uget_eq_get]
+    rw [UInt64.toNat_toUSize, Buffer.Lemmas.uget_eq_get]
     have := hrow t.1 t.2
     simp only [ht] at this ⊢
     rw [this]
@@ -260,7 +261,7 @@ theorem toNat_get_submatrixCounts (p : CompressedPattern nOuter nInner)
     (fun o'' s => submatrixCountLoop sp sx rows ranks nseg ni nx no hnseg hrows hno hni hj hnx
       outerSel.nnz hm o'' s) _
     (fun o'' s => by rw [submatrixCountLoop]) 0 (n := outerSel.nnz) (by rw [hm]; rfl)
-    ⟨Buffer.replicate outerSel.nnz 0, Buffer.size_replicate _ _⟩
+    ⟨Buffer.replicate outerSel.nnz 0, Buffer.Lemmas.size_replicate _ _⟩
   refine (congrArg (fun s : { c : Buffer UInt64 // c.size = outerSel.nnz } =>
     (s.1.get o'.1 (by rw [s.2]; exact o'.2)).toNat) hloop).trans ?_
   refine (Fin.obs_foldl_eq_foldl _ (fun s : { c : Buffer UInt64 // c.size = outerSel.nnz } =>
@@ -270,7 +271,7 @@ theorem toNat_get_submatrixCounts (p : CompressedPattern nOuter nInner)
   have hU : ((0 : USize).toNat + t.1).toUSize.toNat = t.1 := by
     rw [USize.toNat_zero, Nat.zero_add, USize.toNat_toUSize_of_lt _ (by have := no.toNat_lt_size; omega)]
   dsimp only
-  rw [Buffer.get_uset_eq_ite, hU]
+  rw [Buffer.Lemmas.get_uset_eq_ite, hU]
   by_cases e : t.1 = o'.1
   · simp only [eq_true e, ↓reduceIte]
     exact toNat_submatrixSegmentCount_selected p outerSel innerSel hlp hlx hnnz hnInner rows hrs hrow ranks hks
@@ -340,7 +341,7 @@ theorem kept_read (p : CompressedPattern nOuter nInner) (innerSel : SparseVector
   have hread : ∀ (u : USize) (h : u.toNat < ranks.size),
       (ranks.uget u h).toNat = (rank innerSel)[u.toNat]'(by rw [← hks]; exact h) := by
     intro u h
-    rw [Buffer.uget_eq_get]
+    rw [Buffer.Lemmas.uget_eq_get]
     exact hranks u.toNat _
   have hjn := hj K hKs
   have hj1 : (toUSize (uget sx K hKs) + 1).toNat = p.indices[K.toNat]'(hx ▸ hKs) + 1 := by
@@ -456,6 +457,7 @@ end CompressedPattern.Internal
 namespace CompressedLayout.Internal
 
 open IndexInteger IndexArray.Internal CompressedPattern.Internal Tensor.Internal
+open NumLean.Tensor.Lemmas
 
 universe u
 

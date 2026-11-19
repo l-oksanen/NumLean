@@ -31,7 +31,7 @@ namespace CsrMatrix
 /-- `A` is symmetric iff the dense matrix of its transpose is the dense matrix of `A`. -/
 theorem isSymmetric_iff_toDense (A : CsrMatrix R I I) :
     A.IsSymmetric ↔ CscMatrix.toDense A.transpose = toDense A := by
-  refine ⟨fun h => Tensor.ext fun ij => ?_, fun h i j => ?_⟩
+  refine ⟨fun h => Tensor.Lemmas.ext fun ij => ?_, fun h i j => ?_⟩
   · obtain ⟨i, j⟩ := ij
     simp only [getElem_toDense_transpose, getElem_toDense]
     exact (h i j).symm
@@ -50,7 +50,7 @@ namespace CscMatrix
 /-- `A` is symmetric iff the dense matrix of its transpose is the dense matrix of `A`. -/
 theorem isSymmetric_iff_toDense (A : CscMatrix R I I) :
     A.IsSymmetric ↔ CsrMatrix.toDense A.transpose = toDense A := by
-  refine ⟨fun h => Tensor.ext fun ij => ?_, fun h i j => ?_⟩
+  refine ⟨fun h => Tensor.Lemmas.ext fun ij => ?_, fun h i j => ?_⟩
   · obtain ⟨i, j⟩ := ij
     simp only [getElem_toDense_transpose, getElem_toDense]
     exact (h i j).symm

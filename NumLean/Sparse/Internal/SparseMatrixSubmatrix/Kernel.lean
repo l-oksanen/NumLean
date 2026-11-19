@@ -45,6 +45,7 @@ namespace NumLean
 namespace CompressedPattern.Internal
 
 open IndexInteger IndexArray.Internal Tensor.Internal
+open NumLean.Tensor.Lemmas
 
 variable {ι κ μ : Type} [IndexInteger ι] [IndexInteger κ] [IndexInteger μ]
 
@@ -75,7 +76,7 @@ output entry type `UInt64`: `countLoop`, then `prefixLoop` from `0`. Its size te
   have hn : (p.nnz.toUSize).toNat ≤ size (ι := UInt64) words := by
     rw [USize.toNat_toUSize_of_lt _ hfit.2, hwords]; exact Nat.le_of_eq p.indices.size_toBuffer64Wrapping.symm
   let counts := countLoop (ι := UInt64) words p.nnz.toUSize hn n n.toUSize
-    (USize.toNat_toUSize_of_lt _ hfit.1) (Buffer.replicate n (0 : UInt64)) (Buffer.size_replicate _ _) 0
+    (USize.toNat_toUSize_of_lt _ hfit.1) (Buffer.replicate n (0 : UInt64)) (Buffer.Lemmas.size_replicate _ _) 0
   have hm : (n.toUSize).toNat ≤ counts.1.size := by rw [USize.toNat_toUSize_of_lt _ hfit.1, counts.2]
   have h1 : size (push (emptyWithCapacity (ι := UInt64) (n + 1)) (ofNatUSize 0 0)) = (0 : USize).toNat + 1 := by
     rw [size_push, size_emptyWithCapacity]; rfl
@@ -145,7 +146,7 @@ entry at `nseg`. -/
     submatrixCountLoop sp sx rows ranks nseg ni nx no hnseg hrows hno hni hj hnx m hm (o' + 1)
       ⟨counts.1.uset o'
         (submatrixSegmentCount sx ranks ni hni hj stop hstop (toUSize (uget sp (rows.uget o' ho').toUSize h0)) 0)
-        hc, by rw [Buffer.size_uset]; exact counts.2⟩
+        hc, by rw [Buffer.Lemmas.size_uset]; exact counts.2⟩
   else
     counts
 termination_by no.toNat - o'.toNat
@@ -162,7 +163,7 @@ decreasing_by
     (hj : ∀ (k : USize) (hk : k.toNat < size sx), toUSize (uget sx k hk) < ni) (hnx : nx.toNat ≤ size sx)
     (m : Nat) (hm : no.toNat = m) : { c : Buffer UInt64 // c.size = m } :=
   submatrixCountLoop sp sx rows ranks nseg ni nx no hnseg hrows hno hni hj hnx m hm 0
-    ⟨Buffer.replicate m 0, Buffer.size_replicate _ _⟩
+    ⟨Buffer.replicate m 0, Buffer.Lemmas.size_replicate _ _⟩
 
 /-! ### The pointers -/
 

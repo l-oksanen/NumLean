@@ -14,7 +14,7 @@ public meta import NumLean.Meta.CodegenCheck
 /-!
 # `Buffer.pushAt`
 
-Values and IR of the push at a `USize` position (`NumLean/Storage/BufferOps.lean`):
+Values and IR of the push at a `USize` position (`NumLean/Storage/Buffer/Ops.lean`):
 
 * `pushAt` agrees with `push`, on shared and fresh buffers, with trailing bytes, at the 3-byte element,
   and in a loop that copies a buffer by pushing.
@@ -70,7 +70,7 @@ def copyByPush.loop (src : Buffer UInt64) (m : USize) (hm : m.toNat ≤ src.size
   if h : k < m then
     have hkm := USize.lt_iff_toNat_lt.mp h
     copyByPush.loop src m hm (k + 1) (dst.pushAt k hk (src.uget k (by omega)))
-      (by rw [Buffer.size_pushAt, USize.toNat_add_one_of_lt h, hk])
+      (by rw [Buffer.Lemmas.size_pushAt, USize.toNat_add_one_of_lt h, hk])
   else dst
 termination_by m.toNat - k.toNat
 decreasing_by

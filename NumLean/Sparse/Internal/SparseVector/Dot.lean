@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Tensor.Algebra.Module
+public import NumLean.Tensor.Algebra.ModuleLemmas
 public import NumLean.Tensor.IndirectLemmas
 
 /-!
@@ -10,7 +11,7 @@ public import NumLean.Tensor.IndirectLemmas
 `dot_eq_dot_toDense` is `dot_gatherAt_eq_dot` below, stated over the components of a sparse vector
 (values `v`, sorted indices `idx` below `nI`) and any dense vector `d` with the entries `v[k]` at the
 positions `idx[k]` and `0` elsewhere. Both sides are sums over the entries and their flat components
-(`Tensor.dot_eq_sum_getComp`); the dense sum is the sum over the stored positions, an injective image of
+(`Tensor.Lemmas.dot_eq_sum_getComp`); the dense sum is the sum over the stored positions, an injective image of
 `Fin m` (`Fintype.sum_of_injective`), because the other entries of `d` are `0`.
 -/
 
@@ -39,7 +40,7 @@ theorem dot_gatherAt_eq_dot [Zero X] [HasFlatRepr.LawfulZero X Ks] (hstar : star
     (hd : ∀ k : Fin m, d[(fromFin ⟨idx[k], hb k⟩ : I)] = v[k])
     (hz : ∀ i : I, (∀ k : Fin m, idx[k] ≠ (toFin i).1) → d[i] = 0) :
     v.dot (R := K) ((y.reindex (J := Fin nI) rfl).gatherAt idx hb) = d.dot (R := K) y := by
-  rw [Tensor.dot_eq_sum_getComp, Tensor.dot_eq_sum_getComp]
+  rw [Tensor.Lemmas.dot_eq_sum_getComp, Tensor.Lemmas.dot_eq_sum_getComp]
   refine Fintype.sum_of_injective (fun k : Fin m => (fromFin ⟨idx[k], hb k⟩ : I)) ?_ _ _ ?_ ?_
   · intro a b h
     have h' := congrArg (fun i : I => (toFin i).1) h
@@ -54,7 +55,7 @@ theorem dot_gatherAt_eq_dot [Zero X] [HasFlatRepr.LawfulZero X Ks] (hstar : star
     rw [h0, HasFlatRepr.LawfulZero.getComp_zero, hstar, LawfulSemiringOps.zero_mul]
   · intro k
     refine Finset.sum_congr rfl fun j _ => ?_
-    rw [hd k, Tensor.getElem_gatherAt, Tensor.getElem_reindex]
+    rw [hd k, Tensor.Lemmas.getElem_gatherAt, Tensor.Lemmas.getElem_reindex]
     rfl
 
 end SparseVector.Internal

@@ -77,7 +77,7 @@ theorem Internal.get_compressByInnerFormula [Zero X] (L : CompressedLayout X a b
   obtain ⟨hn, ho⟩ := Internal.divNat_modNat_toFin o n
   refine CooTensor.Internal.entry_findSorted _ (sorted_keptIndices _ _) _ _ _
     (fun j hj => ?_) (fun h => ?_)
-  · refine (Tensor.getElem_ofFn _ j).trans ?_
+  · refine (Tensor.Lemmas.getElem_ofFn _ j).trans ?_
     have hr : (keptPositions (b * a) (Internal.storedByInner L))[j] = toFin (n, o) :=
       Fin.ext ((getElem_keptIndices _ _ j).symm.trans hj)
     have key : ∀ r : Fin (b * a), r = toFin (n, o) → L.get r.modNat r.divNat = L.get o n := by

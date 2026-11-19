@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interface.ArrayTypeScatter
 public import NumLean.Loop.Internal.RcoNative
+public import NumLean.Loop.Range.RcoLoops
 public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Storage.HasFlatReprLemmas
 

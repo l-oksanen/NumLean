@@ -118,8 +118,8 @@ class IndexWord (W : Type) {nW : outParam Nat} [ByteRepr W nW] [NeZero nW] where
   get_ofStorage a i := by
     cases a with
     | u32 data h => simp [Storage.get, Nat.toUInt32]
-    | u64 _ _ => simp [Buffer.get_ofFn]
-    | nat _ _ => simp [Buffer.get_ofFn]
+    | u64 _ _ => simp [Buffer.Lemmas.get_ofFn]
+    | nat _ _ => simp [Buffer.Lemmas.get_ofFn]
 
 @[inline] instance : IndexWord UInt64 where
   bound := 2 ^ 63
@@ -145,7 +145,7 @@ class IndexWord (W : Type) {nW : outParam Nat} [ByteRepr W nW] [NeZero nW] where
     cases a with
     | u32 data h => simp [Storage.get, Nat.toUInt64]
     | u64 data h => simp [Storage.get, Nat.toUInt64]
-    | nat _ _ => simp [Buffer.get_ofFn]
+    | nat _ _ => simp [Buffer.Lemmas.get_ofFn]
 
 namespace Storage
 
@@ -155,8 +155,8 @@ set_option linter.unusedVariables false in
 /-- The storage of the entries `f i`, all below `bound`: 32-bit words if `bound ≤ 2 ^ 31`, 64-bit
 words if `bound ≤ 2 ^ 63`, `Nat`s otherwise. The hypothesis `h` is only used by `get_ofFn`. -/
 @[inline] def ofFn (n bound : Nat) (f : Fin n → Nat) (h : ∀ i, f i < bound) : Storage n :=
-  if _ : bound ≤ 2 ^ 31 then .u32 (Buffer.ofFn n fun i => (f i).toUInt32) (Buffer.size_ofFn ..)
-  else if _ : bound ≤ 2 ^ 63 then .u64 (Buffer.ofFn n fun i => (f i).toUInt64) (Buffer.size_ofFn ..)
+  if _ : bound ≤ 2 ^ 31 then .u32 (Buffer.ofFn n fun i => (f i).toUInt32) (Buffer.Lemmas.size_ofFn ..)
+  else if _ : bound ≤ 2 ^ 63 then .u64 (Buffer.ofFn n fun i => (f i).toUInt64) (Buffer.Lemmas.size_ofFn ..)
   else .nat (Array.ofFn f) (Array.size_ofFn)
 
 theorem get_ofFn (n bound : Nat) (f : Fin n → Nat) (h : ∀ i, f i < bound) (i : Fin n) :
@@ -165,9 +165,9 @@ theorem get_ofFn (n bound : Nat) (f : Fin n → Nat) (h : ∀ i, f i < bound) (i
   have hi := h i
   split_ifs with h32 h64
   · have : f i < 4294967296 := by omega  -- `UInt32.size`, as simp shows it
-    simp [get, Buffer.get_ofFn, Nat.toUInt32, this]
+    simp [get, Buffer.Lemmas.get_ofFn, Nat.toUInt32, this]
   · have : f i < 18446744073709551616 := by omega  -- `UInt64.size`, as simp shows it
-    simp [get, Buffer.get_ofFn, Nat.toUInt64, this]
+    simp [get, Buffer.Lemmas.get_ofFn, Nat.toUInt64, this]
   · simp [get]
 
 /-- The width of the words: 32, 64, or 0 for the unbounded `Nat` storage. -/
@@ -214,7 +214,7 @@ theorem get_setWord (data : Buffer W) (size_eq : data.size = n) (i j : Fin n) (v
     by_cases hji : j = i
     · subst hji
       simp [IndexWord.get_toStorage, IndexWord.toNat_ofNat _ hv]
-    · simp [IndexWord.get_toStorage, hji, Buffer.get_set_ne _ _ _ _ _ (Fin.val_ne_of_ne hji)]
+    · simp [IndexWord.get_toStorage, hji, Buffer.Lemmas.get_set_ne _ _ _ _ _ (Fin.val_ne_of_ne hji)]
   · simp only [hv, ↓reduceIte]
     exact hw
 
@@ -241,11 +241,11 @@ theorem get_pushWord (data : Buffer W) (size_eq : data.size = n) (v : Nat)
     by_cases hi : i.1 < n
     · simp only [hi, ↓reduceDIte]
       rw [IndexWord.get_toStorage]
-      exact congrArg IndexWord.toNat (Buffer.get_push_lt _ _ (size_eq ▸ hi) _)
+      exact congrArg IndexWord.toNat (Buffer.Lemmas.get_push_lt _ _ (size_eq ▸ hi) _)
     · simp only [hi, ↓reduceDIte]
       have : i.1 = data.size := by have := i.2; omega
       simp only [this]
-      rw [Buffer.get_push_eq]
+      rw [Buffer.Lemmas.get_push_eq]
       exact IndexWord.toNat_ofNat _ hv
   · simp only [hv, ↓reduceIte]
     exact hw
@@ -367,12 +367,12 @@ theorem get_append (a : Storage n) (b : Storage m) (i : Fin (n + m)) :
   · simp only [hi, ↓reduceDIte]
     rcases a with ⟨x, hx⟩ | ⟨x, hx⟩ | ⟨x, hx⟩ <;> rcases b with ⟨y, hy⟩ | ⟨y, hy⟩ | ⟨y, hy⟩ <;>
       subst hx hy <;>
-      simp [append, get, natsOfU32, natsOfU64, Buffer.get_append_left, hi]
+      simp [append, get, natsOfU32, natsOfU64, Buffer.Lemmas.get_append_left, hi]
   · simp only [hi, ↓reduceDIte]
     have hle : n ≤ i.1 := Nat.le_of_not_lt hi
     rcases a with ⟨x, hx⟩ | ⟨x, hx⟩ | ⟨x, hx⟩ <;> rcases b with ⟨y, hy⟩ | ⟨y, hy⟩ | ⟨y, hy⟩ <;>
       subst hx hy <;>
-      simp [append, get, natsOfU32, natsOfU64, Buffer.get_append_right, hle]
+      simp [append, get, natsOfU32, natsOfU64, Buffer.Lemmas.get_append_right, hle]
 
 /-- The `len` entries from the position `start` on, in the storage of `a`: one copy of the words, no
 re-packing (`Buffer.extract`, `Array.extract`). -/
@@ -385,7 +385,7 @@ re-packing (`Buffer.extract`, `Array.extract`). -/
 theorem get_extract (a : Storage n) (start len : Nat) (h : start + len ≤ n) (i : Fin len) :
     (a.extract start len h).get i = a.get ⟨start + i.1, by omega⟩ := by
   rcases a with ⟨x, hx⟩ | ⟨x, hx⟩ | ⟨x, hx⟩ <;> subst hx <;>
-    simp [extract, get, Buffer.get_extract, Array.getElem_extract]
+    simp [extract, get, Buffer.Lemmas.get_extract, Array.getElem_extract]
 
 end Storage
 

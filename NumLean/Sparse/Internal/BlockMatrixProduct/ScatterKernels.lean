@@ -54,6 +54,7 @@ the dispatch derives it from the `Bounded` field of the pattern through the link
 namespace NumLean
 
 open Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 namespace CompressedLayout.Internal
 

@@ -107,5 +107,5 @@ specifications.
 
 Shared pieces live in other topics: `Storage/IndexArray.lean` and `Storage/IndexInteger.lean` (the index
 arrays and their entry class), `Tensor/Compressed.lean` (the layout of CSR and CSC), `Tensor/RadixSort.lean`,
-`Tensor/Gather.lean` (`Tensor.gatherAt`) and `Interface/ArrayTypeScatter.lean` (the scatter of blocks).
+`Tensor/Indirect.lean` (`Tensor.gatherAt`) and `Interface/ArrayTypeScatter.lean` (the scatter of blocks).
 -/

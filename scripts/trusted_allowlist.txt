@@ -29,9 +29,9 @@ NumLean/Meta/Visualize/Command.lean unsafe 2
 NumLean/Scalar/AdaptiveFloat.lean implemented_by 2
 NumLean/Scalar/AdaptiveFloat.lean lcProof 2
 NumLean/Scalar/AdaptiveFloat.lean unsafe 2
+NumLean/Scalar/Float32.lean implemented_by 3
+NumLean/Scalar/Float64.lean implemented_by 3
 NumLean/Scalar/Internal/FastLiterals.lean extern 4
-NumLean/Scalar/Internal/Float32/Floor.lean implemented_by 3
-NumLean/Scalar/Internal/Float64/Floor.lean implemented_by 3
 NumLean/SmallTensor/Internal/Generate.lean lcProof 1
 NumLean/SmallTensor/Internal/Generate.lean unsafe 1
 NumLean/SmallTensor/Internal/HasFlatRepr.lean implemented_by 2
@@ -41,8 +41,8 @@ NumLean/Storage/Buffer.lean implemented_by 3
 NumLean/Storage/Buffer.lean lcProof 3
 NumLean/Storage/Buffer.lean unsafe 4
 NumLean/Storage/Buffer.lean unsafeCast 1
-NumLean/Storage/BufferBuild.lean implemented_by 2
-NumLean/Storage/BufferOps.lean implemented_by 1
+NumLean/Storage/Buffer/Build.lean implemented_by 2
+NumLean/Storage/Buffer/Ops.lean implemented_by 1
 NumLean/Storage/HasFlatRepr.lean implemented_by 1
 NumLean/Storage/Internal/BufferBuild.lean implemented_by 1
 NumLean/Storage/Internal/BufferBuild.lean lcProof 2

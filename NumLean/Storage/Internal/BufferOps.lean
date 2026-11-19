@@ -119,7 +119,7 @@ the capacity (`Bytes.pushZeros`). -/
   uwrite (Bytes.pushZeros bs n) o x (by rw [Bytes.size_pushZeros]; omega)
 
 /-- At the offset of the first byte after the last whole element, `pushAtBytes` is `pushBytes`. -/
-theorem rel_pushAtBytes (bs : ByteArray) (o : USize) (x : K) (ho : o.toNat = bs.size / n * n) :
+theorem Lemmas.rel_pushAtBytes (bs : ByteArray) (o : USize) (x : K) (ho : o.toNat = bs.size / n * n) :
     Rel K (pushAtBytes bs o x (ho ▸ Nat.div_mul_le_self _ _)) (pushBytes bs x) := by
   have hsz : (pushAtBytes bs o x (ho ▸ Nat.div_mul_le_self _ _)).size = bs.size + n := by
     simp [pushAtBytes, uwrite_eq]
@@ -156,7 +156,7 @@ write in the cold branch of `Buffer.pushAt`. Not inlined, as `growCold`. -/
 
 omit [ByteRepr K n] [NeZero n] in
 /-- The element written at `endCold n bs` fits in `growCold n bs`. -/
-theorem endCold_add_le_size_growCold (n : Nat) (bs : ByteArray) :
+theorem Lemmas.endCold_add_le_size_growCold (n : Nat) (bs : ByteArray) :
     endCold n bs + n ≤ (growCold n bs).size := by
   simp [endCold, growCold]
 
@@ -179,7 +179,7 @@ specialised over a `ByteRepr` instance, where `n` is a run-time argument, the te
     ofByteArray (write (growCold n bs) o x (endCold_add_le_size_growCold n bs))
 
 /-- `pushAtBody` is `push` on the bytes. -/
-theorem pushAtBody_eq (bs : ByteArray) (k : USize) (x : K) (h : k.toNat = bs.size / n) :
+theorem Lemmas.pushAtBody_eq (bs : ByteArray) (k : USize) (x : K) (h : k.toNat = bs.size / n) :
     pushAtBody bs k x h = ofByteArray (pushBytes bs x) := by
   unfold pushAtBody
   split

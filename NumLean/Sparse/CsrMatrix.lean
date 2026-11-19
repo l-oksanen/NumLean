@@ -134,13 +134,15 @@ loop would count references to the matrix. The index conversions `toFin` are in 
 search of the row and the value read run on machine words (`CompressedLayout.Internal.getUSize`: one match on
 the storage of the pointers and one on the storage of the indices, a bisection on `USize` positions over
 unboxed entries, `HasFlatRepr.uget` of the value, no allocation). The sizes are tested by `getFit`: `fitsWord`
-of the sizes of the arrays (the constant `true` in compiled code) and one comparison of scalars on the inner
-dimension `nJ`, which is the size of no storage; where that test fails, the `Nat` search of `get`
-(`Internal.getCold`) runs. Every argument is read, none consumed. -/
+of the storage of the values (the constant `true` in compiled code) and one comparison of scalars each on the
+outer dimension, the number of stored entries and the inner dimension `nJ`; where that test fails, the
+`Nat` search of `get` (`Internal.getCold`) runs. Every argument is read, none consumed. -/
 @[inline] def getImpl (A : CsrMatrix X I J) (i : I) (j : J) : X :=
-  if h : CompressedLayout.Internal.getFit nI nJ A.nnz nX then
+  if h : CompressedLayout.Internal.getFit A.layout.values nI nJ then
     CompressedLayout.Internal.getUSize A.layout (CompressedLayout.Internal.getFit_spec h)
-      (IndexType.toUSize i) (IndexType.toNat_toUSize_lt i) (IndexType.toUSize j) (IndexType.toNat_toUSize_lt j)
+      (IndexType.toUSize i)
+      (IndexType.toNat_toUSize_lt i (CompressedLayout.Internal.getFit_spec h).1)
+      (IndexType.toUSize j) (IndexType.toNat_toUSize_lt j (CompressedLayout.Internal.getFit_spec h).2.2.2)
   else Internal.getCold A i j
 
 /-- Compiled code reads `A[i, j]` through `getImpl`. -/
@@ -153,7 +155,7 @@ dimension `nJ`, which is the size of no storage; where that test fails, the `Nat
     rw [CompressedLayout.Internal.getUSize_eq]
     show A.layout.get (toFin i) (toFin j) = _
     congr 1 <;> apply Fin.ext
-    · exact (IndexType.toNat_toUSize_of_lt i (by have := hfit.1; omega)).symm
+    · exact (IndexType.toNat_toUSize_of_lt i hfit.1).symm
     · exact (IndexType.toNat_toUSize_of_lt j hfit.2.2.2).symm
   · rfl
 
@@ -243,7 +245,7 @@ theorem toLinear_ofSparseVector (v : SparseVector X (I × J)) :
 /-- The dense matrix of the matrix of a sparse vector is the dense tensor of the vector. -/
 theorem toDense_ofSparseVector (v : SparseVector X (I × J)) :
     toDense (ofSparseVector v) = SparseVector.toDense v :=
-  Tensor.ext fun ij => by
+  Tensor.Lemmas.ext fun ij => by
     rw [SparseVector.getElem_toDense, getElem_toDense (ofSparseVector v) ij.1 ij.2,
       getElem_ofSparseVector]
 
@@ -295,32 +297,32 @@ def addSamePattern (A B : CsrMatrix X I J) (h : A.pattern = B.pattern) : CsrMatr
 omit [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K] in
 theorem toDense_zero [Zero X] [Zero K] [HasFlatRepr.LawfulZero X Ks] :
     toDense (0 : CsrMatrix X I J) = 0 :=
-  Tensor.ext fun ij => by
+  Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
-    rw [getElem_toDense, Tensor.getElem_zero]
+    rw [getElem_toDense, Tensor.Lemmas.getElem_zero]
     exact CompressedLayout.get_zero (toFin i) (toFin j)
 
 variable [Zero X] [LawfulRingOps K] [LawfulTensorRingOps Ks K] [HasFlatRepr.LawfulZero X Ks]
 
 theorem toDense_smul [SMul K X] [HasFlatRepr.LawfulSMul K X Ks] (c : K) (A : CsrMatrix X I J) :
     toDense (c • A) = c • toDense A :=
-  Tensor.ext fun ij => by
+  Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
-    rw [getElem_toDense, Tensor.getElem_smul, getElem_toDense]
+    rw [getElem_toDense, Tensor.Lemmas.getElem_smul, getElem_toDense]
     exact CompressedLayout.get_smul c A.layout (toFin i) (toFin j)
 
 theorem toDense_neg [Neg X] [HasFlatRepr.LawfulNeg X Ks] (A : CsrMatrix X I J) :
     toDense (-A) = -toDense A :=
-  Tensor.ext fun ij => by
+  Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
-    rw [getElem_toDense, Tensor.getElem_neg, getElem_toDense]
+    rw [getElem_toDense, Tensor.Lemmas.getElem_neg, getElem_toDense]
     exact CompressedLayout.get_neg A.layout (toFin i) (toFin j)
 
 theorem toDense_addSamePattern [Add X] [HasFlatRepr.LawfulAdd X Ks] (A B : CsrMatrix X I J)
     (h : A.pattern = B.pattern) : toDense (A.addSamePattern B h) = toDense A + toDense B :=
-  Tensor.ext fun ij => by
+  Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
-    rw [getElem_toDense, Tensor.getElem_add, getElem_toDense, getElem_toDense]
+    rw [getElem_toDense, Tensor.Lemmas.getElem_add, getElem_toDense, getElem_toDense]
     exact CompressedLayout.get_addSamePattern A.layout B.layout h (toFin i) (toFin j)
 
 end Ops

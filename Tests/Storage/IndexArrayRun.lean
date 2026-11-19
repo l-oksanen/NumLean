@@ -145,8 +145,8 @@ def checkWrap (n seed : Nat) : IO Unit := do
   let f64 : Fin n → UInt64 := fun i => (prng (seed + i.1)).toUInt64
   let b32 := Buffer.ofFn n f32
   let b64 := Buffer.ofFn n f64
-  let x := IndexArray.ofBuffer b32 (Buffer.size_ofFn ..)
-  let y := IndexArray.ofBuffer b64 (Buffer.size_ofFn ..)
+  let x := IndexArray.ofBuffer b32 (Buffer.Lemmas.size_ofFn ..)
+  let y := IndexArray.ofBuffer b64 (Buffer.Lemmas.size_ofFn ..)
   check (width x == 32 && width y == 64) "ofBuffer width"
   check (addr32 x == addr b32 && addr64 y == addr b64) "ofBuffer copies"
   check (agrees x (Array.ofFn fun i => (f32 i).toNat)) "ofBuffer entries (32-bit)"

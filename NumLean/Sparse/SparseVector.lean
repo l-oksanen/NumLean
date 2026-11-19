@@ -106,11 +106,11 @@ references to the vector. The index conversion `toFin` is in it, out of the call
 /-- The run-time body of `get` (`get_eq_getImpl`): the index goes through `IndexType.toUSize`, and the search
 and the value read run on machine words (`SparseVector.Internal.getUSize`: one match on the storage of the
 positions, a bisection on `USize` positions over unboxed entries, `HasFlatRepr.uget` of the value, no
-allocation). The sizes are tested by `getFit`: `fitsWord` of the sizes of the arrays (the constant `true` in
-compiled code) and one comparison of scalars on the length `nI`, which is the size of no storage; where that
+allocation). The sizes are tested by `getFit`: `fitsWord` of the storage of the values (the constant `true` in
+compiled code) and one comparison of scalars each on the number of stored entries and the length `nI`; where that
 test fails, the `Nat` search of `get` (`Internal.getCold`) runs. Every argument is read, none consumed. -/
 @[inline] def getImpl (x : SparseVector X I) (i : I) : X :=
-  if h : Internal.getFit nI x.nnz nX then
+  if h : Internal.getFit x.values nI then
     Internal.getUSize x.pattern x.values (Internal.getFit_spec h) (IndexType.toUSize i)
   else Internal.getCold x i
 
@@ -192,7 +192,7 @@ theorem toDense_ofDense [BEq X] [LawfulBEq X] (x : Tensor X I) : toDense (ofDens
     (Internal.getElem_keptIndices nI _) (Internal.bounded_keptIndices nI _)
     (fun k => by simp [Internal.mem_keptPositions, kept])
     (fun j => (getElem_toDense_index v j).trans
-      (Tensor.getElem_ofFn (fun j => x[(fromFin kept[j] : I)]) j))
+      (Tensor.Lemmas.getElem_ofFn (fun j => x[(fromFin kept[j] : I)]) j))
     (fun i h => getElem_toDense_of_forall_ne v i h)
 
 attribute [irreducible] ofDense
@@ -260,43 +260,43 @@ def addSamePattern (x y : SparseVector X I) (h : x.pattern = y.pattern) : Sparse
 omit [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K] in
 theorem toDense_zero [Zero X] [Zero K] [HasFlatRepr.LawfulZero X Ks] :
     toDense (0 : SparseVector X I) = 0 :=
-  Tensor.ext fun i => (getElem_toDense_of_forall_ne _ i fun k => k.elim0).trans
-    (Tensor.getElem_zero i).symm
+  Tensor.Lemmas.ext fun i => (getElem_toDense_of_forall_ne _ i fun k => k.elim0).trans
+    (Tensor.Lemmas.getElem_zero i).symm
 
 variable [Zero X] [LawfulRingOps K] [LawfulTensorRingOps Ks K] [HasFlatRepr.LawfulZero X Ks]
 
 theorem toDense_smul [SMul K X] [HasFlatRepr.LawfulSMul K X Ks] (a : K) (x : SparseVector X I) :
     toDense (a • x) = a • toDense x :=
-  Tensor.ext fun i => by
-    rw [getElem_toDense, Tensor.getElem_smul, getElem_toDense]
+  Tensor.Lemmas.ext fun i => by
+    rw [getElem_toDense, Tensor.Lemmas.getElem_smul, getElem_toDense]
     exact Tensor.Internal.entry_map x.values (x.indices.findSorted 0 x.nnz (toFin i).1) _ (a • ·)
-      (HasFlatRepr.smul_zero_of_flat a) fun k => Tensor.getElem_smul a x.values k
+      (HasFlatRepr.smul_zero_of_flat a) fun k => Tensor.Lemmas.getElem_smul a x.values k
 
 theorem toDense_neg [Neg X] [HasFlatRepr.LawfulNeg X Ks] (x : SparseVector X I) :
     toDense (-x) = -toDense x :=
-  Tensor.ext fun i => by
-    rw [getElem_toDense, Tensor.getElem_neg, getElem_toDense]
+  Tensor.Lemmas.ext fun i => by
+    rw [getElem_toDense, Tensor.Lemmas.getElem_neg, getElem_toDense]
     exact Tensor.Internal.entry_map x.values (x.indices.findSorted 0 x.nnz (toFin i).1) _ Neg.neg
-      HasFlatRepr.neg_zero_of_flat fun k => Tensor.getElem_neg x.values k
+      HasFlatRepr.neg_zero_of_flat fun k => Tensor.Lemmas.getElem_neg x.values k
 
 theorem toDense_addSamePattern [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : SparseVector X I)
     (h : x.pattern = y.pattern) : toDense (x.addSamePattern y h) = toDense x + toDense y := by
   obtain ⟨px, vx⟩ := x
   obtain ⟨py, vy⟩ := y
   cases h
-  refine Tensor.ext fun i => ?_
-  rw [getElem_toDense, Tensor.getElem_add, getElem_toDense, getElem_toDense]
+  refine Tensor.Lemmas.ext fun i => ?_
+  rw [getElem_toDense, Tensor.Lemmas.getElem_add, getElem_toDense, getElem_toDense]
   exact Tensor.Internal.entry_add vx (px.indices.findSorted 0 px.nnz (toFin i).1) vy _
-    HasFlatRepr.add_zero_of_flat fun k => Tensor.getElem_add _ _ k
+    HasFlatRepr.add_zero_of_flat fun k => Tensor.Lemmas.getElem_add _ _ k
 
 /-- `axpy` is the dense `a • toDense x + y`. -/
 theorem axpy_eq [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.LawfulSMul K X Ks]
     (a : K) (x : SparseVector X I) (y : Tensor X I) : x.axpy a y = a • toDense x + y :=
-  Tensor.ext fun i => by
+  Tensor.Lemmas.ext fun i => by
     have h := congrArg (fun t => t[i]) (Internal.axpy_eq a x.pattern x.values y)
-    simp only [Tensor.getElem_add, Tensor.getElem_smul, Internal.toDenseFormula,
-      Tensor.getElem_ofFn] at h
-    rw [Tensor.getElem_add, Tensor.getElem_smul, getElem_toDense]
+    simp only [Tensor.Lemmas.getElem_add, Tensor.Lemmas.getElem_smul, Internal.toDenseFormula,
+      Tensor.Lemmas.getElem_ofFn] at h
+    rw [Tensor.Lemmas.getElem_add, Tensor.Lemmas.getElem_smul, getElem_toDense]
     exact h
 
 attribute [irreducible] axpy
@@ -304,8 +304,8 @@ attribute [irreducible] axpy
 theorem toDense_add [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : SparseVector X I) :
     toDense (x + y) = toDense x + toDense y := by
   rw [add_def, add_eq]
-  refine Tensor.ext fun i => ?_
-  rw [Tensor.getElem_add]
+  refine Tensor.Lemmas.ext fun i => ?_
+  rw [Tensor.Lemmas.getElem_add]
   by_cases hv : (toFin i).1 ∈ x.pattern.union y.pattern
   · rw [getElem_toDense, getElem_toDense, getElem_toDense]
     exact Internal.entry_addValues x.pattern y.pattern x.values y.values _ hv

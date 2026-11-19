@@ -166,7 +166,16 @@ public meta def checkDispatchShape (decl formula : Lean.Name) (passesFunction : 
     throwError "{decl}: expected one call of {formula} (the cold branch), found the calls {calls}"
   -- with `coldInstances`, the instance constants of the entry type that the cold branch passes to the formula
   let env ← Lean.getEnv
-  let isColdInstance (c : Lean.Name) : Bool := coldInstances && Lean.Meta.isInstanceCore env c
+  -- (an instance, or the definition that an instance is declared as: a constant whose type is a class)
+  let isClassConstant (c : Lean.Name) : Bool :=
+    match env.find? c with
+    | some info =>
+      match info.type.getForallBody.getAppFn with
+      | .const n _ => Lean.isClass env n
+      | _ => false
+    | none => false
+  let isColdInstance (c : Lean.Name) : Bool :=
+    coldInstances && (Lean.Meta.isInstanceCore env c || isClassConstant c)
   for c in calls do
     unless c == ``Nat.decLt || isClosed c || isKernel c || isFormula c || sizeCalls.contains c ||
         isColdInstance c do

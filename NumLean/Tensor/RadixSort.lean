@@ -8,11 +8,11 @@ public import NumLean.Tensor.Internal.RadixSortSpec
 `Tensor.radixSortAt? s hs bound` is a stable sort permutation of the `n` entries of an index store `s` (the
 `IndexInteger` store of an `IndexArray` of any storage), all below `bound`: the `LookupMap n n` that maps a sorted
 position to a source position, `none` where a size does not fit or a pass is rejected. Its meaning is
-`radixSortAt?_spec`: the permutation is a `StableSortOf` the entries (`Tensor/Bucket.lean`). `radixSort? bound keys` is
+`radixSortAt?_spec`: the permutation is a `StableSortOf` the entries (`Tensor/Indirect.lean`). `radixSort? bound keys` is
 the case of 64-bit keys, a `Buffer UInt64`.
 
 It is an LSD radix sort whose every pass is one call of the stable `bucket?` on a `Buffer UInt64` of digit keys
-(`Tensor/Bucket.lean`), so it is in its own file: the kernel (`Internal/RadixSort.lean`) calls `bucket?`, and
+(`Tensor/Indirect.lean`), so it is in its own file: the kernel (`Internal/RadixSort.lean`) calls `bucket?`, and
 `Bucket.lean` cannot import it. The kernel and its proofs are in `Tensor/Internal/RadixSort.lean` and
 `Tensor/Internal/RadixSortSpec.lean`; `radixSortAt?` is `@[inline]`, so that a caller gets the kernel specialised to its entry type.
 -/
@@ -21,6 +21,8 @@ It is an LSD radix sort whose every pass is one call of the stable `bucket?` on 
 
 namespace NumLean
 namespace Tensor
+
+open NumLean.Tensor.Lemmas
 
 variable {ι : Type} [IndexInteger ι] {n : Nat}
 
@@ -51,7 +53,7 @@ theorem radixSort?_spec (bound : Nat) (keys : Buffer UInt64) (hb : ∀ i : Fin k
     StableSortOf (fun i => keys.getNat! i) perm.get :=
   radixSortAt?_spec (ι := UInt64) keys rfl bound (fun i => keys.getNat! i)
     (fun k hk => by
-      rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ hk, ← Buffer.uget_eq_get]
+      rw [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD, Buffer.Lemmas.getD_of_lt _ _ hk, ← Buffer.Lemmas.uget_eq_get]
       rfl)
     hb h
 

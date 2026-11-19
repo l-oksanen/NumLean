@@ -34,7 +34,7 @@ The kernel is the one product kernel that does not run the segment walk (`segmen
 walk it took 23 to 25 % more time on the 5-point Laplacian (`Kernels.lean`; the record of Phase 5 has the
 numbers).
 The entries of `x`, of the values and of the output are read as the elements of their storages
-(`Tensor.getElem_eq_get_data`), which the specifications of the other product kernels share.
+(`Tensor.Lemmas.getElem_eq_get_data`), which the specifications of the other product kernels share.
 -/
 
 @[expose] public section
@@ -83,10 +83,10 @@ theorem segmentDotLoop_eq_foldSegment (L : CompressedLayout R nOuter nInner) (sx
   have hpos : (L.segmentPosition o t).1 = L.pattern.start o + t.1 := rfl
   simp only [ArrayType.uget_eq]
   congr 2
-  · rw [Tensor.getElem_eq_get_data L.values _
+  · rw [Tensor.Lemmas.getElem_eq_get_data L.values _
       (by rw [L.values.size_data, Nat.mul_one]; exact (L.segmentPosition o t).2)]
     exact ArrayType.get_congr _ (hK.trans hpos.symm) _ _
-  · rw [Tensor.getElem_eq_get_data x _ (by rw [x.size_data, Nat.mul_one]; exact (L.innerIndex _).2)]
+  · rw [Tensor.Lemmas.getElem_eq_get_data x _ (by rw [x.size_data, Nat.mul_one]; exact (L.innerIndex _).2)]
     refine ArrayType.get_congr _ ?_ _ _
     have hks : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat < size sx := by
       rw [hK, hx]; exact (L.segmentPosition o t).2
@@ -149,7 +149,7 @@ theorem getElem_segmentProductKernel (L : CompressedLayout R nOuter nInner) (sp 
     by_cases hko : k = o
     · simp only [hko, ↓reduceIte, w]
     · simp only [hko, ↓reduceIte]
-  rw [Tensor.getElem_eq_get_data _ o (by
+  rw [Tensor.Lemmas.getElem_eq_get_data _ o (by
     show o.1 < ArrayType.size (loop 0 (toUSize (uget sp 0 h0)) s0).1
     rw [(loop 0 (toUSize (uget sp 0 h0)) s0).2, hno]; exact o.2)]
   change obs (loop 0 (toUSize (uget sp 0 h0)) s0) = _
