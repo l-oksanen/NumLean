@@ -184,9 +184,10 @@ run_meta do
 dispatch, asserted by `checkNestedDispatch` against `rowMatrixFormula` and `scatterMatrixFormula` (the
 sizes `nOuter`, `nInner` are variables, so that both size tests run), no closure and no instance object in
 the family, the 32-bit and 64-bit stores read as packed words, the unboxed floats
-read and written in place (`ureadFloat`, `uwriteFloat`). The loop over the stored positions of a segment
-(`rowAxpyLoop`, `scatterAxpyLoop`, one copy per storage of the indices) and the loop over the segments
-(`rowMatrixLoop`, `scatterMatrixLoop`, one copy per storage of the pointers) pass the hot-path preset with
+read and written in place (`ureadFloat`, `uwriteFloat`). Both kernels are the segment walk
+(`CompressedPattern.Internal.segmentWalk`) with the steps `rowMatrixStep` and `scatterMatrixStep`. The loop
+over the stored positions of a segment (`segmentWalkSegment`, one copy per storage of the indices) and the loop
+over the segments (`segmentWalk`, one copy per storage of the pointers) pass the hot-path preset with
 nothing exempted: no `Nat` operation, no boxing, no allocation; so does the innermost loop over the `nL`
 entries of a row, `addScaledBlock.loop`. -/
 
@@ -199,8 +200,8 @@ entries of a row, `addScaledBlock.loop`. -/
   CompressedLayout.Internal.scatterMatrix L B
 
 /-- The checks of one matrix kernel: `probe` is the probe, `axpy` the name of the loop over the stored
-positions of a segment, `outer` the name of the loop over the segments, `formula` the cold formula of the
-dispatch. -/
+positions of a segment (`segmentWalkSegment`), `outer` the name of the loop over the segments
+(`segmentWalk`), `formula` the cold formula of the dispatch. -/
 meta def checkMatrixKernel (probe axpy outer formula : Lean.Name) : Lean.CoreM Unit := do
   checkNestedDispatch probe formula
   assertIRLacks probe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
@@ -249,10 +250,10 @@ meta def checkBlockLoop (probes : List Lean.Name) : Lean.CoreM Unit := do
     assertIRLacks d.name ["box ", "unbox ", "Nat."]
 
 run_meta do
-  checkMatrixKernel ``rowMatrixProbe `NumLean.CompressedLayout.Internal.rowAxpyLoop
-    `NumLean.CompressedLayout.Internal.rowMatrixLoop ``CompressedLayout.Internal.rowMatrixFormula
-  checkMatrixKernel ``scatterMatrixProbe `NumLean.CompressedLayout.Internal.scatterAxpyLoop
-    `NumLean.CompressedLayout.Internal.scatterMatrixLoop
+  checkMatrixKernel ``rowMatrixProbe `NumLean.CompressedPattern.Internal.segmentWalkSegment
+    `NumLean.CompressedPattern.Internal.segmentWalk ``CompressedLayout.Internal.rowMatrixFormula
+  checkMatrixKernel ``scatterMatrixProbe `NumLean.CompressedPattern.Internal.segmentWalkSegment
+    `NumLean.CompressedPattern.Internal.segmentWalk
     ``CompressedLayout.Internal.scatterMatrixFormula
   checkBlockLoop [``rowMatrixProbe, ``scatterMatrixProbe]
 

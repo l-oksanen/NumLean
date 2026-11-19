@@ -35,38 +35,6 @@ example (xs : Rs)
       else acc := by
   intro k acc; rw [segmentDotLoop]
 
-example (bs : Rs) (nL dst : USize) (nj nOut : Nat) (hbs : ArrayType.size bs = nj * nL.toNat)
-    (hnj : nj * nL.toNat < USize.size)
-    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nj)
-    (hdst : dst.toNat + nL.toNat ≤ nOut) (hm : nOut < USize.size) :
-    ∀ (k : USize) (s : { y : Rs // ArrayType.size y = nOut }),
-      rowAxpyLoop sx vals bs nL dst stop nj nOut hstop hv hbs hnj hb hdst hm k s.1 s.2 =
-        if hk : k < stop then
-          (fun s : { y : Rs // ArrayType.size y = nOut } =>
-            rowAxpyLoop sx vals bs nL dst stop nj nOut hstop hv hbs hnj hb hdst hm (k + 1) s.1 s.2)
-          (have hks := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hstop
-           have hj := USize.toNat_mul_block (toUSize (uget sx k hks)) nL nj (hb k hks) hnj
-           addScaledBlock (ArrayType.uget vals k (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hv)) bs
-             (toUSize (uget sx k hks) * nL) dst nL nOut (by rw [hbs]; exact hj.2) (by rw [hbs]; exact hnj)
-             hdst hm s.1 s.2)
-        else s := by
-  intro k s; rw [rowAxpyLoop]
-
-example (bs : Rs) (nL src : USize) (ni nM : Nat) (hsrc : src.toNat + nL.toNat ≤ ArrayType.size bs)
-    (hbs : ArrayType.size bs < USize.size) (hnM : ni * nL.toNat = nM) (hm : nM < USize.size)
-    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < ni) :
-    ∀ (k : USize) (s : { y : Rs // ArrayType.size y = nM }),
-      scatterAxpyLoop sx vals bs nL src stop ni nM hstop hv hsrc hbs hnM hm hb k s.1 s.2 =
-        if hk : k < stop then
-          (fun s : { y : Rs // ArrayType.size y = nM } =>
-            scatterAxpyLoop sx vals bs nL src stop ni nM hstop hv hsrc hbs hnM hm hb (k + 1) s.1 s.2)
-          (have hks := Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hstop
-           have hj := USize.toNat_mul_block (toUSize (uget sx k hks)) nL ni (hb k hks) (hnM ▸ hm)
-           addScaledBlock (ArrayType.uget vals k (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hv)) bs
-             src (toUSize (uget sx k hks) * nL) nL nM hsrc hbs (hnM ▸ hj.2) hm s.1 s.2)
-        else s := by
-  intro k s; rw [scatterAxpyLoop]
-
 example {Ks : Type} [ArrayType Ks R] {nnz nInner nOuter : Nat} (hx : size sx = nnz)
     (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner) (N : Nat)
     (step : (k j o : USize) → k.toNat < nnz → j.toNat < nInner → o.toNat < nOuter → (out : Ks) →
@@ -137,46 +105,6 @@ example (xs : Rs)
             (min (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho))) nx) (toNat_min_le _ _))
         else s := by
   intro o cur s; rw [segmentProductLoop]; rfl
-
-example (bs : Rs) (nL : USize) (nj nO : Nat) (hbs : ArrayType.size bs = nj * nL.toNat)
-    (hnj : nj * nL.toNat < USize.size) (hnO : no.toNat * nL.toNat = nO) (hm : nO < USize.size)
-    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nj) :
-    ∀ (o cur : USize) (s : { y : Rs // ArrayType.size y = nO }),
-      rowMatrixLoop sp sx vals bs no nx nL nj nO (no_lt_size sp hp no hno) hnx hnv hbs hnj hnO hm hb o cur
-        s.1 s.2 =
-        if ho : o < no then
-          (fun (cur : USize) (s : { y : Rs // ArrayType.size y = nO }) =>
-            rowMatrixLoop sp sx vals bs no nx nL nj nO (no_lt_size sp hp no hno) hnx hnv hbs hnj hnO hm hb
-              (o + 1) cur s.1 s.2)
-          (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho)))
-          ((fun (stop : USize) (hstop : stop.toNat ≤ nx.toNat) =>
-            rowAxpyLoop sx vals bs nL (o * nL) stop nj nO (Nat.le_trans hstop hnx)
-              (Nat.le_trans hstop hnv) hbs hnj hb
-              (hnO ▸ (USize.toNat_mul_block o nL no.toNat (USize.lt_iff_toNat_lt.mp ho) (hnO ▸ hm)).2) hm cur
-              s.1 s.2)
-            (min (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho))) nx) (toNat_min_le _ _))
-        else s := by
-  intro o cur s; rw [rowMatrixLoop]; rfl
-
-example (bs : Rs) (nL : USize) (ni nM : Nat) (hbs : ArrayType.size bs = no.toNat * nL.toNat)
-    (hnoL : no.toNat * nL.toNat < USize.size) (hnM : ni * nL.toNat = nM) (hm : nM < USize.size)
-    (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < ni) :
-    ∀ (o cur : USize) (s : { y : Rs // ArrayType.size y = nM }),
-      scatterMatrixLoop sp sx vals bs no nx nL ni nM (no_lt_size sp hp no hno) hnx hnv hbs hnoL hnM hm hb o
-        cur s.1 s.2 =
-        if ho : o < no then
-          (fun (cur : USize) (s : { y : Rs // ArrayType.size y = nM }) =>
-            scatterMatrixLoop sp sx vals bs no nx nL ni nM (no_lt_size sp hp no hno) hnx hnv hbs hnoL hnM hm
-              hb (o + 1) cur s.1 s.2)
-          (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho)))
-          ((fun (stop : USize) (hstop : stop.toNat ≤ nx.toNat) =>
-            scatterAxpyLoop sx vals bs nL (o * nL) stop ni nM (Nat.le_trans hstop hnx)
-              (Nat.le_trans hstop hnv)
-              (by rw [hbs]; exact (USize.toNat_mul_block o nL no.toNat (USize.lt_iff_toNat_lt.mp ho) hnoL).2)
-              (by rw [hbs]; exact hnoL) hnM hm hb cur s.1 s.2)
-            (min (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho))) nx) (toNat_min_le _ _))
-        else s := by
-  intro o cur s; rw [scatterMatrixLoop]; rfl
 
 example {Ks : Type} [ArrayType Ks R] {nnz nInner : Nat} (hx : size sx = nnz)
     (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner) (N : Nat)
