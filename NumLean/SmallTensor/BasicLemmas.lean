@@ -49,22 +49,6 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs]
 
 variable {m n : Nat}
 
-instance {r : Rank} {s : Shape r} : GetElem (SmallTensor R s) (FinHTuple s) R (fun _ _ => True) where
-  getElem x i _ := x.get i
-
-instance : GetElem (R^⟦n⟧) (Fin n) R (fun _ _ => True) where
-  getElem x i _ := x.get (ix1 i)
-
-instance : GetElem (R^⟦n⟧) Nat R (fun _ i => i < n) where
-  getElem x i h := x.get (ix1 ⟨i, h⟩)
-
-instance : GetElem (R^⟦m, n⟧) (Fin m × Fin n) R (fun _ _ => True) where
-  getElem x ij _ := x.get (ix2 ij.1 ij.2)
-
-instance : GetElem (R^⟦m, n⟧) (Nat × Nat) R
-    (fun _ ij => ij.1 < m ∧ ij.2 < n) where
-  getElem x ij h := x.get (ix2 ⟨ij.1, h.1⟩ ⟨ij.2, h.2⟩)
-
 section Laws
 
 variable {r : Rank} {s : Shape r}
