@@ -1700,6 +1700,9 @@ Workflow-step-build: changed
    `checkNestedDispatch` and the "one call per branch" rule of `Storage/Internal/IndexArray/Dispatch.lean`; if the
    specialiser defeats the combinator, stop with a `decision` showing the IR, do not work around it with copies.
    The template is explained once, in the combinator's docstring.
+   **Closed, not unified** (the owner's decision of 2026-11-19 on step s21, option B): the specialiser defeats a
+   combinator that takes the kernel as a function, so the per-operation ladders stay as they are; no class-based
+   combinator, no generated ladders. The cause and the count of the ladders that stay are in the record, section 4.
 3. **Store invariant.** "Pushing onto a store gives this list" is proved five ways (`StoreHolds`, `Inv` of
    `OfDenseSpec`, `entryList_push`, `RunsOf`, the `uget_positionsSegment_*`/`uget_prefixLoop_*` families). One
    `toList` view of `IndexInteger.Store` with `toList_push` and the filter-push fold lemma in
@@ -1737,8 +1740,9 @@ Workflow-step-build: changed
 
 **Exit criterion:** build, `lake test`, IR tests (properties unchanged), `lint-layout.sh`; `spmv`, `bsrmv` within
 budget and `select` by Rule 6, gated runs appended to `perf/kernels/`; the record gives, per item, the lines before
-and after and what was not unified and why. The seven loops of item 1 and the ladders of item 2 exist once (plus
-recorded exceptions). The element-access IR tests of item 8 pass and its benchmark is within budget.
+and after and what was not unified and why. The seven loops of item 1 exist once (plus recorded exceptions); the
+ladders of item 2 stay per operation (decision of 2026-11-19, record section 4). The element-access IR tests of
+item 8 pass and its benchmark is within budget.
 
 ### Phase 5 record
 
@@ -1859,6 +1863,37 @@ Step s19: `decideMem`, `sortedLT_toList` and `eq_of_mem` (namespace `SparseVecto
   - `addValues` and `Pattern.union` compute the merge once, into an `Array`, outside `Tensor.ofFn`/`IndexArray.ofFn`. The closure of the old `Pattern.union` recomputed `unionList`, a `Finset.sort`, at every entry; the closure of a first version of `addValues` recomputed `mergeList` at every entry.
 
 - Step s20 (item 4, the merge spec): `mergeLoop_sim` keeps its own induction on the number of entries left (`d`). `mergeLoop` has two pointers `i`, `j` and one of them moves at each step, with a three-way branch on the keys; its work is not a range of one counter, so `rangeLoop_eq_foldl`/`rangeLoop_eq_foldl_dep` do not describe it, and it is not a `Fin.foldl` or a native fold of `Loop/`. The induction is the simulation of `mergeList` (one `mergeList_cons_cons` per step); what changed is that the store half of each push is `toList_push` through `entryList_push`. The `Nat.mul` of the loop: `Tests/IR/SparseVectorIR.lean` (`addProbe`) still needs its `Nat.mul` exemption. With it removed, the specialised copy of `mergeLoop` reports six `Nat.mul`, all the byte-size arithmetic of `Buffer.push` and `HasFlatRepr.push` on the output buffers (section 5 counted eight before the step, the two reads of the equal case included); the reads are now `HasFlatRepr.uget` at `USize` offsets. The exemption therefore stays, for the pushes only; no assertion is weakened, and the docstring and comment of the test say so.
+
+- Step s21 (item 2, the dispatch): **closed as not unified, by the owner's decision of 2026-11-19 (option B).** No code
+  of the s21 prototype is kept (`c07b38d`, reverted), and the steps that only ported operations to a combinator are
+  dropped. The cause: the base-phase pass `eagerLambdaLifting` (`Lean/Compiler/LCNF/Passes.lean`) runs before
+  `specialize` and lifts a local lambda with instance binders out of a declaration that is not inlined. A combinator
+  that takes the kernel as `{ι κ} → [IndexInteger ι] → [IndexInteger κ] → … → Option α` and calls it from named
+  `@[specialize]` levels therefore receives the kernel as a lifted `_elam_n`, passed as a `pap` with the
+  `IndexInteger` instances as closed constants; the kernel is compiled once, generic, and its loop reads entries
+  through `app` (`Tests/IR/SparseMatrixDiagonalIR.lean` failed: `app` in the family of `diagonalProbe`, `pap` in that
+  of `diagonalTier1Probe`). Making the levels `@[inline]` gives one shared kernel copy with the instance objects as
+  closed constants, and a width tag `(w : W) → Store w.Elem → …` instead of the instance binder gives one copy and 14
+  `app`/`pap` (the specialiser does not specialise on a data argument). The ladders avoid this because `withStorage`
+  is `@[inline]` and its function is beta-reduced at a fixed `ι` before the pass. Whether the width is dispatched at
+  run time inside `IndexArray` or is a type parameter of the structures is left to the later index-storage plan
+  (decision 5). The ladders that stay, each with its formula and its `_eq` per level:
+  - eleven two-level ladders (outer `withStorage`, a named `@[specialize]` inner level, a named fallback wrapper
+    around the kernel): on the pattern `diagonal` (`SparseMatrixDiagonal/Dispatch.lean`), `segmentProduct`
+    (`SparseMatrixProduct/RowDispatch.lean`), `scatterProduct` (`ScatterDispatch.lean`), `rowMatrix` and
+    `scatterMatrix` (`MatrixDispatch.lean`), `blockProduct` and `blockScatter` (`BlockMatrixProduct/RowDispatch.lean`,
+    `ScatterDispatch.lean`), `mirrorFold` (`SparseMatrixSymmetry/Dispatch.lean`), `submatrixAt`
+    (`SparseMatrixSubmatrix/Dispatch.lean`, at three output types) and `positions` (`Tensor/Internal/Compressed/Positions.lean`,
+    at three output types and `Nat`); on two `IndexArray`s `SparseVector.add` (`SparseVector/MergeDispatch.lean`);
+  - fifteen one-level ladders (one `withStorage` whose function is one call): `compress` (`CooTensor/CompressDispatch.lean`)
+    and `countOffsets` (`Tensor/Internal/CountOffsetsDispatch.lean`), each once per output type; `gather`
+    (`IndexArrayGather.lean`), `gatherAt` (`GatherAt/GatherAt.lean`), `compressByInner`, COO `toDense`
+    (`CooTensor/ToDenseSpec.lean`), CSC `toDense`, `SparseVector.axpy` and `SparseVector.toDense`; and the six
+    operations of `IndexArray` itself (`foldl`, `map`, `isBounded`, `isSorted`, `isOffsetsValid`, `findSorted`,
+    `Storage/Internal/IndexArray/Kernels.lean`).
+  The template stays explained once, in `Storage/Internal/IndexArray/Dispatch.lean`. The files of section 6, item 2
+  have the same lines as at `1416f08` except `MergeDispatch.lean` (138 → 251, step s19, the formula of `add`); no
+  combinator file was created.
 
 #### 5. Element access before the changes
 
@@ -2179,6 +2214,7 @@ tests, the benchmark) are added by that step with their lines. The column "lines
 - Step s18 (the list model moved to `Add.lean`, `map_fst_mergeList`): `lake build NumLean.Sparse.Internal.SparseVector.Add NumLean.Sparse.Internal.SparseVector.MergeSpec` and dependents (see the step summary), no warning line.
 - Step s19 (one model for `add`): `lake build NumLeanAll Tests tests`: `Build completed successfully (8375 jobs).`, no warning line. This builds `Tests/IR/SparseVectorIR.lean`, whose assertions are unchanged and which names `addFormula`, and `Tests/Sparse/SparseVectorAddRun.lean`, whose model is now the library's `SparseVector.Internal.mergeList` and whose `kernelRuns` check is unchanged. `lake exe tests` ends with `tests done!`, exit 0. `scripts/lint-layout.sh` exits 0. `AGENTS.md` was regenerated: `Sparse/Internal/` has 63 files and `Sparse/Internal/SparseVector/` 11. `git grep` finds none of `MergesTo`, `mergeValues`, `sorted_bounded_of_mergesTo` or `Union.lean` in `NumLean`, `Tests` or `Benchmarks`. Line counts: `Add.lean` 369 → 386, `MergeSpec.lean` 528 → 367, `MergeDispatch.lean` 138 → 251, `SparseVectorPattern.lean` 102 → 157, and `Union.lean` (109) is deleted. Net: 1246 → 1161 lines.
 - Step s20 (merge spec through `toList`, `mergeLoop` reads at `USize` offsets): `lake build NumLeanAll Tests tests`, `lake exe tests` and `scripts/lint-layout.sh`: see the answer of the step; `Tests/IR/SparseVectorIR.lean` builds with the assertions unchanged (the `Nat.mul` exemption of `addProbe` stays, for the pushes, six `Nat.mul` in a `mergeLoop` copy without it). `Tests/Sparse/SparseVectorAddRun.lean` is unchanged and passes in the tests binary.
+- Step s21 (item 2 closed as not unified): no code changed; only this note (the text of item 2, the exit criterion, Phase 6 item 2, record section 4). `git status` lists only `ai/notes/sparse_merge_plan.md`; `scripts/lint-layout.sh` exits 0; `AGENTS.md` needs no regeneration (no module added or removed).
 - The after-values of the IR (and the benchmarks) of this section are the exit criterion of the phase: the element-access IR tests and
   the benchmark of item 8 are what the later steps add; this section is what they are compared with.
 
@@ -2190,7 +2226,8 @@ Workflow-step-build: changed
    deleted; a public operation calls the layout operation. Each theorem exists once per format, not once per tier.
 2. **Tier 1 holds the definition a reader checks.** A tier-1 operation is not `:= Internal.op …`: its body is the
    logical definition (the formula), and the kernel is attached under `Internal/` the way the rest of NumLean does
-   it without `implemented_by` (decision 4): the dispatch of Phase 5 is the run-time body, proved equal. If that
+   it without `implemented_by` (decision 4): the dispatch of Phase 5 (the existing per-operation ladder, item 2 of
+   Phase 5 being closed as not unified) is the run-time body, proved equal. If that
    costs the kernel its code generation, tier 1 keeps the dispatch call and the *statement* right below it gives the
    formula; either way no tier-1 statement mentions an `Internal.` name (`keptPositions`, `keptIndices`,
    `mergeValues`, `transposeCoo` get public names or the statements are restated without them).
