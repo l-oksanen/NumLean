@@ -81,7 +81,8 @@ theorem toVector_tensorScatterAdd {m n : Nat} {r : Rank} {shape : Shape r}
 
 end ArrayType
 
-/-- The construction of the instance `TensorScatterAddOps Ks K` (declared in `Interface/Host/TensorScatter.lean`). -/
+/-- The construction of the instance `TensorScatterAddOps Ks K` (declared in
+`Interface/Host/TensorScatter.lean`). -/
 @[instance_reducible] def Internal.instTensorScatterAddOpsOfArrayType {Ks : Type} {K : Type} [Add K]
     [ArrayType Ks K] [HasDefaultFlatRepr K Ks] : TensorScatterAddOps Ks K where
   tensorScatterAdd := ArrayType.tensorScatterAdd

@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Algebra.Prod
-public import NumLean.Loop.Internal.ProdFold
+public import NumLean.Loop.RcoLoops
 public import NumLean.Storage.HasFlatRepr
 public import NumLean.Storage.HasFlatReprLemmas
 

@@ -156,7 +156,9 @@ theorem hi64_le_of_not_lt {lo hi : Nat} (h : ¬ lo64 lo hi < hi64 hi) : (hi64 hi
 
 end RcoNatFast
 
-@[always_inline, inline] instance instRcoNativeStepNat : RcoNativeStep Nat where
+/-- The construction of the instance `RcoNativeStep Nat` (declared in `Loop/RcoFold.lean`). -/
+@[always_inline, inline, instance_reducible]
+def Internal.instRcoNativeStepNat  : RcoNativeStep Nat where
   next i := i + 1
   measure xs i := xs.upper - i
   le_refl := Nat.le_refl
@@ -224,7 +226,11 @@ end RcoNatFast
       show lower ≤ maskNat j
       rw [maskNat_eq (by omega)]; omega
 
-@[always_inline, inline] instance instRcoNativeStepInt : RcoNativeStep Int where
+attribute [local instance] Internal.instRcoNativeStepNat
+
+/-- The construction of the instance `RcoNativeStep Int` (declared in `Loop/RcoFold.lean`). -/
+@[always_inline, inline, instance_reducible]
+def Internal.instRcoNativeStepInt  : RcoNativeStep Int where
   next i := i + 1
   measure xs i := (xs.upper - i).toNat
   le_refl := by
@@ -243,7 +249,11 @@ end RcoNatFast
     intro i j h
     omega
 
-@[always_inline, inline] instance instRcoNativeStepUInt64 : RcoNativeStep UInt64 where
+attribute [local instance] Internal.instRcoNativeStepInt
+
+/-- The construction of the instance `RcoNativeStep UInt64` (declared in `Loop/RcoFold.lean`). -/
+@[always_inline, inline, instance_reducible]
+def Internal.instRcoNativeStepUInt64  : RcoNativeStep UInt64 where
   next i := i + 1
   measure xs i := xs.upper.toNat - i.toNat
   le_refl := by
@@ -268,7 +278,11 @@ end RcoNatFast
     rw [UInt64.le_iff_toNat_le, UInt64.toNat_add_one_of_lt h]
     exact UInt64.lt_iff_toNat_lt.mp h
 
-@[always_inline, inline] instance instRcoNativeStepUSize : RcoNativeStep USize where
+attribute [local instance] Internal.instRcoNativeStepUInt64
+
+/-- The construction of the instance `RcoNativeStep USize` (declared in `Loop/RcoFold.lean`). -/
+@[always_inline, inline, instance_reducible]
+def Internal.instRcoNativeStepUSize  : RcoNativeStep USize where
   next i := i + 1
   measure xs i := xs.upper.toNat - i.toNat
   le_refl := by
@@ -293,6 +307,8 @@ end RcoNatFast
     rw [USize.le_iff_toNat_le, USize.toNat_add_one_of_lt h]
     exact USize.lt_iff_toNat_lt.mp h
 
+attribute [local instance] Internal.instRcoNativeStepUSize
+
 theorem int64_toInt_add_one_of_lt {i j : Int64} (h : i < j) : (i + 1).toInt = i.toInt + 1 := by
   have h1 : i.toInt < j.toInt := Int64.lt_iff_toInt_lt.mp h
   have h2 := Int64.toInt_lt j
@@ -300,7 +316,9 @@ theorem int64_toInt_add_one_of_lt {i j : Int64} (h : i < j) : (i + 1).toInt = i.
   rw [Int64.toInt_add, Int64.toInt_one]
   exact Int.bmod_eq_of_le (by omega) (by omega)
 
-@[always_inline, inline] instance instRcoNativeStepInt64 : RcoNativeStep Int64 where
+/-- The construction of the instance `RcoNativeStep Int64` (declared in `Loop/RcoFold.lean`). -/
+@[always_inline, inline, instance_reducible]
+def Internal.instRcoNativeStepInt64  : RcoNativeStep Int64 where
   next i := i + 1
   measure xs i := (xs.upper.toInt - i.toInt).toNat
   le_refl := by
@@ -325,6 +343,8 @@ theorem int64_toInt_add_one_of_lt {i j : Int64} (h : i < j) : (i + 1).toInt = i.
     rw [Int64.le_iff_toInt_le, int64_toInt_add_one_of_lt h]
     exact Int64.lt_iff_toInt_lt.mp h
 
+attribute [local instance] Internal.instRcoNativeStepInt64
+
 theorem int32_toInt_add_one_of_lt {i j : Int32} (h : i < j) : (i + 1).toInt = i.toInt + 1 := by
   have h1 : i.toInt < j.toInt := Int32.lt_iff_toInt_lt.mp h
   have h2 := Int32.toInt_lt j
@@ -332,7 +352,9 @@ theorem int32_toInt_add_one_of_lt {i j : Int32} (h : i < j) : (i + 1).toInt = i.
   rw [Int32.toInt_add, Int32.toInt_one]
   exact Int.bmod_eq_of_le (by omega) (by omega)
 
-@[always_inline, inline] instance instRcoNativeStepInt32 : RcoNativeStep Int32 where
+/-- The construction of the instance `RcoNativeStep Int32` (declared in `Loop/RcoFold.lean`). -/
+@[always_inline, inline, instance_reducible]
+def Internal.instRcoNativeStepInt32  : RcoNativeStep Int32 where
   next i := i + 1
   measure xs i := (xs.upper.toInt - i.toInt).toNat
   le_refl := by
@@ -356,6 +378,8 @@ theorem int32_toInt_add_one_of_lt {i j : Int32} (h : i < j) : (i + 1).toInt = i.
     intro i j h
     rw [Int32.le_iff_toInt_le, int32_toInt_add_one_of_lt h]
     exact Int32.lt_iff_toInt_lt.mp h
+
+attribute [local instance] Internal.instRcoNativeStepInt32
 
 /-! ### The run-time body of the loop
 
@@ -511,16 +535,21 @@ end Fast
     · exact (foldRcoNativeCore_eq xs.lower xs.upper _ _ _ f).symm
   · exact (foldRcoNativeCore_eq xs.lower xs.upper i hlo acc f).symm
 
-@[always_inline, inline, default_instance low] instance instFoldEntriesRcoNative {α : Type u}
-    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] :
-    FoldEntries (Std.Rco α) α inferInstance where
+/-- The construction of the instance `FoldEntries (Std.Rco α) α inferInstance` (declared in
+`Loop/RcoFold.lean`). -/
+@[always_inline, inline, instance_reducible] def Internal.instFoldEntriesRcoNative {α : Type u}
+    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] : FoldEntries (Std.Rco α) α inferInstance where
   entries := rcoNativeEntries
 
-@[always_inline, inline, default_instance low] instance instFoldRcoNative {α : Type u}
-    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] :
-    Fold (Std.Rco α) where
+attribute [local instance] Internal.instFoldEntriesRcoNative
+
+/-- The construction of the instance `Fold (Std.Rco α)` (declared in `Loop/RcoFold.lean`). -/
+@[always_inline, inline, instance_reducible] def Internal.instFoldRcoNative {α : Type u}
+    [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] : Fold (Std.Rco α) where
   fold xs init f :=
     foldRcoNativeLoop xs xs.upper rfl xs.lower (RcoNativeStep.le_refl xs.lower) init f
+
+attribute [local instance] Internal.instFoldRcoNative
 
 instance (priority := low) instLawfulFoldRcoNative {α : Type u}
     [LE α] [LT α] [DecidableLT α] [RcoNativeStep α] [LawfulRcoNativeStep α] :

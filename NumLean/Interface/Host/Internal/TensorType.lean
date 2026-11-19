@@ -85,8 +85,11 @@ def swapSliceSelf {n : Nat} {r : Rank} {shape : Shape r}
 
 end ArrayType
 
-/-- The construction of the instance `TensorType Ks` (declared in `Interface/Host/TensorType.lean`). -/
-@[instance_reducible] def Internal.instTensorTypeKs {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] : TensorType Ks where
+/-- The construction of the instance `TensorType Ks` (declared in `Interface/Host/TensorType.lean`).
+-/
+@[instance_reducible]
+def Internal.instTensorTypeKs {Ks : Type} {K : Type} [ArrayType Ks K]
+    [HasDefaultFlatRepr K Ks] : TensorType Ks where
   copyGather := ArrayType.copyGather
   toVector_copyGather := ArrayType.toVector_copyGather
   copySlice := ArrayType.copySlice

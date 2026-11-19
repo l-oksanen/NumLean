@@ -3,8 +3,7 @@ module
 public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Index.Internal.Descriptor
-public import NumLean.Loop.Internal.HTupleFold
-public import NumLean.Loop.Internal.HTupleForAllIn
+public import NumLean.Loop.HTupleLoops
 public import NumLean.Index.Layout
 public import NumLean.Index.FinHTupleMapLemmas
 public import NumLean.Index.Internal.LayoutInjective

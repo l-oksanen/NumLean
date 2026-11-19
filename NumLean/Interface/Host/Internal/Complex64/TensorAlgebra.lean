@@ -75,8 +75,10 @@ def tensorGemmNew {an bn : Nat} {rb ri rj rk : Rank}
 
 end Complex64
 
-/-- The construction of the instance `TensorRingOps (Buffer Complex64) Complex64` (declared in `Interface/Host/Complex64/TensorAlgebra.lean`). -/
-@[instance_reducible] def Internal.instTensorRingOpsBufferComplex64  : TensorRingOps (Buffer Complex64) Complex64 where
+/-- The construction of the instance `TensorRingOps (Buffer Complex64) Complex64` (declared in
+`Interface/Host/Complex64/TensorAlgebra.lean`). -/
+@[instance_reducible]
+def Internal.instTensorRingOpsBufferComplex64  : TensorRingOps (Buffer Complex64) Complex64 where
   tensorSum := ArrayType.tensorSum
   tensorAxpy := ArrayType.tensorAxpy
   tensorAxpySelf := ArrayType.tensorAxpySelf

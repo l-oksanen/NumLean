@@ -83,8 +83,10 @@ def tensorMapSum {R : Type} [Add R] [Zero R] (f : K → R) {r : Rank} {n : Nat} 
 
 end ArrayType
 
-/-- The construction of the instance `TensorKernelOps Ks K` (declared in `Interface/Host/TensorKernel.lean`). -/
-@[instance_reducible] def Internal.instTensorKernelOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]
+/-- The construction of the instance `TensorKernelOps Ks K` (declared in
+`Interface/Host/TensorKernel.lean`). -/
+@[instance_reducible]
+def Internal.instTensorKernelOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]
     [HasDefaultFlatRepr K Ks] [ROps K] : TensorKernelOps Ks K where
   tensorMap f _ _ _ := ArrayType.tensorMap f
   tensorZip f _ _ _ := ArrayType.tensorZip f
@@ -104,7 +106,8 @@ instance instLawfulTensorKernelOpsOfArrayType {Ks : Type} {K : Type} [ArrayType 
   tensorMapMax_eq_foldl := by intros; rfl
   tensorMapSum_eq_vector_tensorSum := by intros; rfl
 
-/-- The construction of the instance `ComplexTensorKernelOps Ks K` (declared in `Interface/Host/TensorKernel.lean`). -/
+/-- The construction of the instance `ComplexTensorKernelOps Ks K` (declared in
+`Interface/Host/TensorKernel.lean`). -/
 @[instance_reducible] def Internal.instComplexTensorKernelOpsOfArrayType {Ks : Type} {K : Type}
     {R : Type} [ROps R] [RCOps R K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] : ComplexTensorKernelOps Ks K where
   tensorMap f _ _ _ _ := ArrayType.tensorMap f

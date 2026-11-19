@@ -5,7 +5,9 @@ public import NumLean.Interface.Host.Internal.TensorAlgebra
 /-!
 # The generic `TensorRingOps`
 
-The generic `TensorRingOps Ks K` (`[RingOps K] [Star K]`), at `low` priority; loops in `Internal/StridedTensorAlgebra.lean`. The exact `LawfulTensorRingOps` instance (at `Array` storage only) is in `Internal/TensorAlgebra.lean`.
+The generic `TensorRingOps Ks K` (`[RingOps K] [Star K]`), at `low` priority; loops in
+`Internal/StridedTensorAlgebra.lean`. The exact `LawfulTensorRingOps` instance (at `Array` storage
+only) is in `Internal/TensorAlgebra.lean`.
 -/
 
 @[expose] public section

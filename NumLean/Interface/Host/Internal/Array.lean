@@ -78,7 +78,8 @@ theorem copyRangeLoop_zero {K : Type w} (src : Array K) (srcOff : Nat) (dst : Ar
 
 end ArrayType
 
-/-- The construction of the instance `ArrayType (Array K) K` (declared in `Interface/Host/Array.lean`). -/
+/-- The construction of the instance `ArrayType (Array K) K` (declared in
+`Interface/Host/Array.lean`). -/
 @[instance_reducible] def Internal.instArrayTypeArray {K : Type w} : ArrayType (Array K) K where
   toArray xs := xs
   ofArray a := a

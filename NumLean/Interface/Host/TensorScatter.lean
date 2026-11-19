@@ -5,7 +5,8 @@ public import NumLean.Interface.Host.Internal.TensorScatter
 /-!
 # The generic `TensorScatterAddOps`
 
-The generic `TensorScatterAddOps Ks K`, at `low` priority. The lawful instance is at `Array` only (`Internal/TensorScatter.lean`), because the float accumulation order is observable.
+The generic `TensorScatterAddOps Ks K`, at `low` priority. The lawful instance is at `Array` only
+(`Internal/TensorScatter.lean`), because the float accumulation order is observable.
 -/
 
 @[expose] public section

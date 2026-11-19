@@ -372,8 +372,10 @@ end Star
 
 end ArrayType
 
-/-- The construction of the instance `TensorRingOps Ks K` (declared in `Interface/Host/TensorAlgebra.lean`). -/
-@[instance_reducible] def Internal.instTensorRingOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]
+/-- The construction of the instance `TensorRingOps Ks K` (declared in
+`Interface/Host/TensorAlgebra.lean`). -/
+@[instance_reducible]
+def Internal.instTensorRingOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]
     [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] : TensorRingOps Ks K where
   tensorSum := ArrayType.tensorSum
   tensorAxpy := ArrayType.tensorAxpy

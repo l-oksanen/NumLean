@@ -24,8 +24,11 @@ lemmas of `Storage/BufferLemmas.lean`, `Storage/BufferOpsLemmas.lean` and
 
 namespace NumLean
 
-/-- The construction of the instance `ArrayType (Buffer K) K` (declared in `Interface/Host/Buffer.lean`). -/
-@[inline, instance_reducible] def Internal.instArrayTypeBuffer {K : Type} {n : Nat} [ByteRepr K n] [NeZero n] : ArrayType (Buffer K) K where
+/-- The construction of the instance `ArrayType (Buffer K) K` (declared in
+`Interface/Host/Buffer.lean`). -/
+@[inline, instance_reducible]
+def Internal.instArrayTypeBuffer {K : Type} {n : Nat} [ByteRepr K n]
+    [NeZero n] : ArrayType (Buffer K) K where
   toArray := Buffer.toArray
   ofArray := Buffer.ofArray
   toArray_ofArray := Buffer.Lemmas.toArray_ofArray

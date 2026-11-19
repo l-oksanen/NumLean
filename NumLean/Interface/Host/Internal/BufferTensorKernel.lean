@@ -92,8 +92,10 @@ def tensorZip (f : K → K → K) {r : Rank} {m n : Nat} {shape : Shape r} (xs :
 
 end Buffer
 
-/-- The construction of the instance `TensorKernelOps (Buffer K) K` (declared in `Interface/Host/BufferTensorKernel.lean`). -/
-@[instance_reducible] def Internal.instTensorKernelOpsBuffer {K : Type} {nb : Nat} [ByteRepr K nb] [NeZero nb] [ROps K]
+/-- The construction of the instance `TensorKernelOps (Buffer K) K` (declared in
+`Interface/Host/BufferTensorKernel.lean`). -/
+@[instance_reducible]
+def Internal.instTensorKernelOpsBuffer {K : Type} {nb : Nat} [ByteRepr K nb] [NeZero nb] [ROps K]
     [HasDefaultFlatRepr K (Buffer K)] : TensorKernelOps (Buffer K) K where
   tensorMap f _ _ _ := Buffer.tensorMap f
   tensorZip f _ _ _ := Buffer.tensorZip f
