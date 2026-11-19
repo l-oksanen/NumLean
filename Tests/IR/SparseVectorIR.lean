@@ -25,8 +25,9 @@ array, the formula `addFormula` once in each cold branch, and nine kernel copies
 whose merge loops read the packed words of both inputs at their widths, with no `box`. The loops pass the
 hot-path preset with three exemptions: the `Nat.shiftRight`/`Nat.mul` of `Buffer.push` and `HasFlatRepr.push`
 on the output buffers (the merge and compaction loops, `mergeLoop` and `compactLoop`, still push with `push`, because
-their output count is not a loop variable, so `Buffer.pushAt` is not used there), the `Nat.mul` of the `Nat` offsets at which `HasFlatRepr.get` reads the
-two entries of a two-sided position (only `SmallTensor.ureadFlat` and `uwriteFlat` were added, not a `USize`-offset `HasFlatRepr.get`),
+their output count is not a loop variable, so `Buffer.pushAt` is not used there), the `Nat.mul` of the `Nat` offsets at which `mergeLoop` still reads the
+two entries of a two-sided position with `HasFlatRepr.get` (`HasFlatRepr.uget` and `uset` at a `USize` offset exist, and the
+COO scatter-add uses them; `mergeLoop` does not yet),
 and the pair that the loop returns once at its exit. The family has no closure and no instance object, and a two-sided entry is one `Float.add`.
 -/
 

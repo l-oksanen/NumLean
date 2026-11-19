@@ -13,8 +13,7 @@ output starts at `0` (`ArrayType.replicate`, the storage of `Tensor.replicate 0`
 `out[idx[k]] := out[idx[k]] + vals[k] * xo` is written in place. An output entry so receives its
 additions in increasing stored position, from `0`, the stored value on the left: the order of
 `CompressedLayout.foldInner`, so at `Float64` the kernel gives the bits of the fold. Two segments
-that store the same inner index add into the same output entry one after the other, the law of
-`CooTensor.Internal.scatterAddLoop`.
+that store the same inner index add into the same output entry one after the other: the sequential law of the COO scatter-add (`CooTensor.Internal.getElem_scatterAddKernel`).
 
 ## Structure
 

@@ -15,12 +15,10 @@ kernel in a copy specialised to that width: the family of the dispatch has no cl
 object, the loops of the 32-bit and 64-bit branches read the packed words of the indices directly and
 do not box, and the add of an entry into the output is one `Float.add`. `checkDispatch` asserts the shape (one
 size test, the formula once in the cold branch, one specialised kernel per storage) and holds the 32-bit and
-64-bit loops to the hot-path preset with one exemption, `Nat.mul`: the loop reads and writes a whole `X` with
-`HasFlatRepr.get` and `set`, which take the offsets `k * nX` and `indices[k] * nX` as `Nat`s, a multiply of small
-tagged `Nat`s before the packed read and write. Reads and writes of a small tensor at a `USize` offset exist
-for `SmallTensor.ureadFlat` and `uwriteFlat` (the block products), but a
-`USize`-offset `HasFlatRepr.get` and `set` was not added, and the scatter-add loop here keeps the `Nat` offsets, so
-the exemption stays. The test of the loop is on `USize`.
+64-bit loops to the hot-path preset, with no exemption beyond the cold size test: the scatter-add is
+`ArrayType.Internal.blocksLoop` with the element operation `CooTensor.Internal.addElem`, which reads and writes a
+whole `X` with `HasFlatRepr.uget` and `uset` at the `USize` offsets `k * nX` and `indices[k] * nX` that
+`blocksLoop` forms, so the loop has no `Nat` multiply. The test of the loop is on `USize`.
 -/
 
 namespace NumLean.Tests.CooTensorIR
@@ -34,7 +32,7 @@ run_meta do
   assertIRLacks ``toDenseProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
   assertIRHas ``toDenseProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
     "Float.add"] (family := true)
-  checkDispatch ``toDenseProbe ``CooTensor.Internal.toDenseFormula (coldSize ++ ["Nat.mul"])
+  checkDispatch ``toDenseProbe ``CooTensor.Internal.toDenseFormula coldSize
 
 end NumLean.Tests.CooTensorIR
 
@@ -63,10 +61,8 @@ the input storage, whose function is one call of `compressArray`. The family has
 object; `checkDispatch` asserts the shape (one size test, the formula once in the cold branch, one specialised
 kernel per storage) and holds the 32-bit and 64-bit loops to the hot-path preset. The exemptions are the
 recorded costs and the work that the kernels do once per call or per pass, not per entry of a hot loop:
-`Nat.mul` (the scatter-add reads and writes a whole `X` with `HasFlatRepr.get` and `set`, at the offsets
-`k * nX` and `indices[k] * nX`; reads and writes of a small tensor at a `USize` offset:
-only `SmallTensor.ureadFlat` and `uwriteFlat` were added, not a `USize`-offset
-`HasFlatRepr.get` and `set`), `Nat.shiftRight` (`Buffer.size`, and the pushes of the run store outside `runLoop`:
+`Nat.mul` (in `runNumbers`, once per call, outside its loop: the byte size of the slot buffer; the scatter-add
+loop has none), `Nat.shiftRight` (`Buffer.size`, and the pushes of the run store outside `runLoop`:
 `runLoop` itself pushes with `Buffer.pushAt`, and the
 assertion keeps the exemption), `ctor_0[Prod.mk]` (the state that a loop
 returns once, at its exit), `Nat.decLt` (`0 < n` of the run numbering, once), `ByteArray.emptyWithCapacity` (the
@@ -95,7 +91,7 @@ run_meta do
         Lean.throwError "{d.name} mentions `{needle}`:\n{text}"
   assertIRHas ``compressProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
     "UInt32.decEq", "UInt64.decEq", "NumLean.Tensor.Internal.radixSortAt?",
-    "NumLean.CooTensor.Internal.scatterAddLoop"]
+    "NumLean.ArrayType.Internal.blocksLoop"]
     (family := true)
   checkDispatch ``compressProbe ``CooTensor.Internal.compressFormula
     (coldSize ++ ["Nat.mul", "ctor_0[Prod.mk]", "Nat.decLt", "ByteArray.emptyWithCapacity", "Nat.land", "Nat.beq"]) (coldInstances := true)

@@ -145,13 +145,15 @@ themselves, in place. -/
 variable {ι : Type} [IndexInteger ι]
 
 /-- The entries `k` from `k` on: apply the block operation `blk` to the `width` components of `vals` at
-`k * width` and to the block at the offset `map[k] * width` of `out`. `d` is the size of the destination. -/
+`k * width` and to the block at the offset `map[k] * width` of `out`. `d` is the size of the destination. The
+block operation is told that its block size `w` is `width` (`w.toNat = width`): `writeBlock` and `addBlock`
+ignore it, an operation on whole elements of `width` components (`CooTensor.Internal.addElem`) needs it. -/
 @[specialize] def blocksLoop (s : IndexInteger.Store ι) (vals : Ks) (width m d : Nat) (hs : IndexInteger.size s = m)
     (hvals : ArrayType.size vals = m * width)
     (hmap : ∀ (k : USize) (hk : k.toNat < IndexInteger.size s), IndexInteger.toNat (IndexInteger.uget s k hk) * width + width ≤ d)
     (hw : width < USize.size) (hd : d < USize.size) (hN : m * width < USize.size)
     (hn : m < USize.size)
-    (blk : (vals : Ks) → (src dst w : USize) → (m : Nat) → src.toNat + w.toNat ≤ ArrayType.size vals →
+    (blk : (vals : Ks) → (src dst w : USize) → w.toNat = width → (m : Nat) → src.toNat + w.toNat ≤ ArrayType.size vals →
       ArrayType.size vals < USize.size → dst.toNat + w.toNat ≤ m → m < USize.size → (out : Ks) →
       ArrayType.size out = m → { o : Ks // ArrayType.size o = m })
     (k : USize) (out : Ks) (hout : ArrayType.size out = d) : { o : Ks // ArrayType.size o = d } :=
@@ -174,7 +176,7 @@ variable {ι : Type} [IndexInteger ι]
     have h2 : (IndexInteger.toUSize (IndexInteger.uget s k hks) * width.toUSize).toNat + width.toUSize.toNat ≤ d := by
       rw [e2, hww]; exact he
     let r := blk vals (k * width.toUSize) (IndexInteger.toUSize (IndexInteger.uget s k hks) * width.toUSize) width.toUSize
-      d h1 (by omega) h2 hd out hout
+      hww d h1 (by omega) h2 hd out hout
     blocksLoop s vals width m d hs hvals hmap hw hd hN hn blk (k + 1) r.1 r.2
   else ⟨out, hout⟩
 termination_by m - k.toNat
@@ -197,7 +199,7 @@ position that the table hits twice holds the last block written. -/
     (hmap : ∀ (k : USize) (hk : k.toNat < IndexInteger.size map), IndexInteger.toNat (IndexInteger.uget map k hk) * width + width ≤ ArrayType.size dst)
     (hfit : ScatterFit m width (ArrayType.size dst)) : Ks :=
   (Internal.blocksLoop map src width m (ArrayType.size dst) hmap_size hsrc hmap hfit.1 hfit.2.1 hfit.2.2.1
-    hfit.2.2.2 Internal.writeBlock 0 dst rfl).1
+    hfit.2.2.2 (fun vals src dst w _ => Internal.writeBlock vals src dst w) 0 dst rfl).1
 
 /-- `dst` with `a` times the blocks of `src` added at the block positions of the table `map`, in place: for
 `k = 0, 1, …` in order, `dst[map[k] * width + j] := a * src[k * width + j] + dst[map[k] * width + j]` for
@@ -207,7 +209,7 @@ position that the table hits twice holds the last block written. -/
     (hmap : ∀ (k : USize) (hk : k.toNat < IndexInteger.size map), IndexInteger.toNat (IndexInteger.uget map k hk) * width + width ≤ ArrayType.size dst)
     (hfit : ScatterFit m width (ArrayType.size dst)) : Ks :=
   (Internal.blocksLoop map src width m (ArrayType.size dst) hmap_size hsrc hmap hfit.1 hfit.2.1 hfit.2.2.1
-    hfit.2.2.2 (Internal.addBlock a) 0 dst rfl).1
+    hfit.2.2.2 (fun vals src dst w _ => Internal.addBlock a vals src dst w) 0 dst rfl).1
 
 end ArrayType
 

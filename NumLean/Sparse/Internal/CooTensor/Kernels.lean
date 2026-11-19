@@ -11,8 +11,10 @@ public import NumLean.Tensor.Internal.LookupMapRead
 The kernel of `CooTensor.toDense` (`NumLean/Sparse/CooTensor.lean`), on the store of the indices and the
 values, so that it does not mention `CooTensor`. It starts from `Tensor.replicate 0` and, for the
 entries `k = 0, 1, …` in this order, reads the entry `values[k]` and the entry `out[indices[k]]` as
-whole `X`s (`HasFlatRepr.get` at the offsets `k * nX` and `indices[k] * nX`), and writes
-`out[indices[k]] + values[k]` back (`HasFlatRepr.set`), with `X`'s `+` and the accumulator on the left.
+whole `X`s (`HasFlatRepr.uget` at the `USize` offsets `k * nX` and `indices[k] * nX`), and writes
+`out[indices[k]] + values[k]` back (`HasFlatRepr.uset`), with `X`'s `+` and the accumulator on the left. The loop
+is `ArrayType.Internal.blocksLoop` of width `nX`, whose block operation is `addElem`; it is not `scatterAddBlocks`
+at `a = 1`, which adds with `K`'s `*` and `+` and the accumulator on the right (see `addElem`).
 A repeated position therefore accumulates exactly as the fold `condFold` does, and the result is the
 one of the fold for every `X`, floats included. It is the sequential law of a scatter-add that allows
 collisions, applied in the order of the table.
@@ -43,33 +45,22 @@ universe u v
 variable {Ks : Type u} {K : Type v} [ArrayType Ks K] {ι : Type} [IndexInteger ι]
   {X : Type*} {nX nI nnz : Nat} [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX] [Add X]
 
-/-- The entries `k` from `k` on: `out[indices[k]] := out[indices[k]] + vals[k]`, one entry read and
-written as a whole `X`, in place when `out` is exclusive. -/
-@[specialize] def scatterAddLoop (s : Store ι) (vals : Ks) (hs : size s = nnz)
-    (hvals : ArrayType.size vals = nnz * nX)
-    (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI)
-    (hn : nnz < USize.size) (k : USize) (out : Ks) (hout : ArrayType.size out = nI * nX) :
-    { o : Ks // ArrayType.size o = nI * nX } :=
-  if hk' : k < nnz.toUSize then
-    have hk : k.toNat < nnz := by
-      have := USize.lt_iff_toNat_lt.mp hk'
-      rwa [USize.toNat_toUSize_of_lt nnz hn] at this
-    have hks : k.toNat < size s := hs ▸ hk
-    have h1 : k.toNat * nX + nX ≤ ArrayType.size vals := by
-      rw [hvals]; exact Nat.mul_add_le_mul_of_lt _ hk
-    have h2 : toNat (uget s k hks) * nX + nX ≤ ArrayType.size out := by
-      rw [hout]; exact Nat.mul_add_le_mul_of_lt _ (hb k hks)
-    have hk1 : (k + 1).toNat = k.toNat + 1 := USize.toNat_add_one_of_lt hk'
-    let e : X := HasFlatRepr.get vals (k.toNat * nX) h1
-    let o : X := HasFlatRepr.get out (toNat (uget s k hks) * nX) h2
-    scatterAddLoop s vals hs hvals hb hn (k + 1)
-      (HasFlatRepr.set out (toNat (uget s k hks) * nX) (o + e) h2)
-      (by rw [HasFlatRepr.size_set]; exact hout)
-  else ⟨out, hout⟩
-termination_by nnz - k.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt hk'
-  omega
+/-- **The element operation of the scatter-add.** `out` with the block of `nX` scalars at `dst`, read as one
+`X` `o`, replaced by `o + e`, where `e` is the `X` at `src` of `vals`: both read with `HasFlatRepr.uget` and the
+sum written with `HasFlatRepr.uset`, at the `USize` offsets that `ArrayType.Internal.blocksLoop` forms, with
+`X`'s own `+` and the accumulator on the left. It is a block operation of `blocksLoop` (`w = nX`, `hw`), but not
+`ArrayType.Internal.addBlock` at `a = 1`: that adds the components with `K`'s `*` and `+`, `1 * v + o`, with the
+accumulator on the right, which is not `X`'s `+` (no law of `X` says they agree, and at `Float64` the bits
+differ for `-0.0`). -/
+@[inline] def addElem (vals : Ks) (src dst w : USize) (hw : w.toNat = nX) (m : Nat)
+    (hsrc : src.toNat + w.toNat ≤ ArrayType.size vals) (_hv : ArrayType.size vals < USize.size)
+    (hdst : dst.toNat + w.toNat ≤ m) (_hm : m < USize.size) (out : Ks)
+    (hout : ArrayType.size out = m) : { o : Ks // ArrayType.size o = m } :=
+  have h1 : src.toNat + nX ≤ ArrayType.size vals := hw ▸ hsrc
+  have h2 : dst.toNat + nX ≤ ArrayType.size out := by rw [hout]; exact hw ▸ hdst
+  let e : X := HasFlatRepr.uget vals src h1
+  let o : X := HasFlatRepr.uget out dst h2
+  ⟨HasFlatRepr.uset out dst (o + e) h2, by rw [HasFlatRepr.uset_eq, HasFlatRepr.size_set]; exact hout⟩
 
 variable {I : Type*} [IndexType I nI]
 
@@ -81,7 +72,9 @@ every entry of `s` is a position below `nI`. -/
     (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) : Option (Tensor X I) :=
   if h : Fits nX nI nnz then
     let out := Tensor.replicate (X := X) (I := I) (0 : X)
-    let r := scatterAddLoop (X := X) s vals.data hs vals.size_data hb h.2.2.2.2 0 out.data out.size_data
+    let r := ArrayType.Internal.blocksLoop s vals.data nX nnz (nI * nX) hs vals.size_data
+      (fun k hk => by have := hb k hk; exact Nat.mul_add_le_mul_of_lt _ this) h.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2
+      (addElem (X := X)) 0 out.data out.size_data
     some ⟨r.1, r.2⟩
   else none
 

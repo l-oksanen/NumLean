@@ -162,7 +162,7 @@ theorem get_blocksLoop (s : Store ι) (vals : Ks) (width m d : Nat) (hs : IndexI
       IndexInteger.toNat (IndexInteger.uget s k hk) * width + width ≤ d)
     (hw : width < USize.size) (hd : d < USize.size) (hN : m * width < USize.size)
     (hn : m < USize.size)
-    (blk : (vals : Ks) → (src dst w : USize) → (m : Nat) → src.toNat + w.toNat ≤ ArrayType.size vals →
+    (blk : (vals : Ks) → (src dst w : USize) → w.toNat = width → (m : Nat) → src.toNat + w.toNat ≤ ArrayType.size vals →
       ArrayType.size vals < USize.size → dst.toNat + w.toNat ≤ m → m < USize.size → (out : Ks) →
       ArrayType.size out = m → { o : Ks // ArrayType.size o = m })
     (g : Fin m → Fin width → K → K)
@@ -170,8 +170,8 @@ theorem get_blocksLoop (s : Store ι) (vals : Ks) (width m d : Nat) (hs : IndexI
       ∀ (hsrc : src.toNat + width.toUSize.toNat ≤ ArrayType.size vals)
         (hv : ArrayType.size vals < USize.size) (hdst : dst.toNat + width.toUSize.toNat ≤ d)
         (out : Ks) (hout : ArrayType.size out = d) (i : Nat) (hi : i < d),
-      ArrayType.get (blk vals src dst width.toUSize d hsrc hv hdst hd out hout).1 i
-          (hi.trans_eq (blk vals src dst width.toUSize d hsrc hv hdst hd out hout).2.symm) =
+      ArrayType.get (blk vals src dst width.toUSize (USize.toNat_toUSize_of_lt width hw) d hsrc hv hdst hd out hout).1 i
+          (hi.trans_eq (blk vals src dst width.toUSize (USize.toNat_toUSize_of_lt width hw) d hsrc hv hdst hd out hout).2.symm) =
         if h : dst.toNat ≤ i ∧ i < dst.toNat + width then
           g k ⟨i - dst.toNat, by omega⟩ (ArrayType.get out i (hi.trans_eq hout.symm))
         else ArrayType.get out i (hi.trans_eq hout.symm))
@@ -203,7 +203,7 @@ theorem get_blocksLoop (s : Store ι) (vals : Ks) (width m d : Nat) (hs : IndexI
   let step : (k : USize) → k.toNat < m → { o : Ks // ArrayType.size o = d } →
       { o : Ks // ArrayType.size o = d } := fun k hk st =>
     blk vals (k * width.toUSize)
-      (IndexInteger.toUSize (IndexInteger.uget s k (hs ▸ hk)) * width.toUSize) width.toUSize d
+      (IndexInteger.toUSize (IndexInteger.uget s k (hs ▸ hk)) * width.toUSize) width.toUSize hww d
       (by rw [hmul1 k hk, hww, hvals]; exact Nat.mul_add_le_mul_of_lt _ hk)
       (by omega)
       (by rw [hmul2 k (hs ▸ hk), hww]; exact hmap k (hs ▸ hk))
@@ -263,14 +263,14 @@ variable {ι : Type} [IndexInteger ι] (src : Ks) (m width : Nat) (map : IndexIn
 theorem size_scatterBlocks :
     ArrayType.size (scatterBlocks src m width map hmap_size hsrc dst hmap hfit) = ArrayType.size dst :=
   (Internal.blocksLoop map src width m (ArrayType.size dst) hmap_size hsrc hmap hfit.1 hfit.2.1 hfit.2.2.1
-    hfit.2.2.2 Internal.writeBlock 0 dst rfl).2
+    hfit.2.2.2 (fun vals src dst w _ => Internal.writeBlock vals src dst w) 0 dst rfl).2
 
 /-- The scatter-add keeps the size of the destination. -/
 theorem size_scatterAddBlocks [Mul K] [Add K] (a : K) :
     ArrayType.size (scatterAddBlocks a src m width map hmap_size hsrc dst hmap hfit) =
       ArrayType.size dst :=
   (Internal.blocksLoop map src width m (ArrayType.size dst) hmap_size hsrc hmap hfit.1 hfit.2.1 hfit.2.2.1
-    hfit.2.2.2 (Internal.addBlock a) 0 dst rfl).2
+    hfit.2.2.2 (fun vals src dst w _ => Internal.addBlock a vals src dst w) 0 dst rfl).2
 
 /-- **The law of `scatterBlocks`.** Element `p * width + c` (`c < width`) of the result is the fold, over the
 table in order, of the writes of `src[k * width + c]` for the entries `k` with `map[k] = p`, started at the
@@ -288,7 +288,7 @@ theorem get_scatterBlocks (p c : Nat) (hc : c < width) (hpc : p * width + c < Ar
         (ArrayType.get dst (p * width + c) hpc) := by
   have hw : width.toUSize.toNat = width := USize.toNat_toUSize_of_lt width hfit.1
   refine (Internal.get_blocksLoop map src width m (ArrayType.size dst) hmap_size hsrc hmap hfit.1 hfit.2.1
-    hfit.2.2.1 hfit.2.2.2 Internal.writeBlock
+    hfit.2.2.1 hfit.2.2.2 (fun vals src dst w _ => Internal.writeBlock vals src dst w)
     (fun k c' _ => ArrayType.get src (k.1 * width + c')
       (by rw [hsrc]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 c'.2))
     ?_ dst rfl p c hc hpc).trans ?_
@@ -316,7 +316,7 @@ theorem get_scatterAddBlocks [Mul K] [Add K] (a : K) (p c : Nat) (hc : c < width
         (ArrayType.get dst (p * width + c) hpc) := by
   have hw : width.toUSize.toNat = width := USize.toNat_toUSize_of_lt width hfit.1
   refine (Internal.get_blocksLoop map src width m (ArrayType.size dst) hmap_size hsrc hmap hfit.1 hfit.2.1
-    hfit.2.2.1 hfit.2.2.2 (Internal.addBlock a)
+    hfit.2.2.1 hfit.2.2.2 (fun vals src dst w _ => Internal.addBlock a vals src dst w)
     (fun k c' acc => a * ArrayType.get src (k.1 * width + c')
       (by rw [hsrc]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 c'.2) + acc)
     ?_ dst rfl p c hc hpc).trans ?_
