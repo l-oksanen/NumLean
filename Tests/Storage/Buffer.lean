@@ -10,7 +10,7 @@ public import NumLean.Storage.BufferBuildLemmas
 public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
-public import NumLean.Interface.Host.Internal.Buffer
+public import NumLean.Interface.Host.Buffer
 public meta import NumLean.Storage.Buffer
 public meta import NumLean.Storage.BufferLemmas
 public meta import NumLean.Storage.BufferOps
@@ -21,7 +21,7 @@ public meta import NumLean.Storage.BufferBuildLemmas
 public meta import NumLean.Storage.Internal.BufferBuild
 public meta import NumLean.Storage.Internal.BufferBuildMap
 public meta import NumLean.Storage.Internal.BufferBuildBlocks
-public meta import NumLean.Interface.Host.Internal.Buffer
+public meta import NumLean.Interface.Host.Buffer
 
 @[expose] public section
 

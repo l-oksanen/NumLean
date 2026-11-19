@@ -10,7 +10,7 @@ public import NumLean.Storage.BufferBuildLemmas
 public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
-public import NumLean.Interface.Host.Internal.Buffer
+public import NumLean.Interface.Host.Buffer
 public import NumLean.Tensor.BasicLemmas
 public import NumLean.Storage.HasFlatRepr
 public import NumLean.Storage.HasFlatReprLemmas

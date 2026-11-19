@@ -2,7 +2,7 @@ module
 
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
-public import NumLean.Interface.Host.Internal.Array
+public import NumLean.Interface.Host.Array
 
 /-!
 # `HasFlatRepr`: flat scalar storage of a type

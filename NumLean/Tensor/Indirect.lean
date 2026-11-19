@@ -10,7 +10,7 @@ public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
 public import NumLean.Interface.TensorType
 public import NumLean.Interface.TensorScatter
-public import NumLean.Interface.Host.Internal.TensorType
+public import NumLean.Interface.Host.TensorType
 public import NumLean.Tensor.View
 public import NumLean.Tensor.Lookup
 public import NumLean.Tensor.Internal.BucketCertificate

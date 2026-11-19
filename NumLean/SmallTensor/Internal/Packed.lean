@@ -8,7 +8,7 @@ public import NumLean.Tactic.GetTensorElemInit
 public import NumLean.Index.Internal.RowMajor
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
-public import NumLean.Interface.Host.Internal.Array
+public import NumLean.Interface.Host.Array
 
 /-!
 # `SmallTensor.Packed`: a packed buffer of fixed size

@@ -34,10 +34,10 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Algebra/Group.lean`: Group operation classes
   - `Algebra/Module.lean`: Module and fused `axpy` classes
   - `Algebra/Normed.lean`: Normed operation classes
+  - `Algebra/Prod.lean`: Algebra instances on products
   - `Algebra/Ring.lean`: Ring operation classes
   - `Algebra/VMul.lean`: Matrix and vector products
   - `Algebra/Bridge/`: tier 2, 5 files
-  - `Algebra/Instances/`: tier 2, 1 file
 - `Index/`: Index: index types, shapes and layouts
   - `Index/FinHTuple.lean`: Bounded hierarchical tuples
   - `Index/FinHTupleMap.lean`: `FinHTupleMap`: bounded affine maps between hierarchical tuples
@@ -68,6 +68,15 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Interface/TensorScatter.lean`: `TensorScatterAddOps`: ordered scatter-add
   - `Interface/TensorType.lean`: `TensorType`: moving data around in tensors
   - `Interface/Host/`: Host implementations of the `Interface/` classes
+    - `Interface/Host/Array.lean`: `Array` as an `ArrayType`
+    - `Interface/Host/Buffer.lean`: `Buffer` as an `ArrayType`
+    - `Interface/Host/BufferTensorKernel.lean`: The `Buffer` kernels
+    - `Interface/Host/TensorAlgebra.lean`: The generic `TensorRingOps`
+    - `Interface/Host/TensorKernel.lean`: The generic tensor kernels
+    - `Interface/Host/TensorScatter.lean`: The generic `TensorScatterAddOps`
+    - `Interface/Host/TensorType.lean`: The generic `TensorType`
+    - `Interface/Host/Complex64/`: tier 1, 1 file
+      - `Interface/Host/Complex64/TensorAlgebra.lean`: The native `Complex64` tensor algebra
     - `Interface/Host/Internal/`: tier 3, 15 files
       - `Interface/Host/Internal/Complex64/`: tier 3, 4 files
   - `Interface/Spec/`: tiers 1 and 2, 11 files

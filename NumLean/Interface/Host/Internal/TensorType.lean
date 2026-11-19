@@ -85,10 +85,8 @@ def swapSliceSelf {n : Nat} {r : Rank} {shape : Shape r}
 
 end ArrayType
 
-/-- The data-moving tensor operations on every storage of scalars. Low priority, like the other generic
-instances: a storage-specific instance, such as the `TensorType` field of a `ComplexModelOps`, wins
-whatever the order of the imports. -/
-instance (priority := low) {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] : TensorType Ks where
+/-- The construction of the instance `TensorType Ks` (declared in `Interface/Host/TensorType.lean`). -/
+@[instance_reducible] def Internal.instTensorTypeKs {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks] : TensorType Ks where
   copyGather := ArrayType.copyGather
   toVector_copyGather := ArrayType.toVector_copyGather
   copySlice := ArrayType.copySlice
@@ -97,5 +95,7 @@ instance (priority := low) {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFl
   toVector_copySliceSelf _ _ _ _ _ := Tensor.Lemmas.toVector_ofVector _
   swapSliceSelf := ArrayType.swapSliceSelf
   toVector_swapSliceSelf _ _ _ _ _ _ := Tensor.Lemmas.toVector_ofVector _
+
+attribute [local instance] Internal.instTensorTypeKs
 
 end NumLean

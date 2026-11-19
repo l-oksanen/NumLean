@@ -8,7 +8,7 @@ import NumLean.Storage.BufferBuildLemmas
 import NumLean.Storage.Internal.BufferBuild
 import NumLean.Storage.Internal.BufferBuildMap
 import NumLean.Storage.Internal.BufferBuildBlocks
-import NumLean.Interface.Host.Internal.Buffer
+import NumLean.Interface.Host.Buffer
 import NumLean.Storage.ByteReprInstances
 
 /-!

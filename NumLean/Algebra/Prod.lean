@@ -22,9 +22,11 @@ public import NumLean.Scalar.Real
 /-!
 # Algebra instances on products
 
-Tier 2. The operation classes of `NumLean/Algebra/{Group,Ring,Field}.lean` on `A × B`, componentwise,
+The operation classes of `NumLean/Algebra/{Group,Ring,Field}.lean` on `A × B`, componentwise,
 and the product norm: the L2 `rnorm`, the normed group and ring laws, and the lawful `RNorm`
 instances (`instLawfulRNormProd`, `instLawfulRNormInnerProd`) for products of lawful components.
+
+The theorems that the instances do not need are in `Algebra/ProdLemmas.lean`.
 -/
 
 @[expose] public section

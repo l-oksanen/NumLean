@@ -81,11 +81,12 @@ theorem toVector_tensorScatterAdd {m n : Nat} {r : Rank} {shape : Shape r}
 
 end ArrayType
 
-/-- Ordered scatter-add on every storage of scalars. Low priority: storage-specific instances
-take precedence. -/
-instance (priority := low) instTensorScatterAddOpsOfArrayType {Ks : Type} {K : Type} [Add K]
+/-- The construction of the instance `TensorScatterAddOps Ks K` (declared in `Interface/Host/TensorScatter.lean`). -/
+@[instance_reducible] def Internal.instTensorScatterAddOpsOfArrayType {Ks : Type} {K : Type} [Add K]
     [ArrayType Ks K] [HasDefaultFlatRepr K Ks] : TensorScatterAddOps Ks K where
   tensorScatterAdd := ArrayType.tensorScatterAdd
+
+attribute [local instance] Internal.instTensorScatterAddOpsOfArrayType
 
 /-- Lawful at the specification storage `Array K` (`ℝ`, `ℂ`). There is deliberately no lawful
 instance for `Buffer` storages: float accumulation order is observable. -/

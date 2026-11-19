@@ -1,7 +1,7 @@
 module
 
 public import NumLean.SmallTensor.Internal.Generate
-public import NumLean.Interface.Host.Internal.Buffer
+public import NumLean.Interface.Host.Buffer
 public import NumLean.Storage.ByteReprInstances
 
 /-!

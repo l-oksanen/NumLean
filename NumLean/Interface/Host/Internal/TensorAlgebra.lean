@@ -372,9 +372,8 @@ end Star
 
 end ArrayType
 
-/-- The tensor algebra operations on every storage of scalars. Low priority: storage-specific
-instances (the `Complex64` native kernels) take precedence. -/
-instance (priority := low) instTensorRingOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]
+/-- The construction of the instance `TensorRingOps Ks K` (declared in `Interface/Host/TensorAlgebra.lean`). -/
+@[instance_reducible] def Internal.instTensorRingOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]
     [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] : TensorRingOps Ks K where
   tensorSum := ArrayType.tensorSum
   tensorAxpy := ArrayType.tensorAxpy
@@ -387,6 +386,8 @@ instance (priority := low) instTensorRingOpsOfArrayType {Ks : Type} {K : Type} [
   tensorGemm := ArrayType.tensorGemm
   tensorGemvNew := ArrayType.tensorGemvNew
   tensorGemmNew := ArrayType.tensorGemmNew
+
+attribute [local instance] Internal.instTensorRingOpsOfArrayType
 
 /-- Lawful at the specification storage `Array K` (`ℝ`, `ℂ`). There is deliberately no exact lawful
 instance for `Buffer` storages (see the rounding laws). -/

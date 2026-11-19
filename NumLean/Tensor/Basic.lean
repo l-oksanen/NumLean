@@ -14,7 +14,7 @@ public import NumLean.Index.TensorIndexTypeLemmas
 public import NumLean.Index.UntypedIndex
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
-public import NumLean.Interface.Host.Internal.Array
+public import NumLean.Interface.Host.Array
 public import NumLean.Loop.ForAll
 public import NumLean.Loop.Internal.ForAllRcoNative
 public import Mathlib.Tactic.Ring

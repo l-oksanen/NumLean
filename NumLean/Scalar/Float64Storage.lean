@@ -10,13 +10,13 @@ public import NumLean.Storage.BufferBuildLemmas
 public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
-public import NumLean.Interface.Host.Internal.Buffer
+public import NumLean.Interface.Host.Buffer
 public import NumLean.Scalar.Float64
 public import NumLean.Storage.HasFlatRepr
 public import NumLean.Storage.HasFlatReprLemmas
-public import NumLean.Interface.Host.Internal.TensorType
-public import NumLean.Interface.Host.Internal.TensorAlgebra
-public import NumLean.Interface.Host.Internal.TensorScatter
+public import NumLean.Interface.Host.TensorType
+public import NumLean.Interface.Host.TensorAlgebra
+public import NumLean.Interface.Host.TensorScatter
 
 /-!
 # `Float64` on host storage

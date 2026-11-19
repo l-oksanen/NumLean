@@ -3,7 +3,7 @@ module
 public import NumLean.Tensor.Algebra.NormedLemmas
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.RealStorage
-public import NumLean.Interface.Host.Internal.TensorAlgebra
+public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Tensor.LinAlg
 public import NumLean.Tensor.Internal.ProductEntries
 

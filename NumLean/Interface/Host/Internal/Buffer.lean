@@ -7,7 +7,7 @@ public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
-public import NumLean.Interface.Host.Internal.Array
+public import NumLean.Interface.Host.Array
 
 /-!
 # `ArrayType (Buffer K) K`
@@ -24,9 +24,8 @@ lemmas of `Storage/BufferLemmas.lean`, `Storage/BufferOpsLemmas.lean` and
 
 namespace NumLean
 
-/-- Packed arrays are an `ArrayType` for every `ByteRepr K`; `replicate`, `ofFn` and `ofFnBlocks`
-allocate without a fill. -/
-@[inline] instance {K : Type} {n : Nat} [ByteRepr K n] [NeZero n] : ArrayType (Buffer K) K where
+/-- The construction of the instance `ArrayType (Buffer K) K` (declared in `Interface/Host/Buffer.lean`). -/
+@[inline, instance_reducible] def Internal.instArrayTypeBuffer {K : Type} {n : Nat} [ByteRepr K n] [NeZero n] : ArrayType (Buffer K) K where
   toArray := Buffer.toArray
   ofArray := Buffer.ofArray
   toArray_ofArray := Buffer.Lemmas.toArray_ofArray
@@ -63,5 +62,7 @@ allocate without a fill. -/
   toArray_ofFnBlocks_size n w {_} f g := by simp [Buffer.Lemmas.toArray_ofFnBlocks]
   getElem_toArray_ofFnBlocks n w {_} f g i j := by
     simp only [Buffer.Lemmas.getElem_toArray, Buffer.Lemmas.get_ofFnBlocks]
+
+attribute [local instance] Internal.instArrayTypeBuffer
 
 end NumLean

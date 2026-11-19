@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Scalar.Complex32Storage
-public import NumLean.Interface.Host.Internal.Complex64.TensorAlgebra
+public import NumLean.Interface.Host.Complex64.TensorAlgebra
 public import NumLean.Scalar.Float32
 public import NumLean.Scalar.Float32Storage
 public import NumLean.Scalar.Float64
