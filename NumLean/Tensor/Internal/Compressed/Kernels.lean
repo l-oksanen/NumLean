@@ -1,6 +1,8 @@
 module
 
 public import NumLean.Mathlib.Data.UInt
+public import NumLean.Loop.Internal.RcoNative
+public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Tensor.Compressed
 
@@ -52,8 +54,9 @@ variable {ι κ μ : Type} [IndexInteger ι] [IndexInteger κ] [IndexInteger μ]
 
 /-- The positions `k ≤ k' < stop` of one segment: push `entry b indices[k']`. `out` has one entry per
 position before `k` (`hout`), so `k` is its number of entries and the push is `pushAt` at `k`, with no `Nat`
-arithmetic. A loop of its own and not `IndexInteger.foldRange`, whose range `start...stop` is an object
-allocated at every call, here once per segment. -/
+arithmetic. A loop of its own and not `IndexInteger.foldRange`, because its state carries that size proof,
+tied to the counter, which `pushAt` takes and the step of a fold does not see; what it pushes is
+`toList_positionsSegment` (`rangeLoop_eq_foldl_dep`). -/
 @[specialize] def positionsSegment {β : Type} (sx : Store κ) (stop : USize)
     (hstop : stop.toNat ≤ size sx) (entry : β → κ → μ) (b : β) (k : USize) (out : Store μ)
     (hout : size out = k.toNat) : Store μ :=
@@ -69,26 +72,29 @@ decreasing_by
   have := USize.lt_iff_toNat_lt.mp hk
   omega
 
-/-- The segment from `k` to `stop` appends `stop - k` entries. -/
-theorem size_positionsSegment {β : Type} (sx : Store κ) (stop : USize) (hstop : stop.toNat ≤ size sx)
+/-- **What one segment pushes.** `positionsSegment` from `k` appends to `out` the entries `entry b indices[k']`
+of the positions `k ≤ k' < stop`, in order. The loop is the fold of its pushes (`rangeLoop_eq_foldl_dep`: the
+size of `out` follows the counter), and the pushes are `toList_foldl_ite_push` at `Q := True`
+(`toList_foldl_push`). -/
+theorem toList_positionsSegment {β : Type} (sx : Store κ) (stop : USize) (hstop : stop.toNat ≤ size sx)
     (entry : β → κ → μ) (b : β) (k : USize) (out : Store μ) (hout : size out = k.toNat) :
-    size (positionsSegment sx stop hstop entry b k out hout) = size out + (stop.toNat - k.toNat) := by
-  by_cases hk : k < stop
-  · have h1 := USize.toNat_add_one_of_lt hk
-    have h2 := USize.lt_iff_toNat_lt.mp hk
-    rw [positionsSegment]
-    simp only [hk, ↓reduceDIte]
-    rw [size_positionsSegment, size_pushAt, h1]
-    omega
-  · have : ¬ k.toNat < stop.toNat := fun h => hk (USize.lt_iff_toNat_lt.mpr h)
-    rw [positionsSegment]
-    simp only [hk, ↓reduceDIte]
-    omega
-termination_by stop.toNat - k.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt hk
-  have := USize.lt_iff_toNat_lt.mp hk
-  omega
+    toList (positionsSegment sx stop hstop entry b k out hout) =
+      toList out ++ (List.finRange (stop.toNat - k.toNat)).map fun t =>
+        toNat (entry b (uget sx (k.toNat + t.1).toUSize
+          (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp (toUSize_add_lt k stop rfl t.2)) hstop))) := by
+  have e : positionsSegment sx stop hstop entry b k out hout = _ :=
+    rangeLoop_eq_foldl_dep stop (fun k (out : Store μ) => size out = k.toNat) id
+      (fun k out h => positionsSegment sx stop hstop entry b k out h)
+      (fun k hk out => push out (entry b (uget sx k (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hstop))))
+      (fun k hk out h => by rw [size_push, h, USize.toNat_add_one_of_lt hk])
+      (fun k out h => by
+        rw [positionsSegment]
+        by_cases hk : k < stop
+        · simp only [hk, ↓reduceDIte, pushAt_eq]
+        · simp only [hk, ↓reduceDIte, id])
+      k rfl out hout
+  rw [e]
+  exact toList_foldl_push _ out
 
 /-- The expansion from the segment `o` on, `cur` being the start of the segment `o` and the number of
 entries of `out` (`hout`): push `entry (base o) indices[k]` for the positions `cur ≤ k < pointers[o + 1]` of
@@ -109,7 +115,8 @@ and the count of the next segment. -/
         (positionsSegment sx next hstop entry (base o) cur out hout)
         (by
           have := USize.le_iff_toNat_le.mp hseg.1
-          rw [size_positionsSegment, hout]
+          have hl := congrArg List.length (toList_positionsSegment sx next hstop entry (base o) cur out hout)
+          simp only [length_toList, List.length_append, List.length_map, List.length_finRange] at hl
           omega)
     else
       out

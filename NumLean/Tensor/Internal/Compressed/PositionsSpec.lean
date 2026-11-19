@@ -11,16 +11,18 @@ public import NumLean.Storage.IndexIntegerLemmas
 
 The loops `positionsSegment`, `positionsLoop` and `positionsRun` of `Tensor/Internal/Compressed/Kernels.lean`
 push, in the order of the stored positions `k`, the entries `entry (base o) indices[k]`, `o` the segment
-of `k`. The statements are on the stores and their `USize` positions, with `Nat` sizes:
+of `k`. The statements are on the list of the values of the output store (`IndexInteger.toList`):
 
-* `uget_positionsSegment_of_lt`, `uget_positionsSegment_of_le` (and `size_positionsSegment`, in
-  `Kernels.lean`, where the loop over the segments needs it): one segment appends `stop - k` entries,
-  `entry b indices[k']` at the new position `size out + (k' - k)`. The push is `pushAt`, which the
-  statements see as `push` (`pushAt_eq`);
-* `size_positionsLoop`, `uget_positionsLoop_of_lt`, `uget_positionsLoop_of_le`: from the segment `o` on,
-  on pointers `P` that are monotone and at most `nx` (so the test of a segment end, `cur ≤ next ≤ nx`, holds
-  at every segment), the new position `size out + (k' - P o)` holds `entry (base o') indices[k']`, where `o'`
-  is the segment with `P o' ≤ k' < P (o' + 1)`;
+* `toList_positionsSegment` (in `Kernels.lean`, where the loop over the segments takes the size of a segment
+  from it): one segment appends the entries `entry b indices[k']` of its positions `k ≤ k' < stop`. It is a
+  range loop whose state carries the size of `out`, tied to the counter (`rangeLoop_eq_foldl_dep`), and the pushes
+  are `toList_foldl_push`;
+* `toList_positionsLoop`: from the segment `o` on, on pointers `P` that are monotone and at most `nx` (so the
+  test of a segment end, `cur ≤ next ≤ nx`, holds at every segment), the loop appends one entry per stored
+  position `P o ≤ k < P no`, `entry (f k) indices[k]`, `f k` the base of the segment of `k`. This loop keeps a
+  recursion of its own: it stops early where the test of a segment end fails (which keeps every read in range
+  whatever the pointers), and its counter `cur` is the end read from the pointers, not the position of a range,
+  so it is not a range loop and the range theorems do not apply;
 * `positionsRun_fit`, `positionsRun_get`: on the stores of the pointers and indices of a pattern `p`,
   entry `k` of the result is `entry (base (outer k)) indices[k]`;
 * `positionsKernel_eq`, `positionsKernelNat_eq`: a result of the kernel with the `USize` arithmetic, and
@@ -40,217 +42,69 @@ open IndexInteger IndexArray.Internal
 
 variable {ι κ μ β : Type} [IndexInteger ι] [IndexInteger κ] [IndexInteger μ]
 
-/-! ### One segment -/
-
-section Segment
-
-variable (sx : Store κ) (stop : USize) (hstop : stop.toNat ≤ size sx) (entry : β → κ → μ) (b : β)
-
-/-- One step of `positionsSegment`: below `stop`, push the entry of `k` and go on from `k + 1`. -/
-private theorem positionsSegment_of_lt (k : USize) (out : Store μ) (hout : size out = k.toNat)
-    (hk : k < stop) :
-    positionsSegment sx stop hstop entry b k out hout =
-      positionsSegment sx stop hstop entry b (k + 1)
-        (push out (entry b (uget sx k
-          (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hk) hstop))))
-        (by rw [size_push, hout, USize.toNat_add_one_of_lt hk]) := by
-  rw [positionsSegment]; simp only [hk, ↓reduceDIte, pushAt_eq]
-
-/-- At `stop`, `positionsSegment` returns `out`. -/
-private theorem positionsSegment_of_not_lt (k : USize) (out : Store μ) (hout : size out = k.toNat)
-    (hk : ¬ k < stop) : positionsSegment sx stop hstop entry b k out hout = out := by
-  rw [positionsSegment]; simp only [hk, ↓reduceDIte]
-
-/-- The segment keeps the entries of `out`. -/
-theorem uget_positionsSegment_of_lt (k : USize) (out : Store μ) (hout : size out = k.toNat) (j : USize)
-    (hj : j.toNat < size (positionsSegment sx stop hstop entry b k out hout)) (h : j.toNat < size out) :
-    uget (positionsSegment sx stop hstop entry b k out hout) j hj = uget out j h := by
-  by_cases hk : k < stop
-  · have e := positionsSegment_of_lt sx stop hstop entry b k out hout hk
-    have hj' := hj
-    rw [e] at hj'
-    simp only [e]
-    rw [uget_positionsSegment_of_lt (k + 1) _ _ j hj'
-      (by rw [size_push]; omega), uget_push]; simp only [h, ↓reduceDIte]
-  · simp only [positionsSegment_of_not_lt sx stop hstop entry b k out hout hk]
-termination_by stop.toNat - k.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt hk
-  have := USize.lt_iff_toNat_lt.mp hk
-  omega
-
-/-- The new position `size out + (k' - k)` of the segment holds `entry b indices[k']`. -/
-theorem uget_positionsSegment_of_le (k : USize) (out : Store μ) (hout : size out = k.toNat) (j : USize)
-    (hj : j.toNat < size (positionsSegment sx stop hstop entry b k out hout)) (h : size out ≤ j.toNat)
-    (k' : USize) (hk' : k'.toNat < size sx) (e : k'.toNat = k.toNat + (j.toNat - size out)) :
-    uget (positionsSegment sx stop hstop entry b k out hout) j hj = entry b (uget sx k' hk') := by
-  have hsize := size_positionsSegment sx stop hstop entry b k out hout
-  by_cases hk : k < stop
-  · have h1 := USize.toNat_add_one_of_lt hk
-    have e' := positionsSegment_of_lt sx stop hstop entry b k out hout hk
-    have hj' := hj
-    rw [e'] at hj'
-    simp only [e']
-    by_cases hjo : j.toNat = size out
-    · have hkk : k' = k := USize.toNat_inj.mp (by omega)
-      subst hkk
-      rw [uget_positionsSegment_of_lt sx stop hstop entry b (k' + 1) _ _ j hj'
-        (by rw [size_push]; omega), uget_push]
-      simp only [show ¬ j.toNat < size out by omega, ↓reduceDIte]
-    · exact uget_positionsSegment_of_le (k + 1) _ _ j hj' (by rw [size_push]; omega) k' hk'
-        (by rw [size_push, h1]; omega)
-  · have : ¬ k.toNat < stop.toNat := fun h => hk (USize.lt_iff_toNat_lt.mpr h)
-    omega
-termination_by stop.toNat - k.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt hk
-  have := USize.lt_iff_toNat_lt.mp hk
-  omega
-
-end Segment
-
 /-! ### All segments from `o` on -/
 
 section Loop
 
 variable (sp : Store ι) (sx : Store κ) (no nx : USize) (hno : no.toNat < size sp)
   (hnx : nx.toNat ≤ size sx) (base : USize → β) (entry : β → κ → μ)
-
-/-- One step of `positionsLoop` below `no`, where the end of the segment `o` passes the test (at least its
-start `cur`, at most `nx`): the segment `o` runs from `cur` to that end. -/
-private theorem positionsLoop_of_lt (o cur : USize) (out : Store μ) (hout : size out = cur.toNat)
-    (ho : o < no) (h1 : (o + 1).toNat < size sp) (hcn : cur ≤ toUSize (uget sp (o + 1) h1))
-    (hle : toUSize (uget sp (o + 1) h1) ≤ nx)
-    (hstop : (toUSize (uget sp (o + 1) h1)).toNat ≤ size sx) :
-    positionsLoop sp sx no nx hno hnx base entry o cur out hout =
-      positionsLoop sp sx no nx hno hnx base entry (o + 1) (toUSize (uget sp (o + 1) h1))
-        (positionsSegment sx (toUSize (uget sp (o + 1) h1)) hstop entry (base o) cur out hout)
-        (by
-          have := USize.le_iff_toNat_le.mp hcn
-          rw [size_positionsSegment, hout]
-          omega) := by
-  rw [positionsLoop]
-  simp only [ho, hcn, hle, and_self, ↓reduceDIte]
-
-/-- Below `no`, where the end of the segment `o` is below its start `cur`, `positionsLoop` returns `out`. -/
-private theorem positionsLoop_of_not_le (o cur : USize) (out : Store μ) (hout : size out = cur.toNat)
-    (ho : o < no) (h1 : (o + 1).toNat < size sp) (hcn : ¬ cur ≤ toUSize (uget sp (o + 1) h1)) :
-    positionsLoop sp sx no nx hno hnx base entry o cur out hout = out := by
-  rw [positionsLoop]
-  simp only [ho, hcn, false_and, ↓reduceDIte]
-
-/-- At `no`, `positionsLoop` returns `out`. -/
-private theorem positionsLoop_of_not_lt (o cur : USize) (out : Store μ) (hout : size out = cur.toNat)
-    (ho : ¬ o < no) : positionsLoop sp sx no nx hno hnx base entry o cur out hout = out := by
-  rw [positionsLoop]; simp only [ho, ↓reduceDIte]
-
-variable (P : Nat → Nat) (hP : ∀ (i : USize) (hi : i.toNat < size sp), toNat (uget sp i hi) = P i.toNat)
+  (P : Nat → Nat) (hP : ∀ (i : USize) (hi : i.toNat < size sp), toNat (uget sp i hi) = P i.toNat)
   (hmono : ∀ i j, i ≤ j → j ≤ no.toNat → P i ≤ P j) (hnxP : ∀ i, i ≤ no.toNat → P i ≤ nx.toNat)
 
-include hnx hP hnxP in
-/-- The facts of one step of `positionsLoop` below `no`: the end of the segment `o` as a `USize` is the
-pointer `P (o + 1)`, and it is at most `nx`. -/
-private theorem next_facts (o : USize) (ho : o < no) (h1 : (o + 1).toNat < size sp) :
-    (toUSize (uget sp (o + 1) h1)).toNat = P (o.toNat + 1) ∧ toUSize (uget sp (o + 1) h1) ≤ nx ∧
-      (toUSize (uget sp (o + 1) h1)).toNat ≤ size sx := by
-  have ho' := USize.lt_iff_toNat_lt.mp ho
-  have ho1 := USize.toNat_add_one_of_lt ho
-  have hv : toNat (uget sp (o + 1) h1) = P (o.toNat + 1) := by rw [hP, ho1]
-  have hb := hnxP (o.toNat + 1) (by omega)
-  have hnext : (toUSize (uget sp (o + 1) h1)).toNat = P (o.toNat + 1) := by
-    rw [toNat_toUSize _ (by rw [hv]; exact Nat.lt_of_le_of_lt hb nx.toNat_lt_size), hv]
-  exact ⟨hnext, USize.le_iff_toNat_le.mpr (by rw [hnext]; exact hb), by rw [hnext]; omega⟩
-
 include hP hmono hnxP in
-/-- From the segment `o` on, the loop appends `P no - P o` entries. -/
-theorem size_positionsLoop (o cur : USize) (out : Store μ) (hout : size out = cur.toNat)
-    (hoo : o.toNat ≤ no.toNat) (hcur : cur.toNat = P o.toNat) :
-    size (positionsLoop sp sx no nx hno hnx base entry o cur out hout) =
-      size out + (P no.toNat - P o.toNat) := by
+/-- **What the loop over the segments pushes.** From the segment `o` on, on pointers `P` that are monotone and at
+most `nx` (so the test of a segment end, `cur ≤ next ≤ nx`, holds at every segment), `positionsLoop` appends to
+`out` one entry per stored position `P o ≤ k < P no`, in order: `entry (f k) indices[k]`, where `f k` is the
+base of the segment of `k` (`hf`: `f k = base o'` where `P o' ≤ k < P (o' + 1)`). -/
+theorem toList_positionsLoop (f : Nat → β)
+    (hf : ∀ (o' k : Nat), o' < no.toNat → P o' ≤ k → k < P (o' + 1) → f k = base o'.toUSize)
+    (o cur : USize) (out : Store μ) (hout : size out = cur.toNat) (hoo : o.toNat ≤ no.toNat)
+    (hcur : cur.toNat = P o.toNat) :
+    toList (positionsLoop sp sx no nx hno hnx base entry o cur out hout) =
+      toList out ++ List.ofFn fun j : Fin (P no.toNat - P o.toNat) =>
+        toNat (entry (f (P o.toNat + j)) (uget sx (P o.toNat + j).toUSize
+          (toNat_toUSize_lt_size_of_lt hnx (by have := hnxP no.toNat le_rfl; have := j.2; omega)))) := by
   by_cases ho : o < no
   · have ho' := USize.lt_iff_toNat_lt.mp ho
     have ho1 := USize.toNat_add_one_of_lt ho
     have h1 : (o + 1).toNat < size sp := by omega
-    obtain ⟨hnext, hle, hstop⟩ := next_facts sp sx no nx hnx P hP hnxP o ho h1
+    -- the end of the segment `o` is the pointer `P (o + 1)`, at least `cur` and at most `nx`
+    have hv : toNat (uget sp (o + 1) h1) = P (o.toNat + 1) := by rw [hP, ho1]
+    have hb := hnxP (o.toNat + 1) (by omega)
     have hm := hmono o.toNat (o.toNat + 1) (by omega) (by omega)
+    have hm' := hmono (o.toNat + 1) no.toNat (by omega) (by omega)
+    have hnext : (toUSize (uget sp (o + 1) h1)).toNat = P (o.toNat + 1) := by
+      rw [toNat_toUSize _ (by rw [hv]; exact Nat.lt_of_le_of_lt hb nx.toNat_lt_size), hv]
+    have hle : toUSize (uget sp (o + 1) h1) ≤ nx := USize.le_iff_toNat_le.mpr (by rw [hnext]; exact hb)
     have hcn : cur ≤ toUSize (uget sp (o + 1) h1) := USize.le_iff_toNat_le.mpr (by omega)
-    rw [positionsLoop_of_lt sp sx no nx hno hnx base entry o cur out hout ho h1 hcn hle hstop,
-      size_positionsLoop (o + 1) _ _ _ (by omega) (by rw [hnext, ho1]), size_positionsSegment,
-      hnext, hcur, ho1]
-    have := hmono (o.toNat + 1) no.toNat (by omega) (by omega)
-    omega
+    have hstop : (toUSize (uget sp (o + 1) h1)).toNat ≤ size sx := by rw [hnext]; omega
+    rw [positionsLoop]
+    simp only [ho, hcn, hle, and_self, ↓reduceDIte]
+    rw [toList_positionsLoop f hf (o + 1) _ _ _ (by omega) (by rw [hnext, ho1]), toList_positionsSegment,
+      List.append_assoc]
+    congr 1
+    -- the segment `o`, then the segments from `o + 1` on
+    have hsplit : P no.toNat - P o.toNat = (P (o.toNat + 1) - P o.toNat) + (P no.toNat - P (o.toNat + 1)) := by
+      omega
+    rw [List.ofFn_congr hsplit, List.ofFn_add, ← List.ofFn_eq_map]
+    congr 1
+    · refine List.ext_getElem (by simp only [List.length_ofFn]; omega) fun t ht _ => ?_
+      rw [List.length_ofFn, hnext, hcur] at ht
+      have hfk := hf o.toNat (P o.toNat + t) ho' (by omega) (by omega)
+      have hfk' : f (P o.toNat + t) = base o := by rw [hfk, Nat.toUSize_eq, USize.ofNat_toNat]
+      simp only [List.getElem_ofFn, Fin.val_cast, Fin.val_castLE, hcur, hfk']
+    · refine List.ext_getElem (by simp only [List.length_ofFn, ho1]) fun t ht _ => ?_
+      have hpos : P (o + 1).toNat + t = P o.toNat + (P (o.toNat + 1) - P o.toNat + t) := by rw [ho1]; omega
+      simp only [List.getElem_ofFn, Fin.val_cast, Fin.val_natAdd, hpos]
   · have : o.toNat = no.toNat := by
       have : ¬ o.toNat < no.toNat := fun h => ho (USize.lt_iff_toNat_lt.mpr h)
       omega
-    rw [positionsLoop_of_not_lt sp sx no nx hno hnx base entry o cur out hout ho, this]
-    omega
+    rw [positionsLoop]
+    simp only [ho, ↓reduceDIte, this, Nat.sub_self, List.ofFn_zero, List.append_nil]
 termination_by no.toNat - o.toNat
 decreasing_by
   have := USize.toNat_add_one_of_lt ho
   have := USize.lt_iff_toNat_lt.mp ho
-  omega
-
-include hP hnxP in
-/-- The loop keeps the entries of `out`. -/
-theorem uget_positionsLoop_of_lt (o cur : USize) (out : Store μ) (hout : size out = cur.toNat) (j : USize)
-    (hj : j.toNat < size (positionsLoop sp sx no nx hno hnx base entry o cur out hout))
-    (h : j.toNat < size out) :
-    uget (positionsLoop sp sx no nx hno hnx base entry o cur out hout) j hj = uget out j h := by
-  by_cases ho : o < no
-  · have ho' := USize.lt_iff_toNat_lt.mp ho
-    have ho1 := USize.toNat_add_one_of_lt ho
-    have h1 : (o + 1).toNat < size sp := by omega
-    obtain ⟨hnext, hle, hstop⟩ := next_facts sp sx no nx hnx P hP hnxP o ho h1
-    by_cases hcn : cur ≤ toUSize (uget sp (o + 1) h1)
-    · have e := positionsLoop_of_lt sp sx no nx hno hnx base entry o cur out hout ho h1 hcn hle hstop
-      have hj' := hj
-      rw [e] at hj'
-      have hseg := size_positionsSegment sx _ hstop entry (base o) cur out hout
-      simp only [e]
-      rw [uget_positionsLoop_of_lt (o + 1) _ _ _ j hj' (by omega),
-        uget_positionsSegment_of_lt _ _ _ _ _ _ _ _ j _ h]
-    · simp only [positionsLoop_of_not_le sp sx no nx hno hnx base entry o cur out hout ho h1 hcn]
-  · simp only [positionsLoop_of_not_lt sp sx no nx hno hnx base entry o cur out hout ho]
-termination_by no.toNat - o.toNat
-decreasing_by
-  have := USize.toNat_add_one_of_lt ho
-  have := USize.lt_iff_toNat_lt.mp ho
-  omega
-
-include hP hmono hnxP in
-/-- The new position `size out + (k' - P o)` holds `entry (base o') indices[k']`, where `o'` is a
-segment from `o` on that holds `k'`: `P o' ≤ k' < P (o' + 1)`. -/
-theorem uget_positionsLoop_of_le (o cur : USize) (out : Store μ) (hout : size out = cur.toNat)
-    (hoo : o.toNat ≤ no.toNat) (hcur : cur.toNat = P o.toNat) (j : USize)
-    (hj : j.toNat < size (positionsLoop sp sx no nx hno hnx base entry o cur out hout))
-    (h : size out ≤ j.toNat) (k' : USize) (hk' : k'.toNat < size sx)
-    (e : k'.toNat = P o.toNat + (j.toNat - size out)) (o' : USize) (h1 : o.toNat ≤ o'.toNat)
-    (h2 : o'.toNat < no.toNat) (h3 : P o'.toNat ≤ k'.toNat) (h4 : k'.toNat < P (o'.toNat + 1)) :
-    uget (positionsLoop sp sx no nx hno hnx base entry o cur out hout) j hj =
-      entry (base o') (uget sx k' hk') := by
-  have ho : o < no := USize.lt_iff_toNat_lt.mpr (by omega)
-  have ho' := USize.lt_iff_toNat_lt.mp ho
-  have ho1 := USize.toNat_add_one_of_lt ho
-  have hs1 : (o + 1).toNat < size sp := by omega
-  obtain ⟨hnext, hle, hstop⟩ := next_facts sp sx no nx hnx P hP hnxP o ho hs1
-  have hm := hmono o.toNat (o.toNat + 1) (by omega) (by omega)
-  have hcn : cur ≤ toUSize (uget sp (o + 1) hs1) := USize.le_iff_toNat_le.mpr (by omega)
-  have eq := positionsLoop_of_lt sp sx no nx hno hnx base entry o cur out hout ho hs1 hcn hle hstop
-  have hj' := hj
-  rw [eq] at hj'
-  have hseg := size_positionsSegment sx _ hstop entry (base o) cur out hout
-  rw [hnext, hcur] at hseg
-  simp only [eq]
-  by_cases hoo' : o'.toNat = o.toNat
-  · have hoe : o' = o := USize.toNat_inj.mp hoo'
-    subst hoe
-    rw [uget_positionsLoop_of_lt sp sx no nx hno hnx base entry P hP hnxP (o' + 1) _ _ _ j hj'
-      (by omega), uget_positionsSegment_of_le _ _ _ _ _ _ _ _ j _ h k' hk' (by omega)]
-  · have := hmono (o.toNat + 1) o'.toNat (by omega) (by omega)
-    exact uget_positionsLoop_of_le (o + 1) _ _ _ (by omega) (by rw [hnext, ho1]) j hj' (by omega)
-      k' hk' (by rw [ho1]; omega) o' (by omega) h2 h3 h4
-termination_by no.toNat - o.toNat
-decreasing_by
   omega
 
 end Loop
@@ -296,26 +150,32 @@ theorem positionsRun_get (p : CompressedPattern nOuter nInner) (sp : Store ι)
     obtain rfl := Option.some.inj hr
     rw [get_wrap_eq_toNat_uget _ h hfit.2 k]
     have hk := USize.toNat_toUSize_of_lt _ (Nat.lt_trans k.2 hfit.2)
-    have ho := USize.toNat_toUSize_of_lt _ (Nat.lt_trans (p.outer k).2
-      (Nat.lt_trans (Nat.lt_succ_self _) hfit.1))
-    have h1 := p.start_outer_le k
-    have h2 := p.lt_stop_outer k
-    rw [start_eq, ← hPi _ (by omega)] at h1
-    rw [stop_eq, ← hPi _ (by omega)] at h2
-    congr 1
-    refine uget_positionsLoop_of_le sp sx _ _ _ _ base entry P
+    -- the base of the segment of a stored position
+    let f : Nat → β := fun k => if hk : k < p.nnz then base (p.outer ⟨k, hk⟩).1.toUSize else base 0
+    have hf : ∀ (o' k : Nat), o' < nOuter.toUSize.toNat → P o' ≤ k → k < P (o' + 1) →
+        f k = base o'.toUSize := by
+      intro o' k ho' h1 h2
+      rw [hno'] at ho'
+      rw [hPi _ (by omega)] at h1
+      rw [hPi _ (by omega)] at h2
+      have hk : k < p.nnz := Nat.lt_of_lt_of_le h2 (p.pointersValid.le_nValues _)
+      simp only [f, hk, ↓reduceDIte]
+      rw [p.outer_eq_of_mem ⟨k, hk⟩ ⟨o', ho'⟩ (by rw [start_eq]; exact h1) (by rw [stop_eq]; exact h2)]
+    have hP0 : P (0 : USize).toNat = 0 := by
+      rw [USize.toNat_zero, hPi 0 (Nat.zero_le _)]
+      exact p.pointersValid.zero
+    -- the output holds, in order, the entry of every stored position
+    have hL := toList_positionsLoop sp sx nOuter.toUSize p.nnz.toUSize (by rw [hno', hp]; omega)
+      (by rw [hnx', hx]) base entry P
       (fun i hi => (toNat_uget_eq_entry hlp i hi).trans (hPi _ (by omega)).symm)
       (fun i j hij _ => p.pointersValid.le_of_le (Fin.le_def.2 (show min i nOuter ≤ min j nOuter by omega)))
-      (fun i _ => by simp only [hnx']; exact p.pointersValid.le_nValues _) 0 0 _ _ (Nat.zero_le _) ?_ _ _
-      (by rw [size_emptyWithCapacity]; exact Nat.zero_le _) _ _ ?_ _ (Nat.zero_le _) ?_ ?_ ?_
-    · rw [USize.toNat_zero, hPi 0 (Nat.zero_le _)]
-      exact p.pointersValid.zero.symm
-    · rw [size_emptyWithCapacity, USize.toNat_zero, hPi 0 (Nat.zero_le _)]
-      have h0 : p.pointers[0] = 0 := p.pointersValid.zero
-      omega
-    · rw [ho, hno']; exact (p.outer k).2
-    · rw [ho, hk]; exact h1
-    · rw [ho, hk]; exact h2
+      (fun i _ => by simp only [hnx']; exact p.pointersValid.le_nValues _) f hf 0 0
+      (emptyWithCapacity p.nnz) (by rw [size_emptyWithCapacity, USize.toNat_zero]) (Nat.zero_le _)
+      (by rw [hP0, USize.toNat_zero])
+    rw [toList_emptyWithCapacity, List.nil_append] at hL
+    have hfk : f k.1 = base (p.outer k).1.toUSize := by simp only [f, k.2, ↓reduceDIte]
+    rw [← getElem_toList, List.getElem_of_eq hL, List.getElem_ofFn]
+    simp only [hP0, Nat.zero_add, hk, hfk]
   · exact absurd hr (by simp)
 
 /-! ### The arithmetic of the kernels -/
