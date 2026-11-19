@@ -1218,7 +1218,7 @@ Method: took all tracked `.lean` files (`git ls-files`, 347 modules under `NumLe
 **H1. Profile-refinement machinery has no client (~290 lines).**
 - Files: `HTuple/Basic.lean:38-117` (`Profile.Refines`, `StrictlyRefines`, `toRefines`, 5 instances, `not_strictlyRefines_self`, `refines?`, `allCoarsenings`); `HTuple/Ops.lean:49-102, 125-127, 209-272` (`coarsenMap`, `coarsenMap₂`, `allCoarseningsMap`, `refineMap`, `refineMap₂`, `refinedSMul`, the `SMul (HTuple α p) (HTuple β q)` instance, 12 simp lemmas); `HTuple/Algebra.lean:201-283` (`instModuleRefined`).
 - Wrong: the only users are `Tests/HTupleProfileRefines.lean` and two examples in `Tests/RankZeroTensor.lean:17-19`, which test the machinery itself. It looks like a leftover of the CuTe layout design deleted in sweep phase 1.
-- Proposal: delete with its two tests, or, if the owner wants it, move it into one file `HTuple/Refines.lean`.
+- Proposal: delete with its two tests, or, if the owner wants it, move it into one file `HTupleRefines.lean`.
 - Risk: the heterogeneous `SMul` instance could be picked implicitly somewhere (`q.Refines .leaf` always holds). Needs one build to confirm. No downstream names.
 - Confidence: verified for named uses; instance use suspected absent.
 
@@ -1239,7 +1239,7 @@ Method: took all tracked `.lean` files (`git ls-files`, 347 modules under `NumLe
 - Proposal: delete `Valid` and its two lemmas; use `mem_prod_iff`/`mem_leaf_iff` everywhere; restate `mem_zero_prod` through `mem_zero_prod_iff`.
 - Risk: none downstream (0 uses). Confidence: verified.
 
-**H5. Exact duplicates in `HTuple/Order.lean` and `FinHTuple`.**
+**H5. Exact duplicates in `HTupleOrder.lean` and `FinHTuple`.**
 - `Range.mem_iff_le_lt` (531) and `Range.mem_rco_iff` (546) have the same statement, proof (`Iff.rfl`) and attributes. `mem_rco_iff` has no user. Keep one; `mem_rco_iff` matches its `mem_rcc_iff` siblings, but `mem_iff_le_lt` has the users (1 downstream file).
 - `private zero_elementwiseLE_nat` (550-555) equals the public `elementwiseLE_zero_nat` (448). Delete the private one.
 - `FinHTuple.val_mem_zero_shape` (`FinHTuple/Basic.lean:186-193`, 7-line proof via `elementwiseLE_iff_get`) is `mem_zero_iff_lt.2 i.isLt`.
@@ -1333,7 +1333,7 @@ Method: took all tracked `.lean` files (`git ls-files`, 347 modules under `NumLe
 
 **H18. Binder soup that should be `variable` lines.**
 - `Fold/RcoNative.lean`: `{α : Type u} [LE α] [LT α] [DecidableLT α] [RcoNativeStep α]` on 8 declarations (42-112) before the `variable` that appears at 211.
-- `HTuple/Ops.lean`: `{α : Type u}` on about 60 declarations, no `variable`.
+- `HTupleAlgebra.lean`: `{α : Type u}` on about 60 declarations, no `variable`.
 - `HTuple/Algebra.lean:312-545`: `{R : Type u} {D : Type v} [Semiring R] [AddCommMonoid D] [Module R D] {p : Profile}` on each `dot_*` lemma.
 - `FinHTuple/Basic.lean`: `{p : Profile} {ns : HTuple Nat p}` on about 25 declarations.
 - `FinHTupleMap.lean`: `{r : HTuple.Profile} {dst' : HTuple Nat r}` on about 20.
@@ -1418,7 +1418,7 @@ Rough totals: about 1,100 lines deleted if H1, H2, H3 and H8 go as proposed (H1 
 ### 5. What I did not read
 
 - Read fully: HTuple `Basic`, `Ops` (from line 40), `Order`, `Range`, `RangeIterator`, `Fold`, `ForAllIn`, `HTupleMap`, `GetElemTactic*`; FinHTuple `Basic`, `Fold`, `Pretty`; Prod `Fold`, `Order`, `OrderInit`; `Idx`, `RangeEnum`, `Sigma`; Fold `Basic`, `Commute`, `Filter`, `RcoNative`, `ForAllIn`, `Fin`, `Lemmas`, `RangeIso`; Meta `ForAll/Notation`, `RewriteBy`, `GetElemSetElemLinter`, `CodegenCheck`, `Deriving/Algebra`, `ExposedProxyType`; `Tactic/TBounds`; `Mathlib/Data/Nat/Block`; `scripts/fix-imports.sh`.
-- Outline plus parts only: `HTuple/Algebra.lean` (~100 of 550 lines), `FinHTupleMap.lean` (~330 of 902), `Fold/Embedding.lean` (outline and the last 30 lines), `Algorithms/LogSumExp.lean` (header, outline, lines 153-192), `Algorithms/LinearInterp.lean` (outline).
+- Outline plus parts only: `HTupleAlgebra.lean` (~100 of 550 lines), `FinHTupleMap.lean` (~330 of 902), `Fold/Embedding.lean` (outline and the last 30 lines), `Algorithms/LogSumExp.lean` (header, outline, lines 153-192), `Algorithms/LinearInterp.lean` (outline).
 - Outline only: `Meta/HierarchyGraph*`, `Meta/Visualize/*`, `Tactic/ApplyRuleSets/*` (551 lines).
 - Not read: `Interfaces/README.md`, `ai/notes/HTupleCoercionsBestPractices.md`; the sweep plan was only grepped for the decisions. `Data/Prod/Algebra/*` was excluded as instructed. The untracked backup files were not opened.
 - Mathlib/core/Batteries duplicate checks were done only for the `Nat` block lemmas (in-repo) and `String.intercalate`.

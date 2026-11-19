@@ -25,7 +25,7 @@ The notation `h(..)` and `hp(..)` is in `NumLean/Index/HTupleNotation.lean`; `nu
 row/column-major index functions are in `NumLean/Index/Range.lean`. The `Profile` size and `tmul`
 lemmas, the simp lemmas of the operations above and `joinEquiv` are in
 `NumLean/Index/HTupleLemmas.lean`; the refinement relation on profiles is in
-`NumLean/Index/HTuple/Refines.lean`.
+`NumLean/Index/HTupleRefines.lean`.
 -/
 
 @[expose] public section

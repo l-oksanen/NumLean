@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Index.HTuple.Order
+public import NumLean.Index.HTupleOrderLemmas
 
 /-!
 # Ranges of hierarchical tuples

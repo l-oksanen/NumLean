@@ -564,8 +564,8 @@ Loop/
   with a 22-line docstring) and `Index/LayoutConstructors.lean` (294), so no tier-1 file is over about 300. **Tier 2**
   is 3,161 lines in 16 files (`Index/` 2,516 in 12, `Loop/` 645 in 4); no file is over 500. **Internal** is 2,328
   lines in 16 files (`Index/` 915 in 7, `Loop/` 1,413 in 9); no file is over 300.
-- **Files over 300 outside tier 1:** `Index/HTuple/Algebra.lean` (476), `Index/HTuple/Order.lean` (347),
-  `Index/HTuple/Refines.lean` (319) and `Index/HTupleLemmas.lean` (317), all tier 2 and within the limit of 500.
+- **Files over 300 outside tier 1:** `Index/HTupleAlgebra.lean` (476), `Index/HTupleOrder.lean` (347),
+  `Index/HTupleRefines.lean` (319) and `Index/HTupleLemmas.lean` (317), all tier 2 and within the limit of 500.
 - **None of the source paths of the phase exists** (`Data/HTuple/**`, `Data/FinHTuple/**`, `Data/Prod/{Order,Fold}`,
   `Data/Prod.lean`, `Data/RangeEnum.lean`, `Interfaces/{IndexType,TensorIndexType,Order,UntypedIndex}`,
   `Interfaces/Fold/**`, `Interfaces/Fold.lean`, `Data/Tensor/{Rank,Shape,Index,Layout}`, `Meta/ForAll/**`,
@@ -1380,7 +1380,7 @@ phase decision that took it. The second half lists the current findings of `bash
   constants. Phase 1 decisions, "The `logsumexp`/`softmax` error constants are tier 2".
 - **Proofs over 25 lines outside `Internal/` and `Mathlib/`: 17, all in tier-2 files, none in tier 1.** Rule 2 keeps the proofs of
   a tier-2 file inline unless the file exceeds about 500 lines. Each file is below that except `AlgorithmsLemmas.lean`.
-  - `Index/HTuple/Order.lean` (347 lines): `elementwiseLE_iff_get` (31), `elementwiseLT_iff_get` (31), the characterizations of the
+  - `Index/HTupleOrder.lean` (347 lines): `elementwiseLE_iff_get` (31), `elementwiseLT_iff_get` (31), the characterizations of the
     elementwise orders by entries.
   - `Index/RangeLemmas.lean` (238): `mem_rco_mono` (31), used by the `grind_htuple_order` tactic files.
   - `Interface/Spec/LayoutMapLemmas.lean` (222): `fold_layout_ext` (34, a statement about `Fold`) and `getElem_map₂` (102), the entry law of the `Vector`

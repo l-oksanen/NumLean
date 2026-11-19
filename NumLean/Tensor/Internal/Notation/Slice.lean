@@ -2,13 +2,13 @@ module
 
 public import NumLean.Tensor.View
 public import NumLean.Tactic.GetTensorElem
-public import NumLean.Index.HTuple.Order
+public import NumLean.Index.HTupleOrderLemmas
 public import NumLean.Tactic.GetTensorElemInit
 public import NumLean.Index.Internal.RowMajor
 public meta import NumLean.Index.HTuple
 public meta import NumLean.Index.HTupleLemmas
 public meta import NumLean.Index.HTupleNotation
-public meta import NumLean.Index.HTuple.Refines
+public meta import NumLean.Index.HTupleRefinesLemmas
 public meta import NumLean.Index.Internal.Descriptor
 public meta import NumLean.Index.Range
 public meta import NumLean.Index.RangeLemmas

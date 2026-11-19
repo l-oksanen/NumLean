@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Index.HTuple.Order
+public import NumLean.Index.HTupleOrderLemmas
 public import NumLean.Mathlib.Data.Nat.Block
 public import NumLean.Index.Range
 

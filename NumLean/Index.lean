@@ -5,13 +5,15 @@ public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Index.FinHTupleMap
 public import NumLean.Index.FinHTupleMapLemmas
 public import NumLean.Index.HTuple
-public import NumLean.Index.HTuple.Algebra
-public import NumLean.Index.HTuple.Ops
-public import NumLean.Index.HTuple.Order
-public import NumLean.Index.HTuple.Refines
+public import NumLean.Index.HTupleAlgebra
+public import NumLean.Index.HTupleAlgebraLemmas
 public import NumLean.Index.HTupleLemmas
 public import NumLean.Index.HTupleMap
 public import NumLean.Index.HTupleNotation
+public import NumLean.Index.HTupleOrder
+public import NumLean.Index.HTupleOrderLemmas
+public import NumLean.Index.HTupleRefines
+public import NumLean.Index.HTupleRefinesLemmas
 public import NumLean.Index.Idx
 public import NumLean.Index.IdxInstances
 public import NumLean.Index.IdxInstancesLemmas
@@ -49,7 +51,7 @@ How tensor entries are addressed. The theorems about the index types are in the 
 
 * `IndexType.lean`, `Order.lean`, `UntypedIndex.lean`: the class of finite index types, the order
   wrappers and the untyped indices.
-* `HTuple.lean`, `HTupleNotation.lean`, `HTupleMap.lean`, `HTuple/{Ops,Algebra,Order,Refines}.lean`:
+* `HTuple.lean`, `HTupleNotation.lean`, `HTupleMap.lean`, `HTupleAlgebra.lean`, `HTupleOrder.lean`, `HTupleRefines.lean`:
   hierarchical tuples (`HTuple`), their notation, their affine maps, and the refinement of profiles.
   `FinHTuple.lean` has the bounded tuples.
 * `Idx.lean`: integer indices `Idx lo hi` with bounds, and their equivalence with `Fin n`.

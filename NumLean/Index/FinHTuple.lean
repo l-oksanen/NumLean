@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Index.HTuple
-public import NumLean.Index.HTuple.Algebra
-public import NumLean.Index.HTuple.Order
+public import NumLean.Index.HTupleAlgebraLemmas
+public import NumLean.Index.HTupleOrderLemmas
 public import NumLean.Index.HTupleLemmas
 public import NumLean.Index.HTupleNotation
 public import NumLean.Index.Range

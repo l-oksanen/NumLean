@@ -1,7 +1,7 @@
 module
 
 public import NumLean.SmallTensor.Basic
-public import NumLean.Index.HTuple.Order
+public import NumLean.Index.HTupleOrderLemmas
 public import NumLean.Index.Range
 public import NumLean.Index.RangeLemmas
 public import NumLean.Tactic.GetTensorElemInit

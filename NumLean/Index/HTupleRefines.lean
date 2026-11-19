@@ -1,8 +1,7 @@
 module
 
 public import NumLean.Index.HTuple
-public import NumLean.Index.HTuple.Ops
-public import NumLean.Index.HTuple.Algebra
+public import NumLean.Index.HTupleAlgebraLemmas
 
 /-!
 # Refinement of profiles
@@ -14,6 +13,8 @@ type classes with their instances, `refines?` (decide refinement) and `allCoarse
 Also the operations across refined profiles: `coarsenMap`, `allCoarseningsMap`, `coarsenMap₂`,
 `refineMap`, `refineMap₂`, `refinedSMul`, the heterogeneous `SMul (HTuple α p) (HTuple β q)` and
 `instModuleRefined` (the module structure), with their lemmas.
+
+The theorems that the definitions and instances do not need are in `Index/HTupleRefinesLemmas.lean`.
 -/
 
 @[expose] public section
@@ -61,20 +62,6 @@ instance {p₁ p₂ q₁ q₂ : Profile} [h₁ : p₁.Refines q₁] [h₂ : p₂
     (Profile.prod p₁ p₂).StrictlyRefines (Profile.prod q₁ q₂) :=
   .prodRight h₁ h₂
 
-theorem Lemmas.not_strictlyRefines_self (p : Profile) : p.StrictlyRefines p → False := by
-  induction p with
-  | unit =>
-      intro h
-      cases h
-  | leaf =>
-      intro h
-      cases h
-  | prod p₁ p₂ ih₁ ih₂ =>
-      intro h
-      cases h with
-      | prodLeft h₁ _ => exact ih₁ h₁
-      | prodRight _ h₂ => exact ih₂ h₂
-
 open NumLean.HTuple.Profile.Lemmas
 
 /-- Decide whether `p` refines `q`, returning the refinement proof when it does. -/
@@ -108,7 +95,6 @@ instance {p₁ p₂ q₁ q₂ : Profile} [h₁ : p₁.Refines q₁] [h₂ : p₂
     (Profile.prod p₁ p₂).Refines (Profile.prod q₁ q₂) := .prod h₁ h₂
 
 end Profile
-
 
 variable {α : Type u} {β : Type v} {γ : Type w}
 /-- Map a refined tuple to a coarser profile by collapsing each refined subtree. -/
@@ -169,7 +155,6 @@ def refinedSMul {p q : Profile} [SMul α β]
 instance [SMul α β] {p q : Profile} [q.Refines p] :
     SMul (HTuple α p) (HTuple β q) where
   smul := refinedSMul
-
 
 @[simp]
 theorem Lemmas.coarsenMap_leaf {q : Profile} (x : HTuple α q)

@@ -42,8 +42,11 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Index/FinHTuple.lean`: Bounded hierarchical tuples
   - `Index/FinHTupleMap.lean`: `FinHTupleMap`: bounded affine maps between hierarchical tuples
   - `Index/HTuple.lean`: Hierarchical tuples
+  - `Index/HTupleAlgebra.lean`: Operations and algebra of `HTuple`
   - `Index/HTupleMap.lean`: Affine maps between hierarchical tuples
   - `Index/HTupleNotation.lean`: Notation for hierarchical tuples
+  - `Index/HTupleOrder.lean`: Orders on hierarchical tuples
+  - `Index/HTupleRefines.lean`: Refinement of profiles
   - `Index/Idx.lean`: Idx: integer indices with bounds
   - `Index/IdxInstances.lean`: Index-type instances of `Idx`
   - `Index/IdxMachine.lean`: Machine-integer indices `Idx64 lo hi` and `Idx32 lo hi`
@@ -55,7 +58,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Index/TensorIndexTypeInstances.lean`: Instances of the tensor index type classes
   - `Index/Triangular.lean`: Triangular index types
   - `Index/UntypedIndex.lean`: Untyped indices
-  - `Index/HTuple/`: Hierarchical tuples
   - `Index/Internal/`: tier 3, 6 files
 - `Interface/`: Interface: the tensor classes and their host implementations
   - `Interface/ArrayType.lean`: `ArrayType`: unsized array storage

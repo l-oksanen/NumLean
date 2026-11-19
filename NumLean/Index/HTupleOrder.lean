@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Index.HTuple.Algebra
+public import NumLean.Index.HTupleAlgebraLemmas
 public import NumLean.Tactic.GetTensorElemInit
 public import Mathlib.Data.List.Lex
 
@@ -13,6 +13,8 @@ instances, notation `<ₑ`, `≤ₑ`), its simp lemmas at leaves, products, `0` 
 colexicographic linear orders. The lemmas are tagged `grind_htuple_order` for the tactic in
 `NumLean/Tactic/GetTensorElem.lean`. It serves the wrappers in `NumLean/Index/Order.lean`
 and the range membership in `NumLean/Index/Range.lean`.
+
+The theorems that the definitions and instances do not need are in `Index/HTupleOrderLemmas.lean`.
 -/
 
 @[expose] public section
@@ -156,114 +158,6 @@ instance instElementwiseOrderPreorder [Preorder α] {p : Profile} :
           exact ⟨hp hxy.1 hyz.1, hq hxy.2 hyz.2⟩
     exact fun _ _ _ hxy hyz => aux hxy hyz
   lt_iff_le_not_ge _ _ := Iff.rfl
-
-/-- On a nonempty profile, a strict elementwise inequality excludes the reverse weak one.
-
-The size hypothesis is necessary: the empty tuple satisfies both relations vacuously. -/
-theorem Lemmas.elementwise_lt_not_le_of_pos [LinearOrder α] {p : Profile} (hsize : 0 < p.size)
-    {a b : HTuple α p} (hab : a <ₑ b) : ¬ b ≤ₑ a := by
-  induction p with
-  | unit => simp at hsize
-  | leaf =>
-      cases a with | leaf a =>
-      cases b with | leaf b =>
-      exact _root_.not_le_of_gt (α := α) hab
-  | prod p q ihp ihq =>
-      cases a with | prod a₀ a₁ =>
-      cases b with | prod b₀ b₁ =>
-      intro hba
-      rcases Nat.eq_zero_or_pos p.size with hp | hp
-      · have hq : 0 < q.size := by simpa [Profile.size, hp] using hsize
-        exact ihq hq hab.2 hba.2
-      · exact ihp hp hab.1 hba.1
-
-/-- On a nonempty profile, a weak elementwise inequality excludes the reverse strict one.
-
-The size hypothesis is necessary: the empty tuple satisfies both relations vacuously. -/
-theorem Lemmas.elementwise_le_not_lt_of_pos [LinearOrder α] {p : Profile} (hsize : 0 < p.size)
-    {a b : HTuple α p} (hab : a ≤ₑ b) : ¬ b <ₑ a := by
-  induction p with
-  | unit => simp at hsize
-  | leaf =>
-      cases a with | leaf a =>
-      cases b with | leaf b =>
-      exact _root_.not_lt_of_ge (α := α) hab
-  | prod p q ihp ihq =>
-      cases a with | prod a₀ a₁ =>
-      cases b with | prod b₀ b₁ =>
-      intro hba
-      rcases Nat.eq_zero_or_pos p.size with hp | hp
-      · have hq : 0 < q.size := by simpa [Profile.size, hp] using hsize
-        exact ihq hq hab.2 hba.2
-      · exact ihp hp hab.1 hba.1
-
-theorem Lemmas.elementwiseLE_iff_get [LE α] {p : Profile} {x y : HTuple α p} :
-    x ≤ₑ y ↔ ∀ i : Index p, x.get i ≤ y.get i := by
-  induction p with
-  | unit =>
-      cases x
-      cases y
-      change True ↔ ∀ i : Index .unit, HTuple.unit.get i ≤ HTuple.unit.get i
-      constructor
-      · intro _ i
-        exact nomatch i
-      · intro _
-        trivial
-  | leaf =>
-      cases x with | leaf x =>
-      cases y with | leaf y =>
-      rw [elementwiseLE_leaf]
-      constructor
-      · intro h i
-        cases i
-        exact h
-      · intro h
-        exact h .leaf
-  | prod p q hp hq =>
-      cases x with | prod x₀ x₁ =>
-      cases y with | prod y₀ y₁ =>
-      rw [elementwiseLE_prod, hp, hq]
-      constructor
-      · rintro ⟨h₀, h₁⟩ i
-        cases i with
-        | left i => exact h₀ i
-        | right i => exact h₁ i
-      · intro h
-        exact ⟨fun i => h (.left i), fun i => h (.right i)⟩
-
-theorem Lemmas.elementwiseLT_iff_get [LT α] {p : Profile} {x y : HTuple α p} :
-    x <ₑ y ↔ ∀ i : Index p, x.get i < y.get i := by
-  induction p with
-  | unit =>
-      cases x
-      cases y
-      change True ↔ ∀ i : Index .unit, HTuple.unit.get i < HTuple.unit.get i
-      constructor
-      · intro _ i
-        exact nomatch i
-      · intro _
-        trivial
-  | leaf =>
-      cases x with | leaf x =>
-      cases y with | leaf y =>
-      rw [elementwiseLT_leaf]
-      constructor
-      · intro h i
-        cases i
-        exact h
-      · intro h
-        exact h .leaf
-  | prod p q hp hq =>
-      cases x with | prod x₀ x₁ =>
-      cases y with | prod y₀ y₁ =>
-      rw [elementwiseLT_prod, hp, hq]
-      constructor
-      · rintro ⟨h₀, h₁⟩ i
-        cases i with
-        | left i => exact h₀ i
-        | right i => exact h₁ i
-      · intro h
-        exact ⟨fun i => h (.left i), fun i => h (.right i)⟩
 
 @[simp, grind =, grind_htuple_order =]
 theorem Lemmas.elementwiseLE_zero_leaf [Zero α] [LE α] {x : α} :
