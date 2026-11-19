@@ -75,6 +75,17 @@ NumLean", the table of target files) and `NUMLEAN_GAPS.md` (the entries, with pr
    `ai/notes/index_offset_findings.md`). The sparse element access gets the same treatment and the same evidence
    (Phase 5, item 8).
 
+11. **Layout of master (2026-11-19)** (Tomáš): master `a22b96a` (layout by tiers, theorems in `<Type>.Lemmas`, Lean and Mathlib
+   v4.36.0) is merged into the plan by hand (`2e034ee` the merge, `93447a7` and `04278ba` the port of the phase work onto its module and
+   theorem names, 101 files); core holds `04278ba`. The names in the plan note and in the records of Phases 1 to 5 are the names before the
+   port; Phase 7's downstream table (item 5) is written from the tree as it is then. What this plan had added to files that master deleted is
+   now in `Tensor/Indirect.lean` (`gatherAt`, `IndexArray.gather`, `StableSortOf`, `countOffsets`), `Tensor/Operations.lean`
+   (`transposeBlocks`), `Tensor/Lookup.lean` (`LookupMap.comp`), with the theorems in the `…Lemmas.lean` next to each, in `Tensor.Lemmas`,
+   `SmallTensor.Lemmas`, `Buffer.Lemmas`. The layout rules are `NumLean/README.md` (section Layout) and `ai/skills/code-structure/SKILL.md`,
+   with `NumLean/Tensor/` as the reference; read the skill before planning or reviewing Phases 6 and 7. Where the text of those phases
+   disagrees with the skill, the skill wins (the consequences are written into Phases 6 and 7 below). Phase 5 restructures nothing.
+   Types are written `R^[m, n]` and `R^⟦m, n⟧` in code and docstrings.
+
 ## Rules
 
 1. **Phase 1 changes no name and no statement** of either side: only module paths, imports and the lakefile.
@@ -1679,7 +1690,7 @@ every deletion with the declaration that replaces it.
 - `git grep -n -i -E "ai/notes|decision [0-9]|phase [0-9]|gap entry|NumLeanSparse|sparse package" -- NumLean Tests Benchmarks scripts`: prints nothing.
 - `git grep -n -w <old name> -- NumLean Tests Benchmarks` for each deleted or moved name of sections 1 and 2: no declaration or use of an old name. The hits are the new names (`IndexType.fromFin_eq_of_val`, `IndexInteger.toNat_cast_of_lt`, `Tensor.dot_eq_sum_getComp`, `Fin.foldl_cond_start`, `HasFlatRepr.*_of_flat`, `NumLean.Internal.swapPosition`), `IndexInteger.usize`/`toNat_usize`/`toNat_usize_le` (they stay) and `Tensor.Ragged.decideOffsetsValid` (another declaration).
 
-## Phase 5: One segment walk, one dispatch, one store invariant
+## Phase 5: One segment walk, one dispatch, one store invariant [done]
 
 The repeated kernels and proofs. Kernels change, so the IR tests and Rule 6 apply.
 
@@ -1747,7 +1758,10 @@ per operation; item 3: one `toList` view; item 4: the loop proofs use the range 
 over `IndexWord`, but for `mapKernel32/64`, `toBuffer64Wrapping` and `Ragged.offsets`; item 8: `A[i, j]` and `v[i]` on machine words with one
 `Nat.decLe` per read, no `Idx32`/`Idx64` probes (no sparse type has an `UntypedIndex` instance). Gated runs, all 8 of 8 rounds gated:
 `spmv` and `bsrmv` within 1.5, `select` over 1.5 as before with no regression, `access` with `csr_get_random_i32` at 1.556 (budget 1.6),
-`csr_get_random_i64` at 1.499 and `csr_elem_matvec` held by a regression check (decisions of 2026-11-19 on s31).
+`csr_get_random_i64` at 1.499 and `csr_elem_matvec` held by a regression check (decisions of 2026-11-19 on s31). After the port onto
+master's layout (decision 11) the build was repaired (`c43f03a`): one dimension test per read through `fitsWord` on the index stores, the
+`fitsUSize` of the inner dimension being the one comparison that remains; the assertion of `SparseAccessIR` is unchanged (record, section 4,
+step s29).
 
 **Exit criterion:** build, `lake test`, IR tests (properties unchanged), `lint-layout.sh`; `spmv`, `bsrmv` within
 budget and `select` by Rule 6, gated runs appended to `perf/kernels/`; the record gives, per item, the lines before
@@ -1758,6 +1772,9 @@ item 8 pass and its benchmark holds its budgets: `spvec_get_random` and `csr_mat
 section 4, step s31).
 
 ### Phase 5 record
+
+The names in sections 1 to 4 are those of the step that wrote them, before the port onto master's layout (decision 11); the repair of the
+build after the port is in section 4, step s29 (the size tests), and in section 7.
 
 Every later step of the phase appends its entries to sections 1 to 4; the last step fills the column "lines after" of section 6 and
 the closing part of section 7. Sections 5 and 6 were written at the start of the phase, on `1416f08`.
@@ -1952,8 +1969,9 @@ Step s19: `decideMem`, `sortedLT_toList` and `eq_of_mem` (namespace `SparseVecto
     `Tensor.Internal.entryAt` (new, `Tensor/Internal/Compressed/Entry.lean`: `HasFlatRepr.uget` at `r * nX`, `0` at the sentinel; `entryAt_eq`
     relates it to `entry`). `SparseVector.Internal.getUSize` (`Sparse/Internal/SparseVector/Get.lean`) is one match and a kernel on
     `searchSorted` over `0 ≤ k < nnz`. Proofs: `getKernel_eq` from `toNat_searchSorted` and `entryAt_eq`; the cold branch is `rfl`.
-  - **The size tests** (as repaired on master's layout, `c43f03a`; the version of this step tested the three numbers with `fitsWord` and
-    three `fitsUSize` comparisons, which master's `e1b941f` made unsound, `fitsWord` taking a storage and not a number). `getFit` of a layout
+  - **The size tests** (as repaired on master's layout, `c43f03a`; the version of this step tested the numbers of pointers, entries and scalars with `fitsWord` on a `Nat`; the port onto master
+    replaced that by `fitsWord` on the values and three `fitsUSize` comparisons (outer dimension, number of stored entries, inner dimension),
+    which gave three dimension tests, because master's `e1b941f` made `fitsWord` a test on a storage and not on a number). `getFit` of a layout
     (`CompressedLayout.Internal.getFit`, `Tensor/Internal/Compressed/Get.lean`) is `fitsUSize nInner && fitsWord L.values.data &&
     fits L.pattern.pointers && fits L.pattern.indices`; that of a sparse vector (`SparseVector.Internal.getFit`,
     `Sparse/Internal/SparseVector/Get.lean`) is `fitsUSize nI && fitsWord vals.data && fits p.indices`. The sizes of the stores that exist in
@@ -2444,6 +2462,13 @@ New files: `Tensor/Internal/Compressed/Get.lean` (193), `Sparse/Internal/SparseV
 
 Workflow-step-build: changed
 
+Layout (decision 11): the sparse API files are tier-1 files in the sense of `ai/skills/code-structure/SKILL.md`: structures, definitions,
+notation and the data instances. The theorems go to `XLemmas.lean` next to each file, in the namespace `<Type>.Lemmas` with nested types
+below it (`SparseVector.Lemmas`, `CsrMatrix.Lemmas`, `CscMatrix.Lemmas`, `CooTensor.Lemmas`, `IndexArray.Lemmas`,
+`CompressedPattern.Lemmas`, …), also for what this plan added under `Storage/` and `Tensor/`. Only proof obligations, `@[csimp]` and
+side-condition lemmas stay in tier 1, as `theorem Lemmas.foo` in a block headed `/-! ### Proof obligations … -/`. Where an item below says
+"in tier 1" about a theorem, read "in the lemma file".
+
 1. **No pass-through tier.** `CsrMatrix.Internal.op`/`CscMatrix.Internal.op` wrappers with restated theorems are
    deleted; a public operation calls the layout operation. Each theorem exists once per format, not once per tier.
 2. **Tier 1 holds the definition a reader checks.** A tier-1 operation is not `:= Internal.op …`: its body is the
@@ -2454,7 +2479,8 @@ Workflow-step-build: changed
    formula; either way no tier-1 statement mentions an `Internal.` name (`keptPositions`, `keptIndices`,
    `mergeValues`, `transposeCoo` get public names or the statements are restated without them).
 3. **Textbook statements first.** The headline law of a product is the sum: `(A.matVecMul x)[i] = ∑ j, A[i, j] * x[j]`
-   over real-like scalars, in the operation's own file, and the `foldSegment` form that fixes the evaluation is the
+   over real-like scalars, the first lemma of the operation's lemma file, named in the docstring of the definition and of the module (it is not
+a theorem in the API file), and the `foldSegment` form that fixes the evaluation is the
    lemma for floats, stated second and said to be that. The same for `matMul`, `vecMatMul`, `diagonal`,
    `isSymmetric`, `symmetryDefect` (a `let`-named constant and a norm, not a fold of `ROps.max`). Write `A[i, j]`,
    not `A[(i, j)]`; keep `toFin`/`fromFin` out of statements where an index-typed form exists.
@@ -2470,26 +2496,29 @@ Workflow-step-build: changed
 6. **Proof arguments.** `IndexArray.ofFn bound f h`, `map bound f x h`, `gatherAt idx h`, `submatrix` over
    `SparseVector.Pattern`: where the argument is a decidable bound, offer the checked form (`?`-suffixed or with
    `by` auto-param, as the neighbouring NumLean API does) and keep the proof-taking form as the primitive.
-7. **Size and prose.** `IndexInteger.lean`, `SparseVector.lean`, `CsrMatrix.lean` under the lint's size limit
-   (instances with proofs go to tier 2). Module docstrings say what the file offers in a screen at most; the
+7. **Size and prose.** `IndexInteger.lean`, `SparseVector.lean`, `CsrMatrix.lean` under the lint's size limit.
+   Data instances (`Zero`, `SMul`, `Neg`, `GetElem`, …) are declared in the public file, as a one-line call into `Internal/` when the
+   construction is long; instances of `Prop`-valued classes may be in the lemma file. Module docstrings say what the file offers in a screen at most; the
    paragraphs narrating the implementation ("one comparison of `n` with `USize.size`, one match on the storage, …")
    are written once, internally.
 8. The Mathlib bridge (`SparseMatrixMathlib*.lean`) moves to `Sparse/Bridge/` like `Algebra/Bridge/`.
 
 **Exit criterion:** build, `lake test`, IR tests, lint; `grep -n "Internal\." NumLean/Sparse/*.lean` finds no
 definition body that is a bare `Internal` call and no statement naming an `Internal` declaration (exceptions
-listed with the IR evidence of item 2); every product has its sum statement in tier 1; benchmarks rerun if a
+listed with the IR evidence of item 2); every product has its sum statement as the first lemma of its lemma file; benchmarks rerun if a
 kernel's call path changed.
 
 ## Phase 7: Names, layout, records
 
 Workflow-step-build: changed
 
-1. **File names.** There is no type `SparseMatrix`: `SparseMatrix{Product,Diagonal,Submatrix,Symmetry}.lean` and
-   their `Internal/` folders become `Sparse/{Product,Diagonal,Submatrix,Symmetry}.lean` (`BlockMatrixProduct` →
-   `BlockProduct`); `CsrCscConversion.lean` is named for what it holds (`transpose` and the conversions). Use
-   `scripts/mv`.
-2. **Internal families.** One vocabulary for the files of an internal folder, used everywhere in `Sparse/Internal/`,
+1. **File names and grouping** (decision 11). There is no type `SparseMatrix`, and there is no file per operation: group by level as
+   `Tensor/` does: the type files; a file of operations on the formats (diagonal, submatrix, symmetry, conversions: `transpose` and the
+   rest of `CsrCscConversion.lean`); a file of products (including the block products); each with its lemma file. A type whose API
+   spans several files gets a folder named after it next to its core file (`Sparse/CsrMatrix.lean`, `Sparse/CsrMatrix/…`), not a run of
+   prefixed names. A former topic is a section with a `/-! ## … -/` heading inside the grouped file. The phase plan proposes the
+   grouping. Use `scripts/mv`.
+2. **Internal families** (`Internal/` is free of the layout rules of decision 11). One vocabulary for the files of an internal folder, used everywhere in `Sparse/Internal/`,
    `Storage/Internal/IndexArray/` and `Tensor/Internal/Compressed/`: `Kernels.lean` (loops), `KernelsSpec.lean`
    (what the loops compute), `Dispatch.lean` (storage dispatch and the public equation), `Formula.lean` (the logical
    definition, if not in tier 1). No `Kernel` next to `Kernels`, no bare `Spec.lean` with a meaning that differs by
@@ -2505,4 +2534,7 @@ Workflow-step-build: changed
    `Tests/`, before Phase 4 and now.
 
 **Exit criterion:** build, `lake test`, IR tests, `scripts/lint-layout.sh` (no size or tier finding in the files
-this plan added), benchmarks within Rule 6 on a final gated run; the downstream table is complete.
+this plan added), benchmarks within Rule 6 on a final gated run; the downstream table is complete. The rubric of
+`ai/skills/code-structure/SKILL.md` (checks 1 to 15) holds on `NumLean/Sparse/` and on the files this plan added elsewhere: every check
+passes or the record gives the reason; `scripts/fix-imports.sh` changes nothing, `scripts/lint-layout.sh --agents` reproduces `AGENTS.md`,
+and the script of check 14 finds no theorem directly under a sparse type's namespace.
