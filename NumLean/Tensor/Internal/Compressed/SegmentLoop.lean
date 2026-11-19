@@ -8,11 +8,13 @@ public import NumLean.Loop.Internal.RcoNative
 /-!
 # The segment walk of the compressed kernels
 
-The kernels over a compressed pattern (the product kernels `segmentProductLoop`, `scatterProductLoop`,
-`rowMatrixLoop`, `scatterMatrixLoop`, `blockProductLoop`, `blockScatterLoop`, and `mirrorFoldLoop`) share
-one shape, the walk, written here once as `segmentWalk`. (`positionsLoop`, `Kernels.lean`, does not: it tests
-the end of a segment instead of clamping it, so that the start of every segment is the number of entries it
-has pushed, the count of `pushAt`.)
+The kernels over a compressed pattern (the product kernels `scatterProductLoop`, `rowMatrixLoop`,
+`scatterMatrixLoop`, `blockProductLoop`, `blockScatterLoop`, and `mirrorFoldLoop`) share one shape, the walk,
+written here once as `segmentWalk`. (`positionsLoop`, `Kernels.lean`, does not: it tests the end of a segment
+instead of clamping it, so that the start of every segment is the number of entries it has pushed, the count
+of `pushAt`. The scalar row kernel `segmentProductLoop` has the shape but keeps loops of its own: its sum stays
+in a register, where the walk's state, the output, would be read and written at every stored entry; see
+`Sparse/Internal/SparseMatrixProduct/Kernels.lean`.)
 
 **The walk.** An outer `USize` loop runs over the segments `o < no`, with the pointers in the store `sp`;
 `cur` is the start of the segment `o`. It reads `next := toUSize sp[o + 1]` and clamps it to the number `nx` of

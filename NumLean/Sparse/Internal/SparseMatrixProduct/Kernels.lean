@@ -21,14 +21,22 @@ stored value on the left. At `Float64` the kernel gives the bits of the fold.
 
 ## Structure
 
-* `segmentDotLoop`: the inner loop over `k < stop`, a loop of its own on `USize` (no `Std.Rco` object per
-  segment, as `CompressedPattern.Internal.positionsSegment`);
+* `segmentDotLoop`: the inner loop over `k < stop`, a loop of its own on `USize` whose state is the sum, in
+  a register;
 * `segmentProductLoop`: the loop over the segments, the pointers in an `[IndexInteger ι]` store; the end
   of each segment is clamped to `nnz` (the segment loops of `Tensor/Internal/Compressed/SegmentLoop.lean`), so
   the reads of the values and of the indices are in range whatever the pointers, and `out[o]` is written in
   place into a fresh output;
 * `segmentProductKernel`: the kernel over `[IndexInteger ι] [IndexInteger κ]`, `none` where a size does
   not fit a `USize`.
+
+This is the one product kernel that does not run the segment walk (`CompressedPattern.Internal.segmentWalk`,
+`Tensor/Internal/Compressed/SegmentLoop.lean`). The walk's state is the output, so its step would read and
+write `out[o]` at every stored entry (with the exclusivity test of the in-place write, and the sum carried
+through memory from one entry to the next); here the sum stays in a register and `out[o]` is written once per
+segment. Measured in one session (Phase 5, step s10, two gated runs in `perf/kernels/spmv.jsonl`), the walk
+took 23 to 25 % more time than these loops on the 5-point Laplacian (5 entries per row: 1.38 times the C loop
+against 1.29 to 1.30) and 10 to 12 % more on 10 random entries per row.
 
 The kernel is generic over `IndexInteger`, so the `Nat` storage runs it at `ι = Nat`: a second
 body over `Nat` is not needed there. What it computes is `Internal/SparseMatrixProduct/KernelsSpec.lean`, and its

@@ -25,7 +25,14 @@ The proof uses the shared lemmas of `Tensor/Internal/Compressed/SegmentLoop.lean
   read at `start o + t` is `L.values[segmentPosition o t]`, and the index read there is
   `innerIndex (segmentPosition o t)` through `toNat_uget_eq_entry hlx` (`segmentDotLoop_eq_foldSegment`).
 
-The `USize` conversions are exact by the size test of the kernel (`fit_of_segmentProductKernel_eq_some`).
+The `USize` conversions are exact by the size test of the kernel, which a result `some y` has passed
+(`Option.dite_none_right_eq_some`).
+
+The kernel is the one product kernel that does not run the segment walk (`segmentWalk`,
+`Tensor/Internal/Compressed/SegmentLoop.lean`): it keeps the sum of a segment in a register and writes
+`out[o]` once per segment, where the walk's step would read and write `out[o]` at every stored entry; on the
+walk it took 23 to 25 % more time on the 5-point Laplacian (`Kernels.lean`; the record of Phase 5 has the
+numbers).
 The entries of `x`, of the values and of the output are read as the elements of their storages
 (`Tensor.getElem_eq_get_data`), which the specifications of the other product kernels share.
 -/
@@ -42,18 +49,6 @@ variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
   {ι κ : Type} [IndexInteger ι] [IndexInteger κ] {nOuter nInner : Nat}
 
 variable [Zero R] [Add R] [Mul R]
-
-/-- A result of `segmentProductKernel` has passed the size test: the pointers, the stored entries and
-`x` fit a `USize`. -/
-theorem fit_of_segmentProductKernel_eq_some {nnz : Nat} (sp : Store ι) (hp : size sp = nOuter + 1)
-    (sx : Store κ) (hx : size sx = nnz)
-    (hb : ∀ (k : USize) (hk : k.toNat < size sx), toNat (uget sx k hk) < nInner)
-    (vals : Tensor R (Fin nnz)) (x : Tensor R (Fin nInner)) {y : Tensor R (Fin nOuter)}
-    (hy : segmentProductKernel sp hp sx hx hb vals x = some y) : SegmentProductFit nOuter nInner nnz := by
-  unfold segmentProductKernel at hy
-  split at hy
-  · assumption
-  · cases hy
 
 /-- The inner loop of the row kernel over the segment `o` of `L`, from `p.start o` to `p.stop o` and
 from `0`, on the store `sx` of the indices (linked by `hlx`), is `foldSegment` of `acc + v * x[j]`. The
@@ -112,12 +107,11 @@ theorem getElem_segmentProductKernel (L : CompressedLayout R nOuter nInner) (sp 
     (x : Tensor R (Fin nInner)) {y : Tensor R (Fin nOuter)}
     (hy : segmentProductKernel sp hp sx hx hb L.values x = some y) (o : Fin nOuter) :
     y[o] = L.foldSegment o 0 fun acc j v => acc + v * x[j] := by
-  have hfit := fit_of_segmentProductKernel_eq_some sp hp sx hx hb L.values x hy
+  unfold segmentProductKernel at hy
+  obtain ⟨hfit, hy⟩ := Option.dite_none_right_eq_some.mp hy
+  obtain rfl := Option.some.inj hy
   have hno : nOuter.toUSize.toNat = nOuter := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
   have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
-  unfold segmentProductKernel at hy
-  rw [dite_eq_left_of_eq_true (eq_true hfit)] at hy
-  obtain rfl := Option.some.inj hy
   -- the loop over the segments, its state, its body and the observation of the entry `o`
   have hnolt : nOuter.toUSize.toNat < size sp := by rw [hno, hp]; exact Nat.lt_succ_self _
   have hnxs : L.pattern.nnz.toUSize.toNat ≤ size sx := by rw [hnx, hx]
