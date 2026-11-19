@@ -35,6 +35,7 @@ open ByteRepr
 
 namespace Buffer
 
+open NumLean.Buffer.Lemmas
 variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
 
 /-- Run-time body of `uninit`, attached with `@[implemented_by]`: `m * n` bytes from
@@ -66,7 +67,7 @@ decreasing_by
   omega
 
 omit [NeZero n] in
-theorem size_ofUFn_loop (mu : USize)
+theorem Lemmas.size_ofUFn_loop (mu : USize)
     (hmu : mu.toNat = m) (i : USize) (bs : ByteArray) (hs : m * n ≤ bs.size) :
     (ofUFn.loop f mu hmu i bs hs).size = bs.size := by
   fun_induction ofUFn.loop with
@@ -75,7 +76,7 @@ theorem size_ofUFn_loop (mu : USize)
 
 omit [NeZero n] in
 /-- After `ofUFn.loop` from `i`, element `k < m` is `f k` if it was for `k < i`. -/
-theorem read_ofUFn_loop (mu : USize)
+theorem Lemmas.read_ofUFn_loop (mu : USize)
     (hmu : mu.toNat = m) (i : USize) (bs : ByteArray) (hs : m * n ≤ bs.size) {k : USize}
     (hk : k.toNat < m)
     (hbs : ∀ (_ : k.toNat < i.toNat) (h' : k.toNat * n + n ≤ bs.size),
@@ -110,7 +111,7 @@ theorem read_ofUFn_loop (mu : USize)
     ofArray #[]
 
 /-- The result of `ofFnBytes` depends only on the number of elements of `bs`. -/
-theorem ofFnBytes_congr
+theorem Lemmas.ofFnBytes_congr
     {a b : ByteArray} (hab : a.size / n = b.size / n) : ofFnBytes f g a = ofFnBytes f g b := by
   unfold ofFnBytes
   by_cases ha : a.size / n = m
@@ -135,7 +136,7 @@ theorem ofFnBytes_congr
   · rw [dite_eq_right ha, dite_eq_right fun hb => ha (hab.trans hb)]
 
 /-- Element `i` of `ofFnBytes` is `g i`, when `f` and `g` agree. -/
-theorem get_ofFnBytes
+theorem Lemmas.get_ofFnBytes
     (hfg : ∀ i hi, f i hi = g ⟨i.toNat, hi⟩) (bs : ByteArray) (hs : bs.size / n = m) (i : Nat)
     (him : i < m) : ∀ hi : i < (ofFnBytes f g bs).size, (ofFnBytes f g bs).get i hi = g ⟨i, him⟩ := by
   by_cases hm : m < USize.size
@@ -187,7 +188,7 @@ variable (xs : Buffer (Uninitialized n)) {m : Nat} (f : (i : USize) → i.toNat 
 
 end InPlace
 
-theorem ofFnInPlaceGen_ofByteArray (bs : ByteArray) {m : Nat}
+theorem Lemmas.ofFnInPlaceGen_ofByteArray (bs : ByteArray) {m : Nat}
     (f : (i : USize) → i.toNat < m → K) (g : Fin m → K)
     (h : (ofByteArray bs : Buffer (Uninitialized n)).size = m) :
     ofFnInPlaceGen (ofByteArray bs) f g h = ofFnBytes f g bs :=
@@ -198,9 +199,9 @@ section InPlaceLaws
 variable (xs : Buffer (Uninitialized n)) {m : Nat} (f : (i : USize) → i.toNat < m → K)
   (g : Fin m → K)
 
-@[simp] theorem size_ofFnInPlaceGen (h : xs.size = m) :
+@[simp] theorem Lemmas.size_ofFnInPlaceGen (h : xs.size = m) :
     (ofFnInPlaceGen xs f g h).size = m := by
-  induction xs using Buffer.ind with | _ bs => ?_
+  induction xs using Buffer.Lemmas.ind with | _ bs => ?_
   have hs : bs.size / n = m := h
   rw [ofFnInPlaceGen_ofByteArray, ofFnBytes, dite_eq_left hs]
   split
@@ -208,11 +209,11 @@ variable (xs : Buffer (Uninitialized n)) {m : Nat} (f : (i : USize) → i.toNat 
   · simp
 
 /-- Element `i` of `ofFnInPlaceGen` is `g i`, when `f` and `g` agree. -/
-theorem get_ofFnInPlaceGen
+theorem Lemmas.get_ofFnInPlaceGen
     (hfg : ∀ i hi, f i hi = g ⟨i.toNat, hi⟩) (h : xs.size = m) (i : Nat)
     (hi : i < (ofFnInPlaceGen xs f g h).size) :
     (ofFnInPlaceGen xs f g h).get i hi = g ⟨i, by simpa using hi⟩ := by
-  induction xs using Buffer.ind with | _ bs => ?_
+  induction xs using Buffer.Lemmas.ind with | _ bs => ?_
   exact get_ofFnBytes f g hfg bs h i _ hi
 
 end InPlaceLaws

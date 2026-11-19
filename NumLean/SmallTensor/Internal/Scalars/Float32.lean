@@ -2,7 +2,7 @@ module
 
 public import NumLean.SmallTensor.Internal.Generate
 public import NumLean.Interface.Host.Internal.Buffer
-public import NumLean.Storage.Internal.ByteReprScalars
+public import NumLean.Storage.ByteReprInstances
 
 /-!
 # Small tensors of `Float32`: the representation

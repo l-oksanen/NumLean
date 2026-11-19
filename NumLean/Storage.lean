@@ -7,12 +7,13 @@ public import NumLean.Storage.BufferLemmas
 public import NumLean.Storage.BufferOps
 public import NumLean.Storage.BufferOpsLemmas
 public import NumLean.Storage.ByteRepr
+public import NumLean.Storage.ByteReprInstances
 public import NumLean.Storage.ByteReprLemmas
 public import NumLean.Storage.CopyInto
 public import NumLean.Storage.HasFlatRepr
 public import NumLean.Storage.HasFlatRepr.Equiv
-public import NumLean.Storage.HasFlatRepr.Instances
 public import NumLean.Storage.HasFlatRepr.Lawful
+public import NumLean.Storage.HasFlatReprInstances
 public import NumLean.Storage.HasFlatReprLemmas
 public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildBlocks
@@ -20,7 +21,6 @@ public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferOps
 public import NumLean.Storage.Internal.ByteReprElem
 public import NumLean.Storage.Internal.ByteReprProd
-public import NumLean.Storage.Internal.ByteReprScalars
 public import NumLean.Storage.Internal.HasFlatReprDeriving
 public import NumLean.Storage.Internal.HasFlatReprProd
 public import NumLean.Storage.Internal.Native
@@ -31,17 +31,20 @@ public import NumLean.Storage.SetElem
 /-!
 # Storage: packed arrays of scalars
 
-How values are laid out in memory.
+How values are laid out in memory. Every type and data instance is declared in a public file; the theorems
+are in the `…Lemmas` files, those about `Buffer` in the namespace `Buffer.Lemmas`.
 
-* `ByteRepr.lean`: fixed-size byte encodings of values.
+* `ByteRepr.lean`: fixed-size byte encodings of values; `ByteReprInstances.lean`: the encodings of the
+  scalar types and of pairs.
 * `Buffer.lean`, `BufferOps.lean`, `BufferBuild.lean`: `Buffer K`, a packed array over `ByteArray`, its
   updates and size-changing operations, and the uninitialised construction in place.
-* `HasFlatRepr.lean` (with `HasFlatRepr/`): flat scalar storage of a type.
+* `HasFlatRepr.lean` (with `HasFlatRepr/`): flat scalar storage of a type; `HasFlatReprInstances.lean`:
+  the instances of pairs, sigma types and `Unit`.
 * `SetElem.lean`, `CopyInto.lean`: the functional element update and the in-place copy.
 
 The lemmas are in `ByteReprLemmas.lean`, `BufferLemmas.lean`, `BufferOpsLemmas.lean`,
 `BufferBuildLemmas.lean` and `HasFlatReprLemmas.lean`. `Internal/` has the native little-endian
-accessors (`Native.lean`), the encodings of the scalars and products, and the loops behind the
+accessors (`Native.lean`), the constructions of the product encodings, and the loops behind the
 `Buffer` operations.
 -/
 

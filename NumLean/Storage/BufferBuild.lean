@@ -42,6 +42,7 @@ open ByteRepr
 
 namespace Buffer
 
+open NumLean.Buffer.Lemmas
 variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
 
 /-- Gives up the elements of `xs` and keeps its memory: the same bytes, as a buffer of the same
@@ -55,7 +56,7 @@ written; logically the bytes are zeros, which no operation can tell apart. -/
 @[implemented_by uninitImpl] def uninit (m : Nat) : Buffer (Uninitialized n) :=
   ofByteArray (Bytes.zeros (m * n))
 
-@[simp] theorem size_uninit (m : Nat) : (uninit m : Buffer (Uninitialized n)).size = m := by
+@[simp] theorem Lemmas.size_uninit (m : Nat) : (uninit m : Buffer (Uninitialized n)).size = m := by
   simp [uninit, Nat.mul_div_cancel _ (Nat.pos_of_neZero n)]
 
 /-- Fills the uninitialised buffer `xs` of `m` elements with `f 0, …, f (m - 1)` (`USize`

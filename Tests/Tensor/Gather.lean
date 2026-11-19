@@ -3,7 +3,7 @@ module
 public import NumLean.Tensor.IndirectLemmas
 public import NumLean
 public meta import NumLean
-public import NumLean.Storage.Internal.HasFlatReprProd
+public import NumLean.Storage.HasFlatReprInstances
 import Mathlib.Tactic
 
 @[expose] public section

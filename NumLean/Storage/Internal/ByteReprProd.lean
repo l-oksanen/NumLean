@@ -110,11 +110,12 @@ Sound at run time: `_h` bounds the access by the byte size, which is below `USiz
 end ByteRepr
 
 open ByteRepr in
-/-- C layout of a pair: `fst` at offset `0`, `snd` at `roundUp nX (alignOf Y)`. Padding is never
+/-- The construction of the instance `ByteRepr (X × Y)` (declared in `Storage/ByteReprInstances.lean`).
+C layout of a pair: `fst` at offset `0`, `snd` at `roundUp nX (alignOf Y)`. Padding is never
 touched. `@[inline]` so that the compiler sees the components' instances and folds the layout
 arithmetic into constants. -/
-@[inline] instance (X Y : Type) {nX nY : Nat} [ByteRepr X nX] [ByteRepr Y nY] :
-    ByteRepr (X × Y) (prodSize nX (alignOf X) nY (alignOf Y)) where
+@[inline, instance_reducible] def ByteRepr.Internal.prodByteRepr (X Y : Type) {nX nY : Nat} [ByteRepr X nX]
+    [ByteRepr Y nY] : ByteRepr (X × Y) (prodSize nX (alignOf X) nY (alignOf Y)) where
   align := max (alignOf X) (alignOf Y)
   read := prodRead
   write := prodWrite

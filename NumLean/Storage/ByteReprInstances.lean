@@ -9,7 +9,7 @@ public import NumLean.Scalar.Complex64
 public import NumLean.Scalar.Complex32
 
 /-!
-# `ByteRepr` instances for the scalar types
+# `ByteRepr` instances: the scalar types and pairs
 
 The instances of the class `ByteRepr` of `NumLean/Storage/ByteRepr.lean` for the scalar types:
 
@@ -35,6 +35,16 @@ is in `NumLean/Storage/Internal/ByteReprProd.lean` and the element access in
 @[expose] public section
 
 namespace NumLean
+
+/-! ### Pairs -/
+
+open ByteRepr in
+/-- C layout of a pair: `fst` at offset `0`, `snd` at `roundUp nX (alignOf Y)`; padding is never touched
+(`Internal/ByteReprProd.lean`). `@[inline]` so that the compiler sees the components' instances and folds
+the layout arithmetic into constants. -/
+@[inline] instance instByteReprProd (X Y : Type) {nX nY : Nat} [ByteRepr X nX] [ByteRepr Y nY] :
+    ByteRepr (X × Y) (ByteRepr.prodSize nX (alignOf X) nY (alignOf Y)) :=
+  ByteRepr.Internal.prodByteRepr X Y
 
 open Bytes
 

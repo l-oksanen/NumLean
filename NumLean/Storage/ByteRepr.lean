@@ -44,7 +44,7 @@ builder `ByteRepr.ofEquiv` (an encoding through a left inverse of an encoded typ
   alignment. The encoding (`prodSize`, `prodRead`, `prodWrite`, the instance `ByteRepr (X × Y)`) is
   in `NumLean/Storage/Internal/ByteReprProd.lean`.
 * The scalar instances (`UInt8` to `UInt64`, `Int8` to `Int64`, `Float32`, `Float64`, `Complex32`,
-  `Complex64`) are in `NumLean/Storage/Internal/ByteReprScalars.lean`; the native little-endian
+  `Complex64`) are in `NumLean/Storage/ByteReprInstances.lean`; the native little-endian
   accessors they use are in `NumLean/Storage/Internal/Native.lean`, with their lemmas in
   `NumLean/Storage/Internal/NativeLemmas.lean`.
 -/

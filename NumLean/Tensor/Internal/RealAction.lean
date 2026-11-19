@@ -71,14 +71,14 @@ variable {X : Type u} {I : Type v} {R K : Type} {nK nX nI : Nat} [ByteRepr K nK]
 /-- `a` times both components of every complex element. -/
 @[inline] def realScal (a : R) (x : Tensor X I) : Tensor X I :=
   { data := Buffer.mapInPlace (fun z : K => RCOps.make (a * RCOps.re z) (a * RCOps.im z)) x.data
-    size_data := (Buffer.size_mapInPlace ..).trans x.size_data }
+    size_data := (Buffer.Lemmas.size_mapInPlace ..).trans x.size_data }
 
 /-- `y + a • x` componentwise, written at the bytes of `y`. -/
 @[inline] def realAxpy (a : R) (x y : Tensor X I) : Tensor X I :=
   { data := Buffer.zipWithInPlace
       (fun v w : K => RCOps.make (RCOps.re v + a * RCOps.re w) (RCOps.im v + a * RCOps.im w))
       y.data x.data (x.size_data.trans y.size_data.symm)
-    size_data := (Buffer.size_zipWithInPlace ..).trans y.size_data }
+    size_data := (Buffer.Lemmas.size_zipWithInPlace ..).trans y.size_data }
 
 /-- The rest of `realInner` from element `i` on, with the lanes `l₀ … l₃` so far: two elements per
 step (`i` even), the `re` and `im` products of element `i` into `l₀`, `l₁` and those of element

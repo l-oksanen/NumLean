@@ -137,9 +137,9 @@ theorem Lemmas.toList_neg (e : AdaptiveFloat F) : (neg e).toList = e.toList.map 
   · intro i h1 h2
     have h3 : i < (neg e).comps.size := by simpa [toList] using h1
     have h4 : i < e.comps.size := by simpa [toList] using h2
-    have := Buffer.get_mapInPlace (fun x : F => -x) e.comps i (by simpa [neg] using h3)
+    have := Buffer.Lemmas.get_mapInPlace (fun x : F => -x) e.comps i (by simpa [neg] using h3)
     simp only [toList, neg, List.getElem_map, Array.getElem_toList] at this ⊢
-    rw [← Buffer.get_eq_getElem_toArray, ← Buffer.get_eq_getElem_toArray]
+    rw [← Buffer.Lemmas.get_eq_getElem_toArray, ← Buffer.Lemmas.get_eq_getElem_toArray]
     exact this
 
 omit [IEEEBinary F] in

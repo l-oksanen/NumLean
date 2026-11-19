@@ -95,16 +95,16 @@ theorem Lemmas.toList_grow_loop (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.
     have hlen : i.toNat < e.toArray.toList.length := by simpa using hi'
     have hdrop : e.toArray.toList.drop i.toNat =
         e.uget i hi' :: e.toArray.toList.drop (i + 1).toNat := by
-      rw [USize.toNat_add_one_of_lt hi, List.drop_eq_getElem_cons hlen, Buffer.uget_eq_get,
-        Buffer.get_eq_getElem_toArray]
+      rw [USize.toNat_add_one_of_lt hi, List.drop_eq_getElem_cons hlen, Buffer.Lemmas.uget_eq_get,
+        Buffer.Lemmas.get_eq_getElem_toArray]
       simp only [Array.getElem_toList]
     simp only [dite_eq_ite] at ih
     rw [ih, hdrop, growList]
-    split_ifs <;> simp [Buffer.toArray_push, st]
+    split_ifs <;> simp [Buffer.Lemmas.toArray_push, st]
   | case2 i q out hi hq =>
     have : ¬ i.toNat < e.size := fun h => hi (USize.lt_iff_toNat_lt.mpr (hmu ▸ h))
     rw [List.drop_of_length_le (by simpa using (by omega : e.size ≤ i.toNat)), growList]
-    simp [hq, Buffer.toArray_push]
+    simp [hq, Buffer.Lemmas.toArray_push]
   | case3 i q out hi hq =>
     have : ¬ i.toNat < e.size := fun h => hi (USize.lt_iff_toNat_lt.mpr (hmu ▸ h))
     rw [List.drop_of_length_le (by simpa using (by omega : e.size ≤ i.toNat)), growList]
@@ -138,8 +138,8 @@ theorem Lemmas.foldComps_loop_eq (g : β → F → β) (e : Buffer F) (mu : USiz
     have hlen : i.toNat < e.toArray.toList.length := by simpa using hi'
     have hdrop : e.toArray.toList.drop i.toNat =
         e.uget i hi' :: e.toArray.toList.drop (i + 1).toNat := by
-      rw [USize.toNat_add_one_of_lt hi, List.drop_eq_getElem_cons hlen, Buffer.uget_eq_get,
-        Buffer.get_eq_getElem_toArray]
+      rw [USize.toNat_add_one_of_lt hi, List.drop_eq_getElem_cons hlen, Buffer.Lemmas.uget_eq_get,
+        Buffer.Lemmas.get_eq_getElem_toArray]
       simp only [Array.getElem_toList]
     rw [ih, hdrop, List.foldl_cons]
   | case2 i acc hi =>

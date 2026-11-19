@@ -10,7 +10,7 @@ public import NumLean.Storage.Internal.BufferOps
 `set`, `uset` and `swap` write through `ByteRepr.write`/`ByteRepr.uwriteElem`. At run time the write is
 in place when the buffer is exclusive and copies the bytes otherwise. Respect of `Buffer.Rel`
 follows from `size_write`, `read_write`, the frame law and `read_congr` of the class
-(`Buffer.rel_write` in `NumLean/Storage/Internal/BufferOps.lean`).
+(`Buffer.Lemmas.rel_write` in `NumLean/Storage/Internal/BufferOps.lean`).
 
 `push`, `pop` and `append` change the size, through the native helpers
 `Bytes.shrink` and `Bytes.pushZeros` (`replicate` is in `NumLean/Storage/BufferBuild.lean`): `push` is
@@ -24,7 +24,7 @@ on its `n` bytes (`read_congr`, `read_congr_offset`).
 
 The bodies are in `NumLean/Storage/Internal/BufferOps.lean` (the byte helpers and `setBangImpl`),
 on the type of `NumLean/Storage/Buffer.lean`. The laws are in `NumLean/Storage/BufferOpsLemmas.lean`.
-The theorem `Buffer.set_ofByteArray` is here because the body of `swap` uses it.
+The theorem `Buffer.Lemmas.set_ofByteArray` is here because the body of `swap` uses it.
 -/
 
 @[expose] public section
@@ -35,6 +35,7 @@ open ByteRepr
 
 namespace Buffer
 
+open NumLean.Buffer.Lemmas
 variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
 
 /-- Replace element `i` by `x`. -/
@@ -57,7 +58,7 @@ exclusive. -/
       simp only [uwriteElem_eq]
       exact rel_write hab p.1.toNat p.2 _ _)) xs (i, x) h
 
-theorem set_ofByteArray (bs : ByteArray) (i : Nat) (x : K)
+theorem Lemmas.set_ofByteArray (bs : ByteArray) (i : Nat) (x : K)
     (h : i < (ofByteArray bs : Buffer K).size) :
     (ofByteArray bs : Buffer K).set i x h =
       ofByteArray (write bs (i * n) x (Nat.mul_add_le_of_lt_div h)) :=
@@ -69,7 +70,7 @@ theorem set_ofByteArray (bs : ByteArray) (i : Nat) (x : K)
   let b := xs.get j hj
   (xs.set i b hi).set j a (by
     have : (xs.set i b hi).size = xs.size := by
-      induction xs using Buffer.ind with | _ bs => ?_
+      induction xs using Buffer.Lemmas.ind with | _ bs => ?_
       simp [set_ofByteArray]
     rw [this]; exact hj)
 
@@ -115,7 +116,7 @@ and has the capacity, otherwise one allocation and a `memcpy`. -/
           read_appendBytes_right _ _ (by omega) (by omega)]
         exact hb.2 _ (by omega) (by omega))) ys)
     (fun a a' ha => by
-      induction ys using Buffer.ind with | _ b => ?_
+      induction ys using Buffer.Lemmas.ind with | _ b => ?_
       exact Quot.sound (by
         have hs := ha.1
         refine ⟨by rw [size_appendBytes_div, size_appendBytes_div, hs], fun i hi hi' => ?_⟩
@@ -148,7 +149,7 @@ and has the capacity, otherwise one allocation and a `memcpy`. -/
       (fun s hs => ofByteArray (copyRangeBytes n s srcOff d dstOff len hs hd))
       (fun _ _ hs _ _ => Quot.sound (rel_copyRangeBytes_src hs ..)) src hsrc)
     (fun _ _ hd _ _ => by
-      induction src using Buffer.ind with | _ s => ?_
+      induction src using Buffer.Lemmas.ind with | _ s => ?_
       exact Quot.sound (rel_copyRangeBytes_dst s srcOff hd ..)) dst hdst
 
 end Buffer

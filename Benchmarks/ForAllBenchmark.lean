@@ -9,7 +9,7 @@ import NumLean.Storage.Internal.BufferBuild
 import NumLean.Storage.Internal.BufferBuildMap
 import NumLean.Storage.Internal.BufferBuildBlocks
 import NumLean.Interface.Host.Internal.Buffer
-import NumLean.Storage.Internal.ByteReprScalars
+import NumLean.Storage.ByteReprInstances
 import NumLean.Loop
 import NumLean.Index.Shape
 import NumLean.Index.ShapeLemmas

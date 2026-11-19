@@ -29,39 +29,39 @@ allocate without a fill. -/
 @[inline] instance {K : Type} {n : Nat} [ByteRepr K n] [NeZero n] : ArrayType (Buffer K) K where
   toArray := Buffer.toArray
   ofArray := Buffer.ofArray
-  toArray_ofArray := Buffer.toArray_ofArray
-  ofArray_toArray := Buffer.ofArray_toArray
+  toArray_ofArray := Buffer.Lemmas.toArray_ofArray
+  ofArray_toArray := Buffer.Lemmas.ofArray_toArray
   size := Buffer.size
-  size_eq xs := (Buffer.size_toArray xs).symm
+  size_eq xs := (Buffer.Lemmas.size_toArray xs).symm
   get := Buffer.get
-  get_eq := Buffer.get_eq_getElem_toArray
+  get_eq := Buffer.Lemmas.get_eq_getElem_toArray
   uget := Buffer.uget
-  uget_eq := Buffer.uget_eq_get
+  uget_eq := Buffer.Lemmas.uget_eq_get
   set := Buffer.set
-  toArray_set := Buffer.toArray_set
+  toArray_set := Buffer.Lemmas.toArray_set
   uset := Buffer.uset
-  uset_eq := Buffer.uset_eq_set
+  uset_eq := Buffer.Lemmas.uset_eq_set
   push := Buffer.push
-  toArray_push := Buffer.toArray_push
+  toArray_push := Buffer.Lemmas.toArray_push
   pop := Buffer.pop
-  toArray_pop := Buffer.toArray_pop
+  toArray_pop := Buffer.Lemmas.toArray_pop
   append := Buffer.append
-  toArray_append := Buffer.toArray_append
+  toArray_append := Buffer.Lemmas.toArray_append
   swap := Buffer.swap
-  toArray_swap := Buffer.toArray_swap
+  toArray_swap := Buffer.Lemmas.toArray_swap
   replicate := Buffer.replicate
-  toArray_replicate := Buffer.toArray_replicate
+  toArray_replicate := Buffer.Lemmas.toArray_replicate
   emptyWithCapacity := Buffer.emptyWithCapacity
-  toArray_emptyWithCapacity := Buffer.toArray_emptyWithCapacity
+  toArray_emptyWithCapacity := Buffer.Lemmas.toArray_emptyWithCapacity
   reserve := Buffer.reserve
-  toArray_reserve := Buffer.toArray_reserve
+  toArray_reserve := Buffer.Lemmas.toArray_reserve
   copyRange := Buffer.copyRange
-  toArray_copyRange := Buffer.toArray_copyRange
+  toArray_copyRange := Buffer.Lemmas.toArray_copyRange
   ofFn := Buffer.ofFn
-  toArray_ofFn := Buffer.toArray_ofFn
+  toArray_ofFn := Buffer.Lemmas.toArray_ofFn
   ofFnBlocks := Buffer.ofFnBlocks
-  toArray_ofFnBlocks_size n w {_} f g := by simp [Buffer.toArray_ofFnBlocks]
+  toArray_ofFnBlocks_size n w {_} f g := by simp [Buffer.Lemmas.toArray_ofFnBlocks]
   getElem_toArray_ofFnBlocks n w {_} f g i j := by
-    simp only [Buffer.getElem_toArray, Buffer.get_ofFnBlocks]
+    simp only [Buffer.Lemmas.getElem_toArray, Buffer.Lemmas.get_ofFnBlocks]
 
 end NumLean

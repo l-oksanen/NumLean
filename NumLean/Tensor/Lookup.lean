@@ -73,7 +73,7 @@ def ofFn (m n : Nat) (f : Fin m → Fin n) (hn : n < 2 ^ 64) : LookupMap m n whe
   table := Buffer.ofFn m fun i => (f i).1.toUInt64
   valid := by
     refine ⟨by simp, fun i => ?_⟩
-    rw [Buffer.getNat!_eq, Buffer.get!_eq_getD, Buffer.getD_of_lt _ _ (by simp), Buffer.get_ofFn]
+    rw [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD, Buffer.Lemmas.getD_of_lt _ _ (by simp), Buffer.Lemmas.get_ofFn]
     rw [UInt64.toNat_ofNat_of_lt' (Nat.lt_trans (f i).2 hn)]
     exact (f i).2
 

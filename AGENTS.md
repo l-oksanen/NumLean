@@ -186,11 +186,13 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Storage/BufferBuild.lean`: `Buffer K`: uninitialised memory and in-place construction
   - `Storage/BufferOps.lean`: `Buffer K`: updates and size-changing operations
   - `Storage/ByteRepr.lean`: `ByteRepr`: fixed-size byte encodings of values
+  - `Storage/ByteReprInstances.lean`: `ByteRepr` instances: the scalar types and pairs
   - `Storage/CopyInto.lean`: `CopyInto`: in-place copy
   - `Storage/HasFlatRepr.lean`: `HasFlatRepr`: flat scalar storage of a type
+  - `Storage/HasFlatReprInstances.lean`: Instances of `HasFlatRepr`
   - `Storage/SetElem.lean`: `SetElem`: functional element update
   - `Storage/HasFlatRepr/`: `HasFlatRepr`: flat scalar storage of a type
-  - `Storage/Internal/`: tier 3, 12 files
+  - `Storage/Internal/`: tier 3, 11 files
 - `Tactic/`: Tactic: tactics of the library
   - `Tactic/ApplyRuleSets.lean`: The `apply_rulesets` tactic
   - `Tactic/GetTensorElem.lean`: The tactic `get_tensor_elem_tactic`

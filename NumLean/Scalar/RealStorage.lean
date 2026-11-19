@@ -5,8 +5,7 @@ public import NumLean.Storage.HasFlatRepr
 public import NumLean.Storage.HasFlatReprLemmas
 public import NumLean.Storage.HasFlatRepr.Lawful
 public import NumLean.Storage.HasFlatRepr.Equiv
-public import NumLean.Storage.HasFlatRepr.Instances
-public import NumLean.Storage.Internal.HasFlatReprProd
+public import NumLean.Storage.HasFlatReprInstances
 public import NumLean.Storage.Internal.OfFlatFn
 public import NumLean.Storage.Internal.HasFlatReprDeriving
 

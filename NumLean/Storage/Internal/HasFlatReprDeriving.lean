@@ -5,7 +5,7 @@ public import Mathlib.Tactic.ProxyType
 public meta import Mathlib.Tactic.ProxyType
 public meta import NumLean.Meta.ExposedProxyType
 public import NumLean.Storage.HasFlatRepr.Equiv
-public import NumLean.Storage.HasFlatRepr.Instances
+public import NumLean.Storage.HasFlatReprInstances
 
 /-!
 # `deriving HasFlatRepr`
@@ -13,7 +13,7 @@ public import NumLean.Storage.HasFlatRepr.Instances
 The instance `HasFlatRepr.instUnit` of `Unit` and the handler of `deriving HasFlatRepr` (the
 command `#derive_has_flat_repr`): a structure is stored as the blocks of its fields, through
 `HasFlatRepr.ofEquiv` (`NumLean/Storage/HasFlatRepr/Equiv.lean`) and the sigma instance of
-`NumLean/Storage/HasFlatRepr/Instances.lean`. It serves the class in
+`NumLean/Storage/HasFlatReprInstances.lean`. It serves the class in
 `NumLean/Storage/HasFlatRepr.lean`.
 -/
 
@@ -26,37 +26,6 @@ namespace NumLean
 open Lean Elab Command Term Meta
 
 namespace HasFlatRepr
-
-instance instUnit {K : Type v} {Ks : Type w} [ArrayType Ks K] : HasFlatRepr Unit Ks 0 where
-  toVector _ := #v[]
-  fromVector _ := ()
-  left_inv := by intro x; cases x; rfl
-  right_inv := by
-    intro x
-    ext i hi
-    omega
-  getComp _ i h := by omega
-  getComp_spec := by intro _ i h; omega
-  setComp _ i _ h := by omega
-  setComp_spec := by intro _ i _ h; omega
-  get _ _ _ := ()
-  getComp_get_eq_array_get := by intro _ _ i _ hi; omega
-  set ks _ _ _ := ks
-  size_set := by intros; rfl
-  array_get_set_eq := by intro _ _ _ _ _ hi; omega
-  array_get_set_ne := by intro _ _ _ _ _ _ hi'; rfl
-  push ks _ := ks
-  size_push := by intros; rfl
-  array_get_push_lt := by
-    intro ks _ i hi
-    rfl
-  array_get_push_eq := by intro _ _ i hi; omega
-  replicate _ _ := ArrayType.emptyWithCapacity (Ks := Ks) 0
-  size_replicate := by intros; simp
-  array_get_replicate := by intro _ _ _ j _ hj; omega
-  ofFn _ _ := ArrayType.emptyWithCapacity (Ks := Ks) 0
-  size_ofFn := by intros; simp
-  array_get_ofFn := by intro _ _ _ j _ hj; omega
 
 namespace Deriving
 

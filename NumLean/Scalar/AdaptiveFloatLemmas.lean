@@ -36,7 +36,7 @@ theorem Lemmas.toList_eq_nil_of_size_eq_zero {e : AdaptiveFloat F} (h : e.size =
 
 theorem Lemmas.get_eq_getElem_toList (e : AdaptiveFloat F) (i : ℕ) (h : i < e.comps.size) :
     e.comps.get i h = e.toList[i]'(by rw [length_toList]; exact h) := by
-  rw [Buffer.get_eq_getElem_toArray]
+  rw [Buffer.Lemmas.get_eq_getElem_toArray]
   simp [toList]
 
 section Real
@@ -70,7 +70,7 @@ omit [IEEEBinary F] in
 theorem Lemmas.toList_ofFloat (a : F) :
     (ofFloat a).toList = if isNonzero a then [a] else [] := by
   unfold ofFloat
-  split_ifs <;> simp [toList, empty, Buffer.toArray_push]
+  split_ifs <;> simp [toList, empty, Buffer.Lemmas.toArray_push]
 
 theorem Lemmas.eval_ofFloat {a : F} (ha : ROps.IsFinite a) : (ofFloat a).eval = toReal a := by
   unfold eval values

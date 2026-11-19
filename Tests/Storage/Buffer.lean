@@ -179,7 +179,7 @@ example (xs : Buffer Float) (i : Nat) (x : Float) (h : i < xs.size) :
 #guard (Buffer.ofArray #[(1 : UInt64), 2, 3]).get! 2 == 3
 example (xs : Buffer Float) (i : Nat) (h : i < xs.size) : xs.getD i 0 = xs.get i h := by simp [h]
 example (xs : Buffer Float) (i : Nat) (h : xs.size ≤ i) : xs.get! i = default := by
-  simp [Buffer.get!_eq_getD, h]
+  simp [Buffer.Lemmas.get!_eq_getD, h]
 
 /-! ### Uninitialised memory and in-place construction -/
 
@@ -256,13 +256,13 @@ def sharedRefillBlocks : Bool :=
 
 -- laws of the in-place operations
 example (m : Nat) (f : Fin m → Float) : (Buffer.ofFn m f).toArray = Array.ofFn f :=
-  Buffer.toArray_ofFn m f
+  Buffer.Lemmas.toArray_ofFn m f
 example (xs : Buffer Float) (f : Float → Float) (i : Nat) (h : i < (Buffer.mapInPlace f xs).size) :
     (Buffer.mapInPlace f xs).get i h = f (xs.get i (by simpa using h)) := by simp
 example (xs : Buffer (Uninitialized 8)) (x : Float) :
     Buffer.replicateInPlace xs x = Buffer.replicate xs.size x :=
-  Buffer.replicateInPlace_eq xs x
-example (xs ys : Buffer (Uninitialized 4)) (h : xs.size = ys.size) : xs = ys := Buffer.uninit_ext h
+  Buffer.Lemmas.replicateInPlace_eq xs x
+example (xs ys : Buffer (Uninitialized 4)) (h : xs.size = ys.size) : xs = ys := Buffer.Lemmas.uninit_ext h
 example (m w : Nat) (f : Fin m → Nat) (g : Nat → Fin w → Float) :
     (Buffer.ofFnBlocks m w f g).size = m * w := by
   simp
@@ -271,7 +271,7 @@ example (m w : Nat) (f : Fin m → Nat) (g : Nat → Fin w → Float) (i : Fin m
     (Buffer.ofFnBlocks m w f g).get (i.val * w + j.val) h = g (f i) j := by simp
 example (m w : Nat) (f : Fin m → Nat) (g : Nat → Fin w → Float) :
     (Buffer.ofFnBlocks m w f g).toArray = Array.ofFn (ArrayType.flatten f g) :=
-  Buffer.toArray_ofFnBlocks m w f g
+  Buffer.Lemmas.toArray_ofFnBlocks m w f g
 
 -- `Buffer.reserve`: the elements are unchanged, the original of a shared buffer too
 #guard toL ((Buffer.ofArray #[(1 : UInt64), 2, 3]).reserve 100) == [1, 2, 3]
@@ -288,9 +288,9 @@ def reservedPushes : Bool :=
   let xs : Buffer UInt64 := (Buffer.ofArray #[1, 2, 3]).reserve 10
   toL ((xs.push 4).push 5) == [1, 2, 3, 4, 5]
 #guard reservedPushes
-example (xs : Buffer Float) (m : Nat) : xs.reserve m = xs := Buffer.reserve_eq xs m
+example (xs : Buffer Float) (m : Nat) : xs.reserve m = xs := Buffer.Lemmas.reserve_eq xs m
 example (xs : Buffer Float) (m : Nat) : (xs.reserve m).toArray = xs.toArray :=
-  Buffer.toArray_reserve xs m
+  Buffer.Lemmas.toArray_reserve xs m
 
 -- `Buffer.set!`: in bounds, out of bounds (unchanged, no panic), on a shared buffer
 #guard toL ((Buffer.ofArray #[(1 : UInt64), 2, 3]).set! 1 9) == [1, 9, 3]
@@ -320,12 +320,12 @@ def setLoop (m : Nat) : Buffer UInt64 := Id.run do
 #guard toL (setLoop 4) == [4, 3, 2, 1]
 
 example (xs : Buffer Float) (i : Nat) (x : Float) (h : i < xs.size) :
-    xs.set! i x = xs.set i x h := Buffer.set!_eq_set xs i x h
+    xs.set! i x = xs.set i x h := Buffer.Lemmas.set!_eq_set xs i x h
 example (xs : Buffer Float) (i : Nat) (x : Float) (h : xs.size ≤ i) : xs.set! i x = xs :=
-  Buffer.set!_of_le xs i x h
+  Buffer.Lemmas.set!_of_le xs i x h
 example (xs : Buffer Float) (i : Nat) (x : Float) : (xs.set! i x).size = xs.size := by simp
 example (xs : Buffer Float) (i : Nat) (x : Float) :
-    (xs.set! i x).toArray = xs.toArray.setIfInBounds i x := Buffer.toArray_set! xs i x
+    (xs.set! i x).toArray = xs.toArray.setIfInBounds i x := Buffer.Lemmas.toArray_set! xs i x
 
 /-! ### `Buffer.copyRange` -/
 
@@ -404,7 +404,7 @@ example (src dst : Buffer Float) (a b l : Nat) (hs : a + l ≤ src.size) (hd : b
 example (src dst : Buffer Float) (a b l : Nat) (hs : a + l ≤ src.size) (hd : b + l ≤ dst.size) :
     (src.copyRange a dst b l hs hd).toArray =
       dst.toArray.extract 0 b ++ src.toArray.extract a (a + l) ++ dst.toArray.extract (b + l) dst.size :=
-  Buffer.toArray_copyRange src a dst b l hs hd
+  Buffer.Lemmas.toArray_copyRange src a dst b l hs hd
 
 -- Reading a literal buffer by `simp`
 example : (Buffer.ofArray #[1, 0, 1, 2, 1] : Buffer UInt64).size = 5 := by simp
@@ -441,7 +441,7 @@ def extractOk (eq : K → K → Bool) (vals : Array K) : Bool :=
 
 example (xs : Buffer Float) (s e : Nat) : (xs.extract s e).size = min e xs.size - s := by simp
 example (xs : Buffer Float) (s e : Nat) :
-    (xs.extract s e).toArray = xs.toArray.extract s e := Buffer.toArray_extract xs s e
+    (xs.extract s e).toArray = xs.toArray.extract s e := Buffer.Lemmas.toArray_extract xs s e
 
 def all : List (String × Bool) :=
   [("UInt8", u8), ("UInt16", u16), ("UInt32", u32), ("UInt64", u64), ("Int8", i8),

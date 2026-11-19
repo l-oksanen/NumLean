@@ -22,6 +22,7 @@ open ByteRepr
 
 namespace Buffer
 
+open NumLean.Buffer.Lemmas
 variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
 
 /-! ### Element-wise maps that reuse the memory -/
@@ -51,7 +52,7 @@ decreasing_by
   omega
 
 omit [NeZero n] in
-theorem size_mapUIdx_loop (mu : USize)
+theorem Lemmas.size_mapUIdx_loop (mu : USize)
     (hmu : mu.toNat = m) (i : USize) (bs : ByteArray) (hs : m * n ≤ bs.size) :
     (mapUIdx.loop f mu hmu i bs hs).size = bs.size := by
   fun_induction mapUIdx.loop with
@@ -61,7 +62,7 @@ theorem size_mapUIdx_loop (mu : USize)
 omit [NeZero n] in
 /-- After `mapUIdx.loop` from `i`, element `k < m` is `f k` of element `k` of `orig`, if the
 elements below `i` are done and those from `i` on are still those of `orig`. -/
-theorem read_mapUIdx_loop (mu : USize)
+theorem Lemmas.read_mapUIdx_loop (mu : USize)
     (hmu : mu.toNat = m) (i : USize) (bs : ByteArray) (hs : m * n ≤ bs.size) (orig : ByteArray)
     (ho : m * n ≤ orig.size) {k : USize} (hk : k.toNat < m)
     (hdone : ∀ (_ : k.toNat < i.toNat) (h' : k.toNat * n + n ≤ bs.size),
@@ -110,7 +111,7 @@ the same function with `Nat` indices, used only by the spec fallback for `m ≥ 
     ofArray #[]
 
 /-- Element `i` of `mapIdxBytes` is `g i` of element `i` of `bs`, when `f` and `g` agree. -/
-theorem read_mapIdxBytes
+theorem Lemmas.read_mapIdxBytes
     (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x) (bs : ByteArray) (hs : bs.size / n = m)
     (i : Nat) (him : i < m) :
     ∀ hi : i < (mapIdxBytes f g bs).size, (mapIdxBytes f g bs).get i hi =
@@ -140,7 +141,7 @@ theorem read_mapIdxBytes
     simp
 
 /-- The result of `mapIdxBytes` depends only on the buffer that `bs` represents. -/
-theorem mapIdxBytes_congr
+theorem Lemmas.mapIdxBytes_congr
     (hfg : ∀ i hi x, f i hi x = g ⟨i.toNat, hi⟩ x) {a b : ByteArray} (hab : Rel K a b) :
     mapIdxBytes f g a = mapIdxBytes f g b := by
   by_cases ha : a.size / n = m
@@ -196,9 +197,9 @@ variable (xs : Buffer K) {m : Nat} (f : (i : USize) → i.toNat < m → K → L)
 
 /-! #### Laws -/
 
-@[simp] theorem size_mapIdxInPlaceGen (h : xs.size = m) :
+@[simp] theorem Lemmas.size_mapIdxInPlaceGen (h : xs.size = m) :
     (mapIdxInPlaceGen xs f g hfg h).size = m := by
-  induction xs using Buffer.ind with | _ bs => ?_
+  induction xs using Buffer.Lemmas.ind with | _ bs => ?_
   have hs : bs.size / n = m := h
   show (mapIdxBytes f g bs).size = m
   rw [mapIdxBytes, dite_eq_left hs]
@@ -206,11 +207,11 @@ variable (xs : Buffer K) {m : Nat} (f : (i : USize) → i.toNat < m → K → L)
   · simp [size_mapUIdx_loop, hs]
   · simp
 
-theorem get_mapIdxInPlaceGen (h : xs.size = m) (i : Nat)
+theorem Lemmas.get_mapIdxInPlaceGen (h : xs.size = m) (i : Nat)
     (hi : i < (mapIdxInPlaceGen xs f g hfg h).size) :
     (mapIdxInPlaceGen xs f g hfg h).get i hi =
       g ⟨i, by simpa using hi⟩ (xs.get i (by rw [h]; simpa using hi)) := by
-  induction xs using Buffer.ind with | _ bs => ?_
+  induction xs using Buffer.Lemmas.ind with | _ bs => ?_
   exact read_mapIdxBytes f g hfg bs h i _ hi
 
 end InPlaceLaws
