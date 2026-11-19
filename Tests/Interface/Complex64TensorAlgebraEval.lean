@@ -51,9 +51,9 @@ def stridedAxpy : Complex64^[6, 10] :=
     FinHTupleMap.strided1D 2 2 (by omega)
   let layout : Tensor.Layout h(2, 3) h(6, 10) := rowMap.pair colMap
   have hLayout : layout.Injective :=
-    FinHTupleMap.injective_of_pair
-      (FinHTupleMap.injective_strided1D 1 2 (by omega))
-      (FinHTupleMap.injective_strided1D 2 2 (by omega))
+    FinHTupleMap.Lemmas.injective_of_pair
+      (FinHTupleMap.Lemmas.injective_strided1D 1 2 (by omega))
+      (FinHTupleMap.Lemmas.injective_strided1D 2 2 (by omega))
   let destination := (zeros.mkView layout).toInjective hLayout
   (destination + stridedSource).data
 

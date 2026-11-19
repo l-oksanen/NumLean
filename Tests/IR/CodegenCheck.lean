@@ -20,9 +20,9 @@ open NumLean NumLean.Tensor NumLean.FinHTuple NumLean.SmallTensor NumLean.Codege
 
 /-! ### Real kernels -/
 
-@[noinline] def dot3 (x y : @& SmallTensor Float h(3)) : Float := dot x y
-@[noinline] def det33 (A : @& SmallTensor Float h(3, 3)) : Float := A.det
-@[noinline] def cross3 (u v : @& SmallTensor Float h(3)) : SmallTensor Float h(3) := cross₃ u v
+@[noinline] def dot3 (x y : @& Float^⟦3⟧) : Float := dot x y
+@[noinline] def det33 (A : @& Float^⟦3, 3⟧) : Float := A.det
+@[noinline] def cross3 (u v : @& Float^⟦3⟧) : Float^⟦3⟧ := cross₃ u v
 
 run_meta do
   assertHotPath ``dot3

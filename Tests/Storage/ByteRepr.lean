@@ -3,11 +3,10 @@ module
 public import NumLean.Storage.ByteRepr
 public import NumLean.Storage.ByteReprLemmas
 public import NumLean.Storage.Internal.ByteReprElem
-public import NumLean.Storage.Internal.ByteReprProd
+public import NumLean.Storage.ByteRepr.Instances
 public import NumLean.Storage.Internal.Native
 public meta import NumLean.Storage.Internal.Native
-public import NumLean.Storage.Internal.ByteReprScalars
-public meta import NumLean.Storage.Internal.ByteReprScalars
+public meta import NumLean.Storage.ByteRepr.Instances
 
 @[expose] public section
 

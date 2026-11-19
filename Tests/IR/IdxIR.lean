@@ -20,11 +20,11 @@ of this module (`NumLean.CodegenCheck`):
   instructions as the reference read at `Fin` indices), and one `ureadFloat`/`uwriteFloat`. There is no
   `Nat` arithmetic and no `Int` operation: the run-time bodies
   `instUntypedIndexFinInt64Impl`/`instUntypedIndexFinInt32Impl` (`@[csimp]`,
-  `NumLean/Index/Instances/UntypedIndex.lean`) replace the logical `i.toInt.toNat` by the machine
+  `NumLean/Index/UntypedIndex.lean`) replace the logical `i.toInt.toNat` by the machine
   conversion. The branch on `fitsWord` leaves no trace.
 * (c) **`Idx` tensors.** `A[i, j]` with `Idx64` indices on `Float64^[Idx 0 m, Idx 0 n]` has no float boxing,
   no closure and no constructor, but it does `Int` arithmetic, by design of the index type:
-  `Idx.instIndexType` (`NumLean/Index/Instances/Idx.lean`) has the size `(hi - lo).toNat` and the offset
+  `Idx.instIndexType` (`NumLean/Index/Idx/InstancesLemmas.lean`) has the size `(hi - lo).toNat` and the offset
   `toFin i = (i.val - lo).toNat`, both on `Int`, and the raw `Int64` index of `Idx lo hi` goes through its
   value `i.toInt`. The IR (the `_redArg` copy, `x_1 = m`, `x_3 x_4` the indices, `x_5 = (0 : Int)`) is
 
@@ -138,7 +138,7 @@ run_meta do
       (← countIn ``readIdx64OnIdx "Int.toNat") == 3 do
     throwError "readIdx64OnIdx: the Int offset path changed; update the module docstring"
 
-/-! ### (d) The loop `for_all (i : Idx64 0 n) in 0...n` (`NumLean/Loop/IdxRange.lean`)
+/-! ### (d) The loop `for_all (i : Idx64 0 n) in 0...n` (`NumLean/Loop/Range/Idx.lean`)
 
 The forward stencil on `Float64^[n + 2]`. The loop function is the copy of `foldRcoNativeCore` specialised
 for it (`foldRcoNativeCore._at_.….spec_…`): its counter is a `u64`, stepped by `Int64.add`, and it has no `Int`
@@ -187,7 +187,7 @@ run_meta do
   for s in ["Int.toNat", "Int.sub", "Int.add", "Int64.toInt"] do
     if (← countIn decl s) != 0 then throwError "{decl}: unexpected `{s}`"
 
-/-! ### (e) Form 2: `for_all (i : Idx 0 n) in 0...n` (`NumLean/Loop/IdxRange.lean`)
+/-! ### (e) Form 2: `for_all (i : Idx 0 n) in 0...n` (`NumLean/Loop/Range/Idx.lean`)
 
 A read-only reduction on `Float64^[n]`. The body is elaborated twice, so the family has two specialised copies
 of `foldRcoNativeCore`:

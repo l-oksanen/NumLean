@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Tensor.Algebra.Module
-public import NumLean.Tensor.Gather
+public import NumLean.Tensor.IndirectLemmas
 
 /-!
 # `SparseVector.dot`: the dense dot product through the stored positions

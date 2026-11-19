@@ -31,15 +31,15 @@ theorem getElem_tensorScatterAdd [Add K]
   let range := (0...shape)
   let vectorStep : Vector K m → {i : HTuple Nat r // i ∈ range} → Vector K m := fun acc i =>
     let source := getElem src (srcMap i.1 : Nat) (by
-      simpa [range] using srcMap.eval_toScalar_lt_of_mem i.1 i.2)
+      simpa [range] using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem srcMap) i.1 i.2)
     let destinationValue := getElem acc (dstMap i.1 : Nat) (by
-      simpa [range] using dstMap.eval_toScalar_lt_of_mem i.1 i.2)
+      simpa [range] using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem dstMap) i.1 i.2)
     setElem acc (dstMap i.1 : Nat) (destinationValue + source) (by
-      simpa [range] using dstMap.eval_toScalar_lt_of_mem i.1 i.2)
+      simpa [range] using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem dstMap) i.1 i.2)
   let scalarStep : K → {i : HTuple Nat r // i ∈ range} → K := fun acc i =>
     if (dstMap i.1 : Nat) = destination.1 then
       acc + getElem src (srcMap i.1 : Nat) (by
-        simpa [range] using srcMap.eval_toScalar_lt_of_mem i.1 i.2)
+        simpa [range] using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem srcMap) i.1 i.2)
     else acc
   change ((NumLean.entries range).foldl vectorStep dst)[destination] =
     (NumLean.entries range).foldl scalarStep dst[destination]
@@ -63,7 +63,7 @@ theorem getElem_tensorScatterAdd [Add K]
       · simp only [hi, ↓reduceIte]
         change (acc.set (dstMap i.1 : Nat) _ _)[destination.1] = _
         exact Vector.getElem_set_ne (xs := acc)
-          (by simpa [range] using dstMap.eval_toScalar_lt_of_mem i.1 i.2)
+          (by simpa [range] using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem dstMap) i.1 i.2)
           destination.2 hi
   exact hfold (NumLean.entries range) dst
 
@@ -78,10 +78,10 @@ theorem tensorScatterAddAt_eq_initial_add_contributionSum [AddCommMonoid K]
   rw [tensorScatterAddAt]
   have hstep :
       (fun i hi acc => if (dstMap i : Nat) = destination.1 then
-        acc + getElem src (srcMap i : Nat) (by simpa using srcMap.eval_toScalar_lt_of_mem i hi)
+        acc + getElem src (srcMap i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem srcMap) i hi)
       else acc) =
       (fun i hi acc => acc + if (dstMap i : Nat) = destination.1 then
-        getElem src (srcMap i : Nat) (by simpa using srcMap.eval_toScalar_lt_of_mem i hi)
+        getElem src (srcMap i : Nat) (by simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem srcMap) i hi)
       else 0) := by
     funext i hi acc
     split <;> simp_all

@@ -20,7 +20,7 @@ through `cmap.rangeNatInv idx h`, splits it into the batch and the entry `(i, j)
 sums over `FinHTuple ks` and reads a flagged operand with `starIf`. The summing fields of the rounding
 classes are stated the same way. Only the forms at the identity layout (`tensorDot_id_eq_sum`,
 `tensorDot_id_error_le`) and the matrix forms against Mathlib's `*ᵥ`, `*` and `dotProduct` sum over
-`Fin N`; `IndexType.sum_fromFin` and `FinHTuple.sum_entries_zeroRange` move between the forms. No statement
+`Fin N`; `IndexType.sum_fromFin` and `FinHTuple.Lemmas.sum_entries_zeroRange` move between the forms. No statement
 carries a `(by …)` bound proof: `get_tensor_elem_tactic` closes the bounds.
 -/
 
@@ -58,8 +58,8 @@ theorem getElem_tensorAxpy {m n : Nat} {shape : Shape r} (a : K)
       ys[idx] + a * xs[xmap (ymap.rangeNatInv idx hi)]
     else
       ys[idx] := by
-  rw [Tensor.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorAxpy]
-  simpa only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] using
+  rw [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorAxpy]
+  simpa only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf] using
     (Vector.getElem_tensorAxpy (a := a) (xs := xs.toVector) (xmap := xmap)
       (ys := ys.toVector) (ymap := ymap) (hymap := hymap) idx hidx)
 
@@ -74,8 +74,8 @@ theorem getElem_tensorAxpySelf {n : Nat} {shape : Shape r} (a : K)
       data[idx] + a * data[srcMap (dstMap.rangeNatInv idx hi)]
     else
       data[idx] := by
-  rw [Tensor.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorAxpySelf]
-  simpa only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] using
+  rw [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorAxpySelf]
+  simpa only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf] using
     (Vector.getElem_tensorAxpySelf (a := a) (data := data.toVector) (srcMap := srcMap)
       (dstMap := dstMap) (hdst := hdst) (h := h) idx hidx)
 
@@ -89,8 +89,8 @@ theorem getElem_tensorScal {n : Nat} {shape : Shape r} (a : K)
       a * xs[idx]
     else
       xs[idx] := by
-  rw [Tensor.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorScal]
-  simpa only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] using
+  rw [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorScal]
+  simpa only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf] using
     (Vector.getElem_tensorScal (a := a) (xs := xs.toVector) (xmap := xmap)
       (hxmap := hxmap) idx hidx)
 
@@ -105,8 +105,8 @@ theorem getElem_tensorMul {m n : Nat} {shape : Shape r}
       ys[idx] * xs[xmap (ymap.rangeNatInv idx hi)]
     else
       ys[idx] := by
-  rw [Tensor.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorMul]
-  simpa only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] using
+  rw [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorMul]
+  simpa only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf] using
     (Vector.getElem_tensorMul (xs := xs.toVector) (xmap := xmap)
       (ys := ys.toVector) (ymap := ymap) (hymap := hymap) idx hidx)
 
@@ -125,8 +125,8 @@ theorem getElem_tensorGer {an xn yn : Nat}
       A[idx] + alpha * x[xmap i] * y[ymap j]
     else
       A[idx] := by
-  rw [Tensor.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorGer]
-  simpa only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] using
+  rw [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorGer]
+  simpa only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf] using
     (Vector.getElem_tensorGer (alpha := alpha) (x := x.toVector) (xmap := xmap)
       (y := y.toVector) (ymap := ymap) (A := A.toVector) (amap := amap)
       (hamap := hamap) idx hidx)
@@ -136,7 +136,7 @@ theorem getElem_tensorAxpy_id
     {n : Nat} (a : K)
     (xs ys : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
     (tensorAxpy (Ks := Ks)
-      a xs (Layout.id h(n)) ys (Layout.id h(n)) (Layout.injective_id h(n)))[idx]
+      a xs (Layout.id h(n)) ys (Layout.id h(n)) (Layout.Lemmas.injective_id h(n)))[idx]
     =
     ys[idx] + a * xs[idx] := by
   simp [hidx]
@@ -145,7 +145,7 @@ theorem getElem_tensorAxpy_id
 theorem getElem_tensorScal_id
     {n : Nat} (a : K)
     (xs : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
-    (tensorScal (Ks := Ks) a xs (Layout.id h(n)) (Layout.injective_id h(n)))[idx]
+    (tensorScal (Ks := Ks) a xs (Layout.id h(n)) (Layout.Lemmas.injective_id h(n)))[idx]
     =
     a * xs[idx] := by
   simp [hidx]
@@ -155,7 +155,7 @@ theorem getElem_tensorMul_id
     {n : Nat}
     (xs ys : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
     (tensorMul (Ks := Ks)
-      xs (Layout.id h(n)) ys (Layout.id h(n)) (Layout.injective_id h(n)))[idx]
+      xs (Layout.id h(n)) ys (Layout.id h(n)) (Layout.Lemmas.injective_id h(n)))[idx]
     =
     ys[idx] * xs[idx] := by
   simp [hidx]
@@ -174,7 +174,7 @@ theorem tensorGemv_conj_eq
     tensorGemv (Ks := Ks) conjA alpha beta A amap x xmap y ymap hymap
     =
     tensorGemv (Ks := Ks) false alpha beta A amap x xmap y ymap hymap := by
-  apply Tensor.toVector_injective
+  apply Tensor.Lemmas.toVector_injective
   rw [LawfulTensorRingOps.toVector_tensorGemv, LawfulTensorRingOps.toVector_tensorGemv]
   exact Vector.tensorGemv_conj_eq hstar conjA alpha beta A.toVector amap x.toVector xmap
     y.toVector ymap hymap
@@ -188,8 +188,8 @@ theorem tensorGemvNew_eq_tensorGemv
     tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap
     =
     tensorGemv (Ks := Ks) conjA alpha none A amap x xmap y
-      (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.injective_rowMajorMap rows) := by
-  apply Tensor.toVector_injective
+      (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.Lemmas.injective_rowMajorMap rows) := by
+  apply Tensor.Lemmas.toVector_injective
   rw [LawfulTensorRingOps.toVector_tensorGemvNew, LawfulTensorRingOps.toVector_tensorGemv]
   exact Vector.tensorGemvNew_eq_tensorGemv conjA alpha A.toVector amap x.toVector xmap y.toVector
 
@@ -201,7 +201,7 @@ theorem tensorGemvNew_conj_eq
     tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap
     =
     tensorGemvNew (Ks := Ks) false alpha A amap x xmap := by
-  apply Tensor.toVector_injective
+  apply Tensor.Lemmas.toVector_injective
   rw [LawfulTensorRingOps.toVector_tensorGemvNew, LawfulTensorRingOps.toVector_tensorGemvNew]
   exact Vector.tensorGemvNew_conj_eq hstar conjA alpha A.toVector amap x.toVector xmap
 
@@ -222,7 +222,7 @@ theorem tensorGemm_conj_eq
     tensorGemm (Ks := Ks) conjA conjB alpha beta A amap B bmap C cmap hcmap
     =
     tensorGemm (Ks := Ks) false false alpha beta A amap B bmap C cmap hcmap := by
-  apply Tensor.toVector_injective
+  apply Tensor.Lemmas.toVector_injective
   rw [LawfulTensorRingOps.toVector_tensorGemm, LawfulTensorRingOps.toVector_tensorGemm]
   exact Vector.tensorGemm_conj_eq hstar conjA conjB alpha beta A.toVector amap B.toVector bmap
     C.toVector cmap hcmap
@@ -238,8 +238,8 @@ theorem tensorGemmNew_eq_tensorGemm
     =
     tensorGemm (Ks := Ks) conjA conjB alpha none A amap B bmap C
       (FinHTupleMap.rowMajorMap (bs.prod (is.prod js)))
-      (FinHTupleMap.injective_rowMajorMap _) := by
-  apply Tensor.toVector_injective
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _) := by
+  apply Tensor.Lemmas.toVector_injective
   rw [LawfulTensorRingOps.toVector_tensorGemmNew, LawfulTensorRingOps.toVector_tensorGemm]
   exact Vector.tensorGemmNew_eq_tensorGemm conjA conjB alpha A.toVector amap B.toVector bmap
     C.toVector
@@ -252,7 +252,7 @@ theorem tensorGemmNew_conj_eq
     tensorGemmNew (Ks := Ks) conjA conjB alpha A amap B bmap
     =
     tensorGemmNew (Ks := Ks) false false alpha A amap B bmap := by
-  apply Tensor.toVector_injective
+  apply Tensor.Lemmas.toVector_injective
   rw [LawfulTensorRingOps.toVector_tensorGemmNew, LawfulTensorRingOps.toVector_tensorGemmNew]
   exact Vector.tensorGemmNew_conj_eq hstar conjA conjB alpha A.toVector amap B.toVector bmap
 
@@ -271,7 +271,7 @@ theorem tensorSum_eq_sum {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
     tensorSum (Ks := Ks) xs xmap = ∑ i : FinHTuple shape, xs[xmap i] := by
   rw [LawfulTensorRingOps.tensorSum_eq_vector_tensorSum]
-  simpa [Tensor.getElem_nat_eq_getElem_toVector] using
+  simpa [Tensor.Lemmas.getElem_nat_eq_getElem_toVector] using
     (Vector.tensorSum_eq_sum (xs := xs.toVector) xmap)
 
 theorem tensorDot_eq_sum {m n : Nat} {shape : Shape r}
@@ -279,7 +279,7 @@ theorem tensorDot_eq_sum {m n : Nat} {shape : Shape r}
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
     tensorDot (Ks := Ks) xs xmap ys ymap = ∑ i : FinHTuple shape, star xs[xmap i] * ys[ymap i] := by
   rw [LawfulTensorRingOps.tensorDot_eq_vector_tensorDot]
-  simpa [Tensor.getElem_nat_eq_getElem_toVector] using
+  simpa [Tensor.Lemmas.getElem_nat_eq_getElem_toVector] using
     (Vector.tensorDot_eq_sum (xs := xs.toVector) (xmap := xmap)
       (ys := ys.toVector) (ymap := ymap))
 
@@ -304,12 +304,12 @@ theorem getElem_tensorGemv (beta : Option K)
       | none => s
     else
       y[idx] := by
-  rw [Tensor.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorGemv]
+  rw [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorGemv]
   have h := (Vector.getElem_tensorGemv (conjA := conjA) (alpha := alpha) (beta := beta)
       (A := A.toVector)
       (amap := amap) (x := x.toVector) (xmap := xmap) (y := y.toVector)
       (ymap := ymap) (hymap := hymap) idx hidx)
-  simp only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] at h ⊢
+  simp only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf] at h ⊢
   convert h using 0
 
 /-- Entry `i` of `tensorGemvNew`, read at the row-major flat position of the tuple. -/
@@ -320,12 +320,12 @@ theorem getElem_tensorGemvNew
     (tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap)[toFin i]
     =
     alpha * ∑ j : FinHTuple cols, starIf conjA A[amap (i.prod j)] * x[xmap j] := by
-  rw [Tensor.getElem_fin_eq_getElem_nat, Tensor.getElem_nat_eq_getElem_toVector,
+  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_nat_eq_getElem_toVector,
     LawfulTensorRingOps.toVector_tensorGemvNew]
   have h := Vector.getElem_tensorGemvNew (conjA := conjA) (alpha := alpha) (A := A.toVector)
     (amap := amap) (x := x.toVector) (xmap := xmap) i
-  simp only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf,
-    FinHTupleMap.eval_rowMajorMap] at h ⊢
+  simp only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf,
+    FinHTupleMap.Lemmas.eval_rowMajorMap] at h ⊢
   simp only [val_toFin_finHTuple]
   exact h
 
@@ -355,12 +355,12 @@ theorem getElem_tensorGemm (beta : Option K)
       | none => s
     else
       C[idx] := by
-  rw [Tensor.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorGemm]
+  rw [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, LawfulTensorRingOps.toVector_tensorGemm]
   have h := (Vector.getElem_tensorGemm (conjA := conjA) (conjB := conjB) (alpha := alpha)
       (beta := beta) (A := A.toVector)
       (amap := amap) (B := B.toVector) (bmap := bmap) (C := C.toVector)
       (cmap := cmap) (hcmap := hcmap) idx hidx)
-  simp only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf] at h ⊢
+  simp only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf] at h ⊢
   convert h using 0
 
 /-- Entry `(b, i, j)` of `tensorGemmNew`, read at the row-major flat position of the tuple
@@ -374,12 +374,12 @@ theorem getElem_tensorGemmNew
     =
     alpha * ∑ k : FinHTuple ks,
       starIf conjA A[amap (b.prod (i.prod k))] * starIf conjB B[bmap (b.prod (k.prod j))] := by
-  rw [Tensor.getElem_fin_eq_getElem_nat, Tensor.getElem_nat_eq_getElem_toVector,
+  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_nat_eq_getElem_toVector,
     LawfulTensorRingOps.toVector_tensorGemmNew]
   have h := Vector.getElem_tensorGemmNew (conjA := conjA) (conjB := conjB) (alpha := alpha)
     (A := A.toVector) (amap := amap) (B := B.toVector) (bmap := bmap) b i j
-  simp only [Tensor.getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf,
-    FinHTupleMap.eval_rowMajorMap] at h ⊢
+  simp only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf,
+    FinHTupleMap.Lemmas.eval_rowMajorMap] at h ⊢
   simp only [val_toFin_finHTuple]
   exact h
 
@@ -391,7 +391,7 @@ theorem tensorDot_id_eq_sum {n : Nat}
     (xs ys : Tensor K (Fin n)) :
     tensorDot (Ks := Ks) xs (Layout.id h(n)) ys (Layout.id h(n)) = ∑ k : Fin n, star xs[k] * ys[k] := by
   rw [tensorDot_eq_sum]
-  exact (Tensor.sum_id_atLayout xs ys fun a b => star a * b)
+  exact (Tensor.Lemmas.sum_id_atLayout xs ys fun a b => star a * b)
 
 end CommRing
 

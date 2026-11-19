@@ -2,7 +2,7 @@ module
 
 public import NumLean
 public meta import NumLean
-public meta import NumLean.Scalar.Internal.Float64.RealModel
+public meta import NumLean.Scalar.Model
 
 @[expose] public section
 
@@ -17,4 +17,4 @@ def sumSq {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R :=
 
 -- At `ℝ` the same function is the usual sum of squares.
 example {n : Nat} (x : ℝ^[n]) : sumSq x = ∑ i : Fin n, x[i] ^ 2 := by
-  simp [sumSq, Tensor.mapSum_eq_foldl_fin, Fin.foldl_add_eq_sum, pow_two]
+  simp [sumSq, Tensor.Lemmas.mapSum_eq_foldl_fin, Fin.foldl_add_eq_sum, pow_two]

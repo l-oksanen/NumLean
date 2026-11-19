@@ -2,15 +2,13 @@ module
 
 public import NumLean.Storage.Buffer
 public import NumLean.Storage.BufferLemmas
-public import NumLean.Storage.BufferOps
-public import NumLean.Storage.BufferOpsLemmas
-public import NumLean.Storage.BufferBuild
+public import NumLean.Storage.Buffer.OpsLemmas
+public import NumLean.Storage.Buffer.BuildLemmas
 public import NumLean.Meta.CodegenCheck
 public meta import NumLean.Storage.Buffer
 public meta import NumLean.Storage.BufferLemmas
-public meta import NumLean.Storage.BufferOps
-public meta import NumLean.Storage.BufferOpsLemmas
-public meta import NumLean.Storage.BufferBuild
+public meta import NumLean.Storage.Buffer.OpsLemmas
+public meta import NumLean.Storage.Buffer.BuildLemmas
 public meta import NumLean.Meta.CodegenCheck
 
 /-!

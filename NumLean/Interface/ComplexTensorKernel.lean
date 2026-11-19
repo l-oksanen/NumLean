@@ -168,14 +168,14 @@ theorem getElem_tensorMap {n : Nat}
       f xs[idx]
     else
       xs[idx] := by
-  exact Tensor.getElem_of_toVector_eq_tensorMap
+  exact Tensor.Lemmas.getElem_of_toVector_eq_tensorMap
     (LawfulComplexTensorKernelOps.toVector_tensorMap ..) idx hidx
 
 @[simp mid+1]
 theorem getElem_tensorMap_id {n : Nat}
     (xs : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
     (tensorMap (Ks := Ks) f k rparams cparams hk xs (Layout.id h(n))
-      (Layout.injective_id h(n)))[idx]
+      (Layout.Lemmas.injective_id h(n)))[idx]
     =
     f xs[idx] := by
   simp [hidx]
@@ -199,13 +199,13 @@ theorem getElem_tensorZip {m n : Nat}
       f xs[idx] ys[ymap (xmap.rangeNatInv idx hi)]
     else
       xs[idx] := by
-  exact Tensor.getElem_of_toVector_eq_tensorZip
+  exact Tensor.Lemmas.getElem_of_toVector_eq_tensorZip
     (LawfulComplexTensorKernelOps.toVector_tensorZip ..) idx hidx
 
 @[simp mid+1]
 theorem getElem_tensorZip_id {n : Nat}
     (xs ys : Tensor K (Fin n)) (idx : Nat) (hidx : idx < n) :
-    (tensorZip (Ks := Ks) f k rparams cparams hk xs (Layout.id h(n)) (Layout.injective_id h(n))
+    (tensorZip (Ks := Ks) f k rparams cparams hk xs (Layout.id h(n)) (Layout.Lemmas.injective_id h(n))
       ys (Layout.id h(n)))[idx]
     =
     f xs[idx] ys[idx] := by

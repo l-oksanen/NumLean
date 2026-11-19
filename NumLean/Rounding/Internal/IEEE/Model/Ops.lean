@@ -605,7 +605,7 @@ private theorem div_spec (x y : UnpackedFloat) (hx : IsCanonical spec x) (hy : I
     exact ⟨div_finite_isCanonical m₁ m₂ e₁ e₂ s₁ s₂ hm₁ hm₂,
       fun _ _ _ => toReal_div_finite_error_le m₁ m₂ e₁ e₂ s₁ s₂ hm₁ hm₂⟩
   all_goals simp [IsFinite, isFinite, IsCanonical, toReal]
-  all_goals positivity
+  positivity
 
 theorem div_isCanonical (x y : UnpackedFloat) (hx : IsCanonical spec x)
     (hy : IsCanonical spec y) : IsCanonical spec (UnpackedFloat.div spec x y) :=

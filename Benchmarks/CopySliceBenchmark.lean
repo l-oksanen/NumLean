@@ -49,8 +49,8 @@ def block2D (rows off M : Nat) (h : off + rows * 8 ≤ M) : Layout h(rows, 8) h(
 
 theorem injective_block2D (rows off M : Nat) (h : off + rows * 8 ≤ M) :
     (block2D rows off M h).Injective :=
-  FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_contiguous1D off h)
-    (FinHTupleMap.injective_of_cast _ _ (FinHTupleMap.injective_rowMajorMap _))
+  FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_contiguous1D off h)
+    (FinHTupleMap.Lemmas.injective_of_cast _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _))
 
 /-! ### Rows -/
 
@@ -149,16 +149,16 @@ def runRows (trials rows : Nat) : IO Unit := do
   let refChk := fun (b : ByteArray) => byteSample b 40 (40 + 8 * n - 1)
   let refChk' := fun (b : ByteArray) => byteSample b 2088 (2088 + 8 * n - 1)
   printCell (← timePair "contiguous 1D" n reps trials dst
-    (fun d => TensorType.copySlice src srcMap1 d dstMap1 (FinHTupleMap.injective_contiguous1D 5 hd))
+    (fun d => TensorType.copySlice src srcMap1 d dstMap1 (FinHTupleMap.Lemmas.injective_contiguous1D 5 hd))
     (fun d => sample d 5 (4 + n)) bdst refStep refChk)
   printCell (← timePair "contiguous 2D" n reps trials dst
     (fun d => TensorType.copySlice src srcMap2 d dstMap2 (injective_block2D rows 5 m hd2))
     (fun d => sample d 5 (4 + n)) bdst refStep refChk)
   printCell (← timePair "strided (src stride 2)" n reps trials dst
-    (fun d => TensorType.copySlice src2 srcMapS d dstMap1 (FinHTupleMap.injective_contiguous1D 5 hd))
+    (fun d => TensorType.copySlice src2 srcMapS d dstMap1 (FinHTupleMap.Lemmas.injective_contiguous1D 5 hd))
     (fun d => sample d 5 (4 + n)) bdst refStep refChk)
   printCell (← timePair "contiguous 1D, dst 261" n reps trials dst
-    (fun d => TensorType.copySlice src srcMap1 d dstMap1' (FinHTupleMap.injective_contiguous1D 261 hd'))
+    (fun d => TensorType.copySlice src srcMap1 d dstMap1' (FinHTupleMap.Lemmas.injective_contiguous1D 261 hd'))
     (fun d => sample d 261 (260 + n)) bdst refStep' refChk')
   printCell (← timePair "contiguous 2D, dst 261" n reps trials dst
     (fun d => TensorType.copySlice src srcMap2 d dstMap2' (injective_block2D rows 261 m hd2'))

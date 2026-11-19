@@ -2,7 +2,7 @@ module
 
 public import NumLean.Rounding.Tensor
 public import NumLean.Rounding.Internal.Products
-public import NumLean.Tensor.MaxEntry
+public import NumLean.Tensor.OperationsLemmas
 public import NumLean.Mathlib.Analysis.Backward
 public import NumLean.Mathlib.Rounding.Loop
 
@@ -22,6 +22,8 @@ operand entrywise relatively. The finite-entry laws of `Tensor.maxEntry` and `Te
 
 namespace NumLean.Tensor
 
+open NumLean.Tensor.Lemmas
+
 open Tensor IndexType
 
 section Dot
@@ -40,7 +42,7 @@ variable [LawfulRoundingROps R]
 open Matrix in
 /-- Backward form of `dot_error_le`: `fl(x·y) = (x + Δx)·y + e` with
 `|Δxᵢ| ≤ γ N |xᵢ|` and `|e| ≤ (1 + γ(N-1)) N η`. -/
-theorem dot_backward (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
+theorem Lemmas.dot_backward (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
     (hn : Rounding.GammaValid (unitRoundoff R) nI) :
     let N := nI
     let u := unitRoundoff R
@@ -65,6 +67,8 @@ theorem dot_backward (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
     congr 1
     exact Finset.sum_congr rfl fun i _ => by ring
 
+open NumLean.Tensor.Lemmas
+
 end Dot
 
 section MatVecMul
@@ -81,7 +85,7 @@ variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
 /-- Sup-norm form of `matVecMul_error_le`. -/
-theorem matVecMul_sup_error_le (A : Tensor R (I × J)) (x : Tensor R J)
+theorem Lemmas.matVecMul_sup_error_le (A : Tensor R (I × J)) (x : Tensor R J)
     (hfin : ∀ i : I, ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     let N := nJ
@@ -105,7 +109,7 @@ open Matrix WithLp in
 open scoped Matrix.EntrywiseOrder in
 /-- `ℓ²` form of `matVecMul_error_le`: the norms are those of
 `EuclideanSpace ℝ I`, the points `toLp 2 v`. -/
-theorem matVecMul_euclidean_error_le (A : Tensor R (I × J))
+theorem Lemmas.matVecMul_euclidean_error_le (A : Tensor R (I × J))
     (x : Tensor R J)
     (hfin : ∀ i : I, ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
@@ -128,7 +132,7 @@ open Matrix in
 open scoped Matrix.EntrywiseOrder in
 /-- Backward form of `matVecMul_error_le`: `fl(A x) = (A + ΔA) x + e`
 with `|ΔAᵢⱼ| ≤ γ(N+2) |Aᵢⱼ|` and `|eᵢ| ≤ gemvUnderflow u η N 1`, `N = nJ`. -/
-theorem matVecMul_backward (A : Tensor R (I × J)) (x : Tensor R J)
+theorem Lemmas.matVecMul_backward (A : Tensor R (I × J)) (x : Tensor R J)
     (hfin : ∀ i : I, ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     let N := nJ
@@ -179,7 +183,7 @@ open scoped Matrix.Norms.Elementwise
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
 /-- Elementwise sup-norm form of `matMul_error_le`. -/
-theorem matMul_sup_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
+theorem Lemmas.matMul_sup_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
     (hfin : ∀ (i : I) (k : L), ROps.IsFinite ((A *ᵥ B)[i, k]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     let N := nJ
@@ -197,7 +201,7 @@ theorem matMul_sup_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
   rw [Real.norm_eq_abs, Matrix.sub_apply]
   refine (matMul_error_le A B i k (hfin i k) hn).trans ?_
   gcongr
-  exact (Real.le_norm_self _).trans (Matrix.norm_entry_le_entrywise_sup_norm _)
+  exact (Real.le_norm_self _).trans (Matrix.norm_apply_le_norm _)
 
 end Sup
 
@@ -209,7 +213,7 @@ open Matrix in
 open scoped Matrix.EntrywiseOrder in
 /-- Frobenius form of `matMul_error_le`: the Euclidean norm of the entries, the matrix analogue of
 `matVecMul_euclidean_error_le`. -/
-theorem matMul_frobenius_error_le (A : Tensor R (I × J))
+theorem Lemmas.matMul_frobenius_error_le (A : Tensor R (I × J))
     (B : Tensor R (J × L))
     (hfin : ∀ (i : I) (k : L), ROps.IsFinite ((A *ᵥ B)[i, k]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
@@ -241,7 +245,7 @@ variable [ToReal K] [LawfulRoundingROps K]
 
 /-- `Rounding.foldl_max_spec` at `ROps.max` and the entries of a nonempty vector: the fold of
 `maxEntry` is finite, bounds every entry and is attained. -/
-private theorem maxEntry_spec (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+private theorem Lemmas.maxEntry_spec (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ROps.IsFinite x.maxEntry ∧ toReal x[0] ≤ toReal x.maxEntry ∧
       (∀ i : Fin n, toReal x[i.succ] ≤ toReal x.maxEntry) ∧
       (toReal x.maxEntry = toReal x[0] ∨ ∃ i : Fin n, toReal x.maxEntry = toReal x[i.succ]) :=
@@ -249,18 +253,18 @@ private theorem maxEntry_spec (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     LawfulRoundingROps.isFinite_max LawfulRoundingROps.toReal_max (fun i => x[i.succ])
     (fun i => hx _) _ (hx 0)
 
-theorem isFinite_maxEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+theorem Lemmas.isFinite_maxEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ROps.IsFinite x.maxEntry :=
   (maxEntry_spec x hx).1
 
-theorem toReal_le_toReal_maxEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) (i : Fin (n + 1)) :
+theorem Lemmas.toReal_le_toReal_maxEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) (i : Fin (n + 1)) :
     toReal x[i] ≤ toReal x.maxEntry := by
   obtain ⟨-, h0, hall, -⟩ := maxEntry_spec x hx
   refine Fin.cases ?_ (fun i => ?_) i
   · exact h0
   · exact hall i
 
-theorem exists_toReal_maxEntry_eq (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+theorem Lemmas.exists_toReal_maxEntry_eq (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ∃ i : Fin (n + 1), toReal x.maxEntry = toReal x[i] := by
   obtain ⟨-, -, -, h⟩ := maxEntry_spec x hx
   rcases h with h | ⟨i, hi⟩
@@ -270,13 +274,13 @@ theorem exists_toReal_maxEntry_eq (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i])
 
 /-- `Rounding.foldl_max_spec` on the negated entries: `minEntry` is finite, below every entry
 and attained. -/
-private theorem minEntry_spec (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+private theorem Lemmas.minEntry_spec (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ROps.IsFinite x.minEntry ∧ toReal x.minEntry ≤ toReal x[0] ∧
       (∀ i : Fin n, toReal x.minEntry ≤ toReal x[i.succ]) ∧
       (toReal x.minEntry = toReal x[0] ∨ ∃ i : Fin n, toReal x.minEntry = toReal x[i.succ]) := by
   have hneg : ∀ i : Fin (n + 1), ROps.IsFinite (-x[i]) := fun i =>
     LawfulRoundingROps.isFinite_neg.2 (hx i)
-  have H : ∀ F : K, F = Fin.foldl n (fun m i => ROps.max m (-x[i.succ])) (-x[0]) →
+  have H : ∀ F : K, F = Fin.foldl n (fun m i => ROps.max m (-x[i.succ])) (-x[(0 : Fin (n + 1))]) →
       ROps.IsFinite F ∧ toReal (-x[0]) ≤ toReal F ∧
         (∀ i : Fin n, toReal (-x[i.succ]) ≤ toReal F) ∧
         (toReal F = toReal (-x[0]) ∨ ∃ i : Fin n, toReal F = toReal (-x[i.succ])) := by
@@ -287,7 +291,7 @@ private theorem minEntry_spec (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
       LawfulRoundingROps.toReal_max (fun i : Fin n => -x[i.succ]) (fun i => hneg _) _ (hneg 0)
   have hH := H _ rfl
   rw [minEntry_eq_neg_foldl]
-  generalize Fin.foldl n (fun m i => ROps.max m (-x[i.succ])) (-x[0]) = F at hH
+  generalize Fin.foldl n (fun m i => ROps.max m (-x[i.succ])) (-x[(0 : Fin (n + 1))]) = F at hH
   obtain ⟨hf, h0, hall, hor⟩ := hH
   have hn : ∀ i : Fin (n + 1), toReal (-x[i]) = -toReal x[i] := fun i =>
     LawfulRoundingROps.toReal_neg (hx i)
@@ -308,18 +312,18 @@ private theorem minEntry_spec (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
       rw [hF, hi, hn]
       ring
 
-theorem isFinite_minEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+theorem Lemmas.isFinite_minEntry (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ROps.IsFinite x.minEntry :=
   (minEntry_spec x hx).1
 
-theorem toReal_minEntry_le_toReal (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) (i : Fin (n + 1)) :
+theorem Lemmas.toReal_minEntry_le_toReal (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) (i : Fin (n + 1)) :
     toReal x.minEntry ≤ toReal x[i] := by
   obtain ⟨-, h0, hall, -⟩ := minEntry_spec x hx
   refine Fin.cases ?_ (fun i => ?_) i
   · exact h0
   · exact hall i
 
-theorem exists_toReal_minEntry_eq (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
+theorem Lemmas.exists_toReal_minEntry_eq (hx : ∀ i : Fin (n + 1), ROps.IsFinite x[i]) :
     ∃ i : Fin (n + 1), toReal x.minEntry = toReal x[i] := by
   obtain ⟨-, -, -, h⟩ := minEntry_spec x hx
   rcases h with h | ⟨i, hi⟩

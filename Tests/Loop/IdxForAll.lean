@@ -6,7 +6,7 @@ public meta import NumLean
 @[expose] public section
 
 /-!
-`for_all (i : Idx64 lo hi) in lo...hi` and `for_all_fast`, and the `Idx32` forms (`NumLean/Loop/IdxRange.lean`):
+`for_all (i : Idx64 lo hi) in lo...hi` and `for_all_fast`, and the `Idx32` forms (`NumLean/Loop/Range/Idx.lean`):
 sums over signed and literal ranges, with one and two mutable variables; the stencils as loops, whose
 bodies have no proof term (the bounds come from `idx_bounds`, with the size hypothesis of the signature and the
 fits proof `hfits` of the loop); the loop rejected without a size hypothesis; and agreement with the same loops

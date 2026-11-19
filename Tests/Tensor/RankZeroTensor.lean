@@ -1,12 +1,12 @@
 module
 
-public import NumLean.Tensor.Reshape
+public import NumLean.Tensor.OperationsLemmas
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
-public import NumLean.Index.Instances.TensorIndexType
+public import NumLean.Index.TensorIndexTypeLemmas
 public import NumLean.Scalar.Real
-public import NumLean.Scalar.Internal.Real.HasFlatRepr
-public import NumLean.Scalar.Internal.Real.RealModel
+public import NumLean.Scalar.Real.Storage
+public import NumLean.Scalar.Model
 
 @[expose] public section
 
@@ -56,13 +56,13 @@ example : scalar[()] = 7 := by simp [scalar]
 
 example : (scalar.set () 11)[()] = 11 := by
   change (setElem scalar () 11 True.intro)[()] = 11
-  exact Tensor.getElem_set_eq scalar () 11 True.intro
+  exact Tensor.Lemmas.getElem_set_eq scalar () 11 True.intro
 
 example : ¬ ((h(2, 3) : HTuple Nat hp(•, •)) ≤ₑ h(1, 2)) := by
-  exact HTuple.elementwise_lt_not_le_of_pos (p := hp(•, •)) (by decide) (by simp)
+  exact HTuple.Lemmas.elementwise_lt_not_le_of_pos (p := hp(•, •)) (by decide) (by simp)
 
 example : ¬ ((h(2, 3) : HTuple Nat hp(•, •)) <ₑ h(1, 2)) := by
-  exact HTuple.elementwise_le_not_lt_of_pos (p := hp(•, •)) (by decide) (by simp)
+  exact HTuple.Lemmas.elementwise_le_not_lt_of_pos (p := hp(•, •)) (by decide) (by simp)
 
 example : (h(0) : Shape hp(•)).numel = 0 := rfl
 

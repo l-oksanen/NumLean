@@ -2,20 +2,19 @@ module
 
 public meta import NumLean.Index.HTuple
 public meta import NumLean.Index.HTupleLemmas
-public meta import NumLean.Index.HTupleNotation
-public meta import NumLean.Index.HTuple.Refines
+public meta import NumLean.Index.HTuple.Notation
+public meta import NumLean.Index.HTuple.RefinesLemmas
 public meta import NumLean.Index.Internal.Descriptor
-public meta import NumLean.Index.Range
-public meta import NumLean.Index.RangeLemmas
-public meta import NumLean.Index.HTuple.Ops
-public meta import NumLean.Index.HTuple.Algebra
-public meta import NumLean.Index.HTupleMap
-public meta import NumLean.Index.HTuple.Order
+public meta import NumLean.Index.HTuple.Range
+public meta import NumLean.Index.HTuple.RangeLemmas
+public meta import NumLean.Index.HTuple.AlgebraLemmas
+public meta import NumLean.Index.HTuple.Map
+public meta import NumLean.Index.HTuple.OrderLemmas
 public meta import NumLean.Index.Internal.RowMajor
 public meta import NumLean.Tactic.GetTensorElem
 public meta import NumLean.Loop
 public meta import NumLean.Index.Layout
-public meta import NumLean.Index.LayoutConstructors
+public meta import NumLean.Index.FinHTuple.MapLemmas
 public meta import NumLean.Index.Internal.LayoutInjective
 public meta import NumLean.Index.Internal.LayoutRange
 
@@ -38,10 +37,10 @@ example : HTuple.leaf x.toScalar = x := by simp
 
 example : (HTuple.leaf (x : α) : HTuple α .leaf) = x := by simp
 
-example (hxy : (x : α) = (y : α)) : x = y := HTuple.toScalar_injective hxy
+example (hxy : (x : α) = (y : α)) : x = y := HTuple.Lemmas.toScalar_injective hxy
 
 example : Function.Injective (HTuple.toScalar : HTuple α .leaf → α) :=
-  HTuple.toScalar_injective
+  HTuple.Lemmas.toScalar_injective
 
 end HTupleLeaf
 
@@ -148,7 +147,7 @@ example (i j : FinHTuple h(n)) (hij : i.val = j.val) : i = j := by
   exact hij
 
 example : Function.Injective (FinHTuple.val : FinHTuple h(n) → HTuple Nat .leaf) :=
-  FinHTuple.val_injective
+  FinHTuple.Lemmas.val_injective
 
 example (xs : Vector α n) (i : FinHTuple h(n)) : xs[i] = xs[(i : Fin n)] := by
   rfl
@@ -176,17 +175,17 @@ example (i j : FinHTuple shape) (hij : (i : HTuple Nat p) = (j : HTuple Nat p)) 
   exact hij
 
 example : Function.Injective (FinHTuple.val : FinHTuple shape → HTuple Nat p) :=
-  FinHTuple.val_injective
+  FinHTuple.Lemmas.val_injective
 
 example (idx : HTuple Nat p) (hidx : idx <ₑ shape) : True := by
   lift idx to FinHTuple shape using hidx
   trivial
 
 example (i : FinHTuple shape) : i.val ∈ ((0 : HTuple Nat p)...shape) :=
-  FinHTuple.val_mem_zero_shape i
+  FinHTuple.Lemmas.val_mem_zero_shape i
 
 example : Fintype.card (FinHTuple shape) = shape.numel :=
-  FinHTuple.card_eq_numel shape
+  FinHTuple.Lemmas.card_eq_numel shape
 
 end FinHTupleGeneral
 

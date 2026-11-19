@@ -13,7 +13,7 @@ for views (`InjectiveView` `+`, `View.dot`, `*ᵥ` of views); they use `Tensor.o
 
 Every row is a loop of `reps` repetitions, timed `trials` times; the output of a repetition is the
 input of the next, so updates are in place. Inputs are built outside the timed region. Scalar
-constants come from `runtimeOne` (a value the compiler cannot see): in Lean v4.35.0 a literal that
+constants come from `runtimeOne` (a value the compiler cannot see): in Lean v4.36.0 a literal that
 is substituted into a loop costs ~100 ns per element without `FastLiterals`. The matrices are Householder
 reflections `I - 2 v vᵀ` (`v = ±1/√n`), which keep the threaded vector/matrix at constant norm.
 
@@ -169,9 +169,9 @@ def stridedLayout (n : Nat) : Tensor.Layout h(n, n) h(2 * n, 2 * n) :=
     (FinHTupleMap.strided1D 0 2 (by omega) : FinHTupleMap h(n) h(2 * n))
 
 theorem injective_stridedLayout (n : Nat) : (stridedLayout n).Injective :=
-  FinHTupleMap.injective_of_pair
-    (FinHTupleMap.injective_strided1D 0 2 (by omega))
-    (FinHTupleMap.injective_strided1D 0 2 (by omega))
+  FinHTupleMap.Lemmas.injective_of_pair
+    (FinHTupleMap.Lemmas.injective_strided1D 0 2 (by omega))
+    (FinHTupleMap.Lemmas.injective_strided1D 0 2 (by omega))
 
 /-- The transpose: `(j, i) ↦ (i, j)`. -/
 def transposeLayout (n : Nat) : Tensor.Layout h(n, n) h(n, n) :=

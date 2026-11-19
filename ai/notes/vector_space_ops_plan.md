@@ -510,7 +510,7 @@ Plain `rfl` that stays:
 - Type-notation and data tests in `Tests/TensorNotation.lean`, `Tests/TensorReshape.lean`.
 - Plain-`rfl` round trips not on `Prod` are outside this audit and left as they are:
   `Tests/RealModel.lean` (~lines 25–55), `Tests/RNormBridge.lean`, `RCLike/Lawful.lean`
-  `rclikeOfRCOps ℝ`, `HTuple/Algebra.lean` `ZSMul.toSMul`.
+  `rclikeOfRCOps ℝ`, `HTupleAlgebra.lean` `ZSMul.toSMul`.
 
 **Findings for the owner.** One list of everything this plan removed or changed in `NumLean/`
 (checked against `git diff f331317 HEAD -- NumLean`; the per-phase findings above stay as the

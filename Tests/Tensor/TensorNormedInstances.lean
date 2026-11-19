@@ -4,6 +4,8 @@ public import NumLean
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
+
 /-!
 Tests for the normed tier of `Tensor X I` (real and complex scalars).
 
@@ -43,10 +45,10 @@ noncomputable example : @InnerProductSpace K (Tensor X I) (rclikeOfRCOps K) _ :=
 example : CompleteSpace (Tensor X I) := inferInstance
 example : CompleteSpace (Tensor X I) := Tensor.toRnIsometryEquiv.completeSpace
 
-example (x : Tensor X I) : ‖x‖ = ‖Tensor.toRn x‖ := (Tensor.norm_toRn x).symm
+example (x : Tensor X I) : ‖x‖ = ‖Tensor.toRn x‖ := (Tensor.Lemmas.norm_toRn x).symm
 example (x y : Tensor X I) :
     toReal (inner K x y) =
-      inner ℝ (Tensor.toRn x) (Tensor.toRn y) := Tensor.toReal_inner x y
+      inner ℝ (Tensor.toRn x) (Tensor.toRn y) := Tensor.Lemmas.toReal_inner x y
 
 end Generic
 
@@ -66,7 +68,7 @@ noncomputable example : NormedSpace ℝ (ℝ^[I]) := inferInstance
 noncomputable example : InnerProductSpace ℝ (ℝ^[I]) := inferInstance
 example : CompleteSpace (ℝ^[I]) := inferInstance
 
-example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.norm_eq_sqrt_sum x
+example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.Lemmas.norm_eq_sqrt_sum x
 
 -- `Tensor.euclideanEquiv` is a `noncomputable def` (it goes through Mathlib's norm on `X`).
 noncomputable example : ℝ^[I] ≃ₗᵢ[ℝ] EuclideanSpace ℝ I := Tensor.euclideanEquiv
@@ -107,11 +109,11 @@ example : (inferInstance : InnerProductSpace ℝ (ℝ^[I])).toNormedSpace =
   with_reducible_and_instances rfl
 
 example (x y : ℝ^[I]) : inner ℝ x y = inner ℝ (Tensor.toRn x) (Tensor.toRn y) :=
-  Tensor.toReal_inner x y
+  Tensor.Lemmas.toReal_inner x y
 
-example (i : I) (x y : ℝ^[I]) : dist x[i] y[i] ≤ dist x y := Tensor.dist_getElem_le_dist i x y
+example (i : I) (x y : ℝ^[I]) : dist x[i] y[i] ≤ dist x y := Tensor.Lemmas.dist_getElem_le_dist i x y
 
-example (i : I) : Continuous fun x : ℝ^[I] => x[i] := Tensor.continuous_getElem i
+example (i : I) : Continuous fun x : ℝ^[I] => x[i] := Tensor.Lemmas.continuous_getElem i
 
 end RealGlobal
 
@@ -137,7 +139,7 @@ example : (inferInstance : NormedAddCommGroup (ℝ^[I])).toAddCommGroup =
     (inferInstance : AddCommGroup (ℝ^[I])) := by
   with_reducible_and_instances rfl
 
-example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.norm_eq_sqrt_sum x
+example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.Lemmas.norm_eq_sqrt_sum x
 
 /-- Generic `RealModel` code sees the tensor normed space without `open scoped NumLean.Bridge`. -/
 noncomputable example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModelOps R] :
@@ -165,7 +167,7 @@ example : (Tensor.instNormedSpace : @NormedSpace ℝ (ℝ^[I]) Bridge.instNormed
   with_reducible_and_instances rfl
 
 example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, x[i] * x[i]) := by
-  rw [Tensor.norm_eq_sqrt_sum]
+  rw [Tensor.Lemmas.norm_eq_sqrt_sum]
   simp [sq]
 
 end RealDiamond
@@ -186,9 +188,9 @@ example (x : Tensor X I) : RNorm.rnorm x = ROps.sqrt (RCOps.re (K := K) (inner K
 noncomputable example : NormedAddCommGroup (Tensor X I) := inferInstance
 example : CompleteSpace (Tensor X I) := inferInstance
 
-example (x y : Tensor X I) : star (inner K y x) = inner K x y := Tensor.star_inner x y
+example (x y : Tensor X I) : star (inner K y x) = inner K x y := Tensor.Lemmas.star_inner x y
 example (x : Tensor X I) : ‖x‖ ^ 2 = toReal (RCOps.re (R := R) (inner K x x)) :=
-  Tensor.norm_sq_eq_toReal_re_inner x
+  Tensor.Lemmas.norm_sq_eq_toReal_re_inner x
 
 end GenericComplex
 
@@ -211,7 +213,7 @@ example (x y : ℂ^[I]) : inner ℂ x y = x.dot y := rfl
 example (x y : ℂ^[I]) : inner ℂ x y = x.dot y := by
   with_reducible_and_instances rfl
 
-example (x y : ℂ^[I]) : inner ℂ x y = ∑ i : I, star x[i] * y[i] := Tensor.inner_eq_sum_star x y
+example (x y : ℂ^[I]) : inner ℂ x y = ∑ i : I, star x[i] * y[i] := Tensor.Lemmas.inner_eq_sum_star x y
 
 example (x : ℂ^[I]) : ‖x‖ = Real.sqrt (Complex.re (x.dot x)) := by
   with_reducible_and_instances rfl
@@ -221,7 +223,7 @@ example (x : ℂ^[I]) : ‖x‖ ^ 2 = RCLike.re (inner ℂ x x) := norm_sq_eq_re
 example (x y : ℂ^[I]) : inner ℂ y x = star (inner ℂ x y) := (inner_conj_symm y x).symm
 
 example (x : ℂ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := by
-  rw [← Real.sqrt_sq (norm_nonneg x), @norm_sq_eq_re_inner ℂ, Tensor.inner_eq_sum_star,
+  rw [← Real.sqrt_sq (norm_nonneg x), @norm_sq_eq_re_inner ℂ, Tensor.Lemmas.inner_eq_sum_star,
     map_sum]
   congr 1
   refine Finset.sum_congr rfl fun i _ => ?_

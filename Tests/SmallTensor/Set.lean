@@ -8,6 +8,8 @@ public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
+open NumLean.SmallTensor.Lemmas
+
 /-!
 Checks of `SmallTensor.set` (`NumLean/SmallTensor/Ops.lean`): values at `Float` at covered and fallback
 shapes, the laws in the `x[i]` form (generic, at `ℝ` and at `Float`), and the compiled code at
@@ -38,13 +40,13 @@ open Classical in
 example (x : SmallTensor R s) (i j : FinHTuple s) (v : R) :
     (x.set i v)[j] = if j = i then v else x[j] := getElem_set x i j v
 
-example (x : SmallTensor ℝ h(3)) (v : ℝ) :
+example (x : ℝ^⟦3⟧) (v : ℝ) :
     (x.set (ix1 ⟨1, by decide⟩) v)[1] = v := by simp
 
-example (x : SmallTensor ℝ h(3)) (v : ℝ) :
+example (x : ℝ^⟦3⟧) (v : ℝ) :
     (x.set (ix1 ⟨1, by decide⟩) v)[2] = x[2] := by simp
 
-example (x : SmallTensor Float h(2, 2)) (v : Float) :
+example (x : Float^⟦2, 2⟧) (v : Float) :
     (x.set (ix2 ⟨1, by decide⟩ ⟨0, by decide⟩) v)[1, 0] = v := by
   simp
 
@@ -52,20 +54,20 @@ end Laws
 
 /-! ### Compiled code at `Float` -/
 
-@[noinline] def setV2 (x : @& SmallTensor Float h(2)) (v : Float) : SmallTensor Float h(2) :=
+@[noinline] def setV2 (x : @& Float^⟦2⟧) (v : Float) : Float^⟦2⟧ :=
   x.set (ix1 ⟨1, by decide⟩) v
-@[noinline] def setV3 (x : @& SmallTensor Float h(3)) (v : Float) : SmallTensor Float h(3) :=
+@[noinline] def setV3 (x : @& Float^⟦3⟧) (v : Float) : Float^⟦3⟧ :=
   x.set (ix1 ⟨1, by decide⟩) v
-@[noinline] def setM22 (x : @& SmallTensor Float h(2, 2)) (v : Float) : SmallTensor Float h(2, 2) :=
+@[noinline] def setM22 (x : @& Float^⟦2, 2⟧) (v : Float) : Float^⟦2, 2⟧ :=
   x.set (ix2 ⟨1, by decide⟩ ⟨0, by decide⟩) v
-@[noinline] def setM33 (x : @& SmallTensor Float h(3, 3)) (v : Float) : SmallTensor Float h(3, 3) :=
+@[noinline] def setM33 (x : @& Float^⟦3, 3⟧) (v : Float) : Float^⟦3, 3⟧ :=
   x.set (ix2 ⟨2, by decide⟩ ⟨1, by decide⟩) v
-@[noinline] def setOwnedV3 (x : SmallTensor Float h(3)) (v : Float) : SmallTensor Float h(3) :=
+@[noinline] def setOwnedV3 (x : Float^⟦3⟧) (v : Float) : Float^⟦3⟧ :=
   x.set (ix1 ⟨1, by decide⟩) v
-@[noinline] def setRun3 (x : @& SmallTensor Float h(3)) (i : Fin 3) (v : Float) : SmallTensor Float h(3) :=
+@[noinline] def setRun3 (x : @& Float^⟦3⟧) (i : Fin 3) (v : Float) : Float^⟦3⟧ :=
   x.set (ix1 i) v
-@[noinline] def setRunM22 (x : @& SmallTensor Float h(2, 2)) (i j : Fin 2) (v : Float) :
-    SmallTensor Float h(2, 2) :=
+@[noinline] def setRunM22 (x : @& Float^⟦2, 2⟧) (i j : Fin 2) (v : Float) :
+    Float^⟦2, 2⟧ :=
   x.set (ix2 i j) v
 
 run_meta do
@@ -87,35 +89,35 @@ run_meta do
 
 -- covered shapes
 #guard
-  let x : SmallTensor Float h(3) := ⊞ i => i.val.toFloat
+  let x : Float^⟦3⟧ := ⊞ i => i.val.toFloat
   let y := setV3 x 9.0
   y[0] == 0.0 && y[1] == 9.0 && y[2] == 2.0 && x[1] == 1.0
 
 #guard
-  let x : SmallTensor Float h(2, 2) := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
+  let x : Float^⟦2, 2⟧ := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
   let y := setM22 x 9.0
   y[0, 0] == 0.0 && y[0, 1] == 1.0 && y[1, 0] == 9.0 && y[1, 1] == 11.0
 
 #guard
-  let x : SmallTensor Float h(3, 3) := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
+  let x : Float^⟦3, 3⟧ := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
   let y := setM33 x 9.0
   y[2, 1] == 9.0 && y[2, 0] == 20.0 && y[1, 1] == 11.0 && y[0, 2] == 2.0
 
 -- run-time indices
 #guard
-  let x : SmallTensor Float h(3) := ⊞ i => i.val.toFloat
+  let x : Float^⟦3⟧ := ⊞ i => i.val.toFloat
   (List.range 3).all fun k =>
     let y := setRun3 x ⟨k % 3, Nat.mod_lt _ (by decide)⟩ 9.0
     (List.range 3).all fun l => y[l]! == if l == k then 9.0 else l.toFloat
 
 -- the fallback shapes: a longer vector and a larger matrix
 #guard
-  let x : SmallTensor Float h(20) := ⊞ i => i.val.toFloat
+  let x : Float^⟦20⟧ := ⊞ i => i.val.toFloat
   let y := x.set (ix1 ⟨17, by decide⟩) 99.0
   y[17] == 99.0 && y[16] == 16.0 && y[18] == 18.0 && y[0] == 0.0 && x[17] == 17.0
 
 #guard
-  let x : SmallTensor Float h(5, 5) := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
+  let x : Float^⟦5, 5⟧ := ⊞ i j => i.val.toFloat * 10.0 + j.val.toFloat
   let y := x.set (ix2 ⟨4, by decide⟩ ⟨2, by decide⟩) 99.0
   y[4, 2] == 99.0 && y[4, 1] == 41.0 && y[3, 2] == 32.0 && y[0, 0] == 0.0 && x[4, 2] == 42.0
 

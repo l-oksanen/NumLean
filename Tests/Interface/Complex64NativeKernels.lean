@@ -85,7 +85,7 @@ def gemmCase {an bn cn : Nat} {ri rj rk : Rank}
     (C : Tensor Complex64 (Fin cn)) (cmap : Layout (.prod is js) h(cn))
     (hcmap : cmap.Injective) (conjA conjB : Bool := false) (bo : Option Complex64 := some beta) :
     IO Float := do
-  let hc := FinHTupleMap.injective_unitBatch hcmap
+  let hc := FinHTupleMap.Lemmas.injective_unitBatch hcmap
   let native := Complex64.tensorGemm conjA conjB alpha bo A amap.unitBatch B bmap.unitBatch C
     cmap.unitBatch hc
   let ref := NumLean.Vector.tensorGemm conjA conjB alpha bo A.toVector amap.unitBatch
@@ -103,7 +103,7 @@ def sharedOutputUnchanged : Bool :=
   let y := mkVec 2 3
   let y' := Complex64.tensorGemv false alpha (some beta) A (FinHTupleMap.rowMajorMap h(2, 2))
     x (FinHTupleMap.rowMajorMap h(2)) y (FinHTupleMap.rowMajorMap h(2))
-    (FinHTupleMap.injective_rowMajorMap _)
+    (FinHTupleMap.Lemmas.injective_rowMajorMap _)
   vecDiff y (mkVec 2 3).toVector == 0 && vecDiff y' y.toVector != 0
 
 def runKernels : IO Unit := do
@@ -120,15 +120,15 @@ def runKernels : IO Unit := do
   maxDiff := max maxDiff (← gemvCase "square 10"
     (mkVec 100 7) (FinHTupleMap.rowMajorMap h(10, 10))
     (mkVec 10 8) (FinHTupleMap.rowMajorMap h(10))
-    (mkVec 10 9) (FinHTupleMap.rowMajorMap h(10)) (FinHTupleMap.injective_rowMajorMap _))
+    (mkVec 10 9) (FinHTupleMap.rowMajorMap h(10)) (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   maxDiff := max maxDiff (← gemvCase "rectangular 7x13"
     (mkVec 91 10) (FinHTupleMap.rowMajorMap h(7, 13))
     (mkVec 13 11) (FinHTupleMap.rowMajorMap h(13))
-    (mkVec 7 12) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.injective_rowMajorMap _))
+    (mkVec 7 12) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   maxDiff := max maxDiff (← gemvCase "transposed 7x13"
     (mkVec 91 13) (FinHTupleMap.colMajorMap h(7, 13))
     (mkVec 13 14) (FinHTupleMap.rowMajorMap h(13))
-    (mkVec 7 15) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.injective_rowMajorMap _))
+    (mkVec 7 15) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   maxDiff := max maxDiff (← gemvCase "strided views 7x13"
     (mkVec (16 * 20) 16)
       ((FinHTupleMap.rowMajorMap h(16, 20)).comp
@@ -136,32 +136,32 @@ def runKernels : IO Unit := do
           (FinHTupleMap.strided1D (len := 13) (n := 20) 3 1 (by omega))))
     (mkVec 40 17) (FinHTupleMap.strided1D 1 3 (by omega))
     (mkVec 30 18) (FinHTupleMap.strided1D 2 4 (by omega))
-    (FinHTupleMap.injective_strided1D _ _ _))
+    (FinHTupleMap.Lemmas.injective_strided1D _ _ _))
   maxDiff := max maxDiff (← gemvCase "batched rank 2 x rank 2"
     (mkVec 120 19) (FinHTupleMap.rowMajorMap (h(3, 4).prod h(2, 5)))
     (mkVec 10 20) (FinHTupleMap.rowMajorMap h(2, 5))
-    (mkVec 12 21) (FinHTupleMap.rowMajorMap h(3, 4)) (FinHTupleMap.injective_rowMajorMap _))
+    (mkVec 12 21) (FinHTupleMap.rowMajorMap h(3, 4)) (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   maxDiff := max maxDiff (← gemvCase "broadcast x (stride 0)"
     (mkVec 91 22) (FinHTupleMap.rowMajorMap h(7, 13))
     (mkVec 1 23) (FinHTupleMap.const h(13) h(1) h(0))
-    (mkVec 7 24) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.injective_rowMajorMap _))
+    (mkVec 7 24) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   -- GEMM
   maxDiff := max maxDiff (← gemmCase "square 10"
     (mkVec 100 25) (FinHTupleMap.rowMajorMap h(10, 10))
     (mkVec 100 26) (FinHTupleMap.rowMajorMap h(10, 10))
-    (mkVec 100 27) (FinHTupleMap.rowMajorMap h(10, 10)) (FinHTupleMap.injective_rowMajorMap _))
+    (mkVec 100 27) (FinHTupleMap.rowMajorMap h(10, 10)) (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   maxDiff := max maxDiff (← gemmCase "rectangular 5x7x3"
     (mkVec 35 28) (FinHTupleMap.rowMajorMap h(5, 7))
     (mkVec 21 29) (FinHTupleMap.rowMajorMap h(7, 3))
-    (mkVec 15 30) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.injective_rowMajorMap _))
+    (mkVec 15 30) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   maxDiff := max maxDiff (← gemmCase "transposed A and B"
     (mkVec 35 31) (FinHTupleMap.colMajorMap h(5, 7))
     (mkVec 21 32) (FinHTupleMap.colMajorMap h(7, 3))
-    (mkVec 15 33) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.injective_rowMajorMap _))
+    (mkVec 15 33) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   maxDiff := max maxDiff (← gemmCase "transposed A and B, 6x5x9"
     (mkVec 30 40) (FinHTupleMap.colMajorMap h(6, 5))
     (mkVec 45 41) (FinHTupleMap.colMajorMap h(5, 9))
-    (mkVec 54 42) (FinHTupleMap.rowMajorMap h(6, 9)) (FinHTupleMap.injective_rowMajorMap _))
+    (mkVec 54 42) (FinHTupleMap.rowMajorMap h(6, 9)) (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   maxDiff := max maxDiff (← gemmCase "strided C view"
     (mkVec 35 34) (FinHTupleMap.rowMajorMap h(5, 7))
     (mkVec 21 35) (FinHTupleMap.colMajorMap h(7, 3))
@@ -169,54 +169,54 @@ def runKernels : IO Unit := do
       ((FinHTupleMap.rowMajorMap h(12, 11)).comp
         ((FinHTupleMap.strided1D (len := 5) (n := 12) 1 2 (by omega)).pair
           (FinHTupleMap.strided1D (len := 3) (n := 11) 2 3 (by omega))))
-    (FinHTupleMap.injective_comp _ _ (FinHTupleMap.injective_rowMajorMap _)
-      (FinHTupleMap.injective_of_pair (FinHTupleMap.injective_strided1D _ _ _)
-        (FinHTupleMap.injective_strided1D _ _ _))))
+    (FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      (FinHTupleMap.Lemmas.injective_of_pair (FinHTupleMap.Lemmas.injective_strided1D _ _ _)
+        (FinHTupleMap.Lemmas.injective_strided1D _ _ _))))
   maxDiff := max maxDiff (← gemmCase "batched rank 2 everywhere"
     (mkVec 48 37) (FinHTupleMap.rowMajorMap (h(2, 3).prod h(2, 4)))
     (mkVec 48 38) (FinHTupleMap.rowMajorMap (h(2, 4).prod h(3, 2)))
     (mkVec 36 39) (FinHTupleMap.rowMajorMap (h(2, 3).prod h(3, 2)))
-    (FinHTupleMap.injective_rowMajorMap _))
+    (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   -- more than 64 `k`: the packed panels of B are allocated, not on the stack
   maxDiff := max maxDiff (← gemmCase "long k 3x70x9, transposed B"
     (mkVec 210 43) (FinHTupleMap.rowMajorMap h(3, 70))
     (mkVec 630 44) (FinHTupleMap.colMajorMap h(70, 9))
-    (mkVec 27 45) (FinHTupleMap.rowMajorMap h(3, 9)) (FinHTupleMap.injective_rowMajorMap _))
+    (mkVec 27 45) (FinHTupleMap.rowMajorMap h(3, 9)) (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   maxDiff := max maxDiff (← gemmCase "long rank 2 k 3x(7x10)x5"
     (mkVec 210 46) (FinHTupleMap.rowMajorMap (h(3).prod h(7, 10)))
     (mkVec 350 47) (FinHTupleMap.rowMajorMap (h(7, 10).prod h(5)))
-    (mkVec 15 48) (FinHTupleMap.rowMajorMap h(3, 5)) (FinHTupleMap.injective_rowMajorMap _))
+    (mkVec 15 48) (FinHTupleMap.rowMajorMap h(3, 5)) (FinHTupleMap.Lemmas.injective_rowMajorMap _))
   -- conjugated operands and `beta := none` (`C` is not read)
   maxDiff := max maxDiff (← gemvCase "conjA 7x13"
     (mkVec 91 60) (FinHTupleMap.rowMajorMap h(7, 13))
     (mkVec 13 61) (FinHTupleMap.rowMajorMap h(13))
-    (mkVec 7 62) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.injective_rowMajorMap _)
+    (mkVec 7 62) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
     (conjA := true))
   maxDiff := max maxDiff (← gemvCase "beta none 7x13"
     (mkVec 91 63) (FinHTupleMap.rowMajorMap h(7, 13))
     (mkVec 13 64) (FinHTupleMap.rowMajorMap h(13))
-    (mkVec 7 65) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.injective_rowMajorMap _)
+    (mkVec 7 65) (FinHTupleMap.rowMajorMap h(7)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
     (bo := none))
   maxDiff := max maxDiff (← gemvCase "conjA, beta none, transposed 10x4"
     (mkVec 40 66) (FinHTupleMap.colMajorMap h(10, 4))
     (mkVec 4 67) (FinHTupleMap.rowMajorMap h(4))
-    (mkVec 10 68) (FinHTupleMap.rowMajorMap h(10)) (FinHTupleMap.injective_rowMajorMap _)
+    (mkVec 10 68) (FinHTupleMap.rowMajorMap h(10)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
     (conjA := true) (bo := none))
   for (ca, cb) in [(true, false), (false, true), (true, true)] do
     maxDiff := max maxDiff (← gemmCase s!"conj {ca} {cb} 5x7x3"
       (mkVec 35 69) (FinHTupleMap.rowMajorMap h(5, 7))
       (mkVec 21 70) (FinHTupleMap.colMajorMap h(7, 3))
-      (mkVec 15 71) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.injective_rowMajorMap _)
+      (mkVec 15 71) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
       ca cb)
     maxDiff := max maxDiff (← gemmCase s!"conj {ca} {cb}, beta none, 3x70x9"
       (mkVec 210 72) (FinHTupleMap.rowMajorMap h(3, 70))
       (mkVec 630 73) (FinHTupleMap.colMajorMap h(70, 9))
-      (mkVec 27 74) (FinHTupleMap.rowMajorMap h(3, 9)) (FinHTupleMap.injective_rowMajorMap _)
+      (mkVec 27 74) (FinHTupleMap.rowMajorMap h(3, 9)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
       ca cb none)
   maxDiff := max maxDiff (← gemmCase "beta none 5x7x3"
     (mkVec 35 75) (FinHTupleMap.rowMajorMap h(5, 7))
     (mkVec 21 76) (FinHTupleMap.rowMajorMap h(7, 3))
-    (mkVec 15 77) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.injective_rowMajorMap _)
+    (mkVec 15 77) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
     false false none)
   unless sharedOutputUnchanged do
     throw <| IO.userError "Complex64 native kernel test failed: shared output buffer was mutated"
@@ -243,7 +243,7 @@ def realCase (n : Nat) : IO Unit := do
   let xs := mkVec n 51
   let ys := mkVec n 52
   let lay : Layout h(n) h(n) := FinHTupleMap.rowMajorMap h(n)
-  let inj := FinHTupleMap.injective_rowMajorMap h(n)
+  let inj := FinHTupleMap.Lemmas.injective_rowMajorMap h(n)
   let fail (what : String) : IO Unit :=
     throw <| IO.userError s!"Complex64 real kernel test failed: {what}, n = {n}"
   -- scal

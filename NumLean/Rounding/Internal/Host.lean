@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interface.Host.Internal.TensorAlgebra
+public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Interface.Spec.TensorAlgebraFoldl
 public import NumLean.Rounding.Interface
 public import NumLean.Mathlib.Rounding.Kernels
@@ -20,7 +20,7 @@ The reductions `tensorSum` and `tensorDot` are left folds from `0` over the entr
 (`ArrayType.tensorSum_eq_foldl`, `ArrayType.tensorDot_eq_foldl`), bounded by the loop toolkit
 `NumLean/Mathlib/Rounding/Loop.lean`; `tensorDot` uses `star x = x`
 (`LawfulRoundingROps.star_eq`). The loop sums over entries become the `FinHTuple` sums of the laws
-by `FinHTuple.sum_map_entries_ofEntry`. The elementwise kernels are one expression at each output
+by `FinHTuple.Lemmas.sum_map_entries_ofEntry`. The elementwise kernels are one expression at each output
 position (`ArrayType.atLayout_tensor*`), bounded by the single-step bounds of
 `NumLean/Mathlib/Rounding/Kernels.lean`; `gemv` and `gemm` are an affine loop
 (`Rounding.affine_foldl_mul_error_le`), or the scaled loop `Rounding.scaled_foldl_mul_error_le` for
@@ -69,7 +69,7 @@ private theorem gemvEntry_error_le {rk : Rank} {ks : Shape rk} (cA cB : Bool)
   subst hout
   simp only [starIf, LawfulRoundingROps.star_eq, ite_self] at hfin ⊢
   have hn' : Rounding.GammaValid u ((NumLean.entries ((0 : Shape rk)...ks)).length + 2) := by
-    rwa [FinHTuple.length_entries_zeroRange]
+    rwa [FinHTuple.Lemmas.length_entries_zeroRange]
   cases beta with
   | none =>
     have key := Rounding.scaled_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
@@ -77,16 +77,16 @@ private theorem gemvEntry_error_le {rk : Rank} {ks : Shape rk} (cA cB : Bool)
       (fun a => q (FinHTuple.ofEntry a)) alpha hfin hn'
     dsimp only at key
     simp only [β, βc, Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero]
-    rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry ks P,
-      FinHTuple.sum_map_entries_ofEntry ks (fun j => |P j|)] at key
+    rwa [FinHTuple.Lemmas.length_entries_zeroRange, FinHTuple.Lemmas.sum_map_entries_ofEntry ks P,
+      FinHTuple.Lemmas.sum_map_entries_ofEntry ks (fun j => |P j|)] at key
   | some be =>
     have key := Rounding.affine_foldl_mul_error_le LawfulRoundingROps.isRoundingModel
       (NumLean.entries ((0 : Shape rk)...ks)) (fun a => p (FinHTuple.ofEntry a))
       (fun a => q (FinHTuple.ofEntry a)) alpha be c hfin hn'
     dsimp only at key
     simp only [β, βc, Option.map_some, Option.getD_some]
-    rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry ks P,
-      FinHTuple.sum_map_entries_ofEntry ks (fun j => |P j|)] at key
+    rwa [FinHTuple.Lemmas.length_entries_zeroRange, FinHTuple.Lemmas.sum_map_entries_ofEntry ks P,
+      FinHTuple.Lemmas.sum_map_entries_ofEntry ks (fun j => |P j|)] at key
 
 /-- The rounding laws of the generic `ArrayType` kernels over a real scalar. -/
 theorem lawfulRoundingTensorRingOps : LawfulRoundingTensorRingOps Ks R where
@@ -96,9 +96,9 @@ theorem lawfulRoundingTensorRingOps : LawfulRoundingTensorRingOps Ks R where
     rw [e] at hfin ⊢
     have key := Rounding.foldl_zero_add_error_le LawfulRoundingROps.isRoundingModel
       (NumLean.entries ((0 : Shape r)...shape)) (fun a => xs.atLayout xmap (FinHTuple.ofEntry a))
-      hfin (by rwa [FinHTuple.length_entries_zeroRange])
-    rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry shape x,
-      FinHTuple.sum_map_entries_ofEntry shape (fun j => |x j|)] at key
+      hfin (by rwa [FinHTuple.Lemmas.length_entries_zeroRange])
+    rwa [FinHTuple.Lemmas.length_entries_zeroRange, FinHTuple.Lemmas.sum_map_entries_ofEntry shape x,
+      FinHTuple.Lemmas.sum_map_entries_ofEntry shape (fun j => |x j|)] at key
   tensorDot_error_le {r _ _ shape} xs xmap ys ymap := by
     intro N u η γ s p hfin hn
     have e : s = _ := tensorDot_eq_foldl xs xmap ys ymap
@@ -106,10 +106,10 @@ theorem lawfulRoundingTensorRingOps : LawfulRoundingTensorRingOps Ks R where
     have key := Rounding.dotLoop_error_le LawfulRoundingROps.isRoundingModel
       (NumLean.entries ((0 : Shape r)...shape)) (fun a => xs.atLayout xmap (FinHTuple.ofEntry a))
       (fun a => ys.atLayout ymap (FinHTuple.ofEntry a)) hfin
-      (by rwa [FinHTuple.length_entries_zeroRange])
+      (by rwa [FinHTuple.Lemmas.length_entries_zeroRange])
     dsimp only at key
-    rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry shape p,
-      FinHTuple.sum_map_entries_ofEntry shape (fun j => |p j|)] at key
+    rwa [FinHTuple.Lemmas.length_entries_zeroRange, FinHTuple.Lemmas.sum_map_entries_ofEntry shape p,
+      FinHTuple.Lemmas.sum_map_entries_ofEntry shape (fun j => |p j|)] at key
   tensorScal_error_le a xs xmap hxmap i := by
     intro u η out exact hfin
     have e : out = _ := atLayout_tensorScal a xs xmap hxmap i

@@ -1,28 +1,24 @@
 module
 
 public import NumLean.Tensor.Algebra.Equiv
+public import NumLean.Tensor.Algebra.EquivLemmas
 public import NumLean.Tensor.Algebra.Module
+public import NumLean.Tensor.Algebra.ModuleLemmas
 public import NumLean.Tensor.Algebra.Normed
 public import NumLean.Tensor.Algebra.NormedLemmas
 public import NumLean.Tensor.Algebra.NormedRCLike
 public import NumLean.Tensor.Algebra.Ops
-public import NumLean.Tensor.Algebra.Products
-public import NumLean.Tensor.Algebra.ProductsLemmas
-public import NumLean.Tensor.Algebra.RealImag
+public import NumLean.Tensor.Algebra.OpsLemmas
 public import NumLean.Tensor.Algebra.ToRn
-public import NumLean.Tensor.Algebra.ViewProducts
-public import NumLean.Tensor.Algebra.ViewProductsLemmas
-public import NumLean.Tensor.Append
+public import NumLean.Tensor.Algebra.ToRnLemmas
 public import NumLean.Tensor.Basic
 public import NumLean.Tensor.BasicLemmas
-public import NumLean.Tensor.Bucket
 public import NumLean.Tensor.Compressed
 public import NumLean.Tensor.CompressedLemmas
-public import NumLean.Tensor.Convert
-public import NumLean.Tensor.Gather
 public import NumLean.Tensor.HasFlatRepr
-public import NumLean.Tensor.Instances.CopyInto
-public import NumLean.Tensor.Instances.ScalarOf
+public import NumLean.Tensor.HasFlatReprLemmas
+public import NumLean.Tensor.Indirect
+public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Tensor.Internal.BucketCertificate
 public import NumLean.Tensor.Internal.BucketSort
 public import NumLean.Tensor.Internal.Compressed.Entry
@@ -49,43 +45,44 @@ public import NumLean.Tensor.Internal.RadixSort
 public import NumLean.Tensor.Internal.RadixSortSpec
 public import NumLean.Tensor.Internal.ReadBlock
 public import NumLean.Tensor.Internal.RealAction
+public import NumLean.Tensor.LinAlg
+public import NumLean.Tensor.LinAlgLemmas
 public import NumLean.Tensor.Lookup
-public import NumLean.Tensor.Map
-public import NumLean.Tensor.MapLemmas
-public import NumLean.Tensor.MaxEntry
+public import NumLean.Tensor.LookupLemmas
 public import NumLean.Tensor.NDArray
 public import NumLean.Tensor.NDArrayLemmas
 public import NumLean.Tensor.Notation
+public import NumLean.Tensor.Operations
+public import NumLean.Tensor.OperationsLemmas
 public import NumLean.Tensor.RadixSort
-public import NumLean.Tensor.Ragged
-public import NumLean.Tensor.Reshape
-public import NumLean.Tensor.Scatter
-public import NumLean.Tensor.Transpose
 public import NumLean.Tensor.View
 public import NumLean.Tensor.ViewLemmas
 
 /-!
 # Tensor: tensors of static shape over packed storage
 
-`Tensor X I`, a tensor of scalars `X` indexed by `I`, over a storage.
+`Tensor X I`, a tensor of scalars `X` indexed by `I`, over a storage. The files to read are the
+function APIs; every theorem is in the namespace `Tensor.Lemmas` (so `x.` completion offers the
+functions only), in the `…Lemmas` file next to its API file.
 
-* `Basic.lean`, `Convert.lean`: the structure, `get`/`set` and the conversions to and from vectors and
-  arrays.
-* `Map.lean`, `Reshape.lean`, `Append.lean`, `Transpose.lean`, `MaxEntry.lean`: element-wise maps and
-  reductions, reindexing, growing, the transpose.
-* `Gather.lean`, `Lookup.lean`, `Scatter.lean`, `Bucket.lean`, `Ragged.lean`: gathers, scatters, packed
-  lookup maps, stable bucketing and ragged tensors.
+* `Basic.lean`: the structure, access (`xs[i]`, `set`), construction (`ofFn`, `replicate`), conversion
+  (`ofVector`/`toVector`, `ofArray`/`toArray`, `atLayout`), `reindex` and `reshape`.
+* `Operations.lean`: `curry`/`uncurry`, `push`/`append`/`appendRows`, `transpose`, the kernel maps and
+  reductions (`map`, `zipWith`, `mapMax`, `mapSum`, `cmap`, …), `maxEntry`/`minEntry`, `re`/`im`/`ofReal`.
+* `Indirect.lean`: `gather`, `scatterAdd`, ragged tensors `Ragged`, stable bucketing `bucket?`/`Bucketed`.
+* `LinAlg.lean`: `dot`, `sum`, the products `vecMatMul`, `matVecMul`, `matMul`, `outer`, the batched and
+  conjugated products, and the same for views.
+* `View.lean`: views of tensors. `Lookup.lean`: packed lookup maps. `NDArray.lean`: tensors of runtime
+  rank and shape. `HasFlatRepr.lean`: tensors as elements of tensors, `equivFun`, `flatEquiv`.
+  `Notation.lean`: the tensor notation.
 * `Compressed.lean`: `CompressedPattern` and `CompressedLayout`, the layout of CSR and CSC, and its folds.
   `RadixSort.lean`: radix sort of packed keys.
-* `View.lean`: views of tensors. `NDArray.lean`: tensors of runtime rank and shape.
-  `HasFlatRepr.lean`: tensors as elements of tensors. `Notation.lean`: the tensor notation.
-* `Algebra/`: entry-wise operations, products, the module and normed structures, the real image
-  `toRn`, the entry-coordinate equivalences.
-* `Instances/`: `CopyInto` and the scalar markers for tensors.
+* `Algebra/`: the entry-wise operations (`+`, `•`, …) as instances, the module and normed structures,
+  the real image `toRn`, the entry-coordinate equivalences.
 
-The lemmas are in `BasicLemmas.lean`, `MapLemmas.lean`, `ViewLemmas.lean`, `NDArrayLemmas.lean` and the
-`…Lemmas` files of `Algebra/` and `CompressedLemmas.lean`. `Internal/` has the flat access, the notation
-elaborators, the bucketing proofs and the compressed, gather-at, count-offsets and radix-sort kernels.
+
+`Internal/` has the flat access (`flat`, `uget`, `uset`), the notation elaborators, the kernel and
+product entry proofs, the bucketing proofs and the compressed, gather-at, count-offsets and radix-sort kernels.
 -/
 
 @[expose] public section

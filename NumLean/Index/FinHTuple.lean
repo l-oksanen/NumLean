@@ -1,12 +1,12 @@
 module
 
 public import NumLean.Index.HTuple
-public import NumLean.Index.HTuple.Algebra
-public import NumLean.Index.HTuple.Order
+public import NumLean.Index.HTuple.AlgebraLemmas
+public import NumLean.Index.HTuple.OrderLemmas
 public import NumLean.Index.HTupleLemmas
-public import NumLean.Index.HTupleNotation
-public import NumLean.Index.Range
-public import NumLean.Index.RangeLemmas
+public import NumLean.Index.HTuple.Notation
+public import NumLean.Index.HTuple.Range
+public import NumLean.Index.HTuple.RangeLemmas
 public import NumLean.Storage.SetElem
 public import Mathlib.Logic.Equiv.Fin.Basic
 public import Mathlib.Logic.Equiv.Prod
@@ -46,13 +46,15 @@ namespace FinHTuple
 
 /-- Bounded hierarchical tuples are equal when their underlying tuples are equal. -/
 @[ext]
-theorem ext {p : Profile} {ns : HTuple Nat p} {i j : FinHTuple ns}
+theorem Lemmas.ext {p : Profile} {ns : HTuple Nat p} {i j : FinHTuple ns}
     (h : i.val = j.val) : i = j := by
   cases i
   cases j
   simp at h
   subst h
   rfl
+
+open NumLean.FinHTuple.Lemmas
 
 
 instance {p : Profile} {ns : HTuple Nat p} : CoeOut (FinHTuple ns) (HTuple Nat p) where
@@ -154,11 +156,11 @@ def fintype {p : Profile} (ns : HTuple Nat p) : Fintype (FinHTuple ns) :=
 instance {p : Profile} {ns : HTuple Nat p} : Fintype (FinHTuple ns) :=
   fintype ns
 
-theorem card_eq_numel {p : Profile} (ns : HTuple Nat p) :
+theorem Lemmas.card_eq_numel {p : Profile} (ns : HTuple Nat p) :
     Fintype.card (FinHTuple ns) = ns.numel := by
   simpa using Fintype.card_congr (equivFin ns)
 
-theorem val_mem_zero_shape {p : Profile} {ns : HTuple Nat p} (i : FinHTuple ns) :
+theorem Lemmas.val_mem_zero_shape {p : Profile} {ns : HTuple Nat p} (i : FinHTuple ns) :
     i.val ∈ ((0 : HTuple Nat p)...ns) :=
   HTuple.Range.mem_zero_iff_lt.2 i.isLt
 

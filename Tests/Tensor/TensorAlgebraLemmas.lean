@@ -39,7 +39,7 @@ example {I : Type} {nI : Nat} [IndexType I nI] : Module.finrank ℝ (ℝ^[I]) = 
 
 example {I : Type} {nI : Nat} [IndexType I nI] :
     Module.finrank ℝ (Tensor ℝ I) = nI * Module.finrank ℝ ℝ :=
-  Tensor.finrank_eq
+  Tensor.Lemmas.finrank_eq
 
 example {I : Type} {nI : Nat} [IndexType I nI] :
     Continuous (Tensor.linearEquivFun : ℝ^[I] ≃ₗ[ℝ] (I → ℝ)).toLinearMap :=

@@ -1,12 +1,12 @@
 module
 
-public import NumLean.Interface.Host.Internal.Buffer
-public import NumLean.Storage.BufferBuild
-public import NumLean.Storage.BufferBuildLemmas
+public import NumLean.Interface.Host.Buffer
+public import NumLean.Storage.Buffer.Build
+public import NumLean.Storage.Buffer.BuildLemmas
 public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
-public import NumLean.Interface.Host.Internal.TensorKernel
+public import NumLean.Interface.Host.TensorKernel
 
 /-!
 # `TensorKernelOps (Buffer K) K`
@@ -92,15 +92,17 @@ def tensorZip (f : K → K → K) {r : Rank} {m n : Nat} {shape : Shape r} (xs :
 
 end Buffer
 
-/-- The element-wise maps and map-reductions on packed `Buffer` storage: the contiguous whole-storage
-case runs `Buffer.mapInPlace`/`zipWithInPlace` (see the module doc). Default priority, so it wins
-over the generic `low` instance. -/
-instance instTensorKernelOpsBuffer {K : Type} {nb : Nat} [ByteRepr K nb] [NeZero nb] [ROps K]
+/-- The construction of the instance `TensorKernelOps (Buffer K) K` (declared in
+`Interface/Host/BufferTensorKernel.lean`). -/
+@[instance_reducible]
+def Internal.instTensorKernelOpsBuffer {K : Type} {nb : Nat} [ByteRepr K nb] [NeZero nb] [ROps K]
     [HasDefaultFlatRepr K (Buffer K)] : TensorKernelOps (Buffer K) K where
   tensorMap f _ _ _ := Buffer.tensorMap f
   tensorZip f _ _ _ := Buffer.tensorZip f
   tensorMapMax f _ _ _ := ArrayType.tensorMapMax f
   tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
+
+attribute [local instance] Internal.instTensorKernelOpsBuffer
 
 /-- Lawful on every `Buffer`, floats included: the generic laws (the methods equal the generic ones
 by `rfl`). Trusted: the `Buffer.mapInPlace`/`zipWithInPlace` fast path of `Buffer.tensorMap` and
@@ -109,8 +111,8 @@ specification on a layout that is the whole storage in order; see the module doc
 `NumLean/Interface/Host/Internal/TensorKernel.lean` for the tests that pin it. -/
 instance instLawfulTensorKernelOpsBuffer {K : Type} {nb : Nat} [ByteRepr K nb] [NeZero nb]
     [ROps K] [HasDefaultFlatRepr K (Buffer K)] : LawfulTensorKernelOps (Buffer K) K where
-  toVector_tensorMap := by intros; exact Tensor.toVector_ofVector _
-  toVector_tensorZip := by intros; exact Tensor.toVector_ofVector _
+  toVector_tensorMap := by intros; exact Tensor.Lemmas.toVector_ofVector _
+  toVector_tensorZip := by intros; exact Tensor.Lemmas.toVector_ofVector _
   tensorMapMax_eq_foldl := by intros; rfl
   tensorMapSum_eq_vector_tensorSum := by intros; rfl
 

@@ -4,15 +4,13 @@ public import NumLean
 public meta import NumLean
 public meta import NumLean.Kernel.Expr
 public meta import NumLean.Kernel.ExprLemmas
-public meta import NumLean.Tensor.Map
-public meta import NumLean.Tensor.MapLemmas
-public meta import NumLean.Tensor.MaxEntry
-public meta import NumLean.Scalar.Internal.Float64.RealModel
-public meta import NumLean.Scalar.Internal.Float64.Algebra
-public meta import NumLean.Scalar.Internal.Float32.RealModel
-public meta import NumLean.Scalar.Internal.Float32.Algebra
+public meta import NumLean.Tensor.Operations
+public meta import NumLean.Tensor.OperationsLemmas
+public meta import NumLean.Scalar.Model
+public meta import NumLean.Scalar.Float64
+public meta import NumLean.Scalar.Float32
 
-/-! Run-time tests of `Tensor.map`, `zipWith`, `mapMax`, `mapSum` (`NumLean/Tensor/Map.lean`)
+/-! Run-time tests of `Tensor.map`, `zipWith`, `mapMax`, `mapSum` (`NumLean/Tensor/Operations.lean`)
 at `Float64` and `Float32`: every entry or result is bit-equal (`toBits`) to the `Tensor.ofFn` /
 `Fin.foldl` expression it replaces, on varied finite inputs (n = 100) and on inputs with `0`, `-0`,
 `±∞` and `NaN`; a shared input is unchanged; a 2-D tensor `^[3, 4]` goes through a general index

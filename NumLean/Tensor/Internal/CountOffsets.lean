@@ -2,7 +2,7 @@ module
 
 public import Mathlib.Order.Interval.Finset.Fin
 public import NumLean.Mathlib.Data.UInt
-public import NumLean.Storage.BufferOps
+public import NumLean.Storage.Buffer.OpsLemmas
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 

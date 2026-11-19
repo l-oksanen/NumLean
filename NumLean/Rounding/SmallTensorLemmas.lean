@@ -1,9 +1,11 @@
 module
 
-public import NumLean.SmallTensor.Elementwise
+public import NumLean.SmallTensor.OperationsLemmas
 public import NumLean.Rounding.Scalar
 
 @[expose] public section
+
+open NumLean.SmallTensor.Lemmas
 
 /-!
 # Elementwise `min`, `max` and `abs` on `SmallTensor` at floats
@@ -27,27 +29,29 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs]
 
 variable [ROps R] [ToReal R] [LawfulRoundingROps R]
 
-theorem isFinite_getElem_min (x y : SmallTensor R s) (i : FinHTuple s) (hx : ROps.IsFinite x[i])
+theorem Lemmas.isFinite_getElem_min (x y : SmallTensor R s) (i : FinHTuple s) (hx : ROps.IsFinite x[i])
     (hy : ROps.IsFinite y[i]) : ROps.IsFinite (x.min y)[i] := by
   rw [getElem_min]; exact LawfulRoundingROps.isFinite_min hx hy
 
-theorem toReal_getElem_min (x y : SmallTensor R s) (i : FinHTuple s) (hx : ROps.IsFinite x[i])
+open NumLean.SmallTensor.Lemmas
+
+theorem Lemmas.toReal_getElem_min (x y : SmallTensor R s) (i : FinHTuple s) (hx : ROps.IsFinite x[i])
     (hy : ROps.IsFinite y[i]) : toReal (x.min y)[i] = min (toReal x[i]) (toReal y[i]) := by
   rw [getElem_min]; exact LawfulRoundingROps.toReal_min hx hy
 
-theorem isFinite_getElem_max (x y : SmallTensor R s) (i : FinHTuple s) (hx : ROps.IsFinite x[i])
+theorem Lemmas.isFinite_getElem_max (x y : SmallTensor R s) (i : FinHTuple s) (hx : ROps.IsFinite x[i])
     (hy : ROps.IsFinite y[i]) : ROps.IsFinite (x.max y)[i] := by
   rw [getElem_max]; exact LawfulRoundingROps.isFinite_max hx hy
 
-theorem toReal_getElem_max (x y : SmallTensor R s) (i : FinHTuple s) (hx : ROps.IsFinite x[i])
+theorem Lemmas.toReal_getElem_max (x y : SmallTensor R s) (i : FinHTuple s) (hx : ROps.IsFinite x[i])
     (hy : ROps.IsFinite y[i]) : toReal (x.max y)[i] = max (toReal x[i]) (toReal y[i]) := by
   rw [getElem_max]; exact LawfulRoundingROps.toReal_max hx hy
 
-theorem isFinite_getElem_abs (x : SmallTensor R s) (i : FinHTuple s) :
+theorem Lemmas.isFinite_getElem_abs (x : SmallTensor R s) (i : FinHTuple s) :
     ROps.IsFinite x.abs[i] ↔ ROps.IsFinite x[i] := by
   rw [getElem_abs]; exact LawfulRoundingROps.isFinite_abs
 
-theorem toReal_getElem_abs (x : SmallTensor R s) (i : FinHTuple s) (hx : ROps.IsFinite x[i]) :
+theorem Lemmas.toReal_getElem_abs (x : SmallTensor R s) (i : FinHTuple s) (hx : ROps.IsFinite x[i]) :
     toReal x.abs[i] = |toReal x[i]| := by
   rw [getElem_abs]; exact LawfulRoundingROps.toReal_abs hx
 

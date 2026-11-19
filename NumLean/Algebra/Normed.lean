@@ -24,7 +24,7 @@ satisfy them to a tolerance in other files and exact ones literally.
   `RNorm.ofNorm` is an opt-in `def`, not an instance. Floats have no `LawfulRNorm` instance, because
   rounded norms violate the laws. The instances are `Tensor.instLawfulRNorm` and
   `Tensor.instLawfulRNormInner` over an `[RCLike K]` storage scalar
-  (`Tensor/Algebra/NormedRCLike.lean`) and the product ones (`Algebra/Instances/Prod.lean`).
+  (`Tensor/Algebra/NormedRCLike.lean`) and the product ones (`Algebra/Prod.lean`).
 * `NormedAddMonoidOps`, `NormedAddGroupOps`: the data bundles `RNorm` with the group operations of
   `NumLean/Algebra/Group.lean`. `LawfulNormedAddGroupOps` has the norm laws of an additive group.
 * `LawfulNormedRingOps` adds submultiplicativity, and `LawfulNormedFieldOps` multiplicativity.
@@ -64,7 +64,7 @@ product `X × Y` is the max norm, while `instRNormProd` is the L2 norm.
 Instances: `Tensor.instLawfulRNorm` covers every tensor over an `RCLike` storage scalar
 (`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`, `ℂ^[I]`), in
 `NumLean/Tensor/Algebra/NormedRCLike.lean`. `instLawfulRNormProd` covers products of lawful
-components (the L2 `instRNormProd`), in `NumLean/Algebra/Instances/Prod.lean`. Floats have
+components (the L2 `instRNormProd`), in `NumLean/Algebra/Prod.lean`. Floats have
 no instance: rounded norms break the laws. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRNorm (X : Type) [Add X] [SMul ℝ X] [TopologicalSpace X] [RNorm X ℝ] : Prop where
@@ -78,7 +78,7 @@ the assumption of SciLean's methods that use both norms (`newtonKrylov`, `minimi
 
 Instances: `Tensor.instLawfulRNormInner`, in `NumLean/Tensor/Algebra/NormedRCLike.lean`, is
 generic over an `[RCLike K]` storage scalar, so it covers `ℝ^[I]`, `ℝ^[I, J]`, nested real tensors
-and also `ℂ^[I]`. `instLawfulRNormInnerProd`, in `NumLean/Algebra/Instances/Prod.lean`,
+and also `ℂ^[I]`. `instLawfulRNormInnerProd`, in `NumLean/Algebra/Prod.lean`,
 covers products of components with an `AdjointSpace` inner product. Floats have no instance:
 rounded norms break the law. -/
 @[hierarchy_graph algebra_lawful]

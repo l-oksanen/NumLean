@@ -8,6 +8,7 @@ public meta import NumLean.Meta.CodegenCheck
 
 @[expose] public section
 
+open NumLean.SmallTensor.Lemmas
 /-!
 Checks of the elementwise `SmallTensor.min`, `max` and `abs` (`NumLean/SmallTensor/Elementwise.lean`):
 the component laws and the float facts at `Float64`, `Float32` and `ℝ`, values including a NaN
@@ -25,10 +26,10 @@ section Laws
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] [ROps R]
 
-example (x y : SmallTensor R h(3)) (i : ℕ) (hi : i < 3) : (x.min y)[i] = ROps.min x[i] y[i] := by simp
-example (x y : SmallTensor R h(2, 2)) (i j : ℕ) (hi : i < 2) (hj : j < 2) :
+example (x y : R^⟦3⟧) (i : ℕ) (hi : i < 3) : (x.min y)[i] = ROps.min x[i] y[i] := by simp
+example (x y : R^⟦2, 2⟧) (i j : ℕ) (hi : i < 2) (hj : j < 2) :
     (x.max y)[i, j] = ROps.max (x[i, j]) (y[i, j]) := by simp [hi, hj]
-example (x : SmallTensor R h(2, 2)) (i j : ℕ) (hi : i < 2) (hj : j < 2) :
+example (x : R^⟦2, 2⟧) (i j : ℕ) (hi : i < 2) (hj : j < 2) :
     x.abs[i, j] = ROps.abs (x[i, j]) := by simp [hi, hj]
 
 end Laws
@@ -53,42 +54,42 @@ example (x : SmallTensor R s) (i : FinHTuple s) (hx : ROps.IsFinite x[i]) :
 end Rounding
 
 -- the instances exist at the three scalar types
-example (x y : SmallTensor Float64 h(3)) (i : FinHTuple h(3)) (hx : ROps.IsFinite x[i])
+example (x y : Float64^⟦3⟧) (i : FinHTuple h(3)) (hx : ROps.IsFinite x[i])
     (hy : ROps.IsFinite y[i]) : ROps.IsFinite (x.min y)[i] := isFinite_getElem_min x y i hx hy
-example (x y : SmallTensor Float32 h(3)) (i : FinHTuple h(3)) (hx : ROps.IsFinite x[i])
+example (x y : Float32^⟦3⟧) (i : FinHTuple h(3)) (hx : ROps.IsFinite x[i])
     (hy : ROps.IsFinite y[i]) : toReal (x.max y)[i] = max (toReal x[i]) (toReal y[i]) :=
   toReal_getElem_max x y i hx hy
-example (x y : SmallTensor ℝ h(3)) (i : FinHTuple h(3)) :
+example (x y : ℝ^⟦3⟧) (i : FinHTuple h(3)) :
     toReal (x.min y)[i] = min (toReal x[i]) (toReal y[i]) :=
   toReal_getElem_min x y i (LawfulROps.isFinite _) (LawfulROps.isFinite _)
 
 /-! ### Values at `Float64` -/
 
 #guard
-  let x : SmallTensor Float64 h(3) := ⊞ i => i.val.toFloat
-  let y : SmallTensor Float64 h(3) := ⊞ _ => 1.0
+  let x : Float64^⟦3⟧ := ⊞ i => i.val.toFloat
+  let y : Float64^⟦3⟧ := ⊞ _ => 1.0
   (x.min y)[0] == 0.0 && (x.min y)[2] == 1.0 && (x.max y)[0] == 1.0 && (x.max y)[2] == 2.0
 
 #guard
-  let x : SmallTensor Float64 h(2, 2) := ⊞ i j => i.val.toFloat - j.val.toFloat
+  let x : Float64^⟦2, 2⟧ := ⊞ i j => i.val.toFloat - j.val.toFloat
   x.abs[0, 1] == 1.0 && x.abs[1, 0] == 1.0 && x.abs[1, 1] == 0.0
 
 -- NaN propagates, whichever operand is NaN
 #guard
-  let x : SmallTensor Float64 h(2) := ⊞ i => if i.val == 0 then 0.0 / 0.0 else 1.0
-  let y : SmallTensor Float64 h(2) := ⊞ _ => 2.0
+  let x : Float64^⟦2⟧ := ⊞ i => if i.val == 0 then 0.0 / 0.0 else 1.0
+  let y : Float64^⟦2⟧ := ⊞ _ => 2.0
   (x.min y)[0].isNaN && (y.min x)[0].isNaN && (x.max y)[0].isNaN && (y.max x)[0].isNaN &&
     (x.min y)[1] == 1.0 && (x.max y)[1] == 2.0
 
 #guard
-  let x : SmallTensor Float64 h(1) := ⊞ _ => 0.0 / 0.0
+  let x : Float64^⟦1⟧ := ⊞ _ => 0.0 / 0.0
   x.abs[0].isNaN
 
 /-! ### Compiled code at `Float64` -/
 
-@[noinline] def min3 (x y : @& SmallTensor Float64 h(3)) : SmallTensor Float64 h(3) := x.min y
-@[noinline] def max3 (x y : @& SmallTensor Float64 h(3)) : SmallTensor Float64 h(3) := x.max y
-@[noinline] def abs22 (x : @& SmallTensor Float64 h(2, 2)) : SmallTensor Float64 h(2, 2) := x.abs
+@[noinline] def min3 (x y : @& Float64^⟦3⟧) : Float64^⟦3⟧ := x.min y
+@[noinline] def max3 (x y : @& Float64^⟦3⟧) : Float64^⟦3⟧ := x.max y
+@[noinline] def abs22 (x : @& Float64^⟦2, 2⟧) : Float64^⟦2, 2⟧ := x.abs
 
 run_meta do
   for d in [``min3, ``max3, ``abs22] do

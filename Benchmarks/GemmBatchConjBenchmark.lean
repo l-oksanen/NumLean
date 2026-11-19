@@ -84,8 +84,8 @@ def slice {pb ps : Rank} {bs : Shape pb} {s : Shape ps} {n : Nat}
 theorem injective_slice {pb ps : Rank} {bs : Shape pb} {s : Shape ps} {n : Nat}
     {f : Layout (.prod bs s) h(n)} (hf : f.Injective) (b : FinHTuple bs) :
     (slice f b).Injective := by
-  refine FinHTupleMap.injective_comp _ _ hf
-    (FinHTupleMap.injective_of_pair ?_ (FinHTupleMap.injective_id _))
+  refine FinHTupleMap.Lemmas.injective_comp _ _ hf
+    (FinHTupleMap.Lemmas.injective_of_pair ?_ (FinHTupleMap.Lemmas.injective_id _))
   intro ⟨.unit, _⟩ ⟨.unit, _⟩ _
   rfl
 
@@ -136,8 +136,8 @@ the slice layouts, threading the destination `C0`. -/
   let cmap := (Layout.rowMajor h(nS, nI, nL)).cast h(nS, nI, nL) h(nS * (nI * nL) * 1) rfl
     (by simp [HTuple.numel])
   let hc : cmap.Injective :=
-    FinHTupleMap.injective_of_cast rfl (by simp [HTuple.numel])
-      (FinHTupleMap.injective_rowMajorMap _)
+    FinHTupleMap.Lemmas.injective_of_cast rfl (by simp [HTuple.numel])
+      (FinHTupleMap.Lemmas.injective_rowMajorMap _)
   (NumLean.entries ((0 : Shape _)...h(nS))).foldl (fun acc e =>
     let b : FinHTuple h(nS) := FinHTuple.ofEntry e
     TensorRingOps.tensorGemm (Ks := Ks) false false (1 : K) none A.flat (slice amap b)

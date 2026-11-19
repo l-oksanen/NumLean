@@ -20,32 +20,32 @@ namespace NumLean.Tests.TensorEquivAxioms
 
 /-! ### Bridges between the coordinate maps -/
 
-#guard_axioms NumLean.Tensor.toRealVec_eq_toRn
-  NumLean.Tensor.toCn_apply_eq_toRn
-  NumLean.Tensor.toRealVec_eq_linearEquivFun
-  NumLean.Tensor.toRealMatrix_eq_matrixEquiv
-  NumLean.Tensor.toEuclidean_eq_toLp_linearEquivFun
-  NumLean.Tensor.linearEquivFun_toEquiv
+#guard_axioms NumLean.Tensor.Lemmas.toRealVec_eq_toRn
+  NumLean.Tensor.Lemmas.toCn_apply_eq_toRn
+  NumLean.Tensor.Lemmas.toRealVec_eq_linearEquivFun
+  NumLean.Tensor.Lemmas.toRealMatrix_eq_matrixEquiv
+  NumLean.Tensor.Lemmas.toEuclidean_eq_toLp_linearEquivFun
+  NumLean.Tensor.Lemmas.linearEquivFun_toEquiv
 
 /-! ### Products through `matrixEquiv` -/
 
-#guard_axioms NumLean.Tensor.matrixEquiv_mulVec
-  NumLean.Tensor.matrixEquiv_vecMul
-  NumLean.Tensor.matrixEquiv_mul
-  NumLean.Tensor.getElem_matVecMul
-  NumLean.Tensor.getElem_vecMatMul
-  NumLean.Tensor.getElem_matMul
+#guard_axioms NumLean.Tensor.Lemmas.matrixEquiv_mulVec
+  NumLean.Tensor.Lemmas.matrixEquiv_vecMul
+  NumLean.Tensor.Lemmas.matrixEquiv_mul
+  NumLean.Tensor.Lemmas.getElem_matVecMul
+  NumLean.Tensor.Lemmas.getElem_vecMatMul
+  NumLean.Tensor.Lemmas.getElem_matMul
 
 /-! ### The Euclidean norm identity -/
 
 #guard_axioms NumLean.Tensor.euclideanEquiv
-  NumLean.Tensor.norm_toEuclidean
+  NumLean.Tensor.Lemmas.norm_toEuclidean
 
 /-! ### The storage inverse -/
 
 #guard_axioms NumLean.Tensor.toRnIsometryEquiv
-  NumLean.Tensor.toRnIsometryEquiv_symm_apply
-  NumLean.Tensor.toRn_fromRn
-  NumLean.Tensor.fromRn_toRn
+  NumLean.Tensor.Lemmas.toRnIsometryEquiv_symm_apply
+  NumLean.Tensor.Lemmas.toRn_fromRn
+  NumLean.Tensor.Lemmas.fromRn_toRn
 
 end NumLean.Tests.TensorEquivAxioms

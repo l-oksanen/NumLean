@@ -12,8 +12,8 @@ The reference bodies `for_all i in 0...shape do acc := acc + …` of `Vector.ten
 specifications use (no `CommRing`), so that rounding bounds for a left-to-right loop apply.
 
 The bridges between sums over the enumeration and sums over the index type `FinHTuple shape` are
-`FinHTuple.sum_map_entries_ofEntry` and `FinHTuple.length_entries_zeroRange`
-(`Loop/HTupleRangeLemmas.lean`); the entries of the elementwise kernels at tuple indices are
+`FinHTuple.Lemmas.sum_map_entries_ofEntry` and `FinHTuple.Lemmas.length_entries_zeroRange`
+(`Loop/Range/HTupleLemmas.lean`); the entries of the elementwise kernels at tuple indices are
 `getElem_tensor*_eval` (`NumLean/Interface/Spec/TensorAlgebraLemmas.lean` and
 `NumLean/Interface/Spec/TensorKernelLemmas.lean`). The definitions are in
 `NumLean/Interface/Spec/TensorAlgebra.lean`.
@@ -85,9 +85,9 @@ theorem getElem_tensorGemv_eq_foldl (beta : Option K)
     | some β => s + β * y[ymap i]
     | none => s := by
   have hmem : (ymap i : Nat) ∈ ymap.rangeNat := by simp
-  rw [tensorGemv, Tensor.Layout.getElem_map _ _ _ hymap]
+  rw [tensorGemv, Tensor.Layout.Lemmas.getElem_map _ _ _ hymap]
   simp only [hmem, ↓reduceDIte]
-  rw [FinHTupleMap.rangeNatInv_eval _ _ hymap]
+  rw [FinHTupleMap.Lemmas.rangeNatInv_eval _ _ hymap]
   rw [LawfulFold.fold_eq_foldl]
   rfl
 
@@ -100,7 +100,7 @@ theorem getElem_tensorGemvNew_eq_foldl
       (fun acc j =>
         acc + starIf conjA A[amap (i.prod (FinHTuple.ofEntry j))] * x[xmap (FinHTuple.ofEntry j)]) 0 :=
   getElem_tensorGemv_eq_foldl conjA alpha none A amap x xmap _ _
-    (FinHTupleMap.injective_rowMajorMap rows) i
+    (FinHTupleMap.Lemmas.injective_rowMajorMap rows) i
 
 end Gemv
 
@@ -125,9 +125,9 @@ theorem getElem_tensorGemm_eq_foldl (beta : Option K)
     | some β => s + β * C[cmap (b.prod (i.prod j))]
     | none => s := by
   have hmem : (cmap (b.prod (i.prod j)) : Nat) ∈ cmap.rangeNat := by simp
-  rw [tensorGemm, Tensor.Layout.getElem_map _ _ _ hcmap]
+  rw [tensorGemm, Tensor.Layout.Lemmas.getElem_map _ _ _ hcmap]
   simp only [hmem, ↓reduceDIte]
-  rw [FinHTupleMap.rangeNatInv_eval _ _ hcmap]
+  rw [FinHTupleMap.Lemmas.rangeNatInv_eval _ _ hcmap]
   dsimp only [FinHTuple.prod]
   simp only [LawfulFold.fold_eq_foldl]
   rfl
@@ -144,7 +144,7 @@ theorem getElem_tensorGemmNew_eq_foldl
         acc + starIf conjA A[amap (b.prod (i.prod (FinHTuple.ofEntry k)))] *
           starIf conjB B[bmap (b.prod ((FinHTuple.ofEntry k).prod j))]) 0 :=
   getElem_tensorGemm_eq_foldl conjA conjB alpha none A amap B bmap _ _
-    (FinHTupleMap.injective_rowMajorMap _) b i j
+    (FinHTupleMap.Lemmas.injective_rowMajorMap _) b i j
 
 end Gemm
 

@@ -70,7 +70,7 @@ elab "#audit_numlean_axioms" : command => liftTermElabM do
   -- Guards against a vacuous pass.
   if names.size < 5000 then
     throwError "audit checked only {names.size} constants, expected thousands"
-  for n in [``NumLean.Buffer.ext, ``NumLean.ArrayType.ext, ``Float.Model.UnpackedFloat.toNat_one_append,
+  for n in [``NumLean.Buffer.Lemmas.ext, ``NumLean.ArrayType.ext, ``Float.Model.UnpackedFloat.toNat_one_append,
       ``NumLean.Rounding.SumTree.eval_error_le, ``NumLean.Rounding.gamma_add_le,
       ``Float.Model.UnpackedFloat.toReal_add_error_le,
       ``Float.Model.UnpackedFloat.toReal_ofScientific_error_le,
@@ -81,10 +81,10 @@ elab "#audit_numlean_axioms" : command => liftTermElabM do
       ``NumLean.instLawfulRoundingTensorRingOpsBufferFloat64,
       ``NumLean.instLawfulRoundingComplexTensorRingOpsBufferComplex64Float64,
       ``Float.Model.UnpackedFloat.toReal_floorToIntegral,
-      ``NumLean.ArrayType.lawfulRoundingTensorRingOps, ``NumLean.Tensor.rnorm_error_le,
-      ``NumLean.Tensor.matVecMul_error_le, ``NumLean.Tensor.dot_backward,
-      ``NumLean.Tensor.logSumExp_error_le_of_huge_spread,
-      ``NumLean.Tensor.linearInterp_error_le] do
+      ``NumLean.ArrayType.lawfulRoundingTensorRingOps, ``NumLean.Tensor.Lemmas.rnorm_error_le,
+      ``NumLean.Tensor.Lemmas.matVecMul_error_le, ``NumLean.Tensor.Lemmas.dot_backward,
+      ``NumLean.Tensor.Lemmas.logSumExp_error_le_of_huge_spread,
+      ``NumLean.Tensor.Lemmas.linearInterp_error_le] do
     unless names.contains n do
       throwError "audit did not check `{n}`"
 

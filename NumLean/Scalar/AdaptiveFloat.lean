@@ -44,14 +44,14 @@ Run-time code: `grow`, `sign`, `sum`, `neg`, `sub`, `scale`, `mul`; their loops 
 Where the rest is:
 
 * `Scalar/AdaptiveFloatLemmas.lean`: the basic lemmas (`eval_ofFloat`, `cast_evalRat`, …). The
-  characterizations `toList_grow` and `foldComps_eq_foldl` are here, next to their definitions.
-* `Scalar/AdaptiveFloatSpec.lean`: the specification statements: `grow_spec` (exact, keeps
+  characterizations `toList_grow` and `foldComps_eq_foldl` are in `AdaptiveFloatLemmas.lean`.
+* `Scalar/AdaptiveFloat/Spec.lean`: the specification statements: `grow_spec` (exact, keeps
   `Nonoverlapping`), `size_grow_le`, `onGrid_grow`, `magSum_grow_le` (the magnitude grows by at
   most `growFactor F`); `sign_eq_sign_eval`, `eval_eq_zero_iff`; `isNonoverlapping_iff`; and the
   graded exactness theorems `sum_spec`, `neg_spec`, `sub_spec`, `scale_spec`, `mul_spec`.
 * `Scalar/AdaptiveFloat/`: the side conditions, `Within` (with `ProductExact`, `FitsMargin`,
   `GrowBudget`) and `InputRange`.
-* `Scalar/AdaptiveFloat/Instances.lean`: the scalar instances (`0 1 + - *`, `ToReal`, `RingOps`).
+* `Scalar/AdaptiveFloat/Ops.lean`: the scalar instances (`0 1 + - *`, `ToReal`, `RingOps`).
 * `Scalar/Internal/AdaptiveFloat/`: the loops (`Loops.lean`) and the proofs of the specification
   statements (`Grow`, `Sign`, `Sum`, `Mul`), as namesakes in `NumLean.Internal.AdaptiveFloat`.
 * `SmallTensor/Internal/Scalars/AdaptiveFloat.lean`, `SmallTensor/Internal/AdaptiveFloatDet.lean`,
@@ -162,16 +162,6 @@ one (`toList_grow`). -/
 @[implemented_by growImpl] def grow (e : AdaptiveFloat F) (b : F) : AdaptiveFloat F :=
   growCore e b
 
-omit [IEEEBinary F] in
-/-- The components of `grow e b` are `growList b` of those of `e`, for all `e` and `b`. -/
-theorem toList_grow (e : AdaptiveFloat F) (b : F) : (grow e b).toList = growList b e.toList := by
-  unfold grow growCore
-  split_ifs with hm
-  · simp only [toList]
-    rw [toList_grow_loop]
-    simp
-  · simp [toList]
-
 /-! ### `foldComps`: the run-time loop over the components -/
 
 section FoldComps
@@ -201,15 +191,6 @@ components (`foldComps_eq_foldl`). -/
 @[implemented_by foldCompsImpl] def foldComps (g : β → F → β) (init : β) (e : AdaptiveFloat F) :
     β :=
   foldCompsCore g init e
-
-/-- `foldComps` is the left fold over `toList`, for all arguments. -/
-theorem foldComps_eq_foldl (g : β → F → β) (init : β) (e : AdaptiveFloat F) :
-    foldComps g init e = e.toList.foldl g init := by
-  unfold foldComps foldCompsCore
-  split_ifs with hm
-  · rw [foldComps_loop_eq]
-    simp [toList]
-  · rfl
 
 end FoldComps
 

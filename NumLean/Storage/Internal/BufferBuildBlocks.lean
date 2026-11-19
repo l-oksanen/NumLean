@@ -6,7 +6,7 @@ public import NumLean.Storage.Internal.BufferBuild
 # The block-wise construction of a `Buffer`
 
 The loops, invariants and run-time machinery of `Buffer.ofFnBlocksInPlace` and `Buffer.ofFnBlocks` of
-`NumLean/Storage/BufferBuild.lean`: `Buffer.ofFnBlocks.inner` and `Buffer.ofFnBlocks.loop` with their
+`NumLean/Storage/Buffer/Build.lean`: `Buffer.ofFnBlocks.inner` and `Buffer.ofFnBlocks.loop` with their
 `size_*` and `read_*` invariants, `Buffer.ofFnBlocksBytes` with `size_ofFnBlocksBytes`,
 `get_ofFnBlocksBytes` and `ofFnBlocksBytes_congr`, `Buffer.ofFnBlocksInPlaceCore` and the `unsafe`
 `Buffer.ofFnBlocksInPlaceImpl`. A loop evaluates the block value `f i` once per block and the
@@ -21,6 +21,7 @@ open ByteRepr
 
 namespace Buffer
 
+open NumLean.Buffer.Lemmas
 variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
 
 /-! ### Block-wise construction -/
@@ -46,7 +47,7 @@ decreasing_by
   omega
 
 omit [NeZero n] in
-theorem size_ofFnBlocks_inner {α : Type} {w : Nat} (g : α → Fin w → K) (x : α) (wu : USize)
+theorem Lemmas.size_ofFnBlocks_inner {α : Type} {w : Nat} (g : α → Fin w → K) (x : α) (wu : USize)
     (hwu : wu.toNat = w) (base : USize) (hbu : base.toNat + w ≤ USize.size) (j : USize)
     (bs : ByteArray) (hs : (base.toNat + w) * n ≤ bs.size) :
     (ofFnBlocks.inner g x wu hwu base hbu j bs hs).size = bs.size := by
@@ -56,7 +57,7 @@ theorem size_ofFnBlocks_inner {α : Type} {w : Nat} (g : α → Fin w → K) (x 
 
 omit [NeZero n] in
 /-- `ofFnBlocks.inner` does not change the elements below `base`. -/
-theorem read_ofFnBlocks_inner_of_lt {α : Type} {w : Nat} (g : α → Fin w → K) (x : α)
+theorem Lemmas.read_ofFnBlocks_inner_of_lt {α : Type} {w : Nat} (g : α → Fin w → K) (x : α)
     (wu : USize) (hwu : wu.toNat = w) (base : USize) (hbu : base.toNat + w ≤ USize.size)
     (j : USize) (bs : ByteArray) (hs : (base.toNat + w) * n ≤ bs.size) {e : Nat}
     (he : e < base.toNat) (h : e * n + n ≤ (ofFnBlocks.inner g x wu hwu base hbu j bs hs).size)
@@ -72,7 +73,7 @@ theorem read_ofFnBlocks_inner_of_lt {α : Type} {w : Nat} (g : α → Fin w → 
 omit [NeZero n] in
 /-- After `ofFnBlocks.inner` from `j`, element `base + b` (`b < w`) is `g x b` if it was for
 `b < j`. -/
-theorem read_ofFnBlocks_inner {α : Type} {w : Nat} (g : α → Fin w → K) (x : α) (wu : USize)
+theorem Lemmas.read_ofFnBlocks_inner {α : Type} {w : Nat} (g : α → Fin w → K) (x : α) (wu : USize)
     (hwu : wu.toNat = w) (base : USize) (hbu : base.toNat + w ≤ USize.size) (j : USize)
     (bs : ByteArray) (hs : (base.toNat + w) * n ≤ bs.size) {b : Nat} (hb : b < w)
     (hbs : ∀ (_ : b < j.toNat) (h' : (base.toNat + b) * n + n ≤ bs.size),
@@ -125,7 +126,7 @@ decreasing_by
   omega
 
 omit [NeZero n] in
-theorem size_ofFnBlocks_loop {α : Type} {m w : Nat} (f : Fin m → α) (g : α → Fin w → K)
+theorem Lemmas.size_ofFnBlocks_loop {α : Type} {m w : Nat} (f : Fin m → α) (g : α → Fin w → K)
     (mu : USize) (hmu : mu.toNat = m * w) (wu : USize) (hwu : wu.toNat = w) (i k : USize)
     (hk : k.toNat = i.toNat * w) (bs : ByteArray) (hs : m * w * n ≤ bs.size) :
     (ofFnBlocks.loop f g mu hmu wu hwu i k hk bs hs).size = bs.size := by
@@ -136,7 +137,7 @@ theorem size_ofFnBlocks_loop {α : Type} {m w : Nat} (f : Fin m → α) (g : α 
 omit [NeZero n] in
 /-- After `ofFnBlocks.loop` from block `i`, element `a * w + b` is `g (f a) b` if it was for
 `a < i`. -/
-theorem read_ofFnBlocks_loop {α : Type} {m w : Nat} (f : Fin m → α) (g : α → Fin w → K)
+theorem Lemmas.read_ofFnBlocks_loop {α : Type} {m w : Nat} (f : Fin m → α) (g : α → Fin w → K)
     (mu : USize) (hmu : mu.toNat = m * w) (wu : USize) (hwu : wu.toNat = w) (i k : USize)
     (hk : k.toNat = i.toNat * w) (bs : ByteArray) (hs : m * w * n ≤ bs.size) {a b : Nat}
     (ha : a < m) (hb : b < w)
@@ -186,7 +187,7 @@ for sizes that no allocation can hold. -/
   else
     ofArray #[]
 
-theorem size_ofFnBlocksBytes {α : Type} {m w : Nat} (f : Fin m → α) (g : α → Fin w → K)
+theorem Lemmas.size_ofFnBlocksBytes {α : Type} {m w : Nat} (f : Fin m → α) (g : α → Fin w → K)
     (bs : ByteArray) (hs : bs.size / n = m * w) : (ofFnBlocksBytes f g bs).size = m * w := by
   rw [ofFnBlocksBytes, dite_eq_left hs]
   split
@@ -194,7 +195,7 @@ theorem size_ofFnBlocksBytes {α : Type} {m w : Nat} (f : Fin m → α) (g : α 
   · simp
 
 /-- Element `e = i * w + j` of `ofFnBlocksBytes` is `g (f i) j`. -/
-theorem get_ofFnBlocksBytes {α : Type} {m w : Nat} (f : Fin m → α) (g : α → Fin w → K)
+theorem Lemmas.get_ofFnBlocksBytes {α : Type} {m w : Nat} (f : Fin m → α) (g : α → Fin w → K)
     (bs : ByteArray) (hs : bs.size / n = m * w) (e : Nat) (he : e < m * w) :
     ∀ h : e < (ofFnBlocksBytes f g bs).size,
       (ofFnBlocksBytes f g bs).get e h = ArrayType.flatten f g ⟨e, he⟩ := by
@@ -213,7 +214,7 @@ theorem get_ofFnBlocksBytes {α : Type} {m w : Nat} (f : Fin m → α) (g : α �
     simp
 
 /-- The result of `ofFnBlocksBytes` depends only on the number of elements of `bs`. -/
-theorem ofFnBlocksBytes_congr {α : Type} {m w : Nat} (f : Fin m → α) (g : α → Fin w → K)
+theorem Lemmas.ofFnBlocksBytes_congr {α : Type} {m w : Nat} (f : Fin m → α) (g : α → Fin w → K)
     {a b : ByteArray} (hab : a.size / n = b.size / n) :
     ofFnBlocksBytes f g a = ofFnBlocksBytes f g b := by
   by_cases ha : a.size / n = m * w

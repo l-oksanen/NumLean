@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerSpec
-public import NumLean.Tensor.Gather
+public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Tensor.Internal.GatherAt.Spec
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 

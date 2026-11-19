@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Algebra.Instances.Prod
-public import NumLean.Loop.Internal.ProdFold
+public import NumLean.Algebra.Prod
+public import NumLean.Loop.Range.RcoLoops
 public import NumLean.Storage.HasFlatRepr
 public import NumLean.Storage.HasFlatReprLemmas
 
@@ -76,7 +76,9 @@ def prodBlock (xy : X × Y) (j : Fin (nX + nY)) : K :=
 def prodOfFn (n : Nat) (f : Fin n → X × Y) : Ks :=
   ArrayType.ofFnBlocks (Ks := Ks) n (nX + nY) f (prodBlock (Ks := Ks))
 
-instance : HasFlatRepr (X × Y) Ks (nX + nY) where
+/-- The construction of the instance `HasFlatRepr (X × Y)` (declared in
+`Storage/HasFlatRepr/Instances.lean`). -/
+@[instance_reducible] def Internal.prodHasFlatRepr : HasFlatRepr (X × Y) Ks (nX + nY) where
   toVector := prodToVector (Ks := Ks)
   fromVector := prodFromVector (Ks := Ks)
   left_inv := by
@@ -253,9 +255,7 @@ instance : HasFlatRepr (X × Y) Ks (nX + nY) where
     exact ArrayType.get_ofFnBlocks (Ks := Ks) n (nX + nY) f
       (prodBlock (Ks := Ks)) ⟨i, hi⟩ ⟨j, hj⟩ _
 
-/-- The default storage of a pair is the default storage of its components. `Ks` is an `outParam`,
-so both components must have the same default storage: `Float64 × Float32` gets none. -/
-instance [HasDefaultFlatRepr X Ks] [HasDefaultFlatRepr Y Ks] : HasDefaultFlatRepr (X × Y) Ks where
+attribute [local instance] Internal.prodHasFlatRepr
 
 end HasFlatRepr
 

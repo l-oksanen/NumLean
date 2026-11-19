@@ -1,8 +1,7 @@
 module
 
 public import NumLean.Storage.IndexInteger
-public import NumLean.Tensor.Bucket
-public import NumLean.Tensor.Gather
+public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Tensor.Lookup
 
 /-!

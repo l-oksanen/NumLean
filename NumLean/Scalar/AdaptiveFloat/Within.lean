@@ -29,6 +29,8 @@ open IEEEBinary
 
 namespace AdaptiveFloat
 
+
+open NumLean.AdaptiveFloat.Lemmas
 section SideConditions
 
 variable (F : Type) [ROps F] [IEEEBinary F]
@@ -118,13 +120,14 @@ theorem GrowBudget.growFactor_pow_le {k : ℕ} (h : GrowBudget F k) : growFactor
   nlinarith
 
 /-- The magnitude bound of a `sum`: `2 (2 ^ U₁ + 2 ^ U₂) ≤ 2 ^ (max U₁ U₂ + 2)`. -/
-theorem two_mul_zpow_add_zpow_le {U₁ U₂ : ℤ} :
+theorem Lemmas.two_mul_zpow_add_zpow_le {U₁ U₂ : ℤ} :
     2 * ((2 : ℝ) ^ U₁ + 2 ^ U₂) ≤ 2 ^ (max U₁ U₂ + 2) := by
   have h1 : (2 : ℝ) ^ U₁ ≤ 2 ^ max U₁ U₂ := zpow_le_zpow_right₀ (by norm_num) (le_max_left _ _)
   have h2 : (2 : ℝ) ^ U₂ ≤ 2 ^ max U₁ U₂ := zpow_le_zpow_right₀ (by norm_num) (le_max_right _ _)
   rw [zpow_add₀ two_ne_zero]
   norm_num
   linarith
+
 
 end SideConditions
 
@@ -174,12 +177,12 @@ theorem Within.size_le {U g : ℤ} {e : AdaptiveFloat F} (h : Within U g e) :
     (fun x hx => h.onGrid x (List.mem_of_mem_head? hx)) h.magSum_le
   simpa [values, size, ← length_toList] using this
 
-theorem within_empty {U g : ℤ} : Within U g (empty : AdaptiveFloat F) where
+theorem Lemmas.within_empty {U g : ℤ} : Within U g (empty : AdaptiveFloat F) where
   nonoverlapping := nonoverlapping_empty
   onGrid x hx := by simp [values] at hx
   magSum_le := by rw [magSum_empty]; positivity
 
-theorem within_ofFloat {U g : ℤ} {a : F} (ha : ROps.IsFinite a) (hU : |toReal a| ≤ (2 : ℝ) ^ U)
+theorem Lemmas.within_ofFloat {U g : ℤ} {a : F} (ha : ROps.IsFinite a) (hU : |toReal a| ≤ (2 : ℝ) ^ U)
     (hg : Rounding.OnGrid g (toReal a)) : Within U g (ofFloat a) where
   nonoverlapping := nonoverlapping_ofFloat ha
   onGrid x hx := by

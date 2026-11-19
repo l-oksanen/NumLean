@@ -3,8 +3,8 @@ module
 public import NumLean.Mathlib.Data.UInt
 public import NumLean.Loop.Internal.RcoNative
 public import NumLean.Storage.Buffer
-public import NumLean.Storage.BufferBuild
-public import NumLean.Storage.BufferOps
+public import NumLean.Storage.Buffer.BuildLemmas
+public import NumLean.Storage.Buffer.OpsLemmas
 public import NumLean.Storage.Internal.IndexArray.Storage
 
 /-!

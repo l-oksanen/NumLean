@@ -1,8 +1,8 @@
 module
 
-public import NumLean.Loop.HTupleRange
+public import NumLean.Loop.Range.HTuple
 public import NumLean.Loop.ForAll
-public import NumLean.Loop.Internal.ForAllRcoNative
+public import NumLean.Loop.Range.RcoLoops
 
 /-!
 # `ForAllInProfile`: no-break HTuple range traversal
@@ -14,7 +14,7 @@ and `UInt64` use the same no-break loops as scalar `for_all_fast`. The `ForAllIn
 `Std.Rco (HTuple α p)` at the end of the file is what `for_all_fast` over an HTuple range finds.
 `LawfulForAllInProfile` and the `LawfulForAllIn'` instance give the fold semantics.
 
-For hot code, `HTuple.Range.FoldProfile.foldRange` (`Loop/HTupleRange.lean`) is the fast loop over an
+For hot code, `HTuple.Range.FoldProfile.foldRange` (`Loop/Range/HTuple.lean`) is the fast loop over an
 HTuple range; `Fold` and this traversal are the canonical forms for proofs and generic code.
 -/
 
@@ -46,14 +46,18 @@ class LawfulForAllInProfile (p : HTuple.Profile) (α : Type u) (β : Type v)
 
 variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
 
-@[always_inline, inline] instance
-    [ForAllIn' (Std.Rco α) α β inferInstance] :
-    ForAllInProfile .leaf α β where
+/-- The construction of the instance `ForAllInProfile .leaf α β` (declared in
+`Loop/Range/HTupleLoops.lean`). -/
+@[always_inline, inline, instance_reducible]
+def Internal.instForAllInProfileLeaf
+    [ForAllIn' (Std.Rco α) α β inferInstance] : ForAllInProfile .leaf α β where
   forAllInProfile r init f :=
     match r with
     | ⟨.leaf lo, .leaf hi⟩ =>
         ForAllIn'.forAllIn' (lo...hi) init fun idx hidx acc =>
           f (.leaf idx) (HTuple.Range.mem_leaf_iff.2 hidx) acc
+
+attribute [local instance] Internal.instForAllInProfileLeaf
 
 @[always_inline, inline] instance
     [ForAllIn' (Std.Rco α) α β inferInstance]
@@ -88,9 +92,11 @@ variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
         (f := fun idx hidx acc => f (.leaf idx) (HTuple.Range.mem_leaf_iff.2 hidx) acc)]
       simp [List.foldl_map]
 
-@[always_inline, inline] instance {p q : HTuple.Profile}
-    [ForAllInProfile p α β] [ForAllInProfile q α β] :
-    ForAllInProfile (.prod p q) α β where
+/-- The construction of the instance `ForAllInProfile (.prod p q) α β` (declared in
+`Loop/Range/HTupleLoops.lean`). -/
+@[always_inline, inline, instance_reducible]
+def Internal.instForAllInProfileProd {p q : HTuple.Profile}
+    [ForAllInProfile p α β] [ForAllInProfile q α β] : ForAllInProfile (.prod p q) α β where
   forAllInProfile r init f :=
     match r with
     | ⟨.prod lo₀ lo₁, .prod hi₀ hi₁⟩ =>
@@ -100,6 +106,8 @@ variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
           ForAllInProfile.forAllInProfile r₁ acc fun idx₁ hidx₁ acc =>
             f (.prod idx₀ idx₁)
               (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc
+
+attribute [local instance] Internal.instForAllInProfileProd
 
 @[always_inline, inline] instance {p q : HTuple.Profile}
     [ForAllInProfile p α β] [ForAllInProfile q α β]
@@ -148,11 +156,15 @@ variable {α : Type u} {β : Type v} [LE α] [LT α] [DecidableLT α]
               (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc)]
       simp [LawfulForAllInProfile.forAllInProfile_eq_foldl, List.foldl_flatMap, List.foldl_map]
 
-@[always_inline, inline] instance
-    {p : HTuple.Profile} [ForAllInProfile p α β] :
-    ForAllIn' (Std.Rco (HTuple α p)) (HTuple α p) β HTuple.Range.instMembershipRcoHTuple where
+/-- The construction of the instance `ForAllIn' (Std.Rco (HTuple α p)) (HTuple α p) β
+HTuple.Range.instMembershipRcoHTuple` (declared in `Loop/Range/HTupleLoops.lean`). -/
+@[always_inline, inline, instance_reducible]
+def Internal.instForAllInStdRco {p : HTuple.Profile}
+    [ForAllInProfile p α β] : ForAllIn' (Std.Rco (HTuple α p)) (HTuple α p) β HTuple.Range.instMembershipRcoHTuple where
   forAllIn' xs init f :=
     ForAllInProfile.forAllInProfile xs init f
+
+attribute [local instance] Internal.instForAllInStdRco
 
 @[always_inline, inline] instance
     {p : HTuple.Profile} [ForAllInProfile p α β] [LawfulForAllInProfile p α β] :

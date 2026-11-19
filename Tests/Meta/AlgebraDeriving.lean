@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Meta.Deriving.Algebra
-public import NumLean.Scalar.Internal.Float64.Algebra
+public import NumLean.Scalar.Float64
 
 @[expose] public section
 

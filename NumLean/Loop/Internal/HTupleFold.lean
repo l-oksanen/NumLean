@@ -1,10 +1,9 @@
 module
 
-public import NumLean.Loop.HTupleRange
-public import NumLean.Loop.Internal.ProdFold
+public import NumLean.Loop.Range.HTuple
+public import NumLean.Loop.Range.RcoLoops
 public import NumLean.Loop.FoldLemmas
 public import NumLean.Loop.Internal.Embedding
-public import NumLean.Loop.Internal.ForAllRcoNative
 
 /-!
 # `Fold` over `HTuple` ranges
@@ -12,7 +11,7 @@ public import NumLean.Loop.Internal.ForAllRcoNative
 The `FoldEntries`, `Fold` and `LawfulFold` instances of `Std.Rco (HTuple α p)` (row-major `entries`
 and `fold`), and the lemmas that a product range folds as an outer fold over an inner one
 (`prodRangeIso`, `fold_prod_eq_outer_inner`, `fold_prod_eq_pair`). It serves the loops in
-`NumLean/Loop/HTupleRange.lean`.
+`NumLean/Loop/Range/HTuple.lean`.
 -/
 
 @[expose] public section
@@ -69,9 +68,14 @@ def entries :
           ⟨.prod idx₀.1 idx₁.1,
             HTuple.Range.mem_prod_iff.2 ⟨idx₀.2, idx₁.2⟩⟩
 
-instance {p : HTuple.Profile} :
-    FoldEntries (Std.Rco (HTuple α p)) (HTuple α p) HTuple.Range.instMembershipRcoHTuple where
+/-- The construction of the instance `FoldEntries (Std.Rco (HTuple α p)) (HTuple α p)
+HTuple.Range.instMembershipRcoHTuple` (declared in `Loop/Range/HTupleLoops.lean`). -/
+@[instance_reducible]
+def Internal.instFoldEntriesStdRco
+    {p : HTuple.Profile} : FoldEntries (Std.Rco (HTuple α p)) (HTuple α p) HTuple.Range.instMembershipRcoHTuple where
   entries := Range.entries
+
+attribute [local instance] Internal.instFoldEntriesStdRco
 
 /-- Row-major entries for a product HTuple range are outer entries flat-mapped over inner entries. -/
 theorem entries_prod {p q : HTuple.Profile}
@@ -127,10 +131,14 @@ inner loop, so the right-most coordinate changes fastest. -/
           f (.prod idx₀ idx₁)
             (HTuple.Range.mem_prod_iff.2 ⟨hidx₀, hidx₁⟩) acc
 
-instance {p : HTuple.Profile} :
-    Fold (Std.Rco (HTuple α p)) where
+/-- The construction of the instance `Fold (Std.Rco (HTuple α p))` (declared in
+`Loop/Range/HTupleLoops.lean`). -/
+@[instance_reducible]
+def Internal.instFoldStdRco {p : HTuple.Profile} : Fold (Std.Rco (HTuple α p)) where
   fold xs init f :=
     Range.fold (r := xs) init f
+
+attribute [local instance] Internal.instFoldStdRco
 
 /-- Row-major fold over a product HTuple range is an outer fold followed by an inner fold. -/
 theorem fold_prod_eq_outer_inner {β : Type v}
@@ -228,7 +236,7 @@ theorem fold_prod_eq_pair {γ : Type w}
       Fold.fold ((lo₀, lo₁)...(hi₀, hi₁) : Std.Rco (HTuple α p × HTuple α q)) init
         fun idx hidx acc =>
           f (idx.1.prod idx.2) ((prodRangeIso lo₀ hi₀ lo₁ hi₁).toEquiv ⟨idx, hidx⟩).2 acc := by
-  exact (prodRangeIso lo₀ hi₀ lo₁ hi₁).fold_eq init f
+  exact (NumLean.Fold.RangeIso.Lemmas.fold_eq (prodRangeIso lo₀ hi₀ lo₁ hi₁)) init f
 
 end HTuple.Range
 

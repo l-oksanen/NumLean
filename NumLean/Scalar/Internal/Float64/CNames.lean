@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Scalar.Internal.Float64.Basic
+public import NumLean.Scalar.Float64
 public import NumLean.Kernel.CExpr
 
 /-!

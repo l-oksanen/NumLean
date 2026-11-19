@@ -4,7 +4,7 @@ public import NumLean
 public meta import NumLean
 
 /-! The user API `Tensor.cmap`, `czipWith`, `cmapMax` and `cmapSum`
-(`NumLean/Tensor/Map.lean`): the kernel and its proof are inferred by `compile_kernel`,
+(`NumLean/Tensor/Operations.lean`): the kernel and its proof are inferred by `compile_kernel`,
 at `Complex64` and `ℂ`, with a captured scalar of each sort and inside a `fun c =>`. The maximum
 modulus and the squared Frobenius norm are stated by their laws and checked bit for bit against
 `Fin.foldl`/`Tensor.ofFn` references. -/
@@ -61,23 +61,23 @@ noncomputable def frobC (x : ℂ^[3]) : ℝ :=
 example (x : Complex64^[4]) :
     x.cmapMax (fun z => RCOps.cabs z) =
       Fin.foldl 3 (fun m i => ROps.max m (RCOps.cabs x[i.succ])) (RCOps.cabs x[0]) :=
-  Tensor.cmapMax_eq_foldl _ _ _
+  Tensor.Lemmas.cmapMax_eq_foldl _ _ _
 
 example (x : ℂ^[3]) :
     x.cmapMax (fun z => RCOps.cabs z) =
       Fin.foldl 2 (fun m i => ROps.max m (RCOps.cabs x[i.succ])) (RCOps.cabs x[0]) :=
-  Tensor.cmapMax_eq_foldl _ _ _
+  Tensor.Lemmas.cmapMax_eq_foldl _ _ _
 
 /-- The Frobenius sum, in `x[i]` form. -/
 example (x : Complex64^[4]) :
     frobC64 x = Fin.foldl 4 (fun s i => s + (RCOps.re x[i] * RCOps.re x[i] +
       RCOps.im x[i] * RCOps.im x[i])) 0 :=
-  Tensor.cmapSum_eq_foldl_fin _ _ _
+  Tensor.Lemmas.cmapSum_eq_foldl_fin _ _ _
 
 example (x : ℂ^[3]) :
     frobC x = Fin.foldl 3 (fun s i => s + (RCOps.re x[i] * RCOps.re x[i] +
       RCOps.im x[i] * RCOps.im x[i])) 0 :=
-  Tensor.cmapSum_eq_foldl_fin _ _ _
+  Tensor.Lemmas.cmapSum_eq_foldl_fin _ _ _
 
 /-- The entry laws, through `simp`, at `ℂ`. -/
 example (c : ℂ) (s : ℝ) (x : ℂ^[3]) (i : Fin 3) :
@@ -92,7 +92,7 @@ noncomputable def cmapLamC (c : ℂ) (x : ℂ^[3]) : ℂ^[3] := x.cmap fun z => 
 
 example (c : ℂ) (x : ℂ^[3]) :
     cmapLamC c x = (Tensor.ofFn fun i => x[i] * c : ℂ^[3]) :=
-  Tensor.cmap_eq_ofFn _ _ _
+  Tensor.Lemmas.cmap_eq_ofFn _ _ _
 
 /-! ### Bit for bit against `Tensor.ofFn` and `Fin.foldl` at `Complex64` -/
 

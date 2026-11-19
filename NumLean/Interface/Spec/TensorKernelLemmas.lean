@@ -4,7 +4,7 @@ public import NumLean.Interface.Spec.TensorKernel
 public import NumLean.Interface.Spec.LayoutMapLemmas
 public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
-public import NumLean.Index.Instances.TensorIndexType
+public import NumLean.Index.TensorIndexTypeLemmas
 
 /-!
 # Lemmas of the `Vector` kernel-map specifications
@@ -67,7 +67,7 @@ theorem getElem_tensorZip_eval (f : K → K → K)
   have hmem : (xmap i : Nat) ∈ xmap.rangeNat := by simp
   rw [getElem_tensorZip]
   simp only [hmem, ↓reduceDIte]
-  simp only [FinHTupleMap.rangeNatInv_eval _ _ hxmap]
+  simp only [FinHTupleMap.Lemmas.rangeNatInv_eval _ _ hxmap]
   rfl
 
 end NumLean.Vector

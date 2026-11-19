@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
 public import NumLean.Tensor.RadixSort
-public import NumLean.Tensor.Bucket
+public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Tensor.CompressedLemmas
 

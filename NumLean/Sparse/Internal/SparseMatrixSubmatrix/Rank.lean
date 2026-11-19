@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.SparseVectorPattern
-public import NumLean.Tensor.Bucket
+public import NumLean.Tensor.IndirectLemmas
 
 /-!
 # The partial inverse of a pattern: the rank table

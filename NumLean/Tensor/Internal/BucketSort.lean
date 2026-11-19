@@ -1,16 +1,16 @@
 module
 
 public import NumLean.Storage.Buffer
-public import NumLean.Storage.BufferBuild
-public import NumLean.Storage.BufferBuildLemmas
-public import NumLean.Storage.BufferOps
+public import NumLean.Storage.Buffer.Build
+public import NumLean.Storage.Buffer.BuildLemmas
+public import NumLean.Storage.Buffer.Ops
 public import NumLean.Mathlib.Data.Nat.All
 import Mathlib.Order.Monotone.Basic
 
 /-!
 # The counting sort of `Tensor.bucket?`
 
-The packed-buffer kernel behind `Tensor.bucket?` (`Tensor/Bucket.lean`): `KeysInRange` (every key
+The packed-buffer kernel behind `Tensor.bucket?` (`Tensor/Indirect.lean`): `KeysInRange` (every key
 is a bucket index, with its decision procedure), then `bucketCounts` (keys per bucket),
 `bucketOffsets` (the CSR offsets, a prefix sum), `bucketCursors` (a copy of the first `nBuckets`
 offsets) and `bucketMaps` (the stable permutation and its inverse, filled by source order through

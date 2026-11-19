@@ -45,9 +45,9 @@ example [ArrayType Ks R] (x : SmallTensor R s) (k : Nat) (h : k < s.numel) :
 
 end Generic
 
-example : HasFlatRepr (SmallTensor Float h(3, 3)) (Buffer Float) 9 := inferInstance
-example : HasFlatRepr (SmallTensor Float h(5, 5)) (Array Float) 25 := inferInstance
-example : HasDefaultFlatRepr (SmallTensor Float32 h(3, 3)) (Buffer Float32) := inferInstance
+example : HasFlatRepr (Float^⟦3, 3⟧) (Buffer Float) 9 := inferInstance
+example : HasFlatRepr (Float^⟦5, 5⟧) (Array Float) 25 := inferInstance
+example : HasDefaultFlatRepr (Float32^⟦3, 3⟧) (Buffer Float32) := inferInstance
 
 /-! ### Storage operations at one shape -/
 
@@ -117,17 +117,17 @@ flat_repr_tests f32s33 Float32, (fun n => n.toUInt64.toFloat32), h(3, 3), 9
 /-! ### Compiled code: the read and the write of an element at a covered shape -/
 
 /-- The three components of element `i`: three loads and two additions. -/
-def readSum3 {n : Nat} (t : Tensor (SmallTensor Float h(3)) (Fin n)) (i : Fin n) : Float :=
+def readSum3 {n : Nat} (t : Tensor (Float^⟦3⟧) (Fin n)) (i : Fin n) : Float :=
   t[i][0] + t[i][1] + t[i][2]
 
 /-- Element `i` of a tensor of vectors replaced by `x`. -/
-def writeVec3 {n : Nat} (t : Tensor (SmallTensor Float h(3)) (Fin n)) (i : Fin n)
-    (x : SmallTensor Float h(3)) : Tensor (SmallTensor Float h(3)) (Fin n) :=
+def writeVec3 {n : Nat} (t : Tensor (Float^⟦3⟧) (Fin n)) (i : Fin n)
+    (x : Float^⟦3⟧) : Tensor (Float^⟦3⟧) (Fin n) :=
   t.set i x
 
 /-- Element `i` of a tensor of `3 × 3` matrices replaced by `x`. -/
-def writeMat33 {n : Nat} (t : Tensor (SmallTensor Float h(3, 3)) (Fin n)) (i : Fin n)
-    (x : SmallTensor Float h(3, 3)) : Tensor (SmallTensor Float h(3, 3)) (Fin n) :=
+def writeMat33 {n : Nat} (t : Tensor (Float^⟦3, 3⟧) (Fin n)) (i : Fin n)
+    (x : Float^⟦3, 3⟧) : Tensor (Float^⟦3, 3⟧) (Fin n) :=
   t.set i x
 
 open Lean in

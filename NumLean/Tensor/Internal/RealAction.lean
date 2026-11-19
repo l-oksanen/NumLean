@@ -1,22 +1,23 @@
 module
 
-public import NumLean.Tensor.Algebra.Ops
+public import NumLean.Tensor.Basic
 public import NumLean.Storage.Buffer
 public import NumLean.Storage.BufferLemmas
-public import NumLean.Storage.BufferOps
-public import NumLean.Storage.BufferOpsLemmas
+public import NumLean.Storage.Buffer.Ops
+public import NumLean.Storage.Buffer.OpsLemmas
 public import NumLean.Storage.Internal.BufferOps
-public import NumLean.Storage.BufferBuild
-public import NumLean.Storage.BufferBuildLemmas
+public import NumLean.Storage.Buffer.Build
+public import NumLean.Storage.Buffer.BuildLemmas
 public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
-public import NumLean.Interface.Host.Internal.Buffer
+public import NumLean.Interface.Host.Buffer
 
 /-! # The real action on complex tensors
 
-The instances that complete the entry-wise operations of `Tensor/Algebra/Ops.lean` at complex
-storages.
+The constructions behind the real-action instances `Tensor.instSMulReal`, `instAxpyReal` and
+`instInnerReal`, which are declared in `Tensor/Algebra/Ops.lean`; the definitions here are
+`Tensor.Internal.realScal`, `realAxpy`, `realInner`.
 
 `SMul R`, `Axpy R` and `Inner R` on every tensor stored in `Buffer K`, for a complex pair `K` over
 its real scalar `R` (`[RCOps R K] [ComplexPairOps R K]`: `Complex64` over `Float64`, `Complex32`
@@ -59,6 +60,10 @@ with the route through the complex scalar is checked on finite data in
 
 namespace NumLean.Tensor
 
+open NumLean.Tensor.Lemmas
+
+namespace Internal
+
 variable {X : Type u} {I : Type v} {R K : Type} {nK nX nI : Nat} [ByteRepr K nK] [NeZero nK]
   [HasDefaultFlatRepr X (Buffer K)] [HasFlatRepr X (Buffer K) nX] [IndexType I nI]
   [FieldOps R] [RCOps R K] [ComplexPairOps R K]
@@ -66,14 +71,14 @@ variable {X : Type u} {I : Type v} {R K : Type} {nK nX nI : Nat} [ByteRepr K nK]
 /-- `a` times both components of every complex element. -/
 @[inline] def realScal (a : R) (x : Tensor X I) : Tensor X I :=
   { data := Buffer.mapInPlace (fun z : K => RCOps.make (a * RCOps.re z) (a * RCOps.im z)) x.data
-    size_data := (Buffer.size_mapInPlace ..).trans x.size_data }
+    size_data := (Buffer.Lemmas.size_mapInPlace ..).trans x.size_data }
 
 /-- `y + a • x` componentwise, written at the bytes of `y`. -/
 @[inline] def realAxpy (a : R) (x y : Tensor X I) : Tensor X I :=
   { data := Buffer.zipWithInPlace
       (fun v w : K => RCOps.make (RCOps.re v + a * RCOps.re w) (RCOps.im v + a * RCOps.im w))
       y.data x.data (x.size_data.trans y.size_data.symm)
-    size_data := (Buffer.size_zipWithInPlace ..).trans y.size_data }
+    size_data := (Buffer.Lemmas.size_zipWithInPlace ..).trans y.size_data }
 
 /-- The rest of `realInner` from element `i` on, with the lanes `l₀ … l₃` so far: two elements per
 step (`i` even), the `re` and `im` products of element `i` into `l₀`, `l₁` and those of element
@@ -119,20 +124,6 @@ def realInner (x y : Tensor X I) : R :=
     (0, 0, 0, 0)
   (lanes.1 + lanes.2.1) + (lanes.2.2.1 + lanes.2.2.2)
 
-/-- `r • x` scales every real component of the interleaved data by `r`. Low priority, so the
-native `Complex64` instance (`instSMulRealComplex64`) is chosen at `Buffer Complex64`. Like
-`Tensor.instSMul`, it updates `x` in place when its storage is exclusive; a shared `x` is copied
-first (one allocation). -/
-instance (priority := low) instSMulReal : SMul R (Tensor X I) :=
-  ⟨realScal⟩
-
-/-- `axpy a x y = y + a • x`; like `Tensor.instAxpy` it updates `y` in place when its storage is
-exclusive (`x` is only read); a shared `y` is copied first (one allocation). -/
-instance (priority := low) instAxpyReal : Axpy R (Tensor X I) :=
-  ⟨realAxpy⟩
-
-/-- The real part of the sesquilinear complex `dot`: `∑ re x * re y + im x * im y`. -/
-instance (priority := low) instInnerReal : Inner R (Tensor X I) :=
-  ⟨realInner⟩
+end Internal
 
 end NumLean.Tensor

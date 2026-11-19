@@ -2,7 +2,7 @@ module
 
 public import NumLean.Tactic.TBounds
 public import NumLean.Index.IndexType
-public import NumLean.Index.Instances.IndexType
+public import NumLean.Index.IndexTypeLemmas
 
 @[expose] public section
 

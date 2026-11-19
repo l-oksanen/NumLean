@@ -459,9 +459,9 @@ Workflow-step-build: changed
 - **Shape.** `Index/Shape.lean` (238 lines with its docstring) merges `Data/Tensor/{Rank,Shape,Index}.lean` and the
   class part of `Interfaces/TensorIndexType.lean`. It declares no instance (done-when): the
   `Decidable (Shape.SameExceptLeading s t)` instance goes to `Index/ShapeLemmas.lean` with the three `Shape` lemmas,
-  and the module docstring lists the instances of `Index/Instances/TensorIndexType.lean`. `Data/Tensor/Layout`,
+  and the module docstring lists the instances of `Index/TensorIndexTypeLemmas.lean`. `Data/Tensor/Layout`,
   `LayoutWalk` and `SmallTensor/Basic`, which reached the loop material through `Data/Tensor/Rank`, import the
-  `Data.FinHTuple` umbrella directly for now. `Index/Instances/TensorIndexType.lean` imports `Data/Tensor/Layout`
+  `Data.FinHTuple` umbrella directly for now. `Index/TensorIndexTypeLemmas.lean` imports `Data/Tensor/Layout`
   (`Tensor.layout_id_fromFin`) until `Tensor.Layout` moves.
 - **`HTupleMap` and `Layout`.** `Index/HTupleMap.lean` (tier 1, 176 lines) is the moved `Data/HTuple/HTupleMap.lean`; it is
   separate because `HTupleMap`, `FinHTupleMap` and `Tensor.Layout` together exceed 300 lines. `Index/Layout.lean`
@@ -478,7 +478,7 @@ Workflow-step-build: changed
   `Layout.id` are in the tier-2 `Index/LayoutLemmas.lean`, `Layout.pushTo` and `offsetUSize` in
   `Index/Internal/Descriptor.lean` (unchanged). None of the `FinHTupleMap` simp lemmas `eval_mk`, `evalFin_val`,
   `getElem_val`, `getElem_isLt` moves to `LayoutLemmas.lean`: the constructors (`eval_point`) and
-  `Internal/LayoutInjective.lean` use them, and both come before `LayoutLemmas.lean`. `Index/Instances/TensorIndexType.lean`
+  `Internal/LayoutInjective.lean` use them, and both come before `LayoutLemmas.lean`. `Index/TensorIndexTypeLemmas.lean`
   imports `Index/LayoutLemmas` (so `Layout.id` and the lemmas stay in the closure of its importers). The modules
   that reached the loop material through `Data/Tensor/Layout` (`Data/Vector/{LayoutMap,TensorType,TensorScatter,
   TensorAlgebra/Core,TensorAlgebra/Lemmas}`, `Interfaces/TensorType`) import `Data.FinHTuple` directly for now.
@@ -564,8 +564,8 @@ Loop/
   with a 22-line docstring) and `Index/LayoutConstructors.lean` (294), so no tier-1 file is over about 300. **Tier 2**
   is 3,161 lines in 16 files (`Index/` 2,516 in 12, `Loop/` 645 in 4); no file is over 500. **Internal** is 2,328
   lines in 16 files (`Index/` 915 in 7, `Loop/` 1,413 in 9); no file is over 300.
-- **Files over 300 outside tier 1:** `Index/HTuple/Algebra.lean` (476), `Index/HTuple/Order.lean` (347),
-  `Index/HTuple/Refines.lean` (319) and `Index/HTupleLemmas.lean` (317), all tier 2 and within the limit of 500.
+- **Files over 300 outside tier 1:** `Index/HTupleAlgebra.lean` (476), `Index/HTupleOrder.lean` (347),
+  `Index/HTupleRefines.lean` (319) and `Index/HTupleLemmas.lean` (317), all tier 2 and within the limit of 500.
 - **None of the source paths of the phase exists** (`Data/HTuple/**`, `Data/FinHTuple/**`, `Data/Prod/{Order,Fold}`,
   `Data/Prod.lean`, `Data/RangeEnum.lean`, `Interfaces/{IndexType,TensorIndexType,Order,UntypedIndex}`,
   `Interfaces/Fold/**`, `Interfaces/Fold.lean`, `Data/Tensor/{Rank,Shape,Index,Layout}`, `Meta/ForAll/**`,
@@ -718,7 +718,7 @@ Workflow-step-build: changed
   `getElem_instOne` and all of `Algebra.lean` (`npow`, `toFn` and its lemmas, `toFnAddMonoidHom`, the transferred Mathlib
   instances) go to `NumLean/Mathlib/Data/Vector/Algebra.lean`, which imports only Mathlib. The six order instances on
   `ElementwiseOrder`, `LexOrder` and `ColexOrder (Vector α n)` need `Index/Order`, so they go to
-  `Index/Instances/Vector.lean`, next to the orders of products in `Index/Instances/Prod.lean`. `Tests/HTupleRangeRank3`
+  `Index/OrderLemmas.lean`, next to the orders of products in `Index/OrderLemmas.lean`. `Tests/HTupleRangeRank3`
   imports what the umbrella gave it.
 - **Tensor classes in `Interface/`.** `Interfaces/{TensorType,TensorScatter,TensorKernel,ComplexTensorKernel}.lean` are
   whole moves to `Interface/`. Their short entry lemmas stay with them: the phase text sends to tier 2 only those of
@@ -753,7 +753,7 @@ Workflow-step-build: changed
 - **Placement summary.** `Interfaces/{ByteRepr,SetElem,CopyInto}`, `Interfaces/HasFlatRepr/**`, `Data/ByteRepr/**` (except `Native`)
   and `Data/Buffer/**` (with `Data/Vector/Basic`) → `Storage/`; `Interfaces/{ArrayType,TensorType,TensorScatter,TensorAlgebra,
   TensorKernel,ComplexTensorKernel}` → `Interface/`; `Data/Vector/{LayoutMap,TensorType*,TensorScatter,TensorAlgebra/**}` →
-  `Interface/Spec/`; `Data/Vector/{Ops,Algebra}` → `Mathlib/Data/Vector/Algebra.lean` and `Index/Instances/Vector.lean`;
+  `Interface/Spec/`; `Data/Vector/{Ops,Algebra}` → `Mathlib/Data/Vector/Algebra.lean` and `Index/OrderLemmas.lean`;
   `Data/ArrayType/**`, `Data/Tensor/LayoutWalk`, `Data/Buffer/{ArrayType,TensorKernel}`, the `Array` instance and
   `Data/Scalars/Complex64/{TensorAlgebra,NativeTensorAlgebra,RealAction}` → `Interface/Host/Internal/`. The two precompiled
   roots stay: `Data/ByteRepr/Native.lean` and `Data/Scalars/Complex64/NativeKernels.lean` (Phase 7).
@@ -1380,7 +1380,7 @@ phase decision that took it. The second half lists the current findings of `bash
   constants. Phase 1 decisions, "The `logsumexp`/`softmax` error constants are tier 2".
 - **Proofs over 25 lines outside `Internal/` and `Mathlib/`: 17, all in tier-2 files, none in tier 1.** Rule 2 keeps the proofs of
   a tier-2 file inline unless the file exceeds about 500 lines. Each file is below that except `AlgorithmsLemmas.lean`.
-  - `Index/HTuple/Order.lean` (347 lines): `elementwiseLE_iff_get` (31), `elementwiseLT_iff_get` (31), the characterizations of the
+  - `Index/HTupleOrder.lean` (347 lines): `elementwiseLE_iff_get` (31), `elementwiseLT_iff_get` (31), the characterizations of the
     elementwise orders by entries.
   - `Index/RangeLemmas.lean` (238): `mem_rco_mono` (31), used by the `grind_htuple_order` tactic files.
   - `Interface/Spec/LayoutMapLemmas.lean` (222): `fold_layout_ext` (34, a statement about `Fold`) and `getElem_map₂` (102), the entry law of the `Vector`

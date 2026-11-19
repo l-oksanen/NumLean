@@ -33,15 +33,15 @@ section Generic
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs]
   [Add R] [Mul R] [Zero R]
 
-@[inline] def axpyMv {m n} (a : R) (A : SmallTensor R h(m, n)) (x y : SmallTensor R h(n)) :=
+@[inline] def axpyMv {m n} (a : R) (A : R^⟦m, n⟧) (x y : R^⟦n⟧) :=
   A.matVecMul (x + a • y)
 
 end Generic
 
-abbrev V2 := SmallTensor Float h(2)
-abbrev V3 := SmallTensor Float h(3)
-abbrev M2 := SmallTensor Float h(2, 2)
-abbrev M3 := SmallTensor Float h(3, 3)
+abbrev V2 := Float^⟦2⟧
+abbrev V3 := Float^⟦3⟧
+abbrev M2 := Float^⟦2, 2⟧
+abbrev M3 := Float^⟦3, 3⟧
 
 @[noinline] def zeroV2 : V2 := 0
 @[noinline] def zeroV3 : V3 := 0
@@ -146,17 +146,17 @@ run_meta do
 /-! ### Values -/
 
 #guard
-  let x : SmallTensor Float h(3) := ⊞ i => i.val.toFloat + 1.0
-  let y : SmallTensor Float h(3) := ⊞ i => 2.0 * (i.val.toFloat + 1.0)
+  let x : Float^⟦3⟧ := ⊞ i => i.val.toFloat + 1.0
+  let y : Float^⟦3⟧ := ⊞ i => 2.0 * (i.val.toFloat + 1.0)
   let z := addV3 x y
   dot3 x y == 28.0 && norm3 x == Float.sqrt 14.0 && z[0] == 3.0 && z[2] == 9.0 &&
     (negV3 x)[1] == -2.0 && (smulV3 2.0 x)[2] == 6.0 && (setV3 x 9.0)[1] == 9.0 &&
     (setV3 x 9.0)[0] == 1.0 && (setV3 x 9.0)[2] == 3.0
 
 #guard
-  let A : SmallTensor Float h(3, 3) :=
+  let A : Float^⟦3, 3⟧ :=
     ⊞ i j => i.val.toFloat * 3.0 + j.val.toFloat + (if i.val == j.val then 2.0 else 1.0)
-  let v : SmallTensor Float h(3) := ⊞ i => i.val.toFloat + 1.0
+  let v : Float^⟦3⟧ := ⊞ i => i.val.toFloat + 1.0
   let w := matVec3 A v
   w[0] == 15.0 && w[1] == 34.0 && w[2] == 53.0 && trace3 A == 18.0 &&
     (transpose3 A)[0, 2] == A[2, 0] && (outer3 v v)[1, 2] == 6.0 &&
@@ -164,7 +164,7 @@ run_meta do
       (matMul3 (transpose3 A) A)[2, 2]
 
 #guard
-  let A : SmallTensor Float h(3, 3) :=
+  let A : Float^⟦3, 3⟧ :=
     ⊞ i j => if i.val == j.val then 2.0 else if i.val < j.val then 1.0 else 0.0
   let B := inv3 A
   let I := matMul3 A B
@@ -173,9 +173,9 @@ run_meta do
       Float.abs (I[i, j]! - if i == j then 1.0 else 0.0) < 1e-12
 
 #guard
-  let A : SmallTensor Float h(2, 2) := ⊞ i j => (i.val * 2 + j.val + 1).toFloat
-  let x : SmallTensor Float h(2) := ⊞ i => i.val.toFloat + 1.0
-  let y : SmallTensor Float h(2) := ⊞ i => 10.0 * (i.val.toFloat + 1.0)
+  let A : Float^⟦2, 2⟧ := ⊞ i j => (i.val * 2 + j.val + 1).toFloat
+  let x : Float^⟦2⟧ := ⊞ i => i.val.toFloat + 1.0
+  let y : Float^⟦2⟧ := ⊞ i => 10.0 * (i.val.toFloat + 1.0)
   let r := axpyMv2 0.5 A x y
   det2 A == -2.0 && r[0] == 30.0 && r[1] == 66.0 &&
     Float.abs ((inv2 A)[0, 0] - (-2.0)) < 1e-12

@@ -135,10 +135,6 @@ specialize to the `isFinite` test (C `isfinite`) instead of an opaque instance c
 instance (x : R) : Decidable (IsFinite x) :=
   instDecidableEqBool (ROps.isFinite x) true
 
-@[simp] theorem isFinite_eq_true_iff {x : R} :
-    ROps.isFinite x = true ↔ IsFinite x :=
-  Iff.rfl
-
 instance instLE : LE R where
   le := RCOps.le (R := R) (K := R)
 

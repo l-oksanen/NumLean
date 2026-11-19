@@ -66,11 +66,11 @@ def mapWhole (bits : K → UInt64) (mk : (n seed : Nat) → Tensor K (Fin n))
     (hk : IsKernel₁ k params f) : Bool :=
   let x := mk 8 1
   let out := TensorKernelOps.tensorMap (Ks := Buffer K) f k params hk x (Layout.id h(8))
-    (FinHTupleMap.injective_id _)
+    (FinHTupleMap.Lemmas.injective_id _)
   let ref : Tensor K (Fin 8) := Tensor.ofFn fun i => f x[i]
   let x3 := mk 12 3
   let out3 := TensorKernelOps.tensorMap (Ks := Buffer K) f k params hk x3
-    (Layout.rowMajor h(3, 4)) (FinHTupleMap.injective_rowMajorMap _)
+    (Layout.rowMajor h(3, 4)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
   let ref3 : Tensor K (Fin 12) := Tensor.ofFn fun i => f x3[i]
   bitsOf bits out == bitsOf bits ref && bitsOf bits x == bitsOf bits (mk 8 1)
     && bitsOf bits out3 == bitsOf bits ref3 && bitsOf bits x3 == bitsOf bits (mk 12 3)
@@ -81,15 +81,15 @@ def mapPartial (bits : K → UInt64) (mk : (n seed : Nat) → Tensor K (Fin n))
     (hk : IsKernel₁ k params f) : Bool :=
   let x := mk 10 1
   let a := TensorKernelOps.tensorMap (Ks := Buffer K) f k params hk x
-    (Layout.contiguous1D (len := 5) 2 (by omega)) (FinHTupleMap.injective_contiguous1D _ _)
+    (Layout.contiguous1D (len := 5) 2 (by omega)) (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
   let b := TensorKernelOps.tensorMap (Ks := Buffer K) f k params hk x
-    (Layout.contiguous1D (len := 6) 0 (by omega)) (FinHTupleMap.injective_contiguous1D _ _)
+    (Layout.contiguous1D (len := 6) 0 (by omega)) (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
   let c := TensorKernelOps.tensorMap (Ks := Buffer K) f k params hk x (s1 4 10 1 2)
     (injective_s1 _)
   bitsOf bits a == bitsOfVec bits (Vector.tensorMap f x.toVector
-      (Layout.contiguous1D (len := 5) 2 (by omega)) (FinHTupleMap.injective_contiguous1D _ _))
+      (Layout.contiguous1D (len := 5) 2 (by omega)) (FinHTupleMap.Lemmas.injective_contiguous1D _ _))
     && bitsOf bits b == bitsOfVec bits (Vector.tensorMap f x.toVector
-      (Layout.contiguous1D (len := 6) 0 (by omega)) (FinHTupleMap.injective_contiguous1D _ _))
+      (Layout.contiguous1D (len := 6) 0 (by omega)) (FinHTupleMap.Lemmas.injective_contiguous1D _ _))
     && bitsOf bits c == bitsOfVec bits (Vector.tensorMap f x.toVector (s1 4 10 1 2)
       (injective_s1 _))
     && bitsOf bits x == bitsOf bits (mk 10 1)
@@ -100,12 +100,12 @@ def zipWhole (bits : K → UInt64) (mk : (n seed : Nat) → Tensor K (Fin n))
   let x := mk 8 1
   let y := mk 8 2
   let out := TensorKernelOps.tensorZip (Ks := Buffer K) f k params hk x (Layout.id h(8))
-    (FinHTupleMap.injective_id _) y (Layout.id h(8))
+    (FinHTupleMap.Lemmas.injective_id _) y (Layout.id h(8))
   let ref : Tensor K (Fin 8) := Tensor.ofFn fun i => f x[i] y[i]
   let x3 := mk 12 3
   let y3 := mk 12 4
   let out3 := TensorKernelOps.tensorZip (Ks := Buffer K) f k params hk x3
-    (Layout.rowMajor h(3, 4)) (FinHTupleMap.injective_rowMajorMap _) y3 (Layout.rowMajor h(3, 4))
+    (Layout.rowMajor h(3, 4)) (FinHTupleMap.Lemmas.injective_rowMajorMap _) y3 (Layout.rowMajor h(3, 4))
   let ref3 : Tensor K (Fin 12) := Tensor.ofFn fun i => f x3[i] y3[i]
   bitsOf bits out == bitsOf bits ref && bitsOf bits x == bitsOf bits (mk 8 1)
     && bitsOf bits y == bitsOf bits (mk 8 2)
@@ -119,18 +119,18 @@ def zipPartial (bits : K → UInt64) (mk : (n seed : Nat) → Tensor K (Fin n))
   let y := mk 12 2
   -- destination: the whole storage; source: a sub-range of a longer storage
   let a := TensorKernelOps.tensorZip (Ks := Buffer K) f k params hk x (Layout.id h(8))
-    (FinHTupleMap.injective_id _) y (Layout.contiguous1D (len := 8) 3 (by omega))
+    (FinHTupleMap.Lemmas.injective_id _) y (Layout.contiguous1D (len := 8) 3 (by omega))
   -- destination: a prefix of the storage with nonzero offset
   let b := TensorKernelOps.tensorZip (Ks := Buffer K) f k params hk x
-    (Layout.contiguous1D (len := 5) 2 (by omega)) (FinHTupleMap.injective_contiguous1D _ _)
+    (Layout.contiguous1D (len := 5) 2 (by omega)) (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
     y (Layout.contiguous1D (len := 5) 0 (by omega))
   -- strided destination and source
   let c := TensorKernelOps.tensorZip (Ks := Buffer K) f k params hk x (s1 3 8 1 2)
     (injective_s1 _) y (s1 3 12 0 3)
   bitsOf bits a == bitsOfVec bits (Vector.tensorZip f x.toVector (Layout.id h(8))
-      (FinHTupleMap.injective_id _) y.toVector (Layout.contiguous1D (len := 8) 3 (by omega)))
+      (FinHTupleMap.Lemmas.injective_id _) y.toVector (Layout.contiguous1D (len := 8) 3 (by omega)))
     && bitsOf bits b == bitsOfVec bits (Vector.tensorZip f x.toVector
-      (Layout.contiguous1D (len := 5) 2 (by omega)) (FinHTupleMap.injective_contiguous1D _ _)
+      (Layout.contiguous1D (len := 5) 2 (by omega)) (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
       y.toVector (Layout.contiguous1D (len := 5) 0 (by omega)))
     && bitsOf bits c == bitsOfVec bits (Vector.tensorZip f x.toVector (s1 3 8 1 2)
       (injective_s1 _) y.toVector (s1 3 12 0 3))

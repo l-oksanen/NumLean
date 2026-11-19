@@ -81,7 +81,7 @@ variable {R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks
 
 example (x : R^[n]) (i : Fin n) :
     (Tensor.re (Tensor.ofReal (K := K) x))[i] = RCOps.re (RCOps.make (K := K) x[i] 0) := by
-  rw [Tensor.getElem_re, Tensor.getElem_ofReal]
+  rw [Tensor.Lemmas.getElem_re, Tensor.Lemmas.getElem_ofReal]
 
 example (x : R^[n]) (i : Fin n) :
     (Tensor.im (Tensor.ofReal (K := K) x))[i] = RCOps.im (RCOps.make (K := K) x[i] 0) := by

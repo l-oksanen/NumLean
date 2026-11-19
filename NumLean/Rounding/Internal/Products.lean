@@ -3,24 +3,26 @@ module
 public import NumLean.Rounding.Interface
 public import NumLean.Rounding.ComplexInterface
 public import NumLean.Rounding.ScalarLemmas
-public import NumLean.Tensor.Algebra.Ops
-public import NumLean.Tensor.Algebra.ToRn
-public import NumLean.Tensor.Algebra.ProductsLemmas
+public import NumLean.Tensor.Algebra.OpsLemmas
+public import NumLean.Tensor.Algebra.ToRnLemmas
+public import NumLean.Tensor.LinAlgLemmas
 public import NumLean.Tensor.Internal.ProductEntries
 public import NumLean.Mathlib.LinearAlgebra.Matrix.EntrywiseOrder
 
 @[expose] public section
 
+open NumLean.Tensor.Lemmas
+
 /-!
 # The proofs of the dot, matrix-vector and matrix-matrix bounds
 
-The proofs of `Tensor.dot_error_le`, `Tensor.matVecMul_error_le` and `Tensor.matMul_error_le`
+The proofs of `Tensor.Lemmas.dot_error_le`, `Tensor.Lemmas.matVecMul_error_le` and `Tensor.Lemmas.matMul_error_le`
 (`NumLean/Rounding/Tensor.lean`), as the theorems of the same names in `NumLean.Internal.Tensor`.
 Each is the entrywise bound of `Tensor.dot`, `A *ᵥ x` or `A *ᵥ B` against the real image
 (`toRealVec`, `toRealMatrix`) from the kernel law of `LawfulRoundingTensorRingOps`, through the
 private `dot_entry_error_le`, `matVecMul_entry_error_le` and `matMul_entry_error_le`, which state it
 with sums over the index types of the tensor entries (the law's sum over `FinHTuple` reindexed by
-`FinHTuple.sum_ofIndex`, and `IndexType.sum_fromFin` for the dot product). The index lemmas of
+`FinHTuple.Lemmas.sum_ofIndex`, and `IndexType.sum_fromFin` for the dot product). The index lemmas of
 `Tensor/Internal/ProductEntries.lean` (`getElem_gemvOut`, `getElem_gemmOutUnit`, the
 operand reads `getElem_flat_cast`, …) read the law's entries at the layouts of `matVecMul` and
 `matMul` as tensor entries. `matVecMul_abs_nonneg` and `matMul_abs_nonneg` are used by the norm
@@ -56,8 +58,8 @@ theorem tensorDot_id_error_le {N : Nat} (xs ys : Tensor R (Fin N)) :
   have hd := tensorDot_error_le (Ks := Ks) (R := R) xs (Layout.id h(N)) ys (Layout.id h(N))
     hfin (by rwa [hnum])
   simp only at hd
-  rw [Tensor.sum_id_atLayout xs ys fun a b => toReal a * toReal b,
-    Tensor.sum_id_atLayout xs ys fun a b => |toReal a * toReal b|, hnum] at hd
+  rw [Tensor.Lemmas.sum_id_atLayout xs ys fun a b => toReal a * toReal b,
+    Tensor.Lemmas.sum_id_atLayout xs ys fun a b => |toReal a * toReal b|, hnum] at hd
   exact hd
 
 end LawfulRoundingTensorRingOps
@@ -84,9 +86,9 @@ theorem tensorDot_id_error_le {N : Nat} (xs ys : Tensor K (Fin N)) :
   have hd := tensorDot_error_le (Ks := Ks) xs (Layout.id h(N)) ys (Layout.id h(N))
     hfin (by rwa [hnum])
   simp only at hd
-  rw [Tensor.sum_id_atLayout xs ys fun a b =>
+  rw [Tensor.Lemmas.sum_id_atLayout xs ys fun a b =>
         (starRingEnd ℂ) (RCOps.toComplex a) * RCOps.toComplex b,
-    Tensor.sum_id_atLayout xs ys fun a b => ‖RCOps.toComplex a‖ * ‖RCOps.toComplex b‖,
+    Tensor.Lemmas.sum_id_atLayout xs ys fun a b => ‖RCOps.toComplex a‖ * ‖RCOps.toComplex b‖,
     hnum] at hd
   exact hd
 
@@ -128,7 +130,7 @@ private theorem dot_entry_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.d
   simp only [Nat.mul_one]
 
 open Matrix in
-/-- The proof of `Tensor.dot_error_le` (`Rounding/Tensor.lean`). -/
+/-- The proof of `Tensor.Lemmas.dot_error_le` (`Rounding/Tensor.lean`). -/
 theorem dot_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
     (hn : Rounding.GammaValid (unitRoundoff R) nI) :
     let N := nI
@@ -189,14 +191,14 @@ private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
     x.flat ((Layout.id h(nJ)).cast h(nJ) h(nJ * 1))
     (FinHTuple.ofIndex i) (by rwa [← hout]) hn
   simp only [atLayout_def] at hlaw
-  rw [← FinHTuple.sum_ofIndex (I := J), ← FinHTuple.sum_ofIndex (I := J), ← hout] at hlaw
+  rw [← FinHTuple.Lemmas.sum_ofIndex (I := J), ← FinHTuple.Lemmas.sum_ofIndex (I := J), ← hout] at hlaw
   simp only [LawfulRoundingROps.toReal_one, one_mul, abs_one, getElem_flat_rowMajor_cast,
     getElem_flat_id_cast, abs_mul] at hlaw
   exact hlaw
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
-/-- The proof of `Tensor.matVecMul_error_le` (`Rounding/Tensor.lean`). -/
+/-- The proof of `Tensor.Lemmas.matVecMul_error_le` (`Rounding/Tensor.lean`). -/
 theorem matVecMul_error_le (A : Tensor R (I × J)) (x : Tensor R J)
     (i : I) (hfin : ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
@@ -256,8 +258,8 @@ private theorem matMul_entry_error_le (A : Tensor R (I × J))
     B.flat ((Layout.rowMajor h(nJ, nL)).cast h(nJ, nL) h(nJ * nL * 1)).unitBatch
     ⟨h(), trivial⟩ (FinHTuple.ofIndex i) (FinHTuple.ofIndex k) (by rwa [← hout]) hn
   simp only [atLayout_def] at hlaw
-  rw [← FinHTuple.sum_ofIndex (I := J), ← FinHTuple.sum_ofIndex (I := J), ← hout] at hlaw
-  simp only [LawfulRoundingROps.toReal_one, one_mul, abs_one, FinHTupleMap.eval_unitBatch] at hlaw
+  rw [← FinHTuple.Lemmas.sum_ofIndex (I := J), ← FinHTuple.Lemmas.sum_ofIndex (I := J), ← hout] at hlaw
+  simp only [LawfulRoundingROps.toReal_one, one_mul, abs_one, FinHTupleMap.Lemmas.eval_unitBatch] at hlaw
   convert hlaw using 3
   all_goals try rfl
   all_goals refine Finset.sum_congr rfl fun j _ => ?_
@@ -266,7 +268,7 @@ private theorem matMul_entry_error_le (A : Tensor R (I × J))
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
-/-- The proof of `Tensor.matMul_error_le` (`Rounding/Tensor.lean`). -/
+/-- The proof of `Tensor.Lemmas.matMul_error_le` (`Rounding/Tensor.lean`). -/
 theorem matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
     (i : I) (k : L)
     (hfin : ROps.IsFinite ((A *ᵥ B)[i, k]))

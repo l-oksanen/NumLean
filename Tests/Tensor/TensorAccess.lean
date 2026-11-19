@@ -3,7 +3,7 @@ module
 public import NumLean
 public meta import NumLean
 
-/-! `Tensor.ofArray` and `Tensor.toArray` (`NumLean/Tensor/Convert.lean`): a tensor of scalars
+/-! `Tensor.ofArray` and `Tensor.toArray` (`NumLean/Tensor/Basic.lean`): a tensor of scalars
 from a flat array of the right size (entries in the order of `IndexType.toFin`, row-major for
 products) and back. At `Float64` they are bit-equal to the `Tensor.ofFn` references and
 `toArray` returns the array bit for bit. -/
@@ -42,7 +42,7 @@ example (a : Array ℝ) (h : a.size = 3) (i : Fin 3) :
     (Tensor.ofArray a h : ℝ^[3])[i] = a[i.val] := by simp [IndexType.toFin]
 
 example (x : Float64^[4]) : x.toArray.size = 4 := by simp
-example (x : Float64^[4]) : Tensor.ofArray x.toArray (Tensor.size_toArray x) = x := by simp
+example (x : Float64^[4]) : Tensor.ofArray x.toArray (Tensor.Lemmas.size_toArray x) = x := by simp
 example (a : Array Float64) (h : a.size = 4) :
     (Tensor.ofArray a h : Float64^[4]).toArray = a := by simp
 

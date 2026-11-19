@@ -3,7 +3,7 @@ module
 public import NumLean.Interface.Spec.LayoutMap
 public import NumLean.Interface.Spec.LayoutMapLemmas
 public import NumLean.Index.Layout
-public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.FinHTuple.MapLemmas
 public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.ShapeLemmas
@@ -54,7 +54,7 @@ def tensorAxpy [Add K] [Mul K] (a : K)
     (ys : Vector K m) (ymap : Layout shape h(m))
     (_hymap : ymap.Injective) : Vector K m :=
   Layout.map ymap ys fun i yi => yi + a * getElem xs (xmap i : Nat) (by
-    simpa using xmap.eval_toScalar_lt i.val i.isLt)
+    simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt xmap) i.val i.isLt)
 
 
 /-- `tensorAxpy` within one vector: `data[dstMap i] := data[dstMap i] + a * data[srcMap i]`, with
@@ -79,7 +79,7 @@ def tensorMul [Mul K]
     (ys : Vector K m) (ymap : Layout shape h(m))
     (_hymap : ymap.Injective) : Vector K m :=
   Layout.map ymap ys fun i yi => yi * getElem xs (xmap i : Nat) (by
-    simpa using xmap.eval_toScalar_lt i.val i.isLt)
+    simpa using (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt xmap) i.val i.isLt)
 
 
 /-- Add an outer product of two vectors to a matrix. -/
@@ -94,9 +94,9 @@ def tensorGer [Add K] [Mul K] {an xn yn : Nat}
     match ij with
     | ⟨.prod i j, _hij⟩ =>
         Aij + alpha * getElem x (xmap i : Nat) (by
-          exact xmap.eval_toScalar_lt i _hij.1) *
+          exact (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt xmap) i _hij.1) *
           getElem y (ymap j : Nat) (by
-            exact ymap.eval_toScalar_lt j _hij.2)
+            exact (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt ymap) j _hij.2)
 
 
 section Star
@@ -130,10 +130,10 @@ def tensorGemv (beta : Option K)
   Layout.map ymap y fun i yi =>
     let s := alpha * (Fold.fold (0...cols) 0 fun j _hj acc =>
       acc + starIf conjA (getElem A (amap (i.val.prod j) : Nat) (by
-        apply amap.eval_toScalar_lt
+        apply (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt amap)
         exact ⟨i.isLt, (HTuple.Range.lt_of_mem_zero_range _hj)⟩)) *
         getElem x (xmap j : Nat) (by
-          exact xmap.eval_toScalar_lt_of_mem j _hj))
+          exact (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt_of_mem xmap) j _hj))
     match beta with
     | some β => s + β * yi
     | none => s
@@ -148,7 +148,7 @@ def tensorGemvNew
     (A : Vector K an) (amap : Layout (.prod rows cols) h(an))
     (x : Vector K xn) (xmap : Layout cols h(xn)) : Vector K rows.numel :=
   tensorGemv conjA alpha none A amap x xmap (Vector.replicate _ 0)
-    (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.injective_rowMajorMap rows)
+    (FinHTupleMap.rowMajorMap rows) (FinHTupleMap.Lemmas.injective_rowMajorMap rows)
 
 end Gemv
 
@@ -177,10 +177,10 @@ def tensorGemm (beta : Option K)
     | ⟨.prod b (.prod i j), _hij⟩ =>
         let s := alpha * (Fold.fold (0...ks) 0 fun k _hk acc =>
           acc + starIf conjA (getElem A (amap (b.prod (i.prod k)) : Nat) (by
-            apply amap.eval_toScalar_lt
+            apply (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt amap)
             exact ⟨_hij.1, _hij.2.1, (HTuple.Range.lt_of_mem_zero_range _hk)⟩)) *
             starIf conjB (getElem B (bmap (b.prod (k.prod j)) : Nat) (by
-              apply bmap.eval_toScalar_lt
+              apply (NumLean.FinHTupleMap.Lemmas.eval_toScalar_lt bmap)
               exact ⟨_hij.1, (HTuple.Range.lt_of_mem_zero_range _hk), _hij.2.2⟩)))
         match beta with
         | some β => s + β * Cij
@@ -198,7 +198,7 @@ def tensorGemmNew
     Vector K (bs.prod (is.prod js)).numel :=
   tensorGemm conjA conjB alpha none A amap B bmap (Vector.replicate _ 0)
     (FinHTupleMap.rowMajorMap (bs.prod (is.prod js)))
-    (FinHTupleMap.injective_rowMajorMap _)
+    (FinHTupleMap.Lemmas.injective_rowMajorMap _)
 
 end Gemm
 

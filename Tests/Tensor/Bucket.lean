@@ -1,10 +1,12 @@
 module
 
-public import NumLean.Tensor.Bucket
-public import NumLean.Storage.Internal.HasFlatReprProd
+public import NumLean.Tensor.IndirectLemmas
+public import NumLean.Storage.HasFlatRepr.Instances
 import Mathlib.Tactic
 
 @[expose] public section
+
+open NumLean.Tensor.Lemmas
 
 open NumLean NumLean.Tensor
 
@@ -52,7 +54,7 @@ def valid : Bucketed 3 5 where
 def values : Tensor Nat (Fin 5) := Tensor.ofVector #v[10, 20, 30, 40, 50]
 
 example : (valid.gather values)[(0 : Fin 5)] = values[valid.sourceMap.get 0] := by
-  exact valid.getElem_gather values 0
+  exact (Tensor.Lemmas.Bucketed.getElem_gather valid) values 0
 
 example : (valid.toRagged values).offsets = valid.offsets := rfl
 
@@ -129,7 +131,7 @@ def emptyInputChecks : Bool :=
   | none => false
 
 example : Tensor.bucket? 2 invalidKeys = none := by
-  apply Tensor.bucket?_eq_none_of_key_out_of_range 2 invalidKeys ⟨1, by
+  apply Tensor.Lemmas.bucket?_eq_none_of_key_out_of_range 2 invalidKeys ⟨1, by
     simp [invalidKeys]⟩
   simp [invalidKeys]
 

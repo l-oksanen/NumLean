@@ -74,7 +74,7 @@ The bounds are proved by `get_elem_tactic` through `idx_bounds`. Overflow is a h
 (`n < 2^63`), never part of the type. The simp normal form is raw `Nat` on `Fin` tensors and raw `Int` on `Idx`
 tensors; a tensor's own typed index stays typed.
 
-There are two loops over integer ranges (`Loop/IdxRange.lean`). Form 1, `for_all (i : Idx64 lo hi) in a...b`, has a
+There are two loops over integer ranges (`Loop/Range/Idx.lean`). Form 1, `for_all (i : Idx64 lo hi) in a...b`, has a
 static proof `hfits` that the range fits the width. Form 2, `for_all (i : Idx lo hi) in a...b`, does one run-time check.
 
 Run-time advice:
@@ -84,8 +84,8 @@ Run-time advice:
 * element access by integer index is for code that is index arithmetic by nature (stencils, assembly); whole-array
   work stays in the kernels.
 
-Files to read: `Index/Idx.lean`, `Index/IdxMachine.lean`, `Index/Instances/Idx.lean`,
-`Index/Instances/UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Loop/IdxRange.lean`, and the tests
+Files to read: `Index/Idx.lean`, `Index/Idx/Machine.lean`, `Index/Idx/InstancesLemmas.lean`,
+`Index/UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Loop/Range/Idx.lean`, and the tests
 `Tests/Index/Idx.lean`, `Tests/Index/RawIndex.lean`, `Tests/Loop/IdxForAll.lean`, `Tests/IR/IdxIR.lean`.
 
 # Sparse formats
@@ -129,13 +129,15 @@ by `scripts/lint-layout.sh --agents`.
 
 ## The three tiers
 
-* **Tier 1, to read: `X.lean`.** The classes, types, definitions and notation of one topic, with the
-  statements that say what they mean or guarantee. A file is at most about 300 lines. Reading tier 1 is
+* **Tier 1, to read: `X.lean`, and `X/Y.lean`.** The classes, types, definitions and notation of one topic, with the
+  statements that say what they mean or guarantee. There is no hard size limit; a file past about
+  1000 lines deserves a look and one past 2000 most likely wants splitting. Reading tier 1 is
   enough to know what a topic offers; each file starts with what it offers and where its lemmas are.
-* **Tier 2, to search: `XLemmas.lean`** next to `X.lean` (a folder `XLemmas/` when it grows past about 500
-  lines). Public lemmas used by name or by `simp`, and routine instances. Other tier-2 forms are the
-  folders `Bridge/` (connections to Mathlib's structures), `Instances/`, and a folder named after a tier-1
-  file that has content of its own (`Index/HTuple/`, `Storage/HasFlatRepr/`, `Scalar/AdaptiveFloat/`).
+  A type whose API spans several files has a folder named after it next to its core file, as in
+  Mathlib: `Index/HTuple.lean` is the type, `Index/HTuple/Algebra.lean` builds on it.
+* **Tier 2, to search: `XLemmas.lean`** next to `X.lean` (a folder `XLemmas/` when it grows too
+  large, usually past about 2000 lines). Public lemmas used by name or by `simp`, and routine instances. Another tier-2 form is the
+  folder `Bridge/` (connections to Mathlib's structures).
 * **Tier 3, not to read: `Internal/`.** Proofs, loop bodies and their invariants, unsafe and native
   run-time code, proof toolkits, per-type tables. It can be imported and reused, but nothing there is
   needed to understand the API.
@@ -151,6 +153,13 @@ the lines per topic.
   unsafe code) is in `Internal/`. Generated code is checked by the IR tests and `scripts/codegen_check.py`.
 * Tier 1 lists, in one line each, the instances a reader should know about (a scalar satisfies a contract,
   `Tensor` is a module); the constructions are in tiers 2 and 3.
+* Theorems about a type are in the namespace `<Type>.Lemmas`, with nested types below it
+  (`Tensor.Lemmas.getElem_ofFn`, `Tensor.Lemmas.View.getElem_extract`), so that `x.` completion offers the
+  functions to call, not the theorems; `open NumLean.Tensor.Lemmas` gives back the short names. A tier-1
+  file keeps only the theorems its own definitions need (bounds, `@[csimp]`, `@[grind]` side conditions),
+  also in `Lemmas`. `Tensor/` is the model: its tier-1 files `Basic`, `Operations`, `Indirect`, `LinAlg`, `View`,
+  `Lookup`, `NDArray` hold the functions, each `…Lemmas.lean` next to them the theorems.
+  The full rules and a rubric to check a folder against are in `ai/skills/code-structure/SKILL.md`.
 * Imports follow the folders, not the tiers: any file may import an `Internal/` file.
 * `scripts/fix-imports.sh` generates the umbrella `Topic.lean` of each topic, which imports every module
   of the folder, and `NumLean.lean`, which imports the topics. Import `NumLean` or a topic umbrella.
@@ -173,13 +182,12 @@ the lines per topic.
   definitions that the laws are stated against; `Host.lean` lists the host CPU instances, which are in
   `Host/Internal/`. A class belongs here only if the author of an implementation has to provide or read it.
 * `Kernel/`: kernel expressions, their C printers and the `compile_kernel` tactic.
-* `Tensor/`: `Tensor`, its notation, views, reshapes, gathers, scatters and maps, the compressed layout of CSR and
-  CSC (`Compressed.lean`) and the radix sort (`RadixSort.lean`), and under `Algebra/` its products and its module and
-  normed structures.
+* `Tensor/`: `Tensor`, its notation, views, reshapes, gathers, scatters, maps and reductions, linear
+  interpolation, `logsumexp` and `softmax`, the compressed layout of CSR and CSC (`Compressed.lean`) and the
+  radix sort (`RadixSort.lean`), and under `Algebra/` its module and normed structures.
 * `SmallTensor/`: tensors of static shape that live in registers, with determinant, permanent and cross
   product.
 * `Sparse/`: sparse vectors, COO tensors and CSR and CSC matrices, with their conversions, products, diagonal,
   submatrix and symmetry checks (see `# Sparse formats`).
-* `Algorithms/`: example algorithms written once for every scalar (`linearInterp`, `logsumexp`, `softmax`).
 * Not tiered: `Mathlib/` (results that Mathlib does not have, in Mathlib's folder structure and with no
   NumLean type), `Meta/` (metaprogramming helpers) and `Tactic/` (tactics).

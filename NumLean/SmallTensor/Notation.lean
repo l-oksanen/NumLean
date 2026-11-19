@@ -1,6 +1,6 @@
 module
 
-public import NumLean.SmallTensor.GetElemLemmas
+public import NumLean.SmallTensor.Basic
 public import NumLean.Tensor.Internal.Notation.Elab
 public meta import NumLean.Tensor.Internal.Notation.Elab
 public import Lean.Elab.Term
@@ -29,8 +29,11 @@ The adapters destructure the multi-index (`FinHTuple.toFin1`/`toFin2`, which fol
 indices of the generated `ofFn`) and apply the body as `inline (f i j)`: the body is used once per
 component, and without the marker it is lambda-lifted. A body that does not depend on the
 binders (`⊞ _ => c`) elaborates to `SmallTensor.const c`: `ofFn` of a constant function does not compile at
-a covered shape (see `Ops.lean`), and every fill goes through `const`. App unexpanders print `ofFn`,
+a covered shape (see `Operations.lean`), and every fill goes through `const`. App unexpanders print `ofFn`,
 `ofFn1` and `ofFn2` back as `⊞ …`.
+
+The theorems (`getElem_ofFn1`, `getElem_ofFn2`, `FinHTuple.Lemmas.toFin1_ix1`, …) are in
+`SmallTensor/BasicLemmas.lean`.
 -/
 
 @[expose] public section
@@ -51,15 +54,6 @@ variable {m n : Nat}
 @[inline] def toFin2 : FinHTuple h(m, n) → Fin m × Fin n
   | ⟨.prod (.leaf i) (.leaf j), h⟩ => (⟨i, h.1⟩, ⟨j, h.2⟩)
 
-@[simp] theorem toFin1_ix1 (i : Fin n) : toFin1 (ix1 i) = i := rfl
-
-/-- The destructuring `toFin1` is `FinHTuple.toFin`. -/
-theorem toFin1_eq_toFin (i : FinHTuple h(n)) : toFin1 i = i.toFin := by
-  calc toFin1 i = toFin1 (ix1 i.toFin) := by rw [ix1_eq_ofFin, FinHTuple.ofFin_toFin]
-    _ = i.toFin := toFin1_ix1 _
-
-@[simp] theorem toFin2_ix2 (i : Fin m) (j : Fin n) : toFin2 (ix2 i j) = (i, j) := rfl
-
 end FinHTuple
 
 namespace SmallTensor
@@ -69,21 +63,13 @@ variable {m n : Nat}
 
 /-- The vector with components `f i`, `i : Fin n`. The application of `f` is marked `inline`:
 `f` is used once per component, and without the marker it is lambda-lifted. -/
-@[inline] def ofFn1 (f : Fin n → R) : SmallTensor R h(n) :=
+@[inline] def ofFn1 (f : Fin n → R) : R^⟦n⟧ :=
   SmallTensor.ofFn fun i => inline (f (FinHTuple.toFin1 i))
 
 /-- The matrix with entries `f i j`, `i : Fin m`, `j : Fin n`; `f` is applied under `inline`, as in
 `ofFn1`. -/
-@[inline] def ofFn2 (f : Fin m → Fin n → R) : SmallTensor R h(m, n) :=
+@[inline] def ofFn2 (f : Fin m → Fin n → R) : R^⟦m, n⟧ :=
   SmallTensor.ofFn fun ij => match FinHTuple.toFin2 ij with | (i, j) => inline (f i j)
-
-@[simp] theorem getElem_ofFn1 (f : Fin n → R) (i : ℕ) (hi : i < n) :
-    (ofFn1 f : SmallTensor R h(n))[i] = f ⟨i, hi⟩ :=
-  SmallTensorOps.get_ofFn _ _
-
-@[simp] theorem getElem_ofFn2 (f : Fin m → Fin n → R) (i j : ℕ) (hi : i < m)
-    (hj : j < n) : (ofFn2 f : SmallTensor R h(m, n))[i, j] = f ⟨i, hi⟩ ⟨j, hj⟩ :=
-  SmallTensorOps.get_ofFn _ _
 
 end SmallTensor
 

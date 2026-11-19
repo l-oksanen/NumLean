@@ -4,7 +4,7 @@ public import NumLean.Mathlib.Data.Vector.Algebra
 public import NumLean.Storage.SetElem
 public import NumLean.Interface.Spec.LayoutMap
 public import NumLean.Interface.Spec.LayoutMapLemmas
-public import NumLean.Index.Instances.Vector
+public import NumLean.Index.OrderLemmas
 public import NumLean.Interface.Spec.TensorAlgebra
 public import NumLean.Interface.Spec.TensorKernel
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
@@ -14,15 +14,15 @@ public import NumLean.Interface.Spec.TensorType
 public import NumLean.Interface.Spec.TensorTypeLemmas
 public import NumLean.Interface.Spec.TensorScatter
 public import NumLean.Interface.Spec.TensorScatterLemmas
-public import NumLean.Loop.HTupleRange
+public import NumLean.Loop.Range.HTuple
 public meta import NumLean.Index.HTuple
 public meta import NumLean.Index.HTupleLemmas
-public meta import NumLean.Index.HTupleNotation
-public meta import NumLean.Index.HTuple.Refines
+public meta import NumLean.Index.HTuple.Notation
+public meta import NumLean.Index.HTuple.RefinesLemmas
 public meta import NumLean.Index.Internal.Descriptor
-public meta import NumLean.Index.Range
-public meta import NumLean.Index.RangeLemmas
-public meta import NumLean.Loop.HTupleRange
+public meta import NumLean.Index.HTuple.Range
+public meta import NumLean.Index.HTuple.RangeLemmas
+public meta import NumLean.Loop.Range.HTuple
 
 @[expose] public section
 

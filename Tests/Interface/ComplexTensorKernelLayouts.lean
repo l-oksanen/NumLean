@@ -37,13 +37,13 @@ def mkC (n seed : Nat) : Tensor Complex64 (Fin n) :=
 /-- Rank 2, column-major (transposed) layout of the `3 × 4` index space. -/
 abbrev colT : Layout h(3, 4) h(3 * 4) := FinHTupleMap.colMajorMap h(3, 4)
 
-theorem injective_colT : colT.Injective := (FinHTupleMap.bijective_colMajorMap _).1
+theorem injective_colT : colT.Injective := (FinHTupleMap.Lemmas.bijective_colMajorMap _).1
 
 /-- Rank 2, row-major layout of the `3 × 4` index space (the destination of the transposed
 source). -/
 abbrev rowT : Layout h(3, 4) h(3 * 4) := FinHTupleMap.rowMajorMap h(3, 4)
 
-theorem injective_rowT : rowT.Injective := FinHTupleMap.injective_rowMajorMap _
+theorem injective_rowT : rowT.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap _
 
 /-- Rank 2, transposed (column-major) source with offset in `h(5, 6)`. -/
 abbrev srcT : Layout h(3, 4) h(5 * 6) :=
@@ -159,13 +159,13 @@ def maxCase {m n : Nat} (xmap : Layout h(m + 1) h(n)) : Bool :=
 
 /-! ### `tensorMap` -/
 
-#guard mapCase (Layout.id h(7)) (Layout.injective_id _)
+#guard mapCase (Layout.id h(7)) (Layout.Lemmas.injective_id _)
 #guard mapCase (s1 4 11 2 2) (injective_s1 _)
 #guard mapCase colT injective_colT
 
 /-! ### `tensorZip` -/
 
-#guard zipCase (Layout.id h(7)) (Layout.injective_id _) (Layout.id h(7))
+#guard zipCase (Layout.id h(7)) (Layout.Lemmas.injective_id _) (Layout.id h(7))
 #guard zipCase (s1 4 11 2 2) (injective_s1 _) (s1 4 15 3 3)
 #guard zipCase rowT injective_rowT srcT
 #guard zipCase colT injective_colT srcT

@@ -8,7 +8,7 @@ public import NumLean.Algebra.Bridge.Ring
 public import NumLean.Algebra.Equiv
 public import NumLean.Algebra.Field
 public import NumLean.Algebra.Group
-public import NumLean.Algebra.Instances.Prod
+public import NumLean.Algebra.Prod
 public import NumLean.Algebra.Module
 public import NumLean.Algebra.Normed
 public import NumLean.Algebra.NormedLemmas
@@ -25,7 +25,7 @@ files carry the laws that floats violate (exact arithmetic). `Equiv.lean` transp
 along an `Equiv`.
 
 The connections to Mathlib's structures (`AddCommGroup`, `Ring`, `Field`, `Module`, `NormedField`, …)
-are in `Bridge/`; the instances for products are in `Instances/Prod.lean`. The lemmas on the normed
+are in `Bridge/`; the instances for products are in `Prod.lean`. The lemmas on the normed
 classes are in `NormedLemmas.lean`.
 -/
 

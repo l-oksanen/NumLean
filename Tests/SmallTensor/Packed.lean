@@ -3,29 +3,29 @@ module
 public import NumLean.SmallTensor.Internal.Packed
 public import NumLean.Storage.Buffer
 public import NumLean.Storage.BufferLemmas
-public import NumLean.Storage.BufferOps
-public import NumLean.Storage.BufferOpsLemmas
+public import NumLean.Storage.Buffer.Ops
+public import NumLean.Storage.Buffer.OpsLemmas
 public import NumLean.Storage.Internal.BufferOps
-public import NumLean.Storage.BufferBuild
-public import NumLean.Storage.BufferBuildLemmas
+public import NumLean.Storage.Buffer.Build
+public import NumLean.Storage.Buffer.BuildLemmas
 public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
-public import NumLean.Interface.Host.Internal.Buffer
+public import NumLean.Interface.Host.Buffer
 public import NumLean.Meta.CodegenCheck
 public meta import NumLean.Meta.CodegenCheck
 public meta import NumLean.SmallTensor.Internal.Packed
 public meta import NumLean.Storage.Buffer
 public meta import NumLean.Storage.BufferLemmas
-public meta import NumLean.Storage.BufferOps
-public meta import NumLean.Storage.BufferOpsLemmas
+public meta import NumLean.Storage.Buffer.Ops
+public meta import NumLean.Storage.Buffer.OpsLemmas
 public meta import NumLean.Storage.Internal.BufferOps
-public meta import NumLean.Storage.BufferBuild
-public meta import NumLean.Storage.BufferBuildLemmas
+public meta import NumLean.Storage.Buffer.Build
+public meta import NumLean.Storage.Buffer.BuildLemmas
 public meta import NumLean.Storage.Internal.BufferBuild
 public meta import NumLean.Storage.Internal.BufferBuildMap
 public meta import NumLean.Storage.Internal.BufferBuildBlocks
-public meta import NumLean.Interface.Host.Internal.Buffer
+public meta import NumLean.Interface.Host.Buffer
 
 @[expose] public section
 
@@ -54,13 +54,13 @@ example (f : Fin 25 → Float) (i : Fin 25) : (Packed.ofFn (Ks := Buffer Float) 
 
 example (f : FinHTuple h(5, 5) → Float) (i : FinHTuple h(5, 5)) :
     (Packed.ofFn (Ks := Buffer Float) fun k =>
-        f ⟨HTuple.rowMajorUnflatten h(5, 5) k, HTuple.rowMajorUnflatten_lt _ k.2⟩).read
-      ⟨i.val.rowMajorIndex h(5, 5), HTuple.rowMajorIndex_lt_numel i.isLt⟩ = f i :=
+        f ⟨HTuple.rowMajorUnflatten h(5, 5) k, HTuple.Lemmas.rowMajorUnflatten_lt _ k.2⟩).read
+      ⟨i.val.rowMajorIndex h(5, 5), HTuple.Lemmas.rowMajorIndex_lt_numel i.isLt⟩ = f i :=
   Packed.read_rowMajorIndex_ofFn _ f i
 
 example (x : Packed (Buffer Float) (HTuple.numel h(5, 5))) :
     Packed.ofFn (fun k => x.read ⟨(HTuple.rowMajorUnflatten h(5, 5) k).rowMajorIndex h(5, 5),
-      HTuple.rowMajorIndex_lt_numel (HTuple.rowMajorUnflatten_lt _ k.2)⟩) = x :=
+      HTuple.Lemmas.rowMajorIndex_lt_numel (HTuple.Lemmas.rowMajorUnflatten_lt _ k.2)⟩) = x :=
   Packed.ofFn_read_rowMajorIndex _ x
 
 @[noinline] def readLit (x : P) : Float := x.read ⟨7, by decide⟩

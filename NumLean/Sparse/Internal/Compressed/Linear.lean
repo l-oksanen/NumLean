@@ -2,7 +2,7 @@ module
 
 public import NumLean.Tensor.Compressed
 public import NumLean.Tensor.CompressedLemmas
-public import NumLean.Tensor.Bucket
+public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Tensor.Internal.Compressed.Positions
 public import NumLean.Sparse.SparseVector
 

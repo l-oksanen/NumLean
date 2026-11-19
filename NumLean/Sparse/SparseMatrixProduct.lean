@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CscMatrix
-public import NumLean.Tensor.Algebra.ProductsLemmas
+public import NumLean.Tensor.LinAlgLemmas
 public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Sparse.Internal.SparseMatrixProduct.Spec
 public import NumLean.Sparse.Internal.SparseMatrixProduct.RowDispatch

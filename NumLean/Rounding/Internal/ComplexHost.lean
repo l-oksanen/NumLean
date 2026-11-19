@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interface.Host.Internal.TensorAlgebra
+public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Interface.Spec.TensorAlgebraFoldl
 public import NumLean.Rounding.ComplexInterface
 public import NumLean.Rounding.Internal.ComplexLoopBounds
@@ -116,10 +116,10 @@ theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps 
     rw [e] at hfin ⊢
     have key := LawfulRoundingRCOps.norm_foldl_zero_add_error_le
       (NumLean.entries ((0 : Shape r)...shape)) (fun a => xs.atLayout xmap (FinHTuple.ofEntry a))
-      hfin (by rwa [FinHTuple.length_entries_zeroRange])
+      hfin (by rwa [FinHTuple.Lemmas.length_entries_zeroRange])
     dsimp only at key
-    rwa [FinHTuple.length_entries_zeroRange, FinHTuple.sum_map_entries_ofEntry shape x',
-      FinHTuple.sum_map_entries_ofEntry shape (fun j => ‖x' j‖)] at key
+    rwa [FinHTuple.Lemmas.length_entries_zeroRange, FinHTuple.Lemmas.sum_map_entries_ofEntry shape x',
+      FinHTuple.Lemmas.sum_map_entries_ofEntry shape (fun j => ‖x' j‖)] at key
   tensorDot_error_le {r _ _ shape} xs xmap ys ymap := by
     intro N u γ s x' y' hfin hn
     have e : s = _ := tensorDot_eq_foldl xs xmap ys ymap
@@ -127,11 +127,11 @@ theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps 
     have key := LawfulRoundingRCOps.norm_foldl_zero_add_star_mul_error_le
       (NumLean.entries ((0 : Shape r)...shape)) (fun a => xs.atLayout xmap (FinHTuple.ofEntry a))
       (fun a => ys.atLayout ymap (FinHTuple.ofEntry a)) hfin
-      (by rwa [FinHTuple.length_entries_zeroRange])
+      (by rwa [FinHTuple.Lemmas.length_entries_zeroRange])
     dsimp only at key
-    rwa [FinHTuple.length_entries_zeroRange,
-      FinHTuple.sum_map_entries_ofEntry shape (fun j => (starRingEnd ℂ) (x' j) * y' j),
-      FinHTuple.sum_map_entries_ofEntry shape (fun j => ‖x' j‖ * ‖y' j‖)] at key
+    rwa [FinHTuple.Lemmas.length_entries_zeroRange,
+      FinHTuple.Lemmas.sum_map_entries_ofEntry shape (fun j => (starRingEnd ℂ) (x' j) * y' j),
+      FinHTuple.Lemmas.sum_map_entries_ofEntry shape (fun j => ‖x' j‖ * ‖y' j‖)] at key
   tensorScal_error_le a xs xmap hxmap i := by
     intro μ κ out a' x' hfin hu2
     have e : out = _ := atLayout_tensorScal a xs xmap hxmap i
@@ -163,11 +163,11 @@ theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps 
       (fun a => A.atLayout amap (i.prod (FinHTuple.ofEntry a)))
       (fun a => x.atLayout xmap (FinHTuple.ofEntry a)) alpha beta (y.atLayout ymap i) out
       (atLayout_tensorGemv conjA alpha beta A amap x xmap y ymap hymap i) hfin
-      (by rwa [FinHTuple.length_entries_zeroRange])
+      (by rwa [FinHTuple.Lemmas.length_entries_zeroRange])
     simp only [starIf_false] at key
-    rwa [FinHTuple.length_entries_zeroRange,
-      FinHTuple.sum_map_entries_ofEntry cols (fun j => A' j * x' j),
-      FinHTuple.sum_map_entries_ofEntry cols (fun j => ‖A' j‖ * ‖x' j‖)] at key
+    rwa [FinHTuple.Lemmas.length_entries_zeroRange,
+      FinHTuple.Lemmas.sum_map_entries_ofEntry cols (fun j => A' j * x' j),
+      FinHTuple.Lemmas.sum_map_entries_ofEntry cols (fun j => ‖A' j‖ * ‖x' j‖)] at key
   tensorGemm_error_le {_ _ _ _ _ _ rk _ _ _ ks} conjA conjB alpha beta A amap B bmap C cmap hcmap
       b i j := by
     intro N u γ μ κ out α' β' A' B' C' hfin hn
@@ -176,37 +176,37 @@ theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps 
       (fun a => B.atLayout bmap (b.prod ((FinHTuple.ofEntry a).prod j))) alpha beta
       (C.atLayout cmap (b.prod (i.prod j))) out
       (atLayout_tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap b i j) hfin
-      (by rwa [FinHTuple.length_entries_zeroRange])
+      (by rwa [FinHTuple.Lemmas.length_entries_zeroRange])
     dsimp only at key
-    rwa [FinHTuple.length_entries_zeroRange,
-      FinHTuple.sum_map_entries_ofEntry ks (fun k => A' k * B' k),
-      FinHTuple.sum_map_entries_ofEntry ks (fun k => ‖A' k‖ * ‖B' k‖)] at key
+    rwa [FinHTuple.Lemmas.length_entries_zeroRange,
+      FinHTuple.Lemmas.sum_map_entries_ofEntry ks (fun k => A' k * B' k),
+      FinHTuple.Lemmas.sum_map_entries_ofEntry ks (fun k => ‖A' k‖ * ‖B' k‖)] at key
   tensorGemvNew_error_le {_ _ _ rc _ cols} conjA alpha A amap x xmap i := by
     intro N u γ μ κ out α' A' x' hfin hn
     have key := norm_starIf_entry_error_le (NumLean.entries ((0 : Shape rc)...cols)) conjA false
       (fun a => A.atLayout amap (i.prod (FinHTuple.ofEntry a)))
       (fun a => x.atLayout xmap (FinHTuple.ofEntry a)) alpha none 0 out
       (getElem_tensorGemvNew_eq_foldl conjA alpha A amap x xmap i) hfin
-      (by rwa [FinHTuple.length_entries_zeroRange])
+      (by rwa [FinHTuple.Lemmas.length_entries_zeroRange])
     simp only [starIf_false] at key
     simp only [Option.map_none, Option.getD_none, zero_mul, add_zero, _root_.norm_zero,
       mul_zero] at key
-    rwa [FinHTuple.length_entries_zeroRange,
-      FinHTuple.sum_map_entries_ofEntry cols (fun j => A' j * x' j),
-      FinHTuple.sum_map_entries_ofEntry cols (fun j => ‖A' j‖ * ‖x' j‖)] at key
+    rwa [FinHTuple.Lemmas.length_entries_zeroRange,
+      FinHTuple.Lemmas.sum_map_entries_ofEntry cols (fun j => A' j * x' j),
+      FinHTuple.Lemmas.sum_map_entries_ofEntry cols (fun j => ‖A' j‖ * ‖x' j‖)] at key
   tensorGemmNew_error_le {_ _ _ _ _ rk _ _ _ ks} conjA conjB alpha A amap B bmap b i j := by
     intro N u γ μ κ out α' A' B' hfin hn
     have key := norm_starIf_entry_error_le (NumLean.entries ((0 : Shape rk)...ks)) conjA conjB
       (fun a => A.atLayout amap (b.prod (i.prod (FinHTuple.ofEntry a))))
       (fun a => B.atLayout bmap (b.prod ((FinHTuple.ofEntry a).prod j))) alpha none 0 out
       (getElem_tensorGemmNew_eq_foldl conjA conjB alpha A amap B bmap b i j) hfin
-      (by rwa [FinHTuple.length_entries_zeroRange])
+      (by rwa [FinHTuple.Lemmas.length_entries_zeroRange])
     dsimp only at key
     simp only [Option.map_none, Option.getD_none, zero_mul, add_zero, _root_.norm_zero,
       mul_zero] at key
-    rwa [FinHTuple.length_entries_zeroRange,
-      FinHTuple.sum_map_entries_ofEntry ks (fun k => A' k * B' k),
-      FinHTuple.sum_map_entries_ofEntry ks (fun k => ‖A' k‖ * ‖B' k‖)] at key
+    rwa [FinHTuple.Lemmas.length_entries_zeroRange,
+      FinHTuple.Lemmas.sum_map_entries_ofEntry ks (fun k => A' k * B' k),
+      FinHTuple.Lemmas.sum_map_entries_ofEntry ks (fun k => ‖A' k‖ * ‖B' k‖)] at key
 
 end ArrayType
 

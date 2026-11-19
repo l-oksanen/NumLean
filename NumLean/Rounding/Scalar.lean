@@ -69,7 +69,8 @@ Each basic operation returns the exact result up to the relative error `u`; `*`,
 literals have the extra absolute error `η` (underflow); `+` and `-` are exact in the underflow
 range, so they have no `η`. All bounds are conditional on the result being finite, and non-finite
 values propagate through `+ - *` (`isFinite_add`, …). `neg`, `abs`, `max`, `min`, `≤`, `<`,
-`floor`, `ceil`, `round` and `0 + a` are exact.
+`floor`, `ceil`, `round` and `0 + a` are exact. Literals (`ofScientific_error_le`), `Nat.cast`
+(`natCast_error_le`) and `π` are within the standard model.
 
 `toReal` is a parameter of the class, not a parent, so that it is shared with the exact laws
 (`LawfulROps`) without a diamond. -/
@@ -130,6 +131,11 @@ class LawfulRoundingROps (R : Type u) [ROps R] [ToReal R] : Prop where
     ROps.IsFinite (OfScientific.ofScientific m s e : R) →
     |toReal (OfScientific.ofScientific m s e : R) - scientificValue m s e| ≤
       unitRoundoff R * |scientificValue m s e| + underflowBound R
+  /-- A finite `Nat.cast` is within the standard model of `n`, like a literal (the literal `2` is
+  `Nat.cast 2`, by `instOfNatAtLeastTwo`). Finiteness of `(n : R)` is a hypothesis, as for
+  `ofScientific_error_le`. -/
+  natCast_error_le {n : ℕ} : ROps.IsFinite (n : R) →
+    |toReal (n : R) - n| ≤ unitRoundoff R * n + underflowBound R
   isFinite_pi : ROps.IsFinite (ROps.pi : R)
   pi_error_le : |toReal (ROps.pi : R) - Real.pi| ≤ unitRoundoff R * Real.pi
 

@@ -1,11 +1,11 @@
 module
 
-public import NumLean.Index.Instances.Prod
-public import NumLean.Loop.RangeIso
+public import NumLean.Index.OrderLemmas
+public import NumLean.Loop.Range.Iso
 public import NumLean.Loop.Fold
 public import NumLean.Loop.Range
 public import NumLean.Loop.RangeLemmas
-public import NumLean.Loop.Internal.RcoNative
+public import NumLean.Loop.Range.Rco
 
 /-!
 # `Fold` over products of ranges
@@ -23,10 +23,14 @@ namespace Fold
 
 variable {α : Type u} {β : Type v} [Membership α (Std.Rco α)] [Membership β (Std.Rco β)]
 
-instance instMembershipRcoProd :
-    Membership (α × β) (Std.Rco (α × β)) where
+/-- The construction of the instance `Membership (α × β) (Std.Rco (α × β))` (declared in
+`Loop/Range/RcoLoops.lean`). -/
+@[instance_reducible]
+def Internal.instMembershipRcoProd  : Membership (α × β) (Std.Rco (α × β)) where
   mem xs x := x.1 ∈ (xs.lower.1...xs.upper.1 : Std.Rco α) ∧
     x.2 ∈ (xs.lower.2...xs.upper.2 : Std.Rco β)
+
+attribute [local instance] Internal.instMembershipRcoProd
 
 theorem mem_rco_prod_iff
     {lo hi x : α × β} :
@@ -88,20 +92,26 @@ theorem prodEntries_nodup
       apply Subtype.ext
       exact (congrArg (fun p : {p : α × β // p ∈ ((xs.lower, ys.lower)...(xs.upper, ys.upper) : Std.Rco (α × β))} => p.1.1) hp_b_eq).symm
 
-/-- Row-major fold over a product range: first component is outer, second component is inner. -/
-@[always_inline, inline, default_instance low] instance instFoldEntriesRcoProd :
-    FoldEntries (Std.Rco (α × β)) (α × β) inferInstance where
+/-- The construction of the instance `FoldEntries (Std.Rco (α × β)) (α × β) inferInstance` (declared
+in `Loop/Range/RcoLoops.lean`). -/
+@[always_inline, inline, instance_reducible]
+def Internal.instFoldEntriesRcoProd  : FoldEntries (Std.Rco (α × β)) (α × β) inferInstance where
   entries xs := prodEntries (xs.lower.1...xs.upper.1 : Std.Rco α)
     (xs.lower.2...xs.upper.2 : Std.Rco β)
 
+attribute [local instance] Internal.instFoldEntriesRcoProd
+
 variable [Fold (Std.Rco α)] [Fold (Std.Rco β)]
 
-@[always_inline, inline, default_instance low] instance instFoldRcoProd :
-    Fold (Std.Rco (α × β)) where
+/-- The construction of the instance `Fold (Std.Rco (α × β))` (declared in `Loop/Range/RcoLoops.lean`). -/
+@[always_inline, inline, instance_reducible]
+def Internal.instFoldRcoProd  : Fold (Std.Rco (α × β)) where
   fold xs init f :=
     Fold.fold (xs.lower.1...xs.upper.1 : Std.Rco α) init fun a ha acc =>
       Fold.fold (xs.lower.2...xs.upper.2 : Std.Rco β) acc fun b hb acc =>
         f (a, b) (mem_rco_prod_iff.2 ⟨ha, hb⟩) acc
+
+attribute [local instance] Internal.instFoldRcoProd
 
 theorem fold_rco_prod_eq_outer_inner {γ : Type w}
     (lo hi : α × β) (init : γ)

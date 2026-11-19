@@ -21,8 +21,8 @@ shape, `HTuple.Index p` selects a leaf).
   `get`, `set`,
 * `join` and `split` (an `HTuple` of `HTuple`s against the product profile).
 
-The notation `h(..)` and `hp(..)` is in `NumLean/Index/HTupleNotation.lean`; `numel` and the
-row/column-major index functions are in `NumLean/Index/Range.lean`. The `Profile` size and `tmul`
+The notation `h(..)` and `hp(..)` is in `NumLean/Index/HTuple/Notation.lean`; `numel` and the
+row/column-major index functions are in `NumLean/Index/HTuple/Range.lean`. The `Profile` size and `tmul`
 lemmas, the simp lemmas of the operations above and `joinEquiv` are in
 `NumLean/Index/HTupleLemmas.lean`; the refinement relation on profiles is in
 `NumLean/Index/HTuple/Refines.lean`.
@@ -211,7 +211,7 @@ namespace Index
           have hle : l.size ≤ i.1 := Nat.le_of_not_gt hlt
           omega⟩)
 
-theorem toFin_ofFin : ∀ {p : Profile} (i : Fin p.size), (ofFin p i).toFin = i
+theorem Lemmas.toFin_ofFin : ∀ {p : Profile} (i : Fin p.size), (ofFin p i).toFin = i
   | .unit, i => Fin.elim0 i
   | .leaf, i => by
       fin_cases i
@@ -219,14 +219,14 @@ theorem toFin_ofFin : ∀ {p : Profile} (i : Fin p.size), (ofFin p i).toFin = i
   | .prod l r, i => by
       by_cases hlt : i.1 < l.size
       · apply Fin.ext
-        simp [ofFin, hlt, toFin, toFin_ofFin]
+        simp [ofFin, hlt, toFin, Lemmas.toFin_ofFin]
       · apply Fin.ext
         have hle : l.size ≤ i.1 := Nat.le_of_not_gt hlt
         have hright : i.1 - l.size < r.size := by
           have hi : i.1 < l.size + r.size := by simpa [Profile.size] using i.2
           omega
         have hrec : (ofFin r ⟨i.1 - l.size, hright⟩).toFin = ⟨i.1 - l.size, hright⟩ :=
-          toFin_ofFin (p := r) ⟨i.1 - l.size, hright⟩
+          Lemmas.toFin_ofFin (p := r) ⟨i.1 - l.size, hright⟩
         have hval : (ofFin r ⟨i.1 - l.size, hright⟩).toFin.1 = i.1 - l.size :=
           congrArg Fin.val hrec
         rw [ofFin]
@@ -235,21 +235,21 @@ theorem toFin_ofFin : ∀ {p : Profile} (i : Fin p.size), (ofFin p i).toFin = i
         rw [hval]
         exact Nat.add_sub_of_le hle
 
-theorem ofFin_toFin : ∀ {p : Profile} (i : Index p), ofFin p i.toFin = i
+theorem Lemmas.ofFin_toFin : ∀ {p : Profile} (i : Index p), ofFin p i.toFin = i
   | .unit, i => nomatch i
   | .leaf, .leaf => rfl
   | .prod l r, .left i => by
-      simp [toFin, ofFin, i.toFin.isLt, ofFin_toFin]
+      simp [toFin, ofFin, i.toFin.isLt, Lemmas.ofFin_toFin]
   | .prod l r, .right i => by
       have hnot : ¬ l.size + i.toFin.1 < l.size := by omega
-      simp [toFin, ofFin, hnot, ofFin_toFin]
+      simp [toFin, ofFin, hnot, Lemmas.ofFin_toFin]
 
 /-- Equivalence between hierarchical leaf selectors and flat finite indices. -/
 @[inline] def equivFin (p : Profile) : Index p ≃ Fin p.size where
   toFun := toFin
   invFun := ofFin p
-  left_inv := ofFin_toFin
-  right_inv := toFin_ofFin
+  left_inv := Lemmas.ofFin_toFin
+  right_inv := Lemmas.toFin_ofFin
 
 /-- The leaf selectors of a product profile are those of the left or of the right profile. -/
 def prodEquiv (p q : Profile) : Index (.prod p q) ≃ Index p ⊕ Index q where

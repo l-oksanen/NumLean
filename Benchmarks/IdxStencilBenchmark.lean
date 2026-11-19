@@ -119,7 +119,7 @@ def int64 (n : Nat) (hn : n + 2 < 2 ^ 63) (x : Float^[n + 2]) (y : Float^[n]) : 
   Id.run do
     let mut y := y
     for_all_fast h : i in IdxOf.rcoInt64 0 (n : Int) do
-      have hb := IdxOf.mem_rcoInt64 (lo := 0) (hi := (n : Int)) (by omega) h
+      have hb := IdxOf.Lemmas.mem_rcoInt64 (lo := 0) (hi := (n : Int)) (by omega) h
       have h0 : 0 ≤ i.toInt := hb.1
       have h1 : i.toInt < n := hb.2
       y := setElem y i (x[i] - 2 * x[i + 1] + x[i + 2])
@@ -157,7 +157,7 @@ def fin (n : Nat) (x : Float^[n]) (y : Float^[n]) : Float^[n] := Id.run do
 def int64 (n : Nat) (hn : n < 2 ^ 63) (x : Float^[n]) (y : Float^[n]) : Float^[n] := Id.run do
   let mut y := y
   for_all_fast h : i in IdxOf.rcoInt64 0 (n : Int) do
-    have hb := IdxOf.mem_rcoInt64 (lo := 0) (hi := (n : Int)) (by omega) h
+    have hb := IdxOf.Lemmas.mem_rcoInt64 (lo := 0) (hi := (n : Int)) (by omega) h
     have h0 : 0 ≤ i.toInt := hb.1
     have h1 : i.toInt < n := hb.2
     y := setElem y i x[n.toInt64 - 1 - i]
@@ -232,11 +232,11 @@ def int64 (m n : Nat) (hm : m + 2 < 2 ^ 63) (hn : n + 2 < 2 ^ 63) (A : Float^[m 
     (B : Float^[m, n]) : Float^[m, n] := Id.run do
   let mut B := B
   for_all_fast hi : i in IdxOf.rcoInt64 0 (m : Int) do
-    have hbi := IdxOf.mem_rcoInt64 (lo := 0) (hi := (m : Int)) (by omega) hi
+    have hbi := IdxOf.Lemmas.mem_rcoInt64 (lo := 0) (hi := (m : Int)) (by omega) hi
     have hi0 : 0 ≤ i.toInt := hbi.1
     have hi1 : i.toInt < m := hbi.2
     for_all_fast hj : j in IdxOf.rcoInt64 0 (n : Int) do
-      have hbj := IdxOf.mem_rcoInt64 (lo := 0) (hi := (n : Int)) (by omega) hj
+      have hbj := IdxOf.Lemmas.mem_rcoInt64 (lo := 0) (hi := (n : Int)) (by omega) hj
       have hj0 : 0 ≤ j.toInt := hbj.1
       have hj1 : j.toInt < n := hbj.2
       B := setElem B (i, j)

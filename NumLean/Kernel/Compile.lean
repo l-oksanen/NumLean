@@ -51,7 +51,7 @@ the goal's type `IsKernel₁ k params f` (not the unfolded `∀ vars, …`). One
 search, but the elaborator writes the parameter vector with the value, `![t + t]` (the implicit
 arguments `k` and `params` live outside the `let` when the tactic runs, so the unifier substitutes
 the value); `have s := t + t` keeps `![s]`. For code that may run on a device, bind a captured
-reduction with `have`, as `softmax` (`Algorithms/LogSumExp.lean`) does.
+reduction with `have`, as `softmax` (`Tensor/Operations.lean`) does.
 
 It proves the complex predicates `IsComplexKernel₁ k rparams cparams f` (`IsComplexKernel`,
 `IsComplexKernel₂`, `IsRealKernel`, `IsRealKernel₁`) the same way, with the rules of

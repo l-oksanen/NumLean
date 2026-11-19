@@ -1,13 +1,12 @@
 module
 
-public import NumLean.Scalar.Internal.Complex32.HasFlatRepr
-public import NumLean.Interface.Host.Internal.Complex64.TensorAlgebra
-public import NumLean.Scalar.Internal.Float32.Algebra
-public import NumLean.Scalar.Internal.Float32.HasFlatRepr
-public import NumLean.Scalar.Internal.Float64.Algebra
-public import NumLean.Scalar.Internal.Float64.HasFlatRepr
-public import NumLean.Scalar.Internal.Float64.RealModel
-public import NumLean.Scalar.Internal.Real.RealModel
+public import NumLean.Scalar.Complex32.Storage
+public import NumLean.Interface.Host.Complex64.TensorAlgebra
+public import NumLean.Scalar.Float32
+public import NumLean.Scalar.Float32.Storage
+public import NumLean.Scalar.Float64
+public import NumLean.Scalar.Float64.Storage
+public import NumLean.Scalar.Model
 public import NumLean.Rounding.Internal.ComplexHost
 public import NumLean.Rounding.Internal.Float64
 public import NumLean.Rounding.Internal.Float32
@@ -47,43 +46,47 @@ open Tensor
 
 /-- `Float64` satisfies the standard model (Higham §2.2) with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`. -/
 instance : LawfulRoundingROps Float64 :=
-  LawfulRoundingROps.ofIEEEBinary Float64.ofScientific_error_le Float64.isFinite_pi
-    Float64.pi_error_le (fun _ => rfl)
+  LawfulRoundingROps.ofIEEEBinary Float64.Lemmas.ofScientific_error_le Float64.Lemmas.isFinite_pi
+    Float64.Lemmas.pi_error_le (fun _ => rfl) (fun _ => rfl)
 
 /-- `Float32` satisfies the standard model (Higham §2.2) with `u = 2⁻²⁴` and `η = 2⁻¹⁵⁰`. -/
 instance : LawfulRoundingROps Float32 :=
-  LawfulRoundingROps.ofIEEEBinary Float32.ofScientific_error_le Float32.isFinite_pi
-    Float32.pi_error_le (fun _ => rfl)
+  LawfulRoundingROps.ofIEEEBinary Float32.Lemmas.ofScientific_error_le Float32.Lemmas.isFinite_pi
+    Float32.Lemmas.pi_error_le (fun _ => rfl) (fun _ => rfl)
 
 /-- Rounding laws of `Complex64` over `Float64`, componentwise by `rfl`. -/
 instance : LawfulRoundingRCOps (R := Float64) Complex64 :=
-  Internal.instLawfulRoundingRCOpsFloat64Complex64
+  Internal.instLawfulRoundingRCOpsFloat64Complex64 inferInstance
 
 /-- Rounding laws of `Complex32` over `Float32`, componentwise by `rfl`. -/
 instance : LawfulRoundingRCOps (R := Float32) Complex32 :=
-  Internal.instLawfulRoundingRCOpsFloat32Complex32
+  Internal.instLawfulRoundingRCOpsFloat32Complex32 inferInstance
 
 /-- Rounding laws of `ℂ` over `ℝ`: the exact model. -/
 noncomputable instance : LawfulRoundingRCOps (R := ℝ) ℂ :=
   Internal.instLawfulRoundingRCOpsRealComplex
 
 /-- `u = 2⁻⁵³` for `Float64`. -/
-theorem Float64.unitRoundoff_eq_two_zpow :
+theorem Float64.Lemmas.unitRoundoff_eq_two_zpow :
     unitRoundoff Float64 = 2 ^ (-53 : ℤ) :=
   Internal.Float64.unitRoundoff_eq_two_zpow
 
+open NumLean.Float64.Lemmas
+
 /-- `η = 2⁻¹⁰⁷⁵` for `Float64`. -/
-theorem Float64.underflowBound_eq_two_zpow :
+theorem Float64.Lemmas.underflowBound_eq_two_zpow :
     underflowBound Float64 = 2 ^ (-1075 : ℤ) :=
   Internal.Float64.underflowBound_eq_two_zpow
 
 /-- `u = 2⁻²⁴` for `Float32`. -/
-theorem Float32.unitRoundoff_eq_two_zpow :
+theorem Float32.Lemmas.unitRoundoff_eq_two_zpow :
     unitRoundoff Float32 = 2 ^ (-24 : ℤ) :=
   Internal.Float32.unitRoundoff_eq_two_zpow
 
+open NumLean.Float32.Lemmas
+
 /-- `η = 2⁻¹⁵⁰` for `Float32`. -/
-theorem Float32.underflowBound_eq_two_zpow :
+theorem Float32.Lemmas.underflowBound_eq_two_zpow :
     underflowBound Float32 = 2 ^ (-150 : ℤ) :=
   Internal.Float32.underflowBound_eq_two_zpow
 

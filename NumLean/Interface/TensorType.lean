@@ -2,7 +2,7 @@ module
 
 public import NumLean.Tensor.BasicLemmas
 public import NumLean.Index.Layout
-public import NumLean.Index.LayoutConstructors
+public import NumLean.Index.FinHTuple.MapLemmas
 public import NumLean.Index.LayoutLemmas
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Index.ShapeLemmas
@@ -22,6 +22,8 @@ of `NumLean/Interface/TensorAlgebra.lean`.
 -/
 
 @[expose] public section
+
+open NumLean.Tensor.Lemmas
 
 namespace NumLean
 
@@ -120,7 +122,7 @@ theorem getElem_copySlice {m n : Nat} {shape : Shape r}
     else
       dst[idx]'hidx := by
   rw [getElem_nat_eq_getElem_toVector, toVector_copySlice, Vector.getElem_copySlice]
-  split <;> simp only [getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf]
+  split <;> simp only [getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf]
 
 @[simp]
 theorem getElem_copySliceSelf {n : Nat} {shape : Shape r}
@@ -135,7 +137,7 @@ theorem getElem_copySliceSelf {n : Nat} {shape : Shape r}
       data[idx]'hidx := by
   rw [getElem_nat_eq_getElem_toVector, toVector_copySliceSelf,
     Vector.getElem_copySliceSelf]
-  split <;> simp only [getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf]
+  split <;> simp only [getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf]
 
 @[simp]
 theorem getElem_swapSliceSelf {n : Nat} {shape : Shape r}
@@ -152,8 +154,8 @@ theorem getElem_swapSliceSelf {n : Nat} {shape : Shape r}
       data[idx]'hidx := by
   rw [getElem_nat_eq_getElem_toVector, toVector_swapSliceSelf, Vector.getElem_swapSliceSelf]
   split
-  · simp only [getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf]
-  · split <;> simp only [getElem_nat_eq_getElem_toVector, HTuple.getElem_leaf]
+  · simp only [getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf]
+  · split <;> simp only [getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf]
 
 end TensorType
 

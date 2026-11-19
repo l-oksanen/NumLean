@@ -107,7 +107,7 @@ Done (gate passed). Every item above is built and tested, or replaced by a decis
   `Idx.addInt`/`subInt`/`rev`. `Index/IdxLemmas.lean` (tier 2): the lemmas, the computable `Idx.instFintype`
   (`Fintype.ofEquiv` along `Idx.equivIco : Idx lo hi ≃ {k : Int // k ∈ Finset.Ico lo hi}`), `Idx.card_eq`
   (`Fintype.card (Idx lo hi) = (hi - lo).toNat`), and the sum transfers `Idx.sum_val_eq_sum_Ico`,
-  `Idx.sum_eq_sum_Ico`, `Idx.sum_eq_sum_fin`. `Index/Instances/Idx.lean`: `Idx.instIndexType`,
+  `Idx.sum_eq_sum_Ico`, `Idx.sum_eq_sum_fin`. `Index/IdxInstancesLemmas.lean`: `Idx.instIndexType`,
   `Idx.instTensorIndexType`, `Idx.instRowMajor`, `Idx.instUntypedIndex`, with `toFin`/`fromFin` written out
   (simp lemmas `Idx.val_fromFin`, `Idx.indexType_toFin_val`; write `IndexType.toFin` in `namespace Idx`, where the
   bare `toFin` is `Idx.toFin`). `Tactic/IdxBounds.lean`: `idx_bounds`. `Tensor/BasicLemmas.lean` has a section `Idx`
@@ -162,7 +162,7 @@ Done (gate passed). Every item above is built and tested, or replaced by a decis
   120; a test pins `get_elem_tactic` on that goal under `maxHeartbeats 400`. No body of the stencil, reverse, `Idx.ofInt` or
   `setElem` tests has a proof term.
 - **Indexing by an `Idx` of other bounds** is generic, through `Int`: `Idx.instGetElemOfInt` and
-  `Idx.instSetElemOfInt` (low priority, `Index/Instances/Idx.lean`) give `GetElem coll (Idx lo hi)` from
+  `Idx.instSetElemOfInt` (low priority, `Index/IdxInstancesLemmas.lean`) give `GetElem coll (Idx lo hi)` from
   `GetElem coll Int` (domain `dom xs i.val`), like core's `Fin n` from `Nat`; simp lemmas
   `Idx.getElem_eq_getElem_val`, `Idx.setElem_eq_setElem_val`. A tensor's own index type keeps `Tensor`'s direct
   instance (tested: the simp lemma does not rewrite it, and `getElem_ofFn`, `getElem_add`, `getElem_set_eq` still
@@ -362,8 +362,8 @@ Tests: section `IdxArithmetic` of `Tests/Index/RawIndex.lean` (stencil at `Idx64
 `i.rev64` on `Float^[n]` and `Float^[Idx 0 n]`, no proof in any body).
 
 s8 (closing the phase). **What exists.** `NumLean/Index/UntypedIndex.lean` (class, reflexive and product instances),
-`NumLean/Index/Instances/UntypedIndex.lean` (`Fin n` at raw `Int`, `Int64`, `Int32`, `USize`:
-`instUntypedIndexFinInt`, `…Int64`, `…Int32`, `…USize`), `NumLean/Index/Instances/Idx.lean` (`Idx lo hi` at `Int`, `Nat`,
+`NumLean/Index/UntypedIndex.lean` (`Fin n` at raw `Int`, `Int64`, `Int32`, `USize`:
+`instUntypedIndexFinInt`, `…Int64`, `…Int32`, `…USize`), `NumLean/Index/IdxInstancesLemmas.lean` (`Idx lo hi` at `Int`, `Nat`,
 `Int64`, `Int32`: `Idx.instUntypedIndex`, `instUntypedIndexNat`, `…Int64`, `…Int32`, and `Idx.instUntypedIndexIdx`),
 `NumLean/Index/IdxMachine.lean` and `IdxMachineLemmas.lean` (`IdxOf`, `Idx64`, `Idx32`, `toIdx`, arithmetic, typed
 shifts), `NumLean/Tactic/IdxBounds.lean` (machine arithmetic), `NumLean/Tensor/BasicLemmas.lean` (the simp lemmas
@@ -487,7 +487,7 @@ No new trusted code.
 **s2: reads and writes at `Int64`/`Int32`/`Idx64`/`Idx32` without `Int`; `Tests/IR/IdxIR.lean`.** The run-time
 body of `instUntypedIndexFinInt64` (`Int32`) was `i.toNatClampNeg = i.toInt.toNat`, a boxed `Int`. A proved
 compile-time replacement, no statement or definition changed: `instUntypedIndexFinInt64Impl` /
-`instUntypedIndexFinInt32Impl` (`Index/Instances/UntypedIndex.lean`, not instances) with `ofRaw i h :=
+`instUntypedIndexFinInt32Impl` (`Index/UntypedIndex.lean`, not instances) with `ofRaw i h :=
 ⟨i.toUInt64.toNat, _⟩` (`toUInt32`), and `@[csimp] instUntypedIndexFinInt64_eq_impl` / `…Int32_eq_impl`, from
 `int64_toNat_toUInt64_of_toInt_nonneg` / `int32_…` (core's `Int64.toNat_toUInt64_of_le` and `le_iff_toInt_le`).
 The `rfl` tests of `Tests/Index/RawIndex.lean` are unchanged (`@[csimp]` acts on compiled code only).
@@ -642,7 +642,7 @@ times `x[n.toInt64 - 1 - i]` and 1.9 times `x[i.rev]` per point; the guards of t
   hypothesis otherwise) and visible in the body. Form 2: `for_all (i : Idx lo hi) in a...b`, one run-time
   `if hfits : -2^63 ≤ a ∧ b < 2^63 then` machine loop `else` `Int` loop, the body written once and elaborated in both.
 - The run-time bodies `instUntypedIndexFinInt64Impl`/`instUntypedIndexFinInt32Impl` with `@[csimp]`
-  `instUntypedIndexFinInt64_eq_impl`/`…Int32…` (`Index/Instances/UntypedIndex.lean`): `Int64`/`Int32` reads of `Fin` tensors
+  `instUntypedIndexFinInt64_eq_impl`/`…Int32…` (`Index/UntypedIndex.lean`): `Int64`/`Int32` reads of `Fin` tensors
   without an `Int` call.
 - `Tests/Loop/ForAllNotation.lean` (sections `Int64`, `Int32`), `Tests/Loop/IdxForAll.lean` (the two forms, the stencils,
   the `fail_if_success` cases), and `Tests/IR/IdxIR.lean`, whose sections pin: (a) `Idx64`/`Idx32` are `u64`/`u32`, no
@@ -746,7 +746,7 @@ repository.) The `@[csimp]` theorems of s2 are proved and are not in that list; 
 add no `unsafe`.
 
 *Rule 1 (additive).* `git diff d1c596a..HEAD` on files that existed at the base: `AGENTS.md` (+1 line, the new module),
-`NumLean/Index/Instances/UntypedIndex.lean` (+66, the two run-time bodies, two `@[csimp]` theorems, two lemmas, the module
+`NumLean/Index/UntypedIndex.lean` (+66, the two run-time bodies, two `@[csimp]` theorems, two lemmas, the module
 docstring section), `NumLean/Loop.lean` (+1 import), `NumLean/Loop/ForAll.lean` (+4 -1: a docstring sentence and pointer),
 `NumLean/Loop/Internal/RcoNative.lean` (+68 -2: the two instances and two lemmas; the two `-` lines are docstrings that now
 also name `Int64` and `Int32`), `NumLean/Loop/Range.lean` (+1 -1, a docstring), `Tests.lean` (+2 imports),
@@ -796,7 +796,7 @@ changed in the whole plan (the gate checks the diff of existing files against ru
 - `NumLean/README.md`: the section `# Integer indices` (30 lines: `Idx`, `Idx64`/`Idx32`, raw indices through
   `UntypedIndex`, the two loop forms, the run-time advice) and the extended `Index/` and `Loop/` bullets.
 - Docstrings that carry the Phase 3 findings: `Loop.lean`, `Tensor/Basic.lean`, `Index/IdxMachine.lean` (`rev64`/`rev32`),
-  `Index/Instances/Idx.lean` (`Idx.instIndexType`). `AGENTS.md` regenerated (`scripts/lint-layout.sh --agents` gives no diff).
+  `Index/IdxInstancesLemmas.lean` (`Idx.instIndexType`). `AGENTS.md` regenerated (`scripts/lint-layout.sh --agents` gives no diff).
 - `Tests/Index/IdxTrial.lean` (in `Tests.lean`): part 1, the local notation `R^ᶻ[n]` and the matrix-vector product against `Matrix` and
   `EuclideanSpace`; part 2, `sumExp` and `logSumExpNaive` over `Idx 0 n` with their exact values. No `NumLean/` file changed for it.
 - `ai/notes/int_index_findings.md`: the summary, sections 1 to 6, the section "Run-time findings from Phase 3", and the appendix with the

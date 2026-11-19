@@ -2,8 +2,8 @@ module
 
 public import NumLean.Kernel
 public import NumLean.Scalar.Real
-public import NumLean.Scalar.Internal.Float64.Algebra
-public import NumLean.Scalar.Internal.Complex64.Algebra
+public import NumLean.Scalar.Float64
+public import NumLean.Scalar.Complex64
 
 /-!
 # `compile_kernel` with only `NumLean.Kernel` imported

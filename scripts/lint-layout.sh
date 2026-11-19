@@ -14,24 +14,24 @@
 # Tiers of the files of `NumLean/`.
 #
 #   * The tiered topics are Algebra, Scalar, Rounding, Index, Loop, Storage, Interface, Kernel,
-#     Tensor, SmallTensor, Sparse and Algorithms (the folders `NumLean/<Topic>/`).
+#     Tensor, SmallTensor and Sparse (the folders `NumLean/<Topic>/`).
 #   * `Mathlib/`, `Meta/`, `Tactic/` and the topic umbrellas `NumLean/<Topic>.lean` are not tiered.
 #   * Tier 3: a path with an `Internal/` component.
 #   * Tier 2:
 #       - a file named `*Lemmas.lean`, and a file under a folder `*Lemmas/`, `Bridge/` or
 #         `Instances/`;
-#       - a file under a folder `Foo/` whose namesake `Foo.lean` (next to the folder) has content of
-#         its own, i.e. anything besides comments, `module`, imports and `@[expose] public section`
-#         (`Index/HTuple/`, `Storage/HasFlatRepr/`, `Scalar/AdaptiveFloat/`);
 #       - the files that are tier 2 without that naming (EXPLICIT_TIER2 below): `Algebra/Equiv`,
-#         `Loop/RangeIso`, `Interface/Spec/TensorAlgebraFoldl`, `Kernel/CExpr`, `Kernel/ComplexCExpr`,
-#         `Tensor/Algebra/Module`, `SmallTensor/Module`, `SmallTensor/RealSpec`.
+#         `Loop/Range/Iso`, `Interface/Spec/TensorAlgebraFoldl`, `Kernel/CExpr`, `Kernel/ComplexCExpr`,
+#         `SmallTensor/RealSpec`, `Storage/HasFlatRepr/Lawful`, `Scalar/AdaptiveFloat/Spec`,
+#         `Scalar/DoubleDouble/Spec`.
 #   * Tier 1: every other file of a tiered topic, so also `Interface/Spec/*` (except the lemma
-#     files) and declaration-free listing files such as `Interface/Host.lean`.
+#     files), declaration-free listing files such as `Interface/Host.lean`, and the files of a
+#     folder `Foo/` next to a `Foo.lean` with content: `Foo.lean` is the core of a type or subject
+#     and `Foo/Bar.lean` builds on it (`Index/HTuple/`, `Storage/HasFlatRepr/`), as in Mathlib.
 #
 # The report has six parts. Lines are counted as `wc -l` does (the number of newlines).
-#   1. Tier-1 files over 300 lines.
-#   2. Tier-2 files over 500 lines.
+#   1. Tier-1 files over 1000 lines: candidates for a split (there is no hard limit).
+#   2. Tier-2 files over 1000 lines: candidates for a split into a folder `XLemmas/`.
 #   3. Proofs longer than 25 lines in the files of `NumLean/` outside `Internal/` and `Mathlib/`
 #      (tier 3 and the pure-real toolkit are meant to hold the long proofs). Heuristic: a declaration
 #      is a `theorem` or `lemma` at column 0, after optional attributes (`@[...]`) and modifiers
@@ -88,14 +88,15 @@ use strict; use warnings;
 use File::Find;
 binmode(STDOUT, ":utf8");
 
-my @TOPICS = qw(Algebra Scalar Rounding Index Loop Storage Interface Kernel Tensor SmallTensor Sparse Algorithms);
+my @TOPICS = qw(Algebra Scalar Rounding Index Loop Storage Interface Kernel Tensor SmallTensor Sparse);
 my %TIERED = map { $_ => 1 } @TOPICS;
 my %EXPLICIT_TIER2 = map { $_ => 1 } qw(
-    Algebra/Equiv.lean Loop/RangeIso.lean Interface/Spec/TensorAlgebraFoldl.lean
-    Kernel/CExpr.lean Kernel/ComplexCExpr.lean Tensor/Algebra/Module.lean
-    SmallTensor/Module.lean SmallTensor/RealSpec.lean);
-my $TIER1_LIMIT = 300;
-my $TIER2_LIMIT = 500;
+    Algebra/Equiv.lean Loop/Range/Iso.lean Interface/Spec/TensorAlgebraFoldl.lean
+    Kernel/CExpr.lean Kernel/ComplexCExpr.lean
+    SmallTensor/RealSpec.lean Storage/HasFlatRepr/Lawful.lean Scalar/AdaptiveFloat/Spec.lean
+    Scalar/DoubleDouble/Spec.lean);
+my $TIER1_LIMIT = 1000;
+my $TIER2_LIMIT = 1000;
 my $PROOF_LIMIT = 25;
 
 # Reads FILE; returns the raw text, its lines, the lines without comments (`--`, nested `/- -/`),
@@ -152,11 +153,6 @@ sub tier_of {
     return 2 if $stem =~ /Lemmas$/;
     return 2 if grep { /Lemmas$/ || $_ eq "Bridge" || $_ eq "Instances" } @parts;
     return 2 if $EXPLICIT_TIER2{$rel};
-    for my $k (1 .. $#parts) {
-        # the folder NumLean/<parts[0..k]>/ has the namesake NumLean/<parts[0..k-1]>/<parts[k]>.lean
-        my $namesake = "NumLean/" . join("/", @parts[0 .. $k - 1], $parts[$k] . ".lean");
-        return 2 if has_content($namesake);
-    }
     return 1;
 }
 
@@ -220,11 +216,11 @@ for my $file (@files) {
     }
 }
 
-print "== 1. Tier-1 files over $TIER1_LIMIT lines ==\n";
+print "== 1. Tier-1 files over $TIER1_LIMIT lines (candidates for a split, not violations) ==\n";
 print @over1 ? "" : "(none)\n";
 printf "%6d  %s\n", $_->[1], $_->[0] for sort { $b->[1] <=> $a->[1] || $a->[0] cmp $b->[0] } @over1;
 
-print "\n== 2. Tier-2 files over $TIER2_LIMIT lines ==\n";
+print "\n== 2. Tier-2 files over $TIER2_LIMIT lines (candidates for a split, not violations) ==\n";
 print @over2 ? "" : "(none)\n";
 printf "%6d  %s\n", $_->[1], $_->[0] for sort { $b->[1] <=> $a->[1] || $a->[0] cmp $b->[0] } @over2;
 
@@ -387,6 +383,7 @@ sub agents_text {
     $out .= <<EOT;
 ## Conventions
 
+- Where code goes (API files hold functions, theorems in `XLemmas.lean` under the namespace `T.Lemmas`, grouping by level, proof obligations), with a rubric to check a folder against; the reference layout is `Tensor/`: `ai/skills/code-structure/SKILL.md`.
 - Checking that a kernel compiles as intended (IR assertions, the C checker, the C-baseline harness): `ai/skills/lean-performance/codegen-checks.md`.
 - Two routes to the same class are checked at the transparency of instance unification, `with_reducible_and_instances rfl`, not plain `rfl`; the diamond matrix is `Tests/Algebra/VectorSpaceDiamonds.lean`.
 - Style: write full types, do not make class bundles `abbrev`s, put `\@[hierarchy_graph ...]` on new classes, and use `module`, `public import` and `\@[expose]` like the neighbouring files.
@@ -396,7 +393,7 @@ sub agents_text {
 - Every `unsafe` declaration has a docstring with the logical definition it implements and the assumption that makes it sound.
 - Find trusted code with `python3 -I scripts/check_trusted.py` (allow-list `scripts/trusted_allowlist.txt`).
 - The kernel instances (`instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer`, `instLawfulComplexTensorKernelOpsOfArrayType`) trust that the loops evaluate in the order of the `Vector.tensorSum` and `Fin.foldl` specifications; nothing in the logic checks it.
-- `fitsWord` (`NumLean/Storage/HasFlatRepr.lean`) is `decide (n < USize.size)` in the logic and the constant `true` at run time: it trusts that a storage in memory has fewer than `USize.size` scalars. `Tensor.getImpl`/`setImpl` branch on it and compute offsets in `USize`; their equality with `Tensor.get`/`set` is proved (`\@[csimp]`). Pinned by `Tests/IR/IdxIR.lean` (b).
+- `fitsWord ks` (`NumLean/Storage/HasFlatRepr.lean`) is `decide (ArrayType.size ks < USize.size / 2)` in the logic and the constant `true` at run time: it trusts that a storage `ks` that exists in memory has fewer than `USize.size / 2` scalars. `Tensor.getImpl`/`setImpl` branch on it for the tensor storage and compute offsets in `USize`; their equality with `Tensor.get`/`set` is proved (`\@[csimp]`). The spare bit is the hypothesis of `IndexType.toUSize_eq` (`n < USize.size / 2`), so the `USize` offset of an index type may compute values up to `2 * n`. Pinned by `Tests/IR/IdxIR.lean` (b).
 - Tests that pin the kernel loops bit for bit: `Tests/Interface/TensorKernelLayouts.lean`, `ComplexTensorKernelLayouts.lean`, `TensorKernelBuffer.lean`, `Tests/Tensor/TensorMapEval.lean`, `ComplexTensorMap.lean`.
 - Tests that pin their code generation: `Tests/IR/TensorKernelIR.lean`, `ComplexTensorKernelIR.lean`.
 - Tests that pin the native gemm and fresh outputs: `Tests/Interface/GemmBatchConj.lean`, `Tests/Tensor/MatMulNoFill.lean`.

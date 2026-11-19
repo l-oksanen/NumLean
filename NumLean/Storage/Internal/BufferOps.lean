@@ -6,15 +6,15 @@ public import NumLean.Storage.BufferLemmas
 /-!
 # Byte helpers of the `Buffer` operations
 
-The bodies of the updates and size-changing operations of `NumLean/Storage/BufferOps.lean` work on
+The bodies of the updates and size-changing operations of `NumLean/Storage/Buffer/Ops.lean` work on
 the representing bytes, and each is lifted over the quotient `Buffer.Rel`. This file has the parts
-they use, with their laws: `Buffer.rel_write` (writing the same element at the same index respects
+they use, with their laws: `Buffer.Lemmas.rel_write` (writing the same element at the same index respects
 `Rel`), the run-time body `Buffer.setBangImpl` of `Buffer.set!`, and the byte operations
 `Buffer.trimBytes`, `Buffer.pushBytes`, `Buffer.pushAtBytes` (with the body `Buffer.pushAtBody` of
 `Buffer.pushAt` and the helpers `Buffer.growCold`, `Buffer.endCold` of its cold branch),
 `Buffer.popBytes`, `Buffer.appendBytes`, `Buffer.extractBytes` and `Buffer.copyRangeBytes` with their
-`size_*` and `read_*` lemmas and the facts that they respect `Rel` (`Buffer.rel_copyRangeBytes_src`,
-`Buffer.rel_copyRangeBytes_dst`).
+`size_*` and `read_*` lemmas and the facts that they respect `Rel` (`Buffer.Lemmas.rel_copyRangeBytes_src`,
+`Buffer.Lemmas.rel_copyRangeBytes_dst`).
 -/
 
 @[expose] public section
@@ -25,11 +25,12 @@ open ByteRepr
 
 namespace Buffer
 
+open NumLean.Buffer.Lemmas
 variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
 
 omit [NeZero n] in
 /-- Writing the same element at the same index respects `Rel`. -/
-theorem rel_write {a b : ByteArray} (hab : Rel K a b) (i : Nat) (x : K)
+theorem Lemmas.rel_write {a b : ByteArray} (hab : Rel K a b) (i : Nat) (x : K)
     (ha : i * n + n ≤ a.size) (hb : i * n + n ≤ b.size) :
     Rel K (write a (i * n) x ha) (write b (i * n) x hb) := by
   refine ⟨by simpa using hab.1, fun k hka hkb => ?_⟩
@@ -64,12 +65,12 @@ The representing bytes may have trailing bytes after the last whole element, so 
 @[inline] def trimBytes (n : Nat) (bs : ByteArray) : ByteArray :=
   Bytes.shrink bs (bs.size / n * n) (Nat.div_mul_le_self _ _)
 
-@[simp] theorem size_trimBytes (n : Nat) (bs : ByteArray) :
+@[simp] theorem Lemmas.size_trimBytes (n : Nat) (bs : ByteArray) :
     (trimBytes n bs).size = bs.size / n * n :=
   Bytes.size_shrink ..
 
 omit [NeZero n] in
-theorem read_trimBytes (bs : ByteArray) {i : Nat} (hi : i < bs.size / n)
+theorem Lemmas.read_trimBytes (bs : ByteArray) {i : Nat} (hi : i < bs.size / n)
     (h : i * n + n ≤ (trimBytes n bs).size) :
     (read (trimBytes n bs) (i * n) h : K) = read bs (i * n) (Nat.mul_add_le_of_lt_div hi) :=
   read_congr fun _ _ hj =>
@@ -81,16 +82,16 @@ theorem read_trimBytes (bs : ByteArray) {i : Nat} (hi : i < bs.size / n)
   write (Bytes.pushZeros (trimBytes n bs) n) (bs.size / n * n) x (by simp)
 
 omit [NeZero n] in
-@[simp] theorem size_pushBytes (bs : ByteArray) (x : K) :
+@[simp] theorem Lemmas.size_pushBytes (bs : ByteArray) (x : K) :
     (pushBytes bs x).size = bs.size / n * n + n := by
   simp [pushBytes]
 
-theorem size_pushBytes_div (bs : ByteArray) (x : K) :
+theorem Lemmas.size_pushBytes_div (bs : ByteArray) (x : K) :
     (pushBytes bs x).size / n = bs.size / n + 1 := by
   rw [size_pushBytes, ← Nat.succ_mul, Nat.mul_div_cancel _ (Nat.pos_of_neZero n)]
 
 omit [NeZero n] in
-theorem read_pushBytes_lt (bs : ByteArray) (x : K) {i : Nat} (hi : i < bs.size / n)
+theorem Lemmas.read_pushBytes_lt (bs : ByteArray) (x : K) {i : Nat} (hi : i < bs.size / n)
     (h : i * n + n ≤ (pushBytes bs x).size) :
     (read (pushBytes bs x) (i * n) h : K) = read bs (i * n) (Nat.mul_add_le_of_lt_div hi) := by
   have hle := Nat.mul_add_le_mul_of_lt n hi
@@ -103,7 +104,7 @@ theorem read_pushBytes_lt (bs : ByteArray) (x : K) {i : Nat} (hi : i < bs.size /
   exact read_trimBytes bs hi hd
 
 omit [NeZero n] in
-theorem read_pushBytes_eq (bs : ByteArray) (x : K) {i : Nat} (hi : i = bs.size / n)
+theorem Lemmas.read_pushBytes_eq (bs : ByteArray) (x : K) {i : Nat} (hi : i = bs.size / n)
     (h : i * n + n ≤ (pushBytes bs x).size) :
     (read (pushBytes bs x) (i * n) h : K) = x := by
   refine (ByteRepr.read_eq_of_offset_eq (off' := bs.size / n * n) (by rw [hi]) h (by simp)).trans ?_
@@ -192,12 +193,12 @@ theorem pushAtBody_eq (bs : ByteArray) (k : USize) (x : K) (h : k.toNat = bs.siz
   Bytes.shrink bs ((bs.size / n - 1) * n)
     (Nat.le_trans (Nat.mul_le_mul_right n (Nat.sub_le _ _)) (Nat.div_mul_le_self _ _))
 
-theorem size_popBytes_div (bs : ByteArray) : (popBytes n bs).size / n = bs.size / n - 1 := by
+theorem Lemmas.size_popBytes_div (bs : ByteArray) : (popBytes n bs).size / n = bs.size / n - 1 := by
   simp only [popBytes, Bytes.size_shrink]
   rw [Nat.mul_div_cancel _ (Nat.pos_of_neZero n)]
 
 omit [NeZero n] in
-theorem read_popBytes (bs : ByteArray) {i : Nat} (hi : i < bs.size / n - 1)
+theorem Lemmas.read_popBytes (bs : ByteArray) {i : Nat} (hi : i < bs.size / n - 1)
     (h : i * n + n ≤ (popBytes n bs).size) :
     (read (popBytes n bs) (i * n) h : K) = read bs (i * n) (Nat.mul_add_le_of_lt_div (by omega)) :=
   read_congr fun _ _ hj =>
@@ -207,13 +208,13 @@ theorem read_popBytes (bs : ByteArray) {i : Nat} (hi : i < bs.size / n - 1)
 @[inline] def appendBytes (n : Nat) (a b : ByteArray) : ByteArray :=
   trimBytes n a ++ trimBytes n b
 
-theorem size_appendBytes_div (a b : ByteArray) :
+theorem Lemmas.size_appendBytes_div (a b : ByteArray) :
     (appendBytes n a b).size / n = a.size / n + b.size / n := by
   simp only [appendBytes, ByteArray.size_append, size_trimBytes]
   rw [← Nat.add_mul, Nat.mul_div_cancel _ (Nat.pos_of_neZero n)]
 
 omit [NeZero n] in
-theorem read_appendBytes_left (a b : ByteArray) {i : Nat} (hi : i < a.size / n)
+theorem Lemmas.read_appendBytes_left (a b : ByteArray) {i : Nat} (hi : i < a.size / n)
     (h : i * n + n ≤ (appendBytes n a b).size) :
     (read (appendBytes n a b) (i * n) h : K) = read a (i * n) (Nat.mul_add_le_of_lt_div hi) := by
   have hd : i * n + n ≤ (trimBytes n a).size := by simpa using Nat.mul_add_le_mul_of_lt n hi
@@ -222,7 +223,7 @@ theorem read_appendBytes_left (a b : ByteArray) {i : Nat} (hi : i < a.size / n)
   exact read_trimBytes a hi hd
 
 omit [NeZero n] in
-theorem read_appendBytes_right (a b : ByteArray) {i : Nat} (hi₁ : a.size / n ≤ i)
+theorem Lemmas.read_appendBytes_right (a b : ByteArray) {i : Nat} (hi₁ : a.size / n ≤ i)
     (hi₂ : i - a.size / n < b.size / n) (h : i * n + n ≤ (appendBytes n a b).size) :
     (read (appendBytes n a b) (i * n) h : K) =
       read b ((i - a.size / n) * n) (Nat.mul_add_le_of_lt_div hi₂) := by
@@ -240,7 +241,7 @@ theorem read_appendBytes_right (a b : ByteArray) {i : Nat} (hi₁ : a.size / n �
 @[inline] def extractBytes (n : Nat) (bs : ByteArray) (start stop : Nat) : ByteArray :=
   bs.extract (start * n) (min stop (bs.size / n) * n)
 
-theorem size_extractBytes_div (bs : ByteArray) (start stop : Nat) :
+theorem Lemmas.size_extractBytes_div (bs : ByteArray) (start stop : Nat) :
     (extractBytes n bs start stop).size / n = min stop (bs.size / n) - start := by
   have h1 : min stop (bs.size / n) * n ≤ bs.size :=
     Nat.le_trans (Nat.mul_le_mul_right n (Nat.min_le_right _ _)) (Nat.div_mul_le_self _ _)
@@ -248,7 +249,7 @@ theorem size_extractBytes_div (bs : ByteArray) (start stop : Nat) :
   rw [← Nat.sub_mul, Nat.mul_div_cancel _ (Nat.pos_of_neZero n)]
 
 omit [NeZero n] in
-theorem read_extractBytes (bs : ByteArray) (start stop : Nat) {i : Nat}
+theorem Lemmas.read_extractBytes (bs : ByteArray) (start stop : Nat) {i : Nat}
     (hi : i < min stop (bs.size / n) - start)
     (h : i * n + n ≤ (extractBytes n bs start stop).size) :
     (read (extractBytes n bs start stop) (i * n) h : K) =
@@ -276,7 +277,7 @@ the byte copy of `len * n` bytes from `srcOff * n` to `dstOff * n`
     (Nat.add_mul_le_of_le_div n hdst)
 
 omit [NeZero n] in
-theorem copyRangeBytes_eq (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
+theorem Lemmas.copyRangeBytes_eq (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
     (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n) :
     copyRangeBytes n src srcOff dst dstOff len hsrc hdst =
       Bytes.copyRange src (srcOff * n) dst (dstOff * n) (len * n)
@@ -284,14 +285,14 @@ theorem copyRangeBytes_eq (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
   rfl
 
 omit [NeZero n] in
-@[simp] theorem size_copyRangeBytes (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
+@[simp] theorem Lemmas.size_copyRangeBytes (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
     (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n) :
     (copyRangeBytes n src srcOff dst dstOff len hsrc hdst).size = dst.size := by
   rw [copyRangeBytes_eq]; exact Bytes.size_copyRange ..
 
 omit [NeZero n] in
 /-- An element in the copied range is the corresponding element of `src`. -/
-theorem read_copyRangeBytes_of_mem (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
+theorem Lemmas.read_copyRangeBytes_of_mem (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
     (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n)
     {i : Nat} (hi₁ : dstOff ≤ i) (hi₂ : i < dstOff + len)
     (h : i * n + n ≤ (copyRangeBytes n src srcOff dst dstOff len hsrc hdst).size) :
@@ -310,7 +311,7 @@ theorem read_copyRangeBytes_of_mem (src : ByteArray) (srcOff : Nat) (dst : ByteA
 
 omit [NeZero n] in
 /-- An element outside the copied range is the element of `dst`. -/
-theorem read_copyRangeBytes_of_not_mem (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
+theorem Lemmas.read_copyRangeBytes_of_not_mem (src : ByteArray) (srcOff : Nat) (dst : ByteArray)
     (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n) (hdst : dstOff + len ≤ dst.size / n)
     {i : Nat} (hi : i < dstOff ∨ dstOff + len ≤ i) (hid : i < dst.size / n)
     (h : i * n + n ≤ (copyRangeBytes n src srcOff dst dstOff len hsrc hdst).size) :
@@ -328,7 +329,7 @@ theorem read_copyRangeBytes_of_not_mem (src : ByteArray) (srcOff : Nat) (dst : B
 
 omit [NeZero n] in
 /-- The copy from two related sources into the same bytes gives related bytes. -/
-theorem rel_copyRangeBytes_src {s s' : ByteArray} (hs : Rel K s s') (srcOff : Nat)
+theorem Lemmas.rel_copyRangeBytes_src {s s' : ByteArray} (hs : Rel K s s') (srcOff : Nat)
     (dst : ByteArray) (dstOff len : Nat) (hsrc : srcOff + len ≤ s.size / n)
     (hsrc' : srcOff + len ≤ s'.size / n) (hdst : dstOff + len ≤ dst.size / n) :
     Rel K (copyRangeBytes n s srcOff dst dstOff len hsrc hdst)
@@ -344,7 +345,7 @@ theorem rel_copyRangeBytes_src {s s' : ByteArray} (hs : Rel K s s') (srcOff : Na
 
 omit [NeZero n] in
 /-- The copy from the same source into related bytes gives related bytes. -/
-theorem rel_copyRangeBytes_dst (src : ByteArray) (srcOff : Nat) {d d' : ByteArray}
+theorem Lemmas.rel_copyRangeBytes_dst (src : ByteArray) (srcOff : Nat) {d d' : ByteArray}
     (hd : Rel K d d') (dstOff len : Nat) (hsrc : srcOff + len ≤ src.size / n)
     (hdst : dstOff + len ≤ d.size / n) (hdst' : dstOff + len ≤ d'.size / n) :
     Rel K (copyRangeBytes n src srcOff d dstOff len hsrc hdst)
