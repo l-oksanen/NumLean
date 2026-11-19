@@ -1742,7 +1742,9 @@ Workflow-step-build: changed
 budget and `select` by Rule 6, gated runs appended to `perf/kernels/`; the record gives, per item, the lines before
 and after and what was not unified and why. The seven loops of item 1 exist once (plus recorded exceptions); the
 ladders of item 2 stay per operation (decision of 2026-11-19, record section 4). The element-access IR tests of
-item 8 pass and its benchmark is within budget.
+item 8 pass and its benchmark holds its budgets: `spvec_get_random` and `csr_matvec` 1.5, `csr_get_random` 1.5 (i64) and
+1.6 (i32, the measured ratio rounded up), `csr_elem_matvec` by a regression check (decision of 2026-11-19 on s31, record
+section 4, step s31).
 
 ### Phase 5 record
 
@@ -1973,6 +1975,60 @@ Step s19: `decideMem`, `sortedLT_toList` and `eq_of_mem` (namespace `SparseVecto
     count and a cold branch taking the matrix owned each fail the test.
   - Not in this step: the benchmark of item 8 (random `A[i, j]`, `v[i]`, the element loop against `matVecMul`, with a C baseline) and the
     entry access of `CooTensor`.
+
+- Step s31 (the gated runs, and the one bounded step on `csr_get_random`; the owner's decision of 2026-11-19 on s31).
+  Four gated runs on `c43f03a` (clean tree), one benchmark at a time, `--rounds 8`, all 8 of 8 rounds gated, the harness waiting for its gate
+  (the pinned core idle, load below 6) before each round. The ratio is lean/C, the median over the rounds. The earlier gated records are those
+  of `perf/kernels/`: the package's own (`3c45859` for `spmv`, `e721d06` for `bsrmv`, `4ff31fe` for `select`, 4 or 2 rounds gated), Phase 1 (`fe0191d`, 8 rounds) and
+  `d3e691a` (the last gated records before this phase; for `spmv` also the walk and the dedicated loops of `ccae16e`, section 4, step s10).
+
+  | benchmark | run | `gated` | rounds gated | `load_max` |
+  |---|---|---|---|---|
+  | `spmv` | 2026-11-19T22:00:14Z | true | 8 of 8 | 6.43 (the first gate check, right after the build; every round passed at load 1.2 to 3.7) |
+  | `bsrmv` | 2026-11-19T22:08:57Z | true | 8 of 8 | 3.21 |
+  | `select` | 2026-11-19T22:10:53Z | true | 8 of 8 | 2.74 |
+  | `access` (1) | 2026-11-19T22:17:50Z | true | 8 of 8 | 4.20 |
+  | `access` (2), after the step below | 2026-11-19T22:42:18Z | true | 8 of 8 | 16.5 (the first gate check, right after the library build; every round passed at load 3.0 to 4.4); `dirty: true` (the step is uncommitted) |
+
+  **`spmv`: within 1.5.** Ratios (now; `d3e691a` gated; package record `3c45859`): `csr_matvec_laplace5` i32 1.063 (1.085; 1.049), i64 1.158 (1.147; 1.114);
+  `csr_vecmat_laplace5` i32 1.199 (1.218; 1.173), i64 1.228 (1.244; 1.220); `csr_matvec_random10` i32 1.227 (1.027; 1.012), i64 1.137 (1.039; 1.023);
+  `csr_vecmat_random10` i32 1.183 (0.963; 1.075), i64 1.177 (1.086; 1.162). The largest is 1.228. Lean times: 4.20, 4.99, 5.74, 6.60, 29.6, 32.5, 35.7,
+  38.8 ms (`d3e691a`: 4.57, 5.34, 6.30, 6.97, 27.3, 31.0, 32.3, 35.9 ms). The random10 products are 5 to 11 % above the earlier gated Lean time while the C side of this run is
+  faster (`csr_matvec_random10_i32` C 21.2 ms against 26.2 ms at `d3e691a`), so the ratio rose from the C side; the largest random10 ratio, 1.227, is
+  well inside the budget, so no rerun and no IR comparison with `1416f08` was needed.
+
+  **`bsrmv`: within 1.5.** `bsr3_matvec_laplace5` i32 1.375 (`d3e691a` 1.432; package record 1.399), i64 1.328 (1.377; 1.448); `bsr3_vecmat_laplace5` i32 1.149 (1.169; 1.285),
+  i64 1.267 (1.337; 1.423). Lean times 28.6, 32.5, 29.1, 33.2 ms (`d3e691a`: 32.0, 33.3, 30.4, 35.1 ms). This is the gated run that
+  step s12 asked for: the block kernels on the walk are at or below the earlier gated ratios in all four kernels.
+
+  **`select`: over budget as before (decision 6), no regression found.** All six kernels are over 1.5 as in every earlier record: `csr_diagonal_laplace5` i32 1.858, i64
+  1.594; `csr_submatrix_ff_laplace5` i32 1.785, i64 1.833; `csr_submatrix_fc_laplace5` i32 1.673, i64 1.568. The package record (`4ff31fe`, 2 gated rounds) has 2.095, 1.526, 1.646, 1.781, 1.626,
+  1.552 and the 8-round record of Phase 1 (`fe0191d`) 1.950, 1.616, 1.803, 1.820, 1.709, 1.631; `d3e691a` has 1.993/2.159, 1.698/1.841, 2.105/2.161, 1.990/1.924, 1.797/1.584, 1.637/1.498. Every ratio is inside
+  the range of those records. The Lean times are not above them either: 6.21, 6.28, 40.9, 43.0, 13.4, 13.8 ms now against 6.65, 6.76, 43.9, 47.8, 14.4, 15.3 ms at Phase 1
+  (and 5.91 to 6.38, 37.8 to 43.7, 11.9 to 14.5 ms at `d3e691a`).
+
+  **`access`: the first run (before the step).** `csr_get_random` i32 1.850 (Lean 70.8 ns, C 40.5 ns), i64 1.699 (86.5 ns, 50.0 ns); `spvec_get_random` i32 1.017, i64 0.983;
+  `csr_elem_matvec` i32 2.876, i64 2.813; `csr_matvec` i32 1.229, i64 1.243.
+  - `csr_get_random` is over 1.5. As decided, **one step**, no API change. Library (`Tensor/Internal/Compressed/Get.lean`): the number of stored entries is
+    a `USize` argument of `getInner` and `getKernel` (`nx`, `hnx : nx.toNat = nnz`), formed once in `getUSize`, so `getKernel` has no `lean_usize_of_nat` and handles no `Nat`
+    (it did one per read); `getKernel_eq`, `getKernel_eq_get`, `getInner_eq` carry it. The dimension test of s29 is unchanged and stays in `getImpl`, where it can be hoisted. Benchmark (`SparseIndexBench.lean`):
+    the queries are made before the timing as `Vector (Fin m) q` and `Vector (Fin n) q` (`finQueries`), so the timed loop no longer does the `UInt32`-to-`Nat`-to-`Fin`
+    conversions (`lean_uint32_to_nat`, the bound tests `i < m`, `j < n`); the C baseline is unchanged (its queries are already the index type). **What was tried and not kept:** fusing `getKernel`
+    into `getInner` (`@[inline]`): the IR then has the three branches of `getInner` share one copy with the instance as an object, `lean_apply_3` for the read of the entry, which is the
+    failure that s29 recorded (the function of a match must be one call). So the three storage-specific copies of `getInner`, the nine of `getKernel` and the loops `lowerBoundLoop` remain, and
+    `SparseAccessIR` is unchanged (it passes). No further variant was tried.
+  - **The second run.** `csr_get_random` i32 **1.556** (Lean 57.5 ns, C 33.9 ns), i64 **1.499** (66.0 ns, 44.9 ns); the Lean times fell by 19 % and 24 % against the first run, the C
+    times fell in this run too (40.5 and 50.0 ns before): between the two runs the C side moved by 16 and 10 %, so the part of the fall that the step made is smaller than the ratio shows. As decided, the budget of
+    `csr_get_random_i32` is the measured ratio rounded up, **1.6**, and `csr_get_random_i64` (1.499, at the edge) keeps 1.5; both are held by the regression check, a rise of the ratio beyond
+    run-to-run noise being a finding (`access.budget` says so). What remains of the cost, from the C of the loop: per read the dimension test, two switches on the storage (pointers,
+    indices) and the calls `getInner` to `getKernel` to the bisection `lowerBoundLoop`, which the C compiler inlines in its loop.
+  - `spvec_get_random` i32 1.060, i64 0.972 and `csr_matvec` i32 1.327, i64 1.355 keep the budget 1.5 and are within it (the Lean time of `csr_matvec` is 3.9 and 3.8 ns per row, as in the first run, 4.2 and 4.2).
+  - **`csr_elem_matvec`: no budget of 1.5** (decision A). Ratios to the C loop in the two gated runs: i32 2.876 and 2.425, i64 2.813 and 2.769 (Lean 26.8 and 20.8 µs, 22.9 and 19.5 µs per row of
+    `m = 4096` reads; the C loop 8.8 and 9.0 µs, 8.2 and 7.2 µs). Ratio to `csr_matvec` (the Lean time of a row by element access against by the product, run 2): **5320** (i32) and **5179** (i64), since the element loop reads all `m = 4096` positions of a
+    row, about 5.1 and 4.8 ns per read (20 830 / 4096), and the product only the `4.9` stored entries of a row (3.9 ns, 0.8 ns per stored entry). So the cost of the search is about 5 ns per read, six times
+    the cost of a stored entry in the product; the C loop spends 2.2 ns per read. The cause of the gap to C: the C compiler inlines the read and hoists the row bounds and the width out of the
+    inner loop; the Lean read pays the dimension test, the storage switches and the calls per element. The element loop is held from now on by a regression check like `select` (Rule 6): its limit in `access.budget` is 3.0, above both
+    measured ratios, and a rise of the ratio beyond run-to-run noise is a finding. A row reader (`getRow`, hoisting the dimension test, the storage dispatch and the row bounds out of a loop over `j`) is a possible later addition; this plan does not add it.
 
 #### 5. Element access before the changes
 
@@ -2321,6 +2377,9 @@ tests, the benchmark) are added by that step with their lines. The column "lines
   The format was checked with `--quick` only (`--lines --quick`: one line per kernel, eight lines; the guards of the Lean and the C side
   are equal kernel by kernel, and the two widths agree; the row sums of the element loop equal the product bit for bit), and
   `scripts/bench_sparse.sh --help` lists `access`. No timing claim: the gated run of `access` is still to be made on an idle machine.
+- Step s31 (gated runs and the step on `csr_get_random`): `lake build NumLeanAll Tests`: `Build completed successfully (8458 jobs).`; the
+  `spmv`, `bsrmv`, `select` and `access` lines (two for `access`) are appended to `perf/kernels/*.jsonl`, all `gated: true` with 8 of 8 rounds gated
+  (section 4, step s31); `scripts/lint-layout.sh` exits 0. `Tests/IR/SparseAccessIR.lean` is unchanged and passes.
 - The after-values of the IR (and the benchmarks) of this section are the exit criterion of the phase: the element-access IR tests and
   the benchmark of item 8 are what the later steps add; this section is what they are compared with.
 

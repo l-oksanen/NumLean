@@ -22,7 +22,8 @@ Each is measured as `<kernel>_i32` and `<kernel>_i64`. A pass is a `@[noinline]`
 as `guard <kernel> <bits>`, equal to the C side's. Everything else goes to stderr.
 
 * `csr_get_random`: `n = 10^6` reads `A[i, j]` of the 5-point Laplacian of a `g × g` grid (`g = 1000`: `10^6` rows,
-  `4 996 000` entries), at the positions of a list of queries made before the timing. A query is a row `i` drawn
+  `4 996 000` entries), at the positions of a list of queries made before the timing, in the index types that the
+  access takes (`Fin` values, so the timed loop converts nothing). A query is a row `i` drawn
   from the stream of the queries and the column `i + d`, `d` one of `-g, -1, 0, 1, g` (stored) and `2, -2, 3` (not
   stored; the column is `i` if `i + d` leaves the matrix), drawn from the same stream. Each read is a binary search
   in its row; the sum of the read values is the checksum.
@@ -213,17 +214,19 @@ def vecQueries (n q : Nat) : Tensor UInt32 (Fin q) := Id.run do
 
 set_option backward.do.legacy false
 
+/-- The queries in the index types the access takes: the entries of the draws of `qi` as elements of `Fin m`
+(they are in range, so the reduction modulo `m` changes none), made before the timing, so that the timed loop
+converts nothing. -/
+def finQueries (m : Nat) (hm : 0 < m) {q : Nat} (qi : Tensor UInt32 (Fin q)) : Vector (Fin m) q :=
+  Vector.ofFn fun k => ⟨qi[k].toNat % m, Nat.mod_lt _ hm⟩
+
 /-- The sum of `A[i, j]` over the queries, and the token. -/
 @[noinline] def csrGetPass {m n q : Nat} (A : @& CsrMatrix Float64 (Fin m) (Fin n))
-    (qi qj : @& Tensor UInt32 (Fin q)) (t : Nat) : Float :=
+    (qi : @& Vector (Fin m) q) (qj : @& Vector (Fin n) q) (t : Nat) : Float :=
   Id.run do
     let mut s : Float64 := 0
     for_all (k : Fin q) in 0...q do
-      let i := qi[k].toNat
-      let j := qj[k].toNat
-      if hi : i < m then
-        if hj : j < n then
-          s := s + A[((⟨i, hi⟩ : Fin m), (⟨j, hj⟩ : Fin n))]
+      s := s + A[(qi[k], qj[k])]
     return s + t.toFloat * 1e-9
 
 /-- The sum of `v[i]` over the queries, and the token. -/
@@ -298,10 +301,15 @@ def measureCsrGet (g q runs : Nat) : IO Unit := do
   let A32 ← matrix32 r
   let A64 ← matrix64 r
   let (qi, qj) := csrQueries g q
-  IO.eprintln s!"csr_get_random: n = {r.n}, nnz = {A32.nnz}, queries = {q}"
-  checkSame "csr_get_random" (csrGetPass A32 qi qj 0) (csrGetPass A64 qi qj 0)
-  timeLine "csr_get_random_i32" q 1 runs (csrGetPass A32 qi qj)
-  timeLine "csr_get_random_i64" q 1 runs (csrGetPass A64 qi qj)
+  if hn : 0 < r.n then
+    -- the queries in the index type of the access, before the timing
+    let qi := finQueries r.n hn qi
+    let qj := finQueries r.n hn qj
+    IO.eprintln s!"csr_get_random: n = {r.n}, nnz = {A32.nnz}, queries = {q}"
+    checkSame "csr_get_random" (csrGetPass A32 qi qj 0) (csrGetPass A64 qi qj 0)
+    timeLine "csr_get_random_i32" q 1 runs (csrGetPass A32 qi qj)
+    timeLine "csr_get_random_i64" q 1 runs (csrGetPass A64 qi qj)
+  else throw (IO.userError "csr_get_random: the matrix is empty")
 
 /-- `spvec_get_random_<w>`. -/
 def measureVecGet (n q runs : Nat) : IO Unit := do

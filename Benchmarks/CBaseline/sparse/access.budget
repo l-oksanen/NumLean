@@ -2,13 +2,18 @@
 # Budget of the library side of `sparseIndexBench --lines` against Benchmarks/CBaseline/sparse/access.c (median over the
 # rounds of lean/c), run by scripts/bench_sparse.sh access on an idle machine. The budget is
 # at most 1.5 times a plain C loop with the same binary search. A measured ratio above the budget is a finding, not a
-# reason to raise it. A record with `gated: false` does not settle the budget. The element loop is slower than the
-# product by the search (`csr_elem_matvec` against `csr_matvec`); that gap is a result, not a budget.
-csr_get_random_i32 1.5 at most 1.5x the C loop (one bisection in the row per read)
-csr_get_random_i64 1.5 at most 1.5x the C loop (one bisection in the row per read)
+# reason to raise it. A record with `gated: false` does not settle the budget. The two exceptions are decided by the
+# owner (2026-11-19) and held as regression checks, as `select` is: `csr_get_random_i32` (gated 1.556 after the one
+# permitted step on the read, 1.850 before it) has the measured ratio rounded up to one decimal, and the element loop
+# has no budget of 1.5: it is in the benchmark so that a user sees what element access costs next to the `matVecMul`
+# kernel (the C compiler inlines the read and hoists the row bounds and the width out of the inner loop, the Lean read
+# pays the dimension test, the storage switches and the calls per element), and its limit is above its measured
+# ratios (2.4 to 2.9, two gated runs): a rise beyond run-to-run noise is a finding.
+csr_get_random_i32 1.6 measured 1.556 after the step of the decision (regression check; one bisection in the row per read)
+csr_get_random_i64 1.5 at most 1.5x the C loop (one bisection in the row per read; measured 1.499)
 spvec_get_random_i32 1.5 at most 1.5x the C loop (one bisection in the positions per read)
 spvec_get_random_i64 1.5 at most 1.5x the C loop (one bisection in the positions per read)
-csr_elem_matvec_i32 1.5 at most 1.5x the C loop (a bisection per element of the full i, j loop)
-csr_elem_matvec_i64 1.5 at most 1.5x the C loop (a bisection per element of the full i, j loop)
+csr_elem_matvec_i32 3.0 regression check, no budget of 1.5 (a bisection per element of the full i, j loop; measured 2.4 to 2.9)
+csr_elem_matvec_i64 3.0 regression check, no budget of 1.5 (a bisection per element of the full i, j loop; measured 2.8)
 csr_matvec_i32 1.5 at most 1.5x the C CSR loop (the matVecMul kernel on the small matrix)
 csr_matvec_i64 1.5 at most 1.5x the C CSR loop (the matVecMul kernel on the small matrix)

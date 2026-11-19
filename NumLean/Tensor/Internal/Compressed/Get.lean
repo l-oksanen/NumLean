@@ -15,10 +15,14 @@ value if `n` is stored in the segment `o`, found by `find`, and `0` otherwise. I
 * `getKernel`, on the stores `sp` of the pointers and `sx` of the indices: the search of the segment on `USize`
   positions over unboxed entries (`CompressedPattern.Internal.searchSegment`, with the sentinel `nnz`, no
   `Option`), then the value read `Tensor.Internal.entryAt` (`HasFlatRepr.uget` at the offset `r * nX`). It
-  neither allocates nor converts a stored word to a `Nat`;
+  neither allocates nor converts a stored word to a `Nat`. The number of stored entries is a `USize` argument
+  `nx` (`hnx : nx.toNat = nnz`), formed once by `getUSize` from `nnz` and passed down, so the kernel handles no
+  `Nat`;
 * `getInner` and `getUSize`: the two-input dispatch of `Storage/Internal/IndexArray/Dispatch.lean`, one match on
   the storage of the pointers whose branch is one call of `getInner`, one match on the storage of the indices
-  whose branch is one call of `getKernel`, so nine kernels, one per pair of widths. The matches are
+  whose branch is one call of `getKernel`, so nine kernels, one per pair of widths. `getKernel` is not `@[inline]`
+  into `getInner`: the function of a match must be one call, or the three branches share one copy with the
+  instance as an object and read through `app` (seen in the IR). The matches are
   `matchStorage`, with no size test: the sizes that the kernel needs are the hypothesis `hfit : GetFit …`,
   taken before the dispatch. All arguments are read, never consumed, so a caller that holds the layout
   borrowed does not count references to it.
@@ -115,20 +119,20 @@ It takes the arrays and not the layout: a compiled copy keeps as arguments the `
 on, so a kernel that took the layout would make `getInner` take the dimensions of the matrix, computed at
 every read for a product index (`a * b`). -/
 @[specialize] def getKernel {ι κ : Type} [IndexInteger ι] [IndexInteger κ] {nnz : Nat} (sp : Store ι)
-    (sx : Store κ) (hx : size sx = nnz) (vals : Tensor X (Fin nnz)) (hnnz : nnz < USize.size)
+    (sx : Store κ) (hx : size sx = nnz) (vals : Tensor X (Fin nnz)) (nx : USize) (hnx : nx.toNat = nnz)
     (hvals : nnz * nX < USize.size) (o : USize) (ho : o.toNat + 1 < size sp) (v : USize) : X :=
-  let nx := nnz.toUSize
-  have hnx : nx.toNat = nnz := USize.toNat_toUSize_of_lt _ hnnz
   Tensor.Internal.entryAt vals nx hnx hvals (searchSegment sp sx nx (by rw [hnx, hx]) o ho v)
 
 /-- On a store `sx` linked to `indices` whose entries are below `USize.size` (`hb`), the kernel is
 `segmentEntry`. -/
 theorem getKernel_eq {ι κ : Type} [IndexInteger ι] [IndexInteger κ] {nnz : Nat} (indices : IndexArray nnz)
     (sp : Store ι) {sx : Store κ} {hx : size sx = nnz} (hlx : Quot.mk _ (wrap sx hx) = indices)
-    (hb : ∀ i, entry indices i < USize.size) (vals : Tensor X (Fin nnz)) (hnnz : nnz < USize.size)
+    (hb : ∀ i, entry indices i < USize.size) (vals : Tensor X (Fin nnz)) (nx : USize) (hnx : nx.toNat = nnz)
     (hvals : nnz * nX < USize.size) (o : USize) (ho : o.toNat + 1 < size sp) (v : USize) :
-    getKernel sp sx hx vals hnnz hvals o ho v = segmentEntry indices vals sp o ho v := by
-  have hnx : nnz.toUSize.toNat = nnz := USize.toNat_toUSize_of_lt _ hnnz
+    getKernel sp sx hx vals nx hnx hvals o ho v = segmentEntry indices vals sp o ho v := by
+  have hnnz : nnz < USize.size := hnx ▸ USize.toNat_lt_size nx
+  have hnx' : nnz.toUSize = nx := USize.toNat_inj.mp (by rw [USize.toNat_toUSize_of_lt _ hnnz, hnx])
+  subst hnx'
   have h := toNat_searchSorted hlx hb hnx (toUSize (uget sp o (by omega)))
     (min (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (USize.toNat_add_one_le o) ho))) nnz.toUSize)
     (Nat.le_trans (toNat_min_le _ _) (by rw [hnx, hx])) v
@@ -140,45 +144,49 @@ theorem getKernel_eq {ι κ : Type} [IndexInteger ι] [IndexInteger κ] {nnz : N
 theorem getKernel_eq_get {ι κ : Type} [IndexInteger ι] [IndexInteger κ] (L : CompressedLayout X nOuter nInner)
     (hfit : GetFit nOuter nInner L.pattern.nnz nX) {sp : Store ι} {hp : size sp = nOuter + 1}
     {sx : Store κ} {hx : size sx = L.pattern.nnz} (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers)
-    (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices) (o : USize) (ho : o.toNat < nOuter)
+    (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices) (nx : USize) (hnx : nx.toNat = L.pattern.nnz)
+    (o : USize) (ho : o.toNat < nOuter)
     (hos : o.toNat + 1 < size sp) (v : USize) (hv : v.toNat < nInner) :
-    getKernel sp sx hx L.values hfit.2.1 hfit.2.2.1 o hos v = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ :=
+    getKernel sp sx hx L.values nx hnx hfit.2.2.1 o hos v = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ :=
   (getKernel_eq L.pattern.indices sp hlx (fun i => Nat.lt_trans (L.pattern.bounded i) (Nat.lt_of_lt_of_le hfit.2.2.2 (Nat.div_le_self _ _))) L.values
-    hfit.2.1 hfit.2.2.1 o hos v).trans (segmentEntry_eq L hlp hfit.pointers_lt hfit.2.1 o ho hos v hv)
+    nx hnx hfit.2.2.1 o hos v).trans (segmentEntry_eq L hlp hfit.pointers_lt hfit.2.1 o ho hos v hv)
 
 /-- The dispatch on the storage of the indices, on the store `sp` of the pointers (linked by `hlp`): one
 `matchStorage`, whose function is one call of `getKernel`. The values are bound before the match, so that
 the function stays one call (a projection there would make the three branches share one copy, compiled with
 the instance as an object). -/
 @[specialize] def getInner (L : CompressedLayout X nOuter nInner) (hfit : GetFit nOuter nInner L.pattern.nnz nX)
-    (o : USize) (ho : o.toNat < nOuter) (v : USize) (hv : v.toNat < nInner) {ι : Type} [IndexInteger ι]
+    (nx : USize) (hnx : nx.toNat = L.pattern.nnz) (o : USize) (ho : o.toNat < nOuter) (v : USize)
+    (hv : v.toNat < nInner) {ι : Type} [IndexInteger ι]
     (sp : Store ι) (hp : size sp = nOuter + 1) (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) : X :=
   let vals := L.values
   have hos : o.toNat + 1 < size sp := by rw [hp]; omega
-  matchStorage L.pattern.indices (fun sx hx _ => getKernel sp sx hx vals hfit.2.1 hfit.2.2.1 o hos v)
-    (matchStorage_wd fun _ _ hlx => getKernel_eq_get L hfit hlp hlx o ho hos v hv)
+  matchStorage L.pattern.indices (fun sx hx _ => getKernel sp sx hx vals nx hnx hfit.2.2.1 o hos v)
+    (matchStorage_wd fun _ _ hlx => getKernel_eq_get L hfit hlp hlx nx hnx o ho hos v hv)
 
 theorem getInner_eq (L : CompressedLayout X nOuter nInner) (hfit : GetFit nOuter nInner L.pattern.nnz nX)
-    (o : USize) (ho : o.toNat < nOuter) (v : USize) (hv : v.toNat < nInner) {ι : Type} [IndexInteger ι]
+    (nx : USize) (hnx : nx.toNat = L.pattern.nnz) (o : USize) (ho : o.toNat < nOuter) (v : USize) (hv : v.toNat < nInner) {ι : Type} [IndexInteger ι]
     (sp : Store ι) (hp : size sp = nOuter + 1) (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) :
-    getInner L hfit o ho v hv sp hp hlp = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ :=
-  matchStorage_eq _ _ (matchStorage_wd fun _ _ hlx => getKernel_eq_get L hfit hlp hlx o ho _ v hv) _
-    fun _ _ hlx => getKernel_eq_get L hfit hlp hlx o ho _ v hv
+    getInner L hfit nx hnx o ho v hv sp hp hlp = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ :=
+  matchStorage_eq _ _ (matchStorage_wd fun _ _ hlx => getKernel_eq_get L hfit hlp hlx nx hnx o ho _ v hv) _
+    fun _ _ hlx => getKernel_eq_get L hfit hlp hlx nx hnx o ho _ v hv
 
 /-- The entry of `L` at the `USize` segment `o` and the `USize` inner index `v`, the compiled form of
 `L.get`: one match on the storage of the pointers, whose branch is one call of `getInner` (the match on the
 storage of the indices and the kernel). -/
 @[inline] def getUSize (L : CompressedLayout X nOuter nInner) (hfit : GetFit nOuter nInner L.pattern.nnz nX)
     (o : USize) (ho : o.toNat < nOuter) (v : USize) (hv : v.toNat < nInner) : X :=
-  matchStorage L.pattern.pointers (fun sp hp hlp => getInner L hfit o ho v hv sp hp hlp)
-    (matchStorage_wd fun sp hp hlp => getInner_eq L hfit o ho v hv sp hp hlp)
+  let nx := L.pattern.nnz.toUSize
+  have hnx : nx.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
+  matchStorage L.pattern.pointers (fun sp hp hlp => getInner L hfit nx hnx o ho v hv sp hp hlp)
+    (matchStorage_wd fun sp hp hlp => getInner_eq L hfit nx hnx o ho v hv sp hp hlp)
 
 /-- `getUSize` is the entry `L.get o v`. -/
 theorem getUSize_eq (L : CompressedLayout X nOuter nInner) (hfit : GetFit nOuter nInner L.pattern.nnz nX)
     (o : USize) (ho : o.toNat < nOuter) (v : USize) (hv : v.toNat < nInner) :
     getUSize L hfit o ho v hv = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ :=
-  matchStorage_eq _ _ (matchStorage_wd fun sp hp hlp => getInner_eq L hfit o ho v hv sp hp hlp) _
-    fun sp hp hlp => getInner_eq L hfit o ho v hv sp hp hlp
+  matchStorage_eq _ _ (matchStorage_wd fun sp hp hlp => getInner_eq L hfit _ (USize.toNat_toUSize_of_lt _ hfit.2.1) o ho v hv sp hp hlp) _
+    fun sp hp hlp => getInner_eq L hfit _ (USize.toNat_toUSize_of_lt _ hfit.2.1) o ho v hv sp hp hlp
 
 end CompressedLayout.Internal
 
