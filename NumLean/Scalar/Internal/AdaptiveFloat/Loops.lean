@@ -36,12 +36,14 @@ variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
 /-- The run-time zero test; `-0` counts as zero. `IEEEBinary` has laws for `<` and none for `==`. -/
 @[inline] def isNonzero (x : F) : Bool := decide (x < 0) || decide (0 < x)
 
-theorem isNonzero_iff {x : F} (hx : ROps.IsFinite x) : isNonzero x = true ↔ toReal x ≠ 0 := by
+theorem Lemmas.isNonzero_iff {x : F} (hx : ROps.IsFinite x) : isNonzero x = true ↔ toReal x ≠ 0 := by
   simp only [isNonzero, Bool.or_eq_true, decide_eq_true_eq]
   rw [lt_iff_toReal_lt hx isFinite_zero, lt_iff_toReal_lt isFinite_zero hx, toReal_zero]
   exact ⟨fun h => h.elim ne_of_lt ne_of_gt, fun h => h.lt_or_gt⟩
 
-theorem toReal_eq_zero_of_not_isNonzero {x : F} (hx : ROps.IsFinite x)
+open NumLean.AdaptiveFloat.Lemmas
+
+theorem Lemmas.toReal_eq_zero_of_not_isNonzero {x : F} (hx : ROps.IsFinite x)
     (h : ¬ isNonzero x = true) : toReal x = 0 :=
   by_contra fun h0 => h ((isNonzero_iff hx).2 h0)
 
@@ -49,7 +51,7 @@ omit [IEEEBinary F] in
 /-- The sign of a float: `1`, `-1` or `0` (also at `-0`). -/
 @[inline] def signOf (x : F) : SignType := if 0 < x then 1 else if x < 0 then -1 else 0
 
-theorem signOf_eq {x : F} (hx : ROps.IsFinite x) : signOf x = SignType.sign (toReal x) := by
+theorem Lemmas.signOf_eq {x : F} (hx : ROps.IsFinite x) : signOf x = SignType.sign (toReal x) := by
   have h1 := lt_iff_toReal_lt isFinite_zero hx
   have h2 := lt_iff_toReal_lt hx isFinite_zero
   rw [toReal_zero] at h1 h2
@@ -84,7 +86,7 @@ decreasing_by have := USize.toNat_add_one_of_lt hi; omega
 
 omit [IEEEBinary F] in
 /-- `grow.loop` computes `growList` on the components from `i` on, appended to `out`. -/
-theorem toList_grow_loop (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.size) (i : USize)
+theorem Lemmas.toList_grow_loop (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.size) (i : USize)
     (q : F) (out : Buffer F) :
     (grow.loop e mu hmu i q out).toArray.toList =
       out.toArray.toList ++ growList q (e.toArray.toList.drop i.toNat) := by
@@ -128,7 +130,7 @@ termination_by e.size - i.toNat
 decreasing_by have := USize.toNat_add_one_of_lt hi; omega
 
 /-- `foldComps.loop` is `List.foldl` on the components from `i` on. -/
-theorem foldComps_loop_eq (g : β → F → β) (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.size)
+theorem Lemmas.foldComps_loop_eq (g : β → F → β) (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.size)
     (i : USize) (acc : β) :
     foldComps.loop g e mu hmu i acc = (e.toArray.toList.drop i.toNat).foldl g acc := by
   fun_induction foldComps.loop g e mu hmu i acc with

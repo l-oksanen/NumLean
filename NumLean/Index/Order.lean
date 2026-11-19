@@ -5,7 +5,7 @@ public import Mathlib.Order.Defs.LinearOrder
 public import Mathlib.Data.Nat.Basic
 public import Mathlib.Data.Int.Basic
 public import Mathlib.Data.UInt
-public import NumLean.Scalar.Internal.Float64.Basic
+public import NumLean.Scalar.Float64
 
 /-!
 # Order wrappers

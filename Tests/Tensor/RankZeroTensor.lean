@@ -5,8 +5,8 @@ public import NumLean.Index.Shape
 public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.Instances.TensorIndexType
 public import NumLean.Scalar.Real
-public import NumLean.Scalar.Internal.Real.HasFlatRepr
-public import NumLean.Scalar.Internal.Real.RealModel
+public import NumLean.Scalar.RealStorage
+public import NumLean.Scalar.Model
 
 @[expose] public section
 

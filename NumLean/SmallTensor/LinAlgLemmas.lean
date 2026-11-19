@@ -10,8 +10,8 @@ public import Mathlib.LinearAlgebra.Matrix.Trace
 public import NumLean.SmallTensor.Equiv
 public import NumLean.SmallTensor.Internal.AdaptiveFloatDet
 public import NumLean.Scalar.AdaptiveFloat.InputRange
-public import NumLean.Scalar.AdaptiveFloatSpec
-public import NumLean.Scalar.AdaptiveFloat.Instances
+public import NumLean.Scalar.AdaptiveFloat.Spec
+public import NumLean.Scalar.AdaptiveFloatOps
 public import NumLean.SmallTensor.Scalars
 public import NumLean.Mathlib.LinearAlgebra.Matrix.Permanent
 public import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
@@ -35,6 +35,8 @@ The theorems about `SmallTensor/LinAlg.lean` and `SmallTensor/Equiv.lean`, in th
 -/
 
 @[expose] public section
+
+open NumLean.AdaptiveFloat.Lemmas NumLean.InputRange.Lemmas
 
 open NumLean.SmallTensor.Lemmas
 

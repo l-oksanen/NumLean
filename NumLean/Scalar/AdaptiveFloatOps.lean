@@ -3,14 +3,16 @@ module
 public import NumLean.Scalar.Internal.AdaptiveFloat.Mul
 public import NumLean.Algebra.Ring
 /-!
-# Scalar instances of `AdaptiveFloat F`
+# The arithmetic of `AdaptiveFloat F`
 
-Tier 2: the instances of the type `AdaptiveFloat F` of `NumLean/Scalar/AdaptiveFloat.lean`.
+The instances of the type `AdaptiveFloat F` of `NumLean/Scalar/AdaptiveFloat.lean`. Their
+definitional equations (`zero_def`, `one_def`, `eval_zero`, `eval_one`, …) are in
+`Scalar/AdaptiveFloat/Spec.lean`, in the namespace `AdaptiveFloat.Lemmas`.
 
 The notation instances `0 1 + - * -` (the operations `sum`, `neg`, `sub`, `mul`), `ToReal` with
 `toReal = eval` and `RingOps`, so that `SmallTensor.det` and `SmallTensor.perm` run at
 `(AdaptiveFloat F)^⟦n, n⟧` once the `SmallTensorOps` instance of
-`NumLean/SmallTensor/Internal/Scalars/AdaptiveFloat.lean` is in scope.
+`NumLean/SmallTensor/Scalars.lean` is in scope.
 
 `RingOps (AdaptiveFloat F)` has data fields only (the class carries no laws): the `Nat`, `Int`
 casts, `nsmul`, `npow` and `zsmul` are given by Mathlib's recursors (`Nat.binCast`, `nsmulRec`,
@@ -52,8 +54,6 @@ instance instOne : One (AdaptiveFloat F) := ⟨ofFloat 1⟩
 /-- The exact value, as the `ToReal` of `AdaptiveFloat F`. -/
 noncomputable instance instToReal : ToReal (AdaptiveFloat F) := ToReal.invFunOfZero eval
 
-theorem toReal_eq_eval (e : AdaptiveFloat F) : toReal e = e.eval := rfl
-
 instance instNatCast : NatCast (AdaptiveFloat F) := ⟨Nat.binCast⟩
 
 instance instRingOps : RingOps (AdaptiveFloat F) where
@@ -61,24 +61,6 @@ instance instRingOps : RingOps (AdaptiveFloat F) where
   npow := npowRec
   zsmul := zsmulRec
   intCast := Int.castDef
-
-omit [ROps F] [IEEEBinary F] in
-@[simp] theorem zero_def : (0 : AdaptiveFloat F) = empty := rfl
-omit [IEEEBinary F] in
-@[simp] theorem one_def : (1 : AdaptiveFloat F) = ofFloat 1 := rfl
-
-@[simp] theorem eval_zero : (0 : AdaptiveFloat F).eval = 0 := eval_empty
-
-theorem within_zero {U g : ℤ} : Within U g (0 : AdaptiveFloat F) := within_empty
-
-@[simp] theorem eval_one : (1 : AdaptiveFloat F).eval = 1 := by
-  rw [one_def, eval_ofFloat isFinite_one, toReal_one]
-
-theorem nonoverlapping_one : (1 : AdaptiveFloat F).Nonoverlapping :=
-  nonoverlapping_ofFloat isFinite_one
-
-omit [IEEEBinary F] in
-theorem zero_add_eq (f : AdaptiveFloat F) : (0 : AdaptiveFloat F) + f = f := sum_empty_left f
 
 end AdaptiveFloat
 

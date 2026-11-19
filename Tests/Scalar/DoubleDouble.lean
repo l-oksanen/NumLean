@@ -2,7 +2,7 @@ module
 
 public import NumLean.Scalar.DoubleDouble
 public import NumLean.Scalar.DoubleDoubleLemmas
-public import NumLean.Scalar.DoubleDoubleSpec
+public import NumLean.Scalar.DoubleDouble.Spec
 public import NumLean.Rounding.Internal.IEEE.OfBits
 public import NumLean.Rounding.Instances
 public meta import NumLean.Scalar.DoubleDouble
@@ -704,7 +704,7 @@ example {x y : DoubleDouble Float} (hx : x.IsNormalized) (hy : y.IsNormalized)
   have hp : 3 ≤ IEEEBinary.precision Float := by
     unfold IEEEBinary.precision
     decide +kernel
-  have h := DoubleDouble.add_spec hp hx hy hover
+  have h := DoubleDouble.Lemmas.add_spec hp hx hy hover
   simp only [Float64.unitRoundoff_eq_two_zpow] at h
   have e1 : ((2 : ℝ) ^ (-53 : ℤ)) ^ 2 = 2 ^ (-106 : ℤ) := by norm_num
   have e2 : 4 * (2 : ℝ) ^ (-53 : ℤ) = 2 ^ (-51 : ℤ) := by norm_num

@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Scalar.AdaptiveFloatOps
 public import NumLean.Scalar.AdaptiveFloat.InputRange
 public import NumLean.Scalar.AdaptiveFloat.Within
 public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
@@ -46,6 +47,36 @@ open IEEEBinary
 
 namespace AdaptiveFloat
 
+/-! ### Definitional equations of the instances of `AdaptiveFloatOps.lean` -/
+
+section Instances
+
+variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
+
+theorem Lemmas.toReal_eq_eval (e : AdaptiveFloat F) : toReal e = e.eval := rfl
+
+open NumLean.AdaptiveFloat.Lemmas
+
+omit [ROps F] [IEEEBinary F] in
+@[simp] theorem Lemmas.zero_def : (0 : AdaptiveFloat F) = empty := rfl
+omit [IEEEBinary F] in
+@[simp] theorem Lemmas.one_def : (1 : AdaptiveFloat F) = ofFloat 1 := rfl
+
+@[simp] theorem Lemmas.eval_zero : (0 : AdaptiveFloat F).eval = 0 := eval_empty
+
+theorem Lemmas.within_zero {U g : ℤ} : Within U g (0 : AdaptiveFloat F) := within_empty
+
+@[simp] theorem Lemmas.eval_one : (1 : AdaptiveFloat F).eval = 1 := by
+  rw [one_def, eval_ofFloat isFinite_one, toReal_one]
+
+theorem Lemmas.nonoverlapping_one : (1 : AdaptiveFloat F).Nonoverlapping :=
+  nonoverlapping_ofFloat isFinite_one
+
+omit [IEEEBinary F] in
+theorem Lemmas.zero_add_eq (f : AdaptiveFloat F) : (0 : AdaptiveFloat F) + f = f := sum_empty_left f
+
+end Instances
+
 variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
 
 /-! ### `grow` -/
@@ -57,23 +88,23 @@ nonoverlapping and its value is exactly `e.eval + toReal b`. Zeros are eliminate
 (`Rounding.BelowGrid.abs_lt_abs`). No round-to-even and no
 hypothesis on `precision F` is needed: the proof only uses that the `twoSum` rounding is to a
 nearest float. -/
-theorem grow_spec {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping) (hb : ROps.IsFinite b)
+theorem Lemmas.grow_spec {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping) (hb : ROps.IsFinite b)
     (hm : GrowMargin e b) : (grow e b).Nonoverlapping ∧ (grow e b).eval = e.eval + toReal b :=
   Internal.AdaptiveFloat.grow_spec he hb hm
 
 omit [IEEEBinary F] in
 /-- `grow` adds at most one component. -/
-theorem size_grow_le (e : AdaptiveFloat F) (b : F) : (grow e b).size ≤ e.size + 1 :=
+theorem Lemmas.size_grow_le (e : AdaptiveFloat F) (b : F) : (grow e b).size ≤ e.size + 1 :=
   Internal.AdaptiveFloat.size_grow_le e b
 
 /-- `grow` keeps a common grid: if `e` and `b` are on `2 ^ k`, so is `grow e b`. -/
-theorem onGrid_grow {e : AdaptiveFloat F} {b : F} {k : ℤ} (he : e.Nonoverlapping)
+theorem Lemmas.onGrid_grow {e : AdaptiveFloat F} {b : F} {k : ℤ} (he : e.Nonoverlapping)
     (hb : ROps.IsFinite b) (hm : GrowMargin e b) (heg : ∀ x ∈ e.values, Rounding.OnGrid k x)
     (hbg : Rounding.OnGrid k (toReal b)) : ∀ x ∈ (grow e b).values, Rounding.OnGrid k x :=
   Internal.AdaptiveFloat.onGrid_grow he hb hm heg hbg
 
 /-- **The magnitude bound of `grow`**: `magSum (grow e b) ≤ (1 + 2 ^ (3 - p)) (magSum e + |b|)`. -/
-theorem magSum_grow_le {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping)
+theorem Lemmas.magSum_grow_le {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping)
     (hb : ROps.IsFinite b) (hm : GrowMargin e b) :
     (grow e b).magSum ≤ growFactor F * (e.magSum + |toReal b|) :=
   Internal.AdaptiveFloat.magSum_grow_le he hb hm
@@ -81,12 +112,12 @@ theorem magSum_grow_le {e : AdaptiveFloat F} {b : F} (he : e.Nonoverlapping)
 /-! ### `sign` -/
 
 /-- The sign of the value is the sign of the last component. -/
-theorem sign_eq_sign_eval {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
+theorem Lemmas.sign_eq_sign_eval {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
     e.sign = SignType.sign e.eval :=
   Internal.AdaptiveFloat.sign_eq_sign_eval he
 
 /-- The value is `0` iff there are no components. -/
-theorem eval_eq_zero_iff {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
+theorem Lemmas.eval_eq_zero_iff {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
     e.eval = 0 ↔ e.size = 0 := by
   have h := Rounding.Nonoverlapping.sum_eq_zero_iff (l := e.values) he
   unfold eval
@@ -98,7 +129,7 @@ theorem eval_eq_zero_iff {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
 /-! ### `isNonoverlapping` -/
 
 /-- `isNonoverlapping` decides `Nonoverlapping`. -/
-theorem isNonoverlapping_iff (e : AdaptiveFloat F) :
+theorem Lemmas.isNonoverlapping_iff (e : AdaptiveFloat F) :
     e.isNonoverlapping = true ↔ e.Nonoverlapping := by
   have hv : e.values = (e.toList.map IEEEBinary.toRat).map (fun q : ℚ => (q : ℝ)) := by
     simp [values, List.map_map, Function.comp_def, IEEEBinary.cast_toRat]
@@ -115,18 +146,18 @@ variable {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ}
 /-- **`sum` is exact and graded.** If `e` is `Within U₁ g₁` and `f` is `Within U₂ g₂`, `f` has at
 most `2 ^ (p - 4)` components (`GrowBudget`) and the magnitude fits (`FitsMargin`), then `sum e f`
 is `Within (max U₁ U₂ + 2) (min g₁ g₂)` and has value `e.eval + f.eval`. -/
-theorem sum_spec (he : Within U₁ g₁ e)
+theorem Lemmas.sum_spec (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hV : FitsMargin F (max U₁ U₂ + 2)) (hk : GrowBudget F f.size) :
     Within (max U₁ U₂ + 2) (min g₁ g₂) (sum e f) ∧ (sum e f).eval = e.eval + f.eval :=
   Internal.AdaptiveFloat.sum_spec he hf hV hk
 
 /-- **`neg` is exact and keeps the grading.** -/
-theorem neg_spec {U g : ℤ} (he : Within U g e) :
+theorem Lemmas.neg_spec {U g : ℤ} (he : Within U g e) :
     Within U g (neg e) ∧ (neg e).eval = -e.eval :=
   Internal.AdaptiveFloat.neg_spec he
 
 /-- **`sub` is exact and graded**, with the same hypotheses and exponents as `sum_spec`. -/
-theorem sub_spec (he : Within U₁ g₁ e)
+theorem Lemmas.sub_spec (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hV : FitsMargin F (max U₁ U₂ + 2)) (hk : GrowBudget F f.size) :
     Within (max U₁ U₂ + 2) (min g₁ g₂) (sub e f) ∧ (sub e f).eval = e.eval - f.eval := by
   obtain ⟨hn, hne⟩ := neg_spec hf
@@ -142,7 +173,7 @@ at most `2 ^ U₂` on the grid `2 ^ g₂`, the products are above the exact rang
 `grow` are within budget (`GrowBudget`), then `scale e b` is nonoverlapping, on the grid
 `2 ^ (g₁ + g₂)`, has value `e.eval * toReal b`, magnitude sum at most
 `growFactor F ^ (2 * e.size + 1) * (e.magSum * |toReal b|)`, and at most `2 * e.size` components. -/
-theorem scale_spec {b : F} (he : Within U₁ g₁ e)
+theorem Lemmas.scale_spec {b : F} (he : Within U₁ g₁ e)
     (hb : ROps.IsFinite b) (hbU : |toReal b| ≤ 2 ^ U₂) (hbg : Rounding.OnGrid g₂ (toReal b))
     (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
     (hk : GrowBudget F (2 * e.size + 1)) :
@@ -159,7 +190,7 @@ and the `grow` calls are within budget (`GrowBudget`), then `mul e f` is
 of a product by `twoProd`, whose parts may exceed the product by a factor `growFactor F`. The `+ 1` of
 the exponent pays for the growth of the magnitude sum along the calls (`GrowBudget.growFactor_pow_le`).
 The sharper form is `mul_bound`. -/
-theorem mul_spec (he : Within U₁ g₁ e)
+theorem Lemmas.mul_spec (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hexact : ProductExact F (g₁ + g₂)) (hV : FitsMargin F (U₁ + U₂ + 1))
     (hk : GrowBudget F (4 * e.size * f.size + 1)) :
     Within (U₁ + U₂ + 1) (g₁ + g₂) (mul e f) ∧ (mul e f).eval = e.eval * f.eval :=

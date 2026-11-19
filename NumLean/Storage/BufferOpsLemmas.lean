@@ -253,7 +253,7 @@ theorem toArray_copyRange (src : Buffer K) (srcOff : Nat) (dst : Buffer K) (dstO
     have e₁ : min dstOff dst.size = dstOff := Nat.min_eq_left (by omega)
     have e₂ : min (srcOff + len) src.size = srcOff + len := Nat.min_eq_left hsrc
     simp only [e₁, e₂, Nat.sub_zero, Nat.zero_add, Nat.add_sub_cancel_left]
-    split <;> split <;> (try split) <;> first | omega | (congr 1 <;> omega)
+    split <;> split <;> (try split) <;> first | omega | (congr 1; try omega)
 
 end Buffer
 

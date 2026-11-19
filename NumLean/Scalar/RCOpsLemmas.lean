@@ -58,4 +58,20 @@ end BridgeStar
 
 end LawfulRCOps
 
+namespace RCOps
+
+section
+
+variable {R : Type u} {K : Type v} [FieldOps R] [RCOps R K]
+
+@[simp]
+theorem toComplex_re [ToReal R] (z : K) : (toComplex z).re = toReal (re z) := rfl
+
+@[simp]
+theorem toComplex_im [ToReal R] (z : K) : (toComplex z).im = toReal (im z) := rfl
+
+end
+
+end RCOps
+
 end NumLean

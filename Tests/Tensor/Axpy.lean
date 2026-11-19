@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public meta import NumLean.Scalar.Internal.Float64.RealModel
+public meta import NumLean.Scalar.Model
 public meta import NumLean.Tensor.Algebra.OpsLemmas
 public meta import NumLean.Tensor.Algebra.NormedLemmas
 public import Tests.Util

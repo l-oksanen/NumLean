@@ -4,8 +4,8 @@ public import NumLean.Rounding.Internal.Float64
 public import NumLean.Rounding.Internal.Float32
 public import NumLean.Rounding.Internal.IEEE.Constants
 public import NumLean.Rounding.ScalarLemmas
-public import NumLean.Scalar.Internal.Complex64.Algebra
-public import NumLean.Scalar.Internal.Complex32.Algebra
+public import NumLean.Scalar.Complex64
+public import NumLean.Scalar.Complex32
 public import NumLean.Scalar.Real
 public import NumLean.Mathlib.Rounding.Approx
 

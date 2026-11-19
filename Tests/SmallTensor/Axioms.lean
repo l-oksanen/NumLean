@@ -108,31 +108,31 @@ namespace NumLean.Tests.SmallTensorAxioms
 #guard_axioms NumLean.IEEEBinary.toRat
   NumLean.IEEEBinary.cast_toRat
 
-#guard_axioms NumLean.AdaptiveFloat.grow_spec
-  NumLean.AdaptiveFloat.eval_grow
-  NumLean.AdaptiveFloat.nonoverlapping_grow
-  NumLean.AdaptiveFloat.toList_grow
-  NumLean.AdaptiveFloat.sign_eq_sign_eval
-  NumLean.AdaptiveFloat.eval_eq_zero_iff
-  NumLean.AdaptiveFloat.cast_evalRat
-  NumLean.AdaptiveFloat.isNonoverlapping_iff
-  NumLean.AdaptiveFloat.eval_ofFloat
-  NumLean.AdaptiveFloat.nonoverlapping_ofFloat
+#guard_axioms NumLean.AdaptiveFloat.Lemmas.grow_spec
+  NumLean.AdaptiveFloat.Lemmas.eval_grow
+  NumLean.AdaptiveFloat.Lemmas.nonoverlapping_grow
+  NumLean.AdaptiveFloat.Lemmas.toList_grow
+  NumLean.AdaptiveFloat.Lemmas.sign_eq_sign_eval
+  NumLean.AdaptiveFloat.Lemmas.eval_eq_zero_iff
+  NumLean.AdaptiveFloat.Lemmas.cast_evalRat
+  NumLean.AdaptiveFloat.Lemmas.isNonoverlapping_iff
+  NumLean.AdaptiveFloat.Lemmas.eval_ofFloat
+  NumLean.AdaptiveFloat.Lemmas.nonoverlapping_ofFloat
   NumLean.Rounding.IsNearestFloat.onGrid
   NumLean.Rounding.IsNearestFloat.belowGrid_of_add
   NumLean.Rounding.Nonoverlapping.sign_sum_append
   NumLean.IEEEBinary.onGrid_twoSum
   NumLean.IEEEBinary.belowGrid_twoSum
 
-#guard_axioms NumLean.AdaptiveFloat.magSum_grow_le
-  NumLean.AdaptiveFloat.growAll_spec
-  NumLean.AdaptiveFloat.sum_spec
-  NumLean.AdaptiveFloat.neg_spec
-  NumLean.AdaptiveFloat.sub_spec
-  NumLean.AdaptiveFloat.scale_spec
-  NumLean.AdaptiveFloat.mul_spec
-  NumLean.AdaptiveFloat.foldComps_eq_foldl
-  NumLean.AdaptiveFloat.onGrid_grow
+#guard_axioms NumLean.AdaptiveFloat.Lemmas.magSum_grow_le
+  NumLean.AdaptiveFloat.Lemmas.growAll_spec
+  NumLean.AdaptiveFloat.Lemmas.sum_spec
+  NumLean.AdaptiveFloat.Lemmas.neg_spec
+  NumLean.AdaptiveFloat.Lemmas.sub_spec
+  NumLean.AdaptiveFloat.Lemmas.scale_spec
+  NumLean.AdaptiveFloat.Lemmas.mul_spec
+  NumLean.AdaptiveFloat.Lemmas.foldComps_eq_foldl
+  NumLean.AdaptiveFloat.Lemmas.onGrid_grow
   NumLean.AdaptiveFloat.Within.size_le
   NumLean.AdaptiveFloat.detFn_spec
   NumLean.AdaptiveFloat.within_det
@@ -144,7 +144,7 @@ namespace NumLean.Tests.SmallTensorAxioms
   NumLean.AdaptiveFloat.eval_perm
   NumLean.SmallTensor.Lemmas.unrolledAltSum_induction
   NumLean.IEEEBinary.onGrid_twoProd
-  NumLean.InputRange.isValidInput_iff
-  NumLean.AdaptiveFloat.within_ofFloat_of_validInput
+  NumLean.InputRange.Lemmas.isValidInput_iff
+  NumLean.AdaptiveFloat.Lemmas.within_ofFloat_of_validInput
 
 end NumLean.Tests.SmallTensorAxioms

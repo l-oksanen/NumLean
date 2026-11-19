@@ -6,10 +6,9 @@ public meta import NumLean.Kernel.Expr
 public meta import NumLean.Kernel.ExprLemmas
 public meta import NumLean.Tensor.Operations
 public meta import NumLean.Tensor.OperationsLemmas
-public meta import NumLean.Scalar.Internal.Float64.RealModel
-public meta import NumLean.Scalar.Internal.Float64.Algebra
-public meta import NumLean.Scalar.Internal.Float32.RealModel
-public meta import NumLean.Scalar.Internal.Float32.Algebra
+public meta import NumLean.Scalar.Model
+public meta import NumLean.Scalar.Float64
+public meta import NumLean.Scalar.Float32
 
 /-! Run-time tests of `Tensor.map`, `zipWith`, `mapMax`, `mapSum` (`NumLean/Tensor/Operations.lean`)
 at `Float64` and `Float32`: every entry or result is bit-equal (`toBits`) to the `Tensor.ofFn` /

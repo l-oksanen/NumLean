@@ -1,13 +1,12 @@
 module
 
-public import NumLean.Scalar.Internal.Complex32.HasFlatRepr
+public import NumLean.Scalar.Complex32Storage
 public import NumLean.Interface.Host.Internal.Complex64.TensorAlgebra
-public import NumLean.Scalar.Internal.Float32.Algebra
-public import NumLean.Scalar.Internal.Float32.HasFlatRepr
-public import NumLean.Scalar.Internal.Float64.Algebra
-public import NumLean.Scalar.Internal.Float64.HasFlatRepr
-public import NumLean.Scalar.Internal.Float64.RealModel
-public import NumLean.Scalar.Internal.Real.RealModel
+public import NumLean.Scalar.Float32
+public import NumLean.Scalar.Float32Storage
+public import NumLean.Scalar.Float64
+public import NumLean.Scalar.Float64Storage
+public import NumLean.Scalar.Model
 public import NumLean.Rounding.Internal.ComplexHost
 public import NumLean.Rounding.Internal.Float64
 public import NumLean.Rounding.Internal.Float32

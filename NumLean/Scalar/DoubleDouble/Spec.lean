@@ -29,20 +29,23 @@ open IEEEBinary
 
 namespace DoubleDouble
 
+
+open NumLean.DoubleDouble.Lemmas
 variable {F : Type} [ROps F] [IEEEBinary F]
 
 /-- `normalize` is exact on a pair with `|lo| ≤ |hi|`, and the result is normalized. -/
-theorem normalize_spec {x : DoubleDouble F} (hhi : ROps.IsFinite x.hi) (hlo : ROps.IsFinite x.lo)
+theorem Lemmas.normalize_spec {x : DoubleDouble F} (hhi : ROps.IsFinite x.hi) (hlo : ROps.IsFinite x.lo)
     (hord : |toReal x.lo| ≤ |toReal x.hi|) (hover : |x.eval| ≤ maxFinite F) :
     (normalize x).IsNormalized ∧ (normalize x).eval = x.eval :=
   Internal.DoubleDouble.normalize_spec hhi hlo hord hover
+
 
 /-- **`add` is accurate to `5 u² / (1 - 4 u)`** (JMP 2017, Algorithm 6). For normalized
 `x = ⟨a, α⟩`, `y = ⟨b, β⟩` with no overflow (`2 (|a| + |b|) ≤ maxFinite F`) and `3 ≤ p`,
 `z = x.add y` is normalized and `|z - (x + y)| ≤ 5 u² / (1 - 4 u) · |x + y|`, for the unit
 roundoff `u = unitRoundoff F`. No underflow hypothesis. The two cases, `a + b` a float or not, are
 `add_spec_of_isBinaryFloat` and `add_spec_of_not_isBinaryFloat`. -/
-theorem add_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNormalized)
+theorem Lemmas.add_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNormalized)
     (hy : y.IsNormalized) (hover : 2 * (|toReal x.hi| + |toReal y.hi|) ≤ maxFinite F) :
     let z := x.add y
     let u := unitRoundoff F
@@ -56,7 +59,7 @@ theorem add_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNorma
 with no overflow (`2 |a y| ≤ maxFinite F`) and no underflow of the product (`a y = 0` or
 `productBound F ≤ |a y|`), `z = x.mulF y` is normalized and
 `|z - x y| ≤ 2 u² / (1 - u)² · |x y|`, for the unit roundoff `u = unitRoundoff F`. -/
-theorem mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.IsFinite y)
+theorem Lemmas.mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.IsFinite y)
     (hover : 2 * |toReal x.hi * toReal y| ≤ maxFinite F)
     (hunder : toReal x.hi * toReal y = 0 ∨ productBound F ≤ |toReal x.hi * toReal y|) :
     let z := x.mulF y
@@ -73,7 +76,7 @@ no overflow (`2 |a b| ≤ maxFinite F`) and no underflow of the high product (`a
 JMP 2017 state `5 u²` for this algorithm (Muller–Rideau 2022 improve it); the constant here
 (`≈ 6 u²`) is what the standard-model bookkeeping of `Rounding.dwTimesDW3_bound_tl0`–`_cl3` gives, about one `u²`
 above theirs (not re-derived from their text). -/
-theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNormalized)
+theorem Lemmas.mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNormalized)
     (hy : y.IsNormalized) (hover : 2 * |toReal x.hi * toReal y.hi| ≤ maxFinite F)
     (hunder : toReal x.hi * toReal y.hi = 0 ∨ productBound F ≤ |toReal x.hi * toReal y.hi|) :
     let z := x.mul y

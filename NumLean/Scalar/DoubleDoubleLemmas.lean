@@ -23,10 +23,12 @@ namespace DoubleDouble
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
-theorem eval_ofFloat (a : F) : (ofFloat a).eval = toReal a := by
+theorem Lemmas.eval_ofFloat (a : F) : (ofFloat a).eval = toReal a := by
   simp [ofFloat, DoubleDouble.eval, toReal_zero]
 
-theorem isNormalized_ofFloat {a : F} (ha : ROps.IsFinite a) : (ofFloat a).IsNormalized := by
+open NumLean.DoubleDouble.Lemmas
+
+theorem Lemmas.isNormalized_ofFloat {a : F} (ha : ROps.IsFinite a) : (ofFloat a).IsNormalized := by
   refine ⟨ha, isFinite_zero, ?_⟩
   rw [eval_ofFloat]
   exact Rounding.isNearestFloat_self (isBinaryFloat_toReal a)
@@ -50,7 +52,7 @@ theorem IsNormalized.abs_lo_le_two_zpow {x : DoubleDouble F} (h : x.IsNormalized
 
 /-- `normalize` is exact under the exponent condition of Fast2Sum: `hi = 0`, or `2^E ≤ |hi|` and
 `|lo| < 2^(E+1)` for some `E` (`fastTwoSum_spec_of_exponent_le`). -/
-theorem normalize_spec_of_exponent_le {x : DoubleDouble F} (hhi : ROps.IsFinite x.hi)
+theorem Lemmas.normalize_spec_of_exponent_le {x : DoubleDouble F} (hhi : ROps.IsFinite x.hi)
     (hlo : ROps.IsFinite x.lo)
     (hexp : toReal x.hi = 0 ∨
       ∃ E : ℤ, (2 : ℝ) ^ E ≤ |toReal x.hi| ∧ |toReal x.lo| < 2 ^ (E + 1))
@@ -64,7 +66,7 @@ theorem normalize_spec_of_exponent_le {x : DoubleDouble F} (hhi : ROps.IsFinite 
   rw [hv']
   exact hn
 
-theorem underflowBound_eq_productBound :
+theorem Lemmas.underflowBound_eq_productBound :
     underflowBound F = unitRoundoff F ^ 3 * productBound F := by
   rw [underflowBound_eq, unitRoundoff_eq_zpow, ← zpow_natCast, ← zpow_mul, ← zpow_add₀ (by norm_num)]
   show (2 : ℝ) ^ (emin F) / 2 = _
@@ -72,11 +74,11 @@ theorem underflowBound_eq_productBound :
     push_cast; ring
   rw [this, zpow_sub_one₀ (by norm_num), div_eq_mul_inv]
 
-theorem exactProductBound_le_productBound : exactProductBound F ≤ productBound F := by
+theorem Lemmas.exactProductBound_le_productBound : exactProductBound F ≤ productBound F := by
   have := one_le_precision F
   exact zpow_le_zpow_right₀ (by norm_num) (by omega)
 
-theorem productBound_pos : 0 < productBound F := by positivity
+theorem Lemmas.productBound_pos : 0 < productBound F := by positivity
 
 end DoubleDouble
 

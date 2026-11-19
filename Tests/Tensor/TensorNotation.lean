@@ -2,7 +2,9 @@ module
 
 public import NumLean.Tensor.Notation
 public import NumLean.Scalar.Float64
-public import NumLean.Scalar.Internal.Float64.RealModel
+public import NumLean.Scalar.Float64Storage
+public import NumLean.Scalar.Internal.Float64.CNames
+public import NumLean.Scalar.Model
 
 @[expose] public section
 

@@ -2,7 +2,7 @@ module
 
 public import NumLean
 public meta import NumLean
-public meta import NumLean.Scalar.Internal.Float64.RealModel
+public meta import NumLean.Scalar.Model
 
 @[expose] public section
 

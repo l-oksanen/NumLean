@@ -6,12 +6,11 @@ public meta import NumLean.Kernel.ComplexExpr
 public meta import NumLean.Kernel.ComplexExprLemmas
 public meta import NumLean.Tensor.Operations
 public meta import NumLean.Tensor.OperationsLemmas
-public meta import NumLean.Scalar.Internal.Float64.RealModel
-public meta import NumLean.Scalar.Internal.Float64.Algebra
-public meta import NumLean.Scalar.Internal.Complex64.Algebra
-public meta import NumLean.Scalar.Internal.Float32.RealModel
-public meta import NumLean.Scalar.Internal.Float32.Algebra
-public meta import NumLean.Scalar.Internal.Complex32.Algebra
+public meta import NumLean.Scalar.Model
+public meta import NumLean.Scalar.Float64
+public meta import NumLean.Scalar.Complex64
+public meta import NumLean.Scalar.Float32
+public meta import NumLean.Scalar.Complex32
 
 /-! Run-time tests of `Tensor.cmap`, `czipWith`, `cmapMax`, `cmapSum`
 (`NumLean/Tensor/Operations.lean`) at `Complex64` (and max and sum at `Complex32`): every entry

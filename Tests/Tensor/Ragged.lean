@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Scalar.Real
-public import NumLean.Scalar.Internal.Real.HasFlatRepr
-public import NumLean.Scalar.Internal.Real.RealModel
+public import NumLean.Scalar.RealStorage
+public import NumLean.Scalar.Model
 public import NumLean.Tensor.IndirectLemmas
 
 @[expose] public section

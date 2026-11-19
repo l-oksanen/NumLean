@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Scalar.AdaptiveFloat.InputRange
-public import NumLean.Scalar.AdaptiveFloatSpec
-public import NumLean.Scalar.AdaptiveFloat.Instances
+public import NumLean.Scalar.AdaptiveFloat.Spec
+public import NumLean.Scalar.AdaptiveFloatOps
 public import NumLean.SmallTensor.Scalars
 public import NumLean.SmallTensor.LinAlg
 public import NumLean.SmallTensor.Internal.Sum
@@ -44,6 +44,8 @@ namespace NumLean
 open Tensor FinHTuple
 
 namespace AdaptiveFloat
+
+open NumLean.AdaptiveFloat.Lemmas NumLean.InputRange.Lemmas
 
 variable {F : Type} {b : ℕ} [ByteRepr F b] [NeZero b] [ROps F] [IEEEBinary F]
 
@@ -156,7 +158,7 @@ theorem laplaceTerm_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1 + 1))
   have hg := hr.grid_nonpos
   let S := r.detSize (m + 1 + 1)
   have hT : r.magExp + r.detMagExp (m + 1) + 1 + 2 * ((m + 1 : ℕ) : ℤ) =
-      r.detMagExp (m + 1 + 1) := (r.detMagExp_succ (m + 1)).symm
+      r.detMagExp (m + 1 + 1) := (InputRange.Lemmas.detMagExp_succ r (m + 1)).symm
   have hTle : r.magExp + r.detMagExp (m + 1) + 1 ≤ r.detMagExp (m + 1 + 1) := by
     rw [← hT]; omega
   have hgrid : r.gridExp + ((m + 1 : ℕ) : ℤ) * r.gridExp = ((m + 1 + 1 : ℕ) : ℤ) * r.gridExp := by
@@ -167,10 +169,10 @@ theorem laplaceTerm_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1 + 1))
   -- the sizes of the operands of `mul`
   have hentry : (a 0 j).size ≤ S := by
     have h1 : Within (r.detMagExp 1) ((1 : ℕ) * r.gridExp) (a 0 j) := by
-      rw [InputRange.detMagExp_one]; simpa using ha 0 j
-    exact (InputRange.size_le_detSize h1).trans (InputRange.detSize_mono hU hg (by omega))
+      rw [InputRange.Lemmas.detMagExp_one]; simpa using ha 0 j
+    exact (InputRange.Lemmas.size_le_detSize h1).trans (InputRange.Lemmas.detSize_mono hU hg (by omega))
   have hminorSize : (minor j).size ≤ S :=
-    (InputRange.size_le_detSize (hminor j)).trans (InputRange.detSize_mono hU hg (by omega))
+    (InputRange.Lemmas.size_le_detSize (hminor j)).trans (InputRange.Lemmas.detSize_mono hU hg (by omega))
   have hbudget : GrowBudget F (4 * (a 0 j).size * (minor j).size + 1) := by
     refine hr.growBudget.mono ?_
     have := Nat.mul_le_mul hentry hminorSize
@@ -182,7 +184,7 @@ theorem laplaceTerm_spec {m : ℕ} (hr : r.SupportsDegree F (m + 1 + 1))
   refine ⟨h.1, h.2, ?_⟩
   refine hr.growBudget.mono ?_
   have h' : (a 0 j * minor j).size ≤ r.detSize (m + 1 + 1) :=
-    InputRange.size_le_detSize (h.1.mono hTle le_rfl)
+    InputRange.Lemmas.size_le_detSize (h.1.mono hTle le_rfl)
   have hS : r.detSize (m + 1 + 1) = S := rfl
   rw [hS] at h' ⊢
   nlinarith
@@ -213,12 +215,12 @@ private theorem laplaceFn_spec [Sub (AdaptiveFloat F)] {ε : ℝ}
   | zero =>
     intro d
     have hd : d = a 0 0 := rfl
-    rw [hd, InputRange.detMagExp_one]
+    rw [hd, InputRange.Lemmas.detMagExp_one]
     exact ⟨by simpa using ha 0 0, by rw [hM1]; rfl⟩
   | succ m ih =>
     intro d
     have hT : r.magExp + r.detMagExp (m + 1) + 1 + 2 * ((m + 1 : ℕ) : ℤ) =
-        r.detMagExp (m + 1 + 1) := (r.detMagExp_succ (m + 1)).symm
+        r.detMagExp (m + 1 + 1) := (InputRange.Lemmas.detMagExp_succ r (m + 1)).symm
     -- the minors, by the induction hypothesis
     let minor (j : Fin (m + 1 + 1)) : AdaptiveFloat F :=
       SmallTensor.detFn (m + 1) fun i k => a i.succ (j.succAbove k)

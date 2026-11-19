@@ -11,16 +11,25 @@ public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
 public import NumLean.Interface.Host.Internal.Buffer
-public import NumLean.Scalar.Internal.Complex64.Basic
+public import NumLean.Scalar.Complex64
 public import NumLean.Storage.HasFlatRepr
 public import NumLean.Storage.HasFlatReprLemmas
 public import NumLean.Interface.Host.Internal.TensorType
 public import NumLean.Interface.Host.Internal.TensorAlgebra
 public import NumLean.Interface.Host.Internal.TensorScatter
 
-/-! `HasDefaultFlatRepr Complex64 (Buffer Complex64)`. Internal to `Scalar/Complex64.lean`, which lists the instances. -/
+/-!
+# `Complex64` on host storage
+
+The default storage of tensors of `Complex64`: packed `Buffer Complex64`
+(`HasDefaultFlatRepr`), whose `TensorType`, `TensorRingOps` and `TensorScatterAddOps` are the generic
+`ArrayType` instances (natively accelerated where noted). The model instance `ComplexModelOps Float64 Complex64 (Buffer Complex64)`
+is declared in `Scalar/Model.lean`: it needs the tensor algebra, which needs this storage.
+-/
 
 @[expose] public section
+
+/-! `HasDefaultFlatRepr Complex64 (Buffer Complex64)`. -/
 
 namespace NumLean
 

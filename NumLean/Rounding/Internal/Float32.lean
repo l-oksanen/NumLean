@@ -2,7 +2,7 @@ module
 
 public import NumLean.Rounding.Internal.IEEE.Binary
 public import NumLean.Rounding.Internal.IEEE.Literals
-public import NumLean.Scalar.Internal.Float32.Algebra
+public import NumLean.Scalar.Float32
 public import NumLean.Rounding.Scalar
 public import Mathlib.Analysis.Real.Pi.Bounds
 public import Mathlib.Tactic.IntervalCases

@@ -2,8 +2,7 @@ module
 
 public import NumLean.Tensor.Operations
 public import NumLean.Tensor.OperationsLemmas
-public import NumLean.Scalar.Internal.Float64.RealModel
-public import NumLean.Scalar.Internal.Real.RealModel
+public import NumLean.Scalar.Model
 
 /-!
 # `Tensor.map` with only `NumLean.Tensor.Operations` and the scalar models imported

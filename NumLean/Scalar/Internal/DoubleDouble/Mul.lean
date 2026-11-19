@@ -6,7 +6,7 @@ public import NumLean.Scalar.Internal.DoubleDouble.Add
 # Proofs for double-double multiplication
 
 `NumLean.Internal.DoubleDouble.mulF_spec` and `NumLean.Internal.DoubleDouble.mul_spec`, the proofs
-behind `DoubleDouble.mulF_spec` and `DoubleDouble.mul_spec` of `NumLean/Scalar/DoubleDoubleSpec.lean`,
+behind `DoubleDouble.Lemmas.mulF_spec` and `DoubleDouble.Lemmas.mul_spec` of `NumLean/Scalar/DoubleDouble/Spec.lean`,
 with the same statements. The ℝ bookkeeping is `Rounding.dwTimesFP3_bound_t` and `_e` for `mulF`,
 and `Rounding.dwTimesDW3_bound_tl0`, `_tl1`, `_cl2`, `_cl3`, `_final` for `mul`, in
 `NumLean/Mathlib/Rounding/DoubleWord.lean`.
@@ -24,6 +24,8 @@ The proof of `mulF_spec` needs no condition on the precision beyond `2 ≤ p`.
 
 @[expose] public section
 
+
+open NumLean.DoubleDouble.Lemmas
 namespace NumLean
 
 open IEEEBinary
@@ -34,7 +36,7 @@ open NumLean.DoubleDouble
 
 variable {F : Type} [ROps F] [IEEEBinary F]
 
-/-- The proof of `DoubleDouble.mulF_spec`. -/
+/-- The proof of `DoubleDouble.Lemmas.mulF_spec`. -/
 theorem mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.IsFinite y)
     (hover : 2 * |toReal x.hi * toReal y| ≤ maxFinite F)
     (hunder : toReal x.hi * toReal y = 0 ∨ productBound F ≤ |toReal x.hi * toReal y|) :
@@ -137,7 +139,7 @@ theorem mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.
     rw [div_mul_eq_mul_div, le_div_iff₀ (by nlinarith)]
     nlinarith [mul_le_mul_of_nonneg_left hxyP (by positivity : (0 : ℝ) ≤ 2 * unitRoundoff F ^ 2)]
 
-/-- The proof of `DoubleDouble.mul_spec`. -/
+/-- The proof of `DoubleDouble.Lemmas.mul_spec`. -/
 theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNormalized)
     (hy : y.IsNormalized) (hover : 2 * |toReal x.hi * toReal y.hi| ≤ maxFinite F)
     (hunder : toReal x.hi * toReal y.hi = 0 ∨ productBound F ≤ |toReal x.hi * toReal y.hi|) :

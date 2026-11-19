@@ -14,6 +14,21 @@ public import NumLean.Interface.TensorAlgebraLemmas
 public import NumLean.Interface.TensorKernel
 public import NumLean.Interface.TensorType
 public import NumLean.Scalar.ROps
+public import NumLean.Scalar.Float64Storage
+public import NumLean.Scalar.Float64
+public import NumLean.Interface.Host.Internal.BufferTensorKernel
+public import NumLean.Scalar.Float32Storage
+public import NumLean.Scalar.Float32
+public import NumLean.Scalar.Real
+public import NumLean.Scalar.RealStorage
+public import NumLean.Interface.Host.Internal.TensorKernel
+public import NumLean.Interface.Host.Internal.TensorType
+public import NumLean.Interface.Host.Internal.TensorAlgebra
+public import NumLean.Interface.Host.Internal.Complex64.TensorAlgebra
+public import NumLean.Scalar.Complex64Storage
+public import NumLean.Scalar.Complex64
+public import NumLean.Scalar.Complex32Storage
+public import NumLean.Scalar.Complex32
 
 /-!
 # Scalar model bundles
@@ -23,7 +38,8 @@ operations `ROps`, the unsized `ArrayType` storage, the tensor ring and kernel o
 `Axpy`. `ComplexModelOps R K Ks` is the complex counterpart over the real model: `RCOps R K`, the
 storage `Ks` of `K`, the tensor operations and the complex kernels. `LawfulRealModelOps` and
 `LawfulComplexModelOps` carry the laws that floats break.
-The instances are listed in `Scalar/{Float64,Float32,Complex64,Complex32,Real}.lean`.
+The instances for `Float64`, `Float32`, `ℝ` (real) and `Complex64`, `Complex32`, `ℂ` (complex) are declared
+at the end of this file; the default storages they use are in `Scalar/XStorage.lean`.
 
 The model bundles fill their fields from existing instances and never write an operation again:
 `RealModelOps.toAxpy := inferInstance` (so `Axpy R R` holds for every `[RealModelOps R Rs]`), and the `smul`
@@ -64,7 +80,6 @@ class RealModelOps (R : Type) (Rs : outParam Type) extends
   TensorRingOps Rs R,
   TensorKernelOps Rs R,
   Axpy R R
-
 
 class LawfulRealModelOps (R : Type) {Rs : outParam Type}
     [RealModelOps R Rs] [ToReal R] : Prop extends
@@ -130,5 +145,65 @@ class LawfulComplexModelOps {R : outParam Type} {Rs : outParam Type} [RealModelO
     LawfulRCOps K,
     LawfulTensorRingOps Ks K,
     LawfulComplexTensorKernelOps Ks K
+
+end NumLean
+
+/-! ## The instances -/
+
+/-! ### Float64 -/
+
+namespace NumLean
+
+instance : RealModelOps Float64 (Buffer Float64) where
+  toAxpy := inferInstance
+
+end NumLean
+
+/-! ### Float32 -/
+
+namespace NumLean
+
+instance : RealModelOps Float32 (Buffer Float32) where
+  toAxpy := inferInstance
+
+end NumLean
+
+/-! ### Real -/
+
+namespace NumLean
+
+/-- `ℝ` as a NumLean real model, with `Array ℝ` as the storage. All fields inferred (the generic
+`TensorType` and `TensorRingOps` instances of `ArrayType`), `axpy` from `instAxpyReal`. -/
+noncomputable instance instRealModelOpsReal : RealModelOps ℝ (Array ℝ) where
+  toAxpy := inferInstance
+
+noncomputable instance instLawfulRealModelOpsReal : LawfulRealModelOps ℝ := {}
+
+/-- `ℂ` over `ℝ`, with `Array ℂ` as the storage. All fields inferred, `axpy` from `Axpy ℂ ℂ`. -/
+noncomputable instance instComplexModelOpsComplex : ComplexModelOps ℝ ℂ (Array ℂ) where
+  toAxpy := inferInstance
+
+noncomputable instance instLawfulComplexModelOpsComplex : LawfulComplexModelOps ℂ := {}
+
+end NumLean
+
+/-! ### Complex64 -/
+
+namespace NumLean
+
+/-- `Complex64` over `Float64`, stored in `Buffer Complex64`. All fields are the standalone instances;
+`TensorRingOps` is the one with the native `dot`/`gemv`/`gemm`
+(`instTensorRingOpsBufferComplex64`). -/
+instance : ComplexModelOps Float64 Complex64 (Buffer Complex64) where
+
+end NumLean
+
+/-! ### Complex32 -/
+
+namespace NumLean
+
+/-- `Complex32` over `Float32`, stored in `Buffer Complex32`. All fields are the standalone
+instances. -/
+instance : ComplexModelOps Float32 Complex32 (Buffer Complex32) where
 
 end NumLean

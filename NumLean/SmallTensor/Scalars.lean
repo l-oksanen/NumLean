@@ -4,7 +4,7 @@ public import NumLean.SmallTensor.Basic
 public import NumLean.SmallTensor.Internal.Packed
 public import NumLean.SmallTensor.Internal.Scalars.Float64
 public import NumLean.SmallTensor.Internal.Scalars.Float32
-public import NumLean.Scalar.AdaptiveFloat.Instances
+public import NumLean.Scalar.AdaptiveFloatOps
 public import Mathlib.Basic.Real.Basic
 
 /-!

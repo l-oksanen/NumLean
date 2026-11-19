@@ -21,7 +21,7 @@ and has at most `e.size + l.length` components.
 * `sum_bound`: `sum e f` is an `ExactResult` (nonoverlapping, on the grid, exact) under a bound
   `growFactor F ^ f.size * (e.magSum + f.magSum) ≤ 2 ^ V`, the form `mul` uses.
 * `Internal.AdaptiveFloat.sum_spec`, `Internal.AdaptiveFloat.neg_spec`: the proofs of `sum_spec`
-  and `neg_spec` of `NumLean/Scalar/AdaptiveFloatSpec.lean` (with `sub_spec`): under `Within`
+  and `neg_spec` of `NumLean/Scalar/AdaptiveFloat/Spec.lean` (with `sub_spec`): under `Within`
   hypotheses and the side conditions of `Within`, the result is `Within` the graded bound and its
   value is the sum, negation of the values.
 -/
@@ -40,10 +40,12 @@ variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
 def growAll (e : AdaptiveFloat F) (l : List F) : AdaptiveFloat F := l.foldl grow e
 
 omit [IEEEBinary F] in
-@[simp] theorem growAll_nil (e : AdaptiveFloat F) : growAll e [] = e := rfl
+@[simp] theorem Lemmas.growAll_nil (e : AdaptiveFloat F) : growAll e [] = e := rfl
+
+open NumLean.AdaptiveFloat.Lemmas
 
 omit [IEEEBinary F] in
-@[simp] theorem growAll_cons (e : AdaptiveFloat F) (b : F) (l : List F) :
+@[simp] theorem Lemmas.growAll_cons (e : AdaptiveFloat F) (b : F) (l : List F) :
     growAll e (b :: l) = growAll (grow e b) l := rfl
 
 /-- **Folding `grow` over a list is exact and bounded.** `e` is nonoverlapping, and `e` and the
@@ -53,7 +55,7 @@ the result is nonoverlapping, on the same grid, exact (its value is `e.eval` plu
 floats of `l`), within the magnitude bound `growFactor F ^ l.length * (e.magSum + magSum l)`
 (`growFactor F` per float of `l`) and has at most `e.size + l.length` components (one per float of
 `l`), as `ExactResult` says. -/
-theorem growAll_spec {e : AdaptiveFloat F} {l : List F} {g V : ℤ} (he : e.Nonoverlapping)
+theorem Lemmas.growAll_spec {e : AdaptiveFloat F} {l : List F} {g V : ℤ} (he : e.Nonoverlapping)
     (heg : ∀ x ∈ e.values, Rounding.OnGrid g x) (hl : ∀ y ∈ l, ROps.IsFinite y)
     (hlg : ∀ y ∈ l, Rounding.OnGrid g (toReal y)) (hV : FitsMargin F V)
     (hbound : growFactor F ^ l.length * (e.magSum + Rounding.magSum (l.map toReal)) ≤ 2 ^ V) :
@@ -125,11 +127,11 @@ theorem growAll_spec {e : AdaptiveFloat F} {l : List F} {g V : ℤ} (he : e.Nono
 /-! ### `sum`, `neg`, `sub` -/
 
 omit [IEEEBinary F] in
-theorem size_neg (e : AdaptiveFloat F) : (neg e).size = e.size := by
+theorem Lemmas.size_neg (e : AdaptiveFloat F) : (neg e).size = e.size := by
   simp [neg, size]
 
 omit [IEEEBinary F] in
-theorem toList_neg (e : AdaptiveFloat F) : (neg e).toList = e.toList.map (fun x => -x) := by
+theorem Lemmas.toList_neg (e : AdaptiveFloat F) : (neg e).toList = e.toList.map (fun x => -x) := by
   apply List.ext_getElem
   · simp [toList, neg]
   · intro i h1 h2
@@ -141,11 +143,11 @@ theorem toList_neg (e : AdaptiveFloat F) : (neg e).toList = e.toList.map (fun x 
     exact this
 
 omit [IEEEBinary F] in
-theorem sum_empty_left (f : AdaptiveFloat F) : sum empty f = f := by
+theorem Lemmas.sum_empty_left (f : AdaptiveFloat F) : sum empty f = f := by
   simp [sum, size, empty]
 
 omit [IEEEBinary F] in
-theorem sum_eq_growAll {e : AdaptiveFloat F} (f : AdaptiveFloat F) (h : e.size ≠ 0) :
+theorem Lemmas.sum_eq_growAll {e : AdaptiveFloat F} (f : AdaptiveFloat F) (h : e.size ≠ 0) :
     sum e f = growAll e f.toList := by
   simp only [sum, h, ite_false, foldComps_eq_foldl]
   rfl
@@ -161,7 +163,7 @@ variable {e f : AdaptiveFloat F} {U₁ U₂ g₁ g₂ : ℤ}
 `sum e f` is nonoverlapping, on the grid, exact (value `e.eval + f.eval`), within that magnitude
 bound (`growFactor F` per component of `f`) and has at most `e.size + f.size` components (one per
 component of `f`), as `ExactResult` says. This is the form `mul` uses. -/
-theorem sum_bound {g V : ℤ} (he : e.Nonoverlapping)
+theorem Lemmas.sum_bound {g V : ℤ} (he : e.Nonoverlapping)
     (hf : f.Nonoverlapping) (heg : ∀ x ∈ e.values, Rounding.OnGrid g x)
     (hfg : ∀ x ∈ f.values, Rounding.OnGrid g x) (hV : FitsMargin F V)
     (hbound : growFactor F ^ f.size * (e.magSum + f.magSum) ≤ 2 ^ V) :
@@ -191,7 +193,7 @@ theorem sum_bound {g V : ℤ} (he : e.Nonoverlapping)
     rw [hlen, hS] at hmag
     exact ⟨hs.nonoverlapping, hs.onGrid, hs.eval_eq, hmag, by have := hs.size_le; omega⟩
 
-/-- The proof of `AdaptiveFloat.sum_spec` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+/-- The proof of `AdaptiveFloat.Lemmas.sum_spec` (`NumLean/Scalar/AdaptiveFloat/Spec.lean`). -/
 theorem _root_.NumLean.Internal.AdaptiveFloat.sum_spec
     (he : Within U₁ g₁ e)
     (hf : Within U₂ g₂ f) (hV : FitsMargin F (max U₁ U₂ + 2)) (hk : GrowBudget F f.size) :
@@ -217,7 +219,7 @@ theorem _root_.NumLean.Internal.AdaptiveFloat.sum_spec
 
 end Graded
 
-theorem values_neg {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
+theorem Lemmas.values_neg {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
     (neg e).values = e.values.map (fun x => -x) := by
   unfold values
   rw [toList_neg, List.map_map]
@@ -226,7 +228,7 @@ theorem values_neg {e : AdaptiveFloat F} (he : e.Nonoverlapping) :
   intro x hx
   exact toReal_neg (he.isFinite hx)
 
-/-- The proof of `AdaptiveFloat.neg_spec` (`NumLean/Scalar/AdaptiveFloatSpec.lean`). -/
+/-- The proof of `AdaptiveFloat.Lemmas.neg_spec` (`NumLean/Scalar/AdaptiveFloat/Spec.lean`). -/
 theorem _root_.NumLean.Internal.AdaptiveFloat.neg_spec
     {e : AdaptiveFloat F} {U g : ℤ} (he : Within U g e) :
     Within U g (neg e) ∧ (neg e).eval = -e.eval := by

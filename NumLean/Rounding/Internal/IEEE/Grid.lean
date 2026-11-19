@@ -29,15 +29,15 @@ style.
   `unitRoundoff F`, `exactProductBound F`, `DoubleDouble.productBound F`.
 * No overflow is `|exact| ≤ maxFinite F` (`toReal_add_of_isBinaryFloat`, `isFinite_add_of_abs_le`),
   or a stated margin: `2 |a|, 2 |b| ≤ maxFinite F` for `twoSum_spec`,
-  `2 (|x.hi| + |y.hi|) ≤ maxFinite F` for `DoubleDouble.add_spec`.
+  `2 (|x.hi| + |y.hi|) ≤ maxFinite F` for `DoubleDouble.Lemmas.add_spec`.
 * An underflow hypothesis appears only where the classical proof needs one: `minNormal F ≤ |…|` or a
   zero value (or `0 ≤ k`) for `toReal_scaleB`; `exactProductBound F ≤ |a b|` or `a b = 0` for
-  `twoProd_spec`; `DoubleDouble.productBound F ≤ |…|` or zero for `DoubleDouble.mulF_spec` and
-  `DoubleDouble.mul_spec`.
+  `twoProd_spec`; `DoubleDouble.productBound F ≤ |…|` or zero for `DoubleDouble.Lemmas.mulF_spec` and
+  `DoubleDouble.Lemmas.mul_spec`.
 * Underflow-tolerant results carry no underflow hypothesis: `sterbenz`, `fastTwoSum_spec`,
-  `twoSum_spec`, `DoubleDouble.add_spec`.
-* Format conditions are explicit hypotheses: `3 ≤ precision F` (`DoubleDouble.add_spec`,
-  `DoubleDouble.mul_spec`), `TwoPowInRange F k` (`toReal_scaleB`).
+  `twoSum_spec`, `DoubleDouble.Lemmas.add_spec`.
+* Format conditions are explicit hypotheses: `3 ≤ precision F` (`DoubleDouble.Lemmas.add_spec`,
+  `DoubleDouble.Lemmas.mul_spec`), `TwoPowInRange F k` (`toReal_scaleB`).
 * Statements name their results with `let` (`let s := (twoSum a b).1`, `let u := unitRoundoff F`).
 
 It serves `Rounding/ErrorFree.lean`.

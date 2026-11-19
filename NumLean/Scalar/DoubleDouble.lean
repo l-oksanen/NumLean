@@ -6,7 +6,7 @@ public import NumLean.Rounding.ErrorFreeLemmas
 # Double-double numbers
 
 Tier 1: the type and its operations. The specifications of the operations are in
-`NumLean/Scalar/DoubleDoubleSpec.lean`; lemmas used by the proofs and by clients are in
+`NumLean/Scalar/DoubleDouble/Spec.lean`; lemmas used by the proofs and by clients are in
 `NumLean/Scalar/DoubleDoubleLemmas.lean`; the proofs are in
 `NumLean/Scalar/Internal/DoubleDouble/{Add,Mul}.lean`.
 

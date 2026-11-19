@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Tensor.Algebra.ToRn
+public import NumLean.Scalar.RCOpsLemmas
 
 /-!
 # Lemmas of the real image of a tensor

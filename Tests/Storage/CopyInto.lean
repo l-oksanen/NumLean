@@ -3,10 +3,10 @@ module
 public import NumLean
 public meta import NumLean
 public meta import NumLean.Scalar.Internal.FastLiterals
-public meta import NumLean.Scalar.Internal.Float64.Algebra
-public meta import NumLean.Scalar.Internal.Float32.Algebra
-public meta import NumLean.Scalar.Internal.Complex64.Algebra
-public meta import NumLean.Scalar.Internal.Complex32.Algebra
+public meta import NumLean.Scalar.Float64
+public meta import NumLean.Scalar.Float32
+public meta import NumLean.Scalar.Complex64
+public meta import NumLean.Scalar.Complex32
 
 @[expose] public section
 

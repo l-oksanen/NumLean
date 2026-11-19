@@ -18,6 +18,16 @@ namespace NumLean
 
 namespace ROps
 
+section IsFinite
+
+variable {R : Type u} [ROps R]
+
+@[simp] theorem isFinite_eq_true_iff {x : R} :
+    ROps.isFinite x = true ↔ IsFinite x :=
+  Iff.rfl
+
+end IsFinite
+
 /-- The real part of a real scalar is itself (from `make_re_im` and `make_eq`). -/
 theorem re_eq {R : Type u} [ROps R] (x : R) : RCOps.re x = x := by
   have h := RCOps.make_re_im (R := R) (K := R) x

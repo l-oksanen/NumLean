@@ -20,9 +20,10 @@ This module changes compiled code only:
 * `@[csimp]` lemmas (all `rfl`) replace `Float.ofScientific`, `Float.ofNat`, `Nat.toFloat` and the
   `Float32` versions in code compiled after this module.
 * High-priority `OfScientific`/`OfNat` instances make literals use them (core's instances inline
-  their own compiled code, which `csimp` does not reach). They are equal to core's at instance
-  transparency, so there is no diamond. A literal whose type is only fixed by defaulting (`#eval
-  0.5`) still uses core's default instance.
+  their own compiled code, which `csimp` does not reach). They are declared in the public files
+  `Scalar/Float64.lean` and `Scalar/Float32.lean` (`instOfScientificFloatFast`, …). They are equal to
+  core's at instance transparency, so there is no diamond. A literal whose type is only fixed by
+  defaulting (`#eval 0.5`) still uses core's default instance.
 
 The module imports only `Init` and is precompiled (`lakefile.lean`), so `#eval` finds the native
 code, also in downstream packages.
@@ -55,9 +56,6 @@ def floatOfNatFast (n : @& Nat) : Float := Float.ofNat n
 @[csimp] theorem _root_.Float.ofNat_eq_fast : @Float.ofNat = @floatOfNatFast := rfl
 @[csimp] theorem _root_.Nat.toFloat_eq_fast : @Nat.toFloat = @floatOfNatFast := rfl
 
-instance (priority := high) instOfScientificFloatFast : OfScientific Float := ⟨floatOfScientificFast⟩
-instance (priority := high) instOfNatFloatFast (n : Nat) : OfNat Float n := ⟨floatOfNatFast n⟩
-
 /-! ### `Float32` (core's fast path: `m < 2^23`, `e ≤ 10`) -/
 
 /-- Core's `Float32.ofScientific` (compiled before the `csimp` lemma). -/
@@ -80,8 +78,5 @@ def float32OfNatFast (n : @& Nat) : Float32 := Float32.ofNat n
 
 @[csimp] theorem _root_.Float32.ofNat_eq_fast : @Float32.ofNat = @float32OfNatFast := rfl
 @[csimp] theorem _root_.Nat.toFloat32_eq_fast : @Nat.toFloat32 = @float32OfNatFast := rfl
-
-instance (priority := high) instOfScientificFloat32Fast : OfScientific Float32 := ⟨float32OfScientificFast⟩
-instance (priority := high) instOfNatFloat32Fast (n : Nat) : OfNat Float32 n := ⟨float32OfNatFast n⟩
 
 end NumLean.FastLiterals

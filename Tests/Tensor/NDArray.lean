@@ -3,11 +3,16 @@ module
 public import NumLean.Tensor.NDArray
 public import NumLean.Tensor.NDArrayLemmas
 public import NumLean.Scalar.Real
-public import NumLean.Scalar.Internal.Real.HasFlatRepr
-public import NumLean.Scalar.Internal.Real.RealModel
+public import NumLean.Scalar.RealStorage
+public import NumLean.Scalar.Model
 public import NumLean.Scalar.Float64
+public import NumLean.Scalar.Float64Storage
+public import NumLean.Scalar.Internal.Float64.CNames
 public import NumLean.Tensor.OperationsLemmas
 public meta import NumLean.Scalar.Float64
+public meta import NumLean.Scalar.Float64Storage
+public meta import NumLean.Scalar.Model
+public meta import NumLean.Scalar.Internal.Float64.CNames
 public meta import NumLean.Tensor.OperationsLemmas
 public meta import NumLean.Tensor.NDArray
 public meta import NumLean.Tensor.NDArrayLemmas

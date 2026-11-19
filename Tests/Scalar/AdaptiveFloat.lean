@@ -2,9 +2,9 @@ module
 
 public import NumLean.Scalar.AdaptiveFloat
 public import NumLean.Scalar.AdaptiveFloat.InputRange
-public import NumLean.Scalar.AdaptiveFloat.Instances
+public import NumLean.Scalar.AdaptiveFloatOps
 public import NumLean.Scalar.AdaptiveFloat.Within
-public import NumLean.Scalar.AdaptiveFloatSpec
+public import NumLean.Scalar.AdaptiveFloat.Spec
 public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
 public import NumLean.Scalar.Internal.AdaptiveFloat.Mul
 public import NumLean.Scalar.Internal.AdaptiveFloat.Sign
@@ -16,9 +16,9 @@ public import NumLean.Rounding.Internal.IEEE.OfBits
 public import NumLean.Rounding.Instances
 public meta import NumLean.Scalar.AdaptiveFloat
 public meta import NumLean.Scalar.AdaptiveFloat.InputRange
-public meta import NumLean.Scalar.AdaptiveFloat.Instances
+public meta import NumLean.Scalar.AdaptiveFloatOps
 public meta import NumLean.Scalar.AdaptiveFloat.Within
-public meta import NumLean.Scalar.AdaptiveFloatSpec
+public meta import NumLean.Scalar.AdaptiveFloat.Spec
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Grow
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Mul
 public meta import NumLean.Scalar.Internal.AdaptiveFloat.Sign
@@ -30,7 +30,7 @@ public meta import NumLean.Rounding.Internal.IEEE.OfBits
 public meta import NumLean.Rounding.Instances
 
 /-!
-# Tests of `NumLean.Scalar.AdaptiveFloat` and `NumLean.Scalar.AdaptiveFloatSpec` (`grow`, `sign`, `isNonoverlapping`)
+# Tests of `NumLean.Scalar.AdaptiveFloat` and `NumLean.Scalar.AdaptiveFloat.Spec` (`grow`, `sign`, `isNonoverlapping`)
 
 `ofFloat a` has one component for a nonzero `a` (a subnormal included) and none for `0.0` and
 `-0.0`; `grow` adds a float exactly (`1 + 1e-30` has two components, `x + (-x)` none). The exact value, read through `evalRat`, is the value of `a`. At `Float` and `Float32`.
@@ -582,7 +582,7 @@ magnitude sum at most `1`. -/
     (1 + 8 / 2 ^ IEEEBinary.precision Float64) *
       (1 + |IEEEBinary.toRat (Float.ofBits 0x3FEFFFFFFFFFFFFF)|)
 
-/-! The two examples of the docstring of `NumLean/Scalar/AdaptiveFloat/Instances.lean` (why `AdaptiveFloat`
+/-! The two examples of the docstring of `NumLean/Scalar/AdaptiveFloatOps.lean` (why `AdaptiveFloat`
 has no lawful ring).
 
 *The representation is not unique.* `[-2^-53, 2]` (above) and `[2^-53, 2 - 2^-52]` are both
@@ -603,7 +603,7 @@ of the `evalRat`s. -/
 #guard let a := AdaptiveFloat.ofFloat (Float.ofBits 0x1A70000000000000)
   a.evalRat == 1 / 2 ^ 600 && (AdaptiveFloat.mul a a).evalRat != a.evalRat * a.evalRat
 
-/-! ### `det` at `(AdaptiveFloat Float)^⟦n, n⟧` (`Scalar/AdaptiveFloat/Instances.lean`, `SmallTensor/Internal/Scalars/AdaptiveFloat.lean`)
+/-! ### `det` at `(AdaptiveFloat Float)^⟦n, n⟧` (`Scalar/AdaptiveFloatOps.lean`, `SmallTensor/Internal/Scalars/AdaptiveFloat.lean`)
 
 Integer matrices, compared through `evalRat` with the determinant at `ℚ`. -/
 

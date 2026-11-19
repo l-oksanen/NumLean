@@ -5,8 +5,8 @@ public import NumLean.Storage.ByteReprLemmas
 public import NumLean.Storage.Internal.ByteReprElem
 public import NumLean.Storage.Internal.ByteReprProd
 public import NumLean.Storage.Internal.NativeLemmas
-public import NumLean.Scalar.Internal.Complex64.Basic
-public import NumLean.Scalar.Internal.Complex32.Basic
+public import NumLean.Scalar.Complex64
+public import NumLean.Scalar.Complex32
 
 /-!
 # `ByteRepr` instances for the scalar types

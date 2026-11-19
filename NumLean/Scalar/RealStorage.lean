@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Scalar.Real
 public import NumLean.Storage.HasFlatRepr
 public import NumLean.Storage.HasFlatReprLemmas
 public import NumLean.Storage.HasFlatRepr.Lawful
@@ -9,9 +10,18 @@ public import NumLean.Storage.Internal.HasFlatReprProd
 public import NumLean.Storage.Internal.OfFlatFn
 public import NumLean.Storage.Internal.HasFlatReprDeriving
 
-/-! `HasDefaultFlatRepr ℝ (Array ℝ)` and `ℂ`. Internal to `Scalar/Real.lean`, which lists the instances. -/
+/-!
+# `ℝ` and `ℂ` on host storage
+
+The default storage of tensors of `ℝ` and `ℂ`: `Array ℝ` and `Array ℂ`
+(`HasDefaultFlatRepr`), whose `TensorType`, `TensorRingOps` and `TensorScatterAddOps` are the generic
+`ArrayType` instances (natively accelerated where noted). The model instance `RealModelOps ℝ (Array ℝ)` and `ComplexModelOps ℝ ℂ (Array ℂ)`
+is declared in `Scalar/Model.lean`: it needs the tensor algebra, which needs this storage.
+-/
 
 @[expose] public section
+
+/-! `HasDefaultFlatRepr ℝ (Array ℝ)` and `ℂ`. -/
 
 namespace NumLean
 

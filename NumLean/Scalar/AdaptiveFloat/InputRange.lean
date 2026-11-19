@@ -2,6 +2,7 @@ module
 
 public import NumLean.Scalar.AdaptiveFloat.Within
 public import NumLean.Rounding.Internal.IEEE.OfBits
+public import NumLean.Scalar.ROpsLemmas
 /-!
 # Valid inputs of the exact scalar
 
@@ -56,7 +57,7 @@ def isValidInput (r : InputRange) (x : F) : Bool :=
   ROps.isFinite x && decide (|IEEEBinary.toRat x| ≤ 2 ^ r.magExp) &&
     decide ((IEEEBinary.toRat x / 2 ^ r.gridExp).den = 1)
 
-theorem isValidInput_iff {r : InputRange} {x : F} : r.isValidInput x = true ↔ r.ValidInput x := by
+theorem Lemmas.isValidInput_iff {r : InputRange} {x : F} : r.isValidInput x = true ↔ r.ValidInput x := by
   unfold isValidInput ValidInput
   simp only [Bool.and_eq_true, decide_eq_true_eq, ROps.isFinite_eq_true_iff, and_assoc]
   refine and_congr_right fun hfin => ?_
@@ -67,14 +68,16 @@ theorem isValidInput_iff {r : InputRange} {x : F} : r.isValidInput x = true ↔ 
   push_cast
   rfl
 
-theorem validInput_zero {r : InputRange} : r.ValidInput (0 : F) :=
+open NumLean.InputRange.Lemmas
+
+theorem Lemmas.validInput_zero {r : InputRange} : r.ValidInput (0 : F) :=
   ⟨isFinite_zero, by rw [toReal_zero, abs_zero]; positivity, by
     rw [toReal_zero]; exact Rounding.OnGrid.zero⟩
 
 /-- A float of magnitude between `2 ^ (g + p - 1)` and `2 ^ U` is valid: a float of magnitude at
 least `2 ^ E` is a multiple of `2 ^ (E + 1 - p)`. At `Float64` with `g = -190`, `U = 190` these are
 the floats with `2 ^ (-138) ≤ |x| ≤ 2 ^ 190`. -/
-theorem validInput_of_two_zpow_le_abs {r : InputRange} {x : F} (hx : ROps.IsFinite x)
+theorem Lemmas.validInput_of_two_zpow_le_abs {r : InputRange} {x : F} (hx : ROps.IsFinite x)
     (hlo : (2 : ℝ) ^ (r.gridExp + precision F - 1) ≤ |toReal x|) (hhi : |toReal x| ≤ 2 ^ r.magExp) :
     r.ValidInput x := by
   refine ⟨hx, hhi, ?_⟩
@@ -120,7 +123,7 @@ structure SupportsDegree (r : InputRange) (F : Type) [ROps F] [IEEEBinary F] (k 
   /-- the largest value of the recursion is within the budget of `grow` calls -/
   growBudget : AdaptiveFloat.GrowBudget F (4 * r.detSize k ^ 2 + 1)
 
-theorem supportsDegree_iff {r : InputRange} {k : ℕ} :
+theorem Lemmas.supportsDegree_iff {r : InputRange} {k : ℕ} :
     r.SupportsDegree F k ↔
       0 ≤ r.magExp ∧ r.gridExp ≤ 0 ∧ AdaptiveFloat.ProductExact F (k * r.gridExp) ∧
         AdaptiveFloat.FitsMargin F (r.detMagExp k) ∧
@@ -130,23 +133,23 @@ theorem supportsDegree_iff {r : InputRange} {k : ℕ} :
 instance {r : InputRange} {k : ℕ} : Decidable (r.SupportsDegree F k) :=
   decidable_of_iff _ supportsDegree_iff.symm
 
-theorem detMagExp_one (r : InputRange) : r.detMagExp 1 = r.magExp := by
+theorem Lemmas.detMagExp_one (r : InputRange) : r.detMagExp 1 = r.magExp := by
   simp [detMagExp]
 
-theorem detMagExp_succ (r : InputRange) (k : ℕ) :
+theorem Lemmas.detMagExp_succ (r : InputRange) (k : ℕ) :
     r.detMagExp (k + 1) = r.magExp + r.detMagExp k + 1 + 2 * k := by
   unfold detMagExp
   push_cast
   ring
 
-theorem detMagExp_mono {r : InputRange} {k k' : ℕ} (hU : 0 ≤ r.magExp) (h : k ≤ k') :
+theorem Lemmas.detMagExp_mono {r : InputRange} {k k' : ℕ} (hU : 0 ≤ r.magExp) (h : k ≤ k') :
     r.detMagExp k ≤ r.detMagExp k' := by
   unfold detMagExp
   have h' : (k : ℤ) ≤ k' := by exact_mod_cast h
   have hk : (0 : ℤ) ≤ k := by positivity
   nlinarith
 
-theorem detSize_mono {r : InputRange} {k k' : ℕ} (hU : 0 ≤ r.magExp) (hg : r.gridExp ≤ 0)
+theorem Lemmas.detSize_mono {r : InputRange} {k k' : ℕ} (hU : 0 ≤ r.magExp) (hg : r.gridExp ≤ 0)
     (h : k ≤ k') : r.detSize k ≤ r.detSize k' := by
   unfold detSize
   have h' : (k : ℤ) ≤ k' := by exact_mod_cast h
@@ -170,7 +173,7 @@ theorem SupportsDegree.pred {r : InputRange} {k : ℕ} (h : r.SupportsDegree F (
     omega
 
 /-- A value `Within (detMagExp k) (k g)` has at most `detSize k` components. -/
-theorem size_le_detSize {n : ℕ} [ByteRepr F n] [NeZero n] {r : InputRange} {k : ℕ}
+theorem Lemmas.size_le_detSize {n : ℕ} [ByteRepr F n] [NeZero n] {r : InputRange} {k : ℕ}
     {e : AdaptiveFloat F}
     (h : AdaptiveFloat.Within (r.detMagExp k) (k * r.gridExp) e) : e.size ≤ r.detSize k := by
   have hs := h.size_le
@@ -186,9 +189,11 @@ namespace AdaptiveFloat
 variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
 
 /-- A valid input is `Within r.magExp r.gridExp` as an adaptive float. -/
-theorem within_ofFloat_of_validInput {r : InputRange} {x : F} (h : r.ValidInput x) :
+theorem Lemmas.within_ofFloat_of_validInput {r : InputRange} {x : F} (h : r.ValidInput x) :
     Within r.magExp r.gridExp (ofFloat x) :=
   within_ofFloat h.1 h.2.1 h.2.2
+
+open NumLean.AdaptiveFloat.Lemmas
 
 end AdaptiveFloat
 

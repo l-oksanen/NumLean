@@ -88,18 +88,6 @@ noncomputable def ofComplex {R : outParam (Type u)} {K : Type v} [FieldOps R] [R
     [ToReal R] (z : ℂ) : K :=
   RCOps.make (R := R) (K := K) (ToReal.ofReal z.re) (ToReal.ofReal z.im)
 
-section
-
-variable {R : Type u} {K : Type v} [FieldOps R] [RCOps R K]
-
-@[simp]
-theorem toComplex_re [ToReal R] (z : K) : (toComplex z).re = toReal (re z) := rfl
-
-@[simp]
-theorem toComplex_im [ToReal R] (z : K) : (toComplex z).im = toReal (im z) := rfl
-
-end
-
 end RCOps
 
 /-- A complex pair `K = R × R`: `re` and `im` are the two components, so `im` returns what `make`
