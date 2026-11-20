@@ -12,11 +12,11 @@ public import NumLean.Loop.Range.RcoLoops
 The kernels over a compressed pattern share one shape, the walk, written here once as `segmentWalk`. Its users,
 each with its `load` and its `step`:
 
-* `scatterProductKernel` (`Sparse/Internal/SparseMatrixProduct/ScatterKernels.lean`): `load o := x[o]`, the
+* `scatterProductKernel` (`Sparse/Internal/Product/ScatterKernels.lean`): `load o := x[o]`, the
   step `out[j] += vals[k] * xo`;
 * `rowMatrixKernel` and `scatterMatrixKernel` (`MatrixKernels.lean`): `load o :=` the block offset of the segment,
   the step `addScaledBlock`;
-* `blockProductKernel` and `blockScatterKernel` (`Sparse/Internal/BlockMatrixProduct/`): the block steps;
+* `blockProductKernel` and `blockScatterKernel` (`Sparse/Internal/BlockProduct/`): the block steps;
 * `mirrorFoldKernel` (`Sparse/Internal/SparseMatrixSymmetry/Kernels.lean`): `load o := o`, the step
   `f acc vals[k] w` with `w` read at the search of `o` in the segment `j`.
 
@@ -24,7 +24,7 @@ Two kernels have the shape and keep loops of their own, recorded exceptions:
 
 * the scalar row kernel `segmentProductKernel` (`segmentProductLoop`, `segmentDotLoop`): its sum stays in a
   register, where the walk's state, the output, would be read and written at every stored entry (about 10 to
-  25 % slower in the `spmv` benchmark; see `Sparse/Internal/SparseMatrixProduct/Kernels.lean`). Its
+  25 % slower in the `spmv` benchmark; see `Sparse/Internal/Product/RowKernels.lean`). Its
   specification (`getElem_segmentProductKernel`) uses `segmentLoop_eq_foldl`, the outer-loop theorem below, so
   that theorem and the lemmas of its statement (`toUSize_lt_of_lt`, `toNat_toUSize_stop_le`,
   `succ_lt_size_pointers`) are public;

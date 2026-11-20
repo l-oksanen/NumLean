@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Sparse.Internal.SparseMatrixProduct.ScatterKernels
-public import NumLean.Sparse.Internal.SparseMatrixProduct.KernelsSpec
+public import NumLean.Sparse.Internal.Product.ScatterKernels
+public import NumLean.Sparse.Internal.Product.RowKernelsSpec
 
 /-!
 # What the scatter kernel of the products computes

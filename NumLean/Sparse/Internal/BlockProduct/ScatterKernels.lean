@@ -1,13 +1,13 @@
 module
 
-public import NumLean.Sparse.Internal.BlockMatrixProduct.Kernels
+public import NumLean.Sparse.Internal.BlockProduct.RowKernels
 
 /-!
 # The column kernel of the block product: a scaled block scatter-add, row by row
 
 `x *ᵥ A` for `x : Tensor (SmallTensor R h(m)) I` and `A : CsrMatrix (SmallTensor R h(m, n)) I J` sums over the stored
 blocks of one column, which a CSR matrix does not store together. As for the products with scalar entries
-(`Internal/SparseMatrixProduct/ScatterKernels.lean`), it is a scatter-add. The output, `nInner` blocks of
+(`Internal/Product/ScatterKernels.lean`), it is a scatter-add. The output, `nInner` blocks of
 `n` scalars, starts at `0`. For the rows `o` in increasing order, the block `xo = x[o]` is read once, then
 for the stored positions `k` of the row, in order, the output block at `idx[k] * n` is updated in place:
 `out := out + (SmallTensor.transpose v).matVecMul xo`, with `v` the stored block `k` and the accumulator on the
@@ -18,7 +18,7 @@ other.
 
 ## Structure
 
-As the row kernel of the block product (`Kernels.lean`):
+As the row kernel of the block product (`RowKernels.lean`):
 
 * the loops are the segment walk (`CompressedPattern.Internal.segmentWalk`,
   `Tensor/Internal/Compressed/SegmentLoop.lean`): the rows, the pointers in an `[IndexInteger ι]` store, the
@@ -44,7 +44,7 @@ The step reads the values and the output, and writes the output, and `load` (`bl
 all with the proof of their bounds, as in the row kernel: the size test (`BlockProductFit`) reaches them as a
 proof argument, and the loops give `k < nnz` (the row ends are clamped), `j < nInner` (the bound `hb` of the
 indices), `o < nOuter` (the loop test) and the size of the output. The step returns the output with its
-size. The component law of the step is `get_blockScatterStep` (`StepSpec.lean`). No access is
+size. The component law of the step is `get_blockScatterStep` (`RowKernelsSpec.lean`). No access is
 checked per element and the body never panics. The bound of the indices is the hypothesis `hb` of the kernel;
 the dispatch derives it from the `Bounded` field of the pattern through the link of the store.
 -/

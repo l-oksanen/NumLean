@@ -214,14 +214,14 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Sparse/Operations.lean`: Operations on sparse matrices
   - `Sparse/SparseVector.lean`: `SparseVector X I`: a vector with stored entries at some of its positions
   - `Sparse/Bridge/`: tier 2, 2 files
-  - `Sparse/Internal/`: tier 3, 62 files
-    - `Sparse/Internal/BlockMatrixProduct/`: tier 3, 10 files
+  - `Sparse/Internal/`: tier 3, 60 files
+    - `Sparse/Internal/BlockProduct/`: tier 3, 8 files
     - `Sparse/Internal/Compressed/`: tier 3, 6 files
     - `Sparse/Internal/CooTensor/`: tier 3, 6 files
     - `Sparse/Internal/CscMatrix/`: tier 3, 1 file
     - `Sparse/Internal/CsrMatrix/`: tier 3, 1 file
+    - `Sparse/Internal/Product/`: tier 3, 10 files
     - `Sparse/Internal/SparseMatrixDiagonal/`: tier 3, 3 files
-    - `Sparse/Internal/SparseMatrixProduct/`: tier 3, 10 files
     - `Sparse/Internal/SparseMatrixSubmatrix/`: tier 3, 7 files
     - `Sparse/Internal/SparseMatrixSymmetry/`: tier 3, 4 files
     - `Sparse/Internal/SparseVector/`: tier 3, 14 files

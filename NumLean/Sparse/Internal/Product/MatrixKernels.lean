@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.SparseMatrixProduct.ScatterKernels
+public import NumLean.Sparse.Internal.Product.ScatterKernels
 public import NumLean.Sparse.Internal.SparseVector.Kernels
 public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 
@@ -8,7 +8,7 @@ public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 # The kernels of the products with a dense matrix
 
 `A *ᵥ B` with `B : Tensor R (J × L)` stored row-major, so `B[j, l]` is at the flat position
-`toFin j * nL + toFin l`, is the product of the vector kernels (`Kernels.lean`, `ScatterKernels.lean`)
+`toFin j * nL + toFin l`, is the product of the vector kernels (`RowKernels.lean`, `ScatterKernels.lean`)
 with the inner loop over the `nL` entries of a row of `B` and of the output. Both start from `0`
 (`ArrayType.replicate`, the storage of `Tensor.replicate 0`), and every addition is `out + v * b`, with
 the stored value `v` on the left.

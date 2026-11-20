@@ -3,7 +3,7 @@ module
 public import NumLean.Sparse.LinAlg
 public import NumLean.Sparse.CsrMatrixLemmas
 public import NumLean.Sparse.CscMatrixLemmas
-public import NumLean.Sparse.Internal.BlockMatrixProduct.ExpandSpec
+public import NumLean.Sparse.Internal.BlockProduct.Expand
 
 /-!
 # Products of sparse matrices: lemmas

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.BlockMatrixProduct.KernelsSpec
+public import NumLean.Sparse.Internal.BlockProduct.RowKernelsSpec
 
 /-!
 # What the scatter kernel of the block product computes
@@ -13,7 +13,7 @@ the output block `j` receives its additions in increasing stored position, from 
 the left, for every scalar with `Zero`, `Add` and `Mul`. No distinctness of the stored indices is used.
 
 The output is observed block by block, as the tensor of small vectors on its store, with the links of the
-row kernel (`KernelsSpec.lean`: `ureadFlat_eq_getElem`, `getElem_uwriteFlat_block`):
+row kernel (`RowKernelsSpec.lean`: `ureadFlat_eq_getElem`, `getElem_uwriteFlat_block`):
 
 * `blockScatterLoad_eq_getElem`: the load of the row `o` is `x[o]`;
 * `getElem_blockScatterStep`: the step at the stored position `k` and the index `j'` adds

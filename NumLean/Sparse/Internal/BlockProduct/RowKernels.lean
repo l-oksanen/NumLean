@@ -12,7 +12,7 @@ public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 `A *ᵥ x` for `A : CsrMatrix (SmallTensor R h(m, n)) I J` and `x : Tensor (SmallTensor R h(n)) J` is
 a gather of the blocks of `x` at the column indices, one small product `v.matVecMul xb` per stored
 block, and a segmented sum over the row pointers. As in the product with scalar entries
-(`Internal/SparseMatrixProduct/Kernels.lean`), the kernel does the three in one pass over the pointers:
+(`Internal/Product/RowKernels.lean`), the kernel does the three in one pass over the pointers:
 neither the gathered blocks (`nnz * n` scalars) nor the products (`nnz * m`) are stored. A batched
 GEMV would store both.
 
@@ -32,7 +32,7 @@ NumLean). At `Float64` the kernel gives the bits of the fold.
 * `blockProductKernel`: over `[IndexInteger ι] [IndexInteger κ]`, the fresh output of zeros, `none` where
   `nOuter * m`, `nInner * n` or `nnz * (m * n)` does not fit a `USize` (`BlockProductFit`);
 * the dispatch is in `RowDispatch.lean` (`blockProduct`: two nested `withStorage`, each function one
-  call, with the cold formula `blockProductFormula`), and the specification in `KernelsSpec.lean`
+  call, with the cold formula `blockProductFormula`), and the specification in `RowKernelsSpec.lean`
   (`getElem_blockProductKernel`).
 
 ## The block step reaches the loops with the shape
@@ -58,7 +58,7 @@ the step. The kernel's size test (`BlockProductFit`: `nnz * (m * n)`, `nInner * 
 `j < nInner` (the bound `hb` of the indices) and `o < nOuter` (the loop test), with the size of the output;
 so the `USize` offsets are the `Nat` offsets, and every read and write is in range. Every write is an
 `ArrayType.uset`, so the step keeps the size of the output, which it returns with the output. The component
-laws of the reads, the writes and the step are in `StepSpec.lean`. No read is checked per element and the
+laws of the reads, the writes and the step are in `RowKernelsSpec.lean`. No read is checked per element and the
 body never panics.
 
 The dispatch (`blockProduct`) gives `hb`, the bound of the indices, from `pattern.bounded` through the link

@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Sparse.Internal.SparseMatrixProduct.RowDispatch
-public import NumLean.Sparse.Internal.SparseMatrixProduct.MatrixKernelsSpec
+public import NumLean.Sparse.Internal.Product.RowDispatch
+public import NumLean.Sparse.Internal.Product.MatrixKernelsSpec
 
 /-!
 # `rowMatrix` and `scatterMatrix`: the dispatch of the kernels of the products with a dense matrix

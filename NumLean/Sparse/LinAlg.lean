@@ -6,15 +6,15 @@ public import NumLean.Tensor.LinAlgLemmas
 public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Index.Internal.FlatPosition
 public import NumLean.SmallTensor.Convert
-public import NumLean.Sparse.Internal.SparseMatrixProduct.Spec
-public import NumLean.Sparse.Internal.SparseMatrixProduct.RowDispatch
-public import NumLean.Sparse.Internal.SparseMatrixProduct.ScatterDispatch
-public import NumLean.Sparse.Internal.SparseMatrixProduct.MatrixDispatch
-public import NumLean.Sparse.Internal.BlockMatrixProduct.Spec
-public import NumLean.Sparse.Internal.BlockMatrixProduct.Kernels
-public import NumLean.Sparse.Internal.BlockMatrixProduct.ScatterKernels
-public import NumLean.Sparse.Internal.BlockMatrixProduct.RowDispatch
-public import NumLean.Sparse.Internal.BlockMatrixProduct.ScatterDispatch
+public import NumLean.Sparse.Internal.Product.FoldLaws
+public import NumLean.Sparse.Internal.Product.RowDispatch
+public import NumLean.Sparse.Internal.Product.ScatterDispatch
+public import NumLean.Sparse.Internal.Product.MatrixDispatch
+public import NumLean.Sparse.Internal.BlockProduct.FoldLaws
+public import NumLean.Sparse.Internal.BlockProduct.RowKernels
+public import NumLean.Sparse.Internal.BlockProduct.ScatterKernels
+public import NumLean.Sparse.Internal.BlockProduct.RowDispatch
+public import NumLean.Sparse.Internal.BlockProduct.ScatterDispatch
 
 /-!
 # Products of sparse matrices
@@ -31,8 +31,8 @@ The headline laws are the sums, for a commutative ring: `getElem_matVecMul`, `ge
 `getElem_blockMatVecMul`, `getElem_blockVecMatMul`; then the folds for every scalar type, floats included
 (`getElem_…_eq_foldSegment`, `…_eq_foldInner`, which fix the order of the additions). The theorems are in
 `Sparse/LinAlgLemmas.lean`, in `CsrMatrix.Lemmas` and `CscMatrix.Lemmas`. The `@[csimp]` lemmas that make compiled
-code run the `…Impl` (the row and scatter kernels of `Internal/SparseMatrixProduct/` and
-`Internal/BlockMatrixProduct/`) stay here, in the `Proof obligations` blocks after the definitions.
+code run the `…Impl` (the row and scatter kernels of `Internal/Product/` and
+`Internal/BlockProduct/`) stay here, in the `Proof obligations` blocks after the definitions.
 -/
 
 @[expose] public section
@@ -61,7 +61,7 @@ order, the product over one inner index (`CsrMatrix.vecMatMul`, `CscMatrix.matVe
 increasing stored position. The fold forms `Lemmas.getElem_…_eq_foldSegment`/`_eq_foldInner` state this for every
 `R`, floats included, and `Lemmas.toDense_matVecMul`, `vecMatMul_toDense`, `toDense_matMul` relate the products to
 the dense ones. Compiled code runs the `…Impl` of each product (`@[csimp]`), the row kernel or the scatter kernel
-of `Internal/SparseMatrixProduct/`, which compute the same bits as the folds.
+of `Internal/Product/`, which compute the same bits as the folds.
 -/
 
 section ScalarProducts
@@ -275,7 +275,7 @@ stored blocks, `foldSegment` for `A *ᵥ x` (the block products of a row, added 
 scalar the left factor of every scalar product; they need only `Zero`, `Add` and `Mul` on the scalars. The fold
 forms `Lemmas.getElem_blockMatVecMul_eq_foldSegment` and `Lemmas.getElem_blockVecMatMul_eq_foldInner` state this for
 every `R`, floats included. Compiled code runs `blockMatVecMulImpl`, a row kernel, and `blockVecMatMulImpl`, a
-scatter kernel (`@[csimp]`; `Internal/BlockMatrixProduct/`), one pass each over the stored blocks, with the same
+scatter kernel (`@[csimp]`; `Internal/BlockProduct/`), one pass each over the stored blocks, with the same
 additions in the same order. The run-time bodies are inlined so that the shape reaches the loops: call the products
 at a literal shape.
 

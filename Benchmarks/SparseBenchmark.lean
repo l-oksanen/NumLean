@@ -80,7 +80,7 @@ and the modules of the libraries of the lakefile, and the lakefile has no librar
 
 open NumLean
 
-namespace Benchmarks.SparseBenchmark.SparseMatrixProduct
+namespace Benchmarks.SparseBenchmark.Product
 
 /-- The xorshift64 step of `FmaBenchmark`. -/
 @[inline] def nextRand (s : UInt64) : UInt64 :=
@@ -256,11 +256,11 @@ def run (args : List String) : IO Unit := do
   measure "laplace5" (laplace5 g) runs
   measure "random10" (random10 (g * g)) runs
 
-end Benchmarks.SparseBenchmark.SparseMatrixProduct
+end Benchmarks.SparseBenchmark.Product
 
-namespace Benchmarks.SparseBenchmark.BlockMatrixProduct
+namespace Benchmarks.SparseBenchmark.BlockProduct
 
-open Benchmarks.SparseBenchmark.SparseMatrixProduct Tensor FinHTuple
+open Benchmarks.SparseBenchmark.Product Tensor FinHTuple
 open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
 /-- The arrays of a block matrix at both widths, as the C side builds them: the pointers and indices of
@@ -425,11 +425,11 @@ def run (args : List String) : IO Unit := do
   let g := if quick then 30 else 1000
   measure "laplace5" (laplace5Blocks g) runs
 
-end Benchmarks.SparseBenchmark.BlockMatrixProduct
+end Benchmarks.SparseBenchmark.BlockProduct
 
 namespace Benchmarks.SparseBenchmark.SparseMatrixSelect
 
-open Benchmarks.SparseBenchmark.SparseMatrixProduct
+open Benchmarks.SparseBenchmark.Product
 
 /-- The pattern of the positions `arr` (strictly increasing, below `n`), with the indices in the storage that
 `IndexArray.ofFn` chooses from the bound `n`. -/
@@ -515,6 +515,6 @@ end Benchmarks.SparseBenchmark.SparseMatrixSelect
 /-- Benchmarks: `sparseBenchmark --lines [--blocks | --select] [--quick] [runs]`, run by
 `scripts/bench_sparse.sh spmv`, `bsrmv` (`--blocks`) or `select` (`--select`). -/
 def main (args : List String) : IO Unit :=
-  if args.contains "--blocks" then Benchmarks.SparseBenchmark.BlockMatrixProduct.run args
+  if args.contains "--blocks" then Benchmarks.SparseBenchmark.BlockProduct.run args
   else if args.contains "--select" then Benchmarks.SparseBenchmark.SparseMatrixSelect.run args
-  else Benchmarks.SparseBenchmark.SparseMatrixProduct.run args
+  else Benchmarks.SparseBenchmark.Product.run args

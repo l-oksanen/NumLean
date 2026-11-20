@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Sparse.Internal.SparseMatrixProduct.RowDispatch
-public import NumLean.Sparse.Internal.SparseMatrixProduct.ScatterKernelsSpec
+public import NumLean.Sparse.Internal.Product.RowDispatch
+public import NumLean.Sparse.Internal.Product.ScatterKernelsSpec
 
 /-!
 # `CompressedLayout.Internal.scatterProduct`: the dispatch of the scatter kernel

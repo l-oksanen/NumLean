@@ -2,7 +2,7 @@ module
 
 public import NumLean.Tensor.Compressed
 public import NumLean.Storage.Internal.IndexArray.WithStorage
-public import NumLean.Sparse.Internal.SparseMatrixProduct.KernelsSpec
+public import NumLean.Sparse.Internal.Product.RowKernelsSpec
 
 /-!
 # `CompressedLayout.Internal.segmentProduct`: the dispatch of the row kernel
@@ -17,7 +17,7 @@ template of `Storage/Internal/IndexArray/WithStorage.lean` (`CompressedPattern.I
   store and its link; its `withStorage` on the indices applies one call, `segmentProductArray`, at each of the
   9 pairs of storages. The size rule of each array (`nOuter + 1` for the pointers, `nnz` for the indices) is
   that of `withStorage`;
-* `segmentProductArray` runs the row kernel (`Internal/SparseMatrixProduct/Kernels.lean`) and falls back to
+* `segmentProductArray` runs the row kernel (`Internal/Product/RowKernels.lean`) and falls back to
   the formula where it gives `none` (the pointers, the stored entries or `x` do not fit a `USize`):
   `match segmentProductKernel … with | some y => y | none => segmentProductFormula L x`. The bound of the
   indices that the kernel needs comes from `L.pattern.bounded` through the link of the store, so no proof by

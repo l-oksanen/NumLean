@@ -39,8 +39,8 @@ took 23 to 25 % more time than these loops on the 5-point Laplacian (5 entries p
 against 1.29 to 1.30) and 10 to 12 % more on 10 random entries per row.
 
 The kernel is generic over `IndexInteger`, so the `Nat` storage runs it at `ι = Nat`: a second
-body over `Nat` is not needed there. What it computes is `Internal/SparseMatrixProduct/KernelsSpec.lean`, and its
-dispatch on the storages of a layout is `Internal/SparseMatrixProduct/RowDispatch.lean`.
+body over `Nat` is not needed there. What it computes is `Internal/Product/RowKernelsSpec.lean`, and its
+dispatch on the storages of a layout is `Internal/Product/RowDispatch.lean`.
 
 ## The read of `x`
 

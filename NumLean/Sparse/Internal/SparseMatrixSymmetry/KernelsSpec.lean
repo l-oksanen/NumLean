@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.SparseMatrixSymmetry.Kernels
-public import NumLean.Sparse.Internal.SparseMatrixProduct.KernelsSpec
+public import NumLean.Sparse.Internal.Product.RowKernelsSpec
 
 /-!
 # What the mirrored-entry fold computes

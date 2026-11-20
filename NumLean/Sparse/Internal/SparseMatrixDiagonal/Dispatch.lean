@@ -9,7 +9,7 @@ public import NumLean.Sparse.Internal.SparseMatrixDiagonal.KernelSpec
 
 `diagonal L` is the tensor whose entry `o` is `L.get o o`, for a square layout `L`. Its meaning is the cold
 formula `diagonalFormula`, and its code is the two-input form of the template of
-`Storage/Internal/IndexArray/WithStorage.lean` (as `segmentProduct`, `Internal/SparseMatrixProduct/RowDispatch.lean`):
+`Storage/Internal/IndexArray/WithStorage.lean` (as `segmentProduct`, `Internal/Product/RowDispatch.lean`):
 
 * the outer `withStorage` on the pointers applies one call, `diagonalInner`, which takes the pointer store
   and its link; its `withStorage` on the indices applies one call, `diagonalArray`, at each of the 9 pairs of

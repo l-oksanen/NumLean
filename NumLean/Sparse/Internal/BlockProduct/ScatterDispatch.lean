@@ -2,8 +2,8 @@ module
 
 public import NumLean.Tensor.Compressed
 public import NumLean.Storage.Internal.IndexArray.WithStorage
-public import NumLean.Sparse.Internal.BlockMatrixProduct.ScatterKernelsSpec
-public import NumLean.Sparse.Internal.BlockMatrixProduct.RowDispatch
+public import NumLean.Sparse.Internal.BlockProduct.ScatterKernelsSpec
+public import NumLean.Sparse.Internal.BlockProduct.RowDispatch
 
 /-!
 # `CompressedLayout.Internal.blockScatter`: the dispatch of the block scatter kernel

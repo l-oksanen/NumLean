@@ -1779,6 +1779,11 @@ s9 (same name, new file; namespace `CompressedLayout.Internal`, in `NumLean/Spar
 - `Compressed/CompressByInnerFormula.lean` → `Compressed/Formula.lean`: every declaration (`storedByInner`, `patternByInner`, `compressByInnerFormula`, `outer_lt`, `divNat_modNat_toFin`, `get_compressByInnerFormula`).
 - `CsrMatrix/Construct.lean` → `CsrMatrix/Linear.lean` (with `ToDense.lean`): `CompressedLayout.Internal.get_toFin_ofLinear`, `CooTensor.Internal.toDense_ofSparseVector`. `CscMatrix/ToDense.lean` → `CscMatrix/Dispatch.lean`: every declaration.
 
+s10 (same name, new file, in `NumLean/Sparse/Internal/BlockProduct/`):
+- `StepSpec.lean` → `RowKernelsSpec.lean`: `get_blockStep`, `get_blockScatterStep` and the private helpers of the file.
+- `ExpandSpec.lean` → `Expand.lean`: every declaration of `ExpandSpec` (the dense tensor of `scalarEntries`, `getElem_toDense_expandBlocks`, …).
+- The renamed files move all their declarations (`Kernels` → `RowKernels`, `KernelsSpec` → `RowKernelsSpec`, `Spec` → `FoldLaws` in both folders); the namespaces `CompressedLayout.Internal`, `CsrMatrix.Internal` and `Internal` are unchanged.
+
 #### 3. Moved, renamed and deleted files
 
 
@@ -1828,6 +1833,11 @@ s9: `Sparse/Internal/Compressed/`, `CsrMatrix/`, `CscMatrix/` by the vocabulary 
 - `Compressed.CompressByInner` (deleted) is split into `Compressed.Kernels` (`compressByInnerKernel`), `Compressed.KernelsSpec` (`compressByInnerKernel_eq`, with `eq_of_lt_iff` and `kept_div_mod`) and `Compressed.Dispatch` (`compressByInnerArray`, `compressByInnerArray_eq`, `compressByInner`, `compressByInner_eq`); importers `Sparse.lean`, `Sparse/Compressed.lean`, `Sparse/Operations.lean` → `Compressed.Dispatch`;
 - `CsrMatrix.ToDense` → `CsrMatrix.Linear`, which also takes `CsrMatrix.Construct` (deleted; headed `CsrMatrix` through its linear pattern, two sections); `CscMatrix.ToDense` → `CscMatrix.Dispatch`. `Compressed.Linear` and `Compressed.Segment` keep their names. The folders now have `Compressed/{Dispatch,Formula,Kernels,KernelsSpec,Linear,Segment}`, `CsrMatrix/Linear`, `CscMatrix/Dispatch`.
 - **Deviation: `CompressByInnerSpec` is not `KernelsSpec`; its facts are in `Formula.lean`.** `compressByInnerKernel` builds the pattern it returns from proofs of the facts of the sort (`stableSortOf_radixSortAt?`, `sorted_gather_of_sort`, which use `countOffsets_segment_iff_of_sort` and `outer_lt_of_sort` of the old `CompressByInnerSpec`). With the plan's order (`Kernels` before `KernelsSpec`) the definition could not use them, and with the old `Spec` as `KernelsSpec` before `Kernels` the kernel's own law would not be in it. So `Formula.lean` holds the formula, its laws under a stable sort (the old `CompressByInnerSpec`: `countOffsets_segment_iff_of_sort`, `outer_lt_of_sort`, `linear_eq_keptPositions_of_sort`, `eq_of_entries`) and the two sort facts; `Kernels.lean` imports it and has only the kernel; `KernelsSpec.lean` has the kernel's law. Import order `Formula ← Kernels ← KernelsSpec ← Dispatch`. This is the order of `Storage/Internal/IndexArray/`.
+
+s10: `scripts/mv` on the folders and the `public import` rewrite of s7. Module names `NumLean.Sparse.Internal.SparseMatrixProduct.*` → `…Product.*` and `…BlockMatrixProduct.*` → `…BlockProduct.*`, with these file renames:
+- `Product/`: `Kernels` → `RowKernels`, `KernelsSpec` → `RowKernelsSpec`, `Spec` → `FoldLaws` (`foldSegment_mul_eq_sum`, `foldInner_mul_eq_sum`); `RowDispatch`, `ScatterKernels`, `ScatterKernelsSpec`, `ScatterDispatch`, `MatrixKernels`, `MatrixKernelsSpec`, `MatrixDispatch` keep their names.
+- `BlockProduct/`: `Kernels` → `RowKernels`, `Spec` → `FoldLaws`, `KernelsSpec` → `RowKernelsSpec` with `StepSpec` merged at its head (two sections, the component laws of the block step and the row kernel; `StepSpec.lean` deleted, its importers import `RowKernelsSpec`); `ExpandSpec` merged into `Expand` (two sections, the scalar entries and their dense tensor; `ExpandSpec.lean` deleted); `RowDispatch`, `ScatterKernels`, `ScatterKernelsSpec`, `ScatterDispatch` keep their names.
+- Importers redirected: `Sparse.lean`, `Sparse/LinAlg.lean`, `Sparse/LinAlgLemmas.lean` (`ExpandSpec` → `Expand`). `Internal/SparseMatrixSymmetry/Dispatch.lean`, `Internal/SparseMatrixDiagonal/Dispatch.lean`, `Tensor/Internal/Compressed/SegmentLoop.lean`, `Sparse/LinAlg.lean`, `Tests/Sparse/{Product,BlockProduct}KernelsRun.lean` and the folders' own docstrings name the new folders and files. `Benchmarks/SparseBenchmark.lean`: the namespaces `Benchmarks.SparseBenchmark.SparseMatrixProduct` and `…BlockMatrixProduct` → `…Product` and `…BlockProduct` (the step's `git grep` covers `Benchmarks/`; no declaration of the library changes).
 
 #### 4. Details settled in the phase
 

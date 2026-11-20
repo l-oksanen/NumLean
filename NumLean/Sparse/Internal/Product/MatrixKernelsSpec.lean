@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Sparse.Internal.SparseMatrixProduct.MatrixKernels
-public import NumLean.Sparse.Internal.SparseMatrixProduct.KernelsSpec
+public import NumLean.Sparse.Internal.Product.MatrixKernels
+public import NumLean.Sparse.Internal.Product.RowKernelsSpec
 
 /-!
 # What the kernels of the products with a dense matrix compute

@@ -11,12 +11,12 @@ public import Tests.Tensor.CompressedPatternRun
 /-! Run-time tests of the kernels of the products, bit for bit (`Float64.toBits`, so
 `-0.0`, the infinities and the payloads of NaN are distinguished):
 
-* the row kernel (`Internal/SparseMatrixProduct/Kernels.lean`), the compiled code of `CsrMatrix.matVecMul`
+* the row kernel (`Internal/Product/RowKernels.lean`), the compiled code of `CsrMatrix.matVecMul`
   and `CscMatrix.vecMatMul` (`CompressedLayout.Internal.segmentProduct`), against its formula
   `CompressedLayout.Internal.segmentProductFormula`, and against a model that adds `v * x[j]` over the
   stored entries of each segment, in stored order, from `0`. `kernelRuns` runs `segmentProductKernel` on the
   storages of the layout and checks that it gives `some`, so the products are not the formula against itself;
-* the scatter kernel (`Internal/SparseMatrixProduct/ScatterKernels.lean`), the compiled code of
+* the scatter kernel (`Internal/Product/ScatterKernels.lean`), the compiled code of
   `CscMatrix.matVecMul` and `CsrMatrix.vecMatMul` (`CompressedLayout.Internal.scatterProduct`), against its
   formula `CompressedLayout.Internal.scatterProductFormula`, and against a model that adds
   `v * y[o]` over the stored entries of each inner index, in increasing stored position, from `0`

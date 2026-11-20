@@ -13,13 +13,13 @@ public import Tests.Sparse.BlockProductRun
 /-! Run-time test of the kernels of the block products, bit for bit (`Float64.toBits`, so `-0.0`, the
 infinities and the payloads of NaN are distinguished):
 
-* the row kernel (`Internal/BlockMatrixProduct/Kernels.lean`), the compiled code of
+* the row kernel (`Internal/BlockProduct/RowKernels.lean`), the compiled code of
   `CsrMatrix.blockMatVecMul` (`CompressedLayout.Internal.blockProduct`): `blockKernelRuns` runs
   `blockProductKernel` on the storages of the layout and checks that it gives `some`, so the product is not
   the formula against itself; `A *ᵥ x` must agree with the formula `blockProductFormula` and with the model
   of `BlockProductRun.lean` (the blocks of the row in stored order from `0.0`, each block product the
   left-associated sum of `v[a, b] * x[j][b]`);
-* the scatter kernel (`Internal/BlockMatrixProduct/ScatterKernels.lean`), the compiled code of
+* the scatter kernel (`Internal/BlockProduct/ScatterKernels.lean`), the compiled code of
   `CsrMatrix.blockVecMatMul` (`CompressedLayout.Internal.blockScatter`): `blockScatterKernelRuns` runs
   `blockScatterKernel` on the storages of the layout and checks that it gives `some`; `y *ᵥ A` must agree
   with the formula `blockScatterFormula` and with the model of the transposed product (column `j`: the blocks

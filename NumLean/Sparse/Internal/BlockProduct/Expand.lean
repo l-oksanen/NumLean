@@ -1,14 +1,85 @@
 module
 
+public import NumLean.Sparse.LinAlg
+public import NumLean.Index.Internal.FlatPosition
+public import NumLean.SmallTensor.Convert
+public import NumLean.SmallTensor.ConvertLemmas
 public import NumLean.SmallTensor.OperationsLemmas
 public import NumLean.Sparse.CooTensor
 public import NumLean.Sparse.Internal.CooTensor.CompressFormula
-public import NumLean.Sparse.Internal.BlockMatrixProduct.Expand
-public import NumLean.Index.Internal.FlatPosition
 public import NumLean.Sparse.CsrMatrixLemmas
 
 /-!
-# The dense tensor of the scalar entries of a block matrix
+# The scalar entries of a block matrix and their dense tensor
+
+The scalars of the blocks of `A : CsrMatrix (SmallTensor R h(m, n)) I J` as a `CooTensor` over
+`(I × Fin m) × (J × Fin n)` (`CsrMatrix.scalarEntries`, `Sparse/LinAlg.lean`): their positions and values, and the
+dense tensor they give (`getElem_toDense_expandBlocks`, the component `(a, b)` of the block `(toDense A)[(i, j)]`).
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+/-! ## The scalar entries
+
+Laws of `CsrMatrix.scalarEntries` (`Sparse/LinAlg.lean`), the scalars of the blocks of
+`A : CsrMatrix (SmallTensor R h(m, n)) I J` as a `CooTensor` over `(I × Fin m) × (J × Fin n)`: the entry
+`e = k * (m * n) + a * n + b` is component `(a, b)` of the block `k`, so the values are the flat storage of
+`A.values` (the block sparse row layout, see `SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat` in
+`SmallTensor/ConvertLemmas.lean`), without a copy, and the positions are computed from the linear positions of
+the blocks: `nnz_scalarEntries`, `getElem_indices_scalarEntries`, `getElem_values_scalarEntries`.
+-/
+
+section Entries
+
+open Tensor FinHTuple
+open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
+
+namespace CsrMatrix.Internal
+
+open NumLean.Internal
+
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {Ks : Type} [ArrayType Ks R]
+  [HasDefaultFlatRepr R Ks] {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ] {m n : Nat}
+
+variable (A : CsrMatrix (SmallTensor R h(m, n)) I J)
+
+/-- `A.nnz * (m * n)` entries. -/
+@[simp] theorem nnz_scalarEntries : A.scalarEntries.nnz = A.nnz * (m * n) := rfl
+
+/-- The position of the entry `k * (m * n) + a * n + b`: that of `((i, a), (j, b))` for the block `k`
+at the linear position `p = A.pattern.toLinear.indices[k]`. -/
+theorem getElem_indices_scalarEntries (k a b : Nat) (hk : k < A.nnz) (ha : a < m) (hb : b < n) :
+    A.scalarEntries.indices[(⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt hk ha hb⟩ :
+        Fin A.scalarEntries.nnz)] =
+      blockPosition nJ m n (A.pattern.toLinear.indices[(⟨k, hk⟩ : Fin A.nnz)]) a b := by
+  have hr : a * n + b < m * n := Nat.mul_add_lt_mul_of_lt_of_lt_right ha hb
+  have hmn : 0 < m * n := Nat.pos_of_ne_zero fun h => by omega
+  have hn : 0 < n := Nat.pos_of_ne_zero fun h => by subst h; omega
+  have e1 : (k * (m * n) + a * n + b) / (m * n) = k := by
+    rw [Nat.add_assoc, Nat.mul_comm k, Nat.mul_add_div hmn, Nat.div_eq_of_lt hr, Nat.add_zero]
+  have e2 : (k * (m * n) + a * n + b) % (m * n) = a * n + b := by
+    rw [Nat.add_assoc, Nat.mul_comm k, Nat.mul_add_mod, Nat.mod_eq_of_lt hr]
+  have e3 : (a * n + b) / n = a := by
+    rw [Nat.mul_comm a n, Nat.mul_add_div hn, Nat.div_eq_of_lt hb, Nat.add_zero]
+  have e4 : (a * n + b) % n = b := by
+    rw [Nat.mul_comm a n, Nat.mul_add_mod, Nat.mod_eq_of_lt hb]
+  refine (IndexArray.Lemmas.getElem_ofFn _ _ _ _).trans ?_
+  simp only [Fin.divNat, Fin.modNat, e1, e2, e3, e4]
+  rfl
+
+/-- The value of the entry `k * (m * n) + a * n + b` is the component `(a, b)` of the block `k`. -/
+theorem getElem_values_scalarEntries (k a b : Nat) (hk : k < A.nnz) (ha : a < m) (hb : b < n) :
+    A.scalarEntries.values[(⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt hk ha hb⟩ :
+        Fin A.scalarEntries.nnz)] = A.values[(⟨k, hk⟩ : Fin A.nnz)][a, b] :=
+  (SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat A.values ⟨k, hk⟩ a b ha hb).symm
+
+end CsrMatrix.Internal
+
+end Entries
+
+/-! ## The dense tensor of the scalar entries of a block matrix
 
 `CooTensor.toDense A.scalarEntries` at `((i, a), (j, b))` is the component `(a, b)` of the block
 `(toDense A)[(i, j)]`, for a left unit `0`. The entries of `A.scalarEntries` are at distinct positions:
@@ -18,9 +89,7 @@ fold of `CooTensor.toDense` has one entry at a stored block, `0 + A.values[k][a,
 (`CooTensor.Internal.condFold_of_unique`), and none elsewhere.
 -/
 
-@[expose] public section
-
-namespace NumLean
+section Dense
 
 open Tensor FinHTuple
 open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
@@ -120,4 +189,7 @@ theorem getElem_toDense_scalarEntries (i : I) (a : Fin m) (j : J) (b : Fin n) :
     exact (SmallTensorOps.get_const (s := h(m, n)) 0 (ix2 a b)).symm
 
 end CsrMatrix.Internal
+
+end Dense
+
 end NumLean

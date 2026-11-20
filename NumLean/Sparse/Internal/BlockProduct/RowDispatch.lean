@@ -2,8 +2,8 @@ module
 
 public import NumLean.Tensor.Compressed
 public import NumLean.Storage.Internal.IndexArray.WithStorage
-public import NumLean.Sparse.Internal.BlockMatrixProduct.KernelsSpec
-public import NumLean.Sparse.Internal.SparseMatrixProduct.RowDispatch
+public import NumLean.Sparse.Internal.BlockProduct.RowKernelsSpec
+public import NumLean.Sparse.Internal.Product.RowDispatch
 
 /-!
 # `CompressedLayout.Internal.blockProduct`: the dispatch of the block row kernel
@@ -12,13 +12,13 @@ public import NumLean.Sparse.Internal.SparseMatrixProduct.RowDispatch
 blocks of the segment `o` of `L`, in stored order, from `0`. Its meaning is the cold formula
 `blockProductFormula` (`L.foldSegment o 0 fun acc j v => acc + v.matVecMul x[j]` at each `o`), and its code is
 the two-input form of the template of `Storage/Internal/IndexArray/WithStorage.lean`, as for the products with scalar
-entries (`Internal/SparseMatrixProduct/RowDispatch.lean`):
+entries (`Internal/Product/RowDispatch.lean`):
 
 * `blockProduct` builds the block step `blockStep m n L.values.data x.data` and applies `withStorage` to the
   pointers, whose function is one call, `blockProductInner`, which takes the step, the pointer store and its
   link; its `withStorage` on the indices applies one call, `blockProductArray`, at each of the 9 pairs of
   storages;
-* `blockProductArray` runs the row kernel (`Kernels.lean`) with the step and falls back to the formula where
+* `blockProductArray` runs the row kernel (`RowKernels.lean`) with the step and falls back to the formula where
   it gives `none` (a size does not fit a `USize`). The bound of the indices comes from `L.pattern.bounded`
   through the link of the store. On the stores of `L` its `some` result is the formula
   (`getElem_blockProductKernel`), so each level is the formula and `blockProduct_eq` holds.
@@ -26,7 +26,7 @@ entries (`Internal/SparseMatrixProduct/RowDispatch.lean`):
 ## The shape reaches the loops
 
 The shape `(m, n)` is a `Nat`, which the specialiser does not specialise on, so the kernel and its loops take
-the block step as an argument (`Kernels.lean`). `blockProduct` is `@[inline]`, as is
+the block step as an argument (`RowKernels.lean`). `blockProduct` is `@[inline]`, as is
 `CsrMatrix.blockMatVecMulImpl` that calls it (the run-time body of `CsrMatrix.blockMatVecMul`): at a call with a literal shape the step is built with the literal,
 the inner dispatch and the kernel are specialised on it (an erased proof `hstep` says that it is
 `blockStep m n L.values.data x.data`), and the small tensors of the step fold to straight-line scalar code at a
