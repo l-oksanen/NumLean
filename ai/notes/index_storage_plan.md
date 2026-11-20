@@ -294,3 +294,7 @@ dirty state as above).
 
 | old name and type | new name and type |
 |---|---|
+| (new) | `Tensor.Offsets (nSegments nValues : Nat)`: structure with `table : IndexArray (nSegments + 1)`, `valid : table.OffsetsValid nValues`, `getElem_last : table[nSegments] = nValues` (`NumLean/Tensor/Lookup.lean`) |
+| (new) | `Tensor.Offsets.mk? (nValues : Nat) (table : IndexArray (nSegments + 1)) : Option (Offsets nSegments nValues)` |
+| (new) | `Tensor.Offsets.start`, `Tensor.Offsets.finish (o : Offsets nSegments nValues) (i : Fin nSegments) : Nat` |
+| (new) | `Tensor.Lemmas.Offsets.mk?_eq_some`, `mk?_eq_none`, `start_eq`, `finish_eq`, `getElem_zero`, `getElem_le_getElem`, `getElem_le`, `start_le_finish`, `finish_le` (`NumLean/Tensor/LookupLemmas.lean`) |

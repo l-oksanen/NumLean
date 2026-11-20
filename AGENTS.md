@@ -264,7 +264,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Tensor/HasFlatRepr.lean`: Tensors as elements of tensors
   - `Tensor/Indirect.lean`: Indirect access: lookup maps, gathers, scatters, ragged tensors, bucketing
   - `Tensor/LinAlg.lean`: Linear algebra on tensors and views
-  - `Tensor/Lookup.lean`: Packed lookup maps
+  - `Tensor/Lookup.lean`: Checked index tables: lookup maps and offsets
   - `Tensor/NDArray.lean`: Tensors of runtime rank and shape
   - `Tensor/Notation.lean`: Notation for tensors
   - `Tensor/Operations.lean`: Operations on tensors

@@ -6,17 +6,27 @@ public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
 public import NumLean.Mathlib.Data.Nat.All
+public import NumLean.Storage.IndexArray
 
 /-!
-# Packed lookup maps
+# Checked index tables: lookup maps and offsets
 
 `LookupMap m n` is a packed `Buffer UInt64` table of `m` entries below `n`, checkable at run time
 (`LookupMap.Valid`, `mk?`), for the non-affine index maps (permutations, gathers) that a `Layout`
 cannot express. Indices and offsets are `UInt64` (`UInt64.toUSize` is free on 64-bit targets), read as a
 `Nat` with `Buffer.getNat!`; `LookupMap`, `Ragged` and `Bucketed` each carry one `valid` field, of a `Prop`
 structure with named fields, which `mk?` decides with `Nat.decideForallFin`. `get` reads an entry, `ofFn` and `identity` build tables, `comp` composes two maps (`get_comp`), and `Tensor.gather`
-(`Tensor/Indirect.lean`) uses a map to read a tensor. The theorems are in
-`Tensor/LookupLemmas.lean`, in the namespace `Tensor.Lemmas`.
+(`Tensor/Indirect.lean`) uses a map to read a tensor.
+
+`Offsets nSegments nValues` is the table of the boundaries of `nSegments` consecutive segments of `nValues` values: an
+`IndexArray (nSegments + 1)` that is `IndexArray.OffsetsValid nValues` (the one definition of valid offsets, whatever the
+storage of the array) and whose last entry is `nValues`. `Offsets.mk?` checks a table with the compiled test
+`IndexArray.isOffsetsValid` and one read, and `start`/`finish` are the first and the past-the-end position of a segment.
+
+The theorems are in `Tensor/LookupLemmas.lean`, in the namespace `Tensor.Lemmas`: for `LookupMap`
+`mk?_eq_some`, `mk?_eq_none`, `table_size`, `get_val`, `get_bound`, `ofFn_table`, `get_ofFn`, `identity_table`,
+`get_identity`, `getNat!_table_eq_get`, `get_comp`, and for `Offsets` (namespace `Tensor.Lemmas.Offsets`) `mk?_eq_some`,
+`mk?_eq_none`, `start_eq`, `finish_eq`, `getElem_zero`, `getElem_le_getElem`, `getElem_le`, `start_le_finish`, `finish_le`.
 -/
 
 @[expose] public section
@@ -93,5 +103,36 @@ def comp {l m n : Nat} (outer : LookupMap m n) (inner : LookupMap l m) : LookupM
     rwa [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD,
       Buffer.Lemmas.getD_of_lt _ _ (by rw [outer.valid.size_eq]; exact (inner.get i).2)] at h
 end LookupMap
+
+/-- The offsets of `nSegments` consecutive segments of `nValues` values: `nSegments + 1` valid offsets
+(`IndexArray.OffsetsValid nValues`: the first is `0`, they do not decrease, none is above `nValues`) whose last
+entry is `nValues`. Segment `i` is the positions `start i ≤ k < finish i`, and the segments cover all `nValues`
+positions. The storage of the table is any storage of an `IndexArray`. -/
+structure Offsets (nSegments nValues : Nat) where
+  /-- The boundaries of the segments: entry `i` is the position where segment `i` starts. -/
+  table : IndexArray (nSegments + 1)
+  valid : table.OffsetsValid nValues
+  getElem_last : table[nSegments] = nValues
+
+namespace Offsets
+
+/-- Check a table before using it as offsets: it is `IndexArray.OffsetsValid nValues`, decided by the compiled test
+`IndexArray.isOffsetsValid`, and its last entry is `nValues` (one read). Its meaning is `Lemmas.Offsets.mk?_eq_some`
+and `Lemmas.Offsets.mk?_eq_none`. -/
+def mk? {nSegments : Nat} (nValues : Nat) (table : IndexArray (nSegments + 1)) :
+    Option (Offsets nSegments nValues) :=
+  if h : table.OffsetsValid nValues then
+    if hl : table[nSegments] = nValues then some ⟨table, h, hl⟩ else none
+  else none
+
+/-- The position where segment `i` starts: entry `i` of the table. -/
+def start {nSegments nValues : Nat} (o : Offsets nSegments nValues) (i : Fin nSegments) : Nat :=
+  o.table[i.castSucc]
+
+/-- The position where segment `i` ends (the start of the next one): entry `i + 1` of the table. -/
+def finish {nSegments nValues : Nat} (o : Offsets nSegments nValues) (i : Fin nSegments) : Nat :=
+  o.table[i.succ]
+
+end Offsets
 
 end NumLean.Tensor
