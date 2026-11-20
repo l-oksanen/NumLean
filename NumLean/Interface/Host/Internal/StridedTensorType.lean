@@ -8,7 +8,9 @@ public import NumLean.Tensor.Internal.Flat
 # Run-time bodies of the generic `TensorType` instance
 
 `unsafe` `USize` loops over `ArrayType.uget`/`uset`, attached with `@[implemented_by]` to the
-logical definitions in `NumLean/Interface/Host/Internal/TensorType.lean`. Offsets and strides are `USize`,
+logical definitions in `NumLean/Interface/Host/Internal/TensorType.lean` (`copySlice`, `copySliceSelf`,
+`swapSliceSelf`, and `View.extract`; `copyGather` has no run-time body here: it is the proved gather
+dispatch `Tensor.Internal.gatherBlocks`). Offsets and strides are `USize`,
 read from the layouts by `Tensor.walk2` (`NumLean/Interface/Host/Internal/LayoutWalk.lean`: recursion on the
 profile, no vector), whose bodies are the strided kernels below; bounds are `lcProof`: the layouts
 are in bounds by the hypotheses of the logical definitions, and arrays have fewer than
@@ -82,21 +84,6 @@ offset by the stride. -/
       (ArrayType.push acc (ArrayType.uget src idx lcProof))
 
 variable [HasDefaultFlatRepr K Ks]
-
-/-- One `ofFnBlocks` on uninitialised memory: the block value is the first source element of the
-block (`srcMap` entry times `width`, as a `USize`), the components are `uget`s from it.
-The table is a `Buffer UInt64`; its entry is read by an inline 8-byte `memcpy` and converted by
-`UInt64.toUSize`, which is free on the 64-bit targets.
-Sound because the table entries are below `n` by the type of `srcMap`, so every `uget` is in range, and
-arrays have fewer than `USize.size` elements, so `entry * width + j` does not wrap; the size `m * width`
-is that of the `ofFnBlocks` it fills. -/
-@[inline] unsafe def copyGatherImpl {m n width : Nat} (src : Tensor K (Fin (n * width)))
-    (srcMap : Tensor.LookupMap m n) : Tensor K (Fin (m * width)) :=
-  let w := width.toUSize
-  { data := ArrayType.ofFnBlocks m width
-      (fun i => (srcMap.table.uget i.val.toUSize lcProof).toUSize * w)
-      (fun base j => ArrayType.uget src.data (base + j.val.toUSize) lcProof)
-    size_data := by simp }
 
 /-- `d` as a tensor of `m` scalars, trusting that it holds `m` elements (the `unsafe` loops below
 keep the size of their storage). A separate function, so the size proof does not mention the
