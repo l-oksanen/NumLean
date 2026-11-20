@@ -1650,6 +1650,8 @@ s14: `CscMatrix.Internal.toDense_eq` and `CscMatrix.Internal.getElem_toDense` (`
 
 s19: `CsrMatrix.Lemmas.getElem_matVecMul_eq_sum` and `getElem_vecMatMul_eq_sum`, and the same two of `CscMatrix.Lemmas` (`Sparse/SparseMatrixMathlib.lean`), are deleted: the sum laws `getElem_matVecMul` and `getElem_vecMatMul` of the new `Sparse/SparseMatrixProductLemmas.lean` are those statements, over `[CommRing R]` alone (no `Star`, no `TensorRingOps`).
 
+s22: `CsrMatrix.Internal.diagonal`, `CscMatrix.Internal.diagonal` and their `Internal.getElem_diagonal` (`Sparse/Internal/SparseMatrixDiagonal/Dispatch.lean`) are deleted. The `…Impl`s of tier 1 hold their bodies (`(CompressedLayout.Internal.diagonal A.layout).reindex rfl`), and `Dispatch.lean` imports `Tensor.Compressed` instead of `CsrMatrix`/`CscMatrix`, so nothing under `Internal/SparseMatrixDiagonal/` names the matrix types.
+
 #### 2. Moved and renamed declarations
 
 - `CompressedPattern.Internal.toNat_add_one_le` (`Tensor/Internal/Compressed/SearchSegment.lean`): moved to `USize.toNat_add_one_le` in `NumLean/Mathlib/Data/UInt.lean`, same statement; core, Batteries and Mathlib have no such lemma (searched `USize.toNat_add_one`, `toNat_add_le`, grep of `.lake/packages`). Uses renamed.
@@ -1713,6 +1715,12 @@ s21 (block products, item 3), in the new `Sparse/BlockMatrixProductLemmas.lean`,
 - `Sparse/BlockMatrixProduct.lean` keeps the definitions, `scalarEntries`, `expandBlocks`, the two `…Impl`s, the two csimp lemmas and the side condition `Lemmas.scalarEntries_lt` (a proof obligation of `scalarEntries`, kept in tier 1 by the phase rule); its module docstring is 40 lines (table with the sum lemmas, the order, the kernels, `expandBlocks`), and the docstrings of `blockMatVecMul`/`blockVecMatMul` name their sum and fold lemmas.
 - Tests: `Tests/Sparse/BlockMatrixProduct.lean` uses the renamed fold forms and has examples of the two sums.
 
+s22 (item 2 for `Sparse/SparseMatrixDiagonal.lean`, record 4(a)):
+- `CsrMatrix.diagonal A := Tensor.ofFn fun i => A[i, i]` and the same for `CscMatrix` (no longer `@[inline]`; irreducible after its csimp lemma). New `CsrMatrix.diagonalImpl`/`CscMatrix.diagonalImpl` (`@[inline]`, `(CompressedLayout.Internal.diagonal A.layout).reindex rfl`) with `@[csimp] CsrMatrix.Lemmas.diagonal_eq_diagonalImpl` and `CscMatrix.Lemmas.diagonal_eq_diagonalImpl`, proved from `Tensor.Lemmas.getElem_ofFn`, `getElem_reindex_of_fin` and `CompressedLayout.Internal.getElem_diagonal`.
+- `getElem_diagonal : A.diagonal[i] = A[i, i]` and `getElem_diagonal_eq_toDense` (both formats) moved to the new `Sparse/SparseMatrixDiagonalLemmas.lean`, names unchanged, the first now from `Tensor.Lemmas.getElem_ofFn` (it was `Internal.getElem_diagonal`).
+- The module docstring is 14 lines; the cost paragraph moved to the docstring of `Internal/SparseMatrixDiagonal/Dispatch.lean`.
+- Tests: `Tests/IR/SparseMatrixDiagonalIR.lean` has a new tier-1 probe `diagonalCscTier1Probe` (same assertions as `diagonalTier1Probe`); `Tests/Sparse/SparseMatrixDiagonalRun.lean` has examples of the two csimp lemmas and two laws. The bridge needs no change but its import: `SparseMatrixMathlib.lean` imports `SparseMatrixDiagonalLemmas`.
+
 #### 3. Moved, renamed and deleted files
 
 
@@ -1734,6 +1742,8 @@ s17: deleted `NumLean/Sparse/Internal/Compressed/Raw.lean` (its declarations are
 s19: new `NumLean/Sparse/SparseMatrixProductLemmas.lean` (imports `SparseMatrixProduct`, `CsrMatrixLemmas`, `CscMatrixLemmas`), listed in `NumLean/Sparse.lean`. `Sparse/SparseMatrixProduct.lean` no longer imports `CscMatrixLemmas`; `SparseMatrixMathlib.lean` and `BlockMatrixProduct.lean` import `SparseMatrixProductLemmas` instead of `SparseMatrixProduct`.
 
 s21: new `NumLean/Sparse/BlockMatrixProductLemmas.lean` (imports `BlockMatrixProduct` and `SparseMatrixProductLemmas`), listed in `NumLean/Sparse.lean`. `Sparse/BlockMatrixProduct.lean` no longer imports `SparseMatrixProductLemmas` (s19 added it for the dense laws, which now live in the lemma file).
+
+s22: new `NumLean/Sparse/SparseMatrixDiagonalLemmas.lean` (imports `SparseMatrixDiagonal` and `CscMatrixLemmas`), listed in `NumLean/Sparse.lean`. `Sparse/SparseMatrixDiagonal.lean` no longer imports `CscMatrixLemmas`.
 
 #### 4. Details settled in the phase
 
@@ -2768,6 +2778,9 @@ s20: the run-time bodies of the block products. The bodies of `blockMatVecMul`, 
 - `CsrMatrix.blockMatVecMulImpl` (`@[csimp] Lemmas.blockMatVecMul_eq_blockMatVecMulImpl`): `CompressedLayout.Internal.blockProduct`. IR: `Tests/IR/BlockMatrixProductIR.lean`, the new `blockMatVecMulTier1Probe A x := A *ᵥ x` (no `app `, `pap `, `IndexInteger.mk` and no `SmallTensorOps` instance outside the cold `blockProductFormula`; `checkNestedDispatch … blockProductFormula (coldInstances := true)`) and the layout probe `blockProductProbe` (the loops `segmentWalk`/`segmentWalkSegment` on the hot-path preset, no `box`, `unbox`, `Nat.`); `SparseAccessIR` (d) `blockRowProbe`.
 - `CsrMatrix.blockVecMatMulImpl` (`@[csimp] Lemmas.blockVecMatMul_eq_blockVecMatMulImpl`): `CompressedLayout.Internal.blockScatter`. IR: the new `blockVecMatMulTier1Probe x A := x *ᵥ A` (the same checks against `blockScatterFormula`, with the block constructor `SmallTensor.Float64.T3.mk` allowed as in the layout probe) and the layout probe `blockScatterProbe`; `SparseAccessIR` (d) `blockColProbe`.
 
+s22: the run-time bodies of `Sparse/SparseMatrixDiagonal.lean`. The bodies of `CsrMatrix.diagonal` and `CscMatrix.diagonal` have no `Internal.` name.
+- `CsrMatrix.diagonalImpl` and `CscMatrix.diagonalImpl` (`@[csimp] Lemmas.diagonal_eq_diagonalImpl`): `CompressedLayout.Internal.diagonal`. IR: `Tests/IR/SparseMatrixDiagonalIR.lean`, probes `diagonalTier1Probe` (CSR) and `diagonalCscTier1Probe` (CSC): family without `app `, `pap ` or `IndexInteger.mk` (unboxed), `checkNestedDispatch` against `CompressedLayout.Internal.diagonalFormula` and `checkPerRowCode` (hot-path preset, packed word reads). The assertions of `diagonalProbe` and of `diagonalProbe` in `SparseAccessIR.lean` (`diagProbe`) are unchanged and pass.
+
 #### 6. Outputs
 
 (Appended by the steps: the build output of each step.)
@@ -2809,6 +2822,8 @@ s19: `lake build NumLeanAll Tests` succeeds (8472 jobs, no warning line), `lake 
 s20: `lake build NumLean.Sparse.BlockMatrixProduct Tests.IR.BlockMatrixProductIR Tests.IR.SparseAccessIR Tests.Sparse.BlockMatrixProduct Tests.Sparse.BlockMatrixProductRun Tests.Sparse.BlockMatrixProductKernelsRun` succeeds with no warning, the IR assertions unchanged. `lake build NumLeanAll Tests` succeeds (8472 jobs, no warning) and `lake test` passes. The benchmarks were not rerun: the kernels are the same, now reached through `@[csimp]`.
 
 s21: `lake build NumLeanAll Tests` succeeds (8474 jobs, no warning line) and `lake test` passes. `AGENTS.md` needed no change. The kernels and the csimp route are unchanged, so I did not rerun the benchmarks.
+
+s22: `lake build NumLeanAll Tests` succeeds (8476 jobs, no warning line) and `lake test` passes; the IR tests build with their assertions unchanged. `AGENTS.md` needed no change. I did not rerun the benchmarks; the kernel is the same, now reached through csimp.
 
 ## Phase 7: Names, layout, records
 

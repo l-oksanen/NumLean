@@ -25,9 +25,10 @@ exempted, with no `Nat` operation, no boxing and no closure, and that the pointe
 as packed words (`ureadUInt32`, `ureadUInt64`); the sizes `nnz`, `nX` and `nnz * nX` are converted to `USize`
 once, before the loops.
 
-The second probe calls the tier-1 `CsrMatrix.diagonal`, which is `@[inline]` and so specialised at `Float64`
-into the caller: its family is that of the first probe, which is what an importer of the generic operation
-gets.
+The second probe calls the tier-1 `CsrMatrix.diagonal`, whose body is the formula `Tensor.ofFn fun i => A[i, i]` and
+which compiled code replaces by the `@[inline]` `CsrMatrix.diagonalImpl` (`@[csimp]`), so that it is specialised at
+`Float64` into the caller: its family is that of the first probe, which is what an importer of the generic
+operation gets. The third probe is the same for `CscMatrix.diagonal`.
 -/
 
 namespace NumLean.Tests.SparseMatrixDiagonalIR
@@ -99,5 +100,16 @@ run_meta do
     (boxed := false)
   checkNestedDispatch ``diagonalTier1Probe ``CompressedLayout.Internal.diagonalFormula
   checkPerRowCode ``diagonalTier1Probe
+
+/-- The tier-1 operation on a CSC matrix, through the same csimp route. -/
+@[noinline] def diagonalCscTier1Probe {n : Nat} (A : CscMatrix Float64 (Fin n) (Fin n)) :
+    Tensor Float64 (Fin n) :=
+  A.diagonal
+
+run_meta do
+  assertIRLacks ``diagonalCscTier1Probe ["app ", "pap ", "IndexInteger.mk"] (family := true)
+    (boxed := false)
+  checkNestedDispatch ``diagonalCscTier1Probe ``CompressedLayout.Internal.diagonalFormula
+  checkPerRowCode ``diagonalCscTier1Probe
 
 end NumLean.Tests.SparseMatrixDiagonalIR

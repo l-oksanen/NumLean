@@ -11,7 +11,7 @@ public import Tests.Sparse.CsrMatrixRun
 @[expose] public section
 
 /-! Run-time test of `CsrMatrix.diagonal` and `CscMatrix.diagonal` (`NumLean/Sparse/SparseMatrixDiagonal.lean`):
-entry `i` of the diagonal is `A[(i, i)]` and the entry `(i, i)` of `toDense A`, and the stored value of the
+entry `i` of the diagonal is `A[i, i]` and the entry `(i, i)` of `toDense A`, and the stored value of the
 segment `i` at the inner index `i` (`0` if there is none), compared bit for bit (`Float64.toBits`; a stored
 `-0.0` is returned as `-0.0`). The matrices are square, with `Float64` entries and with
 `SmallTensor Float64 h(2, 3)` entries (six components per value, so that the block base `r * 6` is exercised),
@@ -23,6 +23,14 @@ namespace NumLean.Tests.SparseMatrixDiagonal
 
 open NumLean NumLean.Tests.IndexArray NumLean.Tests.SparseMatrixProductKernels NumLean.Tests.CompressedPattern
   NumLean.Tests.CsrMatrix
+
+-- the diagonal is the formula, and compiled code runs the kernel
+example : @CsrMatrix.diagonal = @CsrMatrix.diagonalImpl := CsrMatrix.Lemmas.diagonal_eq_diagonalImpl
+example : @CscMatrix.diagonal = @CscMatrix.diagonalImpl := CscMatrix.Lemmas.diagonal_eq_diagonalImpl
+example (A : CsrMatrix Float64 (Fin 3) (Fin 3)) (i : Fin 3) : A.diagonal[i] = A[i, i] :=
+  CsrMatrix.Lemmas.getElem_diagonal A i
+example (A : CscMatrix Float64 (Fin 3) (Fin 3)) (i : Fin 3) : A.diagonal[i] = (CscMatrix.toDense A)[i, i] :=
+  CscMatrix.Lemmas.getElem_diagonal_eq_toDense A i
 
 /-- Component `(a, b)` of the value `k`: a small fraction; `-0.0` at every fifth value, component `(0, 0)`. -/
 def value (seed k a b : Nat) : Float64 :=

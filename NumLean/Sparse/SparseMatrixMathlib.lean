@@ -2,7 +2,7 @@ module
 
 public import Mathlib.LinearAlgebra.Matrix.Symmetric
 public import NumLean.Sparse.SparseMatrixProductLemmas
-public import NumLean.Sparse.SparseMatrixDiagonal
+public import NumLean.Sparse.SparseMatrixDiagonalLemmas
 public import NumLean.Sparse.SparseMatrixSubmatrix
 public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.SparseMatrixSymmetryLemmas

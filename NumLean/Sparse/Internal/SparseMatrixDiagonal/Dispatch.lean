@@ -1,7 +1,6 @@
 module
 
-public import NumLean.Sparse.CsrMatrix
-public import NumLean.Sparse.CscMatrix
+public import NumLean.Tensor.Compressed
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.SparseMatrixDiagonal.KernelSpec
 
@@ -22,7 +21,14 @@ formula `diagonalFormula`, and its code is the two-input form of the template of
   result is the formula (`getElem_diagonalKernel`), so each level is the formula (`diagonalArray_eq`,
   `diagonalInner_eq`, by `withStorage_eq`) and `getElem_diagonal` holds.
 
-`CsrMatrix.Internal.diagonal` and `CscMatrix.Internal.diagonal` read the result as a `Tensor X I` (no copy).
+`CsrMatrix.diagonalImpl` and `CscMatrix.diagonalImpl` (`Sparse/SparseMatrixDiagonal.lean`) read the result as a
+`Tensor X I` (no copy) and are the run-time bodies of `CsrMatrix.diagonal` and `CscMatrix.diagonal`
+(`@[csimp]`). The kernel finds the entry of each row (of each column for `CscMatrix`) by one bisection of the sorted
+stored indices of that row, `O(n log(row length))` for an `n × n` matrix, with no pass over the other entries and
+no dense matrix; the index width is chosen once per call, and the cold formula, used where a size does not fit a
+machine word, is `n` searches of `CompressedLayout.get`. The values are moved, not computed: the result is
+exact for every entry type with a flat representation, a stored `-0.0` is returned as `-0.0` and a missing entry
+is `0`. The kernel is `Internal/SparseMatrixDiagonal/Kernel.lean` (specification in `KernelSpec.lean`).
 -/
 
 @[expose] public section
@@ -88,35 +94,5 @@ theorem getElem_diagonal (L : CompressedLayout X n n) (o : Fin n) : (diagonal L)
   rw [diagonal_eq, diagonalFormula, Tensor.Lemmas.getElem_ofFn]
 
 end CompressedLayout.Internal
-
-variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat} [HasDefaultFlatRepr X Ks]
-  [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI] [Zero X]
-
-namespace CsrMatrix.Internal
-
-/-- The diagonal of `A`: the diagonal kernel on the layout, read as a `Tensor X I` (no copy). -/
-@[inline] def diagonal (A : CsrMatrix X I I) : Tensor X I :=
-  (CompressedLayout.Internal.diagonal A.layout).reindex rfl
-
-/-- Entry `i` of the diagonal of `A` is `A[(i, i)]`. -/
-theorem getElem_diagonal (A : CsrMatrix X I I) (i : I) : (diagonal A)[i] = A[(i, i)] := by
-  rw [diagonal, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_diagonal]
-  rfl
-
-end CsrMatrix.Internal
-
-namespace CscMatrix.Internal
-
-/-- The diagonal of `A`: the diagonal kernel on the layout (a segment is a column), read as a `Tensor X I`
-(no copy). -/
-@[inline] def diagonal (A : CscMatrix X I I) : Tensor X I :=
-  (CompressedLayout.Internal.diagonal A.layout).reindex rfl
-
-/-- Entry `i` of the diagonal of `A` is `A[(i, i)]`. -/
-theorem getElem_diagonal (A : CscMatrix X I I) (i : I) : (diagonal A)[i] = A[(i, i)] := by
-  rw [diagonal, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_diagonal]
-  rfl
-
-end CscMatrix.Internal
 
 end NumLean
