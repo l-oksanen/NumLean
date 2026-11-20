@@ -104,7 +104,7 @@ abbrev indicesBuffer (W : Type) {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWor
 /-- The flat data of the values: `Buffer Float64` at `Float64`, `values[k]` at the position `k`. -/
 abbrev valuesData (A : CsrMatrix X I J) : Ks := A.values.data
 
-theorem size_valuesData (A : CsrMatrix X I J) : ArrayType.size A.valuesData = A.nnz * nX :=
+theorem Lemmas.size_valuesData (A : CsrMatrix X I J) : ArrayType.size A.valuesData = A.nnz * nX :=
   A.values.size_data
 
 /-- The matrix of foreign arrays of words of `W` (row pointers, column indices) and values, wrapped without a copy
@@ -131,7 +131,7 @@ abbrev indicesBuffer (W : Type) {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWor
 /-- The flat data of the values: `Buffer Float64` at `Float64` (`x` of `cs_di`/`cs_dl`). -/
 abbrev valuesData (A : CscMatrix X I J) : Ks := A.values.data
 
-theorem size_valuesData (A : CscMatrix X I J) : ArrayType.size A.valuesData = A.nnz * nX :=
+theorem Lemmas.size_valuesData (A : CscMatrix X I J) : ArrayType.size A.valuesData = A.nnz * nX :=
   A.values.size_data
 
 /-- The matrix of foreign arrays of words of `W` (column pointers, row indices) and values, wrapped without a copy

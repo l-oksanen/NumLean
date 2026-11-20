@@ -40,6 +40,17 @@ exact test `fitsUSize`, one machine comparison, which depends on the matrix only
 loop over the queries. This is the one comparison that remains.
 Where the test fails the caller runs the `Nat` search of `CompressedLayout.get` (`CsrMatrix.Internal.getCold`,
 `CscMatrix.Internal.getCold`).
+
+## Who calls it
+
+`CsrMatrix.getImpl` and `CscMatrix.getImpl` are the run-time bodies of `A[i, j]` (`CsrMatrix.Lemmas.get_eq_getImpl`,
+`CscMatrix.Lemmas.get_eq_getImpl`, both `@[csimp]`). They convert the indices with `IndexType.toUSize` (the segment
+index `i` and the inner index `j` of a CSR matrix, `j` and `i` of a CSC matrix), pass them to `getUSize` under
+`getFit`, and read every argument without consuming it, so that a loop that indexes the matrix does not count
+references to it. `getCold` is the body of `get` written out as more than one call, so that its specialisation stays
+a call: a specialisation that is one call is inlined into the caller, and `CompressedLayout.get` takes the layout
+owned. The index conversions `toFin` are in it, out of the caller. The IR is pinned by
+`Tests/IR/SparseAccessIR.lean` (e).
 -/
 
 @[expose] public section

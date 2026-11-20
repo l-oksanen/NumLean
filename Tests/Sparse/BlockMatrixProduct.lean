@@ -24,12 +24,12 @@ example : (y *ᵥ A : Tensor (SmallTensor Float64 h(3)) (Fin 4)) = CsrMatrix.blo
 example (i : Fin 2) :
     (A *ᵥ x)[i] = A.layout.foldSegment (toFin i) 0
       fun acc j v => acc + v.matVecMul x[(fromFin j : Fin 4)] :=
-  CsrMatrix.getElem_blockMatVecMul A x i
+  CsrMatrix.Lemmas.getElem_blockMatVecMul A x i
 
 example (j : Fin 4) :
     (y *ᵥ A)[j] = A.layout.foldInner (toFin j) 0
       fun acc i v => acc + (SmallTensor.transpose v).matVecMul y[(fromFin i : Fin 2)] :=
-  CsrMatrix.getElem_blockVecMatMul y A j
+  CsrMatrix.Lemmas.getElem_blockVecMatMul y A j
 
 end Square
 

@@ -71,18 +71,18 @@ search per stored entry (`Internal.isSymmetric`), `O(nnz log(row length))`. -/
 
 /-- The fold of `isSymmetric`: the stored value `v` at the row `i` and the column `j`, with the entry `A[(j, i)]`
 across the diagonal. -/
-theorem isSymmetric_eq_foldStored [BEq R] (A : CsrMatrix R I I) :
+theorem Lemmas.isSymmetric_eq_foldStored [BEq R] (A : CsrMatrix R I I) :
     A.isSymmetric = A.layout.foldStored true fun acc i j v => acc && v == A[((fromFin j : I), (fromFin i : I))] :=
   Internal.isSymmetric_eq_foldStored A
 
 /-- The check is `true` iff the matrix is symmetric, for a lawful `==`. -/
-theorem isSymmetric_eq_true_iff [BEq R] [LawfulBEq R] (A : CsrMatrix R I I) : A.isSymmetric = true ↔ A.IsSymmetric := by
-  rw [isSymmetric_eq_foldStored]
+theorem Lemmas.isSymmetric_eq_true_iff [BEq R] [LawfulBEq R] (A : CsrMatrix R I I) : A.isSymmetric = true ↔ A.IsSymmetric := by
+  rw [Lemmas.isSymmetric_eq_foldStored]
   exact Internal.foldStored_mirror_iff A
 
 /-- Symmetry is decided by the check `isSymmetric`. -/
 instance [BEq R] [LawfulBEq R] (A : CsrMatrix R I I) : Decidable A.IsSymmetric :=
-  decidable_of_iff _ (isSymmetric_eq_true_iff A)
+  decidable_of_iff _ (Lemmas.isSymmetric_eq_true_iff A)
 
 attribute [irreducible] isSymmetric
 
@@ -99,7 +99,7 @@ from a symmetric matrix on its stored entries. One search per stored entry (`Int
 
 /-- The fold of `symmetryDefect`: the stored value `v` at the row `i` and the column `j`, with the entry
 `A[(j, i)]` across the diagonal. -/
-theorem symmetryDefect_eq (A : CsrMatrix R I I) :
+theorem Lemmas.symmetryDefect_eq (A : CsrMatrix R I I) :
     A.symmetryDefect = A.layout.foldStored 0 fun acc i j v =>
       ROps.max acc (ROps.abs (v - A[((fromFin j : I), (fromFin i : I))])) :=
   Internal.symmetryDefect_eq A
@@ -125,18 +125,18 @@ search per stored entry (`Internal.isSymmetric`), `O(nnz log(column length))`. -
 
 /-- The fold of `isSymmetric`, over the columns: the stored value `v` at the column `o` and the row `n`, that is
 the entry `A[(n, o)]`, with the entry `A[(o, n)]` across the diagonal. -/
-theorem isSymmetric_eq_foldStored [BEq R] (A : CscMatrix R I I) :
+theorem Lemmas.isSymmetric_eq_foldStored [BEq R] (A : CscMatrix R I I) :
     A.isSymmetric = A.layout.foldStored true fun acc o n v => acc && v == A[((fromFin o : I), (fromFin n : I))] :=
   Internal.isSymmetric_eq_foldStored A
 
 /-- The check is `true` iff the matrix is symmetric, for a lawful `==`. -/
-theorem isSymmetric_eq_true_iff [BEq R] [LawfulBEq R] (A : CscMatrix R I I) : A.isSymmetric = true ↔ A.IsSymmetric := by
-  rw [isSymmetric_eq_foldStored]
+theorem Lemmas.isSymmetric_eq_true_iff [BEq R] [LawfulBEq R] (A : CscMatrix R I I) : A.isSymmetric = true ↔ A.IsSymmetric := by
+  rw [Lemmas.isSymmetric_eq_foldStored]
   exact Internal.foldStored_mirror_iff A
 
 /-- Symmetry is decided by the check `isSymmetric`. -/
 instance [BEq R] [LawfulBEq R] (A : CscMatrix R I I) : Decidable A.IsSymmetric :=
-  decidable_of_iff _ (isSymmetric_eq_true_iff A)
+  decidable_of_iff _ (Lemmas.isSymmetric_eq_true_iff A)
 
 attribute [irreducible] isSymmetric
 
@@ -153,7 +153,7 @@ from a symmetric matrix on its stored entries. One search per stored entry (`Int
 
 /-- The fold of `symmetryDefect`, over the columns: the stored value `v` at the column `o` and the row `n`, that
 is the entry `A[(n, o)]`, with the entry `A[(o, n)]` across the diagonal. -/
-theorem symmetryDefect_eq (A : CscMatrix R I I) :
+theorem Lemmas.symmetryDefect_eq (A : CscMatrix R I I) :
     A.symmetryDefect = A.layout.foldStored 0 fun acc o n v =>
       ROps.max acc (ROps.abs (v - A[((fromFin o : I), (fromFin n : I))])) :=
   Internal.symmetryDefect_eq A

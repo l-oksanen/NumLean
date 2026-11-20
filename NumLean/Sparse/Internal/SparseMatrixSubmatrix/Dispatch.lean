@@ -5,6 +5,7 @@ public import NumLean.Sparse.CscMatrix
 public import NumLean.Sparse.CsrCscConversion
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Assembly
+public import NumLean.Sparse.CsrCscConversionLemmas
 
 /-!
 # `CompressedLayout.Internal.submatrix`: the dispatch of the submatrix kernel
@@ -183,7 +184,7 @@ rows. -/
 theorem getElem_submatrix (A : CsrMatrix X I J) (rows : SparseVector.Pattern nI)
     (cols : SparseVector.Pattern nJ) (i : Fin rows.nnz) (j : Fin cols.nnz) :
     (submatrix A rows cols)[(i, j)] = A[((fromFin rows[i] : I), (fromFin cols[j] : J))] := by
-  rw [getElem_eq_get, getElem_eq_get, get, get, IndexType.toFin_fromFin, IndexType.toFin_fromFin]
+  rw [Lemmas.getElem_eq_get, Lemmas.getElem_eq_get, get, get, IndexType.toFin_fromFin, IndexType.toFin_fromFin]
   exact CompressedLayout.Internal.get_submatrix A.layout rows cols i j
 
 end CsrMatrix.Internal
@@ -200,7 +201,7 @@ columns. -/
 theorem getElem_submatrix (A : CscMatrix X I J) (rows : SparseVector.Pattern nI)
     (cols : SparseVector.Pattern nJ) (i : Fin rows.nnz) (j : Fin cols.nnz) :
     (submatrix A rows cols)[(i, j)] = A[((fromFin rows[i] : I), (fromFin cols[j] : J))] := by
-  rw [getElem_eq_get, getElem_eq_get, get, get, IndexType.toFin_fromFin, IndexType.toFin_fromFin]
+  rw [Lemmas.getElem_eq_get, Lemmas.getElem_eq_get, get, get, IndexType.toFin_fromFin, IndexType.toFin_fromFin]
   exact CompressedLayout.Internal.get_submatrix A.layout cols rows j i
 
 end CscMatrix.Internal

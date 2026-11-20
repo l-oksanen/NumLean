@@ -20,7 +20,7 @@ variable {Rs : Type} [HasDefaultFlatRepr ℝ Rs] [ArrayType Rs ℝ] [TensorRingO
 
 section Csr
 
-open CsrMatrix
+open CsrMatrix CsrMatrix.Lemmas
 
 -- `toMatrix_apply`: the matrix has the entries of `A`
 example (i j : Fin n) : Tensor.matrixEquiv (toDense A) i j = A[(i, j)] :=
@@ -118,7 +118,7 @@ end Csr
 
 section Csc
 
-open CscMatrix
+open CscMatrix CscMatrix.Lemmas
 
 variable (B : CscMatrix ℝ (Fin n) (Fin n))
 

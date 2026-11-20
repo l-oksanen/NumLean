@@ -30,19 +30,19 @@ def Afc : Tensor R (Fin free.nnz) := A.submatrix free fixed *ᵥ g
 -- the entries of `A_ff` are the entries of `A` at the free unknowns
 example (i j : Fin free.nnz) :
     (Aff A free)[(i, j)] = A[((fromFin free[i] : Fin n), (fromFin free[j] : Fin n))] :=
-  CsrMatrix.getElem_submatrix A free free i j
+  CsrMatrix.Lemmas.getElem_submatrix A free free i j
 
 -- entry `i` of `A_fc g` adds the stored entries of the row `free[i]` in the fixed columns, times `g`
 example (i : Fin free.nnz) :
     (Afc A free fixed g)[i] =
       (A.submatrix free fixed).layout.foldSegment (toFin i) 0 fun acc j v => acc + v * g[(fromFin j : Fin fixed.nnz)] :=
-  CsrMatrix.getElem_matVecMul (A.submatrix free fixed) g i
+  CsrMatrix.Lemmas.getElem_matVecMul (A.submatrix free fixed) g i
 
 -- the dense form: the entries of `toDense` of the block are the entries of `A` at the selected unknowns
 example (i : Fin free.nnz) (j : Fin fixed.nnz) :
     (CsrMatrix.toDense (A.submatrix free fixed))[(i, j)] =
       (CsrMatrix.toDense A)[((fromFin free[i] : Fin n), (fromFin fixed[j] : Fin n))] :=
-  CsrMatrix.getElem_toDense_submatrix A free fixed i j
+  CsrMatrix.Lemmas.getElem_toDense_submatrix A free fixed i j
 
 end Dirichlet
 
@@ -53,7 +53,7 @@ variable [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
 
 -- `A_fc g` is the product of the dense block with `g`
 example : CsrMatrix.toDense (A.submatrix free fixed) *ᵥ g = A.submatrix free fixed *ᵥ g :=
-  CsrMatrix.toDense_matVecMul (A.submatrix free fixed) g
+  CsrMatrix.Lemmas.toDense_matVecMul (A.submatrix free fixed) g
 
 end DenseProduct
 
@@ -63,14 +63,14 @@ variable [Zero R] (C : CscMatrix R (Fin n) (Fin n)) (rows cols : SparseVector.Pa
 
 example (i : Fin rows.nnz) (j : Fin cols.nnz) :
     (C.submatrix rows cols)[(i, j)] = C[((fromFin rows[i] : Fin n), (fromFin cols[j] : Fin n))] :=
-  CscMatrix.getElem_submatrix C rows cols i j
+  CscMatrix.Lemmas.getElem_submatrix C rows cols i j
 
 -- the CSC submatrix is the CSR submatrix of the transpose
 example : (C.submatrix rows cols).transpose = C.transpose.submatrix cols rows :=
-  CscMatrix.transpose_submatrix C rows cols
+  CscMatrix.Lemmas.transpose_submatrix C rows cols
 
 example (A : CsrMatrix R (Fin n) (Fin n)) : (A.submatrix rows cols).transpose = A.transpose.submatrix cols rows :=
-  CsrMatrix.transpose_submatrix A rows cols
+  CsrMatrix.Lemmas.transpose_submatrix A rows cols
 
 end Csc
 

@@ -5,6 +5,7 @@ public import NumLean.Sparse.CooTensor
 public import NumLean.Sparse.Internal.CooTensor.Compress
 public import NumLean.Sparse.Internal.BlockMatrixProduct.Expand
 public import NumLean.Index.Internal.FlatPosition
+public import NumLean.Sparse.CsrMatrixLemmas
 
 /-!
 # The dense tensor of the scalar entries of a block matrix
@@ -104,7 +105,7 @@ theorem getElem_toDense_expandedCoo_of_forall_ne (i : I) (a : Fin m) (j : J) (b 
 `(i, j)`, for a left unit `0`. -/
 theorem getElem_toDense_expandedCoo (i : I) (a : Fin m) (j : J) (b : Fin n) :
     (CooTensor.toDense (expandedCoo A))[((i, a), (j, b))] = (CsrMatrix.toDense A)[(i, j)][a, b] := by
-  rw [← CsrMatrix.toDense_toSparseVector]
+  rw [← CsrMatrix.Lemmas.toDense_toSparseVector]
   by_cases hs : ∃ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices[k] = (toFin (i, j)).1
   · obtain ⟨k, hk⟩ := hs
     rw [getElem_toDense_expandedCoo_of_stored A i a j b k hk,

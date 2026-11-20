@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.SparseMatrixSymmetry
-public import NumLean.Sparse.CsrCscConversion
+public import NumLean.Sparse.CsrCscConversionLemmas
 
 /-!
 # Symmetry of a sparse matrix: lemmas
@@ -10,7 +10,7 @@ public import NumLean.Sparse.CsrCscConversion
 of the transpose:
 
 * `isSymmetric_iff_toDense`: `A` is symmetric iff the dense matrix of its transpose is the dense matrix of `A`
-  (`CsrMatrix.isSymmetric_iff_toDense` with `CscMatrix.toDense A.transpose`, and the same the other way round);
+  (`CsrMatrix.Lemmas.isSymmetric_iff_toDense` with `CscMatrix.toDense A.transpose`, and the same the other way round);
 * `isSymmetric_transpose`: `A.transpose` is symmetric iff `A` is.
 
 The decision of `A.IsSymmetric` by the check `isSymmetric` is in `SparseMatrixSymmetry.lean`
@@ -29,18 +29,18 @@ variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type v} {
 namespace CsrMatrix
 
 /-- `A` is symmetric iff the dense matrix of its transpose is the dense matrix of `A`. -/
-theorem isSymmetric_iff_toDense (A : CsrMatrix R I I) :
+theorem Lemmas.isSymmetric_iff_toDense (A : CsrMatrix R I I) :
     A.IsSymmetric ↔ CscMatrix.toDense A.transpose = toDense A := by
   refine ⟨fun h => Tensor.Lemmas.ext fun ij => ?_, fun h i j => ?_⟩
   · obtain ⟨i, j⟩ := ij
-    simp only [getElem_toDense_transpose, getElem_toDense]
+    simp only [Lemmas.getElem_toDense_transpose, Lemmas.getElem_toDense]
     exact (h i j).symm
   · have := congrArg (fun T => T[(j, i)]) h
-    simp only [getElem_toDense_transpose, getElem_toDense] at this
+    simp only [Lemmas.getElem_toDense_transpose, Lemmas.getElem_toDense] at this
     exact this
 
 /-- The transpose of `A` is symmetric iff `A` is. -/
-theorem isSymmetric_transpose (A : CsrMatrix R I I) : A.transpose.IsSymmetric ↔ A.IsSymmetric :=
+theorem Lemmas.isSymmetric_transpose (A : CsrMatrix R I I) : A.transpose.IsSymmetric ↔ A.IsSymmetric :=
   ⟨fun h i j => h j i, fun h i j => h j i⟩
 
 end CsrMatrix
@@ -48,18 +48,18 @@ end CsrMatrix
 namespace CscMatrix
 
 /-- `A` is symmetric iff the dense matrix of its transpose is the dense matrix of `A`. -/
-theorem isSymmetric_iff_toDense (A : CscMatrix R I I) :
+theorem Lemmas.isSymmetric_iff_toDense (A : CscMatrix R I I) :
     A.IsSymmetric ↔ CsrMatrix.toDense A.transpose = toDense A := by
   refine ⟨fun h => Tensor.Lemmas.ext fun ij => ?_, fun h i j => ?_⟩
   · obtain ⟨i, j⟩ := ij
-    simp only [getElem_toDense_transpose, getElem_toDense]
+    simp only [Lemmas.getElem_toDense_transpose, Lemmas.getElem_toDense]
     exact (h i j).symm
   · have := congrArg (fun T => T[(j, i)]) h
-    simp only [getElem_toDense_transpose, getElem_toDense] at this
+    simp only [Lemmas.getElem_toDense_transpose, Lemmas.getElem_toDense] at this
     exact this
 
 /-- The transpose of `A` is symmetric iff `A` is. -/
-theorem isSymmetric_transpose (A : CscMatrix R I I) : A.transpose.IsSymmetric ↔ A.IsSymmetric :=
+theorem Lemmas.isSymmetric_transpose (A : CscMatrix R I I) : A.transpose.IsSymmetric ↔ A.IsSymmetric :=
   ⟨fun h i j => h j i, fun h i j => h j i⟩
 
 end CscMatrix

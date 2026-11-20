@@ -4,6 +4,7 @@ public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CscMatrix
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.SparseMatrixSymmetry.KernelsSpec
+public import NumLean.Sparse.CscMatrixLemmas
 
 /-!
 # `CompressedLayout.Internal.mirrorFold`: the dispatch of the mirrored-entry fold
@@ -113,7 +114,7 @@ variable [Zero R] [BEq R]
 theorem isSymmetric_eq_foldStored (A : CsrMatrix R I I) :
     isSymmetric A = A.layout.foldStored true fun acc i j v => acc && v == A[((fromFin j : I), (fromFin i : I))] := by
   rw [isSymmetric, CompressedLayout.Internal.mirrorFold_eq, CompressedLayout.Internal.mirrorFoldFormula]
-  simp only [CsrMatrix.getElem_eq_get, CsrMatrix.get, IndexType.toFin_fromFin]
+  simp only [CsrMatrix.Lemmas.getElem_eq_get, CsrMatrix.get, IndexType.toFin_fromFin]
 
 end Check
 
@@ -131,7 +132,7 @@ theorem symmetryDefect_eq (A : CsrMatrix R I I) :
     symmetryDefect A = A.layout.foldStored 0 fun acc i j v =>
       ROps.max acc (ROps.abs (v - A[((fromFin j : I), (fromFin i : I))])) := by
   rw [symmetryDefect, CompressedLayout.Internal.mirrorFold_eq, CompressedLayout.Internal.mirrorFoldFormula]
-  simp only [CsrMatrix.getElem_eq_get, CsrMatrix.get, IndexType.toFin_fromFin]
+  simp only [CsrMatrix.Lemmas.getElem_eq_get, CsrMatrix.get, IndexType.toFin_fromFin]
 
 end Defect
 
@@ -152,7 +153,7 @@ is a column). -/
 theorem isSymmetric_eq_foldStored (A : CscMatrix R I I) :
     isSymmetric A = A.layout.foldStored true fun acc o n v => acc && v == A[((fromFin o : I), (fromFin n : I))] := by
   rw [isSymmetric, CompressedLayout.Internal.mirrorFold_eq, CompressedLayout.Internal.mirrorFoldFormula]
-  simp only [CscMatrix.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin]
+  simp only [CscMatrix.Lemmas.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin]
 
 end Check
 
@@ -170,7 +171,7 @@ theorem symmetryDefect_eq (A : CscMatrix R I I) :
     symmetryDefect A = A.layout.foldStored 0 fun acc o n v =>
       ROps.max acc (ROps.abs (v - A[((fromFin o : I), (fromFin n : I))])) := by
   rw [symmetryDefect, CompressedLayout.Internal.mirrorFold_eq, CompressedLayout.Internal.mirrorFoldFormula]
-  simp only [CscMatrix.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin]
+  simp only [CscMatrix.Lemmas.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin]
 
 end Defect
 

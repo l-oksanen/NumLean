@@ -8,6 +8,7 @@ public import NumLean.Sparse.CooTensorLemmas
 public import NumLean.Sparse.CscMatrix
 public import NumLean.Sparse.CscMatrixLemmas
 public import NumLean.Sparse.CsrCscConversion
+public import NumLean.Sparse.CsrCscConversionLemmas
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CsrMatrixLemmas
 public import NumLean.Sparse.Internal.BlockMatrixProduct.Expand

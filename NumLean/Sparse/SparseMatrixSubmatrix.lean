@@ -64,21 +64,21 @@ namespace CsrMatrix
 
 variable (A : CsrMatrix X I J) (rows : SparseVector.Pattern nI) (cols : SparseVector.Pattern nJ)
 
-/-- The rows `rows[i]` and the columns `cols[j]` of `A` (`getElem_submatrix`), in their order. The selections
+/-- The rows `rows[i]` and the columns `cols[j]` of `A` (`Lemmas.getElem_submatrix`), in their order. The selections
 are sorted patterns without repetition. One pass over the stored entries of the selected rows
 (`Internal.submatrix`); `O(nJ + rows.nnz + stored entries of the selected rows)`. -/
 @[inline] def submatrix : CsrMatrix X (Fin rows.nnz) (Fin cols.nnz) :=
   Internal.submatrix A rows cols
 
 /-- The entry `(i, j)` of the submatrix is the entry `(rows[i], cols[j])` of `A`. Exact for every `X`. -/
-theorem getElem_submatrix (i : Fin rows.nnz) (j : Fin cols.nnz) :
+theorem Lemmas.getElem_submatrix (i : Fin rows.nnz) (j : Fin cols.nnz) :
     (A.submatrix rows cols)[(i, j)] = A[((fromFin rows[i] : I), (fromFin cols[j] : J))] :=
   Internal.getElem_submatrix A rows cols i j
 
 /-- The dense submatrix has the entries `(rows[i], cols[j])` of the dense matrix. -/
-theorem getElem_toDense_submatrix (i : Fin rows.nnz) (j : Fin cols.nnz) :
+theorem Lemmas.getElem_toDense_submatrix (i : Fin rows.nnz) (j : Fin cols.nnz) :
     (toDense (A.submatrix rows cols))[(i, j)] = (toDense A)[((fromFin rows[i] : I), (fromFin cols[j] : J))] := by
-  rw [getElem_toDense, getElem_toDense, getElem_submatrix]
+  rw [Lemmas.getElem_toDense, Lemmas.getElem_toDense, Lemmas.getElem_submatrix]
 
 end CsrMatrix
 
@@ -86,21 +86,21 @@ namespace CscMatrix
 
 variable (A : CscMatrix X I J) (rows : SparseVector.Pattern nI) (cols : SparseVector.Pattern nJ)
 
-/-- The rows `rows[i]` and the columns `cols[j]` of `A` (`getElem_submatrix`), in their order. The selections
+/-- The rows `rows[i]` and the columns `cols[j]` of `A` (`Lemmas.getElem_submatrix`), in their order. The selections
 are sorted patterns without repetition. One pass over the stored entries of the selected columns
 (`Internal.submatrix`); `O(nI + cols.nnz + stored entries of the selected columns)`. -/
 @[inline] def submatrix : CscMatrix X (Fin rows.nnz) (Fin cols.nnz) :=
   Internal.submatrix A rows cols
 
 /-- The entry `(i, j)` of the submatrix is the entry `(rows[i], cols[j])` of `A`. Exact for every `X`. -/
-theorem getElem_submatrix (i : Fin rows.nnz) (j : Fin cols.nnz) :
+theorem Lemmas.getElem_submatrix (i : Fin rows.nnz) (j : Fin cols.nnz) :
     (A.submatrix rows cols)[(i, j)] = A[((fromFin rows[i] : I), (fromFin cols[j] : J))] :=
   Internal.getElem_submatrix A rows cols i j
 
 /-- The dense submatrix has the entries `(rows[i], cols[j])` of the dense matrix. -/
-theorem getElem_toDense_submatrix (i : Fin rows.nnz) (j : Fin cols.nnz) :
+theorem Lemmas.getElem_toDense_submatrix (i : Fin rows.nnz) (j : Fin cols.nnz) :
     (toDense (A.submatrix rows cols))[(i, j)] = (toDense A)[((fromFin rows[i] : I), (fromFin cols[j] : J))] := by
-  rw [getElem_toDense, getElem_toDense, getElem_submatrix]
+  rw [Lemmas.getElem_toDense, Lemmas.getElem_toDense, Lemmas.getElem_submatrix]
 
 end CscMatrix
 
@@ -111,7 +111,7 @@ namespace CsrMatrix
 variable (A : CsrMatrix X I J) (rows : SparseVector.Pattern nI) (cols : SparseVector.Pattern nJ)
 
 /-- The CSC submatrix is the CSR one through `transpose`, which moves no data. -/
-theorem transpose_submatrix :
+theorem Lemmas.transpose_submatrix :
     (A.submatrix rows cols).transpose = A.transpose.submatrix cols rows :=
   Internal.transpose_submatrix A rows cols
 
@@ -122,7 +122,7 @@ namespace CscMatrix
 variable (A : CscMatrix X I J) (rows : SparseVector.Pattern nI) (cols : SparseVector.Pattern nJ)
 
 /-- The CSR submatrix is the CSC one through `transpose`, which moves no data. -/
-theorem transpose_submatrix :
+theorem Lemmas.transpose_submatrix :
     (A.submatrix rows cols).transpose = A.transpose.submatrix cols rows :=
   Internal.transpose_submatrix A rows cols
 

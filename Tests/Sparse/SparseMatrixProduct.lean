@@ -20,7 +20,7 @@ example : Tensor Float64 (Fin 2 × Fin 3) := A *ᵥ B
 
 example (i : Fin 2) :
     (A *ᵥ x)[i] = A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : Fin 4)] :=
-  CsrMatrix.getElem_matVecMul A x i
+  CsrMatrix.Lemmas.getElem_matVecMul A x i
 
 end Csr
 
@@ -35,7 +35,7 @@ example : Tensor Float64 (Fin 2 × Fin 3) := A *ᵥ B
 
 example (j : Fin 4) :
     (y *ᵥ A)[j] = A.layout.foldSegment (toFin j) 0 fun acc i v => acc + v * y[(fromFin i : Fin 2)] :=
-  CscMatrix.getElem_vecMatMul y A j
+  CscMatrix.Lemmas.getElem_vecMatMul y A j
 
 end Csc
 

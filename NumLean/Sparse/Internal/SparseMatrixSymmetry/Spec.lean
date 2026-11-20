@@ -3,6 +3,7 @@ module
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CscMatrix
 public import NumLean.Tensor.CompressedLemmas
+public import NumLean.Sparse.CscMatrixLemmas
 
 /-!
 # When the symmetry check is true
@@ -122,11 +123,11 @@ theorem foldStored_mirror_iff (A : CsrMatrix R I I) :
   have e : (fun (acc : Bool) (i j : Fin nI) (v : R) => acc && v == A[((fromFin j : I), (fromFin i : I))]) =
       fun acc i j v => acc && v == A.layout.get j i := by
     funext acc i j v
-    simp only [CsrMatrix.getElem_eq_get, CsrMatrix.get, IndexType.toFin_fromFin]
+    simp only [CsrMatrix.Lemmas.getElem_eq_get, CsrMatrix.get, IndexType.toFin_fromFin]
   rw [e, CompressedLayout.Internal.foldStored_mirror_eq_true_iff]
   refine ⟨fun h i j => h (toFin i) (toFin j), fun h o m => ?_⟩
   have := h (fromFin o) (fromFin m)
-  simpa only [CsrMatrix.getElem_eq_get, CsrMatrix.get, IndexType.toFin_fromFin] using this
+  simpa only [CsrMatrix.Lemmas.getElem_eq_get, CsrMatrix.get, IndexType.toFin_fromFin] using this
 
 end CsrMatrix.Internal
 
@@ -144,13 +145,13 @@ theorem foldStored_mirror_iff (A : CscMatrix R I I) :
   have e : (fun (acc : Bool) (o n : Fin nI) (v : R) => acc && v == A[((fromFin o : I), (fromFin n : I))]) =
       fun acc o n v => acc && v == A.layout.get n o := by
     funext acc o n v
-    simp only [CscMatrix.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin]
+    simp only [CscMatrix.Lemmas.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin]
   rw [e, CompressedLayout.Internal.foldStored_mirror_eq_true_iff]
   refine ⟨fun h i j => ?_, fun h o m => ?_⟩
   · have := h (toFin j) (toFin i)
-    simpa only [CscMatrix.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin] using this
+    simpa only [CscMatrix.Lemmas.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin] using this
   · have := h (fromFin m) (fromFin o)
-    simpa only [CscMatrix.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin] using this
+    simpa only [CscMatrix.Lemmas.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin] using this
 
 end CscMatrix.Internal
 

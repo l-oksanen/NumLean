@@ -29,20 +29,20 @@ example (h : CompressedPattern.Valid 4 pointers indices) :
 example (h : CompressedPattern.Valid 4 pointers indices) :
     (CsrMatrix.mk? pointers indices values : Option (CsrMatrix Float64 (Fin 2) (Fin 4))) =
       some (CsrMatrix.ofValid pointers indices values h) :=
-  CsrMatrix.mk?_eq_some _ _ _ h
+  CsrMatrix.Lemmas.mk?_eq_some _ _ _ h
 
 -- the entry at a pair of indices, and on a product index type
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) (i : Fin 2) (j : Fin 4) :
     A[i, j] = A.layout.get (toFin i) (toFin j) := rfl
 
 example (A : CsrMatrix Float64 (Fin 2 × Fin 3) (Fin 4)) (i : Fin 2 × Fin 3) (j : Fin 4) :
-    (CsrMatrix.toDense A)[i, j] = A[i, j] := CsrMatrix.getElem_toDense A i j
+    (CsrMatrix.toDense A)[i, j] = A[i, j] := CsrMatrix.Lemmas.getElem_toDense A i j
 
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4 × Fin 5)) (i : Fin 2) (a : Fin 4) (b : Fin 5) :
-    A.toSparseVector[(i, (a, b))] = A[i, (a, b)] := CsrMatrix.getElem_toSparseVector A i (a, b)
+    A.toSparseVector[(i, (a, b))] = A[i, (a, b)] := CsrMatrix.Lemmas.getElem_toSparseVector A i (a, b)
 
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) :
-    SparseVector.toDense A.toSparseVector = CsrMatrix.toDense A := CsrMatrix.toDense_toSparseVector A
+    SparseVector.toDense A.toSparseVector = CsrMatrix.toDense A := CsrMatrix.Lemmas.toDense_toSparseVector A
 
 -- `toDense` is the formula, and compiled code runs the scatter of `toSparseVector`
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) :
@@ -55,37 +55,37 @@ example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) (r : Fin 2) (k : Fin A.nnz)
     (h1 : A.pattern.start r ≤ k.1) (h2 : k.1 < A.pattern.stop r) :
     (CsrMatrix.toDense A)[((fromFin r : Fin 2), (fromFin ⟨A.indices[k], A.pattern.bounded k⟩ : Fin 4))] =
       A.values[k] :=
-  CsrMatrix.getElem_toDense_index A r k h1 h2
+  CsrMatrix.Lemmas.getElem_toDense_index A r k h1 h2
 
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) (i : Fin 2) (j : Fin 4)
     (h : ∀ k : Fin A.nnz, A.pattern.start (toFin i) ≤ k.1 → k.1 < A.pattern.stop (toFin i) →
       A.indices[k] ≠ (toFin j).1) : (CsrMatrix.toDense A)[i, j] = 0 :=
-  CsrMatrix.getElem_toDense_of_forall_ne A i j h
+  CsrMatrix.Lemmas.getElem_toDense_of_forall_ne A i j h
 
-example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) : A.nnz ≤ 2 * 4 := CsrMatrix.nnz_le A
+example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) : A.nnz ≤ 2 * 4 := CsrMatrix.Lemmas.nnz_le A
 
 -- the same at a real entry type
 example (A : CsrMatrix Real (Fin 3) (Fin 3)) (i j : Fin 3) : (CsrMatrix.toDense A)[i, j] = A[i, j] :=
-  CsrMatrix.getElem_toDense A i j
+  CsrMatrix.Lemmas.getElem_toDense A i j
 
 -- a row as a sparse vector: its entries and its dense vector
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) (i : Fin 2) (j : Fin 4) :
-    (A.row i)[j] = A[i, j] := CsrMatrix.getElem_row A i j
+    (A.row i)[j] = A[i, j] := CsrMatrix.Lemmas.getElem_row A i j
 
 example (A : CsrMatrix Float64 (Fin 2 × Fin 3) (Fin 4 × Fin 5)) (i : Fin 2 × Fin 3) (j : Fin 4 × Fin 5) :
     (SparseVector.toDense (A.row i))[j] = (CsrMatrix.toDense A)[i, j] :=
-  CsrMatrix.getElem_toDense_row A i j
+  CsrMatrix.Lemmas.getElem_toDense_row A i j
 
 -- the values of a fixed pattern over `ℝ`: the dense matrices of `0`, `a • A`, `-A` and `addSamePattern`
-example : CsrMatrix.toDense (0 : CsrMatrix ℝ (Fin 2) (Fin 4)) = 0 := CsrMatrix.toDense_zero
+example : CsrMatrix.toDense (0 : CsrMatrix ℝ (Fin 2) (Fin 4)) = 0 := CsrMatrix.Lemmas.toDense_zero
 
 example (a : ℝ) (A : CsrMatrix ℝ (Fin 2) (Fin 4)) : CsrMatrix.toDense (a • A) = a • CsrMatrix.toDense A :=
-  CsrMatrix.toDense_smul a A
+  CsrMatrix.Lemmas.toDense_smul a A
 
-example (A : CsrMatrix ℝ (Fin 2) (Fin 4)) : CsrMatrix.toDense (-A) = -CsrMatrix.toDense A := CsrMatrix.toDense_neg A
+example (A : CsrMatrix ℝ (Fin 2) (Fin 4)) : CsrMatrix.toDense (-A) = -CsrMatrix.toDense A := CsrMatrix.Lemmas.toDense_neg A
 
 example (A B : CsrMatrix ℝ (Fin 2) (Fin 4)) (h : A.pattern = B.pattern) :
     CsrMatrix.toDense (A.addSamePattern B h) = CsrMatrix.toDense A + CsrMatrix.toDense B :=
-  CsrMatrix.toDense_addSamePattern A B h
+  CsrMatrix.Lemmas.toDense_addSamePattern A B h
 
 end NumLean.Tests.CsrMatrix

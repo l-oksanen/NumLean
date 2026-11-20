@@ -95,19 +95,19 @@ block at `(i, j)`. The scalars are an `AddZeroClass` because `0 + v = v` is what
 sums the entries at each position starting from `0`, so a stored scalar `v` reads back as `0 + v`.
 At `Float64`, which has no such instance, a stored `-0.0` reads back as `0.0 + -0.0 = 0.0`; every
 other value is unchanged. -/
-theorem getElem_toDense_expandBlocks (A : CsrMatrix (SmallTensor R h(m, n)) I J) (i : I) (a : Fin m)
+theorem Lemmas.getElem_toDense_expandBlocks (A : CsrMatrix (SmallTensor R h(m, n)) I J) (i : I) (a : Fin m)
     (j : J) (b : Fin n) :
     (toDense A.expandBlocks)[((i, a), (j, b))] = (toDense A)[(i, j)][a, b] := by
-  rw [expandBlocks, toDense_ofCoo]
+  rw [expandBlocks, Lemmas.toDense_ofCoo]
   exact Internal.getElem_toDense_expandedCoo A i a j b
 
 /-- The entry `((i, a), (j, b))` of the expanded matrix is the component `(a, b)` of the block
 `A[i, j]`, for a scalar with `0 + v = v` (at `Float64` a stored `-0.0` reads back as `0.0`, see
-`getElem_toDense_expandBlocks`). -/
-theorem getElem_expandBlocks (A : CsrMatrix (SmallTensor R h(m, n)) I J) (i : I) (a : Fin m) (j : J)
+`Lemmas.getElem_toDense_expandBlocks`). -/
+theorem Lemmas.getElem_expandBlocks (A : CsrMatrix (SmallTensor R h(m, n)) I J) (i : I) (a : Fin m) (j : J)
     (b : Fin n) : A.expandBlocks[((i, a), (j, b))] = A[(i, j)][a, b] := by
-  have h := getElem_toDense_expandBlocks A i a j b
-  rwa [getElem_toDense, getElem_toDense] at h
+  have h := Lemmas.getElem_toDense_expandBlocks A i a j b
+  rwa [Lemmas.getElem_toDense, Lemmas.getElem_toDense] at h
 
 end Expand
 
@@ -153,7 +153,7 @@ instance : VMul (Tensor (SmallTensor R h(m)) I) (CsrMatrix (SmallTensor R h(m, n
     (Tensor (SmallTensor R h(n)) J) := ⟨blockVecMatMul⟩
 
 /-- Entry `i` of `A *ᵥ x`: the fold over the blocks of the row `i`. Exact for every `R`. -/
-theorem getElem_blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J)
+theorem Lemmas.getElem_blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J)
     (x : Tensor (SmallTensor R h(n)) J) (i : I) :
     (A *ᵥ x)[i] =
       A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v.matVecMul x[(fromFin j : J)] :=
@@ -162,7 +162,7 @@ theorem getElem_blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J)
 attribute [irreducible] blockMatVecMul
 
 /-- Entry `j` of `x *ᵥ A`: the fold over the blocks of the column `j`. Exact for every `R`. -/
-theorem getElem_blockVecMatMul (x : Tensor (SmallTensor R h(m)) I)
+theorem Lemmas.getElem_blockVecMatMul (x : Tensor (SmallTensor R h(m)) I)
     (A : CsrMatrix (SmallTensor R h(m, n)) I J) (j : J) :
     (x *ᵥ A)[j] = A.layout.foldInner (toFin j) 0 fun acc i v =>
       acc + (SmallTensor.transpose v).matVecMul x[(fromFin i : I)] :=
@@ -182,50 +182,50 @@ the zero-copy `Tensor.toTensors` followed by `Tensor.uncurry`. An identity of a 
 the two sides add the same products in different orders (by block, then within the block, against
 the row of the scalar matrix), so at `Float64` they agree up to rounding, which the run-time tests
 check. -/
-theorem toDense_expandBlocks_blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J)
+theorem Lemmas.toDense_expandBlocks_blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J)
     (x : Tensor (SmallTensor R h(n)) J) :
     toDense A.expandBlocks *ᵥ (Tensor.toTensors (J := Fin n) x).uncurry =
       (Tensor.toTensors (J := Fin m) (A *ᵥ x)).uncurry :=
   Tensor.Lemmas.ext fun (i, a) => by
     rw [Tensor.Lemmas.getElem_matVecMul, Fintype.sum_prod_type, Tensor.Lemmas.getElem_uncurry,
-      Tensor.Lemmas.getElem_toTensors, SmallTensor.Lemmas.getElem_toTensor, getElem_blockMatVecMul]
+      Tensor.Lemmas.getElem_toTensors, SmallTensor.Lemmas.getElem_toTensor, Lemmas.getElem_blockMatVecMul]
     refine (Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun b _ => ?_).trans
       (Internal.getElem_foldSegment_matVecMul A.layout (toFin i) (fun j => x[j]) a).symm
-    rw [getElem_toDense_expandBlocks, Tensor.Lemmas.getElem_uncurry, Tensor.Lemmas.getElem_toTensors,
-      SmallTensor.Lemmas.getElem_toTensor, getElem_toDense]
+    rw [Lemmas.getElem_toDense_expandBlocks, Tensor.Lemmas.getElem_uncurry, Tensor.Lemmas.getElem_toTensors,
+      SmallTensor.Lemmas.getElem_toTensor, Lemmas.getElem_toDense]
     rfl
 
 /-- The transposed block product `x *ᵥ A`, flattened, is the dense scalar product of the flattened
 `x` with the expanded matrix: entry `(j, b)` of both is `∑ i, ∑ a, x[i][a] * A[i, j][a, b]`. An
-identity of a commutative ring, as `toDense_expandBlocks_blockMatVecMul`. -/
-theorem blockVecMatMul_toDense_expandBlocks (x : Tensor (SmallTensor R h(m)) I)
+identity of a commutative ring, as `Lemmas.toDense_expandBlocks_blockMatVecMul`. -/
+theorem Lemmas.blockVecMatMul_toDense_expandBlocks (x : Tensor (SmallTensor R h(m)) I)
     (A : CsrMatrix (SmallTensor R h(m, n)) I J) :
     (Tensor.toTensors (J := Fin m) x).uncurry *ᵥ toDense A.expandBlocks =
       (Tensor.toTensors (J := Fin n) (x *ᵥ A)).uncurry :=
   Tensor.Lemmas.ext fun (j, b) => by
     rw [Tensor.Lemmas.getElem_vecMatMul, Fintype.sum_prod_type, Tensor.Lemmas.getElem_uncurry,
-      Tensor.Lemmas.getElem_toTensors, SmallTensor.Lemmas.getElem_toTensor, getElem_blockVecMatMul]
+      Tensor.Lemmas.getElem_toTensors, SmallTensor.Lemmas.getElem_toTensor, Lemmas.getElem_blockVecMatMul]
     refine (Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun a _ => ?_).trans
       (Internal.getElem_foldInner_transpose_matVecMul A.layout (toFin j) (fun i => x[i]) b).symm
-    rw [getElem_toDense_expandBlocks, Tensor.Lemmas.getElem_uncurry, Tensor.Lemmas.getElem_toTensors,
-      SmallTensor.Lemmas.getElem_toTensor, getElem_toDense]
+    rw [Lemmas.getElem_toDense_expandBlocks, Tensor.Lemmas.getElem_uncurry, Tensor.Lemmas.getElem_toTensors,
+      SmallTensor.Lemmas.getElem_toTensor, Lemmas.getElem_toDense]
     rfl
 
 /-- The block product `A *ᵥ x`, flattened, is the sparse scalar product of the expanded matrix with
-the flattened `x` (`toDense_expandBlocks_blockMatVecMul` and `toDense_matVecMul`). -/
-theorem expandBlocks_blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J)
+the flattened `x` (`Lemmas.toDense_expandBlocks_blockMatVecMul` and `Lemmas.toDense_matVecMul`). -/
+theorem Lemmas.expandBlocks_blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J)
     (x : Tensor (SmallTensor R h(n)) J) :
     A.expandBlocks *ᵥ (Tensor.toTensors (J := Fin n) x).uncurry =
       (Tensor.toTensors (J := Fin m) (A *ᵥ x)).uncurry :=
-  (toDense_matVecMul _ _).symm.trans (toDense_expandBlocks_blockMatVecMul A x)
+  (Lemmas.toDense_matVecMul _ _).symm.trans (Lemmas.toDense_expandBlocks_blockMatVecMul A x)
 
 /-- The transposed block product `x *ᵥ A`, flattened, is the sparse scalar product of the flattened
-`x` with the expanded matrix (`blockVecMatMul_toDense_expandBlocks` and `vecMatMul_toDense`). -/
-theorem blockVecMatMul_expandBlocks (x : Tensor (SmallTensor R h(m)) I)
+`x` with the expanded matrix (`Lemmas.blockVecMatMul_toDense_expandBlocks` and `Lemmas.vecMatMul_toDense`). -/
+theorem Lemmas.blockVecMatMul_expandBlocks (x : Tensor (SmallTensor R h(m)) I)
     (A : CsrMatrix (SmallTensor R h(m, n)) I J) :
     (Tensor.toTensors (J := Fin m) x).uncurry *ᵥ A.expandBlocks =
       (Tensor.toTensors (J := Fin n) (x *ᵥ A)).uncurry :=
-  (vecMatMul_toDense _ _).symm.trans (blockVecMatMul_toDense_expandBlocks x A)
+  (Lemmas.vecMatMul_toDense _ _).symm.trans (Lemmas.blockVecMatMul_toDense_expandBlocks x A)
 
 end Specification
 

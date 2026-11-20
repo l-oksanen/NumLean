@@ -3,6 +3,7 @@ module
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CscMatrix
 public import NumLean.Sparse.Internal.SparseMatrixDiagonal.Dispatch
+public import NumLean.Sparse.CscMatrixLemmas
 
 /-!
 # The diagonal of a square sparse matrix
@@ -46,18 +47,18 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat} [HasDefa
 
 namespace CsrMatrix
 
-/-- The diagonal of `A`: entry `i` is `A[(i, i)]` (`getElem_diagonal`), `0` if the diagonal entry is not
+/-- The diagonal of `A`: entry `i` is `A[(i, i)]` (`Lemmas.getElem_diagonal`), `0` if the diagonal entry is not
 stored. One search per row (`Internal.diagonal`); `O(nI * log(row length))`. -/
 @[inline] def diagonal (A : CsrMatrix X I I) : Tensor X I := Internal.diagonal A
 
 /-- Entry `i` of the diagonal of `A` is `A[(i, i)]`. Exact for every `X`. -/
-theorem getElem_diagonal (A : CsrMatrix X I I) (i : I) : A.diagonal[i] = A[(i, i)] :=
+theorem Lemmas.getElem_diagonal (A : CsrMatrix X I I) (i : I) : A.diagonal[i] = A[(i, i)] :=
   Internal.getElem_diagonal A i
 
 /-- Entry `i` of the diagonal of `A` is the diagonal entry of the dense matrix. -/
-theorem getElem_diagonal_eq_toDense (A : CsrMatrix X I I) (i : I) :
+theorem Lemmas.getElem_diagonal_eq_toDense (A : CsrMatrix X I I) (i : I) :
     A.diagonal[i] = (toDense A)[(i, i)] := by
-  rw [getElem_diagonal, getElem_toDense]
+  rw [Lemmas.getElem_diagonal, Lemmas.getElem_toDense]
 
 attribute [irreducible] diagonal
 
@@ -65,18 +66,18 @@ end CsrMatrix
 
 namespace CscMatrix
 
-/-- The diagonal of `A`: entry `i` is `A[(i, i)]` (`getElem_diagonal`), `0` if the diagonal entry is not
+/-- The diagonal of `A`: entry `i` is `A[(i, i)]` (`Lemmas.getElem_diagonal`), `0` if the diagonal entry is not
 stored. One search per column (`Internal.diagonal`); `O(nJ * log(column length))`. -/
 @[inline] def diagonal (A : CscMatrix X I I) : Tensor X I := Internal.diagonal A
 
 /-- Entry `i` of the diagonal of `A` is `A[(i, i)]`. Exact for every `X`. -/
-theorem getElem_diagonal (A : CscMatrix X I I) (i : I) : A.diagonal[i] = A[(i, i)] :=
+theorem Lemmas.getElem_diagonal (A : CscMatrix X I I) (i : I) : A.diagonal[i] = A[(i, i)] :=
   Internal.getElem_diagonal A i
 
 /-- Entry `i` of the diagonal of `A` is the diagonal entry of the dense matrix. -/
-theorem getElem_diagonal_eq_toDense (A : CscMatrix X I I) (i : I) :
+theorem Lemmas.getElem_diagonal_eq_toDense (A : CscMatrix X I I) (i : I) :
     A.diagonal[i] = (toDense A)[(i, i)] := by
-  rw [getElem_diagonal, getElem_toDense]
+  rw [Lemmas.getElem_diagonal, Lemmas.getElem_toDense]
 
 attribute [irreducible] diagonal
 
