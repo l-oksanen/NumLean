@@ -322,3 +322,19 @@ dirty state as above).
 | `Tensor.LookupMap.Internal.toNat_sourceAt (perm) (hn) (p) (hp) : (sourceAt perm hn p hp).1.toNat = (perm.get ⟨p.toNat, hp⟩).1` | `Tensor.LookupMap.Internal.toNat_sourceAt (t) (ht) (hb) (hm) (p) (hp) : (sourceAt t ht hb hm p hp).1.toNat = toNat (uget t p _)`; through a link: (new) `toNat_sourceAt_eq_getElem (t) (ht) (hx : Quot.mk _ (wrap t ht) = x) … : … = x[(⟨p.toNat, hp⟩ : Fin l)]` |
 | `Tensor.LookupMap.Internal.uget_table_lt (map : LookupMap m n) (p) (hp) : (map.table.uget p hp).toNat < n` | deleted; the bound of the reads is `hb`, from the bound of the table through its link (`IndexArray.Internal.toNat_uget_lt_of_entry_lt`) |
 | `NumLean/Tensor/Internal/LookupMapRead.lean` | deleted; `NumLean/Tensor/Internal/LookupMap/Read.lean` |
+| `Tensor.LookupMap (m n : Nat)` with `table : Buffer UInt64`, `valid : LookupMap.Valid m n table` | `Tensor.LookupMap (m n : Nat)` with `table : IndexArray m`, `bounded : table.Bounded n` |
+| `Tensor.LookupMap.Valid (m n : Nat) (table : Buffer UInt64) : Prop` (structure, `@[mk_iff]`), `Tensor.LookupMap.valid_iff` | deleted; `IndexArray.Bounded` |
+| `Tensor.LookupMap.decideValid`, `Tensor.LookupMap.validDecidable` | deleted; the test is `IndexArray.isBounded` (decided by the instance of `IndexArray.Bounded`) |
+| `Tensor.LookupMap.mk? (m n : Nat) (table : Buffer UInt64) : Option (LookupMap m n)` | `Tensor.LookupMap.mk? (n : Nat) (table : IndexArray m) : Option (LookupMap m n)` (`m` implicit; a `Buffer UInt32`/`UInt64` enters through `IndexArray.ofBuffer`) |
+| `Tensor.LookupMap.get (map : LookupMap m n) (i : Fin m) : Fin n` (read `Buffer.getNat!`) | the same type, read `map.table[i]` (one storage branch) |
+| `Tensor.LookupMap.ofFn (m n : Nat) (f : Fin m → Fin n) (hn : n < 2 ^ 64) : LookupMap m n` | `Tensor.LookupMap.ofFn (f : Fin m → Fin n) : LookupMap m n` (no `hn`; `m`, `n` implicit; storage chosen from `n`) |
+| `Tensor.LookupMap.identity (n : Nat) (hn : n < 2 ^ 64) : LookupMap n n` | `Tensor.LookupMap.identity (n : Nat) : LookupMap n n` (no `hn`) |
+| `Tensor.LookupMap.comp (outer : LookupMap m n) (inner : LookupMap l m) : LookupMap l n` (entry-wise `Buffer.ofFn` through `get`) | the same type; the table is the kernel `Tensor.LookupMap.Internal.comp outer.table inner.table inner.bounded` |
+| (new) | `Tensor.Lemmas.LookupMap.comp_bounded (outer : LookupMap m n) (inner : LookupMap l m) : (Internal.comp outer.table inner.table inner.bounded).Bounded n` (the proof obligation of `comp`, in `Tensor/Lookup.lean`) |
+| `Tensor.Lemmas.LookupMap.mk?_eq_some (m n) (table : Buffer UInt64) (h : Valid m n table)`, `mk?_eq_none (h : ¬ Valid m n table)` | `mk?_eq_some (table : IndexArray m) (h : table.Bounded n) : mk? n table = some ⟨table, h⟩`, `mk?_eq_none (h : ¬ table.Bounded n) : mk? n table = none` |
+| `Tensor.Lemmas.LookupMap.get_val (map) (i : Fin m) : (map.get i).1 = map.table.getNat! i.1` | `get_val (map) (i : Fin m) : (map.get i).1 = map.table[i]` |
+| `Tensor.Lemmas.LookupMap.get_bound (map) (i) : (map.get i).1 < n` | `Tensor.Lemmas.LookupMap.getElem_table_lt (map) (i : Fin m) : map.table[i] < n` |
+| `Tensor.Lemmas.LookupMap.ofFn_table (m n f hn) : (ofFn m n f hn).table = Buffer.ofFn m …`, `identity_table` | deleted; `getElem_table_ofFn (f) (i : Fin m) : (ofFn f).table[i] = (f i).1` |
+| `Tensor.Lemmas.LookupMap.get_ofFn (m n f hn i)`, `get_identity (n hn i)` | `get_ofFn (f : Fin m → Fin n) (i : Fin m)`, `get_identity (n : Nat) (i : Fin n)` (no `hn`) |
+| `Tensor.Lemmas.LookupMap.table_size (map) : map.table.size = m`, `getNat!_table_eq_get` | deleted (the size is in the type of `IndexArray m`) |
+| `Tensor.Lemmas.LookupMap.get_comp (outer inner i)` | the same statement; new `getElem_table_comp (outer inner i) : (outer.comp inner).table[i] = outer.table[inner.get i]` |

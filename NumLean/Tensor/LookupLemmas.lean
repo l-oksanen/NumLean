@@ -4,13 +4,13 @@ public import NumLean.Tensor.Lookup
 public import NumLean.Storage.IndexArrayLemmas
 
 /-!
-# Lemmas of packed lookup maps
+# Lemmas of checked index tables
 
-The theorems about `Tensor/Lookup.lean`, in the namespace `NumLean.Tensor.Lemmas`: `LookupMap.mk?_eq_some`,
-`mk?_eq_none`, `table_size`, `get_val`, `get_bound`, `ofFn_table`, `get_ofFn`, `identity_table`,
-`get_identity`, `getNat!_table_eq_get`, `get_comp`; and for the offsets, in `Lemmas.Offsets`: `mk?_eq_some`,
+The theorems about `Tensor/Lookup.lean`, in the namespace `NumLean.Tensor.Lemmas`: for `LookupMap`
+(`Lemmas.LookupMap`) `mk?_eq_some`, `mk?_eq_none`, `get_val`, `getElem_table_lt`, `get_ofFn`, `getElem_table_ofFn`,
+`get_identity`, `getElem_table_comp`, `get_comp`; and for the offsets, in `Lemmas.Offsets`: `mk?_eq_some`,
 `mk?_eq_none`, `start_eq`, `finish_eq`, `getElem_zero`, `getElem_le_getElem`, `getElem_le`, `start_le_finish`,
-`finish_le`.
+`finish_le`. The bound of the table of `LookupMap.comp`, `LookupMap.comp_bounded`, is with its definition.
 -/
 
 @[expose] public section
@@ -21,63 +21,44 @@ namespace LookupMap
 
 open NumLean.Tensor.LookupMap
 
+variable {l m n : Nat}
+
+/-- A table whose entries are all below `n` is accepted. -/
 @[simp]
-theorem mk?_eq_some (m n : Nat) (table : Buffer UInt64) (h : Valid m n table) :
-    mk? m n table = some { table, valid := h } := by
+theorem mk?_eq_some (table : IndexArray m) (h : table.Bounded n) :
+    mk? n table = some ⟨table, h⟩ := by
+  simp [mk?, h]
+
+/-- A table with an entry that is not below `n` is rejected. -/
+theorem mk?_eq_none (table : IndexArray m) (h : ¬ table.Bounded n) : mk? n table = none := by
   simp [mk?, h]
 
 @[simp]
-theorem mk?_eq_none (m n : Nat) (table : Buffer UInt64) (h : ¬ Valid m n table) :
-    mk? m n table = none := by
-  simp [mk?, h]
+theorem get_val (map : LookupMap m n) (i : Fin m) : (map.get i).1 = map.table[i] := rfl
+
+theorem getElem_table_lt (map : LookupMap m n) (i : Fin m) : map.table[i] < n :=
+  map.bounded i
 
 @[simp]
-theorem table_size (map : LookupMap m n) : map.table.size = m :=
-  map.valid.size_eq
+theorem getElem_table_ofFn (f : Fin m → Fin n) (i : Fin m) : (ofFn f).table[i] = (f i).1 :=
+  IndexArray.Lemmas.getElem_ofFn n _ _ i
 
 @[simp]
-theorem get_val (map : LookupMap m n) (i : Fin m) :
-    (map.get i).1 = map.table.getNat! i.1 := rfl
+theorem get_ofFn (f : Fin m → Fin n) (i : Fin m) : (ofFn f).get i = f i :=
+  Fin.ext (getElem_table_ofFn f i)
 
 @[simp]
-theorem get_bound (map : LookupMap m n) (i : Fin m) : (map.get i).1 < n :=
-  (map.get i).2
+theorem get_identity (n : Nat) (i : Fin n) : (identity n).get i = i := get_ofFn id i
 
-@[simp]
-theorem ofFn_table (m n : Nat) (f : Fin m → Fin n) (hn : n < 2 ^ 64) :
-    (ofFn m n f hn).table = Buffer.ofFn m fun i => (f i).1.toUInt64 := rfl
-
-@[simp]
-theorem get_ofFn (m n : Nat) (f : Fin m → Fin n) (hn : n < 2 ^ 64) (i : Fin m) :
-    (ofFn m n f hn).get i = f i := by
-  apply Fin.ext
-  change (Buffer.ofFn m fun i => (f i).1.toUInt64).getNat! i.1 = (f i).1
-  rw [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD, Buffer.Lemmas.getD_of_lt _ _ (by simp), Buffer.Lemmas.get_ofFn]
-  exact UInt64.toNat_ofNat_of_lt' (Nat.lt_trans (f i).2 hn)
-
-@[simp]
-theorem identity_table (n : Nat) (hn : n < 2 ^ 64) :
-    (identity n hn).table = Buffer.ofFn n fun i => i.1.toUInt64 := rfl
-
-@[simp]
-theorem get_identity (n : Nat) (hn : n < 2 ^ 64) (i : Fin n) :
-    (identity n hn).get i = i := get_ofFn n n id hn i
-
-/-- The word `i` of a table is the value that `get` reads, as a `UInt64` read of the buffer. -/
-theorem getNat!_table_eq_get {m n : Nat} (map : LookupMap m n) (i : Nat) (hi : i < m) :
-    map.table.getNat! i = (map.table.get i (by rw [table_size map]; exact hi)).toNat := by
-  rw [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD,
-    Buffer.Lemmas.getD_of_lt _ _ (by rw [table_size map]; exact hi)]
+/-- Entry `i` of the table of the composition is the entry of the table of `outer` at the entry `inner i`. -/
+theorem getElem_table_comp (outer : LookupMap m n) (inner : LookupMap l m) (i : Fin l) :
+    (outer.comp inner).table[i] = outer.table[inner.get i] :=
+  Tensor.LookupMap.Internal.getElem_comp outer.table inner.table inner.bounded i
 
 /-- Entry `i` of the composition is entry `inner i` of `outer`. -/
-theorem get_comp {l m n : Nat} (outer : LookupMap m n) (inner : LookupMap l m) (i : Fin l) :
-    (outer.comp inner).get i = outer.get (inner.get i) := by
-  apply Fin.ext
-  change (Buffer.ofFn l fun i =>
-    outer.table.get (inner.get i).1 (by rw [table_size outer]; exact (inner.get i).2)).getNat! i.1 = _
-  rw [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD, Buffer.Lemmas.getD_of_lt _ _ (by simp),
-    Buffer.Lemmas.get_ofFn]
-  exact (getNat!_table_eq_get outer _ (inner.get i).2).symm
+theorem get_comp (outer : LookupMap m n) (inner : LookupMap l m) (i : Fin l) :
+    (outer.comp inner).get i = outer.get (inner.get i) :=
+  Fin.ext (getElem_table_comp outer inner i)
 
 end LookupMap
 
