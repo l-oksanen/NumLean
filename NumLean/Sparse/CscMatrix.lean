@@ -55,7 +55,7 @@ every `X` (`toDense_ofCoo`). `toCoo A` lists the stored entries at their row-maj
 `A[i, j]` is the stored value if `i` is stored in the column `j`, found by binary search in the
 column, and `0` otherwise. Compiled code reads through `getImpl` (`@[csimp]`), on machine words as for
 `CsrMatrix`. `toDense A : Tensor X (I × J)` has the entries `A[i, j]`
-(`getElem_toDense`); at run time it is a scatter of the values through the positions `positions 1 nJ`
+(`getElem_toDense`); at run time it is a scatter of the values through the positions `positionsCompiled 1 nJ`
 (the position of `(i, j)` is `toFin j + nJ * toFin i`): distinct, but not sorted.
 -/
 
@@ -160,7 +160,7 @@ instance : GetElem (CscMatrix X I J) (I × J) X (fun _ _ => True) where
 theorem getElem_eq_get (A : CscMatrix X I J) (i : I) (j : J) : A[(i, j)] = A.get i j := rfl
 
 /-- The dense matrix with the entries `A[i, j]`: a scatter of the values into zeros through the row-major
-positions `toFin j + nJ * toFin i` of the stored entries (`CompressedPattern.positions`, compiled), `O(nI * nJ + nnz)`
+positions `toFin j + nJ * toFin i` of the stored entries (`CompressedPattern.Internal.positionsCompiled`, compiled), `O(nI * nJ + nnz)`
 instead of `nI * nJ` searches. The positions are distinct but not sorted, so the kernel needs only the
 distinctness. It is `@[inline]` and generic in `X`, so that a caller specialises it; where a size does not fit a
 `USize` the entries are the searches. Its meaning is `getElem_toDense`. -/
@@ -276,10 +276,10 @@ end Ops
 
 /-- The stored entries as a COO tensor over `I × J`: the entry `k` is `values[k]` at the row-major
 position `toFin j + nJ * toFin i` of the entry (row `i = indices[k]`, column `j = outer k`),
-`CompressedPattern.positions 1 nJ`. The positions are distinct, not sorted. -/
+`CompressedPattern.Internal.positionsCompiled 1 nJ`. The positions are distinct, not sorted. -/
 def toCoo (A : CscMatrix X I J) : CooTensor X (I × J) :=
-  ⟨A.nnz, A.pattern.positions 1 nJ (nI * nJ) (CompressedPattern.Lemmas.columnMajor_lt A.pattern),
-    CompressedPattern.Lemmas.bounded_positions A.pattern _ _ _ _, A.values⟩
+  ⟨A.nnz, CompressedPattern.Internal.positionsCompiled A.pattern 1 nJ (nI * nJ) (CompressedPattern.Lemmas.columnMajor_lt A.pattern),
+    CompressedPattern.Internal.bounded_positionsCompiled A.pattern _ _ _ _, A.values⟩
 
 end CscMatrix
 

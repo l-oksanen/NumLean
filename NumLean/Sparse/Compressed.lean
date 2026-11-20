@@ -1,0 +1,210 @@
+module
+
+public import NumLean.Tensor.Compressed
+public import NumLean.Tensor.CompressedLemmas
+public import NumLean.Tensor.Indirect
+public import NumLean.Tensor.ViewLemmas
+public import NumLean.Sparse.SparseVectorLemmas
+public import NumLean.Sparse.Internal.Compressed.Linear
+public import NumLean.Sparse.Internal.Compressed.Segment
+public import NumLean.Sparse.Internal.Compressed.CompressByInner
+
+/-!
+# The compressed layout read as sparse vectors
+
+`CompressedPattern` and `CompressedLayout` (`Tensor/Compressed.lean`) know nothing of `SparseVector`. This file
+reads them as sparse vectors.
+
+* `CompressedPattern.toLinear p`: the stored entries at their row-major linear positions `outer k * nInner +
+  indices[k]`, a `SparseVector.Pattern (nOuter * nInner)`. `ofLinear q` goes back: the position `v` is the inner
+  index `v % nInner` in the segment `v / nInner`, the pointers count the positions per segment
+  (`Tensor.countOffsets`); `CompressedLayout.ofLinear q values` is the layout with that pattern.
+* `CompressedPattern.segmentPattern p o` and `CompressedLayout.segment L o`: the segment `o` (a row of CSR, a
+  column of CSC) as a pattern and as a sparse vector, copied, `O(entries of the segment)`.
+* `CompressedLayout.compressByInner L`: the same entries compressed by the inner index, the conversion between CSR
+  and CSC. The formula is the layout `ofLinear` of the stored inner-major positions (`Pattern.filter`), with the
+  values moved, never added; compiled code runs `compressByInnerImpl`, a counting sort, `O(nnz)` per pass.
+
+The laws are in `Sparse/CompressedLemmas.lean`, in `CompressedPattern.Lemmas` and `CompressedLayout.Lemmas`:
+`getElem_toLinear`, `findSorted_toLinear`, `toLinear_ofLinear`, `get_eq_getElem_toLinear` (the entry of the layout is
+the entry of the vector of its linear pattern), `get_ofLinear`, `getElem_segment` (the entry of the segment `o` is
+`L.get o n`) and `get_compressByInner` (`(compressByInner L).get n o = L.get o n`, for every `X`). The proof
+obligations kept here are the side conditions of the definitions and the `@[csimp]` lemmas.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+universe u v
+
+namespace CompressedPattern
+
+variable {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
+
+/-! ### Proof obligations
+
+The side conditions of `toLinear`: the linear positions are below `nOuter * nInner`, strictly increasing and bounded
+(the segments follow each other, and the indices are sorted within a segment). -/
+
+/-- The row-major linear position of a stored entry is below `nOuter * nInner`. -/
+theorem Lemmas.linear_lt (k : Fin p.nnz) : (p.outer k).1 * nInner + p.indices[k] < nOuter * nInner :=
+  Internal.linear_lt p k
+
+theorem Lemmas.sorted_linear :
+    (IndexArray.ofFn (nOuter * nInner) (fun k => (p.outer k).1 * nInner + p.indices[k])
+      (Lemmas.linear_lt p)).Sorted 0 p.nnz :=
+  Internal.sorted_linearIndices p
+
+theorem Lemmas.bounded_linear :
+    (IndexArray.ofFn (nOuter * nInner) (fun k => (p.outer k).1 * nInner + p.indices[k])
+      (Lemmas.linear_lt p)).Bounded (nOuter * nInner) :=
+  Internal.bounded_linearIndices p
+
+/-- The compressed pattern as the pattern of a sparse vector over `Fin nOuter × Fin nInner`: the stored position
+`k` at the row-major linear position `outer k * nInner + indices[k]`, the order of `toFin (o, n) = n + nInner * o`
+of `IndexType` (`Lemmas.getElem_toLinear`). Compiled code runs `toLinearImpl`, the expansion kernel. -/
+def toLinear : SparseVector.Pattern (nOuter * nInner) :=
+  ⟨p.nnz, IndexArray.ofFn (nOuter * nInner) (fun k => (p.outer k).1 * nInner + p.indices[k])
+    (Lemmas.linear_lt p), Lemmas.sorted_linear p, Lemmas.bounded_linear p⟩
+
+/-- The run-time body of `toLinear` (`Lemmas.toLinear_eq_toLinearImpl`): the expansion of the pointers, one pass
+over the segments (`Tensor/Internal/Compressed/Positions.lean`), through the compiled `Internal.positionsCompiled`. -/
+@[inline] def toLinearImpl : SparseVector.Pattern (nOuter * nInner) :=
+  ⟨p.nnz, Internal.positionsCompiled p nInner 1 (nOuter * nInner) (Internal.linear_lt_mul_one p),
+    Internal.sorted_positions p, Internal.bounded_positions_linear p⟩
+
+/-- Compiled code runs `toLinear` as `toLinearImpl`. -/
+@[csimp] theorem Lemmas.toLinear_eq_toLinearImpl : @toLinear = @toLinearImpl := by
+  funext nOuter nInner p
+  unfold toLinear toLinearImpl
+  have key : ∀ (a b : IndexArray p.nnz) (ha : a.Sorted 0 p.nnz) (hb : a.Bounded (nOuter * nInner))
+      (ha' : b.Sorted 0 p.nnz) (hb' : b.Bounded (nOuter * nInner)), a = b →
+      (⟨p.nnz, a, ha, hb⟩ : SparseVector.Pattern (nOuter * nInner)) = ⟨p.nnz, b, ha', hb'⟩ := by
+    rintro a b _ _ _ _ rfl
+    rfl
+  exact key _ _ _ _ _ _ (Internal.positions_eq_linearIndices p).symm
+
+section OfLinear
+
+variable (q : SparseVector.Pattern (nOuter * nInner))
+
+/-! ### Proof obligations
+
+The side conditions of `ofLinear`: the segment `v / nInner` is below `nOuter` and the inner index `v % nInner` below
+`nInner`, so the arrays are bounded, and they satisfy the invariant of a pattern. -/
+
+/-- The segment `v / nInner` of a linear position `v < nOuter * nInner` is below `nOuter`. -/
+theorem Lemmas.div_lt_of_linear (i : Fin q.nnz) : q.indices[i] / nInner < nOuter :=
+  Internal.div_lt_of_linear q i
+
+/-- The inner index `v % nInner` of a linear position `v < nOuter * nInner` is below `nInner`. -/
+theorem Lemmas.mod_lt_of_linear (i : Fin q.nnz) : q.indices[i] % nInner < nInner :=
+  Internal.mod_lt_of_linear q i
+
+theorem Lemmas.bounded_div_linear :
+    (q.indices.map nOuter (· / nInner) (Lemmas.div_lt_of_linear q)).Bounded nOuter :=
+  Internal.bounded_outerOfLinear q
+
+/-- The arrays of `ofLinear q` satisfy the invariant: within a segment the positions of `q` increase and share
+the quotient by `nInner`, so their remainders increase. -/
+theorem Lemmas.valid_ofLinear :
+    Valid nInner
+      (Tensor.countOffsets nOuter (q.indices.map nOuter (· / nInner) (Lemmas.div_lt_of_linear q))
+        (Lemmas.bounded_div_linear q))
+      (q.indices.map nInner (· % nInner) (Lemmas.mod_lt_of_linear q)) :=
+  Internal.valid_ofLinear q
+
+/-- The compressed pattern of the linear positions `q` of a sparse vector over `Fin nOuter × Fin nInner`: the
+position `v` in the segment `v / nInner` at the inner index `v % nInner`, the pointers by counting the positions
+per segment. The inverse of `toLinear` (`Lemmas.toLinear_ofLinear`). -/
+def ofLinear : CompressedPattern nOuter nInner :=
+  ofValid
+    (Tensor.countOffsets nOuter (q.indices.map nOuter (· / nInner) (Lemmas.div_lt_of_linear q))
+      (Lemmas.bounded_div_linear q))
+    (q.indices.map nInner (· % nInner) (Lemmas.mod_lt_of_linear q)) (Lemmas.valid_ofLinear q)
+
+end OfLinear
+
+/-- The pattern of the segment `o`: its stored indices (copied, in the storage of `indices`), sorted and below
+`nInner` (`Lemmas.getElem_segmentIndices`). -/
+def segmentPattern (o : Fin nOuter) : SparseVector.Pattern nInner :=
+  ⟨p.segmentLength o,
+    p.indices.extract (p.start o) (p.segmentLength o) (Lemmas.start_add_segmentLength_le p o),
+    IndexArray.Lemmas.Sorted.extract (p.sorted o) _ _ _ (Nat.le_refl _)
+      (Lemmas.start_add_segmentLength p o).le,
+    IndexArray.Lemmas.Bounded.extract p.bounded _ _ _⟩
+
+end CompressedPattern
+
+namespace CompressedLayout
+
+variable {X : Type u} {nOuter nInner : Nat} {Ks : Type} {K : Type} {nX : Nat}
+  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+
+/-- The compressed layout of a sparse vector over `Fin nOuter × Fin nInner` with the linear pattern `q` and the
+values `values`: the pattern `CompressedPattern.ofLinear q`, the values unchanged (`Lemmas.get_ofLinear`). -/
+def ofLinear (q : SparseVector.Pattern (nOuter * nInner)) (values : Tensor X (Fin q.nnz)) :
+    CompressedLayout X nOuter nInner :=
+  ⟨CompressedPattern.ofLinear q, values⟩
+
+variable [HasDefaultFlatRepr K Ks] [Zero X] {J : Type v} [IndexType J nInner]
+
+/-- The segment `o` as a sparse vector over `J`: the stored indices and values of the segment, copied
+(`O(entries of the segment)`). The values are `values[start o + k]`, one contiguous copy of a window of `L.values`.
+Its entry at `j` is `L.get o (toFin j)` (`Lemmas.getElem_segment`). -/
+def segment (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) : SparseVector X J :=
+  ⟨L.pattern.segmentPattern o,
+    Tensor.View.extract (⟨L.values, Tensor.Layout.contiguous1D (L.pattern.start o)
+      (CompressedPattern.Lemmas.start_add_segmentLength_le L.pattern o)⟩ :
+        Tensor.View X (Fin (L.pattern.segmentLength o)) (Fin L.pattern.nnz))⟩
+
+variable {a b : Nat}
+
+/-- The same entries as `L`, compressed by the inner index: the layout with `b` segments over inner indices below
+`a`, so that `(compressByInner L).get n o = L.get o n` (`Lemmas.get_compressByInner`). The formula: the inner-major
+positions `outer + a * inner` of the stored entries, in increasing order, as the linear pattern of the result, and
+the stored values `L.get r.modNat r.divNat` at them, moved and never added. Compiled code runs
+`compressByInnerImpl`. -/
+def compressByInner (L : CompressedLayout X a b) : CompressedLayout X b a :=
+  let kept := SparseVector.Pattern.filter (b * a) fun r => (L.pattern.find r.modNat r.divNat.1).isSome
+  ofLinear kept (Tensor.ofFn fun j => let r := kept[j]; L.get r.modNat r.divNat)
+
+/-- The run-time body of `compressByInner` (`Lemmas.compressByInner_eq_compressByInnerImpl`): a counting sort by the
+inner index, one `bucket?` pass or LSD radix passes, the pointers by counting, the outer indices and the values
+gathered through the permutation, `O(nnz)` per pass plus `O(a + b)` (`Internal/Compressed/CompressByInner.lean`). -/
+@[inline] def compressByInnerImpl (L : CompressedLayout X a b) : CompressedLayout X b a :=
+  Internal.compressByInner L
+
+/-! ### Proof obligations
+
+The counting sort computes the formula. -/
+
+omit [HasDefaultFlatRepr K Ks] in
+/-- The counting sort `compressByInnerImpl` is the formula `compressByInner`. -/
+theorem Lemmas.compressByInner_eq_impl (L : CompressedLayout X a b) :
+    L.compressByInner = L.compressByInnerImpl := by
+  rw [compressByInnerImpl, Internal.compressByInner_eq]
+  unfold compressByInner Internal.compressByInnerFormula Internal.ofLinear ofLinear
+  dsimp only
+  refine congrArg (CompressedLayout.mk _) (Tensor.Lemmas.ext fun j => ?_)
+  rw [Tensor.Lemmas.getElem_ofFn]
+  refine Eq.trans ?_ (Tensor.Lemmas.getElem_ofFn
+    (fun j : Fin (SparseVector.Internal.keptPositions (b * a) (Internal.storedByInner L)).length =>
+      L.get ((SparseVector.Internal.keptPositions (b * a) (Internal.storedByInner L))[j]).modNat
+        ((SparseVector.Internal.keptPositions (b * a) (Internal.storedByInner L))[j]).divNat) j).symm
+  have h := SparseVector.Lemmas.Pattern.val_getElem_filter
+    (fun r : Fin (b * a) => (L.pattern.find r.modNat r.divNat.1).isSome) j
+  exact congrArg (fun r : Fin (b * a) => L.get r.modNat r.divNat) (Fin.ext h)
+
+/-- Compiled code runs `compressByInner` as `compressByInnerImpl`. -/
+@[csimp] theorem Lemmas.compressByInner_eq_compressByInnerImpl :
+    @compressByInner = @compressByInnerImpl := by
+  funext X Ks K nX i1 i2 i3 i4 a b L
+  exact Lemmas.compressByInner_eq_impl L
+
+attribute [irreducible] compressByInner
+
+end CompressedLayout
+
+end NumLean

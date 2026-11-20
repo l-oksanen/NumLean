@@ -8,7 +8,7 @@ public import Tests.Tensor.CompressedPatternRun
 @[expose] public section
 
 /-! Run-time tests of the counting kernel of `Tensor.countOffsets` (see the end of the file)
-and of `CompressedPattern.positions` against its formula `CompressedPattern.Internal.positionsFormula`
+and of `CompressedPattern.Internal.positionsCompiled` against its formula `CompressedPattern.Internal.positionsFormula`
 (compiled as written, the cold branch of the dispatch): the valid cases of `Tests/Tensor/CompressedPatternRun.lean` (empty and full segments,
 `nnz = 0`, `nOuter = 0`) and its random patterns, with the pointers and the indices in the 9 pairs of
 storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`), the indices small (`nInner = 8`) or close to the
@@ -56,7 +56,7 @@ unsafe def checkPositions {nOuter nInner : Nat} (tag : String) (p : CompressedPa
   for bound in boundsFrom least do
     let tag := s!"{tag}, so {so}, si {si}, bound {bound}"
     if h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound then
-      let got := p.positions so si bound h
+      let got := CompressedPattern.Internal.positionsCompiled p so si bound h
       let want := CompressedPattern.Internal.positionsFormula p so si bound h
       check (got.toList == want.toList) s!"positions ({tag}): {got.toList}, {want.toList}"
       check (got.toList == values) s!"positions listing ({tag})"

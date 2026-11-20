@@ -102,6 +102,6 @@ run_meta do
   assertIRLacks ``cscToDenseProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
   checkDispatchLoops ``cscToDenseProbe coldSize (some ``CscMatrix.Internal.toDenseFormula)
   checkDispatchShape ``cscToDenseProbe ``CscMatrix.Internal.toDenseFormula
-    (sizeCalls := [Lean.Name.str ``CompressedPattern.positions "_redArg"])
+    (sizeCalls := [Lean.Name.str ``CompressedPattern.Internal.positionsCompiled "_redArg"])
 
 end NumLean.Tests.SparseVectorIR

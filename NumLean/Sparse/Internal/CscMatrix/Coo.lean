@@ -30,11 +30,11 @@ position in the transposed reading: `outer k * 1 + indices[k] * nOuter` is `swap
 of `indices[k] + nInner * outer k`. -/
 theorem _root_.NumLean.CompressedPattern.Lemmas.getElem_columnMajor_eq_swap {nOuter nInner : Nat}
     (p : CompressedPattern nOuter nInner) (k : Fin p.nnz) :
-    (p.positions 1 nOuter (nInner * nOuter) (CompressedPattern.Lemmas.columnMajor_lt p))[k] =
+    (CompressedPattern.Internal.positionsCompiled p 1 nOuter (nInner * nOuter) (CompressedPattern.Lemmas.columnMajor_lt p))[k] =
       swapPosition nOuter nInner (p.indices[k] + nInner * (p.outer k).1) := by
   have hI : 0 < nInner := Nat.pos_of_ne_zero fun e => by have := p.bounded k; omega
   have e := (Nat.div_mod_unique (d := (p.outer k).1) hI).2 ⟨rfl, p.bounded k⟩
-  rw [CompressedPattern.Lemmas.getElem_positions]
+  rw [CompressedPattern.Internal.getElem_positionsCompiled]
   unfold swapPosition
   rw [e.1, e.2, Nat.mul_one, Nat.mul_comm]
 

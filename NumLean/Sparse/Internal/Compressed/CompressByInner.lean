@@ -14,9 +14,11 @@ has the same entries as a layout with `b` segments over inner indices below `a` 
 rows): the conversion between CSR and CSC. Its meaning is the formula `Internal.compressByInnerFormula`
 (`CompressByInnerFormula.lean`): the inner-major positions `outer + a * inner` of the stored entries in
 increasing order, read as a linear pattern of the result, with the stored values moved and never added,
-so the entries are equal for every `X` (`get_compressByInner`).
+so the entries are equal for every `X` (`Lemmas.get_compressByInner`).
 
-Its code is the template of `Storage/Internal/IndexArray/Dispatch.lean`: `Internal.compressByInner` is one
+`CompressedLayout.compressByInner` (`Sparse/Compressed.lean`) is that formula, and compiled code runs
+`compressByInnerImpl`, which is `Internal.compressByInner` (`Lemmas.compressByInner_eq_compressByInnerImpl`, `@[csimp]`). Its
+code is the template of `Storage/Internal/IndexArray/Dispatch.lean`: `Internal.compressByInner` is one
 `withStorage` on the inner indices whose function is one call of `Internal.compressByInnerArray`, which runs
 `Internal.compressByInnerKernel` on their store and falls back to the formula where it gives `none`. The
 kernel is a counting sort by the inner index, composed of kernels:
@@ -71,12 +73,12 @@ segment of the counted pointers. -/
 theorem Internal.sorted_gather_of_sort (L : CompressedLayout X a b)
     {perm : LookupMap L.pattern.nnz L.pattern.nnz}
     (hσ : Tensor.StableSortOf (fun k => L.pattern.indices[k]) perm.get) (o : Fin b) :
-    ((L.pattern.positions 1 0 a (Internal.outer_lt L)).gather perm).Sorted
+    ((CompressedPattern.Internal.positionsCompiled L.pattern 1 0 a (Internal.outer_lt L)).gather perm).Sorted
       (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.castSucc]
       (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.succ] := by
   intro i j hi hij hj
-  rw [IndexArray.Lemmas.getElem_gather, IndexArray.Lemmas.getElem_gather, CompressedPattern.Lemmas.getElem_positions,
-    CompressedPattern.Lemmas.getElem_positions]
+  rw [IndexArray.Lemmas.getElem_gather, IndexArray.Lemmas.getElem_gather, CompressedPattern.Internal.getElem_positionsCompiled,
+    CompressedPattern.Internal.getElem_positionsCompiled]
   simp only [Nat.mul_one, Nat.mul_zero, Nat.add_zero]
   have hij' := Fin.lt_def.1 hij
   have ei := (Internal.countOffsets_segment_iff_of_sort L hσ o i).1 ⟨hi, by omega⟩
@@ -98,9 +100,9 @@ of the values does not fit; the caller then runs the formula. Every fact of the 
         (fun k hk => Tensor.LookupMap.Internal.uget_table_lt perm k hk) with
     | some vals =>
       some ⟨⟨L.pattern.nnz, Tensor.countOffsets b L.pattern.indices L.pattern.bounded,
-        (L.pattern.positions 1 0 a (Internal.outer_lt L)).gather perm,
+        (CompressedPattern.Internal.positionsCompiled L.pattern 1 0 a (Internal.outer_lt L)).gather perm,
         Tensor.Lemmas.offsetsValid_countOffsets _ _ _, Tensor.Lemmas.getElem_countOffsets_last _ _ _,
-        IndexArray.Lemmas.Bounded.gather (CompressedPattern.Lemmas.bounded_positions L.pattern 1 0 a (Internal.outer_lt L)) perm,
+        IndexArray.Lemmas.Bounded.gather (CompressedPattern.Internal.bounded_positionsCompiled L.pattern 1 0 a (Internal.outer_lt L)) perm,
         Internal.sorted_gather_of_sort L (Internal.stableSortOf_radixSortAt? L s hs hx h)⟩,
         vals⟩
     | none => none
@@ -149,22 +151,22 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
       refine Internal.eq_of_entries hlen.symm (fun t => ?_) (fun j => ?_) (fun j => ?_)
       · -- the pointers: both count the inner indices, the second along the sort
         show (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[t] =
-          (pointersOfLinear (Internal.patternByInner L))[t]
+          (CompressedPattern.Internal.pointersOfLinear (Internal.patternByInner L))[t]
         refine eq_of_lt_iff ((Tensor.Lemmas.offsetsValid_countOffsets _ _ _).getElem_le t)
           (hlen ▸ (Tensor.Lemmas.offsetsValid_countOffsets _ _ _).getElem_le t) fun j hj => ?_
         have hj' : j < (Internal.patternByInner L).nnz := by
           show j < (keptPositions (b * a) (Internal.storedByInner L)).length
           rw [hlen]; exact hj
-        have hkey : (outerOfLinear (Internal.patternByInner L))[(⟨j, hj'⟩ : Fin _)] =
+        have hkey : (CompressedPattern.Internal.outerOfLinear (Internal.patternByInner L))[(⟨j, hj'⟩ : Fin _)] =
             L.pattern.indices[perm.get ⟨j, hj⟩] := by
-          rw [outerOfLinear, IndexArray.Lemmas.getElem_map]
+          rw [CompressedPattern.Internal.outerOfLinear, IndexArray.Lemmas.getElem_map]
           exact (congrArg (· / a) (getElem_keptIndices _ _ ⟨j, hj'⟩)).trans
             (congrArg Fin.val (kept_div_mod L hσ j hj hj').1)
-        rw [Internal.lt_countOffsets_iff_of_sort L hσ t ⟨j, hj⟩, pointersOfLinear,
-          Tensor.Lemmas.lt_countOffsets_iff (CompressedPattern.Lemmas.bounded_outerOfLinear _) (CompressedPattern.Lemmas.monotone_outerOfLinear _) t ⟨j, hj'⟩, hkey]
+        rw [Internal.lt_countOffsets_iff_of_sort L hσ t ⟨j, hj⟩, CompressedPattern.Internal.pointersOfLinear,
+          Tensor.Lemmas.lt_countOffsets_iff (CompressedPattern.Internal.bounded_outerOfLinear _) (CompressedPattern.Internal.monotone_outerOfLinear _) t ⟨j, hj'⟩, hkey]
       · -- the indices: the segments of the stored positions along the sort
-        rw [IndexArray.Lemmas.getElem_gather, CompressedPattern.Lemmas.getElem_positions]
-        refine Eq.trans ?_ (CompressedPattern.Lemmas.getElem_indices_ofLinear (Internal.patternByInner L) ⟨j.1, _⟩).symm
+        rw [IndexArray.Lemmas.getElem_gather, CompressedPattern.Internal.getElem_positionsCompiled]
+        refine Eq.trans ?_ (CompressedPattern.Internal.getElem_indices_ofLinear (Internal.patternByInner L) ⟨j.1, _⟩).symm
         refine Eq.trans ?_ (congrArg (· % a) (getElem_keptIndices _ _ ⟨j.1, _⟩)).symm
         simp only [Nat.mul_one, Nat.mul_zero, Nat.add_zero]
         exact (congrArg Fin.val (kept_div_mod L hσ j.1 j.2 _).2).symm
@@ -224,26 +226,6 @@ definition. -/
 theorem Internal.compressByInner_eq [Zero X] (L : CompressedLayout X a b) :
     Internal.compressByInner L = Internal.compressByInnerFormula L :=
   withStorage_eq _ _ _ _
-
-/-! ### `compressByInner` -/
-
-/-- The same entries as `L`, compressed by the inner index: the layout with `b` segments over inner
-indices below `a`, so that `(compressByInner L).get n o = L.get o n` (`get_compressByInner`). A counting
-sort by the inner index: the stable sort permutation of the inner indices (one `bucket?` pass, or LSD radix
-passes when `b` is large next to `nnz`), the pointers by counting, the outer indices and the values gathered
-through the permutation; `O(nnz)` per sort pass plus `O(a + b)`, with the same arrays and the same value
-bits as the formula `Internal.compressByInnerFormula`. -/
-@[inline] def compressByInner [Zero X] (L : CompressedLayout X a b) : CompressedLayout X b a :=
-  Internal.compressByInner L
-
-/-- The entries of `compressByInner L` are those of `L` with the outer and inner index exchanged:
-exact for every `X`, since the values are moved and never added. -/
-theorem Lemmas.get_compressByInner [Zero X] (L : CompressedLayout X a b) (o : Fin a) (n : Fin b) :
-    L.compressByInner.get n o = L.get o n := by
-  rw [compressByInner, Internal.compressByInner_eq]
-  exact Internal.get_compressByInnerFormula L o n
-
-attribute [irreducible] compressByInner
 
 end CompressedLayout
 

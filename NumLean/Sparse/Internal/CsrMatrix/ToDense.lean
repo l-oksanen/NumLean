@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.Compressed.Linear
+public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.SparseVector
 public import NumLean.Sparse.Internal.SparseVector.GetEntry
 

@@ -207,6 +207,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `SmallTensor/Internal/Scalars/`: tier 3, 2 files
 - `Sparse/`: Sparse: sparse vectors, tensors and matrices
   - `Sparse/BlockMatrixProduct.lean`: Products of a block matrix with a vector of small vectors
+  - `Sparse/Compressed.lean`: The compressed layout read as sparse vectors
   - `Sparse/CooTensor.lean`: `CooTensor X I`: a list of entries (index, value), duplicates allowed
   - `Sparse/CscMatrix.lean`: `CscMatrix X I J`: a matrix in compressed sparse column layout
   - `Sparse/CsrCscConversion.lean`: CSR ↔ CSC: `transpose` and the conversions

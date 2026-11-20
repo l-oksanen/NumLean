@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.Compressed.Linear
+public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.Internal.CsrMatrix.ToDense
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
@@ -84,27 +85,27 @@ variable {ι : Type} [IndexInteger ι]
 omit [Zero X] in
 /-- Reading the store of the positions at `k` gives the row-major position of the stored entry `k`. -/
 theorem toNat_uget_eq (L : CompressedLayout X nJ nI) (s : Store ι) (hs : size s = L.pattern.nnz)
-    (hlx : Quot.mk _ (wrap s hs) = L.pattern.positions 1 nJ (nI * nJ) (CompressedPattern.Lemmas.columnMajor_lt L.pattern))
+    (hlx : Quot.mk _ (wrap s hs) = CompressedPattern.Internal.positionsCompiled L.pattern 1 nJ (nI * nJ) (CompressedPattern.Lemmas.columnMajor_lt L.pattern))
     (k : USize) (hk : k.toNat < size s) :
     IndexInteger.toNat (IndexInteger.uget s k hk) =
       (L.pattern.outer ⟨k.toNat, lt_of_lt_of_eq hk hs⟩).1 * 1 +
         L.pattern.indices[(⟨k.toNat, lt_of_lt_of_eq hk hs⟩ : Fin L.pattern.nnz)] * nJ := by
   rw [toNat_uget_eq_entry hlx k hk]
-  exact CompressedPattern.Lemmas.getElem_positions L.pattern 1 nJ _ (CompressedPattern.Lemmas.columnMajor_lt L.pattern) _
+  exact CompressedPattern.Internal.getElem_positionsCompiled L.pattern 1 nJ _ (CompressedPattern.Lemmas.columnMajor_lt L.pattern) _
 
 /-- The scatter kernel on the store `s` of the positions, as a tensor; the formula where the kernel gives
 `none`. -/
 @[specialize] def toDenseArray (L : CompressedLayout X nJ nI) (s : Store ι) (hs : size s = L.pattern.nnz)
-    (hlx : Quot.mk _ (wrap s hs) = L.pattern.positions 1 nJ (nI * nJ) (CompressedPattern.Lemmas.columnMajor_lt L.pattern)) :
+    (hlx : Quot.mk _ (wrap s hs) = CompressedPattern.Internal.positionsCompiled L.pattern 1 nJ (nI * nJ) (CompressedPattern.Lemmas.columnMajor_lt L.pattern)) :
     Tensor X (I × J) :=
   match SparseVector.Internal.scatterKernel (I := I × J) s hs L.values (toNat_uget_lt_of_entry_lt hlx
-    (CompressedPattern.Lemmas.bounded_positions L.pattern 1 nJ _ (CompressedPattern.Lemmas.columnMajor_lt L.pattern))) with
+    (CompressedPattern.Internal.bounded_positionsCompiled L.pattern 1 nJ _ (CompressedPattern.Lemmas.columnMajor_lt L.pattern))) with
   | some d => d
   | none => toDenseFormula L
 
 /-- On the store of the positions, `toDenseArray` is the formula. -/
 theorem toDenseArray_eq (L : CompressedLayout X nJ nI) (s : Store ι) (hs : size s = L.pattern.nnz)
-    (hlx : Quot.mk _ (wrap s hs) = L.pattern.positions 1 nJ (nI * nJ) (CompressedPattern.Lemmas.columnMajor_lt L.pattern)) :
+    (hlx : Quot.mk _ (wrap s hs) = CompressedPattern.Internal.positionsCompiled L.pattern 1 nJ (nI * nJ) (CompressedPattern.Lemmas.columnMajor_lt L.pattern)) :
     toDenseArray (I := I) (J := J) L s hs hlx = toDenseFormula L := by
   unfold toDenseArray
   split
@@ -151,7 +152,7 @@ theorem toDenseArray_eq (L : CompressedLayout X nJ nI) (s : Store ι) (hs : size
 the stored entries, whose branch runs `toDenseArray`. The function passed to `withStorage` is one call.
 `CscMatrix.toDense` is this definition. -/
 @[inline] def toDense (L : CompressedLayout X nJ nI) : Tensor X (I × J) :=
-  withStorage (L.pattern.positions 1 nJ (nI * nJ) (CompressedPattern.Lemmas.columnMajor_lt L.pattern))
+  withStorage (CompressedPattern.Internal.positionsCompiled L.pattern 1 nJ (nI * nJ) (CompressedPattern.Lemmas.columnMajor_lt L.pattern))
     (fun _ => toDenseFormula L) (fun s hs _ hlx => toDenseArray L s hs hlx)
     (fun s hs _ hlx => toDenseArray_eq L s hs hlx)
 

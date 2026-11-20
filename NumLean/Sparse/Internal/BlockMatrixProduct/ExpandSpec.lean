@@ -12,7 +12,7 @@ public import NumLean.Index.Internal.FlatPosition
 `CooTensor.toDense (expandedCoo A)` at `((i, a), (j, b))` is the component `(a, b)` of the block
 `(toDense A)[(i, j)]`, for a left unit `0`. The entries of `expandedCoo A` are at distinct positions:
 `blockPosition` is injective in the block position and the component (it is `finProdFinEquiv` twice,
-`blockPosition_inj`), and the linear positions of the blocks are distinct (`sorted_toLinear`). So the
+`blockPosition_inj`), and the linear positions of the blocks are distinct (`CompressedPattern.Lemmas.sorted_linear`). So the
 fold of `CooTensor.toDense` has one entry at a stored block, `0 + A.values[k][a, b]`
 (`CooTensor.Internal.condFold_of_unique`), and none elsewhere.
 -/

@@ -11,13 +11,13 @@ has the same entries as a layout with `b` segments over inner indices below `a` 
 rows). `Internal.compressByInnerFormula L` lists the inner-major positions `r = outer + a * inner` (a
 position of `Fin (b * a)`, whose segment of the result is `r.divNat` and inner index `r.modNat`) of the
 stored entries of `L` in increasing order (`SparseVector.Internal.keptPositions` of
-`Internal.storedByInner`), reads them as a linear pattern of the result (`CompressedLayout.ofLinear`),
+`Internal.storedByInner`), reads them as a linear pattern of the result (`CompressedLayout.Internal.ofLinear`),
 and takes the stored value `L.get (r % a) (r / a)` at each: one search per position of `b * a`. The
 values are moved, never added, so the entries are equal for every `X`
 (`Internal.get_compressByInnerFormula`).
 
-It is the meaning of `compressByInner` (`CompressByInner.lean`) and the cold branch of its dispatch,
-`@[noinline, nospecialize]` so that it is compiled once.
+It is the formula of `compressByInner` (`Sparse/Compressed.lean`, written there with `Pattern.filter` and `ofLinear`,
+the same term) and the cold branch of its dispatch, `@[noinline, nospecialize]` so that it is compiled once.
 -/
 
 @[expose] public section
@@ -51,7 +51,7 @@ stored values `L.get (r % a) (r / a)`, moved and never added. One search per pos
 per conversion, in the cold branch. -/
 @[noinline, nospecialize] def Internal.compressByInnerFormula [Zero X] (L : CompressedLayout X a b) :
     CompressedLayout X b a :=
-  ofLinear (Internal.patternByInner L) (Tensor.ofFn fun j =>
+  Internal.ofLinear (Internal.patternByInner L) (Tensor.ofFn fun j =>
     let r := (keptPositions (b * a) (Internal.storedByInner L))[j]
     L.get r.modNat r.divNat)
 
@@ -72,7 +72,7 @@ theorem Internal.divNat_modNat_toFin (o : Fin a) (n : Fin b) :
 exchanged: exact for every `X`, since the values are moved and never added. -/
 theorem Internal.get_compressByInnerFormula [Zero X] (L : CompressedLayout X a b) (o : Fin a)
     (n : Fin b) : (Internal.compressByInnerFormula L).get n o = L.get o n := by
-  rw [Internal.compressByInnerFormula, CompressedLayout.Lemmas.get_ofLinear, SparseVector.Lemmas.getElem_eq_get,
+  rw [Internal.compressByInnerFormula, Internal.get_ofLinear, SparseVector.Lemmas.getElem_eq_get,
     SparseVector.Internal.get_eq_entry]
   obtain ⟨hn, ho⟩ := Internal.divNat_modNat_toFin o n
   refine CooTensor.Internal.entry_findSorted _ (sorted_keptIndices _ _) _ _ _

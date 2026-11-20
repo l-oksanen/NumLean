@@ -247,3 +247,32 @@ def run : IO Unit := do
         checkOfDense nI nJ variant seed
 
 end NumLean.Tests.CompressedConversion
+
+namespace NumLean.Tests.CompressedConversionLaws
+
+open NumLean
+
+/-- `compressByInner` is its counting sort, and `toLinear` its expansion kernel (the `@[csimp]` lemmas). -/
+example (L : CompressedLayout Float64 3 4) : L.compressByInner = L.compressByInnerImpl :=
+  CompressedLayout.Lemmas.compressByInner_eq_impl L
+
+example (p : CompressedPattern 3 4) : p.toLinear = p.toLinearImpl :=
+  congrFun (congrFun (congrFun CompressedPattern.Lemmas.toLinear_eq_toLinearImpl 3) 4) p
+
+/-- The entries of the converted layout, of a segment as a sparse vector, and of the layout of a linear pattern. -/
+example (L : CompressedLayout Float64 3 4) (o : Fin 3) (n : Fin 4) :
+    L.compressByInner.get n o = L.get o n :=
+  CompressedLayout.Lemmas.get_compressByInner L o n
+
+example (L : CompressedLayout Float64 3 4) (o : Fin 3) (j : Fin 4) :
+    (L.segment o : SparseVector Float64 (Fin 4))[j] = L.get o j :=
+  CompressedLayout.Lemmas.getElem_segment L o j
+
+example (q : SparseVector.Pattern (3 * 4)) : q.nnz = (CompressedPattern.ofLinear (nOuter := 3) (nInner := 4) q).nnz :=
+  (CompressedPattern.Lemmas.nnz_ofLinear q).symm
+
+example (q : SparseVector.Pattern (3 * 4)) :
+    (CompressedPattern.ofLinear (nOuter := 3) (nInner := 4) q).toLinear = q :=
+  CompressedPattern.Lemmas.toLinear_ofLinear q
+
+end NumLean.Tests.CompressedConversionLaws

@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
+public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.SparseVectorPattern
 
 /-!
@@ -57,7 +58,7 @@ stored entries (`Internal.submatrixLinearPattern`), the pattern `ofLinear` of th
 @[noinline, nospecialize] def Internal.submatrixFormula [Zero X] (L : CompressedLayout X nOuter nInner)
     (outerSel : SparseVector.Pattern nOuter) (innerSel : SparseVector.Pattern nInner) :
     CompressedLayout X outerSel.nnz innerSel.nnz :=
-  ofLinear (Internal.submatrixLinearPattern L outerSel innerSel) (Tensor.ofFn fun j =>
+  CompressedLayout.ofLinear (Internal.submatrixLinearPattern L outerSel innerSel) (Tensor.ofFn fun j =>
     let r := (keptPositions (outerSel.nnz * innerSel.nnz) (Internal.storedInSubmatrix L outerSel innerSel))[j]
     L.get outerSel[r.divNat] innerSel[r.modNat])
 

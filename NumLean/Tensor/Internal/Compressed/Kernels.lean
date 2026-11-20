@@ -10,10 +10,10 @@ public import NumLean.Tensor.Compressed
 /-!
 # The expansion kernel of the compressed layout: `positions`
 
-The kernel of `CompressedPattern.positions`. (The counting kernel of the pointers is `Tensor.countOffsets`,
+The kernel of `CompressedPattern.Internal.positionsCompiled`. (The counting kernel of the pointers is `Tensor.countOffsets`,
 `Tensor/Internal/CountOffsets.lean`.)
 
-## The expansion kernel of `CompressedPattern.positions`
+## The expansion kernel of `CompressedPattern.Internal.positionsCompiled`
 
 `positions so si bound` of a compressed pattern is `outer k * so + indices[k] * si` at every stored
 position `k`, where `outer k` is the segment of `k`. At run time the segment of `k` is not searched:

@@ -9,10 +9,10 @@ public meta import Tests.IR.DispatchCheck
 /-!
 # IR checks of the kernels of the compressed layout
 
-The expansion kernel of `CompressedPattern.positions` and the counting kernel of
+The expansion kernel of `CompressedPattern.Internal.positionsCompiled` and the counting kernel of
 `Tensor.countOffsets`.
 
-## The expansion kernel of `CompressedPattern.positions`
+## The expansion kernel of `CompressedPattern.Internal.positionsCompiled`
 
 `CompressedPattern.Internal.positions` chooses the output entry type from `bound` outside the loops,
 then dispatches with two nested `withStorage` on the storages of the pointers and the indices, each

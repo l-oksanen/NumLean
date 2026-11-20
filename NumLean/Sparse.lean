@@ -1,6 +1,8 @@
 module
 
 public import NumLean.Sparse.BlockMatrixProduct
+public import NumLean.Sparse.Compressed
+public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.CooTensor
 public import NumLean.Sparse.CooTensorLemmas
 public import NumLean.Sparse.CscMatrix
@@ -71,6 +73,7 @@ public import NumLean.Sparse.Internal.SparseVector.MergeSpec
 public import NumLean.Sparse.Internal.SparseVector.OfDense
 public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
+public import NumLean.Sparse.Internal.SparseVector.Sorted
 public import NumLean.Sparse.Internal.SparseVector.ToDense
 public import NumLean.Sparse.SparseMatrixDiagonal
 public import NumLean.Sparse.SparseMatrixMathlib
@@ -82,6 +85,7 @@ public import NumLean.Sparse.SparseMatrixSymmetryLemmas
 public import NumLean.Sparse.SparseVector
 public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.SparseVectorPattern
+public import NumLean.Sparse.SparseVectorPatternLemmas
 
 /-!
 # Sparse: sparse vectors, tensors and matrices

@@ -3,6 +3,7 @@ module
 public import NumLean.Sparse.CscMatrix
 public import NumLean.Tensor.OperationsLemmas
 public import NumLean.Sparse.Internal.Compressed.CompressByInner
+public import NumLean.Sparse.CompressedLemmas
 
 /-!
 # CSR ↔ CSC: `transpose` and the conversions

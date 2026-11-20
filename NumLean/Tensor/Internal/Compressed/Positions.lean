@@ -129,7 +129,7 @@ theorem positionsInnerNat_eq (p : CompressedPattern nOuter nInner) (so si bound 
 
 /-- The positions `outer k * so + indices[k] * si`, all below `bound`: the output kind chosen from `bound`
 (module docstring), then the size rule and one match on the storage of the pointers, whose branch runs the
-dispatch on the indices. `CompressedPattern.positions` is this definition. -/
+dispatch on the indices. `CompressedPattern.Internal.positionsCompiled` (`Sparse/Internal/Compressed/Linear.lean`) is this definition compiled once. -/
 @[inline] def positions (p : CompressedPattern nOuter nInner) (so si bound : Nat)
     (h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound) : IndexArray p.nnz :=
   if h1 : bound ≤ 2 ^ 31 then

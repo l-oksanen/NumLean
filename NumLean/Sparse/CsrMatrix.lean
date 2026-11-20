@@ -5,6 +5,7 @@ public import NumLean.Tensor.Compressed
 public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Tensor.Internal.Compressed.Get
 public import NumLean.Sparse.Internal.Compressed.Linear
+public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.Internal.CsrMatrix.ToDense
 public import NumLean.Sparse.Internal.CsrMatrix.Construct
 public import NumLean.Sparse.Internal.Compressed.Segment
@@ -166,7 +167,7 @@ theorem getElem_eq_get (A : CsrMatrix X I J) (i : I) (j : J) : A[(i, j)] = A.get
 
 /-- The matrix as a sparse vector over `I × J`: the row-major linear positions `toFin j + nJ * toFin i`
 of the stored entries, and the same values. At run time the positions are one expansion of the pointers
-(`CompressedPattern.positions`). -/
+(`CompressedPattern.Internal.positionsCompiled`). -/
 def toSparseVector (A : CsrMatrix X I J) : SparseVector X (I × J) :=
   ⟨A.pattern.toLinear, A.values⟩
 

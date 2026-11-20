@@ -95,7 +95,7 @@ def modelPositions (ptrs inds : List Nat) (so si : Nat) : List Nat :=
 def checkPositions {nOuter nInner : Nat} (tag : String) (ptrs inds : List Nat)
     (p : CompressedPattern nOuter nInner) (so si bound : Nat) : IO Unit := do
   if h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound then
-    let x := p.positions so si bound h
+    let x := CompressedPattern.Internal.positionsCompiled p so si bound h
     let want := modelPositions ptrs inds so si
     check (x.toList == want) s!"positions {so} {si} ({tag}): {x.toList}, {want}"
     check (width x == expectedWidth bound) s!"positions {so} {si} width ({tag})"
