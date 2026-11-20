@@ -1,7 +1,7 @@
 module
 
 public import Mathlib.LinearAlgebra.Matrix.Symmetric
-public import NumLean.Sparse.SparseMatrixProduct
+public import NumLean.Sparse.SparseMatrixProductLemmas
 public import NumLean.Sparse.SparseMatrixDiagonal
 public import NumLean.Sparse.SparseMatrixSubmatrix
 public import NumLean.Sparse.SparseVectorLemmas
@@ -19,8 +19,6 @@ and `Tensor.linearEquivFun` are the bridge, and the theorems below say how the o
 * `matrixEquiv_mulVec`, `matrixEquiv_vecMul`, `matrixEquiv_mul`: the products `A *ᵥ x`, `x *ᵥ A` and
   `A *ᵥ B` are `Matrix.mulVec`, `Matrix.vecMul` and `*` of the matrix (a vector `x` is read as
   `Tensor.linearEquivFun x : J → R`);
-* `getElem_matVecMul_eq_sum`, `getElem_vecMatMul_eq_sum`: the entries of the products as sums over all
-  indices;
 * `matVecMulLinearMap`: `A *ᵥ ·` as an `R`-linear map `Tensor R J →ₗ[R] Tensor R I` (`coe_matVecMulLinearMap`);
 * `matrixEquiv_transpose`: the matrix of `A.transpose` is the transpose of the matrix of `A`;
 * `linearEquivFun_diagonal`: `A.diagonal` is `Matrix.diag` of the matrix;
@@ -83,18 +81,6 @@ theorem Lemmas.matrixEquiv_vecMul (x : Tensor R I) (A : CsrMatrix R I J) :
 theorem Lemmas.matrixEquiv_mul (A : CsrMatrix R I J) (B : Tensor R (J × L)) :
     Tensor.matrixEquiv (A *ᵥ B) = Tensor.matrixEquiv (toDense A) * Tensor.matrixEquiv B := by
   rw [← Tensor.Lemmas.matrixEquiv_mul, Lemmas.toDense_matMul]
-
-/-- Entry `i` of `A *ᵥ x` is `∑ j, A[(i, j)] * x[j]`. -/
-theorem Lemmas.getElem_matVecMul_eq_sum (A : CsrMatrix R I J) (x : Tensor R J) (i : I) :
-    (A *ᵥ x)[i] = ∑ j : J, A[(i, j)] * x[j] := by
-  rw [← Lemmas.toDense_matVecMul, Tensor.Lemmas.getElem_matVecMul]
-  simp only [Lemmas.getElem_toDense]
-
-/-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[(i, j)]`. -/
-theorem Lemmas.getElem_vecMatMul_eq_sum (x : Tensor R I) (A : CsrMatrix R I J) (j : J) :
-    (x *ᵥ A)[j] = ∑ i : I, x[i] * A[(i, j)] := by
-  rw [← Lemmas.vecMatMul_toDense, Tensor.Lemmas.getElem_vecMatMul]
-  simp only [Lemmas.getElem_toDense]
 
 /-- The matrix of the transpose of `A` is the transpose of the matrix of `A`. -/
 theorem Lemmas.matrixEquiv_transpose (A : CsrMatrix R I J) :
@@ -161,18 +147,6 @@ theorem Lemmas.matrixEquiv_vecMul (x : Tensor R I) (A : CscMatrix R I J) :
 theorem Lemmas.matrixEquiv_mul (A : CscMatrix R I J) (B : Tensor R (J × L)) :
     Tensor.matrixEquiv (A *ᵥ B) = Tensor.matrixEquiv (toDense A) * Tensor.matrixEquiv B := by
   rw [← Tensor.Lemmas.matrixEquiv_mul, Lemmas.toDense_matMul]
-
-/-- Entry `i` of `A *ᵥ x` is `∑ j, A[(i, j)] * x[j]`. -/
-theorem Lemmas.getElem_matVecMul_eq_sum (A : CscMatrix R I J) (x : Tensor R J) (i : I) :
-    (A *ᵥ x)[i] = ∑ j : J, A[(i, j)] * x[j] := by
-  rw [← Lemmas.toDense_matVecMul, Tensor.Lemmas.getElem_matVecMul]
-  simp only [Lemmas.getElem_toDense]
-
-/-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[(i, j)]`. -/
-theorem Lemmas.getElem_vecMatMul_eq_sum (x : Tensor R I) (A : CscMatrix R I J) (j : J) :
-    (x *ᵥ A)[j] = ∑ i : I, x[i] * A[(i, j)] := by
-  rw [← Lemmas.vecMatMul_toDense, Tensor.Lemmas.getElem_vecMatMul]
-  simp only [Lemmas.getElem_toDense]
 
 /-- The matrix of the transpose of `A` is the transpose of the matrix of `A`. -/
 theorem Lemmas.matrixEquiv_transpose (A : CscMatrix R I J) :

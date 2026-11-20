@@ -28,6 +28,13 @@ template of `Storage/Internal/IndexArray/Dispatch.lean` (`CompressedPattern.Inte
 The run-time bodies `CsrMatrix.matVecMulImpl` and `CscMatrix.vecMatMulImpl` of the products read the dense
 vector as a `Tensor R (Fin n)` (`Tensor.reindex`, no copy) and call `segmentProduct` on the layout; by
 `getElem_segmentProduct` they are the folds that the tier-1 definitions are (`@[csimp]`).
+
+**The order of a product.** Every product puts the stored value on the left, `v * x[·]`, whatever the side of
+the matrix: one multiplication order for all six, so that one row kernel (gather, multiplication and segmented
+sum, fused in one pass) and one scatter kernel serve them. It differs from the dense `x[i] * A[i, j]` of
+`vecMatMul` only in the order of a factor, which does not matter for a commutative scalar
+(`CsrMatrix.Lemmas.getElem_vecMatMul`). The sum over the stored entries is the dense sum because an entry that is
+not stored is `0` and contributes `0 * x[j] = 0`.
 -/
 
 @[expose] public section

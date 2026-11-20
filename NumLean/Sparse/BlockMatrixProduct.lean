@@ -9,7 +9,7 @@ public import NumLean.Sparse.Internal.BlockMatrixProduct.Kernels
 public import NumLean.Sparse.Internal.BlockMatrixProduct.ScatterKernels
 public import NumLean.Sparse.Internal.BlockMatrixProduct.RowDispatch
 public import NumLean.Sparse.Internal.BlockMatrixProduct.ScatterDispatch
-public import NumLean.Sparse.SparseMatrixProduct
+public import NumLean.Sparse.SparseMatrixProductLemmas
 
 /-!
 # Products of a block matrix with a vector of small vectors

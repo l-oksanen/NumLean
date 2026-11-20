@@ -57,12 +57,12 @@ example (i : Fin n) : A.diagonal[i] = Tensor.matrixEquiv (toDense A) i i := by
 -- `matVec_eq_sum`: the entry of the product is the fold over the stored entries of the row
 example (x : Tensor ℝ (Fin n)) (i : Fin n) :
     (A *ᵥ x)[i] = A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : Fin n)] :=
-  getElem_matVecMul A x i
+  getElem_matVecMul_eq_foldSegment A x i
 
 -- `matVec_real`: the product with the matrix
 example (x : Tensor ℝ (Fin n)) (i : Fin n) :
     (A *ᵥ x)[i] = ∑ j, Tensor.matrixEquiv (toDense A) i j * x[j] := by
-  simp [getElem_matVecMul_eq_sum]
+  simp [getElem_matVecMul]
 
 -- `matVecLin`, `coe_matVecLin`
 example : Tensor ℝ (Fin n) →ₗ[ℝ] Tensor ℝ (Fin n) := A.matVecMulLinearMap
@@ -112,7 +112,7 @@ example (rows cols : SparseVector.Pattern n) :
 example (free fixed : SparseVector.Pattern n) (g : Tensor ℝ (Fin fixed.nnz)) (i : Fin free.nnz) :
     (A.submatrix free fixed *ᵥ g)[i] =
       ∑ j : Fin fixed.nnz, A[((fromFin free[i] : Fin n), (fromFin fixed[j] : Fin n))] * g[j] := by
-  simp [getElem_matVecMul_eq_sum, getElem_submatrix]
+  simp [getElem_matVecMul, getElem_submatrix]
 
 end Csr
 
@@ -124,7 +124,7 @@ variable (B : CscMatrix ℝ (Fin n) (Fin n))
 
 example (x : Tensor ℝ (Fin n)) (i : Fin n) :
     (B *ᵥ x)[i] = ∑ j, Tensor.matrixEquiv (toDense B) i j * x[j] := by
-  simp [getElem_matVecMul_eq_sum]
+  simp [getElem_matVecMul]
 
 example (h : (Tensor.matrixEquiv (toDense B)).PosDef) (i : Fin n) : 0 < B.diagonal[i] :=
   diagonal_pos B h i

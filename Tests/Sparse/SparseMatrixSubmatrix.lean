@@ -36,7 +36,7 @@ example (i j : Fin free.nnz) :
 example (i : Fin free.nnz) :
     (Afc A free fixed g)[i] =
       (A.submatrix free fixed).layout.foldSegment (toFin i) 0 fun acc j v => acc + v * g[(fromFin j : Fin fixed.nnz)] :=
-  CsrMatrix.Lemmas.getElem_matVecMul (A.submatrix free fixed) g i
+  CsrMatrix.Lemmas.getElem_matVecMul_eq_foldSegment (A.submatrix free fixed) g i
 
 -- the dense form: the entries of `toDense` of the block are the entries of `A` at the selected unknowns
 example (i : Fin free.nnz) (j : Fin fixed.nnz) :
