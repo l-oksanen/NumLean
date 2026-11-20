@@ -427,8 +427,9 @@ theorem getElem_vecMatMul_toView [Fintype I] (x : Tensor R I) (A : Tensor R (I �
     simp [toFin, numel_eq J]
 
 /-- At identity views, the `View` product `x *ᵥ A` is the `Tensor` product. -/
-theorem vecMatMul_toView [Fintype I] (x : Tensor R I) (A : Tensor R (I × J)) :
+theorem vecMatMul_toView (x : Tensor R I) (A : Tensor R (I × J)) :
     View.vecMatMul x.asView A.asView = x *ᵥ A := by
+  let := IndexType.fintype I
   ext j
   rw [getElem_vecMatMul_toView, getElem_vecMatMul]
 
@@ -446,8 +447,9 @@ theorem getElem_matVecMul_toView [Fintype J] (A : Tensor R (I × J)) (y : Tensor
   · simp
 
 /-- At identity views, the `View` product `A *ᵥ y` is the `Tensor` product. -/
-theorem matVecMul_toView [Fintype J] (A : Tensor R (I × J)) (y : Tensor R J) :
+theorem matVecMul_toView (A : Tensor R (I × J)) (y : Tensor R J) :
     View.matVecMul A.asView y.asView = A *ᵥ y := by
+  let := IndexType.fintype J
   ext i
   rw [getElem_matVecMul_toView, getElem_matVecMul]
 
@@ -467,8 +469,9 @@ theorem getElem_matMul_toView [Fintype J] (A : Tensor R (I × J)) (B : Tensor R 
     simp [toFin, numel_eq J, numel_eq L]
 
 /-- At identity views, the `View` product `A *ᵥ B` is the `Tensor` product. -/
-theorem matMul_toView [Fintype J] (A : Tensor R (I × J)) (B : Tensor R (J × L)) :
+theorem matMul_toView (A : Tensor R (I × J)) (B : Tensor R (J × L)) :
     View.matMul A.asView B.asView = A *ᵥ B := by
+  let := IndexType.fintype J
   ext ⟨i, l⟩
   rw [getElem_matMul_toView, getElem_matMul]
 
@@ -494,8 +497,9 @@ theorem getElem_batchMatMul_toView [Fintype J] (A : Tensor R (S × I × J)) (B :
     simp [toFin, HTuple.rowMajorIndex, FinHTuple.prod, numel_eq I, numel_eq J, numel_eq L]
 
 /-- At identity views, `View.batchMatMul` is the `Tensor` batched product. -/
-theorem batchMatMul_toView [Fintype J] (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L)) :
+theorem batchMatMul_toView (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L)) :
     View.batchMatMul A.asView B.asView = A.batchMatMul B := by
+  let := IndexType.fintype J
   ext ⟨s, i, l⟩
   rw [getElem_batchMatMul_toView]
   exact (getElem_batchMatMul A B s i l).symm
@@ -539,15 +543,17 @@ theorem getElem_matMulConjTranspose_toView [Fintype J] (A : Tensor R (I × J)) (
     simp [toFin, numel_eq J]
 
 /-- At identity views, the `View` product `Aᴴ B` is the `Tensor` product. -/
-theorem conjTransposeMatMul_toView [Fintype J] (A : Tensor R (J × I)) (B : Tensor R (J × L)) :
+theorem conjTransposeMatMul_toView (A : Tensor R (J × I)) (B : Tensor R (J × L)) :
     View.conjTransposeMatMul A.asView B.asView = A.conjTransposeMatMul B := by
+  let := IndexType.fintype J
   ext ⟨i, l⟩
   rw [getElem_conjTransposeMatMul_toView]
   exact (getElem_conjTransposeMatMul A B i l).symm
 
 /-- At identity views, the `View` product `A Bᴴ` is the `Tensor` product. -/
-theorem matMulConjTranspose_toView [Fintype J] (A : Tensor R (I × J)) (B : Tensor R (L × J)) :
+theorem matMulConjTranspose_toView (A : Tensor R (I × J)) (B : Tensor R (L × J)) :
     View.matMulConjTranspose A.asView B.asView = A.matMulConjTranspose B := by
+  let := IndexType.fintype J
   ext ⟨i, l⟩
   rw [getElem_matMulConjTranspose_toView]
   exact (getElem_matMulConjTranspose A B i l).symm

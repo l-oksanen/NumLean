@@ -139,14 +139,16 @@ variable [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X] [HasDefaultFl
   [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
   [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks] [HasFlatRepr.LawfulInner X Ks]
 
-theorem Lemmas.dist_getElem_le_dist [Fintype I] (i : I) (xs ys : Tensor X I) : dist xs[i] ys[i] ≤ dist xs ys := by
+theorem Lemmas.dist_getElem_le_dist (i : I) (xs ys : Tensor X I) : dist xs[i] ys[i] ≤ dist xs ys := by
+  let := IndexType.fintype I
   classical
   rw [dist_eq_norm, dist_eq_norm, norm_eq_sqrt_sum]
   simp only [getElem_sub]
   exact Real.le_sqrt_of_sq_le <|
     Finset.single_le_sum (fun j _ ↦ sq_nonneg ‖xs[j] - ys[j]‖) (Finset.mem_univ i)
 
-theorem Lemmas.continuous_getElem [Fintype I] (i : I) : Continuous fun xs : Tensor X I ↦ xs[i] := by
+theorem Lemmas.continuous_getElem (i : I) : Continuous fun xs : Tensor X I ↦ xs[i] := by
+  let := IndexType.fintype I
   rw [Metric.continuous_iff]
   intro xs ε hε
   refine ⟨ε, hε, ?_⟩
