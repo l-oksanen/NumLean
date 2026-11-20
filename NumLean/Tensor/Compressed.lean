@@ -17,7 +17,8 @@ entries), `indices` (`nnz` entries) and, in `CompressedLayout`, `values` (`nnz` 
 `nInner` and strictly increasing. It is the same layout for both formats.
 
 * `CompressedPattern`: `start`, `stop`, `segmentLength`, `find` (an inner index in a segment, by bisection),
-  `outer` (the segment of a stored position), `empty`, `DecidableEq`.
+  `outer` (the segment of a stored position), `empty`, `ofValid` (from the proof of `Valid`), `decideEq` (the
+  `DecidableEq` instance).
 * `CompressedLayout`: a pattern and its values; `get` is the entry at `(o, n)`, `0` where nothing is stored;
   `foldSegment`, `foldInner`, `foldStored` fold the stored entries in stored order (`@[specialize]`);
   `segmentPosition`, `innerIndex`.
@@ -153,6 +154,8 @@ theorem Lemmas.exists_lt_stop (k : Fin p.nnz) : ∃ o : Fin nOuter, k.1 < p.stop
       rw [p.getElem_pointers_last]
       exact k.2⟩
 
+/-- The segment `o` ends at or before `nnz`: `start o + segmentLength o ≤ nnz`. Proof obligation of
+`segmentPosition`. -/
 theorem Lemmas.start_add_segmentLength_le (o : Fin nOuter) :
     p.start o + p.segmentLength o ≤ p.nnz := by
   have h1 := IndexArray.Lemmas.OffsetsValid.le_of_le p.pointersValid

@@ -30,6 +30,11 @@ The laws are in `Sparse/CompressedLemmas.lean`, in `CompressedPattern.Lemmas` an
 the entry of the vector of its linear pattern), `get_ofLinear`, `getElem_segment` (the entry of the segment `o` is
 `L.get o n`) and `get_compressByInner` (`(compressByInner L).get n o = L.get o n`, for every `X`). The proof
 obligations kept here are the side conditions of the definitions and the `@[csimp]` lemmas.
+
+The proof obligations kept here are `Lemmas.linear_lt`, `Lemmas.sorted_linear`, `Lemmas.bounded_linear` (for
+`toLinear`), `Lemmas.div_lt_of_linear`, `Lemmas.mod_lt_of_linear`, `Lemmas.bounded_div_linear`,
+`Lemmas.valid_ofLinear` (for `ofLinear`), and the `@[csimp]` lemmas `Lemmas.toLinear_eq_toLinearImpl` and
+`Lemmas.compressByInner_eq_compressByInnerImpl` (with `Lemmas.compressByInner_eq_impl`).
 -/
 
 @[expose] public section
@@ -51,11 +56,15 @@ The side conditions of `toLinear`: the linear positions are below `nOuter * nInn
 theorem Lemmas.linear_lt (k : Fin p.nnz) : (p.outer k).1 * nInner + p.indices[k] < nOuter * nInner :=
   Internal.linear_lt p k
 
+/-- The linear positions of the stored entries, read in stored order, are strictly increasing: the array that
+`toLinear` stores is sorted. -/
 theorem Lemmas.sorted_linear :
     (IndexArray.ofFn (nOuter * nInner) (fun k => (p.outer k).1 * nInner + p.indices[k])
       (Lemmas.linear_lt p)).Sorted 0 p.nnz :=
   Internal.sorted_linearIndices p
 
+/-- The linear positions of the stored entries are below `nOuter * nInner`: the array that `toLinear` stores is
+bounded. -/
 theorem Lemmas.bounded_linear :
     (IndexArray.ofFn (nOuter * nInner) (fun k => (p.outer k).1 * nInner + p.indices[k])
       (Lemmas.linear_lt p)).Bounded (nOuter * nInner) :=
@@ -102,6 +111,8 @@ theorem Lemmas.div_lt_of_linear (i : Fin q.nnz) : q.indices[i] / nInner < nOuter
 theorem Lemmas.mod_lt_of_linear (i : Fin q.nnz) : q.indices[i] % nInner < nInner :=
   Internal.mod_lt_of_linear q i
 
+/-- The outer indices `v / nInner` of the linear positions of `q` are below `nOuter`: the array `ofLinear` builds
+from `q` is bounded. -/
 theorem Lemmas.bounded_div_linear :
     (q.indices.map nOuter (· / nInner) (Lemmas.div_lt_of_linear q)).Bounded nOuter :=
   Internal.bounded_outerOfLinear q

@@ -33,6 +33,11 @@ The headline laws are the sums, for a commutative ring: `getElem_matVecMul`, `ge
 `Sparse/LinAlgLemmas.lean`, in `CsrMatrix.Lemmas` and `CscMatrix.Lemmas`. The `@[csimp]` lemmas that make compiled
 code run the `…Impl` (the row and scatter kernels of `Internal/Product/` and
 `Internal/BlockProduct/`) stay here, in the `Proof obligations` blocks after the definitions.
+
+The proof obligations kept here are the `@[csimp]` lemmas `Lemmas.matVecMul_eq_matVecMulImpl`,
+`Lemmas.vecMatMul_eq_vecMatMulImpl`, `Lemmas.matMul_eq_matMulImpl` (for each of `CsrMatrix` and `CscMatrix`),
+`Lemmas.blockMatVecMul_eq_blockMatVecMulImpl`, `Lemmas.blockVecMatMul_eq_blockVecMatMulImpl`, and
+`Lemmas.scalarEntries_lt` (the position bound of `scalarEntries`).
 -/
 
 @[expose] public section

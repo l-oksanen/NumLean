@@ -11,7 +11,7 @@ public import NumLean.Sparse.Internal.SparseVector.Sorted
 
 The positions are the number of stored entries `nnz`, the `IndexArray` of the positions and the two facts
 that make it a pattern, `Sorted` (strictly increasing, so no duplicates) and `Bounded` (every position is
-below `n`). The pattern is data: equality is decidable by comparing the arrays.
+below `n`). The pattern is data: equality is decidable by comparing the arrays (`decideEq`).
 
 * `p[k] : Fin n` is the `k`-th position, for `k < p.nnz` (a `GetElem` instance).
 * `v ∈ p` says that `v` is a position of `p`; it is decided by the search in the sorted indices.
@@ -112,6 +112,7 @@ def unionImpl (p q : Pattern n) : Pattern n :=
 
 `union` is `unionImpl`: both have the same positions, and a pattern is determined by its positions. -/
 
+/-- Compiled code runs `union` as `unionImpl`. -/
 @[csimp] theorem _root_.NumLean.SparseVector.Lemmas.Pattern.union_eq_unionImpl : @union = @unionImpl := by
   funext n p q
   have ext : ∀ r s : Pattern n, (∀ v, (∃ k : Fin r.nnz, r.indices[k] = v) ↔ ∃ k : Fin s.nnz, s.indices[k] = v) →

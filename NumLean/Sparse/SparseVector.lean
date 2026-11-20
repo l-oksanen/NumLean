@@ -34,6 +34,10 @@ The laws are in `Sparse/SparseVectorLemmas.lean`, in `SparseVector.Lemmas`: `get
 entries `x[i]`), `getElem_index` and `getElem_of_not_mem` (the stored positions hold the stored values, every
 other position `0`), `toDense_ofDense`, `toDense_add`, `toDense_smul`, `toDense_neg`, `toDense_zero`,
 `axpy_eq` and `dot_eq_dot_toDense`, `addSamePattern_eq_add`. The kernels are in `Sparse/Internal/SparseVector/`.
+
+The proof obligations kept here are the `@[csimp]` lemmas `Lemmas.get_eq_getImpl`, `Lemmas.toDense_eq_toDenseImpl`,
+`Lemmas.ofDense_eq_ofDenseImpl`, `Lemmas.add_eq_addImpl` and `Lemmas.axpy_eq_axpyImpl`, and the side condition
+`Lemmas.blockComp_lt_size_data` of `axpy`.
 -/
 
 @[expose] public section

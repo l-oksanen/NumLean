@@ -181,14 +181,18 @@ What the instances need: the tests decide the predicates, and arrays with the sa
 The operations become irreducible after their characterizing theorems. Those of `foldl`, `map` and
 `findSorted` are in `Storage/IndexArrayLemmas.lean` and unfold them with `with_unfolding_all`. -/
 
+/-- The check `isBounded` is `true` iff the array is `Bounded` (the decision of the `Decidable` instance). -/
 theorem Lemmas.isBounded_eq_true_iff (x : IndexArray n) (m : Nat) :
     x.isBounded m = true ↔ x.Bounded m :=
   Internal.isBounded_eq_true_iff x m
 
+/-- The check `isSorted` is `true` iff the array is `Sorted` (the decision of the `Decidable` instance). -/
 theorem Lemmas.isSorted_eq_true_iff (x : IndexArray n) (start stop : Nat) :
     x.isSorted start stop = true ↔ x.Sorted start stop :=
   Internal.isSorted_eq_true_iff x start stop
 
+/-- The check `isOffsetsValid` is `true` iff the array is `OffsetsValid` (the decision of the `Decidable`
+instance). -/
 theorem Lemmas.isOffsetsValid_eq_true_iff (nValues : Nat) (p : IndexArray k) :
     p.isOffsetsValid nValues = true ↔ p.OffsetsValid nValues :=
   (Internal.isOffsetsValid_eq_true_iff p nValues).trans

@@ -18,7 +18,8 @@ The functions on `Tensor` beyond access and construction (`Tensor/Basic.lean`):
 
 * tensors of tensors: `curry`, `uncurry` (no copy);
 * growing along the leading axis: `push`, `append`, `appendRows`;
-* `transpose` of a matrix;
+* `transpose` of a matrix, and `transposeBlocks` of a matrix whose entries have a flat representation (the blocks
+  of `nX` components moved whole);
 * element-wise maps and map-reductions, compiled to one kernel: `map`, `zipWith`, `mapMax`,
   `mapSum`, and for complex scalars `cmap`, `czipWith`, `cmapMax`, `cmapSum`;
 * the max and min reductions `maxEntry`, `minEntry`;
@@ -30,6 +31,8 @@ The functions on `Tensor` beyond access and construction (`Tensor/Basic.lean`):
 Gathers, scatters and bucketing are in `Tensor/Indirect.lean`, the products in
 `Tensor/LinAlg.lean`. The theorems about this file are in `Tensor/OperationsLemmas.lean`, in the
 namespace `Tensor.Lemmas`.
+
+The proof obligation kept here is `Lemmas.copySlice_id_eq`, which the law of the `CopyInto` instance rests on.
 -/
 
 @[expose] public section

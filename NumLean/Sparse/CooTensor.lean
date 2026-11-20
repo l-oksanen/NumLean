@@ -35,6 +35,9 @@ positions too; the position of `I × J` is row-major, so `compress` produces the
 
 The theorems are in `Sparse/CooTensorLemmas.lean`, in the namespace `CooTensor.Lemmas`. Compiled code runs the
 `…Impl` of `toDense` and `toSparseVector` (`@[csimp]`), which compute the same bits as their definitions.
+
+The proof obligations kept here are `Lemmas.transpose_lt` (for `transpose`) and the `@[csimp]` lemmas
+`Lemmas.toDense_eq_toDenseImpl` and `Lemmas.toSparseVector_eq_toSparseVectorImpl`.
 -/
 
 @[expose] public section

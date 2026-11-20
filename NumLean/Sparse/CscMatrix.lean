@@ -12,7 +12,7 @@ public import NumLean.Sparse.CooTensorLemmas
 A matrix with rows of the index type `I` and columns of `J`, stored as in SuiteSparse's CSC: the column
 `pointers`, the row `indices` and the `values`. It holds a `CompressedLayout X nJ nI`, the layout of `CsrMatrix`
 with the outer index meaning the column and the inner index the row; the invariant of its `CompressedPattern` is
-checked data (`mk?`, `ofValid`). Entries that are not stored are `0`.
+checked data (`mk?`, `ofValid`); `A.pattern` is its pattern. Entries that are not stored are `0`.
 
 * `A[i, j]` (`get`) is the stored value found by binary search in the column `j`, `0` otherwise
   (`Lemmas.getElem_toDense_index`, `Lemmas.getElem_toDense_of_forall_ne`). Compiled code reads through `getImpl`

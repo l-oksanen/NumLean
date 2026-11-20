@@ -31,6 +31,10 @@ Operations on `CsrMatrix X I J` and `CscMatrix X I J`, in four sections:
 The theorems are in `Sparse/OperationsLemmas.lean`, in `CsrMatrix.Lemmas` and `CscMatrix.Lemmas`. The `@[csimp]`
 lemmas that make compiled code run `diagonalImpl`, `submatrixImpl`, `isSymmetricImpl` and `symmetryDefectImpl`
 stay here, in the `Proof obligations` blocks after their definitions.
+
+The proof obligations kept here are the `@[csimp]` lemmas `Lemmas.diagonal_eq_diagonalImpl`,
+`Lemmas.submatrix_eq_submatrixImpl`, `Lemmas.isSymmetric_eq_isSymmetricImpl` and
+`Lemmas.symmetryDefect_eq_symmetryDefectImpl`, one for each of `CsrMatrix` and `CscMatrix`.
 -/
 
 @[expose] public section
