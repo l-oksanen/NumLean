@@ -7,8 +7,8 @@ public import NumLean.Tensor.Internal.Compressed.SearchSegment
 
 The entry `o` of the diagonal of a compressed layout `L` with `n` segments over `n` inner indices is
 `L.get o o`, the stored value of the inner index `o` in the segment `o`, or `0` (`diagonalFormula`, the
-meaning, the cold formula of the dispatch). The kernel `diagonalKernel` is shaped like
-`Tensor.Internal.gatherAtKernel`: one `ArrayType.ofFnBlocks n nX`, with no loop state. The block `o` is
+meaning, the cold formula of the dispatch). The kernel `diagonalKernel` is shaped like the
+gather kernel `Tensor.Internal.gatherKernel`: one `ArrayType.ofFnBlocks n nX`, with no loop state. The block `o` is
 one search for `o` in the segment `o` (`CompressedPattern.Internal.searchSegment`), whose answer `r` (the
 stored position, or the sentinel `nnz`) gives the block base `r * nX` in the values. The component `j`
 is the value component at `r * nX + j` when the base is below `nnz * nX` (the index is stored), and

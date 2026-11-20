@@ -3,7 +3,7 @@ module
 public import NumLean.Sparse.Internal.Submatrix.KernelsSpec
 public import NumLean.Sparse.Internal.Compressed.Formula
 public import NumLean.Sparse.CompressedLemmas
-public import NumLean.Tensor.Internal.GatherAt.KernelsSpec
+public import NumLean.Tensor.Internal.Gather.TensorGather
 
 /-!
 # The submatrix kernel: assembly and its result
@@ -12,8 +12,9 @@ public import NumLean.Tensor.Internal.GatherAt.KernelsSpec
 layout `L`, after the one size test `SubmatrixFit`: the selection table of `outerSel` and the rank table of
 `innerSel`, the counts of the selected segments, the pointers (their prefix sum), the fill of the source
 positions, and two gathers through them: the new inner indices (`submatrixIndices`) and the values
-(`Tensor.Internal.gatherAtKernel` with the source buffer as a 64-bit index store, as `compressByInnerKernel`
-gathers through its permutation table). The `USize` sizes are bound once, before the loops.
+(`Tensor.Internal.gatherTensor` through the lookup map of the source buffer, wrapped as a 64-bit `IndexArray`
+without a copy, as `compressByInnerKernel` gathers through its permutation). The `USize` sizes are bound once, before
+the loops.
 
 The facts of the new pattern are proofs, not checks: the arrays are those of
 `CompressedLayout.Internal.submatrixFormula` entry by entry (`submatrixPointers_eq_formula`,
@@ -21,7 +22,7 @@ The facts of the new pattern are proofs, not checks: the arrays are those of
 the formula's pattern (`CompressedPattern.Lemmas.valid_of_entries`). The source positions are below `nnz`
 (`toNat_uget_sources_lt`), the bound of the gather. The rank table runs without its size tests
 (`rankTable`, under `CountFit`, which the size test gives), so the kernel returns `none` only where
-`SubmatrixFit` or the gather's own size test fails. A result of the kernel is the formula
+`SubmatrixFit` fails. A result of the kernel is the formula
 (`submatrixKernel_eq`, by `eq_of_entries`).
 -/
 
@@ -168,6 +169,26 @@ theorem toNat_uget_sources_lt (L : CompressedLayout X nOuter nInner) (outerSel :
   simp only [e] at h2
   exact h2
 
+/-- Entry `j` of the source buffer wrapped as an `IndexArray` (`IndexArray.ofBuffer`, no copy) is the source position
+`(submatrixSources …)[j]`: the entry read by `uget` at `j.toUSize` is that position (`he`), and the number of sources
+is at most `nnz`, which fits a `USize`. -/
+theorem getElem_ofBuffer_sources (L : CompressedLayout X nOuter nInner) (outerSel : SparseVector.Pattern nOuter)
+    (innerSel : SparseVector.Pattern nInner) (b : Buffer UInt64)
+    (hb : b.size = (submatrixSources L.pattern outerSel innerSel).length)
+    (he : ∀ (t : Nat) (ht : t < (submatrixSources L.pattern outerSel innerSel).length)
+      (hu : t.toUSize.toNat < b.size),
+      (b.uget t.toUSize hu).toNat = ((submatrixSources L.pattern outerSel innerSel)[t]).1 ∧
+        (b.uget t.toUSize hu).toNat < L.pattern.nnz)
+    (hnnz : L.pattern.nnz < USize.size) {m : Nat} (hm : b.size = m) (j : Fin m) :
+    (IndexArray.ofBuffer b hm)[j] =
+      ((submatrixSources L.pattern outerSel innerSel)[j.1]'(by have := j.2; omega)).1 := by
+  have hlen := length_submatrixSources_le L.pattern outerSel innerSel
+  have hmn : m < USize.size := by omega
+  have hj : j.1 < (submatrixSources L.pattern outerSel innerSel).length := by have := j.2; omega
+  show IndexArray.Internal.entry (Quot.mk _ (wrap (ι := UInt64) b hm)) j = _
+  rw [entry_eq_toNat_uget rfl hmn j]
+  exact (he j.1 hj _).1
+
 /-- The source positions, read as `USize`s, are below `nnz`: the bound of the gather of the new inner
 indices. -/
 theorem toUSize_uget_sources_lt (L : CompressedLayout X nOuter nInner) (outerSel : SparseVector.Pattern nOuter)
@@ -192,7 +213,7 @@ and `hlx`), after the one size test `SubmatrixFit`: the selection table of `oute
 source positions (`submatrixFill`, with the capacity of the last pointer), and the new inner indices
 (`submatrixIndices`) and the values gathered through them. The facts of the new pattern are proofs: its arrays are those
 of `submatrixFormula` entry by entry. `μ` is the entry type of the new pointers and indices, which holds the
-values up to `nnz` (`hμ`) and up to `innerSel.nnz` (`hμ'`). `none` where the size test or the gather fails. -/
+values up to `nnz` (`hμ`) and up to `innerSel.nnz` (`hμ'`). `none` where the size test fails. -/
 @[specialize] def submatrixKernel [Zero X] {ι κ : Type} [IndexInteger ι] [IndexInteger κ] (μ : Type)
     [IndexInteger μ] (L : CompressedLayout X nOuter nInner) (outerSel : SparseVector.Pattern nOuter)
     (innerSel : SparseVector.Pattern nInner) (sp : Store ι) (hp : size sp = nOuter + 1) (sx : Store κ)
@@ -244,16 +265,17 @@ values up to `nnz` (`hμ`) and up to `innerSel.nnz` (`hμ'`). `none` where the s
       sources hf.1 (fun t ht hu => (hf.2 t ht hu).1) hsrc hμ'
     have hs : size (ι := UInt64) sources = size indices :=
       hf.1.trans ((nnz_submatrixFormula L outerSel innerSel).symm.trans hi.1.symm)
-    match Tensor.Internal.gatherAtKernel (ι := UInt64) sources hs L.values
-        (toNat_uget_sources_lt L outerSel innerSel sources hf.1 hf.2) with
-    | none => none
-    | some vals =>
-      some ⟨CompressedPattern.ofValid (Quot.mk _ (wrap ptrs hps)) (Quot.mk _ (wrap indices rfl))
-        (CompressedPattern.Lemmas.valid_of_entries (submatrixFormula L outerSel innerSel).pattern _ _ hi.1
-          (submatrixPointers_eq_formula L outerSel innerSel hlp hlx hfit rowsW colsW hrowsW hcolsW hc hμ hnseg
-            (toUSize_uget_selectionTable_lt outerSel hnO rowsW hrowsW) hno hni
-            (toUSize_uget_lt_of_bounded hlx L.pattern.bounded hnI) hnx hm counts rfl hm2 _ hps)
-          (getElem_indices_of_fill L outerSel innerSel hfit.2.2 indices hi.1 hi.2)), vals⟩
+    let map : Tensor.LookupMap (size indices) L.pattern.nnz :=
+      ⟨IndexArray.ofBuffer sources hs, fun i => by
+        rw [getElem_ofBuffer_sources L outerSel innerSel sources hf.1 hf.2 hfit.2.2 hs i]
+        exact Fin.isLt _⟩
+    some ⟨CompressedPattern.ofValid (Quot.mk _ (wrap ptrs hps)) (Quot.mk _ (wrap indices rfl))
+      (CompressedPattern.Lemmas.valid_of_entries (submatrixFormula L outerSel innerSel).pattern _ _ hi.1
+        (submatrixPointers_eq_formula L outerSel innerSel hlp hlx hfit rowsW colsW hrowsW hcolsW hc hμ hnseg
+          (toUSize_uget_selectionTable_lt outerSel hnO rowsW hrowsW) hno hni
+          (toUSize_uget_lt_of_bounded hlx L.pattern.bounded hnI) hnx hm counts rfl hm2 _ hps)
+        (getElem_indices_of_fill L outerSel innerSel hfit.2.2 indices hi.1 hi.2)),
+      Tensor.Internal.gatherTensor L.values map⟩
   else none
 
 /-! ### A result of the kernel is the formula -/
@@ -276,39 +298,37 @@ theorem submatrixKernel_eq [Zero X] {ι κ : Type} [IndexInteger ι] [IndexInteg
   split at h
   · rename_i hfit
     dsimp only at h
-    split at h
-    · cases h
-    · rename_i vals hg
-      injection h with h
-      subst h
-      have hnO : nOuter < USize.size := by have := hfit.1; omega
-      have hnI : nInner < USize.size := by have := hfit.2.1; omega
-      have hc : CountFit nInner innerSel.nnz := ⟨hnI, Nat.lt_of_le_of_lt (SparseVector.Lemmas.Pattern.nnz_le innerSel) hnI⟩
-      have hF := submatrixFill_eq_formula L outerSel innerSel hlp hlx hfit.2.2 hnI
-        rowsW (size_selectionTable_of_eq outerSel rowsW hrowsW)
-        (toNat_get_selectionTable_of_fit outerSel hnO rowsW hrowsW) (rankTable innerSel colsW hcolsW hc).1
-        (rankTable innerSel colsW hcolsW hc).2
-        (toNat_get_rankTable innerSel colsW hcolsW hc)
-        nOuter.toUSize nInner.toUSize L.pattern.nnz.toUSize outerSel.nnz.toUSize (USize.toNat_toUSize_of_lt _ hnO)
-        (USize.toNat_toUSize_of_lt _ hfit.2.2)
-      have hI := submatrixIndices_eq_formula (μ := μ) L outerSel innerSel hlx hfit.2.2 hnI
-        (rankTable innerSel colsW hcolsW hc).1 (rankTable innerSel colsW hcolsW hc).2
-        (toNat_get_rankTable innerSel colsW hcolsW hc)
-      have hm : outerSel.nnz.toUSize.toNat = outerSel.nnz :=
-        USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (SparseVector.Lemmas.Pattern.nnz_le outerSel) hnO)
-      refine eq_of_entries
+    injection h with h
+    subst h
+    have hnO : nOuter < USize.size := by have := hfit.1; omega
+    have hnI : nInner < USize.size := by have := hfit.2.1; omega
+    have hc : CountFit nInner innerSel.nnz := ⟨hnI, Nat.lt_of_le_of_lt (SparseVector.Lemmas.Pattern.nnz_le innerSel) hnI⟩
+    have hF := submatrixFill_eq_formula L outerSel innerSel hlp hlx hfit.2.2 hnI
+      rowsW (size_selectionTable_of_eq outerSel rowsW hrowsW)
+      (toNat_get_selectionTable_of_fit outerSel hnO rowsW hrowsW) (rankTable innerSel colsW hcolsW hc).1
+      (rankTable innerSel colsW hcolsW hc).2
+      (toNat_get_rankTable innerSel colsW hcolsW hc)
+      nOuter.toUSize nInner.toUSize L.pattern.nnz.toUSize outerSel.nnz.toUSize (USize.toNat_toUSize_of_lt _ hnO)
+      (USize.toNat_toUSize_of_lt _ hfit.2.2)
+    have hI := submatrixIndices_eq_formula (μ := μ) L outerSel innerSel hlx hfit.2.2 hnI
+      (rankTable innerSel colsW hcolsW hc).1 (rankTable innerSel colsW hcolsW hc).2
+      (toNat_get_rankTable innerSel colsW hcolsW hc)
+    have hm : outerSel.nnz.toUSize.toNat = outerSel.nnz :=
+      USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (SparseVector.Lemmas.Pattern.nnz_le outerSel) hnO)
+    refine eq_of_entries
+      (hI _ _ _ _ _ _ (hF _ _ _ _ _ _ hm _).1 (fun t ht hu => ((hF _ _ _ _ _ _ hm _).2 t ht hu).1) _ hμ').1
+      (fun i => ?_) (fun j => ?_) (fun j => ?_)
+    · exact congrArg (fun x : IndexArray (outerSel.nnz + 1) => x[i])
+        (submatrixPointers_eq_formula L outerSel innerSel hlp hlx hfit rowsW colsW hrowsW hcolsW hc hμ
+          _ _ _ _ _ _ _ _ rfl _ _ _)
+    · exact getElem_indices_of_fill L outerSel innerSel hfit.2.2 _
         (hI _ _ _ _ _ _ (hF _ _ _ _ _ _ hm _).1 (fun t ht hu => ((hF _ _ _ _ _ _ hm _).2 t ht hu).1) _ hμ').1
-        (fun i => ?_) (fun j => ?_) (fun j => ?_)
-      · exact congrArg (fun x : IndexArray (outerSel.nnz + 1) => x[i])
-          (submatrixPointers_eq_formula L outerSel innerSel hlp hlx hfit rowsW colsW hrowsW hcolsW hc hμ
-            _ _ _ _ _ _ _ _ rfl _ _ _)
-      · exact getElem_indices_of_fill L outerSel innerSel hfit.2.2 _
-          (hI _ _ _ _ _ _ (hF _ _ _ _ _ _ hm _).1 (fun t ht hu => ((hF _ _ _ _ _ _ hm _).2 t ht hu).1) _ hμ').1
-          (hI _ _ _ _ _ _ (hF _ _ _ _ _ _ hm _).1 (fun t ht hu => ((hF _ _ _ _ _ _ hm _).2 t ht hu).1) _ hμ').2 j
-      · refine (Tensor.Internal.getElem_gatherAtKernel _ _ _ _ hg j).trans ?_
-        rw [getElem_values_submatrixFormula]
-        refine congrArg (fun k => L.values[k]) (Fin.ext ?_)
-        exact ((hF _ _ _ _ _ _ hm _).2 j.1 _ _).1
+        (hI _ _ _ _ _ _ (hF _ _ _ _ _ _ hm _).1 (fun t ht hu => ((hF _ _ _ _ _ _ hm _).2 t ht hu).1) _ hμ').2 j
+    · refine (Tensor.Internal.getElem_gatherTensor _ _ j).trans ?_
+      rw [getElem_values_submatrixFormula]
+      refine congrArg (fun k => L.values[k]) (Fin.ext ?_)
+      exact getElem_ofBuffer_sources L outerSel innerSel _ (hF _ _ _ _ _ _ hm _).1 (hF _ _ _ _ _ _ hm _).2
+        hfit.2.2 _ j
   · cases h
 
 end CompressedLayout.Internal

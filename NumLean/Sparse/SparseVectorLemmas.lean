@@ -247,7 +247,7 @@ variable {X : Type} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat}
 theorem dot_eq_dot_toDense [CommRing K] [StarAddMonoid K] [TensorRingOps Ks K]
     [LawfulTensorRingOps Ks K] [Zero X] [HasFlatRepr.LawfulZero X Ks] (x : SparseVector X I)
     (y : Tensor X I) : x.dot y = (toDense x).dot y :=
-  Internal.dot_gatherAt_eq_dot (star_zero K) x.values x.indices x.pattern.sorted x.pattern.bounded y
+  Internal.dot_gather_eq_dot (star_zero K) x.values x.indices x.pattern.sorted x.pattern.bounded y
     (toDense x) (getElem_toDense_index x) (getElem_toDense_of_forall_ne x)
 
 end Dot

@@ -52,7 +52,7 @@ variable {ι κ μ : Type} [IndexInteger ι] [IndexInteger κ] [IndexInteger μ]
 /-- The sizes that the loops of the submatrix kernel form as `USize`s fit: the `nOuter + 1` pointers, the
 `nInner + 1` entries of the rank table and the `nnz` stored entries. The selections fit with them
 (`outerSel.nnz ≤ nOuter`, `innerSel.nnz ≤ nInner`). The one size test of a call; the gather of the values
-tests its own sizes (`Tensor.Internal.gatherAtKernel`). -/
+tests its own sizes (`Tensor.Internal.gatherBlocks`). -/
 def SubmatrixFit (nOuter nInner nnz : Nat) : Prop :=
   nOuter + 1 < USize.size ∧ nInner + 1 < USize.size ∧ nnz < USize.size
 

@@ -301,12 +301,13 @@ variable {X : Type} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat}
 
 /-- The sesquilinear dot product `∑ star xᵢ * yᵢ` of the sparse vector `x` with the dense vector `y`,
 conjugating `x` as `Tensor.dot` conjugates its left argument. Two kernels and no search: the entries of
-`y` at the stored positions are gathered (`Tensor.gatherAt`), then `tensorDot` takes the dot
+`y` at the stored positions are gathered (`Tensor.gather` through the lookup map of the stored positions), then `tensorDot` takes the dot
 product of the stored values with them, `O(nnz)`. At floats the value is that of `tensorDot` over the
 stored entries in increasing order of their positions, each entry's components in their flat order;
 the exact law is `Lemmas.dot_eq_dot_toDense`. -/
 def dot [RingOps K] [Star K] [TensorRingOps Ks K] (x : SparseVector X I) (y : Tensor X I) : K :=
-  x.values.dot ((y.reindex (J := Fin nI) rfl).gatherAt x.indices x.pattern.bounded)
+  x.values.dot ((y.reindex (J := Fin nI) rfl).gather
+    (⟨x.indices, x.pattern.bounded⟩ : Tensor.LookupMap x.nnz nI))
 
 end SparseVector
 
