@@ -15,6 +15,16 @@ example (A : CscMatrix Float64 (Fin 2) (Fin 4)) (i : Fin 2) (j : Fin 4) :
 example (A : CscMatrix Float64 (Fin 2 × Fin 3) (Fin 4)) (i : Fin 2 × Fin 3) (j : Fin 4) :
     (CscMatrix.toDense A)[i, j] = A[i, j] := CscMatrix.getElem_toDense A i j
 
+-- `toDense` is the formula, and compiled code runs the scatter through the stored positions
+example (A : CscMatrix Float64 (Fin 2) (Fin 4)) :
+    CscMatrix.toDense A = Tensor.ofFn fun ij => A[ij.1, ij.2] := by rw [CscMatrix.toDense]
+
+example : @CscMatrix.toDense = @CscMatrix.toDenseImpl := CscMatrix.Lemmas.toDense_eq_toDenseImpl
+
+-- the COO tensor of a CSC matrix is the transpose of that of the same layout read as CSR
+example (A : CscMatrix Float64 (Fin 2) (Fin 4)) :
+    A.toCoo = (CsrMatrix.toCoo (⟨A.layout⟩ : CsrMatrix Float64 (Fin 4) (Fin 2))).transpose := rfl
+
 -- the transpose moves no data
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) : A.transpose.layout = A.layout := rfl
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) : A.transpose.transpose = A := rfl

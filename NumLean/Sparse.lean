@@ -33,7 +33,6 @@ public import NumLean.Sparse.Internal.CooTensor.Kernels
 public import NumLean.Sparse.Internal.CooTensor.RunsSpec
 public import NumLean.Sparse.Internal.CooTensor.ToDense
 public import NumLean.Sparse.Internal.CooTensor.ToDenseSpec
-public import NumLean.Sparse.Internal.CscMatrix.Coo
 public import NumLean.Sparse.Internal.CscMatrix.ToDense
 public import NumLean.Sparse.Internal.CsrMatrix.Construct
 public import NumLean.Sparse.Internal.CsrMatrix.ToDense

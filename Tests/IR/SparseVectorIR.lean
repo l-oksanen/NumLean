@@ -95,8 +95,8 @@ run_meta do
   checkNestedDispatch ``addProbe ``SparseVector.Internal.addFormula
     (allow := ["Nat.shiftRight", "Nat.mul", "ctor_0[Prod.mk]"])
 
-@[noinline] def cscToDenseProbe (L : CompressedLayout Float64 7 9) : Tensor Float64 (Fin 9 × Fin 7) :=
-  CscMatrix.Internal.toDense L
+@[noinline] def cscToDenseProbe (A : CscMatrix Float64 (Fin 9) (Fin 7)) : Tensor Float64 (Fin 9 × Fin 7) :=
+  CscMatrix.toDense A
 
 run_meta do
   assertIRLacks ``cscToDenseProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)

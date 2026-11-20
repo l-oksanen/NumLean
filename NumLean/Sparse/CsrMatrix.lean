@@ -36,7 +36,8 @@ statement and no signature mentions a width.
 machine words (`IndexType.toUSize`), the bisection on `USize` positions over the unboxed index words, no
 allocation, and the matrix only read, so a loop that indexes it does not count references to it.
 `toSparseVector A` is the same matrix as a sparse vector over `I × J` (the row-major linear positions, `getElem_toSparseVector`). `toDense A : Tensor X (I × J)`
-has the entries `A[i, j]` (`getElem_toDense`); it is the scatter of `toSparseVector A`, a
+has the entries `A[i, j]` (`getElem_toDense`); compiled code runs `toDenseImpl`
+(`Lemmas.toDense_eq_toDenseImpl`), the scatter of `toSparseVector A`: a
 compiled expansion of the pointers and a compiled scatter, `O(nI * nJ + nnz)`, not `nI * nJ` searches
 (`toDense_toSparseVector`).
 
@@ -175,21 +176,41 @@ theorem getElem_toSparseVector (A : CsrMatrix X I J) (i : I) (j : J) :
     A.toSparseVector[(i, j)] = A[(i, j)] :=
   (CompressedLayout.Internal.get_toFin_eq_getElem_toLinear A.layout i j).symm
 
-/-- The dense matrix with the entries `A[i, j]`: the scatter of `toSparseVector A`, one expansion of the
-pointers into linear positions, then the scatter into zeros, `O(nI * nJ + nnz)` instead of `nI * nJ`
-searches. -/
-@[inline] def toDense (A : CsrMatrix X I J) : Tensor X (I × J) :=
+/-- The dense matrix with the entries `A[i, j]` (`getElem_toDense`). Compiled code runs `toDenseImpl`
+(`Lemmas.toDense_eq_toDenseImpl`): the scatter of `toSparseVector A`, one expansion of the pointers into
+linear positions, then the scatter into zeros, `O(nI * nJ + nnz)` instead of `nI * nJ` searches. -/
+def toDense (A : CsrMatrix X I J) : Tensor X (I × J) :=
+  Tensor.ofFn fun ij => A[ij.1, ij.2]
+
+/-- The run-time body of `toDense` (`Lemmas.toDense_eq_toDenseImpl`): the scatter of `toSparseVector A`
+(`SparseVector.toDense`). It is `@[inline]` and generic in `X`, so that a caller specialises it. -/
+@[inline] def toDenseImpl (A : CsrMatrix X I J) : Tensor X (I × J) :=
   SparseVector.toDense A.toSparseVector
+
+/-! ### Proof obligations
+
+The scatter of `toSparseVector A` has the entries `A[i, j]`. -/
+
+/-- Compiled code runs `toDense` as `toDenseImpl`. -/
+@[csimp] theorem Lemmas.toDense_eq_toDenseImpl : @toDense = @toDenseImpl := by
+  funext X I J Ks K nX nI nJ _ _ _ _ _ _ A
+  refine Tensor.Lemmas.ext fun ij => ?_
+  obtain ⟨i, j⟩ := ij
+  rw [toDense, toDenseImpl, Tensor.Lemmas.getElem_ofFn, SparseVector.Lemmas.getElem_toDense,
+    getElem_toSparseVector]
+
+/-! ### Laws of `toDense` -/
 
 /-- The dense matrix has the entries of the sparse one. -/
 @[simp] theorem getElem_toDense (A : CsrMatrix X I J) (i : I) (j : J) :
-    (toDense A)[(i, j)] = A[(i, j)] := by
-  rw [toDense, SparseVector.Lemmas.getElem_toDense, getElem_toSparseVector]
+    (toDense A)[(i, j)] = A[(i, j)] :=
+  Tensor.Lemmas.getElem_ofFn _ _
 
 /-- The scatter that `toDense` runs is the dense matrix. -/
 theorem toDense_toSparseVector (A : CsrMatrix X I J) :
     SparseVector.toDense A.toSparseVector = toDense A :=
-  rfl
+  Tensor.Lemmas.ext fun ij => by
+    rw [SparseVector.Lemmas.getElem_toDense, getElem_toSparseVector, getElem_toDense]
 
 /-- The entry of the dense matrix at a stored position `k` of the row `r` is `values[k]`. -/
 theorem getElem_toDense_index (A : CsrMatrix X I J) (r : Fin nI) (k : Fin A.nnz)

@@ -4,7 +4,6 @@ public import NumLean.Tensor.Internal.Compressed.Get
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Sparse.Internal.CscMatrix.ToDense
-public import NumLean.Sparse.Internal.CscMatrix.Coo
 public import NumLean.Sparse.CooTensorLemmas
 
 /-!
@@ -55,8 +54,9 @@ every `X` (`toDense_ofCoo`). `toCoo A` lists the stored entries at their row-maj
 `A[i, j]` is the stored value if `i` is stored in the column `j`, found by binary search in the
 column, and `0` otherwise. Compiled code reads through `getImpl` (`@[csimp]`), on machine words as for
 `CsrMatrix`. `toDense A : Tensor X (I × J)` has the entries `A[i, j]`
-(`getElem_toDense`); at run time it is a scatter of the values through the positions `positionsCompiled 1 nJ`
-(the position of `(i, j)` is `toFin j + nJ * toFin i`): distinct, but not sorted.
+(`getElem_toDense`); compiled code runs `toDenseImpl` (`Lemmas.toDense_eq_toDenseImpl`), a scatter of the values
+through the positions `positionsCompiled 1 nJ` (the position of `(i, j)` is `toFin j + nJ * toFin i`): distinct,
+but not sorted.
 -/
 
 @[expose] public section
@@ -159,18 +159,40 @@ instance : GetElem (CscMatrix X I J) (I × J) X (fun _ _ => True) where
 
 theorem getElem_eq_get (A : CscMatrix X I J) (i : I) (j : J) : A[(i, j)] = A.get i j := rfl
 
-/-- The dense matrix with the entries `A[i, j]`: a scatter of the values into zeros through the row-major
-positions `toFin j + nJ * toFin i` of the stored entries (`CompressedPattern.Internal.positionsCompiled`, compiled), `O(nI * nJ + nnz)`
-instead of `nI * nJ` searches. The positions are distinct but not sorted, so the kernel needs only the
-distinctness. It is `@[inline]` and generic in `X`, so that a caller specialises it; where a size does not fit a
-`USize` the entries are the searches. Its meaning is `getElem_toDense`. -/
-@[inline] def toDense (A : CscMatrix X I J) : Tensor X (I × J) :=
+/-- The dense matrix with the entries `A[i, j]` (`getElem_toDense`). Compiled code runs `toDenseImpl`
+(`Lemmas.toDense_eq_toDenseImpl`): a scatter of the values into zeros through the row-major positions
+`toFin j + nJ * toFin i` of the stored entries, `O(nI * nJ + nnz)` instead of `nI * nJ` searches. -/
+def toDense (A : CscMatrix X I J) : Tensor X (I × J) :=
+  Tensor.ofFn fun ij => A[ij.1, ij.2]
+
+/-- The run-time body of `toDense` (`Lemmas.toDense_eq_toDenseImpl`): the scatter of the values through the
+row-major positions of the stored entries (`CompressedPattern.Internal.positionsCompiled`, compiled). The
+positions are distinct but not sorted, so the kernel needs only the distinctness. It is `@[inline]` and
+generic in `X`, so that a caller specialises it; where a size does not fit a `USize` the entries are the
+searches. -/
+@[inline] def toDenseImpl (A : CscMatrix X I J) : Tensor X (I × J) :=
   Internal.toDense A.layout
+
+/-! ### Proof obligations
+
+The scatter has the entries `A[i, j]`: it is `Internal.toDenseFormula`, the entries are the searches. -/
+
+/-- Compiled code runs `toDense` as `toDenseImpl`. -/
+@[csimp] theorem Lemmas.toDense_eq_toDenseImpl : @toDense = @toDenseImpl := by
+  funext X I J Ks K nX nI nJ _ _ _ _ _ _ A
+  refine Tensor.Lemmas.ext fun ij => ?_
+  rw [toDense, toDenseImpl, Tensor.Lemmas.getElem_ofFn, Internal.toDense]
+  refine Eq.trans ?_ (congrArg (fun t => t[ij])
+    (IndexArray.Internal.withStorage_eq _ _ _ _)).symm
+  rw [Internal.toDenseFormula, Tensor.Lemmas.getElem_ofFn]
+  rfl
+
+/-! ### Laws of `toDense` -/
 
 /-- The dense matrix has the entries of the sparse one. -/
 @[simp] theorem getElem_toDense (A : CscMatrix X I J) (i : I) (j : J) :
     (toDense A)[(i, j)] = A[(i, j)] :=
-  Internal.getElem_toDense A.layout i j
+  Tensor.Lemmas.getElem_ofFn _ _
 
 /-- The entry of the dense matrix at a stored position `k` of the column `c` is `values[k]`. -/
 theorem getElem_toDense_index (A : CscMatrix X I J) (c : Fin nJ) (k : Fin A.nnz)
@@ -275,11 +297,11 @@ theorem toDense_addSamePattern [Add X] [HasFlatRepr.LawfulAdd X Ks] (A B : CscMa
 end Ops
 
 /-- The stored entries as a COO tensor over `I × J`: the entry `k` is `values[k]` at the row-major
-position `toFin j + nJ * toFin i` of the entry (row `i = indices[k]`, column `j = outer k`),
-`CompressedPattern.Internal.positionsCompiled 1 nJ`. The positions are distinct, not sorted. -/
+position `toFin j + nJ * toFin i` of the entry (row `i = indices[k]`, column `j = outer k`). It is the
+`CooTensor.transpose` of the entries of the same layout read as a CSR matrix over `J × I`
+(`CsrMatrix.toCoo`). The positions are distinct, not sorted. -/
 def toCoo (A : CscMatrix X I J) : CooTensor X (I × J) :=
-  ⟨A.nnz, CompressedPattern.Internal.positionsCompiled A.pattern 1 nJ (nI * nJ) (CompressedPattern.Lemmas.columnMajor_lt A.pattern),
-    CompressedPattern.Internal.bounded_positionsCompiled A.pattern _ _ _ _, A.values⟩
+  (CsrMatrix.toCoo (⟨A.layout⟩ : CsrMatrix X J I)).transpose
 
 end CscMatrix
 

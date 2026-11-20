@@ -116,13 +116,7 @@ theorem getElem_toDense_transpose [Zero X] (A : CscMatrix X I J) (i : I) (j : J)
 transposed CSR matrix: `toCoo_eq_transpose`. So `toDense_toCoo` follows from the CSR statement. -/
 
 /-- The COO tensor of a CSC matrix is `CooTensor.transpose` of the COO tensor of its transpose. -/
-theorem toCoo_eq_transpose (A : CscMatrix X I J) : A.toCoo = A.transpose.toCoo.transpose := by
-  have hi : A.toCoo.indices = A.transpose.toCoo.transpose.indices :=
-    IndexArray.Lemmas.ext fun k =>
-      (CompressedPattern.Lemmas.getElem_columnMajor_eq_swap A.pattern k).trans ((congrArg (NumLean.Internal.swapPosition nJ nI) (CompressedPattern.Lemmas.getElem_toLinear A.pattern k).symm).trans
-        (IndexArray.Lemmas.getElem_map _ _ _ _ k).symm)
-  show CooTensor.mk _ _ _ _ = CooTensor.mk _ _ _ _
-  congr 1
+theorem toCoo_eq_transpose (A : CscMatrix X I J) : A.toCoo = A.transpose.toCoo.transpose := rfl
 
 section Lawful
 

@@ -9,7 +9,7 @@ public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
 /-!
 # `CscMatrix`: the row-major positions of the stored entries
 
-The facts behind `CscMatrix.toDense` (`NumLean/Sparse/CscMatrix.lean`). The stored position `k` of the
+The facts behind `CscMatrix.toDenseImpl` (`NumLean/Sparse/CscMatrix.lean`). The stored position `k` of the
 column `c` (`outer k`) with the row `indices[k]` is at the row-major position `c + nJ * indices[k]` of
 `I × J` (`toFin (i, j) = toFin j + nJ * toFin i` of `IndexType`): it is `positions 1 nJ`, and it is below
 `nI * nJ`. The positions of different entries are different (`eq_of_columnMajor_eq`), but they are not sorted.
@@ -75,7 +75,7 @@ variable {X : Type u} {I : Type v} {J : Type w} {Ks : Type} {K : Type} {nX nI nJ
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
   [IndexType J nJ] [Zero X]
 
-/-- The meaning of `CscMatrix.toDense`: the entry at `(i, j)` is the stored value found by the search in the
+/-- The meaning of `CscMatrix.toDense`, the entries by search: the entry at `(i, j)` is the stored value found by the search in the
 column `j`, `0` if there is none. The cold branch of the size rule and the fallback of the kernel. -/
 @[noinline] def toDenseFormula (L : CompressedLayout X nJ nI) : Tensor X (I × J) :=
   Tensor.ofFn fun ij => L.get (toFin ij.2) (toFin ij.1)
@@ -150,22 +150,11 @@ theorem toDenseArray_eq (L : CompressedLayout X nJ nI) (s : Store ι) (hs : size
 
 /-- The dense matrix of a layout: the size rule and one match on the storage of the row-major positions of
 the stored entries, whose branch runs `toDenseArray`. The function passed to `withStorage` is one call.
-`CscMatrix.toDense` is this definition. -/
+`CscMatrix.toDenseImpl` is this definition. -/
 @[inline] def toDense (L : CompressedLayout X nJ nI) : Tensor X (I × J) :=
   withStorage (CompressedPattern.Internal.positionsCompiled L.pattern 1 nJ (nI * nJ) (CompressedPattern.Lemmas.columnMajor_lt L.pattern))
     (fun _ => toDenseFormula L) (fun s hs _ hlx => toDenseArray L s hs hlx)
     (fun s hs _ hlx => toDenseArray_eq L s hs hlx)
-
-/-- `toDense` is its formula. -/
-theorem toDense_eq (L : CompressedLayout X nJ nI) :
-    toDense (I := I) (J := J) L = toDenseFormula L :=
-  withStorage_eq _ _ _ _
-
-/-- The entry at `(i, j)` is the stored value found by the search in the column `j`, `0` if there is none. -/
-theorem getElem_toDense (L : CompressedLayout X nJ nI) (i : I) (j : J) :
-    (toDense (I := I) (J := J) L)[(i, j)] = L.get (toFin j) (toFin i) := by
-  rw [toDense_eq, toDenseFormula]
-  exact Tensor.Lemmas.getElem_ofFn _ _
 
 end CscMatrix.Internal
 

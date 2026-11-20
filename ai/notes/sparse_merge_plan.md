@@ -1646,6 +1646,8 @@ every deletion with the declaration that replaces it.
 
 s13: `CompressedPattern.positions` (the one-call wrapper of `Internal.positions` with `Lemmas.getElem_positions` and `Lemmas.bounded_positions`) is renamed `CompressedPattern.Internal.positionsCompiled`, with `Internal.getElem_positionsCompiled` and `Internal.bounded_positionsCompiled`: a compiled function that must stay a call (the IR tests name it), now in an `Internal` namespace. The `Internal` name `positions` was taken by the inline dispatch. Deleted with the Linear/Segment/CompressByInner files' public-named declarations (replaced by the `Internal` ones below): `CompressedPattern.Lemmas.sorted_toLinear`, `bounded_toLinear` (about the old `positions`; replaced by `Internal.sorted_linearIndices`, `bounded_linearIndices`, `sorted_positions`, `bounded_positions_linear`), `CompressedPattern.Lemmas.pointers_ofLinear`, `mem_segment_ofLinear`, `bounded_outerOfLinear`, `monotone_outerOfLinear` (now `CompressedPattern.Internal.…`), `CompressedLayout.Lemmas.entry_segment` (now `CompressedLayout.Internal.entry_segment`), and the tier-3 `CompressedLayout.compressByInner`, which is now the formula in `Sparse/Compressed.lean`.
 
+s14: `CscMatrix.Internal.toDense_eq` and `CscMatrix.Internal.getElem_toDense` (`Sparse/Internal/CscMatrix/ToDense.lean`) are deleted: they restated the law of `CscMatrix.toDense`. `CscMatrix.Internal.toDense` (the scatter kernel) and `toDenseFormula` (its cold branch) stay; `CscMatrix.Lemmas.toDense_eq_toDenseImpl` is proved from `IndexArray.Internal.withStorage_eq` and `Tensor.Lemmas.getElem_ofFn`, and `CscMatrix.getElem_toDense` from `Tensor.Lemmas.getElem_ofFn`.
+
 #### 2. Moved and renamed declarations
 
 - `CompressedPattern.Internal.toNat_add_one_le` (`Tensor/Internal/Compressed/SearchSegment.lean`): moved to `USize.toNat_add_one_le` in `NumLean/Mathlib/Data/UInt.lean`, same statement; core, Batteries and Mathlib have no such lemma (searched `USize.toNat_add_one`, `toNat_add_le`, grep of `.lake/packages`). Uses renamed.
@@ -1673,6 +1675,13 @@ s13 (`Sparse/Compressed.lean`). `CP.Lemmas` is `NumLean.CompressedPattern.Lemmas
 - The proofs moved under `Internal` (new names, same statements except where said): `CompressedPattern.Internal.{linear_lt, linear_lt_mul_one, linearIndices (new), getElem_linearIndices, sorted_linearIndices, bounded_linearIndices, positions_eq_linearIndices, sorted_positions, bounded_positions_linear, findSorted_linearIndices, div_lt_of_linear, mod_lt_of_linear, outerOfLinear, bounded_outerOfLinear, monotone_outerOfLinear, pointersOfLinear, indicesOfLinear, mem_segment_ofLinear, valid_ofLinear, ofLinear, nnz_ofLinear, pointers_ofLinear, getElem_indices_ofLinear, outer_ofLinear, getElem_linearIndices_ofLinear, linearIndices_ofLinear, segmentIndices, sorted_segmentIndices (new), getElem_segmentIndices, positionsCompiled, getElem_positionsCompiled, bounded_positionsCompiled}` and `CompressedLayout.Internal.{ofLinear, get_ofLinear, segmentView, segmentValues, getElem_segmentValues, entry_segment}`. The `Internal` `ofLinear` pair is the same term as the public one, so that the formula and the kernel of `compressByInner` (`Internal.compressByInnerFormula`, `compressByInnerKernel_eq`) do not depend on tier 1; `Internal.compressByInnerFormula` and `Pattern.filter`'s body are the same term as the public formula up to `Pattern.Lemmas.val_getElem_filter`.
 - Uses updated: `CscMatrix.toCoo`, `Internal/CscMatrix/{ToDense,Coo}.lean` (`CompressedPattern.Internal.positionsCompiled`, `getElem_positionsCompiled`, `bounded_positionsCompiled`), `Internal/SparseMatrixSubmatrix/{Formula,Segments}.lean` (`CompressedLayout.ofLinear` written in full inside the `Internal` namespace, `Internal.outerOfLinear`), and the tests `Tests/Tensor/Compressed{Kernels,Pattern}Run.lean` and `Tests/IR/SparseVectorIR.lean` (the size call `CompressedPattern.positions._redArg` is now `CompressedPattern.Internal.positionsCompiled._redArg`; the assertions are unchanged).
 
+s14 (item 2 for `Sparse/CsrMatrix.lean` and `Sparse/CscMatrix.lean`, record 4(a)). `get` of both formats already read `A.layout.get` (`getImpl`, `Internal.getCold`, `get_eq_getImpl` unchanged); `row`, `col`, `toSparseVector`, `ofSparseVector` and `ofCoo` already had public bodies (s11, s13). New in this step:
+
+- `CsrMatrix.toDense A := Tensor.ofFn fun ij => A[ij.1, ij.2]` (no longer `@[inline]`; irreducible after its laws, as before); new `CsrMatrix.toDenseImpl A := SparseVector.toDense A.toSparseVector` (`@[inline]`), with `@[csimp] CsrMatrix.Lemmas.toDense_eq_toDenseImpl`. `CsrMatrix.getElem_toDense` is `Tensor.Lemmas.getElem_ofFn`; `toDense_toSparseVector` is proved from `SparseVector.Lemmas.getElem_toDense` and `getElem_toSparseVector` (it was `rfl`).
+- `CscMatrix.toDense A := Tensor.ofFn fun ij => A[ij.1, ij.2]`; new `CscMatrix.toDenseImpl A := Internal.toDense A.layout` (`@[inline]`), with `@[csimp] CscMatrix.Lemmas.toDense_eq_toDenseImpl`.
+- `CscMatrix.toCoo A := (CsrMatrix.toCoo (⟨A.layout⟩ : CsrMatrix X J I)).transpose`: its body named `CompressedPattern.Internal.positionsCompiled`. It now costs one extra compiled `IndexArray.map` over the positions (the CSR positions, then the swap); no IR test names `CscMatrix.toCoo`. `CscMatrix.toCoo_eq_transpose` is now `rfl`.
+- Tests: `Tests/IR/SparseVectorIR.lean`, `cscToDenseProbe` takes a `CscMatrix Float64 (Fin 9) (Fin 7)` and is `CscMatrix.toDense A` (it was `CscMatrix.Internal.toDense L`); the assertions are unchanged. `Tests/Sparse/CsrMatrix.lean` and `CscMatrix.lean` have examples of the formula, the csimp lemma and (CSC) the `toCoo` body.
+
 #### 3. Moved, renamed and deleted files
 
 
@@ -1684,6 +1693,8 @@ s13 (`Sparse/Compressed.lean`). `CP.Lemmas` is `NumLean.CompressedPattern.Lemmas
   - to `Tests/SmallTensor/`: `BlockLayout`, `BlockLayoutRun`;
   - to `Tests/IR/`: `BlockMatrixProductIR`, `CompressedIR`, `CooTensorIR`, `GatherIR`, `IndexArrayIR`, `SparseMatrixDiagonalIR`, `SparseMatrixProductIR`, `SparseMatrixSubmatrixIR`, `SparseMatrixSymmetryIR`, `SparseVectorIR`, `DispatchCheck`.
 - `scripts/bench_spmv.sh`, `bench_bsrmv.sh` and `bench_select.sh` are deleted (with the untracked `scripts/__pycache__`); `scripts/bench_sparse.sh <spmv|bsrmv|select> [c_baseline.sh options]` replaces them, with the same help text, gate and exit codes, and exit 2 for a missing or unknown benchmark. The three `.budget` files, `Benchmarks/SparseBenchmark.lean` and `NumLean/README.md` name the new script.
+
+s14: deleted `NumLean/Sparse/Internal/CscMatrix/Coo.lean` (its only theorem, `CompressedPattern.Lemmas.getElem_columnMajor_eq_swap`, was used by the proof of `toCoo_eq_transpose`, which is `rfl` now); `Sparse.lean` and `Sparse/CscMatrix.lean` drop the import.
 
 #### 4. Details settled in the phase
 
@@ -2676,6 +2687,11 @@ s13: the run-time bodies of `Sparse/Compressed.lean`.
 - `CompressedPattern.toLinearImpl` (`@[csimp] Lemmas.toLinear_eq_toLinearImpl`): `Internal.positionsCompiled`, the one-call wrapper of the expansion dispatch. IR: unchanged. `Tests/IR/SparseVectorIR.lean`, probe `cscToDenseProbe`, still checks the size call, now named `CompressedPattern.Internal.positionsCompiled._redArg` (the same compiled function, renamed), and `Tests/IR/CompressedIR.lean`, probe `positionsProbe`, is unchanged.
 - `CompressedLayout.compressByInnerImpl` (`@[csimp] Lemmas.compressByInner_eq_compressByInnerImpl`): `Internal.compressByInner`. IR: `Tests/IR/CompressedIR.lean`, probe `compressByInnerProbe := CompressedLayout.Internal.compressByInner L`, is unchanged and passes (no `app `, `pap `, `IndexInteger.mk` in the family without its closed constants; `ureadUInt32`, `ureadUInt64`, `Tensor.Internal.radixSortAt?`, `IndexArray.Internal.gather`, `Tensor.Internal.gatherAtKernel`, `CompressedPattern.Internal.positions`, `Tensor.countOffsets`; `checkDispatch … CompressedLayout.Internal.compressByInnerFormula`). The kernel calls `Internal.positionsCompiled`, as it called the wrapper before.
 
+s14: the run-time bodies of `Sparse/CsrMatrix.lean` and `Sparse/CscMatrix.lean`. The bodies of `toDense`, `get`, `row`, `col`, `toSparseVector`, `ofSparseVector`, `ofCoo`, `toCoo` have no `Internal.` name. What stays: `getImpl`/`Internal.getCold` (unchanged, IR in `Tests/IR/SparseAccessIR.lean` (e)), and
+
+- `CsrMatrix.toDenseImpl` (`@[csimp] Lemmas.toDense_eq_toDenseImpl`): `SparseVector.toDense A.toSparseVector`, no `Internal.` name; its kernel is the one of `toSparseVector`/`SparseVector.toDenseImpl` (IR: `SparseVectorIR.lean`, `toDenseProbe`).
+- `CscMatrix.toDenseImpl` (`@[csimp] Lemmas.toDense_eq_toDenseImpl`): `Internal.toDense`. IR: `Tests/IR/SparseVectorIR.lean`, probe `cscToDenseProbe A := CscMatrix.toDense A` on `Fin 9`, `Fin 7`: family without `app `, `pap `, `IndexInteger.mk` (unboxed), the dispatch loops with the cold branch `CscMatrix.Internal.toDenseFormula`, and the size call `CompressedPattern.Internal.positionsCompiled._redArg`. Assertions unchanged and passing through the csimp route.
+
 #### 6. Outputs
 
 (Appended by the steps: the build output of each step.)
@@ -2701,6 +2717,8 @@ s9: `lake build NumLean.Sparse Tests.IR.SparseVectorIR Tests.IR.SparseAccessIR T
 s11: `lake build NumLean.Sparse.CooTensorLemmas NumLean.Sparse.CsrCscConversion NumLean.Sparse.CscMatrixLemmas Tests.IR.CooTensorIR Tests.Sparse.CooTensor Tests.Sparse.CooTensorRun Tests.Sparse.CooTensorCompressRun` succeeds with no warning, the IR assertions unchanged. `lake build NumLeanAll Tests` succeeds (8468 jobs, no warning) and `lake test` passes.
 
 s12: `lake build NumLeanAll Tests` succeeds (8468 jobs, no warning).
+
+s14: `lake build NumLean.Sparse.CscMatrix Tests.IR.SparseVectorIR Tests.IR.SparseAccessIR Tests.Sparse.CsrMatrix Tests.Sparse.CscMatrix` succeeds, the IR assertions unchanged (`cscToDenseProbe` now calls the tier-1 `CscMatrix.toDense`). `lake build NumLeanAll Tests` succeeds (8470 jobs, no warning). `grep -n 'Internal\.' NumLean/Sparse/CsrMatrix.lean NumLean/Sparse/CscMatrix.lean` shows imports, proofs, `getImpl`/`Internal.getCold`, `CscMatrix.toDenseImpl` and docstring paths.
 
 ## Phase 7: Names, layout, records
 

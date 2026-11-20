@@ -44,6 +44,12 @@ example (A : CsrMatrix Float64 (Fin 2) (Fin 4 × Fin 5)) (i : Fin 2) (a : Fin 4)
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) :
     SparseVector.toDense A.toSparseVector = CsrMatrix.toDense A := CsrMatrix.toDense_toSparseVector A
 
+-- `toDense` is the formula, and compiled code runs the scatter of `toSparseVector`
+example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) :
+    CsrMatrix.toDense A = Tensor.ofFn fun ij => A[ij.1, ij.2] := by rw [CsrMatrix.toDense]
+
+example : @CsrMatrix.toDense = @CsrMatrix.toDenseImpl := CsrMatrix.Lemmas.toDense_eq_toDenseImpl
+
 -- the stored entry `k` of the row `r` is read back from the dense matrix
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) (r : Fin 2) (k : Fin A.nnz)
     (h1 : A.pattern.start r ≤ k.1) (h2 : k.1 < A.pattern.stop r) :
