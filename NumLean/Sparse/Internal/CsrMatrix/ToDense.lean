@@ -30,7 +30,7 @@ variable {X : Type u} {I : Type v} {J : Type w} {Ks : Type} {K : Type} {nX nI nJ
 theorem get_toFin_eq_getElem_toLinear (L : CompressedLayout X nI nJ) (i : I) (j : J) :
     L.get (toFin i) (toFin j) =
       (⟨L.pattern.toLinear, L.values⟩ : SparseVector X (I × J))[(i, j)] := by
-  rw [SparseVector.getElem_eq_get, SparseVector.Internal.get_eq_entry, CompressedLayout.Lemmas.get_eq_entry]
+  rw [SparseVector.Lemmas.getElem_eq_get, SparseVector.Internal.get_eq_entry, CompressedLayout.Lemmas.get_eq_entry]
   exact congrArg _ (CompressedPattern.Lemmas.findSorted_toLinear L.pattern (toFin i) (toFin j)).symm
 
 /-- The entry at a stored position of the segment `o` is its value. -/

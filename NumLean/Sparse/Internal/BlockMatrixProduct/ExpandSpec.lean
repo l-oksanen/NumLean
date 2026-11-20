@@ -109,11 +109,11 @@ theorem getElem_toDense_expandedCoo (i : I) (a : Fin m) (j : J) (b : Fin n) :
   · obtain ⟨k, hk⟩ := hs
     rw [getElem_toDense_expandedCoo_of_stored A i a j b k hk,
       ← IndexType.fromFin_eq_of_val (i, j) _ (A.pattern.toLinear.bounded k) hk]
-    exact congrArg (·[a, b]) (SparseVector.getElem_toDense_index A.toSparseVector k).symm
+    exact congrArg (·[a, b]) (SparseVector.Lemmas.getElem_toDense_index A.toSparseVector k).symm
   · have hne : ∀ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices[k] ≠ (toFin (i, j)).1 :=
       fun k hk => hs ⟨k, hk⟩
     rw [getElem_toDense_expandedCoo_of_forall_ne A i a j b hne,
-      SparseVector.getElem_toDense_of_forall_ne A.toSparseVector (i, j) hne]
+      SparseVector.Lemmas.getElem_toDense_of_forall_ne A.toSparseVector (i, j) hne]
     exact (SmallTensorOps.get_const (s := h(m, n)) 0 (ix2 a b)).symm
 
 end Internal

@@ -25,6 +25,13 @@ at the `USize` position `v` (the caller's `IndexType.toUSize i`), and `getUSize_
 the values) by `fitsWord` (`IndexArray.Internal.fits`, the constant `true` at run time), and the length `nI`, the
 size of no store, by the exact test `fitsUSize` (one comparison of scalars, the one that remains). Where the test fails the caller
 runs the `Nat` search of `get` (`SparseVector.Internal.getCold`).
+
+`SparseVector.getImpl` (`Lemmas.get_eq_getImpl`, `@[csimp]`) is the run-time body of `get`: the index goes through
+`IndexType.toUSize`, `getFit` is tested, and the read is `getUSize` (machine words, bisection on `USize` positions, no
+allocation); where the test fails it calls `SparseVector.Internal.getCold`, the `Nat` search of `get` with its
+arguments borrowed. `getCold` is `@[noinline]` and written out as more than one call, so that its specialisation stays
+a call: a specialisation that is one call is inlined into the caller, and `findSorted` takes the positions owned, so a
+caller's loop would count references to the vector. The index conversion `toFin` is in it, out of the caller.
 -/
 
 @[expose] public section

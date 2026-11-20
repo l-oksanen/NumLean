@@ -8,7 +8,7 @@ public import NumLean.Sparse.Internal.CooTensor.Kernels
 public import NumLean.Sparse.Internal.CooTensor.CompressDispatch
 public import NumLean.Sparse.Internal.CooTensor.ToDenseSpec
 public import NumLean.Sparse.Internal.CooTensor.Compress
-public import NumLean.Sparse.SparseVector
+public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.Internal.SparseVector.GetEntry
 public import NumLean.Storage.HasFlatRepr.Lawful
 
@@ -230,7 +230,7 @@ def toSparseVector (x : CooTensor X I) : SparseVector X I :=
 /-- The entry of the sparse vector is the sum of the entries of `x` at the index. Exact. -/
 theorem getElem_toSparseVector (x : CooTensor X I) (i : I) :
     (toSparseVector x)[i] = (toDense x)[i] := by
-  rw [SparseVector.getElem_eq_get, SparseVector.Internal.get_eq_entry]
+  rw [SparseVector.Lemmas.getElem_eq_get, SparseVector.Internal.get_eq_entry]
   refine Internal.entry_findSorted _ (sorted_compress x) _ _ _ (fun j hj => ?_) (fun h => ?_)
   · exact (getElem_values_compress x j).trans
       (by rw [IndexType.fromFin_eq_of_val i _ ((compress x).bounded j) hj])
@@ -241,7 +241,7 @@ theorem getElem_toSparseVector (x : CooTensor X I) (i : I) :
 /-- The dense tensor of `toSparseVector x` is that of `x`. Exact. -/
 theorem toDense_toSparseVector (x : CooTensor X I) :
     SparseVector.toDense (toSparseVector x) = toDense x :=
-  Tensor.Lemmas.ext fun i => by rw [SparseVector.getElem_toDense, getElem_toSparseVector]
+  Tensor.Lemmas.ext fun i => by rw [SparseVector.Lemmas.getElem_toDense, getElem_toSparseVector]
 
 end Compress
 

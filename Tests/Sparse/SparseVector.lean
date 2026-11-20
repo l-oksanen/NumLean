@@ -30,19 +30,19 @@ def x : SparseVector Float64 (Fin 5) :=
 
 example (k : Fin x.nnz) :
     (SparseVector.toDense x)[(fromFin ⟨x.indices[k], x.pattern.bounded k⟩ : Fin 5)] = x.values[k] :=
-  SparseVector.getElem_toDense_index x k
+  SparseVector.Lemmas.getElem_toDense_index x k
 
 example (i : Fin 5) (h : ∀ k : Fin x.nnz, x.indices[k] ≠ i.1) : x[i] = 0 :=
-  SparseVector.getElem_of_forall_ne x i h
+  SparseVector.Lemmas.getElem_of_forall_ne x i h
 
 example (i : Fin 5) : (SparseVector.toDense x)[i] = x[i] := by simp
 
 example (i : Fin 5) (h : ∀ k : Fin x.nnz, x.indices[k] ≠ i.1) : (SparseVector.toDense x)[i] = 0 := by
-  simp [SparseVector.getElem_of_forall_ne x i h]
+  simp [SparseVector.Lemmas.getElem_of_forall_ne x i h]
 
 example : SparseVector.mk? (I := Fin 5) positions (Tensor.ofFn fun _ : Fin 2 => (1 : Float64)) =
     some ⟨⟨2, positions, positions_sorted, positions_bounded⟩, Tensor.ofFn fun _ => 1⟩ :=
-  SparseVector.mk?_eq_some _ _ positions_sorted positions_bounded
+  SparseVector.Lemmas.mk?_eq_some _ _ positions_sorted positions_bounded
 
 end NumLean.Tests.SparseVector
 
@@ -54,11 +54,11 @@ def dense : Tensor Float64 (Fin 5) :=
 
 example : (SparseVector.ofDense dense).nnz =
     (Finset.univ.filter fun i : Fin 5 => !(dense[i] == 0) = true).card :=
-  SparseVector.nnz_ofDense dense
+  SparseVector.Lemmas.nnz_ofDense dense
 
 -- a type whose `==` is lawful: `ofDense` stores the vector
 example (x : Tensor UInt64 (Fin 5)) : SparseVector.toDense (SparseVector.ofDense x) = x :=
-  SparseVector.toDense_ofDense x
+  SparseVector.Lemmas.toDense_ofDense x
 
 -- the definitions are the formulas; compiled code runs the kernels
 example (x : SparseVector Float64 (Fin 5)) : SparseVector.toDense x = Tensor.ofFn fun i => x[i] := by
@@ -74,32 +74,32 @@ example : @SparseVector.add = @SparseVector.addImpl := SparseVector.Lemmas.add_e
 example : @SparseVector.axpy = @SparseVector.axpyImpl := SparseVector.Lemmas.axpy_eq_axpyImpl
 
 -- `x + y` is stored on the union of the patterns; in `x + x` every stored position is on both sides
-example : (x + x).pattern = x.pattern.union x.pattern := SparseVector.pattern_add x x
+example : (x + x).pattern = x.pattern.union x.pattern := SparseVector.Lemmas.pattern_add x x
 
 example (i : Fin 5) (h : i.1 ∈ x.pattern.union x.pattern) :
     (x + x)[i] = if i.1 ∈ x.pattern then (if i.1 ∈ x.pattern then x[i] + x[i] else x[i]) else x[i] :=
-  SparseVector.getElem_add_of_mem x x i h
+  SparseVector.Lemmas.getElem_add_of_mem x x i h
 
 -- the dot product with a dense vector over the exact scalars `ℝ` and `ℂ`
 example (x : SparseVector ℝ (Fin 5)) (y : Tensor ℝ (Fin 5)) :
     x.dot y = (SparseVector.toDense x).dot y :=
-  SparseVector.dot_eq_dot_toDense x y
+  SparseVector.Lemmas.dot_eq_dot_toDense x y
 
 example (x : SparseVector ℂ (Fin 5)) (y : Tensor ℂ (Fin 5)) :
     x.dot y = (SparseVector.toDense x).dot y :=
-  SparseVector.dot_eq_dot_toDense x y
+  SparseVector.Lemmas.dot_eq_dot_toDense x y
 
 -- the merge over `ℝ`: `toDense_add` and, on the same pattern, `addSamePattern_eq_add`
 example (x y : SparseVector ℝ (Fin 5)) :
     SparseVector.toDense (x + y) = SparseVector.toDense x + SparseVector.toDense y :=
-  SparseVector.toDense_add x y
+  SparseVector.Lemmas.toDense_add x y
 
 example (x y : SparseVector ℝ (Fin 5)) (h : x.pattern = y.pattern) :
     x.addSamePattern y h = x + y :=
-  SparseVector.addSamePattern_eq_add x y h
+  SparseVector.Lemmas.addSamePattern_eq_add x y h
 
 example (x y : SparseVector ℝ (Fin 5)) :
-    (x + y).pattern = x.pattern.union y.pattern := SparseVector.pattern_add x y
+    (x + y).pattern = x.pattern.union y.pattern := SparseVector.Lemmas.pattern_add x y
 
 -- at floats `+` is the merge with no exact law
 example (y : SparseVector Float64 (Fin 5)) : SparseVector Float64 (Fin 5) := x + y

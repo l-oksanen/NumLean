@@ -202,7 +202,7 @@ theorem getElem_col [HasDefaultFlatRepr K Ks] (A : CscMatrix X I J) (i : I) (j :
 /-- The dense vector of the column `j` is the column `j` of the dense matrix. -/
 theorem getElem_toDense_col [HasDefaultFlatRepr K Ks] (A : CscMatrix X I J) (i : I) (j : J) :
     (SparseVector.toDense (A.col j : SparseVector X I))[i] = (toDense A)[(i, j)] := by
-  rw [SparseVector.getElem_toDense, getElem_col, getElem_toDense]
+  rw [SparseVector.Lemmas.getElem_toDense, getElem_col, getElem_toDense]
 
 /-- The matrix of a COO tensor over `I × J`: the entries are summed and sorted column-major by one
 `CooTensor.compress` of the entries with swapped positions (`Internal.transposeCoo`), and read as a CSC

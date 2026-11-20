@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.SparseVector
+public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.Internal.SparseVector.GetEntry
 public import NumLean.Tensor.ViewLemmas
 
@@ -120,7 +120,7 @@ def segment (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) : SparseVect
 /-- The entry of the segment `o` at `j` is the entry of the layout at `(o, toFin j)`. -/
 theorem Lemmas.getElem_segment (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (j : J) :
     (L.segment o : SparseVector X J)[j] = L.get o (toFin j) := by
-  rw [CompressedLayout.Lemmas.get_eq_entry, SparseVector.getElem_eq_get, SparseVector.Internal.get_eq_entry]
+  rw [CompressedLayout.Lemmas.get_eq_entry, SparseVector.Lemmas.getElem_eq_get, SparseVector.Internal.get_eq_entry]
   exact entry_segment L o (toFin j).1
 
 end CompressedLayout

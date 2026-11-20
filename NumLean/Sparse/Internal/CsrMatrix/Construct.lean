@@ -33,7 +33,7 @@ theorem get_toFin_ofLinear (q : SparseVector.Pattern (nI * nJ)) (values : Tensor
     (i : I) (j : J) :
     (CompressedLayout.ofLinear q values).get (toFin i) (toFin j) =
       (⟨q, values⟩ : SparseVector X (I × J))[(i, j)] := by
-  rw [CompressedLayout.Lemmas.get_ofLinear, SparseVector.getElem_eq_get, SparseVector.getElem_eq_get,
+  rw [CompressedLayout.Lemmas.get_ofLinear, SparseVector.Lemmas.getElem_eq_get, SparseVector.Lemmas.getElem_eq_get,
     SparseVector.Internal.get_eq_entry, SparseVector.Internal.get_eq_entry]
   rfl
 
@@ -51,7 +51,7 @@ theorem toDense_ofSparseVector (x : SparseVector X J) :
     CooTensor.toDense (⟨x.nnz, x.indices, x.pattern.bounded, x.values⟩ : CooTensor X J) =
       SparseVector.toDense x :=
   Tensor.Lemmas.ext fun i => by
-    rw [CooTensor.getElem_toDense, SparseVector.getElem_toDense, SparseVector.getElem_eq_get,
+    rw [CooTensor.getElem_toDense, SparseVector.Lemmas.getElem_toDense, SparseVector.Lemmas.getElem_eq_get,
       SparseVector.Internal.get_eq_entry]
     refine (Internal.entry_findSorted x.indices x.pattern.sorted x.values (toFin i).1 _
       (fun j hj => ?_) (fun h => ?_)).symm

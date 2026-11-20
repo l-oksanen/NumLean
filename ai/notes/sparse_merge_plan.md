@@ -1653,6 +1653,13 @@ every deletion with the declaration that replaces it.
 - `SparseVector.Internal.smul_zero_of_flat`, `neg_zero_of_flat`, `add_zero_of_flat`, `add_zero_right_of_flat`, `zero_add_of_flat`, `add_assoc_of_flat` (`SparseVector/Algebra.lean`) -> `HasFlatRepr.<same name>` in `Storage/HasFlatRepr/Lawful.lean` (section `FlatLaws`), next to the `Lawful*` classes they follow from. The conclusions and the `X`-side hypotheses are unchanged. The proofs are now direct, from `HasFlatRepr.ext` and the `getComp_*` fields, with no `Tensor X Unit`, so Lawful.lean imports no tensor class. Dropped the scalar hypotheses `[Star K] [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]`, which only the old tensor proofs used; no use needed them. `[HasDefaultFlatRepr X Ks]` stays, in each law's own signature rather than as a section variable (the proofs do not use it, so the section-variable linter would warn, but its `outParam` `Ks` is what determines `Ks` at a use). The helper `neg_zero_scalar` is a private theorem there; `NumLean/Algebra/` has no `-0 = 0` law. Uses renamed in `SparseVector.lean`, `CooTensor.lean`, `CsrMatrix/Construct.lean` and `Compressed/Algebra.lean`. The same four scalar hypotheses are now unused, and are dropped, from the section variables of `CooTensor.toDense_compress`, `CooTensor.Internal.toDense_ofSparseVector`, `CsrMatrix.toDense_toCoo` and `CscMatrix.toDense_toCoo` (their only use of them was through the old laws; dropping them only weakens the hypotheses). The declarations are deleted from `SparseVector/Algebra.lean`, which is left empty for its deletion.
 - The flat-position arithmetic, all moved into the new `NumLean/Index/Internal/FlatPosition.lean`, namespace `NumLean.Internal`, statements unchanged: `blockPosition` and `blockPosition_lt` (from `Sparse/Internal/BlockMatrixProduct/Expand.lean`, same namespace), `blockPosition_eq_finProdFinEquiv` and `blockPosition_inj` (from `BlockMatrixProduct/ExpandSpec.lean`; `nI` is now an explicit implicit binder of the first), and `CscMatrix.Internal.swapPosition`, `swapPosition_lt`, `swapPosition_eq_iff` (from `CscMatrix/Coo.lean`) renamed to `NumLean.Internal.swapPosition` etc. (the `CscMatrix.` prefix is dropped). The file imports only Mathlib's `Logic.Equiv.Fin.Basic`.
 
+s10 (`SparseVector`). `SV.Lemmas` is `NumLean.SparseVector.Lemmas`. Statements are unchanged except where said; a dot call `x.f …` is `SparseVector.Lemmas.f x …`.
+
+- From `Sparse/SparseVector.lean` to `Sparse/SparseVectorLemmas.lean`, `SparseVector.X` → `SV.Lemmas.X`: `getElem_eq_get`, `getElem_toDense`, `getElem_toDense_index`, `getElem_toDense_of_forall_ne`, `toDense_ofDense`, `add_def`, `getElem_add_of_mem`, `toDense_zero`, `toDense_add`, `dot_eq_dot_toDense`. `SparseVector.get_eq_getImpl` → `SV.Lemmas.get_eq_getImpl` (csimp, stays in the proof-obligation block of `SparseVector.lean`).
+- Already in `SparseVectorLemmas.lean`, now in `SV.Lemmas`: `getElem_index`, `getElem_of_forall_ne`, `findSorted_eq_some_iff`, `nnz_ofDense`, `mk?_eq_some`, `mk?_eq_none`, `pattern_add`, `ext_of_toDense`, `pattern_smul`, `pattern_neg`, `pattern_addSamePattern`, `toDense_smul`, `toDense_neg`, `toDense_addSamePattern`, `axpy_eq`, `addSamePattern_eq_add`.
+- New, in the membership form: `SV.Lemmas.getElem_of_not_mem (h : (toFin i).1 ∉ x.pattern) : x[i] = 0` and `getElem_toDense_of_not_mem`. The proofs of `getElem_toDense` and `toDense_ofDense` unfold `toDense`/`ofDense` first (`unfold`), since both are irreducible after their csimp lemmas; `toDense_add` rewrites with `pattern_add` for the same reason (`add` is irreducible).
+- The narration of `getImpl`/`getCold` moved to the docstring of `Sparse/Internal/SparseVector/Get.lean`; the docstrings of `getImpl`, `toDenseImpl`, `ofDenseImpl`, `addImpl`, `axpyImpl` are one line and point to the internal files.
+
 #### 3. Moved, renamed and deleted files
 
 
@@ -2596,6 +2603,8 @@ s6: deleted `NumLean/Sparse/Internal/Compressed/Algebra.lean` (the instances to 
 
 s7: new `NumLean/Sparse/SparseVectorPatternLemmas.lean` and `NumLean/Sparse/Internal/SparseVector/Sorted.lean`; `Sparse/SparseVectorPattern.lean` imports `Internal.SparseVector.OfDense` and `Internal.SparseVector.Sorted`; `Sparse/SparseVector.lean` imports `SparseVectorPatternLemmas`. `AGENTS.md` is regenerated.
 
+s10: no file is created or deleted. `Sparse/CooTensor.lean`, `Sparse/Internal/Compressed/Linear.lean` and `Sparse/Internal/Compressed/Segment.lean` import `Sparse.SparseVectorLemmas` instead of `Sparse.SparseVector`.
+
 s8: no file is created, moved or deleted.
 
 s9: new `NumLean/Sparse/Internal/SparseVector/GetEntry.lean` (`get_eq_entry`), imported by `Sparse.lean`, `SparseVectorLemmas.lean`, `CooTensor.lean`, `Internal/Compressed/Linear.lean`, `Internal/Compressed/Segment.lean`, `Internal/CsrMatrix/ToDense.lean`; `Internal/SparseVector/MergeDispatch.lean` imports `SparseVectorPatternLemmas` (for `mem_union`). `AGENTS.md` is regenerated.
@@ -2638,6 +2647,8 @@ s5: `lake build NumLeanAll Tests` succeeds (8464 jobs, no warning). `scripts/lin
 s6: `lake build NumLeanAll Tests` succeeds (8462 jobs, no warning). The script of check 14 prints, for `NumLean.CompressedPattern`, only the four structure fields (`getElem_pointers_last`, `sorted`, `pointersValid`, `bounded`) and nothing for `NumLean.CompressedLayout`.
 
 s7: `lake build NumLeanAll Tests` succeeds (8466 jobs, no warning) and `lake test` passes, with a new run-time check in `Tests/Sparse/SparseVectorOpsRun.lean` that `union` (compiled as `unionImpl`) equals its `filter` formula. The script of check 14 prints only the fields `bounded` and `sorted` for `NumLean.SparseVector.Pattern`.
+
+s10: `lake build NumLeanAll Tests` succeeds (8468 jobs, no warning) and `lake test` passes. The script of check 14 prints nothing for `NumLean.SparseVector`. `SparseVector.lean` has 6 theorems, all `Lemmas.…` in proof-obligation blocks (five csimp lemmas and `blockComp_lt_size_data`).
 
 s4: `lake build NumLean.Storage.IndexArrayLemmas NumLean.Tensor.IndirectLemmas Tests.Storage.IndexArray Tests.Storage.IndexArrayRun Tests.Tensor.Gather Tests.Tensor.GatherRun` succeeds, no new warning.
 

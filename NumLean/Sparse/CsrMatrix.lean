@@ -183,7 +183,7 @@ searches. -/
 /-- The dense matrix has the entries of the sparse one. -/
 @[simp] theorem getElem_toDense (A : CsrMatrix X I J) (i : I) (j : J) :
     (toDense A)[(i, j)] = A[(i, j)] := by
-  rw [toDense, SparseVector.getElem_toDense, getElem_toSparseVector]
+  rw [toDense, SparseVector.Lemmas.getElem_toDense, getElem_toSparseVector]
 
 /-- The scatter that `toDense` runs is the dense matrix. -/
 theorem toDense_toSparseVector (A : CsrMatrix X I J) :
@@ -222,7 +222,7 @@ theorem getElem_row [HasDefaultFlatRepr K Ks] (A : CsrMatrix X I J) (i : I) (j :
 /-- The dense vector of the row `i` is the row `i` of the dense matrix. -/
 theorem getElem_toDense_row [HasDefaultFlatRepr K Ks] (A : CsrMatrix X I J) (i : I) (j : J) :
     (SparseVector.toDense (A.row i : SparseVector X J))[j] = (toDense A)[(i, j)] := by
-  rw [SparseVector.getElem_toDense, getElem_row, getElem_toDense]
+  rw [SparseVector.Lemmas.getElem_toDense, getElem_row, getElem_toDense]
 
 /-- The matrix of a sparse vector over `I × J`: the linear position `v` of an entry is the column
 `v % nJ` of the row `v / nJ`. The pattern is that of `v` (`toLinear_ofSparseVector`) and the values are
@@ -246,7 +246,7 @@ theorem toLinear_ofSparseVector (v : SparseVector X (I × J)) :
 theorem toDense_ofSparseVector (v : SparseVector X (I × J)) :
     toDense (ofSparseVector v) = SparseVector.toDense v :=
   Tensor.Lemmas.ext fun ij => by
-    rw [SparseVector.getElem_toDense, getElem_toDense (ofSparseVector v) ij.1 ij.2,
+    rw [SparseVector.Lemmas.getElem_toDense, getElem_toDense (ofSparseVector v) ij.1 ij.2,
       getElem_ofSparseVector]
 
 /-- The matrix of the entries of `x` that are not `0` (`!(x[i, j] == 0)`), by row, and in each row by
@@ -257,7 +257,7 @@ def ofDense [BEq X] (x : Tensor X (I × J)) : CsrMatrix X I J :=
 
 /-- Storing the entries of `x` that are not `0` and reading them back gives `x`, when `==` is lawful. -/
 theorem toDense_ofDense [BEq X] [LawfulBEq X] (x : Tensor X (I × J)) : toDense (ofDense x) = x :=
-  (toDense_ofSparseVector _).trans (SparseVector.toDense_ofDense x)
+  (toDense_ofSparseVector _).trans (SparseVector.Lemmas.toDense_ofDense x)
 
 /-- The matrix of a COO tensor over `I × J`: the entries are summed and sorted by position
 (`CooTensor.compress`), then read as a matrix, `ofSparseVector x.toSparseVector`. The stored positions
