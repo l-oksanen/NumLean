@@ -131,7 +131,7 @@ private theorem dot_entry_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.d
 
 open Matrix in
 /-- The proof of `Tensor.Lemmas.dot_error_le` (`Rounding/Tensor.lean`). -/
-theorem dot_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
+theorem dot_error_le [Fintype I] (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
     (hn : Rounding.GammaValid (unitRoundoff R) nI) :
     let N := nI
     let u := unitRoundoff R
@@ -155,7 +155,7 @@ variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
-theorem matVecMul_abs_nonneg (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
+theorem matVecMul_abs_nonneg [Fintype J] (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
     0 ≤ (|A.toRealMatrix| *ᵥ |x.toRealVec|) i := by
   simp only [Matrix.mulVec, dotProduct, Matrix.abs_apply, Pi.abs_apply]
   exact Finset.sum_nonneg fun _ _ => mul_nonneg (abs_nonneg _) (abs_nonneg _)
@@ -175,7 +175,7 @@ variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 
 /-- The `tensorGemvNew` law at `α = 1` for entry `i` of `A *ᵥ x`, with the sums over `J` of the
 tensor entries. -/
-private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
+private theorem matVecMul_entry_error_le [Fintype J] (A : Tensor R (I × J))
     (x : Tensor R J) (i : I) (hfin : ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     |toReal (A *ᵥ x)[i] - ∑ j : J, toReal (A[i, j]) * toReal (x[j])| ≤
@@ -199,7 +199,7 @@ private theorem matVecMul_entry_error_le (A : Tensor R (I × J))
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
 /-- The proof of `Tensor.Lemmas.matVecMul_error_le` (`Rounding/Tensor.lean`). -/
-theorem matVecMul_error_le (A : Tensor R (I × J)) (x : Tensor R J)
+theorem matVecMul_error_le [Fintype J] (A : Tensor R (I × J)) (x : Tensor R J)
     (i : I) (hfin : ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     let N := nJ
@@ -222,7 +222,7 @@ variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [ToReal R]
 
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
-theorem matMul_abs_nonneg (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I)
+theorem matMul_abs_nonneg [Fintype J] (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I)
     (k : L) : 0 ≤ (|A.toRealMatrix| * |B.toRealMatrix|) i k := by
   simp only [Matrix.mul_apply, Matrix.abs_apply]
   exact Finset.sum_nonneg fun _ _ => mul_nonneg (abs_nonneg _) (abs_nonneg _)
@@ -242,7 +242,7 @@ variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingTensorRingOps Rs R]
 
 /-- The `tensorGemmNew` law at `α = 1` for entry `(i, k)` of `A *ᵥ B`, with the sums over `J` of
 the tensor entries. -/
-private theorem matMul_entry_error_le (A : Tensor R (I × J))
+private theorem matMul_entry_error_le [Fintype J] (A : Tensor R (I × J))
     (B : Tensor R (J × L)) (i : I) (k : L) (hfin : ROps.IsFinite ((A *ᵥ B)[i, k]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     |toReal ((A *ᵥ B)[i, k]) - ∑ j : J, toReal (A[i, j]) * toReal (B[j, k])| ≤
@@ -269,7 +269,7 @@ private theorem matMul_entry_error_le (A : Tensor R (I × J))
 open Matrix in
 open scoped Matrix.EntrywiseOrder in
 /-- The proof of `Tensor.Lemmas.matMul_error_le` (`Rounding/Tensor.lean`). -/
-theorem matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
+theorem matMul_error_le [Fintype J] (A : Tensor R (I × J)) (B : Tensor R (J × L))
     (i : I) (k : L)
     (hfin : ROps.IsFinite ((A *ᵥ B)[i, k]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :

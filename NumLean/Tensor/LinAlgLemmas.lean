@@ -61,7 +61,7 @@ variable
 
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. -/
 @[simp]
-theorem getElem_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
+theorem getElem_matVecMul [Fintype J] (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
     (A *ᵥ x)[i] = ∑ j : J, A[i, j] * x[j] := by
   simp only [VMul.vmul, matVecMul]
   rw [getElem_gemvOut_eq_sum (J := J)]
@@ -70,7 +70,7 @@ theorem getElem_matVecMul (A : Tensor R (I × J)) (x : Tensor R J) (i : I) :
 
 /-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[i, j]`. -/
 @[simp]
-theorem getElem_vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) (j : J) :
+theorem getElem_vecMatMul [Fintype I] (x : Tensor R I) (A : Tensor R (I × J)) (j : J) :
     (x *ᵥ A)[j] = ∑ i : I, x[i] * A[i, j] := by
   simp only [VMul.vmul, vecMatMul]
   rw [getElem_gemvOut_eq_sum (J := I)]
@@ -80,7 +80,7 @@ theorem getElem_vecMatMul (x : Tensor R I) (A : Tensor R (I × J)) (j : J) :
 
 /-- Entry `(i, l)` of `A *ᵥ B` is `∑ j, A[i, j] * B[j, l]`. -/
 @[simp]
-theorem getElem_matMul (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (l : L) :
+theorem getElem_matMul [Fintype J] (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (l : L) :
     (A *ᵥ B)[i, l] = ∑ j : J, A[i, j] * B[j, l] := by
   simp only [VMul.vmul, matMul]
   rw [getElem_gemmOutUnit_eq_sum (J := J)]
@@ -88,30 +88,36 @@ theorem getElem_matMul (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (
 
 @[simp]
 theorem matVecMul_zero_right (A : Tensor R (I × J)) : A *ᵥ (0 : Tensor R J) = 0 := by
+  let := IndexType.fintype J
   ext i; simp
 
 @[simp]
 theorem matVecMul_zero_left (x : Tensor R J) : (0 : Tensor R (I × J)) *ᵥ x = 0 := by
+  let := IndexType.fintype J
   ext i; simp
 
 @[simp]
 theorem vecMatMul_zero_right (x : Tensor R I) : x *ᵥ (0 : Tensor R (I × J)) = 0 := by
+  let := IndexType.fintype I
   ext j; simp
 
 @[simp]
 theorem vecMatMul_zero_left (A : Tensor R (I × J)) : (0 : Tensor R I) *ᵥ A = 0 := by
+  let := IndexType.fintype I
   ext j; simp
 
 @[simp]
 theorem matMul_zero_right (A : Tensor R (I × J)) : A *ᵥ (0 : Tensor R (J × L)) = 0 := by
+  let := IndexType.fintype J
   refine Tensor.Lemmas.ext fun (i, l) => ?_; simp
 
 @[simp]
 theorem matMul_zero_left (B : Tensor R (J × L)) : (0 : Tensor R (I × J)) *ᵥ B = 0 := by
+  let := IndexType.fintype J
   refine Tensor.Lemmas.ext fun (i, l) => ?_; simp
 
 /-- The sum of all entries of a tensor is the `Finset` sum of its entries. -/
-theorem sum_eq_sum (x : Tensor R I) : x.sum = ∑ i : I, x[i] := by
+theorem sum_eq_sum [Fintype I] (x : Tensor R I) : x.sum = ∑ i : I, x[i] := by
   unfold Tensor.sum
   rw [tensorSum_eq_sum, ← IndexType.sum_fromFin (I := FinHTuple h(nI)) (n := nI)
       (fun i : FinHTuple h(nI) => (x.reindex (J := Fin nI) rfl)[Layout.id h(nI) i.val]),
@@ -143,19 +149,19 @@ theorem getElem_outer (x : Tensor R I) (y : Tensor R J) (i : I) (j : J) :
   rw [hx, hy]
 
 @[simp]
-theorem matrixEquiv_mulVec (A : Tensor R (I × J)) (x : Tensor R J) :
+theorem matrixEquiv_mulVec [Fintype J] (A : Tensor R (I × J)) (x : Tensor R J) :
     linearEquivFun (A *ᵥ x) = (matrixEquiv A).mulVec (linearEquivFun x) := by
   funext i
   simp [Matrix.mulVec, dotProduct]
 
 @[simp]
-theorem matrixEquiv_vecMul (A : Tensor R (I × J)) (x : Tensor R I) :
+theorem matrixEquiv_vecMul [Fintype I] (A : Tensor R (I × J)) (x : Tensor R I) :
     linearEquivFun (x *ᵥ A) = Matrix.vecMul (linearEquivFun x) (matrixEquiv A) := by
   funext j
   simp [Matrix.vecMul, dotProduct]
 
 @[simp]
-theorem matrixEquiv_mul (A : Tensor R (I × J)) (B : Tensor R (J × L)) :
+theorem matrixEquiv_mul [Fintype J] (A : Tensor R (I × J)) (B : Tensor R (J × L)) :
     matrixEquiv (A *ᵥ B) = matrixEquiv A * matrixEquiv B := by
   ext i l
   simp [Matrix.mul_apply]
@@ -177,7 +183,7 @@ variable {Rs : Type} {R : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
 
 /-- Entry `(s, i, l)` of `batchMatMul A B` is `∑ j, A[s, i, j] * B[s, j, l]`. -/
 @[simp]
-theorem getElem_batchMatMul (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L))
+theorem getElem_batchMatMul [Fintype J] (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L))
     (s : S) (i : I) (l : L) :
     (batchMatMul A B)[s, i, l] = ∑ j : J, A[s, i, j] * B[s, j, l] := by
   rw [batchMatMul, getElem_gemmOut_eq_sum (J := J)]
@@ -185,7 +191,7 @@ theorem getElem_batchMatMul (A : Tensor R (S × I × J)) (B : Tensor R (S × J �
 
 /-- Entry `(s, i, l)` of `batchMatMulSharedLeft A B` is `∑ j, A[i, j] * B[s, j, l]`. -/
 @[simp]
-theorem getElem_batchMatMulSharedLeft (A : Tensor R (I × J)) (B : Tensor R (S × J × L))
+theorem getElem_batchMatMulSharedLeft [Fintype J] (A : Tensor R (I × J)) (B : Tensor R (S × J × L))
     (s : S) (i : I) (l : L) :
     (batchMatMulSharedLeft A B)[s, i, l] = ∑ j : J, A[i, j] * B[s, j, l] := by
   rw [batchMatMulSharedLeft, getElem_gemmOut_eq_sum (J := J)]
@@ -194,7 +200,7 @@ theorem getElem_batchMatMulSharedLeft (A : Tensor R (I × J)) (B : Tensor R (S �
 
 /-- Entry `(s, i, l)` of `batchMatMulSharedRight A B` is `∑ j, A[s, i, j] * B[j, l]`. -/
 @[simp]
-theorem getElem_batchMatMulSharedRight (A : Tensor R (S × I × J)) (B : Tensor R (J × L))
+theorem getElem_batchMatMulSharedRight [Fintype J] (A : Tensor R (S × I × J)) (B : Tensor R (J × L))
     (s : S) (i : I) (l : L) :
     (batchMatMulSharedRight A B)[s, i, l] = ∑ j : J, A[s, i, j] * B[j, l] := by
   rw [batchMatMulSharedRight, getElem_gemmOut_eq_sum (J := J)]
@@ -203,7 +209,7 @@ theorem getElem_batchMatMulSharedRight (A : Tensor R (S × I × J)) (B : Tensor 
 
 /-- Entry `(i, l)` of `Aᴴ B` is `∑ j, star (A[j, i]) * B[j, l]`. -/
 @[simp]
-theorem getElem_conjTransposeMatMul (A : Tensor R (J × I)) (B : Tensor R (J × L))
+theorem getElem_conjTransposeMatMul [Fintype J] (A : Tensor R (J × I)) (B : Tensor R (J × L))
     (i : I) (l : L) :
     (conjTransposeMatMul A B)[i, l] = ∑ j : J, star (A[j, i]) * B[j, l] := by
   rw [conjTransposeMatMul, getElem_gemmOutUnit_eq_sum (J := J)]
@@ -212,7 +218,7 @@ theorem getElem_conjTransposeMatMul (A : Tensor R (J × I)) (B : Tensor R (J × 
 
 /-- Entry `(i, l)` of `A Bᴴ` is `∑ j, A[i, j] * star (B[l, j])`. -/
 @[simp]
-theorem getElem_matMulConjTranspose (A : Tensor R (I × J)) (B : Tensor R (L × J))
+theorem getElem_matMulConjTranspose [Fintype J] (A : Tensor R (I × J)) (B : Tensor R (L × J))
     (i : I) (l : L) :
     (matMulConjTranspose A B)[i, l] = ∑ j : J, A[i, j] * star (B[l, j]) := by
   rw [matMulConjTranspose, getElem_gemmOutUnit_eq_sum (J := J)]
@@ -222,7 +228,7 @@ theorem getElem_matMulConjTranspose (A : Tensor R (I × J)) (B : Tensor R (L × 
 open Matrix in
 /-- The matrix image of `Aᴴ B` is the product `(matrixEquiv A)ᴴ * matrixEquiv B`. -/
 @[simp]
-theorem matrixEquiv_conjTransposeMatMul (A : Tensor R (J × I)) (B : Tensor R (J × L)) :
+theorem matrixEquiv_conjTransposeMatMul [Fintype J] (A : Tensor R (J × I)) (B : Tensor R (J × L)) :
     matrixEquiv (conjTransposeMatMul A B) = (matrixEquiv A)ᴴ * matrixEquiv B := by
   ext i l
   simp [Matrix.mul_apply, Matrix.conjTranspose_apply]
@@ -230,7 +236,7 @@ theorem matrixEquiv_conjTransposeMatMul (A : Tensor R (J × I)) (B : Tensor R (J
 open Matrix in
 /-- The matrix image of `A Bᴴ` is the product `matrixEquiv A * (matrixEquiv B)ᴴ`. -/
 @[simp]
-theorem matrixEquiv_matMulConjTranspose (A : Tensor R (I × J)) (B : Tensor R (L × J)) :
+theorem matrixEquiv_matMulConjTranspose [Fintype J] (A : Tensor R (I × J)) (B : Tensor R (L × J)) :
     matrixEquiv (matMulConjTranspose A B) = matrixEquiv A * (matrixEquiv B)ᴴ := by
   ext i l
   simp [Matrix.mul_apply, Matrix.conjTranspose_apply]
@@ -342,7 +348,7 @@ private theorem numel_eq (I : Type*) {nI : Nat} {irank : Rank} {ishape : HTuple 
   (TensorIndexTypeOfRank.card_eq_numel (I := I) (rank := irank)).symm
 
 /-- A sum over the tuples of `jshape` is the sum over `J` at `rowMajorTuple`. -/
-private theorem sum_rowMajorTuple {M : Type*} [AddCommMonoid M] (f : FinHTuple jshape → M) :
+private theorem sum_rowMajorTuple [Fintype J] {M : Type*} [AddCommMonoid M] (f : FinHTuple jshape → M) :
     ∑ j : J, f (rowMajorTuple j) = ∑ k : FinHTuple jshape, f k :=
   Fintype.sum_equiv ((IndexType.equivFin (I := J)).trans
     ((finCongr (TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := jrank))).trans
@@ -350,7 +356,7 @@ private theorem sum_rowMajorTuple {M : Type*} [AddCommMonoid M] (f : FinHTuple j
 
 /-- Entry `i` of a `tensorGemvNew` output over `ishape`, cast to `Tensor R I` as in
 `View.matVecMul` and `View.vecMatMul`, is `alpha * ∑ j, op(A)[i, j] * x[j]` at the layouts. -/
-private theorem getElem_viewGemvOut_eq_sum {an xn : Nat} (conjA : Bool) (alpha : R)
+private theorem getElem_viewGemvOut_eq_sum [Fintype J] {an xn : Nat} (conjA : Bool) (alpha : R)
     (A : Tensor R (Fin an)) (amap : Layout (ishape.prod jshape) h(an))
     (x : Tensor R (Fin xn)) (xmap : Layout jshape h(xn)) (hn : ishape.numel = nI * 1) (i : I) :
     (ofFlat ((tensorGemvNew (Ks := Rs) conjA alpha A amap x xmap).reindex
@@ -367,7 +373,7 @@ private theorem getElem_viewGemvOut_eq_sum {an xn : Nat} (conjA : Bool) (alpha :
 to `Tensor R (I × L)` as in `View.matMul`, `View.conjTransposeMatMul` and
 `View.matMulConjTranspose` (whose layouts are `unitBatch`es), is
 `alpha * ∑ j, op(A)[i, j] * op(B)[j, l]` at the unbatched layouts. -/
-private theorem getElem_viewGemmOutUnit_eq_sum {an bn : Nat} (conjA conjB : Bool) (alpha : R)
+private theorem getElem_viewGemmOutUnit_eq_sum [Fintype J] {an bn : Nat} (conjA conjB : Bool) (alpha : R)
     (A : Tensor R (Fin an)) (amap : Layout (ishape.prod jshape) h(an))
     (B : Tensor R (Fin bn)) (bmap : Layout (jshape.prod lshape) h(bn))
     (hn : (HTuple.prod h() (ishape.prod lshape)).numel = nI * nL * 1) (i : I) (l : L) :
@@ -390,7 +396,7 @@ private theorem getElem_viewGemmOutUnit_eq_sum {an bn : Nat} (conjA conjB : Bool
 /-- Entry `(s, i, l)` of a `tensorGemmNew` output over `sshape`, `ishape`, `lshape`, cast to
 `Tensor R (S × I × L)` as in `View.batchMatMul`, is `alpha * ∑ j, op(A)[s, i, j] * op(B)[s, j, l]`
 at the layouts. -/
-private theorem getElem_viewGemmOut_eq_sum {an bn : Nat} (conjA conjB : Bool) (alpha : R)
+private theorem getElem_viewGemmOut_eq_sum [Fintype J] {an bn : Nat} (conjA conjB : Bool) (alpha : R)
     (A : Tensor R (Fin an)) (amap : Layout (sshape.prod (ishape.prod jshape)) h(an))
     (B : Tensor R (Fin bn)) (bmap : Layout (sshape.prod (jshape.prod lshape)) h(bn))
     (hn : (sshape.prod (ishape.prod lshape)).numel = nS * (nI * nL) * 1) (s : S) (i : I) (l : L) :
@@ -415,7 +421,7 @@ private theorem getElem_viewGemmOut_eq_sum {an bn : Nat} (conjA conjB : Bool) (a
 end ViewEntries
 
 /-- Entry `j` of the `View` product `x *ᵥ A` at identity views is `∑ i, x[i] * A[i, j]`. -/
-theorem getElem_vecMatMul_toView (x : Tensor R I) (A : Tensor R (I × J)) (j : J) :
+theorem getElem_vecMatMul_toView [Fintype I] (x : Tensor R I) (A : Tensor R (I × J)) (j : J) :
     (View.vecMatMul x.asView A.asView)[j] = ∑ i : I, x[i] * A[i, j] := by
   simp only [View.vecMatMul]
   rw [getElem_viewGemvOut_eq_sum (J := I)]
@@ -430,11 +436,12 @@ theorem getElem_vecMatMul_toView (x : Tensor R I) (A : Tensor R (I × J)) (j : J
 /-- At identity views, the `View` product `x *ᵥ A` is the `Tensor` product. -/
 theorem vecMatMul_toView (x : Tensor R I) (A : Tensor R (I × J)) :
     View.vecMatMul x.asView A.asView = x *ᵥ A := by
+  let := IndexType.fintype I
   ext j
   rw [getElem_vecMatMul_toView, getElem_vecMatMul]
 
 /-- Entry `i` of the `View` product `A *ᵥ y` at identity views is `∑ j, A[i, j] * y[j]`. -/
-theorem getElem_matVecMul_toView (A : Tensor R (I × J)) (y : Tensor R J) (i : I) :
+theorem getElem_matVecMul_toView [Fintype J] (A : Tensor R (I × J)) (y : Tensor R J) (i : I) :
     (View.matVecMul A.asView y.asView)[i] = ∑ j : J, A[i, j] * y[j] := by
   simp only [View.matVecMul]
   rw [getElem_viewGemvOut_eq_sum (J := J)]
@@ -449,6 +456,7 @@ theorem getElem_matVecMul_toView (A : Tensor R (I × J)) (y : Tensor R J) (i : I
 /-- At identity views, the `View` product `A *ᵥ y` is the `Tensor` product. -/
 theorem matVecMul_toView (A : Tensor R (I × J)) (y : Tensor R J) :
     View.matVecMul A.asView y.asView = A *ᵥ y := by
+  let := IndexType.fintype J
   ext i
   rw [getElem_matVecMul_toView, getElem_matVecMul]
 
@@ -457,7 +465,7 @@ section MatMul
 variable {L : Type*} {nL lrank lshape} [IndexType L nL] [TensorIndexType L nL lrank lshape]
 
 /-- Entry `(i, l)` of the `View` product `A *ᵥ B` at identity views is `∑ j, A[i, j] * B[j, l]`. -/
-theorem getElem_matMul_toView (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (l : L) :
+theorem getElem_matMul_toView [Fintype J] (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i : I) (l : L) :
     (View.matMul A.asView B.asView)[i, l] = ∑ j : J, A[i, j] * B[j, l] := by
   simp only [View.matMul]
   rw [getElem_viewGemmOutUnit_eq_sum (J := J)]
@@ -470,6 +478,7 @@ theorem getElem_matMul_toView (A : Tensor R (I × J)) (B : Tensor R (J × L)) (i
 /-- At identity views, the `View` product `A *ᵥ B` is the `Tensor` product. -/
 theorem matMul_toView (A : Tensor R (I × J)) (B : Tensor R (J × L)) :
     View.matMul A.asView B.asView = A *ᵥ B := by
+  let := IndexType.fintype J
   ext ⟨i, l⟩
   rw [getElem_matMul_toView, getElem_matMul]
 
@@ -482,7 +491,7 @@ variable {L : Type*} {nL lrank lshape} [IndexType L nL] [TensorIndexType L nL lr
 
 /-- Entry `(s, i, l)` of the `View` product `View.batchMatMul` at identity views is
 `∑ j, A[s, i, j] * B[s, j, l]`. -/
-theorem getElem_batchMatMul_toView (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L))
+theorem getElem_batchMatMul_toView [Fintype J] (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L))
     (s : S) (i : I) (l : L) :
     (View.batchMatMul A.asView B.asView)[s, i, l] =
       ∑ j : J, A[s, i, j] * B[s, j, l] := by
@@ -497,6 +506,7 @@ theorem getElem_batchMatMul_toView (A : Tensor R (S × I × J)) (B : Tensor R (S
 /-- At identity views, `View.batchMatMul` is the `Tensor` batched product. -/
 theorem batchMatMul_toView (A : Tensor R (S × I × J)) (B : Tensor R (S × J × L)) :
     View.batchMatMul A.asView B.asView = A.batchMatMul B := by
+  let := IndexType.fintype J
   ext ⟨s, i, l⟩
   rw [getElem_batchMatMul_toView]
   exact (getElem_batchMatMul A B s i l).symm
@@ -508,7 +518,7 @@ section ConjTransposeMatMul
 variable {L : Type*} {nL lrank lshape} [IndexType L nL] [TensorIndexType L nL lrank lshape]
 
 /-- Entry `(i, l)` of the `View` product `Aᴴ B` at identity views is `∑ j, star A[j, i] * B[j, l]`. -/
-theorem getElem_conjTransposeMatMul_toView (A : Tensor R (J × I)) (B : Tensor R (J × L))
+theorem getElem_conjTransposeMatMul_toView [Fintype J] (A : Tensor R (J × I)) (B : Tensor R (J × L))
     (i : I) (l : L) :
     (View.conjTransposeMatMul A.asView B.asView)[i, l] =
       ∑ j : J, star (A[j, i]) * B[j, l] := by
@@ -524,7 +534,7 @@ theorem getElem_conjTransposeMatMul_toView (A : Tensor R (J × I)) (B : Tensor R
     simp [toFin, numel_eq L]
 
 /-- Entry `(i, l)` of the `View` product `A Bᴴ` at identity views is `∑ j, A[i, j] * star B[l, j]`. -/
-theorem getElem_matMulConjTranspose_toView (A : Tensor R (I × J)) (B : Tensor R (L × J))
+theorem getElem_matMulConjTranspose_toView [Fintype J] (A : Tensor R (I × J)) (B : Tensor R (L × J))
     (i : I) (l : L) :
     (View.matMulConjTranspose A.asView B.asView)[i, l] =
       ∑ j : J, A[i, j] * star (B[l, j]) := by
@@ -542,6 +552,7 @@ theorem getElem_matMulConjTranspose_toView (A : Tensor R (I × J)) (B : Tensor R
 /-- At identity views, the `View` product `Aᴴ B` is the `Tensor` product. -/
 theorem conjTransposeMatMul_toView (A : Tensor R (J × I)) (B : Tensor R (J × L)) :
     View.conjTransposeMatMul A.asView B.asView = A.conjTransposeMatMul B := by
+  let := IndexType.fintype J
   ext ⟨i, l⟩
   rw [getElem_conjTransposeMatMul_toView]
   exact (getElem_conjTransposeMatMul A B i l).symm
@@ -549,6 +560,7 @@ theorem conjTransposeMatMul_toView (A : Tensor R (J × I)) (B : Tensor R (J × L
 /-- At identity views, the `View` product `A Bᴴ` is the `Tensor` product. -/
 theorem matMulConjTranspose_toView (A : Tensor R (I × J)) (B : Tensor R (L × J)) :
     View.matMulConjTranspose A.asView B.asView = A.matMulConjTranspose B := by
+  let := IndexType.fintype J
   ext ⟨i, l⟩
   rw [getElem_matMulConjTranspose_toView]
   exact (getElem_matMulConjTranspose A B i l).symm

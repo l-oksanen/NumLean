@@ -61,6 +61,7 @@ public import Tests.Scalar.ExactFloor
 public import Tests.Rounding.ExactnessAxioms
 public import Tests.Tensor.TensorEquivAxioms
 public import Tests.Scalar.Fma
+public import Tests.Rounding.ConstantsIrreducible
 public import Tests.Rounding.IEEEErrorFree
 public import Tests.Rounding.IEEEExact
 public import Tests.Storage.Float32BufferEval

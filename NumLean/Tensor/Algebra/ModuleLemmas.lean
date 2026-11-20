@@ -251,7 +251,7 @@ end DataOps
 
 open IndexType in
 /-- A sum over the flat data `Fin (nI * nX)`, reindexed by the tensor index and the component. -/
-theorem Lemmas.sum_fin_flat {M : Type*} [AddCommMonoid M] (g : Fin (nI * nX) → M) :
+theorem Lemmas.sum_fin_flat [Fintype I] {M : Type*} [AddCommMonoid M] (g : Fin (nI * nX) → M) :
     ∑ k, g k = ∑ i : I, ∑ j : Fin nX,
       g ⟨(toFin i).1 * nX + j.1, by have := (toFin i).2; have := j.2; tbounds⟩ := by
   rw [← (IndexType.equivFin (I := I)).symm.sum_comp, ← Fintype.sum_prod_type',

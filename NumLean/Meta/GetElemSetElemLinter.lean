@@ -44,8 +44,10 @@ meta def adapterInstanceNames : NameSet :=
    ``instSetElemFinValOfNat].foldl (init := {}) fun s n => s.insert n
 
 meta def lhsOfEq? (type : Expr) : MetaM (Option Expr) := do
-  forallTelescopeReducing type fun _ body => do
-    let body ← whnf body
+  -- Reducible transparency: unfolding further can evaluate concrete values, e.g. a float
+  -- constant inside an inequality of reals, which runs out of recursion depth.
+  withReducible <| forallTelescopeReducing type fun _ body => do
+    let body ← whnfR body
     if body.isAppOfArity ``Eq 3 then
       return some body.getAppArgs[1]!
     else

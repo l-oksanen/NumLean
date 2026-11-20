@@ -54,7 +54,10 @@ theorem linearEquivFun_symm_apply (f : I → X) :
 /-- The dimension of `Tensor X I` is `nI` times that of `X`. -/
 theorem finrank_eq [StrongRankCondition K] [Module.Free K X] [Module.Finite K X] :
     Module.finrank K (Tensor X I) = nI * Module.finrank K X := by
-  rw [linearEquivFun.finrank_eq, Module.finrank_pi_fintype]; simp [IndexType.card_eq]
+  rw [(linearEquivFun.trans
+      (LinearEquiv.funCongrLeft K X (IndexType.equivFin (I := I)).symm)).finrank_eq,
+    Module.finrank_pi_fintype]
+  simp
 
 @[simp]
 theorem finrank_scalar [StrongRankCondition K] : Module.finrank K (Tensor K I) = nI := by
@@ -81,7 +84,7 @@ variable
     [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
     [NormedAddCommGroup X] [InnerProductSpace K X] [HasDefaultFlatRepr X Ks]
     [HasFlatRepr X Ks nX] [HasFlatRepr.LawfulInner X Ks]
-    {I nI} [IndexType I nI]
+    {I nI} [IndexType I nI] [Fintype I]
 
 variable [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.LawfulSMul K X Ks]
 

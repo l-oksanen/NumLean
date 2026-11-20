@@ -68,23 +68,23 @@ noncomputable example : NormedSpace ℝ (ℝ^[I]) := inferInstance
 noncomputable example : InnerProductSpace ℝ (ℝ^[I]) := inferInstance
 example : CompleteSpace (ℝ^[I]) := inferInstance
 
-example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.Lemmas.norm_eq_sqrt_sum x
+example [Fintype I] (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.Lemmas.norm_eq_sqrt_sum x
 
 -- `Tensor.euclideanEquiv` is a `noncomputable def` (it goes through Mathlib's norm on `X`).
-noncomputable example : ℝ^[I] ≃ₗᵢ[ℝ] EuclideanSpace ℝ I := Tensor.euclideanEquiv
+noncomputable example [Fintype I] : ℝ^[I] ≃ₗᵢ[ℝ] EuclideanSpace ℝ I := Tensor.euclideanEquiv
 
 /-- SciLeanReborn's use: completeness transported along `euclideanEquiv`, against the instance. -/
-example : CompleteSpace (ℝ^[I]) :=
+example [Fintype I] : CompleteSpace (ℝ^[I]) :=
   (Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I)).toIsometryEquiv.completeSpace
 
-example : CompleteSpace (ℂ^[I]) :=
+example [Fintype I] : CompleteSpace (ℂ^[I]) :=
   (Tensor.euclideanEquiv (K := ℂ) (X := ℂ) (I := I)).toIsometryEquiv.completeSpace
 
 example : CompleteSpace (ℝ^[I]) := Tensor.toRnIsometryEquiv.completeSpace
 
-example (x : ℝ^[I]) (i : I) : Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I) x i = x[i] := rfl
+example [Fintype I] (x : ℝ^[I]) (i : I) : Tensor.euclideanEquiv (K := ℝ) (X := ℝ) (I := I) x i = x[i] := rfl
 
-example (x : ℝ^[I]) : ‖Tensor.euclideanEquiv (K := ℝ) x‖ = ‖x‖ := by simp
+example [Fintype I] (x : ℝ^[I]) : ‖Tensor.euclideanEquiv (K := ℝ) x‖ = ‖x‖ := by simp
 
 example (w : EuclideanSpace ℝ (Fin (nI * 1))) :
     (Tensor.toRnIsometryEquiv.symm w : ℝ^[I]) = Tensor.fromRn w := rfl
@@ -111,9 +111,9 @@ example : (inferInstance : InnerProductSpace ℝ (ℝ^[I])).toNormedSpace =
 example (x y : ℝ^[I]) : inner ℝ x y = inner ℝ (Tensor.toRn x) (Tensor.toRn y) :=
   Tensor.Lemmas.toReal_inner x y
 
-example (i : I) (x y : ℝ^[I]) : dist x[i] y[i] ≤ dist x y := Tensor.Lemmas.dist_getElem_le_dist i x y
+example [Fintype I] (i : I) (x y : ℝ^[I]) : dist x[i] y[i] ≤ dist x y := Tensor.Lemmas.dist_getElem_le_dist i x y
 
-example (i : I) : Continuous fun x : ℝ^[I] => x[i] := Tensor.Lemmas.continuous_getElem i
+example [Fintype I] (i : I) : Continuous fun x : ℝ^[I] => x[i] := Tensor.Lemmas.continuous_getElem i
 
 end RealGlobal
 
@@ -139,7 +139,7 @@ example : (inferInstance : NormedAddCommGroup (ℝ^[I])).toAddCommGroup =
     (inferInstance : AddCommGroup (ℝ^[I])) := by
   with_reducible_and_instances rfl
 
-example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.Lemmas.norm_eq_sqrt_sum x
+example [Fintype I] (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := Tensor.Lemmas.norm_eq_sqrt_sum x
 
 /-- Generic `RealModel` code sees the tensor normed space without `open scoped NumLean.Bridge`. -/
 noncomputable example {R Rs} [RealModelOps R Rs] [ToReal R] [LawfulRealModelOps R] :
@@ -166,7 +166,7 @@ example : (Tensor.instNormedSpace : @NormedSpace ℝ (ℝ^[I]) Bridge.instNormed
     (Tensor.instNormedSpaceRCLike : NormedSpace ℝ (ℝ^[I])) := by
   with_reducible_and_instances rfl
 
-example (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, x[i] * x[i]) := by
+example [Fintype I] (x : ℝ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, x[i] * x[i]) := by
   rw [Tensor.Lemmas.norm_eq_sqrt_sum]
   simp [sq]
 
@@ -213,7 +213,7 @@ example (x y : ℂ^[I]) : inner ℂ x y = x.dot y := rfl
 example (x y : ℂ^[I]) : inner ℂ x y = x.dot y := by
   with_reducible_and_instances rfl
 
-example (x y : ℂ^[I]) : inner ℂ x y = ∑ i : I, star x[i] * y[i] := Tensor.Lemmas.inner_eq_sum_star x y
+example [Fintype I] (x y : ℂ^[I]) : inner ℂ x y = ∑ i : I, star x[i] * y[i] := Tensor.Lemmas.inner_eq_sum_star x y
 
 example (x : ℂ^[I]) : ‖x‖ = Real.sqrt (Complex.re (x.dot x)) := by
   with_reducible_and_instances rfl
@@ -222,7 +222,7 @@ example (x : ℂ^[I]) : ‖x‖ ^ 2 = RCLike.re (inner ℂ x x) := norm_sq_eq_re
 
 example (x y : ℂ^[I]) : inner ℂ y x = star (inner ℂ x y) := (inner_conj_symm y x).symm
 
-example (x : ℂ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := by
+example [Fintype I] (x : ℂ^[I]) : ‖x‖ = Real.sqrt (∑ i : I, ‖x[i]‖ ^ 2) := by
   rw [← Real.sqrt_sq (norm_nonneg x), @norm_sq_eq_re_inner ℂ, Tensor.Lemmas.inner_eq_sum_star,
     map_sum]
   congr 1
@@ -252,11 +252,11 @@ open NumLean.Tensor
 
 variable {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ]
 
-example (A : ℝ^[I, J]) (x : ℝ^[J]) :
+example [Fintype J] (A : ℝ^[I, J]) (x : ℝ^[J]) :
     (A *ᵥ x).toEuclidean = WithLp.toLp 2 ((matrixEquiv A).mulVec (linearEquivFun x)) := by
   rw [toEuclidean_eq_toLp_linearEquivFun, matrixEquiv_mulVec]
 
-example (A : ℝ^[I, J]) (x : ℝ^[I]) :
+example [Fintype I] (A : ℝ^[I, J]) (x : ℝ^[I]) :
     (x *ᵥ A).toEuclidean = WithLp.toLp 2 (Matrix.vecMul (linearEquivFun x) (matrixEquiv A)) := by
   rw [toEuclidean_eq_toLp_linearEquivFun, matrixEquiv_vecMul]
 

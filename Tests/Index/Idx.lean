@@ -226,10 +226,6 @@ example (x : ℝ^[Idx lo hi]) : x.sum = ∑ i : Idx lo hi, x[i] := Tensor.Lemmas
 example (f : Idx lo hi → ℝ) : ∑ k : Fin (hi - lo).toNat, f (fromFin k) = ∑ i : Idx lo hi, f i :=
   IndexType.sum_fromFin f
 
-/-- `IndexType.toFin` is the `Fintype` instance's parent. -/
-example : (IndexType.toFintype : Fintype (Idx lo hi)) = (inferInstance : Fintype (Idx lo hi)) := by
-  with_reducible_and_instances rfl
-
 /-- The values of the conversions. -/
 example (k : Fin (hi - lo).toNat) : ((IndexType.fromFin k : Idx lo hi) : Int) = lo + k := by simp
 example (i : Idx lo hi) : ((IndexType.toFin i : Fin (hi - lo).toNat) : Nat) = (i.val - lo).toNat := by simp
