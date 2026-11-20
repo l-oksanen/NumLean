@@ -192,7 +192,7 @@ variable [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
 
 /-- Entry `i` of the cast `tensorGemvNew` output (as in `matVecMul`, `vecMatMul`) is
 `alpha * ∑ j, op(A)[i, j] * x[j]` at the operand layouts, summed over `J`. -/
-theorem Lemmas.getElem_gemvOut_eq_sum {an xn : Nat} (conjA : Bool) (alpha : R)
+theorem Lemmas.getElem_gemvOut_eq_sum [Fintype J] {an xn : Nat} (conjA : Bool) (alpha : R)
     (A : Tensor R (Fin an)) (amap : Layout (.prod h(nI) h(nJ)) h(an))
     (x : Tensor R (Fin xn)) (xmap : Layout h(nJ) h(xn)) (i : I) :
     (ofFlat ((tensorGemvNew (Ks := Rs) conjA alpha A amap x xmap).reindex
@@ -205,7 +205,7 @@ theorem Lemmas.getElem_gemvOut_eq_sum {an xn : Nat} (conjA : Bool) (alpha : R)
 /-- Entry `(i, l)` of the cast `tensorGemmNew` output with a rank-0 batch (as in `matMul`,
 `conjTransposeMatMul`, `matMulConjTranspose`, whose layouts are `unitBatch`es) is
 `alpha * ∑ j, op(A)[i, j] * op(B)[j, l]` at the unbatched operand layouts, summed over `J`. -/
-theorem Lemmas.getElem_gemmOutUnit_eq_sum {an bn : Nat} (conjA conjB : Bool) (alpha : R)
+theorem Lemmas.getElem_gemmOutUnit_eq_sum [Fintype J] {an bn : Nat} (conjA conjB : Bool) (alpha : R)
     (A : Tensor R (Fin an)) (amap : Layout (.prod h(nI) h(nJ)) h(an))
     (B : Tensor R (Fin bn)) (bmap : Layout (.prod h(nJ) h(nL)) h(bn)) (i : I) (l : L) :
     (ofFlat ((tensorGemmNew (Ks := Rs) conjA conjB alpha A amap.unitBatch B bmap.unitBatch).reindex
@@ -223,7 +223,7 @@ theorem Lemmas.getElem_gemmOutUnit_eq_sum {an bn : Nat} (conjA conjB : Bool) (al
 /-- Entry `(s, i, l)` of the cast batched `tensorGemmNew` output (as in `batchMatMul`,
 `batchMatMulSharedLeft/Right`) is `alpha * ∑ j, op(A)[s, i, j] * op(B)[s, j, l]` at the operand
 layouts, summed over `J`. -/
-theorem Lemmas.getElem_gemmOut_eq_sum {an bn : Nat} (conjA conjB : Bool) (alpha : R)
+theorem Lemmas.getElem_gemmOut_eq_sum [Fintype J] {an bn : Nat} (conjA conjB : Bool) (alpha : R)
     (A : Tensor R (Fin an)) (amap : Layout (.prod h(nS) (.prod h(nI) h(nJ))) h(an))
     (B : Tensor R (Fin bn)) (bmap : Layout (.prod h(nS) (.prod h(nJ) h(nL))) h(bn))
     (s : S) (i : I) (l : L) :

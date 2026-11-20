@@ -47,7 +47,7 @@ theorem _root_.NumLean.FinHTuple.Lemmas.sum_fromFin {M : Type*} [AddCommMonoid M
 /-- A sum over the leaf tuples `FinHTuple h(n)` is the sum over an index type `I` with `n` elements,
 at `FinHTuple.ofIndex`. -/
 theorem _root_.NumLean.FinHTuple.Lemmas.sum_ofIndex {M : Type*} [AddCommMonoid M] {I : Type*} {n : Nat}
-    [IndexType I n] (f : FinHTuple h(n) → M) :
+    [IndexType I n] [Fintype I] (f : FinHTuple h(n) → M) :
     ∑ i : I, f (FinHTuple.ofIndex i) = ∑ k : FinHTuple h(n), f k :=
   Fintype.sum_equiv ((IndexType.equivFin (I := I)).trans (FinHTuple.equivFin h(n)).symm) _ _
     fun _ => rfl

@@ -83,11 +83,15 @@ def linearEquivFun : Tensor X I ≃ₗ[K] (I → X) :=
     map_add' := by intro x y; funext i; simp
     map_smul' := by intro s x; funext i; simp }
 
+/-- Through the flat coordinates `Fin nI → X`, so that no `Fintype I` is needed. -/
 instance instModuleFinite [Module.Finite K X] : Module.Finite K (Tensor X I) :=
-  Module.Finite.equiv linearEquivFun.symm
+  Module.Finite.equiv
+    (linearEquivFun.trans (LinearEquiv.funCongrLeft K X (IndexType.equivFin (I := I)).symm)).symm
 
+/-- Through the flat coordinates `Fin nI → X`, so that no `Fintype I` is needed. -/
 instance instModuleFree [Module.Free K X] : Module.Free K (Tensor X I) :=
-  Module.Free.of_equiv linearEquivFun.symm
+  Module.Free.of_equiv
+    (linearEquivFun.trans (LinearEquiv.funCongrLeft K X (IndexType.equivFin (I := I)).symm)).symm
 
 /-- The entries of a matrix tensor as a Mathlib `Matrix`, `K`-linearly. -/
 def matrixEquiv : Tensor X (I × J) ≃ₗ[K] Matrix I J X :=
@@ -102,7 +106,7 @@ variable
     [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
     [NormedAddCommGroup X] [InnerProductSpace K X] [HasDefaultFlatRepr X Ks]
     [HasFlatRepr X Ks nX] [HasFlatRepr.LawfulInner X Ks]
-    {I nI} [IndexType I nI]
+    {I nI} [IndexType I nI] [Fintype I]
 
 /-- The norm of the entries in `ℓ²(I, X)` is the tensor norm: `√(∑ᵢ ‖x[i]‖²) = ‖x‖`. -/
 @[simp]

@@ -27,7 +27,7 @@ Type `I` is isomorphic to `Fin n`.
 `toFin`/`fromFin` are the conversions, and `left_inv`/`right_inv` say they are mutually inverse,
 for every `n` and without further hypotheses.
 -/
-class IndexType (I : Type*) (n : outParam Nat) extends Fintype I where
+class IndexType (I : Type*) (n : outParam Nat) where
   toFin : I → Fin n
   fromFin : Fin n → I
 
@@ -68,19 +68,26 @@ def equivFin : I ≃ Fin n where
   left_inv := IndexType.left_inv
   right_inv := IndexType.right_inv
 
+/-- A `Fintype` structure on `I` from the bijection with `Fin n`. Not an instance: `IndexType` carries
+no `Fintype` (building `Finset.univ` at run time would list all indices), and concrete index types
+have Mathlib's instances. For a proof that sums over `I` although its statement does not:
+`let := IndexType.fintype I`. -/
+@[reducible]
+def fintype (I : Type*) {n} [IndexType I n] : Fintype I :=
+  Fintype.ofEquiv (Fin n) (equivFin (I := I)).symm
+
 /-- A sum over `Fin n` at the coordinates `fromFin j` is the sum over `I`. -/
-theorem sum_fromFin {α : Type*} [AddCommMonoid α] (f : I → α) :
+theorem sum_fromFin [Fintype I] {α : Type*} [AddCommMonoid α] (f : I → α) :
     ∑ j : Fin n, f (fromFin j) = ∑ i : I, f i :=
   Equiv.sum_comp (equivFin (I := I)).symm f
 
 /-- The index type has `n` elements. -/
-theorem card_eq : Fintype.card I = n :=
+theorem card_eq [Fintype I] : Fintype.card I = n :=
   (Fintype.card_congr (equivFin (I := I))).trans (Fintype.card_fin n)
 
 /-- Transport an `IndexType` structure along an equivalence `e : I ≃ J`. -/
 @[reducible]
 def ofEquiv {J : Type*} (I : Type*) {n} [IndexType I n] (e : I ≃ J) : IndexType J n where
-  toFintype := Fintype.ofEquiv I e
   toFin y := toFin (e.symm y)
   fromFin i := e (fromFin i)
   toUSize y := toUSize (e.symm y)

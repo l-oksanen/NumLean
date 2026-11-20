@@ -45,7 +45,7 @@ variable [ToReal R] [LawfulRoundingTensorRingOps Rs R]
 open Matrix in
 /-- Dot product against Mathlib's `dotProduct`:
 `|fl(x·y) - x·y| ≤ γ N |x|·|y| + (1 + γ(N-1)) N η`, `N = nI`. -/
-theorem Lemmas.dot_error_le (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
+theorem Lemmas.dot_error_le [Fintype I] (x y : Tensor R I) (hfin : ROps.IsFinite (x.dot y))
     (hn : Rounding.GammaValid (unitRoundoff R) nI) :
     let N := nI
     let u := unitRoundoff R
@@ -77,7 +77,7 @@ open scoped Matrix.EntrywiseOrder in
 `|fl(A x)ᵢ - (A x)ᵢ| ≤ γ(N+2) (|A| |x|)ᵢ + gemvUnderflow u η N 1`, `N = nJ`.
 The constant is `γ(N+2)`, not `γN`, because `matVecMul` is `tensorGemvNew` at `α = 1`, whose law
 (`tensorGemvNew_error_le`) keeps the `γ(N+2)` of the general `tensorGemv` law. -/
-theorem Lemmas.matVecMul_error_le (A : Tensor R (I × J)) (x : Tensor R J)
+theorem Lemmas.matVecMul_error_le [Fintype J] (A : Tensor R (I × J)) (x : Tensor R J)
     (i : I) (hfin : ROps.IsFinite ((A *ᵥ x)[i]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :
     let N := nJ
@@ -108,7 +108,7 @@ open scoped Matrix.EntrywiseOrder in
 `|fl(A B)ᵢₖ - (A B)ᵢₖ| ≤ γ(N+2) (|A| |B|)ᵢₖ + gemvUnderflow u η N 1`, `N = nJ`.
 `matMul` is `tensorGemmNew` at `α = 1`, whose law (`tensorGemmNew_error_le`) keeps the `γ(N+2)` of
 the general `tensorGemm` law. -/
-theorem Lemmas.matMul_error_le (A : Tensor R (I × J)) (B : Tensor R (J × L))
+theorem Lemmas.matMul_error_le [Fintype J] (A : Tensor R (I × J)) (B : Tensor R (J × L))
     (i : I) (k : L)
     (hfin : ROps.IsFinite ((A *ᵥ B)[i, k]))
     (hn : Rounding.GammaValid (unitRoundoff R) (nJ + 2)) :

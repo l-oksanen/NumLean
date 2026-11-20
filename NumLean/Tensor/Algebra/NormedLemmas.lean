@@ -36,7 +36,7 @@ variable [RCLike K] [HasDefaultFlatRepr K Ks] [TensorRingOps Ks K] [LawfulTensor
 
 /-- `⟪x, y⟫ = ∑ᵢ ⟪xᵢ, yᵢ⟫` for entries `X` with an inner product compatible with the flat
 representation. -/
-theorem inner_eq_sum_inner [NormedAddCommGroup X] [InnerProductSpace K X]
+theorem inner_eq_sum_inner [Fintype I] [NormedAddCommGroup X] [InnerProductSpace K X]
     [@HasFlatRepr.LawfulInner X Ks K nX _ _ _ _] (x y : Tensor X I) :
     inner K x y = ∑ i : I, inner K x[i] y[i] := by
   change x.dot y = _
@@ -52,7 +52,7 @@ theorem inner_eq_sum_inner [NormedAddCommGroup X] [InnerProductSpace K X]
 end NormedRCLike
 
 /-- `⟪x, y⟫ = ∑ᵢ star xᵢ * yᵢ` for a tensor of `RCLike` scalars (e.g. `ℂ^[I]`). -/
-theorem inner_eq_sum_star {𝕜 : Type} {𝕜s : Type} [RCLike 𝕜] [HasDefaultFlatRepr 𝕜 𝕜s]
+theorem inner_eq_sum_star [Fintype I] {𝕜 : Type} {𝕜s : Type} [RCLike 𝕜] [HasDefaultFlatRepr 𝕜 𝕜s]
     [ArrayType 𝕜s 𝕜] [TensorRingOps 𝕜s 𝕜] [LawfulTensorRingOps 𝕜s 𝕜]
     [HasFlatRepr.LawfulInner 𝕜 𝕜s] (x y : Tensor 𝕜 I) :
     inner 𝕜 x y = ∑ i : I, star x[i] * y[i] := by
@@ -71,7 +71,7 @@ variable [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X] [HasDefaultFl
   [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks] [HasFlatRepr.LawfulInner X Ks]
 
 omit [HasFlatRepr.LawfulAddGroupOps X Ks] in
-theorem norm_eq_sqrt_sum (xs : Tensor X I) : ‖xs‖ = Real.sqrt (∑ i : I, ‖xs[i]‖^2) := by
+theorem norm_eq_sqrt_sum [Fintype I] (xs : Tensor X I) : ‖xs‖ = Real.sqrt (∑ i : I, ‖xs[i]‖^2) := by
   rw [← Real.sqrt_sq (norm_nonneg xs), @norm_sq_eq_re_inner K, inner_eq_sum_inner, map_sum]
   congr 1
   refine Finset.sum_congr rfl fun i _ => ?_
@@ -139,14 +139,14 @@ variable [RCLike K] [NormedAddCommGroup X] [InnerProductSpace K X] [HasDefaultFl
   [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
   [HasFlatRepr.LawfulAddGroupOps (nX := nX) X Ks] [HasFlatRepr.LawfulInner X Ks]
 
-theorem Lemmas.dist_getElem_le_dist (i : I) (xs ys : Tensor X I) : dist xs[i] ys[i] ≤ dist xs ys := by
+theorem Lemmas.dist_getElem_le_dist [Fintype I] (i : I) (xs ys : Tensor X I) : dist xs[i] ys[i] ≤ dist xs ys := by
   classical
   rw [dist_eq_norm, dist_eq_norm, norm_eq_sqrt_sum]
   simp only [getElem_sub]
   exact Real.le_sqrt_of_sq_le <|
     Finset.single_le_sum (fun j _ ↦ sq_nonneg ‖xs[j] - ys[j]‖) (Finset.mem_univ i)
 
-theorem Lemmas.continuous_getElem (i : I) : Continuous fun xs : Tensor X I ↦ xs[i] := by
+theorem Lemmas.continuous_getElem [Fintype I] (i : I) : Continuous fun xs : Tensor X I ↦ xs[i] := by
   rw [Metric.continuous_iff]
   intro xs ε hε
   refine ⟨ε, hε, ?_⟩
