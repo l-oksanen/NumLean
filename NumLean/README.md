@@ -106,8 +106,9 @@ checked against it (the `getElem_…` theorems).
   match per index array, a bisection on `USize` positions, no allocation, and the matrix only read, so a `for_all` loop over `A[i, j]`
   counts no references to it (`Tests/IR/SparseAccessIR.lean`; `Tensor/Internal/Compressed/Get.lean`). The sizes are tested by
   `fitsWord`, as the reads of a `Tensor` do. An element loop pays a search per entry: whole-matrix work stays in the kernels.
-* **Shared machinery in other topics.** `Tensor.radixSort?` (`Tensor/RadixSort.lean`), `Tensor.countOffsets` and `Tensor.gatherAt`
-  (`Tensor/Indirect.lean`), the scatters `ArrayType.scatterBlocks` and `scatterAddBlocks` (`Storage/Scatter.lean`), and the
+* **Shared machinery in other topics.** `Tensor.radixSort?` (`Tensor/RadixSort.lean`), the lookup maps `LookupMap m n` on an
+  `IndexArray` and their composition `LookupMap.comp` (`Tensor/Lookup.lean`), `Tensor.countOffsets` and the gather through a
+  `LookupMap`, `Tensor.gather` (`Tensor/Indirect.lean`; its dispatch `Tensor.Internal.gatherBlocks`, `Tensor/Internal/Gather/`), the scatters `ArrayType.scatterBlocks` and `scatterAddBlocks` (`Storage/Scatter.lean`), and the
   segment walk `CompressedPattern.Internal.segmentWalk` (`Tensor/Internal/Compressed/SegmentLoop.lean`).
 * **The kernel rule.** The definition is the formula (the entry-wise or fold definition, which is what a reader checks). The kernel is
   attached by `@[csimp]` to its run-time body `…Impl`, proved equal; there is no `implemented_by`, and the IR tests (`Tests/IR/`) check

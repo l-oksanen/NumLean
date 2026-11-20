@@ -105,6 +105,11 @@ dispatch on the index storage and the equation), `Formula` (the logical definiti
 prefix where a folder has several (`RowKernels`, `ScatterDispatch`, `MergeFormula`).
 
 Shared pieces live in other topics: `Storage/IndexArray.lean` and `Storage/IndexInteger.lean` (the index
-arrays and their entry class), `Tensor/Compressed.lean` (the layout of CSR and CSC), `Tensor/RadixSort.lean`,
-`Tensor/Indirect.lean` (`Tensor.gatherAt`) and `Storage/Scatter.lean` (the scatter of blocks).
+arrays and their entry class), `Tensor/Compressed.lean` (the layout of CSR and CSC), `Tensor/RadixSort.lean` (the stable
+sort, whose permutation is a `LookupMap`), `Tensor/Lookup.lean` (the index tables `LookupMap m n` on an `IndexArray`, and
+their composition `LookupMap.comp`, a kernel), the gather through a `LookupMap` (`Tensor.gather`, `Tensor/Indirect.lean`;
+the kernels without a `TensorType` in their signatures call its dispatch `Tensor.Internal.gatherBlocks` or
+`gatherTensor`, `Tensor/Internal/Gather/`) and `Storage/Scatter.lean` (the scatter of blocks). The compression of a
+`CooTensor` reads the sort permutation from the store of its table, at the width of that store
+(`Internal/CooTensor/KernelsSpec.lean`, `compressKernel`).
 -/
