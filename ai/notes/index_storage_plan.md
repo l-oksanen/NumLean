@@ -117,28 +117,28 @@ what was closed without unifying).
 9. **Tests.** Every compile-time test module is imported by `Tests.lean`; `lake build NumLeanAll Tests` has no
    warnings and `lake test` passes after every phase; IR tests are in `Tests/IR/`.
 
-## Phase 1: Offsets and `LookupMap` on `IndexArray`; one gather, one scatter-add
+## Phase 1: Offsets and `LookupMap` on `IndexArray`; one gather, one scatter-add [done]
 
 Workflow-step-build: changed
 
-1. Baseline: the `indirect` benchmark (Rule 6) with its C baseline and budget file, gated run on the unchanged code.
-2. `Offsets` with the one `OffsetsValid` (the `IndexArray` one; `Tensor.OffsetsValid`, `decideOffsetsValid`,
+1. (Done, s1.) Baseline: the `indirect` benchmark (Rule 6) with its C baseline and budget file, gated run on the unchanged code.
+2. (Done, s2.) `Offsets` with the one `OffsetsValid` (the `IndexArray` one; `Tensor.OffsetsValid`, `decideOffsetsValid`,
    `offsetsValid?` on `Buffer UInt64` are deleted) and its lemma file. Gap entry "`Ragged.offsets` and
    `Tensor.OffsetsValid` are fixed to `Buffer UInt64`".
-3. `LookupMap` on `IndexArray` (`Valid`/`decideValid` on a buffer go; `mk?` decides `Bounded` with the compiled
+3. (Done, s5.) `LookupMap` on `IndexArray` (`Valid`/`decideValid` on a buffer go; `mk?` decides `Bounded` with the compiled
    test `isBounded`). `get`, `ofFn`, `identity`, `comp` and their lemmas lose `n < 2 ^ 64`.
    `comp` is a kernel (the two-input form), not an entry-wise `ofFn` through `get`.
-4. One gather: `Tensor.gather xs map` with the top-level split on the table and a kernel per width from one body
+4. (Done, s4, s6 to s10.) One gather: `Tensor.gather xs map` with the top-level split on the table and a kernel per width from one body
    (gap entry "A gather through an index table of any width"). `Tensor.gatherAt`, `IndexArray.gather`,
    `Tensor/Internal/GatherAt/` and `Tensor/Internal/IndexArrayGather.lean` are deleted and their uses in `Sparse/`
    switch to `gather` through a `LookupMap` (built from the array and the bound they already have).
-5. One scatter-add: `Tensor.scatterAdd`/`View.scatterAdd` through the new `LookupMap` (gap entry "A scatter-add
+5. (Done, s11.) One scatter-add: `Tensor.scatterAdd`/`View.scatterAdd` through the new `LookupMap` (gap entry "A scatter-add
    through an index table"); `ArrayType.scatterAddBlocks` and the sparse scatter loops use one loop.
    Reading (s11): `Tensor.scatterAdd dst map src` is the indirect form, through a `LookupMap`; `View.scatterAdd`
    is the affine form, through the layouts of two views (`TensorScatterAddOps`). The layout form
    `Tensor.scatterAdd src srcMap dst dstMap` is deleted.
 
-Exit: build, tests, lint, trusted check; `git grep -n "Buffer UInt64" NumLean/Tensor/Lookup.lean` empty and no
+Exit (met, see the record below): build, tests, lint, trusted check; `git grep -n "Buffer UInt64" NumLean/Tensor/Lookup.lean` empty and no
 `gatherAt` left; `indirect` gated: gather and scatter-add within Rule 6; `spmv`, `bsrmv`, `select`, `access` gated
 (their kernels use the changed gather). Phase record with the table of Rule 2.
 
@@ -149,14 +149,16 @@ Workflow-step-build: changed
 1. `Ragged X nSegments nValues` with `offsets : Offsets nSegments nValues`; `start`, `finish`, `segmentLength`,
    `segmentIndex`, `segment` and their lemmas are restated on `Fin nSegments` (`segmentCount` goes).
    (Done in Phase 1, step s3: deleting `Tensor.OffsetsValid` requires `Ragged` on `Offsets`. `Bucketed.toRagged` wraps
-   its offsets buffer with `IndexArray.ofBuffer`; the `Bucketed` tables become `IndexArray`s in this phase.)
+   its offsets buffer with `IndexArray.ofBuffer` (`Bucketed.offsetsTable`, no copy); the `Bucketed` tables become `IndexArray`s in this phase.)
 2. One counting kernel: `countOffsets` and the counting inside `bucket?` (`bucketCounts`/`bucketOffsets`,
    `Tensor/Internal/BucketSort.lean`, `BucketCertificate.lean`, `CountOffsets*.lean`) become one kernel and one
    spec (gap entry "Offsets from keys of any width, by counting"). The certificate check of `mk?`/`mkLinear?` stays
    a compiled test.
 3. `Bucketed` and `bucket?` on `IndexArray` keys; `radixSort? bound keys` on `IndexArray` keys returning a
    `LookupMap` (gap entry "A stable radix sort of keys below a bound"); `StableSortOf` is the one statement of
-   stability used by both.
+   stability used by both. State after Phase 1: `Bucketed.sourceMap` is already `IndexArray.ofBuffer` of the permutation buffer
+   with its bound from the certificate, and `bucketPass` returns it; `radixSort?` still takes `Buffer UInt64` keys; the
+   `indirect` benchmark has `bucket_u64`, `radixSort_u32`, `radixSort_u64` kernels with their baseline limits (Phase 1 record).
 4. The `Ragged` entries that were deferred: the search in one segment from `USize` positions, "The segment of an
    `IndexArray`, and a `Ragged` of sparse segments", "The segment of each value of a `Ragged`", "Runs of equal keys",
    "A segmented selection of a ragged array". Each is added in `Tensor/` once, in the form the sparse kernels can
@@ -217,6 +219,8 @@ and lines per tier) before Phase 1 and now.
 1. `NumLean/README.md` (short), `AGENTS.md` by `scripts/lint-layout.sh --agents`, the module docstrings of the
    files this plan changed, `ai/notes/sparse_merge_gaps.md` (closed entries marked closed with the final name; the
    entries still open stay).
+   Also fix the docstring of `Tensor.Lemmas.getNat!_data_eq` (`IndirectLemmas.lean`): it still says that `LookupMap` reads its table
+   with `Buffer.getNat!`.
 2. Downstream record, from the tables of Rule 2: one flat table old → new for every public name or signature that
    changed, and a section per downstream project with what its bump needs. Counted from the projects' sources
    (read only): SciLeanFMM (`Ragged` gains `nSegments`; `Bucketed`, `LookupMap`), SciLeanAMR, SciLeanGeometry, SciLeanFEM
@@ -225,7 +229,7 @@ and lines per tier) before Phase 1 and now.
 3. Full checks: build with no warnings, `lake test`, lint, trusted check, all five benchmarks gated, the grep of
    Rule 1 for plan references empty.
 
-## Phase 1 record
+## Phase 1 record [done]
 
 ### Baseline of `indirect` (step 1)
 
@@ -374,6 +378,7 @@ the cold `gatherFormula` copies are not part of them). The phase did not cause i
   5%, rounded up to one decimal, marked as regression checks with the measured ratios. The last run (line 11) is within them,
   `ok: true`.
 * `Benchmarks/CBaseline/indirect.budget`: none in this step (its limits are those of the baseline section).
+* Phase 2 and later compare against these limits and the `select` limits above.
 
 ### Closed gap entries and settled details
 
