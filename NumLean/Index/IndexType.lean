@@ -76,6 +76,11 @@ have Mathlib's instances. For a proof that sums over `I` although its statement 
 def fintype (I : Type*) {n} [IndexType I n] : Fintype I :=
   Fintype.ofEquiv (Fin n) (equivFin (I := I)).symm
 
+/-- An index type is finite. A `Prop`, so unlike a `Fintype` instance it costs nothing at run time
+and has no diamonds; it gives Mathlib's `Module.Finite` on `I → X`. -/
+instance (priority := low) toFinite : Finite I :=
+  Finite.of_equiv (Fin n) (equivFin (I := I)).symm
+
 /-- A sum over `Fin n` at the coordinates `fromFin j` is the sum over `I`. -/
 theorem sum_fromFin [Fintype I] {α : Type*} [AddCommMonoid α] (f : I → α) :
     ∑ j : Fin n, f (fromFin j) = ∑ i : I, f i :=
