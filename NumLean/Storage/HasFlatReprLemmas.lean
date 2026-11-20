@@ -122,6 +122,12 @@ theorem block_le_size_ofFn (n : Nat) (f : Fin n → X) {i : Nat} (hi : i < n) :
     i * nX + nX ≤ ArrayType.size (ofFn (Ks := Ks) n f) :=
   (Nat.mul_add_le_mul_of_lt nX hi).trans_eq (size_ofFn n f).symm
 
+/-- `get` depends on the offset only through its value, and on the storage only through its value. -/
+theorem get_congr (ks ks' : Ks) (hks : ks = ks') (off off' : Nat) (hoff : off = off')
+    (h : off + nX ≤ ArrayType.size ks) (h' : off' + nX ≤ ArrayType.size ks') :
+    get (X := X) ks off h = get (X := X) ks' off' h' := by
+  subst hks hoff; rfl
+
 @[simp]
 theorem get_set_eq (ks : Ks) (off : Nat) (x : X) (hoff : off + nX ≤ ArrayType.size ks) :
     get (set ks off x hoff) off (le_size_set ks off x hoff) = x := by

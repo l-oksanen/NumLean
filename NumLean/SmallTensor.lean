@@ -8,6 +8,7 @@ public import NumLean.SmallTensor.Equiv
 public import NumLean.SmallTensor.Internal.AdaptiveFloatDet
 public import NumLean.SmallTensor.Internal.Generate
 public import NumLean.SmallTensor.Internal.HasFlatRepr
+public import NumLean.SmallTensor.Internal.HasFlatReprLemmas
 public import NumLean.SmallTensor.Internal.Packed
 public import NumLean.SmallTensor.Internal.Scalars.Float32
 public import NumLean.SmallTensor.Internal.Scalars.Float64

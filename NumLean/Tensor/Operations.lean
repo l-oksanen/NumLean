@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Tensor.Notation
 public import NumLean.Kernel
 public import NumLean.Interface.TensorKernel
 public import NumLean.Interface.ComplexTensorKernel
@@ -17,7 +18,8 @@ The functions on `Tensor` beyond access and construction (`Tensor/Basic.lean`):
 
 * tensors of tensors: `curry`, `uncurry` (no copy);
 * growing along the leading axis: `push`, `append`, `appendRows`;
-* `transpose` of a matrix;
+* `transpose` of a matrix, and `transposeBlocks` of a matrix whose entries have a flat representation (the blocks
+  of `nX` components moved whole);
 * element-wise maps and map-reductions, compiled to one kernel: `map`, `zipWith`, `mapMax`,
   `mapSum`, and for complex scalars `cmap`, `czipWith`, `cmapMax`, `cmapSum`;
 * the max and min reductions `maxEntry`, `minEntry`;
@@ -29,6 +31,8 @@ The functions on `Tensor` beyond access and construction (`Tensor/Basic.lean`):
 Gathers, scatters and bucketing are in `Tensor/Indirect.lean`, the products in
 `Tensor/LinAlg.lean`. The theorems about this file are in `Tensor/OperationsLemmas.lean`, in the
 namespace `Tensor.Lemmas`.
+
+The proof obligation kept here is `Lemmas.copySlice_id_eq`, which the law of the `CopyInto` instance rests on.
 -/
 
 @[expose] public section
@@ -37,7 +41,7 @@ namespace NumLean.Tensor
 
 /-! ## Tensors of tensors
 
-`curry` and `uncurry` view a product-index tensor `Tensor X (I × J)` as a tensor of tensors
+`curry` and `uncurry` view a product-index tensor `X^[I, J]` as a tensor of tensors
 `Tensor (Tensor X J) I` and back, with no copy: both are the same row-major storage. -/
 
 section Curry
@@ -49,14 +53,14 @@ variable {X : Type u} {I : Type v} {J : Type w}
 
 This is a zero-copy reinterpretation of the same row-major storage. -/
 def curry [IndexType I nI] [IndexType J nJ]
-    (x : Tensor X (I × J)) : Tensor (Tensor X J) I :=
+    (x : X^[I, J]) : Tensor (Tensor X J) I :=
   { data := x.data, size_data := by rw [x.size_data, Lemmas.flatLength_eq_mul, Nat.mul_assoc] }
 
 /-- View an outer tensor of inner tensors as one product-index tensor.
 
 This is a zero-copy reinterpretation of the same row-major storage. -/
 def uncurry [IndexType I nI] [IndexType J nJ]
-    (x : Tensor (Tensor X J) I) : Tensor X (I × J) :=
+    (x : Tensor (Tensor X J) I) : X^[I, J] :=
   { data := x.data, size_data := by rw [x.size_data, Lemmas.flatLength_eq_mul, Nat.mul_assoc] }
 
 end Curry
@@ -79,22 +83,22 @@ variable {X : Type u} {Ks : Type v} {K : Type w} {nX : Nat}
 
 /-- Add one element at the end of a vector. -/
 @[inline]
-def push {n : Nat} (xs : Tensor X (Fin n)) (x : X) : Tensor X (Fin (n + 1)) :=
+def push {n : Nat} (xs : X^[n]) (x : X) : X^[n + 1] :=
   ⟨HasFlatRepr.push xs.data x, by
     rw [HasFlatRepr.size_push, xs.size_data, Nat.add_mul, Nat.one_mul]⟩
 
 /-- Concatenate two vectors. -/
 @[inline]
-def append {m n : Nat} (xs : Tensor X (Fin m)) (ys : Tensor X (Fin n)) :
-    Tensor X (Fin (m + n)) :=
+def append {m n : Nat} (xs : X^[m]) (ys : X^[n]) :
+    X^[m + n] :=
   ⟨ArrayType.append xs.data ys.data, by
     rw [ArrayType.size_append, xs.size_data, ys.size_data, Nat.add_mul]⟩
 
 /-- Concatenate two tensors along the leading axis. -/
 @[inline]
 def appendRows {m n nJ : Nat} {J : Type v'} [IndexType J nJ]
-    (xs : Tensor X (Fin m × J)) (ys : Tensor X (Fin n × J)) :
-    Tensor X (Fin (m + n) × J) :=
+    (xs : X^[m, J]) (ys : X^[n, J]) :
+    X^[m + n, J] :=
   ⟨ArrayType.append xs.data ys.data, by
     rw [ArrayType.size_append, xs.size_data, ys.size_data, Nat.add_mul, Nat.add_mul]⟩
 
@@ -102,7 +106,7 @@ end Append
 
 /-! ## The transpose of a matrix
 
-`Tensor.transpose A` of `A : Tensor R (I × J)` is the tensor over `J × I` with entry `(j, i)` equal to
+`Tensor.transpose A` of `A : R^[I, J]` is the tensor over `J × I` with entry `(j, i)` equal to
 `A[i, j]` (`getElem_transpose`). It is a copy: one `View.extract` of the swap view of `A`, which at
 run time is the `USize`-stride gather `ArrayType.layoutGatherImpl` by rows of the layout, not an
 index computation per entry. A no-copy transpose would be a `View`, which has no `getElem`, so it
@@ -127,11 +131,37 @@ It is a copy by one gather: `View.extract` of the swap view of `A` (reindexed to
 `Fin nI × Fin nJ`, which does not touch the storage), a `USize`-stride gather by rows of the
 layout. Products with a transposed operand need no copy: use `Tensor.conjTransposeMatMul` or
 `Tensor.matMulConjTranspose`, or the swap view with the `View` products. -/
-def transpose (A : Tensor R (I × J)) : Tensor R (J × I) :=
+def transpose (A : R^[I, J]) : R^[J, I] :=
   ((A.reindex (J := Fin nI × Fin nJ) rfl).mkView (Layout.swap h(nJ) h(nI))
     (J := Fin nJ × Fin nI)).extract.reindex rfl
 
 end Transpose
+
+/-! ## The transpose of a matrix of blocks
+
+`Tensor.transposeBlocks` is the transpose of a matrix whose entries have a flat representation
+(`HasFlatRepr X Ks nX`), such as the small tensors of a block matrix: entry `(j, i)` is `A[i, j]`
+(`getElem_transposeBlocks`), the blocks of `nX` components moved whole and not transposed inside. It is
+one `Tensor.ofFn`, one pass that reads the block `(i, j)` and writes it at `(j, i)` into a fresh store,
+with nothing filled first and no conversion to an `Array`. At a scalar entry it is `Tensor.transpose`
+(`transposeBlocks_eq_transpose`), which keeps its gather. -/
+
+section TransposeBlocks
+
+universe u
+
+variable {X : Type u} {Ks K : Type} {nX : ℕ} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
+  [HasFlatRepr X Ks nX] {I : Type*} {J : Type*} {nI nJ : ℕ} [IndexType I nI] [IndexType J nJ]
+
+/-- The transpose of a matrix of entries with a flat representation: entry `(j, i)` is `A[i, j]`
+(`getElem_transposeBlocks`), each block of `nX` components moved whole. One `Tensor.ofFn`: a single
+pass that copies the components of the block `(i, j)` to the block `(j, i)` of a fresh store.
+`Tensor.transpose` is the scalar case (`transposeBlocks_eq_transpose`). -/
+@[inline]
+def transposeBlocks (A : X^[I, J]) : X^[J, I] :=
+  Tensor.ofFn fun ji => A[ji.2, ji.1]
+
+end TransposeBlocks
 
 /-! ## Element-wise maps and map-reductions
 
@@ -194,7 +224,7 @@ is not shared). -/
 The maximum is `NaN`-propagating like `ROps.max`. The kernel `k`, `params` and the proof `hk` are
 filled by `compile_kernel`, which needs `NumLean.Kernel` imported by the caller. Use it
 instead of `(x.map f).maxEntry`: no mapped tensor is built. -/
-@[inline] def mapMax (f : K → K) {n : Nat} (x : Tensor K (Fin (n + 1))) {nparam : Nat}
+@[inline] def mapMax (f : K → K) {n : Nat} (x : K^[n + 1]) {nparam : Nat}
     {k : KernelExpr K 1 nparam} {params : Fin nparam → K}
     (hk : IsKernel₁ k params f := by compile_kernel) : K :=
   TensorKernelOps.tensorMapMax (Ks := Ks) f k params hk x (Layout.id h(n + 1))
@@ -242,7 +272,7 @@ of `Tensor.ofFn fun i => f x[i] y[i]`. The result is written into the storage of
 `NaN`-propagating like `ROps.max`. With `f = RCOps.cabs` it is the maximum modulus. The kernel `k`,
 its parameters and the proof `hk` are filled by `compile_kernel`, which needs
 `NumLean.Kernel` imported by the caller. No mapped tensor is built. -/
-@[inline] def cmapMax (f : K → R) {n : Nat} (x : Tensor K (Fin (n + 1))) {nrparam ncparam : Nat}
+@[inline] def cmapMax (f : K → R) {n : Nat} (x : K^[n + 1]) {nrparam ncparam : Nat}
     {k : RealKernelExpr R K 1 nrparam ncparam} {rparams : Fin nrparam → R}
     {cparams : Fin ncparam → K}
     (hk : IsRealKernel₁ k rparams cparams f := by compile_kernel) : R :=
@@ -265,7 +295,7 @@ end Map
 
 /-! ## The max and min reductions of a nonempty vector
 
-`Tensor.maxEntry x` is the maximum of the entries of `x : Tensor K (Fin (n + 1))` under `ROps.max`:
+`Tensor.maxEntry x` is the maximum of the entries of `x : K^[n + 1]` under `ROps.max`:
 `x.mapMax fun v => v` (`Tensor.mapMax`, `NumLean.Tensor.Operations`), one kernel on a device storage
 and a loop without allocation on a host storage. Like `ROps.max` it propagates `NaN`, and it folds
 from the first entry in the order of `maxEntry_eq_foldl`. For finite entries
@@ -293,7 +323,7 @@ variable {K Ks : Type} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
 /-- The maximum of the entries of a nonempty vector tensor: `x.mapMax fun v => v`, one kernel on a
 device storage and a loop without allocation on a host storage, `NaN`-propagating like `ROps.max`,
 folding from the first entry in the order of `maxEntry_eq_foldl`. -/
-@[inline] def maxEntry {n : ℕ} (x : Tensor K (Fin (n + 1))) : K :=
+@[inline] def maxEntry {n : ℕ} (x : K^[n + 1]) : K :=
   x.mapMax fun v => v
 
 /-- The minimum of the entries of a nonempty vector tensor: the negated maximum of the negated
@@ -301,7 +331,7 @@ entries, `-(x.mapMax fun v => -v)`. `TensorKernelOps` has no min reduction, so t
 max kernel: one kernel on a device storage and a loop without allocation on a host storage. At
 floats it is bit for bit the fold of `ROps.min` (see `minEntry_eq_foldl` for the exact model and
 `minEntry_eq_neg_foldl` for the fold of the definition). -/
-@[inline] def minEntry {n : ℕ} (x : Tensor K (Fin (n + 1))) : K :=
+@[inline] def minEntry {n : ℕ} (x : K^[n + 1]) : K :=
   -(x.mapMax fun v => -v)
 
 end Def
@@ -353,7 +383,7 @@ variable {X : Type u} {I : Type v}
 
 /-- The identity-layout `copySlice` of `x` into `dst` is `x`, whatever `dst` holds: every index of
 the flat view is in the range of `Layout.id`. -/
-theorem Lemmas.copySlice_id_eq {n : Nat} (x dst : Tensor K (Fin n)) :
+theorem Lemmas.copySlice_id_eq {n : Nat} (x dst : K^[n]) :
     TensorType.copySlice x (Layout.id h(n)) dst (Layout.id h(n))
       (FinHTupleMap.Lemmas.injective_id h(n)) = x := by
   apply Tensor.Lemmas.ext

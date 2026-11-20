@@ -19,7 +19,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
 ## Trusted run-time code
 
 - Every `unsafe` declaration has a docstring with the logical definition it implements and the assumption that makes it sound.
-- Find trusted code with `grep -rn` for `unsafe`, `implemented_by`, `lcProof` and `@[extern`.
+- Find trusted code with `python3 -I scripts/check_trusted.py` (allow-list `scripts/trusted_allowlist.txt`).
 - The kernel instances (`instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer`, `instLawfulComplexTensorKernelOpsOfArrayType`) trust that the loops evaluate in the order of the `Vector.tensorSum` and `Fin.foldl` specifications; nothing in the logic checks it.
 - `fitsWord ks` (`NumLean/Storage/HasFlatRepr.lean`) is `decide (ArrayType.size ks < USize.size / 2)` in the logic and the constant `true` at run time: it trusts that a storage `ks` that exists in memory has fewer than `USize.size / 2` scalars. `Tensor.getImpl`/`setImpl` branch on it for the tensor storage and compute offsets in `USize`; their equality with `Tensor.get`/`set` is proved (`@[csimp]`). The spare bit is the hypothesis of `IndexType.toUSize_eq` (`n < USize.size / 2`), so the `USize` offset of an index type may compute values up to `2 * n`. Pinned by `Tests/IR/IdxIR.lean` (b).
 - Tests that pin the kernel loops bit for bit: `Tests/Interface/TensorKernelLayouts.lean`, `ComplexTensorKernelLayouts.lean`, `TensorKernelBuffer.lean`, `Tests/Tensor/TensorMapEval.lean`, `ComplexTensorMap.lean`.
@@ -61,7 +61,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Index/Idx/`: Idx: integer indices with bounds
     - `Index/Idx/Instances.lean`: Index-type instances of `Idx`
     - `Index/Idx/Machine.lean`: Machine-integer indices `Idx64 lo hi` and `Idx32 lo hi`
-  - `Index/Internal/`: tier 3, 6 files
+  - `Index/Internal/`: tier 3, 7 files
 - `Interface/`: Interface: the tensor classes and their host implementations
   - `Interface/ArrayType.lean`: `ArrayType`: unsized array storage
   - `Interface/ComplexTensorKernel.lean`: Interfaces for element-wise maps and map-reductions over tensors of complex scalars `Tensor K (Fin n)`, stored in any `ArrayType`, written so that a…
@@ -114,11 +114,12 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Mathlib/Analysis/InnerProductSpace/`: not tiered, 1 file
     - `Mathlib/Analysis/Normed/`: not tiered, 1 file
     - `Mathlib/Analysis/SpecialFunctions/`: not tiered, 3 files
-  - `Mathlib/Data/`: not tiered, 11 files
+  - `Mathlib/Data/`: not tiered, 15 files
     - `Mathlib/Data/Fin/`: not tiered, 1 file
+    - `Mathlib/Data/Fintype/`: not tiered, 2 files
     - `Mathlib/Data/Int/`: not tiered, 2 files
-    - `Mathlib/Data/List/`: not tiered, 2 files
-    - `Mathlib/Data/Nat/`: not tiered, 3 files
+    - `Mathlib/Data/List/`: not tiered, 3 files
+    - `Mathlib/Data/Nat/`: not tiered, 4 files
     - `Mathlib/Data/Real/`: not tiered, 1 file
     - `Mathlib/Data/Vector/`: not tiered, 1 file
   - `Mathlib/LinearAlgebra/`: not tiered, 2 files
@@ -202,13 +203,38 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `SmallTensor/Notation.lean`: `⊞` builder notation for `SmallTensor`
   - `SmallTensor/Operations.lean`: Componentwise operations on small tensors
   - `SmallTensor/Scalars.lean`: The scalars of `SmallTensor`
-  - `SmallTensor/Internal/`: tier 3, 7 files
+  - `SmallTensor/Internal/`: tier 3, 8 files
     - `SmallTensor/Internal/Scalars/`: tier 3, 2 files
+- `Sparse/`: Sparse: sparse vectors, tensors and matrices
+  - `Sparse/Compressed.lean`: The compressed layout read as sparse vectors
+  - `Sparse/CooTensor.lean`: `CooTensor X I`: a list of entries (index, value), duplicates allowed
+  - `Sparse/CscMatrix.lean`: `CscMatrix X I J`: a matrix in compressed sparse column layout
+  - `Sparse/CsrMatrix.lean`: `CsrMatrix X I J`: a matrix in compressed sparse row layout
+  - `Sparse/LinAlg.lean`: Products of sparse matrices
+  - `Sparse/Operations.lean`: Operations on sparse matrices
+  - `Sparse/SparseVector.lean`: `SparseVector X I`: a vector with stored entries at some of its positions
+  - `Sparse/Bridge/`: tier 2, 2 files
+  - `Sparse/Internal/`: tier 3, 60 files
+    - `Sparse/Internal/BlockProduct/`: tier 3, 8 files
+    - `Sparse/Internal/Compressed/`: tier 3, 6 files
+    - `Sparse/Internal/CooTensor/`: tier 3, 6 files
+    - `Sparse/Internal/CscMatrix/`: tier 3, 1 file
+    - `Sparse/Internal/CsrMatrix/`: tier 3, 1 file
+    - `Sparse/Internal/Diagonal/`: tier 3, 3 files
+    - `Sparse/Internal/Product/`: tier 3, 10 files
+    - `Sparse/Internal/SparseVector/`: tier 3, 14 files
+    - `Sparse/Internal/Submatrix/`: tier 3, 7 files
+    - `Sparse/Internal/Symmetry/`: tier 3, 4 files
+  - `Sparse/SparseVector/`: `SparseVector X I`: a vector with stored entries at some of its positions
+    - `Sparse/SparseVector/Pattern.lean`: `SparseVector.Pattern n`: the positions of the stored entries
 - `Storage/`: Storage: packed arrays of scalars
   - `Storage/Buffer.lean`: `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
   - `Storage/ByteRepr.lean`: `ByteRepr`: fixed-size byte encodings of values
   - `Storage/CopyInto.lean`: `CopyInto`: in-place copy
   - `Storage/HasFlatRepr.lean`: `HasFlatRepr`: flat scalar storage of a type
+  - `Storage/IndexArray.lean`: `IndexArray n`: an array of `n` natural numbers
+  - `Storage/IndexInteger.lean`: `IndexInteger`: the entry type of a storage, for kernels written once
+  - `Storage/Scatter.lean`: `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks`: scatter of blocks through an index table
   - `Storage/SetElem.lean`: `SetElem`: functional element update
   - `Storage/Buffer/`: `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
     - `Storage/Buffer/Build.lean`: `Buffer K`: uninitialised memory and in-place construction
@@ -218,7 +244,8 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Storage/HasFlatRepr/`: `HasFlatRepr`: flat scalar storage of a type
     - `Storage/HasFlatRepr/Equiv.lean`: `HasFlatRepr` along an equivalence
     - `Storage/HasFlatRepr/Instances.lean`: Instances of `HasFlatRepr`
-  - `Storage/Internal/`: tier 3, 11 files
+  - `Storage/Internal/`: tier 3, 21 files
+    - `Storage/Internal/IndexArray/`: tier 3, 9 files
 - `Tactic/`: Tactic: tactics of the library
   - `Tactic/ApplyRuleSets.lean`: The `apply_rulesets` tactic
   - `Tactic/GetTensorElem.lean`: The tactic `get_tensor_elem_tactic`
@@ -233,6 +260,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Tactic/ApplyRuleSets/Types.lean`: Types of `apply_rulesets`
 - `Tensor/`: Tensor: tensors of static shape over packed storage
   - `Tensor/Basic.lean`: Tensors: `Tensor X I` stores one `X` value for every index in `I` in a packed array, and reads and writes them by index: `xs[i]`, `xs.set i x`.
+  - `Tensor/Compressed.lean`: `CompressedPattern`: the layout of CSR and CSC
   - `Tensor/HasFlatRepr.lean`: Tensors as elements of tensors
   - `Tensor/Indirect.lean`: Indirect access: lookup maps, gathers, scatters, ragged tensors, bucketing
   - `Tensor/LinAlg.lean`: Linear algebra on tensors and views
@@ -240,6 +268,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Tensor/NDArray.lean`: Tensors of runtime rank and shape
   - `Tensor/Notation.lean`: Notation for tensors
   - `Tensor/Operations.lean`: Operations on tensors
+  - `Tensor/RadixSort.lean`: Radix sort of packed keys
   - `Tensor/View.lean`: Views of tensors
   - `Tensor/Algebra/`: tiers 1 and 2, 11 files
     - `Tensor/Algebra/Equiv.lean`: Entry-coordinate equivalences of tensors
@@ -248,5 +277,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Tensor/Algebra/NormedRCLike.lean`: Normed tensors over a Mathlib `RCLike` scalar
     - `Tensor/Algebra/Ops.lean`: Entry-wise tensor operations
     - `Tensor/Algebra/ToRn.lean`: The exact real image `toRn` of a tensor
-  - `Tensor/Internal/`: tier 3, 10 files
+  - `Tensor/Internal/`: tier 3, 27 files
+    - `Tensor/Internal/Compressed/`: tier 3, 7 files
+    - `Tensor/Internal/GatherAt/`: tier 3, 3 files
     - `Tensor/Internal/Notation/`: tier 3, 3 files

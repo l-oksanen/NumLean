@@ -7,12 +7,12 @@ public import NumLean.Storage.Buffer.Ops
 
 The laws of the operations of `NumLean/Storage/Buffer/Ops.lean`: the sizes and elements after an
 update (`Buffer.Lemmas.size_set`, `Buffer.Lemmas.get_set_eq`, `Buffer.Lemmas.get_set_ne`, `Buffer.Lemmas.toArray_set`,
-`Buffer.Lemmas.set!_eq_set`, `Buffer.Lemmas.uset_eq_set`, `Buffer.Lemmas.toArray_swap`), after the size-changing
-operations (`Buffer.Lemmas.size_push`, `Buffer.Lemmas.get_push_lt`, `Buffer.Lemmas.toArray_push`, `Buffer.Lemmas.reserve_eq`,
+`Buffer.Lemmas.set!_eq_set`, `Buffer.Lemmas.uset_eq_set`, `Buffer.Lemmas.get_uset_eq_ite`, `Buffer.Lemmas.toArray_swap`), after the size-changing
+operations (`Buffer.Lemmas.size_push`, `Buffer.Lemmas.get_push_lt`, `Buffer.Lemmas.toArray_push`, `Buffer.Lemmas.pushAt_eq`, `Buffer.Lemmas.size_pushAt`, `Buffer.Lemmas.reserve_eq`,
 `Buffer.Lemmas.get_pop`, `Buffer.Lemmas.toArray_append`, `Buffer.Lemmas.get_extract`, `Buffer.Lemmas.toArray_extract`) and after
 `Buffer.copyRange` (`Buffer.Lemmas.size_copyRange`, `Buffer.Lemmas.get_copyRange`, `Buffer.Lemmas.toArray_copyRange`),
 with the equations of each operation on `Buffer.ofByteArray` (`Buffer.Lemmas.uset_ofByteArray`,
-`Buffer.Lemmas.push_ofByteArray`, …).
+`Buffer.Lemmas.push_ofByteArray`, `Buffer.Lemmas.pushAt_ofByteArray`, …).
 -/
 
 @[expose] public section
@@ -72,6 +72,17 @@ theorem Lemmas.get_set_ne (xs : Buffer K) (i j : Nat) (x : K) (h : i < xs.size) 
   induction xs using Buffer.Lemmas.ind with | _ bs => ?_
   exact read_write_of_disjoint (W := K) _ _ (Nat.mul_add_le_or_mul_add_le_of_ne n hij)
 
+/-- Reading a slot of a buffer after a write: the written value at the written slot, the old one elsewhere. -/
+theorem Lemmas.get_uset_eq_ite (xs : Buffer K) (u : USize) (v : K)
+    (h : u.toNat < xs.size) (q : Nat) (hq : q < (xs.uset u v h).size) :
+    (xs.uset u v h).get q hq = if u.toNat = q then v else xs.get q (by simpa using hq) := by
+  simp only [uset_eq_set]
+  by_cases e : u.toNat = q
+  · subst e
+    simp
+  · simp only [e, ↓reduceIte]
+    exact get_set_ne _ _ _ _ _ (Ne.symm e) _
+
 theorem Lemmas.toArray_set (xs : Buffer K) (i : Nat) (x : K) (h : i < xs.size) :
     (xs.set i x h).toArray = xs.toArray.set i x (by simpa using h) := by
   apply Array.ext
@@ -102,6 +113,17 @@ theorem Lemmas.push_ofByteArray (bs : ByteArray) (x : K) :
     (ofByteArray bs : Buffer K).push x = ofByteArray (pushBytes bs x) :=
   rfl
 
+theorem Lemmas.pushAt_ofByteArray (bs : ByteArray) (k : USize)
+    (hk : k.toNat = (ofByteArray bs : Buffer K).size) (x : K) :
+    (ofByteArray bs : Buffer K).pushAt k hk x = pushAtBody bs k x hk :=
+  rfl
+
+/-- `pushAt` is `push`. -/
+theorem Lemmas.pushAt_eq (xs : Buffer K) (k : USize) (hk : k.toNat = xs.size) (x : K) :
+    xs.pushAt k hk x = xs.push x := by
+  induction xs using Buffer.Lemmas.ind with | _ bs => ?_
+  exact pushAtBody_eq bs k x hk
+
 @[simp] theorem Lemmas.reserve_eq (xs : Buffer K) (m : Nat) : xs.reserve m = xs := by
   induction xs using Buffer.Lemmas.ind with | _ bs => ?_
   rfl
@@ -130,6 +152,10 @@ theorem Lemmas.copyRange_ofByteArray (src : ByteArray) (srcOff : Nat) (dst : Byt
 @[simp] theorem Lemmas.size_push (xs : Buffer K) (x : K) : (xs.push x).size = xs.size + 1 := by
   induction xs using Buffer.Lemmas.ind with | _ bs => ?_
   exact size_pushBytes_div bs x
+
+@[simp] theorem Lemmas.size_pushAt (xs : Buffer K) (k : USize) (hk : k.toNat = xs.size) (x : K) :
+    (xs.pushAt k hk x).size = xs.size + 1 := by
+  rw [pushAt_eq]; exact size_push xs x
 
 theorem Lemmas.get_push_lt (xs : Buffer K) (x : K) {i : Nat} (hi : i < xs.size)
     (h : i < (xs.push x).size) : (xs.push x).get i h = xs.get i hi := by

@@ -1,6 +1,8 @@
 module
 
 public import NumLean.SmallTensor.Internal.Generate
+public import NumLean.SmallTensor.Internal.Sum
+public import NumLean.Mathlib.Data.UInt
 public import NumLean.SmallTensor.BasicLemmas
 public import NumLean.Storage.Internal.OfFlatFn
 
@@ -25,6 +27,11 @@ The components are stored row-major.
   run-time body `writeFlatImpl` is generated once by `generate_small_tensor_flat_writer`
   (`Generate.lean`), generic in the scalar: straight-line `ArrayType.uset`s at a covered shape, the
   `USize` loop `HasFlatRepr.writeFlatImpl` elsewhere.
+
+* The `USize`-offset reader `ureadFlat` and writer `uwriteFlat` (and `BlockWrites`, the composition of the
+  writes of the components), for kernels that hold the offset as a `USize`: `readFlatImpl` and
+  `writeFlatImpl` take a `Nat` offset and convert it per call. They are checked: the proofs of the
+  bounds are arguments, with no trusted code. Their laws are in `HasFlatReprLemmas.lean`.
 
 It serves `Operations.lean`: it is the flat storage of a `SmallTensor` inside a `Tensor`.
 -/
@@ -128,6 +135,51 @@ generate_small_tensor_flat_writer
 @[implemented_by writeFlatImpl]
 def writeFlat {Ks : Type} [ArrayType Ks R] (ks : Ks) (off : Nat) (x : SmallTensor R s) : Ks :=
   HasFlatRepr.writeFlat (getFlat x) ks off s.numel
+
+/-! ### Reads and writes at a `USize` offset -/
+
+/-- The small tensor stored row-major at `base, …` of `ks`, read with `USize` offsets: the body of
+`readFlatImpl` with the offset already a `USize`, and checked by proof. The block is in range (`h`)
+and the store fits a `USize` (`hs`), so the `USize` positions are exact. Each component is one
+`ArrayType.uget` (a load at a covered shape). Its law is `getElem_ureadFlat`. -/
+@[inline] def ureadFlat {Ks : Type} [ArrayType Ks R] (ks : Ks) (base : USize)
+    (h : base.toNat + s.numel ≤ ArrayType.size ks) (hs : ArrayType.size ks < USize.size) :
+    SmallTensor R s :=
+  ofFn fun i => ArrayType.uget ks (base + (flatIndex i).val.toUSize)
+    (by
+      have := (flatIndex i).2
+      rw [USize.toNat_add_toUSize base _ (by omega)]; omega)
+
+/-- A sequence of in-place writes to a store of `N` entries, composed in order (`andThen`). A structure
+with one field, so that the function that gives the write of the component `a` has one argument:
+`SmallTensor.unrolledSum` applies it under an `inline` marker at every literal component, which inlines it
+only when the application is complete. With a bare function the compiler merges it with the argument of
+the write, and the writes of the components become one lifted function that dispatches on the component
+at run time. The size travels with the store (`{ks // size ks = N}`, which the compiler erases), so that
+each write is in range by a proof. -/
+structure BlockWrites (Ks : Type) {K : Type} [ArrayType Ks K] (N : Nat) where
+  /-- Apply the writes. -/
+  run : { ks : Ks // ArrayType.size ks = N } → { ks : Ks // ArrayType.size ks = N }
+
+/-- `f`, then `g`. -/
+@[inline] def BlockWrites.andThen {Ks K : Type} [ArrayType Ks K] {N : Nat} (f g : BlockWrites Ks N) :
+    BlockWrites Ks N :=
+  ⟨fun ks => g.run (f.run ks)⟩
+
+/-- `r` written at `base, …, base + m - 1` of `ks`, one `ArrayType.uset` per component in order: the
+writes `fun ks => uset ks (base + a) r[a]` composed by `SmallTensor.unrolledSum`, so unrolled where the
+sums are (`m ≤ 16`), and a loop of composed writes above. The block is in range (`h`) and the store fits
+a `USize` (`hs`), so the `USize` positions are exact, and every write is safe. `writeFlat` takes the
+offset as a `Nat` and converts it per call, a `USize.toNat`/`USize.ofNat` round trip in the loop of a
+kernel that holds the offset as a `USize`. The writer is for vectors (rank 1). Its laws are
+`size_uwriteFlat` and `get_uwriteFlat`. -/
+@[inline] def uwriteFlat {m : Nat} {Ks : Type} [ArrayType Ks R] (ks : Ks) (base : USize)
+    (r : SmallTensor R h(m)) (h : base.toNat + m ≤ ArrayType.size ks)
+    (hs : ArrayType.size ks < USize.size) : Ks :=
+  ((@unrolledSum (BlockWrites Ks (ArrayType.size ks)) ⟨BlockWrites.andThen⟩ ⟨⟨fun ks => ks⟩⟩ m
+    fun a => ⟨fun ks' => ⟨ArrayType.uset ks'.1 (base + a.val.toUSize) r[a]
+      (by rw [ks'.2, USize.toNat_add_toUSize base a.val (by have := a.2; omega)]; have := a.2; omega),
+      (ArrayType.size_uset _ _ _ _).trans ks'.2⟩⟩).run ⟨ks, rfl⟩).1
 
 /-! ### The `HasFlatRepr` structures
 

@@ -11,7 +11,7 @@ open NumLean.Tensor.Lemmas
 /-!
 # Trial of `R^[n] := Tensor R (Idx 0 n)`
 
-This file is the trial of the replacement report (`ai/notes/int_index_findings.md`, section 2). It writes
+This file is the trial of replacing `Fin` indices by `Idx`. It writes
 the statements about the matrix-vector product twice: once at `R^[m, n]` (that is, `Fin`), as they stand in
 `Tensor/LinAlgLemmas.lean` and `Tensor/Algebra/Equiv.lean`, and once at `Idx 0 m × Idx 0 n`,
 with the same bridge lemmas, to show what changes in a statement and in a proof. Nothing here is imported

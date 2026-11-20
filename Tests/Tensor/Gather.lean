@@ -32,6 +32,15 @@ example : (Tensor.gather scalars nonAffineMap)[(0 : Fin 3)] = scalars[nonAffineM
 example : (Tensor.gather scalars nonAffineMap)[(1 : Fin 3)] = scalars[nonAffineMap.get 1] := by
   exact Tensor.Lemmas.getElem_gather scalars nonAffineMap 1
 
+/-- The checked form of `gatherAt` is `some` of the proof-taking form when the indices are below the length, and
+`none` when they are not. -/
+example (idx : IndexArray 2) (h : idx.Bounded 5) :
+    scalars.gatherAt? idx = some (scalars.gatherAt idx h) :=
+  Tensor.Lemmas.gatherAt?_eq_some scalars idx h
+
+example (idx : IndexArray 2) (h : ¬ idx.Bounded 5) : scalars.gatherAt? idx = none :=
+  Tensor.Lemmas.gatherAt?_eq_none scalars idx h
+
 /-- Gathering keeps both scalar components of each packed product element contiguous. -/
 example : (Tensor.gather pairs pairMap)[(0 : Fin 2)] = pairs[pairMap.get 0] := by
   exact Tensor.Lemmas.getElem_gather pairs pairMap 0

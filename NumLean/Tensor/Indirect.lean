@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Tensor.Notation
 public import NumLean.Mathlib.Data.Nat.All
 public import NumLean.Storage.Buffer
 public import NumLean.Storage.BufferLemmas
@@ -15,6 +16,10 @@ public import NumLean.Tensor.View
 public import NumLean.Tensor.Lookup
 public import NumLean.Tensor.Internal.BucketCertificate
 public import NumLean.Tensor.Internal.BucketSort
+public import NumLean.Storage.IndexArray
+public import NumLean.Tensor.Internal.GatherAt.Dispatch
+public import NumLean.Tensor.Internal.IndexArrayGather
+public import NumLean.Tensor.Internal.CountOffsetsDispatch
 
 /-!
 # Indirect access: lookup maps, gathers, scatters, ragged tensors, bucketing
@@ -22,12 +27,16 @@ public import NumLean.Tensor.Internal.BucketSort
 Reading and writing tensors through index maps that a `Layout` cannot express:
 
 * `gather xs map` through a packed lookup map `LookupMap m n` (`Tensor/Lookup.lean`): the tensor with entry `i` equal to `xs[map.get i]`;
+* `gatherAt xs idx h` (checked form `gatherAt? xs idx`) through an `IndexArray` of any storage, and `IndexArray.gather x map`, the gather of an
+  index array through a lookup map;
 * `scatterAdd src srcMap dst dstMap` and `View.scatterAdd`: add entries into a destination through
   layouts that may repeat a location;
 * `Ragged X nValues`: packed CSR data, the values of a vector and checked `offsets` (`mk?`,
   `segmentCount`, `start`, `finish`, `segmentLength`, `segmentIndex`, `segment`);
 * `bucket? nBuckets keys`: a stable counting sort of positions by packed keys, giving the
-  proof-carrying `Bucketed nBuckets n` (`gather`, `toRagged`, `raggedBucket`, `sourceMap`).
+  proof-carrying `Bucketed nBuckets n` (`gather`, `toRagged`, `raggedBucket`, `sourceMap`);
+* `StableSortOf key σ`: the specification of a stable sort permutation, and `countOffsets nBuckets keys h`:
+  the counting step of a counting sort on keys in an `IndexArray`.
 
 `Ragged` and `Bucketed` (like `LookupMap`) each carry one `valid` field, of a `Prop` structure with named
 fields, which `mk?` decides with `Nat.decideForallFin`. Indices and offsets are `UInt64`
@@ -58,10 +67,60 @@ variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
 
 The result is allocated by `TensorType.copyGather` on the flat components (no destination to
 fill first). -/
-def gather {m n : Nat} (xs : Tensor X (Fin n)) (map : LookupMap m n) : Tensor X (Fin m) :=
+def gather {m n : Nat} (xs : X^[n]) (map : LookupMap m n) : X^[m] :=
   ofFlat (TensorType.copyGather (width := nX) xs.flat map)
 
 end Gather
+
+/-! ## Gathering through an index array
+
+`Tensor.gatherAt xs idx h` is the tensor of the entries `xs[idx[k]]`, `k < m`, for an `IndexArray` `idx` whose
+entries are below the length `n` of `xs` (`h`): the same gather with the index array in place of a
+`LookupMap`, which is a `Buffer UInt64` and so a 64-bit table. `gatherAt` is one line, a call of
+`Tensor.Internal.gatherAt` (`Internal/GatherAt/Dispatch.lean`), and `@[inline]`: it is generic in the entry
+type, so a caller specialises it, as for `IndexArray.foldl`. The size rule and one match on the storage of
+`idx` run one kernel (`Internal/GatherAt/Kernels.lean`, spec in `Internal/GatherAt/KernelsSpec.lean`) at `UInt32`,
+`UInt64` or `Nat`, built like `copyGatherImpl` (one `ArrayType.ofFnBlocks`, the reads unchecked); the cold
+formula runs where a size does not fit a `USize`. Its meaning is the theorem `Lemmas.getElem_gatherAt`; `gatherAt?` checks `h` at run time.
+
+`IndexArray.gather x map` is the index array of the entries `x[map.get i]`, `i < m`, for a `LookupMap m n` and an
+`IndexArray n` of any storage and any values: the same gather with an index array as the source in place of a
+tensor. The output keeps the entry type of `x`. It is one line, a call of `IndexArray.Internal.gather`
+(`Internal/IndexArrayGather.lean`): the size rule and one match on the storage of `x` run one kernel at `UInt32`,
+`UInt64` or `Nat`, and the cold formula runs where `n` or `m` does not fit a `USize`. Its meaning is the theorem
+`IndexArray.Lemmas.getElem_gather`, and a bound of `x` is a bound of the result (`IndexArray.Lemmas.Bounded.gather`).
+
+Both are irreducible; their theorems are in `Tensor/IndirectLemmas.lean`. -/
+
+section GatherAt
+
+variable {X : Type} {Ks : Type} {K : Type} {nX n m : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
+  [HasFlatRepr X Ks nX]
+
+/-- The tensor of the entries `xs[idx[k]]`: the size rule and one match on the storage of `idx`, which runs
+the gather kernel at the entry type of the storage. -/
+@[inline] def gatherAt [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
+    (idx : IndexArray m) (h : idx.Bounded n) : X^[m] :=
+  Internal.gatherAt xs idx h
+
+/-- The checked form of `gatherAt`: `some (gatherAt xs idx h)` when the entries of `idx` are below `n` (decided by the
+loop `IndexArray.isBounded`), `none` otherwise. Its meaning is `Lemmas.gatherAt?_eq_some` and
+`Lemmas.gatherAt?_eq_none`. -/
+@[inline] def gatherAt? [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
+    (idx : IndexArray m) : Option (X^[m]) :=
+  if h : idx.Bounded n then some (gatherAt xs idx h) else none
+
+attribute [irreducible] gatherAt
+
+/-- The index array of the entries `x[map.get i]`: the size rule and one match on the storage of `x`, which runs
+the gather kernel at the entry type of the storage. -/
+@[inline] def _root_.NumLean.IndexArray.gather (x : IndexArray n) (map : Tensor.LookupMap m n) :
+    IndexArray m :=
+  IndexArray.Internal.gather x map
+
+attribute [irreducible] _root_.NumLean.IndexArray.gather
+
+end GatherAt
 
 /-! ## Scatter-add
 
@@ -80,14 +139,14 @@ variable {Ks : Type} {K : Type} [Add K] [ArrayType Ks K]
 The destination layout may be non-injective; repeated locations accumulate in logical traversal
 order. -/
 def scatterAdd {m n : Nat} {r : Rank} {shape : Shape r}
-    (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
-    (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) : Tensor K (Fin m) :=
+    (src : K^[n]) (srcMap : Layout shape h(n))
+    (dst : K^[m]) (dstMap : Layout shape h(m)) : K^[m] :=
   TensorScatterAddOps.tensorScatterAdd (Ks := Ks) (K := K) src srcMap dst dstMap
 
 /-- Scatter-add from a scalar source view into a scalar destination view backed by packed vectors. -/
 def View.scatterAdd {m n nJ : Nat} {J : Type} {r : Rank} {shape : Shape r}
     [IndexType J nJ] [TensorIndexType J nJ r shape]
-    (src : View K J (Fin n)) (dst : View K J (Fin m)) : Tensor K (Fin m) :=
+    (src : View K J (Fin n)) (dst : View K J (Fin m)) : K^[m] :=
   Tensor.scatterAdd src.data src.layout dst.data dst.layout
 
 end Scatter
@@ -136,7 +195,7 @@ only segment metadata is computed when a segment view is requested. -/
 structure Ragged (X : Type u) (nValues : Nat)
     {Ks : Type v} {K : Type w} {nX : Nat}
     [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] where
-  values : Tensor X (Fin nValues)
+  values : X^[nValues]
   offsets : Buffer UInt64
   valid : OffsetsValid nValues offsets
 
@@ -146,7 +205,7 @@ variable {X : Type u} {nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
 
 /-- Check native CSR offsets before constructing a ragged tensor. -/
-def mk? (values : Tensor X (Fin nValues)) (offsets : Buffer UInt64) : Option (Ragged X nValues) :=
+def mk? (values : X^[nValues]) (offsets : Buffer UInt64) : Option (Ragged X nValues) :=
   if h : OffsetsValid nValues offsets then
     some { values, offsets, valid := h }
   else
@@ -267,7 +326,7 @@ variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr K Ks] [TensorType Ks]
 
 /-- Gather source values into the packed stable bucket order. -/
-def gather (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) : Tensor X (Fin n) :=
+def gather (bucketed : Bucketed nBuckets n) (xs : X^[n]) : X^[n] :=
   Tensor.gather xs bucketed.sourceMap
 
 /-- The bucket offsets satisfy the ragged CSR validator without a second runtime check: the
@@ -280,13 +339,13 @@ theorem _root_.NumLean.Tensor.Lemmas.Bucketed.offsetsValid (bucketed : Bucketed 
   · exact bucketed.valid.offsets_le ⟨i, by omega⟩
 
 /-- The gathered values and certified CSR offsets viewed as a ragged tensor. -/
-def toRagged (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) : Ragged X n where
+def toRagged (bucketed : Bucketed nBuckets n) (xs : X^[n]) : Ragged X n where
   values := bucketed.gather xs
   offsets := bucketed.offsets
   valid := Lemmas.Bucketed.offsetsValid bucketed
 
 /-- The ragged segment index corresponding to a bucket index. -/
-def raggedBucket (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n))
+def raggedBucket (bucketed : Bucketed nBuckets n) (xs : X^[n])
     (bucket : Fin nBuckets) : Fin (bucketed.toRagged xs).segmentCount :=
   ⟨bucket.1, by
     simp [toRagged, Ragged.segmentCount, bucketed.valid.offsets_size]⟩
@@ -306,6 +365,39 @@ def bucket? (nBuckets : Nat) (keys : Buffer UInt64) : Option (Bucketed nBuckets 
     Bucketed.mkLinear? nBuckets keys.size keys permutation inverse offsets
   else
     none
+
+/-! ### The specification of a sort permutation, and the counting step on an index array
+
+`Tensor.StableSortOf key σ` says that the permutation `σ`, a map from a sorted position to a source position, reads the
+keys `key` in non-decreasing order and keeps the source order of equal keys (`Lemmas.StableSortOf.eq_sort` ties it
+to Mathlib's `Tuple.sort`, `Lemmas.StableSortOf.comp` is the step of an LSD radix sort). It is the specification of
+each `bucket?` pass and of `Tensor.radixSort?` (`Tensor/RadixSort.lean`).
+
+`Tensor.countOffsets nBuckets keys h` is the counting step of a counting sort on keys in an `IndexArray` of any
+storage (`bucket?` takes `Buffer UInt64` keys): entry `s` of the result is the number of keys below `s`
+(`Lemmas.getElem_countOffsets`), they are valid offsets (`Lemmas.offsetsValid_countOffsets`), and for
+non-decreasing keys the bucket `s` is exactly the positions with the key `s`
+(`Lemmas.countOffsets_le_and_lt_iff`). Its kernel and the proofs are in `Tensor/Internal/CountOffsets*.lean`.
+`bucketCounts` and `bucketOffsets` of the counting sort above are not defined through it. -/
+
+/-- `σ` is a stable sort permutation of the keys `key`: `σ p` is the source position of the entry at the
+sorted position `p` (the convention of the `LookupMap` tables), the entries read along
+`σ` are non-decreasing, and equal keys keep their source order. -/
+structure StableSortOf {n : Nat} (key : Fin n → Nat) (σ : Fin n → Fin n) : Prop where
+  injective : Function.Injective σ
+  monotone : ∀ p q : Fin n, p ≤ q → key (σ p) ≤ key (σ q)
+  stable : ∀ p q : Fin n, p < q → key (σ p) = key (σ q) → σ p < σ q
+
+/-- The offsets of the buckets of the positions `k < n` by the key `keys[k] < nBuckets`: entry `s` is the
+number of positions `k` with `keys[k] < s`. The keys need not be sorted; for non-decreasing keys the bucket
+`s` holds the positions with the key `s`. The bound `h` is the one that the counting kernel needs. The storage
+of the result is chosen from `n + 1` as in `IndexArray.ofFn`. At run time one pass counts the keys and one pass
+sums the counts, `O(n + nBuckets)`. -/
+def countOffsets {n : Nat} (nBuckets : Nat) (keys : IndexArray n) (h : keys.Bounded nBuckets) :
+    IndexArray (nBuckets + 1) :=
+  Internal.countOffsets nBuckets keys h
+
+attribute [irreducible] countOffsets
 
 end Bucket
 

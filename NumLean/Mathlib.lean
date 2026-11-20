@@ -11,12 +11,16 @@ public import NumLean.Mathlib.Analysis.SpecialFunctions.ExpLog
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Reference
 public import NumLean.Mathlib.Analysis.SpecialFunctions.Sqrt
 public import NumLean.Mathlib.Data.Fin.Foldl
+public import NumLean.Mathlib.Data.Fintype.BigOperators
+public import NumLean.Mathlib.Data.Fintype.Fin
 public import NumLean.Mathlib.Data.Int.Abs
 public import NumLean.Mathlib.Data.Int.Floor
+public import NumLean.Mathlib.Data.List.Filter
 public import NumLean.Mathlib.Data.List.Fold
 public import NumLean.Mathlib.Data.List.Sum
 public import NumLean.Mathlib.Data.Nat.All
 public import NumLean.Mathlib.Data.Nat.Block
+public import NumLean.Mathlib.Data.Nat.Chain
 public import NumLean.Mathlib.Data.Nat.Log2
 public import NumLean.Mathlib.Data.Real.Scientific
 public import NumLean.Mathlib.Data.UInt

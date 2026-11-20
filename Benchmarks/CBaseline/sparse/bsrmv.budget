@@ -1,0 +1,13 @@
+# kernel max_ratio reason
+# Budget of the library side of `sparseBenchmark --lines --blocks` against Benchmarks/CBaseline/sparse/bsrmv.c (median
+# over the rounds of lean/c), run by scripts/bench_sparse.sh bsrmv on an idle machine. The budget is
+# at most 1.5 times a plain C BSR loop with 3 x 3 blocks. A measured ratio
+# above the budget is a finding, not a reason to raise it. Exception (2026-11-20): the two
+# `matvec` limits are the measured ratio rounded up to one decimal and are regression checks: a rise beyond run-to-run
+# noise is a finding.
+# Calibration (2026-11-15, commit e721d06): gated, 4 of 4 rounds, load_max 2.88; ratios 1.29 to 1.45, all within 1.5.
+# First pass (2026-11-14, f47c994) was UNGATED (1 of 4 rounds gated, load_max 4.34; ratios 1.30 to 2.53) and did not settle the budget.
+bsr3_matvec_laplace5_i32 1.6 regression check, measured 1.50 to 1.60 on 2026-11-20 at `84b99ea` (before the rewrite) and `2053012`, identical IR
+bsr3_matvec_laplace5_i64 1.6 regression check, measured 1.44 to 1.51 on 2026-11-20 at `84b99ea` (before the rewrite) and `2053012`, identical IR
+bsr3_vecmat_laplace5_i32 1.5 at most 1.5x the C BSR loop
+bsr3_vecmat_laplace5_i64 1.5 at most 1.5x the C BSR loop

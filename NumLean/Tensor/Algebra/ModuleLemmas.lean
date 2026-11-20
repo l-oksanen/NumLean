@@ -263,4 +263,16 @@ theorem Lemmas.sum_fin_flat [Fintype I] {M : Type*} [AddCommMonoid M] (g : Fin (
   simp [finProdFinEquiv_apply_val, IndexType.equivFin, IndexType.toFin_fromFin, Nat.mul_comm,
     Nat.add_comm]
 
+open scoped Bridge in
+variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K] [LawfulRingOps K]
+  [LawfulTensorRingOps Ks K] in
+/-- `Tensor.dot` as a sum over the entries and their flat components. -/
+theorem Lemmas.dot_eq_sum_getComp [Fintype I] (x y : Tensor X I) :
+    x.dot (R := K) y =
+      ∑ i : I, ∑ j : Fin nX,
+        star (HasFlatRepr.getComp (Ks := Ks) x[i] j.1 j.2) *
+          HasFlatRepr.getComp (Ks := Ks) y[i] j.1 j.2 := by
+  rw [dot_eq_sum_data, sum_fin_flat (I := I)]
+  simp only [flatEquiv_apply_get, getComp_getElem_eq_get]
+
 end NumLean.Tensor

@@ -8,6 +8,7 @@ public import NumLean.Storage.Internal.Native
 public import NumLean.Storage.Internal.NativeLemmas
 public import NumLean.Mathlib.Data.Nat.Block
 public import NumLean.Mathlib.Logic.HEq
+public import NumLean.Mathlib.Data.UInt
 
 /-!
 # `Buffer K`: packed arrays of fixed-size elements over `ByteArray`

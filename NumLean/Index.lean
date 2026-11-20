@@ -23,6 +23,7 @@ public import NumLean.Index.Idx.MachineLemmas
 public import NumLean.Index.IndexType
 public import NumLean.Index.IndexTypeLemmas
 public import NumLean.Index.Internal.Descriptor
+public import NumLean.Index.Internal.FlatPosition
 public import NumLean.Index.Internal.LayoutInjective
 public import NumLean.Index.Internal.LayoutRange
 public import NumLean.Index.Internal.Pretty

@@ -12,6 +12,7 @@ public import Tests.Tensor.HasFlatReprLemmas
 public import Tests.Storage.ByteRepr
 public import Tests.Tensor.BucketScatter
 public import Tests.Storage.Buffer
+public import Tests.Storage.BufferPushAt
 public import Tests.SmallTensor.Basic
 public import Tests.SmallTensor.Convert
 public import Tests.IR.CodegenCheck
@@ -135,6 +136,7 @@ public import Tests.Tensor.TensorNotation
 public import Tests.Tensor.TensorSliceFallback
 public import Tests.Tensor.TensorAccess
 public import Tests.Tensor.TensorOuterTranspose
+public import Tests.Tensor.TransposeBlocks
 public import Tests.Tensor.TensorReductions
 public import Tests.Tensor.TensorReshape
 public import Tests.Index.TupleOrderNotation
@@ -151,6 +153,57 @@ public import Tests.Tensor.ViewEntries
 public import Tests.Meta.Visualize
 public import Tests.Scalar.ComplexRepr
 public import Tests.Util
+public import Tests.Storage.IndexArray
+public import Tests.IR.DispatchCheck
+public import Tests.IR.IndexArrayIR
+public import Tests.Sparse.SparseVector
+public import Tests.IR.SparseVectorIR
+public import Tests.IR.GatherIR
+public import Tests.Sparse.CooTensor
+public import Tests.IR.CooTensorIR
+public import Tests.Sparse.CsrMatrix
+public import Tests.Sparse.CscMatrix
+public import Tests.Sparse.Product
+public import Tests.IR.CompressedIR
+public import Tests.Tensor.CompressedSegmentLoop
+public import Tests.IR.SparseProductIR
+public import Tests.IR.SparseDiagonalIR
+public import Tests.IR.SparseSymmetryIR
+public import Tests.Sparse.Submatrix
+public import Tests.IR.SparseSubmatrixIR
+public import Tests.IR.SparseAccessIR
+public import Tests.Sparse.Bridge
+public import Tests.IR.BlockProductIR
+public import Tests.SmallTensor.BlockLayout
+public import Tests.Sparse.BlockProduct
+public import Tests.Storage.UnsafeStorage
+public import Tests.Storage.IndexArrayRun
+public import Tests.Storage.IndexArrayKernelsRun
+public import Tests.Storage.IndexArrayPredicatesRun
+public import Tests.Storage.IndexArraySearchRun
+public import Tests.Sparse.SparseVectorRun
+public import Tests.Sparse.SparseVectorOpsRun
+public import Tests.Tensor.GatherRun
+public import Tests.Sparse.SparseVectorAddRun
+public import Tests.Storage.IndexIntegerRun
+public import Tests.Sparse.CooTensorRun
+public import Tests.Tensor.RadixSortRun
+public import Tests.Sparse.CooTensorCompressRun
+public import Tests.Tensor.CompressedPatternRun
+public import Tests.Sparse.CsrMatrixRun
+public import Tests.Sparse.CompressedOpsRun
+public import Tests.Sparse.CompressedRawRun
+public import Tests.Sparse.CscMatrixRun
+public import Tests.Sparse.CompressedConversionRun
+public import Tests.Tensor.CompressedKernelsRun
+public import Tests.Sparse.ProductRun
+public import Tests.Sparse.ProductKernelsRun
+public import Tests.SmallTensor.BlockLayoutRun
+public import Tests.Sparse.BlockProductRun
+public import Tests.Sparse.BlockProductKernelsRun
+public import Tests.Sparse.DiagonalRun
+public import Tests.Sparse.SymmetryRun
+public import Tests.Sparse.SubmatrixRun
 
 @[expose] public section
 
@@ -182,5 +235,33 @@ def main : IO Unit := do
   NumLean.Tests.Bucket.run
   NumLean.Tests.BucketScatter.run
   NumLean.Tests.Buffer.run
+  NumLean.Tests.IndexArray.run
+  NumLean.Tests.IndexArrayKernels.run
+  NumLean.Tests.IndexArrayPredicates.run
+  NumLean.Tests.IndexArraySearch.run
+  NumLean.Tests.SparseVector.run
+  NumLean.Tests.SparseVectorOps.run
+  unsafe NumLean.Tests.Gather.run
+  NumLean.Tests.SparseVectorAdd.run
+  NumLean.Tests.CooTensor.run
+  NumLean.Tests.CooTensorCompress.run
+  unsafe NumLean.Tests.CooTensorCompress.runKernelApplies
+  NumLean.Tests.CompressedPattern.run
+  NumLean.Tests.CsrMatrix.run
+  NumLean.Tests.CompressedOps.run
+  NumLean.Tests.CompressedRaw.run
+  NumLean.Tests.CscMatrix.run
+  NumLean.Tests.CompressedConversion.run
+  NumLean.Tests.Product.run
+  unsafe NumLean.Tests.IndexInteger.run
+  unsafe NumLean.Tests.RadixSort.run
+  unsafe NumLean.Tests.CompressedKernels.run
+  unsafe NumLean.Tests.ProductKernels.run
+  unsafe NumLean.Tests.BlockLayout.run
+  unsafe NumLean.Tests.BlockProduct.run
+  unsafe NumLean.Tests.BlockProductKernels.run
+  NumLean.Tests.Diagonal.run
+  NumLean.Tests.Symmetry.run
+  NumLean.Tests.Submatrix.run
   NumLean.Tests.Triangular.run
   IO.println "tests done!"

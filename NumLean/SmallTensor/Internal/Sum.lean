@@ -67,6 +67,27 @@ theorem Lemmas.unrolledSum_eq_sum_of_le [AddCommMonoid R] :
     rw [unrolledSum_castSucc (by omega) (by omega) f, unrolledSum_eq_sum_of_le (n + 1) (by omega),
       Fin.sum_univ_castSucc f]
 
+/-- The helper of `unrolledSum_eq_foldl`: the unrolled alternatives have no `0 +`, so the law needs `0` to
+be a left unit. -/
+private theorem Lemmas.unrolledSum_eq_foldl_of_le [Add R] [Zero R] (hzero : ∀ x : R, 0 + x = x) :
+    ∀ (n : Nat), n ≤ 16 → ∀ f : Fin n → R, unrolledSum f = Fin.foldl n (fun acc i => acc + f i) 0
+  | 0, _, _ => rfl
+  | 1, _, f => by rw [Fin.foldl_succ, Fin.foldl_zero, hzero]; rfl
+  | n + 2, h, f => by
+    rw [unrolledSum_castSucc (by omega) (by omega) f, unrolledSum_eq_foldl_of_le hzero (n + 1) (by omega)]
+    conv_rhs => rw [Fin.foldl_succ_last]
+
+/-- `unrolledSum f` is the left fold of the terms from `0` when `0` is a left unit: the unrolled
+alternatives have no `0 +`, and the loop above `16` starts at `0`. `unrolledSum_eq_sum` states the value
+only in an `AddCommMonoid`; this is the law with no other assumption, for the scalars that have no such
+instance and for the composition of writes (`BlockWrites.run_unrolledSum`). -/
+theorem Lemmas.unrolledSum_eq_foldl [Add R] [Zero R] (hzero : ∀ x : R, 0 + x = x) {n : Nat} (f : Fin n → R) :
+    unrolledSum f = Fin.foldl n (fun acc i => acc + f i) 0 := by
+  by_cases h : n ≤ 16
+  · exact unrolledSum_eq_foldl_of_le hzero n h f
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 17 := ⟨n - 17, by omega⟩
+    rfl
+
 theorem Lemmas.unrolledAltSum_eq_sum_of_le [CommRing R] :
     ∀ (n : Nat), n ≤ 16 → ∀ f : Fin n → R, unrolledAltSum f = ∑ i : Fin n, (-1) ^ (i : ℕ) * f i
   | 0, _, f => by simp [unrolledAltSum]

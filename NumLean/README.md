@@ -88,6 +88,40 @@ Files to read: `Index/Idx.lean`, `Index/Idx/Machine.lean`, `Index/Idx/InstancesL
 `Index/UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Loop/Range/Idx.lean`, and the tests
 `Tests/Index/Idx.lean`, `Tests/Index/RawIndex.lean`, `Tests/Loop/IdxForAll.lean`, `Tests/IR/IdxIR.lean`.
 
+# Sparse formats
+
+`NumLean/Sparse/` has the sparse vectors, tensors and matrices. Each format has a dense meaning (`toDense`) and its operations are
+checked against it (the `getElem_…` theorems).
+
+* **The files** (each has its lemma file `XLemmas.lean`, with the theorems in `T.Lemmas`). `SparseVector.lean` and
+  `SparseVector/Pattern.lean`: `SparseVector X I` and its positions `SparseVector.Pattern n` (strictly increasing, bounded).
+  `CooTensor.lean`: a list of entries, duplicates allowed, that `compress` sums and sorts. `Compressed.lean`: the compressed layout
+  of `Tensor/Compressed.lean` (`CompressedPattern`, `CompressedLayout`) read as sparse vectors. `CsrMatrix.lean`, `CscMatrix.lean`:
+  that layout read by rows or by columns, with the three arrays of SuiteSparse. `Operations.lean`, in sections: `transpose`, `toCsc`,
+  `toCsr`; `diagonal`; `submatrix`; `IsSymmetric`, `symmetryDefect`. `LinAlg.lean`, in sections: the products `A *ᵥ x`, `x *ᵥ A`,
+  `A *ᵥ B`, and those of a block matrix `CsrMatrix R^⟦m, n⟧ I J`. `Bridge/` (tier 2): a sparse matrix as a Mathlib matrix.
+* **The index arrays.** `IndexArray n` (`Storage/IndexArray.lean`) stores its entries in 32-bit words, 64-bit words or `Nat`s, chosen
+  from the bound. A kernel is written once over `IndexInteger` (`Storage/IndexInteger.lean`) and dispatched once on the storage.
+* **Element access.** `A[i, j]` and `v[i]` are a binary search, compiled through `getImpl` (`@[csimp]`): machine-word indices, one
+  match per index array, a bisection on `USize` positions, no allocation, and the matrix only read, so a `for_all` loop over `A[i, j]`
+  counts no references to it (`Tests/IR/SparseAccessIR.lean`; `Tensor/Internal/Compressed/Get.lean`). The sizes are tested by
+  `fitsWord`, as the reads of a `Tensor` do. An element loop pays a search per entry: whole-matrix work stays in the kernels.
+* **Shared machinery in other topics.** `Tensor.radixSort?` (`Tensor/RadixSort.lean`), `Tensor.countOffsets` and `Tensor.gatherAt`
+  (`Tensor/Indirect.lean`), the scatters `ArrayType.scatterBlocks` and `scatterAddBlocks` (`Storage/Scatter.lean`), and the
+  segment walk `CompressedPattern.Internal.segmentWalk` (`Tensor/Internal/Compressed/SegmentLoop.lean`).
+* **The kernel rule.** The definition is the formula (the entry-wise or fold definition, which is what a reader checks). The kernel is
+  attached by `@[csimp]` to its run-time body `…Impl`, proved equal; there is no `implemented_by`, and the IR tests (`Tests/IR/`) check
+  that the compiled code is the kernel. The only trusted code is `IndexArray.unsafeStorage`; `python3 -I scripts/check_trusted.py`
+  lists the trusted sites and compares them with `scripts/trusted_allowlist.txt`.
+* **The internal family.** An `Internal/` folder has `Kernels.lean` (the loops), `KernelsSpec.lean` (what they compute),
+  `Dispatch.lean` (the dispatch on the storage, with the equation `…_eq` that tier 1 restates) and `Formula.lean` (the logical
+  definition, if it is not in tier 1). A folder with several families prefixes each file with its family (`RowKernels`,
+  `ScatterDispatch`, `MergeFormula`); the other files are named by their subject (`Segment`, `FoldLaws`, `WithStorage`).
+  `Storage/Internal/IndexArray/WithStorage.lean` has the template of an operation.
+* **Tests and benchmarks.** The tests are in `Tests/Sparse/` (run-time), `Tests/IR/` (generated code), `Tests/Storage/` and
+  `Tests/Tensor/`, registered in `Tests.lean` and run by `lake test`. The benchmarks `sparseBenchmark` and `sparseIndexBench` run
+  through `scripts/bench_sparse.sh <spmv|bsrmv|select|access>` against the C baselines of `Benchmarks/CBaseline/sparse/`.
+
 # Layout
 
 NumLean is organised by topic. A folder `NumLean/<Topic>/` holds everything the library offers on that
@@ -142,15 +176,20 @@ the lines per topic.
 * `Index/`: index types, hierarchical tuples (`HTuple`), shapes, layouts, ranges and orders, and the integer
   indices `Idx`, `Idx64`, `Idx32`.
 * `Loop/`: the `Fold` class, range folds, the `for_all` loop notation and loops over integer index ranges.
-* `Storage/`: packed arrays of scalars: `ByteRepr`, `HasFlatRepr`, `Buffer`, `SetElem`, `CopyInto`.
+* `Storage/`: packed arrays of scalars: `ByteRepr`, `HasFlatRepr`, `Buffer`, `SetElem`, `CopyInto`, and the index
+  arrays `IndexArray` and `IndexInteger`, and the scatter of blocks (`Scatter.lean`).
 * `Interface/`: the contract between `Tensor` and an implementation of storage and compute: `ArrayType`,
   `TensorType`, `TensorAlgebra`, `TensorKernel`, `TensorScatter`. `Spec/` has the `Vector` reference
   definitions that the laws are stated against; `Host.lean` lists the host CPU instances, which are in
   `Host/Internal/`. A class belongs here only if the author of an implementation has to provide or read it.
 * `Kernel/`: kernel expressions, their C printers and the `compile_kernel` tactic.
 * `Tensor/`: `Tensor`, its notation, views, reshapes, gathers, scatters, maps and reductions, linear
-  interpolation, `logsumexp` and `softmax`, and under `Algebra/` its module and normed structures.
+  interpolation, `logsumexp` and `softmax`, the compressed layout of CSR and CSC (`Compressed.lean`) and the
+  radix sort (`RadixSort.lean`, with `RadixSortLemmas.lean`), and under `Algebra/` its module and normed structures.
 * `SmallTensor/`: tensors of static shape that live in registers, with determinant, permanent and cross
   product.
+* `Sparse/`: sparse vectors, COO tensors and CSR and CSC matrices, with `Operations` (conversions, diagonal,
+  submatrices, symmetry) and `LinAlg` (products, block products), each file with a lemma file, and the Mathlib bridge in
+  `Bridge/` (see `# Sparse formats`).
 * Not tiered: `Mathlib/` (results that Mathlib does not have, in Mathlib's folder structure and with no
   NumLean type), `Meta/` (metaprogramming helpers) and `Tactic/` (tactics).

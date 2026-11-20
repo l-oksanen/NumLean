@@ -1,7 +1,7 @@
 import Benchmarks.SmallTensor.Common
 
 /-!
-Stencils in four indexing styles: the benchmark of Phase 3 of `ai/notes/int_index_plan.md`.
+Stencils in four indexing styles.
 
 * 1D three-point stencil `y[i] = (x[i] - 2 * x[i + 1]) + x[i + 2]`, from `x : Float^[n + 2]` into
   `y : Float^[n]`, `n = 2^10, 2^14, 2^18, 2^24`;
@@ -11,15 +11,13 @@ Stencils in four indexing styles: the benchmark of Phase 3 of `ai/notes/int_inde
 
 * 1D reverse copy `y[i] = x[n - 1 - i]`, `x y : Float^[n]`, the same sizes as the 1D stencil, in three styles:
   `reverse1d_fin` (`x[i.rev]`), `reverse1d_int64` (`x[n.toInt64 - 1 - i]`) and `reverse1d_idx64` (`x[i.rev64]`).
-  The reverse read of `Tests/IR/IdxIR.lean` (section `Reverse`); the reading of its numbers is the paragraph
-  `Reverse access` of the phase record.
+  The reverse read of `Tests/IR/IdxIR.lean` (section `Reverse`).
 
 Every style has the same arithmetic in the same order, so the outputs agree bit for bit (the driver
 checks it). Styles:
 
 1. today's fastest NumLean indexing (the candidates below);
-2. `int64`: raw `Int64` indices from the `Int64` loop (`Std.Rco Int64` of `IdxOf.rcoInt64`, the native step of
-   Phase 3 s1), the bounds as hypotheses, in the `forwardInt64` form of `Tests/Index/RawIndex.lean`;
+2. `int64`: raw `Int64` indices from the `Int64` loop (`Std.Rco Int64` of `IdxOf.rcoInt64`, the native step), the bounds as hypotheses, in the `forwardInt64` form of `Tests/Index/RawIndex.lean`;
 3. `idx64`: `for_all_fast (i : Idx64 0 n) in 0...n` (form 1; `n + 2 < 2 ^ 63` comes from a run-time `if` of the
    driver, outside the timed region);
 4. `idx`: the `Int` loop with `i : Idx 0 n` (`for_all_fast h : j in (0 : Int)...n`, `let i : Idx 0 n := ⟨j, h.1, h.2⟩`).

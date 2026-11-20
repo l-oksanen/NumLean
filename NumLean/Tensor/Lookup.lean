@@ -14,7 +14,7 @@ public import NumLean.Mathlib.Data.Nat.All
 (`LookupMap.Valid`, `mk?`), for the non-affine index maps (permutations, gathers) that a `Layout`
 cannot express. Indices and offsets are `UInt64` (`UInt64.toUSize` is free on 64-bit targets), read as a
 `Nat` with `Buffer.getNat!`; `LookupMap`, `Ragged` and `Bucketed` each carry one `valid` field, of a `Prop`
-structure with named fields, which `mk?` decides with `Nat.decideForallFin`. `get` reads an entry, `ofFn` and `identity` build tables, and `Tensor.gather`
+structure with named fields, which `mk?` decides with `Nat.decideForallFin`. `get` reads an entry, `ofFn` and `identity` build tables, `comp` composes two maps (`get_comp`), and `Tensor.gather`
 (`Tensor/Indirect.lean`) uses a map to read a tensor. The theorems are in
 `Tensor/LookupLemmas.lean`, in the namespace `Tensor.Lemmas`.
 -/
@@ -80,6 +80,18 @@ def ofFn (m n : Nat) (f : Fin m → Fin n) (hn : n < 2 ^ 64) : LookupMap m n whe
 /-- The packed identity lookup table: `ofFn` of `id`. -/
 def identity (n : Nat) (hn : n < 2 ^ 64) : LookupMap n n := ofFn n n id hn
 
+/-- The composition `i ↦ outer (inner i)` of two lookup maps. Its table is built directly, one word of the table
+of `outer` per entry of `inner` (`Buffer.ofFn`), with no bound on `n`: the words are those of `outer`. -/
+def comp {l m n : Nat} (outer : LookupMap m n) (inner : LookupMap l m) : LookupMap l n where
+  table := Buffer.ofFn l fun i =>
+    outer.table.get (inner.get i).1 (by rw [outer.valid.size_eq]; exact (inner.get i).2)
+  valid := by
+    refine ⟨by simp, fun i => ?_⟩
+    rw [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD, Buffer.Lemmas.getD_of_lt _ _ (by simp),
+      Buffer.Lemmas.get_ofFn]
+    have h := outer.valid.getNat!_lt (inner.get i)
+    rwa [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD,
+      Buffer.Lemmas.getD_of_lt _ _ (by rw [outer.valid.size_eq]; exact (inner.get i).2)] at h
 end LookupMap
 
 end NumLean.Tensor

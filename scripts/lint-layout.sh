@@ -3,7 +3,7 @@
 # It always exits 0 (except on a usage error, exit 2); it is not part of the build.
 #
 # Usage:
-#   scripts/lint-layout.sh           print the report (parts 1 to 5 below); one more line when
+#   scripts/lint-layout.sh           print the report (parts 1 to 6 below); one more line when
 #                                    `AGENTS.md` differs from the generated text, and one when the
 #                                    ```lean block of `README.md` differs from `import NumLean` and the
 #                                    body (after `@[expose] public section`) of `Tests/ReadmeExample.lean`
@@ -14,7 +14,7 @@
 # Tiers of the files of `NumLean/`.
 #
 #   * The tiered topics are Algebra, Scalar, Rounding, Index, Loop, Storage, Interface, Kernel,
-#     Tensor and SmallTensor (the folders `NumLean/<Topic>/`).
+#     Tensor, SmallTensor and Sparse (the folders `NumLean/<Topic>/`).
 #   * `Mathlib/`, `Meta/`, `Tactic/` and the topic umbrellas `NumLean/<Topic>.lean` are not tiered.
 #   * Tier 3: a path with an `Internal/` component.
 #   * Tier 2:
@@ -27,9 +27,9 @@
 #   * Tier 1: every other file of a tiered topic, so also `Interface/Spec/*` (except the lemma
 #     files), declaration-free listing files such as `Interface/Host.lean`, and the files of a
 #     folder `Foo/` next to a `Foo.lean` with content: `Foo.lean` is the core of a type or subject
-#     and `Foo/Bar.lean` builds on it (`Index/HTuple/`, `Storage/HasFlatRepr/`), as in Mathlib.
+#     and `Foo/Bar.lean` builds on it (`Index/HTuple/`, `Storage/HasFlatRepr/`, `Sparse/SparseVector/`), as in Mathlib.
 #
-# The report has five parts. Lines are counted as `wc -l` does (the number of newlines).
+# The report has six parts. Lines are counted as `wc -l` does (the number of newlines).
 #   1. Tier-1 files over 1000 lines: candidates for a split (there is no hard limit).
 #   2. Tier-2 files over 1000 lines: candidates for a split into a folder `XLemmas/`.
 #   3. Proofs longer than 25 lines in the files of `NumLean/` outside `Internal/` and `Mathlib/`
@@ -46,6 +46,9 @@
 #      and the tier-1 total of the library.
 #   5. Modules without a module docstring `/-! ... -/`: every `.lean` file of `NumLean/` and
 #      `NumLean.lean`, `(none)` when each has one.
+#   6. The trusted run-time code: the error lines of `python3 -I scripts/check_trusted.py`, which compares
+#      the sites of `unsafe`, `unsafeCast`, `implemented_by`, `extern` and `lcProof` in `NumLean/` with
+#      `scripts/trusted_allowlist.txt`; `(none)` when they agree.
 #
 # `--agents` prints the file map `AGENTS.md`, in `LC_ALL=C` order, with the tier rules above:
 #   * a fixed header, then the hand-written `## Conventions` section (a heredoc in `agents_text()`);
@@ -85,7 +88,7 @@ use strict; use warnings;
 use File::Find;
 binmode(STDOUT, ":utf8");
 
-my @TOPICS = qw(Algebra Scalar Rounding Index Loop Storage Interface Kernel Tensor SmallTensor);
+my @TOPICS = qw(Algebra Scalar Rounding Index Loop Storage Interface Kernel Tensor SmallTensor Sparse);
 my %TIERED = map { $_ => 1 } @TOPICS;
 my %EXPLICIT_TIER2 = map { $_ => 1 } qw(
     Algebra/Equiv.lean Loop/Range/Iso.lean Interface/Spec/TensorAlgebraFoldl.lean
@@ -242,6 +245,14 @@ print "\n== 5. Modules without a module docstring ==\n";
 print @undocumented ? "" : "(none)\n";
 print "$_\n" for @undocumented;
 
+print "\n== 6. Trusted run-time code against the allow-list ==\n";
+my $trusted = `python3 -I scripts/check_trusted.py 2>&1`;
+my $trusted_status = $? >> 8;
+my @trusted_errors = grep { /^error:/ } split(/\n/, $trusted);
+if (@trusted_errors) { print "$_\n" for @trusted_errors; }
+elsif ($trusted_status > 1) { print "scripts/check_trusted.py failed (exit $trusted_status)\n"; }
+else { print "(none)\n"; }
+
     my $agents = agents_text();
     my $current = -f "AGENTS.md" ? slurp("AGENTS.md") : undef;
     if (!defined $current || $current ne $agents) {
@@ -380,7 +391,7 @@ sub agents_text {
 ## Trusted run-time code
 
 - Every `unsafe` declaration has a docstring with the logical definition it implements and the assumption that makes it sound.
-- Find trusted code with `grep -rn` for `unsafe`, `implemented_by`, `lcProof` and `\@[extern`.
+- Find trusted code with `python3 -I scripts/check_trusted.py` (allow-list `scripts/trusted_allowlist.txt`).
 - The kernel instances (`instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer`, `instLawfulComplexTensorKernelOpsOfArrayType`) trust that the loops evaluate in the order of the `Vector.tensorSum` and `Fin.foldl` specifications; nothing in the logic checks it.
 - `fitsWord ks` (`NumLean/Storage/HasFlatRepr.lean`) is `decide (ArrayType.size ks < USize.size / 2)` in the logic and the constant `true` at run time: it trusts that a storage `ks` that exists in memory has fewer than `USize.size / 2` scalars. `Tensor.getImpl`/`setImpl` branch on it for the tensor storage and compute offsets in `USize`; their equality with `Tensor.get`/`set` is proved (`\@[csimp]`). The spare bit is the hypothesis of `IndexType.toUSize_eq` (`n < USize.size / 2`), so the `USize` offset of an index type may compute values up to `2 * n`. Pinned by `Tests/IR/IdxIR.lean` (b).
 - Tests that pin the kernel loops bit for bit: `Tests/Interface/TensorKernelLayouts.lean`, `ComplexTensorKernelLayouts.lean`, `TensorKernelBuffer.lean`, `Tests/Tensor/TensorMapEval.lean`, `ComplexTensorMap.lean`.

@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Index.IndexType
+public import NumLean.Mathlib.Data.Nat.Block
 
 /-!
 # Lemmas of the `IndexType` instances
@@ -31,6 +32,22 @@ theorem fromFin_fin (i : Fin n) : (fromFin i : Fin n) = i := rfl
 
 theorem fromFin_bool (i : Fin 2) : (fromFin i : Bool) = finTwoEquiv i := by
   revert i; decide
+
+/-- The flat position of `(a, l)` of an index type `A × L` is `toFin a * nL + toFin l`. -/
+theorem toFin_pair {A L : Type _} {nA nL : Nat} [IndexType A nA] [IndexType L nL]
+    (a : A) (l : L) :
+    (toFin (a, l) : Fin (nA * nL)) =
+      ⟨(toFin a).1 * nL + (toFin l).1,
+        Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin a).2 (toFin l).2⟩ := by
+  apply Fin.ext
+  simp only [IndexType.toFin_prod, finProdFinEquiv_apply_val]
+  have := Nat.mul_comm nL (toFin a).1
+  omega
+
+/-- The value of `toFin_pair`. -/
+theorem val_toFin_pair {A L : Type _} {nA nL : Nat} [IndexType A nA] [IndexType L nL]
+    (a : A) (l : L) : (toFin (a, l) : Fin (nA * nL)).1 = (toFin a).1 * nL + (toFin l).1 :=
+  congrArg Fin.val (toFin_pair a l)
 
 end Instances
 

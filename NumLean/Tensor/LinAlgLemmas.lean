@@ -2,6 +2,7 @@ module
 
 public import NumLean.Tensor.LinAlg
 public import NumLean.Tensor.ViewLemmas
+public import NumLean.Tensor.OperationsLemmas
 public import NumLean.Tensor.Algebra.EquivLemmas
 public import NumLean.Tensor.Internal.ProductEntries
 
@@ -164,6 +165,12 @@ theorem matrixEquiv_mul [Fintype J] (A : Tensor R (I × J)) (B : Tensor R (J × 
     matrixEquiv (A *ᵥ B) = matrixEquiv A * matrixEquiv B := by
   ext i l
   simp [Matrix.mul_apply]
+
+/-- The matrix of the transpose of a matrix tensor is the transpose of its matrix. -/
+theorem matrixEquiv_transpose (A : Tensor R (I × J)) :
+    matrixEquiv A.transpose = (matrixEquiv A).transpose := by
+  ext j i
+  simp [getElem_transpose]
 
 end MatrixEquiv
 

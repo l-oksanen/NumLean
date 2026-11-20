@@ -13,18 +13,37 @@ public import NumLean.Tensor.Algebra.ToRn
 public import NumLean.Tensor.Algebra.ToRnLemmas
 public import NumLean.Tensor.Basic
 public import NumLean.Tensor.BasicLemmas
+public import NumLean.Tensor.Compressed
+public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Tensor.HasFlatRepr
 public import NumLean.Tensor.HasFlatReprLemmas
 public import NumLean.Tensor.Indirect
 public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Tensor.Internal.BucketCertificate
 public import NumLean.Tensor.Internal.BucketSort
+public import NumLean.Tensor.Internal.Compressed.Entry
+public import NumLean.Tensor.Internal.Compressed.Get
+public import NumLean.Tensor.Internal.Compressed.Kernels
+public import NumLean.Tensor.Internal.Compressed.Dispatch
+public import NumLean.Tensor.Internal.Compressed.KernelsSpec
+public import NumLean.Tensor.Internal.Compressed.SearchSegment
+public import NumLean.Tensor.Internal.Compressed.SegmentLoop
+public import NumLean.Tensor.Internal.CountOffsets
+public import NumLean.Tensor.Internal.CountOffsetsDispatch
+public import NumLean.Tensor.Internal.CountOffsetsSpec
 public import NumLean.Tensor.Internal.Flat
+public import NumLean.Tensor.Internal.GatherAt.Dispatch
+public import NumLean.Tensor.Internal.GatherAt.Kernels
+public import NumLean.Tensor.Internal.GatherAt.KernelsSpec
+public import NumLean.Tensor.Internal.IndexArrayGather
 public import NumLean.Tensor.Internal.KernelEntries
+public import NumLean.Tensor.Internal.LookupMapRead
 public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Tensor.Internal.Notation.Meta
 public import NumLean.Tensor.Internal.Notation.Slice
 public import NumLean.Tensor.Internal.ProductEntries
+public import NumLean.Tensor.Internal.RadixSort
+public import NumLean.Tensor.Internal.RadixSortSpec
 public import NumLean.Tensor.Internal.ReadBlock
 public import NumLean.Tensor.Internal.RealAction
 public import NumLean.Tensor.LinAlg
@@ -36,6 +55,8 @@ public import NumLean.Tensor.NDArrayLemmas
 public import NumLean.Tensor.Notation
 public import NumLean.Tensor.Operations
 public import NumLean.Tensor.OperationsLemmas
+public import NumLean.Tensor.RadixSort
+public import NumLean.Tensor.RadixSortLemmas
 public import NumLean.Tensor.View
 public import NumLean.Tensor.ViewLemmas
 
@@ -48,20 +69,23 @@ functions only), in the `…Lemmas` file next to its API file.
 
 * `Basic.lean`: the structure, access (`xs[i]`, `set`), construction (`ofFn`, `replicate`), conversion
   (`ofVector`/`toVector`, `ofArray`/`toArray`, `atLayout`), `reindex` and `reshape`.
-* `Operations.lean`: `curry`/`uncurry`, `push`/`append`/`appendRows`, `transpose`, the kernel maps and
+* `Operations.lean`: `curry`/`uncurry`, `push`/`append`/`appendRows`, `transpose`/`transposeBlocks`, the kernel maps and
   reductions (`map`, `zipWith`, `mapMax`, `mapSum`, `cmap`, …), `maxEntry`/`minEntry`, `re`/`im`/`ofReal`.
-* `Indirect.lean`: `gather`, `scatterAdd`, ragged tensors `Ragged`, stable bucketing `bucket?`/`Bucketed`.
+* `Indirect.lean`: `gather`, `gatherAt` (through an `IndexArray`), `scatterAdd`, `countOffsets`, `StableSortOf`, ragged
+  tensors `Ragged`, stable bucketing `bucket?`/`Bucketed`.
 * `LinAlg.lean`: `dot`, `sum`, the products `vecMatMul`, `matVecMul`, `matMul`, `outer`, the batched and
   conjugated products, and the same for views.
 * `View.lean`: views of tensors. `Lookup.lean`: packed lookup maps. `NDArray.lean`: tensors of runtime
   rank and shape. `HasFlatRepr.lean`: tensors as elements of tensors, `equivFun`, `flatEquiv`.
   `Notation.lean`: the tensor notation.
+* `Compressed.lean`: `CompressedPattern` and `CompressedLayout`, the layout of CSR and CSC, and its folds.
+  `RadixSort.lean`: radix sort of packed keys.
 * `Algebra/`: the entry-wise operations (`+`, `•`, …) as instances, the module and normed structures,
   the real image `toRn`, the entry-coordinate equivalences.
 
 
 `Internal/` has the flat access (`flat`, `uget`, `uset`), the notation elaborators, the kernel and
-product entry proofs and the bucketing proofs.
+product entry proofs, the bucketing proofs and the compressed, gather-at, count-offsets and radix-sort kernels.
 -/
 
 @[expose] public section

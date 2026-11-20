@@ -174,6 +174,29 @@ theorem lt_usize_size_half_of_fitsWord {Ks : Type u} {K : Type w} [ArrayType Ks 
     (h : fitsWord ks = true) : ArrayType.size ks < USize.size / 2 := by
   simpa [fitsWord] using h
 
+/-- Whether `n` is below `USize.size`, by an exact test with no trust (a sufficient condition): `n` is at most
+the largest scalar `Nat`, `USize.size / 2 - 1` (`LEAN_MAX_SMALL_NAT`, `2 ^ 63 - 1` on a 64-bit and
+`2 ^ 31 - 1` on a 32-bit platform). The bound is a closed constant computed once, so for a scalar `n` the test
+is one machine comparison (`Nat.decLe` of two scalars): no big-number call is reached and no `Nat` is
+formed. A larger `n` fails the test, also where it is below `USize.size`; the caller then runs its `Nat`
+specification. It is the test of a dimension that is the size of no storage (the inner dimension of a
+sparse matrix, the length of a sparse vector), which `fitsWord` may not be applied to. Not
+`decide (n < USize.size)`: `USize.size` is a big number, so that comparison calls `lean_nat_big_lt`. Not the
+shift test `n >>> 63 = 0` of `RcoNatFast.hi64`: the shift forms a `Nat`, released after the test (a `dec`
+in a caller's loop), and `63` is right on a 64-bit platform only. -/
+@[inline] def fitsUSize (n : Nat) : Bool := decide (n ≤ USize.size / 2 - 1)
+
+theorem lt_usize_size_of_fitsUSize {n : Nat} (h : fitsUSize n = true) : n < USize.size := by
+  have h1 : n ≤ USize.size / 2 - 1 := of_decide_eq_true h
+  have h2 := USize.size_pos
+  omega
+
+/-- `fitsUSize n` gives the bound of the machine-word law of an index type, `n < USize.size / 2`. -/
+theorem lt_usize_size_half_of_fitsUSize {n : Nat} (h : fitsUSize n = true) : n < USize.size / 2 := by
+  have h1 : n ≤ USize.size / 2 - 1 := of_decide_eq_true h
+  have h0 : 0 < USize.size / 2 := by rcases USize.size_eq with h' | h' <;> rw [h'] <;> decide
+  omega
+
 /-- The default flat storage for `X`. -/
 class HasDefaultFlatRepr (X : Type u) (Ks : outParam (Type v))
 

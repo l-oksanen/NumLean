@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pinned, load-gated comparison of a Lean executable with a C baseline, kernel by kernel.
-# Generalized from Benchmarks/fmaBenchmark.sh (Phase 2 of ai/notes/geometry_gaps_plan.md).
+# Generalized from Benchmarks/fmaBenchmark.sh.
 #
 # usage: scripts/c_baseline.sh --bench NAME --lean 'CMD' (--c 'CMD' | --c-src FILE.c) --budget FILE
 #                              [--rounds 8] [--cpu 11] [--out perf/kernels/NAME.jsonl]
@@ -42,7 +42,7 @@
 # 2 bad usage or bad output (no line appended).
 #
 # NEVER run this from workflow checks, `lake build` or tests of a phase: parallel builds skew timings.
-# Run it on an idle machine. A line with `gated: false` must be flagged as ungated in the plan note
+# Run it on an idle machine. A line with `gated: false` must be flagged as ungated wherever its numbers are quoted
 # that quotes it, and the owner re-runs on an idle machine when the numbers must be relied on.
 set -u
 
@@ -236,7 +236,7 @@ line=$(printf '{"time":"%s","bench":"%s","commit":"%s","dirty":%s,"gated":%s,"ro
 echo "bench $bench: $rounds rounds ($rounds_gated gated), cpu $cpu, median ratio lean/c per kernel"
 awk -F'\t' '{ printf "  %-28s n=%-10s lean %12s ns  c %12s ns  ratio %8.3f  max %s  %s%s\n", $1, $2, $3, $4, $5, $6,
   ($7 ? "ok" : "OVER BUDGET"), ($7 ? "" : " (" $8 ")") }' "$tmp/result.tsv"
-[ "$gated_json" = true ] || echo "c_baseline: UNGATED line (gated: false): flag it as ungated in the plan note" >&2
+[ "$gated_json" = true ] || echo "c_baseline: UNGATED line (gated: false): flag it as ungated wherever its numbers are quoted" >&2
 
 mkdir -p "$(dirname "$out")" || die "cannot create the directory of $out"
 printf '%s\n' "$line" >> "$out" || die "cannot append to $out"

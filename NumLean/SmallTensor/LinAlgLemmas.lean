@@ -301,6 +301,12 @@ theorem matrixEquiv_outer (u : R^⟦m⟧) (v : R^⟦n⟧) :
     matrixEquiv (outer u v) = Matrix.vecMulVec (vecEquiv u) (vecEquiv v) :=
   Matrix.ext fun i j => (getElem_outer u v i j i.2 j.2).trans (Matrix.vecMulVec_apply ..).symm
 
+/-- The component `a` of a finite sum of small vectors is the sum of the components. -/
+theorem getElem_sum {ι : Type*} (t : Finset ι) (f : ι → R^⟦m⟧) (a : Fin m) :
+    (∑ k ∈ t, f k)[(a : ℕ)] = ∑ k ∈ t, (f k)[(a : ℕ)] := by
+  have h := congrFun (map_sum (vecEquiv (R := R) (n := m)) f t) a
+  simpa only [vecEquiv_apply, Finset.sum_apply] using h
+
 end Linear
 
 end SmallTensor.Lemmas
@@ -343,6 +349,18 @@ theorem getElem_matVecMul_eq_sum (A : R^⟦m, n⟧) (v : R^⟦n⟧) (i : ℕ)
 theorem matrixEquiv_mulVec (A : R^⟦m, n⟧) (v : R^⟦n⟧) :
     vecEquiv (A.matVecMul v) = matrixEquiv A *ᵥ vecEquiv v :=
   funext fun i => getElem_matVecMul_eq_sum A v i i.2
+
+/-- The product of the zero block with a small vector is `0`. -/
+theorem matVecMul_zero_left (y : R^⟦n⟧) : (0 : R^⟦m, n⟧).matVecMul y = 0 :=
+  vecEquiv.injective (by
+    rw [matrixEquiv_mulVec, map_zero, Matrix.zero_mulVec, map_zero])
+
+/-- The product of the transposed zero block with a small vector is `0`. -/
+theorem transpose_matVecMul_zero_left (y : R^⟦m⟧) :
+    (transpose (0 : R^⟦m, n⟧)).matVecMul y = 0 :=
+  vecEquiv.injective (by
+    rw [matrixEquiv_mulVec, matrixEquiv_transpose, map_zero, Matrix.transpose_zero,
+      Matrix.zero_mulVec, map_zero])
 
 theorem getElem_matMul_eq_sum (A : R^⟦m, k⟧) (B : R^⟦k, n⟧) (i j : ℕ)
     (hi : i < m) (hj : j < n) :
