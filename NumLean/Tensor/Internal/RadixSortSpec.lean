@@ -52,7 +52,13 @@ theorem stableSortOf_bucketPass {n : Nat} (keys : Buffer UInt64) (hk : keys.size
   unfold bucketPass at h
   split at h
   next bucketed hb =>
-    cases h
+    have hstep : step = hk ▸ bucketed.sourceMap := (Option.some.inj h).symm
+    have hget : ∀ p : Fin n, (step.get p).1 = bucketed.permutation.getNat! p := by
+      subst hstep
+      subst hk
+      intro p
+      exact (IndexArray.Lemmas.getNat!_eq_getElem bucketed.permutation
+        bucketed.valid.permutation_size p).symm
     have hkeys := bucket?_keys hb
     have hv := bucketed.valid
     subst hk
@@ -61,14 +67,19 @@ theorem stableSortOf_bucketPass {n : Nat} (keys : Buffer UInt64) (hk : keys.size
       have := congrArg Fin.val hpq
       have h1 := hv.inverse_permutation p
       have h2 := hv.inverse_permutation q
-      simp only [LookupMap.get_val] at this
-      change bucketed.permutation.getNat! p = bucketed.permutation.getNat! q at this
+      rw [hget, hget] at this
       unfold Bucketed.sourceAt at h1 h2
       rw [this] at h1
       omega
     · have := hv.sorted p q hpq
+      show keys.getNat! (step.get p).1 ≤ keys.getNat! (step.get q).1
+      rw [hget, hget]
       simpa [Bucketed.keyAt, Bucketed.sourceAt, hkeys] using this
-    · have := hv.stable p q hpq (by simpa [Bucketed.keyAt, Bucketed.sourceAt, hkeys] using he)
+    · have he' : keys.getNat! (step.get p).1 = keys.getNat! (step.get q).1 := he
+      rw [hget, hget] at he'
+      have := hv.stable p q hpq (by simpa [Bucketed.keyAt, Bucketed.sourceAt, hkeys] using he')
+      show (step.get p).1 < (step.get q).1
+      rw [hget, hget]
       exact this
   next => cases h
 

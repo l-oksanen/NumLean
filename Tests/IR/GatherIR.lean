@@ -3,6 +3,7 @@ module
 public import NumLean.Interface.Host.TensorType
 public import NumLean.Scalar.Float64.Storage
 public import NumLean.Tensor.Lookup
+public import NumLean.Tensor.Indirect
 public import NumLean.Meta.CodegenCheck
 public meta import NumLean.Meta.CodegenCheck
 public meta import Tests.IR.DispatchCheck
@@ -26,6 +27,9 @@ What runs once per call beyond the loops is the set-up of the kernel's `hfit` te
 `Buffer Float64`; the second calls `TensorType.copyGather` through the generic instance, which is what an importer
 of the class gets: the instance projection reduces to `ArrayType.copyGather`, and the probe is the same dispatch,
 whose kernels the specialisation cache shares with the first probe (they are read through the calls).
+The third probe calls the tier-1 `Tensor.gather` at `Float64`: `Tensor.gather` is not inlined, so the caller calls its
+specialised copy, whose body is the dispatch, with the same three kernels reading the packed words and the `Float64`
+entries.
 -/
 
 namespace NumLean.Tests.GatherIR
@@ -66,5 +70,33 @@ run_meta do
   for needle in ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64", "NumLean.Bytes.ureadFloat"] do
     unless containsStr text needle do
       throwError "the kernels of tensorTypeCopyGatherProbe do not read `{needle}`:\n{text}"
+
+/-- The tier-1 `Tensor.gather` at `Float64`: `TensorType.copyGather` on the flat components, so the caller gets the same
+dispatch. -/
+@[noinline] def gatherProbe (xs : Tensor Float64 (Fin 100)) (map : Tensor.LookupMap 50 100) :
+    Tensor Float64 (Fin 50) :=
+  Tensor.gather xs map
+
+run_meta do
+  assertIRLacks ``gatherProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
+  -- the caller calls the specialised copy of `Tensor.gather` at `Float64`, whose body is the dispatch
+  let copies := (calleesOf (← bodyOf (← bodyDecl ``gatherProbe))).filter fun c =>
+    containsStr c.toString "Tensor.gather._at_" && containsStr c.toString ".spec_"
+  unless copies.size == 1 do
+    throwError "gatherProbe: expected one specialised copy of `Tensor.gather`, found {copies}"
+  let gather := copies[0]!
+  checkDispatch gather ``Tensor.Internal.gatherFormula
+  let kernels := (calleesOf (← bodyOf (← bodyDecl gather))).filter fun c =>
+    containsStr c.toString ".spec_" && !containsStr c.toString "gatherFormula" &&
+      !containsStr c.toString "_closed_"
+  unless kernels.size == 3 do
+    throwError "gatherProbe: expected three kernels, found {kernels}"
+  let mut reached := #[]
+  for k in kernels do reached ← reachableSpecs k reached
+  let mut text := ""
+  for d in reached do text := text ++ (← irOf d)
+  for needle in ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64", "NumLean.Bytes.ureadFloat"] do
+    unless containsStr text needle do
+      throwError "the kernels of gatherProbe do not read `{needle}`:\n{text}"
 
 end NumLean.Tests.GatherIR

@@ -21,10 +21,10 @@ public import NumLean.Tensor.Indirect
 public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Tensor.Internal.BucketCertificate
 public import NumLean.Tensor.Internal.BucketSort
+public import NumLean.Tensor.Internal.Compressed.Dispatch
 public import NumLean.Tensor.Internal.Compressed.Entry
 public import NumLean.Tensor.Internal.Compressed.Get
 public import NumLean.Tensor.Internal.Compressed.Kernels
-public import NumLean.Tensor.Internal.Compressed.Dispatch
 public import NumLean.Tensor.Internal.Compressed.KernelsSpec
 public import NumLean.Tensor.Internal.Compressed.SearchSegment
 public import NumLean.Tensor.Internal.Compressed.SegmentLoop
@@ -32,12 +32,14 @@ public import NumLean.Tensor.Internal.CountOffsets
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
 public import NumLean.Tensor.Internal.CountOffsetsSpec
 public import NumLean.Tensor.Internal.Flat
-public import NumLean.Tensor.Internal.GatherAt.Dispatch
-public import NumLean.Tensor.Internal.GatherAt.Kernels
-public import NumLean.Tensor.Internal.GatherAt.KernelsSpec
-public import NumLean.Tensor.Internal.IndexArrayGather
+public import NumLean.Tensor.Internal.Gather.Dispatch
+public import NumLean.Tensor.Internal.Gather.Kernels
+public import NumLean.Tensor.Internal.Gather.KernelsSpec
 public import NumLean.Tensor.Internal.KernelEntries
-public import NumLean.Tensor.Internal.LookupMapRead
+public import NumLean.Tensor.Internal.LookupMap.CompDispatch
+public import NumLean.Tensor.Internal.LookupMap.CompKernels
+public import NumLean.Tensor.Internal.LookupMap.CompKernelsSpec
+public import NumLean.Tensor.Internal.LookupMap.Read
 public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Tensor.Internal.Notation.Meta
 public import NumLean.Tensor.Internal.Notation.Slice
@@ -71,7 +73,7 @@ functions only), in the `…Lemmas` file next to its API file.
   (`ofVector`/`toVector`, `ofArray`/`toArray`, `atLayout`), `reindex` and `reshape`.
 * `Operations.lean`: `curry`/`uncurry`, `push`/`append`/`appendRows`, `transpose`/`transposeBlocks`, the kernel maps and
   reductions (`map`, `zipWith`, `mapMax`, `mapSum`, `cmap`, …), `maxEntry`/`minEntry`, `re`/`im`/`ofReal`.
-* `Indirect.lean`: `gather`, `gatherAt` (through an `IndexArray`), `scatterAdd`, `countOffsets`, `StableSortOf`, ragged
+* `Indirect.lean`: `gather` (through a `LookupMap`), `scatterAdd`, `countOffsets`, `StableSortOf`, ragged
   tensors `Ragged X nSegments nValues`, stable bucketing `bucket?`/`Bucketed`.
 * `LinAlg.lean`: `dot`, `sum`, the products `vecMatMul`, `matVecMul`, `matMul`, `outer`, the batched and
   conjugated products, and the same for views.
@@ -85,7 +87,7 @@ functions only), in the `…Lemmas` file next to its API file.
 
 
 `Internal/` has the flat access (`flat`, `uget`, `uset`), the notation elaborators, the kernel and
-product entry proofs, the bucketing proofs and the compressed, gather-at, count-offsets and radix-sort kernels.
+product entry proofs, the bucketing proofs and the compressed, gather, lookup-map composition, count-offsets and radix-sort kernels.
 -/
 
 @[expose] public section

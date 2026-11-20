@@ -7,8 +7,7 @@ public import NumLean.Interface.ArrayTypeLemmas
 # What `Tensor.Internal.gatherKernel` computes
 
 A result of `gatherKernel` is the `ofFnBlocks` of the formula of the gather, with the block of `k` read from the
-store of the table: block `k` is the source block `s[k]` (`gatherKernel_eq_some`). The proof is that of the former
-`getElem_gatherAtKernel`, at the level of the storage: the two storages agree element by element
+store of the table: block `k` is the source block `s[k]` (`gatherKernel_eq_some`). The proof is at the level of the storage: the two storages agree element by element
 (`ArrayType.ext`); the element `k * width + j` of each is component `j` of its block `k`
 (`ArrayType.get_ofFnBlocks`), and the `USize` position of the block base `s[k] * width` and of the component is
 exact by the size test of the kernel (`hfit`).

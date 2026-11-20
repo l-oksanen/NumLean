@@ -86,7 +86,7 @@ rejects the keys). -/
 def bucketPass (keys : Buffer UInt64) (hk : keys.size = n) (nBuckets : Nat) :
     Option (LookupMap n n) :=
   match bucket? nBuckets keys with
-  | some bucketed => some { table := bucketed.permutation, valid := hk ▸ bucketed.sourceMap.valid }
+  | some bucketed => some (hk ▸ bucketed.sourceMap)
   | none => none
 
 /-- The passes `pass, pass + 1, …` (`fuel` of them) of the radix sort, `perm` being the order after the
@@ -119,7 +119,7 @@ def sortPlan (n bound : Nat) : Nat × Nat :=
     ((L + passes - 1) / passes, passes)
 
 /-- A stable sort permutation of the `n` entries of `s` (`hs`), all below `bound`: sorted position ↦
-source position, as a `LookupMap n n` (a `Buffer UInt64` of length `n`). One `bucket?` pass when `bound`
+source position, as a `LookupMap n n` (a table of `n` entries below `n`). One `bucket?` pass when `bound`
 is small next to `n`, an LSD radix sort of `bucket?` passes otherwise (see the module docstring); each
 pass calls `bucket?` itself. `none` where `n` does not fit a `USize` or below `2 ^ 63`, or where a pass is
 rejected; the caller then runs the formula. Never panics. -/

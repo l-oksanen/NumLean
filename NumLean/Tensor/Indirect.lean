@@ -19,8 +19,7 @@ public import NumLean.Tensor.Internal.BucketCertificate
 public import NumLean.Tensor.Internal.BucketSort
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
-public import NumLean.Tensor.Internal.GatherAt.Dispatch
-public import NumLean.Tensor.Internal.IndexArrayGather
+public import NumLean.Tensor.Internal.Gather.Dispatch
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
 
 /-!
@@ -28,9 +27,8 @@ public import NumLean.Tensor.Internal.CountOffsetsDispatch
 
 Reading and writing tensors through index maps that a `Layout` cannot express:
 
-* `gather xs map` through a packed lookup map `LookupMap m n` (`Tensor/Lookup.lean`): the tensor with entry `i` equal to `xs[map.get i]`;
-* `gatherAt xs idx h` (checked form `gatherAt? xs idx`) through an `IndexArray` of any storage, and `IndexArray.gather x map`, the gather of an
-  index array through a lookup map;
+* `gather xs map` through a lookup map `LookupMap m n` (`Tensor/Lookup.lean`, a table of any storage): the tensor with
+  entry `i` equal to `xs[map.get i]`;
 * `scatterAdd src srcMap dst dstMap` and `View.scatterAdd`: add entries into a destination through
   layouts that may repeat a location;
 * `Ragged X nSegments nValues`: packed CSR data, the values of a vector and the `Offsets nSegments nValues` of
@@ -57,17 +55,21 @@ namespace NumLean.Tensor
 
 /-! ## Gathering entries through a lookup map
 
-`Tensor.gather xs map` is the tensor whose entry `i` is `xs[map.get i]`, for a packed lookup map
-`LookupMap m n` (`Tensor/Indirect.lean`) that need not be affine. It is one `TensorType.copyGather`
-on the flat components, and `getElem_gather` is its entry law. -/
+`Tensor.gather xs map` is the tensor whose entry `i` is `xs[map.get i]`, for a lookup map `LookupMap m n`
+(`Tensor/Lookup.lean`) that need not be affine, whose table is an `IndexArray` of any storage. It is one
+`TensorType.copyGather` on the flat components, which runs the gather dispatch `Tensor.Internal.gatherBlocks`
+(`Tensor/Internal/Gather/Dispatch.lean`): the size rule and one match on the storage of the table run one kernel at
+`UInt32`, `UInt64` or `Nat` entries. `getElem_gather` is its entry law. The gather of an index array through a lookup
+map is the composition `LookupMap.comp`, and the gather through an index array and its bound is `gather` through the
+lookup map `⟨idx, h⟩`. -/
 
 section Gather
 
-variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
+variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [HasDefaultFlatRepr K Ks] [TensorType Ks]
 
-/-- Gather rank-one tensor elements through a packed, possibly non-affine lookup map.
+/-- Gather rank-one tensor elements through a possibly non-affine lookup map.
 
 The result is allocated by `TensorType.copyGather` on the flat components (no destination to
 fill first). -/
@@ -75,56 +77,6 @@ def gather {m n : Nat} (xs : X^[n]) (map : LookupMap m n) : X^[m] :=
   ofFlat (TensorType.copyGather (width := nX) xs.flat map)
 
 end Gather
-
-/-! ## Gathering through an index array
-
-`Tensor.gatherAt xs idx h` is the tensor of the entries `xs[idx[k]]`, `k < m`, for an `IndexArray` `idx` whose
-entries are below the length `n` of `xs` (`h`): the same gather with the index array in place of a
-`LookupMap`, which is a `Buffer UInt64` and so a 64-bit table. `gatherAt` is one line, a call of
-`Tensor.Internal.gatherAt` (`Internal/GatherAt/Dispatch.lean`), and `@[inline]`: it is generic in the entry
-type, so a caller specialises it, as for `IndexArray.foldl`. The size rule and one match on the storage of
-`idx` run one kernel (`Internal/GatherAt/Kernels.lean`, spec in `Internal/GatherAt/KernelsSpec.lean`) at `UInt32`,
-`UInt64` or `Nat`, built like `copyGatherImpl` (one `ArrayType.ofFnBlocks`, the reads unchecked); the cold
-formula runs where a size does not fit a `USize`. Its meaning is the theorem `Lemmas.getElem_gatherAt`; `gatherAt?` checks `h` at run time.
-
-`IndexArray.gather x map` is the index array of the entries `x[map.get i]`, `i < m`, for a `LookupMap m n` and an
-`IndexArray n` of any storage and any values: the same gather with an index array as the source in place of a
-tensor. The output keeps the entry type of `x`. It is one line, a call of `IndexArray.Internal.gather`
-(`Internal/IndexArrayGather.lean`): the size rule and one match on the storage of `x` run one kernel at `UInt32`,
-`UInt64` or `Nat`, and the cold formula runs where `n` or `m` does not fit a `USize`. Its meaning is the theorem
-`IndexArray.Lemmas.getElem_gather`, and a bound of `x` is a bound of the result (`IndexArray.Lemmas.Bounded.gather`).
-
-Both are irreducible; their theorems are in `Tensor/IndirectLemmas.lean`. -/
-
-section GatherAt
-
-variable {X : Type} {Ks : Type} {K : Type} {nX n m : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
-  [HasFlatRepr X Ks nX]
-
-/-- The tensor of the entries `xs[idx[k]]`: the size rule and one match on the storage of `idx`, which runs
-the gather kernel at the entry type of the storage. -/
-@[inline] def gatherAt [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
-    (idx : IndexArray m) (h : idx.Bounded n) : X^[m] :=
-  Internal.gatherAt xs idx h
-
-/-- The checked form of `gatherAt`: `some (gatherAt xs idx h)` when the entries of `idx` are below `n` (decided by the
-loop `IndexArray.isBounded`), `none` otherwise. Its meaning is `Lemmas.gatherAt?_eq_some` and
-`Lemmas.gatherAt?_eq_none`. -/
-@[inline] def gatherAt? [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
-    (idx : IndexArray m) : Option (X^[m]) :=
-  if h : idx.Bounded n then some (gatherAt xs idx h) else none
-
-attribute [irreducible] gatherAt
-
-/-- The index array of the entries `x[map.get i]`: the size rule and one match on the storage of `x`, which runs
-the gather kernel at the entry type of the storage. -/
-@[inline] def _root_.NumLean.IndexArray.gather (x : IndexArray n) (map : Tensor.LookupMap m n) :
-    IndexArray m :=
-  IndexArray.Internal.gather x map
-
-attribute [irreducible] _root_.NumLean.IndexArray.gather
-
-end GatherAt
 
 /-! ## Scatter-add
 
@@ -280,10 +232,13 @@ def mkLinear? (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt
 
 /-- The certified packed source map from sorted positions to original positions. -/
 def sourceMap (bucketed : Bucketed nBuckets n) : LookupMap n n where
-  table := bucketed.permutation
-  valid := ⟨bucketed.valid.permutation_size, bucketed.valid.permutation_lt⟩
+  table := IndexArray.ofBuffer bucketed.permutation bucketed.valid.permutation_size
+  bounded := fun i => by
+    have h := bucketed.valid.permutation_lt i
+    rwa [Bucketed.sourceAt, IndexArray.Lemmas.getNat!_eq_getElem bucketed.permutation
+      bucketed.valid.permutation_size i] at h
 
-variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
+variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [HasDefaultFlatRepr K Ks] [TensorType Ks]
 

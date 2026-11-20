@@ -58,8 +58,8 @@ structure Tables (nBuckets n : Nat) (keys permutation inverse offsets : Buffer U
   offsets_last : offsets.getNat! nBuckets = n
   offsets_le : ∀ b : Fin (nBuckets + 1), offsets.getNat! b ≤ n
 
-/-- The decision procedure of the instance of the same name, as a `def` (see
-`LookupMap.decideValid`). -/
+/-- The decision procedure of the instance of the same name, as a `def` (the compiler does not specialise the body of an
+`instance`, so the decision is a `def` and the instance names it). -/
 def decideTables (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
     Decidable (Tables nBuckets n keys permutation inverse offsets) :=
   haveI := Nat.decideForallFin n fun i => keys.getNat! i < nBuckets
@@ -88,8 +88,8 @@ structure Certificate (nBuckets n : Nat) (keys permutation inverse offsets : Buf
   offset_span_iff : ∀ (b : Fin nBuckets) (p : Fin n),
     (offsets.getNat! b ≤ p ∧ p < offsets.getNat! (b + 1)) ↔ keyAt keys permutation p = b
 
-/-- The decision procedure of the instance of the same name, as a `def` (see
-`LookupMap.decideValid`). The bounded `∀`s are decided by the `Nat.all` loop; in the nested
+/-- The decision procedure of the instance of the same name, as a `def` (the compiler does not specialise the body of an
+`instance`, so the decision is a `def` and the instance names it). The bounded `∀`s are decided by the `Nat.all` loop; in the nested
 `∀ p q`, the inner loop is an instance for each outer index `p`. -/
 def decideCertificate (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
     Decidable (Certificate nBuckets n keys permutation inverse offsets) :=
@@ -137,8 +137,8 @@ structure LinearCertificate (nBuckets n : Nat) (keys permutation inverse offsets
     (offsets.getNat! (b + 1) = 0 ∨ keyAt keys permutation (offsets.getNat! (b + 1) - 1) ≤ b) ∧
     (offsets.getNat! (b + 1) = n ∨ b < keyAt keys permutation (offsets.getNat! (b + 1)))
 
-/-- The decision procedure of the instance of the same name, as a `def` (see
-`LookupMap.decideValid`). The implication of `stable_succ` is decided
+/-- The decision procedure of the instance of the same name, as a `def` (the compiler does not specialise the body of an
+`instance`, so the decision is a `def` and the instance names it). The implication of `stable_succ` is decided
 by an instance stated for each `p`: synthesised as a `DecidablePred`, its conclusion would sit
 under a `(fun a => …) p` redex that the compiler reduces only after inlining the reads, so the
 conclusion would read `permutation` again instead of reusing the reads of the premise. -/

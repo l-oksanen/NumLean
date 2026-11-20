@@ -15,8 +15,7 @@ public import Mathlib.Data.Fin.Tuple.Sort
 The theorems about `Tensor/Indirect.lean`, in the namespace `NumLean.Tensor.Lemmas`:
 
 * `getElem_gather`: entry `i` of `gather xs map` is `xs[map.get i]`;
-* `getElem_gatherAt`, `gatherAt?_eq_some`, `gatherAt?_eq_none` (the checked form), `IndexArray.Lemmas.getElem_gather`, `IndexArray.Lemmas.Bounded.gather`: the gathers through and of an
-  index array; `getNat!_data_eq`: the entry of a `UInt64` tensor as a word of its data;
+* `getNat!_data_eq`: the entry of a `UInt64` tensor as a word of its data;
 * `Ragged.mk?_eq_some`, `mk?_eq_none` and the segment lemmas of `Ragged` (`start_le_finish`,
   `finish_le_nValues`, `start_add_segmentLength`, `segment_data`, `segment_layout`,
   `segment_layout_apply`); the lemmas of the offsets are in `Tensor/LookupLemmas.lean`;
@@ -36,7 +35,7 @@ namespace NumLean.Tensor.Lemmas
 
 section Gather
 
-variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
+variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [HasDefaultFlatRepr K Ks] [TensorType Ks]
 
@@ -56,9 +55,9 @@ theorem getElem_gather {m n : Nat} (xs : X^[n]) (map : LookupMap m n) (i : Fin m
 
 end Gather
 
-/-! ## Gathering through an index array -/
+/-! ## Words of a tensor of `UInt64` -/
 
-section GatherAt
+section Words
 
 /-- The entry `i` of a `UInt64` tensor is the word `i` of its data, read by `Buffer.getNat!` as `LookupMap`
 and `Bucketed` read their tables. -/
@@ -72,38 +71,7 @@ theorem getNat!_data_eq {n : Nat} (t : UInt64^[n]) (i : Fin n) :
   simp [ArrayType.get, Tensor.offset]
   rfl
 
-variable {X : Type} {Ks : Type} {K : Type} {nX n m : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
-  [HasFlatRepr X Ks nX]
-
-@[simp] theorem getElem_gatherAt [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
-    (idx : IndexArray m) (h : idx.Bounded n) (k : Fin m) :
-    (xs.gatherAt idx h)[k] = xs[(⟨idx[k], h k⟩ : Fin n)] := by
-  unfold gatherAt
-  exact Internal.getElem_gatherAt xs idx h k
-
-/-- `gatherAt?` is `some (gatherAt xs idx h)` when the entries of `idx` are below `n`. -/
-theorem gatherAt?_eq_some [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
-    (idx : IndexArray m) (h : idx.Bounded n) : xs.gatherAt? idx = some (xs.gatherAt idx h) := by
-  simp [gatherAt?, h]
-
-/-- `gatherAt?` is `none` when some entry of `idx` is not below `n`. -/
-theorem gatherAt?_eq_none [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
-    (idx : IndexArray m) (h : ¬ idx.Bounded n) : xs.gatherAt? idx = none := by
-  simp [gatherAt?, h]
-
-/-- Entry `i` of `gather` is the entry of `x` at the position that `map` holds at `i`. -/
-@[simp] theorem _root_.NumLean.IndexArray.Lemmas.getElem_gather (x : IndexArray n) (map : Tensor.LookupMap m n)
-    (i : Fin m) : (x.gather map)[i] = x[map.get i] := by
-  unfold IndexArray.gather
-  exact IndexArray.Internal.getElem_gather x map i
-
-/-- A bound of `x` is a bound of its gather. -/
-theorem _root_.NumLean.IndexArray.Lemmas.Bounded.gather {b : Nat} {x : IndexArray n} (h : x.Bounded b)
-    (map : Tensor.LookupMap m n) : (x.gather map).Bounded b := fun i => by
-  rw [IndexArray.Lemmas.getElem_gather]
-  exact h _
-
-end GatherAt
+end Words
 
 /-! ## Ragged tensors -/
 
@@ -182,9 +150,10 @@ theorem mk?_eq_none (nBuckets n : Nat) (keys permutation inverse offsets : Buffe
 
 @[simp]
 theorem sourceMap_get (bucketed : Bucketed nBuckets n) (i : Fin n) :
-    (bucketed.sourceMap.get i).1 = sourceAt bucketed.permutation i := rfl
+    (bucketed.sourceMap.get i).1 = sourceAt bucketed.permutation i :=
+  (IndexArray.Lemmas.getNat!_eq_getElem bucketed.permutation bucketed.valid.permutation_size i).symm
 
-variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
+variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [HasDefaultFlatRepr K Ks] [TensorType Ks]
 

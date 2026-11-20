@@ -27,8 +27,8 @@ namespace Tensor
 def KeysInRange (nBuckets : Nat) (keys : Buffer UInt64) : Prop :=
   ∀ i : Fin keys.size, keys.getNat! i < nBuckets
 
-/-- The decision procedure of the instance of the same name, as a `def` (see
-`LookupMap.decideValid`). -/
+/-- The decision procedure of the instance of the same name, as a `def` (the compiler does not specialise the body of an
+`instance`, so the decision is a `def` and the instance names it). -/
 def decideKeysInRange (nBuckets : Nat) (keys : Buffer UInt64) :
     Decidable (KeysInRange nBuckets keys) :=
   Nat.decideForallFin keys.size fun i => keys.getNat! i < nBuckets
