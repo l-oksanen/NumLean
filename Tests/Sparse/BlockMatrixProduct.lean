@@ -24,12 +24,21 @@ example : (y *ᵥ A : Tensor (SmallTensor Float64 h(3)) (Fin 4)) = CsrMatrix.blo
 example (i : Fin 2) :
     (A *ᵥ x)[i] = A.layout.foldSegment (toFin i) 0
       fun acc j v => acc + v.matVecMul x[(fromFin j : Fin 4)] :=
-  CsrMatrix.Lemmas.getElem_blockMatVecMul A x i
+  CsrMatrix.Lemmas.getElem_blockMatVecMul_eq_foldSegment A x i
 
 example (j : Fin 4) :
     (y *ᵥ A)[j] = A.layout.foldInner (toFin j) 0
       fun acc i v => acc + (SmallTensor.transpose v).matVecMul y[(fromFin i : Fin 2)] :=
-  CsrMatrix.Lemmas.getElem_blockVecMatMul y A j
+  CsrMatrix.Lemmas.getElem_blockVecMatMul_eq_foldInner y A j
+
+-- the sums over a commutative ring, the headline laws
+example (B : CsrMatrix (SmallTensor ℝ h(3, 3)) (Fin 2) (Fin 4)) (u : Tensor (SmallTensor ℝ h(3)) (Fin 4))
+    (i : Fin 2) : (B *ᵥ u)[i] = ∑ j : Fin 4, (B[i, j]).matVecMul u[j] :=
+  CsrMatrix.Lemmas.getElem_blockMatVecMul B u i
+
+example (B : CsrMatrix (SmallTensor ℝ h(3, 3)) (Fin 2) (Fin 4)) (v : Tensor (SmallTensor ℝ h(3)) (Fin 2))
+    (j : Fin 4) : (v *ᵥ B)[j] = ∑ i : Fin 2, (SmallTensor.transpose (B[i, j])).matVecMul v[i] :=
+  CsrMatrix.Lemmas.getElem_blockVecMatMul v B j
 
 end Square
 

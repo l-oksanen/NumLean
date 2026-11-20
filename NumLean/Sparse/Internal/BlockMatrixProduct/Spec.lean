@@ -28,6 +28,31 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs]
 variable {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr (SmallTensor R h(m, n)) Ks] [ArrayType Ks K]
   [HasFlatRepr (SmallTensor R h(m, n)) Ks nX] [CommRing R] {nOuter nInner : Nat}
 
+/-- The fold over the segment `o` that adds the block products `v.matVecMul y[j]` is the sum over the inner
+indices `j` of the block product of the entry `L.get o (toFin j)`: a block that is not stored is `0`, and
+`SmallTensor.matVecMul 0 v = 0`. -/
+theorem foldSegment_matVecMul_eq_sum {J : Type} [IndexType J nInner]
+    (L : CompressedLayout (SmallTensor R h(m, n)) nOuter nInner) (o : Fin nOuter) (y : J → SmallTensor R h(n)) :
+    L.foldSegment o 0 (fun acc j v => acc + v.matVecMul (y (fromFin j))) =
+      ∑ j : J, (L.get o (toFin j)).matVecMul (y j) := by
+  rw [CompressedLayout.Lemmas.foldSegment_add_eq_sum L o 0 (fun j v => v.matVecMul (y (fromFin j)))
+    fun _ => SmallTensor.Lemmas.matVecMul_zero_left _, zero_add,
+    ← IndexType.sum_fromFin (n := nInner) fun j : J => (L.get o (toFin j)).matVecMul (y j)]
+  simp only [IndexType.toFin_fromFin]
+
+/-- The fold over the entries of the inner index `n'` that adds the transposed block products
+`(transpose v).matVecMul y[i]` is the sum over the outer indices `i` of the transposed block product of the
+entry `L.get (toFin i) n'`. -/
+theorem foldInner_transpose_matVecMul_eq_sum {I : Type} [IndexType I nOuter]
+    (L : CompressedLayout (SmallTensor R h(m, n)) nOuter nInner) (n' : Fin nInner) (y : I → SmallTensor R h(m)) :
+    L.foldInner n' 0 (fun acc i v => acc + (SmallTensor.transpose v).matVecMul (y (fromFin i))) =
+      ∑ i : I, (SmallTensor.transpose (L.get (toFin i) n')).matVecMul (y i) := by
+  rw [CompressedLayout.Lemmas.foldInner_add_eq_sum L n' 0
+    (fun i v => (SmallTensor.transpose v).matVecMul (y (fromFin i)))
+    fun _ => SmallTensor.Lemmas.transpose_matVecMul_zero_left _, zero_add,
+    ← IndexType.sum_fromFin (n := nOuter) fun i : I => (SmallTensor.transpose (L.get (toFin i) n')).matVecMul (y i)]
+  simp only [IndexType.toFin_fromFin]
+
 /-- The fold over the segment `o` that adds the block products `v.matVecMul y[j]` is, at the component
 `a`, the sum over the inner indices `j` and the components `b` of `L.get o (toFin j)[a, b] * y[j][b]`. -/
 theorem getElem_foldSegment_matVecMul {J : Type} [IndexType J nInner]

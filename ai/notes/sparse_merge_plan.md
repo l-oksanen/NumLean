@@ -1706,6 +1706,13 @@ s19 (products, item 3), for `CsrMatrix.Lemmas` and `CscMatrix.Lemmas` alike, in 
 - `Sparse/SparseMatrixProduct.lean` keeps the definitions, the `…Impl`s, the six csimp lemmas, the `VMul` instances and `attribute [irreducible]`; its module docstring is 33 lines (table of the three products with the sum lemmas, the summation order, where the folds are). Each product docstring names its sum lemma and its fold lemma. The paragraph "The order of a product" moved to the docstring of `Internal/SparseMatrixProduct/RowDispatch.lean`.
 - Users: `Tests/Sparse/SparseMatrixProduct.lean`, `SparseMatrixSubmatrix.lean` (fold forms, renamed), `Tests/Sparse/SparseMatrixMathlib.lean` (`getElem_matVecMul_eq_sum` → `getElem_matVecMul`, and the fold form renamed). New examples of the six sums and the six folds in `Tests/Sparse/SparseMatrixProduct.lean`.
 
+s21 (block products, item 3), in the new `Sparse/BlockMatrixProductLemmas.lean`, namespace `CsrMatrix.Lemmas` (from `Sparse/BlockMatrixProduct.lean`):
+- Renamed, the fold forms (statements unchanged, `A[i, j]` style; docstrings say they hold for every `R`): `getElem_blockMatVecMul` → `getElem_blockMatVecMul_eq_foldSegment`, `getElem_blockVecMatMul` → `getElem_blockVecMatMul_eq_foldInner`.
+- New, the names `getElem_blockMatVecMul` and `getElem_blockVecMatMul` are now the sum laws over `[CommRing R]`: `(A *ᵥ x)[i] = ∑ j : J, (A[i, j]).matVecMul x[j]` and `(x *ᵥ A)[j] = ∑ i : I, (SmallTensor.transpose (A[i, j])).matVecMul x[i]`. They are the first two theorems of the file. Their proofs use the new `NumLean.Internal.foldSegment_matVecMul_eq_sum` and `foldInner_transpose_matVecMul_eq_sum` (`Internal/BlockMatrixProduct/Spec.lean`, from `foldSegment_add_eq_sum`/`foldInner_add_eq_sum` at `M = SmallTensor`, `matVecMul 0 v = 0`).
+- Moved with names unchanged, after the folds: `getElem_toDense_expandBlocks`, `getElem_expandBlocks` (statement `A[i, j][a, b]`), `toDense_expandBlocks_blockMatVecMul`, `blockVecMatMul_toDense_expandBlocks`, `expandBlocks_blockMatVecMul`, `blockVecMatMul_expandBlocks`. The two dense proofs now read the fold forms.
+- `Sparse/BlockMatrixProduct.lean` keeps the definitions, `scalarEntries`, `expandBlocks`, the two `…Impl`s, the two csimp lemmas and the side condition `Lemmas.scalarEntries_lt` (a proof obligation of `scalarEntries`, kept in tier 1 by the phase rule); its module docstring is 40 lines (table with the sum lemmas, the order, the kernels, `expandBlocks`), and the docstrings of `blockMatVecMul`/`blockVecMatMul` name their sum and fold lemmas.
+- Tests: `Tests/Sparse/BlockMatrixProduct.lean` uses the renamed fold forms and has examples of the two sums.
+
 #### 3. Moved, renamed and deleted files
 
 
@@ -1725,6 +1732,8 @@ s15: new `NumLean/Sparse/CsrCscConversionLemmas.lean` (the theorems of `CsrCscCo
 s17: deleted `NumLean/Sparse/Internal/Compressed/Raw.lean` (its declarations are in `Tensor/Compressed.lean`, `Sparse/CsrMatrix.lean` and `Sparse/CscMatrix.lean`, its theorems in the lemma files); `Sparse.lean` drops the import. `Storage/Internal/IndexArray/Raw.lean` holds `unsafeStorage` and `uentry_eq_getElem` only, so the line of `scripts/trusted_allowlist.txt` is unchanged. For Phase 7 (rubric check 10): the class `IndexArray.IndexWord` and its two instances stay in `Storage/Internal/IndexArray/Storage.lean`, because `IndexArray.Storage.set` needs them below the type; the public `ofBuffer`/`toBuffer` use them from tier 1 (a data class declared in an internal file). `Sparse/Internal/Compressed/` has no public-named `def` or `abbrev` left.
 
 s19: new `NumLean/Sparse/SparseMatrixProductLemmas.lean` (imports `SparseMatrixProduct`, `CsrMatrixLemmas`, `CscMatrixLemmas`), listed in `NumLean/Sparse.lean`. `Sparse/SparseMatrixProduct.lean` no longer imports `CscMatrixLemmas`; `SparseMatrixMathlib.lean` and `BlockMatrixProduct.lean` import `SparseMatrixProductLemmas` instead of `SparseMatrixProduct`.
+
+s21: new `NumLean/Sparse/BlockMatrixProductLemmas.lean` (imports `BlockMatrixProduct` and `SparseMatrixProductLemmas`), listed in `NumLean/Sparse.lean`. `Sparse/BlockMatrixProduct.lean` no longer imports `SparseMatrixProductLemmas` (s19 added it for the dense laws, which now live in the lemma file).
 
 #### 4. Details settled in the phase
 
@@ -2798,6 +2807,8 @@ s18: `lake build NumLean.Sparse.SparseMatrixProduct Tests.IR.SparseMatrixProduct
 s19: `lake build NumLeanAll Tests` succeeds (8472 jobs, no warning line), `lake test` passes, and `lake build sparseBenchmark sparseIndexBench` succeeds. `AGENTS.md` needed no change. The kernels and the csimp route are unchanged, so I did not rerun the benchmarks.
 
 s20: `lake build NumLean.Sparse.BlockMatrixProduct Tests.IR.BlockMatrixProductIR Tests.IR.SparseAccessIR Tests.Sparse.BlockMatrixProduct Tests.Sparse.BlockMatrixProductRun Tests.Sparse.BlockMatrixProductKernelsRun` succeeds with no warning, the IR assertions unchanged. `lake build NumLeanAll Tests` succeeds (8472 jobs, no warning) and `lake test` passes. The benchmarks were not rerun: the kernels are the same, now reached through `@[csimp]`.
+
+s21: `lake build NumLeanAll Tests` succeeds (8474 jobs, no warning line) and `lake test` passes. `AGENTS.md` needed no change. The kernels and the csimp route are unchanged, so I did not rerun the benchmarks.
 
 ## Phase 7: Names, layout, records
 

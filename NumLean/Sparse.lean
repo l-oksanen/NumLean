@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.BlockMatrixProduct
+public import NumLean.Sparse.BlockMatrixProductLemmas
 public import NumLean.Sparse.Compressed
 public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.CooTensor
