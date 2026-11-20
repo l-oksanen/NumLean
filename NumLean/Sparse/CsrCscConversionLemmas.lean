@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.CsrCscConversion
+public import NumLean.Sparse.CsrMatrixLemmas
 public import NumLean.Sparse.CscMatrixLemmas
 public import NumLean.Tensor.OperationsLemmas
 
@@ -12,6 +13,8 @@ The laws of `Sparse/CsrCscConversion.lean`, in `CsrMatrix.Lemmas` and `CscMatrix
 * `transpose` moves no data: `getElem_transpose`, `transpose_layout`, `transpose_transpose`, and for every `X`
   `getElem_toDense_transpose`. `toDense_transpose` states it with `Tensor.transpose`, which takes scalar
   entries (`[ArrayType Rs R] [HasDefaultFlatRepr R Rs]`).
+* `nnz_transpose`, `pattern_transpose`, `layout_toCsc`/`layout_toCsr`, `getElem_toCsc`/`getElem_toCsr` (the
+  conversions have the entries of `A`, for every `X`) and `ofDense_eq_toCsc`.
 * `toDense_toCsc` and `toDense_toCsr`: the real conversions keep the dense matrix, exactly.
 * `CscMatrix.Lemmas.toCoo_eq_transpose`, `ofCoo_eq_transpose` and `toDense_toCoo`: the COO tensor of a CSC matrix
   is the `CooTensor.transpose` of that of its transpose.
@@ -28,6 +31,21 @@ variable {X : Type u} {I : Type v} {J : Type w} {Ks : Type} {K : Type} {nX nI nJ
   [IndexType J nJ]
 
 namespace CsrMatrix.Lemmas
+
+/-- The transpose has the same number of stored entries. -/
+@[simp] theorem nnz_transpose (A : CsrMatrix X I J) : A.transpose.nnz = A.nnz := rfl
+
+/-- The transpose has the same pattern, with the columns as the segments. -/
+theorem pattern_transpose (A : CsrMatrix X I J) : A.transpose.pattern = A.pattern := rfl
+
+/-- The CSC conversion is the layout compressed by the column index. -/
+theorem layout_toCsc [Zero X] (A : CsrMatrix X I J) : A.toCsc.layout = A.layout.compressByInner :=
+  rfl
+
+/-- The CSC conversion has the entries of `A`, for every `X`. -/
+@[simp] theorem getElem_toCsc [Zero X] (A : CsrMatrix X I J) (i : I) (j : J) :
+    A.toCsc[i, j] = A[i, j] :=
+  CompressedLayout.Lemmas.get_compressByInner A.layout (toFin i) (toFin j)
 
 theorem getElem_transpose [Zero X] (A : CsrMatrix X I J) (i : I) (j : J) :
     A.transpose[j, i] = A[i, j] := rfl
@@ -51,6 +69,21 @@ theorem toDense_toCsc [Zero X] (A : CsrMatrix X I J) : CscMatrix.toDense A.toCsc
 end CsrMatrix.Lemmas
 
 namespace CscMatrix.Lemmas
+
+/-- The transpose has the same number of stored entries. -/
+@[simp] theorem nnz_transpose (A : CscMatrix X I J) : A.transpose.nnz = A.nnz := rfl
+
+/-- The CSR conversion is the layout compressed by the row index. -/
+theorem layout_toCsr [Zero X] (A : CscMatrix X I J) : A.toCsr.layout = A.layout.compressByInner :=
+  rfl
+
+/-- The CSR conversion has the entries of `A`, for every `X`. -/
+@[simp] theorem getElem_toCsr [Zero X] (A : CscMatrix X I J) (i : I) (j : J) :
+    A.toCsr[i, j] = A[i, j] :=
+  CompressedLayout.Lemmas.get_compressByInner A.layout (toFin j) (toFin i)
+
+theorem ofDense_eq_toCsc [Zero X] [BEq X] (x : Tensor X (I × J)) :
+    ofDense x = (CsrMatrix.ofDense x).toCsc := rfl
 
 @[simp] theorem getElem_transpose [Zero X] (A : CscMatrix X I J) (i : I) (j : J) :
     A.transpose[j, i] = A[i, j] := rfl

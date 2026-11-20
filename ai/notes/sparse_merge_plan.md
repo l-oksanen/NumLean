@@ -2638,6 +2638,8 @@ s11 (item 2 for `Sparse/CooTensor.lean`, record 4(a)). In `Sparse/CooTensor.lean
 
 s12 (`CooTensor`): `CooTensor.X` → `CooTensor.Lemmas.X` for every theorem of `Sparse/CooTensorLemmas.lean`: `mk?_eq_some`, `mk?_eq_none`, `nnz_empty`, `nnz_push`, `nnz_append`, `nnz_ofFn`, `getElem_indices_push_castSucc`, `getElem_indices_push_last`, `getElem_values_push_castSucc`, `getElem_values_push_last`, `getElem_indices_append_castAdd`, `getElem_indices_append_natAdd`, `getElem_values_append_castAdd`, `getElem_values_append_natAdd`, `getElem_indices_ofFn`, `getElem_values_ofFn`, `getElem_toDense`, `getElem_toDense_push`, `getElem_toDense_ofFn`, `getElem_toDense_of_forall_ne`, `toDense_empty`, `toDense_append`, `sorted_compress`, `getElem_values_compress`, `exists_indices_compress_iff`, `getElem_toSparseVector`, `toDense_toSparseVector`, `toDense_compress`, `nnz_transpose`, `getElem_indices_transpose`, `getElem_toDense_transpose`, `getElem_toDense_eq_sum`. The theorems from `getElem_toDense` to `toDense_compress` also moved from `Sparse/CooTensor.lean` to `Sparse/CooTensorLemmas.lean`. `CooTensor.getElem_toDense_eq_sum` was already there. The tier-1 file keeps `Lemmas.transpose_lt`, `Lemmas.toDense_eq_toDenseImpl` and `Lemmas.toSparseVector_eq_toSparseVectorImpl`.
 
+s16 (names unchanged, file moves): from `Sparse/CscMatrixLemmas.lean` to `Sparse/CsrCscConversionLemmas.lean`: `CscMatrix.Lemmas.nnz_transpose`, `layout_toCsr`, `getElem_toCsr`, `ofDense_eq_toCsc`, and `CsrMatrix.Lemmas.nnz_transpose`, `pattern_transpose`, `layout_toCsc`, `getElem_toCsc`. `CscMatrix.Lemmas.nnz_le` is reproved from `A.layout.pattern.toLinear` (sorted, bounded, injective), as `CsrMatrix.Lemmas.nnz_le` is, so that it no longer uses `transpose`. The other conversion theorems were already in `CsrCscConversionLemmas.lean` (s15); `CsrCscConversion.lean` has no theorem.
+
 #### 3. Moved, renamed and deleted files
 
 (Appended by the steps.)
@@ -2661,6 +2663,8 @@ s9: new `NumLean/Sparse/Internal/SparseVector/GetEntry.lean` (`get_eq_entry`), i
 s11: no file is created or deleted. `Sparse/CooTensor.lean` imports `Index.Internal.FlatPosition` (for the proof of `Lemmas.transpose_lt`), and `Sparse/CscMatrix.lean` imports `Sparse.CooTensorLemmas` (for `getElem_toDense_transpose`). `Sparse/Internal/CscMatrix/Coo.lean` keeps only `CompressedPattern.Lemmas.getElem_columnMajor_eq_swap`.
 
 s12: `NumLean/Sparse/Internal/CsrMatrix/Construct.lean` imports `Sparse.CooTensorLemmas` instead of `Sparse.CooTensor`.
+
+s16: `CscMatrixLemmas.lean` imports `CscMatrix.lean` instead of `CsrCscConversion.lean`; `CsrCscConversionLemmas.lean` imports `CsrMatrixLemmas` and `CscMatrixLemmas`.
 
 #### 4. Details settled in the phase
 
@@ -2735,6 +2739,8 @@ s12: `lake build NumLeanAll Tests` succeeds (8468 jobs, no warning).
 s14: `lake build NumLean.Sparse.CscMatrix Tests.IR.SparseVectorIR Tests.IR.SparseAccessIR Tests.Sparse.CsrMatrix Tests.Sparse.CscMatrix` succeeds, the IR assertions unchanged (`cscToDenseProbe` now calls the tier-1 `CscMatrix.toDense`). `lake build NumLeanAll Tests` succeeds (8470 jobs, no warning). `grep -n 'Internal\.' NumLean/Sparse/CsrMatrix.lean NumLean/Sparse/CscMatrix.lean` shows imports, proofs, `getImpl`/`Internal.getCold`, `CscMatrix.toDenseImpl` and docstring paths.
 
 s15: `lake build NumLeanAll Tests` succeeds (8472 jobs, no warning line) and `lake test` passes. The script of check 14 prints no theorem for `NumLean.CsrMatrix` and `NumLean.CscMatrix` (it printed 84 and 70 before). `git grep -n 'A\[(i, j)\]' NumLean/Sparse/CsrMatrix*.lean NumLean/Sparse/CscMatrix*.lean` prints nothing. `scripts/fix-imports.sh` changes nothing further and `scripts/lint-layout.sh --agents` reproduces `AGENTS.md`.
+
+s16: `lake build NumLeanAll Tests` succeeds (8472 jobs, no warning lines). `scripts/fix-imports.sh` changed nothing.
 
 ## Phase 7: Names, layout, records
 
