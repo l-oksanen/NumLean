@@ -217,7 +217,7 @@ theorem toDenseArray_eq (indices : IndexArray nnz) (hb : indices.Bounded nI)
 
 /-- The dense tensor of the entries `values` at the positions `indices`, added in stored order: the size rule and
 one match on the storage of `indices`, whose branch runs `toDenseArray`. The function passed to `withStorage` is
-one call. `CooTensor.toDense` is this definition. -/
+one call. `CooTensor.toDenseImpl`, the run-time body of `CooTensor.toDense`, is this definition. -/
 @[inline] def toDense (indices : IndexArray nnz) (hb : indices.Bounded nI) (values : Tensor X (Fin nnz)) :
     Tensor X I :=
   withStorage indices (fun _ => toDenseFormula indices values)

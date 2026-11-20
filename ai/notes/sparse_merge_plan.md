@@ -2531,6 +2531,8 @@ s8: `SparseVector.ofDense_eq` (it named `Internal.keptPositions`, `keptIndices`,
 
 s9: `SparseVector.add_eq` (it named `Internal.addValues`) is deleted: `add`'s body is now its formula, `unfold add` gives it; `pattern_add` is proved by `unfold add` and `toDense_add` from the new `getElem_add_of_mem`. The tier-1 `SparseVector.Internal.get_eq_entry` of s8 is no longer in `SparseVector.lean` (see section 2).
 
+s11: `CscMatrix.Internal.transposeCoo` is deleted, with `CscMatrix.Internal.swap_lt`, `nnz_transposeCoo`, `getElem_indices_transposeCoo` and `getElem_toDense_transposeCoo` (`Sparse/Internal/CscMatrix/Coo.lean`). Replacements: `CooTensor.transpose`, `CooTensor.Lemmas.transpose_lt`, `CooTensor.nnz_transpose`, `CooTensor.getElem_indices_transpose`, `CooTensor.getElem_toDense_transpose`. `CscMatrix.toCoo_eq_transposeCoo` is renamed `CscMatrix.toCoo_eq_transpose : A.toCoo = A.transpose.toCoo.transpose`.
+
 #### 2. Moved and renamed declarations
 
 Old full name → new full name, file. (Appended by the steps.)
@@ -2589,6 +2591,15 @@ s9 (item 2 for `SparseVector.add` and `axpy`, record 4(a)). In `Sparse/SparseVec
 - Moved so that no statement of `SparseVector.lean` names an `Internal.` declaration: `SparseVector.Internal.get_eq_entry` → new file `Sparse/Internal/SparseVector/GetEntry.lean` (same name); the csimp proofs of `get`, `toDense`, `add` that used it do the case split inline. `SparseVector.toDense_smul`, `toDense_neg`, `toDense_addSamePattern`, `axpy_eq` (their proofs use `get_eq_entry`) → `Sparse/SparseVectorLemmas.lean`, names and statements unchanged (s10 puts them in `SparseVector.Lemmas`). `axpy_eq` is proved from `Internal.axpyFormula_eq` through `axpy_eq_axpyImpl`.
 - Tests: in `Tests/IR/SparseVectorIR.lean`, `axpyProbe` is `x.axpy a y` and `addProbe` is `x + y` (it returns a `SparseVector`), and in `Tests/IR/SparseAccessIR.lean` `svAxpyProbe` is `x.axpy a y`. The assertions are unchanged. `Tests/Sparse/SparseVector.lean` has examples of the two csimp lemmas, `pattern_add` and `getElem_add_of_mem`.
 
+s11 (item 2 for `Sparse/CooTensor.lean`, record 4(a)). In `Sparse/CooTensor.lean` unless said:
+
+- `CooTensor.toDense x := Tensor.ofFn fun i => Fin.foldl x.nnz (fun acc k => if x.indices[k] = (toFin i).1 then acc + x.values[k] else acc) 0` (no longer `@[inline]`); new `CooTensor.toDenseImpl` (`@[inline]`, `Internal.toDense x.indices x.bounded x.values`) and `@[csimp] CooTensor.Lemmas.toDense_eq_toDenseImpl`, proved from `Internal.getElem_toDense`. `getElem_toDense` is `Tensor.Lemmas.getElem_ofFn`.
+- `CooTensor.toSparseVector x := let p := SparseVector.Pattern.filter nI fun k => decide (∃ j : Fin x.nnz, x.indices[j] = k.1); ⟨p, Tensor.ofFn fun j => (toDense x)[(fromFin p[j] : I)]⟩`, the logical definition; new `CooTensor.toSparseVectorImpl` (`@[inline]`, the old compress dispatch `Internal.compress`, as a `SparseVector`) and `@[csimp] CooTensor.Lemmas.toSparseVector_eq_toSparseVectorImpl`. Its proof is `Internal.compress_eq`: the pattern of `compressFormula` (`keptIndices nI (hasEntry nI x.indices)`) is that of `filter` by definition, and the values agree by `getElem_toDense` and `Lemmas.Pattern.val_getElem_filter`, so the laws of the kernel (`exists_indices_compress_iff`, sortedness, `getElem_compress`) are not needed. `toSparseVector` is irreducible after its theorems.
+- `CooTensor.compress x := let v := toSparseVector x; ⟨v.nnz, v.indices, v.pattern.bounded, v.values⟩` (no longer `@[inline]`, no longer irreducible: `CsrMatrix.nnz_ofCoo` and `CscMatrix.nnz_ofCoo` are `rfl` through it). `sorted_compress` is `(toSparseVector x).pattern.sorted`, `getElem_values_compress` is `Tensor.Lemmas.getElem_ofFn`, `exists_indices_compress_iff` is `Lemmas.Pattern.mem_filter`, and `getElem_toSparseVector` keeps its proof. The order of the section is now `toSparseVector`, `toSparseVectorImpl`, the csimp lemma, `compress` and the theorems.
+- New `CooTensor.transpose (x : CooTensor X (I × J)) : CooTensor X (J × I)`: `⟨x.nnz, x.indices.map (nJ * nI) (fun p => p / nJ + nI * (p % nJ)) _, _, x.values⟩`, with the side condition `CooTensor.Lemmas.transpose_lt` (proved by `NumLean.Internal.swapPosition_lt`) in a proof-obligation block. New in `Sparse/CooTensorLemmas.lean`: `CooTensor.nnz_transpose`, `getElem_indices_transpose`, `getElem_toDense_transpose : (toDense x.transpose)[(j, i)] = (toDense x)[(i, j)]` (exact for every `X`).
+- `CscMatrix.ofCoo x := ⟨(CsrMatrix.ofCoo x.transpose).layout⟩`; `CscMatrix.toDense_ofCoo`, `CscMatrix.ofCoo_eq_transpose`, `CscMatrix.toCoo_eq_transpose`, `CscMatrix.toDense_toCoo` and `CscMatrix.nnz_ofCoo` (`CscMatrixLemmas.lean`) are stated and proved with `CooTensor.transpose`.
+- Tests: in `Tests/IR/CooTensorIR.lean`, `toDenseProbe` is `CooTensor.toDense x` and `compressProbe` is `CooTensor.toSparseVector ⟨n, indices, hb, values⟩` (it returns a `SparseVector`); the assertions are unchanged. `Tests/Sparse/CooTensor.lean` has examples of the two csimp lemmas, the formula of `toSparseVector` and `getElem_toDense_transpose`.
+
 #### 3. Moved, renamed and deleted files
 
 (Appended by the steps.)
@@ -2608,6 +2619,8 @@ s10: no file is created or deleted. `Sparse/CooTensor.lean`, `Sparse/Internal/Co
 s8: no file is created, moved or deleted.
 
 s9: new `NumLean/Sparse/Internal/SparseVector/GetEntry.lean` (`get_eq_entry`), imported by `Sparse.lean`, `SparseVectorLemmas.lean`, `CooTensor.lean`, `Internal/Compressed/Linear.lean`, `Internal/Compressed/Segment.lean`, `Internal/CsrMatrix/ToDense.lean`; `Internal/SparseVector/MergeDispatch.lean` imports `SparseVectorPatternLemmas` (for `mem_union`). `AGENTS.md` is regenerated.
+
+s11: no file is created or deleted. `Sparse/CooTensor.lean` imports `Index.Internal.FlatPosition` (for the proof of `Lemmas.transpose_lt`), and `Sparse/CscMatrix.lean` imports `Sparse.CooTensorLemmas` (for `getElem_toDense_transpose`). `Sparse/Internal/CscMatrix/Coo.lean` keeps only `CompressedPattern.Lemmas.getElem_columnMajor_eq_swap`.
 
 #### 4. Details settled in the phase
 
@@ -2636,6 +2649,11 @@ s9: the run-time bodies of `add` and `axpy`. The bodies of `add` and `axpy` have
 - `SparseVector.addImpl` (`@[csimp] Lemmas.add_eq_addImpl`): `Internal.add`. IR: `Tests/IR/SparseVectorIR.lean`, probe `addProbe x y := x + y` on `Fin 100`: family without `app `, `pap `, `IndexInteger.mk` (unboxed), with `NumLean.Bytes.ureadUInt32`, `ureadUInt64`, `Array.uget`, `Float.add`; `checkNestedDispatch … SparseVector.Internal.addFormula` (one size test per input, `addFormula` once in each cold branch, nine kernel copies; the merge loops pass the hot-path preset with `Nat.shiftRight`, `Nat.mul`, `ctor_0[Prod.mk]` allowed).
 - `SparseVector.axpyImpl` (`@[csimp] Lemmas.axpy_eq_axpyImpl`): `Internal.axpy`. IR: `Tests/IR/SparseVectorIR.lean`, probe `axpyProbe a x y := x.axpy a y`: family without `app `, `pap `, `IndexInteger.mk`, with `NumLean.Bytes.uwriteFloat`, `Float.add`, and `checkDispatch … SparseVector.Internal.axpyFormula`; `Tests/IR/SparseAccessIR.lean` (d), probe `svAxpyProbe a x y := x.axpy a y`: the scatter-add reads the stored word and converts it at its width, the 64-bit kernel present.
 
+s11: the run-time bodies of `Sparse/CooTensor.lean`. The bodies of `toDense`, `toSparseVector`, `compress` and `CscMatrix.ofCoo` have no `Internal.` name, and no statement of `CsrCscConversion.lean` names one.
+
+- `CooTensor.toDenseImpl` (`@[csimp] Lemmas.toDense_eq_toDenseImpl`): `Internal.toDense`. IR: `Tests/IR/CooTensorIR.lean`, probe `toDenseProbe x := CooTensor.toDense x` on `Fin 100`: family without `app `, `pap `, `IndexInteger.mk` (unboxed), with `NumLean.Bytes.ureadUInt32`, `ureadUInt64`, `Float.add`, and `checkDispatch … CooTensor.Internal.toDenseFormula coldSize` (one size test, the formula once in the cold branch, one kernel per storage, the 32-bit and 64-bit loops on the hot-path preset). `Tests/IR/SparseAccessIR.lean` (d), `cooDenseProbe x := x.toDense`, holds too.
+- `CooTensor.toSparseVectorImpl` (`@[csimp] Lemmas.toSparseVector_eq_toSparseVectorImpl`), the run-time body of `toSparseVector` and so of `compress`: `Internal.compress`. IR: `Tests/IR/CooTensorIR.lean`, probe `compressProbe n indices hb values := CooTensor.toSparseVector ⟨n, indices, hb, values⟩` on `Fin 1000`: the family without its closed constants has no `app `, `pap `, `IndexInteger.mk`; it has `NumLean.Bytes.ureadUInt32`, `ureadUInt64`, `UInt32.decEq`, `UInt64.decEq`, `NumLean.Tensor.Internal.radixSortAt?`, `NumLean.ArrayType.Internal.blocksLoop`; `checkDispatch … CooTensor.Internal.compressFormula` with the recorded exemptions (`Nat.mul`, `ctor_0[Prod.mk]`, `Nat.decLt`, `ByteArray.emptyWithCapacity`, `Nat.land`, `Nat.beq`).
+
 #### 6. Outputs
 
 (Appended by the steps: the build output of each step.)
@@ -2655,6 +2673,8 @@ s4: `lake build NumLean.Storage.IndexArrayLemmas NumLean.Tensor.IndirectLemmas T
 s8: `lake build NumLean.Sparse Tests.IR.SparseVectorIR Tests.IR.SparseAccessIR Tests.Sparse.SparseVector` succeeds with no warning, the IR assertions unchanged (the `SparseVectorIR` probes call the tier-1 `toDense`/`ofDense`). `lake build NumLeanAll Tests` succeeds (8466 jobs, no warning) and `lake test` passes.
 
 s9: `lake build NumLean.Sparse Tests.IR.SparseVectorIR Tests.IR.SparseAccessIR Tests.Sparse.SparseVectorAddRun Tests.Sparse.SparseVectorOpsRun Tests.Sparse.SparseVector` succeeds with no warning, the IR assertions unchanged. `lake build NumLeanAll Tests` succeeds (8468 jobs, no warning) and `lake test` passes.
+
+s11: `lake build NumLean.Sparse.CooTensorLemmas NumLean.Sparse.CsrCscConversion NumLean.Sparse.CscMatrixLemmas Tests.IR.CooTensorIR Tests.Sparse.CooTensor Tests.Sparse.CooTensorRun Tests.Sparse.CooTensorCompressRun` succeeds with no warning, the IR assertions unchanged. `lake build NumLeanAll Tests` succeeds (8468 jobs, no warning) and `lake test` passes.
 
 ## Phase 7: Names, layout, records
 

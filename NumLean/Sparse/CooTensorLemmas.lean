@@ -10,7 +10,7 @@ public import NumLean.Sparse.CooTensor
 
 namespace NumLean
 
-universe u v
+universe u v w
 
 namespace CooTensor
 
@@ -78,6 +78,31 @@ theorem getElem_indices_ofFn {n : Nat} (f : Fin n → I × X) (k : Fin n) :
 theorem getElem_values_ofFn {n : Nat} (f : Fin n → I × X) (k : Fin n) :
     (ofFn f).values[Fin.cast (nnz_ofFn f).symm k] = (f k).2 :=
   Tensor.Lemmas.getElem_ofFn ..
+
+section Transpose
+
+variable {J : Type w} {nJ : Nat} [IndexType J nJ]
+
+@[simp] theorem nnz_transpose (x : CooTensor X (I × J)) : x.transpose.nnz = x.nnz := rfl
+
+/-- The position of an entry of the transpose is the position of `(j, i)` for the entry at `(i, j)`. -/
+theorem getElem_indices_transpose (x : CooTensor X (I × J)) (k : Fin x.nnz) :
+    x.transpose.indices[k.1]'k.2 = x.indices[k] / nJ + nI * (x.indices[k] % nJ) :=
+  IndexArray.Lemmas.getElem_map _ _ _ _ k
+
+/-- The entries at the exchanged indices are the same: the dense tensor of `x.transpose` at `(j, i)` is that of
+`x` at `(i, j)`. Exact, for every `X`: the same fold, with an equivalent condition. -/
+theorem getElem_toDense_transpose [Zero X] [Add X] (x : CooTensor X (I × J)) (j : J) (i : I) :
+    (toDense x.transpose)[(j, i)] = (toDense x)[(i, j)] := by
+  have key : ∀ k : Fin x.nnz, x.transpose.indices[k] = (toFin (j, i)).1 ↔
+      x.indices[k] = (toFin (i, j)).1 := fun k =>
+    (getElem_indices_transpose x k).symm ▸
+      NumLean.Internal.swapPosition_eq_iff (x.bounded k) (toFin i).2 (toFin j).2
+  rw [getElem_toDense, getElem_toDense]
+  exact congrArg (fun f => Fin.foldl x.nnz f 0)
+    (funext fun acc => funext fun k => if_congr (key k) rfl rfl)
+
+end Transpose
 
 section Sum
 

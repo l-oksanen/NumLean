@@ -9,7 +9,8 @@ public meta import Tests.IR.DispatchCheck
 /-!
 # IR checks of `CooTensor.toDense` and of the sorting kernel
 
-`CooTensor.Internal.toDense` at `Float64` is the template of `Storage/Internal/IndexArray/Dispatch.lean`: the size rule, then one
+`CooTensor.toDense` at `Float64` (its formula compiled as `toDenseImpl`, a call of `CooTensor.Internal.toDense`, by
+`@[csimp]`) is the template of `Storage/Internal/IndexArray/Dispatch.lean`: the size rule, then one
 `withStorage`. It dispatches once on the storage of the indices and runs the scatter-add
 kernel in a copy specialised to that width: the family of the dispatch has no closure and no instance
 object, the loops of the 32-bit and 64-bit branches read the packed words of the indices directly and
@@ -25,8 +26,9 @@ namespace NumLean.Tests.CooTensorIR
 
 open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
+/-- The tier-1 `toDense`, compiled as `toDenseImpl` (`@[csimp]`). -/
 @[noinline] def toDenseProbe (x : CooTensor Float64 (Fin 100)) : Tensor Float64 (Fin 100) :=
-  CooTensor.Internal.toDense x.indices x.bounded x.values
+  CooTensor.toDense x
 
 run_meta do
   assertIRLacks ``toDenseProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
@@ -55,7 +57,8 @@ run_meta do
 
 end NumLean.Tests.CooTensorIR
 
-/-! The dispatch of `compress` (`CooTensor.Internal.compress`): the output entry type is chosen from `nI`
+/-! The dispatch of `compress` (`CooTensor.Internal.compress`, the run-time body `toSparseVectorImpl` of
+`CooTensor.toSparseVector` by `@[csimp]`; the probe calls `toSparseVector`): the output entry type is chosen from `nI`
 (a literal here, below `2 ^ 31`: the 32-bit output, one dispatch), then the size rule and one `withStorage` on
 the input storage, whose function is one call of `compressArray`. The family has no closure and no instance
 object; `checkDispatch` asserts the shape (one size test, the formula once in the cold branch, one specialised
@@ -76,9 +79,10 @@ namespace NumLean.Tests.CooTensorIR
 
 open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
+/-- The tier-1 `toSparseVector`, compiled as `toSparseVectorImpl` (`@[csimp]`). -/
 @[noinline] def compressProbe (n : Nat) (indices : IndexArray n) (hb : indices.Bounded 1000)
-    (values : Tensor Float64 (Fin n)) : (p : SparseVector.Pattern 1000) × Tensor Float64 (Fin p.nnz) :=
-  CooTensor.Internal.compress indices hb values
+    (values : Tensor Float64 (Fin n)) : SparseVector Float64 (Fin 1000) :=
+  CooTensor.toSparseVector (⟨n, indices, hb, values⟩ : CooTensor Float64 (Fin 1000))
 
 run_meta do
   -- the family without its closed constants: those hold the instance objects that the cold call of

@@ -27,7 +27,7 @@ the dense matrix is kept exactly (`toDense_toCsc`, `toDense_toCsr`). `CscMatrix.
 ## `toCoo` and `ofCoo` of a CSC matrix
 
 The positions of `CscMatrix.toCoo A` are the swapped positions of `A.transpose.toCoo`
-(`toCoo_eq_transposeCoo`), so `toDense_toCoo` follows from the CSR statement, and `CscMatrix.ofCoo` is the
+(`toCoo_eq_transpose`, with `CooTensor.transpose`), so `toDense_toCoo` follows from the CSR statement, and `CscMatrix.ofCoo` is the
 transpose of the CSR matrix of the swapped entries (`ofCoo_eq_transpose`).
 -/
 
@@ -104,7 +104,7 @@ namespace CscMatrix
 
 /-- `ofCoo` is the transpose of the CSR matrix of the entries with swapped positions. -/
 theorem ofCoo_eq_transpose [Zero X] [Add X] (x : CooTensor X (I × J)) :
-    ofCoo x = (CsrMatrix.ofCoo (Internal.transposeCoo x)).transpose := rfl
+    ofCoo x = (CsrMatrix.ofCoo x.transpose).transpose := rfl
 
 /-- The dense matrix of the transpose: entry `(j, i)` is entry `(i, j)`. For every `X`. -/
 theorem getElem_toDense_transpose [Zero X] (A : CscMatrix X I J) (i : I) (j : J) :
@@ -112,12 +112,11 @@ theorem getElem_toDense_transpose [Zero X] (A : CscMatrix X I J) (i : I) (j : J)
   rw [CsrMatrix.getElem_toDense, getElem_toDense, getElem_transpose]
 
 /-! The positions of `toCoo A` are the swapped positions of `A.transpose.toCoo`, the entries of the
-transposed CSR matrix: `toCoo_eq_transposeCoo`. So `toDense_toCoo` follows from the CSR statement. -/
+transposed CSR matrix: `toCoo_eq_transpose`. So `toDense_toCoo` follows from the CSR statement. -/
 
-/-- The COO tensor of a CSC matrix is the swap of the COO tensor of its transpose. -/
-theorem toCoo_eq_transposeCoo (A : CscMatrix X I J) :
-    A.toCoo = Internal.transposeCoo A.transpose.toCoo := by
-  have hi : A.toCoo.indices = (Internal.transposeCoo A.transpose.toCoo).indices :=
+/-- The COO tensor of a CSC matrix is `CooTensor.transpose` of the COO tensor of its transpose. -/
+theorem toCoo_eq_transpose (A : CscMatrix X I J) : A.toCoo = A.transpose.toCoo.transpose := by
+  have hi : A.toCoo.indices = A.transpose.toCoo.transpose.indices :=
     IndexArray.Lemmas.ext fun k =>
       (CompressedPattern.Lemmas.getElem_columnMajor_eq_swap A.pattern k).trans ((congrArg (NumLean.Internal.swapPosition nJ nI) (CompressedPattern.Lemmas.getElem_toLinear A.pattern k).symm).trans
         (IndexArray.Lemmas.getElem_map _ _ _ _ k).symm)
@@ -132,11 +131,11 @@ variable [Zero X] [Add X] [RingOps K] [LawfulRingOps K] [HasFlatRepr.LawfulZero 
 /-- The dense tensor of `toCoo A` is the dense matrix of `A`. The `toDense` of a COO tensor adds each
 entry to `0`, so this needs `0 + a = a`, given by the flat laws (at `Float64` a stored `-0.0` reads back
 as `0.0 + -0.0 = 0.0`). It is `CsrMatrix.toDense_toCoo` of the transpose, with the positions swapped
-(`Internal.getElem_toDense_transposeCoo`). -/
+(`CooTensor.getElem_toDense_transpose`). -/
 theorem toDense_toCoo (A : CscMatrix X I J) : CooTensor.toDense A.toCoo = toDense A :=
   Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
-    rw [toCoo_eq_transposeCoo, Internal.getElem_toDense_transposeCoo,
+    rw [toCoo_eq_transpose, CooTensor.getElem_toDense_transpose,
       CsrMatrix.toDense_toCoo A.transpose, getElem_toDense_transpose]
 
 end Lawful

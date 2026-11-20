@@ -107,7 +107,8 @@ theorem compressArray_eq (κ : Type) [IndexInteger κ] (indices : IndexArray n)
 /-- The kept positions of `indices` and the sum of the entries at each, in stored order from `0`: the entry
 type of the new positions chosen from `nI` (module docstring), then the size rule and one match on the storage
 of `indices`, whose branch runs `compressArray`. The function passed to `withStorage` is one call.
-`CooTensor.compress` is this definition. -/
+`CooTensor.toSparseVectorImpl`, the run-time body of `CooTensor.toSparseVector` (and so of `CooTensor.compress`),
+is this definition. -/
 @[inline] def compress (indices : IndexArray n) (hb : indices.Bounded nI) (values : Tensor X (Fin n)) :
     (p : SparseVector.Pattern nI) × Tensor X (Fin p.nnz) :=
   if h1 : nI ≤ 2 ^ 31 then

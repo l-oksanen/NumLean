@@ -5,6 +5,7 @@ public import NumLean.Sparse.CsrMatrix
 public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Sparse.Internal.CscMatrix.ToDense
 public import NumLean.Sparse.Internal.CscMatrix.Coo
+public import NumLean.Sparse.CooTensorLemmas
 
 /-!
 # `CscMatrix X I J`: a matrix in compressed sparse column layout
@@ -37,7 +38,7 @@ copied (`O(entries of the column)`), as `CsrMatrix.row`.
 ## From and to COO
 
 `ofCoo x` swaps the positions of the entries of the `CooTensor` (`p = j + nJ * i` to `i + nI * j`,
-`Internal.transposeCoo`, one compiled `IndexArray.map`) and applies `CsrMatrix.ofCoo`, so there is one
+`CooTensor.transpose`, one compiled `IndexArray.map`) and applies `CsrMatrix.ofCoo`, so there is one
 `compress` and the entries come out in column-major order; its `toDense` is that of the COO tensor, for
 every `X` (`toDense_ofCoo`). `toCoo A` lists the stored entries at their row-major positions of `I × J`
 (not sorted: the entries follow the columns). `toDense_toCoo` (`CsrCscConversion.lean`) needs the flat laws of `X`, as
@@ -205,10 +206,10 @@ theorem getElem_toDense_col [HasDefaultFlatRepr K Ks] (A : CscMatrix X I J) (i :
   rw [SparseVector.Lemmas.getElem_toDense, getElem_col, getElem_toDense]
 
 /-- The matrix of a COO tensor over `I × J`: the entries are summed and sorted column-major by one
-`CooTensor.compress` of the entries with swapped positions (`Internal.transposeCoo`), and read as a CSC
+`CooTensor.compress` of the entries with swapped positions (`CooTensor.transpose`), and read as a CSC
 matrix, the transpose of the CSR matrix of the swapped entries (`ofCoo_eq_transpose`). -/
 def ofCoo [Add X] (x : CooTensor X (I × J)) : CscMatrix X I J :=
-  ⟨(CsrMatrix.ofCoo (Internal.transposeCoo x)).layout⟩
+  ⟨(CsrMatrix.ofCoo x.transpose).layout⟩
 
 /-- The dense matrix of `ofCoo x` is the dense tensor of `x`, with the sum of the entries at each
 position in stored order from `0`: exact, for every `X`. -/
@@ -216,10 +217,10 @@ theorem toDense_ofCoo [Add X] (x : CooTensor X (I × J)) : toDense (ofCoo x) = C
   Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     calc (toDense (ofCoo x))[(i, j)] =
-          (CsrMatrix.toDense (CsrMatrix.ofCoo (Internal.transposeCoo x)))[(j, i)] := by
+          (CsrMatrix.toDense (CsrMatrix.ofCoo x.transpose))[(j, i)] := by
             rw [getElem_toDense, CsrMatrix.getElem_toDense]; rfl
-      _ = (CooTensor.toDense (Internal.transposeCoo x))[(j, i)] := by rw [CsrMatrix.toDense_ofCoo]
-      _ = (CooTensor.toDense x)[(i, j)] := Internal.getElem_toDense_transposeCoo x j i
+      _ = (CooTensor.toDense x.transpose)[(j, i)] := by rw [CsrMatrix.toDense_ofCoo]
+      _ = (CooTensor.toDense x)[(i, j)] := CooTensor.getElem_toDense_transpose x j i
 
 end Get
 

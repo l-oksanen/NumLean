@@ -102,4 +102,20 @@ example (y : CooTensor ℝ (Fin 3 × Fin 4)) :
     CooTensor.toDense (CooTensor.compress y) = CooTensor.toDense y :=
   CooTensor.toDense_compress y
 
+-- the definitions are the formulas; compiled code runs the kernels
+example : @CooTensor.toDense = @CooTensor.toDenseImpl := CooTensor.Lemmas.toDense_eq_toDenseImpl
+example : @CooTensor.toSparseVector = @CooTensor.toSparseVectorImpl :=
+  CooTensor.Lemmas.toSparseVector_eq_toSparseVectorImpl
+
+example : (CooTensor.toSparseVector x).pattern =
+    SparseVector.Pattern.filter 5 fun k => decide (∃ j : Fin x.nnz, x.indices[j] = k.1) := by
+  unfold CooTensor.toSparseVector; rfl
+
+-- `transpose` exchanges the index components, exactly for every `X`
+example (y : CooTensor Float64 (Fin 3 × Fin 4)) (i : Fin 3) (j : Fin 4) :
+    (CooTensor.toDense y.transpose)[(j, i)] = (CooTensor.toDense y)[(i, j)] :=
+  CooTensor.getElem_toDense_transpose y j i
+
+example (y : CooTensor Float64 (Fin 3 × Fin 4)) : y.transpose.nnz = y.nnz := CooTensor.nnz_transpose y
+
 end NumLean.Tests.CooTensor

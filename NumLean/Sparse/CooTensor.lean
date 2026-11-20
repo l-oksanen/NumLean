@@ -11,6 +11,7 @@ public import NumLean.Sparse.Internal.CooTensor.Compress
 public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.Internal.SparseVector.GetEntry
 public import NumLean.Storage.HasFlatRepr.Lawful
+public import NumLean.Index.Internal.FlatPosition
 
 /-!
 # `CooTensor X I`: a list of entries (index, value), duplicates allowed
@@ -42,32 +43,29 @@ words when needed and never to narrower ones; `empty` and `ofFn` choose the stor
 ## `toDense`: the summation order is part of the definition
 
 `toDense x` has at each index the entries stored there added in stored order, starting from `0`, with
-`X`'s `+` and the accumulator on the left: `((0 + v₀) + v₁) + …` (`getElem_toDense`). Its compiled body
-is a scatter-add of the values into zeros in stored order (`Internal/CooTensor/Kernels.lean`), so both
-compute the same bits, floats included. The facts about the constructors are exact for every `X`:
-`getElem_toDense_push`, `getElem_toDense_ofFn`, `getElem_toDense_of_forall_ne`. `toDense_empty` and
-`toDense_append` need the flat laws of `X` (`+` associative with unit `0`), because the entries of the
-second part start from the sum of the first; at `Float64` an append is checked by the tests, not proved.
+`X`'s `+` and the accumulator on the left: `((0 + v₀) + v₁) + …` (`getElem_toDense`). Compiled code runs
+`toDenseImpl` (`@[csimp]`), a scatter-add of the values into zeros in stored order, so both compute the same
+bits, floats included. The facts about the constructors are exact for every `X`: `getElem_toDense_push`,
+`getElem_toDense_ofFn`, `getElem_toDense_of_forall_ne`. `toDense_empty` and `toDense_append` need the flat
+laws of `X` (`+` associative with unit `0`), because the entries of the second part start from the sum of the
+first; at `Float64` an append is checked by the tests, not proved.
 
-## `compress` and `toSparseVector`
+## `toSparseVector`, `compress` and `transpose`
 
-`compress x` has the positions that have an entry, in increasing order and each once
-(`sorted_compress`, `exists_indices_compress_iff`), with the sum of the entries there
-(`getElem_values_compress`, exact). Its definition is the code that runs: one call of the dispatch of
-`Internal/CooTensor/CompressDispatch.lean`, which sorts the positions (stable, by `bucket?` passes), numbers
-the runs of equal positions into a storage of the width that `nI` chooses, and scatter-adds the values
-through the run numbers; the three theorems are its meaning, proved from the specifications of the sort, the
-run numbering and the scatter-add (`Tensor/Internal/RadixSortSpec.lean`, `Internal/CooTensor/RunsSpec.lean`, `Internal/CooTensor/CompressKernel.lean`).
-`toDense_compress` needs `0 + a = a`: a position with an entry holds `0 + (the sum)`. `toSparseVector x` is
-`compress x` as a `SparseVector X I`, for every `I`: rank 1 is `I = Fin n`, and for `I × J` it is the vector of
-the linear positions. `getElem_toSparseVector` and `toDense_toSparseVector` are exact.
+`toSparseVector x` has the positions that have an entry (`SparseVector.Pattern.filter`), in increasing order
+and each once, with the entry of `toDense x` there; `compress x` is the same entries as a `CooTensor`
+(`sorted_compress`, `exists_indices_compress_iff`, `getElem_values_compress`, all exact). Compiled code runs
+`toSparseVectorImpl` (`@[csimp]`): a radix sort of the positions, the numbering of the runs of equal positions,
+and a scatter-add of the values through the run numbers. `toDense_compress` needs `0 + a = a`: a position with
+an entry holds `0 + (the sum)`. `transpose x` exchanges the two components of the indices of a tensor over
+`I × J` (`getElem_toDense_transpose`); `CscMatrix.ofCoo` sorts the transposed entries.
 -/
 
 @[expose] public section
 
 namespace NumLean
 
-universe u v
+universe u v w
 
 /-- A coordinate tensor of the index type `I`: `nnz` entries, entry `k` being the value `values[k]` at
 the index whose position is `indices[k]`. Indices may repeat (the entries at an index are summed) and
@@ -116,24 +114,64 @@ def ofFn {n : Nat} (f : Fin n → I × X) : CooTensor X I :=
   ⟨n, IndexArray.ofFn nI (fun k => (toFin (f k).1).1) (fun k => (toFin (f k).1).2),
     IndexArray.Lemmas.bounded_ofFn _ _ _, Tensor.ofFn fun k => (f k).2⟩
 
+section Transpose
+
+variable {J : Type w} {nJ : Nat} [IndexType J nJ]
+
+/-! ### Proof obligations
+
+The side condition of `transpose`: the position of `(j, i)` in `J × I` is below `nJ * nI`. -/
+
+/-- The position `p / nJ + nI * (p % nJ)` of `(j, i)` in `J × I`, for the position `p` of an entry `(i, j)`, is
+below `nJ * nI`. -/
+theorem Lemmas.transpose_lt (x : CooTensor X (I × J)) (k : Fin x.nnz) :
+    x.indices[k] / nJ + nI * (x.indices[k] % nJ) < nJ * nI :=
+  NumLean.Internal.swapPosition_lt (x.bounded k)
+
+/-- The entries of `x` with the two components of their indices exchanged: the position `p = j + nJ * i` of the
+entry at `(i, j)` becomes `i + nI * j`, the position of `(j, i)` in `J × I`. The order of the entries and their
+values are kept (the values are shared, not copied); the positions are one compiled `IndexArray.map`. The dense
+tensor at `(j, i)` is that of `x` at `(i, j)` (`getElem_toDense_transpose`). -/
+def transpose (x : CooTensor X (I × J)) : CooTensor X (J × I) :=
+  ⟨x.nnz, x.indices.map (nJ * nI) (fun p => p / nJ + nI * (p % nJ)) (Lemmas.transpose_lt x),
+    fun k => by rw [IndexArray.Lemmas.getElem_map]; exact Lemmas.transpose_lt x k, x.values⟩
+
+end Transpose
+
 section ToDense
 
 variable [Zero X] [Add X]
 
 /-- The dense tensor with the sum of the entries at each index: at `i` the entries `k` with
-`indices[k] = (toFin i).1` are added in stored order, starting from `0`, with the accumulator on the
-left. This is the order that the kernel computes, for every `X`: the size rule and one match on the storage of
-the indices run a scatter-add of the values into zeros in stored order (`Internal/CooTensor/Kernels.lean`),
+`indices[k] = (toFin i).1` are added in stored order, starting from `0`, with the accumulator on the left.
+Compiled code runs `toDenseImpl` (`Lemmas.toDense_eq_toDenseImpl`), a scatter-add of the values into zeros in
+stored order, which computes the same bits for every `X`. -/
+def toDense (x : CooTensor X I) : Tensor X I :=
+  Tensor.ofFn fun i =>
+    Fin.foldl x.nnz (fun acc k => if x.indices[k] = (toFin i).1 then acc + x.values[k] else acc) 0
+
+/-- The run-time body of `toDense` (`Lemmas.toDense_eq_toDenseImpl`): the size rule and one match on the storage
+of the indices run a scatter-add of the values into zeros in stored order (`Internal/CooTensor/Kernels.lean`),
 `O(nI + nnz)`; where a size does not fit a `USize` the entries are the folds. It is `@[inline]` and generic in
-`X`, so that a caller specialises it. Its meaning is `getElem_toDense`. -/
-@[inline] def toDense (x : CooTensor X I) : Tensor X I :=
+`X`, so that a caller specialises it. -/
+@[inline] def toDenseImpl (x : CooTensor X I) : Tensor X I :=
   Internal.toDense x.indices x.bounded x.values
+
+/-! ### Proof obligations
+
+The scatter-add computes the formula of `toDense`. -/
+
+/-- Compiled code runs `toDense` as `toDenseImpl`. -/
+@[csimp] theorem Lemmas.toDense_eq_toDenseImpl : @toDense = @toDenseImpl := by
+  funext X I Ks K nX nI _ _ _ _ _ _ x
+  refine Tensor.Lemmas.ext fun i => ?_
+  rw [toDense, toDenseImpl, Tensor.Lemmas.getElem_ofFn, Internal.getElem_toDense]
 
 /-- The entry of the dense tensor is the fold over the entries at that index, in stored order. -/
 theorem getElem_toDense (x : CooTensor X I) (i : I) :
     (toDense x)[i] = Fin.foldl x.nnz
       (fun acc k => if x.indices[k] = (toFin i).1 then acc + x.values[k] else acc) 0 :=
-  Internal.getElem_toDense x.indices x.bounded x.values i
+  Tensor.Lemmas.getElem_ofFn _ i
 
 /-- Pushing an entry adds its value at its index, last: an exact fact, for every `X`. -/
 theorem getElem_toDense_push (x : CooTensor X I) (i j : I) (v : X) :
@@ -190,42 +228,67 @@ section Compress
 
 variable [Zero X] [Add X]
 
-/-- Sort by position and sum the duplicates: the positions that have an entry, in increasing order and each
-once, with the sum of the entries there in stored order from `0`, with the accumulator on the left
-(`getElem_values_compress`). A stable LSD radix sort of the positions (`Tensor.bucket?` passes, at most
-`⌈log₂ nI / b⌉` of them with `b` bits per pass), one pass along the sorted order that numbers the runs of
-equal positions into a store of the width that `nI` chooses, and a scatter-add of the values through the run
-numbers: `O(nnz)` per sort pass plus `O(nnz)`, and the same bits as the sums that `toDense` forms.
-The size rule and one match on the storage of the indices run the kernel; where a size does not fit a
-`USize` the entries are the folds (`Internal/CooTensor/CompressDispatch.lean`). -/
-@[inline] def compress (x : CooTensor X I) : CooTensor X I :=
+/-- The sorted, duplicate-free vector of `x`: the positions that have an entry (`Pattern.filter`), in
+increasing order and each once, with the sum of the entries there, the entry of `toDense x`. For every `I`: for
+rank 1 (`I = Fin n`) it is the vector with the entries of `x` summed at their positions; for `I × J` it is the
+vector of the linear positions (row-major), which `SparseVector X (I × J)` already allows. Compiled code runs
+`toSparseVectorImpl` (`Lemmas.toSparseVector_eq_toSparseVectorImpl`), which sorts and sums in `O(nnz)` per pass
+of a radix sort and computes the same bits as the sums that `toDense` forms. -/
+def toSparseVector (x : CooTensor X I) : SparseVector X I :=
+  let p := SparseVector.Pattern.filter nI fun k => decide (∃ j : Fin x.nnz, x.indices[j] = k.1)
+  ⟨p, Tensor.ofFn fun j => (toDense x)[(fromFin p[j] : I)]⟩
+
+/-- The run-time body of `toSparseVector` (`Lemmas.toSparseVector_eq_toSparseVectorImpl`): a stable LSD radix
+sort of the positions (`Tensor.bucket?` passes, at most `⌈log₂ nI / b⌉` of them with `b` bits per pass), one pass
+along the sorted order that numbers the runs of equal positions into a store of the width that `nI` chooses, and
+a scatter-add of the values through the run numbers: `O(nnz)` per sort pass plus `O(nnz)`. The size rule and one
+match on the storage of the indices run the kernel; where a size does not fit a `USize` the entries are the folds
+(`Internal/CooTensor/CompressDispatch.lean`). -/
+@[inline] def toSparseVectorImpl (x : CooTensor X I) : SparseVector X I :=
   let r := Internal.compress x.indices x.bounded x.values
-  ⟨r.1.nnz, r.1.indices, r.1.bounded, r.2⟩
+  ⟨r.1, r.2⟩
+
+/-! ### Proof obligations
+
+The compression kernel computes the formula of `toSparseVector`. -/
+
+/-- Compiled code runs `toSparseVector` as `toSparseVectorImpl`. -/
+@[csimp] theorem Lemmas.toSparseVector_eq_toSparseVectorImpl :
+    @toSparseVector = @toSparseVectorImpl := by
+  funext X I Ks K nX nI _ _ _ _ _ _ x
+  unfold toSparseVector toSparseVectorImpl
+  rw [Internal.compress_eq]
+  unfold Internal.compressFormula
+  dsimp only
+  refine congrArg (SparseVector.mk _) (Tensor.Lemmas.ext fun j => ?_)
+  rw [Tensor.Lemmas.getElem_ofFn, getElem_toDense, IndexType.toFin_fromFin]
+  refine Eq.trans ?_ (Tensor.Lemmas.getElem_ofFn (fun j : Fin (SparseVector.Internal.keptPositions nI
+    (Internal.hasEntry nI x.indices)).length => Internal.condFold x.indices x.values
+      ((SparseVector.Internal.keptPositions nI (Internal.hasEntry nI x.indices))[j]).1 0) j).symm
+  exact congrArg (fun c => Internal.condFold x.indices x.values c 0)
+    (SparseVector.Lemmas.Pattern.val_getElem_filter _ j)
+
+/-- `x` sorted by position with the duplicates summed, as a `CooTensor`: the entries of `toSparseVector x`. -/
+def compress (x : CooTensor X I) : CooTensor X I :=
+  let v := toSparseVector x
+  ⟨v.nnz, v.indices, v.pattern.bounded, v.values⟩
 
 /-- The positions of `compress x` are strictly increasing, so each appears once. -/
 theorem sorted_compress (x : CooTensor X I) : (compress x).indices.Sorted 0 (compress x).nnz :=
-  (Internal.compress x.indices x.bounded x.values).1.sorted
+  (toSparseVector x).pattern.sorted
 
 /-- The value at a position of `compress x` is the sum of the entries there. Exact. -/
 theorem getElem_values_compress (x : CooTensor X I) (j : Fin (compress x).nnz) :
     (compress x).values[j] =
-      (toDense x)[(fromFin ⟨(compress x).indices[j], (compress x).bounded j⟩ : I)] := by
-  rw [getElem_toDense, IndexType.toFin_fromFin]
-  exact Internal.getElem_compress x.indices x.bounded x.values j
+      (toDense x)[(fromFin ⟨(compress x).indices[j], (compress x).bounded j⟩ : I)] :=
+  Tensor.Lemmas.getElem_ofFn _ j
 
 /-- `compress x` has a position exactly where `x` has an entry. -/
 theorem exists_indices_compress_iff (x : CooTensor X I) (p : Nat) :
-    (∃ j : Fin (compress x).nnz, (compress x).indices[j] = p) ↔ ∃ k : Fin x.nnz, x.indices[k] = p :=
-  Internal.exists_indices_compress_iff x.indices x.bounded x.values p
-
-attribute [irreducible] compress
-
-/-- The sorted, duplicate-free vector of `x`: `compress x` as a `SparseVector X I`, for every `I`. For
-rank 1 (`I = Fin n`) it is the vector with the entries of `x` summed at their positions; for `I × J` it
-is the vector of the linear positions (row-major), which `SparseVector X (I × J)` already allows. -/
-def toSparseVector (x : CooTensor X I) : SparseVector X I :=
-  ⟨⟨(compress x).nnz, (compress x).indices, sorted_compress x, (compress x).bounded⟩,
-    (compress x).values⟩
+    (∃ j : Fin (compress x).nnz, (compress x).indices[j] = p) ↔ ∃ k : Fin x.nnz, x.indices[k] = p := by
+  refine (SparseVector.Lemmas.Pattern.mem_filter (v := p)).trans ⟨fun ⟨_, hk⟩ => ?_, fun ⟨k, hk⟩ => ?_⟩
+  · simpa using hk
+  · exact ⟨hk ▸ x.bounded k, by simpa using ⟨k, hk⟩⟩
 
 /-- The entry of the sparse vector is the sum of the entries of `x` at the index. Exact. -/
 theorem getElem_toSparseVector (x : CooTensor X I) (i : I) :
@@ -242,6 +305,8 @@ theorem getElem_toSparseVector (x : CooTensor X I) (i : I) :
 theorem toDense_toSparseVector (x : CooTensor X I) :
     SparseVector.toDense (toSparseVector x) = toDense x :=
   Tensor.Lemmas.ext fun i => by rw [SparseVector.Lemmas.getElem_toDense, getElem_toSparseVector]
+
+attribute [irreducible] toSparseVector
 
 end Compress
 

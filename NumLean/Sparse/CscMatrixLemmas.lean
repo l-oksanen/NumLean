@@ -76,7 +76,7 @@ variable [Zero X]
 
 /-- The number of stored entries of `ofCoo x` is the number of distinct positions of `x`. -/
 @[simp] theorem nnz_ofCoo [Add X] (x : CooTensor X (I × J)) :
-    (ofCoo x : CscMatrix X I J).nnz = (CooTensor.compress (CscMatrix.Internal.transposeCoo x)).nnz :=
+    (ofCoo x : CscMatrix X I J).nnz = (CooTensor.compress x.transpose).nnz :=
   rfl
 
 omit [Zero X] in
