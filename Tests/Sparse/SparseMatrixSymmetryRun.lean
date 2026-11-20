@@ -7,11 +7,11 @@ public import Tests.Sparse.SparseMatrixProductKernelsRun
 public import Tests.Tensor.CompressedPatternRun
 public import Tests.Sparse.SparseVectorRun
 public import Tests.Sparse.CsrMatrixRun
-public import Tests.Sparse.SparseMatrixDiagonalRun
+public import Tests.Sparse.DiagonalRun
 
 @[expose] public section
 
-/-! Run-time test of `isSymmetric` and `symmetryDefect` (`NumLean/Sparse/SparseMatrixSymmetry.lean`) for
+/-! Run-time test of `isSymmetric` and `symmetryDefect` (`NumLean/Sparse/Operations.lean`) for
 `CsrMatrix` and `CscMatrix` at `Float64`, against references computed from `toDense`:
 `isSymmetric` is `∀ i j, d[(i, j)] == d[(j, i)]`, `symmetryDefect` is the largest `|d[(i, j)] - d[(j, i)]|`
 over the stored positions, from `0.0` (the maximum of non-negative finite floats does not depend on the

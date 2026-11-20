@@ -2,14 +2,14 @@ module
 
 public import NumLean.Sparse.BlockMatrixProduct
 public import NumLean.Sparse.BlockMatrixProductLemmas
+public import NumLean.Sparse.Bridge.Matrix
+public import NumLean.Sparse.Bridge.PosDef
 public import NumLean.Sparse.Compressed
 public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.CooTensor
 public import NumLean.Sparse.CooTensorLemmas
 public import NumLean.Sparse.CscMatrix
 public import NumLean.Sparse.CscMatrixLemmas
-public import NumLean.Sparse.CsrCscConversion
-public import NumLean.Sparse.CsrCscConversionLemmas
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CsrMatrixLemmas
 public import NumLean.Sparse.Internal.BlockMatrixProduct.Expand
@@ -75,20 +75,14 @@ public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
 public import NumLean.Sparse.Internal.SparseVector.Sorted
 public import NumLean.Sparse.Internal.SparseVector.ToDense
-public import NumLean.Sparse.SparseMatrixDiagonal
-public import NumLean.Sparse.SparseMatrixDiagonalLemmas
-public import NumLean.Sparse.Bridge.Matrix
-public import NumLean.Sparse.Bridge.PosDef
+public import NumLean.Sparse.Operations
+public import NumLean.Sparse.OperationsLemmas
 public import NumLean.Sparse.SparseMatrixProduct
 public import NumLean.Sparse.SparseMatrixProductLemmas
-public import NumLean.Sparse.SparseMatrixSubmatrix
-public import NumLean.Sparse.SparseMatrixSubmatrixLemmas
-public import NumLean.Sparse.SparseMatrixSymmetry
-public import NumLean.Sparse.SparseMatrixSymmetryLemmas
 public import NumLean.Sparse.SparseVector
-public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.SparseVector.Pattern
 public import NumLean.Sparse.SparseVector.PatternLemmas
+public import NumLean.Sparse.SparseVectorLemmas
 
 /-!
 # Sparse: sparse vectors, tensors and matrices
@@ -101,11 +95,10 @@ specification.
 * `CooTensor.lean`: `CooTensor X I`, a list of entries (index, value), duplicates allowed.
 * `Compressed.lean`: the compressed layout read as sparse vectors (`toLinear`, `ofLinear`, `segment`, `compressByInner`).
 * `CsrMatrix.lean`, `CscMatrix.lean`: matrices in compressed sparse row and column layout.
-* `CsrCscConversion.lean`: `transpose` and the conversions between CSR and CSC.
+* `Operations.lean`: operations on sparse matrices: the conversions between CSR and CSC (`transpose`, `toCsc`,
+  `toCsr`), the diagonal, the submatrix by selections of rows and columns, and symmetry of a square matrix.
 * `SparseMatrixProduct.lean`, `BlockMatrixProduct.lean`: products of a sparse matrix with a dense tensor, with
   scalar entries and with small-tensor blocks.
-* `SparseMatrixDiagonal.lean`, `SparseMatrixSubmatrix.lean`, `SparseMatrixSymmetry.lean`: the diagonal, the
-  submatrix by selections of rows and columns, and symmetry of a square sparse matrix.
 * `Bridge/Matrix.lean`, `Bridge/PosDef.lean`: a sparse matrix as a Mathlib matrix.
 
 Each file `X.lean` has its theorems in `XLemmas.lean` (namespace `<Type>.Lemmas`); the API files keep the definition as a

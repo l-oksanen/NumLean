@@ -21,7 +21,7 @@ formula `diagonalFormula`, and its code is the two-input form of the template of
   result is the formula (`getElem_diagonalKernel`), so each level is the formula (`diagonalArray_eq`,
   `diagonalInner_eq`, by `withStorage_eq`) and `getElem_diagonal` holds.
 
-`CsrMatrix.diagonalImpl` and `CscMatrix.diagonalImpl` (`Sparse/SparseMatrixDiagonal.lean`) read the result as a
+`CsrMatrix.diagonalImpl` and `CscMatrix.diagonalImpl` (`Sparse/Operations.lean`) read the result as a
 `Tensor X I` (no copy) and are the run-time bodies of `CsrMatrix.diagonal` and `CscMatrix.diagonal`
 (`@[csimp]`). The kernel finds the entry of each row (of each column for `CscMatrix`) by one bisection of the sorted
 stored indices of that row, `O(n log(row length))` for an `n × n` matrix, with no pass over the other entries and

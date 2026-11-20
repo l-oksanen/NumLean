@@ -7,11 +7,11 @@ public import Tests.Storage.IndexArrayRun
 public import Tests.Sparse.SparseMatrixProductKernelsRun
 public import Tests.Tensor.CompressedPatternRun
 public import Tests.Sparse.CsrMatrixRun
-public import Tests.Sparse.SparseMatrixDiagonalRun
+public import Tests.Sparse.DiagonalRun
 
 @[expose] public section
 
-/-! Run-time test of `CsrMatrix.submatrix` and `CscMatrix.submatrix` (`NumLean/Sparse/SparseMatrixSubmatrix.lean`).
+/-! Run-time test of `CsrMatrix.submatrix` and `CscMatrix.submatrix` (`NumLean/Sparse/Operations.lean`).
 The matrices are rectangular (`nI ≠ nJ`, also with `nI = 0` or `nJ = 0`), with empty segments, a full segment,
 `nnz = 0`, and the pointers and the indices in each of the three storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`),
 so the nine kernel copies of the dispatch run. The selections are patterns of each of the three storages: empty,

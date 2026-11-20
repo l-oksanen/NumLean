@@ -2974,6 +2974,16 @@ Old full name → new full name, file. (Appended by the steps.)
 
 s1: `NumLean/Sparse/SparseVectorPattern.lean` → `NumLean/Sparse/SparseVector/Pattern.lean` and `NumLean/Sparse/SparseVectorPatternLemmas.lean` → `NumLean/Sparse/SparseVector/PatternLemmas.lean` (`scripts/mv`; namespaces and declarations unchanged). Module names `NumLean.Sparse.SparseVectorPattern{,Lemmas}` → `NumLean.Sparse.SparseVector.Pattern{,Lemmas}`.
 
+s2: the operations on the formats are one module pair. `scripts/mv NumLean/Sparse/CsrCscConversion{,Lemmas}.lean NumLean/Sparse/Operations{,Lemmas}.lean`, then the other three topics were appended as sections and their files deleted. Namespaces, declarations, statements and proofs are unchanged; each section has its own `variable`s, and the `@[csimp]` lemmas stay in `Operations.lean`, in the `### Proof obligations` blocks after their definitions.
+- New: `NumLean/Sparse/Operations.lean` (module docstring heading `# Operations on sparse matrices`) and `NumLean/Sparse/OperationsLemmas.lean`, each with four headed sections:
+  - 'Conversions between CSR and CSC' ← `CsrCscConversion.lean` / `CsrCscConversionLemmas.lean` (`CsrMatrix.transpose`, `toCsc`, `CscMatrix.transpose`, `toCsr`, `CscMatrix.ofDense`);
+  - 'The diagonal' ← `SparseMatrixDiagonal.lean` / `SparseMatrixDiagonalLemmas.lean`;
+  - 'Submatrices' ← `SparseMatrixSubmatrix.lean` / `SparseMatrixSubmatrixLemmas.lean`;
+  - 'Symmetry' ← `SparseMatrixSymmetry.lean` / `SparseMatrixSymmetryLemmas.lean`.
+- Deleted: `NumLean/Sparse/CsrCscConversion{,Lemmas}.lean` (moved to `Operations{,Lemmas}.lean`), `NumLean/Sparse/SparseMatrixDiagonal{,Lemmas}.lean`, `SparseMatrixSubmatrix{,Lemmas}.lean`, `SparseMatrixSymmetry{,Lemmas}.lean`. Module names `NumLean.Sparse.CsrCscConversion{,Lemmas}` and `NumLean.Sparse.SparseMatrix{Diagonal,Submatrix,Symmetry}{,Lemmas}` → `NumLean.Sparse.Operations{,Lemmas}`.
+- Importers redirected: `NumLean/Sparse/Bridge/Matrix.lean` (four lemma imports → `OperationsLemmas`) and `NumLean/Sparse.lean` (eight imports → `Operations`, `OperationsLemmas`). Docstrings that named the old files: `Sparse/CscMatrix.lean`, `Sparse/CscMatrixLemmas.lean`, `Sparse/Internal/SparseMatrix{Diagonal,Submatrix,Symmetry}/Dispatch.lean`, `Tests/Sparse/SparseMatrix{Submatrix,Symmetry}Run.lean`, `NumLean/README.md`, the topic summary in `NumLean/Sparse.lean`.
+- Also moved, because the check of the step finds `Sparse.SparseMatrixDiagonal` in an import: `Tests/Sparse/SparseMatrixDiagonalRun.lean` → `Tests/Sparse/DiagonalRun.lean` (the item of 4(d); its importers `Tests.lean`, `Tests/Sparse/SparseMatrix{Submatrix,Symmetry}Run.lean` are rewritten; the namespace `NumLean.Tests.SparseMatrixDiagonal` is unchanged). The other renames of 4(d) are left to the step of the tests.
+
 #### 4. Details settled in the phase
 
 **(a) The grouping of `NumLean/Sparse/` (item 1).**

@@ -10,7 +10,7 @@ public import Tests.Sparse.CsrMatrixRun
 
 @[expose] public section
 
-/-! Run-time test of `CsrMatrix.diagonal` and `CscMatrix.diagonal` (`NumLean/Sparse/SparseMatrixDiagonal.lean`):
+/-! Run-time test of `CsrMatrix.diagonal` and `CscMatrix.diagonal` (`NumLean/Sparse/Operations.lean`):
 entry `i` of the diagonal is `A[i, i]` and the entry `(i, i)` of `toDense A`, and the stored value of the
 segment `i` at the inner index `i` (`0` if there is none), compared bit for bit (`Float64.toBits`; a stored
 `-0.0` is returned as `-0.0`). The matrices are square, with `Float64` entries and with

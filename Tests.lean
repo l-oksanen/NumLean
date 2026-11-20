@@ -200,7 +200,7 @@ public import Tests.Sparse.SparseMatrixProductKernelsRun
 public import Tests.SmallTensor.BlockLayoutRun
 public import Tests.Sparse.BlockMatrixProductRun
 public import Tests.Sparse.BlockMatrixProductKernelsRun
-public import Tests.Sparse.SparseMatrixDiagonalRun
+public import Tests.Sparse.DiagonalRun
 public import Tests.Sparse.SparseMatrixSymmetryRun
 public import Tests.Sparse.SparseMatrixSubmatrixRun
 

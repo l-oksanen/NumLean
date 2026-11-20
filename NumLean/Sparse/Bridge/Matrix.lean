@@ -2,11 +2,8 @@ module
 
 public import Mathlib.LinearAlgebra.Matrix.Symmetric
 public import NumLean.Sparse.SparseMatrixProductLemmas
-public import NumLean.Sparse.SparseMatrixDiagonalLemmas
-public import NumLean.Sparse.SparseMatrixSubmatrixLemmas
 public import NumLean.Sparse.SparseVectorLemmas
-public import NumLean.Sparse.SparseMatrixSymmetryLemmas
-public import NumLean.Sparse.CsrCscConversionLemmas
+public import NumLean.Sparse.OperationsLemmas
 
 /-!
 # A sparse matrix as a Mathlib matrix

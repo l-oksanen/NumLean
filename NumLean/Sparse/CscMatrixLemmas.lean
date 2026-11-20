@@ -12,11 +12,11 @@ The laws of `Sparse/CscMatrix.lean`, in namespace `CscMatrix.Lemmas`:
   and the number of stored entries (`nnz_ofValid`, `nnz_le`, `nnz_toCoo`, …).
 * The entry `A[i, j]` and the dense matrix: `getElem_toDense`, `getElem_toDense_index`,
   `getElem_toDense_of_forall_ne`; `col` (`getElem_col`, `getElem_toDense_col`).
-* `ofCoo` and `toCoo` (`toDense_ofCoo`, `toDense_toCoo` in `CsrCscConversionLemmas.lean`).
+* `ofCoo` and `toCoo` (`toDense_ofCoo`, `toDense_toCoo` in `OperationsLemmas.lean`).
 * The values of a fixed pattern (`toDense_zero`, `toDense_smul`, `toDense_neg`, `toDense_addSamePattern`).
 
 The conversions to and from CSR (`getElem_toCsr`, `getElem_toCsc`, `nnz_transpose`, …) are in
-`Sparse/CsrCscConversionLemmas.lean`.
+`Sparse/OperationsLemmas.lean`.
 -/
 
 @[expose] public section

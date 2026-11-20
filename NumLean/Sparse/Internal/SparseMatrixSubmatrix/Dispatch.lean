@@ -28,7 +28,7 @@ template of `Storage/Internal/IndexArray/Dispatch.lean`, with an output entry ty
   `get_submatrix` holds.
 
 `CsrMatrix.submatrixImpl` selects the rows and the columns of the layout of a CSR matrix, and
-`CscMatrix.submatrixImpl` the columns and the rows of a CSC matrix (`Sparse/SparseMatrixSubmatrix.lean`): the same
+`CscMatrix.submatrixImpl` the columns and the rows of a CSC matrix (`Sparse/Operations.lean`): the same
 kernel, the segments being the columns. They are the run-time bodies of `CsrMatrix.submatrix` and
 `CscMatrix.submatrix` (`@[csimp]`). The values are moved, not computed: the entries are those of the matrix at
 the selected indices, exactly, for every entry type with a flat representation (a stored `-0.0` stays `-0.0`).

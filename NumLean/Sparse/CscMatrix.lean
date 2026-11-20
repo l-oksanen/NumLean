@@ -20,7 +20,7 @@ checked data (`mk?`, `ofValid`). Entries that are not stored are `0`.
 * `toDense A` is the tensor with the entries `A[i, j]` (`Lemmas.getElem_toDense`); compiled code runs a scatter of
   the values through the stored positions, `O(nI * nJ + nnz)` (`Lemmas.toDense_eq_toDenseImpl`).
 * `A.col j` is the column as a `SparseVector X I`, copied. `transpose` and the conversions to and from
-  `CsrMatrix` are in `Sparse/CsrCscConversion.lean`.
+  `CsrMatrix` are in `Sparse/Operations.lean`.
 * `0`, `c • A`, `-A` and `addSamePattern A B h` act on the values only, as for `CsrMatrix`
   (`Lemmas.toDense_zero`, `toDense_smul`, `toDense_neg`, `toDense_addSamePattern`).
 * `ofCoo x` swaps the positions of the entries (`CooTensor.transpose`) and applies `CsrMatrix.ofCoo`
