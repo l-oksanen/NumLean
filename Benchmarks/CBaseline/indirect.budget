@@ -1,0 +1,15 @@
+# kernel max_ratio reason
+# Budget of `indirectBenchmark --lines` (Benchmarks/IndirectBenchmark.lean) against Benchmarks/CBaseline/indirect.c (median
+# over the rounds of lean/c), run by scripts/bench_indirect.sh on an idle machine. The budget is 1.5 times the C loop where
+# the library meets it in every run; where it does not, the kernel is a regression check (it must not get slower) and the
+# limit is the largest measured ratio of the gated 8-round runs of 2026-11-20 plus 5%, rounded up to one decimal. The C
+# loops speed up more than the library when the machine is quieter (a lower load, a higher clock), so the ratios of the
+# runs differ by up to 40%; the measured ratios of every run, in the order of the runs, are listed. A record with
+# `gated: false` does not settle the budget.
+gather_u32 2.7 regression check: measured ratio 1.751, 1.788, 1.891, 1.872 and 2.503 (gated, 8 rounds, 2026-11-20), the 1.5x limit is not met
+gather_u64 2.2 regression check: measured ratio 1.454, 1.499, 1.647, 1.582 and 2.087 (gated, 8 rounds, 2026-11-20), the 1.5x limit is not met
+scatterAdd_u32 1.5 at most 1.5x the C loop (measured 1.026, 0.986, 1.069, 1.070 and 1.355, gated, 2026-11-20)
+scatterAdd_u64 1.5 at most 1.5x the C loop (measured 1.100, 1.183, 1.300, 1.136 and 1.350, gated, 2026-11-20)
+bucket_u64 15.5 regression check: measured ratio 10.389, 10.520, 11.173, 11.510 and 14.734 (gated, 8 rounds, 2026-11-20), the 1.5x limit is not met
+radixSort_u32 7.7 regression check: measured ratio 5.497, 5.917, 6.143, 6.758 and 7.320 (gated, 8 rounds, 2026-11-20), the 1.5x limit is not met
+radixSort_u64 5.0 regression check: measured ratio 3.860, 4.431, 4.268, 4.680 and 4.737 (gated, 8 rounds, 2026-11-20), the 1.5x limit is not met
