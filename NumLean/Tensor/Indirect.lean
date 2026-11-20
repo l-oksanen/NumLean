@@ -16,7 +16,7 @@ public import NumLean.Tensor.Lookup
 public import NumLean.Tensor.Internal.BucketCertificate
 public import NumLean.Tensor.Internal.BucketSort
 public import NumLean.Storage.IndexArray
-public import NumLean.Tensor.Internal.GatherAt.GatherAt
+public import NumLean.Tensor.Internal.GatherAt.Dispatch
 public import NumLean.Tensor.Internal.IndexArrayGather
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
 
@@ -76,9 +76,9 @@ end Gather
 `Tensor.gatherAt xs idx h` is the tensor of the entries `xs[idx[k]]`, `k < m`, for an `IndexArray` `idx` whose
 entries are below the length `n` of `xs` (`h`): the same gather with the index array in place of a
 `LookupMap`, which is a `Buffer UInt64` and so a 64-bit table. `gatherAt` is one line, a call of
-`Tensor.Internal.gatherAt` (`Internal/GatherAt/GatherAt.lean`), and `@[inline]`: it is generic in the entry
+`Tensor.Internal.gatherAt` (`Internal/GatherAt/Dispatch.lean`), and `@[inline]`: it is generic in the entry
 type, so a caller specialises it, as for `IndexArray.foldl`. The size rule and one match on the storage of
-`idx` run one kernel (`Internal/GatherAt/Kernels.lean`, spec in `Internal/GatherAt/Spec.lean`) at `UInt32`,
+`idx` run one kernel (`Internal/GatherAt/Kernels.lean`, spec in `Internal/GatherAt/KernelsSpec.lean`) at `UInt32`,
 `UInt64` or `Nat`, built like `copyGatherImpl` (one `ArrayType.ofFnBlocks`, the reads unchecked); the cold
 formula runs where a size does not fit a `USize`. Its meaning is the theorem `Lemmas.getElem_gatherAt`; `gatherAt?` checks `h` at run time.
 

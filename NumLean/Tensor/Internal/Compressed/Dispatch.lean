@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Tensor.Internal.Compressed.PositionsSpec
+public import NumLean.Tensor.Internal.Compressed.KernelsSpec
 
 /-!
 # `CompressedPattern.Internal.positions`: the dispatch of the expansion kernel

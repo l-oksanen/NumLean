@@ -69,7 +69,7 @@ def toLinear : SparseVector.Pattern (nOuter * nInner) :=
     (Lemmas.linear_lt p), Lemmas.sorted_linear p, Lemmas.bounded_linear p⟩
 
 /-- The run-time body of `toLinear` (`Lemmas.toLinear_eq_toLinearImpl`): the expansion of the pointers, one pass
-over the segments (`Tensor/Internal/Compressed/Positions.lean`), through the compiled `Internal.positionsCompiled`. -/
+over the segments (`Tensor/Internal/Compressed/Dispatch.lean`), through the compiled `Internal.positionsCompiled`. -/
 @[inline] def toLinearImpl : SparseVector.Pattern (nOuter * nInner) :=
   ⟨p.nnz, Internal.positionsCompiled p nInner 1 (nOuter * nInner) (Internal.linear_lt_mul_one p),
     Internal.sorted_positions p, Internal.bounded_positions_linear p⟩

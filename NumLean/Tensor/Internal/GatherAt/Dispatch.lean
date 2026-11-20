@@ -3,7 +3,7 @@ module
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Storage.Internal.IndexArray.WithStorage
-public import NumLean.Tensor.Internal.GatherAt.Spec
+public import NumLean.Tensor.Internal.GatherAt.KernelsSpec
 
 /-!
 # `Tensor.Internal.gatherAt`: the dispatch of the gather kernel

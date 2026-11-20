@@ -28,8 +28,8 @@ fails (never on the pointers of a pattern), and the size of the output is compar
 (`none` otherwise), so every read is in range whatever the pointers and no `lcProof` is used. Unlike the
 other segment loops (`SegmentLoop.lean`), which clamp the end of a segment to `nnz`, this test keeps the start
 of every segment equal to the number of entries pushed. The dispatch (the choice of `μ` from `bound`
-and the two nested `withStorage` on the pointers and the indices) is `Tensor/Internal/Compressed/Positions.lean`,
-and that the result is the formula on the stores of a pattern is `Tensor/Internal/Compressed/PositionsSpec.lean`
+and the two nested `withStorage` on the pointers and the indices) is `Tensor/Internal/Compressed/Dispatch.lean`,
+and that the result is the formula on the stores of a pattern is `Tensor/Internal/Compressed/KernelsSpec.lean`
 (`positionsRun_get`, `positionsKernel_eq`, `positionsKernelNat_eq`).
 
 The arithmetic is on `USize` (`positionsKernel`) when `bound ≤ USize.size`, with `so` and `si`

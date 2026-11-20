@@ -10,8 +10,8 @@ public import NumLean.Storage.Internal.IndexArray.Raw
 # `Tensor.gatherAt`: the gather kernel
 
 The kernel of `Tensor.gatherAt` (`NumLean/Tensor/Indirect.lean`) over `[IndexInteger ι]`, one kernel for the
-three storages of the indices (`UInt32`, `UInt64`, `Nat`; the dispatch is `Internal/GatherAt/GatherAt.lean`,
-the spec `Internal/GatherAt/Spec.lean`). It is built like
+three storages of the indices (`UInt32`, `UInt64`, `Nat`; the dispatch is `Internal/GatherAt/Dispatch.lean`,
+the spec `Internal/GatherAt/KernelsSpec.lean`). It is built like
 `copyGatherImpl`: one `ArrayType.ofFnBlocks`, the block `k` starting at `idx[k] * nX` and its components
 read with `uget`. The base of a block carries the proof that the block is in range, so no read is
 unchecked without a reason: the entries of the index store are below `n` (`hb`), and the size test made

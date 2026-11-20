@@ -3,7 +3,7 @@ module
 public import NumLean.Tensor.Compressed
 public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Tensor.IndirectLemmas
-public import NumLean.Tensor.Internal.Compressed.Positions
+public import NumLean.Tensor.Internal.Compressed.Dispatch
 public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.Internal.SparseVector.GetEntry
 
@@ -18,7 +18,7 @@ entries `k` (the indices of `toLinear`), strictly increasing because the segment
 are sorted within a segment (`sorted_linearIndices`). The search of the linear position `n + nInner * o` among them
 is the search of `n` in the segment `o` (`findSorted_linearIndices`). `Internal.positions p nInner 1 …` is the
 expansion kernel that computes the same array (`positions_eq_linearIndices`; the dispatch is in
-`Tensor/Internal/Compressed/Positions.lean`).
+`Tensor/Internal/Compressed/Dispatch.lean`).
 
 `ofLinear q` goes back: the linear position `v` is the inner index `v % nInner` in the segment `v / nInner`, and the
 pointers count the positions per segment (`pointersOfLinear`, by `Tensor.countOffsets`). Its arrays are
@@ -41,7 +41,7 @@ variable {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
 `bound`: with `so = nInner`, `si = 1` the row-major linear position, with `so = 1`, `si = nOuter` the position of the
 transposed reading, with `so = 1`, `si = 0` the segment of `k`. The storage is chosen from `bound` as in
 `IndexArray.ofFn`. It is the dispatch `Internal.positions` compiled once as a function, not inlined into every caller
-(`Tensor/Internal/Compressed/Positions.lean`); its law is `getElem_positionsCompiled`, after which it is
+(`Tensor/Internal/Compressed/Dispatch.lean`); its law is `getElem_positionsCompiled`, after which it is
 irreducible. -/
 def positionsCompiled (so si bound : Nat)
     (h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound) : IndexArray p.nnz :=
