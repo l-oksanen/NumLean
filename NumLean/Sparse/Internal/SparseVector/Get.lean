@@ -3,7 +3,7 @@ module
 public import NumLean.Sparse.SparseVector.Pattern
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Tensor.Internal.Compressed.Entry
-public import NumLean.Storage.Internal.IndexArray.Fits
+public import NumLean.Storage.Internal.IndexArray.Fit
 
 /-!
 # The read `v[i]` of a sparse vector, on machine words

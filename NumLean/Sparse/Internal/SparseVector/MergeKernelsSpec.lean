@@ -154,7 +154,7 @@ private def entriesOf (r : { r : Store κ × Ks // ArrayType.size r.2 = size r.1
 private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na nb : USize)
     (hna : na.toNat = size sa) (hnb : nb.toNat = size sb)
     (hxv : ArrayType.size xv = size sa * nX) (hyv : ArrayType.size yv = size sb * nX)
-    (hfit : MergeFits nX (size sa) (size sb))
+    (hfit : MergeFit nX (size sa) (size sb))
     (hca : ∀ (k : USize) (hk : k.toNat < size sa),
       toNat (IndexInteger.cast (uget sa k hk) : κ) = toNat (uget sa k hk))
     (hcb : ∀ (k : USize) (hk : k.toNat < size sb),
@@ -299,7 +299,7 @@ pushes fits a `USize`. No sortedness is needed. -/
 theorem entryList_mergeLoop {nI : Nat} (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na nb : USize)
     (hna : na.toNat = size sa) (hnb : nb.toNat = size sb)
     (hxv : ArrayType.size xv = size sa * nX) (hyv : ArrayType.size yv = size sb * nX)
-    (hfit : MergeFits nX (size sa) (size sb))
+    (hfit : MergeFit nX (size sa) (size sb))
     (hκ : ∀ v, v < nI → toNat (ofNatUSize v v.toUSize : κ) = v)
     (hba : ∀ (k : USize) (hk : k.toNat < size sa), toNat (uget sa k hk) < nI)
     (hbb : ∀ (k : USize) (hk : k.toNat < size sb), toNat (uget sb k hk) < nI)
@@ -323,7 +323,7 @@ keys (`hκ`, `hba`, `hbb`) and the `size sa + size sb` pushed positions fit a `U
 theorem entryList_mergeLoop_zero {nI : Nat} (sa : Store ι) (sb : Store ι') (xv yv : Ks)
     (na nb : USize) (hna : na.toNat = size sa) (hnb : nb.toNat = size sb)
     (hxv : ArrayType.size xv = size sa * nX) (hyv : ArrayType.size yv = size sb * nX)
-    (hfit : MergeFits nX (size sa) (size sb))
+    (hfit : MergeFit nX (size sa) (size sb))
     (hκ : ∀ v, v < nI → toNat (ofNatUSize v v.toUSize : κ) = v)
     (hba : ∀ (k : USize) (hk : k.toNat < size sa), toNat (uget sa k hk) < nI)
     (hbb : ∀ (k : USize) (hk : k.toNat < size sb), toNat (uget sb k hk) < nI)

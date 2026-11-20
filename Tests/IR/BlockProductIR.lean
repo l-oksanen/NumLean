@@ -165,20 +165,20 @@ run_meta do
 (`@[csimp]`): no closure and no instance object outside the cold fall back, and the nested dispatch of the
 layout kernel (the specialised loops are shared with the probes above). -/
 
-@[noinline] def blockMatVecMulTier1Probe (A : CsrMatrix (SmallTensor Float64 h(3, 3)) (Fin 10) (Fin 30))
+@[noinline] def blockMatVecMulProbe (A : CsrMatrix (SmallTensor Float64 h(3, 3)) (Fin 10) (Fin 30))
     (x : Tensor (SmallTensor Float64 h(3)) (Fin 30)) : Tensor (SmallTensor Float64 h(3)) (Fin 10) :=
   A *ᵥ x
 
-@[noinline] def blockVecMatMulTier1Probe (x : Tensor (SmallTensor Float64 h(3)) (Fin 10))
+@[noinline] def blockVecMatMulProbe (x : Tensor (SmallTensor Float64 h(3)) (Fin 10))
     (A : CsrMatrix (SmallTensor Float64 h(3, 3)) (Fin 10) (Fin 30)) : Tensor (SmallTensor Float64 h(3)) (Fin 30) :=
   x *ᵥ A
 
 run_meta do
-  assertNoInstancesOutsideFallback ``blockMatVecMulTier1Probe ``CompressedLayout.Internal.blockProductFormula
-  checkNestedDispatch ``blockMatVecMulTier1Probe ``CompressedLayout.Internal.blockProductFormula
+  assertNoInstancesOutsideFallback ``blockMatVecMulProbe ``CompressedLayout.Internal.blockProductFormula
+  checkNestedDispatch ``blockMatVecMulProbe ``CompressedLayout.Internal.blockProductFormula
     (coldInstances := true)
-  assertNoInstancesOutsideFallback ``blockVecMatMulTier1Probe ``CompressedLayout.Internal.blockScatterFormula
-  checkNestedDispatch ``blockVecMatMulTier1Probe ``CompressedLayout.Internal.blockScatterFormula
+  assertNoInstancesOutsideFallback ``blockVecMatMulProbe ``CompressedLayout.Internal.blockScatterFormula
+  checkNestedDispatch ``blockVecMatMulProbe ``CompressedLayout.Internal.blockScatterFormula
     (allow := ["NumLean.SmallTensor.Float64.T3.mk"]) (coldInstances := true)
 
 end NumLean.Tests.BlockProductIR

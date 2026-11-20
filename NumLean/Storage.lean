@@ -29,7 +29,7 @@ public import NumLean.Storage.Internal.HasFlatReprDeriving
 public import NumLean.Storage.Internal.HasFlatReprProd
 public import NumLean.Storage.Internal.IndexArray.Adjacent
 public import NumLean.Storage.Internal.IndexArray.Dispatch
-public import NumLean.Storage.Internal.IndexArray.Fits
+public import NumLean.Storage.Internal.IndexArray.Fit
 public import NumLean.Storage.Internal.IndexArray.Formula
 public import NumLean.Storage.Internal.IndexArray.Kernels
 public import NumLean.Storage.Internal.IndexArray.KernelsSpec

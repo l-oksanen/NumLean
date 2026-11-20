@@ -41,10 +41,10 @@ variable {Ks : Type u} {K : Type v} [ArrayType Ks K]
 
 /-- The sizes that the merge loop forms as `USize`s fit: the two stores, their value data and the
 width `nX`. -/
-def MergeFits (nX p q : Nat) : Prop :=
+def MergeFit (nX p q : Nat) : Prop :=
   nX < USize.size ∧ p < USize.size ∧ q < USize.size ∧ p * nX < USize.size ∧ q * nX < USize.size
 
-instance (nX p q : Nat) : Decidable (MergeFits nX p q) := by unfold MergeFits; infer_instance
+instance (nX p q : Nat) : Decidable (MergeFit nX p q) := by unfold MergeFit; infer_instance
 
 variable {X : Type*} {nX : Nat} [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX] [Add X]
   {ι ι' κ : Type} [IndexInteger ι] [IndexInteger ι'] [IndexInteger κ]
@@ -55,7 +55,7 @@ are the store sizes as `USize`s. -/
 @[specialize] def mergeLoop (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na nb : USize)
     (hna : na.toNat = size sa) (hnb : nb.toNat = size sb)
     (hxv : ArrayType.size xv = size sa * nX) (hyv : ArrayType.size yv = size sb * nX)
-    (hfit : MergeFits nX (size sa) (size sb)) (i j : USize) (idx : Store κ) (vals : Ks)
+    (hfit : MergeFit nX (size sa) (size sb)) (i j : USize) (idx : Store κ) (vals : Ks)
     (hv : ArrayType.size vals = size idx * nX) :
     { r : Store κ × Ks // ArrayType.size r.2 = size r.1 * nX } :=
   have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hfit.1
@@ -116,8 +116,8 @@ The positions are exact when the entries fit `κ` and a `USize`. -/
 @[specialize] def mergeKernel (κ : Type) [IndexInteger κ] {p q : Nat} (sa : Store ι)
     (ha : size sa = p) (sb : Store ι') (hb : size sb = q) (xv : Ks) (hxv : ArrayType.size xv = p * nX)
     (yv : Ks) (hyv : ArrayType.size yv = q * nX) : Option (Compacted Ks nX) :=
-  if hfit : MergeFits nX p q ∧ p + q < USize.size then
-    have hfit' : MergeFits nX (size sa) (size sb) := by rw [ha, hb]; exact hfit.1
+  if hfit : MergeFit nX p q ∧ p + q < USize.size then
+    have hfit' : MergeFit nX (size sa) (size sb) := by rw [ha, hb]; exact hfit.1
     let r := mergeLoop (X := X) (κ := κ) sa sb xv yv (size sa).toUSize (size sb).toUSize
       (USize.toNat_toUSize_of_lt _ hfit'.2.1) (USize.toNat_toUSize_of_lt _ hfit'.2.2.1) (by rw [ha]; exact hxv)
       (by rw [hb]; exact hyv) hfit' 0 0 (emptyWithCapacity (p + q))

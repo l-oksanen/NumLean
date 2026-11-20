@@ -55,7 +55,7 @@ variable {Ks : Type u} {K : Type v} [ArrayType Ks K] {ι : Type} [IndexInteger �
 /-- A result of `scatterKernel` has passed the size test: no size or product wraps. -/
 theorem fit_of_scatterKernel_eq_some (s : Store ι) (hs : size s = nnz) (vals : Tensor X (Fin nnz))
     (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) {d : Tensor X I}
-    (hd : scatterKernel s hs vals hb = some d) : Fits nX nI nnz := by
+    (hd : scatterKernel s hs vals hb = some d) : ScatterFit nX nI nnz := by
   unfold scatterKernel at hd
   split at hd
   · assumption
@@ -130,7 +130,7 @@ omit [Zero X] in
 `scatterAddKernel` adds componentwise with `K`'s `*` and `+`, and the accumulator on the right of the sum. -/
 theorem get_scatterAddKernel [Mul K] [Add K] (a : K) (s : Store ι) (hs : size s = nnz)
     (vals : Tensor X (Fin nnz))
-    (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) (hfit : Fits nX nI nnz)
+    (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) (hfit : ScatterFit nX nI nnz)
     (y : Tensor X I) (p : Nat) (hp : p < nI) (c : Nat) (hc : c < nX) :
     ArrayType.get (scatterAddKernel a s hs vals hb hfit y).data (p * nX + c)
         (Tensor.Lemmas.lt_size_data (scatterAddKernel a s hs vals hb hfit y) (Nat.mul_add_lt_mul_of_lt_of_lt_right hp hc)) =

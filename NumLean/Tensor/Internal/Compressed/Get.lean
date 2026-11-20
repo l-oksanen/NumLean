@@ -2,7 +2,7 @@ module
 
 public import NumLean.Tensor.Internal.Compressed.SearchSegment
 public import NumLean.Tensor.Internal.Compressed.Entry
-public import NumLean.Storage.Internal.IndexArray.Fits
+public import NumLean.Storage.Internal.IndexArray.Fit
 public import NumLean.Storage.Internal.IndexArray.Raw
 
 /-!

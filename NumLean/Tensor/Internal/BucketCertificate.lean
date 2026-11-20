@@ -30,7 +30,7 @@ namespace Bucketed
 /-! `sourceAt` and `keyAt` are `@[macro_inline]`: the compiler expands them before its first
 common-subexpression pass, so a check that reads `sourceAt permutation p` and
 `keyAt keys permutation p` reads `permutation` at `p` once. Expanded later, as `@[inline]` is,
-the two reads are no longer merged. -/
+the two reads are not merged. -/
 
 /-- The source position of sorted position `p`. -/
 @[macro_inline] def sourceAt (permutation : Buffer UInt64) (p : Nat) : Nat := permutation.getNat! p

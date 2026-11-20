@@ -42,19 +42,19 @@ run_meta do
 
 /-- The tier-1 operation, called from another module's point of view: the generic definition is specialised
 at `Float64` in the caller. -/
-@[noinline] def gatherTier1Probe (xs : Tensor Float64 (Fin 100)) (idx : IndexArray 50)
+@[noinline] def gatherAtProbe (xs : Tensor Float64 (Fin 100)) (idx : IndexArray 50)
     (h : idx.Bounded 100) : Tensor Float64 (Fin 50) :=
   xs.gatherAt idx h
 
 run_meta do
-  assertIRLacks ``gatherTier1Probe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
+  assertIRLacks ``gatherAtProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
   -- the kernels that the caller calls are the specialised copies at `Float64` (the specialisation cache may
   -- share them with `gatherProbe`), whose loops read the packed indices and the `Float64` entries
-  checkDispatch ``gatherTier1Probe ``Tensor.Internal.gatherAtFormula
-  let kernels := (calleesOf (← bodyOf (← bodyDecl ``gatherTier1Probe))).filter fun c =>
+  checkDispatch ``gatherAtProbe ``Tensor.Internal.gatherAtFormula
+  let kernels := (calleesOf (← bodyOf (← bodyDecl ``gatherAtProbe))).filter fun c =>
     containsStr c.toString ".spec_" && !containsStr c.toString "gatherAtFormula" &&
       !containsStr c.toString "_closed_"
-  unless kernels.size == 3 do throwError "gatherTier1Probe: expected three kernels, found {kernels}"
+  unless kernels.size == 3 do throwError "gatherAtProbe: expected three kernels, found {kernels}"
   -- the loop over the components of a block is shared between the copies by the specialisation cache, so
   -- the loops of the three kernels are read together
   let mut text := ""
@@ -62,6 +62,6 @@ run_meta do
     let base := if k.getString! == "_redArg" then k.getPrefix else k
     for d in ← loopsOf base do text := text ++ (← irOf d.name)
   unless containsStr text "ureadFloat" do
-    throwError "the loops of the kernels of gatherTier1Probe do not read `Float64` entries:\n{text}"
+    throwError "the loops of the kernels of gatherAtProbe do not read `Float64` entries:\n{text}"
 
 end NumLean.Tests.GatherIR

@@ -75,21 +75,21 @@ run_meta do
   checkNestedDispatch ``segmentProductProbe ``CompressedLayout.Internal.segmentProductFormula
 
 /-- The tier-1 operation: the generic definition is specialised at `Float64` in the caller. -/
-@[noinline] def matVecMulTier1Probe {nOuter nInner : Nat}
+@[noinline] def csrMatVecMulProbe {nOuter nInner : Nat}
     (A : CsrMatrix Float64 (Fin nOuter) (Fin nInner)) (x : Tensor Float64 (Fin nInner)) :
     Tensor Float64 (Fin nOuter) :=
   A.matVecMul x
 
 run_meta do
-  assertIRLacks ``matVecMulTier1Probe ["app ", "pap ", "IndexInteger.mk"] (family := true)
+  assertIRLacks ``csrMatVecMulProbe ["app ", "pap ", "IndexInteger.mk"] (family := true)
     (boxed := false)
   -- the specialisation cache shares the copies with `segmentProductProbe`, which belong to its family: the
   -- importer's dispatch is the same nested dispatch, and the nine kernels it calls reach the specialised
   -- loops, which read the packed words and the `Float64` entries, unboxed
-  checkNestedDispatch ``matVecMulTier1Probe ``CompressedLayout.Internal.segmentProductFormula
+  checkNestedDispatch ``csrMatVecMulProbe ``CompressedLayout.Internal.segmentProductFormula
   let mut text := ""
   let mut loops : Array Lean.Name := #[]
-  for inner in ← storageCallees ``matVecMulTier1Probe do
+  for inner in ← storageCallees ``csrMatVecMulProbe do
     for kernel in ← storageCallees inner do
       for d in ← reachableSpecs kernel do
         unless loops.contains d do
@@ -100,7 +100,7 @@ run_meta do
       "NumLean.CompressedLayout.Internal.segmentDotLoop", "NumLean.Bytes.ureadFloat", "Float.add",
       "Float.mul"] do
     unless containsStr text needle do
-      throwError "matVecMulTier1Probe: the kernels do not reach `{needle}`:\n{text}"
+      throwError "csrMatVecMulProbe: the kernels do not reach `{needle}`:\n{text}"
 
 /-! ## The scatter kernel
 
@@ -154,18 +154,18 @@ run_meta do
     assertIRLacks d.name ["box ", "unbox ", "Nat."]
 
 /-- The tier-1 operation: the generic definition is specialised at `Float64` in the caller. -/
-@[noinline] def scatterTier1Probe {nOuter nInner : Nat}
+@[noinline] def cscMatVecMulProbe {nOuter nInner : Nat}
     (A : CscMatrix Float64 (Fin nInner) (Fin nOuter)) (x : Tensor Float64 (Fin nOuter)) :
     Tensor Float64 (Fin nInner) :=
   A.matVecMul x
 
 run_meta do
-  assertIRLacks ``scatterTier1Probe ["app ", "pap ", "IndexInteger.mk"] (family := true)
+  assertIRLacks ``cscMatVecMulProbe ["app ", "pap ", "IndexInteger.mk"] (family := true)
     (boxed := false)
-  checkNestedDispatch ``scatterTier1Probe ``CompressedLayout.Internal.scatterProductFormula
+  checkNestedDispatch ``cscMatVecMulProbe ``CompressedLayout.Internal.scatterProductFormula
   let mut text := ""
   let mut seen : Array Lean.Name := #[]
-  for inner in ← storageCallees ``scatterTier1Probe do
+  for inner in ← storageCallees ``cscMatVecMulProbe do
     for kernel in ← storageCallees inner do
       for d in ← reachableSpecs kernel do
         unless seen.contains d do
@@ -176,7 +176,7 @@ run_meta do
       "NumLean.CompressedPattern.Internal.segmentWalkSegment", "NumLean.Bytes.ureadFloat",
       "NumLean.Bytes.uwriteFloat", "Float.add", "Float.mul"] do
     unless containsStr text needle do
-      throwError "scatterTier1Probe: the kernels do not reach `{needle}`:\n{text}"
+      throwError "cscMatVecMulProbe: the kernels do not reach `{needle}`:\n{text}"
 
 /-! ## The kernels of the products with a dense matrix
 
@@ -263,31 +263,31 @@ run_meta do
 closure and no instance object, and the dispatch is the nested dispatch of the layout kernel that the probe
 above checks (the specialised loops are shared with it). -/
 
-@[noinline] def csrVecMatMulTier1Probe {nOuter nInner : Nat}
+@[noinline] def csrVecMatMulProbe {nOuter nInner : Nat}
     (x : Tensor Float64 (Fin nOuter)) (A : CsrMatrix Float64 (Fin nOuter) (Fin nInner)) :
     Tensor Float64 (Fin nInner) :=
   x *ᵥ A
 
-@[noinline] def cscVecMatMulTier1Probe {nOuter nInner : Nat}
+@[noinline] def cscVecMatMulProbe {nOuter nInner : Nat}
     (x : Tensor Float64 (Fin nInner)) (A : CscMatrix Float64 (Fin nInner) (Fin nOuter)) :
     Tensor Float64 (Fin nOuter) :=
   x *ᵥ A
 
-@[noinline] def csrMatMulTier1Probe {nOuter nInner : Nat}
+@[noinline] def csrMatMulProbe {nOuter nInner : Nat}
     (A : CsrMatrix Float64 (Fin nOuter) (Fin nInner)) (B : Tensor Float64 (Fin nInner × Fin 3)) :
     Tensor Float64 (Fin nOuter × Fin 3) :=
   A *ᵥ B
 
-@[noinline] def cscMatMulTier1Probe {nOuter nInner : Nat}
+@[noinline] def cscMatMulProbe {nOuter nInner : Nat}
     (A : CscMatrix Float64 (Fin nInner) (Fin nOuter)) (B : Tensor Float64 (Fin nOuter × Fin 3)) :
     Tensor Float64 (Fin nInner × Fin 3) :=
   A *ᵥ B
 
 run_meta do
-  for (probe, formula) in [(``csrVecMatMulTier1Probe, ``CompressedLayout.Internal.scatterProductFormula),
-      (``cscVecMatMulTier1Probe, ``CompressedLayout.Internal.segmentProductFormula),
-      (``csrMatMulTier1Probe, ``CompressedLayout.Internal.rowMatrixFormula),
-      (``cscMatMulTier1Probe, ``CompressedLayout.Internal.scatterMatrixFormula)] do
+  for (probe, formula) in [(``csrVecMatMulProbe, ``CompressedLayout.Internal.scatterProductFormula),
+      (``cscVecMatMulProbe, ``CompressedLayout.Internal.segmentProductFormula),
+      (``csrMatMulProbe, ``CompressedLayout.Internal.rowMatrixFormula),
+      (``cscMatMulProbe, ``CompressedLayout.Internal.scatterMatrixFormula)] do
     assertIRLacks probe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
     checkNestedDispatch probe formula
 

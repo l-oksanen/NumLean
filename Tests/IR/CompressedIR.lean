@@ -33,15 +33,13 @@ words of the width of their storage, have no `box`/`unbox`, and pass the hot-pat
 kernel before the loops (the validity test of the pointers, the size of the output, its one allocation,
 the test of the result and the fall back to the formula) is cold and not held to it.
 
-The exemption `Nat.shiftRight` and `Nat.mul` (`allow` below) is kept, and the loops no longer use it. It was the
-cost of `Buffer.push`, which at each entry reads the byte size of the buffer (`ByteArray.size`) and turns it into
-the number of entries (a shift) and the offset of the new entry (a multiply), both on a small tagged `Nat`. The
-loops that hold their count (`CompressedPattern.Internal.positionsSegment` and `positionsLoop`,
-`Tensor.Internal.prefixLoop`, `IndexArray.Internal.gatherLoop`) now push with `Buffer.pushAt` (through
+The loops that hold their count (`CompressedPattern.Internal.positionsSegment` and `positionsLoop`,
+`Tensor.Internal.prefixLoop`, `IndexArray.Internal.gatherLoop`) push with `Buffer.pushAt` (through
 `IndexInteger.pushAt`), a `USize` offset and no `Nat` arithmetic, so `Nat.shiftRight` and `Nat.mul` match
-nothing in them. The assertions are unchanged, so an instruction outside
-the exemption still fails them; the one `Nat.shiftRight` that remains is the cold size read before the loops
-(`coldSize`). -/
+nothing in them. The exemption `Nat.shiftRight` and `Nat.mul` (`allow` below) is for `Buffer.push`, which at each
+entry reads the byte size of the buffer (`ByteArray.size`) and turns it into the number of entries (a shift) and the
+offset of the new entry (a multiply), both on a small tagged `Nat`. An instruction outside the exemption fails the
+assertions; the one `Nat.shiftRight` that remains is the cold size read before the loops (`coldSize`). -/
 
 namespace NumLean.Tests.CompressedIR
 

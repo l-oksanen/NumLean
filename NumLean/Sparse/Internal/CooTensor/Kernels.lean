@@ -20,7 +20,7 @@ one of the fold for every `X`, floats included. It is the sequential law of a sc
 collisions, applied in the order of the table.
 
 The target index type is any `IndexType I' nI'`, so that `compress` can use the kernel with
-`I' = Fin nnz'`. The size test is made once, before the loop (`SparseVector.Internal.Fits`): the
+`I' = Fin nnz'`. The size test is made once, before the loop (`SparseVector.Internal.ScatterFit`): the
 kernel returns `none` (the caller runs the formula) if a size does not fit a `USize`. The entries
 being positions below `nI` (`hb`) is a hypothesis of the kernel.
 
@@ -70,7 +70,7 @@ every entry of `s` is a position below `nI`. -/
 @[specialize] def scatterAddKernel [Zero X] (s : Store ι) (hs : size s = nnz)
     (vals : Tensor X (Fin nnz))
     (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) : Option (Tensor X I) :=
-  if h : Fits nX nI nnz then
+  if h : ScatterFit nX nI nnz then
     let out := Tensor.replicate (X := X) (I := I) (0 : X)
     let r := ArrayType.Internal.blocksLoop s vals.data nX nnz (nI * nX) hs vals.size_data
       (fun k hk => by have := hb k hk; exact Nat.mul_add_le_mul_of_lt _ this) h.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2

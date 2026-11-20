@@ -133,22 +133,22 @@ run_meta do
 
 /-- The tier-1 operation: the generic definition is specialised at `Float64` in the caller, with the choice of
 the output entry type. -/
-@[noinline] def submatrixTier1Probe {n m : Nat} (A : CsrMatrix Float64 (Fin n) (Fin m))
+@[noinline] def csrSubmatrixProbe {n m : Nat} (A : CsrMatrix Float64 (Fin n) (Fin m))
     (rows : SparseVector.Pattern n) (cols : SparseVector.Pattern m) :
     CsrMatrix Float64 (Fin rows.nnz) (Fin cols.nnz) :=
   A.submatrix rows cols
 
 run_meta do
-  assertNoClosure ``submatrixTier1Probe
-  assertIRHas ``submatrixTier1Probe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64"] (family := true)
+  assertNoClosure ``csrSubmatrixProbe
+  assertIRHas ``csrSubmatrixProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64"] (family := true)
 
 /-- The tier-1 operation on a CSC matrix, through the same csimp route. -/
-@[noinline] def submatrixCscTier1Probe {n m : Nat} (A : CscMatrix Float64 (Fin n) (Fin m))
+@[noinline] def cscSubmatrixProbe {n m : Nat} (A : CscMatrix Float64 (Fin n) (Fin m))
     (rows : SparseVector.Pattern n) (cols : SparseVector.Pattern m) :
     CscMatrix Float64 (Fin rows.nnz) (Fin cols.nnz) :=
   A.submatrix rows cols
 
 run_meta do
-  assertNoClosure ``submatrixCscTier1Probe
+  assertNoClosure ``cscSubmatrixProbe
 
 end NumLean.Tests.SparseSubmatrixIR

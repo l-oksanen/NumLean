@@ -54,11 +54,11 @@ formula). `hb`: every entry of `s` is a position below `nI`. -/
 /-! ### The scatter-add into a dense tensor -/
 
 /-- Every size and product that the scatter loop forms as a `USize` fits. -/
-def Fits (nX nI nnz : Nat) : Prop :=
+def ScatterFit (nX nI nnz : Nat) : Prop :=
   nX < USize.size ∧ nI < USize.size ∧ nI * nX < USize.size ∧ nnz * nX < USize.size ∧
     nnz < USize.size
 
-instance (nX nI nnz : Nat) : Decidable (Fits nX nI nnz) := by unfold Fits; infer_instance
+instance (nX nI nnz : Nat) : Decidable (ScatterFit nX nI nnz) := by unfold ScatterFit; infer_instance
 
 omit [Zero X] in
 /-- `y` with `a * vals[k] + y[indices[k]]` written at the position `indices[k]`, for every entry `k`:
@@ -66,7 +66,7 @@ the flat scatter-add, in place when `y` is exclusive. `hfit`: the sizes fit; `hb
 is a position below `nI`. -/
 @[specialize] def scatterAddKernel [Mul K] [Add K] (a : K) (s : Store ι) (hs : size s = nnz)
     (vals : Tensor X (Fin nnz)) (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI)
-    (hfit : Fits nX nI nnz) (y : Tensor X I) : Tensor X I :=
+    (hfit : ScatterFit nX nI nnz) (y : Tensor X I) : Tensor X I :=
   ⟨ArrayType.scatterAddBlocks a vals.data nnz nX s hs vals.size_data y.data
       (fun k hk => by rw [y.size_data]; exact Nat.mul_add_le_mul_of_lt _ (hb k hk))
       ⟨hfit.1, by rw [y.size_data]; exact hfit.2.2.1, hfit.2.2.2.1, hfit.2.2.2.2⟩,

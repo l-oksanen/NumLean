@@ -506,7 +506,7 @@ variable {Ks : Type u} {K : Type v} [ArrayType Ks K] {ι : Type} [IndexInteger �
 /-- A result of `scatterAddKernel` has passed the size test: no size or product wraps. -/
 theorem fit_of_scatterAddKernel_eq_some (s : Store ι) (hs : size s = nnz) (vals : Tensor X (Fin nnz))
     (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) {d : Tensor X I}
-    (hd : scatterAddKernel s hs vals hb = some d) : Fits nX nI nnz := by
+    (hd : scatterAddKernel s hs vals hb = some d) : ScatterFit nX nI nnz := by
   unfold scatterAddKernel at hd
   split at hd
   · assumption

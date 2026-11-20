@@ -19,7 +19,7 @@ in `axpyFormula_eq`, which says that this is the dense `a • toDenseFormula p v
 
 The code is the template of `Storage/Internal/IndexArray/WithStorage.lean`: one `withStorage` on the storage of `p.indices`,
 whose function is one call of `axpyArray`. `axpyArray` runs `scatterAddKernel` (`Internal/SparseVector/Kernels.lean`)
-when every size fits a `USize` (`Fits`), and the formula otherwise. The bound of the stored positions that the
+when every size fits a `USize` (`ScatterFit`), and the formula otherwise. The bound of the stored positions that the
 kernel needs is `p.bounded` through the link of the store, and the distinctness that its law needs is the
 sortedness of the pattern (`uget_injective`); no proof by assumption is used. `y` is used once on each path, so
 the update is in place when `y` is exclusive.
@@ -69,7 +69,7 @@ variable {ι : Type} [IndexInteger ι]
 for the kernel's one test, once). -/
 @[specialize] def axpyArray (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Tensor X I)
     (s : Store ι) (hs : size s = p.nnz) (hlx : Quot.mk _ (wrap s hs) = p.indices) : Tensor X I :=
-  if hfit : Fits nX nI p.nnz then scatterAddKernel a s hs v (toNat_uget_lt_of_entry_lt hlx p.bounded) hfit y
+  if hfit : ScatterFit nX nI p.nnz then scatterAddKernel a s hs v (toNat_uget_lt_of_entry_lt hlx p.bounded) hfit y
   else axpyFormula a p v y
 
 /-- On the store of `p.indices`, `axpyArray` is the formula. -/
@@ -77,7 +77,7 @@ theorem axpyArray_eq (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Te
     (s : Store ι) (hs : size s = p.nnz) (hlx : Quot.mk _ (wrap s hs) = p.indices) :
     axpyArray a p v y s hs hlx = axpyFormula a p v y := by
   unfold axpyArray
-  by_cases hfit : Fits nX nI p.nnz
+  by_cases hfit : ScatterFit nX nI p.nnz
   · simp only [hfit, ↓reduceDIte]
     have hn := hfit.2.2.2.2
     apply Tensor.Lemmas.data_ext

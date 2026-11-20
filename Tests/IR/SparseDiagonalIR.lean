@@ -91,25 +91,25 @@ run_meta do
   checkPerRowCode ``diagonalProbe
 
 /-- The tier-1 operation: the generic definition is specialised at `Float64` in the caller. -/
-@[noinline] def diagonalTier1Probe {n : Nat} (A : CsrMatrix Float64 (Fin n) (Fin n)) :
+@[noinline] def csrDiagonalProbe {n : Nat} (A : CsrMatrix Float64 (Fin n) (Fin n)) :
     Tensor Float64 (Fin n) :=
   A.diagonal
 
 run_meta do
-  assertIRLacks ``diagonalTier1Probe ["app ", "pap ", "IndexInteger.mk"] (family := true)
+  assertIRLacks ``csrDiagonalProbe ["app ", "pap ", "IndexInteger.mk"] (family := true)
     (boxed := false)
-  checkNestedDispatch ``diagonalTier1Probe ``CompressedLayout.Internal.diagonalFormula
-  checkPerRowCode ``diagonalTier1Probe
+  checkNestedDispatch ``csrDiagonalProbe ``CompressedLayout.Internal.diagonalFormula
+  checkPerRowCode ``csrDiagonalProbe
 
 /-- The tier-1 operation on a CSC matrix, through the same csimp route. -/
-@[noinline] def diagonalCscTier1Probe {n : Nat} (A : CscMatrix Float64 (Fin n) (Fin n)) :
+@[noinline] def cscDiagonalProbe {n : Nat} (A : CscMatrix Float64 (Fin n) (Fin n)) :
     Tensor Float64 (Fin n) :=
   A.diagonal
 
 run_meta do
-  assertIRLacks ``diagonalCscTier1Probe ["app ", "pap ", "IndexInteger.mk"] (family := true)
+  assertIRLacks ``cscDiagonalProbe ["app ", "pap ", "IndexInteger.mk"] (family := true)
     (boxed := false)
-  checkNestedDispatch ``diagonalCscTier1Probe ``CompressedLayout.Internal.diagonalFormula
-  checkPerRowCode ``diagonalCscTier1Probe
+  checkNestedDispatch ``cscDiagonalProbe ``CompressedLayout.Internal.diagonalFormula
+  checkPerRowCode ``cscDiagonalProbe
 
 end NumLean.Tests.SparseDiagonalIR
