@@ -34,9 +34,11 @@ The submatrix kernel reads 64-bit tables of its own (the selection table, the ra
 sources) whatever the storages of its inputs, so `checkNestedDispatch` is told that `ureadUInt64` may be such a
 read (`ownReads`), and the formula is `nospecialize` (`coldInstances`).
 
-The second probe calls the tier-1 `CsrMatrix.submatrix`, which is `@[inline]` and so specialised at `Float64`
-into the caller, with the choice of the output entry type: its loops are those of the first probe, which is what
-an importer of the generic operation gets.
+The second probe calls the tier-1 `CsrMatrix.submatrix`, whose body is the formula and which compiled code replaces
+by the `@[inline]` `CsrMatrix.submatrixImpl` (`@[csimp]`), so that it is specialised at `Float64` into the caller, with
+the choice of the output entry type: its loops are those of the first probe, which is what an importer of the
+generic operation gets. The third probe is the same for `CscMatrix.submatrix`; it shares the specialised copies of the first, so only the
+absence of a closure is asserted.
 -/
 
 namespace NumLean.Tests.SparseMatrixSubmatrixIR
@@ -139,5 +141,14 @@ the output entry type. -/
 run_meta do
   assertNoClosure ``submatrixTier1Probe
   assertIRHas ``submatrixTier1Probe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64"] (family := true)
+
+/-- The tier-1 operation on a CSC matrix, through the same csimp route. -/
+@[noinline] def submatrixCscTier1Probe {n m : Nat} (A : CscMatrix Float64 (Fin n) (Fin m))
+    (rows : SparseVector.Pattern n) (cols : SparseVector.Pattern m) :
+    CscMatrix Float64 (Fin rows.nnz) (Fin cols.nnz) :=
+  A.submatrix rows cols
+
+run_meta do
+  assertNoClosure ``submatrixCscTier1Probe
 
 end NumLean.Tests.SparseMatrixSubmatrixIR

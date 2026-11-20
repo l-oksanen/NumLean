@@ -1,11 +1,7 @@
 module
 
-public import NumLean.Sparse.CsrMatrix
-public import NumLean.Sparse.CscMatrix
-public import NumLean.Sparse.CsrCscConversion
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Assembly
-public import NumLean.Sparse.CsrCscConversionLemmas
 
 /-!
 # `CompressedLayout.Internal.submatrix`: the dispatch of the submatrix kernel
@@ -31,9 +27,15 @@ template of `Storage/Internal/IndexArray/Dispatch.lean`, with an output entry ty
   (`submatrixArray_eq`, `submatrixInner_eq`, `submatrixAt_eq`, by `withStorage_eq`) and
   `get_submatrix` holds.
 
-`CsrMatrix.Internal.submatrix` selects the rows and the columns of the layout of a CSR matrix, and
-`CscMatrix.Internal.submatrix` the columns and the rows of a CSC matrix: the same kernel, the segments being the
-columns.
+`CsrMatrix.submatrixImpl` selects the rows and the columns of the layout of a CSR matrix, and
+`CscMatrix.submatrixImpl` the columns and the rows of a CSC matrix (`Sparse/SparseMatrixSubmatrix.lean`): the same
+kernel, the segments being the columns. They are the run-time bodies of `CsrMatrix.submatrix` and
+`CscMatrix.submatrix` (`@[csimp]`). The values are moved, not computed: the entries are those of the matrix at
+the selected indices, exactly, for every entry type with a flat representation (a stored `-0.0` stays `-0.0`).
+The cost is one pass over the columns (the rank table of the column selection), one pass over the stored entries
+of the selected rows counting the kept entries per row, the prefix sum for the pointers and a second pass writing
+the new column indices and the source positions through which the values are gathered: `O(nJ + rows.nnz +
+stored entries of the selected rows)` for a `CsrMatrix` (rows and columns exchanged for a `CscMatrix`).
 -/
 
 @[expose] public section
@@ -167,63 +169,5 @@ theorem get_submatrix (L : CompressedLayout X nOuter nInner) (outerSel : SparseV
   exact get_submatrixFormula L outerSel innerSel o' n'
 
 end CompressedLayout.Internal
-
-variable {X : Type u} {I : Type v} {J : Type w} {Ks : Type} {K : Type} {nX nI nJ : Nat}
-  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI] [IndexType J nJ]
-  [Zero X]
-
-namespace CsrMatrix.Internal
-
-/-- The rows `rows` and the columns `cols` of `A`: the submatrix kernel on the layout, the segments being the
-rows. -/
-@[inline] def submatrix (A : CsrMatrix X I J) (rows : SparseVector.Pattern nI) (cols : SparseVector.Pattern nJ) :
-    CsrMatrix X (Fin rows.nnz) (Fin cols.nnz) :=
-  ⟨CompressedLayout.Internal.submatrix A.layout rows cols⟩
-
-/-- The entry `(i, j)` of the submatrix is the entry `(rows[i], cols[j])` of `A`. -/
-theorem getElem_submatrix (A : CsrMatrix X I J) (rows : SparseVector.Pattern nI)
-    (cols : SparseVector.Pattern nJ) (i : Fin rows.nnz) (j : Fin cols.nnz) :
-    (submatrix A rows cols)[(i, j)] = A[((fromFin rows[i] : I), (fromFin cols[j] : J))] := by
-  rw [Lemmas.getElem_eq_get, Lemmas.getElem_eq_get, get, get, IndexType.toFin_fromFin, IndexType.toFin_fromFin]
-  exact CompressedLayout.Internal.get_submatrix A.layout rows cols i j
-
-end CsrMatrix.Internal
-
-namespace CscMatrix.Internal
-
-/-- The rows `rows` and the columns `cols` of `A`: the submatrix kernel on the layout, the segments being the
-columns. -/
-@[inline] def submatrix (A : CscMatrix X I J) (rows : SparseVector.Pattern nI) (cols : SparseVector.Pattern nJ) :
-    CscMatrix X (Fin rows.nnz) (Fin cols.nnz) :=
-  ⟨CompressedLayout.Internal.submatrix A.layout cols rows⟩
-
-/-- The entry `(i, j)` of the submatrix is the entry `(rows[i], cols[j])` of `A`. -/
-theorem getElem_submatrix (A : CscMatrix X I J) (rows : SparseVector.Pattern nI)
-    (cols : SparseVector.Pattern nJ) (i : Fin rows.nnz) (j : Fin cols.nnz) :
-    (submatrix A rows cols)[(i, j)] = A[((fromFin rows[i] : I), (fromFin cols[j] : J))] := by
-  rw [Lemmas.getElem_eq_get, Lemmas.getElem_eq_get, get, get, IndexType.toFin_fromFin, IndexType.toFin_fromFin]
-  exact CompressedLayout.Internal.get_submatrix A.layout cols rows j i
-
-end CscMatrix.Internal
-
-namespace CsrMatrix.Internal
-
-/-- The CSC submatrix is the CSR one through `transpose`, which moves no data. -/
-theorem transpose_submatrix (A : CsrMatrix X I J) (rows : SparseVector.Pattern nI)
-    (cols : SparseVector.Pattern nJ) :
-    (submatrix A rows cols).transpose = CscMatrix.Internal.submatrix A.transpose cols rows :=
-  rfl
-
-end CsrMatrix.Internal
-
-namespace CscMatrix.Internal
-
-/-- The CSR submatrix is the CSC one through `transpose`, which moves no data. -/
-theorem transpose_submatrix (A : CscMatrix X I J) (rows : SparseVector.Pattern nI)
-    (cols : SparseVector.Pattern nJ) :
-    (submatrix A rows cols).transpose = CsrMatrix.Internal.submatrix A.transpose cols rows :=
-  rfl
-
-end CscMatrix.Internal
 
 end NumLean

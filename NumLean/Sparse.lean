@@ -82,6 +82,7 @@ public import NumLean.Sparse.SparseMatrixMathlibLemmas
 public import NumLean.Sparse.SparseMatrixProduct
 public import NumLean.Sparse.SparseMatrixProductLemmas
 public import NumLean.Sparse.SparseMatrixSubmatrix
+public import NumLean.Sparse.SparseMatrixSubmatrixLemmas
 public import NumLean.Sparse.SparseMatrixSymmetry
 public import NumLean.Sparse.SparseMatrixSymmetryLemmas
 public import NumLean.Sparse.SparseVector

@@ -46,6 +46,20 @@ example (i : Fin free.nnz) (j : Fin fixed.nnz) :
 
 end Dirichlet
 
+-- the definitions are the formulas, compiled code runs the kernel
+example : @CsrMatrix.submatrix = @CsrMatrix.submatrixImpl := CsrMatrix.Lemmas.submatrix_eq_submatrixImpl
+example : @CscMatrix.submatrix = @CscMatrix.submatrixImpl := CscMatrix.Lemmas.submatrix_eq_submatrixImpl
+
+-- the checked form, and the CSC submatrix through `transpose`
+example (A : CsrMatrix Float64 (Fin 5) (Fin 6)) {k l : Nat} (rows : IndexArray k) (cols : IndexArray l)
+    (hr : rows.Sorted 0 k) (hrb : rows.Bounded 5) (hc : cols.Sorted 0 l) (hcb : cols.Bounded 6) :
+    A.submatrix? rows cols = some (A.submatrix ⟨k, rows, hr, hrb⟩ ⟨l, cols, hc, hcb⟩) :=
+  CsrMatrix.Lemmas.submatrix?_eq_some A rows cols hr hrb hc hcb
+
+example (A : CsrMatrix Float64 (Fin 5) (Fin 6)) (rows : SparseVector.Pattern 5) (cols : SparseVector.Pattern 6) :
+    (A.submatrix rows cols).transpose = A.transpose.submatrix cols rows :=
+  CsrMatrix.Lemmas.transpose_submatrix A rows cols
+
 section DenseProduct
 
 variable [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]

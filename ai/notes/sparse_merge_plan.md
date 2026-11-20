@@ -1652,6 +1652,8 @@ s19: `CsrMatrix.Lemmas.getElem_matVecMul_eq_sum` and `getElem_vecMatMul_eq_sum`,
 
 s22: `CsrMatrix.Internal.diagonal`, `CscMatrix.Internal.diagonal` and their `Internal.getElem_diagonal` (`Sparse/Internal/SparseMatrixDiagonal/Dispatch.lean`) are deleted. The `…Impl`s of tier 1 hold their bodies (`(CompressedLayout.Internal.diagonal A.layout).reindex rfl`), and `Dispatch.lean` imports `Tensor.Compressed` instead of `CsrMatrix`/`CscMatrix`, so nothing under `Internal/SparseMatrixDiagonal/` names the matrix types.
 
+s23: `CsrMatrix.Internal.submatrix`, `CscMatrix.Internal.submatrix`, their `Internal.getElem_submatrix` and `Internal.transpose_submatrix` (`Sparse/Internal/SparseMatrixSubmatrix/Dispatch.lean`) are deleted. The `…Impl`s of tier 1 hold their bodies, and `Dispatch.lean` imports no matrix type any more. The trailing `attribute [irreducible] CsrMatrix.submatrix CscMatrix.submatrix` hack of `SparseMatrixSubmatrix.lean` is deleted: `transpose_submatrix` is `rfl` on the two formulas.
+
 #### 2. Moved and renamed declarations
 
 - `CompressedPattern.Internal.toNat_add_one_le` (`Tensor/Internal/Compressed/SearchSegment.lean`): moved to `USize.toNat_add_one_le` in `NumLean/Mathlib/Data/UInt.lean`, same statement; core, Batteries and Mathlib have no such lemma (searched `USize.toNat_add_one`, `toNat_add_le`, grep of `.lake/packages`). Uses renamed.
@@ -1721,6 +1723,13 @@ s22 (item 2 for `Sparse/SparseMatrixDiagonal.lean`, record 4(a)):
 - The module docstring is 14 lines; the cost paragraph moved to the docstring of `Internal/SparseMatrixDiagonal/Dispatch.lean`.
 - Tests: `Tests/IR/SparseMatrixDiagonalIR.lean` has a new tier-1 probe `diagonalCscTier1Probe` (same assertions as `diagonalTier1Probe`); `Tests/Sparse/SparseMatrixDiagonalRun.lean` has examples of the two csimp lemmas and two laws. The bridge needs no change but its import: `SparseMatrixMathlib.lean` imports `SparseMatrixDiagonalLemmas`.
 
+s23 (item 2 for `Sparse/SparseMatrixSubmatrix.lean`, item 6, record 4(a)):
+- `CsrMatrix.submatrix A rows cols` is `let kept := SparseVector.Pattern.filter (rows.nnz * cols.nnz) fun r => (A.pattern.find rows[r.divNat] (cols[r.modNat]).1).isSome; ⟨CompressedLayout.ofLinear kept (Tensor.ofFn fun j => let r := kept[j]; A.layout.get rows[r.divNat] cols[r.modNat])⟩` (no longer `@[inline]`); `CscMatrix.submatrix` is the same with the segments being the columns (`filter (cols.nnz * rows.nnz)`, `find cols[r.divNat] rows[r.modNat]`). New `submatrixImpl` of both formats (`@[inline]`, `⟨CompressedLayout.Internal.submatrix A.layout rows cols⟩`, resp. `cols rows`) with `@[csimp] CsrMatrix.Lemmas.submatrix_eq_submatrixImpl` and `CscMatrix.Lemmas.submatrix_eq_submatrixImpl`, proved from `CompressedLayout.Internal.submatrix_eq` and the new `CompressedLayout.Internal.submatrixFormula_eq` (`Internal/SparseMatrixSubmatrix/Formula.lean`: `submatrixFormula` is the public formula; the kept position is read through the filtered pattern, `SparseVector.Lemmas.Pattern.val_getElem_filter`).
+- New (item 6) `CsrMatrix.submatrix?`, `CscMatrix.submatrix? A (rows : IndexArray k) (cols : IndexArray l) : Option (… (Fin k) (Fin l))`, through `SparseVector.Pattern.mk?` on both (the casts `r.nnz = k`, `c.nnz = l` are tested, and always hold); new `Lemmas.submatrix?_eq_some` (the submatrix of `⟨k, rows, hr, hrb⟩ ⟨l, cols, hc, hcb⟩`) and `Lemmas.submatrix?_eq_none`.
+- Moved to the new `Sparse/SparseMatrixSubmatrixLemmas.lean`, names unchanged, statements in `A[i, j]` style: `getElem_submatrix` (first; proved from `Internal.get_submatrixFormula` and `submatrixFormula_eq`, it was `Internal.getElem_submatrix`), `getElem_toDense_submatrix`, `transpose_submatrix` (now `rfl`, it was `Internal.transpose_submatrix`).
+- The module docstring is 22 lines; the cost paragraph moved to the docstring of `Internal/SparseMatrixSubmatrix/Dispatch.lean`. The bridge needs no change but its import (`SparseMatrixMathlib.lean` imports `SparseMatrixSubmatrixLemmas`): `matrixEquiv_submatrix` still builds.
+- Tests: `Tests/IR/SparseMatrixSubmatrixIR.lean` has a new tier-1 probe `submatrixCscTier1Probe` (no closure); `Tests/Sparse/SparseMatrixSubmatrix.lean` has examples of the two csimp lemmas, `submatrix?_eq_some` and `transpose_submatrix`; `Tests/Sparse/SparseMatrixSubmatrixRun.lean` has `checkChecked`, a run-time test of `submatrix?` at both formats (a `some` case, whose entries are compared bit for bit, and two `none` cases: unsorted rows, a column out of range).
+
 #### 3. Moved, renamed and deleted files
 
 
@@ -1744,6 +1753,8 @@ s19: new `NumLean/Sparse/SparseMatrixProductLemmas.lean` (imports `SparseMatrixP
 s21: new `NumLean/Sparse/BlockMatrixProductLemmas.lean` (imports `BlockMatrixProduct` and `SparseMatrixProductLemmas`), listed in `NumLean/Sparse.lean`. `Sparse/BlockMatrixProduct.lean` no longer imports `SparseMatrixProductLemmas` (s19 added it for the dense laws, which now live in the lemma file).
 
 s22: new `NumLean/Sparse/SparseMatrixDiagonalLemmas.lean` (imports `SparseMatrixDiagonal` and `CscMatrixLemmas`), listed in `NumLean/Sparse.lean`. `Sparse/SparseMatrixDiagonal.lean` no longer imports `CscMatrixLemmas`.
+
+s23: new `NumLean/Sparse/SparseMatrixSubmatrixLemmas.lean` (imports `SparseMatrixSubmatrix` and `CsrCscConversionLemmas`), listed in `NumLean/Sparse.lean`. `Sparse/SparseMatrixSubmatrix.lean` imports `SparseVectorPatternLemmas` and `Internal.SparseMatrixSubmatrix.Formula`; `Internal/SparseMatrixSubmatrix/Dispatch.lean` no longer imports `CsrMatrix`, `CscMatrix`, `CsrCscConversion` or `CsrCscConversionLemmas`.
 
 #### 4. Details settled in the phase
 
@@ -2781,6 +2792,9 @@ s20: the run-time bodies of the block products. The bodies of `blockMatVecMul`, 
 s22: the run-time bodies of `Sparse/SparseMatrixDiagonal.lean`. The bodies of `CsrMatrix.diagonal` and `CscMatrix.diagonal` have no `Internal.` name.
 - `CsrMatrix.diagonalImpl` and `CscMatrix.diagonalImpl` (`@[csimp] Lemmas.diagonal_eq_diagonalImpl`): `CompressedLayout.Internal.diagonal`. IR: `Tests/IR/SparseMatrixDiagonalIR.lean`, probes `diagonalTier1Probe` (CSR) and `diagonalCscTier1Probe` (CSC): family without `app `, `pap ` or `IndexInteger.mk` (unboxed), `checkNestedDispatch` against `CompressedLayout.Internal.diagonalFormula` and `checkPerRowCode` (hot-path preset, packed word reads). The assertions of `diagonalProbe` and of `diagonalProbe` in `SparseAccessIR.lean` (`diagProbe`) are unchanged and pass.
 
+s23: the run-time bodies of `Sparse/SparseMatrixSubmatrix.lean`. The bodies of `CsrMatrix.submatrix` and `CscMatrix.submatrix` have no `Internal.` name.
+- `CsrMatrix.submatrixImpl` and `CscMatrix.submatrixImpl` (`@[csimp] Lemmas.submatrix_eq_submatrixImpl`): `CompressedLayout.Internal.submatrix`. IR: `Tests/IR/SparseMatrixSubmatrixIR.lean`, probe `submatrixTier1Probe := A.submatrix rows cols` (CSR): no closure, with `ureadUInt32`/`ureadUInt64` in its family; and `submatrixCscTier1Probe` (CSC): no closure. The assertions of `submatrixProbe` and of the tier-1 probe are unchanged and pass through the csimp route.
+
 #### 6. Outputs
 
 (Appended by the steps: the build output of each step.)
@@ -2824,6 +2838,8 @@ s20: `lake build NumLean.Sparse.BlockMatrixProduct Tests.IR.BlockMatrixProductIR
 s21: `lake build NumLeanAll Tests` succeeds (8474 jobs, no warning line) and `lake test` passes. `AGENTS.md` needed no change. The kernels and the csimp route are unchanged, so I did not rerun the benchmarks.
 
 s22: `lake build NumLeanAll Tests` succeeds (8476 jobs, no warning line) and `lake test` passes; the IR tests build with their assertions unchanged. `AGENTS.md` needed no change. I did not rerun the benchmarks; the kernel is the same, now reached through csimp.
+
+s23: `lake build NumLeanAll Tests` succeeds (8478 jobs, no warning line) and `lake test` passes (including the new `checkChecked`); the IR tests build with their assertions unchanged. `AGENTS.md` needed no change. I did not rerun the benchmarks; the kernel is the same, now reached through csimp.
 
 ## Phase 7: Names, layout, records
 

@@ -62,6 +62,34 @@ stored entries (`Internal.submatrixLinearPattern`), the pattern `ofLinear` of th
     let r := (keptPositions (outerSel.nnz * innerSel.nnz) (Internal.storedInSubmatrix L outerSel innerSel))[j]
     L.get outerSel[r.divNat] innerSel[r.modNat])
 
+/-- The formula of the submatrix in public names, as `CsrMatrix.submatrix` and `CscMatrix.submatrix` state it: the
+linear pattern of the positions `r` whose entry `L.pattern.find outerSel[r.divNat] innerSel[r.modNat]` is stored
+(`SparseVector.Pattern.filter`), read through `CompressedLayout.ofLinear`, with the values
+`L.get outerSel[r.divNat] innerSel[r.modNat]`. It reads the kept position through the filtered pattern, which
+`SparseVector.Lemmas.Pattern.val_getElem_filter` connects to the list of `submatrixFormula`. -/
+theorem Internal.submatrixFormula_eq [Zero X] (L : CompressedLayout X nOuter nInner)
+    (outerSel : SparseVector.Pattern nOuter) (innerSel : SparseVector.Pattern nInner) :
+    Internal.submatrixFormula L outerSel innerSel =
+      let kept := SparseVector.Pattern.filter (outerSel.nnz * innerSel.nnz) fun r =>
+        (L.pattern.find outerSel[r.divNat] (innerSel[r.modNat]).1).isSome
+      CompressedLayout.ofLinear kept (Tensor.ofFn fun j =>
+        let r := kept[j]
+        L.get outerSel[r.divNat] innerSel[r.modNat]) := by
+  unfold Internal.submatrixFormula
+  refine congrArg (CompressedLayout.ofLinear _) (Tensor.Lemmas.ext fun j => ?_)
+  rw [Tensor.Lemmas.getElem_ofFn]
+  refine Eq.trans ?_ (Tensor.Lemmas.getElem_ofFn
+    (fun j : Fin (SparseVector.Pattern.filter (outerSel.nnz * innerSel.nnz) fun r =>
+        (L.pattern.find outerSel[r.divNat] (innerSel[r.modNat]).1).isSome).nnz =>
+      L.get outerSel[((SparseVector.Pattern.filter (outerSel.nnz * innerSel.nnz) fun r =>
+        (L.pattern.find outerSel[r.divNat] (innerSel[r.modNat]).1).isSome)[j]).divNat]
+        innerSel[((SparseVector.Pattern.filter (outerSel.nnz * innerSel.nnz) fun r =>
+        (L.pattern.find outerSel[r.divNat] (innerSel[r.modNat]).1).isSome)[j]).modNat]) j).symm
+  have h := SparseVector.Lemmas.Pattern.val_getElem_filter
+    (fun r : Fin (outerSel.nnz * innerSel.nnz) => (L.pattern.find outerSel[r.divNat] (innerSel[r.modNat]).1).isSome) j
+  exact congrArg (fun r : Fin (outerSel.nnz * innerSel.nnz) => L.get outerSel[r.divNat] innerSel[r.modNat])
+    (Fin.ext h.symm)
+
 /-- The entries of `Internal.submatrixFormula L outerSel innerSel` are those of `L` at the selected indices:
 exact for every `X`, since the values are moved and never added, and a pair that is not stored is `0` on both
 sides. -/

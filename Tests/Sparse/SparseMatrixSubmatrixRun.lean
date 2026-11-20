@@ -193,7 +193,40 @@ def checkShape (nI nJ seed : Nat) (full : Bool) : IO Unit := do
 def shapes : List (Nat × Nat) :=
   [(0, 0), (0, 3), (3, 0), (1, 1), (1, 5), (5, 1), (4, 7), (7, 4), (9, 6), (13, 17), (17, 13)]
 
+/-- The checked form `submatrix?`, at both formats: `some` of the submatrix where the arrays are patterns (and the
+entries are those of the submatrix of the patterns), `none` where the rows are not sorted or a column is out of
+range. -/
+def checkChecked : IO Unit := do
+  let rowsIdx : IndexArray 2 := IndexArray.ofArray #[1, 3]
+  let colsIdx : IndexArray 2 := IndexArray.ofArray #[0, 2]
+  let unsorted : IndexArray 2 := IndexArray.ofArray #[3, 1]
+  let outOfRange : IndexArray 2 := IndexArray.ofArray #[0, 7]
+  let ptrs : IndexArray 5 := IndexArray.ofArray #[0, 1, 3, 4, 5]
+  let inds : IndexArray 5 := IndexArray.ofArray #[0, 1, 3, 0, 2]
+  let vals : Tensor Float64 (Fin 5) := Tensor.ofFn fun k => k.1.toFloat + 1.0
+  match CsrMatrix.mk? (I := Fin 4) (J := Fin 4) ptrs inds vals,
+      CscMatrix.mk? (I := Fin 4) (J := Fin 4) ptrs inds vals with
+  | some A, some C =>
+    check (A.submatrix? rowsIdx colsIdx).isSome (fun _ => "CsrMatrix.submatrix? of patterns is some")
+    check (A.submatrix? unsorted colsIdx).isNone (fun _ => "CsrMatrix.submatrix? of unsorted rows is none")
+    check (A.submatrix? rowsIdx outOfRange).isNone (fun _ => "CsrMatrix.submatrix? of out-of-range columns is none")
+    check (C.submatrix? rowsIdx colsIdx).isSome (fun _ => "CscMatrix.submatrix? of patterns is some")
+    check (C.submatrix? unsorted colsIdx).isNone (fun _ => "CscMatrix.submatrix? of unsorted rows is none")
+    check (C.submatrix? rowsIdx outOfRange).isNone (fun _ => "CscMatrix.submatrix? of out-of-range columns is none")
+    if let some S := A.submatrix? rowsIdx colsIdx then
+      for (i, ri) in [(0, 1), (1, 3)] do
+        for (j, cj) in [(0, 0), (1, 2)] do
+          check (S[(Fin.ofNat 2 i, Fin.ofNat 2 j)].toBits == A[(Fin.ofNat 4 ri, Fin.ofNat 4 cj)].toBits)
+            (fun _ => s!"CsrMatrix.submatrix? [{i}, {j}]")
+    if let some S := C.submatrix? rowsIdx colsIdx then
+      for (i, ri) in [(0, 1), (1, 3)] do
+        for (j, cj) in [(0, 0), (1, 2)] do
+          check (S[(Fin.ofNat 2 i, Fin.ofNat 2 j)].toBits == C[(Fin.ofNat 4 ri, Fin.ofNat 4 cj)].toBits)
+            (fun _ => s!"CscMatrix.submatrix? [{i}, {j}]")
+  | _, _ => throw (IO.userError "submatrix?: the test matrices are not valid")
+
 def run : IO Unit := do
+  checkChecked
   for (nI, nJ) in shapes do
     for seed in [1, 2] do
       for full in [false, true] do
