@@ -20,6 +20,7 @@ public import NumLean.Tensor.Internal.BucketSort
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Tensor.Internal.Gather.Dispatch
+public import NumLean.Tensor.Internal.ScatterAdd.Dispatch
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
 
 /-!
@@ -29,8 +30,8 @@ Reading and writing tensors through index maps that a `Layout` cannot express:
 
 * `gather xs map` through a lookup map `LookupMap m n` (`Tensor/Lookup.lean`, a table of any storage): the tensor with
   entry `i` equal to `xs[map.get i]`;
-* `scatterAdd src srcMap dst dstMap` and `View.scatterAdd`: add entries into a destination through
-  layouts that may repeat a location;
+* `scatterAdd dst map src` through a lookup map: `dst` with `src[k]` added at `map.get k`, in table order, a
+  repeated position accumulating; `View.scatterAdd`: the same through the layouts of two views;
 * `Ragged X nSegments nValues`: packed CSR data, the values of a vector and the `Offsets nSegments nValues` of
   `Tensor/Lookup.lean` (`mk?`, `start`, `finish`, `segmentLength`, `segmentIndex`, `segment`, all on `Fin nSegments`);
 * `bucket? nBuckets keys`: a stable counting sort of positions by packed keys, giving the
@@ -80,32 +81,44 @@ end Gather
 
 /-! ## Scatter-add
 
-`Tensor.scatterAdd src srcMap dst dstMap` adds the entries of `src` read through `srcMap` into
-`dst` at the locations of `dstMap`; the destination layout may be non-injective, and repeated
-locations accumulate in logical traversal order (`TensorScatterAddOps`). `View.scatterAdd` is the
-same for views of vectors. -/
+`Tensor.scatterAdd dst map src` is the indirect scatter-add: `dst` with, for `k = 0, 1, …, m - 1` in this order,
+`src[k]` added at the position `map.get k` of a lookup map `LookupMap m n` (`Tensor/Lookup.lean`, a table of any
+storage), with `X`'s `+` and the accumulator on the left. A position that the table repeats accumulates, and the
+update is in place when `dst` is exclusive. It is one line, a call of `Tensor.Internal.scatterAdd`
+(`Tensor/Internal/ScatterAdd/Dispatch.lean`): the size rule and one match on the storage of the table run one kernel
+at `UInt32`, `UInt64` or `Nat` entries, the shared block loop `ArrayType.Internal.blocksLoop` with the element
+operation `ArrayType.Internal.addElem` (`Storage/Internal/Scatter.lean`). Its law is `Lemmas.getElem_scatterAdd`, the
+order-independent sum at a commutative monoid: `dst[i] + ∑ k with map.get k = i, src[k]`.
+
+`View.scatterAdd` is the affine scatter-add: the entries of a source view added into a destination view through their
+layouts, which may repeat a location, accumulated in logical traversal order (`TensorScatterAddOps`). -/
 
 section Scatter
+
+variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat}
+  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+
+/-- `dst` with `src[k]` added at the position `map.get k`, for `k = 0, 1, …, m - 1` in order, with `X`'s `+` and the
+accumulator on the left: a repeated position accumulates. In place when `dst` is exclusive. -/
+@[inline] def scatterAdd [Add X] {m n : Nat} (dst : X^[n]) (map : LookupMap m n) (src : X^[m]) : X^[n] :=
+  Internal.scatterAdd dst map src
+
+end Scatter
+
+section ViewScatter
 
 variable {Ks : Type} {K : Type} [Add K] [ArrayType Ks K]
   [HasDefaultFlatRepr K Ks] [TensorScatterAddOps Ks K]
 
-/-- Scatter-add scalar tensor values through arbitrary source and destination layouts.
-
-The destination layout may be non-injective; repeated locations accumulate in logical traversal
-order. -/
-def scatterAdd {m n : Nat} {r : Rank} {shape : Shape r}
-    (src : K^[n]) (srcMap : Layout shape h(n))
-    (dst : K^[m]) (dstMap : Layout shape h(m)) : K^[m] :=
-  TensorScatterAddOps.tensorScatterAdd (Ks := Ks) (K := K) src srcMap dst dstMap
-
-/-- Scatter-add from a scalar source view into a scalar destination view backed by packed vectors. -/
+/-- Scatter-add from a scalar source view into a scalar destination view backed by packed vectors, through their
+layouts: the destination layout may be non-injective, and repeated locations accumulate in logical traversal
+order (`TensorScatterAddOps.tensorScatterAdd`). -/
 def View.scatterAdd {m n nJ : Nat} {J : Type} {r : Rank} {shape : Shape r}
     [IndexType J nJ] [TensorIndexType J nJ r shape]
     (src : View K J (Fin n)) (dst : View K J (Fin m)) : K^[m] :=
-  Tensor.scatterAdd src.data src.layout dst.data dst.layout
+  TensorScatterAddOps.tensorScatterAdd (Ks := Ks) (K := K) src.data src.layout dst.data dst.layout
 
-end Scatter
+end ViewScatter
 
 /-! ## Ragged tensors
 

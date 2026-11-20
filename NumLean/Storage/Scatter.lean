@@ -22,7 +22,13 @@ They are `@[inline]` definitions, not class fields: there is no `implemented_by`
 store of `Storage/IndexInteger.lean`, so they cannot be in `Interface/ArrayType.lean`, which the storages import.
 Their laws (`size_scatterBlocks`, `get_scatterBlocks`, `get_scatterAddBlocks`, `get_scatterBlocks_of_injective`,
 `get_scatterBlocks_of_forall_ne`, …) are in `Storage/ScatterLemmas.lean`, in the namespace `ArrayType`; the loops
-(`writeBlock`, `addBlock`, `blocksLoop`, `pushBlock`) and their laws are in `Storage/Internal/Scatter.lean`.
+(`writeBlock`, `addBlock`, `addElem`, `blocksLoop`, `pushBlock`) and their laws are in `Storage/Internal/Scatter.lean`.
+
+**One loop.** Every scatter of the library runs `ArrayType.Internal.blocksLoop`: `scatterBlocks` and
+`scatterAddBlocks` (with the block operations `writeBlock` and `addBlock`), and so the scatters of `SparseVector`
+(`SparseVector.toDense`, `axpy`, `CscMatrix.toDense`); and the scatter-add of whole elements, with the element
+operation `addElem` (`X`'s `+`, the accumulator on the left): `Tensor.scatterAdd` (`Tensor/Internal/ScatterAdd/`) and,
+through its kernel at `dst := replicate 0`, `CooTensor.toDense` and `CooTensor.compress`.
 -/
 
 @[expose] public section

@@ -70,10 +70,11 @@ def floatDestination : Tensor Float (Fin 2) := Tensor.ofVector #v[0, 10]
 /-- The result is one only for the documented left-to-right logical traversal:
 `((0 + 1e16) + -1e16) + 1`. -/
 def floatScatter : Tensor Float (Fin 2) :=
-  Tensor.scatterAdd floatSource sourceMap floatDestination collisionMap
+  (floatSource.mkView sourceMap (J := Fin 3)).scatterAdd (floatDestination.mkView collisionMap)
 
 def floatScalarScatter : Tensor Float (Fin 1) :=
-  Tensor.scatterAdd (Tensor.ofVector #v[4]) scalarMap (Tensor.ofVector #v[3]) scalarMap
+  ((Tensor.ofVector #v[4] : Tensor Float (Fin 1)).mkView scalarMap (J := Unit)).scatterAdd
+    ((Tensor.ofVector #v[3] : Tensor Float (Fin 1)).mkView scalarMap)
 
 def c (re im : Float) : Complex64 := ⟨re, im⟩
 
@@ -82,7 +83,7 @@ def complexSource : Tensor Complex64 (Fin 3) :=
 def complexDestination : Tensor Complex64 (Fin 2) :=
   Tensor.ofVector #v[c 10 20, c 30 40]
 def complexScatter : Tensor Complex64 (Fin 2) :=
-  Tensor.scatterAdd complexSource sourceMap complexDestination collisionMap
+  (complexSource.mkView sourceMap (J := Fin 3)).scatterAdd (complexDestination.mkView collisionMap)
 
 /-- Bucket gathering of packed complex particle values uses the generic `TensorType` kernel at
 `Buffer Complex64`. -/

@@ -56,7 +56,7 @@ theorem toDenseArray_eq (indices : IndexArray nnz) (hb : indices.Bounded nI)
   unfold toDenseArray
   split
   · rename_i d hd
-    have hn := (fit_of_scatterAddKernel_eq_some s hs values _ hd).2.2.2.2
+    have hn := (fit_of_scatterAddKernel_eq_some s hs values _ hd).2.2.2
     apply Tensor.Lemmas.ext
     intro i
     rw [getElem_scatterAddKernel s hs values _ hd i, toDenseFormula, Tensor.Lemmas.getElem_ofFn, condFold]

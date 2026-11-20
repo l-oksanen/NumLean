@@ -4,6 +4,7 @@ public import NumLean.Sparse.Internal.SparseVector.Kernels
 public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Tensor.RadixSort
 public import NumLean.Tensor.Internal.LookupMap.Read
+public import NumLean.Tensor.Internal.ScatterAdd.Kernels
 
 /-!
 # `CooTensor.toDense`: the scatter-add kernel
@@ -12,15 +13,17 @@ The kernel of `CooTensor.toDense` (`NumLean/Sparse/CooTensor.lean`), on the stor
 values, so that it does not mention `CooTensor`. It starts from `Tensor.replicate 0` and, for the
 entries `k = 0, 1, …` in this order, reads the entry `values[k]` and the entry `out[indices[k]]` as
 whole `X`s (`HasFlatRepr.uget` at the `USize` offsets `k * nX` and `indices[k] * nX`), and writes
-`out[indices[k]] + values[k]` back (`HasFlatRepr.uset`), with `X`'s `+` and the accumulator on the left. The loop
-is `ArrayType.Internal.blocksLoop` of width `nX`, whose block operation is `addElem`; it is not `scatterAddBlocks`
-at `a = 1`, which adds with `K`'s `*` and `+` and the accumulator on the right (see `addElem`).
+`out[indices[k]] + values[k]` back (`HasFlatRepr.uset`), with `X`'s `+` and the accumulator on the left. It is the
+kernel of `Tensor.scatterAdd`, `Tensor.Internal.scatterAddKernel` (`Tensor/Internal/ScatterAdd/Kernels.lean`), at
+`dst := replicate 0`: the loop is `ArrayType.Internal.blocksLoop` of width `nX`, whose block operation is
+`ArrayType.Internal.addElem`; it is not `scatterAddBlocks` at `a = 1`, which adds with `K`'s `*` and `+` and the
+accumulator on the right (see `addElem`).
 A repeated position therefore accumulates exactly as the fold `condFold` does, and the result is the
 one of the fold for every `X`, floats included. It is the sequential law of a scatter-add that allows
 collisions, applied in the order of the table.
 
 The target index type is any `IndexType I' nI'`, so that `compress` can use the kernel with
-`I' = Fin nnz'`. The size test is made once, before the loop (`SparseVector.Internal.ScatterFit`): the
+`I' = Fin nnz'`. The size test is made once, before the loop (`ArrayType.ScatterFit`): the
 kernel returns `none` (the caller runs the formula) if a size does not fit a `USize`. The entries
 being positions below `nI` (`hb`) is a hypothesis of the kernel.
 
@@ -45,38 +48,18 @@ universe u v
 variable {Ks : Type u} {K : Type v} [ArrayType Ks K] {ι : Type} [IndexInteger ι]
   {X : Type*} {nX nI nnz : Nat} [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX] [Add X]
 
-/-- **The element operation of the scatter-add.** `out` with the block of `nX` scalars at `dst`, read as one
-`X` `o`, replaced by `o + e`, where `e` is the `X` at `src` of `vals`: both read with `HasFlatRepr.uget` and the
-sum written with `HasFlatRepr.uset`, at the `USize` offsets that `ArrayType.Internal.blocksLoop` forms, with
-`X`'s own `+` and the accumulator on the left. It is a block operation of `blocksLoop` (`w = nX`, `hw`), but not
-`ArrayType.Internal.addBlock` at `a = 1`: that adds the components with `K`'s `*` and `+`, `1 * v + o`, with the
-accumulator on the right, which is not `X`'s `+` (no law of `X` says they agree, and at `Float64` the bits
-differ for `-0.0`). -/
-@[inline] def addElem (vals : Ks) (src dst w : USize) (hw : w.toNat = nX) (m : Nat)
-    (hsrc : src.toNat + w.toNat ≤ ArrayType.size vals) (_hv : ArrayType.size vals < USize.size)
-    (hdst : dst.toNat + w.toNat ≤ m) (_hm : m < USize.size) (out : Ks)
-    (hout : ArrayType.size out = m) : { o : Ks // ArrayType.size o = m } :=
-  have h1 : src.toNat + nX ≤ ArrayType.size vals := hw ▸ hsrc
-  have h2 : dst.toNat + nX ≤ ArrayType.size out := by rw [hout]; exact hw ▸ hdst
-  let e : X := HasFlatRepr.uget vals src h1
-  let o : X := HasFlatRepr.uget out dst h2
-  ⟨HasFlatRepr.uset out dst (o + e) h2, by rw [HasFlatRepr.uset_eq, HasFlatRepr.size_set]; exact hout⟩
-
 variable {I : Type*} [IndexType I nI]
 
 /-- The dense tensor with the stored values `vals` added at the positions `s`, in order, into
-`replicate 0`; `none` when a size does not fit a `USize` (the caller then runs the formula). `hb`:
-every entry of `s` is a position below `nI`. -/
+`replicate 0`: the scatter-add kernel `Tensor.Internal.scatterAddKernel` (`Tensor/Internal/ScatterAdd/Kernels.lean`)
+at `dst := replicate 0`, read on the index type `I`. `none` when a size does not fit a `USize` (the caller then
+runs the formula). `hb`: every entry of `s` is a position below `nI`. -/
 @[specialize] def scatterAddKernel [Zero X] (s : Store ι) (hs : size s = nnz)
     (vals : Tensor X (Fin nnz))
     (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) : Option (Tensor X I) :=
-  if h : ScatterFit nX nI nnz then
-    let out := Tensor.replicate (X := X) (I := I) (0 : X)
-    let r := ArrayType.Internal.blocksLoop s vals.data nX nnz (nI * nX) hs vals.size_data
-      (fun k hk => by have := hb k hk; exact Nat.mul_add_le_mul_of_lt _ this) h.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2
-      (addElem (X := X)) 0 out.data out.size_data
-    some ⟨r.1, r.2⟩
-  else none
+  match Tensor.Internal.scatterAddKernel s hs (Tensor.replicate (X := X) (I := Fin nI) (0 : X)) vals hb with
+  | some d => some ⟨d.data, d.size_data⟩
+  | none => none
 
 end CooTensor.Internal
 

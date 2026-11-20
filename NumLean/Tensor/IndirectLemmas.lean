@@ -15,6 +15,7 @@ public import Mathlib.Data.Fin.Tuple.Sort
 The theorems about `Tensor/Indirect.lean`, in the namespace `NumLean.Tensor.Lemmas`:
 
 * `getElem_gather`: entry `i` of `gather xs map` is `xs[map.get i]`;
+* `getElem_scatterAdd`: entry `i` of `dst.scatterAdd map src` is `dst[i] + ∑ k with map.get k = i, src[k]`;
 * `getNat!_data_eq`: the entry of a `UInt64` tensor as a word of its data;
 * `Ragged.mk?_eq_some`, `mk?_eq_none` and the segment lemmas of `Ragged` (`start_le_finish`,
   `finish_le_nValues`, `start_add_segmentLength`, `segment_data`, `segment_layout`,
@@ -54,6 +55,26 @@ theorem getElem_gather {m n : Nat} (xs : X^[n]) (map : LookupMap m n) (i : Fin m
   exact (get_data_eq_getElem_flat _ _ _).trans h
 
 end Gather
+
+/-! ## Scatter-add through a lookup map -/
+
+section Scatter
+
+variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat}
+  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+
+/-- At a commutative monoid, entry `i` of `dst.scatterAdd map src` is `dst[i]` plus the sum of the entries of `src`
+that the map sends to `i`. The order in which the run-time loop adds them (table order, the accumulator on the left,
+`Tensor.Internal.getElem_scatterAdd`) does not show here. -/
+theorem getElem_scatterAdd [AddCommMonoid X] {m n : Nat} (dst : X^[n]) (map : LookupMap m n) (src : X^[m])
+    (i : Fin n) :
+    (dst.scatterAdd map src)[i] = dst[i] + ∑ k : Fin m with map.get k = i, src[k] := by
+  rw [scatterAdd, Internal.getElem_scatterAdd, Finset.sum_filter, ← Fin.foldl_add_eq_add_sum]
+  congr 1
+  funext acc k
+  split_ifs <;> simp
+
+end Scatter
 
 /-! ## Words of a tensor of `UInt64` -/
 

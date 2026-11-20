@@ -49,6 +49,9 @@ public import NumLean.Tensor.Internal.RadixSort
 public import NumLean.Tensor.Internal.RadixSortSpec
 public import NumLean.Tensor.Internal.ReadBlock
 public import NumLean.Tensor.Internal.RealAction
+public import NumLean.Tensor.Internal.ScatterAdd.Dispatch
+public import NumLean.Tensor.Internal.ScatterAdd.Kernels
+public import NumLean.Tensor.Internal.ScatterAdd.KernelsSpec
 public import NumLean.Tensor.LinAlg
 public import NumLean.Tensor.LinAlgLemmas
 public import NumLean.Tensor.Lookup
@@ -74,7 +77,8 @@ functions only), in the `…Lemmas` file next to its API file.
   (`ofVector`/`toVector`, `ofArray`/`toArray`, `atLayout`), `reindex` and `reshape`.
 * `Operations.lean`: `curry`/`uncurry`, `push`/`append`/`appendRows`, `transpose`/`transposeBlocks`, the kernel maps and
   reductions (`map`, `zipWith`, `mapMax`, `mapSum`, `cmap`, …), `maxEntry`/`minEntry`, `re`/`im`/`ofReal`.
-* `Indirect.lean`: `gather` (through a `LookupMap`), `scatterAdd`, `countOffsets`, `StableSortOf`, ragged
+* `Indirect.lean`: `gather` and `scatterAdd` (through a `LookupMap`), `View.scatterAdd` (through the layouts of two
+  views), `countOffsets`, `StableSortOf`, ragged
   tensors `Ragged X nSegments nValues`, stable bucketing `bucket?`/`Bucketed`.
 * `LinAlg.lean`: `dot`, `sum`, the products `vecMatMul`, `matVecMul`, `matMul`, `outer`, the batched and
   conjugated products, and the same for views.
@@ -88,7 +92,8 @@ functions only), in the `…Lemmas` file next to its API file.
 
 
 `Internal/` has the flat access (`flat`, `uget`, `uset`), the notation elaborators, the kernel and
-product entry proofs, the bucketing proofs and the compressed, gather, lookup-map composition, count-offsets and radix-sort kernels.
+product entry proofs, the bucketing proofs and the compressed, gather, scatter-add (`Internal/ScatterAdd/`), lookup-map
+composition, count-offsets and radix-sort kernels.
 -/
 
 @[expose] public section

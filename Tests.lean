@@ -160,6 +160,7 @@ public import Tests.Sparse.SparseVector
 public import Tests.IR.SparseVectorIR
 public import Tests.IR.GatherIR
 public import Tests.IR.LookupMapIR
+public import Tests.IR.ScatterAddIR
 public import Tests.Sparse.CooTensor
 public import Tests.IR.CooTensorIR
 public import Tests.Sparse.CsrMatrix
@@ -185,6 +186,7 @@ public import Tests.Storage.IndexArraySearchRun
 public import Tests.Sparse.SparseVectorRun
 public import Tests.Sparse.SparseVectorOpsRun
 public import Tests.Tensor.GatherRun
+public import Tests.Tensor.ScatterAdd
 public import Tests.Sparse.SparseVectorAddRun
 public import Tests.Storage.IndexIntegerRun
 public import Tests.Sparse.CooTensorRun
@@ -243,6 +245,7 @@ def main : IO Unit := do
   NumLean.Tests.SparseVector.run
   NumLean.Tests.SparseVectorOps.run
   unsafe NumLean.Tests.Gather.run
+  unsafe NumLean.Tests.ScatterAdd.run
   NumLean.Tests.SparseVectorAdd.run
   NumLean.Tests.CooTensor.run
   NumLean.Tests.CooTensorCompress.run

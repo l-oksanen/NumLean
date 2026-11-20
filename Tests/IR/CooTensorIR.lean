@@ -16,8 +16,9 @@ kernel in a copy specialised to that width: the family of the dispatch has no cl
 object, the loops of the 32-bit and 64-bit branches read the packed words of the indices directly and
 do not box, and the add of an entry into the output is one `Float.add`. `checkDispatch` asserts the shape (one
 size test, the formula once in the cold branch, one specialised kernel per storage) and holds the 32-bit and
-64-bit loops to the hot-path preset, with no exemption beyond the cold size test: the scatter-add is
-`ArrayType.Internal.blocksLoop` with the element operation `CooTensor.Internal.addElem`, which reads and writes a
+64-bit loops to the hot-path preset, with no exemption beyond the cold size test: the scatter-add is the kernel of
+`Tensor.scatterAdd` (`Tensor.Internal.scatterAddKernel` at `dst := replicate 0`),
+`ArrayType.Internal.blocksLoop` with the element operation `ArrayType.Internal.addElem`, which reads and writes a
 whole `X` with `HasFlatRepr.uget` and `uset` at the `USize` offsets `k * nX` and `indices[k] * nX` that
 `blocksLoop` forms, so the loop has no `Nat` multiply. The test of the loop is on `USize`.
 -/
@@ -72,7 +73,8 @@ returns once, at its exit), `Nat.decLt` (`0 < n` of the run numbering, once), `B
 one allocation of the run store), and the two `Nat` operations of the copies at the `Nat` storage and digit
 path: `Nat.beq` (the run loop compares the keys of a `Nat` input store) and `Nat.land` (the digits of the pass
 that the kernel takes on `Nat`s only where `nI > USize.size`). The sort is the copy that `sortProbe` checks, and the
-scatter-add loop at `Float64` is the copy of `toDenseProbe`: the specialiser reuses them, so this family only
+scatter-add at `Float64` is the copy of `toDenseProbe` (the kernel of `Tensor.scatterAdd`,
+`Tensor.Internal.scatterAddKernel`, whose loop is `blocksLoop`): the specialiser reuses them, so this family only
 calls them. The gather of the digits in each pass of the sort (`Tensor.gather`, specialised into `radixLoop`) has its
 cold branch `Tensor.Internal.gatherFormula` in the family as well, with `Nat` arithmetic in its loops: it is the fallback
 where a size does not fit a `USize`, as `compressFormula` is, and is not walked as a loop of the kernel
@@ -98,7 +100,7 @@ run_meta do
         Lean.throwError "{d.name} mentions `{needle}`:\n{text}"
   assertIRHas ``compressProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
     "UInt32.decEq", "UInt64.decEq", "NumLean.Tensor.Internal.radixSortAt?",
-    "NumLean.ArrayType.Internal.blocksLoop"]
+    "NumLean.Tensor.Internal.scatterAddKernel"]
     (family := true)
   checkDispatch ``compressProbe ``CooTensor.Internal.compressFormula
     (coldSize ++ ["Nat.mul", "ctor_0[Prod.mk]", "Nat.decLt", "ByteArray.emptyWithCapacity", "Nat.land", "Nat.beq"]) (coldInstances := true)
