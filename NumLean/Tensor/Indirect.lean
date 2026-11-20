@@ -26,7 +26,7 @@ public import NumLean.Tensor.Internal.CountOffsetsDispatch
 Reading and writing tensors through index maps that a `Layout` cannot express:
 
 * `gather xs map` through a packed lookup map `LookupMap m n` (`Tensor/Lookup.lean`): the tensor with entry `i` equal to `xs[map.get i]`;
-* `gatherAt xs idx h` through an `IndexArray` of any storage, and `IndexArray.gather x map`, the gather of an
+* `gatherAt xs idx h` (checked form `gatherAt? xs idx`) through an `IndexArray` of any storage, and `IndexArray.gather x map`, the gather of an
   index array through a lookup map;
 * `scatterAdd src srcMap dst dstMap` and `View.scatterAdd`: add entries into a destination through
   layouts that may repeat a location;
@@ -80,7 +80,7 @@ entries are below the length `n` of `xs` (`h`): the same gather with the index a
 type, so a caller specialises it, as for `IndexArray.foldl`. The size rule and one match on the storage of
 `idx` run one kernel (`Internal/GatherAt/Kernels.lean`, spec in `Internal/GatherAt/Spec.lean`) at `UInt32`,
 `UInt64` or `Nat`, built like `copyGatherImpl` (one `ArrayType.ofFnBlocks`, the reads unchecked); the cold
-formula runs where a size does not fit a `USize`. Its meaning is the theorem `Lemmas.getElem_gatherAt`.
+formula runs where a size does not fit a `USize`. Its meaning is the theorem `Lemmas.getElem_gatherAt`; `gatherAt?` checks `h` at run time.
 
 `IndexArray.gather x map` is the index array of the entries `x[map.get i]`, `i < m`, for a `LookupMap m n` and an
 `IndexArray n` of any storage and any values: the same gather with an index array as the source in place of a
@@ -101,6 +101,13 @@ the gather kernel at the entry type of the storage. -/
 @[inline] def gatherAt [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : Tensor X (Fin n))
     (idx : IndexArray m) (h : idx.Bounded n) : Tensor X (Fin m) :=
   Internal.gatherAt xs idx h
+
+/-- The checked form of `gatherAt`: `some (gatherAt xs idx h)` when the entries of `idx` are below `n` (decided by the
+loop `IndexArray.isBounded`), `none` otherwise. Its meaning is `Lemmas.gatherAt?_eq_some` and
+`Lemmas.gatherAt?_eq_none`. -/
+@[inline] def gatherAt? [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : Tensor X (Fin n))
+    (idx : IndexArray m) : Option (Tensor X (Fin m)) :=
+  if h : idx.Bounded n then some (gatherAt xs idx h) else none
 
 attribute [irreducible] gatherAt
 

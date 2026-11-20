@@ -2535,6 +2535,8 @@ s3 (`IndexArray`), every theorem about `IndexArray` is now in `NumLean.IndexArra
 - `Storage/Internal/IndexArray/Storage.lean`: `IndexArray.lt_foldl_succMax`, `IndexArray.getElem_lt_succMax` (about `Array Nat`, side condition of `ofArray`) → `IndexArray.Internal.lt_foldl_succMax`, `IndexArray.Internal.getElem_lt_succMax`.
 - Docstrings: the narration of the module docstring of `IndexArray.lean` (the quotient, no normal form, how `set`/`push`/`append` re-pack, reading an entry) moved to `Storage/Internal/IndexArray/Storage.lean`; "who sees the storage" and the template to `Storage/Internal/IndexArray/Dispatch.lean`.
 
+s4 (additions, item 6; no renames): `IndexArray.ofFn?`, `IndexArray.map?` (`Storage/IndexArray.lean`), `Tensor.gatherAt?` (`Tensor/Indirect.lean`), with `IndexArray.Lemmas.ofFn?_eq_some`, `ofFn?_eq_none`, `map?_eq_some`, `map?_eq_none` (`Storage/IndexArrayLemmas.lean`) and `Tensor.Lemmas.gatherAt?_eq_some`, `gatherAt?_eq_none` (`Tensor/IndirectLemmas.lean`). Tests: `Tests/Storage/IndexArray.lean`, `Tests/Tensor/Gather.lean` (examples), `Tests/Storage/IndexArrayRun.lean` (`checkChecked`), `Tests/Tensor/GatherRun.lean` (`checkChecked`).
+
 #### 3. Moved, renamed and deleted files
 
 (Appended by the steps.)
@@ -2563,6 +2565,8 @@ s3: no file is created or deleted. `NumLean/Tensor/Compressed.lean` imports `Sto
 (Appended by the steps: the build output of each step.)
 
 s3: `lake build NumLeanAll Tests` succeeds (8460 jobs, no warning in the rebuilt modules). The script of rubric check 14 prints no theorem for `NumLean.IndexArray`, `.Sorted` and `.Bounded`, and only the four fields for `.OffsetsValid`.
+
+s4: `lake build NumLean.Storage.IndexArrayLemmas NumLean.Tensor.IndirectLemmas Tests.Storage.IndexArray Tests.Storage.IndexArrayRun Tests.Tensor.Gather Tests.Tensor.GatherRun` succeeds, no new warning.
 
 ## Phase 7: Names, layout, records
 

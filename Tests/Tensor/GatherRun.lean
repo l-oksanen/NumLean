@@ -65,7 +65,17 @@ unsafe def checkGather (m n bound seed : Nat) (hn : 0 < n) (hb : n ≤ bound) : 
       check (got.1.toBits == want.1.toBits && got.2.toBits == want.2.toBits)
         s!"gatherAt pairs at {k} (m = {m}, n = {n}, width {w})"
 
+/-- `gatherAt?`: `some` with the entries of `gatherAt` when the indices are below `n`, `none` when one is not. -/
+def checkChecked : IO Unit := do
+  let xs : Tensor Float64 (Fin 5) := Tensor.ofFn fun i => 10 * i.1.toFloat
+  match xs.gatherAt? (IndexArray.ofArray #[4, 0, 2]) with
+  | some ys =>
+    check (ys[(0 : Fin 3)] == 40 && ys[(1 : Fin 3)] == 0 && ys[(2 : Fin 3)] == 20) "gatherAt? some"
+  | none => throw (IO.userError "IndexArray test failed: gatherAt? returned none")
+  check (xs.gatherAt? (IndexArray.ofArray #[4, 5, 2])).isNone "gatherAt? none"
+
 unsafe def run : IO Unit := do
+  checkChecked
   for m in [0, 1, 300] do
     for n in [1, 7, 300] do
       for bound in [2 ^ 31, 2 ^ 40, 2 ^ 70] do

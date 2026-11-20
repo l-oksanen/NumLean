@@ -265,6 +265,18 @@ def checkExtract (n bound seed : Nat) (hb : 0 < bound) : IO Unit := do
         check (width y == w) s!"extract {start} {len}: width {width y}, expected {w}"
         check (agrees x xm) "extract leaves the array unchanged"
 
+/-- The checked forms `ofFn?` and `map?`: `some` with the entries when the bound holds, `none` when it does not. -/
+def checkChecked : IO Unit := do
+  match IndexArray.ofFn? (n := 3) 10 (fun j => 2 * j.1 + 1) with
+  | some x => check (x.toList == [1, 3, 5]) "ofFn? some: entries"
+  | none => throw (IO.userError "IndexArray test failed: ofFn? returned none")
+  check (IndexArray.ofFn? (n := 3) 5 (fun j => 2 * j.1 + 1)).isNone "ofFn? none"
+  let x := IndexArray.ofArray #[1, 2, 3]
+  match x.map? 10 (· * 3) with
+  | some y => check (y.toList == [3, 6, 9]) "map? some: entries"
+  | none => throw (IO.userError "IndexArray test failed: map? returned none")
+  check (x.map? 9 (· * 3)).isNone "map? none"
+
 def run : IO Unit := do
   for n in [0, 1, 2, 7, 300] do
     for bound in [1, 1000, 2 ^ 31, 2 ^ 40, 2 ^ 63, 2 ^ 70] do
@@ -306,6 +318,7 @@ def run : IO Unit := do
   for (n, bound) in [(1, 5), (300, 2 ^ 31 - 1), (300, 2 ^ 31), (300, 2 ^ 63 - 1), (300, 2 ^ 63 + 1)] do
     if hb : 0 < bound then checkRandomSets n bound (n + bound) 600 hb else throw (IO.userError "bound")
   checkWidths
+  checkChecked
   for n in [0, 1, 2, 7, 100] do
     checkPushAppend n
 

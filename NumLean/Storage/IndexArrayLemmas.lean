@@ -13,6 +13,7 @@ obligations `Lemmas.ext`, `Lemmas.isBounded_eq_true_iff`, `Lemmas.isSorted_eq_tr
 
 * Meaning of the loops: `foldl_eq_finFoldl`, `foldl_eq_foldl_toList`, `getElem_map`, `toList_map`,
   `findSorted_eq_some_spec`, `findSorted_eq_some_iff`, `findSorted_eq_none_iff`, `findSorted_getElem`.
+* Checked forms: `ofFn?_eq_some`, `ofFn?_eq_none`, `map?_eq_some`, `map?_eq_none`.
 * Entries: `getElem_ofFn`, `getElem_ofArray`, `getElem_set`, `getElem_push`, `getElem_append`,
   `getElem_extract`, and the lists `toList_set`, `toList_push`, `toList_append`, `toList_extract`,
   `toList_injective`.
@@ -261,6 +262,26 @@ theorem sorted_iff_adjacent (x : IndexArray n) (start stop : Nat) :
         simpa [hkn, show k < n by omega] using h k (by omega) (by omega)) hij
     have this' : x[i.1]'i.2 < x[j.1]'j.2 := by simpa [i.2, j.2] using this
     exact this'
+
+/-- `ofFn?` is `some (ofFn bound f h)` when every entry is below `bound`. -/
+theorem ofFn?_eq_some (bound : Nat) (f : Fin n → Nat) (h : ∀ i, f i < bound) :
+    ofFn? bound f = some (ofFn bound f h) := by
+  simp [ofFn?, h]
+
+/-- `ofFn?` is `none` when some entry is not below `bound`. -/
+theorem ofFn?_eq_none (bound : Nat) (f : Fin n → Nat) (h : ¬ ∀ i, f i < bound) :
+    ofFn? bound f = none := by
+  simp [ofFn?, h]
+
+/-- `map?` is `some (map bound f x h)` when every `f x[i]` is below `bound`. -/
+theorem map?_eq_some (bound : Nat) (f : Nat → Nat) (x : IndexArray n)
+    (h : ∀ i : Fin n, f x[i] < bound) : map? bound f x = some (map bound f x h) := by
+  simp [map?, h]
+
+/-- `map?` is `none` when some `f x[i]` is not below `bound`. -/
+theorem map?_eq_none (bound : Nat) (f : Nat → Nat) (x : IndexArray n)
+    (h : ¬ ∀ i : Fin n, f x[i] < bound) : map? bound f x = none := by
+  simp [map?, h]
 
 namespace OffsetsValid
 

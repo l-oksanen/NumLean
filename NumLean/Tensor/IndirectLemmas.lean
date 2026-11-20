@@ -15,7 +15,7 @@ public import Mathlib.Data.Fin.Tuple.Sort
 The theorems about `Tensor/Indirect.lean`, in the namespace `NumLean.Tensor.Lemmas`:
 
 * `getElem_gather`: entry `i` of `gather xs map` is `xs[map.get i]`;
-* `getElem_gatherAt`, `IndexArray.Lemmas.getElem_gather`, `IndexArray.Lemmas.Bounded.gather`: the gathers through and of an
+* `getElem_gatherAt`, `gatherAt?_eq_some`, `gatherAt?_eq_none` (the checked form), `IndexArray.Lemmas.getElem_gather`, `IndexArray.Lemmas.Bounded.gather`: the gathers through and of an
   index array; `getNat!_data_eq`: the entry of a `UInt64` tensor as a word of its data;
 * `offsetsValid_iff`, `offsetsValid?_eq_true`, and the segment lemmas of `Ragged` (`start_le_finish`,
   `finish_le_nValues`, `start_add_segmentLength`, `segment_data`, `segment_layout`,
@@ -81,6 +81,16 @@ variable {X : Type} {Ks : Type} {K : Type} {nX n m : Nat} [HasDefaultFlatRepr X 
     (xs.gatherAt idx h)[k] = xs[(⟨idx[k], h k⟩ : Fin n)] := by
   unfold gatherAt
   exact Internal.getElem_gatherAt xs idx h k
+
+/-- `gatherAt?` is `some (gatherAt xs idx h)` when the entries of `idx` are below `n`. -/
+theorem gatherAt?_eq_some [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : Tensor X (Fin n))
+    (idx : IndexArray m) (h : idx.Bounded n) : xs.gatherAt? idx = some (xs.gatherAt idx h) := by
+  simp [gatherAt?, h]
+
+/-- `gatherAt?` is `none` when some entry of `idx` is not below `n`. -/
+theorem gatherAt?_eq_none [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : Tensor X (Fin n))
+    (idx : IndexArray m) (h : ¬ idx.Bounded n) : xs.gatherAt? idx = none := by
+  simp [gatherAt?, h]
 
 /-- Entry `i` of `gather` is the entry of `x` at the position that `map` holds at `i`. -/
 @[simp] theorem _root_.NumLean.IndexArray.Lemmas.getElem_gather (x : IndexArray n) (map : Tensor.LookupMap m n)

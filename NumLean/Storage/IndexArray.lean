@@ -12,9 +12,9 @@ The indices and pointers of the sparse formats. The storage of an array (32-bit 
 `Nat`s) is invisible in the logic: two arrays with the same entries are equal, and statements speak the
 entries `x[i] : Nat`.
 
-* `IndexArray n`, `get` (`x[i]`), `ofFn bound f h`, `ofArray`, `set`, `push`, `append`, `extract`,
+* `IndexArray n`, `get` (`x[i]`), `ofFn bound f h` and its checked form `ofFn?`, `ofArray`, `set`, `push`, `append`, `extract`,
   `toList`.
-* The loops `foldl`, `map`, and the tests `isBounded`, `isSorted`, `findSorted`, `isOffsetsValid`, each
+* The loops `foldl`, `map` (checked form `map?`), and the tests `isBounded`, `isSorted`, `findSorted`, `isOffsetsValid`, each
   one call of its kernel.
 * The predicates `Bounded`, `Sorted` and the structure `OffsetsValid`, decided by the tests (`Decidable`
   instances), and `DecidableEq`, `Inhabited`, `Repr`.
@@ -52,9 +52,16 @@ instance : GetElem (IndexArray n) Nat Nat (fun _ i => i < n) where
   getElem x i h := x.get ⟨i, h⟩
 
 /-- The array of the entries `f i`, all below `bound`. The storage is chosen from the bound: 32-bit
-words if `bound ≤ 2 ^ 31`, 64-bit words if `bound ≤ 2 ^ 63`, `Nat`s otherwise. -/
+words if `bound ≤ 2 ^ 31`, 64-bit words if `bound ≤ 2 ^ 63`, `Nat`s otherwise. `ofFn?` checks `h` at run time. -/
 @[inline] def ofFn (bound : Nat) (f : Fin n → Nat) (h : ∀ i, f i < bound) : IndexArray n :=
   Quot.mk _ (Storage.ofFn n bound f h)
+
+/-- The checked form of `ofFn`: `some (ofFn bound f h)` when every `f i` is below `bound` (one compiled loop over
+the `n` values, `Nat.decideForallFin`), `none` otherwise. Its meaning is `Lemmas.ofFn?_eq_some` and
+`Lemmas.ofFn?_eq_none`. -/
+@[inline] def ofFn? (bound : Nat) (f : Fin n → Nat) : Option (IndexArray n) :=
+  haveI := Nat.decideForallFin n fun i : Fin n => f i < bound
+  if h : ∀ i, f i < bound then some (ofFn bound f h) else none
 
 /-- The array with the entries of `a`; the storage is chosen from one plus its largest entry,
 computed in one pass. -/
@@ -114,10 +121,16 @@ words for the 32-bit and 64-bit storages. Its meaning is `Lemmas.foldl_eq_finFol
 the bound as in `ofFn`: 32-bit words if `bound ≤ 2 ^ 31`, 64-bit words if `bound ≤ 2 ^ 63`, `Nat`s
 otherwise. One comparison of `n` with `USize.size`, one match on the storage of `x`, then one loop that
 writes the output words once each, on unboxed words for the 32-bit and 64-bit storages. Its entries are
-`Lemmas.getElem_map`. -/
+`Lemmas.getElem_map`. `map?` checks `h` at run time. -/
 @[inline] def map (bound : Nat) (f : Nat → Nat) (x : IndexArray n)
     (h : ∀ i : Fin n, f x[i] < bound) : IndexArray n :=
   Internal.map bound f x h
+
+/-- The checked form of `map`: `some (map bound f x h)` when every `f x[i]` is below `bound` (one compiled loop),
+`none` otherwise. Its meaning is `Lemmas.map?_eq_some` and `Lemmas.map?_eq_none`. -/
+@[inline] def map? (bound : Nat) (f : Nat → Nat) (x : IndexArray n) : Option (IndexArray n) :=
+  haveI := Nat.decideForallFin n fun i : Fin n => f x[i] < bound
+  if h : ∀ i : Fin n, f x[i] < bound then some (map bound f x h) else none
 
 /-- The entries as a list. -/
 def toList (x : IndexArray n) : List Nat := List.ofFn (fun i : Fin n => x[i])

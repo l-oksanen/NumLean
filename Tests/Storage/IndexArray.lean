@@ -54,6 +54,21 @@ example (x : IndexArray 5) (h : x.Sorted 0 5) (hn : x.findSorted 0 5 3 = none) (
 example (x : IndexArray 5) (k : Fin 5) (hk : x.findSorted 2 9 7 = some k) : x[k] = 7 :=
   (IndexArray.Lemmas.findSorted_eq_some_spec hk).2.2
 
+/-- The checked forms are the proof-taking forms when the bound holds, and `none` when it does not. -/
+example : IndexArray.ofFn? (n := 3) 10 (fun j => 2 * j.1 + 1) =
+    some (IndexArray.ofFn 10 (fun j : Fin 3 => 2 * j.1 + 1) (by omega)) :=
+  IndexArray.Lemmas.ofFn?_eq_some _ _ _
+
+example : IndexArray.ofFn? (n := 3) 4 (fun j => 2 * j.1 + 1) = none :=
+  IndexArray.Lemmas.ofFn?_eq_none _ _ (fun h => by have := h 2; simp at this)
+
+example (x : IndexArray 3) (h : ∀ i : Fin 3, x[i] + 1 < 10) :
+    x.map? 10 (· + 1) = some (x.map 10 (· + 1) h) :=
+  IndexArray.Lemmas.map?_eq_some _ _ _ h
+
+example (x : IndexArray 3) (h : ¬ ∀ i : Fin 3, x[i] + 1 < 10) : x.map? 10 (· + 1) = none :=
+  IndexArray.Lemmas.map?_eq_none _ _ _ h
+
 end NumLean.Tests.IndexArray
 
 namespace NumLean.Tests.IndexArray
