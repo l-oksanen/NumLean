@@ -14,7 +14,8 @@ public import NumLean.Tensor.Algebra.ModuleLemmas
 position `k` (found by `p.indices.findSorted`), and `y.data[q * nX + c]` otherwise. That is exactly what the
 kernel computes, for every `X`: `ArrayType.scatterAddBlocks` adds componentwise with the `*` and `+` of the scalar type `K`, the
 stored value on the left of the product and the accumulator on the right of the sum. The laws of `X` enter only
-in `axpy_eq`, which says that this is the dense `a • toDenseFormula p v + y`.
+in `axpyFormula_eq`, which says that this is the dense `a • toDenseFormula p v + y`. `axpyFormula` is the body of
+`SparseVector.axpy` at the pattern and values of the vector (`SparseVector.Lemmas.axpy_eq_axpyImpl`).
 
 The code is the template of `Storage/Internal/IndexArray/Dispatch.lean`: one `withStorage` on the storage of `p.indices`,
 whose function is one call of `axpyArray`. `axpyArray` runs `scatterAddKernel` (`Internal/SparseVector/Kernels.lean`)
@@ -123,8 +124,8 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat} [HasDefa
   [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI] [Mul K] [Add K]
 
 /-- `y + a • x` on the pattern `p` with the values `v`: the size rule and one match on the storage of the
-indices, whose branch runs `axpyArray`. The function passed to `withStorage` is one call. `SparseVector.axpy` is
-this definition. -/
+indices, whose branch runs `axpyArray`. The function passed to `withStorage` is one call. `SparseVector.axpyImpl`, the
+run-time body of `SparseVector.axpy`, is this definition. -/
 @[inline] def axpy (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Tensor X I) : Tensor X I :=
   withStorage p.indices (fun _ => axpyFormula a p v y)
     (fun s hs _ hlx => axpyArray a p v y s hs hlx)
@@ -144,12 +145,12 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat} [HasDefa
   [TensorRingOps Ks K] [Zero X] [LawfulRingOps K] [LawfulTensorRingOps Ks K]
   [HasFlatRepr.LawfulZero X Ks]
 
-/-- **The law of `axpy`.** With the componentwise laws of `X`'s `+` and `•` (and of `0`), the componentwise
+/-- **The law of `axpyFormula`.** With the componentwise laws of `X`'s `+` and `•` (and of `0`), the componentwise
 scatter-add is the dense `a • toDenseFormula p v + y`: a stored position gets `a * v[k] + y[i]`, every other
 position gets `a * 0 + y[i] = y[i]`. -/
-theorem axpy_eq [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.LawfulSMul K X Ks]
+theorem axpyFormula_eq [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.LawfulSMul K X Ks]
     (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Tensor X I) :
-    axpy a p v y = a • toDenseFormula p v + y := by
+    axpyFormula a p v y = a • toDenseFormula p v + y := by
   refine Tensor.Lemmas.ext fun i => ?_
   rw [Tensor.Lemmas.getElem_add, Tensor.Lemmas.getElem_smul, toDenseFormula, Tensor.Lemmas.getElem_ofFn]
   apply HasFlatRepr.ext (Ks := Ks)
@@ -159,7 +160,7 @@ theorem axpy_eq [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.Law
     rw [Nat.add_comm, Nat.add_mul_div_right _ _ hnX, Nat.div_eq_of_lt hc, Nat.zero_add]
   have hmod : ((toFin i).1 * nX + c) % nX = c := by
     rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hc]
-  rw [axpy_eq_formula, Tensor.Lemmas.getComp_getElem_eq_get]
+  rw [Tensor.Lemmas.getComp_getElem_eq_get]
   rw [HasFlatRepr.LawfulAdd.getComp_add, HasFlatRepr.LawfulSMul.getComp_smul,
     Tensor.Lemmas.getComp_getElem_eq_get y i c hc]
   simp only [axpyFormula, ArrayType.get_ofFn, hscr, hmod]
@@ -172,6 +173,12 @@ theorem axpy_eq [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.Law
     simp only [Tensor.Internal.entry]
     rw [Tensor.Lemmas.getComp_getElem_eq_get v k c hc, smul_eq_mul]
     rfl
+
+/-- `axpy_eq` for the dispatch: `axpyFormula_eq` through `axpy_eq_formula`. -/
+theorem axpy_eq [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks] [HasFlatRepr.LawfulSMul K X Ks]
+    (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Tensor X I) :
+    axpy a p v y = a • toDenseFormula p v + y :=
+  (axpy_eq_formula a p v y).trans (axpyFormula_eq a p v y)
 
 end Law
 

@@ -9,6 +9,7 @@ public import NumLean.Sparse.Internal.CooTensor.CompressDispatch
 public import NumLean.Sparse.Internal.CooTensor.ToDenseSpec
 public import NumLean.Sparse.Internal.CooTensor.Compress
 public import NumLean.Sparse.SparseVector
+public import NumLean.Sparse.Internal.SparseVector.GetEntry
 public import NumLean.Storage.HasFlatRepr.Lawful
 
 /-!

@@ -5,6 +5,7 @@ public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Tensor.Internal.Compressed.Positions
 public import NumLean.Sparse.SparseVector
+public import NumLean.Sparse.Internal.SparseVector.GetEntry
 
 /-!
 # Linear positions of the stored entries of a compressed pattern

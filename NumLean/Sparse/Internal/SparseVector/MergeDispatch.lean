@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.SparseVectorPattern
+public import NumLean.Sparse.SparseVectorPatternLemmas
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.SparseVector.Add
 public import NumLean.Sparse.Internal.SparseVector.MergeSpec
@@ -30,7 +31,8 @@ the union the value is the sum of the entries of the two vectors (`entry_addValu
   links of both stores. The sortedness and bound of the resulting pattern follow from it
   (`sorted_bounded_of_entries_eq_mergeList`), so no proof by assumption is used, and so does its equality with the
   formula (`eq_addFormula_of_entries`, `addArray_eq`); each level is the formula (`addInner_eq`, by
-  `withStorage_eq`) and `add_eq` holds.
+  `withStorage_eq`) and `add_eq` holds. `getElem_addValues_eq_ite` says that the values are those of the formula of
+`SparseVector.add`, for every `X`, so that `SparseVector.Lemmas.add_eq_addImpl` holds.
 -/
 
 @[expose] public section
@@ -184,6 +186,51 @@ theorem entry_addValues (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
   rw [getElem_addValues, ← hkey]
   exact snd_of_mem_mergeList_entries px.sorted py.sorted xv yv h1 h2 _ (List.getElem_mem hu)
 
+/-- Entry `k` of `addValues`, for every `X`: at the position `v = (px.union py).indices[k]` it is the sum of the
+two stored entries if `v` is stored on both sides, and the one stored entry if it is stored on one side. This is
+the formula of `SparseVector.add`, bit for bit (no `+ 0`). -/
+theorem getElem_addValues_eq_ite (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
+    (yv : Tensor X (Fin py.nnz)) (k : Fin (px.union py).nnz) :
+    (addValues px py xv yv)[k] =
+      if (px.union py).indices[k] ∈ px then
+        (if (px.union py).indices[k] ∈ py then
+          Tensor.Internal.entry xv (px.indices.findSorted 0 px.nnz (px.union py).indices[k]) +
+            Tensor.Internal.entry yv (py.indices.findSorted 0 py.nnz (px.union py).indices[k])
+        else Tensor.Internal.entry xv (px.indices.findSorted 0 px.nnz (px.union py).indices[k]))
+      else Tensor.Internal.entry yv (py.indices.findSorted 0 py.nnz (px.union py).indices[k]) := by
+  have hu : k.1 < (mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·]))).length := by
+    rw [length_mergeList_entries]; exact k.2
+  have hkey : ((mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·])))[k.1]'hu).1 =
+      (px.union py).indices[k] :=
+    fst_getElem_mergeList_entries px py _ _ _ _
+  rw [getElem_addValues]
+  have hm := mergedValue_of_mem_mergeList _ _ (pairwise_entries px.indices _ px.sorted)
+    (pairwise_entries py.indices _ py.sorted) _ (List.getElem_mem hu)
+  generalize (mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·])))[k.1]'hu = g at hm hkey
+  have hv : g.1 ∈ px.union py := ⟨k, hkey.symm⟩
+  rw [← hkey]
+  have entry_of : ∀ {q : Nat} {a : IndexArray q} (hs : a.Sorted 0 q) (w : Tensor X (Fin q)) (l : Fin q),
+      a[l] = g.1 → Tensor.Internal.entry w (a.findSorted 0 q g.1) = w[l] := by
+    intro q a hs w l hl
+    rw [← hl, IndexArray.Lemmas.findSorted_getElem hs l (Nat.zero_le _) l.2]
+    rfl
+  by_cases hx : g.1 ∈ px <;> by_cases hy : g.1 ∈ py <;> simp only [hx, hy, ite_true, ite_false]
+  · obtain ⟨kx, hkx⟩ := hx
+    obtain ⟨ky, hky⟩ := hy
+    rw [entry_of px.sorted xv kx hkx, entry_of py.sorted yv ky hky]
+    exact hm.1 _ _ (mem_entries.2 ⟨kx, hkx, rfl⟩) (mem_entries.2 ⟨ky, hky, rfl⟩)
+  · obtain ⟨kx, hkx⟩ := hx
+    rw [entry_of px.sorted xv kx hkx]
+    exact hm.2.1 _ (mem_entries.2 ⟨kx, hkx, rfl⟩) fun w hw => by
+      obtain ⟨l, hl, _⟩ := mem_entries.1 hw
+      exact hy ⟨l, hl⟩
+  · obtain ⟨ky, hky⟩ := hy
+    rw [entry_of py.sorted yv ky hky]
+    exact hm.2.2 _ (mem_entries.2 ⟨ky, hky, rfl⟩) fun w hw => by
+      obtain ⟨l, hl, _⟩ := mem_entries.1 hw
+      exact hx ⟨l, hl⟩
+  · exact absurd (SparseVector.Lemmas.Pattern.mem_union.1 hv) (by tauto)
+
 end Zero
 
 variable {ι ι' : Type} [IndexInteger ι] [IndexInteger ι']
@@ -239,7 +286,7 @@ theorem addInner_eq (κ : Type) [IndexInteger κ] (px py : Pattern nI) (xv : Ten
 
 /-- The sum of two sparse vectors: the output entry type chosen from `nI` (module docstring), then the size
 rule and one match on the storage of `px.indices`, whose branch runs the dispatch on `py.indices`.
-`SparseVector.add` is this definition. -/
+`SparseVector.addImpl`, the run-time body of `SparseVector.add`, is this definition. -/
 @[inline] def add (px py : Pattern nI) (xv : Tensor X (Fin px.nnz)) (yv : Tensor X (Fin py.nnz)) :
     (p : Pattern nI) × Tensor X (Fin p.nnz) :=
   if h1 : nI ≤ 2 ^ 31 then

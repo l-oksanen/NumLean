@@ -2,6 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.SparseVector
+public import NumLean.Sparse.Internal.SparseVector.GetEntry
 
 /-!
 # `CsrMatrix`: the entry at `(i, j)` through the linear pattern

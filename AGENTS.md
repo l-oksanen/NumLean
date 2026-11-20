@@ -218,7 +218,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Sparse/SparseMatrixSymmetry.lean`: Symmetry of a square sparse matrix
   - `Sparse/SparseVector.lean`: `SparseVector X I`: a vector with stored entries at some of its positions
   - `Sparse/SparseVectorPattern.lean`: `SparseVector.Pattern n`: the positions of the stored entries
-  - `Sparse/Internal/`: tier 3, 64 files
+  - `Sparse/Internal/`: tier 3, 65 files
     - `Sparse/Internal/BlockMatrixProduct/`: tier 3, 10 files
     - `Sparse/Internal/Compressed/`: tier 3, 6 files
     - `Sparse/Internal/CooTensor/`: tier 3, 7 files
@@ -228,7 +228,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Sparse/Internal/SparseMatrixProduct/`: tier 3, 10 files
     - `Sparse/Internal/SparseMatrixSubmatrix/`: tier 3, 7 files
     - `Sparse/Internal/SparseMatrixSymmetry/`: tier 3, 4 files
-    - `Sparse/Internal/SparseVector/`: tier 3, 13 files
+    - `Sparse/Internal/SparseVector/`: tier 3, 14 files
 - `Storage/`: Storage: packed arrays of scalars
   - `Storage/Buffer.lean`: `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
   - `Storage/ByteRepr.lean`: `ByteRepr`: fixed-size byte encodings of values

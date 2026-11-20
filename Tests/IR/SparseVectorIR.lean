@@ -24,7 +24,8 @@ passed. The compaction loop (`compactLoop`) counts with a `USize` and reads the 
 it passes the hot-path preset but for the `Nat.shiftRight`/`Nat.mul` of `push` on its two output buffers (its output
 count is not the counter, and `HasFlatRepr` has no `pushAt`) and the pair it returns at its exit.
 
-`SparseVector.Internal.add` at `Float64` on `Fin 100` chooses the 32-bit output (the literal `nI` folds the
+`SparseVector.add` (`x + y`) at `Float64` on `Fin 100` (its formula is compiled as `addImpl`, a call of
+`SparseVector.Internal.add`, by `@[csimp]`; `axpy` likewise as `axpyImpl`) chooses the 32-bit output (the literal `nI` folds the
 choice away) and is the two-input form of the template: `checkNestedDispatch` asserts one size test per input
 array, the formula `addFormula` once in each cold branch, and nine kernel copies, one per pair of storages,
 whose merge loops read the packed words of both inputs at their widths, with no `box`. The loops pass the
@@ -48,13 +49,14 @@ open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 @[noinline] def ofDenseProbe (x : Tensor Float64 (Fin 100)) : SparseVector Float64 (Fin 100) :=
   SparseVector.ofDense x
 
+/-- The tier-1 `axpy`, compiled as `axpyImpl` (`@[csimp]`). -/
 @[noinline] def axpyProbe (a : Float64) (x : SparseVector Float64 (Fin 100))
     (y : Tensor Float64 (Fin 100)) : Tensor Float64 (Fin 100) :=
-  SparseVector.Internal.axpy a x.pattern x.values y
+  x.axpy a y
 
-@[noinline] def addProbe (x y : SparseVector Float64 (Fin 100)) :
-    (p : SparseVector.Pattern 100) × Tensor Float64 (Fin p.nnz) :=
-  SparseVector.Internal.add x.pattern y.pattern x.values y.values
+/-- The tier-1 `x + y`, compiled as `addImpl` (`@[csimp]`). -/
+@[noinline] def addProbe (x y : SparseVector Float64 (Fin 100)) : SparseVector Float64 (Fin 100) :=
+  x + y
 
 run_meta do
   assertIRLacks ``toDenseProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)

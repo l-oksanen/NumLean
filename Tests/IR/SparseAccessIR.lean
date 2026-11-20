@@ -249,7 +249,7 @@ run_meta do
 /-- `y + a • x` for a sparse `x`. -/
 @[noinline] def svAxpyProbe (a : Float64) (x : SparseVector Float64 (Fin 100)) (y : Tensor Float64 (Fin 100)) :
     Tensor Float64 (Fin 100) :=
-  SparseVector.Internal.axpy a x.pattern x.values y
+  x.axpy a y
 
 /-- The declarations of the family of `decl` outside its cold formula that convert a stored word to a `Nat`. -/
 meta def natReadsOutsideFormula (decl : Lean.Name) : Lean.CoreM (Array Lean.Name) := do

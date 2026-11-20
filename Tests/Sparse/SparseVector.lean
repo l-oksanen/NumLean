@@ -70,6 +70,15 @@ example (x : Tensor Float64 (Fin 5)) :
 
 example : @SparseVector.toDense = @SparseVector.toDenseImpl := SparseVector.Lemmas.toDense_eq_toDenseImpl
 example : @SparseVector.ofDense = @SparseVector.ofDenseImpl := SparseVector.Lemmas.ofDense_eq_ofDenseImpl
+example : @SparseVector.add = @SparseVector.addImpl := SparseVector.Lemmas.add_eq_addImpl
+example : @SparseVector.axpy = @SparseVector.axpyImpl := SparseVector.Lemmas.axpy_eq_axpyImpl
+
+-- `x + y` is stored on the union of the patterns; in `x + x` every stored position is on both sides
+example : (x + x).pattern = x.pattern.union x.pattern := SparseVector.pattern_add x x
+
+example (i : Fin 5) (h : i.1 ∈ x.pattern.union x.pattern) :
+    (x + x)[i] = if i.1 ∈ x.pattern then (if i.1 ∈ x.pattern then x[i] + x[i] else x[i]) else x[i] :=
+  SparseVector.getElem_add_of_mem x x i h
 
 -- the dot product with a dense vector over the exact scalars `ℝ` and `ℂ`
 example (x : SparseVector ℝ (Fin 5)) (y : Tensor ℝ (Fin 5)) :
