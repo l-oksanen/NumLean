@@ -43,4 +43,17 @@ example : (y *ᵥ A : Tensor (SmallTensor Float64 h(3)) (Fin 4 × Fin 2)) = CsrM
 
 end Rectangular
 
+-- the definitions are the folds; compiled code runs the kernels
+example : @CsrMatrix.blockMatVecMul = @CsrMatrix.blockMatVecMulImpl :=
+  CsrMatrix.Lemmas.blockMatVecMul_eq_blockMatVecMulImpl
+example : @CsrMatrix.blockVecMatMul = @CsrMatrix.blockVecMatMulImpl :=
+  CsrMatrix.Lemmas.blockVecMatMul_eq_blockVecMatMulImpl
+
+-- `expandBlocks` is `ofCoo` of the scalar entries in block order
+example (A : CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin 5) (Fin 4)) :
+    A.expandBlocks = CsrMatrix.ofCoo A.scalarEntries := rfl
+
+example (A : CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin 5) (Fin 4)) :
+    A.scalarEntries.nnz = A.nnz * (2 * 3) := rfl
+
 end NumLean.Tests.BlockMatrixProduct

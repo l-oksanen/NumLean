@@ -2589,6 +2589,8 @@ s11: `CscMatrix.Internal.transposeCoo` is deleted, with `CscMatrix.Internal.swap
 
 s18 (item 1): the pass-through wrappers of the products are deleted: `CsrMatrix.Internal.matVecMul`, `getElem_matVecMul` (`Internal/SparseMatrixProduct/RowDispatch.lean`), `CscMatrix.Internal.vecMatMul`, `getElem_vecMatMul` (same file), `CscMatrix.Internal.matVecMul`, `getElem_matVecMul`, `CsrMatrix.Internal.vecMatMul`, `getElem_vecMatMul` (`ScatterDispatch.lean`), `CsrMatrix.Internal.matMul`, `getElem_matMul`, `CscMatrix.Internal.matMul`, `getElem_matMul` (`MatrixDispatch.lean`). Their bodies are the new `CsrMatrix.matVecMulImpl`, `vecMatMulImpl`, `matMulImpl` and `CscMatrix.matVecMulImpl`, `vecMatMulImpl`, `matMulImpl`; their entry laws are the tier-1 `Lemmas.getElem_…`, now `Tensor.Lemmas.getElem_ofFn`, and their proofs moved into the csimp lemmas.
 
+s20 (item 1): `CsrMatrix.Internal.blockMatVecMul`, `CsrMatrix.Internal.getElem_blockMatVecMul` (`Internal/BlockMatrixProduct/RowDispatch.lean`), `CsrMatrix.Internal.blockVecMatMul`, `CsrMatrix.Internal.getElem_blockVecMatMul` (`ScatterDispatch.lean`) are deleted. Their bodies are `CsrMatrix.blockMatVecMulImpl`/`blockVecMatMulImpl`, their laws are `CsrMatrix.Lemmas.getElem_blockMatVecMul`/`getElem_blockVecMatMul` (now `Tensor.Lemmas.getElem_ofFn`), their proofs are in the csimp lemmas.
+
 #### 2. Moved and renamed declarations
 
 Old full name → new full name, file. (Appended by the steps.)
@@ -2668,6 +2670,14 @@ s18 (items 1 and 2 for the six products, record 4(a)), in `Sparse/SparseMatrixPr
 - `Internal/SparseMatrixProduct/RowDispatch.lean` imports `Tensor.Compressed` instead of `Sparse.CsrMatrix` and `Sparse.CscMatrix`: no file under `Internal/SparseMatrixProduct/` declares anything about `CsrMatrix` or `CscMatrix` now. No file is created or deleted.
 - Tests: `Tests/IR/SparseMatrixProductIR.lean` keeps its probes and assertions and adds tier-1 probes for the four products that had none (`csrVecMatMulTier1Probe`, `cscVecMatMulTier1Probe`, `csrMatMulTier1Probe`, `cscMatMulTier1Probe`: no `app `, `pap `, `IndexInteger.mk` in the family, and `checkNestedDispatch` against the layout formula). `Tests/Sparse/SparseMatrixProduct.lean` has examples of the six csimp lemmas.
 
+s20 (item 2 for `Sparse/BlockMatrixProduct.lean`, record 4(a)):
+
+- `CsrMatrix.blockMatVecMul A x := Tensor.ofFn fun i => A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v.matVecMul x[(fromFin j : J)]` and `CsrMatrix.blockVecMatMul x A := Tensor.ofFn fun j => A.layout.foldInner (toFin j) 0 fun acc i v => acc + (SmallTensor.transpose v).matVecMul x[(fromFin i : I)]` (no longer `@[inline]`; irreducible after their entry laws). New `@[inline]` `CsrMatrix.blockMatVecMulImpl` (`blockProduct` over `Tensor.reindex`) and `blockVecMatMulImpl` (`blockScatter`), whose docstrings keep the advice to call at a literal shape, and `@[csimp] CsrMatrix.Lemmas.blockMatVecMul_eq_blockMatVecMulImpl`, `blockVecMatMul_eq_blockVecMatMulImpl`, proved from `CompressedLayout.Internal.getElem_blockProduct`/`getElem_blockScatter`.
+- New `CsrMatrix.scalarEntries A : CooTensor R ((I × Fin m) × (J × Fin n))`: the scalars of the blocks in block order, the position of entry `e` written with public arithmetic (`(b + n * (p % nJ)) + (nJ * n) * (a + m * (p / nJ))` for the linear position `p` of the block, from `CompressedPattern.toLinear`) and the values `Tensor.flat A.values`; its side condition `CsrMatrix.Lemmas.scalarEntries_lt` is in a proof-obligation block. `expandBlocks A := ofCoo A.scalarEntries`. `scalarEntries` is the term of `CsrMatrix.Internal.expandedCoo` (definitionally equal), which stays in `Internal/BlockMatrixProduct/Expand.lean` because its specification (`ExpandSpec.lean`) is below tier 1; `Lemmas.getElem_toDense_expandBlocks` uses it by that definitional equality. It can go when the expansion theorems move to a lemma file above tier 1.
+- The theorems stay in `BlockMatrixProduct.lean` in this step. The module docstring no longer cites "decisions 6 and 7".
+- `Internal/BlockMatrixProduct/RowDispatch.lean` and `ScatterDispatch.lean` import `Tensor.Compressed` instead of `Sparse.CsrMatrix`; their docstrings and that of `Kernels.lean` name the `…Impl`s.
+- Tests: `Tests/IR/BlockMatrixProductIR.lean` keeps its probes and assertions and adds `blockMatVecMulTier1Probe`, `blockVecMatMulTier1Probe` (`A *ᵥ x`, `x *ᵥ A` at `h(3, 3)`, `Fin 10`, `Fin 30`: `assertNoInstancesOutsideFallback` and `checkNestedDispatch … (coldInstances := true)` against the layout formulas). `Tests/Sparse/BlockMatrixProductRun.lean` uses `A.scalarEntries.nnz`; `Tests/Sparse/BlockMatrixProduct.lean` has examples of the two csimp lemmas and of `expandBlocks = ofCoo scalarEntries`.
+
 #### 3. Moved, renamed and deleted files
 
 (Appended by the steps.)
@@ -2744,6 +2754,11 @@ s18: the run-time bodies of the six products. The six product bodies have no `In
 - `CscMatrix.matVecMulImpl`: `CompressedLayout.Internal.scatterProduct`. IR: `scatterTier1Probe A x := A.matVecMul x` (no `app `, `pap `, `IndexInteger.mk`; `checkNestedDispatch … scatterProductFormula`; the segment walk loops), the layout probe `scatterProductProbe`, and `SparseAccessIR` (d) `colVecProbe`.
 - `CsrMatrix.vecMatMulImpl` (`scatterProduct`), `CscMatrix.vecMatMulImpl` (`segmentProduct`), `CsrMatrix.matMulImpl` (`rowMatrix`), `CscMatrix.matMulImpl` (`scatterMatrix`). IR: the new tier-1 probes `csrVecMatMulTier1Probe`, `cscVecMatMulTier1Probe`, `csrMatMulTier1Probe`, `cscMatMulTier1Probe` (no `app `, `pap `, `IndexInteger.mk`; `checkNestedDispatch` against `scatterProductFormula`, `segmentProductFormula`, `rowMatrixFormula`, `scatterMatrixFormula`), and the layout probes `rowMatrixProbe`, `scatterMatrixProbe` (`checkMatrixKernel`, `checkBlockLoop`: hot-path preset on the loops, no `box`, `unbox`, `Nat.`). `SparseAccessIR` (d) `rowMatProbe`, `colMatProbe` (layout probes of `rowMatrix`, `scatterMatrix`).
 
+s20: the run-time bodies of the block products. The bodies of `blockMatVecMul`, `blockVecMatMul` and `expandBlocks` have no `Internal.` name.
+
+- `CsrMatrix.blockMatVecMulImpl` (`@[csimp] Lemmas.blockMatVecMul_eq_blockMatVecMulImpl`): `CompressedLayout.Internal.blockProduct`. IR: `Tests/IR/BlockMatrixProductIR.lean`, the new `blockMatVecMulTier1Probe A x := A *ᵥ x` (no `app `, `pap `, `IndexInteger.mk` and no `SmallTensorOps` instance outside the cold `blockProductFormula`; `checkNestedDispatch … blockProductFormula (coldInstances := true)`) and the layout probe `blockProductProbe` (the loops `segmentWalk`/`segmentWalkSegment` on the hot-path preset, no `box`, `unbox`, `Nat.`); `SparseAccessIR` (d) `blockRowProbe`.
+- `CsrMatrix.blockVecMatMulImpl` (`@[csimp] Lemmas.blockVecMatMul_eq_blockVecMatMulImpl`): `CompressedLayout.Internal.blockScatter`. IR: the new `blockVecMatMulTier1Probe x A := x *ᵥ A` (the same checks against `blockScatterFormula`, with the block constructor `SmallTensor.Float64.T3.mk` allowed as in the layout probe) and the layout probe `blockScatterProbe`; `SparseAccessIR` (d) `blockColProbe`.
+
 #### 6. Outputs
 
 (Appended by the steps: the build output of each step.)
@@ -2781,6 +2796,8 @@ s17: `lake build NumLeanAll Tests sparseBenchmark sparseIndexBench` succeeds (12
 s18: `lake build NumLean.Sparse.SparseMatrixProduct Tests.IR.SparseMatrixProductIR Tests.IR.SparseAccessIR Tests.Sparse.SparseMatrixProduct Tests.Sparse.SparseMatrixProductRun Tests.Sparse.SparseMatrixProductKernelsRun` succeeds with no warning, the IR assertions unchanged. `lake build NumLeanAll Tests` succeeds (8470 jobs, no warning) and `lake test` passes. The benchmarks were not rerun: the kernels are the same, now reached through `@[csimp]` from the tier-1 products.
 
 s19: `lake build NumLeanAll Tests` succeeds (8472 jobs, no warning line), `lake test` passes, and `lake build sparseBenchmark sparseIndexBench` succeeds. `AGENTS.md` needed no change. The kernels and the csimp route are unchanged, so I did not rerun the benchmarks.
+
+s20: `lake build NumLean.Sparse.BlockMatrixProduct Tests.IR.BlockMatrixProductIR Tests.IR.SparseAccessIR Tests.Sparse.BlockMatrixProduct Tests.Sparse.BlockMatrixProductRun Tests.Sparse.BlockMatrixProductKernelsRun` succeeds with no warning, the IR assertions unchanged. `lake build NumLeanAll Tests` succeeds (8472 jobs, no warning) and `lake test` passes. The benchmarks were not rerun: the kernels are the same, now reached through `@[csimp]`.
 
 ## Phase 7: Names, layout, records
 

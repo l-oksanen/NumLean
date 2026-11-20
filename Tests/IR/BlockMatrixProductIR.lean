@@ -159,4 +159,26 @@ run_meta do
     unless c == 1 do
       throwError "{d.name}: expected one constructor (the block `x[o]`), found {c}"
 
+/-! ## The tier-1 products
+
+`A *ᵥ x` and `x *ᵥ A` at a literal shape, compiled through `blockMatVecMulImpl` and `blockVecMatMulImpl`
+(`@[csimp]`): no closure and no instance object outside the cold fall back, and the nested dispatch of the
+layout kernel (the specialised loops are shared with the probes above). -/
+
+@[noinline] def blockMatVecMulTier1Probe (A : CsrMatrix (SmallTensor Float64 h(3, 3)) (Fin 10) (Fin 30))
+    (x : Tensor (SmallTensor Float64 h(3)) (Fin 30)) : Tensor (SmallTensor Float64 h(3)) (Fin 10) :=
+  A *ᵥ x
+
+@[noinline] def blockVecMatMulTier1Probe (x : Tensor (SmallTensor Float64 h(3)) (Fin 10))
+    (A : CsrMatrix (SmallTensor Float64 h(3, 3)) (Fin 10) (Fin 30)) : Tensor (SmallTensor Float64 h(3)) (Fin 30) :=
+  x *ᵥ A
+
+run_meta do
+  assertNoInstancesOutsideFallback ``blockMatVecMulTier1Probe ``CompressedLayout.Internal.blockProductFormula
+  checkNestedDispatch ``blockMatVecMulTier1Probe ``CompressedLayout.Internal.blockProductFormula
+    (coldInstances := true)
+  assertNoInstancesOutsideFallback ``blockVecMatMulTier1Probe ``CompressedLayout.Internal.blockScatterFormula
+  checkNestedDispatch ``blockVecMatMulTier1Probe ``CompressedLayout.Internal.blockScatterFormula
+    (allow := ["NumLean.SmallTensor.Float64.T3.mk"]) (coldInstances := true)
+
 end NumLean.Tests.BlockMatrixProductIR

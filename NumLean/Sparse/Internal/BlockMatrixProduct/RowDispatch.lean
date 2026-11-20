@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.CsrMatrix
+public import NumLean.Tensor.Compressed
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.BlockMatrixProduct.KernelsSpec
 public import NumLean.Sparse.Internal.SparseMatrixProduct.RowDispatch
@@ -26,8 +26,8 @@ entries (`Internal/SparseMatrixProduct/RowDispatch.lean`):
 ## The shape reaches the loops
 
 The shape `(m, n)` is a `Nat`, which the specialiser does not specialise on, so the kernel and its loops take
-the block step as an argument (`Kernels.lean`). `blockProduct` is `@[inline]`, as is the tier-1
-`CsrMatrix.blockMatVecMul` that calls it: at a call with a literal shape the step is built with the literal,
+the block step as an argument (`Kernels.lean`). `blockProduct` is `@[inline]`, as is
+`CsrMatrix.blockMatVecMulImpl` that calls it (the run-time body of `CsrMatrix.blockMatVecMul`): at a call with a literal shape the step is built with the literal,
 the inner dispatch and the kernel are specialised on it (an erased proof `hstep` says that it is
 `blockStep m n L.values.data x.data`), and the small tensors of the step fold to straight-line scalar code at a
 covered shape. The formula is `@[nospecialize]`: it stays one call in the inlined caller, and is not
@@ -145,27 +145,5 @@ theorem getElem_blockProduct (L : CompressedLayout (SmallTensor R h(m, n)) nOute
   rw [blockProduct_eq, getElem_blockProductFormula]
 
 end CompressedLayout.Internal
-
-namespace CsrMatrix.Internal
-
-variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {Ks : Type} [ArrayType Ks R]
-  [HasDefaultFlatRepr R Ks] {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ]
-  {m n : Nat} [Zero R] [Add R] [Mul R]
-
-/-- `A *ᵥ x` for a block matrix: the block row kernel on the layout, `x` read as a
-`Tensor _ (Fin nJ)` (no copy). `@[inline]`, so that the block step is built at the shape of the caller. -/
-@[inline] def blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J) (x : Tensor (SmallTensor R h(n)) J) :
-    Tensor (SmallTensor R h(m)) I :=
-  (CompressedLayout.Internal.blockProduct A.layout (x.reindex (J := Fin nJ) rfl)).reindex rfl
-
-/-- Block `i` of `A *ᵥ x`: the fold over the blocks of the row `i`. -/
-theorem getElem_blockMatVecMul (A : CsrMatrix (SmallTensor R h(m, n)) I J) (x : Tensor (SmallTensor R h(n)) J)
-    (i : I) :
-    (blockMatVecMul A x)[i] =
-      A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v.matVecMul x[(fromFin j : J)] := by
-  rw [blockMatVecMul, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_blockProduct]
-  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
-
-end CsrMatrix.Internal
 
 end NumLean

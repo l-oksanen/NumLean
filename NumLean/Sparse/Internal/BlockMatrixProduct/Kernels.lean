@@ -40,8 +40,8 @@ NumLean). At `Float64` the kernel gives the bits of the fold.
 The shape `(m, n)` is a `Nat`, which the specialiser does not specialise on. So the loops do not know
 the shape: they take the block step, a function `(k, j, o, out) ↦ out'`, as an argument, and the
 specialiser compiles a copy of them for each step they are applied to. `blockStep` builds it and
-`blockProduct` (`RowDispatch.lean`), which applies it, is `@[inline]`, as is the tier-1
-`CsrMatrix.blockMatVecMul`: at a call with a literal shape the step is built with the literal, and the
+`blockProduct` (`RowDispatch.lean`), which applies it, is `@[inline]`, as is
+`CsrMatrix.blockMatVecMulImpl` (the run-time body of `CsrMatrix.blockMatVecMul`): at a call with a literal shape the step is built with the literal, and the
 small tensors of the step fold to
 straight-line scalar code at a covered shape (`SmallTensor.ofFn` of loads, the unrolled
 `matVecMul`, one store per component, `SmallTensor.uwriteFlat`). At a variable shape the step dispatches on the shape
@@ -66,7 +66,7 @@ of the store (`IndexArray.Internal.toNat_uget_lt_of_entry_lt`).
 
 ## The body
 
-`CsrMatrix.blockMatVecMul` is one call of `CsrMatrix.Internal.blockMatVecMul` (`RowDispatch.lean`), which runs
+`CsrMatrix.blockMatVecMulImpl`, the run-time body of `CsrMatrix.blockMatVecMul` (`@[csimp]`), is one call of `blockProduct` (`RowDispatch.lean`), which runs
 `blockProduct` on the layout, `x` read as a `Tensor _ (Fin nJ)` (no copy); where the kernel gives `none` the
 dispatch falls back to the formula.
 -/

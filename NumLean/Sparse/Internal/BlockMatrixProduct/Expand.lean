@@ -8,7 +8,9 @@ public import NumLean.SmallTensor.ConvertLemmas
 /-!
 # The scalar entries of a block matrix
 
-`expandedCoo A` lists the scalars of the blocks of `A : CsrMatrix (SmallTensor R h(m, n)) I J` as a
+`expandedCoo A` is the term of `CsrMatrix.scalarEntries A` (`Sparse/BlockMatrixProduct.lean`, definitionally
+equal), stated here, below tier 1, so that the specification of `CsrMatrix.expandBlocks` (`ExpandSpec.lean`) can
+be proved before tier 1 imports it. It lists the scalars of the blocks of `A : CsrMatrix (SmallTensor R h(m, n)) I J` as a
 `CooTensor` over `(I × Fin m) × (J × Fin n)`: the entry `e = k * (m * n) + a * n + b` is component `(a, b)`
 of the block `k`, so the values are the flat storage of `A.values` (the block sparse row layout, see
 `SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat` in `SmallTensor/ConvertLemmas.lean`), without a copy, and the positions are computed from the linear positions of the

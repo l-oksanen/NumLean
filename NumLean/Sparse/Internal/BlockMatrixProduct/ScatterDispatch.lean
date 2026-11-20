@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.CsrMatrix
+public import NumLean.Tensor.Compressed
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.BlockMatrixProduct.ScatterKernelsSpec
 public import NumLean.Sparse.Internal.BlockMatrixProduct.RowDispatch
@@ -20,8 +20,8 @@ the scatter kernel (`ScatterKernels.lean`) and falls back to the formula where i
 `L` its `some` result is the formula (`getElem_blockScatterKernel`), so each level is the formula and
 `blockScatter_eq` holds.
 
-The shape reaches the loops as for `blockProduct`: `blockScatter` is `@[inline]`, as is the tier-1
-`CsrMatrix.blockVecMatMul` that calls it, so at a call with a literal shape the load and the step are built with
+The shape reaches the loops as for `blockProduct`: `blockScatter` is `@[inline]`, as is
+`CsrMatrix.blockVecMatMulImpl` that calls it (the run-time body of `CsrMatrix.blockVecMatMul`, `@[csimp]`), so at a call with a literal shape the load and the step are built with
 the literal and the inner dispatch and the kernel are specialised on them (erased proofs `hload`, `hstep` say
 what they are). The formula is `@[nospecialize]`, as `blockProductFormula`.
 -/
@@ -153,28 +153,5 @@ theorem getElem_blockScatter (L : CompressedLayout (SmallTensor R h(m, n)) nOute
   rw [blockScatter_eq, getElem_blockScatterFormula]
 
 end CompressedLayout.Internal
-
-namespace CsrMatrix.Internal
-
-variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {Ks : Type} [ArrayType Ks R]
-  [HasDefaultFlatRepr R Ks] {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ]
-  {m n : Nat} [Zero R] [Add R] [Mul R]
-
-/-- `x *ᵥ A` for a block matrix: the block scatter kernel on the layout (a segment is a row, `x[i]` its
-block), `x` read as a `Tensor _ (Fin nI)` (no copy). `@[inline]`, so that the load and the block step are
-built at the shape of the caller. -/
-@[inline] def blockVecMatMul (x : Tensor (SmallTensor R h(m)) I) (A : CsrMatrix (SmallTensor R h(m, n)) I J) :
-    Tensor (SmallTensor R h(n)) J :=
-  (CompressedLayout.Internal.blockScatter A.layout (x.reindex (J := Fin nI) rfl)).reindex rfl
-
-/-- Block `j` of `x *ᵥ A`: the fold over the blocks of the column `j`. -/
-theorem getElem_blockVecMatMul (x : Tensor (SmallTensor R h(m)) I)
-    (A : CsrMatrix (SmallTensor R h(m, n)) I J) (j : J) :
-    (blockVecMatMul x A)[j] = A.layout.foldInner (toFin j) 0 fun acc i v =>
-      acc + (SmallTensor.transpose v).matVecMul x[(fromFin i : I)] := by
-  rw [blockVecMatMul, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_blockScatter]
-  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
-
-end CsrMatrix.Internal
 
 end NumLean
