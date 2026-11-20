@@ -51,14 +51,19 @@ namespace NumLean
 universe u v
 
 /-- The unit roundoff `u` of `R`: half the machine epsilon `machinePrec` (`2⁻⁵³` for `Float64`, `0`
-for `ℝ`). One rounded operation has relative error at most `u`. -/
-noncomputable def unitRoundoff (R : Type u) [ROps R] [ToReal R] : ℝ :=
+for `ℝ`). One rounded operation has relative error at most `u`.
+
+Irreducible: otherwise elaborating an inequality of reals such as
+`(k : ℝ) * unitRoundoff Float < 1` evaluates the constant through the float model and runs out of
+recursion depth (the operations of `ℝ` are not irreducible since Mathlib v4.36). Rewrite with the
+lemmas `unitRoundoff_eq_two_zpow` of the scalar types instead. -/
+@[irreducible] noncomputable def unitRoundoff (R : Type u) [ROps R] [ToReal R] : ℝ :=
   toReal (ROps.machinePrec (R := R)) / 2
 
 /-- The underflow bound `η` of `R`: half the smallest positive subnormal `minSubnormal`. Products,
 quotients, square roots and literals have an absolute error of at most `η` on top of the relative
-error `u` (`0` for `ℝ`). -/
-noncomputable def underflowBound (R : Type u) [ROps R] [ToReal R] : ℝ :=
+error `u` (`0` for `ℝ`). Irreducible, like `unitRoundoff`. -/
+@[irreducible] noncomputable def underflowBound (R : Type u) [ROps R] [ToReal R] : ℝ :=
   toReal (ROps.minSubnormal (R := R)) / 2
 
 /-- The standard model of floating-point arithmetic (Higham §2.2) for `R`, read through `toReal`,
