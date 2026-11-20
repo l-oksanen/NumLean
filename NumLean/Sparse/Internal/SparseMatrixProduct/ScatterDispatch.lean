@@ -16,8 +16,9 @@ two-input form of the template of `Storage/Internal/IndexArray/Dispatch.lean`, a
 gives `none`; on the stores of `L` its `some` result is the formula (`getElem_scatterProductKernel`), so each
 level is the formula and `scatterProduct_eq` holds.
 
-The products `CscMatrix.matVecMul` and `CsrMatrix.vecMatMul` read the dense vector as a `Tensor R (Fin n)`
-(`Tensor.reindex`, no copy) and call `scatterProduct` on the layout; their entries are the folds of tier 1.
+The run-time bodies `CscMatrix.matVecMulImpl` and `CsrMatrix.vecMatMulImpl` of the products read the dense
+vector as a `Tensor R (Fin n)` (`Tensor.reindex`, no copy) and call `scatterProduct` on the layout; by
+`getElem_scatterProduct` they are the folds that the tier-1 definitions are (`@[csimp]`).
 -/
 
 @[expose] public section
@@ -107,42 +108,5 @@ theorem getElem_scatterProduct (L : CompressedLayout R nOuter nInner) (x : Tenso
   rw [scatterProduct_eq, getElem_scatterProductFormula]
 
 end CompressedLayout.Internal
-
-universe v w
-
-variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type v} {J : Type w}
-  {nI nJ : Nat} [IndexType I nI] [IndexType J nJ] [Zero R] [Add R] [Mul R]
-
-namespace CscMatrix.Internal
-
-/-- `A *ᵥ x`: the scatter kernel on the layout (a segment is a column, `x[j]` its scale), `x` read as a
-`Tensor R (Fin nJ)` (no copy). -/
-@[inline] def matVecMul (A : CscMatrix R I J) (x : Tensor R J) : Tensor R I :=
-  (CompressedLayout.Internal.scatterProduct A.layout (x.reindex (J := Fin nJ) rfl)).reindex rfl
-
-/-- Entry `i` of `A *ᵥ x`: the fold over the entries of the row `i`. -/
-theorem getElem_matVecMul (A : CscMatrix R I J) (x : Tensor R J) (i : I) :
-    (matVecMul A x)[i] =
-      A.layout.foldInner (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)] := by
-  rw [matVecMul, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_scatterProduct]
-  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
-
-end CscMatrix.Internal
-
-namespace CsrMatrix.Internal
-
-/-- `x *ᵥ A`: the scatter kernel on the layout (a segment is a row, `x[i]` its scale), `x` read as a
-`Tensor R (Fin nI)` (no copy). -/
-@[inline] def vecMatMul (x : Tensor R I) (A : CsrMatrix R I J) : Tensor R J :=
-  (CompressedLayout.Internal.scatterProduct A.layout (x.reindex (J := Fin nI) rfl)).reindex rfl
-
-/-- Entry `j` of `x *ᵥ A`: the fold over the entries of the column `j`. -/
-theorem getElem_vecMatMul (x : Tensor R I) (A : CsrMatrix R I J) (j : J) :
-    (vecMatMul x A)[j] =
-      A.layout.foldInner (toFin j) 0 fun acc i v => acc + v * x[(fromFin i : I)] := by
-  rw [vecMatMul, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_scatterProduct]
-  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
-
-end CsrMatrix.Internal
 
 end NumLean

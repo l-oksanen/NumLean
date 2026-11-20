@@ -257,4 +257,38 @@ run_meta do
     ``CompressedLayout.Internal.scatterMatrixFormula
   checkBlockLoop [``rowMatrixProbe, ``scatterMatrixProbe]
 
+/-! ## The other tier-1 products
+
+`vecMatMul` and `matMul` of both formats, compiled through their `…Impl` (`@[csimp]`): the family has no
+closure and no instance object, and the dispatch is the nested dispatch of the layout kernel that the probe
+above checks (the specialised loops are shared with it). -/
+
+@[noinline] def csrVecMatMulTier1Probe {nOuter nInner : Nat}
+    (x : Tensor Float64 (Fin nOuter)) (A : CsrMatrix Float64 (Fin nOuter) (Fin nInner)) :
+    Tensor Float64 (Fin nInner) :=
+  x *ᵥ A
+
+@[noinline] def cscVecMatMulTier1Probe {nOuter nInner : Nat}
+    (x : Tensor Float64 (Fin nInner)) (A : CscMatrix Float64 (Fin nInner) (Fin nOuter)) :
+    Tensor Float64 (Fin nOuter) :=
+  x *ᵥ A
+
+@[noinline] def csrMatMulTier1Probe {nOuter nInner : Nat}
+    (A : CsrMatrix Float64 (Fin nOuter) (Fin nInner)) (B : Tensor Float64 (Fin nInner × Fin 3)) :
+    Tensor Float64 (Fin nOuter × Fin 3) :=
+  A *ᵥ B
+
+@[noinline] def cscMatMulTier1Probe {nOuter nInner : Nat}
+    (A : CscMatrix Float64 (Fin nInner) (Fin nOuter)) (B : Tensor Float64 (Fin nOuter × Fin 3)) :
+    Tensor Float64 (Fin nInner × Fin 3) :=
+  A *ᵥ B
+
+run_meta do
+  for (probe, formula) in [(``csrVecMatMulTier1Probe, ``CompressedLayout.Internal.scatterProductFormula),
+      (``cscVecMatMulTier1Probe, ``CompressedLayout.Internal.segmentProductFormula),
+      (``csrMatMulTier1Probe, ``CompressedLayout.Internal.rowMatrixFormula),
+      (``cscMatMulTier1Probe, ``CompressedLayout.Internal.scatterMatrixFormula)] do
+    assertIRLacks probe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
+    checkNestedDispatch probe formula
+
 end NumLean.Tests.SparseMatrixProductIR

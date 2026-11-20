@@ -2576,6 +2576,8 @@ s9: `SparseVector.add_eq` (it named `Internal.addValues`) is deleted: `add`'s bo
 
 s11: `CscMatrix.Internal.transposeCoo` is deleted, with `CscMatrix.Internal.swap_lt`, `nnz_transposeCoo`, `getElem_indices_transposeCoo` and `getElem_toDense_transposeCoo` (`Sparse/Internal/CscMatrix/Coo.lean`). Replacements: `CooTensor.transpose`, `CooTensor.Lemmas.transpose_lt`, `CooTensor.nnz_transpose`, `CooTensor.getElem_indices_transpose`, `CooTensor.getElem_toDense_transpose`. `CscMatrix.toCoo_eq_transposeCoo` is renamed `CscMatrix.toCoo_eq_transpose : A.toCoo = A.transpose.toCoo.transpose`.
 
+s18 (item 1): the pass-through wrappers of the products are deleted: `CsrMatrix.Internal.matVecMul`, `getElem_matVecMul` (`Internal/SparseMatrixProduct/RowDispatch.lean`), `CscMatrix.Internal.vecMatMul`, `getElem_vecMatMul` (same file), `CscMatrix.Internal.matVecMul`, `getElem_matVecMul`, `CsrMatrix.Internal.vecMatMul`, `getElem_vecMatMul` (`ScatterDispatch.lean`), `CsrMatrix.Internal.matMul`, `getElem_matMul`, `CscMatrix.Internal.matMul`, `getElem_matMul` (`MatrixDispatch.lean`). Their bodies are the new `CsrMatrix.matVecMulImpl`, `vecMatMulImpl`, `matMulImpl` and `CscMatrix.matVecMulImpl`, `vecMatMulImpl`, `matMulImpl`; their entry laws are the tier-1 `Lemmas.getElem_…`, now `Tensor.Lemmas.getElem_ofFn`, and their proofs moved into the csimp lemmas.
+
 #### 2. Moved and renamed declarations
 
 Old full name → new full name, file. (Appended by the steps.)
@@ -2647,6 +2649,14 @@ s12 (`CooTensor`): `CooTensor.X` → `CooTensor.Lemmas.X` for every theorem of `
 
 s16 (names unchanged, file moves): from `Sparse/CscMatrixLemmas.lean` to `Sparse/CsrCscConversionLemmas.lean`: `CscMatrix.Lemmas.nnz_transpose`, `layout_toCsr`, `getElem_toCsr`, `ofDense_eq_toCsc`, and `CsrMatrix.Lemmas.nnz_transpose`, `pattern_transpose`, `layout_toCsc`, `getElem_toCsc`. `CscMatrix.Lemmas.nnz_le` is reproved from `A.layout.pattern.toLinear` (sorted, bounded, injective), as `CsrMatrix.Lemmas.nnz_le` is, so that it no longer uses `transpose`. The other conversion theorems were already in `CsrCscConversionLemmas.lean` (s15); `CsrCscConversion.lean` has no theorem.
 
+s18 (items 1 and 2 for the six products, record 4(a)), in `Sparse/SparseMatrixProduct.lean`:
+
+- `CsrMatrix.matVecMul A x := Tensor.ofFn fun i => A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)]`; `CsrMatrix.vecMatMul` the same with `foldInner (toFin j)` and `x[(fromFin i : I)]`; `CsrMatrix.matMul A B := Tensor.ofFn fun il => A.layout.foldSegment (toFin il.1) 0 fun acc j v => acc + v * B[(fromFin j : J), il.2]`; `CscMatrix.matVecMul`/`matMul` with `foldInner`, `CscMatrix.vecMatMul` with `foldSegment`. None is `@[inline]` any more; all six stay irreducible after their entry law.
+- New `@[inline]` run-time bodies, the bodies of the deleted wrappers: `CsrMatrix.matVecMulImpl` (`segmentProduct`), `vecMatMulImpl` (`scatterProduct`), `matMulImpl` (`rowMatrix`), `CscMatrix.matVecMulImpl` (`scatterProduct`), `vecMatMulImpl` (`segmentProduct`), `matMulImpl` (`scatterMatrix`), each over `Tensor.reindex`. New `@[csimp] CsrMatrix.Lemmas.matVecMul_eq_matVecMulImpl`, `vecMatMul_eq_vecMatMulImpl`, `matMul_eq_matMulImpl` and the same three in `CscMatrix.Lemmas`, in proof-obligation blocks, proved from `CompressedLayout.Internal.getElem_segmentProduct`, `getElem_scatterProduct`, `getElem_rowMatrix`, `getElem_scatterMatrix`.
+- The `VMul` instances and the fold theorems `Lemmas.getElem_matVecMul`, `getElem_vecMatMul`, `getElem_matMul` stay in place (now `Tensor.Lemmas.getElem_ofFn`; s19 moves them).
+- `Internal/SparseMatrixProduct/RowDispatch.lean` imports `Tensor.Compressed` instead of `Sparse.CsrMatrix` and `Sparse.CscMatrix`: no file under `Internal/SparseMatrixProduct/` declares anything about `CsrMatrix` or `CscMatrix` now. No file is created or deleted.
+- Tests: `Tests/IR/SparseMatrixProductIR.lean` keeps its probes and assertions and adds tier-1 probes for the four products that had none (`csrVecMatMulTier1Probe`, `cscVecMatMulTier1Probe`, `csrMatMulTier1Probe`, `cscMatMulTier1Probe`: no `app `, `pap `, `IndexInteger.mk` in the family, and `checkNestedDispatch` against the layout formula). `Tests/Sparse/SparseMatrixProduct.lean` has examples of the six csimp lemmas.
+
 #### 3. Moved, renamed and deleted files
 
 (Appended by the steps.)
@@ -2717,6 +2727,12 @@ s14: the run-time bodies of `Sparse/CsrMatrix.lean` and `Sparse/CscMatrix.lean`.
 
 s15: `CsrMatrix.getImpl`/`CscMatrix.getImpl` and `Internal.getCold` are unchanged, and so are the `…Impl`s of s14; their csimp lemmas are now `CsrMatrix.Lemmas.get_eq_getImpl` and `CscMatrix.Lemmas.get_eq_getImpl`. The IR tests build unchanged (`Tests/IR/SparseAccessIR.lean`, `Tests/IR/SparseVectorIR.lean`).
 
+s18: the run-time bodies of the six products. The six product bodies have no `Internal.` name; the `…Impl` bodies are one call of the layout kernel over `Tensor.reindex`.
+
+- `CsrMatrix.matVecMulImpl` (`@[csimp] Lemmas.matVecMul_eq_matVecMulImpl`): `CompressedLayout.Internal.segmentProduct`. IR: `Tests/IR/SparseMatrixProductIR.lean`, `matVecMulTier1Probe A x := A.matVecMul x` (the family has no `app `, `pap `, `IndexInteger.mk`; `checkNestedDispatch … segmentProductFormula`; the nine kernels reach the specialised `segmentProductLoop`/`segmentDotLoop`, which read packed words and unboxed `Float64`), and the layout probe `segmentProductProbe` (hot-path preset on the inner loops, no `box`, `unbox`, `Nat.`). `Tests/IR/SparseAccessIR.lean` (d), `rowVecProbe`.
+- `CscMatrix.matVecMulImpl`: `CompressedLayout.Internal.scatterProduct`. IR: `scatterTier1Probe A x := A.matVecMul x` (no `app `, `pap `, `IndexInteger.mk`; `checkNestedDispatch … scatterProductFormula`; the segment walk loops), the layout probe `scatterProductProbe`, and `SparseAccessIR` (d) `colVecProbe`.
+- `CsrMatrix.vecMatMulImpl` (`scatterProduct`), `CscMatrix.vecMatMulImpl` (`segmentProduct`), `CsrMatrix.matMulImpl` (`rowMatrix`), `CscMatrix.matMulImpl` (`scatterMatrix`). IR: the new tier-1 probes `csrVecMatMulTier1Probe`, `cscVecMatMulTier1Probe`, `csrMatMulTier1Probe`, `cscMatMulTier1Probe` (no `app `, `pap `, `IndexInteger.mk`; `checkNestedDispatch` against `scatterProductFormula`, `segmentProductFormula`, `rowMatrixFormula`, `scatterMatrixFormula`), and the layout probes `rowMatrixProbe`, `scatterMatrixProbe` (`checkMatrixKernel`, `checkBlockLoop`: hot-path preset on the loops, no `box`, `unbox`, `Nat.`). `SparseAccessIR` (d) `rowMatProbe`, `colMatProbe` (layout probes of `rowMatrix`, `scatterMatrix`).
+
 #### 6. Outputs
 
 (Appended by the steps: the build output of each step.)
@@ -2750,6 +2766,8 @@ s15: `lake build NumLeanAll Tests` succeeds (8472 jobs, no warning line) and `la
 s16: `lake build NumLeanAll Tests` succeeds (8472 jobs, no warning lines). `scripts/fix-imports.sh` changed nothing.
 
 s17: `lake build NumLeanAll Tests sparseBenchmark sparseIndexBench` succeeds (12384 jobs, no warning line), `lake test` passes (it runs `CompressedRawRun` and `IndexArrayRun`), and `python3 -I scripts/check_trusted.py` exits 0 (allow-list unchanged). The benchmarks use `CsrMatrix.ofBuffers` and `IndexArray.ofBuffer` by the same names; I did not run them.
+
+s18: `lake build NumLean.Sparse.SparseMatrixProduct Tests.IR.SparseMatrixProductIR Tests.IR.SparseAccessIR Tests.Sparse.SparseMatrixProduct Tests.Sparse.SparseMatrixProductRun Tests.Sparse.SparseMatrixProductKernelsRun` succeeds with no warning, the IR assertions unchanged. `lake build NumLeanAll Tests` succeeds (8470 jobs, no warning) and `lake test` passes. The benchmarks were not rerun: the kernels are the same, now reached through `@[csimp]` from the tier-1 products.
 
 ## Phase 7: Names, layout, records
 

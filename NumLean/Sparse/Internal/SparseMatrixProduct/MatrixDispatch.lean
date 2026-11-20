@@ -18,8 +18,8 @@ two-input form of the template of `Storage/Internal/IndexArray/Dispatch.lean`, a
 formula where it gives `none`; the `some` case is the specification (`MatrixKernelsSpec.lean`). The same for
 `scatterMatrix`.
 
-`CsrMatrix.Internal.matMul` and `CscMatrix.Internal.matMul` read `B` as a `Tensor R (Fin (nJ * nL))` and
-the result as a `Tensor R (I × L)` (`Tensor.reindex`, no copy). The position of `(i, l)` in the flat
+The run-time bodies `CsrMatrix.matMulImpl` and `CscMatrix.matMulImpl` of the products read `B` as a
+`Tensor R (Fin (nJ * nL))` and the result as a `Tensor R (I × L)` (`Tensor.reindex`, no copy). The position of `(i, l)` in the flat
 matrix is `toFin i * nL + toFin l` (`IndexType.toFin_prod`, `finProdFinEquiv_apply_val`).
 -/
 
@@ -251,62 +251,5 @@ theorem getElem_scatterMatrix (L : CompressedLayout R nOuter nInner) (B : Tensor
   rw [scatterMatrix_eq, getElem_scatterMatrixFormula]
 
 end CompressedLayout.Internal
-
-universe v w
-
-variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type v} {J : Type w} {L : Type}
-  {nI nJ nL : Nat} [IndexType I nI] [IndexType J nJ] [IndexType L nL] [Zero R] [Add R] [Mul R]
-
-namespace CsrMatrix.Internal
-
-/-- `A *ᵥ B`: the row kernel on the layout, `B` read as a `Tensor R (Fin (nJ * nL))` and the result as a
-`Tensor R (I × L)` (no copy). -/
-@[inline] def matMul (A : CsrMatrix R I J) (B : Tensor R (J × L)) : Tensor R (I × L) :=
-  (CompressedLayout.Internal.rowMatrix A.layout (B.reindex (J := Fin (nJ * nL)) rfl)).reindex rfl
-
-/-- Entry `(i, l)` of `A *ᵥ B`: the fold over the row `i`. -/
-theorem getElem_matMul (A : CsrMatrix R I J) (B : Tensor R (J × L)) (i : I) (l : L) :
-    (matMul A B)[(i, l)] =
-      A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * B[(fromFin j : J), l] := by
-  rw [matMul, Tensor.Lemmas.getElem_reindex_of_fin, IndexType.toFin_pair i l]
-  have h := CompressedLayout.Internal.getElem_rowMatrix A.layout
-    (B.reindex (J := Fin (nJ * nL)) rfl) (toFin i) (toFin l)
-  rw [h]
-  congr 1
-  funext acc j v
-  rw [Tensor.Lemmas.getElem_reindex_to_fin]
-  have e : (⟨j.1 * nL + (toFin l).1, Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 (toFin l).2⟩ :
-      Fin (nJ * nL)) = toFin ((fromFin j : J), l) := by
-    rw [IndexType.toFin_pair]
-    simp only [IndexType.toFin_fromFin]
-  rw [e, IndexType.fromFin_toFin]
-
-end CsrMatrix.Internal
-
-namespace CscMatrix.Internal
-
-/-- `A *ᵥ B`: the scatter kernel on the layout (a segment is a column, the row `j` of `B` its scales), `B`
-read as a `Tensor R (Fin (nJ * nL))` and the result as a `Tensor R (I × L)` (no copy). -/
-@[inline] def matMul (A : CscMatrix R I J) (B : Tensor R (J × L)) : Tensor R (I × L) :=
-  (CompressedLayout.Internal.scatterMatrix A.layout (B.reindex (J := Fin (nJ * nL)) rfl)).reindex rfl
-
-/-- Entry `(i, l)` of `A *ᵥ B`: the fold over the entries of the row `i`. -/
-theorem getElem_matMul (A : CscMatrix R I J) (B : Tensor R (J × L)) (i : I) (l : L) :
-    (matMul A B)[(i, l)] =
-      A.layout.foldInner (toFin i) 0 fun acc j v => acc + v * B[(fromFin j : J), l] := by
-  rw [matMul, Tensor.Lemmas.getElem_reindex_of_fin, IndexType.toFin_pair i l]
-  have h := CompressedLayout.Internal.getElem_scatterMatrix A.layout
-    (B.reindex (J := Fin (nJ * nL)) rfl) (toFin i) (toFin l)
-  rw [h]
-  congr 1
-  funext acc j v
-  rw [Tensor.Lemmas.getElem_reindex_to_fin]
-  have e : (⟨j.1 * nL + (toFin l).1, Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 (toFin l).2⟩ :
-      Fin (nJ * nL)) = toFin ((fromFin j : J), l) := by
-    rw [IndexType.toFin_pair]
-    simp only [IndexType.toFin_fromFin]
-  rw [e, IndexType.fromFin_toFin]
-
-end CscMatrix.Internal
 
 end NumLean

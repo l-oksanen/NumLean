@@ -46,4 +46,12 @@ example (A : CsrMatrix Float64 (Fin 2 × Fin 3) (Fin 4)) (x : Tensor Float64 (Fi
 example (A : CscMatrix Float64 (Fin 2) (Fin 4 × Fin 3)) (x : Tensor Float64 (Fin 2)) :
     Tensor Float64 (Fin 4 × Fin 3) := x *ᵥ A
 
+-- the definitions are the folds; compiled code runs the kernels
+example : @CsrMatrix.matVecMul = @CsrMatrix.matVecMulImpl := CsrMatrix.Lemmas.matVecMul_eq_matVecMulImpl
+example : @CsrMatrix.vecMatMul = @CsrMatrix.vecMatMulImpl := CsrMatrix.Lemmas.vecMatMul_eq_vecMatMulImpl
+example : @CsrMatrix.matMul = @CsrMatrix.matMulImpl := CsrMatrix.Lemmas.matMul_eq_matMulImpl
+example : @CscMatrix.matVecMul = @CscMatrix.matVecMulImpl := CscMatrix.Lemmas.matVecMul_eq_matVecMulImpl
+example : @CscMatrix.vecMatMul = @CscMatrix.vecMatMulImpl := CscMatrix.Lemmas.vecMatMul_eq_vecMatMulImpl
+example : @CscMatrix.matMul = @CscMatrix.matMulImpl := CscMatrix.Lemmas.matMul_eq_matMulImpl
+
 end NumLean.Tests.SparseMatrixProduct

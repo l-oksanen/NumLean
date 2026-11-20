@@ -1,7 +1,6 @@
 module
 
-public import NumLean.Sparse.CsrMatrix
-public import NumLean.Sparse.CscMatrix
+public import NumLean.Tensor.Compressed
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.SparseMatrixProduct.KernelsSpec
 
@@ -26,9 +25,9 @@ template of `Storage/Internal/IndexArray/Dispatch.lean` (`CompressedPattern.Inte
   (`getElem_segmentProductKernel`), so each level is the formula (`segmentProductArray_eq`,
   `segmentProductInner_eq`, by `withStorage_eq`) and `segmentProduct_eq` holds.
 
-The products `CsrMatrix.matVecMul` and `CscMatrix.vecMatMul` read the dense vector as a `Tensor R (Fin n)`
-(`Tensor.reindex`, no copy) and call `segmentProduct` on the layout; their entries are the folds of tier 1
-(`getElem_matVecMul`, `getElem_vecMatMul`).
+The run-time bodies `CsrMatrix.matVecMulImpl` and `CscMatrix.vecMatMulImpl` of the products read the dense
+vector as a `Tensor R (Fin n)` (`Tensor.reindex`, no copy) and call `segmentProduct` on the layout; by
+`getElem_segmentProduct` they are the folds that the tier-1 definitions are (`@[csimp]`).
 -/
 
 @[expose] public section
@@ -118,39 +117,5 @@ theorem getElem_segmentProduct (L : CompressedLayout R nOuter nInner) (x : Tenso
   rw [segmentProduct_eq, getElem_segmentProductFormula]
 
 end CompressedLayout.Internal
-
-universe v w
-
-variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type v} {J : Type w}
-  {nI nJ : Nat} [IndexType I nI] [IndexType J nJ] [Zero R] [Add R] [Mul R]
-
-namespace CsrMatrix.Internal
-
-/-- `A *ᵥ x`: the row kernel on the layout, `x` read as a `Tensor R (Fin nJ)` (no copy). -/
-@[inline] def matVecMul (A : CsrMatrix R I J) (x : Tensor R J) : Tensor R I :=
-  (CompressedLayout.Internal.segmentProduct A.layout (x.reindex (J := Fin nJ) rfl)).reindex rfl
-
-/-- Entry `i` of `A *ᵥ x`: the fold over the row `i`. -/
-theorem getElem_matVecMul (A : CsrMatrix R I J) (x : Tensor R J) (i : I) :
-    (matVecMul A x)[i] = A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)] := by
-  rw [matVecMul, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_segmentProduct]
-  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
-
-end CsrMatrix.Internal
-
-namespace CscMatrix.Internal
-
-/-- `x *ᵥ A`: the row kernel on the layout (a segment is a column), `x` read as a `Tensor R (Fin nI)` (no
-copy). -/
-@[inline] def vecMatMul (x : Tensor R I) (A : CscMatrix R I J) : Tensor R J :=
-  (CompressedLayout.Internal.segmentProduct A.layout (x.reindex (J := Fin nI) rfl)).reindex rfl
-
-/-- Entry `j` of `x *ᵥ A`: the fold over the column `j`. -/
-theorem getElem_vecMatMul (x : Tensor R I) (A : CscMatrix R I J) (j : J) :
-    (vecMatMul x A)[j] = A.layout.foldSegment (toFin j) 0 fun acc i v => acc + v * x[(fromFin i : I)] := by
-  rw [vecMatMul, Tensor.Lemmas.getElem_reindex_of_fin, CompressedLayout.Internal.getElem_segmentProduct]
-  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
-
-end CscMatrix.Internal
 
 end NumLean
