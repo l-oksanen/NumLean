@@ -3,7 +3,7 @@ module
 public import NumLean.Sparse.Internal.CooTensor.Kernels
 public import NumLean.Sparse.Internal.CooTensor.ToDense
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 
 /-!
 # `CooTensor.Internal.toDense`: the law of the scatter-add kernel and its dispatch
@@ -17,7 +17,7 @@ is the fold, in table order, of `acc + vals[k]` over the entries `k` at the posi
 observation of a position `p` is the `X` at the offset `p * nX`, and the step `set` changes the observation of
 the position it writes and, on disjoint blocks, no other.
 
-`toDense` is then the template of `Storage/Internal/IndexArray/Dispatch.lean`: `toDenseFormula` (the fold of
+`toDense` is then the template of `Storage/Internal/IndexArray/WithStorage.lean`: `toDenseFormula` (the fold of
 `condFold`) is the meaning and the cold branch, `toDenseArray` runs the kernel on the store of the indices and
 falls back to the formula where the kernel gives `none`, and `toDense` is one `withStorage` whose function is one
 call of `toDenseArray`. The bound of the positions that the kernel needs is the `Bounded` hypothesis, through the

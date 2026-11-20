@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Storage.HasFlatRepr
 public import NumLean.Interface.Host.Buffer
 

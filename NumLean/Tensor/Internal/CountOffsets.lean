@@ -4,7 +4,7 @@ public import Mathlib.Order.Interval.Finset.Fin
 public import NumLean.Mathlib.Data.UInt
 public import NumLean.Storage.Buffer.OpsLemmas
 public import NumLean.Storage.IndexArray
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 
 /-!
 # The counting kernel of `Tensor.countOffsets`

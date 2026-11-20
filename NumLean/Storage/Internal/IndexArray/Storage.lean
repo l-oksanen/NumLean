@@ -41,7 +41,7 @@ from `Storage.set`, `Storage.push`, `Storage.append` and `Storage.extract`.
 
 `x[i]` is the value of entry `i`, a `Nat`: one match on the storage, a word read at the position `i`, and
 its conversion `UInt32.toNat`/`UInt64.toNat`. An entry that is used as a position or a bound in another
-array is read by `Internal.uentry x i hi` instead (`Storage/Internal/IndexArray/Dispatch.lean`), at a
+array is read by `Internal.uentry x i hi` instead (`Storage/Internal/IndexArray/WithStorage.lean`), at a
 `USize` position and to a `USize`: the word converted by `UInt32.toUSize`/`UInt64.toUSize`, with no `Nat`
 formed. It is `x[i]` truncated, for every entry (`IndexArray.Internal.uentry_eq_getElem`, in
 `Storage/Internal/IndexArray/Raw.lean`). Kernels read their store directly (`IndexInteger.uget` and

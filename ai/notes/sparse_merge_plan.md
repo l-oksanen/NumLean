@@ -1753,6 +1753,15 @@ s24 (item 2 for `Sparse/SparseMatrixSymmetry.lean`, record 4(a)), for both forma
 - The module docstring is 24 lines; the cost narration moved to the docstring of `Internal/SparseMatrixSymmetry/Dispatch.lean`. The tier-1 file imports `CscMatrixLemmas` (for `getElem_eq_get` in the csimp proofs).
 - Tests: `Tests/IR/SparseMatrixSymmetryIR.lean` docstring names the csimp route (assertions unchanged); `Tests/Sparse/SparseMatrixSymmetryRun.lean` has examples of the four csimp lemmas.
 
+s5 (same name, new file; all in `NumLean/Storage/Internal/IndexArray/`, namespace `IndexArray.Internal`):
+- `Kernels.lean` → `Formula.lean`: `foldlFormula`, `mapFormula`, `boundedFormula`, `sortedFormula`, `offsetsFormula`, `findSortedFormula`.
+- `Predicates.lean` → `Formula.lean`: `adjacentIncreasing`, `adjacentIncreasing_eq_true_iff`, `offsetsValidCheck`, `offsetsValidCheck_eq_true_iff`.
+- `Search.lean` → `Formula.lean`: `lowerBound`, `lowerBound_bounds`, `lowerBound_eq_of_forall_lt`, `lowerBound_of_le`, `lowerBound_spec`, `pickAt`, `findSortedFn`, `findSortedFn_spec`, `StrictOn`, `findSortedFn_eq_some_iff`, `findSortedFn_eq_none_iff`.
+- `Kernels.lean` → `KernelsSpec.lean`: `foldlKernel_eq`, `mapKernel_get`, `mapKernel_eq`, `mapKernel32_eq`, `mapKernel64_eq`, `mapKernelNat_eq`, `boundedKernel_eq`, `sortedKernel_eq`, `offsetsValidKernel_eq`, `toNat_two_usize`, `toNat_midpoint`, `toNat_lowerBoundLoop`, `toNat_pickSorted`, `toNat_searchSorted`, `findSortedKernel_eq`.
+- `Kernels.lean` → `Dispatch.lean`: `foldl`, `foldl_eq`, `map`, `entry_map`, `isBounded`, `isBounded_eq_true_iff`, `isSorted`, `isSorted_eq_true_iff`, `isOffsetsValid`, `isOffsetsValid_eq_true_iff`, `findSorted`, `findSorted_eq`, `findSorted_eq_some_spec`, `findSorted_eq_some_iff`, `findSorted_eq_none_iff`.
+- `Dispatch.lean` → `WithStorage.lean`: `entry`, `uentry`, `uentry_eq`, `matchStorage`, `matchStorage_eq`, `matchStorage_wd`, `withStorage`, `withStorage_eq`, `get_wrap_eq_entry`, `toNat_uget_eq_entry`, `toNat_uget_lt_of_entry_lt`, `get_wrap_eq_toNat_uget`, `get_wrap_eq_toNat_uget_of_lt`, `entry_eq_toNat_uget`.
+- Stay in `Kernels.lean`: `foldlKernel`, `mapKernel`, `mapKernel32`, `mapKernel64`, `mapKernelNat`, `boundedKernel`, `sortedKernel`, `offsetsValidKernel`, `lowerBoundLoop`, `findSortedKernel`, `searchSorted`.
+
 #### 3. Moved, renamed and deleted files
 
 
@@ -1780,6 +1789,12 @@ s22: new `NumLean/Sparse/SparseMatrixDiagonalLemmas.lean` (imports `SparseMatrix
 s23: new `NumLean/Sparse/SparseMatrixSubmatrixLemmas.lean` (imports `SparseMatrixSubmatrix` and `CsrCscConversionLemmas`), listed in `NumLean/Sparse.lean`. `Sparse/SparseMatrixSubmatrix.lean` imports `SparseVectorPatternLemmas` and `Internal.SparseMatrixSubmatrix.Formula`; `Internal/SparseMatrixSubmatrix/Dispatch.lean` no longer imports `CsrMatrix`, `CscMatrix`, `CsrCscConversion` or `CsrCscConversionLemmas`.
 
 s24: no file is created or deleted. `Sparse/SparseMatrixSymmetry.lean` imports `CscMatrixLemmas`; `Internal/SparseMatrixSymmetry/Dispatch.lean` no longer imports `CsrMatrix`, `CscMatrix` or `CscMatrixLemmas`.
+
+s5: `Storage/Internal/IndexArray/` by the vocabulary of 4(b). `scripts/mv NumLean/Storage/Internal/IndexArray/Dispatch.lean NumLean/Storage/Internal/IndexArray/WithStorage.lean` (the importers were rewritten by hand: `scripts/mv` left them). The old `Kernels.lean`, `Predicates.lean` and `Search.lean` are split by role. Module names `NumLean.Storage.Internal.IndexArray.Dispatch` → `…WithStorage`.
+- New: `Formula.lean` (the old `Predicates.lean` and `Search.lean`, and the six cold formulas of `Kernels.lean`: `foldlFormula`, `mapFormula`, `boundedFormula`, `sortedFormula`, `offsetsFormula`, `findSortedFormula`); `KernelsSpec.lean` (the `…Kernel_eq` theorems, `mapKernel_get`, `toNat_two_usize`, `toNat_midpoint`, `toNat_lowerBoundLoop`, `toNat_pickSorted`, `toNat_searchSorted`); `Dispatch.lean` (a new file: `foldl`, `map`, `isBounded`, `isSorted`, `isOffsetsValid`, `findSorted` and their theorems).
+- Deleted: `Predicates.lean`, `Search.lean`. `Kernels.lean` keeps the loops only (no theorem, no formula). The folder has `Adjacent`, `Dispatch`, `Fits`, `Formula`, `Kernels`, `KernelsSpec`, `Raw`, `Storage`, `WithStorage`.
+- One proof changed: `lowerBoundLoop` (`Kernels.lean`) proved `lo + (hi - lo) / 2 < hi` from `toNat_midpoint`, a theorem that cannot stay in `Kernels.lean` (it must have no theorem and `KernelsSpec.lean` imports it), so the same argument is a local `have hmid` in the body (the statement of `toNat_midpoint`, the same proof). The definition is the same (the proof is erased).
+- Importers redirected: `Storage/IndexArray.lean` and `Storage.lean` (→ `Dispatch`; `Storage.lean` drops the three), `Sparse/Internal/SparseVector/Get.lean` (`Kernels` → `Dispatch`: it uses `findSorted_eq` and `toNat_searchSorted`), `Tensor/Internal/Compressed/SearchSegment.lean` (`Kernels` → `KernelsSpec`: `searchSorted` and `toNat_searchSorted`), and the other importers of the old `Dispatch` (in `Sparse/Internal/`, `Tensor/Internal/` and `Fits.lean`) (→ `WithStorage`). Docstrings that cite `Storage/Internal/IndexArray/Dispatch.lean` as the template now cite `WithStorage.lean`.
 
 #### 4. Details settled in the phase
 

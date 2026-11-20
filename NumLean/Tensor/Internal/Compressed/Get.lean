@@ -19,7 +19,7 @@ value if `n` is stored in the segment `o`, found by `find`, and `0` otherwise. I
   neither allocates nor converts a stored word to a `Nat`. The number of stored entries is a `USize` argument
   `nx` (`hnx : nx.toNat = nnz`), formed once by `getUSize` from `nnz` and passed down, so the kernel handles no
   `Nat`;
-* `getInner` and `getUSize`: the two-input dispatch of `Storage/Internal/IndexArray/Dispatch.lean`, one match on
+* `getInner` and `getUSize`: the two-input dispatch of `Storage/Internal/IndexArray/WithStorage.lean`, one match on
   the storage of the pointers whose branch is one call of `getInner`, one match on the storage of the indices
   whose branch is one call of `getKernel`, so nine kernels, one per pair of widths. `getKernel` is not `@[inline]`
   into `getInner`: the function of a match must be one call, or the three branches share one copy with the

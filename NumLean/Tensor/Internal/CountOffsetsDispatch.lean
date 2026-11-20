@@ -7,7 +7,7 @@ public import NumLean.Tensor.Internal.CountOffsetsSpec
 
 `countOffsets nBuckets keys h` is the array whose entry `s` is the number of positions `k` with `keys[k] < s`.
 Its meaning is the cold formula `countOffsetsFormula` (`IndexArray.ofFn` of the counts), and its code is the
-template of `Storage/Internal/IndexArray/Dispatch.lean`, in the form of `map` (one `withStorage` per output type):
+template of `Storage/Internal/IndexArray/WithStorage.lean`, in the form of `map` (one `withStorage` per output type):
 
 * the output type is chosen from `n + 1` outside the loops: `UInt32` entries if `n + 1 ≤ 2 ^ 31`, `UInt64`
   if `n + 1 ≤ 2 ^ 63`, `Nat` otherwise, as `IndexArray.ofFn` chooses;

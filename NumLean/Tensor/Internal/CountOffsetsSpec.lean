@@ -5,7 +5,7 @@ public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Order.Interval.Finset.Fin
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Tensor.Internal.CountOffsets
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Storage.IndexIntegerLemmas
 
 /-!

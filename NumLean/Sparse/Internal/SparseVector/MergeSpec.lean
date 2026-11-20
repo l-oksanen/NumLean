@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.SparseVector.Merge
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Sparse.Internal.SparseVector.Add
 
 /-!

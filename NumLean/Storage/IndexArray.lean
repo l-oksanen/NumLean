@@ -1,9 +1,7 @@
 module
 
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Storage.Internal.IndexArray.Dispatch
-public import NumLean.Storage.Internal.IndexArray.Kernels
-public import NumLean.Storage.Internal.IndexArray.Predicates
-public import NumLean.Storage.Internal.IndexArray.Search
 
 /-!
 # `IndexArray n`: an array of `n` natural numbers
@@ -28,8 +26,9 @@ The theorems are in `Storage/IndexArrayLemmas.lean`, in the namespace `IndexArra
 `Lemmas.isBounded_eq_true_iff`, `Lemmas.isSorted_eq_true_iff`, `Lemmas.isOffsetsValid_eq_true_iff` and
 `Lemmas.ext`, which the instances use.
 
-The representation and the quotient are in `Storage/Internal/IndexArray/Storage.lean`, the kernels and
-their dispatch in `Dispatch.lean` and `Kernels.lean`, `unsafeStorage` in `Raw.lean`.
+The representation and the quotient are in `Storage/Internal/IndexArray/Storage.lean`, the generic
+dispatch in `WithStorage.lean`, the formulas in `Formula.lean`, the loops in `Kernels.lean` (their theorems in
+`KernelsSpec.lean`), the operations in `Dispatch.lean`, `unsafeStorage` in `Raw.lean`.
 -/
 
 @[expose] public section

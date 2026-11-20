@@ -3,7 +3,7 @@ module
 public import NumLean.Tensor.Internal.Compressed.Kernels
 public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Tensor.Internal.Compressed.SegmentLoop
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Storage.IndexIntegerLemmas
 
 /-!

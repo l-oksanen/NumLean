@@ -12,7 +12,7 @@ entry `(n, l)` adds `v * B[o, l]` over the stored entries with inner index `n`, 
 from `0`. Their meanings are the cold formulas `rowMatrixFormula` (the `foldSegment` of
 `getElem_rowMatrixKernel`) and `scatterMatrixFormula` (the `foldInner` of `getElem_scatterMatrixKernel`),
 built from `ArrayType.ofFn` over the flat position `q` with `Fin.divNat` and `Fin.modNat`. The code is the
-two-input form of the template of `Storage/Internal/IndexArray/Dispatch.lean`, as `segmentProduct`
+two-input form of the template of `Storage/Internal/IndexArray/WithStorage.lean`, as `segmentProduct`
 (`RowDispatch.lean`): the outer `withStorage` on the pointers applies one call (`rowMatrixInner`), whose
 `withStorage` on the indices applies one call (`rowMatrixArray`), which runs the kernel and falls back to the
 formula where it gives `none`; the `some` case is the specification (`MatrixKernelsSpec.lean`). The same for

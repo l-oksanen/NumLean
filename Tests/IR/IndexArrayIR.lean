@@ -17,7 +17,7 @@ instruction that is allowed, and only outside the loops: every loop declaration 
 with nothing allowed.
 
 `sumImpl` and `increasingImpl` are the template of a compiled operation (the safe `withStorage` of
-`NumLean/Storage/Internal/IndexArray/Dispatch.lean`, a named cold formula over `x[i]` and a kernel written
+`NumLean/Storage/Internal/IndexArray/WithStorage.lean`, a named cold formula over `x[i]` and a kernel written
 once over `[IndexInteger ι]`, with the obligation that the kernel is the formula proved from the
 `IndexInteger` laws and loop lemmas): the size test `n < USize.size`, one match on the storage, and each
 branch calls a copy of the kernel specialised to its width, with no closure and no instance object; the

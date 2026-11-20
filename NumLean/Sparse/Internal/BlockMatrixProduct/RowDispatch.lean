@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Tensor.Compressed
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Sparse.Internal.BlockMatrixProduct.KernelsSpec
 public import NumLean.Sparse.Internal.SparseMatrixProduct.RowDispatch
 
@@ -11,7 +11,7 @@ public import NumLean.Sparse.Internal.SparseMatrixProduct.RowDispatch
 `blockProduct L x` is the tensor whose block `o` adds the small products `v.matVecMul x[j]` over the stored
 blocks of the segment `o` of `L`, in stored order, from `0`. Its meaning is the cold formula
 `blockProductFormula` (`L.foldSegment o 0 fun acc j v => acc + v.matVecMul x[j]` at each `o`), and its code is
-the two-input form of the template of `Storage/Internal/IndexArray/Dispatch.lean`, as for the products with scalar
+the two-input form of the template of `Storage/Internal/IndexArray/WithStorage.lean`, as for the products with scalar
 entries (`Internal/SparseMatrixProduct/RowDispatch.lean`):
 
 * `blockProduct` builds the block step `blockStep m n L.values.data x.data` and applies `withStorage` to the

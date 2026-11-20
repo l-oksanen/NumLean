@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Tensor.CompressedLemmas
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Loop.Internal.RcoNative
 public import NumLean.Loop.Range.RcoLoops

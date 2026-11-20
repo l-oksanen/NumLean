@@ -4,7 +4,7 @@ public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerSpec
 public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Tensor.Internal.GatherAt.Spec
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 
 /-!
 # `CompressedLayout.compressByInner`: the same entries, compressed by the inner index
@@ -18,7 +18,7 @@ so the entries are equal for every `X` (`Lemmas.get_compressByInner`).
 
 `CompressedLayout.compressByInner` (`Sparse/Compressed.lean`) is that formula, and compiled code runs
 `compressByInnerImpl`, which is `Internal.compressByInner` (`Lemmas.compressByInner_eq_compressByInnerImpl`, `@[csimp]`). Its
-code is the template of `Storage/Internal/IndexArray/Dispatch.lean`: `Internal.compressByInner` is one
+code is the template of `Storage/Internal/IndexArray/WithStorage.lean`: `Internal.compressByInner` is one
 `withStorage` on the inner indices whose function is one call of `Internal.compressByInnerArray`, which runs
 `Internal.compressByInnerKernel` on their store and falls back to the formula where it gives `none`. The
 kernel is a counting sort by the inner index, composed of kernels:

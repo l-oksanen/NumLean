@@ -3,7 +3,7 @@ module
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.Internal.CsrMatrix.ToDense
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
 
 /-!
@@ -14,7 +14,7 @@ column `c` (`outer k`) with the row `indices[k]` is at the row-major position `c
 `I × J` (`toFin (i, j) = toFin j + nJ * toFin i` of `IndexType`): it is `positions 1 nJ`, and it is below
 `nI * nJ`. The positions of different entries are different (`eq_of_columnMajor_eq`), but they are not sorted.
 
-`CscMatrix.Internal.toDense` is the template of `Storage/Internal/IndexArray/Dispatch.lean` on the array of these
+`CscMatrix.Internal.toDense` is the template of `Storage/Internal/IndexArray/WithStorage.lean` on the array of these
 positions: one `withStorage` on the storage of `positions 1 nJ (nI * nJ)`, whose function is one call of
 `toDenseArray`. That runs the scatter kernel of `SparseVector.toDense` (`Internal/SparseVector/Kernels.lean`) at
 the target `I × J`, and falls back to the formula `toDenseFormula` where the kernel gives `none`. The bound of

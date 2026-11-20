@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.SparseVector.ToDense
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Tensor.Algebra.Module
 public import NumLean.Tensor.Algebra.ModuleLemmas
 
@@ -17,7 +17,7 @@ stored value on the left of the product and the accumulator on the right of the 
 in `axpyFormula_eq`, which says that this is the dense `a • toDenseFormula p v + y`. `axpyFormula` is the body of
 `SparseVector.axpy` at the pattern and values of the vector (`SparseVector.Lemmas.axpy_eq_axpyImpl`).
 
-The code is the template of `Storage/Internal/IndexArray/Dispatch.lean`: one `withStorage` on the storage of `p.indices`,
+The code is the template of `Storage/Internal/IndexArray/WithStorage.lean`: one `withStorage` on the storage of `p.indices`,
 whose function is one call of `axpyArray`. `axpyArray` runs `scatterAddKernel` (`Internal/SparseVector/Kernels.lean`)
 when every size fits a `USize` (`Fits`), and the formula otherwise. The bound of the stored positions that the
 kernel needs is `p.bounded` through the link of the store, and the distinctness that its law needs is the

@@ -1,12 +1,28 @@
 module
 
-/-!
-# Binary search on a position range
+public import NumLean.Storage.Internal.IndexArray.WithStorage
+public import Batteries.Data.Fin.Fold
+public import NumLean.Mathlib.Data.Nat.All
+public import NumLean.Mathlib.Data.Nat.Chain
 
-The facts behind `IndexArray.findSorted` (`NumLean/Storage/IndexArray.lean`), stated for a function of the
-positions so that they do not mention `IndexArray`: the lower bound of a value by bisection on
-`lo ≤ k < hi`, and the entry search on `start ≤ k < min stop n` built on it (`findSortedFn`, the meaning, or
-cold formula, of `findSorted`, which its kernel in `Storage/Internal/IndexArray/Kernels.lean` is proved equal to).
+/-!
+# The formulas of the `IndexArray` operations
+
+The meaning of `foldl`, `map`, `isBounded`, `isSorted`, `isOffsetsValid` and `findSorted`
+(`NumLean/Storage/IndexArray.lean`), stated on the representation `Quot (Storage.Equiv)` and `entry`, never on
+`IndexArray`, because `IndexArray.lean` imports this file. Each operation has a cold `@[noinline]` formula
+`…Formula`, the one branch of the size rule (`Storage/Internal/IndexArray/WithStorage.lean`) that runs only for an
+array of `USize.size` entries or more. Its kernel (`Kernels.lean`) is proved equal to it in `KernelsSpec.lean`, and
+`Dispatch.lean` has the operations.
+
+* The facts behind `IndexArray.Sorted` and `IndexArray.OffsetsValid`, stated for a function `g` of the positions:
+  strictly increasing on `start ≤ k < stop` is `g k < g (k + 1)` for the neighbours in the range, decided by the
+  `Nat.all` loop `adjacentIncreasing`; `offsetsValidCheck` decides the pointer conditions. They are the meaning of
+  `isSorted` and `isOffsetsValid`.
+* The binary search on a position range: the lower bound of a value by bisection (`lowerBound`), and the entry search
+  `findSortedFn` built on it, the meaning of `findSorted`.
+* The six formulas `foldlFormula`, `mapFormula`, `boundedFormula`, `sortedFormula`, `offsetsFormula`,
+  `findSortedFormula`.
 -/
 
 @[expose] public section
@@ -14,6 +30,72 @@ cold formula, of `findSorted`, which its kernel in `Storage/Internal/IndexArray/
 namespace NumLean
 
 namespace IndexArray.Internal
+
+open IndexInteger
+
+variable {n : Nat}
+
+/-! ## `Sorted` and `OffsetsValid` on positions
+
+Strictly increasing on the positions `start ≤ k < stop` is the same as `g k < g (k + 1)` for the neighbouring
+positions in the range; they are the formulas of the checks `isSorted` and `isOffsetsValid`. -/
+
+/-- The neighbours `k`, `k + 1` of the positions `start ≤ k`, `k + 1 < stop` of `g` are strictly
+increasing, as a loop over the `n - 1` neighbouring pairs. -/
+def adjacentIncreasing (n start stop : Nat) (g : Fin n → Nat) : Bool :=
+  Nat.all (n - 1) fun i hi =>
+    decide (start ≤ i → i + 1 < stop → g ⟨i, by omega⟩ < g ⟨i + 1, by omega⟩)
+
+theorem adjacentIncreasing_eq_true_iff (n start stop : Nat) (g : Fin n → Nat) :
+    adjacentIncreasing n start stop g = true ↔
+      ∀ i j : Fin n, start ≤ i.1 → i < j → j.1 < stop → g i < g j := by
+  let g' : Nat → Nat := fun k => if h : k < n then g ⟨k, h⟩ else 0
+  have hg : ∀ i : Fin n, g' i = g i := fun i => by simp [g', i.2]
+  have e := Nat.all_eq_true_iff_forall_fin (n := n - 1)
+    (fun i : Fin (n - 1) => start ≤ i.1 → i.1 + 1 < stop → g ⟨i.1, by omega⟩ < g ⟨i.1 + 1, by omega⟩)
+  unfold adjacentIncreasing
+  rw [e]
+  constructor
+  · intro h i j hi hij hj
+    have := Nat.rel_of_forall_rel_succ_of_Ico (· < ·) (f := g') (a := i.1) (b := j.1)
+      (fun k hk hkj => by
+        have := h ⟨k, by have := j.2; omega⟩ (show start ≤ k by omega) (show k + 1 < stop by omega)
+        simpa [g', show k + 1 < n by have := j.2; omega, show k < n by have := j.2; omega] using this)
+      hij
+    rwa [hg, hg] at this
+  · intro h k hk hk2
+    exact h ⟨k.1, by omega⟩ ⟨k.1 + 1, by omega⟩ hk (by simp [Fin.lt_def]) hk2
+
+/-- The pointer conditions on `g` over `k` positions, as `Nat.all` loops: not empty, the first entry
+`0`, every entry at most the next one, every entry at most `nValues`. -/
+def offsetsValidCheck (k nValues : Nat) (g : Fin k → Nat) : Bool :=
+  if h : 0 < k then
+    decide (g ⟨0, h⟩ = 0) &&
+      Nat.all (k - 1) (fun i hi => decide (g ⟨i, by omega⟩ ≤ g ⟨i + 1, by omega⟩)) &&
+      Nat.all k (fun i hi => decide (g ⟨i, hi⟩ ≤ nValues))
+  else false
+
+theorem offsetsValidCheck_eq_true_iff (k nValues : Nat) (g : Fin k → Nat) :
+    offsetsValidCheck k nValues g = true ↔
+      ∃ h : 0 < k, g ⟨0, h⟩ = 0 ∧ (∀ (i : Nat) (hi : i + 1 < k), g ⟨i, by omega⟩ ≤ g ⟨i + 1, hi⟩) ∧
+        ∀ i : Fin k, g i ≤ nValues := by
+  have e1 := Nat.all_eq_true_iff_forall_fin (n := k - 1)
+    (fun i : Fin (k - 1) => g ⟨i.1, by omega⟩ ≤ g ⟨i.1 + 1, by omega⟩)
+  have e2 := Nat.all_eq_true_iff_forall_fin (n := k) (fun i : Fin k => g i ≤ nValues)
+  unfold offsetsValidCheck
+  split
+  next h =>
+    rw [Bool.and_eq_true, Bool.and_eq_true, decide_eq_true_eq, e1, e2]
+    exact ⟨fun ⟨⟨a, b⟩, c⟩ => ⟨h, a, fun i hi => b ⟨i, by omega⟩, c⟩,
+      fun ⟨_, a, b, c⟩ => ⟨⟨a, fun i => b i (by omega)⟩, c⟩⟩
+  next h =>
+    simp only [Bool.false_eq_true, false_iff]
+    exact fun ⟨h', _⟩ => h h'
+
+/-! ## Binary search on a position range
+
+The lower bound of a value by bisection on `lo ≤ k < hi`, and the entry search on `start ≤ k < min stop n`
+built on it (`findSortedFn`, the meaning of `findSorted`). -/
 
 /-- The first position `k` in `lo ≤ k ≤ hi` with `v ≤ g k` by bisection (`hi` if there is none), when
 `g` is monotone on `lo ≤ k < hi`. The midpoint is `lo + (hi - lo) / 2`. -/
@@ -153,6 +235,40 @@ theorem findSortedFn_eq_none_iff {n start stop : Nat} {f : Fin n → Nat}
     | some k =>
       have := findSortedFn_spec e
       exact absurd this.2.2 (h k this.1 this.2.1)
+
+/-! ## The formulas of the operations -/
+
+/-- The meaning of `foldl`: the left fold of `f` over the entries `entry x i`. The cold formula of the size
+rule; it runs only for an array of `USize.size` entries or more. -/
+@[noinline] def foldlFormula {β : Type} (x : Quot (Storage.Equiv (n := n))) (f : β → Nat → β)
+    (init : β) : β :=
+  Fin.foldl n (fun acc i => f acc (entry x i)) init
+
+/-- The meaning of `map`: the array of the entries `f (entry x i)`, in the storage that `bound` chooses.
+The cold formula of the size rule. -/
+@[noinline] def mapFormula (bound : Nat) (f : Nat → Nat) (x : Quot (Storage.Equiv (n := n)))
+    (h : ∀ i : Fin n, f (entry x i) < bound) : Quot (Storage.Equiv (n := n)) :=
+  Quot.mk _ (Storage.ofFn n bound (fun i => f (entry x i)) h)
+
+/-- The meaning of `isBounded`: every entry is below `m`, as a loop. The cold formula of the size rule. -/
+@[noinline] def boundedFormula (x : Quot (Storage.Equiv (n := n))) (m : Nat) : Bool :=
+  Nat.all n fun i hi => decide (entry x ⟨i, hi⟩ < m)
+
+/-- The meaning of `isSorted`: the neighbours of the positions `start ≤ k < stop` are strictly increasing
+(`adjacentIncreasing`). The cold formula of the size rule. -/
+@[noinline] def sortedFormula (x : Quot (Storage.Equiv (n := n))) (start stop : Nat) : Bool :=
+  adjacentIncreasing n start stop (entry x)
+
+/-- The meaning of `isOffsetsValid`: the pointer conditions on the entries (`offsetsValidCheck`). The cold
+formula of the size rule. -/
+@[noinline] def offsetsFormula (x : Quot (Storage.Equiv (n := n))) (nValues : Nat) : Bool :=
+  offsetsValidCheck n nValues (entry x)
+
+/-- The meaning of `findSorted`: the bisection on the `Nat` entries (`findSortedFn`). The cold formula of
+the size rule. -/
+@[noinline] def findSortedFormula (x : Quot (Storage.Equiv (n := n))) (start stop v : Nat) :
+    Option (Fin n) :=
+  findSortedFn n start stop (entry x) v
 
 end IndexArray.Internal
 

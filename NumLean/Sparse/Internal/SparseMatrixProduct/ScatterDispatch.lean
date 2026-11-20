@@ -9,7 +9,7 @@ public import NumLean.Sparse.Internal.SparseMatrixProduct.ScatterKernelsSpec
 `scatterProduct L x` is the tensor whose entry `n` adds `v * x[o]` over the stored entries with inner index `n`,
 segment by segment, so in increasing stored position, from `0`. Its meaning is the cold formula
 `scatterProductFormula` (`L.foldInner n 0 fun acc o v => acc + v * x[o]` at each `n`), and its code is the
-two-input form of the template of `Storage/Internal/IndexArray/Dispatch.lean`, as `segmentProduct`
+two-input form of the template of `Storage/Internal/IndexArray/WithStorage.lean`, as `segmentProduct`
 (`RowDispatch.lean`): the outer `withStorage` on the pointers applies one call, `scatterProductInner`; its
 `withStorage` on the indices applies one call, `scatterProductArray`, at each of the 9 pairs of storages.
 `scatterProductArray` runs the scatter kernel (`ScatterKernels.lean`) and falls back to the formula where it

@@ -2,14 +2,14 @@ module
 
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Tensor.Internal.GatherAt.Spec
 
 /-!
 # `Tensor.Internal.gatherAt`: the dispatch of the gather kernel
 
 `gatherAt xs idx h` is the tensor of the entries `xs[idx[k]]`. Its meaning is the cold formula
-`gatherAtFormula` (`Tensor.ofFn` of the entries), and its code is the template of `Storage/Internal/IndexArray/Dispatch.lean`:
+`gatherAtFormula` (`Tensor.ofFn` of the entries), and its code is the template of `Storage/Internal/IndexArray/WithStorage.lean`:
 
 * one `withStorage` on the storage of the indices, whose function is one call of `gatherAtArray`, at the
   entry type of the storage: `UInt32`, `UInt64` and `Nat` all run the one generic kernel

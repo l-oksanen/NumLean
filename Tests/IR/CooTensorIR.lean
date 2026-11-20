@@ -10,7 +10,7 @@ public meta import Tests.IR.DispatchCheck
 # IR checks of `CooTensor.toDense` and of the sorting kernel
 
 `CooTensor.toDense` at `Float64` (its formula compiled as `toDenseImpl`, a call of `CooTensor.Internal.toDense`, by
-`@[csimp]`) is the template of `Storage/Internal/IndexArray/Dispatch.lean`: the size rule, then one
+`@[csimp]`) is the template of `Storage/Internal/IndexArray/WithStorage.lean`: the size rule, then one
 `withStorage`. It dispatches once on the storage of the indices and runs the scatter-add
 kernel in a copy specialised to that width: the family of the dispatch has no closure and no instance
 object, the loops of the 32-bit and 64-bit branches read the packed words of the indices directly and

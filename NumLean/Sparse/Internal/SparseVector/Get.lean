@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.SparseVector.Pattern
-public import NumLean.Storage.Internal.IndexArray.Kernels
+public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Tensor.Internal.Compressed.Entry
 public import NumLean.Storage.Internal.IndexArray.Fits
 

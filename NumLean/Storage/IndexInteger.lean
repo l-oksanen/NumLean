@@ -15,7 +15,7 @@ public import NumLean.Storage.Internal.IndexArray.Storage
 `IndexInteger ι` is the class of the three entry types of an `IndexArray` storage, `UInt32`, `UInt64` and `Nat`,
 with the store that holds them (`Buffer UInt32`, `Buffer UInt64`, `Array Nat`), so that a kernel is written once
 over `[IndexInteger ι]` and compiled for each width by specialisation
-(`IndexArray.Internal.withStorage`, `Storage/Internal/IndexArray/Dispatch.lean`).
+(`IndexArray.Internal.withStorage`, `Storage/Internal/IndexArray/WithStorage.lean`).
 
 * the class, with its laws as `Prop` fields (erased at run time), and the three instances;
 * the loops over a range of positions of a store, on a `USize` counter: `foldRange`, `allAdjacent`, `map`;

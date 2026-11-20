@@ -3,7 +3,7 @@ module
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Storage.IndexIntegerLemmas
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Loop.Internal.RcoNative
 public import NumLean.Loop.Range.RcoLoops
 public import NumLean.Tensor.Internal.LookupMapRead
@@ -15,7 +15,7 @@ public import NumLean.Tensor.Internal.LookupMapRead
 index array of `n` entries moved through a `LookupMap m n`, as `Tensor.gather` moves a tensor. The entries of `x`
 need no bound: the output keeps the entry type of the input. Its meaning is the cold formula `gatherFormula`
 (`Array.ofFn` of the entries, as `Nat`s, which are always valid), and its code is the template of
-`Storage/Internal/IndexArray/Dispatch.lean`: one `withStorage` whose function is one call of `gatherArray`, which
+`Storage/Internal/IndexArray/WithStorage.lean`: one `withStorage` whose function is one call of `gatherArray`, which
 runs `gatherKernel` on the store and falls back to the formula where it gives `none` (`m` does not fit a `USize`).
 
 * `gatherLoop`, `gatherKernel`: the entries `s[perm[p]]` for `p < m`, in the entry type of `s`, pushed in order into

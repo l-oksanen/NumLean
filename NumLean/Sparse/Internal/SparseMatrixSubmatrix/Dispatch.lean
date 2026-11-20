@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Assembly
 
 /-!
@@ -8,7 +8,7 @@ public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Assembly
 
 `submatrix L outerSel innerSel` is the layout whose entry `(o', n')` is `L.get outerSel[o'] innerSel[n']`. Its
 meaning is the cold formula `submatrixFormula` (`Formula.lean`), and its code is the two-input form of the
-template of `Storage/Internal/IndexArray/Dispatch.lean`, with an output entry type chosen from a size, as
+template of `Storage/Internal/IndexArray/WithStorage.lean`, with an output entry type chosen from a size, as
 `CompressedPattern.Internal.positions` (`Tensor/Internal/Compressed/Positions.lean`):
 
 * the 64-bit words of the selections (`selectionTable`) are built once, outside the dispatch, and passed down

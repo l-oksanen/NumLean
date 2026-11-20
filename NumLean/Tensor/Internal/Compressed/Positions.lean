@@ -7,7 +7,7 @@ public import NumLean.Tensor.Internal.Compressed.PositionsSpec
 
 `positions p so si bound h` is the array of `outer k * so + indices[k] * si`, all below `bound`, over the
 stored positions `k` of `p`. Its meaning is the cold formula `positionsFormula` (`IndexArray.ofFn` of the
-values, with the segment `outer k` searched), and its code is the template of `Storage/Internal/IndexArray/Dispatch.lean` on two input
+values, with the segment `outer k` searched), and its code is the template of `Storage/Internal/IndexArray/WithStorage.lean` on two input
 arrays:
 
 * the output kind is chosen from `bound` outside the loops: `UInt32` entries if `bound ≤ 2 ^ 31`, `UInt64`

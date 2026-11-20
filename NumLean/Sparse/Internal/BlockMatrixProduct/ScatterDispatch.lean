@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Tensor.Compressed
-public import NumLean.Storage.Internal.IndexArray.Dispatch
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Sparse.Internal.BlockMatrixProduct.ScatterKernelsSpec
 public import NumLean.Sparse.Internal.BlockMatrixProduct.RowDispatch
 
@@ -11,7 +11,7 @@ public import NumLean.Sparse.Internal.BlockMatrixProduct.RowDispatch
 `blockScatter L x` is the tensor whose block `j` adds the small products `(transpose v).matVecMul x[o]` over the
 stored blocks of the rows `o` of `L` with column `j`, row by row, so in increasing stored position, from `0`. Its
 meaning is the cold formula `blockScatterFormula` (`L.foldInner j 0 fun acc o v => acc + (transpose v).matVecMul
-x[o]` at each `j`), and its code is the two-input form of the template of `Storage/Internal/IndexArray/Dispatch.lean`,
+x[o]` at each `j`), and its code is the two-input form of the template of `Storage/Internal/IndexArray/WithStorage.lean`,
 as `blockProduct` (`RowDispatch.lean`): `blockScatter` builds the load of `x[o]` and the block step
 `blockScatterStep` and applies `withStorage` to the pointers, whose function is one call,
 `blockScatterInner`, which takes the load, the step, the pointer store and its link; its `withStorage` on the
