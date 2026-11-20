@@ -22,6 +22,14 @@ the indices, and from `toCsc`. The kernel applies (`isSome`) on every layout. -/
 
 namespace NumLean.Tests.SparseMatrixSymmetry
 
+-- the definitions are the folds, and compiled code runs the kernels
+example : @CsrMatrix.isSymmetric = @CsrMatrix.isSymmetricImpl := CsrMatrix.Lemmas.isSymmetric_eq_isSymmetricImpl
+example : @CscMatrix.isSymmetric = @CscMatrix.isSymmetricImpl := CscMatrix.Lemmas.isSymmetric_eq_isSymmetricImpl
+example : @CsrMatrix.symmetryDefect = @CsrMatrix.symmetryDefectImpl :=
+  CsrMatrix.Lemmas.symmetryDefect_eq_symmetryDefectImpl
+example : @CscMatrix.symmetryDefect = @CscMatrix.symmetryDefectImpl :=
+  CscMatrix.Lemmas.symmetryDefect_eq_symmetryDefectImpl
+
 open NumLean NumLean.Tests.IndexArray NumLean.Tests.SparseMatrixProductKernels NumLean.Tests.CompressedPattern
   NumLean.Tests.CsrMatrix NumLean.Tests.SparseMatrixDiagonal
 

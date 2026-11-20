@@ -1654,6 +1654,8 @@ s22: `CsrMatrix.Internal.diagonal`, `CscMatrix.Internal.diagonal` and their `Int
 
 s23: `CsrMatrix.Internal.submatrix`, `CscMatrix.Internal.submatrix`, their `Internal.getElem_submatrix` and `Internal.transpose_submatrix` (`Sparse/Internal/SparseMatrixSubmatrix/Dispatch.lean`) are deleted. The `…Impl`s of tier 1 hold their bodies, and `Dispatch.lean` imports no matrix type any more. The trailing `attribute [irreducible] CsrMatrix.submatrix CscMatrix.submatrix` hack of `SparseMatrixSubmatrix.lean` is deleted: `transpose_submatrix` is `rfl` on the two formulas.
 
+s24: `CsrMatrix.Internal.isSymmetric`, `symmetryDefect` and their `isSymmetric_eq_foldStored`, `symmetryDefect_eq`, and the same four of `CscMatrix.Internal` (`Sparse/Internal/SparseMatrixSymmetry/Dispatch.lean`) are deleted. The `…Impl`s of tier 1 hold their bodies (`mirrorFold` of the layout), and `Dispatch.lean` imports `Tensor.CompressedLemmas` instead of `CsrMatrix`, `CscMatrix` and `CscMatrixLemmas`. `CsrMatrix.Internal.foldStored_mirror_iff` and the CSC one stay in `Internal/SparseMatrixSymmetry/Spec.lean`.
+
 #### 2. Moved and renamed declarations
 
 - `CompressedPattern.Internal.toNat_add_one_le` (`Tensor/Internal/Compressed/SearchSegment.lean`): moved to `USize.toNat_add_one_le` in `NumLean/Mathlib/Data/UInt.lean`, same statement; core, Batteries and Mathlib have no such lemma (searched `USize.toNat_add_one`, `toNat_add_le`, grep of `.lake/packages`). Uses renamed.
@@ -1730,6 +1732,12 @@ s23 (item 2 for `Sparse/SparseMatrixSubmatrix.lean`, item 6, record 4(a)):
 - The module docstring is 22 lines; the cost paragraph moved to the docstring of `Internal/SparseMatrixSubmatrix/Dispatch.lean`. The bridge needs no change but its import (`SparseMatrixMathlib.lean` imports `SparseMatrixSubmatrixLemmas`): `matrixEquiv_submatrix` still builds.
 - Tests: `Tests/IR/SparseMatrixSubmatrixIR.lean` has a new tier-1 probe `submatrixCscTier1Probe` (no closure); `Tests/Sparse/SparseMatrixSubmatrix.lean` has examples of the two csimp lemmas, `submatrix?_eq_some` and `transpose_submatrix`; `Tests/Sparse/SparseMatrixSubmatrixRun.lean` has `checkChecked`, a run-time test of `submatrix?` at both formats (a `some` case, whose entries are compared bit for bit, and two `none` cases: unsorted rows, a column out of range).
 
+s24 (item 2 for `Sparse/SparseMatrixSymmetry.lean`, record 4(a)), for both formats:
+- `isSymmetric A := A.layout.foldStored true fun acc i j v => acc && v == A[(fromFin j : I), (fromFin i : I)]` and `symmetryDefect A := A.layout.foldStored 0 fun acc i j v => ROps.max acc (ROps.abs (v - A[(fromFin j : I), (fromFin i : I)]))` (CSC: `fun acc o n v … A[(fromFin o : I), (fromFin n : I)]`); no longer `@[inline]`, irreducible after their csimp lemma as before. New `isSymmetricImpl`, `symmetryDefectImpl` (`@[inline]`, `CompressedLayout.Internal.mirrorFold A.layout …`) with `@[csimp] Lemmas.isSymmetric_eq_isSymmetricImpl` and `Lemmas.symmetryDefect_eq_symmetryDefectImpl`, proved from `Internal.mirrorFold_eq`, `mirrorFoldFormula` and `Lemmas.getElem_eq_get`.
+- `Lemmas.isSymmetric_eq_foldStored` and `Lemmas.symmetryDefect_eq` stay in the file (the theorems stay where they are in this step) and are now `rfl`; `Lemmas.isSymmetric_eq_true_iff` and the `Decidable A.IsSymmetric` instance are unchanged (the instance calls `Lemmas.isSymmetric_eq_true_iff`, not an `Internal` theorem, because a theorem about `IsSymmetric` cannot be internal: `IsSymmetric` is tier 1). `IsSymmetric` is written `A[i, j] = A[j, i]`.
+- The module docstring is 24 lines; the cost narration moved to the docstring of `Internal/SparseMatrixSymmetry/Dispatch.lean`. The tier-1 file imports `CscMatrixLemmas` (for `getElem_eq_get` in the csimp proofs).
+- Tests: `Tests/IR/SparseMatrixSymmetryIR.lean` docstring names the csimp route (assertions unchanged); `Tests/Sparse/SparseMatrixSymmetryRun.lean` has examples of the four csimp lemmas.
+
 #### 3. Moved, renamed and deleted files
 
 
@@ -1755,6 +1763,8 @@ s21: new `NumLean/Sparse/BlockMatrixProductLemmas.lean` (imports `BlockMatrixPro
 s22: new `NumLean/Sparse/SparseMatrixDiagonalLemmas.lean` (imports `SparseMatrixDiagonal` and `CscMatrixLemmas`), listed in `NumLean/Sparse.lean`. `Sparse/SparseMatrixDiagonal.lean` no longer imports `CscMatrixLemmas`.
 
 s23: new `NumLean/Sparse/SparseMatrixSubmatrixLemmas.lean` (imports `SparseMatrixSubmatrix` and `CsrCscConversionLemmas`), listed in `NumLean/Sparse.lean`. `Sparse/SparseMatrixSubmatrix.lean` imports `SparseVectorPatternLemmas` and `Internal.SparseMatrixSubmatrix.Formula`; `Internal/SparseMatrixSubmatrix/Dispatch.lean` no longer imports `CsrMatrix`, `CscMatrix`, `CsrCscConversion` or `CsrCscConversionLemmas`.
+
+s24: no file is created or deleted. `Sparse/SparseMatrixSymmetry.lean` imports `CscMatrixLemmas`; `Internal/SparseMatrixSymmetry/Dispatch.lean` no longer imports `CsrMatrix`, `CscMatrix` or `CscMatrixLemmas`.
 
 #### 4. Details settled in the phase
 
@@ -2795,6 +2805,9 @@ s22: the run-time bodies of `Sparse/SparseMatrixDiagonal.lean`. The bodies of `C
 s23: the run-time bodies of `Sparse/SparseMatrixSubmatrix.lean`. The bodies of `CsrMatrix.submatrix` and `CscMatrix.submatrix` have no `Internal.` name.
 - `CsrMatrix.submatrixImpl` and `CscMatrix.submatrixImpl` (`@[csimp] Lemmas.submatrix_eq_submatrixImpl`): `CompressedLayout.Internal.submatrix`. IR: `Tests/IR/SparseMatrixSubmatrixIR.lean`, probe `submatrixTier1Probe := A.submatrix rows cols` (CSR): no closure, with `ureadUInt32`/`ureadUInt64` in its family; and `submatrixCscTier1Probe` (CSC): no closure. The assertions of `submatrixProbe` and of the tier-1 probe are unchanged and pass through the csimp route.
 
+s24: the run-time bodies of `Sparse/SparseMatrixSymmetry.lean`. The bodies of `isSymmetric` and `symmetryDefect` (both formats) have no `Internal.` name; the `Decidable` instance and the theorems name `Internal.foldStored_mirror_iff` in a proof only.
+- `CsrMatrix.isSymmetricImpl`, `symmetryDefectImpl` and the CSC ones (`@[csimp] Lemmas.isSymmetric_eq_isSymmetricImpl`, `Lemmas.symmetryDefect_eq_symmetryDefectImpl`): `CompressedLayout.Internal.mirrorFold`. IR: `Tests/IR/SparseMatrixSymmetryIR.lean`, probes `isSymmetricCsrProbe`, `isSymmetricCscProbe`, `symmetryDefectCsrProbe`, `symmetryDefectCscProbe` (`checkProbe`: the families of the layout probes, packed word reads, hot-path preset), and `symProbe := A.isSymmetric` in `SparseAccessIR.lean`. All assertions are unchanged and pass through the csimp route.
+
 #### 6. Outputs
 
 (Appended by the steps: the build output of each step.)
@@ -2840,6 +2853,8 @@ s21: `lake build NumLeanAll Tests` succeeds (8474 jobs, no warning line) and `la
 s22: `lake build NumLeanAll Tests` succeeds (8476 jobs, no warning line) and `lake test` passes; the IR tests build with their assertions unchanged. `AGENTS.md` needed no change. I did not rerun the benchmarks; the kernel is the same, now reached through csimp.
 
 s23: `lake build NumLeanAll Tests` succeeds (8478 jobs, no warning line) and `lake test` passes (including the new `checkChecked`); the IR tests build with their assertions unchanged. `AGENTS.md` needed no change. I did not rerun the benchmarks; the kernel is the same, now reached through csimp.
+
+s24: `lake build NumLeanAll Tests` succeeds (8478 jobs, no warning line) and `lake test` passes; the IR tests build with their assertions unchanged. `AGENTS.md` needed no change. I did not rerun the benchmarks; the kernel is the same, now reached through csimp.
 
 ## Phase 7: Names, layout, records
 

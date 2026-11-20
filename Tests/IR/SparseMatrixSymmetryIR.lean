@@ -28,7 +28,8 @@ over the segments (`segmentWalk`, one copy per storage of the pointers) and the 
 positions of a segment (`segmentWalkSegment`, with the search of the mirrored entry inlined: the pointer
 reads, the bisection `lowerBoundLoop`, one copy per storage of the indices) read the 32-bit and 64-bit stores
 as packed words, and pass the hot-path preset with nothing exempted: no `Nat` operation, no boxing, no
-allocation. The tier-1 `CsrMatrix.isSymmetric` and `CscMatrix.symmetryDefect` are `@[inline]` and so
+allocation. The tier-1 `isSymmetric` and `symmetryDefect` of both formats have the folds as bodies, and compiled
+code replaces them by the `@[inline]` `isSymmetricImpl` and `symmetryDefectImpl` (`@[csimp]`), so that they are
 specialised at `Float64` into the caller: their families are those of the layout probes.
 -/
 
