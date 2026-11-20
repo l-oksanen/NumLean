@@ -64,7 +64,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Index/Internal/`: tier 3, 7 files
 - `Interface/`: Interface: the tensor classes and their host implementations
   - `Interface/ArrayType.lean`: `ArrayType`: unsized array storage
-  - `Interface/ArrayTypeScatter.lean`: `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks`: scatter of blocks through an index table
   - `Interface/ComplexTensorKernel.lean`: Interfaces for element-wise maps and map-reductions over tensors of complex scalars `Tensor K (Fin n)`, stored in any `ArrayType`, written so that a…
   - `Interface/Host.lean`: Host implementations of the `Interface/` classes
   - `Interface/TensorAlgebra.lean`: `TensorRingOps`: tensor algebra operations
@@ -237,6 +236,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Storage/HasFlatRepr.lean`: `HasFlatRepr`: flat scalar storage of a type
   - `Storage/IndexArray.lean`: `IndexArray n`: an array of `n` natural numbers
   - `Storage/IndexInteger.lean`: `IndexInteger`: the entry type of a storage, for kernels written once
+  - `Storage/Scatter.lean`: `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks`: scatter of blocks through an index table
   - `Storage/SetElem.lean`: `SetElem`: functional element update
   - `Storage/Buffer/`: `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
     - `Storage/Buffer/Build.lean`: `Buffer K`: uninitialised memory and in-place construction
@@ -246,7 +246,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Storage/HasFlatRepr/`: `HasFlatRepr`: flat scalar storage of a type
     - `Storage/HasFlatRepr/Equiv.lean`: `HasFlatRepr` along an equivalence
     - `Storage/HasFlatRepr/Instances.lean`: Instances of `HasFlatRepr`
-  - `Storage/Internal/`: tier 3, 19 files
+  - `Storage/Internal/`: tier 3, 20 files
     - `Storage/Internal/IndexArray/`: tier 3, 8 files
 - `Tactic/`: Tactic: tactics of the library
   - `Tactic/ApplyRuleSets.lean`: The `apply_rulesets` tactic

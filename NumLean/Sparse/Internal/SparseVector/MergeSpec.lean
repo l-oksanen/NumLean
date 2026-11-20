@@ -11,9 +11,9 @@ public import NumLean.Sparse.Internal.SparseVector.Add
 flat values. This file states what it computes, on the stores, the flat data and `Nat` keys, without
 `SparseVector`:
 
-* the law of `pushBlock` (`ArrayType.get_pushBlock`, `Interface/ArrayTypeScatterLemmas.lean`): the components of `out`
-  are kept and component `size out + c` is `src[off + c]`. At the width `nX`, `ArrayType.get_pushBlock_flat_lt` and
-  `ArrayType.get_pushBlock_flat_size` read it by blocks (`HasFlatRepr.get`): earlier blocks are unchanged and the
+* the law of `pushBlock` (`ArrayType.Internal.get_pushBlock`, `Storage/Internal/Scatter.lean`): the components of `out`
+  are kept and component `size out + c` is `src[off + c]`. At the width `nX`, `ArrayType.Internal.get_pushBlock_flat_lt` and
+  `ArrayType.Internal.get_pushBlock_flat_size` read it by blocks (`HasFlatRepr.get`): earlier blocks are unchanged and the
   new block is the block of `src` at `off`.
 * `mergeList` (`Internal/SparseVector/Add.lean`): the merge of two lists of (key, value), with the branch order
   of `mergeLoop`, the model of the loop.
@@ -206,10 +206,10 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
           rw [lt_iff_toNat_lt, ka, kb] at hab
           rw [ih (i + 1) j _ _ _ (by omega) (by rw [size_push]; omega),
             entryList_push idx vals hv _ _ _
-              (fun o ho ho' => ArrayType.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
+              (fun o ho ho' => ArrayType.Internal.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
               (HasFlatRepr.get (X := X) xv (i.toNat * nX) (by rw [hxv]; exact ox.2))
               (fun ho => by
-                rw [ArrayType.get_pushBlock_flat_size _ _ _ hw]
+                rw [ArrayType.Internal.get_pushBlock_flat_size _ _ _ hw]
                 congr 1
                 exact ox.1),
             List.append_assoc, hi1, hA, hB, mergeList_cons_cons, ite_eq_left hab, ka]
@@ -220,10 +220,10 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
             rw [lt_iff_toNat_lt, ka, kb] at hba
             rw [ih i (j + 1) _ _ _ (by omega) (by rw [size_push]; omega),
               entryList_push idx vals hv _ _ _
-                (fun o ho ho' => ArrayType.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
+                (fun o ho ho' => ArrayType.Internal.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
                 (HasFlatRepr.get (X := X) yv (j.toNat * nX) (by rw [hyv]; exact oy.2))
                 (fun ho => by
-                  rw [ArrayType.get_pushBlock_flat_size _ _ _ hw]
+                  rw [ArrayType.Internal.get_pushBlock_flat_size _ _ _ hw]
                   congr 1
                   exact oy.1),
               List.append_assoc, hj1, hA, hB, mergeList_cons_cons, ite_eq_right (by omega),
@@ -252,10 +252,10 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
           (by have := USize.lt_iff_toNat_lt.not.mp hj; omega)
         rw [ih (i + 1) j _ _ _ (by omega) (by rw [size_push]; omega),
           entryList_push idx vals hv _ _ _
-            (fun o ho ho' => ArrayType.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
+            (fun o ho ho' => ArrayType.Internal.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
             (HasFlatRepr.get (X := X) xv (i.toNat * nX) (by rw [hxv]; exact ox.2))
             (fun ho => by
-              rw [ArrayType.get_pushBlock_flat_size _ _ _ hw]
+              rw [ArrayType.Internal.get_pushBlock_flat_size _ _ _ hw]
               congr 1
               exact ox.1),
           List.append_assoc, hi1, hA, hB, mergeList_nil_right, mergeList_nil_right, ka]
@@ -280,10 +280,10 @@ private theorem mergeLoop_sim (sa : Store ι) (sb : Store ι') (xv yv : Ks) (na 
       dsimp only
       rw [ih i (j + 1) _ _ _ (by omega) (by rw [size_push]; omega),
         entryList_push idx vals hv _ _ _
-          (fun o ho ho' => ArrayType.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
+          (fun o ho ho' => ArrayType.Internal.get_pushBlock_flat_lt _ _ _ _ _ _ o ho ho')
           (HasFlatRepr.get (X := X) yv (j.toNat * nX) (by rw [hyv]; exact oy.2))
           (fun ho => by
-            rw [ArrayType.get_pushBlock_flat_size _ _ _ hw]
+            rw [ArrayType.Internal.get_pushBlock_flat_size _ _ _ hw]
             congr 1
             exact oy.1),
         List.append_assoc, hj1, hA, hB, mergeList_nil_left, mergeList_nil_left, kb]

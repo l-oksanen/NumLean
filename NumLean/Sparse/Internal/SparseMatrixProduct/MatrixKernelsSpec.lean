@@ -8,7 +8,7 @@ public import NumLean.Sparse.Internal.SparseMatrixProduct.KernelsSpec
 
 `get_addScaledBlock` is the component law of the block operation of the products with a dense matrix:
 component `dst + c` (`c < w`) of the result is `out[dst + c] + a * vals[src + c]`, and every other
-component is unchanged. It is an instance of `ArrayType.get_blockLoop`, as `ArrayType.Internal.get_addBlock`
+component is unchanged. It is an instance of `ArrayType.Internal.get_blockLoop`, as `ArrayType.Internal.get_addBlock`
 is, with the sum the other way round.
 
 On the stores of the pointers and of the indices of a layout `L` (linked by `hlp` and `hlx`), the entry
@@ -23,7 +23,7 @@ Both kernels are the segment walk (`Tensor/Internal/Compressed/SegmentLoop.lean`
 form `obs_segmentWalk_eq_foldSegment` and its scatter form `obs_segmentWalk_eq_foldInner`, observing the entry
 `(o, l)` (`(n, l)`) for a fixed `l`, with one step lemma each from `get_addScaledBlock`: the step at a stored
 position adds its product to the block of its segment (of its stored index), and the block of another row
-does not hold the entry (`ArrayType.mem_block_iff`). The `USize` block offsets are exact by
+does not hold the entry (`ArrayType.Internal.mem_block_iff`). The `USize` block offsets are exact by
 `USize.toNat_mul_block`; that a result `some y` has passed the size test is `Option.dite_none_right_eq_some`.
 No distinctness of the stored indices is used.
 -/
@@ -52,7 +52,7 @@ theorem get_addScaledBlock (a : R) (vals : Rs) (src dst w : USize) (m : Nat)
         ArrayType.get out i (by omega) +
           a * ArrayType.get vals (src.toNat + (i - dst.toNat)) (by omega)
       else ArrayType.get out i (by omega) :=
-  ArrayType.get_blockLoop (fun v o => o + a * v) vals src dst w m hsrc hv hdst hm
+  ArrayType.Internal.get_blockLoop (fun v o => o + a * v) vals src dst w m hsrc hv hdst hm
     (fun j s => addScaledBlock.loop a vals src dst w m hsrc hv hdst hm j s.1 s.2)
     (fun j s => by rw [addScaledBlock.loop]) out hout i hi
 
@@ -127,7 +127,7 @@ theorem getElem_rowMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nInner
         rw [B.size_data, Nat.mul_one]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right (L.innerIndex k).2 l.2
       rw [Tensor.Lemmas.getElem_eq_get_data B _ hB]
       exact ArrayType.get_congr _ (by rw [hsrc, hdst]; dsimp only; omega) _ _
-    · rw [dite_eq_right (fun hh => h (Fin.ext ((ArrayType.mem_block_iff nL q.1 o'.1 l.1 l.2).1
+    · rw [dite_eq_right (fun hh => h (Fin.ext ((ArrayType.Internal.mem_block_iff nL q.1 o'.1 l.1 l.2).1
         (by rw [hdst, hnL] at hh; exact hh)))), ite_eq_right h]
   have key := obs_segmentWalk_eq_foldSegment L sp hp sx hx hlp hlx hb' load step (no := nOuter.toUSize)
     (nx := L.pattern.nnz.toUSize) hno hnx hfit.2.2.1 obs
@@ -212,7 +212,7 @@ theorem getElem_scatterMatrixKernel {nL : Nat} (L : CompressedLayout R nOuter nI
         rw [B.size_data, Nat.mul_one]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right o'.2 l.2
       rw [Tensor.Lemmas.getElem_eq_get_data B _ hB]
       exact ArrayType.get_congr _ (by rw [hsrc, hdst]; dsimp only; omega) _ _
-    · rw [dite_eq_right (fun hh => h (Fin.ext ((ArrayType.mem_block_iff nL q.1 (L.innerIndex k).1 l.1 l.2).1
+    · rw [dite_eq_right (fun hh => h (Fin.ext ((ArrayType.Internal.mem_block_iff nL q.1 (L.innerIndex k).1 l.1 l.2).1
         (by rw [hdst, hnL] at hh; exact hh)))), ite_eq_right h]
   have key := obs_segmentWalk_eq_foldInner L sp hp sx hx hlp hlx hb' load step (no := nOuter.toUSize)
     (nx := L.pattern.nnz.toUSize) hno hnx hfit.2.2.1 obs

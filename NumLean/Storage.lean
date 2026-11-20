@@ -38,6 +38,9 @@ public import NumLean.Storage.Internal.IndexArray.Storage
 public import NumLean.Storage.Internal.Native
 public import NumLean.Storage.Internal.NativeLemmas
 public import NumLean.Storage.Internal.OfFlatFn
+public import NumLean.Storage.Internal.Scatter
+public import NumLean.Storage.Scatter
+public import NumLean.Storage.ScatterLemmas
 public import NumLean.Storage.SetElem
 
 /-!

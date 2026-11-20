@@ -370,7 +370,7 @@ def bucket? (nBuckets : Nat) (keys : Buffer UInt64) : Option (Bucketed nBuckets 
 `Tensor.StableSortOf key σ` says that the permutation `σ`, a map from a sorted position to a source position, reads the
 keys `key` in non-decreasing order and keeps the source order of equal keys (`Lemmas.StableSortOf.eq_sort` ties it
 to Mathlib's `Tuple.sort`, `Lemmas.StableSortOf.comp` is the step of an LSD radix sort). It is the specification of
-each `bucket?` pass and of `Tensor.radixSortAt?` (`Tensor/RadixSort.lean`).
+each `bucket?` pass and of `Tensor.radixSort?` (`Tensor/RadixSort.lean`).
 
 `Tensor.countOffsets nBuckets keys h` is the counting step of a counting sort on keys in an `IndexArray` of any
 storage (`bucket?` takes `Buffer UInt64` keys): entry `s` of the result is the number of keys below `s`

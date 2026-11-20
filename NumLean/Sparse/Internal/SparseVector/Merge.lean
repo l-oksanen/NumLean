@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.SparseVector.Kernels
-public import NumLean.Interface.ArrayTypeScatter
+public import NumLean.Storage.Internal.Scatter
 
 /-!
 # `SparseVector.add`: the merge kernel
@@ -20,7 +20,7 @@ The kernel is written over the input entry types `ι`, `ι'` and the output entr
 entries of both inputs are compared after `IndexInteger.cast` to `κ`: between two fixed widths no `Nat`
 is formed. The caller chooses `κ` from the bound `nI` and dispatches on the two storages
 (`Internal/SparseVector/MergeDispatch.lean`); its specification is `Internal/SparseVector/MergeSpec.lean`. The values of a
-one-sided position are appended by `ArrayType.Internal.pushBlock` (`Interface/ArrayTypeScatter.lean`).
+one-sided position are appended by `ArrayType.Internal.pushBlock` (`Storage/Internal/Scatter.lean`).
 
 The reads are unchecked; the sizes of the stores, of the value data and of the output (`p + q` entries at
 most) are tested once against `USize.size` before the loop, and the kernel returns `none` (the caller runs

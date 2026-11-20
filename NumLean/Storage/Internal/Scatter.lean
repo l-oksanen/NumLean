@@ -1,34 +1,33 @@
 module
 
-public import NumLean.Interface.ArrayTypeScatter
+public import NumLean.Interface.ArrayTypeLemmas
 public import NumLean.Loop.Internal.RcoNative
 public import NumLean.Loop.Range.RcoLoops
-public import NumLean.Storage.IndexIntegerLemmas
+public import NumLean.Mathlib.Data.UInt
 public import NumLean.Storage.HasFlatReprLemmas
+public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
-# The laws of `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks`
+# The loops of the block scatter: `writeBlock`, `addBlock`, `pushBlock`, `blocksLoop`
 
-What the scatter of blocks (`Interface/ArrayTypeScatter.lean`) computes, from the order of its loop. A position
-`p * width + c` of the destination (`c < width`) is changed only by the blocks `k` that the table sends to the
-block `p`, and the result is the `Fin.foldl`, over the table in order, of the conditional updates:
+The run-time bodies of `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks` (`Storage/Scatter.lean`), and
+their laws. All of them read and write with `ArrayType.uget`, `ArrayType.uset` and `ArrayType.push` at `USize`
+offsets; what makes the offsets exact is a hypothesis of the loop, never a test inside it.
 
-* `get_scatterBlocks`: the element is the last `src[k * width + c]` with `map[k] = p` (a write), started at
-  `dst[p * width + c]`;
-* `get_scatterAddBlocks`: the element is the fold of `a * src[k * width + c] + acc` over the entries `k` with
-  `map[k] = p`, started at `dst[p * width + c]`: the accumulator on the right of the sum. Both hold with
-  repeated positions in the table;
-* `get_scatterBlocks_of_injective`, `get_scatterBlocks_of_forall_ne`: for a table without repeated positions,
-  block `map[k]` of the result is block `k` of `src`, and a block that the table never hits keeps `dst`;
-* `size_scatterBlocks`, `size_scatterAddBlocks`: the size of `dst` is kept;
-* `get_pushBlock` (and `get_pushBlock_flat_lt`, `get_pushBlock_flat_size` at the width of a flat type): the law of
-  `ArrayType.Internal.pushBlock`, which appends a block to its output where `writeBlock` writes into a fixed size.
+* `writeBlock` and `addBlock` replace, or add `a *` to, the `w` elements at `dst` of a destination of fixed size `m`
+  by those of `vals` at `src`, in place; `writeBlockLoop` and `addBlockLoop` are their loops over the components.
+* `pushBlock` appends the `w` elements of `src` at `off` to its output, one by one. It grows its output, where
+  `writeBlock` writes into a destination of fixed size: a loop that does not know its count in advance (the merge
+  of two sparse vectors, `Sparse/Internal/SparseVector/Merge.lean`) pushes; with `writeBlock` it would need an
+  output of the largest size, `(p + q) * nX`, and a truncation.
+* `blocksLoop` applies a block operation to the entries `k` of an index table in order.
 
-They are the specification of every scatter kernel: the loop is the `Fin.foldl` of its steps
+Their laws: `get_blockLoop` (the loop over the components of one block, for any block operation
+`f vals[src + j] out[dst + j]`), `mem_block_iff` (a component lies in one block), `get_writeBlock`,
+`get_addBlock`, `get_blocksLoop` (the fold of the updates over the entries that hit a block), `get_pushBlock` and,
+at the width of a flat type, `get_pushBlock_flat_lt`, `get_pushBlock_flat_size`. The loop is the `Fin.foldl` of its steps
 (`rangeLoop_eq_foldl`), the steps change one slot each, so the observation of a slot is the fold of the updates
-(`Fin.obs_foldl_eq_foldl` in `Mathlib/Data/Fin/Foldl.lean`, `scatter_obs_eq_foldl` in `Loop/Internal/RcoNative.lean`). `ArrayType.get_blockLoop` is the law
-of the loop over the components of one block, for any block operation `f vals[src + j] out[dst + j]`, and
-`ArrayType.mem_block_iff` places a component in a block.
+(`Fin.obs_foldl_eq_foldl` in `Mathlib/Data/Fin/Foldl.lean`, `scatter_obs_eq_foldl` in `Loop/Internal/RcoNative.lean`).
 -/
 
 @[expose] public section
@@ -37,9 +36,143 @@ namespace NumLean
 
 universe u v
 
-namespace ArrayType
+namespace ArrayType.Internal
 
 variable {Ks : Type u} {K : Type v} [ArrayType Ks K]
+
+
+/-- `writeBlock` from the component `j` on: `out[dst + j'] := vals[src + j']` for `j ≤ j' < w`. -/
+@[specialize] def writeBlockLoop (vals : Ks) (src dst w : USize) (m : Nat)
+    (hsrc : src.toNat + w.toNat ≤ ArrayType.size vals) (hv : ArrayType.size vals < USize.size)
+    (hdst : dst.toNat + w.toNat ≤ m) (hm : m < USize.size) (j : USize) (out : Ks)
+    (hout : ArrayType.size out = m) : { o : Ks // ArrayType.size o = m } :=
+  if hj : j < w then
+    have hj' := USize.lt_iff_toNat_lt.mp hj
+    have e1 : (src + j).toNat = src.toNat + j.toNat := USize.toNat_add_of_lt_size (by omega)
+    have e2 : (dst + j).toNat = dst.toNat + j.toNat := USize.toNat_add_of_lt_size (by omega)
+    have hd : (dst + j).toNat < ArrayType.size out := by omega
+    have hs : (src + j).toNat < ArrayType.size vals := by omega
+    have := USize.toNat_add_one_of_lt hj
+    writeBlockLoop vals src dst w m hsrc hv hdst hm (j + 1)
+      (ArrayType.uset out (dst + j) (ArrayType.uget vals (src + j) hs) hd)
+      (by rw [ArrayType.size_uset]; exact hout)
+  else ⟨out, hout⟩
+termination_by w.toNat - j.toNat
+decreasing_by
+  have := USize.toNat_add_one_of_lt hj
+  have := USize.lt_iff_toNat_lt.mp hj
+  omega
+
+/-- `out` with the `w` elements at `dst` replaced by the `w` elements of `vals` at `src`, in place. -/
+@[inline] def writeBlock (vals : Ks) (src dst w : USize) (m : Nat)
+    (hsrc : src.toNat + w.toNat ≤ ArrayType.size vals) (hv : ArrayType.size vals < USize.size)
+    (hdst : dst.toNat + w.toNat ≤ m) (hm : m < USize.size) (out : Ks)
+    (hout : ArrayType.size out = m) : { o : Ks // ArrayType.size o = m } :=
+  writeBlockLoop vals src dst w m hsrc hv hdst hm 0 out hout
+
+/-- `pushBlock` from the element `c` on: append `src[off + c']` for `c ≤ c' < w`. -/
+@[specialize] def pushBlock.loop (src : Ks) (off w : USize)
+    (hsrc : off.toNat + w.toNat ≤ ArrayType.size src) (hv : ArrayType.size src < USize.size)
+    (m : Nat) (c : USize) (hc : c.toNat ≤ w.toNat) (out : Ks)
+    (hout : ArrayType.size out = m + c.toNat) : { o : Ks // ArrayType.size o = m + w.toNat } :=
+  if h : c < w then
+    have h' := USize.lt_iff_toNat_lt.mp h
+    have e : (off + c).toNat = off.toNat + c.toNat := USize.toNat_add_of_lt_size (by omega)
+    have e1 := USize.toNat_add_one_of_lt h
+    pushBlock.loop src off w hsrc hv m (c + 1) (by omega)
+      (ArrayType.push out (ArrayType.uget src (off + c) (by omega)))
+      (by rw [ArrayType.size_push, hout, e1]; omega)
+  else
+    have : ¬ c.toNat < w.toNat := fun h' => h (USize.lt_iff_toNat_lt.mpr h')
+    ⟨out, by rw [hout]; omega⟩
+termination_by w.toNat - c.toNat
+decreasing_by
+  have := USize.toNat_add_one_of_lt h
+  have := USize.lt_iff_toNat_lt.mp h
+  omega
+
+/-- `out` with the `w` elements of `src` at `off` appended, one by one. It grows its output, where
+`writeBlock` writes into a destination of fixed size: a loop that does not know its count in advance (the
+merge of two sparse vectors) pushes, and with `writeBlock` it would need an output of the largest size and a
+truncation. -/
+@[inline] def pushBlock (src : Ks) (off w : USize) (hsrc : off.toNat + w.toNat ≤ ArrayType.size src)
+    (hv : ArrayType.size src < USize.size) (out : Ks) :
+    { o : Ks // ArrayType.size o = ArrayType.size out + w.toNat } :=
+  pushBlock.loop src off w hsrc hv (ArrayType.size out) 0 (by simp) out (by simp)
+
+/-- `addBlock` from the component `j` on: `out[dst + j'] := a * vals[src + j'] + out[dst + j']` for
+`j ≤ j' < w`, each component read and written once. -/
+@[specialize] def addBlockLoop [Mul K] [Add K] (a : K) (vals : Ks) (src dst w : USize) (m : Nat)
+    (hsrc : src.toNat + w.toNat ≤ ArrayType.size vals) (hv : ArrayType.size vals < USize.size)
+    (hdst : dst.toNat + w.toNat ≤ m) (hm : m < USize.size) (j : USize) (out : Ks)
+    (hout : ArrayType.size out = m) : { o : Ks // ArrayType.size o = m } :=
+  if hj : j < w then
+    have hj' := USize.lt_iff_toNat_lt.mp hj
+    have e1 : (src + j).toNat = src.toNat + j.toNat := USize.toNat_add_of_lt_size (by omega)
+    have e2 : (dst + j).toNat = dst.toNat + j.toNat := USize.toNat_add_of_lt_size (by omega)
+    have hd : (dst + j).toNat < ArrayType.size out := by omega
+    have hs : (src + j).toNat < ArrayType.size vals := by omega
+    have := USize.toNat_add_one_of_lt hj
+    addBlockLoop a vals src dst w m hsrc hv hdst hm (j + 1)
+      (ArrayType.uset out (dst + j)
+        (a * ArrayType.uget vals (src + j) hs + ArrayType.uget out (dst + j) hd) hd)
+      (by rw [ArrayType.size_uset]; exact hout)
+  else ⟨out, hout⟩
+termination_by w.toNat - j.toNat
+decreasing_by
+  have := USize.toNat_add_one_of_lt hj
+  have := USize.lt_iff_toNat_lt.mp hj
+  omega
+
+/-- `out` with the `w` elements at `dst` replaced by `a` times the `w` elements of `vals` at `src` plus
+themselves, in place. -/
+@[inline] def addBlock [Mul K] [Add K] (a : K) (vals : Ks) (src dst w : USize) (m : Nat)
+    (hsrc : src.toNat + w.toNat ≤ ArrayType.size vals) (hv : ArrayType.size vals < USize.size)
+    (hdst : dst.toNat + w.toNat ≤ m) (hm : m < USize.size) (out : Ks)
+    (hout : ArrayType.size out = m) : { o : Ks // ArrayType.size o = m } :=
+  addBlockLoop a vals src dst w m hsrc hv hdst hm 0 out hout
+
+variable {ι : Type} [IndexInteger ι]
+
+/-- The entries `k` from `k` on: apply the block operation `blk` to the `width` components of `vals` at
+`k * width` and to the block at the offset `map[k] * width` of `out`. `d` is the size of the destination. The
+block operation is told that its block size `w` is `width` (`w.toNat = width`): `writeBlock` and `addBlock`
+ignore it, an operation on whole elements of `width` components (`CooTensor.Internal.addElem`) needs it. -/
+@[specialize] def blocksLoop (s : IndexInteger.Store ι) (vals : Ks) (width m d : Nat) (hs : IndexInteger.size s = m)
+    (hvals : ArrayType.size vals = m * width)
+    (hmap : ∀ (k : USize) (hk : k.toNat < IndexInteger.size s), IndexInteger.toNat (IndexInteger.uget s k hk) * width + width ≤ d)
+    (hw : width < USize.size) (hd : d < USize.size) (hN : m * width < USize.size)
+    (hn : m < USize.size)
+    (blk : (vals : Ks) → (src dst w : USize) → w.toNat = width → (m : Nat) → src.toNat + w.toNat ≤ ArrayType.size vals →
+      ArrayType.size vals < USize.size → dst.toNat + w.toNat ≤ m → m < USize.size → (out : Ks) →
+      ArrayType.size out = m → { o : Ks // ArrayType.size o = m })
+    (k : USize) (out : Ks) (hout : ArrayType.size out = d) : { o : Ks // ArrayType.size o = d } :=
+  if hk' : k < m.toUSize then
+    have hk : k.toNat < m := by
+      have := USize.lt_iff_toNat_lt.mp hk'
+      rwa [USize.toNat_toUSize_of_lt m hn] at this
+    have hks : k.toNat < IndexInteger.size s := hs ▸ hk
+    have he := hmap k hks
+    have hww : width.toUSize.toNat = width := USize.toNat_toUSize_of_lt width hw
+    have hmul1 : k.toNat * width < USize.size := by
+      have := Nat.mul_le_mul_right width (Nat.le_of_lt hk); omega
+    have hmul2 : IndexInteger.toNat (IndexInteger.uget s k hks) * width < USize.size := by omega
+    have e2 : (IndexInteger.toUSize (IndexInteger.uget s k hks) * width.toUSize).toNat = IndexInteger.toNat (IndexInteger.uget s k hks) * width := by
+      rw [IndexInteger.toUSize_eq]; exact USize.toNat_toUSize_mul_toUSize _ _ hmul2
+    have e3 : (k * width.toUSize).toNat = k.toNat * width := by
+      rw [USize.toNat_mul_of_lt _ _ (by rw [hww]; exact hmul1), hww]
+    have h1 : (k * width.toUSize).toNat + width.toUSize.toNat ≤ ArrayType.size vals := by
+      rw [e3, hww, hvals]; exact Nat.mul_add_le_mul_of_lt _ hk
+    have h2 : (IndexInteger.toUSize (IndexInteger.uget s k hks) * width.toUSize).toNat + width.toUSize.toNat ≤ d := by
+      rw [e2, hww]; exact he
+    let r := blk vals (k * width.toUSize) (IndexInteger.toUSize (IndexInteger.uget s k hks) * width.toUSize) width.toUSize
+      hww d h1 (by omega) h2 hd out hout
+    blocksLoop s vals width m d hs hvals hmap hw hd hN hn blk (k + 1) r.1 r.2
+  else ⟨out, hout⟩
+termination_by m - k.toNat
+decreasing_by
+  have := USize.toNat_add_one_of_lt hk'
+  omega
 
 /-- **The law of a block-update loop.** A loop over the components `j < w` of a block, given by its
 unfolding equation `hloop`, whose step writes `f vals[src + j] out[dst + j]` at `dst + j`, run from `0`:
@@ -116,8 +249,6 @@ theorem mem_block_iff (w p q c : Nat) (hc : c < w) :
     rcases Nat.mul_add_le_or_mul_add_le_of_ne w hne with h' | h' <;> omega
   · rintro rfl; omega
 
-namespace Internal
-
 /-- **The component law of `writeBlock`.** Component `dst + c` (`c < w`) of the result is component
 `src + c` of `vals`; every other component is that of `out`. -/
 theorem get_writeBlock (vals : Ks) (src dst w : USize) (m : Nat)
@@ -148,8 +279,6 @@ theorem get_addBlock [Mul K] [Add K] (a : K) (vals : Ks) (src dst w : USize) (m 
   get_blockLoop (fun v o => a * v + o) vals src dst w m hsrc hv hdst hm
     (fun j s => addBlockLoop a vals src dst w m hsrc hv hdst hm j s.1 s.2)
     (fun j s => by rw [addBlockLoop]) out hout i hi
-
-variable {ι : Type} [IndexInteger ι]
 
 open IndexInteger
 
@@ -250,129 +379,7 @@ theorem get_blocksLoop (s : Store ι) (vals : Ks) (width m d : Nat) (hs : IndexI
   funext acc k
   simp only [idx, Subtype.mk.injEq]
 
-end Internal
-
-section Laws
-
-variable {ι : Type} [IndexInteger ι] (src : Ks) (m width : Nat) (map : IndexInteger.Store ι)
-  (hmap_size : IndexInteger.size map = m) (hsrc : ArrayType.size src = m * width) (dst : Ks)
-  (hmap : ∀ (k : USize) (hk : k.toNat < IndexInteger.size map),
-    IndexInteger.toNat (IndexInteger.uget map k hk) * width + width ≤ ArrayType.size dst)
-  (hfit : ScatterFit m width (ArrayType.size dst))
-
-/-- The scatter keeps the size of the destination. -/
-theorem size_scatterBlocks :
-    ArrayType.size (scatterBlocks src m width map hmap_size hsrc dst hmap hfit) = ArrayType.size dst :=
-  (Internal.blocksLoop map src width m (ArrayType.size dst) hmap_size hsrc hmap hfit.1 hfit.2.1 hfit.2.2.1
-    hfit.2.2.2 (fun vals src dst w _ => Internal.writeBlock vals src dst w) 0 dst rfl).2
-
-/-- The scatter-add keeps the size of the destination. -/
-theorem size_scatterAddBlocks [Mul K] [Add K] (a : K) :
-    ArrayType.size (scatterAddBlocks a src m width map hmap_size hsrc dst hmap hfit) =
-      ArrayType.size dst :=
-  (Internal.blocksLoop map src width m (ArrayType.size dst) hmap_size hsrc hmap hfit.1 hfit.2.1 hfit.2.2.1
-    hfit.2.2.2 (fun vals src dst w _ => Internal.addBlock a vals src dst w) 0 dst rfl).2
-
-/-- **The law of `scatterBlocks`.** Element `p * width + c` (`c < width`) of the result is the fold, over the
-table in order, of the writes of `src[k * width + c]` for the entries `k` with `map[k] = p`, started at the
-element of `dst`: the last block written to the position `p` wins. It holds with repeated positions in the
-table. -/
-theorem get_scatterBlocks (p c : Nat) (hc : c < width) (hpc : p * width + c < ArrayType.size dst) :
-    ArrayType.get (scatterBlocks src m width map hmap_size hsrc dst hmap hfit) (p * width + c)
-        (hpc.trans_eq (size_scatterBlocks src m width map hmap_size hsrc dst hmap hfit).symm) =
-      Fin.foldl m (fun acc k =>
-          if IndexInteger.toNat (IndexInteger.uget map k.1.toUSize
-              (IndexInteger.toNat_toUSize_lt_size map m k.1 hmap_size.ge hfit.2.2.2 k.2)) = p then
-            ArrayType.get src (k.1 * width + c)
-              (by rw [hsrc]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 hc)
-          else acc)
-        (ArrayType.get dst (p * width + c) hpc) := by
-  have hw : width.toUSize.toNat = width := USize.toNat_toUSize_of_lt width hfit.1
-  refine (Internal.get_blocksLoop map src width m (ArrayType.size dst) hmap_size hsrc hmap hfit.1 hfit.2.1
-    hfit.2.2.1 hfit.2.2.2 (fun vals src dst w _ => Internal.writeBlock vals src dst w)
-    (fun k c' _ => ArrayType.get src (k.1 * width + c')
-      (by rw [hsrc]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 c'.2))
-    ?_ dst rfl p c hc hpc).trans ?_
-  · intro k src' dst' hsrcK hsrc' hv hdst out hout j hj
-    rw [Internal.get_writeBlock _ _ _ _ _ _ _ _ _ _ _ j hj]
-    by_cases h : dst'.toNat ≤ j ∧ j < dst'.toNat + width
-    · rw [dite_eq_left (by rw [hw]; exact h), dite_eq_left h]
-      exact ArrayType.get_congr _ (by rw [hsrcK]) _ _
-    · rw [dite_eq_right (by rw [hw]; exact h), dite_eq_right h]
-  · rfl
-
-/-- **The law of `scatterAddBlocks`.** Element `p * width + c` (`c < width`) of the result is the fold, over the
-table in order, of `a * src[k * width + c] + acc` for the entries `k` with `map[k] = p`, started at the
-element of `dst`: the accumulator on the right of the sum. It holds with repeated positions in the table. -/
-theorem get_scatterAddBlocks [Mul K] [Add K] (a : K) (p c : Nat) (hc : c < width)
-    (hpc : p * width + c < ArrayType.size dst) :
-    ArrayType.get (scatterAddBlocks a src m width map hmap_size hsrc dst hmap hfit) (p * width + c)
-        (hpc.trans_eq (size_scatterAddBlocks src m width map hmap_size hsrc dst hmap hfit a).symm) =
-      Fin.foldl m (fun acc k =>
-          if IndexInteger.toNat (IndexInteger.uget map k.1.toUSize
-              (IndexInteger.toNat_toUSize_lt_size map m k.1 hmap_size.ge hfit.2.2.2 k.2)) = p then
-            a * ArrayType.get src (k.1 * width + c)
-              (by rw [hsrc]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 hc) + acc
-          else acc)
-        (ArrayType.get dst (p * width + c) hpc) := by
-  have hw : width.toUSize.toNat = width := USize.toNat_toUSize_of_lt width hfit.1
-  refine (Internal.get_blocksLoop map src width m (ArrayType.size dst) hmap_size hsrc hmap hfit.1 hfit.2.1
-    hfit.2.2.1 hfit.2.2.2 (fun vals src dst w _ => Internal.addBlock a vals src dst w)
-    (fun k c' acc => a * ArrayType.get src (k.1 * width + c')
-      (by rw [hsrc]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 c'.2) + acc)
-    ?_ dst rfl p c hc hpc).trans ?_
-  · intro k src' dst' hsrcK hsrc' hv hdst out hout j hj
-    rw [Internal.get_addBlock _ _ _ _ _ _ _ _ _ _ _ _ j hj]
-    by_cases h : dst'.toNat ≤ j ∧ j < dst'.toNat + width
-    · rw [dite_eq_left (by rw [hw]; exact h), dite_eq_left h]
-      congr 2
-      exact ArrayType.get_congr _ (by rw [hsrcK]) _ _
-    · rw [dite_eq_right (by rw [hw]; exact h), dite_eq_right h]
-  · rfl
-
-/-- **A table without repeated positions.** If no two entries of the table are equal, block `map[k]` of
-`scatterBlocks` is block `k` of `src`: element `map[k] * width + c` is `src[k * width + c]`. -/
-theorem get_scatterBlocks_of_injective
-    (hdist : ∀ (k k' : USize) (hk : k.toNat < IndexInteger.size map) (hk' : k'.toNat < IndexInteger.size map),
-      IndexInteger.toNat (IndexInteger.uget map k hk) = IndexInteger.toNat (IndexInteger.uget map k' hk') →
-        k = k')
-    (k : USize) (hk : k.toNat < IndexInteger.size map) (c : Nat) (hc : c < width) :
-    ArrayType.get (scatterBlocks src m width map hmap_size hsrc dst hmap hfit)
-        (IndexInteger.toNat (IndexInteger.uget map k hk) * width + c)
-        (by have := hmap k hk; have := (size_scatterBlocks src m width map hmap_size hsrc dst hmap hfit);
-            omega) =
-      ArrayType.get src (k.toNat * width + c)
-        (by rw [hsrc]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right (hmap_size ▸ hk) hc) := by
-  have hn := hfit.2.2.2
-  have hlt : IndexInteger.toNat (IndexInteger.uget map k hk) * width + c < ArrayType.size dst := by
-    have := hmap k hk; omega
-  rw [get_scatterBlocks src m width map hmap_size hsrc dst hmap hfit _ c hc hlt]
-  refine (Fin.foldl_write_of_eq _ (fun j : Fin m => ArrayType.get src (j.1 * width + c)
-    (by rw [hsrc]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 hc)) _ _ ⟨k.toNat, hmap_size ▸ hk⟩ ?_ ?_).trans rfl
-  · intro a b hab
-    have hab' := hdist _ _ _ _ hab
-    exact Fin.ext (by
-      rw [← USize.toNat_toUSize_of_lt a.1 (Nat.lt_trans a.2 hn),
-        ← USize.toNat_toUSize_of_lt b.1 (Nat.lt_trans b.2 hn), hab'])
-  · exact congrArg IndexInteger.toNat (IndexInteger.uget_congr map (USize.ofNat_toNat (x := k)) _ hk)
-
-/-- **A block that the table never hits** keeps the element of `dst`. -/
-theorem get_scatterBlocks_of_forall_ne (p c : Nat) (hc : c < width) (hpc : p * width + c < ArrayType.size dst)
-    (hne : ∀ (k : USize) (hk : k.toNat < IndexInteger.size map), IndexInteger.toNat (IndexInteger.uget map k hk) ≠ p) :
-    ArrayType.get (scatterBlocks src m width map hmap_size hsrc dst hmap hfit) (p * width + c)
-        (hpc.trans_eq (size_scatterBlocks src m width map hmap_size hsrc dst hmap hfit).symm) =
-      ArrayType.get dst (p * width + c) hpc := by
-  rw [get_scatterBlocks src m width map hmap_size hsrc dst hmap hfit p c hc hpc]
-  exact Fin.foldl_write_of_forall_ne _ (fun j : Fin m => ArrayType.get src (j.1 * width + c)
-    (by rw [hsrc]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 hc)) _ _ fun k => hne _ _
-
-end Laws
-
-/-! ### The law of `pushBlock` -/
-
 section PushBlock
-
-variable {Ks : Type u} {K : Type v} [ArrayType Ks K]
 
 /-- **The law of `pushBlock`.** The components of `out` are kept, and component `size out + c` (`c < w`) of the
 result is component `off + c` of `src`. The loop is the `Fin.foldl` of its pushes over the range
@@ -472,6 +479,6 @@ theorem get_pushBlock_flat_size (src : Ks) (off w : USize) (hw : w.toNat = nX)
 
 end PushBlock
 
-end ArrayType
+end ArrayType.Internal
 
 end NumLean

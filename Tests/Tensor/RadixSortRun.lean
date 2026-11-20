@@ -5,7 +5,7 @@ public import Tests.Storage.IndexArrayRun
 
 @[expose] public section
 
-/-! Run-time tests of the sorting kernel of `compress` (`Tensor.radixSortAt?`): on the
+/-! Run-time tests of the sorting kernel of `compress` (`Tensor.Internal.radixSortAt?`): on the
 three storages (indices stored for the bounds `2 ^ 31`, `2 ^ 40` and `2 ^ 70`, width checked), in the
 one-pass and the multi-pass regime, on random entries with many duplicates, sorted, reversed and equal
 entries, and `n = 0`, `n = 1`. The result is checked to be a permutation of `0, …, n - 1` along which the

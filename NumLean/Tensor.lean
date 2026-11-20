@@ -56,6 +56,7 @@ public import NumLean.Tensor.Notation
 public import NumLean.Tensor.Operations
 public import NumLean.Tensor.OperationsLemmas
 public import NumLean.Tensor.RadixSort
+public import NumLean.Tensor.RadixSortLemmas
 public import NumLean.Tensor.View
 public import NumLean.Tensor.ViewLemmas
 

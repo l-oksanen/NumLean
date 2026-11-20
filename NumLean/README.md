@@ -127,7 +127,7 @@ against it.
     `matVecMulLinearMap` is `A *ᵥ ·` as a linear map.
 * **The shared machinery is in other topics.** The radix sort `Tensor.radixSort?` (`Tensor/RadixSort.lean`), the offsets
   `Tensor.countOffsets` (`Tensor/Indirect.lean`), the gather through an index table `Tensor.gatherAt` (`Tensor/Indirect.lean`), and
-  the scatters `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks` (`Interface/ArrayTypeScatter.lean`).
+  the scatters `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks` (`Storage/Scatter.lean`).
 * **The kernel rule.** Each operation is one call of its kernel, and its meaning is a theorem about the kernel; there is no
   `implemented_by`. The only trusted code is the view `IndexArray.unsafeStorage` for foreign code and tests; the element reads
   branch on `fitsWord` (`Storage/HasFlatRepr.lean`) as the reads of a `Tensor` do.

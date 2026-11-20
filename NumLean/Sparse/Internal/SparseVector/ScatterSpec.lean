@@ -10,8 +10,8 @@ public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 
 A scatter kernel walks the entries `k < n` of an index table and changes the slot `idx k` of its state at each
 entry (a block copy, an addition). Its specification is the scatter of blocks of `ArrayType`:
-`ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks` (`NumLean/Interface/ArrayTypeScatter.lean`, laws in
-`NumLean/Interface/ArrayTypeScatterLemmas.lean`), which are proved from the scatter lemma `scatter_obs_eq_foldl` of
+`ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks` (`NumLean/Storage/Scatter.lean`, laws in
+`NumLean/Storage/ScatterLemmas.lean`), which are proved from the scatter lemma `scatter_obs_eq_foldl` of
 `NumLean/Loop/Internal/RcoNative.lean`. The component-level scatter of blocks (`SparseVector.toDense`) and the
 scatter-add of `SparseVector.axpy` are the two kernels here; the scatter-add of `CooTensor.toDense` adds whole
 `X`s with `X`'s `+` at repeated positions, a different operation, and has its own loop. The facts, on the store,

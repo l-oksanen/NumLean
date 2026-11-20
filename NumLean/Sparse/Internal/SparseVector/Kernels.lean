@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interface.ArrayTypeScatterLemmas
+public import NumLean.Storage.ScatterLemmas
 public import NumLean.Tensor.Basic
 public import NumLean.Tensor.BasicLemmas
 

@@ -2518,6 +2518,8 @@ detail appends it there.
 
 (Appended by the steps.)
 
+s5: `Tensor.radixSortAt?` (a one-line call of `Tensor.Internal.radixSortAt?`, with the `IndexInteger.Store` argument and the `USize`-free but store-level law) is deleted from `Tensor/RadixSort.lean`; callers use `Tensor.Internal.radixSortAt?`. `Tensor.radixSortAt?_spec` is deleted; callers use `Tensor.Internal.radixSortAt?_spec` (the same statement, already in `Tensor/Internal/RadixSortSpec.lean`).
+
 #### 2. Moved and renamed declarations
 
 Old full name → new full name, file. (Appended by the steps.)
@@ -2535,6 +2537,14 @@ s3 (`IndexArray`), every theorem about `IndexArray` is now in `NumLean.IndexArra
 - `Storage/Internal/IndexArray/Storage.lean`: `IndexArray.lt_foldl_succMax`, `IndexArray.getElem_lt_succMax` (about `Array Nat`, side condition of `ofArray`) → `IndexArray.Internal.lt_foldl_succMax`, `IndexArray.Internal.getElem_lt_succMax`.
 - Docstrings: the narration of the module docstring of `IndexArray.lean` (the quotient, no normal form, how `set`/`push`/`append` re-pack, reading an entry) moved to `Storage/Internal/IndexArray/Storage.lean`; "who sees the storage" and the template to `Storage/Internal/IndexArray/Dispatch.lean`.
 
+
+s5 (scatter and radix sort). Old full name → new full name, file:
+
+- `Interface/ArrayTypeScatter.lean` → `Storage/Scatter.lean` (`ArrayType.ScatterFit`, `scatterBlocks`, `scatterAddBlocks`, names unchanged); `Interface/ArrayTypeScatterLemmas.lean` → `Storage/ScatterLemmas.lean` (`ArrayType.size_scatterBlocks`, `size_scatterAddBlocks`, `get_scatterBlocks`, `get_scatterAddBlocks`, `get_scatterBlocks_of_injective`, `get_scatterBlocks_of_forall_ne`, names unchanged). Choice (record 4(e)): `Interface/` holds the classes that an implementation provides, and the scatters are plain functions over `ArrayType.uset` and an `IndexInteger` store, so they live in `Storage/`.
+- To the new `Storage/Internal/Scatter.lean`, names unchanged in `ArrayType.Internal`: `writeBlockLoop`, `writeBlock`, `addBlockLoop`, `addBlock`, `blocksLoop`, `pushBlock.loop`, `pushBlock`, `get_writeBlock`, `get_addBlock`, `get_blocksLoop`, `get_pushBlock`, `get_pushBlock_flat_lt`, `get_pushBlock_flat_size`. Renamed into `ArrayType.Internal`: `ArrayType.get_blockLoop` → `ArrayType.Internal.get_blockLoop`, `ArrayType.mem_block_iff` → `ArrayType.Internal.mem_block_iff`, `ArrayType.get_pushBlock` → `ArrayType.Internal.get_pushBlock`, `ArrayType.get_pushBlock_flat_lt` → `ArrayType.Internal.get_pushBlock_flat_lt`, `ArrayType.get_pushBlock_flat_size` → `ArrayType.Internal.get_pushBlock_flat_size`.
+- `Tensor.radixSort?_spec` → `Tensor.Lemmas.radixSort?_spec`, new file `Tensor/RadixSortLemmas.lean`.
+- Deleted: `Tensor.radixSortAt?`, `Tensor.radixSortAt?_spec` (see section 1).
+
 s4 (additions, item 6; no renames): `IndexArray.ofFn?`, `IndexArray.map?` (`Storage/IndexArray.lean`), `Tensor.gatherAt?` (`Tensor/Indirect.lean`), with `IndexArray.Lemmas.ofFn?_eq_some`, `ofFn?_eq_none`, `map?_eq_some`, `map?_eq_none` (`Storage/IndexArrayLemmas.lean`) and `Tensor.Lemmas.gatherAt?_eq_some`, `gatherAt?_eq_none` (`Tensor/IndirectLemmas.lean`). Tests: `Tests/Storage/IndexArray.lean`, `Tests/Tensor/Gather.lean` (examples), `Tests/Storage/IndexArrayRun.lean` (`checkChecked`), `Tests/Tensor/GatherRun.lean` (`checkChecked`).
 
 #### 3. Moved, renamed and deleted files
@@ -2544,6 +2554,8 @@ s4 (additions, item 6; no renames): `IndexArray.ofFn?`, `IndexArray.map?` (`Stor
 s2: new `NumLean/Storage/Internal/IndexArray/Adjacent.lean` (the long proofs of the `allAdjacent` laws). `NumLean/Tensor/Internal/LookupMapRead.lean` imports `Storage.IndexIntegerLemmas` instead of `Storage.IndexInteger` (it uses `toNat_toUSize`).
 
 s3: no file is created or deleted. `NumLean/Tensor/Compressed.lean` imports `Storage.Internal.IndexArray.Raw` (for `Internal.uentry_eq_getElem`). `NumLean/Storage.lean` lists `Internal.IndexArray.Adjacent` (missing since s2); `AGENTS.md` is regenerated.
+
+s5: moved with `scripts/mv`: `NumLean/Interface/ArrayTypeScatter.lean` → `NumLean/Storage/Scatter.lean`, `NumLean/Interface/ArrayTypeScatterLemmas.lean` → `NumLean/Storage/ScatterLemmas.lean`. New: `NumLean/Storage/Internal/Scatter.lean` (the loops and their laws), `NumLean/Tensor/RadixSortLemmas.lean`. `NumLean/Interface.lean` no longer imports the two scatter files; `NumLean/Storage.lean` and `NumLean/Tensor.lean` list the new ones. `Sparse/Internal/SparseVector/Merge.lean` imports `Storage.Internal.Scatter`, `Kernels.lean` imports `Storage.ScatterLemmas`.
 
 #### 4. Details settled in the phase
 
@@ -2565,6 +2577,8 @@ s3: no file is created or deleted. `NumLean/Tensor/Compressed.lean` imports `Sto
 (Appended by the steps: the build output of each step.)
 
 s3: `lake build NumLeanAll Tests` succeeds (8460 jobs, no warning in the rebuilt modules). The script of rubric check 14 prints no theorem for `NumLean.IndexArray`, `.Sorted` and `.Bounded`, and only the four fields for `.OffsetsValid`.
+
+s5: `lake build NumLeanAll Tests` succeeds (8464 jobs, no warning). `scripts/lint-layout.sh` section 3 no longer lists `get_blockLoop`, `get_blocksLoop` or `get_pushBlock`; `AGENTS.md` is regenerated.
 
 s4: `lake build NumLean.Storage.IndexArrayLemmas NumLean.Tensor.IndirectLemmas Tests.Storage.IndexArray Tests.Storage.IndexArrayRun Tests.Tensor.Gather Tests.Tensor.GatherRun` succeeds, no new warning.
 

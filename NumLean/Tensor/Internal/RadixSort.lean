@@ -12,8 +12,8 @@ public import NumLean.Tensor.LookupLemmas
 `bound`: the `LookupMap n n` whose table maps a sorted position to a source position, so that the entries read
 along it are non-decreasing and equal entries keep their source order. It is written once over
 `[IndexInteger ι]`, so it sorts the entries of the three storages of an `IndexArray`
-(`radixSortStorage`). `Tensor.radixSortAt?` (`NumLean/Tensor/RadixSort.lean`) is this definition, and its meaning is
-`Tensor.radixSortAt?_spec` (`Internal/RadixSortSpec.lean`).
+(`radixSortStorage`). `Tensor.radixSort?` (`NumLean/Tensor/RadixSort.lean`) is the case of 64-bit keys, and the meaning of this
+definition is `Tensor.Internal.radixSortAt?_spec` (`Internal/RadixSortSpec.lean`).
 
 Every pass is one call of the stable bucket sort `Tensor.bucket?` (`Tensor/Indirect.lean`) on
 a `Buffer UInt64` of digit keys, so that the certificate of `Bucketed` (a permutation, sorted, stable) is
