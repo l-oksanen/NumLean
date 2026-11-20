@@ -3,7 +3,7 @@ module
 public import NumLean.Tensor.Internal.Compressed.Get
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Storage.Internal.IndexArray.Raw
-public import NumLean.Sparse.Internal.CscMatrix.ToDense
+public import NumLean.Sparse.Internal.CscMatrix.Dispatch
 public import NumLean.Sparse.CooTensorLemmas
 
 /-!

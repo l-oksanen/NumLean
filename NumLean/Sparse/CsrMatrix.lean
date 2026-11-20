@@ -6,8 +6,8 @@ public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Tensor.Internal.Compressed.Get
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.CompressedLemmas
-public import NumLean.Sparse.Internal.CsrMatrix.ToDense
-public import NumLean.Sparse.Internal.CsrMatrix.Construct
+public import NumLean.Sparse.Internal.CsrMatrix.Linear
+public import NumLean.Sparse.Internal.CsrMatrix.Linear
 public import NumLean.Sparse.Internal.Compressed.Segment
 
 /-!

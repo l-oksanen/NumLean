@@ -7,7 +7,7 @@ public import NumLean.Tensor.ViewLemmas
 public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.Internal.Compressed.Segment
-public import NumLean.Sparse.Internal.Compressed.CompressByInner
+public import NumLean.Sparse.Internal.Compressed.Dispatch
 
 /-!
 # The compressed layout read as sparse vectors
@@ -172,7 +172,7 @@ def compressByInner (L : CompressedLayout X a b) : CompressedLayout X b a :=
 
 /-- The run-time body of `compressByInner` (`Lemmas.compressByInner_eq_compressByInnerImpl`): a counting sort by the
 inner index, one `bucket?` pass or LSD radix passes, the pointers by counting, the outer indices and the values
-gathered through the permutation, `O(nnz)` per pass plus `O(a + b)` (`Internal/Compressed/CompressByInner.lean`). -/
+gathered through the permutation, `O(nnz)` per pass plus `O(a + b)` (`Internal/Compressed/Kernels.lean`). -/
 @[inline] def compressByInnerImpl (L : CompressedLayout X a b) : CompressedLayout X b a :=
   Internal.compressByInner L
 

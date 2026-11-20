@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
+public import NumLean.Sparse.Internal.Compressed.Formula
 public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.SparseVector.Pattern
 

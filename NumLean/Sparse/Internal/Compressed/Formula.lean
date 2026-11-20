@@ -1,33 +1,117 @@
 module
 
-public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
-public import NumLean.Tensor.RadixSort
-public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Sparse.Internal.Compressed.Linear
+public import NumLean.Sparse.Internal.CooTensor.CompressFormula
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Tensor.CompressedLemmas
+public import NumLean.Tensor.IndirectLemmas
+public import NumLean.Tensor.RadixSort
 
 /-!
-# The CSR↔CSC conversion under a stable sort of the inner indices
+# The formula of `CompressedLayout.compressByInner` and its laws
 
-The conversion `compressByInner` (`CompressByInner.lean`) sorts the stored positions of a layout
-`L : CompressedLayout X a b` stably by their inner index: a permutation `σ` (sorted position ↦ stored
-position) with `Tensor.StableSortOf (fun k => L.pattern.indices[k]) σ` (`Tensor.StableSortOf`).
-These are the facts that make the arrays it builds those of the formula
-(`Internal.compressByInnerFormula`, `CompressByInnerFormula.lean`):
+The meaning of `compressByInner` (`Sparse/Compressed.lean`): the formula, its facts under a stable sort of the inner
+indices, and the sort facts that the kernel (`Kernels.lean`) is built from. They are here and not in
+`KernelsSpec.lean` because the definition of `compressByInnerKernel` uses them as proofs of the facts of the pattern
+that it returns, so they must be built before the kernel. The rest of the family: `Kernels.lean` (the kernel),
+`KernelsSpec.lean` (a result of the kernel is the formula), `Dispatch.lean` (the dispatch and the equation).
 
-* `countOffsets_segment_iff_of_sort`: the segment `s` of the counted pointers
-  `countOffsets b L.pattern.indices` is the sorted positions whose inner index is `s`;
-* `outer_lt_of_sort`: within one inner index, the outer indices along the sort increase strictly
-  (stability, `outer_mono`, and two positions of a segment with one inner index are equal);
-* `linear_eq_keptPositions_of_sort`: the inner-major positions `outer + a * inner` read along the sort are
-  the kept positions of the formula (`keptPositions (b * a) (Internal.storedByInner L)`), so there are
-  `nnz` of them (`length_keptPositions_storedByInner`);
-* `eq_of_entries`: two layouts are equal when their arrays agree entry by entry.
+* **The formula.** A layout with `a` segments over inner indices below `b` (the rows of a CSR matrix over its columns)
+  has the same entries as a layout with `b` segments over inner indices below `a` (the columns over the
+  rows). `Internal.compressByInnerFormula L` lists the inner-major positions `r = outer + a * inner` (a
+  position of `Fin (b * a)`, whose segment of the result is `r.divNat` and inner index `r.modNat`) of the
+  stored entries of `L` in increasing order (`SparseVector.Internal.keptPositions` of
+  `Internal.storedByInner`), reads them as a linear pattern of the result (`CompressedLayout.Internal.ofLinear`),
+  and takes the stored value `L.get (r % a) (r / a)` at each: one search per position of `b * a`. The
+  values are moved, never added, so the entries are equal for every `X`
+  (`Internal.get_compressByInnerFormula`).
+  
+  It is the formula of `compressByInner` (`Sparse/Compressed.lean`, written there with `Pattern.filter` and `ofLinear`,
+  the same term) and the cold branch of its dispatch, `@[noinline, nospecialize]` so that it is compiled once.
+* **The formula under a stable sort of the inner indices.** The conversion sorts the stored positions of a layout
+  `L : CompressedLayout X a b` stably by their inner index: `countOffsets_segment_iff_of_sort`,
+  `outer_lt_of_sort`, `linear_eq_keptPositions_of_sort` (the kept positions of the formula, read along the sort),
+  `eq_of_entries` (two layouts are equal when their arrays agree entry by entry).
+* **The sort facts of the kernel.** `stableSortOf_radixSortAt?`, `sorted_gather_of_sort`.
 -/
 
 @[expose] public section
 
 namespace NumLean
+
+/-! ## The formula -/
+
+namespace CompressedLayout
+
+universe u
+
+variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
+  [HasFlatRepr X Ks nX] {a b : Nat}
+
+open SparseVector.Internal
+
+/-- The inner-major position `r` of `Fin (b * a)` holds a stored entry of `L`: the inner index
+`r.divNat` is stored in the segment `r.modNat`. -/
+def Internal.storedByInner (L : CompressedLayout X a b) (r : Fin (b * a)) : Bool :=
+  (L.pattern.find r.modNat r.divNat.1).isSome
+
+/-- The inner-major positions `outer + a * inner` of the stored entries of `L`, in increasing order: the
+linear pattern of `compressByInner L`. The storage is chosen from the bound `b * a`. -/
+def Internal.patternByInner (L : CompressedLayout X a b) : SparseVector.Pattern (b * a) :=
+  ⟨(keptPositions (b * a) (Internal.storedByInner L)).length,
+    keptIndices (b * a) (Internal.storedByInner L), sorted_keptIndices _ _, bounded_keptIndices _ _⟩
+
+/-- The formula of `compressByInner`, its meaning and the cold branch of its dispatch: the inner-major
+positions of the stored entries (`Internal.patternByInner`), the pattern `ofLinear` of them, and the
+stored values `L.get (r % a) (r / a)`, moved and never added. One search per position of `b * a`.
+`nospecialize`: a specialised copy would build the closure of `storedByInner`, and the formula is called once
+per conversion, in the cold branch. -/
+@[noinline, nospecialize] def Internal.compressByInnerFormula [Zero X] (L : CompressedLayout X a b) :
+    CompressedLayout X b a :=
+  Internal.ofLinear (Internal.patternByInner L) (Tensor.ofFn fun j =>
+    let r := (keptPositions (b * a) (Internal.storedByInner L))[j]
+    L.get r.modNat r.divNat)
+
+/-- The outer index of every stored entry is below the number of segments: the bound of
+`positions 1 0 a`. -/
+theorem Internal.outer_lt (L : CompressedLayout X a b) (k : Fin L.pattern.nnz) :
+    (L.pattern.outer k).1 * 1 + L.pattern.indices[k] * 0 < a := by
+  rw [Nat.mul_one, Nat.mul_zero, Nat.add_zero]
+  exact (L.pattern.outer k).2
+
+/-- The inner-major position of `(n, o)` splits back into `o` and `n`. -/
+theorem Internal.divNat_modNat_toFin (o : Fin a) (n : Fin b) :
+    (toFin (n, o) : Fin (b * a)).divNat = n ∧ (toFin (n, o) : Fin (b * a)).modNat = o := by
+  have h := IndexType.fromFin_toFin (n, o)
+  exact ⟨congrArg Prod.fst h, congrArg Prod.snd h⟩
+
+/-- The entries of `Internal.compressByInnerFormula L` are those of `L` with the outer and inner index
+exchanged: exact for every `X`, since the values are moved and never added. -/
+theorem Internal.get_compressByInnerFormula [Zero X] (L : CompressedLayout X a b) (o : Fin a)
+    (n : Fin b) : (Internal.compressByInnerFormula L).get n o = L.get o n := by
+  rw [Internal.compressByInnerFormula, Internal.get_ofLinear, SparseVector.Lemmas.getElem_eq_get,
+    SparseVector.Internal.get_eq_entry]
+  obtain ⟨hn, ho⟩ := Internal.divNat_modNat_toFin o n
+  refine CooTensor.Internal.entry_findSorted _ (sorted_keptIndices _ _) _ _ _
+    (fun j hj => ?_) (fun h => ?_)
+  · refine (Tensor.Lemmas.getElem_ofFn _ j).trans ?_
+    have hr : (keptPositions (b * a) (Internal.storedByInner L))[j] = toFin (n, o) :=
+      Fin.ext ((getElem_keptIndices _ _ j).symm.trans hj)
+    have key : ∀ r : Fin (b * a), r = toFin (n, o) → L.get r.modNat r.divNat = L.get o n := by
+      rintro r rfl
+      rw [hn, ho]
+    exact key _ hr
+  · -- `(n, o)` is not kept, so `n` is not stored in the segment `o`
+    have hs : Internal.storedByInner L (toFin (n, o)) = false := by
+      refine Bool.eq_false_iff.2 fun hs => ?_
+      obtain ⟨i, hi, he⟩ := List.mem_iff_getElem.1 ((mem_keptPositions _ _ _).2 hs)
+      exact h ⟨i, hi⟩ ((getElem_keptIndices _ _ ⟨i, hi⟩).trans (congrArg Fin.val he))
+    rw [Internal.storedByInner, hn, ho, Option.isSome_eq_false_iff, Option.isNone_iff_eq_none] at hs
+    exact CompressedLayout.Lemmas.get_of_find_eq_none L o n hs
+
+end CompressedLayout
+
+/-! ## The formula under a stable sort of the inner indices -/
 
 namespace CompressedLayout
 
@@ -202,6 +286,48 @@ theorem Internal.eq_of_entries {L M : CompressedLayout X a b} (hn : L.pattern.nn
   have hvw : v = w := Tensor.Lemmas.ext fun j => hv j
   subst hvw
   rfl
+
+end CompressedLayout
+
+/-! ## The sort facts of the kernel -/
+
+namespace CompressedLayout
+
+universe u
+
+variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
+  [HasFlatRepr X Ks nX] {a b : Nat}
+
+open SparseVector.Internal CompressedPattern CooTensor.Internal IndexInteger IndexArray.Internal Tensor
+open NumLean.Tensor.Lemmas
+
+variable {ι : Type} [IndexInteger ι]
+
+/-- On the store `s` of the inner indices of `L` (the link `hx`), a result of `Tensor.Internal.radixSortAt?` is a stable
+sort of the inner indices. -/
+theorem Internal.stableSortOf_radixSortAt? (L : CompressedLayout X a b) (s : Store ι)
+    (hs : size s = L.pattern.nnz) (hx : Quot.mk _ (wrap s hs) = L.pattern.indices)
+    {perm : LookupMap L.pattern.nnz L.pattern.nnz} (h : Tensor.Internal.radixSortAt? s hs b = some perm) :
+    Tensor.StableSortOf (fun k => L.pattern.indices[k]) perm.get :=
+  Tensor.Internal.radixSortAt?_spec s hs b (fun k => L.pattern.indices[k])
+    (fun k hk => (toNat_uget_eq_entry hx k hk).symm) L.pattern.bounded h
+
+/-- The outer indices gathered along a stable sort of the inner indices increase strictly within each
+segment of the counted pointers. -/
+theorem Internal.sorted_gather_of_sort (L : CompressedLayout X a b)
+    {perm : LookupMap L.pattern.nnz L.pattern.nnz}
+    (hσ : Tensor.StableSortOf (fun k => L.pattern.indices[k]) perm.get) (o : Fin b) :
+    ((CompressedPattern.Internal.positionsCompiled L.pattern 1 0 a (Internal.outer_lt L)).gather perm).Sorted
+      (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.castSucc]
+      (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.succ] := by
+  intro i j hi hij hj
+  rw [IndexArray.Lemmas.getElem_gather, IndexArray.Lemmas.getElem_gather, CompressedPattern.Internal.getElem_positionsCompiled,
+    CompressedPattern.Internal.getElem_positionsCompiled]
+  simp only [Nat.mul_one, Nat.mul_zero, Nat.add_zero]
+  have hij' := Fin.lt_def.1 hij
+  have ei := (Internal.countOffsets_segment_iff_of_sort L hσ o i).1 ⟨hi, by omega⟩
+  have ej := (Internal.countOffsets_segment_iff_of_sort L hσ o j).1 ⟨by omega, hj⟩
+  exact Fin.lt_def.1 (Internal.outer_lt_of_sort L hσ hij (ei.trans ej.symm))
 
 end CompressedLayout
 

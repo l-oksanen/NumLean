@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.CompressedLemmas
-public import NumLean.Sparse.Internal.CsrMatrix.ToDense
+public import NumLean.Sparse.Internal.CsrMatrix.Linear
 public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Sparse.Internal.SparseVector.KernelsSpec
 

@@ -5,7 +5,7 @@ public import NumLean.Sparse.CscMatrixLemmas
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.SparseVector.PatternLemmas
-public import NumLean.Sparse.Internal.Compressed.CompressByInner
+public import NumLean.Sparse.Internal.Compressed.Dispatch
 public import NumLean.Sparse.Internal.SparseMatrixDiagonal.Dispatch
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Formula
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Dispatch
