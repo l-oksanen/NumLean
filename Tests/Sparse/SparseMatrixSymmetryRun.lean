@@ -30,6 +30,24 @@ example : @CsrMatrix.symmetryDefect = @CsrMatrix.symmetryDefectImpl :=
 example : @CscMatrix.symmetryDefect = @CscMatrix.symmetryDefectImpl :=
   CscMatrix.Lemmas.symmetryDefect_eq_symmetryDefectImpl
 
+-- the textbook laws: the check decides `IsSymmetric`, the defect is the sup norm of `A[i, j] - A[j, i]` over `ℝ`
+example (A : CsrMatrix ℝ (Fin 3) (Fin 3)) : A.isSymmetric = true ↔ A.IsSymmetric :=
+  CsrMatrix.Lemmas.isSymmetric_eq_true_iff A
+example (A : CscMatrix ℝ (Fin 3) (Fin 3)) : A.isSymmetric = true ↔ A.IsSymmetric :=
+  CscMatrix.Lemmas.isSymmetric_eq_true_iff A
+example (A : CsrMatrix ℝ (Fin 3) (Fin 3)) :
+    toReal A.symmetryDefect = ‖fun ij : Fin 3 × Fin 3 => toReal (A[ij.1, ij.2]) - toReal (A[ij.2, ij.1])‖ :=
+  CsrMatrix.Lemmas.symmetryDefect_eq_norm A
+example (A : CscMatrix ℝ (Fin 3) (Fin 3)) :
+    toReal A.symmetryDefect = ‖fun ij : Fin 3 × Fin 3 => toReal (A[ij.1, ij.2]) - toReal (A[ij.2, ij.1])‖ :=
+  CscMatrix.Lemmas.symmetryDefect_eq_norm A
+
+-- the folds, the evaluation at floats
+example (A : CsrMatrix Float64 (Fin 3) (Fin 3)) :
+    A.symmetryDefect = A.layout.foldStored 0 fun acc i j v =>
+      ROps.max acc (ROps.abs (v - A[(fromFin j : Fin 3), (fromFin i : Fin 3)])) :=
+  CsrMatrix.Lemmas.symmetryDefect_eq_foldStored A
+
 open NumLean NumLean.Tests.IndexArray NumLean.Tests.SparseMatrixProductKernels NumLean.Tests.CompressedPattern
   NumLean.Tests.CsrMatrix NumLean.Tests.SparseMatrixDiagonal
 

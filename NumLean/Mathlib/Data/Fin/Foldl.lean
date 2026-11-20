@@ -8,7 +8,7 @@ public import Mathlib.Algebra.Ring.Parity
 
 The value of an additive loop over `Fin n`, in `AddCommMonoid` and, for the alternating sum, in
 `CommRing`. They do not apply at floats, which have no such instance. Also the loops of a `Bool` test
-(`foldl_eq_true_iff`), of a single overwriting step (`foldl_ite_eq`) and of a list-appending step
+(`foldl_eq_true_iff`) and of any test that each step keeps (`foldl_pred_iff`), of a single overwriting step (`foldl_ite_eq`) and of a list-appending step
 (`foldl_append_of_step`), the induction over the steps (`foldl_induction`), and `foldl_cond_start`: the
 conditional adds from `a` are `a` plus those from `0`, for an associative `+` with right unit `0` (no
 `AddCommMonoid`, so it applies to floats' models too).
@@ -42,6 +42,19 @@ accumulator `true` iff its own test `Q o` holds. -/
 theorem foldl_eq_true_iff {n : Nat} (g : Bool → Fin n → Bool) (Q : Fin n → Prop)
     (hg : ∀ (a : Bool) (o : Fin n), g a o = true ↔ a = true ∧ Q o) (a : Bool) :
     Fin.foldl n g a = true ↔ a = true ∧ ∀ o, Q o := by
+  induction n generalizing a with
+  | zero => simp [Fin.foldl_zero]
+  | succ n ih =>
+    rw [Fin.foldl_succ, ih (fun x i => g x i.succ) (fun i => Q i.succ) (fun a o => hg a o.succ),
+      hg, Fin.forall_fin_succ]
+    tauto
+
+/-- A `Fin.foldl` of a step `g` from `a` satisfies `P` iff `a` does and every step passes, when a step keeps `P` of
+the accumulator iff `P` held before and its own test `Q o` holds. `foldl_eq_true_iff` is the case `P a := a = true`;
+an upper bound `· ≤ c` of a fold of `max` is another. -/
+theorem foldl_pred_iff {α : Sort*} {n : Nat} (g : α → Fin n → α) (P : α → Prop) (Q : Fin n → Prop)
+    (hg : ∀ (a : α) (o : Fin n), P (g a o) ↔ P a ∧ Q o) (a : α) :
+    P (Fin.foldl n g a) ↔ P a ∧ ∀ o, Q o := by
   induction n generalizing a with
   | zero => simp [Fin.foldl_zero]
   | succ n ih =>

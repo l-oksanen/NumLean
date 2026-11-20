@@ -2718,6 +2718,8 @@ s20 (item 2 for `Sparse/BlockMatrixProduct.lean`, record 4(a)):
 - `Internal/BlockMatrixProduct/RowDispatch.lean` and `ScatterDispatch.lean` import `Tensor.Compressed` instead of `Sparse.CsrMatrix`; their docstrings and that of `Kernels.lean` name the `…Impl`s.
 - Tests: `Tests/IR/BlockMatrixProductIR.lean` keeps its probes and assertions and adds `blockMatVecMulTier1Probe`, `blockVecMatMulTier1Probe` (`A *ᵥ x`, `x *ᵥ A` at `h(3, 3)`, `Fin 10`, `Fin 30`: `assertNoInstancesOutsideFallback` and `checkNestedDispatch … (coldInstances := true)` against the layout formulas). `Tests/Sparse/BlockMatrixProductRun.lean` uses `A.scalarEntries.nnz`; `Tests/Sparse/BlockMatrixProduct.lean` has examples of the two csimp lemmas and of `expandBlocks = ofCoo scalarEntries`.
 
+s25 (item 3 for symmetry). `SparseMatrixSymmetry.lean` → `SparseMatrixSymmetryLemmas.lean`, for each format: `CsrMatrix.Lemmas.isSymmetric_eq_true_iff`, `isSymmetric_eq_foldStored` (names unchanged; `CscMatrix.Lemmas.…` the same). Renamed: `CsrMatrix.Lemmas.symmetryDefect_eq` → `CsrMatrix.Lemmas.symmetryDefect_eq_foldStored`, `CscMatrix.Lemmas.symmetryDefect_eq` → `CscMatrix.Lemmas.symmetryDefect_eq_foldStored` (statements unchanged). New: `CsrMatrix.Lemmas.symmetryDefect_eq_norm`, `CscMatrix.Lemmas.symmetryDefect_eq_norm` (`let D : I × I → ℝ := fun ij => toReal (A[ij.1, ij.2]) - toReal (A[ij.2, ij.1]); toReal A.symmetryDefect = ‖D‖`, at `[ROps R] [ToReal R] [LawfulROps R]`; the parentheses around `A[ij.1, ij.2]` are needed because the comma-index notation does not parse as a function argument). The lemma file has, per format, `isSymmetric_eq_true_iff`, `symmetryDefect_eq_norm`, `isSymmetric_eq_foldStored`, `symmetryDefect_eq_foldStored`, `isSymmetric_iff_toDense`, `isSymmetric_transpose`. The `Decidable A.IsSymmetric` instances stay in tier 1 as `decidable_of_iff (A.isSymmetric = true) (Internal.foldStored_mirror_iff A)` (the proof inline, the decision still through `isSymmetric` and so through the kernel). New internal lemmas in `Internal/SparseMatrixSymmetry/Spec.lean`: `CompressedLayout.Internal.foldSegment_pred_iff`, `foldStored_pred_iff`, `forall_stored_mirror_iff`, `toReal_foldStored_max_le_iff`, `CsrMatrix.Internal.toReal_symmetryDefectFold`, `CscMatrix.Internal.toReal_symmetryDefectFold`. New general lemma `Fin.foldl_pred_iff` (`NumLean/Mathlib/Data/Fin/Foldl.lean`): a fold satisfies `P` iff its start does and every step passes `Q`, when each step keeps `P` iff `Q` (`foldl_eq_true_iff` is its `Bool` case; nothing in Mathlib states it).
+
 #### 3. Moved, renamed and deleted files
 
 (Appended by the steps.)
@@ -2743,6 +2745,8 @@ s11: no file is created or deleted. `Sparse/CooTensor.lean` imports `Index.Inter
 s12: `NumLean/Sparse/Internal/CsrMatrix/Construct.lean` imports `Sparse.CooTensorLemmas` instead of `Sparse.CooTensor`.
 
 s16: `CscMatrixLemmas.lean` imports `CscMatrix.lean` instead of `CsrCscConversion.lean`; `CsrCscConversionLemmas.lean` imports `CsrMatrixLemmas` and `CscMatrixLemmas`.
+
+s25: no file is created or deleted. `SparseMatrixSymmetryLemmas.lean` and `Internal/SparseMatrixSymmetry/Spec.lean` import `Scalar.ROpsLemmas`.
 
 #### 4. Details settled in the phase
 
@@ -2855,6 +2859,8 @@ s22: `lake build NumLeanAll Tests` succeeds (8476 jobs, no warning line) and `la
 s23: `lake build NumLeanAll Tests` succeeds (8478 jobs, no warning line) and `lake test` passes (including the new `checkChecked`); the IR tests build with their assertions unchanged. `AGENTS.md` needed no change. I did not rerun the benchmarks; the kernel is the same, now reached through csimp.
 
 s24: `lake build NumLeanAll Tests` succeeds (8478 jobs, no warning line) and `lake test` passes; the IR tests build with their assertions unchanged. `AGENTS.md` needed no change. I did not rerun the benchmarks; the kernel is the same, now reached through csimp.
+
+s25: `lake build NumLean.Sparse.SparseMatrixSymmetryLemmas NumLean.Sparse.SparseMatrixMathlib NumLean.Sparse.SparseMatrixMathlibLemmas Tests.Sparse.SparseMatrixSymmetryRun Tests.Sparse.SparseMatrixMathlib` succeeds with no warning. `SparseMatrixSymmetry.lean` has no theorem but the four csimp lemmas; its module docstring is 16 lines. The bridge needed no change (`isSymmetric_iff_isSymm` builds on `isSymmetric_iff_toDense`, name unchanged). `lake build NumLeanAll Tests` succeeds (8478 jobs, no warning) and `lake test` passes.
 
 ## Phase 7: Names, layout, records
 
