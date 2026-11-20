@@ -9,7 +9,7 @@ public import Tests.Sparse.SparseVectorRun
 public section
 
 /-! Run-time tests of the raw access to the arrays of `CsrMatrix` and `CscMatrix` for foreign code
-(`Internal/Compressed/Raw.lean`), with a C function that reads them through a struct with the field layout of
+(`CsrMatrix.pointersBuffer`, `indicesBuffer`, `valuesData` and `ofBuffers`, in `Sparse/CsrMatrix.lean` and `Sparse/CscMatrix.lean`), with a C function that reads them through a struct with the field layout of
 CSparse's `cs`: `nzmax, m, n, p, i, x, nz` with `int32_t` words for `cs_di` and `int64_t` for `cs_dl`
 (no SuiteSparse is linked). The function fills the struct with the pointers of the buffers, copying
 nothing, `nz = -1` for compressed columns, runs the loop of `cs_gaxpy` (`y[Ai[p]] += Ax[p] * x[j]`) into a

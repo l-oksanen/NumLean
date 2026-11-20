@@ -185,6 +185,17 @@ namespace Storage
 
 variable {n : Nat}
 
+/-- Two storages that hold the same entries have the same words of `W`: the entries are the words
+(`IndexWord.get_ofStorage`). It makes `IndexArray.toBuffer` well defined on the quotient. -/
+theorem ofStorage_congr {W : Type} {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
+    {a b : Storage n} (h : Equiv a b) :
+    IndexWord.ofStorage (W := W) a = IndexWord.ofStorage b :=
+  Buffer.Lemmas.ext_get ((IndexWord.size_ofStorage a).trans (IndexWord.size_ofStorage b).symm) fun i hx hy => by
+    have hi : i < n := by simpa [IndexWord.size_ofStorage] using hx
+    have e1 := IndexWord.get_ofStorage (W := W) a ⟨i, hi⟩
+    have e2 := IndexWord.get_ofStorage (W := W) b ⟨i, hi⟩
+    exact e1.trans ((congrArg IndexWord.ofNat (h ⟨i, hi⟩)).trans e2.symm)
+
 set_option linter.unusedVariables false in
 /-- The storage of the entries `f i`, all below `bound`: 32-bit words if `bound ≤ 2 ^ 31`, 64-bit
 words if `bound ≤ 2 ^ 63`, `Nat`s otherwise. The hypothesis `h` is only used by `get_ofFn`. -/

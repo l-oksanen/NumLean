@@ -25,6 +25,7 @@ The theorems about `Tensor/Compressed.lean`, in the namespaces `CompressedPatter
   (`innerIndex_segmentPosition_injective`).
 * For a commutative monoid the folds that add are sums over the dense entries (`foldSegment_add_eq_sum`,
   `foldInner_add_eq_sum`): an index that is not stored contributes `g n 0`, which is `0`.
+* Foreign code: `size_pointersBuffer`, `size_indicesBuffer`, `get_pointersBuffer`, `get_indicesBuffer`.
 * `get_zero`, `get_smul`, `get_neg`, `get_addSamePattern`: the entry follows the operation on the values,
   because an entry that is not stored is `0` and the operation fixes `0` (`HasFlatRepr.smul_zero_of_flat`, …).
 -/
@@ -112,6 +113,34 @@ theorem outer_mono {k k' : Fin p.nnz} (h : k ≤ k') : p.outer k ≤ p.outer k' 
   have := lt_stop_outer p k'
   have := Fin.le_def.1 h
   omega
+
+section Foreign
+
+open IndexArray (IndexWord)
+
+variable {W : Type} {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
+
+@[simp] theorem size_pointersBuffer (h : p.nnz < IndexWord.bound W) :
+    (p.pointersBuffer W h).size = nOuter + 1 :=
+  IndexArray.Lemmas.size_toBuffer _ _
+
+@[simp] theorem size_indicesBuffer (h : nInner ≤ IndexWord.bound W) :
+    (p.indicesBuffer W h).size = p.nnz :=
+  IndexArray.Lemmas.size_toBuffer _ _
+
+/-- The words of `pointersBuffer` are the pointers. -/
+theorem get_pointersBuffer (h : p.nnz < IndexWord.bound W) (i : Fin (nOuter + 1)) :
+    IndexWord.toNat ((p.pointersBuffer W h).get i (by rw [size_pointersBuffer]; exact i.2)) =
+      p.pointers[i] :=
+  IndexArray.Lemmas.get_toBuffer _ _ i
+
+/-- The words of `indicesBuffer` are the indices. -/
+theorem get_indicesBuffer (h : nInner ≤ IndexWord.bound W) (k : Fin p.nnz) :
+    IndexWord.toNat ((p.indicesBuffer W h).get k (by rw [size_indicesBuffer]; exact k.2)) =
+      p.indices[k] :=
+  IndexArray.Lemmas.get_toBuffer _ _ k
+
+end Foreign
 
 end CompressedPattern.Lemmas
 

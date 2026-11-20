@@ -31,6 +31,9 @@ stored are `0`.
   instance: `(0 : K) • A` keeps explicit zeros and two matrices are equal only if their patterns are.
 * `ofSparseVector`, `ofDense` and `ofCoo` build a matrix, `toCoo` lists the stored entries.
 
+* `pointersBuffer`, `indicesBuffer`, `valuesData` and `ofBuffers` hand the arrays to foreign code (SuiteSparse's `cs_di`,
+  `cs_dl`) and wrap foreign arrays.
+
 The theorems are in `Sparse/CsrMatrixLemmas.lean`, namespace `CsrMatrix.Lemmas`; only the proof obligations of the
 `@[csimp]` lemmas are here.
 -/
@@ -208,6 +211,40 @@ def addSamePattern (A B : CsrMatrix X I J) (h : A.pattern = B.pattern) : CsrMatr
   ⟨A.layout.addSamePattern B.layout h⟩
 
 end Ops
+
+/-! ### Foreign code
+
+The arrays for C kernels, in the layout of SuiteSparse's compressed column format `cs` (`CsrMatrix` is the `cs` of its transpose: its row pointers are the column pointers of the transpose).
+`pointersBuffer W` and `indicesBuffer W` hand out the row pointers and the column indices as `Buffer UInt32` (`cs_di`) or
+`Buffer UInt64` (`cs_dl`) (`CompressedPattern.pointersBuffer`), `valuesData` is the flat data of the values, and
+`ofBuffers` wraps foreign arrays without a copy and checks the invariant (`mk?`). The law of `valuesData` is
+`Lemmas.size_valuesData`. -/
+
+section Foreign
+
+open IndexArray (IndexWord)
+
+/-- The row pointers as words of `W`. For foreign code. -/
+abbrev pointersBuffer (W : Type) {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
+    (A : CsrMatrix X I J) (h : A.nnz < IndexWord.bound W) : Buffer W :=
+  A.pattern.pointersBuffer W h
+
+/-- The column indices as words of `W`. For foreign code. -/
+abbrev indicesBuffer (W : Type) {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
+    (A : CsrMatrix X I J) (h : nJ ≤ IndexWord.bound W) : Buffer W :=
+  A.pattern.indicesBuffer W h
+
+/-- The flat data of the values: `Buffer Float64` at `Float64`, `values[k]` at the position `k`. For foreign code. -/
+abbrev valuesData (A : CsrMatrix X I J) : Ks := A.values.data
+
+/-- The matrix of foreign arrays of words of `W` (row pointers, column indices) and values, wrapped without a copy for
+the arrays of indices, if they satisfy the invariant. -/
+def ofBuffers {W : Type} {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W] {k : Nat}
+    (pointers : Buffer W) (hp : pointers.size = nI + 1) (indices : Buffer W) (hi : indices.size = k)
+    (values : Tensor X (Fin k)) : Option (CsrMatrix X I J) :=
+  mk? (IndexArray.ofBuffer pointers hp) (IndexArray.ofBuffer indices hi) values
+
+end Foreign
 
 end CsrMatrix
 

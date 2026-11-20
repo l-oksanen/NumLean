@@ -1692,6 +1692,11 @@ s15 (check 14 for `CsrMatrix` and `CscMatrix`, decision 11 item 7). Every theore
 - Theorems of other files, renamed in place into `Lemmas` (those files still hold them, a later step moves them): `Sparse/BlockMatrixProduct.lean`, `SparseMatrixProduct.lean`, `SparseMatrixDiagonal.lean`, `SparseMatrixSubmatrix.lean`, `SparseMatrixSymmetry.lean`, `SparseMatrixSymmetryLemmas.lean`, `SparseMatrixMathlib.lean`, `SparseMatrixMathlibLemmas.lean`, `Internal/Compressed/Raw.lean` (`size_valuesData`), and the theorems of `CsrCscConversion.lean`.
 - `CsrCscConversion.lean` keeps `transpose` (both formats), `toCsc`, `toCsr` and `CscMatrix.ofDense`; its theorems (`getElem_transpose`, `transpose_layout`, `transpose_transpose`, `getElem_toDense_transpose`, `toDense_toCsc`, `toDense_toCsr`, `toDense_transpose`, `ofCoo_eq_transpose`, `toCoo_eq_transpose`, `toDense_toCoo`, `CscMatrix.Lemmas.toDense_ofDense`) are in the new `CsrCscConversionLemmas.lean`.
 
+s17 (item 4, the foreign-code interface in tier-1 files). No name changes, except that theorems moved:
+- `IndexArray.ofBuffer`, `toBuffer`, `toBuffer64Wrapping` (`Storage/IndexArray.lean`, section "Foreign code"; from `Storage/Internal/IndexArray/Raw.lean`). `IndexArray.Storage.ofStorage_congr` is now in `Storage/Internal/IndexArray/Storage.lean`. `IndexArray.Lemmas.toNat_uint32`, `toNat_uint64`, `getElem_ofBuffer`, `size_toBuffer`, `get_toBuffer`, `size_toBuffer64Wrapping`, `toNat_get_toBuffer64Wrapping`, `ofBuffer_toBuffer64Wrapping`, `ofBuffer_toBuffer`, `toBuffer_ofBuffer`, `getNat!_eq_getElem` are in `Storage/IndexArrayLemmas.lean`. `IndexArray.unsafeStorage` and `IndexArray.Internal.uentry_eq_getElem` stay in `Storage/Internal/IndexArray/Raw.lean`.
+- `CompressedPattern.pointersBuffer`, `indicesBuffer`, `ofBuffers` and the proof obligations `CompressedPattern.Lemmas.pointers_bounded`, `indices_bounded` (`Tensor/Compressed.lean`, section "Foreign code"; from `Sparse/Internal/Compressed/Raw.lean`). `CompressedPattern.Lemmas.size_pointersBuffer`, `size_indicesBuffer`, `get_pointersBuffer`, `get_indicesBuffer` are in `Tensor/CompressedLemmas.lean`.
+- `CsrMatrix.pointersBuffer`, `indicesBuffer`, `valuesData`, `ofBuffers` (`Sparse/CsrMatrix.lean`) and the same four of `CscMatrix` (`Sparse/CscMatrix.lean`); `CsrMatrix.Lemmas.size_valuesData` and `CscMatrix.Lemmas.size_valuesData` are in the lemma files.
+
 #### 3. Moved, renamed and deleted files
 
 
@@ -1707,6 +1712,8 @@ s15 (check 14 for `CsrMatrix` and `CscMatrix`, decision 11 item 7). Every theore
 s14: deleted `NumLean/Sparse/Internal/CscMatrix/Coo.lean` (its only theorem, `CompressedPattern.Lemmas.getElem_columnMajor_eq_swap`, was used by the proof of `toCoo_eq_transpose`, which is `rfl` now); `Sparse.lean` and `Sparse/CscMatrix.lean` drop the import.
 
 s15: new `NumLean/Sparse/CsrCscConversionLemmas.lean` (the theorems of `CsrCscConversion.lean`; imports `CsrCscConversion` and `CscMatrixLemmas`), listed in `NumLean/Sparse.lean`. It was needed because the conversion lemmas use the lemmas of both formats, and `CscMatrixLemmas.lean` imports `CsrCscConversion.lean`. New imports of lemma files: `Internal/SparseMatrixSymmetry/{Dispatch,Spec}.lean`, `SparseMatrixDiagonal.lean`, `SparseMatrixProduct.lean` import `Sparse.CscMatrixLemmas`; `Internal/BlockMatrixProduct/ExpandSpec.lean` imports `Sparse.CsrMatrixLemmas`; `Internal/SparseMatrixSubmatrix/Dispatch.lean`, `SparseMatrixSymmetryLemmas.lean` and `SparseMatrixMathlib.lean` import `Sparse.CsrCscConversionLemmas` instead of `Sparse.CsrCscConversion`.
+
+s17: deleted `NumLean/Sparse/Internal/Compressed/Raw.lean` (its declarations are in `Tensor/Compressed.lean`, `Sparse/CsrMatrix.lean` and `Sparse/CscMatrix.lean`, its theorems in the lemma files); `Sparse.lean` drops the import. `Storage/Internal/IndexArray/Raw.lean` holds `unsafeStorage` and `uentry_eq_getElem` only, so the line of `scripts/trusted_allowlist.txt` is unchanged. For Phase 7 (rubric check 10): the class `IndexArray.IndexWord` and its two instances stay in `Storage/Internal/IndexArray/Storage.lean`, because `IndexArray.Storage.set` needs them below the type; the public `ofBuffer`/`toBuffer` use them from tier 1 (a data class declared in an internal file). `Sparse/Internal/Compressed/` has no public-named `def` or `abbrev` left.
 
 #### 4. Details settled in the phase
 
@@ -2741,6 +2748,8 @@ s14: `lake build NumLean.Sparse.CscMatrix Tests.IR.SparseVectorIR Tests.IR.Spars
 s15: `lake build NumLeanAll Tests` succeeds (8472 jobs, no warning line) and `lake test` passes. The script of check 14 prints no theorem for `NumLean.CsrMatrix` and `NumLean.CscMatrix` (it printed 84 and 70 before). `git grep -n 'A\[(i, j)\]' NumLean/Sparse/CsrMatrix*.lean NumLean/Sparse/CscMatrix*.lean` prints nothing. `scripts/fix-imports.sh` changes nothing further and `scripts/lint-layout.sh --agents` reproduces `AGENTS.md`.
 
 s16: `lake build NumLeanAll Tests` succeeds (8472 jobs, no warning lines). `scripts/fix-imports.sh` changed nothing.
+
+s17: `lake build NumLeanAll Tests sparseBenchmark sparseIndexBench` succeeds (12384 jobs, no warning line), `lake test` passes (it runs `CompressedRawRun` and `IndexArrayRun`), and `python3 -I scripts/check_trusted.py` exits 0 (allow-list unchanged). The benchmarks use `CsrMatrix.ofBuffers` and `IndexArray.ofBuffer` by the same names; I did not run them.
 
 ## Phase 7: Names, layout, records
 

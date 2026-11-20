@@ -20,12 +20,14 @@ entries), `indices` (`nnz` entries) and, in `CompressedLayout`, `values` (`nnz` 
 * `CompressedLayout`: a pattern and its values; `get` is the entry at `(o, n)`, `0` where nothing is stored;
   `foldSegment`, `foldInner`, `foldStored` fold the stored entries in stored order (`@[specialize]`);
   `segmentPosition`, `innerIndex`.
+* `pointersBuffer`, `indicesBuffer` and `ofBuffers`: the arrays as buffers of `UInt32` or `UInt64` words, for foreign code.
 * `Zero`, `SMul K`, `Neg` and `addSamePattern` act on the values and keep the pattern: `O(nnz)`, no index moves.
 
 The theorems are in `Tensor/CompressedLemmas.lean`, in `CompressedPattern.Lemmas` and `CompressedLayout.Lemmas`:
 `start_le_stop`, `stop_le_nnz`, `find_eq_some_iff`, `get_of_find_eq_some`, `get_smul`, `foldSegment_add_eq_sum`, …
-The proof obligations kept here are `CompressedPattern.Lemmas.exists_lt_stop` (for `outer`) and
-`CompressedPattern.Lemmas.start_add_segmentLength_le` (for `segmentPosition`). The kernels over the pointers and
+The proof obligations kept here are `CompressedPattern.Lemmas.exists_lt_stop` (for `outer`),
+`CompressedPattern.Lemmas.start_add_segmentLength_le` (for `segmentPosition`) and `pointers_bounded` and
+`indices_bounded` (for the buffers). The kernels over the pointers and
 indices (segment loops, search of a segment, expansion of the positions) are in `Tensor/Internal/Compressed/`.
 -/
 
@@ -161,6 +163,48 @@ theorem Lemmas.start_add_segmentLength_le (o : Fin nOuter) :
 /-- The segment that holds the stored position `k`: the first segment that ends after `k`. -/
 def outer (k : Fin p.nnz) : Fin nOuter :=
   Fin.find (fun o : Fin nOuter => k.1 < p.stop o) (Lemmas.exists_lt_stop p k)
+
+/-! ### Foreign code
+
+The arrays as buffers of `UInt32` or `UInt64` words, for the C kernels of SuiteSparse and BLAS-like libraries.
+`pointersBuffer W` and `indicesBuffer W` hand out the pointers and the indices as `Buffer UInt32` (`cs_di`) or
+`Buffer UInt64` (`cs_dl`), with no copy when the stored words have that width and a converted copy otherwise
+(`IndexArray.toBuffer`); the bounds that the signed words need are hypotheses (`nnz < IndexWord.bound W`,
+`nInner ≤ IndexWord.bound W`). `ofBuffers` wraps foreign arrays without a copy and checks the invariant (`mk?`):
+a word that is not below `nInner`, such as a negative `int32_t`, makes the result `none`. The laws are
+`Lemmas.size_pointersBuffer`, `size_indicesBuffer`, `get_pointersBuffer` and `get_indicesBuffer`. -/
+
+section Foreign
+
+open IndexArray (IndexWord)
+
+/-- The entries of the pointers are at most `nnz`, so they are below `m` if `nnz < m`. -/
+theorem Lemmas.pointers_bounded (m : Nat) (h : p.nnz < m) : p.pointers.Bounded m := fun i =>
+  Nat.lt_of_le_of_lt (IndexArray.Lemmas.OffsetsValid.le_nValues p.pointersValid i) h
+
+/-- The indices are below `nInner`, so below `m` if `nInner ≤ m`. -/
+theorem Lemmas.indices_bounded (m : Nat) (h : nInner ≤ m) : p.indices.Bounded m :=
+  IndexArray.Lemmas.Bounded.mono p.bounded h
+
+/-- The pointers as words of `W` (`W := UInt32`: the `int32_t` of `cs_di`, `W := UInt64`: the `int64_t` of
+`cs_dl`): the stored buffer if the pointers are stored in words of `W`, a copy otherwise. For foreign code. -/
+def pointersBuffer (W : Type) {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
+    (h : p.nnz < IndexWord.bound W) : Buffer W :=
+  p.pointers.toBuffer W (CompressedPattern.Lemmas.pointers_bounded p _ h)
+
+/-- The indices as words of `W` (`int32_t` of `cs_di`, `int64_t` of `cs_dl`): the stored buffer if the
+indices are stored in words of `W`, a copy otherwise. For foreign code. -/
+def indicesBuffer (W : Type) {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
+    (h : nInner ≤ IndexWord.bound W) : Buffer W :=
+  p.indices.toBuffer W (CompressedPattern.Lemmas.indices_bounded p _ h)
+
+/-- The pattern of foreign arrays of words of `W`, wrapped without a copy, if they satisfy the invariant. -/
+def ofBuffers {W : Type} {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W] {k : Nat}
+    (pointers : Buffer W) (hp : pointers.size = nOuter + 1)
+    (indices : Buffer W) (hi : indices.size = k) : Option (CompressedPattern nOuter nInner) :=
+  mk? (IndexArray.ofBuffer pointers hp) (IndexArray.ofBuffer indices hi)
+
+end Foreign
 
 end CompressedPattern
 

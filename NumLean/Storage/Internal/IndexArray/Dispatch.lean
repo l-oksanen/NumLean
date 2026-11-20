@@ -39,8 +39,8 @@ that class, and dispatched once on the storage by `withStorage`. The operations 
 (`foldl_eq_finFoldl`, `getElem_map`, `isBounded_eq_true_iff`, `isSorted_eq_true_iff`,
 `findSorted_eq_some_iff`, `findSorted_eq_none_iff`, `isOffsetsValid_eq_true_iff`). No operation has a second
 body. Foreign code reads the 32-bit and 64-bit storages as `Buffer`s without a copy, through `toBuffer UInt32`
-and `toBuffer UInt64` (`Storage/Internal/IndexArray/Raw.lean`, which also has the view `unsafeStorage` of the
-stored representation).
+and `toBuffer UInt64` (`Storage/IndexArray.lean`, section "Foreign code"; `Storage/Internal/IndexArray/Raw.lean`
+has the view `unsafeStorage` of the stored representation).
 
 **Tier 1 is the code that runs.** The tier-1 definition is one line, a call of its `Internal` operation, and
 the `Internal` operation is one `withStorage` call. The characterizing theorems have the proof

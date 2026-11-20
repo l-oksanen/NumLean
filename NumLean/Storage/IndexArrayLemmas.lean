@@ -17,6 +17,8 @@ obligations `Lemmas.ext`, `Lemmas.isBounded_eq_true_iff`, `Lemmas.isSorted_eq_tr
 * Entries: `getElem_ofFn`, `getElem_ofArray`, `getElem_set`, `getElem_push`, `getElem_append`,
   `getElem_extract`, and the lists `toList_set`, `toList_push`, `toList_append`, `toList_extract`,
   `toList_injective`.
+* Foreign code: `getElem_ofBuffer`, `size_toBuffer`, `get_toBuffer`, `ofBuffer_toBuffer`, `toBuffer_ofBuffer`,
+  `size_toBuffer64Wrapping`, `toNat_get_toBuffer64Wrapping`, `ofBuffer_toBuffer64Wrapping`, `getNat!_eq_getElem`.
 * Predicates: `Bounded.mono`, `Bounded.set`, `Bounded.push`, `Bounded.append`, `Bounded.extract`,
   `Sorted.mono`, `Sorted.injective`, `Sorted.extract`, `sorted_iff_adjacent`, `OffsetsValid.le_of_le`.
 -/
@@ -282,6 +284,64 @@ theorem map?_eq_some (bound : Nat) (f : Nat → Nat) (x : IndexArray n)
 theorem map?_eq_none (bound : Nat) (f : Nat → Nat) (x : IndexArray n)
     (h : ¬ ∀ i : Fin n, f x[i] < bound) : map? bound f x = none := by
   simp [map?, h]
+
+/-! ### Foreign code -/
+
+section Foreign
+
+variable {W : Type} {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
+
+@[simp] theorem toNat_uint32 (x : UInt32) : IndexWord.toNat x = x.toNat := rfl
+
+@[simp] theorem toNat_uint64 (x : UInt64) : IndexWord.toNat x = x.toNat := rfl
+
+@[simp] theorem getElem_ofBuffer (b : Buffer W) (h : b.size = n) (i : Fin n) :
+    (ofBuffer b h)[i] = IndexWord.toNat (b.get i (h ▸ i.2)) :=
+  IndexWord.get_toStorage b h i
+
+@[simp] theorem size_toBuffer (x : IndexArray n) (h : x.Bounded (IndexWord.bound W)) :
+    (x.toBuffer W h).size = n := by
+  induction x using Quot.ind with | _ a => exact IndexWord.size_ofStorage a
+
+theorem get_toBuffer (x : IndexArray n) (h : x.Bounded (IndexWord.bound W)) (i : Fin n) :
+    IndexWord.toNat ((x.toBuffer W h).get i (by simp)) = x[i] := by
+  induction x using Quot.ind with | _ a => ?_
+  have hi : a.get i < IndexWord.bound W := h i
+  change IndexWord.toNat ((IndexWord.ofStorage a : Buffer W).get i _) = a.get i
+  rw [IndexWord.get_ofStorage a i]
+  exact IndexWord.toNat_ofNat _ hi
+
+@[simp] theorem size_toBuffer64Wrapping (x : IndexArray n) : x.toBuffer64Wrapping.size = n := by
+  induction x using Quot.ind with | _ a => exact IndexWord.size_ofStorage a
+
+/-- A word of `toBuffer64Wrapping` is the entry, where the entry is below `2 ^ 64`. -/
+theorem toNat_get_toBuffer64Wrapping (x : IndexArray n) (i : Fin n) (h : x[i] < 2 ^ 64) :
+    (x.toBuffer64Wrapping.get i (by simp)).toNat = x[i] := by
+  induction x using Quot.ind with | _ a => ?_
+  change ((IndexWord.ofStorage a : Buffer UInt64).get i _).toNat = a.get i
+  rw [IndexWord.get_ofStorage a i]
+  have : a.get i < 18446744073709551616 := h
+  simp [IndexWord.ofNat, Nat.toUInt64, this]
+
+/-- Wrapping the words of `toBuffer64Wrapping` gives the array back, where the entries are below `2 ^ 64`. -/
+theorem ofBuffer_toBuffer64Wrapping (x : IndexArray n) (h : x.Bounded (2 ^ 64)) :
+    ofBuffer x.toBuffer64Wrapping (size_toBuffer64Wrapping x) = x :=
+  ext fun i => by simp [toNat_get_toBuffer64Wrapping x i (h i)]
+
+theorem ofBuffer_toBuffer (x : IndexArray n) (h : x.Bounded (IndexWord.bound W)) :
+    ofBuffer (x.toBuffer W h) (size_toBuffer x h) = x :=
+  ext fun i => by rw [getElem_ofBuffer, get_toBuffer x h i]
+
+theorem toBuffer_ofBuffer (b : Buffer W) (hb : b.size = n)
+    (h : (ofBuffer b hb).Bounded (IndexWord.bound W)) : (ofBuffer b hb).toBuffer W h = b :=
+  IndexWord.ofStorage_toStorage b hb
+
+theorem getNat!_eq_getElem (b : Buffer UInt64) (h : b.size = n) (i : Fin n) :
+    b.getNat! i = (ofBuffer b h)[i] := by
+  rw [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD, Buffer.Lemmas.getD_of_lt _ _ (h ▸ i.2)]
+  rfl
+
+end Foreign
 
 namespace OffsetsValid
 

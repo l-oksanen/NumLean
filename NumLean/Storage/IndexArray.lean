@@ -14,6 +14,8 @@ entries `x[i] : Nat`.
 
 * `IndexArray n`, `get` (`x[i]`), `ofFn bound f h` and its checked form `ofFn?`, `ofArray`, `set`, `push`, `append`, `extract`,
   `toList`.
+* For foreign code: `ofBuffer`, `toBuffer` and `toBuffer64Wrapping`, which wrap a `Buffer` of `UInt32` or `UInt64`
+  words without a copy.
 * The loops `foldl`, `map` (checked form `map?`), and the tests `isBounded`, `isSorted`, `findSorted`, `isOffsetsValid`, each
   one call of its kernel.
 * The predicates `Bounded`, `Sorted` and the structure `OffsetsValid`, decided by the tests (`Decidable`
@@ -27,7 +29,7 @@ The theorems are in `Storage/IndexArrayLemmas.lean`, in the namespace `IndexArra
 `Lemmas.ext`, which the instances use.
 
 The representation and the quotient are in `Storage/Internal/IndexArray/Storage.lean`, the kernels and
-their dispatch in `Dispatch.lean` and `Kernels.lean`, the raw buffers for foreign code in `Raw.lean`.
+their dispatch in `Dispatch.lean` and `Kernels.lean`, `unsafeStorage` in `Raw.lean`.
 -/
 
 @[expose] public section
@@ -192,6 +194,40 @@ theorem Lemmas.isOffsetsValid_eq_true_iff (nValues : Nat) (p : IndexArray k) :
     p.isOffsetsValid nValues = true ↔ p.OffsetsValid nValues :=
   (Internal.isOffsetsValid_eq_true_iff p nValues).trans
     ⟨fun ⟨h, a, b, c⟩ => ⟨h, a, b, c⟩, fun ⟨h, a, b, c⟩ => ⟨h, a, b, c⟩⟩
+
+/-! ### Foreign code
+
+For C kernels (SuiteSparse and BLAS-like libraries) that read the arrays of the sparse formats as buffers of
+`UInt32` or `UInt64`. The widths are named here and nowhere else in the public API. The laws are
+`Lemmas.getElem_ofBuffer`, `size_toBuffer`, `get_toBuffer`, `ofBuffer_toBuffer`, `toBuffer_ofBuffer` and
+`ofBuffer_toBuffer64Wrapping`. -/
+
+section Foreign
+
+variable {W : Type} {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
+
+/-- Wrap a buffer of words without a copy (for foreign code). The entry `i` is `IndexWord.toNat (b.get i _)`,
+the word as a number (`Lemmas.getElem_ofBuffer`). -/
+@[inline] def ofBuffer (b : Buffer W) (h : b.size = n) : IndexArray n :=
+  Quot.mk _ (IndexWord.toStorage b h)
+
+set_option linter.unusedVariables false in
+/-- The entries as a buffer of words of `W` (`UInt32`, `UInt64`), without a copy when the storage has
+words of `W` (for foreign code). With the bound `x.Bounded (IndexWord.bound W)` the bytes are those of an array of
+SuiteSparse's `int32_t` (`W := UInt32`, entries below `2 ^ 31`) or `int64_t` (`W := UInt64`, entries below
+`2 ^ 63`) (`Lemmas.get_toBuffer`). -/
+@[inline] def toBuffer (W : Type) {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W] (x : IndexArray n)
+    (h : x.Bounded (IndexWord.bound W)) : Buffer W :=
+  Quot.lift (fun a : Storage n => IndexWord.ofStorage a) (fun _ _ h => Storage.ofStorage_congr h) x
+
+/-- The entries as a buffer of 64-bit words (their `toUInt64`), without a copy when the storage has 64-bit
+words (for foreign code): `toBuffer UInt64` without the bound. A word is the entry where the entry is below
+`2 ^ 64` (`Lemmas.toNat_get_toBuffer64Wrapping`), so a kernel that knows its entries are below `USize.size` reads
+them through it. -/
+@[inline] def toBuffer64Wrapping (x : IndexArray n) : Buffer UInt64 :=
+  Quot.lift (fun a : Storage n => IndexWord.ofStorage a) (fun _ _ h => Storage.ofStorage_congr h) x
+
+end Foreign
 
 /-- Arrays with the same entries are equal, whatever their storage. -/
 @[ext] theorem Lemmas.ext {x y : IndexArray n} (h : ∀ i : Fin n, x[i] = y[i]) : x = y := by

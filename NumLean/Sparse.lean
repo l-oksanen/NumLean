@@ -25,7 +25,6 @@ public import NumLean.Sparse.Internal.Compressed.CompressByInner
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerSpec
 public import NumLean.Sparse.Internal.Compressed.Linear
-public import NumLean.Sparse.Internal.Compressed.Raw
 public import NumLean.Sparse.Internal.Compressed.Segment
 public import NumLean.Sparse.Internal.CooTensor.Compress
 public import NumLean.Sparse.Internal.CooTensor.CompressDispatch

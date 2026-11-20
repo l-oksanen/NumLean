@@ -176,6 +176,11 @@ theorem toDense_addSamePattern [Add X] [HasFlatRepr.LawfulAdd X Ks] (A B : CscMa
 
 end Ops
 
+/-! ### Foreign code -/
+
+theorem size_valuesData (A : CscMatrix X I J) : ArrayType.size A.valuesData = A.nnz * nX :=
+  A.values.size_data
+
 section Construct
 
 variable [Zero X]
