@@ -3,7 +3,7 @@ module
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CscMatrix
 public import NumLean.Sparse.CsrCscConversion
-public import NumLean.Sparse.SparseVectorPatternLemmas
+public import NumLean.Sparse.SparseVector.PatternLemmas
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Formula
 public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Dispatch
 

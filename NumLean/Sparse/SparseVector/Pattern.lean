@@ -21,7 +21,7 @@ below `n`). The pattern is data: equality is decidable by comparing the arrays.
   `filter n fun k => decide (k.1 ∈ p) || decide (k.1 ∈ q)`; compiled code runs `unionImpl`, the merge of the two
   sorted arrays in `O(nnz p + nnz q)` (`Lemmas.Pattern.union_eq_unionImpl`, `@[csimp]`).
 
-The theorems are in `Sparse/SparseVectorPatternLemmas.lean`, in `SparseVector.Lemmas.Pattern`: `mem_filter`,
+The theorems are in `Sparse/SparseVector/PatternLemmas.lean`, in `SparseVector.Lemmas.Pattern`: `mem_filter`,
 `nnz_filter`, `mk?_eq_some`, `mem_union`, `union_comm`, `ext_of_mem` (patterns with the same positions are
 equal), `getElem_lt_getElem_iff`, `nnz_le`. The proof obligation kept here is the `@[csimp]` lemma.
 -/

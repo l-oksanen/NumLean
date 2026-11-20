@@ -3,7 +3,7 @@ module
 public import NumLean.Tensor.Internal.Compressed.Kernels
 public import NumLean.Tensor.Internal.CountOffsetsSpec
 public import NumLean.Storage.Internal.IndexArray.Raw
-public import NumLean.Sparse.SparseVectorPattern
+public import NumLean.Sparse.SparseVector.Pattern
 
 /-!
 # The submatrix kernel: the selection tables, the counts, the pointers and the fill

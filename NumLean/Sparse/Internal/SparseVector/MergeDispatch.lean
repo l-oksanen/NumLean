@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Sparse.SparseVectorPattern
-public import NumLean.Sparse.SparseVectorPatternLemmas
+public import NumLean.Sparse.SparseVector.Pattern
+public import NumLean.Sparse.SparseVector.PatternLemmas
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Sparse.Internal.SparseVector.Add
 public import NumLean.Sparse.Internal.SparseVector.MergeSpec

@@ -7,7 +7,7 @@ public import NumLean.Sparse.Internal.SparseVector.GetEntry
 # `SparseVector`: lemmas
 
 The theorems about `Sparse/SparseVector.lean`, in the namespace `SparseVector.Lemmas` (`Lemmas.Pattern` has those of
-`SparseVectorPattern.lean`). The proof obligations of the definitions (`get_eq_getImpl`, `toDense_eq_toDenseImpl`,
+`SparseVector/Pattern.lean`). The proof obligations of the definitions (`get_eq_getImpl`, `toDense_eq_toDenseImpl`,
 `ofDense_eq_ofDenseImpl`, `add_eq_addImpl`, `axpy_eq_axpyImpl`, `blockComp_lt_size_data`) stay in that file.
 
 * `x[i]` and `toDense`: `getElem_eq_get`, `getElem_toDense` (`toDense x` has the entries `x[i]`), `getElem_index` (the

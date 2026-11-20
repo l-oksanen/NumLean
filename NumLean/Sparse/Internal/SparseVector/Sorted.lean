@@ -7,7 +7,7 @@ public import Mathlib.Data.List.Sort
 # Membership in a sorted `IndexArray`
 
 The facts on sorted `IndexArray`s behind the membership and the equality of `SparseVector.Pattern`
-(`NumLean/Sparse/SparseVectorPattern.lean`):
+(`NumLean/Sparse/SparseVector/Pattern.lean`):
 
 * `decideMem a h v`: whether `v` is an entry of the sorted array `a`, decided by the search `findSorted`;
 * `sortedLT_toList`: the entries of a sorted array, as a list, are strictly increasing;

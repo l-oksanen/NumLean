@@ -6,8 +6,8 @@ public import NumLean.Sparse.Internal.SparseVector.Kernels
 public import NumLean.Sparse.Internal.SparseVector.ToDense
 public import NumLean.Sparse.Internal.SparseVector.OfDense
 public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
-public import NumLean.Sparse.SparseVectorPattern
-public import NumLean.Sparse.SparseVectorPatternLemmas
+public import NumLean.Sparse.SparseVector.Pattern
+public import NumLean.Sparse.SparseVector.PatternLemmas
 public import NumLean.Sparse.Internal.SparseVector.Add
 public import NumLean.Sparse.Internal.SparseVector.MergeDispatch
 public import NumLean.Storage.HasFlatRepr.Lawful
@@ -20,7 +20,7 @@ public import NumLean.Sparse.Internal.SparseVector.Get
 # `SparseVector X I`: a vector with stored entries at some of its positions
 
 A sparse vector of the index type `I` stores the positions of its stored entries (a `SparseVector.Pattern`:
-sorted, duplicate-free, below `nI`, `SparseVectorPattern.lean`) and their values, in the layout of SuiteSparse's
+sorted, duplicate-free, below `nI`, `SparseVector/Pattern.lean`) and their values, in the layout of SuiteSparse's
 sparse vectors; the positions that are not stored are `0`.
 
 * `SparseVector`, `nnz`, `indices`, `mk?` (checks the pattern), `x[i]` (`get`), `toDense`, `ofDense`.

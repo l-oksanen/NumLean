@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.SparseVectorPattern
+public import NumLean.Sparse.SparseVector.Pattern
 public import NumLean.Tensor.IndirectLemmas
 
 /-!

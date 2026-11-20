@@ -2954,3 +2954,113 @@ this plan added), benchmarks within Rule 6 on a final gated run (a ratio over it
 `ai/skills/code-structure/SKILL.md` (checks 1 to 15) holds on `NumLean/Sparse/` and on the files this plan added elsewhere: every check
 passes or the record gives the reason; `scripts/fix-imports.sh` changes nothing, `scripts/lint-layout.sh --agents` reproduces `AGENTS.md`,
 and the script of check 14 finds no theorem directly under a sparse type's namespace.
+
+### Phase 7 record
+
+Every later step of the phase appends its renames, moves and deletions to sections 1 to 3 (Rule 9) and its build output to section 6.
+Section 4 was written at the start of the phase and holds the details that the phase text leaves open.
+
+#### 1. Deleted declarations and their replacements
+
+(Appended by the steps.)
+
+#### 2. Moved and renamed declarations
+
+Old full name → new full name, file. (Appended by the steps.)
+
+#### 3. Moved, renamed and deleted files
+
+(Appended by the steps.)
+
+s1: `NumLean/Sparse/SparseVectorPattern.lean` → `NumLean/Sparse/SparseVector/Pattern.lean` and `NumLean/Sparse/SparseVectorPatternLemmas.lean` → `NumLean/Sparse/SparseVector/PatternLemmas.lean` (`scripts/mv`; namespaces and declarations unchanged). Module names `NumLean.Sparse.SparseVectorPattern{,Lemmas}` → `NumLean.Sparse.SparseVector.Pattern{,Lemmas}`.
+
+#### 4. Details settled in the phase
+
+**(a) The grouping of `NumLean/Sparse/` (item 1).**
+
+- The type files stay: `SparseVector.lean`, `CooTensor.lean`, `CsrMatrix.lean`, `CscMatrix.lean`, each with its `…Lemmas.lean`.
+- `Compressed.lean` (+ lemmas) stays. It is the compressed layout read as sparse vectors, and it extends `CompressedPattern`/`CompressedLayout` of `Tensor/Compressed.lean`, so it cannot be a folder next to their core file in another topic.
+- `SparseVectorPattern.lean`/`SparseVectorPatternLemmas.lean` become `SparseVector/Pattern.lean`/`SparseVector/PatternLemmas.lean`. This is the folder of the type `SparseVector`; it is a module below `SparseVector.lean` because internal files between the two import it.
+- `Operations.lean` + `OperationsLemmas.lean` hold the sections 'Conversions between CSR and CSC' (all of `CsrCscConversion.lean`: `transpose`, `toCsc`, `toCsr`, `CscMatrix.ofDense`), 'The diagonal', 'Submatrices' and 'Symmetry'.
+- `LinAlg.lean` + `LinAlgLemmas.lean` (named as `Tensor/LinAlg.lean`) hold the sections 'Products with scalar entries' (`SparseMatrixProduct.lean`) and 'Block products' (`BlockMatrixProduct.lean`).
+- `Bridge/` is unchanged.
+- There is no tier-1 folder `CsrMatrix/`: the API of CSR/CSC spans `CsrMatrix.lean`, `Operations.lean` and `LinAlg.lean` by level, as `Tensor`'s spans `Basic`, `Operations` and `LinAlg`.
+
+**(b) The vocabulary of internal folders (item 2).**
+
+1. The role names:
+   - `Kernels.lean`: the compiled loops and kernels, with their `…Fit` size predicates.
+   - `KernelsSpec.lean`: what the loops compute.
+   - `Dispatch.lean`: the dispatch on the index storage (`…Array`, `…Inner`, the operation), with its cold `@[noinline]` formula branch and the equation `…_eq`.
+   - `Formula.lean`: the logical definition when it is not in tier 1, with its laws.
+
+   A file with a role name holds only that role.
+2. In a folder with several kernel families, each family's files carry the family as a prefix (`RowKernels`, `ScatterKernelsSpec`, `MatrixDispatch`, `MergeFormula`). The bare names are for a folder's single family, or for what its families share.
+3. An operation whose kernel, law and dispatch fit one short file is that one file, named after the operation, with no role word (`Get.lean`, `Submatrix/Assembly.lean`).
+4. Every other file is named by its subject, a noun (`Rank`, `SearchSegment`, `SegmentLoop`, `WithStorage`, `Raw`, `FoldLaws` = the laws of the folds that tier 1 uses as definitions). There is no `Spec.lean`, no `StepSpec.lean`, no `Kernel.lean`, and no role word with another meaning.
+
+**(c) The mapping per folder**, in the order of the steps.
+
+- `Storage/Internal/IndexArray/`:
+  - `Dispatch.lean` → `WithStorage.lean`.
+  - `Predicates.lean` + `Search.lean` + the six cold `…Formula` definitions of `Kernels.lean` → `Formula.lean`.
+  - `Kernels.lean` keeps only the loops.
+  - New `KernelsSpec.lean` (the `…Kernel_eq` and loop theorems).
+  - New `Dispatch.lean` (`Internal.foldl`, `map`, `isBounded`, `isSorted`, `isOffsetsValid`, `findSorted` with their equations).
+  - `Adjacent`, `Fits`, `Raw`, `Storage` keep their names.
+- `Tensor/Internal/Compressed/`: `Positions.lean` → `Dispatch.lean`; `PositionsSpec.lean` → `KernelsSpec.lean`; `Kernels`, `Entry`, `Get`, `SearchSegment`, `SegmentLoop` keep their names.
+- `Tensor/Internal/GatherAt/`: `GatherAt.lean` → `Dispatch.lean`; `Spec.lean` → `KernelsSpec.lean`.
+- `Sparse/Internal/SparseVector/`:
+  - `ScatterSpec` → `KernelsSpec`, which also takes the compaction-kernel laws of `OfDenseSpec`.
+  - The rest of `OfDenseSpec` → `OfDenseDispatch`.
+  - `OfDense` → `OfDenseFormula`; `ToDense` → `ToDenseDispatch`; `AxpySpec` → `AxpyDispatch`.
+  - `Merge` → `MergeKernels`; `MergeSpec` → `MergeKernelsSpec`; `Add` → `MergeFormula`.
+  - `MergeDispatch`, `Kernels`, `Get`, `GetEntry`, `Dot`, `Sorted` keep their names.
+- `Sparse/Internal/CooTensor/`:
+  - `CompressKernel` is split: the kernel goes to `Kernels`, its laws to `KernelsSpec`.
+  - `RunsSpec` → `KernelsSpec`, which also takes the scatter-add laws of `ToDenseSpec`.
+  - The rest of `ToDenseSpec` → `ToDenseDispatch`.
+  - `ToDense` → `ToDenseFormula`; `Compress` → `CompressFormula`.
+  - `CompressDispatch` and `Kernels` keep their names.
+- `Sparse/Internal/Compressed/`:
+  - `CompressByInnerFormula` → `Formula`; `CompressByInnerSpec` → `KernelsSpec`.
+  - `CompressByInner` is split into `Kernels` and `Dispatch`.
+  - `Linear` and `Segment` keep their names.
+- `Sparse/Internal/CsrMatrix/`: `Construct` + `ToDense` → `Linear`.
+- `Sparse/Internal/CscMatrix/`: `ToDense` → `Dispatch`.
+- `Sparse/Internal/SparseMatrixProduct/` → `Product/`: `Kernels` → `RowKernels`; `KernelsSpec` → `RowKernelsSpec`; `Spec` → `FoldLaws`.
+- `Sparse/Internal/BlockMatrixProduct/` → `BlockProduct/`:
+  - `Kernels` → `RowKernels`.
+  - `KernelsSpec` → `RowKernelsSpec`, with `StepSpec` merged in.
+  - `Spec` → `FoldLaws`.
+  - `Expand` + `ExpandSpec` → `Expand`.
+- `Sparse/Internal/SparseMatrixDiagonal/` → `Diagonal/`: `Kernel` → `Kernels`; `KernelSpec` → `KernelsSpec`.
+- `Sparse/Internal/SparseMatrixSubmatrix/` → `Submatrix/`: the same two renames.
+- `Sparse/Internal/SparseMatrixSymmetry/` → `Symmetry/`: `Spec` → `FoldLaws`.
+
+A step that finds a file whose content does not fit its proposed name applies the rules and records the actual mapping in section 3.
+
+**(d) The tests follow the grouping.**
+
+- `Tests/Sparse/`:
+  - `SparseMatrixProduct` → `Product`; `SparseMatrixProductRun` → `ProductRun`; `SparseMatrixProductKernelsRun` → `ProductKernelsRun`.
+  - `BlockMatrixProduct{,Run,KernelsRun}` → `BlockProduct{,Run,KernelsRun}`.
+  - `SparseMatrixDiagonalRun` → `DiagonalRun`.
+  - `SparseMatrixSubmatrix{,Run}` → `Submatrix{,Run}`.
+  - `SparseMatrixSymmetryRun` → `SymmetryRun`.
+  - `SparseMatrixMathlib` → `Bridge`.
+- `Tests/IR/`: `SparseMatrix{Product,Diagonal,Submatrix,Symmetry}IR` → `Sparse{Product,Diagonal,Submatrix,Symmetry}IR`; `BlockMatrixProductIR` → `BlockProductIR`.
+
+**(e) Out of the scope of item 2.** These flat files keep their `<Op>…` names: `Tensor/Internal/CountOffsets*.lean`, `RadixSort*.lean`, `IndexArrayGather.lean`, `Storage/Internal/Scatter.lean`. They are not in an internal folder. `Storage/Internal/IndexArray/Raw.lean` keeps its name: its path is in `scripts/trusted_allowlist.txt`.
+
+#### 5. The rubric
+
+(Appended by the steps.)
+
+#### 6. Outputs
+
+(Appended by the steps.)
+
+#### 7. Lines
+
+(Appended by the steps.)

@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.SparseVector.Kernels
 public import NumLean.Sparse.Internal.SparseVector.OfDense
-public import NumLean.Sparse.SparseVectorPattern
+public import NumLean.Sparse.SparseVector.Pattern
 public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Loop.Internal.RcoNative
 public import NumLean.Loop.Range.RcoLoops

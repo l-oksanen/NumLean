@@ -1,11 +1,11 @@
 module
 
-public import NumLean.Sparse.SparseVectorPattern
+public import NumLean.Sparse.SparseVector.Pattern
 
 /-!
 # `SparseVector.Pattern`: lemmas
 
-The theorems about `Sparse/SparseVectorPattern.lean`, in the namespace `SparseVector.Lemmas.Pattern`. The
+The theorems about `Sparse/SparseVector/Pattern.lean`, in the namespace `SparseVector.Lemmas.Pattern`. The
 `@[csimp]` lemma `union_eq_unionImpl` is kept in that file.
 
 * `val_getElem`: `p[k]` is the position `p.indices[k]`.

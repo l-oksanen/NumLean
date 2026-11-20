@@ -87,8 +87,8 @@ public import NumLean.Sparse.SparseMatrixSymmetry
 public import NumLean.Sparse.SparseMatrixSymmetryLemmas
 public import NumLean.Sparse.SparseVector
 public import NumLean.Sparse.SparseVectorLemmas
-public import NumLean.Sparse.SparseVectorPattern
-public import NumLean.Sparse.SparseVectorPatternLemmas
+public import NumLean.Sparse.SparseVector.Pattern
+public import NumLean.Sparse.SparseVector.PatternLemmas
 
 /-!
 # Sparse: sparse vectors, tensors and matrices
@@ -96,7 +96,7 @@ public import NumLean.Sparse.SparseVectorPatternLemmas
 Sparse formats over packed storage, each with a `toDense` into the corresponding `Tensor` that is its
 specification.
 
-* `SparseVectorPattern.lean`, `SparseVector.lean`: the positions of the stored entries of a sparse vector, and
+* `SparseVector/Pattern.lean`, `SparseVector.lean`: the positions of the stored entries of a sparse vector, and
   `SparseVector X I`.
 * `CooTensor.lean`: `CooTensor X I`, a list of entries (index, value), duplicates allowed.
 * `Compressed.lean`: the compressed layout read as sparse vectors (`toLinear`, `ofLinear`, `segment`, `compressByInner`).

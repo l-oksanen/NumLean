@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
 public import NumLean.Sparse.CompressedLemmas
-public import NumLean.Sparse.SparseVectorPattern
+public import NumLean.Sparse.SparseVector.Pattern
 
 /-!
 # The formula of `CompressedLayout.Internal.submatrix`
