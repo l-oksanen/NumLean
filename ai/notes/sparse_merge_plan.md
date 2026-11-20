@@ -386,16 +386,6 @@ s13: new `NumLean/Sparse/Compressed.lean` and `NumLean/Sparse/CompressedLemmas.l
 - **Perf history.** The three `perf/kernels/` records are copied verbatim (`cmp` equal); the gated run of s6 is appended to each.
 - **Running the benchmark.** `sparseBenchmark` links `libNumLeanNative.so` dynamically; the three scripts put `.lake/build/lib` on `LD_LIBRARY_PATH` in their `--lean` command (`env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/sparseBenchmark ...`), so no environment setup is needed. The s6 runs set the variable by hand, before this fix.
 
-**(f) Names audited at s12 (item 3), and kept.** The audit covered every declaration of `NumLean/Sparse/`, the plan's declarations under `Storage/` and `Tensor/`, and the sparse tests: defs are `lowerCamelCase`, Props and structures `UpperCamelCase`, theorems `snake_case`; no theorem or def name has a history or layout word (`Tier`, `New`, `Old`, `Legacy`, `Compat`, `V2`, a phase or step number) after the renames of section 2; the conventional terms are those of `Tensor/LinAlg.lean` (`matVecMul`, `vecMatMul`, `matMul`, `nnz`, `transpose`, `diagonal`, `submatrix`). The size predicates now all end in `Fit` (`GetFit`, `CompactFit`, `DiagonalFit`, `SubmatrixFit`, `SegmentProductFit`, `MatrixProductFit`, `BlockProductFit`, `PositionsFit`, `CountFit`, `ScatterFit` in `SparseVector.Internal` and in `ArrayType`, `MergeFit`); `ArrayType.ScatterFit` and `SparseVector.Internal.ScatterFit` are in different namespaces and neither file opens both. Kept, with the reason:
-- `IndexInteger.lt_of_mem_range'`: the prime is that of `List.range'`, as in Mathlib's `List.mem_range'`.
-- `CompressedPattern.Internal.positionsCompiled`: it is the dispatch of `positions` compiled once as a function (`@[irreducible]` after its laws), not a second definition; the unprimed `positions` is the formula.
-- `Tensor.radixSort?` on a `Buffer UInt64`: like its neighbour `Tensor.bucket?` (both take the keys as a `Buffer UInt64`).
-- `Tensor.countOffsets` on an `IndexArray`: its placement is deferred by decision 9.
-- `mapKernel32`/`mapKernel64` and `toBuffer64Wrapping`: the Phase 5 record settles them (the width is part of what the kernel is).
-- `IndexArray.Internal.fits`, `IndexArray.Storage.fits`: verbs of the size test (the result is a `Bool` that calls `fitsWord`), not size predicates in the sense of the `…Fit` rule.
-- `Internal.getCold` and `…Formula` (`@[noinline]` cold branches): `Cold` names the run-time role of the branch (the size rule of `WithStorage.lean`), as in the template.
-- The history-narration search (`no longer|formerly|previously|used to|was the|is now|now in`) over the plan's files has two hits that are not narration: `Storage/Internal/IndexArray/Raw.lean:25` (`never used to define a logical value`) and nothing else; `Tests/IR/CompressedIR.lean` and `Tensor/Internal/BucketCertificate.lean` were reworded to say what the code is.
-
 #### 5. Outputs
 
 **The s6 gated runs** (8 rounds, CPU 11, load gate; commit `fe0191d`, clean tree; one line appended to each file). Ratio of Lean to C, budget 1.5:
@@ -2331,12 +2321,6 @@ s10 (same name, new file, in `NumLean/Sparse/Internal/BlockProduct/`):
 - `ExpandSpec.lean` → `Expand.lean`: every declaration of `ExpandSpec` (the dense tensor of `scalarEntries`, `getElem_toDense_expandBlocks`, …).
 - The renamed files move all their declarations (`Kernels` → `RowKernels`, `KernelsSpec` → `RowKernelsSpec`, `Spec` → `FoldLaws` in both folders); the namespaces `CompressedLayout.Internal`, `CsrMatrix.Internal` and `Internal` are unchanged.
 
-s12 (item 3, renames of declarations; the rule is that of `NumLean/README.md` and the step: one spelling per concept, `…Fit` for the size predicates; no layout word in a name):
-- `NumLean.SparseVector.Internal.Fits` → `NumLean.SparseVector.Internal.ScatterFit`, `NumLean/Sparse/Internal/SparseVector/Kernels.lean` (one spelling `…Fit`; it is the size test of the scatter kernels, used by `scatterKernel`, `scatterAddKernel` and in `CooTensor.Internal`); every use in `SparseVector/{Kernels,KernelsSpec,AxpyDispatch}.lean` and `CooTensor/{Kernels,KernelsSpec}.lean`.
-- `NumLean.SparseVector.Internal.MergeFits` → `NumLean.SparseVector.Internal.MergeFit`, `…/SparseVector/MergeKernels.lean` (same rule); uses in `MergeKernelsSpec.lean`.
-- IR probes (layout word `Tier1` in a name; they are named by format and operation): `matVecMulTier1Probe` → `csrMatVecMulProbe`, `scatterTier1Probe` → `cscMatVecMulProbe`, `csrVecMatMulTier1Probe` → `csrVecMatMulProbe`, `cscVecMatMulTier1Probe` → `cscVecMatMulProbe`, `csrMatMulTier1Probe` → `csrMatMulProbe`, `cscMatMulTier1Probe` → `cscMatMulProbe` (`Tests/IR/SparseProductIR.lean`); `blockMatVecMulTier1Probe` → `blockMatVecMulProbe`, `blockVecMatMulTier1Probe` → `blockVecMatMulProbe` (`BlockProductIR.lean`); `diagonalTier1Probe` → `csrDiagonalProbe`, `diagonalCscTier1Probe` → `cscDiagonalProbe` (`SparseDiagonalIR.lean`); `submatrixTier1Probe` → `csrSubmatrixProbe`, `submatrixCscTier1Probe` → `cscSubmatrixProbe` (`SparseSubmatrixIR.lean`); `gatherTier1Probe` → `gatherAtProbe` (`GatherIR.lean`; it probes `Tensor.gatherAt`, the neighbour `gatherProbe` probes `Tensor.Internal.gatherAt`). All in the namespaces of their files; the quoted names in `assertIRLacks`, `assertIRHas`, `checkDispatch`, `checkNestedDispatch`, `assertNoClosure`, `assertNoInstancesOutsideFallback` and in error strings follow; no assertion changed, and every IR test builds.
-- Module `NumLean.Storage.Internal.IndexArray.Fits` → `…IndexArray.Fit` (file rename, section 3 of s12 below; the declarations `IndexArray.Storage.fits`, `fits_eq` and `IndexArray.Internal.fits` are verbs of the test, as `fitsWord`, and keep their names). The step's `git grep '\bFits\b'` covers module paths, which settles the file name against item 4(c) ("`Fits` keeps its name").
-
 #### 3. Moved, renamed and deleted files
 
 
@@ -2391,8 +2375,6 @@ s10: `scripts/mv` on the folders and the `public import` rewrite of s7. Module n
 - `Product/`: `Kernels` → `RowKernels`, `KernelsSpec` → `RowKernelsSpec`, `Spec` → `FoldLaws` (`foldSegment_mul_eq_sum`, `foldInner_mul_eq_sum`); `RowDispatch`, `ScatterKernels`, `ScatterKernelsSpec`, `ScatterDispatch`, `MatrixKernels`, `MatrixKernelsSpec`, `MatrixDispatch` keep their names.
 - `BlockProduct/`: `Kernels` → `RowKernels`, `Spec` → `FoldLaws`, `KernelsSpec` → `RowKernelsSpec` with `StepSpec` merged at its head (two sections, the component laws of the block step and the row kernel; `StepSpec.lean` deleted, its importers import `RowKernelsSpec`); `ExpandSpec` merged into `Expand` (two sections, the scalar entries and their dense tensor; `ExpandSpec.lean` deleted); `RowDispatch`, `ScatterKernels`, `ScatterKernelsSpec`, `ScatterDispatch` keep their names.
 - Importers redirected: `Sparse.lean`, `Sparse/LinAlg.lean`, `Sparse/LinAlgLemmas.lean` (`ExpandSpec` → `Expand`). `Internal/SparseMatrixSymmetry/Dispatch.lean`, `Internal/SparseMatrixDiagonal/Dispatch.lean`, `Tensor/Internal/Compressed/SegmentLoop.lean`, `Sparse/LinAlg.lean`, `Tests/Sparse/{Product,BlockProduct}KernelsRun.lean` and the folders' own docstrings name the new folders and files. `Benchmarks/SparseBenchmark.lean`: the namespaces `Benchmarks.SparseBenchmark.SparseMatrixProduct` and `…BlockMatrixProduct` → `…Product` and `…BlockProduct` (the step's `git grep` covers `Benchmarks/`; no declaration of the library changes).
-
-s12: `NumLean/Storage/Internal/IndexArray/Fits.lean` → `Fit.lean` (`scripts/mv` and the `public import` rewrite of s7), importers `Storage.lean`, `Sparse/Internal/SparseVector/Get.lean`, `Tensor/Internal/Compressed/Get.lean`; the folder has `Adjacent`, `Dispatch`, `Fit`, `Formula`, `Kernels`, `KernelsSpec`, `Raw`, `Storage`, `WithStorage`. This replaces the `Fits` of 4(c): the name is the one spelling of the size predicates.
 
 #### 4. Details settled in the phase
 
@@ -3562,6 +3544,35 @@ Workflow-step-build: changed
 6. **Count.** The record ends with the lines of `NumLean/Sparse/`, of what the plan added elsewhere, and of
    `Tests/`, before Phase 4 and now.
 
+**Status: all six items done and the exit criterion holds** (the outputs are in section 6 of the record, the rubric in section 5, the counts in
+section 7). Item 1: the sparse topic is eight tier-1 files, each with its lemma file (`SparseVector`, `SparseVector/Pattern`, `CooTensor`,
+`Compressed`, `CsrMatrix`, `CscMatrix`, `Operations`, `LinAlg`), and `Bridge/` (tier 2). `Operations` (conversions, diagonal, submatrices, symmetry) and
+`LinAlg` (products with scalar entries, block products) hold the former topic files as headed sections, and `SparseVector/Pattern` is the one
+type folder; no file or namespace is named after `SparseMatrix`, in the library, the tests or the benchmark. The tests follow
+(`Tests/Sparse/Product`, `BlockProduct`, `Submatrix`, `Bridge`, `Tests/IR/Sparse…IR`), with their assertions unchanged. Item 2: the vocabulary
+`Kernels`, `KernelsSpec`, `Dispatch`, `Formula`, with family prefixes where a folder has several families (`RowKernels`, `ScatterKernels`,
+`MergeFormula`), is used in `Sparse/Internal/`, `Storage/Internal/IndexArray/` and `Tensor/Internal/Compressed/`, and no file named `Kernel`,
+`KernelSpec`, `Spec` or `StepSpec` is left. Kept, with the reason in section 3: `compressKernel` stays in `CooTensor/KernelsSpec.lean` (its
+definition uses a lemma proved there), the laws of the old `CompressByInnerSpec` are in `Compressed/Formula.lean` (the kernel uses them), the
+laws of the folds that tier 1 uses as definitions are `FoldLaws`, and the class `IndexWord` stays in `Storage/Internal/IndexArray/Storage.lean`
+(rubric check 10). Item 3: the audit of the declaration names renamed `ScatterFit`, `MergeFit`, the IR probes (`csrMatVecMulProbe`, …,
+`gatherAtProbe`) and the module `IndexArray/Fit`; the names kept as they are (`radixSort?`, `countOffsets`, `mapKernel32/64`, `fits`, …) have their reason
+in 4(f); no `Tier1`, `Fits` or history word is left. Item 4: the sparse section of `NumLean/README.md` is 34 lines (57 before) and carries the kernel
+rule with the internal vocabulary, the umbrellas are current, `scripts/lint-layout.sh` exits 0 and `--agents` reproduces `AGENTS.md`. Item 5: the Phase 3
+record is at the final names: section 1 is a flat table of 117 library and 51 test modules from NumLeanSparse `64d8dbb` to modules that all exist at
+`HEAD`, section 2 a flat table of 741 lines (528 renamed or moved, 213 deleted; the 686 unchanged names are counted, not listed), and section 3 the
+SciLeanFEM bump with the final import modules and a 68-row table of every NumLean name of the migration table, with its module; five names changed since Phase 3
+and are marked. **The downstream table is complete** (every target resolves in `NumLean`, checked in s17 and s18). Item 6: `NumLean/Sparse/` is
+15754 → 15604 lines (84 → 79 files; tier 1 2672 → 2233, tier 2 697 → 2406, internal 12273 → 10855), what the plan added elsewhere in
+`NumLean/` 6901 → 8146 lines (35 → 43 files) with +1237 → +1473 lines in master's files, and `Tests/` 31961 → 33036 lines, the plan's test files
+7814 → 8432. The rubric (checks 1 to 15 of `ai/skills/code-structure/SKILL.md`) passes on `NumLean/Sparse/` and the plan's files elsewhere, with a reason
+for the exceptions of checks 2, 3, 6 and 10 (section 5); check 14 finds only the `Prop` fields of five structures. Benchmarks (s16, gated, 8 of 8 rounds, at
+`991dfbf7`; Phase 7 changed no kernel body): `spmv` within 1.5 (highest 1.47), `bsrmv` within 1.6 for `matvec` and 1.5 for `vecmat` (highest 1.58 and 1.47),
+`access` within the limits of Phase 6, `select` over 1.5 as in every earlier line (decision 6) and inside the earlier gated ranges, so no regression (Rule 6);
+no limit was exceeded, Rule 10 did not start and no budget was re-baselined. The full checks of the exit criterion at the head are quoted in section 6 (s19):
+`lake build NumLeanAll Tests` with no `warning:`, `lake test` ending with `tests done!`, `scripts/lint-layout.sh` exit 0 with no size, tier or long-proof
+finding in the plan's files, `scripts/fix-imports.sh` changing nothing, `AGENTS.md` reproduced, `check_trusted.py` exit 0, the Rule 9 grep empty.
+
 **Exit criterion:** build, `lake test`, IR tests, `scripts/lint-layout.sh` (no size or tier finding in the files
 this plan added), benchmarks within Rule 6 on a final gated run (a ratio over its limit follows Rule 10, no decision stop); the downstream table is complete. The rubric of
 `ai/skills/code-structure/SKILL.md` (checks 1 to 15) holds on `NumLean/Sparse/` and on the files this plan added elsewhere: every check
@@ -3582,6 +3593,12 @@ Section 4 was written at the start of the phase and holds the details that the p
 Old full name → new full name, file. (Appended by the steps.)
 
 s4 (test namespaces, `NumLean.Tests.…`, old stem → new stem; assertions unchanged): `SparseMatrixProduct` → `Product`; `SparseMatrixProductKernels` → `ProductKernels`; `BlockMatrixProduct` → `BlockProduct`; `BlockMatrixProductKernels` → `BlockProductKernels`; `SparseMatrixDiagonal` → `Diagonal`; `SparseMatrixSubmatrix` → `Submatrix`; `SparseMatrixSymmetry` → `Symmetry`; `SparseMatrixMathlib` → `Bridge`; `SparseMatrixProductIR` → `SparseProductIR`; `SparseMatrixDiagonalIR` → `SparseDiagonalIR`; `SparseMatrixSubmatrixIR` → `SparseSubmatrixIR`; `SparseMatrixSymmetryIR` → `SparseSymmetryIR`; `BlockMatrixProductIR` → `BlockProductIR`. The failure messages of the run files carry the new stems.
+
+s12 (item 3, renames of declarations; the rule is that of `NumLean/README.md` and the step: one spelling per concept, `…Fit` for the size predicates; no layout word in a name):
+- `NumLean.SparseVector.Internal.Fits` → `NumLean.SparseVector.Internal.ScatterFit`, `NumLean/Sparse/Internal/SparseVector/Kernels.lean` (one spelling `…Fit`; it is the size test of the scatter kernels, used by `scatterKernel`, `scatterAddKernel` and in `CooTensor.Internal`); every use in `SparseVector/{Kernels,KernelsSpec,AxpyDispatch}.lean` and `CooTensor/{Kernels,KernelsSpec}.lean`.
+- `NumLean.SparseVector.Internal.MergeFits` → `NumLean.SparseVector.Internal.MergeFit`, `…/SparseVector/MergeKernels.lean` (same rule); uses in `MergeKernelsSpec.lean`.
+- IR probes (layout word `Tier1` in a name; they are named by format and operation): `matVecMulTier1Probe` → `csrMatVecMulProbe`, `scatterTier1Probe` → `cscMatVecMulProbe`, `csrVecMatMulTier1Probe` → `csrVecMatMulProbe`, `cscVecMatMulTier1Probe` → `cscVecMatMulProbe`, `csrMatMulTier1Probe` → `csrMatMulProbe`, `cscMatMulTier1Probe` → `cscMatMulProbe` (`Tests/IR/SparseProductIR.lean`); `blockMatVecMulTier1Probe` → `blockMatVecMulProbe`, `blockVecMatMulTier1Probe` → `blockVecMatMulProbe` (`BlockProductIR.lean`); `diagonalTier1Probe` → `csrDiagonalProbe`, `diagonalCscTier1Probe` → `cscDiagonalProbe` (`SparseDiagonalIR.lean`); `submatrixTier1Probe` → `csrSubmatrixProbe`, `submatrixCscTier1Probe` → `cscSubmatrixProbe` (`SparseSubmatrixIR.lean`); `gatherTier1Probe` → `gatherAtProbe` (`GatherIR.lean`; it probes `Tensor.gatherAt`, the neighbour `gatherProbe` probes `Tensor.Internal.gatherAt`). All in the namespaces of their files; the quoted names in `assertIRLacks`, `assertIRHas`, `checkDispatch`, `checkNestedDispatch`, `assertNoClosure`, `assertNoInstancesOutsideFallback` and in error strings follow; no assertion changed, and every IR test builds.
+- Module `NumLean.Storage.Internal.IndexArray.Fits` → `…IndexArray.Fit` (file rename, section 3 of s12 below; the declarations `IndexArray.Storage.fits`, `fits_eq` and `IndexArray.Internal.fits` are verbs of the test, as `fitsWord`, and keep their names). The step's `git grep '\bFits\b'` covers module paths, which settles the file name against item 4(c) ("`Fits` keeps its name").
 
 #### 3. Moved, renamed and deleted files
 
@@ -3623,6 +3640,7 @@ Final file lists (`git ls-files | grep -E '/(Kernel|KernelSpec|Spec|StepSpec)\.l
 - `Sparse/Internal/Submatrix/`: Assembly, Dispatch, Formula, Kernels, KernelsSpec, Rank, Segments.
 - `Sparse/Internal/Symmetry/`: Dispatch, FoldLaws, Kernels, KernelsSpec.
 
+s12: `NumLean/Storage/Internal/IndexArray/Fits.lean` → `Fit.lean` (`scripts/mv` and the `public import` rewrite of s7), importers `Storage.lean`, `Sparse/Internal/SparseVector/Get.lean`, `Tensor/Internal/Compressed/Get.lean`; the folder has `Adjacent`, `Dispatch`, `Fit`, `Formula`, `Kernels`, `KernelsSpec`, `Raw`, `Storage`, `WithStorage`. This replaces the `Fits` of 4(c): the name is the one spelling of the size predicates.
 
 #### 4. Details settled in the phase
 
@@ -3703,9 +3721,19 @@ A step that finds a file whose content does not fit its proposed name applies th
 
 **(e) Out of the scope of item 2.** These flat files keep their `<Op>…` names: `Tensor/Internal/CountOffsets*.lean`, `RadixSort*.lean`, `IndexArrayGather.lean`, `Storage/Internal/Scatter.lean`. They are not in an internal folder. `Storage/Internal/IndexArray/Raw.lean` keeps its name: its path is in `scripts/trusted_allowlist.txt`.
 
+**(f) Names audited at s12 (item 3), and kept.** The audit covered every declaration of `NumLean/Sparse/`, the plan's declarations under `Storage/` and `Tensor/`, and the sparse tests: defs are `lowerCamelCase`, Props and structures `UpperCamelCase`, theorems `snake_case`; no theorem or def name has a history or layout word (`Tier`, `New`, `Old`, `Legacy`, `Compat`, `V2`, a phase or step number) after the renames of section 2; the conventional terms are those of `Tensor/LinAlg.lean` (`matVecMul`, `vecMatMul`, `matMul`, `nnz`, `transpose`, `diagonal`, `submatrix`). The size predicates now all end in `Fit` (`GetFit`, `CompactFit`, `DiagonalFit`, `SubmatrixFit`, `SegmentProductFit`, `MatrixProductFit`, `BlockProductFit`, `PositionsFit`, `CountFit`, `ScatterFit` in `SparseVector.Internal` and in `ArrayType`, `MergeFit`); `ArrayType.ScatterFit` and `SparseVector.Internal.ScatterFit` are in different namespaces and neither file opens both. Kept, with the reason:
+- `IndexInteger.lt_of_mem_range'`: the prime is that of `List.range'`, as in Mathlib's `List.mem_range'`.
+- `CompressedPattern.Internal.positionsCompiled`: it is the dispatch of `positions` compiled once as a function (`@[irreducible]` after its laws), not a second definition; the unprimed `positions` is the formula.
+- `Tensor.radixSort?` on a `Buffer UInt64`: like its neighbour `Tensor.bucket?` (both take the keys as a `Buffer UInt64`).
+- `Tensor.countOffsets` on an `IndexArray`: its placement is deferred by decision 9.
+- `mapKernel32`/`mapKernel64` and `toBuffer64Wrapping`: the Phase 5 record settles them (the width is part of what the kernel is).
+- `IndexArray.Internal.fits`, `IndexArray.Storage.fits`: verbs of the size test (the result is a `Bool` that calls `fitsWord`), not size predicates in the sense of the `…Fit` rule.
+- `Internal.getCold` and `…Formula` (`@[noinline]` cold branches): `Cold` names the run-time role of the branch (the size rule of `WithStorage.lean`), as in the template.
+- The history-narration search (`no longer|formerly|previously|used to|was the|is now|now in`) over the plan's files has two hits that are not narration: `Storage/Internal/IndexArray/Raw.lean:25` (`never used to define a logical value`) and nothing else; `Tests/IR/CompressedIR.lean` and `Tensor/Internal/BucketCertificate.lean` were reworded to say what the code is.
+
 #### 5. The rubric
 
-Checks of `ai/skills/code-structure/SKILL.md` on `NumLean/Sparse/` and on the plan's tier-1/2 files elsewhere (`Storage/IndexArray*`, `IndexInteger*`, `Scatter*`, `Tensor/Compressed*`, `RadixSort*`, and the plan's declarations in `Tensor/Indirect*`, `Operations*`, `Lookup*`). Checks 1 to 11 and 14 are s14; 15 is s13; 12 and 13 are repeated by the closing step.
+Checks of `ai/skills/code-structure/SKILL.md` on `NumLean/Sparse/` and on the plan's tier-1/2 files elsewhere (`Storage/IndexArray*`, `IndexInteger*`, `Scatter*`, `Tensor/Compressed*`, `RadixSort*`, and the plan's declarations in `Tensor/Indirect*`, `Operations*`, `Lookup*`). Checks 1 to 11 and 14 are s14; 15 is s13; 12 and 13 are s19, which also ran check 14 again (section 6).
 
 1. **Pass.** The tier-1 files have no theorem except `@[csimp]` lemmas and side conditions, each named `Lemmas.…`, documented and now listed in the module docstring (`Compressed`, `CooTensor`, `LinAlg`, `Operations`, `SparseVector` and `Tensor/Operations` got a closing paragraph that names them; `CsrMatrix`, `CscMatrix`, `SparseVector/Pattern`, `Storage/IndexArray`, `Tensor/Compressed` and `Tensor/Indirect` already did). Docstrings added to `Compressed.Lemmas.{sorted_linear, bounded_linear, bounded_div_linear}`, `Tensor.Compressed.Lemmas.start_add_segmentLength_le`, `IndexArray.Lemmas.{isBounded, isSorted, isOffsetsValid}_eq_true_iff` and `SparseVector.Lemmas.Pattern.union_eq_unionImpl`.
 2. **Pass, with three reasons.** `Storage/Scatter.lean` holds two functions (`scatterBlocks`, `scatterAddBlocks`) because it cannot be a section of `Storage/IndexInteger.lean` (its loops in `Storage/Internal/Scatter.lean` import `IndexIntegerLemmas`) nor of `Interface/ArrayType.lean` (the storages import it). `Tensor/RadixSort.lean` holds one function (`radixSort?`) because its kernel imports `Tensor/IndirectLemmas.lean`, so it cannot be a section of `Tensor/Indirect.lean`. Every other tier-1 file of the scope has at least six definitions (`Sparse/SparseVector/Pattern.lean` and `Storage/IndexInteger.lean` six, the others more).
@@ -3718,9 +3746,9 @@ Checks of `ai/skills/code-structure/SKILL.md` on `NumLean/Sparse/` and on the pl
 9. **Pass.** Each declaration is in the lowest folder whose concepts it uses: `IndexArray`, `IndexInteger` and the scatter of blocks in `Storage/`; the compressed layout and the gathers in `Tensor/`; the sparse types and their operations in `Sparse/`. `Tensor.countOffsets` takes an `IndexArray`, and its placement in `Tensor/Indirect.lean` is deferred by decision 9; `Tensor.radixSort?` is next to `Tensor.bucket?` (the 4(f) list).
 10. **Pass, with two reasons.** Every data instance of the sparse types (`GetElem`, `Zero`, `SMul`, `Neg`, `Add`, `Append`, `VMul`, `Decidable`) is in its public file. The class `IndexArray.IndexWord` and its two instances (`UInt32`, `UInt64`) are in `Storage/Internal/IndexArray/Storage.lean`, because `IndexArray.Storage.set` needs them below the type, which is declared there; the public `ofBuffer`/`toBuffer` of `Storage/IndexArray.lean` use them (a data class declared in an internal file, kept from Phase 6). The remaining instances in `Internal/` are `Decidable` instances of the internal size predicates (`ScatterFit`, `MergeFit`, `CompactFit`, `SegmentProductFit`, `MatrixProductFit`, `BlockProductFit`, `SubmatrixFit`, `DiagonalFit`, `PositionsFit`, `CountFit`) and of the bucket certificates; they decide predicates that are themselves in `Internal/`.
 11. **Pass.** The tier-1 files have no `unsafe`, `@[implemented_by]` or `@[extern]`; `getImpl`, `toDenseImpl`, `…Impl` are one call into `Internal/` (with the size test of the dispatch and the cold branch `getCold`). `scripts/lint-layout.sh` section 3 (proofs over 25 lines outside `Internal/`) lists no declaration of the scope; no definition body or proof in a tier-1/2 file of the scope has more than 40 lines apart from the three instances of the class `IndexInteger` (48 to 56 lines of fields and laws, public data instances).
-12. **Pass at this step.** `lake build NumLeanAll Tests` builds with no new warning (repeated by the closing step).
-13. **Pass at this step.** `scripts/fix-imports.sh` changes nothing, and `scripts/lint-layout.sh --agents` reproduces `AGENTS.md` (repeated by the closing step).
-14. **Pass.** The script of the rubric, run from a file outside the repository (`import NumLean`, `lake env lean`), for the twelve namespaces of the step, printed:
+12. **Pass.** `lake build NumLeanAll Tests` at the head of s19 (`7cc70904`): `Build completed successfully (8458 jobs).`; the output has no `warning:` line and no error; its 112 `info:` lines are the baseline's (the instance traces of `Tests/Algebra/VectorSpaceDiamonds.lean` and `Tests/Mathlib/AdjointSpace.lean`). The build includes the twenty IR tests of `Tests/IR/` (all imported by `Tests.lean`). Section 6 quotes the output.
+13. **Pass.** `scripts/fix-imports.sh` exits 0 and `git status` shows no change after it; `diff <(scripts/lint-layout.sh --agents) AGENTS.md` is empty. Section 6 quotes the commands.
+14. **Pass.** The script of the rubric, run from a file outside the repository (`import NumLean`, `lake env lean` in the repository; run again in s19 with the same output), for the twelve namespaces of the step, printed:
 ```
 NumLean.SparseVector: []
 NumLean.SparseVector.Pattern: [NumLean.SparseVector.Pattern.bounded, NumLean.SparseVector.Pattern.sorted]
@@ -3763,6 +3791,38 @@ s16 (final gated benchmark runs; Rules 6 and 10).
 
 Budgets re-baselined (Phase 7): none. No limit was exceeded in the gated runs, so Rule 10 did not start (no rerun, no comparison with `49690ba7`, no new regression-check line); the budget files are unchanged.
 
+s19 (closing: the full checks of the exit criterion, at the head of the step, `7cc70904`; the tree is clean, the only differences of the step are in this note).
+
+- `lake build NumLeanAll Tests`: `Build completed successfully (8458 jobs).` (incremental: the modules were built by s15; the replayed log has 112 `info:` lines of the instance-diamond and `AdjointSpace` tests, 0 `warning:` lines and no error). This builds the twenty IR tests of `Tests/IR/` with their assertions.
+- `lake test`: builds the test executable (12668 jobs, which compile the run-time test modules of `Tests/Sparse/`, `Tests/IR/` and the others) and runs it, exit 0. The last lines: `Complex64 native kernels: max relative diff 0.000000 (bit-exact: true), tolerance 4 * 2^-52`, `slice range ops tests passed`, `copySlice contiguous tests passed`, `Buffer tests passed`, `BlockLayoutTests: passed`, `BlockProductTests: passed`, `BlockProductKernelsTests: passed`, `tests done!`.
+- `scripts/lint-layout.sh`: exit 0. Part 1 (tier-1 files over 1000 lines) `(none)`, part 2 (tier-2 files over 1000 lines) `(none)`, part 5 (modules without a module docstring) `(none)`, part 6 (trusted run-time code against the allow-list) `(none)`. Part 4 gives `Sparse 8 2233 2406 10855` (tier-1 files, tier-1 lines, tier-2 lines, internal lines), `Storage 13 2152 2087 5222`, `Tensor 17 3615 3716 4793` and, for the library, 132 tier-1 files and 22028 tier-1 lines. Part 3 lists 17 proofs of more than 25 lines outside `Internal/`, all in files of master (`Index/HTuple`, `Interface/Spec`, `Loop`, `Rounding`, `Scalar/AdaptiveFloat`, `SmallTensor/LinAlgLemmas`): none is in `NumLean/Sparse/`, `Storage/` or `Tensor/`, and in the ten files that it names the plan changed only `SmallTensor/LinAlgLemmas.lean` (three lemmas of at most 7 lines each; the listed `cofactorFn_eq` at line 668 is master's). `git diff --name-status a22b96a HEAD -- NumLean ':!NumLean/Sparse' ':!NumLean/Sparse.lean'` lists the 75 files of the plan outside `NumLean/Sparse/`, so no size, tier or long-proof line concerns a file of the plan.
+- `scripts/fix-imports.sh`: exit 0, and `git status --short` prints nothing after it. `diff <(scripts/lint-layout.sh --agents) AGENTS.md`: empty (`AGENTS.md` reproduced, no change in this step).
+- `python3 -I scripts/check_trusted.py`: exit 0; the trusted sites are those of `scripts/trusted_allowlist.txt` (among them `NumLean/Storage/Internal/IndexArray/Raw.lean: unsafe=1, unsafeCast=1`); the plan added none.
+- The plan-reference grep of Rule 9, `git grep -n -i -E "ai/notes|decision [0-9]|phase [0-9]|gap entry|NumLeanSparse|sparse package|rule [0-9]|section [0-9]" -- NumLean Tests Benchmarks scripts`: prints nothing (the allow-list is empty).
+- The script of check 14 (`/tmp/p7checks/Check14.lean`, outside the repository: `import NumLean`, a `MetaM` `#eval` over the theorems directly under the twelve namespaces, run by `lake env lean` in the repository). Output, the same as in s14: `NumLean.SparseVector: []`, `NumLean.SparseVector.Pattern: [bounded, sorted]`, `NumLean.CooTensor: [bounded]`, `NumLean.CsrMatrix: []`, `NumLean.CscMatrix: []`, `NumLean.CompressedPattern: [getElem_pointers_last, sorted, pointersValid, bounded]`, `NumLean.CompressedLayout: []`, `NumLean.IndexArray: []`, `NumLean.IndexArray.Sorted: []`, `NumLean.IndexArray.Bounded: []`, `NumLean.IndexArray.OffsetsValid: [size_pos, getElem_le_getElem_succ, getElem_zero, getElem_le]`, `NumLean.Tensor.StableSortOf: [monotone, stable, injective]`: the `Prop` fields of the structures, no theorem under a sparse type. (Started from `/tmp`, `lake env` takes another toolchain and fails with an olean header error; from the repository directory it works.)
+- Benchmarks: s16 (above), at `991dfbf7`, the last commit that changed code: `spmv` and `bsrmv` within their limits, `access` within the limits of Phase 6, `select` over 1.5 as in every earlier line with no regression beyond noise (Rule 6); no limit was exceeded, so Rule 10 did not start and no budget was re-baselined.
+- The downstream record: section 1 of the Phase 3 record has 117 library and 51 test lines, section 2 has 741 lines (528 renamed, 213 deleted; the 686 unchanged names are counted, not listed), section 3 names the final modules and has the 68 rows of the SciLeanFEM names; their checks are in the records of s17 and s18 of this phase (every target is a file at `HEAD`, every name resolves in `NumLean`).
+
 #### 7. Lines
 
-(Appended by the steps.)
+Item 6. The counts are `wc -l` (the number of newline characters) of the files of the tree at two commits: before Phase 4, the gate commit of Phase 3 (`010fb117`, merge base with master `6ed62afb`, `git merge-base 010fb117 master` = `6ed62afbfc72d4495978f8d575d152614169cbfd`), and now (`7cc70904`, the head of s19; `git merge-base HEAD master` = `a22b96a6718e928a3052604222c4d92059d33fdc`, the tip of master, since the port of decision 11 merged master). A script outside the repository (`/tmp/p7count/count.py`) lists the files with `git ls-tree -r --name-only <commit> -- <paths>` and counts them with `git cat-file --batch` (the same as `git show <commit>:<file> | wc -l`); the totals were cross-checked on the worktree with `find NumLean/Sparse -name '*.lean' -print0 | xargs -0 cat | wc -l` (15494, plus 110 for `NumLean/Sparse.lean`) and the same for `Tests/` (32770 plus 266 for `Tests.lean`). Tiers are those of `scripts/lint-layout.sh`: tier 3 is below `Internal/`, tier 2 is `*Lemmas.lean` or below `Bridge/`, tier 1 is the rest; the umbrella `NumLean/Sparse.lean` is counted apart. "Elsewhere" is a file below `NumLean/` (not `Sparse/`) that exists at the commit and not at its merge base with master, and "added to master's files" is the sum of `git diff --numstat -M0 <base> <commit> -- NumLean ':!NumLean/Sparse' ':!NumLean/Sparse.lean'` over the files of status `M`; the same two counts for `Tests/` and `Tests.lean`.
+
+| | before Phase 4 (`010fb117`) | now (`7cc70904`) |
+|---|---|---|
+| **1. `NumLean/Sparse/`, total** | 15754 lines, 84 files | 15604 lines, 79 files |
+| tier 1 (types and operations) | 2672 lines, 12 files | 2233 lines, 8 files |
+| tier 2 (lemma files, `Bridge/`) | 697 lines, 6 files | 2406 lines, 10 files |
+| tier 3 (`Internal/`) | 12273 lines, 65 files | 10855 lines, 60 files |
+| umbrella `NumLean/Sparse.lean` | 112 lines | 110 lines |
+| **2. What the plan added elsewhere in `NumLean/`: files** | 6901 lines, 35 files | 8146 lines, 43 files |
+| of which `Storage/` | 2783 lines, 10 files | 4034 lines, 16 files |
+| of which `Tensor/` | 3381 lines, 19 files | 3791 lines, 21 files |
+| of which `Interface/`, `Index/`, `SmallTensor/`, `Mathlib/` | 737 lines, 6 files | 321 lines, 6 files |
+| lines added to master's files below `NumLean/` | +1237 −21 in 26 files | +1473 −100 in 31 files |
+| other code of the plan (`Benchmarks/`, `scripts/`, the C baselines) | 1514 lines, 8 files | 2073 lines, 8 files |
+| **3. `Tests/`: the plan's test files** (and `Tests.lean`) | 7814 lines, 53 files | 8432 lines, 53 files |
+| lines added to master's test files | +55 −1 in 2 files | +97 −7 in 7 files |
+| `Tests/Sparse/` | 7606 lines, 51 files | 4076 lines, 25 files |
+| the whole of `Tests/` and `Tests.lean` | 31961 lines, 200 files | 33036 lines, 204 files |
+
+What the numbers say. `NumLean/Sparse/` is 150 lines smaller (15754 → 15604) and has five files fewer: the theorems moved from tier 1 to tier 2 (2672 → 2233 lines in tier 1, 697 → 2406 in tier 2, with the lemma files for every type) and the internal code shrank by 1418 lines (12273 → 10855, after Phases 4 to 6: the duplicate lemmas, the loops written once, the one model of `add`, the pass-through wrappers). What the plan keeps outside `Sparse/` grew by 1245 lines (6901 → 8146), mostly `Storage/` (2783 → 4034: `IndexArray`, `IndexInteger`, the scatter and their internal files) and `Tensor/` (3381 → 3791: the compressed layout, the gathers, the radix sort, `transposeBlocks`); the lines of the plan in master's files rose from 1237 to 1473 (the plan's definitions and lemmas in master's files, among them `Tensor/`, `SmallTensor/` and `Buffer`, and the port of decision 11). In total the plan's library code (`Sparse/` plus the new files plus the lines added to master's files) is 23892 lines before Phase 4 and 25223 now. The sparse tests dropped from 51 files (7606 lines) to 25 files (4076 lines) because Phase 4 moved the tests of `IndexArray`, the gathers, the compressed layout and the IR tests to the folders of what they test (`Tests/Storage/`, `Tests/Tensor/`, `Tests/IR/`, `Tests/SmallTensor/`); the plan's test files are 7814 → 8432 lines, and `Tests/` grew from 31961 to 33036 lines, of which 457 come from master's own test files since `6ed62afb` and the lines the plan added to them.
