@@ -268,7 +268,7 @@ def ofCoo [Add X] (x : CooTensor X (I × J)) : CsrMatrix X I J :=
 /-- The dense matrix of `ofCoo x` is the dense tensor of `x`, with the sum of the entries at each
 position in stored order from `0`: exact, for every `X`. -/
 theorem toDense_ofCoo [Add X] (x : CooTensor X (I × J)) : toDense (ofCoo x) = CooTensor.toDense x :=
-  (toDense_ofSparseVector _).trans (CooTensor.toDense_toSparseVector x)
+  (toDense_ofSparseVector _).trans (CooTensor.Lemmas.toDense_toSparseVector x)
 
 /-- The stored entries as a COO tensor over `I × J`: the entry `k` is `values[k]` at the row-major
 linear position of `toLinear`. -/

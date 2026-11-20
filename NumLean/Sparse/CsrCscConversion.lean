@@ -131,11 +131,11 @@ variable [Zero X] [Add X] [RingOps K] [LawfulRingOps K] [HasFlatRepr.LawfulZero 
 /-- The dense tensor of `toCoo A` is the dense matrix of `A`. The `toDense` of a COO tensor adds each
 entry to `0`, so this needs `0 + a = a`, given by the flat laws (at `Float64` a stored `-0.0` reads back
 as `0.0 + -0.0 = 0.0`). It is `CsrMatrix.toDense_toCoo` of the transpose, with the positions swapped
-(`CooTensor.getElem_toDense_transpose`). -/
+(`CooTensor.Lemmas.getElem_toDense_transpose`). -/
 theorem toDense_toCoo (A : CscMatrix X I J) : CooTensor.toDense A.toCoo = toDense A :=
   Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
-    rw [toCoo_eq_transpose, CooTensor.getElem_toDense_transpose,
+    rw [toCoo_eq_transpose, CooTensor.Lemmas.getElem_toDense_transpose,
       CsrMatrix.toDense_toCoo A.transpose, getElem_toDense_transpose]
 
 end Lawful

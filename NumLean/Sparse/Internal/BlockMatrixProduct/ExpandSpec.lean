@@ -86,7 +86,7 @@ theorem getElem_toDense_expandedCoo_of_stored (i : I) (a : Fin m) (j : J) (b : F
     · rintro rfl
       exact (getElem_indices_expandedCoo A k a b k.2 a.2 b.2).trans
         (congrArg (blockPosition nJ m n · a b) hk)
-  rw [CooTensor.getElem_toDense]
+  rw [CooTensor.Lemmas.getElem_toDense]
   refine (CooTensor.Internal.condFold_of_unique _ _ _ e₀ hidx 0).trans ?_
   rw [zero_add]
   exact getElem_values_expandedCoo A k a b k.2 a.2 b.2
@@ -95,7 +95,7 @@ theorem getElem_toDense_expandedCoo_of_stored (i : I) (a : Fin m) (j : J) (b : F
 theorem getElem_toDense_expandedCoo_of_forall_ne (i : I) (a : Fin m) (j : J) (b : Fin n)
     (h : ∀ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices[k] ≠ (toFin (i, j)).1) :
     (CooTensor.toDense (expandedCoo A))[((i, a), (j, b))] = 0 := by
-  refine CooTensor.getElem_toDense_of_forall_ne _ _ fun e he => ?_
+  refine CooTensor.Lemmas.getElem_toDense_of_forall_ne _ _ fun e he => ?_
   rw [toFin_eq_blockPosition] at he
   obtain ⟨k, hk, -⟩ := exists_of_getElem_indices_expandedCoo A e (toFin (i, j)) a b he
   exact h k hk

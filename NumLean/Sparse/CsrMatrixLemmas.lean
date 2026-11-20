@@ -108,7 +108,7 @@ variable [AddCommMonoid X]
 /-- The entry of `ofCoo x` is the sum of the values of the triples at that position. -/
 theorem getElem_ofCoo (x : CooTensor X (I × J)) (i : I) (j : J) :
     (ofCoo x : CsrMatrix X I J)[(i, j)] = ∑ k : Fin x.nnz with x.indices[k] = (toFin (i, j)).1, x.values[k] := by
-  rw [← getElem_toDense, toDense_ofCoo, CooTensor.getElem_toDense_eq_sum]
+  rw [← getElem_toDense, toDense_ofCoo, CooTensor.Lemmas.getElem_toDense_eq_sum]
 
 end OfCoo
 

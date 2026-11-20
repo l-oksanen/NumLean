@@ -220,7 +220,7 @@ theorem toDense_ofCoo [Add X] (x : CooTensor X (I × J)) : toDense (ofCoo x) = C
           (CsrMatrix.toDense (CsrMatrix.ofCoo x.transpose))[(j, i)] := by
             rw [getElem_toDense, CsrMatrix.getElem_toDense]; rfl
       _ = (CooTensor.toDense x.transpose)[(j, i)] := by rw [CsrMatrix.toDense_ofCoo]
-      _ = (CooTensor.toDense x)[(i, j)] := CooTensor.getElem_toDense_transpose x j i
+      _ = (CooTensor.toDense x)[(i, j)] := CooTensor.Lemmas.getElem_toDense_transpose x j i
 
 end Get
 

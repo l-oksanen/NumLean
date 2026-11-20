@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.Internal.CooTensor.Compress
-public import NumLean.Sparse.CooTensor
+public import NumLean.Sparse.CooTensorLemmas
 
 /-!
 # `CsrMatrix`: constructions through the linear pattern
@@ -51,7 +51,7 @@ theorem toDense_ofSparseVector (x : SparseVector X J) :
     CooTensor.toDense (⟨x.nnz, x.indices, x.pattern.bounded, x.values⟩ : CooTensor X J) =
       SparseVector.toDense x :=
   Tensor.Lemmas.ext fun i => by
-    rw [CooTensor.getElem_toDense, SparseVector.Lemmas.getElem_toDense, SparseVector.Lemmas.getElem_eq_get,
+    rw [CooTensor.Lemmas.getElem_toDense, SparseVector.Lemmas.getElem_toDense, SparseVector.Lemmas.getElem_eq_get,
       SparseVector.Internal.get_eq_entry]
     refine (Internal.entry_findSorted x.indices x.pattern.sorted x.values (toFin i).1 _
       (fun j hj => ?_) (fun h => ?_)).symm
