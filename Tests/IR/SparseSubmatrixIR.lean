@@ -20,8 +20,10 @@ The loops of a kernel are named by `checkLoops`: the counting pass over the sele
 (`submatrixCountLoop`, which reads the pointers, and `submatrixSegmentCount`, which reads the indices and the
 rank table), the fill pass of the source positions, of the same shape (`submatrixFillLoop`,
 `submatrixSegmentFill`), the two passes of the rank table and of the pointers (`countLoop`, `prefixLoop`), the
-gather of the new inner indices through the sources (the loop of `ofUFn`) and the gather of the values (the loop
-over the blocks and the loop over the components of `ArrayType.ofFnBlocks`). Each passes the hot-path preset and
+gather of the new inner indices through the sources (the loop of `ofUFn`) and the gather of the values (the loops
+over the blocks and over the components of `ArrayType.ofFnBlocks` in the three kernels of the gather dispatch
+`Tensor.Internal.gatherBlocks`, which the kernel calls through `gatherTensor`; the cold branch of that dispatch,
+`Tensor.Internal.gatherFormula`, has the same loops with `Nat` arithmetic and is not walked: `coldFormulas`). Each passes the hot-path preset and
 has no boxing and no closure; the pointers and the indices are read as packed words. The loops that build their
 output by pushing (`submatrixSegmentFill`, `prefixLoop`) are allowed `Nat.shiftRight` and `Nat.mul`, the byte-size
 arithmetic of `Buffer.push`; every other
@@ -61,7 +63,7 @@ meta def kernelDecls (probe : Lean.Name) : Lean.CoreM (Array Lean.Name) := do
   let mut ds : Array Lean.Name := #[]
   for inner in ← storageCallees probe do
     for kernel in ← storageCallees inner do
-      for d in ← reachableSpecs kernel do
+      for d in ← reachableSpecs kernel #[] (isColdCopy [``Tensor.Internal.gatherFormula]) do
         unless ds.contains d do ds := ds.push d
   return ds
 
@@ -129,6 +131,7 @@ run_meta do
     "NumLean.Bytes.ureadFloat", "NumLean.Bytes.uwriteFloat"] (family := true)
   checkNestedDispatch ``submatrixProbe ``CompressedLayout.Internal.submatrixFormula (coldInstances := true)
     (allow := pushArithmetic) (ownReads := ["ureadUInt64"])
+    (coldFormulas := [``Tensor.Internal.gatherFormula])
   checkLoops ``submatrixProbe
 
 /-- The tier-1 operation: the generic definition is specialised at `Float64` in the caller, with the choice of

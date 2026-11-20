@@ -33,14 +33,14 @@ assertions are on the whole family.
   preset does not flag (a call in the namespace `USize`); it is the only branch that forms a `Nat`.
 * (c) **Values** (`A.values[k]`, `x.values[k]`): `Tensor.getImpl` at `Fin`, one `ureadFloat` at a `USize`
   offset; no `Nat.` call, no dispatch.
-* (d) **Kernels that use a stored entry as a position**: `Tensor.gatherAt`, `IndexArray.gather`, the scalar,
+* (d) **Kernels that use a stored entry as a position**: `Tensor.gather` through a `LookupMap`, `LookupMap.comp`, the scalar,
   dense-matrix and block products in both forms, the diagonal, the symmetry fold, the `toDense` of a `CooTensor`
   and of a `SparseVector`, and `SparseVector.axpy`. Each kernel reads the stored word and converts it with
   `UInt32.toUSize`/`UInt64.toUSize` (`IndexInteger.toUSize`). No declaration of the family other than the cold
   formula (a declaration whose name contains `Formula`, which reads the entries as `Nat`s by definition) has
   `UInt32.toNat` or `UInt64.toNat`. The family is asserted to contain the 64-bit kernel (`ureadUInt64`), so the
   check is not vacuous. The other properties of these kernels (dispatch shape, loops on the hot path) are those of
-  their own IR tests (`GatherIR`, `SparseProductIR`, `BlockProductIR`, `SparseDiagonalIR`,
+  their own IR tests (`GatherIR`, `LookupMapIR`, `SparseProductIR`, `BlockProductIR`, `SparseDiagonalIR`,
   `SparseSymmetryIR`, `CooTensorIR`, `SparseVectorIR`).
 * (e) **Element access** (`A[i, j]`, `v[i]`, through `CsrMatrix.getImpl`, `CscMatrix.getImpl`,
   `SparseVector.getImpl`): `A[i, j]` of a CSR matrix at `Fin` indices and with the product row index
@@ -195,14 +195,17 @@ run_meta do
 
 /-! ### (d) Kernels that use a stored entry as a position -/
 
-/-- `Tensor.gatherAt`. -/
-@[noinline] def gatherAtProbe (xs : Tensor Float64 (Fin 100)) (idx : IndexArray 50) (h : idx.Bounded 100) :
+/-- `Tensor.gather` through a `LookupMap`. -/
+@[noinline] def gatherProbe (xs : Tensor Float64 (Fin 100)) (map : Tensor.LookupMap 50 100) :
     Tensor Float64 (Fin 50) :=
-  xs.gatherAt idx h
+  xs.gather map
 
-/-- `IndexArray.gather`. -/
-@[noinline] def gatherIdxProbe (x : IndexArray 100) (map : Tensor.LookupMap 50 100) : IndexArray 50 :=
-  x.gather map
+/-- The table of `LookupMap.comp`: the composition kernel on the two tables. `LookupMap.comp` has no instance
+argument, so it is compiled once and a probe that calls it holds only the call; the probe calls the kernel that
+is its table, as `LookupMap.comp` does. -/
+@[noinline] def compProbe (outer : Tensor.LookupMap 100 200) (inner : Tensor.LookupMap 50 100) :
+    IndexArray 50 :=
+  Tensor.LookupMap.Internal.comp outer.table inner.table inner.bounded
 
 /-- The row product `A *ᵥ x` of a CSR matrix. -/
 @[noinline] def rowVecProbe (A : CsrMatrix Float64 (Fin 30) (Fin 40)) (x : Tensor Float64 (Fin 40)) :
@@ -260,9 +263,9 @@ meta def natReadsOutsideFormula (decl : Lean.Name) : Lean.CoreM (Array Lean.Name
       (containsStr t "UInt32.toNat" || containsStr t "UInt64.toNat")).map (·.name)
 
 run_meta do
-  let positionKernels := [``gatherAtProbe, ``rowVecProbe, ``colVecProbe, ``rowMatProbe, ``colMatProbe,
+  let positionKernels := [``gatherProbe, ``rowVecProbe, ``colVecProbe, ``rowMatProbe, ``colMatProbe,
     ``blockRowProbe, ``blockColProbe, ``diagProbe, ``symProbe, ``cooDenseProbe, ``svDenseProbe, ``svAxpyProbe]
-  for d in positionKernels ++ [``gatherIdxProbe] do
+  for d in positionKernels ++ [``compProbe] do
     assertIRHas d ["NumLean.Bytes.ureadUInt64"] (family := true)
     let bad ← natReadsOutsideFormula d
     unless bad.isEmpty do

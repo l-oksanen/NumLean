@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Benchmark of the kernels that read or write through a table of indices against plain C loops, with the table or
 # the keys in 32-bit and in 64-bit words (`indirectBenchmark`, Benchmarks/IndirectBenchmark.lean), `n = 2^20`:
-#   gather_u32, gather_u64            `Tensor.gatherAt` through an `IndexArray` of 32-bit words and `Tensor.gather`
-#                                     through a `LookupMap` of a 64-bit table, against `out[k] = x[idx[k]]`.
+#   gather_u32, gather_u64            `Tensor.gather` through a `LookupMap` of 32-bit words and of 64-bit
+#                                     words, against `out[k] = x[idx[k]]`.
 #   scatterAdd_u32, scatterAdd_u64    `CooTensor.toDense` of 2^20 values at the positions of an `IndexArray` of 32-bit
 #                                     and of 64-bit words (the scatter-add into zeros), against `out[idx[k]] += v[k]`
 #                                     in order.

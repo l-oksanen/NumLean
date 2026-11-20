@@ -25,7 +25,7 @@ def store (n storeBound sortBound : Nat) (f : Nat → Nat) (h0 : 0 < sortBound)
 
 /-- The table of a lookup map as a list of `Nat`s. -/
 def tableList {n : Nat} (perm : Tensor.LookupMap n n) : List Nat :=
-  (List.range n).map perm.table.getNat!
+  List.ofFn fun i : Fin n => perm.table[i]
 
 /-- `perm` is a permutation of `0, …, n - 1`. -/
 def isPermutation (n : Nat) (perm : List Nat) : Bool :=
@@ -57,7 +57,7 @@ unsafe def checkSort (n storeBound sortBound : Nat) (f : Nat → Nat) (multi : B
     | some perm =>
       let keys := x.toList.toArray
       let p := tableList perm
-      check (perm.table.size == n) s!"{what}: table size {perm.table.size}"
+      check (p.length == n) s!"{what}: table size {p.length}"
       check (isPermutation n p) s!"{what}: not a permutation: {p.take 20}"
       check (isStableSorted keys p) s!"{what}: not a stable sort"
       check (p == modelPermutation keys) s!"{what}: differs from the model"

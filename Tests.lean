@@ -159,6 +159,7 @@ public import Tests.IR.IndexArrayIR
 public import Tests.Sparse.SparseVector
 public import Tests.IR.SparseVectorIR
 public import Tests.IR.GatherIR
+public import Tests.IR.LookupMapIR
 public import Tests.Sparse.CooTensor
 public import Tests.IR.CooTensorIR
 public import Tests.Sparse.CsrMatrix

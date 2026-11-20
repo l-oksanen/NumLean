@@ -34,7 +34,7 @@ kernel before the loops (the validity test of the pointers, the size of the outp
 the test of the result and the fall back to the formula) is cold and not held to it.
 
 The loops that hold their count (`CompressedPattern.Internal.positionsSegment` and `positionsLoop`,
-`Tensor.Internal.prefixLoop`, `IndexArray.Internal.gatherLoop`) push with `Buffer.pushAt` (through
+`Tensor.Internal.prefixLoop`) push with `Buffer.pushAt` (through
 `IndexInteger.pushAt`), a `USize` offset and no `Nat` arithmetic, so `Nat.shiftRight` and `Nat.mul` match
 nothing in them. The exemption `Nat.shiftRight` and `Nat.mul` (`allow` below) is for `Buffer.push`, which at each
 entry reads the byte size of the buffer (`ByteArray.size`) and turns it into the number of entries (a shift) and the
@@ -151,24 +151,6 @@ run_meta do
   checkDispatch ``countOffsetsProbe ``Tensor.Internal.countOffsetsFormula
     (coldSize ++ ["Nat.mul"])
 
-/-! ## The gather of an index array through a permutation
-
-`IndexArray.Internal.gather` dispatches once on the storage of the array, the function only
-applying `gatherArray` (the kernel `gatherKernel` with its fall back to the formula): the loop reads the
-packed words of the array at the positions of the permutation and pushes them into a store of the same width, with
-no closure, no instance object and no boxing. The loop pushes with `Buffer.pushAt`, so the exemption of `Nat.shiftRight`
-(the cold size read) and `Nat.mul` is kept but matches nothing in it. The probe is a safe `@[noinline]` caller with a literal size. -/
-
-@[noinline] def gatherProbe (x : IndexArray 40) (perm : Tensor.LookupMap 40 40) : IndexArray 40 :=
-  IndexArray.Internal.gather x perm
-
-run_meta do
-  assertIRLacks ``gatherProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
-  assertIRHas ``gatherProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
-    "NumLean.IndexArray.Internal.gatherLoop"] (family := true)
-  checkDispatch ``gatherProbe ``IndexArray.Internal.gatherFormula
-    (coldSize ++ ["Nat.mul"])
-
 end NumLean.Tests.CompressedIR
 
 /-! ## The CSR ↔ CSC conversion
@@ -176,17 +158,22 @@ end NumLean.Tests.CompressedIR
 `CompressedLayout.Internal.compressByInner` at `Float64` is the size rule and one `withStorage` on the inner
 indices, whose function is one call of `compressByInnerArray` (the kernel `compressByInnerKernel` with its fall
 back to the formula). Each kernel copy runs the stable sort of the inner indices (`radixSortAt?` at the width
-of the storage), the gather of the outer indices through the permutation (`IndexArray.gather`, its own dispatch on
-the storage of `positions 1 0 a`) and the gather of the values through the permutation table
-(`Tensor.Internal.gatherAtKernel`), with no closure and no instance object; the 32-bit and 64-bit stores are read
-as packed words. `positions` and `countOffsets` are called, compiled (the tier-1 definitions, whose body is the
+of the storage), the composition of the outer indices with the permutation (a call of `LookupMap.comp`: it has no instance
+argument, so it is compiled once, with its own two-input dispatch of the composition kernel
+`Tensor.LookupMap.Internal.comp`, and is not part of the family) and the gather of the values through the permutation (`Tensor.Internal.gatherTensor`, the gather
+dispatch `gatherBlocks` and its kernel `Tensor.Internal.gatherKernel`), with no closure and no instance object; the
+32-bit and 64-bit stores are read as packed words. The composition of two index tables and the gather have their own
+probes (`Tests/IR/LookupMapIR.lean`, `Tests/IR/GatherIR.lean`). `positions` and `countOffsets` are called, compiled (the tier-1 definitions, whose body is the
 dispatch of `Internal`), with their own probes above. `checkDispatch` asserts the shape (one size test, the
 formula once in the cold branch, one specialised kernel per storage). The formula is `nospecialize`: the
 closed constants of the family hold the instance objects that its cold call is passed, built once. The
 exemptions are `Nat.mul` (kept from before the gather of the outer indices pushed with `Buffer.pushAt`) and
 `Nat.land`: the digit pass of the sort on `Nat`s (`natDigits`), which the sort takes only where the bound
 `b` exceeds `USize.size` and which is compiled in every copy because the test of the bound runs at run
-time. -/
+time. The gather of the digits in each pass of the sort (`Tensor.gather`, inlined into `radixLoop`) has its cold
+branch `Tensor.Internal.gatherFormula` specialised in the family too, as the formula of this dispatch is: it is the
+fallback where a size does not fit a `USize`, with `Nat` arithmetic, and is not walked as a loop of the kernel
+(`coldFormulas`); the three gather kernels of the passes are walked and pass the preset. -/
 
 namespace NumLean.Tests.CompressedIR
 
@@ -205,10 +192,11 @@ run_meta do
       if containsStr text needle then
         Lean.throwError "{d.name} mentions `{needle}`:\n{text}"
   assertIRHas ``compressByInnerProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
-    "NumLean.Tensor.Internal.radixSortAt?", "NumLean.IndexArray.Internal.gather",
-    "NumLean.Tensor.Internal.gatherAtKernel", "NumLean.CompressedPattern.Internal.positions",
+    "NumLean.Tensor.Internal.radixSortAt?", "NumLean.Tensor.LookupMap.comp",
+    "NumLean.Tensor.Internal.gatherKernel", "NumLean.CompressedPattern.Internal.positions",
     "NumLean.Tensor.countOffsets"] (family := true)
   checkDispatch ``compressByInnerProbe ``CompressedLayout.Internal.compressByInnerFormula
     (coldSize ++ ["Nat.mul", "Nat.land"]) (coldInstances := true)
+    (coldFormulas := [``Tensor.Internal.gatherFormula])
 
 end NumLean.Tests.CompressedIR
