@@ -64,9 +64,9 @@ theorem segmentDotLoop_eq_foldSegment (L : CompressedLayout R nOuter nInner) (sx
         (L.pattern.start o).toUSize 0 =
       L.foldSegment o 0 fun acc j v => acc + v * x[j] := by
   have hstart : (L.pattern.start o).toUSize.toNat = L.pattern.start o :=
-    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (CompressedPattern.Lemmas.start_le_nnz L.pattern o) hnnz)
   have hstop' : (L.pattern.stop o).toUSize.toNat = L.pattern.stop o :=
-    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (CompressedPattern.Lemmas.stop_le_nnz L.pattern o) hnnz)
   have hn : (L.pattern.stop o).toUSize.toNat - (L.pattern.start o).toUSize.toNat =
       L.pattern.segmentLength o := by
     rw [hstart, hstop']; rfl
@@ -78,7 +78,7 @@ theorem segmentDotLoop_eq_foldSegment (L : CompressedLayout R nOuter nInner) (sx
   funext acc t
   -- the stored position `start o + t`, as a `USize`
   have hK : ((L.pattern.start o).toUSize.toNat + t.1).toUSize.toNat = L.pattern.start o + t.1 := by
-    have := L.pattern.start_add_segmentLength_le o
+    have := CompressedPattern.Lemmas.start_add_segmentLength_le L.pattern o
     rw [hstart, USize.toNat_toUSize_of_lt _ (by omega)]
   have hpos : (L.segmentPosition o t).1 = L.pattern.start o + t.1 := rfl
   simp only [ArrayType.uget_eq]

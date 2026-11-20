@@ -28,7 +28,7 @@ theorem foldSegment_mul_eq_sum {J : Type v} [IndexType J nInner] (L : Compressed
     (o : Fin nOuter) (y : J → R) :
     L.foldSegment o 0 (fun acc n v => acc + v * y (fromFin n)) =
       ∑ j : J, L.get o (toFin j) * y j := by
-  rw [foldSegment_add_eq_sum L o 0 (fun n v => v * y (fromFin n)) fun n => zero_mul _, zero_add]
+  rw [CompressedLayout.Lemmas.foldSegment_add_eq_sum L o 0 (fun n v => v * y (fromFin n)) fun n => zero_mul _, zero_add]
   rw [← IndexType.sum_fromFin (n := nInner) fun j : J => L.get o (toFin j) * y j]
   simp [IndexType.toFin_fromFin]
 
@@ -38,7 +38,7 @@ theorem foldInner_mul_eq_sum {I : Type v} [IndexType I nOuter] (L : CompressedLa
     (n : Fin nInner) (y : I → R) :
     L.foldInner n 0 (fun acc o v => acc + v * y (fromFin o)) =
       ∑ i : I, L.get (toFin i) n * y i := by
-  rw [foldInner_add_eq_sum L n 0 (fun o v => v * y (fromFin o)) fun n => zero_mul _, zero_add]
+  rw [CompressedLayout.Lemmas.foldInner_add_eq_sum L n 0 (fun o v => v * y (fromFin o)) fun n => zero_mul _, zero_add]
   rw [← IndexType.sum_fromFin (n := nOuter) fun i : I => L.get (toFin i) n * y i]
   simp [IndexType.toFin_fromFin]
 

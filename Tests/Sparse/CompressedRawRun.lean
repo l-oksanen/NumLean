@@ -88,8 +88,8 @@ def checkRaw {nSeg nInner : Nat} (tag : String) (p : CompressedPattern nSeg nInn
       check (words32 pb p.pointers.toList && words32 ib p.indices.toList) s!"32-bit words ({tag})"
       if width p.pointers == 32 then check (addr pb == addr32 p.pointers) s!"32-bit pointers are not copied ({tag})"
       if width p.indices == 32 then check (addr ib == addr32 p.indices) s!"32-bit indices are not copied ({tag})"
-      match CompressedPattern.ofBuffers (nInner := nInner) pb (CompressedPattern.size_pointersBuffer p h32)
-          ib (CompressedPattern.size_indicesBuffer p hi32) with
+      match CompressedPattern.ofBuffers (nInner := nInner) pb (CompressedPattern.Lemmas.size_pointersBuffer p h32)
+          ib (CompressedPattern.Lemmas.size_indicesBuffer p hi32) with
       | some q =>
         check (decide (q = p)) s!"ofBuffers (32-bit) round trip ({tag})"
         check (addr32 q.pointers == addr pb && addr32 q.indices == addr ib) s!"ofBuffers (32-bit) copies ({tag})"
@@ -97,11 +97,11 @@ def checkRaw {nSeg nInner : Nat} (tag : String) (p : CompressedPattern nSeg nInn
       -- a negative `int32_t` as an index, and a first pointer that is not 0, are rejected
       if h : 0 < p.nnz then
         let bad : Buffer UInt32 := Buffer.ofFn p.nnz fun _ => (0xFFFFFFFF : UInt32)
-        check (CompressedPattern.ofBuffers (nInner := nInner) pb (CompressedPattern.size_pointersBuffer p h32)
+        check (CompressedPattern.ofBuffers (nInner := nInner) pb (CompressedPattern.Lemmas.size_pointersBuffer p h32)
           bad (Buffer.Lemmas.size_ofFn ..)).isNone s!"ofBuffers (32-bit) accepts a negative index ({tag})"
-        let bad0 : Buffer UInt32 := pb.set 0 1 (by rw [CompressedPattern.size_pointersBuffer]; omega)
-        check (CompressedPattern.ofBuffers (nInner := nInner) bad0 (by rw [Buffer.Lemmas.size_set]; exact CompressedPattern.size_pointersBuffer p h32)
-          ib (CompressedPattern.size_indicesBuffer p hi32)).isNone s!"ofBuffers (32-bit) accepts a first pointer 1 ({tag})"
+        let bad0 : Buffer UInt32 := pb.set 0 1 (by rw [CompressedPattern.Lemmas.size_pointersBuffer]; omega)
+        check (CompressedPattern.ofBuffers (nInner := nInner) bad0 (by rw [Buffer.Lemmas.size_set]; exact CompressedPattern.Lemmas.size_pointersBuffer p h32)
+          ib (CompressedPattern.Lemmas.size_indicesBuffer p hi32)).isNone s!"ofBuffers (32-bit) accepts a first pointer 1 ({tag})"
   if h64 : p.nnz < 2 ^ 63 then
     if hi64 : nInner ≤ 2 ^ 63 then
       let pb := p.pointersBuffer UInt64 h64
@@ -111,8 +111,8 @@ def checkRaw {nSeg nInner : Nat} (tag : String) (p : CompressedPattern nSeg nInn
       check (words64 pb p.pointers.toList && words64 ib p.indices.toList) s!"64-bit words ({tag})"
       if width p.pointers == 64 then check (addr pb == addr64 p.pointers) s!"64-bit pointers are not copied ({tag})"
       if width p.indices == 64 then check (addr ib == addr64 p.indices) s!"64-bit indices are not copied ({tag})"
-      match CompressedPattern.ofBuffers (nInner := nInner) pb (CompressedPattern.size_pointersBuffer p h64)
-          ib (CompressedPattern.size_indicesBuffer p hi64) with
+      match CompressedPattern.ofBuffers (nInner := nInner) pb (CompressedPattern.Lemmas.size_pointersBuffer p h64)
+          ib (CompressedPattern.Lemmas.size_indicesBuffer p hi64) with
       | some q =>
         check (decide (q = p)) s!"ofBuffers (64-bit) round trip ({tag})"
         check (addr64 q.pointers == addr pb && addr64 q.indices == addr ib) s!"ofBuffers (64-bit) copies ({tag})"
@@ -148,8 +148,8 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO U
         check (words32 (A.pointersBuffer UInt32 h) A.pointers.toList && words32 (A.indicesBuffer UInt32 hi) A.indices.toList)
           s!"CSC buffers ({tag})"
         match (CscMatrix.ofBuffers (I := Fin 8) (J := Fin nSeg) (A.pointersBuffer UInt32 h)
-          (CompressedPattern.size_pointersBuffer A.pattern h) (A.indicesBuffer UInt32 hi)
-          (CompressedPattern.size_indicesBuffer A.pattern hi) A.values) with
+          (CompressedPattern.Lemmas.size_pointersBuffer A.pattern h) (A.indicesBuffer UInt32 hi)
+          (CompressedPattern.Lemmas.size_indicesBuffer A.pattern hi) A.values) with
         | some B =>
           check (decide (B.pattern = A.pattern)) s!"CSC ofBuffers (32-bit) ({tag})"
           check (bitsOf B.values == bitsOf A.values) s!"CSC ofBuffers (32-bit) values ({tag})"
@@ -157,8 +157,8 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO U
     if hR : R.nnz < 2 ^ 31 then
       if hi : 8 ≤ 2 ^ 31 then
         match (CsrMatrix.ofBuffers (I := Fin nSeg) (J := Fin 8) (R.pointersBuffer UInt32 hR)
-          (CompressedPattern.size_pointersBuffer R.pattern hR) (R.indicesBuffer UInt32 hi)
-          (CompressedPattern.size_indicesBuffer R.pattern hi) R.values) with
+          (CompressedPattern.Lemmas.size_pointersBuffer R.pattern hR) (R.indicesBuffer UInt32 hi)
+          (CompressedPattern.Lemmas.size_indicesBuffer R.pattern hi) R.values) with
         | some B =>
           check (decide (B.pattern = R.pattern)) s!"CSR ofBuffers (32-bit) ({tag})"
         | none => throw (IO.userError s!"CompressedRaw test failed: CSR ofBuffers (32-bit) ({tag})")

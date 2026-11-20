@@ -72,7 +72,7 @@ theorem getElem_diagonalKernel {n : Nat} (L : CompressedLayout X n n) {sp : Stor
       exact absurd hb' (Nat.lt_irrefl _)
     · rw [hfind] at hs
       simp only at hs
-      rw [L.get_of_find_eq_some o o k hfind, Tensor.Lemmas.getComp_getElem_eq_get, ArrayType.uget_eq]
+      rw [CompressedLayout.Lemmas.get_of_find_eq_some L o o k hfind, Tensor.Lemmas.getComp_getElem_eq_get, ArrayType.uget_eq]
       refine ArrayType.get_congr _ ?_ _ _
       have : k.1 * nX + nX ≤ L.pattern.nnz * nX := Nat.mul_add_le_mul_of_lt nX k.2
       rw [hs] at hmul
@@ -82,7 +82,7 @@ theorem getElem_diagonalKernel {n : Nat} (L : CompressedLayout X n n) {sp : Stor
     have hb' : ¬ _ := fun h => hb (USize.lt_iff_toNat_lt.mpr h)
     rw [hmul, hend] at hb'
     rcases hfind : L.pattern.find o o.1 with _ | k
-    · rw [L.get_of_find_eq_none o o hfind]
+    · rw [CompressedLayout.Lemmas.get_of_find_eq_none L o o hfind]
     · rw [hfind] at hs
       simp only at hs
       rw [hs] at hb'

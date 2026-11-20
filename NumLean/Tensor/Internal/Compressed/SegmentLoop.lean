@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Tensor.Compressed
+public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Storage.Internal.IndexArray.Dispatch
 public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Loop.Internal.RcoNative
@@ -112,7 +112,7 @@ private theorem toNat_toUSize_uget_pointers_succ (hlp : Quot.mk _ (wrap sp hp) =
     (hnnz : p.nnz < USize.size) {no : USize} (hno : no.toNat = nOuter) {o : USize} (ho : o < no)
     (h1 : (o + 1).toNat < size sp) :
     (toUSize (uget sp (o + 1) h1)).toNat = p.stop ⟨o.toNat, hno ▸ USize.lt_iff_toNat_lt.mp ho⟩ := by
-  rw [toNat_toUSize_uget_pointers p hlp hnnz _ h1, stop_eq]
+  rw [toNat_toUSize_uget_pointers p hlp hnnz _ h1, CompressedPattern.Lemmas.stop_eq]
   simp only [USize.toNat_add_one_of_lt ho]
 
 /-- The end of a segment, clamped to `nx = nnz` as the kernels do, is at most `nx`. -/
@@ -131,7 +131,7 @@ theorem toNat_min_toUSize_uget_pointers (hlp : Quot.mk _ (wrap sp hp) = p.pointe
       p.stop ⟨o.toNat, hno ▸ USize.lt_iff_toNat_lt.mp ho⟩ := by
   have hnext := toNat_toUSize_uget_pointers_succ p hlp (hnx ▸ nx.toNat_lt_size) hno ho h1
   have hle : toUSize (uget sp (o + 1) h1) ≤ nx :=
-    USize.le_iff_toNat_le.mpr (by rw [hnext, hnx]; exact p.stop_le_nnz _)
+    USize.le_iff_toNat_le.mpr (by rw [hnext, hnx]; exact CompressedPattern.Lemmas.stop_le_nnz p _)
   show (if toUSize (uget sp (o + 1) h1) ≤ nx then _ else nx).toNat = _
   simp only [hle, ↓reduceIte, hnext]
 
@@ -155,7 +155,7 @@ theorem toUSize_lt_of_lt {no : USize} (hno : no.toNat = nOuter) {o : Nat} (ho : 
 theorem toNat_toUSize_stop_le {nx : USize} (hnx : nx.toNat = p.nnz) (o : Fin nOuter) :
     (p.stop o).toUSize.toNat ≤ nx.toNat := by
   have := nx.toNat_lt_size
-  have := p.stop_le_nnz o
+  have := CompressedPattern.Lemmas.stop_le_nnz p o
   rw [USize.toNat_toUSize_of_lt _ (by omega)]; omega
 
 /-- The body of the segment `j`, at its start and end, and nothing from `nOuter` on. -/
@@ -200,18 +200,18 @@ private theorem segmentLoop_eq_foldl_guarded (hlp : Quot.mk _ (wrap sp hp) = p.p
     have hstop := toNat_min_toUSize_uget_pointers p hlp hno hnx ho hs1
     simp only [ho, ↓reduceDIte]
     rw [segmentLoop_eq_foldl_guarded hlp hno hnx loop body hloop (o + 1) _ (by omega)
-      (by rw [hnext, stop_eq]; simp only [h1]), h1]
+      (by rw [hnext, CompressedPattern.Lemmas.stop_eq]; simp only [h1]), h1]
     obtain ⟨m, hm⟩ : ∃ m, nOuter - o.toNat = m + 1 := ⟨nOuter - o.toNat - 1, by omega⟩
     rw [hm, Fin.foldl_succ, show nOuter - (o.toNat + 1) = m by omega]
     congr 1
     · funext s t
       simp only [Fin.val_succ, show o.toNat + 1 + t.1 = o.toNat + (t.1 + 1) by omega]
     · have hlt : o.toNat < nOuter := by omega
-      have hsz := p.stop_le_nnz ⟨o.toNat, hlt⟩
+      have hsz := CompressedPattern.Lemmas.stop_le_nnz p ⟨o.toNat, hlt⟩
       simp only [guardedBody, Fin.val_zero, Nat.add_zero, hlt, ↓reduceDIte]
       refine body_congr body (by rw [Nat.toUSize_eq]; exact USize.ofNat_toNat.symm) ?_ ?_ _ _ _ _ s
       · apply USize.toNat_inj.mp
-        rw [hcur, USize.toNat_toUSize_of_lt _ (by have := p.start_le_nnz ⟨o.toNat, hlt⟩; omega)]
+        rw [hcur, USize.toNat_toUSize_of_lt _ (by have := CompressedPattern.Lemmas.start_le_nnz p ⟨o.toNat, hlt⟩; omega)]
         rfl
       · apply USize.toNat_inj.mp
         rw [hstop, USize.toNat_toUSize_of_lt _ (by omega)]
@@ -362,9 +362,9 @@ theorem segmentWalk_eq_foldl (L : CompressedLayout V nOuter nInner) (sp : Store 
   funext s o
   -- the segment `o`: its stored positions, a range loop
   have hstart : (L.pattern.start o).toUSize.toNat = L.pattern.start o :=
-    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.start_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (CompressedPattern.Lemmas.start_le_nnz L.pattern o) hnnz)
   have hstop : (L.pattern.stop o).toUSize.toNat = L.pattern.stop o :=
-    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (L.pattern.stop_le_nnz o) hnnz)
+    USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (CompressedPattern.Lemmas.stop_le_nnz L.pattern o) hnnz)
   have hn : (L.pattern.stop o).toUSize.toNat - (L.pattern.start o).toUSize.toNat =
       L.pattern.segmentLength o := by
     rw [hstart, hstop]; rfl

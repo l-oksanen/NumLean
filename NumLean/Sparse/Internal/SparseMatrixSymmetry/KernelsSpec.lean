@@ -49,12 +49,12 @@ theorem mirrorRead_eq (L : CompressedLayout R n n) {nx : USize} (hnx : nx.toNat 
       have := USize.lt_iff_toNat_lt.mp h
       omega
     simp only [this, ↓reduceDIte]
-    rw [L.get_of_find_eq_none a b hfind]
+    rw [CompressedLayout.Lemmas.get_of_find_eq_none L a b hfind]
   · rw [hfind] at hr
     simp only at hr
     have hlt : r < nx := USize.lt_iff_toNat_lt.mpr (by rw [hr, hnx]; exact k.2)
     simp only [hlt, ↓reduceDIte]
-    rw [L.get_of_find_eq_some a b k hfind, ArrayType.uget_eq,
+    rw [CompressedLayout.Lemmas.get_of_find_eq_some L a b k hfind, ArrayType.uget_eq,
       Tensor.Lemmas.getElem_eq_get_data L.values k (by rw [L.values.size_data, Nat.mul_one]; exact k.2)]
     exact ArrayType.get_congr _ hr _ _
 

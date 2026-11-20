@@ -2,12 +2,12 @@ module
 
 public import NumLean.Sparse.SparseVector
 public import NumLean.Tensor.Compressed
+public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Tensor.Internal.Compressed.Get
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.Internal.CsrMatrix.ToDense
 public import NumLean.Sparse.Internal.CsrMatrix.Construct
 public import NumLean.Sparse.Internal.Compressed.Segment
-public import NumLean.Sparse.Internal.Compressed.Algebra
 
 /-!
 # `CsrMatrix X I J`: a matrix in compressed sparse row layout
@@ -157,7 +157,7 @@ comparison of scalars on the inner dimension `nJ`; where that test fails, the
     congr 1 <;> apply Fin.ext
     · exact (IndexType.toNat_toUSize_of_lt i hfit.1).symm
     · exact (IndexType.toNat_toUSize_of_lt j hfit.2.2.2).symm
-  · rfl
+  · exact CompressedLayout.Lemmas.get_eq_entry _ _ _
 
 instance : GetElem (CsrMatrix X I J) (I × J) X (fun _ _ => True) where
   getElem A ij _ := A.get ij.1 ij.2
@@ -217,7 +217,7 @@ def row [HasDefaultFlatRepr K Ks] (A : CsrMatrix X I J) (i : I) : SparseVector X
 /-- The entry of the row `i` at `j` is `A[i, j]`. -/
 theorem getElem_row [HasDefaultFlatRepr K Ks] (A : CsrMatrix X I J) (i : I) (j : J) :
     (A.row i : SparseVector X J)[j] = A[(i, j)] :=
-  CompressedLayout.getElem_segment A.layout (toFin i) j
+  CompressedLayout.Lemmas.getElem_segment A.layout (toFin i) j
 
 /-- The dense vector of the row `i` is the row `i` of the dense matrix. -/
 theorem getElem_toDense_row [HasDefaultFlatRepr K Ks] (A : CsrMatrix X I J) (i : I) (j : J) :
@@ -240,7 +240,7 @@ omit [Zero X] in
 /-- The linear pattern of the matrix of a sparse vector is the pattern of the vector. -/
 theorem toLinear_ofSparseVector (v : SparseVector X (I × J)) :
     (ofSparseVector v).pattern.toLinear = v.pattern :=
-  CompressedPattern.toLinear_ofLinear v.pattern
+  CompressedPattern.Lemmas.toLinear_ofLinear v.pattern
 
 /-- The dense matrix of the matrix of a sparse vector is the dense tensor of the vector. -/
 theorem toDense_ofSparseVector (v : SparseVector X (I × J)) :
@@ -300,7 +300,7 @@ theorem toDense_zero [Zero X] [Zero K] [HasFlatRepr.LawfulZero X Ks] :
   Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     rw [getElem_toDense, Tensor.Lemmas.getElem_zero]
-    exact CompressedLayout.get_zero (toFin i) (toFin j)
+    exact CompressedLayout.Lemmas.get_zero (toFin i) (toFin j)
 
 variable [Zero X] [LawfulRingOps K] [LawfulTensorRingOps Ks K] [HasFlatRepr.LawfulZero X Ks]
 
@@ -309,21 +309,21 @@ theorem toDense_smul [SMul K X] [HasFlatRepr.LawfulSMul K X Ks] (c : K) (A : Csr
   Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     rw [getElem_toDense, Tensor.Lemmas.getElem_smul, getElem_toDense]
-    exact CompressedLayout.get_smul c A.layout (toFin i) (toFin j)
+    exact CompressedLayout.Lemmas.get_smul c A.layout (toFin i) (toFin j)
 
 theorem toDense_neg [Neg X] [HasFlatRepr.LawfulNeg X Ks] (A : CsrMatrix X I J) :
     toDense (-A) = -toDense A :=
   Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     rw [getElem_toDense, Tensor.Lemmas.getElem_neg, getElem_toDense]
-    exact CompressedLayout.get_neg A.layout (toFin i) (toFin j)
+    exact CompressedLayout.Lemmas.get_neg A.layout (toFin i) (toFin j)
 
 theorem toDense_addSamePattern [Add X] [HasFlatRepr.LawfulAdd X Ks] (A B : CsrMatrix X I J)
     (h : A.pattern = B.pattern) : toDense (A.addSamePattern B h) = toDense A + toDense B :=
   Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     rw [getElem_toDense, Tensor.Lemmas.getElem_add, getElem_toDense, getElem_toDense]
-    exact CompressedLayout.get_addSamePattern A.layout B.layout h (toFin i) (toFin j)
+    exact CompressedLayout.Lemmas.get_addSamePattern A.layout B.layout h (toFin i) (toFin j)
 
 end Ops
 

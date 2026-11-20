@@ -97,10 +97,10 @@ theorem length_keptInSegment (p : CompressedPattern nOuter nInner) (innerSel : S
     (o : Fin nOuter) :
     (keptInSegment p innerSel o).length =
       (Finset.univ.filter fun t : Fin (p.stop o - p.start o) =>
-        p.indices[p.start o + t.1]'(by have := p.stop_le_nnz o; omega) ∈ innerSel).card := by
+        p.indices[p.start o + t.1]'(by have := CompressedPattern.Lemmas.stop_le_nnz p o; omega) ∈ innerSel).card := by
   change (SparseVector.Internal.keptPositions p.nnz _).length = _
   rw [SparseVector.Internal.length_keptPositions]
-  have hs := p.stop_le_nnz o
+  have hs := CompressedPattern.Lemmas.stop_le_nnz p o
   refine (Finset.card_bij (fun t _ => (⟨p.start o + t.1, by omega⟩ : Fin p.nnz)) ?_ ?_ ?_).symm
   · intro t ht
     simp only [Finset.mem_filter, Finset.mem_univ, true_and, decide_eq_true_eq] at ht ⊢
@@ -133,7 +133,7 @@ theorem toNat_submatrixSegmentCount (p : CompressedPattern nOuter nInner)
       (keptInSegment p innerSel o).length := by
   rw [rangeLoop_eq_foldl stop (fun k c => submatrixSegmentCount sx ranks ni hni hj stop hstop k c) _
     (fun k c => by rw [submatrixSegmentCount]) start (n := p.stop o - p.start o) (by rw [hstart, hstop']) 0]
-  have hs := p.stop_le_nnz o
+  have hs := CompressedPattern.Lemmas.stop_le_nnz p o
   have hU : USize.size ≤ 2 ^ 64 := USize.size_le
   rw [UInt64.toNat_foldl_ite_add_one _ 0 (by simp only [UInt64.toNat_zero]; omega), UInt64.toNat_zero, Nat.zero_add,
     length_keptInSegment]
@@ -287,9 +287,9 @@ theorem keptInSegment_eq_map (p : CompressedPattern nOuter nInner) (innerSel : S
     (o : Fin nOuter) :
     keptInSegment p innerSel o =
       ((List.finRange (p.stop o - p.start o)).filter fun t =>
-          decide (p.indices[p.start o + t.1]'(by have := p.stop_le_nnz o; omega) ∈ innerSel)).map
-        fun t => (⟨p.start o + t.1, by have := p.stop_le_nnz o; omega⟩ : Fin p.nnz) := by
-  have hs := p.stop_le_nnz o
+          decide (p.indices[p.start o + t.1]'(by have := CompressedPattern.Lemmas.stop_le_nnz p o; omega) ∈ innerSel)).map
+        fun t => (⟨p.start o + t.1, by have := CompressedPattern.Lemmas.stop_le_nnz p o; omega⟩ : Fin p.nnz) := by
+  have hs := CompressedPattern.Lemmas.stop_le_nnz p o
   refine (pairwise_keptInSegment p innerSel o).eq_of_mem_iff ?_ fun k => ?_
   · refine List.Pairwise.map _ (fun a b h => ?_) ((List.pairwise_lt_finRange _).filter _)
     exact Fin.lt_def.2 (by have := Fin.lt_def.1 h; simp only; omega)
@@ -372,7 +372,7 @@ theorem toList_submatrixSegmentFill (p : CompressedPattern nOuter nInner)
   rw [rangeLoop_eq_foldl stop (fun k s => submatrixSegmentFill sx ranks ni hni hj stop hstop k s)
     (segmentFillStep sx ranks ni hni hj stop hstop) (fun k s => by rw [submatrixSegmentFill]; rfl)
     start (n := p.stop o - p.start o) (by rw [hstart, hstop']) b]
-  have hs := p.stop_le_nnz o
+  have hs := CompressedPattern.Lemmas.stop_le_nnz p o
   simp only [segmentFillStep]
   -- the stored position `start o + t` read at the step `t`
   have hK : ∀ t : Nat, t < p.stop o - p.start o → (start.toNat + t).toUSize.toNat = p.start o + t :=

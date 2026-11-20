@@ -106,7 +106,7 @@ theorem layout_toCsr [Zero X] (A : CscMatrix X I J) : A.toCsr.layout = A.layout.
 /-- The CSR conversion has the entries of `A`, for every `X`. -/
 @[simp] theorem getElem_toCsr [Zero X] (A : CscMatrix X I J) (i : I) (j : J) :
     A.toCsr[(i, j)] = A[(i, j)] :=
-  CompressedLayout.get_compressByInner A.layout (toFin j) (toFin i)
+  CompressedLayout.Lemmas.get_compressByInner A.layout (toFin j) (toFin i)
 
 theorem ofDense_eq_toCsc [Zero X] [BEq X] (x : Tensor X (I × J)) :
     ofDense x = (CsrMatrix.ofDense x).toCsc := rfl
@@ -134,7 +134,7 @@ theorem layout_toCsc [Zero X] (A : CsrMatrix X I J) : A.toCsc.layout = A.layout.
 /-- The CSC conversion has the entries of `A`, for every `X`. -/
 @[simp] theorem getElem_toCsc [Zero X] (A : CsrMatrix X I J) (i : I) (j : J) :
     A.toCsc[(i, j)] = A[(i, j)] :=
-  CompressedLayout.get_compressByInner A.layout (toFin i) (toFin j)
+  CompressedLayout.Lemmas.get_compressByInner A.layout (toFin i) (toFin j)
 
 end CsrMatrix
 

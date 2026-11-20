@@ -75,8 +75,8 @@ theorem Internal.sorted_gather_of_sort (L : CompressedLayout X a b)
       (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.castSucc]
       (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.succ] := by
   intro i j hi hij hj
-  rw [IndexArray.Lemmas.getElem_gather, IndexArray.Lemmas.getElem_gather, getElem_positions,
-    getElem_positions]
+  rw [IndexArray.Lemmas.getElem_gather, IndexArray.Lemmas.getElem_gather, CompressedPattern.Lemmas.getElem_positions,
+    CompressedPattern.Lemmas.getElem_positions]
   simp only [Nat.mul_one, Nat.mul_zero, Nat.add_zero]
   have hij' := Fin.lt_def.1 hij
   have ei := (Internal.countOffsets_segment_iff_of_sort L hσ o i).1 ⟨hi, by omega⟩
@@ -100,7 +100,7 @@ of the values does not fit; the caller then runs the formula. Every fact of the 
       some ⟨⟨L.pattern.nnz, Tensor.countOffsets b L.pattern.indices L.pattern.bounded,
         (L.pattern.positions 1 0 a (Internal.outer_lt L)).gather perm,
         Tensor.Lemmas.offsetsValid_countOffsets _ _ _, Tensor.Lemmas.getElem_countOffsets_last _ _ _,
-        IndexArray.Lemmas.Bounded.gather (L.pattern.bounded_positions 1 0 a (Internal.outer_lt L)) perm,
+        IndexArray.Lemmas.Bounded.gather (CompressedPattern.Lemmas.bounded_positions L.pattern 1 0 a (Internal.outer_lt L)) perm,
         Internal.sorted_gather_of_sort L (Internal.stableSortOf_radixSortAt? L s hs hx h)⟩,
         vals⟩
     | none => none
@@ -161,10 +161,10 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
           exact (congrArg (· / a) (getElem_keptIndices _ _ ⟨j, hj'⟩)).trans
             (congrArg Fin.val (kept_div_mod L hσ j hj hj').1)
         rw [Internal.lt_countOffsets_iff_of_sort L hσ t ⟨j, hj⟩, pointersOfLinear,
-          Tensor.Lemmas.lt_countOffsets_iff (bounded_outerOfLinear _) (monotone_outerOfLinear _) t ⟨j, hj'⟩, hkey]
+          Tensor.Lemmas.lt_countOffsets_iff (CompressedPattern.Lemmas.bounded_outerOfLinear _) (CompressedPattern.Lemmas.monotone_outerOfLinear _) t ⟨j, hj'⟩, hkey]
       · -- the indices: the segments of the stored positions along the sort
-        rw [IndexArray.Lemmas.getElem_gather, getElem_positions]
-        refine Eq.trans ?_ (getElem_indices_ofLinear (Internal.patternByInner L) ⟨j.1, _⟩).symm
+        rw [IndexArray.Lemmas.getElem_gather, CompressedPattern.Lemmas.getElem_positions]
+        refine Eq.trans ?_ (CompressedPattern.Lemmas.getElem_indices_ofLinear (Internal.patternByInner L) ⟨j.1, _⟩).symm
         refine Eq.trans ?_ (congrArg (· % a) (getElem_keptIndices _ _ ⟨j.1, _⟩)).symm
         simp only [Nat.mul_one, Nat.mul_zero, Nat.add_zero]
         exact (congrArg Fin.val (kept_div_mod L hσ j.1 j.2 _).2).symm
@@ -178,8 +178,8 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
             ((keptPositions (b * a) (Internal.storedByInner L))[(⟨j.1, hj'⟩ : Fin _)]).divNat =
               L.values[perm.get ⟨j.1, j.2⟩] := by
           rw [Fin.getElem_fin, hd, hm]
-          exact get_of_find_eq_some L _ _ _ ((L.pattern.find_eq_some_iff _ _ _).2
-            ⟨L.pattern.start_outer_le _, L.pattern.lt_stop_outer _, rfl⟩)
+          exact CompressedLayout.Lemmas.get_of_find_eq_some L _ _ _ ((CompressedPattern.Lemmas.find_eq_some_iff L.pattern _ _ _).2
+            ⟨CompressedPattern.Lemmas.start_outer_le L.pattern _, CompressedPattern.Lemmas.lt_stop_outer L.pattern _, rfl⟩)
         have hju : (j.1.toUSize).toNat = j.1 := USize.toNat_toUSize_of_lt _ (Nat.lt_trans j.2 hn)
         refine Eq.trans ?_ hv.symm
         have hread : ∀ (k : USize) (hk : k.toNat < size (ι := UInt64) perm.table) (hkm : k.toNat < L.pattern.nnz),
@@ -238,7 +238,7 @@ bits as the formula `Internal.compressByInnerFormula`. -/
 
 /-- The entries of `compressByInner L` are those of `L` with the outer and inner index exchanged:
 exact for every `X`, since the values are moved and never added. -/
-theorem get_compressByInner [Zero X] (L : CompressedLayout X a b) (o : Fin a) (n : Fin b) :
+theorem Lemmas.get_compressByInner [Zero X] (L : CompressedLayout X a b) (o : Fin a) (n : Fin b) :
     L.compressByInner.get n o = L.get o n := by
   rw [compressByInner, Internal.compressByInner_eq]
   exact Internal.get_compressByInnerFormula L o n

@@ -218,9 +218,9 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Sparse/SparseMatrixSymmetry.lean`: Symmetry of a square sparse matrix
   - `Sparse/SparseVector.lean`: `SparseVector X I`: a vector with stored entries at some of its positions
   - `Sparse/SparseVectorPattern.lean`: `SparseVector.Pattern n`: the positions of the stored entries
-  - `Sparse/Internal/`: tier 3, 64 files
+  - `Sparse/Internal/`: tier 3, 63 files
     - `Sparse/Internal/BlockMatrixProduct/`: tier 3, 10 files
-    - `Sparse/Internal/Compressed/`: tier 3, 7 files
+    - `Sparse/Internal/Compressed/`: tier 3, 6 files
     - `Sparse/Internal/CooTensor/`: tier 3, 7 files
     - `Sparse/Internal/CscMatrix/`: tier 3, 2 files
     - `Sparse/Internal/CsrMatrix/`: tier 3, 2 files

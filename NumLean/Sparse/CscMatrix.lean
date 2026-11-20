@@ -5,7 +5,6 @@ public import NumLean.Sparse.CsrMatrix
 public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Sparse.Internal.CscMatrix.ToDense
 public import NumLean.Sparse.Internal.CscMatrix.Coo
-public import NumLean.Sparse.Internal.Compressed.Algebra
 
 /-!
 # `CscMatrix X I J`: a matrix in compressed sparse column layout
@@ -152,7 +151,7 @@ comparison of scalars on the inner dimension `nI`; where that test fails, the
     congr 1 <;> apply Fin.ext
     · exact (IndexType.toNat_toUSize_of_lt j hfit.1).symm
     · exact (IndexType.toNat_toUSize_of_lt i hfit.2.2.2).symm
-  · rfl
+  · exact CompressedLayout.Lemmas.get_eq_entry _ _ _
 
 instance : GetElem (CscMatrix X I J) (I × J) X (fun _ _ => True) where
   getElem A ij _ := A.get ij.1 ij.2
@@ -198,7 +197,7 @@ def col [HasDefaultFlatRepr K Ks] (A : CscMatrix X I J) (j : J) : SparseVector X
 /-- The entry of the column `j` at `i` is `A[i, j]`. -/
 theorem getElem_col [HasDefaultFlatRepr K Ks] (A : CscMatrix X I J) (i : I) (j : J) :
     (A.col j : SparseVector X I)[i] = A[(i, j)] :=
-  CompressedLayout.getElem_segment A.layout (toFin j) i
+  CompressedLayout.Lemmas.getElem_segment A.layout (toFin j) i
 
 /-- The dense vector of the column `j` is the column `j` of the dense matrix. -/
 theorem getElem_toDense_col [HasDefaultFlatRepr K Ks] (A : CscMatrix X I J) (i : I) (j : J) :
@@ -247,7 +246,7 @@ theorem toDense_zero [Zero X] [Zero K] [HasFlatRepr.LawfulZero X Ks] :
   Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     rw [getElem_toDense, Tensor.Lemmas.getElem_zero]
-    exact CompressedLayout.get_zero (toFin j) (toFin i)
+    exact CompressedLayout.Lemmas.get_zero (toFin j) (toFin i)
 
 variable [Zero X] [LawfulRingOps K] [LawfulTensorRingOps Ks K] [HasFlatRepr.LawfulZero X Ks]
 
@@ -256,21 +255,21 @@ theorem toDense_smul [SMul K X] [HasFlatRepr.LawfulSMul K X Ks] (c : K) (A : Csc
   Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     rw [getElem_toDense, Tensor.Lemmas.getElem_smul, getElem_toDense]
-    exact CompressedLayout.get_smul c A.layout (toFin j) (toFin i)
+    exact CompressedLayout.Lemmas.get_smul c A.layout (toFin j) (toFin i)
 
 theorem toDense_neg [Neg X] [HasFlatRepr.LawfulNeg X Ks] (A : CscMatrix X I J) :
     toDense (-A) = -toDense A :=
   Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     rw [getElem_toDense, Tensor.Lemmas.getElem_neg, getElem_toDense]
-    exact CompressedLayout.get_neg A.layout (toFin j) (toFin i)
+    exact CompressedLayout.Lemmas.get_neg A.layout (toFin j) (toFin i)
 
 theorem toDense_addSamePattern [Add X] [HasFlatRepr.LawfulAdd X Ks] (A B : CscMatrix X I J)
     (h : A.pattern = B.pattern) : toDense (A.addSamePattern B h) = toDense A + toDense B :=
   Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     rw [getElem_toDense, Tensor.Lemmas.getElem_add, getElem_toDense, getElem_toDense]
-    exact CompressedLayout.get_addSamePattern A.layout B.layout h (toFin j) (toFin i)
+    exact CompressedLayout.Lemmas.get_addSamePattern A.layout B.layout h (toFin j) (toFin i)
 
 end Ops
 
@@ -278,8 +277,8 @@ end Ops
 position `toFin j + nJ * toFin i` of the entry (row `i = indices[k]`, column `j = outer k`),
 `CompressedPattern.positions 1 nJ`. The positions are distinct, not sorted. -/
 def toCoo (A : CscMatrix X I J) : CooTensor X (I × J) :=
-  ⟨A.nnz, A.pattern.positions 1 nJ (nI * nJ) A.pattern.columnMajor_lt,
-    A.pattern.bounded_positions _ _ _ _, A.values⟩
+  ⟨A.nnz, A.pattern.positions 1 nJ (nI * nJ) (CompressedPattern.Lemmas.columnMajor_lt A.pattern),
+    CompressedPattern.Lemmas.bounded_positions A.pattern _ _ _ _, A.values⟩
 
 end CscMatrix
 

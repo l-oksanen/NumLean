@@ -35,7 +35,7 @@ theorem getElem_foldSegment_matVecMul {J : Type} [IndexType J nInner]
     (a : Fin m) :
     (L.foldSegment o 0 fun acc j v => acc + v.matVecMul (y (fromFin j)))[(a : ℕ)] =
       ∑ j : J, ∑ b : Fin n, (L.get o (toFin j))[(a : ℕ), (b : ℕ)] * (y j)[(b : ℕ)] := by
-  rw [CompressedLayout.foldSegment_add_eq_sum L o 0 (fun j v => v.matVecMul (y (fromFin j)))
+  rw [CompressedLayout.Lemmas.foldSegment_add_eq_sum L o 0 (fun j v => v.matVecMul (y (fromFin j)))
     fun _ => SmallTensor.Lemmas.matVecMul_zero_left _, zero_add, SmallTensor.Lemmas.getElem_sum,
     ← IndexType.sum_fromFin (n := nInner) fun j : J =>
       ∑ b : Fin n, (L.get o (toFin j))[(a : ℕ), (b : ℕ)] * (y j)[(b : ℕ)]]
@@ -50,7 +50,7 @@ theorem getElem_foldInner_transpose_matVecMul {I : Type} [IndexType I nOuter]
     (b : Fin n) :
     (L.foldInner n' 0 fun acc i v => acc + (SmallTensor.transpose v).matVecMul (y (fromFin i)))[(b : ℕ)] =
       ∑ i : I, ∑ a : Fin m, (y i)[(a : ℕ)] * (L.get (toFin i) n')[(a : ℕ), (b : ℕ)] := by
-  rw [CompressedLayout.foldInner_add_eq_sum L n' 0
+  rw [CompressedLayout.Lemmas.foldInner_add_eq_sum L n' 0
     (fun i v => (SmallTensor.transpose v).matVecMul (y (fromFin i)))
     fun _ => SmallTensor.Lemmas.transpose_matVecMul_zero_left _, zero_add, SmallTensor.Lemmas.getElem_sum,
     ← IndexType.sum_fromFin (n := nOuter) fun i : I =>

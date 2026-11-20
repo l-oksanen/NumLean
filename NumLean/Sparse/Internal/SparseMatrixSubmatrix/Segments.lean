@@ -83,7 +83,7 @@ theorem exists_of_mem_keptInSegment {o' : Fin outerSel.nnz} {k : Fin p.nnz}
   obtain ⟨h1, h2, ⟨n', hn'⟩⟩ := (mem_keptInSegment_iff p innerSel _ k).1 hk
   have hr : (rank innerSel)[p.indices[k]]'(indices_lt_succ p k) = n'.1 :=
     getElem_rank_getElem_eq n' ⟨p.indices[k], p.bounded k⟩ hn'
-  have ho : p.outer k = outerSel[o'] := p.outer_eq_of_mem k _ h1 h2
+  have ho : p.outer k = outerSel[o'] := CompressedPattern.Lemmas.outer_eq_of_mem p k _ h1 h2
   have hro : (rank outerSel)[(p.outer k).1]'(Nat.lt_succ_of_lt (p.outer k).2) = o'.1 := by
     simp only [ho]
     exact getElem_rank_getElem_eq o' outerSel[o'] (by simp)
@@ -164,7 +164,7 @@ theorem storedInSubmatrix_iff (x : Fin (outerSel.nnz * innerSel.nnz)) :
   rw [storedInSubmatrix, Option.isSome_iff_exists]
   constructor
   · rintro ⟨k, hk⟩
-    obtain ⟨h1, h2, h3⟩ := (L.pattern.find_eq_some_iff _ _ k).1 hk
+    obtain ⟨h1, h2, h3⟩ := (CompressedPattern.Lemmas.find_eq_some_iff L.pattern _ _ k).1 hk
     have h3' : innerSel.indices[x.modNat] = L.pattern.indices[k] :=
       (SparseVector.Pattern.val_getElem innerSel x.modNat).symm.trans h3.symm
     have hmem : k ∈ keptInSegment L.pattern innerSel outerSel[x.divNat] :=
@@ -178,7 +178,7 @@ theorem storedInSubmatrix_iff (x : Fin (outerSel.nnz * innerSel.nnz)) :
     obtain ⟨o', n', hmem, hn', -, he⟩ := exists_of_mem_submatrixSources hk
     obtain ⟨hd, hm⟩ := divNat_modNat_of_val outerSel innerSel (hx.symm.trans he)
     obtain ⟨h1, h2, -⟩ := (mem_keptInSegment_iff _ _ _ _).1 hmem
-    refine ⟨k, (L.pattern.find_eq_some_iff _ _ k).2 ⟨?_, ?_, ?_⟩⟩
+    refine ⟨k, (CompressedPattern.Lemmas.find_eq_some_iff L.pattern _ _ k).2 ⟨?_, ?_, ?_⟩⟩
     · simp only [hd]; exact h1
     · simp only [hd]; exact h2
     · simp only [hm]; exact hn'.symm.trans (SparseVector.Pattern.val_getElem innerSel n').symm
@@ -234,7 +234,7 @@ theorem getElem_indices_submatrixFormula [Zero X] (t : Fin (submatrixFormula L o
     (submatrixFormula L outerSel innerSel).pattern.indices[t] =
       (rank innerSel)[L.pattern.indices[(submatrixSources L.pattern outerSel innerSel)[t.1]'
         (nnz_submatrixFormula L outerSel innerSel ▸ t.2)]]'(indices_lt_succ _ _) := by
-  refine (CompressedPattern.getElem_indices_ofLinear (submatrixLinearPattern L outerSel innerSel) t).trans ?_
+  refine (CompressedPattern.Lemmas.getElem_indices_ofLinear (submatrixLinearPattern L outerSel innerSel) t).trans ?_
   refine (congrArg (· % innerSel.nnz) (getElem_keptIndices _ _ ⟨t.1, t.2⟩)).trans ?_
   simp only [Fin.getElem_fin]
   rw [val_getElem_keptPositions]
@@ -257,7 +257,7 @@ theorem getElem_values_submatrixFormula [Zero X] (t : Fin (submatrixFormula L ou
     intro r hr
     obtain ⟨hd, hm⟩ := divNat_modNat_of_val outerSel innerSel hr
     simp only [hd, hm]
-    exact get_of_find_eq_some L _ _ _ ((L.pattern.find_eq_some_iff _ _ _).2
+    exact CompressedLayout.Lemmas.get_of_find_eq_some L _ _ _ ((CompressedPattern.Lemmas.find_eq_some_iff L.pattern _ _ _).2
       ⟨h1, h2, hn'.symm.trans (SparseVector.Pattern.val_getElem innerSel n').symm⟩)
   exact key _ ((val_getElem_keptPositions L outerSel innerSel t.1 t.2).trans he)
 

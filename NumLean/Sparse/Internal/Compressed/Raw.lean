@@ -37,10 +37,10 @@ namespace CompressedPattern
 
 variable {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
 
-theorem pointers_bounded (m : Nat) (h : p.nnz < m) : p.pointers.Bounded m := fun i =>
+theorem Lemmas.pointers_bounded (m : Nat) (h : p.nnz < m) : p.pointers.Bounded m := fun i =>
   Nat.lt_of_le_of_lt (IndexArray.Lemmas.OffsetsValid.le_nValues p.pointersValid i) h
 
-theorem indices_bounded (m : Nat) (h : nInner ≤ m) : p.indices.Bounded m := IndexArray.Lemmas.Bounded.mono p.bounded h
+theorem Lemmas.indices_bounded (m : Nat) (h : nInner ≤ m) : p.indices.Bounded m := IndexArray.Lemmas.Bounded.mono p.bounded h
 
 variable {W : Type} {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
 
@@ -48,28 +48,28 @@ variable {W : Type} {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
 `cs_dl`): the stored buffer if the pointers are stored in words of `W`, a copy otherwise. -/
 def pointersBuffer (W : Type) {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
     (h : p.nnz < IndexWord.bound W) : Buffer W :=
-  p.pointers.toBuffer W (p.pointers_bounded _ h)
+  p.pointers.toBuffer W (CompressedPattern.Lemmas.pointers_bounded p _ h)
 
 /-- The indices as words of `W` (`int32_t` of `cs_di`, `int64_t` of `cs_dl`): the stored buffer if the
 indices are stored in words of `W`, a copy otherwise. -/
 def indicesBuffer (W : Type) {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
     (h : nInner ≤ IndexWord.bound W) : Buffer W :=
-  p.indices.toBuffer W (p.indices_bounded _ h)
+  p.indices.toBuffer W (CompressedPattern.Lemmas.indices_bounded p _ h)
 
-@[simp] theorem size_pointersBuffer (h : p.nnz < IndexWord.bound W) :
+@[simp] theorem Lemmas.size_pointersBuffer (h : p.nnz < IndexWord.bound W) :
     (p.pointersBuffer W h).size = nOuter + 1 :=
   IndexArray.Lemmas.size_toBuffer _ _
 
-@[simp] theorem size_indicesBuffer (h : nInner ≤ IndexWord.bound W) :
+@[simp] theorem Lemmas.size_indicesBuffer (h : nInner ≤ IndexWord.bound W) :
     (p.indicesBuffer W h).size = p.nnz :=
   IndexArray.Lemmas.size_toBuffer _ _
 
-theorem get_pointersBuffer (h : p.nnz < IndexWord.bound W) (i : Fin (nOuter + 1)) :
+theorem Lemmas.get_pointersBuffer (h : p.nnz < IndexWord.bound W) (i : Fin (nOuter + 1)) :
     IndexWord.toNat ((p.pointersBuffer W h).get i (by rw [size_pointersBuffer]; exact i.2)) =
       p.pointers[i] :=
   IndexArray.Lemmas.get_toBuffer _ _ i
 
-theorem get_indicesBuffer (h : nInner ≤ IndexWord.bound W) (k : Fin p.nnz) :
+theorem Lemmas.get_indicesBuffer (h : nInner ≤ IndexWord.bound W) (k : Fin p.nnz) :
     IndexWord.toNat ((p.indicesBuffer W h).get k (by rw [size_indicesBuffer]; exact k.2)) =
       p.indices[k] :=
   IndexArray.Lemmas.get_toBuffer _ _ k

@@ -64,7 +64,7 @@ theorem find_eq_findSortedFn (o : Fin nOuter) (n : Nat) :
     p.find o n = findSortedFn p.nnz (p.start o) (p.stop o) (entry p.indices) n := by
   apply Option.ext
   intro k
-  exact (p.find_eq_some_iff o n k).trans
+  exact (CompressedPattern.Lemmas.find_eq_some_iff p o n k).trans
     (findSortedFn_eq_some_iff (f := entry p.indices) (p.sorted o) n k).symm
 
 variable {ι κ : Type} [IndexInteger ι] [IndexInteger κ] {sp : Store ι} {hp : size sp = nOuter + 1}

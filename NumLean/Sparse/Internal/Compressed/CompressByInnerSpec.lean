@@ -91,10 +91,10 @@ theorem eq_of_outer_eq_of_indices_eq {k k' : Fin L.pattern.nnz}
     (ho : L.pattern.outer k = L.pattern.outer k') (hi : L.pattern.indices[k] = L.pattern.indices[k']) :
     k = k' := by
   have hs := L.pattern.sorted (L.pattern.outer k)
-  have h1 := L.pattern.start_outer_le k
-  have h2 := L.pattern.lt_stop_outer k
-  have h1' := L.pattern.start_outer_le k'
-  have h2' := L.pattern.lt_stop_outer k'
+  have h1 := CompressedPattern.Lemmas.start_outer_le L.pattern k
+  have h2 := CompressedPattern.Lemmas.lt_stop_outer L.pattern k
+  have h1' := CompressedPattern.Lemmas.start_outer_le L.pattern k'
+  have h2' := CompressedPattern.Lemmas.lt_stop_outer L.pattern k'
   rw [← ho] at h1' h2'
   rcases lt_trichotomy k k' with c | c | c
   · exact absurd hi (Nat.ne_of_lt (hs k k' h1 c h2'))
@@ -108,7 +108,7 @@ theorem outer_lt_of_sort (hσ : Tensor.StableSortOf (fun k => L.pattern.indices[
     (he : L.pattern.indices[σ p] = L.pattern.indices[σ q]) :
     L.pattern.outer (σ p) < L.pattern.outer (σ q) := by
   have hst := hσ.stable p q hpq he
-  rcases (L.pattern.outer_mono hst.le).lt_or_eq with c | c
+  rcases (CompressedPattern.Lemmas.outer_mono L.pattern hst.le).lt_or_eq with c | c
   · exact c
   · exact absurd (eq_of_outer_eq_of_indices_eq L c he) (Fin.ne_of_lt hst)
 
@@ -124,9 +124,9 @@ private theorem storedByInner_iff (r : Fin (b * a)) :
   rw [storedByInner, Option.isSome_iff_exists]
   constructor
   · rintro ⟨k, hk⟩
-    obtain ⟨h1, h2, h3⟩ := (L.pattern.find_eq_some_iff _ _ k).1 hk
+    obtain ⟨h1, h2, h3⟩ := (CompressedPattern.Lemmas.find_eq_some_iff L.pattern _ _ k).1 hk
     refine ⟨k, ?_⟩
-    have ho := L.pattern.outer_eq_of_mem k _ h1 h2
+    have ho := CompressedPattern.Lemmas.outer_eq_of_mem L.pattern k _ h1 h2
     have hr : r = toFin (r.divNat, r.modNat) := (IndexType.toFin_fromFin r).symm
     rw [hr, innerMajor, ho]
     congr 2
@@ -136,8 +136,8 @@ private theorem storedByInner_iff (r : Fin (b * a)) :
       (⟨L.pattern.indices[k], L.pattern.bounded k⟩ : Fin b)
     refine ⟨k, ?_⟩
     rw [innerMajor, hn, ho]
-    exact (L.pattern.find_eq_some_iff _ _ k).2
-      ⟨L.pattern.start_outer_le k, L.pattern.lt_stop_outer k, rfl⟩
+    exact (CompressedPattern.Lemmas.find_eq_some_iff L.pattern _ _ k).2
+      ⟨CompressedPattern.Lemmas.start_outer_le L.pattern k, CompressedPattern.Lemmas.lt_stop_outer L.pattern k, rfl⟩
 
 /-- The inner-major positions `outer + a * inner` of the stored positions, read along the sort, are the
 kept positions of the formula, in the same order: both lists are strictly increasing and have the same

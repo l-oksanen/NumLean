@@ -18,7 +18,6 @@ public import NumLean.Sparse.Internal.BlockMatrixProduct.ScatterKernels
 public import NumLean.Sparse.Internal.BlockMatrixProduct.ScatterKernelsSpec
 public import NumLean.Sparse.Internal.BlockMatrixProduct.Spec
 public import NumLean.Sparse.Internal.BlockMatrixProduct.StepSpec
-public import NumLean.Sparse.Internal.Compressed.Algebra
 public import NumLean.Sparse.Internal.Compressed.CompressByInner
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerFormula
 public import NumLean.Sparse.Internal.Compressed.CompressByInnerSpec

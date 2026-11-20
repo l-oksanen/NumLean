@@ -97,7 +97,7 @@ omit [Zero X] in
 /-- The positions of `toCoo A` are the row-major linear positions of the stored entries. -/
 theorem getElem_indices_toCoo (A : CsrMatrix X I J) (k : Fin A.nnz) :
     A.toCoo.indices[k.1]'k.2 = A.indices[k] + nJ * (A.pattern.outer k).1 :=
-  A.pattern.getElem_toLinear k
+  CompressedPattern.Lemmas.getElem_toLinear A.pattern k
 
 end Construct
 

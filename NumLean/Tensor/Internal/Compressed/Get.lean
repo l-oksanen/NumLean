@@ -3,6 +3,7 @@ module
 public import NumLean.Tensor.Internal.Compressed.SearchSegment
 public import NumLean.Tensor.Internal.Compressed.Entry
 public import NumLean.Storage.Internal.IndexArray.Fits
+public import NumLean.Storage.Internal.IndexArray.Raw
 
 /-!
 # The read of one entry of a compressed layout, on machine words
@@ -109,8 +110,7 @@ theorem segmentEntry_eq {ι : Type} [IndexInteger ι] (L : CompressedLayout X nO
       L.pattern.nnz.toUSize).toNat = L.pattern.stop ⟨o.toNat, ho⟩ :=
     toNat_min_toUSize_uget_pointers L.pattern hlp hno (USize.toNat_toUSize_of_lt _ hnnz) hoo _
   unfold segmentEntry
-  rw [hlo, hhi, ← find_eq_findSortedFn]
-  rfl
+  rw [hlo, hhi, ← find_eq_findSortedFn, CompressedLayout.Lemmas.get_eq_entry]
 
 /-- The entry at the segment `o` and the inner index `v`, on the store `sp` of the pointers and the store `sx`
 of the indices, with the stored values `vals`: `searchSegment` (the bisection of the segment on `USize`
@@ -189,5 +189,41 @@ theorem getUSize_eq (L : CompressedLayout X nOuter nInner) (hfit : GetFit nOuter
     fun sp hp hlp => getInner_eq L hfit _ (USize.toNat_toUSize_of_lt _ hfit.2.1) o ho v hv sp hp hlp
 
 end CompressedLayout.Internal
+
+namespace CompressedPattern.Internal
+
+/-- The start of the segment `o` as a `USize`, read at the `USize` position `o`: `pointers[o]` by the machine-word
+read `IndexArray.Internal.uentry` (a word read and its `USize` conversion, no `Nat` formed). It is
+`(p.start o).toUSize` (`ustart_eq`). -/
+@[inline] def ustart {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner) (o : USize) (ho : o.toNat < nOuter) : USize :=
+  IndexArray.Internal.uentry p.pointers o (Nat.lt_succ_of_lt ho)
+
+/-- The position `o + 1` of the pointers, in `USize` arithmetic, is a position of the pointers: it is `o.toNat + 1`
+or, where it wraps, `0`. -/
+theorem toNat_add_one_lt {nOuter : Nat} (o : USize) (ho : o.toNat < nOuter) : (o + 1).toNat < nOuter + 1 := by
+  rw [USize.toNat_add, USize.toNat_one]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (Nat.succ_lt_succ ho)
+
+/-- The end of the segment `o` as a `USize`, read at the `USize` position `o + 1` (a `USize` addition, no `Nat`
+arithmetic): `pointers[o + 1]` by the machine-word read `IndexArray.Internal.uentry`. It is `(p.stop o).toUSize`
+where `o + 1` does not wrap (`ustop_eq`). -/
+@[inline] def ustop {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner) (o : USize) (ho : o.toNat < nOuter) : USize :=
+  IndexArray.Internal.uentry p.pointers (o + 1) (toNat_add_one_lt o ho)
+
+theorem ustart_eq {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner) (o : USize) (ho : o.toNat < nOuter) :
+    ustart p o ho = (p.start ⟨o.toNat, ho⟩).toUSize :=
+  IndexArray.Internal.uentry_eq_getElem _ _ _
+
+theorem ustop_eq {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner) (o : USize) (ho : o.toNat < nOuter) (hU : o.toNat + 1 < USize.size) :
+    ustop p o ho = (p.stop ⟨o.toNat, ho⟩).toUSize := by
+  have e : (o + 1).toNat = o.toNat + 1 := by
+    rw [USize.toNat_add, USize.toNat_one, Nat.mod_eq_of_lt hU]
+  refine (IndexArray.Internal.uentry_eq_getElem _ _ _).trans ?_
+  show (p.pointers.get ⟨(o + 1).toNat, _⟩).toUSize = (p.pointers.get _).toUSize
+  congr 2
+  exact Fin.ext e
+
+end CompressedPattern.Internal
+
 
 end NumLean

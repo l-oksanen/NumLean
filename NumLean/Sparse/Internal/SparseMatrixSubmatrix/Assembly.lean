@@ -17,7 +17,7 @@ gathers through its permutation table). The `USize` sizes are bound once, before
 The facts of the new pattern are proofs, not checks: the arrays are those of
 `CompressedLayout.Internal.submatrixFormula` entry by entry (`submatrixPointers_eq_formula`,
 `getElem_indices_of_fill`, from the loop specifications of `KernelSpec.lean`), so they satisfy the invariant of
-the formula's pattern (`CompressedPattern.valid_of_entries`). The source positions are below `nnz`
+the formula's pattern (`CompressedPattern.Lemmas.valid_of_entries`). The source positions are below `nnz`
 (`toNat_uget_sources_lt`), the bound of the gather. The rank table runs without its size tests
 (`rankTable`, under `CountFit`, which the size test gives), so the kernel returns `none` only where
 `SubmatrixFit` or the gather's own size test fails. A result of the kernel is the formula
@@ -33,7 +33,7 @@ namespace CompressedPattern
 variable {nOuter nInner : Nat}
 
 /-- Arrays equal entry by entry to the pointers and the indices of a pattern `P` satisfy its invariant. -/
-theorem valid_of_entries (P : CompressedPattern nOuter nInner) {k : Nat} (pointers : IndexArray (nOuter + 1))
+theorem Lemmas.valid_of_entries (P : CompressedPattern nOuter nInner) {k : Nat} (pointers : IndexArray (nOuter + 1))
     (indices : IndexArray k) (hk : k = P.nnz) (hp : pointers = P.pointers)
     (hi : ∀ j : Fin k, indices[j] = P.indices[(⟨j.1, hk ▸ j.2⟩ : Fin P.nnz)]) :
     Valid nInner pointers indices := by
@@ -248,7 +248,7 @@ values up to `nnz` (`hμ`) and up to `innerSel.nnz` (`hμ'`). `none` where the s
     | none => none
     | some vals =>
       some ⟨CompressedPattern.ofValid (Quot.mk _ (wrap ptrs hps)) (Quot.mk _ (wrap indices rfl))
-        (CompressedPattern.valid_of_entries (submatrixFormula L outerSel innerSel).pattern _ _ hi.1
+        (CompressedPattern.Lemmas.valid_of_entries (submatrixFormula L outerSel innerSel).pattern _ _ hi.1
           (submatrixPointers_eq_formula L outerSel innerSel hlp hlx hfit rowsW colsW hrowsW hcolsW hc hμ hnseg
             (toUSize_uget_selectionTable_lt outerSel hnO rowsW hrowsW) hno hni
             (toUSize_uget_lt_of_bounded hlx L.pattern.bounded hnI) hnx hm counts rfl hm2 _ hps)

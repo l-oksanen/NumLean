@@ -160,7 +160,7 @@ theorem positionsRun_get (p : CompressedPattern nOuter nInner) (sp : Store ι)
       rw [hPi _ (by omega)] at h2
       have hk : k < p.nnz := Nat.lt_of_lt_of_le h2 (IndexArray.Lemmas.OffsetsValid.le_nValues p.pointersValid _)
       simp only [f, hk, ↓reduceDIte]
-      rw [p.outer_eq_of_mem ⟨k, hk⟩ ⟨o', ho'⟩ (by rw [start_eq]; exact h1) (by rw [stop_eq]; exact h2)]
+      rw [CompressedPattern.Lemmas.outer_eq_of_mem p ⟨k, hk⟩ ⟨o', ho'⟩ (by rw [CompressedPattern.Lemmas.start_eq]; exact h1) (by rw [CompressedPattern.Lemmas.stop_eq]; exact h2)]
     have hP0 : P (0 : USize).toNat = 0 := by
       rw [USize.toNat_zero, hPi 0 (Nat.zero_le _)]
       exact IndexArray.Lemmas.OffsetsValid.zero p.pointersValid

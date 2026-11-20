@@ -72,7 +72,7 @@ theorem Internal.divNat_modNat_toFin (o : Fin a) (n : Fin b) :
 exchanged: exact for every `X`, since the values are moved and never added. -/
 theorem Internal.get_compressByInnerFormula [Zero X] (L : CompressedLayout X a b) (o : Fin a)
     (n : Fin b) : (Internal.compressByInnerFormula L).get n o = L.get o n := by
-  rw [Internal.compressByInnerFormula, get_ofLinear, SparseVector.getElem_eq_get,
+  rw [Internal.compressByInnerFormula, CompressedLayout.Lemmas.get_ofLinear, SparseVector.getElem_eq_get,
     SparseVector.get]
   obtain ⟨hn, ho⟩ := Internal.divNat_modNat_toFin o n
   refine CooTensor.Internal.entry_findSorted _ (sorted_keptIndices _ _) _ _ _
@@ -90,7 +90,7 @@ theorem Internal.get_compressByInnerFormula [Zero X] (L : CompressedLayout X a b
       obtain ⟨i, hi, he⟩ := List.mem_iff_getElem.1 ((mem_keptPositions _ _ _).2 hs)
       exact h ⟨i, hi⟩ ((getElem_keptIndices _ _ ⟨i, hi⟩).trans (congrArg Fin.val he))
     rw [Internal.storedByInner, hn, ho, Option.isSome_eq_false_iff, Option.isNone_iff_eq_none] at hs
-    exact get_of_find_eq_none L o n hs
+    exact CompressedLayout.Lemmas.get_of_find_eq_none L o n hs
 
 end CompressedLayout
 

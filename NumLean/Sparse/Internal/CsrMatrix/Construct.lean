@@ -33,7 +33,7 @@ theorem get_toFin_ofLinear (q : SparseVector.Pattern (nI * nJ)) (values : Tensor
     (i : I) (j : J) :
     (CompressedLayout.ofLinear q values).get (toFin i) (toFin j) =
       (⟨q, values⟩ : SparseVector X (I × J))[(i, j)] :=
-  CompressedLayout.get_ofLinear q values (toFin i) (toFin j)
+  CompressedLayout.Lemmas.get_ofLinear q values (toFin i) (toFin j)
 
 end CompressedLayout.Internal
 

@@ -39,7 +39,7 @@ theorem forall_segmentPosition_iff (L : CompressedLayout X nOuter nInner) (o : F
     (P : Fin L.pattern.nnz → Prop) :
     (∀ t : Fin (L.pattern.segmentLength o), P (L.segmentPosition o t)) ↔
       ∀ k : Fin L.pattern.nnz, L.pattern.start o ≤ k.1 → k.1 < L.pattern.stop o → P k := by
-  have hlen := L.pattern.start_add_segmentLength o
+  have hlen := CompressedPattern.Lemmas.start_add_segmentLength L.pattern o
   refine ⟨fun h k h1 h2 => ?_, fun h t => h _ ?_ ?_⟩
   · have e : L.segmentPosition o ⟨k.1 - L.pattern.start o, by omega⟩ = k :=
       Fin.ext (by simp [segmentPosition]; omega)
@@ -79,22 +79,22 @@ theorem forall_stored_eq_get_iff {n : Nat} (L : CompressedLayout X n n) :
         L.values[k] = L.get (L.innerIndex k) o) ↔ ∀ o m : Fin n, L.get o m = L.get m o := by
   refine ⟨fun h o m => ?_, fun h o k h1 h2 => ?_⟩
   · rcases hom : L.pattern.find o m.1 with _ | k
-    · rw [L.get_of_find_eq_none o m hom]
+    · rw [CompressedLayout.Lemmas.get_of_find_eq_none L o m hom]
       rcases hmo : L.pattern.find m o.1 with _ | k'
-      · rw [L.get_of_find_eq_none m o hmo]
-      · obtain ⟨h1, h2, h3⟩ := (L.pattern.find_eq_some_iff m o.1 k').1 hmo
+      · rw [CompressedLayout.Lemmas.get_of_find_eq_none L m o hmo]
+      · obtain ⟨h1, h2, h3⟩ := (CompressedPattern.Lemmas.find_eq_some_iff L.pattern m o.1 k').1 hmo
         have e := h m k' h1 h2
         have hi : L.innerIndex k' = o := Fin.ext h3
-        rw [hi, L.get_of_find_eq_none o m hom] at e
-        rw [L.get_of_find_eq_some m o k' hmo, e]
-    · obtain ⟨h1, h2, h3⟩ := (L.pattern.find_eq_some_iff o m.1 k).1 hom
+        rw [hi, CompressedLayout.Lemmas.get_of_find_eq_none L o m hom] at e
+        rw [CompressedLayout.Lemmas.get_of_find_eq_some L m o k' hmo, e]
+    · obtain ⟨h1, h2, h3⟩ := (CompressedPattern.Lemmas.find_eq_some_iff L.pattern o m.1 k).1 hom
       have hi : L.innerIndex k = m := Fin.ext h3
       have e := h o k h1 h2
       rw [hi] at e
-      rw [L.get_of_find_eq_some o m k hom, e]
+      rw [CompressedLayout.Lemmas.get_of_find_eq_some L o m k hom, e]
   · have hi : L.pattern.find o (L.innerIndex k).1 = some k :=
-      (L.pattern.find_eq_some_iff o _ k).2 ⟨h1, h2, rfl⟩
-    rw [← h o (L.innerIndex k), L.get_of_find_eq_some o _ k hi]
+      (CompressedPattern.Lemmas.find_eq_some_iff L.pattern o _ k).2 ⟨h1, h2, rfl⟩
+    rw [← h o (L.innerIndex k), CompressedLayout.Lemmas.get_of_find_eq_some L o _ k hi]
 
 variable [BEq X] [LawfulBEq X]
 

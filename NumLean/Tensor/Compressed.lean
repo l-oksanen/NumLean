@@ -3,8 +3,7 @@ module
 public import NumLean.Mathlib.Data.Fin.Foldl
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
-public import NumLean.Storage.Internal.IndexArray.Raw
-public import NumLean.Tensor.Internal.Compressed.Entry
+public import NumLean.Tensor.Algebra.Ops
 
 /-!
 # `CompressedPattern`: the layout of CSR and CSC
@@ -12,24 +11,22 @@ public import NumLean.Tensor.Internal.Compressed.Entry
 A compressed matrix with `nOuter` segments (the rows of a CSR matrix, the columns of a CSC matrix) over
 inner indices below `nInner` is three flat arrays, as in SuiteSparse: `pointers` (`nOuter + 1`
 entries), `indices` (`nnz` entries) and, in `CompressedLayout`, `values` (`nnz` entries). The segment
-`o` is the stored positions `pointers[o] ≤ k < pointers[o + 1]`.
+`o` is the stored positions `pointers[o] ≤ k < pointers[o + 1]`. The invariant is checked data
+(`Valid`, `decideValid`, `mk?`): monotone pointers from `0` to `nnz`, and in every segment indices below
+`nInner` and strictly increasing. It is the same layout for both formats.
 
-The invariant is checked data (`Valid`): the pointers are monotone from `0` to `nnz`, and in every
-segment the indices are below `nInner` and strictly increasing (sorted, no duplicate). It is
-the same layout for both formats, which differ only in what the outer index means.
+* `CompressedPattern`: `start`, `stop`, `segmentLength`, `find` (an inner index in a segment, by bisection),
+  `outer` (the segment of a stored position), `empty`, `DecidableEq`.
+* `CompressedLayout`: a pattern and its values; `get` is the entry at `(o, n)`, `0` where nothing is stored;
+  `foldSegment`, `foldInner`, `foldStored` fold the stored entries in stored order (`@[specialize]`);
+  `segmentPosition`, `innerIndex`.
+* `Zero`, `SMul K`, `Neg` and `addSamePattern` act on the values and keep the pattern: `O(nnz)`, no index moves.
 
-A compressed matrix is a ragged array of sparse segments: `Ragged` offsets (`IndexArray.OffsetsValid`
-for any storage) together with an inner index array that shares the offsets. `Tensor.Ragged` has
-`offsets : Buffer UInt64`, so the layout is written here; a `Ragged` over `IndexArray` is deferred to the
-index-storage unification (`Ragged.offsets` and `Tensor.OffsetsValid` are
-fixed to `Buffer UInt64`).
-
-`find` looks up an inner index in a segment by bisection, `outer` is the segment that holds a stored
-position, `segmentLength` is the number of stored entries of a segment, and `CompressedLayout.get` is the entry
-at `(o, n)`. `foldSegment`, `foldInner` and `foldStored` fold the stored entries in stored order (`@[specialize]`);
-their laws, and the laws of `outer`, are in `Tensor/CompressedLemmas.lean`. The kernels over the pointers and
-indices (the segment loops, the search of a segment, the expansion of the positions) are in
-`Tensor/Internal/Compressed/`.
+The theorems are in `Tensor/CompressedLemmas.lean`, in `CompressedPattern.Lemmas` and `CompressedLayout.Lemmas`:
+`start_le_stop`, `stop_le_nnz`, `find_eq_some_iff`, `get_of_find_eq_some`, `get_smul`, `foldSegment_add_eq_sum`, …
+The proof obligations kept here are `CompressedPattern.Lemmas.exists_lt_stop` (for `outer`) and
+`CompressedPattern.Lemmas.start_add_segmentLength_le` (for `segmentPosition`). The kernels over the pointers and
+indices (segment loops, search of a segment, expansion of the positions) are in `Tensor/Internal/Compressed/`.
 -/
 
 @[expose] public section
@@ -129,75 +126,21 @@ def start (o : Fin nOuter) : Nat := p.pointers[o.castSucc]
 /-- The end of the segment `o`, exclusive: `pointers[o + 1]`. -/
 def stop (o : Fin nOuter) : Nat := p.pointers[o.succ]
 
-theorem start_eq (o : Fin nOuter) : p.start o = p.pointers[o.1] := rfl
-
-theorem stop_eq (o : Fin nOuter) : p.stop o = p.pointers[o.1 + 1] := rfl
-
-/-- The start of the segment `o` as a `USize`, read at the `USize` position `o`: `pointers[o]` by the machine-word
-read `IndexArray.Internal.uentry` (a word read and its `USize` conversion, no `Nat` formed). It is
-`(p.start o).toUSize` (`Internal.ustart_eq`). -/
-@[inline] def Internal.ustart (o : USize) (ho : o.toNat < nOuter) : USize :=
-  IndexArray.Internal.uentry p.pointers o (Nat.lt_succ_of_lt ho)
-
-/-- The position `o + 1` of the pointers, in `USize` arithmetic, is a position of the pointers: it is `o.toNat + 1`
-or, where it wraps, `0`. -/
-theorem Internal.toNat_add_one_lt (o : USize) (ho : o.toNat < nOuter) : (o + 1).toNat < nOuter + 1 := by
-  rw [USize.toNat_add, USize.toNat_one]
-  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (Nat.succ_lt_succ ho)
-
-/-- The end of the segment `o` as a `USize`, read at the `USize` position `o + 1` (a `USize` addition, no `Nat`
-arithmetic): `pointers[o + 1]` by the machine-word read `IndexArray.Internal.uentry`. It is `(p.stop o).toUSize`
-where `o + 1` does not wrap (`Internal.ustop_eq`). -/
-@[inline] def Internal.ustop (o : USize) (ho : o.toNat < nOuter) : USize :=
-  IndexArray.Internal.uentry p.pointers (o + 1) (Internal.toNat_add_one_lt o ho)
-
-theorem Internal.ustart_eq (o : USize) (ho : o.toNat < nOuter) :
-    Internal.ustart p o ho = (p.start ⟨o.toNat, ho⟩).toUSize :=
-  IndexArray.Internal.uentry_eq_getElem _ _ _
-
-theorem Internal.ustop_eq (o : USize) (ho : o.toNat < nOuter) (hU : o.toNat + 1 < USize.size) :
-    Internal.ustop p o ho = (p.stop ⟨o.toNat, ho⟩).toUSize := by
-  have e : (o + 1).toNat = o.toNat + 1 := by
-    rw [USize.toNat_add, USize.toNat_one, Nat.mod_eq_of_lt hU]
-  refine (IndexArray.Internal.uentry_eq_getElem _ _ _).trans ?_
-  show (p.pointers.get ⟨(o + 1).toNat, _⟩).toUSize = (p.pointers.get _).toUSize
-  congr 2
-  exact Fin.ext e
-
-theorem start_le_stop (o : Fin nOuter) : p.start o ≤ p.stop o :=
-  IndexArray.Lemmas.OffsetsValid.le_of_le p.pointersValid (Fin.le_def.2 (by simp))
-
-theorem stop_le_nnz (o : Fin nOuter) : p.stop o ≤ p.nnz :=
-  IndexArray.Lemmas.OffsetsValid.le_nValues p.pointersValid _
-
-theorem start_le_nnz (o : Fin nOuter) : p.start o ≤ p.nnz :=
-  (p.start_le_stop o).trans (p.stop_le_nnz o)
-
-/-- The segments follow each other: the end of a segment is at most the start of a later one. -/
-theorem stop_le_start {o o' : Fin nOuter} (h : o < o') : p.stop o ≤ p.start o' :=
-  IndexArray.Lemmas.OffsetsValid.le_of_le p.pointersValid (Fin.le_def.2 (by have := Fin.lt_def.1 h; show o.1 + 1 ≤ o'.1; omega))
-
-theorem start_mono {o o' : Fin nOuter} (h : o ≤ o') : p.start o ≤ p.start o' :=
-  IndexArray.Lemmas.OffsetsValid.le_of_le p.pointersValid (Fin.le_def.2 (Fin.le_def.1 h))
-
-theorem stop_mono {o o' : Fin nOuter} (h : o ≤ o') : p.stop o ≤ p.stop o' :=
-  IndexArray.Lemmas.OffsetsValid.le_of_le p.pointersValid (Fin.le_def.2 (Nat.succ_le_succ (Fin.le_def.1 h)))
-
 /-- The position of the inner index `n` among the stored entries of the segment `o`, by binary search
 in the sorted indices of the segment. -/
 def find (o : Fin nOuter) (n : Nat) : Option (Fin p.nnz) :=
   p.indices.findSorted (p.start o) (p.stop o) n
 
-theorem find_eq_some_iff (o : Fin nOuter) (n : Nat) (k : Fin p.nnz) :
-    p.find o n = some k ↔ p.start o ≤ k.1 ∧ k.1 < p.stop o ∧ p.indices[k] = n :=
-  IndexArray.Lemmas.findSorted_eq_some_iff (p.sorted o) n k
+/-- The number of stored entries of the segment `o`. -/
+def segmentLength (o : Fin nOuter) : Nat := p.stop o - p.start o
 
-theorem find_eq_none_iff (o : Fin nOuter) (n : Nat) :
-    p.find o n = none ↔ ∀ k : Fin p.nnz, p.start o ≤ k.1 → k.1 < p.stop o → p.indices[k] ≠ n :=
-  IndexArray.Lemmas.findSorted_eq_none_iff (p.sorted o) n
+/-! ### Proof obligations
+
+What `outer` and `segmentPosition` need: a stored position lies below the end of some segment, and a segment
+lies inside the stored entries. -/
 
 /-- Every stored position lies below the end of some segment. -/
-theorem exists_lt_stop (k : Fin p.nnz) : ∃ o : Fin nOuter, k.1 < p.stop o := by
+theorem Lemmas.exists_lt_stop (k : Fin p.nnz) : ∃ o : Fin nOuter, k.1 < p.stop o := by
   rcases nOuter with _ | m
   · have h0 := IndexArray.Lemmas.OffsetsValid.zero p.pointersValid
     have h1 := p.getElem_pointers_last
@@ -207,19 +150,17 @@ theorem exists_lt_stop (k : Fin p.nnz) : ∃ o : Fin nOuter, k.1 < p.stop o := b
       rw [p.getElem_pointers_last]
       exact k.2⟩
 
+theorem Lemmas.start_add_segmentLength_le (o : Fin nOuter) :
+    p.start o + p.segmentLength o ≤ p.nnz := by
+  have h1 := IndexArray.Lemmas.OffsetsValid.le_of_le p.pointersValid
+    (i := o.castSucc) (j := o.succ) (Fin.le_def.2 (by simp))
+  have h2 := IndexArray.Lemmas.OffsetsValid.le_nValues p.pointersValid o.succ
+  unfold segmentLength start stop
+  omega
+
 /-- The segment that holds the stored position `k`: the first segment that ends after `k`. -/
 def outer (k : Fin p.nnz) : Fin nOuter :=
-  Fin.find (fun o : Fin nOuter => k.1 < p.stop o) (p.exists_lt_stop k)
-
-/-- The number of stored entries of the segment `o`. -/
-def segmentLength (o : Fin nOuter) : Nat := p.stop o - p.start o
-
-theorem start_add_segmentLength (o : Fin nOuter) : p.start o + p.segmentLength o = p.stop o := by
-  have := p.start_le_stop o
-  unfold segmentLength; omega
-
-theorem start_add_segmentLength_le (o : Fin nOuter) : p.start o + p.segmentLength o ≤ p.nnz :=
-  (p.start_add_segmentLength o).symm ▸ p.stop_le_nnz o
+  Fin.find (fun o : Fin nOuter => k.1 < p.stop o) (Lemmas.exists_lt_stop p k)
 
 end CompressedPattern
 
@@ -250,16 +191,31 @@ def mk? {k : Nat} (pointers : IndexArray (nOuter + 1)) (indices : IndexArray k)
 /-- The entry at the segment `o` and the inner index `n`: the stored value if `n` is stored in the
 segment `o`, found by binary search, and `0` otherwise. -/
 def get [Zero X] (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (n : Fin nInner) : X :=
-  Tensor.Internal.entry L.values (L.pattern.find o n.1)
+  match L.pattern.find o n.1 with
+  | some k => L.values[k]
+  | none => 0
 
-theorem get_of_find_eq_some [Zero X] (L : CompressedLayout X nOuter nInner) (o : Fin nOuter)
-    (n : Fin nInner) (k : Fin L.pattern.nnz) (h : L.pattern.find o n.1 = some k) :
-    L.get o n = L.values[k] := by
-  simp only [get, h, Tensor.Internal.entry]
+/-- The layout with no stored entry: the empty pattern. -/
+instance : Zero (CompressedLayout X nOuter nInner) :=
+  ⟨⟨CompressedPattern.empty nOuter nInner, Tensor.ofFn fun i => i.elim0⟩⟩
 
-theorem get_of_find_eq_none [Zero X] (L : CompressedLayout X nOuter nInner) (o : Fin nOuter)
-    (n : Fin nInner) (h : L.pattern.find o n.1 = none) : L.get o n = 0 := by
-  simp only [get, h, Tensor.Internal.entry]
+section Ops
+
+variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K]
+
+/-- `c • L` has the pattern of `L` and the values `c • L.values`. -/
+instance : SMul K (CompressedLayout X nOuter nInner) := ⟨fun c L => ⟨L.pattern, c • L.values⟩⟩
+
+/-- `-L` has the pattern of `L` and the values `-L.values`. -/
+instance : Neg (CompressedLayout X nOuter nInner) := ⟨fun L => ⟨L.pattern, -L.values⟩⟩
+
+/-- The sum of two layouts with the same pattern: the pattern of `L` and the sum of the values
+(`Tensor.reindex` moves no data). -/
+def addSamePattern (L M : CompressedLayout X nOuter nInner) (h : L.pattern = M.pattern) :
+    CompressedLayout X nOuter nInner :=
+  ⟨L.pattern, L.values + M.values.reindex (congrArg CompressedPattern.nnz h).symm⟩
+
+end Ops
 
 /-! ### The folds
 
@@ -269,8 +225,8 @@ in increasing stored position; `foldStored L init f` folds all the stored entrie
 the loops the products and the symmetry check are stated with: the fold fixes the order of the additions, so
 at floats they are the specification of a sequential evaluation and nothing more. They are `@[specialize]`, so
 that the loops of a caller are compiled for its function `f`. For a commutative monoid the order does not matter
-and the folds that add are sums over the dense entries `L.get o n` (`foldSegment_add_eq_sum`,
-`foldInner_add_eq_sum`, in `CompressedLemmas.lean`). -/
+and the folds that add are sums over the dense entries `L.get o n` (`Lemmas.foldSegment_add_eq_sum`,
+`Lemmas.foldInner_add_eq_sum`, in `CompressedLemmas.lean`). -/
 
 section Fold
 
@@ -281,7 +237,7 @@ variable {Y : Type w}
 /-- The stored position of the entry `t` of the segment `o`: `start o + t`. -/
 def segmentPosition (L : CompressedLayout X nOuter nInner) (o : Fin nOuter)
     (t : Fin (L.pattern.segmentLength o)) : Fin L.pattern.nnz :=
-  ⟨L.pattern.start o + t.1, by have := L.pattern.start_add_segmentLength_le o; omega⟩
+  ⟨L.pattern.start o + t.1, by have := CompressedPattern.Lemmas.start_add_segmentLength_le L.pattern o; omega⟩
 
 /-- The inner index of the stored position `k`, as a `Fin nInner` (the pattern is bounded). -/
 def innerIndex (L : CompressedLayout X nOuter nInner) (k : Fin L.pattern.nnz) : Fin nInner :=

@@ -94,7 +94,7 @@ theorem toDense_toCsc (A : CsrMatrix X I J) : CscMatrix.toDense A.toCsc = toDens
   Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     rw [CscMatrix.getElem_toDense, getElem_toDense]
-    exact CompressedLayout.get_compressByInner A.layout (toFin i) (toFin j)
+    exact CompressedLayout.Lemmas.get_compressByInner A.layout (toFin i) (toFin j)
 
 end CsrMatrix
 
@@ -119,7 +119,7 @@ theorem toCoo_eq_transposeCoo (A : CscMatrix X I J) :
     A.toCoo = Internal.transposeCoo A.transpose.toCoo := by
   have hi : A.toCoo.indices = (Internal.transposeCoo A.transpose.toCoo).indices :=
     IndexArray.Lemmas.ext fun k =>
-      (CompressedPattern.getElem_columnMajor_eq_swap A.pattern k).trans ((congrArg (NumLean.Internal.swapPosition nJ nI) (A.pattern.getElem_toLinear k).symm).trans
+      (CompressedPattern.Lemmas.getElem_columnMajor_eq_swap A.pattern k).trans ((congrArg (NumLean.Internal.swapPosition nJ nI) (CompressedPattern.Lemmas.getElem_toLinear A.pattern k).symm).trans
         (IndexArray.Lemmas.getElem_map _ _ _ _ k).symm)
   show CooTensor.mk _ _ _ _ = CooTensor.mk _ _ _ _
   congr 1
@@ -153,7 +153,7 @@ theorem toDense_toCsr (A : CscMatrix X I J) : CsrMatrix.toDense A.toCsr = toDens
   Tensor.Lemmas.ext fun ij => by
     obtain ⟨i, j⟩ := ij
     rw [CsrMatrix.getElem_toDense, getElem_toDense]
-    exact CompressedLayout.get_compressByInner A.layout (toFin j) (toFin i)
+    exact CompressedLayout.Lemmas.get_compressByInner A.layout (toFin j) (toFin i)
 
 /-- The CSC matrix of the entries of `x` that are not `0` (`!(x[i, j] == 0)`): `CsrMatrix.ofDense x`
 converted to CSC. For `Float64` the entries `-0.0` are dropped and `NaN` is kept, as in
