@@ -3,7 +3,7 @@ import NumLean
 /-!
 `Tensor.bucket?`, its parts, `LookupMap`/gather and `Ragged` on packed index arrays.
 
-Only the input helpers (`Idx`, `idxOfFn`, `idxSize`, `idxAt`, `mkKeys`, `mkTable`, `mkOffsets`)
+Only the input helpers (`Idx`, `idxOfFn`, `idxSize`, `idxAt`, `mkKeys`, `mkTable`, `mkLookupTable`, `mkOffsets`)
 name the index array type, so changing the storage of the indices changes only them. Inputs are
 built outside the timed region. The timed units are `@[noinline]` `IO` functions and every result is
 consumed (a size and an entry), so the work is not optimised away.
@@ -53,6 +53,11 @@ coprime to `2654435761`, as for `n = 10⁶`; the lookup check does not depend on
 def mkTable (n : Nat) : Idx :=
   idxOfFn n fun i => (i * 2654435761) % n
 
+/-- The table of `mkTable n` as an `IndexArray` (`IndexArray.ofBuffer`, no copy). -/
+def mkLookupTable (n : Nat) : Option (IndexArray n) :=
+  let table := mkTable n
+  if h : table.size = n then some (IndexArray.ofBuffer table h) else none
+
 /-- `m + 1` CSR offsets over `n` values, `offsets[i] = i * n / m`, as an `IndexArray` (`none` if an offset is
 above `n`, which it is not for `m > 0`). -/
 def mkOffsets (m n : Nat) : Option (IndexArray (m + 1)) :=
@@ -89,8 +94,8 @@ def sumBucketed {nBuckets n : Nat} : Option (Bucketed nBuckets n) → Nat
   pure (if (Bucketed.mkLinear? nBuckets (idxSize keys) keys permutation inverse offsets).isSome
     then 1 else 0)
 
-@[noinline] def lookupWork (n : Nat) (table : Idx) : IO Nat :=
-  pure (if (LookupMap.mk? n n table).isSome then 1 else 0)
+@[noinline] def lookupWork (n : Nat) (table : IndexArray n) : IO Nat :=
+  pure (if (LookupMap.mk? n table).isSome then 1 else 0)
 
 @[noinline] def gatherWork {n : Nat} (xs : Float^[n]) (map : LookupMap n n) : IO Float :=
   let ys := Tensor.gather xs map
@@ -139,9 +144,10 @@ def main : IO Unit := do
   let offsets := bucketOffsets nBuckets counts
   let cursors := bucketCursors nBuckets offsets
   let (permutation, inverse) := bucketMaps keys cursors
-  let table := mkTable N
+  let some table := mkLookupTable N
+    | throw <| IO.userError "bucket bench: the lookup table has the wrong size"
   let xs : Float^[N] := Tensor.ofFn fun i : Fin N => Float.ofNat i.val
-  let some map := LookupMap.mk? N N table
+  let some map := LookupMap.mk? N table
     | throw <| IO.userError "bucket bench: the lookup table is invalid"
   let some raggedOffsets := mkOffsets M N
     | throw <| IO.userError "bucket bench: the ragged offsets do not fit"

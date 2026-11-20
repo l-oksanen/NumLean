@@ -295,6 +295,134 @@ permutations); Phase 2 changes them.
 The record ends with a gated line with `ok: true` against this budget (line 6, 2026-11-20 19:51 UTC, 8 of 8 rounds gated, same
 dirty state as above).
 
+### Benchmarks on the phase's code (step 12)
+
+Commit `fe35bde7` plus the ported benchmark files (`git diff --stat -- NumLean Tests` empty after it), `gated: true` in every
+line, 8 of 8 rounds, cpu 11. All records are in `perf/kernels/`; the lines are those of 2026-11-20 (UTC) after the
+last library commit. Ratios are medians over the rounds of lean/c.
+
+**`indirect`** (`scripts/bench_indirect.sh`; three gated runs, lines 7 to 9 of `perf/kernels/indirect.jsonl`; the baseline is the
+table of the baseline section above, line 1 first). Lean ns of the three runs, then the ratios, then the limit:
+
+| kernel | Lean ns (3 runs) | C ns (3 runs) | ratio (3 runs) | baseline ratios (6 runs) | limit |
+|---|---|---|---|---|---|
+| `gather_u32` | 3.93, 3.62, 3.61 | 1.95, 1.51, 2.09 | 2.27, 2.26, 1.68 | 1.75 to 2.50 | 2.7 |
+| `gather_u64` | 4.18, 3.85, 3.86 | 2.24, 1.67, 2.31 | 2.06, 2.19, 1.61 | 1.45 to 2.09 | 2.2 |
+| `scatterAdd_u32` | 4.23, 3.82, 3.93 | 3.18, 2.57, 3.43 | 1.43, 1.44, 1.13 | 0.99 to 1.36 | 1.5 |
+| `scatterAdd_u64` | 4.38, 4.10, 4.15 | 3.30, 2.71, 3.70 | 1.38, 1.48, 1.11 | 1.10 to 1.35 | 1.5 |
+| `bucket_u64` | 65.8, 59.4, 56.7 | 5.33, 3.64, 5.45 | 13.2, 14.8, 9.68 | 10.4 to 14.7 | 15.5 |
+| `radixSort_u32` | 164, 117, 141 | 22.3, 15.4, 22.8 | 7.30, 8.22, 5.70 | 5.50 to 7.32 | 7.7 |
+| `radixSort_u64` | 143.5, 114.8, 140.9 | 34.3, 24.2, 33.6 | 4.27, 4.76, 3.99 | 3.86 to 4.74 | 5.0 |
+
+The checks of Rule 6:
+
+* **Gather and scatter-add at 64 bits.** The Lean times of the three runs (`gather_u64` 3.85 to 4.18 ns, `scatterAdd_u64` 4.10 to
+  4.38 ns) lie in the range of the six baseline runs (3.26 to 4.08 and 3.71 to 4.42): not slower beyond the run-to-run spread,
+  which is about 20% in the Lean time and 40% in the ratio, mostly because the clock of the machine moves the C loop more than
+  the library. Quiet-machine pairs: baseline line 5 (C at 1.74 and 3.01 ns) `gather_u64` 2.09, `scatterAdd_u64` 1.35; the
+  second run above (C at 1.67 and 2.71 ns) 2.19 and 1.48. The `gather_u64` ratio is 5% higher there, with a Lean time
+  that is 18% higher; the third run, at the C times of baseline lines 2 and 3, is lower (1.61 against 1.50 to 1.65). No kernel of
+  the phase's IR tests changed its loops, and the gather kernel is the one body of `Tensor.Internal.gatherKernel`
+  (`Tests/IR/GatherIR.lean`).
+* **The 32-bit paths are no slower than the 64-bit ones**: `gather_u32` is faster than `gather_u64` in all three runs (3.93 against
+  4.18, 3.62 against 3.85, 3.61 against 3.86 ns); on master it was slower in every run. `scatterAdd_u32` is faster than
+  `scatterAdd_u64` in all three runs (4.23 against 4.38, 3.82 against 4.10, 3.93 against 4.15 ns).
+* **Every ratio within its limit in the final line** (line 9, `ok: true`). Line 8 had `radixSort_u32` at 8.22 over its 7.7;
+  Rule 7: rerun once (line 9: 5.70, within the limit), and the Lean time of line 8 (117 ns) is below the baseline's quiet-machine
+  time (123 ns, baseline line 5): the ratio moved with the C loop (15.4 ns there, 22.8 ns in the rerun), not with the library, so
+  the limit is not raised. The sorts and the bucketing are not changed in kernel by this phase: they gather and compose through
+  `LookupMap`; their loops are Phase 2's.
+
+**`spmv`, `bsrmv`, `access`** (their kernels use the changed gather; the last line of each record, against the limits of
+`Benchmarks/CBaseline/sparse/`, no limit changed). The same-day line of the unchanged code (commit `991dfbf7`, 2026-11-20
+13:20 to 13:46 UTC) is the comparison:
+
+| kernel | ratio before | ratio now | limit |
+|---|---|---|---|
+| `csr_matvec_laplace5_i32` / `i64` | 1.29 / 1.33 | 1.31 / 1.35 | 1.5 |
+| `csr_vecmat_laplace5_i32` / `i64` | 1.47 / 1.47 | 1.45 / 1.46 | 1.5 |
+| `csr_matvec_random10_i32` / `i64` | 1.09 / 1.07 | 1.12 / 1.06 | 1.5 |
+| `csr_vecmat_random10_i32` / `i64` | 1.02 / 0.98 | 1.09 / 1.09 | 1.5 |
+| `bsr3_matvec_laplace5_i32` / `i64` | 1.58 / 1.50 | 1.47 / 1.50 | 1.6 |
+| `bsr3_vecmat_laplace5_i32` / `i64` | 1.32 / 1.47 | 1.29 / 1.47 | 1.5 |
+| `csr_get_random_i32` / `i64` | 1.73 / 1.44 | 1.57 / 1.38 | 1.9 / 1.7 |
+| `spvec_get_random_i32` / `i64` | 1.00 / 0.95 | 0.93 / 0.92 | 1.5 |
+| `csr_elem_matvec_i32` / `i64` | 2.94 / 2.86 | 2.74 / 2.73 | 3.3 |
+| `csr_matvec_i32` / `i64` (n = 4096) | 1.18 / 1.33 | 1.08 / 1.24 | 1.5 |
+
+**`select`** (`scripts/bench_sparse.sh select`; four gated runs after the library commits, lines 8 to 11 of
+`perf/kernels/select.jsonl`). The limit 1.5 of its budget has not been met by all six kernels in any gated run since the first of 2026-11-16 (the
+ratios of the master runs go from 1.48 to 2.16, one kernel at 1.48 once), so it is a standing finding, not a result of this phase. Rule 7 on the first
+run over the limit: rerun once (still over); compare with the same-day line of the unchanged code (991dfbf7, 13:29 UTC) and the
+IR of the kernels. The ratios are the same within the spread of the runs, in the diagonal kernel too, which calls no gather and is
+not changed by the phase (1.92 before; 2.08, 2.07, 2.24, 1.90 after), and the loops of the submatrix kernel are asserted by
+`Tests/IR/SparseSubmatrixIR.lean` to be unchanged (the gather of the values is the three kernels of `Tensor.Internal.gatherKernel`,
+the cold `gatherFormula` copies are not part of them). The phase did not cause it, so each limit is re-baselined.
+
+| kernel | ratio before (991dfbf7) | after (4 runs) | old limit | new limit |
+|---|---|---|---|---|
+| `csr_diagonal_laplace5_i32` | 1.92 | 2.08, 2.07, 2.24, 1.90 | 1.5 | 2.4 |
+| `csr_diagonal_laplace5_i64` | 1.64 | 1.73, 1.64, 1.82, 1.62 | 1.5 | 2.0 |
+| `csr_submatrix_ff_laplace5_i32` | 1.91 | 2.06, 1.78, 2.05, 1.87 | 1.5 | 2.2 |
+| `csr_submatrix_ff_laplace5_i64` | 1.97 | 2.06, 1.82, 1.91, 1.81 | 1.5 | 2.2 |
+| `csr_submatrix_fc_laplace5_i32` | 1.77 | 1.73, 1.61, 1.68, 1.63 | 1.5 | 1.9 |
+| `csr_submatrix_fc_laplace5_i64` | 1.66 | 1.61, 1.49, 1.54, 1.51 | 1.5 | 1.8 |
+
+#### Budgets re-baselined
+
+* `Benchmarks/CBaseline/sparse/select.budget` (2026-11-20): the six limits above, each the largest ratio of the same-day runs plus
+  5%, rounded up to one decimal, marked as regression checks with the measured ratios. The last run (line 11) is within them,
+  `ok: true`.
+* `Benchmarks/CBaseline/indirect.budget`: none in this step (its limits are those of the baseline section).
+
+### Closed gap entries and settled details
+
+Gap entries of `ai/notes/sparse_merge_gaps.md` closed by this phase (the file itself is updated in the documentation phase):
+
+* "`Ragged.offsets` and `Tensor.OffsetsValid` are fixed to `Buffer UInt64`": `Tensor.Offsets nSegments nValues` with the one
+  `IndexArray.OffsetsValid` (`Tensor/Lookup.lean`, `Tensor.Lemmas.Offsets`), `Tensor.Ragged X nSegments nValues` on it, `Ragged.mk?`
+  from an `IndexArray`; `Tensor.OffsetsValid` and its checks are deleted.
+* "A gather through an index table of any width": `Tensor.gather xs map` through a `LookupMap` whose table is an `IndexArray` of
+  any storage, `TensorType.copyGather` on the flat components, which is `ArrayType.copyGather`, the dispatch
+  `Tensor.Internal.gatherBlocks` with one kernel `Tensor.Internal.gatherKernel` per width (`Tensor/Internal/Gather/`); for kernels with no
+  `TensorType` in their signature, `Tensor.Internal.gatherTensor`. `Tensor.gatherAt`, `gatherAt?`, `IndexArray.gather`,
+  `Tensor/Internal/GatherAt/`, `Tensor/Internal/IndexArrayGather.lean` and `copyGatherImpl` are gone.
+* "A scatter-add through an index table", the tensor-level part: `Tensor.scatterAdd dst map src` through a `LookupMap`
+  (`Tensor.Internal.scatterAdd`, `Tensor/Internal/ScatterAdd/`), law `Tensor.Lemmas.getElem_scatterAdd` (the order-independent sum), on the
+  shared block loop `ArrayType.Internal.blocksLoop` with the one element operation `ArrayType.Internal.addElem`. The scaled
+  segment forms stay open for the sparse-pattern phase.
+
+Settled details:
+
+* `Ragged` moved here from Phase 2 (step 3): deleting `Tensor.OffsetsValid` requires `Ragged` on `Offsets`. `Bucketed.toRagged` wraps its
+  offsets buffer by `IndexArray.ofBuffer` (`Bucketed.offsetsTable`); the `Bucketed` tables become `IndexArray`s in Phase 2.
+* `Tensor.gather` stays through `TensorType.copyGather`; the host instance is the dispatch `gatherBlocks` (no `implemented_by`, no
+  `unsafe`, no `lcProof`); `X : Type u`.
+* The composition of two tables is the kernel `Tensor.LookupMap.Internal.comp` (the two-input form, `Tensor/Internal/LookupMap/`);
+  `LookupMap.comp` is its table with the bound as a tier-1 proof obligation.
+* Reading of item 5: `Tensor.scatterAdd` is the indirect form (through a `LookupMap`); `View.scatterAdd` is the affine one, through
+  two layouts; the old layout form of `Tensor.scatterAdd` is deleted. `ArrayType.scatterBlocks`, `scatterAddBlocks`, the
+  `SparseVector` and `CooTensor` scatters and `Tensor.scatterAdd` all run `blocksLoop`.
+* The trusted counts went down: `copyGatherImpl` is deleted (`implemented_by` 4 to 3, `lcProof` 17 to 15, `unsafe` 10 to 9 in
+  `scripts/trusted_allowlist.txt`).
+* IR tests that call `Tensor.gather` inline the cold `gatherFormula` into the family of the kernel under test; `Tests/IR/DispatchCheck.lean`
+  has the argument `coldFormulas` so that those copies are not walked as kernel loops (`CompressedIR`, `CooTensorIR`,
+  `SparseSubmatrixIR`).
+
+### Exit checks (2026-11-20, commit `fe35bde7` and the benchmark files of step 12)
+
+| check | result |
+|---|---|
+| `lake build NumLeanAll Tests` | builds, no warning (8478 jobs) |
+| `lake test` | exit 0, `tests done!` |
+| `lake build indirectBenchmark bucketBenchmark sparseBenchmark sparseIndexBench` | builds |
+| `scripts/lint-layout.sh` | exit 0; `AGENTS.md` up to date |
+| `scripts/fix-imports.sh` | changes nothing |
+| `python3 -I scripts/check_trusted.py` | passes |
+| `git grep -n "Buffer UInt64" NumLean/Tensor/Lookup.lean` | empty |
+| `git grep -n gatherAt -- NumLean Tests Benchmarks scripts README.md AGENTS.md` | empty |
+| gated benchmarks `indirect`, `spmv`, `bsrmv`, `select`, `access` | last line of each `ok: true`, `gated: true` (the `select` limits re-baselined above) |
+
 ### Rule 2 table: renames, signature changes and deletions
 
 | old name and type | new name and type |
@@ -375,3 +503,5 @@ dirty state as above).
 | `CooTensor.Internal.addElem`, `CooTensor.Internal.get_addElem` (`Sparse/Internal/CooTensor/Kernels.lean`, `KernelsSpec.lean`) | moved: `ArrayType.Internal.addElem`, `ArrayType.Internal.get_addElem` (`Storage/Internal/Scatter.lean`), same signatures |
 | `CooTensor.Internal.scatterAddKernel` (its own `blocksLoop` call into `replicate 0`, test `SparseVector.Internal.ScatterFit nX nI nnz`) | same signature; one call of `Tensor.Internal.scatterAddKernel` at `dst := replicate 0`. `fit_of_scatterAddKernel_eq_some` now gives `ArrayType.ScatterFit nnz nX (nI * nX)` (the bound `nnz < USize.size` is `.2.2.2`); `getElem_scatterAddKernel` keeps its statement with that projection, proved from `Tensor.Internal.getElem_scatterAddKernel` |
 | (record) | One loop: `ArrayType.scatterBlocks`, `ArrayType.scatterAddBlocks`, the scatters of `SparseVector` (`scatterKernel`, `scatterAddKernel`), `CooTensor.toDense`/`compress` (through `Tensor.Internal.scatterAddKernel`) and `Tensor.scatterAdd` all run `ArrayType.Internal.blocksLoop`; the element operations are `writeBlock`, `addBlock` and `addElem` |
+| `IndexArray.Internal.gatherLoop`, `gatherKernel`, `toList_gatherLoop`, `getElem_gatherKernel`, `gatherFormula`, `getElem_gatherFormula`, `gatherArray`, `gatherArray_eq`, `gather`, `gather_eq`, `getElem_gather`, private `entry_wrap_eq` (`Tensor/Internal/IndexArrayGather.lean`, the gather of an index array through a lookup map) | deleted with the file; the loop is the composition kernel `Tensor.LookupMap.Internal.compLoop`/`compKernel` and its dispatch (`entry_wrap_eq` kept private in `CompKernelsSpec.lean`) |
+| `Tensor.gatherAt?` uses in `Benchmarks/IndirectBenchmark.lean` (`gatherU32` on an `IndexArray`, `CooTensor.toDense` rows) | `gather` through `mkMap32`/`mkMap64` and `Tensor.scatterAdd (Tensor.replicate 0) map src` (kernel names unchanged) |

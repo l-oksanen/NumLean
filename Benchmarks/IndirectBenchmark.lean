@@ -22,11 +22,10 @@ the same order of draws.
 
 Kernel names and what they time, `n` being `N` (the number of entries, keys or positions) for all:
 
-* `gather_u32`: `Tensor.gatherAt xs idx h`, `idx` an `IndexArray` of 32-bit words (`IndexArray.ofFn` with a bound
-  `2^31`);
-* `gather_u64`: `Tensor.gather xs map`, `map` a `LookupMap` of a `Buffer UInt64` table;
-* `scatterAdd_u32`, `scatterAdd_u64`: `CooTensor.toDense` of `N` values at the positions of an `IndexArray` of 32-bit
-  words, resp. 64-bit words (`IndexArray.ofBuffer` of a `Buffer UInt64`): the scatter-add into a tensor of zeros;
+* `gather_u32`, `gather_u64`: `Tensor.gather xs map`, `map` a `LookupMap` whose table is an `IndexArray` of 32-bit words
+  (`IndexArray.ofFn` with a bound `2^31`), resp. of 64-bit words (`IndexArray.ofBuffer` of a `Buffer UInt64`);
+* `scatterAdd_u32`, `scatterAdd_u64`: `Tensor.scatterAdd (Tensor.replicate 0) map src`, the scatter-add of `N` values
+  at the positions of the lookup map of 32-bit, resp. 64-bit words, into a tensor of zeros;
 * `bucket_u64`: `Tensor.bucket?` of the keys in a `Buffer UInt64`;
 * `radixSort_u32`: `Tensor.Internal.radixSortAt?` of the keys in a `Buffer UInt32`;
 * `radixSort_u64`: `Tensor.radixSort?` of the keys in a `Buffer UInt64`.
@@ -43,7 +42,7 @@ format of `scripts/c_baseline.sh`), on stdout with `--lines`; the checksum of th
 `indirectBenchmark [--lines] [--quick] [runs]`; `runs` defaults to 10. Run through `scripts/bench_indirect.sh` on an
 idle machine.
 
-Only the input helpers (`mkIdx32`, `mkIdx64`, `mkMap`, `mkCoo`) and the consumers of the results
+Only the input helpers (`mkMap32`, `mkMap64`) and the consumers of the results
 (`permutationAt`, `lookupAt`) name the index storage, so changing it changes only them.
 -/
 
@@ -110,34 +109,24 @@ def Raw.make (n : Nat) : Raw := Id.run do
 
 /-! ### Input helpers and consumers of the results (the only code that names the index storage) -/
 
-/-- The positions as an `IndexArray` of 32-bit words (the storage `IndexArray.ofFn` chooses from the bound `2^31`),
-checked to be below `n`. -/
-def mkIdx32 (r : Raw) : IO { idx : IndexArray r.n // idx.Bounded r.n } := do
+/-- The positions as a lookup map from `n` to `n` entries whose table has 32-bit words (the storage `IndexArray.ofFn`
+chooses from the bound `2^31`), checked to be below `n`. -/
+def mkMap32 (r : Raw) : IO (LookupMap r.n r.n) := do
   match IndexArray.ofFn? (2 ^ 31) (fun i : Fin r.n => (r.positions32.get! i.1).toNat) with
   | some idx =>
-    if h : idx.Bounded r.n then pure ⟨idx, h⟩
-    else throw <| IO.userError "indirect bench: a position is out of range"
+    match LookupMap.mk? r.n idx with
+    | some map => pure map
+    | none => throw <| IO.userError "indirect bench: a position is out of range"
   | none => throw <| IO.userError "indirect bench: a position does not fit 32 bits"
 
-/-- The positions as an `IndexArray` of 64-bit words (`IndexArray.ofBuffer`, no copy), checked to be below `n`. -/
-def mkIdx64 (r : Raw) : IO { idx : IndexArray r.n // idx.Bounded r.n } := do
+/-- The positions as a lookup map from `n` to `n` entries whose table has 64-bit words (`IndexArray.ofBuffer`, no
+copy), checked to be below `n`. -/
+def mkMap64 (r : Raw) : IO (LookupMap r.n r.n) := do
   if hs : r.positions64.size = r.n then
-    let idx : IndexArray r.n := IndexArray.ofBuffer r.positions64 hs
-    if h : idx.Bounded r.n then pure ⟨idx, h⟩
-    else throw <| IO.userError "indirect bench: a position is out of range"
+    match LookupMap.mk? r.n (IndexArray.ofBuffer r.positions64 hs) with
+    | some map => pure map
+    | none => throw <| IO.userError "indirect bench: a position is out of range"
   else throw <| IO.userError "indirect bench: the positions have the wrong size"
-
-/-- The positions as a lookup map from `n` to `n` entries. -/
-def mkMap (r : Raw) : IO (LookupMap r.n r.n) :=
-  match LookupMap.mk? r.n r.n r.positions64 with
-  | some map => pure map
-  | none => throw <| IO.userError "indirect bench: the lookup table is invalid"
-
-/-- The coordinate tensor of `n` entries at the positions `idx`, with the values `vs`. -/
-def mkCoo (n : Nat) (idx : IndexArray n) (vs : Float^[n]) : IO (CooTensor Float (Fin n)) :=
-  match CooTensor.mk? idx vs with
-  | some c => pure c
-  | none => throw <| IO.userError "indirect bench: a position is out of range"
 
 /-- Entry `i` of the permutation of a bucketing, as a number. -/
 def permutationAt {nBuckets n : Nat} (b : Bucketed nBuckets n) (i : Nat) : Nat :=
@@ -156,15 +145,11 @@ def checksum {m : Nat} (ys : Float^[m]) (t : Nat) : Float :=
       ys[(⟨m - 1, by omega⟩ : Fin m)]
   else 0.0
 
-@[noinline] def gatherU32 {n m : Nat} (xs : Float^[n]) (idx : IndexArray m) (h : idx.Bounded n) (t : Nat) :
-    IO Float :=
-  pure (checksum (Tensor.gatherAt xs idx h) t)
-
-@[noinline] def gatherU64 {n m : Nat} (xs : Float^[n]) (map : LookupMap m n) (t : Nat) : IO Float :=
+@[noinline] def gather {n m : Nat} (xs : Float^[n]) (map : LookupMap m n) (t : Nat) : IO Float :=
   pure (checksum (Tensor.gather xs map) t)
 
-@[noinline] def scatterAdd {n : Nat} (c : CooTensor Float (Fin n)) (t : Nat) : IO Float :=
-  pure (checksum c.toDense t)
+@[noinline] def scatterAdd {n : Nat} (map : LookupMap n n) (src : Float^[n]) (t : Nat) : IO Float :=
+  pure (checksum (Tensor.scatterAdd (Tensor.replicate 0.0) map src) t)
 
 @[noinline] def bucketU64 (keys : Buffer UInt64) (t : Nat) : IO Float :=
   match Tensor.bucket? nBuckets keys with
@@ -213,16 +198,13 @@ def run (args : List String) : IO Unit := do
   let r := Raw.make n
   let xs : Float^[n] := Tensor.ofFn fun i : Fin n => r.values.get! i.1
   let vs : Float^[n] := Tensor.ofFn fun i : Fin n => r.values.get! ((i.1 + n / 2) % n)
-  let ⟨idx32, h32⟩ ← mkIdx32 r
-  let ⟨idx64, _⟩ ← mkIdx64 r
-  let map ← mkMap r
-  let coo32 ← mkCoo n idx32 vs
-  let coo64 ← mkCoo n idx64 vs
+  let map32 ← mkMap32 r
+  let map64 ← mkMap64 r
   let rows : Array Row := #[
-    ⟨"gather_u32", gatherU32 xs idx32 h32⟩,
-    ⟨"gather_u64", gatherU64 xs map⟩,
-    ⟨"scatterAdd_u32", scatterAdd coo32⟩,
-    ⟨"scatterAdd_u64", scatterAdd coo64⟩,
+    ⟨"gather_u32", gather xs map32⟩,
+    ⟨"gather_u64", gather xs map64⟩,
+    ⟨"scatterAdd_u32", scatterAdd map32 vs⟩,
+    ⟨"scatterAdd_u64", scatterAdd map64 vs⟩,
     ⟨"bucket_u64", bucketU64 r.bucketKeys⟩,
     ⟨"radixSort_u32", radixSortU32 r.keys32⟩,
     ⟨"radixSort_u64", radixSortU64 r.keys64⟩]
