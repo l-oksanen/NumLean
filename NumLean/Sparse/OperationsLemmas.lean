@@ -342,7 +342,7 @@ end Check
 /-- At exact real scalars the symmetry defect is the sup norm (Mathlib's norm of `I × I → ℝ`) of the differences
 `A[i, j] - A[j, i]` over all pairs: a pair with neither entry stored contributes `0`, and a pair with one entry
 stored is seen from that one. -/
-theorem Lemmas.symmetryDefect_eq_norm [ROps R] [ToReal R] [LawfulROps R] (A : CsrMatrix R I I) :
+theorem Lemmas.symmetryDefect_eq_norm [Fintype I] [ROps R] [ToReal R] [LawfulROps R] (A : CsrMatrix R I I) :
     let D : I × I → ℝ := fun ij => toReal (A[ij.1, ij.2]) - toReal (A[ij.2, ij.1])
     toReal A.symmetryDefect = ‖D‖ := by
   unfold symmetryDefect
@@ -405,7 +405,7 @@ end Check
 /-- At exact real scalars the symmetry defect is the sup norm (Mathlib's norm of `I × I → ℝ`) of the differences
 `A[i, j] - A[j, i]` over all pairs: a pair with neither entry stored contributes `0`, and a pair with one entry
 stored is seen from that one. -/
-theorem Lemmas.symmetryDefect_eq_norm [ROps R] [ToReal R] [LawfulROps R] (A : CscMatrix R I I) :
+theorem Lemmas.symmetryDefect_eq_norm [Fintype I] [ROps R] [ToReal R] [LawfulROps R] (A : CscMatrix R I I) :
     let D : I × I → ℝ := fun ij => toReal (A[ij.1, ij.2]) - toReal (A[ij.2, ij.1])
     toReal A.symmetryDefect = ‖D‖ := by
   unfold symmetryDefect

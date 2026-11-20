@@ -251,7 +251,7 @@ variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type v} {
 
 /-- The fold of `symmetryDefect` of a CSR matrix, at exact real scalars, is the sup norm of the differences
 `toReal A[i, j] - toReal A[j, i]` over all pairs. -/
-theorem toReal_symmetryDefectFold (A : CsrMatrix R I I) :
+theorem toReal_symmetryDefectFold [Fintype I] (A : CsrMatrix R I I) :
     toReal (A.layout.foldStored 0 fun acc i j v =>
         ROps.max acc (ROps.abs (v - A[(fromFin j : I), (fromFin i : I)]))) =
       ‖fun ij : I × I => toReal (A[ij.1, ij.2]) - toReal (A[ij.2, ij.1])‖ := by
@@ -283,7 +283,7 @@ variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type v} {
 
 /-- The fold of `symmetryDefect` of a CSC matrix, at exact real scalars, is the sup norm of the differences
 `toReal A[i, j] - toReal A[j, i]` over all pairs. -/
-theorem toReal_symmetryDefectFold (A : CscMatrix R I I) :
+theorem toReal_symmetryDefectFold [Fintype I] (A : CscMatrix R I I) :
     toReal (A.layout.foldStored 0 fun acc o n v =>
         ROps.max acc (ROps.abs (v - A[(fromFin o : I), (fromFin n : I)]))) =
       ‖fun ij : I × I => toReal (A[ij.1, ij.2]) - toReal (A[ij.2, ij.1])‖ := by

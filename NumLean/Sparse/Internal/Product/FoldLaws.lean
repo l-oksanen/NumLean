@@ -24,7 +24,7 @@ variable {R : Type u} {Ks : Type} {K : Type} {nX nOuter nInner : Nat} [HasDefaul
 
 /-- The fold over the segment `o` that adds `v * y[n]` is the sum over the inner indices `j` of
 `L.get o (toFin j) * y j`. -/
-theorem foldSegment_mul_eq_sum {J : Type v} [IndexType J nInner] (L : CompressedLayout R nOuter nInner)
+theorem foldSegment_mul_eq_sum {J : Type v} [IndexType J nInner] [Fintype J] (L : CompressedLayout R nOuter nInner)
     (o : Fin nOuter) (y : J → R) :
     L.foldSegment o 0 (fun acc n v => acc + v * y (fromFin n)) =
       ∑ j : J, L.get o (toFin j) * y j := by
@@ -34,7 +34,7 @@ theorem foldSegment_mul_eq_sum {J : Type v} [IndexType J nInner] (L : Compressed
 
 /-- The fold over the entries of the inner index `n` that adds `v * y[o]` is the sum over the outer
 indices `i` of `L.get (toFin i) n * y i`. -/
-theorem foldInner_mul_eq_sum {I : Type v} [IndexType I nOuter] (L : CompressedLayout R nOuter nInner)
+theorem foldInner_mul_eq_sum {I : Type v} [IndexType I nOuter] [Fintype I] (L : CompressedLayout R nOuter nInner)
     (n : Fin nInner) (y : I → R) :
     L.foldInner n 0 (fun acc o v => acc + v * y (fromFin o)) =
       ∑ i : I, L.get (toFin i) n * y i := by

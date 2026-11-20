@@ -31,7 +31,7 @@ variable {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr (SmallTensor R h(
 /-- The fold over the segment `o` that adds the block products `v.matVecMul y[j]` is the sum over the inner
 indices `j` of the block product of the entry `L.get o (toFin j)`: a block that is not stored is `0`, and
 `SmallTensor.matVecMul 0 v = 0`. -/
-theorem foldSegment_matVecMul_eq_sum {J : Type} [IndexType J nInner]
+theorem foldSegment_matVecMul_eq_sum {J : Type} [IndexType J nInner] [Fintype J]
     (L : CompressedLayout (SmallTensor R h(m, n)) nOuter nInner) (o : Fin nOuter) (y : J → SmallTensor R h(n)) :
     L.foldSegment o 0 (fun acc j v => acc + v.matVecMul (y (fromFin j))) =
       ∑ j : J, (L.get o (toFin j)).matVecMul (y j) := by
@@ -43,7 +43,7 @@ theorem foldSegment_matVecMul_eq_sum {J : Type} [IndexType J nInner]
 /-- The fold over the entries of the inner index `n'` that adds the transposed block products
 `(transpose v).matVecMul y[i]` is the sum over the outer indices `i` of the transposed block product of the
 entry `L.get (toFin i) n'`. -/
-theorem foldInner_transpose_matVecMul_eq_sum {I : Type} [IndexType I nOuter]
+theorem foldInner_transpose_matVecMul_eq_sum {I : Type} [IndexType I nOuter] [Fintype I]
     (L : CompressedLayout (SmallTensor R h(m, n)) nOuter nInner) (n' : Fin nInner) (y : I → SmallTensor R h(m)) :
     L.foldInner n' 0 (fun acc i v => acc + (SmallTensor.transpose v).matVecMul (y (fromFin i))) =
       ∑ i : I, (SmallTensor.transpose (L.get (toFin i) n')).matVecMul (y i) := by
@@ -55,7 +55,7 @@ theorem foldInner_transpose_matVecMul_eq_sum {I : Type} [IndexType I nOuter]
 
 /-- The fold over the segment `o` that adds the block products `v.matVecMul y[j]` is, at the component
 `a`, the sum over the inner indices `j` and the components `b` of `L.get o (toFin j)[a, b] * y[j][b]`. -/
-theorem getElem_foldSegment_matVecMul {J : Type} [IndexType J nInner]
+theorem getElem_foldSegment_matVecMul {J : Type} [IndexType J nInner] [Fintype J]
     (L : CompressedLayout (SmallTensor R h(m, n)) nOuter nInner) (o : Fin nOuter) (y : J → SmallTensor R h(n))
     (a : Fin m) :
     (L.foldSegment o 0 fun acc j v => acc + v.matVecMul (y (fromFin j)))[(a : ℕ)] =
@@ -70,7 +70,7 @@ theorem getElem_foldSegment_matVecMul {J : Type} [IndexType J nInner]
 /-- The fold over the entries of the inner index `n'` that adds the transposed block products
 `(transpose v).matVecMul y[i]` is, at the component `b`, the sum over the outer indices `i` and the
 components `a` of `y[i][a] * L.get (toFin i) n'[a, b]`. -/
-theorem getElem_foldInner_transpose_matVecMul {I : Type} [IndexType I nOuter]
+theorem getElem_foldInner_transpose_matVecMul {I : Type} [IndexType I nOuter] [Fintype I]
     (L : CompressedLayout (SmallTensor R h(m, n)) nOuter nInner) (n' : Fin nInner) (y : I → SmallTensor R h(m))
     (b : Fin n) :
     (L.foldInner n' 0 fun acc i v => acc + (SmallTensor.transpose v).matVecMul (y (fromFin i)))[(b : ℕ)] =

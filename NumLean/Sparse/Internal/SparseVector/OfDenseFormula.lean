@@ -39,7 +39,7 @@ theorem length_keptPositions (n : Nat) (p : Fin n → Bool) :
   simp [keptPositions, List.sum_map_ite]
 
 /-- The number of positions of `I` with `q`, counted on the positions `fromFin k`. -/
-theorem card_filter_fromFin {I : Type v} {nI : Nat} [IndexType I nI] (q : I → Bool) :
+theorem card_filter_fromFin {I : Type v} {nI : Nat} [IndexType I nI] [Fintype I] (q : I → Bool) :
     (Finset.univ.filter fun k : Fin nI => q (fromFin k) = true).card =
       (Finset.univ.filter fun i : I => q i = true).card :=
   Finset.card_bij (fun k _ => (fromFin k : I)) (fun k hk => by simpa using hk)

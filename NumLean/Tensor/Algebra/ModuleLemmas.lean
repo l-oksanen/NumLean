@@ -267,7 +267,7 @@ open scoped Bridge in
 variable [HasDefaultFlatRepr K Ks] [RingOps K] [Star K] [TensorRingOps Ks K] [LawfulRingOps K]
   [LawfulTensorRingOps Ks K] in
 /-- `Tensor.dot` as a sum over the entries and their flat components. -/
-theorem Lemmas.dot_eq_sum_getComp (x y : Tensor X I) :
+theorem Lemmas.dot_eq_sum_getComp [Fintype I] (x y : Tensor X I) :
     x.dot (R := K) y =
       ∑ i : I, ∑ j : Fin nX,
         star (HasFlatRepr.getComp (Ks := Ks) x[i] j.1 j.2) *

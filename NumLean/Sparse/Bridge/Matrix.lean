@@ -64,18 +64,18 @@ namespace CsrMatrix
   rw [Tensor.Lemmas.matrixEquiv_apply]; exact Lemmas.getElem_toDense A i j
 
 /-- `A *ᵥ x` is `Matrix.mulVec` of the matrix of `A`. -/
-theorem Lemmas.matrixEquiv_mulVec (A : CsrMatrix R I J) (x : Tensor R J) :
+theorem Lemmas.matrixEquiv_mulVec [Fintype J] (A : CsrMatrix R I J) (x : Tensor R J) :
     Tensor.linearEquivFun (A *ᵥ x) = (Tensor.matrixEquiv (toDense A)).mulVec (Tensor.linearEquivFun x) := by
   rw [← Tensor.Lemmas.matrixEquiv_mulVec, Lemmas.toDense_matVecMul]
 
 /-- `x *ᵥ A` is `Matrix.vecMul` of the matrix of `A`. -/
-theorem Lemmas.matrixEquiv_vecMul (x : Tensor R I) (A : CsrMatrix R I J) :
+theorem Lemmas.matrixEquiv_vecMul [Fintype I] (x : Tensor R I) (A : CsrMatrix R I J) :
     Tensor.linearEquivFun (x *ᵥ A) =
       Matrix.vecMul (Tensor.linearEquivFun x) (Tensor.matrixEquiv (toDense A)) := by
   rw [← Tensor.Lemmas.matrixEquiv_vecMul, Lemmas.vecMatMul_toDense]
 
 /-- `A *ᵥ B` is the matrix product with the matrix of `A`. -/
-theorem Lemmas.matrixEquiv_mul (A : CsrMatrix R I J) (B : R^[J, L]) :
+theorem Lemmas.matrixEquiv_mul [Fintype J] (A : CsrMatrix R I J) (B : R^[J, L]) :
     Tensor.matrixEquiv (A *ᵥ B) = Tensor.matrixEquiv (toDense A) * Tensor.matrixEquiv B := by
   rw [← Tensor.Lemmas.matrixEquiv_mul, Lemmas.toDense_matMul]
 
@@ -113,8 +113,10 @@ theorem Lemmas.matrixEquiv_submatrix (A : CsrMatrix R I J) (rows : SparseVector.
 def matVecMulLinearMap (A : CsrMatrix R I J) : Tensor R J →ₗ[R] Tensor R I where
   toFun x := A *ᵥ x
   map_add' x y := Tensor.linearEquivFun.injective (by
+    let := IndexType.fintype J
     simp only [Lemmas.matrixEquiv_mulVec, map_add, Matrix.mulVec_add])
   map_smul' c x := Tensor.linearEquivFun.injective (by
+    let := IndexType.fintype J
     simp only [Lemmas.matrixEquiv_mulVec, map_smul, Matrix.mulVec_smul, RingHom.id_apply])
 
 @[simp] theorem Lemmas.coe_matVecMulLinearMap (A : CsrMatrix R I J) :
@@ -130,18 +132,18 @@ namespace CscMatrix
   rw [Tensor.Lemmas.matrixEquiv_apply]; exact Lemmas.getElem_toDense A i j
 
 /-- `A *ᵥ x` is `Matrix.mulVec` of the matrix of `A`. -/
-theorem Lemmas.matrixEquiv_mulVec (A : CscMatrix R I J) (x : Tensor R J) :
+theorem Lemmas.matrixEquiv_mulVec [Fintype J] (A : CscMatrix R I J) (x : Tensor R J) :
     Tensor.linearEquivFun (A *ᵥ x) = (Tensor.matrixEquiv (toDense A)).mulVec (Tensor.linearEquivFun x) := by
   rw [← Tensor.Lemmas.matrixEquiv_mulVec, Lemmas.toDense_matVecMul]
 
 /-- `x *ᵥ A` is `Matrix.vecMul` of the matrix of `A`. -/
-theorem Lemmas.matrixEquiv_vecMul (x : Tensor R I) (A : CscMatrix R I J) :
+theorem Lemmas.matrixEquiv_vecMul [Fintype I] (x : Tensor R I) (A : CscMatrix R I J) :
     Tensor.linearEquivFun (x *ᵥ A) =
       Matrix.vecMul (Tensor.linearEquivFun x) (Tensor.matrixEquiv (toDense A)) := by
   rw [← Tensor.Lemmas.matrixEquiv_vecMul, Lemmas.vecMatMul_toDense]
 
 /-- `A *ᵥ B` is the matrix product with the matrix of `A`. -/
-theorem Lemmas.matrixEquiv_mul (A : CscMatrix R I J) (B : R^[J, L]) :
+theorem Lemmas.matrixEquiv_mul [Fintype J] (A : CscMatrix R I J) (B : R^[J, L]) :
     Tensor.matrixEquiv (A *ᵥ B) = Tensor.matrixEquiv (toDense A) * Tensor.matrixEquiv B := by
   rw [← Tensor.Lemmas.matrixEquiv_mul, Lemmas.toDense_matMul]
 
@@ -179,8 +181,10 @@ theorem Lemmas.matrixEquiv_submatrix (A : CscMatrix R I J) (rows : SparseVector.
 def matVecMulLinearMap (A : CscMatrix R I J) : Tensor R J →ₗ[R] Tensor R I where
   toFun x := A *ᵥ x
   map_add' x y := Tensor.linearEquivFun.injective (by
+    let := IndexType.fintype J
     simp only [Lemmas.matrixEquiv_mulVec, map_add, Matrix.mulVec_add])
   map_smul' c x := Tensor.linearEquivFun.injective (by
+    let := IndexType.fintype J
     simp only [Lemmas.matrixEquiv_mulVec, map_smul, Matrix.mulVec_smul, RingHom.id_apply])
 
 @[simp] theorem Lemmas.coe_matVecMulLinearMap (A : CscMatrix R I J) :

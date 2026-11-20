@@ -79,7 +79,7 @@ theorem findSorted_eq_some_iff (x : SparseVector X I) (i : I) (k : Fin x.nnz) :
 
 omit [Zero X] in
 /-- The number of stored entries of `ofDense x` is the number of entries of `x` that are not `0`. -/
-theorem nnz_ofDense [Zero X] [BEq X] (x : Tensor X I) :
+theorem nnz_ofDense [Fintype I] [Zero X] [BEq X] (x : Tensor X I) :
     (ofDense x).nnz = (Finset.univ.filter fun i : I => !(x[i] == 0) = true).card := by
   unfold ofDense
   exact (Pattern.nnz_filter _).trans (Internal.card_filter_fromFin fun i : I => !(x[i] == 0))

@@ -29,7 +29,7 @@ variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [CommRing R] [
 namespace CsrMatrix
 
 /-- `xᵀ (A y)` is `∑ i, ∑ j, x[i] * A[i, j] * y[j]`. -/
-theorem Lemmas.dotProduct_matVecMul_eq_sum (A : CsrMatrix R I I) (x y : Tensor R I) :
+theorem Lemmas.dotProduct_matVecMul_eq_sum [Fintype I] (A : CsrMatrix R I I) (x y : Tensor R I) :
     Tensor.linearEquivFun x ⬝ᵥ Tensor.linearEquivFun (A *ᵥ y) =
       ∑ i : I, ∑ j : I, x[i] * A[i, j] * y[j] := by
   rw [Lemmas.matrixEquiv_mulVec]
@@ -47,7 +47,7 @@ theorem Lemmas.isHermitian_of_isSymmetric (A : CsrMatrix ℝ I I) (h : A.IsSymme
 /-- The symmetry of `matVecMulLinearMap` (`Lemmas.coe_matVecMulLinearMap`) for `dotProduct`:
 `(A x) · y = x · (A y)`
 when the matrix of `A` is Hermitian. -/
-theorem Lemmas.dotProduct_matVecMul_comm (A : CsrMatrix ℝ I I)
+theorem Lemmas.dotProduct_matVecMul_comm [Fintype I] (A : CsrMatrix ℝ I I)
     (h : (Tensor.matrixEquiv (toDense A)).IsHermitian) (x y : Tensor ℝ I) :
     Tensor.linearEquivFun (A *ᵥ x) ⬝ᵥ Tensor.linearEquivFun y =
       Tensor.linearEquivFun x ⬝ᵥ Tensor.linearEquivFun (A *ᵥ y) := by
@@ -58,7 +58,7 @@ theorem Lemmas.dotProduct_matVecMul_comm (A : CsrMatrix ℝ I I)
   rw [← Matrix.vecMul_transpose, hT]
 
 /-- A positive definite matrix of `A` gives a positive form: `0 < xᵀ (A x)` for `x ≠ 0`. -/
-theorem Lemmas.dotProduct_matVecMul_pos (A : CsrMatrix ℝ I I)
+theorem Lemmas.dotProduct_matVecMul_pos [Fintype I] (A : CsrMatrix ℝ I I)
     (h : (Tensor.matrixEquiv (toDense A)).PosDef) (x : Tensor ℝ I) (hx : x ≠ 0) :
     0 < Tensor.linearEquivFun x ⬝ᵥ Tensor.linearEquivFun (A *ᵥ x) := by
   rw [Lemmas.matrixEquiv_mulVec]
@@ -77,7 +77,7 @@ end CsrMatrix
 namespace CscMatrix
 
 /-- `xᵀ (A y)` is `∑ i, ∑ j, x[i] * A[i, j] * y[j]`. -/
-theorem Lemmas.dotProduct_matVecMul_eq_sum (A : CscMatrix R I I) (x y : Tensor R I) :
+theorem Lemmas.dotProduct_matVecMul_eq_sum [Fintype I] (A : CscMatrix R I I) (x y : Tensor R I) :
     Tensor.linearEquivFun x ⬝ᵥ Tensor.linearEquivFun (A *ᵥ y) =
       ∑ i : I, ∑ j : I, x[i] * A[i, j] * y[j] := by
   rw [Lemmas.matrixEquiv_mulVec]
@@ -95,7 +95,7 @@ theorem Lemmas.isHermitian_of_isSymmetric (A : CscMatrix ℝ I I) (h : A.IsSymme
 /-- The symmetry of `matVecMulLinearMap` (`Lemmas.coe_matVecMulLinearMap`) for `dotProduct`:
 `(A x) · y = x · (A y)`
 when the matrix of `A` is Hermitian. -/
-theorem Lemmas.dotProduct_matVecMul_comm (A : CscMatrix ℝ I I)
+theorem Lemmas.dotProduct_matVecMul_comm [Fintype I] (A : CscMatrix ℝ I I)
     (h : (Tensor.matrixEquiv (toDense A)).IsHermitian) (x y : Tensor ℝ I) :
     Tensor.linearEquivFun (A *ᵥ x) ⬝ᵥ Tensor.linearEquivFun y =
       Tensor.linearEquivFun x ⬝ᵥ Tensor.linearEquivFun (A *ᵥ y) := by
@@ -106,7 +106,7 @@ theorem Lemmas.dotProduct_matVecMul_comm (A : CscMatrix ℝ I I)
   rw [← Matrix.vecMul_transpose, hT]
 
 /-- A positive definite matrix of `A` gives a positive form: `0 < xᵀ (A x)` for `x ≠ 0`. -/
-theorem Lemmas.dotProduct_matVecMul_pos (A : CscMatrix ℝ I I)
+theorem Lemmas.dotProduct_matVecMul_pos [Fintype I] (A : CscMatrix ℝ I I)
     (h : (Tensor.matrixEquiv (toDense A)).PosDef) (x : Tensor ℝ I) (hx : x ≠ 0) :
     0 < Tensor.linearEquivFun x ⬝ᵥ Tensor.linearEquivFun (A *ᵥ x) := by
   rw [Lemmas.matrixEquiv_mulVec]

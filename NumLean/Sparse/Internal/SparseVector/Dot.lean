@@ -40,6 +40,7 @@ theorem dot_gatherAt_eq_dot [Zero X] [HasFlatRepr.LawfulZero X Ks] (hstar : star
     (hd : ∀ k : Fin m, d[(fromFin ⟨idx[k], hb k⟩ : I)] = v[k])
     (hz : ∀ i : I, (∀ k : Fin m, idx[k] ≠ (toFin i).1) → d[i] = 0) :
     v.dot (R := K) ((y.reindex (J := Fin nI) rfl).gatherAt idx hb) = d.dot (R := K) y := by
+  let := IndexType.fintype I
   rw [Tensor.Lemmas.dot_eq_sum_getComp, Tensor.Lemmas.dot_eq_sum_getComp]
   refine Fintype.sum_of_injective (fun k : Fin m => (fromFin ⟨idx[k], hb k⟩ : I)) ?_ _ _ ?_ ?_
   · intro a b h

@@ -48,21 +48,21 @@ section Sum
 variable [CommRing R]
 
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. The entries that are not stored contribute `0`. -/
-theorem getElem_matVecMul (A : CsrMatrix R I J) (x : Tensor R J) (i : I) :
+theorem getElem_matVecMul [Fintype J] (A : CsrMatrix R I J) (x : Tensor R J) (i : I) :
     (A *ᵥ x)[i] = ∑ j : J, A[i, j] * x[j] := by
   show (matVecMul A x)[i] = _
   rw [matVecMul, Tensor.Lemmas.getElem_ofFn, CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun j => x[j])]
   rfl
 
 /-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[i, j]`. The entries that are not stored contribute `0`. -/
-theorem getElem_vecMatMul (x : Tensor R I) (A : CsrMatrix R I J) (j : J) :
+theorem getElem_vecMatMul [Fintype I] (x : Tensor R I) (A : CsrMatrix R I J) (j : J) :
     (x *ᵥ A)[j] = ∑ i : I, x[i] * A[i, j] := by
   show (vecMatMul x A)[j] = _
   rw [vecMatMul, Tensor.Lemmas.getElem_ofFn, CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun i => x[i])]
   exact Finset.sum_congr rfl fun i _ => mul_comm _ _
 
 /-- Entry `(i, l)` of `A *ᵥ B` is `∑ j, A[i, j] * B[j, l]`. The entries that are not stored contribute `0`. -/
-theorem getElem_matMul (A : CsrMatrix R I J) (B : R^[J, L]) (i : I) (l : L) :
+theorem getElem_matMul [Fintype J] (A : CsrMatrix R I J) (B : R^[J, L]) (i : I) (l : L) :
     (A *ᵥ B)[i, l] = ∑ j : J, A[i, j] * B[j, l] := by
   show (matMul A B)[(i, l)] = _
   rw [matMul, Tensor.Lemmas.getElem_ofFn, CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun j => B[(j, l)])]
@@ -111,18 +111,21 @@ variable [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
 /-- The dense product of `toDense A` with `x` is the product with `A`. -/
 theorem toDense_matVecMul (A : CsrMatrix R I J) (x : Tensor R J) : toDense A *ᵥ x = A *ᵥ x :=
   Tensor.Lemmas.ext fun i => by
+    let := IndexType.fintype J
     rw [Tensor.Lemmas.getElem_matVecMul, getElem_matVecMul]
     exact Finset.sum_congr rfl fun j _ => by rw [getElem_toDense]
 
 /-- The dense product of `x` with `toDense A` is the product with `A`. -/
 theorem vecMatMul_toDense (x : Tensor R I) (A : CsrMatrix R I J) : x *ᵥ toDense A = x *ᵥ A :=
   Tensor.Lemmas.ext fun j => by
+    let := IndexType.fintype I
     rw [Tensor.Lemmas.getElem_vecMatMul, getElem_vecMatMul]
     exact Finset.sum_congr rfl fun i _ => by rw [getElem_toDense]
 
 /-- The dense product of `toDense A` with `B` is the product with `A`. -/
 theorem toDense_matMul (A : CsrMatrix R I J) (B : R^[J, L]) : toDense A *ᵥ B = A *ᵥ B :=
   Tensor.Lemmas.ext fun (i, l) => by
+    let := IndexType.fintype J
     rw [Tensor.Lemmas.getElem_matMul, getElem_matMul]
     exact Finset.sum_congr rfl fun j _ => by rw [getElem_toDense]
 
@@ -139,21 +142,21 @@ section Sum
 variable [CommRing R]
 
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. The entries that are not stored contribute `0`. -/
-theorem getElem_matVecMul (A : CscMatrix R I J) (x : Tensor R J) (i : I) :
+theorem getElem_matVecMul [Fintype J] (A : CscMatrix R I J) (x : Tensor R J) (i : I) :
     (A *ᵥ x)[i] = ∑ j : J, A[i, j] * x[j] := by
   show (matVecMul A x)[i] = _
   rw [matVecMul, Tensor.Lemmas.getElem_ofFn, CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun j => x[j])]
   rfl
 
 /-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[i, j]`. The entries that are not stored contribute `0`. -/
-theorem getElem_vecMatMul (x : Tensor R I) (A : CscMatrix R I J) (j : J) :
+theorem getElem_vecMatMul [Fintype I] (x : Tensor R I) (A : CscMatrix R I J) (j : J) :
     (x *ᵥ A)[j] = ∑ i : I, x[i] * A[i, j] := by
   show (vecMatMul x A)[j] = _
   rw [vecMatMul, Tensor.Lemmas.getElem_ofFn, CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun i => x[i])]
   exact Finset.sum_congr rfl fun i _ => mul_comm _ _
 
 /-- Entry `(i, l)` of `A *ᵥ B` is `∑ j, A[i, j] * B[j, l]`. The entries that are not stored contribute `0`. -/
-theorem getElem_matMul (A : CscMatrix R I J) (B : R^[J, L]) (i : I) (l : L) :
+theorem getElem_matMul [Fintype J] (A : CscMatrix R I J) (B : R^[J, L]) (i : I) (l : L) :
     (A *ᵥ B)[i, l] = ∑ j : J, A[i, j] * B[j, l] := by
   show (matMul A B)[(i, l)] = _
   rw [matMul, Tensor.Lemmas.getElem_ofFn, CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun j => B[(j, l)])]
@@ -202,18 +205,21 @@ variable [CommRing R] [Star R] [TensorRingOps Rs R] [LawfulTensorRingOps Rs R]
 /-- The dense product of `toDense A` with `x` is the product with `A`. -/
 theorem toDense_matVecMul (A : CscMatrix R I J) (x : Tensor R J) : toDense A *ᵥ x = A *ᵥ x :=
   Tensor.Lemmas.ext fun i => by
+    let := IndexType.fintype J
     rw [Tensor.Lemmas.getElem_matVecMul, getElem_matVecMul]
     exact Finset.sum_congr rfl fun j _ => by rw [getElem_toDense]
 
 /-- The dense product of `x` with `toDense A` is the product with `A`. -/
 theorem vecMatMul_toDense (x : Tensor R I) (A : CscMatrix R I J) : x *ᵥ toDense A = x *ᵥ A :=
   Tensor.Lemmas.ext fun j => by
+    let := IndexType.fintype I
     rw [Tensor.Lemmas.getElem_vecMatMul, getElem_vecMatMul]
     exact Finset.sum_congr rfl fun i _ => by rw [getElem_toDense]
 
 /-- The dense product of `toDense A` with `B` is the product with `A`. -/
 theorem toDense_matMul (A : CscMatrix R I J) (B : R^[J, L]) : toDense A *ᵥ B = A *ᵥ B :=
   Tensor.Lemmas.ext fun (i, l) => by
+    let := IndexType.fintype J
     rw [Tensor.Lemmas.getElem_matMul, getElem_matMul]
     exact Finset.sum_congr rfl fun j _ => by rw [getElem_toDense]
 
@@ -246,7 +252,7 @@ variable [CommRing R]
 
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j].matVecMul x[j]`, the sum of the block products over all columns. The
 blocks that are not stored contribute `0`. -/
-theorem getElem_blockMatVecMul (A : CsrMatrix R^⟦m, n⟧ I J)
+theorem getElem_blockMatVecMul [Fintype J] (A : CsrMatrix R^⟦m, n⟧ I J)
     (x : R^⟦n⟧^[J]) (i : I) :
     (A *ᵥ x)[i] = ∑ j : J, (A[i, j]).matVecMul x[j] := by
   show (blockMatVecMul A x)[i] = _
@@ -255,7 +261,7 @@ theorem getElem_blockMatVecMul (A : CsrMatrix R^⟦m, n⟧ I J)
 
 /-- Entry `j` of `x *ᵥ A` is `∑ i, (SmallTensor.transpose A[i, j]).matVecMul x[i]`, the sum of the transposed
 block products over all rows. The blocks that are not stored contribute `0`. -/
-theorem getElem_blockVecMatMul (x : R^⟦m⟧^[I])
+theorem getElem_blockVecMatMul [Fintype I] (x : R^⟦m⟧^[I])
     (A : CsrMatrix R^⟦m, n⟧ I J) (j : J) :
     (x *ᵥ A)[j] = ∑ i : I, (SmallTensor.transpose (A[i, j])).matVecMul x[i] := by
   show (blockVecMatMul x A)[j] = _
@@ -337,6 +343,7 @@ theorem toDense_expandBlocks_blockMatVecMul (A : CsrMatrix R^⟦m, n⟧ I J)
     toDense A.expandBlocks *ᵥ (Tensor.toTensors (J := Fin n) x).uncurry =
       (Tensor.toTensors (J := Fin m) (A *ᵥ x)).uncurry :=
   Tensor.Lemmas.ext fun (i, a) => by
+    let := IndexType.fintype J
     rw [Tensor.Lemmas.getElem_matVecMul, Fintype.sum_prod_type, Tensor.Lemmas.getElem_uncurry,
       Tensor.Lemmas.getElem_toTensors, SmallTensor.Lemmas.getElem_toTensor, getElem_blockMatVecMul_eq_foldSegment]
     refine (Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun b _ => ?_).trans
@@ -353,6 +360,7 @@ theorem blockVecMatMul_toDense_expandBlocks (x : R^⟦m⟧^[I])
     (Tensor.toTensors (J := Fin m) x).uncurry *ᵥ toDense A.expandBlocks =
       (Tensor.toTensors (J := Fin n) (x *ᵥ A)).uncurry :=
   Tensor.Lemmas.ext fun (j, b) => by
+    let := IndexType.fintype I
     rw [Tensor.Lemmas.getElem_vecMatMul, Fintype.sum_prod_type, Tensor.Lemmas.getElem_uncurry,
       Tensor.Lemmas.getElem_toTensors, SmallTensor.Lemmas.getElem_toTensor, getElem_blockVecMatMul_eq_foldInner]
     refine (Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun a _ => ?_).trans
