@@ -257,7 +257,7 @@ theorem Lemmas.get_eq_getElem_toLinear [Zero X] (L : CompressedLayout X nOuter n
     (n : Fin nInner) :
     L.get o n =
       (⟨L.pattern.toLinear, L.values⟩ : SparseVector X (Fin nOuter × Fin nInner))[(o, n)] := by
-  rw [SparseVector.getElem_eq_get, SparseVector.get, CompressedLayout.Lemmas.get_eq_entry]
+  rw [SparseVector.getElem_eq_get, SparseVector.Internal.get_eq_entry, CompressedLayout.Lemmas.get_eq_entry]
   exact congrArg _ (CompressedPattern.Lemmas.findSorted_toLinear L.pattern o n).symm
 
 /-- The compressed layout of a sparse vector over `Fin nOuter × Fin nInner` with the linear pattern
@@ -272,7 +272,7 @@ theorem Lemmas.get_ofLinear [Zero X] (q : SparseVector.Pattern (nOuter * nInner)
     (values : Tensor X (Fin q.nnz)) (o : Fin nOuter) (n : Fin nInner) :
     (ofLinear q values).get o n =
       (⟨q, values⟩ : SparseVector X (Fin nOuter × Fin nInner))[(o, n)] := by
-  rw [SparseVector.getElem_eq_get, SparseVector.get, CompressedLayout.Lemmas.get_eq_entry]
+  rw [SparseVector.getElem_eq_get, SparseVector.Internal.get_eq_entry, CompressedLayout.Lemmas.get_eq_entry]
   refine congrArg _ ((CompressedPattern.Lemmas.findSorted_toLinear (CompressedPattern.ofLinear q) o n).symm.trans ?_)
   exact congrArg (fun x : IndexArray q.nnz => x.findSorted 0 q.nnz (n.1 + nInner * o.1))
     (CompressedPattern.Lemmas.indices_toLinear_ofLinear q)

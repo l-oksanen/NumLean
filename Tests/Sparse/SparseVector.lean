@@ -60,6 +60,17 @@ example : (SparseVector.ofDense dense).nnz =
 example (x : Tensor UInt64 (Fin 5)) : SparseVector.toDense (SparseVector.ofDense x) = x :=
   SparseVector.toDense_ofDense x
 
+-- the definitions are the formulas; compiled code runs the kernels
+example (x : SparseVector Float64 (Fin 5)) : SparseVector.toDense x = Tensor.ofFn fun i => x[i] := by
+  unfold SparseVector.toDense; rfl
+
+example (x : Tensor Float64 (Fin 5)) :
+    (SparseVector.ofDense x).pattern = SparseVector.Pattern.filter 5 fun k => !(x[k] == 0) := by
+  unfold SparseVector.ofDense; rfl
+
+example : @SparseVector.toDense = @SparseVector.toDenseImpl := SparseVector.Lemmas.toDense_eq_toDenseImpl
+example : @SparseVector.ofDense = @SparseVector.ofDenseImpl := SparseVector.Lemmas.ofDense_eq_ofDenseImpl
+
 -- the dot product with a dense vector over the exact scalars `ℝ` and `ℂ`
 example (x : SparseVector ℝ (Fin 5)) (y : Tensor ℝ (Fin 5)) :
     x.dot y = (SparseVector.toDense x).dot y :=

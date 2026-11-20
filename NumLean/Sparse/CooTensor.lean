@@ -229,7 +229,7 @@ def toSparseVector (x : CooTensor X I) : SparseVector X I :=
 /-- The entry of the sparse vector is the sum of the entries of `x` at the index. Exact. -/
 theorem getElem_toSparseVector (x : CooTensor X I) (i : I) :
     (toSparseVector x)[i] = (toDense x)[i] := by
-  rw [SparseVector.getElem_eq_get, SparseVector.get]
+  rw [SparseVector.getElem_eq_get, SparseVector.Internal.get_eq_entry]
   refine Internal.entry_findSorted _ (sorted_compress x) _ _ _ (fun j hj => ?_) (fun h => ?_)
   · exact (getElem_values_compress x j).trans
       (by rw [IndexType.fromFin_eq_of_val i _ ((compress x).bounded j) hj])

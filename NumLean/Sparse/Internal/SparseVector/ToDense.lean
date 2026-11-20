@@ -94,7 +94,7 @@ theorem toDenseArray_eq (p : Pattern nI) (values : Tensor X (Fin p.nnz)) (s : St
 
 /-- The dense vector of a pattern and its values: the size rule and one match on the storage of the
 indices, whose branch runs `toDenseArray`. The function passed to `withStorage` is one call.
-`SparseVector.toDense` is this definition. -/
+`SparseVector.toDenseImpl`, the run-time body of `SparseVector.toDense`, is this definition. -/
 @[inline] def toDense (p : Pattern nI) (values : Tensor X (Fin p.nnz)) : Tensor X I :=
   withStorage p.indices (fun _ => toDenseFormula p values)
     (fun s hs _ hlx => toDenseArray p values s hs hlx)

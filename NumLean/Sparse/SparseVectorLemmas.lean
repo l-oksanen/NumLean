@@ -26,14 +26,12 @@ theorem getElem_index (x : SparseVector X I) (k : Fin x.nnz) :
     x[(fromFin ⟨x.indices[k], x.pattern.bounded k⟩ : I)] = x.values[k] := by
   rw [getElem_eq_get, get, IndexType.toFin_fromFin,
     IndexArray.Lemmas.findSorted_getElem x.pattern.sorted k (Nat.zero_le _) k.2]
-  rfl
 
 /-- A position that is no stored position holds `0`. -/
 theorem getElem_of_forall_ne (x : SparseVector X I) (i : I)
     (h : ∀ k : Fin x.nnz, x.indices[k] ≠ (toFin i).1) : x[i] = 0 := by
   rw [getElem_eq_get, get,
     IndexArray.Lemmas.findSorted_eq_none_of_forall_ne x.pattern.sorted _ fun k _ _ => h k]
-  rfl
 
 omit [Zero X] in
 /-- The search finds the position `k` exactly when `indices[k]` is the position `i`. -/
@@ -45,10 +43,9 @@ theorem findSorted_eq_some_iff (x : SparseVector X I) (i : I) (k : Fin x.nnz) :
 omit [Zero X] in
 /-- The number of stored entries of `ofDense x` is the number of entries of `x` that are not `0`. -/
 theorem nnz_ofDense [Zero X] [BEq X] (x : Tensor X I) :
-    (ofDense x).nnz = (Finset.univ.filter fun i : I => !(x[i] == 0) = true).card :=
-  (congrArg SparseVector.nnz (ofDense_eq x)).trans
-    ((Internal.length_keptPositions nI _).trans
-      (Internal.card_filter_fromFin fun i : I => !(x[i] == 0)))
+    (ofDense x).nnz = (Finset.univ.filter fun i : I => !(x[i] == 0) = true).card := by
+  unfold ofDense
+  exact (Lemmas.Pattern.nnz_filter _).trans (Internal.card_filter_fromFin fun i : I => !(x[i] == 0))
 
 omit [Zero X] in
 theorem mk?_eq_some {k : Nat} (indices : IndexArray k) (values : Tensor X (Fin k))

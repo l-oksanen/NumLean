@@ -68,7 +68,7 @@ theorem Internal.get_submatrixFormula [Zero X] (L : CompressedLayout X nOuter nI
     (outerSel : SparseVector.Pattern nOuter) (innerSel : SparseVector.Pattern nInner)
     (o' : Fin outerSel.nnz) (n' : Fin innerSel.nnz) :
     (Internal.submatrixFormula L outerSel innerSel).get o' n' = L.get outerSel[o'] innerSel[n'] := by
-  rw [Internal.submatrixFormula, CompressedLayout.Lemmas.get_ofLinear, SparseVector.getElem_eq_get, SparseVector.get]
+  rw [Internal.submatrixFormula, CompressedLayout.Lemmas.get_ofLinear, SparseVector.getElem_eq_get, SparseVector.Internal.get_eq_entry]
   obtain ⟨hn, ho⟩ := Internal.divNat_modNat_toFin n' o'
   refine CooTensor.Internal.entry_findSorted _ (sorted_keptIndices _ _) _ _ _
     (fun j hj => ?_) (fun h => ?_)

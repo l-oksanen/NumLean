@@ -2520,6 +2520,8 @@ detail appends it there.
 
 s5: `Tensor.radixSortAt?` (a one-line call of `Tensor.Internal.radixSortAt?`, with the `IndexInteger.Store` argument and the `USize`-free but store-level law) is deleted from `Tensor/RadixSort.lean`; callers use `Tensor.Internal.radixSortAt?`. `Tensor.radixSortAt?_spec` is deleted; callers use `Tensor.Internal.radixSortAt?_spec` (the same statement, already in `Tensor/Internal/RadixSortSpec.lean`).
 
+s8: `SparseVector.ofDense_eq` (it named `Internal.keptPositions`, `keptIndices`, `sorted_keptIndices`, `bounded_keptIndices`) is deleted: `ofDense`'s body is now its formula on `Pattern.filter`, so `unfold ofDense` gives it. `toDense_ofDense` and `nnz_ofDense` are proved from the body (`Lemmas.Pattern.val_getElem_filter`, `nnz_filter`).
+
 #### 2. Moved and renamed declarations
 
 Old full name → new full name, file. (Appended by the steps.)
@@ -2564,6 +2566,13 @@ s7 (`SparseVector.Pattern`). `SV.Lemmas.Pattern` is `NumLean.SparseVector.Lemmas
 
 s4 (additions, item 6; no renames): `IndexArray.ofFn?`, `IndexArray.map?` (`Storage/IndexArray.lean`), `Tensor.gatherAt?` (`Tensor/Indirect.lean`), with `IndexArray.Lemmas.ofFn?_eq_some`, `ofFn?_eq_none`, `map?_eq_some`, `map?_eq_none` (`Storage/IndexArrayLemmas.lean`) and `Tensor.Lemmas.gatherAt?_eq_some`, `gatherAt?_eq_none` (`Tensor/IndirectLemmas.lean`). Tests: `Tests/Storage/IndexArray.lean`, `Tests/Tensor/Gather.lean` (examples), `Tests/Storage/IndexArrayRun.lean` (`checkChecked`), `Tests/Tensor/GatherRun.lean` (`checkChecked`).
 
+s8 (item 2 for `SparseVector.get`, `toDense`, `ofDense`, record 4(a)). No rename. Changed bodies and new declarations, all in `Sparse/SparseVector.lean`:
+
+- `SparseVector.get x i` is `match x.indices.findSorted 0 x.nnz (toFin i).1 with | some k => x.values[k] | none => 0` (no `Tensor.Internal.entry`); `Internal.getCold` is the same match (the body of `get` written out, `@[noinline]`, borrowed). `getImpl` and `get_eq_getImpl` stay. The match is not defeq to `Tensor.Internal.entry` (two matchers, stuck on `findSorted`), so the new `SparseVector.Internal.get_eq_entry : x.get i = Tensor.Internal.entry x.values (x.indices.findSorted 0 x.nnz (toFin i).1)` (right after `getImpl`, used by `get_eq_getImpl` and by the proofs that state kernels with `entry`) bridges it, as `CompressedLayout.Lemmas.get_eq_entry` does since s6. Its statement names `Tensor.Internal.entry`, so it is an `Internal.` theorem; s10 moves it out of tier 1 with the other theorems. The proofs that unfolded `SparseVector.get` to `entry` rewrite with it: `toDense_smul`, `toDense_neg`, `toDense_addSamePattern`, `axpy_eq`, `toDense_add` (`SparseVector.lean`), `CooTensor.getElem_toSparseVector`, `CompressedLayout.Lemmas.getElem_segment`, `get_eq_getElem_toLinear`, `get_ofLinear`, `CompressedLayout.Internal.get_toFin_ofLinear`, `CsrMatrix.Internal.toDense_ofSparseVector`, `CompressedLayout.Internal.get_compressByInnerFormula`, `get_submatrixFormula`, and `CompressedLayout.Internal.get_toFin_eq_getElem_toLinear` (`Sparse/Internal/CsrMatrix/ToDense.lean`).
+- `SparseVector.toDense x := Tensor.ofFn fun i => x[i]`; new `SparseVector.toDenseImpl` (`@[inline]`, `Internal.toDense x.pattern x.values`) and `@[csimp] SparseVector.Lemmas.toDense_eq_toDenseImpl : @toDense = @toDenseImpl` (from `Internal.getElem_toDense` and `get_eq_entry`). `getElem_toDense` is now `Tensor.Lemmas.getElem_ofFn`.
+- `SparseVector.ofDense x := let p := Pattern.filter nI fun k => !(x[(fromFin k : I)] == 0); ⟨p, Tensor.ofFn fun j => x[(fromFin p[j] : I)]⟩` (no longer `@[inline]`); new `SparseVector.ofDenseImpl` (`@[inline]`, `⟨(Internal.ofDense x).1, (Internal.ofDense x).2⟩`) and `@[csimp] SparseVector.Lemmas.ofDense_eq_ofDenseImpl : @ofDense = @ofDenseImpl` (from `Internal.ofDense_eq`: the patterns agree by definition, the values by `val_getElem_filter`). The dispatches keep `Internal.toDenseFormula`/`ofDenseFormula` as cold branch.
+- Tests: `Tests/IR/SparseVectorIR.lean`'s `toDenseProbe`/`ofDenseProbe` call the tier-1 `SparseVector.toDense`/`ofDense` (so the IR is that of the csimp route; `ofDenseProbe` returns a `SparseVector`), assertions unchanged. `Tests/Sparse/SparseVector.lean` has examples of the two formulas and the two csimp lemmas.
+
 #### 3. Moved, renamed and deleted files
 
 (Appended by the steps.)
@@ -2577,6 +2586,8 @@ s5: moved with `scripts/mv`: `NumLean/Interface/ArrayTypeScatter.lean` → `NumL
 s6: deleted `NumLean/Sparse/Internal/Compressed/Algebra.lean` (the instances to `Tensor/Compressed.lean`, the four laws to `Tensor/CompressedLemmas.lean`). `Tensor/Compressed.lean` imports `Tensor.Algebra.Ops` and no longer `Storage.Internal.IndexArray.Raw` and `Tensor.Internal.Compressed.Entry`; `Tensor/CompressedLemmas.lean` imports `Tensor.Algebra.ModuleLemmas`, `Storage.HasFlatRepr.Lawful` and `Tensor.Internal.Compressed.Entry`; `Tensor/Internal/Compressed/Get.lean` imports `Storage.Internal.IndexArray.Raw`; `Tensor/Internal/Compressed/SegmentLoop.lean` and `Sparse/CsrMatrix.lean` import `Tensor.CompressedLemmas`. `NumLean/Sparse.lean`, `CsrMatrix.lean` and `CscMatrix.lean` no longer import the deleted file. `AGENTS.md` is regenerated. Nothing in `NumLean/Tensor` imports `NumLean.Sparse`.
 
 s7: new `NumLean/Sparse/SparseVectorPatternLemmas.lean` and `NumLean/Sparse/Internal/SparseVector/Sorted.lean`; `Sparse/SparseVectorPattern.lean` imports `Internal.SparseVector.OfDense` and `Internal.SparseVector.Sorted`; `Sparse/SparseVector.lean` imports `SparseVectorPatternLemmas`. `AGENTS.md` is regenerated.
+
+s8: no file is created, moved or deleted.
 
 #### 4. Details settled in the phase
 
@@ -2593,6 +2604,13 @@ s7: new `NumLean/Sparse/SparseVectorPatternLemmas.lean` and `NumLean/Sparse/Inte
 
 (Appended by the steps: each `Internal.` name that stays in a definition body of `NumLean/Sparse/*.lean`, with its IR test and output.)
 
+s8: the `Internal.` names in definition bodies of `Sparse/SparseVector.lean` after this step, for `get`, `toDense`, `ofDense`. The bodies of `get`, `toDense` and `ofDense` have none. The csimp route keeps the code generation: every assertion below is unchanged and passes with the probes calling the tier-1 operation.
+
+- `SparseVector.getImpl` (the run-time body of `get`, `@[csimp] get_eq_getImpl`): `Internal.getFit`, `Internal.getUSize`, `Internal.getFit_spec`, `Internal.getCold`. IR: `Tests/IR/SparseAccessIR.lean` (e), probe `svGetFin (v : @& SparseVector Float64 (Fin n)) (i : Fin n) := v[i]`: the family passes the hot-path preset with the dimension test as the one exemption, has a copy of the cold branch `getCold`, lacks `UInt32.toNat`, `UInt64.toNat`, `USize.toNat`, `Option.some`, `app `, `pap ` outside `getCold`, and has no `inc `/`dec ` (borrowed arguments, no RC).
+- `SparseVector.Internal.getCold` (`@[noinline]`, the `Nat` search of `get` where the size test fails; its body is the match of `get`): outside the checks by design (SparseAccessIR (e) excludes it), only its presence is asserted.
+- `SparseVector.toDenseImpl` (`@[csimp] Lemmas.toDense_eq_toDenseImpl`): `Internal.toDense`. IR: `Tests/IR/SparseVectorIR.lean`, probe `toDenseProbe x := SparseVector.toDense x`: family without `app `, `pap `, `IndexInteger.mk` (unboxed), with `NumLean.Bytes.ureadUInt32`, `ureadUInt64`, `uwriteFloat`, and `checkDispatch … SparseVector.Internal.toDenseFormula` (one dispatch, the formula once in the cold branch); `Tests/IR/SparseAccessIR.lean` (d), probe `svDenseProbe x := x.toDense`: the scatter reads the stored word and converts it at its width, the 64-bit kernel present.
+- `SparseVector.ofDenseImpl` (`@[csimp] Lemmas.ofDense_eq_ofDenseImpl`): `Internal.ofDense`. IR: `Tests/IR/SparseVectorIR.lean`, probe `ofDenseProbe x := SparseVector.ofDense x`: family (closed constants left out) without `app `, `pap `, `IndexInteger.mk`, with `compactLoop` and `ofDenseFormula`; the specialised `compactLoop` copies pass the hot-path preset with `Nat.shiftRight`, `Nat.mul`, `ctor_0[Prod.mk]` allowed and lack `box `, `unbox `, `Nat.decLt`, `Nat.add`, `USize.ofNat`, `UInt32.ofNat`.
+
 #### 6. Outputs
 
 (Appended by the steps: the build output of each step.)
@@ -2606,6 +2624,8 @@ s6: `lake build NumLeanAll Tests` succeeds (8462 jobs, no warning). The script o
 s7: `lake build NumLeanAll Tests` succeeds (8466 jobs, no warning) and `lake test` passes, with a new run-time check in `Tests/Sparse/SparseVectorOpsRun.lean` that `union` (compiled as `unionImpl`) equals its `filter` formula. The script of check 14 prints only the fields `bounded` and `sorted` for `NumLean.SparseVector.Pattern`.
 
 s4: `lake build NumLean.Storage.IndexArrayLemmas NumLean.Tensor.IndirectLemmas Tests.Storage.IndexArray Tests.Storage.IndexArrayRun Tests.Tensor.Gather Tests.Tensor.GatherRun` succeeds, no new warning.
+
+s8: `lake build NumLean.Sparse Tests.IR.SparseVectorIR Tests.IR.SparseAccessIR Tests.Sparse.SparseVector` succeeds with no warning, the IR assertions unchanged (the `SparseVectorIR` probes call the tier-1 `toDense`/`ofDense`). `lake build NumLeanAll Tests` succeeds (8466 jobs, no warning) and `lake test` passes.
 
 ## Phase 7: Names, layout, records
 

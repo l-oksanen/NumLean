@@ -288,7 +288,8 @@ that `nI` chooses, `compactStorage`, if the sizes fit a `USize` (`CompactFit`), 
 store of the kernel, the values its flat data; sortedness and boundedness are proved from the spec of the kernel
 (`compactStorage_spec`): its positions are the kept ones, in increasing order. There is no input array of
 indices, and the loop counts with a `USize` and writes `ofNatUSize k`, exact in the width that `nI` chooses; the
-size test is `CompactFit` (`nI`, `nX` and `nI * nX` fit a `USize`). -/
+size test is `CompactFit` (`nI`, `nX` and `nI * nX` fit a `USize`). `SparseVector.ofDenseImpl`, the run-time body of
+`SparseVector.ofDense`, is this definition. -/
 @[inline] def ofDense (x : Tensor X I) : (p : Pattern nI) × Tensor X (Fin p.nnz) :=
   if hI : CompactFit nI nX then
     let c := compactStorage (Ks := Ks) x hI

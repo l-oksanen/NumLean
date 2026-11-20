@@ -9,12 +9,14 @@ public meta import Tests.IR.DispatchCheck
 /-!
 # IR checks of the `SparseVector.toDense`, `ofDense`, `axpy` and `add` bodies
 
-`SparseVector.Internal.toDense` at `Float64` is the template of `Storage/Internal/IndexArray/Dispatch.lean`: the size rule, then one `withStorage`;
+`SparseVector.toDense` at `Float64` (its formula `Tensor.ofFn fun i => x[i]` is compiled as `toDenseImpl`, a call of
+`SparseVector.Internal.toDense`, by `@[csimp]`) is the template of `Storage/Internal/IndexArray/Dispatch.lean`: the size rule, then one `withStorage`;
 it dispatches once on the storage of the indices and runs the scatter kernel
 in a copy specialised to that width: the family of the dispatch has no closure and no instance object,
 and the scatter loops of the 32-bit and 64-bit branches read the packed words directly and do not box.
 
-`SparseVector.Internal.ofDense` at `Float64` has one size test (`CompactFit`: `nI`, `nX` and `nI * nX` against
+`SparseVector.ofDense` at `Float64` (its formula on `Pattern.filter` is compiled as `ofDenseImpl`, a call of
+`SparseVector.Internal.ofDense`, by `@[csimp]`) has one size test (`CompactFit`: `nI`, `nX` and `nI * nX` against
 `USize.size`, folded for a literal `nI`), the compaction kernel in a copy specialised to the entry type that `nI`
 chooses, and the cold formula `ofDenseFormula` (`nospecialize`, called once). The family has no closure and no
 instance object once its closed constants are left out: they hold the instance objects that the cold call is
@@ -38,12 +40,13 @@ namespace NumLean.Tests.SparseVectorIR
 
 open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
+/-- The tier-1 `toDense`, compiled as `toDenseImpl` (`@[csimp]`). -/
 @[noinline] def toDenseProbe (x : SparseVector Float64 (Fin 100)) : Tensor Float64 (Fin 100) :=
-  SparseVector.Internal.toDense x.pattern x.values
+  SparseVector.toDense x
 
-@[noinline] def ofDenseProbe (x : Tensor Float64 (Fin 100)) :
-    (p : SparseVector.Pattern 100) × Tensor Float64 (Fin p.nnz) :=
-  SparseVector.Internal.ofDense x
+/-- The tier-1 `ofDense`, compiled as `ofDenseImpl` (`@[csimp]`). -/
+@[noinline] def ofDenseProbe (x : Tensor Float64 (Fin 100)) : SparseVector Float64 (Fin 100) :=
+  SparseVector.ofDense x
 
 @[noinline] def axpyProbe (a : Float64) (x : SparseVector Float64 (Fin 100))
     (y : Tensor Float64 (Fin 100)) : Tensor Float64 (Fin 100) :=

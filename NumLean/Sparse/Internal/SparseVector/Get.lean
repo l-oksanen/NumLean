@@ -8,7 +8,8 @@ public import NumLean.Storage.Internal.IndexArray.Fits
 /-!
 # The read `v[i]` of a sparse vector, on machine words
 
-`SparseVector.get x i` (`x[i]`) is `Tensor.Internal.entry x.values (x.indices.findSorted 0 x.nnz (toFin i))`:
+`SparseVector.get x i` (`x[i]`) is `Tensor.Internal.entry x.values (x.indices.findSorted 0 x.nnz (toFin i))`
+(`SparseVector.Internal.get_eq_entry`):
 the stored value if `i` is a stored position, `0` otherwise. Its compiled form is `getUSize p vals hfit v`,
 at the `USize` position `v` (the caller's `IndexType.toUSize i`), and `getUSize_eq` says that it is that entry:
 

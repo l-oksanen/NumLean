@@ -8,7 +8,8 @@ public import NumLean.Storage.HasFlatReprLemmas
 # `Tensor.Internal.entry`: the entry found at a position
 
 `entry v r` is the value `v[k]` at the position `k` that a search found (`r = some k`), and `0` if nothing was
-found: the body of `CompressedLayout.get` and of `SparseVector.get`. An operation on the values gives the
+found: `CompressedLayout.get` and `SparseVector.get` are this match (`CompressedLayout.Lemmas.get_eq_entry`,
+`SparseVector.Internal.get_eq_entry`). An operation on the values gives the
 operation on the entries when it fixes `0` (`entry_map`, `entry_add`).
 
 `entryAt v nx r` is the same read at a `USize` answer of a search with a sentinel (`searchSegment`,
@@ -31,7 +32,7 @@ variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks
 
 variable {n : Nat} (v : Tensor X (Fin n) (Ks := Ks) (K := K) (nX := nX) (nI := n))
 
-/-- The entry of `v` at a found position, `0` if nothing is found: the body of `SparseVector.get`. -/
+/-- The entry of `v` at a found position, `0` if nothing is found: `SparseVector.get` and `CompressedLayout.get` are this match. -/
 def entry (r : Option (Fin n)) : X :=
   match r with
   | some k => v[k]

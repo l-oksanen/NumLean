@@ -32,8 +32,10 @@ of the sparse vector over `I × J` with the pattern `q`. -/
 theorem get_toFin_ofLinear (q : SparseVector.Pattern (nI * nJ)) (values : Tensor X (Fin q.nnz))
     (i : I) (j : J) :
     (CompressedLayout.ofLinear q values).get (toFin i) (toFin j) =
-      (⟨q, values⟩ : SparseVector X (I × J))[(i, j)] :=
-  CompressedLayout.Lemmas.get_ofLinear q values (toFin i) (toFin j)
+      (⟨q, values⟩ : SparseVector X (I × J))[(i, j)] := by
+  rw [CompressedLayout.Lemmas.get_ofLinear, SparseVector.getElem_eq_get, SparseVector.getElem_eq_get,
+    SparseVector.Internal.get_eq_entry, SparseVector.Internal.get_eq_entry]
+  rfl
 
 end CompressedLayout.Internal
 
@@ -50,7 +52,7 @@ theorem toDense_ofSparseVector (x : SparseVector X J) :
       SparseVector.toDense x :=
   Tensor.Lemmas.ext fun i => by
     rw [CooTensor.getElem_toDense, SparseVector.getElem_toDense, SparseVector.getElem_eq_get,
-      SparseVector.get]
+      SparseVector.Internal.get_eq_entry]
     refine (Internal.entry_findSorted x.indices x.pattern.sorted x.values (toFin i).1 _
       (fun j hj => ?_) (fun h => ?_)).symm
     · have hu : ∀ k : Fin x.nnz, x.indices[k] = (toFin i).1 ↔ k = j := fun k =>
