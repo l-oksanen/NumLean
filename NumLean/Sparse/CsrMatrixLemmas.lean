@@ -66,7 +66,7 @@ theorem getElem_pointers_last (A : CsrMatrix X I J) : A.pointers[nI] = A.nnz :=
 theorem nnz_le (A : CsrMatrix X I J) : A.nnz ≤ nI * nJ := by
   have h := A.toSparseVector.pattern.sorted
   have hb := A.toSparseVector.pattern.bounded
-  have hinj := IndexArray.Sorted.injective h
+  have hinj := IndexArray.Lemmas.Sorted.injective h
   have := Fintype.card_le_of_injective (fun k : Fin A.nnz => (⟨_, hb k⟩ : Fin (nI * nJ))) fun a b e =>
     hinj (congrArg Fin.val e)
   simpa using this

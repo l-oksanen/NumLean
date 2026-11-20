@@ -34,7 +34,7 @@ def indices (m n bound seed : Nat) (hn : 0 < n) (hb : n ≤ bound) :
   let f : Fin m → Nat := fun k => prng (seed + 31 * k.1) / 2 ^ 9 % n
   have hf : ∀ k, f k < bound := fun k => Nat.lt_of_lt_of_le (Nat.mod_lt _ hn) hb
   ⟨IndexArray.ofFn bound f hf, fun k => by
-    rw [IndexArray.getElem_ofFn]; exact Nat.mod_lt _ hn⟩
+    rw [IndexArray.Lemmas.getElem_ofFn]; exact Nat.mod_lt _ hn⟩
 
 /-- The gather kernel on the store of `idx`, read through `unsafeStorage` (the bound of the entries is not
 visible to the logic there): `some`, that is, the kernel applies and `gatherAt` does not run its formula. -/

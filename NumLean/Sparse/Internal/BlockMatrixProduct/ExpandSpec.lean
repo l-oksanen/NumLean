@@ -43,7 +43,7 @@ theorem exists_of_getElem_indices_expandedCoo (e : Fin (expandedCoo A).nnz) (p :
   let k : Fin A.pattern.toLinear.nnz := ⟨e'.divNat.1, e'.divNat.2⟩
   have he : (expandedCoo A).indices[e] =
       blockPosition nJ m n A.pattern.toLinear.indices[k] e'.modNat.divNat.1 e'.modNat.modNat.1 :=
-    IndexArray.getElem_ofFn _ _ _ _
+    IndexArray.Lemmas.getElem_ofFn _ _ _ _
   obtain ⟨h1, h2, h3⟩ := blockPosition_inj (A.pattern.toLinear.bounded k) p.2
     e'.modNat.divNat.2 a.2 e'.modNat.modNat.2 b.2 (he.symm.trans h)
   refine ⟨k, h1, ?_⟩
@@ -81,7 +81,7 @@ theorem getElem_toDense_expandedCoo_of_stored (i : I) (a : Fin m) (j : J) (b : F
     constructor
     · intro h
       obtain ⟨k', h1, h2⟩ := exists_of_getElem_indices_expandedCoo A e (toFin (i, j)) a b h
-      have : k' = k := IndexArray.Sorted.injective A.pattern.toLinear.sorted (h1.trans hk.symm)
+      have : k' = k := IndexArray.Lemmas.Sorted.injective A.pattern.toLinear.sorted (h1.trans hk.symm)
       exact Fin.ext (h2.trans (by rw [this]))
     · rintro rfl
       exact (getElem_indices_expandedCoo A k a b k.2 a.2 b.2).trans

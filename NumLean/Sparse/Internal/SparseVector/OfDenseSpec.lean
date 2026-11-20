@@ -277,7 +277,7 @@ theorem sigma_eq_of_entries {p q : Pattern nI} (v : Tensor X (Fin p.nnz)) (w : T
   obtain ⟨m, b, hs', hb'⟩ := q
   simp only at hn
   subst hn
-  have hab : a = b := IndexArray.ext hi
+  have hab : a = b := IndexArray.Lemmas.ext hi
   subst hab
   have hvw : v = w := Tensor.Lemmas.ext fun j => hv j
   subst hvw

@@ -346,8 +346,8 @@ def unionKeys (a : IndexArray p) (b : IndexArray q) : List Nat :=
 
 theorem mem_unionKeys {a : IndexArray p} {b : IndexArray q} {v : Nat} :
     v ∈ unionKeys a b ↔ (∃ k : Fin p, a[k] = v) ∨ ∃ k : Fin q, b[k] = v := by
-  rw [unionKeys, mem_keys_mergeList, map_fst_entries, map_fst_entries, IndexArray.mem_toList,
-    IndexArray.mem_toList]
+  rw [unionKeys, mem_keys_mergeList, map_fst_entries, map_fst_entries, IndexArray.Lemmas.mem_toList,
+    IndexArray.Lemmas.mem_toList]
 
 theorem pairwise_unionKeys {a : IndexArray p} {b : IndexArray q} (ha : a.Sorted 0 p)
     (hb : b.Sorted 0 q) : (unionKeys a b).Pairwise (· < ·) :=
@@ -377,7 +377,7 @@ theorem sorted_bounded_of_entries_eq_mergeList [Add X] {a : IndexArray p} {b : I
   · have hp := pairwise_unionKeys hsa hsb
     rw [← hkeys] at hp
     simpa using List.pairwise_iff_getElem.1 hp i j (by simp) (by simp) hij
-  · exact lt_of_mem_unionKeys hba hbb (hkeys ▸ (IndexArray.mem_toList c _).2 ⟨j, rfl⟩)
+  · exact lt_of_mem_unionKeys hba hbb (hkeys ▸ (IndexArray.Lemmas.mem_toList c _).2 ⟨j, rfl⟩)
 
 end Entries
 

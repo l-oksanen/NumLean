@@ -158,18 +158,18 @@ theorem positionsRun_get (p : CompressedPattern nOuter nInner) (sp : Store ι)
       rw [hno'] at ho'
       rw [hPi _ (by omega)] at h1
       rw [hPi _ (by omega)] at h2
-      have hk : k < p.nnz := Nat.lt_of_lt_of_le h2 (p.pointersValid.le_nValues _)
+      have hk : k < p.nnz := Nat.lt_of_lt_of_le h2 (IndexArray.Lemmas.OffsetsValid.le_nValues p.pointersValid _)
       simp only [f, hk, ↓reduceDIte]
       rw [p.outer_eq_of_mem ⟨k, hk⟩ ⟨o', ho'⟩ (by rw [start_eq]; exact h1) (by rw [stop_eq]; exact h2)]
     have hP0 : P (0 : USize).toNat = 0 := by
       rw [USize.toNat_zero, hPi 0 (Nat.zero_le _)]
-      exact p.pointersValid.zero
+      exact IndexArray.Lemmas.OffsetsValid.zero p.pointersValid
     -- the output holds, in order, the entry of every stored position
     have hL := toList_positionsLoop sp sx nOuter.toUSize p.nnz.toUSize (by rw [hno', hp]; omega)
       (by rw [hnx', hx]) base entry P
       (fun i hi => (toNat_uget_eq_entry hlp i hi).trans (hPi _ (by omega)).symm)
-      (fun i j hij _ => p.pointersValid.le_of_le (Fin.le_def.2 (show min i nOuter ≤ min j nOuter by omega)))
-      (fun i _ => by simp only [hnx']; exact p.pointersValid.le_nValues _) f hf 0 0
+      (fun i j hij _ => IndexArray.Lemmas.OffsetsValid.le_of_le p.pointersValid (Fin.le_def.2 (show min i nOuter ≤ min j nOuter by omega)))
+      (fun i _ => by simp only [hnx']; exact IndexArray.Lemmas.OffsetsValid.le_nValues p.pointersValid _) f hf 0 0
       (emptyWithCapacity p.nnz) (by rw [size_emptyWithCapacity, USize.toNat_zero]) (Nat.zero_le _)
       (by rw [hP0, USize.toNat_zero])
     rw [toList_emptyWithCapacity, List.nil_append] at hL

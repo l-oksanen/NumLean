@@ -9,11 +9,11 @@ Every compiled operation of `IndexArray` (`foldl`, `map`, `isBounded`, `isSorted
 `isOffsetsValid`) has the same shape. Its definition is the code that runs, and its meaning is a theorem.
 
 ```
--- Tier 1, `NumLean/Storage/IndexArray.lean`
+-- Tier 1, `NumLean/Storage/IndexArray.lean` (the theorems: `IndexArrayLemmas.lean`, `IndexArray.Lemmas`)
 /-- what `op` means, and what it costs: one comparison of `n` with `USize.size`, one match on the storage,
 one loop, in this order -/
 def op (x : IndexArray n) : α := Internal.op x               -- one line; `@[inline]` for `foldl`, `map`
-theorem op_eq (x : IndexArray n) : op x = … := Internal.op_eq x   -- the characterizing theorems
+theorem Lemmas.op_eq (x : IndexArray n) : op x = … := Internal.op_eq x   -- the characterizing theorems
 attribute [irreducible] op                                   -- after them, so that later proofs use them
 
 -- `Storage/Internal/IndexArray/Kernels.lean` (or `Search.lean`, `Predicates.lean`)
@@ -31,11 +31,22 @@ theorem Internal.opKernel_eq … (hn : n < USize.size) (hx : Quot.mk _ (IndexInt
 theorem Internal.op_eq … : Internal.op x = opFormula x := withStorage_eq …
 ```
 
+**Who sees the storage.** Only kernels and foreign code. A kernel is written once over `IndexInteger` (the
+`UInt32`, `UInt64` and `Nat` instances, `Storage/IndexInteger.lean`), with its meaning proved from the laws of
+that class, and dispatched once on the storage by `withStorage`. The operations `foldl`, `map`, `isBounded`,
+`isSorted`, `findSorted` and `isOffsetsValid` are one line, a call of their kernel
+(`Storage/Internal/IndexArray/Kernels.lean`), and their meaning is the theorem of `IndexArray.Lemmas`
+(`foldl_eq_finFoldl`, `getElem_map`, `isBounded_eq_true_iff`, `isSorted_eq_true_iff`,
+`findSorted_eq_some_iff`, `findSorted_eq_none_iff`, `isOffsetsValid_eq_true_iff`). No operation has a second
+body. Foreign code reads the 32-bit and 64-bit storages as `Buffer`s without a copy, through `toBuffer UInt32`
+and `toBuffer UInt64` (`Storage/Internal/IndexArray/Raw.lean`, which also has the view `unsafeStorage` of the
+stored representation).
+
 **Tier 1 is the code that runs.** The tier-1 definition is one line, a call of its `Internal` operation, and
-the `Internal` operation is one `withStorage` call. The characterizing theorems follow it, each with the
-proof `:= Internal.…` (the unfolding of the one-line definition), and only after them comes
-`attribute [irreducible] op`: an `@[irreducible] def` would block those proofs. Everything later (tier 2)
-goes through the theorems. `foldl` and `map` stay `@[inline]`, so that the caller specialises their function
+the `Internal` operation is one `withStorage` call. The characterizing theorems have the proof
+`:= Internal.…` (the unfolding of the one-line definition). Those the instances need stay in tier 1, before
+`attribute [irreducible] op`; the others are in the lemma file and unfold the definition with
+`with_unfolding_all`. Everything later goes through the theorems. `foldl` and `map` stay `@[inline]`, so that the caller specialises their function
 argument into the loop; the `Bool` decisions and `findSorted` are plain definitions, compiled once.
 There is no second body and no `implemented_by`.
 

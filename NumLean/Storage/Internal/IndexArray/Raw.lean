@@ -14,6 +14,10 @@ hand out the stored `Buffer` without a copy when the storage has that width, and
 The widths stay out of the public signatures (`NumLean/Storage/IndexArray.lean`); this file is the place
 that names them. No kernel runs behind `implemented_by`: the operations dispatch with the safe
 `Internal.withStorage`. `unsafeStorage` is the view for foreign code and tests.
+
+The theorems are in `IndexArray.Lemmas`: `getElem_ofBuffer`, `size_toBuffer`, `get_toBuffer`,
+`ofBuffer_toBuffer`, `toBuffer_ofBuffer`, `toNat_get_toBuffer64Wrapping`, `ofBuffer_toBuffer64Wrapping`,
+`getNat!_eq_getElem`. `Internal.uentry_eq_getElem` is here too.
 -/
 
 @[expose] public section
@@ -62,10 +66,18 @@ words of `W`. With the bound `x.Bounded (IndexWord.bound W)` the bytes are those
 
 /-- The entries as a buffer of 64-bit words (their `toUInt64`), without a copy when the storage has 64-bit
 words: `toBuffer UInt64` without the bound. A word is the entry where the entry is below `2 ^ 64`
-(`toNat_get_toBuffer64Wrapping`), so a kernel that knows its entries are below `USize.size` reads them
+(`Lemmas.toNat_get_toBuffer64Wrapping`), so a kernel that knows its entries are below `USize.size` reads them
 through it. -/
 @[inline] def toBuffer64Wrapping (x : IndexArray n) : Buffer UInt64 :=
   Quot.lift (fun a : Storage n => IndexWord.ofStorage a) (fun _ _ h => Storage.ofStorage_congr h) x
+
+/-- The machine-word read `Internal.uentry x i` (a word read and its `USize` conversion, for an entry that is
+used as a position) is `x[i]` truncated to a `USize`, for every entry. -/
+theorem Internal.uentry_eq_getElem {n : Nat} (x : IndexArray n) (i : USize) (hi : i.toNat < n) :
+    Internal.uentry x i hi = x[i.toNat].toUSize :=
+  Internal.uentry_eq x i hi
+
+namespace Lemmas
 
 @[simp] theorem toNat_uint32 (x : UInt32) : IndexWord.toNat x = x.toNat := rfl
 
@@ -116,6 +128,8 @@ theorem getNat!_eq_getElem (b : Buffer UInt64) (h : b.size = n) (i : Fin n) :
     b.getNat! i = (ofBuffer b h)[i] := by
   rw [Buffer.Lemmas.getNat!_eq, Buffer.Lemmas.get!_eq_getD, Buffer.Lemmas.getD_of_lt _ _ (h ▸ i.2)]
   rfl
+
+end Lemmas
 
 end IndexArray
 

@@ -118,7 +118,7 @@ theorem getElem_toLinear (k : Fin p.nnz) :
 theorem findSorted_toLinear (o : Fin nOuter) (n : Fin nInner) :
     p.toLinear.indices.findSorted 0 p.nnz (n.1 + nInner * o.1) = p.find o n.1 := by
   refine Option.ext fun (k : Fin p.nnz) => ?_
-  refine (IndexArray.findSorted_eq_some_iff p.sorted_toLinear _ k).trans
+  refine (IndexArray.Lemmas.findSorted_eq_some_iff p.sorted_toLinear _ k).trans
     (Iff.trans ?_ (p.find_eq_some_iff o n k).symm)
   rw [getElem_positions, Nat.mul_one, Nat.mul_comm, Nat.add_comm]
   constructor
@@ -158,13 +158,13 @@ theorem mod_lt_of_linear (i : Fin q.nnz) : q.indices[i] % nInner < nInner := by
 def outerOfLinear : IndexArray q.nnz := q.indices.map nOuter (· / nInner) (div_lt_of_linear q)
 
 theorem bounded_outerOfLinear : (outerOfLinear q).Bounded nOuter := fun i => by
-  rw [outerOfLinear, IndexArray.getElem_map]
+  rw [outerOfLinear, IndexArray.Lemmas.getElem_map]
   exact div_lt_of_linear q i
 
 /-- The segments of the linear positions are non-decreasing, since the positions increase. -/
 theorem monotone_outerOfLinear : Monotone fun k : Fin q.nnz => (outerOfLinear q)[k] := by
   intro i j hij
-  simp only [outerOfLinear, IndexArray.getElem_map]
+  simp only [outerOfLinear, IndexArray.Lemmas.getElem_map]
   rcases Fin.lt_or_eq_of_le hij with h | h
   · exact Nat.div_le_div_right (Nat.le_of_lt (q.sorted i j (Nat.zero_le _) h j.2))
   · rw [h]
@@ -181,19 +181,19 @@ theorem mem_segment_ofLinear (o : Fin nOuter) (k : Fin q.nnz) :
     (pointersOfLinear q)[o.castSucc] ≤ k.1 ∧ k.1 < (pointersOfLinear q)[o.succ] ↔
       q.indices[k] / nInner = o.1 := by
   rw [pointersOfLinear, Tensor.Lemmas.countOffsets_le_and_lt_iff _ (monotone_outerOfLinear q), outerOfLinear,
-    IndexArray.getElem_map]
+    IndexArray.Lemmas.getElem_map]
 
 /-- The arrays of `ofLinear q` satisfy the invariant: within a segment the positions of `q`
 increase and share the quotient by `nInner`, so their remainders increase. -/
 theorem valid_ofLinear : Valid nInner (pointersOfLinear q) (indicesOfLinear q) := by
   refine ⟨Tensor.Lemmas.offsetsValid_countOffsets _ _ _, Tensor.Lemmas.getElem_countOffsets_last _ _ _, fun i => ?_,
     fun o i j hi hij hj => ?_⟩
-  · rw [indicesOfLinear, IndexArray.getElem_map]
+  · rw [indicesOfLinear, IndexArray.Lemmas.getElem_map]
     exact mod_lt_of_linear q i
   · have hdi := (mem_segment_ofLinear q o i).1 ⟨hi, Nat.lt_trans hij hj⟩
     have hdj := (mem_segment_ofLinear q o j).1 ⟨Nat.le_trans hi (Nat.le_of_lt hij), hj⟩
     have hlt := q.sorted i j (Nat.zero_le _) hij j.2
-    rw [indicesOfLinear, IndexArray.getElem_map, IndexArray.getElem_map]
+    rw [indicesOfLinear, IndexArray.Lemmas.getElem_map, IndexArray.Lemmas.getElem_map]
     have ei := Nat.mod_add_div q.indices[i] nInner
     have ej := Nat.mod_add_div q.indices[j] nInner
     rw [hdi] at ei
@@ -213,7 +213,7 @@ theorem pointers_ofLinear : (ofLinear q).pointers = pointersOfLinear q := rfl
 
 theorem getElem_indices_ofLinear (k : Fin (ofLinear q).nnz) :
     (ofLinear q).indices[k] = q.indices[k.1]'k.2 % nInner :=
-  IndexArray.getElem_map nInner (· % nInner) q.indices (mod_lt_of_linear q) k
+  IndexArray.Lemmas.getElem_map nInner (· % nInner) q.indices (mod_lt_of_linear q) k
 
 /-- The segment of a stored position of `ofLinear q` is the quotient of its linear position. -/
 theorem outer_ofLinear (k : Fin (ofLinear q).nnz) :
@@ -230,7 +230,7 @@ theorem getElem_toLinear_ofLinear (k : Fin (ofLinear q).nnz) :
 
 theorem indices_toLinear_ofLinear :
     ((ofLinear q).toLinear.indices : IndexArray q.nnz) = q.indices :=
-  IndexArray.ext fun k => getElem_toLinear_ofLinear q k
+  IndexArray.Lemmas.ext fun k => getElem_toLinear_ofLinear q k
 
 /-- `toLinear` undoes `ofLinear`. -/
 theorem toLinear_ofLinear : (ofLinear q).toLinear = q :=

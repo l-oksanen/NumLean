@@ -15,14 +15,14 @@ public import Mathlib.Data.Fin.Tuple.Sort
 The theorems about `Tensor/Indirect.lean`, in the namespace `NumLean.Tensor.Lemmas`:
 
 * `getElem_gather`: entry `i` of `gather xs map` is `xs[map.get i]`;
-* `getElem_gatherAt`, `IndexArray.getElem_gather`, `IndexArray.Bounded.gather`: the gathers through and of an
+* `getElem_gatherAt`, `IndexArray.Lemmas.getElem_gather`, `IndexArray.Lemmas.Bounded.gather`: the gathers through and of an
   index array; `getNat!_data_eq`: the entry of a `UInt64` tensor as a word of its data;
 * `offsetsValid_iff`, `offsetsValid?_eq_true`, and the segment lemmas of `Ragged` (`start_le_finish`,
   `finish_le_nValues`, `start_add_segmentLength`, `segment_data`, `segment_layout`,
   `segment_layout_apply`, …);
 * `Bucketed.mk?_eq_some`, `mk?_eq_none`, `sourceMap_get`, `getElem_gather`, and
   `bucket?_eq_none_of_key_out_of_range`;
-* `IndexArray.offsetsValid_ofBuffer_iff`: `OffsetsValid` of a wrapped 64-bit buffer;
+* `IndexArray.Lemmas.offsetsValid_ofBuffer_iff`: `OffsetsValid` of a wrapped 64-bit buffer;
 * `StableSortOf.eq_sort`, `StableSortOf.comp`; `getElem_countOffsets`, `offsetsValid_countOffsets`,
   `getElem_countOffsets_last`, `lt_countOffsets_iff`, `countOffsets_le_and_lt_iff`.
 -/
@@ -83,15 +83,15 @@ variable {X : Type} {Ks : Type} {K : Type} {nX n m : Nat} [HasDefaultFlatRepr X 
   exact Internal.getElem_gatherAt xs idx h k
 
 /-- Entry `i` of `gather` is the entry of `x` at the position that `map` holds at `i`. -/
-@[simp] theorem _root_.NumLean.IndexArray.getElem_gather (x : IndexArray n) (map : Tensor.LookupMap m n)
+@[simp] theorem _root_.NumLean.IndexArray.Lemmas.getElem_gather (x : IndexArray n) (map : Tensor.LookupMap m n)
     (i : Fin m) : (x.gather map)[i] = x[map.get i] := by
   unfold IndexArray.gather
   exact IndexArray.Internal.getElem_gather x map i
 
 /-- A bound of `x` is a bound of its gather. -/
-theorem _root_.NumLean.IndexArray.Bounded.gather {b : Nat} {x : IndexArray n} (h : x.Bounded b)
+theorem _root_.NumLean.IndexArray.Lemmas.Bounded.gather {b : Nat} {x : IndexArray n} (h : x.Bounded b)
     (map : Tensor.LookupMap m n) : (x.gather map).Bounded b := fun i => by
-  rw [IndexArray.getElem_gather]
+  rw [IndexArray.Lemmas.getElem_gather]
   exact h _
 
 end GatherAt
@@ -223,12 +223,12 @@ theorem bucket?_eq_none_of_key_out_of_range (nBuckets : Nat) (keys : Buffer UInt
   · rfl
 
 /-- `OffsetsValid` of a wrapped 64-bit buffer is `Tensor.OffsetsValid` of the buffer. -/
-theorem _root_.NumLean.IndexArray.offsetsValid_ofBuffer_iff {n : Nat} (b : Buffer UInt64) (h : b.size = n)
+theorem _root_.NumLean.IndexArray.Lemmas.offsetsValid_ofBuffer_iff {n : Nat} (b : Buffer UInt64) (h : b.size = n)
     (nValues : Nat) :
     (IndexArray.ofBuffer b h).OffsetsValid nValues ↔ Tensor.OffsetsValid nValues b := by
   subst h
   have e (i : Nat) (hi : i < b.size) : b.getNat! i = (IndexArray.ofBuffer b rfl)[i] :=
-    IndexArray.getNat!_eq_getElem b rfl ⟨i, hi⟩
+    IndexArray.Lemmas.getNat!_eq_getElem b rfl ⟨i, hi⟩
   constructor
   · intro v
     refine ⟨v.size_pos, ?_, fun i => ?_, fun i => ?_⟩

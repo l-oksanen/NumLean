@@ -89,7 +89,7 @@ theorem getElem_countOffsets (nBuckets : Nat) (keys : IndexArray n) (h : keys.Bo
     (s : Fin (nBuckets + 1)) :
     (countOffsets nBuckets keys h)[s] = (Finset.univ.filter fun k : Fin n => keys[k] < s.1).card := by
   rw [countOffsets_eq]
-  exact IndexArray.getElem_ofFn _ _ _ s
+  exact IndexArray.Lemmas.getElem_ofFn _ _ _ s
 
 
 variable (nBuckets : Nat) (keys : IndexArray n) (h : keys.Bounded nBuckets)

@@ -38,7 +38,7 @@ theorem valid_of_entries (P : CompressedPattern nOuter nInner) {k : Nat} (pointe
     (hi : ∀ j : Fin k, indices[j] = P.indices[(⟨j.1, hk ▸ j.2⟩ : Fin P.nnz)]) :
     Valid nInner pointers indices := by
   subst hk hp
-  have : indices = P.indices := IndexArray.ext hi
+  have : indices = P.indices := IndexArray.Lemmas.ext hi
   subst this
   exact ⟨P.pointersValid, P.getElem_pointers_last, P.bounded, P.sorted⟩
 
@@ -59,7 +59,7 @@ open NumLean.Tensor.Lemmas
 /-- The words `w` of a selection `p` (`hw`) have one word per position. -/
 theorem size_selectionTable_of_eq {n : Nat} (p : SparseVector.Pattern n) (w : Buffer UInt64)
     (hw : w = selectionTable p) : w.size = p.nnz := by
-  subst hw; exact p.indices.size_toBuffer64Wrapping
+  subst hw; exact IndexArray.Lemmas.size_toBuffer64Wrapping p.indices
 
 /-- The words `w` of a selection `p` (`hw`), read as `USize`s, are below `n`. -/
 theorem toUSize_uget_selectionTable_lt {n : Nat} (p : SparseVector.Pattern n) (hn : n < USize.size)
@@ -67,7 +67,7 @@ theorem toUSize_uget_selectionTable_lt {n : Nat} (p : SparseVector.Pattern n) (h
     (w.uget o' h).toUSize < n.toUSize := by
   subst hw
   have hU := USize.size_le
-  have hsz : (selectionTable p).size = p.nnz := p.indices.size_toBuffer64Wrapping
+  have hsz : (selectionTable p).size = p.nnz := IndexArray.Lemmas.size_toBuffer64Wrapping p.indices
   have e := toNat_get_selectionTable p hn o'.toNat h
   have hb : p.indices[o'.toNat]'(hsz ▸ h) < n := p.bounded _
   apply USize.lt_iff_toNat_lt.mpr
@@ -128,7 +128,7 @@ theorem submatrixPointers_eq_formula [Zero X] {ι κ μ : Type} [IndexInteger ι
     (rankTable innerSel colsW hcolsW hc).2 (toNat_get_rankTable innerSel colsW hcolsW hc) nOuter.toUSize
     nInner.toUSize L.pattern.nnz.toUSize outerSel.nnz.toUSize
     (USize.toNat_toUSize_of_lt _ hnO) (USize.toNat_toUSize_of_lt _ hfit.2.2) hnseg hrows hno hni hj hnx hm counts hcounts
-  refine IndexArray.ext fun i => ?_
+  refine IndexArray.Lemmas.ext fun i => ?_
   show (wrap _ hps).get i = _
   rw [get_wrap_eq_toNat_uget _ hps hsel i]
   exact toNat_uget_submatrixPointers L outerSel innerSel counts.1 outerSel.nnz.toUSize hm hm2 hcount

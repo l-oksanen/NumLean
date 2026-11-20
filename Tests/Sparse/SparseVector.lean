@@ -14,12 +14,12 @@ def positions : IndexArray 2 := IndexArray.ofFn 5 (fun k => 3 * k.1 + 1) (fun k 
 
 theorem positions_sorted : positions.Sorted 0 2 := by
   intro i j _ hij _
-  simp only [positions, IndexArray.getElem_ofFn]
+  simp only [positions, IndexArray.Lemmas.getElem_ofFn]
   have := Fin.lt_def.mp hij
   omega
 
 theorem positions_bounded : positions.Bounded 5 := fun k => by
-  simp only [positions, IndexArray.getElem_ofFn]
+  simp only [positions, IndexArray.Lemmas.getElem_ofFn]
   have := k.2
   omega
 

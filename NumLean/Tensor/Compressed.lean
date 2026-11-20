@@ -3,6 +3,7 @@ module
 public import NumLean.Mathlib.Data.Fin.Foldl
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
+public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Tensor.Internal.Compressed.Entry
 
 /-!
@@ -115,7 +116,7 @@ instance : DecidableEq (CompressedPattern nOuter nInner) := decideEq
 /-- The pattern with no stored entry: every pointer is `0`. -/
 def empty (nOuter nInner : Nat) : CompressedPattern nOuter nInner :=
   let zeros : IndexArray (nOuter + 1) := IndexArray.ofFn 1 (fun _ => 0) (fun _ => Nat.one_pos)
-  have hz : ∀ i : Fin (nOuter + 1), zeros[i] = 0 := fun i => IndexArray.getElem_ofFn _ _ _ i
+  have hz : ∀ i : Fin (nOuter + 1), zeros[i] = 0 := fun i => IndexArray.Lemmas.getElem_ofFn _ _ _ i
   ⟨0, zeros, IndexArray.ofFn nInner (fun i : Fin 0 => i.elim0) (fun i => i.elim0),
     ⟨Nat.succ_pos _, hz _, fun i hi => Nat.le_of_eq ((hz ⟨i, by omega⟩).trans (hz ⟨i + 1, hi⟩).symm),
       fun i => Nat.le_of_eq (hz i)⟩, hz _, fun i => i.elim0, fun o i => i.elim0⟩
@@ -164,23 +165,23 @@ theorem Internal.ustop_eq (o : USize) (ho : o.toNat < nOuter) (hU : o.toNat + 1 
   exact Fin.ext e
 
 theorem start_le_stop (o : Fin nOuter) : p.start o ≤ p.stop o :=
-  p.pointersValid.le_of_le (Fin.le_def.2 (by simp))
+  IndexArray.Lemmas.OffsetsValid.le_of_le p.pointersValid (Fin.le_def.2 (by simp))
 
 theorem stop_le_nnz (o : Fin nOuter) : p.stop o ≤ p.nnz :=
-  p.pointersValid.le_nValues _
+  IndexArray.Lemmas.OffsetsValid.le_nValues p.pointersValid _
 
 theorem start_le_nnz (o : Fin nOuter) : p.start o ≤ p.nnz :=
   (p.start_le_stop o).trans (p.stop_le_nnz o)
 
 /-- The segments follow each other: the end of a segment is at most the start of a later one. -/
 theorem stop_le_start {o o' : Fin nOuter} (h : o < o') : p.stop o ≤ p.start o' :=
-  p.pointersValid.le_of_le (Fin.le_def.2 (by have := Fin.lt_def.1 h; show o.1 + 1 ≤ o'.1; omega))
+  IndexArray.Lemmas.OffsetsValid.le_of_le p.pointersValid (Fin.le_def.2 (by have := Fin.lt_def.1 h; show o.1 + 1 ≤ o'.1; omega))
 
 theorem start_mono {o o' : Fin nOuter} (h : o ≤ o') : p.start o ≤ p.start o' :=
-  p.pointersValid.le_of_le (Fin.le_def.2 (Fin.le_def.1 h))
+  IndexArray.Lemmas.OffsetsValid.le_of_le p.pointersValid (Fin.le_def.2 (Fin.le_def.1 h))
 
 theorem stop_mono {o o' : Fin nOuter} (h : o ≤ o') : p.stop o ≤ p.stop o' :=
-  p.pointersValid.le_of_le (Fin.le_def.2 (Nat.succ_le_succ (Fin.le_def.1 h)))
+  IndexArray.Lemmas.OffsetsValid.le_of_le p.pointersValid (Fin.le_def.2 (Nat.succ_le_succ (Fin.le_def.1 h)))
 
 /-- The position of the inner index `n` among the stored entries of the segment `o`, by binary search
 in the sorted indices of the segment. -/
@@ -189,16 +190,16 @@ def find (o : Fin nOuter) (n : Nat) : Option (Fin p.nnz) :=
 
 theorem find_eq_some_iff (o : Fin nOuter) (n : Nat) (k : Fin p.nnz) :
     p.find o n = some k ↔ p.start o ≤ k.1 ∧ k.1 < p.stop o ∧ p.indices[k] = n :=
-  IndexArray.findSorted_eq_some_iff (p.sorted o) n k
+  IndexArray.Lemmas.findSorted_eq_some_iff (p.sorted o) n k
 
 theorem find_eq_none_iff (o : Fin nOuter) (n : Nat) :
     p.find o n = none ↔ ∀ k : Fin p.nnz, p.start o ≤ k.1 → k.1 < p.stop o → p.indices[k] ≠ n :=
-  IndexArray.findSorted_eq_none_iff (p.sorted o) n
+  IndexArray.Lemmas.findSorted_eq_none_iff (p.sorted o) n
 
 /-- Every stored position lies below the end of some segment. -/
 theorem exists_lt_stop (k : Fin p.nnz) : ∃ o : Fin nOuter, k.1 < p.stop o := by
   rcases nOuter with _ | m
-  · have h0 := p.pointersValid.zero
+  · have h0 := IndexArray.Lemmas.OffsetsValid.zero p.pointersValid
     have h1 := p.getElem_pointers_last
     exact absurd (h1.symm.trans h0) (by have := k.2; omega)
   · exact ⟨Fin.last m, by

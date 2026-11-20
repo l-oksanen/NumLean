@@ -161,7 +161,7 @@ theorem gatherArray_eq (x : IndexArray n) (perm : LookupMap m n) (s : Store ι) 
   unfold gatherArray
   split
   · rename_i r hr
-    refine IndexArray.ext fun p => ?_
+    refine IndexArray.Lemmas.ext fun p => ?_
     refine (getElem_gatherKernel s hs hx perm hn hr p).trans ?_
     rw [getElem_gatherFormula]
     rfl

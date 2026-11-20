@@ -12,6 +12,40 @@ public import NumLean.Mathlib.Data.Nat.All
 An array of `n` natural numbers is stored in 32-bit words, in 64-bit words or as `Nat`s. This file is
 the representation; `NumLean/Storage/IndexArray.lean` is the quotient of it by equal entries, which is
 the type that statements and kernels use.
+
+## The quotient
+
+`IndexArray n` is the quotient of the storages by equal entries, as `Buffer` is the quotient of the
+byte arrays. The storage is invisible in the logic: two arrays with the same entries are equal
+(`IndexArray.Lemmas.ext`, no proof obligation) whatever their storage, equality is decided by a loop over
+the entries, and no operation has to normalize its result. A normal form ("the smallest storage that
+fits") was rejected: `set` of the last large entry would need an `O(n)` scan to know that a smaller
+storage fits again, and every kernel output would be scanned for a statement that needs nothing of the
+kind. Statements speak `Nat` entries (`x[i]`); no signature mentions the width of the words.
+`ofFn bound f h` picks the storage from the bound on the entries: 32-bit words if `bound ≤ 2 ^ 31`,
+64-bit words if `bound ≤ 2 ^ 63`, `Nat`s otherwise (below these thresholds signed and unsigned words
+agree); `ofArray` takes the bound from one pass over its entries. The 32-bit and 64-bit layouts are the
+`int32_t` and `int64_t` of SuiteSparse, so the buffers go to foreign code unchanged.
+
+## `set`, `push`, `append`, `extract` and the storage
+
+`set` writes in place when the array is exclusive. A value that does not fit the words of the storage
+re-packs the array to wider words first; `set` never re-packs down, and the width after a sequence of
+updates is a performance fact that no theorem mentions. `push` adds one entry at the end and re-packs the
+same way (in place and amortised `O(1)` when exclusive). `append` concatenates two arrays: equal storages
+take one copy, and for different widths the result has the wider storage, the narrower operand widened
+first. `extract` copies the words of a segment without re-packing. The four are lifted through the quotient
+from `Storage.set`, `Storage.push`, `Storage.append` and `Storage.extract`.
+
+## Reading an entry
+
+`x[i]` is the value of entry `i`, a `Nat`: one match on the storage, a word read at the position `i`, and
+its conversion `UInt32.toNat`/`UInt64.toNat`. An entry that is used as a position or a bound in another
+array is read by `Internal.uentry x i hi` instead (`Storage/Internal/IndexArray/Dispatch.lean`), at a
+`USize` position and to a `USize`: the word converted by `UInt32.toUSize`/`UInt64.toUSize`, with no `Nat`
+formed. It is `x[i]` truncated, for every entry (`IndexArray.Internal.uentry_eq_getElem`, in
+`Storage/Internal/IndexArray/Raw.lean`). Kernels read their store directly (`IndexInteger.uget` and
+`toUSize`).
 -/
 
 @[expose] public section
@@ -392,7 +426,7 @@ end Storage
 /-- One plus the largest entry of `a` (`0` for the empty array), in one pass. -/
 @[inline] def succMax (a : Array Nat) : Nat := a.foldl (fun m x => max m (x + 1)) 0
 
-theorem lt_foldl_succMax (l : List Nat) (init x : Nat) (hx : x ∈ l) :
+theorem Internal.lt_foldl_succMax (l : List Nat) (init x : Nat) (hx : x ∈ l) :
     x < l.foldl (fun m y => max m (y + 1)) init := by
   induction l generalizing init with
   | nil => simp at hx
@@ -408,10 +442,10 @@ theorem lt_foldl_succMax (l : List Nat) (init x : Nat) (hx : x ∈ l) :
         (this l _)
     · exact ih _ hx
 
-theorem getElem_lt_succMax (a : Array Nat) (i : Nat) (hi : i < a.size) : a[i] < succMax a := by
+theorem Internal.getElem_lt_succMax (a : Array Nat) (i : Nat) (hi : i < a.size) : a[i] < succMax a := by
   unfold succMax
   rw [← Array.foldl_toList]
-  exact lt_foldl_succMax _ _ _ (by simp)
+  exact Internal.lt_foldl_succMax _ _ _ (by simp)
 
 end IndexArray
 

@@ -13,7 +13,7 @@ namespace NumLean.Tests.CooTensor
 def positions : IndexArray 3 :=
   IndexArray.ofFn 5 (fun k => if k.1 = 1 then 3 else 1) (fun k => by split_ifs <;> omega)
 
-theorem positions_bounded : positions.Bounded 5 := IndexArray.bounded_ofFn _ _ _
+theorem positions_bounded : positions.Bounded 5 := IndexArray.Lemmas.bounded_ofFn _ _ _
 
 def x : CooTensor Float64 (Fin 5) := ⟨3, positions, positions_bounded, Tensor.ofFn fun _ => 1.5⟩
 
@@ -61,7 +61,7 @@ example (i : Fin 5) (h : ∀ k : Fin x.nnz, x.indices[k] ≠ (toFin i).1) :
 -- no entry at `0` of `x`
 example : (CooTensor.toDense x)[(0 : Fin 5)] = 0 :=
   CooTensor.getElem_toDense_of_forall_ne x 0 fun (k : Fin 3) => by
-    simp only [x, positions, IndexArray.getElem_ofFn, toFin]
+    simp only [x, positions, IndexArray.Lemmas.getElem_ofFn, toFin]
     split_ifs <;> simp
 
 -- the lawful facts, over `ℝ`

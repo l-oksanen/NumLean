@@ -30,13 +30,13 @@ def segmentIndices (o : Fin nOuter) : IndexArray (p.segmentLength o) :=
 /-- The pattern of the segment `o`: its stored indices, sorted and below `nInner`. -/
 def segmentPattern (o : Fin nOuter) : SparseVector.Pattern nInner :=
   ⟨p.segmentLength o, p.segmentIndices o,
-    (p.sorted o).extract _ _ _ (Nat.le_refl _) (p.start_add_segmentLength o).le,
-    p.bounded.extract _ _ _⟩
+    IndexArray.Lemmas.Sorted.extract (p.sorted o) _ _ _ (Nat.le_refl _) (p.start_add_segmentLength o).le,
+    IndexArray.Lemmas.Bounded.extract p.bounded _ _ _⟩
 
 @[simp] theorem getElem_segmentIndices (o : Fin nOuter) (k : Fin (p.segmentLength o)) :
     (p.segmentIndices o)[k] = p.indices[(⟨p.start o + k.1, by
       have := p.start_add_segmentLength_le o; omega⟩ : Fin p.nnz)] :=
-  IndexArray.getElem_extract _ _ _ _ k
+  IndexArray.Lemmas.getElem_extract _ _ _ _ k
 
 end CompressedPattern
 
@@ -91,7 +91,7 @@ theorem entry_segment (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (n
   have hle := L.pattern.start_add_segmentLength_le o
   cases hr : (L.pattern.segmentIndices o).findSorted 0 (L.pattern.segmentLength o) n with
   | some k =>
-    obtain ⟨-, hk2, hk3⟩ := (IndexArray.findSorted_eq_some_iff hs n k).1 hr
+    obtain ⟨-, hk2, hk3⟩ := (IndexArray.Lemmas.findSorted_eq_some_iff hs n k).1 hr
     have hk2' : k.1 < L.pattern.segmentLength o := k.2
     have hf : L.pattern.find o n = some ⟨L.pattern.start o + k.1, by omega⟩ :=
       (L.pattern.find_eq_some_iff o n _).2 ⟨by simp, by simp; omega, by
@@ -99,7 +99,7 @@ theorem entry_segment (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (n
     rw [hf]
     exact getElem_segmentValues L o k
   | none =>
-    have hn := (IndexArray.findSorted_eq_none_iff hs n).1 hr
+    have hn := (IndexArray.Lemmas.findSorted_eq_none_iff hs n).1 hr
     have hf : L.pattern.find o n = none := (L.pattern.find_eq_none_iff o n).2 fun k hk1 hk2 => by
       have := hn ⟨k.1 - L.pattern.start o, by omega⟩ (Nat.zero_le _) (by simp; omega)
       rw [CompressedPattern.getElem_segmentIndices] at this

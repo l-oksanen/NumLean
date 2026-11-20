@@ -100,11 +100,11 @@ def empty : CooTensor X I :=
 /-- `x` with the entry `v` at the index `i` added last. The indices are re-packed to wider words if
 needed (`IndexArray.push`); in place when `x` is exclusive. -/
 def push (x : CooTensor X I) (i : I) (v : X) : CooTensor X I :=
-  ⟨x.nnz + 1, x.indices.push (toFin i).1, x.bounded.push (toFin i).2, x.values.push v⟩
+  ⟨x.nnz + 1, x.indices.push (toFin i).1, IndexArray.Lemmas.Bounded.push x.bounded (toFin i).2, x.values.push v⟩
 
 /-- The entries of `x` followed by the entries of `y`. -/
 def append (x y : CooTensor X I) : CooTensor X I :=
-  ⟨x.nnz + y.nnz, x.indices.append y.indices, x.bounded.append y.bounded,
+  ⟨x.nnz + y.nnz, x.indices.append y.indices, IndexArray.Lemmas.Bounded.append x.bounded y.bounded,
     x.values.append y.values⟩
 
 instance : Append (CooTensor X I) := ⟨append⟩
@@ -113,7 +113,7 @@ instance : Append (CooTensor X I) := ⟨append⟩
 `nI` (`IndexArray.ofFn`). -/
 def ofFn {n : Nat} (f : Fin n → I × X) : CooTensor X I :=
   ⟨n, IndexArray.ofFn nI (fun k => (toFin (f k).1).1) (fun k => (toFin (f k).1).2),
-    IndexArray.bounded_ofFn _ _ _, Tensor.ofFn fun k => (f k).2⟩
+    IndexArray.Lemmas.bounded_ofFn _ _ _, Tensor.ofFn fun k => (f k).2⟩
 
 section ToDense
 

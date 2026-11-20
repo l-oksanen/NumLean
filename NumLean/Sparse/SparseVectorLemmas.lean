@@ -6,8 +6,8 @@ public import NumLean.Sparse.SparseVector
 # `SparseVector`: lemmas
 
 The characterization of `x[i]` that does not mention the search: the stored positions hold the stored
-values, every other position holds `0`. Through `IndexArray.findSorted_eq_some_iff` and
-`IndexArray.findSorted_eq_none_iff` and the sortedness of the pattern.
+values, every other position holds `0`. Through `IndexArray.Lemmas.findSorted_eq_some_iff` and
+`IndexArray.Lemmas.findSorted_eq_none_iff` and the sortedness of the pattern.
 -/
 
 @[expose] public section
@@ -66,21 +66,21 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat}
 theorem getElem_index (x : SparseVector X I) (k : Fin x.nnz) :
     x[(fromFin ⟨x.indices[k], x.pattern.bounded k⟩ : I)] = x.values[k] := by
   rw [getElem_eq_get, get, IndexType.toFin_fromFin,
-    IndexArray.findSorted_getElem x.pattern.sorted k (Nat.zero_le _) k.2]
+    IndexArray.Lemmas.findSorted_getElem x.pattern.sorted k (Nat.zero_le _) k.2]
   rfl
 
 /-- A position that is no stored position holds `0`. -/
 theorem getElem_of_forall_ne (x : SparseVector X I) (i : I)
     (h : ∀ k : Fin x.nnz, x.indices[k] ≠ (toFin i).1) : x[i] = 0 := by
   rw [getElem_eq_get, get,
-    IndexArray.findSorted_eq_none_of_forall_ne x.pattern.sorted _ fun k _ _ => h k]
+    IndexArray.Lemmas.findSorted_eq_none_of_forall_ne x.pattern.sorted _ fun k _ _ => h k]
   rfl
 
 omit [Zero X] in
 /-- The search finds the position `k` exactly when `indices[k]` is the position `i`. -/
 theorem findSorted_eq_some_iff (x : SparseVector X I) (i : I) (k : Fin x.nnz) :
     x.indices.findSorted 0 x.nnz (toFin i).1 = some k ↔ x.indices[k] = (toFin i).1 := by
-  rw [IndexArray.findSorted_eq_some_iff x.pattern.sorted]
+  rw [IndexArray.Lemmas.findSorted_eq_some_iff x.pattern.sorted]
   exact ⟨fun h => h.2.2, fun h => ⟨Nat.zero_le _, k.2, h⟩⟩
 
 omit [Zero X] in

@@ -123,24 +123,24 @@ theorem snd_of_mem_mergeList_entries {p q : Nat} {a : IndexArray p} {b : IndexAr
       Tensor.Internal.entry yv (b.findSorted 0 q g.1) := by
   have hm := mergedValue_of_mem_mergeList _ _ (pairwise_entries a _ hsa) (pairwise_entries b _ hsb) g hg
   have hkey := (mem_keys_mergeList _ _ g.1).1 (List.mem_map_of_mem hg)
-  rw [map_fst_entries, map_fst_entries, IndexArray.mem_toList, IndexArray.mem_toList] at hkey
+  rw [map_fst_entries, map_fst_entries, IndexArray.Lemmas.mem_toList, IndexArray.Lemmas.mem_toList] at hkey
   rcases hfa : a.findSorted 0 p g.1 with _ | k <;> rcases hfb : b.findSorted 0 q g.1 with _ | l
   · exfalso
     rcases hkey with ⟨k, hk⟩ | ⟨l, hl⟩
-    · exact (IndexArray.findSorted_eq_none_iff hsa _).1 hfa k (Nat.zero_le _) k.2 hk
-    · exact (IndexArray.findSorted_eq_none_iff hsb _).1 hfb l (Nat.zero_le _) l.2 hl
-  · have hl := ((IndexArray.findSorted_eq_some_iff hsb _ l).1 hfb).2.2
+    · exact (IndexArray.Lemmas.findSorted_eq_none_iff hsa _).1 hfa k (Nat.zero_le _) k.2 hk
+    · exact (IndexArray.Lemmas.findSorted_eq_none_iff hsb _).1 hfb l (Nat.zero_le _) l.2 hl
+  · have hl := ((IndexArray.Lemmas.findSorted_eq_some_iff hsb _ l).1 hfb).2.2
     rw [hm.2.2 _ (mem_entries.2 ⟨l, hl, rfl⟩) fun x hx => by
       obtain ⟨k, hk, _⟩ := mem_entries.1 hx
-      exact (IndexArray.findSorted_eq_none_iff hsa _).1 hfa k (Nat.zero_le _) k.2 hk]
+      exact (IndexArray.Lemmas.findSorted_eq_none_iff hsa _).1 hfa k (Nat.zero_le _) k.2 hk]
     exact (h2 _).symm
-  · have hk := ((IndexArray.findSorted_eq_some_iff hsa _ k).1 hfa).2.2
+  · have hk := ((IndexArray.Lemmas.findSorted_eq_some_iff hsa _ k).1 hfa).2.2
     rw [hm.2.1 _ (mem_entries.2 ⟨k, hk, rfl⟩) fun y hy => by
       obtain ⟨l, hl, _⟩ := mem_entries.1 hy
-      exact (IndexArray.findSorted_eq_none_iff hsb _).1 hfb l (Nat.zero_le _) l.2 hl]
+      exact (IndexArray.Lemmas.findSorted_eq_none_iff hsb _).1 hfb l (Nat.zero_le _) l.2 hl]
     exact (h1 _).symm
-  · have hk := ((IndexArray.findSorted_eq_some_iff hsa _ k).1 hfa).2.2
-    have hl := ((IndexArray.findSorted_eq_some_iff hsb _ l).1 hfb).2.2
+  · have hk := ((IndexArray.Lemmas.findSorted_eq_some_iff hsa _ k).1 hfa).2.2
+    have hl := ((IndexArray.Lemmas.findSorted_eq_some_iff hsb _ l).1 hfb).2.2
     exact hm.1 _ _ (mem_entries.2 ⟨k, hk, rfl⟩) (mem_entries.2 ⟨l, hl, rfl⟩)
 
 /-- At a position `v` of the union, the entry of `addValues` is the sum of the entries of the two vectors,
@@ -153,7 +153,7 @@ theorem entry_addValues (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
       Tensor.Internal.entry xv (px.indices.findSorted 0 px.nnz v) +
         Tensor.Internal.entry yv (py.indices.findSorted 0 py.nnz v) := by
   obtain ⟨u, rfl⟩ := hv
-  rw [IndexArray.findSorted_getElem (px.union py).sorted u (Nat.zero_le _) u.2]
+  rw [IndexArray.Lemmas.findSorted_getElem (px.union py).sorted u (Nat.zero_le _) u.2]
   have hu : u.1 < (mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·]))).length := by
     rw [length_mergeList_entries]; exact u.2
   have hkey : ((mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·])))[u.1]'hu).1 =

@@ -269,7 +269,7 @@ theorem getElem_pointers_submatrixFormula [Zero X] (o' : Fin (outerSel.nnz + 1))
   change (Tensor.countOffsets outerSel.nnz
     (CompressedPattern.outerOfLinear (submatrixLinearPattern L outerSel innerSel)) _)[o'] = _
   rw [Tensor.Lemmas.getElem_countOffsets]
-  simp only [CompressedPattern.outerOfLinear, IndexArray.getElem_map]
+  simp only [CompressedPattern.outerOfLinear, IndexArray.Lemmas.getElem_map]
   change (Finset.univ.filter fun k : Fin (keptPositions (outerSel.nnz * innerSel.nnz)
     (storedInSubmatrix L outerSel innerSel)).length =>
       (keptIndices _ (storedInSubmatrix L outerSel innerSel))[k] / innerSel.nnz < o'.1).card = _

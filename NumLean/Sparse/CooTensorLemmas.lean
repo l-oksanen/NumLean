@@ -41,11 +41,11 @@ syntactically, so the index is cast (`Fin.cast`, the identity on the number) to 
 
 theorem getElem_indices_push_castSucc (x : CooTensor X I) (i : I) (v : X) (k : Fin x.nnz) :
     (x.push i v).indices[Fin.cast (nnz_push x i v).symm k.castSucc] = x.indices[k] :=
-  IndexArray.getElem_push_castSucc ..
+  IndexArray.Lemmas.getElem_push_castSucc ..
 
 theorem getElem_indices_push_last (x : CooTensor X I) (i : I) (v : X) :
     (x.push i v).indices[Fin.cast (nnz_push x i v).symm (Fin.last x.nnz)] = (toFin i).1 :=
-  IndexArray.getElem_push_last ..
+  IndexArray.Lemmas.getElem_push_last ..
 
 theorem getElem_values_push_castSucc (x : CooTensor X I) (i : I) (v : X) (k : Fin x.nnz) :
     (x.push i v).values[Fin.cast (nnz_push x i v).symm k.castSucc] = x.values[k] :=
@@ -57,11 +57,11 @@ theorem getElem_values_push_last (x : CooTensor X I) (i : I) (v : X) :
 
 theorem getElem_indices_append_castAdd (x y : CooTensor X I) (k : Fin x.nnz) :
     (x.append y).indices[Fin.cast (nnz_append x y).symm (k.castAdd y.nnz)] = x.indices[k] :=
-  IndexArray.getElem_append_castAdd ..
+  IndexArray.Lemmas.getElem_append_castAdd ..
 
 theorem getElem_indices_append_natAdd (x y : CooTensor X I) (k : Fin y.nnz) :
     (x.append y).indices[Fin.cast (nnz_append x y).symm (k.natAdd x.nnz)] = y.indices[k] :=
-  IndexArray.getElem_append_natAdd ..
+  IndexArray.Lemmas.getElem_append_natAdd ..
 
 theorem getElem_values_append_castAdd (x y : CooTensor X I) (k : Fin x.nnz) :
     (x.append y).values[Fin.cast (nnz_append x y).symm (k.castAdd y.nnz)] = x.values[k] :=
@@ -73,7 +73,7 @@ theorem getElem_values_append_natAdd (x y : CooTensor X I) (k : Fin y.nnz) :
 
 theorem getElem_indices_ofFn {n : Nat} (f : Fin n → I × X) (k : Fin n) :
     (ofFn f).indices[Fin.cast (nnz_ofFn f).symm k] = (toFin (f k).1).1 :=
-  IndexArray.getElem_ofFn ..
+  IndexArray.Lemmas.getElem_ofFn ..
 
 theorem getElem_values_ofFn {n : Nat} (f : Fin n → I × X) (k : Fin n) :
     (ofFn f).values[Fin.cast (nnz_ofFn f).symm k] = (f k).2 :=

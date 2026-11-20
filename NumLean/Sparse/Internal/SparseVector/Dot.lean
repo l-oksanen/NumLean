@@ -45,7 +45,7 @@ theorem dot_gatherAt_eq_dot [Zero X] [HasFlatRepr.LawfulZero X Ks] (hstar : star
   · intro a b h
     have h' := congrArg (fun i : I => (toFin i).1) h
     simp only [toFin_fromFin] at h'
-    exact hs.injective h'
+    exact IndexArray.Lemmas.Sorted.injective hs h'
   · intro i hi
     have h0 : d[i] = 0 := hz i fun k hk => hi ⟨k, by
       change (fromFin ⟨idx[k], hb k⟩ : I) = i

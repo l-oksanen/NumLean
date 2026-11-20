@@ -37,7 +37,7 @@ theorem start_outer_le (k : Fin p.nnz) : p.start (p.outer k) ≤ k.1 := by
   generalize p.outer k = o at hmin ⊢
   rw [start_eq]
   rcases Nat.eq_zero_or_pos o.1 with h0 | hpos
-  · have := p.pointersValid.zero
+  · have := IndexArray.Lemmas.OffsetsValid.zero p.pointersValid
     have e : p.pointers[o.1] = p.pointers[(⟨0, p.pointersValid.size_pos⟩ : Fin (nOuter + 1))] :=
       congrArg p.pointers.get (Fin.ext h0)
     omega

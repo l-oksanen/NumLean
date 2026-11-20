@@ -38,9 +38,9 @@ namespace CompressedPattern
 variable {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
 
 theorem pointers_bounded (m : Nat) (h : p.nnz < m) : p.pointers.Bounded m := fun i =>
-  Nat.lt_of_le_of_lt (p.pointersValid.le_nValues i) h
+  Nat.lt_of_le_of_lt (IndexArray.Lemmas.OffsetsValid.le_nValues p.pointersValid i) h
 
-theorem indices_bounded (m : Nat) (h : nInner ≤ m) : p.indices.Bounded m := p.bounded.mono h
+theorem indices_bounded (m : Nat) (h : nInner ≤ m) : p.indices.Bounded m := IndexArray.Lemmas.Bounded.mono p.bounded h
 
 variable {W : Type} {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W]
 
@@ -58,21 +58,21 @@ def indicesBuffer (W : Type) {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W
 
 @[simp] theorem size_pointersBuffer (h : p.nnz < IndexWord.bound W) :
     (p.pointersBuffer W h).size = nOuter + 1 :=
-  IndexArray.size_toBuffer _ _
+  IndexArray.Lemmas.size_toBuffer _ _
 
 @[simp] theorem size_indicesBuffer (h : nInner ≤ IndexWord.bound W) :
     (p.indicesBuffer W h).size = p.nnz :=
-  IndexArray.size_toBuffer _ _
+  IndexArray.Lemmas.size_toBuffer _ _
 
 theorem get_pointersBuffer (h : p.nnz < IndexWord.bound W) (i : Fin (nOuter + 1)) :
     IndexWord.toNat ((p.pointersBuffer W h).get i (by rw [size_pointersBuffer]; exact i.2)) =
       p.pointers[i] :=
-  IndexArray.get_toBuffer _ _ i
+  IndexArray.Lemmas.get_toBuffer _ _ i
 
 theorem get_indicesBuffer (h : nInner ≤ IndexWord.bound W) (k : Fin p.nnz) :
     IndexWord.toNat ((p.indicesBuffer W h).get k (by rw [size_indicesBuffer]; exact k.2)) =
       p.indices[k] :=
-  IndexArray.get_toBuffer _ _ k
+  IndexArray.Lemmas.get_toBuffer _ _ k
 
 /-- The pattern of foreign arrays of words of `W`, wrapped without a copy, if they satisfy the invariant. -/
 def ofBuffers {k : Nat} (pointers : Buffer W) (hp : pointers.size = nOuter + 1)

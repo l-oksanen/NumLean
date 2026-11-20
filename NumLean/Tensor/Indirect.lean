@@ -87,7 +87,7 @@ formula runs where a size does not fit a `USize`. Its meaning is the theorem `Le
 tensor. The output keeps the entry type of `x`. It is one line, a call of `IndexArray.Internal.gather`
 (`Internal/IndexArrayGather.lean`): the size rule and one match on the storage of `x` run one kernel at `UInt32`,
 `UInt64` or `Nat`, and the cold formula runs where `n` or `m` does not fit a `USize`. Its meaning is the theorem
-`IndexArray.getElem_gather`, and a bound of `x` is a bound of the result (`IndexArray.Bounded.gather`).
+`IndexArray.Lemmas.getElem_gather`, and a bound of `x` is a bound of the result (`IndexArray.Lemmas.Bounded.gather`).
 
 Both are irreducible; their theorems are in `Tensor/IndirectLemmas.lean`. -/
 

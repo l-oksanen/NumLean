@@ -56,9 +56,9 @@ theorem uget_injective (p : Pattern nI) (s : Store ι) (hs : size s = p.nnz)
     (h : IndexInteger.toNat (IndexInteger.uget s k hk) = IndexInteger.toNat (IndexInteger.uget s k' hk')) :
     k = k' := by
   rw [toNat_uget_eq_entry hlx, toNat_uget_eq_entry hlx] at h
-  have h1 := (IndexArray.findSorted_eq_some_iff p.sorted _ ⟨k.toNat, lt_of_lt_of_eq hk hs⟩).2
+  have h1 := (IndexArray.Lemmas.findSorted_eq_some_iff p.sorted _ ⟨k.toNat, lt_of_lt_of_eq hk hs⟩).2
     ⟨Nat.zero_le _, lt_of_lt_of_eq hk hs, rfl⟩
-  have h2 := (IndexArray.findSorted_eq_some_iff p.sorted _ ⟨k'.toNat, lt_of_lt_of_eq hk' hs⟩).2
+  have h2 := (IndexArray.Lemmas.findSorted_eq_some_iff p.sorted _ ⟨k'.toNat, lt_of_lt_of_eq hk' hs⟩).2
     ⟨Nat.zero_le _, lt_of_lt_of_eq hk' hs, h.symm⟩
   have := Option.some.inj (h1.symm.trans h2)
   exact USize.toNat_inj.1 (Fin.mk.inj this)
@@ -78,10 +78,10 @@ theorem toDenseArray_eq (p : Pattern nI) (values : Tensor X (Fin p.nnz)) (s : St
     | none =>
       refine getElem_scatterKernel_eq_zero s hs values _ hd i fun k hk hki => ?_
       have hkn : k.toNat < p.nnz := lt_of_lt_of_eq hk hs
-      have := (IndexArray.findSorted_eq_none_iff p.sorted _).1 hf ⟨k.toNat, hkn⟩ (Nat.zero_le _) hkn
+      have := (IndexArray.Lemmas.findSorted_eq_none_iff p.sorted _).1 hf ⟨k.toNat, hkn⟩ (Nat.zero_le _) hkn
       exact this ((toNat_uget_eq_entry hlx k hk).symm.trans hki)
     | some k =>
-      have hk := (IndexArray.findSorted_eq_some_iff p.sorted _ k).1 hf
+      have hk := (IndexArray.Lemmas.findSorted_eq_some_iff p.sorted _ k).1 hf
       have hlt : k.1.toUSize.toNat < size s := toNat_toUSize_lt_size s p.nnz k.1 hs.ge hn k.2
       have hu : IndexInteger.toNat (IndexInteger.uget s k.1.toUSize hlt) = (toFin i).1 := by
         rw [toNat_uget_eq_entry hlx]

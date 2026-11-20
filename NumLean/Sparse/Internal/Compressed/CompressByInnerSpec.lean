@@ -195,9 +195,9 @@ theorem Internal.eq_of_entries {L M : CompressedLayout X a b} (hn : L.pattern.nn
   obtain ⟨⟨m, ptr', idx', h1', h2', h3', h4'⟩, w⟩ := M
   simp only at hn
   subst hn
-  have hptr : ptr = ptr' := IndexArray.ext hp
+  have hptr : ptr = ptr' := IndexArray.Lemmas.ext hp
   subst hptr
-  have hidx : idx = idx' := IndexArray.ext hi
+  have hidx : idx = idx' := IndexArray.Lemmas.ext hi
   subst hidx
   have hvw : v = w := Tensor.Lemmas.ext fun j => hv j
   subst hvw

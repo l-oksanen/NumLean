@@ -5,15 +5,50 @@ public import NumLean.Mathlib.Data.Nat.Chain
 
 /-!
 # `IndexArray`: lemmas
+
+The theorems about `IndexArray`, in the namespace `IndexArray.Lemmas` (`Lemmas.Bounded`, `Lemmas.Sorted` and
+`Lemmas.OffsetsValid` below it). The definitions are in `Storage/IndexArray.lean`, which keeps the proof
+obligations `Lemmas.ext`, `Lemmas.isBounded_eq_true_iff`, `Lemmas.isSorted_eq_true_iff` and
+`Lemmas.isOffsetsValid_eq_true_iff`.
+
+* Meaning of the loops: `foldl_eq_finFoldl`, `foldl_eq_foldl_toList`, `getElem_map`, `toList_map`,
+  `findSorted_eq_some_spec`, `findSorted_eq_some_iff`, `findSorted_eq_none_iff`, `findSorted_getElem`.
+* Entries: `getElem_ofFn`, `getElem_ofArray`, `getElem_set`, `getElem_push`, `getElem_append`,
+  `getElem_extract`, and the lists `toList_set`, `toList_push`, `toList_append`, `toList_extract`,
+  `toList_injective`.
+* Predicates: `Bounded.mono`, `Bounded.set`, `Bounded.push`, `Bounded.append`, `Bounded.extract`,
+  `Sorted.mono`, `Sorted.injective`, `Sorted.extract`, `sorted_iff_adjacent`, `OffsetsValid.le_of_le`.
 -/
 
 @[expose] public section
 
 namespace NumLean
 
-namespace IndexArray
+namespace IndexArray.Lemmas
 
 variable {n k : Nat}
+
+theorem foldl_eq_finFoldl {β : Type} (f : β → Nat → β) (init : β) (x : IndexArray n) :
+    x.foldl f init = Fin.foldl n (fun acc i => f acc x[i]) init := by
+  with_unfolding_all exact Internal.foldl_eq f init x
+
+@[simp] theorem getElem_map (bound : Nat) (f : Nat → Nat) (x : IndexArray n)
+    (h : ∀ i : Fin n, f x[i] < bound) (i : Fin n) : (x.map bound f h)[i] = f x[i] := by
+  with_unfolding_all exact Internal.entry_map bound f x h i
+
+/-- A position that is found is in the range and has the entry `v`, sorted or not. -/
+theorem findSorted_eq_some_spec {x : IndexArray n} {start stop v : Nat} {k : Fin n}
+    (h : x.findSorted start stop v = some k) : start ≤ k.1 ∧ k.1 < stop ∧ x[k] = v := by
+  with_unfolding_all exact Internal.findSorted_eq_some_spec h
+
+theorem findSorted_eq_some_iff {x : IndexArray n} {start stop : Nat} (h : x.Sorted start stop)
+    (v : Nat) (k : Fin n) :
+    x.findSorted start stop v = some k ↔ start ≤ k.1 ∧ k.1 < stop ∧ x[k] = v := by
+  with_unfolding_all exact Internal.findSorted_eq_some_iff h v k
+
+theorem findSorted_eq_none_iff {x : IndexArray n} {start stop : Nat} (h : x.Sorted start stop)
+    (v : Nat) : x.findSorted start stop v = none ↔ ∀ k : Fin n, start ≤ k.1 → k.1 < stop → x[k] ≠ v := by
+  with_unfolding_all exact Internal.findSorted_eq_none_iff h v
 
 /-- On a sorted range the search finds the position of an entry. -/
 theorem findSorted_getElem {x : IndexArray n} {start stop : Nat} (h : x.Sorted start stop)
@@ -251,6 +286,6 @@ theorem le_of_le {nValues : Nat} {p : IndexArray k} (h : p.OffsetsValid nValues)
 
 end OffsetsValid
 
-end IndexArray
+end IndexArray.Lemmas
 
 end NumLean

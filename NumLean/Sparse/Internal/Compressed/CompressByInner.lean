@@ -32,7 +32,7 @@ kernel is a counting sort by the inner index, composed of kernels:
    `compressByInner` does not have): moved, bit for bit.
 
 The facts of the new pattern are proofs: the pointers are `countOffsets` (`offsetsValid_countOffsets`,
-`getElem_countOffsets_last`), the new indices are below `a` (`IndexArray.Bounded.gather`), and they increase
+`getElem_countOffsets_last`), the new indices are below `a` (`IndexArray.Lemmas.Bounded.gather`), and they increase
 within each new segment because the sort is stable (`radixSortAt?_spec`, then
 `countOffsets_segment_iff_of_sort` and `outer_lt_of_sort` of `CompressByInnerSpec.lean`). A result of the
 kernel is the formula (`Internal.compressByInnerKernel_eq`, by `eq_of_entries` and
@@ -75,7 +75,7 @@ theorem Internal.sorted_gather_of_sort (L : CompressedLayout X a b)
       (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.castSucc]
       (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.succ] := by
   intro i j hi hij hj
-  rw [IndexArray.getElem_gather, IndexArray.getElem_gather, getElem_positions,
+  rw [IndexArray.Lemmas.getElem_gather, IndexArray.Lemmas.getElem_gather, getElem_positions,
     getElem_positions]
   simp only [Nat.mul_one, Nat.mul_zero, Nat.add_zero]
   have hij' := Fin.lt_def.1 hij
@@ -100,7 +100,7 @@ of the values does not fit; the caller then runs the formula. Every fact of the 
       some ⟨⟨L.pattern.nnz, Tensor.countOffsets b L.pattern.indices L.pattern.bounded,
         (L.pattern.positions 1 0 a (Internal.outer_lt L)).gather perm,
         Tensor.Lemmas.offsetsValid_countOffsets _ _ _, Tensor.Lemmas.getElem_countOffsets_last _ _ _,
-        (L.pattern.bounded_positions 1 0 a (Internal.outer_lt L)).gather perm,
+        IndexArray.Lemmas.Bounded.gather (L.pattern.bounded_positions 1 0 a (Internal.outer_lt L)) perm,
         Internal.sorted_gather_of_sort L (Internal.stableSortOf_radixSortAt? L s hs hx h)⟩,
         vals⟩
     | none => none
@@ -157,13 +157,13 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
           rw [hlen]; exact hj
         have hkey : (outerOfLinear (Internal.patternByInner L))[(⟨j, hj'⟩ : Fin _)] =
             L.pattern.indices[perm.get ⟨j, hj⟩] := by
-          rw [outerOfLinear, IndexArray.getElem_map]
+          rw [outerOfLinear, IndexArray.Lemmas.getElem_map]
           exact (congrArg (· / a) (getElem_keptIndices _ _ ⟨j, hj'⟩)).trans
             (congrArg Fin.val (kept_div_mod L hσ j hj hj').1)
         rw [Internal.lt_countOffsets_iff_of_sort L hσ t ⟨j, hj⟩, pointersOfLinear,
           Tensor.Lemmas.lt_countOffsets_iff (bounded_outerOfLinear _) (monotone_outerOfLinear _) t ⟨j, hj'⟩, hkey]
       · -- the indices: the segments of the stored positions along the sort
-        rw [IndexArray.getElem_gather, getElem_positions]
+        rw [IndexArray.Lemmas.getElem_gather, getElem_positions]
         refine Eq.trans ?_ (getElem_indices_ofLinear (Internal.patternByInner L) ⟨j.1, _⟩).symm
         refine Eq.trans ?_ (congrArg (· % a) (getElem_keptIndices _ _ ⟨j.1, _⟩)).symm
         simp only [Nat.mul_one, Nat.mul_zero, Nat.add_zero]

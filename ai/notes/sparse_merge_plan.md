@@ -2524,11 +2524,24 @@ Old full name → new full name, file. (Appended by the steps.)
 
 s2 (`IndexInteger`), all in namespace `NumLean.IndexInteger`, from `Storage/IndexInteger.lean` to `Storage/IndexIntegerLemmas.lean`, names unchanged: `toNat_toUSize`, `toNat_ofNat_uint64`, `toNat_ofNat_nat`, `toNat_ofNatUSize_uint64`, `toNat_ofNatUSize_nat`, `toNat_ofNatUSize_uint32`, `toNat_ofNatUSize_uint64_of_le`, `toNat_usize_le`, `size_map`. The proofs of `allAdjacent.loop_eq_true_iff` and `allAdjacent_eq_true_iff`, and of the helpers `toNat_toUSize_lt_size` and `uget_congr`, are now `IndexInteger.Internal.allAdjacent_loop_eq_true_iff`, `…allAdjacent_eq_true_iff`, `…toNat_toUSize_lt_size`, `…uget_congr` in `Storage/Internal/IndexArray/Adjacent.lean`; the public statements stay in `IndexIntegerLemmas.lean` with `:= Internal.…`. The narration of the module docstring moved to the docstring of `Storage/Internal/IndexArray/Kernels.lean`.
 
+s3 (`IndexArray`), every theorem about `IndexArray` is now in `NumLean.IndexArray.Lemmas` (nested types below it). Statements are unchanged. Old name → new name; `IndexArray.X` stands for `NumLean.IndexArray.X`:
+
+- `Storage/IndexArray.lean`, now the proof obligations: `IndexArray.ext` → `IndexArray.Lemmas.ext`; `IndexArray.isBounded_eq_true_iff`, `isSorted_eq_true_iff`, `isOffsetsValid_eq_true_iff` → `IndexArray.Lemmas.…` (same file).
+- `Storage/IndexArray.lean` → `Storage/IndexArrayLemmas.lean`: `IndexArray.foldl_eq_finFoldl`, `getElem_map`, `findSorted_eq_some_spec`, `findSorted_eq_some_iff`, `findSorted_eq_none_iff` → `IndexArray.Lemmas.…`. They are proved with `with_unfolding_all`, since `foldl`, `map` and `findSorted` are irreducible after the definitions.
+- `Storage/IndexArray.lean` → `Storage/Internal/IndexArray/Raw.lean`: `IndexArray.Internal.uentry_eq_getElem` (name unchanged; `Tensor/Compressed.lean` imports `Raw` for it).
+- `Storage/IndexArrayLemmas.lean`, namespace `IndexArray` → `IndexArray.Lemmas`: `findSorted_getElem`, `findSorted_eq_none_of_forall_ne`, `getElem_ofFn`, `getElem_set_self`, `getElem_set_of_ne`, `getElem_set`, `getElem_ofArray`, `length_toList`, `getElem_toList`, `toList_ofFn`, `toList_set`, `getElem_push`, `getElem_push_castSucc`, `getElem_push_last`, `getElem_append`, `getElem_append_castAdd`, `getElem_append_natAdd`, `getElem_extract`, `toList_extract`, `toList_push`, `toList_append`, `toList_injective`, `mem_toList`, `foldl_ofFn`, `foldl_eq_foldl_toList`, `toList_map`, `bounded_ofFn`, `sorted_iff_adjacent`; `IndexArray.Bounded.mono`, `Bounded.set`, `Bounded.push`, `Bounded.append`, `Bounded.extract`, `Sorted.mono`, `Sorted.lt`, `Sorted.injective`, `Sorted.extract`, `OffsetsValid.zero`, `OffsetsValid.le_nValues`, `OffsetsValid.le_of_le` → `IndexArray.Lemmas.Bounded.…`, `IndexArray.Lemmas.Sorted.…`, `IndexArray.Lemmas.OffsetsValid.…`. A dot call `h.extract …` is now `IndexArray.Lemmas.Sorted.extract h …`, and likewise for the others.
+- `Storage/Internal/IndexArray/Raw.lean`: `IndexArray.toNat_uint32`, `toNat_uint64`, `getElem_ofBuffer`, `size_toBuffer`, `get_toBuffer`, `size_toBuffer64Wrapping`, `toNat_get_toBuffer64Wrapping`, `ofBuffer_toBuffer64Wrapping`, `ofBuffer_toBuffer`, `toBuffer_ofBuffer`, `getNat!_eq_getElem` → `IndexArray.Lemmas.…`.
+- `Tensor/IndirectLemmas.lean`: `IndexArray.getElem_gather`, `IndexArray.Bounded.gather`, `IndexArray.offsetsValid_ofBuffer_iff` → `IndexArray.Lemmas.getElem_gather`, `IndexArray.Lemmas.Bounded.gather`, `IndexArray.Lemmas.offsetsValid_ofBuffer_iff`.
+- `Storage/Internal/IndexArray/Storage.lean`: `IndexArray.lt_foldl_succMax`, `IndexArray.getElem_lt_succMax` (about `Array Nat`, side condition of `ofArray`) → `IndexArray.Internal.lt_foldl_succMax`, `IndexArray.Internal.getElem_lt_succMax`.
+- Docstrings: the narration of the module docstring of `IndexArray.lean` (the quotient, no normal form, how `set`/`push`/`append` re-pack, reading an entry) moved to `Storage/Internal/IndexArray/Storage.lean`; "who sees the storage" and the template to `Storage/Internal/IndexArray/Dispatch.lean`.
+
 #### 3. Moved, renamed and deleted files
 
 (Appended by the steps.)
 
 s2: new `NumLean/Storage/Internal/IndexArray/Adjacent.lean` (the long proofs of the `allAdjacent` laws). `NumLean/Tensor/Internal/LookupMapRead.lean` imports `Storage.IndexIntegerLemmas` instead of `Storage.IndexInteger` (it uses `toNat_toUSize`).
+
+s3: no file is created or deleted. `NumLean/Tensor/Compressed.lean` imports `Storage.Internal.IndexArray.Raw` (for `Internal.uentry_eq_getElem`). `NumLean/Storage.lean` lists `Internal.IndexArray.Adjacent` (missing since s2); `AGENTS.md` is regenerated.
 
 #### 4. Details settled in the phase
 
@@ -2548,6 +2561,8 @@ s2: new `NumLean/Storage/Internal/IndexArray/Adjacent.lean` (the long proofs of 
 #### 6. Outputs
 
 (Appended by the steps: the build output of each step.)
+
+s3: `lake build NumLeanAll Tests` succeeds (8460 jobs, no warning in the rebuilt modules). The script of rubric check 14 prints no theorem for `NumLean.IndexArray`, `.Sorted` and `.Bounded`, and only the four fields for `.OffsetsValid`.
 
 ## Phase 7: Names, layout, records
 

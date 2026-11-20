@@ -104,12 +104,12 @@ theorem axpyArray_eq (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Te
       fun k => (entry_eq_toNat_uget hlx hn k).symm
     cases hf : p.indices.findSorted 0 p.nnz (q / nX) with
     | none =>
-      have hne := (IndexArray.findSorted_eq_none_iff p.sorted _).1 hf
+      have hne := (IndexArray.Lemmas.findSorted_eq_none_iff p.sorted _).1 hf
       rw [Fin.foldl_update_of_forall_ne _ _ _ _ fun k => by
         rw [hidx k]; exact hne k (Nat.zero_le _) k.2]
       exact ArrayType.get_congr _ e.symm _ _
     | some k =>
-      obtain ⟨_, _, hk3⟩ := (IndexArray.findSorted_eq_some_iff p.sorted _ k).1 hf
+      obtain ⟨_, _, hk3⟩ := (IndexArray.Lemmas.findSorted_eq_some_iff p.sorted _ k).1 hf
       rw [Fin.foldl_update_of_eq _ _ _ _ k hinj (by rw [hidx k]; exact hk3)]
       congr 1
       exact ArrayType.get_congr _ e.symm _ _

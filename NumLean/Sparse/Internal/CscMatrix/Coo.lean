@@ -54,13 +54,13 @@ theorem swap_lt (x : CooTensor X (I × J)) (k : Fin x.nnz) :
 entry moved to `i + nI * j`. One `IndexArray.map` (compiled); the values are shared. -/
 def transposeCoo (x : CooTensor X (I × J)) : CooTensor X (J × I) :=
   ⟨x.nnz, x.indices.map (nJ * nI) (swapPosition nI nJ) (swap_lt x),
-    fun k => by rw [IndexArray.getElem_map]; exact swap_lt x k, x.values⟩
+    fun k => by rw [IndexArray.Lemmas.getElem_map]; exact swap_lt x k, x.values⟩
 
 @[simp] theorem nnz_transposeCoo (x : CooTensor X (I × J)) : (transposeCoo x).nnz = x.nnz := rfl
 
 theorem getElem_indices_transposeCoo (x : CooTensor X (I × J)) (k : Fin x.nnz) :
     (transposeCoo x).indices[k.1]'k.2 = swapPosition nI nJ x.indices[k] :=
-  IndexArray.getElem_map _ _ _ _ k
+  IndexArray.Lemmas.getElem_map _ _ _ _ k
 
 /-- The entries at the swapped positions are the same: the dense tensor of `transposeCoo x` at `(j, i)`
 is that of `x` at `(i, j)`. Exact, for every `X`: the same fold, with an equivalent condition. -/
@@ -69,7 +69,7 @@ theorem getElem_toDense_transposeCoo [Zero X] [Add X] (x : CooTensor X (I × J))
   have key : ∀ k : Fin x.nnz, (transposeCoo x).indices[k] = (toFin (j, i)).1 ↔
       x.indices[k] = (toFin (i, j)).1 := fun k => by
     show (x.indices.map (nJ * nI) (swapPosition nI nJ) (swap_lt x))[k] = _ ↔ _
-    rw [IndexArray.getElem_map]
+    rw [IndexArray.Lemmas.getElem_map]
     exact swapPosition_eq_iff (x.bounded k) (toFin i).2 (toFin j).2
   rw [CooTensor.getElem_toDense, CooTensor.getElem_toDense]
   exact congrArg (fun f => Fin.foldl x.nnz f 0)

@@ -144,14 +144,14 @@ does not fit a `USize` the entries are the searches. Its meaning is `getElem_toD
 theorem getElem_toDense_index (x : SparseVector X I) (k : Fin x.nnz) :
     (toDense x)[(fromFin ⟨x.indices[k], x.pattern.bounded k⟩ : I)] = x.values[k] := by
   rw [getElem_toDense, getElem_eq_get, get, IndexType.toFin_fromFin,
-    IndexArray.findSorted_getElem x.pattern.sorted k (Nat.zero_le _) k.2]
+    IndexArray.Lemmas.findSorted_getElem x.pattern.sorted k (Nat.zero_le _) k.2]
   rfl
 
 /-- A position that is no stored position holds `0`. -/
 theorem getElem_toDense_of_forall_ne (x : SparseVector X I) (i : I)
     (h : ∀ k : Fin x.nnz, x.indices[k] ≠ (toFin i).1) : (toDense x)[i] = 0 := by
   rw [getElem_toDense, getElem_eq_get, get,
-    IndexArray.findSorted_eq_none_of_forall_ne x.pattern.sorted _ fun k _ _ => h k]
+    IndexArray.Lemmas.findSorted_eq_none_of_forall_ne x.pattern.sorted _ fun k _ _ => h k]
   rfl
 
 attribute [irreducible] toDense

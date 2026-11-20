@@ -39,7 +39,7 @@ def expandedCoo (A : CsrMatrix (SmallTensor R h(m, n)) I J) : CooTensor R ((I ×
     IndexArray.ofFn (nI * m * (nJ * n))
       (fun e => blockPosition nJ m n p[e.divNat] e.modNat.divNat.1 e.modNat.modNat.1)
       (fun e => blockPosition_lt (hp _) e.modNat.divNat.2 e.modNat.modNat.2),
-    IndexArray.bounded_ofFn _ _ _, (Tensor.flat A.values : Tensor R (Fin (A.nnz * (m * n))))⟩
+    IndexArray.Lemmas.bounded_ofFn _ _ _, (Tensor.flat A.values : Tensor R (Fin (A.nnz * (m * n))))⟩
 
 variable (A : CsrMatrix (SmallTensor R h(m, n)) I J)
 
@@ -63,7 +63,7 @@ theorem getElem_indices_expandedCoo (k a b : Nat) (hk : k < A.nnz) (ha : a < m) 
     rw [Nat.mul_comm a n, Nat.mul_add_div hn, Nat.div_eq_of_lt hb, Nat.add_zero]
   have e4 : (a * n + b) % n = b := by
     rw [Nat.mul_comm a n, Nat.mul_add_mod, Nat.mod_eq_of_lt hb]
-  refine (IndexArray.getElem_ofFn _ _ _ _).trans ?_
+  refine (IndexArray.Lemmas.getElem_ofFn _ _ _ _).trans ?_
   simp only [Fin.divNat, Fin.modNat, e1, e2, e3, e4]
   rfl
 

@@ -119,12 +119,12 @@ def checkRaw (n bound small seed : Nat) (hb : 0 < small) (h31 : small ≤ 2 ^ 31
   let f : Fin n → Nat := fun i => entry small seed i.1
   let x := IndexArray.ofFn bound f (fun i => Nat.lt_of_lt_of_le (entry_lt small seed i.1 hb) hbound)
   have hx : ∀ i : Fin n, x[i] < small := fun i => by
-    simp only [x, IndexArray.getElem_ofFn]; exact entry_lt small seed i.1 hb
+    simp only [x, IndexArray.Lemmas.getElem_ofFn]; exact entry_lt small seed i.1 hb
   let b32 := x.toBuffer UInt32 (fun i => Nat.lt_of_lt_of_le (hx i) h31)
   let b64 := x.toBuffer UInt64 (fun i => Nat.lt_of_lt_of_le (hx i)
     (Nat.le_trans h31 (by decide)))
-  have e32 : b32.size = n := IndexArray.size_toBuffer x _
-  have e64 : b64.size = n := IndexArray.size_toBuffer x _
+  have e32 : b32.size = n := IndexArray.Lemmas.size_toBuffer x _
+  have e64 : b64.size = n := IndexArray.Lemmas.size_toBuffer x _
   let w := width x
   check ((List.finRange n).all fun i => (b32.get i (by have := i.2; omega)).toNat == f i)
     s!"toBuffer UInt32 values (width {w})"

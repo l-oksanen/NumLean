@@ -173,7 +173,7 @@ theorem getElem_positions (p : CompressedPattern nOuter nInner) (so si bound : N
     (h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound) (k : Fin p.nnz) :
     (positions p so si bound h)[k] = (p.outer k).1 * so + p.indices[k] * si := by
   rw [positions_eq]
-  exact IndexArray.getElem_ofFn _ _ _ k
+  exact IndexArray.Lemmas.getElem_ofFn _ _ _ k
 
 end CompressedPattern.Internal
 

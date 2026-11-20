@@ -37,9 +37,9 @@ variable {p q : Nat}
 /-- Membership in a sorted array is decided by the search. -/
 def decideMem (a : IndexArray p) (h : a.Sorted 0 p) (v : Nat) : Decidable (∃ k : Fin p, a[k] = v) :=
   match e : a.findSorted 0 p v with
-  | some k => isTrue ⟨k, ((IndexArray.findSorted_eq_some_iff h v k).1 e).2.2⟩
+  | some k => isTrue ⟨k, ((IndexArray.Lemmas.findSorted_eq_some_iff h v k).1 e).2.2⟩
   | none => isFalse fun ⟨k, hk⟩ =>
-      (IndexArray.findSorted_eq_none_iff h v).1 e k (Nat.zero_le _) k.2 hk
+      (IndexArray.Lemmas.findSorted_eq_none_iff h v).1 e k (Nat.zero_le _) k.2 hk
 
 theorem sortedLT_toList (a : IndexArray p) (h : a.Sorted 0 p) : a.toList.SortedLT := by
   rw [List.sortedLT_iff_pairwise, List.pairwise_iff_getElem]
@@ -52,10 +52,10 @@ theorem eq_of_mem {a : IndexArray p} {b : IndexArray q} (ha : a.Sorted 0 p) (hb 
     (h : ∀ v, (∃ k : Fin p, a[k] = v) ↔ ∃ k : Fin q, b[k] = v) : p = q ∧ HEq a b := by
   have hl : a.toList = b.toList :=
     (sortedLT_toList a ha).eq_of_mem_iff (sortedLT_toList b hb) fun v => by
-      rw [IndexArray.mem_toList, IndexArray.mem_toList]; exact h v
+      rw [IndexArray.Lemmas.mem_toList, IndexArray.Lemmas.mem_toList]; exact h v
   have hpq : p = q := by simpa using congrArg List.length hl
   subst hpq
-  exact ⟨rfl, heq_of_eq (IndexArray.toList_injective hl)⟩
+  exact ⟨rfl, heq_of_eq (IndexArray.Lemmas.toList_injective hl)⟩
 
 end SparseVector.Internal
 
@@ -121,16 +121,16 @@ def union (p q : Pattern n) : Pattern n :=
     Internal.lt_of_mem_unionKeys p.bounded q.bounded (by simp only [a, List.getElem_toArray]; exact List.getElem_mem j.2)
   ⟨keys.length, IndexArray.ofFn n (fun j => a[j.1]'(by simp [a])) hb,
     fun i j _ hij _ => by
-      simp only [IndexArray.getElem_ofFn, a, List.getElem_toArray]
+      simp only [IndexArray.Lemmas.getElem_ofFn, a, List.getElem_toArray]
       exact List.pairwise_iff_getElem.1 (Internal.pairwise_unionKeys p.sorted q.sorted) i j i.2 j.2 hij,
     fun j => by
-      simp only [IndexArray.getElem_ofFn]
+      simp only [IndexArray.Lemmas.getElem_ofFn]
       exact hb j⟩
 
 /-- Entry `k` of the indices of the union is entry `k` of `Internal.unionKeys`. -/
 theorem getElem_indices_union (p q : Pattern n) (k : Fin (p.union q).nnz) :
     (p.union q).indices[k] = (Internal.unionKeys p.indices q.indices)[k.1]'k.2 :=
-  (IndexArray.getElem_ofFn ..).trans (List.getElem_toArray _)
+  (IndexArray.Lemmas.getElem_ofFn ..).trans (List.getElem_toArray _)
 
 /-- The positions of the union are those of the two patterns. -/
 theorem mem_union {p q : Pattern n} {v : Nat} : v ∈ p.union q ↔ v ∈ p ∨ v ∈ q := by

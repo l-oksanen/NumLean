@@ -18,7 +18,7 @@ example (i : Fin 2) :
 
 example :
     (IndexArray.ofFn 10 (fun j : Fin 3 => 2 * j.1 + 1) (by omega)).toList = [1, 3, 5] := by
-  simp [IndexArray.toList_ofFn, List.ofFn_succ]
+  simp [IndexArray.Lemmas.toList_ofFn, List.ofFn_succ]
 
 example (i : Fin (#[4, 7, 1] : Array Nat).size) :
     (IndexArray.ofArray #[4, 7, 1])[i] = #[4, 7, 1][i] := by
@@ -45,14 +45,14 @@ namespace NumLean.Tests.IndexArray
 
 example (x : IndexArray 5) (h : x.Sorted 1 4) (k : Fin 5) (hk : x.findSorted 1 4 7 = some k) :
     1 ≤ k.1 ∧ k.1 < 4 ∧ x[k] = 7 :=
-  (IndexArray.findSorted_eq_some_iff h 7 k).1 hk
+  (IndexArray.Lemmas.findSorted_eq_some_iff h 7 k).1 hk
 
 example (x : IndexArray 5) (h : x.Sorted 0 5) (hn : x.findSorted 0 5 3 = none) (k : Fin 5) :
     x[k] ≠ 3 :=
-  (IndexArray.findSorted_eq_none_iff h 3).1 hn k (Nat.zero_le _) k.2
+  (IndexArray.Lemmas.findSorted_eq_none_iff h 3).1 hn k (Nat.zero_le _) k.2
 
 example (x : IndexArray 5) (k : Fin 5) (hk : x.findSorted 2 9 7 = some k) : x[k] = 7 :=
-  (IndexArray.findSorted_eq_some_spec hk).2.2
+  (IndexArray.Lemmas.findSorted_eq_some_spec hk).2.2
 
 end NumLean.Tests.IndexArray
 

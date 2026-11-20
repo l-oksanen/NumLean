@@ -52,7 +52,7 @@ def keptIndices (n : Nat) (p : Fin n → Bool) : IndexArray (keptPositions n p).
 
 theorem getElem_keptIndices (n : Nat) (p : Fin n → Bool) (j : Fin (keptPositions n p).length) :
     (keptIndices n p)[j] = ((keptPositions n p)[j]).1 :=
-  IndexArray.getElem_ofFn ..
+  IndexArray.Lemmas.getElem_ofFn ..
 
 theorem sorted_keptIndices (n : Nat) (p : Fin n → Bool) :
     (keptIndices n p).Sorted 0 (keptPositions n p).length := by

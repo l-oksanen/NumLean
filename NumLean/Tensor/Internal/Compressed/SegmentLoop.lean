@@ -89,7 +89,7 @@ theorem toNat_toUSize_uget_pointers (hlp : Quot.mk _ (wrap sp hp) = p.pointers)
     (hnnz : p.nnz < USize.size) (i : USize) (hi : i.toNat < size sp) :
     (toUSize (uget sp i hi)).toNat = p.pointers[i.toNat]'(hp ▸ hi) := by
   have he : toNat (uget sp i hi) = p.pointers[i.toNat]'(hp ▸ hi) := toNat_uget_eq_entry hlp i hi
-  have hle := p.pointersValid.le_nValues ⟨i.toNat, hp ▸ hi⟩
+  have hle := IndexArray.Lemmas.OffsetsValid.le_nValues p.pointersValid ⟨i.toNat, hp ▸ hi⟩
   rw [toNat_toUSize _ (by rw [he]; exact Nat.lt_of_le_of_lt hle hnnz), he]
 
 /-- Through the link `hlp`, the first pointer read as a `USize` is `0`. -/
@@ -98,7 +98,7 @@ private theorem toUSize_uget_pointers_zero (hlp : Quot.mk _ (wrap sp hp) = p.poi
   apply USize.toNat_inj.mp
   rw [toNat_toUSize_uget_pointers p hlp hnnz 0 h0]
   simp only [USize.toNat_zero]
-  exact p.pointersValid.zero
+  exact IndexArray.Lemmas.OffsetsValid.zero p.pointersValid
 
 /-- The pointer `o + 1` of the segment `o < nOuter` can be read from the store. -/
 theorem succ_lt_size_pointers {no : USize} (hno : no.toNat = nOuter) (hp : size sp = nOuter + 1)
@@ -244,7 +244,7 @@ theorem segmentLoop_eq_foldl (hlp : Quot.mk _ (wrap sp hp) = p.pointers) {no nx 
   have hnnz : p.nnz < USize.size := hnx ▸ nx.toNat_lt_size
   rw [segmentLoop_eq_foldl_guarded p hlp hno hnx loop body hloop 0 _ (Nat.zero_le _)
     (by rw [toUSize_uget_pointers_zero p hlp hnnz h0]; simp only [USize.toNat_zero];
-        exact p.pointersValid.zero.symm)]
+        exact (IndexArray.Lemmas.OffsetsValid.zero p.pointersValid).symm)]
   simp only [USize.toNat_zero, Nat.sub_zero, Nat.zero_add]
   congr 1
   funext s o

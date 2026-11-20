@@ -56,13 +56,13 @@ variable {ι κ μ : Type} [IndexInteger ι] [IndexInteger κ] [IndexInteger μ]
 theorem toNat_get_selectionTable {n : Nat} (p : SparseVector.Pattern n) (hn : n < USize.size) (k : Nat)
     (hk : k < (selectionTable p).size) :
     ((selectionTable p).get k hk).toNat = p.indices[k]'(by simpa [selectionTable] using hk) :=
-  IndexArray.toNat_get_toBuffer64Wrapping p.indices ⟨k, _⟩
+  IndexArray.Lemmas.toNat_get_toBuffer64Wrapping p.indices ⟨k, _⟩
     (Nat.lt_of_lt_of_le (p.bounded _) (Nat.le_trans (Nat.le_of_lt hn) USize.size_le))
 
 /-- Under the size facts, `countOffsetsKernel` on the words of `p` at `UInt64` returns the rank table: the
 same two passes. -/
 theorem countOffsetsKernel_selectionTable {n : Nat} (p : SparseVector.Pattern n) (hfit : CountFit n p.nnz) :
-    countOffsetsKernel (ι := UInt64) UInt64 (selectionTable p) p.indices.size_toBuffer64Wrapping n =
+    countOffsetsKernel (ι := UInt64) UInt64 (selectionTable p) (IndexArray.Lemmas.size_toBuffer64Wrapping p.indices) n =
       some (wrap (ι := UInt64) (rankTable p _ rfl hfit).1 (rankTable p _ rfl hfit).2) := by
   unfold countOffsetsKernel
   rw [dite_eq_left_of_eq_true (eq_true hfit)]
@@ -75,15 +75,15 @@ theorem toNat_get_rankTable {n : Nat} (p : SparseVector.Pattern n) (words : Buff
       (rank p)[j] := by
   subst hwords
   have hn64 : n < 2 ^ 64 := Nat.lt_of_lt_of_le hfit.1 USize.size_le
-  have hlk : Quot.mk _ (wrap (ι := UInt64) (selectionTable p) p.indices.size_toBuffer64Wrapping) =
+  have hlk : Quot.mk _ (wrap (ι := UInt64) (selectionTable p) (IndexArray.Lemmas.size_toBuffer64Wrapping p.indices)) =
       p.indices :=
-    IndexArray.ofBuffer_toBuffer64Wrapping p.indices fun i => Nat.lt_trans (p.bounded i) hn64
+    IndexArray.Lemmas.ofBuffer_toBuffer64Wrapping p.indices fun i => Nat.lt_trans (p.bounded i) hn64
   have hμ : ∀ v, v < p.nnz + 1 → toNat (ofNatUSize v v.toUSize : UInt64) = v :=
     fun v hv => toNat_ofNatUSize_uint64_of_le (bound := p.nnz + 1) (by have := hfit.2; omega) v hv
   have e := countOffsetsKernel_eq UInt64 p.indices _ _ hlk n p.bounded hμ
     (countOffsetsKernel_selectionTable p hfit)
   have ej := congrArg (fun x : IndexArray (n + 1) => x[(⟨j, hj⟩ : Fin (n + 1))]) e
-  rw [IndexArray.getElem_ofFn] at ej
+  rw [IndexArray.Lemmas.getElem_ofFn] at ej
   refine ej.trans ?_
   change _ = (Tensor.countOffsets n p.indices p.bounded)[(⟨j, hj⟩ : Fin (n + 1))]
   rw [Tensor.Lemmas.getElem_countOffsets]

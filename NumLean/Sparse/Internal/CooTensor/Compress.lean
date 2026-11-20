@@ -72,9 +72,9 @@ theorem entry_findSorted {len : Nat} (idx : IndexArray len) (hs : idx.Sorted 0 l
     (hnone : (∀ j : Fin len, idx[j] ≠ c) → e = 0) :
     Tensor.Internal.entry v (idx.findSorted 0 len c) = e := by
   cases hf : idx.findSorted 0 len c with
-  | some j => exact hsome j ((IndexArray.findSorted_eq_some_iff hs c j).1 hf).2.2
+  | some j => exact hsome j ((IndexArray.Lemmas.findSorted_eq_some_iff hs c j).1 hf).2.2
   | none =>
-    exact (hnone fun j hj => (IndexArray.findSorted_eq_none_iff hs c).1 hf j (Nat.zero_le _) j.2 hj).symm
+    exact (hnone fun j hj => (IndexArray.Lemmas.findSorted_eq_none_iff hs c).1 hf j (Nat.zero_le _) j.2 hj).symm
 
 end CooTensor.Internal
 
