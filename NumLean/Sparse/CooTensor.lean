@@ -3,11 +3,11 @@ module
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Storage.Internal.IndexArray.Raw
-public import NumLean.Sparse.Internal.CooTensor.ToDense
+public import NumLean.Sparse.Internal.CooTensor.ToDenseFormula
 public import NumLean.Sparse.Internal.CooTensor.Kernels
 public import NumLean.Sparse.Internal.CooTensor.CompressDispatch
-public import NumLean.Sparse.Internal.CooTensor.ToDenseSpec
-public import NumLean.Sparse.Internal.CooTensor.Compress
+public import NumLean.Sparse.Internal.CooTensor.ToDenseDispatch
+public import NumLean.Sparse.Internal.CooTensor.CompressFormula
 public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.Internal.SparseVector.GetEntry
 public import NumLean.Storage.HasFlatRepr.Lawful

@@ -2,7 +2,7 @@ module
 
 public import NumLean.SmallTensor.OperationsLemmas
 public import NumLean.Sparse.CooTensor
-public import NumLean.Sparse.Internal.CooTensor.Compress
+public import NumLean.Sparse.Internal.CooTensor.CompressFormula
 public import NumLean.Sparse.Internal.BlockMatrixProduct.Expand
 public import NumLean.Index.Internal.FlatPosition
 public import NumLean.Sparse.CsrMatrixLemmas

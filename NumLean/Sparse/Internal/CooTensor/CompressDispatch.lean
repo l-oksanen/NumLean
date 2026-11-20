@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Sparse.Internal.CooTensor.CompressKernel
-public import NumLean.Sparse.Internal.CooTensor.Compress
+public import NumLean.Sparse.Internal.CooTensor.KernelsSpec
+public import NumLean.Sparse.Internal.CooTensor.CompressFormula
 public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Sparse.Internal.SparseVector.OfDenseDispatch
 

@@ -1767,6 +1767,12 @@ s7 (same name, new file; namespace `SparseVector.Internal`, in `NumLean/Sparse/I
 - `OfDenseSpec.lean` → `OfDenseDispatch.lean` (the file keeps the name's role, the declarations stay): `ofDenseFormula`, `sorted_bounded_of_entries`, `sigma_eq_of_entries`, `ofDense`, `ofDense_eq`.
 - The renamed files move all their declarations: `ScatterSpec` → `KernelsSpec` (`fit_of_scatterKernel_eq_some`, `getElem_scatterKernel`, `getElem_scatterKernel_eq_zero`, `get_scatterAddKernel`), `OfDense` → `OfDenseFormula` (`keptPositions`, `keptIndices`, their laws), `ToDense` → `ToDenseDispatch`, `AxpySpec` → `AxpyDispatch`, `Merge` → `MergeKernels` (`MergeFits`, `mergeLoop`, `mergeKernel`), `MergeSpec` → `MergeKernelsSpec`, `Add` → `MergeFormula` (`mergeList` and the list model).
 
+s8 (same name, new file; namespace `CooTensor.Internal`, in `NumLean/Sparse/Internal/CooTensor/`):
+- `ToDenseSpec.lean` → `KernelsSpec.lean`: `fit_of_scatterAddKernel_eq_some`, `get_addElem`, `getElem_scatterAddKernel`.
+- `CompressKernel.lean` → `KernelsSpec.lean`: `compressKernel` (not `Kernels.lean`, see section 3), `CompressesTo`, `get_data_eq_getElem`, `compressesTo_of_runs`, `compressKernel_spec`.
+- `ToDenseSpec.lean` → `ToDenseDispatch.lean` (the rest of the file, the name changes): `toDenseFormula`, `toDenseArray`, `toDenseArray_eq`, `toDense`, `toDense_eq`, `getElem_toDense`.
+- `RunsSpec.lean` → `KernelsSpec.lean`, `ToDense.lean` → `ToDenseFormula.lean` (`condFold` and its laws), `Compress.lean` → `CompressFormula.lean` (`hasEntry`, `compressedIndices` and their laws): every declaration of the file.
+
 #### 3. Moved, renamed and deleted files
 
 
@@ -1807,6 +1813,9 @@ s7: `NumLean/Sparse/Internal/SparseVector/` by the vocabulary of 4(b) (`scripts/
 - `OfDense` → `OfDenseFormula`; `ToDense` → `ToDenseDispatch`; `AxpySpec` → `AxpyDispatch`;
 - `Merge` → `MergeKernels`; `MergeSpec` → `MergeKernelsSpec`; `Add` → `MergeFormula`.
 `Kernels`, `MergeDispatch`, `Get`, `GetEntry`, `Dot`, `Sorted` keep their names. No import cycle: `KernelsSpec` imports `OfDenseFormula` (for `keptPositions`), `OfDenseDispatch` imports `KernelsSpec`. Importers redirected outside the folder: `Sparse/SparseVector.lean`, `Sparse/SparseVector/Pattern.lean`, `Sparse.lean`, `Internal/CooTensor/{Compress,CompressDispatch,ToDenseSpec}.lean`, `Internal/CscMatrix/ToDense.lean`, `Internal/SparseMatrixProduct/KernelsSpec.lean`, `Internal/BlockMatrixProduct/StepSpec.lean`. Docstrings that named the old files: the folder's own files, `Internal/CooTensor/{CompressKernel,ToDenseSpec}.lean`, `Sparse/SparseVector.lean`, `Storage/Internal/Scatter.lean`.
+
+s8: `NumLean/Sparse/Internal/CooTensor/` by the vocabulary of 4(b) (`scripts/mv` and the `public import` rewrite of s7). Module names `NumLean.Sparse.Internal.CooTensor.X` → `…Y`: `RunsSpec` → `KernelsSpec` (which also takes the scatter-add laws of `ToDenseSpec` and the specification of `CompressKernel`); `ToDenseSpec` → `ToDenseDispatch` (after the split); `ToDense` → `ToDenseFormula`; `Compress` → `CompressFormula`. Deleted: `CompressKernel.lean` (its content is in `KernelsSpec.lean`). `Kernels` and `CompressDispatch` keep their names. The folder has `CompressDispatch`, `CompressFormula`, `Kernels`, `KernelsSpec`, `ToDenseDispatch`, `ToDenseFormula`. Importers redirected: `Sparse.lean`, `CompressDispatch.lean` (`CompressKernel` → `KernelsSpec`), and the importers of the renamed modules found by the same rewrite (`Sparse/CooTensor.lean`, `Internal/Compressed/`, `Internal/CsrMatrix/`, `Internal/BlockMatrixProduct/ExpandSpec.lean`); `Kernels.lean`'s docstring names `KernelsSpec.lean`.
+- **Deviation: `compressKernel` stays in `KernelsSpec.lean` and does not move to `Kernels.lean`.** Its definition passes `runNumbers_slot_lt` (proved from `runLoop_inv` and `runNumbers_inv`, in the run-numbering section of `KernelsSpec.lean`) as the proof that the run numbers are below the number of runs, the hypothesis of `scatterAddKernel`. Moving it into `Kernels.lean` would make `Kernels.lean` import `KernelsSpec.lean`, which imports `Kernels.lean`. So the kernel is defined in the third section of `KernelsSpec.lean`, before `CompressesTo` and `compressKernel_spec`, and said so in that file's docstring. `Kernels.lean` has no theorem.
 
 #### 4. Details settled in the phase
 

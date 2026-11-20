@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.CompressedLemmas
-public import NumLean.Sparse.Internal.CooTensor.Compress
+public import NumLean.Sparse.Internal.CooTensor.CompressFormula
 public import NumLean.Sparse.CooTensorLemmas
 
 /-!

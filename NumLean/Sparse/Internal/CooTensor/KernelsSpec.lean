@@ -1,13 +1,38 @@
 module
 
 public import NumLean.Sparse.Internal.CooTensor.Kernels
-public import NumLean.Tensor.RadixSort
+public import NumLean.Sparse.Internal.CooTensor.ToDenseFormula
+public import NumLean.Sparse.Internal.CooTensor.CompressFormula
+public import NumLean.Sparse.Internal.SparseVector.KernelsSpec
+public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Storage.IndexIntegerLemmas
+public import NumLean.Tensor.RadixSort
 public import NumLean.Loop.Internal.RcoNative
 public import NumLean.Loop.Range.RcoLoops
 
 /-!
-# What the run numbering of `compress` computes
+# What the kernels of `CooTensor` compute
+
+The specification of the kernels of `Internal/CooTensor/Kernels.lean`, in three sections:
+
+* **The run numbering of `compress`** (`runLoop_inv`, `runNumbers_inv`, `runNumbers_slot_lt`, `RunsOf`,
+  `runNumbers_spec`): what `runNumbers` computes along a stable sort of the keys.
+* **The scatter-add kernel** (`fit_of_scatterAddKernel_eq_some`, `get_addElem`, `getElem_scatterAddKernel`): the law of
+  `scatterAddKernel`, the sequential fold of `CooTensor.toDense`.
+* **The compression kernel** (`compressKernel`, `CompressesTo`, `compressesTo_of_runs`, `compressKernel_spec`): the sort,
+  the run numbering and the scatter-add together. `compressKernel` is defined here and not in `Kernels.lean`
+  because its definition uses `runNumbers_slot_lt`, the proof that the run numbers are below the number of runs
+  (the hypothesis of `scatterAddKernel`), which is proved in the first section; the kernel would otherwise need
+  this file before it is built.
+
+The dispatch that runs them is in `ToDenseDispatch.lean` and `CompressDispatch.lean`.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+/-! ## The run numbering of `compress`
 
 `runNumbers` (`Internal/CooTensor/Kernels.lean`) walks the entries of a store `s` along a permutation
 `perm` (sorted position ↦ source position, read by `sourceAt`), pushes an entry into a store `idx` when it
@@ -25,10 +50,6 @@ differs from the previous one, and writes the number of its run into `slot` at i
   (`toList_push`), the last value of `idx` is the previous key, and the writes of the slots go to distinct source
   positions because `perm` is injective (`source_ne`).
 -/
-
-@[expose] public section
-
-namespace NumLean
 
 namespace CooTensor.Internal
 
@@ -457,6 +478,332 @@ theorem runNumbers_spec :
   · rw [length_toList]; exact st.slot_lt Q Q.2 _
 
 end Sorted
+
+end CooTensor.Internal
+
+/-! ## The scatter-add kernel
+
+`scatterAddKernel` (`Internal/CooTensor/Kernels.lean`) adds the stored values into `Tensor.replicate 0`, one
+whole `X` at a time, through a table that may repeat a position. Its law is the sequential one, with no
+distinctness and no law of `X`: the entry `i` of the result is the fold, in table order, of `acc + vals[k]` over the
+entries `k` at the position `i`, from `0` (`getElem_scatterAddKernel`). It is the scatter lemma of
+`Internal/SparseVector/KernelsSpec.lean` (`scatter_obs_eq_foldl`) applied once to the unfolding of `blocksLoop`, at the
+level of whole `X`s.
+-/
+
+namespace CooTensor.Internal
+
+open IndexInteger IndexArray.Internal SparseVector.Internal
+
+universe u v
+
+section Kernel
+
+variable {Ks : Type u} {K : Type v} [ArrayType Ks K] {ι : Type} [IndexInteger ι] {nnz : Nat}
+  {X : Type*} {I : Type*} {nX nI : Nat} [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]
+  [IndexType I nI] [Zero X] [Add X]
+
+/-- A result of `scatterAddKernel` has passed the size test: no size or product wraps. -/
+theorem fit_of_scatterAddKernel_eq_some (s : Store ι) (hs : size s = nnz) (vals : Tensor X (Fin nnz))
+    (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) {d : Tensor X I}
+    (hd : scatterAddKernel s hs vals hb = some d) : Fits nX nI nnz := by
+  unfold scatterAddKernel at hd
+  split at hd
+  · assumption
+  · cases hd
+
+omit [HasDefaultFlatRepr X Ks] [Zero X] in
+/-- **The law of `addElem`.** Read as an `X` at the block `q * nX`, the result is `out[q] + vals[src]` if the
+destination offset is that block (`dst = p * nX`, `p = q`) and `out[q]` otherwise: `X`'s own `+`, the
+accumulator on the left. -/
+theorem get_addElem (vals : Ks) (src dst w : USize) (hw : w.toNat = nX) (m : Nat)
+    (hsrc : src.toNat + w.toNat ≤ ArrayType.size vals) (hv : ArrayType.size vals < USize.size)
+    (hdst : dst.toNat + w.toNat ≤ m) (hm : m < USize.size) (out : Ks) (hout : ArrayType.size out = m)
+    (p q : Nat) (hp : dst.toNat = p * nX) (hq : q * nX + nX ≤ m) :
+    HasFlatRepr.get (X := X) (addElem (X := X) vals src dst w hw m hsrc hv hdst hm out hout).1 (q * nX)
+        (by rw [(addElem (X := X) vals src dst w hw m hsrc hv hdst hm out hout).2]; exact hq) =
+      if p = q then
+        HasFlatRepr.get (X := X) out (q * nX) (by rw [hout]; exact hq) +
+          HasFlatRepr.get (X := X) vals src.toNat (hw ▸ hsrc)
+      else HasFlatRepr.get (X := X) out (q * nX) (by rw [hout]; exact hq) := by
+  have h2 : dst.toNat + nX ≤ ArrayType.size out := by rw [hout]; exact hw ▸ hdst
+  have hcongr : ∀ (a b : Ks) (hab : a = b) (o : Nat) (h1 : o + nX ≤ ArrayType.size a)
+      (h2 : o + nX ≤ ArrayType.size b), HasFlatRepr.get (X := X) a o h1 = HasFlatRepr.get (X := X) b o h2 := by
+    intro a b hab o h1 h2; exact HasFlatRepr.get_congr a b hab o o rfl h1 h2
+  have hoff : ∀ (a : Ks) (o o' : Nat) (hoo : o = o') (h1 : o + nX ≤ ArrayType.size a)
+      (h2 : o' + nX ≤ ArrayType.size a), HasFlatRepr.get (X := X) a o h1 = HasFlatRepr.get (X := X) a o' h2 := by
+    intro a o o' hoo h1 h2; exact HasFlatRepr.get_congr a a rfl o o' hoo h1 h2
+  have hset : (addElem (X := X) vals src dst w hw m hsrc hv hdst hm out hout).1 =
+      HasFlatRepr.set out dst.toNat
+        (HasFlatRepr.get (X := X) out dst.toNat h2 + HasFlatRepr.get (X := X) vals src.toNat (hw ▸ hsrc)) h2 := by
+    simp only [addElem, HasFlatRepr.uset_eq, HasFlatRepr.uget_eq]
+  rw [hcongr _ _ hset _ _ (HasFlatRepr.le_size_set_of_le _ _ _ _ h2 (by rw [hout]; exact hq))]
+  by_cases hpq : p = q
+  · subst hpq
+    simp only [ite_true]
+    rw [hoff _ _ dst.toNat (by omega) _ (HasFlatRepr.le_size_set _ _ _ h2), HasFlatRepr.get_set_eq]
+    congr 1
+    exact hoff _ _ _ (by omega) _ _
+  · simp only [hpq, ite_false]
+    rw [HasFlatRepr.get_set_ne _ _ _ _ h2 (by
+      rcases Nat.mul_add_le_or_mul_add_le_of_ne nX hpq with h | h
+      · right; omega
+      · left; omega)]
+
+/-- **The law of `scatterAddKernel`.** The entry `i` of a result is the sum, in table order and from `0` with the
+accumulator on the left, of the stored values whose position is `i`: the sequential law, for every `X`. -/
+theorem getElem_scatterAddKernel (s : Store ι) (hs : size s = nnz) (vals : Tensor X (Fin nnz))
+    (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) {d : Tensor X I}
+    (hd : scatterAddKernel s hs vals hb = some d) (i : I) :
+    d[i] = Fin.foldl nnz (fun acc k =>
+        if toNat (uget s k.1.toUSize (toNat_toUSize_lt_size s nnz k.1 hs.ge
+            (fit_of_scatterAddKernel_eq_some s hs vals hb hd).2.2.2.2 k.2)) = (toFin i).1 then
+          acc + vals[k] else acc) 0 := by
+  have hfit := fit_of_scatterAddKernel_eq_some s hs vals hb hd
+  have hn := hfit.2.2.2.2
+  unfold scatterAddKernel at hd
+  simp only [hfit, ↓reduceDIte] at hd
+  · obtain rfl := Option.some.inj hd
+    have hww : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hfit.1
+    have hmul1 : ∀ k : USize, k.toNat < nnz → (k * nX.toUSize).toNat = k.toNat * nX := by
+      intro k hk
+      have : k.toNat * nX < USize.size := by
+        have := Nat.mul_le_mul_right nX (Nat.le_of_lt hk); have := hfit.2.2.2.1; omega
+      rw [USize.toNat_mul_of_lt _ _ (by rw [hww]; exact this), hww]
+    have hmul2 : ∀ (k : USize) (hks : k.toNat < size s),
+        (IndexInteger.toUSize (uget s k hks) * nX.toUSize).toNat = toNat (uget s k hks) * nX := by
+      intro k hks
+      have := Nat.mul_add_le_mul_of_lt nX (hb k hks)
+      have := hfit.2.2.1
+      rw [IndexInteger.toUSize_eq]
+      exact USize.toNat_toUSize_mul_toUSize _ _ (by omega)
+    let σ := { o : Ks // ArrayType.size o = nI * nX }
+    let step : (k : USize) → k.toNat < nnz → σ → σ := fun k hk st =>
+      addElem (X := X) vals.data (k * nX.toUSize)
+        (IndexInteger.toUSize (uget s k (hs ▸ hk)) * nX.toUSize) nX.toUSize hww (nI * nX)
+        (by rw [hmul1 k hk, hww, vals.size_data]; exact Nat.mul_add_le_mul_of_lt _ hk)
+        (by rw [vals.size_data]; have := hfit.2.2.2.1; omega)
+        (by rw [hmul2 k (hs ▸ hk), hww]; exact Nat.mul_add_le_mul_of_lt _ (hb k (hs ▸ hk)))
+        hfit.2.2.1 st.1 st.2
+    let obs : Fin nI → σ → X := fun q st =>
+      HasFlatRepr.get (X := X) st.1 (q.1 * nX) (by rw [st.2]; exact Nat.mul_add_le_mul_of_lt _ q.2)
+    let idx : Fin nnz → Fin nI := fun k =>
+      ⟨toNat (uget s k.1.toUSize (toNat_toUSize_lt_size s nnz k.1 hs.ge hn k.2)), hb _ _⟩
+    have key := scatter_obs_eq_foldl (σ := σ) (α := X) hn
+      (fun k st => ArrayType.Internal.blocksLoop s vals.data nX nnz (nI * nX) hs vals.size_data
+        (fun k hk => by have := hb k hk; exact Nat.mul_add_le_mul_of_lt _ this) hfit.1 hfit.2.2.1
+        hfit.2.2.2.1 hfit.2.2.2.2 (addElem (X := X)) k st.1 st.2)
+      step obs idx (fun k acc => acc + vals[k])
+      (by
+        intro k st
+        rw [ArrayType.Internal.blocksLoop]
+        by_cases hk : k.toNat < nnz
+        · have hk' : k < nnz.toUSize := by
+            rw [USize.lt_iff_toNat_lt, USize.toNat_toUSize_of_lt nnz hn]; exact hk
+          simp only [hk, hk', ↓reduceDIte]
+          rfl
+        · have hk' : ¬ k < nnz.toUSize := by
+            rw [USize.lt_iff_toNat_lt, USize.toNat_toUSize_of_lt nnz hn]; exact hk
+          simp only [hk, hk', ↓reduceDIte]
+          rfl)
+      (by
+        intro k hk st q
+        obtain ⟨qv, hqv⟩ := q
+        have hks : k.toNat < size s := hs ▸ hk
+        have hidx : (idx ⟨k.toNat, hk⟩).1 = toNat (uget s k hks) :=
+          congrArg toNat (uget_congr s (USize.ofNat_toNat (x := k)) _ hks)
+        have hv : vals[(⟨k.toNat, hk⟩ : Fin nnz)] =
+            HasFlatRepr.get (X := X) vals.data (k.toNat * nX)
+              (by rw [vals.size_data]; exact Nat.mul_add_le_mul_of_lt _ hk) := rfl
+        simp only [obs, step]
+        rw [get_addElem _ _ _ _ _ _ _ _ _ _ _ _ (toNat (uget s k hks)) qv (hmul2 k hks)
+          (Nat.mul_add_le_mul_of_lt _ hqv)]
+        by_cases hq : toNat (uget s k hks) = qv
+        · subst hq
+          rw [ite_eq_left (Fin.ext hidx), ite_eq_left rfl, hv]
+          congr 2
+          exact hmul1 k hk
+        · rw [ite_eq_right (fun h => hq (hidx.symm.trans (congrArg Fin.val h))), ite_eq_right hq])
+      ⟨(Tensor.replicate (X := X) (I := I) (0 : X)).data,
+        (Tensor.replicate (X := X) (I := I) (0 : X)).size_data⟩ (toFin i)
+    have h0 : obs (toFin i) ⟨(Tensor.replicate (X := X) (I := I) (0 : X)).data,
+        (Tensor.replicate (X := X) (I := I) (0 : X)).size_data⟩ = 0 :=
+      HasFlatRepr.get_replicate_eq nI 0 _ (toFin i).2
+    refine (rfl : _ = obs (toFin i) ⟨_, _⟩).trans (key.trans ?_)
+    rw [h0]
+    congr 1
+    funext acc k
+    simp only [idx, Fin.ext_iff]
+
+end Kernel
+
+end CooTensor.Internal
+
+/-! ## The compression kernel and what it computes
+
+`compressKernel` runs three stages on the store `s` of the positions (entries below `nI`) and the values
+`vals`: the stable sort permutation of the positions (`Tensor.Internal.radixSortAt?`, `Tensor/RadixSort.lean`), one pass along it
+that pushes each distinct position once into a store of the entry type `κ` and writes the run number
+`slot[k]` of every entry (`runNumbers`, `Kernels.lean`), and the scatter-add (`scatterAddKernel`) of the
+values through `slot` into `replicate 0` of one entry per run. The value of a run is then the sum of its
+entries in stored order from `0`, with the accumulator on the left: the fold `(toDense x)[p]`.
+
+* `compressKernel_spec`: the result of the kernel `CompressesTo` the keys and the values: its positions
+  are the kept positions (those at which some entry is stored) in increasing order, and the block of a
+  kept position is the fold of the entries stored there, in stored order. It is the sort law
+  (`Tensor.Internal.radixSortAt?_spec`), the run law (`runNumbers_spec`) and the scatter-add law
+  (`getElem_scatterAddKernel`), so that the run numbers being below the number of runs is
+  `runNumbers_slot_lt`, not an assumption.
+
+The kernel has no size test of its own: `hn : n < USize.size` is an argument. The dispatch on the storage of the positions
+and the choice of `κ` are `Internal.compress` (`CompressDispatch.lean`).
+-/
+
+namespace CooTensor.Internal
+
+open IndexInteger IndexArray.Internal SparseVector.Internal Tensor
+open NumLean.Tensor.Lemmas
+
+universe u' v'
+
+section Compress
+
+variable {Ks : Type u'} {K : Type v'} [ArrayType Ks K] {ι : Type} [IndexInteger ι] {n : Nat}
+  {X : Type*} {nX : Nat} [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX] [Zero X] [Add X]
+
+/-- `compress` on the store `s` of the positions (entries below `nI`) and the values `vals`, the new
+positions stored in `κ`: the stable sort permutation of `s` (`Tensor.Internal.radixSortAt?`, `Tensor/RadixSort.lean`), the run
+numbering along it (`runNumbers`), and the scatter-add of the values in stored order through the run
+numbers into `replicate 0` of `nnz'` entries (`scatterAddKernel`), so that the value of a run is the sum
+of its entries in stored order from `0`, with the accumulator on the left: the fold
+`(toDense x)[p]`. `none` where a size does not fit or the sort is rejected; the caller then runs the
+formula (`compressFormula`).
+
+The run numbers are below the number of runs `nnz'`, the one hypothesis of `scatterAddKernel`:
+`runNumbers_slot_lt` proves it, for every order. `hn` is the size rule of the dispatch. -/
+@[specialize] def compressKernel (κ : Type) [IndexInteger κ] (nI : Nat) (s : Store ι)
+    (hs : size s = n) (vals : Tensor X (Fin n)) (hn : n < USize.size) : Option (Compacted Ks nX) :=
+  match Tensor.Internal.radixSortAt? s hs nI with
+  | none => none
+  | some perm =>
+    let r := runNumbers κ s hs perm hn
+    match scatterAddKernel (ι := UInt64) (I := Fin (size r.1)) (r.2.1 : Store UInt64) r.2.2 vals
+        (runNumbers_slot_lt κ s hs perm hn) with
+    | some t => some ⟨size r.1, wrap r.1 rfl, t.data, t.size_data⟩
+    | none => none
+
+/-! ### The specification -/
+
+/-- `c` is the compression of the entries `vals` at the positions `key` (below `nI`): the number of
+entries of `c` is the number of kept positions, those `p < nI` with some `key k = p`; entry `j` of its
+indices is the `j`-th kept position; and block `j` of its values is the fold, in stored order from `0`
+with the accumulator on the left, of the values stored at it. -/
+structure CompressesTo (c : Compacted Ks nX) {n : Nat} (key : Fin n → Nat) (vals : Tensor X (Fin n))
+    (nI : Nat) : Prop where
+  nnz_eq : c.nnz = (keptPositions nI (fun p => decide (∃ k, key k = p.1))).length
+  indices_get : ∀ (j : Nat) (hj : j < (keptPositions nI (fun p => decide (∃ k, key k = p.1))).length),
+    c.indices.get ⟨j, nnz_eq ▸ hj⟩ =
+      ((keptPositions nI (fun p => decide (∃ k, key k = p.1)))[j]).1
+  values_get : ∀ (j : Nat) (hj : j < (keptPositions nI (fun p => decide (∃ k, key k = p.1))).length),
+    HasFlatRepr.get (X := X) c.values (j * nX)
+        (by rw [c.size_values, nnz_eq]; exact Nat.mul_add_le_mul_of_lt _ hj) =
+      Fin.foldl n (fun acc k =>
+        if key k = ((keptPositions nI (fun p => decide (∃ k, key k = p.1)))[j]).1 then acc + vals[k]
+        else acc) 0
+
+omit [Zero X] [Add X] in
+/-- The block `j` of the flat data of a tensor on `Fin m` is its entry `j`. The same as
+`getElem_fromFin_eq_get` of `Internal/SparseVector/KernelsSpec.lean` (private there), on `Fin m`. -/
+theorem get_data_eq_getElem {m : Nat} (t : Tensor X (Fin m)) (j : Nat) (hj : j < m)
+    (h : j * nX + nX ≤ ArrayType.size t.data) :
+    HasFlatRepr.get (X := X) t.data (j * nX) h = t[(⟨j, hj⟩ : Fin m)] := by
+  simp only [Tensor.Lemmas.getElem_eq_get, Tensor.get, Tensor.offset]
+  rfl
+
+/-- The result of a run numbering and the scatter-add through it compresses: `idx` holds the distinct
+keys in increasing order (`RunsOf`), which are the kept positions, and `t` is the scatter-add of `vals`
+through the run numbers `slot`. -/
+theorem compressesTo_of_runs {κ : Type} [IndexInteger κ] (nI : Nat) (idx : Store κ)
+    (slot : Buffer UInt64) (hslot : size (ι := UInt64) slot = n) (vals : Tensor X (Fin n))
+    (key : Fin n → Nat) (hb : ∀ k, key k < nI) (hn : n < USize.size) (hR : RunsOf key idx slot)
+    (hbound : ∀ (k : USize) (hk : k.toNat < size (ι := UInt64) slot),
+      toNat (uget (ι := UInt64) slot k hk) < size idx)
+    {t : Tensor X (Fin (size idx))}
+    (ht : scatterAddKernel (ι := UInt64) (I := Fin (size idx)) slot hslot vals hbound = some t) :
+    CompressesTo (⟨size idx, wrap idx rfl, t.data, t.size_data⟩ : Compacted Ks nX) key vals nI := by
+  let P : Fin nI → Bool := fun p => decide (∃ k, key k = p.1)
+  have hL2 : ((keptPositions nI P).map (·.1)).Pairwise (· < ·) :=
+    List.Pairwise.map _ (fun _ _ h => h) (pairwise_keptPositions nI P)
+  -- the values of `idx` are the kept positions: both lists are sorted and have the same members
+  have hmem : ∀ a, a ∈ toList idx ↔ a ∈ (keptPositions nI P).map (·.1) := by
+    intro a
+    simp only [List.mem_map]
+    constructor
+    · intro ha
+      obtain ⟨k, rfl⟩ := hR.mem_key a ha
+      exact ⟨⟨key k, hb k⟩, (mem_keptPositions nI P _).2 (by simp [P]), rfl⟩
+    · rintro ⟨q, hq, rfl⟩
+      obtain ⟨k, hk⟩ : ∃ k, key k = q.1 := by
+        simpa [P] using (mem_keptPositions nI P q).1 hq
+      have hks : k.1.toUSize.toNat < size (ι := UInt64) slot := by
+        rw [USize.toNat_toUSize_of_lt k.1 (by omega)]; omega
+      have := hR.key_slot _ hks
+      have hk' : (⟨k.1.toUSize.toNat, hR.size_slot ▸ hks⟩ : Fin n) = k :=
+        Fin.ext (USize.toNat_toUSize_of_lt k.1 (by omega))
+      rw [hk', hk] at this
+      rw [← this]
+      exact List.getElem_mem _
+  have hEq : toList idx = (keptPositions nI P).map (·.1) := hR.sorted.eq_of_mem_iff hL2 hmem
+  have hlen : size idx = (keptPositions nI P).length := by
+    rw [← length_toList, hEq, List.length_map]
+  have hidx : ∀ (j : Nat) (hj : j < size idx), (wrap idx rfl).get ⟨j, hj⟩ =
+      ((keptPositions nI P)[j]'(hlen ▸ hj)).1 := fun j hj => by
+    rw [← getElem_toList_wrap idx j (by rw [length_toList]; exact hj), List.getElem_of_eq hEq,
+      List.getElem_map]
+  refine ⟨hlen, fun j hj => ?_, fun j hj => ?_⟩
+  · exact hidx j (hlen ▸ hj)
+  · have hj' : j < size idx := hlen ▸ hj
+    rw [get_data_eq_getElem t j hj' _]
+    rw [getElem_scatterAddKernel (ι := UInt64) (I := Fin (size idx)) slot hslot vals hbound ht
+      (⟨j, hj'⟩ : Fin (size idx))]
+    refine congrArg (fun f => Fin.foldl n f 0) (funext fun acc => funext fun k => ?_)
+    have hks : k.1.toUSize.toNat < size (ι := UInt64) slot := by
+      rw [USize.toNat_toUSize_of_lt k.1 (by omega)]; omega
+    have hiff := hR.slot_eq_iff k.1.toUSize hks j (by rw [length_toList]; exact hj')
+    have hk : (⟨k.1.toUSize.toNat, hR.size_slot ▸ hks⟩ : Fin n) = k :=
+      Fin.ext (USize.toNat_toUSize_of_lt k.1 (by omega))
+    rw [hk, List.getElem_of_eq hEq, List.getElem_map] at hiff
+    simp only [IndexType.toFin, hiff]
+    rfl
+
+/-- **The compression kernel.** For the keys `key` that are the entries of `s` (`hkey`) and below `nI`
+(`hb`), and an entry type `κ` that holds every position below `nI` (`hκ`), a result of `compressKernel`
+compresses the values: the distinct keys in increasing order, with the fold of the values stored at each. -/
+theorem compressKernel_spec (κ : Type) [IndexInteger κ] (nI : Nat) (s : Store ι) (hs : size s = n)
+    (vals : Tensor X (Fin n)) (hn : n < USize.size) (key : Fin n → Nat)
+    (hkey : ∀ (k : USize) (hk : k.toNat < size s), key ⟨k.toNat, hs ▸ hk⟩ = toNat (uget s k hk))
+    (hb : ∀ k, key k < nI) (hκ : ∀ v, v < nI → toNat (ofNatUSize v v.toUSize : κ) = v)
+    {c : Compacted Ks nX} (hc : compressKernel κ nI s hs vals hn = some c) :
+    CompressesTo c key vals nI := by
+  unfold compressKernel at hc
+  split at hc
+  · cases hc
+  next perm hperm =>
+    have hσ := Tensor.Internal.radixSortAt?_spec s hs nI key hkey hb hperm
+    have hκ' : ∀ x : ι, toNat x < nI → toNat (IndexInteger.cast x : κ) = toNat x := fun x hx => by
+      simp only [IndexInteger.cast]
+      rw [IndexInteger.toUSize_eq]
+      exact hκ _ hx
+    have hR := runNumbers_spec (κ := κ) s hs perm hn nI key hkey hb hκ' hσ
+    dsimp only at hc
+    split at hc
+    next t ht =>
+      cases hc
+      exact compressesTo_of_runs nI _ _ (runNumbers κ s hs perm hn).2.2 vals key hb hn hR
+        (runNumbers_slot_lt κ s hs perm hn) ht
+    next => cases hc
+
+end Compress
 
 end CooTensor.Internal
 

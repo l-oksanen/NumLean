@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.Compressed.Linear
-public import NumLean.Sparse.Internal.CooTensor.Compress
+public import NumLean.Sparse.Internal.CooTensor.CompressFormula
 
 /-!
 # The formula of `CompressedLayout.compressByInner`
