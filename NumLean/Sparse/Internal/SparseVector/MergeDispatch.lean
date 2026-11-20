@@ -46,12 +46,33 @@ open IndexInteger IndexArray.Internal
 variable {X : Type u} {Ks : Type} {K : Type} {nX nI : Nat} [HasDefaultFlatRepr X Ks]
   [ArrayType Ks K] [HasFlatRepr X Ks nX] [Add X]
 
+/-- The formula `union` is its run-time body `unionImpl` (`SparseVector.Lemmas.Pattern.union_eq_unionImpl`). -/
+theorem union_eq (px py : Pattern nI) : px.union py = px.unionImpl py :=
+  congrFun (congrFun (congrFun SparseVector.Lemmas.Pattern.union_eq_unionImpl nI) px) py
+
+/-- The union has as many entries as `unionKeys`. -/
+theorem nnz_union (px py : Pattern nI) :
+    (px.union py).nnz = (unionKeys px.indices py.indices).length :=
+  congrArg Pattern.nnz (union_eq px py)
+
+/-- Entry `k` of the indices of the union is entry `k` of `unionKeys`. -/
+theorem getElem_indices_union (px py : Pattern nI) (k : Fin (px.union py).nnz) :
+    (px.union py).indices[k] = (unionKeys px.indices py.indices)[k.1]'(
+      Nat.lt_of_lt_of_eq k.2 (nnz_union px py)) := by
+  have aux : ∀ {r : Pattern nI} (h : r = px.unionImpl py) (k : Fin r.nnz),
+      r.indices[k] = (unionKeys px.indices py.indices)[k.1]'(by subst h; exact k.2) := by
+    intro r h
+    subst h
+    intro k
+    exact getElem_unionIndices _ _ px.bounded py.bounded k
+  exact aux (union_eq px py) k
+
 /-- The merge of the entries of two patterns with their values has as many entries as the union. -/
 theorem length_mergeList_entries {Y : Type*} [Add Y] (px py : Pattern nI) (v : Fin px.nnz → Y)
     (w : Fin py.nnz → Y) :
     (mergeList (entries px.indices v) (entries py.indices w)).length = (px.union py).nnz := by
   rw [← List.length_map (f := (·.1)), map_fst_mergeList_entries]
-  rfl
+  exact (nnz_union px py).symm
 
 /-- The key of entry `j` of the merge of the entries of two patterns with their values is position `j` of the
 union. -/
@@ -60,7 +81,7 @@ theorem fst_getElem_mergeList_entries {Y : Type*} [Add Y] (px py : Pattern nI) (
     ((mergeList (entries px.indices v) (entries py.indices w))[j]'hj).1 =
       (px.union py).indices[(⟨j, by rw [← length_mergeList_entries px py v w]; exact hj⟩ :
         Fin (px.union py).nnz)] := by
-  refine Eq.trans ?_ (Pattern.getElem_indices_union px py _).symm
+  refine Eq.trans ?_ (getElem_indices_union px py _).symm
   have hjL : j < ((mergeList (entries px.indices v) (entries py.indices w)).map (·.1)).length := by
     rw [List.length_map]; exact hj
   exact (List.getElem_map (f := fun g : Nat × Y => g.1) (h := hjL)).symm.trans

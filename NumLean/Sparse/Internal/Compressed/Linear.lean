@@ -236,7 +236,7 @@ theorem Lemmas.indices_toLinear_ofLinear :
 
 /-- `toLinear` undoes `ofLinear`. -/
 theorem Lemmas.toLinear_ofLinear : (ofLinear q).toLinear = q :=
-  SparseVector.Pattern.ext_of_mem fun _ =>
+  SparseVector.Lemmas.Pattern.ext_of_mem fun _ =>
     ⟨fun ⟨k, hk⟩ => ⟨k, (getElem_toLinear_ofLinear q k).symm.trans hk⟩,
       fun ⟨k, hk⟩ => ⟨k, (getElem_toLinear_ofLinear q k).trans hk⟩⟩
 

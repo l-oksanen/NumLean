@@ -7,6 +7,7 @@ public import NumLean.Sparse.Internal.SparseVector.ToDense
 public import NumLean.Sparse.Internal.SparseVector.OfDense
 public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
 public import NumLean.Sparse.SparseVectorPattern
+public import NumLean.Sparse.SparseVectorPatternLemmas
 public import NumLean.Sparse.Internal.SparseVector.Add
 public import NumLean.Sparse.Internal.SparseVector.MergeDispatch
 public import NumLean.Storage.HasFlatRepr.Lawful
@@ -311,8 +312,8 @@ theorem toDense_add [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : SparseVector X I
     exact Internal.entry_addValues x.pattern y.pattern x.values y.values _ hv
       HasFlatRepr.add_zero_right_of_flat HasFlatRepr.zero_add_of_flat
   · rw [getElem_toDense_of_forall_ne _ i fun k hk => hv ⟨k, hk⟩,
-      getElem_toDense_of_forall_ne x i fun k hk => hv (Pattern.mem_union.2 (Or.inl ⟨k, hk⟩)),
-      getElem_toDense_of_forall_ne y i fun k hk => hv (Pattern.mem_union.2 (Or.inr ⟨k, hk⟩)),
+      getElem_toDense_of_forall_ne x i fun k hk => hv (Lemmas.Pattern.mem_union.2 (Or.inl ⟨k, hk⟩)),
+      getElem_toDense_of_forall_ne y i fun k hk => hv (Lemmas.Pattern.mem_union.2 (Or.inr ⟨k, hk⟩)),
       HasFlatRepr.add_zero_of_flat]
 
 attribute [irreducible] add

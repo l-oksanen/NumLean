@@ -121,7 +121,7 @@ theorem submatrixPointers_eq_formula [Zero X] {ι κ μ : Type} [IndexInteger ι
     (Quot.mk _ (wrap (submatrixPointers μ counts.1 outerSel.nnz.toUSize hm2 cap) hps) :
         IndexArray (outerSel.nnz + 1)) = (submatrixFormula L outerSel innerSel).pattern.pointers := by
   have hnO : nOuter < USize.size := by have := hfit.1; omega
-  have hsel : outerSel.nnz + 1 < USize.size := by have := outerSel.nnz_le; have := hfit.1; omega
+  have hsel : outerSel.nnz + 1 < USize.size := by have := SparseVector.Lemmas.Pattern.nnz_le outerSel; have := hfit.1; omega
   have hcount := toNat_get_submatrixCounts L.pattern outerSel innerSel hlp hlx hfit.2.2
     (by have := hfit.2.1; omega) rowsW (size_selectionTable_of_eq outerSel rowsW hrowsW)
     (toNat_get_selectionTable_of_fit outerSel hnO rowsW hrowsW) (rankTable innerSel colsW hcolsW hc).1
@@ -204,8 +204,8 @@ values up to `nnz` (`hμ`) and up to `innerSel.nnz` (`hμ'`). `none` where the s
   if hfit : SubmatrixFit nOuter nInner L.pattern.nnz then
     have hnO : nOuter < USize.size := by have := hfit.1; omega
     have hnI : nInner < USize.size := by have := hfit.2.1; omega
-    have hselO : outerSel.nnz < USize.size := Nat.lt_of_le_of_lt outerSel.nnz_le hnO
-    have hc : CountFit nInner innerSel.nnz := ⟨hnI, Nat.lt_of_le_of_lt innerSel.nnz_le hnI⟩
+    have hselO : outerSel.nnz < USize.size := Nat.lt_of_le_of_lt (SparseVector.Lemmas.Pattern.nnz_le outerSel) hnO
+    have hc : CountFit nInner innerSel.nnz := ⟨hnI, Nat.lt_of_le_of_lt (SparseVector.Lemmas.Pattern.nnz_le innerSel) hnI⟩
     let ranks := rankTable innerSel colsW hcolsW hc
     -- the machine words of the sizes, computed once, outside the loops
     let nseg := nOuter.toUSize
@@ -282,7 +282,7 @@ theorem submatrixKernel_eq [Zero X] {ι κ : Type} [IndexInteger ι] [IndexInteg
       subst h
       have hnO : nOuter < USize.size := by have := hfit.1; omega
       have hnI : nInner < USize.size := by have := hfit.2.1; omega
-      have hc : CountFit nInner innerSel.nnz := ⟨hnI, Nat.lt_of_le_of_lt innerSel.nnz_le hnI⟩
+      have hc : CountFit nInner innerSel.nnz := ⟨hnI, Nat.lt_of_le_of_lt (SparseVector.Lemmas.Pattern.nnz_le innerSel) hnI⟩
       have hF := submatrixFill_eq_formula L outerSel innerSel hlp hlx hfit.2.2 hnI
         rowsW (size_selectionTable_of_eq outerSel rowsW hrowsW)
         (toNat_get_selectionTable_of_fit outerSel hnO rowsW hrowsW) (rankTable innerSel colsW hcolsW hc).1
@@ -294,7 +294,7 @@ theorem submatrixKernel_eq [Zero X] {ι κ : Type} [IndexInteger ι] [IndexInteg
         (rankTable innerSel colsW hcolsW hc).1 (rankTable innerSel colsW hcolsW hc).2
         (toNat_get_rankTable innerSel colsW hcolsW hc)
       have hm : outerSel.nnz.toUSize.toNat = outerSel.nnz :=
-        USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt outerSel.nnz_le hnO)
+        USize.toNat_toUSize_of_lt _ (Nat.lt_of_le_of_lt (SparseVector.Lemmas.Pattern.nnz_le outerSel) hnO)
       refine eq_of_entries
         (hI _ _ _ _ _ _ (hF _ _ _ _ _ _ hm _).1 (fun t ht hu => ((hF _ _ _ _ _ _ hm _).2 t ht hu).1) _ hμ').1
         (fun i => ?_) (fun j => ?_) (fun j => ?_)

@@ -359,6 +359,32 @@ theorem lt_of_mem_unionKeys {a : IndexArray p} {b : IndexArray q} (ha : a.Bounde
   · exact ha k
   · exact hb k
 
+/-- The union keys of `a` and `b`, bounded by `n`, as an `IndexArray` (the storage is chosen from the bound
+`n`): the indices of `SparseVector.Pattern.unionImpl`. -/
+def unionIndices (a : IndexArray p) (b : IndexArray q) (ha : a.Bounded n) (hb : b.Bounded n) :
+    IndexArray (unionKeys a b).length :=
+  let arr := (unionKeys a b).toArray
+  IndexArray.ofFn n (fun j => arr[j.1]'(by simp [arr]))
+    (fun j => lt_of_mem_unionKeys ha hb
+      (by simp only [arr, List.getElem_toArray]; exact List.getElem_mem j.2))
+
+/-- Entry `k` of `unionIndices` is entry `k` of `unionKeys`. -/
+theorem getElem_unionIndices (a : IndexArray p) (b : IndexArray q) (ha : a.Bounded n)
+    (hb : b.Bounded n) (k : Fin (unionKeys a b).length) :
+    (unionIndices a b ha hb)[k] = (unionKeys a b)[k.1]'k.2 :=
+  (IndexArray.Lemmas.getElem_ofFn ..).trans (List.getElem_toArray _)
+
+theorem sorted_unionIndices (a : IndexArray p) (b : IndexArray q) (ha : a.Bounded n)
+    (hb : b.Bounded n) (hsa : a.Sorted 0 p) (hsb : b.Sorted 0 q) :
+    (unionIndices a b ha hb).Sorted 0 (unionKeys a b).length := fun i j _ hij _ => by
+  rw [getElem_unionIndices, getElem_unionIndices]
+  exact List.pairwise_iff_getElem.1 (pairwise_unionKeys hsa hsb) i j i.2 j.2 hij
+
+theorem bounded_unionIndices (a : IndexArray p) (b : IndexArray q) (ha : a.Bounded n)
+    (hb : b.Bounded n) : (unionIndices a b ha hb).Bounded n := fun j => by
+  rw [getElem_unionIndices]
+  exact lt_of_mem_unionKeys ha hb (List.getElem_mem j.2)
+
 /-- With any values, the keys of the merge of the entries of `a` and `b` are `unionKeys a b`. -/
 theorem map_fst_mergeList_entries [Add X] (a : IndexArray p) (b : IndexArray q) (v : Fin p → X)
     (w : Fin q → X) : (mergeList (entries a v) (entries b w)).map (·.1) = unionKeys a b :=

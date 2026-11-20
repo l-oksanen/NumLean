@@ -166,7 +166,7 @@ theorem storedInSubmatrix_iff (x : Fin (outerSel.nnz * innerSel.nnz)) :
   · rintro ⟨k, hk⟩
     obtain ⟨h1, h2, h3⟩ := (CompressedPattern.Lemmas.find_eq_some_iff L.pattern _ _ k).1 hk
     have h3' : innerSel.indices[x.modNat] = L.pattern.indices[k] :=
-      (SparseVector.Pattern.val_getElem innerSel x.modNat).symm.trans h3.symm
+      (SparseVector.Lemmas.Pattern.val_getElem innerSel x.modNat).symm.trans h3.symm
     have hmem : k ∈ keptInSegment L.pattern innerSel outerSel[x.divNat] :=
       (mem_keptInSegment_iff _ _ _ _).2 ⟨h1, h2, ⟨x.modNat, h3'⟩⟩
     refine ⟨k, List.mem_flatMap.2 ⟨x.divNat, List.mem_finRange _, hmem⟩, ?_⟩
@@ -181,7 +181,7 @@ theorem storedInSubmatrix_iff (x : Fin (outerSel.nnz * innerSel.nnz)) :
     refine ⟨k, (CompressedPattern.Lemmas.find_eq_some_iff L.pattern _ _ k).2 ⟨?_, ?_, ?_⟩⟩
     · simp only [hd]; exact h1
     · simp only [hd]; exact h2
-    · simp only [hm]; exact hn'.symm.trans (SparseVector.Pattern.val_getElem innerSel n').symm
+    · simp only [hm]; exact hn'.symm.trans (SparseVector.Lemmas.Pattern.val_getElem innerSel n').symm
 
 /-- The kept linear positions of the submatrix, in increasing order, are the linear positions of the
 sources, segment by segment in stored order: both lists are strictly increasing and have the same
@@ -258,7 +258,7 @@ theorem getElem_values_submatrixFormula [Zero X] (t : Fin (submatrixFormula L ou
     obtain ⟨hd, hm⟩ := divNat_modNat_of_val outerSel innerSel hr
     simp only [hd, hm]
     exact CompressedLayout.Lemmas.get_of_find_eq_some L _ _ _ ((CompressedPattern.Lemmas.find_eq_some_iff L.pattern _ _ _).2
-      ⟨h1, h2, hn'.symm.trans (SparseVector.Pattern.val_getElem innerSel n').symm⟩)
+      ⟨h1, h2, hn'.symm.trans (SparseVector.Lemmas.Pattern.val_getElem innerSel n').symm⟩)
   exact key _ ((val_getElem_keptPositions L outerSel innerSel t.1 t.2).trans he)
 
 /-- The pointer `o'` of the submatrix is the number of sources in the segments before `o'`. -/

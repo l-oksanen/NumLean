@@ -18,47 +18,6 @@ universe u v
 
 namespace SparseVector
 
-namespace Pattern
-
-variable {n : Nat}
-
-@[simp] theorem union_self (p : Pattern n) : p.union p = p :=
-  ext_of_mem fun _ => by rw [mem_union]; exact or_self_iff
-
-theorem union_comm (p q : Pattern n) : p.union q = q.union p :=
-  ext_of_mem fun _ => by rw [mem_union, mem_union]; exact or_comm
-
-theorem mem_union_left {p q : Pattern n} {v : Nat} (h : v ∈ p) : v ∈ p.union q :=
-  mem_union.2 (Or.inl h)
-
-theorem mem_union_right {p q : Pattern n} {v : Nat} (h : v ∈ q) : v ∈ p.union q :=
-  mem_union.2 (Or.inr h)
-
-/-- The positions of a pattern are ordered as their numbers: `p[k] < p[k']` iff `k < k'`, from
-`sorted`. -/
-theorem getElem_lt_getElem_iff (p : Pattern n) {k k' : Fin p.nnz} : p[k] < p[k'] ↔ k < k' := by
-  simp only [Fin.lt_def, Fin.getElem_fin, val_getElem]
-  refine ⟨fun h => ?_, fun h => p.sorted k k' (Nat.zero_le _) h k'.2⟩
-  by_contra hk
-  rcases (Nat.le_of_not_lt hk).lt_or_eq with h' | h'
-  · exact Nat.lt_asymm h (p.sorted k' k (Nat.zero_le _) h' k.2)
-  · exact Nat.lt_irrefl _ (by rw [Fin.ext h'] at h; exact h)
-
-/-- Distinct numbers are distinct positions. -/
-theorem getElem_injective (p : Pattern n) : Function.Injective fun k : Fin p.nnz => p[k] :=
-  fun k k' h => by
-    by_contra hne
-    have h : p[k] = p[k'] := h
-    rcases lt_or_gt_of_ne hne with hl | hl
-    · exact lt_irrefl _ (h ▸ (getElem_lt_getElem_iff p).2 hl)
-    · exact lt_irrefl _ (h ▸ (getElem_lt_getElem_iff p).2 hl)
-
-/-- A pattern of a vector of length `n` has at most `n` positions. -/
-theorem nnz_le (p : Pattern n) : p.nnz ≤ n := by
-  simpa using Fintype.card_le_of_injective _ (getElem_injective p)
-
-end Pattern
-
 variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI] [Zero X]
 
@@ -140,7 +99,7 @@ theorem addSamePattern_eq_add [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : Sparse
     (h : x.pattern = y.pattern) : x.addSamePattern y h = x + y :=
   ext_of_toDense _ _ (by
     rw [pattern_addSamePattern, pattern_add, ← h]
-    exact (Pattern.ext_of_mem fun v => by rw [Pattern.mem_union]; exact or_self_iff).symm)
+    exact (Lemmas.Pattern.ext_of_mem fun v => by rw [Lemmas.Pattern.mem_union]; exact or_self_iff).symm)
     ((toDense_addSamePattern x y h).trans (toDense_add x y).symm)
 
 end Ops

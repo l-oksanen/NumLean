@@ -193,7 +193,7 @@ theorem selected_segment_bounds (p : CompressedPattern nOuter nInner)
     have hlt : outerSel.indices[t.1]'t.2 < USize.size := by have := nseg.toNat_lt_size; omega
     exact Nat.mod_eq_of_lt hlt
   have ho : (⟨(rows.uget u hu).toUSize.toNat, hnseg' ▸ USize.lt_iff_toNat_lt.mp hos⟩ : Fin nOuter) =
-      outerSel[t] := Fin.ext (hseg.trans (SparseVector.Pattern.val_getElem outerSel t).symm)
+      outerSel[t] := Fin.ext (hseg.trans (SparseVector.Lemmas.Pattern.val_getElem outerSel t).symm)
   have hstart := toNat_toUSize_uget_pointers p hlp hnnz _ h0
   have hstop' := toNat_min_toUSize_uget_pointers p hlp hnseg' hnx' hos h1
   rw [ho] at hstop'
@@ -606,7 +606,7 @@ theorem submatrixIndices_eq_formula [Zero X] (L : CompressedLayout X nOuter nInn
     rw [USize.toNat_add_one_of_lt hjn]; omega
   obtain ⟨-, h2⟩ := kept_read L.pattern innerSel hlx hnInner ranks hks hranks ni hj _ hk h0 h1
   simp only [hK] at h2
-  have hsel : innerSel.nnz < USize.size := Nat.lt_of_le_of_lt innerSel.nnz_le hnInner
+  have hsel : innerSel.nnz < USize.size := Nat.lt_of_le_of_lt (SparseVector.Lemmas.Pattern.nnz_le innerSel) hnInner
   have hle := SparseVector.Pattern.Internal.rank_le_nnz innerSel _
     (CompressedPattern.Internal.indices_lt_succ L.pattern (submatrixSources L.pattern outerSel innerSel)[t.1])
   generalize hr : ranks.uget (toUSize (uget sx _ hk)) h0 = r at h2 ⊢

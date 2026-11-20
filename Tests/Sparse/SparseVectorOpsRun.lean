@@ -156,6 +156,10 @@ def checkAdd (n nnz bound spread seed : Nat) (hb : 0 < bound) : IO Unit := do
     (px.foldl (fun (arr : Array Float64) (q, v) => arr.set! q v) (Array.replicate n 0.0))
   checkDense s!"toDense (x + y) (n = {n}, nnz = {nnz})" n (SparseVector.toDense (x + y)) model
   check ((x + y).nnz ≤ x.nnz + y.nnz && x.nnz ≤ (x + y).nnz) "add: nnz of the union"
+  -- the merge that runs (`unionImpl`) is the formula of `union`
+  check (x.pattern.union y.pattern ==
+      SparseVector.Pattern.filter n fun k => decide (k.1 ∈ x.pattern) || decide (k.1 ∈ y.pattern))
+    s!"union is its formula (n = {n}, nnz = {nnz})"
 
 def run : IO Unit := do
   for n in [1, 7, 300] do

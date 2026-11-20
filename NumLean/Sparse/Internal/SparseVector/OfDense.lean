@@ -65,6 +65,17 @@ theorem bounded_keptIndices (n : Nat) (p : Fin n → Bool) : (keptIndices n p).B
   rw [getElem_keptIndices]
   exact ((keptPositions n p)[j]).2
 
+/-- The entries of `keptIndices` are the kept positions. -/
+theorem mem_keptIndices (n : Nat) (p : Fin n → Bool) (v : Nat) :
+    (∃ j : Fin (keptPositions n p).length, (keptIndices n p)[j] = v) ↔ ∃ h : v < n, p ⟨v, h⟩ = true := by
+  constructor
+  · rintro ⟨j, rfl⟩
+    rw [getElem_keptIndices]
+    exact ⟨((keptPositions n p)[j]).2, (mem_keptPositions n p _).1 (List.getElem_mem j.2)⟩
+  · rintro ⟨h, hp⟩
+    obtain ⟨i, hi, e⟩ := List.mem_iff_getElem.1 ((mem_keptPositions n p ⟨v, h⟩).2 hp)
+    exact ⟨⟨i, hi⟩, by rw [getElem_keptIndices]; exact congrArg Fin.val e⟩
+
 variable {X : Type u} {I : Type v} {Ks : Type*} {K : Type*} {nX nI : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
   [Zero X] [BEq X] [LawfulBEq X]

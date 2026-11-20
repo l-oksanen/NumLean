@@ -50,12 +50,16 @@ namespace SparseVector.Pattern
 
 /-- The positions of the pattern as an order embedding `k ↦ p[k]` (strictly increasing). -/
 def orderEmbedding {n : Nat} (p : Pattern n) : Fin p.nnz ↪o Fin n :=
-  OrderEmbedding.ofStrictMono (fun k => p[k]) fun _ _ h => (getElem_lt_getElem_iff p).2 h
-
-@[simp] theorem orderEmbedding_apply {n : Nat} (p : Pattern n) (k : Fin p.nnz) :
-    p.orderEmbedding k = p[k] := rfl
+  OrderEmbedding.ofStrictMono (fun k => p[k]) fun _ _ h => (SparseVector.Lemmas.Pattern.getElem_lt_getElem_iff p).2 h
 
 end SparseVector.Pattern
+
+namespace SparseVector.Lemmas.Pattern
+
+@[simp] theorem orderEmbedding_apply {n : Nat} (p : SparseVector.Pattern n) (k : Fin p.nnz) :
+    p.orderEmbedding k = p[k] := rfl
+
+end SparseVector.Lemmas.Pattern
 
 namespace CsrMatrix
 
