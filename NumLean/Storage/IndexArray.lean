@@ -162,8 +162,8 @@ def findSorted (x : IndexArray n) (start stop v : Nat) : Option (Fin n) :=
   Internal.findSorted x start stop v
 
 /-- `p` holds valid CSR pointers into `nValues` values: not empty, the first entry is `0`, every entry
-is at most the next one, and every entry is at most `nValues`. It is `Tensor.OffsetsValid` for any
-storage. -/
+is at most the next one, and every entry is at most `nValues`. It is the one definition of valid offsets, for any
+storage; `Tensor.Offsets` adds the last entry `nValues`. -/
 structure OffsetsValid (nValues : Nat) (p : IndexArray k) : Prop where
   size_pos : 0 < k
   getElem_zero : p[(⟨0, size_pos⟩ : Fin k)] = 0

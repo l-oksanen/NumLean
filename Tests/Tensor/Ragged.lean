@@ -13,101 +13,110 @@ namespace Tests.Ragged
 
 def values : Tensor Real (Fin 5) := Tensor.ofFn fun i => i.1
 
-def offsets : Buffer UInt64 :=
-  Buffer.ofArray #[0, 2, 2, 5]
+/-- Three segments of five values: `[0, 2) [2, 2) [2, 5)`. -/
+def offsets : IndexArray (3 + 1) := IndexArray.ofArray #[0, 2, 2, 5]
 
-theorem offsets_valid : Tensor.OffsetsValid 5 offsets := by
-  refine ⟨by simp [offsets], by simp [offsets], ?_, ?_⟩
-  · rintro ⟨i, hi⟩
-    have : i < 3 := by simpa [offsets] using hi
-    interval_cases i <;> simp [offsets]
-  · rintro ⟨i, hi⟩
-    have : i < 4 := by simpa [offsets] using hi
-    interval_cases i <;> simp [offsets]
+/-- The entries of the table, read at a `Nat` index and at a `Fin` index (`IndexArray.Lemmas.getElem_ofArray`). -/
+@[simp] theorem offsets_get (i : Nat) (hi : i < 4) : offsets[i] = #[0, 2, 2, 5][i]'hi :=
+  IndexArray.Lemmas.getElem_ofArray #[0, 2, 2, 5] ⟨i, hi⟩
 
-example : Tensor.offsetsValid? 5 offsets = true := by
-  exact (Tensor.Lemmas.offsetsValid?_eq_true 5 offsets).mpr offsets_valid
+@[simp] theorem offsets_get_fin (i : Fin 4) : offsets[i] = #[0, 2, 2, 5][i.1]'i.2 :=
+  IndexArray.Lemmas.getElem_ofArray #[0, 2, 2, 5] i
 
-def ragged? : Option (Tensor.Ragged Real 5) := Tensor.Ragged.mk? values offsets
+theorem offsets_valid : offsets.OffsetsValid 5 where
+  size_pos := by omega
+  getElem_zero := by simp
+  getElem_le_getElem_succ i hi := by
+    have : i = 0 ∨ i = 1 ∨ i = 2 := by omega
+    rcases this with rfl | rfl | rfl <;> simp
+  getElem_le i := by
+    fin_cases i <;> simp
 
-example : ragged? = some { values, offsets, valid := offsets_valid } := by
-  exact Tensor.Lemmas.Ragged.mk?_eq_some values offsets offsets_valid
+theorem offsets_last : offsets[3] = 5 := by simp
 
-abbrev ragged : Tensor.Ragged Real 5 :=
-  { values, offsets, valid := offsets_valid }
+def ragged? : Option (Tensor.Ragged Real 3 5) := Tensor.Ragged.mk? values offsets
 
-example : ragged.segmentCount = 3 := by
-  simp [Tensor.Ragged.segmentCount, offsets]
+example : ragged? = some { values, offsets := ⟨offsets, offsets_valid, offsets_last⟩ } :=
+  Tensor.Lemmas.Ragged.mk?_eq_some values offsets offsets_valid offsets_last
 
-def i0 : Fin ragged.segmentCount := ⟨0, by simp [Tensor.Ragged.segmentCount, offsets]⟩
-def i1 : Fin ragged.segmentCount := ⟨1, by simp [Tensor.Ragged.segmentCount, offsets]⟩
-def i2 : Fin ragged.segmentCount := ⟨2, by simp [Tensor.Ragged.segmentCount, offsets]⟩
+abbrev ragged : Tensor.Ragged Real 3 5 :=
+  { values, offsets := ⟨offsets, offsets_valid, offsets_last⟩ }
 
-example : ragged.start i0 = 0 ∧ ragged.finish i0 = 2 := by
-  constructor <;> simp [ragged, i0, Tensor.Ragged.start, Tensor.Ragged.finish,
-    offsets]
+example : ragged.start 0 = 0 ∧ ragged.finish 0 = 2 := by
+  constructor <;> simp [Tensor.Ragged.start, Tensor.Ragged.finish]
 
-example : ragged.start i1 = 2 ∧ ragged.finish i1 = 2 := by
-  constructor <;> simp [ragged, i1, Tensor.Ragged.start, Tensor.Ragged.finish,
-    offsets]
+example : ragged.start 1 = 2 ∧ ragged.finish 1 = 2 := by
+  constructor <;> simp [Tensor.Ragged.start, Tensor.Ragged.finish]
 
-example : ragged.start i2 = 2 ∧ ragged.finish i2 = 5 := by
-  constructor <;> simp [ragged, i2, Tensor.Ragged.start, Tensor.Ragged.finish,
-    offsets]
+example : ragged.start 2 = 2 ∧ ragged.finish 2 = 5 := by
+  constructor <;> simp [Tensor.Ragged.start, Tensor.Ragged.finish]
 
-example : (ragged.segment i1).data = values := by
-  exact (Tensor.Lemmas.Ragged.segment_data ragged) i1
+example : (ragged.segment 1).data = values := by
+  exact (Tensor.Lemmas.Ragged.segment_data ragged) 1
 
-example : ragged.start i2 + ragged.segmentLength i2 ≤ 5 := by
-  exact (Tensor.Lemmas.Ragged.start_add_segmentLength_le ragged) i2
+example : ragged.start 2 + ragged.segmentLength 2 ≤ 5 := by
+  exact (Tensor.Lemmas.Ragged.start_add_segmentLength_le ragged) 2
 
-def j1 : Fin (ragged.segmentLength i2) := ⟨1, by
-  simp [ragged, i2, Tensor.Ragged.segmentLength, Tensor.Ragged.start, Tensor.Ragged.finish,
-    offsets]⟩
+def j1 : Fin (ragged.segmentLength 2) := ⟨1, by
+  simp [Tensor.Ragged.segmentLength, Tensor.Ragged.start, Tensor.Ragged.finish]⟩
 
-theorem segment_index_j1 : ragged.segmentIndex i2 j1 = (3 : Fin 5) := by
+theorem segment_index_j1 : ragged.segmentIndex 2 j1 = (3 : Fin 5) := by
   apply Fin.ext
-  simp [ragged, offsets, i2, j1, Tensor.Ragged.start,
-    Tensor.Ragged.segmentIndex]
+  simp [ragged, j1, Tensor.Ragged.start, Tensor.Ragged.segmentIndex]
 
-example : (ragged.segment i2).layout h(j1.1) = h(3) := by
-  simpa [segment_index_j1] using (Tensor.Lemmas.Ragged.segment_layout_apply ragged) i2 j1
+example : (ragged.segment 2).layout h(j1.1) = h(3) := by
+  simpa [segment_index_j1] using (Tensor.Lemmas.Ragged.segment_layout_apply ragged) 2 j1
 
-example : (ragged.segment i2).data[ragged.segmentIndex i2 j1] =
+example : (ragged.segment 2).data[ragged.segmentIndex 2 j1] =
     values[(3 : Fin 5)] := by
   rw [(Tensor.Lemmas.Ragged.segment_data ragged), segment_index_j1]
 
-def invalidOffsets : Buffer UInt64 := Buffer.ofArray #[0, 4, 3]
+/-- A decreasing table is rejected. -/
+def invalidOffsets : IndexArray (2 + 1) := IndexArray.ofArray #[0, 4, 3]
 
-theorem invalid_offsets : ¬ Tensor.OffsetsValid 5 invalidOffsets := by
-  intro h
-  have hmono := h.getNat!_le_getNat!
-    (⟨1, by simp [invalidOffsets]⟩ : Fin (invalidOffsets.size - 1))
-  simp [invalidOffsets] at hmono
+@[simp] theorem invalidOffsets_get (i : Nat) (hi : i < 3) :
+    invalidOffsets[i] = #[0, 4, 3][i]'hi :=
+  IndexArray.Lemmas.getElem_ofArray #[0, 4, 3] ⟨i, hi⟩
 
-example : Tensor.Ragged.mk? values invalidOffsets = none := by
-  exact Tensor.Lemmas.Ragged.mk?_eq_none values invalidOffsets invalid_offsets
+theorem invalid_offsets : ¬ (invalidOffsets.OffsetsValid 5 ∧ invalidOffsets[2] = 5) := by
+  rintro ⟨h, -⟩
+  have hmono := h.getElem_le_getElem_succ 1 (by omega)
+  simp at hmono
 
-example : Tensor.offsetsValid? 5 invalidOffsets = false := by
-  simp only [Bool.eq_false_iff]
-  intro h
-  exact invalid_offsets (Tensor.Lemmas.offsetsValid?_eq_true 5 invalidOffsets |>.mp h)
+example : Tensor.Ragged.mk? (nSegments := 2) values invalidOffsets = none :=
+  Tensor.Lemmas.Ragged.mk?_eq_none values invalidOffsets invalid_offsets
 
-def emptyOffsets : Buffer UInt64 := Buffer.ofArray #[0]
+/-- A valid table whose last entry is not `nValues` is rejected. -/
+def shortOffsets : IndexArray (1 + 1) := IndexArray.ofArray #[0, 3]
 
-theorem empty_offsets_valid : Tensor.OffsetsValid 0 emptyOffsets := by
-  refine ⟨by simp [emptyOffsets], by simp [emptyOffsets], ?_, ?_⟩
-  · rintro ⟨i, hi⟩
-    simp [emptyOffsets] at hi
-  · rintro ⟨i, hi⟩
-    have : i = 0 := by simpa [emptyOffsets] using hi
-    subst this
-    simp [emptyOffsets]
+@[simp] theorem shortOffsets_get (i : Nat) (hi : i < 2) :
+    shortOffsets[i] = #[0, 3][i]'hi :=
+  IndexArray.Lemmas.getElem_ofArray #[0, 3] ⟨i, hi⟩
 
-abbrev emptyRagged : Tensor.Ragged Real 0 :=
-  { values := Tensor.replicate 0, offsets := emptyOffsets, valid := empty_offsets_valid }
+example : Tensor.Ragged.mk? (nSegments := 1) values shortOffsets = none := by
+  apply Tensor.Lemmas.Ragged.mk?_eq_none
+  rintro ⟨-, h⟩
+  simp at h
 
-example : emptyRagged.segmentCount = 0 := by
-  simp [Tensor.Ragged.segmentCount, emptyOffsets]
+/-- No segments: the offsets are `[0]` and there are no values. -/
+def emptyOffsets : IndexArray (0 + 1) := IndexArray.ofArray #[0]
+
+@[simp] theorem emptyOffsets_get (i : Nat) (hi : i < 1) : emptyOffsets[i] = #[0][i]'hi :=
+  IndexArray.Lemmas.getElem_ofArray #[0] ⟨i, hi⟩
+
+@[simp] theorem emptyOffsets_get_fin (i : Fin 1) : emptyOffsets[i] = #[0][i.1]'i.2 :=
+  IndexArray.Lemmas.getElem_ofArray #[0] i
+
+theorem empty_offsets_valid : emptyOffsets.OffsetsValid 0 where
+  size_pos := by omega
+  getElem_zero := by simp
+  getElem_le_getElem_succ i hi := by omega
+  getElem_le i := by
+    obtain ⟨i, hi⟩ := i
+    obtain rfl : i = 0 := by omega
+    simp
+
+abbrev emptyRagged : Tensor.Ragged Real 0 0 :=
+  { values := Tensor.replicate 0, offsets := ⟨emptyOffsets, empty_offsets_valid, by simp⟩ }
 
 end Tests.Ragged

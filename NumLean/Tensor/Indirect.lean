@@ -14,9 +14,11 @@ public import NumLean.Interface.TensorScatter
 public import NumLean.Interface.Host.TensorType
 public import NumLean.Tensor.View
 public import NumLean.Tensor.Lookup
+public import NumLean.Tensor.LookupLemmas
 public import NumLean.Tensor.Internal.BucketCertificate
 public import NumLean.Tensor.Internal.BucketSort
 public import NumLean.Storage.IndexArray
+public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Tensor.Internal.GatherAt.Dispatch
 public import NumLean.Tensor.Internal.IndexArrayGather
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
@@ -31,16 +33,18 @@ Reading and writing tensors through index maps that a `Layout` cannot express:
   index array through a lookup map;
 * `scatterAdd src srcMap dst dstMap` and `View.scatterAdd`: add entries into a destination through
   layouts that may repeat a location;
-* `Ragged X nValues`: packed CSR data, the values of a vector and checked `offsets` (`mk?`,
-  `segmentCount`, `start`, `finish`, `segmentLength`, `segmentIndex`, `segment`);
+* `Ragged X nSegments nValues`: packed CSR data, the values of a vector and the `Offsets nSegments nValues` of
+  `Tensor/Lookup.lean` (`mk?`, `start`, `finish`, `segmentLength`, `segmentIndex`, `segment`, all on `Fin nSegments`);
 * `bucket? nBuckets keys`: a stable counting sort of positions by packed keys, giving the
-  proof-carrying `Bucketed nBuckets n` (`gather`, `toRagged`, `raggedBucket`, `sourceMap`);
+  proof-carrying `Bucketed nBuckets n` (`gather`, `toRagged`, `sourceMap`);
 * `StableSortOf key σ`: the specification of a stable sort permutation, and `countOffsets nBuckets keys h`:
   the counting step of a counting sort on keys in an `IndexArray`.
 
-`Ragged` and `Bucketed` (like `LookupMap`) each carry one `valid` field, of a `Prop` structure with named
-fields, which `mk?` decides with `Nat.decideForallFin`. Indices and offsets are `UInt64`
-(`UInt64.toUSize` is free on 64-bit targets), read as a `Nat` with `Buffer.getNat!`.
+`Ragged` carries its offsets as an `Offsets` (an `IndexArray` that `Offsets.mk?` checks with the compiled test
+`IndexArray.isOffsetsValid`), so `Ragged.mk?` takes an `IndexArray`. `Bucketed` (like `LookupMap`) carries one
+`valid` field, of a `Prop` structure with named fields, which `mk?` decides with `Nat.decideForallFin`; its
+tables are `UInt64` buffers (`UInt64.toUSize` is free on 64-bit targets), read as a `Nat` with `Buffer.getNat!`,
+and `Bucketed.toRagged` wraps its offsets buffer as an `IndexArray` without a copy.
 
 The theorems are in `Tensor/IndirectLemmas.lean`, in the namespace `Tensor.Lemmas`, except the two
 proof obligations of the definitions, `Lemmas.Ragged.start_add_segmentLength_le` and
@@ -153,104 +157,62 @@ end Scatter
 
 /-! ## Ragged tensors
 
-`Ragged X nValues` is packed CSR data: the `values` of a vector tensor and a `Buffer UInt64` of
-`offsets` that `OffsetsValid` checks at run time (`mk?`). Segment `i` is the run of values from
-`start i` to `finish i`; `segment` reads it as a view of the values, and the segment lemmas (`start_le_finish`,
-`segmentLength`, …) are stated next to the definitions. `Tensor.Bucketed.toRagged`
-(`Tensor/Indirect.lean`) produces ragged tensors. -/
+`Ragged X nSegments nValues` is packed CSR data: the `values` of a vector tensor and the `Offsets nSegments nValues`
+(`Tensor/Lookup.lean`) of `nSegments` segments. `mk?` checks an `IndexArray` of offsets at run time. Segment `i`,
+`i : Fin nSegments`, is the run of values from `start i` to `finish i`; `segment` reads it as a view of the values,
+and the segment lemmas (`start_le_finish`, `segmentLength`, …) are stated next to the definitions.
+`Tensor.Bucketed.toRagged` produces ragged tensors. -/
 
 section Ragged
 
-/-- The runtime-checkable CSR conditions for a packed ragged tensor.
-
-The offsets are a packed `Buffer UInt64`: this is the representation used by native
-kernels, rather than a boxed `Array Nat`. A nonempty boundary array contains one more entry than
-there are segments. -/
-@[mk_iff]
-structure OffsetsValid (nValues : Nat) (offsets : Buffer UInt64) : Prop where
-  size_pos : 0 < offsets.size
-  getNat!_zero : offsets.getNat! 0 = 0
-  getNat!_le_getNat! : ∀ i : Fin (offsets.size - 1), offsets.getNat! i ≤ offsets.getNat! (i + 1)
-  getNat!_le : ∀ i : Fin offsets.size, offsets.getNat! i ≤ nValues
-
-/-- The decision procedure of the instance of the same name, as a `def` (see
-`LookupMap.decideValid`). -/
-def decideOffsetsValid (nValues : Nat) (offsets : Buffer UInt64) :
-    Decidable (OffsetsValid nValues offsets) :=
-  haveI := Nat.decideForallFin (offsets.size - 1) fun i =>
-    offsets.getNat! i ≤ offsets.getNat! (i + 1)
-  haveI := Nat.decideForallFin offsets.size fun i => offsets.getNat! i ≤ nValues
-  decidable_of_iff' _ (offsetsValid_iff nValues offsets)
-
-instance offsetsValidDecidable (nValues : Nat) (offsets : Buffer UInt64) :
-    Decidable (OffsetsValid nValues offsets) :=
-  decideOffsetsValid nValues offsets
-
-/-- Runtime validator for native CSR boundaries. -/
-def offsetsValid? (nValues : Nat) (offsets : Buffer UInt64) : Bool :=
-  decide (OffsetsValid nValues offsets)
-
-/-- Packed CSR ragged data. `values` and `offsets` retain their native packed representations;
-only segment metadata is computed when a segment view is requested. -/
-structure Ragged (X : Type u) (nValues : Nat)
+/-- Packed CSR ragged data: `nSegments` segments of the `nValues` packed `values`, delimited by checked offsets.
+`values` and `offsets` retain their packed representations; only segment metadata is computed when a segment view
+is requested. -/
+structure Ragged (X : Type u) (nSegments nValues : Nat)
     {Ks : Type v} {K : Type w} {nX : Nat}
     [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] where
   values : X^[nValues]
-  offsets : Buffer UInt64
-  valid : OffsetsValid nValues offsets
+  offsets : Offsets nSegments nValues
 
 namespace Ragged
 
-variable {X : Type u} {nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
+variable {X : Type u} {nSegments nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
 
-/-- Check native CSR offsets before constructing a ragged tensor. -/
-def mk? (values : X^[nValues]) (offsets : Buffer UInt64) : Option (Ragged X nValues) :=
-  if h : OffsetsValid nValues offsets then
-    some { values, offsets, valid := h }
-  else
-    none
-
-/-- The number of CSR segments, one fewer than the number of boundaries. -/
-def segmentCount (xs : Ragged X nValues) : Nat := xs.offsets.size - 1
-
-end Ragged
-
-namespace Ragged
-
-variable {X : Type u} {nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
-  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+/-- Check CSR offsets before constructing a ragged tensor (`Offsets.mk?`). -/
+def mk? (values : X^[nValues]) (offsets : IndexArray (nSegments + 1)) :
+    Option (Ragged X nSegments nValues) :=
+  match Offsets.mk? nValues offsets with
+  | some o => some { values, offsets := o }
+  | none => none
 
 /-- The first packed value index in a segment. -/
-def start (xs : Ragged X nValues) (i : Fin xs.segmentCount) : Nat :=
-  xs.offsets.getNat! i.1
+def start (xs : Ragged X nSegments nValues) (i : Fin nSegments) : Nat := xs.offsets.start i
 
 /-- The exclusive packed value index after a segment. -/
-def finish (xs : Ragged X nValues) (i : Fin xs.segmentCount) : Nat :=
-  xs.offsets.getNat! (i.1 + 1)
+def finish (xs : Ragged X nSegments nValues) (i : Fin nSegments) : Nat := xs.offsets.finish i
 
 /-- The number of packed values in a segment. -/
-def segmentLength (xs : Ragged X nValues) (i : Fin xs.segmentCount) : Nat :=
+def segmentLength (xs : Ragged X nSegments nValues) (i : Fin nSegments) : Nat :=
   xs.finish i - xs.start i
 
 /-- The segment interval fits entirely in the packed value payload: the proof obligation of
 `segmentIndex` and `segment`. -/
-theorem _root_.NumLean.Tensor.Lemmas.Ragged.start_add_segmentLength_le (xs : Ragged X nValues)
-    (i : Fin xs.segmentCount) : xs.start i + xs.segmentLength i ≤ nValues := by
-  have h₁ : xs.start i ≤ xs.finish i := xs.valid.getNat!_le_getNat! i
-  have h₂ : xs.finish i ≤ nValues :=
-    xs.valid.getNat!_le ⟨i.1 + 1, by have := i.2; change i.1 < xs.offsets.size - 1 at this; omega⟩
+theorem _root_.NumLean.Tensor.Lemmas.Ragged.start_add_segmentLength_le (xs : Ragged X nSegments nValues)
+    (i : Fin nSegments) : xs.start i + xs.segmentLength i ≤ nValues := by
+  have h₁ : xs.start i ≤ xs.finish i := Lemmas.Offsets.start_le_finish xs.offsets i
+  have h₂ : xs.finish i ≤ nValues := Lemmas.Offsets.finish_le xs.offsets i
   unfold segmentLength
   omega
 
 /-- The payload index selected by a segment-relative index. -/
-def segmentIndex (xs : Ragged X nValues) (i : Fin xs.segmentCount)
+def segmentIndex (xs : Ragged X nSegments nValues) (i : Fin nSegments)
     (j : Fin (xs.segmentLength i)) : Fin nValues :=
   ⟨xs.start i + j.1,
     Nat.lt_of_lt_of_le (Nat.add_lt_add_left j.2 _) (Lemmas.Ragged.start_add_segmentLength_le xs i)⟩
 
 /-- A zero-copy contiguous view of one CSR segment. -/
-def segment (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
+def segment (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
     Tensor.View X (Fin (xs.segmentLength i)) (Fin nValues) where
   data := xs.values
   layout := Layout.contiguous1D (xs.start i) (Lemmas.Ragged.start_add_segmentLength_le xs i)
@@ -282,7 +244,7 @@ linear-time `LinearCertificate` (`mkLinear?`), so the certificate is a run-time 
 trusted claim; `mk?` checks raw tables with the full `Certificate`.
 
 Consumers: `sourceMap` (the permutation as a `LookupMap`), `gather` (the values in bucket order),
-`toRagged` (the gathered values with the certified offsets as a `Ragged` tensor) and `raggedBucket`. -/
+`toRagged` (the gathered values with the certified offsets as a `Ragged` tensor, bucket `b` being segment `b`). -/
 
 section Bucket
 
@@ -329,26 +291,31 @@ variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
 def gather (bucketed : Bucketed nBuckets n) (xs : X^[n]) : X^[n] :=
   Tensor.gather xs bucketed.sourceMap
 
-/-- The bucket offsets satisfy the ragged CSR validator without a second runtime check: the
-proof obligation of `toRagged`. -/
+/-- The bucket offsets as an index array: the buffer `offsets` wrapped without a copy. -/
+def offsetsTable (bucketed : Bucketed nBuckets n) : IndexArray (nBuckets + 1) :=
+  IndexArray.ofBuffer bucketed.offsets bucketed.valid.offsets_size
+
+/-- The wrapped bucket offsets are valid offsets of the `n` positions, and the last one is `n`, without a
+second runtime check: the proof obligation of `toRagged`. -/
 theorem _root_.NumLean.Tensor.Lemmas.Bucketed.offsetsValid (bucketed : Bucketed nBuckets n) :
-    OffsetsValid n bucketed.offsets := by
+    bucketed.offsetsTable.OffsetsValid n ∧ bucketed.offsetsTable[nBuckets] = n := by
   have hsize := bucketed.valid.offsets_size
-  refine ⟨by omega, bucketed.valid.offsets_zero, fun i => ?_, fun i => ?_⟩
-  · exact bucketed.valid.offsets_mono ⟨i, by omega⟩ ⟨i + 1, by omega⟩ (Nat.le_succ _)
-  · exact bucketed.valid.offsets_le ⟨i, by omega⟩
+  have e (i : Nat) (hi : i < nBuckets + 1) :
+      bucketed.offsets.getNat! i = bucketed.offsetsTable[i] :=
+    IndexArray.Lemmas.getNat!_eq_getElem bucketed.offsets hsize ⟨i, hi⟩
+  refine ⟨⟨by omega, ?_, fun i hi => ?_, fun i => ?_⟩, ?_⟩
+  · exact (e 0 (by omega)).symm.trans bucketed.valid.offsets_zero
+  · have h : bucketed.offsets.getNat! i ≤ bucketed.offsets.getNat! (i + 1) :=
+      bucketed.valid.offsets_mono ⟨i, by omega⟩ ⟨i + 1, hi⟩ (Nat.le_succ _)
+    exact (e i (by omega)).symm.trans_le (h.trans_eq (e (i + 1) hi))
+  · exact (e i i.2).symm.trans_le (bucketed.valid.offsets_le i)
+  · exact (e nBuckets (by omega)).symm.trans bucketed.valid.offsets_last
 
-/-- The gathered values and certified CSR offsets viewed as a ragged tensor. -/
-def toRagged (bucketed : Bucketed nBuckets n) (xs : X^[n]) : Ragged X n where
+/-- The gathered values and certified CSR offsets viewed as a ragged tensor: bucket `b` is the segment `b`. -/
+def toRagged (bucketed : Bucketed nBuckets n) (xs : X^[n]) : Ragged X nBuckets n where
   values := bucketed.gather xs
-  offsets := bucketed.offsets
-  valid := Lemmas.Bucketed.offsetsValid bucketed
-
-/-- The ragged segment index corresponding to a bucket index. -/
-def raggedBucket (bucketed : Bucketed nBuckets n) (xs : X^[n])
-    (bucket : Fin nBuckets) : Fin (bucketed.toRagged xs).segmentCount :=
-  ⟨bucket.1, by
-    simp [toRagged, Ragged.segmentCount, bucketed.valid.offsets_size]⟩
+  offsets := ⟨bucketed.offsetsTable, (Lemmas.Bucketed.offsetsValid bucketed).1,
+    (Lemmas.Bucketed.offsetsValid bucketed).2⟩
 
 end Bucketed
 

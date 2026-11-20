@@ -17,12 +17,11 @@ The theorems about `Tensor/Indirect.lean`, in the namespace `NumLean.Tensor.Lemm
 * `getElem_gather`: entry `i` of `gather xs map` is `xs[map.get i]`;
 * `getElem_gatherAt`, `gatherAt?_eq_some`, `gatherAt?_eq_none` (the checked form), `IndexArray.Lemmas.getElem_gather`, `IndexArray.Lemmas.Bounded.gather`: the gathers through and of an
   index array; `getNat!_data_eq`: the entry of a `UInt64` tensor as a word of its data;
-* `offsetsValid_iff`, `offsetsValid?_eq_true`, and the segment lemmas of `Ragged` (`start_le_finish`,
+* `Ragged.mk?_eq_some`, `mk?_eq_none` and the segment lemmas of `Ragged` (`start_le_finish`,
   `finish_le_nValues`, `start_add_segmentLength`, `segment_data`, `segment_layout`,
-  `segment_layout_apply`, …);
+  `segment_layout_apply`); the lemmas of the offsets are in `Tensor/LookupLemmas.lean`;
 * `Bucketed.mk?_eq_some`, `mk?_eq_none`, `sourceMap_get`, `getElem_gather`, and
   `bucket?_eq_none_of_key_out_of_range`;
-* `IndexArray.Lemmas.offsetsValid_ofBuffer_iff`: `OffsetsValid` of a wrapped 64-bit buffer;
 * `StableSortOf.eq_sort`, `StableSortOf.comp`; `getElem_countOffsets`, `offsetsValid_countOffsets`,
   `getElem_countOffsets_last`, `lt_countOffsets_iff`, `countOffsets_le_and_lt_iff`.
 -/
@@ -110,74 +109,48 @@ end GatherAt
 
 section Ragged
 
-theorem offsetsValid?_eq_true (nValues : Nat) (offsets : Buffer UInt64) :
-    offsetsValid? nValues offsets = true ↔ OffsetsValid nValues offsets := by
-  simp [offsetsValid?]
-
 namespace Ragged
 
 open NumLean.Tensor.Ragged
 
-variable {X : Type u} {nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
+variable {X : Type u} {nSegments nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
 
+/-- Valid offsets whose last entry is `nValues` are accepted. -/
 @[simp]
-theorem mk?_eq_some (values : X^[nValues]) (offsets : Buffer UInt64)
-    (h : OffsetsValid nValues offsets) :
-    mk? values offsets = some { values, offsets, valid := h } := by
-  simp only [mk?, dite_eq_left h]
+theorem mk?_eq_some (values : X^[nValues]) (offsets : IndexArray (nSegments + 1))
+    (h : offsets.OffsetsValid nValues) (hl : offsets[nSegments] = nValues) :
+    mk? values offsets = some { values, offsets := ⟨offsets, h, hl⟩ } := by
+  simp [mk?, Offsets.mk?_eq_some offsets h hl]
 
-@[simp]
-theorem mk?_eq_none (values : X^[nValues]) (offsets : Buffer UInt64)
-    (h : ¬ OffsetsValid nValues offsets) : mk? values offsets = none := by
-  simp only [mk?, dite_eq_right h]
+/-- Offsets that are not valid, or whose last entry is not `nValues`, are rejected. -/
+theorem mk?_eq_none (values : X^[nValues]) (offsets : IndexArray (nSegments + 1))
+    (h : ¬ (offsets.OffsetsValid nValues ∧ offsets[nSegments] = nValues)) : mk? values offsets = none := by
+  simp [mk?, Offsets.mk?_eq_none offsets h]
 
-end Ragged
-
-namespace Ragged
-
-open NumLean.Tensor.Ragged
-
-variable {X : Type u} {nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
-  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
-
-@[simp]
-theorem start_eq_offset (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
-    xs.start i = xs.offsets.getNat! i.1 := rfl
-
-@[simp]
-theorem finish_eq_offset (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
-    xs.finish i = xs.offsets.getNat! (i.1 + 1) := rfl
-
-theorem offsets_nonempty (xs : Ragged X nValues) : 0 < xs.offsets.size :=
-  xs.valid.size_pos
-
-theorem offset_zero (xs : Ragged X nValues) : xs.offsets.getNat! 0 = 0 :=
-  xs.valid.getNat!_zero
-
-theorem start_le_finish (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
+theorem start_le_finish (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
     xs.start i ≤ xs.finish i :=
-  xs.valid.getNat!_le_getNat! i
+  Offsets.start_le_finish xs.offsets i
 
-theorem finish_le_nValues (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
+theorem finish_le_nValues (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
     xs.finish i ≤ nValues :=
-  xs.valid.getNat!_le ⟨i.1 + 1, by have := i.2; change i.1 < xs.offsets.size - 1 at this; omega⟩
+  Offsets.finish_le xs.offsets i
 
-theorem start_add_segmentLength (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
+theorem start_add_segmentLength (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
     xs.start i + xs.segmentLength i = xs.finish i :=
   Nat.add_sub_of_le (start_le_finish xs i)
 
 @[simp]
-theorem segment_data (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
+theorem segment_data (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
     (xs.segment i).data = xs.values := rfl
 
 /-- The layout of a segment is precisely its CSR half-open interval. -/
-theorem segment_layout (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
+theorem segment_layout (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
     (xs.segment i).layout =
       Layout.contiguous1D (xs.start i) (start_add_segmentLength_le xs i) := rfl
 
 /-- Evaluating a segment layout selects the corresponding packed payload index. -/
-theorem segment_layout_apply (xs : Ragged X nValues) (i : Fin xs.segmentCount)
+theorem segment_layout_apply (xs : Ragged X nSegments nValues) (i : Fin nSegments)
     (j : Fin (xs.segmentLength i)) :
     (xs.segment i).layout h(j.1) = h((xs.segmentIndex i j).1) := by
   simp [Ragged.segment, Ragged.segmentIndex, FinHTupleMap.Lemmas.eval_contiguous1D]
@@ -231,29 +204,6 @@ theorem bucket?_eq_none_of_key_out_of_range (nBuckets : Nat) (keys : Buffer UInt
   · next hRange =>
     exact False.elim ((Nat.not_lt_of_ge h) (hRange i))
   · rfl
-
-/-- `OffsetsValid` of a wrapped 64-bit buffer is `Tensor.OffsetsValid` of the buffer. -/
-theorem _root_.NumLean.IndexArray.Lemmas.offsetsValid_ofBuffer_iff {n : Nat} (b : Buffer UInt64) (h : b.size = n)
-    (nValues : Nat) :
-    (IndexArray.ofBuffer b h).OffsetsValid nValues ↔ Tensor.OffsetsValid nValues b := by
-  subst h
-  have e (i : Nat) (hi : i < b.size) : b.getNat! i = (IndexArray.ofBuffer b rfl)[i] :=
-    IndexArray.Lemmas.getNat!_eq_getElem b rfl ⟨i, hi⟩
-  constructor
-  · intro v
-    refine ⟨v.size_pos, ?_, fun i => ?_, fun i => ?_⟩
-    · rw [e 0 v.size_pos]; exact v.getElem_zero
-    · rw [e i (by omega), e (i + 1) (by omega)]
-      exact v.getElem_le_getElem_succ i (by omega)
-    · rw [e i i.2]; exact v.getElem_le i
-  · intro v
-    refine ⟨v.size_pos, ?_, fun i hi => ?_, fun i => ?_⟩
-    · have := v.getNat!_zero
-      rwa [e 0 v.size_pos] at this
-    · have := v.getNat!_le_getNat! ⟨i, by omega⟩
-      rwa [e i (by omega), e (i + 1) (by omega)] at this
-    · have := v.getNat!_le i
-      rwa [e i i.2] at this
 
 /-! ### The specification of a sort permutation -/
 

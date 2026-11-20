@@ -14,7 +14,7 @@ public import NumLean.Storage.IndexArray
 `LookupMap m n` is a packed `Buffer UInt64` table of `m` entries below `n`, checkable at run time
 (`LookupMap.Valid`, `mk?`), for the non-affine index maps (permutations, gathers) that a `Layout`
 cannot express. Indices and offsets are `UInt64` (`UInt64.toUSize` is free on 64-bit targets), read as a
-`Nat` with `Buffer.getNat!`; `LookupMap`, `Ragged` and `Bucketed` each carry one `valid` field, of a `Prop`
+`Nat` with `Buffer.getNat!`; `LookupMap` carries one `valid` field, of a `Prop`
 structure with named fields, which `mk?` decides with `Nat.decideForallFin`. `get` reads an entry, `ofFn` and `identity` build tables, `comp` composes two maps (`get_comp`), and `Tensor.gather`
 (`Tensor/Indirect.lean`) uses a map to read a tensor.
 

@@ -145,6 +145,8 @@ Workflow-step-build: changed
 
 1. `Ragged X nSegments nValues` with `offsets : Offsets nSegments nValues`; `start`, `finish`, `segmentLength`,
    `segmentIndex`, `segment` and their lemmas are restated on `Fin nSegments` (`segmentCount` goes).
+   (Done in Phase 1, step s3: deleting `Tensor.OffsetsValid` requires `Ragged` on `Offsets`. `Bucketed.toRagged` wraps
+   its offsets buffer with `IndexArray.ofBuffer`; the `Bucketed` tables become `IndexArray`s in this phase.)
 2. One counting kernel: `countOffsets` and the counting inside `bucket?` (`bucketCounts`/`bucketOffsets`,
    `Tensor/Internal/BucketSort.lean`, `BucketCertificate.lean`, `CountOffsets*.lean`) become one kernel and one
    spec (gap entry "Offsets from keys of any width, by counting"). The certificate check of `mk?`/`mkLinear?` stays
@@ -298,3 +300,18 @@ dirty state as above).
 | (new) | `Tensor.Offsets.mk? (nValues : Nat) (table : IndexArray (nSegments + 1)) : Option (Offsets nSegments nValues)` |
 | (new) | `Tensor.Offsets.start`, `Tensor.Offsets.finish (o : Offsets nSegments nValues) (i : Fin nSegments) : Nat` |
 | (new) | `Tensor.Lemmas.Offsets.mk?_eq_some`, `mk?_eq_none`, `start_eq`, `finish_eq`, `getElem_zero`, `getElem_le_getElem`, `getElem_le`, `start_le_finish`, `finish_le` (`NumLean/Tensor/LookupLemmas.lean`) |
+| `Tensor.OffsetsValid (nValues : Nat) (offsets : Buffer UInt64) : Prop` (structure, `@[mk_iff]`) and `Tensor.offsetsValid_iff` | deleted; `IndexArray.OffsetsValid (nValues : Nat) (p : IndexArray k) : Prop` is the one predicate |
+| `Tensor.decideOffsetsValid`, `Tensor.offsetsValidDecidable`, `Tensor.offsetsValid? (nValues) (offsets : Buffer UInt64) : Bool`, `Tensor.Lemmas.offsetsValid?_eq_true` | deleted; the test is `IndexArray.isOffsetsValid` (decided by the instance of `IndexArray.OffsetsValid`), `Tensor.Offsets.mk?` |
+| `Tensor.Ragged (X) (nValues : Nat)` with `values : X^[nValues]`, `offsets : Buffer UInt64`, `valid : OffsetsValid nValues offsets` | `Tensor.Ragged (X) (nSegments nValues : Nat)` with `values : X^[nValues]`, `offsets : Offsets nSegments nValues` |
+| `Tensor.Ragged.mk? (values : X^[nValues]) (offsets : Buffer UInt64) : Option (Ragged X nValues)` | `Tensor.Ragged.mk? (values : X^[nValues]) (offsets : IndexArray (nSegments + 1)) : Option (Ragged X nSegments nValues)` |
+| `Tensor.Ragged.segmentCount (xs : Ragged X nValues) : Nat` | deleted; the number of segments `nSegments` is in the type |
+| `Tensor.Ragged.start`, `finish`, `segmentLength (xs : Ragged X nValues) (i : Fin xs.segmentCount) : Nat`; `segmentIndex`, `segment` likewise | the same on `(xs : Ragged X nSegments nValues) (i : Fin nSegments)`; `start`/`finish` are `Offsets.start`/`finish` |
+| `Tensor.Lemmas.Ragged.start_add_segmentLength_le (xs : Ragged X nValues) (i : Fin xs.segmentCount)` | the same name, on `Ragged X nSegments nValues` and `i : Fin nSegments` |
+| `Tensor.Lemmas.Ragged.mk?_eq_some (values) (offsets : Buffer UInt64) (h : OffsetsValid nValues offsets)`, `mk?_eq_none (h : ¬ OffsetsValid nValues offsets)` | `mk?_eq_some (values) (offsets : IndexArray (nSegments + 1)) (h : offsets.OffsetsValid nValues) (hl : offsets[nSegments] = nValues)`, `mk?_eq_none (h : ¬ (offsets.OffsetsValid nValues ∧ offsets[nSegments] = nValues))` |
+| `Tensor.Lemmas.Ragged.start_le_finish`, `finish_le_nValues`, `start_add_segmentLength`, `segment_data`, `segment_layout`, `segment_layout_apply` (on `Fin xs.segmentCount`) | the same names on `Ragged X nSegments nValues` and `Fin nSegments` |
+| `Tensor.Lemmas.Ragged.start_eq_offset`, `finish_eq_offset`, `offsets_nonempty`, `offset_zero` | deleted; `Tensor.Lemmas.Offsets.start_eq`, `finish_eq`, `getElem_zero` on `xs.offsets` |
+| `Tensor.Bucketed.raggedBucket (bucketed) (xs) (bucket : Fin nBuckets) : Fin (bucketed.toRagged xs).segmentCount` | deleted; a bucket `b : Fin nBuckets` is the segment `b` of `bucketed.toRagged xs` |
+| `Tensor.Bucketed.toRagged (bucketed : Bucketed nBuckets n) (xs : X^[n]) : Ragged X n` | `Tensor.Bucketed.toRagged (bucketed : Bucketed nBuckets n) (xs : X^[n]) : Ragged X nBuckets n` (offsets: `bucketed.offsetsTable`) |
+| (new) | `Tensor.Bucketed.offsetsTable (bucketed : Bucketed nBuckets n) : IndexArray (nBuckets + 1)`: `IndexArray.ofBuffer bucketed.offsets _`, no copy |
+| `Tensor.Lemmas.Bucketed.offsetsValid (bucketed : Bucketed nBuckets n) : OffsetsValid n bucketed.offsets` | `Tensor.Lemmas.Bucketed.offsetsValid (bucketed : Bucketed nBuckets n) : bucketed.offsetsTable.OffsetsValid n ∧ bucketed.offsetsTable[nBuckets] = n` |
+| `IndexArray.Lemmas.offsetsValid_ofBuffer_iff (b : Buffer UInt64) (h : b.size = n) (nValues) : (IndexArray.ofBuffer b h).OffsetsValid nValues ↔ Tensor.OffsetsValid nValues b` | deleted |

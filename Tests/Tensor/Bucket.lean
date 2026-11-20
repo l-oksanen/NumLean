@@ -56,7 +56,7 @@ def values : Tensor Nat (Fin 5) := Tensor.ofVector #v[10, 20, 30, 40, 50]
 example : (valid.gather values)[(0 : Fin 5)] = values[valid.sourceMap.get 0] := by
   exact (Tensor.Lemmas.Bucketed.getElem_gather valid) values 0
 
-example : (valid.toRagged values).offsets = valid.offsets := rfl
+example : (valid.toRagged values).offsets.table = valid.offsetsTable := rfl
 
 example : (Bucketed.mk? 3 5 keys permutation inverse offsets).isSome := by
   simp [Bucketed.mk?, validCertificate]
@@ -164,10 +164,10 @@ def gatheredChecks (bucketed : Bucketed 2 4) : Bool :=
   let ragged := bucketed.toRagged repeatedValues
   gathered[(0 : Fin 4)] == 20 && gathered[(1 : Fin 4)] == 40 &&
     gathered[(2 : Fin 4)] == 10 && gathered[(3 : Fin 4)] == 30 &&
-    ragged.start (bucketed.raggedBucket repeatedValues 0) == 0 &&
-    ragged.finish (bucketed.raggedBucket repeatedValues 0) == 2 &&
-    ragged.start (bucketed.raggedBucket repeatedValues 1) == 2 &&
-    ragged.finish (bucketed.raggedBucket repeatedValues 1) == 4 &&
+    ragged.start ((0 : Fin 2)) == 0 &&
+    ragged.finish ((0 : Fin 2)) == 2 &&
+    ragged.start ((1 : Fin 2)) == 2 &&
+    ragged.finish ((1 : Fin 2)) == 4 &&
     Bucketed.keyAt bucketed.keys bucketed.permutation 0 == 0 &&
     Bucketed.keyAt bucketed.keys bucketed.permutation 1 == 0 &&
     Bucketed.keyAt bucketed.keys bucketed.permutation 2 == 1 &&

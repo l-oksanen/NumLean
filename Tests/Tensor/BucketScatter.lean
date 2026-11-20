@@ -38,12 +38,12 @@ example : Bucketed.keyAt Bucket.valid.keys Bucket.valid.permutation 0 ≤
     Bucketed.keyAt Bucket.valid.keys Bucket.valid.permutation 4 :=
   Bucket.valid.valid.sorted 0 4 (by decide)
 
-example : (Bucket.valid.toRagged Bucket.values).start (Bucket.valid.raggedBucket Bucket.values 1) = 1 := by
-  simp [Bucketed.toRagged, Bucketed.raggedBucket, Ragged.start, Bucket.valid,
+example : (Bucket.valid.toRagged Bucket.values).start (1 : Fin 3) = 1 := by
+  simp [Bucketed.toRagged, Bucketed.offsetsTable, Ragged.start, Bucket.valid,
     Bucket.offsets]
 
-example : (Bucket.valid.toRagged Bucket.values).finish (Bucket.valid.raggedBucket Bucket.values 1) = 4 := by
-  simp [Bucketed.toRagged, Bucketed.raggedBucket, Ragged.finish, Bucket.valid,
+example : (Bucket.valid.toRagged Bucket.values).finish (1 : Fin 3) = 4 := by
+  simp [Bucketed.toRagged, Bucketed.offsetsTable, Ragged.finish, Bucket.valid,
     Bucket.offsets]
 
 example : (Bucket.valid.gather Bucket.values)[(3 : Fin 5)] = Bucket.values[(4 : Fin 5)] := by
@@ -117,13 +117,13 @@ def packedBucketGatherScatterChecksOf (bucketed : Bucketed 4 5) : Bool :=
   let gathered := bucketed.gather pipelineValues
   let ragged := bucketed.toRagged pipelineValues
   let dst0 := scatterSegmentToBucket
-    (ragged.segment (bucketed.raggedBucket pipelineValues 0)) pipelineDestination 0
+    (ragged.segment (0 : Fin 4)) pipelineDestination 0
   let dst1 := scatterSegmentToBucket
-    (ragged.segment (bucketed.raggedBucket pipelineValues 1)) dst0 1
+    (ragged.segment (1 : Fin 4)) dst0 1
   let dst2 := scatterSegmentToBucket
-    (ragged.segment (bucketed.raggedBucket pipelineValues 2)) dst1 2
+    (ragged.segment (2 : Fin 4)) dst1 2
   let dst3 := scatterSegmentToBucket
-    (ragged.segment (bucketed.raggedBucket pipelineValues 3)) dst2 3
+    (ragged.segment (3 : Fin 4)) dst2 3
   let g0 := floatAt5 gathered 0
   let g1 := floatAt5 gathered 1
   let g2 := floatAt5 gathered 2

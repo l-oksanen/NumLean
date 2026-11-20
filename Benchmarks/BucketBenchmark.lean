@@ -14,7 +14,7 @@ Rows (`N = 10⁶` keys/elements, `4096` buckets, `M = 10⁵` segments):
   (per key) and the certificate check `Bucketed.mkLinear?` (per key);
 * `LookupMap.mk?` on a permutation table (per entry) and `Tensor.gather` of a `Float^[N]`
   (per element);
-* `Ragged.mk?` (the `OffsetsValid` check, per offset) and a pass summing `finish i - start i` over
+* `Ragged.mk?` (the `Offsets` check, per offset) and a pass summing `finish i - start i` over
   all segments (per segment);
 * a reference row that does not depend on the index storage: the sum of a core `FloatArray` of `N` elements.
 
@@ -53,9 +53,10 @@ coprime to `2654435761`, as for `n = 10⁶`; the lookup check does not depend on
 def mkTable (n : Nat) : Idx :=
   idxOfFn n fun i => (i * 2654435761) % n
 
-/-- `m + 1` CSR offsets over `n` values, `offsets[i] = i * n / m`. -/
-def mkOffsets (m n : Nat) : Idx :=
-  idxOfFn (m + 1) fun i => i * n / m
+/-- `m + 1` CSR offsets over `n` values, `offsets[i] = i * n / m`, as an `IndexArray` (`none` if an offset is
+above `n`, which it is not for `m > 0`). -/
+def mkOffsets (m n : Nat) : Option (IndexArray (m + 1)) :=
+  IndexArray.ofFn? (n + 1) fun i : Fin (m + 1) => i.1 * n / m
 
 /-! ### Timed units -/
 
@@ -95,13 +96,13 @@ def sumBucketed {nBuckets n : Nat} : Option (Bucketed nBuckets n) → Nat
   let ys := Tensor.gather xs map
   pure (if h : n / 2 < n then ys[(⟨n / 2, h⟩ : Fin n)] + ys[(⟨n / 3, by omega⟩ : Fin n)] else 0.0)
 
-@[noinline] def raggedMkWork (n : Nat) (values : Float^[n]) (offsets : Idx) : IO Nat :=
+@[noinline] def raggedMkWork {m n : Nat} (values : Float^[n]) (offsets : IndexArray (m + 1)) : IO Nat :=
   pure (if (Ragged.mk? values offsets).isSome then 1 else 0)
 
-@[noinline] def raggedPassWork {n : Nat} (r : Ragged Float n) : IO Nat := do
+@[noinline] def raggedPassWork {m n : Nat} (r : Ragged Float m n) : IO Nat := do
   let mut acc := 0
-  for i in [0:r.segmentCount] do
-    if h : i < r.segmentCount then
+  for i in [0:m] do
+    if h : i < m then
       acc := acc + (r.finish ⟨i, h⟩ - r.start ⟨i, h⟩)
   pure acc
 
@@ -142,7 +143,8 @@ def main : IO Unit := do
   let xs : Float^[N] := Tensor.ofFn fun i : Fin N => Float.ofNat i.val
   let some map := LookupMap.mk? N N table
     | throw <| IO.userError "bucket bench: the lookup table is invalid"
-  let raggedOffsets := mkOffsets M N
+  let some raggedOffsets := mkOffsets M N
+    | throw <| IO.userError "bucket bench: the ragged offsets do not fit"
   let some ragged := Ragged.mk? xs raggedOffsets
     | throw <| IO.userError "bucket bench: the ragged offsets are invalid"
   let ref := Id.run do
@@ -162,7 +164,7 @@ def main : IO Unit := do
     ⟨"LookupMap.mk?", "entry", N, do return (← lookupWork N table).toFloat⟩,
     ⟨"Tensor.gather", "element", N, gatherWork xs map⟩,
     ⟨"Ragged.mk?", "offset", M + 1,
-      do return (← raggedMkWork N xs raggedOffsets).toFloat⟩,
+      do return (← raggedMkWork xs raggedOffsets).toFloat⟩,
     ⟨"Ragged pass (finish - start)", "segment", M, do return (← raggedPassWork ragged).toFloat⟩,
     ⟨"reference: FloatArray sum", "element", N, refWork ref⟩]
   let k := rows.size
