@@ -6,8 +6,8 @@ public import NumLean
 @[expose] public section
 
 /-! Compile-time tests of the products of a block matrix `CsrMatrix (SmallTensor R h(m, n)) I J` with vectors of
-small vectors (`NumLean/Sparse/BlockMatrixProduct.lean`): `A *ᵥ x` and `x *ᵥ A` elaborate to the block result
-types, and are the block products, not the products with scalar entries of `SparseMatrixProduct.lean`
+small vectors (`NumLean/Sparse/LinAlg.lean`): `A *ᵥ x` and `x *ᵥ A` elaborate to the block result
+types, and are the block products, not the products with scalar entries of `LinAlg.lean`
 (the instance chosen is that of `blockMatVecMul`, `blockVecMatMul`: the equations are `rfl`). -/
 
 namespace NumLean.Tests.BlockMatrixProduct

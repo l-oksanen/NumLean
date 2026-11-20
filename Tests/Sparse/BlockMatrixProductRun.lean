@@ -8,7 +8,7 @@ public import Tests.Tensor.CompressedPatternRun
 
 @[expose] public section
 
-/-! Run-time test of `CsrMatrix.expandBlocks` (`NumLean/Sparse/BlockMatrixProduct.lean`): for block matrices
+/-! Run-time test of `CsrMatrix.expandBlocks` (`NumLean/Sparse/LinAlg.lean`): for block matrices
 `CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nI) (Fin nJ)` with blocks of shape `h(2, 3)`, `h(3, 3)` and
 `h(5, 2)`, `toDense A.expandBlocks` is the expansion of `toDense A`: the entry `((i, a), (j, b))` is
 `(toDense A)[(i, j)][a, b]`, and also the stored value of the block (a model on lists, `0` where nothing is

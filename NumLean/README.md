@@ -118,10 +118,10 @@ against it.
 * **The operations, by file** (in `Sparse/`; each file has its lemma file `XLemmas.lean` next to it):
   * `CsrMatrix.ofDense`, `ofCoo`, `toCoo` and `CscMatrix.ofDense`, `ofCoo`, `toCoo` are in `CsrMatrix.lean` and `CscMatrix.lean`
     (with the raw-buffer accessors `pointersBuffer`, `indicesBuffer`, `valuesData`, `ofBuffers` for foreign code);
-  * the products `A *ᵥ x`, `x *ᵥ A` and `matMul` (with a dense matrix) are in `SparseMatrixProduct.lean`; the first lemma
-    of `SparseMatrixProductLemmas.lean` for each is its sum, `(A *ᵥ x)[i] = ∑ j, A[i, j] * x[j]`;
+  * the products `A *ᵥ x`, `x *ᵥ A` and `matMul` (with a dense matrix) are in `LinAlg.lean`; the first lemma
+    of `LinAlgLemmas.lean` for each is its sum, `(A *ᵥ x)[i] = ∑ j, A[i, j] * x[j]`;
   * `CsrMatrix (SmallTensor R h(m, n)) I J` has the same products, and `expandBlocks` gives its scalar matrix
-    (`BlockMatrixProduct.lean`);
+    (the section 'Block products' of `LinAlg.lean`);
   * `Operations.lean` has the operations on the formats, one section each: `transpose` (which moves no data), `toCsc` and
     `toCsr`; `diagonal`; `submatrix` and `submatrix?`; `IsSymmetric`, `isSymmetric` and `symmetryDefect` (a norm,
     `symmetryDefect_eq_norm`);

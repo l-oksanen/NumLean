@@ -5,7 +5,7 @@ public import NumLean.Tensor.CompressedLemmas
 /-!
 # The folds that state the products as sums over an index type
 
-The facts behind `NumLean/Sparse/SparseMatrixProduct.lean`. A fold of a compressed layout that adds
+The facts behind `NumLean/Sparse/LinAlg.lean`. A fold of a compressed layout that adds
 `v * y n` is the sum over all the inner (or outer) indices of the entry of the layout times `y`, and
 reading `y` at `fromFin` turns the sum over `Fin n` into the sum over the index type: the stored
 entries are visited once each, and the entries that are not stored are `0`.

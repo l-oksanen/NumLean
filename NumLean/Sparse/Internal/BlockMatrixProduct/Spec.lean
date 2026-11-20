@@ -6,7 +6,7 @@ public import NumLean.Tensor.CompressedLemmas
 /-!
 # The block products as sums of scalars
 
-The facts behind the specification of the block products (`NumLean/Sparse/BlockMatrixProduct.lean`).
+The facts behind the specification of the block products (`NumLean/Sparse/LinAlg.lean`).
 Over a commutative ring, the fold of a compressed layout of small matrices that adds the small products
 `v.matVecMul y` is, at the component `a`, the double sum over the inner indices `j` and the components `b`
 of `v[a, b] * y[j][b]` (`foldSegment_add_eq_sum` at `M = SmallTensor R h(m)`, then the components of a sum of

@@ -7,7 +7,7 @@ public import Tests.Storage.IndexArrayRun
 @[expose] public section
 
 /-! Run-time tests of the products of `CsrMatrix` and `CscMatrix` with dense tensors
-(`NumLean/Sparse/SparseMatrixProduct.lean`): `A *ᵥ x`, `x *ᵥ A` and `A *ᵥ B` of both formats against the
+(`NumLean/Sparse/LinAlg.lean`): `A *ᵥ x`, `x *ᵥ A` and `A *ᵥ B` of both formats against the
 dense product of `toDense A` (`Tensor`'s `*ᵥ`) and against a plain loop over the dense entries, entry by
 entry. The entries are small integers, so that every sum is exact at `Float64` and the comparison does
 not depend on the order of the additions. The matrices have empty rows and columns (every third row and

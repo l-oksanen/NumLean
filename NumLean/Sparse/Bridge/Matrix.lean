@@ -1,7 +1,7 @@
 module
 
 public import Mathlib.LinearAlgebra.Matrix.Symmetric
-public import NumLean.Sparse.SparseMatrixProductLemmas
+public import NumLean.Sparse.LinAlgLemmas
 public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.OperationsLemmas
 

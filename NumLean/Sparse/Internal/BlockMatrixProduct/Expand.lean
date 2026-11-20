@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.BlockMatrixProduct
+public import NumLean.Sparse.LinAlg
 public import NumLean.Index.Internal.FlatPosition
 public import NumLean.SmallTensor.Convert
 public import NumLean.SmallTensor.ConvertLemmas
@@ -8,7 +8,7 @@ public import NumLean.SmallTensor.ConvertLemmas
 /-!
 # The scalar entries of a block matrix
 
-Laws of `CsrMatrix.scalarEntries` (`Sparse/BlockMatrixProduct.lean`), the scalars of the blocks of
+Laws of `CsrMatrix.scalarEntries` (`Sparse/LinAlg.lean`), the scalars of the blocks of
 `A : CsrMatrix (SmallTensor R h(m, n)) I J` as a `CooTensor` over `(I × Fin m) × (J × Fin n)`: the entry
 `e = k * (m * n) + a * n + b` is component `(a, b)` of the block `k`, so the values are the flat storage of
 `A.values` (the block sparse row layout, see `SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat` in

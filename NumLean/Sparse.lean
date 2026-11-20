@@ -1,7 +1,5 @@
 module
 
-public import NumLean.Sparse.BlockMatrixProduct
-public import NumLean.Sparse.BlockMatrixProductLemmas
 public import NumLean.Sparse.Bridge.Matrix
 public import NumLean.Sparse.Bridge.PosDef
 public import NumLean.Sparse.Compressed
@@ -75,10 +73,10 @@ public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
 public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
 public import NumLean.Sparse.Internal.SparseVector.Sorted
 public import NumLean.Sparse.Internal.SparseVector.ToDense
+public import NumLean.Sparse.LinAlg
+public import NumLean.Sparse.LinAlgLemmas
 public import NumLean.Sparse.Operations
 public import NumLean.Sparse.OperationsLemmas
-public import NumLean.Sparse.SparseMatrixProduct
-public import NumLean.Sparse.SparseMatrixProductLemmas
 public import NumLean.Sparse.SparseVector
 public import NumLean.Sparse.SparseVector.Pattern
 public import NumLean.Sparse.SparseVector.PatternLemmas
@@ -97,8 +95,7 @@ specification.
 * `CsrMatrix.lean`, `CscMatrix.lean`: matrices in compressed sparse row and column layout.
 * `Operations.lean`: operations on sparse matrices: the conversions between CSR and CSC (`transpose`, `toCsc`,
   `toCsr`), the diagonal, the submatrix by selections of rows and columns, and symmetry of a square matrix.
-* `SparseMatrixProduct.lean`, `BlockMatrixProduct.lean`: products of a sparse matrix with a dense tensor, with
-  scalar entries and with small-tensor blocks.
+* `LinAlg.lean`: products of a sparse matrix with a dense tensor, with scalar entries and with small-tensor blocks.
 * `Bridge/Matrix.lean`, `Bridge/PosDef.lean`: a sparse matrix as a Mathlib matrix.
 
 Each file `X.lean` has its theorems in `XLemmas.lean` (namespace `<Type>.Lemmas`); the API files keep the definition as a
