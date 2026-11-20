@@ -39,7 +39,7 @@ signalling) and huge numbers. The kernels must apply (`segmentProductKernel` thr
 `scatterKernelRuns`, `rowMatrixKernelRuns` and `scatterMatrixKernelRuns` give `some`) on all of them (on a 64-bit platform), so
 that the comparison is not the formula against itself. -/
 
-namespace NumLean.Tests.SparseMatrixProductKernels
+namespace NumLean.Tests.ProductKernels
 
 open NumLean NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern
 
@@ -211,7 +211,7 @@ unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed 
       check (got == ref) s!"CSC A *ᵥ B against the formula ({tagL}): {got}, {ref}"
       check (got == wantScatterB) s!"CSC A *ᵥ B against the model ({tagL}): {got}, {wantScatterB}"
   else
-    throw (IO.userError s!"SparseMatrixProductKernels test failed: invalid pattern ({tag})")
+    throw (IO.userError s!"ProductKernels test failed: invalid pattern ({tag})")
 
 unsafe def run : IO Unit := do
   for (name, nOuter, nInner, full, seed) in shapes do
@@ -221,4 +221,4 @@ unsafe def run : IO Unit := do
           if hib : 0 < ib then
             checkShape name nOuter nInner full seed pb ib hpb hib
 
-end NumLean.Tests.SparseMatrixProductKernels
+end NumLean.Tests.ProductKernels

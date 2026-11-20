@@ -28,7 +28,7 @@ The scatter kernel (`scatterProduct`, below) and the two kernels of the products
 (`rowMatrix`, `scatterMatrix`, the end of the file) are checked the same way.
 -/
 
-namespace NumLean.Tests.SparseMatrixProductIR
+namespace NumLean.Tests.SparseProductIR
 
 open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
@@ -291,4 +291,4 @@ run_meta do
     assertIRLacks probe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
     checkNestedDispatch probe formula
 
-end NumLean.Tests.SparseMatrixProductIR
+end NumLean.Tests.SparseProductIR

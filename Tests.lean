@@ -162,19 +162,19 @@ public import Tests.Sparse.CooTensor
 public import Tests.IR.CooTensorIR
 public import Tests.Sparse.CsrMatrix
 public import Tests.Sparse.CscMatrix
-public import Tests.Sparse.SparseMatrixProduct
+public import Tests.Sparse.Product
 public import Tests.IR.CompressedIR
 public import Tests.Tensor.CompressedSegmentLoop
-public import Tests.IR.SparseMatrixProductIR
-public import Tests.IR.SparseMatrixDiagonalIR
-public import Tests.IR.SparseMatrixSymmetryIR
-public import Tests.Sparse.SparseMatrixSubmatrix
-public import Tests.IR.SparseMatrixSubmatrixIR
+public import Tests.IR.SparseProductIR
+public import Tests.IR.SparseDiagonalIR
+public import Tests.IR.SparseSymmetryIR
+public import Tests.Sparse.Submatrix
+public import Tests.IR.SparseSubmatrixIR
 public import Tests.IR.SparseAccessIR
-public import Tests.Sparse.SparseMatrixMathlib
-public import Tests.IR.BlockMatrixProductIR
+public import Tests.Sparse.Bridge
+public import Tests.IR.BlockProductIR
 public import Tests.SmallTensor.BlockLayout
-public import Tests.Sparse.BlockMatrixProduct
+public import Tests.Sparse.BlockProduct
 public import Tests.Storage.UnsafeStorage
 public import Tests.Storage.IndexArrayRun
 public import Tests.Storage.IndexArrayKernelsRun
@@ -195,14 +195,14 @@ public import Tests.Sparse.CompressedRawRun
 public import Tests.Sparse.CscMatrixRun
 public import Tests.Sparse.CompressedConversionRun
 public import Tests.Tensor.CompressedKernelsRun
-public import Tests.Sparse.SparseMatrixProductRun
-public import Tests.Sparse.SparseMatrixProductKernelsRun
+public import Tests.Sparse.ProductRun
+public import Tests.Sparse.ProductKernelsRun
 public import Tests.SmallTensor.BlockLayoutRun
-public import Tests.Sparse.BlockMatrixProductRun
-public import Tests.Sparse.BlockMatrixProductKernelsRun
+public import Tests.Sparse.BlockProductRun
+public import Tests.Sparse.BlockProductKernelsRun
 public import Tests.Sparse.DiagonalRun
-public import Tests.Sparse.SparseMatrixSymmetryRun
-public import Tests.Sparse.SparseMatrixSubmatrixRun
+public import Tests.Sparse.SymmetryRun
+public import Tests.Sparse.SubmatrixRun
 
 @[expose] public section
 
@@ -251,16 +251,16 @@ def main : IO Unit := do
   NumLean.Tests.CompressedRaw.run
   NumLean.Tests.CscMatrix.run
   NumLean.Tests.CompressedConversion.run
-  NumLean.Tests.SparseMatrixProduct.run
+  NumLean.Tests.Product.run
   unsafe NumLean.Tests.IndexInteger.run
   unsafe NumLean.Tests.RadixSort.run
   unsafe NumLean.Tests.CompressedKernels.run
-  unsafe NumLean.Tests.SparseMatrixProductKernels.run
+  unsafe NumLean.Tests.ProductKernels.run
   unsafe NumLean.Tests.BlockLayout.run
-  unsafe NumLean.Tests.BlockMatrixProduct.run
-  unsafe NumLean.Tests.BlockMatrixProductKernels.run
-  NumLean.Tests.SparseMatrixDiagonal.run
-  NumLean.Tests.SparseMatrixSymmetry.run
-  NumLean.Tests.SparseMatrixSubmatrix.run
+  unsafe NumLean.Tests.BlockProduct.run
+  unsafe NumLean.Tests.BlockProductKernels.run
+  NumLean.Tests.Diagonal.run
+  NumLean.Tests.Symmetry.run
+  NumLean.Tests.Submatrix.run
   NumLean.Tests.Triangular.run
   IO.println "tests done!"

@@ -10,7 +10,7 @@ small vectors (`NumLean/Sparse/LinAlg.lean`): `A *ᵥ x` and `x *ᵥ A` elaborat
 types, and are the block products, not the products with scalar entries of `LinAlg.lean`
 (the instance chosen is that of `blockMatVecMul`, `blockVecMatMul`: the equations are `rfl`). -/
 
-namespace NumLean.Tests.BlockMatrixProduct
+namespace NumLean.Tests.BlockProduct
 
 section Square
 
@@ -65,4 +65,4 @@ example (A : CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin 5) (Fin 4)) :
 example (A : CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin 5) (Fin 4)) :
     A.scalarEntries.nnz = A.nnz * (2 * 3) := rfl
 
-end NumLean.Tests.BlockMatrixProduct
+end NumLean.Tests.BlockProduct

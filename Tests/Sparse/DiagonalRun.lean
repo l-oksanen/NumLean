@@ -3,7 +3,7 @@ module
 public import NumLean.Sparse
 public import NumLean
 public import Tests.Storage.IndexArrayRun
-public import Tests.Sparse.SparseMatrixProductKernelsRun
+public import Tests.Sparse.ProductKernelsRun
 public import Tests.Tensor.CompressedPatternRun
 public import Tests.Sparse.SparseVectorRun
 public import Tests.Sparse.CsrMatrixRun
@@ -19,9 +19,9 @@ and the patterns have empty segments, a full segment, rows without a diagonal en
 The pointers and the indices are in each of the three storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`), so the
 nine kernel copies of the dispatch run for each format. -/
 
-namespace NumLean.Tests.SparseMatrixDiagonal
+namespace NumLean.Tests.Diagonal
 
-open NumLean NumLean.Tests.IndexArray NumLean.Tests.SparseMatrixProductKernels NumLean.Tests.CompressedPattern
+open NumLean NumLean.Tests.IndexArray NumLean.Tests.ProductKernels NumLean.Tests.CompressedPattern
   NumLean.Tests.CsrMatrix
 
 -- the diagonal is the formula, and compiled code runs the kernel
@@ -42,7 +42,7 @@ first one is full if `full`. -/
 def segments (n seed : Nat) (full : Bool) : List (List Nat) := randomSegments n n seed full
 
 def check (ok : Bool) (msg : String) : IO Unit :=
-  unless ok do throw (IO.userError s!"SparseMatrixDiagonal test failed: {msg}")
+  unless ok do throw (IO.userError s!"Diagonal test failed: {msg}")
 
 /-- The stored position of `(i, i)` in the segments `segs` (pointers `ptrs`), if any: the model. -/
 def storedPosition (ptrs : List Nat) (inds : List Nat) (i : Nat) : Option Nat :=
@@ -155,7 +155,7 @@ def checkCoo (tag : String) (n : Nat) (entries : List (Nat × Float64)) : IO Uni
         (fun _ => Nat.mod_lt _ hsb)
       let values : Tensor Float64 (Fin entries.length) := Tensor.ofFn fun k => (entries[k.1]!).2
       match CooTensor.mk? (I := Fin n × Fin n) indices values with
-      | none => throw (IO.userError s!"SparseMatrixDiagonal test failed: CooTensor.mk? ({tag}, bound {sb})")
+      | none => throw (IO.userError s!"Diagonal test failed: CooTensor.mk? ({tag}, bound {sb})")
       | some x =>
         checkDiagonal s!"{tag}, bound {sb}" n (CsrMatrix.ofCoo x) (CscMatrix.ofCoo x)
           (modelDiagonal n entries)
@@ -196,7 +196,7 @@ def checkMk (n seed : Nat) (full : Bool) (pb ib : Nat) (hpb : 0 < pb) (hib : 0 <
       match storedPosition ptrs inds i with
       | some k => value seed k 0 0
       | none => 0.0
-  | _, _ => throw (IO.userError s!"SparseMatrixDiagonal test failed: mk? ({tag})")
+  | _, _ => throw (IO.userError s!"Diagonal test failed: mk? ({tag})")
 
 /-- A block matrix (`SmallTensor Float64 h(2, 2)`, so `nX = 4`) through `ofCoo`: the diagonal against
 `toDense` and against the stored value (`ofCoo` sums from `0.0`, so a stored `-0.0` becomes `0.0`; zeros
@@ -209,7 +209,7 @@ def checkBlockCoo (n seed : Nat) : IO Unit := do
   let values : Tensor (SmallTensor Float64 h(2, 2)) (Fin entries.length) :=
     Tensor.ofFn fun k => SmallTensor.ofFn2 fun a b => value seed (entries[k.1]!).1 a.1 b.1
   match CooTensor.mk? (I := Fin n × Fin n) indices values with
-  | none => throw (IO.userError s!"SparseMatrixDiagonal test failed: CooTensor.mk? ({tag})")
+  | none => throw (IO.userError s!"Diagonal test failed: CooTensor.mk? ({tag})")
   | some x =>
     let A := CsrMatrix.ofCoo x
     let C := CscMatrix.ofCoo x
@@ -249,4 +249,4 @@ def run : IO Unit := do
       checkCoo s!"random ofCoo, n = {n}, seed {seed}" n (randomEntries n seed)
       checkBlockCoo n seed
 
-end NumLean.Tests.SparseMatrixDiagonal
+end NumLean.Tests.Diagonal

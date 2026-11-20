@@ -7,7 +7,7 @@ public import NumLean
 
 /-! Compile-time tests of the products of `CsrMatrix` and `CscMatrix` with dense tensors. -/
 
-namespace NumLean.Tests.SparseMatrixProduct
+namespace NumLean.Tests.Product
 
 section Csr
 
@@ -94,4 +94,4 @@ example (i : Fin 2) (l : Fin 3) :
 
 end Sums
 
-end NumLean.Tests.SparseMatrixProduct
+end NumLean.Tests.Product

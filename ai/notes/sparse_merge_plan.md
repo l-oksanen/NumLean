@@ -2968,6 +2968,8 @@ Section 4 was written at the start of the phase and holds the details that the p
 
 Old full name → new full name, file. (Appended by the steps.)
 
+s4 (test namespaces, `NumLean.Tests.…`, old stem → new stem; assertions unchanged): `SparseMatrixProduct` → `Product`; `SparseMatrixProductKernels` → `ProductKernels`; `BlockMatrixProduct` → `BlockProduct`; `BlockMatrixProductKernels` → `BlockProductKernels`; `SparseMatrixDiagonal` → `Diagonal`; `SparseMatrixSubmatrix` → `Submatrix`; `SparseMatrixSymmetry` → `Symmetry`; `SparseMatrixMathlib` → `Bridge`; `SparseMatrixProductIR` → `SparseProductIR`; `SparseMatrixDiagonalIR` → `SparseDiagonalIR`; `SparseMatrixSubmatrixIR` → `SparseSubmatrixIR`; `SparseMatrixSymmetryIR` → `SparseSymmetryIR`; `BlockMatrixProductIR` → `BlockProductIR`. The failure messages of the run files carry the new stems.
+
 #### 3. Moved, renamed and deleted files
 
 (Appended by the steps.)
@@ -2988,6 +2990,8 @@ s3: the products are one module pair. `scripts/mv NumLean/Sparse/SparseMatrixPro
 - New: `NumLean/Sparse/LinAlg.lean` (heading `# Products of sparse matrices`) and `NumLean/Sparse/LinAlgLemmas.lean`, each with two headed sections: 'Products with scalar entries' ← `SparseMatrixProduct.lean` / `SparseMatrixProductLemmas.lean`; 'Block products' ← `BlockMatrixProduct.lean` / `BlockMatrixProductLemmas.lean` (`scalarEntries`, `expandBlocks`, `blockMatVecMul`, `blockVecMatMul`). In the lemma sections the sums come first, then the folds, then the dense forms.
 - Deleted: `NumLean/Sparse/SparseMatrixProduct{,Lemmas}.lean` (moved to `LinAlg{,Lemmas}.lean`) and `NumLean/Sparse/BlockMatrixProduct{,Lemmas}.lean`. Module names `NumLean.Sparse.SparseMatrixProduct{,Lemmas}` and `NumLean.Sparse.BlockMatrixProduct{,Lemmas}` → `NumLean.Sparse.LinAlg{,Lemmas}`.
 - Importers redirected: `NumLean/Sparse/Internal/BlockMatrixProduct/Expand.lean` (→ `NumLean.Sparse.LinAlg`), `NumLean/Sparse/Bridge/Matrix.lean` (→ `LinAlgLemmas`), `NumLean/Sparse.lean`. `Benchmarks/SparseBenchmark.lean` names no module of these (only its own namespaces) and is unchanged. Docstrings updated: `Sparse/Internal/{SparseMatrixProduct,BlockMatrixProduct}/Spec.lean`, `Internal/BlockMatrixProduct/Expand.lean`, `Tests/Sparse/{BlockMatrixProduct,BlockMatrixProductRun,SparseMatrixProductRun}.lean`, `NumLean/README.md`, the topic summary of `NumLean/Sparse.lean`.
+s4 (tests): `scripts/mv` in `Tests/Sparse/`: `SparseMatrixProduct{,Run,KernelsRun}` → `Product{,Run,KernelsRun}`; `BlockMatrixProduct{,Run,KernelsRun}` → `BlockProduct{,Run,KernelsRun}`; `SparseMatrixSubmatrix{,Run}` → `Submatrix{,Run}`; `SparseMatrixSymmetryRun` → `SymmetryRun`; `SparseMatrixMathlib` → `Bridge`. (`SparseMatrixDiagonalRun` → `DiagonalRun` was done in s2.) In `Tests/IR/`: `SparseMatrix{Product,Diagonal,Submatrix,Symmetry}IR` → `Sparse{Product,Diagonal,Submatrix,Symmetry}IR`; `BlockMatrixProductIR` → `BlockProductIR`. `Tests.lean` imports and run registrations, and the docstrings of `Tests/` (`SparseAccessIR`, the run files), follow. Mentions of the library's `Internal/SparseMatrix…/` folders are left for the steps that rename them.
+
 
 #### 4. Details settled in the phase
 

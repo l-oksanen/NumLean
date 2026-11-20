@@ -5,8 +5,8 @@ public import Tests.Storage.UnsafeStorage
 public import NumLean
 public import Tests.Storage.IndexArrayRun
 public import Tests.Tensor.CompressedPatternRun
-public import Tests.Sparse.SparseMatrixProductKernelsRun
-public import Tests.Sparse.BlockMatrixProductRun
+public import Tests.Sparse.ProductKernelsRun
+public import Tests.Sparse.BlockProductRun
 
 @[expose] public section
 
@@ -17,7 +17,7 @@ infinities and the payloads of NaN are distinguished):
   `CsrMatrix.blockMatVecMul` (`CompressedLayout.Internal.blockProduct`): `blockKernelRuns` runs
   `blockProductKernel` on the storages of the layout and checks that it gives `some`, so the product is not
   the formula against itself; `A *ᵥ x` must agree with the formula `blockProductFormula` and with the model
-  of `BlockMatrixProductRun.lean` (the blocks of the row in stored order from `0.0`, each block product the
+  of `BlockProductRun.lean` (the blocks of the row in stored order from `0.0`, each block product the
   left-associated sum of `v[a, b] * x[j][b]`);
 * the scatter kernel (`Internal/BlockMatrixProduct/ScatterKernels.lean`), the compiled code of
   `CsrMatrix.blockVecMatMul` (`CompressedLayout.Internal.blockScatter`): `blockScatterKernelRuns` runs
@@ -33,15 +33,15 @@ tests of the products with scalar entries: empty rows, one full row, `nnz = 0`, 
 pseudo-random rows; the pointers and the indices are in each of the three storages independently
 (`IndexArray.ofFn` at the bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`, nine pairs, the widths checked through
 `unsafeStorage`). The values of the blocks and of `x` mix small fractions with `-0.0`, `0.0`, `±inf`, NaN
-with payloads (quiet and signalling) and huge numbers (`Tests.SparseMatrixProductKernels.valueAt`).
+with payloads (quiet and signalling) and huge numbers (`Tests.ProductKernels.valueAt`).
 
 The kernels and the products are given by the caller at a literal shape (`BlockRuns`, `BlockScatterRuns`, `BlockMatVec`):
 their bodies are inlined, so that the block step is built at the literal shape. -/
 
-namespace NumLean.Tests.BlockMatrixProductKernels
+namespace NumLean.Tests.BlockProductKernels
 
-open NumLean NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern NumLean.Tests.SparseMatrixProductKernels
-open NumLean.Tests.BlockMatrixProduct (BlockMatVec BlockVecMat leftSum smallBits)
+open NumLean NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern NumLean.Tests.ProductKernels
+open NumLean.Tests.BlockProduct (BlockMatVec BlockVecMat leftSum smallBits)
 
 /-- Whether the block row kernel gives `some` on the storages of the layout of `A`, at the shape `h(m, n)`,
 for every number of rows and columns. -/
@@ -123,19 +123,19 @@ unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed 
     let A : CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nOuter) (Fin nInner) := CsrMatrix.ofValid ptr ind vals h
     check (width A.pointers == expectedWidth pb && width A.indices == expectedWidth ib) s!"widths ({tag})"
     unless runs nOuter nInner A x do
-      throw (IO.userError s!"BlockMatrixProductKernels test failed: the kernel does not apply ({tag})")
+      throw (IO.userError s!"BlockProductKernels test failed: the kernel does not apply ({tag})")
     let got := smallBits (mv nOuter nInner A x)
     let ref := smallBits (CompressedLayout.Internal.blockProductFormula A.layout x)
-    check (got == ref) s!"BlockMatrixProductKernels: A *ᵥ x against the formula ({tag}): {got}, {ref}"
-    check (got == want) s!"BlockMatrixProductKernels: A *ᵥ x against the model ({tag}): {got}, {want}"
+    check (got == ref) s!"BlockProductKernels: A *ᵥ x against the formula ({tag}): {got}, {ref}"
+    check (got == want) s!"BlockProductKernels: A *ᵥ x against the model ({tag}): {got}, {want}"
     unless scatterRuns nOuter nInner A y do
-      throw (IO.userError s!"BlockMatrixProductKernels test failed: the scatter kernel does not apply ({tag})")
+      throw (IO.userError s!"BlockProductKernels test failed: the scatter kernel does not apply ({tag})")
     let got := smallBits (vm nOuter nInner y A)
     let ref := smallBits (CompressedLayout.Internal.blockScatterFormula A.layout y)
-    check (got == ref) s!"BlockMatrixProductKernels: y *ᵥ A against the formula ({tag}): {got}, {ref}"
-    check (got == wantT) s!"BlockMatrixProductKernels: y *ᵥ A against the model ({tag}): {got}, {wantT}"
+    check (got == ref) s!"BlockProductKernels: y *ᵥ A against the formula ({tag}): {got}, {ref}"
+    check (got == wantT) s!"BlockProductKernels: y *ᵥ A against the model ({tag}): {got}, {wantT}"
   else
-    throw (IO.userError s!"BlockMatrixProductKernels test failed: invalid pattern ({tag})")
+    throw (IO.userError s!"BlockProductKernels test failed: invalid pattern ({tag})")
 
 unsafe def run : IO Unit := do
   for (name, nOuter, nInner, full, seed) in shapes do
@@ -158,6 +158,6 @@ unsafe def run : IO Unit := do
               (fun _ _ A x => A *ᵥ x)
               (fun _ _ A y => blockScatterKernelRuns A.layout y)
               (fun _ _ y A => y *ᵥ A)
-  IO.println "BlockMatrixProductKernelsTests: passed"
+  IO.println "BlockProductKernelsTests: passed"
 
-end NumLean.Tests.BlockMatrixProductKernels
+end NumLean.Tests.BlockProductKernels

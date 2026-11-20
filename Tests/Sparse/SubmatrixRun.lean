@@ -4,7 +4,7 @@ public import NumLean.Sparse
 public import NumLean
 public import Tests.Storage.UnsafeStorage
 public import Tests.Storage.IndexArrayRun
-public import Tests.Sparse.SparseMatrixProductKernelsRun
+public import Tests.Sparse.ProductKernelsRun
 public import Tests.Tensor.CompressedPatternRun
 public import Tests.Sparse.CsrMatrixRun
 public import Tests.Sparse.DiagonalRun
@@ -27,10 +27,10 @@ For both formats the submatrix is checked against
 * the kernel: a test-local `unsafe` `kernelRuns` runs `submatrixKernel` on the storages of the layout and
   checks that it gives `some`, so the dispatch does not fall back to the formula. -/
 
-namespace NumLean.Tests.SparseMatrixSubmatrix
+namespace NumLean.Tests.Submatrix
 
-open NumLean NumLean.Tests.IndexArray NumLean.Tests.SparseMatrixProductKernels NumLean.Tests.CompressedPattern
-  NumLean.Tests.CsrMatrix NumLean.Tests.SparseMatrixDiagonal IndexType
+open NumLean NumLean.Tests.IndexArray NumLean.Tests.ProductKernels NumLean.Tests.CompressedPattern
+  NumLean.Tests.CsrMatrix NumLean.Tests.Diagonal IndexType
 
 /-- The model of the result: the pointers, the inner indices and the source positions (the stored position of
 the original that each stored entry of the result is) of the submatrix of the layout with the pointers `ptrs`
@@ -74,7 +74,7 @@ def stores (nOuter : Nat) (segs : List (List Nat)) (pb ib : Nat) (hpb : 0 < pb) 
 /-- Fails with the message if `ok` is false. The message is a thunk: the checks are in the innermost loops, and
 building every message would dominate the run time. -/
 def check (ok : Bool) (msg : Unit → String) : IO Unit :=
-  unless ok do throw (IO.userError s!"SparseMatrixSubmatrix test failed: {msg ()}")
+  unless ok do throw (IO.userError s!"Submatrix test failed: {msg ()}")
 
 /-- The submatrix kernel on the storages of `L`, taken as they are (`unsafeWithStorage`): it gives `some` where
 the sizes fit a `USize`. `submatrix` dispatches to the kernel and falls back to the formula where it gives
@@ -168,11 +168,11 @@ def checkPair {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [Arr
               let t := s!"{tag}, rows {rn} ({rb}), cols {cn} ({cb})"
               checkCsr t R DR ptrsR indsR bitsOf want rows cols
               checkCsc t C DC ptrsC indsC bitsOf want rows cols
-            | _, _ => throw (IO.userError s!"SparseMatrixSubmatrix test failed: the selection is not a pattern ({tag}, {rn}, {cn})")
-  | _, _ => throw (IO.userError s!"SparseMatrixSubmatrix test failed: the pattern is not valid ({tag})")
+            | _, _ => throw (IO.userError s!"Submatrix test failed: the selection is not a pattern ({tag}, {rn}, {cn})")
+  | _, _ => throw (IO.userError s!"Submatrix test failed: the pattern is not valid ({tag})")
 
 /-- The bits of a block value (a list of its components). -/
-def bits6 (t : SmallTensor Float64 h(2, 3)) : List UInt64 := Tests.SparseMatrixDiagonal.bits t
+def bits6 (t : SmallTensor Float64 h(2, 3)) : List UInt64 := Tests.Diagonal.bits t
 
 /-- The matrices of the shape `nI × nJ`: random segments (an empty segment every fourth, a full first one if
 `full`) and the matrices without a stored entry, at all nine storage pairs, at `Float64` and at blocks. -/
@@ -232,4 +232,4 @@ def run : IO Unit := do
       for full in [false, true] do
         checkShape nI nJ seed full
 
-end NumLean.Tests.SparseMatrixSubmatrix
+end NumLean.Tests.Submatrix

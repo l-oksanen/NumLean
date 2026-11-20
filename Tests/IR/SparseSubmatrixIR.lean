@@ -41,7 +41,7 @@ generic operation gets. The third probe is the same for `CscMatrix.submatrix`; i
 absence of a closure is asserted.
 -/
 
-namespace NumLean.Tests.SparseMatrixSubmatrixIR
+namespace NumLean.Tests.SparseSubmatrixIR
 
 open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck IndexInteger
 
@@ -151,4 +151,4 @@ run_meta do
 run_meta do
   assertNoClosure ``submatrixCscTier1Probe
 
-end NumLean.Tests.SparseMatrixSubmatrixIR
+end NumLean.Tests.SparseSubmatrixIR

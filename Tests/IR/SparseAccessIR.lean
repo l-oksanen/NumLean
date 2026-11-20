@@ -40,8 +40,8 @@ assertions are on the whole family.
   formula (a declaration whose name contains `Formula`, which reads the entries as `Nat`s by definition) has
   `UInt32.toNat` or `UInt64.toNat`. The family is asserted to contain the 64-bit kernel (`ureadUInt64`), so the
   check is not vacuous. The other properties of these kernels (dispatch shape, loops on the hot path) are those of
-  their own IR tests (`GatherIR`, `SparseMatrixProductIR`, `BlockMatrixProductIR`, `SparseMatrixDiagonalIR`,
-  `SparseMatrixSymmetryIR`, `CooTensorIR`, `SparseVectorIR`).
+  their own IR tests (`GatherIR`, `SparseProductIR`, `BlockProductIR`, `SparseDiagonalIR`,
+  `SparseSymmetryIR`, `CooTensorIR`, `SparseVectorIR`).
 * (e) **Element access** (`A[i, j]`, `v[i]`, through `CsrMatrix.getImpl`, `CscMatrix.getImpl`,
   `SparseVector.getImpl`): `A[i, j]` of a CSR matrix at `Fin` indices and with the product row index
   `Fin a × Fin b`, of a CSC matrix, and `v[i]` of a sparse vector. The code each probe runs (its call graph:

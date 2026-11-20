@@ -13,7 +13,7 @@ public import NumLean
 `A.matVecMulLinearMap`, `inner ℝ x y` is `Tensor.linearEquivFun x ⬝ᵥ Tensor.linearEquivFun y`, and `CSR.ofTriples`
 is `CsrMatrix.ofCoo` of a `CooTensor ℝ (Fin n × Fin n)` (the triples are in range by the index type). -/
 
-namespace NumLean.Tests.SparseMatrixMathlib
+namespace NumLean.Tests.Bridge
 
 variable {Rs : Type} [HasDefaultFlatRepr ℝ Rs] [ArrayType Rs ℝ] [TensorRingOps Rs ℝ]
   [LawfulTensorRingOps Rs ℝ] {n : Nat} (A : CsrMatrix ℝ (Fin n) (Fin n))
@@ -141,4 +141,4 @@ example (x : CooTensor ℝ (Fin n × Fin n)) (i j : Fin n) :
 
 end Csc
 
-end NumLean.Tests.SparseMatrixMathlib
+end NumLean.Tests.Bridge

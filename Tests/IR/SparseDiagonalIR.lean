@@ -31,7 +31,7 @@ which compiled code replaces by the `@[inline]` `CsrMatrix.diagonalImpl` (`@[csi
 operation gets. The third probe is the same for `CscMatrix.diagonal`.
 -/
 
-namespace NumLean.Tests.SparseMatrixDiagonalIR
+namespace NumLean.Tests.SparseDiagonalIR
 
 open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
@@ -112,4 +112,4 @@ run_meta do
   checkNestedDispatch ``diagonalCscTier1Probe ``CompressedLayout.Internal.diagonalFormula
   checkPerRowCode ``diagonalCscTier1Probe
 
-end NumLean.Tests.SparseMatrixDiagonalIR
+end NumLean.Tests.SparseDiagonalIR

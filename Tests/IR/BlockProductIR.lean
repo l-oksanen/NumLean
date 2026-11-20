@@ -32,7 +32,7 @@ of the block of `x` and of the output block, the 9 products and 6 additions of t
 rows (`segmentWalk`) where the pointers are packed words.
 -/
 
-namespace NumLean.Tests.BlockMatrixProductIR
+namespace NumLean.Tests.BlockProductIR
 
 open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
@@ -181,4 +181,4 @@ run_meta do
   checkNestedDispatch ``blockVecMatMulTier1Probe ``CompressedLayout.Internal.blockScatterFormula
     (allow := ["NumLean.SmallTensor.Float64.T3.mk"]) (coldInstances := true)
 
-end NumLean.Tests.BlockMatrixProductIR
+end NumLean.Tests.BlockProductIR

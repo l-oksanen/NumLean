@@ -33,7 +33,7 @@ code replaces them by the `@[inline]` `isSymmetricImpl` and `symmetryDefectImpl`
 specialised at `Float64` into the caller: their families are those of the layout probes.
 -/
 
-namespace NumLean.Tests.SparseMatrixSymmetryIR
+namespace NumLean.Tests.SparseSymmetryIR
 
 open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 
@@ -109,4 +109,4 @@ run_meta do
   checkProbe ``symmetryDefectCsrProbe
   checkProbe ``symmetryDefectCscProbe
 
-end NumLean.Tests.SparseMatrixSymmetryIR
+end NumLean.Tests.SparseSymmetryIR

@@ -3,7 +3,7 @@ module
 public import NumLean.Sparse
 public import NumLean
 public import Tests.Storage.IndexArrayRun
-public import Tests.Sparse.SparseMatrixProductKernelsRun
+public import Tests.Sparse.ProductKernelsRun
 public import Tests.Tensor.CompressedPatternRun
 
 @[expose] public section
@@ -24,9 +24,9 @@ stored position for the transposed product) added to `0.0`, each block product t
 `A.expandBlocks` and the flattened vectors `(Tensor.toTensors x).uncurry`, on the integer-valued data (every
 sum is exact, so the order of the additions does not matter). -/
 
-namespace NumLean.Tests.BlockMatrixProduct
+namespace NumLean.Tests.BlockProduct
 
-open NumLean NumLean.Tests.IndexArray NumLean.Tests.SparseMatrixProductKernels  NumLean.Tests.CompressedPattern
+open NumLean NumLean.Tests.IndexArray NumLean.Tests.ProductKernels  NumLean.Tests.CompressedPattern
 
 /-- Component `(a, b)` of the block `k`: a small fraction, never `-0.0`. -/
 def blockValue (seed k a b : Nat) : Float64 :=
@@ -146,6 +146,6 @@ unsafe def run : IO Unit := do
                 (fun _ _ A x => A *ᵥ x) (fun _ _ y A => y *ᵥ A)
               checkShape name nOuter nInner full seed pb ib 5 2 integral hpb hib
                 (fun _ _ A x => A *ᵥ x) (fun _ _ y A => y *ᵥ A)
-  IO.println "BlockMatrixProductTests: passed"
+  IO.println "BlockProductTests: passed"
 
-end NumLean.Tests.BlockMatrixProduct
+end NumLean.Tests.BlockProduct

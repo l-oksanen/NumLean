@@ -14,7 +14,7 @@ not depend on the order of the additions. The matrices have empty rows and colum
 every fourth column), one has no stored entry at all, and the shapes include `nI = 0`, `nJ = 0` and
 `nL = 0`. -/
 
-namespace NumLean.Tests.SparseMatrixProduct
+namespace NumLean.Tests.Product
 
 open NumLean.Tests.IndexArray
 
@@ -32,7 +32,7 @@ def denseMatrix (nI nJ seed keep : Nat) : Tensor Float64 (Fin nI × Fin nJ) :=
 def denseVector (n seed : Nat) : Tensor Float64 (Fin n) := Tensor.ofFn fun k => smallInt seed k.1
 
 def check (ok : Bool) (msg : String) : IO Unit :=
-  unless ok do throw (IO.userError s!"SparseMatrixProduct test failed: {msg}")
+  unless ok do throw (IO.userError s!"Product test failed: {msg}")
 
 /-- All six products at one shape, against the dense product and against a loop over the entries. -/
 def checkShape (nI nJ nL seed keep : Nat) : IO Unit := do
@@ -78,4 +78,4 @@ def run : IO Unit := do
       for keep in [0, 3, 8] do
         checkShape nI nJ nL seed keep
 
-end NumLean.Tests.SparseMatrixProduct
+end NumLean.Tests.Product
