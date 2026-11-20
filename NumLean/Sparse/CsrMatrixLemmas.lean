@@ -31,19 +31,19 @@ variable {X : Type u} {I : Type v} {J : Type w} {Ks : Type} {K : Type} {nX nI nJ
 
 /-- Arrays that satisfy the invariant make a matrix. -/
 theorem mk?_eq_some (pointers : IndexArray (nI + 1)) (indices : IndexArray k)
-    (values : Tensor X (Fin k)) (h : CompressedPattern.Valid nJ pointers indices) :
+    (values : X^[k]) (h : CompressedPattern.Valid nJ pointers indices) :
     (mk? pointers indices values : Option (CsrMatrix X I J)) =
       some (ofValid pointers indices values h) := by
   simp [mk?, CompressedLayout.mk?, h, ofValid]
 
 /-- Arrays that do not satisfy the invariant make no matrix. -/
 theorem mk?_eq_none (pointers : IndexArray (nI + 1)) (indices : IndexArray k)
-    (values : Tensor X (Fin k)) (h : ¬ CompressedPattern.Valid nJ pointers indices) :
+    (values : X^[k]) (h : ¬ CompressedPattern.Valid nJ pointers indices) :
     (mk? pointers indices values : Option (CsrMatrix X I J)) = none := by
   simp [mk?, CompressedLayout.mk?, h]
 
 theorem mk?_isSome_iff (pointers : IndexArray (nI + 1)) (indices : IndexArray k)
-    (values : Tensor X (Fin k)) :
+    (values : X^[k]) :
     (mk? pointers indices values : Option (CsrMatrix X I J)).isSome ↔
       CompressedPattern.Valid nJ pointers indices := by
   by_cases h : CompressedPattern.Valid nJ pointers indices
@@ -51,12 +51,12 @@ theorem mk?_isSome_iff (pointers : IndexArray (nI + 1)) (indices : IndexArray k)
   · simp [mk?_eq_none _ _ _ h, h]
 
 @[simp] theorem nnz_ofValid (pointers : IndexArray (nI + 1)) (indices : IndexArray k)
-    (values : Tensor X (Fin k)) (h : CompressedPattern.Valid nJ pointers indices) :
+    (values : X^[k]) (h : CompressedPattern.Valid nJ pointers indices) :
     (ofValid pointers indices values h : CsrMatrix X I J).nnz = k := rfl
 
 /-- A matrix built by `mk?` has as many stored entries as the arrays. -/
 theorem nnz_of_mk?_eq_some {pointers : IndexArray (nI + 1)} {indices : IndexArray k}
-    {values : Tensor X (Fin k)} {A : CsrMatrix X I J} (h : mk? pointers indices values = some A) :
+    {values : X^[k]} {A : CsrMatrix X I J} (h : mk? pointers indices values = some A) :
     A.nnz = k := by
   by_cases hv : CompressedPattern.Valid nJ pointers indices
   · rw [mk?_eq_some _ _ _ hv] at h
@@ -154,7 +154,7 @@ theorem toDense_ofSparseVector (v : SparseVector X (I × J)) :
       getElem_ofSparseVector]
 
 /-- Storing the entries of `x` that are not `0` and reading them back gives `x`, when `==` is lawful. -/
-theorem toDense_ofDense [BEq X] [LawfulBEq X] (x : Tensor X (I × J)) : toDense (ofDense x) = x :=
+theorem toDense_ofDense [BEq X] [LawfulBEq X] (x : X^[I, J]) : toDense (ofDense x) = x :=
   (toDense_ofSparseVector _).trans (SparseVector.Lemmas.toDense_ofDense x)
 
 /-- The dense matrix of `ofCoo x` is the dense tensor of `x`, with the sum of the entries at each
@@ -216,7 +216,7 @@ omit [Zero X] in
 @[simp] theorem nnz_ofSparseVector (v : SparseVector X (I × J)) : (ofSparseVector v).nnz = v.nnz :=
   rfl
 
-@[simp] theorem nnz_ofDense [BEq X] (x : Tensor X (I × J)) :
+@[simp] theorem nnz_ofDense [BEq X] (x : X^[I, J]) :
     (ofDense x : CsrMatrix X I J).nnz = (SparseVector.ofDense x).nnz := rfl
 
 /-- The number of stored entries of `ofCoo x` is the number of distinct positions of `x`. -/

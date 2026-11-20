@@ -77,7 +77,7 @@ def toCsr [Zero X] (A : CscMatrix X I J) : CsrMatrix X I J := ⟨A.layout.compre
 /-- The CSC matrix of the entries of `x` that are not `0` (`!(x[i, j] == 0)`): `CsrMatrix.ofDense x`
 converted to CSC. For `Float64` the entries `-0.0` are dropped and `NaN` is kept, as in
 `SparseVector.ofDense` (`Lemmas.toDense_ofDense`). -/
-def ofDense [Zero X] [BEq X] (x : Tensor X (I × J)) : CscMatrix X I J := (CsrMatrix.ofDense x).toCsc
+def ofDense [Zero X] [BEq X] (x : X^[I, J]) : CscMatrix X I J := (CsrMatrix.ofDense x).toCsc
 
 end CscMatrix
 

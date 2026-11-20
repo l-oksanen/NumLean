@@ -33,19 +33,19 @@ variable {X : Type u} {I : Type v} {J : Type w} {Ks : Type} {K : Type} {nX nI nJ
 
 /-- Arrays that satisfy the invariant make a matrix. -/
 theorem mk?_eq_some (pointers : IndexArray (nJ + 1)) (indices : IndexArray k)
-    (values : Tensor X (Fin k)) (h : CompressedPattern.Valid nI pointers indices) :
+    (values : X^[k]) (h : CompressedPattern.Valid nI pointers indices) :
     (mk? pointers indices values : Option (CscMatrix X I J)) =
       some (ofValid pointers indices values h) := by
   simp [mk?, CompressedLayout.mk?, h, ofValid]
 
 /-- Arrays that do not satisfy the invariant make no matrix. -/
 theorem mk?_eq_none (pointers : IndexArray (nJ + 1)) (indices : IndexArray k)
-    (values : Tensor X (Fin k)) (h : ¬ CompressedPattern.Valid nI pointers indices) :
+    (values : X^[k]) (h : ¬ CompressedPattern.Valid nI pointers indices) :
     (mk? pointers indices values : Option (CscMatrix X I J)) = none := by
   simp [mk?, CompressedLayout.mk?, h]
 
 theorem mk?_isSome_iff (pointers : IndexArray (nJ + 1)) (indices : IndexArray k)
-    (values : Tensor X (Fin k)) :
+    (values : X^[k]) :
     (mk? pointers indices values : Option (CscMatrix X I J)).isSome ↔
       CompressedPattern.Valid nI pointers indices := by
   by_cases h : CompressedPattern.Valid nI pointers indices
@@ -53,12 +53,12 @@ theorem mk?_isSome_iff (pointers : IndexArray (nJ + 1)) (indices : IndexArray k)
   · simp [mk?_eq_none _ _ _ h, h]
 
 @[simp] theorem nnz_ofValid (pointers : IndexArray (nJ + 1)) (indices : IndexArray k)
-    (values : Tensor X (Fin k)) (h : CompressedPattern.Valid nI pointers indices) :
+    (values : X^[k]) (h : CompressedPattern.Valid nI pointers indices) :
     (ofValid pointers indices values h : CscMatrix X I J).nnz = k := rfl
 
 /-- A matrix built by `mk?` has as many stored entries as the arrays. -/
 theorem nnz_of_mk?_eq_some {pointers : IndexArray (nJ + 1)} {indices : IndexArray k}
-    {values : Tensor X (Fin k)} {A : CscMatrix X I J} (h : mk? pointers indices values = some A) :
+    {values : X^[k]} {A : CscMatrix X I J} (h : mk? pointers indices values = some A) :
     A.nnz = k := by
   by_cases hv : CompressedPattern.Valid nI pointers indices
   · rw [mk?_eq_some _ _ _ hv] at h

@@ -93,7 +93,7 @@ theorem layout_toCsr [Zero X] (A : CscMatrix X I J) : A.toCsr.layout = A.layout.
     A.toCsr[i, j] = A[i, j] :=
   CompressedLayout.Lemmas.get_compressByInner A.layout (toFin j) (toFin i)
 
-theorem ofDense_eq_toCsc [Zero X] [BEq X] (x : Tensor X (I × J)) :
+theorem ofDense_eq_toCsc [Zero X] [BEq X] (x : X^[I, J]) :
     ofDense x = (CsrMatrix.ofDense x).toCsc := rfl
 
 @[simp] theorem getElem_transpose [Zero X] (A : CscMatrix X I J) (i : I) (j : J) :
@@ -144,7 +144,7 @@ theorem toDense_toCsr (A : CscMatrix X I J) : CsrMatrix.toDense A.toCsr = toDens
     exact CompressedLayout.Lemmas.get_compressByInner A.layout (toFin j) (toFin i)
 
 /-- Storing the entries of `x` that are not `0` and reading them back gives `x`, when `==` is lawful. -/
-theorem toDense_ofDense [BEq X] [LawfulBEq X] (x : Tensor X (I × J)) : toDense (ofDense x) = x :=
+theorem toDense_ofDense [BEq X] [LawfulBEq X] (x : X^[I, J]) : toDense (ofDense x) = x :=
   (CsrMatrix.Lemmas.toDense_toCsc _).trans (CsrMatrix.Lemmas.toDense_ofDense x)
 
 end Convert

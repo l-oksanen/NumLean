@@ -3170,6 +3170,11 @@ A step that finds a file whose content does not fit its proposed name applies th
 
 (Appended by the steps.)
 
+**Check 15, types written `R^[…]` and `R^⟦…⟧` (s13).** The measure is `grep -nE 'Tensor [^ ]+ \((Fin|[A-Za-z]+ ×)|SmallTensor [A-Za-z]+ h\(|Tensor \(SmallTensor'` over the tier-1 and tier-2 files of `NumLean/Sparse/` (`SparseVector`, `CooTensor`, `Compressed`, `CsrMatrix`, `CscMatrix`, `Operations`, `LinAlg`, `Bridge/Matrix`, with their lemma files) and `Tensor/{Compressed,Indirect,Operations}{,Lemmas}.lean` (the files of the step that contain a hit; `Storage/` and `Tensor/{RadixSort,Lookup}` had none). Before: 174 hits in 20 files. After: 16, all of the form `CooTensor X (I × J)`, which the unanchored pattern matches inside the name `CooTensor` (the step says it is not a hit): the index type of a `CooTensor` is a product of two index types, and `CooTensor` has no notation. 158 lines are rewritten with the library notation, in code and docstrings: `Tensor X (Fin k)` → `X^[k]`, `Tensor X (I × J)` → `X^[I, J]`, `Tensor X (Fin m × J)` → `X^[m, J]`, `SmallTensor R h(m, n)` → `R^⟦m, n⟧`, `Tensor (SmallTensor R h(n)) J` → `R^⟦n⟧^[J]` (no parentheses needed), and `CsrMatrix R^⟦m, n⟧ I J` for a block matrix. The notation elaborates to the same terms; no statement or proof changed. All of it builds (`lake build NumLeanAll Tests sparseBenchmark`, no new warning). Three files needed `public import NumLean.Tensor.Notation`, because the notation is in that module: `Tensor/Compressed.lean`, `Tensor/Indirect.lean`, `Tensor/Operations.lean` (no import cycle: the notation modules do not import them).
+Kept, with the reason:
+- `Tensor X J` and `Tensor X I` over a bare index variable (as `Tensor/Basic.lean`), and `Tensor (Tensor X J) I` of `Tensor.curry`/`uncurry` (`Tensor/Operations.lean`, `OperationsLemmas.lean`): not hits of the measure, and `X^[J]^[I]` would hide that this is the curried view of `X^[I, J]`.
+- The docstring of `LinAlg.lean` that said `Tensor _ (Fin nJ)` for a tensor of blocks now says "a tensor of blocks over `Fin nJ`" (`_^[nJ]` is not a form of the notation).
+
 #### 6. Outputs
 
 (Appended by the steps.)

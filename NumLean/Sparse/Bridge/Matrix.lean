@@ -75,7 +75,7 @@ theorem Lemmas.matrixEquiv_vecMul (x : Tensor R I) (A : CsrMatrix R I J) :
   rw [← Tensor.Lemmas.matrixEquiv_vecMul, Lemmas.vecMatMul_toDense]
 
 /-- `A *ᵥ B` is the matrix product with the matrix of `A`. -/
-theorem Lemmas.matrixEquiv_mul (A : CsrMatrix R I J) (B : Tensor R (J × L)) :
+theorem Lemmas.matrixEquiv_mul (A : CsrMatrix R I J) (B : R^[J, L]) :
     Tensor.matrixEquiv (A *ᵥ B) = Tensor.matrixEquiv (toDense A) * Tensor.matrixEquiv B := by
   rw [← Tensor.Lemmas.matrixEquiv_mul, Lemmas.toDense_matMul]
 
@@ -141,7 +141,7 @@ theorem Lemmas.matrixEquiv_vecMul (x : Tensor R I) (A : CscMatrix R I J) :
   rw [← Tensor.Lemmas.matrixEquiv_vecMul, Lemmas.vecMatMul_toDense]
 
 /-- `A *ᵥ B` is the matrix product with the matrix of `A`. -/
-theorem Lemmas.matrixEquiv_mul (A : CscMatrix R I J) (B : Tensor R (J × L)) :
+theorem Lemmas.matrixEquiv_mul (A : CscMatrix R I J) (B : R^[J, L]) :
     Tensor.matrixEquiv (A *ᵥ B) = Tensor.matrixEquiv (toDense A) * Tensor.matrixEquiv B := by
   rw [← Tensor.Lemmas.matrixEquiv_mul, Lemmas.toDense_matMul]
 

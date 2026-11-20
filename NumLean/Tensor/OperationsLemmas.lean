@@ -41,7 +41,7 @@ section Curry
 variable {X : Type u} {I : Type v} {J : Type w}
     {Ks : Type} {K nX nI nJ} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
 
-@[simp] theorem data_curry [IndexType I nI] [IndexType J nJ] (x : Tensor X (I × J)) :
+@[simp] theorem data_curry [IndexType I nI] [IndexType J nJ] (x : X^[I, J]) :
     x.curry.data = x.data := rfl
 
 @[simp] theorem data_uncurry [IndexType I nI] [IndexType J nJ] (x : Tensor (Tensor X J) I) :
@@ -50,11 +50,11 @@ variable {X : Type u} {I : Type v} {J : Type w}
 @[simp] theorem curry_uncurry [IndexType I nI] [IndexType J nJ] (x : Tensor (Tensor X J) I) :
     x.uncurry.curry = x := rfl
 
-@[simp] theorem uncurry_curry [IndexType I nI] [IndexType J nJ] (x : Tensor X (I × J)) :
+@[simp] theorem uncurry_curry [IndexType I nI] [IndexType J nJ] (x : X^[I, J]) :
     x.curry.uncurry = x := rfl
 
 /-- Entry `j` of row `i` of `x.curry` is the entry `(i, j)` of `x`. -/
-@[simp] theorem getElem_curry [IndexType I nI] [IndexType J nJ] (x : Tensor X (I × J)) (i : I)
+@[simp] theorem getElem_curry [IndexType I nI] [IndexType J nJ] (x : X^[I, J]) (i : I)
     (j : J) : x.curry[i][j] = x[(i, j)] := by
   apply HasFlatRepr.ext (Ks := Ks)
   intro c hc
@@ -82,15 +82,15 @@ variable {X : Type u} {Ks : Type v} {K : Type w} {nX : Nat}
 variable {m n nJ : Nat} {J : Type v'} [IndexType J nJ]
 
 @[simp]
-theorem data_push (xs : Tensor X (Fin n)) (x : X) :
+theorem data_push (xs : X^[n]) (x : X) :
     (xs.push x).data = HasFlatRepr.push xs.data x := rfl
 
 @[simp]
-theorem data_append (xs : Tensor X (Fin m)) (ys : Tensor X (Fin n)) :
+theorem data_append (xs : X^[m]) (ys : X^[n]) :
     (xs.append ys).data = ArrayType.append xs.data ys.data := rfl
 
 @[simp]
-theorem data_appendRows (xs : Tensor X (Fin m × J)) (ys : Tensor X (Fin n × J)) :
+theorem data_appendRows (xs : X^[m, J]) (ys : X^[n, J]) :
     (xs.appendRows ys).data = ArrayType.append xs.data ys.data := rfl
 
 omit [HasDefaultFlatRepr X Ks] in
@@ -106,12 +106,12 @@ private theorem get_append_offset (xs ys : Ks) (off off' : Nat)
   rw [HasFlatRepr.get_append_right _ _ _ hs (by rw [ArrayType.size_append] at hoff; exact hoff)]
   simp only [Nat.add_sub_cancel_left]
 
-theorem getElem_push_castSucc (xs : Tensor X (Fin n)) (x : X) (i : Fin n) :
+theorem getElem_push_castSucc (xs : X^[n]) (x : X) (i : Fin n) :
     (xs.push x)[i.castSucc] = xs[i] := by
   rw [getElem_eq_get, getElem_eq_get, get, get]
   exact HasFlatRepr.get_push_lt _ _ _ _
 
-theorem getElem_push_last (xs : Tensor X (Fin n)) (x : X) :
+theorem getElem_push_last (xs : X^[n]) (x : X) :
     (xs.push x)[Fin.last n] = x := by
   rw [getElem_eq_get, get]
   simp only [offset, data_push, IndexType.toFin]
@@ -120,13 +120,13 @@ theorem getElem_push_last (xs : Tensor X (Fin n)) (x : X) :
     intro off h hh; subst h; exact HasFlatRepr.get_push_eq _ _
   exact key _ (by simp [xs.size_data]) _
 
-theorem getElem_append_castAdd (xs : Tensor X (Fin m)) (ys : Tensor X (Fin n)) (i : Fin m) :
+theorem getElem_append_castAdd (xs : X^[m]) (ys : X^[n]) (i : Fin m) :
     (xs.append ys)[i.castAdd n] = xs[i] := by
   rw [getElem_eq_get, getElem_eq_get, get, get]
   simp only [offset, data_append, IndexType.toFin]
   exact HasFlatRepr.get_append_left _ _ _ _
 
-theorem getElem_append_natAdd (xs : Tensor X (Fin m)) (ys : Tensor X (Fin n)) (j : Fin n) :
+theorem getElem_append_natAdd (xs : X^[m]) (ys : X^[n]) (j : Fin n) :
     (xs.append ys)[j.natAdd m] = ys[j] := by
   rw [getElem_eq_get, getElem_eq_get, get, get]
   simp only [offset, data_append, IndexType.toFin]
@@ -134,14 +134,14 @@ theorem getElem_append_natAdd (xs : Tensor X (Fin m)) (ys : Tensor X (Fin n)) (j
   rw [xs.size_data]
   simp [Fin.natAdd, Nat.add_mul]
 
-theorem getElem_appendRows_castAdd (xs : Tensor X (Fin m × J)) (ys : Tensor X (Fin n × J))
+theorem getElem_appendRows_castAdd (xs : X^[m, J]) (ys : X^[n, J])
     (i : Fin m) (j : J) :
     (xs.appendRows ys)[(i.castAdd n, j)] = xs[(i, j)] := by
   rw [getElem_eq_get, getElem_eq_get, get, get]
   simp only [data_appendRows]
   exact HasFlatRepr.get_append_left _ _ _ (offset_add_width_le_size xs (i, j))
 
-theorem getElem_appendRows_natAdd (xs : Tensor X (Fin m × J)) (ys : Tensor X (Fin n × J))
+theorem getElem_appendRows_natAdd (xs : X^[m, J]) (ys : X^[n, J])
     (i : Fin n) (j : J) :
     (xs.appendRows ys)[(i.natAdd m, j)] = ys[(i, j)] := by
   rw [getElem_eq_get, getElem_eq_get, get, get]
@@ -166,7 +166,7 @@ omit [HasDefaultFlatRepr R Rs] in
 /-- Entry `(a, b)` of the swap view of `B` reads `B` at `(b, a)`. -/
 @[simp]
 theorem index_mkView_swapLayout {X : Type*} {nX : ℕ} [HasDefaultFlatRepr X Rs] [HasFlatRepr X Rs nX]
-    {m n : ℕ} (B : Tensor X (Fin m × Fin n)) (a : Fin n) (b : Fin m) :
+    {m n : ℕ} (B : X^[m, n]) (a : Fin n) (b : Fin m) :
     (B.mkView (Layout.swap h(n) h(m)) (J := Fin n × Fin m)).index (a, b) = (b, a) := by
   simp only [View.index, Tensor.mkView, TensorIndexType.fromFinHTuple, Equiv.symm_apply_eq]
   apply FinHTuple.Lemmas.ext
@@ -175,7 +175,7 @@ theorem index_mkView_swapLayout {X : Type*} {nX : ℕ} [HasDefaultFlatRepr X Rs]
 
 /-- Entry `(j, i)` of the transpose is entry `(i, j)` of the matrix. -/
 @[simp]
-theorem getElem_transpose (A : Tensor R (I × J)) (i : I) (j : J) : A.transpose[j, i] = A[i, j] := by
+theorem getElem_transpose (A : R^[I, J]) (i : I) (j : J) : A.transpose[j, i] = A[i, j] := by
   have hji : (fromFin (Fin.cast rfl (toFin (j, i))) : Fin nJ × Fin nI) = (toFin j, toFin i) := by
     simp [IndexType.toFin_prod, IndexType.fromFin_prod]
     exact ⟨rfl, rfl⟩
@@ -186,7 +186,7 @@ theorem getElem_transpose (A : Tensor R (I × J)) (i : I) (j : J) : A.transpose[
     getElem_reindex, hij]
 
 @[simp]
-theorem transpose_transpose (A : Tensor R (I × J)) : A.transpose.transpose = A := by
+theorem transpose_transpose (A : R^[I, J]) : A.transpose.transpose = A := by
   ext ⟨i, j⟩
   rw [getElem_transpose, getElem_transpose]
 
@@ -199,12 +199,12 @@ variable {X : Type u} {Ks K : Type} {nX : ℕ} [HasDefaultFlatRepr X Ks] [ArrayT
 
 /-- Entry `(j, i)` of the transpose is entry `(i, j)` of the matrix. -/
 @[simp]
-theorem getElem_transposeBlocks (A : Tensor X (I × J)) (i : I) (j : J) :
+theorem getElem_transposeBlocks (A : X^[I, J]) (i : I) (j : J) :
     A.transposeBlocks[j, i] = A[i, j] := by
   simp only [transposeBlocks, getElem_ofFn]
 
 /-- At a scalar entry `transposeBlocks` is `transpose`. -/
-theorem transposeBlocks_eq_transpose (A : Tensor R (I × J)) : A.transposeBlocks = A.transpose := by
+theorem transposeBlocks_eq_transpose (A : R^[I, J]) : A.transposeBlocks = A.transpose := by
   ext ⟨j, i⟩
   rw [getElem_transposeBlocks, getElem_transpose]
 
@@ -250,7 +250,7 @@ theorem map_eq_ofFn (x : Tensor K I) (hk : IsKernel₁ k params f) :
 
 /-- `mapMax` is the left fold of `ROps.max` over `f` of the entries, starting at the first
 entry. -/
-theorem mapMax_eq_foldl {n : Nat} (x : Tensor K (Fin (n + 1))) (hk : IsKernel₁ k params f) :
+theorem mapMax_eq_foldl {n : Nat} (x : K^[n + 1]) (hk : IsKernel₁ k params f) :
     x.mapMax f hk = Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))]) := by
   unfold mapMax
   rw [LawfulTensorKernelOps.tensorMapMax_eq_foldl]
@@ -265,7 +265,7 @@ theorem mapSum_eq_foldl (x : Tensor K I) (hk : IsKernel₁ k params f) :
   exact tensorSum_map_reindex_eq_foldl f x
 
 /-- `mapSum` over `Fin n` is the left fold of `+` over `f` of the entries, from `0`. -/
-theorem mapSum_eq_foldl_fin {n : Nat} (x : Tensor K (Fin n)) (hk : IsKernel₁ k params f) :
+theorem mapSum_eq_foldl_fin {n : Nat} (x : K^[n]) (hk : IsKernel₁ k params f) :
     x.mapSum f hk = Fin.foldl n (fun s i => s + f x[i]) 0 :=
   mapSum_eq_foldl f x hk
 
@@ -348,7 +348,7 @@ variable {k : RealKernelExpr R K 1 nrparam ncparam}
 
 /-- `cmapMax` is the left fold of `ROps.max` over `f` of the entries, starting at the first
 entry. -/
-theorem cmapMax_eq_foldl {n : Nat} (x : Tensor K (Fin (n + 1)))
+theorem cmapMax_eq_foldl {n : Nat} (x : K^[n + 1])
     (hk : IsRealKernel₁ k rparams cparams f) :
     x.cmapMax f hk = Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))]) := by
   unfold cmapMax
@@ -366,7 +366,7 @@ theorem cmapSum_eq_foldl (x : Tensor K I)
 
 /-- `cmapSum` over `Fin n` is the left fold of `+` over `f` of the entries, from `0`. -/
 theorem cmapSum_eq_foldl_fin {n : Nat}
-    (x : Tensor K (Fin n)) (hk : IsRealKernel₁ k rparams cparams f) :
+    (x : K^[n]) (hk : IsRealKernel₁ k rparams cparams f) :
     x.cmapSum f hk = Fin.foldl n (fun s i => s + f x[i]) 0 :=
   cmapSum_eq_foldl f x hk
 
@@ -383,7 +383,7 @@ section MaxEntry
 section Spec
 
 variable {K Ks : Type} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
-  [TensorKernelOps Ks K] [LawfulTensorKernelOps Ks K] {n : ℕ} (x : Tensor K (Fin (n + 1)))
+  [TensorKernelOps Ks K] [LawfulTensorKernelOps Ks K] {n : ℕ} (x : K^[n + 1])
 
 /-- `maxEntry` is the left fold of `ROps.max` over the entries, starting at the first entry. -/
 theorem maxEntry_eq_foldl :

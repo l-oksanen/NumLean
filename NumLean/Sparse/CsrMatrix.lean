@@ -62,7 +62,7 @@ variable {X : Type u} {I : Type v} {J : Type w} {Ks : Type} {K : Type} {nX nI nJ
 abbrev pattern (A : CsrMatrix X I J) : CompressedPattern nI nJ := A.layout.pattern
 
 /-- The stored values, `values[k]` at the position `k` of the row `outer k`. -/
-abbrev values (A : CsrMatrix X I J) : Tensor X (Fin A.pattern.nnz) := A.layout.values
+abbrev values (A : CsrMatrix X I J) : X^[A.pattern.nnz] := A.layout.values
 
 /-- The number of stored entries. -/
 abbrev nnz (A : CsrMatrix X I J) : Nat := A.pattern.nnz
@@ -77,12 +77,12 @@ abbrev indices (A : CsrMatrix X I J) : IndexArray A.nnz := A.pattern.indices
 if they satisfy the invariant: pointers monotone from `0` to `nnz`, indices below `nJ` and strictly
 increasing in every row. -/
 def mk? {k : Nat} (pointers : IndexArray (nI + 1)) (indices : IndexArray k)
-    (values : Tensor X (Fin k)) : Option (CsrMatrix X I J) :=
+    (values : X^[k]) : Option (CsrMatrix X I J) :=
   (CompressedLayout.mk? (nInner := nJ) pointers indices values).map (⟨·⟩)
 
 /-- The matrix of arrays that satisfy the invariant, given as a proof. -/
 def ofValid {k : Nat} (pointers : IndexArray (nI + 1)) (indices : IndexArray k)
-    (values : Tensor X (Fin k)) (h : CompressedPattern.Valid nJ pointers indices) :
+    (values : X^[k]) (h : CompressedPattern.Valid nJ pointers indices) :
     CsrMatrix X I J :=
   ⟨⟨CompressedPattern.ofValid pointers indices h, values⟩⟩
 
@@ -141,12 +141,12 @@ def toSparseVector (A : CsrMatrix X I J) : SparseVector X (I × J) :=
 /-- The dense matrix with the entries `A[i, j]` (`Lemmas.getElem_toDense`). Compiled code runs `toDenseImpl`
 (`Lemmas.toDense_eq_toDenseImpl`): the scatter of `toSparseVector A`, `O(nI * nJ + nnz)` instead of `nI * nJ`
 searches. -/
-def toDense (A : CsrMatrix X I J) : Tensor X (I × J) :=
+def toDense (A : CsrMatrix X I J) : X^[I, J] :=
   Tensor.ofFn fun ij => A[ij.1, ij.2]
 
 /-- The run-time body of `toDense` (`Lemmas.toDense_eq_toDenseImpl`): the scatter of `toSparseVector A`
 (`SparseVector.toDense`). It is `@[inline]` and generic in `X`, so that a caller specialises it. -/
-@[inline] def toDenseImpl (A : CsrMatrix X I J) : Tensor X (I × J) :=
+@[inline] def toDenseImpl (A : CsrMatrix X I J) : X^[I, J] :=
   SparseVector.toDense A.toSparseVector
 
 /-! ### Proof obligations
@@ -176,7 +176,7 @@ def ofSparseVector (v : SparseVector X (I × J)) : CsrMatrix X I J :=
 /-- The matrix of the entries of `x` that are not `0` (`!(x[i, j] == 0)`), by row, and in each row by
 column: `ofSparseVector (SparseVector.ofDense x)` (`Lemmas.toDense_ofDense`). For `Float64` the entries `-0.0`
 are dropped and `NaN` is kept, as in `SparseVector.ofDense`. -/
-def ofDense [BEq X] (x : Tensor X (I × J)) : CsrMatrix X I J :=
+def ofDense [BEq X] (x : X^[I, J]) : CsrMatrix X I J :=
   ofSparseVector (SparseVector.ofDense x)
 
 /-- The matrix of a COO tensor over `I × J`: the entries are summed and sorted by position
@@ -241,7 +241,7 @@ abbrev valuesData (A : CsrMatrix X I J) : Ks := A.values.data
 the arrays of indices, if they satisfy the invariant. -/
 def ofBuffers {W : Type} {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W] {k : Nat}
     (pointers : Buffer W) (hp : pointers.size = nI + 1) (indices : Buffer W) (hi : indices.size = k)
-    (values : Tensor X (Fin k)) : Option (CsrMatrix X I J) :=
+    (values : X^[k]) : Option (CsrMatrix X I J) :=
   mk? (IndexArray.ofBuffer pointers hp) (IndexArray.ofBuffer indices hi) values
 
 end Foreign

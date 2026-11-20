@@ -144,7 +144,7 @@ variable {X : Type u} {nOuter nInner : Nat} {Ks : Type} {K : Type} {nX : Nat}
 
 /-- The compressed layout of a sparse vector over `Fin nOuter × Fin nInner` with the linear pattern `q` and the
 values `values`: the pattern `CompressedPattern.ofLinear q`, the values unchanged (`Lemmas.get_ofLinear`). -/
-def ofLinear (q : SparseVector.Pattern (nOuter * nInner)) (values : Tensor X (Fin q.nnz)) :
+def ofLinear (q : SparseVector.Pattern (nOuter * nInner)) (values : X^[q.nnz]) :
     CompressedLayout X nOuter nInner :=
   ⟨CompressedPattern.ofLinear q, values⟩
 

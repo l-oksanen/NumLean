@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Tensor.Notation
 public import NumLean.Mathlib.Data.Nat.All
 public import NumLean.Storage.Buffer
 public import NumLean.Storage.BufferLemmas
@@ -66,7 +67,7 @@ variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
 
 The result is allocated by `TensorType.copyGather` on the flat components (no destination to
 fill first). -/
-def gather {m n : Nat} (xs : Tensor X (Fin n)) (map : LookupMap m n) : Tensor X (Fin m) :=
+def gather {m n : Nat} (xs : X^[n]) (map : LookupMap m n) : X^[m] :=
   ofFlat (TensorType.copyGather (width := nX) xs.flat map)
 
 end Gather
@@ -98,15 +99,15 @@ variable {X : Type} {Ks : Type} {K : Type} {nX n m : Nat} [HasDefaultFlatRepr X 
 
 /-- The tensor of the entries `xs[idx[k]]`: the size rule and one match on the storage of `idx`, which runs
 the gather kernel at the entry type of the storage. -/
-@[inline] def gatherAt [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : Tensor X (Fin n))
-    (idx : IndexArray m) (h : idx.Bounded n) : Tensor X (Fin m) :=
+@[inline] def gatherAt [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
+    (idx : IndexArray m) (h : idx.Bounded n) : X^[m] :=
   Internal.gatherAt xs idx h
 
 /-- The checked form of `gatherAt`: `some (gatherAt xs idx h)` when the entries of `idx` are below `n` (decided by the
 loop `IndexArray.isBounded`), `none` otherwise. Its meaning is `Lemmas.gatherAt?_eq_some` and
 `Lemmas.gatherAt?_eq_none`. -/
-@[inline] def gatherAt? [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : Tensor X (Fin n))
-    (idx : IndexArray m) : Option (Tensor X (Fin m)) :=
+@[inline] def gatherAt? [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
+    (idx : IndexArray m) : Option (X^[m]) :=
   if h : idx.Bounded n then some (gatherAt xs idx h) else none
 
 attribute [irreducible] gatherAt
@@ -138,14 +139,14 @@ variable {Ks : Type} {K : Type} [Add K] [ArrayType Ks K]
 The destination layout may be non-injective; repeated locations accumulate in logical traversal
 order. -/
 def scatterAdd {m n : Nat} {r : Rank} {shape : Shape r}
-    (src : Tensor K (Fin n)) (srcMap : Layout shape h(n))
-    (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) : Tensor K (Fin m) :=
+    (src : K^[n]) (srcMap : Layout shape h(n))
+    (dst : K^[m]) (dstMap : Layout shape h(m)) : K^[m] :=
   TensorScatterAddOps.tensorScatterAdd (Ks := Ks) (K := K) src srcMap dst dstMap
 
 /-- Scatter-add from a scalar source view into a scalar destination view backed by packed vectors. -/
 def View.scatterAdd {m n nJ : Nat} {J : Type} {r : Rank} {shape : Shape r}
     [IndexType J nJ] [TensorIndexType J nJ r shape]
-    (src : View K J (Fin n)) (dst : View K J (Fin m)) : Tensor K (Fin m) :=
+    (src : View K J (Fin n)) (dst : View K J (Fin m)) : K^[m] :=
   Tensor.scatterAdd src.data src.layout dst.data dst.layout
 
 end Scatter
@@ -194,7 +195,7 @@ only segment metadata is computed when a segment view is requested. -/
 structure Ragged (X : Type u) (nValues : Nat)
     {Ks : Type v} {K : Type w} {nX : Nat}
     [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] where
-  values : Tensor X (Fin nValues)
+  values : X^[nValues]
   offsets : Buffer UInt64
   valid : OffsetsValid nValues offsets
 
@@ -204,7 +205,7 @@ variable {X : Type u} {nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
 
 /-- Check native CSR offsets before constructing a ragged tensor. -/
-def mk? (values : Tensor X (Fin nValues)) (offsets : Buffer UInt64) : Option (Ragged X nValues) :=
+def mk? (values : X^[nValues]) (offsets : Buffer UInt64) : Option (Ragged X nValues) :=
   if h : OffsetsValid nValues offsets then
     some { values, offsets, valid := h }
   else
@@ -325,7 +326,7 @@ variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr K Ks] [TensorType Ks]
 
 /-- Gather source values into the packed stable bucket order. -/
-def gather (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) : Tensor X (Fin n) :=
+def gather (bucketed : Bucketed nBuckets n) (xs : X^[n]) : X^[n] :=
   Tensor.gather xs bucketed.sourceMap
 
 /-- The bucket offsets satisfy the ragged CSR validator without a second runtime check: the
@@ -338,13 +339,13 @@ theorem _root_.NumLean.Tensor.Lemmas.Bucketed.offsetsValid (bucketed : Bucketed 
   · exact bucketed.valid.offsets_le ⟨i, by omega⟩
 
 /-- The gathered values and certified CSR offsets viewed as a ragged tensor. -/
-def toRagged (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) : Ragged X n where
+def toRagged (bucketed : Bucketed nBuckets n) (xs : X^[n]) : Ragged X n where
   values := bucketed.gather xs
   offsets := bucketed.offsets
   valid := Lemmas.Bucketed.offsetsValid bucketed
 
 /-- The ragged segment index corresponding to a bucket index. -/
-def raggedBucket (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n))
+def raggedBucket (bucketed : Bucketed nBuckets n) (xs : X^[n])
     (bucket : Fin nBuckets) : Fin (bucketed.toRagged xs).segmentCount :=
   ⟨bucket.1, by
     simp [toRagged, Ragged.segmentCount, bucketed.valid.offsets_size]⟩

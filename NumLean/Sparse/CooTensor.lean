@@ -55,7 +55,7 @@ structure CooTensor (X : Type u) (I : Type v)
   indices : IndexArray nnz
   bounded : indices.Bounded nI
   /-- The values of the entries. -/
-  values : Tensor X (Fin nnz)
+  values : X^[nnz]
 
 namespace CooTensor
 
@@ -63,7 +63,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
 
 /-- The tensor with the positions `indices` and the values `values`, if the positions are below `nI`. -/
-def mk? {k : Nat} (indices : IndexArray k) (values : Tensor X (Fin k)) : Option (CooTensor X I) :=
+def mk? {k : Nat} (indices : IndexArray k) (values : X^[k]) : Option (CooTensor X I) :=
   if h : indices.Bounded nI then some ⟨k, indices, h, values⟩ else none
 
 /-- The tensor with no entry. The storage of its indices is chosen from `nI`, as in

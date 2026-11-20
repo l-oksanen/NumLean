@@ -51,7 +51,7 @@ structure SparseVector (X : Type u) (I : Type v)
   /-- The positions of the stored entries. -/
   pattern : SparseVector.Pattern nI
   /-- The stored values, `values[k]` at the position `indices[k]`. -/
-  values : Tensor X (Fin pattern.nnz)
+  values : X^[pattern.nnz]
 
 namespace SparseVector
 
@@ -66,7 +66,7 @@ abbrev indices (x : SparseVector X I) : IndexArray x.nnz := x.pattern.indices
 
 /-- The vector with the positions `indices` and the values `values`, if the positions are sorted
 without duplicates and below `nI`. -/
-def mk? {k : Nat} (indices : IndexArray k) (values : Tensor X (Fin k)) :
+def mk? {k : Nat} (indices : IndexArray k) (values : X^[k]) :
     Option (SparseVector X I) :=
   if h : indices.Sorted 0 k ∧ indices.Bounded nI then
     some ⟨⟨k, indices, h.1, h.2⟩, values⟩
@@ -226,7 +226,7 @@ instance : Zero (SparseVector X I) := ⟨⟨Pattern.empty nI, Tensor.ofFn fun i 
 The side condition of the reads of `axpy`. -/
 
 /-- The component `q % nX` of the block `k` is a component of the values. -/
-theorem Lemmas.blockComp_lt_size_data {n : Nat} (v : Tensor X (Fin n)) (q : Fin (nI * nX)) (k : Fin n) :
+theorem Lemmas.blockComp_lt_size_data {n : Nat} (v : X^[n]) (q : Fin (nI * nX)) (k : Fin n) :
     k.1 * nX + q.1 % nX < ArrayType.size v.data :=
   Tensor.Lemmas.lt_size_data v (Internal.block_comp_lt n q k)
 

@@ -60,7 +60,7 @@ namespace CscMatrix
 abbrev pattern (A : CscMatrix X I J) : CompressedPattern nJ nI := A.layout.pattern
 
 /-- The stored values, `values[k]` at the position `k` of the column `outer k`. -/
-abbrev values (A : CscMatrix X I J) : Tensor X (Fin A.pattern.nnz) := A.layout.values
+abbrev values (A : CscMatrix X I J) : X^[A.pattern.nnz] := A.layout.values
 
 /-- The number of stored entries. -/
 abbrev nnz (A : CscMatrix X I J) : Nat := A.pattern.nnz
@@ -75,12 +75,12 @@ abbrev indices (A : CscMatrix X I J) : IndexArray A.nnz := A.pattern.indices
 they satisfy the invariant: pointers monotone from `0` to `nnz`, indices below `nI` and strictly
 increasing in every column. -/
 def mk? {k : Nat} (pointers : IndexArray (nJ + 1)) (indices : IndexArray k)
-    (values : Tensor X (Fin k)) : Option (CscMatrix X I J) :=
+    (values : X^[k]) : Option (CscMatrix X I J) :=
   (CompressedLayout.mk? (nInner := nI) pointers indices values).map (⟨·⟩)
 
 /-- The matrix of arrays that satisfy the invariant, given as a proof. -/
 def ofValid {k : Nat} (pointers : IndexArray (nJ + 1)) (indices : IndexArray k)
-    (values : Tensor X (Fin k)) (h : CompressedPattern.Valid nI pointers indices) :
+    (values : X^[k]) (h : CompressedPattern.Valid nI pointers indices) :
     CscMatrix X I J :=
   ⟨⟨CompressedPattern.ofValid pointers indices h, values⟩⟩
 
@@ -134,7 +134,7 @@ instance : GetElem (CscMatrix X I J) (I × J) X (fun _ _ => True) where
 /-- The dense matrix with the entries `A[i, j]` (`Lemmas.getElem_toDense`). Compiled code runs `toDenseImpl`
 (`Lemmas.toDense_eq_toDenseImpl`): a scatter of the values into zeros through the row-major positions
 `toFin j + nJ * toFin i` of the stored entries, `O(nI * nJ + nnz)` instead of `nI * nJ` searches. -/
-def toDense (A : CscMatrix X I J) : Tensor X (I × J) :=
+def toDense (A : CscMatrix X I J) : X^[I, J] :=
   Tensor.ofFn fun ij => A[ij.1, ij.2]
 
 /-- The run-time body of `toDense` (`Lemmas.toDense_eq_toDenseImpl`): the scatter of the values through the
@@ -142,7 +142,7 @@ row-major positions of the stored entries (`CompressedPattern.Internal.positions
 positions are distinct but not sorted, so the kernel needs only the distinctness. It is `@[inline]` and
 generic in `X`, so that a caller specialises it; where a size does not fit a `USize` the entries are the
 searches. -/
-@[inline] def toDenseImpl (A : CscMatrix X I J) : Tensor X (I × J) :=
+@[inline] def toDenseImpl (A : CscMatrix X I J) : X^[I, J] :=
   Internal.toDense A.layout
 
 /-! ### Proof obligations
@@ -230,7 +230,7 @@ abbrev valuesData (A : CscMatrix X I J) : Ks := A.values.data
 the arrays of indices, if they satisfy the invariant. -/
 def ofBuffers {W : Type} {nW : Nat} [ByteRepr W nW] [NeZero nW] [IndexWord W] {k : Nat}
     (pointers : Buffer W) (hp : pointers.size = nJ + 1) (indices : Buffer W) (hi : indices.size = k)
-    (values : Tensor X (Fin k)) : Option (CscMatrix X I J) :=
+    (values : X^[k]) : Option (CscMatrix X I J) :=
   mk? (IndexArray.ofBuffer pointers hp) (IndexArray.ofBuffer indices hi) values
 
 end Foreign

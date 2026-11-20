@@ -42,7 +42,7 @@ variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr K Ks] [TensorType Ks]
 
 @[simp]
-theorem getElem_gather {m n : Nat} (xs : Tensor X (Fin n)) (map : LookupMap m n) (i : Fin m) :
+theorem getElem_gather {m n : Nat} (xs : X^[n]) (map : LookupMap m n) (i : Fin m) :
     (gather xs map)[i] = xs[map.get i] := by
   apply HasFlatRepr.ext (Ks := Ks)
   intro component hcomponent
@@ -63,7 +63,7 @@ section GatherAt
 
 /-- The entry `i` of a `UInt64` tensor is the word `i` of its data, read by `Buffer.getNat!` as `LookupMap`
 and `Bucketed` read their tables. -/
-theorem getNat!_data_eq {n : Nat} (t : Tensor UInt64 (Fin n)) (i : Fin n) :
+theorem getNat!_data_eq {n : Nat} (t : UInt64^[n]) (i : Fin n) :
     t.data.getNat! i = t[i].toNat := by
   rw [getElem_eq_get]
   simp only [Tensor.get, HasFlatRepr.get]
@@ -76,19 +76,19 @@ theorem getNat!_data_eq {n : Nat} (t : Tensor UInt64 (Fin n)) (i : Fin n) :
 variable {X : Type} {Ks : Type} {K : Type} {nX n m : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
   [HasFlatRepr X Ks nX]
 
-@[simp] theorem getElem_gatherAt [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : Tensor X (Fin n))
+@[simp] theorem getElem_gatherAt [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
     (idx : IndexArray m) (h : idx.Bounded n) (k : Fin m) :
     (xs.gatherAt idx h)[k] = xs[(⟨idx[k], h k⟩ : Fin n)] := by
   unfold gatherAt
   exact Internal.getElem_gatherAt xs idx h k
 
 /-- `gatherAt?` is `some (gatherAt xs idx h)` when the entries of `idx` are below `n`. -/
-theorem gatherAt?_eq_some [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : Tensor X (Fin n))
+theorem gatherAt?_eq_some [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
     (idx : IndexArray m) (h : idx.Bounded n) : xs.gatherAt? idx = some (xs.gatherAt idx h) := by
   simp [gatherAt?, h]
 
 /-- `gatherAt?` is `none` when some entry of `idx` is not below `n`. -/
-theorem gatherAt?_eq_none [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : Tensor X (Fin n))
+theorem gatherAt?_eq_none [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
     (idx : IndexArray m) (h : ¬ idx.Bounded n) : xs.gatherAt? idx = none := by
   simp [gatherAt?, h]
 
@@ -122,13 +122,13 @@ variable {X : Type u} {nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
 
 @[simp]
-theorem mk?_eq_some (values : Tensor X (Fin nValues)) (offsets : Buffer UInt64)
+theorem mk?_eq_some (values : X^[nValues]) (offsets : Buffer UInt64)
     (h : OffsetsValid nValues offsets) :
     mk? values offsets = some { values, offsets, valid := h } := by
   simp only [mk?, dite_eq_left h]
 
 @[simp]
-theorem mk?_eq_none (values : Tensor X (Fin nValues)) (offsets : Buffer UInt64)
+theorem mk?_eq_none (values : X^[nValues]) (offsets : Buffer UInt64)
     (h : ¬ OffsetsValid nValues offsets) : mk? values offsets = none := by
   simp only [mk?, dite_eq_right h]
 
@@ -216,7 +216,7 @@ variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr K Ks] [TensorType Ks]
 
 /-- Reading a gathered bucket position reads its packed permutation source. -/
-theorem getElem_gather (bucketed : Bucketed nBuckets n) (xs : Tensor X (Fin n)) (i : Fin n) :
+theorem getElem_gather (bucketed : Bucketed nBuckets n) (xs : X^[n]) (i : Fin n) :
     (bucketed.gather xs)[i] = xs[bucketed.sourceMap.get i] :=
   Tensor.Lemmas.getElem_gather xs bucketed.sourceMap i
 

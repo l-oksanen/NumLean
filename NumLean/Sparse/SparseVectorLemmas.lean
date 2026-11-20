@@ -99,13 +99,13 @@ theorem toDense_ofDense [BEq X] [LawfulBEq X] (x : Tensor X I) : toDense (ofDens
     (fun i h => getElem_toDense_of_forall_ne v i h)
 
 omit [Zero X] in
-theorem mk?_eq_some {k : Nat} (indices : IndexArray k) (values : Tensor X (Fin k))
+theorem mk?_eq_some {k : Nat} (indices : IndexArray k) (values : X^[k])
     (hs : indices.Sorted 0 k) (hb : indices.Bounded nI) :
     mk? (I := I) indices values = some ⟨⟨k, indices, hs, hb⟩, values⟩ := by
   simp only [mk?, dite_eq_left (And.intro hs hb)]
 
 omit [Zero X] in
-theorem mk?_eq_none {k : Nat} (indices : IndexArray k) (values : Tensor X (Fin k))
+theorem mk?_eq_none {k : Nat} (indices : IndexArray k) (values : X^[k])
     (h : ¬ (indices.Sorted 0 k ∧ indices.Bounded nI)) : mk? (I := I) indices values = none := by
   simp only [mk?, dite_eq_right h]
 

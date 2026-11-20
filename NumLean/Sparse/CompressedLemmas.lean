@@ -101,7 +101,7 @@ theorem get_eq_getElem_toLinear [Zero X] (L : CompressedLayout X nOuter nInner) 
 /-- The entry of `ofLinear q values` at `(o, n)` is the entry of the sparse vector `⟨q, values⟩` at
 `(o, n)`, the linear position `n + nInner * o`. -/
 theorem get_ofLinear [Zero X] (q : SparseVector.Pattern (nOuter * nInner))
-    (values : Tensor X (Fin q.nnz)) (o : Fin nOuter) (n : Fin nInner) :
+    (values : X^[q.nnz]) (o : Fin nOuter) (n : Fin nInner) :
     (ofLinear q values).get o n =
       (⟨q, values⟩ : SparseVector X (Fin nOuter × Fin nInner))[(o, n)] :=
   Internal.get_ofLinear q values o n

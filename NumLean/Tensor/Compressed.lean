@@ -4,6 +4,7 @@ public import NumLean.Mathlib.Data.Fin.Foldl
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Tensor.Algebra.Ops
+public import NumLean.Tensor.Notation
 
 /-!
 # `CompressedPattern`: the layout of CSR and CSC
@@ -216,7 +217,7 @@ structure CompressedLayout (X : Type u) (nOuter nInner : Nat)
   /-- The pointers and indices. -/
   pattern : CompressedPattern nOuter nInner
   /-- The stored values. -/
-  values : Tensor X (Fin pattern.nnz)
+  values : X^[pattern.nnz]
 
 namespace CompressedLayout
 
@@ -226,7 +227,7 @@ variable {X : Type u} {nOuter nInner : Nat} {Ks : Type} {K : Type} {nX : Nat}
 /-- The layout of the pointers, indices and values, if the pointers and indices satisfy the invariant
 of `CompressedPattern`. -/
 def mk? {k : Nat} (pointers : IndexArray (nOuter + 1)) (indices : IndexArray k)
-    (values : Tensor X (Fin k)) : Option (CompressedLayout X nOuter nInner) :=
+    (values : X^[k]) : Option (CompressedLayout X nOuter nInner) :=
   if h : CompressedPattern.Valid nInner pointers indices then
     some ⟨CompressedPattern.ofValid pointers indices h, values⟩
   else

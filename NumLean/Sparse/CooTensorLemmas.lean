@@ -26,11 +26,11 @@ namespace CooTensor.Lemmas
 variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
 
-theorem mk?_eq_some {k : Nat} (indices : IndexArray k) (values : Tensor X (Fin k))
+theorem mk?_eq_some {k : Nat} (indices : IndexArray k) (values : X^[k])
     (hb : indices.Bounded nI) : mk? (I := I) indices values = some ⟨k, indices, hb, values⟩ := by
   simp only [mk?, dite_eq_left hb]
 
-theorem mk?_eq_none {k : Nat} (indices : IndexArray k) (values : Tensor X (Fin k))
+theorem mk?_eq_none {k : Nat} (indices : IndexArray k) (values : X^[k])
     (h : ¬ indices.Bounded nI) : mk? (I := I) indices values = none := by
   simp only [mk?, dite_eq_right h]
 
