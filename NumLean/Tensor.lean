@@ -69,9 +69,10 @@ functions only), in the `…Lemmas` file next to its API file.
 
 * `Basic.lean`: the structure, access (`xs[i]`, `set`), construction (`ofFn`, `replicate`), conversion
   (`ofVector`/`toVector`, `ofArray`/`toArray`, `atLayout`), `reindex` and `reshape`.
-* `Operations.lean`: `curry`/`uncurry`, `push`/`append`/`appendRows`, `transpose`, the kernel maps and
+* `Operations.lean`: `curry`/`uncurry`, `push`/`append`/`appendRows`, `transpose`/`transposeBlocks`, the kernel maps and
   reductions (`map`, `zipWith`, `mapMax`, `mapSum`, `cmap`, …), `maxEntry`/`minEntry`, `re`/`im`/`ofReal`.
-* `Indirect.lean`: `gather`, `scatterAdd`, ragged tensors `Ragged`, stable bucketing `bucket?`/`Bucketed`.
+* `Indirect.lean`: `gather`, `gatherAt` (through an `IndexArray`), `scatterAdd`, `countOffsets`, `StableSortOf`, ragged
+  tensors `Ragged`, stable bucketing `bucket?`/`Bucketed`.
 * `LinAlg.lean`: `dot`, `sum`, the products `vecMatMul`, `matVecMul`, `matMul`, `outer`, the batched and
   conjugated products, and the same for views.
 * `View.lean`: views of tensors. `Lookup.lean`: packed lookup maps. `NDArray.lean`: tensors of runtime

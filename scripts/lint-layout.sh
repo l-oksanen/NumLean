@@ -27,7 +27,7 @@
 #   * Tier 1: every other file of a tiered topic, so also `Interface/Spec/*` (except the lemma
 #     files), declaration-free listing files such as `Interface/Host.lean`, and the files of a
 #     folder `Foo/` next to a `Foo.lean` with content: `Foo.lean` is the core of a type or subject
-#     and `Foo/Bar.lean` builds on it (`Index/HTuple/`, `Storage/HasFlatRepr/`), as in Mathlib.
+#     and `Foo/Bar.lean` builds on it (`Index/HTuple/`, `Storage/HasFlatRepr/`, `Sparse/SparseVector/`), as in Mathlib.
 #
 # The report has six parts. Lines are counted as `wc -l` does (the number of newlines).
 #   1. Tier-1 files over 1000 lines: candidates for a split (there is no hard limit).

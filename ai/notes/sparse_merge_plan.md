@@ -3074,7 +3074,7 @@ s11: `scripts/mv` of the folders `Sparse/Internal/SparseMatrixDiagonal/` → `Di
 
 Final file lists (`git ls-files | grep -E '/(Kernel|KernelSpec|Spec|StepSpec)\.lean$'` prints nothing in these folders):
 
-- `Storage/Internal/IndexArray/`: Adjacent, Dispatch, Fits, Formula, Kernels, KernelsSpec, Raw, Storage, WithStorage.
+- `Storage/Internal/IndexArray/`: Adjacent, Dispatch, Fit, Formula, Kernels, KernelsSpec, Raw, Storage, WithStorage.
 - `Tensor/Internal/Compressed/`: Dispatch, Entry, Get, Kernels, KernelsSpec, SearchSegment, SegmentLoop.
 - `Sparse/Internal/BlockProduct/`: Expand, FoldLaws, RowDispatch, RowKernels, RowKernelsSpec, ScatterDispatch, ScatterKernels, ScatterKernelsSpec.
 - `Sparse/Internal/Compressed/`: Dispatch, Formula, Kernels, KernelsSpec, Linear, Segment.
@@ -3209,6 +3209,13 @@ Kept, with the reason:
 #### 6. Outputs
 
 (Appended by the steps.)
+
+s15 (item 4: the README, the umbrellas, `AGENTS.md`, the lint script).
+- `NumLean/README.md`, `# Sparse formats`: 57 lines before, 34 now (heading and blank lines included): the files with their lemma files and sections, the index arrays, the element access, the shared machinery, the kernel rule, the internal family (`Kernels`, `KernelsSpec`, `Dispatch`, `Formula`, family prefixes, subject names), tests and benchmarks. The details that the module docstrings have (the `IndexWord` class, the segment walk, the lemma namespaces, the benchmark baselines) are not repeated. The `Sparse/` bullet of `## The folders` names `Operations` and `LinAlg`; the `Storage/` and `Tensor/` bullets named no moved file.
+- Umbrellas: `Sparse.lean` describes the `Internal/` folders and the role names; `Storage.lean` lists `Scatter.lean` and `ScatterLemmas.lean`; `Tensor.lean` names `transposeBlocks`, `gatherAt`, `countOffsets` and `StableSortOf`. Every backticked `….lean` path of the sparse, storage and tensor files, the README and the lint script resolves to an existing file (a scan), except the paths of the downstream package SciLeanFEM in `Tests/Sparse/{Bridge,Submatrix}.lean` and the example `Foo/Bar.lean`.
+- `scripts/lint-layout.sh` names no sparse path; its topic list has `Sparse`, `Bridge/` is a tier-2 folder, and `Sparse/SparseVector/` is now the third example of a type folder next to `Index/HTuple/` and `Storage/HasFlatRepr/`. `scripts/lint-layout.sh` exits 0 with no README or AGENTS line; `scripts/lint-layout.sh --agents` reproduces `AGENTS.md`; `scripts/fix-imports.sh` changes nothing.
+- The old names of section 3 (the modules and paths of `SparseVectorPattern`, `CsrCscConversion`, `SparseMatrix{Diagonal,Submatrix,Symmetry,Product}`, `BlockMatrixProduct`, `StepSpec`, `ExpandSpec`, `IndexArray/{Predicates,Search,Fits}`, `Compressed/{Positions,PositionsSpec}`, `GatherAt/{GatherAt,Spec}`, `SparseVector/{ScatterSpec,OfDenseSpec,AxpySpec,MergeSpec,OfDense,ToDense,Merge,Add}`, `CooTensor/{RunsSpec,CompressKernel,ToDenseSpec,ToDense,Compress}`, `CompressByInner{,Spec,Formula}`, `CsrMatrix/{Construct,ToDense}`, `CscMatrix/ToDense`, `Kernel`/`KernelSpec` of `Diagonal` and `Submatrix`, `Symmetry/Spec`) were searched with `git grep` over `NumLean/`, `Tests/`, `Tests.lean`, `Benchmarks/`, `scripts/`, `AGENTS.md` and `ai/skills/`: no hit. In section 3 the final file list of `Storage/Internal/IndexArray/` now says `Fit`, as renamed in s12.
+- `lake build NumLeanAll Tests` builds (8458 jobs, no new warning); `python3 -I scripts/check_trusted.py` exits 0.
 
 #### 7. Lines
 

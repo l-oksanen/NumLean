@@ -57,11 +57,13 @@ are in the `…Lemmas` files, those about `Buffer` in the namespace `Buffer.Lemm
 * `HasFlatRepr.lean` (with `HasFlatRepr/`): flat scalar storage of a type; `HasFlatRepr/Instances.lean`:
   the instances of pairs, sigma types and `Unit`.
 * `SetElem.lean`, `CopyInto.lean`: the functional element update and the in-place copy.
+* `Scatter.lean`: `ArrayType.scatterBlocks` and `scatterAddBlocks`, the scatter of blocks through an index table
+  (the loops are in `Internal/Scatter.lean`).
 * `IndexArray.lean`, `IndexInteger.lean`: arrays of indices stored in 32-bit words, 64-bit words or `Nat`s, and the
   entry class of their stores (`Internal/IndexArray/` has the representation, the dispatch on it and the kernels).
 
 The lemmas are in `ByteReprLemmas.lean`, `BufferLemmas.lean`, `Buffer/OpsLemmas.lean`,
-`Buffer/BuildLemmas.lean`, `HasFlatReprLemmas.lean`, `IndexArrayLemmas.lean` and `IndexIntegerLemmas.lean`. `Internal/` has the native little-endian
+`Buffer/BuildLemmas.lean`, `HasFlatReprLemmas.lean`, `IndexArrayLemmas.lean`, `IndexIntegerLemmas.lean` and `ScatterLemmas.lean`. `Internal/` has the native little-endian
 accessors (`Native.lean`), the constructions of the product encodings, and the loops behind the
 `Buffer` operations.
 -/

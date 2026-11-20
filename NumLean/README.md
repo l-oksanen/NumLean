@@ -90,60 +90,37 @@ Files to read: `Index/Idx.lean`, `Index/Idx/Machine.lean`, `Index/Idx/InstancesL
 
 # Sparse formats
 
-`NumLean/Sparse/` has the sparse vectors, tensors and matrices. Each format has a dense meaning and its operations are checked
-against it.
+`NumLean/Sparse/` has the sparse vectors, tensors and matrices. Each format has a dense meaning (`toDense`) and its operations are
+checked against it (the `getElem_…` theorems).
 
-* **The formats.** `SparseVector X I` stores entries at some positions, with the positions in `SparseVector.Pattern n`
-  (strictly increasing, bounded). `CooTensor X I` is a list of entries, duplicates allowed, and `CooTensor.compress` sums
-  duplicates and sorts. `CsrMatrix X I J` and `CscMatrix X I J` are one compressed layout read by rows or by columns, with the
-  three arrays of SuiteSparse (the pointers, the inner indices, the values): `CompressedPattern` and `CompressedLayout` in
-  `Tensor/Compressed.lean`.
-* **The index arrays.** `IndexArray n` (`Storage/IndexArray.lean`) stores its entries in 32-bit words, 64-bit words or
-  `Nat`s, chosen from the bound. A kernel is written once over `IndexInteger` (`Storage/IndexInteger.lean`) and dispatched
-  once on the storage. The 32- and 64-bit storages are one class `IndexArray.IndexWord` (`UInt32`, `UInt64`): `set` and `push`
-  (`Storage.setWord`, `pushWord`), the raw buffers (`IndexArray.ofBuffer`, `toBuffer W`, and `pointersBuffer W`, `indicesBuffer W`,
-  `ofBuffers` of the compressed layouts) are written once over the width. The proofs about a store that is pushed onto read it
-  as a list, `IndexInteger.toList` (`Storage/IndexIntegerLemmas.lean`: `toList_push`, `toList_foldl_push`).
-* **The segment walk.** The scalar product `x *ᵥ A`, the products with a dense matrix, the block products and the
-  mirrored fold run one loop, `CompressedPattern.Internal.segmentWalk` (`Tensor/Internal/Compressed/SegmentLoop.lean`), with a
-  `load` of the data of a segment and a `step` per stored entry; its theorems give `foldSegment` and `foldInner`. The scalar row
-  product `A *ᵥ x` keeps its own loop, which holds the sum of a row in a register (the walk was 10 to 25 % slower on `spmv`).
-* **The dense meaning.** Every format has a `toDense`. The `getElem_…` theorems state what each operation does to the entries.
-* **Element access.** `A[i, j]` of a `CsrMatrix`/`CscMatrix` and `v[i]` of a `SparseVector` are a binary search. Compiled code
-  reads through `getImpl` (`@[csimp]`): the indices as machine words (`IndexType.toUSize`), one match per index array, a bisection
-  on `USize` positions over the unboxed 32- or 64-bit entries, one `HasFlatRepr.uget`, no allocation, and the matrix only read, so
-  a `for_all` loop over `A[i, j]` counts no references to it (`Tests/IR/SparseAccessIR.lean`). The sizes of the arrays are tested
-  by `fitsWord`; the inner dimension, the size of no array, by `fitsUSize`, one comparison, and from `2 ^ 63` (`2 ^ 31` on 32 bits)
-  on the `Nat` search runs. An element loop pays a search per entry: whole-matrix work stays in the kernels (`A *ᵥ x`).
-* **The operations, by file** (in `Sparse/`; each file has its lemma file `XLemmas.lean` next to it):
-  * `CsrMatrix.ofDense`, `ofCoo`, `toCoo` and `CscMatrix.ofDense`, `ofCoo`, `toCoo` are in `CsrMatrix.lean` and `CscMatrix.lean`
-    (with the raw-buffer accessors `pointersBuffer`, `indicesBuffer`, `valuesData`, `ofBuffers` for foreign code);
-  * the products `A *ᵥ x`, `x *ᵥ A` and `matMul` (with a dense matrix) are in `LinAlg.lean`; the first lemma
-    of `LinAlgLemmas.lean` for each is its sum, `(A *ᵥ x)[i] = ∑ j, A[i, j] * x[j]`;
-  * `CsrMatrix (SmallTensor R h(m, n)) I J` has the same products, and `expandBlocks` gives its scalar matrix
-    (the section 'Block products' of `LinAlg.lean`);
-  * `Operations.lean` has the operations on the formats, one section each: `transpose` (which moves no data), `toCsc` and
-    `toCsr`; `diagonal`; `submatrix` and `submatrix?`; `IsSymmetric`, `isSymmetric` and `symmetryDefect` (a norm,
-    `symmetryDefect_eq_norm`);
-  * `Compressed.lean` reads a compressed layout as sparse vectors (`CompressedPattern.toLinear`, `CompressedLayout.ofLinear`,
-    `segment`, `compressByInner`); the generic layout itself is in `Tensor/Compressed.lean`;
-  * `Bridge/Matrix.lean` and `Bridge/PosDef.lean` are the bridge to Mathlib (tier 2): the matrix of `A` is
-    `Tensor.matrixEquiv (toDense A)`, and `matVecMulLinearMap` is `A *ᵥ ·` as a linear map.
-* **The lemmas.** The theorems of a type are in `SparseVector.Lemmas`, `CooTensor.Lemmas`, `CsrMatrix.Lemmas`, `CscMatrix.Lemmas`
-  (also those of `CompressedPattern.Lemmas`, `CompressedLayout.Lemmas`, `IndexArray.Lemmas`), so that completion on a value offers
-  the functions. The API files keep only proof obligations: the `@[csimp]` lemmas and the side conditions of their definitions.
-* **The shared machinery is in other topics.** The radix sort `Tensor.radixSort?` (`Tensor/RadixSort.lean`, specification
-  `Tensor.Lemmas.radixSort?_spec`), the offsets `Tensor.countOffsets` (`Tensor/Indirect.lean`), the gather through an index table
-  `Tensor.gatherAt` and `gatherAt?` (`Tensor/Indirect.lean`), and the scatters `ArrayType.scatterBlocks` and
-  `ArrayType.scatterAddBlocks` (`Storage/Scatter.lean`, loops in `Storage/Internal/Scatter.lean`).
-* **The kernel rule.** The definition is the formula: `A *ᵥ x`, `diagonal`, `submatrix`, `toDense`, `add` have their entry-wise or
-  fold definition as body, which is what a reader checks. The kernel is attached by `@[csimp]` to its run-time body `…Impl`
-  (`matVecMulImpl`, `diagonalImpl`, …), proved equal; there is no `implemented_by`, and the IR tests (`Tests/IR/`) check that the
-  compiled code is the kernel. The only trusted code is the view `IndexArray.unsafeStorage` for foreign code and tests; the element
-  reads branch on `fitsWord` (`Storage/HasFlatRepr.lean`) as the reads of a `Tensor` do.
-  `python3 -I scripts/check_trusted.py` lists the trusted sites of all of `NumLean/` and compares them with the allow-list `scripts/trusted_allowlist.txt`; `scripts/lint-layout.sh` runs it.
-* **Tests and benchmarks.** The sparse-format tests are in `Tests/Sparse/`; the tests of `IndexArray` and `IndexInteger` are in `Tests/Storage/`, those of gather, the compressed pattern and the segment loop in `Tests/Tensor/`, the block layout in `Tests/SmallTensor/`. The IR tests, which check the generated code, are in `Tests/IR/`. The run-time tests are registered in `Tests.lean` and run under `lake test`.
-  The benchmarks are `sparseBenchmark` (the products, the diagonal and the submatrices) and `sparseIndexBench` (the element access `A[i, j]` and `v[i]`, and a loop of element reads against the `A *ᵥ x` kernel), run by `scripts/bench_sparse.sh <spmv|bsrmv|select|access>` against the C baselines of `Benchmarks/CBaseline/sparse/`.
+* **The files** (each has its lemma file `XLemmas.lean`, with the theorems in `T.Lemmas`). `SparseVector.lean` and
+  `SparseVector/Pattern.lean`: `SparseVector X I` and its positions `SparseVector.Pattern n` (strictly increasing, bounded).
+  `CooTensor.lean`: a list of entries, duplicates allowed, that `compress` sums and sorts. `Compressed.lean`: the compressed layout
+  of `Tensor/Compressed.lean` (`CompressedPattern`, `CompressedLayout`) read as sparse vectors. `CsrMatrix.lean`, `CscMatrix.lean`:
+  that layout read by rows or by columns, with the three arrays of SuiteSparse. `Operations.lean`, in sections: `transpose`, `toCsc`,
+  `toCsr`; `diagonal`; `submatrix`; `IsSymmetric`, `symmetryDefect`. `LinAlg.lean`, in sections: the products `A *ᵥ x`, `x *ᵥ A`,
+  `A *ᵥ B`, and those of a block matrix `CsrMatrix R^⟦m, n⟧ I J`. `Bridge/` (tier 2): a sparse matrix as a Mathlib matrix.
+* **The index arrays.** `IndexArray n` (`Storage/IndexArray.lean`) stores its entries in 32-bit words, 64-bit words or `Nat`s, chosen
+  from the bound. A kernel is written once over `IndexInteger` (`Storage/IndexInteger.lean`) and dispatched once on the storage.
+* **Element access.** `A[i, j]` and `v[i]` are a binary search, compiled through `getImpl` (`@[csimp]`): machine-word indices, one
+  match per index array, a bisection on `USize` positions, no allocation, and the matrix only read, so a `for_all` loop over `A[i, j]`
+  counts no references to it (`Tests/IR/SparseAccessIR.lean`; `Tensor/Internal/Compressed/Get.lean`). The sizes are tested by
+  `fitsWord`, as the reads of a `Tensor` do. An element loop pays a search per entry: whole-matrix work stays in the kernels.
+* **Shared machinery in other topics.** `Tensor.radixSort?` (`Tensor/RadixSort.lean`), `Tensor.countOffsets` and `Tensor.gatherAt`
+  (`Tensor/Indirect.lean`), the scatters `ArrayType.scatterBlocks` and `scatterAddBlocks` (`Storage/Scatter.lean`), and the
+  segment walk `CompressedPattern.Internal.segmentWalk` (`Tensor/Internal/Compressed/SegmentLoop.lean`).
+* **The kernel rule.** The definition is the formula (the entry-wise or fold definition, which is what a reader checks). The kernel is
+  attached by `@[csimp]` to its run-time body `…Impl`, proved equal; there is no `implemented_by`, and the IR tests (`Tests/IR/`) check
+  that the compiled code is the kernel. The only trusted code is `IndexArray.unsafeStorage`; `python3 -I scripts/check_trusted.py`
+  lists the trusted sites and compares them with `scripts/trusted_allowlist.txt`.
+* **The internal family.** An `Internal/` folder has `Kernels.lean` (the loops), `KernelsSpec.lean` (what they compute),
+  `Dispatch.lean` (the dispatch on the storage, with the equation `…_eq` that tier 1 restates) and `Formula.lean` (the logical
+  definition, if it is not in tier 1). A folder with several families prefixes each file with its family (`RowKernels`,
+  `ScatterDispatch`, `MergeFormula`); the other files are named by their subject (`Segment`, `FoldLaws`, `WithStorage`).
+  `Storage/Internal/IndexArray/WithStorage.lean` has the template of an operation.
+* **Tests and benchmarks.** The tests are in `Tests/Sparse/` (run-time), `Tests/IR/` (generated code), `Tests/Storage/` and
+  `Tests/Tensor/`, registered in `Tests.lean` and run by `lake test`. The benchmarks `sparseBenchmark` and `sparseIndexBench` run
+  through `scripts/bench_sparse.sh <spmv|bsrmv|select|access>` against the C baselines of `Benchmarks/CBaseline/sparse/`.
 
 # Layout
 
@@ -211,7 +188,8 @@ the lines per topic.
   radix sort (`RadixSort.lean`, with `RadixSortLemmas.lean`), and under `Algebra/` its module and normed structures.
 * `SmallTensor/`: tensors of static shape that live in registers, with determinant, permanent and cross
   product.
-* `Sparse/`: sparse vectors, COO tensors and CSR and CSC matrices, with their conversions, products, diagonal,
-  submatrix and symmetry checks, each with a lemma file, the Mathlib bridge in `Bridge/` (see `# Sparse formats`).
+* `Sparse/`: sparse vectors, COO tensors and CSR and CSC matrices, with `Operations` (conversions, diagonal,
+  submatrices, symmetry) and `LinAlg` (products, block products), each file with a lemma file, and the Mathlib bridge in
+  `Bridge/` (see `# Sparse formats`).
 * Not tiered: `Mathlib/` (results that Mathlib does not have, in Mathlib's folder structure and with no
   NumLean type), `Meta/` (metaprogramming helpers) and `Tactic/` (tactics).
