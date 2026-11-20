@@ -115,22 +115,32 @@ against it.
   a `for_all` loop over `A[i, j]` counts no references to it (`Tests/IR/SparseAccessIR.lean`). The sizes of the arrays are tested
   by `fitsWord`; the inner dimension, the size of no array, by `fitsUSize`, one comparison, and from `2 ^ 63` (`2 ^ 31` on 32 bits)
   on the `Nat` search runs. An element loop pays a search per entry: whole-matrix work stays in the kernels (`A *ᵥ x`).
-* **The operations, by file** (in `Sparse/`):
-  * `CsrMatrix.ofDense`, `ofCoo`, `toCoo` and `CscMatrix.ofDense`, `ofCoo`, `toCoo` are in `CsrMatrix.lean` and `CscMatrix.lean`;
+* **The operations, by file** (in `Sparse/`; each file has its lemma file `XLemmas.lean` next to it):
+  * `CsrMatrix.ofDense`, `ofCoo`, `toCoo` and `CscMatrix.ofDense`, `ofCoo`, `toCoo` are in `CsrMatrix.lean` and `CscMatrix.lean`
+    (with the raw-buffer accessors `pointersBuffer`, `indicesBuffer`, `valuesData`, `ofBuffers` for foreign code);
     `transpose` (which moves no data), `toCsc` and `toCsr` are in `CsrCscConversion.lean`;
-  * the products `A *ᵥ x`, `x *ᵥ A` and `matMul` (with a dense matrix) are in `SparseMatrixProduct.lean`;
+  * the products `A *ᵥ x`, `x *ᵥ A` and `matMul` (with a dense matrix) are in `SparseMatrixProduct.lean`; the first lemma
+    of `SparseMatrixProductLemmas.lean` for each is its sum, `(A *ᵥ x)[i] = ∑ j, A[i, j] * x[j]`;
   * `CsrMatrix (SmallTensor R h(m, n)) I J` has the same products, and `expandBlocks` gives its scalar matrix
     (`BlockMatrixProduct.lean`);
-  * `diagonal` (`SparseMatrixDiagonal.lean`), `submatrix` (`SparseMatrixSubmatrix.lean`), and `IsSymmetric`, `isSymmetric`
-    and `symmetryDefect` (`SparseMatrixSymmetry.lean`);
-  * `Bridge/Matrix.lean` is the bridge to Mathlib: the matrix of `A` is `Tensor.matrixEquiv (toDense A)`, and
-    `matVecMulLinearMap` is `A *ᵥ ·` as a linear map.
-* **The shared machinery is in other topics.** The radix sort `Tensor.radixSort?` (`Tensor/RadixSort.lean`), the offsets
-  `Tensor.countOffsets` (`Tensor/Indirect.lean`), the gather through an index table `Tensor.gatherAt` (`Tensor/Indirect.lean`), and
-  the scatters `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks` (`Storage/Scatter.lean`).
-* **The kernel rule.** Each operation is one call of its kernel, and its meaning is a theorem about the kernel; there is no
-  `implemented_by`. The only trusted code is the view `IndexArray.unsafeStorage` for foreign code and tests; the element reads
-  branch on `fitsWord` (`Storage/HasFlatRepr.lean`) as the reads of a `Tensor` do.
+  * `diagonal` (`SparseMatrixDiagonal.lean`), `submatrix` and `submatrix?` (`SparseMatrixSubmatrix.lean`), and `IsSymmetric`,
+    `isSymmetric` and `symmetryDefect` (`SparseMatrixSymmetry.lean`; `symmetryDefect` is a norm, `symmetryDefect_eq_norm`);
+  * `Compressed.lean` reads a compressed layout as sparse vectors (`CompressedPattern.toLinear`, `CompressedLayout.ofLinear`,
+    `segment`, `compressByInner`); the generic layout itself is in `Tensor/Compressed.lean`;
+  * `Bridge/Matrix.lean` and `Bridge/PosDef.lean` are the bridge to Mathlib (tier 2): the matrix of `A` is
+    `Tensor.matrixEquiv (toDense A)`, and `matVecMulLinearMap` is `A *ᵥ ·` as a linear map.
+* **The lemmas.** The theorems of a type are in `SparseVector.Lemmas`, `CooTensor.Lemmas`, `CsrMatrix.Lemmas`, `CscMatrix.Lemmas`
+  (also those of `CompressedPattern.Lemmas`, `CompressedLayout.Lemmas`, `IndexArray.Lemmas`), so that completion on a value offers
+  the functions. The API files keep only proof obligations: the `@[csimp]` lemmas and the side conditions of their definitions.
+* **The shared machinery is in other topics.** The radix sort `Tensor.radixSort?` (`Tensor/RadixSort.lean`, specification
+  `Tensor.Lemmas.radixSort?_spec`), the offsets `Tensor.countOffsets` (`Tensor/Indirect.lean`), the gather through an index table
+  `Tensor.gatherAt` and `gatherAt?` (`Tensor/Indirect.lean`), and the scatters `ArrayType.scatterBlocks` and
+  `ArrayType.scatterAddBlocks` (`Storage/Scatter.lean`, loops in `Storage/Internal/Scatter.lean`).
+* **The kernel rule.** The definition is the formula: `A *ᵥ x`, `diagonal`, `submatrix`, `toDense`, `add` have their entry-wise or
+  fold definition as body, which is what a reader checks. The kernel is attached by `@[csimp]` to its run-time body `…Impl`
+  (`matVecMulImpl`, `diagonalImpl`, …), proved equal; there is no `implemented_by`, and the IR tests (`Tests/IR/`) check that the
+  compiled code is the kernel. The only trusted code is the view `IndexArray.unsafeStorage` for foreign code and tests; the element
+  reads branch on `fitsWord` (`Storage/HasFlatRepr.lean`) as the reads of a `Tensor` do.
   `python3 -I scripts/check_trusted.py` lists the trusted sites of all of `NumLean/` and compares them with the allow-list `scripts/trusted_allowlist.txt`; `scripts/lint-layout.sh` runs it.
 * **Tests and benchmarks.** The sparse-format tests are in `Tests/Sparse/`; the tests of `IndexArray` and `IndexInteger` are in `Tests/Storage/`, those of gather, the compressed pattern and the segment loop in `Tests/Tensor/`, the block layout in `Tests/SmallTensor/`. The IR tests, which check the generated code, are in `Tests/IR/`. The run-time tests are registered in `Tests.lean` and run under `lake test`.
   The benchmarks are `sparseBenchmark` (the products, the diagonal and the submatrices) and `sparseIndexBench` (the element access `A[i, j]` and `v[i]`, and a loop of element reads against the `A *ᵥ x` kernel), run by `scripts/bench_sparse.sh <spmv|bsrmv|select|access>` against the C baselines of `Benchmarks/CBaseline/sparse/`.
@@ -190,7 +200,7 @@ the lines per topic.
   indices `Idx`, `Idx64`, `Idx32`.
 * `Loop/`: the `Fold` class, range folds, the `for_all` loop notation and loops over integer index ranges.
 * `Storage/`: packed arrays of scalars: `ByteRepr`, `HasFlatRepr`, `Buffer`, `SetElem`, `CopyInto`, and the index
-  arrays `IndexArray` and `IndexInteger`.
+  arrays `IndexArray` and `IndexInteger`, and the scatter of blocks (`Scatter.lean`).
 * `Interface/`: the contract between `Tensor` and an implementation of storage and compute: `ArrayType`,
   `TensorType`, `TensorAlgebra`, `TensorKernel`, `TensorScatter`. `Spec/` has the `Vector` reference
   definitions that the laws are stated against; `Host.lean` lists the host CPU instances, which are in
@@ -198,10 +208,10 @@ the lines per topic.
 * `Kernel/`: kernel expressions, their C printers and the `compile_kernel` tactic.
 * `Tensor/`: `Tensor`, its notation, views, reshapes, gathers, scatters, maps and reductions, linear
   interpolation, `logsumexp` and `softmax`, the compressed layout of CSR and CSC (`Compressed.lean`) and the
-  radix sort (`RadixSort.lean`), and under `Algebra/` its module and normed structures.
+  radix sort (`RadixSort.lean`, with `RadixSortLemmas.lean`), and under `Algebra/` its module and normed structures.
 * `SmallTensor/`: tensors of static shape that live in registers, with determinant, permanent and cross
   product.
 * `Sparse/`: sparse vectors, COO tensors and CSR and CSC matrices, with their conversions, products, diagonal,
-  submatrix and symmetry checks (see `# Sparse formats`).
+  submatrix and symmetry checks, each with a lemma file, the Mathlib bridge in `Bridge/` (see `# Sparse formats`).
 * Not tiered: `Mathlib/` (results that Mathlib does not have, in Mathlib's folder structure and with no
   NumLean type), `Meta/` (metaprogramming helpers) and `Tactic/` (tactics).

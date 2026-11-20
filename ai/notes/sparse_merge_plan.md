@@ -2816,6 +2816,23 @@ s23: the run-time bodies of `Sparse/SparseMatrixSubmatrix.lean`. The bodies of `
 
 s24: the run-time bodies of `Sparse/SparseMatrixSymmetry.lean`. The bodies of `isSymmetric` and `symmetryDefect` (both formats) have no `Internal.` name; the `Decidable` instance and the theorems name `Internal.foldStored_mirror_iff` in a proof only.
 - `CsrMatrix.isSymmetricImpl`, `symmetryDefectImpl` and the CSC ones (`@[csimp] Lemmas.isSymmetric_eq_isSymmetricImpl`, `Lemmas.symmetryDefect_eq_symmetryDefectImpl`): `CompressedLayout.Internal.mirrorFold`. IR: `Tests/IR/SparseMatrixSymmetryIR.lean`, probes `isSymmetricCsrProbe`, `isSymmetricCscProbe`, `symmetryDefectCsrProbe`, `symmetryDefectCscProbe` (`checkProbe`: the families of the layout probes, packed word reads, hot-path preset), and `symProbe := A.isSymmetric` in `SparseAccessIR.lean`. All assertions are unchanged and pass through the csimp route.
+Final classification (s28) of `grep -n 'Internal\.' NumLean/Sparse/*.lean` (the glob does not include the umbrella `NumLean/Sparse.lean`): 243 hits in 22 files, each in exactly one of five classes (49 + 137 + 9 + 47 + 1 = 243). None is a definition body that is a bare `Internal` call, and none is in a theorem statement.
+
+- **Imports (49):** `import` / `public import` lines of `Internal/` modules (and the `Tensor.Internal`, `Storage.Internal`, `Index.Internal` modules) in the API and lemma files.
+- **Proofs (137):** every hit inside a `theorem` (the lemma files, and the csimp lemmas, proof-obligation lemmas and side conditions of the API files, for example `Compressed.lean` `Lemmas.linear_lt`, `sorted_linear`, `bounded_linear`, `div_lt_of_linear`, `mod_lt_of_linear`, `bounded_div_linear`, `valid_ofLinear`, `compressByInner_eq_impl`; `BlockMatrixProduct.lean` `scalarEntries_lt`, the two csimp proofs), plus the two `decidable_of_iff (A.isSymmetric = true) (Internal.foldStored_mirror_iff A)` instances of `SparseMatrixSymmetry.lean` (lines 67 and 141: the data is the call of `isSymmetric`, the `Internal` name is the proof of the iff).
+- **Docstring paths (9):** `Compressed.lean:72`, `CscMatrix.lean:103`, `104`, `141`, `150`, `CsrMatrix.lean:105`, `106`, `SparseVector.lean:252`, `SparseVectorPattern.lean:104`; each names the kernel or path the reader of the compiled code looks for.
+- **Allowed exceptions, run-time bodies (47)**, each attached by an `@[csimp]` lemma and named with its IR test:
+  - `SparseVector.lean` (88, 95 to 97, 124, 150, 184, 248): `getImpl`, `Internal.getCold`, `toDenseImpl`, `ofDenseImpl`, `addImpl`, `axpyImpl` (`Tests/IR/SparseAccessIR.lean`, `SparseVectorIR.lean`); `getCold` is `@[noinline]`, its body is the match of `get`, outside the checks by design (`SparseAccessIR.lean` (e)).
+  - `SparseVectorPattern.lean` (107 to 109): `unionImpl` (`SparseVectorOpsRun` compares the compiled `union` with the formula).
+  - `CooTensor.lean` (138, 175): `toDenseImpl`, `toSparseVectorImpl` (`Tests/IR/CooTensorIR.lean`).
+  - `CsrMatrix.lean` (101, 102, 108 to 113) and `CscMatrix.lean` (99, 100, 106 to 111, 146): `getImpl`, `Internal.getCold` (`SparseAccessIR.lean`), `CscMatrix.toDenseImpl` (`SparseVectorIR.lean` probe `cscToDenseProbe`).
+  - `Compressed.lean` (74, 75, 177): `toLinearImpl`, `compressByInnerImpl` (`Tests/IR/CompressedIR.lean`).
+  - `SparseMatrixProduct.lean` (62, 74, 87, 155, 166, 179): the six `matVecMulImpl`, `vecMatMulImpl`, `matMulImpl` (`Tests/IR/SparseMatrixProductIR.lean`).
+  - `BlockMatrixProduct.lean` (113, 133): `blockMatVecMulImpl`, `blockVecMatMulImpl` (`BlockMatrixProductIR.lean`).
+  - `SparseMatrixDiagonal.lean` (38, 65): `diagonalImpl` (`SparseMatrixDiagonalIR.lean`).
+  - `SparseMatrixSubmatrix.lean` (59, 91): `submatrixImpl` (`SparseMatrixSubmatrixIR.lean`).
+  - `SparseMatrixSymmetry.lean` (52, 88, 126, 162): `isSymmetricImpl`, `symmetryDefectImpl` (`SparseMatrixSymmetryIR.lean`).
+- **One-call data instance (1):** `SparseVectorPattern.lean:80`, `Decidable (v ∈ p)` by `Internal.decideMem` (a one-line call; the membership test is the bisection, covered by the `Pattern` run-time tests).
 
 #### 6. Outputs
 
@@ -2881,6 +2898,14 @@ Budgets re-baselined (Phase 6, 2026-11-20; each is a regression check, measured 
 
 - `access.budget`: `csr_get_random_i32` 1.9 (1.73 to 1.86), `csr_get_random_i64` 1.7 (1.50 to 1.71), `csr_elem_matvec_i32` and `_i64` 3.3 (3.0 to 3.18).
 - `bsrmv.budget`: `bsr3_matvec_laplace5_i32` 1.6 (1.50 to 1.60), `bsr3_matvec_laplace5_i64` 1.6 (1.44 to 1.51).
+
+s28 (closing): the exit checks of the phase at the head of this step.
+
+- `lake build NumLeanAll Tests`: succeeds (8478 jobs), no `warning:` line. `lake test`: ends with `tests done!`, exit 0. `scripts/lint-layout.sh`: exit 0, section 6 (trusted code against the allow-list) prints `(none)`, section 5 `(none)`. `scripts/fix-imports.sh`: changes nothing. `scripts/lint-layout.sh --agents > AGENTS.md`: reproduces `AGENTS.md`. The plan-reference grep `git grep -n -i -E "ai/notes|decisions? [0-9]|phase [0-9]|gap entry|NumLeanSparse|sparse package|rule [0-9]|section [0-9]" -- NumLean Tests Benchmarks scripts`: prints nothing (the two budget files of s27 named phases; reworded).
+- Lines against the lint limit (tier 1: 1000, `scripts/lint-layout.sh`): `Storage/IndexInteger.lean` 335, `Sparse/SparseVector.lean` 309, `Sparse/CsrMatrix.lean` 251; none is listed in lint section 1.
+- First lemma of each lemma file, by product: `CsrMatrix.Lemmas`/`CscMatrix.Lemmas` in `SparseMatrixProductLemmas.lean`: `getElem_matVecMul`, `getElem_vecMatMul`, `getElem_matMul` (the sums, then `…_eq_foldSegment`/`…_eq_foldInner`); `BlockMatrixProductLemmas.lean`: `getElem_blockMatVecMul`, `getElem_blockVecMatMul`; `SparseMatrixDiagonalLemmas.lean`: `getElem_diagonal`; `SparseMatrixSubmatrixLemmas.lean`: `getElem_submatrix`; `SparseMatrixSymmetryLemmas.lean`: `isSymmetric_eq_true_iff`, then `symmetryDefect_eq_norm`.
+- Items: 1 done (the `Internal` wrappers are deleted; each theorem once per format). 2 done (bodies are formulas, kernels by `@[csimp]` to `…Impl`, IR tests unchanged and passing; exceptions in section 5). 3 done (sums first, folds second, `A[i, j]`). 4 done (`Sparse/Compressed.lean`, `Tensor/Compressed.lean` with the algebra, raw-buffer accessors in tier 1). 5 done (`Storage/Scatter.lean`, loops in `Storage/Internal/Scatter.lean`; the choice: `Storage/`, not `Interface/`, since no class provides them; `radixSort?` has no `USize` or store). 6 done (`ofFn?`, `map?`, `gatherAt?`, `submatrix?`, `Pattern.mk?`). 7 done (sizes above; docstrings one screen; narration in `Internal/`). 8 done (`Sparse/Bridge/Matrix.lean`, `PosDef.lean`).
+- Benchmarks: s27 (record above): `spmv` within 1.5, `select` unchanged within noise, `access` and `bsrmv` regression checks re-baselined as listed.
 
 ## Phase 7: Names, layout, records
 
