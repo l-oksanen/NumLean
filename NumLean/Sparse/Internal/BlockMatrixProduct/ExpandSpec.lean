@@ -10,8 +10,8 @@ public import NumLean.Sparse.CsrMatrixLemmas
 /-!
 # The dense tensor of the scalar entries of a block matrix
 
-`CooTensor.toDense (expandedCoo A)` at `((i, a), (j, b))` is the component `(a, b)` of the block
-`(toDense A)[(i, j)]`, for a left unit `0`. The entries of `expandedCoo A` are at distinct positions:
+`CooTensor.toDense A.scalarEntries` at `((i, a), (j, b))` is the component `(a, b)` of the block
+`(toDense A)[(i, j)]`, for a left unit `0`. The entries of `A.scalarEntries` are at distinct positions:
 `blockPosition` is injective in the block position and the component (it is `finProdFinEquiv` twice,
 `blockPosition_inj`), and the linear positions of the blocks are distinct (`CompressedPattern.Lemmas.sorted_linear`). So the
 fold of `CooTensor.toDense` has one entry at a stored block, `0 + A.values[k][a, b]`
@@ -25,24 +25,26 @@ namespace NumLean
 open Tensor FinHTuple
 open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
-namespace Internal
+namespace CsrMatrix.Internal
+
+open NumLean.Internal
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {Ks : Type} [ArrayType Ks R]
   [HasDefaultFlatRepr R Ks] {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ] {m n : Nat}
 
 variable (A : CsrMatrix (SmallTensor R h(m, n)) I J)
 
-/-- An entry of `expandedCoo A` at the position of the component `(a, b)` of the block position `p` is
+/-- An entry of `A.scalarEntries` at the position of the component `(a, b)` of the block position `p` is
 the entry `k * (m * n) + a * n + b`, for a block `k` stored at `p`. The block numbers are those of
 `A.pattern.toLinear`, whose `nnz` is `A.nnz` by `rfl`: indexing its positions with a `Fin A.nnz` would
 go through the `Nat` instance of `getElem`. -/
-theorem exists_of_getElem_indices_expandedCoo (e : Fin (expandedCoo A).nnz) (p : Fin (nI * nJ))
-    (a : Fin m) (b : Fin n) (h : (expandedCoo A).indices[e] = blockPosition nJ m n p a b) :
+theorem exists_of_getElem_indices_scalarEntries (e : Fin A.scalarEntries.nnz) (p : Fin (nI * nJ))
+    (a : Fin m) (b : Fin n) (h : A.scalarEntries.indices[e] = blockPosition nJ m n p a b) :
     ∃ k : Fin A.pattern.toLinear.nnz,
       A.pattern.toLinear.indices[k] = p.1 ∧ e.1 = k.1 * (m * n) + a.1 * n + b.1 := by
   let e' : Fin (A.nnz * (m * n)) := e
   let k : Fin A.pattern.toLinear.nnz := ⟨e'.divNat.1, e'.divNat.2⟩
-  have he : (expandedCoo A).indices[e] =
+  have he : A.scalarEntries.indices[e] =
       blockPosition nJ m n A.pattern.toLinear.indices[k] e'.modNat.divNat.1 e'.modNat.modNat.1 :=
     IndexArray.Lemmas.getElem_ofFn _ _ _ _
   obtain ⟨h1, h2, h3⟩ := blockPosition_inj (A.pattern.toLinear.bounded k) p.2
@@ -70,52 +72,52 @@ variable [AddZeroClass R]
 
 /-- At a stored block `k` of the position `toFin (i, j)`, the component `(a, b)` of the dense
 expansion is `0 + A.values[k][a, b]`, so `A.values[k][a, b]`. -/
-theorem getElem_toDense_expandedCoo_of_stored (i : I) (a : Fin m) (j : J) (b : Fin n)
+theorem getElem_toDense_scalarEntries_of_stored (i : I) (a : Fin m) (j : J) (b : Fin n)
     (k : Fin A.pattern.toLinear.nnz) (hk : A.pattern.toLinear.indices[k] = (toFin (i, j)).1) :
-    (CooTensor.toDense (expandedCoo A))[((i, a), (j, b))] =
+    (CooTensor.toDense A.scalarEntries)[((i, a), (j, b))] =
       A.values[(⟨k.1, k.2⟩ : Fin A.nnz)][a, b] := by
-  let e₀ : Fin (expandedCoo A).nnz := ⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt k.2 a.2 b.2⟩
-  have hidx : ∀ e : Fin (expandedCoo A).nnz,
-      (expandedCoo A).indices[e] = (toFin ((i, a), (j, b))).1 ↔ e = e₀ := by
+  let e₀ : Fin A.scalarEntries.nnz := ⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt k.2 a.2 b.2⟩
+  have hidx : ∀ e : Fin A.scalarEntries.nnz,
+      A.scalarEntries.indices[e] = (toFin ((i, a), (j, b))).1 ↔ e = e₀ := by
     intro e
     rw [toFin_eq_blockPosition]
     constructor
     · intro h
-      obtain ⟨k', h1, h2⟩ := exists_of_getElem_indices_expandedCoo A e (toFin (i, j)) a b h
+      obtain ⟨k', h1, h2⟩ := exists_of_getElem_indices_scalarEntries A e (toFin (i, j)) a b h
       have : k' = k := IndexArray.Lemmas.Sorted.injective A.pattern.toLinear.sorted (h1.trans hk.symm)
       exact Fin.ext (h2.trans (by rw [this]))
     · rintro rfl
-      exact (getElem_indices_expandedCoo A k a b k.2 a.2 b.2).trans
+      exact (getElem_indices_scalarEntries A k a b k.2 a.2 b.2).trans
         (congrArg (blockPosition nJ m n · a b) hk)
   rw [CooTensor.Lemmas.getElem_toDense]
   refine (CooTensor.Internal.condFold_of_unique _ _ _ e₀ hidx 0).trans ?_
   rw [zero_add]
-  exact getElem_values_expandedCoo A k a b k.2 a.2 b.2
+  exact getElem_values_scalarEntries A k a b k.2 a.2 b.2
 
 /-- At a position `toFin (i, j)` with no stored block, the dense expansion is `0`. -/
-theorem getElem_toDense_expandedCoo_of_forall_ne (i : I) (a : Fin m) (j : J) (b : Fin n)
+theorem getElem_toDense_scalarEntries_of_forall_ne (i : I) (a : Fin m) (j : J) (b : Fin n)
     (h : ∀ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices[k] ≠ (toFin (i, j)).1) :
-    (CooTensor.toDense (expandedCoo A))[((i, a), (j, b))] = 0 := by
+    (CooTensor.toDense A.scalarEntries)[((i, a), (j, b))] = 0 := by
   refine CooTensor.Lemmas.getElem_toDense_of_forall_ne _ _ fun e he => ?_
   rw [toFin_eq_blockPosition] at he
-  obtain ⟨k, hk, -⟩ := exists_of_getElem_indices_expandedCoo A e (toFin (i, j)) a b he
+  obtain ⟨k, hk, -⟩ := exists_of_getElem_indices_scalarEntries A e (toFin (i, j)) a b he
   exact h k hk
 
 /-- The dense expansion at `((i, a), (j, b))` is the component `(a, b)` of the dense block at
 `(i, j)`, for a left unit `0`. -/
-theorem getElem_toDense_expandedCoo (i : I) (a : Fin m) (j : J) (b : Fin n) :
-    (CooTensor.toDense (expandedCoo A))[((i, a), (j, b))] = (CsrMatrix.toDense A)[(i, j)][a, b] := by
+theorem getElem_toDense_scalarEntries (i : I) (a : Fin m) (j : J) (b : Fin n) :
+    (CooTensor.toDense A.scalarEntries)[((i, a), (j, b))] = (CsrMatrix.toDense A)[(i, j)][a, b] := by
   rw [← CsrMatrix.Lemmas.toDense_toSparseVector]
   by_cases hs : ∃ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices[k] = (toFin (i, j)).1
   · obtain ⟨k, hk⟩ := hs
-    rw [getElem_toDense_expandedCoo_of_stored A i a j b k hk,
+    rw [getElem_toDense_scalarEntries_of_stored A i a j b k hk,
       ← IndexType.fromFin_eq_of_val (i, j) _ (A.pattern.toLinear.bounded k) hk]
     exact congrArg (·[a, b]) (SparseVector.Lemmas.getElem_toDense_index A.toSparseVector k).symm
   · have hne : ∀ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices[k] ≠ (toFin (i, j)).1 :=
       fun k hk => hs ⟨k, hk⟩
-    rw [getElem_toDense_expandedCoo_of_forall_ne A i a j b hne,
+    rw [getElem_toDense_scalarEntries_of_forall_ne A i a j b hne,
       SparseVector.Lemmas.getElem_toDense_of_forall_ne A.toSparseVector (i, j) hne]
     exact (SmallTensorOps.get_const (s := h(m, n)) 0 (ix2 a b)).symm
 
-end Internal
+end CsrMatrix.Internal
 end NumLean

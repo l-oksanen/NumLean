@@ -2,8 +2,8 @@ module
 
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Tensor.CompressedLemmas
-public import NumLean.Sparse.Internal.BlockMatrixProduct.Expand
-public import NumLean.Sparse.Internal.BlockMatrixProduct.ExpandSpec
+public import NumLean.Index.Internal.FlatPosition
+public import NumLean.SmallTensor.Convert
 public import NumLean.Sparse.Internal.BlockMatrixProduct.Spec
 public import NumLean.Sparse.Internal.BlockMatrixProduct.Kernels
 public import NumLean.Sparse.Internal.BlockMatrixProduct.ScatterKernels

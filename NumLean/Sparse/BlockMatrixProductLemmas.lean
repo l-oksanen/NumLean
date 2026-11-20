@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.BlockMatrixProduct
+public import NumLean.Sparse.Internal.BlockMatrixProduct.ExpandSpec
 public import NumLean.Sparse.SparseMatrixProductLemmas
 
 /-!
@@ -105,7 +106,7 @@ theorem getElem_toDense_expandBlocks (A : CsrMatrix (SmallTensor R h(m, n)) I J)
     (j : J) (b : Fin n) :
     (toDense A.expandBlocks)[((i, a), (j, b))] = (toDense A)[(i, j)][a, b] := by
   rw [expandBlocks, CsrMatrix.Lemmas.toDense_ofCoo]
-  exact Internal.getElem_toDense_expandedCoo A i a j b
+  exact Internal.getElem_toDense_scalarEntries A i a j b
 
 /-- The entry `((i, a), (j, b))` of the expanded matrix is the component `(a, b)` of the block
 `A[i, j]`, for a scalar with `0 + v = v` (at `Float64` a stored `-0.0` reads back as `0.0`, see

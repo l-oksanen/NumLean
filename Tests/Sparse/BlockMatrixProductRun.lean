@@ -87,7 +87,7 @@ unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed 
     let D := CsrMatrix.toDense A
     let DE := CsrMatrix.toDense E
     check (A.nnz == inds.size && E.nnz == inds.size * (m * n)) s!"nnz ({tag})"
-    check (A.scalarEntries.nnz == inds.size * (m * n)) s!"expandedCoo nnz ({tag})"
+    check (A.scalarEntries.nnz == inds.size * (m * n)) s!"scalarEntries nnz ({tag})"
     for i in List.finRange nOuter do
       for j in List.finRange nInner do
         -- the stored position of `(i, j)`, if any: the model

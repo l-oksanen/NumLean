@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.CsrMatrix
+public import NumLean.Sparse.BlockMatrixProduct
 public import NumLean.Index.Internal.FlatPosition
 public import NumLean.SmallTensor.Convert
 public import NumLean.SmallTensor.ConvertLemmas
@@ -8,13 +8,12 @@ public import NumLean.SmallTensor.ConvertLemmas
 /-!
 # The scalar entries of a block matrix
 
-`expandedCoo A` is the term of `CsrMatrix.scalarEntries A` (`Sparse/BlockMatrixProduct.lean`, definitionally
-equal), stated here, below tier 1, so that the specification of `CsrMatrix.expandBlocks` (`ExpandSpec.lean`) can
-be proved before tier 1 imports it. It lists the scalars of the blocks of `A : CsrMatrix (SmallTensor R h(m, n)) I J` as a
-`CooTensor` over `(I × Fin m) × (J × Fin n)`: the entry `e = k * (m * n) + a * n + b` is component `(a, b)`
-of the block `k`, so the values are the flat storage of `A.values` (the block sparse row layout, see
-`SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat` in `SmallTensor/ConvertLemmas.lean`), without a copy, and the positions are computed from the linear positions of the
-blocks.
+Laws of `CsrMatrix.scalarEntries` (`Sparse/BlockMatrixProduct.lean`), the scalars of the blocks of
+`A : CsrMatrix (SmallTensor R h(m, n)) I J` as a `CooTensor` over `(I × Fin m) × (J × Fin n)`: the entry
+`e = k * (m * n) + a * n + b` is component `(a, b)` of the block `k`, so the values are the flat storage of
+`A.values` (the block sparse row layout, see `SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat` in
+`SmallTensor/ConvertLemmas.lean`), without a copy, and the positions are computed from the linear positions of
+the blocks: `nnz_scalarEntries`, `getElem_indices_scalarEntries`, `getElem_values_scalarEntries`.
 -/
 
 @[expose] public section
@@ -24,35 +23,23 @@ namespace NumLean
 open Tensor FinHTuple
 open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
-namespace Internal
+namespace CsrMatrix.Internal
+
+open NumLean.Internal
 
 variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {Ks : Type} [ArrayType Ks R]
   [HasDefaultFlatRepr R Ks] {I J : Type} {nI nJ : Nat} [IndexType I nI] [IndexType J nJ] {m n : Nat}
 
-/-- The scalars of the blocks of `A` as a `CooTensor` over `(I × Fin m) × (J × Fin n)`: `A.nnz * (m * n)`
-entries, the entry `k * (m * n) + a * n + b` being the component `(a, b)` of the block `k`, at the
-row-major position `blockPosition nJ m n p a b` of `((i, a), (j, b))`, where `p` is the linear position
-of the block (`CompressedPattern.toLinear`, computed once). The values are the flat view of `A.values`,
-without a copy. -/
-def expandedCoo (A : CsrMatrix (SmallTensor R h(m, n)) I J) : CooTensor R ((I × Fin m) × (J × Fin n)) :=
-  let p := A.pattern.toLinear.indices
-  have hp := A.pattern.toLinear.bounded
-  ⟨A.nnz * (m * n),
-    IndexArray.ofFn (nI * m * (nJ * n))
-      (fun e => blockPosition nJ m n p[e.divNat] e.modNat.divNat.1 e.modNat.modNat.1)
-      (fun e => blockPosition_lt (hp _) e.modNat.divNat.2 e.modNat.modNat.2),
-    IndexArray.Lemmas.bounded_ofFn _ _ _, (Tensor.flat A.values : Tensor R (Fin (A.nnz * (m * n))))⟩
-
 variable (A : CsrMatrix (SmallTensor R h(m, n)) I J)
 
 /-- `A.nnz * (m * n)` entries. -/
-@[simp] theorem nnz_expandedCoo : (expandedCoo A).nnz = A.nnz * (m * n) := rfl
+@[simp] theorem nnz_scalarEntries : A.scalarEntries.nnz = A.nnz * (m * n) := rfl
 
 /-- The position of the entry `k * (m * n) + a * n + b`: that of `((i, a), (j, b))` for the block `k`
 at the linear position `p = A.pattern.toLinear.indices[k]`. -/
-theorem getElem_indices_expandedCoo (k a b : Nat) (hk : k < A.nnz) (ha : a < m) (hb : b < n) :
-    (expandedCoo A).indices[(⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt hk ha hb⟩ :
-        Fin (expandedCoo A).nnz)] =
+theorem getElem_indices_scalarEntries (k a b : Nat) (hk : k < A.nnz) (ha : a < m) (hb : b < n) :
+    A.scalarEntries.indices[(⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt hk ha hb⟩ :
+        Fin A.scalarEntries.nnz)] =
       blockPosition nJ m n (A.pattern.toLinear.indices[(⟨k, hk⟩ : Fin A.nnz)]) a b := by
   have hr : a * n + b < m * n := Nat.mul_add_lt_mul_of_lt_of_lt_right ha hb
   have hmn : 0 < m * n := Nat.pos_of_ne_zero fun h => by omega
@@ -70,10 +57,10 @@ theorem getElem_indices_expandedCoo (k a b : Nat) (hk : k < A.nnz) (ha : a < m) 
   rfl
 
 /-- The value of the entry `k * (m * n) + a * n + b` is the component `(a, b)` of the block `k`. -/
-theorem getElem_values_expandedCoo (k a b : Nat) (hk : k < A.nnz) (ha : a < m) (hb : b < n) :
-    (expandedCoo A).values[(⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt hk ha hb⟩ :
-        Fin (expandedCoo A).nnz)] = A.values[(⟨k, hk⟩ : Fin A.nnz)][a, b] :=
+theorem getElem_values_scalarEntries (k a b : Nat) (hk : k < A.nnz) (ha : a < m) (hb : b < n) :
+    A.scalarEntries.values[(⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt hk ha hb⟩ :
+        Fin A.scalarEntries.nnz)] = A.values[(⟨k, hk⟩ : Fin A.nnz)][a, b] :=
   (SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat A.values ⟨k, hk⟩ a b ha hb).symm
 
-end Internal
+end CsrMatrix.Internal
 end NumLean
