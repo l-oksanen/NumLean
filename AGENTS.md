@@ -213,12 +213,12 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Sparse/CsrCscConversion.lean`: CSR ↔ CSC: `transpose` and the conversions
   - `Sparse/CsrMatrix.lean`: `CsrMatrix X I J`: a matrix in compressed sparse row layout
   - `Sparse/SparseMatrixDiagonal.lean`: The diagonal of a square sparse matrix
-  - `Sparse/SparseMatrixMathlib.lean`: A sparse matrix as a Mathlib matrix
   - `Sparse/SparseMatrixProduct.lean`: Products of a sparse matrix with scalar entries and a dense tensor
   - `Sparse/SparseMatrixSubmatrix.lean`: The submatrix of a sparse matrix by selections of rows and columns
   - `Sparse/SparseMatrixSymmetry.lean`: Symmetry of a square sparse matrix
   - `Sparse/SparseVector.lean`: `SparseVector X I`: a vector with stored entries at some of its positions
   - `Sparse/SparseVectorPattern.lean`: `SparseVector.Pattern n`: the positions of the stored entries
+  - `Sparse/Bridge/`: tier 2, 2 files
   - `Sparse/Internal/`: tier 3, 63 files
     - `Sparse/Internal/BlockMatrixProduct/`: tier 3, 10 files
     - `Sparse/Internal/Compressed/`: tier 3, 5 files

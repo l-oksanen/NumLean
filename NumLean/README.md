@@ -123,7 +123,7 @@ against it.
     (`BlockMatrixProduct.lean`);
   * `diagonal` (`SparseMatrixDiagonal.lean`), `submatrix` (`SparseMatrixSubmatrix.lean`), and `IsSymmetric`, `isSymmetric`
     and `symmetryDefect` (`SparseMatrixSymmetry.lean`);
-  * `SparseMatrixMathlib.lean` is the bridge to Mathlib: the matrix of `A` is `Tensor.matrixEquiv (toDense A)`, and
+  * `Bridge/Matrix.lean` is the bridge to Mathlib: the matrix of `A` is `Tensor.matrixEquiv (toDense A)`, and
     `matVecMulLinearMap` is `A *ᵥ ·` as a linear map.
 * **The shared machinery is in other topics.** The radix sort `Tensor.radixSort?` (`Tensor/RadixSort.lean`), the offsets
   `Tensor.countOffsets` (`Tensor/Indirect.lean`), the gather through an index table `Tensor.gatherAt` (`Tensor/Indirect.lean`), and

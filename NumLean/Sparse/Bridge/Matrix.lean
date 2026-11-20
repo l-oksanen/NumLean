@@ -15,7 +15,7 @@ The matrix of a sparse `A : CsrMatrix R I J` (or `CscMatrix R I J`) with scalar 
 `Tensor.matrixEquiv (toDense A) : Matrix I J R`. This file adds no `toMatrix` definition: `matrixEquiv`
 and `Tensor.linearEquivFun` are the bridge, and the theorems below say how the operations of `A` read on it.
 
-* `matrixEquiv_toDense_apply`: the entry `(i, j)` of the matrix is `A[(i, j)]`;
+* `matrixEquiv_toDense_apply`: the entry `(i, j)` of the matrix is `A[i, j]`;
 * `matrixEquiv_mulVec`, `matrixEquiv_vecMul`, `matrixEquiv_mul`: the products `A *ᵥ x`, `x *ᵥ A` and
   `A *ᵥ B` are `Matrix.mulVec`, `Matrix.vecMul` and `*` of the matrix (a vector `x` is read as
   `Tensor.linearEquivFun x : J → R`);
@@ -31,7 +31,7 @@ and `Tensor.linearEquivFun` are the bridge, and the theorems below say how the o
 Mathlib's products are written `Matrix.mulVec` and `Matrix.vecMul` rather than `*ᵥ`, because `*ᵥ` is
 NumLean's `VMul` here. `Tensor.Lemmas.matrixEquiv_mulVec` etc. are referred to by their full names,
 since the local names of the same shape shadow them. The facts at `ℝ` are in
-`SparseMatrixMathlibLemmas.lean`. Entries are scalars; block matrices are out of scope.
+`Bridge/PosDef.lean`. Entries are scalars; block matrices are out of scope.
 -/
 
 @[expose] public section
@@ -61,9 +61,9 @@ end SparseVector.Lemmas.Pattern
 
 namespace CsrMatrix
 
-/-- The entry `(i, j)` of the matrix of `A` is `A[(i, j)]`. -/
+/-- The entry `(i, j)` of the matrix of `A` is `A[i, j]`. -/
 @[simp] theorem Lemmas.matrixEquiv_toDense_apply (A : CsrMatrix R I J) (i : I) (j : J) :
-    Tensor.matrixEquiv (toDense A) i j = A[(i, j)] := by
+    Tensor.matrixEquiv (toDense A) i j = A[i, j] := by
   rw [Tensor.Lemmas.matrixEquiv_apply]; exact Lemmas.getElem_toDense A i j
 
 /-- `A *ᵥ x` is `Matrix.mulVec` of the matrix of `A`. -/
@@ -127,9 +127,9 @@ end CsrMatrix
 
 namespace CscMatrix
 
-/-- The entry `(i, j)` of the matrix of `A` is `A[(i, j)]`. -/
+/-- The entry `(i, j)` of the matrix of `A` is `A[i, j]`. -/
 @[simp] theorem Lemmas.matrixEquiv_toDense_apply (A : CscMatrix R I J) (i : I) (j : J) :
-    Tensor.matrixEquiv (toDense A) i j = A[(i, j)] := by
+    Tensor.matrixEquiv (toDense A) i j = A[i, j] := by
   rw [Tensor.Lemmas.matrixEquiv_apply]; exact Lemmas.getElem_toDense A i j
 
 /-- `A *ᵥ x` is `Matrix.mulVec` of the matrix of `A`. -/

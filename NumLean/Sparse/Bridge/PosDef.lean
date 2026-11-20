@@ -1,7 +1,7 @@
 module
 
 public import Mathlib.LinearAlgebra.Matrix.PosDef
-public import NumLean.Sparse.SparseMatrixMathlib
+public import NumLean.Sparse.Bridge.Matrix
 
 /-!
 # A sparse matrix as a Mathlib matrix: the facts at `ℝ`
@@ -9,7 +9,7 @@ public import NumLean.Sparse.SparseMatrixMathlib
 Statements against Mathlib's `dotProduct` (`⬝ᵥ`) of `Tensor.linearEquivFun x`, for `CsrMatrix` and
 `CscMatrix` with scalar entries, in terms of the matrix `Tensor.matrixEquiv (toDense A)`:
 
-* `dotProduct_matVecMul_eq_sum`: `xᵀ (A y) = ∑ i, ∑ j, x[i] * A[(i, j)] * y[j]`, for a commutative ring;
+* `dotProduct_matVecMul_eq_sum`: `xᵀ (A y) = ∑ i, ∑ j, x[i] * A[i, j] * y[j]`, for a commutative ring;
 * at `ℝ`, `isHermitian_of_isSymmetric`: a symmetric `A` has a Hermitian matrix;
 * `dotProduct_matVecMul_comm`: if the matrix is Hermitian, `A *ᵥ ·` is symmetric for `dotProduct`, which is
   the symmetry of `matVecMulLinearMap` (`coe_matVecMulLinearMap`);
@@ -28,10 +28,10 @@ variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [CommRing R] [
 
 namespace CsrMatrix
 
-/-- `xᵀ (A y)` is `∑ i, ∑ j, x[i] * A[(i, j)] * y[j]`. -/
+/-- `xᵀ (A y)` is `∑ i, ∑ j, x[i] * A[i, j] * y[j]`. -/
 theorem Lemmas.dotProduct_matVecMul_eq_sum (A : CsrMatrix R I I) (x y : Tensor R I) :
     Tensor.linearEquivFun x ⬝ᵥ Tensor.linearEquivFun (A *ᵥ y) =
-      ∑ i : I, ∑ j : I, x[i] * A[(i, j)] * y[j] := by
+      ∑ i : I, ∑ j : I, x[i] * A[i, j] * y[j] := by
   rw [Lemmas.matrixEquiv_mulVec]
   simp [dotProduct, Matrix.mulVec, Finset.mul_sum, mul_assoc]
 
@@ -76,10 +76,10 @@ end CsrMatrix
 
 namespace CscMatrix
 
-/-- `xᵀ (A y)` is `∑ i, ∑ j, x[i] * A[(i, j)] * y[j]`. -/
+/-- `xᵀ (A y)` is `∑ i, ∑ j, x[i] * A[i, j] * y[j]`. -/
 theorem Lemmas.dotProduct_matVecMul_eq_sum (A : CscMatrix R I I) (x y : Tensor R I) :
     Tensor.linearEquivFun x ⬝ᵥ Tensor.linearEquivFun (A *ᵥ y) =
-      ∑ i : I, ∑ j : I, x[i] * A[(i, j)] * y[j] := by
+      ∑ i : I, ∑ j : I, x[i] * A[i, j] * y[j] := by
   rw [Lemmas.matrixEquiv_mulVec]
   simp [dotProduct, Matrix.mulVec, Finset.mul_sum, mul_assoc]
 

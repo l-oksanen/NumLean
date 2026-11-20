@@ -5,8 +5,8 @@ public import NumLean
 
 @[expose] public section
 
-/-! Compile-time examples of the bridge to Mathlib (`SparseMatrixMathlib.lean`,
-`SparseMatrixMathlibLemmas.lean`): every theorem of SciLeanFEM's `Assembly/Internal/Spec/CSR.lean`,
+/-! Compile-time examples of the bridge to Mathlib (`Bridge/Matrix.lean`,
+`Bridge/PosDef.lean`): every theorem of SciLeanFEM's `Assembly/Internal/Spec/CSR.lean`,
 `entry_ofTriples` of `Spec/OfTriples.lean` and `eliminate_b_apply` of `Spec/Eliminate.lean`, restated for
 `A : CsrMatrix ℝ (Fin n) (Fin n)` and closed by one theorem of the library or a few lines. `A.toMatrix` is
 `Tensor.matrixEquiv (toDense A)`, `CSR.matVec A x` is `A *ᵥ x`, `CSR.diagonal A` is `A.diagonal`, `A.matVecLin` is
@@ -23,7 +23,7 @@ section Csr
 open CsrMatrix CsrMatrix.Lemmas
 
 -- `toMatrix_apply`: the matrix has the entries of `A`
-example (i j : Fin n) : Tensor.matrixEquiv (toDense A) i j = A[(i, j)] :=
+example (i j : Fin n) : Tensor.matrixEquiv (toDense A) i j = A[i, j] :=
   matrixEquiv_toDense_apply A i j
 
 -- `toDense_real`: the dense tensor reads the matrix

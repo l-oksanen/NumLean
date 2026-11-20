@@ -77,8 +77,8 @@ public import NumLean.Sparse.Internal.SparseVector.Sorted
 public import NumLean.Sparse.Internal.SparseVector.ToDense
 public import NumLean.Sparse.SparseMatrixDiagonal
 public import NumLean.Sparse.SparseMatrixDiagonalLemmas
-public import NumLean.Sparse.SparseMatrixMathlib
-public import NumLean.Sparse.SparseMatrixMathlibLemmas
+public import NumLean.Sparse.Bridge.Matrix
+public import NumLean.Sparse.Bridge.PosDef
 public import NumLean.Sparse.SparseMatrixProduct
 public import NumLean.Sparse.SparseMatrixProductLemmas
 public import NumLean.Sparse.SparseMatrixSubmatrix
@@ -105,10 +105,10 @@ specification.
   scalar entries and with small-tensor blocks.
 * `SparseMatrixDiagonal.lean`, `SparseMatrixSubmatrix.lean`, `SparseMatrixSymmetry.lean`: the diagonal, the
   submatrix by selections of rows and columns, and symmetry of a square sparse matrix.
-* `SparseMatrixMathlib.lean`: a sparse matrix as a Mathlib matrix.
+* `Bridge/Matrix.lean`: a sparse matrix as a Mathlib matrix.
 
 The lemmas are in `SparseVectorLemmas.lean`, `CooTensorLemmas.lean`, `CsrMatrixLemmas.lean`,
-`CscMatrixLemmas.lean`, `SparseMatrixSymmetryLemmas.lean` and `SparseMatrixMathlibLemmas.lean`. `Internal/` has
+`CscMatrixLemmas.lean`, `SparseMatrixSymmetryLemmas.lean` and `Bridge/PosDef.lean`. `Internal/` has
 the reference definitions and kernels behind the operations, their dispatch on the index storage and their
 specifications.
 
