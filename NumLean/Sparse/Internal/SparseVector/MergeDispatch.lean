@@ -3,16 +3,16 @@ module
 public import NumLean.Sparse.SparseVector.Pattern
 public import NumLean.Sparse.SparseVector.PatternLemmas
 public import NumLean.Storage.Internal.IndexArray.WithStorage
-public import NumLean.Sparse.Internal.SparseVector.Add
-public import NumLean.Sparse.Internal.SparseVector.MergeSpec
-public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
+public import NumLean.Sparse.Internal.SparseVector.MergeFormula
+public import NumLean.Sparse.Internal.SparseVector.MergeKernelsSpec
+public import NumLean.Sparse.Internal.SparseVector.OfDenseDispatch
 public import NumLean.Tensor.Internal.Compressed.Entry
 
 /-!
 # `SparseVector.Internal.add`: the dispatch of the merge kernel
 
 `add px py xv yv` is the sum of the sparse vectors with the patterns `px`, `py` and the values `xv`, `yv`. Its
-meaning (`addFormula`) is the model `mergeList` (`Internal/SparseVector/Add.lean`) of the merge of the entries
+meaning (`addFormula`) is the model `mergeList` (`Internal/SparseVector/MergeFormula.lean`) of the merge of the entries
 of the two vectors: the pattern is the sorted union `px.union py` (the keys of the merge,
 `map_fst_mergeList_entries`) and the values are those of the merge, in order (`addValues`). At a position of
 the union the value is the sum of the entries of the two vectors (`entry_addValues`, from
@@ -25,9 +25,9 @@ the union the value is the sum of the entries of the two vectors (`entry_addValu
 * the outer `withStorage` on `px.indices` applies one call, `addInner`, which takes the store of `px.indices`
   and its link, and the exactness `hκ` of `κ`; its `withStorage` on `py.indices` applies one call, `addArray`,
   at each of the 9 pairs of storages;
-* `addArray` runs the merge kernel (`Internal/SparseVector/Merge.lean`) and falls back to the formula where it
+* `addArray` runs the merge kernel (`Internal/SparseVector/MergeKernels.lean`) and falls back to the formula where it
   gives `none` (a size that does not fit a `USize`). The kernel's specification (`mergeKernel_spec`,
-  `MergeSpec.lean`) says that the entries of its result are `mergeList` of the entries of the inputs, with the
+  `MergeKernelsSpec.lean`) says that the entries of its result are `mergeList` of the entries of the inputs, with the
   links of both stores. The sortedness and bound of the resulting pattern follow from it
   (`sorted_bounded_of_entries_eq_mergeList`), so no proof by assumption is used, and so does its equality with the
   formula (`eq_addFormula_of_entries`, `addArray_eq`); each level is the formula (`addInner_eq`, by

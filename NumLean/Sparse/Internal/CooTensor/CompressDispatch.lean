@@ -3,7 +3,7 @@ module
 public import NumLean.Sparse.Internal.CooTensor.CompressKernel
 public import NumLean.Sparse.Internal.CooTensor.Compress
 public import NumLean.Storage.Internal.IndexArray.WithStorage
-public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
+public import NumLean.Sparse.Internal.SparseVector.OfDenseDispatch
 
 /-!
 # `CooTensor.Internal.compress`: the dispatch of the compression kernel

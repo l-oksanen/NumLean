@@ -1,13 +1,13 @@
 module
 
-public import NumLean.Sparse.Internal.SparseVector.Merge
+public import NumLean.Sparse.Internal.SparseVector.MergeKernels
 public import NumLean.Storage.Internal.IndexArray.WithStorage
-public import NumLean.Sparse.Internal.SparseVector.Add
+public import NumLean.Sparse.Internal.SparseVector.MergeFormula
 
 /-!
 # The merge loop of `SparseVector.add`: its specification
 
-`mergeLoop` (`Internal/SparseVector/Merge.lean`) is a two-pointer pass over two stores of keys and their
+`mergeLoop` (`Internal/SparseVector/MergeKernels.lean`) is a two-pointer pass over two stores of keys and their
 flat values. This file states what it computes, on the stores, the flat data and `Nat` keys, without
 `SparseVector`:
 
@@ -15,7 +15,7 @@ flat values. This file states what it computes, on the stores, the flat data and
   are kept and component `size out + c` is `src[off + c]`. At the width `nX`, `ArrayType.Internal.get_pushBlock_flat_lt` and
   `ArrayType.Internal.get_pushBlock_flat_size` read it by blocks (`HasFlatRepr.get`): earlier blocks are unchanged and the
   new block is the block of `src` at `off`.
-* `mergeList` (`Internal/SparseVector/Add.lean`): the merge of two lists of (key, value), with the branch order
+* `mergeList` (`Internal/SparseVector/MergeFormula.lean`): the merge of two lists of (key, value), with the branch order
   of `mergeLoop`, the model of the loop.
 * `entryList s v hv`: the (key, value) list of a store `s` and its flat values `v`: the keys `IndexInteger.toList s`
   (`Storage/IndexIntegerLemmas.lean`; entry `j` is `toNat (uget s j)`, `toNat_uget`) zipped with the blocks of `v`
@@ -29,9 +29,9 @@ flat values. This file states what it computes, on the stores, the flat data and
   The proof is an induction of its own (on the number of entries left): the loop has two pointers `i` and `j`, one of
   which moves at each step, so it is neither a range loop (`rangeLoop_eq_foldl`) nor a native fold.
 * `mergeKernel_spec`: the entries of a result `c` of `mergeKernel`, its indices `Quot.mk _ c.indices` with its
-  values (`entries`, `Add.lean`), are `mergeList` of the entries of the two inputs. Exact for every `X`:
+  values (`entries`, `MergeFormula.lean`), are `mergeList` of the entries of the two inputs. Exact for every `X`:
   one-sided values are copies and two-sided values are `X`'s `+`. No sortedness is assumed; for sorted inputs
-  the lemmas of `mergeList` in `Add.lean` give the sortedness, the keys and the values of the result.
+  the lemmas of `mergeList` in `MergeFormula.lean` give the sortedness, the keys and the values of the result.
 -/
 
 @[expose] public section

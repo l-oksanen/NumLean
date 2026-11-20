@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Sparse.Internal.SparseVector.ToDense
-public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
+public import NumLean.Sparse.Internal.SparseVector.ToDenseDispatch
+public import NumLean.Sparse.Internal.SparseVector.KernelsSpec
 public import NumLean.Storage.Internal.IndexArray.WithStorage
 public import NumLean.Tensor.Algebra.Module
 public import NumLean.Tensor.Algebra.ModuleLemmas

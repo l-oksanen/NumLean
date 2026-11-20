@@ -2,8 +2,8 @@ module
 
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
-public import NumLean.Sparse.Internal.SparseVector.Add
-public import NumLean.Sparse.Internal.SparseVector.OfDense
+public import NumLean.Sparse.Internal.SparseVector.MergeFormula
+public import NumLean.Sparse.Internal.SparseVector.OfDenseFormula
 public import NumLean.Sparse.Internal.SparseVector.Sorted
 
 /-!

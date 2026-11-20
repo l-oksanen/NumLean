@@ -3,7 +3,7 @@ module
 public import NumLean.Sparse.Internal.SparseMatrixProduct.Kernels
 public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 public import NumLean.Tensor.Internal.Flat
-public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
+public import NumLean.Sparse.Internal.SparseVector.KernelsSpec
 
 /-!
 # What the row kernel of the products computes

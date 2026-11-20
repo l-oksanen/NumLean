@@ -10,7 +10,7 @@ The meaning of `SparseVector.add` (`NumLean/Sparse/SparseVector.lean`) and of `S
 lists of (key, value) pairs, without `SparseVector`:
 
 * `mergeList A B`: the two-pointer merge of two lists of (key, value), with the branch order of the merge kernel
-  `mergeLoop` (`Internal/SparseVector/Merge.lean`): the smaller key first, an equal key once with the sum of the
+  `mergeLoop` (`Internal/SparseVector/MergeKernels.lean`): the smaller key first, an equal key once with the sum of the
   two values (`X`'s `+`), and the leftover of either side last. No sortedness is assumed.
 * For lists with strictly increasing keys: the keys of `mergeList A B` are strictly increasing
   (`pairwise_mergeList`), they are the keys of `A` and of `B` (`mem_keys_mergeList`), they do not depend on the

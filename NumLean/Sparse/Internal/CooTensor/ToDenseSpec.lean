@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.CooTensor.Kernels
 public import NumLean.Sparse.Internal.CooTensor.ToDense
-public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
+public import NumLean.Sparse.Internal.SparseVector.KernelsSpec
 public import NumLean.Storage.Internal.IndexArray.WithStorage
 
 /-!
@@ -12,7 +12,7 @@ public import NumLean.Storage.Internal.IndexArray.WithStorage
 whole `X` at a time (`HasFlatRepr.uget` and `uset` at the offset `indices[k] * nX`, in `ArrayType.Internal.blocksLoop`), through a table that may repeat
 a position. Its law is the sequential one, with no distinctness and no law of `X`: the entry `i` of the result
 is the fold, in table order, of `acc + vals[k]` over the entries `k` at the position `i`, from `0`
-(`getElem_scatterAddKernel`). It is the scatter lemma of `Internal/SparseVector/ScatterSpec.lean`
+(`getElem_scatterAddKernel`). It is the scatter lemma of `Internal/SparseVector/KernelsSpec.lean`
 (`scatter_obs_eq_foldl`) applied once to the unfolding of `blocksLoop`, at the level of whole `X`s: the state is the output array, the
 observation of a position `p` is the `X` at the offset `p * nX`, and the step `set` changes the observation of
 the position it writes and, on disjoint blocks, no other.

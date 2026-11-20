@@ -3,15 +3,15 @@ module
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Sparse.Internal.SparseVector.Kernels
-public import NumLean.Sparse.Internal.SparseVector.ToDense
-public import NumLean.Sparse.Internal.SparseVector.OfDense
-public import NumLean.Sparse.Internal.SparseVector.OfDenseSpec
+public import NumLean.Sparse.Internal.SparseVector.ToDenseDispatch
+public import NumLean.Sparse.Internal.SparseVector.OfDenseFormula
+public import NumLean.Sparse.Internal.SparseVector.OfDenseDispatch
 public import NumLean.Sparse.SparseVector.Pattern
 public import NumLean.Sparse.SparseVector.PatternLemmas
-public import NumLean.Sparse.Internal.SparseVector.Add
+public import NumLean.Sparse.Internal.SparseVector.MergeFormula
 public import NumLean.Sparse.Internal.SparseVector.MergeDispatch
 public import NumLean.Storage.HasFlatRepr.Lawful
-public import NumLean.Sparse.Internal.SparseVector.AxpySpec
+public import NumLean.Sparse.Internal.SparseVector.AxpyDispatch
 public import NumLean.Sparse.Internal.SparseVector.Dot
 public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Sparse.Internal.SparseVector.Get
@@ -119,7 +119,7 @@ instance : GetElem (SparseVector X I) I X (fun _ _ => True) where
 def toDense (x : SparseVector X I) : Tensor X I :=
   Tensor.ofFn fun i => x[i]
 
-/-- The run-time body of `toDense` (`Lemmas.toDense_eq_toDenseImpl`): the scatter kernel (`Internal/SparseVector/ToDense.lean`). -/
+/-- The run-time body of `toDense` (`Lemmas.toDense_eq_toDenseImpl`): the scatter kernel (`Internal/SparseVector/ToDenseDispatch.lean`). -/
 @[inline] def toDenseImpl (x : SparseVector X I) : Tensor X I :=
   Internal.toDense x.pattern x.values
 

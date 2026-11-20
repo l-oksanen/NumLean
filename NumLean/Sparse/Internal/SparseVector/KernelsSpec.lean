@@ -1,20 +1,158 @@
 module
 
-public import NumLean.Sparse.Internal.SparseVector.Kernels
-public import NumLean.Sparse.Internal.SparseVector.OfDense
-public import NumLean.Sparse.SparseVector.Pattern
+public import NumLean.Mathlib.Data.UInt
 public import NumLean.Storage.IndexIntegerLemmas
+public import NumLean.Sparse.Internal.SparseVector.Kernels
+public import NumLean.Sparse.Internal.SparseVector.OfDenseFormula
+public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 public import NumLean.Loop.Internal.RcoNative
 public import NumLean.Loop.Range.RcoLoops
 
 /-!
-# The compaction kernel of `SparseVector.ofDense`: its specification
+# What the kernels of `SparseVector` compute
+
+The specification of the shared kernels of `Internal/SparseVector/Kernels.lean`, in two sections: the scatter kernels
+(`scatterKernel` and `scatterAddKernel`, used by `SparseVector.toDense` and `axpy`, and by `CscMatrix.toDense`) and
+the compaction kernel (`compactKernel`, used by `SparseVector.ofDense`). The dispatch that runs them is in
+`ToDenseDispatch.lean`, `AxpyDispatch.lean` and `OfDenseDispatch.lean`.
+-/
+
+@[expose] public section
+
+namespace NumLean
+
+namespace SparseVector.Internal
+
+/-! ## The scatter kernels: what `scatterKernel` and `scatterAddKernel` compute
+
+A scatter kernel walks the entries `k < n` of an index table and changes the slot `idx k` of its state at each
+entry (a block copy, an addition). Its specification is the scatter of blocks of `ArrayType`:
+`ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks` (`NumLean/Storage/Scatter.lean`, laws in
+`NumLean/Storage/ScatterLemmas.lean`), which are proved from the scatter lemma `scatter_obs_eq_foldl` of
+`NumLean/Loop/Internal/RcoNative.lean`. The component-level scatter of blocks (`SparseVector.toDense`) and the
+scatter-add of `SparseVector.axpy` are the two kernels here; the scatter-add of `CooTensor.toDense` adds whole
+`X`s with `X`'s `+` at repeated positions, a different operation, and has its own loop. The facts, on the store,
+the flat data and `Nat` positions:
+
+* `getElem_scatterKernel`, `getElem_scatterKernel_eq_zero`: the read of `scatterKernel`, which
+  `SparseVector.toDense` and `CscMatrix.toDense` share. With pairwise distinct positions, the entry
+  at a stored position is the stored value; the entry at any other position is `0`.
+* `get_scatterAddKernel`: component `p * nX + c` of `scatterAddKernel` is the fold of the updates over the entries
+  `k` with `indices[k] = p`, with `K`'s `*` and `+` and the accumulator on the right.
+-/
+
+section Kernel
+
+open IndexInteger IndexArray.Internal
+open IndexType (toFin)
+
+universe u v
+
+variable {Ks : Type u} {K : Type v} [ArrayType Ks K] {ι : Type} [IndexInteger ι] {nnz : Nat}
+  {X : Type*} {I : Type*} {nX nI : Nat} [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]
+  [IndexType I nI] [Zero X]
+
+/-- A result of `scatterKernel` has passed the size test: no size or product wraps. -/
+theorem fit_of_scatterKernel_eq_some (s : Store ι) (hs : size s = nnz) (vals : Tensor X (Fin nnz))
+    (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) {d : Tensor X I}
+    (hd : scatterKernel s hs vals hb = some d) : Fits nX nI nnz := by
+  unfold scatterKernel at hd
+  split at hd
+  · assumption
+  · cases hd
+
+/-- Component `c` of the entry `i` of a result of `scatterKernel` is the fold of the writes of the
+component `c` of the stored values whose position is `i`, started at the component of `0`. -/
+private theorem getComp_scatterKernel (s : Store ι) (hs : size s = nnz)
+    (vals : Tensor X (Fin nnz))
+    (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) {d : Tensor X I}
+    (hd : scatterKernel s hs vals hb = some d) (i : I) (c : Nat) (hc : c < nX) :
+    HasFlatRepr.getComp (Ks := Ks) d[i] c hc =
+      Fin.foldl nnz (fun acc k =>
+          if toNat (uget s k.1.toUSize (toNat_toUSize_lt_size s nnz k.1 hs.ge
+              (fit_of_scatterKernel_eq_some s hs vals hb hd).2.2.2.2 k.2)) = (toFin i).1 then
+            ArrayType.get vals.data (k.1 * nX + c) (Tensor.Lemmas.lt_size_data vals (Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 hc))
+          else acc)
+        (HasFlatRepr.getComp (Ks := Ks) (0 : X) c hc) := by
+  have hfit := fit_of_scatterKernel_eq_some s hs vals hb hd
+  have hw : nX.toUSize.toNat = nX := USize.toNat_toUSize_of_lt nX hfit.1
+  unfold scatterKernel at hd
+  split at hd
+  · obtain rfl := Option.some.inj hd
+    rw [Tensor.Lemmas.getComp_getElem_eq_get]
+    refine (ArrayType.get_scatterBlocks vals.data nnz nX s hs vals.size_data _ _
+      ⟨hfit.1, by rw [(Tensor.replicate (X := X) (I := I) (0 : X)).size_data]; exact hfit.2.2.1,
+        hfit.2.2.2.1, hfit.2.2.2.2⟩ (toFin i).1 c hc
+      ((Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 hc).trans_eq
+        (Tensor.replicate (X := X) (I := I) (0 : X)).size_data.symm)).trans ?_
+    congr 1
+    exact HasFlatRepr.array_get_replicate nI 0 _ c (toFin i).2 hc
+  · cases hd
+
+/-- **The read of `scatterKernel`.** When the positions of `s` are pairwise distinct, the entry `i` of
+a result of `scatterKernel` is the stored value of the entry `k` whose position is `i`. -/
+theorem getElem_scatterKernel (s : Store ι) (hs : size s = nnz) (vals : Tensor X (Fin nnz))
+    (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) {d : Tensor X I}
+    (hd : scatterKernel s hs vals hb = some d)
+    (hdist : ∀ (k k' : USize) (hk : k.toNat < size s) (hk' : k'.toNat < size s),
+      toNat (uget s k hk) = toNat (uget s k' hk') → k = k')
+    (i : I) (k : USize) (hk : k.toNat < size s) (hki : toNat (uget s k hk) = (toFin i).1) :
+    d[i] = vals[(⟨k.toNat, hs ▸ hk⟩ : Fin nnz)] := by
+  have hn := (fit_of_scatterKernel_eq_some s hs vals hb hd).2.2.2.2
+  apply HasFlatRepr.ext (Ks := Ks)
+  intro c hc
+  rw [getComp_scatterKernel s hs vals hb hd i c hc, Tensor.Lemmas.getComp_getElem_eq_get]
+  refine (Fin.foldl_write_of_eq _ (fun k : Fin nnz => ArrayType.get vals.data (k.1 * nX + c)
+    (Tensor.Lemmas.lt_size_data vals (Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 hc))) _ _ ⟨k.toNat, hs ▸ hk⟩ ?_ ?_).trans rfl
+  · intro a b hab
+    have hab' := hdist _ _ _ _ hab
+    exact Fin.ext (by
+      rw [← USize.toNat_toUSize_of_lt a.1 (Nat.lt_trans a.2 hn),
+        ← USize.toNat_toUSize_of_lt b.1 (Nat.lt_trans b.2 hn), hab'])
+  · exact (congrArg toNat (uget_congr s (USize.ofNat_toNat (x := k)) _ hk)).trans hki
+
+/-- **The read of `scatterKernel` off the positions.** The entry `i` of a result of `scatterKernel`
+is `0` when no position of `s` is `i`. -/
+theorem getElem_scatterKernel_eq_zero (s : Store ι) (hs : size s = nnz)
+    (vals : Tensor X (Fin nnz))
+    (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) {d : Tensor X I}
+    (hd : scatterKernel s hs vals hb = some d) (i : I)
+    (hi : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) ≠ (toFin i).1) :
+    d[i] = 0 := by
+  apply HasFlatRepr.ext (Ks := Ks)
+  intro c hc
+  rw [getComp_scatterKernel s hs vals hb hd i c hc]
+  exact Fin.foldl_write_of_forall_ne _ _ _ _ fun k => hi _ _
+
+omit [Zero X] in
+/-- **The law of `scatterAddKernel`.** Component `p * nX + c` of the result is the fold, in table order, of
+`a * vals[k * nX + c] + acc` over the entries `k` whose position is `p`, started at the component of `y`:
+`scatterAddKernel` adds componentwise with `K`'s `*` and `+`, and the accumulator on the right of the sum. -/
+theorem get_scatterAddKernel [Mul K] [Add K] (a : K) (s : Store ι) (hs : size s = nnz)
+    (vals : Tensor X (Fin nnz))
+    (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) (hfit : Fits nX nI nnz)
+    (y : Tensor X I) (p : Nat) (hp : p < nI) (c : Nat) (hc : c < nX) :
+    ArrayType.get (scatterAddKernel a s hs vals hb hfit y).data (p * nX + c)
+        (Tensor.Lemmas.lt_size_data (scatterAddKernel a s hs vals hb hfit y) (Nat.mul_add_lt_mul_of_lt_of_lt_right hp hc)) =
+      Fin.foldl nnz (fun acc k =>
+          if toNat (uget s k.1.toUSize (toNat_toUSize_lt_size s nnz k.1 hs.ge hfit.2.2.2.2 k.2)) = p then
+            a * ArrayType.get vals.data (k.1 * nX + c) (Tensor.Lemmas.lt_size_data vals (Nat.mul_add_lt_mul_of_lt_of_lt_right k.2 hc)) + acc
+          else acc)
+        (ArrayType.get y.data (p * nX + c) (Tensor.Lemmas.lt_size_data y (Nat.mul_add_lt_mul_of_lt_of_lt_right hp hc))) := by
+  exact ArrayType.get_scatterAddBlocks vals.data nnz nX s hs vals.size_data y.data _
+    ⟨hfit.1, by rw [y.size_data]; exact hfit.2.2.1, hfit.2.2.2.1, hfit.2.2.2.2⟩ a p c hc
+    ((Nat.mul_add_lt_mul_of_lt_of_lt_right hp hc).trans_eq y.size_data.symm)
+
+end Kernel
+
+
+/-! ## The compaction kernel of `SparseVector.ofDense`: its specification
 
 `compactKernel κ x` (`Internal/SparseVector/Kernels.lean`) walks the positions `k < nI` of a dense tensor `x`
 once, and for each position whose entry is not `0` pushes the position (as an entry of `κ`) onto a store and
 the entry (one whole `X`, `HasFlatRepr.push`) onto the flat values. Its meaning is that the pushed positions
 are the kept positions `keptPositions nI q`, `q k = !(x[fromFin k] == 0)`, in increasing order, and the values
-are the entries there. This file proves it, stated on the dense tensor and the representation (the `Storage`
+are the entries there. This is proved here, stated on the dense tensor and the representation (the `Storage`
 of the indices and the flat values), without `SparseVector`:
 
 * `CompactsTo c x`: the number of entries of `c` is the number of kept positions, entry `j` of its indices is
@@ -29,20 +167,13 @@ The loop is the fold of its steps over the positions (`rangeLoop_eq_foldl`). The
 that pushes at the kept steps, so its list of values (`IndexInteger.toList`) is the kept positions
 (`toList_foldl_ite_push` at `Q := kept`); the values pushed at the same steps are the entries there, block by block
 (`Fin.foldl_induction` over the steps with `HasFlatRepr.get_push_lt`/`get_push_eq`: after `j` steps, block `i` is the
-entry at the `i`-th kept position below `j`).
--/
+entry at the `i`-th kept position below `j`). -/
 
-@[expose] public section
-
-namespace NumLean
-
-namespace SparseVector.Internal
+section Compact
 
 open IndexInteger IndexArray.Internal
 
 universe u v
-
-section Compact
 
 variable {Ks : Type u} {K : Type v} [ArrayType Ks K] {X : Type*} {I : Type*} {nX nI : Nat}
   [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX] [IndexType I nI] [Zero X] [BEq X]
@@ -239,84 +370,6 @@ theorem compactStorage_spec (x : Tensor X I) (hfit : CompactFit nI nX) :
   · exact compactKernel_spec UInt32 x (fun m hm => toNat_ofNatUSize_uint32 h1 m hm) hfit
   · exact compactKernel_spec UInt64 x (fun m hm => toNat_ofNatUSize_uint64_of_le (Nat.le_of_lt hfit.1) m hm) hfit
   · exact compactKernel_spec Nat x (fun m _ => toNat_ofNatUSize_nat m _) hfit
-
-/-! ### `ofDense` -/
-
-/-- The kept positions of `x` as a sparse pattern and the values there, by the formula: the indices are
-`IndexArray.ofFn nI …` (the storage is chosen from the bound `nI`), the values are `Tensor.ofFn` of the kept
-entries. The meaning of `ofDense`, and its branch where the sizes do not fit a `USize`. `nospecialize`: it is the cold
-branch, called once, so that the compiled `ofDense` has no copy of it. -/
-@[noinline, nospecialize] def ofDenseFormula (x : Tensor X I) :
-    (p : Pattern nI) × Tensor X (Fin p.nnz) :=
-  let kept := keptOfDense x
-  ⟨⟨kept.length, keptIndices nI _, sorted_keptIndices nI _, bounded_keptIndices nI _⟩,
-    Tensor.ofFn fun j => x[(fromFin kept[j] : I)]⟩
-
-omit [Zero X] [BEq X] in
-/-- An array whose entries are the kept positions is sorted and bounded: the entries are strictly increasing
-(`pairwise_keptPositions`) and below `nI`. -/
-theorem sorted_bounded_of_entries (kept : List (Fin nI)) (hp : kept.Pairwise (· < ·)) (n : Nat)
-    (hn : n = kept.length) (a : IndexArray n) (ha : ∀ j : Fin n, a[j] = (kept[j.1]'(hn ▸ j.2)).1) :
-    a.Sorted 0 n ∧ a.Bounded nI := by
-  subst hn
-  refine ⟨fun i j _ hij _ => ?_, fun j => ?_⟩
-  · rw [ha, ha]
-    exact List.pairwise_iff_getElem.mp hp i j i.2 j.2 hij
-  · rw [ha]
-    exact (kept[j.1]).2
-
-omit [Zero X] [BEq X] in
-/-- Two sigma values of a pattern and its values are equal when the numbers of entries, the indices and the
-values agree entry by entry. -/
-theorem sigma_eq_of_entries {p q : Pattern nI} (v : Tensor X (Fin p.nnz)) (w : Tensor X (Fin q.nnz))
-    (hn : p.nnz = q.nnz)
-    (hi : ∀ j : Fin p.nnz, p.indices[j] = q.indices[(⟨j.1, hn ▸ j.2⟩ : Fin q.nnz)])
-    (hv : ∀ j : Fin p.nnz, v[j] = w[(⟨j.1, hn ▸ j.2⟩ : Fin q.nnz)]) :
-    (⟨p, v⟩ : (p : Pattern nI) × Tensor X (Fin p.nnz)) = ⟨q, w⟩ := by
-  obtain ⟨n, a, hs, hb⟩ := p
-  obtain ⟨m, b, hs', hb'⟩ := q
-  simp only at hn
-  subst hn
-  have hab : a = b := IndexArray.Lemmas.ext hi
-  subst hab
-  have hvw : v = w := Tensor.Lemmas.ext fun j => hv j
-  subst hvw
-  rfl
-
-/-- The kept positions and their entries, as a pattern and its values: the compaction kernel in the entry type
-that `nI` chooses, `compactStorage`, if the sizes fit a `USize` (`CompactFit`), and the formula otherwise. The indices are the
-store of the kernel, the values its flat data; sortedness and boundedness are proved from the spec of the kernel
-(`compactStorage_spec`): its positions are the kept ones, in increasing order. There is no input array of
-indices, and the loop counts with a `USize` and writes `ofNatUSize k`, exact in the width that `nI` chooses; the
-size test is `CompactFit` (`nI`, `nX` and `nI * nX` fit a `USize`). `SparseVector.ofDenseImpl`, the run-time body of
-`SparseVector.ofDense`, is this definition. -/
-@[inline] def ofDense (x : Tensor X I) : (p : Pattern nI) × Tensor X (Fin p.nnz) :=
-  if hI : CompactFit nI nX then
-    let c := compactStorage (Ks := Ks) x hI
-    let hc := compactStorage_spec (Ks := Ks) x hI
-    ⟨⟨c.nnz, (Quot.mk _ c.indices : IndexArray c.nnz),
-        (sorted_bounded_of_entries _ (pairwise_keptPositions nI _) c.nnz hc.nnz_eq _
-          fun j => hc.indices_get j.1 (hc.nnz_eq ▸ j.2)).1,
-        (sorted_bounded_of_entries _ (pairwise_keptPositions nI _) c.nnz hc.nnz_eq _
-          fun j => hc.indices_get j.1 (hc.nnz_eq ▸ j.2)).2⟩,
-      ⟨c.values, c.size_values⟩⟩
-  else ofDenseFormula x
-
-/-- `ofDense` is its formula. -/
-theorem ofDense_eq (x : Tensor X I) : ofDense (Ks := Ks) x = ofDenseFormula x := by
-  unfold ofDense
-  split
-  · rename_i hI
-    have hc := compactStorage_spec (Ks := Ks) x hI
-    refine sigma_eq_of_entries _ _ hc.nnz_eq (fun j => ?_) (fun j => ?_)
-    · refine (hc.indices_get j.1 (hc.nnz_eq ▸ j.2)).trans ?_
-      show _ = (keptIndices nI _)[(⟨j.1, _⟩ : Fin (keptPositions nI _).length)]
-      rw [getElem_keptIndices]
-      rfl
-    · refine (hc.values_get j.1 (hc.nnz_eq ▸ j.2)).trans ?_
-      rw [Tensor.Lemmas.getElem_ofFn]
-      rfl
-  · rfl
 
 end Compact
 

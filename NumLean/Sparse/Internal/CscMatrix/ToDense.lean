@@ -4,7 +4,7 @@ public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.Internal.CsrMatrix.ToDense
 public import NumLean.Storage.Internal.IndexArray.WithStorage
-public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
+public import NumLean.Sparse.Internal.SparseVector.KernelsSpec
 
 /-!
 # `CscMatrix`: the row-major positions of the stored entries

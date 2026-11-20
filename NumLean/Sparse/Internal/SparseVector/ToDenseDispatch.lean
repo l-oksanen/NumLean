@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.SparseVector.Pattern
 public import NumLean.Storage.Internal.IndexArray.WithStorage
-public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
+public import NumLean.Sparse.Internal.SparseVector.KernelsSpec
 
 /-!
 # `SparseVector.Internal.toDense`: the dispatch of the scatter kernel
@@ -18,7 +18,7 @@ at the position `i` (`toDenseFormula`), and its code is the template of `Storage
   assumption is used. On the store of `p.indices` its `some` result is the formula: a stored position is found
   by the search because the indices are sorted (`findSorted_eq_some_iff`), the entries are pairwise distinct for
   the same reason, and a position that is not stored is `0`. This is `getElem_scatterKernel` of
-  `ScatterSpec.lean`, so `toDenseArray_eq`, and by `withStorage_eq` `toDense_eq`.
+  `KernelsSpec.lean`, so `toDenseArray_eq`, and by `withStorage_eq` `toDense_eq`.
 -/
 
 @[expose] public section

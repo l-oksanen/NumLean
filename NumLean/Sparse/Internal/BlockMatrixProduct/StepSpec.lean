@@ -2,7 +2,7 @@ module
 
 public import NumLean.Sparse.Internal.BlockMatrixProduct.ScatterKernels
 public import NumLean.Tensor.Internal.Compressed.SegmentLoop
-public import NumLean.Sparse.Internal.SparseVector.ScatterSpec
+public import NumLean.Sparse.Internal.SparseVector.KernelsSpec
 
 /-!
 # The component laws of the block step

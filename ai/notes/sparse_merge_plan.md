@@ -1762,6 +1762,11 @@ s5 (same name, new file; all in `NumLean/Storage/Internal/IndexArray/`, namespac
 - `Dispatch.lean` → `WithStorage.lean`: `entry`, `uentry`, `uentry_eq`, `matchStorage`, `matchStorage_eq`, `matchStorage_wd`, `withStorage`, `withStorage_eq`, `get_wrap_eq_entry`, `toNat_uget_eq_entry`, `toNat_uget_lt_of_entry_lt`, `get_wrap_eq_toNat_uget`, `get_wrap_eq_toNat_uget_of_lt`, `entry_eq_toNat_uget`.
 - Stay in `Kernels.lean`: `foldlKernel`, `mapKernel`, `mapKernel32`, `mapKernel64`, `mapKernelNat`, `boundedKernel`, `sortedKernel`, `offsetsValidKernel`, `lowerBoundLoop`, `findSortedKernel`, `searchSorted`.
 
+s7 (same name, new file; namespace `SparseVector.Internal`, in `NumLean/Sparse/Internal/SparseVector/`):
+- `OfDenseSpec.lean` → `KernelsSpec.lean`: `keptOfDense`, `CompactsTo`, `keptNat`, `entryNat`, `getElem_fromFin_eq_get`, `map_keptOfDense`, `compactsTo_of_toList` (the last four private), `compactKernel_spec`, `compactStorage_spec`.
+- `OfDenseSpec.lean` → `OfDenseDispatch.lean` (the file keeps the name's role, the declarations stay): `ofDenseFormula`, `sorted_bounded_of_entries`, `sigma_eq_of_entries`, `ofDense`, `ofDense_eq`.
+- The renamed files move all their declarations: `ScatterSpec` → `KernelsSpec` (`fit_of_scatterKernel_eq_some`, `getElem_scatterKernel`, `getElem_scatterKernel_eq_zero`, `get_scatterAddKernel`), `OfDense` → `OfDenseFormula` (`keptPositions`, `keptIndices`, their laws), `ToDense` → `ToDenseDispatch`, `AxpySpec` → `AxpyDispatch`, `Merge` → `MergeKernels` (`MergeFits`, `mergeLoop`, `mergeKernel`), `MergeSpec` → `MergeKernelsSpec`, `Add` → `MergeFormula` (`mergeList` and the list model).
+
 #### 3. Moved, renamed and deleted files
 
 
@@ -1795,6 +1800,13 @@ s5: `Storage/Internal/IndexArray/` by the vocabulary of 4(b). `scripts/mv NumLea
 - Deleted: `Predicates.lean`, `Search.lean`. `Kernels.lean` keeps the loops only (no theorem, no formula). The folder has `Adjacent`, `Dispatch`, `Fits`, `Formula`, `Kernels`, `KernelsSpec`, `Raw`, `Storage`, `WithStorage`.
 - One proof changed: `lowerBoundLoop` (`Kernels.lean`) proved `lo + (hi - lo) / 2 < hi` from `toNat_midpoint`, a theorem that cannot stay in `Kernels.lean` (it must have no theorem and `KernelsSpec.lean` imports it), so the same argument is a local `have hmid` in the body (the statement of `toNat_midpoint`, the same proof). The definition is the same (the proof is erased).
 - Importers redirected: `Storage/IndexArray.lean` and `Storage.lean` (→ `Dispatch`; `Storage.lean` drops the three), `Sparse/Internal/SparseVector/Get.lean` (`Kernels` → `Dispatch`: it uses `findSorted_eq` and `toNat_searchSorted`), `Tensor/Internal/Compressed/SearchSegment.lean` (`Kernels` → `KernelsSpec`: `searchSorted` and `toNat_searchSorted`), and the other importers of the old `Dispatch` (in `Sparse/Internal/`, `Tensor/Internal/` and `Fits.lean`) (→ `WithStorage`). Docstrings that cite `Storage/Internal/IndexArray/Dispatch.lean` as the template now cite `WithStorage.lean`.
+
+s7: `NumLean/Sparse/Internal/SparseVector/` by the vocabulary of 4(b) (`scripts/mv`, then the `public import` lines rewritten by a perl pass of the same rule, because `scripts/mv` rewrites only lines that begin with `import`). Module names `NumLean.Sparse.Internal.SparseVector.X` → `…Y`:
+- `ScatterSpec` → `KernelsSpec` (which also takes the compaction-kernel laws of `OfDenseSpec`);
+- `OfDenseSpec` → `OfDenseDispatch` (after the split below);
+- `OfDense` → `OfDenseFormula`; `ToDense` → `ToDenseDispatch`; `AxpySpec` → `AxpyDispatch`;
+- `Merge` → `MergeKernels`; `MergeSpec` → `MergeKernelsSpec`; `Add` → `MergeFormula`.
+`Kernels`, `MergeDispatch`, `Get`, `GetEntry`, `Dot`, `Sorted` keep their names. No import cycle: `KernelsSpec` imports `OfDenseFormula` (for `keptPositions`), `OfDenseDispatch` imports `KernelsSpec`. Importers redirected outside the folder: `Sparse/SparseVector.lean`, `Sparse/SparseVector/Pattern.lean`, `Sparse.lean`, `Internal/CooTensor/{Compress,CompressDispatch,ToDenseSpec}.lean`, `Internal/CscMatrix/ToDense.lean`, `Internal/SparseMatrixProduct/KernelsSpec.lean`, `Internal/BlockMatrixProduct/StepSpec.lean`. Docstrings that named the old files: the folder's own files, `Internal/CooTensor/{CompressKernel,ToDenseSpec}.lean`, `Sparse/SparseVector.lean`, `Storage/Internal/Scatter.lean`.
 
 #### 4. Details settled in the phase
 

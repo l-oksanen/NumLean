@@ -18,7 +18,7 @@ offsets; what makes the offsets exact is a hypothesis of the loop, never a test 
   by those of `vals` at `src`, in place; `writeBlockLoop` and `addBlockLoop` are their loops over the components.
 * `pushBlock` appends the `w` elements of `src` at `off` to its output, one by one. It grows its output, where
   `writeBlock` writes into a destination of fixed size: a loop that does not know its count in advance (the merge
-  of two sparse vectors, `Sparse/Internal/SparseVector/Merge.lean`) pushes; with `writeBlock` it would need an
+  of two sparse vectors, `Sparse/Internal/SparseVector/MergeKernels.lean`) pushes; with `writeBlock` it would need an
   output of the largest size, `(p + q) * nX`, and a truncation.
 * `blocksLoop` applies a block operation to the entries `k` of an index table in order.
 
