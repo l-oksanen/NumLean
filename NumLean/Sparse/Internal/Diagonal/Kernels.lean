@@ -15,7 +15,7 @@ is the value component at `r * nX + j` when the base is below `nnz * nX` (the in
 the component `j` of `0` otherwise. The base carries the proof that a base below `nnz * nX` starts a
 whole block of the values, so no read is checked and nothing panics. The kernel returns `none` unless
 the sizes fit a `USize` (`DiagonalFit`), and the caller then runs the formula. The specification is
-`Internal/SparseMatrixDiagonal/KernelSpec.lean`.
+`Internal/Diagonal/KernelsSpec.lean`.
 -/
 
 @[expose] public section

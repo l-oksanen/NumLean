@@ -3052,6 +3052,22 @@ s4 (tests): `scripts/mv` in `Tests/Sparse/`: `SparseMatrixProduct{,Run,KernelsRu
 
 s6: `scripts/mv` in `Tensor/Internal/Compressed/`: `Positions.lean` → `Dispatch.lean` (`positionsFormula`, `positionsArray`, `positionsArrayNat`, `positionsInner`, `positionsInnerNat`, `positions` with their equations), `PositionsSpec.lean` → `KernelsSpec.lean` (what the expansion loops push). In `Tensor/Internal/GatherAt/`: `GatherAt.lean` → `Dispatch.lean`, `Spec.lean` → `KernelsSpec.lean`. Each file holds only its role, so no declaration moved; namespaces and declarations are unchanged. Module names `NumLean.Tensor.Internal.Compressed.{Positions,PositionsSpec}` → `…Compressed.{Dispatch,KernelsSpec}` and `NumLean.Tensor.Internal.GatherAt.{GatherAt,Spec}` → `…GatherAt.{Dispatch,KernelsSpec}`; importers (`Tensor.lean`, `Tensor/Indirect.lean`, `Sparse/Internal/Compressed/{Linear,CompressByInner}.lean`, `Sparse/Internal/SparseMatrixSubmatrix/Assembly.lean`) and the docstrings that named the old paths follow. `Compressed/{Kernels,Entry,Get,SearchSegment,SegmentLoop}.lean` and `GatherAt/Kernels.lean` keep their names.
 
+s11: `scripts/mv` of the folders `Sparse/Internal/SparseMatrixDiagonal/` → `Diagonal/`, `SparseMatrixSubmatrix/` → `Submatrix/`, `SparseMatrixSymmetry/` → `Symmetry/`; in `Diagonal/` and `Submatrix/` `Kernel.lean` → `Kernels.lean` and `KernelSpec.lean` → `KernelsSpec.lean`; in `Symmetry/` `Spec.lean` → `FoldLaws.lean` (the laws of the folds of `isSymmetric`/`symmetryDefect`). `Submatrix/Assembly`, `Dispatch`, `Formula`, `Rank`, `Segments` keep their names. Declarations are unchanged. `scripts/mv` does not rewrite `public import` lines, so the module names (`…Internal.SparseMatrix{Diagonal,Submatrix,Symmetry}.…`) and the docstring paths were rewritten by an exact-name substitution. Also, the benchmark namespace `Benchmarks.SparseBenchmark.SparseMatrixSelect` → `…Select` (`Benchmarks/SparseBenchmark.lean`), so that `git grep SparseMatrix` over `NumLean Tests Benchmarks scripts AGENTS.md` finds nothing.
+
+Final file lists (`git ls-files | grep -E '/(Kernel|KernelSpec|Spec|StepSpec)\.lean$'` prints nothing in these folders):
+
+- `Storage/Internal/IndexArray/`: Adjacent, Dispatch, Fits, Formula, Kernels, KernelsSpec, Raw, Storage, WithStorage.
+- `Tensor/Internal/Compressed/`: Dispatch, Entry, Get, Kernels, KernelsSpec, SearchSegment, SegmentLoop.
+- `Sparse/Internal/BlockProduct/`: Expand, FoldLaws, RowDispatch, RowKernels, RowKernelsSpec, ScatterDispatch, ScatterKernels, ScatterKernelsSpec.
+- `Sparse/Internal/Compressed/`: Dispatch, Formula, Kernels, KernelsSpec, Linear, Segment.
+- `Sparse/Internal/CooTensor/`: CompressDispatch, CompressFormula, Kernels, KernelsSpec, ToDenseDispatch, ToDenseFormula.
+- `Sparse/Internal/CscMatrix/`: Dispatch. `Sparse/Internal/CsrMatrix/`: Linear.
+- `Sparse/Internal/Diagonal/`: Dispatch, Kernels, KernelsSpec.
+- `Sparse/Internal/Product/`: FoldLaws, MatrixDispatch, MatrixKernels, MatrixKernelsSpec, RowDispatch, RowKernels, RowKernelsSpec, ScatterDispatch, ScatterKernels, ScatterKernelsSpec.
+- `Sparse/Internal/SparseVector/`: AxpyDispatch, Dot, Get, GetEntry, Kernels, KernelsSpec, MergeDispatch, MergeFormula, MergeKernels, MergeKernelsSpec, OfDenseDispatch, OfDenseFormula, Sorted, ToDenseDispatch.
+- `Sparse/Internal/Submatrix/`: Assembly, Dispatch, Formula, Kernels, KernelsSpec, Rank, Segments.
+- `Sparse/Internal/Symmetry/`: Dispatch, FoldLaws, Kernels, KernelsSpec.
+
 
 #### 4. Details settled in the phase
 

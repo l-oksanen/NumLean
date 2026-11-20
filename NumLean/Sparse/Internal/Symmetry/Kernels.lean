@@ -19,7 +19,7 @@ The loops are those of the segment walk (`CompressedPattern.Internal.segmentWalk
 `Tensor/Internal/Compressed/SegmentLoop.lean`): an outer `USize` loop over the segments with the end of each
 segment clamped to `nnz`, and an inner `USize` loop over the stored positions of the segment, whose step is
 `mirrorFoldStep`. The kernel is generic over the storages of the pointers and of the indices and returns
-`none` where `n + 1` or `nnz` does not fit a `USize`. Its specification is `Internal/SparseMatrixSymmetry/KernelsSpec.lean`: the result is
+`none` where `n + 1` or `nnz` does not fit a `USize`. Its specification is `Internal/Symmetry/KernelsSpec.lean`: the result is
 `CompressedLayout.foldStored` of `f acc v (L.get j o)`, exact for every `f`.
 
 ## The reads

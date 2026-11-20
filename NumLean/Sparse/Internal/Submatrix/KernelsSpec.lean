@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Kernel
-public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Segments
+public import NumLean.Sparse.Internal.Submatrix.Kernels
+public import NumLean.Sparse.Internal.Submatrix.Segments
 public import NumLean.Mathlib.Data.Fintype.BigOperators
 public import NumLean.Mathlib.Data.List.Filter
 public import NumLean.Tensor.Internal.CountOffsetsSpec

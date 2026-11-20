@@ -10,7 +10,7 @@ public import NumLean.Scalar.ROpsLemmas
 # When the symmetry check is true
 
 The check `isSymmetric` folds `acc && v == w` over the stored entries, `v` at `(o, n)` and `w` the mirrored
-entry `L.get n o` (`Internal/SparseMatrixSymmetry/Dispatch.lean`). This file says when that fold is `true`:
+entry `L.get n o` (`Internal/Symmetry/Dispatch.lean`). This file says when that fold is `true`:
 
 * `foldStored_and_eq_true_iff`: a fold of `acc && p o n v` from `true` is `true` iff every stored entry passes
   `p` (`foldl_and_eq_true_iff` for a `Fin.foldl`, `foldSegment_and_eq_true_iff` for a segment);

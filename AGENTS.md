@@ -220,11 +220,11 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Sparse/Internal/CooTensor/`: tier 3, 6 files
     - `Sparse/Internal/CscMatrix/`: tier 3, 1 file
     - `Sparse/Internal/CsrMatrix/`: tier 3, 1 file
+    - `Sparse/Internal/Diagonal/`: tier 3, 3 files
     - `Sparse/Internal/Product/`: tier 3, 10 files
-    - `Sparse/Internal/SparseMatrixDiagonal/`: tier 3, 3 files
-    - `Sparse/Internal/SparseMatrixSubmatrix/`: tier 3, 7 files
-    - `Sparse/Internal/SparseMatrixSymmetry/`: tier 3, 4 files
     - `Sparse/Internal/SparseVector/`: tier 3, 14 files
+    - `Sparse/Internal/Submatrix/`: tier 3, 7 files
+    - `Sparse/Internal/Symmetry/`: tier 3, 4 files
   - `Sparse/SparseVector/`: `SparseVector X I`: a vector with stored entries at some of its positions
     - `Sparse/SparseVector/Pattern.lean`: `SparseVector.Pattern n`: the positions of the stored entries
 - `Storage/`: Storage: packed arrays of scalars

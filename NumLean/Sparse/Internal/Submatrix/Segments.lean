@@ -1,8 +1,8 @@
 module
 
-public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Formula
+public import NumLean.Sparse.Internal.Submatrix.Formula
 public import NumLean.Mathlib.Data.Fintype.Fin
-public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Rank
+public import NumLean.Sparse.Internal.Submatrix.Rank
 
 /-!
 # The formula of the submatrix, segment by segment

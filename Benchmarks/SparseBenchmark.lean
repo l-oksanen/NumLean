@@ -427,7 +427,7 @@ def run (args : List String) : IO Unit := do
 
 end Benchmarks.SparseBenchmark.BlockProduct
 
-namespace Benchmarks.SparseBenchmark.SparseMatrixSelect
+namespace Benchmarks.SparseBenchmark.Select
 
 open Benchmarks.SparseBenchmark.Product
 
@@ -510,11 +510,11 @@ def run (args : List String) : IO Unit := do
   let g := if quick then 30 else 1000
   measure "laplace5" (laplace5 g) g runs
 
-end Benchmarks.SparseBenchmark.SparseMatrixSelect
+end Benchmarks.SparseBenchmark.Select
 
 /-- Benchmarks: `sparseBenchmark --lines [--blocks | --select] [--quick] [runs]`, run by
 `scripts/bench_sparse.sh spmv`, `bsrmv` (`--blocks`) or `select` (`--select`). -/
 def main (args : List String) : IO Unit :=
   if args.contains "--blocks" then Benchmarks.SparseBenchmark.BlockProduct.run args
-  else if args.contains "--select" then Benchmarks.SparseBenchmark.SparseMatrixSelect.run args
+  else if args.contains "--select" then Benchmarks.SparseBenchmark.Select.run args
   else Benchmarks.SparseBenchmark.Product.run args

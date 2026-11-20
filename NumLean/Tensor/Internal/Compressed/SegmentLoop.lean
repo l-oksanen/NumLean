@@ -17,7 +17,7 @@ each with its `load` and its `step`:
 * `rowMatrixKernel` and `scatterMatrixKernel` (`MatrixKernels.lean`): `load o :=` the block offset of the segment,
   the step `addScaledBlock`;
 * `blockProductKernel` and `blockScatterKernel` (`Sparse/Internal/BlockProduct/`): the block steps;
-* `mirrorFoldKernel` (`Sparse/Internal/SparseMatrixSymmetry/Kernels.lean`): `load o := o`, the step
+* `mirrorFoldKernel` (`Sparse/Internal/Symmetry/Kernels.lean`): `load o := o`, the step
   `f acc vals[k] w` with `w` read at the search of `o` in the segment `j`.
 
 Two kernels have the shape and keep loops of their own, recorded exceptions:

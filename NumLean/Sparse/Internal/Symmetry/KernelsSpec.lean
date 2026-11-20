@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.SparseMatrixSymmetry.Kernels
+public import NumLean.Sparse.Internal.Symmetry.Kernels
 public import NumLean.Sparse.Internal.Product.RowKernelsSpec
 
 /-!

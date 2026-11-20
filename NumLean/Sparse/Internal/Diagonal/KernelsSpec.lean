@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.SparseMatrixDiagonal.Kernel
+public import NumLean.Sparse.Internal.Diagonal.Kernels
 public import NumLean.Storage.IndexIntegerLemmas
 
 /-!

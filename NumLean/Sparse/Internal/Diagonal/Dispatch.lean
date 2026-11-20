@@ -2,7 +2,7 @@ module
 
 public import NumLean.Tensor.Compressed
 public import NumLean.Storage.Internal.IndexArray.WithStorage
-public import NumLean.Sparse.Internal.SparseMatrixDiagonal.KernelSpec
+public import NumLean.Sparse.Internal.Diagonal.KernelsSpec
 
 /-!
 # `CompressedLayout.Internal.diagonal`: the dispatch of the diagonal kernel
@@ -15,7 +15,7 @@ formula `diagonalFormula`, and its code is the two-input form of the template of
   and its link; its `withStorage` on the indices applies one call, `diagonalArray`, at each of the 9 pairs of
   storages. The size rule of each array (`n + 1` for the pointers, `nnz` for the indices) is that of
   `withStorage`;
-* `diagonalArray` runs the kernel (`Internal/SparseMatrixDiagonal/Kernel.lean`) and falls back to the formula
+* `diagonalArray` runs the kernel (`Internal/Diagonal/Kernels.lean`) and falls back to the formula
   where it gives `none` (a size does not fit a `USize`):
   `match diagonalKernel … with | some d => d | none => diagonalFormula L`. On the stores of `L` its `some`
   result is the formula (`getElem_diagonalKernel`), so each level is the formula (`diagonalArray_eq`,
@@ -28,7 +28,7 @@ stored indices of that row, `O(n log(row length))` for an `n × n` matrix, with 
 no dense matrix; the index width is chosen once per call, and the cold formula, used where a size does not fit a
 machine word, is `n` searches of `CompressedLayout.get`. The values are moved, not computed: the result is
 exact for every entry type with a flat representation, a stored `-0.0` is returned as `-0.0` and a missing entry
-is `0`. The kernel is `Internal/SparseMatrixDiagonal/Kernel.lean` (specification in `KernelSpec.lean`).
+is `0`. The kernel is `Internal/Diagonal/Kernels.lean` (specification in `KernelSpec.lean`).
 -/
 
 @[expose] public section

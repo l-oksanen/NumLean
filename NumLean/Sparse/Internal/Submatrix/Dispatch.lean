@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Storage.Internal.IndexArray.WithStorage
-public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Assembly
+public import NumLean.Sparse.Internal.Submatrix.Assembly
 
 /-!
 # `CompressedLayout.Internal.submatrix`: the dispatch of the submatrix kernel

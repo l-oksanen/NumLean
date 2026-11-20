@@ -2,7 +2,7 @@ module
 
 public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Storage.Internal.IndexArray.WithStorage
-public import NumLean.Sparse.Internal.SparseMatrixSymmetry.KernelsSpec
+public import NumLean.Sparse.Internal.Symmetry.KernelsSpec
 
 /-!
 # `CompressedLayout.Internal.mirrorFold`: the dispatch of the mirrored-entry fold
@@ -17,7 +17,7 @@ and its code is the two-input form of the template of `Storage/Internal/IndexArr
   and its link; its `withStorage` on the indices applies one call, `mirrorFoldArray`, at each of the 9 pairs
   of storages. The size rule of each array (`n + 1` for the pointers, `nnz` for the indices) is that of
   `withStorage`;
-* `mirrorFoldArray` runs the kernel (`Internal/SparseMatrixSymmetry/Kernels.lean`) and falls back to the
+* `mirrorFoldArray` runs the kernel (`Internal/Symmetry/Kernels.lean`) and falls back to the
   formula where it gives `none` (`n + 1` or `nnz` does not fit a `USize`). The bound of the indices that the
   kernel needs comes from `L.pattern.bounded` through the link of the store. On the stores of `L` its `some`
   result is the formula (`mirrorFoldKernel_eq`), so each level is the formula (`mirrorFoldArray_eq`,

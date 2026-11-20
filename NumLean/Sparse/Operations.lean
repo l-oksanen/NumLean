@@ -6,11 +6,11 @@ public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.SparseVector.PatternLemmas
 public import NumLean.Sparse.Internal.Compressed.Dispatch
-public import NumLean.Sparse.Internal.SparseMatrixDiagonal.Dispatch
-public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Formula
-public import NumLean.Sparse.Internal.SparseMatrixSubmatrix.Dispatch
-public import NumLean.Sparse.Internal.SparseMatrixSymmetry.Dispatch
-public import NumLean.Sparse.Internal.SparseMatrixSymmetry.Spec
+public import NumLean.Sparse.Internal.Diagonal.Dispatch
+public import NumLean.Sparse.Internal.Submatrix.Formula
+public import NumLean.Sparse.Internal.Submatrix.Dispatch
+public import NumLean.Sparse.Internal.Symmetry.Dispatch
+public import NumLean.Sparse.Internal.Symmetry.FoldLaws
 
 /-!
 # Operations on sparse matrices
@@ -88,7 +88,7 @@ end Convert
 For a square matrix, `A.diagonal : Tensor X I` is the dense vector of the entries `A[i, i]`
 (`Lemmas.getElem_diagonal`); an index with no stored diagonal entry has the entry `0`, so the entry type needs only
 `Zero`. Compiled code runs `diagonalImpl` (`@[csimp]`), one bisection per row, `O(n log(row length))`, described in
-`Internal/SparseMatrixDiagonal/Dispatch.lean`.
+`Internal/Diagonal/Dispatch.lean`.
 -/
 
 section Diagonal
@@ -159,7 +159,7 @@ are `SparseVector.Pattern`s, so rows and columns keep their order and are not re
 computed (`Lemmas.getElem_submatrix`). The checked form `A.submatrix? rows cols` takes `IndexArray`s and gives
 `none` unless they are patterns. `CscMatrix.submatrix` is the CSR one through `transpose`
 (`Lemmas.transpose_submatrix`). The definition is the formula; compiled code runs `submatrixImpl` (`@[csimp]`), the
-kernel of `Internal/SparseMatrixSubmatrix/`, described in `Dispatch.lean`.
+kernel of `Internal/Submatrix/`, described in `Dispatch.lean`.
 -/
 
 section Submatrix
