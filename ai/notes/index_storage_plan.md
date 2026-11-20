@@ -1,0 +1,221 @@
+# One index storage: `IndexArray` under `LookupMap`, `Ragged`, `Bucketed` and the sparse patterns (2026-11-20)
+
+NumLean stores arrays of natural-number indices in two ways. `Storage/IndexArray.lean` has `IndexArray n` (32-bit
+words, 64-bit words or `Nat`s behind a quotient; came with the sparse formats). `Tensor/Lookup.lean` and
+`Tensor/Indirect.lean` have raw `Buffer UInt64` fields: `LookupMap.table`, `Ragged.offsets`,
+`Bucketed.keys`/`permutation`/`inverse`/`offsets`, and the keys of `radixSort?` and `bucket?`. On top of the two
+storages the checked views are duplicated as well:
+
+- the `indices` of a `CompressedPattern` with their bound are a lookup map `nnz → nInner`, next to `LookupMap`;
+- the `pointers` of a `CompressedPattern` with `IndexArray.OffsetsValid` are the offsets of a `Ragged`, next to
+  `Tensor.OffsetsValid` (two definitions of the same structure);
+- `Tensor.gather` (through a `LookupMap`), `Tensor.gatherAt` and `IndexArray.gather` (through an `IndexArray`) and
+  the gather loops inside the sparse kernels are the same operation;
+- `countOffsets` (on `IndexArray`) re-implements the counting of `bucket?` (`bucketCounts`/`bucketOffsets`).
+
+This plan makes `IndexArray` the only index storage of the host side, builds the checked views once, states the
+sparse patterns with them, and then removes the repetition that is left inside `Sparse/Internal/`.
+
+Read first: `ai/skills/code-structure/SKILL.md` (binding for every file this plan writes or moves),
+`NumLean/Storage/Internal/IndexArray/WithStorage.lean` (the dispatch template, binding, see decision 1),
+`ai/notes/sparse_merge_gaps.md` (the open entries are the work lists of Phases 1 to 3; the entries deferred by
+decision 8 (1)(b) of `ai/notes/sparse_merge_plan.md` are exactly those written against a `Ragged` over
+`IndexArray`), and the Phase 5 and Phase 7 records of `ai/notes/sparse_merge_plan.md` (what was unified already and
+what was closed without unifying).
+
+## Decisions already taken (Tomáš)
+
+1. **The width stays hidden** (2026-11-20). `IndexArray n` remains the quotient over the 32-bit, 64-bit and `Nat`
+   storages; no type gets a width parameter, and the logic never sees a width. Every implementation that is
+   supposed to be fast splits on the storage **once, at the top level of the operation**, runs a kernel written
+   once over `IndexInteger`, and **proves that the result does not depend on the representative**. That is the
+   template of `WithStorage.lean` (`withStorage`/`matchStorage`, a cold named formula, a `@[specialize]` kernel,
+   its `_eq`, one call per branch, the two-input form for two arrays). New operations of this plan follow it
+   literally. No kernel reads entries through `x[i]` in its loop.
+2. **`IndexArray` is the only index storage on the host** (2026-11-16). `LookupMap m n` is an `IndexArray m` with
+   `Bounded n`; the tables of `Ragged` and `Bucketed` are `IndexArray`s; there is one `OffsetsValid`.
+3. **Per-element accessors pay one storage branch** (2026-11-16): `LookupMap.get`, `Ragged.start`/`finish`,
+   `Bucketed` entry reads. That is accepted; code that reads per element in a hot loop is to be written as a
+   kernel, which is the rule of this library anyway.
+4. **Scope** (2026-11-20, all four): one gather; one `OffsetsValid` and one counting kernel; the sparse patterns
+   stated with `LookupMap` and the offsets of `Ragged`; and the repetition inside `Sparse/Internal/` named by the
+   review of the merge (Phase 4 below).
+5. **The dispatch ladders stay per operation** (2026-11-19, step s21 of the merge plan, option B): the specialiser
+   defeats a combinator that takes the kernel as a function. No class-based combinator, no generated ladders. Phase 4
+   does not reopen this.
+6. **Host only.** NumLeanOpenCL is not touched and no device index type is designed here (the resident index
+   storage of the interface is a later design). `CLLookupMap` will read the table through `IndexArray.toBuffer`
+   at its bump; the generic gather keeps uploading the index table per call.
+7. **The right long-term form wins over churn** (2026-11-20). No type, signature, name or statement is kept as
+   it is in order to spare other code, in this repository or downstream. Where the new storage gives a better
+   form (a size in the type instead of a field, a hypothesis that is no longer needed, one type instead of two,
+   a clearer name), take it and list the change in the record; the number of uses that must follow is not an
+   argument. Existing forms are kept only when they are the better design.
+8. **Downstream is not bumped by this plan**: SciLean, SciLeanFEM, SciLeanFMM, SciLeanAMR, SciLeanGeometry,
+   NumLeanOpenCL. Phase 5 writes the record they are bumped from.
+9. **Benchmark budgets never stop the run** (2026-11-20): Rule 7.
+
+## Design fixed by this plan (the manager's proposal; a planner who finds it wrong stops with a `decision`)
+
+- **`Offsets nSegments nValues`** (name open to the naming rules; `Tensor/Indirect.lean` or its own file): an
+  `IndexArray (nSegments + 1)` with the one `OffsetsValid nValues` and last entry `nValues`. It is the `pointers`
+  of a `CompressedPattern` and the `offsets` of a `Ragged` and of a `Bucketed`.
+- **`Ragged X nSegments nValues`**: `values : X^[nValues]` and `offsets : Offsets nSegments nValues`. The number of
+  segments is in the type, as `nOuter` is in a `CompressedPattern` and `nBuckets` in a `Bucketed`, so a segment is
+  indexed by `Fin nSegments` and not by a `Fin` of a value-dependent count. `Ragged.mk?` takes an `IndexArray`.
+  The values and the rows of a compressed layout are then a `Ragged` (Phase 3 decides whether `CompressedLayout`
+  is defined through it or shares only `Offsets`, by which form gives the simpler statements).
+- **`LookupMap m n`**: `table : IndexArray m`, `bounded : table.Bounded n`. `ofFn` and `identity` lose the
+  hypothesis `n < 2 ^ 64` (the storage is chosen from the bound). `mk?` takes an `IndexArray m`; a `Buffer UInt32`
+  or `Buffer UInt64` enters through `IndexArray.ofBuffer` without a copy.
+- **`Bucketed nBuckets n`**: `keys`, `permutation`, `inverse : IndexArray n`, `offsets : Offsets nBuckets n`;
+  `sourceMap` is the permutation with its bound, no conversion.
+- **`CompressedPattern nOuter nInner`**: `pointers : Offsets nOuter nnz`, `indices : LookupMap nnz nInner` (plus the
+  sortedness fields it has). The fused kernels stay fused: the product kernels still walk segments and read the
+  gathered operand in one loop. What changes is that their characterising theorems are stated with the shared
+  vocabulary (`gather` through `indices`, the segment sum over `pointers`), from which the entry formulas follow.
+
+## Rules
+
+1. **Skill and layout.** `ai/skills/code-structure/SKILL.md` and `scripts/lint-layout.sh` hold after every step:
+   tier-1 files define and state, theorems are in `XLemmas.lean` in `<Type>.Lemmas`, kernels and proofs under
+   `Internal/` with the vocabulary `Kernels`, `KernelsSpec`, `Dispatch`, `Formula`. Types have standalone names,
+   operations use dot notation, no history words, no reference to a plan, phase, decision or gap entry in code,
+   tests, benchmarks or scripts.
+2. **Reuse before define; no transitional code.** A declaration replaced by this plan is deleted in the same
+   phase and its uses switch: no deprecated alias, no old name next to the new one, no shim between phases. Before
+   adding a helper, search NumLean and Mathlib. Every rename, signature change and deletion goes into the phase
+   record as a table row (old name and type, new name and type); Phase 5 builds the downstream record from them.
+3. **`x[i]` with a `Nat` index is the simp normal form**; accessors simp to `getElem`. Statements are readable:
+   named constants, `Prop` predicates instead of `= true`, the textbook form first (for a product: the sum).
+4. **Trusted code.** No new `implemented_by`, `extern`, `unsafe`, `unsafeCast` or `lcProof`.
+   `python3 -I scripts/check_trusted.py` passes against `scripts/trusted_allowlist.txt`; a count may go down
+   (update the line), never up. NumLean's existing `implemented_by` pairs for gather (`copyGatherImpl`) may be
+   replaced by kernels that are definitions; if one must stay, it keeps its line.
+5. **Mathlib is never compiled** (no `lake clean`, no `lake update`, nothing under `.lake`).
+6. **Kernels and benchmarks.** A step that changes a kernel, or what a kernel is specialised over, keeps the
+   properties its IR test asserts (the test may change the names it probes) and reruns the affected benchmark in a
+   gated run, appending to `perf/kernels/`. Existing: `scripts/bench_sparse.sh <spmv|bsrmv|select|access>` with
+   the budgets in `Benchmarks/CBaseline/sparse/`, and `Benchmarks/BucketBenchmark.lean`. Phase 1 adds the benchmark
+   `indirect` for what had none: `gather`, `scatterAdd`, `bucket?`, `radixSort?` through a 32-bit and a 64-bit
+   table against a plain C loop (`Benchmarks/CBaseline/indirect.c`, `indirect.budget`, run by
+   `scripts/bench_indirect.sh`). Its first gated run is made on master's code **before** the phase changes
+   anything, and that record is the baseline: the 64-bit path must not get slower beyond run-to-run noise, the
+   32-bit path must be no slower than the 64-bit one, and the budget is 1.5 times the C loop where master meets
+   it (where master does not, the limit is master's ratio rounded up to one decimal, as a regression check).
+7. **Benchmark budgets: no decision stop.** When a gated ratio is over its limit: rerun that benchmark once; if it
+   is still over, compare with the head of the previous phase (same day, same harness) and compare the IR of the
+   kernel. If the previous head measures the same within noise, or the IR is identical, the phase did not cause
+   it: set the limit to the measured ratio rounded up to one decimal, mark the kernel as a regression check with
+   the measured range and the date, add a line to "Budgets re-baselined" in the phase record, continue. If the
+   phase caused it, it is a finding of the step that changed the IR: fix it there or revert that change, as an
+   ordinary fix step. Other workflows run on this machine; ratios near a limit are noisy and that is no reason to
+   stop. A `decision` stop is right only for a change of a public statement or signature beyond what this plan
+   describes, for trusted code, and for the scope of the plan.
+8. **Float facts** stay order-independent; this plan states no identity that pins an evaluation order of floats.
+   The entry formulas of the products are stated over the algebraic classes they have today.
+9. **Tests.** Every compile-time test module is imported by `Tests.lean`; `lake build NumLeanAll Tests` has no
+   warnings and `lake test` passes after every phase; IR tests are in `Tests/IR/`.
+
+## Phase 1: Offsets and `LookupMap` on `IndexArray`; one gather, one scatter-add
+
+Workflow-step-build: changed
+
+1. Baseline: the `indirect` benchmark (Rule 6) with its C baseline and budget file, gated run on the unchanged code.
+2. `Offsets` with the one `OffsetsValid` (the `IndexArray` one; `Tensor.OffsetsValid`, `decideOffsetsValid`,
+   `offsetsValid?` on `Buffer UInt64` are deleted) and its lemma file. Gap entry "`Ragged.offsets` and
+   `Tensor.OffsetsValid` are fixed to `Buffer UInt64`".
+3. `LookupMap` on `IndexArray` (`Valid`/`decideValid` on a buffer go; `mk?` decides `Bounded` with the compiled
+   test `isBounded`). `get`, `ofFn`, `identity`, `comp` and their lemmas lose `n < 2 ^ 64`.
+   `comp` is a kernel (the two-input form), not an entry-wise `ofFn` through `get`.
+4. One gather: `Tensor.gather xs map` with the top-level split on the table and a kernel per width from one body
+   (gap entry "A gather through an index table of any width"). `Tensor.gatherAt`, `IndexArray.gather`,
+   `Tensor/Internal/GatherAt/` and `Tensor/Internal/IndexArrayGather.lean` are deleted and their uses in `Sparse/`
+   switch to `gather` through a `LookupMap` (built from the array and the bound they already have).
+5. One scatter-add: `Tensor.scatterAdd`/`View.scatterAdd` through the new `LookupMap` (gap entry "A scatter-add
+   through an index table"); `ArrayType.scatterAddBlocks` and the sparse scatter loops use one loop.
+
+Exit: build, tests, lint, trusted check; `git grep -n "Buffer UInt64" NumLean/Tensor/Lookup.lean` empty and no
+`gatherAt` left; `indirect` gated: gather and scatter-add within Rule 6; `spmv`, `bsrmv`, `select`, `access` gated
+(their kernels use the changed gather). Phase record with the table of Rule 2.
+
+## Phase 2: `Ragged`, `Bucketed`, counting and the radix sort on `IndexArray`
+
+Workflow-step-build: changed
+
+1. `Ragged X nSegments nValues` with `offsets : Offsets nSegments nValues`; `start`, `finish`, `segmentLength`,
+   `segmentIndex`, `segment` and their lemmas are restated on `Fin nSegments` (`segmentCount` goes).
+2. One counting kernel: `countOffsets` and the counting inside `bucket?` (`bucketCounts`/`bucketOffsets`,
+   `Tensor/Internal/BucketSort.lean`, `BucketCertificate.lean`, `CountOffsets*.lean`) become one kernel and one
+   spec (gap entry "Offsets from keys of any width, by counting"). The certificate check of `mk?`/`mkLinear?` stays
+   a compiled test.
+3. `Bucketed` and `bucket?` on `IndexArray` keys; `radixSort? bound keys` on `IndexArray` keys returning a
+   `LookupMap` (gap entry "A stable radix sort of keys below a bound"); `StableSortOf` is the one statement of
+   stability used by both.
+4. The `Ragged` entries that were deferred: the search in one segment from `USize` positions, "The segment of an
+   `IndexArray`, and a `Ragged` of sparse segments", "The segment of each value of a `Ragged`", "Runs of equal keys",
+   "A segmented selection of a ragged array". Each is added in `Tensor/` once, in the form the sparse kernels can
+   use, and the sparse-local copy is deleted when Phase 3 switches to it (if a copy can be deleted already here, do it).
+
+Exit: as Phase 1, and `git grep -n "Buffer UInt64" NumLean/Tensor/Indirect.lean NumLean/Tensor/RadixSort.lean` shows
+only documentation of `ofBuffer`/`toBuffer` use, if anything; `indirect` (`bucket?`, `radixSort?`) and
+`BucketBenchmark` within Rule 6.
+
+## Phase 3: The sparse patterns stated with `Offsets` and `LookupMap`
+
+Workflow-step-build: changed
+
+1. `CompressedPattern`: `pointers : Offsets nOuter nnz`, `indices : LookupMap nnz nInner`. The duplicated
+   invariants and accessors of the pattern (`pointersValid`, the bound of the indices, `start`/`stop`, segment
+   lemmas) are those of `Offsets` and `LookupMap`; pattern lemmas that restate them are deleted.
+2. The segmented reductions are `Tensor/` operations with the sparse kernels behind them: "A segmented reduction
+   with a gathered operand (the CSR product)", "A segmented block product with a gathered operand (the BSR
+   product)", the row-block forms, `segmentFold`. Their headline theorem is the textbook one (the segment sum of
+   the gathered operand); `CsrMatrix`/`CscMatrix` products are one call of them and their entry formulas
+   (`getElem_matVecMul` as a sum) follow from the headline. The kernels stay fused (no intermediate gathered array)
+   and keep their IR tests.
+3. `SparseVector.Pattern` and `CooTensor` use `LookupMap` for their index arrays where they carry a bound.
+4. A public statement of `Sparse/*.lean` or `Sparse/Bridge/` that changes form is listed in the record with
+   both forms (decision 7: it changes when the new form is the better one).
+
+Exit: as Phase 1, with all four sparse benchmarks gated and within their limits (Rule 7), and the IR tests'
+assertions unchanged.
+
+## Phase 4: The repetition left in `Sparse/Internal/`
+
+Workflow-step-build: changed
+
+First step: an inventory at the head of Phase 3 against the structural list of the merge review, with line
+counts, of what Phases 5 to 7 of the merge plan and Phases 1 to 3 of this plan left. The list to check:
+
+1. product kernels and their specs that still repeat the segment walk (the merge plan's Phase 5 wrote the walk
+   once; the scalar row kernel may have stayed the exception: record whether it did and why);
+2. the `CsrMatrix.Internal`/`CscMatrix.Internal` pass-through tier and the CSR/CSC mirror of lemmas: one statement
+   on the layout, the two formats as its two readings. Whether the public types should share one definition
+   (CSC as the compressed layout read by columns, or an orientation in the type) is judged on what is right long
+   term, not on the uses that would change; the inventory proposes the form with the reasons, and since it is a
+   change of public types beyond this plan's text it is the one place of this phase where a `decision` stop is right;
+3. scatter-add written twice (`CooTensor` against `ArrayType.scatterAddBlocks`), `pushBlock`;
+4. the `SparseVector` merge: the Finset-union formula against the `mergeList` kernel model and the bridge between them;
+5. hand-rolled `USize` recursions with private induction where `Loop/` has the loop with the same IR;
+6. public API still under `Internal/`, and loop bodies in tier-1 files.
+
+Then one step per item that the inventory shows worth doing (an item below about 100 removable lines is recorded
+and skipped). The ladders are not touched (decision 5). The planner sets the order; every item ends with the
+benchmarks of the kernels it touched.
+
+Exit: as Phase 3, and the record has the counts of `NumLean/Sparse/`, `NumLean/Tensor/`, `NumLean/Storage/` (files
+and lines per tier) before Phase 1 and now.
+
+## Phase 5: Documentation, downstream record, close
+
+1. `NumLean/README.md` (short), `AGENTS.md` by `scripts/lint-layout.sh --agents`, the module docstrings of the
+   files this plan changed, `ai/notes/sparse_merge_gaps.md` (closed entries marked closed with the final name; the
+   entries still open stay).
+2. Downstream record, from the tables of Rule 2: one flat table old → new for every public name or signature that
+   changed, and a section per downstream project with what its bump needs. Counted from the projects' sources
+   (read only): SciLeanFMM (`Ragged` gains `nSegments`; `Bucketed`, `LookupMap`), SciLeanAMR, SciLeanGeometry, SciLeanFEM
+   (`CsrMatrix`, `CompressedPattern`), SciLean, NumLeanOpenCL (`CLLookupMap` reads `LookupMap.table`: the 64-bit
+   buffer is `IndexArray.toBuffer UInt64`, a copy when the table is 32-bit).
+3. Full checks: build with no warnings, `lake test`, lint, trusted check, all five benchmarks gated, the grep of
+   Rule 1 for plan references empty.
