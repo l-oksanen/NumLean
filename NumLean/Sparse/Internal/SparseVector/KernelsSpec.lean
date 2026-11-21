@@ -4,7 +4,6 @@ public import NumLean.Mathlib.Data.UInt
 public import NumLean.Storage.IndexIntegerLemmas
 public import NumLean.Sparse.Internal.SparseVector.Kernels
 public import NumLean.Sparse.Internal.SparseVector.OfDenseFormula
-public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 public import NumLean.Loop.Internal.RcoNative
 public import NumLean.Loop.Range.RcoLoops
 

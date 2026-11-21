@@ -8,7 +8,7 @@ public import NumLean.Storage.Internal.IndexArray.Fit
 /-!
 # The read `v[i]` of a sparse vector, on machine words
 
-`SparseVector.get x i` (`x[i]`) is `Tensor.Internal.entry x.values (x.indices.findSorted 0 x.nnz (toFin i))`
+`SparseVector.get x i` (`x[i]`) is `Tensor.Internal.entry x.values (x.indices.table.findSorted 0 x.nnz (toFin i))`
 (`SparseVector.Internal.get_eq_entry`):
 the stored value if `i` is a stored position, `0` otherwise. Its compiled form is `getUSize p vals hfit v`,
 at the `USize` position `v` (the caller's `IndexType.toUSize i`), and `getUSize_eq` says that it is that entry:
@@ -55,7 +55,7 @@ def GetFit (nI nnz nX : Nat) : Prop :=
 /-- The test of `GetFit` in compiled code: `fitsWord` of the storage of the values and `fits` of the store of the
 positions (the constant `true` at run time), and `fitsUSize` of the length (one comparison of scalars). -/
 @[inline] def getFit (p : Pattern nI) (vals : Tensor X (Fin p.nnz)) : Bool :=
-  fitsUSize nI && fitsWord vals.data && fits p.indices
+  fitsUSize nI && fitsWord vals.data && fits p.indices.table
 
 omit [Zero X] in
 theorem getFit_spec {p : Pattern nI} {vals : Tensor X (Fin p.nnz)} (h : getFit p vals = true) :
@@ -79,32 +79,32 @@ on `0 ≤ k < nnz` (with the sentinel `nnz`), then `entryAt` of the values. `hnn
 
 /-- On the store of the positions of `p`, the kernel is the entry found by `findSorted`. -/
 theorem getKernel_eq {ι : Type} [IndexInteger ι] (p : Pattern nI) {s : Store ι} {hs : size s = p.nnz}
-    (hx : Quot.mk _ (wrap s hs) = p.indices) (vals : Tensor X (Fin p.nnz)) (hfit : GetFit nI p.nnz nX)
+    (hx : Quot.mk _ (wrap s hs) = p.indices.table) (vals : Tensor X (Fin p.nnz)) (hfit : GetFit nI p.nnz nX)
     (v : USize) :
     getKernel s hs vals hfit.1 hfit.2.1 v =
-      Tensor.Internal.entry vals (p.indices.findSorted 0 p.nnz v.toNat) := by
+      Tensor.Internal.entry vals (p.indices.table.findSorted 0 p.nnz v.toNat) := by
   have hnx : p.nnz.toUSize.toNat = p.nnz := USize.toNat_toUSize_of_lt _ hfit.1
-  have h := toNat_searchSorted hx (fun i => Nat.lt_trans (p.bounded i) (Nat.lt_of_lt_of_le hfit.2.2 (Nat.div_le_self _ _))) hnx 0 p.nnz.toUSize
+  have h := toNat_searchSorted hx (fun i => Nat.lt_trans (p.indices.bounded i) (Nat.lt_of_lt_of_le hfit.2.2 (Nat.div_le_self _ _))) hnx 0 p.nnz.toUSize
     (by rw [hnx, hs]) v
   simp only [USize.toNat_zero, hnx] at h
-  have e : p.indices.findSorted 0 p.nnz v.toNat = findSortedFn p.nnz 0 p.nnz (entry p.indices) v.toNat := by
+  have e : p.indices.table.findSorted 0 p.nnz v.toNat = findSortedFn p.nnz 0 p.nnz (entry p.indices.table) v.toNat := by
     unfold IndexArray.findSorted; exact IndexArray.Internal.findSorted_eq _ _ _ _
   refine Tensor.Internal.entryAt_eq vals _ hnx hfit.2.1 _ _ (h.trans ?_)
   simp only [e]
   -- the two `match`es are the statements' own matchers
-  rcases findSortedFn p.nnz 0 p.nnz (entry p.indices) v.toNat with _ | k <;> rfl
+  rcases findSortedFn p.nnz 0 p.nnz (entry p.indices.table) v.toNat with _ | k <;> rfl
 
 /-- The entry of the sparse vector with the positions `p` and the values `vals` at the `USize` position `v`,
 the compiled form of `SparseVector.get`: one match on the storage of the positions, whose branch is one call of
 `getKernel`. -/
 @[inline] def getUSize (p : Pattern nI) (vals : Tensor X (Fin p.nnz)) (hfit : GetFit nI p.nnz nX)
     (v : USize) : X :=
-  matchStorage p.indices (fun s hs _ => getKernel s hs vals hfit.1 hfit.2.1 v)
+  matchStorage p.indices.table (fun s hs _ => getKernel s hs vals hfit.1 hfit.2.1 v)
     (matchStorage_wd fun _ _ hx => getKernel_eq p hx vals hfit v)
 
 /-- `getUSize` is the entry found by `findSorted`. -/
 theorem getUSize_eq (p : Pattern nI) (vals : Tensor X (Fin p.nnz)) (hfit : GetFit nI p.nnz nX) (v : USize) :
-    getUSize p vals hfit v = Tensor.Internal.entry vals (p.indices.findSorted 0 p.nnz v.toNat) :=
+    getUSize p vals hfit v = Tensor.Internal.entry vals (p.indices.table.findSorted 0 p.nnz v.toNat) :=
   matchStorage_eq _ _ (matchStorage_wd fun _ _ hx => getKernel_eq p hx vals hfit v) _
     fun _ _ hx => getKernel_eq p hx vals hfit v
 

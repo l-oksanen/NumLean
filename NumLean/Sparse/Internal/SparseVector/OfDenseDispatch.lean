@@ -38,7 +38,7 @@ branch, called once, so that the compiled `ofDense` has no copy of it. -/
 @[noinline, nospecialize] def ofDenseFormula (x : Tensor X I) :
     (p : Pattern nI) × Tensor X (Fin p.nnz) :=
   let kept := keptOfDense x
-  ⟨⟨kept.length, keptIndices nI _, sorted_keptIndices nI _, bounded_keptIndices nI _⟩,
+  ⟨⟨kept.length, ⟨keptIndices nI _, bounded_keptIndices nI _⟩, sorted_keptIndices nI _⟩,
     Tensor.ofFn fun j => x[(fromFin kept[j] : I)]⟩
 
 omit [Zero X] [BEq X] in
@@ -59,11 +59,11 @@ omit [Zero X] [BEq X] in
 values agree entry by entry. -/
 theorem sigma_eq_of_entries {p q : Pattern nI} (v : Tensor X (Fin p.nnz)) (w : Tensor X (Fin q.nnz))
     (hn : p.nnz = q.nnz)
-    (hi : ∀ j : Fin p.nnz, p.indices[j] = q.indices[(⟨j.1, hn ▸ j.2⟩ : Fin q.nnz)])
+    (hi : ∀ j : Fin p.nnz, p.indices.table[j] = q.indices.table[(⟨j.1, hn ▸ j.2⟩ : Fin q.nnz)])
     (hv : ∀ j : Fin p.nnz, v[j] = w[(⟨j.1, hn ▸ j.2⟩ : Fin q.nnz)]) :
     (⟨p, v⟩ : (p : Pattern nI) × Tensor X (Fin p.nnz)) = ⟨q, w⟩ := by
-  obtain ⟨n, a, hs, hb⟩ := p
-  obtain ⟨m, b, hs', hb'⟩ := q
+  obtain ⟨n, ⟨a, hb⟩, hs⟩ := p
+  obtain ⟨m, ⟨b, hb'⟩, hs'⟩ := q
   simp only at hn
   subst hn
   have hab : a = b := IndexArray.Lemmas.ext hi
@@ -83,11 +83,11 @@ size test is `CompactFit` (`nI`, `nX` and `nI * nX` fit a `USize`). `SparseVecto
   if hI : CompactFit nI nX then
     let c := compactStorage (Ks := Ks) x hI
     let hc := compactStorage_spec (Ks := Ks) x hI
-    ⟨⟨c.nnz, (Quot.mk _ c.indices : IndexArray c.nnz),
+    ⟨⟨c.nnz, ⟨(Quot.mk _ c.indices : IndexArray c.nnz),
+          (sorted_bounded_of_entries _ (pairwise_keptPositions nI _) c.nnz hc.nnz_eq _
+            fun j => hc.indices_get j.1 (hc.nnz_eq ▸ j.2)).2⟩,
         (sorted_bounded_of_entries _ (pairwise_keptPositions nI _) c.nnz hc.nnz_eq _
-          fun j => hc.indices_get j.1 (hc.nnz_eq ▸ j.2)).1,
-        (sorted_bounded_of_entries _ (pairwise_keptPositions nI _) c.nnz hc.nnz_eq _
-          fun j => hc.indices_get j.1 (hc.nnz_eq ▸ j.2)).2⟩,
+          fun j => hc.indices_get j.1 (hc.nnz_eq ▸ j.2)).1⟩,
       ⟨c.values, c.size_values⟩⟩
   else ofDenseFormula x
 

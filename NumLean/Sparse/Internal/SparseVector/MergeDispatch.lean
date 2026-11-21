@@ -22,8 +22,8 @@ the union the value is the sum of the entries of the two vectors (`entry_addValu
   `nI ≤ 2 ^ 31`, `UInt64` if `nI ≤ 2 ^ 63` (and `nI ≤ USize.size`, so that `cast` is exact; the formula
   otherwise, only on a 32-bit platform), `Nat` otherwise. The test `nI ≤ 2 ^ 31` comes first, so a caller
   with a literal `nI` below it compiles to one dispatch;
-* the outer `withStorage` on `px.indices` applies one call, `addInner`, which takes the store of `px.indices`
-  and its link, and the exactness `hκ` of `κ`; its `withStorage` on `py.indices` applies one call, `addArray`,
+* the outer `withStorage` on `px.indices.table` applies one call, `addInner`, which takes the store of `px.indices.table`
+  and its link, and the exactness `hκ` of `κ`; its `withStorage` on `py.indices.table` applies one call, `addArray`,
   at each of the 9 pairs of storages;
 * `addArray` runs the merge kernel (`Internal/SparseVector/MergeKernels.lean`) and falls back to the formula where it
   gives `none` (a size that does not fit a `USize`). The kernel's specification (`mergeKernel_spec`,
@@ -54,46 +54,46 @@ theorem union_eq (px py : Pattern nI) : px.union py = px.unionImpl py :=
 
 /-- The union has as many entries as `unionKeys`. -/
 theorem nnz_union (px py : Pattern nI) :
-    (px.union py).nnz = (unionKeys px.indices py.indices).length :=
+    (px.union py).nnz = (unionKeys px.indices.table py.indices.table).length :=
   congrArg Pattern.nnz (union_eq px py)
 
 /-- Entry `k` of the indices of the union is entry `k` of `unionKeys`. -/
 theorem getElem_indices_union (px py : Pattern nI) (k : Fin (px.union py).nnz) :
-    (px.union py).indices[k] = (unionKeys px.indices py.indices)[k.1]'(
+    (px.union py).indices.table[k] = (unionKeys px.indices.table py.indices.table)[k.1]'(
       Nat.lt_of_lt_of_eq k.2 (nnz_union px py)) := by
   have aux : ∀ {r : Pattern nI} (h : r = px.unionImpl py) (k : Fin r.nnz),
-      r.indices[k] = (unionKeys px.indices py.indices)[k.1]'(by subst h; exact k.2) := by
+      r.indices.table[k] = (unionKeys px.indices.table py.indices.table)[k.1]'(by subst h; exact k.2) := by
     intro r h
     subst h
     intro k
-    exact getElem_unionIndices _ _ px.bounded py.bounded k
+    exact getElem_unionIndices _ _ px.indices.bounded py.indices.bounded k
   exact aux (union_eq px py) k
 
 /-- The merge of the entries of two patterns with their values has as many entries as the union. -/
 theorem length_mergeList_entries {Y : Type*} [Add Y] (px py : Pattern nI) (v : Fin px.nnz → Y)
     (w : Fin py.nnz → Y) :
-    (mergeList (entries px.indices v) (entries py.indices w)).length = (px.union py).nnz := by
+    (mergeList (entries px.indices.table v) (entries py.indices.table w)).length = (px.union py).nnz := by
   rw [← List.length_map (f := (·.1)), map_fst_mergeList_entries]
   exact (nnz_union px py).symm
 
 /-- The key of entry `j` of the merge of the entries of two patterns with their values is position `j` of the
 union. -/
 theorem fst_getElem_mergeList_entries {Y : Type*} [Add Y] (px py : Pattern nI) (v : Fin px.nnz → Y)
-    (w : Fin py.nnz → Y) (j : Nat) (hj : j < (mergeList (entries px.indices v) (entries py.indices w)).length) :
-    ((mergeList (entries px.indices v) (entries py.indices w))[j]'hj).1 =
-      (px.union py).indices[(⟨j, by rw [← length_mergeList_entries px py v w]; exact hj⟩ :
+    (w : Fin py.nnz → Y) (j : Nat) (hj : j < (mergeList (entries px.indices.table v) (entries py.indices.table w)).length) :
+    ((mergeList (entries px.indices.table v) (entries py.indices.table w))[j]'hj).1 =
+      (px.union py).indices.table[(⟨j, by rw [← length_mergeList_entries px py v w]; exact hj⟩ :
         Fin (px.union py).nnz)] := by
   refine Eq.trans ?_ (getElem_indices_union px py _).symm
-  have hjL : j < ((mergeList (entries px.indices v) (entries py.indices w)).map (·.1)).length := by
+  have hjL : j < ((mergeList (entries px.indices.table v) (entries py.indices.table w)).map (·.1)).length := by
     rw [List.length_map]; exact hj
   exact (List.getElem_map (f := fun g : Nat × Y => g.1) (h := hjL)).symm.trans
-    (List.getElem_of_eq (map_fst_mergeList_entries px.indices py.indices v w) hjL)
+    (List.getElem_of_eq (map_fst_mergeList_entries px.indices.table py.indices.table v w) hjL)
 
 /-- The values of the sum of the sparse vectors with the patterns `px`, `py` and the values `xv`, `yv`: the
 values of the merge `mergeList` of their entries, in order. -/
 def addValues (px py : Pattern nI) (xv : Tensor X (Fin px.nnz)) (yv : Tensor X (Fin py.nnz)) :
     Tensor X (Fin (px.union py).nnz) :=
-  let merged := (mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·]))).toArray
+  let merged := (mergeList (entries px.indices.table (xv[·])) (entries py.indices.table (yv[·]))).toArray
   Tensor.ofFn fun j =>
     (merged[j.1]'(by simp only [merged, List.size_toArray, length_mergeList_entries]; exact j.2)).2
 
@@ -101,7 +101,7 @@ def addValues (px py : Pattern nI) (xv : Tensor X (Fin px.nnz)) (yv : Tensor X (
 theorem getElem_addValues (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
     (yv : Tensor X (Fin py.nnz)) (j : Fin (px.union py).nnz) :
     (addValues px py xv yv)[j] =
-      ((mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·])))[j.1]'(by
+      ((mergeList (entries px.indices.table (xv[·])) (entries py.indices.table (yv[·])))[j.1]'(by
         rw [length_mergeList_entries]; exact j.2)).2 := by
   rw [addValues, Tensor.Lemmas.getElem_ofFn, List.getElem_toArray]
 
@@ -117,15 +117,15 @@ compiled `add` has no copy of it. -/
 with `yv` is the formula. -/
 theorem eq_addFormula_of_entries (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
     (yv : Tensor X (Fin py.nnz)) (p : Pattern nI) (v : Tensor X (Fin p.nnz))
-    (h : entries p.indices (v[·]) =
-      mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·]))) :
+    (h : entries p.indices.table (v[·]) =
+      mergeList (entries px.indices.table (xv[·])) (entries py.indices.table (yv[·]))) :
     (⟨p, v⟩ : (p : Pattern nI) × Tensor X (Fin p.nnz)) = addFormula px py xv yv := by
   have hn : p.nnz = (px.union py).nnz := by
     rw [← length_mergeList_entries px py (xv[·]) (yv[·]), ← h, length_entries]
-  have e : ∀ j : Fin p.nnz, (p.indices[j], v[j]) =
-      (mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·])))[j.1]'(by
+  have e : ∀ j : Fin p.nnz, (p.indices.table[j], v[j]) =
+      (mergeList (entries px.indices.table (xv[·])) (entries py.indices.table (yv[·])))[j.1]'(by
         rw [← h, length_entries]; exact j.2) := fun j =>
-    (getElem_entries p.indices (v[·]) j).symm.trans (List.getElem_of_eq h _)
+    (getElem_entries p.indices.table (v[·]) j).symm.trans (List.getElem_of_eq h _)
   refine sigma_eq_of_entries _ _ hn (fun j => ?_) (fun j => ?_)
   · exact (congrArg Prod.fst (e j)).trans (fst_getElem_mergeList_entries px py _ _ _ _)
   · refine (congrArg Prod.snd (e j)).trans ?_
@@ -172,41 +172,41 @@ theorem entry_addValues (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
     (yv : Tensor X (Fin py.nnz)) (v : Nat) (hv : v ∈ px.union py) (h1 : ∀ w : X, w + 0 = w)
     (h2 : ∀ w : X, 0 + w = w) :
     Tensor.Internal.entry (addValues px py xv yv)
-        ((px.union py).indices.findSorted 0 (px.union py).nnz v) =
-      Tensor.Internal.entry xv (px.indices.findSorted 0 px.nnz v) +
-        Tensor.Internal.entry yv (py.indices.findSorted 0 py.nnz v) := by
+        ((px.union py).indices.table.findSorted 0 (px.union py).nnz v) =
+      Tensor.Internal.entry xv (px.indices.table.findSorted 0 px.nnz v) +
+        Tensor.Internal.entry yv (py.indices.table.findSorted 0 py.nnz v) := by
   obtain ⟨u, rfl⟩ := hv
   rw [IndexArray.Lemmas.findSorted_getElem (px.union py).sorted u (Nat.zero_le _) u.2]
-  have hu : u.1 < (mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·]))).length := by
+  have hu : u.1 < (mergeList (entries px.indices.table (xv[·])) (entries py.indices.table (yv[·]))).length := by
     rw [length_mergeList_entries]; exact u.2
-  have hkey : ((mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·])))[u.1]'hu).1 =
-      (px.union py).indices[u] :=
+  have hkey : ((mergeList (entries px.indices.table (xv[·])) (entries py.indices.table (yv[·])))[u.1]'hu).1 =
+      (px.union py).indices.table[u] :=
     fst_getElem_mergeList_entries px py _ _ _ _
   show (addValues px py xv yv)[u] = _
   rw [getElem_addValues, ← hkey]
   exact snd_of_mem_mergeList_entries px.sorted py.sorted xv yv h1 h2 _ (List.getElem_mem hu)
 
-/-- Entry `k` of `addValues`, for every `X`: at the position `v = (px.union py).indices[k]` it is the sum of the
+/-- Entry `k` of `addValues`, for every `X`: at the position `v = (px.union py).indices.table[k]` it is the sum of the
 two stored entries if `v` is stored on both sides, and the one stored entry if it is stored on one side. This is
 the formula of `SparseVector.add`, bit for bit (no `+ 0`). -/
 theorem getElem_addValues_eq_ite (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
     (yv : Tensor X (Fin py.nnz)) (k : Fin (px.union py).nnz) :
     (addValues px py xv yv)[k] =
-      if (px.union py).indices[k] ∈ px then
-        (if (px.union py).indices[k] ∈ py then
-          Tensor.Internal.entry xv (px.indices.findSorted 0 px.nnz (px.union py).indices[k]) +
-            Tensor.Internal.entry yv (py.indices.findSorted 0 py.nnz (px.union py).indices[k])
-        else Tensor.Internal.entry xv (px.indices.findSorted 0 px.nnz (px.union py).indices[k]))
-      else Tensor.Internal.entry yv (py.indices.findSorted 0 py.nnz (px.union py).indices[k]) := by
-  have hu : k.1 < (mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·]))).length := by
+      if (px.union py).indices.table[k] ∈ px then
+        (if (px.union py).indices.table[k] ∈ py then
+          Tensor.Internal.entry xv (px.indices.table.findSorted 0 px.nnz (px.union py).indices.table[k]) +
+            Tensor.Internal.entry yv (py.indices.table.findSorted 0 py.nnz (px.union py).indices.table[k])
+        else Tensor.Internal.entry xv (px.indices.table.findSorted 0 px.nnz (px.union py).indices.table[k]))
+      else Tensor.Internal.entry yv (py.indices.table.findSorted 0 py.nnz (px.union py).indices.table[k]) := by
+  have hu : k.1 < (mergeList (entries px.indices.table (xv[·])) (entries py.indices.table (yv[·]))).length := by
     rw [length_mergeList_entries]; exact k.2
-  have hkey : ((mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·])))[k.1]'hu).1 =
-      (px.union py).indices[k] :=
+  have hkey : ((mergeList (entries px.indices.table (xv[·])) (entries py.indices.table (yv[·])))[k.1]'hu).1 =
+      (px.union py).indices.table[k] :=
     fst_getElem_mergeList_entries px py _ _ _ _
   rw [getElem_addValues]
-  have hm := mergedValue_of_mem_mergeList _ _ (pairwise_entries px.indices _ px.sorted)
-    (pairwise_entries py.indices _ py.sorted) _ (List.getElem_mem hu)
-  generalize (mergeList (entries px.indices (xv[·])) (entries py.indices (yv[·])))[k.1]'hu = g at hm hkey
+  have hm := mergedValue_of_mem_mergeList _ _ (pairwise_entries px.indices.table _ px.sorted)
+    (pairwise_entries py.indices.table _ py.sorted) _ (List.getElem_mem hu)
+  generalize (mergeList (entries px.indices.table (xv[·])) (entries py.indices.table (yv[·])))[k.1]'hu = g at hm hkey
   have hv : g.1 ∈ px.union py := ⟨k, hkey.symm⟩
   rw [← hkey]
   have entry_of : ∀ {q : Nat} {a : IndexArray q} (hs : a.Sorted 0 q) (w : Tensor X (Fin q)) (l : Fin q),
@@ -235,74 +235,75 @@ end Zero
 
 variable {ι ι' : Type} [IndexInteger ι] [IndexInteger ι']
 
-/-- The merge kernel into `κ` entries on the stores `sa` of `px.indices` and `sb` of `py.indices` (linked by
+/-- The merge kernel into `κ` entries on the stores `sa` of `px.indices.table` and `sb` of `py.indices.table` (linked by
 `hla`, `hlb`), as a pattern and its values; the formula where the kernel gives `none`. `hκ`: `κ` holds the
 positions below `nI`. -/
 @[specialize] def addArray (κ : Type) [IndexInteger κ] (px py : Pattern nI)
     (xv : Tensor X (Fin px.nnz)) (yv : Tensor X (Fin py.nnz))
     (hκ : ∀ v, v < nI → toNat (ofNatUSize v v.toUSize : κ) = v) (sa : Store ι)
-    (ha : size sa = px.nnz) (hla : Quot.mk _ (wrap sa ha) = px.indices) (sb : Store ι')
-    (hb : size sb = py.nnz) (hlb : Quot.mk _ (wrap sb hb) = py.indices) :
+    (ha : size sa = px.nnz) (hla : Quot.mk _ (wrap sa ha) = px.indices.table) (sb : Store ι')
+    (hb : size sb = py.nnz) (hlb : Quot.mk _ (wrap sb hb) = py.indices.table) :
     (p : Pattern nI) × Tensor X (Fin p.nnz) :=
   match hc : mergeKernel (X := X) κ sa ha sb hb xv.data xv.size_data yv.data yv.size_data with
   | some c =>
-    ⟨⟨c.nnz, Quot.mk _ c.indices,
+    ⟨⟨c.nnz, ⟨Quot.mk _ c.indices,
+          (sorted_bounded_of_entries_eq_mergeList (mergeKernel_spec κ sa ha sb hb _ _ _ _ hc hla hlb
+            px.indices.bounded py.indices.bounded hκ) px.sorted py.sorted px.indices.bounded
+            py.indices.bounded).2⟩,
         (sorted_bounded_of_entries_eq_mergeList (mergeKernel_spec κ sa ha sb hb _ _ _ _ hc hla hlb
-          px.bounded py.bounded hκ) px.sorted py.sorted px.bounded py.bounded).1,
-        (sorted_bounded_of_entries_eq_mergeList (mergeKernel_spec κ sa ha sb hb _ _ _ _ hc hla hlb
-          px.bounded py.bounded hκ) px.sorted py.sorted px.bounded py.bounded).2⟩,
+          px.indices.bounded py.indices.bounded hκ) px.sorted py.sorted px.indices.bounded py.indices.bounded).1⟩,
       ⟨c.values, c.size_values⟩⟩
   | none => addFormula px py xv yv
 
-/-- On the stores of `px.indices` and `py.indices`, `addArray` is the formula. -/
+/-- On the stores of `px.indices.table` and `py.indices.table`, `addArray` is the formula. -/
 theorem addArray_eq (κ : Type) [IndexInteger κ] (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
     (yv : Tensor X (Fin py.nnz)) (hκ : ∀ v, v < nI → toNat (ofNatUSize v v.toUSize : κ) = v)
-    (sa : Store ι) (ha : size sa = px.nnz) (hla : Quot.mk _ (wrap sa ha) = px.indices) (sb : Store ι')
-    (hb : size sb = py.nnz) (hlb : Quot.mk _ (wrap sb hb) = py.indices) :
+    (sa : Store ι) (ha : size sa = px.nnz) (hla : Quot.mk _ (wrap sa ha) = px.indices.table) (sb : Store ι')
+    (hb : size sb = py.nnz) (hlb : Quot.mk _ (wrap sb hb) = py.indices.table) :
     addArray κ px py xv yv hκ sa ha hla sb hb hlb = addFormula px py xv yv := by
   unfold addArray
   split
   · rename_i c hc
     exact eq_addFormula_of_entries px py xv yv _ _
-      (mergeKernel_spec κ sa ha sb hb _ _ _ _ hc hla hlb px.bounded py.bounded hκ)
+      (mergeKernel_spec κ sa ha sb hb _ _ _ _ hc hla hlb px.indices.bounded py.indices.bounded hκ)
   · rfl
 
-/-- The dispatch on the storage of `py.indices`, on the store `sa` of `px.indices` (linked by `hla`): the size
-rule, then `addArray` at the entry type of `py.indices`. The function passed to `withStorage` is one call. -/
+/-- The dispatch on the storage of `py.indices.table`, on the store `sa` of `px.indices.table` (linked by `hla`): the size
+rule, then `addArray` at the entry type of `py.indices.table`. The function passed to `withStorage` is one call. -/
 @[specialize] def addInner (κ : Type) [IndexInteger κ] (px py : Pattern nI)
     (xv : Tensor X (Fin px.nnz)) (yv : Tensor X (Fin py.nnz))
     (hκ : ∀ v, v < nI → toNat (ofNatUSize v v.toUSize : κ) = v) (sa : Store ι)
-    (ha : size sa = px.nnz) (hla : Quot.mk _ (wrap sa ha) = px.indices) :
+    (ha : size sa = px.nnz) (hla : Quot.mk _ (wrap sa ha) = px.indices.table) :
     (p : Pattern nI) × Tensor X (Fin p.nnz) :=
-  withStorage py.indices (fun _ => addFormula px py xv yv)
+  withStorage py.indices.table (fun _ => addFormula px py xv yv)
     (fun sb hb _ hlb => addArray κ px py xv yv hκ sa ha hla sb hb hlb)
     (fun sb hb _ hlb => addArray_eq κ px py xv yv hκ sa ha hla sb hb hlb)
 
 theorem addInner_eq (κ : Type) [IndexInteger κ] (px py : Pattern nI) (xv : Tensor X (Fin px.nnz))
     (yv : Tensor X (Fin py.nnz)) (hκ : ∀ v, v < nI → toNat (ofNatUSize v v.toUSize : κ) = v)
-    (sa : Store ι) (ha : size sa = px.nnz) (hla : Quot.mk _ (wrap sa ha) = px.indices) :
+    (sa : Store ι) (ha : size sa = px.nnz) (hla : Quot.mk _ (wrap sa ha) = px.indices.table) :
     addInner κ px py xv yv hκ sa ha hla = addFormula px py xv yv :=
   withStorage_eq _ _ _ _
 
 /-- The sum of two sparse vectors: the output entry type chosen from `nI` (module docstring), then the size
-rule and one match on the storage of `px.indices`, whose branch runs the dispatch on `py.indices`.
+rule and one match on the storage of `px.indices.table`, whose branch runs the dispatch on `py.indices.table`.
 `SparseVector.addImpl`, the run-time body of `SparseVector.add`, is this definition. -/
 @[inline] def add (px py : Pattern nI) (xv : Tensor X (Fin px.nnz)) (yv : Tensor X (Fin py.nnz)) :
     (p : Pattern nI) × Tensor X (Fin p.nnz) :=
   if h1 : nI ≤ 2 ^ 31 then
-    withStorage px.indices (fun _ => addFormula px py xv yv)
+    withStorage px.indices.table (fun _ => addFormula px py xv yv)
       (fun sa ha _ hla => addInner UInt32 px py xv yv (toNat_ofNatUSize_uint32 h1) sa ha hla)
       (fun sa ha _ hla => addInner_eq UInt32 px py xv yv (toNat_ofNatUSize_uint32 h1) sa ha hla)
   else if nI ≤ 2 ^ 63 then
     if h3 : nI ≤ USize.size then
-      withStorage px.indices (fun _ => addFormula px py xv yv)
+      withStorage px.indices.table (fun _ => addFormula px py xv yv)
         (fun sa ha _ hla => addInner UInt64 px py xv yv (toNat_ofNatUSize_uint64_of_le h3) sa ha hla)
         (fun sa ha _ hla => addInner_eq UInt64 px py xv yv (toNat_ofNatUSize_uint64_of_le h3) sa ha
           hla)
     else
       addFormula px py xv yv
   else
-    withStorage px.indices (fun _ => addFormula px py xv yv)
+    withStorage px.indices.table (fun _ => addFormula px py xv yv)
       (fun sa ha _ hla => addInner Nat px py xv yv (fun v _ => toNat_ofNatUSize_nat v _) sa ha hla)
       (fun sa ha _ hla => addInner_eq Nat px py xv yv (fun v _ => toNat_ofNatUSize_nat v _) sa ha hla)
 
