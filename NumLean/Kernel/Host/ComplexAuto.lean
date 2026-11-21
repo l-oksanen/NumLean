@@ -15,7 +15,8 @@ something to vectorise. So the structure for a program chooses per call:
   method runs the loops, a call from that size on runs the compiled kernel. The size of a call is the number of
   entries of its shape: `shape.numel` for the methods over one shape, `rows.numel * cols.numel` for `tensorGemv`,
   `tensorGemvNew` and `tensorGer`, `bs.numel * is.numel * js.numel * ks.numel` for `tensorGemm` and
-  `tensorGemmNew`. A matrix product also needs `gemmCols` columns for the compiled kernel;
+  `tensorGemmNew`. A matrix product also needs `gemmCols` columns for the compiled kernel, and a matrix-vector
+  product `gemvRows` rows;
 * `Host.Cx.choose c small big : TensorRingOps Ks K`: every method is the method of `small` below the cutoff and
   the method of `big` from it on;
 * `Host.Cx.cutoffs32`, `Host.Cx.cutoffs64`: the cutoffs measured on the host (`Tests/Kernel/Host/ComplexBench.lean`);
@@ -68,6 +69,10 @@ structure Cutoffs where
   of the narrowest strip (`Host/ComplexOps.lean`) when only the product by strips is faster than the loops, `0`
   when the compiled product is faster entry by entry too. -/
   gemmCols : Nat
+  /-- The rows that a matrix-vector product needs for the compiled kernel (`rows.numel`), besides its size: the
+  height of the lowest strip when only the product by strips is faster than the loops, `0` when the compiled
+  product is faster row by row too. -/
+  gemvRows : Nat
 
 variable {Ks K : Type} [RingOps K] [Star K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
 
@@ -88,7 +93,8 @@ size of the call is below the cutoff of the method, and the method of `big` othe
   tensorMul {_ _ _ shape} xs xmap ys ymap hymap :=
     if shape.numel < c.mul then small.tensorMul xs xmap ys ymap hymap else big.tensorMul xs xmap ys ymap hymap
   tensorGemv {_ _ _ _ _ rows cols} conjA alpha beta A amap x xmap y ymap hymap :=
-    if rows.numel * cols.numel < c.gemv then small.tensorGemv conjA alpha beta A amap x xmap y ymap hymap
+    if rows.numel * cols.numel < c.gemv ∨ rows.numel < c.gemvRows then
+      small.tensorGemv conjA alpha beta A amap x xmap y ymap hymap
     else big.tensorGemv conjA alpha beta A amap x xmap y ymap hymap
   tensorGer {_ _ _ _ _ rows cols} alpha x xmap y ymap A amap hamap :=
     if rows.numel * cols.numel < c.ger then small.tensorGer alpha x xmap y ymap A amap hamap
@@ -98,7 +104,7 @@ size of the call is below the cutoff of the method, and the method of `big` othe
       small.tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap
     else big.tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap
   tensorGemvNew {_ _ _ _ rows cols} conjA alpha A amap x xmap :=
-    if rows.numel * cols.numel < c.gemvNew then small.tensorGemvNew conjA alpha A amap x xmap
+    if rows.numel * cols.numel < c.gemvNew ∨ rows.numel < c.gemvRows then small.tensorGemvNew conjA alpha A amap x xmap
     else big.tensorGemvNew conjA alpha A amap x xmap
   tensorGemmNew {_ _ _ _ _ _ bs is js ks} conjA conjB alpha A amap B bmap :=
     if bs.numel * is.numel * js.numel * ks.numel < c.gemmNew ∨ js.numel < c.gemmCols then
@@ -112,12 +118,12 @@ def Cutoffs.never : Nat := 2 ^ 63
 /-- **The cutoffs of `Complex32` on the host**, measured against NumLean's generic loops
 (`Tests/Kernel/Host/ComplexBench.lean`, on a CPU with AVX-512; times of the compiled kernel and of the loops):
 
-* `dot`: 505 ns against 600 ns at `n = 1000`, 130 ns against 50 ns at `n = 64`;
-* `axpy`, `scal`, `mul`: 0.57 to 0.76 us against 0.76 to 0.86 us at `n = 1000`, 0.23 us against 0.05 us at
+* `dot`: 0.49 us against 0.60 to 0.76 us at `n = 1000`, 0.12 us against 0.05 us at `n = 64`;
+* `axpy`, `scal`, `mul`: 0.58 to 0.77 us against 0.73 to 0.83 us at `n = 1000`, 0.23 us against 0.05 us at
   `n = 64`;
-* `gemv`: 2.0 us against 2.6 to 4.7 us for `64 x 64`, 0.57 us against 0.35 us for `16 x 16`; `gemvNew`: 0.28 us
-  against 0.40 us for `16 x 16`;
-* `gemm`, `gemmNew` (by strips from 16 columns on): 2.7 us and 1.9 us against 4 to 5 us for `16 x 16 x 16`;
+* `gemv`, `gemvNew` (by strips from 8 rows on): 1.9 us and 1.5 us against 2.6 us for `64 x 64`, 1.1 us and 0.7 us
+  against 0.25 us for `16 x 16`;
+* `gemm`, `gemmNew` (by strips from 16 columns on): 2.7 us and 1.9 us against 4 to 6 us for `16 x 16 x 16`;
 * `sum`, `axpySelf`, `ger`: the compiled kernels were not faster at any size (`sum` is the same serial fold;
   `axpySelf` gathers its source; `ger` computes the outer product into a buffer of its own first). -/
 def cutoffs32 : Cutoffs where
@@ -130,20 +136,22 @@ def cutoffs32 : Cutoffs where
   gemv := 2048
   ger := Cutoffs.never
   gemm := 2048
-  gemvNew := 256
+  gemvNew := 2048
   gemmNew := 1024
   gemmCols := 0
+  gemvRows := 0
 
 /-- **The cutoffs of `Complex64` on the host**, measured against the present instance of `Complex64` (the generic
 loops, and the native C of `c/complex64_tensor_ops.c` for `dot`, `gemv`, `gemm`):
 
-* `dot`: 0.51 us against 0.80 us at `n = 1000`, 0.13 us against 0.09 us at `n = 64`;
-* `axpy`: 0.63 us against 0.68 us at `n = 1000`; `scal`, `mul`: 37 us against 49 us at `n = 10^5`, 0.62 us against
-  0.49 us at `n = 1000`;
-* `gemm`, `gemmNew`, **by strips only** (`gemmCols = 16`): 55 to 60 us against 81 us for `64 x 64 x 64`, 2.2 to
-  3.1 us against 1.7 us for `16 x 16 x 16`; entry by entry the compiled product is 2.3 times slower than the
+* `dot`: 0.49 us against 0.79 us at `n = 1000`, 0.12 us against 0.08 us at `n = 64`;
+* `axpy`: 0.60 us against 0.65 us at `n = 1000`; `scal`, `mul`: 37 us against 49 us at `n = 10^5`, 0.56 us against
+  0.50 us at `n = 1000`;
+* `gemv`, `gemvNew`, **by strips only** (`gemvRows = 8`): 18.5 us against 24.7 us for `288 x 288`, 1.6 to 2.1 us
+  against 1.3 us for `64 x 64`; row by row the compiled product is 1.3 times slower than the native C;
+* `gemm`, `gemmNew`, **by strips only** (`gemmCols = 16`): 44 to 58 us against 80 us for `64 x 64 x 64`, 2.1 to
+  3.0 us against 1.7 us for `16 x 16 x 16`; entry by entry the compiled product is 2.3 times slower than the
   native C;
-* `gemv`, `gemvNew`: 32 us against 25 us for `288 x 288`: the native C is faster at every size;
 * `sum`, `axpySelf`, `ger`: as for `Complex32`. -/
 def cutoffs64 : Cutoffs where
   sum := Cutoffs.never
@@ -152,12 +160,13 @@ def cutoffs64 : Cutoffs where
   axpySelf := Cutoffs.never
   scal := 4096
   mul := 4096
-  gemv := Cutoffs.never
+  gemv := 16384
   ger := Cutoffs.never
   gemm := 32768
-  gemvNew := Cutoffs.never
+  gemvNew := 16384
   gemmNew := 16384
   gemmCols := 16
+  gemvRows := 8
 
 /-- **The tensor algebra interface of `Complex32` on `Buffer Complex32`, by size**: NumLean's generic loops below
 the cutoffs `Host.Cx.cutoffs32`, the compiled kernels `Host.Cx.tensorRingOps32` from them on. The same bits as

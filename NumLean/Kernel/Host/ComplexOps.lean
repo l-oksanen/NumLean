@@ -26,7 +26,7 @@ values).
 | `Ops.cupdFlat`, `Ops.cupdK`, `Ops.cupdRow`, `Ops.cscatterOpt` | `Host.Ops.cupdFlat L`, `cupdK L`, `cupdRow L`, `cscatterOpt L` |
 | `Ops.caxpyR`, `Ops.cmulR`, `Ops.cscalR`, `Ops.caxpySelfR` | `Host.Ops.caxpyR L`, `cmulR L`, `cscalR L`, `caxpySelfR L` |
 | `Ops.cgerR` | `Host.Ops.cgerR L` |
-| `Ops.cgemvNewP`, `Ops.cgemvNewR`, `Ops.cgemvR` | `Host.Ops.cgemvNewP L`, `cgemvNewR L`, `cgemvR L` |
+| `Ops.cgemvNewP`, `Ops.cgemvNewR`, `Ops.cgemvR` | `Host.Ops.cgemvNewP L` (by strips of rows, `Host.Cx.vstrippedH`, when a strip fits; else `Host.Ops.cgemvNewPK L`, row by row), `cgemvNewR L`, `cgemvR L` |
 | `Ops.cgemmNewP`, `Ops.cgemmNewR`, `Ops.cgemmR` | `Host.Ops.cgemmNewP L` (by strips, `Host.Cx.strippedH`, when a strip fits; else `Host.Ops.cgemmNewPK L`, entry by entry), `cgemmNewR L`, `cgemmR L` |
 | `Ops.cdotR`, `Ops.csumR` | `Host.Ops.cdotR L`, `csumR L` |
 
@@ -46,7 +46,8 @@ at least the columns of a strip of `L.strips` (`Host.CxStrip`: one width of stri
 `Host.pickStrip`): `tn` sums side by side, each the fold of `cgemmK` in its order, so the same bits several times
 faster. The strips are launched by the C with 64-bit integers (`Host.Code.run64`, `Host/GemmFast.lean`: from that
 text the C compiler loads the consecutive entries of a row of `B` as vectors). A product with fewer columns runs
-`cgemmK`, entry by entry.
+`cgemmK`, entry by entry. The matrix-vector product runs by strips of rows in the same way (`cgemvStrip`,
+`Host.CxVStrip`, `Host.pickVStrip`, `L.vstrips`): `tm` rows side by side, each the fold of `cgemvK`.
 
 `Host.Family.runArrE` is the launch of a member of a family of per-element kernels of small arrays (the complex
 gather), which `Host/Front.lean` has for kernels of reals only.
@@ -95,6 +96,25 @@ def pickStrip {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorO
     [ArrayType Rs R] (l : List (CxStrip R)) (J : Nat) : Option (CxStrip R) :=
   l.find? fun S => decide (S.tn ≤ J)
 
+/-- **One height of strip of the matrix-vector product with its compiled kernels** at the real scalar `R`:
+`cgemvStrip conjA tm` for the two values of the flag, and `cuntileV tm`. -/
+structure CxVStrip (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
+  /-- The rows of a strip. -/
+  tm : Nat
+  /-- A strip has a row. -/
+  tm_pos : 0 < tm
+  /-- The compiled strips. -/
+  strip : (conjA : Bool) → Code (cgemvStrip conjA tm).toKernel R
+  /-- The compiled reading of the product from the strips. -/
+  untile : Code (cuntileV tm).toKernel R
+
+/-- **The strips of a matrix-vector product with `I` rows**: the first of the list whose strip is not higher than
+the product; none when no strip fits. -/
+def pickVStrip {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+    [ArrayType Rs R] (l : List (CxVStrip R)) (I : Nat) : Option (CxVStrip R) :=
+  l.find? fun S => decide (S.tm ≤ I)
+
 /-- **The compiled code of the complex kernels of the library** at the real scalar `R`: every kernel that an
 operation of `Complex/Ops.lean` and `Complex/Ops/Products.lean` launches. -/
 structure CxCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
@@ -116,6 +136,9 @@ structure CxCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} 
   /-- The strips of the matrix product, the widest first (`Host.Ops.cgemmNewP`); a product with fewer columns
   than every strip runs `cgemmK`. -/
   strips : List (CxStrip R)
+  /-- The strips of the matrix-vector product, the highest first (`Host.Ops.cgemvNewP`); a product with fewer
+  rows than every strip runs `cgemvK`. -/
+  vstrips : List (CxVStrip R)
 
 section Pairs
 
@@ -165,6 +188,19 @@ operands, by strips**, over the `Rn = nb * I` rows and the `J` columns. -/
     (A B : AnyBuf R (.vec 2)) : Tensor (SmallTensor R h(2)) (Fin Rn × Fin J) :=
   (cuntile S.tn).runArrHost S.untile ((((J + S.tn - 1) / S.tn : Nat) : Int), (alpha, ()))
     (AnyBuf.ofTensor (Cx.stripsH S conjA conjB Rn I J K A B), ()) (Fin Rn × Fin J)
+
+/-- `Cx.vstrips` with the compiled launch, by the C with 64-bit integers: the scalars of the strips of the
+matrix-vector product. -/
+@[specialize] def Cx.vstripsH (S : CxVStrip R) (conjA : Bool) (I K : Nat) (A x : AnyBuf R (.vec 2)) :
+    Tensor R (Fin (axesSize [(I + S.tm - 1) / S.tm] * (S.tm * 2))) :=
+  (S.strip conjA).run64 ((I : Int), ((K : Int), ())) (A, (x, ())) [(I + S.tm - 1) / S.tm]
+    (Tensor.ofFn fun _ => 0) (ElemKernel.Lemmas.independent_toKernel (cgemvStrip conjA S.tm) _ _ _ _)
+
+/-- `Cx.vstripped` with the compiled launches: **`alpha` times the complex matrix-vector product of a row-major
+matrix and a vector, by strips of rows**. -/
+@[specialize] def Cx.vstrippedH (S : CxVStrip R) (conjA : Bool) (I K : Nat) (alpha : SmallTensor R h(2))
+    (A x : AnyBuf R (.vec 2)) : Tensor (SmallTensor R h(2)) (Fin I) :=
+  (cuntileV S.tm).runArrHost S.untile (alpha, ()) (AnyBuf.ofTensor (Cx.vstripsH S conjA I K A x), ()) (Fin I)
 
 namespace Ops
 
@@ -291,14 +327,28 @@ rank**, in place. -/
     (Cx.outer L (Cx.toPair alpha) (Cx.rowMajor L (Cx.toPairs (R := R) x) xmap)
       (Cx.rowMajor L (Cx.toPairs (R := R) y) ymap) (rows.prod cols).numel) A amap ha
 
-/-- `Ops.cgemvNewP` with the compiled launches: the fresh product `alpha * op(A) x` as a row-major buffer of
-`real[2]` over `rows`. -/
-@[specialize] def cgemvNewP (L : CxCodes R) {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
+/-- `Ops.cgemvNewP` with the compiled launches, row by row (`cgemvK`): the fresh product `alpha * op(A) x` as a
+row-major buffer of `real[2]` over `rows`. -/
+@[specialize] def cgemvNewPK (L : CxCodes R) {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
     Tensor (SmallTensor R h(2)) (Fin rows.numel) :=
   (cgemvK conjA).runArrHost (L.cgemvK conjA) ((cols.numel : Int), (Cx.toPair alpha, ()))
     (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) A) amap),
       (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) x) xmap), ())) (Fin rows.numel)
+
+/-- `Ops.cgemvNewP` with the compiled launches: **the fresh product `alpha * op(A) x` as a row-major buffer of
+`real[2]` over `rows`, by strips of rows** when the product has the rows of a strip of `L.vstrips`
+(`Host.Cx.vstrippedH`), and row by row otherwise (`cgemvNewPK`). The same tensor either way
+(`Host.Ops.Lemmas.cgemvNewP_eq`). -/
+@[specialize] def cgemvNewP (L : CxCodes R) {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
+    (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
+    Tensor (SmallTensor R h(2)) (Fin rows.numel) :=
+  match pickVStrip L.vstrips rows.numel with
+  | some S =>
+    Cx.vstrippedH S conjA rows.numel cols.numel (Cx.toPair alpha)
+      (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) A) amap))
+      (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) x) xmap))
+  | none => cgemvNewPK L conjA alpha A amap x xmap
 
 /-- `Ops.cgemvNewR` with the compiled launches: **the fresh complex matrix-vector product `alpha * op(A) x`**,
 row-major over `rows`. -/

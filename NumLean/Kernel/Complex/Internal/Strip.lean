@@ -8,11 +8,12 @@ public import NumLean.Kernel.IR.IndexLemmas
 public import NumLean.Kernel.IR.KFunLemmas
 public import NumLean.Kernel.IR.MatrixLemmas
 public import NumLean.Kernel.Lib.Internal.GemmTile
+public import NumLean.Kernel.Lib.Internal.Reduce
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.ElemKernelLemmas
 
 /-!
-# The complex matrix product by strips: the proofs
+# The complex products by strips: the proofs
 
 The theorems about the kernels and the launches of `Complex/Lib/Strip.lean`, in the namespace `Cx.Lemmas`;
 `Complex/Lib/StripLemmas.lean` lists the ones to use.
@@ -320,6 +321,161 @@ theorem stripped_eq (conjA conjB : Bool) (tn nb I J K : Nat) (htn : 0 < tn) (hJ 
     push_cast
     rfl
   simp only [hA, hB]
+
+end
+
+/-! ### The matrix-vector product by strips -/
+
+/-- One pass of the loop of `cgemvStrip` over the `tm` pairs of the strip, for the locals `ρ` of the work item
+(the first row of the strip, the strip): the imaginary part of the entry of `A` through `aim` (the identity or the
+negation). -/
+def vstripStep (tm : Nat) (K : Int) (A x : BufView R (.vec 2)) (aim : R → R) (ρ : Int × Int × Unit) (i : Int)
+    (acc : SmallTensor R h(tm, 2)) : SmallTensor R h(tm, 2) :=
+  SmallTensor.ofFn2 fun (a : Fin tm) (b : Fin 2) =>
+    RBin.add.eval acc[(a, b)]
+      (bif Cmp.eq.evalInt ((b.val : Nat) : Int) 0 then
+        RBin.sub.eval (RBin.mul.eval (vcomp (A.read ((ρ.1 + (a.val : Int)) * K + i)) 0) (vcomp (x.read i) 0))
+          (RBin.mul.eval (aim (vcomp (A.read ((ρ.1 + (a.val : Int)) * K + i)) 1)) (vcomp (x.read i) 1))
+      else
+        RBin.add.eval (RBin.mul.eval (vcomp (A.read ((ρ.1 + (a.val : Int)) * K + i)) 0) (vcomp (x.read i) 1))
+          (RBin.mul.eval (aim (vcomp (A.read ((ρ.1 + (a.val : Int)) * K + i)) 1)) (vcomp (x.read i) 0)))
+
+/-- **The loop of `cgemvStrip` computes, for every pair of the strip, the fold `Cx.mulSum`.** -/
+theorem forLoop_vstripStep (tm : Nat) (K : Int) (A x : BufView R (.vec 2))
+    (FA : SmallTensor R h(2) → SmallTensor R h(2)) (aim : R → R) (h0 : ∀ a, Cx.re (FA a) = Cx.re a)
+    (h1 : ∀ a, Cx.im (FA a) = aim (Cx.im a)) (ρ : Int × Int × Unit) (N : Nat) (m : Fin tm) (c : Fin 2) :
+    (forLoop 0 N (vstripStep tm K A x aim ρ) (SmallTensor.ofFn2 fun _ _ => (0 : R)))[(m, c)]
+      = SmallTensor.getFlat (Cx.mulSum (fun k => FA (A.read ((ρ.1 + (m.val : Int)) * K + (k : Int))))
+          (fun k => x.read (k : Int)) N) c := by
+  induction N with
+  | zero =>
+    show (SmallTensor.ofFn2 fun _ _ => (0 : R))[(m, c)] = _
+    refine (SmallTensor.Lemmas.getElem_ofFn2 _ m.val c.val m.isLt c.isLt).trans ?_
+    exact (KernelLang.Lemmas.getFlat_zero (s := h(2)) c).symm
+  | succ N ih =>
+    rw [NumLean.KernelLang.Lemmas.forLoop_succ, Int.zero_add]
+    refine (SmallTensor.Lemmas.getElem_ofFn2 _ m.val c.val m.isLt c.isLt).trans ?_
+    show _ = SmallTensor.getFlat (Cx.muladd _ _ _) c
+    rw [getFlat_muladd, ← ih, h0, h1]
+    simp only [vcomp_zero, vcomp_one]
+
+/-- **What a work item of `cgemvStrip` computes**: the scalar `c` of the pair `m` of the strip `g` is the scalar
+`c` of the fold of the `K` terms `op(A[row0 + m, k]) * x[k]` in the order of `k` (`Cx.mulSum`), where `row0` is
+the first row of the strip (`gemmTile.start I tm g`). -/
+theorem cgemvStrip_evalAt_get (conjA : Bool) (tm : Nat) (I K : Nat) (A x : BufView R (.vec 2)) (g : Nat)
+    (odims : List Nat) (m : Fin tm) (c : Fin 2) :
+    ((cgemvStrip conjA tm).evalAt (R := R) ((I : Int), ((K : Int), ())) (A, (x, ())) g odims)[(m, c)]
+      = SmallTensor.getFlat (Cx.mulSum
+          (fun k => Cx.conjIf conjA (A.read ((gemmTile.start I tm g + (m.val : Int)) * (K : Int) + (k : Int))))
+          (fun k => x.read (k : Int)) K) c := by
+  rw [← start_eq_ite I tm g]
+  have fold : ∀ (FA : SmallTensor R h(2) → SmallTensor R h(2)) (aim : R → R)
+      (_h0 : ∀ a, Cx.re (FA a) = Cx.re a) (_h1 : ∀ a, Cx.im (FA a) = aim (Cx.im a)) (row0 : Int),
+      (forLoop 0 ((K : Int) - 0).toNat
+          (fun i (s : SmallTensor R h(tm, 2) × Int × Int × Unit) => (vstripStep tm (K : Int) A x aim s.2 i s.1, s.2))
+          (SmallTensor.ofFn2 fun _ _ => (litNatVal 0 : R), row0, (g : Int), ())).1[(m, c)]
+        = SmallTensor.getFlat (Cx.mulSum
+            (fun k => FA (A.read ((row0 + (m.val : Int)) * (K : Int) + (k : Int)))) (fun k => x.read (k : Int)) K) c := by
+    intro FA aim h0 h1 row0
+    have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((K : Int) - 0).toNat
+      (vstripStep tm (K : Int) A x aim) (SmallTensor.ofFn2 fun _ _ => (litNatVal 0 : R), row0, (g : Int), ())
+    refine (congrArg (fun t : SmallTensor R h(tm, 2) × _ => t.1[(m, c)]) key).trans ?_
+    rw [Int.sub_zero, Int.toNat_natCast]
+    exact forLoop_vstripStep tm _ A x FA aim h0 h1 _ K m c
+  cases conjA
+  · simp only [cgemvStrip, cgemvStrip.n, ElemKernel.evalAt, Body.eval, Stmt.eval, Expr.eval, Env.get, Env.set,
+      Bufs.get, IBin.eval, Expr.loadN, NumLean.KernelLang.Expr.Lemmas.eval_ofFn2,
+      NumLean.KernelLang.Expr.Lemmas.eval_matGet, Reduce.Lemmas.axisIndex_one]
+    exact fold id id (fun _ => rfl) (fun _ => rfl) _
+  · simp only [cgemvStrip, cgemvStrip.c, ElemKernel.evalAt, Body.eval, Stmt.eval, Expr.eval, Env.get, Env.set,
+      Bufs.get, IBin.eval, Expr.loadN, NumLean.KernelLang.Expr.Lemmas.eval_ofFn2,
+      NumLean.KernelLang.Expr.Lemmas.eval_matGet, Reduce.Lemmas.axisIndex_one]
+    exact fold Cx.conj RUn.neg.eval (fun _ => Cx.Lemmas.re_mk _ _) im_conj_neg _
+
+/-- **What a work item of `cuntileV` computes**: for the entry `i` of a launch over `I` rows, `alpha` times the
+pair of the strip `i / tm` at the position of `i` in that strip. -/
+theorem cuntileV_evalAt (tm : Nat) (alpha : SmallTensor R h(2)) (T : BufView R .real) (I i : Nat) :
+    (cuntileV tm).evalAt (R := R) (alpha, ()) (T, ()) i [I]
+      = Cx.mul alpha (Cx.mk
+          (T.read ((((i / tm : Nat) : Int) * (tm : Int) + ((i : Int) - gemmTile.start I tm (i / tm))) * 2))
+          (T.read ((((i / tm : Nat) : Int) * (tm : Int) + ((i : Int) - gemmTile.start I tm (i / tm))) * 2 + 1))) := by
+  rw [← start_eq_ite I tm (i / tm)]
+  simp only [cuntileV, ElemKernel.evalAt, Body.eval, Expr.eval, Env.get, Env.set, IBin.eval,
+    Expr.loadN, KFun.correct, Vars.vals, ofFlat_eval_pair]
+  simp only [Reduce.Lemmas.axisIndex_one, Int.ofNat_tdiv, List.getD_cons_zero]
+  rfl
+
+section
+
+variable {Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R]
+
+/-- **The scalars of the launch of the strips of the matrix-vector product**: the scalar `c` of the pair `m` of
+the strip `gy` of `Cx.vstrips`, at the position `tm * 2 * gy + (m * 2 + c)`. -/
+theorem getElem_vstrips (conjA : Bool) (tm I K : Nat) (A x : AnyBuf R (.vec 2)) (gy : Nat)
+    (hgy : gy < (I + tm - 1) / tm) (m : Fin tm) (c : Fin 2)
+    (hp : tm * 2 * gy + (m.val * 2 + c.val) < axesSize [(I + tm - 1) / tm] * (tm * 2)) :
+    (Cx.vstrips conjA tm I K A x)[(⟨tm * 2 * gy + (m.val * 2 + c.val), hp⟩ : Fin _)]
+      = SmallTensor.getFlat (Cx.mulSum
+          (fun k => Cx.conjIf conjA (A.view.read ((gemmTile.start I tm gy + (m.val : Int)) * (K : Int) + (k : Int))))
+          (fun k => x.view.read (k : Int)) K) c := by
+  have hg : gy < axesSize [(I + tm - 1) / tm] := by simpa [axesSize] using hgy
+  have hc : m.val * 2 + c.val < (Ty.mat tm 2).outWidth := Nat.mul_add_lt_mul_of_lt_of_lt_right m.isLt c.isLt
+  have h := ElemKernel.Lemmas.getElem_runFlat (cgemvStrip conjA tm) ((I : Int), ((K : Int), ()))
+    (A, (x, ())) [(I + tm - 1) / tm] _ _ hg hc
+  refine Eq.trans ?_ (h.trans ?_)
+  · rfl
+  · have hs : ∀ v : SmallTensor R h(tm, 2), Ty.scalar (R := R) (.mat tm 2) v (m.val * 2 + c.val) = v[(m, c)] := by
+      intro v
+      show (if h : m.val * 2 + c.val < tm * 2 then SmallTensor.getFlat v ⟨m.val * 2 + c.val, h⟩ else 0) = _
+      have hlt : m.val * 2 + c.val < tm * 2 := Nat.mul_add_lt_mul_of_lt_of_lt_right m.isLt c.isLt
+      simp only [hlt, ↓reduceDIte]
+      show v.get (SmallTensor.unflatten (SmallTensor.flatIndex (FinHTuple.ix2 m c))) = _
+      rw [SmallTensor.Lemmas.unflatten_flatIndex]
+      rfl
+    rw [hs]
+    exact cgemvStrip_evalAt_get conjA tm I K A.view x.view gy _ m c
+
+/-- **The product by strips of rows is the launch of `cgemvK`**: the same tensor, in every model and on every
+backend. The entry `i` of both is `alpha` times the fold `Cx.mulSum` of the terms `op(A[i, k]) * x[k]`, `k < K`.
+For `0 < tm ≤ I`. -/
+theorem vstripped_eq (conjA : Bool) (tm I K : Nat) (htm : 0 < tm) (hI : tm ≤ I) (alpha : SmallTensor R h(2))
+    (A x : AnyBuf R (.vec 2)) :
+    Cx.vstripped conjA tm I K alpha A x
+      = (cgemvK conjA).runArr ((K : Int), (alpha, ())) (A, (x, ())) (Fin I) := by
+  refine Tensor.Lemmas.ext fun i => ?_
+  refine Eq.trans ?_ (ElemKernel.Lemmas.getElem_runArr (cgemvK conjA) _ _ (Fin I) i).symm
+  show _ = (cgemvK conjA).evalAt ((K : Int), (alpha, ())) (A.view, (x.view, ())) i.val [I]
+  rw [cgemvK_evalAt]
+  unfold Cx.vstripped
+  refine (ElemKernel.Lemmas.getElem_runArr (cuntileV tm) _ _ (Fin I) i).trans ?_
+  obtain ⟨hr1, hr2, hr3⟩ := gemmTile.Lemmas.tile_of I tm i.val htm hI i.isLt
+  let m : Fin tm := ⟨i.val - min (i.val / tm * tm) (I - tm), hr2⟩
+  show (cuntileV tm).evalAt (alpha, ()) ((AnyBuf.ofTensor (Cx.vstrips conjA tm I K A x)).view, ()) i.val [I] = _
+  rw [cuntileV_evalAt tm alpha _ I i.val, gemmTile.Lemmas.start_eq I tm _ hI]
+  congr 1
+  have hlt : ∀ c : Fin 2, tm * 2 * (i.val / tm) + (m.val * 2 + c.val) < axesSize [(I + tm - 1) / tm] * (tm * 2) :=
+    fun c => ElemKernel.Lemmas.scalar_lt (by simpa [axesSize] using hr3)
+      (Nat.mul_add_lt_mul_of_lt_of_lt_right m.isLt c.isLt)
+  have hpos : ∀ c : Fin 2, (((i.val / tm : Nat) : Int) * (tm : Int)
+        + ((i.val : Int) - ((min (i.val / tm * tm) (I - tm) : Nat) : Int))) * 2 + (c.val : Int)
+      = ((tm * 2 * (i.val / tm) + (m.val * 2 + c.val) : Nat) : Int) := by
+    intro c
+    show _ = ((tm * 2 * (i.val / tm) + ((i.val - min (i.val / tm * tm) (I - tm)) * 2 + c.val) : Nat) : Int)
+    push_cast [Nat.cast_sub hr1]
+    ring
+  have ei : ((min (i.val / tm * tm) (I - tm) : Nat) : Int) + ((m.val : Nat) : Int) = (i.val : Int) := by
+    show ((min (i.val / tm * tm) (I - tm) : Nat) : Int) + ((i.val - min (i.val / tm * tm) (I - tm) : Nat) : Int) = _
+    omega
+  have h0 := hpos ⟨0, by decide⟩
+  have h1 := hpos ⟨1, by decide⟩
+  simp only [Nat.cast_zero, Int.add_zero, Nat.cast_one] at h0 h1
+  rw [h1, h0, AnyBuf.Lemmas.read_ofTensor (Cx.vstrips conjA tm I K A x) ⟨_, hlt ⟨0, by decide⟩⟩,
+    AnyBuf.Lemmas.read_ofTensor (Cx.vstrips conjA tm I K A x) ⟨_, hlt ⟨1, by decide⟩⟩,
+    getElem_vstrips conjA tm I K A x _ hr3 m ⟨0, by decide⟩ (hlt ⟨0, by decide⟩),
+    getElem_vstrips conjA tm I K A x _ hr3 m ⟨1, by decide⟩ (hlt ⟨1, by decide⟩),
+    gemmTile.Lemmas.start_eq I tm _ hI, ei]
+  refine (Cx.Lemmas.mk_re_im _).trans ?_
+  exact mulSum_congr K fun k _ => ⟨rfl, rfl⟩
 
 end
 

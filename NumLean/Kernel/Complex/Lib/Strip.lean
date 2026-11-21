@@ -7,7 +7,7 @@ public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.Run.ElemKernel
 
 /-!
-# The complex matrix product for a CPU: a strip of a row of the result per work item
+# The complex products for a CPU: a strip of the result per work item
 
 `cgemmK` (`Complex/Lib/Dense.lean`) computes one entry of the product per work item: one chain of additions,
 which a CPU runs at the latency of an addition, and a walk down a column of `B`. Here a work item computes a
@@ -33,6 +33,13 @@ faster (`Tests/Kernel/Host/ComplexBench.lean`).
   `alpha`;
 * `Cx.strips`, `Cx.stripped`: the two launches. `Cx.stripped conjA conjB tn nb I J K alpha A B` is the product,
   over `Fin (nb * I) × Fin J`; **the same tensor as the launch of `cgemmK`** (`Cx.Lemmas.stripped_eq`).
+
+The matrix-vector product has the same form, with strips of rows:
+
+* `cgemvStrip conjA tm : ElemKernel (.mat tm 2)`: `tm` consecutive entries of `op(A) x`, each the fold of
+  `cgemvK`; `cuntileV tm`; `Cx.vstrips`, `Cx.vstripped`, **the same tensor as the launch of `cgemvK`**
+  (`Cx.Lemmas.vstripped_eq`). The `tm` chains read `tm` rows of `A`, so the gain is that of independent chains
+  (about 1.6 times), not that of vectors over consecutive entries.
 
 The theorems are listed in `Complex/Lib/StripLemmas.lean` and proved in `Complex/Internal/Strip.lean`.
 -/
@@ -121,6 +128,53 @@ def cuntile (tn : Nat) : ElemKernel (.vec 2) :=
     let p := vec(T[q], T[q + 1])
     return cmul(alpha, p)
 
+/-- `cgemvStrip false`: no conjugation. -/
+def cgemvStrip.n (tm : Nat) : ElemKernel (.mat tm 2) :=
+  kernel% (I K : int) [A : real[2], x : real[2]] : real[tm, 2] @[gy < _GY] =>
+    let row0 := min(I - ↑(tm), gy * ↑(tm))
+    let mut acc : real[tm, 2] := mat% _m in [0:tm], _c in [0:2] => 0
+    for k in [0:K] do
+      let b := x[k]
+      acc := mat% m in [0:tm], c in [0:2] => acc[m, c] + select(c == 0,
+        A[(row0 + m) * K + k][0] * b[0] - A[(row0 + m) * K + k][1] * b[1],
+        A[(row0 + m) * K + k][0] * b[1] + A[(row0 + m) * K + k][1] * b[0])
+    return acc
+
+/-- `cgemvStrip true`: the entries of `A` conjugated (the imaginary part of an entry of `A` negated). -/
+def cgemvStrip.c (tm : Nat) : ElemKernel (.mat tm 2) :=
+  kernel% (I K : int) [A : real[2], x : real[2]] : real[tm, 2] @[gy < _GY] =>
+    let row0 := min(I - ↑(tm), gy * ↑(tm))
+    let mut acc : real[tm, 2] := mat% _m in [0:tm], _c in [0:2] => 0
+    for k in [0:K] do
+      let b := x[k]
+      acc := mat% m in [0:tm], c in [0:2] => acc[m, c] + select(c == 0,
+        A[(row0 + m) * K + k][0] * b[0] - (-A[(row0 + m) * K + k][1]) * b[1],
+        A[(row0 + m) * K + k][0] * b[1] + (-A[(row0 + m) * K + k][1]) * b[0])
+    return acc
+
+/-- **A strip of `tm` consecutive entries of the complex matrix-vector product**: the work item `gy` of a launch
+over `[⌈I / tm⌉]` computes, for the `tm` rows `i` from `min (gy tm) (I - tm)`, the fold of `op(A[i, k]) * x[k]`
+in the order of `k` (`Cx.mulSum`: the unfused accumulation, the fold of `cgemvK`), for a row-major `I x K` matrix;
+`op` conjugates the entries of `A` when `conjA` is set. The `tm` sums are independent chains, which a CPU runs
+side by side. Its element is the `tm` pairs. Parameters: `I`, `K`. Buffers: `A`, `x`. For `tm ≤ I`. -/
+def cgemvStrip (conjA : Bool) (tm : Nat) : ElemKernel (.mat tm 2) where
+  sig := { params := [.int, .int], bufs := [.vec 2, .vec 2] }
+  body :=
+    match conjA with
+    | false => (cgemvStrip.n tm).body
+    | true => (cgemvStrip.c tm).body
+
+/-- **The entry `i` of the matrix-vector product, read from the strips, times `alpha`**: the pair of the strip
+`i / tm` at the position of `i` in that strip (the strips placed as in `cgemvStrip`; `T` is the flat storage of
+their scalars). -/
+def cuntileV (tm : Nat) : ElemKernel (.vec 2) :=
+  kernel% (alpha : real[2]) [T] : real[2] @[i < I] =>
+    let gy := i / ↑(tm)
+    let row0 := min(I - ↑(tm), gy * ↑(tm))
+    let q := (gy * ↑(tm) + (i - row0)) * 2
+    let p := vec(T[q], T[q + 1])
+    return cmul(alpha, p)
+
 section
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
@@ -143,6 +197,19 @@ def Cx.stripped (conjA conjB : Bool) (tn Rn I J K : Nat) (alpha : SmallTensor R 
     Tensor (SmallTensor R h(2)) (Fin Rn × Fin J) :=
   (cuntile tn).runArr ((((J + tn - 1) / tn : Nat) : Int), (alpha, ()))
     (AnyBuf.ofTensor (Cx.strips conjA conjB tn Rn I J K A B), ()) (Fin Rn × Fin J)
+
+/-- The scalars of the strips of the matrix-vector product: one launch of `cgemvStrip` over `⌈I / tm⌉` strips;
+the strip `gy` is the `tm * 2` scalars from the position `gy (tm * 2)`. -/
+def Cx.vstrips (conjA : Bool) (tm I K : Nat) (A x : AnyBuf R (.vec 2)) :
+    Tensor R (Fin (axesSize [(I + tm - 1) / tm] * (tm * 2))) :=
+  (cgemvStrip conjA tm).runFlat ((I : Int), ((K : Int), ())) (A, (x, ())) [(I + tm - 1) / tm]
+
+/-- **`alpha` times the complex matrix-vector product of a row-major `I x K` matrix and a vector, by strips of
+`tm` rows**. Two launches: the strips (`cgemvStrip`), then the vector read from them (`cuntileV`). For
+`0 < tm ≤ I`; it is the launch of `cgemvK` (`Cx.Lemmas.vstripped_eq`). -/
+def Cx.vstripped (conjA : Bool) (tm I K : Nat) (alpha : SmallTensor R h(2)) (A x : AnyBuf R (.vec 2)) :
+    Tensor (SmallTensor R h(2)) (Fin I) :=
+  (cuntileV tm).runArr (alpha, ()) (AnyBuf.ofTensor (Cx.vstrips conjA tm I K A x), ()) (Fin I)
 
 end
 

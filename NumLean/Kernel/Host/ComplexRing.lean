@@ -61,6 +61,7 @@ def cxCodes32 : CxCodes Float32 where
   strips :=
     [{ tn := 32, tn_pos := by decide, strip := cgemmStrip.wide32, untile := cuntile.u32.host32 },
      { tn := 16, tn_pos := by decide, strip := cgemmStrip.host32, untile := cuntile.u16.host32 }]
+  vstrips := [{ tm := 8, tm_pos := by decide, strip := cgemvStrip.host32, untile := cuntileV.u8.host32 }]
 
 /-- **The compiled code of the complex kernels of the library at `Float64`** (the parts of `Complex64`). -/
 def cxCodes64 : CxCodes Float64 where
@@ -72,6 +73,7 @@ def cxCodes64 : CxCodes Float64 where
   cdotK := cdotK.host64
   csumK := csumK.host64
   strips := [{ tn := 16, tn_pos := by decide, strip := cgemmStrip.host64, untile := cuntile.u16.host64 }]
+  vstrips := [{ tm := 8, tm_pos := by decide, strip := cgemvStrip.host64, untile := cuntileV.u8.host64 }]
 
 namespace Cx
 

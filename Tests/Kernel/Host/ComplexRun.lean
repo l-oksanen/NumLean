@@ -16,7 +16,7 @@ representable (the equalities are of bits, with every rounding):
   operations (one axis, two axes with a transposed destination, a launch with loads outside, a launch that needs
   64-bit integers), `cgatherN r`, `couterK`, `cgemvK`, `cgemmK` for every conjugation flag (with a batch),
   `cgemmStrip` for every width of strip and every conjugation flag (a batch, a last strip moved inward),
-  `cuntile`, `cdotK`, `csumK`; and the tables of the families have the members `0, …, 6`;
+  `cuntile`, `cgemvStrip`, `cuntileV`, `cdotK`, `csumK`; and the tables of the families have the members `0, …, 6`;
 * **every method of `Host.Cx.tensorRingOps32` and `Host.Cx.tensorRingOps64`** (the eleven methods of
   `TensorRingOps`, each a compiled operation of `Host/ComplexOps.lean`)
   * against **the interpreter** (`Cx.tensorRingOps` through the default `KernelOps`), and
@@ -173,6 +173,19 @@ def cxKernels (T : Tally) (X : PrecOps R) (L : Host.CxCodes R) : IO Unit := do
     -- its strip is below `tn` (`j - min (J - tn) (j / tn * tn)`), so its launches keep the bounds tests
     check T X s!"cuntile {tn}" S.untile ((2 : Int), (alpha, ())) (AnyBuf.ofTensor (vec (12 * (tn * 2)) (g X 117)), ())
       [6, J] (z (6 * J * 2)) true (expect := some .i32)
+  -- `cgemvStrip`, `cuntileV`: a product of 11 x 5 (two strips of 8 rows, the second moved inward)
+  for S in L.vstrips do
+    let tm := S.tm
+    let I := tm + 3
+    for conjA in [false, true] do
+      check T X s!"cgemvStrip {conjA} {tm}" (S.strip conjA) ((I : Int), ((5 : Int), ()))
+        (AnyBuf.ofTensorArr (pdat X (I * 5) 118), (AnyBuf.ofTensorArr (pdat X 5 119), ())) [2] (z (2 * (tm * 2))) true
+        (expect := some .i32In)
+      check T X s!"cgemvStrip {conjA} {tm}, outside" (S.strip conjA) ((I : Int), ((5 : Int), ()))
+        (AnyBuf.ofTensorArr (pdat X (I * 5) 118), (AnyBuf.ofTensorArr (pdat X 4 119), ())) [2] (z (2 * (tm * 2))) false
+        (expect := some .i32)
+    check T X s!"cuntileV {tm}" S.untile (alpha, ()) (AnyBuf.ofTensor (vec (2 * (tm * 2)) (g X 120)), ()) [I]
+      (z (I * 2)) true (expect := some .i32)
   -- `cdotK`, `csumK`: one work item
   check T X "cdotK" L.cdotK ((37 : Int), ()) (AnyBuf.ofTensorArr (pdat X 37 112), (AnyBuf.ofTensorArr (pdat X 37 113), ()))
     [1] (z 2) true (expect := some .i32In)
@@ -304,6 +317,11 @@ def cxAll (T : Tally) (X : PrecOps R) (A B : TensorRingOps Ks K) (name : String)
   cxMat T X A B h(2, 3) h(3, 2) (Layout.colMajor _) (FinHTupleMap.Lemmas.bijective_colMajorMap _).1
     (Layout.colMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
     s!"{name}, (2, 3) x (3, 2), col/col/row"
+  -- a matrix with the rows of a strip (8): the matrix-vector product by strips, with a last strip moved inward
+  cxMat T X A B h(11) h(3) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+    (Layout.rowMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _) s!"{name}, 11 x 3, contiguous"
+  cxMat T X A B h(8) h(5) (Layout.colMajor _) (FinHTupleMap.Lemmas.bijective_colMajorMap _).1
+    (Layout.rowMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _) s!"{name}, 8 x 5, column-major"
   -- matrix products: no batch, and a batch
   cxGemm T X A B (HTuple.unit : Shape .unit) h(3) h(4) h(5) (Layout.rowMajor _) (Layout.rowMajor _) (Layout.rowMajor _)
     (FinHTupleMap.Lemmas.injective_rowMajorMap _) s!"{name}, gemm 3 x 5 x 4, contiguous"
