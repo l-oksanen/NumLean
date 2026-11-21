@@ -534,7 +534,7 @@ Streams (each a subagent; this section is updated as they report):
 
 | Stream | Content | State |
 |---|---|---|
-| A | `Ops/Gemm`, `Ops/Gemv`; then the theorem tests | running |
+| A | `Ops/Gemm`, `Ops/Gemv` (done, `ea90edc0`: every operation of `TensorRingOps` is in `Ops/`); the theorem tests without a device (running); a tidy-up of the ports to the rubric (running) | |
 | B | `Kernel/Machine/`: machine integers, the bound of a kernel, soundness; then loads in bounds | starting |
 | C | `Kernel/Codegen/`: the C tree, lowering, the host C and OpenCL C dialects | starting |
 | D | `Rounding/`: the `fma` laws in `LawfulRoundingROps`, bounds of fused sums | starting |
@@ -543,3 +543,9 @@ Streams (each a subagent; this section is updated as they report):
 | G | NumLeanOpenCL on `kernel-port` (rename first, the driver after C) | starting |
 | H | NumLeanAD on `kernel-port` (forward mode first, then reverse) | starting |
 | I | benchmarks against OpenBLAS and cuBLAS, tuning | last |
+| J | the adversarial project (`~/Documents/NumLeanFalse`) on the new NumLeanOpenCL: run every attack | last |
+
+Added by the user after leaving: the four scalars (`Float32`, `Float64`, `Complex32`, `Complex64`) **on the GPU
+too** (stream G, after the driver); and stream J. The downstream ports build against a stable checkout of this
+branch, `~/Documents/NumLean-kp-stable` (detached, moved forward by this session at green states), not against
+this worktree, where several agents build at once.
