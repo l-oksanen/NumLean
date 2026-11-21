@@ -183,7 +183,10 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
     let R := mkConst pi.real
     let callTy ← instantiateMVars (← mkAppOptM ``Host.Call #[K, R, none, none, none, none, none])
     let Rs := callTy.getAppArgs[2]!
-    let bufOf (n : Name) : MetaM Lean.Expr := mkAppM ``Buffer #[mkConst n]
+    let bufOf (n : Name) : TermElabM Lean.Expr := do
+      let t ← Term.elabType (← `(NumLean.Buffer $(mkCIdent n)))
+      Term.synthesizeSyntheticMVarsNoPostponing
+      instantiateMVars t
     let mut calls : Array Name := #[]
     let mut wcalls : Array Name := #[]
     for (wn, wtag) in widths do
@@ -332,7 +335,7 @@ end NumLean.KernelLang.Host.Attr
 `X.host64` (`NumLean/Kernel/Host/Attr.lean`). `(members := n)`: the constant is a family of kernels indexed by a
 natural number, and its members `0, …, n` are compiled. `(wide := "t")`: a second build of the same C for the
 target `t` of the C compiler (`"avx512f"`), used when the CPU that runs has it. -/
-syntax (name := kernelExtern) "kernel_extern" (" (" &"members" " := " num ")")? (" (" &"wide" " := " str ")")? : attr
+syntax (name := kernelExtern) "kernel_extern" (atomic(" (" &"members") " := " num ")")? (atomic(" (" &"wide") " := " str ")")? : attr
 
 namespace NumLean.KernelLang.Host.Attr
 

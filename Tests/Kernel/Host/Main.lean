@@ -1,0 +1,17 @@
+module
+
+public import Tests.Kernel.Host.Launch
+
+/-!
+# The test program of the host backend
+
+`Tests/Kernel/Host/run.sh` builds and runs it. The tests are compiled: a kernel compiled with `@[kernel_extern]`
+cannot run in the interpreter. When `Tests.lean` calls the `run` functions from its `main`, this file is not
+needed.
+-/
+
+public section
+
+/-- Every test of the host backend. -/
+def main : IO Unit := do
+  NumLean.Tests.KernelLang.Host.run
