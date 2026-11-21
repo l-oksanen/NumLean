@@ -171,25 +171,37 @@ Exit: as Phase 1, and `git grep -n "Buffer UInt64" NumLean/Tensor/Indirect.lean 
 only documentation of `ofBuffer`/`toBuffer` use, if anything; `indirect` (`bucket?`, `radixSort?`) and
 `BucketBenchmark` within Rule 6.
 
-## Phase 3: The sparse patterns stated with `Offsets` and `LookupMap`
+## Phase 3: The sparse patterns stated with `Offsets` and `LookupMap` [done]
 
 Workflow-step-build: changed
 
-1. `CompressedPattern`: `pointers : Offsets nOuter nnz`, `indices : LookupMap nnz nInner`. The duplicated
+1. (Done, s2, s12 to s15.) `CompressedPattern`: `pointers : Offsets nOuter nnz`, `indices : LookupMap nnz nInner`. The duplicated
    invariants and accessors of the pattern (`pointersValid`, the bound of the indices, `start`/`stop`, segment
-   lemmas) are those of `Offsets` and `LookupMap`; pattern lemmas that restate them are deleted.
-2. The segmented reductions are `Tensor/` operations with the sparse kernels behind them: "A segmented reduction
-   with a gathered operand (the CSR product)", "A segmented block product with a gathered operand (the BSR
-   product)", the row-block forms, `segmentFold`. Their headline theorem is the textbook one (the segment sum of
-   the gathered operand); `CsrMatrix`/`CscMatrix` products are one call of them and their entry formulas
-   (`getElem_matVecMul` as a sum) follow from the headline. The kernels stay fused (no intermediate gathered array)
-   and keep their IR tests.
-3. `SparseVector.Pattern` and `CooTensor` use `LookupMap` for their index arrays where they carry a bound.
-4. A public statement of `Sparse/*.lean` or `Sparse/Bridge/` that changes form is listed in the record with
-   both forms (decision 7: it changes when the new form is the better one).
+   lemmas) are those of `Offsets` and `LookupMap`; pattern lemmas that restate them are deleted. `CompressedLayout`
+   keeps `pattern` and `values` as two fields and shares `Offsets` and `LookupMap` through its pattern
+   (`CompressedLayout.toRagged` is its view as a `Ragged`). The segment walk moved to `Tensor/Internal/Offsets/Walk.lean`
+   (`Tensor.Offsets.Internal.segmentWalk`, stated on `Offsets` and `LookupMap`; s3); `Sparse/Internal/SegmentLoop.lean`
+   is deleted. `CsrMatrix`/`CscMatrix`, the submatrix assembly, the diagonal and the symmetry check are ported (s13 to s15);
+   `CompressedPattern.Valid`, `pointerOffsets`, `indexMap` and `positionMap` are deleted.
+2. (Done, s4 to s9, s16, fix-1-1.) The segmented reductions are `Tensor/` operations with the sparse kernels behind them:
+   `Ragged.segmentFold`, `segmentGatherDot`, `scatterAddScaled`, `segmentGatherRowsDot`, `scatterAddScaledRows`
+   (`Tensor/Indirect.lean`, kernels in `Tensor/Internal/Ragged/`) and the block forms `segmentGatherBlockMatVec`,
+   `scatterAddBlockMatVec` (`SmallTensor/Ragged.lean`, kernels in `SmallTensor/Internal/Ragged/`). Each has the segment
+   sum as its headline theorem and a fold law that holds at floats (`Tensor.Lemmas.Ragged`). The `CsrMatrix`/`CscMatrix`
+   products are one call of them (`Sparse/LinAlg.lean`) and their entry sums are proved from the headline sums, through
+   `CompressedLayout.Lemmas.sum_segmentOf_eq_sum` and `sum_indices_eq_sum` (fix-1-1: the two `FoldLaws.lean` files and the
+   `Sparse/Internal/Product/` folder are deleted). The kernels stay fused and keep their IR tests. The scatter kernels take
+   their size test as a hypothesis (the dispatch tests it before the call) and start from `dst`, so that an exclusive `dst`
+   is updated in place (Settled details).
+3. (Done, s10, s11.) `SparseVector.Pattern` (`indices : LookupMap nnz n`, no `bounded` field) and `CooTensor`
+   (`indices : LookupMap nnz nI`) use `LookupMap`.
+4. (Done, s10 to s16.) A public statement of `Sparse/*.lean` or `Sparse/Bridge/` that changes form is listed in the record with
+   both forms (decision 7: it changes when the new form is the better one): "Public statements of `Sparse/` that changed form".
 
-Exit: as Phase 1, with all four sparse benchmarks gated and within their limits (Rule 7), and the IR tests'
-assertions unchanged.
+Exit (met, see the record below; 2026-11-21): build, tests, lint, trusted check; all four sparse benchmarks gated and within
+their limits (one real `bsrmv` regression of the phase, the zero start of `blockVecMatMul`, fixed in the code, no limit changed);
+IR assertions unchanged except the allowance `sizeCalls := [Nat.add, Nat.mul]` of the two dense-scatter probes. Phase record
+with the table of Rule 2.
 
 ## Phase 4: The repetition left in `Sparse/Internal/`
 
@@ -199,7 +211,11 @@ First step: an inventory at the head of Phase 3 against the structural list of t
 counts, of what Phases 5 to 7 of the merge plan and Phases 1 to 3 of this plan left. The list to check:
 
 1. product kernels and their specs that still repeat the segment walk (the merge plan's Phase 5 wrote the walk
-   once; the scalar row kernel may have stayed the exception: record whether it did and why);
+   once; the scalar row kernel may have stayed the exception: record whether it did and why). State after Phase 3: the walk
+   is `Tensor.Offsets.Internal.segmentWalk` (`Tensor/Internal/Offsets/Walk.lean`); the scatter, row-block and block kernels of
+   the segmented products and the mirrored fold of the symmetry check run it. The scalar row kernel
+   (`segmentGatherDotLoop`, `Tensor/Internal/Ragged/DotKernels.lean`; its sum stays in a register, the walk is 10 to 25 % slower
+   there) and `positionsLoop` keep loops of their own, recorded in the docstring of `Walk.lean`;
 2. the `CsrMatrix.Internal`/`CscMatrix.Internal` pass-through tier and the CSR/CSC mirror of lemmas: one statement
    on the layout, the two formats as its two readings. Whether the public types should share one definition
    (CSC as the compressed layout read by columns, or an orientation in the type) is judged on what is right long
@@ -772,7 +788,7 @@ Settled details:
 | `CompressedLayout.Internal.submatrixPointers_eq_formula` (`Sparse/Internal/Submatrix/Assembly.lean`) | renamed `selectPointers_eq_formula` (same type, with the loops it is about) |
 | `Lemmas.Ragged.start_add_segmentLength_le` as the example of a tier-1 proof obligation in `ai/skills/code-structure/SKILL.md` | `Lemmas.Offsets.start_add_segmentLength_le` (text of the skill only; no declaration changed) |
 
-## Phase 3 record
+## Phase 3 record [done]
 
 ### Baselines
 
