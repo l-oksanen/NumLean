@@ -102,6 +102,13 @@ public import Tests.Kernel.IR.Examples
 public import Tests.Kernel.IR.Vcgen
 public import Tests.Kernel.Notation.EditorInfo
 public import Tests.Kernel.Notation.Errors
+public import Tests.Kernel.Util
+public import Tests.Kernel.IR.Vectors
+public import Tests.Kernel.IR.Matrices
+public import Tests.Kernel.Lib.TensorFns
+public import Tests.Kernel.Lib.Functions
+public import Tests.Kernel.Lib.IntVectors
+public import Tests.Kernel.Lib.Unsigned
 public import Tests.Tensor.LawfulRNorm
 public import Tests.Interface.LayoutWalkKernels
 public import Tests.Interface.SliceRangeOps
