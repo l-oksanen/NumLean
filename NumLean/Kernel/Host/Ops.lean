@@ -352,7 +352,7 @@ operand**, in place. -/
 /-- `Ops.scalR` with the compiled launch: **`xs[xmap t] := a * xs[xmap t]`**. -/
 @[specialize] def scalR (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) :
     R^[n] :=
-  scatterOp L .scal a (Tensor.ofFn (fun _ => 0) : R^[1]) xs xmap hx
+  scatterOp L .scal a (Tensor.replicate 0 : R^[1]) xs xmap hx
 
 /-- The launch of `mulR` on the grid `g` and the integers `l` of the two layouts. -/
 @[specialize] def mulWith (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])

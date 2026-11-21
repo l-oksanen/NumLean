@@ -2,9 +2,11 @@ module
 
 public import NumLean.Interface.TensorAlgebra
 public import NumLean.Kernel.Ops.Axpy
+public import NumLean.Kernel.Ops.AxpySelf
 public import NumLean.Kernel.Ops.Gemm
 public import NumLean.Kernel.Ops.Gemv
 public import NumLean.Kernel.Ops.Ger
+public import NumLean.Kernel.Ops.GerRows
 public import NumLean.Kernel.Ops.Reduce
 public import NumLean.Kernel.Ops.Update
 
@@ -23,11 +25,11 @@ It is a **definition, not an instance**: the library has the generic instance
 | `tensorSum` | `sumR` with `reduceGroups shape.numel` groups, entry `0` of the result |
 | `tensorDot` | `dotR` with `reduceGroups shape.numel` groups, entry `0` of the result |
 | `tensorAxpy` | `axpyR` |
-| `tensorAxpySelf` | `axpySelfR` (the disjointness of the layouts is not used) |
+| `tensorAxpySelf` | `axpySelfD`: one launch in place, nothing gathered; the tensor of `axpySelfR` (`Ops.Lemmas.axpySelfD_eq`) |
 | `tensorScal` | `scalR` |
 | `tensorMul` | `mulR` |
 | `tensorGemv` | `gemvR` |
-| `tensorGer` | `gerR` |
+| `tensorGer` | `gerD`: for a matrix one launch by rows or by columns, nothing gathered; the tensor of `gerR` (`Ops.Lemmas.gerD_eq`) |
 | `tensorGemm` | `gemmR` |
 | `tensorGemvNew` | `gemvNewR` |
 | `tensorGemmNew` | `gemmNew` |
@@ -76,13 +78,13 @@ ignored (a real scalar); nothing falls back to the generic implementation. Not a
   tensorSum {_ _ shape} xs xmap :=
     (sumR (reduceGroups shape.numel) xs xmap (zeros _) (zeros 1))[(0 : Fin 1)]
   tensorAxpy a xs xmap ys ymap hymap := axpyR a xs xmap ys ymap hymap
-  tensorAxpySelf a data srcMap dstMap hdst _ := axpySelfR a data srcMap dstMap hdst
+  tensorAxpySelf a data srcMap dstMap hdst h := axpySelfD a data srcMap dstMap hdst h
   tensorScal a xs xmap hxmap := scalR a xs xmap hxmap
   tensorDot {_ _ _ shape} xs xmap ys ymap :=
     (dotR (reduceGroups shape.numel) xs xmap ys ymap (zeros _) (zeros 1))[(0 : Fin 1)]
   tensorMul xs xmap ys ymap hymap := mulR xs xmap ys ymap hymap
   tensorGemv _ alpha beta A amap x xmap y ymap hymap := gemvR alpha beta A amap x xmap y ymap hymap (zeros _)
-  tensorGer alpha x xmap y ymap A amap hamap := gerR alpha x xmap y ymap A amap hamap
+  tensorGer alpha x xmap y ymap A amap hamap := gerD alpha x xmap y ymap A amap hamap
   tensorGemm _ _ alpha beta A amap B bmap C cmap hcmap := gemmR alpha beta A amap B bmap C cmap hcmap (zeros _)
   tensorGemvNew _ alpha A amap x xmap := gemvNewR alpha A amap x xmap (zeros _)
   tensorGemmNew _ _ alpha A amap B bmap := gemmNew alpha A amap B bmap (zeros _)

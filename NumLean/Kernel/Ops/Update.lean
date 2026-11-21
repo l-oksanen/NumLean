@@ -51,7 +51,7 @@ def scatterOp {cn k : Nat} (op : Update.Op) (c : R) (P : R^[k]) (C : R^[cn]) (cm
 
 /-- **`xs[xmap t] := a * xs[xmap t]`**: what NumLean's `tensorScal` takes. -/
 def scalR {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) : R^[n] :=
-  scatterOp .scal a (Tensor.ofFn (fun _ => 0) : R^[1]) xs xmap hx
+  scatterOp .scal a (Tensor.replicate 0 : R^[1]) xs xmap hx
 
 /-- **`ys[ymap t] := ys[ymap t] * xs[xmap t]`**: what NumLean's `tensorMul` takes. One launch of `scatterOp2N .mul`
 over the normalised axes of the shape for both layouts (those of `axpyR`): the operand is read through its

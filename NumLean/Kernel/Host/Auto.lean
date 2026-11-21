@@ -246,16 +246,16 @@ thresholds `thr`, the compiled kernels `Host.tensorRingOps T C X` from them on. 
 a matrix of consecutive memory): the measured work below which the generic loop is faster than the compiled
 kernel, with a margin (`ai/notes/kernel_host_benchmarks.md` has the crossover table and how it was read). -/
 def thresholds32 : Thresholds where
-  sum := 256
+  sum := 320
   axpy := 128
   axpySelf := 128
-  scal := 128
-  dot := 256
-  mul := 192
-  gemv := 8000
+  scal := 160
+  dot := 384
+  mul := 256
+  gemv := 10000
   ger := 256
   gemm := 6000
-  gemvNew := 4000
+  gemvNew := 5000
   gemmNew := 1000
 
 /-- **The thresholds of `Float32` for the other calls that a compiled kernel serves** (consecutive memory through
@@ -277,16 +277,16 @@ def thresholdsMany32 : Thresholds where
 /-- **The thresholds of `Float64`** for the calls that the launches on the operands serve (see
 `Host.thresholds32`). -/
 def thresholds64 : Thresholds where
-  sum := 256
+  sum := 320
   axpy := 128
   axpySelf := 128
-  scal := 128
-  dot := 256
-  mul := 192
-  gemv := 8000
+  scal := 160
+  dot := 384
+  mul := 256
+  gemv := 10000
   ger := 256
   gemm := 6000
-  gemvNew := 4000
+  gemvNew := 5000
   gemmNew := 1000
 
 /-- **The thresholds of `Float64`** for the other calls that a compiled kernel serves (see

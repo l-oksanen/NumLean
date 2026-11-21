@@ -1,6 +1,7 @@
 module
 
 public import NumLean
+public import NumLean.Kernel.Host.Auto
 public import NumLean.Kernel.Host.Ring
 public import Tests.Kernel.Host.Util
 
@@ -170,5 +171,9 @@ def runRing : IO Unit := do
   ringAll T p32 Host.tensorRingOps32
   ringAll T p64 Host.tensorRingOps64
   IO.println s!"host backend: {← T.calls.get} calls of the eleven methods of Host.tensorRingOps32 and Host.tensorRingOps64 agree with the generic TensorRingOps instance bit for bit (exactly representable data)"
+  let T ← Tally.new
+  ringAll T p32 Host.tensorRingOpsAuto32
+  ringAll T p64 Host.tensorRingOpsAuto64
+  IO.println s!"host backend: {← T.calls.get} calls of the eleven methods of Host.tensorRingOpsAuto32 and Host.tensorRingOpsAuto64 (the generic loop below the thresholds, the compiled kernels from them on) agree with the generic TensorRingOps instance bit for bit (exactly representable data)"
 
 end NumLean.Tests.KernelLang.Host

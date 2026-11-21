@@ -133,7 +133,7 @@ layouts**, in place. -/
 /-- `Host.Ops.scalR` by the launch on the operands for a shape of one axis: **`xs[xmap t] := a * xs[xmap t]`**. -/
 @[specialize] def scalRP [Direct R] (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (hx : xmap.Injective) : R^[n] :=
-  scatterOpP L .scal a (Tensor.ofFn (fun _ => 0) : R^[1]) xs xmap hx
+  scatterOpP L .scal a (Tensor.replicate 0 : R^[1]) xs xmap hx
 
 /-- `Host.Ops.mulR` by the launch on the operands for a shape of one axis:
 **`ys[ymap t] := ys[ymap t] * xs[xmap t]`**. -/
