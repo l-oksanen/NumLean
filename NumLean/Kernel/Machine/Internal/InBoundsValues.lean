@@ -1,0 +1,1099 @@
+module
+
+public import NumLean.Kernel.Machine.InBounds
+public import NumLean.Kernel.Machine.PolyLemmas
+public import NumLean.Kernel.Machine.Internal.BoundProg
+public import NumLean.Kernel.IR.IntervalLemmas
+
+/-!
+# Soundness of the conditions of a launch: values, conditions, facts, environments
+
+The domain of the soundness proof of `Kernel.boundsWhen` (`Machine/InBounds.lean`; the theorems are in
+`Machine/InBoundsLemmas.lean`), in the namespace `SBound.Lemmas`: everything below the walk over the kernel.
+
+* `SBound.Lemmas.SPoly`: the value of a polynomial with integer coefficients under `norm`, `+`, `-`, `*`, a
+  literal and an atom; what `nonneg`, `le`, `lit?` and `divLit` say about the value;
+* `SBound.SV.Holds ν v x`: the integer `x` is at least every lower bound and at most every upper bound of `v`,
+  and `c x` is at most `h` for every quotient bound `(c, h)`, for the numbers `ν` of a launch;
+* `SBound.St.Good ν pos epos s`: every load and store so far had bounds, and every condition asked so far holds
+  in the launch; `Lemmas.need_good`, `Lemmas.ask_good`: what a good state after asking says;
+* `Lemmas.ibin_sound`: the bounds of a binary operation hold of its value, when the state after it is good;
+* `Lemmas.prune_sound`: the conditions that `prune` keeps imply all of them;
+* `SBound.IKey.eval`, `SBound.FactsOK`: the value of a key and the facts that hold in an environment
+  (`Lemmas.key?_eval`, `factsOK_cmpFacts`, `holds_tighten`, `factsOK_shift`);
+* `SBound.EnvOK`: the bounds of the variables hold of the values of the environment.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang
+
+open NumLean.Tensor
+
+namespace SBound
+
+open NumLean.KernelLang.Bound (Atom Mono Poly)
+open NumLean.KernelLang.Bound.Poly (evalTerms mval)
+
+variable (ν : Atom → Nat)
+
+/-! ### Signed polynomials -/
+
+/-- Removing the common part of every monomial from both lists keeps the difference of the values. -/
+theorem Lemmas.evalTerms_cancel (p q : List (Mono × Nat)) :
+    ((evalTerms ν (cancelTerms p q).1 : Nat) : Int) - (evalTerms ν (cancelTerms p q).2 : Nat) =
+      (evalTerms ν p : Nat) - (evalTerms ν q : Nat) := by
+  fun_induction cancelTerms p q
+  · simp
+  · simp
+  · rename_i ih
+    simp only [Bound.Lemmas.Poly.evalTerms_cons] at ih ⊢
+    split_ifs with h1 h2 h2
+    · omega
+    · simp only [Bound.Lemmas.Poly.evalTerms_cons]
+      push_cast [Nat.cast_sub (Nat.le_of_lt h1)]
+      linarith [ih]
+    · simp only [Bound.Lemmas.Poly.evalTerms_cons]
+      push_cast [Nat.cast_sub (Nat.le_of_lt h2)]
+      linarith [ih]
+    · rename_i c _ _ c' _ _
+      have hc : c = c' := by omega
+      subst hc
+      push_cast
+      linarith [ih]
+  · rename_i ih
+    simp only [Bound.Lemmas.Poly.evalTerms_cons] at ih ⊢
+    push_cast at ih ⊢
+    linarith [ih]
+  · rename_i ih
+    simp only [Bound.Lemmas.Poly.evalTerms_cons] at ih ⊢
+    push_cast at ih ⊢
+    linarith [ih]
+
+namespace Lemmas.SPoly
+
+/-- Normalising keeps the value. -/
+theorem eval_norm (p : SPoly) : p.norm.eval ν = p.eval ν := by
+  simp only [SPoly.norm, SPoly.eval, Poly.eval]
+  exact Lemmas.evalTerms_cancel ν _ _
+
+/-- The value of a sum. -/
+theorem eval_add (p q : SPoly) : (p.add q).eval ν = p.eval ν + q.eval ν := by
+  rw [SPoly.add, eval_norm]
+  simp only [SPoly.eval, Bound.Lemmas.Poly.eval_add]
+  push_cast
+  ring
+
+/-- The value of a negation. -/
+theorem eval_neg' (p : SPoly) : p.neg'.eval ν = -p.eval ν := by
+  simp only [SPoly.neg', SPoly.eval]
+  ring
+
+/-- The value of a difference. -/
+theorem eval_sub (p q : SPoly) : (p.sub q).eval ν = p.eval ν - q.eval ν := by
+  rw [SPoly.sub, eval_add, eval_neg']
+  ring
+
+/-- The value of a product. -/
+theorem eval_mul (p q : SPoly) : (p.mul q).eval ν = p.eval ν * q.eval ν := by
+  rw [SPoly.mul, eval_norm]
+  simp only [SPoly.eval, Bound.Lemmas.Poly.eval_add, Bound.Lemmas.Poly.eval_mul]
+  push_cast
+  ring
+
+/-- The polynomial without terms is zero. -/
+theorem eval_empty : (⟨[]⟩ : Poly).eval ν = 0 := rfl
+
+/-- The value of a literal. -/
+theorem eval_const (c : Int) : (SPoly.const c).eval ν = c := by
+  unfold SPoly.const
+  split
+  · simp only [SPoly.eval, Bound.Lemmas.Poly.eval_const, eval_empty]
+    omega
+  · simp only [SPoly.eval, Bound.Lemmas.Poly.eval_const, eval_empty]
+    omega
+
+/-- The value of an atom. -/
+theorem eval_atom (a : Atom) : (SPoly.atom a).eval ν = ν a := by
+  simp only [SPoly.atom, SPoly.eval, Bound.Lemmas.Poly.eval_atom, eval_empty]
+  omega
+
+/-- A polynomial without subtracted terms is non-negative. -/
+theorem nonneg_sound (p : SPoly) (h : p.nonneg = true) : 0 ≤ p.eval ν := by
+  have h0 : p.neg.terms = [] := by simpa [SPoly.nonneg] using h
+  have h1 : p.neg.eval ν = 0 := by simp [Poly.eval, h0, evalTerms]
+  simp only [SPoly.eval, h1]
+  omega
+
+/-- `le` implies the order of the values. -/
+theorem le_sound (p q : SPoly) (h : p.le q = true) : p.eval ν ≤ q.eval ν := by
+  have := nonneg_sound ν _ h
+  rw [eval_sub] at this
+  omega
+
+/-- A polynomial that is a literal has that value. -/
+theorem lit?_sound (p : SPoly) (c : Int) (h : p.lit? = some c) : p.eval ν = c := by
+  unfold SPoly.lit? at h
+  split at h
+  · simp_all [SPoly.eval, Poly.eval, evalTerms]
+  · rename_i c' hp hn
+    simp_all [SPoly.eval, Poly.eval, evalTerms, mval]
+  · rename_i c' hp hn
+    simp_all [SPoly.eval, Poly.eval, evalTerms, mval]
+  · simp at h
+
+/-- The quotient by a non-negative literal of a non-negative integer below `p` is at most `divLit c p`. -/
+theorem divLit_sound (p : SPoly) {c x : Int} (hx : 0 ≤ x) (hp : x ≤ p.eval ν) :
+    x.tdiv c ≤ (p.divLit c).eval ν := by
+  unfold SPoly.divLit
+  split
+  · rename_i m hm
+    split
+    · rename_i hc
+      rw [eval_const, lit?_sound ν p m hm] at *
+      rw [Int.tdiv_eq_ediv_of_nonneg hx, Int.tdiv_eq_ediv_of_nonneg (Int.le_trans hx hp)]
+      exact Int.ediv_le_ediv hc hp
+    · exact Int.le_trans (Int.tdiv_le_self c hx) hp
+  · exact Int.le_trans (Int.tdiv_le_self c hx) hp
+
+end Lemmas.SPoly
+
+/-- A non-negative literal times the quotient by it of a non-negative integer is at most the integer. -/
+theorem Lemmas.mul_tdiv_le {x c : Int} (hx : 0 ≤ x) (hc : 0 ≤ c) : c * x.tdiv c ≤ x := by
+  rw [Int.tdiv_eq_ediv_of_nonneg hx]
+  by_cases h0 : c = 0
+  · subst h0; simpa using hx
+  · exact Int.mul_ediv_self_le h0
+
+/-! ### Values -/
+
+/-- The integer `x` is described by `v` for the numbers `ν` of the launch: it is at least every lower bound, at
+most every upper bound, and `c x ≤ h` for every quotient bound `(c, h)`. -/
+def SV.Holds (v : SV) (x : Int) : Prop :=
+  (∀ l ∈ v.lo, l.eval ν ≤ x) ∧ (∀ h ∈ v.hi, x ≤ h.eval ν) ∧ ∀ p ∈ v.qhi, (p.1 : Int) * x ≤ p.2.eval ν
+
+/-- A value without bounds describes every integer. -/
+theorem Lemmas.holds_mk {lo hi : List SPoly} {x : Int} (h1 : ∀ l ∈ lo, l.eval ν ≤ x) (h2 : ∀ h ∈ hi, x ≤ h.eval ν) :
+    SV.Holds ν { lo := lo, hi := hi } x :=
+  ⟨h1, h2, fun _ hp => absurd hp List.not_mem_nil⟩
+
+/-- The point of a polynomial describes its value. -/
+theorem Lemmas.holds_point (p : SPoly) : (SV.point p).Holds ν (p.eval ν) := by
+  refine Lemmas.holds_mk ν ?_ ?_ <;> intro q hq <;> simp only [List.mem_singleton] at hq <;> subst hq <;>
+    exact Int.le_refl _
+
+/-- The point of a polynomial describes the integer that is its value. -/
+theorem Lemmas.holds_point_of_eq {p : SPoly} {x : Int} (h : p.eval ν = x) : (SV.point p).Holds ν x :=
+  h ▸ Lemmas.holds_point ν p
+
+/-- An integer between a literal and a polynomial. -/
+theorem Lemmas.holds_range {l h : SPoly} {x : Int} (h1 : l.eval ν ≤ x) (h2 : x ≤ h.eval ν) :
+    SV.Holds ν { lo := [l], hi := [h] } x := by
+  refine Lemmas.holds_mk ν ?_ ?_ <;> intro q hq <;> simp only [List.mem_singleton] at hq <;> subst hq <;>
+    assumption
+
+/-- The bounds plus a literal describe the integer plus the literal. -/
+theorem Lemmas.holds_shift {v : SV} {x : Int} (c : Int) (hx : v.Holds ν x) : (v.shift c).Holds ν (x + c) := by
+  refine Lemmas.holds_mk ν ?_ ?_
+  · intro l hl
+    obtain ⟨l', hl', rfl⟩ := List.mem_map.mp hl
+    rw [Lemmas.SPoly.eval_add, Lemmas.SPoly.eval_const]
+    have := hx.1 l' hl'
+    omega
+  · intro h hh
+    obtain ⟨h', hh', rfl⟩ := List.mem_map.mp hh
+    rw [Lemmas.SPoly.eval_add, Lemmas.SPoly.eval_const]
+    have := hx.2.1 h' hh'
+    omega
+
+/-- A polynomial of `uniq l` is one of `l`. -/
+theorem Lemmas.mem_of_mem_uniq {l : List SPoly} {p : SPoly} (h : p ∈ uniq l) : p ∈ l := by
+  have key : ∀ (l acc : List SPoly),
+      ∀ q ∈ l.foldl (fun acc p => if acc.any (·.beq p) then acc else acc ++ [p]) acc, q ∈ l ∨ q ∈ acc := by
+    intro l
+    induction l with
+    | nil => intro acc q hq; exact Or.inr hq
+    | cons a l ih =>
+      intro acc q hq
+      simp only [List.foldl_cons] at hq
+      split at hq
+      · rcases ih acc q hq with h | h
+        · exact Or.inl (List.mem_cons_of_mem _ h)
+        · exact Or.inr h
+      · rcases ih (acc ++ [a]) q hq with h | h
+        · exact Or.inl (List.mem_cons_of_mem _ h)
+        · rcases List.mem_append.mp h with h | h
+          · exact Or.inr h
+          · exact Or.inl (by simp at h; simp [h])
+  rcases key l [] p h with h | h
+  · exact h
+  · simp at h
+
+/-- A polynomial of `cap l` is one of `l`. -/
+theorem Lemmas.mem_of_mem_cap {l : List SPoly} {p : SPoly} (h : p ∈ cap l) : p ∈ l :=
+  Lemmas.mem_of_mem_uniq (List.mem_of_mem_take h)
+
+/-- A polynomial of `pairs f a b` is `f x y` for some `x` of `a` and `y` of `b`. -/
+theorem Lemmas.mem_pairs {f : SPoly → SPoly → SPoly} {a b : List SPoly} {p : SPoly} (h : p ∈ pairs f a b) :
+    ∃ x ∈ a, ∃ y ∈ b, p = f x y := by
+  have := Lemmas.mem_of_mem_cap h
+  simp only [List.mem_flatMap, List.mem_map] at this
+  obtain ⟨x, hx, y, hy, rfl⟩ := this
+  exact ⟨x, hx, y, hy, rfl⟩
+
+/-! ### Conditions and the state -/
+
+variable (pos epos : Nat → Bool)
+
+/-- When `c` is evidently implied by `d` and `d` holds, `c` holds. -/
+theorem Lemmas.holds_of_impliedBy {c d : Cond} (h : c.impliedBy d = true) (hd : d.holds ν pos epos = true) :
+    c.holds ν pos epos = true := by
+  cases c with
+  | any cs =>
+    cases d with
+    | any ds =>
+      simp only [Cond.impliedBy, Bool.and_eq_true] at h
+      simp only [Cond.holds, List.any_eq_true, decide_eq_true_eq] at hd ⊢
+      obtain ⟨q, hq, hq0⟩ := hd
+      obtain ⟨p, hp, hpq⟩ := List.any_eq_true.mp (List.all_eq_true.mp h.2 q hq)
+      exact ⟨p, hp, Int.le_trans hq0 (Lemmas.SPoly.le_sound ν _ _ hpq)⟩
+    | param j => simp [Cond.impliedBy] at h
+    | elems j => simp [Cond.impliedBy] at h
+  | param i =>
+    cases d with
+    | any ds => simp [Cond.impliedBy] at h
+    | param j => simp only [Cond.impliedBy, beq_iff_eq] at h; subst h; exact hd
+    | elems j => simp [Cond.impliedBy] at h
+  | elems i =>
+    cases d with
+    | any ds => simp [Cond.impliedBy] at h
+    | param j => simp [Cond.impliedBy] at h
+    | elems j => simp only [Cond.impliedBy, beq_iff_eq] at h; subst h; exact hd
+
+/-- Every load and store so far had bounds, and every condition asked so far holds in the launch. -/
+def St.Good (s : St) : Prop := s.ok = true ∧ ∀ c ∈ s.conds, c.holds ν pos epos = true
+
+/-- When the state after asking that one of `alts` be non-negative is good, the state before was, and one of
+them is non-negative. -/
+theorem Lemmas.need_good {s : St} {alts : List SPoly} (h : (s.need alts).Good ν pos epos) :
+    s.Good ν pos epos ∧ ∃ p ∈ alts, 0 ≤ p.eval ν := by
+  unfold St.need at h
+  split at h
+  · rename_i hn
+    obtain ⟨p, hp, hp0⟩ := List.any_eq_true.mp hn
+    exact ⟨h, p, hp, Lemmas.SPoly.nonneg_sound ν p hp0⟩
+  · split at h
+    · exact absurd h.1 (by simp)
+    · refine ⟨⟨h.1, fun c hc => h.2 c (List.mem_cons_of_mem _ hc)⟩, ?_⟩
+      have := h.2 (.any alts) (List.mem_cons_self ..)
+      simpa [Cond.holds] using this
+
+/-- A good state after asking is a good state before. -/
+theorem Lemmas.good_of_need {s : St} {alts : List SPoly} (h : (s.need alts).Good ν pos epos) : s.Good ν pos epos :=
+  (Lemmas.need_good ν pos epos h).1
+
+/-- A failed state is not good. -/
+theorem Lemmas.not_good_fail {s : St} (h : s.fail.Good ν pos epos) : False := by
+  have := h.1
+  simp [St.fail] at this
+
+/-- When the state after asking a condition is good, the state before was, and the condition holds. -/
+theorem Lemmas.ask_good {s : St} {c : Cond} (h : (s.ask c).Good ν pos epos) :
+    s.Good ν pos epos ∧ c.holds ν pos epos = true := by
+  unfold St.ask at h
+  split at h
+  · rename_i hany
+    obtain ⟨d, hd, hdi⟩ := List.any_eq_true.mp hany
+    exact ⟨h, Lemmas.holds_of_impliedBy ν pos epos hdi (h.2 d hd)⟩
+  · exact ⟨⟨h.1, fun d hd => h.2 d (List.mem_cons_of_mem _ hd)⟩, h.2 c (List.mem_cons_self ..)⟩
+
+/-- A value with a lower bound that is non-negative in the launch is non-negative. -/
+theorem Lemmas.nonneg_of_need {s : St} {v : SV} {x : Int} (h : (s.need v.lo).Good ν pos epos) (hx : v.Holds ν x) :
+    0 ≤ x := by
+  obtain ⟨p, hp, hp0⟩ := (Lemmas.need_good ν pos epos h).2
+  exact Int.le_trans hp0 (hx.1 p hp)
+
+/-- The value whose bounds are one literal is that literal. -/
+theorem Lemmas.eq_of_lit? {v : SV} {c x : Int} (h : v.lit? = some c) (hx : v.Holds ν x) : x = c := by
+  unfold SV.lit? at h
+  split at h
+  · rename_i l hi hlo hhi
+    split at h
+    · rename_i a b ha hb
+      split at h
+      · rename_i hab
+        injection h with h
+        have h1 := hx.1 l (by simp [hlo])
+        have h2 := hx.2.1 hi (by simp [hhi])
+        rw [Lemmas.SPoly.lit?_sound ν _ _ ha] at h1
+        rw [Lemmas.SPoly.lit?_sound ν _ _ hb] at h2
+        omega
+      · simp at h
+    · simp at h
+  · simp at h
+
+/-- The bounds times a literal describe the integer times the literal. -/
+theorem Lemmas.holds_scale {v : SV} {x : Int} (c : Int) (hx : v.Holds ν x) : (v.scale c).Holds ν (c * x) := by
+  unfold SV.scale
+  split
+  · rename_i hc
+    refine ⟨?_, ?_, ?_⟩
+    · intro l hl
+      obtain ⟨l', hl', rfl⟩ := List.mem_map.mp hl
+      rw [Lemmas.SPoly.eval_mul, Lemmas.SPoly.eval_const]
+      exact Int.mul_le_mul_of_nonneg_left (hx.1 l' hl') hc
+    · intro h hh
+      obtain ⟨h', hh', rfl⟩ := List.mem_map.mp hh
+      rw [Lemmas.SPoly.eval_mul, Lemmas.SPoly.eval_const]
+      exact Int.mul_le_mul_of_nonneg_left (hx.2.1 h' hh') hc
+    · intro p hp
+      obtain ⟨p', hp', rfl⟩ := List.mem_map.mp hp
+      rw [Lemmas.SPoly.eval_mul, Lemmas.SPoly.eval_const]
+      have := Int.mul_le_mul_of_nonneg_left (hx.2.2 p' hp') hc
+      calc (p'.1 : Int) * (c * x) = c * ((p'.1 : Int) * x) := by ring
+        _ ≤ _ := this
+  · rename_i hc
+    have hc' : c ≤ 0 := by omega
+    refine Lemmas.holds_mk ν ?_ ?_
+    · intro l hl
+      obtain ⟨l', hl', rfl⟩ := List.mem_map.mp hl
+      rw [Lemmas.SPoly.eval_mul, Lemmas.SPoly.eval_const]
+      exact Int.mul_le_mul_of_nonpos_left hc' (hx.2.1 l' hl')
+    · intro h hh
+      obtain ⟨h', hh', rfl⟩ := List.mem_map.mp hh
+      rw [Lemmas.SPoly.eval_mul, Lemmas.SPoly.eval_const]
+      exact Int.mul_le_mul_of_nonpos_left hc' (hx.1 h' hh')
+
+/-- The lower bounds chosen for two values are lower bounds of an integer that the lower bounds of one of them
+bound, when the state after is good. -/
+theorem Lemmas.lowerOfBoth_sound {a b : List SPoly} {s : St} {z : Int}
+    (hg : (lowerOfBoth a b s).2.Good ν pos epos) (hz : (∀ l ∈ a, l.eval ν ≤ z) ∨ (∀ l ∈ b, l.eval ν ≤ z)) :
+    ∀ l ∈ (lowerOfBoth a b s).1, l.eval ν ≤ z := by
+  dsimp only [lowerOfBoth] at hg ⊢
+  split
+  · rename_i hc
+    simp only [hc, ↓reduceIte] at hg
+    have g1 := Lemmas.need_good ν pos epos hg
+    have g2 := Lemmas.need_good ν pos epos g1.1
+    obtain ⟨p, hp, hp0⟩ := g1.2
+    obtain ⟨q, hq, hq0⟩ := g2.2
+    intro l hl
+    simp only [List.mem_singleton] at hl
+    subst hl
+    rw [Lemmas.SPoly.eval_const]
+    rcases hz with ha | hb
+    · exact Int.le_trans hq0 (ha q hq)
+    · exact Int.le_trans hp0 (hb p hp)
+  · intro l hl
+    have hl := Lemmas.mem_of_mem_cap hl
+    rcases List.mem_append.mp hl with hl | hl
+    · obtain ⟨hla, hl2⟩ := List.mem_filter.mp hl
+      obtain ⟨y', hy', hle⟩ := List.any_eq_true.mp hl2
+      rcases hz with ha | hb
+      · exact ha l hla
+      · exact Int.le_trans (Lemmas.SPoly.le_sound ν _ _ hle) (hb y' hy')
+    · obtain ⟨hlb, hl2⟩ := List.mem_filter.mp hl
+      obtain ⟨x', hx', hle⟩ := List.any_eq_true.mp hl2
+      rcases hz with ha | hb
+      · exact Int.le_trans (Lemmas.SPoly.le_sound ν _ _ hle) (ha x' hx')
+      · exact hb l hlb
+
+/-- A good state after choosing the lower bounds is a good state before. -/
+theorem Lemmas.lowerOfBoth_good_before {a b : List SPoly} {s : St} (hg : (lowerOfBoth a b s).2.Good ν pos epos) :
+    s.Good ν pos epos := by
+  dsimp only [lowerOfBoth] at hg
+  split at hg
+  · exact Lemmas.good_of_need ν pos epos (Lemmas.good_of_need ν pos epos hg)
+  · exact hg
+
+/-- The upper bounds chosen for two values are upper bounds of an integer that the upper bounds of one of them
+bound. -/
+theorem Lemmas.upperOfBoth_sound {a b r : List SPoly} {z : Int} (hr : upperOfBoth a b = some r)
+    (hz : (∀ h ∈ a, z ≤ h.eval ν) ∨ (∀ h ∈ b, z ≤ h.eval ν)) : ∀ h ∈ r, z ≤ h.eval ν := by
+  dsimp only [upperOfBoth] at hr
+  split at hr
+  · injection hr with hr
+    subst hr
+    intro h hh
+    have hh := Lemmas.mem_of_mem_cap hh
+    rcases List.mem_append.mp hh with hh | hh
+    · obtain ⟨hha, h2⟩ := List.mem_filter.mp hh
+      obtain ⟨y', hy', hle⟩ := List.any_eq_true.mp h2
+      rcases hz with ha | hb
+      · exact ha h hha
+      · exact Int.le_trans (hb y' hy') (Lemmas.SPoly.le_sound ν _ _ hle)
+    · obtain ⟨hhb, h2⟩ := List.mem_filter.mp hh
+      obtain ⟨x', hx', hle⟩ := List.any_eq_true.mp h2
+      rcases hz with ha | hb
+      · exact Int.le_trans (ha x' hx') (Lemmas.SPoly.le_sound ν _ _ hle)
+      · exact hb h hhb
+  · split at hr
+    · rename_i p q hp hq
+      injection hr with hr
+      subst hr
+      intro h hh
+      simp only [List.mem_singleton] at hh
+      subst hh
+      have hpa := List.mem_of_find?_eq_some hp
+      have hqb := List.mem_of_find?_eq_some hq
+      have hpn : p.neg.terms = [] := by simpa [SPoly.nonneg] using List.find?_some hp
+      have hqn : q.neg.terms = [] := by simpa [SPoly.nonneg] using List.find?_some hq
+      have e1 : p.eval ν = (p.pos.eval ν : Nat) := by simp [SPoly.eval, Poly.eval, hpn, evalTerms]
+      have e2 : q.eval ν = (q.pos.eval ν : Nat) := by simp [SPoly.eval, Poly.eval, hqn, evalTerms]
+      have e3 : (⟨p.pos.cmax q.pos, ⟨[]⟩⟩ : SPoly).eval ν = ((p.pos.cmax q.pos).eval ν : Nat) := by
+        simp [SPoly.eval, Poly.eval, evalTerms]
+      have l1 := Bound.Lemmas.Poly.le_eval_cmax_left ν p.pos q.pos
+      have l2 := Bound.Lemmas.Poly.le_eval_cmax_right ν p.pos q.pos
+      rw [e3]
+      rcases hz with ha | hb
+      · have h1 := ha p hpa
+        omega
+      · have h2 := hb q hqb
+        omega
+    · simp at hr
+
+/-- The quotient bounds of a sum hold of the sum. -/
+theorem Lemmas.holds_addQ {a b : SV} {x y : Int} (hx : a.Holds ν x) (hy : b.Holds ν y) :
+    ∀ p ∈ addQ a b, (p.1 : Int) * (x + y) ≤ p.2.eval ν := by
+  intro p hp
+  have hp := List.mem_of_mem_take hp
+  simp only [List.mem_append, List.mem_flatMap, List.mem_map, List.mem_filter, beq_iff_eq] at hp
+  rcases hp with (⟨p1, hp1, q, ⟨hq, hc⟩, rfl⟩ | ⟨p1, hp1, h, hh, rfl⟩) | ⟨p1, hp1, h, hh, rfl⟩
+  · have h1 := hx.2.2 p1 hp1
+    have h2 := hy.2.2 q hq
+    rw [hc] at h2
+    show (p1.1 : Int) * (x + y) ≤ (p1.2.add q.2).eval ν
+    rw [Lemmas.SPoly.eval_add, Int.mul_add]
+    omega
+  · have h1 := hx.2.2 p1 hp1
+    have h2 := Int.mul_le_mul_of_nonneg_left (hy.2.1 h hh) (Int.natCast_nonneg p1.1)
+    show (p1.1 : Int) * (x + y) ≤ (p1.2.add ((SPoly.const (p1.1 : Nat)).mul h)).eval ν
+    rw [Lemmas.SPoly.eval_add, Lemmas.SPoly.eval_mul, Lemmas.SPoly.eval_const, Int.mul_add]
+    omega
+  · have h1 := hy.2.2 p1 hp1
+    have h2 := Int.mul_le_mul_of_nonneg_left (hx.2.1 h hh) (Int.natCast_nonneg p1.1)
+    show (p1.1 : Int) * (x + y) ≤ (((SPoly.const (p1.1 : Nat)).mul h).add p1.2).eval ν
+    rw [Lemmas.SPoly.eval_add, Lemmas.SPoly.eval_mul, Lemmas.SPoly.eval_const, Int.mul_add]
+    omega
+
+/-- The quotient bounds of a product of non-negative values hold of the product. -/
+theorem Lemmas.holds_mulQ {a b : SV} {x y : Int} (hx : a.Holds ν x) (hy : b.Holds ν y) (x0 : 0 ≤ x) (y0 : 0 ≤ y) :
+    ∀ p ∈ mulQ a b, (p.1 : Int) * (x * y) ≤ p.2.eval ν := by
+  intro p hp
+  have hp := List.mem_of_mem_take hp
+  simp only [List.mem_append, List.mem_flatMap, List.mem_map] at hp
+  rcases hp with ⟨p1, hp1, h, hh, rfl⟩ | ⟨p1, hp1, h, hh, rfl⟩
+  · have h1 := hy.2.2 p1 hp1
+    have h2 := hx.2.1 h hh
+    have c0 : (0 : Int) ≤ (p1.1 : Int) * y := Int.mul_nonneg (Int.natCast_nonneg _) y0
+    rw [Lemmas.SPoly.eval_mul]
+    calc (p1.1 : Int) * (x * y) = x * ((p1.1 : Int) * y) := by ring
+      _ ≤ h.eval ν * p1.2.eval ν := Int.mul_le_mul h2 h1 c0 (Int.le_trans x0 h2)
+  · have h1 := hx.2.2 p1 hp1
+    have h2 := hy.2.1 h hh
+    have c0 : (0 : Int) ≤ (p1.1 : Int) * x := Int.mul_nonneg (Int.natCast_nonneg _) x0
+    rw [Lemmas.SPoly.eval_mul]
+    calc (p1.1 : Int) * (x * y) = ((p1.1 : Int) * x) * y := by ring
+      _ ≤ p1.2.eval ν * h.eval ν := Int.mul_le_mul h1 h2 y0 (Int.le_trans c0 h1)
+
+/-- **The bounds of a binary integer operation hold of its value**, when the state after it is good; and the
+state before it is good. -/
+theorem Lemmas.ibin_sound (op : IBin) {a b : SV} {s : St} {x y : Int} (hg : (ibin op a b s).2.Good ν pos epos)
+    (hx : a.Holds ν x) (hy : b.Holds ν y) :
+    s.Good ν pos epos ∧ ∀ v, (ibin op a b s).1 = some v → v.Holds ν (op.eval x y) := by
+  cases op
+  case add =>
+    refine ⟨hg, fun v hv => ?_⟩
+    simp only [ibin, Option.some.injEq] at hv
+    subst hv
+    refine ⟨?_, ?_, Lemmas.holds_addQ ν hx hy⟩
+    · intro l hl
+      obtain ⟨p, hp, q, hq, rfl⟩ := Lemmas.mem_pairs hl
+      rw [Lemmas.SPoly.eval_add]
+      exact Int.add_le_add (hx.1 p hp) (hy.1 q hq)
+    · intro h hh
+      obtain ⟨p, hp, q, hq, rfl⟩ := Lemmas.mem_pairs hh
+      rw [Lemmas.SPoly.eval_add]
+      exact Int.add_le_add (hx.2.1 p hp) (hy.2.1 q hq)
+  case sub =>
+    refine ⟨hg, fun v hv => ?_⟩
+    simp only [ibin, Option.some.injEq] at hv
+    subst hv
+    refine Lemmas.holds_mk ν ?_ ?_
+    · intro l hl
+      obtain ⟨p, hp, q, hq, rfl⟩ := Lemmas.mem_pairs hl
+      rw [Lemmas.SPoly.eval_sub]
+      exact Int.sub_le_sub (hx.1 p hp) (hy.2.1 q hq)
+    · intro h hh
+      obtain ⟨p, hp, q, hq, rfl⟩ := Lemmas.mem_pairs hh
+      rw [Lemmas.SPoly.eval_sub]
+      exact Int.sub_le_sub (hx.2.1 p hp) (hy.1 q hq)
+  case mul =>
+    rcases ha : a.lit? with _ | c <;> rcases hb : b.lit? with _ | c' <;> simp only [ibin, ha, hb] at hg ⊢
+    · -- no literal: both non-negative
+      have g1 := Lemmas.need_good ν pos epos hg
+      have y0 := Lemmas.nonneg_of_need ν pos epos hg hy
+      have x0 := Lemmas.nonneg_of_need ν pos epos g1.1 hx
+      refine ⟨(Lemmas.need_good ν pos epos g1.1).1, fun v hv => ?_⟩
+      injection hv with hv
+      subst hv
+      refine ⟨?_, ?_, Lemmas.holds_mulQ ν hx hy x0 y0⟩
+      · intro l hl
+        show l.eval ν ≤ x * y
+        dsimp only at hl
+        split at hl
+        · simp only [List.mem_singleton] at hl
+          subst hl
+          rw [Lemmas.SPoly.eval_const]
+          exact Int.mul_nonneg x0 y0
+        · obtain ⟨p, hp, q, hq, rfl⟩ := Lemmas.mem_pairs hl
+          obtain ⟨hpa, hpn⟩ := List.mem_filter.mp hp
+          obtain ⟨hqb, hqn⟩ := List.mem_filter.mp hq
+          rw [Lemmas.SPoly.eval_mul]
+          exact Int.mul_le_mul (hx.1 p hpa) (hy.1 q hqb) (Lemmas.SPoly.nonneg_sound ν q hqn) x0
+      · intro h hh
+        show x * y ≤ h.eval ν
+        obtain ⟨p, hp, q, hq, rfl⟩ := Lemmas.mem_pairs hh
+        rw [Lemmas.SPoly.eval_mul]
+        exact Int.mul_le_mul (hx.2.1 p hp) (hy.2.1 q hq) y0 (Int.le_trans x0 (hx.2.1 p hp))
+    · refine ⟨hg, fun v hv => ?_⟩
+      injection hv with hv
+      subst hv
+      have := Lemmas.eq_of_lit? ν hb hy
+      subst this
+      show (a.scale y).Holds ν (x * y)
+      rw [Int.mul_comm]
+      exact Lemmas.holds_scale ν y hx
+    · refine ⟨hg, fun v hv => ?_⟩
+      injection hv with hv
+      subst hv
+      have := Lemmas.eq_of_lit? ν ha hx
+      subst this
+      exact Lemmas.holds_scale ν x hy
+    · refine ⟨hg, fun v hv => ?_⟩
+      injection hv with hv
+      subst hv
+      have := Lemmas.eq_of_lit? ν ha hx
+      subst this
+      exact Lemmas.holds_scale ν x hy
+  case div =>
+    rcases hb : b.lit? with _ | c
+    · simp only [ibin, hb] at hg ⊢
+      have g1 := Lemmas.need_good ν pos epos hg
+      have y0 := Lemmas.nonneg_of_need ν pos epos hg hy
+      have x0 := Lemmas.nonneg_of_need ν pos epos g1.1 hx
+      refine ⟨(Lemmas.need_good ν pos epos g1.1).1, fun v hv => ?_⟩
+      injection hv with hv
+      subst hv
+      refine Lemmas.holds_mk ν ?_ ?_
+      · intro l hl
+        simp only [List.mem_singleton] at hl
+        subst hl
+        rw [Lemmas.SPoly.eval_const]
+        exact Int.tdiv_nonneg x0 y0
+      · intro h hh
+        exact Int.le_trans (Int.tdiv_le_self y x0) (hx.2.1 h hh)
+    · have hyc := Lemmas.eq_of_lit? ν hb hy
+      subst hyc
+      by_cases hc0 : 0 ≤ y
+      · simp only [ibin, hb, hc0, ↓reduceIte] at hg ⊢
+        have x0 := Lemmas.nonneg_of_need ν pos epos hg hx
+        refine ⟨Lemmas.good_of_need ν pos epos hg, fun v hv => ?_⟩
+        injection hv with hv
+        subst hv
+        refine ⟨?_, ?_, ?_⟩
+        · intro l hl
+          simp only [List.mem_singleton] at hl
+          subst hl
+          rw [Lemmas.SPoly.eval_const]
+          exact Int.tdiv_nonneg x0 hc0
+        · intro h hh
+          obtain ⟨h', hh', rfl⟩ := List.mem_map.mp hh
+          exact Lemmas.SPoly.divLit_sound ν h' x0 (hx.2.1 h' hh')
+        · intro p hp
+          obtain ⟨h', hh', rfl⟩ := List.mem_map.mp hp
+          show ((y.toNat : Nat) : Int) * x.tdiv y ≤ h'.eval ν
+          rw [Int.toNat_of_nonneg hc0]
+          exact Int.le_trans (Lemmas.mul_tdiv_le x0 hc0) (hx.2.1 h' hh')
+      · simp only [ibin, hb, hc0, ↓reduceIte] at hg ⊢
+        exact ⟨hg, fun v hv => by simp at hv⟩
+  case mod =>
+    have tmod_le : ∀ {u w : Int}, 0 ≤ u → u.tmod w ≤ u := fun {u w} hu => by
+      have h1 := Range.Lemmas.natAbs_tmod_le u w
+      have h2 := Int.tmod_nonneg w hu
+      omega
+    rcases hb : b.lit? with _ | c
+    · simp only [ibin, hb] at hg ⊢
+      have g1 := Lemmas.need_good ν pos epos hg
+      have x0 := Lemmas.nonneg_of_need ν pos epos g1.1 hx
+      refine ⟨(Lemmas.need_good ν pos epos g1.1).1, fun v hv => ?_⟩
+      injection hv with hv
+      subst hv
+      refine Lemmas.holds_mk ν ?_ ?_
+      · intro l hl
+        simp only [List.mem_singleton] at hl
+        subst hl
+        rw [Lemmas.SPoly.eval_const]
+        exact Int.tmod_nonneg y x0
+      · intro h hh
+        exact Int.le_trans (tmod_le x0) (hx.2.1 h hh)
+    · have hyc := Lemmas.eq_of_lit? ν hb hy
+      subst hyc
+      by_cases hc0 : 0 < y
+      · simp only [ibin, hb, hc0, ↓reduceIte] at hg ⊢
+        have x0 := Lemmas.nonneg_of_need ν pos epos hg hx
+        refine ⟨Lemmas.good_of_need ν pos epos hg, fun v hv => ?_⟩
+        injection hv with hv
+        subst hv
+        refine Lemmas.holds_mk ν ?_ ?_
+        · intro l hl
+          simp only [List.mem_singleton] at hl
+          subst hl
+          rw [Lemmas.SPoly.eval_const]
+          exact Int.tmod_nonneg y x0
+        · intro h hh
+          rcases List.mem_cons.mp (Lemmas.mem_of_mem_cap hh) with rfl | hh
+          · rw [Lemmas.SPoly.eval_const]
+            have := Int.tmod_lt_of_pos x hc0
+            show x.tmod y ≤ y - 1
+            omega
+          · exact Int.le_trans (tmod_le x0) (hx.2.1 h hh)
+      · by_cases hc1 : y = 0
+        · subst hc1
+          simp only [ibin, hb, hc0, ↓reduceIte] at hg ⊢
+          refine ⟨hg, fun v hv => ?_⟩
+          injection hv with hv
+          subst hv
+          simp only [IBin.eval, Int.tmod_zero]
+          exact hx
+        · simp only [ibin, hb, hc0, hc1, ↓reduceIte] at hg ⊢
+          exact ⟨hg, fun v hv => by simp at hv⟩
+  case min =>
+    simp only [ibin] at hg ⊢
+    have hz : (IBin.min.eval x y) = x ∨ (IBin.min.eval x y) = y := by
+      simp only [IBin.eval]; split <;> simp
+    have hlo := Lemmas.lowerOfBoth_sound ν pos epos hg (z := IBin.min.eval x y)
+      (hz.elim (fun e => Or.inl (by rw [e]; exact hx.1)) (fun e => Or.inr (by rw [e]; exact hy.1)))
+    refine ⟨Lemmas.lowerOfBoth_good_before ν pos epos hg, fun v hv => ?_⟩
+    injection hv with hv
+    subst hv
+    refine Lemmas.holds_mk ν hlo fun h hh => ?_
+    have hmx : IBin.min.eval x y ≤ x := by simp only [IBin.eval]; split <;> omega
+    have hmy : IBin.min.eval x y ≤ y := by simp only [IBin.eval]; split <;> omega
+    rcases List.mem_append.mp (Lemmas.mem_of_mem_cap hh) with hh | hh
+    · exact Int.le_trans hmx (hx.2.1 h hh)
+    · exact Int.le_trans hmy (hy.2.1 h hh)
+  case max =>
+    simp only [ibin] at hg ⊢
+    split
+    · rename_i r hr
+      simp only [hr] at hg
+      refine ⟨hg, fun v hv => ?_⟩
+      injection hv with hv
+      subst hv
+      have hz : (IBin.max.eval x y) = x ∨ (IBin.max.eval x y) = y := by
+        simp only [IBin.eval]; split <;> simp
+      refine Lemmas.holds_mk ν (fun l hl => ?_) (Lemmas.upperOfBoth_sound ν hr
+        (hz.elim (fun e => Or.inl (by rw [e]; exact hx.2.1)) (fun e => Or.inr (by rw [e]; exact hy.2.1))))
+      have hmx : x ≤ IBin.max.eval x y := by simp only [IBin.eval]; split <;> omega
+      have hmy : y ≤ IBin.max.eval x y := by simp only [IBin.eval]; split <;> omega
+      rcases List.mem_append.mp (Lemmas.mem_of_mem_cap hl) with hl | hl
+      · exact Int.le_trans (hx.1 l hl) hmx
+      · exact Int.le_trans (hy.1 l hl) hmy
+    · rename_i hr
+      simp only [hr] at hg
+      exact ⟨hg, fun v hv => by simp at hv⟩
+
+/-- A good state after a binary operation is a good state before it. -/
+theorem Lemmas.ibin_good_before (op : IBin) {a b : SV} {s : St} (hg : (ibin op a b s).2.Good ν pos epos) :
+    s.Good ν pos epos := by
+  cases op
+  case add => exact hg
+  case sub => exact hg
+  case mul =>
+    rcases ha : a.lit? with _ | c <;> rcases hb : b.lit? with _ | c' <;> simp only [ibin, ha, hb] at hg
+    · exact Lemmas.good_of_need ν pos epos (Lemmas.good_of_need ν pos epos hg)
+    · exact hg
+    · exact hg
+    · exact hg
+  case div =>
+    rcases hb : b.lit? with _ | c
+    · simp only [ibin, hb] at hg
+      exact Lemmas.good_of_need ν pos epos (Lemmas.good_of_need ν pos epos hg)
+    · by_cases hc0 : 0 ≤ c
+      · simp only [ibin, hb, hc0, ↓reduceIte] at hg
+        exact Lemmas.good_of_need ν pos epos hg
+      · simp only [ibin, hb, hc0, ↓reduceIte] at hg
+        exact hg
+  case mod =>
+    rcases hb : b.lit? with _ | c
+    · simp only [ibin, hb] at hg
+      exact Lemmas.good_of_need ν pos epos (Lemmas.good_of_need ν pos epos hg)
+    · by_cases hc0 : 0 < c
+      · simp only [ibin, hb, hc0, ↓reduceIte] at hg
+        exact Lemmas.good_of_need ν pos epos hg
+      · by_cases hc1 : c = 0
+        · simp only [ibin, hb, hc1, ↓reduceIte] at hg
+          exact hg
+        · simp only [ibin, hb, hc0, hc1, ↓reduceIte] at hg
+          exact hg
+  case min =>
+    simp only [ibin] at hg
+    exact Lemmas.lowerOfBoth_good_before ν pos epos hg
+  case max =>
+    simp only [ibin] at hg
+    split at hg <;> exact hg
+
+/-- The conditions kept by `pruneFwd` imply all of them. -/
+theorem Lemmas.pruneFwd_sound (cs : List Cond) (h : ∀ c ∈ pruneFwd cs, c.holds ν pos epos = true) :
+    ∀ c ∈ cs, c.holds ν pos epos = true := by
+  have key : ∀ (cs kept : List Cond),
+      (∀ c ∈ cs.foldl (fun kept c => if kept.any (fun d => c.impliedBy d) then kept else c :: kept) kept,
+        c.holds ν pos epos = true) →
+      (∀ c ∈ kept, c.holds ν pos epos = true) ∧ ∀ c ∈ cs, c.holds ν pos epos = true := by
+    intro cs
+    induction cs with
+    | nil => intro kept h; exact ⟨h, fun _ h => by simp at h⟩
+    | cons a cs ih =>
+      intro kept h
+      simp only [List.foldl_cons] at h
+      split at h
+      · rename_i ha
+        obtain ⟨hk, hcs⟩ := ih kept h
+        obtain ⟨d, hd, hda⟩ := List.any_eq_true.mp ha
+        refine ⟨hk, fun c hc => ?_⟩
+        rcases List.mem_cons.mp hc with rfl | hc
+        · exact Lemmas.holds_of_impliedBy ν pos epos hda (hk d hd)
+        · exact hcs c hc
+      · obtain ⟨hk, hcs⟩ := ih (a :: kept) h
+        refine ⟨fun c hc => hk c (List.mem_cons_of_mem _ hc), fun c hc => ?_⟩
+        rcases List.mem_cons.mp hc with rfl | hc
+        · exact hk _ (List.mem_cons_self ..)
+        · exact hcs c hc
+  exact (key cs [] (fun c hc => h c (by simpa [pruneFwd] using hc))).2
+
+/-- **The conditions kept by `prune` imply all of them.** -/
+theorem Lemmas.prune_sound (cs : List Cond) (h : ∀ c ∈ prune cs, c.holds ν pos epos = true) :
+    ∀ c ∈ cs, c.holds ν pos epos = true := by
+  refine Lemmas.pruneFwd_sound ν pos epos cs fun c hc => ?_
+  have := Lemmas.pruneFwd_sound ν pos epos (pruneFwd cs).reverse (fun c hc => h c (by simpa [prune] using hc))
+  exact this c (by simpa using hc)
+
+/-! ### Keys and facts -/
+
+section Keys
+
+variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig}
+
+/-- The value of the expressions with a key, in a context and an environment: a local and a parameter by their
+positions. -/
+def IKey.eval (c : Ctx R S) {Γ : List Ty} (ρ : Env R Γ) : IKey → Int
+  | .var i => ρ.intAt i
+  | .param i => c.params.intAt i
+  | .gid => (c.gid : Int)
+  | .lit n => n
+  | .neg a => -(a.eval c ρ)
+  | .bin op a b => op.eval (a.eval c ρ) (b.eval c ρ)
+  | .gaxis r k => ((axisIndex c.odims c.gid r k : Nat) : Int)
+  | .odim k => ((c.odims.getD k 1 : Nat) : Int)
+  | .len b => ((c.bufs.sizeAt b : Nat) : Int)
+  | .dim b k => ((c.bufs.dimAt b k : Nat) : Int)
+
+/-- The facts hold in the context `c` and the environment `ρ`: the bounds of every fact hold of the value of its
+key. -/
+def FactsOK (c : Ctx R S) {Γ : List Ty} (ρ : Env R Γ) (F : Facts) : Prop :=
+  ∀ p ∈ F, p.2.Holds ν (p.1.eval c ρ)
+
+/-- The key `k`, if there is one, has the value `x`. -/
+def KeyOK (c : Ctx R S) {Γ : List Ty} (ρ : Env R Γ) (k : Option IKey) (x : Int) : Prop :=
+  ∀ k', k = some k' → k'.eval c ρ = x
+
+variable {c : Ctx R S} {Γ : List Ty} {ρ : Env R Γ}
+
+/-- No fact holds everywhere. -/
+theorem Lemmas.factsOK_nil : FactsOK ν c ρ [] := fun _ h => absurd h List.not_mem_nil
+
+/-- Facts that hold, together. -/
+theorem Lemmas.factsOK_append {F G : Facts} (hF : FactsOK ν c ρ F) (hG : FactsOK ν c ρ G) :
+    FactsOK ν c ρ (F ++ G) := fun p hp => (List.mem_append.mp hp).elim (hF p) (hG p)
+
+/-- The value of a key under one more local in front. -/
+theorem Lemmas.eval_shift {σ : Ty} (x : σ.denote R) : ∀ k : IKey, k.shift.eval c (Γ := σ :: Γ) (x, ρ) = k.eval c ρ
+  | .var i => by cases σ <;> rfl
+  | .neg a => by simp only [IKey.shift, IKey.eval, Lemmas.eval_shift x a]
+  | .bin op a b => by simp only [IKey.shift, IKey.eval, Lemmas.eval_shift x a, Lemmas.eval_shift x b]
+  | .param _ | .gid | .lit _ | .gaxis _ _ | .odim _ | .len _ | .dim _ _ => rfl
+
+/-- Facts hold under one more local in front. -/
+theorem Lemmas.factsOK_shift {σ : Ty} (x : σ.denote R) {F : Facts} (hF : FactsOK ν c ρ F) :
+    FactsOK ν c (Γ := σ :: Γ) (x, ρ) (shiftFacts F) := by
+  intro p hp
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  show q.2.Holds ν (q.1.shift.eval c (Γ := σ :: Γ) (x, ρ))
+  rw [Lemmas.eval_shift]
+  exact hF q hq
+
+/-- A key with an added literal is the rest plus the literal. -/
+theorem Lemmas.eval_peel {k k' : IKey} {n : Int} (h : k.peel = some (k', n)) : k.eval c ρ = k'.eval c ρ + n := by
+  unfold IKey.peel at h
+  split at h
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    rfl
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    simp only [IKey.eval, IBin.eval]
+    omega
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    simp only [IKey.eval, IBin.eval]
+    omega
+  · simp at h
+
+/-- The bounds of a value, as facts of its key, hold. -/
+theorem Lemmas.factsOK_factsOf {k : Option IKey} {v : SV} {x : Int} (hk : KeyOK c ρ k x) (hv : v.Holds ν x) :
+    FactsOK ν c ρ (factsOf k v) := by
+  cases k with
+  | none => exact Lemmas.factsOK_nil ν
+  | some k =>
+    have hkx := hk k rfl
+    intro p hp
+    simp only [factsOf, List.mem_cons] at hp
+    rcases hp with rfl | hp
+    · show v.Holds ν (k.eval c ρ)
+      rw [hkx]; exact hv
+    · split at hp
+      · rename_i k' n hpe
+        simp only [List.mem_singleton] at hp
+        subst hp
+        have e := Lemmas.eval_peel (c := c) (ρ := ρ) hpe
+        have : k'.eval c ρ = x + -n := by omega
+        show (v.shift (-n)).Holds ν (k'.eval c ρ)
+        rw [this]
+        exact Lemmas.holds_shift ν (-n) hv
+      · simp at hp
+
+/-- The facts of `a + δ ≤ b` hold when it does. -/
+theorem Lemmas.factsOK_leFacts {δ a b : Int} {ka kb : Option IKey} {va vb : Option SV} (h : a + δ ≤ b)
+    (hka : KeyOK c ρ ka a) (hkb : KeyOK c ρ kb b) (hva : ∀ v, va = some v → v.Holds ν a)
+    (hvb : ∀ v, vb = some v → v.Holds ν b) : FactsOK ν c ρ (leFacts δ ka kb va vb) := by
+  refine Lemmas.factsOK_append ν ?_ ?_
+  · cases vb with
+    | none => exact Lemmas.factsOK_nil ν
+    | some y =>
+      dsimp only
+      split
+      · exact Lemmas.factsOK_nil ν
+      · refine Lemmas.factsOK_factsOf ν hka (Lemmas.holds_mk ν (fun _ hl => absurd hl List.not_mem_nil) ?_)
+        intro q hq
+        obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hq
+        rw [Lemmas.SPoly.eval_sub, Lemmas.SPoly.eval_const]
+        have := (hvb y rfl).2.1 q' hq'
+        omega
+  · cases va with
+    | none => exact Lemmas.factsOK_nil ν
+    | some x =>
+      dsimp only
+      split
+      · exact Lemmas.factsOK_nil ν
+      · refine Lemmas.factsOK_factsOf ν hkb (Lemmas.holds_mk ν ?_ (fun _ hl => absurd hl List.not_mem_nil))
+        intro q hq
+        obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hq
+        rw [Lemmas.SPoly.eval_add, Lemmas.SPoly.eval_const]
+        have := (hva x rfl).1 q' hq'
+        omega
+
+/-- **The facts of a comparison hold when it has the truth value they are for.** -/
+theorem Lemmas.factsOK_cmpFacts {op : Cmp} {pol : Bool} {a b : Int} {ka kb : Option IKey} {va vb : Option SV}
+    (h : op.evalInt a b = pol) (hka : KeyOK c ρ ka a) (hkb : KeyOK c ρ kb b)
+    (hva : ∀ v, va = some v → v.Holds ν a) (hvb : ∀ v, vb = some v → v.Holds ν b) :
+    FactsOK ν c ρ (cmpFacts op pol ka kb va vb) := by
+  cases op <;> cases pol <;> simp only [cmpFacts, Cmp.evalInt, decide_eq_true_eq, decide_eq_false_iff_not,
+    beq_iff_eq, bne_iff_ne, ne_eq, beq_eq_false_iff_ne, bne_eq_false_iff_eq] at h ⊢
+  · exact Lemmas.factsOK_leFacts ν (by omega) hkb hka hvb hva
+  · exact Lemmas.factsOK_leFacts ν (by omega) hka hkb hva hvb
+  · exact Lemmas.factsOK_leFacts ν (by omega) hkb hka hvb hva
+  · exact Lemmas.factsOK_leFacts ν (by omega) hka hkb hva hvb
+  · exact Lemmas.factsOK_nil ν
+  · exact Lemmas.factsOK_append ν (Lemmas.factsOK_leFacts ν (by omega) hka hkb hva hvb)
+      (Lemmas.factsOK_leFacts ν (by omega) hkb hka hvb hva)
+  · exact Lemmas.factsOK_append ν (Lemmas.factsOK_leFacts ν (by omega) hka hkb hva hvb)
+      (Lemmas.factsOK_leFacts ν (by omega) hkb hka hvb hva)
+  · exact Lemmas.factsOK_nil ν
+
+/-- **Bounds with the facts about the expression in front still hold.** -/
+theorem Lemmas.holds_tighten {F : Facts} {k : Option IKey} {r : Option SV} {x : Int} (hF : FactsOK ν c ρ F)
+    (hk : KeyOK c ρ k x) (hr : ∀ v, r = some v → v.Holds ν x) : ∀ v, tighten F k r = some v → v.Holds ν x := by
+  intro v hv
+  cases k with
+  | none => exact hr v hv
+  | some k =>
+    have hkx := hk k rfl
+    simp only [tighten] at hv
+    split at hv
+    · exact hr v hv
+    · simp only [Option.some.injEq] at hv
+      have hfs : ∀ p ∈ F.filter (fun p => p.1 == k), p.2.Holds ν x := by
+        intro p hp
+        obtain ⟨hpF, hpk⟩ := List.mem_filter.mp hp
+        have := hF p hpF
+        rw [eq_of_beq hpk, hkx] at this
+        exact this
+      cases r with
+      | none =>
+        subst hv
+        refine Lemmas.holds_mk ν ?_ ?_
+        · intro l hl
+          obtain ⟨p, hp, hlp⟩ := List.mem_flatMap.mp hl
+          exact (hfs p hp).1 l hlp
+        · intro h hh
+          obtain ⟨p, hp, hhp⟩ := List.mem_flatMap.mp hh
+          exact (hfs p hp).2.1 h hhp
+      | some w =>
+        subst hv
+        have hw := hr w rfl
+        refine ⟨?_, ?_, hw.2.2⟩
+        · intro l hl
+          rcases List.mem_append.mp hl with hl | hl
+          · obtain ⟨p, hp, hlp⟩ := List.mem_flatMap.mp hl
+            exact (hfs p hp).1 l hlp
+          · exact hw.1 l hl
+        · intro h hh
+          rcases List.mem_append.mp hh with hh | hh
+          · obtain ⟨p, hp, hhp⟩ := List.mem_flatMap.mp hh
+            exact (hfs p hp).2.1 h hhp
+          · exact hw.2.1 h hh
+
+end Keys
+
+/-! ### Environments -/
+
+section Env
+
+variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+
+/-- For an `int`: bounds, if any, hold of the value. -/
+def SValOK : (τ : Ty) → Option SV → τ.denote R → Prop
+  | .int, r, x => ∀ v, r = some v → v.Holds ν (x : Int)
+  | .real, _, _ => True
+  | .bool, _, _ => True
+  | .arr _, _, _ => True
+  | .uint _, _, _ => True
+  | .iarr _, _, _ => True
+
+/-- No bounds are always right. -/
+theorem Lemmas.SValOK.none (τ : Ty) (x : τ.denote R) : SValOK ν τ none x := by
+  cases τ <;> first | trivial | (intro v hv; cases hv)
+
+/-- What the abstract environment says about the innermost local. -/
+def HeadOK (σ : Ty) (h : Option (Option SV)) (x : σ.denote R) : Prop :=
+  ∀ r, h = some r → SValOK ν σ r x
+
+/-- The abstract environment describes the concrete one. -/
+def EnvOK : (Γ : List Ty) → AEnv → Env R Γ → Prop
+  | [], _, _ => True
+  | σ :: Γ, ρa, ρ => HeadOK ν σ ρa.head? ρ.1 ∧ EnvOK Γ ρa.tail ρ.2
+
+/-- The bounds at the first position are the head. -/
+theorem Lemmas.getD_zero_eq_head {ρa : AEnv} {v : SV} (h : ρa.getD 0 none = some v) : ρa.head? = some (some v) := by
+  cases ρa <;> simp_all
+
+/-- The bounds at a later position are those of the tail. -/
+theorem Lemmas.getD_succ_eq_tail (ρa : AEnv) (j : Nat) : ρa.getD (j + 1) none = ρa.tail.getD j none := by
+  cases ρa <;> simp
+
+/-- An `int` local is described by its bounds. -/
+theorem Lemmas.EnvOK.get : {Γ : List Ty} → (x : Var Γ .int) → (ρa : AEnv) → (ρ : Env R Γ) → EnvOK ν Γ ρa ρ →
+    (v : SV) → ρa.getD x.idx none = some v → v.Holds ν (ρ.get x : Int)
+  | _, .here, _, _, h, v, hv => h.1 _ (Lemmas.getD_zero_eq_head hv) v rfl
+  | _, .there x, ρa, ρ, h, v, hv =>
+    Lemmas.EnvOK.get x ρa.tail ρ.2 h.2 v (by rw [← Lemmas.getD_succ_eq_tail]; exact hv)
+
+/-- A new innermost local. -/
+theorem Lemmas.EnvOK.cons {σ : Ty} {Γ : List Ty} {ρa : AEnv} {ρ : Env R Γ} {r : Option SV} {x : σ.denote R}
+    (hx : SValOK ν σ r x) (h : EnvOK ν Γ ρa ρ) : EnvOK ν (σ :: Γ) (r :: ρa) (x, ρ) :=
+  ⟨fun r' hr' => by simp only [List.head?_cons, Option.some.injEq] at hr'; exact hr' ▸ hx, h⟩
+
+/-- An assignment: the local `x` gets the value `y` and the bounds `r`. -/
+theorem Lemmas.EnvOK.set : {Γ : List Ty} → {τ : Ty} → (x : Var Γ τ) → (ρa : AEnv) → (ρ : Env R Γ) →
+    (r : Option SV) → (y : τ.denote R) → SValOK ν τ r y → EnvOK ν Γ ρa ρ → EnvOK ν Γ (ρa.set x.idx r) (ρ.set x y)
+  | _, _, .here, [], _, _, _, _, h => ⟨fun r' hr' => by simp [Var.idx] at hr', h.2⟩
+  | _, _, .here, _ :: _, _, _, _, hy, h =>
+    ⟨fun r' hr' => by
+      simp only [Var.idx, List.set_cons_zero, List.head?_cons, Option.some.injEq] at hr'
+      exact hr' ▸ hy, h.2⟩
+  | _, _, .there x, [], ρ, r, y, hy, h =>
+    ⟨fun r' hr' => by simp [Var.idx] at hr', Lemmas.EnvOK.set x [] ρ.2 r y hy h.2⟩
+  | _, _, .there x, _ :: as, ρ, r, y, hy, h => ⟨h.1, Lemmas.EnvOK.set x as ρ.2 r y hy h.2⟩
+
+/-- Forgetting the bounds of a local keeps the environment described. -/
+theorem Lemmas.EnvOK.setNone : {Γ : List Ty} → (ρa : AEnv) → (ρ : Env R Γ) → (j : Nat) → EnvOK ν Γ ρa ρ →
+    EnvOK ν Γ (ρa.set j none) ρ
+  | [], _, _, _, _ => trivial
+  | σ :: Γ, ρa, ρ, j, h => by
+    cases ρa with
+    | nil => simpa using h
+    | cons a as =>
+      cases j with
+      | zero =>
+        refine ⟨fun r hr => ?_, by simpa using h.2⟩
+        simp only [List.set_cons_zero, List.head?_cons, Option.some.injEq] at hr
+        exact hr ▸ Lemmas.SValOK.none ν σ ρ.1
+      | succ j =>
+        refine ⟨by simpa using h.1, ?_⟩
+        have := Lemmas.EnvOK.setNone as ρ.2 j h.2
+        simpa using this
+
+/-- Forgetting the bounds of some locals keeps the environment described. -/
+theorem Lemmas.EnvOK.forget {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (js : List Nat) (h : EnvOK ν Γ ρa ρ) :
+    EnvOK ν Γ (forget ρa js) ρ := by
+  show EnvOK ν Γ (js.foldl (fun ρ j => ρ.set j none) ρa) ρ
+  induction js generalizing ρa with
+  | nil => exact h
+  | cons j js ih => exact ih _ (Lemmas.EnvOK.setNone ν ρa ρ j h)
+
+/-- The empty abstract environment describes every environment. -/
+theorem Lemmas.EnvOK.nil : {Γ : List Ty} → (ρ : Env R Γ) → EnvOK ν Γ [] ρ
+  | [], _ => trivial
+  | _ :: _, ρ => ⟨fun r hr => by simp at hr, Lemmas.EnvOK.nil ρ.2⟩
+
+/-- An environment that keeps every bound of `old` and is right makes `old` right. -/
+theorem Lemmas.EnvOK.of_keeps : {Γ : List Ty} → (new old : AEnv) → (ρ : Env R Γ) → keeps new old = true →
+    EnvOK ν Γ new ρ → EnvOK ν Γ old ρ
+  | [], _, _, _, _, _ => trivial
+  | _ :: _, _, [], ρ, _, _ => Lemmas.EnvOK.nil ν ρ
+  | σ :: _, [], o :: os, ρ, hk, h => by
+    simp only [keeps, Bool.and_eq_true] at hk
+    refine ⟨fun r hr => ?_, Lemmas.EnvOK.of_keeps [] os ρ.2 hk.2 h.2⟩
+    simp only [List.head?_cons, Option.some.injEq] at hr
+    subst hr
+    cases o with
+    | none => exact Lemmas.SValOK.none ν σ ρ.1
+    | some v => simp at hk
+  | σ :: _, n :: ns, o :: os, ρ, hk, h => by
+    simp only [keeps, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hk
+    refine ⟨fun r hr => ?_, Lemmas.EnvOK.of_keeps ns os ρ.2 hk.2 h.2⟩
+    simp only [List.head?_cons, Option.some.injEq] at hr
+    subst hr
+    rcases hk.1 with hn | he
+    · cases o with
+      | none => exact Lemmas.SValOK.none ν σ ρ.1
+      | some v => simp at hn
+    · subst he
+      exact h.1 _ (by simp)
+
+/-- A small array local may change freely: the abstract environment says nothing about it. -/
+theorem Lemmas.EnvOK.setArr : {Γ : List Ty} → {r : Rank} → {sh : Shape r} → (x : Var Γ (.arr sh)) → (ρa : AEnv) →
+    (ρ : Env R Γ) → EnvOK ν Γ ρa ρ → (y : SmallTensor R sh) → EnvOK ν Γ ρa (ρ.set x y)
+  | _, _, _, .here, _, _, h, _ => ⟨fun _ _ => trivial, h.2⟩
+  | _, _, _, .there x, ρa, ρ, h, y => ⟨h.1, Lemmas.EnvOK.setArr x ρa.tail ρ.2 h.2 y⟩
+
+/-- The tail of a described environment is described by the tail. -/
+theorem Lemmas.EnvOK.tail {σ : Ty} {Γ : List Ty} {ρa : AEnv} {ρ : Env R (σ :: Γ)} (h : EnvOK ν (σ :: Γ) ρa ρ) :
+    EnvOK ν Γ ρa.tail ρ.2 := h.2
+
+end Env
+
+end SBound
+
+end NumLean.KernelLang
