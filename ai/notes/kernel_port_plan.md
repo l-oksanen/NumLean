@@ -532,18 +532,29 @@ Snapshots ported from: NumLeanKernel `gemm-batch` `38e699d` (GPU line), `cpu-c` 
 
 Streams (each a subagent; this section is updated as they report):
 
-| Stream | Content | State |
+| Stream | Content | State (2026-11-21, late evening) |
 |---|---|---|
-| A | `Ops/Gemm`, `Ops/Gemv` (done, `ea90edc0`: every operation of `TensorRingOps` is in `Ops/`); the theorem tests without a device (running); a tidy-up of the ports to the rubric (running) | |
-| B | `Kernel/Machine/`: machine integers, the bound of a kernel, soundness; then loads in bounds | starting |
-| C | `Kernel/Codegen/`: the C tree, lowering, the host C and OpenCL C dialects | starting |
-| D | `Rounding/`: the `fma` laws in `LawfulRoundingROps`, bounds of fused sums | starting |
+| A | `Ops/` | **done**: every operation of `TensorRingOps` (`ea90edc0`) |
+| A2 | the theorem tests without a device | **done**: 41 modules `Tests/Kernel/` (`cc07be48`); the device halves go to NumLeanOpenCL |
+| A3 | the ports brought to the rubric | **done** (`720d5cf9` … `704b1afa`): no long proof outside `Internal/` in the ported folders |
+| B | `Kernel/Machine/`: machine integers, `Kernel.bound`, `Kernel.width`, soundness | **done** (`623acc16`, `afc3f884`): `Kernel.Lemmas.evalGroupW_eq_evalGroup`, `storesW_eq_stores` |
+| B2 | `Kernel/Machine/InBounds`: the conditions under which loads and stores are in bounds, sound for `Stmt.InBounds` | running |
+| C | `Kernel/Codegen/`: the C tree, lowering, the host C and OpenCL C dialects | running |
+| D | `Rounding/`: the `fma` laws, bounds of fused folds | **done** (`3fe63e7d`) |
 | E | `Kernel/Host/`: `@[kernel_extern]` on the code generator | after C |
-| F | instances at the four scalars, rounding laws of the instances | after D, E |
-| G | NumLeanOpenCL on `kernel-port` (rename first, the driver after C) | starting |
-| H | NumLeanAD on `kernel-port` (forward mode first, then reverse) | starting |
+| F1 | `Kernel/Ring/`: `TensorRingOps` from `Ops/`, `LawfulRoundingTensorRingOps` for it | running |
+| F2 | `Kernel/Complex/`: complex scalars as `real[2]`, complex kernels and operations | running |
+| F3 | the instances of the four scalars on the host; `TensorKernelOps` from `MapExpr`; `TensorType`, `TensorScatterAddOps` | after E, F1, F2 |
+| G | NumLeanOpenCL | stage 1 **done** (branch `kernel-port` `a7077ad`: builds, 39 test groups pass on the RTX 5070 Ti); the driver and the four scalars on the device after C |
+| H | NumLeanAD (forward mode first, then reverse) | running |
 | I | benchmarks against OpenBLAS and cuBLAS, tuning | last |
 | J | the adversarial project (`~/Documents/NumLeanFalse`) on the new NumLeanOpenCL: run every attack | last |
+
+Known gaps recorded by the streams: `Kernel.bound` has no bound for a counter, for `int[n]` values, for integers
+loaded from shared arrays; "every `ElemKernel.toKernel`/`StoreKernel.toKernel` has a bound" is checked per kernel
+by tests, not proved in general. Not ported and wanted by tests: `StoreKernel.scatter`/`rows`, `InjIdx`,
+`RowPtr` (to be built on `IndexArray`), colourings, `AccKernel`. `Update.Lemmas.mulS_independent` is missing
+in `Lib/Internal/Update.lean`.
 
 Added by the user after leaving: the four scalars (`Float32`, `Float64`, `Complex32`, `Complex64`) **on the GPU
 too** (stream G, after the driver); and stream J. The downstream ports build against a stable checkout of this
