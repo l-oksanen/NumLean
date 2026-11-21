@@ -19,8 +19,8 @@ The kernel is written over the entry types `ι` of the offsets, `κ` of the valu
 stores. It is safe code: the loops start at `0` (the first offset), the end `next` of every segment is tested,
 `cur ≤ next ≤ nValues`, before the inner loop, which stops the loop where it fails (never on valid offsets), and the
 size of the output is compared with `nValues` once at the end (`none` otherwise), so every read is in range whatever
-the offsets and no `lcProof` is used. Unlike the segment loops of the compressed layout
-(`Tensor/Internal/Compressed/SegmentLoop.lean`), which clamp the end of a segment to `nnz`, this test keeps the start
+the offsets and no `lcProof` is used. Unlike the segment walk (`Tensor/Internal/Offsets/Walk.lean`), which clamps
+the end of a segment to `nValues`, this test keeps the start
 of every segment equal to the number of entries pushed. The dispatch (the choice of `μ` from `bound` and the two
 nested `withStorage` on the offsets and the values) is `Dispatch.lean`, and that the result is the formula on the
 stores of offsets is `KernelsSpec.lean` (`positionsRun_get`, `positionsKernel_eq`, `positionsKernelNat_eq`).

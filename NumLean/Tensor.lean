@@ -26,7 +26,6 @@ public import NumLean.Tensor.Internal.Bucket.Kernels
 public import NumLean.Tensor.Internal.Bucket.KernelsSpec
 public import NumLean.Tensor.Internal.Compressed.Entry
 public import NumLean.Tensor.Internal.Compressed.Get
-public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 public import NumLean.Tensor.Internal.CountOffsets
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
 public import NumLean.Tensor.Internal.CountOffsetsSpec
@@ -47,6 +46,7 @@ public import NumLean.Tensor.Internal.Offsets.Positions.Dispatch
 public import NumLean.Tensor.Internal.Offsets.Positions.Kernels
 public import NumLean.Tensor.Internal.Offsets.Positions.KernelsSpec
 public import NumLean.Tensor.Internal.Offsets.SearchSegment
+public import NumLean.Tensor.Internal.Offsets.Walk
 public import NumLean.Tensor.Internal.Offsets.Select.Formula
 public import NumLean.Tensor.Internal.Offsets.Select.Kernels
 public import NumLean.Tensor.Internal.Offsets.Select.KernelsSpec
@@ -104,7 +104,8 @@ functions only), in the `…Lemmas` file next to its API file.
 product entry proofs, and the kernels, their specifications and their width dispatch: the compressed access and
 the search in a segment, gather, scatter-add (`Internal/ScatterAdd/`), lookup-map composition, count-offsets, the
 counting sort (`Internal/Bucket/`), the radix sort, the offsets (`Internal/Offsets/`: the segment of each value, the
-search in a segment, the segmented selection) and the runs of equal keys (`Internal/Runs/`).
+search in a segment, the segment walk over the offsets and a lookup map, the segmented selection) and the runs of
+equal keys (`Internal/Runs/`).
 -/
 
 @[expose] public section
