@@ -6,10 +6,11 @@ module
 The integers a kernel forms are bounded **once per kernel** by polynomials in the numbers of a launch; a launch
 evaluates a polynomial and tests an inequality. This file is the polynomials, and nothing of the kernel language:
 
-* `Bound.Atom`: a number of a launch (the number of groups and the extents of the launch grid, the sizes and the
-  axis extents of the buffers, the sizes of the outputs, the magnitudes of the `int` parameters, the proved
-  magnitudes of the elements of the integer buffers). The shape of a work-group and the sizes of the shared
-  arrays are literals of a kernel, so they are constants of a polynomial and not atoms;
+* `Bound.Atom`: a number of a launch (the number of groups and the extents of the launch grid, the number of
+  indices along its first axis, the sizes and the axis extents of the buffers, the sizes of the outputs, the
+  magnitudes of the `int` parameters, the proved magnitudes of the elements of the integer buffers). The shape
+  of a work-group and the sizes of the shared arrays are literals of a kernel, so they are constants of a
+  polynomial and not atoms;
 * `Bound.Mono`: a monomial, the sorted list of its atoms;
 * `Bound.Poly`: a polynomial with natural coefficients, with `const`, `atom`, `add`, `mul`, the coefficient-wise
   maximum `cmax` (an upper bound of both, since atoms are natural numbers) and the coefficient-wise test `le`;
@@ -31,6 +32,10 @@ inductive Atom where
   | groups
   /-- The extent of the axis `k` of the launch grid (`1` for an axis it does not have). -/
   | gdim (k : Nat)
+  /-- The number of indices along the first of `r` axes that the groups of the launch have (`Expr.gaxis r 0`):
+  the extent of the first axis of the launch grid when the grid has at most `r` axes, and in general one more than
+  the greatest position of a group divided by the product of the extents of the axes `1, …, r - 1`. -/
+  | gaxis0 (r : Nat)
   /-- The number of elements of the input buffer `b`. -/
   | size (b : Nat)
   /-- The extent of the axis `k` of the input buffer `b`. -/

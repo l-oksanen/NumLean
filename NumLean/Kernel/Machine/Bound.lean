@@ -1,0 +1,479 @@
+module
+
+public import NumLean.Kernel.Machine.Int
+public import NumLean.Kernel.Machine.Poly
+public import NumLean.Kernel.Run.Buffers
+
+/-!
+# The integers of a kernel bounded once: a polynomial in the numbers of a launch
+
+The integers of the kernel language have no bound; a backend runs a kernel with machine integers. Here the
+integers a kernel can form are bounded **once per kernel**, with the numbers of a launch as symbols: the abstract
+value of an integer expression is a polynomial with natural coefficients (`Bound.Poly`, `Machine/Poly.lean`) in
+the numbers of a launch (`Bound.Atom`) that bounds its **magnitude**:
+
+* `|a + b|`, `|a - b|` by the sum of the bounds, `|a * b|` by the product, a quotient or a remainder (rounding
+  toward zero) by the bound of the dividend, `min`, `max` and a choice by the coefficient-wise maximum;
+* the position of the group (`Expr.gid`) by the number of groups, its index along the axis `k` of the launch grid
+  (`Expr.gaxis r k`) by the extent of that axis (for the first axis, where the semantics takes no remainder, by
+  the number of indices along it, `Bound.Atom.gaxis0 r`: the extent of the first axis when the grid has at most
+  `r` axes), an extent or a size by its atom, the local index by the size of a work-group (a literal);
+* an `int` parameter by its magnitude, an element of a buffer of integers by the proved magnitude of the
+  elements of that buffer (`AnyBuf.ints` carries the proof);
+* a loop variable, and the counter of a loop of the group, by the bounds of the loop;
+* a quotient by a parameter, a size or an extent keeps its dividend and the divisor, and so does a loop variable
+  below it: its product with the divisor is bounded by the dividend (`Bound.BV`), as in a blocked loop;
+* an `int` variable assigned in a loop by an invariant that is searched for and then checked (`Bound.chooseInv`):
+  an index remembered from a loop variable is bounded, a counter is not;
+* the result of an integer primitive by the range that its rule gives without knowing the arguments
+  (`FnSpec.range`), if it gives one.
+
+What this file offers:
+
+* `Bound.BV`, `Bound.Launch`, `Bound.exprBound`, `Bound.stmtBound`, `Prog.bound`: the bound of an expression, a
+  statement and a program, with the accumulator `Bound.Acc` of every integer seen on the way;
+* **`Kernel.bound : Kernel → Option Bound.Poly`**: the polynomial that bounds every integer of the kernel
+  (`none`: some integer has no bound, and the kernel cannot be run with machine integers);
+* `Kernel.atoms`: the numbers of a launch, from its parameters, buffers and grid;
+* `Bound.width`, **`Kernel.width`**: the test of a launch, one inequality. Below `2 ^ 31` the kernel computes with
+  32-bit integers, below `2 ^ 63` with 64-bit ones, else with neither;
+* `Kernel.launchWidth`: the test with the numbers read from the inputs of a launch on tensors (`Ins`), whose
+  buffers of integers carry the proved range of their elements (`Ins.emags`).
+
+**The test is sound**: `Kernel.Lemmas.evalGroupW_eq_evalGroup` and `Kernel.Lemmas.storesW_eq_stores`
+(`Machine/BoundLemmas.lean`; the proofs are in `Machine/Internal/`): when `Kernel.width` gives a width for a
+launch, every group of the launch issues on machine integers of that width (`Machine/Int.lean`) exactly the stores
+of the semantics. A per-element kernel and a store kernel are kernels (`ElemKernel.toKernel`,
+`StoreKernel.toKernel`), so this covers them.
+
+The polynomial also bounds numbers that the semantics on machine integers does not form but a backend does: the
+number of work items of the launch, the numbers of scalars of the buffers, of the outputs and of the shared
+arrays (the scalar positions a backend addresses), and the strides of the launch grid that `Expr.gaxis` divides
+by.
+
+## What the analysis does not bound
+
+A kernel that forms one of these has no polynomial (`Kernel.bound = none`):
+
+* an `int` variable that a loop adds to (a counter, a running sum of integers): no invariant is found. An index
+  remembered from a loop variable or from a bounded expression is found;
+* a private `int` variable that a loop of the group (`Prog.forRange`) assigns and that is read afterwards or in
+  the next iteration: it has no bound in the loop and after it;
+* a small array of integers (`Ty.iarr`): a variable, a parameter, a load, a choice or the result of a primitive of
+  that type;
+* the result of an integer primitive whose range rule gives nothing without the ranges of its arguments (the
+  rule is on intervals, and the analysis has polynomials);
+* an element loaded from a **shared** array of integers.
+
+And these are bounded, but coarsely:
+
+* signs are not tracked: a difference is bounded by the sum of the magnitudes, so `i - 1` for `i < n` is bounded
+  by `n + 1`;
+* the conditions of `if` and `select` are not used: both branches are bounded for every value;
+* a product of two indices along axes is bounded by the product of their bounds; only a quotient times its own
+  divisor (a parameter, a size or an extent) is recognised as bounded by the dividend.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang
+
+open NumLean.Tensor
+
+/-- The greatest magnitude of an integer of the interval. -/
+def Range.Itv.mag (i : Range.Itv) : Nat := max i.lo.natAbs i.hi.natAbs
+
+namespace Bound
+
+/-- What is known of an integer: `p` bounds its magnitude. Two more facts make a quotient by a number of the
+launch exact enough for blocked loops (`for j in [0 : n / P] do … j * P …`):
+
+* `exact = some t`: the magnitude **is** the atom `t` (the value is that parameter, size or extent);
+* `quot = some (num, t)`: the magnitude is at most `num / t` (the value is a quotient by something whose magnitude
+  is the atom `t`, or a loop variable below such a quotient). Its product with a value that is exactly `t` is
+  bounded by `num`. -/
+structure BV where
+  p : Poly
+  exact : Option Atom := none
+  quot : Option (Poly × Atom) := none
+
+/-- The bound `p`, and nothing more. -/
+def BV.ofPoly (p : Poly) : BV := { p := p }
+
+/-- A value that is the atom `t`. -/
+def BV.ofAtom (t : Atom) : BV := { p := .atom t, exact := some t }
+
+/-- The bounds of the `int` variables in scope. -/
+abbrev AEnv := List (Option BV)
+
+/-- The integers seen so far: whether all of them had a bound, and a bound of all of them. -/
+structure Acc where
+  ok : Bool := true
+  hull : Poly := ⟨[]⟩
+
+/-- The accumulator after one more integer: with a bound it joins the hull, without one nothing is good. -/
+def Acc.note (a : Acc) : Option BV → Acc
+  | some v => { a with hull := a.hull.cmax v.p }
+  | none => { a with ok := false }
+
+/-- A result, noted in the accumulator. -/
+def note (r : Option BV) (a : Acc) : Option BV × Acc := (r, a.note r)
+
+/-- A binary operation on bounds that may be unknown. -/
+def lift2 (f : BV → BV → BV) : Option BV → Option BV → Option BV
+  | some a, some b => some (f a b)
+  | _, _ => none
+
+/-- The product: a quotient by `t` times a value that is exactly `t` is bounded by the dividend. -/
+def BV.mul (a b : BV) : BV :=
+  match a.quot, b.exact, b.quot, a.exact with
+  | some (num, t), some t', _, _ => if t = t' then .ofPoly num else .ofPoly (a.p.mul b.p)
+  | _, _, some (num, t), some t' => if t = t' then .ofPoly num else .ofPoly (a.p.mul b.p)
+  | _, _, _, _ => .ofPoly (a.p.mul b.p)
+
+/-- The quotient (rounding toward zero): at most the dividend; by a value that is exactly `t`, at most the
+dividend's bound divided by `t`. -/
+def BV.div (a b : BV) : BV :=
+  match b.exact with
+  | some t => { p := a.p, quot := some (a.p, t) }
+  | none => .ofPoly a.p
+
+/-- Either of two values. -/
+def BV.join (a b : BV) : BV := .ofPoly (a.p.cmax b.p)
+
+/-- The bound of a binary integer operation. -/
+def ibin : IBin → BV → BV → BV
+  | .add, a, b => .ofPoly (a.p.add b.p)
+  | .sub, a, b => .ofPoly (a.p.add b.p)
+  | .mul, a, b => a.mul b
+  | .div, a, b => a.div b
+  | .mod, a, _ => .ofPoly a.p
+  | .min, a, b => a.join b
+  | .max, a, b => a.join b
+
+/-- The loop variable of `for i in [lo:hi]`: the values `lo, …, hi - 1`. From `0` it is below `hi`, so it keeps
+what is known of `hi` as a quotient. -/
+def loopVar : Option BV → Option BV → Option BV
+  | some l, some h => some { p := l.p.cmax h.p, quot := if l.p.terms.isEmpty then h.quot else none }
+  | _, _ => none
+
+/-- The result of an integer primitive: the range its rule gives when nothing is known of the arguments, as a
+constant bound of the magnitude; `none` when the rule gives no range. -/
+def callBound {args : List Ty} (f : FnSpec args .int) : Option BV :=
+  (f.range fun _ => none).map fun i => .ofPoly (.const i.mag)
+
+/-- The numbers a piece of code sees, as bounds in the numbers of a launch. -/
+structure Launch where
+  /-- The position of the group in the launch. -/
+  gid : Poly
+  /-- The index of the group along the first of `r` axes of the launch grid. -/
+  gfirst : Nat → Poly
+  /-- The extent of an axis of the launch grid. -/
+  odim : Nat → BV
+  /-- The number of elements of the readable buffer at a position. -/
+  size : Nat → BV
+  /-- The extent of an axis of the readable buffer at a position. -/
+  dim : Nat → Nat → BV
+  /-- What is known of the `int` parameters, by position. -/
+  iparams : List (Option BV)
+  /-- For a readable buffer of integers: a bound of the magnitude of every element, by position. -/
+  erange : Nat → Option Poly
+
+variable {S : Sig}
+
+/-- The bound of the index `Expr.gaxis r k` of the group along an axis of the launch grid: the extent of the
+axis, and for the first axis (where the semantics takes no remainder) the number of indices along it. -/
+def Launch.gaxis (c : Launch) (r k : Nat) : Poly := if k = 0 then c.gfirst r else (c.odim k).p
+
+/-- The bound of an expression (for an `int`) and the accumulator after every integer subexpression of it. -/
+def exprBound (c : Launch) {Γ : List Ty} (ρ : AEnv) : {τ : Ty} → Expr S Γ τ → Acc → Option BV × Acc
+  | .int, .var v, acc => note (ρ.getD v.idx none) acc
+  | .iarr _, .var v, acc => note (ρ.getD v.idx none) acc
+  | .iarr _, .param _, acc => note none acc
+  | .iarr _, .load _ i, acc => note none (exprBound c ρ i acc).2
+  | .iarr _, .select k a b, acc => note none (exprBound c ρ b (exprBound c ρ a (exprBound c ρ k acc).2).2).2
+  | .iarr _, .call _ xs, acc => note none ((List.finRange _).foldl (fun acc j => (exprBound c ρ (xs j) acc).2) acc)
+  | _, .var _, acc => (none, acc)
+  | .int, .param v, acc => note (c.iparams.getD v.idx none) acc
+  | _, .param _, acc => (none, acc)
+  | _, .gid, acc => note (some (.ofPoly c.gid)) acc
+  | _, .len b, acc => note (some (c.size b.idx)) acc
+  | _, .dim b k, acc => note (some (c.dim b.idx k)) acc
+  | _, .odim k, acc => note (some (c.odim k)) acc
+  -- a backend may compute the index from the position: the stride and the extent are its integers too
+  | _, .gaxis r k, acc =>
+    let stride := (List.range' (k + 1) (r - (k + 1))).foldl (fun p l => p.mul (c.odim l).p) (.const 1)
+    (some (.ofPoly (c.gaxis r k)),
+      acc.note (some (.ofPoly (((c.gid.cmax stride).cmax (c.odim k).p).cmax (c.gaxis r k)))))
+  | .int, .load b i, acc =>
+    note ((c.erange b.idx).map .ofPoly) (((exprBound c ρ i acc).2).note (some (c.size b.idx)))
+  | _, .load b i, acc => (none, ((exprBound c ρ i acc).2).note (some (c.size b.idx)))
+  | _, .loadv b n i, acc =>
+    let r := exprBound c ρ i acc
+    (none, ((r.2.note (r.1.map fun t => .ofPoly (((Poly.const n).mul t.p).add (.const n)))).note
+      (some (c.size b.idx))))
+  | _, .litInt n, acc => note (some (.ofPoly (.const n.natAbs))) acc
+  | _, .litNat _, acc => (none, acc)
+  | _, .litSci _ _ _, acc => (none, acc)
+  | _, .litBool _, acc => (none, acc)
+  | _, .runa _ a, acc => (none, (exprBound c ρ a acc).2)
+  | _, .rbin _ a b, acc => (none, (exprBound c ρ b (exprBound c ρ a acc).2).2)
+  | _, .ineg a, acc =>
+    let r := exprBound c ρ a acc
+    note r.1 r.2
+  | _, .ibin op a b, acc =>
+    let ra := exprBound c ρ a acc
+    let rb := exprBound c ρ b ra.2
+    note (lift2 (ibin op) ra.1 rb.1) rb.2
+  | _, .rcmp _ a b, acc => (none, (exprBound c ρ b (exprBound c ρ a acc).2).2)
+  | _, .icmp _ a b, acc => (none, (exprBound c ρ b (exprBound c ρ a acc).2).2)
+  | _, .not a, acc => (none, (exprBound c ρ a acc).2)
+  | _, .and a b, acc => (none, (exprBound c ρ b (exprBound c ρ a acc).2).2)
+  | _, .or a b, acc => (none, (exprBound c ρ b (exprBound c ρ a acc).2).2)
+  | .int, .select k a b, acc =>
+    let ra := exprBound c ρ a (exprBound c ρ k acc).2
+    let rb := exprBound c ρ b ra.2
+    note (lift2 BV.join ra.1 rb.1) rb.2
+  | _, .select k a b, acc => (none, (exprBound c ρ b (exprBound c ρ a (exprBound c ρ k acc).2).2).2)
+  | _, .toReal a, acc => (none, (exprBound c ρ a acc).2)
+  | _, .vofFn f, acc => (none, (List.finRange _).foldl (fun acc j => (exprBound c ρ (f j) acc).2) acc)
+  | .int, .call f xs, acc =>
+    note (callBound f) ((List.finRange _).foldl (fun acc j => (exprBound c ρ (xs j) acc).2) acc)
+  | _, .call _ xs, acc => (none, (List.finRange _).foldl (fun acc j => (exprBound c ρ (xs j) acc).2) acc)
+  | _, .vconst a, acc => (none, (exprBound c ρ a acc).2)
+  | _, .vuna _ a, acc => (none, (exprBound c ρ a acc).2)
+  | _, .vbin _ a b, acc => (none, (exprBound c ρ b (exprBound c ρ a acc).2).2)
+  | _, .comp a k, acc => (none, (exprBound c ρ k (exprBound c ρ a acc).2).2)
+  | _, .dot a b, acc => (none, (exprBound c ρ b (exprBound c ρ a acc).2).2)
+
+/-- The locals (as de Bruijn indices of the statement's context) that the statement assigns. -/
+def assigned : {Γ : List Ty} → Stmt S Γ → List Nat
+  | _, .skip => []
+  | _, .seq a b => assigned a ++ assigned b
+  | _, .assign v _ => [v.idx]
+  | _, .setComp v _ _ => [v.idx]
+  | _, .letMut _ rest => (assigned rest).filterMap fun j => if j = 0 then none else some (j - 1)
+  | _, .ite _ t e => assigned t ++ assigned e
+  | _, .forRange _ _ body => (assigned body).filterMap fun j => if j = 0 then none else some (j - 1)
+  | _, .store _ _ _ => []
+
+/-- The abstract environment with what is known of the local `j` replaced. -/
+def setAt (ρ : AEnv) (j : Nat) (r : Option BV) : AEnv := ρ.set j r
+
+/-- The pointwise join; a position that only one side has is dropped (nothing is known there). -/
+def joinEnv : AEnv → AEnv → AEnv
+  | a :: as, b :: bs => lift2 BV.join a b :: joinEnv as bs
+  | _, _ => []
+
+/-- Whether everything `old` claims follows from `new`: a bound that is no larger, and `old` claims nothing more
+(an invariant carries the bound only: `joinEnv` drops the other facts). -/
+def entails : AEnv → AEnv → Bool
+  | _, [] => true
+  | [], o :: os => o.isNone && entails [] os
+  | n :: ns, o :: os =>
+    (match o, n with
+      | none, _ => true
+      | some y, some x => x.p.le y.p && y.exact.isNone && y.quot.isNone
+      | some _, none => false) && entails ns os
+
+/-- The search for an invariant of a loop: join the environment with the one after one more iteration, until
+that adds nothing or the fuel is spent. -/
+def widen (f : AEnv → AEnv) : Nat → AEnv → AEnv
+  | 0, ρ => ρ
+  | fuel + 1, ρ =>
+    let ρ' := f ρ
+    if entails ρ' ρ then ρ else widen f fuel (joinEnv ρ ρ')
+
+/-- The iterations of the invariant search: enough for an index remembered from a loop variable. -/
+def widenFuel : Nat := 8
+
+/-- The candidate invariant of a loop: what the search finds if one more iteration adds nothing to it, else "a
+variable assigned in the body (`outer`) is unknown". The candidate is checked where it is used. -/
+def chooseInv (step : AEnv → AEnv) (ρ : AEnv) (outer : List Nat) : AEnv :=
+  let found := widen step widenFuel ρ
+  if entails (step found) found then found else outer.foldl (fun ρ j => setAt ρ j none) ρ
+
+/-- The bounds of the variables after the statement, and the accumulator. -/
+def stmtBound (c : Launch) : {Γ : List Ty} → Stmt S Γ → AEnv → Acc → AEnv × Acc
+  | _, .skip, ρ, acc => (ρ, acc)
+  | _, .seq a b, ρ, acc =>
+    let ra := stmtBound c a ρ acc
+    stmtBound c b ra.1 ra.2
+  | _, .assign v e, ρ, acc =>
+    let r := exprBound c ρ e acc
+    (setAt ρ v.idx r.1, r.2)
+  | _, .setComp _ k e, ρ, acc => (ρ, (exprBound c ρ e (exprBound c ρ k acc).2).2)
+  | _, .letMut e rest, ρ, acc =>
+    let r := exprBound c ρ e acc
+    let rr := stmtBound c rest (r.1 :: ρ) r.2
+    (rr.1.tail, rr.2)
+  | _, .ite k t e, ρ, acc =>
+    let rt := stmtBound c t ρ (exprBound c ρ k acc).2
+    let re := stmtBound c e ρ rt.2
+    (joinEnv rt.1 re.1, re.2)
+  | _, .forRange lo hi body, ρ, acc =>
+    let rl := exprBound c ρ lo acc
+    let rh := exprBound c ρ hi rl.2
+    -- the loop variable takes the values `lo, …, hi - 1`
+    let iv := loopVar rl.1 rh.1
+    let ρh := chooseInv (fun ρ' => (stmtBound c body (iv :: ρ') (rh.2.note iv)).1.tail) ρ
+      ((assigned body).filterMap fun j => if j = 0 then none else some (j - 1))
+    let rb := stmtBound c body (iv :: ρh) (rh.2.note iv)
+    -- the two checks the proof uses: `ρh` holds before the loop, and again after the body
+    (ρh, if entails ρ ρh && entails rb.1.tail ρh then rb.2 else { rb.2 with ok := false })
+  | _, .store _ i e, ρ, acc => (ρ, (exprBound c ρ e (exprBound c ρ i acc).2).2)
+
+/-- The polynomial of a good accumulator. -/
+def Acc.poly (a : Acc) : Option Poly := if a.ok then some a.hull else none
+
+/-- **The test of a launch**: the narrowest machine integers for the numbers `ν`, by one inequality. -/
+def width (p : Poly) (ν : Atom → Nat) : Option IntW :=
+  let m := p.eval ν
+  if m < 2 ^ 31 then some .i32 else if m < 2 ^ 63 then some .i64 else none
+
+/-- The bounds of the parameters from the position `j` on. -/
+def paramBoundsFrom (j : Nat) : List Ty → List (Option BV)
+  | [] => []
+  | .int :: Γ => some (.ofAtom (.param j)) :: paramBoundsFrom (j + 1) Γ
+  | _ :: Γ => none :: paramBoundsFrom (j + 1) Γ
+
+/-- The bounds of the parameters of a signature: the magnitude of the `int` parameter `j` is its atom. -/
+def paramBounds (params : List Ty) : List (Option BV) := paramBoundsFrom 0 params
+
+/-- The numbers of a launch as the code of a work item sees them (`wsig`), inside the loops of the group with the
+counters `ctr`: the shared arrays, whose sizes are literals, come before the buffers, and the local index, which
+is below the size `lsize` of a work-group, before the counters and the parameters. -/
+def wlaunch (shared : List Ty) (ssize : List Nat) (lsize : Nat) (c : Launch) (ctr : List (Option BV)) : Launch :=
+  let ns := shared.length
+  { gid := c.gid
+    gfirst := c.gfirst
+    odim := c.odim
+    size := fun b => if b < ns then .ofPoly (.const (ssize.getD b 0)) else c.size (b - ns)
+    dim := fun b a =>
+      if b < ns then .ofPoly (if a = 0 then .const (ssize.getD b 0) else .const 1) else c.dim (b - ns) a
+    erange := fun b => if b < ns then none else c.erange (b - ns)
+    iparams := some (.ofPoly (.const lsize)) :: (ctr ++ c.iparams) }
+
+/-- The numbers of a launch as a uniform expression sees them (`usig`). -/
+def ulaunch (c : Launch) (ctr : List (Option BV)) : Launch := { c with iparams := ctr ++ c.iparams }
+
+end Bound
+
+/-- The private variables (as de Bruijn indices of the program's context) that a program assigns. -/
+def Prog.assigned {S : Sig} {shared : List Ty} : {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → List Nat
+  | _, _, .skip => []
+  | _, _, .seq a b => a.assigned ++ b.assigned
+  | _, _, .step s => Bound.assigned s
+  | _, _, .letMut _ rest => rest.assigned.filterMap fun j => if j = 0 then none else some (j - 1)
+  | _, _, .forRange _ _ body => body.assigned
+
+/-- **The bounds of the private variables after a program, and the accumulator**, for the numbers `c` of a launch,
+the bounds `ctr` of the counters of the enclosing loops and the bounds `ρ` of the private variables. A private
+variable that a loop of the group assigns has no bound in the loop and after it; that this describes the
+variables before the loop and again after its body is checked (`Bound.entails`). -/
+def Prog.bound {S : Sig} {shared : List Ty} (ssize : List Nat) (lsize : Nat) (c : Bound.Launch) :
+    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → List (Option Bound.BV) → Bound.AEnv → Bound.Acc →
+      Bound.AEnv × Bound.Acc
+  | _, _, .skip, _, ρ, acc => (ρ, acc)
+  | _, _, .seq a b, ctr, ρ, acc =>
+    let ra := a.bound ssize lsize c ctr ρ acc
+    b.bound ssize lsize c ctr ra.1 ra.2
+  | _, _, .step s, ctr, ρ, acc => Bound.stmtBound (Bound.wlaunch shared ssize lsize c ctr) s ρ acc
+  | _, _, .letMut e rest, ctr, ρ, acc =>
+    let r := Bound.exprBound (Bound.wlaunch shared ssize lsize c ctr) ρ e acc
+    let rr := rest.bound ssize lsize c ctr (r.1 :: ρ) r.2
+    (rr.1.tail, rr.2)
+  | _, _, .forRange lo hi body, ctr, ρ, acc =>
+    let rl := Bound.exprBound (Bound.ulaunch c ctr) [] lo acc
+    let rh := Bound.exprBound (Bound.ulaunch c ctr) [] hi rl.2
+    let iv := Bound.loopVar rl.1 rh.1
+    let ρh := body.assigned.foldl (fun ρ j => Bound.setAt ρ j none) ρ
+    let rb := body.bound ssize lsize c (iv :: ctr) ρh (rh.2.note iv)
+    -- the two checks the proof uses: `ρh` holds before the loop, and again after the body
+    (ρh, if Bound.entails ρ ρh && Bound.entails rb.1 ρh then rb.2 else { rb.2 with ok := false })
+
+/-- The numbers of a launch of a kernel, as symbols: every number is its atom. -/
+def Kernel.launch (k : Kernel) : Bound.Launch where
+  gid := .atom .groups
+  gfirst r := .atom (.gaxis0 r)
+  odim a := .ofAtom (.gdim a)
+  size b := .ofAtom (.size b)
+  dim b a := .ofAtom (.dim b a)
+  iparams := Bound.paramBounds k.sig.params
+  erange b := some (.atom (.erange b))
+
+/-- **The bound of every integer of a kernel**, as a polynomial in the numbers of a launch; `none` when some
+integer has no bound. Computed once per kernel. -/
+def Kernel.bound (k : Kernel) : Option Bound.Poly :=
+  let na := k.laxes.length
+  -- the local indices of a work item along the axes of its group: its first private variables
+  let lranges : Bound.AEnv := (List.range na).map fun j => some (Bound.BV.ofPoly (.const (k.laxes.getD j 1)))
+  -- what a backend passes and addresses: the parameters, the number of work items, the scalars of the buffers
+  let scalars : List Bound.Poly :=
+    (Bound.Poly.atom .groups).mul (.const k.lsize) :: .atom .groups ::
+      ((k.shared.zipIdx.map fun (τ, a) => Bound.Poly.const (k.ssize.getD a 0 * τ.width)) ++
+        (k.sig.bufs.zipIdx.map fun (τ, j) => (Bound.Poly.const τ.width).mul (.atom (.size j))) ++
+        (k.sig.outs.zipIdx.map fun (τ, j) => (Bound.Poly.const τ.width).mul (.atom (.osize j))))
+  let acc0 : Bound.Acc :=
+    { hull := (((Bound.paramBounds k.sig.params).filterMap id).map (·.p) ++ scalars).foldl Bound.Poly.cmax ⟨[]⟩ }
+  (k.body.bound k.ssize k.lsize k.launch [] lranges acc0).2.poly
+
+section Atoms
+
+variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+
+/-- The `int` parameter at a position (`0` for a parameter of another type). -/
+def Env.intAt : {Γ : List Ty} → Env R Γ → Nat → Int
+  | [], _, _ => 0
+  | .int :: _, ρ, 0 => ρ.1
+  | _ :: _, _, 0 => 0
+  | _ :: _, ρ, j + 1 => Env.intAt ρ.2 j
+
+/-- **The numbers of a launch of a kernel**, for its polynomial: the number of groups, the extents and the number
+of indices along the first axis of the grid `gdims`, the sizes and the extents of the buffers, the sizes `osizes`
+of the outputs, the magnitudes of the `int` parameters, and for the buffer of integers at the position `b` the
+magnitude `eranges[b]` that bounds its elements. -/
+def Kernel.atoms (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
+    (gdims osizes eranges : List Nat) : Bound.Atom → Nat
+  | .groups => axesSize gdims
+  | .gdim j => gdims.getD j 1
+  | .gaxis0 r => (axesSize gdims - 1) / axisStride gdims r 0 + 1
+  | .size b => bufs.sizeAt b
+  | .dim b a => bufs.dimAt b a
+  | .osize j => osizes.getD j 0
+  | .param j => (params.intAt j).natAbs
+  | .erange b => eranges.getD b 0
+
+/-- **The machine integers of a launch**: `some .i32` when the polynomial of the kernel at the numbers of the
+launch is below `2 ^ 31`, `some .i64` when it is below `2 ^ 63`; `none` when it is not, or when the kernel has no
+polynomial. A backend computes `Kernel.bound` once and tests one inequality at a launch (`Bound.width`). -/
+def Kernel.width (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
+    (gdims osizes eranges : List Nat) : Option IntW :=
+  k.bound.bind fun p => Bound.width p (k.atoms params bufs gdims osizes eranges)
+
+end Atoms
+
+/-! ### The launch on tensors
+
+The inputs of a launch (`Ins`, `Run/Buffers.lean`) carry all the numbers of the launch but the grid and the sizes
+of the outputs: a buffer of integers comes with a proved range of its elements (`AnyBuf.ints`). -/
+
+section Ins
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R]
+
+/-- For every buffer of `int`: the magnitude that bounds its elements, from its proved range (`0` for a buffer of
+another type). -/
+def Ins.emags (Γ : List Ty) (ins : Ins R Γ) : List Nat :=
+  (Ins.eranges Γ ins).map fun o => (o.map Range.Itv.mag).getD 0
+
+/-- **The machine integers of a launch on tensors**: `Kernel.width` with the numbers read from the inputs `ins`,
+for a grid of `gdims` groups and outputs of `osizes` elements. -/
+def Kernel.launchWidth (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims osizes : List Nat) : Option IntW :=
+  k.width params (Ins.views k.sig.bufs ins) gdims osizes (Ins.emags k.sig.bufs ins)
+
+end Ins
+
+end NumLean.KernelLang
