@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Host.Test
+public import NumLean.Kernel.Host.Internal.Test
 
 /-!
 # The test of a launch of a compiled kernel: what a verdict means
@@ -19,6 +19,11 @@ These are the hypotheses of the trusted statement about the compiled code (`Host
 `Host/Compiled.lean`), and of the soundness theorems of the two analyses
 (`Kernel.Lemmas.storesW_eq_stores_of_launchWidth`, `Kernel.Lemmas.guardedLoadsInBounds_of_launchInBounds`,
 `Kernel.Lemmas.storesInBounds_of_launchInBounds`).
+
+The test reads the numbers of a launch without building the views and the lists that these analyses are stated
+with. That it computes the same values: `Host.Lemmas.atom_eq` (the numbers are `Kernel.atoms`),
+`Host.Lemmas.polyVal_eq` (the polynomial is `Bound.Poly.eval`), `Host.Lemmas.condsOK_eq` (the conditions are
+`SBound.Cond.holds`). The proofs are in `Host/Internal/Test.lean`.
 -/
 
 @[expose] public section
@@ -30,45 +35,36 @@ open NumLean.Tensor
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- The width of the verdict of a width. -/
-theorem Lemmas.width?_ofWidth (w : IntW) (allIn : Bool) : (Verdict.ofWidth w allIn).width? = some w := by
-  cases w <;> cases allIn <;> rfl
+/-- **The numbers that the test of a launch reads are the numbers of the launch**, `Kernel.atoms`, for a launch
+that stores to the output `o` alone, of `n` elements. -/
+theorem Lemmas.atom_eq (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    (o n : Nat) :
+    atom k params ins gdims (axesSize gdims) o n =
+      k.atoms params (Ins.views k.sig.bufs ins) gdims (osizes o n) (Ins.emags k.sig.bufs ins) :=
+  Internal.atom_eq k params ins gdims o n
 
-/-- The flag of the verdict of a width. -/
-theorem Lemmas.allIn_ofWidth (w : IntW) (allIn : Bool) : (Verdict.ofWidth w allIn).allIn = allIn := by
-  cases w <;> cases allIn <;> rfl
+/-- **The polynomial as the test of a launch evaluates it is `Bound.Poly.eval`.** -/
+theorem Lemmas.polyVal_eq (ν : Bound.Atom → Nat) (p : Bound.Poly) : polyVal ν p.terms 0 = p.eval ν :=
+  Internal.polyVal_eq ν p
+
+omit [ROps R] in
+/-- **The conditions of a plan as the test of a launch evaluates them are `SBound.Cond.holds`** of the conditions
+of the kernel, each. -/
+theorem Lemmas.condsOK_eq (ν : Bound.Atom → Nat) (ps : List Ty) (params : Env R ps) (Γ : List Ty) (ins : Ins R Γ)
+    (cs : List SBound.Cond) :
+    condsOK ν ps params Γ ins (cs.map condLaunch) =
+      cs.all fun c => c.holds ν (fun j => decide (0 ≤ params.intAt j)) (fun b => (Ins.enonneg Γ ins).getD b false) :=
+  Internal.condsOK_eq ν ps params Γ ins cs
 
 /-- **A verdict that runs the C means that the launch passed every test** (see the module documentation). -/
 theorem Lemmas.test_sound (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
     (o m : Nat) (w : IntW) (h : ((Plan.of k).test k params ins gdims o m).width? = some w) :
     gridOK (Codegen.gridRank k) gdims = true ∧ storesOK k.sig.bufs ins = true ∧
-    k.launchWidth params ins gdims (osizes o ((m + (k.sig.outs.map Ty.width).getD o 1 - 1)
-      / (k.sig.outs.map Ty.width).getD o 1)) = some w ∧
+    (∃ w' : IntW, k.launchWidth params ins gdims (osizes o ((m + (k.sig.outs.map Ty.width).getD o 1 - 1)
+      / (k.sig.outs.map Ty.width).getD o 1)) = some w' ∧ w'.limit ≤ w.limit) ∧
     m < w.limit ∧
     (((Plan.of k).test k params ins gdims o m).allIn = true →
-      k.launchInBounds params ins gdims (osizes o (m / (k.sig.outs.map Ty.width).getD o 1)) true = true) := by
-  by_cases hc : (gridOK (Codegen.gridRank k) gdims && storesOK k.sig.bufs ins) = true
-  · have hc' := hc
-    rw [Bool.and_eq_true] at hc'
-    refine ⟨hc'.1, hc'.2, ?_⟩
-    simp only [Plan.test, Plan.of, hc, ite_true] at h ⊢
-    simp only [Kernel.launchWidth, Kernel.width]
-    generalize (k.bound.bind fun q => Bound.width q _) = W at h ⊢
-    cases W with
-    | none => exact absurd h (by simp [Verdict.width?])
-    | some w' =>
-      simp only at h ⊢
-      by_cases hm : m < w'.limit
-      · simp only [hm, ite_true, Lemmas.width?_ofWidth, Lemmas.allIn_ofWidth] at h ⊢
-        cases h
-        refine ⟨rfl, hm, ?_⟩
-        simp only [Kernel.launchInBounds, Kernel.inBounds]
-        cases k.boundsWhen true with
-        | none => intro hall; exact absurd hall (by simp)
-        | some cs => exact id
-      · simp only [hm, ite_false] at h
-        exact absurd h (by simp [Verdict.width?])
-  · simp only [Plan.test, Plan.of, hc] at h
-    exact absurd h (by simp [Verdict.width?])
+      k.launchInBounds params ins gdims (osizes o (m / (k.sig.outs.map Ty.width).getD o 1)) true = true) :=
+  Internal.test_sound k params ins gdims o m w h
 
 end NumLean.KernelLang.Host

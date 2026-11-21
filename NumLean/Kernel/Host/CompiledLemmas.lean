@@ -132,12 +132,12 @@ theorem Lemmas.runAllInPlace_eq_runAllInPlace [KernelOps R] (c : Compiled R) (pa
 plan that the compiled kernel holds. The launches of `Host/Compiled.lean` call `Host.Compiled.store` with the
 verdict of this test. -/
 theorem Lemmas.test_sound (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
-    (gdims : List Nat) (o m : Nat) (w : IntW) (h : (c.plan.get.test c.k params ins gdims o m).width? = some w) :
+    (gdims : List Nat) (o m : Nat) (w : IntW) (h : ((c.plan ()).test c.k params ins gdims o m).width? = some w) :
     gridOK (Codegen.gridRank c.k) gdims = true ∧ storesOK c.k.sig.bufs ins = true ∧
-    c.k.launchWidth params ins gdims (osizes o ((m + (c.k.sig.outs.map Ty.width).getD o 1 - 1)
-      / (c.k.sig.outs.map Ty.width).getD o 1)) = some w ∧
+    (∃ w' : IntW, c.k.launchWidth params ins gdims (osizes o ((m + (c.k.sig.outs.map Ty.width).getD o 1 - 1)
+      / (c.k.sig.outs.map Ty.width).getD o 1)) = some w' ∧ w'.limit ≤ w.limit) ∧
     m < w.limit ∧
-    ((c.plan.get.test c.k params ins gdims o m).allIn = true →
+    (((c.plan ()).test c.k params ins gdims o m).allIn = true →
       c.k.launchInBounds params ins gdims (osizes o (m / (c.k.sig.outs.map Ty.width).getD o 1)) true = true) := by
   rw [c.plan_eq] at h ⊢
   exact Host.Lemmas.test_sound c.k params ins gdims o m w h

@@ -7,7 +7,7 @@ public import NumLean.Kernel.Run.Tensor
 # Launches of a kernel compiled to C
 
 `Host.Compiled R` is **a kernel with its compiled code** for the host tensors of the scalar `R` (`Float32` or
-`Float64`): the kernel `k`, its plan (`Host.Plan`, in a `Thunk`), and the calls of the C that
+`Float64`): the kernel `k`, its plan (`Host.Plan`, computed at the first launch), and the calls of the C that
 `@[kernel_extern]` (`Host/Attr.lean`) generated from `Kernel.toHostC k`: with 32-bit and with 64-bit integers,
 and optionally the same two texts compiled a second time for a CPU with wider vectors (`Host.Wide`), chosen when
 the CPU that runs has them.
@@ -83,10 +83,12 @@ structure Compiled (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The kernel. -/
   k : Kernel
-  /-- What the kernel contributes to the test of its launches: computed at the first launch. -/
-  plan : Thunk Plan
+  /-- What the kernel contributes to the test of its launches. A function, so that the plan is computed at the
+  first launch and not when the program starts (the compiler keeps the closed term `Plan.of k` of its body in a
+  cell that is filled once, and whose value the program holds for good). -/
+  plan : Unit → Plan
   /-- The plan is the plan of the kernel. -/
-  plan_eq : plan.get = Plan.of k
+  plan_eq : plan () = Plan.of k
   /-- The C with 32-bit integers. -/
   call32 : Call k R
   /-- The C with 64-bit integers. -/
@@ -178,7 +180,7 @@ path (no closure that would hold the inputs of the launch). -/
 of the launch allows it, the semantics otherwise. -/
 def runAt (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) (o : Nat)
     {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
-  match c.plan.get.test c.k params ins gdims o m with
+  match (c.plan ()).test c.k params ins gdims o m with
   | .semantics => c.slowAt params ins gdims o init
   | v => c.store v o c.noAlias params ins gdims init
 
@@ -195,7 +197,7 @@ def runInPlace (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k
     (_h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims (ins.get j).size)
     (_hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size) :
     Tensor R (Fin (ins.get j).size) :=
-  match c.plan.get.test c.k params ins gdims 0 (ins.get j).size with
+  match (c.plan ()).test c.k params ins gdims 0 (ins.get j).size with
   | .semantics => c.slowAt params ins gdims 0 (ins.get j).tensor
   | v => c.store v 0 j.idx params ins gdims (ins.get j).tensor
 

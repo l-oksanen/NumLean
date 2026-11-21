@@ -9,7 +9,8 @@ public import NumLean.Kernel.Host.Compiled
 
 * `Host.Code k R`: a compiled kernel whose kernel is `k`. `@[kernel_extern]` on a constant `X` that is a kernel
   declares `X.host32 : Host.Code X Float32` and `X.host64 : Host.Code X Float64`. Its launches take the
-  arguments of the launches of `k`: `Code.run`, `Code.runInPlace`, `Code.runAll`, `Code.runAllInPlace`;
+  arguments of the launches of `k`: `Code.run`, `Code.runInPlace`, `Code.runAll`, `Code.runAllInPlace`, and
+  `Code.runAt` (one output, no proof);
 * `Host.Family fam R`: **a family of kernels `fam : Nat → Kernel` with a table of compiled members**: for a
   number `r`, the compiled code of `fam r` or nothing. `@[kernel_extern (members := n)]` on a constant
   `X : Nat → …` declares `X.host32`, `X.host64` with the members `0, …, n` compiled (`Family.nil`,
@@ -50,6 +51,13 @@ variable {k : Kernel}
     Tensor R (Fin m) :=
   match k, c, params, ins, h with
   | _, ⟨c, rfl⟩, params, ins, h => c.run params ins gdims init h
+
+/-- **The output number `o` of a launch of the compiled kernel `k`**, from its contents `init`:
+`Kernel.evalTensorAt k` (`Code.Lemmas.runAt_eq`). It takes no proof: the pass of `runAll` for one output. -/
+@[inline] def runAt (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    (o : Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
+  match k, c, params, ins with
+  | _, ⟨c, rfl⟩, params, ins => c.runAt params ins gdims o init
 
 /-- **The update in place of the compiled kernel `k`**: `Kernel.runInPlace k` (`Code.Lemmas.runInPlace_eq`). -/
 @[inline] def runInPlace (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)

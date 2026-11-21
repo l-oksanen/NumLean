@@ -32,7 +32,7 @@ when the constant is compiled, prints its C (`Host.externText`, around `Kernel.t
 
 and, per kernel (`B` is `X`, or `X.m<i>` for the member `i` of a family):
 
-* `B.kernel : Kernel`: the kernel; `B.plan : Thunk Host.Plan`: its plan, computed at its first launch;
+* `B.kernel : Kernel`: the kernel; `B.plan : Unit → Host.Plan`: its plan, computed at its first launch;
 * per precision `<p>` (32, 64) and integer width `<w>` (32, 64): `B.c<p>i<w>.raw`, an `extern` whose inline C is
   the text of the kernel; `B.c<p>i<w>`, the one function that contains it; `B.call<p>i<w> : Host.Call B.kernel R`,
   the arguments read from a launch (`Host/Args.lean`) and the call;
@@ -106,10 +106,8 @@ def ofExceptEnv (r : Except String Environment) : CoreM Unit :=
   | .ok env => setEnv env
   | .error msg => throwError "kernel_extern: {msg}"
 
-/-- Add the definition `name`, with its docstring, and compile it. `noExtract`: its closed subterms are not
-computed when the module is initialised (the plan of a kernel is computed at its first launch). -/
-def addDef (name : Name) (type value : Lean.Expr) (doc : String) (noinline : Bool := false) (noExtract : Bool := false) :
-    MetaM Unit := do
+/-- Add the definition `name`, with its docstring, and compile it. -/
+def addDef (name : Name) (type value : Lean.Expr) (doc : String) (noinline : Bool := false) : MetaM Unit := do
   let type ← instantiateMVars type
   let value ← instantiateMVars value
   if type.hasMVar || value.hasMVar then
@@ -117,9 +115,7 @@ def addDef (name : Name) (type value : Lean.Expr) (doc : String) (noinline : Boo
   addDecl (.defnDecl (mkDefinitionValEx name [] type value .abbrev .safe [name]))
   addDocStringCore name doc
   if noinline then ofExceptEnv (Compiler.setInlineAttribute (← getEnv) name .noinline)
-  if noExtract then
-    withOptions (fun o => o.setBool `compiler.extract_closed false) (compileDecls #[name])
-  else compileDecls #[name]
+  compileDecls #[name]
 
 /-- Add the constant `name` whose compiled code is the inline C `text`; `value` is its logical value. -/
 def addExtern (name : Name) (type value : Lean.Expr) (text doc : String) : MetaM Unit := do
@@ -156,21 +152,21 @@ def addWrapper (name raw : Name) (ty : Lean.Expr) (doc : String) : MetaM Unit :=
 /-- **The declarations of one kernel** `kTerm`, under the name `base` (see the module documentation). Returns
 the constants `base.compiled32` and `base.compiled64`. -/
 def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List Name) := do
+  -- the errors first: nothing is declared for a kernel that cannot be compiled
+  let issues ← evalStrings (mkApp (mkConst ``Host.textIssues) kTerm)
+  unless issues.isEmpty do
+    throwError "kernel_extern: `{base}` cannot be compiled to C on the host. It has: {"; ".intercalate issues}."
+  unless ← evalBool (← mkAppM ``Option.isSome #[mkApp (mkConst ``Kernel.bound) kTerm]) do
+    throwError "kernel_extern: the integers of `{base}` have no bound (`Kernel.bound` is `none`: see `Machine/Bound.lean` for what the analysis does not bound), so no launch of it could run the C."
   let kernelName := base ++ `kernel
   addDef kernelName (mkConst ``Kernel) kTerm s!"The kernel that `@[kernel_extern]` compiled as `{base}`."
   let K := mkConst kernelName
-  let issues ← evalStrings (mkApp (mkConst ``Host.textIssues) K)
-  unless issues.isEmpty do
-    throwError "kernel_extern: `{base}` cannot be compiled to C on the host. It has: {"; ".intercalate issues}."
-  unless ← evalBool (← mkAppM ``Option.isSome #[mkApp (mkConst ``Kernel.bound) K]) do
-    throwError "kernel_extern: the integers of `{base}` have no bound (`Kernel.bound` is `none`: see `Machine/Bound.lean` for what the analysis does not bound), so no launch of it could run the C."
   let args ← evalArgs (mkApp (mkConst ``Host.args) K)
   -- the plan, computed at the first launch
   let planName := base ++ `plan
-  let planTy ← mkAppM ``Thunk #[mkConst ``Host.Plan]
-  let planVal ← mkAppM ``Thunk.mk #[mkLambda `u .default (mkConst ``Unit) (mkApp (mkConst ``Host.Plan.of) K)]
+  let planTy := mkForall `u .default (mkConst ``Unit) (mkConst ``Host.Plan)
+  let planVal := mkLambda `u .default (mkConst ``Unit) (mkApp (mkConst ``Host.Plan.of) K)
   addDef planName planTy planVal s!"The plan of the kernel `{kernelName}` (`Host.Plan.of`), computed at its first launch."
-    (noExtract := true)
   -- whether the CPU that runs has the target of the second build
   let cpuName := base ++ `cpu
   if let some t := opts.wide then

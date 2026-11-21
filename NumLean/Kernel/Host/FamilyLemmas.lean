@@ -6,7 +6,7 @@ public import NumLean.Kernel.Host.Family
 /-!
 # The compiled code of a given kernel and of a family: its launches are the launches of the kernel
 
-* `Host.Code.Lemmas.run_eq`, `runInPlace_eq`, `runAll_eq`, `runAllInPlace_eq`: a launch of the compiled code of
+* `Host.Code.Lemmas.run_eq`, `runAt_eq`, `runInPlace_eq`, `runAll_eq`, `runAllInPlace_eq`: a launch of the compiled code of
   `k` is the reference semantics of `k`; `run_eq_run`, `runInPlace_eq_runInPlace`: so it is the launch of `k`
   through any instance of `KernelOps R`;
 * `Host.Family.Lemmas.run_eq`, `runInPlace_eq`, `run_eq_run`, `runInPlace_eq_runInPlace`: the same for the
@@ -32,6 +32,13 @@ theorem Lemmas.run_eq (c : Code k R) (params : Env R k.sig.params) (ins : Ins R 
     c.run params ins gdims init h = k.evalTensor params ins gdims init := by
   obtain ⟨c, rfl⟩ := c
   exact Compiled.Lemmas.run_eq c params ins gdims init h
+
+/-- **The output number `o` of a launch of the compiled code of `k` is the reference.** -/
+theorem Lemmas.runAt_eq (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    (o : Nat) {m : Nat} (init : Tensor R (Fin m)) :
+    c.runAt params ins gdims o init = k.evalTensorAt params ins gdims o init := by
+  obtain ⟨c, rfl⟩ := c
+  exact Compiled.Lemmas.runAt_eq c params ins gdims o init
 
 /-- **The launch of the compiled code of `k` is the launch of `k`**, through any instance of `KernelOps`. -/
 theorem Lemmas.run_eq_run [KernelOps R] (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)

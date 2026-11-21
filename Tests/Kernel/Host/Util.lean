@@ -107,7 +107,7 @@ def check (T : Tally) (X : PrecOps R) (name : String) {k : Kernel} (c : Host.Cod
   match k, c, params, ins with
   | _, ⟨c, rfl⟩, params, ins => do
     let want := c.k.evalTensorAt params ins gdims o init
-    let v := c.plan.get.test c.k params ins gdims o m
+    let v := (c.plan ()).test c.k params ins gdims o m
     if let some e := expect then
       unless v == e do
         throw <| IO.userError s!"host backend test failed: {name} ({X.name}): the verdict is {repr v}, expected {repr e}"
