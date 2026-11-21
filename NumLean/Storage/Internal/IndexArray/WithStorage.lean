@@ -94,7 +94,7 @@ copy that takes the instance as a run-time object, and its loop calls the entry 
 boxed entries. A kernel that returns an array is therefore wrapped in a named definition that returns the
 `Quot` (`mapKernel32`), and the function applies that.
 
-**The two-input form** (`CompressedPattern.Internal.positions`, `Tensor/Internal/Compressed/Dispatch.lean`). An
+**The two-input form** (`Tensor.Offsets.Internal.positions`, `Tensor/Internal/Offsets/Positions/Dispatch.lean`). An
 operation on two arrays nests two `withStorage` calls, the outer on the first array and the inner, inside a
 named `@[specialize]` definition, on the second:
 

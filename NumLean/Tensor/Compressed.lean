@@ -29,8 +29,9 @@ The theorems are in `Tensor/CompressedLemmas.lean`, in `CompressedPattern.Lemmas
 `start_le_stop`, `stop_le_nnz`, `find_eq_some_iff`, `get_of_find_eq_some`, `get_smul`, `foldSegment_add_eq_sum`, …
 The proof obligations kept here are `CompressedPattern.Lemmas.exists_lt_stop` (for `outer`),
 `CompressedPattern.Lemmas.start_add_segmentLength_le` (for `segmentPosition`) and `pointers_bounded` and
-`indices_bounded` (for the buffers). The kernels over the pointers and
-indices (segment loops, search of a segment, expansion of the positions) are in `Tensor/Internal/Compressed/`.
+`indices_bounded` (for the buffers). The segment loops over the pointers and indices are in
+`Tensor/Internal/Compressed/`; the search of a segment and the expansion of the positions are on `Offsets`
+(`Tensor/Internal/Offsets/`).
 -/
 
 @[expose] public section

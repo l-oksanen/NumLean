@@ -11,8 +11,9 @@ The theorems about `Tensor/Lookup.lean`, in the namespace `NumLean.Tensor.Lemmas
 (`Lemmas.LookupMap`) `ext`, `mk?_eq_some`, `mk?_eq_none`, `get_val`, `getElem_table_lt`, `get_ofFn`, `getElem_table_ofFn`,
 `get_identity`, `getElem_table_comp`, `get_comp`; and for the offsets, in `Lemmas.Offsets`: `mk?_eq_some`,
 `mk?_eq_none`, `start_eq`, `finish_eq`, `getElem_zero`, `getElem_le_getElem`, `getElem_le`, `start_le_finish`,
-`finish_le`, `getElem_segment`, `sorted_segment` (the proof obligation `start_add_segmentLength_le` of `Offsets.segment` is
-with its definition); and for `StableSortOf`, in `Lemmas.StableSortOf`: `surjective`, `bijective`, `congr`, `eq_sort` (a stable
+`finish_le`, `getElem_segment`, `sorted_segment`, `finish_le_start`, `lt_finish_segmentOf`, `finish_le_of_lt_segmentOf`,
+`start_segmentOf_le`, `segmentOf_eq_iff` (the proof obligations `start_add_segmentLength_le` of `Offsets.segment` and
+`exists_lt_finish` of `Offsets.segmentOf` are with their definitions); and for `StableSortOf`, in `Lemmas.StableSortOf`: `surjective`, `bijective`, `congr`, `eq_sort` (a stable
 sort permutation is Mathlib's `Tuple.sort`), `comp` (the step of an LSD radix sort) and `sort` (`Tuple.sort` is a
 stable sort permutation). The bound of the table of `LookupMap.comp`, `LookupMap.comp_bounded`, is with its definition.
 -/
@@ -134,6 +135,49 @@ theorem sorted_segment (o : Offsets nSegments nValues) (x : IndexArray nValues) 
     have := start_add_segmentLength_le o s
     have := start_le_finish o s
     unfold segmentLength; omega)
+
+/-- The segment of `k` ends after `k`. -/
+theorem lt_finish_segmentOf (o : Offsets nSegments nValues) (k : Fin nValues) : k.1 < o.finish (o.segmentOf k) :=
+  Fin.find_spec (p := fun s : Fin nSegments => k.1 < o.finish s) (exists_lt_finish o k)
+
+/-- A segment before the segment of `k` ends at or before `k`. -/
+theorem finish_le_of_lt_segmentOf (o : Offsets nSegments nValues) (k : Fin nValues) {s : Fin nSegments}
+    (hs : s < o.segmentOf k) : o.finish s ≤ k.1 :=
+  Nat.le_of_not_lt (Fin.find_min (p := fun s : Fin nSegments => k.1 < o.finish s) (exists_lt_finish o k) hs)
+
+/-- The end of segment `s` is at or before the start of a later segment. -/
+theorem finish_le_start (o : Offsets nSegments nValues) {s s' : Fin nSegments} (h : s < s') :
+    o.finish s ≤ o.start s' :=
+  getElem_le_getElem o (Fin.le_def.2 (by simp only [Fin.val_succ, Fin.val_castSucc]; exact h))
+
+/-- The segment of `k` starts at or before `k`. -/
+theorem start_segmentOf_le (o : Offsets nSegments nValues) (k : Fin nValues) : o.start (o.segmentOf k) ≤ k.1 := by
+  generalize hs : o.segmentOf k = s
+  rcases Nat.eq_zero_or_pos s.1 with h0 | hpos
+  · have e : s.castSucc = (0 : Fin (nSegments + 1)) := Fin.ext (by simp [h0])
+    rw [start_eq, e]
+    have : o.table[(0 : Fin (nSegments + 1))] = 0 := getElem_zero o
+    omega
+  · have hlt : (⟨s.1 - 1, by omega⟩ : Fin nSegments) < o.segmentOf k := by
+      rw [hs]; exact Fin.lt_def.2 (by show s.1 - 1 < s.1; omega)
+    have h := finish_le_of_lt_segmentOf o k hlt
+    have e : (⟨s.1 - 1, by omega⟩ : Fin nSegments).succ = s.castSucc := Fin.ext (by simp; omega)
+    rw [finish_eq, e] at h
+    exact h
+
+/-- **The segment of a position.** `segmentOf k` is the segment `s` with `start s ≤ k < finish s`. -/
+theorem segmentOf_eq_iff (o : Offsets nSegments nValues) (k : Fin nValues) (s : Fin nSegments) :
+    o.segmentOf k = s ↔ o.start s ≤ k.1 ∧ k.1 < o.finish s := by
+  constructor
+  · rintro rfl
+    exact ⟨start_segmentOf_le o k, lt_finish_segmentOf o k⟩
+  · rintro ⟨h1, h2⟩
+    rcases lt_trichotomy (o.segmentOf k) s with h | h | h
+    · have := finish_le_start o h
+      have := lt_finish_segmentOf o k
+      omega
+    · exact h
+    · exact absurd h2 (Nat.not_lt.2 (finish_le_of_lt_segmentOf o k h))
 
 end Offsets
 

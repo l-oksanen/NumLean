@@ -19,6 +19,8 @@ map to read a tensor.
 `IndexArray (nSegments + 1)` that is `IndexArray.OffsetsValid nValues` (the one definition of valid offsets, whatever the
 storage of the array) and whose last entry is `nValues`. `Offsets.mk?` checks a table with the compiled test
 `IndexArray.isOffsetsValid` and one read, and `start`/`finish`/`segmentLength` are the first and the past-the-end position of a segment.
+`segmentOf k` is the segment that holds the position `k` (a search; the segment of every position at once is
+`Offsets.positions`, `Tensor/Indirect.lean`).
 
 `StableSortOf key σ` says that a permutation `σ` of the positions, a map from a sorted position to a source
 position (the convention of the `LookupMap` tables), reads the keys `key` in non-decreasing order and keeps the source
@@ -29,8 +31,9 @@ The theorems are in `Tensor/LookupLemmas.lean`, in the namespace `Tensor.Lemmas`
 `Tensor.Lemmas.LookupMap`) `ext`, `mk?_eq_some`, `mk?_eq_none`, `get_val`, `getElem_table_lt`, `get_ofFn`,
 `getElem_table_ofFn`, `get_identity`, `getElem_table_comp`, `get_comp`, and for `Offsets` (namespace
 `Tensor.Lemmas.Offsets`) `mk?_eq_some`, `mk?_eq_none`, `start_eq`, `finish_eq`, `getElem_zero`,
-`getElem_le_getElem`, `getElem_le`, `start_le_finish`, `finish_le`. The bound of the table of `comp` is the proof
-obligation `Lemmas.LookupMap.comp_bounded`, kept in this file.
+`getElem_le_getElem`, `getElem_le`, `start_le_finish`, `finish_le`, `segmentOf_eq_iff`. The bound of the table of
+`comp` is the proof obligation `Lemmas.LookupMap.comp_bounded`, kept in this file, as are the obligations
+`Lemmas.Offsets.start_add_segmentLength_le` of `segment` and `Lemmas.Offsets.exists_lt_finish` of `segmentOf`.
 -/
 
 @[expose] public section
@@ -141,6 +144,25 @@ theorem _root_.NumLean.Tensor.Lemmas.Offsets.start_add_segmentLength_le {nSegmen
 def segment {nSegments nValues : Nat} (o : Offsets nSegments nValues) (x : IndexArray nValues)
     (s : Fin nSegments) : IndexArray (o.segmentLength s) :=
   x.extract (o.start s) (o.segmentLength s) (Lemmas.Offsets.start_add_segmentLength_le o s)
+
+/-- Every position `k` lies below the end of some segment: the last segment ends at `nValues`. The proof obligation of
+`segmentOf` (so it is with the definition). -/
+theorem _root_.NumLean.Tensor.Lemmas.Offsets.exists_lt_finish {nSegments nValues : Nat}
+    (o : Offsets nSegments nValues) (k : Fin nValues) : ∃ s : Fin nSegments, k.1 < o.finish s := by
+  rcases nSegments with _ | m
+  · have h0 : o.table[0] = 0 := o.valid.getElem_zero
+    have h1 := o.getElem_last
+    exact absurd (h1.symm.trans h0) (by have := k.2; omega)
+  · exact ⟨Fin.last m, by
+      show k.1 < o.table[m + 1]
+      rw [o.getElem_last]
+      exact k.2⟩
+
+/-- The segment that holds the position `k`: the first segment that ends after `k` (`Fin.find`). It is the segment
+`s` with `start s ≤ k < finish s` (`Lemmas.Offsets.segmentOf_eq_iff`). Computed by a search over the segments; the
+segment of every position at once is `Offsets.positions` with `so = 1`, `si = 0` (`Tensor/Indirect.lean`). -/
+def segmentOf {nSegments nValues : Nat} (o : Offsets nSegments nValues) (k : Fin nValues) : Fin nSegments :=
+  Fin.find (fun s : Fin nSegments => k.1 < o.finish s) (Lemmas.Offsets.exists_lt_finish o k)
 
 end Offsets
 

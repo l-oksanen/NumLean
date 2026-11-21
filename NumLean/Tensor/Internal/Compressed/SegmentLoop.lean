@@ -28,7 +28,7 @@ Two kernels have the shape and keep loops of their own, recorded exceptions:
   specification (`getElem_segmentProductKernel`) uses `segmentLoop_eq_foldl`, the outer-loop theorem below, so
   that theorem and the lemmas of its statement (`toUSize_lt_of_lt`, `toNat_toUSize_stop_le`,
   `succ_lt_size_pointers`) are public;
-* `positionsLoop` (`Kernels.lean`): it tests the end of a segment instead of clamping it, so that the start of
+* `Tensor.Offsets.Internal.positionsLoop` (`Tensor/Internal/Offsets/Positions/Kernels.lean`): it tests the end of a segment instead of clamping it, so that the start of
   every segment is the number of entries it has pushed, the count of `pushAt`.
 
 **The walk.** An outer `USize` loop runs over the segments `o < no`, with the pointers in the store `sp`;

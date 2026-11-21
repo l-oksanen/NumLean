@@ -3,7 +3,6 @@ module
 public import NumLean.Tensor.Compressed
 public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Tensor.IndirectLemmas
-public import NumLean.Tensor.Internal.Compressed.Dispatch
 public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.Internal.SparseVector.GetEntry
 
@@ -16,9 +15,8 @@ on the arrays so that they do not mention those definitions.
 `linearIndices p` is the array of the row-major linear positions `outer k * nInner + indices[k]` of the stored
 entries `k` (the indices of `toLinear`), strictly increasing because the segments follow each other and the indices
 are sorted within a segment (`sorted_linearIndices`). The search of the linear position `n + nInner * o` among them
-is the search of `n` in the segment `o` (`findSorted_linearIndices`). `Internal.positions p nInner 1 …` is the
-expansion kernel that computes the same array (`positions_eq_linearIndices`; the dispatch is in
-`Tensor/Internal/Compressed/Dispatch.lean`).
+is the search of `n` in the segment `o` (`findSorted_linearIndices`). `Internal.positionsCompiled p nInner 1 …`, the
+expansion `Tensor.Offsets.positions` of the pointers, computes the same array (`positions_eq_linearIndices`).
 
 `ofLinear q` goes back: the linear position `v` is the inner index `v % nInner` in the segment `v / nInner`, and the
 pointers count the positions per segment (`pointersOfLinear`, by `Tensor.countOffsets`). Its arrays are
@@ -40,17 +38,18 @@ variable {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
 /-- The position of every stored entry `k` in the outer and inner index, `outer k * so + indices[k] * si`, all below
 `bound`: with `so = nInner`, `si = 1` the row-major linear position, with `so = 1`, `si = nOuter` the position of the
 transposed reading, with `so = 1`, `si = 0` the segment of `k`. The storage is chosen from `bound` as in
-`IndexArray.ofFn`. It is the dispatch `Internal.positions` compiled once as a function, not inlined into every caller
-(`Tensor/Internal/Compressed/Dispatch.lean`); its law is `getElem_positionsCompiled`, after which it is
-irreducible. -/
+`IndexArray.ofFn`. It is `Tensor.Offsets.positions` of the pointers, as offsets, and the indices (one pass over the
+segments, no search); its law is `getElem_positionsCompiled`, after which it is irreducible. -/
 def positionsCompiled (so si bound : Nat)
     (h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound) : IndexArray p.nnz :=
-  positions p so si bound h
+  Tensor.Offsets.positions ⟨p.pointers, p.pointersValid, p.getElem_pointers_last⟩ p.indices so si bound
+    fun k => (outer_eq_segmentOf p k) ▸ h k
 
 theorem getElem_positionsCompiled (so si bound : Nat)
     (h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound) (k : Fin p.nnz) :
-    (positionsCompiled p so si bound h)[k] = (p.outer k).1 * so + p.indices[k] * si :=
-  getElem_positions p so si bound h k
+    (positionsCompiled p so si bound h)[k] = (p.outer k).1 * so + p.indices[k] * si := by
+  unfold positionsCompiled
+  rw [Tensor.Lemmas.Offsets.getElem_positions, outer_eq_segmentOf]
 
 /-- The positions are below `bound`. -/
 theorem bounded_positionsCompiled (so si bound : Nat)

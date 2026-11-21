@@ -279,9 +279,10 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Tensor/Algebra/ToRn.lean`: The exact real image `toRn` of a tensor
   - `Tensor/Internal/`: tier 3, 37 files
     - `Tensor/Internal/Bucket/`: tier 3, 5 files
-    - `Tensor/Internal/Compressed/`: tier 3, 6 files
+    - `Tensor/Internal/Compressed/`: tier 3, 3 files
     - `Tensor/Internal/Gather/`: tier 3, 4 files
     - `Tensor/Internal/LookupMap/`: tier 3, 4 files
     - `Tensor/Internal/Notation/`: tier 3, 3 files
-    - `Tensor/Internal/Offsets/`: tier 3, 1 file
+    - `Tensor/Internal/Offsets/`: tier 3, 4 files
+      - `Tensor/Internal/Offsets/Positions/`: tier 3, 3 files
     - `Tensor/Internal/ScatterAdd/`: tier 3, 3 files

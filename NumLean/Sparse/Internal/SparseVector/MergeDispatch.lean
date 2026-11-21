@@ -16,7 +16,7 @@ meaning (`addFormula`) is the model `mergeList` (`Internal/SparseVector/MergeFor
 of the two vectors: the pattern is the sorted union `px.union py` (the keys of the merge,
 `map_fst_mergeList_entries`) and the values are those of the merge, in order (`addValues`). At a position of
 the union the value is the sum of the entries of the two vectors (`entry_addValues`, from
-`mergedValue_of_mem_mergeList`). Its code is the two-input form of the template of `Storage/Internal/IndexArray/WithStorage.lean`, as `CompressedPattern.Internal.positions`:
+`mergedValue_of_mem_mergeList`). Its code is the two-input form of the template of `Storage/Internal/IndexArray/WithStorage.lean`, as `Tensor.Offsets.Internal.positions`:
 
 * the output entry type `κ` is chosen from `nI` outside the loops, as `IndexArray.ofFn` chooses: `UInt32` if
   `nI ≤ 2 ^ 31`, `UInt64` if `nI ≤ 2 ^ 63` (and `nI ≤ USize.size`, so that `cast` is exact; the formula

@@ -21,6 +21,7 @@ public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Tensor.Internal.Gather.Dispatch
 public import NumLean.Tensor.Internal.ScatterAdd.Dispatch
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
+public import NumLean.Tensor.Internal.Offsets.Positions.Dispatch
 
 /-!
 # Indirect access: lookup maps, gathers, scatters, ragged tensors, bucketing
@@ -124,9 +125,24 @@ end ViewScatter
 (`Tensor/Lookup.lean`) of `nSegments` segments. `mk?` checks an `IndexArray` of offsets at run time. Segment `i`,
 `i : Fin nSegments`, is the run of values from `start i` to `finish i`; `segment` reads it as a view of the values,
 and the segment lemmas (`start_le_finish`, `segmentLength`, …) are stated next to the definitions.
-`Tensor.Bucketed.toRagged` produces ragged tensors. -/
+`Tensor.Bucketed.toRagged` produces ragged tensors.
+
+`Offsets.positions o values so si bound h` expands offsets into the segment of every value, fused with an affine
+map: entry `k` is `o.segmentOf k * so + values[k] * si` (`Lemmas.Offsets.getElem_positions`); with `so = 1`, `si = 0`
+it is the segment of every value. It is here and not in `Tensor/Lookup.lean` because its kernel
+(`Tensor/Internal/Offsets/Positions/`) is stated on `Offsets`. -/
 
 section Ragged
+
+/-- The values `o.segmentOf k * so + values[k] * si` at every position `k`, all below `bound` (`h`), in the storage
+chosen from `bound` as in `IndexArray.ofFn`: the expansion of the offsets fused with an affine map. With `so = 1`,
+`si = 0` it is the segment of every value; with `so = nInner`, `si = 1` the row-major position of a compressed
+pattern. At run time one pass over the segments and their positions, `O(nSegments + nValues)`, with no search
+(`Internal.positions`, compiled once here). -/
+def Offsets.positions {nSegments nValues : Nat} (o : Offsets nSegments nValues) (values : IndexArray nValues)
+    (so si bound : Nat) (h : ∀ k : Fin nValues, (o.segmentOf k).1 * so + values[k] * si < bound) :
+    IndexArray nValues :=
+  Offsets.Internal.positions o values so si bound h
 
 /-- Packed CSR ragged data: `nSegments` segments of the `nValues` packed `values`, delimited by checked offsets.
 `values` and `offsets` retain their packed representations; only segment metadata is computed when a segment view

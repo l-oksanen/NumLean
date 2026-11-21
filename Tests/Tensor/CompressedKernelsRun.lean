@@ -8,7 +8,8 @@ public import Tests.Tensor.CompressedPatternRun
 @[expose] public section
 
 /-! Run-time tests of the counting kernel of `Tensor.countOffsets` (see the end of the file)
-and of `CompressedPattern.Internal.positionsCompiled` against its formula `CompressedPattern.Internal.positionsFormula`
+and of `CompressedPattern.Internal.positionsCompiled` (`Tensor.Offsets.positions` of the pointers and the indices)
+against its formula `Tensor.Offsets.Internal.positionsFormula`
 (compiled as written, the cold branch of the dispatch): the valid cases of `Tests/Tensor/CompressedPatternRun.lean` (empty and full segments,
 `nnz = 0`, `nOuter = 0`) and its random patterns, with the pointers and the indices in the 9 pairs of
 storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`), the indices small (`nInner = 8`) or close to the
@@ -24,7 +25,7 @@ namespace NumLean.Tests.CompressedKernels
 open NumLean NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern
 
 /-- The kernel of the dispatch of `positions` at `bound` applies to the stores of `p`: the kernel that
-`CompressedPattern.Internal.positions` runs (`USize` arithmetic into the output entry type chosen from
+`Tensor.Offsets.Internal.positions` runs (`USize` arithmetic into the output entry type chosen from
 `bound` up to `USize.size`, `Nat` arithmetic above) gives `some` on the stores of the pointers and the
 indices, read through `unsafeStorage`. -/
 unsafe def kernelApplies {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
@@ -33,13 +34,13 @@ unsafe def kernelApplies {nOuter nInner : Nat} (p : CompressedPattern nOuter nIn
     NumLean.Tests.UnsafeStorage.unsafeWithStorage p.indices fun sx hx =>
       if bound ≤ USize.size then
         if bound ≤ 2 ^ 31 then
-          (CompressedPattern.Internal.positionsKernel UInt32 sp hp sx hx so.toUSize si.toUSize).isSome
+          (Tensor.Offsets.Internal.positionsKernel UInt32 sp hp sx hx so.toUSize si.toUSize).isSome
         else if bound ≤ 2 ^ 63 then
-          (CompressedPattern.Internal.positionsKernel UInt64 sp hp sx hx so.toUSize si.toUSize).isSome
+          (Tensor.Offsets.Internal.positionsKernel UInt64 sp hp sx hx so.toUSize si.toUSize).isSome
         else
-          (CompressedPattern.Internal.positionsKernel Nat sp hp sx hx so.toUSize si.toUSize).isSome
+          (Tensor.Offsets.Internal.positionsKernel Nat sp hp sx hx so.toUSize si.toUSize).isSome
       else
-        (CompressedPattern.Internal.positionsKernelNat sp hp sx hx so si).isSome
+        (Tensor.Offsets.Internal.positionsKernelNat sp hp sx hx so si).isSome
 
 /-- The bounds to try: the least one, and those around the thresholds of the output storages and of
 the `USize` arithmetic. -/
@@ -57,7 +58,8 @@ unsafe def checkPositions {nOuter nInner : Nat} (tag : String) (p : CompressedPa
     let tag := s!"{tag}, so {so}, si {si}, bound {bound}"
     if h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound then
       let got := CompressedPattern.Internal.positionsCompiled p so si bound h
-      let want := CompressedPattern.Internal.positionsFormula p so si bound h
+      let want := Tensor.Offsets.Internal.positionsFormula ⟨p.pointers, p.pointersValid, p.getElem_pointers_last⟩
+        p.indices so si bound h
       check (got.toList == want.toList) s!"positions ({tag}): {got.toList}, {want.toList}"
       check (got.toList == values) s!"positions listing ({tag})"
       check (width got == expectedWidth bound) s!"positions width ({tag}): {width got}"

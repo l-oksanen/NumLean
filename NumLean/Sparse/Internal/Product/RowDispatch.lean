@@ -10,7 +10,7 @@ public import NumLean.Sparse.Internal.Product.RowKernelsSpec
 `segmentProduct L x` is the tensor whose entry `o` adds `v * x[j]` over the stored entries of the segment `o`
 of `L`, in stored order, from `0`. Its meaning is the cold formula `segmentProductFormula`
 (`L.foldSegment o 0 fun acc j v => acc + v * x[j]` at each `o`), and its code is the two-input form of the
-template of `Storage/Internal/IndexArray/WithStorage.lean` (`CompressedPattern.Internal.positions`,
+template of `Storage/Internal/IndexArray/WithStorage.lean` (`Tensor.Offsets.Internal.positions`,
 `SparseVector.Internal.add`):
 
 * the outer `withStorage` on the pointers applies one call, `segmentProductInner`, which takes the pointer

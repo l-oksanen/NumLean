@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Tensor.Internal.Compressed.Kernels
+public import NumLean.Tensor.Compressed
 public import NumLean.Tensor.Internal.CountOffsetsSpec
 public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Sparse.SparseVector.Pattern
@@ -19,7 +19,7 @@ Once per call, outside the loops:
 * the rank table of `innerSel` (`rankTable`), the partial inverse of the column selection: `nInner + 1`
   entries, entry `j` the number of positions of `innerSel` below `j`, so the inner index `j` is selected
   exactly when `ranks[j] < ranks[j + 1]`, and then `ranks[j]` is its new index. It is
-  `countOffsetsKernel` (`countLoop` and `prefixLoop`, `Tensor/Internal/Compressed/Kernels.lean`) on the words of
+  `countOffsetsKernel` (`countLoop` and `prefixLoop`, `Tensor/Internal/CountOffsets.lean`) on the words of
   `innerSel` at `μ := UInt64`, run without its size tests, which the size test of the call gives.
 
 Then one pass over the selected segments counts the kept entries of each (`submatrixCountLoop`, with the

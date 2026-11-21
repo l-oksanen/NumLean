@@ -18,7 +18,7 @@ The theorems about `Tensor/Compressed.lean`, in the namespaces `CompressedPatter
 * `find_eq_some_iff`, `find_eq_none_iff`: the search finds the stored position of an inner index.
 * The segment `outer p k` that holds the stored position `k` has `start ≤ k < stop` (`start_outer_le`,
   `lt_stop_outer`), is the only one (`outer_eq_of_mem`), and the segments of the stored positions are in
-  order (`outer_mono`).
+  order (`outer_mono`); it is `segmentOf` of the pointers read as `Offsets` (`outer_eq_segmentOf`).
 * The entry: `get_of_find_eq_some`, `get_of_find_eq_none`, a stored entry is an entry of the layout
   (`get_innerIndex_segmentPosition`), an inner index that is not stored has the entry `0`
   (`get_eq_zero_of_not_mem`); the inner indices of a segment are distinct
@@ -104,6 +104,11 @@ theorem outer_eq_of_mem (k : Fin p.nnz) (o : Fin nOuter) (h1 : p.start o ≤ k.1
   · exact h
   · exact absurd h2
       (Fin.find_min (p := fun o : Fin nOuter => k.1 < p.stop o) (Lemmas.exists_lt_stop p k) h)
+
+/-- The segment of a stored position is the segment of the position among the pointers, read as offsets. -/
+theorem outer_eq_segmentOf (k : Fin p.nnz) :
+    p.outer k = (⟨p.pointers, p.pointersValid, p.getElem_pointers_last⟩ : Tensor.Offsets nOuter p.nnz).segmentOf k :=
+  rfl
 
 /-- The segment of a later stored position is not before the segment of an earlier one. -/
 theorem outer_mono {k k' : Fin p.nnz} (h : k ≤ k') : p.outer k ≤ p.outer k' := by

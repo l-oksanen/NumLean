@@ -18,6 +18,7 @@ The theorems about `Tensor/Indirect.lean`, in the namespace `NumLean.Tensor.Lemm
 * `getElem_gather`: entry `i` of `gather xs map` is `xs[map.get i]`;
 * `getElem_scatterAdd`: entry `i` of `dst.scatterAdd map src` is `dst[i] + ∑ k with map.get k = i, src[k]`;
 * `getNat!_data_eq`: the entry of a `UInt64` tensor as a word of its data;
+* `Offsets.getElem_positions`: entry `k` of `o.positions values so si bound h` is `o.segmentOf k * so + values[k] * si`;
 * `Ragged.mk?_eq_some`, `mk?_eq_none` and the segment lemmas of `Ragged` (`start_le_finish`,
   `finish_le_nValues`, `start_add_segmentLength`, `segment_data`, `segment_layout`,
   `segment_layout_apply`); the lemmas of the offsets are in `Tensor/LookupLemmas.lean`;
@@ -94,6 +95,15 @@ theorem getNat!_data_eq {n : Nat} (t : UInt64^[n]) (i : Fin n) :
   rfl
 
 end Words
+
+/-! ## The positions of offsets -/
+
+/-- Entry `k` of `o.positions values so si bound h` is `o.segmentOf k * so + values[k] * si`. -/
+theorem Offsets.getElem_positions {nSegments nValues : Nat} (o : Offsets nSegments nValues)
+    (values : IndexArray nValues) (so si bound : Nat)
+    (h : ∀ k : Fin nValues, (o.segmentOf k).1 * so + values[k] * si < bound) (k : Fin nValues) :
+    (o.positions values so si bound h)[k] = (o.segmentOf k).1 * so + values[k] * si :=
+  Offsets.Internal.getElem_positions o values so si bound h k
 
 /-! ## Ragged tensors -/
 
