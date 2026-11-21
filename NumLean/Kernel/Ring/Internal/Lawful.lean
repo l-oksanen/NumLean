@@ -1,0 +1,44 @@
+module
+
+public import NumLean.Kernel.Ring.Internal.AddZeroExact
+public import NumLean.Kernel.Ring.Internal.RoundingReduce
+
+/-!
+# The structure of the kernels satisfies `LawfulRoundingTensorRingOps`
+
+`Internal.lawfulRoundingTensorRingOps`: every field of `LawfulRoundingTensorRingOps Rs R`, for the structure
+`tensorRingOpsOfKernels`, from the bound of the operation of `NumLean/Kernel/Ops/` the method is
+(`Ring/Internal/Rounding.lean`, `Ring/Internal/RoundingReduce.lean`), for a real scalar with `LawfulRoundingROps`
+where adding a zero is exact (`AddZeroExact`).
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang.Internal
+
+open NumLean.Tensor NumLean.KernelLang.Ops NumLean.KernelLang.Ops.Internal
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R] [KernelOps R] [ToReal R] [LawfulRoundingROps R]
+
+/-- **The rounding laws of the tensor algebra by kernels**, as the class states them, for a real scalar with
+`LawfulRoundingROps` where adding a zero is exact. -/
+theorem lawfulRoundingTensorRingOps (h0 : AddZeroExact R) :
+    @LawfulRoundingTensorRingOps Rs R _ _ _ _ tensorRingOpsOfKernels :=
+  letI : TensorRingOps Rs R := tensorRingOpsOfKernels
+  { tensorSum_error_le := fun xs xmap => sumR_error_le h0 _ (reduceGroups_pos _) xs xmap _ _
+    tensorDot_error_le := fun xs xmap ys ymap => dotR_error_le h0 _ (reduceGroups_pos _) xs xmap ys ymap _ _
+    tensorScal_error_le := fun a xs xmap hxmap i => scalR_error_le a xs xmap hxmap i
+    tensorMul_error_le := fun xs xmap ys ymap hymap i => mulR_error_le xs xmap ys ymap hymap i
+    tensorAxpy_error_le := fun a xs xmap ys ymap hymap i => axpyR_error_le a xs xmap ys ymap hymap i
+    tensorAxpySelf_error_le := fun a data srcMap dstMap hdst _ i => axpySelfR_error_le a data srcMap dstMap hdst i
+    tensorGer_error_le := fun alpha x xmap y ymap A amap hamap i j =>
+      gerR_error_le alpha x xmap y ymap A amap hamap i j
+    tensorGemv_error_le := fun _ alpha beta A amap x xmap y ymap hymap i =>
+      gemvR_error_le h0 alpha beta A amap x xmap y ymap hymap _ i
+    tensorGemm_error_le := fun _ _ alpha beta A amap B bmap C cmap hcmap b i j =>
+      gemmR_error_le alpha beta A amap B bmap C cmap hcmap _ b i j
+    tensorGemvNew_error_le := fun _ alpha A amap x xmap i => gemvNewR_error_le h0 alpha A amap x xmap _ i
+    tensorGemmNew_error_le := fun _ _ alpha A amap B bmap b i j => gemmNew_error_le alpha A amap B bmap _ b i j }
+
+end NumLean.KernelLang.Internal

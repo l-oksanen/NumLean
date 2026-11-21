@@ -43,8 +43,12 @@ No method falls back to the generic implementation. The arguments of the class t
 * **the zero tensors** the reductions and the products store into are made here (`zeros`).
 
 The kernels fuse (`a * x + y` is one `fma`) and reorder sums (lanes and a halving tree), so on floats the methods
-are not those of the generic instance bit for bit: `LawfulTensorRingOps` holds for this structure over `ℝ`, and the
-rounding laws `LawfulRoundingTensorRingOps` hold on floats (`Ring/TensorRingOpsLemmas.lean`).
+are not those of the generic instance bit for bit. The theorems are in `Ring/TensorRingOpsLemmas.lean`, in the
+namespace `KernelLang.Lemmas`: over `ℝ` the structure is equal to every lawful `TensorRingOps`
+(`tensorRingOpsOfKernels_real_eq`), so `LawfulTensorRingOps` holds there, and the rounding laws
+`LawfulRoundingTensorRingOps` hold for it on floats (`lawfulRoundingTensorRingOps`, with the hypothesis
+`AddZeroExact` of `Ring/ReduceBound.lean`, which IEEE floats satisfy; `lawfulRoundingTensorRingOps_float64`,
+`lawfulRoundingTensorRingOps_float32`).
 -/
 
 @[expose] public section
@@ -55,11 +59,8 @@ open NumLean.Tensor NumLean.KernelLang.Ops
 
 /-- The number of work-groups of the reductions `tensorSum` and `tensorDot` over `n` entries: a group of `256`
 lanes for every `2 ^ 14` entries, at least `1` and at most `64`. What is added to what is fixed by `n` and this
-number, so the result does not depend on the device. -/
+number, so the result does not depend on the device. It is positive (`Lemmas.reduceGroups_pos`). -/
 def reduceGroups (n : Nat) : Nat := max 1 (min 64 (n / 2 ^ 14))
-
-/-- There is at least one group. (The hypothesis of the theorems about `sumR` and `dotR`.) -/
-theorem reduceGroups_pos (n : Nat) : 0 < reduceGroups n := Nat.lt_of_lt_of_le Nat.one_pos (Nat.le_max_left _ _)
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]

@@ -12,6 +12,18 @@ public import NumLean.Rounding.Fused
 
 /-!
 # The entries of the kernel operations at the indices of their layouts
+
+The entries of the operations of `NumLean/Kernel/Ops/` in every model, in the form the rounding laws read them
+(`Tensor.atLayout` at an index of the destination layout, `getElem` at the row-major position of an index):
+
+* `atLayout_scalR`, `atLayout_mulR`, `atLayout_axpyR`, `atLayout_axpySelfR`, `atLayout_gerR`,
+  `atLayout_scatterOpt`: one expression per entry;
+* `getElem_gemmNewR_idx`: `alpha` times `Rounding.fmaSum` of the products `A[amap (b, i, k)] * B[bmap (b, k, j)]`
+  in the row-major order of `k`;
+* `fmaSum_eq`, `entry_eq`: the fused folds of the kernels (`Update.fmaSum`, `Gemm.entry`) are
+  `Rounding.fmaSum … 0`;
+* `sum_range_numel`: a sum over the row-major positions of a shape is the sum over its indices;
+* `KernelLang.Internal.reduceGroups_pos`: the number of groups of the reductions is positive.
 -/
 
 @[expose] public section
@@ -24,6 +36,10 @@ variable {q : Rank} {shape : Shape q}
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
+
+/-- There is at least one group. -/
+theorem _root_.NumLean.KernelLang.Internal.reduceGroups_pos (n : Nat) : 0 < reduceGroups n :=
+  Nat.lt_of_lt_of_le Nat.one_pos (Nat.le_max_left _ _)
 
 /-- The fused fold of the kernels is the fused fold of the rounding theory, from `0`. -/
 theorem fmaSum_eq (f g : Nat → R) : ∀ n : Nat, Update.fmaSum f g n = Rounding.fmaSum f g 0 n
