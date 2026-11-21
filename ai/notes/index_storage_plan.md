@@ -262,7 +262,7 @@ through `positions` (`SparseMatrix.Internal.toDense`, stated on the layout and t
 `foldRow`/`foldCol`/`foldStored`. The only orientation-specific API is `row`, `toSparseVector` and the block products on
 `CsrMatrix`, and `col` on `CscMatrix`. Compiled code has no `Orientation` in its IR.
 
-## Phase 5: Documentation, downstream record, close
+## Phase 5: Documentation, downstream record, close [done]
 
 1. `NumLean/README.md` (short), `AGENTS.md` by `scripts/lint-layout.sh --agents`, the module docstrings of the
    files this plan changed, `ai/notes/sparse_merge_gaps.md` (closed entries marked closed with the final name; the
@@ -278,6 +278,10 @@ through `positions` (`SparseMatrix.Internal.toDense`, stated on the layout and t
    buffer is `IndexArray.toBuffer UInt64`, a copy when the table is 32-bit).
 3. Full checks: build with no warnings, `lake test`, lint, trusted check, all five benchmarks gated, the grep of
    Rule 1 for plan references empty.
+
+Exit (met, see the record below; 2026-11-21): build with no warning, tests, lint, trusted check, the grep of Rule 1 empty; all
+five gated benchmarks within their limits, no limit changed. The Phase 5 record has the benchmarks and the exit checks; the
+downstream record is `## Downstream record`.
 
 ## Phase 1 record [done]
 
@@ -1885,3 +1889,19 @@ The `indirect` run had `load_max` 6.26: the harness's gate (the pinned core idle
 #### Budgets re-baselined
 
 None: every ratio of the five last lines is within its limit.
+
+### Exit checks
+
+Run in step s8 on the code of the phase at `f9779edf` (2026-11-21); the phase changes only comments, notes and the five benchmark records, so the code is that of the Phase 4 exit.
+
+| check | result |
+|---|---|
+| `lake build NumLeanAll Tests` | builds, no warning, no error (the output has only `info:` lines of `Tests/Algebra/VectorSpaceDiamonds.lean`, no `warning:`) |
+| `lake test` | exit 0, `tests done!` |
+| `lake build indirectBenchmark bucketBenchmark sparseBenchmark sparseIndexBench` | builds |
+| `scripts/lint-layout.sh` | exit 0; `scripts/lint-layout.sh --agents \| diff - AGENTS.md` is empty |
+| `scripts/fix-imports.sh` | exit 0, changes nothing (`git status` clean afterwards) |
+| `python3 -I scripts/check_trusted.py` | passes (exit 0); `git diff db0b7529 HEAD` adds no line with `unsafe`, `implemented_by`, `lcProof` or `extern` in `NumLean Tests Benchmarks c scripts` |
+| `git grep -nE 'Phase [0-9]\|index_storage_plan\|sparse_merge\|gap entry\|decision [0-9]' -- NumLean Tests Benchmarks scripts` | empty |
+| the five gated benchmarks | see "Benchmarks" above: `indirect`, `spmv`, `bsrmv`, `select`, `access`, each last line `gated: true`, `ok: true`, no ratio over its limit |
+| `git grep` of the deleted names of the old column of the downstream flat table over `NumLean Tests Benchmarks ai/skills README.md` | a script took the 322 backticked qualified names of the old column; of those whose last component (six characters or more) is not declared anywhere in `NumLean`, the only remaining hits are fields of structures that still exist with the same name (`Tensor.Bucketed.Tables.{permutation_lt, inverse_lt, key_lt, …}`, `LinearCertificate.{sorted_succ, stable_succ}`, `Offsets`-side `size_pos`), the instances `Tensor.Bucketed.{tablesDecidable, certificateDecidable, linearCertificateDecidable}` (they exist, now stated with `IndexArray` and `Offsets`), lemmas with a longer name that contains the old one (`forall_segmentPosition_iff`, `ustop_eq`) and the English word `layout` (`CsrMatrix.layout`, `CscMatrix.layout`: the field `SparseMatrix.layout`). No deleted name is used |
