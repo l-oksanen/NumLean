@@ -25,9 +25,27 @@ the numbers of a launch (`Bound.Atom`) that bounds its **magnitude**:
 * a quotient by a parameter, a size or an extent keeps its dividend and the divisor, and so does a loop variable
   below it: its product with the divisor is bounded by the dividend (`Bound.BV`), as in a blocked loop;
 * an `int` variable assigned in a loop by an invariant that is searched for and then checked (`Bound.chooseInv`):
-  an index remembered from a loop variable is bounded, a counter is not;
-* the result of an integer primitive by the range that its rule gives without knowing the arguments
-  (`FnSpec.range`), if it gives one.
+  an index remembered from a loop variable is bounded;
+* **a counter**, an `int` variable that a loop changes only by `x := x + e`, `x := e + x` or `x := x - e`: by
+  `init + trips * step`, where `step` bounds what one iteration adds (`Bound.drift`: the sum of the bounds of the
+  `e` of a sequence, the maximum over the branches of an `if`) and `trips` the number of iterations
+  (`Bound.tripBound`: `hi - lo` between literal ends, else the sum of the magnitudes of the ends);
+* **a value that is known without the numbers of a launch keeps its sign**: a literal, the local index and the
+  arithmetic on such values are literal intervals (`Bound.BV.lit`, with the interval arithmetic of
+  `IR/Interval.lean`), so `3 - 5` is `-2` and not at most `8`;
+* **a small array of integers** (`Ty.iarr`) by one bound for all its components: a variable, a choice, the result
+  of a primitive;
+* **the result of an integer primitive** by the range that its rule (`FnSpec.range`) gives for the literal
+  intervals of its arguments, and else by the range it gives without knowing the arguments, if it gives one.
+
+**The analysis of one launch** (`Kernel.boundAt`, `Kernel.widthAt`, `Kernel.launchWidthAt`) is the same analysis
+with the numbers of that launch in the place of the symbols (`Kernel.launchAt`). There every number is a literal
+interval: the position of a group is in `[0, groups - 1]`, a parameter is its value, the elements of a buffer of
+integers are in its proved range. So signs are kept everywhere (`gid - 5` is at least `-5`), and the range rule
+of a primitive is asked with the intervals of its arguments, whatever they are. It accepts kernels that have no
+polynomial (the vectors of integers of `Lib/IVec.lean` built from the position, a primitive such as a maximum of
+two indices) and launches that the polynomial refuses; it costs one analysis of the kernel per launch, where the
+polynomial is evaluated in a few operations. A driver asks the polynomial first.
 
 What this file offers:
 
@@ -39,9 +57,15 @@ What this file offers:
 * `Bound.width`, **`Kernel.width`**: the test of a launch, one inequality. Below `2 ^ 31` the kernel computes with
   32-bit integers, below `2 ^ 63` with 64-bit ones, else with neither;
 * `Kernel.launchWidth`: the test with the numbers read from the inputs of a launch on tensors (`Ins`), whose
-  buffers of integers carry the proved range of their elements (`Ins.emags`).
+  buffers of integers carry the proved range of their elements (`Ins.emags`); `AnyBuf.ofInt32Ranged`
+  (`Machine/IntRange.lean`) makes a buffer with the exact range of its elements;
+* `Kernel.boundIn`: the analysis for any description of the numbers of a launch (`Bound.Launch`), of which
+  `Kernel.bound` (symbols, `Kernel.launch`) and **`Kernel.boundAt`** (the numbers of one launch,
+  `Kernel.launchAt`) are the two uses; `Kernel.widthAt`, `Kernel.launchWidthAt`: the test of one launch by its own
+  analysis.
 
-**The test is sound**: `Kernel.Lemmas.evalGroupW_eq_evalGroup` and `Kernel.Lemmas.storesW_eq_stores`
+**The test is sound**: `Kernel.Lemmas.evalGroupW_eq_evalGroup` and `Kernel.Lemmas.storesW_eq_stores`, and for the
+analysis of one launch `Kernel.Lemmas.evalGroupW_eq_evalGroup_of_widthAt` and `storesW_eq_stores_of_widthAt`
 (`Machine/BoundLemmas.lean`; the proofs are in `Machine/Internal/`): when `Kernel.width` gives a width for a
 launch, every group of the launch issues on machine integers of that width (`Machine/Int.lean`) exactly the stores
 of the semantics. A per-element kernel and a store kernel are kernels (`ElemKernel.toKernel`,
@@ -56,20 +80,27 @@ by.
 
 A kernel that forms one of these has no polynomial (`Kernel.bound = none`):
 
-* an `int` variable that a loop adds to (a counter, a running sum of integers): no invariant is found. An index
-  remembered from a loop variable or from a bounded expression is found;
+* an `int` variable that a loop changes otherwise than by adding or subtracting, and for which no invariant is
+  found (`x := 2 * x`, `x := x + x`: the step would depend on the variable); a counter that a loop inside the loop
+  changes;
 * a private `int` variable that a loop of the group (`Prog.forRange`) assigns and that is read afterwards or in
   the next iteration: it has no bound in the loop and after it;
-* a small array of integers (`Ty.iarr`): a variable, a parameter, a load, a choice or the result of a primitive of
-  that type;
-* the result of an integer primitive whose range rule gives nothing without the ranges of its arguments (the
-  rule is on intervals, and the analysis has polynomials);
-* an element loaded from a **shared** array of integers.
+* **the result of an integer primitive whose range rule needs the ranges of its arguments, when an argument is
+  not a literal interval** (it depends on a number of the launch): the rule is a function on intervals of
+  integers, the analysis has polynomials, and nothing relates the two for a rule that is given as a function. So
+  a vector of integers built from the position (`ivec(gid, …)`) or a component of it has no polynomial. **The
+  analysis of one launch bounds these** (`Kernel.boundAt`);
+* a small array of integers that is a parameter or is loaded from a buffer (no number of a launch stands for
+  their components; in the analysis of one launch too);
+* an element loaded from a **shared** array of integers (no bound is kept of what a step stores).
 
 And these are bounded, but coarsely:
 
-* signs are not tracked: a difference is bounded by the sum of the magnitudes, so `i - 1` for `i < n` is bounded
-  by `n + 1`;
+* in the polynomial, signs are tracked for literal intervals only: a difference with a number of the launch is
+  bounded by the sum of the magnitudes, so `i - 1` for `i < n` is bounded by `n + 1` (the analysis of one launch
+  keeps the signs);
+* a counter is bounded as if every iteration added its greatest step, and the number of iterations of a loop
+  whose ends are not literal intervals is bounded by the sum of their magnitudes;
 * the conditions of `if` and `select` are not used: both branches are bounded for every value;
 * a product of two indices along axes is bounded by the product of their bounds; only a quotient times its own
   divisor (a parameter, a size or an extent) is recognised as bounded by the dividend;
@@ -360,6 +391,89 @@ def chooseInv (step : AEnv → AEnv) (ρ : AEnv) (outer : List Nat) : AEnv :=
   let found := widen step widenFuel ρ
   if entails (step found) found then found else outer.foldl (fun ρ j => setAt ρ j none) ρ
 
+/-! ### Counters
+
+A variable that a loop adds to has no invariant of the kind above: its bound grows with every iteration. It has
+the bound `init + trips * step` when the loop changes it only by adding or subtracting (`x := x + e`,
+`x := e + x`, `x := x - e`), where `step` bounds what one iteration adds (`Bound.drift`) and `trips` the number of
+iterations (`Bound.tripBound`). -/
+
+/-- Whether the local at the index `j` is an `int`. -/
+def isIntAt : List Ty → Nat → Bool
+  | .int :: _, 0 => true
+  | _ :: Γ, j + 1 => isIntAt Γ j
+  | _, _ => false
+
+/-- Whether the expression is the local at the index `j`. -/
+def isVar {Γ : List Ty} (j : Nat) : Expr S Γ .int → Bool
+  | .var v => v.idx == j
+  | _ => false
+
+/-- The bound of the magnitude of an expression analysed on its own: `none` when the expression or one of its
+integers has no bound. -/
+def exprMag (c : Launch) {Γ : List Ty} (ρ : AEnv) (e : Expr S Γ .int) : Option Poly :=
+  let r := exprBound c ρ e {}
+  if r.2.ok then r.1.map (·.p) else none
+
+/-- What the assignment `x := e` adds to the local `x` at the index `j`, in magnitude: for `x + e'`, `e' + x`
+and `x - e'` the bound of `e'`; `none` for another expression. -/
+def incrOf (c : Launch) {Γ : List Ty} (ρ : AEnv) (j : Nat) : Expr S Γ .int → Option Poly
+  | .ibin .add a b => if isVar j a then exprMag c ρ b else if isVar j b then exprMag c ρ a else none
+  | .ibin .sub a b => if isVar j a then exprMag c ρ b else none
+  | _ => none
+
+/-- A bound of the number of iterations of `for i in [lo:hi]`: `hi - lo` between literal intervals, else the sum
+of the magnitudes. -/
+def tripBound : Option BV → Option BV → Poly
+  | some l, some h =>
+    match l.lit, h.lit with
+    | some i, some j => .const (j.hi - i.lo).toNat
+    | _, _ => l.p.add h.p
+  | _, _ => ⟨[]⟩
+
+/-- The abstract environment that knows nothing of the counters `cs`. -/
+def dropCounters (cs : List (Nat × Poly)) (ρ : AEnv) : AEnv := cs.foldl (fun ρ' jd => setAt ρ' jd.1 none) ρ
+
+/-- The bound of a counter in and after its loop is what the analysis may claim: the initial bound `init` plus
+`trips` times the step `D`, and nothing more. -/
+def counterOK (trips D : Poly) : Option BV → Option BV → Bool
+  | some v0, some vh => vh.exact.isNone && vh.quot.isNone && vh.lit.isNone && (v0.p.add (trips.mul D)).le vh.p
+  | _, _ => false
+
+/-- **The checks of a loop that the proof uses**, for the bounds `ρ` before the loop, the bounds `ρh` claimed in
+and after it, the bounds `after` after one iteration from `ρh`, and the counters `cs` (each with the bound of its
+step): but for the counters, `ρh` holds before the loop and again after the body; and a counter is an `int` with
+the bound `init + trips * step` at least, that the body changes by its step at most (`dr`: the step of the body
+from `ρh`). Without counters this is `entails ρ ρh && entails after ρh`. -/
+def loopCheck (ints : Nat → Bool) (trips : Poly) (dr : Nat → Option Poly) (ρ ρh after : AEnv)
+    (cs : List (Nat × Poly)) : Bool :=
+  entails ρ (dropCounters cs ρh) && entails after (dropCounters cs ρh) &&
+    cs.all fun jd => ints jd.1 && counterOK trips jd.2 (ρ.getD jd.1 none) (ρh.getD jd.1 none) &&
+      (match dr jd.1 with
+        | some D => D.le jd.2
+        | none => false)
+
+/-- **The candidate invariant of a loop with its counters**: the invariant of `chooseInv`; and when that leaves
+`int` variables unknown that had a bound before the loop and that the body changes only by a step (`dr j ρ'`: the
+step of the variable `j` in the body from the bounds `ρ'`), these are counters: the invariant of the other
+variables is searched again without them, and each counter gets `init + trips * step`. The candidate is checked
+where it is used (`loopCheck`). -/
+def loopInv (ints : Nat → Bool) (trips : Poly) (step : AEnv → AEnv) (dr : Nat → AEnv → Option Poly) (ρ : AEnv)
+    (outer : List Nat) : AEnv × List (Nat × Poly) :=
+  let ρ0 := chooseInv step ρ outer
+  -- the candidates, and their steps from bounds in which a candidate counts as zero: a step that depends on a
+  -- counter is too small here, and the check of the loop refuses it
+  let cand := outer.eraseDups.filter fun j => ints j && (ρ0.getD j none).isNone && (ρ.getD j none).isSome
+  let ρc := cand.foldl (fun ρ' j => setAt ρ' j (some (.ofPoly ⟨[]⟩))) ρ0
+  let cs := cand.filterMap fun j => (dr j ρc).map fun D => (j, D)
+  if cs.isEmpty then (ρ0, [])
+  else
+    let ρx := chooseInv step (dropCounters cs ρ) outer
+    (cs.foldl (fun ρ' jd =>
+      setAt ρ' jd.1 ((ρ.getD jd.1 none).map fun v0 => .ofPoly (v0.p.add (trips.mul jd.2)))) ρx, cs)
+
+mutual
+
 /-- The bounds of the variables after the statement, and the accumulator. -/
 def stmtBound (c : Launch) : {Γ : List Ty} → Stmt S Γ → AEnv → Acc → AEnv × Acc
   | _, .skip, ρ, acc => (ρ, acc)
@@ -378,17 +492,50 @@ def stmtBound (c : Launch) : {Γ : List Ty} → Stmt S Γ → AEnv → Acc → A
     let rt := stmtBound c t ρ (exprBound c ρ k acc).2
     let re := stmtBound c e ρ rt.2
     (joinEnv rt.1 re.1, re.2)
-  | _, .forRange lo hi body, ρ, acc =>
+  | Γ, .forRange lo hi body, ρ, acc =>
     let rl := exprBound c ρ lo acc
     let rh := exprBound c ρ hi rl.2
     -- the loop variable takes the values `lo, …, hi - 1`
     let iv := loopVar rl.1 rh.1
-    let ρh := chooseInv (fun ρ' => (stmtBound c body (iv :: ρ') (rh.2.note iv)).1.tail) ρ
+    let li := loopInv (isIntAt Γ) (tripBound rl.1 rh.1)
+      (fun ρ' => (stmtBound c body (iv :: ρ') (rh.2.note iv)).1.tail)
+      (fun j ρ' => drift c body (j + 1) (iv :: ρ')) ρ
       ((assigned body).filterMap fun j => if j = 0 then none else some (j - 1))
-    let rb := stmtBound c body (iv :: ρh) (rh.2.note iv)
-    -- the two checks the proof uses: `ρh` holds before the loop, and again after the body
-    (ρh, if entails ρ ρh && entails rb.1.tail ρh then rb.2 else { rb.2 with ok := false })
+    let rb := stmtBound c body (iv :: li.1) (rh.2.note iv)
+    -- the checks the proof uses: the invariant holds before the loop and again after the body, and the
+    -- counters change by their steps
+    (li.1,
+      if loopCheck (isIntAt Γ) (tripBound rl.1 rh.1) (fun j => drift c body (j + 1) (iv :: li.1)) ρ li.1 rb.1.tail li.2
+      then rb.2 else { rb.2 with ok := false })
   | _, .store _ i e, ρ, acc => (ρ, (exprBound c ρ e (exprBound c ρ i acc).2).2)
+
+/-- **The step of a variable**: a polynomial that bounds the magnitude of what the statement adds to the `int`
+local at the index `j`, from the bounds `ρ` of the locals; `none` when the statement assigns the local otherwise
+than by `x := x + e`, `x := e + x`, `x := x - e` (or in a loop of its own), or when a bound is missing on the
+way. -/
+def drift (c : Launch) : {Γ : List Ty} → Stmt S Γ → Nat → AEnv → Option Poly
+  | _, .skip, _, _ => some ⟨[]⟩
+  | _, .seq a b, j, ρ =>
+    let ra := stmtBound c a ρ {}
+    if ra.2.ok then
+      match drift c a j ρ, drift c b j ra.1 with
+      | some x, some y => some (x.add y)
+      | _, _ => none
+    else none
+  | _, .assign (τ := .int) v e, j, ρ => if v.idx = j then incrOf c ρ j e else some ⟨[]⟩
+  | _, .assign v _, j, _ => if v.idx = j then none else some ⟨[]⟩
+  | _, .setComp _ _ _, _, _ => some ⟨[]⟩
+  | _, .letMut e rest, j, ρ =>
+    let r := exprBound c ρ e {}
+    if r.2.ok then drift c rest (j + 1) (r.1 :: ρ) else none
+  | _, .ite _ t e, j, ρ =>
+    match drift c t j ρ, drift c e j ρ with
+    | some x, some y => some (x.cmax y)
+    | _, _ => none
+  | _, .forRange _ _ body, j, _ => if (assigned body).contains (j + 1) then none else some ⟨[]⟩
+  | _, .store _ _ _, _, _ => some ⟨[]⟩
+
+end
 
 /-- The polynomial of a good accumulator. -/
 def Acc.poly (a : Acc) : Option Poly := if a.ok then some a.hull else none

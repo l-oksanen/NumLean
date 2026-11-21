@@ -264,8 +264,8 @@ theorem Lemmas.reloc_reloc (ν : Atom → Nat) (ρ1 ρ2 : Env R Γ) : reloc (rel
     · rename_i hl; simp [reloc, hl]
 
 /-- The `int` at a later position of an environment is the one of its tail. -/
-theorem Lemmas.intAt_succ {σ : Ty} (ρ : Env R (σ :: Γ)) (j : Nat) : ρ.intAt (j + 1) = Env.intAt ρ.2 j := by
-  cases σ <;> rfl
+theorem Lemmas.intAt_succ {σ : Ty} (ρ : Env R (σ :: Γ)) (j : Nat) : ρ.intAt (j + 1) = Env.intAt ρ.2 j :=
+  Bound.Lemmas.intAt_succ ρ j
 
 /-- **With one more local**, the valuation read from the environment is, off the atom of the new local, the one
 read from its tail. -/
@@ -318,29 +318,14 @@ theorem Lemmas.reloc_congr (ν : Atom → Nat) {ρ ρ' : Env R Γ} (h : ∀ j, �
     rw [h]
 
 /-- A component of a small array changes no `int` value. -/
-theorem Lemmas.intAt_set_arr : {Γ : List Ty} → {r : Rank} → {sh : Shape r} → (x : Var Γ (.arr sh)) →
-    (y : SmallTensor R sh) → (ρ : Env R Γ) → (j : Nat) → (ρ.set x y).intAt j = ρ.intAt j
-  | _ :: _, _, _, .here, _, _, j => by cases j <;> rfl
-  | σ :: _, _, _, .there x, y, ρ, j => by
-    cases j with
-    | zero => cases σ <;> rfl
-    | succ j =>
-      have := Lemmas.intAt_set_arr x y ρ.2 j
-      cases σ <;> exact this
+theorem Lemmas.intAt_set_arr {Γ : List Ty} {r : Rank} {sh : Shape r} (x : Var Γ (.arr sh))
+    (y : SmallTensor R sh) (ρ : Env R Γ) (j : Nat) : (ρ.set x y).intAt j = ρ.intAt j :=
+  Bound.Lemmas.intAt_set_arr x y ρ j
 
 /-- An assignment changes the `int` value at the position of its variable only. -/
-theorem Lemmas.intAt_set : {Γ : List Ty} → {τ : Ty} → (x : Var Γ τ) → (y : τ.denote R) → (ρ : Env R Γ) → (j : Nat) →
-    j ≠ x.idx → (ρ.set x y).intAt j = ρ.intAt j
-  | σ :: _, _, .here, _, _, j, h => by
-    cases j with
-    | zero => exact absurd rfl h
-    | succ j => cases σ <;> rfl
-  | σ :: _, _, .there x, y, ρ, j, h => by
-    cases j with
-    | zero => cases σ <;> rfl
-    | succ j =>
-      have := Lemmas.intAt_set x y ρ.2 j (by simpa [Var.idx] using h)
-      cases σ <;> exact this
+theorem Lemmas.intAt_set {Γ : List Ty} {τ : Ty} (x : Var Γ τ) (y : τ.denote R) (ρ : Env R Γ) (j : Nat)
+    (h : j ≠ x.idx) : (ρ.set x y).intAt j = ρ.intAt j :=
+  Bound.Lemmas.intAt_set x y ρ j h
 
 /-- The position of a variable is one of its context. -/
 theorem Lemmas.idx_lt : {Γ : List Ty} → {τ : Ty} → (x : Var Γ τ) → x.idx < Γ.length
@@ -355,54 +340,14 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 
 /-- A position that the tail of a statement under one more local does not assign. -/
 theorem Lemmas.succ_not_mem_assigned {l : List Nat} {j : Nat}
-    (h : j ∉ l.filterMap fun j => if j = 0 then none else some (j - 1)) : j + 1 ∉ l := fun hm =>
-  h (List.mem_filterMap.mpr ⟨j + 1, hm, by simp⟩)
+    (h : j ∉ l.filterMap fun j => if j = 0 then none else some (j - 1)) : j + 1 ∉ l :=
+  Bound.Lemmas.succ_not_mem_assigned h
 
 /-- **A statement changes only the locals it assigns**: the `int` value at a position that is not one of
 `Bound.assigned` is the same after the statement. -/
-theorem Lemmas.intAt_eval (c : Ctx R S) {Γ : List Ty} (s : Stmt S Γ) :
-    ∀ (ρ : Env R Γ) (j : Nat), j ∉ Bound.assigned s → (s.eval c ρ).intAt j = ρ.intAt j := by
-  induction s with
-  | skip => intro ρ j _; rfl
-  | seq a b iha ihb =>
-    intro ρ j h
-    simp only [Bound.assigned, List.mem_append, not_or] at h
-    show (b.eval c (a.eval c ρ)).intAt j = _
-    rw [ihb _ j h.2, iha ρ j h.1]
-  | assign v e =>
-    intro ρ j h
-    simp only [Bound.assigned, List.mem_singleton] at h
-    exact Lemmas.intAt_set v _ ρ j h
-  | setComp v k e =>
-    intro ρ j h
-    simp only [Bound.assigned, List.mem_singleton] at h
-    exact Lemmas.intAt_set v _ ρ j h
-  | letMut e rest ih =>
-    intro ρ j h
-    have := ih (e.eval c ρ, ρ) (j + 1) (Lemmas.succ_not_mem_assigned h)
-    rw [Lemmas.intAt_succ, Lemmas.intAt_succ] at this
-    exact this
-  | ite k t e iht ihe =>
-    intro ρ j h
-    simp only [Bound.assigned, List.mem_append, not_or] at h
-    show (bif k.eval c ρ then t.eval c ρ else e.eval c ρ).intAt j = _
-    cases k.eval c ρ
-    · exact ihe ρ j h.2
-    · exact iht ρ j h.1
-  | forRange lo hi body ih =>
-    intro ρ j h
-    have h' := Lemmas.succ_not_mem_assigned h
-    show (forLoop (lo.eval c ρ) (hi.eval c ρ - lo.eval c ρ).toNat (fun i ρ => (body.eval c (i, ρ)).2) ρ).intAt j = _
-    generalize (hi.eval c ρ - lo.eval c ρ).toNat = n
-    induction n with
-    | zero => rfl
-    | succ n ihn =>
-      rw [KernelLang.Lemmas.forLoop_succ]
-      have := ih ((lo.eval c ρ + (n : Int) : Int), forLoop (lo.eval c ρ) n (fun i ρ => (body.eval c (i, ρ)).2) ρ)
-        (j + 1) h'
-      rw [Lemmas.intAt_succ, Lemmas.intAt_succ] at this
-      rw [this, ihn]
-  | store b i e => intro ρ j _; rfl
+theorem Lemmas.intAt_eval (c : Ctx R S) {Γ : List Ty} (s : Stmt S Γ) (ρ : Env R Γ) (j : Nat)
+    (h : j ∉ Bound.assigned s) : (s.eval c ρ).intAt j = ρ.intAt j :=
+  Bound.Lemmas.intAt_eval c s ρ j h
 
 /-- The body of a statement under one more local changes only the outer locals it assigns. -/
 theorem Lemmas.intAt_eval_tail (c : Ctx R S) {Γ : List Ty} {σ : Ty} (s : Stmt S (σ :: Γ)) (ρ : Env R (σ :: Γ))

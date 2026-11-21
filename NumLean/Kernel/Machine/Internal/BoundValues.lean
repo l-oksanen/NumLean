@@ -523,7 +523,164 @@ theorem Lemmas.EnvOK.join_right : {Γ : List Ty} → (a b : AEnv) → (ρ : Env 
               simp only [lift2, Option.some.injEq] at hv
               exact fun k => hv ▸ Lemmas.mem_join_right ν (h.1 vy rfl k)
 
+/-! ### The `int` value at a position, and counters -/
+
+/-- The `int` at a later position of an environment is the one of its tail. -/
+theorem Lemmas.intAt_succ {σ : Ty} {Γ : List Ty} (ρ : Env R (σ :: Γ)) (j : Nat) :
+    ρ.intAt (j + 1) = Env.intAt ρ.2 j := by
+  cases σ <;> rfl
+
+/-- The `int` at the position of an `int` variable is its value. -/
+theorem Lemmas.intAt_idx : {Γ : List Ty} → (x : Var Γ .int) → (ρ : Env R Γ) → ρ.intAt x.idx = ρ.get x
+  | _, .here, _ => rfl
+  | σ :: _, .there x, ρ => by
+    have := Lemmas.intAt_idx x ρ.2
+    cases σ <;> exact this
+
+/-- A component of a small array changes no `int` value. -/
+theorem Lemmas.intAt_set_arr : {Γ : List Ty} → {r : Rank} → {sh : Shape r} → (x : Var Γ (.arr sh)) →
+    (y : SmallTensor R sh) → (ρ : Env R Γ) → (j : Nat) → (ρ.set x y).intAt j = ρ.intAt j
+  | _ :: _, _, _, .here, _, _, j => by cases j <;> rfl
+  | σ :: _, _, _, .there x, y, ρ, j => by
+    cases j with
+    | zero => cases σ <;> rfl
+    | succ j =>
+      have := Lemmas.intAt_set_arr x y ρ.2 j
+      cases σ <;> exact this
+
+/-- An assignment changes the `int` value at the position of its variable only. -/
+theorem Lemmas.intAt_set : {Γ : List Ty} → {τ : Ty} → (x : Var Γ τ) → (y : τ.denote R) → (ρ : Env R Γ) → (j : Nat) →
+    j ≠ x.idx → (ρ.set x y).intAt j = ρ.intAt j
+  | σ :: _, _, .here, _, _, j, h => by
+    cases j with
+    | zero => exact absurd rfl h
+    | succ j => cases σ <;> rfl
+  | σ :: _, _, .there x, y, ρ, j, h => by
+    cases j with
+    | zero => cases σ <;> rfl
+    | succ j =>
+      have := Lemmas.intAt_set x y ρ.2 j (by simpa [Var.idx] using h)
+      cases σ <;> exact this
+
+/-- An assignment to an `int` variable sets the `int` value at its position. -/
+theorem Lemmas.intAt_set_self : {Γ : List Ty} → (x : Var Γ .int) → (y : Int) → (ρ : Env R Γ) →
+    (ρ.set x y).intAt x.idx = y
+  | _ :: _, .here, _, _ => rfl
+  | σ :: _, .there x, y, ρ => by
+    have := Lemmas.intAt_set_self x y ρ.2
+    cases σ <;> exact this
+
+/-- An `int` local with a bound is described by it, by its position. -/
+theorem Lemmas.EnvOK.intAt_mem : {Γ : List Ty} → (ρa : AEnv) → (ρ : Env R Γ) → (j : Nat) → EnvOK ν Γ ρa ρ →
+    isIntAt Γ j = true → (v : BV) → ρa.getD j none = some v → BV.Mem ν (ρ.intAt j) v
+  | [], _, _, _, _, hi, _, _ => by simp [isIntAt] at hi
+  | σ :: Γ, ρa, ρ, 0, h, hi, v, hv => by
+    cases σ <;> simp only [isIntAt, Bool.false_eq_true] at hi
+    exact h.1 v (Lemmas.getD_zero_eq_head hv)
+  | σ :: Γ, ρa, ρ, j + 1, h, hi, v, hv => by
+    have hi' : isIntAt Γ j = true := by cases σ <;> exact hi
+    have := Lemmas.EnvOK.intAt_mem ρa.tail ρ.2 j h.2 hi' v (by rw [← Lemmas.getD_succ_eq_tail]; exact hv)
+    rw [Lemmas.intAt_succ]
+    exact this
+
+/-- What is known of a local after forgetting another one is what was known of it. -/
+theorem Lemmas.getD_setAt_none {ρa : AEnv} {j j' : Nat} {v : BV} (h : (setAt ρa j none).getD j' none = some v) :
+    ρa.getD j' none = some v := by
+  simp only [setAt, List.getD_eq_getElem?_getD, List.getElem?_set] at h ⊢
+  split at h
+  · split at h <;> simp at h
+  · exact h
+
+/-- **A forgotten bound may be claimed again** when the local is an `int` that it describes. -/
+theorem Lemmas.EnvOK.of_setNone : {Γ : List Ty} → (ρa : AEnv) → (ρ : Env R Γ) → (j : Nat) →
+    EnvOK ν Γ (setAt ρa j none) ρ →
+    (∀ v, ρa.getD j none = some v → isIntAt Γ j = true ∧ BV.Mem ν (ρ.intAt j) v) → EnvOK ν Γ ρa ρ
+  | [], _, _, _, _, _ => trivial
+  | σ :: Γ, [], ρ, j, _, _ => Lemmas.EnvOK.nil ν ρ
+  | σ :: Γ, a :: as, ρ, 0, h, hcnd => by
+    refine ⟨?_, h.2⟩
+    rcases a with _ | v
+    · exact Lemmas.HeadOK.none ν _ _ _ (by simp)
+    · obtain ⟨hi, hm⟩ := hcnd v rfl
+      cases σ <;> simp only [isIntAt, Bool.false_eq_true] at hi
+      intro w hw
+      simp only [List.head?_cons, Option.some.injEq] at hw
+      exact hw ▸ hm
+  | σ :: Γ, a :: as, ρ, j + 1, h, hcnd => by
+    refine ⟨h.1, Lemmas.EnvOK.of_setNone as ρ.2 j ?_ (fun v hv => ?_)⟩
+    · have h2 := h.2
+      simpa [setAt] using h2
+    · obtain ⟨hi, hm⟩ := hcnd v (by simpa using hv)
+      rw [Lemmas.intAt_succ] at hm
+      exact ⟨by cases σ <;> exact hi, hm⟩
+
+/-- **The bounds of counters may be claimed** when each is an `int` that its bound describes. -/
+theorem Lemmas.EnvOK.of_dropCounters {Γ : List Ty} (ρ : Env R Γ) (cs : List (Nat × Poly)) :
+    ∀ ρa : AEnv, EnvOK ν Γ (dropCounters cs ρa) ρ →
+      (∀ jd ∈ cs, ∀ v, ρa.getD jd.1 none = some v → isIntAt Γ jd.1 = true ∧ BV.Mem ν (ρ.intAt jd.1) v) →
+      EnvOK ν Γ ρa ρ := by
+  induction cs with
+  | nil => intro ρa h _; exact h
+  | cons jd cs ih =>
+    intro ρa h hcnd
+    have h1 := ih (setAt ρa jd.1 none) h (fun jd' hjd' v hv =>
+      hcnd jd' (List.mem_cons_of_mem _ hjd') v (Lemmas.getD_setAt_none hv))
+    exact Lemmas.EnvOK.of_setNone ν ρa ρ jd.1 h1 (hcnd jd List.mem_cons_self)
+
+/-- The number of iterations of a loop is at most `tripBound` of the bounds of its ends. -/
+theorem Lemmas.toNat_le_tripBound {l h : Int} {L H : BV} (hl : BV.Mem ν l L) (hh : BV.Mem ν h H) :
+    (h - l).toNat ≤ (tripBound (some L) (some H)).eval ν := by
+  unfold tripBound
+  dsimp only
+  split
+  · rename_i i j hi hj
+    rw [Lemmas.Poly.eval_const]
+    have h1 := (hl.2.2.2 i hi).1
+    have h2 := (hh.2.2.2 j hj).2
+    omega
+  · rw [Lemmas.Poly.eval_add]
+    have h1 := hl.1; have h2 := hh.1
+    omega
+
+/-- **The bounds claimed in a loop with counters hold** at the start of the iteration number `k`, when the other
+bounds hold and every counter is within `init + k * step`: the claimed bound of a counter is at least
+`init + trips * step`. -/
+theorem Lemmas.EnvOK.of_counters {Γ : List Ty} (ρa ρh : AEnv) (cs : List (Nat × Poly)) (T : Poly) (a : Env R Γ)
+    (k : Nat) (hk : k ≤ T.eval ν)
+    (hcs : ∀ jd ∈ cs, isIntAt Γ jd.1 = true ∧ counterOK T jd.2 (ρa.getD jd.1 none) (ρh.getD jd.1 none) = true)
+    (hx : EnvOK ν Γ (dropCounters cs ρh) a)
+    (hJ : ∀ jd ∈ cs, ∀ v0, ρa.getD jd.1 none = some v0 → (a.intAt jd.1).natAbs ≤ v0.p.eval ν + k * jd.2.eval ν) :
+    EnvOK ν Γ ρh a := by
+  refine Lemmas.EnvOK.of_dropCounters ν a cs ρh hx (fun jd hjd v hv => ?_)
+  obtain ⟨hi, hok⟩ := hcs jd hjd
+  refine ⟨hi, ?_⟩
+  rcases h0 : ρa.getD jd.1 none with _ | v0
+  · rw [h0] at hok; simp [counterOK] at hok
+  · rw [h0, hv] at hok
+    simp only [counterOK, Bool.and_eq_true, Option.isNone_iff_eq_none] at hok
+    have h1 := hJ jd hjd v0 h0
+    have h2 := Lemmas.Poly.eval_le_of_le ν _ _ hok.2
+    rw [Lemmas.Poly.eval_add, Lemmas.Poly.eval_mul] at h2
+    have h3 : k * jd.2.eval ν ≤ T.eval ν * jd.2.eval ν := Nat.mul_le_mul_right _ hk
+    exact ⟨by omega, fun t ht => by rw [hok.1.1.1] at ht; simp at ht,
+      fun num t ht => by rw [hok.1.1.2] at ht; simp at ht, fun i hi' => by rw [hok.1.2] at hi'; simp at hi'⟩
+
 end Env
+
+/-- **Two loops whose iterations agree where an invariant of the iteration number holds** compute the same, and
+the invariant of the last number holds after them. -/
+theorem Lemmas.forLoop_inv_idx {α : Type} (J : Nat → α → Prop) (l : Int) (f g : Int → α → α) :
+    ∀ (cnt : Nat), (∀ k, k < cnt → ∀ a, J k a → f (l + k) a = g (l + k) a ∧ J (k + 1) (g (l + k) a)) → ∀ a0, J 0 a0 →
+      forLoop l cnt f a0 = forLoop l cnt g a0 ∧ J cnt (forLoop l cnt g a0) := by
+  intro cnt
+  induction cnt with
+  | zero => intro _ a0 h0; exact ⟨rfl, h0⟩
+  | succ n ih =>
+    intro h a0 h0
+    obtain ⟨e, j⟩ := ih (fun k hk => h k (Nat.lt_succ_of_lt hk)) a0 h0
+    obtain ⟨e', j'⟩ := h n (Nat.lt_succ_self n) _ j
+    rw [KernelLang.Lemmas.forLoop_succ, KernelLang.Lemmas.forLoop_succ, e]
+    exact ⟨e', j'⟩
 
 /-- **Two loops whose iterations agree where an invariant holds** compute the same, and the invariant holds
 after them: `f` and `g` agree at the index `l + k` on every state that satisfies `J`, and `g` keeps `J`. -/

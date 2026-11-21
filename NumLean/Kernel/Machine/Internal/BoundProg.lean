@@ -45,11 +45,8 @@ theorem Bufs.Lemmas.dimAt_idx : {Γ : List Ty} → {τ : Ty} → (b : Var Γ τ)
   | _, _, .there b, bufs, a => Bufs.Lemmas.dimAt_idx b bufs.2 a
 
 /-- The `int` at the position of an `int` variable is its value. -/
-theorem Env.Lemmas.intAt_idx : {Γ : List Ty} → (x : Var Γ .int) → (ρ : Env R Γ) → ρ.intAt x.idx = ρ.get x
-  | _, .here, _ => rfl
-  | σ :: _, .there x, ρ => by
-    have := Env.Lemmas.intAt_idx x ρ.2
-    cases σ <;> exact this
+theorem Env.Lemmas.intAt_idx {Γ : List Ty} (x : Var Γ .int) (ρ : Env R Γ) : ρ.intAt x.idx = ρ.get x :=
+  Bound.Lemmas.intAt_idx x ρ
 
 /-- The bound of the `int` parameter at a position is its atom, exactly. -/
 theorem Bound.Lemmas.paramBoundsFrom_getD : {Γ : List Ty} → (x : Var Γ .int) → (j : Nat) →
@@ -218,7 +215,7 @@ theorem Lemmas.ParamsOK.paramBounds {Γ : List Ty} (ρ : Env R Γ)
   rw [Lemmas.paramBoundsFrom_getD x 0] at hv
   simp only [Option.some.injEq] at hv
   subst hv
-  exact Lemmas.mem_ofAtom ν (by rw [hν, Nat.zero_add, Env.Lemmas.intAt_idx])
+  exact Lemmas.mem_ofAtom ν (by rw [hν, Nat.zero_add, Lemmas.intAt_idx])
 
 /-- A positive product of extents has positive extents. -/
 theorem Lemmas.pos_of_axesSize_pos : (l : List Nat) → 0 < axesSize l → ∀ j, 0 < l.getD j 1

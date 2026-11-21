@@ -34,7 +34,10 @@ Checks of `Kernel.bound` and `Kernel.width` (`NumLean/Kernel/Machine/Bound.lean`
 
 * every kernel of `Lib/` has a polynomial: the per-element kernels and the store kernels through `toKernel`, the
   work-group programs as they are;
-* a kernel that counts in a loop has none, and one that remembers a loop variable has one;
+* a kernel that remembers a loop variable has one, and so has one that counts in a loop (`init + trips * step`);
+  one that doubles a variable in a loop has none;
+* a value known without the numbers of a launch keeps its sign; a small array of integers and the result of a
+  primitive have a bound when the arguments are literal intervals;
 * `Kernel.width` gives 32-bit integers for a small launch, 64-bit ones for a launch whose indices pass `2 ^ 31`,
   and nothing for one whose indices pass `2 ^ 63`;
 * the range of a buffer of integers decides the width of a kernel that loads its indices from it;
@@ -83,9 +86,51 @@ open NumLean NumLean.KernelLang
 #guard (gemmReg 4 4 2 2 4).bound.isSome
 #guard (gemmReg 4 4 2 2 4 (v := 2)).bound.isSome
 
-/-! ### A counter has no bound; a remembered index has one -/
+/-- A kernel of one step without private variables: it stores `1` at the index `e`. -/
+def storeAt (e : Expr (wsig { params := [.int], bufs := [], outs := [.real] } [] 0) [] .int) : Kernel where
+  sig := { params := [.int], bufs := [], outs := [.real] }
+  shared := []
+  ssize := []
+  laxes := []
+  body := .step (.store .here e (.litNat 1))
 
-/-- A kernel of one step with one private `int`, for the two programs below. -/
+/-- The maximum of two integers as a primitive with a range rule on intervals (as `imaxP` of the tests of
+`Lib/`). -/
+def imaxF : FnSpec [.int, .int] .int where
+  name := "imax"
+  spec xs := if xs.1 < xs.2.1 then xs.2.1 else xs.1
+  range rs :=
+    match rs ⟨0, by decide⟩, rs ⟨1, by decide⟩ with
+    | some a, some b => some ⟨max a.lo b.lo, max a.hi b.hi⟩
+    | _, _ => none
+  range_sound := by
+    intro R _ Rt _ v rs h
+    have h0 := h ⟨0, by decide⟩
+    have h1 := h ⟨1, by decide⟩
+    rcases ha : rs ⟨0, by decide⟩ with _ | a <;> rcases hb : rs ⟨1, by decide⟩ with _ | b <;>
+      simp only [ha, hb] at h0 h1 ⊢ <;> try exact Range.Lemmas.InR.none _ _
+    have key : ∀ p q : Int, a.lo ≤ p ∧ p ≤ a.hi → b.lo ≤ q ∧ q ≤ b.hi →
+        max a.lo b.lo ≤ (if p < q then q else p) ∧ (if p < q then q else p) ≤ max a.hi b.hi := by
+      intro p q hp hq
+      split <;> omega
+    exact key _ _ h0 h1
+
+/-- The two arguments of a call of `imaxF`. -/
+def args2 {S : Sig} {Γ : List Ty} (a b : Expr S Γ .int) : (i : Fin 2) → Expr S Γ ([Ty.int, Ty.int].get i)
+  | ⟨0, _⟩ => a
+  | ⟨1, _⟩ => b
+
+/-- A kernel of one step with one private `int[3]` set to `e`, which stores `1` at the index `0`. -/
+def oneStepArr (e : Expr (wsig { params := [.int], bufs := [], outs := [.real] } [] 0) [] (.iarr h(3))) : Kernel where
+  sig := { params := [.int], bufs := [], outs := [.real] }
+  shared := []
+  ssize := []
+  laxes := []
+  body := .letMut e (.step (.store .here (.litInt 0) (.litNat 1)))
+
+/-! ### Loops: a remembered index, a counter, a doubled variable -/
+
+/-- A kernel of one step with one private `int`, for the programs below. -/
 def oneStep (s : Stmt (wsig { params := [.int], bufs := [], outs := [.real] } [] 0) [.int]) : Kernel where
   sig := { params := [.int], bufs := [], outs := [.real] }
   shared := []
@@ -93,7 +138,7 @@ def oneStep (s : Stmt (wsig { params := [.int], bufs := [], outs := [.real] } []
   laxes := []
   body := .letMut (.litInt 0) (.step s)
 
-/-- `for i in [0:n] do c := c + 1`: the counter `c` has no invariant. -/
+/-- `for i in [0:n] do c := c + 1`: a counter. -/
 def counter : Kernel :=
   oneStep (.forRange (.litInt 0) (.param (.there .here))
     (.assign (.there .here) (.ibin .add (.var (.there .here)) (.litInt 1))))
@@ -102,8 +147,82 @@ def counter : Kernel :=
 def lastIndex : Kernel :=
   oneStep (.forRange (.litInt 0) (.param (.there .here)) (.assign (.there .here) (.var .here)))
 
-#guard counter.bound.isNone
+/-- `for i in [0:n] do (if i < 3 then c := c + i * i else c := c - 2); c := 7 + c`: a counter with steps in the
+branches of an `if` and in a sequence. -/
+def counterSteps : Kernel :=
+  oneStep (.forRange (.litInt 0) (.param (.there .here))
+    (.seq
+      (.ite (.icmp .lt (.var .here) (.litInt 3))
+        (.assign (.there .here) (.ibin .add (.var (.there .here)) (.ibin .mul (.var .here) (.var .here))))
+        (.assign (.there .here) (.ibin .sub (.var (.there .here)) (.litInt 2))))
+      (.assign (.there .here) (.ibin .add (.litInt 7) (.var (.there .here))))))
+
+/-- `for i in [0:4] do c := c + 3`: a counter in a loop with literal ends, used as an index afterwards. -/
+def counterLit : Kernel :=
+  oneStep (.seq
+    (.forRange (.litInt 0) (.litInt 4) (.assign (.there .here) (.ibin .add (.var (.there .here)) (.litInt 3))))
+    (.store .here (.var .here) (.litNat 1)))
+
+/-- `for i in [0:n] do c := c + (c + 1)`: the step depends on the variable. -/
+def doubling : Kernel :=
+  oneStep (.forRange (.litInt 0) (.param (.there .here))
+    (.assign (.there .here) (.ibin .add (.var (.there .here)) (.ibin .add (.var (.there .here)) (.litInt 1)))))
+
+/-- `for i in [0:n] do c := 2 * c + 1`: not a step. -/
+def affine : Kernel :=
+  oneStep (.forRange (.litInt 0) (.param (.there .here))
+    (.assign (.there .here) (.ibin .add (.ibin .mul (.litInt 2) (.var (.there .here))) (.litInt 1))))
+
+/-- `for i in [0:n] do (for j in [0:n] do c := c + 1)`: a counter of the inner loop only. -/
+def nested : Kernel :=
+  oneStep (.forRange (.litInt 0) (.param (.there .here))
+    (.forRange (.litInt 0) (.param (.there .here))
+      (.assign (.there (.there .here)) (.ibin .add (.var (.there (.there .here))) (.litInt 1)))))
+
+/-- The polynomial of a kernel at the launch of one group with the parameter `n` and one output element. The
+polynomial is the coefficient-wise maximum of the bounds of the integers: here the greatest constant of the code,
+plus `groups + osize` (the numbers a backend addresses, `1 + 1`), plus the terms in `n`. -/
+def valAt (k : Kernel) (hp : k.sig.params = [.int]) (hb : k.sig.bufs = []) (n : Int) : Option Nat :=
+  k.bound.map fun p => p.eval (k.atoms (R := Float32) (hp ▸ (n, ())) (hb ▸ ()) [1] [1] [])
+
 #guard lastIndex.bound.isSome
+#guard counter.bound.isSome
+#guard counterSteps.bound.isSome
+#guard counterLit.bound.isSome
+#guard doubling.bound.isNone
+#guard affine.bound.isNone
+#guard nested.bound.isNone
+-- the counter of at most `n` iterations of step `1` from `0` is at most `n`, and `c + 1` at most `n + 1`
+#guard valAt counter rfl rfl 1000 == some (1000 + 1 + 2)
+#guard valAt counter rfl rfl 0 == some (0 + 1 + 2)
+-- four iterations of step `3`: the counter is at most `12`, and `c + 3` at most `15`
+#guard valAt counterLit rfl rfl 5 == some (15 + 2 + 5)
+-- a step is at most `n * n + 2 + 7` (the coefficient-wise maximum of `i * i` and `2`, then `7`), over at most `n`
+-- iterations: the counter is at most `n ^ 3 + 9 n`
+#guard valAt counterSteps rfl rfl 10 == some (10 ^ 3 + 10 ^ 2 + 9 * 10 + 9 + 2)
+#guard counter.width (R := Float32) ((1000 : Int), ()) () [1] [1] [] == some .i32
+#guard counter.width (R := Float32) ((2 ^ 40 : Int), ()) () [1] [1] [] == some .i64
+
+/-! ### Literal intervals: signs, small arrays of integers, primitives -/
+
+-- `3 - 5` is `-2`: the greatest magnitude of the kernel is `5` (it was `8`)
+#guard valAt (storeAt (.ibin .sub (.litInt 3) (.litInt 5))) rfl rfl 0 == some (5 + 2)
+-- `(3 - 5) * (0 - 4)` is `8`
+#guard valAt (storeAt (.ibin .mul (.ibin .sub (.litInt 3) (.litInt 5)) (.ibin .sub (.litInt 0) (.litInt 4)))) rfl rfl 0
+  == some (8 + 2)
+
+-- the rule is asked with the literal intervals of the arguments: `max (2 - 9) 4 = 4`, and `9` is the greatest
+#guard valAt (storeAt (.call imaxF (args2 (.ibin .sub (.litInt 2) (.litInt 9)) (.litInt 4)))) rfl rfl 0 == some (9 + 2)
+-- an argument that depends on a number of the launch has no literal interval: no polynomial
+#guard (storeAt (.call imaxF (args2 (.ibin .sub .gid (.litInt 5)) (.litInt 3)))).bound.isNone
+-- the analysis of the launch asks the rule with `[-5, groups - 6]` and `[3, 3]`
+#guard (storeAt (.call imaxF (args2 (.ibin .sub .gid (.litInt 5)) (.litInt 3)))).boundAt (R := Float32)
+  ((0 : Int), ()) () [100] [100] [] == some 100
+#guard (storeAt (.call imaxF (args2 (.ibin .sub .gid (.litInt 5)) (.litInt 3)))).widthAt (R := Float32)
+  ((0 : Int), ()) () [100] [100] [] == some .i32
+-- a small array of integers: the zero array is a literal, and so is a choice between two of them
+#guard valAt
+  (oneStepArr (.select (.icmp .lt .gid (.litInt 1)) .izero .izero)) rfl rfl 0 == some (1 + 2)
 
 /-! ### The test of a launch -/
 
