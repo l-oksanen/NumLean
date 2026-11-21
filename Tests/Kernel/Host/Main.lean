@@ -1,5 +1,6 @@
 module
 
+public import Tests.Kernel.Host.GemmTile
 public import Tests.Kernel.Host.Launch
 public import Tests.Kernel.Host.OpsRun
 public import Tests.Kernel.Host.RingRun
@@ -19,4 +20,5 @@ def main : IO Unit := do
   NumLean.Tests.KernelLang.Host.run
   NumLean.Tests.KernelLang.Host.runOps
   NumLean.Tests.KernelLang.Host.runRing
+  NumLean.Tests.KernelLang.Host.runGemmTile
   unsafe NumLean.Tests.KernelLang.Host.runInPlace

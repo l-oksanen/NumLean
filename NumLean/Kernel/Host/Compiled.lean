@@ -131,7 +131,7 @@ def noAlias (c : Compiled R) : Nat := c.k.sig.bufs.length
 
 /-- The call of the C for a verdict: with 64-bit integers for `i64`, `i64In`, with 32-bit integers otherwise;
 the build for wider vectors when there is one and the CPU that runs has them. -/
-def callOf (c : Compiled R) (v : Verdict) : Call c.k R :=
+@[specialize] def callOf (c : Compiled R) (v : Verdict) : Call c.k R :=
   let wide64 := match v with
     | .i64 | .i64In => true
     | _ => false
@@ -145,7 +145,7 @@ def callOf (c : Compiled R) (v : Verdict) : Call c.k R :=
 scalars: `Host.Plan.test` of the plan of the kernel (`Lemmas.test_eq`, `Host/CompiledLemmas.lean`). For the
 output `0` it runs the straight-line code of the kernel, when the literal it was written from is the plan (one
 comparison, at the first launch); otherwise it interprets the plan. -/
-def test (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
+@[specialize] def test (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
     (o m : Nat) : Verdict :=
   match o with
   | 0 => if c.litOK () then c.test0 params ins gdims m else (c.plan ()).test c.k params ins gdims 0 m
@@ -154,7 +154,7 @@ def test (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.b
 /-- The compiled code of `Host.Compiled.store`: one call of the C on the buffer of `init`. The result is checked
 to have the size of `init` (it has: the C returns the buffer it was given, or a copy), so no proof is forged;
 `init` is not used after the call, so that the C holds its buffer alone when the caller did. -/
-def storeImpl (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
+@[specialize] def storeImpl (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
     (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
   let n := ArrayType.size init.data
   have hn := init.size_data
@@ -207,21 +207,21 @@ path (no closure that would hold the inputs of the launch). -/
 
 /-- **The output number `o` of a launch of the compiled kernel**, from its contents `init`: the C when the test
 of the launch allows it, the semantics otherwise. -/
-def runAt (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) (o : Nat)
+@[specialize] def runAt (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) (o : Nat)
     {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
   match c.test params ins gdims o m with
   | .semantics => c.slowAt params ins gdims o init
   | v => c.store v o c.noAlias params ins gdims init
 
 /-- **The launch of the compiled kernel**: `Kernel.run` of `c.k` (`Lemmas.run_eq`, `Lemmas.run_eq_run`). -/
-def run (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat}
+@[specialize] def run (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat}
     (init : Tensor R (Fin m)) (_h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims m) :
     Tensor R (Fin m) :=
   c.runAt params ins gdims 0 init
 
 /-- **The update in place of the compiled kernel**: `Kernel.runInPlace` of `c.k` (`Lemmas.runInPlace_eq`,
 `Lemmas.runInPlace_eq_runInPlace`). The input buffer `j` is the output. -/
-def runInPlace (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
+@[specialize] def runInPlace (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
     (j : Var c.k.sig.bufs .real)
     (_h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims (ins.get j).size)
     (_hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size) :
@@ -231,7 +231,7 @@ def runInPlace (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k
   | v => c.store v 0 j.idx params ins gdims (ins.get j).tensor
 
 /-- The outputs `j, j + 1, …` of a launch of the compiled kernel, each from its contents: one pass per output. -/
-def runFrom (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) :
+@[specialize] def runFrom (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) :
     (j : Nat) → {ms : List Nat} → Outs R ms → Outs R ms
   | _, [], _ => ()
   | j, _ :: _, (t, ts) => (c.runAt params ins gdims j t, c.runFrom params ins gdims (j + 1) ts)

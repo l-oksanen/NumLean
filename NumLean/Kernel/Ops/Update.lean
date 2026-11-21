@@ -44,7 +44,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **An update of the entries of a destination layout from a row-major operand**, in place. -/
 def scatterOp {cn k : Nat} (op : Update.Op) (c : R) (P : R^[k]) (C : R^[cn]) (cmap : Layout shape h(cn))
     (hc : cmap.Injective) : R^[cn] :=
-  (scatterOpK op (Layout.grid1 cmap).dims.length).runInPlace (c, Env.ints (Layout.ints0 cmap) _)
+  (scatterOpK op (Layout.grid1 cmap).dims.length).runInPlaceWith (scatterOpK.built op _) rfl (c, Env.ints (Layout.ints0 cmap) _)
     (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) (Layout.grid1 cmap) .here
     (Update.Lemmas.scatterOpN_independent op _ c _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
     (Update.Lemmas.scatterOpN_inPlace op _ c _ _ _ _ cn)
@@ -58,7 +58,7 @@ over the normalised axes of the shape for both layouts (those of `axpyR`): the o
 layout. -/
 def mulR {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m))
     (hy : ymap.Injective) : R^[m] :=
-  (mulK (axpyGrid xmap ymap).dims.length).runInPlace ((0 : R), Env.ints (axpyInts xmap ymap) _)
+  (mulK (axpyGrid xmap ymap).dims.length).runInPlaceWith (mulK.built _) rfl ((0 : R), Env.ints (axpyInts xmap ymap) _)
     (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) (axpyGrid xmap ymap) .here
     (Update.Lemmas.scatterOp2N_independent .mul _ (0 : R) _ _ _ _ m (Lemmas.axpy_posY_inj xmap ymap hy))
     (Update.Lemmas.scatterOp2N_inPlace .mul _ (0 : R) _ _ _ _ m)

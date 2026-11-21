@@ -8,8 +8,8 @@ public import NumLean.Kernel.Ring.TensorRingOps
 /-!
 # Timings of the compiled operations on the host
 
-Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.Bench [REPS [overhead | small]]` builds and runs it. One
-thread. With `small`: **every method of `TensorRingOps`** at the sizes `n = 1, 4, 16, 64, 1000` (vectors of `n`
+Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.Bench [REPS [overhead | small | quick]]` builds and runs it. One
+thread. `quick` is `small` at `Float64` and `n = 4` only. With `small`: **every method of `TensorRingOps`** at the sizes `n = 1, 4, 16, 64, 1000` (vectors of `n`
 entries, matrices `n x n`), the compiled kernels (`Host.tensorRingOps L`) against NumLean's generic instance,
 through row-major layouts: the per-call overhead of a compiled operation. Otherwise, for `Float32` and `Float64`:
 
@@ -274,6 +274,9 @@ def main (args : List String) : IO Unit := do
   if args.drop 1 == ["overhead"] then
     overhead "Float32" Float.toFloat32 Float32.toFloat NumLean.KernelLang.Host.codes32 reps
     overhead "Float64" id id NumLean.KernelLang.Host.codes64 reps
+  else if args.drop 1 == ["quick"] then
+    overhead "Float64" id id NumLean.KernelLang.Host.codes64 reps
+    small "Float64" id id ⟨NumLean.KernelLang.Host.tensorRingOps64⟩ reps 4
   else if args.drop 1 == ["small"] then
     overhead "Float32" Float.toFloat32 Float32.toFloat NumLean.KernelLang.Host.codes32 reps
     overhead "Float64" id id NumLean.KernelLang.Host.codes64 reps

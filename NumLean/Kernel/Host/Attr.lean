@@ -43,7 +43,8 @@ and, per kernel (`B` is `X`, or `X.m<i>` for the member `i` of a family):
   test is an error there;
 * per precision `<p>` (32, 64) and integer width `<w>` (32, 64): `B.c<p>i<w>.raw`, an `extern` whose inline C is
   the text of the kernel; `B.c<p>i<w>`, the one function that contains it; `B.call<p>i<w> : Host.Call B.kernel R`,
-  the arguments read from a launch (`Host/Args.lean`) and the call;
+  the arguments read from a launch (`Host/Args.lean`; an `int` or `real` parameter by projections of the tuple of
+  the parameters) and the call;
 * `B.compiled<p> : Host.Compiled R`.
 
 With `wide := "t"` also `B.c<p>i<w>w`, a second function with the same text, compiled for the target `t` of the
@@ -156,6 +157,22 @@ def elabText (what text : String) (ty : Lean.Expr) : TermElabM Lean.Expr := do
   match Parser.runParserCategory (← getEnv) `term text with
   | .ok stx => elabAt stx ty
   | .error msg => throwError "kernel_extern: internal error: {what} is not a term: {msg}\n{text}"
+
+/-- The parameter `i` of a launch, read by projections of the tuple `params` (no walk along the types of the
+parameters at run time), when its type is `int` or `real`: the 64-bit integer of an `int`, the scalar of a
+`real`. `none` for a parameter of another type, which `Host.paramInt` and `Host.paramReal` read. -/
+def projParam? (params R : Lean.Expr) (i : Nat) (int : Bool) : MetaM (Option Lean.Expr) := do
+  try
+    let mut e := params
+    for _ in [0:i] do
+      e ← mkAppM ``Prod.snd #[e]
+    e ← mkAppM ``Prod.fst #[e]
+    let ty ← whnfD (← inferType e)
+    if int then
+      if ty.isConstOf ``Int then return some (mkApp (mkConst ``Int64.ofInt) e) else return none
+    else
+      if ← isDefEq ty R then return some e else return none
+  catch _ => return none
 
 /-- A precision: its constructor of `Prec`, its scalar type, and its tag in the names. -/
 structure PrecInfo where
@@ -286,8 +303,14 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
             | .dim i a => mkAppM ``Host.bufDim #[Γ, ins, mkNatLit i, mkNatLit a]
             | .groups => pure (toU (mkApp (mkConst ``axesSize) gdims))
             | .gdim a => return toU (← mkAppM ``List.getD #[gdims, mkNatLit a, mkNatLit 1])
-            | .real i c => mkAppM ``Host.paramReal #[ts, params, mkNatLit i, mkNatLit c]
-            | .int i c => mkAppM ``Host.paramInt #[ts, params, mkNatLit i, mkNatLit c]
+            | .real i c =>
+              match ← projParam? params R i false with
+              | some e => pure e
+              | none => mkAppM ``Host.paramReal #[ts, params, mkNatLit i, mkNatLit c]
+            | .int i c =>
+              match ← projParam? params R i true with
+              | some e => pure e
+              | none => mkAppM ``Host.paramInt #[ts, params, mkNatLit i, mkNatLit c]
             | .u32 i => mkAppM ``Host.paramU32 #[ts, params, mkNatLit i]
             | .u64 i => mkAppM ``Host.paramU64 #[ts, params, mkNatLit i]
             | .bool i => mkAppM ``Host.paramBool #[ts, params, mkNatLit i]

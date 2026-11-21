@@ -75,7 +75,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **`A := alpha x yᵀ + A` through layouts of any rank**, in place: what NumLean's `tensorGer` takes. -/
 def gerR {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout rows h(xn)) (y : R^[yn]) (ymap : Layout cols h(yn))
     (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
-  (gerK (Layout.grid1 amap).dims.length).runInPlace (alpha, Env.ints (gerInts amap) _)
+  (gerK (Layout.grid1 amap).dims.length).runInPlaceWith (gerK.built _) rfl (alpha, Env.ints (gerInts amap) _)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor (Layout.gather x xmap), (AnyBuf.ofTensor (Layout.gather y ymap), ())))
     (Layout.grid1 amap) .here
     (Update.Lemmas.gerN_independent _ alpha _ _ _ _ _ an (Lemmas.ger_posA_inj amap ha))

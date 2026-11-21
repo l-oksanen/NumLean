@@ -112,7 +112,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 over the axes of the shape. -/
 def axpyR {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m))
     (hymap : ymap.Injective) : R^[m] :=
-  (axpyN (axpyGrid xmap ymap).dims.length).runInPlace (a, Env.ints (axpyInts xmap ymap) _)
+  (axpyN (axpyGrid xmap ymap).dims.length).runInPlaceWith (axpyN.built _) rfl (a, Env.ints (axpyInts xmap ymap) _)
     (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) (axpyGrid xmap ymap) .here
     (Update.Lemmas.axpyN_independent _ a _ _ _ _ m (Lemmas.axpy_posY_inj xmap ymap hymap))
     (Update.Lemmas.axpyN_inPlace _ a _ _ _ _ m)

@@ -52,7 +52,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 `tensorGemmNew` takes. -/
 def gemmNewR {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) : R^[(bs.prod (is.prod js)).numel] :=
-  gemmBatch.run ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (alpha, ()))))
+  gemmBatch.runWith gemmBatch.built rfl ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (alpha, ()))))
     (AnyBuf.ofTensor (Layout.gather A amap), (AnyBuf.ofTensor (Layout.gather B bmap), ()))
     (Fin (bs.prod (is.prod js)).numel)
 
@@ -63,7 +63,7 @@ end
 /-- `y := a * y`, every entry, in place: one launch of `scalS`. -/
 def scalAll {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
     [ArrayType Rs R] [KernelOps R] {m : Nat} (a : R) (y : R^[m]) : R^[m] :=
-  scalS.runInPlace (a, (0, (1, ()))) (AnyBuf.ofTensor y, ()) m .here
+  scalS.runInPlaceWith scalS.built rfl (a, (0, (1, ()))) (AnyBuf.ofTensor y, ()) m .here
     (Update.Lemmas.scalS_independent a 0 1 (by decide) _ m m) (Update.Lemmas.scalS_inPlace a 0 1 _ m m)
 
 /-- The register-blocked product for one matrix: blocks of `128 x 128`, `8 x 8` entries per work item, steps of

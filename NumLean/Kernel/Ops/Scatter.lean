@@ -32,14 +32,14 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- `C[cmap t] := P[t]`: the destination is not read. -/
 def scatterR {cn : Nat} (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) :
     R^[cn] :=
-  (scatterK (Layout.grid1 cmap).dims.length).run (Env.ints (Layout.ints0 cmap) _) (AnyBuf.ofTensor P, ())
+  (scatterK (Layout.grid1 cmap).dims.length).runWith (scatterK.built _) rfl (Env.ints (Layout.ints0 cmap) _) (AnyBuf.ofTensor P, ())
     (Layout.grid1 cmap) C
     (Update.Lemmas.scatterN_independent _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
 
 /-- `C[cmap t] := β * C[cmap t] + P[t]`, fused, in place. -/
 def scatterAddR {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
     (hc : cmap.Injective) : R^[cn] :=
-  (scatterAddK (Layout.grid1 cmap).dims.length).runInPlace (beta, Env.ints (Layout.ints0 cmap) _)
+  (scatterAddK (Layout.grid1 cmap).dims.length).runInPlaceWith (scatterAddK.built _) rfl (beta, Env.ints (Layout.ints0 cmap) _)
     (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) (Layout.grid1 cmap) .here
     (Update.Lemmas.scatterAddN_independent _ beta _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
     (Update.Lemmas.scatterAddN_inPlace _ beta _ _ _ _ cn)
