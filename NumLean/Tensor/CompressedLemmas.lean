@@ -114,6 +114,66 @@ theorem mk?_eq_none {k : Nat} (pointers : IndexArray (nOuter + 1)) (indices : In
     simp [h ptr idx e1 e2]
   · rfl
 
+/-! ### Folds over the stored entries
+
+A fold that keeps a predicate `P` exactly when the entry passes a test `Q` satisfies `P` at the end iff its start does and
+every stored entry passes: the folds of the checks of `Sparse/` (the symmetry check, the bounds of a defect) are
+characterised through these. -/
+
+/-- The stored positions of the segment `o` are the positions `k` with `start o ≤ k < finish o`. -/
+theorem forall_segmentPosition_iff (L : CompressedLayout X nOuter nInner) (o : Fin nOuter)
+    (P : Fin L.pattern.nnz → Prop) :
+    (∀ t : Fin (L.pattern.pointers.segmentLength o), P (L.pattern.pointers.segmentIndex o t)) ↔
+      ∀ k : Fin L.pattern.nnz, L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o → P k := by
+  have hlen := Tensor.Lemmas.Offsets.start_add_segmentLength L.pattern.pointers o
+  refine ⟨fun h k h1 h2 => ?_, fun h t => h _ ?_ ?_⟩
+  · have e : L.pattern.pointers.segmentIndex o ⟨k.1 - L.pattern.pointers.start o, by omega⟩ = k :=
+      Fin.ext (show L.pattern.pointers.start o + (k.1 - L.pattern.pointers.start o) = k.1 by omega)
+    exact e ▸ h _
+  · exact Nat.le_add_right _ _
+  · show L.pattern.pointers.start o + t.1 < _
+    omega
+
+/-- A fold over a segment satisfies `P` iff its start does and every stored entry of the segment passes `Q`, when a
+step keeps `P` iff `P` held before and the entry passes `Q`. -/
+theorem foldSegment_pred_iff (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (P : Y → Prop)
+    (Q : Fin nInner → X → Prop) (g : Y → Fin nInner → X → Y)
+    (hg : ∀ (a : Y) (n : Fin nInner) (v : X), P (g a n v) ↔ P a ∧ Q n v) (a : Y) :
+    P (L.foldSegment o a g) ↔
+      P a ∧ ∀ k : Fin L.pattern.nnz, L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
+        Q (L.pattern.indices.get k) L.values[k] := by
+  rw [CompressedLayout.foldSegment, Tensor.Offsets.foldSegment, Fin.foldl_pred_iff _ P
+    (fun t => Q (L.pattern.indices.get (L.pattern.pointers.segmentIndex o t)) L.values[L.pattern.pointers.segmentIndex o t]) (fun a t => hg _ _ _) a,
+    forall_segmentPosition_iff L o fun k => Q (L.pattern.indices.get k) L.values[k]]
+
+/-- A fold over all the stored entries satisfies `P` iff its start does and every stored entry passes `Q`, when a
+step keeps `P` iff `P` held before and the entry passes `Q`. -/
+theorem foldStored_pred_iff (L : CompressedLayout X nOuter nInner) (P : Y → Prop)
+    (Q : Fin nOuter → Fin nInner → X → Prop) (g : Y → Fin nOuter → Fin nInner → X → Y)
+    (hg : ∀ (a : Y) (o : Fin nOuter) (n : Fin nInner) (v : X), P (g a o n v) ↔ P a ∧ Q o n v) (a : Y) :
+    P (L.foldStored a g) ↔
+      P a ∧ ∀ (o : Fin nOuter) (k : Fin L.pattern.nnz), L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
+        Q o (L.pattern.indices.get k) L.values[k] :=
+  Fin.foldl_pred_iff _ P (fun o => ∀ k : Fin L.pattern.nnz, L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
+    Q o (L.pattern.indices.get k) L.values[k]) (fun a o => foldSegment_pred_iff L o P (Q o) _ (fun a n v => hg a o n v) a) a
+
+/-- A fold over the stored entries of the inner index `n` satisfies `P` iff its start does and every stored entry at the
+inner index `n` passes `Q`, when a step keeps `P` iff `P` held before and the entry passes `Q`. -/
+theorem foldInner_pred_iff (L : CompressedLayout X nOuter nInner) (n : Fin nInner) (P : Y → Prop)
+    (Q : Fin nOuter → X → Prop) (g : Y → Fin nOuter → X → Y)
+    (hg : ∀ (a : Y) (o : Fin nOuter) (v : X), P (g a o v) ↔ P a ∧ Q o v) (a : Y) :
+    P (L.foldInner n a g) ↔
+      P a ∧ ∀ (o : Fin nOuter) (k : Fin L.pattern.nnz), L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
+        L.pattern.indices.get k = n → Q o L.values[k] := by
+  unfold CompressedLayout.foldInner
+  refine Fin.foldl_pred_iff _ P (fun o => ∀ k : Fin L.pattern.nnz,
+    L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o → L.pattern.indices.get k = n → Q o L.values[k])
+    (fun a o => ?_) a
+  refine (foldSegment_pred_iff L o P (fun n' v => n' = n → Q o v) _ (fun a n' v => ?_) a)
+  by_cases h : n' = n
+  · simp only [h, ite_true, hg, forall_const]
+  · simp [h]
+
 section Sum
 
 variable {M : Type w} [AddCommMonoid M]

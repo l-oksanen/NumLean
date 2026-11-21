@@ -1,9 +1,7 @@
 module
 
-public import NumLean.Sparse.CsrMatrix
-public import NumLean.Sparse.CscMatrix
+public import NumLean.Sparse.SparseMatrixLemmas
 public import NumLean.Tensor.CompressedLemmas
-public import NumLean.Sparse.CscMatrixLemmas
 public import NumLean.Scalar.ROpsLemmas
 
 /-!
@@ -19,14 +17,14 @@ entry `L.get n o` (`Internal/Symmetry/Dispatch.lean`). This file says when that 
   mirror is checked at that position), only `(n, o)` stored (checked at that one: both entries are then equal
   to the stored value, which equals the `0` of the first), neither stored (both `0`);
 * `foldStored_mirror_eq_true_iff`: the two together, for a lawful `==`;
-* `CsrMatrix.Internal.foldStored_mirror_iff` and `CscMatrix.Internal.foldStored_mirror_iff`: the same for the
-  folds that the matrices state (`isSymmetric_eq_foldStored`), in the entries `A[(i, j)]`.
+* `SparseMatrix.Internal.foldStored_mirror_iff`: the same for the fold that a sparse matrix, by rows or by columns,
+  states (`isSymmetric_eq_foldStored`), in the entries `A[(i, j)]`.
 
 The fold of the defect, `ROps.max acc (ROps.abs (v - w))`, is described the same way through an upper bound `c`
-(`foldSegment_pred_iff`, `foldStored_pred_iff`, `forall_stored_mirror_iff` for a symmetric relation that holds at
+(`Lemmas.foldSegment_pred_iff`, `Lemmas.foldStored_pred_iff`, `forall_stored_mirror_iff` for a symmetric relation that holds at
 `(0, 0)`): at exact real scalars it is at most `c` iff `0 ≤ c` and every entry is within `c` of its mirror
 (`toReal_foldStored_max_le_iff`), so it is the sup norm of the differences over all pairs
-(`CsrMatrix.Internal.toReal_symmetryDefectFold`, `CscMatrix.Internal.toReal_symmetryDefectFold`, behind
+(`SparseMatrix.Internal.toReal_symmetryDefectFold`, behind
 `symmetryDefect_eq_norm`).
 -/
 
@@ -43,20 +41,6 @@ universe u
 variable {X : Type u} {nOuter nInner : Nat} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
 
-/-- The stored positions of the segment `o` are the positions `k` with `start o ≤ k < stop o`. -/
-theorem forall_segmentPosition_iff (L : CompressedLayout X nOuter nInner) (o : Fin nOuter)
-    (P : Fin L.pattern.nnz → Prop) :
-    (∀ t : Fin (L.pattern.pointers.segmentLength o), P (L.pattern.pointers.segmentIndex o t)) ↔
-      ∀ k : Fin L.pattern.nnz, L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o → P k := by
-  have hlen := Tensor.Lemmas.Offsets.start_add_segmentLength L.pattern.pointers o
-  refine ⟨fun h k h1 h2 => ?_, fun h t => h _ ?_ ?_⟩
-  · have e : L.pattern.pointers.segmentIndex o ⟨k.1 - L.pattern.pointers.start o, by omega⟩ = k :=
-      Fin.ext (show L.pattern.pointers.start o + (k.1 - L.pattern.pointers.start o) = k.1 by omega)
-    exact e ▸ h _
-  · exact Nat.le_add_right _ _
-  · show L.pattern.pointers.start o + t.1 < _
-    omega
-
 /-- A fold over a segment of `acc && p n v` from `acc` is `true` iff `acc` is and every stored entry of the
 segment passes `p`. -/
 theorem foldSegment_and_eq_true_iff (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (acc : Bool)
@@ -66,7 +50,7 @@ theorem foldSegment_and_eq_true_iff (L : CompressedLayout X nOuter nInner) (o : 
         p (L.pattern.indices.get k) L.values[k] = true := by
   rw [CompressedLayout.foldSegment, Tensor.Offsets.foldSegment, Fin.foldl_eq_true_iff _ (fun t => p (L.pattern.indices.get (L.pattern.pointers.segmentIndex o t))
     L.values[L.pattern.pointers.segmentIndex o t] = true) (fun a t => Iff.of_eq (Bool.and_eq_true _ _)) acc,
-    forall_segmentPosition_iff L o fun k => p (L.pattern.indices.get k) L.values[k] = true]
+    Lemmas.forall_segmentPosition_iff L o fun k => p (L.pattern.indices.get k) L.values[k] = true]
 
 /-- A fold over all the stored entries of `acc && p o n v` from `true` is `true` iff every stored entry passes
 `p`. -/
@@ -79,29 +63,6 @@ theorem foldStored_and_eq_true_iff (L : CompressedLayout X nOuter nInner)
     L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o → p o (L.pattern.indices.get k) L.values[k] = true)
     (fun a o => foldSegment_and_eq_true_iff L o a (p o)) true]
   simp
-
-/-- A fold over a segment satisfies `P` iff its start does and every stored entry of the segment passes `Q`, when a
-step keeps `P` iff `P` held before and the entry passes `Q`. -/
-theorem foldSegment_pred_iff {Y : Type*} (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (P : Y → Prop)
-    (Q : Fin nInner → X → Prop) (g : Y → Fin nInner → X → Y)
-    (hg : ∀ (a : Y) (n : Fin nInner) (v : X), P (g a n v) ↔ P a ∧ Q n v) (a : Y) :
-    P (L.foldSegment o a g) ↔
-      P a ∧ ∀ k : Fin L.pattern.nnz, L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
-        Q (L.pattern.indices.get k) L.values[k] := by
-  rw [CompressedLayout.foldSegment, Tensor.Offsets.foldSegment, Fin.foldl_pred_iff _ P
-    (fun t => Q (L.pattern.indices.get (L.pattern.pointers.segmentIndex o t)) L.values[L.pattern.pointers.segmentIndex o t]) (fun a t => hg _ _ _) a,
-    forall_segmentPosition_iff L o fun k => Q (L.pattern.indices.get k) L.values[k]]
-
-/-- A fold over all the stored entries satisfies `P` iff its start does and every stored entry passes `Q`, when a
-step keeps `P` iff `P` held before and the entry passes `Q`. -/
-theorem foldStored_pred_iff {Y : Type*} (L : CompressedLayout X nOuter nInner) (P : Y → Prop)
-    (Q : Fin nOuter → Fin nInner → X → Prop) (g : Y → Fin nOuter → Fin nInner → X → Y)
-    (hg : ∀ (a : Y) (o : Fin nOuter) (n : Fin nInner) (v : X), P (g a o n v) ↔ P a ∧ Q o n v) (a : Y) :
-    P (L.foldStored a g) ↔
-      P a ∧ ∀ (o : Fin nOuter) (k : Fin L.pattern.nnz), L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
-        Q o (L.pattern.indices.get k) L.values[k] :=
-  Fin.foldl_pred_iff _ P (fun o => ∀ k : Fin L.pattern.nnz, L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
-    Q o (L.pattern.indices.get k) L.values[k]) (fun a o => foldSegment_pred_iff L o P (Q o) _ (fun a n v => hg a o n v) a) a
 
 variable [Zero X]
 
@@ -171,51 +132,42 @@ theorem foldStored_mirror_eq_true_iff {n : Nat} (L : CompressedLayout X n n) :
 
 end CompressedLayout.Internal
 
-namespace CsrMatrix.Internal
+namespace SparseMatrix.Internal
 
 universe v
 
-variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type v} {nI : Nat} [IndexType I nI]
-  [Zero R] [BEq R] [LawfulBEq R]
+variable {o : SparseMatrix.Orientation} {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type v}
+  {nI : Nat} [IndexType I nI] [Zero R] [BEq R] [LawfulBEq R]
 
-/-- The fold of `isSymmetric` of a CSR matrix is `true` iff `A[(i, j)] = A[(j, i)]` for every `i` and `j`. -/
-theorem foldStored_mirror_iff (A : CsrMatrix R I I) :
-    (A.layout.foldStored true fun acc i j v => acc && v == A[((fromFin j : I), (fromFin i : I))]) = true ↔
+/-- The fold of `isSymmetric` of a sparse matrix, by rows or by columns, is `true` iff `A[(i, j)] = A[(j, i)]` for
+every `i` and `j`. -/
+theorem foldStored_mirror_iff (A : SparseMatrix o R I I) :
+    (A.foldStored true fun acc i j v => acc && v == A[((j : I), (i : I))]) = true ↔
       ∀ i j : I, A[(i, j)] = A[(j, i)] := by
-  have e : (fun (acc : Bool) (i j : Fin nI) (v : R) => acc && v == A[((fromFin j : I), (fromFin i : I))]) =
-      fun acc i j v => acc && v == A.layout.get j i := by
-    funext acc i j v
-    simp only [CsrMatrix.Lemmas.getElem_eq_get, CsrMatrix.get, IndexType.toFin_fromFin]
-  rw [e, CompressedLayout.Internal.foldStored_mirror_eq_true_iff]
-  refine ⟨fun h i j => h (toFin i) (toFin j), fun h o m => ?_⟩
-  have := h (fromFin o) (fromFin m)
-  simpa only [CsrMatrix.Lemmas.getElem_eq_get, CsrMatrix.get, IndexType.toFin_fromFin] using this
+  unfold SparseMatrix.foldStored
+  cases o
+  · have e : (fun (acc : Bool) (a b : Fin nI) (v : R) => acc && v == A[((fromFin b : I), (fromFin a : I))]) =
+        fun acc a b v => acc && v == A.layout.get b a := by
+      funext acc a b v
+      simp only [SparseMatrix.Lemmas.getElem_eq_get, SparseMatrix.get, IndexType.toFin_fromFin]
+    refine Iff.trans (Iff.of_eq (congrArg (· = true) (congrArg (fun f => A.layout.foldStored true f) e))) ?_
+    rw [CompressedLayout.Internal.foldStored_mirror_eq_true_iff]
+    refine ⟨fun h i j => h (toFin i) (toFin j), fun h a b => ?_⟩
+    have := h (fromFin a) (fromFin b)
+    simpa only [SparseMatrix.Lemmas.getElem_eq_get, SparseMatrix.get, IndexType.toFin_fromFin] using this
+  · have e : (fun (acc : Bool) (a b : Fin nI) (v : R) => acc && v == A[((fromFin a : I), (fromFin b : I))]) =
+        fun acc a b v => acc && v == A.layout.get b a := by
+      funext acc a b v
+      simp only [SparseMatrix.Lemmas.getElem_eq_get, SparseMatrix.get, IndexType.toFin_fromFin]
+    refine Iff.trans (Iff.of_eq (congrArg (· = true) (congrArg (fun f => A.layout.foldStored true f) e))) ?_
+    rw [CompressedLayout.Internal.foldStored_mirror_eq_true_iff]
+    refine ⟨fun h i j => ?_, fun h a b => ?_⟩
+    · have := h (toFin j) (toFin i)
+      simpa only [SparseMatrix.Lemmas.getElem_eq_get, SparseMatrix.get, IndexType.toFin_fromFin] using this
+    · have := h (fromFin b) (fromFin a)
+      simpa only [SparseMatrix.Lemmas.getElem_eq_get, SparseMatrix.get, IndexType.toFin_fromFin] using this
 
-end CsrMatrix.Internal
-
-namespace CscMatrix.Internal
-
-universe v
-
-variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type v} {nI : Nat} [IndexType I nI]
-  [Zero R] [BEq R] [LawfulBEq R]
-
-/-- The fold of `isSymmetric` of a CSC matrix is `true` iff `A[(i, j)] = A[(j, i)]` for every `i` and `j`. -/
-theorem foldStored_mirror_iff (A : CscMatrix R I I) :
-    (A.layout.foldStored true fun acc o n v => acc && v == A[((fromFin o : I), (fromFin n : I))]) = true ↔
-      ∀ i j : I, A[(i, j)] = A[(j, i)] := by
-  have e : (fun (acc : Bool) (o n : Fin nI) (v : R) => acc && v == A[((fromFin o : I), (fromFin n : I))]) =
-      fun acc o n v => acc && v == A.layout.get n o := by
-    funext acc o n v
-    simp only [CscMatrix.Lemmas.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin]
-  rw [e, CompressedLayout.Internal.foldStored_mirror_eq_true_iff]
-  refine ⟨fun h i j => ?_, fun h o m => ?_⟩
-  · have := h (toFin j) (toFin i)
-    simpa only [CscMatrix.Lemmas.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin] using this
-  · have := h (fromFin m) (fromFin o)
-    simpa only [CscMatrix.Lemmas.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin] using this
-
-end CscMatrix.Internal
+end SparseMatrix.Internal
 
 /-! ### The symmetry defect at exact real scalars
 
@@ -234,7 +186,7 @@ variable {X : Type} {Ks : Type} {K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] 
 theorem toReal_foldStored_max_le_iff {n : Nat} (L : CompressedLayout X n n) (c : ℝ) :
     toReal (L.foldStored 0 fun acc o m v => ROps.max acc (ROps.abs (v - L.get m o))) ≤ c ↔
       0 ≤ c ∧ ∀ o m : Fin n, |toReal (L.get o m) - toReal (L.get m o)| ≤ c := by
-  rw [foldStored_pred_iff L (fun acc => toReal acc ≤ c) (fun o m v => |toReal v - toReal (L.get m o)| ≤ c) _
+  rw [Lemmas.foldStored_pred_iff L (fun acc => toReal acc ≤ c) (fun o m v => |toReal v - toReal (L.get m o)| ≤ c) _
     (fun a o m v => by
       simp only [LawfulROps.toReal_max, LawfulROps.toReal_abs, LawfulROps.toReal_sub, max_le_iff]) 0,
     LawfulRCOps.toReal_zero (K := X)]
@@ -245,68 +197,55 @@ end CompressedLayout.Internal
 
 universe v
 
-namespace CsrMatrix.Internal
+namespace SparseMatrix.Internal
 
-variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type v} {nI : Nat} [IndexType I nI]
-  [ROps R] [ToReal R] [LawfulROps R]
+variable {o : SparseMatrix.Orientation} {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type v}
+  {nI : Nat} [IndexType I nI] [ROps R] [ToReal R] [LawfulROps R]
 
-/-- The fold of `symmetryDefect` of a CSR matrix, at exact real scalars, is the sup norm of the differences
-`toReal A[i, j] - toReal A[j, i]` over all pairs. -/
-theorem toReal_symmetryDefectFold [Fintype I] (A : CsrMatrix R I I) :
-    toReal (A.layout.foldStored 0 fun acc i j v =>
-        ROps.max acc (ROps.abs (v - A[(fromFin j : I), (fromFin i : I)]))) =
+/-- The fold of `symmetryDefect` of a sparse matrix, by rows or by columns, at exact real scalars, is the sup norm of the
+differences `toReal A[i, j] - toReal A[j, i]` over all pairs. -/
+theorem toReal_symmetryDefectFold [Fintype I] (A : SparseMatrix o R I I) :
+    toReal (A.foldStored 0 fun acc i j v => ROps.max acc (ROps.abs (v - A[((j : I), (i : I))]))) =
       ‖fun ij : I × I => toReal (A[ij.1, ij.2]) - toReal (A[ij.2, ij.1])‖ := by
-  have e : (fun (acc : R) (i j : Fin nI) (v : R) =>
-      ROps.max acc (ROps.abs (v - A[(fromFin j : I), (fromFin i : I)]))) =
-      fun acc i j v => ROps.max acc (ROps.abs (v - A.layout.get j i)) := by
-    funext acc i j v
-    simp only [CsrMatrix.Lemmas.getElem_eq_get, CsrMatrix.get, IndexType.toFin_fromFin]
-  rw [e]
-  refine eq_of_forall_ge_iff fun c => (CompressedLayout.Internal.toReal_foldStored_max_le_iff A.layout c).trans ?_
-  constructor
-  · rintro ⟨hc, h⟩
-    refine (pi_norm_le_iff_of_nonneg hc).2 fun ij => ?_
-    rw [Real.norm_eq_abs]
-    simpa only [CsrMatrix.Lemmas.getElem_eq_get, CsrMatrix.get] using h (toFin ij.1) (toFin ij.2)
-  · intro h
-    have hc := (norm_nonneg _).trans h
-    refine ⟨hc, fun o m => ?_⟩
-    have := (pi_norm_le_iff_of_nonneg hc).1 h ((fromFin o : I), (fromFin m : I))
-    rw [Real.norm_eq_abs] at this
-    simpa only [CsrMatrix.Lemmas.getElem_eq_get, CsrMatrix.get, IndexType.toFin_fromFin] using this
+  unfold SparseMatrix.foldStored
+  cases o
+  · have e : (fun (acc : R) (a b : Fin nI) (v : R) =>
+        ROps.max acc (ROps.abs (v - A[((fromFin b : I), (fromFin a : I))]))) =
+        fun acc a b v => ROps.max acc (ROps.abs (v - A.layout.get b a)) := by
+      funext acc a b v
+      simp only [SparseMatrix.Lemmas.getElem_eq_get, SparseMatrix.get, IndexType.toFin_fromFin]
+    refine Eq.trans (congrArg (fun f => toReal (A.layout.foldStored 0 f)) e) ?_
+    refine eq_of_forall_ge_iff fun c => (CompressedLayout.Internal.toReal_foldStored_max_le_iff A.layout c).trans ?_
+    constructor
+    · rintro ⟨hc, h⟩
+      refine (pi_norm_le_iff_of_nonneg hc).2 fun ij => ?_
+      rw [Real.norm_eq_abs]
+      simpa only [SparseMatrix.Lemmas.getElem_eq_get, SparseMatrix.get] using h (toFin ij.1) (toFin ij.2)
+    · intro h
+      have hc := (norm_nonneg _).trans h
+      refine ⟨hc, fun a b => ?_⟩
+      have := (pi_norm_le_iff_of_nonneg hc).1 h ((fromFin a : I), (fromFin b : I))
+      rw [Real.norm_eq_abs] at this
+      simpa only [SparseMatrix.Lemmas.getElem_eq_get, SparseMatrix.get, IndexType.toFin_fromFin] using this
+  · have e : (fun (acc : R) (a b : Fin nI) (v : R) =>
+        ROps.max acc (ROps.abs (v - A[((fromFin a : I), (fromFin b : I))]))) =
+        fun acc a b v => ROps.max acc (ROps.abs (v - A.layout.get b a)) := by
+      funext acc a b v
+      simp only [SparseMatrix.Lemmas.getElem_eq_get, SparseMatrix.get, IndexType.toFin_fromFin]
+    refine Eq.trans (congrArg (fun f => toReal (A.layout.foldStored 0 f)) e) ?_
+    refine eq_of_forall_ge_iff fun c => (CompressedLayout.Internal.toReal_foldStored_max_le_iff A.layout c).trans ?_
+    constructor
+    · rintro ⟨hc, h⟩
+      refine (pi_norm_le_iff_of_nonneg hc).2 fun ij => ?_
+      rw [Real.norm_eq_abs]
+      simpa only [SparseMatrix.Lemmas.getElem_eq_get, SparseMatrix.get] using h (toFin ij.2) (toFin ij.1)
+    · intro h
+      have hc := (norm_nonneg _).trans h
+      refine ⟨hc, fun a b => ?_⟩
+      have := (pi_norm_le_iff_of_nonneg hc).1 h ((fromFin b : I), (fromFin a : I))
+      rw [Real.norm_eq_abs] at this
+      simpa only [SparseMatrix.Lemmas.getElem_eq_get, SparseMatrix.get, IndexType.toFin_fromFin] using this
 
-end CsrMatrix.Internal
-
-namespace CscMatrix.Internal
-
-variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type v} {nI : Nat} [IndexType I nI]
-  [ROps R] [ToReal R] [LawfulROps R]
-
-/-- The fold of `symmetryDefect` of a CSC matrix, at exact real scalars, is the sup norm of the differences
-`toReal A[i, j] - toReal A[j, i]` over all pairs. -/
-theorem toReal_symmetryDefectFold [Fintype I] (A : CscMatrix R I I) :
-    toReal (A.layout.foldStored 0 fun acc o n v =>
-        ROps.max acc (ROps.abs (v - A[(fromFin o : I), (fromFin n : I)]))) =
-      ‖fun ij : I × I => toReal (A[ij.1, ij.2]) - toReal (A[ij.2, ij.1])‖ := by
-  have e : (fun (acc : R) (o n : Fin nI) (v : R) =>
-      ROps.max acc (ROps.abs (v - A[(fromFin o : I), (fromFin n : I)]))) =
-      fun acc o n v => ROps.max acc (ROps.abs (v - A.layout.get n o)) := by
-    funext acc o n v
-    simp only [CscMatrix.Lemmas.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin]
-  rw [e]
-  refine eq_of_forall_ge_iff fun c => (CompressedLayout.Internal.toReal_foldStored_max_le_iff A.layout c).trans ?_
-  constructor
-  · rintro ⟨hc, h⟩
-    refine (pi_norm_le_iff_of_nonneg hc).2 fun ij => ?_
-    rw [Real.norm_eq_abs]
-    simpa only [CscMatrix.Lemmas.getElem_eq_get, CscMatrix.get] using h (toFin ij.2) (toFin ij.1)
-  · intro h
-    have hc := (norm_nonneg _).trans h
-    refine ⟨hc, fun o m => ?_⟩
-    have := (pi_norm_le_iff_of_nonneg hc).1 h ((fromFin m : I), (fromFin o : I))
-    rw [Real.norm_eq_abs] at this
-    simpa only [CscMatrix.Lemmas.getElem_eq_get, CscMatrix.get, IndexType.toFin_fromFin] using this
-
-end CscMatrix.Internal
+end SparseMatrix.Internal
 
 end NumLean

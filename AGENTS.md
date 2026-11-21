@@ -210,19 +210,17 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
 - `Sparse/`: Sparse: sparse vectors, tensors and matrices
   - `Sparse/Compressed.lean`: The compressed layout read as sparse vectors
   - `Sparse/CooTensor.lean`: `CooTensor X I`: a list of entries (index, value), duplicates allowed
-  - `Sparse/CscMatrix.lean`: `CscMatrix X I J`: a matrix in compressed sparse column layout
-  - `Sparse/CsrMatrix.lean`: `CsrMatrix X I J`: a matrix in compressed sparse row layout
   - `Sparse/LinAlg.lean`: Products of sparse matrices
   - `Sparse/Operations.lean`: Operations on sparse matrices
+  - `Sparse/SparseMatrix.lean`: `SparseMatrix o X I J`: a matrix in compressed sparse layout, by rows or by columns
   - `Sparse/SparseVector.lean`: `SparseVector X I`: a vector with stored entries at some of its positions
   - `Sparse/Bridge/`: tier 2, 2 files
   - `Sparse/Internal/`: tier 3, 41 files
     - `Sparse/Internal/BlockProduct/`: tier 3, 1 file
     - `Sparse/Internal/Compressed/`: tier 3, 6 files
     - `Sparse/Internal/CooTensor/`: tier 3, 4 files
-    - `Sparse/Internal/CscMatrix/`: tier 3, 1 file
-    - `Sparse/Internal/CsrMatrix/`: tier 3, 1 file
     - `Sparse/Internal/Diagonal/`: tier 3, 3 files
+    - `Sparse/Internal/SparseMatrix/`: tier 3, 2 files
     - `Sparse/Internal/SparseVector/`: tier 3, 14 files
     - `Sparse/Internal/Submatrix/`: tier 3, 7 files
     - `Sparse/Internal/Symmetry/`: tier 3, 4 files

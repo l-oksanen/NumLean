@@ -240,6 +240,44 @@ theorem getElem_toDense_transpose [Zero X] [Add X] (x : CooTensor X (I × J)) (j
   exact congrArg (fun f => Fin.foldl x.nnz f 0)
     (funext fun acc => funext fun k => if_congr (key k) rfl rfl)
 
+/-- The number of positions of `compress x` is the number of positions of `I` that have an entry of `x`. -/
+theorem nnz_compress_eq_card [Zero X] [Add X] (x : CooTensor X I) :
+    (compress x).nnz = (Finset.univ.filter fun q : Fin nI => ∃ k : Fin x.nnz, x.indices.table[k] = q.1).card := by
+  have h : (compress x).nnz = (Finset.univ.filter fun q : Fin nI =>
+      decide (∃ k : Fin x.nnz, x.indices.table[k] = q.1) = true).card := by
+    with_unfolding_all exact SparseVector.Lemmas.Pattern.nnz_filter _
+  rw [h]
+  simp only [decide_eq_true_eq]
+
+/-- Exchanging the two components of the indices keeps the number of distinct positions: the positions of
+`compress x.transpose` are the swapped positions of those of `compress x`. -/
+theorem nnz_compress_transpose [Zero X] [Add X] (x : CooTensor X (I × J)) :
+    (compress x.transpose).nnz = (compress x).nnz := by
+  rw [nnz_compress_eq_card, nnz_compress_eq_card]
+  refine Finset.card_bij (fun q _ => (⟨NumLean.Internal.swapPosition nJ nI q.1,
+      NumLean.Internal.swapPosition_lt q.2⟩ : Fin (nI * nJ))) (fun q hq => ?_) (fun q hq q' hq' e => ?_)
+    (fun p hp => ?_)
+  · obtain ⟨k, hk⟩ := (Finset.mem_filter.1 hq).2
+    let k' : Fin x.nnz := ⟨k.1, k.2⟩
+    have e : x.transpose.indices.table[k] = NumLean.Internal.swapPosition nI nJ x.indices.table[k'] :=
+      getElem_indices_transpose x k'
+    refine Finset.mem_filter.2 ⟨Finset.mem_univ _, k', ?_⟩
+    show x.indices.table[k'] = NumLean.Internal.swapPosition nJ nI q.1
+    rw [← hk, e]
+    exact (NumLean.Internal.swapPosition_swapPosition (x.indices.bounded k')).symm
+  · apply Fin.ext
+    have := congrArg (fun r : Fin (nI * nJ) => NumLean.Internal.swapPosition nI nJ r.1) e
+    simpa only [NumLean.Internal.swapPosition_swapPosition q.2, NumLean.Internal.swapPosition_swapPosition q'.2]
+      using this
+  · obtain ⟨k, hk⟩ := (Finset.mem_filter.1 hp).2
+    let k' : Fin x.transpose.nnz := ⟨k.1, k.2⟩
+    have e : x.transpose.indices.table[k'] = NumLean.Internal.swapPosition nI nJ x.indices.table[k] :=
+      getElem_indices_transpose x k
+    refine ⟨⟨NumLean.Internal.swapPosition nI nJ p.1, NumLean.Internal.swapPosition_lt p.2⟩,
+      Finset.mem_filter.2 ⟨Finset.mem_univ _, k', ?_⟩, Fin.ext (NumLean.Internal.swapPosition_swapPosition p.2)⟩
+    show x.transpose.indices.table[k'] = NumLean.Internal.swapPosition nI nJ p.1
+    rw [e, hk]
+
 end Transpose
 
 section Sum
