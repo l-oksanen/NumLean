@@ -21,8 +21,9 @@ here is about the pattern as a whole.
   (`get_indices_segmentIndex`), an inner index that is not stored has the entry `0`
   (`get_eq_zero_of_not_mem`); the inner indices of a segment are distinct
   (`indices_get_segmentIndex_injective`).
-* For a commutative monoid the folds that add are sums over the dense entries (`foldSegment_add_eq_sum`,
-  `foldInner_add_eq_sum`): an index that is not stored contributes `g n 0`, which is `0`.
+* For a commutative monoid the positional sums of a layout are sums over the dense entries (`sum_segmentOf_eq_sum`,
+  `sum_indices_eq_sum`): an index that is not stored contributes `g n 0`, which is `0`. They turn the segment sums of
+  the segmented operations (`Tensor/IndirectLemmas.lean`) into the entry formulas of the products.
 * Foreign code: `size_pointersBuffer`, `size_indicesBuffer`, `get_pointersBuffer`, `get_indicesBuffer`.
 * `get_zero`, `get_smul`, `get_neg`, `get_addSamePattern`: the entry follows the operation on the values,
   because an entry that is not stored is `0` and the operation fixes `0` (`HasFlatRepr.smul_zero_of_flat`, …).
@@ -178,38 +179,38 @@ theorem get_eq_zero_of_not_mem (L : CompressedLayout X nOuter nInner) (o : Fin n
     Fin.ext (show L.pattern.pointers.start o + (k.1 - L.pattern.pointers.start o) = k.1 by omega)
   exact congrArg Fin.val ((congrArg L.pattern.indices.get e).trans (Fin.ext hk))
 
-/-- A fold over a segment that adds `g n v` is the sum of `g n` at the entries of the segment `o`
-over all the inner indices: the stored ones are visited once each, and the others contribute
-`g n 0 = 0`. -/
-theorem foldSegment_add_eq_sum (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (a : M)
+/-- **The positional sum over a segment is the dense sum.** The sum of `g n v` over the stored positions `k` of the
+segment `o`, `n` the inner index and `v` the value of `k`, is the sum of `g n` at the entries `L.get o n` over all
+the inner indices: the stored ones are visited once each, and the others contribute `g n 0 = 0`. -/
+theorem sum_segmentOf_eq_sum (L : CompressedLayout X nOuter nInner) (o : Fin nOuter)
     (g : Fin nInner → X → M) (hg : ∀ n, g n 0 = 0) :
-    L.foldSegment o a (fun acc n v => acc + g n v) = a + ∑ n : Fin nInner, g n (L.get o n) := by
-  rw [foldSegment, Tensor.Offsets.foldSegment, Fin.foldl_add_eq_add_sum]
-  congr 1
+    ∑ k : Fin L.pattern.nnz with L.pattern.pointers.segmentOf k = o, g (L.pattern.indices.get k) L.values[k] =
+      ∑ n : Fin nInner, g n (L.get o n) := by
+  rw [← Tensor.Lemmas.Offsets.foldSegment_add_eq_sum L.pattern.pointers o
+    (fun k => g (L.pattern.indices.get k) L.values[k]), Tensor.Offsets.foldSegment, Fin.foldl_add_eq_add_sum,
+    zero_add]
   simp_rw [← get_indices_segmentIndex L o]
   rw [← Finset.sum_image (f := fun n => g n (L.get o n))
     fun t _ t' _ h => indices_get_segmentIndex_injective L o h]
   exact Finset.sum_subset (Finset.subset_univ _) fun n _ hn => by
     rw [get_eq_zero_of_not_mem L o n hn, hg]
 
-/-- A fold over the entries of the inner index `n` that adds `g o v` is the sum of `g o` at the
-entries `(o, n)` over all the segments. -/
-theorem foldInner_add_eq_sum (L : CompressedLayout X nOuter nInner) (n : Fin nInner) (a : M)
+/-- **The positional sum over an inner index is the dense sum.** The sum of `g o v` over the stored positions `k`
+whose inner index is `n`, `o` the segment and `v` the value of `k`, is the sum of `g o` at the entries `L.get o n` over
+all the segments. -/
+theorem sum_indices_eq_sum (L : CompressedLayout X nOuter nInner) (n : Fin nInner)
     (g : Fin nOuter → X → M) (hg : ∀ o, g o 0 = 0) :
-    L.foldInner n a (fun acc o v => acc + g o v) = a + ∑ o : Fin nOuter, g o (L.get o n) := by
-  have step : ∀ (o : Fin nOuter) (acc : M),
-      L.foldSegment o acc (fun acc' n' v => if n' = n then acc' + g o v else acc') =
-        acc + g o (L.get o n) := by
-    intro o acc
-    have e : (fun acc' n' v => if n' = n then acc' + g o v else acc') =
-        fun acc' n' v => acc' + (if n' = n then g o v else 0) := by
-      funext acc' n' v; split_ifs <;> simp
-    rw [e, foldSegment_add_eq_sum L o acc (fun n' v => if n' = n then g o v else 0)
-      (fun n' => by split_ifs <;> simp [hg]), Finset.sum_ite_eq']
-    simp
-  rw [foldInner]
-  simp_rw [step]
-  exact Fin.foldl_add_eq_add_sum nOuter a _
+    ∑ k : Fin L.pattern.nnz with L.pattern.indices.get k = n, g (L.pattern.pointers.segmentOf k) L.values[k] =
+      ∑ o : Fin nOuter, g o (L.get o n) := by
+  rw [Finset.sum_filter]
+  refine (Finset.sum_fiberwise Finset.univ L.pattern.pointers.segmentOf
+    (fun k => if L.pattern.indices.get k = n then g (L.pattern.pointers.segmentOf k) L.values[k] else 0)).symm.trans
+    (Finset.sum_congr rfl fun o _ => ?_)
+  have h := sum_segmentOf_eq_sum L o (fun n' v => if n' = n then g o v else 0) fun n' => by split_ifs <;> simp [hg]
+  rw [Finset.sum_ite_eq'] at h
+  simp only [Finset.mem_univ, ite_true] at h
+  rw [← h]
+  exact Finset.sum_congr rfl fun k hk => by rw [(Finset.mem_filter.1 hk).2]
 
 end Sum
 

@@ -32,7 +32,7 @@ end and length of a segment, the segment that holds a stored position and the bo
 * `Zero`, `SMul K`, `Neg` and `addSamePattern` act on the values and keep the pattern: `O(nnz)`, no index moves.
 
 The theorems are in `Tensor/CompressedLemmas.lean`, in `CompressedPattern.Lemmas` and `CompressedLayout.Lemmas`:
-`find_eq_some_iff`, `get_of_find_eq_some`, `get_smul`, `foldSegment_add_eq_sum`, …; those of the pointers and the
+`find_eq_some_iff`, `get_of_find_eq_some`, `get_smul`, `sum_segmentOf_eq_sum`, …; those of the pointers and the
 indices are the lemmas of `Offsets` and `LookupMap` (`Tensor/LookupLemmas.lean`). The segment loops over the
 pointers and indices are in `Tensor/Internal/Compressed/`; the search of a segment and the expansion of the positions
 are on `Offsets` (`Tensor/Internal/Offsets/`).
@@ -230,8 +230,8 @@ in increasing stored position; `foldStored L init f` folds all the stored entrie
 the loops the products and the symmetry check are stated with: the fold fixes the order of the additions, so
 at floats they are the specification of a sequential evaluation and nothing more. They are `@[specialize]`, so
 that the loops of a caller are compiled for its function `f`. For a commutative monoid the order does not matter
-and the folds that add are sums over the dense entries `L.get o n` (`Lemmas.foldSegment_add_eq_sum`,
-`Lemmas.foldInner_add_eq_sum`, in `CompressedLemmas.lean`). -/
+and the positional sums are sums over the dense entries `L.get o n` (`Lemmas.sum_segmentOf_eq_sum`,
+`Lemmas.sum_indices_eq_sum`, in `CompressedLemmas.lean`). -/
 
 section Fold
 

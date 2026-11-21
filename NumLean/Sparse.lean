@@ -11,7 +11,6 @@ public import NumLean.Sparse.CscMatrixLemmas
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CsrMatrixLemmas
 public import NumLean.Sparse.Internal.BlockProduct.Expand
-public import NumLean.Sparse.Internal.BlockProduct.FoldLaws
 public import NumLean.Sparse.Internal.Compressed.Dispatch
 public import NumLean.Sparse.Internal.Compressed.Formula
 public import NumLean.Sparse.Internal.Compressed.Kernels
@@ -29,7 +28,6 @@ public import NumLean.Sparse.Internal.CsrMatrix.Linear
 public import NumLean.Sparse.Internal.Diagonal.Dispatch
 public import NumLean.Sparse.Internal.Diagonal.Kernels
 public import NumLean.Sparse.Internal.Diagonal.KernelsSpec
-public import NumLean.Sparse.Internal.Product.FoldLaws
 public import NumLean.Sparse.Internal.SparseVector.AxpyDispatch
 public import NumLean.Sparse.Internal.SparseVector.Dot
 public import NumLean.Sparse.Internal.SparseVector.Get
@@ -86,7 +84,7 @@ Each file `X.lean` has its theorems in `XLemmas.lean` (namespace `<Type>.Lemmas`
 formula and attach the kernel by `@[csimp]` to its `…Impl`, except the products of `LinAlg.lean`, which are calls of
 the segmented operations of `Tensor/` and `SmallTensor/`. `Internal/` has a folder for each file or family
 (`Diagonal/`, `Submatrix/`, `Symmetry/`, `SparseVector/`, `CooTensor/`, `Compressed/`, `CsrMatrix/`, `CscMatrix/`, and
-the fold laws of the products in `Product/` and `BlockProduct/`), whose files are named by role: `Kernels` (the loops),
+the expansion of the blocks in `BlockProduct/`), whose files are named by role: `Kernels` (the loops),
 `KernelsSpec` (what they compute), `Dispatch` (the dispatch on the index storage and the equation), `Formula` (the
 logical definition, if not in tier 1), `FoldLaws` (folds of the layout as sums), with the family as a prefix where a
 folder has several (`MergeFormula`, `CompressDispatch`).
