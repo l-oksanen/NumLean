@@ -275,7 +275,9 @@ through `positions` (`SparseMatrix.Internal.toDense`, stated on the layout and t
    (`CsrMatrix`, `CscMatrix`, `CompressedPattern`; the two are abbrevs of `SparseMatrix .rows`/`.cols` after Phase 4; most
    `CsrMatrix.Lemmas.x`/`CscMatrix.Lemmas.x` become `SparseMatrix.Lemmas.x`, with the renames, deletions and changed statements
    listed in the Phase 4 Rule 2 table and the table of changed statements), SciLean, NumLeanOpenCL (`CLLookupMap` reads `LookupMap.table`: the 64-bit
-   buffer is `IndexArray.toBuffer UInt64`, a copy when the table is 32-bit).
+   buffer is `IndexArray.toBuffer64Wrapping`, the form without a bound hypothesis (`IndexArray.toBuffer UInt64` needs
+   `x.Bounded (IndexWord.bound UInt64)`); a copy when the table is 32-bit.) Settled: SciLeanFEM uses its own `Assembly.CSR`
+   and none of `CsrMatrix`, `CscMatrix`, `CompressedPattern`, so its bump needs nothing from this plan; the record says so.
 3. Full checks: build with no warnings, `lake test`, lint, trusted check, all five benchmarks gated, the grep of
    Rule 1 for plan references empty.
 
@@ -1809,7 +1811,7 @@ What the bump needs, file by file:
 
 The pin is older than this plan: the bump also crosses earlier changes of NumLean (the `NumLean.Data.*` and `NumLean.Interfaces.*` module paths of every import, among others), not listed here.
 
-## Phase 5 record
+## Phase 5 record [done]
 
 ### Benchmarks
 
