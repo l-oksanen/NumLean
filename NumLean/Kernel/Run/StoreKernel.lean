@@ -39,7 +39,7 @@ open NumLean.Tensor
 
 /-- The signature of the bodies of a store kernel: the slot and the destination, then the kernel's parameters; the
 kernel's buffers. -/
-def ssig (S : Sig) : Sig := { params := .int :: .int :: S.params, bufs := S.bufs }
+@[reducible] def ssig (S : Sig) : Sig := { params := .int :: .int :: S.params, bufs := S.bufs }
 
 /-- A store kernel with an output of reals. The work item `gid` has the slots `0 … count - 1`; in the slot `s` it
 stores the value `val` at the location `dest` of the output. The first two `int` parameters of a body are the slot

@@ -8,11 +8,14 @@ public import NumLean.Kernel.Lib.IVecLemmas
 public import NumLean.Kernel.Lib.Internal.GemmReg
 public import NumLean.Kernel.Lib.Internal.GemmTiled
 public import NumLean.Kernel.Lib.Internal.Reduce
+public import NumLean.Kernel.Lib.Internal.Update
 public import NumLean.Kernel.Lib.LinAlg
 public import NumLean.Kernel.Lib.Reduce
 public import NumLean.Kernel.Lib.ReduceLemmas
 public import NumLean.Kernel.Lib.ReduceRun
 public import NumLean.Kernel.Lib.UInt
+public import NumLean.Kernel.Lib.Update
+public import NumLean.Kernel.Lib.UpdateLemmas
 
 /-!
 # Lib: functions to call from kernels

@@ -117,7 +117,8 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/Reduce.lean`: Reductions: the sum and the dot product as a fixed tree
     - `Kernel/Lib/ReduceRun.lean`: The sum and the dot product on tensors
     - `Kernel/Lib/UInt.lean`: Unsigned integers with modular arithmetic: `u32` and `u64`
-    - `Kernel/Lib/Internal/`: tier 3, 3 files
+    - `Kernel/Lib/Update.lean`: Updates in place through strided layouts
+    - `Kernel/Lib/Internal/`: tier 3, 4 files
   - `Kernel/MapExpr/`: Map expressions: the tree of an element-wise map
     - `Kernel/MapExpr/Basic.lean`: `MapExpr`: the tree of an element-wise map of real scalars
     - `Kernel/MapExpr/Compile.lean`: The `compile_map` tactic

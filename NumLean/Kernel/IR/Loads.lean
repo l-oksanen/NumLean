@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.IR.Eval
+public import NumLean.Kernel.IR.KFun
 
 /-!
 # The loads of an expression and of a statement
@@ -43,6 +44,12 @@ def Expr.Loads (P : {σ : Ty} → Var S.bufs σ → Int → Prop) (c : Ctx R S) 
   | _, .select k a b => k.Loads P c ρ ∧ a.Loads P c ρ ∧ b.Loads P c ρ
   | _, .vofFn f => ∀ j, (f j).Loads P c ρ
   | _, .call _ xs => ∀ j, (xs j).Loads P c ρ
+
+/-- Every load evaluated by the arguments of a call satisfies `P` (`Prim.Lemmas.loads_call`). -/
+def EArgs.Loads (P : {σ : Ty} → Var S.bufs σ → Int → Prop) (c : Ctx R S) {Γ : List Ty} (ρ : Env R Γ) :
+    {ts : List Ty} → EArgs S Γ ts → Prop
+  | [], _ => True
+  | _ :: _, xs => xs.1.Loads P c ρ ∧ EArgs.Loads P c ρ xs.2
 
 /-- **Every load evaluated by the run of the statement from `ρ` satisfies `P`**, where the condition of a load
 may depend on the stores issued before it: `ws` are the stores issued before the statement. -/

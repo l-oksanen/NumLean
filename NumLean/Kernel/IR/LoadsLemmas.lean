@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.IR.Internal.Loads
+public import NumLean.Kernel.IR.Index
 
 /-!
 # A computation depends on its buffers only through its loads
@@ -11,6 +12,10 @@ buffers hold the same element at every index that satisfies `P`.
 * `Expr.Lemmas.eval_congr_of_loads`: when every load of `e` satisfies `P`, `e` evaluates to the same in both;
 * `Stmt.Lemmas.eval_congr_of_loads`, `Stmt.Lemmas.writes_congr_of_loads`: a statement whose loads satisfy `P`
   leaves the same locals and issues the same stores in both.
+
+* `Expr.Lemmas.loads_mono`, `Stmt.Lemmas.loads_mono`, `Body.Lemmas.loads_mono`: a weaker condition holds of the
+  same loads; `Prim.Lemmas.loads_call`, `Expr.Lemmas.loads_loadN_one`: the loads of a call of a primitive and of
+  a load at one index.
 
 So a work item that loads from a buffer only where the buffer has not changed computes what it computes from the
 unchanged buffer: the fact under an update in place (`Run/InPlace.lean`).
@@ -49,5 +54,86 @@ theorem Stmt.Lemmas.writes_congr_of_loads {P : List (Write R S.outs) → {σ : T
     {c c' : Ctx R S} (h : ∀ ws, Ctx.AgreeOn (P ws) c c') {Γ : List Ty} (s : Stmt S Γ) (ρ : Env R Γ)
     (ws : List (Write R S.outs)) (hl : s.Loads P c ρ ws) : s.writes c' ρ = s.writes c ρ :=
   (Stmt.Lemmas.congr_of_loads h s ρ ws hl).2
+
+/-! ### Weaker conditions, and the loads of the derived forms -/
+
+/-- The loads of an expression satisfy every condition that follows from one they satisfy. -/
+theorem Expr.Lemmas.loads_mono {P Q : {σ : Ty} → Var S.bufs σ → Int → Prop} {c : Ctx R S}
+    (h : ∀ {σ : Ty} (b : Var S.bufs σ) (i : Int), P b i → Q b i) {Γ : List Ty} (ρ : Env R Γ) {τ : Ty}
+    (e : Expr S Γ τ) : e.Loads P c ρ → e.Loads Q c ρ := by
+  induction e with
+  | load b i ih => intro hl; exact ⟨ih hl.1, h b _ hl.2⟩
+  | loadv b n i ih => intro hl; exact ⟨ih hl.1, fun k => h b _ (hl.2 k)⟩
+  | select k a b ihk iha ihb => intro hl; exact ⟨ihk hl.1, iha hl.2.1, ihb hl.2.2⟩
+  | vofFn f ih => intro hl j; exact ih j (hl j)
+  | call fn xs ih => intro hl j; exact ih j (hl j)
+  | var _ | param _ | gid | len _ | dim _ _ | odim _ | gaxis _ _ | litInt _ | litNat _ | litSci _ _ _
+  | litBool _ => intro _; trivial
+  | runa _ a ih | ineg a ih | not a ih | toReal a ih | vconst a ih | vuna _ a ih => intro hl; exact ih hl
+  | rbin _ a b iha ihb | ibin _ a b iha ihb | rcmp _ a b iha ihb | icmp _ a b iha ihb | and a b iha ihb
+  | or a b iha ihb | vbin _ a b iha ihb | dot a b iha ihb | comp a b iha ihb =>
+    intro hl; exact ⟨iha hl.1, ihb hl.2⟩
+
+/-- The loads of the arguments of a call, by position. -/
+theorem EArgs.Lemmas.loads_toFn {P : {σ : Ty} → Var S.bufs σ → Int → Prop} {c : Ctx R S} {Γ : List Ty} (ρ : Env R Γ) :
+    ∀ {args : List Ty} (xs : EArgs S Γ args), (∀ j, (xs.toFn j).Loads P c ρ) ↔ xs.Loads P c ρ
+  | [], _ => ⟨fun _ => trivial, fun _ j => j.elim0⟩
+  | _ :: _, xs => by
+    constructor
+    · intro h
+      exact ⟨h ⟨0, Nat.succ_pos _⟩,
+        (EArgs.Lemmas.loads_toFn ρ xs.2).mp fun j => h ⟨j.val + 1, Nat.succ_lt_succ j.isLt⟩⟩
+    · rintro ⟨h1, h2⟩ ⟨j, hj⟩
+      cases j with
+      | zero => exact h1
+      | succ j => exact (EArgs.Lemmas.loads_toFn ρ xs.2).mpr h2 ⟨j, Nat.lt_of_succ_lt_succ hj⟩
+
+/-- The loads of a call of a primitive are the loads of its arguments. -/
+theorem Prim.Lemmas.loads_call {P : {σ : Ty} → Var S.bufs σ → Int → Prop} {c : Ctx R S} {Γ : List Ty} (ρ : Env R Γ)
+    {args : List Ty} {ret : Ty} (f : Prim args ret) (xs : EArgs S Γ args) :
+    (f.call xs).Loads P c ρ ↔ xs.Loads P c ρ :=
+  EArgs.Lemmas.loads_toFn ρ xs
+
+/-- The loads of a load at one index. -/
+theorem Expr.Lemmas.loads_loadN_one {P : {σ : Ty} → Var S.bufs σ → Int → Prop} {c : Ctx R S} {Γ : List Ty}
+    (ρ : Env R Γ) {τ : Ty} (b : Var S.bufs τ) (i : Expr S Γ .int) :
+    (Expr.loadN b [i]).Loads P c ρ ↔ i.Loads P c ρ ∧ P b (i.eval c ρ) := Iff.rfl
+
+/-- The loads of a body satisfy every condition that follows from one they satisfy, when its statements issue
+conditions that do not depend on the stores (as `Body.Loads` asks). -/
+theorem Stmt.Lemmas.loads_mono {P Q : List (Write R S.outs) → {σ : Ty} → Var S.bufs σ → Int → Prop} {c : Ctx R S}
+    (h : ∀ (ws : List (Write R S.outs)) {σ : Ty} (b : Var S.bufs σ) (i : Int), P ws b i → Q ws b i)
+    {Γ : List Ty} (s : Stmt S Γ) : ∀ (ρ : Env R Γ) (ws : List (Write R S.outs)), s.Loads P c ρ ws → s.Loads Q c ρ ws := by
+  induction s with
+  | skip => intro _ _ _; trivial
+  | seq a b iha ihb => intro ρ ws hl; exact ⟨iha ρ ws hl.1, ihb _ _ hl.2⟩
+  | assign v e => intro ρ ws hl; exact Expr.Lemmas.loads_mono (h ws) ρ e hl
+  | setComp v k e =>
+    intro ρ ws hl; exact ⟨Expr.Lemmas.loads_mono (h ws) ρ k hl.1, Expr.Lemmas.loads_mono (h ws) ρ e hl.2⟩
+  | letMut e rest ih => intro ρ ws hl; exact ⟨Expr.Lemmas.loads_mono (h ws) ρ e hl.1, ih _ _ hl.2⟩
+  | ite k t e iht ihe =>
+    intro ρ ws hl
+    refine ⟨Expr.Lemmas.loads_mono (h ws) ρ k hl.1, ?_⟩
+    have h2 := hl.2
+    cases hk : k.eval c ρ with
+    | true => rw [hk] at h2; exact iht ρ ws h2
+    | false => rw [hk] at h2; exact ihe ρ ws h2
+  | forRange lo hi body ih =>
+    intro ρ ws hl
+    exact ⟨Expr.Lemmas.loads_mono (h ws) ρ lo hl.1, Expr.Lemmas.loads_mono (h ws) ρ hi hl.2.1,
+      fun j hj => ih _ _ (hl.2.2 j hj)⟩
+  | store b i e =>
+    intro ρ ws hl; exact ⟨Expr.Lemmas.loads_mono (h ws) ρ i hl.1, Expr.Lemmas.loads_mono (h ws) ρ e hl.2⟩
+
+/-- The loads of a body satisfy every condition that follows from one they satisfy. -/
+theorem Body.Lemmas.loads_mono {P Q : {σ : Ty} → Var S.bufs σ → Int → Prop} {c : Ctx R S}
+    (h : ∀ {σ : Ty} (b : Var S.bufs σ) (i : Int), P b i → Q b i) {Γ : List Ty} {τ : Ty} (b : Body S Γ τ) :
+    ∀ ρ : Env R Γ, b.Loads P c ρ → b.Loads Q c ρ := by
+  induction b with
+  | ret e => intro ρ hl; exact Expr.Lemmas.loads_mono h ρ e hl
+  | letMut e rest ih => intro ρ hl; exact ⟨Expr.Lemmas.loads_mono h ρ e hl.1, ih _ hl.2⟩
+  | seq s rest ih =>
+    intro ρ hl
+    exact ⟨Stmt.Lemmas.loads_mono (fun _ {_} b i hp => h b i hp) s ρ [] hl.1, ih _ hl.2⟩
 
 end NumLean.KernelLang
