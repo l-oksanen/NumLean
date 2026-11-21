@@ -8,11 +8,14 @@ public import NumLean.Sparse.Internal.CooTensor.CompressFormula
 public import NumLean.Sparse.CooTensorLemmas
 
 /-!
-# `CsrMatrix` through its linear pattern
+# `SparseMatrix` by rows through its linear pattern
 
-A `CsrMatrix X I J` is a `CompressedLayout`; this file reads it through its linear pattern: the entry at `(i, j)`
+A `CsrMatrix X I J` (`SparseMatrix .rows X I J`, `NumLean/Sparse/SparseMatrix.lean`) holds a `CompressedLayout` whose
+segments are the rows; this file reads such a layout through its linear pattern: the entry at `(i, j)`
 (`get_toFin_eq_getElem_toLinear`, `get_eq_values`, `get_eq_zero`) and the constructions (`get_toFin_ofLinear`,
-`toDense_ofSparseVector`).
+`toDense_ofSparseVector`). A matrix by columns is built from the rows layout of its transpose
+(`CompressedLayout.compressByInner` or the rows construction of the swapped entries), so these facts serve both
+orientations.
 -/
 
 @[expose] public section
@@ -21,7 +24,7 @@ namespace NumLean
 
 /-! ## The entry at `(i, j)`
 
-The facts behind `CsrMatrix` (`NumLean/Sparse/CsrMatrix.lean`), on a compressed layout whose outer and
+The facts behind `SparseMatrix` by rows (`NumLean/Sparse/SparseMatrix.lean`), on a compressed layout whose outer and
 inner indices are the flat indices `toFin i` and `toFin j` of two index types: the entry of the layout
 is the entry of the sparse vector over `I × J` of its linear pattern (the row-major position of `(i, j)`
 is `toFin j + nJ * toFin i`), and the entry at a stored position is its value.
@@ -60,8 +63,8 @@ end CompressedLayout.Internal
 
 /-! ## The constructions
 
-The facts behind `CsrMatrix.ofSparseVector`, `ofDense`, `ofCoo` and `toCoo`
-(`NumLean/Sparse/CsrMatrix.lean`): the entry of the layout of a linear pattern at `(toFin i, toFin j)`
+The facts behind `SparseMatrix.ofSparseVector`, `ofDense`, `ofCoo` and `toCoo`
+(`NumLean/Sparse/SparseMatrix.lean`): the entry of the layout of a linear pattern at `(toFin i, toFin j)`
 is the entry of the sparse vector over `I × J` (`get_toFin_ofLinear`), and the COO tensor of the stored
 entries of a sparse vector has the dense tensor of the vector when the flat laws of `X` hold
 (`CooTensor.Internal.toDense_ofSparseVector`): each position is stored once, so the sum there is
