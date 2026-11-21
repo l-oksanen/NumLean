@@ -29,11 +29,11 @@ namespace Reduce
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
 /-- What the general update of `gemvMatChunk` computes: `fma(A[ao + g * ar + e * ac], x[xo + e * xs], acc)`. -/
-theorem Internal.matGen_eval {d : Nat}
+theorem Internal.matGen_eval {d : Nat} {ps : List Ty}
     (lift : Var (List.replicate 5 Ty.int) .int →
-      Var (wsig (sigU (psC 5) [.real, .real]) [Ty.real] d).params .int)
-    (e : Expr (wsig (sigU (psC 5) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int)
-    (ctx : Ctx R (wsig (sigU (psC 5) [.real, .real]) [Ty.real] d)) (f : Nat → Int)
+      Var (wsig (sigU ps [.real, .real]) [Ty.real] d).params .int)
+    (e : Expr (wsig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] .int)
+    (ctx : Ctx R (wsig (sigU ps [.real, .real]) [Ty.real] d)) (f : Nat → Int)
     (hf : ∀ j (hj : j < 5), ctx.params.get (lift (ivar 5 j hj)) = f j) (a : R) (ρ : Env R [.int, .int]) :
     (matGen lift e).eval ctx (a, ρ)
       = (ROps.fma
@@ -50,11 +50,11 @@ theorem Internal.matGen_eval {d : Nat}
     rw [hf, hf]
 
 /-- The update of `gemvMatChunk` for strides `ac = 1` and `xs = 1` computes what the general update computes. -/
-theorem Internal.matFast_eval {d : Nat}
+theorem Internal.matFast_eval {d : Nat} {ps : List Ty}
     (lift : Var (List.replicate 5 Ty.int) .int →
-      Var (wsig (sigU (psC 5) [.real, .real]) [Ty.real] d).params .int)
-    (e : Expr (wsig (sigU (psC 5) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int)
-    (ctx : Ctx R (wsig (sigU (psC 5) [.real, .real]) [Ty.real] d)) (f : Nat → Int)
+      Var (wsig (sigU ps [.real, .real]) [Ty.real] d).params .int)
+    (e : Expr (wsig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] .int)
+    (ctx : Ctx R (wsig (sigU ps [.real, .real]) [Ty.real] d)) (f : Nat → Int)
     (hf : ∀ j (hj : j < 5), ctx.params.get (lift (ivar 5 j hj)) = f j) (h2 : f 2 = 1) (h4 : f 4 = 1) (a : R)
     (ρ : Env R [.int, .int]) :
     (matFast lift e).eval ctx (a, ρ)

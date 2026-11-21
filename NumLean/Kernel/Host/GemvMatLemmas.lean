@@ -11,7 +11,8 @@ The theorems about the operations of `Host/GemvMat.lean`, in the namespace `Host
 for any codes, is the operation in the order of the host of `Ops/ReduceChunk.lean`, through any instance of
 `KernelOps R`.
 
-* `gemvRowsMat_eq`: the compiled `gemvRowsMat` is `Ops.gemvRowsMat`;
+* `gemvRowsMat_eq`, `gemvNewMat_eq`, `gemvSetMat_eq`: the compiled `gemvRowsMat`, `gemvNewMat`, `gemvSetMat` are
+  `Ops.gemvRowsMat`, `Ops.gemvNewMat`, `Ops.gemvSetMat`;
 * `gemvRowsCB_eq`: the launch of `gemvChunkN4` on a buffer that is read as the gathered vector is
   `Ops.gemvRowsC`;
 * **`gemvRowsM_eq`, `gemvNewM_eq`, `gemvM_eq`**: the compiled `gemvRowsM`, `gemvNewM`, `gemvM` are
@@ -38,6 +39,25 @@ theorem Lemmas.gemvRowsMat_eq (M : MatCodes R) {I K an xn : Nat} (A : R^[an])
   split
   · exact Code.Lemmas.run64_eq_run _ _ _ _ _ _
   · exact Code.Lemmas.run64_eq_run M.gemvMatChunk4N _ _ _ _ _
+
+/-- The compiled `gemvNewMat` is `Ops.gemvNewMat`. -/
+theorem Lemmas.gemvNewMat_eq (M : MatCodes R) {I K an xn : Nat} (alpha : R) (A : R^[an])
+    (amap : Layout (.prod (.leaf I) (.leaf K)) h(an)) (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) :
+    gemvNewMat M alpha A amap x xmap zero = KernelLang.Ops.gemvNewMat alpha A amap x xmap zero := by
+  unfold gemvNewMat
+  split
+  · exact Code.Lemmas.run64_eq_run _ _ _ _ _ _
+  · exact Code.Lemmas.run64_eq_run M.gemvMatSet4N _ _ _ _ _
+
+/-- The compiled `gemvSetMat` is `Ops.gemvSetMat`. -/
+theorem Lemmas.gemvSetMat_eq (M : MatCodes R) {I K an xn yn : Nat} (alpha : R) (A : R^[an])
+    (amap : Layout (.prod (.leaf I) (.leaf K)) h(an)) (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (y : R^[yn])
+    (ymap : Layout (.leaf I) h(yn)) (hy : ymap.Injective) :
+    gemvSetMat M alpha A amap x xmap y ymap hy = KernelLang.Ops.gemvSetMat alpha A amap x xmap y ymap hy := by
+  unfold gemvSetMat
+  split
+  · exact Code.Lemmas.run64_eq_run _ _ _ _ _ _
+  · exact Code.Lemmas.run64_eq_run M.gemvMatSet4N _ _ _ _ _
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
@@ -96,8 +116,11 @@ theorem Lemmas.gemvNewM_eq (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) 
     (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn))
     (zero : R^[rows.numel]) :
     gemvNewM M L C alpha A amap x xmap zero = KernelLang.Ops.gemvNewC alpha A amap x xmap zero := by
-  unfold gemvNewM KernelLang.Ops.gemvNewC
-  rw [Lemmas.scalAll_eq, Lemmas.gemvRowsM_eq]
+  unfold gemvNewM
+  split
+  · exact (Lemmas.gemvNewMat_eq M alpha A _ x _ _).trans (KernelLang.Ops.Lemmas.gemvNewMat_eq alpha A _ x _ _)
+  · unfold KernelLang.Ops.gemvNewC
+    rw [Lemmas.scalAll_eq, Lemmas.gemvRowsCB_eq C A _ x _ _ _ fun e he => Lemmas.read_rowMajorBuf L x _ e he]
 
 /-- **The compiled `gemvM` is `Ops.gemvC`**: `y := alpha A x + beta y` through layouts of any rank. -/
 theorem Lemmas.gemvM_eq (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn yn : Nat} (alpha : R)
@@ -105,7 +128,18 @@ theorem Lemmas.gemvM_eq (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an
     (y : R^[yn]) (ymap : Layout rows h(yn)) (hy : ymap.Injective) (zero : R^[rows.numel]) :
     gemvM M L C alpha beta A amap x xmap y ymap hy zero
       = KernelLang.Ops.gemvC alpha beta A amap x xmap y ymap hy zero := by
-  unfold gemvM KernelLang.Ops.gemvC
-  rw [Lemmas.scatterOpt_eq, Lemmas.gemvNewM_eq]
+  unfold gemvM
+  split
+  · cases beta with
+    | none =>
+      exact (Lemmas.gemvSetMat_eq M alpha A _ x _ y _ _).trans
+        (KernelLang.Ops.Lemmas.gemvSetMat_eq alpha A _ x _ y _ _ _)
+    | some β =>
+      refine Eq.trans ?_ (KernelLang.Ops.Lemmas.gemvAddMat_eq alpha β A _ x _ y _ _ _)
+      exact (Lemmas.scatterOpt_eq L (some β) _ y _ _).trans
+        (congrArg (fun P => KernelLang.Ops.scatterOpt (some β) P y _ _) (Lemmas.gemvNewMat_eq M alpha A _ x _ _))
+  · unfold KernelLang.Ops.gemvC KernelLang.Ops.gemvNewC
+    rw [Lemmas.scatterOpt_eq, Lemmas.scalAll_eq,
+      Lemmas.gemvRowsCB_eq C A _ x _ _ _ fun e he => Lemmas.read_rowMajorBuf L x _ e he]
 
 end NumLean.KernelLang.Host.Ops

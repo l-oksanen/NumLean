@@ -28,7 +28,8 @@ and two operations:
 Every row is the best of `REPS` measurements; a measurement is the time of a loop of calls divided by their
 number. A call includes what a method of `TensorRingOps` does around the launches: the tensor of zeros, the tests
 of the launches. The new and the old compiled forms compute the same bits; the generic instance adds in another
-order.
+order. For a matrix the new `gemvNew` is one launch (the old one: a gather, the rows, the scaling) and the new
+`gemv` with `beta` two (the old one: a gather, the rows, the scaling, the store).
 -/
 
 @[expose] public section

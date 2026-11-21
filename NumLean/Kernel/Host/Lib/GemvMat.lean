@@ -2,21 +2,24 @@ module
 
 public import NumLean.Kernel.Host.Attr
 public meta import NumLean.Kernel.Host.Attr
-public import NumLean.Kernel.Lib.GemvMat
-public meta import NumLean.Kernel.Lib.GemvMat
+public import NumLean.Kernel.Lib.GemvMatSet
+public meta import NumLean.Kernel.Lib.GemvMatSet
 
 /-!
 # The rows of a matrix through any layout, compiled
 
-`@[kernel_extern]` on the kernel of `Lib/GemvMat.lean` that `Ops.gemvRowsMat` launches, under its two names:
+`@[kernel_extern]` on the kernels of `Lib/GemvMat.lean` and `Lib/GemvMatSet.lean` that the operations of
+`Ops/GemvMat.lean` launch, each under its two names:
 
-| constant | compiled | launched for |
-|---|---|---|
-| `gemvMatChunk4` | with a second build for AVX-512 (`wide := "avx512f"`) | `ac = 1` and `xs = 1` (consecutive memory) |
-| `gemvMatChunk4N` | without it | the other strides |
+| constant | launched by | compiled | launched for |
+|---|---|---|---|
+| `gemvMatChunk4` | `Ops.gemvRowsMat` | with a second build for AVX-512 (`wide := "avx512f"`) | `ac = 1` and `xs = 1` (consecutive memory) |
+| `gemvMatChunk4N` | `Ops.gemvRowsMat` | without it | the other strides |
+| `gemvMatSet4` | `Ops.gemvNewMat`, `Ops.gemvSetMat` | with a second build for AVX-512 | `ac = 1` and `xs = 1` |
+| `gemvMatSet4N` | `Ops.gemvNewMat`, `Ops.gemvSetMat` | without it | the other strides |
 
-Each gets `X.host32` and `X.host64` (`Host/Attr.lean`). The two constants are the same kernel
-(`gemvMatChunk 4`), so the two compiled codes compute the same.
+Each gets `X.host32` and `X.host64` (`Host/Attr.lean`). The two constants of a pair are the same kernel
+(`gemvMatChunk 4`, `gemvMatSet 4`), so the two compiled codes compute the same.
 
 **Why two.** In the loop for consecutive memory a block of `16` entries is one or two vector loads, and the
 build for AVX-512 runs it with 512-bit registers. In the general loop the `16` entries of a block are apart, and
@@ -36,5 +39,9 @@ namespace NumLean.KernelLang
 attribute [kernel_extern (wide := "avx512f")] gemvMatChunk4
 
 attribute [kernel_extern] gemvMatChunk4N
+
+attribute [kernel_extern (wide := "avx512f")] gemvMatSet4
+
+attribute [kernel_extern] gemvMatSet4N
 
 end NumLean.KernelLang

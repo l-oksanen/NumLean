@@ -15,8 +15,9 @@ public import Tests.Kernel.Host.Util
   * the matrix row-major, column-major (the transposed layout), and a strided sub-matrix of a larger matrix (the
     rows from `1` by `2`, the columns from `2` by `3`) stored row-major and column-major;
   * `x` row-major, contiguous from an offset, and strided; `y` row-major and strided;
-* the launch of `gemvMatChunk4` and of `gemvMatChunk4N` (the same kernel compiled without the build for AVX-512)
-  by **every compiled code that is valid for it** against the reference semantics
+* the launch of `gemvMatChunk4` and of `gemvMatChunk4N` (the same kernel compiled without the build for
+  AVX-512), and of `gemvMatSet4` and `gemvMatSet4N` (which store `alpha * row` through the layout of `y`, into
+  `y`), by **every compiled code that is valid for it** against the reference semantics
   (`check` of `Tests/Kernel/Host/Util.lean`): with 32-bit and with 64-bit integers, with and without the bounds
   tests; the test of a launch over at least one entry must choose the code without bounds tests;
 * shapes that are not a matrix (rows and columns of rank 2 and 3): `Host.Ops.gemvRowsM`, `gemvNewM`, `gemvM`
@@ -64,6 +65,17 @@ def matOne (T : Tally) (X : PrecOps R) (M : Host.MatCodes R) (L : Host.LibCodes 
     ((K : Int), Env.ints (Ops.matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
       (Layout.vecS xmap)) 5)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero true
+    (expect := if I = 0 ∨ K = 0 then none else some .i32In)
+  -- the kernel that stores `alpha * row` through the layout of `y`, into `y`
+  check T X s!"gemvMatSet4 {name}" M.gemvMatSet4
+    (Reduce.paramsS (K : Int) (Ops.matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
+      (Layout.offZ xmap) (Layout.vecS xmap)) (Layout.offZ ymap) (Layout.vecS ymap) alpha)
+    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y true
+    (expect := if I = 0 ∨ K = 0 then none else some .i32In)
+  check T X s!"gemvMatSet4N {name}" M.gemvMatSet4N
+    (Reduce.paramsS (K : Int) (Ops.matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
+      (Layout.offZ xmap) (Layout.vecS xmap)) (Layout.offZ ymap) (Layout.vecS ymap) alpha)
+    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y true
     (expect := if I = 0 ∨ K = 0 then none else some .i32In)
 
 /-- A matrix of `I x K` through every layout of the matrix, of `x` and of `y` of the module documentation. -/

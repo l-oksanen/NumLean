@@ -73,22 +73,22 @@ def matUnitX {S : Sig} {Γ : List Ty} (lift : Var (List.replicate 5 Ty.int) .int
 
 /-- The update of a row of the matrix-vector product of a matrix, the general form:
 `acc := fma(A[ao + g * ar + e * ac], x[xo + e * xs], acc)` for the column `e`. `A`, `x` are the buffers of the
-kernel. -/
-def matGen {d : Nat}
+kernel; its parameters are any list `ps` in which `lift` finds the five integers. -/
+def matGen {d : Nat} {ps : List Ty}
     (lift : Var (List.replicate 5 Ty.int) .int →
-      Var (wsig (sigU (psC 5) [.real, .real]) [Ty.real] d).params .int)
-    (e : Expr (wsig (sigU (psC 5) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
-    Stmt (wsig (sigU (psC 5) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
+      Var (wsig (sigU ps [.real, .real]) [Ty.real] d).params .int)
+    (e : Expr (wsig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
+    Stmt (wsig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
   .assign .here (Lib.fma.call
     (Expr.load (.there .here) (matPosA lift e), Expr.load (.there (.there .here)) (matPosX lift e),
       Expr.var .here, PUnit.unit))
 
 /-- The update of a row for strides `ac = 1` and `xs = 1`: `acc := fma(A[ao + g * ar + e], x[xo + e], acc)`. -/
-def matFast {d : Nat}
+def matFast {d : Nat} {ps : List Ty}
     (lift : Var (List.replicate 5 Ty.int) .int →
-      Var (wsig (sigU (psC 5) [.real, .real]) [Ty.real] d).params .int)
-    (e : Expr (wsig (sigU (psC 5) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
-    Stmt (wsig (sigU (psC 5) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
+      Var (wsig (sigU ps [.real, .real]) [Ty.real] d).params .int)
+    (e : Expr (wsig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
+    Stmt (wsig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
   .assign .here (Lib.fma.call
     (Expr.load (.there .here) (matUnitA lift e), Expr.load (.there (.there .here)) (matUnitX lift e),
       Expr.var .here, PUnit.unit))
