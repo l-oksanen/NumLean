@@ -30,7 +30,7 @@ open NumLean.Tensor
 /-- The lane sums of `x` and the halving tree of every group: `part[g]` is the sum of the lanes of the group `g`.
 `n` is the number of entries and `P` the number of lanes (`groups * 2 ^ lg`). -/
 def sumLanes (lg : Nat) : Kernel :=
-  workgroup% (n P : int) [x] -> [part] shared [buf[2 ^ lg]] items [v < 2 ^ lg] groups [g] =>
+  kernel% (n P : int) [x] -> [part] shared [buf[2 ^ lg]] items [v < 2 ^ lg] groups [g] =>
     let p := g * ↑(2 ^ lg) + v
     let mut acc : real := 0
     for j in [0 : (n - p + P - 1) / P] do
@@ -52,7 +52,7 @@ def sumLanes (lg : Nat) : Kernel :=
 /-- The lane sums of the products `x[i] * y[i]`, each added by one fused multiply-add, and the halving tree of
 every group. -/
 def dotLanes (lg : Nat) : Kernel :=
-  workgroup% (n P : int) [x, y] -> [part] shared [buf[2 ^ lg]] items [v < 2 ^ lg] groups [g] =>
+  kernel% (n P : int) [x, y] -> [part] shared [buf[2 ^ lg]] items [v < 2 ^ lg] groups [g] =>
     let p := g * ↑(2 ^ lg) + v
     let mut acc : real := 0
     for j in [0 : (n - p + P - 1) / P] do

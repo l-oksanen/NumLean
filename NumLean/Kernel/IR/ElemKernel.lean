@@ -37,8 +37,9 @@ def ElemKernel.stepMap (k : ElemKernel out) : SigMap k.sig (wsig k.ksig [] 0) wh
   out o := .there o
 
 /-- **The kernel of a per-element kernel**: one work item per group, and one step that stores the result of the
-body at the position of the work item. -/
-def ElemKernel.toKernel (k : ElemKernel out) : Kernel where
+body at the position of the work item. It is reducible, so that its signature is seen to be the signature of `k`
+with the output (`k.toKernel.sig.params` is `k.sig.params`). -/
+@[reducible] def ElemKernel.toKernel (k : ElemKernel out) : Kernel where
   sig := k.ksig
   shared := []
   ssize := []

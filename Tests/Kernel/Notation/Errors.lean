@@ -72,7 +72,7 @@ example : ElemKernel .real := kernel% [x[ny, nx]] =>
 
 /-- error: 'syncgroup' under a condition: a step ends for the whole group, not for some work items -/
 #guard_msgs in
-example : Kernel := workgroup% [x] -> [y] shared [s[4]] items 4 =>
+example : Kernel := kernel% [x] -> [y] shared [s[4]] items 4 =>
   if lid < 2 then
     s[lid] := x[gid]
     syncgroup
@@ -80,7 +80,7 @@ example : Kernel := workgroup% [x] -> [y] shared [s[4]] items 4 =>
 
 /-- error: unknown variable 'acc' -/
 #guard_msgs in
-example : Kernel := workgroup% (n : int) [x] -> [y] shared [s[4]] items 4 =>
+example : Kernel := kernel% (n : int) [x] -> [y] shared [s[4]] items 4 =>
   let mut acc : int := 0
   for t in [0 : acc] do
     s[lid] := x[gid]

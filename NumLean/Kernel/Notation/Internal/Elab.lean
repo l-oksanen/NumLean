@@ -682,7 +682,7 @@ partial def elabStmt (sc : Scope) (stx : TSyntax `kstmt) : KM Term :=
   | `(kstmt| for% $p:ident in group [$z:num : $n] do $body) => do
     unless z.getNat == 0 do Macro.throwErrorAt z "a loop shared by the group starts at 0: for% p in group [0:n] do …"
     let some L := sc.group
-      | Macro.throwErrorAt p "a loop shared by the group is only available in a work-group program (workgroup%)"
+      | Macro.throwErrorAt p "a loop shared by the group is only available in a work-group program (kernel%)"
     let lid ← elabChecked sc (← `(kexpr| $(mkIdent `lid):ident)) .int
     let id ← newBinder p p.getId .int
     let body' ← elabStmts { sc with locals := sc.locals.push (p.getId, .int, false), localIds := sc.localIds.push id }

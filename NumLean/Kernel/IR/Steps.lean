@@ -6,7 +6,7 @@ public meta import Lean
 /-!
 # The steps of a work-group kernel, as definitions of their own
 
-A kernel written with `workgroup%` is one term. `derive_steps k` gives every step of the kernel `k` a name:
+A kernel written with `kernel%` is one term. `derive_steps k` gives every step of the kernel `k` a name:
 
 * `k.step0`, `k.step1`, … : the statement of each step, in the order of the program, as a function of the
   parameters of `k`;
@@ -63,7 +63,7 @@ elab "derive_steps " k:ident : command => do
       while body.isLet do
         body := body.letBody!.instantiate1 body.letValue!
       unless body.isAppOf ``Kernel.mk do
-        throwError "{kernel} is not a work-group kernel given by `workgroup%`"
+        throwError "{kernel} is not a work-group kernel given by `kernel%`"
       let prog := body.getAppArgs.back!
       let (prog', n) ← (nameSteps kernel info.levelParams params prog).run 0
       let lhs ← mkAppM ``Kernel.body #[mkAppN (mkConst kernel (info.levelParams.map Level.param)) params]

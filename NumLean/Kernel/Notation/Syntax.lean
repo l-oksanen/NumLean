@@ -113,7 +113,7 @@ syntax ident noWs "[" kexpr "]" " := " kexpr : kstmt
 syntax ident noWs "[" kexpr ", " kexpr "]" " := " kexpr : kstmt
 syntax "for " ident " in " "[" kexpr ":" kexpr "]" " do " kseq : kstmt
 syntax "for% " ident " in " "[" num ":" term "]" " do " kseq : kstmt
-/-- `for% p in group [0:n] do …` (in `workgroup%`): the iterations `p < n` shared by the work items of the group;
+/-- `for% p in group [0:n] do …` (in `kernel%`): the iterations `p < n` shared by the work items of the group;
 each is run by exactly one work item (`Stmt.groupFor`). `n` is a Lean number. -/
 syntax "for% " ident " in " &"group" "[" num ":" term "]" " do " kseq : kstmt
 /-- A loop over the slots of the row `i` of a relation `r` that is an input of the kernel (`r : rel[s]`): for
@@ -127,7 +127,7 @@ syntax "for " ident noWs "@(" ident ", " ident ")" " in " ident noWs "[" kexpr "
 syntax "for " "(" ident,+ ")" " in " &"grid" noWs "[" kexpr,+ "]" noWs "(" kexpr,+ ")" " do " kseq : kstmt
 syntax "if " kexpr " then " kseq (" else " kseq)? : kstmt
 syntax "return " kexpr : kstmt
-/-- The end of a step of a work-group program (`workgroup%`): the stores to shared arrays issued since the last
+/-- The end of a step of a work-group program (`kernel%`): the stores to shared arrays issued since the last
 `syncgroup` take effect, for all work items together. -/
 syntax (name := ksync) "syncgroup" : kstmt
 /-- Internal: the call of a kernel function with locals as arguments, declaring the local that gets the result.
@@ -148,7 +148,7 @@ syntax kwaxis := ident " < " term:51
 
 /-- A work-group program; see "Work-group programs" in the module documentation of
 `NumLeanKernel.Notation.Syntax`. -/
-syntax (name := workgroupTerm) "workgroup% " kparam* "[" kbuf,* "]" " -> " "[" ident,* "]"
+syntax (name := workgroupTerm) "kernel% " kparam* "[" kbuf,* "]" " -> " "[" ident,* "]"
   (&" shared " "[" kshared,* "]")? &" items " (("[" kwaxis,+ "]") <|> term:max) (&" groups " "[" ident,+ "]")?
   " => " kseq : term
 
@@ -238,17 +238,19 @@ the law that makes a gather over the rows the adjoint of a gather over the conne
 /-! ### Work-group programs
 
 ```lean
-def tiledSum (ts : Nat) : Kernel := workgroup% (n : int) [x] -> [y] shared [s[ts]] items ts =>
+def tiledSum (ts : Nat) : Kernel := kernel% (n : int) [x] -> [y] shared [s[ts]] items ts =>
   let mut acc : real := 0
   for t in [0 : n] do
-    s[lid] := x[gid] * real(t)
+    s[lid] := x[gid * ↑ts + lid] * real(t)
     syncgroup
     acc := acc + s[(lid + 1) % ↑ts]
-  y[gid] := acc
+  y[gid * ↑ts + lid] := acc
 ```
 
-`workgroup% (params) [inputs] -> [outputs] shared [arrays] items l => body` is a `Kernel`
-(`Launch/WorkGroup.lean`): the program of one work item of a group of `l` (a Lean number). The shared arrays have
+The same keyword with `-> [outputs]` is a program with stores, the general form (the form above, with a body
+that ends in `return`, is an `ElemKernel`, and `ElemKernel.toKernel` is its kernel).
+`kernel% (params) [inputs] -> [outputs] shared [arrays] items l => body` is a `Kernel`
+(`IR/Prog.lean`): the program of one work item of a group of `l` (a Lean number). The shared arrays have
 their sizes in brackets (Lean numbers) and elements of type `real` unless a type is given.
 
 * `lid` is the local index of the work item. **The position in the launch is the position of the group**: `gid`

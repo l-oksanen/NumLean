@@ -34,7 +34,7 @@ open NumLean.Tensor
 row-major. A work-group is a `ts x ts` square of work items; the work item `(ty, tx)` of the group `(gy, gx)` owns
 the output `(i, j) = (gy ts + ty, gx ts + tx)`. Launch it over a grid of `⌈I / ts⌉ x ⌈J / ts⌉` groups. -/
 def gemmTiled (ts : Nat) : Kernel :=
-  workgroup% (I J K : int) [A, B] -> [C] shared [As[ts * ts], Bs[ts * ts]] items [ty < ts, tx < ts] groups [gy, gx] =>
+  kernel% (I J K : int) [A, B] -> [C] shared [As[ts * ts], Bs[ts * ts]] items [ty < ts, tx < ts] groups [gy, gx] =>
     let i := gy * ↑(ts) + ty
     let j := gx * ↑(ts) + tx
     let mut acc : real := 0
@@ -62,7 +62,7 @@ def gemmReg (wy wx gm gn kv : Nat) (v : Nat := 1) : Kernel :=
   let bm := wy * tm
   let bn := wx * tn
   let bk := kv * v
-  workgroup% (I J K : int) [A, B] -> [C] shared [As[bk * bm], Bs[bk * bn]]
+  kernel% (I J K : int) [A, B] -> [C] shared [As[bk * bm], Bs[bk * bn]]
       items [ty < wy, tx < wx] groups [gy, gx] =>
     let row0 := gy * ↑(bm)
     let col0 := gx * ↑(bn)

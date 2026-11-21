@@ -562,13 +562,13 @@ open Elab in
 /-- The IR term of a work-group program, with what the editor needs. -/
 def expandWorkgroup (stx : Syntax) : KM Term := do
   match stx with
-  | `(workgroup% $ps:kparam* [$bs,*] -> [$os,*] $[shared [$shs?,*]]? items [$axs,*] $[groups [$gs?,*]]? => $body:kseq) =>
+  | `(kernel% $ps:kparam* [$bs,*] -> [$os,*] $[shared [$shs?,*]]? items [$axs,*] $[groups [$gs?,*]]? => $body:kseq) =>
     let axes ← axs.getElems.mapM fun a => match a with
       | `(kwaxis| $x:ident < $n) => pure (x, n)
       | _ => Macro.throwErrorAt a "an axis of a work-group is 'name < extent'"
     expandWorkgroupCore stx ps bs.getElems os.getElems ((shs?.map (·.getElems)).getD #[]) axes
       (gs?.map (·.getElems)) body
-  | `(workgroup% $ps:kparam* [$bs,*] -> [$os,*] $[shared [$shs?,*]]? items $l:term $[groups [$gs?,*]]? => $body:kseq) =>
+  | `(kernel% $ps:kparam* [$bs,*] -> [$os,*] $[shared [$shs?,*]]? items $l:term $[groups [$gs?,*]]? => $body:kseq) =>
     -- one axis without a name
     expandWorkgroupCore stx ps bs.getElems os.getElems ((shs?.map (·.getElems)).getD #[])
       #[(mkIdentFrom l `_lid0, l)] (gs?.map (·.getElems)) body

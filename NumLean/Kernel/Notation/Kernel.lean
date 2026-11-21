@@ -9,7 +9,8 @@ public meta import Lean
 
 The two entry points of the kernel notation:
 
-* `kernel% (params) [buffers] : type => body` is a term of type `ElemKernel out`;
+* `kernel% (params) [buffers] : type => body` is a term of type `ElemKernel out`, and
+  `kernel% (params) [buffers] -> [outputs] … => body` a term of type `Kernel` (a program with stores);
 * `kernel_fn name {static} (args) : type where spec := … impl := … correct := …` declares a `KFun`.
 
 What can be written in them is in `Notation/Syntax.lean` (the grammar and its documentation). The front end that
@@ -65,7 +66,7 @@ open Lean.Elab Lean.Elab.Term in
   return e
 
 open Lean.Elab Lean.Elab.Term in
-/-- The elaborator of `workgroup%`: the IR term from `expandWorkgroup`, and the info nodes for the editor. -/
+/-- The elaborator of `kernel%`: the IR term from `expandWorkgroup`, and the info nodes for the editor. -/
 @[term_elab workgroupTerm] meta def elabWorkgroup : TermElab := fun stx expected? => do
   let (fns, decls) ← Elab.fnTable stx
   let (t, info) ← liftMacroM ((expandWorkgroup stx).run { fns := fns, fnDecls := decls })

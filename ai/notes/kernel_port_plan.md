@@ -381,3 +381,27 @@ Decided by the user on 2026-11-21:
     unification is sound.
   * Next: outputs of any element type on tensors, `ElemKernel.run` as a definition on `Kernel.run` with its
     theorem (the tensor of `evalAt`), independence and coverage of `toKernel`; then `kernel%` for both forms.
+* 2026-11-21, later. **A per-element kernel runs through the one kernel, proved.**
+  * Outputs are flat buffers of scalars: `Write.scalarsAt` (a store of a small array is the stores of its
+    components), `Kernel.outStores` is defined with it. `Write.realAt` is gone (the AD work uses it: it becomes
+    `scalarsAt`, with `Write.Lemmas.scalarsAt_real`). So `KernelOps` stays a class over tensors of reals, and a
+    kernel may store small arrays.
+  * `Run/ElemKernel.lean`: `Ty.outWidth`, `Ty.scalar`, `ElemKernel.Lemmas.outStores_toKernel` (what the launch
+    stores), **`ElemKernel.Lemmas.independent_toKernel`** (independence, for every per-element kernel, once), and
+    `ElemKernel.runFlat` (one `Kernel.run`, no proof from the caller, no class of its own).
+    `Run/ElemKernelLemmas.lean`: **`getElem_runFlat`**: the scalars of the result are the scalars of
+    `ElemKernel.evalAt`. `ElemKernel.toKernel` is reducible, so that its signature is seen as the signature of
+    the per-element kernel.
+  * One keyword: `kernel% … => … return e` is an `ElemKernel`, `kernel% … -> [outputs] … => …` is a `Kernel`
+    (`workgroup%` is gone).
+  * The user asked whether the unification is a mistake. The answer after writing the bridge: no. With one
+    meaning of the launch the bridge is a renaming, 150 lines of definitions and 250 of proofs, and the per-element
+    specification (`evalAt`) is untouched. The surface keeps two types (`ElemKernel` for a body that returns,
+    `Kernel` for a program that stores); underneath there is one.
+  * Owed next, in this order: (1) the typed result of a per-element launch over an index type `J`
+    (`ElemKernel.run … J : Tensor R J` or `Tensor (SmallTensor R s) J`, a view of the flat storage, with
+    `getElem_run = evalAt`); it needs `axesSize sh.toList = nJ` and NumLean's flat/small-tensor conversions;
+    (2) the `init` of `runFlat` is a tensor of zeros that the launch overwrites: a launch without initial
+    contents (`Covers`); (3) reading an output in place; (4) the per-element `Lib` kernels (`Blas`, `Gemv`,
+    `GemmTile`, `Gather`) and the store kernels (`Update`, `UpdateN`) as programs; (5) `Scatter/` (relations,
+    colourings), then the tests that wait for them.
