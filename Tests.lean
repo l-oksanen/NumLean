@@ -111,6 +111,10 @@ public import Tests.Kernel.Lib.IntVectors
 public import Tests.Kernel.Lib.Unsigned
 public import Tests.Kernel.Run.PDE
 public import Tests.Kernel.Run.PDETheorems
+public import Tests.Kernel.Run.WorkGroups
+public import Tests.Kernel.Run.MultiOut
+public import Tests.Kernel.Run.IntBuffers
+public import Tests.Kernel.Run.Solver
 public import Tests.Kernel.Scatter.Relations
 public import Tests.Kernel.Scatter.RelationTheorems
 public import Tests.Kernel.Lib.GemmTheorems
