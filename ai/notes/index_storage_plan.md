@@ -1804,3 +1804,84 @@ What the bump needs, file by file:
 * Tests that only name the changed API in comments or counts, with nothing to edit: `Tests/OpenCLTests/TensorTypeCounts.lean`, `TensorTypeInstance.lean` (counters `bytesUp := m * 8`, unchanged: the device upload is `8m` bytes whatever the host storage), `RingInstance.lean`, `RingMatrix.lean` (`TensorScatterAddOps`, unchanged), `Audit.lean:166` (`NumLean.CLLookupMap`, the project's own type). The documents `NUMLEAN_GAPS.md` (the entries "A device-resident `LookupMap` table", lines 76 to 92, and "`tensorScatterAdd` is layout-based, not `LookupMap`-based", lines 159 to 171: NumLean now has a host scatter-add through a `LookupMap`, and the table is an `IndexArray`, not a `Buffer UInt64`) and `ai/notes/opencl_backend_plan.md` mention the old table type.
 
 The pin is older than this plan: the bump also crosses earlier changes of NumLean (the `NumLean.Data.*` and `NumLean.Interfaces.*` module paths of every import, among others), not listed here.
+
+## Phase 5 record
+
+### Benchmarks
+
+The five gated benchmarks on the head of Phase 5, run once each on 2026-11-21 after `lake build indirectBenchmark sparseBenchmark sparseIndexBench` (the last line of each record is quoted; the rounds are the 8 rounds of the harness, median of lean/c; `n` is the size of the kernel). This phase changes only comments, so the kernels are those of the Phase 4 runs (`db0b7529`). Every record has `gated: true` and `ok: true`: no ratio was over its limit, so Rule 7 did not apply (no rerun, no comparison with `db0b7529`) and no limit was changed.
+
+#### `indirect`
+
+`scripts/bench_indirect.sh`, record `perf/kernels/indirect.jsonl`, limits `Benchmarks/CBaseline/indirect.budget`. Timestamp `2026-11-21T16:16:45Z`, commit `cd038db7` (dirty: false), `gated: true`, rounds 8 (gated 8), `load_max` 6.26, `ok: true`.
+
+| kernel | n | Lean ns | C ns | ratio | limit |
+|---|---|---|---|---|---|
+| `gather_u32` | 1048576 | 2.96 | 1.84 | 1.894 | 2.7 |
+| `gather_u64` | 1048576 | 3.11 | 2.03 | 1.792 | 2.2 |
+| `scatterAdd_u32` | 1048576 | 3.24 | 3.02 | 1.233 | 1.5 |
+| `scatterAdd_u64` | 1048576 | 3.59 | 3.40 | 1.263 | 1.5 |
+| `bucket_u32` | 1048576 | 6.16 | 4.29 | 1.702 | 1.9 |
+| `bucket_u64` | 1048576 | 7.80 | 4.43 | 2.113 | 2.2 |
+| `radixSort_u32` | 1048576 | 30.41 | 19.20 | 1.973 | 2.1 |
+| `radixSort_u64` | 1048576 | 37.03 | 27.30 | 1.486 | 1.6 |
+
+#### `spmv`
+
+`scripts/bench_sparse.sh spmv`, record `perf/kernels/spmv.jsonl`, limits `Benchmarks/CBaseline/sparse/spmv.budget`. Timestamp `2026-11-21T16:20:12Z`, commit `cd038db7` (dirty: false), `gated: true`, rounds 8 (gated 8), `load_max` 1.6, `ok: true`.
+
+| kernel | n | Lean ns | C ns | ratio | limit |
+|---|---|---|---|---|---|
+| `csr_matvec_laplace5_i32` | 1000000 | 3 997 336 | 3 716 090 | 1.089 | 1.5 |
+| `csr_matvec_laplace5_i64` | 1000000 | 4 806 252 | 4 138 972 | 1.164 | 1.5 |
+| `csr_vecmat_laplace5_i32` | 1000000 | 4 961 137 | 4 378 370 | 1.144 | 1.5 |
+| `csr_vecmat_laplace5_i64` | 1000000 | 5 855 524 | 4 919 653 | 1.200 | 1.5 |
+| `csr_matvec_random10_i32` | 1000000 | 25 150 310 | 22 526 924 | 1.107 | 1.5 |
+| `csr_matvec_random10_i64` | 1000000 | 26 728 740 | 24 850 578 | 1.112 | 1.5 |
+| `csr_vecmat_random10_i32` | 1000000 | 29 260 642 | 28 357 590 | 1.058 | 1.5 |
+| `csr_vecmat_random10_i64` | 1000000 | 33 456 338 | 30 415 648 | 1.042 | 1.5 |
+
+#### `bsrmv`
+
+`scripts/bench_sparse.sh bsrmv`, record `perf/kernels/bsrmv.jsonl`, limits `Benchmarks/CBaseline/sparse/bsrmv.budget`. Timestamp `2026-11-21T16:22:30Z`, commit `cd038db7` (dirty: false), `gated: true`, rounds 8 (gated 8), `load_max` 1.6, `ok: true`.
+
+| kernel | n | Lean ns | C ns | ratio | limit |
+|---|---|---|---|---|---|
+| `bsr3_matvec_laplace5_i32` | 1000000 | 32 580 628 | 22 247 146 | 1.428 | 1.6 |
+| `bsr3_matvec_laplace5_i64` | 1000000 | 34 837 409 | 23 226 518 | 1.490 | 1.6 |
+| `bsr3_vecmat_laplace5_i32` | 1000000 | 30 530 946 | 24 123 320 | 1.317 | 1.5 |
+| `bsr3_vecmat_laplace5_i64` | 1000000 | 34 457 186 | 24 681 078 | 1.414 | 1.5 |
+
+#### `select`
+
+`scripts/bench_sparse.sh select`, record `perf/kernels/select.jsonl`, limits `Benchmarks/CBaseline/sparse/select.budget`. Timestamp `2026-11-21T16:23:42Z`, commit `cd038db7` (dirty: false), `gated: true`, rounds 8 (gated 8), `load_max` 1.61, `ok: true`.
+
+| kernel | n | Lean ns | C ns | ratio | limit |
+|---|---|---|---|---|---|
+| `csr_diagonal_laplace5_i32` | 1000000 | 5 514 996 | 3 124 930 | 1.861 | 2.4 |
+| `csr_diagonal_laplace5_i64` | 1000000 | 5 797 993 | 3 835 377 | 1.618 | 2.0 |
+| `csr_submatrix_ff_laplace5_i32` | 996004 | 36 280 192 | 19 275 279 | 1.990 | 2.2 |
+| `csr_submatrix_ff_laplace5_i64` | 996004 | 39 639 854 | 20 720 951 | 1.955 | 2.2 |
+| `csr_submatrix_fc_laplace5_i32` | 996004 | 12 012 128 | 7 063 242 | 1.693 | 1.9 |
+| `csr_submatrix_fc_laplace5_i64` | 996004 | 12 744 054 | 8 478 572 | 1.505 | 1.8 |
+
+#### `access`
+
+`scripts/bench_sparse.sh access`, record `perf/kernels/access.jsonl`, limits `Benchmarks/CBaseline/sparse/access.budget`. Timestamp `2026-11-21T16:27:02Z`, commit `cd038db7` (dirty: false), `gated: true`, rounds 8 (gated 8), `load_max` 1.5, `ok: true`.
+
+| kernel | n | Lean ns | C ns | ratio | limit |
+|---|---|---|---|---|---|
+| `csr_get_random_i32` | 1000000 | 53.08 | 33.50 | 1.496 | 1.9 |
+| `csr_get_random_i64` | 1000000 | 62.32 | 41.92 | 1.479 | 1.7 |
+| `spvec_get_random_i32` | 1000000 | 139.3 | 139.1 | 1.000 | 1.5 |
+| `spvec_get_random_i64` | 1000000 | 151.8 | 162.0 | 0.945 | 1.5 |
+| `csr_elem_matvec_i32` | 4096 | 20 514 | 6 912 | 2.935 | 3.3 |
+| `csr_elem_matvec_i64` | 4096 | 19 283 | 6 165 | 3.089 | 3.3 |
+| `csr_matvec_i32` | 4096 | 3.57 | 2.55 | 1.374 | 1.5 |
+| `csr_matvec_i64` | 4096 | 3.47 | 2.50 | 1.383 | 1.5 |
+
+The `indirect` run had `load_max` 6.26: the harness's gate (the pinned core idle, load average below 6) opened at the start, and the load of the machine rose during the run; the record is `gated: true` as the harness set it. Its eight ratios are inside their limits (the closest, `bucket_u64` 2.113 against 2.2 and `radixSort_u32` 1.973 against 2.1, are regression checks of the Phase 2 baseline whose ratios ranged up to 2.049 and 1.967), so the load did not decide anything.
+
+#### Budgets re-baselined
+
+None: every ratio of the five last lines is within its limit.
