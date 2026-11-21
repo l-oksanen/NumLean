@@ -38,9 +38,10 @@ kernel that is launched has the conjugation or does not.
 **`beta`.** With `beta = none` the destination is not read (the update `set`); with `beta = some β` the new
 entry is `product + β * old` (the update `xpby`), the order of NumLean's specification.
 
-**The reductions are one work item.** `cdotR` and `csumR` gather their operands and fold them in the order of
-NumLean's specification by one work item, so they return its bits; they are not parallel. A parallel sum is two
-real sums over the flat storage (`Complex/Ops/Real.lean`).
+**The reductions are one work item.** `cdotR` and `csumR` gather their operands (in parallel) and fold them in
+the order of NumLean's specification by one work item, so they return its bits; the fold itself is not parallel.
+A parallel sum would be two real sums (`Ops.sumR`) over the flat storage, with the layouts `2 * xmap` and
+`2 * xmap + 1`; it is not written here.
 
 The theorems are listed in `Complex/Ops/ProductsLemmas.lean` and proved in `Complex/Internal/Products.lean`.
 -/
