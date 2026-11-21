@@ -65,6 +65,15 @@ open NumLean NumLean.IndexInteger NumLean.CodegenCheck NumLean.Tests.DispatchChe
 @[noinline] def narrow64 (s : @& Buffer UInt64) : Buffer UInt32 :=
   map (ι := UInt64) (κ := UInt32) s fun x => x.toUInt32
 
+/-- One write through `IndexInteger.uset`. -/
+@[noinline] def uset32 (s : Buffer UInt32) (k : USize) (h : k.toNat < s.size) (x : UInt32) :
+    Buffer UInt32 :=
+  uset (ι := UInt32) s k h x
+
+@[noinline] def uset64 (s : Buffer UInt64) (k : USize) (h : k.toNat < s.size) (x : UInt64) :
+    Buffer UInt64 :=
+  uset (ι := UInt64) s k h x
+
 /-! ### The predicate kernels at `UInt32` and `UInt64` -/
 
 @[noinline] def bounded32 (s : @& Buffer UInt32) (m : @& Nat) : Bool :=
@@ -197,6 +206,12 @@ run_meta do
   -- own family has no loop: it must call that one, and has no cold instruction at all
   checkLoop ``increasingFrom1 [] (minLoops := 0)
   assertIRHas ``increasingFrom1 ["allAdjacent.loop._at_", "increasing32.spec_"] (family := true)
+  -- one word write: no box, no closure, no `Nat` operation
+  for decl in [``uset32, ``uset64] do
+    assertHotPath decl (family := true)
+    assertIRLacks decl ["box ", "unbox ", "pap "] (family := true) (boxed := false)
+  assertIRHas ``uset32 ["NumLean.Bytes.uwriteUInt32"] (family := true)
+  assertIRHas ``uset64 ["NumLean.Bytes.uwriteUInt64"] (family := true)
   checkLoop ``widen32 coldMap
   checkLoop ``narrow64 coldMap
   -- the loops read the packed words directly
