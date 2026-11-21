@@ -190,6 +190,7 @@ def runAll (name : String) : IO Unit := do
 
 end
 
+/-- Every method, at `Float64` and at `Float32`. -/
 def run : IO Unit := do
   runAll Float64 (fun z => Float.ofInt z) (fun x => x.toBits) "Float64"
   runAll Float32 (fun z => Float32.ofInt z) (fun x => x.toBits.toUInt64) "Float32"
