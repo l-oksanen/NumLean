@@ -1246,7 +1246,7 @@ Measured 2026-11-21 at the head of Phase 3, commit `54403d1f`, against the six i
 
 Together 1158 CSC lines of 2963 in these ten files. After the change the CSC copies are the one generic statement and a few orientation-specific declarations; the estimate of removable lines is about 900 (the rest stays as `match o` branches and the orientation-specific API). Proposal and reasons: one type `SparseMatrix o X I J` (decision 10), because the CSC matrix *is* the compressed layout read by columns (`CsrMatrix.transpose A : CscMatrix X J I := ⟨A.layout⟩` is the identity today), so every statement about one orientation is a statement about the layout; the two aliases keep the names that users read. Handled by steps s3 to s14, one file group per step, dependencies first.
 
-**Item 3: scatter-add.** The loops are shared: `ArrayType.Internal.blocksLoop` and `pushBlock` (with `pushBlock.loop`, `writeBlockLoop`, `addBlockLoop`) are in `Storage/Internal/Scatter.lean`, `Tensor.scatterAdd` is the generic scatter-add of `Tensor/Indirect.lean`. Left: `CooTensor.toDense` still has a kernel of its own, `CooTensor.Internal.scatterAddKernel` (`Sparse/Internal/CooTensor/Kernels.lean`, 66 lines), its specification (the scatter section of `Sparse/Internal/CooTensor/KernelsSpec.lean`, lines 53 to 89 of 332, the rest of the file is the compression kernel) and the dispatch around it (`Sparse/Internal/CooTensor/ToDenseDispatch.lean`, 94 lines: `toDenseArray`, `toDenseArray_eq`, `toDense`, `toDense_eq`, `getElem_toDense`; the model `condFold`, 72 lines of `ToDenseFormula.lean`, stays). It is the kernel of `Tensor.scatterAdd` at `dst := Tensor.replicate 0`. Removable: the 66 lines of `Kernels.lean`, the about 40 of the scatter section and about 45 of the dispatch, about 150 in all. Verdict: step s2.
+**Item 3: scatter-add.** The loops are shared: `ArrayType.Internal.blocksLoop` and `pushBlock` (with `pushBlock.loop`, `writeBlockLoop`, `addBlockLoop`) are in `Storage/Internal/Scatter.lean`, `Tensor.scatterAdd` is the generic scatter-add of `Tensor/Indirect.lean`. Left: `CooTensor.toDense` still has a kernel of its own, `CooTensor.Internal.scatterAddKernel` (`Sparse/Internal/CooTensor/Kernels.lean`, 66 lines), its specification (the scatter section of `Sparse/Internal/CooTensor/KernelsSpec.lean`, lines 53 to 89 of 332, the rest of the file is the compression kernel) and the dispatch around it (`Sparse/Internal/CooTensor/ToDenseDispatch.lean`, 94 lines: `toDenseArray`, `toDenseArray_eq`, `toDense`, `toDense_eq`, `getElem_toDense`; the model `condFold`, 72 lines of `ToDenseFormula.lean`, stays). It is the kernel of `Tensor.scatterAdd` at `dst := Tensor.replicate 0`. Removable: the 66 lines of `Kernels.lean`, the about 40 of the scatter section and about 45 of the dispatch, about 150 in all. Verdict: step s2. **Done in s2** (the rows are in the Rule 2 table below, the run in "Benchmarks of item 3").
 
 **Item 4: the `SparseVector` merge.** There is one model, `mergeList` (`Sparse/Internal/SparseVector/MergeFormula.lean`, 412 lines, with `mem_keys_mergeList`, `map_fst_mergeList`, `pairwise_mergeList`, `mergedValue_of_mem_mergeList`). `SparseVector.Pattern.union` (`Sparse/SparseVector/Pattern.lean`, line 106) is defined by its membership formula (`filter n fun k => decide (k.1 ∈ p) || decide (k.1 ∈ q)`, no `Finset` union) and `unionImpl` is the merge, tied by the `@[csimp]` theorem `union_eq_unionImpl`. The bridge between the formula and the kernel model is `entries`, `unionKeys`, `unionIndices` and `map_fst_mergeList_entries`, `sorted_bounded_of_entries_eq_mergeList` (lines 315 to 410 of `MergeFormula.lean`, about 95 lines): the kernels `MergeKernels.lean` (131 lines), `MergeKernelsSpec.lean` (405) and `MergeDispatch.lean` (320) use it, so none of it is a duplicate. Removable: below 50. Verdict: recorded and skipped (below 100).
 
@@ -1321,10 +1321,33 @@ The public declarations of decision 10, in the files `Sparse/SparseMatrix.lean` 
 - **Orientation-specific API only where the other orientation has no natural form.** On `CsrMatrix`: `row` (`CsrMatrix.row A i : SparseVector X J`), `toSparseVector`, the block products (`blockMatVecMul`, `blockVecMatMul`, `blockMatMul` of `Sparse/LinAlg.lean`, over `CsrMatrix R^⟦m, n⟧ I J`). On `CscMatrix`: `col` (`CscMatrix.col A j : SparseVector X I`).
 - **Lemmas and bridges.** One statement on the layout for the structure facts (`CompressedLayout` in `CompressedLemmas.lean`), one `SparseMatrix.Lemmas` namespace generic in `o` for `getElem_eq_get`, `toDense_*`, `transpose_transpose`, the products and the symmetry laws; `Bridge/Matrix.lean` and `Bridge/PosDef.lean` state `matrixEquiv_*`, `dotProduct_matVecMul_*` once. `CsrMatrix.Internal` and `CscMatrix.Internal` disappear; `SparseMatrix.Internal` holds only the kernels and their specifications that need `match o`.
 
+### Benchmarks of item 3
+
+Rule 6: no benchmark measures `CooTensor.toDense` or `compress`. The kernel they now run is that of `Tensor.scatterAdd` (`Tensor.Internal.scatterAddKernel`, the block loop `blocksLoop` with `addElem`), which `indirect` measures directly: `scatterAdd_u32` and `scatterAdd_u64` time `Tensor.scatterAdd (Tensor.replicate 0)`. The measured code is therefore the same before and after this step (the step deletes the copy that `CooTensor.toDense` had and makes it call this one); the run records that the kernels of `indirect` are within their limits. The header of `scripts/bench_indirect.sh` said that these two kernels time `CooTensor.toDense`; it now says `Tensor.scatterAdd`. Run `scripts/bench_indirect.sh` on commit `6c6c251a` with the step's changes in the worktree (`dirty: true` as the harness sees the tree at the time of the run), `2026-11-21T13:45:47Z`, `gated: true`, 8 of 8 rounds gated, `load_max` 3.99, `ok: true`; the line is the last of `perf/kernels/indirect.jsonl`. No limit was edited (no Rule 7 case).
+
+| kernel | Lean ns | C ns | ratio | limit |
+|---|---|---|---|---|
+| `gather_u32` | 3.43 | 1.78 | 2.05 | 2.7 |
+| `gather_u64` | 3.71 | 2.00 | 1.94 | 2.2 |
+| `scatterAdd_u32` | 3.79 | 3.07 | 1.29 | 1.5 |
+| `scatterAdd_u64` | 4.13 | 4.21 | 1.01 | 1.5 |
+| `bucket_u32` | 7.35 | 4.45 | 1.70 | 1.9 |
+| `bucket_u64` | 9.07 | 4.54 | 1.97 | 2.2 |
+| `radixSort_u32` | 34.99 | 19.37 | 1.81 | 2.1 |
+| `radixSort_u64` | 38.55 | 28.96 | 1.34 | 1.6 |
+
 ### Rule 2 table: renames, signature changes and deletions
 
 | old name and type | new name and type |
 |---|---|
+| `CooTensor.Internal.scatterAddKernel (s : Store ι) (hs : size s = nnz) (vals : Tensor X (Fin nnz)) (hb) : Option (Tensor X I)` (`Sparse/Internal/CooTensor/Kernels.lean`, file deleted) | deleted; `Tensor.Internal.scatterAddKernel s hs (Tensor.replicate 0) vals hb : Option (Tensor X (Fin nI))` |
+| `CooTensor.Internal.fit_of_scatterAddKernel_eq_some` | deleted; `Tensor.Internal.fit_of_scatterAddKernel_eq_some` |
+| `CooTensor.Internal.getElem_scatterAddKernel` | deleted; `Tensor.Internal.getElem_scatterAddKernel` with `Tensor.Lemmas.getElem_replicate` |
+| `CooTensor.Internal.toDenseFormula (indices : IndexArray nnz) (values : Tensor X (Fin nnz)) : Tensor X I` (`Sparse/Internal/CooTensor/ToDenseDispatch.lean`, file deleted) | deleted; the formula is `Tensor.Internal.scatterAddFormula (Tensor.replicate 0) map values` (cold branch of `Tensor.scatterAdd`), and `CooTensor.toDense` itself is the definition |
+| `CooTensor.Internal.toDenseArray`, `toDenseArray_eq` | deleted; `Tensor.Internal.scatterAddArray`, `scatterAddArray_eq` |
+| `CooTensor.Internal.toDense (indices : IndexArray nnz) (hb : indices.Bounded nI) (values) : Tensor X I`, `toDense_eq` | deleted; `Tensor.Internal.scatterAdd`, `scatterAdd_eq` |
+| `CooTensor.Internal.getElem_toDense` | deleted; `Tensor.Internal.getElem_scatterAdd` |
+| `CooTensor.toDenseImpl x := Internal.toDense x.indices.table x.indices.bounded x.values` | `CooTensor.toDenseImpl x := (Tensor.scatterAdd (Tensor.replicate 0) x.indices x.values).reindex rfl` (same type, same statement of `Lemmas.toDense_eq_toDenseImpl`) |
 
 ### Public statements of `Sparse/` that changed form
 

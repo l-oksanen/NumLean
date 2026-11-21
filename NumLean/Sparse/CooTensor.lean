@@ -4,9 +4,9 @@ public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Storage.Internal.IndexArray.Raw
 public import NumLean.Sparse.Internal.CooTensor.ToDenseFormula
-public import NumLean.Sparse.Internal.CooTensor.Kernels
 public import NumLean.Sparse.Internal.CooTensor.CompressDispatch
-public import NumLean.Sparse.Internal.CooTensor.ToDenseDispatch
+public import NumLean.Tensor.Indirect
+public import NumLean.Tensor.IndirectLemmas
 public import NumLean.Sparse.Internal.CooTensor.CompressFormula
 public import NumLean.Sparse.SparseVectorLemmas
 public import NumLean.Sparse.Internal.SparseVector.GetEntry
@@ -136,12 +136,12 @@ def toDense (x : CooTensor X I) : Tensor X I :=
   Tensor.ofFn fun i =>
     Fin.foldl x.nnz (fun acc k => if x.indices.table[k] = (toFin i).1 then acc + x.values[k] else acc) 0
 
-/-- The run-time body of `toDense` (`Lemmas.toDense_eq_toDenseImpl`): the size rule and one match on the storage
-of the indices run a scatter-add of the values into zeros in stored order (`Internal/CooTensor/Kernels.lean`),
-`O(nI + nnz)`; where a size does not fit a `USize` the entries are the folds. It is `@[inline]` and generic in
-`X`, so that a caller specialises it. -/
+/-- The run-time body of `toDense` (`Lemmas.toDense_eq_toDenseImpl`): the scatter-add of the values into zeros through
+the lookup map of the indices (`Tensor.scatterAdd`, `Tensor/Indirect.lean`): the size rule and one match on the
+storage of the indices run one kernel, in stored order, `O(nI + nnz)`; where a size does not fit a `USize` the entries
+are the folds. It is `@[inline]` and generic in `X`, so that a caller specialises it. -/
 @[inline] def toDenseImpl (x : CooTensor X I) : Tensor X I :=
-  Internal.toDense x.indices.table x.indices.bounded x.values
+  (Tensor.scatterAdd (Tensor.replicate (X := X) (I := Fin nI) 0) x.indices x.values).reindex rfl
 
 /-! ### Proof obligations
 
@@ -151,7 +151,11 @@ The scatter-add computes the formula of `toDense`. -/
 @[csimp] theorem Lemmas.toDense_eq_toDenseImpl : @toDense = @toDenseImpl := by
   funext X I Ks K nX nI _ _ _ _ _ _ x
   refine Tensor.Lemmas.ext fun i => ?_
-  rw [toDense, toDenseImpl, Tensor.Lemmas.getElem_ofFn, Internal.getElem_toDense]
+  rw [toDense, toDenseImpl, Tensor.Lemmas.getElem_ofFn, Tensor.Lemmas.getElem_reindex_of_fin,
+    Tensor.scatterAdd, Tensor.Internal.getElem_scatterAdd, Tensor.Lemmas.getElem_replicate]
+  congr 1
+  funext acc k
+  simp only [Tensor.LookupMap.get, Fin.ext_iff]
 
 attribute [irreducible] toDense
 

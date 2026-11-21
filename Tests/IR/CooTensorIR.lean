@@ -9,15 +9,16 @@ public meta import Tests.IR.DispatchCheck
 /-!
 # IR checks of `CooTensor.toDense` and of the sorting kernel
 
-`CooTensor.toDense` at `Float64` (its formula compiled as `toDenseImpl`, a call of `CooTensor.Internal.toDense`, by
-`@[csimp]`) is the template of `Storage/Internal/IndexArray/WithStorage.lean`: the size rule, then one
-`withStorage`. It dispatches once on the storage of the indices and runs the scatter-add
+`CooTensor.toDense` at `Float64` (its formula compiled as `toDenseImpl`, a call of `Tensor.scatterAdd` into
+`Tensor.replicate 0`, by `@[csimp]`) is the template of `Storage/Internal/IndexArray/WithStorage.lean`: the size rule,
+then one `withStorage` (`Tensor.Internal.scatterAdd`). It dispatches once on the storage of the indices and runs the scatter-add
 kernel in a copy specialised to that width: the family of the dispatch has no closure and no instance
 object, the loops of the 32-bit and 64-bit branches read the packed words of the indices directly and
 do not box, and the add of an entry into the output is one `Float.add`. `checkDispatch` asserts the shape (one
 size test, the formula once in the cold branch, one specialised kernel per storage) and holds the 32-bit and
-64-bit loops to the hot-path preset, with no exemption beyond the cold size test: the scatter-add is the kernel of
-`Tensor.scatterAdd` (`Tensor.Internal.scatterAddKernel` at `dst := replicate 0`),
+64-bit loops to the hot-path preset, with no exemption beyond the cold size test: the cold formula is
+`Tensor.Internal.scatterAddFormula`, and the scatter-add is the kernel of `Tensor.scatterAdd`
+(`Tensor.Internal.scatterAddKernel` at `dst := replicate 0`),
 `ArrayType.Internal.blocksLoop` with the element operation `ArrayType.Internal.addElem`, which reads and writes a
 whole `X` with `HasFlatRepr.uget` and `uset` at the `USize` offsets `k * nX` and `indices[k] * nX` that
 `blocksLoop` forms, so the loop has no `Nat` multiply. The test of the loop is on `USize`.
@@ -35,7 +36,7 @@ run_meta do
   assertIRLacks ``toDenseProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
   assertIRHas ``toDenseProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
     "Float.add"] (family := true)
-  checkDispatch ``toDenseProbe ``CooTensor.Internal.toDenseFormula coldSize
+  checkDispatch ``toDenseProbe ``Tensor.Internal.scatterAddFormula coldSize
 
 end NumLean.Tests.CooTensorIR
 

@@ -3,9 +3,9 @@
 # the keys in 32-bit and in 64-bit words (`indirectBenchmark`, Benchmarks/IndirectBenchmark.lean), `n = 2^20`:
 #   gather_u32, gather_u64            `Tensor.gather` through a `LookupMap` of 32-bit words and of 64-bit
 #                                     words, against `out[k] = x[idx[k]]`.
-#   scatterAdd_u32, scatterAdd_u64    `CooTensor.toDense` of 2^20 values at the positions of an `IndexArray` of 32-bit
-#                                     and of 64-bit words (the scatter-add into zeros), against `out[idx[k]] += v[k]`
-#                                     in order.
+#   scatterAdd_u32, scatterAdd_u64    `Tensor.scatterAdd (Tensor.replicate 0)` of 2^20 values through a `LookupMap` of 32-bit
+#                                     and of 64-bit words (the scatter-add into zeros, which is also what
+#                                     `CooTensor.toDense` runs), against `out[idx[k]] += v[k]` in order.
 #   bucket_u32, bucket_u64            `Tensor.bucket?` of 32-bit and of 64-bit keys below 4096 against a counting sort that
 #                                     produces the permutation, its inverse and the offsets.
 #   radixSort_u32, radixSort_u64      the stable radix sort of keys below 2^32 (two passes of 16 bits) in 32-bit and in

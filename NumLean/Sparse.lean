@@ -19,9 +19,7 @@ public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.Internal.Compressed.Segment
 public import NumLean.Sparse.Internal.CooTensor.CompressDispatch
 public import NumLean.Sparse.Internal.CooTensor.CompressFormula
-public import NumLean.Sparse.Internal.CooTensor.Kernels
 public import NumLean.Sparse.Internal.CooTensor.KernelsSpec
-public import NumLean.Sparse.Internal.CooTensor.ToDenseDispatch
 public import NumLean.Sparse.Internal.CooTensor.ToDenseFormula
 public import NumLean.Sparse.Internal.CscMatrix.Dispatch
 public import NumLean.Sparse.Internal.CsrMatrix.Linear

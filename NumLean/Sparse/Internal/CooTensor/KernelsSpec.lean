@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Sparse.Internal.CooTensor.Kernels
+public import NumLean.Tensor.Internal.ScatterAdd.KernelsSpec
 public import NumLean.Tensor.Internal.Runs.KernelsSpec
 public import NumLean.Sparse.Internal.CooTensor.ToDenseFormula
 public import NumLean.Sparse.Internal.CooTensor.CompressFormula
@@ -12,96 +12,39 @@ public import NumLean.Loop.Internal.RcoNative
 public import NumLean.Loop.Range.RcoLoops
 
 /-!
-# What the kernels of `CooTensor` compute
+# What the compression kernel of `CooTensor` computes
 
-The specification of the kernels of `Internal/CooTensor/Kernels.lean`, in two sections, and the use of the run numbering
-of `compress`, which is not sparse: `Tensor.Internal.runNumbers` and its laws (`runNumbers_inv`, `runNumbers_slot_lt`,
-`RunsOf`, `runNumbers_spec`, `runLoop_congr`) are in `Tensor/Internal/Runs/Kernels.lean` and `KernelsSpec.lean`.
+The compression kernel (`compactOfRuns`, `compressRuns`, `compressKernel`, `CompressesTo`, `compressesTo_of_runs`,
+`compressKernel_spec`): the sort, one match on the storage of the table of its permutation, the run numbering at
+the entry type of that store and the scatter-add together. The run numbering is not sparse: `Tensor.Internal.runNumbers`
+and its laws (`runNumbers_inv`, `runNumbers_slot_lt`, `RunsOf`, `runNumbers_spec`, `runLoop_congr`) are in
+`Tensor/Internal/Runs/Kernels.lean` and `KernelsSpec.lean`. The scatter-add is the kernel of `Tensor.scatterAdd`,
+`Tensor.Internal.scatterAddKernel` (`Tensor/Internal/ScatterAdd/Kernels.lean`), at `dst := Tensor.replicate 0`, with its law
+`Tensor.Internal.getElem_scatterAddKernel`. `compressKernel` is defined here because its definition uses
+`runNumbers_slot_lt`, the proof that the run numbers are below the number of runs (the hypothesis of the scatter-add),
+which is proved in `Tensor/Internal/Runs/KernelsSpec.lean`.
 
-* **The scatter-add kernel** (`fit_of_scatterAddKernel_eq_some`, `getElem_scatterAddKernel`): the law of
-  `scatterAddKernel`, the sequential fold of `CooTensor.toDense`, from that of `Tensor.Internal.scatterAddKernel`.
-* **The compression kernel** (`compactOfRuns`, `compressRuns`, `compressKernel`, `CompressesTo`, `compressesTo_of_runs`,
-  `compressKernel_spec`): the sort, one match on the storage of the table of its permutation, the run numbering at
-  the entry type of that store and the scatter-add together. `compressKernel` is defined here and not in `Kernels.lean`
-  because its definition uses `runNumbers_slot_lt`, the proof that the run numbers are below the number of runs
-  (the hypothesis of `scatterAddKernel`), which is proved in `Tensor/Internal/Runs/KernelsSpec.lean`; the kernel would otherwise
-  need this file before it is built.
-
-The dispatch that runs them is in `ToDenseDispatch.lean` and `CompressDispatch.lean`.
+The dispatch that runs it is in `CompressDispatch.lean`.
 -/
 
 @[expose] public section
 
 namespace NumLean
 
-/-! ## The scatter-add kernel
-
-`scatterAddKernel` (`Internal/CooTensor/Kernels.lean`) adds the stored values into `Tensor.replicate 0`, one
-whole `X` at a time, through a table that may repeat a position. Its law is the sequential one, with no
-distinctness and no law of `X`: the entry `i` of the result is the fold, in table order, of `acc + vals[k]` over the
-entries `k` at the position `i`, from `0` (`getElem_scatterAddKernel`). The kernel is that of `Tensor.scatterAdd` at
-`dst := replicate 0`, and so is its law (`Tensor.Internal.getElem_scatterAddKernel`,
-`Tensor/Internal/ScatterAdd/KernelsSpec.lean`).
--/
-
-namespace CooTensor.Internal
-
-open IndexInteger IndexArray.Internal SparseVector.Internal
-
-universe u v
-
-section Kernel
-
-variable {Ks : Type u} {K : Type v} [ArrayType Ks K] {ι : Type} [IndexInteger ι] {nnz : Nat}
-  {X : Type*} {I : Type*} {nX nI : Nat} [HasDefaultFlatRepr X Ks] [HasFlatRepr X Ks nX]
-  [IndexType I nI] [Zero X] [Add X]
-
-/-- A result of `scatterAddKernel` has passed the size test: no size or product wraps. -/
-theorem fit_of_scatterAddKernel_eq_some (s : Store ι) (hs : size s = nnz) (vals : Tensor X (Fin nnz))
-    (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) {d : Tensor X I}
-    (hd : scatterAddKernel s hs vals hb = some d) : ArrayType.ScatterFit nnz nX (nI * nX) := by
-  unfold scatterAddKernel at hd
-  split at hd
-  · next d' hd' => exact Tensor.Internal.fit_of_scatterAddKernel_eq_some s hs _ vals hb hd'
-  · cases hd
-
-/-- **The law of `scatterAddKernel`.** The entry `i` of a result is the sum, in table order and from `0` with the
-accumulator on the left, of the stored values whose position is `i`: the sequential law, for every `X`. It is the
-law of `Tensor.Internal.scatterAddKernel` (`Tensor.Internal.getElem_scatterAddKernel`) at `dst := replicate 0`. -/
-theorem getElem_scatterAddKernel (s : Store ι) (hs : size s = nnz) (vals : Tensor X (Fin nnz))
-    (hb : ∀ (k : USize) (hk : k.toNat < size s), toNat (uget s k hk) < nI) {d : Tensor X I}
-    (hd : scatterAddKernel s hs vals hb = some d) (i : I) :
-    d[i] = Fin.foldl nnz (fun acc k =>
-        if toNat (uget s k.1.toUSize (toNat_toUSize_lt_size s nnz k.1 hs.ge
-            (fit_of_scatterAddKernel_eq_some s hs vals hb hd).2.2.2 k.2)) = (toFin i).1 then
-          acc + vals[k] else acc) 0 := by
-  unfold scatterAddKernel at hd
-  split at hd
-  · next d' hd' =>
-    cases hd
-    have h := Tensor.Internal.getElem_scatterAddKernel s hs _ vals hb hd' (toFin i)
-    rw [Tensor.Lemmas.getElem_replicate] at h
-    exact h
-  · cases hd
-
-end Kernel
-
-end CooTensor.Internal
-
 /-! ## The compression kernel and what it computes
 
 `compressKernel` runs three stages on the store `s` of the positions (entries below `nI`) and the values
 `vals`: the stable sort permutation of the positions (`Tensor.Internal.radixSortAt?`, `Tensor/RadixSort.lean`), one pass along it
 that pushes each distinct position once into a store of the entry type `κ` and writes the run number
-`slot[k]` of every entry (`Tensor.Internal.runNumbers`, `Tensor/Internal/Runs/Kernels.lean`), and the scatter-add (`scatterAddKernel`) of the
-values through `slot` into `replicate 0` of one entry per run. The value of a run is then the sum of its
+`slot[k]` of every entry (`Tensor.Internal.runNumbers`, `Tensor/Internal/Runs/Kernels.lean`), and the scatter-add
+(`Tensor.Internal.scatterAddKernel`) of the values through `slot` into `replicate 0` of one entry per run. The value of a run is then the sum of its
 entries in stored order from `0`, with the accumulator on the left: the fold `(toDense x)[p]`.
 
 * `compressKernel_spec`: the result of the kernel `CompressesTo` the keys and the values: its positions
   are the kept positions (those at which some entry is stored) in increasing order, and the block of a
   kept position is the fold of the entries stored there, in stored order. It is the sort law
   (`Tensor.Internal.radixSortAt?_spec`), the run law (`runNumbers_spec`) and the scatter-add law
-  (`getElem_scatterAddKernel`), so that the run numbers being below the number of runs is
+  (`Tensor.Internal.getElem_scatterAddKernel`), so that the run numbers being below the number of runs is
   `runNumbers_slot_lt`, not an assumption.
 
 The kernel has no size test of its own: `hn : n < USize.size` is an argument. The dispatch on the storage of the positions
@@ -135,13 +78,14 @@ private theorem matchStorage_prop {α : Type _} {P : α → Prop} (x : IndexArra
   rcases a with ⟨data, h⟩ | ⟨data, h⟩ | ⟨data, h⟩ <;> exact hP _ _ _
 
 /-- The scatter-add of the values `vals` through the run numbers `r.2` (each below the number of runs `size r.1`:
-`hr`, the hypothesis of `scatterAddKernel`) into `replicate 0` of one entry per run, with the runs `r.1` as the
+`hr`, the hypothesis of `Tensor.Internal.scatterAddKernel`) into `replicate 0` of one entry per run, with the runs `r.1` as the
 new positions. -/
 @[inline] def compactOfRuns {κ : Type} [IndexInteger κ] (vals : Tensor X (Fin n))
     (r : Store κ × { b : Buffer UInt64 // b.size = n })
     (hr : ∀ (k : USize) (hk : k.toNat < size (ι := UInt64) r.2.1),
       toNat (uget (ι := UInt64) r.2.1 k hk) < size r.1) : Option (Compacted Ks nX) :=
-  match scatterAddKernel (ι := UInt64) (I := Fin (size r.1)) (r.2.1 : Store UInt64) r.2.2 vals hr with
+  match Tensor.Internal.scatterAddKernel (ι := UInt64) (r.2.1 : Store UInt64) r.2.2
+      (Tensor.replicate (X := X) (I := Fin (size r.1)) (0 : X)) vals hr with
   | some t => some ⟨size r.1, wrap r.1 rfl, t.data, t.size_data⟩
   | none => none
 
@@ -188,7 +132,7 @@ theorem compressRuns_congr (κ : Type) [IndexInteger κ] (s : Store ι) (hs : si
 /-- `compress` on the store `s` of the positions (entries below `nI`) and the values `vals`, the new
 positions stored in `κ`: the stable sort permutation of `s` (`Tensor.Internal.radixSortAt?`, `Tensor/RadixSort.lean`), the run
 numbering along it (`runNumbers`), and the scatter-add of the values in stored order through the run
-numbers into `replicate 0` of `nnz'` entries (`scatterAddKernel`), so that the value of a run is the sum
+numbers into `replicate 0` of `nnz'` entries (`Tensor.Internal.scatterAddKernel`), so that the value of a run is the sum
 of its entries in stored order from `0`, with the accumulator on the left: the fold
 `(toDense x)[p]`. `none` where a size does not fit or the sort is rejected; the caller then runs the
 formula (`compressFormula`).
@@ -196,7 +140,7 @@ formula (`compressFormula`).
 The run numbering reads the table of the permutation from its store: one match on the storage of the table
 (`matchStorage`, with no size test: `hn` is the size rule of the dispatch), whose function is one call of
 `compressRuns` at the entry type of that store; the bound of the entries is `perm.bounded` through the link.
-The run numbers are below the number of runs `nnz'`, the one hypothesis of `scatterAddKernel`:
+The run numbers are below the number of runs `nnz'`, the one hypothesis of `Tensor.Internal.scatterAddKernel`:
 `runNumbers_slot_lt` proves it, for every order. -/
 @[specialize] def compressKernel (κ : Type) [IndexInteger κ] (nI : Nat) (s : Store ι)
     (hs : size s = n) (vals : Tensor X (Fin n)) (hn : n < USize.size) : Option (Compacted Ks nX) :=
@@ -244,7 +188,8 @@ theorem compressesTo_of_runs {κ : Type} [IndexInteger κ] (nI : Nat) (idx : Sto
     (hbound : ∀ (k : USize) (hk : k.toNat < size (ι := UInt64) slot),
       toNat (uget (ι := UInt64) slot k hk) < size idx)
     {t : Tensor X (Fin (size idx))}
-    (ht : scatterAddKernel (ι := UInt64) (I := Fin (size idx)) slot hslot vals hbound = some t) :
+    (ht : Tensor.Internal.scatterAddKernel (ι := UInt64) slot hslot
+      (Tensor.replicate (X := X) (I := Fin (size idx)) (0 : X)) vals hbound = some t) :
     CompressesTo (⟨size idx, wrap idx rfl, t.data, t.size_data⟩ : Compacted Ks nX) key vals nI := by
   let P : Fin nI → Bool := fun p => decide (∃ k, key k = p.1)
   have hL2 : ((keptPositions nI P).map (·.1)).Pairwise (· < ·) :=
@@ -279,8 +224,8 @@ theorem compressesTo_of_runs {κ : Type} [IndexInteger κ] (nI : Nat) (idx : Sto
   · exact hidx j (hlen ▸ hj)
   · have hj' : j < size idx := hlen ▸ hj
     rw [get_data_eq_getElem t j hj' _]
-    rw [getElem_scatterAddKernel (ι := UInt64) (I := Fin (size idx)) slot hslot vals hbound ht
-      (⟨j, hj'⟩ : Fin (size idx))]
+    rw [Tensor.Internal.getElem_scatterAddKernel (ι := UInt64) slot hslot _ vals hbound ht
+      (⟨j, hj'⟩ : Fin (size idx)), Tensor.Lemmas.getElem_replicate]
     refine congrArg (fun f => Fin.foldl n f 0) (funext fun acc => funext fun k => ?_)
     have hks : k.1.toUSize.toNat < size (ι := UInt64) slot := by
       rw [USize.toNat_toUSize_of_lt k.1 (by omega)]; omega
@@ -288,7 +233,7 @@ theorem compressesTo_of_runs {κ : Type} [IndexInteger κ] (nI : Nat) (idx : Sto
     have hk : (⟨k.1.toUSize.toNat, hR.size_slot ▸ hks⟩ : Fin n) = k :=
       Fin.ext (USize.toNat_toUSize_of_lt k.1 (by omega))
     rw [hk, List.getElem_of_eq hEq, List.getElem_map] at hiff
-    simp only [IndexType.toFin, hiff]
+    simp only [hiff]
     rfl
 
 /-- **The compression kernel.** For the keys `key` that are the entries of `s` (`hkey`) and below `nI`
