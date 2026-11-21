@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Tensor.Compressed
 public import NumLean.Tensor.Internal.Offsets.SearchSegment
 
 /-!
@@ -24,7 +25,7 @@ namespace NumLean
 
 namespace CompressedLayout.Internal
 
-open IndexInteger IndexArray.Internal CompressedPattern.Internal Tensor.Offsets.Internal
+open IndexInteger IndexArray.Internal Tensor.Offsets.Internal
 
 universe u
 

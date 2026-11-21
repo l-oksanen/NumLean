@@ -9,15 +9,15 @@ The theorems about `Sparse/Compressed.lean`, in `CompressedPattern.Lemmas` and `
 conditions of the definitions and the `@[csimp]` lemmas stay in that file; the long proofs are in
 `Sparse/Internal/Compressed/`.
 
-* `toLinear`: `nnz_toLinear`, `getElem_toLinear` (the stored position `k` is at `indices[k] + nInner * outer k`),
-  `findSorted_toLinear` (the search of the linear position is the search in the segment), and so
-  `CompressedLayout.Lemmas.get_eq_getElem_toLinear`: the entry of the layout at `(o, n)` is the entry of the sparse
-  vector of its linear pattern and its values.
-* `ofLinear`: `nnz_ofLinear`, `getElem_indices_ofLinear`, `outer_ofLinear`, the round trip `toLinear_ofLinear`
-  (`getElem_toLinear_ofLinear`, `indices_toLinear_ofLinear`), and `CompressedLayout.Lemmas.get_ofLinear`: the layout
-  of a sparse vector has its entries.
-* `segmentPattern`, `segment`: `getElem_segmentPattern_indices`, `getElem_segmentValues`, `getElem_segment` (the entry of the
-  segment `o` at `j` is `L.get o (toFin j)`).
+* `toLinear`: `nnz_toLinear`, `getElem_toLinear` (the stored position `k` is at
+  `indices.table[k] + nInner * pointers.segmentOf k`), `findSorted_toLinear` (the search of the linear position is the
+  search in the segment), and so `CompressedLayout.Lemmas.get_eq_getElem_toLinear`: the entry of the layout at
+  `(o, n)` is the entry of the sparse vector of its linear pattern and its values.
+* `ofLinear`: `nnz_ofLinear`, `getElem_indices_ofLinear`, `outer_ofLinear` (the segment `pointers.segmentOf k`), the
+  round trip `toLinear_ofLinear` (`getElem_toLinear_ofLinear`, `indices_toLinear_ofLinear`), and
+  `CompressedLayout.Lemmas.get_ofLinear`: the layout of a sparse vector has its entries.
+* `segmentPattern`, `segment`: `getElem_segmentPattern_indices`, `getElem_segmentValues`, `getElem_segment` (the
+  entry of the segment `o` at `j` is `L.get o (toFin j)`).
 * `get_compressByInner`: `(compressByInner L).get n o = L.get o n`, exact for every `X`.
 -/
 
@@ -34,14 +34,14 @@ variable {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
 theorem nnz_toLinear : p.toLinear.nnz = p.nnz := rfl
 
 theorem getElem_toLinear (k : Fin p.nnz) :
-    p.toLinear.indices[k.1]'k.2 = p.indices[k] + nInner * (p.outer k).1 := by
+    p.toLinear.indices.table[k.1]'k.2 = p.indices.table[k] + nInner * (p.pointers.segmentOf k).1 := by
   change (Internal.linearIndices p)[k] = _
   rw [Internal.getElem_linearIndices, Nat.mul_comm, Nat.add_comm]
 
 /-- The search of the linear position `n + nInner * o` among all stored positions is the search of
 `n` in the segment `o`. -/
 theorem findSorted_toLinear (o : Fin nOuter) (n : Fin nInner) :
-    p.toLinear.indices.findSorted 0 p.nnz (n.1 + nInner * o.1) = p.find o n.1 :=
+    p.toLinear.indices.table.findSorted 0 p.nnz (n.1 + nInner * o.1) = p.find o n.1 :=
   Internal.findSorted_linearIndices p o n
 
 section OfLinear
@@ -51,21 +51,21 @@ variable (q : SparseVector.Pattern (nOuter * nInner))
 theorem nnz_ofLinear : (ofLinear q).nnz = q.nnz := rfl
 
 theorem getElem_indices_ofLinear (k : Fin (ofLinear q).nnz) :
-    (ofLinear q).indices[k] = q.indices[k.1]'k.2 % nInner :=
+    (ofLinear q).indices.table[k] = q.indices.table[k.1]'k.2 % nInner :=
   Internal.getElem_indices_ofLinear q k
 
 /-- The segment of a stored position of `ofLinear q` is the quotient of its linear position. -/
 theorem outer_ofLinear (k : Fin (ofLinear q).nnz) :
-    ((ofLinear q).outer k).1 = q.indices[k.1]'k.2 / nInner :=
+    ((ofLinear q).pointers.segmentOf k).1 = q.indices.table[k.1]'k.2 / nInner :=
   Internal.outer_ofLinear q k
 
 /-- The linear positions of `ofLinear q` are those of `q`. -/
 theorem getElem_toLinear_ofLinear (k : Fin (ofLinear q).nnz) :
-    (ofLinear q).toLinear.indices[k.1]'k.2 = q.indices[k.1]'k.2 :=
+    (ofLinear q).toLinear.indices.table[k.1]'k.2 = q.indices.table[k.1]'k.2 :=
   Internal.getElem_linearIndices_ofLinear q k
 
 theorem indices_toLinear_ofLinear :
-    ((ofLinear q).toLinear.indices : IndexArray q.nnz) = q.indices :=
+    ((ofLinear q).toLinear.indices.table : IndexArray q.nnz) = q.indices.table :=
   IndexArray.Lemmas.ext fun k => getElem_toLinear_ofLinear q k
 
 /-- `toLinear` undoes `ofLinear`. -/
@@ -76,12 +76,11 @@ theorem toLinear_ofLinear : (ofLinear q).toLinear = q :=
 
 end OfLinear
 
-/-- The stored indices of the segment `o` are those of `indices` from `start o` on. -/
-@[simp] theorem getElem_segmentPattern_indices (o : Fin nOuter) (k : Fin (p.segmentLength o)) :
-    (p.segmentPattern o).indices[k.1]'k.2 = p.indices[(⟨p.start o + k.1, by
-      have := Lemmas.start_add_segmentLength_le p o; omega⟩ : Fin p.nnz)] :=
-  Tensor.Lemmas.Offsets.getElem_segment
-    (⟨p.pointers, p.pointersValid, p.getElem_pointers_last⟩ : Tensor.Offsets nOuter p.nnz) p.indices o k
+/-- The stored indices of the segment `o` are those of `indices` from `pointers.start o` on. -/
+@[simp] theorem getElem_segmentPattern_indices (o : Fin nOuter) (k : Fin (p.pointers.segmentLength o)) :
+    (p.segmentPattern o).indices.table[k.1]'k.2 = p.indices.table[(⟨p.pointers.start o + k.1, by
+      have := Tensor.Lemmas.Offsets.start_add_segmentLength_le p.pointers o; omega⟩ : Fin p.nnz)] :=
+  Tensor.Lemmas.Offsets.getElem_segment p.pointers p.indices.table o k
 
 end CompressedPattern.Lemmas
 
@@ -118,11 +117,11 @@ theorem get_compressByInner [Zero X] (L : CompressedLayout X a b) (o : Fin a) (n
 
 variable [HasDefaultFlatRepr K Ks] {J : Type v} [IndexType J nInner]
 
-/-- The values of the segment `o` are those of `L.values` from `start o` on. -/
+/-- The values of the segment `o` are those of `L.values` from `pointers.start o` on. -/
 theorem getElem_segmentValues [Zero X] (L : CompressedLayout X nOuter nInner) (o : Fin nOuter)
-    (k : Fin (L.pattern.segmentLength o)) :
-    (L.segment o : SparseVector X J).values[k.1]'k.2 = L.values[(⟨L.pattern.start o + k.1, by
-      have := CompressedPattern.Lemmas.start_add_segmentLength_le L.pattern o; omega⟩ : Fin L.pattern.nnz)] :=
+    (k : Fin (L.pattern.pointers.segmentLength o)) :
+    (L.segment o : SparseVector X J).values[k.1]'k.2 = L.values[(⟨L.pattern.pointers.start o + k.1, by
+      have := Tensor.Lemmas.Offsets.start_add_segmentLength_le L.pattern.pointers o; omega⟩ : Fin L.pattern.nnz)] :=
   Internal.getElem_segmentValues L o k
 
 /-- The entry of the segment `o` at `j` is the entry of the layout at `(o, toFin j)`. -/

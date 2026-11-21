@@ -55,8 +55,8 @@ the formula where the kernel gives `none`. -/
 /-- On the stores of `L`, `diagonalArray` is the formula. -/
 theorem diagonalArray_eq (L : CompressedLayout X n n) (sp : Store ι) (hp : size sp = n + 1)
     (sx : Store κ) (hx : size sx = L.pattern.nnz)
-    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers)
-    (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices) :
+    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table)
+    (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices.table) :
     diagonalArray L sp hp sx hx = diagonalFormula L := by
   unfold diagonalArray
   split
@@ -68,20 +68,20 @@ theorem diagonalArray_eq (L : CompressedLayout X n n) (sp : Store ι) (hp : size
 /-- The dispatch on the storage of the indices, on the store `sp` of the pointers (linked by `hlp`): one
 `withStorage`, whose function is one call of `diagonalArray`. -/
 @[specialize] def diagonalInner (L : CompressedLayout X n n) (sp : Store ι) (hp : size sp = n + 1)
-    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) : Tensor X (Fin n) :=
-  withStorage L.pattern.indices (fun _ => diagonalFormula L)
+    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table) : Tensor X (Fin n) :=
+  withStorage L.pattern.indices.table (fun _ => diagonalFormula L)
     (fun sx hx _ _ => diagonalArray L sp hp sx hx)
     (fun sx hx _ hlx => diagonalArray_eq L sp hp sx hx hlp hlx)
 
 theorem diagonalInner_eq (L : CompressedLayout X n n) (sp : Store ι) (hp : size sp = n + 1)
-    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) :
+    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table) :
     diagonalInner L sp hp hlp = diagonalFormula L :=
   withStorage_eq _ _ _ _
 
 /-- The tensor whose entry `o` is `L.get o o`: one match on the storage of the pointers, whose branch runs
 the dispatch on the indices. The function passed to `withStorage` is one call. -/
 @[inline] def diagonal (L : CompressedLayout X n n) : Tensor X (Fin n) :=
-  withStorage L.pattern.pointers (fun _ => diagonalFormula L)
+  withStorage L.pattern.pointers.table (fun _ => diagonalFormula L)
     (fun sp hp _ hlp => diagonalInner L sp hp hlp)
     (fun sp hp _ hlp => diagonalInner_eq L sp hp hlp)
 

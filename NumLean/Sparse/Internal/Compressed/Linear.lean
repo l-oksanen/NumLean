@@ -41,19 +41,18 @@ transposed reading, with `so = 1`, `si = 0` the segment of `k`. The storage is c
 `IndexArray.ofFn`. It is `Tensor.Offsets.positions` of the pointers, as offsets, and the indices (one pass over the
 segments, no search); its law is `getElem_linearCompiled`, after which it is irreducible. -/
 def linearCompiled (so si bound : Nat)
-    (h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound) : IndexArray p.nnz :=
-  Tensor.Offsets.positions ⟨p.pointers, p.pointersValid, p.getElem_pointers_last⟩ p.indices so si bound
-    fun k => (outer_eq_segmentOf p k) ▸ h k
+    (h : ∀ k : Fin p.nnz, (p.pointers.segmentOf k).1 * so + p.indices.table[k] * si < bound) : IndexArray p.nnz :=
+  Tensor.Offsets.positions p.pointers p.indices.table so si bound h
 
 theorem getElem_linearCompiled (so si bound : Nat)
-    (h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound) (k : Fin p.nnz) :
-    (linearCompiled p so si bound h)[k] = (p.outer k).1 * so + p.indices[k] * si := by
+    (h : ∀ k : Fin p.nnz, (p.pointers.segmentOf k).1 * so + p.indices.table[k] * si < bound) (k : Fin p.nnz) :
+    (linearCompiled p so si bound h)[k] = (p.pointers.segmentOf k).1 * so + p.indices.table[k] * si := by
   unfold linearCompiled
-  rw [Tensor.Lemmas.Offsets.getElem_positions, outer_eq_segmentOf]
+  rw [Tensor.Lemmas.Offsets.getElem_positions]
 
 /-- The positions are below `bound`. -/
 theorem bounded_linearCompiled (so si bound : Nat)
-    (h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound) :
+    (h : ∀ k : Fin p.nnz, (p.pointers.segmentOf k).1 * so + p.indices.table[k] * si < bound) :
     (linearCompiled p so si bound h).Bounded bound := fun k => by
   rw [getElem_linearCompiled]
   exact h k
@@ -61,25 +60,25 @@ theorem bounded_linearCompiled (so si bound : Nat)
 attribute [irreducible] linearCompiled
 
 /-- The row-major linear position of a stored entry is below `nOuter * nInner`. -/
-theorem linear_lt (k : Fin p.nnz) : (p.outer k).1 * nInner + p.indices[k] < nOuter * nInner := by
-  have hi := p.bounded k
-  have ho : (p.outer k).1 + 1 ≤ nOuter := (p.outer k).2
-  calc (p.outer k).1 * nInner + p.indices[k] < (p.outer k).1 * nInner + nInner := by omega
-    _ = ((p.outer k).1 + 1) * nInner := (Nat.succ_mul _ _).symm
+theorem linear_lt (k : Fin p.nnz) : (p.pointers.segmentOf k).1 * nInner + p.indices.table[k] < nOuter * nInner := by
+  have hi := p.indices.bounded k
+  have ho : (p.pointers.segmentOf k).1 + 1 ≤ nOuter := (p.pointers.segmentOf k).2
+  calc (p.pointers.segmentOf k).1 * nInner + p.indices.table[k] < (p.pointers.segmentOf k).1 * nInner + nInner := by omega
+    _ = ((p.pointers.segmentOf k).1 + 1) * nInner := (Nat.succ_mul _ _).symm
     _ ≤ nOuter * nInner := Nat.mul_le_mul_right _ ho
 
 /-- `linear_lt` in the form of the bound of `positions nInner 1`. -/
 theorem linear_lt_mul_one (k : Fin p.nnz) :
-    (p.outer k).1 * nInner + p.indices[k] * 1 < nOuter * nInner := by
+    (p.pointers.segmentOf k).1 * nInner + p.indices.table[k] * 1 < nOuter * nInner := by
   rw [Nat.mul_one]; exact linear_lt p k
 
 /-- The row-major linear positions `outer k * nInner + indices[k]` of the stored entries, in the storage that
 the bound `nOuter * nInner` chooses: the indices of `toLinear`. -/
 def linearIndices : IndexArray p.nnz :=
-  IndexArray.ofFn (nOuter * nInner) (fun k => (p.outer k).1 * nInner + p.indices[k]) (linear_lt p)
+  IndexArray.ofFn (nOuter * nInner) (fun k => (p.pointers.segmentOf k).1 * nInner + p.indices.table[k]) (linear_lt p)
 
 theorem getElem_linearIndices (k : Fin p.nnz) :
-    (linearIndices p)[k] = (p.outer k).1 * nInner + p.indices[k] :=
+    (linearIndices p)[k] = (p.pointers.segmentOf k).1 * nInner + p.indices.table[k] :=
   IndexArray.Lemmas.getElem_ofFn _ _ _ k
 
 /-- The row-major linear positions of the stored entries are strictly increasing: the segments
@@ -87,15 +86,15 @@ follow each other, and within a segment the indices are sorted and below `nInner
 theorem sorted_linearIndices : (linearIndices p).Sorted 0 p.nnz := by
   intro k k' _ hkk' _
   rw [getElem_linearIndices, getElem_linearIndices]
-  rcases Fin.lt_or_eq_of_le (CompressedPattern.Lemmas.outer_mono p (Fin.le_of_lt hkk')) with ho | ho
-  · have hi := p.bounded k
-    have ho' : (p.outer k).1 + 1 ≤ (p.outer k').1 := Fin.lt_def.1 ho
-    have : ((p.outer k).1 + 1) * nInner ≤ (p.outer k').1 * nInner := Nat.mul_le_mul_right _ ho'
+  rcases Fin.lt_or_eq_of_le (Tensor.Lemmas.Offsets.segmentOf_mono p.pointers (Fin.le_of_lt hkk')) with ho | ho
+  · have hi := p.indices.bounded k
+    have ho' : (p.pointers.segmentOf k).1 + 1 ≤ (p.pointers.segmentOf k').1 := Fin.lt_def.1 ho
+    have : ((p.pointers.segmentOf k).1 + 1) * nInner ≤ (p.pointers.segmentOf k').1 * nInner := Nat.mul_le_mul_right _ ho'
     rw [Nat.succ_mul] at this
     omega
-  · have hs := p.sorted (p.outer k)
-    have h1 := CompressedPattern.Lemmas.start_outer_le p k
-    have h2 := CompressedPattern.Lemmas.lt_stop_outer p k'
+  · have hs := p.sorted (p.pointers.segmentOf k)
+    have h1 := Tensor.Lemmas.Offsets.start_segmentOf_le p.pointers k
+    have h2 := Tensor.Lemmas.Offsets.lt_finish_segmentOf p.pointers k'
     rw [← ho] at h2
     have := hs k k' h1 hkk' h2
     rw [ho]
@@ -131,13 +130,13 @@ theorem findSorted_linearIndices (o : Fin nOuter) (n : Fin nInner) :
   · rintro ⟨-, -, h⟩
     -- `n + nInner * o` has the remainder `n` and the quotient `o` by `nInner`.
     have hpos : 0 < nInner := Nat.lt_of_le_of_lt (Nat.zero_le _) n.2
-    have e1 := (Nat.div_mod_unique hpos).2 ⟨h, p.bounded k⟩
+    have e1 := (Nat.div_mod_unique hpos).2 ⟨h, p.indices.bounded k⟩
     have e2 := (Nat.div_mod_unique (d := o.1) hpos).2 ⟨rfl, n.2⟩
-    have hn : p.indices[k] = n.1 := e1.2.symm.trans e2.2
-    have ho : p.outer k = o := Fin.ext (e1.1.symm.trans e2.1)
-    exact ⟨ho ▸ CompressedPattern.Lemmas.start_outer_le p k, ho ▸ CompressedPattern.Lemmas.lt_stop_outer p k, hn⟩
+    have hn : p.indices.table[k] = n.1 := e1.2.symm.trans e2.2
+    have ho : p.pointers.segmentOf k = o := Fin.ext (e1.1.symm.trans e2.1)
+    exact ⟨ho ▸ Tensor.Lemmas.Offsets.start_segmentOf_le p.pointers k, ho ▸ Tensor.Lemmas.Offsets.lt_finish_segmentOf p.pointers k, hn⟩
   · rintro ⟨h1, h2, hn⟩
-    rw [CompressedPattern.Lemmas.outer_eq_of_mem p k o h1 h2, hn]
+    rw [(Tensor.Lemmas.Offsets.segmentOf_eq_iff p.pointers k o).2 ⟨h1, h2⟩, hn]
     exact ⟨Nat.zero_le _, k.2, rfl⟩
 
 /-! ### From linear positions back to the compressed layout
@@ -150,17 +149,17 @@ section OfLinear
 variable (q : SparseVector.Pattern (nOuter * nInner))
 
 /-- The segment `v / nInner` of a linear position `v < nOuter * nInner` is below `nOuter`. -/
-theorem div_lt_of_linear (i : Fin q.nnz) : q.indices[i] / nInner < nOuter :=
-  Nat.div_lt_of_lt_mul (Nat.mul_comm nOuter nInner ▸ q.bounded i)
+theorem div_lt_of_linear (i : Fin q.nnz) : q.indices.table[i] / nInner < nOuter :=
+  Nat.div_lt_of_lt_mul (Nat.mul_comm nOuter nInner ▸ q.indices.bounded i)
 
 /-- The inner index `v % nInner` of a linear position `v < nOuter * nInner` is below `nInner` (there is
 no position when `nInner = 0`). -/
-theorem mod_lt_of_linear (i : Fin q.nnz) : q.indices[i] % nInner < nInner := by
-  have hpos : 0 < nOuter * nInner := Nat.lt_of_le_of_lt (Nat.zero_le _) (q.bounded i)
+theorem mod_lt_of_linear (i : Fin q.nnz) : q.indices.table[i] % nInner < nInner := by
+  have hpos : 0 < nOuter * nInner := Nat.lt_of_le_of_lt (Nat.zero_le _) (q.indices.bounded i)
   exact Nat.mod_lt _ (Nat.pos_of_ne_zero fun h0 => by subst h0; simp at hpos)
 
 /-- The segment `v / nInner` of every linear position `v` of `q`. -/
-def outerOfLinear : IndexArray q.nnz := q.indices.map nOuter (· / nInner) (div_lt_of_linear q)
+def outerOfLinear : IndexArray q.nnz := q.indices.table.map nOuter (· / nInner) (div_lt_of_linear q)
 
 theorem bounded_outerOfLinear : (outerOfLinear q).Bounded nOuter := fun i => by
   rw [outerOfLinear, IndexArray.Lemmas.getElem_map]
@@ -178,63 +177,74 @@ theorem monotone_outerOfLinear : Monotone fun k : Fin q.nnz => (outerOfLinear q)
 def pointersOfLinear : IndexArray (nOuter + 1) :=
   Tensor.countOffsets nOuter (outerOfLinear q) (bounded_outerOfLinear q)
 
+/-- The pointers of `ofLinear q` as offsets: the table `pointersOfLinear q`, valid and ending at `q.nnz`. -/
+def offsetsOfLinear : Tensor.Offsets nOuter q.nnz :=
+  ⟨pointersOfLinear q, Tensor.Lemmas.offsetsValid_countOffsets _ _ _,
+    Tensor.Lemmas.getElem_countOffsets_last _ _ _⟩
+
 /-- The indices of `ofLinear q`: the inner index `v % nInner` of every linear position `v`. -/
-def indicesOfLinear : IndexArray q.nnz := q.indices.map nInner (· % nInner) (mod_lt_of_linear q)
+def indicesOfLinear : IndexArray q.nnz :=
+  q.indices.table.map nInner (· % nInner) (mod_lt_of_linear q)
+
+/-- The indices of `ofLinear q` as a lookup map: they are below `nInner`. -/
+def mapOfLinear : Tensor.LookupMap q.nnz nInner :=
+  ⟨indicesOfLinear q, fun i => by
+    rw [indicesOfLinear, IndexArray.Lemmas.getElem_map]
+    exact mod_lt_of_linear q i⟩
 
 /-- The positions of the segment `o` are those of `q` with the quotient `o`. -/
 theorem mem_segment_ofLinear (o : Fin nOuter) (k : Fin q.nnz) :
     (pointersOfLinear q)[o.castSucc] ≤ k.1 ∧ k.1 < (pointersOfLinear q)[o.succ] ↔
-      q.indices[k] / nInner = o.1 := by
+      q.indices.table[k] / nInner = o.1 := by
   rw [pointersOfLinear, Tensor.Lemmas.countOffsets_le_and_lt_iff _ (monotone_outerOfLinear q), outerOfLinear,
     IndexArray.Lemmas.getElem_map]
 
 /-- The arrays of `ofLinear q` satisfy the invariant: within a segment the positions of `q`
 increase and share the quotient by `nInner`, so their remainders increase. -/
-theorem valid_ofLinear : Valid nInner (pointersOfLinear q) (indicesOfLinear q) := by
-  refine ⟨Tensor.Lemmas.offsetsValid_countOffsets _ _ _, Tensor.Lemmas.getElem_countOffsets_last _ _ _, fun i => ?_,
-    fun o i j hi hij hj => ?_⟩
-  · rw [indicesOfLinear, IndexArray.Lemmas.getElem_map]
-    exact mod_lt_of_linear q i
-  · have hdi := (mem_segment_ofLinear q o i).1 ⟨hi, Nat.lt_trans hij hj⟩
-    have hdj := (mem_segment_ofLinear q o j).1 ⟨Nat.le_trans hi (Nat.le_of_lt hij), hj⟩
-    have hlt := q.sorted i j (Nat.zero_le _) hij j.2
-    rw [indicesOfLinear, IndexArray.Lemmas.getElem_map, IndexArray.Lemmas.getElem_map]
-    have ei := Nat.mod_add_div q.indices[i] nInner
-    have ej := Nat.mod_add_div q.indices[j] nInner
-    rw [hdi] at ei
-    rw [hdj] at ej
-    omega
+theorem sorted_ofLinear :
+    CompressedPattern.SortedSegments (offsetsOfLinear q) (mapOfLinear q) := fun o i j hi hij hj => by
+  have hdi := (mem_segment_ofLinear q o i).1 ⟨hi, Nat.lt_trans hij hj⟩
+  have hdj := (mem_segment_ofLinear q o j).1 ⟨Nat.le_trans hi (Nat.le_of_lt hij), hj⟩
+  have hlt := q.sorted i j (Nat.zero_le _) hij j.2
+  show (indicesOfLinear q)[i] < (indicesOfLinear q)[j]
+  rw [indicesOfLinear, IndexArray.Lemmas.getElem_map, IndexArray.Lemmas.getElem_map]
+  have ei := Nat.mod_add_div q.indices.table[i] nInner
+  have ej := Nat.mod_add_div q.indices.table[j] nInner
+  rw [hdi] at ei
+  rw [hdj] at ej
+  omega
 
 /-- The compressed pattern of the linear positions `q` of a sparse vector over
 `Fin nOuter × Fin nInner`: the position `v` in the segment `v / nInner` at the inner index
 `v % nInner`, the pointers by counting the positions per segment. The inverse of `toLinear`
 (`toLinear_ofLinear`). -/
 def ofLinear : CompressedPattern nOuter nInner :=
-  ofValid (pointersOfLinear q) (indicesOfLinear q) (valid_ofLinear q)
+  ⟨q.nnz, offsetsOfLinear q, mapOfLinear q, sorted_ofLinear q⟩
 
 theorem nnz_ofLinear : (ofLinear q).nnz = q.nnz := rfl
 
-theorem pointers_ofLinear : (ofLinear q).pointers = pointersOfLinear q := rfl
+theorem pointers_ofLinear : (ofLinear q).pointers = offsetsOfLinear q := rfl
 
 theorem getElem_indices_ofLinear (k : Fin (ofLinear q).nnz) :
-    (ofLinear q).indices[k] = q.indices[k.1]'k.2 % nInner :=
-  IndexArray.Lemmas.getElem_map nInner (· % nInner) q.indices (mod_lt_of_linear q) k
+    (ofLinear q).indices.table[k] = q.indices.table[k.1]'k.2 % nInner :=
+  IndexArray.Lemmas.getElem_map nInner (· % nInner) q.indices.table (mod_lt_of_linear q) k
 
 /-- The segment of a stored position of `ofLinear q` is the quotient of its linear position. -/
 theorem outer_ofLinear (k : Fin (ofLinear q).nnz) :
-    ((ofLinear q).outer k).1 = q.indices[k.1]'k.2 / nInner := by
+    ((ofLinear q).pointers.segmentOf k).1 = q.indices.table[k.1]'k.2 / nInner := by
   have hd := div_lt_of_linear q k
   have hm := (mem_segment_ofLinear q ⟨_, hd⟩ k).2 rfl
-  exact congrArg Fin.val (CompressedPattern.Lemmas.outer_eq_of_mem (ofLinear q) k ⟨_, hd⟩ hm.1 hm.2)
+  exact congrArg Fin.val
+    ((Tensor.Lemmas.Offsets.segmentOf_eq_iff (ofLinear q).pointers k ⟨_, hd⟩).2 hm)
 
 /-- The linear positions of `ofLinear q` are those of `q`. -/
 theorem getElem_linearIndices_ofLinear (k : Fin (ofLinear q).nnz) :
-    (linearIndices (ofLinear q))[k] = q.indices[k.1]'k.2 := by
+    (linearIndices (ofLinear q))[k] = q.indices.table[k.1]'k.2 := by
   rw [getElem_linearIndices, getElem_indices_ofLinear, outer_ofLinear]
   exact Nat.div_add_mod' _ _
 
 theorem linearIndices_ofLinear :
-    ((linearIndices (ofLinear q) : IndexArray q.nnz)) = q.indices :=
+    ((linearIndices (ofLinear q) : IndexArray q.nnz)) = q.indices.table :=
   IndexArray.Lemmas.ext fun k => getElem_linearIndices_ofLinear q k
 
 end OfLinear

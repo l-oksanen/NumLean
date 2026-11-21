@@ -52,17 +52,17 @@ the values gathered through it (`Tensor.Internal.gatherTensor`). `none` where th
 runs the formula. Every fact of the new pattern is a proof. -/
 @[specialize] def Internal.compressByInnerKernel [Zero X] (L : CompressedLayout X a b) (s : Store ι)
     (hs : size s = L.pattern.nnz) (_hn : L.pattern.nnz < USize.size)
-    (hx : Quot.mk _ (wrap s hs) = L.pattern.indices) : Option (CompressedLayout X b a) :=
+    (hx : Quot.mk _ (wrap s hs) = L.pattern.indices.table) : Option (CompressedLayout X b a) :=
   match h : Tensor.Internal.radixSortAt? s hs b with
   | none => none
   | some perm =>
     let positions : LookupMap L.pattern.nnz a :=
       ⟨CompressedPattern.Internal.linearCompiled L.pattern 1 0 a (Internal.outer_lt L),
         CompressedPattern.Internal.bounded_linearCompiled L.pattern 1 0 a (Internal.outer_lt L)⟩
-    some ⟨⟨L.pattern.nnz, Tensor.countOffsets b L.pattern.indices L.pattern.bounded,
-      (LookupMap.comp positions perm).table,
-      Tensor.Lemmas.offsetsValid_countOffsets _ _ _, Tensor.Lemmas.getElem_countOffsets_last _ _ _,
-      (LookupMap.comp positions perm).bounded,
+    some ⟨⟨L.pattern.nnz,
+      ⟨Tensor.countOffsets b L.pattern.indices.table L.pattern.indices.bounded,
+        Tensor.Lemmas.offsetsValid_countOffsets _ _ _, Tensor.Lemmas.getElem_countOffsets_last _ _ _⟩,
+      LookupMap.comp positions perm,
       Internal.sorted_gather_of_sort L (Internal.stableSortOf_radixSortAt? L s hs hx h)⟩,
       Tensor.Internal.gatherTensor L.values perm⟩
 

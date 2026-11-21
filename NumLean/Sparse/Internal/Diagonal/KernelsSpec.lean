@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.Diagonal.Kernels
+public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
@@ -22,7 +23,7 @@ namespace NumLean
 
 namespace CompressedLayout.Internal
 
-open IndexInteger IndexArray.Internal CompressedPattern.Internal Tensor.Offsets.Internal
+open IndexInteger IndexArray.Internal Tensor.Offsets.Internal
 
 universe u
 
@@ -42,7 +43,8 @@ theorem fit_of_diagonalKernel_eq_some {n nnz : Nat} (sp : Store ι) (hp : size s
 entry `o` of a result of `diagonalKernel` is the entry `L.get o o` of the layout. -/
 theorem getElem_diagonalKernel {n : Nat} (L : CompressedLayout X n n) {sp : Store ι}
     {hp : size sp = n + 1} {sx : Store κ} {hx : size sx = L.pattern.nnz}
-    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices)
+    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table)
+    (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices.table)
     {d : Tensor X (Fin n)} (hd : diagonalKernel sp hp sx hx L.values = some d) (o : Fin n) :
     d[o] = L.get o o := by
   have hfit := fit_of_diagonalKernel_eq_some sp hp sx hx L.values hd
@@ -56,11 +58,10 @@ theorem getElem_diagonalKernel {n : Nat} (L : CompressedLayout X n n) {sp : Stor
   refine (ArrayType.get_ofFnBlocks (Ks := Ks) n nX _ _ o ⟨j, hj⟩ _).trans ?_
   dsimp only
   have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hnnz
-  -- the offsets of the pattern: the segment of `L.pattern.find` is the segment of its pointers
-  let off : Tensor.Offsets _ L.pattern.nnz :=
-    ⟨L.pattern.pointers, L.pattern.pointersValid, L.pattern.getElem_pointers_last⟩
-  have hs := toNat_searchSegment off L.pattern.indices hlp hlx L.pattern.bounded h1 (by omega) hnx o o
-  rw [show L.pattern.indices.findSorted (off.start o) (off.finish o) o.1 = L.pattern.find o o.1 from rfl] at hs
+  -- the segment of `L.pattern.find` is the segment of its pointers
+  have hs := toNat_searchSegment L.pattern.pointers L.pattern.indices hlp hlx h1 (by omega) hnx o o
+  rw [show L.pattern.indices.table.findSorted (L.pattern.pointers.start o) (L.pattern.pointers.finish o) o.1 =
+    L.pattern.find o o.1 from rfl] at hs
   have hle := Nat.le_trans (toNat_searchSegment_le sp sx L.pattern.nnz.toUSize (hnx.trans hx.symm).le
     o.1.toUSize (toNat_toUSize_add_one_lt_size hp h1 o) o.1.toUSize) (Nat.le_of_eq hnx)
   have hmul := USize.toNat_mul_toUSize_of_le hw hm _ hle
