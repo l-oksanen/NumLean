@@ -21,6 +21,7 @@ constant, `X.built r` for a member of a family (from a table).
   per-element kernel;
 * on the IR: the launches build no kernel (no `toKernel`, no constructor of `Kernel`), in contrast to the
   launches without the object (`axpyPlain`);
+* the complex kernels of `Kernel/Complex/` (`cupdN`, `cgatherN`, `couterK`, …) likewise;
 * `sameObject`: at run time the kernel of a member of a family and of a constant is one object;
 * `run`: on host tensors, against the launches without the object.
 -/
@@ -120,6 +121,13 @@ run_meta do
   assertIRLacks (``placeT ++ `_redArg) built
   -- the kernel of a member of a family is read from a table
   assertIRHas ``axpyN.built.cached ["axpyN.builtTable"]
+  -- the complex kernels: the update in place and the per-element products
+  assertIRHas (``Ops.cupdFlat ++ `_redArg) ["cupdN.built"]
+  assertIRLacks (``Ops.cupdFlat ++ `_redArg) (built ++ ["VUpdate"])
+  assertIRHas (``Cx.gather ++ `_redArg) ["cgatherN.built", "runNew"]
+  assertIRLacks (``Cx.gather ++ `_redArg) built
+  assertIRHas (``Cx.outer ++ `_redArg) ["couterK.built", "runNew"]
+  assertIRLacks (``Cx.outer ++ `_redArg) built
 
 /-! ### One object at run time -/
 
@@ -137,6 +145,13 @@ unsafe def sameObject : IO Unit := do
     for op in [Update.Op.axpy, .mul, .scal] do
       check (ptrAddrUnsafe (scatterOpK.built op r) == ptrAddrUnsafe (scatterOpK.built op r))
         s!"Built: scatterOpK.built {r}"
+    check (ptrAddrUnsafe (cgatherN.built r) == ptrAddrUnsafe (cgatherN.built r)) s!"Built: cgatherN.built {r}"
+    for op in [Cx.Op.axpy, .mul, .scal, .set, .add, .xpby] do
+      check (ptrAddrUnsafe (cupdN.built op r) == ptrAddrUnsafe (cupdN.built op r)) s!"Built: cupdN.built {r}"
+  for c in [false, true] do
+    check (ptrAddrUnsafe (cgemvK.built c) == ptrAddrUnsafe (cgemvK.built c)) "Built: cgemvK.built"
+    for c' in [false, true] do
+      check (ptrAddrUnsafe (cgemmK.built c c') == ptrAddrUnsafe (cgemmK.built c c')) "Built: cgemmK.built"
   check (ptrAddrUnsafe scalS.built == ptrAddrUnsafe scalS.built) "Built: scalS.built"
   check (ptrAddrUnsafe gemmBatch.built == ptrAddrUnsafe gemmBatch.built) "Built: gemmBatch.built"
   check (ptrAddrUnsafe sliceK.built == ptrAddrUnsafe sliceK.built) "Built: sliceK.built"

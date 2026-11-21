@@ -15,7 +15,7 @@ real scalar `R` (`[RCOps R K]`), through the correspondence of `Complex/Repr.lea
 kernel as a buffer of `real[2]` on the same storage (`PairStorage`), and the result is the same storage read as
 complex scalars again.
 
-* `cupdFlat op a P xmap ys ymap hy`: **one launch of `cupdN op`** over the normalised axes of the shape for the
+* `cupdFlat op a P xmap ys ymap hy`: **one launch of `cupdN op`** (the kernel object `cupdN.built`) over the normalised axes of the shape for the
   two layouts (those of the real `axpyR`: `Ops.axpyGrid`, `Ops.axpyInts`): `ys[ymap t] := op(a, ys[ymap t],
   P[xmap t])` on the flat storage `ys` of `m` complex entries, in place; `P` is a buffer of `real[2]`;
 * `cupdK op a P xmap ys ymap hy`: the same on a complex tensor `ys : K^[m]`;
@@ -51,7 +51,8 @@ buffer of `real[2]` (of any length: an entry outside it reads as zero; `scal` do
 def cupdFlat (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2)) (P : Tensor (SmallTensor R h(2)) (Fin k))
     (xmap : Layout shape h(n)) (ys : Tensor R (Fin (m * 2))) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
     Tensor R (Fin (m * 2)) :=
-  (cupdN op (axpyGrid xmap ymap).dims.length).toKernel.runInPlace (a, Env.ints (axpyInts xmap ymap) _)
+  (Kernel.built (cupdN op (axpyGrid xmap ymap).dims.length).toKernel
+      (cupdN.built op (axpyGrid xmap ymap).dims.length) rfl).runInPlace (a, Env.ints (axpyInts xmap ymap) _)
     (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) (axpyGrid xmap ymap).dims .here
     (Cx.Lemmas.cupdN_independent op _ a _ _ _ (axpyGrid xmap ymap) (m * 2) (Lemmas.axpy_posY_inj xmap ymap hymap))
     (Cx.Lemmas.cupdN_inPlace op _ a _ _ _ (axpyGrid xmap ymap) (m * 2))
@@ -84,6 +85,6 @@ def cmulR {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : T
 launch; the operand of the kernel is a placeholder that is not read. -/
 def cscalR {n : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) :
     Tensor K (Fin n) :=
-  cupdK .scal a (Tensor.ofFn (fun _ => 0) : Tensor (SmallTensor R h(2)) (Fin 1)) xmap xs xmap hxmap
+  cupdK .scal a (Tensor.replicate 0 : Tensor (SmallTensor R h(2)) (Fin 1)) xmap xs xmap hxmap
 
 end NumLean.KernelLang.Ops
