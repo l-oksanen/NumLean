@@ -17,6 +17,9 @@ The launch takes no proof from the caller: `ElemKernel.Lemmas.independent_toKern
 (`Run/Internal/ElemKernel.lean`) is the proof, once for every per-element kernel. The width of an element type
 and its scalars (`Ty.outWidth`, `Ty.scalar`) are in `IR/ElemKernel.lean`; the theorems about the result are in
 `Run/ElemKernelLemmas.lean`.
+
+`ElemKernel.runInPlace k params ins j h` is the launch of a kernel of reals that stores into its input buffer
+`j` (`Kernel.runInPlace` of `k.toKernel`): an update `y[i] := f(y[i], …)` written as a per-element kernel.
 -/
 
 @[expose] public section
@@ -68,6 +71,20 @@ def ElemKernel.runArr [KernelOps R] {r : Rank} {s : Shape r} (k : ElemKernel (.a
   Tensor.ofFlat ((k.runFlat params ins sh.toList).reindex (J := Fin (nJ * s.numel)) (by
     show axesSize sh.toList * s.numel = nJ * s.numel
     rw [Lemmas.axesSize_shape J]))
+
+/-- **A per-element kernel in place**: the input buffer `j` of the kernel is the output. One work item per
+entry of the buffer; the work item `g` stores its element at the entry `g`, and it may read the buffer (at `g`:
+`ElemKernel.Lemmas.inPlace_of_own`). This is `Kernel.runInPlace` of `k.toKernel` over one axis: logically the
+elements are computed from the contents of the buffer before the launch
+(`ElemKernel.Lemmas.getElem_runInPlace`), and on device tensors it is one launch that reads and stores into the
+one buffer, without a copy. It takes the proof that the launch may store into the buffer it reads
+(`Kernel.InPlace` of its kernel); independence holds for every per-element kernel. -/
+def ElemKernel.runInPlace [KernelOps R] (k : ElemKernel .real) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (j : Var k.sig.bufs .real)
+    (h : k.toKernel.InPlace params (Ins.views k.sig.bufs ins) [(ins.get j).size] j.idx (ins.get j).size) :
+    Tensor R (Fin (ins.get j).size) :=
+  k.toKernel.runInPlace params ins [(ins.get j).size] j
+    (ElemKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) _ _) h
 
 end Tensor
 

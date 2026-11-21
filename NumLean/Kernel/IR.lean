@@ -19,6 +19,7 @@ public import NumLean.Kernel.IR.Internal.Interval
 public import NumLean.Kernel.IR.Internal.Loads
 public import NumLean.Kernel.IR.Internal.SigMap
 public import NumLean.Kernel.IR.Internal.SigMapLemmas
+public import NumLean.Kernel.IR.Internal.SigMapLoadsLemmas
 public import NumLean.Kernel.IR.Internal.Subst
 public import NumLean.Kernel.IR.Internal.SubstAt
 public import NumLean.Kernel.IR.Internal.SubstAtLemmas

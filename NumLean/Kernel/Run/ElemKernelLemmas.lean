@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Run.ElemKernel
+public import NumLean.Kernel.Run.Internal.ElemKernelInPlace
 
 /-!
 # The launch of a per-element kernel returns its elements
@@ -10,6 +11,13 @@ per-element kernel is the scalar `c` of the element `k.evalAt … g` of the work
 per-element kernel is therefore `ElemKernel.evalAt`: `ElemKernel.Lemmas.getElem_run` says so for the tensor over
 an index type (`ElemKernel.Lemmas.getElem_runArr` for a kernel of small arrays), and a proof about one never looks at the work-group program
 underneath.
+
+**In place** (`ElemKernel.runInPlace`): `ElemKernel.Lemmas.inPlace_of_own`: a per-element kernel of reals that
+loads the buffer `j` at its own index only may store into it, for every launch (the hypothesis is about the
+body alone, in any context, so it is proved once per kernel by unfolding the body); `inPlace_of_item` is the
+same with the hypothesis for the work items of the launch only. `ElemKernel.Lemmas.getElem_runInPlace`: the
+entry `i` of the result is the element `k.evalAt … i` computed from the contents of the buffer before the
+launch.
 -/
 
 @[expose] public section
@@ -86,5 +94,45 @@ theorem ElemKernel.Lemmas.getElem_runArr [KernelOps R] {r : Rank} {s : Shape r} 
   refine (ArrayType.get_congr _ (by rw [Nat.mul_comm]) _ hlt).trans ?_
   rw [Tensor.Lemmas.get_data_eq_getElem_flat]
   rfl
+
+/-! ### In place -/
+
+omit [HasDefaultFlatRepr R Rs] [ArrayType Rs R] in
+/-- **A per-element kernel whose work item `g` loads the buffer `j` at the index `g` only may store into it**:
+the hypothesis for the work items of the launch over the axes `gdims`. -/
+theorem ElemKernel.Lemmas.inPlace_of_item (k : ElemKernel .real) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims : List Nat) (j m : Nat)
+    (h : ∀ g, g < axesSize gdims →
+      k.body.Loads (fun {_} b p => b.idx = j → p = (g : Int))
+        { params := params, bufs := bufs, gid := g, odims := gdims } ()) :
+    k.toKernel.InPlace params bufs gdims j m :=
+  ElemKernel.Internal.inPlace_of_item k params bufs gdims j m h
+
+omit [HasDefaultFlatRepr R Rs] [ArrayType Rs R] in
+/-- **A per-element kernel that loads the buffer `j` only at its own index may store into it**, for every
+launch: the case of an update `y[i] := f(y[i], …)`. The hypothesis is about the body alone, in any context, so
+it is proved once per kernel, by unfolding its body. -/
+theorem ElemKernel.Lemmas.inPlace_of_own (k : ElemKernel .real) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims : List Nat) (j m : Nat)
+    (h : ∀ c : Ctx R k.sig, k.body.Loads (fun {_} b p => b.idx = j → p = (c.gid : Int)) c ()) :
+    k.toKernel.InPlace params bufs gdims j m :=
+  ElemKernel.Internal.inPlace_of_item k params bufs gdims j m fun g _ =>
+    h { params := params, bufs := bufs, gid := g, odims := gdims }
+
+/-- **An entry of a per-element kernel in place**: the element of the work item `i`, computed from the contents
+of the buffers before the launch (the buffer `j` among them), in a launch over one axis with one work item per
+entry of the buffer. In every model and on every backend. -/
+theorem ElemKernel.Lemmas.getElem_runInPlace [KernelOps R] (k : ElemKernel .real) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (j : Var k.sig.bufs .real)
+    (h : k.toKernel.InPlace params (Ins.views k.sig.bufs ins) [(ins.get j).size] j.idx (ins.get j).size)
+    (i : Fin (ins.get j).size) :
+    (k.runInPlace params ins j h)[i]
+      = k.evalAt params (Ins.views k.sig.bufs ins) i.val [(ins.get j).size] := by
+  unfold ElemKernel.runInPlace
+  refine Kernel.Lemmas.getElem_runInPlace_of_store k.toKernel params ins [(ins.get j).size] j _ h i.val _ i.isLt ?_
+  rw [ElemKernel.Lemmas.outStores_toKernel]
+  refine List.mem_flatMap.mpr ⟨i.val, List.mem_range.mpr i.isLt, List.mem_map.mpr ⟨0, ?_, ?_⟩⟩
+  · exact List.mem_range.mpr Nat.one_pos
+  · simp [Ty.outWidth, Ty.scalar]
 
 end NumLean.KernelLang
