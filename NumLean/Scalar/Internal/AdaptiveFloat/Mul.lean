@@ -38,20 +38,24 @@ variable {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] [ROps F] [IEEEBinary F]
 def scaleParts (l : List F) (b : F) : List F :=
   l.flatMap fun x => [(IEEEBinary.twoProd x b).1, (IEEEBinary.twoProd x b).2]
 
+omit [IEEEBinary F] in
 theorem Lemmas.scaleParts_nil (b : F) : scaleParts ([] : List F) b = [] := rfl
 
 open NumLean.AdaptiveFloat.Lemmas
 
+omit [IEEEBinary F] in
 theorem Lemmas.scaleParts_cons (x : F) (l : List F) (b : F) :
     scaleParts (x :: l) b =
       (IEEEBinary.twoProd x b).1 :: (IEEEBinary.twoProd x b).2 :: scaleParts l b := by
   simp [scaleParts]
 
+omit [IEEEBinary F] in
 theorem Lemmas.length_scaleParts (l : List F) (b : F) : (scaleParts l b).length = 2 * l.length := by
   induction l with
   | nil => rfl
   | cons x l ih => rw [scaleParts_cons]; simp only [List.length_cons, ih]; omega
 
+omit [IEEEBinary F] in
 theorem Lemmas.growAll_scaleParts (acc : AdaptiveFloat F) (l : List F) (b : F) :
     growAll acc (scaleParts l b) =
       l.foldl (fun acc x =>
@@ -61,6 +65,7 @@ theorem Lemmas.growAll_scaleParts (acc : AdaptiveFloat F) (l : List F) (b : F) :
   | nil => rfl
   | cons x l ih => rw [scaleParts_cons, growAll_cons, growAll_cons, ih]; rfl
 
+omit [IEEEBinary F] in
 /-- `scale` is `growAll` of the parts. -/
 theorem Lemmas.scale_eq_growAll (e : AdaptiveFloat F) (b : F) :
     scale e b = growAll empty (scaleParts e.toList b) := by
@@ -248,6 +253,7 @@ theorem _root_.NumLean.Internal.AdaptiveFloat.scale_spec
 def mulFold (e acc : AdaptiveFloat F) (l : List F) : AdaptiveFloat F :=
   l.foldl (fun acc y => sum acc (scale e y)) acc
 
+omit [IEEEBinary F] in
 theorem Lemmas.mul_eq_mulFold (e f : AdaptiveFloat F) : mul e f = mulFold e empty f.toList :=
   foldComps_eq_foldl ..
 

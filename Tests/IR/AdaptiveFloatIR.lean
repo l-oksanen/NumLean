@@ -81,7 +81,7 @@ run_meta do
   assertIRHas ``scaleF64 ["foldComps.loop", "grow.loop"] (family := true)
   -- `twoProd` is inline: its fused multiply-add is in the loop
   unless (← countIn ``scaleF64 "Float.fma") ≥ 1 do
-    throwError "scaleF64: the fma of twoProd is not inline in the loop"
+    throwError "scaleF64: the ROps.fma of twoProd is not inline in the loop"
   assertIRLacks ``scaleF64
     ["AdaptiveFloat.grow ", "AdaptiveFloat.foldComps ", "IEEEBinary.twoSum", "IEEEBinary.twoProd"]
     (family := true)

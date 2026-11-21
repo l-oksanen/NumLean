@@ -33,7 +33,7 @@ functions. They are `@[inline]`, so that at `Float64`/`Float32` the pair is not 
   in `Tests/Scalar/DoubleDouble.lean`, reaches `≈ 3 u²`); the standard-model bookkeeping here does not use
   that the roundings of `c` and `w` partly cancel, which costs about `2 u²`.
 * `mulF x y`: double-double times float, `DWTimesFP3` (Algorithm 9): `(ch, cl1) = twoProd a y`
-  (one FMA), `cl3 = fma α y cl1` (one FMA) and `normalize ⟨ch, cl3⟩`. For a normalized `x` and a
+  (one FMA), `cl3 = ROps.fma α y cl1` (one FMA) and `normalize ⟨ch, cl3⟩`. For a normalized `x` and a
   finite `y` with `2 |a y| ≤ maxFinite F` and `a y = 0 ∨ productBound F ≤ |a y|` the result is
   normalized and `|z - x y| ≤ 2 u² / (1 - u)² · |x y|` (`mulF_spec`). The constant `≈ 2u²` is the
   one cited for Algorithm 9 of Joldes–Muller–Popescu (from library documentation, not re-derived
@@ -102,16 +102,16 @@ noncomputable abbrev productBound (F : Type) [ROps F] [IEEEBinary F] : ℝ :=
 /-- Double-double times float (JMP 2017, Algorithm 9). -/
 @[inline] def mulF (x : DoubleDouble F) (y : F) : DoubleDouble F :=
   let p := twoProd x.hi y
-  normalize ⟨p.1, fma x.lo y p.2⟩
+  normalize ⟨p.1, ROps.fma x.lo y p.2⟩
 
 /-- Double-double times double-double (JMP 2017, Algorithm 12, `DWTimesDW3`). With `x = ⟨a, α⟩`,
-`y = ⟨b, β⟩`: `(ch, cl1) = twoProd a b`, `tl0 = α β`, `tl1 = fma a β tl0`,
-`cl2 = fma α b tl1`, `cl3 = cl1 + cl2`, and the result is `normalize ⟨ch, cl3⟩`. -/
+`y = ⟨b, β⟩`: `(ch, cl1) = twoProd a b`, `tl0 = α β`, `tl1 = ROps.fma a β tl0`,
+`cl2 = ROps.fma α b tl1`, `cl3 = cl1 + cl2`, and the result is `normalize ⟨ch, cl3⟩`. -/
 @[inline] def mul (x y : DoubleDouble F) : DoubleDouble F :=
   let p := twoProd x.hi y.hi
   let tl0 := x.lo * y.lo
-  let tl1 := fma x.hi y.lo tl0
-  let cl2 := fma x.lo y.hi tl1
+  let tl1 := ROps.fma x.hi y.lo tl0
+  let cl2 := ROps.fma x.lo y.hi tl1
   let cl3 := p.2 + cl2
   normalize ⟨p.1, cl3⟩
 

@@ -10,7 +10,7 @@ public import NumLean.Scalar.RCOps
 # Operations of a real scalar
 
 Tier 1. `ROps R` is the data of a real scalar `R`: the field operations and `RCOps R R`, and the
-real functions (`exp`, `log`, `sqrt`, `floor`, `max`, …) with the classification `isNaN`,
+real functions (`exp`, `log`, `sqrt`, `fma`, `floor`, `max`, …) with the classification `isNaN`,
 `isFinite`, `isInf` and the machine precision. `ROps.IsFinite` is the `Prop` form of `isFinite`,
 with its `Decidable` instance, and the order of `R` is the order of `RCOps`. `LawfulROps` is the
 exact model: `toReal` is a bijective field and order homomorphism onto `ℝ` and every operation is
@@ -33,6 +33,9 @@ class ROps (R : Type u) extends FieldOps R, RCOps R R where
   pow : R → R → R
   log : R → R
   sqrt : R → R
+  /-- Fused multiply-add, `fma x y z`: `x * y + z` rounded once on floats (core's `Float.fma`, C's
+  `fma`/`fmaf`), the exact `x * y + z` on exact models. -/
+  fma : R → R → R → R
   /-- Round down to an integer, as `floor`/`numpy.floor`: exact on finite values (and keeps the sign
   of a zero result on floats: `floor (-0) = -0`); NaN and `±∞` pass through. -/
   floor : R → R
@@ -187,6 +190,7 @@ class LawfulROps (R : Type u) [ROps R] [ToReal R] : Prop extends
   pow_eq_ofReal : ∀ x y : R, ROps.pow x y = ToReal.ofReal (toReal x ^ toReal y)
   log_eq_ofReal : ∀ x : R, ROps.log x = ToReal.ofReal (Real.log (toReal x))
   sqrt_eq_ofReal : ∀ x : R, ROps.sqrt x = ToReal.ofReal (Real.sqrt (toReal x))
+  toReal_fma : ∀ x y z : R, toReal (ROps.fma x y z) = toReal x * toReal y + toReal z
   toReal_floor : ∀ x : R, toReal (ROps.floor x) = (⌊toReal x⌋ : ℝ)
   toReal_ceil : ∀ x : R, toReal (ROps.ceil x) = (⌈toReal x⌉ : ℝ)
   /-- Halves round away from zero (`realRound`, not Mathlib's `round`). -/

@@ -11,7 +11,7 @@ Generic in `[ROps F] [IEEEBinary F]`, so they hold for `Float64` and `Float32` a
 `toReal s + toReal t = toReal a + toReal b` (resp. `toReal a * toReal b`) **exactly**, with `s`
 the rounded result and `t` its rounding error, and `|toReal t| ≤ u |toReal s|` for the unit
 roundoff `u = unitRoundoff F`. The algorithms are the textbook ones and are computable (one pass of
-`+`, `-`, `*` and `IEEEBinary.fma`). They are `@[inline]`, so that at `Float64`/`Float32` the pair
+`+`, `-`, `*` and `ROps.fma`). They are `@[inline]`, so that at `Float64`/`Float32` the pair
 is not allocated and the floats are not boxed (`Benchmarks/FmaBenchmark.lean`: a call of the
 generic function is about 7 times slower).
 
@@ -20,7 +20,7 @@ generic function is about 7 times slower).
 * `twoSum a b` (Knuth, 6 operations, branch free): `s = a + b`, `a' = s - b`, `b' = s - a'`,
   `t = (a - a') + (b - b')`. No hypothesis on the order of `a`, `b`. Of its six operations only
   the first two (`s` and `a'`) round; the other four are exact.
-* `twoProd a b` (FMA based): `p = a * b`, `e = fma a b (-p)`. `fma` is exact when the exact
+* `twoProd a b` (FMA based): `p = a * b`, `e = ROps.fma a b (-p)`. `fma` is exact when the exact
   `a * b + c` is a float (`toReal_fma_of_isBinaryFloat`).
 * `roundToIntMagic x = (x + c) - c` with the magic constant `c = 2^(p-1) + 2^(p-2)`: for
   `|x| ≤ 2^(p-2)` the sum lies where the floats are exactly the integers, so the addition rounds
@@ -55,10 +55,10 @@ variable {F : Type} [ROps F] [IEEEBinary F]
   let b' := s - a'
   (s, (a - a') + (b - b'))
 
-/-- **TwoProd** with one fused multiply-add: `p = a * b`, `e = fma a b (-p)`. -/
+/-- **TwoProd** with one fused multiply-add: `p = a * b`, `e = ROps.fma a b (-p)`. -/
 @[inline] def twoProd (a b : F) : F × F :=
   let p := a * b
-  (p, fma a b (-p))
+  (p, ROps.fma a b (-p))
 
 /-- **Fast2Sum is exact.** For finite `a`, `b` with `|b| ≤ |a|` and no overflow of `a + b`
 (`|a + b| ≤ maxFinite F`), the pair `(s, t) = fastTwoSum a b` is finite, `s + t = a + b` exactly,
@@ -92,7 +92,7 @@ theorem toReal_fma_of_isBinaryFloat {a b c : F} (ha : ROps.IsFinite a) (hb : ROp
     (hc : ROps.IsFinite c)
     (hy : Rounding.IsBinaryFloat (precision F) (emin F) (toReal a * toReal b + toReal c))
     (hbd : |toReal a * toReal b + toReal c| ≤ maxFinite F) :
-    ROps.IsFinite (fma a b c) ∧ toReal (fma a b c) = toReal a * toReal b + toReal c :=
+    ROps.IsFinite (ROps.fma a b c) ∧ toReal (ROps.fma a b c) = toReal a * toReal b + toReal c :=
   Internal.IEEEBinary.toReal_fma_of_isBinaryFloat ha hb hc hy hbd
 
 /-- The smallest product whose rounding error `twoProd` computes exactly, `2^(emin + 2 p - 1)`

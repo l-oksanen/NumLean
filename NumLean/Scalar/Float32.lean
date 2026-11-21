@@ -206,6 +206,7 @@ instance : ROps Float32 where
   pow := Float32.pow
   log := Float32.log
   sqrt := Float32.sqrt
+  fma := Float32.fma
   floor := NumLean.Float32.exactFloor
   ceil := NumLean.Float32.exactCeil
   round := NumLean.Float32.exactRound
