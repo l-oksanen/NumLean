@@ -54,6 +54,13 @@ what was closed without unifying).
 8. **Downstream is not bumped by this plan**: SciLean, SciLeanFEM, SciLeanFMM, SciLeanAMR, SciLeanGeometry,
    NumLeanOpenCL. Phase 5 writes the record they are bumped from.
 9. **Benchmark budgets never stop the run** (2026-11-20): Rule 7.
+10. **One `SparseMatrix`** (2026-11-21, Phase 4 item 2, option (B)): `SparseMatrix (o : SparseMatrix.Orientation) X I J`
+   with the one field `layout : CompressedLayout X (o.outer nI nJ) (o.inner nI nJ)`, `abbrev CsrMatrix X I J :=
+   SparseMatrix .rows X I J`, `abbrev CscMatrix X I J := SparseMatrix .cols X I J`. Every operation and every
+   statement exists once, generic in `o`, with a `match o` only where a size of the layout must be concrete;
+   orientation-specific API only where the other orientation has no natural form (`row` and `toSparseVector` on
+   CSR, `col` on CSC, the block products on CSR). It supersedes "`CsrMatrix` and `CscMatrix` stay two structures" of
+   decision 9 of `ai/notes/sparse_merge_plan.md`.
 
 ## Design fixed by this plan (the manager's proposal; a planner who finds it wrong stops with a `decision`)
 
@@ -1204,3 +1211,122 @@ Run in step 20 on the final code of the phase (the fix of `blockVecMatMul` inclu
 | gated benchmarks `spmv`, `bsrmv`, `select`, `access` (Rule 7) | all four within their limits, the last line of each record `gated: true`, `ok: true` ("Benchmarks on the phase's code"). The first run of `bsrmv` was over the limit by a factor 2 (the phase caused it: the zero start of `blockVecMatMul`), fixed in the code; one rerun of `bsrmv` after the fix, within its limits; no limit re-baselined, no `#### Budgets re-baselined` section |
 | IR assertions unchanged (`Tests/IR/`, `lake build Tests`) | the IR tests build with the lists of `assertIRLacks`/`assertIRHas`/`assertHotPath`/`checkNestedDispatch` of the baseline, the one allowance of step 19 apart (`sizeCalls := [Nat.add, Nat.mul]` for the two dense-scatter probes); the fix of step 20 changed no IR test |
 | Rule 2 table and the table of changed `Sparse/` statements against the code | a script checked every name of the "new" column of both tables against the declarations of the tree (the only names not found are file names, namespaces and the deleted names the row says are deleted); every name of the "old" column exists at commit `7ffa5f9e`; every declaration that exists at `7ffa5f9e` and not now (123 names, by last component) is named in the record, the six IR probes and the private `toUSize_uget_pointers_zero` through rows added in step 20; every public declaration of `Sparse/*.lean` that disappeared or changed its header is in the changed-form table (the five `…Impl` products and their `@[csimp]` lemmas were added by name). Rows added in step 20: the IR probes, the private walk lemma, `SegmentGatherDotFit` → `SegmentFit` with its old name, `getElem_ofFlat_replicate_zero` |
+
+## Phase 4 record
+
+### Inventory
+
+Measured 2026-11-21 at the head of Phase 3, commit `54403d1f`, against the six items of the phase text. "Removable" is an estimate of the lines a step would delete net (the lines of the part that is repeated, less what stays as the one generic statement or the orientation-specific API); "CSC lines" are the lines inside `namespace CscMatrix…` blocks of the file (`awk`, counting from the `namespace CscMatrix` line to its `end`).
+
+| item | what is left | removable | verdict |
+|---|---|---|---|
+| 1. the segment walk | nothing to do; done | 0 | done, no step |
+| 2. CSC mirror and the `Internal` pass-through | the whole CSC side, see below | about 900 | steps s3 to s14, by decision 10 |
+| 3. scatter-add written twice | the `CooTensor.toDense` scatter-add | about 150 | step s2 |
+| 4. the `SparseVector` merge | one model and its bridge | below 50 | recorded and skipped |
+| 5. `USize` recursions | 36 `termination_by` declarations, 30 of them run-time loops | below 60 | recorded and skipped |
+| 6. public API under `Internal/`, loops in tier 1 | five small pieces | 0 (moves), below 70 lines touched | the `Dispatch.lean` lemmas by step s4, the rest recorded and skipped |
+
+**Item 1: done.** The walk is `Tensor.Offsets.Internal.segmentWalk` (`Tensor/Internal/Offsets/Walk.lean`, 419 lines, with `segmentWalkSegment`, `segmentWalkStart`, `segmentLoop_eq_foldl`, `segmentWalk_eq_foldl`, `obs_segmentWalk_eq_foldSegment`, `obs_segmentWalk_eq_foldl_foldSegment`). It is run by the scatter kernels (`Tensor/Internal/Ragged/ScatterKernels.lean`, `ScatterKernelsSpec.lean`), the row-block kernels (`Tensor/Internal/Ragged/RowsKernels.lean`, `RowsKernelsSpec.lean`), the block kernels of `SmallTensor/Internal/Ragged/` (`BlockKernels.lean`, `BlockScatterKernels.lean` and their specifications) and the mirrored fold of the symmetry check (`Sparse/Internal/Symmetry/Kernels.lean`, `KernelsSpec.lean`). The two exceptions are recorded in the docstring of `Walk.lean`: `segmentGatherDotLoop` (`Tensor/Internal/Ragged/DotKernels.lean`, 151 lines; the scalar row kernel of `Ragged.segmentGatherDot`, whose sum stays in a register, the walk is 10 to 25 % slower in `spmv`; its specification uses `segmentLoop_eq_foldl`) and `Offsets.Internal.positionsLoop` (`Tensor/Internal/Offsets/Positions/Kernels.lean`: it tests the end of a segment instead of clamping it, so that the start of every segment is the number of entries it has pushed, the count of `pushAt`). Removable lines: 0. Verdict: done; no step.
+
+**Item 2: one statement on the layout; decision 10.** Left: `CscMatrix` is a second structure with the same field `layout`, and every operation, every lemma and every bridge theorem of `CsrMatrix` is written again for it, through `CscMatrix.Internal` (Dispatch of `toDense` on the positions `c + nJ * indices[k]`) and `CsrMatrix.Internal` (`Internal/CsrMatrix/Linear.lean`, 115 lines, the lemmas that pass the layout through). Per file (total lines, CSC lines):
+
+| file | lines | CSC lines | what the CSC part is |
+|---|---|---|---|
+| `Sparse/CscMatrix.lean` | 243 | 182 | the structure, `pattern`/`values`/`nnz`/`pointers`/`indices`, `mk?`, `ofValid`, `get`, `getImpl`, `toDense`, `toDenseImpl`, `col`, `ofCoo`, `toCoo`, `Zero`/`SMul`/`Neg`, `addSamePattern`, the foreign buffers: each is the CSR one with `nI` and `nJ` exchanged |
+| `Sparse/CscMatrixLemmas.lean` | 223 | 195 | the mirror of `CsrMatrixLemmas.lean` (276 lines) |
+| `Sparse/Internal/CscMatrix/Dispatch.lean` | 161 | 92 | `CscMatrix.Internal.toDense` on the storage of `positions 1 nJ`, `toDenseArray(_eq)`, plus the public `CompressedPattern.Lemmas.columnMajor_lt` and `eq_of_columnMajor_eq` (lines 36 to 65) |
+| `Sparse/Operations.lean` (CSC blocks) | 429 | 155 | `transpose`, `toCsr`, `ofDense`, `diagonal`, `submatrix`, `IsSymmetric`, `isSymmetric`, `symmetryDefect` and their `Impl` |
+| `Sparse/OperationsLemmas.lean` | 456 | 187 | the mirror of the CSR lemmas of the same four sections |
+| `Sparse/LinAlg.lean` | 279 | 43 | the three products and their `VMul` instances (the CSC `matVecMul` is the CSR `vecMatMul`'s kernel and the reverse) |
+| `Sparse/LinAlgLemmas.lean` | 549 | 136 | `entry_*`, `getElem_*`, `…_eq_foldInner`, `…_eq_foldSegment` |
+| `Sparse/Bridge/Matrix.lean` | 195 | 67 | `matrixEquiv_*`, `matVecMulLinearMap` |
+| `Sparse/Bridge/PosDef.lean` | 125 | 47 | `dotProduct_matVecMul_*`, `isHermitian_of_isSymmetric`, `diagonal_pos` |
+| `Sparse/Internal/Symmetry/FoldLaws.lean` | 312 | 54 | `CscMatrix.Internal.foldStored_mirror_iff`, `toReal_symmetryDefectFold` |
+
+Together 1158 CSC lines of 2963 in these ten files. After the change the CSC copies are the one generic statement and a few orientation-specific declarations; the estimate of removable lines is about 900 (the rest stays as `match o` branches and the orientation-specific API). Proposal and reasons: one type `SparseMatrix o X I J` (decision 10), because the CSC matrix *is* the compressed layout read by columns (`CsrMatrix.transpose A : CscMatrix X J I := ⟨A.layout⟩` is the identity today), so every statement about one orientation is a statement about the layout; the two aliases keep the names that users read. Handled by steps s3 to s14, one file group per step, dependencies first.
+
+**Item 3: scatter-add.** The loops are shared: `ArrayType.Internal.blocksLoop` and `pushBlock` (with `pushBlock.loop`, `writeBlockLoop`, `addBlockLoop`) are in `Storage/Internal/Scatter.lean`, `Tensor.scatterAdd` is the generic scatter-add of `Tensor/Indirect.lean`. Left: `CooTensor.toDense` still has a kernel of its own, `CooTensor.Internal.scatterAddKernel` (`Sparse/Internal/CooTensor/Kernels.lean`, 66 lines), its specification (the scatter section of `Sparse/Internal/CooTensor/KernelsSpec.lean`, lines 53 to 89 of 332, the rest of the file is the compression kernel) and the dispatch around it (`Sparse/Internal/CooTensor/ToDenseDispatch.lean`, 94 lines: `toDenseArray`, `toDenseArray_eq`, `toDense`, `toDense_eq`, `getElem_toDense`; the model `condFold`, 72 lines of `ToDenseFormula.lean`, stays). It is the kernel of `Tensor.scatterAdd` at `dst := Tensor.replicate 0`. Removable: the 66 lines of `Kernels.lean`, the about 40 of the scatter section and about 45 of the dispatch, about 150 in all. Verdict: step s2.
+
+**Item 4: the `SparseVector` merge.** There is one model, `mergeList` (`Sparse/Internal/SparseVector/MergeFormula.lean`, 412 lines, with `mem_keys_mergeList`, `map_fst_mergeList`, `pairwise_mergeList`, `mergedValue_of_mem_mergeList`). `SparseVector.Pattern.union` (`Sparse/SparseVector/Pattern.lean`, line 106) is defined by its membership formula (`filter n fun k => decide (k.1 ∈ p) || decide (k.1 ∈ q)`, no `Finset` union) and `unionImpl` is the merge, tied by the `@[csimp]` theorem `union_eq_unionImpl`. The bridge between the formula and the kernel model is `entries`, `unionKeys`, `unionIndices` and `map_fst_mergeList_entries`, `sorted_bounded_of_entries_eq_mergeList` (lines 315 to 410 of `MergeFormula.lean`, about 95 lines): the kernels `MergeKernels.lean` (131 lines), `MergeKernelsSpec.lean` (405) and `MergeDispatch.lean` (320) use it, so none of it is a duplicate. Removable: below 50. Verdict: recorded and skipped (below 100).
+
+**Item 5: `termination_by` loops of `Sparse/`, `Tensor/`, `Storage/`.** 36 declarations carry `termination_by` (`grep -rn termination_by NumLean/{Sparse,Tensor,Storage}`): 4 are proofs that restate a loop (`segmentLoop_eq_foldl_guarded`, `allAdjacent_loop_eq_true_iff`, `toNat_lowerBoundLoop`, `toList_positionsLoop`), 2 are logical functions (`mergeList`, `lowerBound`: no `@[specialize]`, used in specifications only), and 30 are run-time loops (the rows of the table below: 4 + 2 + 12 + 4 + 6 + 2). All but the two with a `Nat` counter, `Buffer.ofArray.loop` and `pushFlatFrom`, run over a `USize` counter. Whether `Loop/` has the loop with the same IR (`rangeLoop` of `Loop/Internal/RcoNative.lean`, the loop of `Fold.fold (start...stop)`), and the proof:
+
+| loops | `Loop/` form | proof today |
+|---|---|---|
+| `Storage/Internal/Scatter.lean`: `writeBlockLoop`, `pushBlock.loop`, `addBlockLoop`, `blocksLoop` | range loop | shared `rangeLoop_eq_foldl`, `rangeLoop_eq_foldl_dep` |
+| `Tensor/Internal/Offsets/Walk.lean`: `segmentWalk`, `segmentWalkSegment` | range loop | shared `segmentLoop_eq_foldl`, `rangeLoop_eq_foldl` |
+| `Tensor/Internal/CountOffsets.lean`: `countLoop`, `prefixLoop`; `Tensor/Internal/Bucket/Kernels.lean`: `bucketFillLoop`; `Tensor/Internal/LookupMap/CompKernels.lean`: `compLoop`; `Tensor/Internal/Runs/Kernels.lean`: `runLoop`; `Tensor/Internal/Offsets/Select/Kernels.lean`: `selectSegmentCount`, `selectCountLoop`, `selectSegmentFill`, `selectFillLoop`; `Tensor/Internal/Ragged/DotKernels.lean`: `segmentDotLoop`, `segmentGatherDotLoop`; `Tensor/Internal/Ragged/RowsKernels.lean`: `addScaledBlock.loop`| range loop (the select and dot kernels over the segment loop) | shared (`rangeLoop_eq_foldl`, `segmentLoop_eq_foldl`) in the specification files, 3 to 6 uses per file |
+| `Storage/Internal/BufferBuild.lean`: `ofUFn.loop`; `BufferBuildMap.lean`: `mapUIdx.loop`; `BufferBuildBlocks.lean`: `ofFnBlocks.loop`, `ofFnBlocks.inner` | range loop with a state that carries the size of the buffer (`rangeLoop_eq_foldl_dep`) | private `fun_induction` of two lemmas each (`size_…`, `read_…`), about 15 to 25 lines each |
+| `Storage/Internal/IndexArray/Kernels.lean`: `lowerBoundLoop`; `Storage/Internal/IndexArray/Adjacent.lean` and `Storage/IndexInteger.lean`: `allAdjacent.loop`; `Sparse/Internal/SparseVector/Kernels.lean`: `compactLoop`; `Sparse/Internal/SparseVector/MergeKernels.lean`: `mergeLoop`; `Storage/Buffer.lean`: `ofArray.loop` (a `Nat` counter) | no form: the state or the exit varies (early exit, bisection, two counters, a `Nat` counter) | private induction (decision 9 of the merge plan) |
+| `Storage/Internal/OfFlatFn.lean`: `pushFlatFrom` (line 131; a `Nat` counter, the state is the array pushed to, no early exit) | none with the same IR: the `Loop/` range loops count in `USize`, this one in `Nat` over `Fin n` | its own lemmas `pushFlatFrom_of_lt`, `pushFlatFrom_of_le`, `size_pushFlatFrom_aux` (`induction`, lines 135 to 160) |
+| `Tensor/Internal/Offsets/Positions/Kernels.lean`: `positionsSegment`, `positionsLoop` | the walk exception of item 1 | its own `toList_positionsLoop` |
+
+The loops with a private induction that `Loop/` could carry are the four buffer builders of `Storage/Internal/BufferBuild*.lean`; porting their eight lemmas to `rangeLoop_eq_foldl_dep` saves below 60 lines (the lemmas are 8 to 12 lines each after `fun_induction`). Verdict: recorded and skipped (below 100); the loops with a varying state or an early exit (`compactLoop`, `mergeLoop`, `allAdjacent.loop`, `lowerBoundLoop`) and the two `Nat`-counter loops (`ofArray.loop`, `pushFlatFrom`) have no `Loop/` form with the same IR, so `pushFlatFrom` is not a candidate and the removable count stays below 60.
+
+**Item 6: public API under `Internal/` and loops in tier-1 files.**
+
+| piece | file, lines | verdict |
+|---|---|---|
+| `CompressedPattern.Lemmas.columnMajor_lt`, `eq_of_columnMajor_eq` | `Sparse/Internal/CscMatrix/Dispatch.lean`, lines 36 to 65, about 30 lines | made internal (and generic in the orientation) by step s4 |
+| `CompressedPattern.Lemmas.offsets_of_eq`, `bounded_of_entries`, `sorted_of_entries` | `Sparse/Internal/Submatrix/Assembly.lean`, lines 38 to 70, about 30 lines; used only at lines 302 to 308 of the same file | recorded and skipped: they move to `CompressedLemmas.lean` or become `private`, no lines removed |
+| `Buffer.ofArray.loop` | `Storage/Buffer.lean`, lines 109 to 117, 9 lines (its lemmas are in `BufferLemmas.lean`) | recorded and skipped: a loop body in tier 1, a move of 9 lines to `Storage/Internal/` |
+| `IndexInteger.allAdjacent.loop` | `Storage/IndexInteger.lean`, lines 334 to 346, 13 lines (its lemma `allAdjacent.loop_eq_true_iff` is in `IndexIntegerLemmas.lean`, a copy `allAdjacent_loop_eq_true_iff` under `Internal/IndexArray/Adjacent.lean`) | recorded and skipped: a loop body in tier 1, a move of 13 lines |
+
+Removable lines: 0 (moves); the lines concerned are below 100 with the two loops; the item is skipped except for the `columnMajor` lemmas, which step s4 handles with item 2.
+
+### Counts per tier
+
+Files and lines (`wc -l`) of `NumLean/Sparse/`, `NumLean/Tensor/`, `NumLean/Storage/` by the tiers of `NumLean/README.md`: `Internal/` is tier 3; `*Lemmas.lean`, `*Lemmas/`, `Bridge/`, `Instances/` are tier 2; the rest is tier 1. The command (run from the repository root, reads a commit with `git ls-tree` and `git show`, changes nothing; pass `HEAD` for the end of Phase 4):
+
+```bash
+count() { c=$1
+  for d in Sparse Tensor Storage; do
+    git ls-tree -r --name-only $c -- NumLean/$d | grep '\.lean$' | while read f; do
+      case "$f" in */Internal/*) t=3;; */Bridge/*|*/Instances/*|*Lemmas.lean|*/*Lemmas/*) t=2;; *) t=1;; esac
+      echo "$d $t $(git show $c:$f | wc -l)"
+    done
+  done | awk '{f[$1" "$2]++; l[$1" "$2]+=$3; tf[$2]++; tl[$2]+=$3}
+    END{for(k in f) print k, f[k], l[k]; for(t in tf) print "all", t, tf[t], tl[t]}' | sort; }
+count 4fc87f03; count 54403d1f
+```
+
+Before Phase 1 is `4fc87f03` (its library is master's `6fb5d976`); the head of Phase 3 is `54403d1f`. Cells are files / lines.
+
+| folder | tier | before Phase 1 (`4fc87f03`) | head of Phase 3 (`54403d1f`) | end of Phase 4 |
+|---|---|---|---|---|
+| `Sparse/` | 1 | 8 / 2233 | 8 / 2095 | |
+| `Sparse/` | 2 | 10 / 2418 | 10 / 2606 | |
+| `Sparse/` | 3 | 60 / 10856 | 43 / 7142 | |
+| `Tensor/` | 1 | 17 / 3619 | 17 / 3691 | |
+| `Tensor/` | 2 | 15 / 3733 | 15 / 4105 | |
+| `Tensor/` | 3 | 27 / 4793 | 51 / 8786 | |
+| `Storage/` | 1 | 14 / 2389 | 14 / 2428 | |
+| `Storage/` | 2 | 8 / 1850 | 8 / 1877 | |
+| `Storage/` | 3 | 21 / 5222 | 21 / 5291 | |
+| all three | 1 | 39 / 8241 | 39 / 8214 | |
+| all three | 2 | 33 / 8001 | 33 / 8588 | |
+| all three | 3 | 108 / 20871 | 115 / 21219 | |
+| all three | total | 180 / 37113 | 187 / 38021 | |
+
+### Design of `SparseMatrix`
+
+The public declarations of decision 10, in the files `Sparse/SparseMatrix.lean` (tier 1), `Sparse/SparseMatrixLemmas.lean` (tier 2) and the operation files of `Sparse/` that exist today (`CsrMatrix.lean` and `CscMatrix.lean` are replaced by it); every later step reads this section.
+
+- **The type.** `inductive SparseMatrix.Orientation | rows | cols`, with `Orientation.outer (o) (nI nJ : Nat) : Nat` (`nI` for `.rows`, `nJ` for `.cols`) and `Orientation.inner` (the other); `structure SparseMatrix (o : SparseMatrix.Orientation) (X : Type u) (I : Type v) (J : Type w) [IndexType I nI] [IndexType J nJ] where layout : CompressedLayout X (o.outer nI nJ) (o.inner nI nJ)`; `abbrev CsrMatrix X I J := SparseMatrix .rows X I J`; `abbrev CscMatrix X I J := SparseMatrix .cols X I J`. `pattern`, `values`, `nnz`, `pointers`, `indices`, `mk?`, `ofValid`, `ofBuffers`, `pointersBuffer`, `indicesBuffer`, `valuesData`, `Zero`, `SMul`, `Neg` and `addSamePattern` are written once, generic in `o`.
+- **Reading entries.** `rowOf`/`colOf`: the outer and the inner coordinate of an entry of `I × J` for `o` (`rowOf` is the outer one for `.rows`, `colOf` for `.cols`); `get`, `getImpl`, `GetElem` (`A[i, j]`) once, through them; `foldRow`/`foldCol`/`foldStored`: the fold over the stored entries of one row, of one column, and over all stored entries in layout order (the mirrored fold of the symmetry check is `foldStored`); `positions`: the dense position of the stored entry `k` (row-major in `I × J`), `match o` for the two formulas (`pointers.segmentOf k * nJ + indices[k]` for rows, `indices[k] * nJ + pointers.segmentOf k` for columns).
+- **Dense image.** One `toDense` and one `toDenseImpl` kernel for both orientations: the scatter kernel of `SparseVector.toDense` at the target `I × J` through `positions`, with one set of position lemmas (`positions_lt`, `positions_injective`, the content of `columnMajor_lt` and `eq_of_columnMajor_eq`, internal), so that `CscMatrix.Internal.toDense` and its dispatch disappear. `toCoo`, `ofCoo`, `ofDense`.
+- **Orientation.** `transpose (A : SparseMatrix o X I J) : SparseMatrix o.flip X J I` is not a type change but `⟨A.layout⟩` with `o.flip` (`.rows` for `.cols` and back); `toCsr`, `toCsc` the real conversions (`compressByInner`, a counting sort), `ofDense` for both. `diagonal`, `submatrix`, `IsSymmetric`, `isSymmetric`, `symmetryDefect` once, generic in `o`; the `Impl` kernels and their `@[csimp]` lemmas once.
+- **Products.** `matVecMul`, `vecMatMul`, `matMul` and the `VMul` instances once each, generic in `o`, with `match o` selecting the segmented gather (the product whose segments are the outer ones) or the scaled scatter-add; the statements `getElem_matVecMul`, `getElem_vecMatMul`, `getElem_matMul`, `…_eq_foldSegment`, `…_eq_foldInner` once, generic in `o`.
+- **Orientation-specific API only where the other orientation has no natural form.** On `CsrMatrix`: `row` (`CsrMatrix.row A i : SparseVector X J`), `toSparseVector`, the block products (`blockMatVecMul`, `blockVecMatMul`, `blockMatMul` of `Sparse/LinAlg.lean`, over `CsrMatrix R^⟦m, n⟧ I J`). On `CscMatrix`: `col` (`CscMatrix.col A j : SparseVector X I`).
+- **Lemmas and bridges.** One statement on the layout for the structure facts (`CompressedLayout` in `CompressedLemmas.lean`), one `SparseMatrix.Lemmas` namespace generic in `o` for `getElem_eq_get`, `toDense_*`, `transpose_transpose`, the products and the symmetry laws; `Bridge/Matrix.lean` and `Bridge/PosDef.lean` state `matrixEquiv_*`, `dotProduct_matVecMul_*` once. `CsrMatrix.Internal` and `CscMatrix.Internal` disappear; `SparseMatrix.Internal` holds only the kernels and their specifications that need `match o`.
+
+### Rule 2 table: renames, signature changes and deletions
+
+| old name and type | new name and type |
+|---|---|
+
+### Public statements of `Sparse/` that changed form
+
+| name | old form | new form |
+|---|---|---|
