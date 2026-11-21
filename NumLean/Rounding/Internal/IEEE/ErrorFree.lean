@@ -188,7 +188,7 @@ theorem twoProd_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     (hunder : toReal a * toReal b = 0 ∨
       2 ^ (emin F + 2 * (precision F : ℤ) - 1) ≤ |toReal a * toReal b|) :
     let p := a * b
-    let e := fma a b (-p)
+    let e := ROps.fma a b (-p)
     let u := unitRoundoff F
     ROps.IsFinite p ∧ ROps.IsFinite e ∧ toReal p + toReal e = toReal a * toReal b ∧
       |toReal e| ≤ u * |toReal p| := by
@@ -218,9 +218,9 @@ theorem twoProd_spec {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     (by rw [hnegv, ← sub_eq_add_neg]; exact hgrid)
     (by rw [hnegv, ← sub_eq_add_neg]; exact habs.trans hover)
   refine ⟨hpf, hef, ?_, ?_⟩
-  · show toReal (a * b) + toReal (fma a b (-(a * b))) = _
+  · show toReal (a * b) + toReal (ROps.fma a b (-(a * b))) = _
     rw [hev, hnegv]; ring
-  · show |toReal (fma a b (-(a * b)))| ≤ unitRoundoff F * |toReal (a * b)|
+  · show |toReal (ROps.fma a b (-(a * b)))| ≤ unitRoundoff F * |toReal (a * b)|
     rw [hev, hnegv, unitRoundoff_eq_zpow, ← sub_eq_add_neg, abs_sub_comm]
     exact hrel
 

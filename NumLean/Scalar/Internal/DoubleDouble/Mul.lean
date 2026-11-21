@@ -94,13 +94,13 @@ theorem mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.
       (by rw [hαy, hcl1z, add_zero]; exact Rounding.isBinaryFloat_zero)
       (by rw [hαy, hcl1z, add_zero, abs_zero]; exact hmax)
     rw [hαy, hcl1z, add_zero] at hcl3v
-    obtain ⟨hn, hv⟩ := normalize_spec (x := ⟨ch, fma x.lo y cl1⟩) hchf hcl3f
-      (by show |toReal (fma x.lo y cl1)| ≤ |toReal ch|; rw [hcl3v, hch]) 
-      (by show |toReal ch + toReal (fma x.lo y cl1)| ≤ maxFinite F
+    obtain ⟨hn, hv⟩ := normalize_spec (x := ⟨ch, ROps.fma x.lo y cl1⟩) hchf hcl3f
+      (by show |toReal (ROps.fma x.lo y cl1)| ≤ |toReal ch|; rw [hcl3v, hch]) 
+      (by show |toReal ch + toReal (ROps.fma x.lo y cl1)| ≤ maxFinite F
           rw [hcl3v, hch, add_zero, abs_zero]; exact hmax)
     refine ⟨hn, ?_⟩
     rw [hv, hxy, h0, hαy]
-    show |toReal ch + toReal (fma x.lo y cl1) - (0 + 0)| ≤ _
+    show |toReal ch + toReal (ROps.fma x.lo y cl1) - (0 + 0)| ≤ _
     rw [hcl3v, hch]
     simp
   · have hPpos : 0 < |toReal x.hi * toReal y| := lt_of_lt_of_le productBound_pos h1
@@ -116,18 +116,18 @@ theorem mulF_spec {x : DoubleDouble F} {y : F} (hx : x.IsNormalized) (hy : ROps.
         nlinarith [mul_nonneg (by nlinarith : 0 ≤ 1 - 3 * unitRoundoff F + unitRoundoff F ^ 2)
           hPpos.le]
       exact le_of_mul_le_mul_left this hu1
-    have hfin : ROps.IsFinite (fma x.lo y cl1) :=
+    have hfin : ROps.IsFinite (ROps.fma x.lo y cl1) :=
       isFinite_fma_of_abs_le hx.2.1 hy hcl1f (by linarith)
     have he := fma_error_le hfin
     obtain ⟨hord, hE, hsumb⟩ := Rounding.dwTimesFP3_bound_e hu0 hu4 hsum hcl1 h3 hη he
-    obtain ⟨hn, hv⟩ := normalize_spec (x := ⟨ch, fma x.lo y cl1⟩) hchf hfin hord
-      (by show |toReal ch + toReal (fma x.lo y cl1)| ≤ maxFinite F
+    obtain ⟨hn, hv⟩ := normalize_spec (x := ⟨ch, ROps.fma x.lo y cl1⟩) hchf hfin hord
+      (by show |toReal ch + toReal (ROps.fma x.lo y cl1)| ≤ maxFinite F
           linarith)
     refine ⟨hn, ?_⟩
-    have hz : (normalize (⟨ch, fma x.lo y cl1⟩ : DoubleDouble F)).eval - x.eval * toReal y =
-        toReal (fma x.lo y cl1) - (toReal x.lo * toReal y + toReal cl1) := by
+    have hz : (normalize (⟨ch, ROps.fma x.lo y cl1⟩ : DoubleDouble F)).eval - x.eval * toReal y =
+        toReal (ROps.fma x.lo y cl1) - (toReal x.lo * toReal y + toReal cl1) := by
       rw [hv, hxy]
-      show toReal ch + toReal (fma x.lo y cl1) - _ = _
+      show toReal ch + toReal (ROps.fma x.lo y cl1) - _ = _
       linarith
     rw [hz]
     have hxyP : (1 - unitRoundoff F) * |toReal x.hi * toReal y| ≤ |x.eval * toReal y| := by
@@ -223,7 +223,7 @@ theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNorma
       (by rw [hcl1z, hc2v, add_zero, abs_zero]; exact hmax)
     rw [hcl1z, hc2v, add_zero] at hc3v
     obtain ⟨hn, hv⟩ := normalize_spec
-      (x := ⟨ch, cl1 + fma α y.hi (fma a β (α * β))⟩) hchf hc3f
+      (x := ⟨ch, cl1 + ROps.fma α y.hi (ROps.fma a β (α * β))⟩) hchf hc3f
       (by show |toReal (cl1 + _)| ≤ |toReal ch|; rw [hc3v, hch])
       (by show |toReal ch + toReal (cl1 + _)| ≤ maxFinite F
           rw [hc3v, hch, add_zero, abs_zero]; exact hmax)
@@ -243,12 +243,12 @@ theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNorma
         mul_le_of_le_one_left hM0 (by nlinarith)
       linarith)
     obtain ⟨b0, hA, hA1⟩ := Rounding.dwTimesDW3_bound_tl0 hu0 hu8 hM0 hη hαβ haβ (mul_error_le ht0f)
-    -- `tl1 = fma a β tl0`
-    have ht1f : ROps.IsFinite (fma a β (α * β)) :=
+    -- `tl1 = ROps.fma a β tl0`
+    have ht1f : ROps.IsFinite (ROps.fma a β (α * β)) :=
       isFinite_fma_of_abs_le hx.1 hy.2.1 ht0f (hA1.trans hPmax)
     obtain ⟨b1, hB, hB1⟩ := Rounding.dwTimesDW3_bound_tl1 hu0 hu8 hM0 hη hαb hA (fma_error_le ht1f)
-    -- `cl2 = fma α b tl1`
-    have hc2f : ROps.IsFinite (fma α b (fma a β (α * β))) :=
+    -- `cl2 = ROps.fma α b tl1`
+    have hc2f : ROps.IsFinite (ROps.fma α b (ROps.fma a β (α * β))) :=
       isFinite_fma_of_abs_le hx.2.1 hy.1 ht1f (hB1.trans hPmax)
     have hcl1b : |toReal cl1| ≤ unitRoundoff F * |toReal a * toReal b| + underflowBound F := by
       have : toReal cl1 = -(toReal ch - toReal a * toReal b) := by linarith
@@ -256,22 +256,22 @@ theorem mul_spec (hp : 3 ≤ precision F) {x y : DoubleDouble F} (hx : x.IsNorma
     obtain ⟨b2, hC, hC1⟩ := Rounding.dwTimesDW3_bound_cl2 hu0 hu8 hM0 hη (hcl1b.trans (by linarith)) hB
       (fma_error_le hc2f)
     -- `cl3 = cl1 + cl2`
-    have hc3f : ROps.IsFinite (cl1 + fma α b (fma a β (α * β))) :=
+    have hc3f : ROps.IsFinite (cl1 + ROps.fma α b (ROps.fma a β (α * β))) :=
       isFinite_add_of_abs_le hcl1f hc2f (hC1.trans hPmax)
     obtain ⟨hE, hord, hsumb⟩ := Rounding.dwTimesDW3_bound_cl3 (P := toReal a * toReal b) hu0 hu8 rfl hη
       (hchP.trans (by linarith)) b0 b1 b2 hC (add_error_le hc3f)
     obtain ⟨hn, hv⟩ := normalize_spec
-      (x := ⟨ch, cl1 + fma α b (fma a β (α * β))⟩) hchf hc3f hord
+      (x := ⟨ch, cl1 + ROps.fma α b (ROps.fma a β (α * β))⟩) hchf hc3f hord
       (by show |toReal ch + toReal (cl1 + _)| ≤ maxFinite F
           linarith)
     refine ⟨hn, ?_⟩
-    have hz : (normalize (⟨ch, cl1 + fma α b (fma a β (α * β))⟩ : DoubleDouble F)).eval -
+    have hz : (normalize (⟨ch, cl1 + ROps.fma α b (ROps.fma a β (α * β))⟩ : DoubleDouble F)).eval -
         x.eval * y.eval = (toReal (α * β) - toReal α * toReal β) +
-          (toReal (fma a β (α * β)) - (toReal a * toReal β + toReal (α * β))) +
-          (toReal (fma α b (fma a β (α * β))) -
-            (toReal α * toReal b + toReal (fma a β (α * β)))) +
-          (toReal (cl1 + fma α b (fma a β (α * β))) -
-            (toReal cl1 + toReal (fma α b (fma a β (α * β))))) := by
+          (toReal (ROps.fma a β (α * β)) - (toReal a * toReal β + toReal (α * β))) +
+          (toReal (ROps.fma α b (ROps.fma a β (α * β))) -
+            (toReal α * toReal b + toReal (ROps.fma a β (α * β)))) +
+          (toReal (cl1 + ROps.fma α b (ROps.fma a β (α * β))) -
+            (toReal cl1 + toReal (ROps.fma α b (ROps.fma a β (α * β))))) := by
       rw [hv, hxy]
       show toReal ch + toReal (cl1 + _) - _ = _
       linarith

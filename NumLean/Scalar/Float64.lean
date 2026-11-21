@@ -228,6 +228,7 @@ instance : ROps Float64 where
   pow := Float.pow
   log := Float.log
   sqrt := Float.sqrt
+  fma := Float.fma
   floor := NumLean.Float64.exactFloor
   ceil := NumLean.Float64.exactCeil
   round := NumLean.Float64.exactRound

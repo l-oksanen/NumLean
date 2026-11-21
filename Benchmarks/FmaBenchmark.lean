@@ -3,7 +3,7 @@ import NumLean
 /-!
 # `fma` and error-free transformation benchmark
 
-`IEEEBinary.fma` compiles to a call to C `fma`/`fmaf` (an inline `vfmadd` with `-mfma`, see the
+`ROps.fma` compiles to a call to C `fma`/`fmaf` (an inline `vfmadd` with `-mfma`, see the
 lakefile); `a * b + c` is two inline instructions. Each row times a baseline and a
 candidate over packed storage: `Float` elements live in a `FloatArray`, `Float32` elements in a
 `ByteArray` (`NumLean.Bytes.readFloat32`/`writeFloat32`, an inline `memcpy`), never boxed. The two
@@ -12,9 +12,9 @@ because the clock of a laptop core moves 1.6–3.6 GHz within one execution.
 
 Rows (per element):
 
-* `fma map`: `out[i] = fma a[i] b[i] c[i]` against `out[i] = a[i] * b[i] + c[i]`; independent
+* `fma map`: `out[i] = ROps.fma a[i] b[i] c[i]` against `out[i] = a[i] * b[i] + c[i]`; independent
   iterations (throughput).
-* `fma chain`: `acc = fma a[i] b[i] acc` against `acc = a[i] * b[i] + acc`; a dependent chain
+* `fma chain`: `acc = ROps.fma a[i] b[i] acc` against `acc = a[i] * b[i] + acc`; a dependent chain
   (latency, a dot product).
 * `twoSum`, `fastTwoSum`, `twoProd`: the library functions (`NumLean.IEEEBinary.twoSum`, …,
   generic in `[ROps F] [IEEEBinary F]`, here specialised at `Float`/`Float32`) writing both
@@ -204,18 +204,18 @@ def runAll (a b c : FloatArray) (runs order : Nat) : IO Unit := do
   -- fma: independent iterations
   timePair "fma map      Float   (a*b+c vs fma)" n runs order
     (fun t => pure (csF64 (map3 (fun x y z => x * y + z) ga gb gc setF64 z64 n) t))
-    (fun t => pure (csF64 (map3 (IEEEBinary.fma (F := Float)) ga gb gc setF64 z64 n) t))
+    (fun t => pure (csF64 (map3 (ROps.fma (R := Float)) ga gb gc setF64 z64 n) t))
   timePair "fma map      Float32 (a*b+c vs fma)" n runs order
     (fun t => pure (csF32 (map3 (fun x y z => x * y + z) ga' gb' gc' setF32 z32 n) t))
-    (fun t => pure (csF32 (map3 (IEEEBinary.fma (F := Float32)) ga' gb' gc' setF32 z32 n) t))
+    (fun t => pure (csF32 (map3 (ROps.fma (R := Float32)) ga' gb' gc' setF32 z32 n) t))
   -- fma: dependent chain (dot product)
   timePair "fma chain    Float   (a*b+acc vs fma)" n runs order
     (fun t => pure (chain (fun x y z => x * y + z) ga gb 0.0 n + t.toFloat * 1e-9))
-    (fun t => pure (chain (IEEEBinary.fma (F := Float)) ga gb 0.0 n + t.toFloat * 1e-9))
+    (fun t => pure (chain (ROps.fma (R := Float)) ga gb 0.0 n + t.toFloat * 1e-9))
   timePair "fma chain    Float32 (a*b+acc vs fma)" n runs order
     (fun t => pure ((chain (fun x y z => x * y + z) ga' gb' (0.0 : Float32) n).toFloat
       + t.toFloat * 1e-9))
-    (fun t => pure ((chain (IEEEBinary.fma (F := Float32)) ga' gb' (0.0 : Float32) n).toFloat
+    (fun t => pure ((chain (ROps.fma (R := Float32)) ga' gb' (0.0 : Float32) n).toFloat
       + t.toFloat * 1e-9))
   -- error-free transformations against one plain operation
   timePair "twoSum       Float   (a+b vs twoSum)" n runs order
@@ -284,13 +284,13 @@ def runLines (a b c : FloatArray) (runs : Nat) : IO Unit := do
   let gb' := getF32 b32
   let gc' := getF32 c32
   timeLine "fma_map_f64" n runs
-    (fun t => pure (csF64 (map3 (IEEEBinary.fma (F := Float)) ga gb gc setF64 z64 n) t))
+    (fun t => pure (csF64 (map3 (ROps.fma (R := Float)) ga gb gc setF64 z64 n) t))
   timeLine "fma_map_f32" n runs
-    (fun t => pure (csF32 (map3 (IEEEBinary.fma (F := Float32)) ga' gb' gc' setF32 z32 n) t))
+    (fun t => pure (csF32 (map3 (ROps.fma (R := Float32)) ga' gb' gc' setF32 z32 n) t))
   timeLine "fma_chain_f64" n runs
-    (fun t => pure (chain (IEEEBinary.fma (F := Float)) ga gb 0.0 n + t.toFloat * 1e-9))
+    (fun t => pure (chain (ROps.fma (R := Float)) ga gb 0.0 n + t.toFloat * 1e-9))
   timeLine "fma_chain_f32" n runs
-    (fun t => pure ((chain (IEEEBinary.fma (F := Float32)) ga' gb' (0.0 : Float32) n).toFloat
+    (fun t => pure ((chain (ROps.fma (R := Float32)) ga' gb' (0.0 : Float32) n).toFloat
       + t.toFloat * 1e-9))
   timeLine "two_sum_f64" n runs
     (fun t => pure (csF64 (map2P (IEEEBinary.twoSum (F := Float)) ga gb setF64 z64 z64 n).2 t))

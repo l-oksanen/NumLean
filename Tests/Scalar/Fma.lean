@@ -31,7 +31,7 @@ open NumLean
 
 /-! ### Expected results
 
-Each row is `(a, b, c, fma a b c)` as bit patterns, computed with C. -/
+Each row is `(a, b, c, ROps.fma a b c)` as bit patterns, computed with C. -/
 
 def table64 : List (UInt64 × UInt64 × UInt64 × UInt64) := [
   -- tie 1 + 2^-53 rounds to even (1)

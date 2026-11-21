@@ -135,7 +135,7 @@ theorem isFinite_mul_of_abs_le {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFin
 
 theorem isFinite_fma_of_abs_le {a b c : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b)
     (hc : ROps.IsFinite c) (h : |toReal a * toReal b + toReal c| ≤ maxFinite F) :
-    ROps.IsFinite (fma a b c) := by
+    ROps.IsFinite (ROps.fma a b c) := by
   have hs := fma_spec (spec := format F) (unpack a) (unpack b) (unpack c) (unpack_isCanonical c)
   have hrf := isFinite_fma_of_isFinite (spec := format F) _ _ _ ((isFinite_iff a).1 ha)
     ((isFinite_iff b).1 hb) ((isFinite_iff c).1 hc)

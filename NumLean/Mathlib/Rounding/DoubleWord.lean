@@ -560,7 +560,7 @@ theorem dwTimesDW3_bound_tl0 {u M η αβ aβ tl0 : ℝ} (hu0 : 0 < u) (hu8 : u 
   refine ⟨e0, hb, hb.trans ?_⟩
   exact mul_le_of_le_one_left hM (by linarith)
 
-/-- The second rounding of `DWTimesDW3`, `tl1 = fma a β tl0`: its error `e1` is at most
+/-- The second rounding of `DWTimesDW3`, `tl1 = ROps.fma a β tl0`: its error `e1` is at most
 `(u² + 2 u³ + 2 u⁴) M`, and `|α b + tl1| ≤ (2 u + 2 u² + 4 u³ + 2 u⁴) M ≤ M`. -/
 theorem dwTimesDW3_bound_tl1 {u M η aβ αb tl0 tl1 : ℝ} (hu0 : 0 < u) (hu8 : u ≤ 1 / 8) (hM : 0 ≤ M)
     (hη : η ≤ u ^ 3 * M) (hαb : |αb| ≤ u * M)
@@ -580,7 +580,7 @@ theorem dwTimesDW3_bound_tl1 {u M η aβ αb tl0 tl1 : ℝ} (hu0 : 0 < u) (hu8 :
   refine ⟨e1, hb, hb.trans ?_⟩
   exact mul_le_of_le_one_left hM (by linarith)
 
-/-- The third rounding of `DWTimesDW3`, `cl2 = fma α b tl1`, with `|cl1| ≤ u M + η` from the
+/-- The third rounding of `DWTimesDW3`, `cl2 = ROps.fma α b tl1`, with `|cl1| ≤ u M + η` from the
 `twoProd`: its error `e2` is at most `(2 u² + 3 u³ + 4 u⁴ + 2 u⁵) M`, and
 `|cl1 + cl2| ≤ (3 u + 4 u² + 8 u³ + 6 u⁴ + 2 u⁵) M ≤ M`. -/
 theorem dwTimesDW3_bound_cl2 {u M η αb tl1 cl1 cl2 : ℝ} (hu0 : 0 < u) (hu8 : u ≤ 1 / 8) (hM : 0 ≤ M)

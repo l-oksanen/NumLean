@@ -53,10 +53,8 @@ class IEEEBinary (F : Type) [ROps F] where
   unpack_mul (a b : F) : unpack (a * b) =
     UnpackedFloat.unpack format
       (UnpackedFloat.pack format (UnpackedFloat.mul format (unpack a) (unpack b)))
-  /-- Fused multiply-add. -/
-  fma : F → F → F → F
-  /-- `fma` is the model's fused multiply-add: `a * b + c` rounded once. -/
-  unpack_fma (a b c : F) : unpack (fma a b c) =
+  /-- `ROps.fma` is the model's fused multiply-add: `a * b + c` rounded once. -/
+  unpack_fma (a b c : F) : unpack (ROps.fma a b c) =
     UnpackedFloat.unpack format
       (UnpackedFloat.pack format
         (UnpackedFloat.fma format (unpack a) (unpack b) (unpack c)))
