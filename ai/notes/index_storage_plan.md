@@ -210,35 +210,57 @@ their limits (one real `bsrmv` regression of the phase, the zero start of `block
 IR assertions unchanged except the allowance `sizeCalls := [Nat.add, Nat.mul]` of the two dense-scatter probes. Phase record
 with the table of Rule 2.
 
-## Phase 4: The repetition left in `Sparse/Internal/`
+## Phase 4: The repetition left in `Sparse/Internal/` [done]
 
 Workflow-step-build: changed
 
-First step: an inventory at the head of Phase 3 against the structural list of the merge review, with line
-counts, of what Phases 5 to 7 of the merge plan and Phases 1 to 3 of this plan left. The list to check:
+First step (done, s1; the inventory is in the record): an inventory at the head of Phase 3 against the structural list of
+the merge review, with line counts, of what Phases 5 to 7 of the merge plan and Phases 1 to 3 of this plan left. The list to
+check (the verdict of each item is after it):
 
 1. product kernels and their specs that still repeat the segment walk (the merge plan's Phase 5 wrote the walk
    once; the scalar row kernel may have stayed the exception: record whether it did and why). State after Phase 3: the walk
    is `Tensor.Offsets.Internal.segmentWalk` (`Tensor/Internal/Offsets/Walk.lean`); the scatter, row-block and block kernels of
    the segmented products and the mirrored fold of the symmetry check run it. The scalar row kernel
    (`segmentGatherDotLoop`, `Tensor/Internal/Ragged/DotKernels.lean`; its sum stays in a register, the walk is 10 to 25 % slower
-   there) and `positionsLoop` keep loops of their own, recorded in the docstring of `Walk.lean`;
+   there) and `positionsLoop` keep loops of their own, recorded in the docstring of `Walk.lean`. (Done already; no step.)
 2. the `CsrMatrix.Internal`/`CscMatrix.Internal` pass-through tier and the CSR/CSC mirror of lemmas: one statement
    on the layout, the two formats as its two readings. Whether the public types should share one definition
    (CSC as the compressed layout read by columns, or an orientation in the type) is judged on what is right long
    term, not on the uses that would change; the inventory proposes the form with the reasons, and since it is a
-   change of public types beyond this plan's text it is the one place of this phase where a `decision` stop is right;
-3. scatter-add written twice (`CooTensor` against `ArrayType.scatterAddBlocks`), `pushBlock`;
-4. the `SparseVector` merge: the Finset-union formula against the `mergeList` kernel model and the bridge between them;
-5. hand-rolled `USize` recursions with private induction where `Loop/` has the loop with the same IR;
-6. public API still under `Internal/`, and loop bodies in tier-1 files.
+   change of public types beyond this plan's text it is the one place of this phase where a `decision` stop is right.
+   (Done, s3 to s14, by decision 10: one `SparseMatrix o X I J`, `CsrMatrix`/`CscMatrix` its two abbrevs. `CsrMatrix.lean`,
+   `CscMatrix.lean`, their two lemma files, `Internal/CscMatrix/Dispatch.lean` and the folders `Internal/CsrMatrix/`,
+   `Internal/CscMatrix/` are deleted; `SparseMatrix.lean`, `SparseMatrixLemmas.lean` and `Internal/SparseMatrix/{Dispatch,Linear}.lean`
+   replace them. No `CsrMatrix.`/`CscMatrix.` `Lemmas` or `Internal` namespace is left in a `.lean` file. Design: "Design of
+   `SparseMatrix`" in the record.)
+3. scatter-add written twice (`CooTensor` against `ArrayType.scatterAddBlocks`), `pushBlock`. (Done, s2: `CooTensor.toDense` runs
+   `Tensor.scatterAdd`; its own kernel and dispatch are deleted.)
+4. the `SparseVector` merge: the Finset-union formula against the `mergeList` kernel model and the bridge between them.
+   (Below 50 removable lines; recorded and skipped.)
+5. hand-rolled `USize` recursions with private induction where `Loop/` has the loop with the same IR. (Below 60 removable
+   lines; recorded and skipped.)
+6. public API still under `Internal/`, and loop bodies in tier-1 files. (The `columnMajor` lemmas were made internal and generic
+   by s4; the rest is below 70 lines of moves and is recorded and skipped.)
 
 Then one step per item that the inventory shows worth doing (an item below about 100 removable lines is recorded
 and skipped). The ladders are not touched (decision 5). The planner sets the order; every item ends with the
 benchmarks of the kernels it touched.
 
-Exit: as Phase 3, and the record has the counts of `NumLean/Sparse/`, `NumLean/Tensor/`, `NumLean/Storage/` (files
-and lines per tier) before Phase 1 and now.
+Exit (met, see the record below; 2026-11-21): build with no warning, tests, lint, trusted check; the four sparse benchmarks and
+`indirect` gated and within their limits, no limit changed; IR assertion lists unchanged, one probe added (`csrToDenseProbe`).
+The record has the counts of `NumLean/Sparse/`, `NumLean/Tensor/`, `NumLean/Storage/` (files and lines per tier) before Phase 1,
+at the head of Phase 3 and now (183 files and 37300 lines, against 187 / 38021 and 180 / 37113), the Rule 2 table, the table of
+changed statements and the exit checks.
+
+State after Phase 4: `SparseMatrix (o : Orientation) X I J` with the one field `layout : CompressedLayout X (o.outer nI nJ)
+(o.inner nI nJ)`; `Orientation.flip` is `@[reducible, inline]`, so `(A.transpose : CscMatrix X J I)` elaborates for a `CsrMatrix`
+`A`. `match o` is only in definition bodies (`getImpl`, `foldRow`/`foldCol`, `ofCoo`, `ofSparseVector`, `transpose`,
+`toCsr`/`toCsc`, `squareLayout`, `submatrix`, the three products), never in a statement; theorems are proved by `cases o` where
+the layout sizes must be concrete (`transpose_transpose` is stated through the entries for that reason). `toDense` is one kernel
+through `positions` (`SparseMatrix.Internal.toDense`, stated on the layout and the strides). The entry folds are stated once as
+`foldRow`/`foldCol`/`foldStored`. The only orientation-specific API is `row`, `toSparseVector` and the block products on
+`CsrMatrix`, and `col` on `CscMatrix`. Compiled code has no `Orientation` in its IR.
 
 ## Phase 5: Documentation, downstream record, close
 
@@ -250,7 +272,9 @@ and lines per tier) before Phase 1 and now.
 2. Downstream record, from the tables of Rule 2: one flat table old → new for every public name or signature that
    changed, and a section per downstream project with what its bump needs. Counted from the projects' sources
    (read only): SciLeanFMM (`Ragged` gains `nSegments`; `Bucketed`, `LookupMap`), SciLeanAMR, SciLeanGeometry, SciLeanFEM
-   (`CsrMatrix`, `CompressedPattern`), SciLean, NumLeanOpenCL (`CLLookupMap` reads `LookupMap.table`: the 64-bit
+   (`CsrMatrix`, `CscMatrix`, `CompressedPattern`; the two are abbrevs of `SparseMatrix .rows`/`.cols` after Phase 4; most
+   `CsrMatrix.Lemmas.x`/`CscMatrix.Lemmas.x` become `SparseMatrix.Lemmas.x`, with the renames, deletions and changed statements
+   listed in the Phase 4 Rule 2 table and the table of changed statements), SciLean, NumLeanOpenCL (`CLLookupMap` reads `LookupMap.table`: the 64-bit
    buffer is `IndexArray.toBuffer UInt64`, a copy when the table is 32-bit).
 3. Full checks: build with no warnings, `lake test`, lint, trusted check, all five benchmarks gated, the grep of
    Rule 1 for plan references empty.
@@ -1212,7 +1236,7 @@ Run in step 20 on the final code of the phase (the fix of `blockVecMatMul` inclu
 | IR assertions unchanged (`Tests/IR/`, `lake build Tests`) | the IR tests build with the lists of `assertIRLacks`/`assertIRHas`/`assertHotPath`/`checkNestedDispatch` of the baseline, the one allowance of step 19 apart (`sizeCalls := [Nat.add, Nat.mul]` for the two dense-scatter probes); the fix of step 20 changed no IR test |
 | Rule 2 table and the table of changed `Sparse/` statements against the code | a script checked every name of the "new" column of both tables against the declarations of the tree (the only names not found are file names, namespaces and the deleted names the row says are deleted); every name of the "old" column exists at commit `7ffa5f9e`; every declaration that exists at `7ffa5f9e` and not now (123 names, by last component) is named in the record, the six IR probes and the private `toUSize_uget_pointers_zero` through rows added in step 20; every public declaration of `Sparse/*.lean` that disappeared or changed its header is in the changed-form table (the five `…Impl` products and their `@[csimp]` lemmas were added by name). Rows added in step 20: the IR probes, the private walk lemma, `SegmentGatherDotFit` → `SegmentFit` with its old name, `getElem_ofFlat_replicate_zero` |
 
-## Phase 4 record
+## Phase 4 record [done]
 
 ### Inventory
 
@@ -1310,6 +1334,8 @@ Before Phase 1 is `4fc87f03` (its library is master's `6fb5d976`); the head of P
 | all three | total | 180 / 37113 | 187 / 38021 | 183 / 37300 |
 
 ### Design of `SparseMatrix`
+
+This is the design as proposed; the names as delivered are in the Rule 2 table, the table of changed statements and "State after Phase 4" (for example `Lemmas.position_lt`/`position_eq_iff` for the position lemmas, `getElem_transpose_transpose` for `transpose_transpose`, `foldRow`/`foldCol` statements for `…_eq_foldSegment`/`…_eq_foldInner`, and `row`, `toSparseVector`, `col` in the namespace `SparseMatrix`).
 
 The public declarations of decision 10, in the files `Sparse/SparseMatrix.lean` (tier 1), `Sparse/SparseMatrixLemmas.lean` (tier 2) and the operation files of `Sparse/` that exist today (`CsrMatrix.lean` and `CscMatrix.lean` are replaced by it); every later step reads this section.
 
