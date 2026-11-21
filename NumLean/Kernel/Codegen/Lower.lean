@@ -48,7 +48,11 @@ Both give a `C.Fn` with the arguments of `Kernel.launchSig` (`Codegen/Sig.lean`)
 any. The second is for the launches in which every load and store *that the semantics performs under its guards*
 is inside its buffer: in it a load guarded by a `select`, an `if`, `&&` or `||` of the kernel stays under that
 guard (the sharing of subexpressions does not move it out, `Codegen/Share.lean`), so a load that the guard
-excludes is not performed. Whether a launch may set the flag is the caller's to decide.
+excludes is not performed. Whether a launch may set the flag is the caller's to decide; the specification of
+"inside" that this code needs is `Prog.GuardedLoadsInBounds` and `Prog.StoresInBounds` of
+`Machine/InBounds.lean`, which `Kernel.inBounds … (lz := true)` decides. There the size of an output counts
+**elements**: for an output of small arrays of `n` scalars it is `wn / n` (rounded down), so that an element
+inside has all its scalars inside.
 
 **A step is the step of the semantics** when no step reads a shared array that it stores to (`Prog.stepsOK`):
 this lowering requires it (`Kernel.codegenIssues` reports a kernel without it). The semantics lets a step read

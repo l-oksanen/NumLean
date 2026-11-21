@@ -31,6 +31,8 @@ The arguments, in order (`LaunchSig.args`; each has a name, a type and a role):
   these.
 * An output is the flat storage of a tensor of reals: `wn<j>` counts scalars, and a store of a small array is
   the stores of its components (`Write.scalarsAt`).
+* The flag may be set for a launch that `Kernel.inBounds … (lz := true)` accepts (`Machine/InBounds.lean`),
+  asked with the sizes of the outputs in elements (`wn<j>` divided by the number of scalars of an element).
 * A parameter: a `real` is one real `q<i>`; an `int` one `I`; a `u32`/`u64` one such; a `bool` one C `int`
   `q<i>_` (non-zero is true); a small array one value per component, `q<i>_<c>`, reals or `I`.
 * A missing extent is `1`: `gd<a>` is `gdims.getD a 1`, `d<i>_<a>` is `dims.getD a 1`.
