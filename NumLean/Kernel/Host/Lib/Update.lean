@@ -36,6 +36,10 @@ output. Each gets `X.host32` and `X.host64` (`Host/Attr.lean`).
 the rank of the launch after `Axes.normOf` (axes of extent 1 dropped, chained axes merged), so two contiguous
 layouts of any rank launch the member `1`.
 
+`axpyN` and `scalS` have a second build for a CPU with AVX-512 (`wide := "avx512f"`), chosen when the CPU that
+runs has it: the package is compiled without `-march=native`, and the loop of a contiguous update is vectorised
+wider there.
+
 There are no theorems.
 -/
 
@@ -43,7 +47,7 @@ There are no theorems.
 
 namespace NumLean.KernelLang
 
-attribute [kernel_extern (members := 6)] axpyN
+attribute [kernel_extern (members := 6) (wide := "avx512f")] axpyN
 
 /-- `scatterOpK .axpy r`: the family that `@[kernel_extern]` compiles. -/
 @[kernel_extern (members := 6)] def scatterOpK.axpy (r : Nat) : StoreKernel := scatterOpK .axpy r
@@ -70,6 +74,8 @@ def scatterOpK.host64 (op : Update.Op) : Host.Family (fun r => (scatterOpK op r)
 
 attribute [kernel_extern (members := 6)] mulK scatterK scatterAddK gerK
 
-attribute [kernel_extern] scalS placeS
+attribute [kernel_extern (wide := "avx512f")] scalS
+
+attribute [kernel_extern] placeS
 
 end NumLean.KernelLang
