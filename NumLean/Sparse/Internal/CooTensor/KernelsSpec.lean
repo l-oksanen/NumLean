@@ -50,7 +50,7 @@ the `LookupMap` `perm` whose table `t` stores (the link `hlt : Quot.mk _ (wrap t
   bound that `scatterAddKernel` needs.
 * `runLoop_congr`: the loop reads the order only through `sourceAt`, so two stores of one table give the same
   runs (the well-definedness of the match on the storage of the table in `compressKernel`).
-* `RunsOf`, `runNumbers_spec`: along a stable sort of the keys (`Tensor.StableSortOf`, `Tensor/Indirect.lean`), the
+* `RunsOf`, `runNumbers_spec`: along a stable sort of the keys (`Tensor.StableSortOf`, `Tensor/Lookup.lean`), the
   values of `idx` (`IndexInteger.toList idx`) are the distinct keys in increasing order and `slot[k]` is the run
   of `key k` (`RunsOf.slot_eq_iff`: `slot[k] = r ↔ key k = (toList idx)[r]`). A new run is pushed
   (`toList_push`), the last value of `idx` is the previous key, and the writes of the slots go to distinct source

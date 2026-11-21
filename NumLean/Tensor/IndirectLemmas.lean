@@ -4,6 +4,7 @@ public import NumLean.Tensor.Indirect
 public import NumLean.Tensor.BasicLemmas
 public import NumLean.Tensor.ViewLemmas
 public import NumLean.Tensor.LookupLemmas
+public import NumLean.Tensor.Internal.Bucket.Formula
 public import NumLean.Scalar.Integers
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Storage.Internal.IndexArray.Raw
@@ -22,8 +23,9 @@ The theorems about `Tensor/Indirect.lean`, in the namespace `NumLean.Tensor.Lemm
   `segment_layout_apply`); the lemmas of the offsets are in `Tensor/LookupLemmas.lean`;
 * `Bucketed.mk?_eq_some`, `mk?_eq_none`, `sourceMap_get`, `getElem_gather`, and
   `bucket?_eq_none_of_key_out_of_range`;
-* `StableSortOf.eq_sort`, `StableSortOf.comp`; `getElem_countOffsets`, `offsetsValid_countOffsets`,
-  `getElem_countOffsets_last`, `lt_countOffsets_iff`, `countOffsets_le_and_lt_iff`.
+* `getElem_countOffsets`, `offsetsValid_countOffsets`,
+  `getElem_countOffsets_last`, `lt_countOffsets_iff`, `countOffsets_le_and_lt_iff`, and along a stable sort of the keys
+  (`StableSortOf`, `Tensor/Lookup.lean`) `lt_countOffsets_iff_of_sort`, `countOffsets_le_and_lt_iff_of_sort`.
 -/
 
 @[expose] public section
@@ -195,71 +197,6 @@ theorem bucket?_eq_none_of_key_out_of_range (nBuckets : Nat) (keys : Buffer UInt
     exact False.elim ((Nat.not_lt_of_ge h) (hRange i))
   · rfl
 
-/-! ### The specification of a sort permutation -/
-
-namespace StableSortOf
-
-variable {n : Nat} {key key' : Fin n → Nat} {σ : Fin n → Fin n}
-
-theorem surjective (h : StableSortOf key σ) : Function.Surjective σ :=
-  Finite.injective_iff_surjective.1 h.injective
-
-theorem bijective (h : StableSortOf key σ) : Function.Bijective σ :=
-  ⟨h.injective, surjective h⟩
-
-theorem congr (h : StableSortOf key σ) (hk : ∀ i, key i = key' i) : StableSortOf key' σ where
-  injective := h.injective
-  monotone p q hpq := by simpa [← hk] using h.monotone p q hpq
-  stable p q hpq he := h.stable p q hpq (by simpa [hk] using he)
-
-/-- A stable sort permutation is Mathlib's `Tuple.sort`. -/
-theorem eq_sort (h : StableSortOf key σ) (p : Fin n) : σ p = Tuple.sort key p := by
-  have h' := (Tuple.eq_sort_iff (f := key) (σ := Equiv.ofBijective σ (bijective h))).2
-    ⟨fun p q hpq => h.monotone p q hpq, fun p q hpq he => by
-      rcases hpq.eq_or_lt with rfl | hlt
-      · exact le_rfl
-      · exact (h.stable p q hlt he).le⟩
-  exact congrArg (fun e : Equiv.Perm (Fin n) => e p) h'
-
-/-- The key `d * M + low` with `low < M` is strictly monotone in `d`. -/
-private theorem key_lt_of_lt {d d' M low low' : Nat} (hd : d < d') (hl : low < M) :
-    d * M + low < d' * M + low' := by
-  have : (d + 1) * M ≤ d' * M := Nat.mul_le_mul_right M hd
-  rw [Nat.add_mul, Nat.one_mul] at this
-  omega
-
-/-- The step of the LSD radix sort: `σ` sorts by the lower key `low`, and `τ` sorts stably the digits
-`d` read along `σ`, so that `σ ∘ τ` sorts by `d * M + low`. -/
-theorem comp {low d : Fin n → Nat} {M : Nat} {σ τ : Fin n → Fin n} (hσ : StableSortOf low σ)
-    (hτ : StableSortOf (fun p => d (σ p)) τ) (hlow : ∀ k, low k < M) :
-    StableSortOf (fun k => d k * M + low k) (σ ∘ τ) where
-  injective := hσ.injective.comp hτ.injective
-  monotone p q hpq := by
-    simp only [Function.comp]
-    rcases hpq.eq_or_lt with rfl | hlt
-    · exact le_rfl
-    · have hd := hτ.monotone p q hlt.le
-      rcases hd.eq_or_lt with he | hd
-      · have := hτ.stable p q hlt he
-        have := hσ.monotone _ _ this.le
-        rw [he]
-        exact Nat.add_le_add_left this _
-      · exact (key_lt_of_lt hd (hlow _)).le
-  stable p q hpq he := by
-    simp only [Function.comp] at he ⊢
-    have hM : 0 < M := Nat.lt_of_le_of_lt (Nat.zero_le _) (hlow (σ (τ p)))
-    have key : ∀ k, (d k * M + low k) / M = d k ∧ (d k * M + low k) % M = low k := fun k =>
-      (Nat.div_mod_unique hM).2 ⟨by rw [Nat.mul_comm M, Nat.add_comm], hlow k⟩
-    have e1 := key (σ (τ p))
-    have e2 := key (σ (τ q))
-    rw [he] at e1
-    obtain ⟨hd, hl⟩ : d (σ (τ p)) = d (σ (τ q)) ∧ low (σ (τ p)) = low (σ (τ q)) :=
-      ⟨e1.1.symm.trans e2.1, e1.2.symm.trans e2.2⟩
-    have hτpq := hτ.stable p q hpq hd
-    exact hσ.stable _ _ hτpq hl
-
-end StableSortOf
-
 /-! ### The counting step on an index array -/
 
 section CountOffsets
@@ -299,6 +236,22 @@ theorem countOffsets_le_and_lt_iff (hm : Monotone fun k : Fin n => keys[k]) (s :
       keys[k] = s.1 := by
   unfold countOffsets
   exact Internal.countOffsets_le_and_lt_iff h hm s k
+
+variable {σ : Fin n → Fin n}
+
+/-- Along a stable sort of the keys, the sorted positions below the offset `t` are those whose key is below `t`. -/
+theorem lt_countOffsets_iff_of_sort (hσ : StableSortOf (fun k => keys[k]) σ) (t : Fin (nBuckets + 1))
+    (p : Fin n) : p.1 < (countOffsets nBuckets keys h)[t] ↔ keys[σ p] < t.1 := by
+  unfold countOffsets
+  exact Internal.lt_countOffsets_iff_of_sort h hσ t p
+
+/-- Along a stable sort of the keys, the segment `s` of the offsets is the sorted positions whose key is `s`. -/
+theorem countOffsets_le_and_lt_iff_of_sort (hσ : StableSortOf (fun k => keys[k]) σ) (s : Fin nBuckets)
+    (p : Fin n) :
+    (countOffsets nBuckets keys h)[s.castSucc] ≤ p.1 ∧ p.1 < (countOffsets nBuckets keys h)[s.succ] ↔
+      keys[σ p] = s.1 := by
+  unfold countOffsets
+  exact Internal.countOffsets_le_and_lt_iff_of_sort h hσ s p
 
 end CountOffsets
 

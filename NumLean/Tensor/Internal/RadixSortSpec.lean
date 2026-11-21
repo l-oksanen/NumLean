@@ -7,7 +7,7 @@ public import NumLean.Tensor.Internal.RadixSort
 /-!
 # What the radix sort computes
 
-`Tensor.StableSortOf key σ` (`Tensor/Indirect.lean`) says that the permutation `σ` reads the keys `key` in non-decreasing
+`Tensor.StableSortOf key σ` (`Tensor/Lookup.lean`) says that the permutation `σ` reads the keys `key` in non-decreasing
 order and keeps the source order of equal keys. It is the specification of `radixSortAt?` and of each pass of the radix
 loop in `Internal/RadixSort.lean`.
 

@@ -20,6 +20,11 @@ map to read a tensor.
 storage of the array) and whose last entry is `nValues`. `Offsets.mk?` checks a table with the compiled test
 `IndexArray.isOffsetsValid` and one read, and `start`/`finish` are the first and the past-the-end position of a segment.
 
+`StableSortOf key σ` says that a permutation `σ` of the positions, a map from a sorted position to a source
+position (the convention of the `LookupMap` tables), reads the keys `key` in non-decreasing order and keeps the source
+order of equal keys: the specification of a stable sort. It is the specification of each `bucket?` pass and of
+`Tensor.radixSort?` (`Tensor/RadixSort.lean`).
+
 The theorems are in `Tensor/LookupLemmas.lean`, in the namespace `Tensor.Lemmas`: for `LookupMap` (namespace
 `Tensor.Lemmas.LookupMap`) `mk?_eq_some`, `mk?_eq_none`, `get_val`, `getElem_table_lt`, `get_ofFn`,
 `getElem_table_ofFn`, `get_identity`, `getElem_table_comp`, `get_comp`, and for `Offsets` (namespace
@@ -79,6 +84,14 @@ def comp (outer : LookupMap m n) (inner : LookupMap l m) : LookupMap l n where
   bounded := Lemmas.LookupMap.comp_bounded outer inner
 
 end LookupMap
+
+/-- `σ` is a stable sort permutation of the keys `key`: `σ p` is the source position of the entry at the
+sorted position `p` (the convention of the `LookupMap` tables), the entries read along
+`σ` are non-decreasing, and equal keys keep their source order. -/
+structure StableSortOf {n : Nat} (key : Fin n → Nat) (σ : Fin n → Fin n) : Prop where
+  injective : Function.Injective σ
+  monotone : ∀ p q : Fin n, p ≤ q → key (σ p) ≤ key (σ q)
+  stable : ∀ p q : Fin n, p < q → key (σ p) = key (σ q) → σ p < σ q
 
 /-- The offsets of `nSegments` consecutive segments of `nValues` values: `nSegments + 1` valid offsets
 (`IndexArray.OffsetsValid nValues`: the first is `0`, they do not decrease, none is above `nValues`) whose last

@@ -36,8 +36,8 @@ Reading and writing tensors through index maps that a `Layout` cannot express:
   `Tensor/Lookup.lean` (`mk?`, `start`, `finish`, `segmentLength`, `segmentIndex`, `segment`, all on `Fin nSegments`);
 * `bucket? nBuckets keys`: a stable counting sort of positions by packed keys, giving the
   proof-carrying `Bucketed nBuckets n` (`gather`, `toRagged`, `sourceMap`);
-* `StableSortOf key σ`: the specification of a stable sort permutation, and `countOffsets nBuckets keys h`:
-  the counting step of a counting sort on keys in an `IndexArray`.
+* `countOffsets nBuckets keys h`: the counting step of a counting sort on keys in an `IndexArray` (the stability of a
+  sort is `StableSortOf key σ`, `Tensor/Lookup.lean`).
 
 `Ragged` carries its offsets as an `Offsets` (an `IndexArray` that `Offsets.mk?` checks with the compiled test
 `IndexArray.isOffsetsValid`), so `Ragged.mk?` takes an `IndexArray`. `Bucketed` (like `LookupMap`) carries one
@@ -301,12 +301,7 @@ def bucket? (nBuckets : Nat) (keys : Buffer UInt64) : Option (Bucketed nBuckets 
   else
     none
 
-/-! ### The specification of a sort permutation, and the counting step on an index array
-
-`Tensor.StableSortOf key σ` says that the permutation `σ`, a map from a sorted position to a source position, reads the
-keys `key` in non-decreasing order and keeps the source order of equal keys (`Lemmas.StableSortOf.eq_sort` ties it
-to Mathlib's `Tuple.sort`, `Lemmas.StableSortOf.comp` is the step of an LSD radix sort). It is the specification of
-each `bucket?` pass and of `Tensor.radixSort?` (`Tensor/RadixSort.lean`).
+/-! ### The counting step on an index array
 
 `Tensor.countOffsets nBuckets keys h` is the counting step of a counting sort on keys in an `IndexArray` of any
 storage (`bucket?` takes `Buffer UInt64` keys): entry `s` of the result is the number of keys below `s`
@@ -314,14 +309,6 @@ storage (`bucket?` takes `Buffer UInt64` keys): entry `s` of the result is the n
 non-decreasing keys the bucket `s` is exactly the positions with the key `s`
 (`Lemmas.countOffsets_le_and_lt_iff`). Its kernel and the proofs are in `Tensor/Internal/CountOffsets*.lean`.
 `bucketCounts` and `bucketOffsets` of the counting sort above are not defined through it. -/
-
-/-- `σ` is a stable sort permutation of the keys `key`: `σ p` is the source position of the entry at the
-sorted position `p` (the convention of the `LookupMap` tables), the entries read along
-`σ` are non-decreasing, and equal keys keep their source order. -/
-structure StableSortOf {n : Nat} (key : Fin n → Nat) (σ : Fin n → Fin n) : Prop where
-  injective : Function.Injective σ
-  monotone : ∀ p q : Fin n, p ≤ q → key (σ p) ≤ key (σ q)
-  stable : ∀ p q : Fin n, p < q → key (σ p) = key (σ q) → σ p < σ q
 
 /-- The offsets of the buckets of the positions `k < n` by the key `keys[k] < nBuckets`: entry `s` is the
 number of positions `k` with `keys[k] < s`. The keys need not be sorted; for non-decreasing keys the bucket

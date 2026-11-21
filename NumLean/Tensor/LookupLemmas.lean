@@ -2,6 +2,7 @@ module
 
 public import NumLean.Tensor.Lookup
 public import NumLean.Storage.IndexArrayLemmas
+public import Mathlib.Data.Fin.Tuple.Sort
 
 /-!
 # Lemmas of checked index tables
@@ -10,7 +11,9 @@ The theorems about `Tensor/Lookup.lean`, in the namespace `NumLean.Tensor.Lemmas
 (`Lemmas.LookupMap`) `mk?_eq_some`, `mk?_eq_none`, `get_val`, `getElem_table_lt`, `get_ofFn`, `getElem_table_ofFn`,
 `get_identity`, `getElem_table_comp`, `get_comp`; and for the offsets, in `Lemmas.Offsets`: `mk?_eq_some`,
 `mk?_eq_none`, `start_eq`, `finish_eq`, `getElem_zero`, `getElem_le_getElem`, `getElem_le`, `start_le_finish`,
-`finish_le`. The bound of the table of `LookupMap.comp`, `LookupMap.comp_bounded`, is with its definition.
+`finish_le`; and for `StableSortOf`, in `Lemmas.StableSortOf`: `surjective`, `bijective`, `congr`, `eq_sort` (a stable
+sort permutation is Mathlib's `Tuple.sort`), `comp` (the step of an LSD radix sort) and `sort` (`Tuple.sort` is a
+stable sort permutation). The bound of the table of `LookupMap.comp`, `LookupMap.comp_bounded`, is with its definition.
 -/
 
 @[expose] public section
@@ -110,5 +113,77 @@ theorem finish_le (o : Offsets nSegments nValues) (i : Fin nSegments) : o.finish
   getElem_le o i.succ
 
 end Offsets
+
+/-! ## The specification of a sort permutation -/
+
+namespace StableSortOf
+
+variable {n : Nat} {key key' : Fin n → Nat} {σ : Fin n → Fin n}
+
+theorem surjective (h : StableSortOf key σ) : Function.Surjective σ :=
+  Finite.injective_iff_surjective.1 h.injective
+
+theorem bijective (h : StableSortOf key σ) : Function.Bijective σ :=
+  ⟨h.injective, surjective h⟩
+
+theorem congr (h : StableSortOf key σ) (hk : ∀ i, key i = key' i) : StableSortOf key' σ where
+  injective := h.injective
+  monotone p q hpq := by simpa [← hk] using h.monotone p q hpq
+  stable p q hpq he := h.stable p q hpq (by simpa [hk] using he)
+
+/-- A stable sort permutation is Mathlib's `Tuple.sort`. -/
+theorem eq_sort (h : StableSortOf key σ) (p : Fin n) : σ p = Tuple.sort key p := by
+  have h' := (Tuple.eq_sort_iff (f := key) (σ := Equiv.ofBijective σ (bijective h))).2
+    ⟨fun p q hpq => h.monotone p q hpq, fun p q hpq he => by
+      rcases hpq.eq_or_lt with rfl | hlt
+      · exact le_rfl
+      · exact (h.stable p q hlt he).le⟩
+  exact congrArg (fun e : Equiv.Perm (Fin n) => e p) h'
+
+/-- The key `d * M + low` with `low < M` is strictly monotone in `d`. -/
+private theorem key_lt_of_lt {d d' M low low' : Nat} (hd : d < d') (hl : low < M) :
+    d * M + low < d' * M + low' := by
+  have : (d + 1) * M ≤ d' * M := Nat.mul_le_mul_right M hd
+  rw [Nat.add_mul, Nat.one_mul] at this
+  omega
+
+/-- The step of the LSD radix sort: `σ` sorts by the lower key `low`, and `τ` sorts stably the digits
+`d` read along `σ`, so that `σ ∘ τ` sorts by `d * M + low`. -/
+theorem comp {low d : Fin n → Nat} {M : Nat} {σ τ : Fin n → Fin n} (hσ : StableSortOf low σ)
+    (hτ : StableSortOf (fun p => d (σ p)) τ) (hlow : ∀ k, low k < M) :
+    StableSortOf (fun k => d k * M + low k) (σ ∘ τ) where
+  injective := hσ.injective.comp hτ.injective
+  monotone p q hpq := by
+    simp only [Function.comp]
+    rcases hpq.eq_or_lt with rfl | hlt
+    · exact le_rfl
+    · have hd := hτ.monotone p q hlt.le
+      rcases hd.eq_or_lt with he | hd
+      · have := hτ.stable p q hlt he
+        have := hσ.monotone _ _ this.le
+        rw [he]
+        exact Nat.add_le_add_left this _
+      · exact (key_lt_of_lt hd (hlow _)).le
+  stable p q hpq he := by
+    simp only [Function.comp] at he ⊢
+    have hM : 0 < M := Nat.lt_of_le_of_lt (Nat.zero_le _) (hlow (σ (τ p)))
+    have key : ∀ k, (d k * M + low k) / M = d k ∧ (d k * M + low k) % M = low k := fun k =>
+      (Nat.div_mod_unique hM).2 ⟨by rw [Nat.mul_comm M, Nat.add_comm], hlow k⟩
+    have e1 := key (σ (τ p))
+    have e2 := key (σ (τ q))
+    rw [he] at e1
+    obtain ⟨hd, hl⟩ : d (σ (τ p)) = d (σ (τ q)) ∧ low (σ (τ p)) = low (σ (τ q)) :=
+      ⟨e1.1.symm.trans e2.1, e1.2.symm.trans e2.2⟩
+    have hτpq := hτ.stable p q hpq hd
+    exact hσ.stable _ _ hτpq hl
+
+/-- Mathlib's `Tuple.sort key` is a stable sort permutation of `key`. -/
+theorem sort (key : Fin n → Nat) : StableSortOf key (Tuple.sort key) where
+  injective := (Tuple.sort key).injective
+  monotone _ _ hpq := Tuple.monotone_sort key hpq
+  stable _ _ hpq he :=
+    lt_of_le_of_ne (Tuple.isStable_sort key hpq.le he) ((Tuple.sort key).injective.ne hpq.ne)
+
+end StableSortOf
 
 end NumLean.Tensor.Lemmas

@@ -29,7 +29,8 @@ that it returns, so they must be built before the kernel. The rest of the family
   It is the formula of `compressByInner` (`Sparse/Compressed.lean`, written there with `Pattern.filter` and `ofLinear`,
   the same term) and the cold branch of its dispatch, `@[noinline, nospecialize]` so that it is compiled once.
 * **The formula under a stable sort of the inner indices.** The conversion sorts the stored positions of a layout
-  `L : CompressedLayout X a b` stably by their inner index: `countOffsets_segment_iff_of_sort`,
+  `L : CompressedLayout X a b` stably by their inner index: `Tensor.Lemmas.countOffsets_le_and_lt_iff_of_sort`
+  (the segments of the counted pointers),
   `outer_lt_of_sort`, `linear_eq_keptPositions_of_sort` (the kept positions of the formula, read along the sort),
   `eq_of_entries` (two layouts are equal when their arrays agree entry by entry).
 * **The sort facts of the kernel.** `stableSortOf_radixSortAt?`, `sorted_gather_of_sort`.
@@ -125,47 +126,6 @@ open SparseVector.Internal CompressedPattern CooTensor.Internal
 namespace Internal
 
 variable (L : CompressedLayout X a b) {σ : Fin L.pattern.nnz → Fin L.pattern.nnz}
-
-/-! ### The counted pointers along the sort -/
-
-/-- The sorted positions below the pointer `t` of the counted pointers are those whose inner index is
-below `t`: the count of `getElem_countOffsets` does not change along the bijection `σ`, and the inner
-indices read along `σ` are non-decreasing. -/
-theorem lt_countOffsets_iff_of_sort (hσ : Tensor.StableSortOf (fun k => L.pattern.indices[k]) σ)
-    (t : Fin (b + 1)) (p : Fin L.pattern.nnz) :
-    p.1 < (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[t] ↔
-      L.pattern.indices[σ p] < t.1 := by
-  have hcard : (Finset.univ.filter fun k : Fin L.pattern.nnz => L.pattern.indices[k] < t.1).card =
-      (Finset.univ.filter fun q : Fin L.pattern.nnz => L.pattern.indices[σ q] < t.1).card := by
-    refine (Finset.card_bij (fun q _ => σ q) (fun q hq => ?_) (fun q _ q' _ h => hσ.injective h)
-      (fun k hk => ?_)).symm
-    · simpa using hq
-    · obtain ⟨q, rfl⟩ := (Tensor.Lemmas.StableSortOf.surjective hσ) k
-      exact ⟨q, by simpa using hk, rfl⟩
-  have hm : Monotone fun q : Fin L.pattern.nnz => L.pattern.indices[σ q] :=
-    fun q q' h => hσ.monotone q q' h
-  rw [Tensor.Lemmas.getElem_countOffsets, hcard]
-  constructor
-  · intro hp
-    refine Nat.lt_of_not_le fun hs => Nat.lt_irrefl p.1 (Nat.lt_of_lt_of_le hp ?_)
-    refine ((Finset.card_le_card fun j hj => ?_).trans_eq (Fin.card_Iio p))
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj
-    exact Finset.mem_Iio.2 (Fin.not_le.1 fun hpj => Nat.not_lt.2 (hs.trans (hm hpj)) hj)
-  · intro hp
-    refine Nat.lt_of_lt_of_le (Nat.lt_succ_self p.1) ((Fin.card_Iic p).symm.trans_le ?_)
-    refine Finset.card_le_card fun j hj => ?_
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-    exact Nat.lt_of_le_of_lt (hm (Finset.mem_Iic.1 hj)) hp
-
-/-- The segment `s` of the counted pointers is the sorted positions whose inner index is `s`. -/
-theorem countOffsets_segment_iff_of_sort (hσ : Tensor.StableSortOf (fun k => L.pattern.indices[k]) σ)
-    (s : Fin b) (p : Fin L.pattern.nnz) :
-    (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[s.castSucc] ≤ p.1 ∧
-        p.1 < (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[s.succ] ↔
-      L.pattern.indices[σ p] = s.1 := by
-  rw [← Nat.not_lt, lt_countOffsets_iff_of_sort L hσ, lt_countOffsets_iff_of_sort L hσ]
-  simp only [Fin.val_castSucc, Fin.val_succ]
-  omega
 
 /-! ### The outer indices along the sort -/
 
@@ -327,8 +287,8 @@ theorem Internal.sorted_gather_of_sort (L : CompressedLayout X a b)
     CompressedPattern.Internal.getElem_positionsCompiled, CompressedPattern.Internal.getElem_positionsCompiled]
   simp only [Nat.mul_one, Nat.mul_zero, Nat.add_zero]
   have hij' := Fin.lt_def.1 hij
-  have ei := (Internal.countOffsets_segment_iff_of_sort L hσ o i).1 ⟨hi, by omega⟩
-  have ej := (Internal.countOffsets_segment_iff_of_sort L hσ o j).1 ⟨by omega, hj⟩
+  have ei := (Tensor.Lemmas.countOffsets_le_and_lt_iff_of_sort L.pattern.bounded hσ o i).1 ⟨hi, by omega⟩
+  have ej := (Tensor.Lemmas.countOffsets_le_and_lt_iff_of_sort L.pattern.bounded hσ o j).1 ⟨by omega, hj⟩
   exact Fin.lt_def.1 (Internal.outer_lt_of_sort L hσ hij (ei.trans ej.symm))
 
 end CompressedLayout

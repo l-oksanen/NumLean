@@ -554,6 +554,14 @@ The three runs follow one another within three seconds and drift upwards (the ma
 
 | old name and type | new name and type |
 |---|---|
+| `Tensor.StableSortOf {n} (key : Fin n → Nat) (σ : Fin n → Fin n) : Prop` (`NumLean/Tensor/Indirect.lean`) | moved, same name and fields, to `NumLean/Tensor/Lookup.lean` after `LookupMap` |
+| `Tensor.Lemmas.StableSortOf.surjective`, `bijective`, `congr`, `eq_sort`, `comp` (private `key_lt_of_lt`) (`NumLean/Tensor/IndirectLemmas.lean`) | moved, same names and statements, to `NumLean/Tensor/LookupLemmas.lean` |
+| (new) | `Tensor.Lemmas.StableSortOf.sort (key : Fin n → Nat) : StableSortOf key (Tuple.sort key)` (`NumLean/Tensor/LookupLemmas.lean`) |
+| (new) | `Tensor.Internal.bucketRank (key : Fin n → Nat) (k : Fin n) : Nat`, `bucketRank_eq_card`, `bucketRank_lt (key) (k) : bucketRank key k < n`, `bucketRank_apply_of_sort (hσ : StableSortOf key σ) (p : Fin n) : bucketRank key (σ p) = p.1`, `bucketRank_eq_sort_symm (key) (k) : bucketRank key k = ((Tuple.sort key).symm k).1` (`NumLean/Tensor/Internal/Bucket/Formula.lean`) |
+| (new) | `Tensor.Internal.lt_countOffsets_iff_of_sort (h : keys.Bounded nBuckets) (hσ : StableSortOf (fun k => keys[k]) σ) (t : Fin (nBuckets + 1)) (p : Fin n) : p.1 < (countOffsets nBuckets keys h)[t] ↔ keys[σ p] < t.1`, `Tensor.Internal.countOffsets_le_and_lt_iff_of_sort (h) (hσ) (s : Fin nBuckets) (p : Fin n) : (countOffsets nBuckets keys h)[s.castSucc] ≤ p.1 ∧ p.1 < (countOffsets nBuckets keys h)[s.succ] ↔ keys[σ p] = s.1` (`NumLean/Tensor/Internal/Bucket/Formula.lean`) |
+| (new) | `Tensor.Lemmas.lt_countOffsets_iff_of_sort`, `Tensor.Lemmas.countOffsets_le_and_lt_iff_of_sort`: the same statements on `Tensor.countOffsets` (`NumLean/Tensor/IndirectLemmas.lean`) |
+| `CompressedLayout.Internal.lt_countOffsets_iff_of_sort (L : CompressedLayout X a b) (hσ : StableSortOf (fun k => L.pattern.indices[k]) σ) (t : Fin (b + 1)) (p)` | deleted; `Tensor.Lemmas.lt_countOffsets_iff_of_sort L.pattern.bounded hσ t p` |
+| `CompressedLayout.Internal.countOffsets_segment_iff_of_sort (L) (hσ) (s : Fin b) (p)` | deleted; `Tensor.Lemmas.countOffsets_le_and_lt_iff_of_sort L.pattern.bounded hσ s p` |
 
 ### Settled details
 
