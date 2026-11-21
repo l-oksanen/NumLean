@@ -11,8 +11,8 @@ The domain of the soundness proof of `Machine/Bound.lean` (the theorem is `Kerne
 `Machine/BoundLemmas.lean`), in the namespace `Bound.Lemmas`:
 
 * `Bound.BV.Mem ν x v`: the value `x` is described by `v` for the numbers `ν`: its magnitude is at most the value
-  of the polynomial, it is the atom when `v` says so, and at most the quotient when `v` says so; with one lemma
-  per operation (`mem_add`, …, `mem_ibin`, `mem_loopVar`);
+  of the polynomial, it is the atom when `v` says so, at most the quotient when `v` says so, and in the literal
+  interval when `v` has one; with one lemma per operation (`mem_add`, …, `mem_ibin`, `mem_loopVar`);
 * the accumulator only grows (`Bound.Acc.le`), and when the last one is good (`Bound.Good`: nothing unknown, the
   hull at most `M`) every integer on the way has magnitude at most `M`;
 * `Bound.EnvOK`: the abstract environment describes the locals (`EnvOK.get`, `EnvOK.set`, `EnvOK.of_entails`,
@@ -35,11 +35,28 @@ variable (ν : Atom → Nat)
 /-- The value `x` is described by `v` for the numbers `ν` of the launch. -/
 def BV.Mem (x : Int) (v : BV) : Prop :=
   x.natAbs ≤ v.p.eval ν ∧ (∀ t, v.exact = some t → x.natAbs = ν t) ∧
-    (∀ num t, v.quot = some (num, t) → x.natAbs ≤ num.eval ν / ν t)
+    (∀ num t, v.quot = some (num, t) → x.natAbs ≤ num.eval ν / ν t) ∧ (∀ i, v.lit = some i → Range.Itv.Mem x i)
 
 /-- A value whose magnitude is at most the value of a polynomial is described by that bound. -/
 theorem Lemmas.mem_ofPoly {x : Int} {p : Poly} (h : x.natAbs ≤ p.eval ν) : BV.Mem ν x (.ofPoly p) :=
-  ⟨h, fun _ h => by simp [BV.ofPoly] at h, fun _ _ h => by simp [BV.ofPoly] at h⟩
+  ⟨h, fun _ h => by simp [BV.ofPoly] at h, fun _ _ h => by simp [BV.ofPoly] at h, fun _ h => by simp [BV.ofPoly] at h⟩
+
+/-- A value of an interval is at most the magnitude of the interval. -/
+theorem Lemmas.natAbs_le_mag {x : Int} {i : Range.Itv} (h : Range.Itv.Mem x i) : x.natAbs ≤ i.mag := by
+  have h1 := h.1; have h2 := h.2
+  unfold Range.Itv.mag; omega
+
+/-- A value of an interval is described by the interval. -/
+theorem Lemmas.mem_ofItv {x : Int} {i : Range.Itv} (h : Range.Itv.Mem x i) : BV.Mem ν x (.ofItv i) := by
+  refine ⟨?_, fun _ h => by simp [BV.ofItv] at h, fun _ _ h => by simp [BV.ofItv] at h, fun j hj => ?_⟩
+  · show x.natAbs ≤ (Poly.const i.mag).eval ν
+    rw [Lemmas.Poly.eval_const]; exact Lemmas.natAbs_le_mag h
+  · simp only [BV.ofItv, Option.some.injEq] at hj
+    exact hj ▸ h
+
+/-- A value described with a literal interval lies in it. -/
+theorem Lemmas.mem_lit {x : Int} {v : BV} {i : Range.Itv} (hx : BV.Mem ν x v) (h : v.lit = some i) :
+    Range.Itv.Mem x i := hx.2.2.2 i h
 
 /-- A sum is described by the sum of the bounds. -/
 theorem Lemmas.mem_add {x y : Int} {a b : BV} (hx : BV.Mem ν x a) (hy : BV.Mem ν y b) :
@@ -60,12 +77,22 @@ theorem Lemmas.mem_sub {x y : Int} {a b : BV} (hx : BV.Mem ν x a) (hy : BV.Mem 
   omega
 
 /-- The join describes what its left side describes. -/
-theorem Lemmas.mem_join_left {x : Int} {a b : BV} (hx : BV.Mem ν x a) : BV.Mem ν x (a.join b) :=
-  Lemmas.mem_ofPoly ν (Nat.le_trans hx.1 (Lemmas.Poly.le_eval_cmax_left ν _ _))
+theorem Lemmas.mem_join_left {x : Int} {a b : BV} (hx : BV.Mem ν x a) : BV.Mem ν x (a.join b) := by
+  refine ⟨Nat.le_trans hx.1 (Lemmas.Poly.le_eval_cmax_left ν _ _), fun _ h => by simp [BV.join] at h,
+    fun _ _ h => by simp [BV.join] at h, fun i hi => ?_⟩
+  simp only [BV.join] at hi
+  rcases ha : a.lit with _ | ia <;> rcases hb : b.lit with _ | ib <;> rw [ha, hb] at hi <;>
+    simp only [Range.lift2, Option.some.injEq, reduceCtorEq] at hi
+  exact hi ▸ Range.Lemmas.Itv.mem_join_left (hx.2.2.2 ia ha)
 
 /-- The join describes what its right side describes. -/
-theorem Lemmas.mem_join_right {x : Int} {a b : BV} (hx : BV.Mem ν x b) : BV.Mem ν x (a.join b) :=
-  Lemmas.mem_ofPoly ν (Nat.le_trans hx.1 (Lemmas.Poly.le_eval_cmax_right ν _ _))
+theorem Lemmas.mem_join_right {x : Int} {a b : BV} (hx : BV.Mem ν x b) : BV.Mem ν x (a.join b) := by
+  refine ⟨Nat.le_trans hx.1 (Lemmas.Poly.le_eval_cmax_right ν _ _), fun _ h => by simp [BV.join] at h,
+    fun _ _ h => by simp [BV.join] at h, fun i hi => ?_⟩
+  simp only [BV.join] at hi
+  rcases ha : a.lit with _ | ia <;> rcases hb : b.lit with _ | ib <;> rw [ha, hb] at hi <;>
+    simp only [Range.lift2, Option.some.injEq, reduceCtorEq] at hi
+  exact hi ▸ Range.Lemmas.Itv.mem_join_right (hx.2.2.2 ib hb)
 
 /-- A quotient by `t` times a value that is exactly `t` is bounded by the dividend. -/
 theorem Lemmas.natAbs_mul_le_of_quot {x y : Int} {num : Poly} {t : Atom}
@@ -87,7 +114,7 @@ theorem Lemmas.mem_mul {x y : Int} {a b : BV} (hx : BV.Mem ν x a) (hy : BV.Mem 
     split
     · rename_i htt
       subst htt
-      exact Lemmas.mem_ofPoly ν (Lemmas.natAbs_mul_le_of_quot ν (hx.2.2 num t hq) (hy.2.1 t he))
+      exact Lemmas.mem_ofPoly ν (Lemmas.natAbs_mul_le_of_quot ν (hx.2.2.1 num t hq) (hy.2.1 t he))
     · exact hgen
   · rename_i num t t' hq he _
     split
@@ -95,7 +122,7 @@ theorem Lemmas.mem_mul {x y : Int} {a b : BV} (hx : BV.Mem ν x a) (hy : BV.Mem 
       subst htt
       refine Lemmas.mem_ofPoly ν ?_
       rw [Int.mul_comm]
-      exact Lemmas.natAbs_mul_le_of_quot ν (hy.2.2 num t hq) (hx.2.1 t he)
+      exact Lemmas.natAbs_mul_le_of_quot ν (hy.2.2.1 num t hq) (hx.2.1 t he)
     · exact hgen
   · exact hgen
 
@@ -107,7 +134,7 @@ theorem Lemmas.mem_div {x y : Int} {a b : BV} (hx : BV.Mem ν x a) (hy : BV.Mem 
   unfold BV.div
   split
   · rename_i t he
-    refine ⟨h1, fun _ h => by simp at h, fun num t' h => ?_⟩
+    refine ⟨h1, fun _ h => by simp at h, fun num t' h => ?_, fun _ h => by simp at h⟩
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     rw [Int.natAbs_tdiv, hy.2.1 t he]
@@ -132,9 +159,9 @@ theorem Lemmas.mem_max {x y : Int} {a b : BV} (hx : BV.Mem ν x a) (hy : BV.Mem 
   · exact Lemmas.mem_join_right ν hy
   · exact Lemmas.mem_join_left ν hx
 
-/-- The value of a binary integer operation is described by `Bound.ibin`. -/
-theorem Lemmas.mem_ibin (op : IBin) {x y : Int} {a b : BV} (hx : BV.Mem ν x a) (hy : BV.Mem ν y b) :
-    BV.Mem ν (op.eval x y) (ibin op a b) := by
+/-- The value of a binary integer operation is described by the bound from the magnitudes. -/
+theorem Lemmas.mem_ibinMag (op : IBin) {x y : Int} {a b : BV} (hx : BV.Mem ν x a) (hy : BV.Mem ν y b) :
+    BV.Mem ν (op.eval x y) (ibinMag op a b) := by
   cases op with
   | add => exact Lemmas.mem_add ν hx hy
   | sub => exact Lemmas.mem_sub ν hx hy
@@ -144,11 +171,25 @@ theorem Lemmas.mem_ibin (op : IBin) {x y : Int} {a b : BV} (hx : BV.Mem ν x a) 
   | min => exact Lemmas.mem_min ν hx hy
   | max => exact Lemmas.mem_max ν hx hy
 
-/-- The negation is described by the same bound. -/
-theorem Lemmas.mem_neg {x : Int} {a : BV} (hx : BV.Mem ν x a) : BV.Mem ν (-x) a := by
-  unfold BV.Mem at *
-  rw [Int.natAbs_neg]
-  exact hx
+/-- The value of a binary integer operation is described by `Bound.ibin`. -/
+theorem Lemmas.mem_ibin (op : IBin) {x y : Int} {a b : BV} (hx : BV.Mem ν x a) (hy : BV.Mem ν y b) :
+    BV.Mem ν (op.eval x y) (ibin op a b) := by
+  unfold ibin
+  split
+  · rename_i i j hi hj
+    exact Lemmas.mem_ofItv ν (Range.Lemmas.mem_ibin op (hx.2.2.2 i hi) (hy.2.2.2 j hj))
+  · exact Lemmas.mem_ibinMag ν op hx hy
+
+/-- The negation is described by `BV.neg`. -/
+theorem Lemmas.mem_neg {x : Int} {a : BV} (hx : BV.Mem ν x a) : BV.Mem ν (-x) a.neg := by
+  refine ⟨?_, fun t ht => ?_, fun num t ht => ?_, fun i hi => ?_⟩
+  · rw [Int.natAbs_neg]; exact hx.1
+  · rw [Int.natAbs_neg]; exact hx.2.1 t ht
+  · rw [Int.natAbs_neg]; exact hx.2.2.1 num t ht
+  · simp only [BV.neg] at hi
+    rcases ha : a.lit with _ | ia <;> rw [ha] at hi <;> simp only [Option.map_none, Option.map_some,
+      Option.some.injEq, reduceCtorEq] at hi
+    exact hi ▸ Range.Lemmas.Itv.mem_neg (hx.2.2.2 ia ha)
 
 /-- The loop variable of `for i in [lo:hi]` is described by `loopVar`. -/
 theorem Lemmas.mem_loopVar {l h i : Int} {L H : BV} (hl : BV.Mem ν l L) (hh : BV.Mem ν h H) (h1 : l ≤ i)
@@ -158,19 +199,28 @@ theorem Lemmas.mem_loopVar {l h i : Int} {L H : BV} (hl : BV.Mem ν l L) (hh : B
   subst hv
   have hi : i.natAbs ≤ max l.natAbs h.natAbs := by omega
   refine ⟨Nat.le_trans hi (Nat.max_le.mpr ⟨Nat.le_trans hl.1 (Lemmas.Poly.le_eval_cmax_left ν _ _),
-    Nat.le_trans hh.1 (Lemmas.Poly.le_eval_cmax_right ν _ _)⟩), fun _ h => by simp at h, fun num t hq => ?_⟩
+    Nat.le_trans hh.1 (Lemmas.Poly.le_eval_cmax_right ν _ _)⟩), fun _ h => by simp at h, fun num t hq => ?_,
+    fun j hj => ?_⟩
   -- from `0` the variable is below `hi`
-  by_cases he : L.p.terms.isEmpty
-  · simp only [he, ↓reduceIte] at hq
-    have hl0 : l = 0 := by
-      have := hl.1
-      have e : L.p.eval ν = 0 := by
-        unfold Poly.eval Poly.evalTerms
-        rw [List.isEmpty_iff.mp he]; rfl
+  · by_cases he : L.p.terms.isEmpty
+    · simp only [he, ↓reduceIte] at hq
+      have hl0 : l = 0 := by
+        have := hl.1
+        have e : L.p.eval ν = 0 := by
+          unfold Poly.eval Poly.evalTerms
+          rw [List.isEmpty_iff.mp he]; rfl
+        omega
+      have := hh.2.2.1 num t hq
       omega
-    have := hh.2.2 num t hq
-    omega
-  · simp [he] at hq
+    · simp [he] at hq
+  -- between literal intervals
+  · dsimp only at hj
+    rcases hL : L.lit with _ | iL <;> rcases hH : H.lit with _ | iH <;> rw [hL, hH] at hj <;>
+      simp only [Option.some.injEq, reduceCtorEq] at hj
+    subst hj
+    have h3 := (hl.2.2.2 iL hL).1
+    have h4 := (hh.2.2.2 iH hH).2
+    exact ⟨by show iL.lo ≤ i; omega, by show i ≤ iH.hi - 1; omega⟩
 
 /-! ### The accumulator -/
 
@@ -210,11 +260,11 @@ section Env
 
 variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
-/-- What the abstract environment says about the innermost local: an `int` with a bound is described by it; a
-small array of integers never has a bound. -/
+/-- What the abstract environment says about the innermost local: an `int` with a bound is described by it, and
+so is every component of a small array of integers with a bound. -/
 def HeadOK : (σ : Ty) → Option (Option BV) → σ.denote R → Prop
   | .int, h, x => ∀ v, h = some (some v) → BV.Mem ν (x : Int) v
-  | .iarr _, h, _ => ∀ v, h ≠ some (some v)
+  | .iarr s, h, x => ∀ v, h = some (some v) → ∀ k : Fin s.numel, BV.Mem ν ((x : SmallTensor Int s).getFlat k) v
   | .real, _, _ => True
   | .bool, _, _ => True
   | .arr _, _, _ => True
@@ -240,22 +290,18 @@ theorem Lemmas.EnvOK.get : {Γ : List Ty} → (x : Var Γ .int) → (ρa : AEnv)
   | _, .there x, ρa, ρ, h, v, hv =>
     Lemmas.EnvOK.get x ρa.tail ρ.2 h.2 v (by rw [← Lemmas.getD_succ_eq_tail]; exact hv)
 
-/-- A local small array of integers has no bound. -/
+/-- Every component of a local small array of integers is described by its bound. -/
 theorem Lemmas.EnvOK.getArr : {Γ : List Ty} → {q : Rank} → {s : Shape q} → (x : Var Γ (.iarr s)) → (ρa : AEnv) →
-    (ρ : Env R Γ) → EnvOK ν Γ ρa ρ → ρa.getD x.idx none = none
-  | _, _, _, .here, ρa, _, h => by
-    cases hh : ρa.getD (Var.here : Var _ _).idx none with
-    | none => rfl
-    | some v => exact absurd (Lemmas.getD_zero_eq_head hh) (h.1 v)
-  | _, _, _, .there x, ρa, ρ, h => by
-    show ρa.getD (x.idx + 1) none = none
-    rw [Lemmas.getD_succ_eq_tail]
-    exact Lemmas.EnvOK.getArr x ρa.tail ρ.2 h.2
+    (ρ : Env R Γ) → EnvOK ν Γ ρa ρ → (v : BV) → ρa.getD x.idx none = some v →
+    ∀ k : Fin s.numel, BV.Mem ν ((ρ.get x : SmallTensor Int s).getFlat k) v
+  | _, _, _, .here, _, _, h, v, hv => h.1 v (Lemmas.getD_zero_eq_head hv)
+  | _, _, _, .there x, ρa, ρ, h, v, hv =>
+    Lemmas.EnvOK.getArr x ρa.tail ρ.2 h.2 v (by rw [← Lemmas.getD_succ_eq_tail]; exact hv)
 
-/-- For an `int`: a returned bound describes the value. A small array of integers has none. -/
+/-- For an `int`: a returned bound describes the value. For a small array of integers: every component. -/
 def ValOK : (τ : Ty) → Option BV → τ.denote R → Prop
   | .int, r, x => ∀ v, r = some v → BV.Mem ν (x : Int) v
-  | .iarr _, r, _ => r = none
+  | .iarr s, r, x => ∀ v, r = some v → ∀ k : Fin s.numel, BV.Mem ν ((x : SmallTensor Int s).getFlat k) v
   | .real, _, _ => True
   | .bool, _, _ => True
   | .arr _, _, _ => True
@@ -276,9 +322,11 @@ theorem Lemmas.HeadOK.of_valOK {σ : Ty} {r : Option BV} {x : σ.denote R} (h : 
   | iarr s =>
     intro v hv
     simp only [Option.some.injEq] at hv
-    have h' : r = none := h
-    rw [h'] at hv
-    simp at hv
+    exact h v hv
+
+/-- Nothing known of a value is always right. -/
+theorem Lemmas.ValOK.none (τ : Ty) (x : τ.denote R) : ValOK ν τ none x := by
+  cases τ <;> first | trivial | exact fun v hv => absurd hv (by simp)
 
 /-- A new innermost local. -/
 theorem Lemmas.EnvOK.cons {σ : Ty} {Γ : List Ty} {ρa : AEnv} {ρ : Env R Γ} {r : Option BV} {x : σ.denote R}
@@ -343,6 +391,19 @@ theorem Lemmas.EnvOK.nil : {Γ : List Ty} → (ρ : Env R Γ) → EnvOK ν Γ []
   | [], _ => trivial
   | σ :: _, ρ => ⟨Lemmas.HeadOK.none ν _ _ _ (by simp), Lemmas.EnvOK.nil ρ.2⟩
 
+/-- What a bound claims follows from a bound that passes the test of `entails` against it. -/
+theorem Lemmas.mem_of_entails {x : Int} {a o : BV} (hx : BV.Mem ν x a)
+    (h1 : (a.p.le o.p && o.exact.isNone && o.quot.isNone && litLe a.lit o.lit) = true) : BV.Mem ν x o := by
+  simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at h1
+  refine ⟨Nat.le_trans hx.1 (Lemmas.Poly.eval_le_of_le ν _ _ h1.1.1.1),
+    fun t ht => by rw [h1.1.1.2] at ht; simp at ht, fun num t ht => by rw [h1.1.2] at ht; simp at ht, fun i hi => ?_⟩
+  have h2 := h1.2
+  rw [hi] at h2
+  rcases ha : a.lit with _ | ia <;> rw [ha] at h2 <;> simp only [litLe, Bool.and_eq_true, decide_eq_true_eq,
+    Bool.false_eq_true] at h2
+  have := hx.2.2.2 ia ha
+  exact ⟨Int.le_trans h2.1 this.1, Int.le_trans this.2 h2.2⟩
+
 /-- What `old` claims follows from `new`. -/
 theorem Lemmas.EnvOK.of_entails : {Γ : List Ty} → (new old : AEnv) → (ρ : Env R Γ) → entails new old = true →
     EnvOK ν Γ new ρ → EnvOK ν Γ old ρ
@@ -369,12 +430,7 @@ theorem Lemmas.EnvOK.of_entails : {Γ : List Ty} → (new old : AEnv) → (ρ : 
           subst hv
           cases a with
           | none => simp at he
-          | some x =>
-            have hx := h.1 x rfl
-            have h1 := he.1
-            simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at h1
-            exact ⟨Nat.le_trans hx.1 (Lemmas.Poly.eval_le_of_le ν _ _ h1.1.1),
-              fun t ht => by rw [h1.1.2] at ht; simp at ht, fun num t ht => by rw [h1.2] at ht; simp at ht⟩
+          | some x => exact Lemmas.mem_of_entails ν (h.1 x rfl) he.1
         | real => trivial
         | bool => trivial
         | arr n => trivial
@@ -385,7 +441,7 @@ theorem Lemmas.EnvOK.of_entails : {Γ : List Ty} → (new old : AEnv) → (ρ : 
           subst hv
           cases a with
           | none => simp at he
-          | some x => exact absurd rfl (h.1 x)
+          | some x => exact fun k => Lemmas.mem_of_entails ν (h.1 x rfl k) he.1
 
 /-- The join describes whatever its left side describes. -/
 theorem Lemmas.EnvOK.join_left : {Γ : List Ty} → (a b : AEnv) → (ρ : Env R Γ) → EnvOK ν Γ a ρ →
@@ -420,7 +476,12 @@ theorem Lemmas.EnvOK.join_left : {Γ : List Ty} → (a b : AEnv) → (ρ : Env R
           simp only [joinEnv, List.head?_cons, Option.some.injEq] at hv
           cases x with
           | none => simp [lift2] at hv
-          | some vx => exact absurd rfl (h.1 vx)
+          | some vx =>
+            cases y with
+            | none => simp [lift2] at hv
+            | some vy =>
+              simp only [lift2, Option.some.injEq] at hv
+              exact fun k => hv ▸ Lemmas.mem_join_left ν (h.1 vx rfl k)
 
 /-- The join describes whatever its right side describes. -/
 theorem Lemmas.EnvOK.join_right : {Γ : List Ty} → (a b : AEnv) → (ρ : Env R Γ) → EnvOK ν Γ b ρ →
@@ -453,9 +514,14 @@ theorem Lemmas.EnvOK.join_right : {Γ : List Ty} → (a b : AEnv) → (ρ : Env 
         | iarr s =>
           intro v hv
           simp only [joinEnv, List.head?_cons, Option.some.injEq] at hv
-          cases y with
-          | none => cases x <;> simp [lift2] at hv
-          | some vy => exact absurd rfl (h.1 vy)
+          cases x with
+          | none => simp [lift2] at hv
+          | some vx =>
+            cases y with
+            | none => simp [lift2] at hv
+            | some vy =>
+              simp only [lift2, Option.some.injEq] at hv
+              exact fun k => hv ▸ Lemmas.mem_join_right ν (h.1 vy rfl k)
 
 end Env
 

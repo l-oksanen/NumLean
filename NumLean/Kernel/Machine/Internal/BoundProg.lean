@@ -67,7 +67,7 @@ variable (ν : Atom → Nat)
 
 /-- A value whose magnitude is the number of an atom is described by that atom. -/
 theorem Lemmas.mem_ofAtom {x : Int} {t : Atom} (h : x.natAbs = ν t) : BV.Mem ν x (.ofAtom t) := by
-  refine ⟨?_, fun t' ht => ?_, fun _ _ ht => by simp [BV.ofAtom] at ht⟩
+  refine ⟨?_, fun t' ht => ?_, fun _ _ ht => by simp [BV.ofAtom] at ht, fun _ ht => by simp [BV.ofAtom] at ht⟩
   · show _ ≤ (Poly.atom t).eval ν
     rw [Lemmas.Poly.eval_atom]; exact Nat.le_of_eq h
   · simp only [BV.ofAtom, Option.some.injEq] at ht
@@ -266,13 +266,13 @@ theorem Lemmas.get_append : (Γ : List Ty) → {Δ : List Ty} → {τ : Ty} → 
 the analysis stand for. -/
 structure LaunchOK (c : Launch) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) :
     Prop where
-  gid : g ≤ c.gid.eval ν
-  gaxis : ∀ r k : Nat, axisIndex gdims g r k ≤ (c.gaxis r k).eval ν
+  gid : BV.Mem ν (g : Int) c.gid
+  gaxis : ∀ r k : Nat, BV.Mem ν ((axisIndex gdims g r k : Nat) : Int) (c.gaxis r k)
   odim : ∀ k : Nat, BV.Mem ν ((gdims.getD k 1 : Nat) : Int) (c.odim k)
   size : ∀ j : Nat, BV.Mem ν ((bufs.sizeAt j : Nat) : Int) (c.size j)
   dim : ∀ j a : Nat, BV.Mem ν ((bufs.dimAt j a : Nat) : Int) (c.dim j a)
-  eload : ∀ (b : Var S.bufs .int) (p : Poly), c.erange b.idx = some p →
-    ∀ k : Int, ((bufs.get b).read k : Int).natAbs ≤ p.eval ν
+  eload : ∀ (b : Var S.bufs .int) (v : BV), c.erange b.idx = some v →
+    ∀ k : Int, BV.Mem ν ((bufs.get b).read k : Int) v
   param : ParamsOK ν c.iparams params
 
 variable {ssize : List Nat} {lsize : Nat} {c : Launch} {gdims : List Nat} {params : Env R S.params}
@@ -306,7 +306,7 @@ theorem Lemmas.ctxOK_w (hL : LaunchOK ν c gdims params bufs g) {d : Nat}
     · rw [ite_eq_right h, ite_eq_right h]
       exact hL.dim _ _
   · have hp' : (if b.idx < shared.length then none else c.erange (b.idx - shared.length)) = some p := hp
-    show ((Bufs.get b (Bufs.append sh bufs)).read k : Int).natAbs ≤ _
+    show BV.Mem ν ((Bufs.get b (Bufs.append sh bufs)).read k : Int) p
     rw [Lemmas.get_append]
     have hidx := Var.Lemmas.split_idx shared b
     cases hs : Var.split shared b with
@@ -319,12 +319,18 @@ theorem Lemmas.ctxOK_w (hL : LaunchOK ν c gdims params bufs g) {d : Nat}
       rw [ite_eq_right (by omega), show b.idx - shared.length = u.idx by omega] at hp'
       exact hL.eload u p hp' k
   · show ParamsOK ν (R := R) (Γ := .int :: (counters d ++ S.params))
-      (some (.ofPoly (.const lsize)) :: (ctr ++ c.iparams)) ((lid : Int), Env.append δ params)
+      (some { p := .const lsize, lit := some ⟨0, (lsize : Int) - 1⟩ } :: (ctr ++ c.iparams))
+      ((lid : Int), Env.append δ params)
     refine Lemmas.ParamsOK.cons ν (fun v hv => ?_)
       (Lemmas.ParamsOK.append ν ctr c.iparams δ params (by rw [hlen, Lemmas.counters_length]) hctr hL.param)
     simp only [Option.some.injEq] at hv
     subst hv
-    exact Lemmas.mem_ofPoly ν (by rw [Lemmas.Poly.eval_const, Int.natAbs_natCast]; omega)
+    refine ⟨?_, fun _ h => by simp at h, fun _ _ h => by simp at h, fun i hi => ?_⟩
+    · show Int.natAbs (lid : Int) ≤ (Poly.const lsize).eval ν
+      rw [Lemmas.Poly.eval_const, Int.natAbs_natCast]; omega
+    · simp only [Option.some.injEq] at hi
+      subst hi
+      exact ⟨by show (0 : Int) ≤ (lid : Int); omega, by show (lid : Int) ≤ (lsize : Int) - 1; omega⟩
 
 /-- **What a uniform expression sees is described by the analysis.** -/
 theorem Lemmas.ctxOK_u (hL : LaunchOK ν c gdims params bufs g) {d : Nat}
@@ -486,25 +492,29 @@ section Launch
 
 variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
-/-- The indices along the axes of a position, as private variables: described by bounds of value at least the
-extents, when these are positive. -/
-theorem Lemmas.EnvOK.axisEnvFrom (dims : List Nat) (i : Nat) (bound : Nat → Poly)
-    (hb : ∀ j, dims.getD j 1 ≤ (bound j).eval ν) (hpos : ∀ j, 0 < dims.getD j 1) :
-    ∀ (n j : Nat), EnvOK ν (R := R) (counters n) ((List.range' j n).map fun j => some (BV.ofPoly (bound j)))
+/-- The indices along the axes of a position, as private variables: each is below the extent of its axis, when
+the extents are positive. -/
+theorem Lemmas.EnvOK.axisEnvFrom (dims : List Nat) (i : Nat) (hpos : ∀ j, 0 < dims.getD j 1) :
+    ∀ (n j : Nat), EnvOK ν (R := R) (counters n)
+      ((List.range' j n).map fun j =>
+        some ({ p := .const (dims.getD j 1), lit := some ⟨0, (dims.getD j 1 : Int) - 1⟩ } : BV))
       (axisEnvFrom dims i n j)
   | 0, _ => trivial
   | n + 1, j => by
-    have ih := Lemmas.EnvOK.axisEnvFrom dims i bound hb hpos n (j + 1)
+    have ih := Lemmas.EnvOK.axisEnvFrom dims i hpos n (j + 1)
     rw [List.range'_succ, List.map_cons]
     refine ⟨fun v hv => ?_, ih⟩
     simp only [List.head?_cons, Option.some.injEq] at hv
     subst hv
-    refine Lemmas.mem_ofPoly ν ?_
-    have := Nat.mod_lt (i / axesSize (dims.drop (j + 1))) (hpos j)
-    have := hb j
-    show Int.natAbs ((_ : Nat) : Int) ≤ _
-    rw [Int.natAbs_natCast]
-    omega
+    have hlt := Nat.mod_lt (i / axesSize (dims.drop (j + 1))) (hpos j)
+    refine ⟨?_, fun _ h => by simp at h, fun _ _ h => by simp at h, fun i' hi' => ?_⟩
+    · show Int.natAbs ((_ : Nat) : Int) ≤ (Poly.const (dims.getD j 1)).eval ν
+      rw [Int.natAbs_natCast, Lemmas.Poly.eval_const]
+      omega
+    · simp only [Option.some.injEq] at hi'
+      subst hi'
+      exact ⟨by show (0 : Int) ≤ ((_ : Nat) : Int); omega,
+        by show (((i / axesSize (dims.drop (j + 1))) % dims.getD j 1 : Nat) : Int) ≤ (dims.getD j 1 : Int) - 1; omega⟩
 
 /-- The test of a launch accepts a width only when the polynomial is below the limit of the width. -/
 theorem Lemmas.lt_limit_of_width {p : Poly} {w : IntW} (h : width p ν = some w) : p.eval ν < w.limit := by
@@ -536,25 +546,55 @@ theorem Kernel.Lemmas.Internal.launchOK (k : Kernel) (params : Env R k.sig.param
     Bound.LaunchOK (k.atoms params bufs gdims osizes eranges) k.launch gdims params bufs g := by
   have hgpos : ∀ j, 0 < gdims.getD j 1 := Bound.Lemmas.pos_of_axesSize_pos gdims (by omega)
   refine ⟨?_, fun r a => ?_, fun a => ?_, fun j => ?_, fun j a => ?_, fun b p hp x => ?_, ?_⟩
-  · show g ≤ (Bound.Poly.atom .groups).eval _
-    rw [Bound.Lemmas.Poly.eval_atom]; exact Nat.le_of_lt hg
-  · show axisIndex gdims g r a ≤ (if a = 0 then Bound.Poly.atom (.gaxis0 r) else Bound.Poly.atom (.gdim a)).eval _
+  · refine Bound.Lemmas.mem_ofPoly _ ?_
+    rw [Bound.Lemmas.Poly.eval_atom, Int.natAbs_natCast]; exact Nat.le_of_lt hg
+  · show Bound.BV.Mem _ ((axisIndex gdims g r a : Nat) : Int)
+      (if a = 0 then Bound.BV.ofPoly (.atom (.gaxis0 r)) else { p := Bound.Poly.atom (.gdim a), lit := none })
     unfold axisIndex
     by_cases ha : a = 0
-    · rw [ite_eq_left ha, ite_eq_left ha, Bound.Lemmas.Poly.eval_atom]
+    · rw [ite_eq_left ha, ite_eq_left ha]
+      refine Bound.Lemmas.mem_ofPoly _ ?_
+      rw [Bound.Lemmas.Poly.eval_atom, Int.natAbs_natCast]
       subst ha
       exact Nat.le_succ_of_le (Nat.div_le_div_right (by omega))
-    · rw [ite_eq_right ha, ite_eq_right ha, Bound.Lemmas.Poly.eval_atom]
+    · rw [ite_eq_right ha, ite_eq_right ha]
+      refine Bound.Lemmas.mem_ofPoly _ ?_
+      rw [Bound.Lemmas.Poly.eval_atom, Int.natAbs_natCast]
       exact Nat.le_of_lt (Nat.mod_lt _ (hgpos a))
   · exact Bound.Lemmas.mem_ofAtom _ (Int.natAbs_natCast _)
   · exact Bound.Lemmas.mem_ofAtom _ (Int.natAbs_natCast _)
   · exact Bound.Lemmas.mem_ofAtom _ (Int.natAbs_natCast _)
-  · have hp' : some (Bound.Poly.atom (.erange b.idx)) = some p := hp
+  · have hp' : some (Bound.BV.ofPoly (.atom (.erange b.idx))) = some p := hp
     simp only [Option.some.injEq] at hp'
     subst hp'
+    refine Bound.Lemmas.mem_ofPoly _ ?_
     rw [Bound.Lemmas.Poly.eval_atom]
     exact he b x
   · exact Bound.Lemmas.ParamsOK.paramBounds _ params fun j => rfl
+
+/-- **Soundness of the analysis for any description of the launch.** Let `p` be the bound of the kernel for the
+numbers `c` (`Kernel.boundIn`), and let the launch be within what `c` stands for at the numbers `ν`
+(`Bound.LaunchOK`). If `p` at `ν` is at most `M`, and the machine integers hold every integer of magnitude at most
+`M`, the group issues on the machine exactly the stores of the semantics. -/
+theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn (k : Kernel) (c : Bound.Launch)
+    (scalars : List Bound.Poly) (p : Bound.Poly) (hp : k.boundIn c scalars = some p) (ν : Bound.Atom → Nat)
+    (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat) (nrm : Int → Int) (M : Nat)
+    (g : Nat) (hL : Bound.LaunchOK ν c gdims params bufs g)
+    (hM : p.eval ν ≤ M) (hn : ∀ x : Int, x.natAbs ≤ M → nrm x = x) :
+    k.evalGroupW nrm params bufs gdims g = k.evalGroup params bufs gdims g := by
+  simp only [Kernel.boundIn, Bound.Acc.poly] at hp
+  split at hp
+  case isFalse => exact absurd hp (by simp)
+  case isTrue hok =>
+    simp only [Option.some.injEq] at hp
+    refine congrArg GroupState.out (Bound.Lemmas.prog_sound ν hL nrm M hn
+      k.body [] () _ _ k.initState ⟨hok, hp ▸ hM⟩ rfl (fun x => nomatch x) (Bound.Lemmas.ShOK.zerosN _ _)
+      fun lid => ?_).1
+    have hlpos : ∀ j, 0 < k.laxes.getD j 1 :=
+      Bound.Lemmas.pos_of_axesSize_pos k.laxes (Nat.lt_of_le_of_lt (Nat.zero_le _) lid.isLt)
+    have := Bound.Lemmas.EnvOK.axisEnvFrom (R := R) ν k.laxes lid.val hlpos k.laxes.length 0
+    rw [← List.range_eq_range'] at this
+    simpa [Kernel.initState, axisEnv] using this
 
 /-- **Soundness of `Kernel.bound`.** Let `p` be the polynomial of the kernel, and take any launch over a grid of
 `gdims` groups. If `p` at the numbers of the launch (`Kernel.atoms`) is at most `M`, and the machine integers hold
@@ -567,23 +607,9 @@ theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_bound (k : Kernel) (p 
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hM : p.eval (k.atoms params bufs gdims osizes eranges) ≤ M) (hn : ∀ x : Int, x.natAbs ≤ M → nrm x = x)
     (g : Nat) (hg : g < axesSize gdims) :
-    k.evalGroupW nrm params bufs gdims g = k.evalGroup params bufs gdims g := by
-  simp only [Kernel.bound, Bound.Acc.poly] at hp
-  split at hp
-  case isFalse => exact absurd hp (by simp)
-  case isTrue hok =>
-    simp only [Option.some.injEq] at hp
-    have hL := Kernel.Lemmas.Internal.launchOK k params bufs gdims osizes eranges he g hg
-    refine congrArg GroupState.out (Bound.Lemmas.prog_sound (k.atoms params bufs gdims osizes eranges) hL nrm M hn
-      k.body [] () _ _ k.initState ⟨hok, hp ▸ hM⟩ rfl (fun x => nomatch x) (Bound.Lemmas.ShOK.zerosN _ _)
-      fun lid => ?_).1
-    have hlpos : ∀ j, 0 < k.laxes.getD j 1 :=
-      Bound.Lemmas.pos_of_axesSize_pos k.laxes (Nat.lt_of_le_of_lt (Nat.zero_le _) lid.isLt)
-    have := Bound.Lemmas.EnvOK.axisEnvFrom (R := R) (k.atoms params bufs gdims osizes eranges) k.laxes lid.val
-      (fun j => .const (k.laxes.getD j 1)) (fun j => by rw [Bound.Lemmas.Poly.eval_const]) hlpos
-      k.laxes.length 0
-    rw [← List.range_eq_range'] at this
-    simpa [Kernel.initState, axisEnv] using this
+    k.evalGroupW nrm params bufs gdims g = k.evalGroup params bufs gdims g :=
+  Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn k _ _ p hp _ params bufs gdims nrm M g
+    (Kernel.Lemmas.Internal.launchOK k params bufs gdims osizes eranges he g hg) hM hn
 
 /-- **The test of a launch is sound**: when `Kernel.width` gives the width `w` for a launch, every group of the
 launch issues with machine integers of that width exactly the stores of the semantics. -/
@@ -602,5 +628,112 @@ theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup (k : Kernel) (params : En
       (w.limit - 1) he (by omega) (fun x hx => IntW.Lemmas.wrap_eq_of_natAbs_lt w x (by omega)) g hg
 
 end Kernel
+
+/-! ### The analysis of one launch -/
+
+section At
+
+variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+
+omit [ROps R] in
+/-- The literal interval of the `int` parameter at a position is its value. -/
+theorem Bound.Lemmas.paramLits_getD : {Γ : List Ty} → (x : Var Γ .int) → (ρ : Env R Γ) →
+    (Bound.paramLits ρ).getD x.idx none = some (.ofItv (.point (ρ.get x)))
+  | _, .here, _ => rfl
+  | σ :: _, .there x, ρ => by
+    have := Bound.Lemmas.paramLits_getD x ρ.2
+    cases σ <;> exact this
+
+/-- **The numbers of one launch are what `Kernel.launchAt` says**, for a group of the grid and elements of the
+buffers of integers within the intervals given; for any numbers `ν` (the description has no atom). -/
+theorem Kernel.Lemmas.Internal.launchOK_at (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
+    (gdims : List Nat) (eitvs : List (Option Range.Itv)) (ν : Bound.Atom → Nat)
+    (he : ∀ (b : Var k.sig.bufs .int) (i : Range.Itv), eitvs.getD b.idx none = some i →
+      ∀ x : Int, Range.Itv.Mem ((bufs.get b).read x : Int) i)
+    (g : Nat) (hg : g < axesSize gdims) :
+    Bound.LaunchOK ν (k.launchAt params bufs gdims eitvs) gdims params bufs g := by
+  have hgpos : ∀ j, 0 < gdims.getD j 1 := Bound.Lemmas.pos_of_axesSize_pos gdims (by omega)
+  refine ⟨?_, fun r a => ?_, fun a => ?_, fun j => ?_, fun j a => ?_, fun b v hv x => ?_, ?_⟩
+  · exact Bound.Lemmas.mem_ofItv ν ⟨by show (0 : Int) ≤ (g : Int); omega,
+      by show (g : Int) ≤ (axesSize gdims : Int) - 1; omega⟩
+  · show Bound.BV.Mem ν ((axisIndex gdims g r a : Nat) : Int)
+      (if a = 0 then Bound.BV.ofItv ⟨0, (((axesSize gdims - 1) / axisStride gdims r 0 : Nat) : Int)⟩
+        else { p := (Bound.BV.ofItv (.point (gdims.getD a 1 : Nat))).p, lit := some ⟨0, (gdims.getD a 1 : Int) - 1⟩ })
+    unfold axisIndex
+    by_cases ha : a = 0
+    · rw [ite_eq_left ha, ite_eq_left ha]
+      subst ha
+      have h1 : g / axisStride gdims r 0 ≤ (axesSize gdims - 1) / axisStride gdims r 0 :=
+        Nat.div_le_div_right (by omega)
+      exact Bound.Lemmas.mem_ofItv ν ⟨Int.natCast_nonneg _, Int.ofNat_le.mpr h1⟩
+    · rw [ite_eq_right ha, ite_eq_right ha]
+      have hlt := Nat.mod_lt (g / axisStride gdims r a) (hgpos a)
+      refine ⟨?_, fun _ h => by simp at h, fun _ _ h => by simp at h, fun i hi => ?_⟩
+      · show Int.natAbs ((_ : Nat) : Int) ≤ (Bound.Poly.const (Range.Itv.point ((gdims.getD a 1 : Nat) : Int)).mag).eval ν
+        rw [Int.natAbs_natCast, Bound.Lemmas.Poly.eval_const]
+        simp only [Range.Itv.mag, Range.Itv.point, Int.natAbs_natCast, Nat.max_self]
+        omega
+      · simp only [Option.some.injEq] at hi
+        subst hi
+        exact ⟨by show (0 : Int) ≤ ((_ : Nat) : Int); omega,
+          by show (((g / axisStride gdims r a) % gdims.getD a 1 : Nat) : Int) ≤ (gdims.getD a 1 : Int) - 1; omega⟩
+  · exact Bound.Lemmas.mem_ofItv ν (Range.Lemmas.Itv.mem_point _)
+  · exact Bound.Lemmas.mem_ofItv ν (Range.Lemmas.Itv.mem_point _)
+  · exact Bound.Lemmas.mem_ofItv ν (Range.Lemmas.Itv.mem_point _)
+  · have hv' : (eitvs.getD b.idx none).map Bound.BV.ofItv = some v := hv
+    rcases hi : eitvs.getD b.idx none with _ | i
+    · rw [hi] at hv'; exact absurd hv' (by simp)
+    · rw [hi] at hv'
+      simp only [Option.map_some, Option.some.injEq] at hv'
+      exact hv' ▸ Bound.Lemmas.mem_ofItv ν (he b i hi x)
+  · intro x v hv
+    have hv' : (Bound.paramLits params).getD x.idx none = some v := hv
+    rw [Bound.Lemmas.paramLits_getD] at hv'
+    simp only [Option.some.injEq] at hv'
+    exact hv' ▸ Bound.Lemmas.mem_ofItv ν (Range.Lemmas.Itv.mem_point _)
+
+/-- **Soundness of `Kernel.boundAt`**: when the bound `m` of a launch is at most `M`, and the machine integers
+hold every integer of magnitude at most `M`, every group of the launch issues on the machine exactly the stores of
+the semantics. -/
+theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundAt (k : Kernel) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims osizes : List Nat) (eitvs : List (Option Range.Itv)) (m : Nat)
+    (hm : k.boundAt params bufs gdims osizes eitvs = some m) (nrm : Int → Int) (M : Nat)
+    (he : ∀ (b : Var k.sig.bufs .int) (i : Range.Itv), eitvs.getD b.idx none = some i →
+      ∀ x : Int, Range.Itv.Mem ((bufs.get b).read x : Int) i)
+    (hM : m ≤ M) (hn : ∀ x : Int, x.natAbs ≤ M → nrm x = x) (g : Nat) (hg : g < axesSize gdims) :
+    k.evalGroupW nrm params bufs gdims g = k.evalGroup params bufs gdims g := by
+  unfold Kernel.boundAt at hm
+  rcases hp : k.boundIn (k.launchAt params bufs gdims eitvs)
+      (k.scalars (.const (axesSize gdims)) (fun j => .const (bufs.sizeAt j)) (fun j => .const (osizes.getD j 0)))
+    with _ | p
+  · rw [hp] at hm; exact absurd hm (by simp)
+  · rw [hp] at hm
+    simp only [Option.map_some, Option.some.injEq] at hm
+    exact Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn k _ _ p hp (fun _ => 0) params bufs gdims nrm M g
+      (Kernel.Lemmas.Internal.launchOK_at k params bufs gdims eitvs _ he g hg) (hm ▸ hM) hn
+
+/-- **The test of one launch is sound**: when `Kernel.widthAt` gives the width `w`, every group of the launch
+issues with machine integers of that width exactly the stores of the semantics. -/
+theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_widthAt (k : Kernel) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims osizes : List Nat) (eitvs : List (Option Range.Itv)) (w : IntW)
+    (he : ∀ (b : Var k.sig.bufs .int) (i : Range.Itv), eitvs.getD b.idx none = some i →
+      ∀ x : Int, Range.Itv.Mem ((bufs.get b).read x : Int) i)
+    (hw : k.widthAt params bufs gdims osizes eitvs = some w) (g : Nat) (hg : g < axesSize gdims) :
+    k.evalGroupW w.wrap params bufs gdims g = k.evalGroup params bufs gdims g := by
+  unfold Kernel.widthAt at hw
+  rcases hm : k.boundAt params bufs gdims osizes eitvs with _ | m
+  · rw [hm] at hw; exact absurd hw (by simp)
+  · rw [hm] at hw
+    have hlt : m < w.limit := by
+      simp only [Option.bind_some] at hw
+      split at hw
+      · simp only [Option.some.injEq] at hw; subst hw; assumption
+      · split at hw
+        · simp only [Option.some.injEq] at hw; subst hw; assumption
+        · exact absurd hw (by simp)
+    exact Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundAt k params bufs gdims osizes eitvs m hm _
+      (w.limit - 1) he (by omega) (fun x hx => IntW.Lemmas.wrap_eq_of_natAbs_lt w x (by omega)) g hg
+
+end At
 
 end NumLean.KernelLang

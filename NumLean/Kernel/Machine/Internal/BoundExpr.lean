@@ -26,14 +26,14 @@ variable (ν : Atom → Nat)
 /-- The numbers of the work item are within what the symbols of the analysis stand for. -/
 structure CtxOK {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [Zero R] {S : Sig} (c : Launch)
     (cx : Ctx R S) : Prop where
-  gid : cx.gid ≤ c.gid.eval ν
-  gaxis : ∀ r k : Nat, axisIndex cx.odims cx.gid r k ≤ (c.gaxis r k).eval ν
+  gid : BV.Mem ν (cx.gid : Int) c.gid
+  gaxis : ∀ r k : Nat, BV.Mem ν ((axisIndex cx.odims cx.gid r k : Nat) : Int) (c.gaxis r k)
   size : ∀ {τ : Ty} (b : Var S.bufs τ), BV.Mem ν ((cx.bufs.get b).size : Int) (c.size b.idx)
   dims : ∀ {τ : Ty} (b : Var S.bufs τ) (k : Nat),
     BV.Mem ν (((cx.bufs.get b).dims.getD k 1 : Nat) : Int) (c.dim b.idx k)
   odims : ∀ k : Nat, BV.Mem ν ((cx.odims.getD k 1 : Nat) : Int) (c.odim k)
-  eload : ∀ (b : Var S.bufs .int) (p : Poly), c.erange b.idx = some p →
-    ∀ k : Int, ((cx.bufs.get b).read k : Int).natAbs ≤ p.eval ν
+  eload : ∀ (b : Var S.bufs .int) (v : BV), c.erange b.idx = some v →
+    ∀ k : Int, BV.Mem ν ((cx.bufs.get b).read k : Int) v
   param : ∀ (x : Var S.params .int) (v : BV), c.iparams.getD x.idx none = some v → BV.Mem ν (cx.params.get x : Int) v
 
 section Expr
@@ -69,6 +69,88 @@ theorem Lemmas.fold_sound {Γ : List Ty} {n : Nat} {τs : Fin n → Ty} (ρa : A
     · exact h1.2 (Lemmas.Good.of_le ν g h2.1)
     · exact h2.2 g j' hj'
 
+omit [ROps R] in
+/-- A described value is in the literal interval of its bound, as the range rule of a primitive asks. -/
+theorem Lemmas.inR_of_valOK {τ : Ty} {r : Option BV} {x : τ.denote R} (h : ValOK ν τ r x) :
+    Range.InR τ (r.bind (·.lit)) x := by
+  rcases r with _ | v
+  · exact Range.Lemmas.InR.none _ _
+  · rcases hl : v.lit with _ | i
+    · simp only [Option.bind_some, hl]; exact Range.Lemmas.InR.none _ _
+    · simp only [Option.bind_some, hl]
+      cases τ with
+      | int => exact (h v rfl).2.2.2 i hl
+      | iarr s => exact fun k => (h v rfl k).2.2.2 i hl
+      | real => trivial
+      | bool => trivial
+      | arr n => trivial
+      | uint b => trivial
+
+omit [ROps R] in
+/-- A value of the type `τ` in an interval (all its components, for a small array) is described by the interval. -/
+theorem Lemmas.valOK_ofItv {τ : Ty} {i : Range.Itv} {x : τ.denote R} (h : Range.InR τ (some i) x) :
+    ValOK ν τ (some (.ofItv i)) x := by
+  cases τ with
+  | int => intro v hv; simp only [Option.some.injEq] at hv; exact hv ▸ Lemmas.mem_ofItv ν h
+  | iarr s => intro v hv k; simp only [Option.some.injEq] at hv; exact hv ▸ Lemmas.mem_ofItv ν (h k)
+  | real => trivial
+  | bool => trivial
+  | arr n => trivial
+  | uint b => trivial
+
+/-- **The bound of the result of a primitive describes it**, when the bounds of the arguments describe them: the
+range rule of the primitive is sound (`FnSpec.range_sound`). -/
+theorem Lemmas.callBound_sound {args : List Ty} {ret : Ty} (f : FnSpec args ret) (rs : Fin args.length → Option BV)
+    (v : (i : Fin args.length) → (args.get i).denote R) (h : ∀ i, ValOK ν (args.get i) (rs i) (v i)) :
+    ValOK ν ret (callBound f rs) (f.spec (Env.ofFn args v)) := by
+  unfold callBound
+  split
+  · rename_i i hi
+    have hs := f.range_sound (R := R) v (fun i => (rs i).bind (·.lit)) (fun j => Lemmas.inR_of_valOK ν (h j))
+    rw [hi] at hs
+    exact Lemmas.valOK_ofItv ν hs
+  · have hs := f.range_sound (R := R) v (fun _ => none) (fun j => Range.Lemmas.InR.none _ _)
+    rcases hr : f.range (fun _ => none) with _ | i
+    · exact Lemmas.ValOK.none ν _ _
+    · rw [hr] at hs
+      exact Lemmas.valOK_ofItv ν hs
+
+/-- The fold over the arguments of a primitive that keeps their bounds: the accumulator grows, and when the last
+one is good every argument has its exact machine value and is described by its bound. -/
+theorem Lemmas.foldArgs_sound {Γ : List Ty} {n : Nat} {τs : Fin n → Ty} (ρa : AEnv) (ρ : Env R Γ)
+    (xs : (j : Fin n) → Expr S Γ (τs j))
+    (ih : ∀ (j : Fin n) (acc : Acc), acc.le ν (exprBound c ρa (xs j) acc).2 ∧
+      (Good ν M (exprBound c ρa (xs j) acc).2 → (xs j).evalW nrm cx ρ = (xs j).eval cx ρ ∧
+        ValOK ν (τs j) (exprBound c ρa (xs j) acc).1 ((xs j).eval cx ρ))) :
+    ∀ (l : List (Fin n)) (F : Fin n → Option BV) (acc : Acc),
+      acc.le ν (l.foldl (fun (s : (Fin n → Option BV) × Acc) j =>
+        ((fun i => if i = j then (exprBound c ρa (xs j) s.2).1 else s.1 i), (exprBound c ρa (xs j) s.2).2)) (F, acc)).2 ∧
+      (Good ν M (l.foldl (fun (s : (Fin n → Option BV) × Acc) j =>
+        ((fun i => if i = j then (exprBound c ρa (xs j) s.2).1 else s.1 i), (exprBound c ρa (xs j) s.2).2)) (F, acc)).2 →
+        (∀ i, ValOK ν (τs i) (F i) ((xs i).eval cx ρ)) →
+        (∀ j ∈ l, (xs j).evalW nrm cx ρ = (xs j).eval cx ρ) ∧
+        ∀ i, ValOK ν (τs i) ((l.foldl (fun (s : (Fin n → Option BV) × Acc) j =>
+          ((fun i => if i = j then (exprBound c ρa (xs j) s.2).1 else s.1 i), (exprBound c ρa (xs j) s.2).2)) (F, acc)).1 i)
+          ((xs i).eval cx ρ)) := by
+  intro l
+  induction l with
+  | nil => intro F acc; exact ⟨Lemmas.Acc.le_refl ν _, fun _ hF => ⟨fun j hj => by simp at hj, hF⟩⟩
+  | cons j l ihl =>
+    intro F acc
+    rw [List.foldl_cons]
+    have h1 := ih j acc
+    have h2 := ihl (fun i => if i = j then (exprBound c ρa (xs j) acc).1 else F i) (exprBound c ρa (xs j) acc).2
+    refine ⟨Lemmas.Acc.le_trans ν h1.1 h2.1, fun g hF => ?_⟩
+    have hj := h1.2 (Lemmas.Good.of_le ν g h2.1)
+    have h3 := h2.2 g (fun i => by
+      by_cases e : i = j
+      · subst e; simpa using hj.2
+      · simpa [e] using hF i)
+    refine ⟨fun j' hj' => ?_, h3.2⟩
+    rcases List.mem_cons.mp hj' with rfl | hj'
+    · exact hj.1
+    · exact h3.1 j' hj'
+
 include hc hn in
 /-- **Soundness for expressions.** The accumulator grows; and when the accumulator after the expression is good,
 the machine value is the exact value, and a returned bound of an `int` describes it. -/
@@ -89,7 +171,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     | uint b => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
     | iarr s =>
       simp only [exprBound, note, Expr.evalW, Expr.eval]
-      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ => ⟨trivial, Lemmas.EnvOK.getArr ν v ρa ρ hρ⟩⟩
+      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ => ⟨trivial, fun w hw => Lemmas.EnvOK.getArr ν v ρa ρ hρ w hw⟩⟩
   | @param τ v =>
     intro acc
     cases τ with
@@ -105,7 +187,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     | uint b => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
     | iarr s =>
       simp only [exprBound, note, Expr.evalW, Expr.eval]
-      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ => ⟨trivial, rfl⟩⟩
+      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ => ⟨trivial, fun w hw => absurd hw (by simp)⟩⟩
   | gid =>
     intro acc
     simp only [exprBound, note, Expr.evalW, Expr.eval]
@@ -113,7 +195,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
     simp only [Option.some.injEq] at hw
     subst hw
-    have hm : BV.Mem ν (cx.gid : Int) (.ofPoly c.gid) := Lemmas.mem_ofPoly ν (by simpa using hc.gid)
+    have hm : BV.Mem ν (cx.gid : Int) c.gid := hc.gid
     exact ⟨Lemmas.nrm_eq_of_mem ν nrm M hn hm hM, fun w' hw' => by simp only [Option.some.injEq] at hw'; exact hw' ▸ hm⟩
   | len b =>
     intro acc
@@ -149,12 +231,10 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
     simp only [Option.some.injEq] at hw
     subst hw
-    have hle := hc.gaxis r k
-    have hm : BV.Mem ν ((axisIndex cx.odims cx.gid r k : Nat) : Int) (.ofPoly (c.gaxis r k)) :=
-      Lemmas.mem_ofPoly ν (by simpa using hle)
+    have hm : BV.Mem ν ((axisIndex cx.odims cx.gid r k : Nat) : Int) (c.gaxis r k) := hc.gaxis r k
     refine ⟨hn _ ?_, fun w' hw' => by simp only [Option.some.injEq] at hw'; exact hw' ▸ hm⟩
-    have h1 : (c.gaxis r k).eval ν ≤ M := Nat.le_trans (Lemmas.Poly.le_eval_cmax_right ν _ _) hM
-    simpa using Nat.le_trans hle h1
+    have h1 : (c.gaxis r k).p.eval ν ≤ M := Nat.le_trans (Lemmas.Poly.le_eval_cmax_right ν _ _) hM
+    exact Nat.le_trans hm.1 h1
   | @load τ b i ih =>
     intro acc
     have hidx := ih acc
@@ -177,13 +257,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
       simp only [exprBound, note]
       refine ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_trans ν (Lemmas.Acc.le_note ν _ _) (Lemmas.Acc.le_note ν _ _)),
         fun g => ⟨key (Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _)), fun w hw => ?_⟩⟩
-      cases hp : c.erange b.idx with
-      | none => rw [hp] at hw; simp at hw
-      | some p =>
-        rw [hp] at hw
-        simp only [Option.map_some, Option.some.injEq] at hw
-        subst hw
-        exact Lemmas.mem_ofPoly ν (hc.eload b p hp _)
+      exact hc.eload b w hw _
     | real => simp only [exprBound]; exact ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_note ν _ _), fun g => ⟨key g, trivial⟩⟩
     | bool => simp only [exprBound]; exact ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_note ν _ _), fun g => ⟨key g, trivial⟩⟩
     | arr n => simp only [exprBound]; exact ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_note ν _ _), fun g => ⟨key g, trivial⟩⟩
@@ -239,7 +313,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
     simp only [Option.some.injEq] at hw
     subst hw
-    have hm : BV.Mem ν n (.ofPoly (.const n.natAbs)) := Lemmas.mem_ofPoly ν (by rw [Lemmas.Poly.eval_const])
+    have hm : BV.Mem ν n (.ofItv (.point n)) := Lemmas.mem_ofItv ν (Range.Lemmas.Itv.mem_point n)
     exact ⟨Lemmas.nrm_eq_of_mem ν nrm M hn hm hM, fun w' hw' => by simp only [Option.some.injEq] at hw'; exact hw' ▸ hm⟩
   | litNat n => intro acc; simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
   | litSci m s e => intro acc; simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
@@ -262,9 +336,15 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     refine ⟨Lemmas.Acc.le_trans ν ha.1 (Lemmas.Acc.le_note ν _ _), fun g => ?_⟩
     obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
     obtain ⟨hea, hva⟩ := ha.2 (Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _))
-    have hm := Lemmas.mem_neg ν (hva w hw)
-    rw [hea]
-    exact ⟨Lemmas.nrm_eq_of_mem ν nrm M hn hm hM, fun w' hw' => Lemmas.mem_neg ν (hva w' hw')⟩
+    rcases hr : (exprBound c ρa a acc).1 with _ | va
+    · rw [hr] at hw; simp at hw
+    · rw [hr] at hw
+      simp only [Option.map_some, Option.some.injEq] at hw
+      subst hw
+      have hm := Lemmas.mem_neg ν (hva va hr)
+      rw [hea]
+      exact ⟨Lemmas.nrm_eq_of_mem ν nrm M hn hm hM, fun w' hw' => by
+        simp only [Option.map_some, Option.some.injEq] at hw'; exact hw' ▸ hm⟩
   | ibin op a b iha ihb =>
     intro acc
     simp only [exprBound, note, Expr.evalW, Expr.eval]
@@ -358,8 +438,23 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     | iarr s =>
       simp only [exprBound, note]
       refine ⟨Lemmas.Acc.le_trans ν hle (Lemmas.Acc.le_note ν _ _), fun g => ?_⟩
-      obtain ⟨w, hw, _⟩ := Lemmas.Good.of_note ν g
-      exact absurd hw (by simp)
+      have gb := Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _)
+      refine ⟨heq gb, fun w hw kk => ?_⟩
+      have hva := (ha.2 (Lemmas.Good.of_le ν gb hb.1)).2
+      have hvb := (hb.2 gb).2
+      cases hra : (exprBound c ρa a (exprBound c ρa k acc).2).1 with
+      | none => rw [hra] at hw; simp [lift2] at hw
+      | some va =>
+        cases hrb : (exprBound c ρa b (exprBound c ρa a (exprBound c ρa k acc).2).2).1 with
+        | none => rw [hra, hrb] at hw; simp [lift2] at hw
+        | some vb =>
+          rw [hra, hrb] at hw
+          simp only [lift2, Option.some.injEq] at hw
+          subst hw
+          simp only [Expr.eval]
+          cases Expr.eval cx ρ k
+          · exact Lemmas.mem_join_right ν (hvb vb hrb kk)
+          · exact Lemmas.mem_join_left ν (hva va hra kk)
   | toReal a iha =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
@@ -385,32 +480,28 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
       congr 2
       funext j
       exact hf.2 g j (List.mem_finRange j)
+    -- with the bounds of the arguments: the range rule of the primitive
+    have hfa := Lemmas.foldArgs_sound ν c cx nrm M ρa ρ xs ih (List.finRange _) (fun _ => none) acc
+    have hint : Good ν M ((foldArgs (fun j acc => exprBound c ρa (xs j) acc) (List.finRange _) acc).2.note
+          (callBound f (foldArgs (fun j acc => exprBound c ρa (xs j) acc) (List.finRange _) acc).1)) →
+        Expr.evalW nrm cx ρ (.call f xs) = Expr.eval cx ρ (.call f xs) ∧
+          ValOK ν ret (callBound f (foldArgs (fun j acc => exprBound c ρa (xs j) acc) (List.finRange _) acc).1)
+            (Expr.eval cx ρ (.call f xs)) := by
+      intro g
+      have g' := Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _)
+      obtain ⟨he, hv⟩ := hfa.2 g' (fun i => Lemmas.ValOK.none ν _ _)
+      refine ⟨?_, Lemmas.callBound_sound ν f _ (fun j => (xs j).eval cx ρ) hv⟩
+      simp only [Expr.evalW, Expr.eval]
+      congr 2
+      funext j
+      exact he j (List.mem_finRange j)
     cases ret with
     | int =>
       simp only [exprBound, note]
-      refine ⟨Lemmas.Acc.le_trans ν hf.1 (Lemmas.Acc.le_note ν _ _), fun g =>
-        ⟨heq (Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _)), fun w hw => ?_⟩⟩
-      -- the range rule of the primitive, with nothing known of the arguments
-      unfold callBound at hw
-      have hs := f.range_sound (R := R) (fun j => (xs j).eval cx ρ) (fun _ => none)
-        (fun j => Range.Lemmas.InR.none _ _)
-      cases hr : f.range (fun _ => none) with
-      | none => rw [hr] at hw; simp at hw
-      | some i =>
-        rw [hr] at hw hs
-        simp only [Option.map_some, Option.some.injEq] at hw
-        subst hw
-        have hs' : i.lo ≤ (Expr.eval cx ρ (.call f xs) : Int) ∧ (Expr.eval cx ρ (.call f xs) : Int) ≤ i.hi := hs
-        refine Lemmas.mem_ofPoly ν ?_
-        rw [Lemmas.Poly.eval_const]
-        have key : ∀ x : Int, i.lo ≤ x → x ≤ i.hi → x.natAbs ≤ i.mag := by
-          intro x h1 h2; unfold Range.Itv.mag; omega
-        exact key _ hs'.1 hs'.2
+      exact ⟨Lemmas.Acc.le_trans ν hfa.1 (Lemmas.Acc.le_note ν _ _), hint⟩
     | iarr s =>
       simp only [exprBound, note]
-      refine ⟨Lemmas.Acc.le_trans ν hf.1 (Lemmas.Acc.le_note ν _ _), fun g => ?_⟩
-      obtain ⟨w, hw, _⟩ := Lemmas.Good.of_note ν g
-      exact absurd hw (by simp)
+      exact ⟨Lemmas.Acc.le_trans ν hfa.1 (Lemmas.Acc.le_note ν _ _), hint⟩
     | real => simp only [exprBound]; exact ⟨hf.1, fun g => ⟨heq g, trivial⟩⟩
     | bool => simp only [exprBound]; exact ⟨hf.1, fun g => ⟨heq g, trivial⟩⟩
     | arr n => simp only [exprBound]; exact ⟨hf.1, fun g => ⟨heq g, trivial⟩⟩
@@ -461,6 +552,17 @@ theorem Lemmas.fold_le {Γ : List Ty} {n : Nat} {τs : Fin n → Ty} (ρa : AEnv
   | nil => intro acc; exact Lemmas.Acc.le_refl ν _
   | cons a l ihl => intro acc; exact Lemmas.Acc.le_trans ν (ih a acc) (ihl _)
 
+/-- The accumulator only grows along the fold over the arguments of a primitive that keeps their bounds. -/
+theorem Lemmas.foldArgs_le {Γ : List Ty} {n : Nat} {τs : Fin n → Ty} (ρa : AEnv) (f : (j : Fin n) → Expr S Γ (τs j))
+    (ih : ∀ (j : Fin n) (acc : Acc), acc.le ν (exprBound c ρa (f j) acc).2) :
+    ∀ (l : List (Fin n)) (F : Fin n → Option BV) (acc : Acc),
+      acc.le ν (l.foldl (fun (s : (Fin n → Option BV) × Acc) j =>
+        ((fun i => if i = j then (exprBound c ρa (f j) s.2).1 else s.1 i), (exprBound c ρa (f j) s.2).2)) (F, acc)).2 := by
+  intro l
+  induction l with
+  | nil => intro F acc; exact Lemmas.Acc.le_refl ν _
+  | cons a l ihl => intro F acc; exact Lemmas.Acc.le_trans ν (ih a acc) (ihl _ _)
+
 /-- The accumulator only grows along an expression. -/
 theorem Lemmas.expr_le {Γ : List Ty} (ρa : AEnv) {τ : Ty} (e : Expr S Γ τ) :
     ∀ acc : Acc, acc.le ν (exprBound c ρa e acc).2 := by
@@ -507,7 +609,7 @@ theorem Lemmas.expr_le {Γ : List Ty} (ρa : AEnv) {τ : Ty} (e : Expr S Γ τ) 
     cases ret <;> simp only [exprBound, note] <;>
       first
         | exact Lemmas.fold_le ν c ρa xs ih _ acc
-        | exact Lemmas.Acc.le_trans ν (Lemmas.fold_le ν c ρa xs ih _ acc) (Lemmas.Acc.le_note ν _ _)
+        | exact Lemmas.Acc.le_trans ν (Lemmas.foldArgs_le ν c ρa xs ih _ _ acc) (Lemmas.Acc.le_note ν _ _)
   | vconst a iha => intro acc; exact iha acc
   | vuna op a iha => intro acc; exact iha acc
   | vbin op a b iha ihb => intro acc; exact Lemmas.Acc.le_trans ν (iha acc) (ihb _)

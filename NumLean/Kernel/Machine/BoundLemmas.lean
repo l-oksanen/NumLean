@@ -19,6 +19,10 @@ machine integers of `Machine/Int.lean`:
 * `Kernel.Lemmas.evalGroupW_eq_evalGroup_of_launchWidth`, `Kernel.Lemmas.storesW_eq_stores_of_launchWidth`: for a
   launch on tensors (`Kernel.launchWidth`), with no hypothesis on the buffers: a buffer of integers carries the
   proof of its range (`Ins.Lemmas.natAbs_read_le_emags`);
+* `Kernel.Lemmas.evalGroupW_eq_evalGroup_of_widthAt`, `storesW_eq_stores_of_widthAt`, and
+  `…_of_launchWidthAt` on tensors (`Ins.Lemmas.read_mem_eranges`): the same for the analysis of one launch
+  (`Kernel.widthAt`, `Kernel.boundAt`), with `evalGroupW_eq_evalGroup_of_boundAt` and the form for any description
+  of the launch, `evalGroupW_eq_evalGroup_of_boundIn`;
 * `Kernel.Lemmas.bound_isSome_of_width`, `Kernel.Lemmas.eval_lt_limit_of_width`: what the test says;
 * `ElemKernel.Lemmas.evalGroupW_toKernel`, `StoreKernel.Lemmas.storesW_toKernel`: the two front types. On machine
   integers of a width that the test accepts, a work item of the kernel of a per-element kernel stores its element
@@ -79,6 +83,53 @@ theorem Kernel.Lemmas.storesW_eq_stores (k : Kernel) (params : Env R k.sig.param
   refine List.flatMap_congr fun g hg => ?_
   exact Kernel.Lemmas.evalGroupW_eq_evalGroup k params bufs gdims osizes eranges w he hw g (List.mem_range.mp hg)
 
+/-- **Soundness of the analysis for any description of the launch** (`Kernel.boundIn`): the general form of the
+theorems for `Kernel.bound` (symbols) and `Kernel.boundAt` (the numbers of one launch). The launch must be within
+what the description `c` stands for at the numbers `ν` (`Bound.LaunchOK`, `Machine/Internal/BoundProg.lean`). -/
+theorem Kernel.Lemmas.evalGroupW_eq_evalGroup_of_boundIn (k : Kernel) (c : Bound.Launch)
+    (scalars : List Bound.Poly) (p : Bound.Poly) (hp : k.boundIn c scalars = some p) (ν : Bound.Atom → Nat)
+    (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat) (nrm : Int → Int) (M : Nat)
+    (g : Nat) (hL : Bound.LaunchOK ν c gdims params bufs g)
+    (hM : p.eval ν ≤ M) (hn : ∀ x : Int, x.natAbs ≤ M → nrm x = x) :
+    k.evalGroupW nrm params bufs gdims g = k.evalGroup params bufs gdims g :=
+  Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn k c scalars p hp ν params bufs gdims nrm M g hL hM hn
+
+/-- **Soundness of `Kernel.boundAt`**, the analysis of one launch: when the bound `m` of the launch is at most
+`M`, and the machine integers hold every integer of magnitude at most `M`, every group of the launch issues on the
+machine exactly the stores of the semantics. The elements of the buffers of integers must be in the intervals the
+analysis was given (`he`). -/
+theorem Kernel.Lemmas.evalGroupW_eq_evalGroup_of_boundAt (k : Kernel) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims osizes : List Nat) (eitvs : List (Option Range.Itv)) (m : Nat)
+    (hm : k.boundAt params bufs gdims osizes eitvs = some m) (nrm : Int → Int) (M : Nat)
+    (he : ∀ (b : Var k.sig.bufs .int) (i : Range.Itv), eitvs.getD b.idx none = some i →
+      ∀ x : Int, Range.Itv.Mem ((bufs.get b).read x : Int) i)
+    (hM : m ≤ M) (hn : ∀ x : Int, x.natAbs ≤ M → nrm x = x) (g : Nat) (hg : g < axesSize gdims) :
+    k.evalGroupW nrm params bufs gdims g = k.evalGroup params bufs gdims g :=
+  Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundAt k params bufs gdims osizes eitvs m hm nrm M he hM hn g hg
+
+/-- **The test of one launch is sound**: when `Kernel.widthAt` gives the width `w` for a launch, every group of
+the launch issues with machine integers of that width exactly the stores of the semantics. -/
+theorem Kernel.Lemmas.evalGroupW_eq_evalGroup_of_widthAt (k : Kernel) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims osizes : List Nat) (eitvs : List (Option Range.Itv)) (w : IntW)
+    (he : ∀ (b : Var k.sig.bufs .int) (i : Range.Itv), eitvs.getD b.idx none = some i →
+      ∀ x : Int, Range.Itv.Mem ((bufs.get b).read x : Int) i)
+    (hw : k.widthAt params bufs gdims osizes eitvs = some w) (g : Nat) (hg : g < axesSize gdims) :
+    k.evalGroupW w.wrap params bufs gdims g = k.evalGroup params bufs gdims g :=
+  Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_widthAt k params bufs gdims osizes eitvs w he hw g hg
+
+/-- **The stores of a launch that the test of one launch accepts** are the stores of the semantics, in the same
+order. -/
+theorem Kernel.Lemmas.storesW_eq_stores_of_widthAt (k : Kernel) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims osizes : List Nat) (eitvs : List (Option Range.Itv)) (w : IntW)
+    (he : ∀ (b : Var k.sig.bufs .int) (i : Range.Itv), eitvs.getD b.idx none = some i →
+      ∀ x : Int, Range.Itv.Mem ((bufs.get b).read x : Int) i)
+    (hw : k.widthAt params bufs gdims osizes eitvs = some w) :
+    k.storesW w.wrap params bufs gdims = k.stores params bufs gdims := by
+  unfold Kernel.storesW Kernel.stores
+  refine List.flatMap_congr fun g hg => ?_
+  exact Kernel.Lemmas.evalGroupW_eq_evalGroup_of_widthAt k params bufs gdims osizes eitvs w he hw g
+    (List.mem_range.mp hg)
+
 omit [ROps R] in
 /-- A kernel whose launch the test accepts has a polynomial. -/
 theorem Kernel.Lemmas.bound_isSome_of_width (k : Kernel) (params : Env R k.sig.params)
@@ -121,6 +172,38 @@ theorem Ins.Lemmas.natAbs_read_le_emags : {Γ : List Ty} → (ins : Ins R Γ) �
   | _ :: Γ, ins, .there b, x => by
     have ih := Ins.Lemmas.natAbs_read_le_emags ins.2 b x
     simpa [Ins.emags, Ins.eranges, Ins.views, Bufs.get, Var.idx] using ih
+
+/-- **An element read from a buffer of integers is in its proved range**, in bounds or not. -/
+theorem Ins.Lemmas.read_mem_eranges : {Γ : List Ty} → (ins : Ins R Γ) → (b : Var Γ .int) → (i : Range.Itv) →
+    (Ins.eranges Γ ins).getD b.idx none = some i → ∀ x : Int, Range.Itv.Mem (((Ins.views Γ ins).get b).read x : Int) i
+  | _ :: Γ, ins, .here, i, hi, x => by
+    obtain ⟨buf, rest⟩ := ins
+    cases buf with
+    | ints m d get st r mem zero =>
+      have hi' : some r = some i := hi
+      simp only [Option.some.injEq] at hi'
+      subst hi'
+      show Range.Itv.Mem ((if 0 ≤ x ∧ x.toNat < m then get x.toNat else (0 : Int)) : Int) r
+      split
+      · exact mem x.toNat
+      · exact zero
+  | _ :: Γ, ins, .there b, i, hi, x => Ins.Lemmas.read_mem_eranges ins.2 b i hi x
+
+/-- **The test of one launch on tensors is sound**: when `Kernel.launchWidthAt` gives the width `w`, every group
+of the launch issues with machine integers of that width exactly the stores of the semantics. -/
+theorem Kernel.Lemmas.evalGroupW_eq_evalGroup_of_launchWidthAt (k : Kernel) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims osizes : List Nat) (w : IntW)
+    (hw : k.launchWidthAt params ins gdims osizes = some w) (g : Nat) (hg : g < axesSize gdims) :
+    k.evalGroupW w.wrap params (Ins.views k.sig.bufs ins) gdims g
+      = k.evalGroup params (Ins.views k.sig.bufs ins) gdims g :=
+  Kernel.Lemmas.evalGroupW_eq_evalGroup_of_widthAt k params _ gdims osizes _ w (Ins.Lemmas.read_mem_eranges ins) hw g hg
+
+/-- **The stores of a launch on tensors that the test of one launch accepts** are the stores of the semantics. -/
+theorem Kernel.Lemmas.storesW_eq_stores_of_launchWidthAt (k : Kernel) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims osizes : List Nat) (w : IntW)
+    (hw : k.launchWidthAt params ins gdims osizes = some w) :
+    k.storesW w.wrap params (Ins.views k.sig.bufs ins) gdims = k.stores params (Ins.views k.sig.bufs ins) gdims :=
+  Kernel.Lemmas.storesW_eq_stores_of_widthAt k params _ gdims osizes _ w (Ins.Lemmas.read_mem_eranges ins) hw
 
 /-- **The test of a launch on tensors is sound**: when `Kernel.launchWidth` gives the width `w`, every group of
 the launch issues with machine integers of that width exactly the stores of the semantics. -/
