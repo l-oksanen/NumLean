@@ -931,6 +931,12 @@ Rule 7: the first `bsrmv` run (2026-11-21T07:39Z, gated, load_max 3.51) had `bsr
 | `SparseVector.Pattern.Internal.positionMap (p) : Tensor.LookupMap p.nnz n` (`⟨p.indices, p.bounded⟩`), `positionMap_get`, `injective_positionMap` | deleted; `p.indices` is the map, `SparseVector.Lemmas.Pattern.getElem_injective p` its injectivity (`Function.Injective fun k => p[k]`, the same function). `rankOffsets` stays, on `p.indices.table` and `p.indices.bounded` |
 | `SparseVector.Internal.getFit`, `getKernel_eq`, `getUSize_eq`, `toDenseArray`, `axpyArray`, `addArray`, `ofDense`, `sorted_bounded_of_entries`, `sigma_eq_of_entries` (on `p.indices`, `p.bounded`) | the same names; the hypotheses `hlx`, `hla`, `hlb` link the store to `p.indices.table`, the bound is `p.indices.bounded`; `ofDense`, `addArray` and `sigma_eq_of_entries` build and destructure the pattern with `⟨c.nnz, ⟨indices, bounded⟩, sorted⟩`; no loop changes |
 | `SparseVector.Internal.…KernelsSpec` imports `Tensor/Internal/Compressed/SegmentLoop.lean` | the import is deleted (nothing of it was used); the dispatch modules that use `Tensor.Internal.entry` (`Get`, `ToDenseDispatch`, `AxpyDispatch`, `MergeDispatch`) import `Tensor/Internal/Compressed/Entry.lean` themselves |
+| `CooTensor (X) (I)` with `indices : IndexArray nnz`, `bounded : indices.Bounded nI` | `indices : Tensor.LookupMap nnz nI`; the field `bounded` is deleted (`indices.bounded`) |
+| `CooTensor.mk? {k} (indices : IndexArray k) (values : X^[k])` (one `dite` on `Bounded nI`) | the same signature; matches `Tensor.LookupMap.mk? nI indices` |
+| `CooTensor.empty`, `push`, `append`, `ofFn`, `transpose` | the same signatures; the new maps are built inline: `empty` and `ofFn` with `Tensor.LookupMap.ofFn`, `push` and `append` with `IndexArray.push`/`append` on `x.indices.table` and `IndexArray.Lemmas.Bounded.push`/`.append`, `transpose` with `IndexArray.map` on the table and `Lemmas.transpose_lt` |
+| `CooTensor.Lemmas.transpose_lt (x) (k) : x.indices[k] / nJ + nI * (x.indices[k] % nJ) < nJ * nI` | the same on `x.indices.table[k]` |
+| `CooTensor.toDense`, `toDenseImpl`, `toSparseVector`, `toSparseVectorImpl`, `compress` | the same signatures; the internal functions `Internal.toDense`, `Internal.compress` keep their table and bound arguments, passed as `x.indices.table` and `x.indices.bounded`; `compress` is `⟨v.nnz, v.indices, v.values⟩` |
+| `CooTensor.Internal.compressFormula`, `compressArray` (pattern built as `⟨n, indices, sorted, bounded⟩`) | the same names and signatures; the pattern is `⟨n, ⟨indices, bounded⟩, sorted⟩`; `getElem_snd_of_eq_formula`, `exists_indices_of_eq_formula`, `getElem_compress`, `exists_indices_compress_iff` read `r.1.indices.table[j]` |
 
 ### Public statements of `Sparse/` that changed form
 
@@ -942,6 +948,12 @@ Rule 7: the first `bsrmv` run (2026-11-21T07:39Z, gated, load_max 3.51) had `bsr
 | `SparseVector.Lemmas.Pattern.val_getElem`, `val_getElem_filter` | `(p[k.1]).1 = p.indices[k]`, `(filter n keep).indices[k] = …` | on `p.indices.table[k]` |
 | `SparseVector.Lemmas.getElem_toDense_index`, `getElem_index` | `(toDense x)[fromFin ⟨x.indices[k], x.pattern.bounded k⟩] = x.values[k]` (resp. `x[…]`) | `(toDense x)[fromFin (x.indices.get k)] = x.values[k]` (resp. `x[…]`) |
 | `SparseVector.Lemmas.getElem_toDense_of_forall_ne`, `getElem_of_forall_ne`, `findSorted_eq_some_iff` | hypothesis (resp. conclusion) on `x.indices[k]` | on `x.indices.table[k]`; the search is `x.indices.table.findSorted 0 x.nnz …` |
+| `CooTensor` | fields `nnz`, `indices : IndexArray nnz`, `bounded`, `values` | fields `nnz`, `indices : Tensor.LookupMap nnz nI`, `values` |
+| `CooTensor.Lemmas.mk?_eq_some` | `mk? indices values = some ⟨k, indices, hb, values⟩` | `some ⟨k, ⟨indices, hb⟩, values⟩` |
+| `CooTensor.Lemmas.transpose_lt`, `getElem_indices_push_castSucc`, `getElem_indices_push_last`, `getElem_indices_append_castAdd`, `getElem_indices_append_natAdd`, `getElem_indices_ofFn`, `getElem_indices_transpose` | on `x.indices[k]` | on `x.indices.table[k]` |
+| `CooTensor.Lemmas.getElem_toDense`, `getElem_toDense_of_forall_ne`, `getElem_toDense_eq_sum`, `getElem_toDense_transpose` | fold, hypothesis or sum over `x.indices[k] = (toFin i).1` | over `x.indices.table[k] = (toFin i).1` |
+| `CooTensor.Lemmas.sorted_compress`, `exists_indices_compress_iff` | `(compress x).indices.Sorted 0 (compress x).nnz`; `(compress x).indices[j] = p` | `(compress x).indices.table.Sorted 0 (compress x).nnz`; `(compress x).indices.table[j] = p` |
+| `CooTensor.Lemmas.getElem_values_compress` | `(compress x).values[j] = (toDense x)[fromFin ⟨(compress x).indices[j], (compress x).bounded j⟩]` | `… = (toDense x)[fromFin ((compress x).indices.get j)]` |
 
 ### Settled details
 
