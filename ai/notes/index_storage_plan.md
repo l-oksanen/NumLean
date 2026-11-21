@@ -1321,6 +1321,73 @@ The public declarations of decision 10, in the files `Sparse/SparseMatrix.lean` 
 - **Orientation-specific API only where the other orientation has no natural form.** On `CsrMatrix`: `row` (`CsrMatrix.row A i : SparseVector X J`), `toSparseVector`, the block products (`blockMatVecMul`, `blockVecMatMul`, `blockMatMul` of `Sparse/LinAlg.lean`, over `CsrMatrix R^⟦m, n⟧ I J`). On `CscMatrix`: `col` (`CscMatrix.col A j : SparseVector X I`).
 - **Lemmas and bridges.** One statement on the layout for the structure facts (`CompressedLayout` in `CompressedLemmas.lean`), one `SparseMatrix.Lemmas` namespace generic in `o` for `getElem_eq_get`, `toDense_*`, `transpose_transpose`, the products and the symmetry laws; `Bridge/Matrix.lean` and `Bridge/PosDef.lean` state `matrixEquiv_*`, `dotProduct_matVecMul_*` once. `CsrMatrix.Internal` and `CscMatrix.Internal` disappear; `SparseMatrix.Internal` holds only the kernels and their specifications that need `match o`.
 
+### Benchmarks of item 2
+
+Gated runs (`scripts/bench_sparse.sh <bench> --rounds 8 --cpu 11`, 8 of 8 rounds gated, cpu 11), 2026-11-21, on the code of
+the phase after steps s1 to s13 (`SparseMatrix` for both orientations; `sparseBenchmark` and `sparseIndexBench` built with
+`lake build`). The last line of each of `perf/kernels/{spmv,bsrmv,select,access}.jsonl` is `gated: true`, `ok: true`. The lines
+say `commit ce414cb1`, the head of step s13, and `dirty: false`: the code of the products, the diagonal, the submatrix, the symmetry
+check and the access is that of the head of step s13. Ns per call (`access` first two groups: per read); medians over the rounds; the limits are those of
+`Benchmarks/CBaseline/sparse/*.budget`, unchanged. "Before" is the last gated line of each record before this step, the
+Phase 3 record (commit `0f1ee404`, the head of Phase 3 code, 2026-11-21 10:32 to 11:42 UTC); "earlier ratios" is the range of
+the ratio over all earlier gated lines of the record.
+
+#### `spmv` (2026-11-21T14:57:18Z, gated 8 of 8, cpu 11, load_max 4.47, ok: true, commit `ce414cb1`, dirty: false)
+
+| kernel | Lean ns | C ns | ratio | limit | before (Phase 3 head) | earlier ratios |
+|---|---|---|---|---|---|---|
+| `csr_matvec_laplace5_i32` | 4.183e+06 | 3.917e+06 | 1.182 | 1.5 | 1.236 | 0.85 to 1.38 |
+| `csr_matvec_laplace5_i64` | 5.11e+06 | 4.417e+06 | 1.243 | 1.5 | 1.283 | 0.90 to 1.38 |
+| `csr_vecmat_laplace5_i32` | 5.214e+06 | 4.866e+06 | 1.246 | 1.5 | 1.296 | 0.89 to 1.47 |
+| `csr_vecmat_laplace5_i64` | 6.227e+06 | 5.37e+06 | 1.291 | 1.5 | 1.312 | 0.94 to 1.47 |
+| `csr_matvec_random10_i32` | 2.491e+07 | 2.43e+07 | 1.025 | 1.5 | 1.147 | 1.00 to 1.23 |
+| `csr_matvec_random10_i64` | 2.754e+07 | 2.671e+07 | 1.009 | 1.5 | 1.052 | 1.00 to 1.16 |
+| `csr_vecmat_random10_i32` | 2.999e+07 | 2.8e+07 | 1.055 | 1.5 | 0.990 | 0.96 to 1.18 |
+| `csr_vecmat_random10_i64` | 3.495e+07 | 3.334e+07 | 1.050 | 1.5 | 0.996 | 0.90 to 1.18 |
+
+#### `bsrmv` (2026-11-21T15:00:19Z, gated 8 of 8, cpu 11, load_max 2.15, ok: true, commit `ce414cb1`, dirty: false)
+
+| kernel | Lean ns | C ns | ratio | limit | before (Phase 3 head) | earlier ratios |
+|---|---|---|---|---|---|---|
+| `bsr3_matvec_laplace5_i32` | 3.303e+07 | 2.306e+07 | 1.495 | 1.6 | 1.456 | 1.37 to 1.60 |
+| `bsr3_matvec_laplace5_i64` | 3.4e+07 | 2.417e+07 | 1.498 | 1.6 | 1.382 | 1.33 to 1.57 |
+| `bsr3_vecmat_laplace5_i32` | 3.084e+07 | 2.65e+07 | 1.164 | 1.5 | 1.236 | 1.15 to 2.82 |
+| `bsr3_vecmat_laplace5_i64` | 3.585e+07 | 2.822e+07 | 1.254 | 1.5 | 1.405 | 1.27 to 2.86 |
+
+#### `select` (2026-11-21T15:08:21Z, gated 8 of 8, cpu 11, load_max 4.0, ok: true, commit `ce414cb1`, dirty: false)
+
+| kernel | Lean ns | C ns | ratio | limit | before (Phase 3 head) | earlier ratios |
+|---|---|---|---|---|---|---|
+| `csr_diagonal_laplace5_i32` | 6.887e+06 | 3.36e+06 | 1.952 | 2.4 | 2.089 | 1.83 to 2.24 |
+| `csr_diagonal_laplace5_i64` | 7.163e+06 | 4.149e+06 | 1.654 | 2.0 | 1.694 | 1.53 to 1.84 |
+| `csr_submatrix_ff_laplace5_i32` | 4.474e+07 | 2.314e+07 | 1.938 | 2.2 | 1.852 | 1.65 to 2.16 |
+| `csr_submatrix_ff_laplace5_i64` | 4.79e+07 | 2.635e+07 | 1.814 | 2.2 | 1.803 | 1.78 to 2.06 |
+| `csr_submatrix_fc_laplace5_i32` | 1.449e+07 | 9.243e+06 | 1.570 | 1.9 | 1.653 | 1.51 to 1.81 |
+| `csr_submatrix_fc_laplace5_i64` | 1.57e+07 | 1.01e+07 | 1.453 | 1.8 | 1.541 | 1.47 to 1.66 |
+
+#### `access` (2026-11-21T15:15:06Z, gated 8 of 8, cpu 11, load_max 3.61, ok: true, commit `ce414cb1`, dirty: false)
+
+| kernel | Lean ns | C ns | ratio | limit | before (Phase 3 head) | earlier ratios |
+|---|---|---|---|---|---|---|
+| `csr_get_random_i32` | 62.86 | 40.99 | 1.549 | 1.9 | 1.622 | 1.48 to 1.86 |
+| `csr_get_random_i64` | 69.25 | 50.03 | 1.388 | 1.7 | 1.313 | 1.31 to 1.71 |
+| `spvec_get_random_i32` | 162.3 | 158.1 | 0.995 | 1.5 | 1.003 | 0.93 to 1.08 |
+| `spvec_get_random_i64` | 187.3 | 185.8 | 0.944 | 1.5 | 0.961 | 0.90 to 1.00 |
+| `csr_elem_matvec_i32` | 2.571e+04 | 8491 | 2.993 | 3.3 | 2.546 | 2.42 to 3.09 |
+| `csr_elem_matvec_i64` | 2.345e+04 | 7889 | 2.919 | 3.3 | 2.798 | 2.50 to 3.18 |
+| `csr_matvec_i32` | 4.087 | 3.365 | 1.281 | 1.5 | 1.122 | 1.08 to 1.34 |
+| `csr_matvec_i64` | 3.953 | 3.245 | 1.286 | 1.5 | 1.193 | 1.19 to 1.38 |
+
+**What happened.** One gated run of each of the four, all within their limits at the first attempt; no ratio was over its limit,
+so there is no Rule 7 case, no limit was edited and no `#### Budgets re-baselined` section is needed. The kernels that Item 2
+changed are the ones that were specialised over the orientation (`matVecMul`, `vecMatMul`, `matMul`, `diagonal`, `submatrix`,
+`isSymmetric`, `getImpl`, `toDense`); the IR tests (`Tests.IR.SparseProductIR`, `SparseDiagonalIR`, `SparseSubmatrixIR`,
+`SparseSymmetryIR`, `SparseAccessIR`, `BlockProductIR`) pass with the assertion lists of `54403d1f`, so the compiled loops are the
+same, and the ratios agree with that: every one of the 26 kernels is inside or below the range of the earlier gated lines of its record (the two `bsr3_matvec` rows, at
+1.495 and 1.498 against the limit 1.6, are at the top of their earlier range 1.33 to 1.60, with the C loop 5 % and 7 % faster than in
+the Phase 3 run and the Lean time 4 % and 3 % higher; the earlier range of the two `bsr3_vecmat` rows includes the over-limit first
+run of Phase 3, 2.82 and 2.86, which that phase fixed in the code).
+
 ### Benchmarks of item 3
 
 Rule 6: no benchmark measures `CooTensor.toDense` or `compress`. The kernel they now run is that of `Tensor.scatterAdd` (`Tensor.Internal.scatterAddKernel`, the block loop `blocksLoop` with `addElem`), which `indirect` measures directly: `scatterAdd_u32` and `scatterAdd_u64` time `Tensor.scatterAdd (Tensor.replicate 0)`. The measured code is therefore the same before and after this step (the step deletes the copy that `CooTensor.toDense` had and makes it call this one); the run records that the kernels of `indirect` are within their limits. The header of `scripts/bench_indirect.sh` said that these two kernels time `CooTensor.toDense`; it now says `Tensor.scatterAdd`. Run `scripts/bench_indirect.sh` on commit `6c6c251a` with the step's changes in the worktree (`dirty: true` as the harness sees the tree at the time of the run), `2026-11-21T13:45:47Z`, `gated: true`, 8 of 8 rounds gated, `load_max` 3.99, `ok: true`; the line is the last of `perf/kernels/indirect.jsonl`. No limit was edited (no Rule 7 case).
