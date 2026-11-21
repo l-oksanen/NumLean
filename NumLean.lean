@@ -1,7 +1,6 @@
 module
 
 public import NumLean.Algebra
-public import NumLean.Tensor
 public import NumLean.Index
 public import NumLean.Interface
 public import NumLean.Kernel
@@ -14,6 +13,7 @@ public import NumLean.SmallTensor
 public import NumLean.Sparse
 public import NumLean.Storage
 public import NumLean.Tactic
+public import NumLean.Tensor
 
 /-! # NumLean: typed numerical arrays and packed linear algebra with verified specifications -/
 

@@ -2,8 +2,8 @@ module
 
 public import NumLean.Tensor.BasicLemmas
 public import NumLean.Tensor.Internal.KernelEntries
-public import NumLean.Kernel.ComplexExpr
-public import NumLean.Kernel.ComplexExprLemmas
+public import NumLean.Kernel.MapExpr.Complex
+public import NumLean.Kernel.MapExpr.ComplexLemmas
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
 public import NumLean.Interface.Spec.TensorKernelLemmas
 
@@ -13,15 +13,15 @@ Interfaces for element-wise maps and map-reductions over tensors of complex scal
 single kernel. This is the complex counterpart of `NumLean.Interface.TensorKernel`.
 
 Every method takes the function `f` **and** a two-sorted kernel expression `k`
-(`ComplexKernelExpr` or `RealKernelExpr`, see `NumLean.Kernel.ComplexExpr`) with a proof
-`hk` that `k` computes `f` (`IsComplexKernel₁`, `IsComplexKernel₂`, `IsRealKernel₁`); the user
-normally leaves `k`, `rparams`, `cparams` and `hk` to the `compile_kernel` tactic.
+(`ComplexMapExpr` or `RealMapExpr`, see `NumLean.Kernel.MapExpr.Complex`) with a proof
+`hk` that `k` computes `f` (`IsComplexMap₁`, `IsComplexMap₂`, `IsRealMap₁`); the user
+normally leaves `k`, `rparams`, `cparams` and `hk` to the `compile_map` tactic.
 
 * A **host** instance (CPU storage) runs `f` as a tight loop and ignores `k` and the two parameter
   vectors: no tree, no closure, no boxed float in the loop (`Tests/IR/ComplexTensorKernelIR.lean`).
 * A **device** instance (NumLeanOpenCL) prints `k` as one kernel and ignores `f`. The reference printers
-  are `ComplexKernelExpr.toCExpr` and `RealKernelExpr.toCExpr` (`Kernel/ComplexCExpr.lean`), with the names of
-  the operations from a `ComplexKernelCNames` (`ComplexKernelCNames.cComplex64` and `cComplex32` in
+  are `ComplexMapExpr.toCExpr` and `RealMapExpr.toCExpr` (`Kernel/MapExpr/ComplexC.lean`), with the names of
+  the operations from a `ComplexMapCNames` (`ComplexMapCNames.cComplex64` and `cComplex32` in
   `Scalar/Internal/Complex64/CNames.lean` and `Scalar/Internal/Complex32/CNames.lean`); a backend without
   complex types prints its own expression from the trees.
 
@@ -57,18 +57,18 @@ class ComplexTensorKernelOps (Ks : Type) (K : Type) {R : outParam Type} [ROps R]
 
   /-- Replace the entries of `xs` selected by the injective layout `xmap` by `f` of themselves;
   the other entries are unchanged. -/
-  tensorMap {nrparam ncparam : Nat} (f : K → K) (k : ComplexKernelExpr R K 1 nrparam ncparam)
+  tensorMap {nrparam ncparam : Nat} (f : K → K) (k : ComplexMapExpr R K 1 nrparam ncparam)
     (rparams : Fin nrparam → R) (cparams : Fin ncparam → K)
-    (hk : IsComplexKernel₁ k rparams cparams f) {r : Rank} {n : Nat} {shape : Shape r}
+    (hk : IsComplexMap₁ k rparams cparams f) {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) :
     Tensor K (Fin n)
 
   /-- Replace the entries of `xs` selected by the injective layout `xmap` by `f xᵢ yᵢ`, where `yᵢ`
   is the entry of `ys` at the same logical index under `ymap`. The first operand is the
   destination, as in `Buffer.zipWithInPlace`. -/
-  tensorZip {nrparam ncparam : Nat} (f : K → K → K) (k : ComplexKernelExpr R K 2 nrparam ncparam)
+  tensorZip {nrparam ncparam : Nat} (f : K → K → K) (k : ComplexMapExpr R K 2 nrparam ncparam)
     (rparams : Fin nrparam → R) (cparams : Fin ncparam → K)
-    (hk : IsComplexKernel₂ k rparams cparams f) {r : Rank} {m n : Nat} {shape : Shape r}
+    (hk : IsComplexMap₂ k rparams cparams f) {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : Tensor K (Fin n)
 
@@ -76,15 +76,15 @@ class ComplexTensorKernelOps (Ks : Type) (K : Type) {R : outParam Type} [ROps R]
   `m + 1` entries (`ROps.max` of the real scalar, `NaN`-propagating). The layout has `m + 1`
   entries so that the maximum exists without a nonemptiness hypothesis, and it is rank 1 so that
   the entries have a first-to-last order, which the `Fin.foldl` of the law needs. -/
-  tensorMapMax {nrparam ncparam : Nat} (f : K → R) (k : RealKernelExpr R K 1 nrparam ncparam)
+  tensorMapMax {nrparam ncparam : Nat} (f : K → R) (k : RealMapExpr R K 1 nrparam ncparam)
     (rparams : Fin nrparam → R) (cparams : Fin ncparam → K)
-    (hk : IsRealKernel₁ k rparams cparams f) {m n : Nat} (xs : Tensor K (Fin n))
+    (hk : IsRealMap₁ k rparams cparams f) {m n : Nat} (xs : Tensor K (Fin n))
     (xmap : Layout h(m + 1) h(n)) : R
 
   /-- The sum, in `R`, of the real-valued `f` over the entries selected by a layout. -/
-  tensorMapSum {nrparam ncparam : Nat} (f : K → R) (k : RealKernelExpr R K 1 nrparam ncparam)
+  tensorMapSum {nrparam ncparam : Nat} (f : K → R) (k : RealMapExpr R K 1 nrparam ncparam)
     (rparams : Fin nrparam → R) (cparams : Fin ncparam → K)
-    (hk : IsRealKernel₁ k rparams cparams f) {r : Rank} {n : Nat} {shape : Shape r}
+    (hk : IsRealMap₁ k rparams cparams f) {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : R
 
 
@@ -105,8 +105,8 @@ class LawfulComplexTensorKernelOps (Ks : Type) (K : Type) {R : outParam Type} [R
     Prop where
 
   toVector_tensorMap {nrparam ncparam : Nat} (f : K → K)
-    (k : ComplexKernelExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
-    (cparams : Fin ncparam → K) (hk : IsComplexKernel₁ k rparams cparams f)
+    (k : ComplexMapExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
+    (cparams : Fin ncparam → K) (hk : IsComplexMap₁ k rparams cparams f)
     {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) :
     (ComplexTensorKernelOps.tensorMap (Ks := Ks) f k rparams cparams hk xs xmap hxmap).toVector
@@ -114,8 +114,8 @@ class LawfulComplexTensorKernelOps (Ks : Type) (K : Type) {R : outParam Type} [R
     Vector.tensorMap f xs.toVector xmap hxmap
 
   toVector_tensorZip {nrparam ncparam : Nat} (f : K → K → K)
-    (k : ComplexKernelExpr R K 2 nrparam ncparam) (rparams : Fin nrparam → R)
-    (cparams : Fin ncparam → K) (hk : IsComplexKernel₂ k rparams cparams f)
+    (k : ComplexMapExpr R K 2 nrparam ncparam) (rparams : Fin nrparam → R)
+    (cparams : Fin ncparam → K) (hk : IsComplexMap₂ k rparams cparams f)
     {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
@@ -125,8 +125,8 @@ class LawfulComplexTensorKernelOps (Ks : Type) (K : Type) {R : outParam Type} [R
     Vector.tensorZip f xs.toVector xmap hxmap ys.toVector ymap
 
   tensorMapMax_eq_foldl {nrparam ncparam : Nat} (f : K → R)
-    (k : RealKernelExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
-    (cparams : Fin ncparam → K) (hk : IsRealKernel₁ k rparams cparams f)
+    (k : RealMapExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
+    (cparams : Fin ncparam → K) (hk : IsRealMap₁ k rparams cparams f)
     {m n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout h(m + 1) h(n)) :
     ComplexTensorKernelOps.tensorMapMax (Ks := Ks) f k rparams cparams hk xs xmap
     =
@@ -135,8 +135,8 @@ class LawfulComplexTensorKernelOps (Ks : Type) (K : Type) {R : outParam Type} [R
       (f (xs.atLayout xmap (FinHTuple.ofFin 0)))
 
   tensorMapSum_eq_vector_tensorSum {nrparam ncparam : Nat} (f : K → R)
-    (k : RealKernelExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
-    (cparams : Fin ncparam → K) (hk : IsRealKernel₁ k rparams cparams f)
+    (k : RealMapExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
+    (cparams : Fin ncparam → K) (hk : IsRealMap₁ k rparams cparams f)
     {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
     ComplexTensorKernelOps.tensorMapSum (Ks := Ks) f k rparams cparams hk xs xmap
@@ -154,9 +154,9 @@ variable {Ks : Type} {K : Type} {R : Type} {r : Rank} [ROps R] [RCOps R K] [Arra
 
 section Unary
 
-variable {nrparam ncparam : Nat} (f : K → K) (k : ComplexKernelExpr R K 1 nrparam ncparam)
+variable {nrparam ncparam : Nat} (f : K → K) (k : ComplexMapExpr R K 1 nrparam ncparam)
   (rparams : Fin nrparam → R) (cparams : Fin ncparam → K)
-  (hk : IsComplexKernel₁ k rparams cparams f)
+  (hk : IsComplexMap₁ k rparams cparams f)
 
 @[simp]
 theorem getElem_tensorMap {n : Nat}
@@ -184,9 +184,9 @@ end Unary
 
 section Binary
 
-variable {nrparam ncparam : Nat} (f : K → K → K) (k : ComplexKernelExpr R K 2 nrparam ncparam)
+variable {nrparam ncparam : Nat} (f : K → K → K) (k : ComplexMapExpr R K 2 nrparam ncparam)
   (rparams : Fin nrparam → R) (cparams : Fin ncparam → K)
-  (hk : IsComplexKernel₂ k rparams cparams f)
+  (hk : IsComplexMap₂ k rparams cparams f)
 
 @[simp]
 theorem getElem_tensorZip {m n : Nat}

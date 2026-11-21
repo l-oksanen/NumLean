@@ -1,22 +1,22 @@
 module
 
-public import NumLean.Kernel.Expr
-public import NumLean.Kernel.ComplexExpr
-public import NumLean.Kernel.Internal.Register
+public import NumLean.Kernel.MapExpr.Basic
+public import NumLean.Kernel.MapExpr.Complex
+public import NumLean.Kernel.MapExpr.Internal.Register
 
 /-!
-# The driver of the `compile_kernel` tactic
+# The driver of the `compile_map` tactic
 
-`evalCompileKernel` runs the `compile_kernel` ruleset (`Kernel/Internal/Compile/Rules.lean`,
-`Kernel/Internal/Compile/ComplexRules.lean`) on the main goal `IsKernel k params f` or one of the
-complex predicates. The syntax `compile_kernel` and its documentation are in `Kernel/Compile.lean`.
+`evalCompileMap` runs the `compile_map` ruleset (`Kernel/MapExpr/Internal/Compile/Rules.lean`,
+`Kernel/MapExpr/Internal/Compile/ComplexRules.lean`) on the main goal `IsMap k params f` or one of the
+complex predicates. The syntax `compile_map` and its documentation are in `Kernel/MapExpr/Compile.lean`.
 -/
 
 @[expose] public section
 
 namespace NumLean
 
-/-- Where the parameter data sit among the arguments of a `compile_kernel` goal: the number of
+/-- Where the parameter data sit among the arguments of a `compile_map` goal: the number of
 arguments `nargs`, the position `tree` of the tree, and one entry per parameter vector. -/
 structure CompileKernelGoalArgs where
   /-- The number of arguments of the goal's predicate. -/
@@ -30,45 +30,45 @@ structure CompileKernelGoalArgs where
 
 open Lean Meta Elab Tactic in
 /-- The positions of the counts, the tree and the parameter vectors among the arguments of a
-`compile_kernel` goal: `IsKernel k params f` (`IsKernel₁`, `IsKernel₂`), one vector, or
-`IsComplexKernel k rparams cparams f` (`IsComplexKernel₁`, `IsComplexKernel₂`, `IsRealKernel`,
-`IsRealKernel₁`), a real and a complex vector; `none` for any other goal. -/
-meta def compileKernelGoalArgs? (goalType : Expr) : Option CompileKernelGoalArgs :=
+`compile_map` goal: `IsMap k params f` (`IsMap₁`, `IsMap₂`), one vector, or
+`IsComplexMap k rparams cparams f` (`IsComplexMap₁`, `IsComplexMap₂`, `IsRealMap`,
+`IsRealMap₁`), a real and a complex vector; `none` for any other goal. -/
+meta def compileMapGoalArgs? (goalType : Expr) : Option CompileKernelGoalArgs :=
   match goalType.getAppFn.constName? with
-  -- `@IsKernel K _ nvar nparam k params f`
-  | some ``IsKernel => some { nargs := 7, tree := 4, vectors := #[(3, 5, 0, 2)] }
-  -- `@IsKernel₁ K _ nparam k params f`
-  | some ``IsKernel₁ | some ``IsKernel₂ =>
+  -- `@IsMap K _ nvar nparam k params f`
+  | some ``IsMap => some { nargs := 7, tree := 4, vectors := #[(3, 5, 0, 2)] }
+  -- `@IsMap₁ K _ nparam k params f`
+  | some ``IsMap₁ | some ``IsMap₂ =>
     some { nargs := 6, tree := 3, vectors := #[(2, 4, 0, 2)] }
-  -- `@IsComplexKernel R K _ _ nvar nrparam ncparam k rparams cparams f`
-  | some ``IsComplexKernel | some ``IsRealKernel =>
+  -- `@IsComplexMap R K _ _ nvar nrparam ncparam k rparams cparams f`
+  | some ``IsComplexMap | some ``IsRealMap =>
     some { nargs := 11, tree := 7, vectors := #[(5, 8, 0, 3), (6, 9, 1, 4)] }
-  -- `@IsComplexKernel₁ R K _ _ nrparam ncparam k rparams cparams f`
-  | some ``IsComplexKernel₁ | some ``IsComplexKernel₂ | some ``IsRealKernel₁ =>
+  -- `@IsComplexMap₁ R K _ _ nrparam ncparam k rparams cparams f`
+  | some ``IsComplexMap₁ | some ``IsComplexMap₂ | some ``IsRealMap₁ =>
     some { nargs := 10, tree := 6, vectors := #[(4, 7, 0, 3), (5, 8, 1, 4)] }
   | _ => none
 
 open Lean Meta Elab Tactic in
-/-- Runs the `compile_kernel` ruleset on the main goal.
+/-- Runs the `compile_map` ruleset on the main goal.
 
-The goal is `IsKernel k params f` (or `IsKernel₁`, `IsKernel₂`), or one of the complex predicates
-`IsComplexKernel k rparams cparams f` (`IsComplexKernel₁`, `IsComplexKernel₂`, `IsRealKernel`,
-`IsRealKernel₁`), where the counts (`nparam`, or `nrparam` and `ncparam`), `k` and the parameter
+The goal is `IsMap k params f` (or `IsMap₁`, `IsMap₂`), or one of the complex predicates
+`IsComplexMap k rparams cparams f` (`IsComplexMap₁`, `IsComplexMap₂`, `IsRealMap`,
+`IsRealMap₁`), where the counts (`nparam`, or `nrparam` and `ncparam`), `k` and the parameter
 vectors are usually metavariables of the default argument's application. When the application sits
 under a binder that the elaborator closed before running the tactic (a `fun c =>`, a `do` loop, a
 `have`), these metavariables have been replaced by applied ones, `?k' c`, and the rules cannot
-assign them: `?k' c =?= KernelExpr.var ?i` fails because `?i` lives in the goal's context, which has
+assign them: `?k' c =?= MapExpr.var ?i` fails because `?i` lives in the goal's context, which has
 `c`. So the search runs on fresh metavariables created in the goal's local context, for each count,
 the tree and each vector that is a metavariable or an applied one (the positions come from
-`compileKernelGoalArgs?`; the fresh tree's type has the fresh counts); the original ones are then
+`compileMapGoalArgs?`; the fresh tree's type has the fresh counts); the original ones are then
 unified with the closed results (`?k' c =?= var 0` is a pattern), and the goal is assigned with its
 own type as a hint (`mkExpectedTypeHint`). Any other goal is passed to the ruleset as it is. -/
-meta def evalCompileKernel : TacticM Unit := withMainContext do
+meta def evalCompileMap : TacticM Unit := withMainContext do
   let goal ← getMainGoal
   let goalType ← instantiateMVars (← goal.getType)
   let search : TacticM Unit := evalTactic (← `(tactic|
-    apply_rulesets (maxDepth := 1000) (assumption := false) [$(mkIdent `compile_kernel):ident]))
-  let some shape := compileKernelGoalArgs? goalType
+    apply_rulesets (maxDepth := 1000) (assumption := false) [$(mkIdent `compile_map):ident]))
+  let some shape := compileMapGoalArgs? goalType
     | search
   let args := goalType.getAppArgs
   unless args.size == shape.nargs do
@@ -101,7 +101,7 @@ meta def evalCompileKernel : TacticM Unit := withMainContext do
   unless unified do
     let paramsMsg := MessageData.joinSep
       ((← params'.mapM instantiateMVars).toList.map indentExpr) m!""
-    throwError "compile_kernel: cannot assign the kernel{indentExpr (← instantiateMVars k')}
+    throwError "compile_map: cannot assign the kernel{indentExpr (← instantiateMVars k')}
       with the parameters{paramsMsg}
 to the goal{indentExpr goalType}"
   let proof ← instantiateMVars newGoal

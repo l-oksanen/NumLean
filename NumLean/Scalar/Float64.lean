@@ -21,7 +21,7 @@ powers, scalar multiplications, `FieldOps`, `RCOps`, `ROps`, `Axpy`.
 Elsewhere:
 * `HasDefaultFlatRepr Float64 (Buffer Float64)`: `Scalar/Float64/Storage.lean`;
 * `RealModelOps Float64 (Buffer Float64)`: `Scalar/Model.lean`;
-* the C names `KernelCNames.cFloat64` (a definition, not an instance): `Internal/Float64/CNames.lean`;
+* the C names `MapCNames.cFloat64` (a definition, not an instance): `Internal/Float64/CNames.lean`;
 * `LawfulRoundingROps Float64` and the headline values `u`, `η`: `Rounding/Instances.lean`;
 * `IEEEBinary Float64`: `Rounding/Internal/Float64.lean`;
 * the fast literal instances (here) and their run-time code: `Internal/FastLiterals.lean`.

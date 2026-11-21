@@ -1,32 +1,32 @@
 module
 
-public import NumLean.Kernel.Internal.Compile.Tactic
-public import NumLean.Kernel.Internal.Compile.Rules
-public import NumLean.Kernel.Internal.Compile.ComplexRules
+public import NumLean.Kernel.MapExpr.Internal.Compile.Tactic
+public import NumLean.Kernel.MapExpr.Internal.Compile.Rules
+public import NumLean.Kernel.MapExpr.Internal.Compile.ComplexRules
 
 /-!
-# The `compile_kernel` tactic
+# The `compile_map` tactic
 
-`compile_kernel` proves `IsKernel k params f` (`IsKernel₁`, `IsKernel₂`) and the complex
-predicates `IsComplexKernel₁ k rparams cparams f` (`IsComplexKernel`, `IsComplexKernel₂`,
-`IsRealKernel`, `IsRealKernel₁`) by finding the kernel expression tree `k` of the Lean function
+`compile_map` proves `IsMap k params f` (`IsMap₁`, `IsMap₂`) and the complex
+predicates `IsComplexMap₁ k rparams cparams f` (`IsComplexMap`, `IsComplexMap₂`,
+`IsRealMap`, `IsRealMap₁`) by finding the kernel expression tree `k` of the Lean function
 `f` and the captured scalars `params`. It is meant as a default argument,
-`(h : IsKernel₁ k params f := by compile_kernel)`.
+`(h : IsMap₁ k params f := by compile_map)`.
 
-Importing this module gives every rule (`Kernel/Internal/Compile/Rules.lean` for `KernelExpr`,
-`Kernel/Internal/Compile/ComplexRules.lean` for `ComplexKernelExpr`); the driver is in
-`Kernel/Internal/Compile/Tactic.lean`.
+Importing this module gives every rule (`Kernel/MapExpr/Internal/Compile/Rules.lean` for `MapExpr`,
+`Kernel/MapExpr/Internal/Compile/ComplexRules.lean` for `ComplexMapExpr`); the driver is in
+`Kernel/MapExpr/Internal/Compile/Tactic.lean`.
 
-Callers import `NumLean.Kernel` or `NumLean`, not this module (the reason is in `Kernel.lean`).
+Callers import `NumLean.Kernel.MapExpr` or `NumLean`, not this module (the reason is in `Kernel/MapExpr.lean`).
 -/
 
 @[expose] public section
 
 namespace NumLean
 
-/-- Proves `IsKernel k params f` (or `IsKernel₁`, `IsKernel₂`) by the `compile_kernel` ruleset,
+/-- Proves `IsMap k params f` (or `IsMap₁`, `IsMap₂`) by the `compile_map` ruleset,
 finding the tree `k` when it is a metavariable. Meant as a default argument,
-`(h : IsKernel₁ k params f := by compile_kernel)`.
+`(h : IsMap₁ k params f := by compile_map)`.
 
 The tactic follows these rules:
 1. the body of `f` may use the input variables, numeric literals (`OfNat`, `OfScientific`, and their
@@ -39,28 +39,28 @@ The tactic follows these rules:
 4. the rules are structural, one per operation, so the proof holds at `Float64` by unfolding; there is
    no reassociation or simplification, `f` is the tree as written (`a + b + c` is `(a + b) + c`); a
    point-free function such as `ROps.exp` works. On any other term (an `if`, a comparison, an index,
-   an array read, a cast) the tactic fails with `compile_kernel: unsupported term` and the innermost
+   an array read, a cast) the tactic fails with `compile_map: unsupported term` and the innermost
    unsupported subterm (the input variable shows as `vars 0`); write such a function with
-   `ROps.abs`, `min`, `max` or as a loop. The error is pinned by `Tests/Kernel/KernelExpr.lean`.
+   `ROps.abs`, `min`, `max` or as a loop. The error is pinned by `Tests/Kernel/MapExpr.lean`.
 
 It works under binders introduced inside the term: `fun c => x.map fun v => v * c`, the body of a
 `do` loop, the bodies of `have` and `let`, an applied `fun s => …`. A captured variable bound there
 is one parameter (`![c]`, `![s]`, tree `div (var 0) (param 0)` for `fun v => v / s`); the proof has
-the goal's type `IsKernel₁ k params f` (not the unfolded `∀ vars, …`). One exception in the
+the goal's type `IsMap₁ k params f` (not the unfolded `∀ vars, …`). One exception in the
 *elaborated term*: a `let`-bound scalar `let s := t + t` is compiled as `param 0` with `s` in the
 search, but the elaborator writes the parameter vector with the value, `![t + t]` (the implicit
 arguments `k` and `params` live outside the `let` when the tactic runs, so the unifier substitutes
 the value); `have s := t + t` keeps `![s]`. For code that may run on a device, bind a captured
 reduction with `have`, as `softmax` (`Tensor/Operations.lean`) does.
 
-It proves the complex predicates `IsComplexKernel₁ k rparams cparams f` (`IsComplexKernel`,
-`IsComplexKernel₂`, `IsRealKernel`, `IsRealKernel₁`) the same way, with the rules of
-`Kernel/Internal/Compile/ComplexRules.lean`, under the same binders; a captured scalar goes to
+It proves the complex predicates `IsComplexMap₁ k rparams cparams f` (`IsComplexMap`,
+`IsComplexMap₂`, `IsRealMap`, `IsRealMap₁`) the same way, with the rules of
+`Kernel/MapExpr/Internal/Compile/ComplexRules.lean`, under the same binders; a captured scalar goes to
 `rparams` or `cparams` by its type.
 
 It runs with `maxDepth := 1000` (the default 50 would cap the nesting depth of `f`) and without
-closing goals by local hypotheses. The caller's module must import `NumLean.Kernel` or
+closing goals by local hypotheses. The caller's module must import `NumLean.Kernel.MapExpr` or
 `NumLean`, which meta-import the rule procedures. -/
-elab "compile_kernel" : tactic => evalCompileKernel
+elab "compile_map" : tactic => evalCompileMap
 
 end NumLean

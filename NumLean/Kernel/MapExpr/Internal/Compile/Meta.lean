@@ -3,31 +3,31 @@ module
 public import Mathlib.Data.Fin.VecNotation
 
 /-!
-# Meta helpers of the `compile_kernel` rules
+# Meta helpers of the `compile_map` rules
 
-The helpers shared by the rule procedures of `Kernel/Internal/Compile/Rules.lean` (`KernelExpr`) and
-`Kernel/Internal/Compile/ComplexRules.lean` (`ComplexKernelExpr`, `RealKernelExpr`), so that each rule procedure is
+The helpers shared by the rule procedures of `Kernel/MapExpr/Internal/Compile/Rules.lean` (`MapExpr`) and
+`Kernel/MapExpr/Internal/Compile/ComplexRules.lean` (`ComplexMapExpr`, `RealMapExpr`), so that each rule procedure is
 a short call:
-* `isKernelLiteral`: the syntactic test for a numeric literal;
-* `collectParamsOfTypes`, `assignParamVector`, `collectKernelParams`: the collection rule, which
+* `isMapLiteral`: the syntactic test for a numeric literal;
+* `collectParamsOfTypes`, `assignParamVector`, `collectMapParams`: the collection rule, which
   finds the captured scalars (parameters) of a term and sets the parameter vectors;
-* `kernelLit?`: the literal rule;
-* `kernelParam?`: the parameter rule;
-* `throwKernelUnsupported`: the error of the unsupported-term rule.
+* `mapLit?`: the literal rule;
+* `mapParam?`: the parameter rule;
+* `throwMapUnsupported`: the error of the unsupported-term rule.
 
-The module has no `compile_kernel` rule itself. Callers of the tactic import
-`NumLean.Kernel` (see `Kernel/Compile.lean`).
+The module has no `compile_map` rule itself. Callers of the tactic import
+`NumLean.Kernel.MapExpr` (see `Kernel/MapExpr/Compile.lean`).
 -/
 
 @[expose] public section
 
-namespace NumLean.KernelExpr
+namespace NumLean.MapExpr
 
 /-- Whether `e` is a numeric literal of a scalar type, syntactically: `OfNat.ofNat _ n _` with a
 raw natural literal `n`, `OfScientific.ofScientific _ _ m s x` with raw natural literals `m`, `x`
 and `s` one of `Bool.true`, `Bool.false`, or `Neg.neg` of one of these (so that `-2.5` is one
 literal). The test does not look at the scalar type, so it works at every `K`. -/
-meta def isKernelLiteral (e : Lean.Expr) : Bool :=
+meta def isMapLiteral (e : Lean.Expr) : Bool :=
   let isUnsigned (e : Lean.Expr) : Bool :=
     (e.isAppOfArity ``OfNat.ofNat 3 && e.appFn!.appArg!.isRawNatLit) ||
       (e.isAppOfArity ``OfScientific.ofScientific 5 &&
@@ -42,10 +42,10 @@ open Qq
 
 open Lean Meta in
 /-- The parameters of a kernel term `e` with input vector `vars` (the captured scalars of
-`Kernel/Compile.lean`), sorted by type: `types` lists the scalar types of the kernel (`#[K]` for `KernelExpr K`, `#[R, K]` for a
+`Kernel/MapExpr/Compile.lean`), sorted by type: `types` lists the scalar types of the kernel (`#[K]` for `MapExpr K`, `#[R, K]` for a
 complex kernel), `e` has type `types[i]`, and `acc[j]` collects the parameters of type `types[j]`.
 The parameters are the maximal subterms, walking `e` left to right, that do not contain `vars`
-and are not literals (`isKernelLiteral`); each is appended to the array of its type. The walk
+and are not literals (`isMapLiteral`); each is appended to the array of its type. The walk
 descends only into arguments whose type is one of `types` (at reducible transparency; not into type
 or instance arguments, nor under binders) and stops at a collected subterm; a subterm already in
 its array (syntactically) is not added again. An argument whose type is several of `types` goes to
@@ -54,7 +54,7 @@ partial def collectParamsOfTypes (types : Array Expr) (vars : FVarId) (e : Expr)
     (acc : Array (Array Expr)) : MetaM (Array (Array Expr)) := do
   let e := e.consumeMData
   if !e.containsFVar vars && !e.hasLooseBVars then
-    if isKernelLiteral e || acc[i]!.contains e then
+    if isMapLiteral e || acc[i]!.contains e then
       return acc
     return acc.modify i (·.push e)
   unless e.isApp do
@@ -79,25 +79,25 @@ def assignParamVector (K nparam params : Expr) (ps : Array Expr) (kind : String 
     return
   let n := mkNatLit ps.size
   unless ← isDefEq nparam n do
-    throwError "compile_kernel: the term captures {ps.size} {kind}scalars{indentD
+    throwError "compile_map: the term captures {ps.size} {kind}scalars{indentD
       (MessageData.joinSep (ps.toList.map fun p => m!"{p}") ", ")}\nbut the number of {kind}\
       parameters is {← instantiateMVars nparam}"
   let mut vec ← mkAppOptM ``Matrix.vecEmpty #[K]
   for p in ps.reverse do
     vec ← mkAppM ``Matrix.vecCons #[p, vec]
   unless ← isDefEq params vec do
-    throwError "compile_kernel: cannot set the parameters{indentExpr params}\nto{indentExpr vec}"
+    throwError "compile_map: cannot set the parameters{indentExpr params}\nto{indentExpr vec}"
 
 open Lean Meta in
 /-- The collection step of the collection rules, on a root goal `k.eval vars params = e` with the
 term `e` of the sort `sortIdx`: `types`, `counts`, `params` and `kinds` have one entry per sort
-(`#[K]`, `#[nparam]`, `#[params]`, `#[""]` for `KernelExpr`; `#[R, K]`, `#[nrparam, ncparam]`,
+(`#[K]`, `#[nparam]`, `#[params]`, `#[""]` for `MapExpr`; `#[R, K]`, `#[nrparam, ncparam]`,
 `#[rparams, cparams]`, `#["real ", "complex "]` for a complex kernel). While one of the vectors is
 still a metavariable, it collects the parameters of `e` by type (`collectParamsOfTypes`) and sets
 each free vector to `![t₀, …, tₙ₋₁]` and its count to `n` (`assignParamVector`), each captured
 scalar going to the vector of its type, in order of first occurrence. Does nothing when no vector is
 free or when `vars` is not a free variable. -/
-def collectKernelParams (types counts params : Array Expr) (kinds : Array String)
+def collectMapParams (types counts params : Array Expr) (kinds : Array String)
     (vars e : Expr) (sortIdx : Nat) : MetaM Unit := do
   unless ← params.anyM fun p => return (← instantiateMVars p).isMVar do
     return
@@ -108,13 +108,13 @@ def collectKernelParams (types counts params : Array Expr) (kinds : Array String
     assignParamVector types[j]! counts[j]! params[j]! ps[j]! kinds[j]!
 
 open Lean Meta in
-/-- The literal rule: if `e` is a numeric literal (`isKernelLiteral`), the tree `k` is the literal
+/-- The literal rule: if `e` is a numeric literal (`isMapLiteral`), the tree `k` is the literal
 tree `mkLit e` and the proof is `mkProof e` (`eval_lit` of the sort); otherwise, or if `k` does not
 unify with the tree, `none`. -/
-def kernelLit? (e k : Expr) (mkLit : Expr → Expr) (mkProof : Expr → MetaM Expr) :
+def mapLit? (e k : Expr) (mkLit : Expr → Expr) (mkProof : Expr → MetaM Expr) :
     MetaM (Option Expr) := do
   let e ← instantiateMVars e
-  unless isKernelLiteral e do
+  unless isMapLiteral e do
     return none
   unless ← isDefEq k (mkLit e) do
     return none
@@ -126,11 +126,11 @@ the parameter `param i` of its sort, where `params : Fin nparam → T` (the sort
 with `e` at index `i` (compared syntactically). `mkParam idx` builds the tree `param idx`. The proof
 is `Eq.refl` with the goal as type hint: `(param i).eval …` reduces to `params i`, which is `e`.
 `none` if `e` is not among the parameters, so that the theorem rules (or the error) handle it. -/
-def kernelParam? (nparam params vars k e goal : Expr) (mkParam : Expr → Expr) :
+def mapParam? (nparam params vars k e goal : Expr) (mkParam : Expr → Expr) :
     MetaM (Option Expr) := do
   let .fvar varsId ← instantiateMVars vars | return none
   let e ← Core.betaReduce (← instantiateMVars e)
-  if e.containsFVar varsId || e.hasLooseBVars || isKernelLiteral e then
+  if e.containsFVar varsId || e.hasLooseBVars || isMapLiteral e then
     return none
   let (entries, _, tail) ←
     Matrix.matchVecConsPrefix (nparam : Q(Nat)) (← instantiateMVars params)
@@ -149,13 +149,13 @@ def kernelParam? (nparam params vars k e goal : Expr) (mkParam : Expr → Expr) 
 
 open Lean Meta in
 /-- The error of the unsupported-term rules: no other rule handled the term `e`, so
-`compile_kernel` fails and names it. The theorem rules handle a term before its subterms, so the
+`compile_map` fails and names it. The theorem rules handle a term before its subterms, so the
 error names the innermost unsupported subterm. `vars`, `k` and `params` are the goal's input
 vector, tree and parameter vectors (shown joined by `", "`); `sort` is the word of
 the message (`"complex"`, `"real"`, or `""` for none), and `supported` the list after `Supported: `.
 When the tree `k` is given rather than searched for, the error also says that the term may only
 differ from it. -/
-def throwKernelUnsupported {α : Type} (sort supported : String) (vars k e : Expr)
+def throwMapUnsupported {α : Type} (sort supported : String) (vars k e : Expr)
     (params : Array Expr) : MetaM α := do
   let e ← Core.betaReduce (← instantiateMVars e)
   let k ← instantiateMVars k
@@ -170,8 +170,8 @@ def throwKernelUnsupported {α : Type} (sort supported : String) (vars k e : Exp
     else if k.isMVar then pure m!""
     else pure m!"\nor it does not match the given tree{indentExpr k}"
   let word := if sort.isEmpty then "" else sort ++ " "
-  throwError "compile_kernel: unsupported {word}term{indentExpr e}{reason}\nSupported: {supported}"
+  throwError "compile_map: unsupported {word}term{indentExpr e}{reason}\nSupported: {supported}"
 
 end
 
-end NumLean.KernelExpr
+end NumLean.MapExpr

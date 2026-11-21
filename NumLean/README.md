@@ -182,7 +182,7 @@ the lines per topic.
   `TensorType`, `TensorAlgebra`, `TensorKernel`, `TensorScatter`. `Spec/` has the `Vector` reference
   definitions that the laws are stated against; `Host.lean` lists the host CPU instances, which are in
   `Host/Internal/`. A class belongs here only if the author of an implementation has to provide or read it.
-* `Kernel/`: kernel expressions, their C printers and the `compile_kernel` tactic.
+* `Kernel/`: kernel expressions, their C printers and the `compile_map` tactic.
 * `Tensor/`: `Tensor`, its notation, views, reshapes, gathers, scatters, maps and reductions, linear
   interpolation, `logsumexp` and `softmax`, the compressed layout of CSR and CSC (`Compressed.lean`) and the
   radix sort (`RadixSort.lean`, with `RadixSortLemmas.lean`), and under `Algebra/` its module and normed structures.

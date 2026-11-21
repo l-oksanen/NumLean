@@ -233,10 +233,10 @@ variable [LawfulTensorKernelOps Ks K] {nparam : Nat}
 
 section Unary
 
-variable {k : KernelExpr K 1 nparam} {params : Fin nparam → K} (f : K → K)
+variable {k : MapExpr K 1 nparam} {params : Fin nparam → K} (f : K → K)
 
 @[simp]
-theorem getElem_map (x : Tensor K I) (hk : IsKernel₁ k params f) (i : I) :
+theorem getElem_map (x : Tensor K I) (hk : IsMap₁ k params f) (i : I) :
     (x.map f hk)[i] = f x[i] := by
   unfold map
   rw [getElem_reindex_of_fin, Tensor.Lemmas.getElem_fin_eq_getElem_nat,
@@ -244,13 +244,13 @@ theorem getElem_map (x : Tensor K I) (hk : IsKernel₁ k params f) (i : I) :
   rfl
 
 /-- `map` is `Tensor.ofFn` of the function applied to the entries. -/
-theorem map_eq_ofFn (x : Tensor K I) (hk : IsKernel₁ k params f) :
+theorem map_eq_ofFn (x : Tensor K I) (hk : IsMap₁ k params f) :
     x.map f hk = Tensor.ofFn fun i => f x[i] :=
   Tensor.Lemmas.ext fun i => by simp
 
 /-- `mapMax` is the left fold of `ROps.max` over `f` of the entries, starting at the first
 entry. -/
-theorem mapMax_eq_foldl {n : Nat} (x : K^[n + 1]) (hk : IsKernel₁ k params f) :
+theorem mapMax_eq_foldl {n : Nat} (x : K^[n + 1]) (hk : IsMap₁ k params f) :
     x.mapMax f hk = Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))]) := by
   unfold mapMax
   rw [LawfulTensorKernelOps.tensorMapMax_eq_foldl]
@@ -258,14 +258,14 @@ theorem mapMax_eq_foldl {n : Nat} (x : K^[n + 1]) (hk : IsKernel₁ k params f) 
 
 /-- `mapSum` is the left fold of `+` over `f` of the entries, from `0`, in the order of
 `IndexType.fromFin`. -/
-theorem mapSum_eq_foldl (x : Tensor K I) (hk : IsKernel₁ k params f) :
+theorem mapSum_eq_foldl (x : Tensor K I) (hk : IsMap₁ k params f) :
     x.mapSum f hk = Fin.foldl nI (fun s j => s + f x[(IndexType.fromFin j : I)]) 0 := by
   unfold mapSum
   rw [LawfulTensorKernelOps.tensorMapSum_eq_vector_tensorSum]
   exact tensorSum_map_reindex_eq_foldl f x
 
 /-- `mapSum` over `Fin n` is the left fold of `+` over `f` of the entries, from `0`. -/
-theorem mapSum_eq_foldl_fin {n : Nat} (x : K^[n]) (hk : IsKernel₁ k params f) :
+theorem mapSum_eq_foldl_fin {n : Nat} (x : K^[n]) (hk : IsMap₁ k params f) :
     x.mapSum f hk = Fin.foldl n (fun s i => s + f x[i]) 0 :=
   mapSum_eq_foldl f x hk
 
@@ -273,10 +273,10 @@ end Unary
 
 section Binary
 
-variable {k : KernelExpr K 2 nparam} {params : Fin nparam → K} (f : K → K → K)
+variable {k : MapExpr K 2 nparam} {params : Fin nparam → K} (f : K → K → K)
 
 @[simp]
-theorem getElem_zipWith (x y : Tensor K I) (hk : IsKernel₂ k params f) (i : I) :
+theorem getElem_zipWith (x y : Tensor K I) (hk : IsMap₂ k params f) (i : I) :
     (x.zipWith f y hk)[i] = f x[i] y[i] := by
   unfold zipWith
   rw [getElem_reindex_of_fin, Tensor.Lemmas.getElem_fin_eq_getElem_nat,
@@ -284,7 +284,7 @@ theorem getElem_zipWith (x y : Tensor K I) (hk : IsKernel₂ k params f) (i : I)
   rfl
 
 /-- `zipWith` is `Tensor.ofFn` of the function applied to the entries. -/
-theorem zipWith_eq_ofFn (x y : Tensor K I) (hk : IsKernel₂ k params f) :
+theorem zipWith_eq_ofFn (x y : Tensor K I) (hk : IsMap₂ k params f) :
     x.zipWith f y hk = Tensor.ofFn fun i => f x[i] y[i] :=
   Tensor.Lemmas.ext fun i => by simp
 
@@ -301,12 +301,12 @@ variable [LawfulComplexTensorKernelOps Ks K] {nrparam ncparam : Nat}
 
 section Unary
 
-variable {k : ComplexKernelExpr R K 1 nrparam ncparam}
+variable {k : ComplexMapExpr R K 1 nrparam ncparam}
   {rparams : Fin nrparam → R} {cparams : Fin ncparam → K} (f : K → K)
 
 @[simp]
 theorem getElem_cmap (x : Tensor K I)
-    (hk : IsComplexKernel₁ k rparams cparams f) (i : I) :
+    (hk : IsComplexMap₁ k rparams cparams f) (i : I) :
     (x.cmap f hk)[i] = f x[i] := by
   unfold cmap
   rw [getElem_reindex_of_fin, Tensor.Lemmas.getElem_fin_eq_getElem_nat,
@@ -315,7 +315,7 @@ theorem getElem_cmap (x : Tensor K I)
 
 /-- `cmap` is `Tensor.ofFn` of the function applied to the entries. -/
 theorem cmap_eq_ofFn (x : Tensor K I)
-    (hk : IsComplexKernel₁ k rparams cparams f) :
+    (hk : IsComplexMap₁ k rparams cparams f) :
     x.cmap f hk = Tensor.ofFn fun i => f x[i] :=
   Tensor.Lemmas.ext fun i => by simp
 
@@ -323,11 +323,11 @@ end Unary
 
 section Binary
 
-variable {k : ComplexKernelExpr R K 2 nrparam ncparam}
+variable {k : ComplexMapExpr R K 2 nrparam ncparam}
   {rparams : Fin nrparam → R} {cparams : Fin ncparam → K} (f : K → K → K)
 
 @[simp]
-theorem getElem_czipWith (x y : Tensor K I) (hk : IsComplexKernel₂ k rparams cparams f) (i : I) :
+theorem getElem_czipWith (x y : Tensor K I) (hk : IsComplexMap₂ k rparams cparams f) (i : I) :
     (x.czipWith f y hk)[i] = f x[i] y[i] := by
   unfold czipWith
   rw [getElem_reindex_of_fin, Tensor.Lemmas.getElem_fin_eq_getElem_nat,
@@ -335,7 +335,7 @@ theorem getElem_czipWith (x y : Tensor K I) (hk : IsComplexKernel₂ k rparams c
   rfl
 
 /-- `czipWith` is `Tensor.ofFn` of the function applied to the entries. -/
-theorem czipWith_eq_ofFn (x y : Tensor K I) (hk : IsComplexKernel₂ k rparams cparams f) :
+theorem czipWith_eq_ofFn (x y : Tensor K I) (hk : IsComplexMap₂ k rparams cparams f) :
     x.czipWith f y hk = Tensor.ofFn fun i => f x[i] y[i] :=
   Tensor.Lemmas.ext fun i => by simp
 
@@ -343,13 +343,13 @@ end Binary
 
 section RealValued
 
-variable {k : RealKernelExpr R K 1 nrparam ncparam}
+variable {k : RealMapExpr R K 1 nrparam ncparam}
   {rparams : Fin nrparam → R} {cparams : Fin ncparam → K} (f : K → R)
 
 /-- `cmapMax` is the left fold of `ROps.max` over `f` of the entries, starting at the first
 entry. -/
 theorem cmapMax_eq_foldl {n : Nat} (x : K^[n + 1])
-    (hk : IsRealKernel₁ k rparams cparams f) :
+    (hk : IsRealMap₁ k rparams cparams f) :
     x.cmapMax f hk = Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))]) := by
   unfold cmapMax
   rw [LawfulComplexTensorKernelOps.tensorMapMax_eq_foldl]
@@ -358,7 +358,7 @@ theorem cmapMax_eq_foldl {n : Nat} (x : K^[n + 1])
 /-- `cmapSum` is the left fold of `+` over `f` of the entries, from `0`, in the order of
 `IndexType.fromFin`. -/
 theorem cmapSum_eq_foldl (x : Tensor K I)
-    (hk : IsRealKernel₁ k rparams cparams f) :
+    (hk : IsRealMap₁ k rparams cparams f) :
     x.cmapSum f hk = Fin.foldl nI (fun s j => s + f x[(IndexType.fromFin j : I)]) 0 := by
   unfold cmapSum
   rw [LawfulComplexTensorKernelOps.tensorMapSum_eq_vector_tensorSum]
@@ -366,7 +366,7 @@ theorem cmapSum_eq_foldl (x : Tensor K I)
 
 /-- `cmapSum` over `Fin n` is the left fold of `+` over `f` of the entries, from `0`. -/
 theorem cmapSum_eq_foldl_fin {n : Nat}
-    (x : K^[n]) (hk : IsRealKernel₁ k rparams cparams f) :
+    (x : K^[n]) (hk : IsRealMap₁ k rparams cparams f) :
     x.cmapSum f hk = Fin.foldl n (fun s i => s + f x[i]) 0 :=
   cmapSum_eq_foldl f x hk
 
@@ -398,8 +398,8 @@ theorem minEntry_eq_neg_foldl :
   rw [mapMax_eq_foldl _ x _]
 
 /-- `mapMax f` is `maxEntry` of the mapped tensor, so the bounds of `maxEntry` apply to it. -/
-theorem mapMax_eq_maxEntry_map (f : K → K) {nparam : ℕ} {k : KernelExpr K 1 nparam}
-    {params : Fin nparam → K} (hk : IsKernel₁ k params f) :
+theorem mapMax_eq_maxEntry_map (f : K → K) {nparam : ℕ} {k : MapExpr K 1 nparam}
+    {params : Fin nparam → K} (hk : IsMap₁ k params f) :
     x.mapMax f hk = (x.map f hk).maxEntry := by
   rw [maxEntry_eq_foldl, mapMax_eq_foldl]
   simp only [getElem_map]

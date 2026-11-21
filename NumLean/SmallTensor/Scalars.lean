@@ -24,6 +24,7 @@ its own family of representations (`Rs` is an `outParam` of `R`), so there is no
   code as at the floats, and `toReal_det`, `toReal_perm`, `toReal_dot`, `toReal_cross`
   (`SmallTensor/LinAlgLemmas.lean`) compare the result with the specification at `ℝ`.
   `IEEEBinary.toRat` is the exact rational value of any float.
+* `instSmallTensorOpsInt`: the integers on `Array ℤ`, for the integer vectors of the kernel language.
 * `instSmallTensorOpsAdaptiveFloat`: exact arithmetic in `AdaptiveFloat F`, an `Array` of packed
   values (the entries have variable size); `DetLemmas` proves its determinant exact.
 -/
@@ -53,6 +54,11 @@ noncomputable instance instSmallTensorOpsReal : SmallTensorOps ℝ (fun s => Fin
 /-- The exact rational family: `Array ℚ` storage. -/
 instance instSmallTensorOpsRat : SmallTensorOps ℚ (fun s => SmallTensor.Packed (Array ℚ) s.numel) :=
   SmallTensor.packedOps (Array ℚ)
+
+/-- Small tensors of integers (the mathematical integers): `Array ℤ` storage. The values of the type `int[n]`
+of the kernel language (`Kernel/IR/Basic.lean`, `Ty.iarr`). -/
+instance instSmallTensorOpsInt : SmallTensorOps ℤ (fun s => SmallTensor.Packed (Array ℤ) s.numel) :=
+  SmallTensor.packedOps (Array ℤ)
 
 /-- Tensors of `AdaptiveFloat F`: an `Array` of packed values. -/
 instance instSmallTensorOpsAdaptiveFloat {F : Type} {n : ℕ} [ByteRepr F n] [NeZero n] :

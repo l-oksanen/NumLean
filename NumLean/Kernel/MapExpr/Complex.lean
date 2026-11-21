@@ -5,24 +5,24 @@ public import NumLean.Scalar.ROps
 public import Mathlib.Data.Fin.VecNotation
 
 /-!
-# Complex kernel expressions
+# Complex map expressions
 
-`ComplexKernelExpr R K nvar nrparam ncparam` is the complex counterpart of `KernelExpr`
-(`Kernel/Expr.lean`): an expression tree over a real scalar type `R` and a complex scalar type `K`
+`ComplexMapExpr R K nvar nrparam ncparam` is the complex counterpart of `MapExpr`
+(`Kernel/MapExpr/Basic.lean`): an expression tree over a real scalar type `R` and a complex scalar type `K`
 (`[RCOps R K]`) with `nvar` complex input elements, `nrparam` captured real scalars and `ncparam`
 captured complex scalars. A complex map like `fun z => RCOps.cabs z` goes from `K` to `R`, which
-`KernelExpr` (one type) cannot express, so the tree has two sorts, defined in one `mutual` block:
+`MapExpr` (one type) cannot express, so the tree has two sorts, defined in one `mutual` block:
 
-* `ComplexKernelExpr`, the complex sort: `var`, `param`, `lit`, `add`, `sub`, `mul`, `div`, `neg`,
+* `ComplexMapExpr`, the complex sort: `var`, `param`, `lit`, `add`, `sub`, `mul`, `div`, `neg`,
   `conj`, and the crossing `make` (two real subtrees);
-* `RealKernelExpr`, the real sort: `param`, `lit` and the real constructors of `KernelExpr`, and the
+* `RealMapExpr`, the real sort: `param`, `lit` and the real constructors of `MapExpr`, and the
   crossings `re`, `im`, `cabs` (one complex subtree each).
 
 There is no real `var`: every input is complex and its real part is `re (var i)`.
 
-`ComplexKernelExpr.eval` and `RealKernelExpr.eval` (a `mutual` pair) give the meaning in terms of
-`ROps R` and `RCOps R K`; `IsComplexKernel`, `IsRealKernel` and their unary/binary variants state
-that a tree computes a given function. Like `KernelExpr`, the trees are total by construction
+`ComplexMapExpr.eval` and `RealMapExpr.eval` (a `mutual` pair) give the meaning in terms of
+`ROps R` and `RCOps R K`; `IsComplexMap`, `IsRealMap` and their unary/binary variants state
+that a tree computes a given function. Like `MapExpr`, the trees are total by construction
 (`Fin`-indexed `var` and `param`), only real and complex scalars occur, and there are no element
 indices, array reads or `cexp`/`clog`/trigonometry.
 
@@ -31,12 +31,12 @@ indices, array reads or `cexp`/`clog`/trigonometry.
 parameters, a real one in `rparams` and a complex one in `cparams`, whatever their values; a closed
 compound is one parameter of its own type (`RCOps.cabs c` is one real parameter, and `c` is not
 collected; `RCOps.make s t` is one complex parameter). The matching is structural, as for
-`KernelExpr`, and kernels compile under `fun c =>` and `do` (see `Kernel/Compile.lean`). The errors are
-pinned by `Tests/Kernel/ComplexKernelExpr.lean`.
+`MapExpr`, and kernels compile under `fun c =>` and `do` (see `Kernel/MapExpr/Compile.lean`). The errors are
+pinned by `Tests/Kernel/ComplexMapExpr.lean`.
 
-The equations of the two `eval`s at each constructor and `isComplexKernel₁_iff`,
-`isRealKernel₁_iff` are in `Kernel/ComplexExprLemmas.lean`; the tactic `compile_kernel` is in
-`Kernel/Compile.lean`.
+The equations of the two `eval`s at each constructor and `isComplexMap₁_iff`,
+`isRealMap₁_iff` are in `Kernel/MapExpr/ComplexLemmas.lean`; the tactic `compile_map` is in
+`Kernel/MapExpr/Compile.lean`.
 -/
 
 @[expose] public section
@@ -48,96 +48,96 @@ mutual
 /-- A complex-valued expression over `nvar` complex input elements, `nrparam` real parameters and
 `ncparam` complex parameters, with real scalar type `R` and complex scalar type `K`.
 
-No `BEq` or `Hashable` instance is derived on purpose, for the same reason as `KernelExpr`:
+No `BEq` or `Hashable` instance is derived on purpose, for the same reason as `MapExpr`:
 `Float` `==` identifies `-0` and `0` and makes NaN unequal to itself, so a cache of compiled kernels
 must key on the printed C string, not on the tree. -/
-inductive ComplexKernelExpr (R K : Type) (nvar nrparam ncparam : Nat) : Type where
+inductive ComplexMapExpr (R K : Type) (nvar nrparam ncparam : Nat) : Type where
   /-- The `i`-th (complex) input element. -/
-  | var (i : Fin nvar) : ComplexKernelExpr R K nvar nrparam ncparam
+  | var (i : Fin nvar) : ComplexMapExpr R K nvar nrparam ncparam
   /-- The `i`-th captured complex scalar parameter. -/
-  | param (i : Fin ncparam) : ComplexKernelExpr R K nvar nrparam ncparam
+  | param (i : Fin ncparam) : ComplexMapExpr R K nvar nrparam ncparam
   /-- A literal complex constant `c`. -/
-  | lit (c : K) : ComplexKernelExpr R K nvar nrparam ncparam
+  | lit (c : K) : ComplexMapExpr R K nvar nrparam ncparam
   /-- Addition, `+` of `K`. -/
-  | add (a b : ComplexKernelExpr R K nvar nrparam ncparam) :
-      ComplexKernelExpr R K nvar nrparam ncparam
+  | add (a b : ComplexMapExpr R K nvar nrparam ncparam) :
+      ComplexMapExpr R K nvar nrparam ncparam
   /-- Subtraction, `-` of `K`. -/
-  | sub (a b : ComplexKernelExpr R K nvar nrparam ncparam) :
-      ComplexKernelExpr R K nvar nrparam ncparam
+  | sub (a b : ComplexMapExpr R K nvar nrparam ncparam) :
+      ComplexMapExpr R K nvar nrparam ncparam
   /-- Multiplication, `*` of `K`. -/
-  | mul (a b : ComplexKernelExpr R K nvar nrparam ncparam) :
-      ComplexKernelExpr R K nvar nrparam ncparam
+  | mul (a b : ComplexMapExpr R K nvar nrparam ncparam) :
+      ComplexMapExpr R K nvar nrparam ncparam
   /-- Division, `/` of `K`. -/
-  | div (a b : ComplexKernelExpr R K nvar nrparam ncparam) :
-      ComplexKernelExpr R K nvar nrparam ncparam
+  | div (a b : ComplexMapExpr R K nvar nrparam ncparam) :
+      ComplexMapExpr R K nvar nrparam ncparam
   /-- Negation, unary `-` of `K`. -/
-  | neg (a : ComplexKernelExpr R K nvar nrparam ncparam) :
-      ComplexKernelExpr R K nvar nrparam ncparam
+  | neg (a : ComplexMapExpr R K nvar nrparam ncparam) :
+      ComplexMapExpr R K nvar nrparam ncparam
   /-- Complex conjugation, `star` of `K`. -/
-  | conj (a : ComplexKernelExpr R K nvar nrparam ncparam) :
-      ComplexKernelExpr R K nvar nrparam ncparam
+  | conj (a : ComplexMapExpr R K nvar nrparam ncparam) :
+      ComplexMapExpr R K nvar nrparam ncparam
   /-- The complex number with real part `a` and imaginary part `b`, `RCOps.make`. -/
-  | make (a b : RealKernelExpr R K nvar nrparam ncparam) :
-      ComplexKernelExpr R K nvar nrparam ncparam
+  | make (a b : RealMapExpr R K nvar nrparam ncparam) :
+      ComplexMapExpr R K nvar nrparam ncparam
   deriving Repr
 
 /-- The real sort of a complex kernel: a real-valued expression over the same inputs and
-parameters as `ComplexKernelExpr R K nvar nrparam ncparam`. It has no `var`: an input element is
+parameters as `ComplexMapExpr R K nvar nrparam ncparam`. It has no `var`: an input element is
 complex, and its real part is `re (var i)`. -/
-inductive RealKernelExpr (R K : Type) (nvar nrparam ncparam : Nat) : Type where
+inductive RealMapExpr (R K : Type) (nvar nrparam ncparam : Nat) : Type where
   /-- The `i`-th captured real scalar parameter. -/
-  | param (i : Fin nrparam) : RealKernelExpr R K nvar nrparam ncparam
+  | param (i : Fin nrparam) : RealMapExpr R K nvar nrparam ncparam
   /-- A literal real constant `c`. -/
-  | lit (c : R) : RealKernelExpr R K nvar nrparam ncparam
+  | lit (c : R) : RealMapExpr R K nvar nrparam ncparam
 
   /-- Addition, `+` of `R`. -/
-  | add (a b : RealKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | add (a b : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- Subtraction, `-` of `R`. -/
-  | sub (a b : RealKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | sub (a b : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- Multiplication, `*` of `R`. -/
-  | mul (a b : RealKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | mul (a b : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- Division, `/` of `R`. -/
-  | div (a b : RealKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | div (a b : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- `-` of `R` (`Neg`). -/
-  | neg (a : RealKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | neg (a : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- `ROps.abs`. -/
-  | abs (a : RealKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | abs (a : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- `ROps.sqrt`. -/
-  | sqrt (a : RealKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | sqrt (a : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- `ROps.exp`. -/
-  | exp (a : RealKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | exp (a : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- `ROps.log`. -/
-  | log (a : RealKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | log (a : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- `ROps.sin`. -/
-  | sin (a : RealKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | sin (a : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- `ROps.cos`. -/
-  | cos (a : RealKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | cos (a : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- Minimum, `ROps.min`. -/
-  | min (a b : RealKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | min (a b : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- Maximum, `ROps.max`. -/
-  | max (a b : RealKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | max (a b : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- Real part, `RCOps.re`. -/
-  | re (a : ComplexKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | re (a : ComplexMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- Imaginary part, `RCOps.im`. -/
-  | im (a : ComplexKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | im (a : ComplexMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- Modulus, `RCOps.cabs`. -/
-  | cabs (a : ComplexKernelExpr R K nvar nrparam ncparam) :
-      RealKernelExpr R K nvar nrparam ncparam
+  | cabs (a : ComplexMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   deriving Repr
 
 end
@@ -148,7 +148,7 @@ mutual
 
 /-- The value of the complex tree `k` at the input elements `vars` and the parameters `rparams`
 (real) and `cparams` (complex). -/
-def ComplexKernelExpr.eval (k : ComplexKernelExpr R K nvar nrparam ncparam)
+def ComplexMapExpr.eval (k : ComplexMapExpr R K nvar nrparam ncparam)
     (vars : Fin nvar → K) (rparams : Fin nrparam → R) (cparams : Fin ncparam → K) : K :=
   match k with
   | .var i => vars i
@@ -164,7 +164,7 @@ def ComplexKernelExpr.eval (k : ComplexKernelExpr R K nvar nrparam ncparam)
 
 /-- The value of the real tree `k` at the input elements `vars` and the parameters `rparams`
 (real) and `cparams` (complex). -/
-def RealKernelExpr.eval (k : RealKernelExpr R K nvar nrparam ncparam)
+def RealMapExpr.eval (k : RealMapExpr R K nvar nrparam ncparam)
     (vars : Fin nvar → K) (rparams : Fin nrparam → R) (cparams : Fin ncparam → K) : R :=
   match k with
   | .param i => rparams i
@@ -190,35 +190,35 @@ end
 
 /-- The complex tree `k`, with the parameters `rparams` and `cparams`, computes the function `f` of
 the input elements: `k.eval vars rparams cparams = f vars` for every `vars`. Kept a plain `def`
-(not an `abbrev`), like `IsKernel`. -/
-def IsComplexKernel
-    (k : ComplexKernelExpr R K nvar nrparam ncparam) (rparams : Fin nrparam → R)
+(not an `abbrev`), like `IsMap`. -/
+def IsComplexMap
+    (k : ComplexMapExpr R K nvar nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : (Fin nvar → K) → K) : Prop :=
   ∀ vars, k.eval vars rparams cparams = f vars
 
-/-- `IsComplexKernel` for a unary function `f : K → K` of the single input element. -/
-def IsComplexKernel₁
-    (k : ComplexKernelExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
+/-- `IsComplexMap` for a unary function `f : K → K` of the single input element. -/
+def IsComplexMap₁
+    (k : ComplexMapExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : K → K) : Prop :=
-  IsComplexKernel k rparams cparams fun vars => f (vars 0)
+  IsComplexMap k rparams cparams fun vars => f (vars 0)
 
-/-- `IsComplexKernel` for a binary function `f : K → K → K` of the two input elements. -/
-def IsComplexKernel₂
-    (k : ComplexKernelExpr R K 2 nrparam ncparam) (rparams : Fin nrparam → R)
+/-- `IsComplexMap` for a binary function `f : K → K → K` of the two input elements. -/
+def IsComplexMap₂
+    (k : ComplexMapExpr R K 2 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : K → K → K) : Prop :=
-  IsComplexKernel k rparams cparams fun vars => f (vars 0) (vars 1)
+  IsComplexMap k rparams cparams fun vars => f (vars 0) (vars 1)
 
 /-- The real tree `k`, with the parameters `rparams` and `cparams`, computes the real-valued
 function `f` of the (complex) input elements. -/
-def IsRealKernel
-    (k : RealKernelExpr R K nvar nrparam ncparam) (rparams : Fin nrparam → R)
+def IsRealMap
+    (k : RealMapExpr R K nvar nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : (Fin nvar → K) → R) : Prop :=
   ∀ vars, k.eval vars rparams cparams = f vars
 
-/-- `IsRealKernel` for a function `f : K → R` of the single input element. -/
-def IsRealKernel₁
-    (k : RealKernelExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
+/-- `IsRealMap` for a function `f : K → R` of the single input element. -/
+def IsRealMap₁
+    (k : RealMapExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (f : K → R) : Prop :=
-  IsRealKernel k rparams cparams fun vars => f (vars 0)
+  IsRealMap k rparams cparams fun vars => f (vars 0)
 
 end NumLean

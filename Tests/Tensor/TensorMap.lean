@@ -4,7 +4,7 @@ public import NumLean
 public meta import NumLean
 
 /-! The user API `Tensor.map`, `Tensor.zipWith`, `Tensor.mapMax` and `Tensor.mapSum`
-(`NumLean/Tensor/Operations.lean`): the kernel and its proof are inferred by `compile_kernel`, at
+(`NumLean/Tensor/Operations.lean`): the kernel and its proof are inferred by `compile_map`, at
 `Float64`, `Float32` and `ℝ`. -/
 
 @[expose] public section
@@ -125,7 +125,7 @@ def sampleMat64 : Float64^[2, 3] := ⊞[[0.5, -1.25, 3.0], [0.0, 7.5, 2.25]]
 
 /-! ### Under binders, with `let`/`have`-bound captures
 
-`compile_kernel` runs after the elaborator has closed the binders of the body (`fun`, `do` loops,
+`compile_map` runs after the elaborator has closed the binders of the body (`fun`, `do` loops,
 `have`, `let`); these forms must elaborate, including a `let`-bound capture (the errors
 `unsupported term vars 0` and `unsupported term t` must not occur). -/
 
@@ -205,8 +205,8 @@ end Generic
 -- stores the exponentials first.
 #guard bits8 sample8.softmax == bits8 (softmaxShape sample8)
 
-/-- The proof filled by `compile_kernel` has the type `IsKernel₁ k params f`, so the laws rewrite
-after `unfold`, which needs the proof to have the type `IsKernel₁ k params f` and not the unfolded
+/-- The proof filled by `compile_map` has the type `IsMap₁ k params f`, so the laws rewrite
+after `unfold`, which needs the proof to have the type `IsMap₁ k params f` and not the unfolded
 `∀ vars, …` type. -/
 example (x : Float64^[5]) :
     maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[(0 : Fin 5)] := by
@@ -222,7 +222,7 @@ example (x : Float64^[8]) (c : Float64) (i : Fin 8) : (mapUnderFun x c)[i] = x[i
   rw [Tensor.Lemmas.getElem_map]
 
 /-- Point-free functions: `x.map ROps.exp` and `x.zipWith ROps.max y` (the point-free form that
-`compile_kernel` accepts, see its docstring in `NumLean/Kernel/Compile.lean`). -/
+`compile_map` accepts, see its docstring in `NumLean/Kernel/MapExpr/Compile.lean`). -/
 def mapPointFree (x : Float64^[5]) : Float64^[5] := x.map ROps.exp
 
 def zipPointFree (x y : Float64^[5]) : Float64^[5] := x.zipWith ROps.max y

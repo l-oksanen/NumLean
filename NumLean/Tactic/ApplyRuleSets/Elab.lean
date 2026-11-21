@@ -110,7 +110,7 @@ meta def evalApplyRuleSets : Tactic := fun stx => do
     let ctx : Context := { config := cfg, rulesets, explicitRules, erased }
     let (proof?, _) ← (applyRuleSets { ruleName := Name.anonymous } goalType).run ctx |>.run {}
     -- The search telescopes the goal (`forallTelescopeReducing` unfolds definitions such as
-    -- `IsKernel₁`), so the proof's inferred type is the unfolded one. The hint gives it the goal's
+    -- `IsMap₁`), so the proof's inferred type is the unfolded one. The hint gives it the goal's
     -- own type, so that terms using the proof stay type correct at reducible transparency
     -- (`rw` and `simp` after `unfold` of a definition whose body uses the proof).
     match proof? with

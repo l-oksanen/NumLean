@@ -8,7 +8,7 @@ public meta import Tests.Util
 /-! The generic `ComplexTensorKernelOps` instance (a table over `ArrayType.tensorMap`, `tensorZip`,
 `tensorMapMax`, `tensorMapSum`, `NumLean/Interface/Host/Internal/TensorKernel.lean`) at
 `Buffer Complex64`, called through the class
-(`ComplexTensorKernelOps.tensorMap (Ks := Buffer Complex64) …`, trees by `compile_kernel`), bit for
+(`ComplexTensorKernelOps.tensorMap (Ks := Buffer Complex64) …`, trees by `compile_map`), bit for
 bit (`Float64.toBits` of `re` and `im`; of the result for the real-valued reductions) against
 
 * the `Vector` specifications (`Vector.tensorMap`, `Vector.tensorZip`, `Vector.tensorSum` of the
@@ -66,41 +66,41 @@ def bitsOfArr (x : Array Complex64) : Array (UInt64 × UInt64) :=
 /-- `z * z + conj z`. -/
 def f1 (z : Complex64) : Complex64 := z * z + star z
 
-def k1 : ComplexKernelExpr Float64 Complex64 1 0 0 :=
+def k1 : ComplexMapExpr Float64 Complex64 1 0 0 :=
   .add (.mul (.var 0) (.var 0)) (.conj (.var 0))
 
-theorem hk1 : IsComplexKernel₁ k1 ![] ![] f1 := by
+theorem hk1 : IsComplexMap₁ k1 ![] ![] f1 := by
   unfold f1 k1
-  compile_kernel
+  compile_map
 
 /-- `z * conj w + z`. -/
 def f2 (z w : Complex64) : Complex64 := z * star w + z
 
-def k2 : ComplexKernelExpr Float64 Complex64 2 0 0 :=
+def k2 : ComplexMapExpr Float64 Complex64 2 0 0 :=
   .add (.mul (.var 0) (.conj (.var 1))) (.var 0)
 
-theorem hk2 : IsComplexKernel₂ k2 ![] ![] f2 := by
+theorem hk2 : IsComplexMap₂ k2 ![] ![] f2 := by
   unfold f2 k2
-  compile_kernel
+  compile_map
 
 /-- The modulus. -/
 def g1 (z : Complex64) : Float64 := RCOps.cabs z
 
-def kg1 : RealKernelExpr Float64 Complex64 1 0 0 := .cabs (.var 0)
+def kg1 : RealMapExpr Float64 Complex64 1 0 0 := .cabs (.var 0)
 
-theorem hkg1 : IsRealKernel₁ kg1 ![] ![] g1 := by
+theorem hkg1 : IsRealMap₁ kg1 ![] ![] g1 := by
   unfold g1 kg1
-  compile_kernel
+  compile_map
 
 /-- The squared modulus, `re z * re z + im z * im z`. -/
 def g2 (z : Complex64) : Float64 := RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z
 
-def kg2 : RealKernelExpr Float64 Complex64 1 0 0 :=
+def kg2 : RealMapExpr Float64 Complex64 1 0 0 :=
   .add (.mul (.re (.var 0)) (.re (.var 0))) (.mul (.im (.var 0)) (.im (.var 0)))
 
-theorem hkg2 : IsRealKernel₁ kg2 ![] ![] g2 := by
+theorem hkg2 : IsRealMap₁ kg2 ![] ![] g2 := by
   unfold g2 kg2
-  compile_kernel
+  compile_map
 
 /-! ### Checks -/
 

@@ -12,7 +12,7 @@ The example `fun v => 2 * ROps.sin v + ROps.exp v` through `Tensor.map` at `Floa
 (and `Tensor.mapSum` of `ROps.exp (v - m)`), checked on the final IR of the module that defines the
 kernel (`NumLean.CodegenCheck`):
 
-* no `KernelExpr` value is built anywhere in the family (the function and its `_spec`/`_redArg`
+* no `MapExpr` value is built anywhere in the family (the function and its `_spec`/`_redArg`
   copies): the host runs `f` and ignores the tree;
 * there is no closure application (`app`) and no partial application (`pap`), and no float is boxed
   or unboxed: `f` is specialized into the loops, which call `Float.sin`/`Float.exp` directly;
@@ -49,7 +49,7 @@ run_meta do
     -- Cold calls: sizing the fresh buffer of the shared case, once per call outside the loops.
     assertHotPath decl (allow := ["Nat.shiftRight", "Nat.mul"])
     -- No tree, in the function or its `_spec`/`_redArg` copies.
-    assertIRLacks decl ["KernelExpr"] (family := true)
+    assertIRLacks decl ["MapExpr"] (family := true)
     -- The loops call the scalar `sin` and `exp` directly.
     assertIRHas decl ["Float.sin", "Float.exp"] (family := true)
     -- Both paths of `Buffer.mapInPlace` are specialized loops: in place and fresh memory.
@@ -62,7 +62,7 @@ run_meta do
 run_meta do
   -- The reduction has nothing cold at all.
   assertHotPath ``mapSumExp
-  assertIRLacks ``mapSumExp ["KernelExpr"] (family := true)
+  assertIRLacks ``mapSumExp ["MapExpr"] (family := true)
   assertIRHas ``mapSumExp ["Float.exp", "Float.sub", "Float.add"] (family := true)
 
 end NumLean.Tests.TensorKernelIR

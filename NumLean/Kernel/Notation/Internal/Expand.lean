@@ -1,0 +1,579 @@
+module
+
+public import NumLean.Kernel.Notation.Internal.Elab
+public meta import NumLean.Kernel.Notation.Internal.Elab
+public meta import Lean
+
+/-!
+# The front end of the kernel notation: kernels and kernel functions
+
+Not needed to use the notation. `expandKernel` is the IR term of a `kernel%`, `expandKernelFn` the declaration of
+a `kernel_fn`. `Elab.fnTable` finds the kernel functions and primitives a body calls, `Elab.addKernelInfo` adds
+the info nodes of the editor (hover, go-to-definition, references), and `Elab.relBufs` and `Elab.desugarRelLoops`
+turn relation inputs and the loops over their rows into ordinary buffers and loops.
+-/
+
+public meta section
+
+namespace NumLean.KernelLang
+
+open NumLean.Tensor
+
+open Lean
+open Elab in
+/-- The IR term of a kernel, with what the editor needs. -/
+def expandKernel (stx : Syntax) : KM Term := do
+  match stx with
+  | `(kernel% $ps:kparam* $[[$bs?,*]]? $[: $out?]? $[@[$axes?,*]]? => $body:kseq) =>
+    let mut params : Array (Name × MTy) := #[]
+    let mut paramIds : Array Nat := #[]
+    for p in ps do
+      match p with
+      | `(kparam| ($xs* : $ty)) =>
+        let τ ← parseTy ty
+        for x in xs do
+          if params.any (·.1 == x.getId) then Macro.throwErrorAt x s!"parameter '{x.getId}' is declared twice"
+          params := params.push (x.getId, τ)
+          let id ← newBinder x x.getId τ
+          modify fun s => { s with iface := s.iface.push id }
+          paramIds := paramIds.push id
+      | _ => Macro.throwUnsupported
+    let mut bufs : Array (Name × MTy) := #[]
+    let mut bufIds : Array Nat := #[]
+    let mut bufRanks : Array Nat := #[]
+    -- the names of extents and of the launch indices: immutable `int` locals bound before the body
+    let mut prelude : Array (Ident × Term) := #[]
+    if let some bs := bs? then
+      for b in bs.getElems do
+        match b with
+        | `(kbuf| $x:ident $[[$dims?,*]]? $[: $ty?]?) =>
+          let dimNames : Array Ident := match dims? with
+            | some ds => ds.getElems
+            | none => #[]
+          bufRanks := bufRanks.push (if dimNames.isEmpty then 1 else dimNames.size)
+          for (d, k) in dimNames.zipIdx do
+            -- a name that starts with `_` only counts the axis: no local, no kernel argument
+            unless d.getId.toString.startsWith "_" do
+              prelude := prelude.push (d, ← `(NumLean.KernelLang.Expr.dim $(← varTerm bufs.size) $(quote k)))
+          let τ ← match ty? with
+            | some ty => parseTy ty
+            | none => pure MTy.real
+          match τ with
+          | .real | .vec _ | .mat _ _ | .int | .uint _ => pure ()
+          | τ => Macro.throwErrorAt b s!"a buffer of {tyName τ} is not supported: its elements are real, real[n], \
+              real[m, n], int, u32 or u64"
+          bufs := bufs.push (x.getId, τ)
+          let id ← newBinder x x.getId τ true
+          modify fun s => { s with iface := s.iface.push id }
+          bufIds := bufIds.push id
+        | _ => Macro.throwUnsupported
+    let outTy ← match out? with
+      | some ty => parseTy ty
+      | none => pure MTy.real
+    match outTy with
+    -- an integer vector is the result of the destination body of an accumulate kernel (`AccKernel`)
+    | .real | .vec _ | .mat _ _ | .ivec _ => pure ()
+    | τ => Macro.throwError s!"an output of {tyName τ} is not supported: its elements are real, real[n] or real[m, n]"
+    if let some axes := axes? then
+      let axes := axes.getElems
+      let r := axes.size
+      let mut idxs : Array (Ident × Term) := #[]
+      for (ax, k) in axes.zipIdx do
+        match ax with
+        | `(kaxis| $i:ident < $n:ident) =>
+          unless n.getId.toString.startsWith "_" do
+            prelude := prelude.push (n, ← `(NumLean.KernelLang.Expr.odim $(quote k)))
+          idxs := idxs.push (i, ← `(NumLean.KernelLang.Expr.gaxis $(quote r) $(quote k)))
+        | _ => Macro.throwUnsupported
+      prelude := prelude ++ idxs
+    let mut sc : Scope :=
+      { params := params, bufs := bufs, paramIds := paramIds, bufIds := bufIds, bufRanks := bufRanks }
+    for (x, _) in prelude do
+      if (findLocal sc x.getId).isSome || params.any (·.1 == x.getId) || bufs.any (·.1 == x.getId) then
+        Macro.throwErrorAt x s!"'{x.getId}' is declared twice"
+      let id ← newBinder x x.getId .int
+      sc := { sc with locals := sc.locals.push (x.getId, .int, false), localIds := sc.localIds.push id }
+    let ptys ← params.mapM fun (_, τ) => tyTerm τ
+    let btys ← bufs.mapM fun (_, τ) => tyTerm τ
+    let body ← anfSeq body
+    let mut bodyT ← elabBody sc outTy body (seqItems body).toList
+    for (_, e) in prelude.reverse do
+      bodyT ← `(NumLean.KernelLang.Body.letMut $e $bodyT)
+    `(({ sig := { params := [$ptys,*], bufs := [$btys,*] }, body := $bodyT } : NumLean.KernelLang.Kernel $(← tyTerm outTy)))
+  | _ => Macro.throwUnsupported
+
+open Elab in
+/-- The body of a kernel function as a statement: the statements of the body, then the result is written into
+the destination `dest` (a local of the caller, below the locals of the function). -/
+partial def Elab.elabFnBody (sc : Scope) (out : MTy) (dest : Term) (ref : Syntax) :
+    List (TSyntax `kstmt) → KM Term
+  | [] => Macro.throwErrorAt ref "the implementation must end with 'return e'"
+  | s :: rest =>
+    match s with
+    | `(kstmt| return $e) => do
+      unless rest.isEmpty do Macro.throwErrorAt s "'return' must be the last statement"
+      `(NumLean.KernelLang.Stmt.assign $(← thereN sc.locals.size dest) $(← elabChecked sc e out))
+    | `(kstmt| kcall% $r:ident := $f:ident($as,*)) => do
+      let (sc', call) ← elabCall sc r f as.getElems
+      `(NumLean.KernelLang.Stmt.letMut (NumLean.KernelLang.Expr.zeroOf _)
+          (NumLean.KernelLang.Stmt.seq $call $(← elabFnBody sc' out dest s rest)))
+    | `(kstmt| let mut $x:ident $[: $ty?]? := $e) => do
+      let (sc', e') ← elabLet sc x ty? e
+      `(NumLean.KernelLang.Stmt.letMut $e' $(← elabFnBody sc' out dest s rest))
+    | `(kstmt| let $x:ident $[: $ty?]? := $e) => do
+      let (sc', e') ← elabLet sc x ty? e false
+      `(NumLean.KernelLang.Stmt.letMut $e' $(← elabFnBody sc' out dest s rest))
+    | _ => do `(NumLean.KernelLang.Stmt.seq $(← elabStmt sc s) $(← elabFnBody sc out dest s rest))
+
+open Elab in
+/-- The definition that `kernel_fn` declares. -/
+def expandKernelFn (stx : Syntax) : KM Syntax :=
+  match stx with
+  | `($[$doc?:docComment]? kernel_fn $name:ident $sbs:kfnStatic* $ps:kparam* : $out where
+      $f1:kfnField $spec:term
+      $f2:kfnField $body:kseq
+      $f3:kfnField $proof:term) => do
+    -- the static parameters are the binders of the definition
+    let bs : Array (TSyntax ``Lean.Parser.Term.bracketedBinder) ← sbs.mapM fun b =>
+      match b with
+      | `(kfnStatic| {$xs* : $ty}) => `(bracketedBinder| {$xs* : $ty})
+      | `(kfnStatic| [$ty]) => `(bracketedBinder| [$ty])
+      | _ => Macro.throwUnsupported
+    let fieldName (f : TSyntax ``kfnField) : MacroM Name :=
+      match f with
+      | `(kfnField| $x:ident :=) => pure x.getId
+      | _ => Macro.throwUnsupported
+    unless (← fieldName f1) == `spec && (← fieldName f2) == `impl && (← fieldName f3) == `correct do
+      Macro.throwErrorAt stx "the fields of a kernel function are 'spec', 'impl' and 'correct', in this order"
+    let mut args : Array (Ident × MTy) := #[]
+    for p in ps do
+      match p with
+      | `(kparam| ($xs* : $ty)) =>
+        let τ ← parseTy ty
+        for x in xs do args := args.push (x, τ)
+      | _ => Macro.throwUnsupported
+    let outTy ← parseTy out
+    let tys ← args.mapM fun (_, τ) => tyTerm τ
+    let xs := mkIdent `xs
+    let d := mkIdent `d
+    -- argument number `i` of the nested tuple `xs`
+    let proj (i : Nat) : MacroM Term := do
+      let mut t : Term ← `($xs)
+      for _ in [0:i] do t ← `(($t).2)
+      `(($t).1)
+    -- in the implementation the arguments are locals of the caller
+    let mut sc : Scope := {}
+    for (x, τ) in args do
+      sc := { sc with fnArgs := sc.fnArgs.push (x.getId, ← `($x), τ) }
+    let body ← anfSeq body
+    let implBody ← elabFnBody sc outTy d body (seqItems body).toList
+    let mut impl : Term := implBody
+    let mut specT : Term := spec
+    for ((x, _), i) in args.zipIdx.reverse do
+      impl ← `(let $x := $(← proj i); $impl)
+      specT ← `(let $x := $(← proj i); $specT)
+    let nameStr : Term := Syntax.mkStrLit name.getId.toString
+    `($[$doc?:docComment]? def $name $bs* : NumLean.KernelLang.KFun [$tys,*] $(← tyTerm outTy) :=
+        { name := $nameStr
+          spec := fun $xs => $specT
+          impl := fun $xs $d => $impl
+          correct := $proof })
+  | _ => Macro.throwUnsupported
+
+open Lean.Elab Lean.Elab.Term Lean.Meta in
+/-- The identifiers that are called in the kernel notation of `stx`. -/
+partial def Elab.callHeads (stx : Syntax) (acc : Array Ident := #[]) : Array Ident :=
+  match stx with
+  | .node _ _ args =>
+    let acc := match (⟨stx⟩ : TSyntax `kexpr) with
+      | `(kexpr| $f:ident($_,*)) => acc.push f
+      | _ => acc
+    args.foldl (fun acc a => Elab.callHeads a acc) acc
+  | _ => acc
+
+open Lean.Elab Lean.Elab.Term Lean.Meta in
+/-- The functions that the kernel notation of `stx` calls and that are Lean values in scope: for `f : Prim args
+ret` or `f : KFun args ret`, whether it is a primitive, and the kind of `ret` (the dimensions are left as holes:
+Lean finds them when it elaborates the IR). Names that are not such values are left out (the macro reports them). -/
+def Elab.fnTable (stx : Syntax) : TermElabM (Array (Name × Bool × Elab.MTy × Term) × Array (Name × Name)) := do
+  let mut out : Array (Name × Bool × Elab.MTy × Term) := #[]
+  let mut decls : Array (Name × Name) := #[]
+  let hole : Term ← `(_)
+  for f in Elab.callHeads stx do
+    if out.any (·.1 == f.getId) then continue
+    if let .str .anonymous fn := f.getId then
+      if Elab.builtinNames.contains fn then continue
+    -- the name as written, then in the library namespace
+    let lib : Ident := mkIdentFrom f (`NumLean.KernelLang.KFun ++ f.getId)
+    let look (g : Ident) : TermElabM (Option (Bool × Elab.MTy × Option Name)) := do
+      try
+        -- a lookup only: it must leave no information for the editor (the name as written may be another Lean
+        -- function, such as NumLean's `transpose`, and go-to-definition would lead there)
+        withoutModifyingState <| withEnableInfoTree false do
+          let e ← elabTerm g none
+          let t ← whnf (← instantiateMVars (← inferType e))
+          let isPrim := t.getAppFn.isConstOf ``NumLean.KernelLang.Prim
+          if !(isPrim || t.getAppFn.isConstOf ``NumLean.KernelLang.KFun) then pure none
+          else
+            let ret ← whnf t.getAppArgs[1]!
+            let kind : Option Elab.MTy ← match ret.getAppFn.constName? with
+              | some ``NumLean.KernelLang.Ty.real => pure (some .real)
+              | some ``NumLean.KernelLang.Ty.int => pure (some .int)
+              | some ``NumLean.KernelLang.Ty.bool => pure (some .bool)
+              | some ``NumLean.KernelLang.Ty.iarr => do
+                let sh ← whnf ret.appArg!
+                match sh.getAppFn.constName? with
+                | some ``NumLean.HTuple.leaf => pure (some (.ivec hole))
+                | _ => pure none
+              | some ``NumLean.KernelLang.Ty.uint => do
+                let b ← whnf ret.appArg!
+                if b.isConstOf ``Bool.true then pure (some (.uint true))
+                else if b.isConstOf ``Bool.false then pure (some (.uint false))
+                else pure none
+              | some ``NumLean.KernelLang.Ty.arr => do
+                let sh ← whnf ret.appArg!
+                match sh.getAppFn.constName? with
+                | some ``NumLean.HTuple.leaf => pure (some (.vec hole))
+                | some ``NumLean.HTuple.prod => pure (some (.mat hole hole))
+                | _ => pure none
+              | _ => pure none
+            pure (kind.map fun k => (isPrim, k, e.getAppFn.constName?))
+      catch _ => pure none
+    let mut r := (← look f).map fun x => (x, (f : Term))
+    if r.isNone then r := (← look lib).map fun x => (x, (lib : Term))
+    let lib2 : Ident := mkIdentFrom f (`NumLean.KernelLang.Lib ++ f.getId)
+    if r.isNone then r := (← look lib2).map fun x => (x, (lib2 : Term))
+    if let some ((isPrim, k, decl?), callee) := r then
+      out := out.push (f.getId, isPrim, k, callee)
+      if let some decl := decl? then decls := decls.push (f.getId, decl)
+  return (out, decls)
+
+open Lean.Elab Lean.Elab.Term Lean.Meta in
+/-- The display type of a kernel type. -/
+def Elab.hoverType : Elab.MTy → TermElabM Lean.Expr
+  | .uint true => return mkConst ``Hover.u64
+  | .uint false => return mkConst ``Hover.u32
+  | .ivec n => return mkApp (mkConst ``Hover.ivec) (← elabTerm n (mkConst ``Nat))
+  | .real => return mkConst ``Hover.real
+  | .int => return mkConst ``Hover.int
+  | .bool => return mkConst ``Hover.bool
+  | .vec n => return mkApp (mkConst ``Hover.vec) (← elabTerm n (mkConst ``Nat))
+  | .mat m n =>
+    return mkApp2 (mkConst ``Hover.mat) (← elabTerm m (mkConst ``Nat)) (← elabTerm n (mkConst ``Nat))
+
+open Lean.Elab Lean.Elab.Term Lean.Meta in
+/-- Info nodes for the editor: every kernel variable is a local with its display type (so hover, go-to-definition,
+find references and rename work), and every built-in name refers to its documented definition. The locals exist
+only while the nodes are made; they do not occur in the kernel's term. -/
+partial def Elab.addKernelInfo (info : Elab.KInfo) : TermElabM Unit :=
+  go 0 #[]
+where
+  go (i : Nat) (fvs : Array Lean.Expr) : TermElabM Unit := do
+    if h : i < info.binders.size then
+      let (stx, n, τ, isBuf) := info.binders[i]
+      let ty ← Elab.hoverType τ
+      let ty := if isBuf then mkApp (mkConst ``Hover.buffer) ty else ty
+      withLocalDeclD n ty fun fv => do
+        addLocalVarInfo stx fv
+        -- a parameter or a buffer is part of the signature: it counts as used
+        if info.iface.contains i then addTermInfo' stx fv
+        go (i + 1) (fvs.push fv)
+    else
+      for (stx, id) in info.uses do
+        if let some fv := fvs[id]? then addTermInfo' stx fv
+      for (stx, n) in info.builtins do
+        addTermInfo' stx (← mkConstWithFreshMVarLevels n)
+
+/-- The relations among the buffers of a kernel header: the name and the number of slots `s`. -/
+def Elab.relBufs (bs : Array (TSyntax `NumLean.KernelLang.kbuf)) : Array (Name × Term) :=
+  bs.filterMap fun b => match b with
+    | `(kbuf| $x:ident : rel[$s]) => some (x.getId, s)
+    | _ => none
+
+/-- `for (e, a) in r[i] do body` and `for p@(e, a) in r[i] do body` as the loop over the items of the row. -/
+partial def Elab.desugarRelLoops (rels : Array (Name × Term)) (stx : Syntax) : MacroM Syntax :=
+  stx.replaceM fun s => match s with
+    | `(kstmt| for ($e:ident, $a:ident) in $r:ident[$i] do $body) => loop none e a r i body
+    | `(kstmt| for $p:ident@($e:ident, $a:ident) in $r:ident[$i] do $body) => loop (some p) e a r i body
+    | `(kstmt| for ($js,*) in grid[$ms,*]($es,*) do $body) => gridLoop s js.getElems ms.getElems es.getElems body
+    | _ => return none
+where
+  /-- `for (j₀, …) in grid[m₀, …](e₀, …) do body` is one `if` on the bounds of the coordinates; in its branch the
+  coordinates get their names (all computed before any is bound, so a coordinate may mention an outer variable with
+  the name of another). -/
+  gridLoop (ref : Syntax) (js : Array Ident) (ms es : Array (TSyntax `kexpr)) (body : TSyntax `NumLean.KernelLang.kseq) :
+      MacroM (Option Syntax) := do
+    unless js.size == ms.size && js.size == es.size do
+      Macro.throwErrorAt ref s!"a grid loop needs as many names ({js.size}) as extents ({ms.size}) and coordinates ({es.size})"
+    let body' : TSyntax `NumLean.KernelLang.kseq := ⟨← Elab.desugarRelLoops rels body⟩
+    let ss : Array (TSyntax `kstmt) := match body' with
+      | `(kseq| $[$ss]*) => ss
+      | _ => #[]
+    let mut tmps : Array (TSyntax `kstmt) := #[]
+    let mut names : Array (TSyntax `kstmt) := #[]
+    let mut cond : Option (TSyntax `kexpr) := none
+    for k in [0:js.size] do
+      let t := mkIdentFrom js[k]! (Name.mkSimple s!"_g_{js[k]!.getId}")
+      let e : TSyntax `kexpr := ⟨← Elab.desugarRelLoops rels es[k]!⟩
+      let m : TSyntax `kexpr := ⟨← Elab.desugarRelLoops rels ms[k]!⟩
+      tmps := tmps.push (← `(kstmt| let $t:ident := $e))
+      names := names.push (← `(kstmt| let $(js[k]!):ident := $t:ident))
+      let c ← `(kexpr| $e >= 0 && $e < $m)
+      cond := some (← match cond with
+        | some c0 => `(kexpr| $c0 && $c)
+        | none => pure c)
+    let some guard := cond | Macro.throwErrorAt ref "a grid loop needs at least one axis"
+    let seq ← `(kseq| $[$(tmps ++ names ++ ss)]*)
+    let out ← `(kstmt| if $guard then $seq)
+    return some out
+  loop (p? : Option Ident) (e a r : Ident) (i : TSyntax `kexpr) (body : TSyntax `NumLean.KernelLang.kseq) :
+      MacroM (Option Syntax) := do
+    let some (_, sl) := rels.find? (·.1 == r.getId)
+      | Macro.throwErrorAt r s!"'{r.getId}' is not a relation: declare it in the header as '{r.getId} : rel[s]'"
+    let ptr := mkIdentFrom r (r.getId ++ `ptr)
+    let items := mkIdentFrom r (r.getId ++ `items)
+    let q := mkIdentFrom e (Name.mkSimple s!"_q_{e.getId}")
+    let body' : TSyntax `NumLean.KernelLang.kseq := ⟨← Elab.desugarRelLoops rels body⟩
+    let i' : TSyntax `kexpr := ⟨← Elab.desugarRelLoops rels i⟩
+    let ss : Array (TSyntax `kstmt) := match body' with
+      | `(kseq| $[$ss]*) => ss
+      | _ => #[]
+    -- with a name for the item it is loaded once; without, the two components are computed from the load
+    let heads ← match p? with
+      | some p => do
+        pure #[← `(kstmt| let $p:ident := $items:ident[$q:ident]),
+          ← `(kstmt| let $e:ident := $p:ident / ↑($sl)), ← `(kstmt| let $a:ident := $p:ident % ↑($sl))]
+      | none => do
+        pure #[← `(kstmt| let $e:ident := $items:ident[$q:ident] / ↑($sl)),
+          ← `(kstmt| let $a:ident := $items:ident[$q:ident] % ↑($sl))]
+    let all := heads ++ ss
+    let seq ← `(kseq| $[$all]*)
+    let out ← `(kstmt| for $q:ident in [$ptr:ident[$i'] : $ptr:ident[$i' + 1]] do $seq)
+    return some out
+
+/-! ### Work-group programs -/
+
+/-- A name of the work-group IR (`Launch/WorkGroup.lean`, which is defined after the notation): resolved where the
+notation is used. -/
+def Elab.wname (n : Name) : Ident := mkIdent (`KernelLang ++ n)
+
+
+/-- Whether a statement list has a `syncgroup`, at any depth. -/
+def Elab.hasSync (stx : Syntax) : Bool := (stx.find? (·.isOfKind ``ksync)).isSome
+
+open Elab in
+/-- The synchronised statements of a work-group program. `sc` is the scope of the code of a work item (its locals
+are the private variables), `usc` the scope of a uniform expression. -/
+partial def Elab.elabW (sc usc : Scope) : List (TSyntax `kstmt) → KM Term
+  | [] => `($(wname `WStmt.skip))
+  | s :: rest =>
+    match s with
+    | `(kstmt| syncgroup) => elabW sc usc rest
+    | `(kstmt| for $i:ident in [$lo : $hi] do $body) =>
+      if hasSync body then do
+        -- a loop of the whole group: uniform bounds, the counter is a parameter of the code inside
+        let lo' ← elabChecked usc lo .int
+        let hi' ← elabChecked usc hi .int
+        let id ← newBinder i i.getId .int
+        let sc' := { sc with params := sc.params.insertIdx! 2 (i.getId, .int), paramIds := sc.paramIds.insertIdx! 2 id }
+        let usc' := { usc with params := usc.params.insertIdx! 1 (i.getId, .int), paramIds := usc.paramIds.insertIdx! 1 id }
+        let body' ← elabW sc' usc' (seqItems body).toList
+        let rest' ← elabW sc usc rest
+        `($(wname `WStmt.seq) ($(wname `WStmt.forRange) $lo' $hi' $body') $rest')
+      else step sc usc (s :: rest)
+    | `(kstmt| if $_ then $t $[else $e?]?) =>
+      if hasSync t || (e?.map (hasSync ·)).getD false then
+        Macro.throwErrorAt s "'syncgroup' under a condition: a step ends for the whole group, not for some work items"
+      else step sc usc (s :: rest)
+    | `(kstmt| for% $a:ident in [$z:num : $n] do $body) =>
+      if hasSync body then do
+        -- a staged loop of the whole group: its iterations one after the other, the counter known when the
+        -- kernel is built
+        unless z.getNat == 0 do Macro.throwErrorAt z "a staged loop starts at 0: for% a in [0:d] do …"
+        let id ← newBinder a a.getId .int
+        let sc' := { sc with staged := sc.staged.push (a.getId, a, id) }
+        let usc' := { usc with staged := usc.staged.push (a.getId, a, id) }
+        let body' ← elabW sc' usc' (seqItems body).toList
+        let rest' ← elabW sc usc rest
+        `($(wname `WStmt.seq) ($(wname `WStmt.seqOf) (List.ofFn fun ($a : Fin $n) => $body')) $rest')
+      else step sc usc (s :: rest)
+    | _ => step sc usc (s :: rest)
+where
+  /-- One step: the statements up to the next `syncgroup` or loop of the group. Its declarations become private
+  variables, declared before the step (so that they live on after it) and assigned where they are written. -/
+  step (sc usc : Scope) (ss : List (TSyntax `kstmt)) : KM Term := do
+    let isEnd (s : TSyntax `kstmt) : Bool :=
+      match s with
+      | `(kstmt| syncgroup) => true
+      | `(kstmt| for $_:ident in [$_ : $_] do $body) => hasSync body
+      | `(kstmt| for% $_:ident in [$_:num : $_] do $body) => hasSync body
+      | _ => false
+    let seg := ss.takeWhile (!isEnd ·)
+    let rest := ss.dropWhile (!isEnd ·)
+    let letOf (s : TSyntax `kstmt) : Option (Ident × Option (TSyntax `kty) × TSyntax `kexpr × Bool) :=
+      match s with
+      | `(kstmt| let mut $x:ident $[: $ty?]? := $e) => some (x, ty?, e, true)
+      | `(kstmt| let $x:ident $[: $ty?]? := $e) => some (x, ty?, e, false)
+      | _ => none
+    -- the types of the declarations, in order (a throwaway elaboration: nothing is recorded)
+    let saved ← get
+    let mut scT := sc
+    let mut tys : Array MTy := #[]
+    for s in seg do
+      if let some (x, ty?, e, isMut) := letOf s then
+        let (sc', _) ← elabLet scT x ty? e isMut
+        scT := sc'
+        tys := tys.push sc'.locals.back!.2.1
+    set saved
+    -- all of them are locals of the step from its beginning, hidden until their declaration is reached
+    let n := tys.size
+    let mut scAll := sc
+    for k in [0:n] do
+      scAll := { scAll with locals := scAll.locals.push (Name.mkSimple s!"_undeclared_{k}", tys[k]!, false),
+                            localIds := scAll.localIds.push 0 }
+    let base := sc.locals.size
+    let mut cur := scAll
+    let mut stmts : Array Term := #[]
+    let mut run : Array (TSyntax `kstmt) := #[]
+    let mut k := 0
+    for s in seg do
+      match letOf s with
+      | some (x, _, e, isMut) =>
+        unless run.isEmpty do
+          stmts := stmts.push (← elabStmts cur run.toList)
+          run := #[]
+        let e' ← elabChecked cur e tys[k]!
+        let id ← newBinder x x.getId tys[k]!
+        cur := { cur with locals := cur.locals.set! (base + k) (x.getId, tys[k]!, isMut),
+                          localIds := cur.localIds.set! (base + k) id }
+        stmts := stmts.push (← `(NumLean.KernelLang.Stmt.assign $(← varTerm (n - 1 - k)) $e'))
+        k := k + 1
+      | none => run := run.push s
+    unless run.isEmpty do stmts := stmts.push (← elabStmts cur run.toList)
+    let mut stepT : Term ← `(NumLean.KernelLang.Stmt.skip)
+    for t in stmts.reverse do
+      stepT ← if t == stmts.back! then pure t else `(NumLean.KernelLang.Stmt.seq $t $stepT)
+    let restT ← Elab.elabW cur usc rest
+    let mut out : Term ← `($(wname `WStmt.seq) ($(wname `WStmt.step) $stepT) $restT)
+    for _ in [0:n] do
+      out ← `($(wname `WStmt.letMut) (NumLean.KernelLang.Expr.zeroOf _) $out)
+    return out
+
+open Elab in
+/-- The IR term of a work-group program with the axes `axes` (the name of the local index and the extent), with
+what the editor needs. -/
+def expandWorkgroupCore (l : Syntax) (ps : Array (TSyntax ``kparam)) (bs : Array (TSyntax ``kbuf))
+    (os : Array Ident) (shs : Array (TSyntax ``kshared)) (axes : Array (Ident × Term)) (gs? : Option (Array Ident))
+    (body : TSyntax ``kseq) : KM Term := do
+  let r := axes.size
+  unless 1 ≤ r && r ≤ 3 do Macro.throwErrorAt l "a work-group has one, two or three axes"
+  let gnames : Array Ident := match gs? with
+    | some gs => gs
+    | none => (Array.range r).map fun j => mkIdentFrom l (Name.mkSimple s!"_grp{j}")
+  unless gnames.size == r do
+    Macro.throwErrorAt l s!"the grid of groups has the axes of the work-group: {r} names after 'groups'"
+  let mut params : Array (Name × MTy) := #[]
+  let mut paramIds : Array Nat := #[]
+  for p in ps do
+    match p with
+    | `(kparam| ($xs* : $ty)) =>
+      let τ ← parseTy ty
+      for x in xs do
+        if params.any (·.1 == x.getId) then Macro.throwErrorAt x s!"parameter '{x.getId}' is declared twice"
+        params := params.push (x.getId, τ)
+        let id ← newBinder x x.getId τ
+        modify fun s => { s with iface := s.iface.push id }
+        paramIds := paramIds.push id
+    | _ => Macro.throwUnsupported
+  let mut bufs : Array (Name × MTy) := #[]
+  let mut bufIds : Array Nat := #[]
+  for b in bs do
+    match b with
+    | `(kbuf| $x:ident $[: $ty?]?) =>
+      let τ ← match ty? with
+        | some ty => parseTy ty
+        | none => pure MTy.real
+      bufs := bufs.push (x.getId, τ)
+      let id ← newBinder x x.getId τ true
+      modify fun s => { s with iface := s.iface.push id }
+      bufIds := bufIds.push id
+    | _ => Macro.throwErrorAt b "the axes of an input are not available in a work-group program yet: write 'x' or 'x : ty'"
+  let mut outs : Array (Name × MTy) := #[]
+  let mut outIds : Array Nat := #[]
+  for o in os do
+    outs := outs.push (o.getId, .real)
+    let id ← newBinder o o.getId .real true
+    modify fun s => { s with iface := s.iface.push id }
+    outIds := outIds.push id
+  let mut shared : Array (Name × MTy) := #[]
+  let mut sharedIds : Array Nat := #[]
+  let mut sizes : Array Term := #[]
+  for sh in shs do
+    match sh with
+    | `(kshared| $x:ident[$n] $[: $ty?]?) =>
+      let τ ← match ty? with
+        | some ty => parseTy ty
+        | none => pure MTy.real
+      match τ with
+      | .real | .vec _ | .mat _ _ => pure ()
+      | τ => Macro.throwErrorAt sh s!"a shared array of {tyName τ} is not supported: its elements are real, real[n] or real[m, n]"
+      shared := shared.push (x.getId, τ)
+      sizes := sizes.push n
+      let id ← newBinder x x.getId τ true
+      modify fun s => { s with iface := s.iface.push id }
+      sharedIds := sharedIds.push id
+    | _ => Macro.throwUnsupported
+  -- the local index and the group index are parameters of the code of a work item
+  let lidId ← newBinder Syntax.missing `lid .int
+  let grpId ← newBinder Syntax.missing `group .int
+  modify fun s => { s with iface := s.iface.push lidId |>.push grpId }
+  -- the indices of the group along the axes are the first parameters of the body
+  let mut gax : Array (Name × MTy) := #[]
+  let mut gaxIds : Array Nat := #[]
+  for g in gnames do
+    let id ← newBinder g g.getId .int
+    modify fun s => { s with iface := s.iface.push id }
+    gax := gax.push (g.getId, .int)
+    gaxIds := gaxIds.push id
+  -- the local indices are the first private variables: the axis `0` is the innermost
+  let mut lax : Array (Name × MTy × Bool) := #[]
+  let mut laxIds : Array Nat := #[]
+  for (x, _) in axes.reverse do
+    let id ← newBinder x x.getId .int
+    modify fun s => { s with iface := s.iface.push id }
+    lax := lax.push (x.getId, .int, false)
+    laxIds := laxIds.push id
+  let lterms := axes.map (·.2)
+  let sc : Scope :=
+    { params := #[(`lid, .int), (`group, .int)] ++ gax ++ params, paramIds := #[lidId, grpId] ++ gaxIds ++ paramIds
+      locals := lax, localIds := laxIds, group := some (← `($(wname `axesSize) [$lterms,*]))
+      bufs := shared ++ bufs, bufIds := sharedIds ++ bufIds, bufRanks := (shared ++ bufs).map fun _ => 1
+      outs := shared ++ outs, outIds := sharedIds ++ outIds }
+  let usc : Scope :=
+    { params := #[(`group, .int)] ++ gax ++ params, paramIds := #[grpId] ++ gaxIds ++ paramIds
+      bufs := bufs, bufIds := bufIds, bufRanks := bufs.map fun _ => 1 }
+  let ptys ← params.mapM fun (_, τ) => tyTerm τ
+  let btys ← bufs.mapM fun (_, τ) => tyTerm τ
+  let otys ← outs.mapM fun (_, τ) => tyTerm τ
+  let stys ← shared.mapM fun (_, τ) => tyTerm τ
+  let bodyT ← Elab.elabW sc usc (seqItems body).toList
+  `(({ sig := { params := [$ptys,*], bufs := [$btys,*], outs := [$otys,*] }
+       shared := [$stys,*], ssize := [$sizes,*], laxes := [$lterms,*], body := $bodyT } : $(wname `WKernel)))
+
+open Elab in
+/-- The IR term of a work-group program, with what the editor needs. -/
+def expandWorkgroup (stx : Syntax) : KM Term := do
+  match stx with
+  | `(workgroup% $ps:kparam* [$bs,*] -> [$os,*] $[shared [$shs?,*]]? items [$axs,*] $[groups [$gs?,*]]? => $body:kseq) =>
+    let axes ← axs.getElems.mapM fun a => match a with
+      | `(kwaxis| $x:ident < $n) => pure (x, n)
+      | _ => Macro.throwErrorAt a "an axis of a work-group is 'name < extent'"
+    expandWorkgroupCore stx ps bs.getElems os.getElems ((shs?.map (·.getElems)).getD #[]) axes
+      (gs?.map (·.getElems)) body
+  | `(workgroup% $ps:kparam* [$bs,*] -> [$os,*] $[shared [$shs?,*]]? items $l:term $[groups [$gs?,*]]? => $body:kseq) =>
+    -- one axis without a name
+    expandWorkgroupCore stx ps bs.getElems os.getElems ((shs?.map (·.getElems)).getD #[])
+      #[(mkIdentFrom l `_lid0, l)] (gs?.map (·.getElems)) body
+  | _ => Macro.throwUnsupported
+
+end NumLean.KernelLang

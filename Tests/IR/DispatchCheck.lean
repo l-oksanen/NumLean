@@ -140,7 +140,7 @@ public meta def checkDispatchShape (decl formula : Lean.Name) (passesFunction : 
       throwError "{decl}: the dispatch has no branch {ctor}:\n{redArg}"
   -- the size rule: one `Nat.decLt` against a closed constant, no `Nat.pow` per call
   let calls := calleesOf (← bodyOf target)
-  let isKernel (c : Lean.Name) : Bool := containsStr c.toString ".spec_"
+  let isMap (c : Lean.Name) : Bool := containsStr c.toString ".spec_"
   let isClosed (c : Lean.Name) : Bool := containsStr c.toString "._closed_"
   -- a formula that is generic in the entry type is called through its specialised copy; a closed constant
   -- is not a call of it, even when it was extracted from a copy of the formula (the compiler shares closed
@@ -177,7 +177,7 @@ public meta def checkDispatchShape (decl formula : Lean.Name) (passesFunction : 
   let isColdInstance (c : Lean.Name) : Bool :=
     coldInstances && (Lean.Meta.isInstanceCore env c || isClassConstant c)
   for c in calls do
-    unless c == ``Nat.decLt || isClosed c || isKernel c || isFormula c || sizeCalls.contains c ||
+    unless c == ``Nat.decLt || isClosed c || isMap c || isFormula c || sizeCalls.contains c ||
         isColdInstance c do
       throwError "{decl}: unexpected call {c}:\n{main}"
   match firstCaseAlts (← bodyOf target) with

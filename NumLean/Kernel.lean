@@ -1,38 +1,17 @@
 module
 
-public import NumLean.Kernel.CExpr
-public import NumLean.Kernel.Compile
-public meta import NumLean.Kernel.Compile
-public import NumLean.Kernel.ComplexCExpr
-public import NumLean.Kernel.ComplexExpr
-public import NumLean.Kernel.ComplexExprLemmas
-public import NumLean.Kernel.Expr
-public import NumLean.Kernel.ExprLemmas
-public import NumLean.Kernel.Internal.Compile.ComplexRules
-public meta import NumLean.Kernel.Internal.Compile.ComplexRules
-public import NumLean.Kernel.Internal.Compile.Meta
-public import NumLean.Kernel.Internal.Compile.Rules
-public meta import NumLean.Kernel.Internal.Compile.Rules
-public import NumLean.Kernel.Internal.Compile.Tactic
-public meta import NumLean.Kernel.Internal.Compile.Tactic
-public import NumLean.Kernel.Internal.Register
+public import NumLean.Kernel.IR
+public import NumLean.Kernel.Lib
+public import NumLean.Kernel.MapExpr
+public import NumLean.Kernel.Notation
 
 /-!
-# Kernel expressions
+# Kernel: expressions and programs that a backend runs as one kernel
 
-Bundles `KernelExpr` (`Kernel/Expr.lean`), its C printer (`Kernel/CExpr.lean`) and the
-`compile_kernel` tactic (`Kernel/Compile.lean`, `Kernel/Internal/Register.lean`), and the two-sorted complex
-kernel expression `ComplexKernelExpr`/`RealKernelExpr` (`Kernel/ComplexExpr.lean`) with its C printer
-(`Kernel/ComplexCExpr.lean`) and its `compile_kernel` rules (`Kernel/Internal/Compile/ComplexRules.lean`).
-
-The `public meta import`s of `Kernel/Compile.lean` and of `Kernel/Internal/Compile/{Tactic,Rules,ComplexRules}.lean` are what let
-`compile_kernel` run in the modules that import this one: the tactic's rule procedures
-(`KernelExpr.compileLit`, `KernelExpr.compileUnsupported`, `ComplexKernelExpr.compileLit`, …) run in
-a module only if it meta-imports their module, directly or through a `public meta import` like this
-one. Callers of `compile_kernel` therefore import `NumLean.Kernel` or `NumLean`.
-
-The meta helpers that the rule procedures of the two modules share (`KernelExpr.kernelParam?`,
-`kernelLit?`, `throwKernelUnsupported`, `collectKernelParams`) are in `Kernel/Internal/Compile/Meta.lean`.
+* `Kernel/MapExpr/`: the expression of an element-wise map (`MapExpr`, `ComplexMapExpr`), found from a lambda by
+  the tactic `compile_map`; `Tensor.map` and the classes of `Interface/TensorKernel.lean` take it. It is below
+  `Tensor/` in the import order.
+* `Kernel/IR/`, `Kernel/Notation/`, `Kernel/Lib/`: the kernel language (namespace `NumLean.KernelLang`): a typed
+  tree per kernel with a meaning in every model, written with `kernel%`. The plan of the port from NumLeanKernel
+  is `ai/notes/kernel_port_plan.md`.
 -/
-
-@[expose] public section

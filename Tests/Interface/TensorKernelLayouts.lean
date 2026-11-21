@@ -83,21 +83,21 @@ def bitsOfVec {n : Nat} (x : _root_.Vector Float n) : Array UInt64 :=
 /-- `2 * sin v + exp v`. -/
 def f1 (v : Float) : Float := 2 * ROps.sin v + ROps.exp v
 
-def k1 : KernelExpr Float 1 0 := .add (.mul (.lit 2) (.sin (.var 0))) (.exp (.var 0))
+def k1 : MapExpr Float 1 0 := .add (.mul (.lit 2) (.sin (.var 0))) (.exp (.var 0))
 
-theorem hk1 : IsKernel₁ k1 ![] f1 := by
+theorem hk1 : IsMap₁ k1 ![] f1 := by
   unfold f1 k1
-  compile_kernel
+  compile_map
 
 /-- `max a (3 * b) + sin a`. -/
 def f2 (a b : Float) : Float := ROps.max a (3 * b) + ROps.sin a
 
-def k2 : KernelExpr Float 2 0 :=
+def k2 : MapExpr Float 2 0 :=
   .add (.max (.var 0) (.mul (.lit 3) (.var 1))) (.sin (.var 0))
 
-theorem hk2 : IsKernel₂ k2 ![] f2 := by
+theorem hk2 : IsMap₂ k2 ![] f2 := by
   unfold f2 k2
-  compile_kernel
+  compile_map
 
 /-! ### Checks -/
 

@@ -1,12 +1,12 @@
 module
 
 public import Init.Data.Float.Float32
-public import NumLean.Kernel.CExpr
+public import NumLean.Kernel.MapExpr.C
 
 /-!
 # C spelling of `Float32` kernels
 
-The `KernelCNames` table of C99 `float` for `KernelExpr.toCExpr`, with exact hexadecimal literals
+The `MapCNames` table of C99 `float` for `MapExpr.toCExpr`, with exact hexadecimal literals
 (suffix `f`).
 -/
 
@@ -16,10 +16,10 @@ namespace NumLean
 
 /-- `x` as a C99 hexadecimal floating constant (exact, `float`, suffix `f`). -/
 def Float32.toCHexLiteral (x : Float32) : String :=
-  KernelCNames.cHexFloatLiteral 8 23 "f" x.toBits.toNat
+  MapCNames.cHexFloatLiteral 8 23 "f" x.toBits.toNat
 
-/-- The C99 `float` names for `KernelExpr.toCExpr`. -/
-def KernelCNames.cFloat32 : KernelCNames Float32 where
+/-- The C99 `float` names for `MapExpr.toCExpr`. -/
+def MapCNames.cFloat32 : MapCNames Float32 where
   lit := Float32.toCHexLiteral
   abs := "fabsf"
   sqrt := "sqrtf"

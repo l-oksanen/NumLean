@@ -2,8 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean
-public meta import NumLean.Kernel.Expr
-public meta import NumLean.Kernel.ExprLemmas
+public meta import NumLean.Kernel.MapExpr.Basic
+public meta import NumLean.Kernel.MapExpr.BasicLemmas
 public meta import NumLean.Tensor.Operations
 public meta import NumLean.Tensor.OperationsLemmas
 public meta import NumLean.Scalar.Model

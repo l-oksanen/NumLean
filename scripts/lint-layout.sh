@@ -21,7 +21,7 @@
 #       - a file named `*Lemmas.lean`, and a file under a folder `*Lemmas/`, `Bridge/` or
 #         `Instances/`;
 #       - the files that are tier 2 without that naming (EXPLICIT_TIER2 below): `Algebra/Equiv`,
-#         `Loop/Range/Iso`, `Interface/Spec/TensorAlgebraFoldl`, `Kernel/CExpr`, `Kernel/ComplexCExpr`,
+#         `Loop/Range/Iso`, `Interface/Spec/TensorAlgebraFoldl`, `Kernel/MapExpr/C`, `Kernel/MapExpr/ComplexC`,
 #         `SmallTensor/RealSpec`, `Storage/HasFlatRepr/Lawful`, `Scalar/AdaptiveFloat/Spec`,
 #         `Scalar/DoubleDouble/Spec`.
 #   * Tier 1: every other file of a tiered topic, so also `Interface/Spec/*` (except the lemma
@@ -92,7 +92,7 @@ my @TOPICS = qw(Algebra Scalar Rounding Index Loop Storage Interface Kernel Tens
 my %TIERED = map { $_ => 1 } @TOPICS;
 my %EXPLICIT_TIER2 = map { $_ => 1 } qw(
     Algebra/Equiv.lean Loop/Range/Iso.lean Interface/Spec/TensorAlgebraFoldl.lean
-    Kernel/CExpr.lean Kernel/ComplexCExpr.lean
+    Kernel/MapExpr/C.lean Kernel/MapExpr/ComplexC.lean
     SmallTensor/RealSpec.lean Storage/HasFlatRepr/Lawful.lean Scalar/AdaptiveFloat/Spec.lean
     Scalar/DoubleDouble/Spec.lean);
 my $TIER1_LIMIT = 1000;

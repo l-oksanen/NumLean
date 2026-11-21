@@ -2,35 +2,35 @@ module
 
 public import NumLean
 public meta import NumLean.Scalar.Model
-public meta import NumLean.Kernel.Expr
-public meta import NumLean.Kernel.ExprLemmas
-public meta import NumLean.Kernel.CExpr
+public meta import NumLean.Kernel.MapExpr.Basic
+public meta import NumLean.Kernel.MapExpr.BasicLemmas
+public meta import NumLean.Kernel.MapExpr.C
 public meta import NumLean.Scalar.Internal.Float64.CNames
 public meta import NumLean.Scalar.Internal.Float32.CNames
 public meta import NumLean.Scalar.Float32
 
 @[expose] public section
 
-namespace NumLean.Tests.KernelExpr
+namespace NumLean.Tests.MapExpr
 
 open NumLean
 
 /-- The hand-built tree for `2 * sin v + exp v`. -/
-def sinExpTree : KernelExpr Float64 1 0 :=
+def sinExpTree : MapExpr Float64 1 0 :=
   .add (.mul (.lit 2) (.sin (.var 0))) (.exp (.var 0))
 
 #guard sinExpTree.eval ![0.5] ![] == 2 * ROps.sin (0.5 : Float64) + ROps.exp (0.5 : Float64)
 
 example (m : ℝ) :
-    IsKernel₁ (.add (.var 0) (.param 0) : KernelExpr ℝ 1 1) ![m] (fun v : ℝ => v + m) := by
-  rw [isKernel₁_iff]
+    IsMap₁ (.add (.var 0) (.param 0) : MapExpr ℝ 1 1) ![m] (fun v : ℝ => v + m) := by
+  rw [isMap₁_iff]
   intro v
   simp
 
 example (c : ℝ) :
-    IsKernel₂ (.max (.var 0) (.mul (.var 1) (.param 0)) : KernelExpr ℝ 2 1) ![c]
+    IsMap₂ (.max (.var 0) (.mul (.var 1) (.param 0)) : MapExpr ℝ 2 1) ![c]
       (fun a b : ℝ => ROps.max a (b * c)) := by
-  rw [isKernel₂_iff]
+  rw [isMap₂_iff]
   intro a b
   simp
 
@@ -55,38 +55,38 @@ example (c : ℝ) :
 
 /-! ### Printed trees -/
 
-#guard sinExpTree.toCExpr KernelCNames.cFloat64 == "((0x1p+1 * sin(v0)) + exp(v0))"
+#guard sinExpTree.toCExpr MapCNames.cFloat64 == "((0x1p+1 * sin(v0)) + exp(v0))"
 
-#guard (KernelExpr.max (.var 0) (.mul (.var 1) (.param 0)) : KernelExpr Float32 2 1).toCExpr
-    KernelCNames.cFloat32 == "fmaxf(v0, (v1 * p0))"
+#guard (MapExpr.max (.var 0) (.mul (.var 1) (.param 0)) : MapExpr Float32 2 1).toCExpr
+    MapCNames.cFloat32 == "fmaxf(v0, (v1 * p0))"
 
 /-- A tree using every constructor. -/
-def allTree : KernelExpr Float64 2 1 :=
+def allTree : MapExpr Float64 2 1 :=
   .min (.max (.add (.var 0) (.param 0)) (.sub (.var 1) (.lit 0.5)))
     (.abs (.sqrt (.exp (.log (.sin (.cos (.neg (.div (.mul (.var 0) (.var 1)) (.lit 2)))))))))
 
-#guard allTree.toCExpr KernelCNames.cFloat64 ==
+#guard allTree.toCExpr MapCNames.cFloat64 ==
   "fmin(fmax((v0 + p0), (v1 - 0x1p-1)), fabs(sqrt(exp(log(sin(cos((-((v0 * v1) / 0x1p+1)))))))))"
 
-/-! ### The `compile_kernel` ruleset -/
+/-! ### The `compile_map` ruleset -/
 
 open NumLean.Tactic.ApplyRuleSets
 
-example : IsKernel₁ (.add (.sin (.var 0)) (.exp (.var 0)) : KernelExpr Float64 1 0) ![]
+example : IsMap₁ (.add (.sin (.var 0)) (.exp (.var 0)) : MapExpr Float64 1 0) ![]
     (fun v : Float64 => ROps.sin v + ROps.exp v) := by
-  apply_rulesets [compile_kernel]
+  apply_rulesets [compile_map]
 
-example : IsKernel₂ (.max (.var 0) (.abs (.var 1)) : KernelExpr Float32 2 0) ![]
+example : IsMap₂ (.max (.var 0) (.abs (.var 1)) : MapExpr Float32 2 0) ![]
     (fun a b : Float32 => ROps.max a (ROps.abs b)) := by
-  apply_rulesets [compile_kernel]
+  apply_rulesets [compile_map]
 
-/-- The tree that `compile_kernel` finds for a closed unary function `f` (no captured scalars). -/
-def compiledClosed₁ {K : Type} [ROps K] (f : K → K) {k : KernelExpr K 1 0}
-    (_h : IsKernel₁ k ![] f := by compile_kernel) : KernelExpr K 1 0 := k
+/-- The tree that `compile_map` finds for a closed unary function `f` (no captured scalars). -/
+def compiledClosed₁ {K : Type} [ROps K] (f : K → K) {k : MapExpr K 1 0}
+    (_h : IsMap₁ k ![] f := by compile_map) : MapExpr K 1 0 := k
 
-/-- The tree that `compile_kernel` finds for a closed binary function `f`. -/
-def compiledClosed₂ {K : Type} [ROps K] (f : K → K → K) {k : KernelExpr K 2 0}
-    (_h : IsKernel₂ k ![] f := by compile_kernel) : KernelExpr K 2 0 := k
+/-- The tree that `compile_map` finds for a closed binary function `f`. -/
+def compiledClosed₂ {K : Type} [ROps K] (f : K → K → K) {k : MapExpr K 2 0}
+    (_h : IsMap₂ k ![] f := by compile_map) : MapExpr K 2 0 := k
 
 example : compiledClosed₁ (fun v : Float64 => ROps.sin v + ROps.exp v) =
     .add (.sin (.var 0)) (.exp (.var 0)) := rfl
@@ -108,14 +108,14 @@ example : compiledClosed₂ (fun a b : Float64 => ROps.min a b / (a + b)) =
 example : compiledClosed₂ (fun a b : ℝ => ROps.max a (ROps.abs b) * (a - b)) =
     .mul (.max (.var 0) (.abs (.var 1))) (.sub (.var 0) (.var 1)) := rfl
 
-/-! ### The `compile_kernel` tactic: literals and errors -/
+/-! ### The `compile_map` tactic: literals and errors -/
 
 #guard (compiledClosed₁ fun v : Float64 => 2 * ROps.sin v + ROps.exp v).toCExpr
-    KernelCNames.cFloat64 == "((0x1p+1 * sin(v0)) + exp(v0))"
+    MapCNames.cFloat64 == "((0x1p+1 * sin(v0)) + exp(v0))"
 
 -- `OfNat`, decimal, negative and zero literals at `Float32`; `-3` is one literal.
 #guard (compiledClosed₁ fun v : Float32 => 0.5 * v * v - 1.25 * v + (-3) / (v + 2.75) + 0).toCExpr
-    KernelCNames.cFloat32 ==
+    MapCNames.cFloat32 ==
   "(((((0x1p-1f * v0) * v0) - (0x1.4p+0f * v0)) + ((-0x1.8p+1f) / (v0 + 0x1.6p+1f))) + 0x0p+0f)"
 
 example : compiledClosed₁ (fun v : Float64 => -2.5 * v) = .mul (.lit (-2.5)) (.var 0) := rfl
@@ -126,54 +126,54 @@ example : compiledClosed₁ (fun v : ℝ => 2 * v + 2.5) = .add (.mul (.lit 2) (
 example : compiledClosed₂ (fun a b : ℝ => ROps.max a (-2.5 * b) - 0) =
     .sub (.max (.var 0) (.mul (.lit (-2.5)) (.var 1))) (.lit 0) := rfl
 
-/-- The unsupported `if` makes `compile_kernel` fail (and it does not close the goal by `h`). -/
-example (k : KernelExpr Float64 1 0)
-    (h : IsKernel₁ k ![] fun v : Float64 => if v < 0 then -v else v) :
-    IsKernel₁ k ![] fun v : Float64 => if v < 0 then -v else v := by
-  fail_if_success compile_kernel
+/-- The unsupported `if` makes `compile_map` fail (and it does not close the goal by `h`). -/
+example (k : MapExpr Float64 1 0)
+    (h : IsMap₁ k ![] fun v : Float64 => if v < 0 then -v else v) :
+    IsMap₁ k ![] fun v : Float64 => if v < 0 then -v else v := by
+  fail_if_success compile_map
   exact h
 
-/- The error names the `if` subterm, with the input `v` shown as `vars 0` (the form `IsKernel₁`
+/- The error names the `if` subterm, with the input `v` shown as `vars 0` (the form `IsMap₁`
 gives it). -/
 /--
 error: could not synthesize default value for parameter '_h' using tactics
 ---
-error: compile_kernel: unsupported term
+error: compile_map: unsupported term
   if vars 0 < 0 then -vars 0 else vars 0
 Supported: the input variables, numeric literals, captured scalars (parameters), `+`, `-`, `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and `ROps.max`.
 -/
 #guard_msgs in
 example := compiledClosed₁ fun v : Float64 => 2 * (if v < 0 then -v else v)
 
-/-- `compile_kernel` proves `IsKernel₁` for a given tree. -/
-theorem sinExpTree_isKernel₁ :
-    IsKernel₁ (.add (.mul (.lit 2) (.sin (.var 0))) (.exp (.var 0)) : KernelExpr Float64 1 0) ![]
+/-- `compile_map` proves `IsMap₁` for a given tree. -/
+theorem sinExpTree_isMap₁ :
+    IsMap₁ (.add (.mul (.lit 2) (.sin (.var 0))) (.exp (.var 0)) : MapExpr Float64 1 0) ![]
       (fun v : Float64 => 2 * ROps.sin v + ROps.exp v) := by
-  compile_kernel
+  compile_map
 
 /-- A tree found by the default argument of `compiledClosed₁`. -/
-def litTree : KernelExpr Float32 1 0 :=
+def litTree : MapExpr Float32 1 0 :=
   compiledClosed₁ fun v : Float32 => 0.5 * v * v - 1.25 * v + (-3) / (v + 2.75) + 0
 
-/-- info: 'NumLean.Tests.KernelExpr.sinExpTree_isKernel₁' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'NumLean.Tests.MapExpr.sinExpTree_isMap₁' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms sinExpTree_isKernel₁
+#print axioms sinExpTree_isMap₁
 
-/-- info: 'NumLean.Tests.KernelExpr.litTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'NumLean.Tests.MapExpr.litTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms litTree
 
 /-! ### Parameters (captured scalars) -/
 
-/-- The tree and the parameters that `compile_kernel` finds for a unary function `f`. -/
-def compiled₁ {K : Type} [ROps K] (f : K → K) {nparam : Nat} {k : KernelExpr K 1 nparam}
-    {params : Fin nparam → K} (_h : IsKernel₁ k params f := by compile_kernel) :
-    KernelExpr K 1 nparam × (Fin nparam → K) := (k, params)
+/-- The tree and the parameters that `compile_map` finds for a unary function `f`. -/
+def compiled₁ {K : Type} [ROps K] (f : K → K) {nparam : Nat} {k : MapExpr K 1 nparam}
+    {params : Fin nparam → K} (_h : IsMap₁ k params f := by compile_map) :
+    MapExpr K 1 nparam × (Fin nparam → K) := (k, params)
 
-/-- The tree and the parameters that `compile_kernel` finds for a binary function `f`. -/
-def compiled₂ {K : Type} [ROps K] (f : K → K → K) {nparam : Nat} {k : KernelExpr K 2 nparam}
-    {params : Fin nparam → K} (_h : IsKernel₂ k params f := by compile_kernel) :
-    KernelExpr K 2 nparam × (Fin nparam → K) := (k, params)
+/-- The tree and the parameters that `compile_map` finds for a binary function `f`. -/
+def compiled₂ {K : Type} [ROps K] (f : K → K → K) {nparam : Nat} {k : MapExpr K 2 nparam}
+    {params : Fin nparam → K} (_h : IsMap₂ k params f := by compile_map) :
+    MapExpr K 2 nparam × (Fin nparam → K) := (k, params)
 
 /-- A captured shift. -/
 def shift : Float64 := 0.25
@@ -184,7 +184,7 @@ def scale : Float64 := 3
 /-- `fun v => ROps.exp (v - shift) / scale`: two parameters, in the order `shift, scale`. -/
 def expShiftScale := compiled₁ fun v : Float64 => ROps.exp (v - shift) / scale
 
-#guard expShiftScale.1.toCExpr KernelCNames.cFloat64 == "(exp((v0 - p0)) / p1)"
+#guard expShiftScale.1.toCExpr MapCNames.cFloat64 == "(exp((v0 - p0)) / p1)"
 
 example : expShiftScale.2 = ![shift, scale] := rfl
 
@@ -205,7 +205,7 @@ example (m s : ℝ) : (compiled₁ fun v : ℝ => ROps.exp (v - m) / s).2 = ![m,
 /-- A binary function with one parameter. -/
 def maxScaled := compiled₂ fun a b : Float64 => ROps.max a (b * scale)
 
-#guard maxScaled.1.toCExpr KernelCNames.cFloat64 == "fmax(v0, (v1 * p0))"
+#guard maxScaled.1.toCExpr MapCNames.cFloat64 == "fmax(v0, (v1 * p0))"
 
 example : maxScaled.2 = ![scale] := rfl
 
@@ -238,7 +238,7 @@ example : (compiled₁ fun v : Float64 => ROps.sin v).2 = ![] := rfl
 /--
 error: could not synthesize default value for parameter '_h' using tactics
 ---
-error: compile_kernel: unsupported term
+error: compile_map: unsupported term
   scale
 It does not depend on the inputs and is not among the parameters
   ![]
@@ -253,58 +253,58 @@ The tactic runs after the elaborator has closed the binders of the body, so a ca
 must not fail with `unsupported term vars 0` (`fun`) or `unsupported term t` (`let`). -/
 
 /-- A scalar bound by a `fun` inside the body is one parameter. -/
-def lamTree : Float64 → KernelExpr Float64 1 1 × (Fin 1 → Float64) :=
+def lamTree : Float64 → MapExpr Float64 1 1 × (Fin 1 → Float64) :=
   fun c => compiled₁ fun v : Float64 => v / c
 
-#guard (lamTree 2).1.toCExpr KernelCNames.cFloat64 == "(v0 / p0)"
+#guard (lamTree 2).1.toCExpr MapCNames.cFloat64 == "(v0 / p0)"
 
 example (c : Float64) : lamTree c = (.div (.var 0) (.param 0), ![c]) := rfl
 
 /-- A `let`-bound scalar is one parameter: the search sees `s` (tree `div (var 0) (param 0)`), the
-elaborated parameter vector is its value `![t + t]` (see the docstring of `compile_kernel`). -/
-def letTree (t : Float64) : KernelExpr Float64 1 1 × (Fin 1 → Float64) :=
+elaborated parameter vector is its value `![t + t]` (see the docstring of `compile_map`). -/
+def letTree (t : Float64) : MapExpr Float64 1 1 × (Fin 1 → Float64) :=
   let s := t + t
   compiled₁ fun v : Float64 => v / s
 
-#guard (letTree 2).1.toCExpr KernelCNames.cFloat64 == "(v0 / p0)"
+#guard (letTree 2).1.toCExpr MapCNames.cFloat64 == "(v0 / p0)"
 
 example (t : Float64) : letTree t = (.div (.var 0) (.param 0), ![t + t]) := rfl
 
 /-- A `have`-bound scalar is one parameter, kept as the variable `![s]`. -/
-def haveTree (t : Float64) : KernelExpr Float64 1 1 × (Fin 1 → Float64) :=
+def haveTree (t : Float64) : MapExpr Float64 1 1 × (Fin 1 → Float64) :=
   have s := t + t
   compiled₁ fun v : Float64 => ROps.exp (v - s)
 
-#guard (haveTree 2).1.toCExpr KernelCNames.cFloat64 == "exp((v0 - p0))"
+#guard (haveTree 2).1.toCExpr MapCNames.cFloat64 == "exp((v0 - p0))"
 
-/-- A direct `IsKernel₁` goal under a `fun` binder, with the tree and the parameters inferred. -/
-example : ∀ c : ℝ, ∃ k : KernelExpr ℝ 1 1, ∃ params, IsKernel₁ k params fun v => c * v + 1 :=
-  fun _ => ⟨_, _, by compile_kernel⟩
+/-- A direct `IsMap₁` goal under a `fun` binder, with the tree and the parameters inferred. -/
+example : ∀ c : ℝ, ∃ k : MapExpr ℝ 1 1, ∃ params, IsMap₁ k params fun v => c * v + 1 :=
+  fun _ => ⟨_, _, by compile_map⟩
 
-/-- info: 'NumLean.Tests.KernelExpr.lamTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'NumLean.Tests.MapExpr.lamTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms lamTree
 
-/-- info: 'NumLean.Tests.KernelExpr.letTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'NumLean.Tests.MapExpr.letTree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms letTree
 
-/-- `compile_kernel` proves `IsKernel₁` with a given tree and given parameters. -/
-theorem expShiftScale_isKernel₁ :
-    IsKernel₁ (.div (.exp (.sub (.var 0) (.param 0))) (.param 1) : KernelExpr Float64 1 2)
+/-- `compile_map` proves `IsMap₁` with a given tree and given parameters. -/
+theorem expShiftScale_isMap₁ :
+    IsMap₁ (.div (.exp (.sub (.var 0) (.param 0))) (.param 1) : MapExpr Float64 1 2)
       ![shift, scale] (fun v : Float64 => ROps.exp (v - shift) / scale) := by
-  compile_kernel
+  compile_map
 
-/-- info: 'NumLean.Tests.KernelExpr.expShiftScale_isKernel₁' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'NumLean.Tests.MapExpr.expShiftScale_isMap₁' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms expShiftScale_isKernel₁
+#print axioms expShiftScale_isMap₁
 
-/-- info: 'NumLean.Tests.KernelExpr.expShiftScale' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'NumLean.Tests.MapExpr.expShiftScale' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms expShiftScale
 
-/-- info: 'NumLean.Tests.KernelExpr.maxScaled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'NumLean.Tests.MapExpr.maxScaled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms maxScaled
 
-end NumLean.Tests.KernelExpr
+end NumLean.Tests.MapExpr

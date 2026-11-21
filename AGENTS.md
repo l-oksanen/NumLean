@@ -88,12 +88,36 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Interface/Spec/TensorKernel.lean`: `Vector` specifications of the kernel maps
     - `Interface/Spec/TensorScatter.lean`: `Vector` specification of the scatter-add
     - `Interface/Spec/TensorType.lean`: `Vector` specifications of the data movement
-- `Kernel/`: Kernel expressions
-  - `Kernel/Compile.lean`: The `compile_kernel` tactic
-  - `Kernel/ComplexExpr.lean`: Complex kernel expressions
-  - `Kernel/Expr.lean`: Kernel expressions
-  - `Kernel/Internal/`: tier 3, 5 files
-    - `Kernel/Internal/Compile/`: tier 3, 4 files
+- `Kernel/`: Kernel: expressions and programs that a backend runs as one kernel
+  - `Kernel/IR.lean`: IR: the kernel language and its semantics
+  - `Kernel/Lib.lean`: Lib: functions to call from kernels
+  - `Kernel/MapExpr.lean`: Map expressions: the tree of an element-wise map
+  - `Kernel/Notation.lean`: Notation: `kernel%` and `kernel_fn`
+  - `Kernel/IR/`: IR: the kernel language and its semantics
+    - `Kernel/IR/Axes.lean`: The axes of a launch as lists
+    - `Kernel/IR/Basic.lean`: The kernel IR
+    - `Kernel/IR/Builtin.lean`: The core names of the kernel language that have no counterpart in NumLean
+    - `Kernel/IR/Eval.lean`: The semantics, polymorphic in the model
+    - `Kernel/IR/Index.lean`: Multi-indices, as derived forms
+    - `Kernel/IR/Interval.lean`: Intervals of integers
+    - `Kernel/IR/KFun.lean`: Kernel functions and primitives
+    - `Kernel/IR/Matrix.lean`: Vectors and matrices: the terms the kernel notation is made of
+    - `Kernel/IR/WP.lean`: Hoare triples about statements, for Lean's `vcgen`
+  - `Kernel/Lib/`: Lib: functions to call from kernels
+    - `Kernel/Lib/Fma.lean`: Fused multiply-add
+    - `Kernel/Lib/IVec.lean`: Small arrays of integers: `int[n]`
+    - `Kernel/Lib/LinAlg.lean`: The library of kernel functions
+    - `Kernel/Lib/UInt.lean`: Unsigned integers with modular arithmetic: `u32` and `u64`
+  - `Kernel/MapExpr/`: Map expressions: the tree of an element-wise map
+    - `Kernel/MapExpr/Basic.lean`: `MapExpr`: the tree of an element-wise map of real scalars
+    - `Kernel/MapExpr/Compile.lean`: The `compile_map` tactic
+    - `Kernel/MapExpr/Complex.lean`: Complex map expressions
+    - `Kernel/MapExpr/Internal/`: tier 3, 5 files
+      - `Kernel/MapExpr/Internal/Compile/`: tier 3, 4 files
+  - `Kernel/Notation/`: Notation: `kernel%` and `kernel_fn`
+    - `Kernel/Notation/Kernel.lean`: `kernel%` and `kernel_fn`
+    - `Kernel/Notation/Syntax.lean`: The `kernel%` syntax
+    - `Kernel/Notation/Internal/`: tier 3, 2 files
 - `Loop/`: Loops: folds, ranges and the `for_all` notation
   - `Loop/Fold.lean`: Folds over a collection
   - `Loop/ForAll.lean`: `for_all` and `for_all_fast`

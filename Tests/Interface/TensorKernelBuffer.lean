@@ -31,20 +31,20 @@ def mkFloat32 (n seed : Nat) : Tensor Float32 (Fin n) :=
 /-! ### Kernels -/
 
 def f1 (v : Float) : Float := 2 * ROps.sin v + ROps.exp v
-def k1 : KernelExpr Float 1 0 := .add (.mul (.lit 2) (.sin (.var 0))) (.exp (.var 0))
-theorem hk1 : IsKernel₁ k1 ![] f1 := by unfold f1 k1; compile_kernel
+def k1 : MapExpr Float 1 0 := .add (.mul (.lit 2) (.sin (.var 0))) (.exp (.var 0))
+theorem hk1 : IsMap₁ k1 ![] f1 := by unfold f1 k1; compile_map
 
 def f2 (a b : Float) : Float := ROps.max a (3 * b) + ROps.sin a
-def k2 : KernelExpr Float 2 0 := .add (.max (.var 0) (.mul (.lit 3) (.var 1))) (.sin (.var 0))
-theorem hk2 : IsKernel₂ k2 ![] f2 := by unfold f2 k2; compile_kernel
+def k2 : MapExpr Float 2 0 := .add (.max (.var 0) (.mul (.lit 3) (.var 1))) (.sin (.var 0))
+theorem hk2 : IsMap₂ k2 ![] f2 := by unfold f2 k2; compile_map
 
 def g1 (v : Float32) : Float32 := 2 * ROps.sin v + ROps.exp v
-def l1 : KernelExpr Float32 1 0 := .add (.mul (.lit 2) (.sin (.var 0))) (.exp (.var 0))
-theorem hl1 : IsKernel₁ l1 ![] g1 := by unfold g1 l1; compile_kernel
+def l1 : MapExpr Float32 1 0 := .add (.mul (.lit 2) (.sin (.var 0))) (.exp (.var 0))
+theorem hl1 : IsMap₁ l1 ![] g1 := by unfold g1 l1; compile_map
 
 def g2 (a b : Float32) : Float32 := ROps.max a (3 * b) + ROps.sin a
-def l2 : KernelExpr Float32 2 0 := .add (.max (.var 0) (.mul (.lit 3) (.var 1))) (.sin (.var 0))
-theorem hl2 : IsKernel₂ l2 ![] g2 := by unfold g2 l2; compile_kernel
+def l2 : MapExpr Float32 2 0 := .add (.max (.var 0) (.mul (.lit 3) (.var 1))) (.sin (.var 0))
+theorem hl2 : IsMap₂ l2 ![] g2 := by unfold g2 l2; compile_map
 
 /-! ### Checks -/
 
@@ -62,8 +62,8 @@ def bitsOfVec (bits : K → UInt64) {n : Nat} (x : _root_.Vector K n) : Array UI
 /-- The whole-storage layouts: the result is `ofFn fun i => f x[i]`, and the input is unchanged
 (it is used again). -/
 def mapWhole (bits : K → UInt64) (mk : (n seed : Nat) → Tensor K (Fin n))
-    {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam) (params : Fin nparam → K)
-    (hk : IsKernel₁ k params f) : Bool :=
+    {nparam : Nat} (f : K → K) (k : MapExpr K 1 nparam) (params : Fin nparam → K)
+    (hk : IsMap₁ k params f) : Bool :=
   let x := mk 8 1
   let out := TensorKernelOps.tensorMap (Ks := Buffer K) f k params hk x (Layout.id h(8))
     (FinHTupleMap.Lemmas.injective_id _)
@@ -77,8 +77,8 @@ def mapWhole (bits : K → UInt64) (mk : (n seed : Nat) → Tensor K (Fin n))
 
 /-- Layouts that are not the whole storage: the `Vector` specification. -/
 def mapPartial (bits : K → UInt64) (mk : (n seed : Nat) → Tensor K (Fin n))
-    {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam) (params : Fin nparam → K)
-    (hk : IsKernel₁ k params f) : Bool :=
+    {nparam : Nat} (f : K → K) (k : MapExpr K 1 nparam) (params : Fin nparam → K)
+    (hk : IsMap₁ k params f) : Bool :=
   let x := mk 10 1
   let a := TensorKernelOps.tensorMap (Ks := Buffer K) f k params hk x
     (Layout.contiguous1D (len := 5) 2 (by omega)) (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
@@ -95,8 +95,8 @@ def mapPartial (bits : K → UInt64) (mk : (n seed : Nat) → Tensor K (Fin n))
     && bitsOf bits x == bitsOf bits (mk 10 1)
 
 def zipWhole (bits : K → UInt64) (mk : (n seed : Nat) → Tensor K (Fin n))
-    {nparam : Nat} (f : K → K → K) (k : KernelExpr K 2 nparam) (params : Fin nparam → K)
-    (hk : IsKernel₂ k params f) : Bool :=
+    {nparam : Nat} (f : K → K → K) (k : MapExpr K 2 nparam) (params : Fin nparam → K)
+    (hk : IsMap₂ k params f) : Bool :=
   let x := mk 8 1
   let y := mk 8 2
   let out := TensorKernelOps.tensorZip (Ks := Buffer K) f k params hk x (Layout.id h(8))
@@ -113,8 +113,8 @@ def zipWhole (bits : K → UInt64) (mk : (n seed : Nat) → Tensor K (Fin n))
     && bitsOf bits y3 == bitsOf bits (mk 12 4)
 
 def zipPartial (bits : K → UInt64) (mk : (n seed : Nat) → Tensor K (Fin n))
-    {nparam : Nat} (f : K → K → K) (k : KernelExpr K 2 nparam) (params : Fin nparam → K)
-    (hk : IsKernel₂ k params f) : Bool :=
+    {nparam : Nat} (f : K → K → K) (k : MapExpr K 2 nparam) (params : Fin nparam → K)
+    (hk : IsMap₂ k params f) : Bool :=
   let x := mk 8 1
   let y := mk 12 2
   -- destination: the whole storage; source: a sub-range of a longer storage

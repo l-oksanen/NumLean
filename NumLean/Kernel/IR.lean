@@ -1,0 +1,29 @@
+module
+
+public import NumLean.Kernel.IR.Axes
+public import NumLean.Kernel.IR.AxesLemmas
+public import NumLean.Kernel.IR.Basic
+public import NumLean.Kernel.IR.Builtin
+public import NumLean.Kernel.IR.BuiltinLemmas
+public import NumLean.Kernel.IR.Eval
+public import NumLean.Kernel.IR.EvalLemmas
+public import NumLean.Kernel.IR.Index
+public import NumLean.Kernel.IR.IndexLemmas
+public import NumLean.Kernel.IR.Interval
+public import NumLean.Kernel.IR.IntervalLemmas
+public import NumLean.Kernel.IR.KFun
+public import NumLean.Kernel.IR.KFunLemmas
+public import NumLean.Kernel.IR.Matrix
+public import NumLean.Kernel.IR.MatrixLemmas
+public import NumLean.Kernel.IR.WP
+public import NumLean.Kernel.IR.WPLemmas
+
+/-!
+# IR: the kernel language and its semantics
+
+The typed tree of a kernel (`Ty`, `Var`, `Expr`, `Stmt`, `Body`, `Sig`, `Kernel`: intrinsically typed, de Bruijn)
+and its meaning in every model (`Expr.eval`, `Stmt.eval`, `Stmt.writes`, for `[ROps R]` and NumLean's small
+tensors), the terms the vector, matrix and multi-index notation is made of (`Matrix`, `Index`, `Axes`),
+primitives and kernel functions (`KFun`), intervals of integers (`Interval`), and Hoare triples about statements
+for `vcgen` (`WP`). Namespace `NumLean.KernelLang`.
+-/

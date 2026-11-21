@@ -13,7 +13,7 @@ Frobenius norm `x.cmapSum fun z => re z * re z + im z * im z` of a `Complex64^[1
 generic host `ComplexTensorKernelOps` instance, checked on the final IR of the module that defines
 them (`NumLean.CodegenCheck`, as `Tests/IR/TensorKernelIR.lean` does for the real maps):
 
-* no `KernelExpr`, `ComplexKernelExpr` or `RealKernelExpr` value is built anywhere in the family
+* no `MapExpr`, `ComplexMapExpr` or `RealMapExpr` value is built anywhere in the family
   (the function and its `_spec` copies): the host runs `f` and ignores the tree;
 * there is no closure application (`app`) and no partial application (`pap`): `f` is specialized
   into the loop (`mapMaxStrided`, `mapSumStrided`), which has no closure call per element;
@@ -48,7 +48,7 @@ open NumLean NumLean.Tensor NumLean.CodegenCheck
 run_meta do
   -- No tree and no closure call, in the function and its `_spec` copies.
   assertIRLacks ``maxAbsC64
-    ["KernelExpr", "ComplexKernelExpr", "RealKernelExpr", "app ", "pap "] (family := true)
+    ["MapExpr", "ComplexMapExpr", "RealMapExpr", "app ", "pap "] (family := true)
   -- The specialized max loop, which calls `Complex64.abs` directly and combines with `ROps.max`.
   assertIRHas ``maxAbsC64 ["mapMaxStrided", "Complex64.abs", "Float.isNaN", "Float.decLt"]
     (family := true)
@@ -66,7 +66,7 @@ run_meta do
 
 run_meta do
   assertIRLacks ``frobSqC64
-    ["KernelExpr", "ComplexKernelExpr", "RealKernelExpr", "app ", "pap "] (family := true)
+    ["MapExpr", "ComplexMapExpr", "RealMapExpr", "app ", "pap "] (family := true)
   assertIRHas ``frobSqC64 ["mapSumStrided", "Float.mul", "Float.add"] (family := true)
   -- The reduction has nothing cold in the loop: the whole preset holds.
   assertHotPath ``frobSqC64

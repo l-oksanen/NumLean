@@ -2,8 +2,8 @@ module
 
 public import NumLean.Tensor.BasicLemmas
 public import NumLean.Tensor.Internal.KernelEntries
-public import NumLean.Kernel.Expr
-public import NumLean.Kernel.ExprLemmas
+public import NumLean.Kernel.MapExpr.Basic
+public import NumLean.Kernel.MapExpr.BasicLemmas
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
 public import NumLean.Interface.Spec.TensorKernelLemmas
 
@@ -13,15 +13,15 @@ Interfaces for element-wise maps and map-reductions over tensors of real scalars
 single kernel.
 
 Every method takes the function `f` **and** a kernel expression `k` with a proof `hk` that `k`
-computes `f` (`IsKernel₁`, `IsKernel₂`, see `NumLean.Kernel.Expr`); the user normally
-leaves `k`, `params` and `hk` to the `compile_kernel` tactic.
+computes `f` (`IsMap₁`, `IsMap₂`, see `NumLean.Kernel.MapExpr.Basic`); the user normally
+leaves `k`, `params` and `hk` to the `compile_map` tactic.
 
 * A **host** instance (CPU storage) runs `f` as a tight loop and ignores `k` and the parameters: no
-  `KernelExpr`, no closure, no boxed float in the loop (`Tests/IR/TensorKernelIR.lean`).
-* A **device** instance (NumLeanOpenCL) prints `k` (`KernelExpr.toCExpr`) as one kernel, passes the
+  `MapExpr`, no closure, no boxed float in the loop (`Tests/IR/TensorKernelIR.lean`).
+* A **device** instance (NumLeanOpenCL) prints `k` (`MapExpr.toCExpr`) as one kernel, passes the
   parameters as arguments and ignores `f`.
 
-The laws of `LawfulTensorKernelOps` mention only `f`, never `KernelExpr.eval`, so they are the
+The laws of `LawfulTensorKernelOps` mention only `f`, never `MapExpr.eval`, so they are the
 specification a user reasons with. A device instance is **not** lawful: its `exp`, `sin`, … are
 not the host's, so `k` on the device differs from `f` in the last bits.
 
@@ -51,16 +51,16 @@ class TensorKernelOps (Ks : Type) (K : Type)
 
   /-- Replace the entries of `xs` selected by the injective layout `xmap` by `f` of themselves;
   the other entries are unchanged. -/
-  tensorMap {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam) (params : Fin nparam → K)
-    (hk : IsKernel₁ k params f) {r : Rank} {n : Nat} {shape : Shape r}
+  tensorMap {nparam : Nat} (f : K → K) (k : MapExpr K 1 nparam) (params : Fin nparam → K)
+    (hk : IsMap₁ k params f) {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) :
     Tensor K (Fin n)
 
   /-- Replace the entries of `xs` selected by the injective layout `xmap` by `f xᵢ yᵢ`, where `yᵢ`
   is the entry of `ys` at the same logical index under `ymap`. The first operand is the
   destination, as in `Buffer.zipWithInPlace`. -/
-  tensorZip {nparam : Nat} (f : K → K → K) (k : KernelExpr K 2 nparam) (params : Fin nparam → K)
-    (hk : IsKernel₂ k params f) {r : Rank} {m n : Nat} {shape : Shape r}
+  tensorZip {nparam : Nat} (f : K → K → K) (k : MapExpr K 2 nparam) (params : Fin nparam → K)
+    (hk : IsMap₂ k params f) {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : Tensor K (Fin n)
 
@@ -68,20 +68,20 @@ class TensorKernelOps (Ks : Type) (K : Type)
   (`ROps.max`, `NaN`-propagating). The layout has `m + 1` entries so that the maximum exists
   without a nonemptiness hypothesis, and it is rank 1 so that the entries have a first-to-last
   order, which the `Fin.foldl` of the law needs. -/
-  tensorMapMax {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam) (params : Fin nparam → K)
-    (hk : IsKernel₁ k params f) {m n : Nat} (xs : Tensor K (Fin n))
+  tensorMapMax {nparam : Nat} (f : K → K) (k : MapExpr K 1 nparam) (params : Fin nparam → K)
+    (hk : IsMap₁ k params f) {m n : Nat} (xs : Tensor K (Fin n))
     (xmap : Layout h(m + 1) h(n)) : K
 
   /-- The sum of `f` over the entries selected by a layout. -/
-  tensorMapSum {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam) (params : Fin nparam → K)
-    (hk : IsKernel₁ k params f) {r : Rank} {n : Nat} {shape : Shape r}
+  tensorMapSum {nparam : Nat} (f : K → K) (k : MapExpr K 1 nparam) (params : Fin nparam → K)
+    (hk : IsMap₁ k params f) {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K
 
 
 /--
 Laws relating `TensorKernelOps` implementations to their `Vector` counterparts.
 
-Each law is stated against `f` only (never `KernelExpr.eval`), so it fixes what a host instance
+Each law is stated against `f` only (never `MapExpr.eval`), so it fixes what a host instance
 computes: `tensorMap` and `tensorZip` are `Vector.tensorMap`/`Vector.tensorZip`, `tensorMapMax` is
 the left fold of `ROps.max` over `f` of the entries in layout order, starting at the first entry
 (as `Tensor.maxEntry`), and `tensorMapSum` is `Vector.tensorSum` of the mapped vector, so the sum
@@ -93,16 +93,16 @@ The specification is `NumLean/Interface/Spec/TensorKernel.lean`. The instances a
 class LawfulTensorKernelOps (Ks : Type) (K : Type)
     [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [TensorKernelOps Ks K] : Prop where
 
-  toVector_tensorMap {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam)
-    (params : Fin nparam → K) (hk : IsKernel₁ k params f)
+  toVector_tensorMap {nparam : Nat} (f : K → K) (k : MapExpr K 1 nparam)
+    (params : Fin nparam → K) (hk : IsMap₁ k params f)
     {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) :
     (TensorKernelOps.tensorMap (Ks := Ks) f k params hk xs xmap hxmap).toVector
     =
     Vector.tensorMap f xs.toVector xmap hxmap
 
-  toVector_tensorZip {nparam : Nat} (f : K → K → K) (k : KernelExpr K 2 nparam)
-    (params : Fin nparam → K) (hk : IsKernel₂ k params f)
+  toVector_tensorZip {nparam : Nat} (f : K → K → K) (k : MapExpr K 2 nparam)
+    (params : Fin nparam → K) (hk : IsMap₂ k params f)
     {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
@@ -110,8 +110,8 @@ class LawfulTensorKernelOps (Ks : Type) (K : Type)
     =
     Vector.tensorZip f xs.toVector xmap hxmap ys.toVector ymap
 
-  tensorMapMax_eq_foldl {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam)
-    (params : Fin nparam → K) (hk : IsKernel₁ k params f)
+  tensorMapMax_eq_foldl {nparam : Nat} (f : K → K) (k : MapExpr K 1 nparam)
+    (params : Fin nparam → K) (hk : IsMap₁ k params f)
     {m n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout h(m + 1) h(n)) :
     TensorKernelOps.tensorMapMax (Ks := Ks) f k params hk xs xmap
     =
@@ -119,8 +119,8 @@ class LawfulTensorKernelOps (Ks : Type) (K : Type)
       (fun acc i => ROps.max acc (f (xs.atLayout xmap (FinHTuple.ofFin i.succ))))
       (f (xs.atLayout xmap (FinHTuple.ofFin 0)))
 
-  tensorMapSum_eq_vector_tensorSum {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam)
-    (params : Fin nparam → K) (hk : IsKernel₁ k params f)
+  tensorMapSum_eq_vector_tensorSum {nparam : Nat} (f : K → K) (k : MapExpr K 1 nparam)
+    (params : Fin nparam → K) (hk : IsMap₁ k params f)
     {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
     TensorKernelOps.tensorMapSum (Ks := Ks) f k params hk xs xmap
@@ -138,8 +138,8 @@ variable {Ks : Type} {K : Type} {r : Rank} [ROps K] [ArrayType Ks K] [HasDefault
 
 section Unary
 
-variable {nparam : Nat} (f : K → K) (k : KernelExpr K 1 nparam) (params : Fin nparam → K)
-  (hk : IsKernel₁ k params f)
+variable {nparam : Nat} (f : K → K) (k : MapExpr K 1 nparam) (params : Fin nparam → K)
+  (hk : IsMap₁ k params f)
 
 @[simp]
 theorem getElem_tensorMap {n : Nat} {shape : Shape r}
@@ -166,8 +166,8 @@ end Unary
 
 section Binary
 
-variable {nparam : Nat} (f : K → K → K) (k : KernelExpr K 2 nparam) (params : Fin nparam → K)
-  (hk : IsKernel₂ k params f)
+variable {nparam : Nat} (f : K → K → K) (k : MapExpr K 2 nparam) (params : Fin nparam → K)
+  (hk : IsMap₂ k params f)
 
 @[simp]
 theorem getElem_tensorZip {m n : Nat} {shape : Shape r}

@@ -1,19 +1,19 @@
 module
 
-public import NumLean.Kernel.CExpr
-public import NumLean.Kernel.ComplexExpr
+public import NumLean.Kernel.MapExpr.C
+public import NumLean.Kernel.MapExpr.Complex
 
 /-!
 # Printing complex kernel expressions as C expressions
 
-`ComplexKernelExpr.toCExpr` and `RealKernelExpr.toCExpr` are the complex counterpart of
-`KernelExpr.toCExpr` (`Kernel/CExpr.lean`): reference printers rendering the two sorts as fully
+`ComplexMapExpr.toCExpr` and `RealMapExpr.toCExpr` are the complex counterpart of
+`MapExpr.toCExpr` (`Kernel/MapExpr/C.lean`): reference printers rendering the two sorts as fully
 parenthesised C expressions over `v0, v1, …` (complex input elements), `p0, p1, …` (real
 parameters) and `q0, q1, …` (complex parameters).
 
 This is a reference printer in C99 `<complex.h>` spelling: complex `+ - * /` and unary `-` are the
 infix operators of `double complex`. A backend without complex types (OpenCL C) prints its own
-expression, as in the `fmin`/`fmax` caveat of `KernelCNames`.
+expression, as in the `fmin`/`fmax` caveat of `MapCNames`.
 -/
 
 @[expose] public section
@@ -21,10 +21,10 @@ expression, as in the `fmin`/`fmax` caveat of `KernelCNames`.
 namespace NumLean
 
 /-- The C spelling of a real scalar type `R` and a complex scalar type `K` for
-`ComplexKernelExpr.toCExpr`. -/
-structure ComplexKernelCNames (R K : Type) where
+`ComplexMapExpr.toCExpr`. -/
+structure ComplexMapCNames (R K : Type) where
   /-- Literals and functions of the real sort. -/
-  real : KernelCNames R
+  real : MapCNames R
   /-- Print a complex literal constant. -/
   lit : K → String
   /-- The C function building a complex number from two reals (`CMPLX`), for `RCOps.make`. -/
@@ -44,8 +44,8 @@ mutual
 
 /-- The complex tree `k` as a fully parenthesised C expression: input element `i` is `v{i}`,
 complex parameter `i` is `q{i}`; literals and function names come from `names`. -/
-def ComplexKernelExpr.toCExpr (k : ComplexKernelExpr R K nvar nrparam ncparam)
-    (names : ComplexKernelCNames R K) : String :=
+def ComplexMapExpr.toCExpr (k : ComplexMapExpr R K nvar nrparam ncparam)
+    (names : ComplexMapCNames R K) : String :=
   match k with
   | .var i => s!"v{i}"
   | .param i => s!"q{i}"
@@ -61,8 +61,8 @@ def ComplexKernelExpr.toCExpr (k : ComplexKernelExpr R K nvar nrparam ncparam)
 /-- The real tree `k` as a fully parenthesised C expression: input element `i` is `v{i}`, real
 parameter `i` is `p{i}`, complex parameter `i` is `q{i}`; literals and function names come from
 `names`. -/
-def RealKernelExpr.toCExpr (k : RealKernelExpr R K nvar nrparam ncparam)
-    (names : ComplexKernelCNames R K) : String :=
+def RealMapExpr.toCExpr (k : RealMapExpr R K nvar nrparam ncparam)
+    (names : ComplexMapCNames R K) : String :=
   match k with
   | .param i => s!"p{i}"
   | .lit c => names.real.lit c

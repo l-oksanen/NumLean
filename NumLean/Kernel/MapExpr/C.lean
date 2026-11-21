@@ -1,16 +1,16 @@
 module
 
-public import NumLean.Kernel.Expr
+public import NumLean.Kernel.MapExpr.Basic
 
 /-!
 # Printing kernel expressions as C expressions
 
-`KernelExpr.toCExpr` is a reference printer: it renders a `KernelExpr` as a fully parenthesised C99 /
+`MapExpr.toCExpr` is a reference printer: it renders a `MapExpr` as a fully parenthesised C99 /
 OpenCL C expression over the names `v0, v1, …` (input elements) and `p0, p1, …` (parameters). The
-scalar's spelling of literals and functions is supplied by a `KernelCNames`.
+scalar's spelling of literals and functions is supplied by a `MapCNames`.
 
 Literals of floating point types are printed as C99 hexadecimal floating constants
-(`KernelCNames.cHexFloatLiteral`), which a C or OpenCL compiler converts exactly; decimal printing
+(`MapCNames.cHexFloatLiteral`), which a C or OpenCL compiler converts exactly; decimal printing
 would be lossy.
 -/
 
@@ -18,13 +18,13 @@ would be lossy.
 
 namespace NumLean
 
-/-- The C/OpenCL spelling of a scalar type `K` for `KernelExpr.toCExpr`: how a literal is printed
+/-- The C/OpenCL spelling of a scalar type `K` for `MapExpr.toCExpr`: how a literal is printed
 and the names of the C functions standing for the `ROps` operations.
 
 This only feeds the reference printer. The device backend picks its own names: C's `fmin`/`fmax`
 do not propagate NaN, unlike `ROps.min`/`ROps.max`, so a backend that needs the exact semantics
 must not use the tables of this file as they are. -/
-structure KernelCNames (K : Type) where
+structure MapCNames (K : Type) where
   /-- Print a literal constant. -/
   lit : K → String
   /-- The C function for `ROps.abs`. -/
@@ -46,8 +46,8 @@ structure KernelCNames (K : Type) where
 
 /-- The tree `k` as a fully parenthesised C expression: input element `i` is `v{i}`, parameter `i`
 is `p{i}`, and literals and function names come from `names`. -/
-def KernelExpr.toCExpr {K : Type} {nvar nparam : Nat} (k : KernelExpr K nvar nparam)
-    (names : KernelCNames K) : String :=
+def MapExpr.toCExpr {K : Type} {nvar nparam : Nat} (k : MapExpr K nvar nparam)
+    (names : MapCNames K) : String :=
   match k with
   | .var i => s!"v{i}"
   | .param i => s!"p{i}"
@@ -66,7 +66,7 @@ def KernelExpr.toCExpr {K : Type} {nvar nparam : Nat} (k : KernelExpr K nvar npa
   | .min a b => s!"{names.min}({a.toCExpr names}, {b.toCExpr names})"
   | .max a b => s!"{names.max}({a.toCExpr names}, {b.toCExpr names})"
 
-namespace KernelCNames
+namespace MapCNames
 
 /-- The fraction field `m` (`mantBits` bits) as hexadecimal digits: padded on the right to whole
 hex digits, with trailing zero digits stripped. -/
@@ -105,6 +105,6 @@ def cHexFloatLiteral (expBits mantBits : Nat) (suffix : String) (bits : Nat) : S
   else
     wrap s!"0x1{dot}p{exponent ((e : Int) - bias)}{suffix}"
 
-end KernelCNames
+end MapCNames
 
 end NumLean

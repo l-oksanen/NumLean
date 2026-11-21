@@ -4,12 +4,12 @@ public import NumLean.Scalar.ROps
 public import Mathlib.Data.Fin.VecNotation
 
 /-!
-# Kernel expressions
+# `MapExpr`: the tree of an element-wise map of real scalars
 
-`KernelExpr K nvar nparam` is a small expression tree over a real scalar type `K` with `nvar` input
+`MapExpr K nvar nparam` is a small expression tree over a real scalar type `K` with `nvar` input
 elements and `nparam` captured scalars (parameters). A backend that runs an element-wise map as a
-single kernel prints the tree; a host backend ignores it. `KernelExpr.eval` gives its meaning in
-terms of `ROps K`, and `IsKernel k params f` states that the tree `k` computes `f`.
+single kernel prints the tree; a host backend ignores it. `MapExpr.eval` gives its meaning in
+terms of `ROps K`, and `IsMap k params f` states that the tree `k` computes `f`.
 
 Design rules:
 
@@ -18,9 +18,9 @@ Design rules:
 * **Indexed by arity, total.** `var : Fin nvar → _` and `param : Fin nparam → _` make every tree
   well formed by construction, so `eval` is total and there is no `WellFormed` predicate.
 
-The equations of `eval` at each constructor (`eval_add`, …) and `isKernel₁_iff`, `isKernel₂_iff`
-are in `Kernel/ExprLemmas.lean`; the tactic `compile_kernel` that finds the tree of a function is in
-`Kernel/Compile.lean`.
+The equations of `eval` at each constructor (`eval_add`, …) and `isMap₁_iff`, `isMap₂_iff`
+are in `Kernel/MapExpr/BasicLemmas.lean`; the tactic `compile_map` that finds the tree of a function is in
+`Kernel/MapExpr/Compile.lean`.
 -/
 
 @[expose] public section
@@ -32,47 +32,47 @@ namespace NumLean
 No `BEq` or `Hashable` instance is derived on purpose: `Float` `==` identifies `-0` and `0` and
 makes NaN unequal to itself, so a cache of compiled kernels must key on the printed C string, not
 on the tree. -/
-inductive KernelExpr (K : Type) (nvar nparam : Nat) : Type where
+inductive MapExpr (K : Type) (nvar nparam : Nat) : Type where
   /-- The `i`-th input element. -/
-  | var (i : Fin nvar) : KernelExpr K nvar nparam
+  | var (i : Fin nvar) : MapExpr K nvar nparam
   /-- The `i`-th captured scalar parameter. -/
-  | param (i : Fin nparam) : KernelExpr K nvar nparam
+  | param (i : Fin nparam) : MapExpr K nvar nparam
   /-- A literal constant `c`. -/
-  | lit (c : K) : KernelExpr K nvar nparam
+  | lit (c : K) : MapExpr K nvar nparam
   /-- Addition, `+` of `K` (`Add`). -/
-  | add (a b : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
+  | add (a b : MapExpr K nvar nparam) : MapExpr K nvar nparam
   /-- Subtraction, `-` of `K` (`Sub`). -/
-  | sub (a b : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
+  | sub (a b : MapExpr K nvar nparam) : MapExpr K nvar nparam
   /-- Multiplication, `*` of `K` (`Mul`). -/
-  | mul (a b : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
+  | mul (a b : MapExpr K nvar nparam) : MapExpr K nvar nparam
   /-- Division, `/` of `K` (`Div`). -/
-  | div (a b : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
+  | div (a b : MapExpr K nvar nparam) : MapExpr K nvar nparam
   /-- Negation, unary `-` of `K` (`Neg`). -/
-  | neg (a : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
+  | neg (a : MapExpr K nvar nparam) : MapExpr K nvar nparam
   /-- Absolute value, `ROps.abs`. -/
-  | abs (a : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
+  | abs (a : MapExpr K nvar nparam) : MapExpr K nvar nparam
   /-- Square root, `ROps.sqrt`. -/
-  | sqrt (a : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
+  | sqrt (a : MapExpr K nvar nparam) : MapExpr K nvar nparam
   /-- Exponential, `ROps.exp`. -/
-  | exp (a : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
+  | exp (a : MapExpr K nvar nparam) : MapExpr K nvar nparam
   /-- Natural logarithm, `ROps.log`. -/
-  | log (a : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
+  | log (a : MapExpr K nvar nparam) : MapExpr K nvar nparam
   /-- Sine, `ROps.sin`. -/
-  | sin (a : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
+  | sin (a : MapExpr K nvar nparam) : MapExpr K nvar nparam
   /-- Cosine, `ROps.cos`. -/
-  | cos (a : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
+  | cos (a : MapExpr K nvar nparam) : MapExpr K nvar nparam
   /-- Minimum, `ROps.min`. -/
-  | min (a b : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
+  | min (a b : MapExpr K nvar nparam) : MapExpr K nvar nparam
   /-- Maximum, `ROps.max`. -/
-  | max (a b : KernelExpr K nvar nparam) : KernelExpr K nvar nparam
+  | max (a b : MapExpr K nvar nparam) : MapExpr K nvar nparam
   deriving Repr
 
 variable {K : Type} [ROps K] {nvar nparam : Nat}
 
-namespace KernelExpr
+namespace MapExpr
 
 /-- The value of the tree `k` at the input elements `vars` and the parameters `params`. -/
-def eval (k : KernelExpr K nvar nparam) (vars : Fin nvar → K) (params : Fin nparam → K) : K :=
+def eval (k : MapExpr K nvar nparam) (vars : Fin nvar → K) (params : Fin nparam → K) : K :=
   match k with
   | .var i => vars i
   | .param i => params i
@@ -91,23 +91,23 @@ def eval (k : KernelExpr K nvar nparam) (vars : Fin nvar → K) (params : Fin np
   | .min a b => ROps.min (a.eval vars params) (b.eval vars params)
   | .max a b => ROps.max (a.eval vars params) (b.eval vars params)
 
-end KernelExpr
+end MapExpr
 
 /-- The tree `k`, with the parameters `params`, computes the function `f` of the input elements:
 `k.eval vars params = f vars` for every `vars`. Kept a plain `def` (not an `abbrev`): the
-`compile_kernel` tactic unfolds it with `forallTelescopeReducing`. -/
-def IsKernel (k : KernelExpr K nvar nparam)
+`compile_map` tactic unfolds it with `forallTelescopeReducing`. -/
+def IsMap (k : MapExpr K nvar nparam)
     (params : Fin nparam → K) (f : (Fin nvar → K) → K) : Prop :=
   ∀ vars, k.eval vars params = f vars
 
-/-- `IsKernel` for a unary function `f : K → K` of the single input element. -/
-def IsKernel₁ (k : KernelExpr K 1 nparam)
+/-- `IsMap` for a unary function `f : K → K` of the single input element. -/
+def IsMap₁ (k : MapExpr K 1 nparam)
     (params : Fin nparam → K) (f : K → K) : Prop :=
-  IsKernel k params fun vars => f (vars 0)
+  IsMap k params fun vars => f (vars 0)
 
-/-- `IsKernel` for a binary function `f : K → K → K` of the two input elements. -/
-def IsKernel₂ (k : KernelExpr K 2 nparam)
+/-- `IsMap` for a binary function `f : K → K → K` of the two input elements. -/
+def IsMap₂ (k : MapExpr K 2 nparam)
     (params : Fin nparam → K) (f : K → K → K) : Prop :=
-  IsKernel k params fun vars => f (vars 0) (vars 1)
+  IsMap k params fun vars => f (vars 0) (vars 1)
 
 end NumLean
