@@ -1,0 +1,32 @@
+module
+
+public import NumLean.Kernel.Host.Args
+public import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.Compiled
+public import NumLean.Kernel.Host.CompiledLemmas
+public import NumLean.Kernel.Host.Family
+public import NumLean.Kernel.Host.FamilyLemmas
+public import NumLean.Kernel.Host.Front
+public import NumLean.Kernel.Host.FrontLemmas
+public import NumLean.Kernel.Host.Internal.Test
+public import NumLean.Kernel.Host.Lib
+public import NumLean.Kernel.Host.Lib.Gemm
+public import NumLean.Kernel.Host.Lib.Reduce
+public import NumLean.Kernel.Host.Lib.Update
+public import NumLean.Kernel.Host.Ops
+public import NumLean.Kernel.Host.OpsLemmas
+public import NumLean.Kernel.Host.Test
+public import NumLean.Kernel.Host.TestLemmas
+public import NumLean.Kernel.Host.Text
+
+/-!
+# Host: kernels compiled to C on the host
+
+`@[kernel_extern]` (`Attr`) compiles a kernel constant, or the members of a family of kernels, into the C that
+Lean generates for the module: the text of the inline `extern` (`Text`, around `Kernel.toHostC` of
+`Kernel/Codegen/`), the arguments read from a launch (`Args`), the test that decides whether the C may run, with
+which integers and without bounds tests (`Test`), and the launches of a compiled kernel, each logically the
+reference semantics (`Compiled`: `Host.Compiled`, with the trusted statement `Host.Compiled.store`; `Family`:
+`Host.Code`, `Host.Family`; `Front`: store kernels and per-element kernels). `Lib`: the kernels of the library
+compiled at `Float32` and `Float64`; `Ops`: operations of `Kernel/Ops/` with compiled launches.
+-/

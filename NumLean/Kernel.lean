@@ -1,10 +1,15 @@
 module
 
+public import NumLean.Kernel.Codegen
+public import NumLean.Kernel.Complex
+public import NumLean.Kernel.Host
 public import NumLean.Kernel.IR
 public import NumLean.Kernel.Lib
+public import NumLean.Kernel.Machine
 public import NumLean.Kernel.MapExpr
 public import NumLean.Kernel.Notation
 public import NumLean.Kernel.Ops
+public import NumLean.Kernel.Ring
 public import NumLean.Kernel.Run
 public import NumLean.Kernel.Scatter
 
@@ -14,7 +19,31 @@ public import NumLean.Kernel.Scatter
 * `Kernel/MapExpr/`: the expression of an element-wise map (`MapExpr`, `ComplexMapExpr`), found from a lambda by
   the tactic `compile_map`; `Tensor.map` and the classes of `Interface/TensorKernel.lean` take it. It is below
   `Tensor/` in the import order.
-* `Kernel/IR/`, `Kernel/Notation/`, `Kernel/Run/`, `Kernel/Lib/`: the kernel language (namespace `NumLean.KernelLang`): a typed
-  tree per kernel with a meaning in every model, written with `kernel%`. The plan of the port from NumLeanKernel
-  is `ai/notes/kernel_port_plan.md`.
+
+The other folders are the kernel language (namespace `NumLean.KernelLang`): a typed tree per kernel with a meaning
+in every model, written with `kernel%`. The plan of the port from NumLeanKernel is
+`ai/notes/kernel_port_plan.md`.
+
+* `Kernel/IR/`: the tree of a kernel (`Ty`, `Expr`, `Stmt`, `Sig`, `ElemKernel`, `Prog`, `Kernel`) and its
+  semantics, kernel functions and primitives (`KFun`), Hoare triples for `vcgen` (`WP`);
+* `Kernel/Notation/`: `kernel%` and `kernel_fn`;
+* `Kernel/Run/`: a kernel on tensors: the inputs of a launch, the reference `Kernel.evalTensor`, the proposition
+  `Kernel.Independent`, the class `KernelOps` with `Kernel.run`, store kernels and updates in place;
+* `Kernel/Lib/`: functions to call from kernels (`LinAlg`, `UInt`, `IVec`, `Fma`) and kernels with their proofs
+  (updates, gathers and scatters, reductions, the matrix products);
+* `Kernel/Scatter/`: writes through index maps: relations with their transpose, access patterns;
+* `Kernel/Ops/`: the operations of `TensorRingOps` on tensors read through layouts of any rank, each a launch
+  (or a few) of a kernel of `Lib/`, with its equality with NumLean's operation over the reals;
+* `Kernel/Ring/`: `tensorRingOpsOfKernels`, the `TensorRingOps` of a real scalar from `Ops/`, with
+  `LawfulRoundingTensorRingOps` for a scalar where adding a zero is exact (the IEEE floats);
+* `Kernel/Complex/`: complex scalars as `real[2]`: the complex kernels and operations, and `Cx.tensorRingOps`
+  with every law of `LawfulTensorRingOps`;
+* `Kernel/Machine/`: the semantics on machine integers, the bound of the integers of a kernel
+  (`Kernel.bound`, `Kernel.width`) and the conditions under which the loads and stores of a launch are in bounds
+  (`Kernel.boundsWhen`), found once per kernel, with their soundness;
+* `Kernel/Codegen/`: the code generator: the arguments of a launch (`Kernel.launchSig`), a small C tree, the
+  lowering, the dialects (GNU C for the host, OpenCL C) and the printer (`Kernel.toHostC`, `Kernel.toOpenCL`);
+* `Kernel/Host/`: `@[kernel_extern]`: a kernel compiled to C inside the C of its module, launches of the compiled
+  code that are logically the reference semantics (the trusted statement is `Host.Compiled.store`), and the
+  kernels of the library compiled at `Float32` and `Float64`.
 -/

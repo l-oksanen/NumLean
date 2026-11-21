@@ -146,6 +146,24 @@ public import Tests.Kernel.Ops.GerRank
 public import Tests.Kernel.Ops.GemmRank
 public import Tests.Kernel.Ops.GemvRank
 public import Tests.Kernel.Ops.ReduceRank
+public import Tests.Kernel.Machine.Bound
+public import Tests.Kernel.Machine.InBounds
+public import Tests.Kernel.Machine.InBoundsOps
+public import Tests.Kernel.Machine.IntRange
+public import Tests.Kernel.Codegen.Kernels
+public import Tests.Kernel.Codegen.Text
+public import Tests.Kernel.Ring.TensorRingOps
+public import Tests.Kernel.Complex.Util
+public import Tests.Kernel.Complex.Update
+public import Tests.Kernel.Complex.Products
+public import Tests.Kernel.Complex.Instance
+public import Tests.Kernel.Host.Util
+public import Tests.Kernel.Host.Kernels
+public import Tests.Kernel.Host.Launch
+public import Tests.Kernel.Host.OpsRun
+public import Tests.Kernel.Host.IR
+public import Tests.Kernel.Host.Errors
+public import Tests.Kernel.Host.Axioms
 public import Tests.Tensor.LawfulRNorm
 public import Tests.Interface.LayoutWalkKernels
 public import Tests.Interface.SliceRangeOps
@@ -312,4 +330,7 @@ def main : IO Unit := do
   NumLean.Tests.Symmetry.run
   NumLean.Tests.Submatrix.run
   NumLean.Tests.Triangular.run
+  NumLean.Tests.KernelLang.Host.run
+  NumLean.Tests.KernelLang.Host.runOps
+  unsafe NumLean.Tests.KernelLang.Host.runInPlace
   IO.println "tests done!"

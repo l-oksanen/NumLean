@@ -532,21 +532,21 @@ Snapshots ported from: NumLeanKernel `gemm-batch` `38e699d` (GPU line), `cpu-c` 
 
 Streams (each a subagent; this section is updated as they report):
 
-| Stream | Content | State (2026-11-21, late evening) |
+| Stream | Content | State (2026-11-21, after the first night wave) |
 |---|---|---|
 | A | `Ops/` | **done**: every operation of `TensorRingOps` (`ea90edc0`) |
 | A2 | the theorem tests without a device | **done**: 41 modules `Tests/Kernel/` (`cc07be48`); the device halves go to NumLeanOpenCL |
 | A3 | the ports brought to the rubric | **done** (`720d5cf9` … `704b1afa`): no long proof outside `Internal/` in the ported folders |
 | B | `Kernel/Machine/`: machine integers, `Kernel.bound`, `Kernel.width`, soundness | **done** (`623acc16`, `afc3f884`): `Kernel.Lemmas.evalGroupW_eq_evalGroup`, `storesW_eq_stores` |
-| B2 | `Kernel/Machine/InBounds`: the conditions under which loads and stores are in bounds, sound for `Stmt.InBounds` | running |
-| C | `Kernel/Codegen/`: the C tree, lowering, the host C and OpenCL C dialects | running |
+| B2 | `Kernel/Machine/InBounds`: the conditions under which loads and stores are in bounds, sound for `Stmt.InBounds` | **done** (`f3991db5`, extended to the reductions `5c244fd8`) |
+| C | `Kernel/Codegen/`: the C tree, lowering, the host C and OpenCL C dialects | **done** (`ba38fde8` … `ccd6ee49`): 608 compiled host programs agree with the interpreter |
 | D | `Rounding/`: the `fma` laws, bounds of fused folds | **done** (`3fe63e7d`) |
-| E | `Kernel/Host/`: `@[kernel_extern]` on the code generator | after C |
-| F1 | `Kernel/Ring/`: `TensorRingOps` from `Ops/`, `LawfulRoundingTensorRingOps` for it | running |
-| F2 | `Kernel/Complex/`: complex scalars as `real[2]`, complex kernels and operations | running |
+| E | `Kernel/Host/`: `@[kernel_extern]` on the code generator | **done, first stage** (`d63e8591` … `356fec86`): `@[kernel_extern]`, the trusted statement `Host.Compiled.store`, 82+514 launches bit for bit. Open: no `KernelOps` instance at the floats, the remaining compiled operations, the speed of the reductions and of gemm |
+| F1 | `Kernel/Ring/`: `TensorRingOps` from `Ops/`, `LawfulRoundingTensorRingOps` for it | **done** (`378df1c2` … `57a457c8`); needs `AddZeroExact`, proved for IEEE floats |
+| F2 | `Kernel/Complex/`: complex scalars as `real[2]`, complex kernels and operations | **done** (`6ddae303` … `08fb718f`): `Cx.tensorRingOps`, lawful, unfused |
 | F3 | the instances of the four scalars on the host; `TensorKernelOps` from `MapExpr`; `TensorType`, `TensorScatterAddOps` | after E, F1, F2 |
-| G | NumLeanOpenCL | stage 1 **done** (branch `kernel-port` `a7077ad`: builds, 39 test groups pass on the RTX 5070 Ti); the driver and the four scalars on the device after C |
-| H | NumLeanAD (forward mode first, then reverse) | running |
+| G | NumLeanOpenCL | stage 1 **done** (branch `kernel-port` `a7077ad`: builds, 39 test groups pass on the RTX 5070 Ti); stage 2 **done** (NumLeanOpenCL `9955e28`): `KernelOps (CL Float32/64)`, 23 kernel test groups on the device; findings in its `ai/notes/codegen_opencl_findings.md` |
+| H | NumLeanAD (forward mode first, then reverse) | **done**: forward mode and pattern reverse mode (NumLeanAD `d37618c`) |
 | I | benchmarks against OpenBLAS and cuBLAS, tuning | last |
 | J | the adversarial project (`~/Documents/NumLeanFalse`) on the new NumLeanOpenCL: run every attack | last |
 
@@ -560,3 +560,17 @@ Added by the user after leaving: the four scalars (`Float32`, `Float64`, `Comple
 too** (stream G, after the driver); and stream J. The downstream ports build against a stable checkout of this
 branch, `~/Documents/NumLean-kp-stable` (detached, moved forward by this session at green states), not against
 this worktree, where several agents build at once.
+
+### Open after the first night wave
+
+* A launch without initial contents: `Tensor.ofFn fun _ => 0` in `runFlat`/`zeros` is one push per element on a
+  device.
+* `toKernel` builds a new `Kernel` per launch, so the caches of a backend miss.
+* Store kernels and in-place updates on buffers of `real[2]`.
+* The host `dot` and `sum` are slow: lanes with a stride walk the whole array per work item.
+* The host gemm reaches 18–31 GFLOP/s against 250–300 of the tiled kernel of the CPU line, which is not ported
+  yet.
+* The fixed cost of a host launch is 0.23 µs, and the axis normalisation costs about 1 µs per `Ops` call.
+* PoCL faults with barriers under the `all_in` branch.
+* `Kernel.bound` gives `i64` for plain `Int32` index buffers and nothing for `int[d]` and the integer primitives.
+* The tokens `h(` and `hp(` shadow `h(x)`.
