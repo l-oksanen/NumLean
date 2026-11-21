@@ -205,7 +205,8 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
         | .u32 _ => pure (mkConst ``UInt32)
         | .u64 _ => pure (mkConst ``UInt64)
         | .bool _ => pure (mkConst ``UInt8)
-      let allTys := #[Rs, usize, usize, usize, mkConst ``UInt8] ++ argTys
+      let insTy ← forallTelescopeReducing callTy fun xs _ => inferType xs[6]!
+      let allTys := #[Rs, usize, usize, usize, mkConst ``UInt8, insTy] ++ argTys
       let cty := allTys.foldr (fun t acc => mkForall `a .default t acc) Rs
       -- logically: the output as it was given
       let n := allTys.size
@@ -246,7 +247,15 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
             | .u32 i => mkAppM ``Host.paramU32 #[ts, params, mkNatLit i]
             | .u64 i => mkAppM ``Host.paramU64 #[ts, params, mkNatLit i]
             | .bool i => mkAppM ``Host.paramBool #[ts, params, mkNatLit i]
-          mkLambdaFVars xs (mkAppN (mkConst fn) (#[xs[0]!, toU osize, toU which, toU inp, xs[4]!] ++ argTerms))
+          -- the arguments first, then the call, which takes the tuple of the inputs and releases it: an update
+          -- in place then holds its buffer alone
+          let rec bind (i : Nat) (acc : Array Lean.Expr) : MetaM Lean.Expr := do
+            if h : i < argTerms.size then
+              withLetDecl (Name.mkSimple s!"a{i}") (← inferType argTerms[i]) argTerms[i] fun x => do
+                mkLetFVars #[x] (← bind (i + 1) (acc.push x)) (generalizeNondepLet := false)
+            else
+              pure (mkAppN (mkConst fn) (#[xs[0]!, toU osize, toU which, toU inp, xs[4]!, ins] ++ acc))
+          mkLambdaFVars xs (← bind 0 #[])
         addDef callName callTy value
           s!"The call of `{fn}` on the arguments of a launch of `{kernelName}` (`Host.Call`)."
       let callName := base ++ Name.mkSimple s!"call{pi.tag}i{wtag}"

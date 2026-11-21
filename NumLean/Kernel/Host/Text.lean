@@ -24,13 +24,17 @@ in which `#1`, `#2`, … are the arguments of the Lean declaration (the placehol
 | `#3` | `USize` | `o`: the number of the output of the kernel that this buffer is. Every other output has no scalar, so its stores are dropped |
 | `#4` | `USize` | `a`: the number of the input buffer whose storage this buffer is (an update in place), or a number that is no input |
 | `#5` | `UInt8` | the flag `all_in` of the generated code |
+| `#6` | the tuple of the inputs of the launch, **owned** | released at once (see below) |
 | `Arg.bufReal i` … | storage, **borrowed** | the input buffer `i`: reals, `Int32`, `UInt32` or `UInt64` |
 | `Arg.size i`, `Arg.dim i a`, `Arg.groups`, `Arg.gdim a` | `USize` | the numbers of the launch, as `Kernel.launchSig` names them |
 | `Arg.real i c` | the scalar | a `real` parameter, or the component `c` of a small array |
 | `Arg.int i c` | `Int64` | an `int` parameter, or the component `c` of a small array of integers |
 | `Arg.u32 i`, `Arg.u64 i`, `Arg.bool i` | `UInt32`, `UInt64`, `UInt8` | the other parameters |
 
-**What the text does before the code of the kernel.** The output is made exclusive
+**What the text does before the code of the kernel.** The tuple of the inputs is released (`lean_dec`): the
+caller has read every other argument from it, and holds the buffers it passes itself. Were the tuple alive
+during the call, the buffer of an update in place would be held twice (by the tuple and as the output), and the
+C would have to copy it. The output is then made exclusive
 (`lean_sarray_ensure_exclusive`: the buffer itself when nothing else holds it, a copy otherwise). The pointer of
 the output `o` is its data, with the size `#2`; the pointers of the other outputs are null, with the size `0`.
 The pointer of an input buffer is the data of its argument, except for the input `a`, whose pointer is the data
@@ -53,7 +57,7 @@ There are no theorems.
 
 namespace NumLean.KernelLang.Host
 
-/-- An argument of the `extern` of a kernel, after the five of `Host.headArgs` (see the module documentation). -/
+/-- An argument of the `extern` of a kernel, after the six of `Host.headArgs` (see the module documentation). -/
 inductive Arg where
   /-- The input buffer `i`, of reals or of small arrays of reals. -/
   | bufReal (i : Nat)
@@ -84,8 +88,8 @@ inductive Arg where
   deriving DecidableEq, Repr, Inhabited
 
 /-- The number of arguments before those of `Host.args`: the output, its number of scalars, the number of the
-output, the number of the input it is the storage of, the flag. -/
-def headArgs : Nat := 5
+output, the number of the input it is the storage of, the flag, the tuple of the inputs. -/
+def headArgs : Nat := 6
 
 /-- The argument of the `extern` for an argument of the launch; `none` for the outputs, their sizes and the flag,
 which the head arguments give. -/
@@ -139,6 +143,7 @@ documentation): a statement expression whose value is the output buffer. -/
 def externText (k : Kernel) (p : Prec) (w : IntW) : String :=
   let x : PrintCfg := { d := .hostC, prec := p, w := w }
   "({\n" ++
+  s!"lean_dec({hole 6}); " ++
   s!"lean_object* hk_o = lean_sarray_ensure_exclusive({hole 1}); size_t hk_n = {hole 2}; size_t hk_which = {hole 3}; " ++
   s!"size_t hk_alias = {hole 4}; int hk_flag = {hole 5};\n" ++
   String.join ((bindings x k.launchSig.args (headArgs + 1)).map (· ++ "\n")) ++

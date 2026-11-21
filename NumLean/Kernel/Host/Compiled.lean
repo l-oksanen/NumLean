@@ -167,12 +167,19 @@ def store (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.p
     (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
   c.k.evalTensorAt params ins gdims o init
 
+/-- **The launch that does not run the C**: the reference for the output number `o`, with the message of
+`Host.semantics`. A function of its own, not inlined: a launch that runs the C then builds nothing for this
+path (no closure that would hold the inputs of the launch). -/
+@[noinline] def slowAt (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
+  semantics fun _ => c.k.evalTensorAt params ins gdims o init
+
 /-- **The output number `o` of a launch of the compiled kernel**, from its contents `init`: the C when the test
 of the launch allows it, the semantics otherwise. -/
 def runAt (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) (o : Nat)
     {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
   match c.plan.get.test c.k params ins gdims o m with
-  | .semantics => semantics fun _ => c.k.evalTensorAt params ins gdims o init
+  | .semantics => c.slowAt params ins gdims o init
   | v => c.store v o c.noAlias params ins gdims init
 
 /-- **The launch of the compiled kernel**: `Kernel.run` of `c.k` (`Lemmas.run_eq`, `Lemmas.run_eq_run`). -/
@@ -189,7 +196,7 @@ def runInPlace (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k
     (_hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size) :
     Tensor R (Fin (ins.get j).size) :=
   match c.plan.get.test c.k params ins gdims 0 (ins.get j).size with
-  | .semantics => semantics fun _ => c.k.evalTensor params ins gdims (ins.get j).tensor
+  | .semantics => c.slowAt params ins gdims 0 (ins.get j).tensor
   | v => c.store v 0 j.idx params ins gdims (ins.get j).tensor
 
 /-- The outputs `j, j + 1, …` of a launch of the compiled kernel, each from its contents: one pass per output. -/

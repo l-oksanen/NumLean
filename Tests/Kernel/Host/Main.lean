@@ -1,6 +1,7 @@
 module
 
 public import Tests.Kernel.Host.Launch
+public import Tests.Kernel.Host.OpsRun
 
 /-!
 # The test program of the host backend
@@ -15,3 +16,5 @@ public section
 /-- Every test of the host backend. -/
 def main : IO Unit := do
   NumLean.Tests.KernelLang.Host.run
+  NumLean.Tests.KernelLang.Host.runOps
+  unsafe NumLean.Tests.KernelLang.Host.runInPlace

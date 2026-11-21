@@ -94,6 +94,13 @@ def nil : Family fam R := fun _ => none
 def cons (i : Nat) (c : Code (fam i) R) (F : Family fam R) : Family fam R :=
   fun r => if h : i = r then some (h ▸ c) else F r
 
+/-- **The launch of a member without compiled code**: the reference of `fam r` for the output that starts as
+`init`, with the message of `Host.semantics`. A function of its own, not inlined: the kernel `fam r` is built
+here only. -/
+@[noinline] def slow (fam : Nat → Kernel) (r : Nat) (params : Env R (fam r).sig.params)
+    (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
+  semantics fun _ => (fam r).evalTensor params ins gdims init
+
 /-- **The launch of the member `r` of a family**: `Kernel.run (fam r)` (`Family.Lemmas.run_eq`). The compiled
 code of the member if the table has it, the semantics otherwise. -/
 @[inline] def run (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params) (ins : Ins R (fam r).sig.bufs)
@@ -101,7 +108,7 @@ code of the member if the table has it, the semantics otherwise. -/
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) : Tensor R (Fin m) :=
   match F r with
   | some c => c.run params ins gdims init h
-  | none => semantics fun _ => (fam r).evalTensor params ins gdims init
+  | none => slow fam r params ins gdims init
 
 /-- **The update in place of the member `r` of a family**: `Kernel.runInPlace (fam r)`
 (`Family.Lemmas.runInPlace_eq`). -/
@@ -112,7 +119,7 @@ code of the member if the table has it, the semantics otherwise. -/
     Tensor R (Fin (ins.get j).size) :=
   match F r with
   | some c => c.runInPlace params ins gdims j h hs
-  | none => semantics fun _ => (fam r).evalTensor params ins gdims (ins.get j).tensor
+  | none => slow fam r params ins gdims (ins.get j).tensor
 
 end Family
 
