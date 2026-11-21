@@ -186,10 +186,12 @@ def Fn.printBody (x : PrintCfg) (f : Fn) : String :=
 def Fn.printHead (x : PrintCfg) (f : Fn) : String :=
   s!"{x.d.fnHead f.wgSize} {f.name}({", ".intercalate (f.params.map (·.print x))})"
 
+/-- The text of a function without the prelude of the dialect: the head and the body. -/
+def Fn.printFn (x : PrintCfg) (f : Fn) : String := f.printHead x ++ " " ++ f.printBody x
+
 /-- **The text of a function**: the prelude of the dialect, the head and the body. -/
 def Fn.print (d : Dialect) (p : Prec) (w : IntW) (f : Fn) : String :=
-  let x : PrintCfg := { d := d, prec := p, w := w }
-  d.prelude p w ++ f.printHead x ++ " " ++ f.printBody x
+  d.prelude p w ++ f.printFn { d := d, prec := p, w := w }
 
 end C
 

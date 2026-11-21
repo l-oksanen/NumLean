@@ -19,8 +19,11 @@ interpreter.
   index, the dot product, componentwise arithmetic;
 * `spmv`, `hashed`, `meshK`: buffers of integers (loop bounds and indices read from them), a buffer of `u32` with
   the primitives of `Lib/UInt.lean`, a buffer and an output of small arrays with `inv`, `det`, `matmul`;
+* `ivecOps`, `wangHash`, `xorshift`, `edges`, `scramble`, `mix`: small arrays of integers, unsigned integers of
+  both widths (parameters, conversions, the operations that C leaves undefined), a `bool` parameter;
 * `mixedAxes`: the position on the axes of a launch, read for two different numbers of axes (so it is computed
   from `gid` by divisions);
+* `sharedVecs`: a shared array of small arrays, stored to and loaded from outside its bounds;
 * `twoSteps`: a work-group of 2 x 3 work items with a shared array, a loop of the group, a private small array
   and a private variable that lives across the steps.
 -/
@@ -83,6 +86,62 @@ def meshK : ElemKernel (.mat 3 3) := kernel% [X : real[2], tri[_nt, _three] : in
     [Ji[1, 0], Ji[1, 1]]]
   return (abs(det(J)) * 0.5) * matmul(G, transpose(G))
 
+/-- Small arrays of integers (`Lib/IVec.lean`): components set and read at literal and at computed indices, also
+outside the array. -/
+def ivecOps : ElemKernel .real := kernel% =>
+  let p : int[3] := ivec(gid, gid * 2, 7)
+  let mut q : int[3] := p + ivec(1, 1, 1)
+  q[gid % 3] := 100
+  let k := q[(gid + 1) % 3]
+  let r := p * q
+  let s := q - p
+  q[1] := q[1] + 5
+  return real(q[0] + q[1] + q[2] + k + r[2] - s[1] + q[5] + q[gid - 7])
+
+/-- Unsigned arithmetic with a `u32` parameter (`Lib/UInt.lean`). -/
+def wangHash : ElemKernel .real := kernel% (seed : u32) =>
+  let mut h : u32 := u32(gid) ^^^ seed
+  h := (h ^^^ 61) ^^^ (h >>> 16)
+  h := h * 9
+  h := h ^^^ (h >>> 4)
+  h := h * 668265261
+  h := h ^^^ (h >>> 15)
+  return ureal(h) * 2.3283064365386963e-10
+
+/-- 64-bit unsigned arithmetic. -/
+def xorshift : ElemKernel .real := kernel% =>
+  let mut s : u64 := u64(gid) * 6364136223846793005 + 1442695040888963407
+  s := s ^^^ (s >>> 12)
+  s := s ^^^ (s <<< 25)
+  s := s ^^^ (s >>> 27)
+  s := s * 2685821657736338717
+  return ureal(narrow(s >>> 32))
+
+/-- What C leaves undefined on unsigned integers: `/ 0`, `% 0`, a shift by 37, and comparisons. -/
+def edges : ElemKernel .real := kernel% =>
+  let a : u32 := u32(gid) * 2654435761 + 12345
+  let z : u32 := a &&& 0
+  let q := a / z
+  let r := a % z
+  let s := a <<< 37
+  let t := a >>> 32
+  let c : u32 := select(a < 2147483648, 1, 2)
+  return ureal(q) + ureal(r) * 2.0 + ureal(s) * 3.0 + ureal(t) * 5.0 + ureal(c)
+
+/-- A read at an index computed with unsigned arithmetic. -/
+def scramble : ElemKernel .real := kernel% [x] =>
+  let k : u32 := (u32(gid) * 2654435761) % u32(len(x))
+  return x[int(k)]
+
+/-- A `bool` parameter, a `bool` local, `min`/`max` clamps. -/
+def mix : ElemKernel .real := kernel% (lo hi : real) (flip : bool) [x] =>
+  let mut v := min(max(x[gid], lo), hi)
+  let mut j := gid * 3 - 7
+  if (j > 10 && !flip) || v == lo then
+    v := sqrt(abs(v)) + real(j)
+  let mut far := gid >= len(x) - 5
+  return select(flip || far, -v, v) * 0.5
+
 /-- The position read on three axes and on two: neither can be the counters of the loops. -/
 def mixedAxes : ElemKernel .real where
   sig := { params := [], bufs := [.real] }
@@ -105,5 +164,22 @@ def twoSteps : Kernel :=
       hist[t % 2] := hist[t % 2] + acc * real(ty * 3 + tx + 1)
       syncgroup
     out[base + lid] := acc + hist[0] - hist[1]
+
+/-- A shared array of vectors, with a store and a load outside it: the work item `lid` stores the vector
+`(x[3 gid + lid], x[3 gid + lid] + 1)` at `lid - 1` (the first one outside, dropped), and after the step stores
+the dot product of the entries `lid` and `lid + 1` (the last one outside, zero) to the output. -/
+def sharedVecs : Kernel where
+  sig := { params := [], bufs := [.real], outs := [.real] }
+  shared := [.vec 2]
+  ssize := [3]
+  laxes := [3]
+  body :=
+    .seq
+      (.step (.store .here (.ibin .sub (.param .here) (.litInt 1))
+        (.vofFn (s := h(2)) fun c =>
+          .rbin .add (.load (.there .here) (.ibin .add (.ibin .mul .gid (.litInt 3)) (.param .here)))
+            (.toReal (.litInt (c.val : Int))))))
+      (.step (.store (.there .here) (.ibin .add (.ibin .mul .gid (.litInt 3)) (.param .here))
+        (.dot (.load .here (.param .here)) (.load .here (.ibin .add (.param .here) (.litInt 1))))))
 
 end NumLean.Tests.KernelLang.Codegen

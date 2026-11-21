@@ -234,8 +234,10 @@ def hostC : Dialect where
     let (i, u) := match w with
       | .i32 => ("__INT32_TYPE__", "__UINT32_TYPE__")
       | .i64 => ("__INT64_TYPE__", "__UINT64_TYPE__")
-    [s!"typedef {match p with | .f32 => "float" | .f64 => "double"} T;", s!"typedef {i} I;", s!"typedef {u} U;",
-     "typedef __UINT32_TYPE__ uint;", "typedef __UINT64_TYPE__ ulong;"]
+    -- a kernel need not use every name
+    let unused := " __attribute__((unused))"
+    [s!"typedef {match p with | .f32 => "float" | .f64 => "double"} T{unused};", s!"typedef {i} I{unused};",
+     s!"typedef {u} U{unused};", s!"typedef __UINT32_TYPE__ uint{unused};", s!"typedef __UINT64_TYPE__ ulong{unused};"]
   helper p h n :=
     let two (ty res : String) : List Piece :=
       [.text s!"(\{ const {ty} a_ = ", .arg 0, .text s!"; const {ty} b_ = ", .arg 1, .text s!"; {res}; })"]

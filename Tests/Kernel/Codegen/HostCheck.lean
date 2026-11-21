@@ -12,7 +12,9 @@ public meta import Tests.Kernel.Codegen.Kernels
 
 For every launch of the list `launches`, at `Float64` and `Float32` and with 64-bit and 32-bit integers:
 
-1. the kernel is printed as a GNU C function (`Kernel.toHostCFn`);
+1. the kernel is printed as a block of GNU C (`Kernel.toHostC`) and put, as a statement expression
+   `({ … })`, into a function declared from `LaunchSig.proto`: the way a driver splices it into an inline
+   `extern`;
 2. a C program is written around it: the inputs of the launch as arrays (reals by their bit patterns), the call
    of `kmain` **built from `Kernel.launchSig`** (every argument by its role), and a loop that prints the bits of
    the output; once with the flag `all_in = 0` (the code with the bounds tests) and, for a launch whose loads and
@@ -53,6 +55,7 @@ structure PrecOps (R : Type) where
   /-- The bits are a NaN. -/
   isNaN : UInt64 → Bool
 
+/-- `Float64`: C's `double`. -/
 def p64 : PrecOps Float64 where
   prec := .f64
   cty := "double"
@@ -62,6 +65,7 @@ def p64 : PrecOps Float64 where
   ofFloat x := x
   isNaN u := (u &&& 0x7ff0000000000000) == 0x7ff0000000000000 && (u &&& 0x000fffffffffffff) != 0
 
+/-- `Float32`: C's `float`. -/
 def p32 : PrecOps Float32 where
   prec := .f32
   cty := "float"
@@ -81,6 +85,7 @@ structure CArr where
   dims : List Nat
   deriving Inhabited
 
+/-- The number as a hexadecimal C constant. -/
 def hex (n : Nat) : String := "0x" ++ String.ofList (Nat.toDigits 16 n) ++ "ull"
 
 /-- The C statements that declare the array `name` with its values. -/
@@ -216,7 +221,10 @@ def check (cc : CC) (X : PrecOps R) (w : IntW) (name : String) (k : Kernel) (par
     { cty := X.cty, bitsTy := some X.bitsTy, elems := m, dims := [m]
       vals := (List.finRange m).map fun i => hex (X.bits init[i]).toNat }
   let tag := s!"{name}_{match X.prec with | .f32 => "f32" | .f64 => "f64"}_{match w with | .i32 => "i32" | .i64 => "i64"}"
-  let src := program X (k.toHostCFn X.prec w istore) sig (insArrs X k.sig.bufs ins) out gdims
+  -- the block of `Kernel.toHostC` in a statement expression, in a function declared from the signature
+  let fn := s!"static void {sig.name}({", ".intercalate (sig.proto .hostC X.prec w)}) \{\n(\{\n" ++
+    k.toHostC X.prec w istore ++ "});\n}\n"
+  let src := program X fn sig (insArrs X k.sig.bufs ins) out gdims
     (paramVals X k.sig.params params) inPlace flags
   for (ccName, cmd, cflags) in cc.ccs do
     let lines ← runC cc s!"{tag}_{ccName}" src cmd cflags
@@ -295,6 +303,15 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   -- a buffer of `u32` and the unsigned primitives
   let tu : Tensor UInt32 (Fin 11) := Tensor.ofFn fun i => UInt32.ofNat (i.val * i.val * 7919 + 12345)
   check cc X w "hashed" hashed.toKernel () (AnyBuf.ofUInt32 tu, ()) [11] (z 11) true
+  -- small arrays of integers; unsigned integers and a `bool` as parameters and locals
+  check cc X w "ivecOps" ivecOps.toKernel () () [12] (z 12) true
+  check cc X w "wangHash" wangHash.toKernel ((2463534242 : UInt32), ()) () [10] (z 10) true
+  check cc X w "xorshift" xorshift.toKernel () () [10] (z 10) true
+  check cc X w "edges" edges.toKernel () () [10] (z 10) true
+  check cc X w "scramble" scramble.toKernel () (↑(vec 9 (g X 21)), ()) [14] (z 14) true
+  for flip in [true, false] do
+    check cc X w s!"mix_{flip}" mix.toKernel (X.ofFloat (-0.5), (X.ofFloat 0.8, (flip, ()))) (↑(vec 12 (g X 22)), ())
+      [12] (z 12) true
   -- a buffer and an output of small arrays, a buffer of integers with two axes, `inv`, `det`, `matmul`
   let nodes := vecs 4 h(2) fun i c => X.ofFloat (if c == 0 then Float.ofNat (i % 2) else Float.ofNat (i / 2)) + X.ofFloat 0.1 * g X 16 (2 * i + c)
   let tri : Tensor Int32 (Fin 2 × Fin 3) := Tensor.ofFn fun ta => Int32.ofNat (#[0, 1, 3, 0, 3, 2][3 * ta.1.val + ta.2.val]!)
@@ -303,6 +320,8 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   check cc X w "outerK" outerK.toKernel () (↑(vec 3 (g X 17)), ↑(vec 4 (g X 18)), ()) [3, 4] (z 12) true
   check cc X w "outerK_1" outerK.toKernel () (↑(vec 5 (g X 17)), ↑(vec 1 (g X 18)), ()) [5] (z 5) true
   check cc X w "mixedAxes" mixedAxes.toKernel () (↑(vec 31 (g X 19)), ()) [2, 3, 4] (z 24) true
+  -- a shared array of vectors, with a store and a load outside it
+  check cc X w "sharedVecs" sharedVecs () (↑(vec 6 (g X 23)), ()) [2] (z 6) false
   -- a work-group program with a loop of the group
   for rounds in [(3 : Int), 0] do
     check cc X w s!"twoSteps_{rounds}" twoSteps (rounds, ((2 : Int), ())) (↑(vec 24 (g X 20)), ()) [2, 2] (z 24) true
