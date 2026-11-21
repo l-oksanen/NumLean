@@ -94,6 +94,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Kernel/MapExpr.lean`: Map expressions: the tree of an element-wise map
   - `Kernel/Notation.lean`: Notation: `kernel%` and `kernel_fn`
   - `Kernel/Run.lean`: Run: a kernel on tensors
+  - `Kernel/Scatter.lean`: Scatter: writes through index maps, and adjoints
   - `Kernel/IR/`: IR: the kernel language and its semantics
     - `Kernel/IR/Axes.lean`: The axes of a launch as lists
     - `Kernel/IR/Basic.lean`: The kernel IR
@@ -110,15 +111,25 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/IR/WP.lean`: Hoare triples about statements, for Lean's `vcgen`
     - `Kernel/IR/Internal/`: tier 3, 7 files
   - `Kernel/Lib/`: Lib: functions to call from kernels
+    - `Kernel/Lib/Blas.lean`: Vector and matrix kernels with one work item per entry of the result
     - `Kernel/Lib/Fma.lean`: Fused multiply-add
+    - `Kernel/Lib/Gather.lean`: Gathering the entries of a layout
     - `Kernel/Lib/Gemm.lean`: The matrix product as a work-group program
+    - `Kernel/Lib/GemmBatch.lean`: The batched matrix product, entry by entry
+    - `Kernel/Lib/Gemv.lean`: The matrix-vector product as a per-element kernel
+    - `Kernel/Lib/GerN.lean`: The rank-one update through a layout of any rank
     - `Kernel/Lib/IVec.lean`: Small arrays of integers: `int[n]`
     - `Kernel/Lib/LinAlg.lean`: The library of kernel functions
     - `Kernel/Lib/Reduce.lean`: Reductions: the sum and the dot product as a fixed tree
+    - `Kernel/Lib/ReduceN.lean`: The sum through a layout of any rank
     - `Kernel/Lib/ReduceRun.lean`: The sum and the dot product on tensors
+    - `Kernel/Lib/ScatterN.lean`: Scattering a row-major tensor through a layout of any rank
+    - `Kernel/Lib/ScatterOpN.lean`: Updates of a destination layout from a row-major operand
+    - `Kernel/Lib/Slice.lean`: A contiguous part of a tensor: taking it out and putting it in
     - `Kernel/Lib/UInt.lean`: Unsigned integers with modular arithmetic: `u32` and `u64`
     - `Kernel/Lib/Update.lean`: Updates in place through strided layouts
-    - `Kernel/Lib/Internal/`: tier 3, 4 files
+    - `Kernel/Lib/UpdateN.lean`: Updates in place through layouts of any rank
+    - `Kernel/Lib/Internal/`: tier 3, 15 files
   - `Kernel/MapExpr/`: Map expressions: the tree of an element-wise map
     - `Kernel/MapExpr/Basic.lean`: `MapExpr`: the tree of an element-wise map of real scalars
     - `Kernel/MapExpr/Compile.lean`: The `compile_map` tactic
@@ -139,6 +150,9 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Run/Internal/`: tier 3, 4 files
     - `Kernel/Run/StoreKernel/`: Store kernels: work items that store to computed locations
       - `Kernel/Run/StoreKernel/Run.lean`: Store kernels on tensors
+  - `Kernel/Scatter/`: Scatter: writes through index maps, and adjoints
+    - `Kernel/Scatter/Relation.lean`: Relations that come with their transpose
+    - `Kernel/Scatter/Internal/`: tier 3, 1 file
 - `Loop/`: Loops: folds, ranges and the `for_all` notation
   - `Loop/Fold.lean`: Folds over a collection
   - `Loop/ForAll.lean`: `for_all` and `for_all_fast`

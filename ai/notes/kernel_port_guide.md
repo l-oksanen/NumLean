@@ -72,7 +72,10 @@ that stores the result at `gid`), and
 * `ElemKernel.runFlat` (the flat storage), `getElem_runFlat`.
 
 `Kernel.evalTensor` of a per-element kernel, `Kernel.Lemmas.getElem_run_real`, `getElem_run_arr` and their `_fin`
-forms are these. The specification is still `ElemKernel.evalAt`.
+forms are these: `getElem_run_real_fin … len e` is `ElemKernel.Lemmas.getElem_run k params ins (Fin len) e`, whose
+work item `(IndexType.toFin e).val` is `e.val` by definition. A file that launches a per-element kernel imports
+`Run/ElemKernel.lean` (and `Run/ElemKernelLemmas.lean` for proofs), not `Run/Buffers.lean` alone;
+`read_ofTensor` is `AnyBuf.Lemmas.read_ofTensor`. The specification is still `ElemKernel.evalAt`.
 
 ## Store kernels
 
@@ -81,7 +84,8 @@ forms are these. The specification is still `ElemKernel.evalAt`.
 * `Grid` has a third field: `⟨n, dims, n_eq⟩` with `n_eq : n = axesSize dims`.
 * `StoreKernel.run k params ins n init h` as before. `StoreKernelOps`, `StoreKernel.evalTensor`, `insWith`,
   `outVar`, `withContents`, `evalLive` are gone; `StoreKernel.Lemmas.getElem_run`, `getElem_runInPlace` are the
-  element theorems.
+  element theorems (`Run/StoreKernel/RunLemmas.lean`, with `Lemmas.initFn_fin`), and `evalSeq_dest`,
+  `evalSeq_untouched`, `evalSeq_perm`, `mem_stores` are in `Run/StoreKernelLemmas.lean`.
 * `StoreKernel.runInPlace k params ins n j h hs`: `ins` are all the inputs, `j : Var k.sig.bufs .real` is the
   buffer that is the output, the result is `Tensor R (Fin (ins.get j).size)`. It was
   `k.runInPlace hb params rest n y h hs`.

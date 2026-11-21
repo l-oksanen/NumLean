@@ -1,21 +1,53 @@
 module
 
+public import NumLean.Kernel.Lib.Blas
+public import NumLean.Kernel.Lib.BlasLemmas
 public import NumLean.Kernel.Lib.Fma
+public import NumLean.Kernel.Lib.Gather
+public import NumLean.Kernel.Lib.GatherLemmas
 public import NumLean.Kernel.Lib.Gemm
+public import NumLean.Kernel.Lib.GemmBatch
+public import NumLean.Kernel.Lib.GemmBatchLemmas
 public import NumLean.Kernel.Lib.GemmLemmas
+public import NumLean.Kernel.Lib.Gemv
+public import NumLean.Kernel.Lib.GemvLemmas
+public import NumLean.Kernel.Lib.GerN
+public import NumLean.Kernel.Lib.GerNLemmas
 public import NumLean.Kernel.Lib.IVec
 public import NumLean.Kernel.Lib.IVecLemmas
+public import NumLean.Kernel.Lib.Internal.Blas
+public import NumLean.Kernel.Lib.Internal.Gather
+public import NumLean.Kernel.Lib.Internal.GemmBatch
 public import NumLean.Kernel.Lib.Internal.GemmReg
 public import NumLean.Kernel.Lib.Internal.GemmTiled
+public import NumLean.Kernel.Lib.Internal.Gemv
+public import NumLean.Kernel.Lib.Internal.GerN
 public import NumLean.Kernel.Lib.Internal.Reduce
+public import NumLean.Kernel.Lib.Internal.ReduceN
+public import NumLean.Kernel.Lib.Internal.ReduceReal
+public import NumLean.Kernel.Lib.Internal.ScatterN
+public import NumLean.Kernel.Lib.Internal.ScatterOpN
+public import NumLean.Kernel.Lib.Internal.Slice
 public import NumLean.Kernel.Lib.Internal.Update
+public import NumLean.Kernel.Lib.Internal.UpdateN
 public import NumLean.Kernel.Lib.LinAlg
 public import NumLean.Kernel.Lib.Reduce
 public import NumLean.Kernel.Lib.ReduceLemmas
+public import NumLean.Kernel.Lib.ReduceN
+public import NumLean.Kernel.Lib.ReduceNLemmas
+public import NumLean.Kernel.Lib.ReduceRealLemmas
 public import NumLean.Kernel.Lib.ReduceRun
+public import NumLean.Kernel.Lib.ScatterN
+public import NumLean.Kernel.Lib.ScatterNLemmas
+public import NumLean.Kernel.Lib.ScatterOpN
+public import NumLean.Kernel.Lib.ScatterOpNLemmas
+public import NumLean.Kernel.Lib.Slice
+public import NumLean.Kernel.Lib.SliceLemmas
 public import NumLean.Kernel.Lib.UInt
 public import NumLean.Kernel.Lib.Update
 public import NumLean.Kernel.Lib.UpdateLemmas
+public import NumLean.Kernel.Lib.UpdateN
+public import NumLean.Kernel.Lib.UpdateNLemmas
 
 /-!
 # Lib: functions to call from kernels

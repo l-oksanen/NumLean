@@ -5,6 +5,7 @@ public import NumLean.Kernel.Lib
 public import NumLean.Kernel.MapExpr
 public import NumLean.Kernel.Notation
 public import NumLean.Kernel.Run
+public import NumLean.Kernel.Scatter
 
 /-!
 # Kernel: expressions and programs that a backend runs as one kernel

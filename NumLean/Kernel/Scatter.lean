@@ -1,5 +1,9 @@
 module
 
+public import NumLean.Kernel.Scatter.Internal.Relation
+public import NumLean.Kernel.Scatter.Relation
+public import NumLean.Kernel.Scatter.RelationLemmas
+
 /-!
 # Scatter: writes through index maps, and adjoints
 

@@ -20,6 +20,10 @@ open NumLean.Tensor
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
+/-- The contents of a tensor at a position inside it. -/
+theorem Lemmas.initFn_fin {m : Nat} (y : Tensor R (Fin m)) (j : Fin m) : initFn y j.val = y[j] := by
+  simp only [initFn, j.isLt, ↓reduceDIte]
+
 /-- **The launch of a store kernel is its specification**: the output after the stores of the work items in
 order, from the initial contents. -/
 theorem StoreKernel.Lemmas.getElem_run [KernelOps R] (k : StoreKernel) (params : Env R k.sig.params)
