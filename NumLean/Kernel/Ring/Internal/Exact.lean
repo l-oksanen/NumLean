@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Ops.AxpySelfLemmas
 public import NumLean.Kernel.Ops.GerRowsLemmas
+public import NumLean.Kernel.Ops.OnceLemmas
 public import NumLean.Kernel.Ring.Internal.Entries
 public import NumLean.Scalar.Real
 
@@ -73,16 +74,16 @@ theorem Internal.tensorRingOpsOfKernels_real_eq [inst : TensorRingOps Rs ℝ] [L
   · funext r n shape xs xmap
     exact sumR_eq_tensorSum _ (Internal.reduceGroups_pos _) xs xmap _ _
   · funext r m n shape a xs xmap ys ymap hymap
-    exact axpyR_eq_tensorAxpy_real a xs xmap ys ymap hymap
+    exact (Ops.Lemmas.axpyD_eq a xs xmap ys ymap hymap).trans (axpyR_eq_tensorAxpy_real a xs xmap ys ymap hymap)
   · funext r n shape a data srcMap dstMap hdst h
     exact (Ops.Lemmas.axpySelfD_eq a data srcMap dstMap hdst h).trans
       (axpySelfR_eq_tensorAxpySelf a data srcMap dstMap hdst h)
   · funext r n shape a xs xmap hxmap
-    exact scalR_eq_tensorScal a xs xmap hxmap
+    exact (Ops.Lemmas.scalD_eq a xs xmap hxmap).trans (scalR_eq_tensorScal a xs xmap hxmap)
   · funext r m n shape xs xmap ys ymap
     exact dotR_eq_tensorDot hstar _ (Internal.reduceGroups_pos _) xs xmap ys ymap _ _
   · funext r m n shape xs xmap ys ymap hymap
-    exact mulR_eq_tensorMul xs xmap ys ymap hymap
+    exact (Ops.Lemmas.mulD_eq xs xmap ys ymap hymap).trans (mulR_eq_tensorMul xs xmap ys ymap hymap)
   · funext an xn yn ra rc rows cols conjA alpha beta A amap x xmap y ymap hymap
     exact (gemvR_eq_tensorGemv alpha beta A amap x xmap y ymap hymap _).trans
       (TensorRingOps.tensorGemv_conj_eq hstar conjA alpha beta A amap x xmap y ymap hymap).symm
