@@ -25,7 +25,7 @@ still chosen by the CPU):
 * **`Host.gemmNewTile` against NumLean's generic `tensorGemmNew`** on data on which the arithmetic is exact
   (small integers), the same bits.
 
-It is a compiled test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.GemmTileMain`.
+It is a compiled test: `Tests/Kernel/Host/run.sh` (`Tests/Kernel/Host/Main.lean` calls `runGemmTile`).
 -/
 
 @[expose] public section

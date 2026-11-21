@@ -24,6 +24,13 @@ The launches of a compiled kernel `c`, each **logically the reference semantics*
   there are outputs. An output declared to be the storage of an input is computed into a copy;
 * `c.runAt … o init`: the output number `o` alone (`Kernel.evalTensorAt`), the pass of `runAll`.
 
+**Every launch runs the C with 64-bit integers** when the C may run (`Host.Verdict.to64` of the verdict of the
+test: a launch whose integers fit 32 bits fits 64). Measured on the kernels of the library at both precisions
+(`ai/notes/kernel_host_benchmarks.md`): the text with 32-bit integers computes an index as
+`(int32_t)((uint32_t)a + (uint32_t)b)`, a wrap that hides from the C compiler that the entries of a block are
+consecutive, and the reductions over consecutive memory are 4 to 11 times slower with it; the updates are equal
+or up to 20 % slower. The text with 32-bit integers is still compiled and tested (`Host.Compiled.storeCall`).
+
 Every launch first asks `Host.Compiled.test`, which is `Host.Plan.test` of the plan of the kernel
 (`Host.Compiled.Lemmas.test_eq`): for the output `0` it is the straight-line code that `@[kernel_extern]` wrote
 for the kernel (`Host/TestText.lean`; the fields `lit`, `litOK`, `test0`). Its verdict chooses the C with 32-bit or 64-bit integers, with or
@@ -308,7 +315,7 @@ path (no closure that would hold the inputs of the launch). -/
 of the launch allows it, the semantics otherwise. -/
 @[specialize] def runAt (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) (o : Nat)
     {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
-  match c.test params ins gdims o m with
+  match (c.test params ins gdims o m).to64 with
   | .semantics => c.slowAt params ins gdims o init
   | v => c.storeCall v o c.noAlias params ins gdims init
 
@@ -325,7 +332,7 @@ of the launch allows it, the semantics otherwise. -/
     (_h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims (ins.get j).size)
     (_hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size) :
     Tensor R (Fin (ins.get j).size) :=
-  match c.test params ins gdims 0 (ins.get j).size with
+  match (c.test params ins gdims 0 (ins.get j).size).to64 with
   | .semantics => c.slowAt params ins gdims 0 (ins.get j).tensor
   | v => c.storeCall v 0 j.idx params ins gdims (ins.get j).tensor
 

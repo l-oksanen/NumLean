@@ -28,7 +28,7 @@ public import Tests.Kernel.Host.Util
   `16`, row-major and column-major layouts of the matrix and of the vectors; and the launch of the rows by every
   compiled code.
 
-It is a compiled test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.ReduceChunkMain`.
+It is a compiled test: `Tests/Kernel/Host/run.sh` (`Tests/Kernel/Host/Main.lean` calls `runChunk`).
 -/
 
 @[expose] public section

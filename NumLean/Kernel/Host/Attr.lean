@@ -49,6 +49,26 @@ and, per kernel (`B` is `X`, or `X.m<i>` for the member `i` of a family):
   the parameters) and the call;
 * `B.compiled<p> : Host.Compiled R`.
 
+**Launches on the operands themselves.** For a kernel whose parameters are all `real` or `int`, whose buffers
+are all buffers of reals and whose launch grid has at most three axes (`Host.plainSig`), also, per precision:
+
+* `B.launch<p> p0 … x0 … g0 … init` and `B.launchIn<p> p0 … x0 … g0 …`: **the launch and the update in place
+  (on the first buffer) on scalars, integers, tensors `R^[n]` and the extents of the grid**, with the theorems
+  `B.launch<p>_eq`, `B.launchIn<p>_eq`: each is the reference semantics of the kernel on the tuples of those
+  operands (`Kernel.evalTensorAt B.kernel (p0, …, ()) (AnyBuf.ofTensor x0, …, ()) [g0, …] 0 …`). They are
+  `Host.Compiled.runBy` (`Host/Compiled.lean`) and are inlined: the caller's code is the straight-line test and
+  one call of the C, and builds no tuple, list or closure (`Tests/Kernel/Host/DirectIR.lean`). They run the C
+  with 64-bit integers;
+* `B.testP<p>`, the straight-line test on the operands (`Host.testTextP`), with `B.testP<p>_eq` (it is
+  `Host.Plan.test` of the literal on the tuples of the operands: reflexivity, checked by the kernel of Lean);
+* `B.callP<p>i<w>`, `B.callP<p>i<w>w`: the call of each text on the operands, with `B.callP<p>i<w>_eq` (it is
+  `Host.Compiled.callAt` of the compiled kernel on the tuples: the same arguments by definition, up to
+  `Host.Release`, the argument that says what the C releases, of which any two values are equal);
+* `B.testCold<p>`, `B.slowP<p>` (the test that interprets the plan and the launch that runs the semantics, in
+  functions of their own), `B.noBuf<p>` (an empty storage, built once).
+
+The class `Host.Direct` (`Host/Direct.lean`) collects the launches that the operations of the library use.
+
 With `wide := "t"` also `B.c<p>i<w>w`, a second function with the same text, compiled for the target `t` of the
 C compiler (between `B.c<p>i<w>w.push` and `B.c<p>i<w>w.pop`, `Host.pushTarget`), its call `B.call<p>i<w>w`, and
 `B.cpu`, whether the CPU that runs has the target; a launch then runs the second build on such a CPU. The package
