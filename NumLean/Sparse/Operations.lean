@@ -47,7 +47,7 @@ universe u v w
 
 /-! ## Conversions between the orientations
 
-`transpose` reinterprets the layout (`Lemmas.getElem_transpose`, `Lemmas.transpose_transpose`); `toCsr` and `toCsc`
+`transpose` reinterprets the layout (`Lemmas.getElem_transpose`, `Lemmas.getElem_transpose_transpose`); `toCsr` and `toCsc`
 move the entries when the orientation changes (`Lemmas.toDense_toCsc`, `Lemmas.toDense_toCsr`).
 -/
 
