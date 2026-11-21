@@ -114,6 +114,7 @@ public import Tests.Scalar.RealModel
 public import Tests.Scalar.ComplexModel
 public import Tests.Scalar.ComplexModelDiamonds
 public import Tests.Tensor.Ragged
+public import Tests.Tensor.RaggedProducts
 public import Tests.Algebra.BridgeRoundTrip
 public import Tests.Algebra.RNormBridge
 public import Tests.IR.AxpyCompiler
@@ -168,7 +169,7 @@ public import Tests.Sparse.CsrMatrix
 public import Tests.Sparse.CscMatrix
 public import Tests.Sparse.Product
 public import Tests.IR.CompressedIR
-public import Tests.Tensor.CompressedSegmentLoop
+public import Tests.Tensor.OffsetsWalk
 public import Tests.IR.SparseProductIR
 public import Tests.IR.SparseDiagonalIR
 public import Tests.IR.SparseSymmetryIR
@@ -178,6 +179,7 @@ public import Tests.IR.SparseAccessIR
 public import Tests.Sparse.Bridge
 public import Tests.IR.BlockProductIR
 public import Tests.SmallTensor.BlockLayout
+public import Tests.SmallTensor.RaggedBlock
 public import Tests.Sparse.BlockProduct
 public import Tests.Storage.UnsafeStorage
 public import Tests.Storage.IndexArrayRun

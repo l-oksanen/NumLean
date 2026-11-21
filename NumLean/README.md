@@ -97,9 +97,9 @@ checked against it (the `getElem_…` theorems).
   `SparseVector/Pattern.lean`: `SparseVector X I` and its positions `SparseVector.Pattern n` (strictly increasing, bounded).
   `CooTensor.lean`: a list of entries, duplicates allowed, that `compress` sums and sorts. `Compressed.lean`: the compressed layout
   of `Tensor/Compressed.lean` (`CompressedPattern`, `CompressedLayout`) read as sparse vectors. `CsrMatrix.lean`, `CscMatrix.lean`:
-  that layout read by rows or by columns, with the three arrays of SuiteSparse. `Operations.lean`, in sections: `transpose`, `toCsc`,
+  that layout read by rows or by columns, with the three arrays of SuiteSparse (the pointers are a `Tensor.Offsets`, the indices a `Tensor.LookupMap`). `Operations.lean`, in sections: `transpose`, `toCsc`,
   `toCsr`; `diagonal`; `submatrix`; `IsSymmetric`, `symmetryDefect`. `LinAlg.lean`, in sections: the products `A *ᵥ x`, `x *ᵥ A`,
-  `A *ᵥ B`, and those of a block matrix `CsrMatrix R^⟦m, n⟧ I J`. `Bridge/` (tier 2): a sparse matrix as a Mathlib matrix.
+  `A *ᵥ B`, and those of a block matrix `CsrMatrix R^⟦m, n⟧ I J`; each product is one call of a segmented operation of `Tensor.Ragged` on `A.layout.toRagged` (`segmentGatherDot`, `scatterAddScaled` in `Tensor/Indirect.lean`, kernels in `Tensor/Internal/Ragged/`; the block forms in `SmallTensor/Ragged.lean`). `Bridge/` (tier 2): a sparse matrix as a Mathlib matrix.
 * **The index arrays.** `IndexArray n` (`Storage/IndexArray.lean`) stores its entries in 32-bit words, 64-bit words or `Nat`s, chosen
   from the bound. A kernel is written once over `IndexInteger` (`Storage/IndexInteger.lean`) and dispatched once on the storage.
 * **Element access.** `A[i, j]` and `v[i]` are a binary search, compiled through `getImpl` (`@[csimp]`): machine-word indices, one
@@ -111,14 +111,14 @@ checked against it (the `getElem_…` theorems).
   `Offsets` (`Offsets.segment`, `Offsets.segmentOf`, `Offsets.positions`, the search in one segment, the segmented
   selection: `Tensor/Internal/Offsets/`), the runs of equal keys (`Tensor/Internal/Runs/`) and the gather through a
   `LookupMap`, `Tensor.gather` (`Tensor/Indirect.lean`; its dispatch `Tensor.Internal.gatherBlocks`, `Tensor/Internal/Gather/`), the scatters `ArrayType.scatterBlocks` and `scatterAddBlocks` (`Storage/Scatter.lean`), and the
-  segment walk `CompressedPattern.Internal.segmentWalk` (`Tensor/Internal/Compressed/SegmentLoop.lean`).
+  segment walk `Tensor.Offsets.Internal.segmentWalk` (`Tensor/Internal/Offsets/Walk.lean`).
 * **The kernel rule.** The definition is the formula (the entry-wise or fold definition, which is what a reader checks). The kernel is
   attached by `@[csimp]` to its run-time body `…Impl`, proved equal; there is no `implemented_by`, and the IR tests (`Tests/IR/`) check
   that the compiled code is the kernel. The only trusted code is `IndexArray.unsafeStorage`; `python3 -I scripts/check_trusted.py`
   lists the trusted sites and compares them with `scripts/trusted_allowlist.txt`.
 * **The internal family.** An `Internal/` folder has `Kernels.lean` (the loops), `KernelsSpec.lean` (what they compute),
   `Dispatch.lean` (the dispatch on the storage, with the equation `…_eq` that tier 1 restates) and `Formula.lean` (the logical
-  definition, if it is not in tier 1). A folder with several families prefixes each file with its family (`RowKernels`,
+  definition, if it is not in tier 1). A folder with several families prefixes each file with its family (`RowsKernels`,
   `ScatterDispatch`, `MergeFormula`); the other files are named by their subject (`Segment`, `FoldLaws`, `WithStorage`).
   `Storage/Internal/IndexArray/WithStorage.lean` has the template of an operation.
 * **Tests and benchmarks.** The tests are in `Tests/Sparse/` (run-time), `Tests/IR/` (generated code), `Tests/Storage/` and

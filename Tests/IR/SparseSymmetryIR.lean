@@ -18,7 +18,7 @@ the family has no closure (no `app`, no `pap`) and no instance object: `checkNes
 The size `n + 1` of the pointers is computed by `Nat.add`, which is the default `sizeCalls` (`n` is a
 variable, so that both size tests run).
 
-The kernel is the segment walk of `Tensor/Internal/Compressed/SegmentLoop.lean` with the step
+The kernel is the segment walk of `Tensor/Internal/Offsets/Walk.lean` with the step
 `mirrorFoldStep`.
 
 Two folds are probed, the combining functions of the checks: `isSymmetric` (`acc && v == w`, accumulator
@@ -63,8 +63,8 @@ meta def checkLoops (probe : Lean.Name) : Lean.CoreM Unit := do
   let ds ← kernelDecls probe
   let named (prefixStr : String) : Array Lean.Name :=
     ds.filter fun d => (d.toString.splitOn "._at_.").head! == prefixStr
-  let segments := named "NumLean.CompressedPattern.Internal.segmentWalk"
-  let inner := named "NumLean.CompressedPattern.Internal.segmentWalkSegment"
+  let segments := named "NumLean.Tensor.Offsets.Internal.segmentWalk"
+  let inner := named "NumLean.Tensor.Offsets.Internal.segmentWalkSegment"
   let bisect := named "NumLean.IndexArray.Internal.lowerBoundLoop"
   for (what, loops) in [("the loop over the segments", segments), ("the bisection", bisect)] do
     let mut u32 := 0

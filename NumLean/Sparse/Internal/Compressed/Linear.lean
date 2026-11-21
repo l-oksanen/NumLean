@@ -20,7 +20,7 @@ expansion `Tensor.Offsets.positions` of the pointers, computes the same array (`
 
 `ofLinear q` goes back: the linear position `v` is the inner index `v % nInner` in the segment `v / nInner`, and the
 pointers count the positions per segment (`pointersOfLinear`, by `Tensor.countOffsets`). Its arrays are
-`outerOfLinear`, `pointersOfLinear` and `indicesOfLinear`; `valid_ofLinear` is the invariant, and
+`outerOfLinear`, `pointersOfLinear` and `indicesOfLinear`; `sorted_ofLinear` is the invariant, and
 `linearIndices_ofLinear` the round trip. `CompressedLayout.Internal.get_ofLinear` says that the layout of a
 sparse vector has its entries.
 -/

@@ -87,7 +87,7 @@ open NumLean NumLean.CodegenCheck NumLean.Tests.DispatchCheck
 /-- The tier-1 `toSparseVector`, compiled as `toSparseVectorImpl` (`@[csimp]`). -/
 @[noinline] def compressProbe (n : Nat) (indices : IndexArray n) (hb : indices.Bounded 1000)
     (values : Tensor Float64 (Fin n)) : SparseVector Float64 (Fin 1000) :=
-  CooTensor.toSparseVector (⟨n, indices, hb, values⟩ : CooTensor Float64 (Fin 1000))
+  CooTensor.toSparseVector (⟨n, ⟨indices, hb⟩, values⟩ : CooTensor Float64 (Fin 1000))
 
 run_meta do
   -- the family without its closed constants: those hold the instance objects that the cold call of

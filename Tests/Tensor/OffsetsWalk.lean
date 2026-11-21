@@ -10,9 +10,9 @@ operations and of the compressed formats, `Tensor/Internal/Offsets/Walk.lean`) h
 `rangeLoop_eq_foldl`; so have the loops of the exception, the scalar row kernel (`segmentGatherDotLoop` and
 `segmentDotLoop`, `Tensor/Internal/Ragged/DotKernels.lean`), which keeps loops of its own. Each `example` is the
 hypothesis `hloop` of the lemma at one loop, with the step or the body of that loop written out, and is proved by
-unfolding the loop once. The file keeps its name (it is registered in `Tests.lean` under it). -/
+unfolding the loop once. -/
 
-namespace NumLean.Tests.CompressedSegmentLoop
+namespace NumLean.Tests.OffsetsWalk
 
 open IndexInteger IndexArray.Internal Tensor.Offsets.Internal Tensor.Ragged.Internal
 
@@ -132,4 +132,4 @@ example {σ X : Type} {nnz nInner : Nat} (hx : size sx = nnz)
 
 end Segments
 
-end NumLean.Tests.CompressedSegmentLoop
+end NumLean.Tests.OffsetsWalk

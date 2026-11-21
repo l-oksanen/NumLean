@@ -81,27 +81,27 @@ name. -/
 /-- `x[i]` of an `IndexArray`. -/
 @[noinline] def idxArrayEntry {n : Nat} (x : @& IndexArray n) (i : Fin n) : Nat := x[i]
 
-/-- `A.pointers[o]` of a CSR matrix. -/
+/-- `A.pointers.table[o]` of a CSR matrix. -/
 @[noinline] def csrPointerEntry {m n : Nat} (A : @& CsrMatrix Float64 (Fin m) (Fin n)) (o : Fin (m + 1)) :
     Nat :=
-  A.pointers[o]
+  A.pointers.table[o]
 
-/-- `A.indices[k]` of a CSR matrix. -/
+/-- `A.indices.table[k]` of a CSR matrix. -/
 @[noinline] def csrIndexEntry {m n : Nat} (A : @& CsrMatrix Float64 (Fin m) (Fin n)) (k : Fin A.nnz) : Nat :=
-  A.indices[k]
+  A.indices.table[k]
 
-/-- `A.pointers[o]` of a CSC matrix. -/
+/-- `A.pointers.table[o]` of a CSC matrix. -/
 @[noinline] def cscPointerEntry {m n : Nat} (A : @& CscMatrix Float64 (Fin m) (Fin n)) (o : Fin (n + 1)) :
     Nat :=
-  A.pointers[o]
+  A.pointers.table[o]
 
-/-- `A.indices[k]` of a CSC matrix. -/
+/-- `A.indices.table[k]` of a CSC matrix. -/
 @[noinline] def cscIndexEntry {m n : Nat} (A : @& CscMatrix Float64 (Fin m) (Fin n)) (k : Fin A.nnz) : Nat :=
-  A.indices[k]
+  A.indices.table[k]
 
-/-- `x.indices[k]` of a `CooTensor`. -/
+/-- `x.indices.table[k]` of a `CooTensor`. -/
 @[noinline] def cooIndexEntry {n : Nat} (x : @& CooTensor Float64 (Fin n)) (k : Fin x.nnz) : Nat :=
-  x.indices[k]
+  x.indices.table[k]
 
 /-- The probes of (a). -/
 meta def valueProbes : List Lean.Name :=
@@ -123,17 +123,17 @@ run_meta do
 /-- The pointer `o` of a CSR matrix as a `USize`. -/
 @[noinline] def csrPointerWord {m n : Nat} (A : @& CsrMatrix Float64 (Fin m) (Fin n)) (o : USize)
     (ho : o.toNat < m + 1) : USize :=
-  IndexArray.Internal.uentry A.pointers o ho
+  IndexArray.Internal.uentry A.pointers.table o ho
 
 /-- The column index `k` of a CSR matrix as a `USize`. -/
 @[noinline] def csrIndexWord {m n : Nat} (A : @& CsrMatrix Float64 (Fin m) (Fin n)) (k : USize)
     (hk : k.toNat < A.nnz) : USize :=
-  IndexArray.Internal.uentry A.indices k hk
+  IndexArray.Internal.uentry A.indices.table k hk
 
 /-- The position `k` of a `CooTensor` as a `USize`. -/
 @[noinline] def cooIndexWord {n : Nat} (x : @& CooTensor Float64 (Fin n)) (k : USize) (hk : k.toNat < x.nnz) :
     USize :=
-  IndexArray.Internal.uentry x.indices k hk
+  IndexArray.Internal.uentry x.indices.table k hk
 
 /-- The start of the row `o` of a CSR matrix. -/
 @[noinline] def csrStartWord {m n : Nat} (A : @& CsrMatrix Float64 (Fin m) (Fin n)) (o : USize)
@@ -220,22 +220,23 @@ is its table, as `LookupMap.comp` does. -/
 /-- The row product with a dense matrix. -/
 @[noinline] def rowMatProbe (L : CompressedLayout Float64 10 20) (B : Tensor Float64 (Fin (20 * 3))) :
     Tensor Float64 (Fin (10 * 3)) :=
-  CompressedLayout.Internal.rowMatrix L B
+  Tensor.Ragged.Internal.segmentGatherRowsDot L.pattern.pointers L.values L.pattern.indices B
 
 /-- The scatter product with a dense matrix. -/
 @[noinline] def colMatProbe (L : CompressedLayout Float64 10 20) (B : Tensor Float64 (Fin (10 * 3))) :
     Tensor Float64 (Fin (20 * 3)) :=
-  CompressedLayout.Internal.scatterMatrix L B
+  Tensor.Ragged.Internal.scatterAddScaledRows L.pattern.pointers L.values L.pattern.indices B
+    (Tensor.replicate 0)
 
 /-- The row block product. -/
 @[noinline] def blockRowProbe (L : CompressedLayout (SmallTensor Float64 h(3, 3)) 10 30)
     (x : Tensor (SmallTensor Float64 h(3)) (Fin 30)) : Tensor (SmallTensor Float64 h(3)) (Fin 10) :=
-  CompressedLayout.Internal.blockProduct L x
+  Tensor.Ragged.Internal.segmentGatherBlockMatVec L.toRagged L.pattern.indices x
 
 /-- The scatter block product. -/
 @[noinline] def blockColProbe (L : CompressedLayout (SmallTensor Float64 h(3, 3)) 10 30)
     (x : Tensor (SmallTensor Float64 h(3)) (Fin 10)) : Tensor (SmallTensor Float64 h(3)) (Fin 30) :=
-  CompressedLayout.Internal.blockScatter L x
+  Tensor.Ragged.Internal.scatterAddBlockMatVec L.toRagged L.pattern.indices x (Tensor.replicate 0)
 
 /-- The diagonal of a CSR matrix (the segment search on `USize`). -/
 @[noinline] def diagProbe (A : CsrMatrix Float64 (Fin 20) (Fin 20)) : Tensor Float64 (Fin 20) := A.diagonal

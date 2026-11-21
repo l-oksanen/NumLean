@@ -28,16 +28,16 @@ public import Tests.Tensor.CompressedPatternRun
   `{0, 1, 3}` columns), the compiled code of `CsrMatrix.matMul` (`Tensor.Ragged.segmentGatherRowsDot`) and
   `CscMatrix.matMul` (`Tensor.Ragged.scatterAddScaledRows`), against the formulas `segmentGatherRowsDotFormula`
   and `scatterAddScaledRowsFormula`, and against the models of the matrix-vector products at every column of `B`.
-  `rowMatrixKernelRuns` runs `segmentGatherRowsKernel` on the storages of the layout and checks that it gives
-  `some`, and `scatterMatrixKernelRuns` checks `SegmentRowsFit`.
+  `gatherRowsKernelRuns` runs `segmentGatherRowsKernel` on the storages of the layout and checks that it gives
+  `some`, and `scatterRowsKernelRuns` checks `SegmentRowsFit`.
 
 The patterns have empty segments, one full segment, `nnz = 0`, no segment (`nOuter = 0`) and no inner
 index, and pseudo-random segments; the pointers and the indices are in each of the three storages
 independently (`IndexArray.ofFn` at the bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`, checked through
 `unsafeStorage`), and the matrices are built with `CsrMatrix.mk?` and `CscMatrix.mk?`. The
 values and the vectors mix small fractions with `-0.0`, `0.0`, `±inf`, NaN with payloads (quiet and
-signalling) and huge numbers. The kernels must apply (`kernelRuns`, `scatterKernelRuns`, `rowMatrixKernelRuns` and
-`scatterMatrixKernelRuns` hold) on all of them (on a 64-bit platform), so that the comparison is not the formula
+signalling) and huge numbers. The kernels must apply (`kernelRuns`, `scatterKernelRuns`, `gatherRowsKernelRuns` and
+`scatterRowsKernelRuns` hold) on all of them (on a 64-bit platform), so that the comparison is not the formula
 against itself. -/
 
 namespace NumLean.Tests.ProductKernels
@@ -109,14 +109,14 @@ def scatterKernelRuns {nOuter nInner : Nat} (L : CompressedLayout Float64 nOuter
   decide (Tensor.Ragged.Internal.SegmentFit nOuter nInner L.pattern.nnz)
 
 /-- The row kernel with a dense matrix on the storages of `L`, as `kernelRuns`. -/
-unsafe def rowMatrixKernelRuns {nOuter nInner : Nat} (nL : Nat)
+unsafe def gatherRowsKernelRuns {nOuter nInner : Nat} (nL : Nat)
     (L : CompressedLayout Float64 nOuter nInner) (B : Tensor Float64 (Fin (nInner * nL))) : Bool :=
   (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers.table fun sp hp =>
     NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices.table fun sx hx =>
       Tensor.Ragged.Internal.segmentGatherRowsKernel sp hp sx hx lcProof L.values B).isSome
 
 /-- The scatter kernel with a dense matrix applies to the layout, as `scatterKernelRuns`: `SegmentRowsFit` holds. -/
-def scatterMatrixKernelRuns {nOuter nInner : Nat} (nL : Nat) (L : CompressedLayout Float64 nOuter nInner) : Bool :=
+def scatterRowsKernelRuns {nOuter nInner : Nat} (nL : Nat) (L : CompressedLayout Float64 nOuter nInner) : Bool :=
   decide (Tensor.Ragged.Internal.SegmentRowsFit nOuter nInner nL L.pattern.nnz)
 
 /-- The bits of the entries of a tensor. -/
@@ -198,13 +198,13 @@ unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed 
       let wantScatterB := (List.range nInner).flatMap fun n =>
         (List.range nL).map fun l => ((scatters[l]!)[n]!).toBits
       let BinFlat : Tensor Float64 (Fin (nInner * nL)) := Bin.reindex rfl
-      check (rowMatrixKernelRuns nL A.layout BinFlat) s!"CSR matrix kernel applies ({tagL})"
+      check (gatherRowsKernelRuns nL A.layout BinFlat) s!"CSR matrix kernel applies ({tagL})"
       let got := bitsOf2 (A *ᵥ Bin)
       let ref := bitsOf (Tensor.Ragged.Internal.segmentGatherRowsDotFormula A.pointers A.values A.indices BinFlat)
       check (got == ref) s!"CSR A *ᵥ B against the formula ({tagL}): {got}, {ref}"
       check (got == wantRow) s!"CSR A *ᵥ B against the model ({tagL}): {got}, {wantRow}"
       let BoutFlat : Tensor Float64 (Fin (nOuter * nL)) := Bout.reindex rfl
-      check (scatterMatrixKernelRuns nL B.layout) s!"CSC matrix kernel applies ({tagL})"
+      check (scatterRowsKernelRuns nL B.layout) s!"CSC matrix kernel applies ({tagL})"
       let got := bitsOf2 (B *ᵥ Bout)
       let ref := bitsOf (Tensor.Ragged.Internal.scatterAddScaledRowsFormula B.pointers B.values B.indices BoutFlat
         (Tensor.replicate 0))

@@ -74,7 +74,7 @@ open IndexInteger IndexArray.Internal
 
 /-! ### The loop over the segments -/
 
-section SegmentLoop
+section SegmentWalkLoops
 
 variable {σ : Type _} {ι : Type} [IndexInteger ι] {nSegments nValues : Nat}
   (o : Offsets nSegments nValues) {sp : Store ι} {hp : size sp = nSegments + 1}
@@ -194,7 +194,7 @@ theorem segmentLoop_eq_foldl (hlp : Quot.mk _ (wrap sp hp) = o.table) {ns nx : U
   funext st s
   simp only [guardedBody, Fin.val_cast, s.2, ↓reduceDIte]
 
-end SegmentLoop
+end SegmentWalkLoops
 
 /-! ### The walk -/
 

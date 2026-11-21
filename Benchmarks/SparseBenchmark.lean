@@ -437,7 +437,7 @@ def mkPattern (n : Nat) (arr : Array Nat) : IO (SparseVector.Pattern n) :=
   if hn : 0 < n then
     let idx : IndexArray arr.size := IndexArray.ofFn n (fun k => arr[k.1]! % n) (fun _ => Nat.mod_lt _ hn)
     if hs : idx.Sorted 0 arr.size then
-      if hb : idx.Bounded n then pure ⟨arr.size, idx, hs, hb⟩
+      if hb : idx.Bounded n then pure ⟨arr.size, ⟨idx, hb⟩, hs⟩
       else throw (IO.userError "mkPattern: a position is out of range")
     else throw (IO.userError "mkPattern: the positions are not increasing")
   else throw (IO.userError "mkPattern: n = 0")
@@ -467,12 +467,12 @@ def selections (r : Raw) (g : Nat) : IO (SparseVector.Pattern r.n × SparseVecto
 def sameLayout (name : String) {a b : Nat} (L1 L2 : CompressedLayout Float64 a b) : IO Unit := do
   unless L1.pattern.nnz == L2.pattern.nnz do
     throw (IO.userError s!"{name}: the numbers of stored entries of the two widths differ")
-  unless L1.pattern.pointers.toList == L2.pattern.pointers.toList do
+  unless L1.pattern.pointers.table.toList == L2.pattern.pointers.table.toList do
     throw (IO.userError s!"{name}: the pointers of the two widths differ")
   for i in [0:L1.pattern.nnz] do
     if h1 : i < L1.pattern.nnz then
       if h2 : i < L2.pattern.nnz then
-        unless L1.pattern.indices[(⟨i, h1⟩ : Fin _)] == L2.pattern.indices[(⟨i, h2⟩ : Fin _)] &&
+        unless L1.pattern.indices.table[(⟨i, h1⟩ : Fin _)] == L2.pattern.indices.table[(⟨i, h2⟩ : Fin _)] &&
             L1.values[(⟨i, h1⟩ : Fin _)].toBits == L2.values[(⟨i, h2⟩ : Fin _)].toBits do
           throw (IO.userError s!"{name}: the entry {i} of the two widths differs")
 
