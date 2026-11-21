@@ -771,3 +771,70 @@ Settled details:
 | `CompressedPattern.Lemmas.getElem_segmentIndices` | renamed `getElem_segmentPattern_indices` (same type) |
 | `CompressedLayout.Internal.submatrixPointers_eq_formula` (`Sparse/Internal/Submatrix/Assembly.lean`) | renamed `selectPointers_eq_formula` (same type, with the loops it is about) |
 | `Lemmas.Ragged.start_add_segmentLength_le` as the example of a tier-1 proof obligation in `ai/skills/code-structure/SKILL.md` | `Lemmas.Offsets.start_add_segmentLength_le` (text of the skill only; no declaration changed) |
+
+## Phase 3 record
+
+### Baselines
+
+Unchanged code at commit `7ffa5f9e` (the Phase 2 gate commit), 2026-11-21, `scripts/bench_sparse.sh <bench> --rounds 8 --cpu 11`; every record gated, 8 of 8 rounds, cpu 11. Medians over the rounds; ns per call (`access` first two groups: per read). The records are the last lines of `perf/kernels/{spmv,bsrmv,select,access}.jsonl`.
+
+#### `spmv` (2026-11-21T07:35:41Z, gated 8 of 8, cpu 11, load_max 4.45, ok: true)
+
+| kernel | Lean ns | C ns | ratio | limit |
+|---|---|---|---|---|
+| `csr_matvec_laplace5_i32` | 4.707e+06 | 4.447e+06 | 1.133 | 1.5 |
+| `csr_matvec_laplace5_i64` | 5.612e+06 | 4.956e+06 | 1.206 | 1.5 |
+| `csr_vecmat_laplace5_i32` | 6.584e+06 | 5.473e+06 | 1.307 | 1.5 |
+| `csr_vecmat_laplace5_i64` | 7.361e+06 | 6.006e+06 | 1.309 | 1.5 |
+| `csr_matvec_random10_i32` | 2.879e+07 | 2.745e+07 | 1.099 | 1.5 |
+| `csr_matvec_random10_i64` | 3.126e+07 | 3.04e+07 | 1.024 | 1.5 |
+| `csr_vecmat_random10_i32` | 3.405e+07 | 3.309e+07 | 1.045 | 1.5 |
+| `csr_vecmat_random10_i64` | 3.624e+07 | 4.008e+07 | 0.903 | 1.5 |
+
+#### `bsrmv` (2026-11-21T07:46:17Z, gated 8 of 8, cpu 11, load_max 2.01, ok: true)
+
+| kernel | Lean ns | C ns | ratio | limit |
+|---|---|---|---|---|
+| `bsr3_matvec_laplace5_i32` | 3.072e+07 | 2.244e+07 | 1.508 | 1.6 |
+| `bsr3_matvec_laplace5_i64` | 3.268e+07 | 2.374e+07 | 1.467 | 1.6 |
+| `bsr3_vecmat_laplace5_i32` | 3.061e+07 | 2.403e+07 | 1.312 | 1.5 |
+| `bsr3_vecmat_laplace5_i64` | 3.524e+07 | 2.467e+07 | 1.425 | 1.5 |
+
+#### `select` (2026-11-21T07:41:01Z, gated 8 of 8, cpu 11, load_max 2.23, ok: true)
+
+| kernel | Lean ns | C ns | ratio | limit |
+|---|---|---|---|---|
+| `csr_diagonal_laplace5_i32` | 5.462e+06 | 3.064e+06 | 1.831 | 2.4 |
+| `csr_diagonal_laplace5_i64` | 5.838e+06 | 3.745e+06 | 1.556 | 2.0 |
+| `csr_submatrix_ff_laplace5_i32` | 3.726e+07 | 1.936e+07 | 1.910 | 2.2 |
+| `csr_submatrix_ff_laplace5_i64` | 3.955e+07 | 2.151e+07 | 1.976 | 2.2 |
+| `csr_submatrix_fc_laplace5_i32` | 1.286e+07 | 7.338e+06 | 1.806 | 1.9 |
+| `csr_submatrix_fc_laplace5_i64` | 1.32e+07 | 8.65e+06 | 1.610 | 1.8 |
+
+#### `access` (2026-11-21T07:44:34Z, gated 8 of 8, cpu 11, load_max 1.54, ok: true)
+
+| kernel | Lean ns | C ns | ratio | limit |
+|---|---|---|---|---|
+| `csr_get_random_i32` | 51.72 | 32.67 | 1.604 | 1.9 |
+| `csr_get_random_i64` | 64.82 | 40.91 | 1.568 | 1.7 |
+| `spvec_get_random_i32` | 140.5 | 137.3 | 1.028 | 1.5 |
+| `spvec_get_random_i64` | 154.2 | 166.9 | 0.904 | 1.5 |
+| `csr_elem_matvec_i32` | 2.086e+04 | 7013 | 3.016 | 3.3 |
+| `csr_elem_matvec_i64` | 1.897e+04 | 6297 | 3.081 | 3.3 |
+| `csr_matvec_i32` | 3.111 | 2.631 | 1.172 | 1.5 |
+| `csr_matvec_i64` | 3.397 | 2.535 | 1.333 | 1.5 |
+
+Rule 7: the first `bsrmv` run (2026-11-21T07:39Z, gated, load_max 3.51) had `bsr3_vecmat_laplace5_i64` at 1.515 against the limit 1.5; it was run once more and all four kernels are within their limits (table above, 1.425), so no budget was edited. The first run stays in `perf/kernels/bsrmv.jsonl`. The first `access` attempt was killed by the tool's time limit before it appended; it was rerun and the record above is the rerun.
+
+### Rule 2 table: renames, signature changes and deletions
+
+| old name and type | new name and type |
+|---|---|
+
+### Public statements of `Sparse/` that changed form
+
+| name | old form | new form |
+|---|---|---|
+
+### Settled details
+
