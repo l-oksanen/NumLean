@@ -488,3 +488,23 @@ Decided by the user on 2026-11-21:
   Owed in this group: `StoreKernel.runInPlace` (the transfer of `StoreKernel.InPlace` to `Kernel.InPlace`); the
   `…_inPlace` theorems of the layout kernels have to be proved again for the loads form (14 of them, all "the
   value loads the output at its own destination only").
+* 2026-11-21, later. **The launch API is in place, and `Lib/` is ported** (from `main` `5d4bd83`).
+  * `StoreKernel.runInPlace` on `Kernel.runInPlace` (`StoreKernel.Lemmas.inPlace_toKernel`); the criterion
+    `StoreKernel.Lemmas.inPlace_of_own` with the tactic `inplace_of_own`; `Stmt.Loads` lemmas for derived forms
+    (`loads_mono`, `Prim.Lemmas.loads_call`, `loads_loadN_one`). The re-proved `…_inPlace` theorems (12) lost
+    their injectivity and stride hypotheses: under the loads form a kernel that loads the output at its own
+    destination only may always store in place; injectivity is what independence needs.
+  * `ElemKernel.run` (reals) and `ElemKernel.runArr` (small arrays): tensors over an index type that share the
+    storage of the flat result, with `getElem_run`, `getElem_runArr`.
+  * `Lib/`: `Update`, `UpdateN`, `ScatterOpN`, `ScatterN`, `GerN`, `ReduceN`, `ReduceReal`, `Blas`, `Gemv`,
+    `Gather`, `Slice`, `GemmBatch` (definitions in `Lib/X.lean`, proofs in `Lib/Internal/X.lean`, a list of the
+    theorems in `Lib/XLemmas.lean`), `Scatter/Relation`. Eight subagents did the mechanical ports, each with
+    `ai/notes/kernel_port_guide.md` as its brief; statements changed only where the guide says.
+  * The no-load lemmas of the index expressions of `IR/Axes.lean` (`Expr.Lemmas.loads_layoutPos`, `loads_posAt`,
+    …) are in `Lib/Internal/UpdateN.lean`; they belong next to `IR/AxesLemmas.lean`.
+  * Not done of the launch API: in place for `runAll` (several outputs); a launch without initial contents
+    (`runFlat` starts from zeros).
+  * In progress: `Ops/` (the operations of `TensorRingOps` over layouts with `_eq_tensor…`).
+  * Tests still to port: the theorem tests of `Tests/KernelTests/` that need no device (`GemmTheorems`,
+    `ReduceTheorems`, `RelationTheorems`, `PDETheorems`, `BlasTheorems`, `UpdateRank`, …); they form a chain of
+    imports and are best ported together after `Ops/`.
