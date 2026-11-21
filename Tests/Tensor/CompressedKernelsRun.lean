@@ -16,7 +16,7 @@ storage bound, at `(so, si) = (nInner, 1)`, `(1, nOuter)` and `(1, 0)`, and at b
 output storage and each arithmetic of the kernel (`USize` up to `USize.size`, `Nat` above), also with
 `so` or `si` above `USize.size`. The kernel must apply (`positionsKernel` or `positionsKernelNat` on the
 stores gives `some`, `kernelApplies`) on all of them (on a 64-bit platform). The search in one segment,
-`CompressedPattern.Internal.searchSegment`, on the stores of the same patterns (empty segments, `nnz = 0`,
+`Tensor.Offsets.Internal.searchSegment`, on the stores of the same patterns (empty segments, `nnz = 0`,
 absent values) in the 9 pairs of storages, against `CompressedPattern.find`. -/
 
 namespace NumLean.Tests.CompressedKernels
@@ -152,7 +152,7 @@ unsafe def runCount : IO Unit := do
           if hkb : 0 < kb then
             checkCount n nSeg range seed kb sorted hkb
 
-/-- `CompressedPattern.Internal.searchSegment` of the segment `o` and the value `v`, on the stores of the
+/-- `Tensor.Offsets.Internal.searchSegment` of the segment `o` and the value `v`, on the stores of the
 pointers and the indices of `p` read through `unsafeStorage`, with `nx = nnz`; `none` if the reads that
 it asks for are not in the stores. -/
 unsafe def searchSegmentAt {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner) (o v : Nat) :
@@ -161,7 +161,7 @@ unsafe def searchSegmentAt {nOuter nInner : Nat} (p : CompressedPattern nOuter n
     NumLean.Tests.UnsafeStorage.unsafeWithStorage p.indices fun sx _ =>
       if hnx : p.nnz.toUSize.toNat ≤ IndexInteger.size sx then
         if ho : o.toUSize.toNat + 1 < IndexInteger.size sp then
-          some (CompressedPattern.Internal.searchSegment sp sx p.nnz.toUSize hnx o.toUSize ho
+          some (Tensor.Offsets.Internal.searchSegment sp sx p.nnz.toUSize hnx o.toUSize ho
             v.toUSize).toNat
         else none
       else none

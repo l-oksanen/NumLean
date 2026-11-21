@@ -16,7 +16,7 @@ The proof is the walk theorem `segmentWalk_eq_foldl` (`Tensor/Internal/Compresse
 the fold over the segments of the fold of its step over the stored positions of the segment, the order of
 `foldStored`) with the step `mirrorFoldStep` read at one stored position: its mirrored read at the answer `r`
 of the search is `L.get j o` (`mirrorRead_eq`), `r` being the position that `L.pattern.find j o` finds, or `nnz`
-(`toNat_searchSegment`). That a result `some y` has passed the size test is core's
+(`Tensor.Offsets.Internal.toNat_searchSegment`). That a result `some y` has passed the size test is core's
 `Option.dite_none_right_eq_some`.
 -/
 
@@ -26,7 +26,7 @@ namespace NumLean
 
 namespace CompressedLayout.Internal
 
-open IndexInteger IndexArray.Internal CompressedPattern.Internal
+open IndexInteger IndexArray.Internal CompressedPattern.Internal Tensor.Offsets.Internal
 
 variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [Zero R]
   {ι κ : Type} [IndexInteger ι] [IndexInteger κ] {n : Nat}
@@ -91,7 +91,11 @@ theorem mirrorFoldKernel_eq {Y : Type} (L : CompressedLayout R n n) {sp : Store 
   set j := L.innerIndex pos with hj
   have hlt : pos.1.toUSize.toNat = pos.1 :=
     USize.toNat_toUSize_of_lt _ (Nat.lt_trans pos.2 (hnx ▸ L.pattern.nnz.toUSize.toNat_lt_size))
-  have hs := toNat_searchSegment L.pattern hlp hlx hfit.1 hnn hnx j o
+  -- the offsets of the pattern: the segment of `L.pattern.find` is the segment of its pointers
+  let off : Tensor.Offsets _ L.pattern.nnz :=
+    ⟨L.pattern.pointers, L.pattern.pointersValid, L.pattern.getElem_pointers_last⟩
+  have hs := toNat_searchSegment off L.pattern.indices hlp hlx L.pattern.bounded hfit.1 hnn hnx j o
+  rw [show L.pattern.indices.findSorted (off.start j) (off.finish j) o.1 = L.pattern.find j o.1 from rfl] at hs
   simp only [mirrorFoldStep]
   congr 1
   · rw [ArrayType.uget_eq, Tensor.Lemmas.getElem_eq_get_data L.values pos

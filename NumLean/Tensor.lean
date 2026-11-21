@@ -29,7 +29,6 @@ public import NumLean.Tensor.Internal.Compressed.Entry
 public import NumLean.Tensor.Internal.Compressed.Get
 public import NumLean.Tensor.Internal.Compressed.Kernels
 public import NumLean.Tensor.Internal.Compressed.KernelsSpec
-public import NumLean.Tensor.Internal.Compressed.SearchSegment
 public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 public import NumLean.Tensor.Internal.CountOffsets
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
@@ -47,6 +46,7 @@ public import NumLean.Tensor.Internal.LookupMap.Read
 public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Tensor.Internal.Notation.Meta
 public import NumLean.Tensor.Internal.Notation.Slice
+public import NumLean.Tensor.Internal.Offsets.SearchSegment
 public import NumLean.Tensor.Internal.ProductEntries
 public import NumLean.Tensor.Internal.RadixSort
 public import NumLean.Tensor.Internal.RadixSortDispatch

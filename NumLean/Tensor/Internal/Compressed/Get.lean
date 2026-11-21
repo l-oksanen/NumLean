@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Tensor.Internal.Compressed.SearchSegment
+public import NumLean.Tensor.Internal.Compressed.SegmentLoop
+public import NumLean.Tensor.Internal.Offsets.SearchSegment
 public import NumLean.Tensor.Internal.Compressed.Entry
 public import NumLean.Storage.Internal.IndexArray.Fit
 public import NumLean.Storage.Internal.IndexArray.Raw
@@ -14,7 +15,7 @@ value if `n` is stored in the segment `o`, found by `find`, and `0` otherwise. I
 `IndexType.toUSize` of its indices), and `getUSize_eq` says that it is `L.get o n`:
 
 * `getKernel`, on the stores `sp` of the pointers and `sx` of the indices: the search of the segment on `USize`
-  positions over unboxed entries (`CompressedPattern.Internal.searchSegment`, with the sentinel `nnz`, no
+  positions over unboxed entries (`Tensor.Offsets.Internal.searchSegment`, with the sentinel `nnz`, no
   `Option`), then the value read `Tensor.Internal.entryAt` (`HasFlatRepr.uget` at the offset `r * nX`). It
   neither allocates nor converts a stored word to a `Nat`. The number of stored entries is a `USize` argument
   `nx` (`hnx : nx.toNat = nnz`), formed once by `getUSize` from `nnz` and passed down, so the kernel handles no
@@ -59,7 +60,7 @@ namespace NumLean
 
 namespace CompressedLayout.Internal
 
-open IndexInteger IndexArray.Internal CompressedPattern.Internal
+open IndexInteger IndexArray.Internal CompressedPattern.Internal Tensor.Offsets.Internal
 
 universe u
 
@@ -121,7 +122,8 @@ theorem segmentEntry_eq {ι : Type} [IndexInteger ι] (L : CompressedLayout X nO
       L.pattern.nnz.toUSize).toNat = L.pattern.stop ⟨o.toNat, ho⟩ :=
     toNat_min_toUSize_uget_pointers L.pattern hlp hno (USize.toNat_toUSize_of_lt _ hnnz) hoo _
   unfold segmentEntry
-  rw [hlo, hhi, ← find_eq_findSortedFn, CompressedLayout.Lemmas.get_eq_entry]
+  rw [hlo, hhi, ← findSorted_eq_findSortedFn, CompressedLayout.Lemmas.get_eq_entry]
+  rfl
 
 /-- The entry at the segment `o` and the inner index `v`, on the store `sp` of the pointers and the store `sx`
 of the indices, with the stored values `vals`: `searchSegment` (the bisection of the segment on `USize`

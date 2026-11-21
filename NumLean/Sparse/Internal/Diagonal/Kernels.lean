@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Tensor.Internal.Compressed.SearchSegment
+public import NumLean.Tensor.Internal.Offsets.SearchSegment
 
 /-!
 # The diagonal of a square compressed layout: the kernel
@@ -9,7 +9,7 @@ The entry `o` of the diagonal of a compressed layout `L` with `n` segments over 
 `L.get o o`, the stored value of the inner index `o` in the segment `o`, or `0` (`diagonalFormula`, the
 meaning, the cold formula of the dispatch). The kernel `diagonalKernel` is shaped like the
 gather kernel `Tensor.Internal.gatherKernel`: one `ArrayType.ofFnBlocks n nX`, with no loop state. The block `o` is
-one search for `o` in the segment `o` (`CompressedPattern.Internal.searchSegment`), whose answer `r` (the
+one search for `o` in the segment `o` (`Tensor.Offsets.Internal.searchSegment`), whose answer `r` (the
 stored position, or the sentinel `nnz`) gives the block base `r * nX` in the values. The component `j`
 is the value component at `r * nX + j` when the base is below `nnz * nX` (the index is stored), and
 the component `j` of `0` otherwise. The base carries the proof that a base below `nnz * nX` starts a
@@ -24,7 +24,7 @@ namespace NumLean
 
 namespace CompressedLayout.Internal
 
-open IndexInteger IndexArray.Internal CompressedPattern.Internal
+open IndexInteger IndexArray.Internal CompressedPattern.Internal Tensor.Offsets.Internal
 
 universe u
 

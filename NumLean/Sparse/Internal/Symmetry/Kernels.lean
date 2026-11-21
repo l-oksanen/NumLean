@@ -2,7 +2,7 @@ module
 
 public import NumLean.Mathlib.Data.UInt
 public import NumLean.Tensor.CompressedLemmas
-public import NumLean.Tensor.Internal.Compressed.SearchSegment
+public import NumLean.Tensor.Internal.Offsets.SearchSegment
 public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 
 /-!
@@ -11,7 +11,7 @@ public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 The symmetry checks of a square compressed layout compare every stored value `A[(o, j)]` with the
 mirrored entry `A[(j, o)]`. The kernel `mirrorFoldKernel` folds a function `f acc v w` over the stored
 entries, segment by segment and in stored order, with `v` the stored value at `(o, j)` and `w` the entry
-at `(j, o)`: one search for `o` in the segment `j` (`CompressedPattern.Internal.searchSegment`), whose
+at `(j, o)`: one search for `o` in the segment `j` (`Tensor.Offsets.Internal.searchSegment`), whose
 answer `r` is the stored position of the mirrored entry, or the sentinel `nnz` for an entry that is not
 stored, which is `0`. No early exit: every stored entry is visited, which a symmetric matrix needs anyway.
 
@@ -35,7 +35,7 @@ namespace NumLean
 
 namespace CompressedLayout.Internal
 
-open IndexInteger IndexArray.Internal CompressedPattern.Internal
+open IndexInteger IndexArray.Internal CompressedPattern.Internal Tensor.Offsets.Internal
 
 variable {R Rs : Type} [ArrayType Rs R] [Zero R] {ι κ : Type} [IndexInteger ι] [IndexInteger κ]
 
