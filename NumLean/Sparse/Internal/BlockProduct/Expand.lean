@@ -7,13 +7,13 @@ public import NumLean.SmallTensor.ConvertLemmas
 public import NumLean.SmallTensor.OperationsLemmas
 public import NumLean.Sparse.CooTensor
 public import NumLean.Sparse.Internal.CooTensor.CompressFormula
-public import NumLean.Sparse.CsrMatrixLemmas
+public import NumLean.Sparse.SparseMatrixLemmas
 
 /-!
 # The scalar entries of a block matrix and their dense tensor
 
 The scalars of the blocks of `A : CsrMatrix (SmallTensor R h(m, n)) I J` as a `CooTensor` over
-`(I × Fin m) × (J × Fin n)` (`CsrMatrix.scalarEntries`, `Sparse/LinAlg.lean`): their positions and values, and the
+`(I × Fin m) × (J × Fin n)` (`SparseMatrix.scalarEntries`, `Sparse/LinAlg.lean`): their positions and values, and the
 dense tensor they give (`getElem_toDense_expandBlocks`, the component `(a, b)` of the block `(toDense A)[(i, j)]`).
 -/
 
@@ -23,7 +23,7 @@ namespace NumLean
 
 /-! ## The scalar entries
 
-Laws of `CsrMatrix.scalarEntries` (`Sparse/LinAlg.lean`), the scalars of the blocks of
+Laws of `SparseMatrix.scalarEntries` (`Sparse/LinAlg.lean`), the scalars of the blocks of
 `A : CsrMatrix (SmallTensor R h(m, n)) I J` as a `CooTensor` over `(I × Fin m) × (J × Fin n)`: the entry
 `e = k * (m * n) + a * n + b` is component `(a, b)` of the block `k`, so the values are the flat storage of
 `A.values` (the block sparse row layout, see `SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat` in
@@ -36,7 +36,7 @@ section Entries
 open Tensor FinHTuple
 open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
-namespace CsrMatrix.Internal
+namespace SparseMatrix.Internal
 
 open NumLean.Internal
 
@@ -75,7 +75,7 @@ theorem getElem_values_scalarEntries (k a b : Nat) (hk : k < A.nnz) (ha : a < m)
         Fin A.scalarEntries.nnz)] = A.values[(⟨k, hk⟩ : Fin A.nnz)][a, b] :=
   (SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat A.values ⟨k, hk⟩ a b ha hb).symm
 
-end CsrMatrix.Internal
+end SparseMatrix.Internal
 
 end Entries
 
@@ -94,7 +94,7 @@ section Dense
 open Tensor FinHTuple
 open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
-namespace CsrMatrix.Internal
+namespace SparseMatrix.Internal
 
 open NumLean.Internal
 
@@ -175,8 +175,8 @@ theorem getElem_toDense_scalarEntries_of_forall_ne (i : I) (a : Fin m) (j : J) (
 /-- The dense expansion at `((i, a), (j, b))` is the component `(a, b)` of the dense block at
 `(i, j)`, for a left unit `0`. -/
 theorem getElem_toDense_scalarEntries (i : I) (a : Fin m) (j : J) (b : Fin n) :
-    (CooTensor.toDense A.scalarEntries)[((i, a), (j, b))] = (CsrMatrix.toDense A)[(i, j)][a, b] := by
-  rw [← CsrMatrix.Lemmas.toDense_toSparseVector]
+    (CooTensor.toDense A.scalarEntries)[((i, a), (j, b))] = (SparseMatrix.toDense A)[(i, j)][a, b] := by
+  rw [← SparseMatrix.Lemmas.toDense_toSparseVector]
   by_cases hs : ∃ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices.table[k] = (toFin (i, j)).1
   · obtain ⟨k, hk⟩ := hs
     rw [getElem_toDense_scalarEntries_of_stored A i a j b k hk,
@@ -188,7 +188,7 @@ theorem getElem_toDense_scalarEntries (i : I) (a : Fin m) (j : J) (b : Fin n) :
       SparseVector.Lemmas.getElem_toDense_of_forall_ne A.toSparseVector (i, j) hne]
     exact (SmallTensorOps.get_const (s := h(m, n)) 0 (ix2 a b)).symm
 
-end CsrMatrix.Internal
+end SparseMatrix.Internal
 
 end Dense
 
