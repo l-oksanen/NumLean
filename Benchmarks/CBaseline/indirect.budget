@@ -10,7 +10,7 @@ gather_u32 2.7 regression check: measured ratio 1.751, 1.788, 1.891, 1.872 and 2
 gather_u64 2.2 regression check: measured ratio 1.454, 1.499, 1.647, 1.582 and 2.087 (gated, 8 rounds, 2026-11-20), the 1.5x limit is not met
 scatterAdd_u32 1.5 at most 1.5x the C loop (measured 1.026, 0.986, 1.069, 1.070 and 1.355, gated, 2026-11-20)
 scatterAdd_u64 1.5 at most 1.5x the C loop (measured 1.100, 1.183, 1.300, 1.136 and 1.350, gated, 2026-11-20)
-bucket_u32 15.5 regression check: the limit of bucket_u64; the 32-bit path is checked against the Lean time of bucket_u64 in the Phase 2 record (ai/notes/index_storage_plan.md), the first measurement of this kernel
-bucket_u64 15.5 regression check: measured ratio 10.389, 10.520, 11.173, 11.510 and 14.734 (gated, 8 rounds, 2026-11-20), the 1.5x limit is not met
-radixSort_u32 7.7 regression check: measured ratio 5.497, 5.917, 6.143, 6.758 and 7.320 (gated, 8 rounds, 2026-11-20), the 1.5x limit is not met
-radixSort_u64 5.0 regression check: measured ratio 3.860, 4.431, 4.268, 4.680 and 4.737 (gated, 8 rounds, 2026-11-20), the 1.5x limit is not met
+bucket_u32 1.9 regression check: measured ratio 1.646, 1.714 and 1.780 (gated, 8 rounds, 2026-11-21), the largest plus 5%, rounded up to one decimal; the 32-bit path is no slower than the 64-bit path (Lean 7.63, 7.77, 6.55 ns against 9.46, 9.60, 8.61 ns)
+bucket_u64 2.2 regression check: measured ratio 1.939, 2.020 and 2.049 (gated, 8 rounds, 2026-11-21), the largest plus 5%, rounded up to one decimal; the counting sort of Phase 2 replaced the one at 10.4 to 14.7 (2026-11-20)
+radixSort_u32 2.1 regression check: measured ratio 1.875, 1.759 and 1.967 (gated, 8 rounds, 2026-11-21), the largest plus 5%, rounded up to one decimal; the radix sort on the counting sort of Phase 2 replaced the one at 5.50 to 7.32 (2026-11-20)
+radixSort_u64 1.6 regression check: measured ratio 1.268, 1.179 and 1.493 (gated, 8 rounds, 2026-11-21), the largest plus 5%, rounded up to one decimal; the radix sort on the counting sort of Phase 2 replaced the one at 3.86 to 4.74 (2026-11-20)

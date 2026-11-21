@@ -40,3 +40,45 @@ Ragged pass (finish - start)    5.612110 ns/segment
 reference: FloatArray sum       1.374079 ns/element   
 (checksum 4513547829339.000000)
 
+=== post-phase run 1: 2026-11-21T03:28:43Z, commit b0b8847a plus the phase's working tree (Phase 2 gate), load 1.26 2.32 6.03 ===
+N=1000000 buckets=4096 M=100000; best of 8 trials, ns per unit
+bucket? (whole), 64-bit keys    10.407126 ns/key      
+bucket? (whole), 32-bit keys    8.112004 ns/key       
+countOffsets                    0.768318 ns/key       
+Internal.bucketTables           7.176425 ns/key       
+Bucketed.mkLinear?              41.809948 ns/key      
+LookupMap.mk?                   2.784105 ns/entry     
+Tensor.gather                   6.867771 ns/element   
+Ragged.mk?                      2.145509 ns/offset    
+Ragged pass (finish - start)    6.969080 ns/segment   
+reference: FloatArray sum       1.703367 ns/element   
+(checksum 4500057679560.000000)
+
+=== post-phase run 2: 2026-11-21T03:28:45Z, commit b0b8847a plus the phase's working tree (Phase 2 gate), load 1.26 2.32 6.03 ===
+N=1000000 buckets=4096 M=100000; best of 8 trials, ns per unit
+bucket? (whole), 64-bit keys    7.312990 ns/key       
+bucket? (whole), 32-bit keys    5.980390 ns/key       
+countOffsets                    0.556139 ns/key       
+Internal.bucketTables           5.369398 ns/key       
+Bucketed.mkLinear?              27.963717 ns/key      
+LookupMap.mk?                   2.104535 ns/entry     
+Tensor.gather                   6.097518 ns/element   
+Ragged.mk?                      1.340727 ns/offset    
+Ragged pass (finish - start)    4.913710 ns/segment   
+reference: FloatArray sum       1.224107 ns/element   
+(checksum 4500057679560.000000)
+
+=== post-phase run 3: 2026-11-21T03:28:46Z, commit b0b8847a plus the phase's working tree (Phase 2 gate), load 1.24 2.30 6.01 ===
+N=1000000 buckets=4096 M=100000; best of 8 trials, ns per unit
+bucket? (whole), 64-bit keys    7.161618 ns/key       
+bucket? (whole), 32-bit keys    5.784679 ns/key       
+countOffsets                    0.509664 ns/key       
+Internal.bucketTables           5.173010 ns/key       
+Bucketed.mkLinear?              27.463428 ns/key      
+LookupMap.mk?                   2.048382 ns/entry     
+Tensor.gather                   5.634705 ns/element   
+Ragged.mk?                      1.301047 ns/offset    
+Ragged pass (finish - start)    4.768450 ns/segment   
+reference: FloatArray sum       1.183486 ns/element   
+(checksum 4500057679560.000000)
+

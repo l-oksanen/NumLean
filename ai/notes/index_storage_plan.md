@@ -142,7 +142,7 @@ Exit (met, see the record below): build, tests, lint, trusted check; `git grep -
 `gatherAt` left; `indirect` gated: gather and scatter-add within Rule 6; `spmv`, `bsrmv`, `select`, `access` gated
 (their kernels use the changed gather). Phase record with the table of Rule 2.
 
-## Phase 2: `Ragged`, `Bucketed`, counting and the radix sort on `IndexArray`
+## Phase 2: `Ragged`, `Bucketed`, counting and the radix sort on `IndexArray` [done]
 
 Workflow-step-build: changed
 
@@ -511,7 +511,7 @@ Settled details:
 | `IndexArray.Internal.gatherLoop`, `gatherKernel`, `toList_gatherLoop`, `getElem_gatherKernel`, `gatherFormula`, `getElem_gatherFormula`, `gatherArray`, `gatherArray_eq`, `gather`, `gather_eq`, `getElem_gather`, private `entry_wrap_eq` (`Tensor/Internal/IndexArrayGather.lean`, the gather of an index array through a lookup map) | deleted with the file; the loop is the composition kernel `Tensor.LookupMap.Internal.compLoop`/`compKernel` and its dispatch (`entry_wrap_eq` kept private in `CompKernelsSpec.lean`) |
 | `Tensor.gatherAt?` uses in `Benchmarks/IndirectBenchmark.lean` (`gatherU32` on an `IndexArray`, `CooTensor.toDense` rows) | `gather` through `mkMap32`/`mkMap64` and `Tensor.scatterAdd (Tensor.replicate 0) map src` (kernel names unchanged) |
 
-## Phase 2 record
+## Phase 2 record [done]
 
 ### Baselines
 
@@ -549,6 +549,143 @@ The three runs follow one another within three seconds and drift upwards (the ma
 | `Ragged.mk?` | offset | 1.168 | 1.516 | 1.758 | 1.516 |
 | `Ragged` pass (finish - start) | segment | 3.562 | 4.821 | 5.612 | 4.821 |
 | reference: `FloatArray` sum | element | 0.920 | 1.182 | 1.374 | 1.182 |
+
+### Benchmarks on the phase's code (step 17)
+
+Commit `b0b8847a` (`git diff --stat -- NumLean Tests Benchmarks` empty against it, apart from the budget lowered below), `gated: true`
+in every line, 8 of 8 rounds, cpu 11, 2026-11-21 (UTC). Records: `perf/kernels/indirect.jsonl` (lines 11 to 13), `access.jsonl` (line 11),
+`select.jsonl` (line 12), `bucket.log` (three post-phase runs). Ratios are medians over the rounds of lean/c.
+
+**`indirect`** (`scripts/bench_indirect.sh --rounds 8 --cpu 11`, three gated runs, `load_max` 2.67, 1.99, 1.08). Lean ns of the three runs, C ns,
+ratios, the baseline line of the baseline section (Lean ns / ratio), and the limit now in `indirect.budget`:
+
+| kernel | Lean ns (3 runs) | C ns (3 runs) | ratio (3 runs) | baseline (Lean ns / ratio) | limit |
+|---|---|---|---|---|---|
+| `gather_u32` | 3.679, 3.719, 2.881 | 2.025, 1.941, 1.493 | 1.95, 2.07, 1.92 | 3.733 / 1.88 | 2.7 |
+| `gather_u64` | 3.901, 3.910, 3.107 | 2.280, 2.128, 1.635 | 1.89, 1.97, 1.90 | 3.986 / 1.83 | 2.2 |
+| `scatterAdd_u32` | 3.972, 3.952, 3.285 | 3.396, 3.234, 2.650 | 1.21, 1.30, 1.31 | 3.970 / 1.29 | 1.5 |
+| `scatterAdd_u64` | 4.088, 4.244, 3.568 | 3.562, 3.590, 2.824 | 1.23, 1.31, 1.22 | 4.144 / 1.24 | 1.5 |
+| `bucket_u32` | 7.629, 7.775, 6.549 | 4.954, 4.918, 3.480 | 1.65, 1.71, 1.78 | none (new kernel) | 1.9 (was 15.5) |
+| `bucket_u64` | 9.463, 9.604, 8.609 | 5.090, 5.098, 3.722 | 1.94, 2.02, 2.05 | 56.524 / 11.50 | 2.2 (was 15.5) |
+| `radixSort_u32` | 37.96, 37.62, 36.70 | 21.81, 22.25, 15.56 | 1.88, 1.76, 1.97 | 126.369 / 6.40 | 2.1 (was 7.7) |
+| `radixSort_u64` | 40.80, 40.60, 35.10 | 31.80, 34.83, 24.81 | 1.27, 1.18, 1.49 | 125.249 / 4.76 | 1.6 (was 5.0) |
+
+The checks of Rule 6:
+
+* **The 64-bit kernels are not slower than the baseline**: `bucket_u64` is 9.46, 9.60, 8.61 ns against 56.5 ns (6 times faster), `radixSort_u64` 40.8,
+  40.6, 35.1 ns against 125.2 ns (3 times faster); `gather_u64` (3.90, 3.91, 3.11 ns against 3.99) and `scatterAdd_u64` (4.09, 4.24, 3.57 ns against 4.14),
+  whose kernels the phase did not change, are within the run-to-run spread (about 20% in the Lean time).
+  The counting sort no longer builds the certificate (it is a proof) and counts and fills in one `bucketKernel`.
+* **The 32-bit kernels are no slower than the 64-bit ones**: `bucket_u32` is faster than `bucket_u64` in all three runs (7.63 against 9.46, 7.77 against 9.60,
+  6.55 against 8.61 ns). `radixSort_u32` is faster than `radixSort_u64` only in the first two runs (37.96 against 40.80, 37.62 against 40.60 ns); in the third it is 4.5%
+  slower (36.70 against 35.10 ns), which is inside the spread of that run (the C loop of the same run is 40% faster than in the first two, the machine was quieter).
+  Both sorts run the same passes on 64-bit digit words, so the difference between the two is the read of the keys (32 or 64 bits) and the width of the permutation tables.
+* **Every ratio within its limit in all three lines** (lines 11 to 13 `ok: true`, `gated: true`), and within the lowered limits below.
+
+#### Budgets re-baselined
+
+* `Benchmarks/CBaseline/indirect.budget` (2026-11-21): the limits of `bucket_u32`, `bucket_u64`, `radixSort_u32` and `radixSort_u64` are lowered to the largest ratio of the three gated
+  runs above plus 5%, rounded up to one decimal (1.9, 2.2, 2.1, 1.6; they were 15.5, 15.5, 7.7, 5.0, the ratios of the code of Phase 1). They stay regression checks; the
+  phase caused the change (the kernels changed), so this is not a Rule 7 re-baseline of a limit that was missed, but the lowering that Rule 6 allows. The measured ratios of the
+  three runs are in each line of the file. `gather_*` and `scatterAdd_*` are unchanged.
+* `Benchmarks/CBaseline/sparse/*.budget`: none. Every limit is met in the last line of `access` and `select`.
+
+**`bucketBenchmark`** (`N = 1000000`, 4096 buckets, `M = 100000`, best of 8 trials, ns per unit; three runs on `taskset -c 11` at load 1.26 within five seconds, in
+`perf/kernels/bucket.log`). The baseline (the first step; median of three runs, with their range) is on the code of Phase 1, whose rows `bucketCounts`, `bucketOffsets`+`bucketCursors` and
+`bucketMaps` are the three passes of the old counting sort; the new rows are the whole of `Internal.bucketTables` and `countOffsets`.
+
+| row | unit | run 1 | run 2 | run 3 | baseline median (range) |
+|---|---|---|---|---|---|
+| `bucket?` (whole), 64-bit keys | key | 10.407 | 7.313 | 7.162 | 47.058 (37.7 to 55.5) |
+| `bucket?` (whole), 32-bit keys | key | 8.112 | 5.980 | 5.785 | none (new row) |
+| `countOffsets` | key | 0.768 | 0.556 | 0.510 | none (new row; `bucketCounts` 1.712) |
+| `Internal.bucketTables` | key | 7.176 | 5.369 | 5.173 | none (new row; `bucketCounts` + `bucketMaps` 1.7 + 5.7, plus the offsets) |
+| `Bucketed.mkLinear?` | key | 41.810 | 27.964 | 27.463 | 38.580 (30.7 to 44.3) |
+| `LookupMap.mk?` | entry | 2.784 | 2.105 | 2.048 | 2.033 (1.51 to 2.31) |
+| `Tensor.gather` | element | 6.868 | 6.098 | 5.635 | 5.696 (5.12 to 6.16) |
+| `Ragged.mk?` | offset | 2.146 | 1.341 | 1.301 | 1.516 (1.17 to 1.76) |
+| `Ragged` pass (finish - start) | segment | 6.969 | 4.914 | 4.768 | 4.821 (3.56 to 5.61) |
+| reference: `FloatArray` sum | element | 1.703 | 1.224 | 1.183 | 1.182 (0.92 to 1.37) |
+
+`bucket?` (whole) at 64-bit keys is 4.5 to 6.6 times faster than the baseline (10.4, 7.3, 7.2 against 47.1 ns per key; the first run of each series is the slowest, the reference row is
+44% slower in it too). The unchanged rows (`LookupMap.mk?`, `Tensor.gather`, `Ragged.mk?`, the ragged pass, the reference) are inside the range of the baseline in runs 2 and 3 and
+within 25% of its median in run 1, the run in which the reference row is also 44% above its median: the machine, not the library. `Bucketed.mkLinear?`, now a check of tables from outside (not part of
+`bucket?`), is at the baseline (27.5 to 41.8 against 38.6). The whole call costs 1.4 times its counting sort (7.3 against 5.4 ns per key in run 2): the range test and the wrapping.
+
+**`access`** and **`select`** (`scripts/bench_sparse.sh access`, `select`; one gated run each, `load_max` 2.24 and 2.23; their kernels changed by the move of `searchSegment`, of the diagonal and
+of the selection loops). Ratios: Phase 1 end (`access` line 10, `select` lines 8 to 11 of `fe35bde7`), now, limit:
+
+| kernel | ratio Phase 1 end | ratio now | limit |
+|---|---|---|---|
+| `csr_get_random_i32` / `i64` | 1.57 / 1.38 | 1.51 / 1.32 | 1.9 / 1.7 |
+| `spvec_get_random_i32` / `i64` | 0.93 / 0.92 | 1.04 / 0.99 | 1.5 |
+| `csr_elem_matvec_i32` / `i64` | 2.74 / 2.73 | 3.00 / 2.50 | 3.3 |
+| `csr_matvec_i32` / `i64` (n = 4096) | 1.08 / 1.24 | 1.14 / 1.38 | 1.5 |
+| `csr_diagonal_laplace5_i32` / `i64` | 2.08, 2.07, 2.24, 1.90 / 1.73, 1.64, 1.82, 1.62 | 2.19 / 1.80 | 2.4 / 2.0 |
+| `csr_submatrix_ff_laplace5_i32` / `i64` | 2.06, 1.78, 2.05, 1.87 / 2.06, 1.82, 1.90, 1.81 | 1.94 / 1.79 | 2.2 / 2.2 |
+| `csr_submatrix_fc_laplace5_i32` / `i64` | 1.73, 1.61, 1.68, 1.63 / 1.61, 1.49, 1.54, 1.51 | 1.51 / 1.47 | 1.9 / 1.8 |
+
+All ratios are within their limits and inside the ranges of the earlier gated runs of the same limits (`csr_elem_matvec_i32` was 2.9 to 3.1 in the gated runs of 2026-11-19/20, `csr_matvec_i64` 1.24 to
+1.37), so the moves changed no kernel: the IR tests of the moved loops (`Tests/IR/SparseSubmatrixIR.lean`, `SparseAccessIR.lean`, `CompressedIR.lean`, `CooTensorIR.lean`) assert the same loops
+under the new names.
+
+### Closed gap entries and settled details
+
+Gap entries of `ai/notes/sparse_merge_gaps.md` closed by this phase (the file itself is updated in the documentation phase):
+
+* "Offsets from keys of any width, by counting": `Tensor.countOffsets nBuckets keys h` (`Tensor.Internal.countOffsets`, the dispatch of `countOffsetsKernel`, `Tensor/Internal/CountOffsets*.lean`) on keys in an
+  `IndexArray` of any storage, with the one counting kernel `countOffsetsStore` (`countLoop`, then `prefixLoop`) that `bucketKernel` calls too; its laws `getElem_countOffsets`,
+  `offsetsValid_countOffsets`, `getElem_countOffsets_last`, `lt_countOffsets_iff`, `countOffsets_le_and_lt_iff` and, along a stable sort, `lt_countOffsets_iff_of_sort`,
+  `countOffsets_le_and_lt_iff_of_sort`. `Bucketed` and `bucket?` are on `IndexArray`: the counting sort `Tensor.Internal.bucketTables` (`Tensor/Internal/Bucket/`: `bucketKernel`,
+  `bucketTables_eq` to the tables of `Tuple.sort`, `Bucketed.certificate_bucketTables`).
+* "A stable radix sort of keys below a bound": `Tensor.radixSort? bound keys : Option (LookupMap n n)` on `IndexArray` keys (`Tensor/RadixSort.lean`), the dispatch `Tensor.Internal.radixSort`
+  (`Tensor/Internal/RadixSortDispatch.lean`), the store-level kernel `Tensor.Internal.radixSortAt?` for the sparse kernels; `radixSort?_eq_none_iff`, `radixSort?_spec`, `get_radixSort?`;
+  `StableSortOf` (`Tensor/Lookup.lean`) is the one statement of stability, shared with `bucket?` (`Bucketed.Certificate.stableSortOf`).
+* "The search in one segment from `USize` positions": `Tensor.Offsets.Internal.searchSegment` and `toNat_searchSegment` on `Offsets` and `IndexArray.findSorted`
+  (`Tensor/Internal/Offsets/SearchSegment.lean`).
+* "The segment of an `IndexArray`, and a `Ragged` of sparse segments": `Tensor.Offsets.segmentLength` and `Tensor.Offsets.segment` (`Tensor/Lookup.lean`), `Lemmas.Offsets.getElem_segment`,
+  `sorted_segment`; `Ragged.segmentLength` is on them and `CompressedPattern.segmentPattern` uses `Offsets.segment`.
+* "The segment of each value of a `Ragged`": `Tensor.Offsets.segmentOf` with `Lemmas.Offsets.segmentOf_eq_iff`, and the affine positions `Tensor.Offsets.positions` with its kernels
+  (`Tensor.Offsets.Internal`, `Tensor/Internal/Offsets/Positions/`); `CompressedPattern.outer` is `segmentOf` of the pointers (`CompressedPattern.Lemmas.outer_eq_segmentOf`, `rfl`).
+* "Runs of equal keys": the run numbering `Tensor.Internal.runNumbers` (`runLoop`), `RunsOf`, `runNumbers_spec`, `runNumbers_slot_lt` (`Tensor/Internal/Runs/`); `segmentFold` is left.
+* "A segmented selection of a ragged array": the loops `Tensor.Offsets.Internal.selectCountLoop`, `selectPointers`, `selectFillLoop`, `selectSources`, `selectInner`, `SelectFit`
+  (`Tensor/Internal/Offsets/Select/Kernels.lean`) with the specification on `Offsets` and `LookupMap`, `keptInSegment`, `keptSources` (`Select/Formula.lean`) and the loop laws
+  (`Select/KernelsSpec.lean`); the submatrix of a compressed layout calls them (`Sparse/Internal/Submatrix/`).
+
+Settled details:
+
+* `bucket?` is certified by proof: its kernel is the stable counting-sort formula (`Tensor.Internal.bucketTables_eq`:
+  the tables of `Tuple.sort` of the keys and the counts of `countOffsets`), so `Bucketed.certificate_bucketTables`
+  proves the certificate and `bucket?` checks only the range of the keys (`IndexArray.isBounded`). `Bucketed.mk?` (full
+  `Certificate`) and `mkLinear?` (`LinearCertificate`) keep the compiled check, for tables that come from outside.
+* The radix sort wraps its `UInt64` digit words with `IndexArray.ofBuffer` (no copy) and gathers them through the
+  current permutation with `Tensor.gather` as before; 32-bit digit words for passes of at most `2 ^ 31` buckets were
+  not tried (not measured). `radixSortAt?` keeps the condition `n < 2 ^ 63`: `sortPlan_spec` needs it for `bits ≤ 64`,
+  and the cold branch of `radixSort` (`radixSortFormula`) is the fallback where it fails.
+* The benchmark of step 9 showed that `bucket?` computed `Internal.bucketTables` twice (once directly, once through `bucketTablesOffsets`); it now reads the three tables from one result (step 9). The whole call went
+  from 24 to 12.7 ns per key at 64-bit keys in that step's first measurement.
+* `toNat_searchSegment` has no hypothesis that the values are sorted: `IndexArray.findSorted` is the bisection `findSortedFn` on every input, so the equation holds unsorted too.
+* The selection formula's source list is `keptSources` (the fill loop is `selectSources`); the inner indices of a selection are a `LookupMap nValues nInner`; the bound of the number of sources
+  (`nodup_keptSources`, `length_keptSources_le`) needs the selected segments to be distinct, `hrows : Function.Injective rows.get` (`injective_positionMap` in the sparse case).
+* `CompressedPattern.Internal.positions…` was renamed `linearCompiled…` so that no sparse name refers to a deleted kernel; `CompressedLayout.Internal.submatrixPointers_eq_formula` is `selectPointers_eq_formula`.
+* The C baseline `bucket_u32` writes 64-bit outputs for both key widths, as `bucket_u64` does; the Lean `bucket?` chooses the output storage from `n + 1` (32-bit words at `N = 2^20`). The two C
+  kernels are the same loop at two key widths.
+* 32-bit digit words for the passes of the radix sort were not tried; `radixSort_u32` and `radixSort_u64` differ only in the storage of the input keys.
+* Limits that Phase 3 and later compare against: the lowered limits of `indirect.budget` above, and the limits of `Benchmarks/CBaseline/sparse/*.budget` of Phase 1 (unchanged).
+
+### Exit checks (2026-11-21, commit `b0b8847a`)
+
+| check | result |
+|---|---|
+| `lake build NumLeanAll Tests` | builds, no warning |
+| `lake test` (`lake build tests`, `lake exe tests`) | exit 0, `tests done!` |
+| `lake build indirectBenchmark bucketBenchmark sparseBenchmark sparseIndexBench` | builds |
+| `scripts/lint-layout.sh` | exit 0; `AGENTS.md` up to date |
+| `scripts/fix-imports.sh` | changes nothing |
+| `python3 -I scripts/check_trusted.py` | passes |
+| `git grep -n "Buffer UInt64" NumLean/Tensor/Indirect.lean NumLean/Tensor/RadixSort.lean` | empty |
+| `git grep -n "radixSortStorage\|submatrixCountLoop\|CompressedPattern.Internal.searchSegment\|CooTensor.Internal.runNumbers" -- NumLean Tests Benchmarks scripts` | empty |
+| gated benchmarks `indirect`, `access`, `select` | last line of each `ok: true`, `gated: true`; `bucketBenchmark` three runs in `perf/kernels/bucket.log` |
 
 ### Rule 2 table: renames, signature changes and deletions
 
@@ -627,14 +764,4 @@ The three runs follow one another within three seconds and drift upwards (the ma
 | (new) | `CompressedPattern.Internal.pointerOffsets (p) : Tensor.Offsets nOuter p.nnz`, `indexMap (p) : Tensor.LookupMap p.nnz nInner` (`abbrev`s), `mem_segment_selection_iff (p) (innerSel) (o) (k) : k ∈ keptInSegment (pointerOffsets p) (indexMap p) (rankOffsets innerSel) o ↔ p.start o ≤ k ∧ k < p.stop o ∧ p.indices[k] ∈ innerSel` (`Segments.lean`); `SparseVector.Pattern.Internal.rankOffsets (p) : Tensor.Offsets n p.nnz`, `positionMap (p) : Tensor.LookupMap p.nnz n` (`abbrev`s), `positionMap_get`, `rankOffsets_kept_iff (j) : (rankOffsets p).start j < (rankOffsets p).finish j ↔ j.1 ∈ p`, `injective_positionMap` (`Rank.lean`) |
 | `CompressedPattern.Internal.positionsCompiled`, `getElem_positionsCompiled`, `bounded_positionsCompiled`, `positions_eq_linearIndices` | renamed `CompressedPattern.Internal.linearCompiled`, `getElem_linearCompiled`, `bounded_linearCompiled`, `linearCompiled_eq_linearIndices` (same types; the old prefix named the deleted `CompressedPattern.Internal.positions`) |
 | `CompressedPattern.Lemmas.getElem_segmentIndices` | renamed `getElem_segmentPattern_indices` (same type) |
-
-### Settled details
-
-* `bucket?` is certified by proof: its kernel is the stable counting-sort formula (`Tensor.Internal.bucketTables_eq`:
-  the tables of `Tuple.sort` of the keys and the counts of `countOffsets`), so `Bucketed.certificate_bucketTables`
-  proves the certificate and `bucket?` checks only the range of the keys (`IndexArray.isBounded`). `Bucketed.mk?` (full
-  `Certificate`) and `mkLinear?` (`LinearCertificate`) keep the compiled check, for tables that come from outside.
-* The radix sort wraps its `UInt64` digit words with `IndexArray.ofBuffer` (no copy) and gathers them through the
-  current permutation with `Tensor.gather` as before; 32-bit digit words for passes of at most `2 ^ 31` buckets were
-  not tried (not measured). `radixSortAt?` keeps the condition `n < 2 ^ 63`: `sortPlan_spec` needs it for `bits ≤ 64`,
-  and the cold branch of `radixSort` (`radixSortFormula`) is the fallback where it fails.
+| `CompressedLayout.Internal.submatrixPointers_eq_formula` (`Sparse/Internal/Submatrix/Assembly.lean`) | renamed `selectPointers_eq_formula` (same type, with the loops it is about) |
