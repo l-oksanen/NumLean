@@ -1,0 +1,89 @@
+module
+
+public import NumLean.Kernel.Complex.Internal.Lib
+public import NumLean.Kernel.Complex.Lib
+public import NumLean.Kernel.Complex.Repr
+public import NumLean.Kernel.Ops.Axpy
+public import NumLean.Kernel.Run.Buffers
+public import NumLean.Kernel.Run.Tensor
+
+/-!
+# Complex operations through NumLean's layouts of any rank: updates in place
+
+The complex counterparts of `Ops/Axpy.lean` and `Ops/Update.lean`, on tensors of a complex scalar `K` over its
+real scalar `R` (`[RCOps R K]`), through the correspondence of `Complex/Repr.lean`: the tensor is handed to the
+kernel as a buffer of `real[2]` on the same storage (`PairStorage`), and the result is the same storage read as
+complex scalars again.
+
+* `cupdFlat op a P xmap ys ymap hy`: **one launch of `cupdN op`** over the normalised axes of the shape for the
+  two layouts (those of the real `axpyR`: `Ops.axpyGrid`, `Ops.axpyInts`): `ys[ymap t] := op(a, ys[ymap t],
+  P[xmap t])` on the flat storage `ys` of `m` complex entries, in place; `P` is a buffer of `real[2]`;
+* `cupdK op a P xmap ys ymap hy`: the same on a complex tensor `ys : K^[m]`;
+* `caxpyR a xs xmap ys ymap hy`: `ys[ymap t] := ys[ymap t] + a * xs[xmap t]`, the arguments of NumLean's
+  `tensorAxpy`;
+* `cmulR xs xmap ys ymap hy`: `ys[ymap t] := ys[ymap t] * xs[xmap t]`, the arguments of `tensorMul`;
+* `cscalR a xs xmap hx`: `xs[xmap t] := a * xs[xmap t]`, the arguments of `tensorScal`.
+
+The theorems are in `Complex/OpsLemmas.lean`, proved in `Complex/Internal/Ops.lean`: every entry of the results
+in every model, and the equalities with NumLean's `TensorRingOps` methods for every complex scalar that computes
+on pairs (`ComplexPairArith`: `Complex64`, `Complex32`, `ℂ`).
+
+No theorem is kept here: the proofs the launches take are `Cx.Lemmas.cupdN_independent`, `Cx.Lemmas.cupdN_inPlace`
+(`Complex/LibLemmas.lean`) and `Ops.Lemmas.axpy_posY_inj` (`Ops/Axpy.lean`).
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang.Ops
+
+open NumLean.Tensor
+
+variable {q : Rank} {shape : Shape q}
+
+section Flat
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R] [KernelOps R]
+
+/-- **`ys[ymap t] := op(a, ys[ymap t], P[xmap t])` on complex entries, in place**: one launch of `cupdN op` over
+the normalised axes of the shape for the two layouts. `ys` is the flat storage of `m` complex entries, `P` a
+buffer of `real[2]` (of any length: an entry outside it reads as zero; `scal` does not read it). -/
+def cupdFlat (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2)) (P : Tensor (SmallTensor R h(2)) (Fin k))
+    (xmap : Layout shape h(n)) (ys : Tensor R (Fin (m * 2))) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
+    Tensor R (Fin (m * 2)) :=
+  (cupdN op (axpyGrid xmap ymap).dims.length).toKernel.runInPlace (a, Env.ints (axpyInts xmap ymap) _)
+    (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) (axpyGrid xmap ymap).dims .here
+    (Cx.Lemmas.cupdN_independent op _ a _ _ _ (axpyGrid xmap ymap) (m * 2) (Lemmas.axpy_posY_inj xmap ymap hymap))
+    (Cx.Lemmas.cupdN_inPlace op _ a _ _ _ (axpyGrid xmap ymap) (m * 2))
+
+end Flat
+
+variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+  [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks]
+  [KernelOps R]
+
+/-- **`ys[ymap t] := op(a, ys[ymap t], P[xmap t])` on a complex tensor**, in place: the storage of `ys` is read
+as pairs, updated by one launch (`cupdFlat`), and read as complex scalars again. -/
+def cupdK (op : Cx.Op) {n m k : Nat} (a : K) (P : Tensor (SmallTensor R h(2)) (Fin k)) (xmap : Layout shape h(n))
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) : Tensor K (Fin m) :=
+  Cx.ofFlatPairs (cupdFlat op (Cx.toPair a) P xmap (Cx.flatPairs ys) ymap hymap)
+
+/-- **`y := y + a x` on complex tensors through two layouts of any shape**, in place: what NumLean's
+`tensorAxpy` takes. One launch. -/
+def caxpyR {n m : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
+    (ymap : Layout shape h(m)) (hymap : ymap.Injective) : Tensor K (Fin m) :=
+  cupdK .axpy a (Cx.toPairs xs) xmap ys ymap hymap
+
+/-- **`ys[ymap t] := ys[ymap t] * xs[xmap t]` on complex tensors**, in place: what NumLean's `tensorMul` takes.
+One launch. -/
+def cmulR {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
+    (ymap : Layout shape h(m)) (hymap : ymap.Injective) : Tensor K (Fin m) :=
+  cupdK .mul (RCOps.make 0 0) (Cx.toPairs xs) xmap ys ymap hymap
+
+/-- **`xs[xmap t] := a * xs[xmap t]` on a complex tensor**, in place: what NumLean's `tensorScal` takes. One
+launch; the operand of the kernel is a placeholder that is not read. -/
+def cscalR {n : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) :
+    Tensor K (Fin n) :=
+  cupdK .scal a (Tensor.ofFn (fun _ => 0) : Tensor (SmallTensor R h(2)) (Fin 1)) xmap xs xmap hxmap
+
+end NumLean.KernelLang.Ops
