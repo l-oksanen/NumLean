@@ -8,8 +8,9 @@ public import NumLean.Kernel.Run.Stores
 # Work-group programs on tensors
 
 `Kernel.run k params ins gdims init h` runs a grid of `gdims` work-groups of the kernel on NumLean tensors: the output
-starts as `init` and receives the stores of all work items to the first output buffer of the kernel (a buffer of
-reals).
+starts as `init` and receives the stores of all work items to the first output buffer of the kernel. An output is
+the flat storage of a tensor: a buffer of reals, into which a store of a small array is the stores of its
+components (`Write.scalarsAt`).
 
 * `Kernel.evalTensor`: the reference, the stores in the sequential order of the semantics;
 * `Kernel.Independent`: **the proposition a launch demands**. In every step the stores to shared arrays go to
@@ -83,15 +84,24 @@ def Prog.AllSteps (P : {d : Nat} → {Γ : List Ty} → Stmt (wsig S shared d) �
   | _, _, .letMut _ rest => rest.AllSteps P
   | _, _, .forRange _ _ body => body.AllSteps P
 
-/-- A store as a store of a real to the output buffer number `j`, if it is one. -/
-def Write.realAt {outs : List Ty} (j : Nat) : Write R outs → Option (Int × R)
-  | { τ := .real, target := t, idx := i, val := v } => if t.idx = j then some (i, v) else none
-  | _ => none
+/-- **The stores of scalars that a store is**, to the output buffer number `j` read as a flat buffer of reals. A
+store of a real at `i` is itself. A store of a small array of `n` reals at `i` is the stores of its components at
+`n i, …, n i + n - 1` (row-major): the element `i` of a tensor of small arrays is these scalars of its storage, and
+an element outside the tensor is scalars outside its storage. A store of another type is none: outputs of
+integers are not tensors yet. -/
+def Write.scalarsAt {outs : List Ty} (j : Nat) : Write R outs → List (Int × R)
+  | { τ := .real, target := t, idx := i, val := v } => if t.idx = j then [(i, v)] else []
+  | { τ := .arr s, target := t, idx := i, val := v } =>
+    if t.idx = j then
+      (List.finRange s.numel).map fun c => ((s.numel : Int) * i + (c.val : Int), SmallTensor.getFlat v c)
+    else []
+  | _ => []
 
-/-- The stores of a launch to the output buffer number `j`, when it is a buffer of reals. -/
+/-- **The stores of a launch to the output buffer number `j`**, as stores of scalars to its flat storage, in the
+order of the launch. -/
 def Kernel.outStores (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat)
     (j : Nat) : List (Int × R) :=
-  (k.stores params bufs gdims).filterMap (Write.realAt j)
+  (k.stores params bufs gdims).flatMap (Write.scalarsAt j)
 
 /-- No step of the program stores to an output of the launch. -/
 def Prog.noOut : {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Bool

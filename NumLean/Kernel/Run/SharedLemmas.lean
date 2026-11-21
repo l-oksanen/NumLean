@@ -12,7 +12,7 @@ first proved for the forward mode of `Kernel`, in NumLeanAD):
   is its index; `Var.split` on `Var.inl` and `Var.inr`;
 * `Env.Lemmas.get_set_self`, `get_set_ne`; `Bufs.Lemmas.get_append_inl`, `get_append_inr`;
 * `Write.Lemmas.at?_eq`, `valueAt_cons`, `toOuts_cons_inl`, `toOuts_cons_inr`, `sharedKeysAll_cons_inl`,
-  `sharedKeysAll_cons_inr`, `sharedKeys_flatMap`, `realAt_real`, `realAt_of_ne`: the stores of a step, one by one;
+  `sharedKeysAll_cons_inr`, `sharedKeys_flatMap`, `scalarsAt_real`, `scalarsAt_arr`, `scalarsAt_of_idx_ne`: the stores of a step, one by one;
 * `Stores.Lemmas.run_cons`, `run_congr`, `independent_of_map_fst`;
 * `Bufs.Lemmas.dims_set_write`, `dims_applyShared`, `dims_freeze`, `Prog.Lemmas.dims_sh_step`: a step keeps the
   extents of the shared arrays (the counterparts of `size_…`);
@@ -132,12 +132,24 @@ theorem Write.Lemmas.sharedKeys_flatMap {ι : Type} (sh : Bufs R shared) (l : Li
     Write.sharedKeys (S := S) sh (l.flatMap f) = l.flatMap fun i => Write.sharedKeys (S := S) sh (f i) := by
   simp only [Write.sharedKeys, Write.sharedKeysAll, List.filterMap_flatMap, List.filter_flatMap]
 
-theorem Write.Lemmas.realAt_real {O : List Ty} (j : Nat) (t : Var O .real) (i : Int) (v : R) :
-    Write.realAt j ({ target := t, idx := i, val := v } : Write R O) = if t.idx = j then some (i, v) else none := rfl
+/-- A store of a real is one store of a scalar to its buffer. -/
+theorem Write.Lemmas.scalarsAt_real {O : List Ty} (j : Nat) (t : Var O .real) (i : Int) (v : R) :
+    Write.scalarsAt j ({ target := t, idx := i, val := v } : Write R O) = if t.idx = j then [(i, v)] else [] := rfl
 
-theorem Write.Lemmas.realAt_of_ne {O : List Ty} (j : Nat) {σ : Ty} (hσ : σ ≠ .real) (t : Var O σ) (i : Int)
-    (v : σ.denote R) : Write.realAt j ({ target := t, idx := i, val := v } : Write R O) = none := by
-  cases σ <;> first | rfl | exact absurd rfl hσ
+/-- A store of a small array is the stores of its components. -/
+theorem Write.Lemmas.scalarsAt_arr {O : List Ty} (j : Nat) {r : Rank} {s : Shape r} (t : Var O (.arr s)) (i : Int)
+    (v : SmallTensor R s) :
+    Write.scalarsAt j ({ target := t, idx := i, val := v } : Write R O)
+      = if t.idx = j then
+          (List.finRange s.numel).map fun c => ((s.numel : Int) * i + (c.val : Int), SmallTensor.getFlat v c)
+        else [] := rfl
+
+/-- A store to another buffer is no store to the buffer number `j`. -/
+theorem Write.Lemmas.scalarsAt_of_idx_ne {O : List Ty} (j : Nat) (w : Write R O) (h : w.target.idx ≠ j) :
+    Write.scalarsAt j w = [] := by
+  obtain ⟨t, i, v⟩ := w
+  rename_i σ
+  cases σ <;> simp_all [Write.scalarsAt]
 
 omit [SmallTensorOps R Rt] in
 theorem Stores.Lemmas.run_cons {α : Type} (m : Nat) (w : Int × α) (ws : List (Int × α)) (f : Nat → α) :

@@ -565,7 +565,7 @@ theorem Lemmas.outStores_sum (lg : Nat) (n P : Int) (x : BufView R .real) (G : N
       = (List.range G).flatMap fun g : Nat => (List.range 1).map fun _ =>
           ((g : Int), tree lg (fun v => laneSum x n P ((g : Int) * 2 ^ lg + (v : Int))) lg 0) := by
   unfold Kernel.outStores Kernel.stores
-  rw [List.filterMap_flatMap]
+  rw [List.flatMap_assoc]
   refine List.flatMap_congr fun g _ => ?_
   rw [Lemmas.evalGroup_sum]
   rfl
@@ -665,7 +665,7 @@ theorem Lemmas.outStores_dot (lg : Nat) (n P : Int) (x y : BufView R .real) (G :
       = (List.range G).flatMap fun g : Nat => (List.range 1).map fun _ =>
           ((g : Int), tree lg (fun v => laneDot x y n P ((g : Int) * 2 ^ lg + (v : Int))) lg 0) := by
   unfold Kernel.outStores Kernel.stores
-  rw [List.filterMap_flatMap]
+  rw [List.flatMap_assoc]
   refine List.flatMap_congr fun g _ => ?_
   rw [Lemmas.evalGroup_dot]
   rfl

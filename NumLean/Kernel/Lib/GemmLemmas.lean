@@ -372,10 +372,10 @@ theorem Gemm.Lemmas.independent (ts I J K gyn gxn : Nat) (A B : BufView R .real)
     (gemmTiled ts).Independent (R := R) ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) [gyn, gxn] m := by
   refine ⟨fun g _ => raceFree_of_allSteps _ _ _ _ _ _ (stepsSafe ts I J K gyn gxn A B g) () _, ?_⟩
   unfold Kernel.outStores Kernel.stores
-  rw [List.filterMap_flatMap]
+  rw [List.flatMap_assoc]
   -- the stores of a group, as pairs of a destination and a value
   have hgrp : (fun g => ((gemmTiled ts).evalGroup (R := R) ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ()))
-        [gyn, gxn] g).filterMap (Write.realAt 0))
+        [gyn, gxn] g).flatMap (Write.scalarsAt 0))
       = fun g => (List.finRange (ts * ts)).flatMap fun (lid : Fin (ts * ts)) =>
           if row ts gyn gxn g lid.val < I ∧ col ts gxn g lid.val < J then
             [(((row ts gyn gxn g lid.val * J + col ts gxn g lid.val : Nat) : Int),
@@ -383,10 +383,10 @@ theorem Gemm.Lemmas.independent (ts I J K gyn gxn : Nat) (A B : BufView R .real)
           else [] := by
     funext g
     rw [evalGroup_eq]
-    show List.filterMap (Write.realAt (R := R) (outs := [Ty.real]) 0) (List.flatMap _ _) = _
-    rw [List.filterMap_flatMap]
+    show List.flatMap (Write.scalarsAt (R := R) (outs := [Ty.real]) 0) (List.flatMap _ _) = _
+    rw [List.flatMap_assoc]
     refine List.flatMap_congr fun lid _ => ?_
-    split <;> simp [Write.realAt, Var.idx]
+    split <;> simp [Write.scalarsAt, Var.idx]
   rw [hgrp]
   refine Stores.Lemmas.independent_flatMap _ _ List.nodup_range (fun g _ => ?_) (fun i _ j _ a ha b hb _ hab => ?_)
   · refine Stores.Lemmas.independent_flatMap _ _ (List.nodup_finRange _) (fun lid _ => ?_)
@@ -441,10 +441,10 @@ theorem Gemm.Lemmas.store_mem (ts I J K gyn gxn : Nat) (A B : BufView R .real) (
       ∈ (gemmTiled ts).outStores (R := R) ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) [gyn, gxn] 0 := by
   obtain ⟨g, lid, hg, hl, hr, hc⟩ := Gemm.Lemmas.dest_surj ts gyn gxn i j hgi hgj
   unfold Kernel.outStores Kernel.stores
-  refine List.mem_filterMap.mpr
+  refine List.mem_flatMap.mpr
     ⟨{ τ := .real, target := .here, idx := ((i * J + j : Nat) : Int), val := Gemm.entry A B J K i j K }, ?_, ?_⟩
   rotate_left
-  · simp [Write.realAt, Var.idx]
+  · simp [Write.scalarsAt, Var.idx]
   refine List.mem_flatMap.mpr ⟨g, List.mem_range.mpr hg, ?_⟩
   rw [Gemm.Lemmas.evalGroup_eq]
   refine List.mem_flatMap.mpr ⟨⟨lid, hl⟩, List.mem_finRange _, ?_⟩
