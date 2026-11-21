@@ -222,6 +222,10 @@ def ofInt32In? {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] 
 
 end AnyBuf
 
+/-- The tensor of a buffer of reals, over its flat index. -/
+def AnyBuf.tensor : (b : AnyBuf R .real) → Tensor R (Fin b.size)
+  | .scalar _ x => x
+
 /-- One input per buffer of a signature: a nested tuple, `(↑x, ↑y, ())`. -/
 @[reducible] def Ins (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] : List Ty → Type
@@ -229,6 +233,11 @@ end AnyBuf
   | τ :: Γ => AnyBuf R τ × Ins R Γ
 
 namespace Ins
+
+/-- The input of a buffer of the signature. -/
+def get : {Γ : List Ty} → {τ : Ty} → Var Γ τ → Ins R Γ → AnyBuf R τ
+  | _ :: _, _, .here, ins => ins.1
+  | _ :: _, _, .there v, ins => get v ins.2
 
 /-- The views of the inputs. -/
 def views : (Γ : List Ty) → Ins R Γ → Bufs R Γ

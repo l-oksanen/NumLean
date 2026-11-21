@@ -15,6 +15,8 @@ public import NumLean.Kernel.IR.Interval
 public import NumLean.Kernel.IR.IntervalLemmas
 public import NumLean.Kernel.IR.KFun
 public import NumLean.Kernel.IR.KFunLemmas
+public import NumLean.Kernel.IR.Loads
+public import NumLean.Kernel.IR.LoadsLemmas
 public import NumLean.Kernel.IR.Matrix
 public import NumLean.Kernel.IR.MatrixLemmas
 public import NumLean.Kernel.IR.Prog
