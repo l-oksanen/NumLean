@@ -8,7 +8,7 @@ public import NumLean.Kernel.Ring.TensorRingOps
 /-!
 # Timings of the compiled operations on the host
 
-Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.Bench [REPS [overhead | small | quick]]` builds and runs it. One
+Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.Bench [REPS [overhead | small | quick | table]]` builds and runs it. One
 thread. `quick` is `small` at `Float64` and `n = 4` only. With `small`: **every method of `TensorRingOps`** at the sizes `n = 1, 4, 16, 64, 1000` (vectors of `n`
 entries, matrices `n x n`), the compiled kernels (`Host.tensorRingOps L`) against NumLean's generic instance,
 through row-major layouts: the per-call overhead of a compiled operation. Otherwise, for `Float32` and `Float64`:
@@ -191,7 +191,7 @@ from `init`. -/
 row-major layouts; `K` is the structure of the compiled kernels. The updates run in place on a tensor that only
 the loop holds. -/
 @[specialize] def small (name : String) (ofFloat : Float → R) (toFloat : R → Float) (KB : Boxed Rs R)
-    (reps n : Nat) : IO Unit := do
+    (reps n : Nat) (mats : Bool := true) (gemmMax : Nat := 64) (gemmOnly : Bool := false) : IO Unit := do
   let n := n + (← IO.rand 0 0)
   let row1 : Layout h(n) h(n) := Layout.rowMajor h(n)
   have hrow1 : row1.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap h(n)
@@ -201,39 +201,43 @@ the loop holds. -/
   let a : R := ofFloat 0.001
   let it := itersFor (8 * n)
   let sinkV {m : Nat} (y : R^[m]) : Float := if h : 0 < m then toFloat y[(⟨0, h⟩ : Fin m)] else 0
-  row "sum" name n reps it (fun _ => (0 : Float)) (fun acc => acc + toFloat (KB.ops.tensorSum x row1))
-    (fun acc => acc + toFloat (TensorRingOps.tensorSum x row1)) id
-  row "dot" name n reps it (fun _ => (0 : Float)) (fun acc => acc + toFloat (KB.ops.tensorDot x row1 y row1))
-    (fun acc => acc + toFloat (TensorRingOps.tensorDot x row1 y row1)) id
-  row "axpy" name n reps it (fun _ => mk ofFloat n 2) (fun y => KB.ops.tensorAxpy a x row1 y row1 hrow1)
-    (fun y => TensorRingOps.tensorAxpy a x row1 y row1 hrow1) sinkV
-  row "scal" name n reps it (fun _ => mk ofFloat n 2) (fun y => KB.ops.tensorScal (ofFloat 1.0001) y row1 hrow1)
-    (fun y => TensorRingOps.tensorScal (ofFloat 1.0001) y row1 hrow1) sinkV
-  row "mul" name n reps it (fun _ => mk ofFloat n 2) (fun y => KB.ops.tensorMul ones row1 y row1 hrow1)
-    (fun y => TensorRingOps.tensorMul ones row1 y row1 hrow1) sinkV
-  -- `data[n + i] := a * data[i] + data[n + i]`
-  let src : Layout h(n) h(2 * n) := Layout.contiguous1D 0 (by omega)
-  let dst : Layout h(n) h(2 * n) := Layout.contiguous1D n (by omega)
-  have hdst : dst.Injective := FinHTupleMap.Lemmas.injective_contiguous1D n (by omega)
-  have hdis : Disjoint src.range dst.range := halves_disjoint n
-  row "axpySelf" name n reps it (fun _ => mk ofFloat (2 * n) 5) (fun d => KB.ops.tensorAxpySelf a d src dst hdst hdis)
-    (fun d => TensorRingOps.tensorAxpySelf a d src dst hdst hdis) sinkV
+  if !gemmOnly then
+   do
+   row "sum" name n reps it (fun _ => (0 : Float)) (fun acc => acc + toFloat (KB.ops.tensorSum x row1))
+     (fun acc => acc + toFloat (TensorRingOps.tensorSum x row1)) id
+   row "dot" name n reps it (fun _ => (0 : Float)) (fun acc => acc + toFloat (KB.ops.tensorDot x row1 y row1))
+     (fun acc => acc + toFloat (TensorRingOps.tensorDot x row1 y row1)) id
+   row "axpy" name n reps it (fun _ => mk ofFloat n 2) (fun y => KB.ops.tensorAxpy a x row1 y row1 hrow1)
+     (fun y => TensorRingOps.tensorAxpy a x row1 y row1 hrow1) sinkV
+   row "scal" name n reps it (fun _ => mk ofFloat n 2) (fun y => KB.ops.tensorScal (ofFloat 1.0001) y row1 hrow1)
+     (fun y => TensorRingOps.tensorScal (ofFloat 1.0001) y row1 hrow1) sinkV
+   row "mul" name n reps it (fun _ => mk ofFloat n 2) (fun y => KB.ops.tensorMul ones row1 y row1 hrow1)
+     (fun y => TensorRingOps.tensorMul ones row1 y row1 hrow1) sinkV
+   -- `data[n + i] := a * data[i] + data[n + i]`
+   let src : Layout h(n) h(2 * n) := Layout.contiguous1D 0 (by omega)
+   let dst : Layout h(n) h(2 * n) := Layout.contiguous1D n (by omega)
+   have hdst : dst.Injective := FinHTupleMap.Lemmas.injective_contiguous1D n (by omega)
+   have hdis : Disjoint src.range dst.range := halves_disjoint n
+   row "axpySelf" name n reps it (fun _ => mk ofFloat (2 * n) 5) (fun d => KB.ops.tensorAxpySelf a d src dst hdst hdis)
+     (fun d => TensorRingOps.tensorAxpySelf a d src dst hdst hdis) sinkV
   -- matrices `n x n`
-  let an := (h(n).prod h(n)).numel
-  let A : R^[an] := mk ofFloat an 3
-  let amap : Layout (h(n).prod h(n)) h(an) := Layout.rowMajor _
-  have hamap : amap.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap _
-  let itM := itersFor (8 * n * n)
-  row "gemv" name n reps itM (fun _ => mk ofFloat n 2)
-    (fun y => KB.ops.tensorGemv false a (some (ofFloat 0.5)) A amap x row1 y row1 hrow1)
-    (fun y => TensorRingOps.tensorGemv false a (some (ofFloat 0.5)) A amap x row1 y row1 hrow1) sinkV
-  row "gemvNew" name n reps itM (fun _ => (0 : Float))
-    (fun acc => acc + sinkV (KB.ops.tensorGemvNew false a A amap x row1))
-    (fun acc => acc + sinkV (TensorRingOps.tensorGemvNew false a A amap x row1)) id
-  row "ger" name n reps itM (fun _ => mk ofFloat an 3) (fun A => KB.ops.tensorGer a x row1 y row1 A amap hamap)
-    (fun A => TensorRingOps.tensorGer a x row1 y row1 A amap hamap) sinkV
+  if mats then
+   do
+   let an := (h(n).prod h(n)).numel
+   let A : R^[an] := mk ofFloat an 3
+   let amap : Layout (h(n).prod h(n)) h(an) := Layout.rowMajor _
+   have hamap : amap.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap _
+   let itM := itersFor (8 * n * n)
+   row "gemv" name n reps itM (fun _ => mk ofFloat n 2)
+     (fun y => KB.ops.tensorGemv false a (some (ofFloat 0.5)) A amap x row1 y row1 hrow1)
+     (fun y => TensorRingOps.tensorGemv false a (some (ofFloat 0.5)) A amap x row1 y row1 hrow1) sinkV
+   row "gemvNew" name n reps itM (fun _ => (0 : Float))
+     (fun acc => acc + sinkV (KB.ops.tensorGemvNew false a A amap x row1))
+     (fun acc => acc + sinkV (TensorRingOps.tensorGemvNew false a A amap x row1)) id
+   row "ger" name n reps itM (fun _ => mk ofFloat an 3) (fun A => KB.ops.tensorGer a x row1 y row1 A amap hamap)
+     (fun A => TensorRingOps.tensorGer a x row1 y row1 A amap hamap) sinkV
   -- products of `n x n` matrices, without a batch
-  if n ≤ 64 then
+  if n ≤ gemmMax then
     let (bs, is, js, ks) := ((HTuple.unit : Shape .unit), h(n), h(n), h(n))
     let pn := (bs.prod (is.prod ks)).numel
     let qn := (bs.prod (ks.prod js)).numel
@@ -277,6 +281,13 @@ def main (args : List String) : IO Unit := do
   else if args.drop 1 == ["quick"] then
     overhead "Float64" id id NumLean.KernelLang.Host.codes64 reps
     small "Float64" id id ⟨NumLean.KernelLang.Host.tensorRingOps64⟩ reps 4
+  else if args.drop 1 == ["table"] then
+    for n in [4, 64, 1000, 100000, 10000000] do
+      small "Float32" Float.toFloat32 Float32.toFloat ⟨NumLean.KernelLang.Host.tensorRingOps32⟩ reps n (decide (n ≤ 1000)) 0
+      small "Float64" id id ⟨NumLean.KernelLang.Host.tensorRingOps64⟩ reps n (decide (n ≤ 1000)) 0
+    for n in [64, 288, 1000] do
+      small "Float32" Float.toFloat32 Float32.toFloat ⟨NumLean.KernelLang.Host.tensorRingOps32⟩ reps n false 1000 true
+      small "Float64" id id ⟨NumLean.KernelLang.Host.tensorRingOps64⟩ reps n false 1000 true
   else if args.drop 1 == ["small"] then
     overhead "Float32" Float.toFloat32 Float32.toFloat NumLean.KernelLang.Host.codes32 reps
     overhead "Float64" id id NumLean.KernelLang.Host.codes64 reps

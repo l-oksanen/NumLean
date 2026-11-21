@@ -2,40 +2,46 @@ module
 
 public import NumLean.Kernel.Host.GemmFast
 public import NumLean.Kernel.Host.Lib
+public import NumLean.Kernel.Host.ReduceFast
+public import NumLean.Kernel.Ops.ReduceChunk
 public import NumLean.Kernel.Ring.TensorRingOps
 
 /-!
 # `TensorRingOps` from the compiled kernels
 
-`Host.tensorRingOps T : TensorRingOps Rs R`: the tensor algebra interface of NumLean
-(`NumLean/Interface/TensorAlgebra.lean`) for a real scalar `R`, **every method a compiled operation** of
-`Host/Ops.lean` and `Host/GemmFast.lean` over the codes `T : Host.TileCodes R` (`L = T.lib : Host.LibCodes R`
-below). It is `tensorRingOpsOfKernels` (`Ring/TensorRingOps.lean`) with every operation of `Ops/` replaced by a
-compiled form; the matrix products are the products by tiles, which compute the entries of `Ops.gemmNewR` and
-`Ops.gemmR`:
+`Host.tensorRingOps T C : TensorRingOps Rs R`: the tensor algebra interface of NumLean
+(`NumLean/Interface/TensorAlgebra.lean`) for a real scalar `R`, **every method a compiled operation** over the
+codes `T : Host.TileCodes R` (`L = T.lib : Host.LibCodes R` below) and `C : Host.ChunkCodes R`:
 
-| method | compiled operation |
-|---|---|
-| `tensorSum` | `Host.Ops.sumR L` with `reduceGroups shape.numel` groups, entry `0` of the result |
-| `tensorDot` | `Host.Ops.dotR L` with `reduceGroups shape.numel` groups, entry `0` of the result |
-| `tensorAxpy` | `Host.Ops.axpyR L` |
-| `tensorAxpySelf` | `Host.Ops.axpySelfR L` |
-| `tensorScal` | `Host.Ops.scalR L` |
-| `tensorMul` | `Host.Ops.mulR L` |
-| `tensorGemv` | `Host.Ops.gemvR L` |
-| `tensorGer` | `Host.Ops.gerR L` |
-| `tensorGemm` | `Host.gemmTileR T` (the product by tiles into the destination layout) |
-| `tensorGemvNew` | `Host.Ops.gemvNewR L` |
-| `tensorGemmNew` | `Host.gemmNewTile T` (the product by tiles) |
+| method | compiled operation | the operation of `Ops/` it is |
+|---|---|---|
+| `tensorSum` | `Host.Ops.sumC C`, entry `0` of the result | `Ops.sumC` (the sum in the order of the host) |
+| `tensorDot` | `Host.Ops.dotC C`, entry `0` of the result | `Ops.dotC` |
+| `tensorAxpy` | `Host.Ops.axpyR L` | `Ops.axpyR` |
+| `tensorAxpySelf` | `Host.Ops.axpySelfR L` | `Ops.axpySelfR` |
+| `tensorScal` | `Host.Ops.scalR L` | `Ops.scalR` |
+| `tensorMul` | `Host.Ops.mulR L` | `Ops.mulR` |
+| `tensorGemv` | `Host.Ops.gemvC L C` | `Ops.gemvC` |
+| `tensorGer` | `Host.Ops.gerR L` | `Ops.gerR` |
+| `tensorGemm` | `Host.gemmTileR T` (the product by tiles into the destination layout) | `Ops.gemmR` |
+| `tensorGemvNew` | `Host.Ops.gemvNewC L C` | `Ops.gemvNewC` |
+| `tensorGemmNew` | `Host.gemmNewTile T` (the product by tiles) | `Ops.gemmNew` |
 
-* `Host.tensorRingOps32 : TensorRingOps (Buffer Float32) Float32`, the structure over `Host.tiles32`;
-* `Host.tensorRingOps64 : TensorRingOps (Buffer Float64) Float64`, the structure over `Host.tiles64`.
+* `Host.tensorRingOpsModel : TensorRingOps Rs R`: the structure of the third column, by the launches of
+  `KernelOps` (the interpreter, any backend): what the compiled structure is equal to. It is
+  `tensorRingOpsOfKernels` (`Ring/TensorRingOps.lean`) with the four reductions in the order of the host
+  (`Ops/ReduceChunk.lean`) in place of the lanes of a device, so on floats its sums differ from those of
+  `tensorRingOpsOfKernels` in the last bits;
+* `Host.tensorRingOps32 : TensorRingOps (Buffer Float32) Float32`, over `Host.tiles32`, `Host.chunkCodes32`;
+* `Host.tensorRingOps64 : TensorRingOps (Buffer Float64) Float64`, over `Host.tiles64`, `Host.chunkCodes64`.
 
 They are **definitions, not instances**: which `TensorRingOps` a scalar uses is chosen per scalar.
 
-The theorems are in `Host/RingLemmas.lean`: the structure is `tensorRingOpsOfKernels` through any instance of
-`KernelOps` (`Host.Lemmas.tensorRingOps_eq`), and the rounding laws `LawfulRoundingTensorRingOps` hold for the two
-structures (`Host.Lemmas.lawfulRoundingTensorRingOps32`, `lawfulRoundingTensorRingOps64`).
+The theorems are in `Host/RingLemmas.lean`: the compiled structure is the model through any instance of
+`KernelOps` (`Host.Lemmas.tensorRingOps_eq`), over `ℝ` the model is every lawful `TensorRingOps`
+(`Host.Lemmas.tensorRingOpsModel_real_eq`), and the rounding laws `LawfulRoundingTensorRingOps` hold for the
+model and for the two structures of the host (`Host.Lemmas.lawfulRoundingTensorRingOps32`,
+`lawfulRoundingTensorRingOps64`).
 -/
 
 @[expose] public section
@@ -47,30 +53,49 @@ open NumLean.Tensor
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- **The tensor algebra interface of a real scalar, by compiled kernels**: `tensorRingOpsOfKernels` with every
-operation replaced by a compiled form over the codes `T` (the table of the module docstring). Not an
-instance. -/
-@[instance_reducible, inline] def tensorRingOps (T : TileCodes R) : TensorRingOps Rs R :=
+/-- **The tensor algebra interface of a real scalar by the kernels of the host**, through the launches of
+`KernelOps`: `tensorRingOpsOfKernels` with `tensorSum`, `tensorDot`, `tensorGemv` and `tensorGemvNew` by the
+reductions in the order of the host (`Ops.sumC`, `dotC`, `gemvC`, `gemvNewC`). What `Host.tensorRingOps` is equal
+to. Not an instance. -/
+@[instance_reducible] def tensorRingOpsModel [KernelOps R] : TensorRingOps Rs R where
+  tensorSum xs xmap := (KernelLang.Ops.sumC xs xmap (zeros 1))[(0 : Fin 1)]
+  tensorAxpy a xs xmap ys ymap hymap := KernelLang.Ops.axpyR a xs xmap ys ymap hymap
+  tensorAxpySelf a data srcMap dstMap hdst _ := KernelLang.Ops.axpySelfR a data srcMap dstMap hdst
+  tensorScal a xs xmap hxmap := KernelLang.Ops.scalR a xs xmap hxmap
+  tensorDot xs xmap ys ymap := (KernelLang.Ops.dotC xs xmap ys ymap (zeros 1))[(0 : Fin 1)]
+  tensorMul xs xmap ys ymap hymap := KernelLang.Ops.mulR xs xmap ys ymap hymap
+  tensorGemv _ alpha beta A amap x xmap y ymap hymap :=
+    KernelLang.Ops.gemvC alpha beta A amap x xmap y ymap hymap (zeros _)
+  tensorGer alpha x xmap y ymap A amap hamap := KernelLang.Ops.gerR alpha x xmap y ymap A amap hamap
+  tensorGemm _ _ alpha beta A amap B bmap C cmap hcmap :=
+    KernelLang.Ops.gemmR alpha beta A amap B bmap C cmap hcmap (zeros _)
+  tensorGemvNew _ alpha A amap x xmap := KernelLang.Ops.gemvNewC alpha A amap x xmap (zeros _)
+  tensorGemmNew _ _ alpha A amap B bmap := KernelLang.Ops.gemmNew alpha A amap B bmap (zeros _)
+
+/-- **The tensor algebra interface of a real scalar, by compiled kernels**: every method a compiled operation
+over the codes `T` and `C` (the table of the module docstring). Not an instance. -/
+@[instance_reducible, inline] def tensorRingOps (T : TileCodes R) (C : ChunkCodes R) : TensorRingOps Rs R :=
   let L := T.lib
-  { tensorSum := fun {_ _ shape} xs xmap =>
-      (Ops.sumR L (reduceGroups shape.numel) xs xmap (zeros _) (zeros 1))[(0 : Fin 1)]
+  { tensorSum := fun xs xmap => (Ops.sumC C xs xmap (zeros 1))[(0 : Fin 1)]
     tensorAxpy := fun a xs xmap ys ymap hymap => Ops.axpyR L a xs xmap ys ymap hymap
     tensorAxpySelf := fun a data srcMap dstMap hdst _ => Ops.axpySelfR L a data srcMap dstMap hdst
     tensorScal := fun a xs xmap hxmap => Ops.scalR L a xs xmap hxmap
-    tensorDot := fun {_ _ _ shape} xs xmap ys ymap =>
-      (Ops.dotR L (reduceGroups shape.numel) xs xmap ys ymap (zeros _) (zeros 1))[(0 : Fin 1)]
+    tensorDot := fun xs xmap ys ymap => (Ops.dotC C xs xmap ys ymap (zeros 1))[(0 : Fin 1)]
     tensorMul := fun xs xmap ys ymap hymap => Ops.mulR L xs xmap ys ymap hymap
     tensorGemv := fun _ alpha beta A amap x xmap y ymap hymap =>
-      Ops.gemvR L alpha beta A amap x xmap y ymap hymap (zeros _)
+      Ops.gemvC L C alpha beta A amap x xmap y ymap hymap (zeros _)
     tensorGer := fun alpha x xmap y ymap A amap hamap => Ops.gerR L alpha x xmap y ymap A amap hamap
-    tensorGemm := fun _ _ alpha beta A amap B bmap C cmap hcmap => gemmTileR T alpha beta A amap B bmap C cmap hcmap
-    tensorGemvNew := fun _ alpha A amap x xmap => Ops.gemvNewR L alpha A amap x xmap (zeros _)
+    tensorGemm := fun _ _ alpha beta A amap B bmap Cm cmap hcmap =>
+      gemmTileR T alpha beta A amap B bmap Cm cmap hcmap
+    tensorGemvNew := fun _ alpha A amap x xmap => Ops.gemvNewC L C alpha A amap x xmap (zeros _)
     tensorGemmNew := fun _ _ alpha A amap B bmap => gemmNewTile T alpha A amap B bmap }
 
 /-- **The tensor algebra interface of `Float32` on `Buffer Float32`, by compiled kernels.** Not an instance. -/
-@[instance_reducible] def tensorRingOps32 : TensorRingOps (Buffer Float32) Float32 := tensorRingOps tiles32
+@[instance_reducible] def tensorRingOps32 : TensorRingOps (Buffer Float32) Float32 :=
+  tensorRingOps tiles32 chunkCodes32
 
 /-- **The tensor algebra interface of `Float64` on `Buffer Float64`, by compiled kernels.** Not an instance. -/
-@[instance_reducible] def tensorRingOps64 : TensorRingOps (Buffer Float64) Float64 := tensorRingOps tiles64
+@[instance_reducible] def tensorRingOps64 : TensorRingOps (Buffer Float64) Float64 :=
+  tensorRingOps tiles64 chunkCodes64
 
 end NumLean.KernelLang.Host
