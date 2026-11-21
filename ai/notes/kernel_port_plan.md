@@ -336,3 +336,21 @@ Decided by the user on 2026-11-21:
   (b) a renaming of the signature of expressions and statements (`params` shifted behind `lid`, `group`), with
   its evaluation lemma; (c) `Body.toStmt` (the result stored); (d) independence and coverage of `toKernel`,
   proved once.
+* 2026-11-21, found while designing `ElemKernel.toKernel`: **the launch axes mean two different things.** A
+  per-element body reads the extents and its indices on the axes of the launch from the context (`Expr.odim`,
+  `Expr.gaxis`, `Ctx.odims`). A work-group program gets the indices of its group as its first parameters
+  (`Kernel.asig`), and its context has no extents: `wctx` leaves `odims` empty, so `odim` is `1` and `gaxis` is
+  computed from an empty list inside a step. So `toKernel` is not a renaming of the signature. Two ways:
+  1. **Translate** (chosen for now, because it leaves `Prog.eval` and every proof about it as they are, so the
+     work of the two agents keeps porting unchanged): `toKernel` has a work-group of one work item on each of
+     `r` axes (`laxes := replicate r 1`, `r` the number of axes the body reads, `1` if none), the extents of the
+     launch as its first `r` integer parameters, and its body is the per-element body with `odim j` replaced by
+     that parameter, `gaxis r j` by the index of the group along the axis `j` (a parameter of `asig`, which a
+     device hands over), and `gid` by the group index. `ElemKernel.run` passes the extents. A body that reads
+     axes of two different numbers computes the others from the position by the formula of `axisIndex`.
+  2. **One meaning** (cleaner, later): the context of a step has the extents of the grid of groups, the indices
+     of the group are `gaxis`, and `asig` goes away. It changes `wctx`, `Prog.eval` and the statements of the
+     proofs of `Lib/Gemm` and `Lib/Reduce`, so it should be done when the agents' kernels are in.
+  Needed for 1: a substitution of the signature of expressions and statements (parameters and buffers renamed,
+  `gid`, `odim`, `gaxis` replaced by expressions) with its evaluation lemma for `eval` and `writes`;
+  `Body.toStmt`; outputs of any element type; independence and coverage of `toKernel`.
