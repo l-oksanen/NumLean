@@ -45,7 +45,7 @@ per-element body does.
 * In `kernel%`, `groups [gy, gx]` names `Expr.gaxis 2 0`, `Expr.gaxis 2 1`, and `group` is `Expr.gid`. In a
   work-group program `gid` is the position of the **group** (it was `group * l + lid`).
 * The value of `Expr.gaxis r k` for the group `g` is `axisIndex gdims g r k`: along the first axis there is no
-  `% extent` (`g / stride`). For one axis it is `g` (`Lemmas.axisIndex_one`).
+  `% extent` (`g / stride`). For one axis it is `g` (`Reduce.Lemmas.axisIndex_one`, `Lib/Internal/Reduce.lean`).
 
 In a proof: one more argument `gdims` (`_`) for `eval`, `RaceFree`, `StepSafe`, `wctx`, `uctx` and the lemmas about
 them; the group indices out of the parameter environments (`(I, J, K, ())`, not
@@ -93,7 +93,7 @@ work item `(IndexType.toFin e).val` is `e.val` by definition. A file that launch
   It was "the result does not depend on the buffer where other slots store". Prove it with
   `StoreKernel.Lemmas.inPlace_of_own` (the three bodies load the buffer only at the destination of the slot),
   by the tactic `inplace_of_own k` for a kernel that is a constant, and with the no-load lemmas of the index
-  expressions for a family (`Expr.Lemmas.loads_layoutPos`, `loads_posAt`, … in `Lib/Internal/UpdateN.lean`).
+  expressions for a family (`Expr.Lemmas.loads_layoutPos`, `loads_posAt`, … in `IR/Internal/AxesLoads.lean`).
   No injectivity or stride hypothesis is needed. A kernel that also loads the buffer elsewhere needs the
   hypothesis that those locations are not destinations (`axpySelfS_inPlace`, with
   `StoreKernel.Lemmas.mem_dests`). `Update.Lemmas.read_withGet` and `own` are gone.
@@ -106,3 +106,50 @@ work item `(IndexType.toFin e).val` is `e.val` by definition. A file that launch
 * `Reduce.gidx` is gone (the index of a group is `(g : Int)`). `Gemm.gy gyn gxn g` is `g / gxn`
   (`Gemm.Lemmas.gy_eq`); `dest_inj`, `reg_dest_inj` have no hypothesis on the groups; `regCtx` has no `wy wx`.
 * `derive_steps` exports the definitions it adds.
+
+## What the first ports found missing here
+
+* **The call of `StoreKernel.runInPlace`.** Old `k.runInPlace rfl params rest n y h hs` is
+  `k.runInPlace params (AnyBuf.ofTensor y, rest) n .here h hs`: all the inputs, with the output buffer among them
+  at the position the variable names (`.here` for the first). The result is `Tensor R (Fin (ins.get j).size)`,
+  which for `AnyBuf.ofTensor y` with `y : R^[m]` is `R^[m]` by definition: the result type and `initFn` need no
+  cast. Example: `Ops.scalAll` (`Ops/Gemm.lean`).
+* **One class.** Every `[StoreKernelOps R]` and `[WKernelOps R]` binder is `[KernelOps R]`. An
+  `omit [KernelOps R] in` that was valid may no longer be (a statement that mentions a launch needs the class);
+  the build says which.
+* **The stores of the reductions.** `Reduce.Lemmas.outStores_sum`, `outStores_dot`, `outStores_sumN` (and
+  `outStores_dotN`, `outStores_gemvN`) give the destination `(g : Int)` directly: the value of the group `g` at
+  the index `g`, for `g` in `List.range G`. There is no `Reduce.gidx` to unfold.
+* **A proof obligation cannot move to its own `Internal/` file.** A theorem whose statement mentions definitions
+  of `X.lean` cannot have its proof in `Internal/X.lean` while `X.lean` reads `:= Internal.…`: `Internal/X.lean`
+  would import `X.lean` and be imported by it. Either it is short and stays in `X.lean` (a block
+  `### Proof obligations`), or no definition of `X.lean` needs it and it goes to `XLemmas.lean`, which the files
+  that call it import (`Stores.Lemmas.independent_of_inj` is in `Run/StoresLemmas.lean`, its proof in
+  `Run/Internal/Stores.lean`; `Run/StoreKernel.lean` imports the lemma file).
+* **Long proofs of a lemma file.** `XLemmas.lean` keeps the statement and the docstring and reads
+  `:= Internal.<name> …`; `Internal/X.lean` imports `X.lean` (not `XLemmas.lean`) and declares
+  `theorem Internal.<name>` in the same enclosing namespace (`Axes.Internal.norm_spec` for
+  `Axes.Lemmas.norm_spec`, `Stmt.Internal.writes_target_mem`, `Stores.Internal.runLive_eq`). A lemma of
+  `XLemmas.lean` that such a proof uses has its proof there too, for the same reason (the import), and its
+  statement stays in `XLemmas.lean`. So: `IR/Internal/Axes.lean`, `Eval.lean`, `Interval.lean`, `WP.lean`,
+  `Run/Internal/Stores.lean`. A definition does not live in a lemma file: `Range.Itv.Mem` is in
+  `IR/Interval.lean`.
+* **The `…_inPlace` lemmas of `Lib/`** (`axpyS_inPlace`, `scalS_inPlace`, `mulS_inPlace`, `gemvS_inPlace`,
+  `gerS_inPlace`, `axpyN_inPlace`, `scatterOpN_inPlace`, `scatterOp2N_inPlace`, `scatterAddN_inPlace`,
+  `gerN_inPlace`) take `n : Grid` (not a number of work items) and have no stride or injectivity hypothesis.
+  `axpySelfS_inPlace` takes `n : Nat` and the hypothesis that no source is a destination. The stride or
+  injectivity hypothesis is on the `…_independent` lemma.
+* **Where some lemmas are now.**
+  * `Update.Lemmas.scalS_valAt`, `Update.Lemmas.scalS_independent`: `Lib/Internal/Update.lean`, with the other
+    `scalS_*` (they were in `Ops/Internal/Gemm.lean` and `Ops/Gemm.lean`). `mulS` has no `_valAt` and no
+    `_independent` lemma.
+  * `Expr.Lemmas.loads_axisSum`, `loads_layoutPos`, `loads_linSum`, `loads_digitAt`, `loads_posAt` (the index
+    expressions of `IR/Axes.lean` perform no load): `IR/Internal/AxesLoads.lean` (they were in
+    `Lib/Internal/UpdateN.lean`, which imports it).
+  * `Lemmas.getElem_sumPartials`, `Lemmas.getElem_dotPartials`, `Lemmas.sumPartials_one'` (the launches of
+    `Lib/ReduceRun.lean`): `Lib/Internal/ReduceRun.lean`, listed in `Lib/ReduceRunLemmas.lean`. They were
+    `Ops.Lemmas.…` in `Ops/Internal/Reduce.lean`; the namespace is now `NumLean.KernelLang.Lemmas`, that of the
+    definitions `sumPartials`, `dotPartials`. Inside `namespace …Ops.Lemmas` write `Lemmas.sumPartials_one'`.
+* **The lists.** `Lib/XLemmas.lean`, `Ops/XLemmas.lean` and `Scatter/RelationLemmas.lean` list theorems that are
+  declared in `Internal/X.lean` under the names users call; each list gives the namespace, and a name in a list
+  exists under it. A port that adds or renames a theorem updates the list.
