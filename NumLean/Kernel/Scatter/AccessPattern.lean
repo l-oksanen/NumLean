@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Scatter.Relation
+public import NumLean.Kernel.IR.Subst
 
 /-!
 # Access patterns: the index maps of a relation as expressions
@@ -33,7 +34,19 @@ Instances, with their theorems in `Scatter/AccessPatternLemmas.lean`:
   grids and the offsets of the slots given as expressions (literals, parameters, `Expr.dim`);
   `AccessPattern.shift2` is its case of two axes, for `Rel.shift2`;
 * `AccessPattern.table`: a table in three buffers of integers, `conn`, `ptr` and `items` (`Rel.table`,
-  `Table`).
+  `Table`);
+* `AccessPattern.block`: the item `i` reads the `s` entries `i * s, …, i * s + s - 1` (`Rel.block`): a pattern
+  written from its four expressions, as a user writes one.
+
+**On flat tensors and on tensors over an index type.** The grid shifts compute relations over multi-indices and
+points; `Rel.shift1D`, `Rel.shift2Flat`, `Rel.shiftNFlat` are the same relations on row-major positions
+(`Fin n`, numbered by themselves: `shift1D_computes`, `shift2Flat_computes`, `shiftNFlat_computes`), and
+`Rel.onIndex` moves a relation on positions to the index types of two tensors, numbered by `IndexType.toFin`
+(`Computes.onIndex`; for `R^[ny, nx]` directly: `shift2_computes_toFin`).
+
+**In another signature.** `AccessPattern.lift p σ` is the pattern `p` moved along a substitution
+`σ : Subst S S' []` (more parameters and buffers in front: `Subst.front`): the pattern of a kernel in the
+signatures of the programs that are assembled from it. `Computes.lift`, `ReadsOnly.lift`.
 
 ## A pattern of your own
 
@@ -284,6 +297,39 @@ def table (s : Nat) (m n : IntExpr S) (conn ptr items : Var S.bufs .int) : Acces
       (.and (.icmp .le (.litInt 0) (.load items (.ibin .add (.load ptr j) k)))
         (.icmp .lt (.load items (.ibin .add (.load ptr j) k)) (.ibin .mul (.litInt (s : Int)) m)))
       (.load items (.ibin .add (.load ptr j) k)) (.litInt (-1))
+
+/-- **The block pattern** (`Rel.block`): the item `i` reads the `s` entries `i * s, …, i * s + s - 1` of the
+input, and the entry `j` is read by one slot, whose position in the slot buffer is `j` itself (the values of a
+matrix in ELL form, the coefficients of the cells of a mesh). -/
+def block (S : Sig) (s : Nat) : AccessPattern S where
+  slots := s
+  fcount _ := .litInt (s : Int)
+  fwd i k := .ibin .add (.ibin .mul i (.litInt (s : Int))) k
+  bcount _ := .litInt 1
+  bwd j _ := j
+
+/-! ### A pattern in another signature -/
+
+/-- The argument of an expression with one local: the local is the expression `i`. -/
+def arg1 {Γ : List Ty} (i : Expr S Γ .int) : {τ : Ty} → Var [.int] τ → Expr S Γ τ
+  | _, .here => i
+
+/-- The arguments of an expression with two locals: the first local is `i`, the second is `k`. -/
+def arg2 {Γ : List Ty} (i k : Expr S Γ .int) : {τ : Ty} → Var [.int, .int] τ → Expr S Γ τ
+  | _, .here => i
+  | _, .there .here => k
+
+/-- **The pattern in another signature**: the four expressions of `p`, with the parameters of `S` replaced by
+the expressions `σ.param` of the signature `S'` and the buffers renamed (`Expr.subst`), and applied to argument
+expressions of `S'` (`Expr.inst`). For a signature with more parameters and buffers in front,
+`σ` is `Subst.front S pp pb po []`. What `p` computes in a context, `p.lift σ` computes in the contexts that
+agree with it along `σ` (`AccessPattern.Lemmas.Computes.lift`). -/
+def lift {S' : Sig} (p : AccessPattern S) (σ : Subst S S' []) : AccessPattern S' where
+  slots := p.slots
+  fcount i := ((p.fcount (Γ := [.int]) (.var .here)).subst σ).inst (arg1 i)
+  fwd i k := ((p.fwd (Γ := [.int, .int]) (.var .here) (.var (.there .here))).subst σ).inst (arg2 i k)
+  bcount j := ((p.bcount (Γ := [.int]) (.var .here)).subst σ).inst (arg1 j)
+  bwd j k := ((p.bwd (Γ := [.int, .int]) (.var .here) (.var (.there .here))).subst σ).inst (arg2 j k)
 
 end AccessPattern
 

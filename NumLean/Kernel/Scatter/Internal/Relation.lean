@@ -15,7 +15,9 @@ In the namespace `Rel.Lemmas`:
 * `ofSlots_transposed`, and for the grid shift `shift1_eq_some_iff`, `shift1_transpose`, `shiftAxes_eq_some_iff`,
   `shiftN_transposed`, `shiftPt_eq_some_iff`, `shiftPt_transpose`, `shift2_transposed`;
 * `table_transposed`, `TableOk.congr`: an explicit table that satisfies `Rel.TableOk` is transposed;
-* `shiftFlat_eq_enc2`: the kernel side of the grid shift.
+* `shiftFlat_eq_enc2`: the kernel side of the grid shift;
+* `relabel_transposed`, `block_transposed`: a renamed relation (`Rel.relabel`: `shift1D`, `shift2Flat`,
+  `shiftNFlat`, `onIndex`) and the block relation are transposed.
 
 In the namespace `Table.Lemmas`: `transposed` (a table accepted by `Table.check` is transposed), and for its
 buffers `ptrBuf?_entry`, `itemsBuf?_entry`, `connBuf?_entry` and `tableOk_bufs`.
@@ -430,5 +432,64 @@ theorem Lemmas.tableOk_bufs (t : Table) (h : t.check = true) {connB ptrB itemsB 
 end Bufs
 
 end Table
+
+/-! ### Relations on flat positions -/
+
+namespace Rel
+
+variable {I J I' J' : Type}
+
+/-- A renamed relation with its transpose is a relation with its transpose. -/
+theorem Lemmas.relabel_transposed {r : Rel I' J'} (h : r.Transposed) (eI : I ≃ I') (eJ : J ≃ J') :
+    (r.relabel eI eJ).Transposed where
+  sound j k' i k hk' hb := by
+    obtain ⟨⟨i', k₀⟩, hp, e⟩ := Option.map_eq_some_iff.mp hb
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
+    obtain ⟨h1, h2⟩ := h.sound (eJ j) k' i' k₀ hk' hp
+    refine ⟨by simpa [relabel] using h1, ?_⟩
+    simp [relabel, h2]
+  complete i k j hk hf := by
+    obtain ⟨j', hj', rfl⟩ := Option.map_eq_some_iff.mp hf
+    obtain ⟨k', hk', hb⟩ := h.complete (eI i) k j' hk hj'
+    exact ⟨k', by simpa [relabel] using hk', by simp [relabel, hb]⟩
+  inj j k₁ k₂ p h1 h2 hb1 hb2 := by
+    obtain ⟨p1, hp1, e1⟩ := Option.map_eq_some_iff.mp hb1
+    obtain ⟨p2, hp2, e2⟩ := Option.map_eq_some_iff.mp hb2
+    have e : p1 = p2 := by
+      have e3 := e1.trans e2.symm
+      obtain ⟨e4, e5⟩ := Prod.mk.inj e3
+      exact Prod.ext (eI.symm.injective e4) e5
+    exact h.inj (eJ j) k₁ k₂ p1 h1 h2 hp1 (e ▸ hp2)
+
+/-- The block relation is a relation with its transpose. -/
+theorem Lemmas.block_transposed (m s : Nat) : (block m s).Transposed where
+  sound j k' i k _ hb := by
+    have hpos : 0 < m * s := Nat.lt_of_le_of_lt (Nat.zero_le _) j.isLt
+    have hs : 0 < s := Nat.pos_of_ne_zero fun h0 => by
+      rw [h0, Nat.mul_zero] at hpos
+      exact Nat.lt_irrefl _ hpos
+    simp only [block, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    refine ⟨Nat.mod_lt _ hs, ?_⟩
+    simp only [block, Nat.mod_lt _ hs, ↓reduceDIte, Option.some.injEq]
+    exact Fin.ext (Nat.div_add_mod' j.val s)
+  complete i k j hk hf := by
+    have hk : k < s := hk
+    simp only [block, hk, ↓reduceDIte, Option.some.injEq] at hf
+    subst hf
+    refine ⟨0, Nat.one_pos, ?_⟩
+    have hs : 0 < s := Nat.lt_of_le_of_lt (Nat.zero_le _) hk
+    have e1 : (i.val * s + k) / s = i.val := by
+      rw [Nat.add_comm, Nat.add_mul_div_right _ _ hs, Nat.div_eq_of_lt hk, Nat.zero_add]
+    have e2 : (i.val * s + k) % s = k := by
+      rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hk]
+    simp only [block, Option.some.injEq, Prod.mk.injEq]
+    exact ⟨Fin.ext e1, e2⟩
+  inj _ k₁ k₂ _ h1 h2 _ _ := by
+    have e1 : k₁ = 0 := Nat.lt_one_iff.mp h1
+    have e2 : k₂ = 0 := Nat.lt_one_iff.mp h2
+    rw [e1, e2]
+
+end Rel
 
 end NumLean.KernelLang

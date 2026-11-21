@@ -16,6 +16,9 @@ ones to use are, in the namespace `Rel.Lemmas`:
   by the negated offset);
 * `shiftFlat_eq_enc2`: the kernel side of the grid shift is the specification side;
 * `TableOk.congr`: the check of a table depends on the entries it looks at only;
+* `relabel_transposed`: a relation renamed along two equivalences (`Rel.relabel`, and with it `Rel.shift1D`,
+  `shift2Flat`, `shiftNFlat`, `onIndex`) is a relation with its transpose when the relation is;
+  `block_transposed`: the block relation is;
 
 in the namespace `Table.Lemmas`:
 

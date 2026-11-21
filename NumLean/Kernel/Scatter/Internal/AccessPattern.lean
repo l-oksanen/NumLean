@@ -3,6 +3,7 @@ module
 public import NumLean.Kernel.Scatter.AccessPattern
 public import NumLean.Kernel.Scatter.Internal.Relation
 public import NumLean.Kernel.IR.LoadsLemmas
+public import NumLean.Kernel.IR.SubstLemmas
 
 /-!
 # Access patterns: proofs
@@ -14,7 +15,9 @@ The proofs behind `Scatter/AccessPatternLemmas.lean`:
 * the values and the loads of the building blocks (`Expr.Internal.eval_slotCase`, `eval_shiftOk`,
   `eval_shiftVal`, `loads_slotCase`, `loads_shiftOk`, `loads_shiftVal`);
 * `AccessPattern.Internal.identity_computes`, `shiftN_computes`, `shift2_computes`, `table_computes`, and the
-  `…_readsOnly` statements.
+  `…_readsOnly` statements;
+* `AccessPattern.Internal.computes_relabel`, `block_computes`, `computes_lift`, `readsOnly_lift`: a pattern on
+  a renamed relation, the block pattern, a pattern in another signature.
 -/
 
 @[expose] public section
@@ -637,6 +640,151 @@ theorem Internal.table_readsOnly (s : Nat) (mE nE : IntExpr S) (conn ptr items :
     simp only [table, Expr.loads, hm, List.nil_append, List.append_nil, List.mem_append, List.mem_cons,
       List.not_mem_nil, or_false] at hb ⊢
     tauto
+
+/-! ### Renamed relations, the block, another signature -/
+
+/-- A pattern that computes a relation computes the renamed relation, with the numberings composed. -/
+theorem Internal.computes_relabel {I J I' J' : Type} {p : AccessPattern S} {r : KernelLang.Rel I' J'}
+    {encI' : I' → Nat} {encJ' : J' → Nat} {c : Ctx R S} (h : p.Computes r encI' encJ' c) (eI : I ≃ I')
+    (eJ : J ≃ J') (encI : I → Nat) (encJ : J → Nat) (hI : ∀ i, encI i = encI' (eI i))
+    (hJ : ∀ j, encJ j = encJ' (eJ j)) : p.Computes (r.relabel eI eJ) encI encJ c where
+  transposed := Rel.Lemmas.relabel_transposed h.transposed eI eJ
+  fcount_le i := h.fcount_le (eI i)
+  eval_fcount ρ ie i hi := h.eval_fcount ρ ie (eI i) (by rw [hi, hI])
+  eval_fwd ρ ie ke i k hi hk hlt := by
+    rw [h.eval_fwd ρ ie ke (eI i) k (by rw [hi, hI]) hk hlt]
+    show Rel.encSrc encJ' (r.fwd (eI i) k) = Rel.encSrc encJ ((r.fwd (eI i) k).map eJ.symm)
+    cases r.fwd (eI i) k with
+    | none => rfl
+    | some j => simp [Rel.encSrc, hJ]
+  eval_bcount ρ je j hj := h.eval_bcount ρ je (eJ j) (by rw [hj, hJ])
+  eval_bwd ρ je ke j k' hj hk hlt := by
+    rw [h.eval_bwd ρ je ke (eJ j) k' (by rw [hj, hJ]) hk hlt]
+    show Rel.encSlot encI' p.slots (r.bwd (eJ j) k')
+      = Rel.encSlot encI p.slots ((r.bwd (eJ j) k').map fun q => (eI.symm q.1, q.2))
+    cases r.bwd (eJ j) k' with
+    | none => rfl
+    | some q => simp [Rel.encSlot, hI]
+
+/-- The block pattern computes the block relation. -/
+theorem Internal.block_computes (m s : Nat) (c : Ctx R S) :
+    (block S s).Computes (Rel.block m s) Fin.val Fin.val c where
+  transposed := Rel.Lemmas.block_transposed m s
+  fcount_le _ := Nat.le_refl _
+  eval_fcount _ _ _ _ := rfl
+  eval_fwd ρ ie ke i k hi hk hlt := by
+    have hlt' : k < s := hlt
+    show ie.eval c ρ * (s : Int) + ke.eval c ρ = Rel.encSrc Fin.val ((Rel.block m s).fwd i k)
+    simp only [Rel.block, hlt', ↓reduceDIte, Rel.encSrc, hi, hk]
+    push_cast
+    rfl
+  eval_bcount _ _ _ _ := rfl
+  eval_bwd ρ je ke j k' hj _ _ := by
+    show je.eval c ρ = Rel.encSlot Fin.val s ((Rel.block m s).bwd j k')
+    simp only [Rel.block, Rel.encSlot, hj]
+    exact_mod_cast (Nat.div_add_mod' j.val s).symm
+
+/-- The value of the one argument. -/
+theorem Internal.eval_arg1 {Γ : List Ty} (c : Ctx R S) (ρ : Env R Γ) (i : Expr S Γ .int) :
+    ∀ {τ : Ty} (v : Var [.int] τ), (arg1 i v).eval c ρ = Env.get v ((i.eval c ρ, ()) : Env R [.int])
+  | _, .here => rfl
+
+/-- The values of the two arguments. -/
+theorem Internal.eval_arg2 {Γ : List Ty} (c : Ctx R S) (ρ : Env R Γ) (i k : Expr S Γ .int) :
+    ∀ {τ : Ty} (v : Var [.int, .int] τ),
+      (arg2 i k v).eval c ρ = Env.get v ((i.eval c ρ, k.eval c ρ, ()) : Env R [.int, .int])
+  | _, .here => rfl
+  | _, .there .here => rfl
+
+/-- A pattern in another signature computes, in a context that agrees along the substitution, what the pattern
+computes. -/
+theorem Internal.computes_lift {I J : Type} {S' : Sig} {p : AccessPattern S} {r : KernelLang.Rel I J}
+    {encI : I → Nat} {encJ : J → Nat} {c : Ctx R S} {c' : Ctx R S'} {σ : Subst S S' []}
+    (h : p.Computes r encI encJ c) (ha : σ.Agree c c' ()) : (p.lift σ).Computes r encI encJ c' where
+  transposed := h.transposed
+  fcount_le := h.fcount_le
+  eval_fcount ρ ie i hi := by
+    show (((p.fcount (Γ := [.int]) (.var .here)).subst σ).inst (arg1 ie)).eval c' ρ = _
+    rw [Expr.Lemmas.eval_inst (ρ := ((ie.eval c' ρ, ()) : Env R [.int])) (Internal.eval_arg1 c' ρ ie)]
+    have e := Expr.Lemmas.eval_subst ha (Γ := [.int]) (ie.eval c' ρ, ()) (p.fcount (Γ := [.int]) (.var .here))
+    exact e.trans
+      (h.eval_fcount (Γ := [.int]) (ie.eval c' ρ, ()) (.var .here) i hi)
+  eval_fwd ρ ie ke i k hi hk hlt := by
+    show (((p.fwd (Γ := [.int, .int]) (.var .here) (.var (.there .here))).subst σ).inst (arg2 ie ke)).eval c' ρ = _
+    rw [Expr.Lemmas.eval_inst (ρ := ((ie.eval c' ρ, ke.eval c' ρ, ()) : Env R [.int, .int]))
+      (Internal.eval_arg2 c' ρ ie ke)]
+    have e := Expr.Lemmas.eval_subst ha (Γ := [.int, .int]) (ie.eval c' ρ, ke.eval c' ρ, ())
+      (p.fwd (Γ := [.int, .int]) (.var .here) (.var (.there .here)))
+    exact e.trans
+      (h.eval_fwd (Γ := [.int, .int]) (ie.eval c' ρ, ke.eval c' ρ, ()) (.var .here) (.var (.there .here)) i k hi hk hlt)
+  eval_bcount ρ je j hj := by
+    show (((p.bcount (Γ := [.int]) (.var .here)).subst σ).inst (arg1 je)).eval c' ρ = _
+    rw [Expr.Lemmas.eval_inst (ρ := ((je.eval c' ρ, ()) : Env R [.int])) (Internal.eval_arg1 c' ρ je)]
+    have e := Expr.Lemmas.eval_subst ha (Γ := [.int]) (je.eval c' ρ, ()) (p.bcount (Γ := [.int]) (.var .here))
+    exact e.trans
+      (h.eval_bcount (Γ := [.int]) (je.eval c' ρ, ()) (.var .here) j hj)
+  eval_bwd ρ je ke j k' hj hk hlt := by
+    show (((p.bwd (Γ := [.int, .int]) (.var .here) (.var (.there .here))).subst σ).inst (arg2 je ke)).eval c' ρ = _
+    rw [Expr.Lemmas.eval_inst (ρ := ((je.eval c' ρ, ke.eval c' ρ, ()) : Env R [.int, .int]))
+      (Internal.eval_arg2 c' ρ je ke)]
+    have e := Expr.Lemmas.eval_subst ha (Γ := [.int, .int]) (je.eval c' ρ, ke.eval c' ρ, ())
+      (p.bwd (Γ := [.int, .int]) (.var .here) (.var (.there .here)))
+    exact e.trans
+      (h.eval_bwd (Γ := [.int, .int]) (je.eval c' ρ, ke.eval c' ρ, ()) (.var .here) (.var (.there .here)) j k' hj hk
+        hlt)
+
+omit [ROps R] [SmallTensorOps R Rt] in
+/-- A pattern in another signature loads from the renamed buffers of the pattern and from the buffers of the
+expressions of the parameters only. -/
+theorem Internal.readsOnly_lift {S' : Sig} {p : AccessPattern S} {bufs : List Nat} (h : p.ReadsOnly bufs)
+    (σ : Subst S S' []) (bufs' : List Nat)
+    (hbuf : ∀ {τ : Ty} (b : Var S.bufs τ), b.idx ∈ bufs → (σ.buf b).idx ∈ bufs')
+    (hparam : ∀ {τ : Ty} (v : Var S.params τ), ∀ b ∈ (σ.param v).loads, b ∈ bufs') :
+    (p.lift σ).ReadsOnly bufs' where
+  fcount i b hb := by
+    rcases Expr.Lemmas.mem_loads_inst (arg1 i) i.loads (fun v b hb => by
+        cases v with
+        | here => exact hb
+        | there w => nomatch w) _ b hb
+      with hb | hb
+    · exact Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hparam _
+        (fun b' hb' => hbuf b' ((h.fcount (.var .here) _ hb').resolve_left List.not_mem_nil)) b hb)
+    · exact Or.inl hb
+  fwd i k b hb := by
+    rcases Expr.Lemmas.mem_loads_inst (arg2 i k) (i.loads ++ k.loads) (fun v b hb => by
+        cases v with
+        | here => exact List.mem_append_left _ hb
+        | there w => cases w with
+          | here => exact List.mem_append_right _ hb
+          | there u => nomatch u) _ b hb with hb | hb
+    · refine Or.inr (Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hparam _ (fun b' hb' => hbuf b' ?_) b hb))
+      rcases h.fwd (.var .here) (.var (.there .here)) _ hb' with h1 | h1 | h1
+      · exact absurd h1 List.not_mem_nil
+      · exact absurd h1 List.not_mem_nil
+      · exact h1
+    · exact (List.mem_append.mp hb).elim Or.inl fun h' => Or.inr (Or.inl h')
+  bcount j b hb := by
+    rcases Expr.Lemmas.mem_loads_inst (arg1 j) j.loads (fun v b hb => by
+        cases v with
+        | here => exact hb
+        | there w => nomatch w) _ b hb
+      with hb | hb
+    · exact Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hparam _
+        (fun b' hb' => hbuf b' ((h.bcount (.var .here) _ hb').resolve_left List.not_mem_nil)) b hb)
+    · exact Or.inl hb
+  bwd j k b hb := by
+    rcases Expr.Lemmas.mem_loads_inst (arg2 j k) (j.loads ++ k.loads) (fun v b hb => by
+        cases v with
+        | here => exact List.mem_append_left _ hb
+        | there w => cases w with
+          | here => exact List.mem_append_right _ hb
+          | there u => nomatch u) _ b hb with hb | hb
+    · refine Or.inr (Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hparam _ (fun b' hb' => hbuf b' ?_) b hb))
+      rcases h.bwd (.var .here) (.var (.there .here)) _ hb' with h1 | h1 | h1
+      · exact absurd h1 List.not_mem_nil
+      · exact absurd h1 List.not_mem_nil
+      · exact h1
+    · exact (List.mem_append.mp hb).elim Or.inl fun h' => Or.inr (Or.inl h')
 
 end AccessPattern
 

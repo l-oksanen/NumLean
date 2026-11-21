@@ -49,7 +49,9 @@ under the namespace given. The theorems about `Expr.inst` and `Subst.atItemOf` a
   axis of an item of a launch whose extents are expressions;
 * `SubstAt.Lemmas.agree_atItemOf`: **a tree placed at the item `g` of a launch with the extents `od`** agrees
   with the context at that item of that launch; `SubstAt.Lemmas.posLoads_atItemOf`: its position loads what
-  `g` and `od` load.
+  `g` and `od` load;
+* `Subst.Lemmas.agree_front`: the substitution into a signature with more parameters and buffers in front
+  (`Subst.front`) agrees with the context that has them in front.
 -/
 
 @[expose] public section
@@ -153,5 +155,19 @@ theorem SubstAt.Lemmas.posLoads_atItemOf (σ : Subst S S' Δ) (g : Expr S' Δ .i
     (P : {σ₁ : Ty} → Var S'.bufs σ₁ → Int → Prop) (c' : Ctx R S') (δ : Env R Δ) (hg : g.Loads P c' δ)
     (ho : ∀ k : Nat, (od k).Loads P c' δ) : (σ.atItemOf g od).PosLoads P c' δ :=
   ⟨hg, fun r k => Expr.Internal.loads_gaxisOf P c' δ g od hg ho r k, ho⟩
+
+/-! ### A signature with more in front -/
+
+/-- **The substitution into a signature with more in front agrees** with the context that has the parameters
+`P` and the buffers `B` in front of those of `c`, at the same position of the same launch. -/
+theorem Subst.Lemmas.agree_front {pp pb : List Ty} (po : List Ty) (c : Ctx R S) (P : Env R pp) (B : Bufs R pb)
+    (δ : Env R Δ) :
+    (Subst.front S pp pb po Δ).Agree c
+      ({ params := Env.append P c.params, bufs := Bufs.append B c.bufs, gid := c.gid, odims := c.odims } :
+        Ctx R { params := pp ++ S.params, bufs := pb ++ S.bufs, outs := po ++ S.outs }) δ where
+  param v := Env.Lemmas.get_append_inr pp v P c.params
+  buf b := Subst.Internal.bufs_get_append_inr pb b B c.bufs
+  gid := rfl
+  odims := rfl
 
 end NumLean.KernelLang

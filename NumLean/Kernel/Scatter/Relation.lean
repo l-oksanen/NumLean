@@ -292,4 +292,101 @@ end Bufs
 
 end Table
 
+/-! ### Relations on flat positions
+
+The patterns of `Scatter/AccessPattern.lean` compute relations over multi-indices and points of a grid, numbered
+row-major. A program on flat tensors `R^[n]` wants the relation between `Fin m` and `Fin n`, with the items and
+the sources numbered by themselves, and a program on tensors over an index type wants it between the index
+types, numbered by `IndexType.toFin`. `Rel.relabel` moves a relation along two equivalences
+(`AccessPattern.Lemmas.Computes.relabel`: a pattern that computes the one computes the other). -/
+
+namespace Rel
+
+variable {I J I' J' : Type}
+
+/-- **The relation with its items and sources renamed** along two equivalences. -/
+def relabel (r : Rel I' J') (eI : I ≃ I') (eJ : J ≃ J') : Rel I J where
+  fcount i := r.fcount (eI i)
+  fwd i k := (r.fwd (eI i) k).map eJ.symm
+  bcount j := r.bcount (eJ j)
+  bwd j k := (r.bwd (eJ j) k).map fun p => (eI.symm p.1, p.2)
+
+/-- A point of a line as the multi-index of a grid with one axis. -/
+def lineEquiv (n : Nat) : Fin n ≃ ((a : Fin 1) → Fin ((fun _ : Fin 1 => n) a)) where
+  toFun i := fun _ => i
+  invFun f := f 0
+  left_inv _ := rfl
+  right_inv f := funext fun a => by rw [Subsingleton.elim a 0]
+
+/-- **The stencil on a line**: slot `k < s` of the point `i` of a line of `n` points reads the point
+`i + off k` of a line of `m` points, nothing when that is outside. -/
+def shift1D (n m s : Nat) (off : Nat → Int) : Rel (Fin n) (Fin m) :=
+  (shiftN (fun _ : Fin 1 => n) (fun _ : Fin 1 => m) s (fun k _ => off k)).relabel (lineEquiv n) (lineEquiv m)
+
+/-- A row-major position of a grid with two axes as a point of the grid. -/
+def gridEquiv (ny nx : Nat) : Fin (ny * nx) ≃ Fin ny × Fin nx := finProdFinEquiv.symm
+
+/-- **The stencil on a grid with two axes, on row-major positions**: slot `k < s` of the point at the position
+`iy * nx + ix` of the grid `ny x nx` reads the point `(iy + (off k).1, ix + (off k).2)` of the grid `my x mx`,
+at its row-major position; nothing when that is outside. -/
+def shift2Flat (ny nx my mx s : Nat) (off : Nat → Int × Int) : Rel (Fin (ny * nx)) (Fin (my * mx)) :=
+  (shift2 ny nx my mx s off).relabel (gridEquiv ny nx) (gridEquiv my mx)
+
+/-- The number of points of a grid with the extents `n`: their product, the last axis last. -/
+def sizeN : {d : Nat} → (Fin d → Nat) → Nat
+  | 0, _ => 1
+  | d + 1, n => sizeN (fun a => n a.castSucc) * n (Fin.last d)
+
+/-- **A row-major position of a grid with any number of axes as a multi-index** (the last axis runs fastest):
+the inverse of `Rel.encN` (`Rel.Lemmas.encN_flat`). -/
+def flatEquivN : {d : Nat} → (n : Fin d → Nat) → Fin (sizeN n) ≃ ((a : Fin d) → Fin (n a))
+  | 0, _ =>
+    { toFun := fun _ a => a.elim0
+      invFun := fun _ => ⟨0, Nat.one_pos⟩
+      left_inv := fun i => Fin.ext (Nat.lt_one_iff.mp i.isLt).symm
+      right_inv := fun _ => funext fun a => a.elim0 }
+  | d + 1, n =>
+    { toFun := fun i =>
+        Fin.snoc (α := fun a => Fin (n a)) (flatEquivN (fun a => n a.castSucc) (finProdFinEquiv.symm i).1)
+          (finProdFinEquiv.symm i).2
+      invFun := fun f =>
+        finProdFinEquiv ((flatEquivN (fun a => n a.castSucc)).symm (Fin.init (α := fun a => Fin (n a)) f),
+          f (Fin.last d))
+      left_inv := fun i => by
+        simp only [Fin.init_snoc, Fin.snoc_last, Equiv.symm_apply_apply, Prod.mk.eta]
+        exact finProdFinEquiv.apply_symm_apply i
+      right_inv := fun f => by
+        simp only [Equiv.symm_apply_apply, Equiv.apply_symm_apply, Fin.snoc_init_self] }
+
+/-- **The stencil on a grid with any number of axes, on row-major positions**: `Rel.shiftN` between
+`Fin (sizeN n)` and `Fin (sizeN m)`. -/
+def shiftNFlat {d : Nat} (n m : Fin d → Nat) (s : Nat) (off : Nat → Fin d → Int) :
+    Rel (Fin (sizeN n)) (Fin (sizeN m)) :=
+  (shiftN n m s off).relabel (flatEquivN n) (flatEquivN m)
+
+/-- **The block relation**: the item `i < m` reads, through its slot `k < s`, the source `i * s + k`; the source
+`j` is read once, by the item `j / s` through its slot `j % s`. -/
+def block (m s : Nat) : Rel (Fin m) (Fin (m * s)) where
+  fcount _ := s
+  fwd i k :=
+    if h : k < s then
+      some ⟨i.val * s + k, by
+        calc i.val * s + k < i.val * s + s := Nat.add_lt_add_left h _
+          _ = (i.val + 1) * s := (Nat.succ_mul _ _).symm
+          _ ≤ m * s := Nat.mul_le_mul_right s i.isLt⟩
+    else none
+  bcount _ := 1
+  bwd j _ := some (⟨j.val / s, Nat.div_lt_of_lt_mul (Nat.lt_of_lt_of_eq j.isLt (Nat.mul_comm m s))⟩, j.val % s)
+
+open NumLean in
+/-- **A relation on flat positions as a relation between index types**, numbered row-major
+(`IndexType.toFin`): for tensors `Tensor R I` and `Tensor R J` (`R^[ny, nx]`, any number of axes). The numbers
+of positions of the relation are the numbers of indices of the types, up to the equalities `hI`, `hJ` (for
+`Rel.shiftNFlat`: `sizeN n` is the product of the extents). -/
+def onIndex {nI nJ nI' nJ' : Nat} (r : Rel (Fin nI') (Fin nJ')) (I J : Type) [IndexType I nI] [IndexType J nJ]
+    (hI : nI = nI') (hJ : nJ = nJ') : Rel I J :=
+  r.relabel ((IndexType.equivFin (I := I)).trans (finCongr hI)) ((IndexType.equivFin (I := J)).trans (finCongr hJ))
+
+end Rel
+
 end NumLean.KernelLang

@@ -33,7 +33,9 @@ Declared here:
 * `Subst.atItemOf σ g od`: **the substitution that places a tree at the item `g` of a launch with the extents
   `od`**, given as expressions of the target: the launch the tree was written for need not be the launch it is
   placed in. `gid` is `g`, `odim k` is `od k`, and `gaxis r k` is computed from `g` and `od`
-  (`Expr.gaxisOf`, `Expr.axisStrideOf`). `Subst.atItem σ g` is the case `od k = Expr.odim k`.
+  (`Expr.gaxisOf`, `Expr.axisStrideOf`). `Subst.atItem σ g` is the case `od k = Expr.odim k`;
+* `Subst.front S pp pb po Δ`: the substitution into the signature with the parameters `pp`, the buffers `pb`
+  and the outputs `po` in front of those of `S`.
 -/
 
 @[expose] public section
@@ -97,5 +99,16 @@ and the buffers go along `σ`, the position `gid` is the expression `g`, the ext
 written for (over the items) need not be the launch it is placed in (over the sources, say). -/
 def Subst.atItemOf (σ : Subst S S' Δ) (g : Expr S' Δ .int) (od : Nat → Expr S' Δ .int) : SubstAt S S' Δ :=
   { σ with gid := g, gaxis := fun r k => Expr.gaxisOf g od r k, odim := od }
+
+/-- **The substitution into a signature with more in front**: the parameters `pp`, the buffers `pb` and the
+outputs `po` in front of those of `S`. A parameter is itself and a buffer is itself, at its new position. The
+signatures of a work-group program and of the bodies of a store kernel are of this form (`wsig`, `usig`,
+`ssig`), and so is a signature with the buffers of an assembled program in front of the buffers of a pattern
+(`AccessPattern.lift`). `Subst.Lemmas.agree_front` is its agreement. -/
+def Subst.front (S : Sig) (pp pb po : List Ty) (Δ : List Ty) :
+    Subst S { params := pp ++ S.params, bufs := pb ++ S.bufs, outs := po ++ S.outs } Δ where
+  param v := .param (Var.inr pp v)
+  buf b := Var.inr pb b
+  out o := Var.inr po o
 
 end NumLean.KernelLang

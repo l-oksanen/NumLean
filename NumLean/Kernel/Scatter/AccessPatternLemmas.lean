@@ -16,7 +16,26 @@ parameters and buffers hold the relation:
   and the sources numbered row-major (`Rel.encN`); `shift2_computes`, `shift2_readsOnly`: two axes, for
   `Rel.shift2` (`Rel.encPt`);
 * `table_computes`, `table_readsOnly`: a table in three buffers that satisfy `Rel.TableOk`;
-  `table_computes_of_check`: for the buffers of a `Table` that passes `Table.check`.
+  `table_computes_of_check`: for the buffers of a `Table` that passes `Table.check`;
+  `table_computes_of_slots`: the same for a pattern whose number of slots is a number of the program;
+* `block_computes`, `block_readsOnly`: the block pattern, for `Rel.block`.
+
+**On flat tensors and on tensors over an index type:**
+
+* `Computes.relabel`: a pattern that computes a relation computes the renamed relation (`Rel.relabel`), with
+  the numberings composed;
+* `shift1D_computes`, `shift2Flat_computes`, `shiftNFlat_computes`: the grid shifts on row-major positions
+  (`Rel.shift1D`, `Rel.shift2Flat`, `Rel.shiftNFlat`, between `Fin n` and `Fin m` numbered by themselves), with
+  `Rel.Lemmas.encN_line`, `encPt_grid`, `encN_flat` (the row-major position of the multi-index of a position is
+  the position);
+* `Computes.onIndex`: a pattern that computes a relation on positions computes it between the index types of
+  two tensors, numbered by `IndexType.toFin` (`Rel.onIndex`): `R^[ny, nx]`, any number of axes;
+* `Rel.Lemmas.encPt_eq_toFin`: `Rel.encPt nx i = (IndexType.toFin i).val` for `i : Fin ny × Fin nx`, and
+  `shift2_computes_toFin`: `shift2_computes` for `Rel.shift2` with that numbering (the index type of
+  `R^[ny, nx]`).
+
+**In another signature:** `Computes.lift`, `ReadsOnly.lift` for `AccessPattern.lift p σ`
+(with `Subst.Lemmas.agree_front` for a signature with more parameters and buffers in front).
 
 **What a program that is assembled from a pattern uses** (`AccessPattern.Lemmas.Computes`, for
 `h : p.Computes r encI encJ c`):
@@ -107,6 +126,37 @@ theorem Lemmas.shiftFlatN_pair (ny nx my mx : Nat) (dy dx : Int) (i : Fin ny × 
         (AccessPattern.pair2 dy dx) (encPt nx i : Int)
       = encSrc (encPt mx) (shiftPt my mx dy dx i.1.val i.2.val) :=
   Internal.shiftFlatN_pair ny nx my mx dy dx i
+
+/-- The row-major position of a point of a line is the point. -/
+theorem Lemmas.encN_line (n : Nat) (i : Fin n) : encN (fun _ : Fin 1 => n) (lineEquiv n i) = i.val := by
+  simp [encN, lineEquiv]
+
+/-- The row-major position of the point of a row-major position is the position. -/
+theorem Lemmas.encPt_grid (ny nx : Nat) (i : Fin (ny * nx)) : encPt nx (gridEquiv ny nx i) = i.val := by
+  show (finProdFinEquiv.symm i).1.val * nx + (finProdFinEquiv.symm i).2.val = i.val
+  simp only [finProdFinEquiv_symm_apply, Fin.coe_divNat, Fin.coe_modNat]
+  exact Nat.div_add_mod' i.val nx
+
+/-- **The row-major position of the multi-index of a row-major position is the position**, for any number of
+axes: `Rel.flatEquivN` is the inverse of `Rel.encN`. -/
+theorem Lemmas.encN_flat : ∀ {d : Nat} (n : Fin d → Nat) (i : Fin (sizeN n)), encN n (flatEquivN n i) = i.val
+  | 0, _, i => (Nat.lt_one_iff.mp i.isLt).symm
+  | d + 1, n, i => by
+    have e1 : (fun a : Fin d => flatEquivN n i a.castSucc)
+        = flatEquivN (fun a => n a.castSucc) (finProdFinEquiv.symm i).1 :=
+      funext fun a => Fin.snoc_castSucc (α := fun a => Fin (n a)) _ _ a
+    have e2 : flatEquivN n i (Fin.last d) = (finProdFinEquiv.symm i).2 :=
+      Fin.snoc_last (α := fun a => Fin (n a)) _ _
+    show encN (fun a => n a.castSucc) (fun a => flatEquivN n i a.castSucc) * n (Fin.last d)
+      + (flatEquivN n i (Fin.last d)).val = i.val
+    rw [e1, e2, Lemmas.encN_flat]
+    exact Lemmas.encPt_grid (sizeN fun a => n a.castSucc) (n (Fin.last d)) i
+
+/-- **The row-major position of a point of a grid is its position in the index type of `R^[ny, nx]`**
+(`IndexType.toFin` of a pair is row-major). -/
+theorem Lemmas.encPt_eq_toFin {ny : Nat} (nx : Nat) (i : Fin ny × Fin nx) :
+    encPt nx i = (NumLean.IndexType.toFin i).val :=
+  (NumLean.IndexType.val_toFin_pair i.1 i.2).symm
 
 end Rel
 
@@ -349,6 +399,140 @@ theorem Lemmas.ReadsOnly.loads_bwd {bufs : List Nat} (h : p.ReadsOnly bufs)
     (hP : ∀ {σ : Ty} (b : Var S.bufs σ) (x : Int), b.idx ∈ j.loads ∨ b.idx ∈ k.loads ∨ b.idx ∈ bufs → P b x) :
     (p.bwd j k).Loads P c ρ :=
   Expr.Lemmas.loads_of_mem ρ _ fun b x hm => hP b x (h.bwd j k _ hm)
+
+end AccessPattern
+
+/-! ### Flat tensors, tensors over an index type, another signature -/
+
+namespace AccessPattern
+
+/-- **A pattern that computes a relation computes the renamed relation**, with the items numbered by `encI` and
+the sources by `encJ`, when these are the numberings of `r` after the renaming. -/
+theorem Lemmas.Computes.relabel {I J I' J' : Type} {p : AccessPattern S} {r : KernelLang.Rel I' J'}
+    {encI' : I' → Nat} {encJ' : J' → Nat} {c : Ctx R S} (h : p.Computes r encI' encJ' c) (eI : I ≃ I')
+    (eJ : J ≃ J') (encI : I → Nat) (encJ : J → Nat) (hI : ∀ i, encI i = encI' (eI i))
+    (hJ : ∀ j, encJ j = encJ' (eJ j)) : p.Computes (r.relabel eI eJ) encI encJ c :=
+  Internal.computes_relabel h eI eJ encI encJ hI hJ
+
+/-- **A pattern that computes a relation on flat positions computes it between the index types of two tensors**
+(`Rel.onIndex`), numbered row-major by `IndexType.toFin`: the form for tensors `Tensor R I`, `Tensor R J`
+(`R^[ny, nx]`, any number of axes) of the flat instances `shift1D_computes`, `shift2Flat_computes`,
+`shiftNFlat_computes`, `table_computes_of_check`, `block_computes`. -/
+theorem Lemmas.Computes.onIndex {nI nJ nI' nJ' : Nat} {p : AccessPattern S}
+    {r : KernelLang.Rel (Fin nI') (Fin nJ')} {c : Ctx R S} (h : p.Computes r Fin.val Fin.val c) (I J : Type)
+    [IndexType I nI] [IndexType J nJ] (hI : nI = nI') (hJ : nJ = nJ') :
+    p.Computes (r.onIndex I J hI hJ) (fun i => (IndexType.toFin i).val) (fun j => (IndexType.toFin j).val) c :=
+  Internal.computes_relabel h _ _ _ _ (fun _ => rfl) (fun _ => rfl)
+
+/-- **The grid shift with one axis computes the stencil on a line**, with the points numbered by themselves:
+the flat form of `shiftN_computes`. -/
+theorem Lemmas.shift1D_computes (nE mE : IntExpr S) (s : Nat) (offE : Fin s → IntExpr S) (n m : Nat)
+    (off : Nat → Int) (c : Ctx R S)
+    (hn : ∀ {Γ : List Ty} (ρ : Env R Γ), (nE (Γ := Γ)).eval c ρ = (n : Int))
+    (hm : ∀ {Γ : List Ty} (ρ : Env R Γ), (mE (Γ := Γ)).eval c ρ = (m : Int))
+    (hoff : ∀ (q : Fin s) {Γ : List Ty} (ρ : Env R Γ), (offE q (Γ := Γ)).eval c ρ = off q.val) :
+    (shiftN (d := 1) (fun _ => nE) (fun _ => mE) s (fun q _ => offE q)).Computes (Rel.shift1D n m s off)
+      Fin.val Fin.val c :=
+  Lemmas.Computes.relabel
+    (Lemmas.shiftN_computes (d := 1) (fun _ => nE) (fun _ => mE) s (fun q _ => offE q) (fun _ => n) (fun _ => m)
+      (fun k _ => off k) c (fun _ _ ρ => hn ρ) (fun _ _ ρ => hm ρ) (fun q _ _ ρ => hoff q ρ))
+    (Rel.lineEquiv n) (Rel.lineEquiv m) Fin.val Fin.val (fun i => (Rel.Lemmas.encN_line n i).symm)
+    (fun j => (Rel.Lemmas.encN_line m j).symm)
+
+/-- **The grid shift with two axes computes the stencil on row-major positions**: the flat form of
+`shift2_computes`. -/
+theorem Lemmas.shift2Flat_computes (nyE nxE myE mxE : IntExpr S) (s : Nat) (dyE dxE : Fin s → IntExpr S)
+    (ny nx my mx : Nat) (off : Nat → Int × Int) (c : Ctx R S)
+    (hny : ∀ {Γ : List Ty} (ρ : Env R Γ), (nyE (Γ := Γ)).eval c ρ = (ny : Int))
+    (hnx : ∀ {Γ : List Ty} (ρ : Env R Γ), (nxE (Γ := Γ)).eval c ρ = (nx : Int))
+    (hmy : ∀ {Γ : List Ty} (ρ : Env R Γ), (myE (Γ := Γ)).eval c ρ = (my : Int))
+    (hmx : ∀ {Γ : List Ty} (ρ : Env R Γ), (mxE (Γ := Γ)).eval c ρ = (mx : Int))
+    (hdy : ∀ (q : Fin s) {Γ : List Ty} (ρ : Env R Γ), (dyE q (Γ := Γ)).eval c ρ = (off q.val).1)
+    (hdx : ∀ (q : Fin s) {Γ : List Ty} (ρ : Env R Γ), (dxE q (Γ := Γ)).eval c ρ = (off q.val).2) :
+    (shift2 nyE nxE myE mxE s dyE dxE).Computes (Rel.shift2Flat ny nx my mx s off) Fin.val Fin.val c :=
+  Lemmas.Computes.relabel
+    (Lemmas.shift2_computes nyE nxE myE mxE s dyE dxE ny nx my mx off c hny hnx hmy hmx hdy hdx)
+    (Rel.gridEquiv ny nx) (Rel.gridEquiv my mx) Fin.val Fin.val (fun i => (Rel.Lemmas.encPt_grid ny nx i).symm)
+    (fun j => (Rel.Lemmas.encPt_grid my mx j).symm)
+
+/-- **The grid shift with any number of axes computes the stencil on row-major positions**
+(`Rel.shiftNFlat`, between `Fin (Rel.sizeN n)` and `Fin (Rel.sizeN m)`): the flat form of `shiftN_computes`. -/
+theorem Lemmas.shiftNFlat_computes {d : Nat} (nE mE : Fin d → IntExpr S) (s : Nat)
+    (offE : Fin s → Fin d → IntExpr S) (n m : Fin d → Nat) (off : Nat → Fin d → Int) (c : Ctx R S)
+    (hn : ∀ (a : Fin d) {Γ : List Ty} (ρ : Env R Γ), (nE a (Γ := Γ)).eval c ρ = (n a : Int))
+    (hm : ∀ (a : Fin d) {Γ : List Ty} (ρ : Env R Γ), (mE a (Γ := Γ)).eval c ρ = (m a : Int))
+    (hoff : ∀ (q : Fin s) (a : Fin d) {Γ : List Ty} (ρ : Env R Γ), (offE q a (Γ := Γ)).eval c ρ = off q.val a) :
+    (shiftN nE mE s offE).Computes (Rel.shiftNFlat n m s off) Fin.val Fin.val c :=
+  Lemmas.Computes.relabel (Lemmas.shiftN_computes nE mE s offE n m off c hn hm hoff) (Rel.flatEquivN n)
+    (Rel.flatEquivN m) Fin.val Fin.val (fun i => (Rel.Lemmas.encN_flat n i).symm)
+    (fun j => (Rel.Lemmas.encN_flat m j).symm)
+
+/-- **The grid shift pattern with two axes computes `Rel.shift2` between the index types of `R^[ny, nx]` and
+`R^[my, mx]`**, numbered by `IndexType.toFin`: `shift2_computes` with the numbering of the tensors. -/
+theorem Lemmas.shift2_computes_toFin (nyE nxE myE mxE : IntExpr S) (s : Nat) (dyE dxE : Fin s → IntExpr S)
+    (ny nx my mx : Nat) (off : Nat → Int × Int) (c : Ctx R S)
+    (hny : ∀ {Γ : List Ty} (ρ : Env R Γ), (nyE (Γ := Γ)).eval c ρ = (ny : Int))
+    (hnx : ∀ {Γ : List Ty} (ρ : Env R Γ), (nxE (Γ := Γ)).eval c ρ = (nx : Int))
+    (hmy : ∀ {Γ : List Ty} (ρ : Env R Γ), (myE (Γ := Γ)).eval c ρ = (my : Int))
+    (hmx : ∀ {Γ : List Ty} (ρ : Env R Γ), (mxE (Γ := Γ)).eval c ρ = (mx : Int))
+    (hdy : ∀ (q : Fin s) {Γ : List Ty} (ρ : Env R Γ), (dyE q (Γ := Γ)).eval c ρ = (off q.val).1)
+    (hdx : ∀ (q : Fin s) {Γ : List Ty} (ρ : Env R Γ), (dxE q (Γ := Γ)).eval c ρ = (off q.val).2) :
+    (shift2 nyE nxE myE mxE s dyE dxE).Computes (Rel.shift2 ny nx my mx s off)
+      (fun i : Fin ny × Fin nx => (IndexType.toFin i).val) (fun j : Fin my × Fin mx => (IndexType.toFin j).val) c := by
+  have key := Lemmas.shift2_computes nyE nxE myE mxE s dyE dxE ny nx my mx off c hny hnx hmy hmx hdy hdx
+  have eI : Rel.encPt nx (ny := ny) = fun i => (IndexType.toFin i).val := funext (Rel.Lemmas.encPt_eq_toFin nx)
+  have eJ : Rel.encPt mx (ny := my) = fun j => (IndexType.toFin j).val := funext (Rel.Lemmas.encPt_eq_toFin mx)
+  rw [eI, eJ] at key
+  exact key
+
+/-- **The table pattern with `s` slots computes the relation of a checked `Table` with rows of `s` slots**:
+`table_computes_of_check` for a pattern whose number of slots is a number of the program (the local function
+has that many slot values), and a table that has it. -/
+theorem Lemmas.table_computes_of_slots {Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] (t : Table)
+    (h : t.check = true) (s : Nat) (hs : t.s = s) {connB ptrB itemsB : AnyBuf R .int} (hc : t.connBuf? = some connB)
+    (hp : t.ptrBuf? = some ptrB) (hi : t.itemsBuf? = some itemsB) (mE nE : IntExpr S)
+    (conn ptr items : Var S.bufs .int) (c : Ctx R S)
+    (hm : ∀ {Γ : List Ty} (ρ : Env R Γ), (mE (Γ := Γ)).eval c ρ = (t.m : Int))
+    (hn : ∀ {Γ : List Ty} (ρ : Env R Γ), (nE (Γ := Γ)).eval c ρ = (t.n : Int))
+    (ec : c.bufs.get conn = connB.view) (ep : c.bufs.get ptr = ptrB.view) (ei : c.bufs.get items = itemsB.view) :
+    (table s mE nE conn ptr items).Computes (Rel.table t.m s t.n connB.entry ptrB.entry itemsB.entry)
+      Fin.val Fin.val c := by
+  subst hs
+  exact Lemmas.table_computes_of_check t h hc hp hi mE nE conn ptr items c hm hn ec ep ei
+
+/-- **The block pattern computes the block relation**, in every context. -/
+theorem Lemmas.block_computes (m s : Nat) (c : Ctx R S) :
+    (block S s).Computes (Rel.block m s) Fin.val Fin.val c :=
+  Internal.block_computes m s c
+
+/-- The block pattern reads no buffer. -/
+theorem Lemmas.block_readsOnly (s : Nat) : (block S s).ReadsOnly [] where
+  fcount _ _ hb := absurd hb List.not_mem_nil
+  fwd i k _ hb := by
+    rcases List.mem_append.mp hb with hb | hb
+    · exact Or.inl ((List.append_nil i.loads) ▸ hb)
+    · exact Or.inr (Or.inl hb)
+  bcount _ _ hb := absurd hb List.not_mem_nil
+  bwd _ _ _ hb := Or.inl hb
+
+/-- **A pattern in another signature computes what the pattern computes**: in a context `c'` that agrees with
+`c` along the substitution (`Subst.Agree`; for a signature with more parameters and buffers in front:
+`Subst.Lemmas.agree_front`), with the same relation and the same numberings. -/
+theorem Lemmas.Computes.lift {I J : Type} {S' : Sig} {p : AccessPattern S} {r : KernelLang.Rel I J}
+    {encI : I → Nat} {encJ : J → Nat} {c : Ctx R S} {c' : Ctx R S'} {σ : Subst S S' []}
+    (h : p.Computes r encI encJ c) (ha : σ.Agree c c' ()) : (p.lift σ).Computes r encI encJ c' :=
+  Internal.computes_lift h ha
+
+omit [ROps R] [SmallTensorOps R Rt] in
+/-- **A pattern in another signature loads from the renamed buffers of the pattern only**, and from the buffers
+of the expressions of the parameters: `bufs'` has the position `(σ.buf b).idx` of every buffer `b` that the
+pattern reads, and the buffers of every `σ.param v` (none for `Subst.front`). -/
+theorem Lemmas.ReadsOnly.lift {S' : Sig} {p : AccessPattern S} {bufs : List Nat} (h : p.ReadsOnly bufs)
+    (σ : Subst S S' []) (bufs' : List Nat)
+    (hbuf : ∀ {τ : Ty} (b : Var S.bufs τ), b.idx ∈ bufs → (σ.buf b).idx ∈ bufs')
+    (hparam : ∀ {τ : Ty} (v : Var S.params τ), ∀ b ∈ (σ.param v).loads, b ∈ bufs') :
+    (p.lift σ).ReadsOnly bufs' :=
+  Internal.readsOnly_lift h σ bufs' hbuf hparam
 
 end AccessPattern
 

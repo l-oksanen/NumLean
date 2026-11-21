@@ -208,4 +208,11 @@ theorem Expr.Internal.loads_gaxisOf {Γ : List Ty} (P : {σ₁ : Ty} → Var S.b
   · exact ⟨hg, Expr.Internal.loads_axisStrideOf P c ρ od ho r k⟩
   · exact ⟨⟨hg, Expr.Internal.loads_axisStrideOf P c ρ od ho r k⟩, ho k⟩
 
+/-- A buffer of the second of two tuples of buffers, read in both, is read in the second. -/
+theorem Subst.Internal.bufs_get_append_inr {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] :
+    ∀ (Γ : List Ty) {Δ : List Ty} {τ : Ty} (v : Var Δ τ) (a : Bufs R Γ) (b : Bufs R Δ),
+      Bufs.get (Var.inr Γ v) (Bufs.append a b) = Bufs.get v b
+  | [], _, _, _, _, _ => rfl
+  | _ :: Γ, _, _, v, a, b => Subst.Internal.bufs_get_append_inr Γ v a.2 b
+
 end NumLean.KernelLang
