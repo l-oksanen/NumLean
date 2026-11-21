@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Kernel.Complex.Lib.Strip
 public import NumLean.Kernel.Complex.LibLemmas
 public import NumLean.Kernel.Complex.Ops
 public import NumLean.Kernel.Complex.Ops.Products
@@ -26,7 +27,7 @@ values).
 | `Ops.caxpyR`, `Ops.cmulR`, `Ops.cscalR`, `Ops.caxpySelfR` | `Host.Ops.caxpyR L`, `cmulR L`, `cscalR L`, `caxpySelfR L` |
 | `Ops.cgerR` | `Host.Ops.cgerR L` |
 | `Ops.cgemvNewP`, `Ops.cgemvNewR`, `Ops.cgemvR` | `Host.Ops.cgemvNewP L`, `cgemvNewR L`, `cgemvR L` |
-| `Ops.cgemmNewP`, `Ops.cgemmNewR`, `Ops.cgemmR` | `Host.Ops.cgemmNewP L`, `cgemmNewR L`, `cgemmR L` |
+| `Ops.cgemmNewP`, `Ops.cgemmNewR`, `Ops.cgemmR` | `Host.Ops.cgemmNewP L` (by strips, `Host.Cx.strippedH`, when a strip fits; else `Host.Ops.cgemmNewPK L`, entry by entry), `cgemmNewR L`, `cgemmR L` |
 | `Ops.cdotR`, `Ops.csumR` | `Host.Ops.cdotR L`, `csumR L` |
 
 **The numbers of a launch are computed once**: a launch through layouts takes its grid and its integer
@@ -40,6 +41,13 @@ products) does it through `Host.Cx.rowMajor`: a product of whole row-major matri
 whole vectors launch the kernel on the storage of their operands, and a transposed, strided or sliced operand
 costs one launch of `cgatherN` more.
 
+**The matrix product runs by strips of a row** (`cgemmStrip`, `Complex/Lib/Strip.lean`) when the product has
+at least the columns of a strip of `L.strips` (`Host.CxStrip`: one width of strip with its compiled kernels;
+`Host.pickStrip`): `tn` sums side by side, each the fold of `cgemmK` in its order, so the same bits several times
+faster. The strips are launched by the C with 64-bit integers (`Host.Code.run64`, `Host/GemmFast.lean`: from that
+text the C compiler loads the consecutive entries of a row of `B` as vectors). A product with fewer columns runs
+`cgemmK`, entry by entry.
+
 `Host.Family.runArrE` is the launch of a member of a family of per-element kernels of small arrays (the complex
 gather), which `Host/Front.lean` has for kernels of reals only.
 
@@ -47,7 +55,8 @@ Each is equal to the operation it copies, through any instance of `KernelOps R`
 (`Host.Ops.Lemmas.caxpyR_eq`, … in `Host/ComplexOpsLemmas.lean`), so every theorem about the operation holds for
 it.
 
-There are no theorems here.
+Proof obligation kept here: `Host.Ops.Lemmas.numel_rows` (the entries of a batched product, for the type of
+`Host.Ops.cgemmNewP`).
 -/
 
 @[expose] public section
@@ -67,6 +76,25 @@ open NumLean.Tensor NumLean.KernelLang.Ops
     show axesSize sh.toList * s.numel = nJ * s.numel
     rw [Lemmas.axesSize_shape J]))
 
+/-- **One width of strip with its compiled kernels** at the real scalar `R`: `cgemmStrip conjA conjB tn` for the
+four values of the flags, and `cuntile tn`. -/
+structure CxStrip (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
+  /-- The entries of a strip. -/
+  tn : Nat
+  /-- A strip has an entry. -/
+  tn_pos : 0 < tn
+  /-- The compiled strips. -/
+  strip : (conjA conjB : Bool) → Code (cgemmStrip conjA conjB tn).toKernel R
+  /-- The compiled reading of the product from the strips. -/
+  untile : Code (cuntile tn).toKernel R
+
+/-- **The strips of a product with `J` columns**: the first of the list whose strip is not wider than the
+product; none when no strip fits. -/
+def pickStrip {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+    [ArrayType Rs R] (l : List (CxStrip R)) (J : Nat) : Option (CxStrip R) :=
+  l.find? fun S => decide (S.tn ≤ J)
+
 /-- **The compiled code of the complex kernels of the library** at the real scalar `R`: every kernel that an
 operation of `Complex/Ops.lean` and `Complex/Ops/Products.lean` launches. -/
 structure CxCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
@@ -85,6 +113,9 @@ structure CxCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} 
   cdotK : Code cdotK.toKernel R
   /-- The sum by one work item (`Ops.csumR`). -/
   csumK : Code csumK.toKernel R
+  /-- The strips of the matrix product, the widest first (`Host.Ops.cgemmNewP`); a product with fewer columns
+  than every strip runs `cgemmK`. -/
+  strips : List (CxStrip R)
 
 section Pairs
 
@@ -119,6 +150,21 @@ The same tensor as `Cx.gather` (`Host.Cx.Lemmas.rowMajor_eq`). -/
     (u : Tensor (SmallTensor R h(2)) (Fin I)) (v : Tensor (SmallTensor R h(2)) (Fin J)) (N : Nat) :
     Tensor (SmallTensor R h(2)) (Fin N) :=
   couterK.runArrHost L.couterK ((J : Int), (alpha, ())) (AnyBuf.ofTensorArr u, (AnyBuf.ofTensorArr v, ())) (Fin N)
+
+/-- `Cx.strips` with the compiled launch, by the C with 64-bit integers: the scalars of the strips of the batched
+product of two row-major operands. -/
+@[specialize] def Cx.stripsH (S : CxStrip R) (conjA conjB : Bool) (Rn I J K : Nat) (A B : AnyBuf R (.vec 2)) :
+    Tensor R (Fin (axesSize [Rn, (J + S.tn - 1) / S.tn] * (S.tn * 2))) :=
+  (S.strip conjA conjB).run64 ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) [Rn, (J + S.tn - 1) / S.tn]
+    (Tensor.ofFn fun _ => 0)
+    (ElemKernel.Lemmas.independent_toKernel (cgemmStrip conjA conjB S.tn) _ _ _ _)
+
+/-- `Cx.stripped` with the compiled launches: **`alpha` times the batched complex matrix product of two row-major
+operands, by strips**, over the `Rn = nb * I` rows and the `J` columns. -/
+@[specialize] def Cx.strippedH (S : CxStrip R) (conjA conjB : Bool) (Rn I J K : Nat) (alpha : SmallTensor R h(2))
+    (A B : AnyBuf R (.vec 2)) : Tensor (SmallTensor R h(2)) (Fin Rn × Fin J) :=
+  (cuntile S.tn).runArrHost S.untile ((((J + S.tn - 1) / S.tn : Nat) : Int), (alpha, ()))
+    (AnyBuf.ofTensor (Cx.stripsH S conjA conjB Rn I J K A B), ()) (Fin Rn × Fin J)
 
 namespace Ops
 
@@ -275,9 +321,16 @@ section Gemm
 
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 
-/-- `Ops.cgemmNewP` with the compiled launches: the fresh batched product as a row-major buffer of `real[2]`
-over `bs x (is x js)`. -/
-@[specialize] def cgemmNewP (L : CxCodes R) {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
+/-- The batched product has the entries of `nb * I` rows of `J` entries. (For the type of
+`Host.Ops.cgemmNewP`.) -/
+theorem Lemmas.numel_rows :
+    bs.numel * is.numel * js.numel = (bs.prod (is.prod js)).numel := by
+  show _ = bs.numel * (is.numel * js.numel)
+  exact Nat.mul_assoc _ _ _
+
+/-- `Ops.cgemmNewP` with the compiled launches, entry by entry (`cgemmK`): the fresh batched product as a
+row-major buffer of `real[2]` over `bs x (is x js)`. -/
+@[specialize] def cgemmNewPK (L : CxCodes R) {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
     Tensor (SmallTensor R h(2)) (Fin (bs.prod (is.prod js)).numel) :=
@@ -285,6 +338,22 @@ over `bs x (is x js)`. -/
     ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (Cx.toPair alpha, ()))))
     (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) A) amap),
       (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) B) bmap), ())) (Fin (bs.prod (is.prod js)).numel)
+
+/-- `Ops.cgemmNewP` with the compiled launches: **the fresh batched product as a row-major buffer of `real[2]`
+over `bs x (is x js)`, by strips of a row** when the product has the columns of a strip of `L.strips`
+(`Host.Cx.strippedH`), and entry by entry otherwise (`cgemmNewPK`). The same tensor either way
+(`Host.Ops.Lemmas.cgemmNewP_eq`). -/
+@[specialize] def cgemmNewP (L : CxCodes R) {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
+    (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
+    Tensor (SmallTensor R h(2)) (Fin (bs.prod (is.prod js)).numel) :=
+  match pickStrip L.strips js.numel with
+  | some S =>
+    (Cx.strippedH S conjA conjB (bs.numel * is.numel) is.numel js.numel ks.numel (Cx.toPair alpha)
+      (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) A) amap))
+      (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) B) bmap))).reindex
+        (J := Fin (bs.prod (is.prod js)).numel) Lemmas.numel_rows
+  | none => cgemmNewPK L conjA conjB alpha A amap B bmap
 
 /-- `Ops.cgemmNewR` with the compiled launches: **the fresh batched complex matrix product
 `alpha * op(A[b]) op(B[b])`**, row-major over `bs x (is x js)`. -/

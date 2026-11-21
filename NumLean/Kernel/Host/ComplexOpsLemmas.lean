@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Kernel.Complex.Lib.StripLemmas
 public import NumLean.Kernel.Complex.Ops.ProductsLemmas
 public import NumLean.Kernel.Host.ComplexOps
 public import NumLean.Kernel.Host.GemmFastLemmas
@@ -10,7 +11,7 @@ public import NumLean.Kernel.Host.OpsLemmas
 
 In the namespace `Host.Ops.Lemmas`: `cupdFlat_eq`, `cupdK_eq`, `cupdRow_eq`, `cscatterOpt_eq`, `caxpyR_eq`,
 `cmulR_eq`, `cscalR_eq`, `caxpySelfR_eq`, `cgerR_eq`, `cgemvNewP_eq`, `cgemvNewR_eq`, `cgemvR_eq`,
-`cgemmNewP_eq`, `cgemmNewR_eq`, `cgemmR_eq`, `cdotR_eq`, `csumR_eq`; in the namespace `Host.Cx.Lemmas`:
+`cgemmNewPK_eq`, `cgemmNewP_eq` (by strips or entry by entry), `cgemmNewR_eq`, `cgemmR_eq`, `cdotR_eq`, `csumR_eq`; in the namespace `Host.Cx.Lemmas`:
 `gather_eq`, `rowMajor_eq` (a plain operand that covers its storage is its own gathered tensor), `outer_eq`. **An operation of `Host/ComplexOps.lean`, for any codes `L`, is the operation of
 `Complex/Ops.lean` or `Complex/Ops/Products.lean` it copies**, through any instance of `KernelOps R`. So the
 theorems of `Complex/OpsLemmas.lean` and `Complex/Ops/ProductsLemmas.lean` (the entries in every model, the
@@ -96,6 +97,26 @@ theorem Cx.Lemmas.outer_eq (L : CxCodes R) {I J : Nat} (alpha : SmallTensor R h(
     (u : Tensor (SmallTensor R h(2)) (Fin I)) (v : Tensor (SmallTensor R h(2)) (Fin J)) (N : Nat) :
     Cx.outer L alpha u v N = KernelLang.Cx.outer alpha u v N :=
   ElemKernel.Lemmas.runArrHost_eq _ _ _ _ _
+
+/-- The compiled `Cx.stripsH` is `Cx.strips`. -/
+theorem Cx.Lemmas.stripsH_eq (S : CxStrip R) (conjA conjB : Bool) (Rn I J K : Nat) (A B : AnyBuf R (.vec 2)) :
+    Cx.stripsH S conjA conjB Rn I J K A B = KernelLang.Cx.strips conjA conjB S.tn Rn I J K A B :=
+  Code.Lemmas.run64_eq_run _ _ _ _ _ _
+
+/-- The compiled `Cx.strippedH` is `Cx.stripped`. -/
+theorem Cx.Lemmas.strippedH_eq (S : CxStrip R) (conjA conjB : Bool) (Rn I J K : Nat) (alpha : SmallTensor R h(2))
+    (A B : AnyBuf R (.vec 2)) :
+    Cx.strippedH S conjA conjB Rn I J K alpha A B = KernelLang.Cx.stripped conjA conjB S.tn Rn I J K alpha A B := by
+  unfold Cx.strippedH KernelLang.Cx.stripped
+  rw [Cx.Lemmas.stripsH_eq]
+  exact ElemKernel.Lemmas.runArrHost_eq _ _ _ _ _
+
+omit [ROps R] [KernelOps R] in
+/-- The strips that are picked are not wider than the product. -/
+theorem Lemmas.pickStrip_le (l : List (CxStrip R)) (J : Nat) (S : CxStrip R) (h : pickStrip l J = some S) :
+    S.tn ≤ J := by
+  have := List.find?_some h
+  simpa using this
 
 namespace Ops
 
@@ -258,14 +279,28 @@ section Gemm
 
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 
-/-- The compiled `cgemmNewP` is `Ops.cgemmNewP`. -/
+/-- The compiled `cgemmNewPK` is `Ops.cgemmNewP`. -/
+theorem Lemmas.cgemmNewPK_eq (L : CxCodes R) {an bn : Nat} (conjA conjB : Bool) (alpha : K)
+    (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
+    cgemmNewPK L conjA conjB alpha A amap B bmap = KernelLang.Ops.cgemmNewP conjA conjB alpha A amap B bmap := by
+  unfold cgemmNewPK KernelLang.Ops.cgemmNewP
+  rw [Cx.Lemmas.rowMajor_eq, Cx.Lemmas.rowMajor_eq]
+  exact ElemKernel.Lemmas.runArrHost_eq _ _ _ _ _
+
+/-- **The compiled `cgemmNewP` is `Ops.cgemmNewP`**, by strips or entry by entry: the strips compute the fold of
+`cgemmK` for every entry (`Cx.Lemmas.stripped_eq`). -/
 theorem Lemmas.cgemmNewP_eq (L : CxCodes R) {an bn : Nat} (conjA conjB : Bool) (alpha : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
     cgemmNewP L conjA conjB alpha A amap B bmap = KernelLang.Ops.cgemmNewP conjA conjB alpha A amap B bmap := by
-  unfold cgemmNewP KernelLang.Ops.cgemmNewP
-  rw [Cx.Lemmas.rowMajor_eq, Cx.Lemmas.rowMajor_eq]
-  exact ElemKernel.Lemmas.runArrHost_eq _ _ _ _ _
+  unfold cgemmNewP
+  split
+  · rename_i S hS
+    rw [Cx.Lemmas.strippedH_eq, Cx.Lemmas.rowMajor_eq, Cx.Lemmas.rowMajor_eq]
+    exact KernelLang.Cx.Lemmas.stripped_eq conjA conjB S.tn bs.numel is.numel js.numel ks.numel S.tn_pos
+      (Host.Lemmas.pickStrip_le _ _ S hS) _ _ _ Lemmas.numel_rows
+  · exact Lemmas.cgemmNewPK_eq L conjA conjB alpha A amap B bmap
 
 /-- The compiled `cgemmNewR` is `Ops.cgemmNewR`. -/
 theorem Lemmas.cgemmNewR_eq (L : CxCodes R) {an bn : Nat} (conjA conjB : Bool) (alpha : K)

@@ -15,7 +15,8 @@ representable (the equalities are of bits, with every rounding):
   with and without bounds tests), with the verdict of the test of the launch pinned: `cupdN op r` for the six
   operations (one axis, two axes with a transposed destination, a launch with loads outside, a launch that needs
   64-bit integers), `cgatherN r`, `couterK`, `cgemvK`, `cgemmK` for every conjugation flag (with a batch),
-  `cdotK`, `csumK`; and the tables of the families have the members `0, …, 6`;
+  `cgemmStrip` for every width of strip and every conjugation flag (a batch, a last strip moved inward),
+  `cuntile`, `cdotK`, `csumK`; and the tables of the families have the members `0, …, 6`;
 * **every method of `Host.Cx.tensorRingOps32` and `Host.Cx.tensorRingOps64`** (the eleven methods of
   `TensorRingOps`, each a compiled operation of `Host/ComplexOps.lean`)
   * against **the interpreter** (`Cx.tensorRingOps` through the default `KernelOps`), and
@@ -23,7 +24,8 @@ representable (the equalities are of bits, with every rounding):
     native C of `c/complex64_tensor_ops.c`),
 
   through contiguous layouts (row-major, a contiguous slice) and strided ones (column-major, a slice with a
-  stride), with every conjugation flag, with and without `beta`, without a batch and with one; and against the
+  stride), with every conjugation flag, with and without `beta`, without a batch and with one, with
+  products that have the columns of a strip and products that have not; and against the
   instance alone on larger operands (the interpreter is slow);
 * `runComplexAuto`: every method of `Host.Cx.tensorRingOpsAuto32` and `Host.Cx.tensorRingOpsAuto64` (the dispatch
   by size of `Host/ComplexAuto.lean`) against the instance of the scalar, on operands below and above the
@@ -153,6 +155,24 @@ def cxKernels (T : Tally) (X : PrecOps R) (L : Host.CxCodes R) : IO Unit := do
       check T X s!"cgemmK {conjA} {conjB}, outside" (L.cgemmK conjA conjB) ((3 : Int), ((5 : Int), ((4 : Int), (alpha, ()))))
         (AnyBuf.ofTensorArr (pdat X 24 110), (AnyBuf.ofTensorArr (pdat X 39 111), ())) [30] (z 60) false
         (expect := some .i32)
+  -- `cgemmStrip`, `cuntile`: every width of strip and every conjugation flag; a batch of 2 products of 3 x 4 and
+  -- 4 x J with J = tn + 3 columns (two strips a row, the second moved inward)
+  for S in L.strips do
+    let tn := S.tn
+    let J := tn + 3
+    for conjA in [false, true] do
+      for conjB in [false, true] do
+        check T X s!"cgemmStrip {conjA} {conjB} {tn}" (S.strip conjA conjB) ((3 : Int), ((J : Int), ((4 : Int), ())))
+          (AnyBuf.ofTensorArr (pdat X 24 115), (AnyBuf.ofTensorArr (pdat X (8 * J) 116), ())) [6, 2] (z (12 * (tn * 2)))
+          true (expect := some .i32In)
+        check T X s!"cgemmStrip {conjA} {conjB} {tn}, outside" (S.strip conjA conjB)
+          ((3 : Int), ((J : Int), ((4 : Int), ())))
+          (AnyBuf.ofTensorArr (pdat X 24 115), (AnyBuf.ofTensorArr (pdat X (8 * J - 1) 116), ())) [6, 2]
+          (z (12 * (tn * 2))) false (expect := some .i32)
+    -- every load of `cuntile` is inside; the analysis of the bounds does not see that the position of a column in
+    -- its strip is below `tn` (`j - min (J - tn) (j / tn * tn)`), so its launches keep the bounds tests
+    check T X s!"cuntile {tn}" S.untile ((2 : Int), (alpha, ())) (AnyBuf.ofTensor (vec (12 * (tn * 2)) (g X 117)), ())
+      [6, J] (z (6 * J * 2)) true (expect := some .i32)
   -- `cdotK`, `csumK`: one work item
   check T X "cdotK" L.cdotK ((37 : Int), ()) (AnyBuf.ofTensorArr (pdat X 37 112), (AnyBuf.ofTensorArr (pdat X 37 113), ()))
     [1] (z 2) true (expect := some .i32In)
@@ -293,6 +313,13 @@ def cxAll (T : Tally) (X : PrecOps R) (A B : TensorRingOps Ks K) (name : String)
     (FinHTupleMap.Lemmas.injective_rowMajorMap _) s!"{name}, gemm batch 2, contiguous"
   cxGemm T X A B h(2) h(3) h(2, 2) h(3) (Layout.rowMajor _) (Layout.colMajor _) (Layout.colMajor _)
     (FinHTupleMap.Lemmas.bijective_colMajorMap _).1 s!"{name}, gemm batch 2, strided"
+  -- products with the columns of a strip (16, and 32 at `Complex32`): by strips, with a last strip moved inward
+  cxGemm T X A B h(2) h(3) h(19) h(4) (Layout.rowMajor _) (Layout.rowMajor _) (Layout.rowMajor _)
+    (FinHTupleMap.Lemmas.injective_rowMajorMap _) s!"{name}, gemm batch 2 of 3 x 4 x 19, contiguous"
+  cxGemm T X A B (HTuple.unit : Shape .unit) h(2) h(35) h(3) (Layout.colMajor _) (Layout.rowMajor _) (Layout.colMajor _)
+    (FinHTupleMap.Lemmas.bijective_colMajorMap _).1 s!"{name}, gemm 2 x 3 x 35, strided"
+  cxGemm T X A B (HTuple.unit : Shape .unit) h(3) h(16) h(2) (Layout.rowMajor _) (Layout.rowMajor _) (Layout.rowMajor _)
+    (FinHTupleMap.Lemmas.injective_rowMajorMap _) s!"{name}, gemm 3 x 2 x 16, contiguous"
   if big then
     cxMat T X A B h(37) h(53) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
       (Layout.rowMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _) s!"{name}, 37 x 53, contiguous"
