@@ -10,8 +10,9 @@ order (a store outside the output does nothing); `Stores.Independent` says that 
 same location of the output, which is what makes the result independent of the order a device runs the work items
 in (`Stores.Lemmas.run_perm`, in `Run/StoresLemmas.lean`).
 
-Proof obligation kept here: `Stores.Lemmas.independent_of_inj` (stores whose destination determines the work item
-and the slot are independent).
+No theorem is kept here: `Stores.Lemmas.independent_of_inj` (stores whose destination determines the work item
+and the slot are independent), which the launches take as their proof of independence, is in
+`Run/StoresLemmas.lean`.
 -/
 
 @[expose] public section
@@ -39,45 +40,6 @@ def run (m : Nat) (ws : List (Int × α)) (f : Nat → α) : Nat → α := ws.fo
 /-- The stores are independent: no two of them inside the output have the same destination. -/
 def Independent (m : Nat) (ws : List (Int × α)) : Prop :=
   ((ws.filter fun w => InB m w.1).map Prod.fst).Nodup
-
-/-- The stores of `n` work items, the work item `i` with the slots `0 … cnt i - 1`, are independent when the
-destination inside the output determines the work item and the slot. -/
-theorem Lemmas.independent_of_inj {m : Nat} (n : Nat) (cnt : Nat → Nat) (d : Nat → Nat → Int) (v : Nat → Nat → α)
-    (h : ∀ i s i' s', i < n → s < cnt i → i' < n → s' < cnt i' → InB m (d i s) → d i s = d i' s' →
-      i = i' ∧ s = s') :
-    Independent m ((List.range n).flatMap fun i => (List.range (cnt i)).map fun s => (d i s, v i s)) := by
-  -- the stores are the image of the list of the pairs (work item, slot), which has no duplicates
-  let pairs : List (Nat × Nat) := (List.range n).flatMap fun i => (List.range (cnt i)).map fun s => (i, s)
-  have hmem : ∀ p : Nat × Nat, p ∈ pairs ↔ p.1 < n ∧ p.2 < cnt p.1 := by
-    intro ⟨i, s⟩
-    simp only [pairs, List.mem_flatMap, List.mem_range, List.mem_map, Prod.mk.injEq]
-    constructor
-    · rintro ⟨i', hi', s', hs', rfl, rfl⟩
-      exact ⟨hi', hs'⟩
-    · rintro ⟨hi, hs⟩
-      exact ⟨i, hi, s, hs, rfl, rfl⟩
-  have hnd : pairs.Nodup := by
-    refine List.nodup_flatMap.2 ⟨fun i _ => ?_, ?_⟩
-    · exact List.nodup_range.map fun a b hab => (Prod.mk.inj hab).2
-    · refine List.nodup_range.pairwise_of_forall_ne fun i _ i' _ hne => ?_
-      intro p hp hp'
-      simp only [List.mem_map] at hp hp'
-      obtain ⟨_, _, rfl⟩ := hp
-      obtain ⟨_, _, e⟩ := hp'
-      exact hne (Prod.mk.inj e).1.symm
-  have heq : ((List.range n).flatMap fun i => (List.range (cnt i)).map fun s => (d i s, v i s))
-      = pairs.map fun p => (d p.1 p.2, v p.1 p.2) := by
-    simp only [pairs, List.map_flatMap, List.map_map]
-    rfl
-  unfold Independent
-  rw [heq, List.filter_map, List.map_map]
-  refine List.Nodup.map_on ?_ (hnd.filter _)
-  intro p hp q hq e
-  simp only [List.mem_filter, Function.comp, decide_eq_true_eq] at hp hq
-  obtain ⟨h1, h2⟩ := (hmem p).1 hp.1
-  obtain ⟨h3, h4⟩ := (hmem q).1 hq.1
-  obtain ⟨e1, e2⟩ := h p.1 p.2 q.1 q.2 h1 h2 h3 h4 hp.2 e
-  exact Prod.ext e1 e2
 
 /-- **Stores computed in place**: the computations `cs` in order, each from the contents at its turn (`comp f c`
 is the store of `c` when the output holds `f`). This is what a launch does that updates a buffer in place and

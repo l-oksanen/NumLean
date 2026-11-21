@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.IR.Internal.Subst
+public import NumLean.Kernel.Run.StoresLemmas
 public import NumLean.Kernel.Run.Tensor
 
 /-!

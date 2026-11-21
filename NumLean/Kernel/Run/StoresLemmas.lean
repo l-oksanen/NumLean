@@ -2,18 +2,22 @@ module
 
 public import NumLean.Kernel.Run.Stores
 public import NumLean.Kernel.IR.EvalLemmas
+public import NumLean.Kernel.Run.Internal.Stores
 
 /-!
 # Lemmas about lists of stores
 
 In the namespace `Stores.Lemmas`, about a list of single stores `(destination, value)`:
 
+* `independent_of_inj`: stores whose destination determines the work item and the slot are independent;
 * `store_comm`, `Independent.eq_of_dest`, `Independent.perm`: independent stores commute;
 * `run_perm`: **the result does not depend on the order** of independent stores (every schedule of the device);
 * `run_eq_writer`, `run_of_not_dest`: the value of a location is the one of its unique writer, or the initial one;
 * `runLive_eq`: stores computed while the output is read give the same result when no store goes where a later
   read goes;
 * `run_congr_at`, `runArray_size`, `runArray_getD`: the fold on arrays.
+
+The long proofs (`independent_of_inj`, `runLive_eq`, `runArray_getD`) are in `Run/Internal/Stores.lean`.
 -/
 
 @[expose] public section
@@ -23,6 +27,14 @@ namespace NumLean.KernelLang
 namespace Stores
 
 variable {α : Type}
+
+/-- The stores of `n` work items, the work item `i` with the slots `0 … cnt i - 1`, are independent when the
+destination inside the output determines the work item and the slot. -/
+theorem Lemmas.independent_of_inj {m : Nat} (n : Nat) (cnt : Nat → Nat) (d : Nat → Nat → Int) (v : Nat → Nat → α)
+    (h : ∀ i s i' s', i < n → s < cnt i → i' < n → s' < cnt i' → InB m (d i s) → d i s = d i' s' →
+      i = i' ∧ s = s') :
+    Independent m ((List.range n).flatMap fun i => (List.range (cnt i)).map fun s => (d i s, v i s)) :=
+  Internal.independent_of_inj n cnt d v h
 
 theorem Lemmas.store_comm (m : Nat) (f : Nat → α) (a b : Int × α) (h : InB m a.1 → InB m b.1 → a.1 ≠ b.1) :
     store m (store m f a) b = store m (store m f b) a := by
@@ -74,17 +86,8 @@ theorem Lemmas.run_of_not_dest (m : Nat) (ws : List (Int × α)) (f : Nat → α
 
 /-- A location that no store inside the output goes to keeps its content. -/
 theorem Lemmas.run_of_not_inB_dest (m : Nat) (ws : List (Int × α)) (f : Nat → α) (j : Nat)
-    (h : ∀ w ∈ ws, ¬(InB m w.1 ∧ w.1.toNat = j)) : run m ws f j = f j := by
-  unfold run
-  induction ws generalizing f with
-  | nil => rfl
-  | cons w ws ih =>
-    rw [List.foldl_cons, ih _ fun w' hw' => h w' (List.mem_cons_of_mem _ hw')]
-    unfold store
-    by_cases hb : InB m w.1
-    · rw [ite_eq_left hb, Function.update_of_ne]
-      exact fun e => h w List.mem_cons_self ⟨hb, e.symm⟩
-    · rw [ite_eq_right hb]
+    (h : ∀ w ∈ ws, ¬(InB m w.1 ∧ w.1.toNat = j)) : run m ws f j = f j :=
+  Internal.run_of_not_inB_dest m ws f j h
 
 /-- **In place is the same as from the initial contents.** The computations `cs` have the stores `orig` when
 they read the initial contents `f0`, and these are independent. If every computation gives its store `orig c`
@@ -96,39 +99,8 @@ theorem Lemmas.runLive_eq {ι : Type} (m : Nat) (comp : (Nat → α) → ι → 
     (hsafe : ∀ c ∈ cs, ∀ f : Nat → α,
       (∀ p, (∀ c' ∈ cs, c' ≠ c → ¬(InB m (orig c').1 ∧ (orig c').1.toNat = p)) → f p = f0 p) →
         comp f c = orig c) :
-    runLive m comp cs f0 = run m (cs.map orig) f0 := by
-  suffices h : ∀ (suf pre : List ι), cs = pre ++ suf →
-      suf.foldl (fun f c => store m f (comp f c)) (run m (pre.map orig) f0) = run m (cs.map orig) f0 from
-    h cs [] rfl
-  intro suf
-  induction suf with
-  | nil => intro pre e; rw [e, List.append_nil]; rfl
-  | cons c suf ih =>
-    intro pre e
-    have hc : c ∈ cs := by rw [e]; exact List.mem_append_right _ List.mem_cons_self
-    have key : comp (run m (pre.map orig) f0) c = orig c := by
-      refine hsafe c hc _ fun p hp => ?_
-      refine Lemmas.run_of_not_inB_dest m _ f0 p ?_
-      intro w hw ⟨hb, hpw⟩
-      obtain ⟨c', hc', rfl⟩ := List.mem_map.mp hw
-      by_cases hcc : c' = c
-      · -- the same computation twice, inside the output: the stores would not be independent
-        subst hcc
-        unfold Independent at hind
-        rw [e, List.map_append, List.filter_append, List.map_append, List.map_cons] at hind
-        have hl : (orig c').1 ∈ ((pre.map orig).filter fun w => decide (InB m w.1)).map Prod.fst :=
-          List.mem_map.mpr ⟨orig c', List.mem_filter.mpr ⟨List.mem_map.mpr ⟨c', hc', rfl⟩, by simpa using hb⟩, rfl⟩
-        have hr : (orig c').1 ∈ ((orig c' :: suf.map orig).filter fun w => decide (InB m w.1)).map Prod.fst :=
-          List.mem_map.mpr ⟨orig c', List.mem_filter.mpr ⟨List.mem_cons_self, by simpa using hb⟩, rfl⟩
-        exact (List.disjoint_of_nodup_append hind) hl hr
-      · exact hp c' (by rw [e]; exact List.mem_append_left _ hc') hcc ⟨hb, hpw⟩
-    rw [List.foldl_cons, key]
-    have e' : cs = (pre ++ [c]) ++ suf := by rw [e, List.append_assoc]; rfl
-    have := ih (pre ++ [c]) e'
-    rw [List.map_append, List.map_singleton] at this
-    unfold run at this ⊢
-    rw [List.foldl_append] at this
-    exact this
+    runLive m comp cs f0 = run m (cs.map orig) f0 :=
+  Internal.runLive_eq m comp orig cs f0 hind hsafe
 
 /-- **The unique writer.** After the stores of an independent list, the destination of each store inside the
 output holds the value of that store. With `Lemmas.run_of_not_dest`: the result is the function that maps a location to
@@ -171,36 +143,8 @@ theorem Lemmas.runArray_size (ws : List (Int × α)) (a : Array α) : (runArray 
 
 /-- The array update computes the sequential meaning. -/
 theorem Lemmas.runArray_getD (ws : List (Int × α)) (a : Array α) (d : α) (j : Nat) :
-    (runArray ws a).getD j d = run a.size ws (fun j => a.getD j d) j := by
-  unfold runArray run
-  induction ws generalizing a with
-  | nil => rfl
-  | cons w ws ih =>
-    rw [List.foldl_cons, List.foldl_cons]
-    by_cases hi : InB a.size w.1
-    · simp only [hi, ite_true]
-      rw [ih]
-      have hs : (a.setIfInBounds w.1.toNat w.2).size = a.size := by simp
-      rw [hs]
-      have hf : (fun j => (a.setIfInBounds w.1.toNat w.2).getD j d) = store a.size (fun j => a.getD j d) w := by
-        funext j'
-        unfold store
-        simp only [hi, ite_true]
-        unfold InB at hi
-        by_cases hj : j' = w.1.toNat
-        · subst hj
-          rw [Function.update_self]
-          simp [Array.getD, show w.1.toNat < a.size by omega]
-        · rw [Function.update_of_ne hj]
-          simp only [Array.getD_eq_getD_getElem?]
-          rw [Array.getElem?_setIfInBounds_ne (Ne.symm hj)]
-      rw [hf]
-    · simp only [hi, ite_false]
-      rw [ih]
-      have hf : (fun j => a.getD j d) = store a.size (fun j => a.getD j d) w := by
-        unfold store
-        simp only [hi, ite_false]
-      rw [← hf]
+    (runArray ws a).getD j d = run a.size ws (fun j => a.getD j d) j :=
+  Internal.runArray_getD ws a d j
 
 end Stores
 

@@ -2,12 +2,14 @@ module
 
 public import NumLean.Kernel.IR.Interval
 public import NumLean.Kernel.IR.EvalLemmas
+public import NumLean.Kernel.IR.Internal.Interval
 
 /-!
 # Intervals contain the values
 
-`Range.Itv.Mem x i` (`x` lies in `i`) and, for every operation of `IR/Interval.lean`, the theorem that the
-interval of the operation contains its value (`Range.Lemmas.Itv.mem_add`, …, `Range.Lemmas.mem_ibin`).
+For every operation of `IR/Interval.lean`, the theorem that the interval of the operation contains its value
+(`Range.Lemmas.Itv.mem_add`, …, `Range.Lemmas.mem_ibin`), with `Range.Itv.Mem x i` (`x` lies in `i`,
+`IR/Interval.lean`). The proof of `Range.Lemmas.Itv.mem_mul` is in `IR/Internal/Interval.lean`.
 -/
 
 @[expose] public section
@@ -15,9 +17,6 @@ interval of the operation contains its value (`Range.Lemmas.Itv.mem_add`, …, `
 namespace NumLean.KernelLang
 
 namespace Range
-
-/-- `x` lies in the interval. -/
-def Itv.Mem (x : Int) (i : Itv) : Prop := i.lo ≤ x ∧ x ≤ i.hi
 
 theorem Lemmas.Itv.mem_point (n : Int) : Itv.Mem n (.point n) := ⟨Int.le_refl _, Int.le_refl _⟩
 
@@ -45,38 +44,8 @@ theorem Lemmas.Itv.mem_imax {x y : Int} {a b : Itv} (hx : Itv.Mem x a) (hy : Itv
   simp only [Itv.Mem, Itv.imax] at *; split <;> omega
 
 /-- A product lies between the least and the greatest product of the end points. -/
-theorem Lemmas.Itv.mem_mul {x y : Int} {a b : Itv} (hx : Itv.Mem x a) (hy : Itv.Mem y b) : Itv.Mem (x * y) (a.mul b) := by
-  obtain ⟨hx1, hx2⟩ := hx
-  obtain ⟨hy1, hy2⟩ := hy
-  simp only [Itv.Mem, Itv.mul]
-  -- `x * y` is between `x * b.lo` and `x * b.hi` (in some order), and each of those between two corner products
-  constructor
-  · rcases Int.le_total 0 x with h | h
-    · have h1 : x * b.lo ≤ x * y := Int.mul_le_mul_of_nonneg_left hy1 h
-      rcases Int.le_total 0 b.lo with hb | hb
-      · have : a.lo * b.lo ≤ x * b.lo := Int.mul_le_mul_of_nonneg_right hx1 hb
-        omega
-      · have : a.hi * b.lo ≤ x * b.lo := Int.mul_le_mul_of_nonpos_right hx2 hb
-        omega
-    · have h1 : x * b.hi ≤ x * y := Int.mul_le_mul_of_nonpos_left h hy2
-      rcases Int.le_total 0 b.hi with hb | hb
-      · have : a.lo * b.hi ≤ x * b.hi := Int.mul_le_mul_of_nonneg_right hx1 hb
-        omega
-      · have : a.hi * b.hi ≤ x * b.hi := Int.mul_le_mul_of_nonpos_right hx2 hb
-        omega
-  · rcases Int.le_total 0 x with h | h
-    · have h1 : x * y ≤ x * b.hi := Int.mul_le_mul_of_nonneg_left hy2 h
-      rcases Int.le_total 0 b.hi with hb | hb
-      · have : x * b.hi ≤ a.hi * b.hi := Int.mul_le_mul_of_nonneg_right hx2 hb
-        omega
-      · have : x * b.hi ≤ a.lo * b.hi := Int.mul_le_mul_of_nonpos_right hx1 hb
-        omega
-    · have h1 : x * y ≤ x * b.lo := Int.mul_le_mul_of_nonpos_left h hy1
-      rcases Int.le_total 0 b.lo with hb | hb
-      · have : x * b.lo ≤ a.hi * b.lo := Int.mul_le_mul_of_nonneg_right hx2 hb
-        omega
-      · have : x * b.lo ≤ a.lo * b.lo := Int.mul_le_mul_of_nonpos_right hx1 hb
-        omega
+theorem Lemmas.Itv.mem_mul {x y : Int} {a b : Itv} (hx : Itv.Mem x a) (hy : Itv.Mem y b) : Itv.Mem (x * y) (a.mul b) :=
+  Internal.Itv.mem_mul hx hy
 
 /-- A value whose magnitude is at most the dividend's lies in `divMod`. -/
 theorem Lemmas.Itv.mem_divMod {x z : Int} {a : Itv} (hx : Itv.Mem x a) (hz : z.natAbs ≤ x.natAbs) : Itv.Mem z a.divMod := by

@@ -8,6 +8,7 @@ public import NumLean.Kernel.Run.Internal.ElemKernel
 public import NumLean.Kernel.Run.Internal.GroupState
 public import NumLean.Kernel.Run.Internal.SharedLemmas
 public import NumLean.Kernel.Run.Internal.StoreKernel
+public import NumLean.Kernel.Run.Internal.Stores
 public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Run.LayoutLemmas
 public import NumLean.Kernel.Run.StoreKernel

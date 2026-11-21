@@ -9,7 +9,8 @@ The arithmetic of `Range.Itv` (the type is in `IR/Basic.lean`): the interval of 
 a remainder rounding toward zero, a minimum, a maximum, and `Range.ibin` for the binary integer operations of
 the IR. The range rule of an integer primitive (`FnSpec.range`) is written with them.
 
-That the intervals contain the values is in `IR/IntervalLemmas.lean`.
+`Range.Itv.Mem x i`: `x` lies in the interval `i`. That the intervals contain the values is in
+`IR/IntervalLemmas.lean`.
 -/
 
 @[expose] public section
@@ -55,6 +56,9 @@ def mod (a b : Itv) : Itv :=
 def imin (a b : Itv) : Itv := ⟨min a.lo b.lo, min a.hi b.hi⟩
 
 def imax (a b : Itv) : Itv := ⟨max a.lo b.lo, max a.hi b.hi⟩
+
+/-- `x` lies in the interval. -/
+def Mem (x : Int) (i : Itv) : Prop := i.lo ≤ x ∧ x ≤ i.hi
 
 end Itv
 

@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.IR.WP
+public import NumLean.Kernel.IR.Internal.WP
 
 /-!
 # The specifications of the statements, for `vcgen`
@@ -8,7 +9,8 @@ public import NumLean.Kernel.IR.WP
 One `@[spec]` lemma per constructor of `Stmt`, in the namespace `Stmt.Lemmas`: `spec_skip`, `spec_assign`,
 `spec_setComp`, `spec_seq`, `spec_ite`, `spec_letMut`, `spec_store` (a store does not change the locals) and
 `spec_forRange`, **the rule of the `for` loop**: an invariant `I l h i` that holds at the entry with `i = l`, is kept
-by the body for every index `l ≤ i < h`, and gives the postcondition at `i = max l h`.
+by the body for every index `l ≤ i < h`, and gives the postcondition at `i = max l h`. Its proof is in
+`IR/Internal/WP.lean`.
 -/
 
 @[expose] public section
@@ -79,39 +81,7 @@ index `max l h` it gives the postcondition. The invariant speaks about the local
     (hexit : ∀ l h σ, I l h (max l h) σ → Q () σ) :
     Triple (Stmt.forRange lo hi body)
       (fun σ => I (lo.eval σ.c σ.ρ) (hi.eval σ.c σ.ρ) (lo.eval σ.c σ.ρ) σ) Q eposts :=
-  Triple.iff.mpr (fun σ hI => by
-    let l : Int := lo.eval σ.c σ.ρ
-    let h : Int := hi.eval σ.c σ.ρ
-    -- the loop on the locals and the stores together
-    let F := fun (i : Int) (st : Env σ.M.R Γ × List (Write σ.M.R S.outs)) =>
-      ((body.eval σ.c (i, st.1)).2, st.2 ++ body.writes σ.c (i, st.1))
-    have key : ∀ k : Nat, k ≤ (h - l).toNat →
-        I l h (l + k) { σ with ρ := (forLoop l k F (σ.ρ, [])).1, ws := σ.ws ++ (forLoop l k F (σ.ρ, [])).2 } := by
-      intro k
-      induction k with
-      | zero => intro _; simpa using hI
-      | succ k ih =>
-        intro hk
-        rw [NumLean.KernelLang.Lemmas.forLoop_succ]
-        have h1 := Triple.le_wp (step l h (l + k))
-          ({ σ with ρ := ((l + k : Int), (forLoop l k F (σ.ρ, [])).1), ws := σ.ws ++ (forLoop l k F (σ.ρ, [])).2 } :
-            St S (.int :: Γ))
-          ⟨rfl, by omega, by omega, ih (by omega)⟩
-        have e : l + ((k + 1 : Nat) : Int) = l + k + 1 := by omega
-        rw [e]
-        have h2 : I l h (l + k + 1)
-            { σ with ρ := (body.eval σ.c ((l + k : Int), (forLoop l k F (σ.ρ, [])).1)).2,
-                     ws := (σ.ws ++ (forLoop l k F (σ.ρ, [])).2) ++
-                       body.writes σ.c ((l + k : Int), (forLoop l k F (σ.ρ, [])).1) } := h1
-        rw [List.append_assoc] at h2
-        exact h2
-    have hmax : l + (((h - l).toNat : Nat) : Int) = max l h := by omega
-    have fin := hexit l h _ (hmax ▸ key _ (Nat.le_refl _))
-    rw [show (forLoop l (h - l).toNat F (σ.ρ, [])).1
-        = forLoop l (h - l).toNat (fun i ρ => (body.eval σ.c (i, ρ)).2) σ.ρ from
-      Stmt.Lemmas.writes_loop_fst l _ (fun i ρ => (body.eval σ.c (i, ρ)).2) (fun i ρ => body.writes σ.c (i, ρ)) σ.ρ []]
-      at fin
-    exact fin)
+  Internal.spec_forRange lo hi body I step hexit
 
 /-- The first statement of a staged loop, then the others. -/
 theorem eval_writes_seqOf_cons {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
