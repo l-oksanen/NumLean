@@ -4,6 +4,7 @@ public import NumLean.Kernel.IR
 public import NumLean.Kernel.Lib
 public import NumLean.Kernel.MapExpr
 public import NumLean.Kernel.Notation
+public import NumLean.Kernel.Ops
 public import NumLean.Kernel.Run
 public import NumLean.Kernel.Scatter
 

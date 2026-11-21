@@ -93,6 +93,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Kernel/Lib.lean`: Lib: functions to call from kernels
   - `Kernel/MapExpr.lean`: Map expressions: the tree of an element-wise map
   - `Kernel/Notation.lean`: Notation: `kernel%` and `kernel_fn`
+  - `Kernel/Ops.lean`: Ops: the operations of NumLean's tensor classes, written with kernels
   - `Kernel/Run.lean`: Run: a kernel on tensors
   - `Kernel/Scatter.lean`: Scatter: writes through index maps, and adjoints
   - `Kernel/IR/`: IR: the kernel language and its semantics
@@ -140,6 +141,13 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Notation/Kernel.lean`: `kernel%` and `kernel_fn`
     - `Kernel/Notation/Syntax.lean`: The `kernel%` syntax
     - `Kernel/Notation/Internal/`: tier 3, 2 files
+  - `Kernel/Ops/`: Ops: the operations of NumLean's tensor classes, written with kernels
+    - `Kernel/Ops/Axpy.lean`: `y := a x + y` through NumLean's layouts of any rank
+    - `Kernel/Ops/Ger.lean`: The rank-one update through NumLean's layouts of any rank
+    - `Kernel/Ops/Reduce.lean`: The sum through NumLean's layouts of any rank
+    - `Kernel/Ops/Scatter.lean`: Scattering a row-major tensor into a destination given by a NumLean layout
+    - `Kernel/Ops/Update.lean`: `tensorScal`, `tensorMul` and `tensorAxpySelf` through NumLean's layouts of any rank
+    - `Kernel/Ops/Internal/`: tier 3, 5 files
   - `Kernel/Run/`: Run: a kernel on tensors
     - `Kernel/Run/Buffers.lean`: The inputs of a launch: tensors as buffers
     - `Kernel/Run/ElemKernel.lean`: A per-element kernel on tensors: one launch of its kernel
