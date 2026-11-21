@@ -10,7 +10,8 @@ Not needed to use the notation. `Elab.elabExpr`, `Elab.elabStmt` and `Elab.elabB
 `Notation/Syntax.lean` into terms of the typed IR: they resolve names (`Elab.Scope`), check the kernel types
 themselves (`Elab.MTy`) and report a type error at the offending subterm. `Elab.KInfo` collects what the editor
 shows (binders, uses, core names). `Elab.anfStmts` turns calls of kernel functions inside expressions into
-statements.
+statements; `Elab.callsKFun`, `Elab.preScope` and `Elab.elabPre` place such statements in a block in front of the
+statement of the call (a step of a work-group program, where a declaration is a private variable).
 -/
 
 public meta section
@@ -828,6 +829,9 @@ partial def anfStmt (s : TSyntax `kstmt) : StateT (Array (TSyntax `kstmt)) KM (T
   | `(kstmt| for% $a:ident in [$z:num : $d] do $body) => do
     let body' ← liftM (m := KM) (anfSeq body)
     `(kstmt| for% $a:ident in [$z:num : $d] do $body')
+  | `(kstmt| for% $p:ident in group [$z:num : $n] do $body) => do
+    let body' ← liftM (m := KM) (anfSeq body)
+    `(kstmt| for% $p:ident in group [$z:num : $n] do $body')
   | `(kstmt| if $c then $t $[else $e?]?) => do
     let c' ← anfExpr c
     let t' ← liftM (m := KM) (anfSeq t)
@@ -842,6 +846,52 @@ partial def anfStmt (s : TSyntax `kstmt) : StateT (Array (TSyntax `kstmt)) KM (T
   | _ => return s
 
 end
+
+/-! ### Calls of kernel functions in a step of a work-group program
+
+In a work-group program the declarations of a step are private variables of the work item, declared before the
+step. The temporaries of a call (`anfStmt`) are not: they are locals of a block inside the step, which ends
+with the statement the call occurs in. -/
+
+/-- Whether the kernel notation of `stx` calls a kernel function (a `KFun`, not a primitive). -/
+partial def callsKFun (stx : Syntax) : KM Bool := do
+  let fns := (← get).fns
+  let rec go (stx : Syntax) : Bool :=
+    match stx with
+    | .node _ _ args =>
+      (match (⟨stx⟩ : TSyntax `kexpr) with
+        | `(kexpr| $f:ident($_,*)) => fns.any fun (n, isPrim, _, _) => n == f.getId && !isPrim
+        | _ => false) || args.any go
+    | _ => false
+  return go stx
+
+/-- The scope after the temporaries and the calls `pre` that `anfStmt` puts in front of a statement. -/
+partial def preScope (sc : Scope) : List (TSyntax `kstmt) → KM Scope
+  | [] => pure sc
+  | s :: rest =>
+    match s with
+    | `(kstmt| kcall% $r:ident := $f:ident($as,*)) => do
+      let (sc', _) ← elabCall sc r f as.getElems
+      preScope sc' rest
+    | `(kstmt| let $x:ident $[: $ty?]? := $e) => do
+      let (sc', _) ← elabLet sc x ty? e false
+      preScope sc' rest
+    | _ => Macro.throwErrorAt s "unsupported statement in front of a call of a kernel function"
+
+/-- **A block**: the temporaries and the calls `pre` that `anfStmt` puts in front of a statement, as locals, and
+in their scope the statement that `last` gives. -/
+partial def elabPre (sc : Scope) (last : Scope → KM Term) : List (TSyntax `kstmt) → KM Term
+  | [] => last sc
+  | s :: rest =>
+    match s with
+    | `(kstmt| kcall% $r:ident := $f:ident($as,*)) => do
+      let (sc', call) ← elabCall sc r f as.getElems
+      `(NumLean.KernelLang.Stmt.letMut (NumLean.KernelLang.Expr.zeroOf _)
+          (NumLean.KernelLang.Stmt.seq $call $(← elabPre sc' last rest)))
+    | `(kstmt| let $x:ident $[: $ty?]? := $e) => do
+      let (sc', e') ← elabLet sc x ty? e false
+      `(NumLean.KernelLang.Stmt.letMut $e' $(← elabPre sc' last rest))
+    | _ => Macro.throwErrorAt s "unsupported statement in front of a call of a kernel function"
 
 end Elab
 

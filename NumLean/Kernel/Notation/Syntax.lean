@@ -285,7 +285,12 @@ their sizes in brackets (Lean numbers) and elements of type `real` unless a type
 * **Loops over a relation and over a point of a grid** (`for (e, a) in r[i] do …`, `for p@(e, a) in r[i] do …`,
   `for (jy, jx) in grid[my, mx](ey, ex) do …`) are available inside a step: they are notation for an ordinary
   loop and an ordinary `if`, so they cannot contain a `syncgroup`.
-* Everything else (expressions, `if`, loops without `syncgroup`, staged loops) is as in `kernel%`. Calls of kernel
-  functions are not available yet. -/
+* **Calls of kernel functions** (`kernel_fn`, the library, primitives) are available in the statements of a
+  step, as in the per-element form: in the value of a declaration, of an assignment and of a store, in a
+  condition, in the bounds and the body of a loop of a step. The arguments and the result of a call are locals of
+  a block inside the step, which ends with the statement the call occurs in: they are no private variables. The
+  bounds of a loop of the whole group (a `for` with a `syncgroup` inside) are expressions without calls of
+  kernel functions.
+* Everything else (expressions, `if`, loops without `syncgroup`, staged loops) is as in `kernel%`. -/
 
 end NumLean.KernelLang

@@ -388,6 +388,10 @@ partial def Elab.elabW (sc usc : Scope) : List (TSyntax `kstmt) → KM Term
     | `(kstmt| for $i:ident in [$lo : $hi] do $body) =>
       if hasSync body then do
         -- a loop of the whole group: uniform bounds, the counter is a parameter of the code inside
+        for b in [lo, hi] do
+          if ← callsKFun b then
+            Macro.throwErrorAt b "a bound of a loop of the whole group cannot call a kernel function: it is \
+              computed outside the steps, by no work item"
         let lo' ← elabChecked usc lo .int
         let hi' ← elabChecked usc hi .int
         let id ← newBinder i i.getId .int
@@ -437,9 +441,17 @@ where
     let mut tys : Array MTy := #[]
     for s in seg do
       if let some (x, ty?, e, isMut) := letOf s then
-        let (sc', _) ← elabLet scT x ty? e isMut
-        scT := sc'
-        tys := tys.push sc'.locals.back!.2.1
+        if ← callsKFun e then
+          -- the value calls kernel functions: its type in the scope of the temporaries of the calls
+          let (e2, pre) ← (anfExpr e).run #[]
+          let (sc', _) ← elabLet (← preScope scT pre.toList) x ty? e2 isMut
+          let τ := sc'.locals.back!.2.1
+          scT := { scT with locals := scT.locals.push (x.getId, τ, isMut), localIds := scT.localIds.push 0 }
+          tys := tys.push τ
+        else
+          let (sc', _) ← elabLet scT x ty? e isMut
+          scT := sc'
+          tys := tys.push sc'.locals.back!.2.1
     set saved
     -- all of them are locals of the step from its beginning, hidden until their declaration is reached
     let n := tys.size
@@ -458,13 +470,32 @@ where
         unless run.isEmpty do
           stmts := stmts.push (← elabStmts cur run.toList)
           run := #[]
-        let e' ← elabChecked cur e tys[k]!
+        let ty := tys[k]!
+        let slot := n - 1 - k
+        let cur0 := cur
+        -- a value that calls kernel functions: the calls are statements of a block that ends with the assignment
+        let (e2, pre) ← if ← callsKFun e then (anfExpr e).run #[] else pure (e, #[])
+        let asg ← elabPre cur0 (fun sc' => do
+          let e' ← elabChecked sc' e2 ty
+          `(NumLean.KernelLang.Stmt.assign $(← varTerm (slot + (sc'.locals.size - cur0.locals.size))) $e'))
+          pre.toList
         let id ← newBinder x x.getId tys[k]!
         cur := { cur with locals := cur.locals.set! (base + k) (x.getId, tys[k]!, isMut),
                           localIds := cur.localIds.set! (base + k) id }
-        stmts := stmts.push (← `(NumLean.KernelLang.Stmt.assign $(← varTerm (n - 1 - k)) $e'))
+        stmts := stmts.push asg
         k := k + 1
-      | none => run := run.push s
+      | none =>
+        if ← callsKFun s then
+          -- a statement that calls kernel functions: the calls in front of it are statements of a block that
+          -- ends with it (the calls inside the bodies of its loops and branches are statements there)
+          let (s', pre) ← (anfStmt s).run #[]
+          if pre.isEmpty then run := run.push s'
+          else
+            unless run.isEmpty do
+              stmts := stmts.push (← elabStmts cur run.toList)
+              run := #[]
+            stmts := stmts.push (← elabPre cur (fun sc' => elabStmts sc' [s']) pre.toList)
+        else run := run.push s
     unless run.isEmpty do stmts := stmts.push (← elabStmts cur run.toList)
     let mut stepT : Term ← `(NumLean.KernelLang.Stmt.skip)
     for t in stmts.reverse do
