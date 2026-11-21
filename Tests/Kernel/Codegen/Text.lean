@@ -10,7 +10,8 @@ public meta import NumLean.Kernel.Codegen.Print
 
 The text of both dialects (`Dialect.hostC`, `Dialect.openCL`) for a per-element kernel (`axpyK` and, over two
 axes, `outerK`), a store kernel (`axpyS`), a reduction (`sumLanes`) and the register-blocked matrix product
-(`gemmReg`) at a small size, and the argument lists of their launches (`Kernel.launchSig`).
+(`gemmReg`) at a small size, and the argument lists of their launches (`Kernel.launchSig`). The OpenCL text of the
+two kernels with shared arrays (`sumLanes`, `gemmReg`) is two kernels, `kmain` and `kmain_in`.
 
 A change of the printed text shows up here; whether the text *computes the semantics* is the business of
 `Tests/Kernel/Codegen/HostCheck.lean`, which compiles it.
@@ -24,6 +25,11 @@ open NumLean NumLean.KernelLang
 
 /-- The names of the arguments of the generated code of a kernel, in order. -/
 def argNames (k : Kernel) : List String := (k.launchSig).args.map (·.name)
+
+/-- The kernels of the OpenCL text of a kernel (`Kernel.lowerDevice`) at `float` with 32-bit integers, without
+the prelude: what `Kernel.toOpenCL` prints after it. -/
+def deviceText (k : Kernel) : String :=
+  "\n".intercalate (k.lowerDevice.map (·.printFn { d := .openCL, prec := .f32, w := .i32 }))
 
 #guard argNames axpyK.toKernel == ["b0", "b1", "w0", "n0", "n1", "wn0", "ng", "q0", "all_in"]
 #guard argNames outerK.toKernel == ["b0", "b1", "w0", "n0", "n1", "wn0", "ng", "gd0", "gd1", "all_in"]
@@ -41,6 +47,20 @@ def argNames (k : Kernel) : List String := (k.launchSig).args.map (·.name)
   (sumLanes 3).launchSig.wgSize) == (none, 1, false, [8])
 #guard ((gemmReg 2 4 1 1 1 2).launchSig.hostGrid, (gemmReg 2 4 1 1 1 2).launchSig.deviceRank,
   (gemmReg 2 4 1 1 1 2).launchSig.deviceGrid, (gemmReg 2 4 1 1 1 2).launchSig.wgSize) == (some 2, 2, true, [2, 4])
+
+-- the entry points of the device text: one kernel that reads the flag, or (a kernel with shared arrays, whose
+-- code has barriers) two kernels with the same arguments, chosen by the flag
+#guard axpyK.toKernel.launchSig.deviceNameIn == none && axpyS.toKernel.launchSig.deviceNameIn == none &&
+  outerK.toKernel.launchSig.deviceNameIn == none
+#guard (axpyK.toKernel.launchSig.deviceEntry false, axpyK.toKernel.launchSig.deviceEntry true) == ("kmain", "kmain")
+#guard (sumLanes 1).launchSig.deviceNameIn == some "kmain_in" &&
+  (gemmReg 1 2 1 1 1 2).launchSig.deviceNameIn == some "kmain_in"
+#guard ((sumLanes 1).launchSig.deviceEntry false, (sumLanes 1).launchSig.deviceEntry true) == ("kmain", "kmain_in")
+#guard axpyK.toKernel.lowerDevice.map (·.name) == ["kmain"] &&
+  (sumLanes 1).lowerDevice.map (·.name) == ["kmain", "kmain_in"]
+-- the one kernel of a text without barriers is `Kernel.lowerSpmd`; the whole text is the prelude and the kernels
+#guard axpyK.toKernel.toOpenCL .f32 .i32 == axpyK.toKernel.lowerSpmd.print .openCL .f32 .i32
+#guard (sumLanes 1).toOpenCL .f32 .i32 == Dialect.openCL.prelude .f32 .i32 ++ deviceText (sumLanes 1)
 
 -- the declarations of the arguments in a dialect; a buffer of integers by its storage
 #guard axpyK.toKernel.launchSig.proto .hostC .f32 .i64 ==
@@ -501,7 +521,9 @@ info: static void kmain(const double* b0, double* w0, __INT64_TYPE__ n0, __INT64
 #eval IO.print ((sumLanes 1).toHostCFn .f64 .i64)
 
 /-! In OpenCL C: the shared array is `__local`, zeroed by the work items in turn; a barrier where a step reads what
-an earlier step stored, or stores what an earlier step read. -/
+an earlier step stored, or stores what an earlier step read. **Two kernels**, because the code has barriers:
+`kmain` with a bounds test at every load and store, and `kmain_in` without; neither reads `all_in`
+(`LaunchSig.deviceEntry`). -/
 
 /--
 info: __kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain(__global const T* b0, __global T* w0, I n0, I wn0, I ng, I gd0, I q0, I q1, int all_in) {
@@ -513,75 +535,83 @@ info: __kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain(__globa
         s0[z] = (T)0;
     }
     barrier(CLK_LOCAL_MEM_FENCE);
-    if (all_in != 0) {
+    {
+        I v1 = (I)0;
         {
-            I v1 = (I)0;
+            T v2 = 0x0p+0f;
+            v1 = (I)((U)(I)((U)gid * (U)(I)2) + (U)v0);
+            v2 = 0x0p+0f;
             {
-                T v2 = 0x0p+0f;
-                v1 = (I)((U)(I)((U)gid * (U)(I)2) + (U)v0);
-                v2 = 0x0p+0f;
-                {
-                    const I lo3 = (I)0;
-                    const I hi3 = k_idiv((I)((U)(I)((U)(I)((U)q0 - (U)v1) + (U)q1) - (U)(I)1), q1);
-                    for (I c3 = lo3; c3 < hi3; c3++) {
-                        I v3 = c3;
-                        v2 = v2 + b0[(I)((U)v1 + (U)(I)((U)v3 * (U)q1))];
-                    }
+                const I lo3 = (I)0;
+                const I hi3 = k_idiv((I)((U)(I)((U)(I)((U)q0 - (U)v1) + (U)q1) - (U)(I)1), q1);
+                for (I c3 = lo3; c3 < hi3; c3++) {
+                    I v3 = c3;
+                    v2 = v2 + k_load(b0, n0, (I)((U)v1 + (U)(I)((U)v3 * (U)q1)));
                 }
+            }
+            if (((I)0 <= v0) && (v0 < (I)2)) {
                 s0[v0] = v2;
-                barrier(CLK_LOCAL_MEM_FENCE);
-                if (v0 < (I)1) {
-                    v2 = v2 + s0[(I)((U)v0 + (U)(I)1)];
-                }
-                barrier(CLK_LOCAL_MEM_FENCE);
-                if (v0 < (I)1) {
+            }
+            barrier(CLK_LOCAL_MEM_FENCE);
+            if (v0 < (I)1) {
+                v2 = v2 + k_loadl(s0, (I)2, (I)((U)v0 + (U)(I)1));
+            }
+            barrier(CLK_LOCAL_MEM_FENCE);
+            if (v0 < (I)1) {
+                if (((I)0 <= v0) && (v0 < (I)2)) {
                     s0[v0] = v2;
                 }
-                if (v0 < (I)1) {
+            }
+            if (v0 < (I)1) {
+                if (((I)0 <= gid) && (gid < wn0)) {
                     w0[gid] = v2;
                 }
             }
         }
-    } else {
+    }
+}
+
+__kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain_in(__global const T* b0, __global T* w0, I n0, I wn0, I ng, I gd0, I q0, I q1, int all_in) {
+    const I lid = (I)min(get_local_id(0), (size_t)1);
+    const I gid = (I)get_group_id(0);
+    I v0 = (I)min(get_local_id(0), (size_t)1);
+    __local T s0[2] __attribute__((aligned(128)));
+    for (I z = lid; z < (I)2; z += 2) {
+        s0[z] = (T)0;
+    }
+    barrier(CLK_LOCAL_MEM_FENCE);
+    {
+        I v1 = (I)0;
         {
-            I v1 = (I)0;
+            T v2 = 0x0p+0f;
+            v1 = (I)((U)(I)((U)gid * (U)(I)2) + (U)v0);
+            v2 = 0x0p+0f;
             {
-                T v2 = 0x0p+0f;
-                v1 = (I)((U)(I)((U)gid * (U)(I)2) + (U)v0);
-                v2 = 0x0p+0f;
-                {
-                    const I lo3 = (I)0;
-                    const I hi3 = k_idiv((I)((U)(I)((U)(I)((U)q0 - (U)v1) + (U)q1) - (U)(I)1), q1);
-                    for (I c3 = lo3; c3 < hi3; c3++) {
-                        I v3 = c3;
-                        v2 = v2 + k_load(b0, n0, (I)((U)v1 + (U)(I)((U)v3 * (U)q1)));
-                    }
+                const I lo3 = (I)0;
+                const I hi3 = k_idiv((I)((U)(I)((U)(I)((U)q0 - (U)v1) + (U)q1) - (U)(I)1), q1);
+                for (I c3 = lo3; c3 < hi3; c3++) {
+                    I v3 = c3;
+                    v2 = v2 + b0[(I)((U)v1 + (U)(I)((U)v3 * (U)q1))];
                 }
-                if (((I)0 <= v0) && (v0 < (I)2)) {
-                    s0[v0] = v2;
-                }
-                barrier(CLK_LOCAL_MEM_FENCE);
-                if (v0 < (I)1) {
-                    v2 = v2 + k_loadl(s0, (I)2, (I)((U)v0 + (U)(I)1));
-                }
-                barrier(CLK_LOCAL_MEM_FENCE);
-                if (v0 < (I)1) {
-                    if (((I)0 <= v0) && (v0 < (I)2)) {
-                        s0[v0] = v2;
-                    }
-                }
-                if (v0 < (I)1) {
-                    if (((I)0 <= gid) && (gid < wn0)) {
-                        w0[gid] = v2;
-                    }
-                }
+            }
+            s0[v0] = v2;
+            barrier(CLK_LOCAL_MEM_FENCE);
+            if (v0 < (I)1) {
+                v2 = v2 + s0[(I)((U)v0 + (U)(I)1)];
+            }
+            barrier(CLK_LOCAL_MEM_FENCE);
+            if (v0 < (I)1) {
+                s0[v0] = v2;
+            }
+            if (v0 < (I)1) {
+                w0[gid] = v2;
             }
         }
     }
 }
 -/
 #guard_msgs in
-#eval IO.print ((sumLanes 1).lowerSpmd.printFn { d := .openCL, prec := .f32, w := .i32 })
+#eval IO.print (deviceText (sumLanes 1))
 
 /-! ## `gemmReg 1 2 1 1 1 2`: the register-blocked product, two work items, vectors of two
 
@@ -1096,419 +1126,434 @@ info: __kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain(__globa
         s1[z] = (T)0;
     }
     barrier(CLK_LOCAL_MEM_FENCE);
-    if (all_in != 0) {
+    {
+        I v2 = (I)0;
         {
-            I v2 = (I)0;
+            I v3 = (I)0;
             {
-                I v3 = (I)0;
+                T v4[4] = { 0x0p+0f, 0x0p+0f, 0x0p+0f, 0x0p+0f };
+                v2 = (I)((U)g0 * (U)(I)2);
+                v3 = (I)((U)g1 * (U)(I)4);
                 {
-                    T v4[4] = { 0x0p+0f, 0x0p+0f, 0x0p+0f, 0x0p+0f };
-                    v2 = (I)((U)g0 * (U)(I)2);
-                    v3 = (I)((U)g1 * (U)(I)4);
+                    v4[0] = 0x0p+0f;
+                    v4[1] = 0x0p+0f;
+                    v4[2] = 0x0p+0f;
+                    v4[3] = 0x0p+0f;
+                }
+                {
+                    const I ulo0 = (I)0;
+                    const I uhi0 = (I)((U)(I)((U)q2 + (U)(I)2) - (U)(I)1) / (I)2;
+                    for (I u0 = ulo0; u0 < uhi0; u0++) {
+                        barrier(CLK_LOCAL_MEM_FENCE);
+                        {
+                            I v5 = (I)((U)lid + (U)(I)0);
+                            if (v5 < (I)2) {
+                                {
+                                    I v6 = v5 / (I)1;
+                                    {
+                                        I v7 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(I)((U)(v5 % (I)1) * (U)(I)2));
+                                        {
+                                            const bool t0 = (I)((U)v2 + (U)v6) < q0;
+                                            const bool t1 = (I)((U)v7 + (U)(I)1) < q2;
+                                            const bool t2 = (q2 % (I)2) == (I)0;
+                                            const bool t3 = t1 && t2;
+                                            const bool t4 = t0 && t3;
+                                            const I t5 = (I)((U)(I)((U)v2 + (U)v6) * (U)(q2 / (I)2));
+                                            const I t6 = (I)((U)t5 + (U)(v7 / (I)2));
+                                            const I t7 = (I)((U)(I)2 * (U)t6);
+                                            const I t8 = (I)((U)(I)((U)v2 + (U)v6) * (U)q2);
+                                            T v8[2] = { t4 ? k_load(b0, n0, (I)((U)t7 + (U)(I)0)) : ((t0 && ((I)((U)v7 + (U)(I)0) < q2)) ? k_load(b0, n0, (I)((U)t8 + (U)(I)((U)v7 + (U)(I)0))) : 0x0p+0f), t4 ? k_load(b0, n0, (I)((U)t7 + (U)(I)1)) : ((t0 && t1) ? k_load(b0, n0, (I)((U)t8 + (U)(I)((U)v7 + (U)(I)1))) : 0x0p+0f) };
+                                            {
+                                                const I t9 = (I)((U)(I)((U)(I)((U)(I)((U)(v5 % (I)1) * (U)(I)2) + (U)(I)0) * (U)(I)2) + (U)v6);
+                                                if (((I)0 <= t9) && (t9 < (I)4)) {
+                                                    s0[t9] = v8[0];
+                                                }
+                                            }
+                                            {
+                                                const I t10 = (I)((U)(I)((U)(I)((U)(I)((U)(v5 % (I)1) * (U)(I)2) + (U)(I)1) * (U)(I)2) + (U)v6);
+                                                if (((I)0 <= t10) && (t10 < (I)4)) {
+                                                    s0[t10] = v8[1];
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        {
+                            I v5 = (I)((U)lid + (U)(I)0);
+                            if (v5 < (I)4) {
+                                {
+                                    I v6 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(v5 / (I)2));
+                                    {
+                                        I v7 = (I)((U)v3 + (U)(I)((U)(v5 % (I)2) * (U)(I)2));
+                                        {
+                                            const bool t11 = (I)((U)v7 + (U)(I)1) < q1;
+                                            const bool t12 = (q1 % (I)2) == (I)0;
+                                            const bool t13 = t11 && t12;
+                                            const bool t14 = (v6 < q2) && t13;
+                                            const I t15 = (I)((U)v6 * (U)(q1 / (I)2));
+                                            const I t16 = (I)((U)t15 + (U)(v7 / (I)2));
+                                            const I t17 = (I)((U)(I)2 * (U)t16);
+                                            T v8[2] = { t14 ? k_load(b1, n1, (I)((U)t17 + (U)(I)0)) : (((v6 < q2) && ((I)((U)v7 + (U)(I)0) < q1)) ? k_load(b1, n1, (I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)0))) : 0x0p+0f), t14 ? k_load(b1, n1, (I)((U)t17 + (U)(I)1)) : (((v6 < q2) && t11) ? k_load(b1, n1, (I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)1))) : 0x0p+0f) };
+                                            {
+                                                const I t18 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)0);
+                                                if (((I)0 <= t18) && (t18 < (I)8)) {
+                                                    s1[t18] = v8[0];
+                                                }
+                                            }
+                                            {
+                                                const I t19 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)1);
+                                                if (((I)0 <= t19) && (t19 < (I)8)) {
+                                                    s1[t19] = v8[1];
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        {
+                            I v5 = (I)((U)lid + (U)(I)2);
+                            if (v5 < (I)4) {
+                                {
+                                    I v6 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(v5 / (I)2));
+                                    {
+                                        I v7 = (I)((U)v3 + (U)(I)((U)(v5 % (I)2) * (U)(I)2));
+                                        {
+                                            const bool t20 = (I)((U)v7 + (U)(I)1) < q1;
+                                            const bool t21 = (q1 % (I)2) == (I)0;
+                                            const bool t22 = t20 && t21;
+                                            const bool t23 = (v6 < q2) && t22;
+                                            const I t24 = (I)((U)v6 * (U)(q1 / (I)2));
+                                            const I t25 = (I)((U)t24 + (U)(v7 / (I)2));
+                                            const I t26 = (I)((U)(I)2 * (U)t25);
+                                            T v8[2] = { t23 ? k_load(b1, n1, (I)((U)t26 + (U)(I)0)) : (((v6 < q2) && ((I)((U)v7 + (U)(I)0) < q1)) ? k_load(b1, n1, (I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)0))) : 0x0p+0f), t23 ? k_load(b1, n1, (I)((U)t26 + (U)(I)1)) : (((v6 < q2) && t20) ? k_load(b1, n1, (I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)1))) : 0x0p+0f) };
+                                            {
+                                                const I t27 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)0);
+                                                if (((I)0 <= t27) && (t27 < (I)8)) {
+                                                    s1[t27] = v8[0];
+                                                }
+                                            }
+                                            {
+                                                const I t28 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)1);
+                                                if (((I)0 <= t28) && (t28 < (I)8)) {
+                                                    s1[t28] = v8[1];
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        barrier(CLK_LOCAL_MEM_FENCE);
+                        if ((I)2 <= (I)((U)q2 - (U)(I)((U)u0 * (U)(I)2))) {
+                            {
+                                const I t29 = (I)((U)(I)((U)(I)0 + (U)v1) + (U)(I)0);
+                                const I t30 = (I)((U)(I)2 * (U)t29);
+                                T v5[2] = { k_loadl(s0, (I)4, (I)((U)t30 + (U)(I)0)), k_loadl(s0, (I)4, (I)((U)t30 + (U)(I)1)) };
+                                {
+                                    const I t31 = (I)((U)(I)((U)(I)0 + (U)v0) + (U)(I)0);
+                                    const I t32 = (I)((U)(I)2 * (U)t31);
+                                    T v6[2] = { k_loadl(s1, (I)8, (I)((U)t32 + (U)(I)0)), k_loadl(s1, (I)8, (I)((U)t32 + (U)(I)1)) };
+                                    {
+                                        v4[0] = fma(v5[0], v6[0], v4[0]);
+                                        v4[1] = fma(v5[0], v6[1], v4[1]);
+                                        v4[2] = fma(v5[1], v6[0], v4[2]);
+                                        v4[3] = fma(v5[1], v6[1], v4[3]);
+                                    }
+                                }
+                            }
+                            {
+                                const I t33 = (I)((U)(I)((U)(I)1 + (U)v1) + (U)(I)0);
+                                const I t34 = (I)((U)(I)2 * (U)t33);
+                                T v5[2] = { k_loadl(s0, (I)4, (I)((U)t34 + (U)(I)0)), k_loadl(s0, (I)4, (I)((U)t34 + (U)(I)1)) };
+                                {
+                                    const I t35 = (I)((U)(I)((U)(I)2 + (U)v0) + (U)(I)0);
+                                    const I t36 = (I)((U)(I)2 * (U)t35);
+                                    T v6[2] = { k_loadl(s1, (I)8, (I)((U)t36 + (U)(I)0)), k_loadl(s1, (I)8, (I)((U)t36 + (U)(I)1)) };
+                                    {
+                                        v4[0] = fma(v5[0], v6[0], v4[0]);
+                                        v4[1] = fma(v5[0], v6[1], v4[1]);
+                                        v4[2] = fma(v5[1], v6[0], v4[2]);
+                                        v4[3] = fma(v5[1], v6[1], v4[3]);
+                                    }
+                                }
+                            }
+                        } else {
+                            {
+                                const I lo5 = (I)0;
+                                const I hi5 = (I)((U)q2 - (U)(I)((U)u0 * (U)(I)2));
+                                for (I c5 = lo5; c5 < hi5; c5++) {
+                                    I v5 = c5;
+                                    {
+                                        const I t37 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)((U)v1 * (U)(I)2));
+                                        T v6[2] = { k_loadl(s0, (I)4, (I)((U)t37 + (U)(I)0)), k_loadl(s0, (I)4, (I)((U)t37 + (U)(I)1)) };
+                                        {
+                                            const I t38 = (I)((U)(I)((U)v5 * (U)(I)4) + (U)(I)((U)v0 * (U)(I)2));
+                                            T v7[2] = { k_loadl(s1, (I)8, (I)((U)t38 + (U)(I)0)), k_loadl(s1, (I)8, (I)((U)t38 + (U)(I)1)) };
+                                            {
+                                                v4[0] = fma(v6[0], v7[0], v4[0]);
+                                                v4[1] = fma(v6[0], v7[1], v4[1]);
+                                                v4[2] = fma(v6[1], v7[0], v4[2]);
+                                                v4[3] = fma(v6[1], v7[1], v4[3]);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0) < q1)) {
                     {
-                        v4[0] = 0x0p+0f;
-                        v4[1] = 0x0p+0f;
-                        v4[2] = 0x0p+0f;
-                        v4[3] = 0x0p+0f;
+                        const I t39 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0));
+                        if (((I)0 <= t39) && (t39 < wn0)) {
+                            w0[t39] = v4[0];
+                        }
                     }
+                }
+                if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1) < q1)) {
                     {
-                        const I ulo0 = (I)0;
-                        const I uhi0 = (I)((U)(I)((U)q2 + (U)(I)2) - (U)(I)1) / (I)2;
-                        for (I u0 = ulo0; u0 < uhi0; u0++) {
-                            barrier(CLK_LOCAL_MEM_FENCE);
-                            {
-                                I v5 = (I)((U)lid + (U)(I)0);
-                                if (v5 < (I)2) {
-                                    {
-                                        I v6 = v5 / (I)1;
-                                        {
-                                            I v7 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(I)((U)(v5 % (I)1) * (U)(I)2));
-                                            {
-                                                const bool t0 = (I)((U)v2 + (U)v6) < q0;
-                                                const bool t1 = (I)((U)v7 + (U)(I)1) < q2;
-                                                const bool t2 = (q2 % (I)2) == (I)0;
-                                                const bool t3 = t1 && t2;
-                                                const bool t4 = t0 && t3;
-                                                const I t5 = (I)((U)(I)((U)v2 + (U)v6) * (U)(q2 / (I)2));
-                                                const I t6 = (I)((U)t5 + (U)(v7 / (I)2));
-                                                const I t7 = (I)2 * t6;
-                                                const float2 t8 = t4 ? (*(__global const float2*)(b0 + t7)) : (float2)0;
-                                                const I t9 = (I)((U)(I)((U)v2 + (U)v6) * (U)q2);
-                                                T v8[2] = { t4 ? t8.s0 : ((t0 && ((I)((U)v7 + (U)(I)0) < q2)) ? b0[(I)((U)t9 + (U)(I)((U)v7 + (U)(I)0))] : 0x0p+0f), t4 ? t8.s1 : ((t0 && t1) ? b0[(I)((U)t9 + (U)(I)((U)v7 + (U)(I)1))] : 0x0p+0f) };
-                                                {
-                                                    const I t10 = (I)((U)(I)((U)(I)((U)(I)((U)(v5 % (I)1) * (U)(I)2) + (U)(I)0) * (U)(I)2) + (U)v6);
-                                                    s0[t10] = v8[0];
-                                                }
-                                                {
-                                                    const I t11 = (I)((U)(I)((U)(I)((U)(I)((U)(v5 % (I)1) * (U)(I)2) + (U)(I)1) * (U)(I)2) + (U)v6);
-                                                    s0[t11] = v8[1];
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            {
-                                I v5 = (I)((U)lid + (U)(I)0);
-                                if (v5 < (I)4) {
-                                    {
-                                        I v6 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(v5 / (I)2));
-                                        {
-                                            I v7 = (I)((U)v3 + (U)(I)((U)(v5 % (I)2) * (U)(I)2));
-                                            {
-                                                const bool t12 = (I)((U)v7 + (U)(I)1) < q1;
-                                                const bool t13 = (q1 % (I)2) == (I)0;
-                                                const bool t14 = t12 && t13;
-                                                const bool t15 = (v6 < q2) && t14;
-                                                const I t16 = (I)((U)v6 * (U)(q1 / (I)2));
-                                                const I t17 = (I)((U)t16 + (U)(v7 / (I)2));
-                                                const I t18 = (I)2 * t17;
-                                                const float2 t19 = t15 ? (*(__global const float2*)(b1 + t18)) : (float2)0;
-                                                T v8[2] = { t15 ? t19.s0 : (((v6 < q2) && ((I)((U)v7 + (U)(I)0) < q1)) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)0))] : 0x0p+0f), t15 ? t19.s1 : (((v6 < q2) && t12) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)1))] : 0x0p+0f) };
-                                                {
-                                                    const I t20 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)0);
-                                                    s1[t20] = v8[0];
-                                                }
-                                                {
-                                                    const I t21 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)1);
-                                                    s1[t21] = v8[1];
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            {
-                                I v5 = (I)((U)lid + (U)(I)2);
-                                if (v5 < (I)4) {
-                                    {
-                                        I v6 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(v5 / (I)2));
-                                        {
-                                            I v7 = (I)((U)v3 + (U)(I)((U)(v5 % (I)2) * (U)(I)2));
-                                            {
-                                                const bool t22 = (I)((U)v7 + (U)(I)1) < q1;
-                                                const bool t23 = (q1 % (I)2) == (I)0;
-                                                const bool t24 = t22 && t23;
-                                                const bool t25 = (v6 < q2) && t24;
-                                                const I t26 = (I)((U)v6 * (U)(q1 / (I)2));
-                                                const I t27 = (I)((U)t26 + (U)(v7 / (I)2));
-                                                const I t28 = (I)2 * t27;
-                                                const float2 t29 = t25 ? (*(__global const float2*)(b1 + t28)) : (float2)0;
-                                                T v8[2] = { t25 ? t29.s0 : (((v6 < q2) && ((I)((U)v7 + (U)(I)0) < q1)) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)0))] : 0x0p+0f), t25 ? t29.s1 : (((v6 < q2) && t22) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)1))] : 0x0p+0f) };
-                                                {
-                                                    const I t30 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)0);
-                                                    s1[t30] = v8[0];
-                                                }
-                                                {
-                                                    const I t31 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)1);
-                                                    s1[t31] = v8[1];
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            barrier(CLK_LOCAL_MEM_FENCE);
-                            if ((I)2 <= (I)((U)q2 - (U)(I)((U)u0 * (U)(I)2))) {
-                                {
-                                    const I t32 = (I)((U)(I)((U)(I)0 + (U)v1) + (U)(I)0);
-                                    const I t33 = (I)2 * t32;
-                                    const float2 t34 = (*(__local const float2*)(s0 + t33));
-                                    T v5[2] = { t34.s0, t34.s1 };
-                                    {
-                                        const I t35 = (I)((U)(I)((U)(I)0 + (U)v0) + (U)(I)0);
-                                        const I t36 = (I)2 * t35;
-                                        const float2 t37 = (*(__local const float2*)(s1 + t36));
-                                        T v6[2] = { t37.s0, t37.s1 };
-                                        {
-                                            v4[0] = fma(v5[0], v6[0], v4[0]);
-                                            v4[1] = fma(v5[0], v6[1], v4[1]);
-                                            v4[2] = fma(v5[1], v6[0], v4[2]);
-                                            v4[3] = fma(v5[1], v6[1], v4[3]);
-                                        }
-                                    }
-                                }
-                                {
-                                    const I t38 = (I)((U)(I)((U)(I)1 + (U)v1) + (U)(I)0);
-                                    const I t39 = (I)2 * t38;
-                                    const float2 t40 = (*(__local const float2*)(s0 + t39));
-                                    T v5[2] = { t40.s0, t40.s1 };
-                                    {
-                                        const I t41 = (I)((U)(I)((U)(I)2 + (U)v0) + (U)(I)0);
-                                        const I t42 = (I)2 * t41;
-                                        const float2 t43 = (*(__local const float2*)(s1 + t42));
-                                        T v6[2] = { t43.s0, t43.s1 };
-                                        {
-                                            v4[0] = fma(v5[0], v6[0], v4[0]);
-                                            v4[1] = fma(v5[0], v6[1], v4[1]);
-                                            v4[2] = fma(v5[1], v6[0], v4[2]);
-                                            v4[3] = fma(v5[1], v6[1], v4[3]);
-                                        }
-                                    }
-                                }
-                            } else {
-                                {
-                                    const I lo5 = (I)0;
-                                    const I hi5 = (I)((U)q2 - (U)(I)((U)u0 * (U)(I)2));
-                                    for (I c5 = lo5; c5 < hi5; c5++) {
-                                        I v5 = c5;
-                                        {
-                                            const I t44 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)((U)v1 * (U)(I)2));
-                                            T v6[2] = { s0[(I)((U)t44 + (U)(I)0)], s0[(I)((U)t44 + (U)(I)1)] };
-                                            {
-                                                const I t45 = (I)((U)(I)((U)v5 * (U)(I)4) + (U)(I)((U)v0 * (U)(I)2));
-                                                T v7[2] = { s1[(I)((U)t45 + (U)(I)0)], s1[(I)((U)t45 + (U)(I)1)] };
-                                                {
-                                                    v4[0] = fma(v6[0], v7[0], v4[0]);
-                                                    v4[1] = fma(v6[0], v7[1], v4[1]);
-                                                    v4[2] = fma(v6[1], v7[0], v4[2]);
-                                                    v4[3] = fma(v6[1], v7[1], v4[3]);
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                        const I t40 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1));
+                        if (((I)0 <= t40) && (t40 < wn0)) {
+                            w0[t40] = v4[1];
                         }
                     }
-                    if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0) < q1)) {
-                        {
-                            const I t46 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0));
-                            w0[t46] = v4[0];
+                }
+                if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0) < q1)) {
+                    {
+                        const I t41 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0));
+                        if (((I)0 <= t41) && (t41 < wn0)) {
+                            w0[t41] = v4[2];
                         }
                     }
-                    if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1) < q1)) {
-                        {
-                            const I t47 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1));
-                            w0[t47] = v4[1];
-                        }
-                    }
-                    if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0) < q1)) {
-                        {
-                            const I t48 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0));
-                            w0[t48] = v4[2];
-                        }
-                    }
-                    if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1) < q1)) {
-                        {
-                            const I t49 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1));
-                            w0[t49] = v4[3];
+                }
+                if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1) < q1)) {
+                    {
+                        const I t42 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1));
+                        if (((I)0 <= t42) && (t42 < wn0)) {
+                            w0[t42] = v4[3];
                         }
                     }
                 }
             }
         }
-    } else {
+    }
+}
+
+__kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain_in(__global const T* b0, __global const T* b1, __global T* w0, I n0, I n1, I wn0, I ng, I gd0, I gd1, I q0, I q1, I q2, int all_in) {
+    const I lid = ((I)min(get_local_id(1), (size_t)0) * (I)2) + (I)min(get_local_id(0), (size_t)1);
+    const I gid = ((I)get_group_id(1) * (I)get_num_groups(0)) + (I)get_group_id(0);
+    const I g0 = (I)get_group_id(1);
+    const I g1 = (I)get_group_id(0);
+    I v0 = (I)min(get_local_id(0), (size_t)1);
+    I v1 = (I)min(get_local_id(1), (size_t)0);
+    __local T s0[4] __attribute__((aligned(128)));
+    for (I z = lid; z < (I)4; z += 2) {
+        s0[z] = (T)0;
+    }
+    __local T s1[8] __attribute__((aligned(128)));
+    for (I z = lid; z < (I)8; z += 2) {
+        s1[z] = (T)0;
+    }
+    barrier(CLK_LOCAL_MEM_FENCE);
+    {
+        I v2 = (I)0;
         {
-            I v2 = (I)0;
+            I v3 = (I)0;
             {
-                I v3 = (I)0;
+                T v4[4] = { 0x0p+0f, 0x0p+0f, 0x0p+0f, 0x0p+0f };
+                v2 = (I)((U)g0 * (U)(I)2);
+                v3 = (I)((U)g1 * (U)(I)4);
                 {
-                    T v4[4] = { 0x0p+0f, 0x0p+0f, 0x0p+0f, 0x0p+0f };
-                    v2 = (I)((U)g0 * (U)(I)2);
-                    v3 = (I)((U)g1 * (U)(I)4);
+                    v4[0] = 0x0p+0f;
+                    v4[1] = 0x0p+0f;
+                    v4[2] = 0x0p+0f;
+                    v4[3] = 0x0p+0f;
+                }
+                {
+                    const I ulo0 = (I)0;
+                    const I uhi0 = (I)((U)(I)((U)q2 + (U)(I)2) - (U)(I)1) / (I)2;
+                    for (I u0 = ulo0; u0 < uhi0; u0++) {
+                        barrier(CLK_LOCAL_MEM_FENCE);
+                        {
+                            I v5 = (I)((U)lid + (U)(I)0);
+                            if (v5 < (I)2) {
+                                {
+                                    I v6 = v5 / (I)1;
+                                    {
+                                        I v7 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(I)((U)(v5 % (I)1) * (U)(I)2));
+                                        {
+                                            const bool t0 = (I)((U)v2 + (U)v6) < q0;
+                                            const bool t1 = (I)((U)v7 + (U)(I)1) < q2;
+                                            const bool t2 = (q2 % (I)2) == (I)0;
+                                            const bool t3 = t1 && t2;
+                                            const bool t4 = t0 && t3;
+                                            const I t5 = (I)((U)(I)((U)v2 + (U)v6) * (U)(q2 / (I)2));
+                                            const I t6 = (I)((U)t5 + (U)(v7 / (I)2));
+                                            const I t7 = (I)2 * t6;
+                                            const float2 t8 = t4 ? (*(__global const float2*)(b0 + t7)) : (float2)0;
+                                            const I t9 = (I)((U)(I)((U)v2 + (U)v6) * (U)q2);
+                                            T v8[2] = { t4 ? t8.s0 : ((t0 && ((I)((U)v7 + (U)(I)0) < q2)) ? b0[(I)((U)t9 + (U)(I)((U)v7 + (U)(I)0))] : 0x0p+0f), t4 ? t8.s1 : ((t0 && t1) ? b0[(I)((U)t9 + (U)(I)((U)v7 + (U)(I)1))] : 0x0p+0f) };
+                                            {
+                                                const I t10 = (I)((U)(I)((U)(I)((U)(I)((U)(v5 % (I)1) * (U)(I)2) + (U)(I)0) * (U)(I)2) + (U)v6);
+                                                s0[t10] = v8[0];
+                                            }
+                                            {
+                                                const I t11 = (I)((U)(I)((U)(I)((U)(I)((U)(v5 % (I)1) * (U)(I)2) + (U)(I)1) * (U)(I)2) + (U)v6);
+                                                s0[t11] = v8[1];
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        {
+                            I v5 = (I)((U)lid + (U)(I)0);
+                            if (v5 < (I)4) {
+                                {
+                                    I v6 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(v5 / (I)2));
+                                    {
+                                        I v7 = (I)((U)v3 + (U)(I)((U)(v5 % (I)2) * (U)(I)2));
+                                        {
+                                            const bool t12 = (I)((U)v7 + (U)(I)1) < q1;
+                                            const bool t13 = (q1 % (I)2) == (I)0;
+                                            const bool t14 = t12 && t13;
+                                            const bool t15 = (v6 < q2) && t14;
+                                            const I t16 = (I)((U)v6 * (U)(q1 / (I)2));
+                                            const I t17 = (I)((U)t16 + (U)(v7 / (I)2));
+                                            const I t18 = (I)2 * t17;
+                                            const float2 t19 = t15 ? (*(__global const float2*)(b1 + t18)) : (float2)0;
+                                            T v8[2] = { t15 ? t19.s0 : (((v6 < q2) && ((I)((U)v7 + (U)(I)0) < q1)) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)0))] : 0x0p+0f), t15 ? t19.s1 : (((v6 < q2) && t12) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)1))] : 0x0p+0f) };
+                                            {
+                                                const I t20 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)0);
+                                                s1[t20] = v8[0];
+                                            }
+                                            {
+                                                const I t21 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)1);
+                                                s1[t21] = v8[1];
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        {
+                            I v5 = (I)((U)lid + (U)(I)2);
+                            if (v5 < (I)4) {
+                                {
+                                    I v6 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(v5 / (I)2));
+                                    {
+                                        I v7 = (I)((U)v3 + (U)(I)((U)(v5 % (I)2) * (U)(I)2));
+                                        {
+                                            const bool t22 = (I)((U)v7 + (U)(I)1) < q1;
+                                            const bool t23 = (q1 % (I)2) == (I)0;
+                                            const bool t24 = t22 && t23;
+                                            const bool t25 = (v6 < q2) && t24;
+                                            const I t26 = (I)((U)v6 * (U)(q1 / (I)2));
+                                            const I t27 = (I)((U)t26 + (U)(v7 / (I)2));
+                                            const I t28 = (I)2 * t27;
+                                            const float2 t29 = t25 ? (*(__global const float2*)(b1 + t28)) : (float2)0;
+                                            T v8[2] = { t25 ? t29.s0 : (((v6 < q2) && ((I)((U)v7 + (U)(I)0) < q1)) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)0))] : 0x0p+0f), t25 ? t29.s1 : (((v6 < q2) && t22) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)1))] : 0x0p+0f) };
+                                            {
+                                                const I t30 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)0);
+                                                s1[t30] = v8[0];
+                                            }
+                                            {
+                                                const I t31 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)1);
+                                                s1[t31] = v8[1];
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        barrier(CLK_LOCAL_MEM_FENCE);
+                        if ((I)2 <= (I)((U)q2 - (U)(I)((U)u0 * (U)(I)2))) {
+                            {
+                                const I t32 = (I)((U)(I)((U)(I)0 + (U)v1) + (U)(I)0);
+                                const I t33 = (I)2 * t32;
+                                const float2 t34 = (*(__local const float2*)(s0 + t33));
+                                T v5[2] = { t34.s0, t34.s1 };
+                                {
+                                    const I t35 = (I)((U)(I)((U)(I)0 + (U)v0) + (U)(I)0);
+                                    const I t36 = (I)2 * t35;
+                                    const float2 t37 = (*(__local const float2*)(s1 + t36));
+                                    T v6[2] = { t37.s0, t37.s1 };
+                                    {
+                                        v4[0] = fma(v5[0], v6[0], v4[0]);
+                                        v4[1] = fma(v5[0], v6[1], v4[1]);
+                                        v4[2] = fma(v5[1], v6[0], v4[2]);
+                                        v4[3] = fma(v5[1], v6[1], v4[3]);
+                                    }
+                                }
+                            }
+                            {
+                                const I t38 = (I)((U)(I)((U)(I)1 + (U)v1) + (U)(I)0);
+                                const I t39 = (I)2 * t38;
+                                const float2 t40 = (*(__local const float2*)(s0 + t39));
+                                T v5[2] = { t40.s0, t40.s1 };
+                                {
+                                    const I t41 = (I)((U)(I)((U)(I)2 + (U)v0) + (U)(I)0);
+                                    const I t42 = (I)2 * t41;
+                                    const float2 t43 = (*(__local const float2*)(s1 + t42));
+                                    T v6[2] = { t43.s0, t43.s1 };
+                                    {
+                                        v4[0] = fma(v5[0], v6[0], v4[0]);
+                                        v4[1] = fma(v5[0], v6[1], v4[1]);
+                                        v4[2] = fma(v5[1], v6[0], v4[2]);
+                                        v4[3] = fma(v5[1], v6[1], v4[3]);
+                                    }
+                                }
+                            }
+                        } else {
+                            {
+                                const I lo5 = (I)0;
+                                const I hi5 = (I)((U)q2 - (U)(I)((U)u0 * (U)(I)2));
+                                for (I c5 = lo5; c5 < hi5; c5++) {
+                                    I v5 = c5;
+                                    {
+                                        const I t44 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)((U)v1 * (U)(I)2));
+                                        T v6[2] = { s0[(I)((U)t44 + (U)(I)0)], s0[(I)((U)t44 + (U)(I)1)] };
+                                        {
+                                            const I t45 = (I)((U)(I)((U)v5 * (U)(I)4) + (U)(I)((U)v0 * (U)(I)2));
+                                            T v7[2] = { s1[(I)((U)t45 + (U)(I)0)], s1[(I)((U)t45 + (U)(I)1)] };
+                                            {
+                                                v4[0] = fma(v6[0], v7[0], v4[0]);
+                                                v4[1] = fma(v6[0], v7[1], v4[1]);
+                                                v4[2] = fma(v6[1], v7[0], v4[2]);
+                                                v4[3] = fma(v6[1], v7[1], v4[3]);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0) < q1)) {
                     {
-                        v4[0] = 0x0p+0f;
-                        v4[1] = 0x0p+0f;
-                        v4[2] = 0x0p+0f;
-                        v4[3] = 0x0p+0f;
+                        const I t46 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0));
+                        w0[t46] = v4[0];
                     }
+                }
+                if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1) < q1)) {
                     {
-                        const I ulo0 = (I)0;
-                        const I uhi0 = (I)((U)(I)((U)q2 + (U)(I)2) - (U)(I)1) / (I)2;
-                        for (I u0 = ulo0; u0 < uhi0; u0++) {
-                            barrier(CLK_LOCAL_MEM_FENCE);
-                            {
-                                I v5 = (I)((U)lid + (U)(I)0);
-                                if (v5 < (I)2) {
-                                    {
-                                        I v6 = v5 / (I)1;
-                                        {
-                                            I v7 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(I)((U)(v5 % (I)1) * (U)(I)2));
-                                            {
-                                                const bool t0 = (I)((U)v2 + (U)v6) < q0;
-                                                const bool t1 = (I)((U)v7 + (U)(I)1) < q2;
-                                                const bool t2 = (q2 % (I)2) == (I)0;
-                                                const bool t3 = t1 && t2;
-                                                const bool t4 = t0 && t3;
-                                                const I t5 = (I)((U)(I)((U)v2 + (U)v6) * (U)(q2 / (I)2));
-                                                const I t6 = (I)((U)t5 + (U)(v7 / (I)2));
-                                                const I t7 = (I)((U)(I)2 * (U)t6);
-                                                const I t8 = (I)((U)(I)((U)v2 + (U)v6) * (U)q2);
-                                                T v8[2] = { t4 ? k_load(b0, n0, (I)((U)t7 + (U)(I)0)) : ((t0 && ((I)((U)v7 + (U)(I)0) < q2)) ? k_load(b0, n0, (I)((U)t8 + (U)(I)((U)v7 + (U)(I)0))) : 0x0p+0f), t4 ? k_load(b0, n0, (I)((U)t7 + (U)(I)1)) : ((t0 && t1) ? k_load(b0, n0, (I)((U)t8 + (U)(I)((U)v7 + (U)(I)1))) : 0x0p+0f) };
-                                                {
-                                                    const I t9 = (I)((U)(I)((U)(I)((U)(I)((U)(v5 % (I)1) * (U)(I)2) + (U)(I)0) * (U)(I)2) + (U)v6);
-                                                    if (((I)0 <= t9) && (t9 < (I)4)) {
-                                                        s0[t9] = v8[0];
-                                                    }
-                                                }
-                                                {
-                                                    const I t10 = (I)((U)(I)((U)(I)((U)(I)((U)(v5 % (I)1) * (U)(I)2) + (U)(I)1) * (U)(I)2) + (U)v6);
-                                                    if (((I)0 <= t10) && (t10 < (I)4)) {
-                                                        s0[t10] = v8[1];
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            {
-                                I v5 = (I)((U)lid + (U)(I)0);
-                                if (v5 < (I)4) {
-                                    {
-                                        I v6 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(v5 / (I)2));
-                                        {
-                                            I v7 = (I)((U)v3 + (U)(I)((U)(v5 % (I)2) * (U)(I)2));
-                                            {
-                                                const bool t11 = (I)((U)v7 + (U)(I)1) < q1;
-                                                const bool t12 = (q1 % (I)2) == (I)0;
-                                                const bool t13 = t11 && t12;
-                                                const bool t14 = (v6 < q2) && t13;
-                                                const I t15 = (I)((U)v6 * (U)(q1 / (I)2));
-                                                const I t16 = (I)((U)t15 + (U)(v7 / (I)2));
-                                                const I t17 = (I)((U)(I)2 * (U)t16);
-                                                T v8[2] = { t14 ? k_load(b1, n1, (I)((U)t17 + (U)(I)0)) : (((v6 < q2) && ((I)((U)v7 + (U)(I)0) < q1)) ? k_load(b1, n1, (I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)0))) : 0x0p+0f), t14 ? k_load(b1, n1, (I)((U)t17 + (U)(I)1)) : (((v6 < q2) && t11) ? k_load(b1, n1, (I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)1))) : 0x0p+0f) };
-                                                {
-                                                    const I t18 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)0);
-                                                    if (((I)0 <= t18) && (t18 < (I)8)) {
-                                                        s1[t18] = v8[0];
-                                                    }
-                                                }
-                                                {
-                                                    const I t19 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)1);
-                                                    if (((I)0 <= t19) && (t19 < (I)8)) {
-                                                        s1[t19] = v8[1];
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            {
-                                I v5 = (I)((U)lid + (U)(I)2);
-                                if (v5 < (I)4) {
-                                    {
-                                        I v6 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(v5 / (I)2));
-                                        {
-                                            I v7 = (I)((U)v3 + (U)(I)((U)(v5 % (I)2) * (U)(I)2));
-                                            {
-                                                const bool t20 = (I)((U)v7 + (U)(I)1) < q1;
-                                                const bool t21 = (q1 % (I)2) == (I)0;
-                                                const bool t22 = t20 && t21;
-                                                const bool t23 = (v6 < q2) && t22;
-                                                const I t24 = (I)((U)v6 * (U)(q1 / (I)2));
-                                                const I t25 = (I)((U)t24 + (U)(v7 / (I)2));
-                                                const I t26 = (I)((U)(I)2 * (U)t25);
-                                                T v8[2] = { t23 ? k_load(b1, n1, (I)((U)t26 + (U)(I)0)) : (((v6 < q2) && ((I)((U)v7 + (U)(I)0) < q1)) ? k_load(b1, n1, (I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)0))) : 0x0p+0f), t23 ? k_load(b1, n1, (I)((U)t26 + (U)(I)1)) : (((v6 < q2) && t20) ? k_load(b1, n1, (I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)1))) : 0x0p+0f) };
-                                                {
-                                                    const I t27 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)0);
-                                                    if (((I)0 <= t27) && (t27 < (I)8)) {
-                                                        s1[t27] = v8[0];
-                                                    }
-                                                }
-                                                {
-                                                    const I t28 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)1);
-                                                    if (((I)0 <= t28) && (t28 < (I)8)) {
-                                                        s1[t28] = v8[1];
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            barrier(CLK_LOCAL_MEM_FENCE);
-                            if ((I)2 <= (I)((U)q2 - (U)(I)((U)u0 * (U)(I)2))) {
-                                {
-                                    const I t29 = (I)((U)(I)((U)(I)0 + (U)v1) + (U)(I)0);
-                                    const I t30 = (I)((U)(I)2 * (U)t29);
-                                    T v5[2] = { k_loadl(s0, (I)4, (I)((U)t30 + (U)(I)0)), k_loadl(s0, (I)4, (I)((U)t30 + (U)(I)1)) };
-                                    {
-                                        const I t31 = (I)((U)(I)((U)(I)0 + (U)v0) + (U)(I)0);
-                                        const I t32 = (I)((U)(I)2 * (U)t31);
-                                        T v6[2] = { k_loadl(s1, (I)8, (I)((U)t32 + (U)(I)0)), k_loadl(s1, (I)8, (I)((U)t32 + (U)(I)1)) };
-                                        {
-                                            v4[0] = fma(v5[0], v6[0], v4[0]);
-                                            v4[1] = fma(v5[0], v6[1], v4[1]);
-                                            v4[2] = fma(v5[1], v6[0], v4[2]);
-                                            v4[3] = fma(v5[1], v6[1], v4[3]);
-                                        }
-                                    }
-                                }
-                                {
-                                    const I t33 = (I)((U)(I)((U)(I)1 + (U)v1) + (U)(I)0);
-                                    const I t34 = (I)((U)(I)2 * (U)t33);
-                                    T v5[2] = { k_loadl(s0, (I)4, (I)((U)t34 + (U)(I)0)), k_loadl(s0, (I)4, (I)((U)t34 + (U)(I)1)) };
-                                    {
-                                        const I t35 = (I)((U)(I)((U)(I)2 + (U)v0) + (U)(I)0);
-                                        const I t36 = (I)((U)(I)2 * (U)t35);
-                                        T v6[2] = { k_loadl(s1, (I)8, (I)((U)t36 + (U)(I)0)), k_loadl(s1, (I)8, (I)((U)t36 + (U)(I)1)) };
-                                        {
-                                            v4[0] = fma(v5[0], v6[0], v4[0]);
-                                            v4[1] = fma(v5[0], v6[1], v4[1]);
-                                            v4[2] = fma(v5[1], v6[0], v4[2]);
-                                            v4[3] = fma(v5[1], v6[1], v4[3]);
-                                        }
-                                    }
-                                }
-                            } else {
-                                {
-                                    const I lo5 = (I)0;
-                                    const I hi5 = (I)((U)q2 - (U)(I)((U)u0 * (U)(I)2));
-                                    for (I c5 = lo5; c5 < hi5; c5++) {
-                                        I v5 = c5;
-                                        {
-                                            const I t37 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)((U)v1 * (U)(I)2));
-                                            T v6[2] = { k_loadl(s0, (I)4, (I)((U)t37 + (U)(I)0)), k_loadl(s0, (I)4, (I)((U)t37 + (U)(I)1)) };
-                                            {
-                                                const I t38 = (I)((U)(I)((U)v5 * (U)(I)4) + (U)(I)((U)v0 * (U)(I)2));
-                                                T v7[2] = { k_loadl(s1, (I)8, (I)((U)t38 + (U)(I)0)), k_loadl(s1, (I)8, (I)((U)t38 + (U)(I)1)) };
-                                                {
-                                                    v4[0] = fma(v6[0], v7[0], v4[0]);
-                                                    v4[1] = fma(v6[0], v7[1], v4[1]);
-                                                    v4[2] = fma(v6[1], v7[0], v4[2]);
-                                                    v4[3] = fma(v6[1], v7[1], v4[3]);
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        const I t47 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1));
+                        w0[t47] = v4[1];
                     }
-                    if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0) < q1)) {
-                        {
-                            const I t39 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0));
-                            if (((I)0 <= t39) && (t39 < wn0)) {
-                                w0[t39] = v4[0];
-                            }
-                        }
+                }
+                if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0) < q1)) {
+                    {
+                        const I t48 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0));
+                        w0[t48] = v4[2];
                     }
-                    if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1) < q1)) {
-                        {
-                            const I t40 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1));
-                            if (((I)0 <= t40) && (t40 < wn0)) {
-                                w0[t40] = v4[1];
-                            }
-                        }
-                    }
-                    if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0) < q1)) {
-                        {
-                            const I t41 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0));
-                            if (((I)0 <= t41) && (t41 < wn0)) {
-                                w0[t41] = v4[2];
-                            }
-                        }
-                    }
-                    if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1) < q1)) {
-                        {
-                            const I t42 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1));
-                            if (((I)0 <= t42) && (t42 < wn0)) {
-                                w0[t42] = v4[3];
-                            }
-                        }
+                }
+                if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1) < q1)) {
+                    {
+                        const I t49 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1));
+                        w0[t49] = v4[3];
                     }
                 }
             }
@@ -1517,6 +1562,6 @@ info: __kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain(__globa
 }
 -/
 #guard_msgs in
-#eval IO.print ((gemmReg 1 2 1 1 1 2).lowerSpmd.printFn { d := .openCL, prec := .f32, w := .i32 })
+#eval IO.print (deviceText (gemmReg 1 2 1 1 1 2))
 
 end NumLean.Tests.KernelLang.Codegen.Text

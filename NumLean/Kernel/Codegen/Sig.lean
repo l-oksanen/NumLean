@@ -41,6 +41,14 @@ The arguments, in order (`LaunchSig.args`; each has a name, a type and a role):
 on no other number of axes): the host code is `r` nested loops over `gd0`, …, and computes the launches whose
 grid has at most `r` axes; a launch with more runs the semantics. `none`: one loop over `ng`, every launch.
 
+**The entry points of a device.** The OpenCL text of a kernel without shared arrays has one kernel, `name`
+(`kmain`), with both copies of the code under the flag. The text of a kernel **with shared arrays** (the kernels
+with barriers) has two kernels with the same arguments: `name` (`kmain`), with a bounds test at every load and
+store, and `deviceNameIn = some "kmain_in"`, without any; neither reads the flag. A driver launches
+`LaunchSig.deviceEntry allIn`: the kernel without tests exactly for the launches for which it would set the flag.
+(Two regions with barriers under one run-time condition are valid OpenCL C, and some compilers get them wrong.)
+The host code has the one function `name` in every case.
+
 **The device.** `LaunchSig.deviceRank` is the number of dimensions of the device launch and `LaunchSig.wgSize` the
 work-group it must have, by axis (empty: any). The axis `a` is the device dimension `deviceRank - 1 - a`: the last
 axis runs fastest.
@@ -65,6 +73,8 @@ namespace Codegen
 
 /-- The name of the generated function. -/
 def fnName : String := "kmain"
+/-- The name of the second kernel of a device text with two entry points: the code without bounds tests. -/
+def fnNameIn : String := "kmain_in"
 /-- The pointer of the input buffer `i`. -/
 def bufName (i : Nat) : String := s!"b{i}"
 /-- The number of elements of the input buffer `i`. -/
@@ -134,6 +144,10 @@ def gridRank (k : Kernel) : Option Nat :=
 /-- The kernel has no work-groups: one work item per group and no shared array. Its work items are independent
 of each other, and a device may arrange them in work-groups of any size. -/
 def elementwise (k : Kernel) : Bool := k.laxes.isEmpty && k.shared.isEmpty
+
+/-- The device text of the kernel has **two entry points**, one per copy of the code, instead of one kernel with
+both copies under the flag: when the kernel has a shared array, that is, when its code has barriers. -/
+def twoEntries (k : Kernel) : Bool := !k.shared.isEmpty
 
 /-- The number of dimensions of the device launch of the kernel: the number of axes of its work-group; for a
 kernel without work-groups, the number of axes it reads its position on when that is 2 or 3, else 1. -/
@@ -205,7 +219,15 @@ structure LaunchSig where
   deviceGrid : Bool
   /-- The extents of the work-group the device must use, by axis; empty: any. -/
   wgSize : List Nat
+  /-- `some n`: the device text has two kernels with these arguments, `name` with bounds tests and `n` without
+  (neither reads the flag); `none`: the one kernel `name`, which reads the flag. See `LaunchSig.deviceEntry`. -/
+  deviceNameIn : Option String := none
   deriving Repr
+
+/-- **The kernel of the device text to launch**: `allIn` is what the launch passes for the flag (every load and
+every store of the launch is inside its buffer). The flag is passed in every case. -/
+def LaunchSig.deviceEntry (s : LaunchSig) (allIn : Bool) : String :=
+  if allIn then s.deviceNameIn.getD s.name else s.name
 
 /-- The machine values of a parameter of the type `τ`: their names and types. -/
 def Codegen.paramArgs (i : Nat) : Ty → List (String × C.Ty)
@@ -238,5 +260,6 @@ def Kernel.launchSig (k : Kernel) (istore : List (Nat × Bool) := []) : LaunchSi
   deviceRank := Codegen.deviceRank k
   deviceGrid := Codegen.deviceGrid k
   wgSize := if Codegen.elementwise k then [] else if k.laxes.isEmpty then [1] else k.laxes
+  deviceNameIn := if Codegen.twoEntries k then some Codegen.fnNameIn else none
 
 end NumLean.KernelLang

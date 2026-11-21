@@ -16,7 +16,7 @@ because the two targets differ in structure and not only in spelling:
   **A kernel with one work item per group has no item loop and its private variables are scalars**: a
   per-element kernel (`ElemKernel.toKernel`) or a store kernel (`StoreKernel.toKernel`) is a plain loop nest that
   a C compiler vectorises.
-* `Kernel.lowerSpmd k`: **the code of one work item** (OpenCL). The position of the work item comes from the
+* `Kernel.lowerDevice k`, from `Kernel.lowerSpmd k`: **the code of one work item** (OpenCL). The position of the work item comes from the
   device, the shared arrays are work-group memory, zeroed by the work items in turn, and a barrier goes before a
   step exactly when it stores to a shared array that may still be read, reads one that may still be stored to, or
   stores to one that an earlier step stores to (`Codegen.Pend`, the analysis of NumLeanKernel's printer).
@@ -45,7 +45,10 @@ Both give a `C.Fn` with the arguments of `Kernel.launchSig` (`Codegen/Sig.lean`)
   a component of a small array chosen by a computed index.
 
 **The code is there twice**, under the flag `all_in`: with a bounds test at every load and store, and without
-any. The second is for the launches in which every load and store *that the semantics performs under its guards*
+any. (On a device, a kernel with shared arrays is two kernels instead, `kmain` with the tests and `kmain_in`
+without, and the driver chooses by the flag, `LaunchSig.deviceEntry`: its code has barriers, and two regions with
+barriers under one run-time condition are miscompiled by PoCL 5.0, though they are valid: every work item of a
+group sees the same flag.) The second is for the launches in which every load and store *that the semantics performs under its guards*
 is inside its buffer: in it a load guarded by a `select`, an `if`, `&&` or `||` of the kernel stays under that
 guard (the sharing of subexpressions does not move it out, `Codegen/Share.lean`), so a load that the guard
 excludes is not performed. Whether a launch may set the flag is the caller's to decide; the specification of
@@ -762,9 +765,12 @@ def fnParams (k : Kernel) (istore : List (Nat × Bool)) (noAlias : Bool) : List 
         | .output _ => true
         | _ => false) }
 
-/-- The two copies of the code under the flag: without bounds tests when the flag is set, with them otherwise. -/
-def underFlag (code : (tests : Bool) → C.Stmt) : C.Stmt :=
-  .ite (.bin .ne (.var flagName .cint) (.atom (.litInt 0 .cint))) (code false) (code true)
+/-- The two copies of the code under the flag: without bounds tests when the flag is set, with them otherwise.
+`copy = some tests`: that copy alone, and the flag is not read. -/
+def underFlag (code : (tests : Bool) → C.Stmt) (copy : Option Bool := none) : C.Stmt :=
+  match copy with
+  | some tests => code tests
+  | none => .ite (.bin .ne (.var flagName .cint) (.atom (.litInt 0 .cint))) (code false) (code true)
 
 /-- The code of one group on the host: its shared arrays (zero), the local indices of its work items (the first
 private variables: the variable at the level `l` is the index along the axis `r - 1 - l`), then its program. -/
@@ -811,8 +817,9 @@ def Kernel.lowerHost (k : Kernel) (istore : List (Nat × Bool) := []) (noAlias :
 
 /-- **The kernel as the code of one work item** of a device (see the module documentation), twice under the
 flag. Its arguments are those of `Kernel.launchSig k istore`, and it must be launched as that signature says
-(`LaunchSig.deviceRank`, `deviceGrid`, `wgSize`). -/
-def Kernel.lowerSpmd (k : Kernel) (istore : List (Nat × Bool) := []) : C.Fn :=
+(`LaunchSig.deviceRank`, `deviceGrid`, `wgSize`). `copy = some tests`: one copy of the code alone, with or
+without bounds tests, which does not read the flag (`Kernel.lowerDevice` gives it its name). -/
+def Kernel.lowerSpmd (k : Kernel) (istore : List (Nat × Bool) := []) (copy : Option Bool := none) : C.Fn :=
   let D := Codegen.deviceRank k
   let dgrid := Codegen.deviceGrid k
   let r := k.laxes.length
@@ -839,7 +846,7 @@ def Kernel.lowerSpmd (k : Kernel) (istore : List (Nat × Bool) := []) : C.Fn :=
          .ite (.bin .le (.var Codegen.groupsName .int) (.var "gid" .int)) .ret .skip]
     { name := Codegen.fnName
       params := Codegen.fnParams k istore false
-      body := C.Stmt.seqOf (pos ++ Codegen.paramLocals k ++ [Codegen.underFlag (prog (C.Expr.int 0))]) }
+      body := C.Stmt.seqOf (pos ++ Codegen.paramLocals k ++ [Codegen.underFlag (prog (C.Expr.int 0)) copy]) }
   else
     -- the axis `a` of the group, and of the grid of groups, is the device dimension `D - 1 - a`
     let ext (a : Nat) : Nat := k.laxes.getD a 1
@@ -864,7 +871,16 @@ def Kernel.lowerSpmd (k : Kernel) (istore : List (Nat × Bool) := []) : C.Fn :=
       params := Codegen.fnParams k istore false
       wgSize := some ((List.range 3).map fun d => if d < r then ext (r - 1 - d) else 1)
       body := C.Stmt.seqOf (pos ++ Codegen.paramLocals k ++ sharedDecls ++
-        (if k.shared.isEmpty then [] else [.barrier]) ++ [Codegen.underFlag (prog lid)]) }
+        (if k.shared.isEmpty then [] else [.barrier]) ++ [Codegen.underFlag (prog lid) copy]) }
+
+/-- **The kernels of the device text**, in the order they are printed (see `Kernel.launchSig`,
+`LaunchSig.deviceEntry`). A kernel without shared arrays: the one kernel `kmain` of `Kernel.lowerSpmd`, twice
+under the flag. A kernel with shared arrays, whose code has barriers: `kmain`, the copy with bounds tests, and
+`kmain_in`, the copy without, with the same arguments; the flag is an argument of both and neither reads it. -/
+def Kernel.lowerDevice (k : Kernel) (istore : List (Nat × Bool) := []) : List C.Fn :=
+  if Codegen.twoEntries k then
+    [k.lowerSpmd istore (some true), { k.lowerSpmd istore (some false) with name := Codegen.fnNameIn }]
+  else [k.lowerSpmd istore]
 
 /-- **What the kernel uses that the generated code does not compute as the semantics does**, each once; empty
 for a kernel that can be compiled. `device`: for `Kernel.lowerSpmd` (a device has at most three dimensions). -/

@@ -16,7 +16,8 @@ integers `w`. It only builds a string.
 **The entry points:**
 
 * `Kernel.toOpenCL k p w`: the whole OpenCL C source of the kernel: the prelude of the dialect and the kernel
-  `kmain`, the code of one work item (`Kernel.lowerSpmd`);
+  `kmain`, the code of one work item (`Kernel.lowerDevice`: for a kernel with shared arrays two kernels, `kmain`
+  and `kmain_in`, of which a driver launches `LaunchSig.deviceEntry`);
 * `Kernel.toHostCFn k p w`: the kernel as one GNU C function `static void kmain(…)`, sequential
   (`Kernel.lowerHost`), with nothing before it;
 * `Kernel.toHostC k p w`: the body of that function alone, a block `{ … }`: this is the text for the inline
@@ -201,9 +202,12 @@ def LaunchSig.proto (s : LaunchSig) (d : Dialect) (p : Prec) (w : IntW) : List S
   s.args.map fun a => C.Param.print { d := d, prec := p, w := w } { ty := a.ty, name := a.name }
 
 /-- **The whole OpenCL C source of the kernel** at the precision `p` with the integers `w`: the prelude and the
-kernel `kmain`, with the arguments of `Kernel.launchSig k istore`. It must be launched as that signature says. -/
+kernels of `Kernel.lowerDevice`, with the arguments of `Kernel.launchSig k istore`: the kernel `kmain`, and for a
+kernel with shared arrays also `kmain_in` (the kernel to launch is `LaunchSig.deviceEntry`). It must be launched
+as that signature says. -/
 def Kernel.toOpenCL (k : Kernel) (p : Prec) (w : IntW) (istore : List (Nat × Bool) := []) : String :=
-  (k.lowerSpmd istore).print .openCL p w
+  Dialect.openCL.prelude p w ++
+    "\n".intercalate ((k.lowerDevice istore).map (·.printFn { d := .openCL, prec := p, w := w }))
 
 /-- **The kernel as one GNU C function** `static void kmain(…)` at the precision `p` with the integers `w`,
 with the arguments of `Kernel.launchSig k istore`. It runs the launch sequentially. `noAlias`: the outputs are
