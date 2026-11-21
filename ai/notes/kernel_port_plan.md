@@ -508,3 +508,38 @@ Decided by the user on 2026-11-21:
   * Tests still to port: the theorem tests of `Tests/KernelTests/` that need no device (`GemmTheorems`,
     `ReduceTheorems`, `RelationTheorems`, `PDETheorems`, `BlasTheorems`, `UpdateRank`, …); they form a chain of
     imports and are best ported together after `Ops/`.
+
+## 9. The overnight run (user, 2026-11-21 evening)
+
+The user's instructions for an unattended run; this session oversees and delegates to subagents.
+
+1. Port the main logic of NumLeanKernel to NumLean.
+2. Implement the kernels and the instances for `Float32`, `Float64`, `Complex32`, `Complex64`: `TensorRingOps`
+   and the other kernel classes, with `LawfulRoundingTensorRingOps`.
+3. Once the ground work is done, port NumLeanOpenCL to the new NumLean.
+4. Update NumLeanAD to the new version, with the forward and reverse mode of kernels.
+5. When all is done: profile every kernel, compare with cuBLAS and OpenBLAS, optimise over shapes, layouts and
+   scalar types.
+
+Decisions: commit continuously and push `kernel-port`; merge into `master` only when a substantial amount of
+work is done and green (this session's judgement). **No stopgap for OpenCL**: build the one analysis and the
+two-dialect code generator first; the GPU side comes later in the night. Do not touch the worktrees of the other
+agents (`NumLeanKernel*`, `NumLeanAD-exp-kernel`, `NumLeanOpenCL*`): read them and port from them; new worktrees
+and branches `kernel-port` for NumLeanOpenCL and NumLeanAD. The rules stay: no `sorry`, no new axiom, zero
+warnings, the tiers of `ai/skills/code-structure/SKILL.md`; what cannot be proved is left out and listed here.
+
+Snapshots ported from: NumLeanKernel `gemm-batch` `38e699d` (GPU line), `cpu-c` `87d17f4` (CPU line).
+
+Streams (each a subagent; this section is updated as they report):
+
+| Stream | Content | State |
+|---|---|---|
+| A | `Ops/Gemm`, `Ops/Gemv`; then the theorem tests | running |
+| B | `Kernel/Machine/`: machine integers, the bound of a kernel, soundness; then loads in bounds | starting |
+| C | `Kernel/Codegen/`: the C tree, lowering, the host C and OpenCL C dialects | starting |
+| D | `Rounding/`: the `fma` laws in `LawfulRoundingROps`, bounds of fused sums | starting |
+| E | `Kernel/Host/`: `@[kernel_extern]` on the code generator | after C |
+| F | instances at the four scalars, rounding laws of the instances | after D, E |
+| G | NumLeanOpenCL on `kernel-port` (rename first, the driver after C) | starting |
+| H | NumLeanAD on `kernel-port` (forward mode first, then reverse) | starting |
+| I | benchmarks against OpenBLAS and cuBLAS, tuning | last |
