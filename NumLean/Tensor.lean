@@ -87,22 +87,24 @@ functions only), in the `…Lemmas` file next to its API file.
 * `Operations.lean`: `curry`/`uncurry`, `push`/`append`/`appendRows`, `transpose`/`transposeBlocks`, the kernel maps and
   reductions (`map`, `zipWith`, `mapMax`, `mapSum`, `cmap`, …), `maxEntry`/`minEntry`, `re`/`im`/`ofReal`.
 * `Indirect.lean`: `gather` and `scatterAdd` (through a `LookupMap`), `View.scatterAdd` (through the layouts of two
-  views), `countOffsets`, `StableSortOf`, ragged
-  tensors `Ragged X nSegments nValues`, stable bucketing `bucket?`/`Bucketed`.
+  views), `countOffsets`, ragged tensors `Ragged X nSegments nValues` (on `Offsets`), `Offsets.positions` (the segment
+  of each value), stable bucketing `bucket?`/`Bucketed` on `IndexArray` keys.
 * `LinAlg.lean`: `dot`, `sum`, the products `vecMatMul`, `matVecMul`, `matMul`, `outer`, the batched and
   conjugated products, and the same for views.
-* `View.lean`: views of tensors. `Lookup.lean`: checked index tables (lookup maps and `Offsets`). `NDArray.lean`: tensors of runtime
+* `View.lean`: views of tensors. `Lookup.lean`: checked index tables (lookup maps and `Offsets`, with `segment`, `segmentOf`), and `StableSortOf`, the specification of a stable sort. `NDArray.lean`: tensors of runtime
   rank and shape. `HasFlatRepr.lean`: tensors as elements of tensors, `equivFun`, `flatEquiv`.
   `Notation.lean`: the tensor notation.
 * `Compressed.lean`: `CompressedPattern` and `CompressedLayout`, the layout of CSR and CSC, and its folds.
-  `RadixSort.lean`: radix sort of packed keys.
+  `RadixSort.lean`: `radixSort?`, the stable radix sort of `IndexArray` keys below a bound, giving a `LookupMap`.
 * `Algebra/`: the entry-wise operations (`+`, `•`, …) as instances, the module and normed structures,
   the real image `toRn`, the entry-coordinate equivalences.
 
 
 `Internal/` has the flat access (`flat`, `uget`, `uset`), the notation elaborators, the kernel and
-product entry proofs, the bucketing proofs and the compressed, gather, scatter-add (`Internal/ScatterAdd/`), lookup-map
-composition, count-offsets and radix-sort kernels.
+product entry proofs, and the kernels, their specifications and their width dispatch: the compressed access and
+the search in a segment, gather, scatter-add (`Internal/ScatterAdd/`), lookup-map composition, count-offsets, the
+counting sort (`Internal/Bucket/`), the radix sort, the offsets (`Internal/Offsets/`: the segment of each value, the
+search in a segment, the segmented selection) and the runs of equal keys (`Internal/Runs/`).
 -/
 
 @[expose] public section

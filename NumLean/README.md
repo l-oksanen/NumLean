@@ -107,7 +107,9 @@ checked against it (the `getElem_…` theorems).
   counts no references to it (`Tests/IR/SparseAccessIR.lean`; `Tensor/Internal/Compressed/Get.lean`). The sizes are tested by
   `fitsWord`, as the reads of a `Tensor` do. An element loop pays a search per entry: whole-matrix work stays in the kernels.
 * **Shared machinery in other topics.** `Tensor.radixSort?` (`Tensor/RadixSort.lean`), the lookup maps `LookupMap m n` on an
-  `IndexArray` and their composition `LookupMap.comp` (`Tensor/Lookup.lean`), `Tensor.countOffsets` and the gather through a
+  `IndexArray` and their composition `LookupMap.comp` (`Tensor/Lookup.lean`), `Tensor.countOffsets` and `Tensor.bucket?` (one counting kernel, `Tensor/Internal/Bucket/`), the segments of an
+  `Offsets` (`Offsets.segment`, `Offsets.segmentOf`, `Offsets.positions`, the search in one segment, the segmented
+  selection: `Tensor/Internal/Offsets/`), the runs of equal keys (`Tensor/Internal/Runs/`) and the gather through a
   `LookupMap`, `Tensor.gather` (`Tensor/Indirect.lean`; its dispatch `Tensor.Internal.gatherBlocks`, `Tensor/Internal/Gather/`), the scatters `ArrayType.scatterBlocks` and `scatterAddBlocks` (`Storage/Scatter.lean`), and the
   segment walk `CompressedPattern.Internal.segmentWalk` (`Tensor/Internal/Compressed/SegmentLoop.lean`).
 * **The kernel rule.** The definition is the formula (the entry-wise or fold definition, which is what a reader checks). The kernel is
@@ -186,7 +188,7 @@ the lines per topic.
 * `Kernel/`: kernel expressions, their C printers and the `compile_kernel` tactic.
 * `Tensor/`: `Tensor`, its notation, views, reshapes, gathers, scatters, maps and reductions, linear
   interpolation, `logsumexp` and `softmax`, the compressed layout of CSR and CSC (`Compressed.lean`) and the
-  radix sort (`RadixSort.lean`, with `RadixSortLemmas.lean`), and under `Algebra/` its module and normed structures.
+  radix sort of `IndexArray` keys (`RadixSort.lean`, with `RadixSortLemmas.lean`), and under `Algebra/` its module and normed structures.
 * `SmallTensor/`: tensors of static shape that live in registers, with determinant, permanent and cross
   product.
 * `Sparse/`: sparse vectors, COO tensors and CSR and CSC matrices, with `Operations` (conversions, diagonal,

@@ -78,9 +78,9 @@ def toLinear : SparseVector.Pattern (nOuter * nInner) :=
     (Lemmas.linear_lt p), Lemmas.sorted_linear p, Lemmas.bounded_linear p⟩
 
 /-- The run-time body of `toLinear` (`Lemmas.toLinear_eq_toLinearImpl`): the expansion of the pointers, one pass
-over the segments (`Tensor.Offsets.positions`), through the compiled `Internal.positionsCompiled`. -/
+over the segments (`Tensor.Offsets.positions`), through the compiled `Internal.linearCompiled`. -/
 @[inline] def toLinearImpl : SparseVector.Pattern (nOuter * nInner) :=
-  ⟨p.nnz, Internal.positionsCompiled p nInner 1 (nOuter * nInner) (Internal.linear_lt_mul_one p),
+  ⟨p.nnz, Internal.linearCompiled p nInner 1 (nOuter * nInner) (Internal.linear_lt_mul_one p),
     Internal.sorted_positions p, Internal.bounded_positions_linear p⟩
 
 /-- Compiled code runs `toLinear` as `toLinearImpl`. -/
@@ -92,7 +92,7 @@ over the segments (`Tensor.Offsets.positions`), through the compiled `Internal.p
       (⟨p.nnz, a, ha, hb⟩ : SparseVector.Pattern (nOuter * nInner)) = ⟨p.nnz, b, ha', hb'⟩ := by
     rintro a b _ _ _ _ rfl
     rfl
-  exact key _ _ _ _ _ _ (Internal.positions_eq_linearIndices p).symm
+  exact key _ _ _ _ _ _ (Internal.linearCompiled_eq_linearIndices p).symm
 
 section OfLinear
 
@@ -138,7 +138,7 @@ def ofLinear : CompressedPattern nOuter nInner :=
 end OfLinear
 
 /-- The pattern of the segment `o`: its stored indices (copied, in the storage of `indices`), sorted and below
-`nInner` (`Lemmas.getElem_segmentIndices`; it is `Tensor.Offsets.segment` of the pointers). -/
+`nInner` (`Lemmas.getElem_segmentPattern_indices`; it is `Tensor.Offsets.segment` of the pointers). -/
 def segmentPattern (o : Fin nOuter) : SparseVector.Pattern nInner :=
   let off : Tensor.Offsets nOuter p.nnz := ⟨p.pointers, p.pointersValid, p.getElem_pointers_last⟩
   ⟨off.segmentLength o, off.segment p.indices o, Tensor.Lemmas.Offsets.sorted_segment off p.indices o (p.sorted o),

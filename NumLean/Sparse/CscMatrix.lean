@@ -138,7 +138,7 @@ def toDense (A : CscMatrix X I J) : X^[I, J] :=
   Tensor.ofFn fun ij => A[ij.1, ij.2]
 
 /-- The run-time body of `toDense` (`Lemmas.toDense_eq_toDenseImpl`): the scatter of the values through the
-row-major positions of the stored entries (`CompressedPattern.Internal.positionsCompiled`, compiled). The
+row-major positions of the stored entries (`CompressedPattern.Internal.linearCompiled`, compiled). The
 positions are distinct but not sorted, so the kernel needs only the distinctness. It is `@[inline]` and
 generic in `X`, so that a caller specialises it; where a size does not fit a `USize` the entries are the
 searches. -/

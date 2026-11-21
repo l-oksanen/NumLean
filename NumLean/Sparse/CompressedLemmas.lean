@@ -16,7 +16,7 @@ conditions of the definitions and the `@[csimp]` lemmas stay in that file; the l
 * `ofLinear`: `nnz_ofLinear`, `getElem_indices_ofLinear`, `outer_ofLinear`, the round trip `toLinear_ofLinear`
   (`getElem_toLinear_ofLinear`, `indices_toLinear_ofLinear`), and `CompressedLayout.Lemmas.get_ofLinear`: the layout
   of a sparse vector has its entries.
-* `segmentPattern`, `segment`: `getElem_segmentIndices`, `getElem_segmentValues`, `getElem_segment` (the entry of the
+* `segmentPattern`, `segment`: `getElem_segmentPattern_indices`, `getElem_segmentValues`, `getElem_segment` (the entry of the
   segment `o` at `j` is `L.get o (toFin j)`).
 * `get_compressByInner`: `(compressByInner L).get n o = L.get o n`, exact for every `X`.
 -/
@@ -77,7 +77,7 @@ theorem toLinear_ofLinear : (ofLinear q).toLinear = q :=
 end OfLinear
 
 /-- The stored indices of the segment `o` are those of `indices` from `start o` on. -/
-@[simp] theorem getElem_segmentIndices (o : Fin nOuter) (k : Fin (p.segmentLength o)) :
+@[simp] theorem getElem_segmentPattern_indices (o : Fin nOuter) (k : Fin (p.segmentLength o)) :
     (p.segmentPattern o).indices[k.1]'k.2 = p.indices[(⟨p.start o + k.1, by
       have := Lemmas.start_add_segmentLength_le p o; omega⟩ : Fin p.nnz)] :=
   Tensor.Lemmas.Offsets.getElem_segment

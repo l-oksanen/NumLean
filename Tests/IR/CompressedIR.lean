@@ -9,7 +9,7 @@ public meta import Tests.IR.DispatchCheck
 /-!
 # IR checks of the kernels of the compressed layout
 
-The expansion kernel of `Tensor.Offsets.positions` (which `CompressedPattern.Internal.positionsCompiled` runs on the
+The expansion kernel of `Tensor.Offsets.positions` (which `CompressedPattern.Internal.linearCompiled` runs on the
 pointers and the indices) and the counting kernel of `Tensor.countOffsets`.
 
 ## The expansion kernel of `Tensor.Offsets.positions`
@@ -194,7 +194,7 @@ run_meta do
         Lean.throwError "{d.name} mentions `{needle}`:\n{text}"
   assertIRHas ``compressByInnerProbe ["NumLean.Bytes.ureadUInt32", "NumLean.Bytes.ureadUInt64",
     "NumLean.Tensor.Internal.radixSortAt?", "NumLean.Tensor.LookupMap.comp",
-    "NumLean.Tensor.Internal.gatherKernel", "NumLean.CompressedPattern.Internal.positionsCompiled",
+    "NumLean.Tensor.Internal.gatherKernel", "NumLean.CompressedPattern.Internal.linearCompiled",
     "NumLean.Tensor.countOffsets"] (family := true)
   checkDispatch ``compressByInnerProbe ``CompressedLayout.Internal.compressByInnerFormula
     (coldSize ++ ["Nat.mul", "Nat.land"]) (coldInstances := true)

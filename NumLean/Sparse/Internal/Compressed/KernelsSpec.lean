@@ -82,7 +82,7 @@ theorem Internal.compressByInnerKernel_eq [Zero X] (L : CompressedLayout X a b) 
       rw [Tensor.Lemmas.lt_countOffsets_iff_of_sort L.pattern.bounded hσ t ⟨j, hj⟩, CompressedPattern.Internal.pointersOfLinear,
         Tensor.Lemmas.lt_countOffsets_iff (CompressedPattern.Internal.bounded_outerOfLinear _) (CompressedPattern.Internal.monotone_outerOfLinear _) t ⟨j, hj'⟩, hkey]
     · -- the indices: the segments of the stored positions along the sort
-      rw [Tensor.Lemmas.LookupMap.getElem_table_comp, CompressedPattern.Internal.getElem_positionsCompiled]
+      rw [Tensor.Lemmas.LookupMap.getElem_table_comp, CompressedPattern.Internal.getElem_linearCompiled]
       refine Eq.trans ?_ (CompressedPattern.Internal.getElem_indices_ofLinear (Internal.patternByInner L) ⟨j.1, _⟩).symm
       refine Eq.trans ?_ (congrArg (· % a) (getElem_keptIndices _ _ ⟨j.1, _⟩)).symm
       simp only [Nat.mul_one, Nat.mul_zero, Nat.add_zero]

@@ -15,8 +15,8 @@ on the arrays so that they do not mention those definitions.
 `linearIndices p` is the array of the row-major linear positions `outer k * nInner + indices[k]` of the stored
 entries `k` (the indices of `toLinear`), strictly increasing because the segments follow each other and the indices
 are sorted within a segment (`sorted_linearIndices`). The search of the linear position `n + nInner * o` among them
-is the search of `n` in the segment `o` (`findSorted_linearIndices`). `Internal.positionsCompiled p nInner 1 …`, the
-expansion `Tensor.Offsets.positions` of the pointers, computes the same array (`positions_eq_linearIndices`).
+is the search of `n` in the segment `o` (`findSorted_linearIndices`). `Internal.linearCompiled p nInner 1 …`, the
+expansion `Tensor.Offsets.positions` of the pointers, computes the same array (`linearCompiled_eq_linearIndices`).
 
 `ofLinear q` goes back: the linear position `v` is the inner index `v % nInner` in the segment `v / nInner`, and the
 pointers count the positions per segment (`pointersOfLinear`, by `Tensor.countOffsets`). Its arrays are
@@ -39,26 +39,26 @@ variable {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
 `bound`: with `so = nInner`, `si = 1` the row-major linear position, with `so = 1`, `si = nOuter` the position of the
 transposed reading, with `so = 1`, `si = 0` the segment of `k`. The storage is chosen from `bound` as in
 `IndexArray.ofFn`. It is `Tensor.Offsets.positions` of the pointers, as offsets, and the indices (one pass over the
-segments, no search); its law is `getElem_positionsCompiled`, after which it is irreducible. -/
-def positionsCompiled (so si bound : Nat)
+segments, no search); its law is `getElem_linearCompiled`, after which it is irreducible. -/
+def linearCompiled (so si bound : Nat)
     (h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound) : IndexArray p.nnz :=
   Tensor.Offsets.positions ⟨p.pointers, p.pointersValid, p.getElem_pointers_last⟩ p.indices so si bound
     fun k => (outer_eq_segmentOf p k) ▸ h k
 
-theorem getElem_positionsCompiled (so si bound : Nat)
+theorem getElem_linearCompiled (so si bound : Nat)
     (h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound) (k : Fin p.nnz) :
-    (positionsCompiled p so si bound h)[k] = (p.outer k).1 * so + p.indices[k] * si := by
-  unfold positionsCompiled
+    (linearCompiled p so si bound h)[k] = (p.outer k).1 * so + p.indices[k] * si := by
+  unfold linearCompiled
   rw [Tensor.Lemmas.Offsets.getElem_positions, outer_eq_segmentOf]
 
 /-- The positions are below `bound`. -/
-theorem bounded_positionsCompiled (so si bound : Nat)
+theorem bounded_linearCompiled (so si bound : Nat)
     (h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound) :
-    (positionsCompiled p so si bound h).Bounded bound := fun k => by
-  rw [getElem_positionsCompiled]
+    (linearCompiled p so si bound h).Bounded bound := fun k => by
+  rw [getElem_linearCompiled]
   exact h k
 
-attribute [irreducible] positionsCompiled
+attribute [irreducible] linearCompiled
 
 /-- The row-major linear position of a stored entry is below `nOuter * nInner`. -/
 theorem linear_lt (k : Fin p.nnz) : (p.outer k).1 * nInner + p.indices[k] < nOuter * nInner := by
@@ -106,18 +106,18 @@ theorem bounded_linearIndices : (linearIndices p).Bounded (nOuter * nInner) :=
   IndexArray.Lemmas.bounded_ofFn _ _ _
 
 /-- The expansion kernel computes the linear positions. -/
-theorem positions_eq_linearIndices :
-    positionsCompiled p nInner 1 (nOuter * nInner) (linear_lt_mul_one p) = linearIndices p :=
+theorem linearCompiled_eq_linearIndices :
+    linearCompiled p nInner 1 (nOuter * nInner) (linear_lt_mul_one p) = linearIndices p :=
   IndexArray.Lemmas.ext fun k => by
-    rw [getElem_positionsCompiled, getElem_linearIndices, Nat.mul_one]
+    rw [getElem_linearCompiled, getElem_linearIndices, Nat.mul_one]
 
 theorem sorted_positions :
-    (positionsCompiled p nInner 1 (nOuter * nInner) (linear_lt_mul_one p)).Sorted 0 p.nnz :=
-  (positions_eq_linearIndices p).symm ▸ sorted_linearIndices p
+    (linearCompiled p nInner 1 (nOuter * nInner) (linear_lt_mul_one p)).Sorted 0 p.nnz :=
+  (linearCompiled_eq_linearIndices p).symm ▸ sorted_linearIndices p
 
 theorem bounded_positions_linear :
-    (positionsCompiled p nInner 1 (nOuter * nInner) (linear_lt_mul_one p)).Bounded (nOuter * nInner) :=
-  bounded_positionsCompiled p _ _ _ _
+    (linearCompiled p nInner 1 (nOuter * nInner) (linear_lt_mul_one p)).Bounded (nOuter * nInner) :=
+  bounded_linearCompiled p _ _ _ _
 
 /-- The search of the linear position `n + nInner * o` among all stored positions is the search of
 `n` in the segment `o`. -/

@@ -57,8 +57,8 @@ runs the formula. Every fact of the new pattern is a proof. -/
   | none => none
   | some perm =>
     let positions : LookupMap L.pattern.nnz a :=
-      ⟨CompressedPattern.Internal.positionsCompiled L.pattern 1 0 a (Internal.outer_lt L),
-        CompressedPattern.Internal.bounded_positionsCompiled L.pattern 1 0 a (Internal.outer_lt L)⟩
+      ⟨CompressedPattern.Internal.linearCompiled L.pattern 1 0 a (Internal.outer_lt L),
+        CompressedPattern.Internal.bounded_linearCompiled L.pattern 1 0 a (Internal.outer_lt L)⟩
     some ⟨⟨L.pattern.nnz, Tensor.countOffsets b L.pattern.indices L.pattern.bounded,
       (LookupMap.comp positions perm).table,
       Tensor.Lemmas.offsetsValid_countOffsets _ _ _, Tensor.Lemmas.getElem_countOffsets_last _ _ _,

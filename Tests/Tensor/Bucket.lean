@@ -23,7 +23,7 @@ buckets over five keys, with the repeated key one, whose source order is `0, 2, 
 def keys : IndexArray 5 := IndexArray.ofArray #[1, 0, 1, 2, 1]
 def permutation : IndexArray 5 := IndexArray.ofArray #[1, 0, 2, 4, 3]
 def inverse : IndexArray 5 := IndexArray.ofArray #[1, 0, 2, 4, 3]
-def offsetsTable : IndexArray 4 := IndexArray.ofArray #[0, 1, 4, 5]
+def offsetsArray : IndexArray 4 := IndexArray.ofArray #[0, 1, 4, 5]
 
 @[simp] theorem keys_get (i : Fin 5) : keys[i] = #[1, 0, 1, 2, 1][i.1]'i.2 :=
   IndexArray.Lemmas.getElem_ofArray #[1, 0, 1, 2, 1] i
@@ -37,12 +37,12 @@ def offsetsTable : IndexArray 4 := IndexArray.ofArray #[0, 1, 4, 5]
   IndexArray.Lemmas.getElem_ofArray #[1, 0, 2, 4, 3] i
 @[simp] theorem inverse_get_nat (i : Nat) (hi : i < 5) : inverse[i] = #[1, 0, 2, 4, 3][i]'hi :=
   IndexArray.Lemmas.getElem_ofArray #[1, 0, 2, 4, 3] ⟨i, hi⟩
-@[simp] theorem offsetsTable_get (i : Fin 4) : offsetsTable[i] = #[0, 1, 4, 5][i.1]'i.2 :=
+@[simp] theorem offsetsArray_get (i : Fin 4) : offsetsArray[i] = #[0, 1, 4, 5][i.1]'i.2 :=
   IndexArray.Lemmas.getElem_ofArray #[0, 1, 4, 5] i
-@[simp] theorem offsetsTable_get_nat (i : Nat) (hi : i < 4) : offsetsTable[i] = #[0, 1, 4, 5][i]'hi :=
+@[simp] theorem offsetsArray_get_nat (i : Nat) (hi : i < 4) : offsetsArray[i] = #[0, 1, 4, 5][i]'hi :=
   IndexArray.Lemmas.getElem_ofArray #[0, 1, 4, 5] ⟨i, hi⟩
 
-theorem offsetsTable_valid : offsetsTable.OffsetsValid 5 where
+theorem offsetsArray_valid : offsetsArray.OffsetsValid 5 where
   size_pos := by decide
   getElem_zero := by simp
   getElem_le_getElem_succ i hi := by
@@ -52,8 +52,8 @@ theorem offsetsTable_valid : offsetsTable.OffsetsValid 5 where
 
 /-- The offsets of the three buckets: `0, 1, 4, 5`. -/
 def offsets : Offsets 3 5 where
-  table := offsetsTable
-  valid := offsetsTable_valid
+  table := offsetsArray
+  valid := offsetsArray_valid
   getElem_last := by simp
 
 theorem validTables : Bucketed.Tables 3 keys permutation inverse where
@@ -105,7 +105,7 @@ example : (valid.offsets.start 1 ≤ 2 ∧ 2 < valid.offsets.finish 1) ↔
 
 /-! ### The compiled tests of `Bucketed.mk?` and `Bucketed.mkLinear?` -/
 
-example : Bucketed.mk? 3 keys permutation inverse offsetsTable =
+example : Bucketed.mk? 3 keys permutation inverse offsetsArray =
     some { keys, permutation, inverse, offsets, valid := validCertificate } :=
   Bucketed.mk?_eq_some keys permutation inverse offsets validCertificate
 
@@ -156,12 +156,12 @@ def wrongBucketsChecks : Bool :=
 /-- A permutation that does not sort the keys is rejected. -/
 def unsortedPermutation : IndexArray 5 := IndexArray.ofArray #[0, 1, 2, 3, 4]
 def unsortedChecks : Bool :=
-  (Bucketed.mk? 3 keys unsortedPermutation unsortedPermutation offsetsTable).isNone &&
-    (Bucketed.mkLinear? 3 keys unsortedPermutation unsortedPermutation offsetsTable).isNone
+  (Bucketed.mk? 3 keys unsortedPermutation unsortedPermutation offsetsArray).isNone &&
+    (Bucketed.mkLinear? 3 keys unsortedPermutation unsortedPermutation offsetsArray).isNone
 
 def checkedBucketPasses : Bool :=
-  (Bucketed.mk? 3 keys permutation inverse offsetsTable).isSome &&
-    (Bucketed.mkLinear? 3 keys permutation inverse offsetsTable).isSome &&
+  (Bucketed.mk? 3 keys permutation inverse offsetsArray).isSome &&
+    (Bucketed.mkLinear? 3 keys permutation inverse offsetsArray).isSome &&
     malformedOffsetsChecks && wrongBucketsChecks && unsortedChecks
 
 /-! ### `bucket?` on the three storages -/

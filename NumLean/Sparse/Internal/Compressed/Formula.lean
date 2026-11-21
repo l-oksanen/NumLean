@@ -277,14 +277,14 @@ segment of the counted pointers. -/
 theorem Internal.sorted_gather_of_sort (L : CompressedLayout X a b)
     {perm : LookupMap L.pattern.nnz L.pattern.nnz}
     (hσ : Tensor.StableSortOf (fun k => L.pattern.indices[k]) perm.get) (o : Fin b) :
-    (LookupMap.comp (⟨CompressedPattern.Internal.positionsCompiled L.pattern 1 0 a (Internal.outer_lt L),
-      CompressedPattern.Internal.bounded_positionsCompiled L.pattern 1 0 a (Internal.outer_lt L)⟩ : LookupMap L.pattern.nnz a)
+    (LookupMap.comp (⟨CompressedPattern.Internal.linearCompiled L.pattern 1 0 a (Internal.outer_lt L),
+      CompressedPattern.Internal.bounded_linearCompiled L.pattern 1 0 a (Internal.outer_lt L)⟩ : LookupMap L.pattern.nnz a)
       perm).table.Sorted
       (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.castSucc]
       (Tensor.countOffsets b L.pattern.indices L.pattern.bounded)[o.succ] := by
   intro i j hi hij hj
   rw [Tensor.Lemmas.LookupMap.getElem_table_comp, Tensor.Lemmas.LookupMap.getElem_table_comp,
-    CompressedPattern.Internal.getElem_positionsCompiled, CompressedPattern.Internal.getElem_positionsCompiled]
+    CompressedPattern.Internal.getElem_linearCompiled, CompressedPattern.Internal.getElem_linearCompiled]
   simp only [Nat.mul_one, Nat.mul_zero, Nat.add_zero]
   have hij' := Fin.lt_def.1 hij
   have ei := (Tensor.Lemmas.countOffsets_le_and_lt_iff_of_sort L.pattern.bounded hσ o i).1 ⟨hi, by omega⟩
