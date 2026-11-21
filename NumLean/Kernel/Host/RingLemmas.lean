@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Host.DirectLemmas
 public import NumLean.Kernel.Host.GemmFastLemmas
+public import NumLean.Kernel.Host.GemvMatLemmas
 public import NumLean.Kernel.Host.OpsLemmas
 public import NumLean.Kernel.Host.ReduceFastLemmas
 public import NumLean.Kernel.Host.Ring
@@ -50,8 +51,8 @@ theorem tensorRingOps_eq {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r →
   simp only [tensorRingOps, tensorRingOpsModel, Ops.Lemmas.sumCP_eq, Ops.Lemmas.dotCP_eq, Ops.Lemmas.axpyRP_eq,
     Ops.Lemmas.scalRP_eq, Ops.Lemmas.mulRP_eq, Ops.Lemmas.axpySelfDP_eq, Ops.Lemmas.gerDP_eq,
     Ops.Lemmas.axpySelfD_eq, Ops.Lemmas.gerD_eq, Ops.Lemmas.sumC_eq, Ops.Lemmas.dotC_eq, Ops.Lemmas.axpyR_eq,
-    Ops.Lemmas.scalR_eq, Ops.Lemmas.mulR_eq, Ops.Lemmas.gemvC_eq,
-    hg, Ops.Lemmas.gemvNewC_eq, Lemmas.gemmNewTile_eq, KernelLang.Ops.Lemmas.gemmNew_eq]
+    Ops.Lemmas.scalR_eq, Ops.Lemmas.mulR_eq, Ops.Lemmas.gemvM_eq,
+    hg, Ops.Lemmas.gemvNewM_eq, Lemmas.gemmNewTile_eq, KernelLang.Ops.Lemmas.gemmNew_eq]
 
 /-- **`Host.tensorRingOps32` is the model on `Float32`**, for every `KernelOps Float32` (the interpreter, a
 backend). -/

@@ -2,16 +2,25 @@ module
 
 public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Ops.AxpyLemmas
+public import NumLean.Kernel.Ops.AxpySelf
+public import NumLean.Kernel.Ops.AxpySelfLemmas
 public import NumLean.Kernel.Ops.Gemm
 public import NumLean.Kernel.Ops.GemmLemmas
 public import NumLean.Kernel.Ops.Gemv
 public import NumLean.Kernel.Ops.GemvLemmas
+public import NumLean.Kernel.Ops.GemvMat
+public import NumLean.Kernel.Ops.GemvMatLemmas
 public import NumLean.Kernel.Ops.Ger
 public import NumLean.Kernel.Ops.GerLemmas
+public import NumLean.Kernel.Ops.GerRows
+public import NumLean.Kernel.Ops.GerRowsLemmas
 public import NumLean.Kernel.Ops.Internal.Axpy
+public import NumLean.Kernel.Ops.Internal.AxpySelf
 public import NumLean.Kernel.Ops.Internal.Gemm
 public import NumLean.Kernel.Ops.Internal.Gemv
+public import NumLean.Kernel.Ops.Internal.GemvMat
 public import NumLean.Kernel.Ops.Internal.Ger
+public import NumLean.Kernel.Ops.Internal.GerRows
 public import NumLean.Kernel.Ops.Internal.Reduce
 public import NumLean.Kernel.Ops.Internal.Scatter
 public import NumLean.Kernel.Ops.Internal.Update

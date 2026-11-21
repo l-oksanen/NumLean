@@ -26,10 +26,10 @@ C, and builds no tuple):
 | `tensorAxpySelf` | `Host.Ops.axpySelfDP X.axpySelfN` (one launch in place, nothing gathered) | `Ops.axpySelfR` |
 | `tensorScal` | `Host.Ops.scalRP L` | `Ops.scalR` |
 | `tensorMul` | `Host.Ops.mulRP L` | `Ops.mulR` |
-| `tensorGemv` | `Host.Ops.gemvC L C` | `Ops.gemvC` |
+| `tensorGemv` | `Host.Ops.gemvM X.mat L C` (a matrix: its kernel reads `A` and `x` through their layouts) | `Ops.gemvC` |
 | `tensorGer` | `Host.Ops.gerDP X.ger L` (a matrix: one launch by rows or by columns) | `Ops.gerR` |
 | `tensorGemm` | `Host.gemmTileR T` (the product by tiles into the destination layout) | `Ops.gemmR` |
-| `tensorGemvNew` | `Host.Ops.gemvNewC L C` | `Ops.gemvNewC` |
+| `tensorGemvNew` | `Host.Ops.gemvNewM X.mat L C` | `Ops.gemvNewC` |
 | `tensorGemmNew` | `Host.gemmNewTile T` (the product by tiles) | `Ops.gemmNew` |
 
 * `Host.tensorRingOpsModel : TensorRingOps Rs R`: the structure of the third column, by the launches of
@@ -89,11 +89,11 @@ over the codes `T` and `C` (the table of the module docstring). Not an instance.
     tensorDot := fun xs xmap ys ymap => (Ops.dotCP C xs xmap ys ymap (zeros 1))[(0 : Fin 1)]
     tensorMul := fun xs xmap ys ymap hymap => Ops.mulRP L xs xmap ys ymap hymap
     tensorGemv := fun _ alpha beta A amap x xmap y ymap hymap =>
-      Ops.gemvC L C alpha beta A amap x xmap y ymap hymap (zeros _)
+      Ops.gemvM X.mat L C alpha beta A amap x xmap y ymap hymap (zeros _)
     tensorGer := fun alpha x xmap y ymap A amap hamap => Ops.gerDP X.ger L alpha x xmap y ymap A amap hamap
     tensorGemm := fun _ _ alpha beta A amap B bmap Cm cmap hcmap =>
       gemmTileR T alpha beta A amap B bmap Cm cmap hcmap
-    tensorGemvNew := fun _ alpha A amap x xmap => Ops.gemvNewC L C alpha A amap x xmap (zeros _)
+    tensorGemvNew := fun _ alpha A amap x xmap => Ops.gemvNewM X.mat L C alpha A amap x xmap (zeros _)
     tensorGemmNew := fun _ _ alpha A amap B bmap => gemmNewTile T alpha A amap B bmap }
 
 /-- **The tensor algebra interface of `Float32` on `Buffer Float32`, by compiled kernels.** Not an instance. -/

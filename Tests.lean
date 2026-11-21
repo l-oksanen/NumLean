@@ -168,6 +168,10 @@ public import Tests.Kernel.Host.OpsRun
 public import Tests.Kernel.Host.IR
 public import Tests.Kernel.Host.Errors
 public import Tests.Kernel.Host.Axioms
+public import Tests.Kernel.Host.AxpySelfGerUtil
+public import Tests.Kernel.Host.AxpySelfGer
+public import Tests.Kernel.Host.GemvMatRun
+public import Tests.Kernel.Host.DirectIR
 public import Tests.Tensor.LawfulRNorm
 public import Tests.Interface.LayoutWalkKernels
 public import Tests.Interface.SliceRangeOps

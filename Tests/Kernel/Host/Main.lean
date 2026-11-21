@@ -1,6 +1,8 @@
 module
 
+public import Tests.Kernel.Host.AxpySelfGer
 public import Tests.Kernel.Host.GemmTile
+public import Tests.Kernel.Host.GemvMatRun
 public import Tests.Kernel.Host.Launch
 public import Tests.Kernel.Host.OpsRun
 public import Tests.Kernel.Host.ReduceChunk
@@ -23,4 +25,7 @@ def main : IO Unit := do
   NumLean.Tests.KernelLang.Host.runRing
   NumLean.Tests.KernelLang.Host.runGemmTile
   NumLean.Tests.KernelLang.Host.runChunk
+  NumLean.Tests.KernelLang.Host.runSelfGer
+  NumLean.Tests.KernelLang.Host.runGemvMat
   unsafe NumLean.Tests.KernelLang.Host.runInPlace
+  unsafe NumLean.Tests.KernelLang.Host.runSelfInPlace

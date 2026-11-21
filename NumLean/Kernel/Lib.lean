@@ -1,5 +1,7 @@
 module
 
+public import NumLean.Kernel.Lib.AxpySelfN
+public import NumLean.Kernel.Lib.AxpySelfNLemmas
 public import NumLean.Kernel.Lib.Blas
 public import NumLean.Kernel.Lib.BlasLemmas
 public import NumLean.Kernel.Lib.Fma
@@ -13,10 +15,17 @@ public import NumLean.Kernel.Lib.GemmTile
 public import NumLean.Kernel.Lib.GemmTileLemmas
 public import NumLean.Kernel.Lib.Gemv
 public import NumLean.Kernel.Lib.GemvLemmas
+public import NumLean.Kernel.Lib.GemvMat
+public import NumLean.Kernel.Lib.GemvMatLemmas
+public import NumLean.Kernel.Lib.GemvMatSet
+public import NumLean.Kernel.Lib.GemvMatSetLemmas
 public import NumLean.Kernel.Lib.GerN
 public import NumLean.Kernel.Lib.GerNLemmas
+public import NumLean.Kernel.Lib.GerRows
+public import NumLean.Kernel.Lib.GerRowsLemmas
 public import NumLean.Kernel.Lib.IVec
 public import NumLean.Kernel.Lib.IVecLemmas
+public import NumLean.Kernel.Lib.Internal.AxpySelfN
 public import NumLean.Kernel.Lib.Internal.Blas
 public import NumLean.Kernel.Lib.Internal.Gather
 public import NumLean.Kernel.Lib.Internal.GemmBatch
@@ -24,7 +33,10 @@ public import NumLean.Kernel.Lib.Internal.GemmReg
 public import NumLean.Kernel.Lib.Internal.GemmTile
 public import NumLean.Kernel.Lib.Internal.GemmTiled
 public import NumLean.Kernel.Lib.Internal.Gemv
+public import NumLean.Kernel.Lib.Internal.GemvMat
+public import NumLean.Kernel.Lib.Internal.GemvMatSet
 public import NumLean.Kernel.Lib.Internal.GerN
+public import NumLean.Kernel.Lib.Internal.GerRows
 public import NumLean.Kernel.Lib.Internal.Reduce
 public import NumLean.Kernel.Lib.Internal.ReduceN
 public import NumLean.Kernel.Lib.Internal.ReduceReal

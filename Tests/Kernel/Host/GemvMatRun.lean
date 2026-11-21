@@ -160,6 +160,3 @@ def runGemvMat : IO Unit := do
   IO.println s!"host backend: {← T.launches.get} compiled launches of the matrix-vector product of a matrix through any layout (gemvRowsM, gemvNewM, gemvM) agree with the interpreter bit for bit; {← T.calls.get} calls of compiled code agree with the semantics; {← T.allIn.get} of the launches checked that way ran without bounds tests; {← T.fallbacks.get} ran the semantics"
 
 end NumLean.Tests.KernelLang.Host
-
-/-- The tests of the matrix-vector product of a matrix through any layout. -/
-def main : IO Unit := NumLean.Tests.KernelLang.Host.runGemvMat

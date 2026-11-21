@@ -3,6 +3,7 @@ module
 public import NumLean.Kernel.Host.Direct
 public import NumLean.Kernel.Host.Lib
 public import NumLean.Kernel.Host.Lib.AxpySelf
+public import NumLean.Kernel.Host.Lib.GemvMat
 public import NumLean.Kernel.Host.Lib.GerRows
 public import NumLean.Kernel.Host.Lib.ReduceChunk
 
@@ -51,6 +52,7 @@ instance instDirectFloat32 : Direct Float32 where
 def xcodes32 : XCodes Float32 where
   axpySelfN := axpySelfN.host32
   ger := gerCodes32
+  mat := matCodes32
 
 /-- **The launches on the operands at `Float64`.** -/
 instance instDirectFloat64 : Direct Float64 where
@@ -83,5 +85,6 @@ instance instDirectFloat64 : Direct Float64 where
 def xcodes64 : XCodes Float64 where
   axpySelfN := axpySelfN.host64
   ger := gerCodes64
+  mat := matCodes64
 
 end NumLean.KernelLang.Host
