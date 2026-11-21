@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Host.Lib
 public import NumLean.Kernel.Host.Lib.GemmTile
-public import NumLean.Kernel.Lib.GemmTile
+public import NumLean.Kernel.Lib.GemmTileRun
 
 /-!
 # The fast matrix product on the host: tiles, on NumLean's layouts
@@ -11,8 +11,8 @@ public import NumLean.Kernel.Lib.GemmTile
 conjugation flags) and the codes `L : Host.TileCodes R`; **the same tensor as `Ops.gemmNewR`**
 (`Host.Lemmas.gemmNewTile_eq`, `Host/GemmFastLemmas.lean`), computed
 
-* without a batch and with room for a tile (`Host.TileCodes.pick`): by tiles, `Host.Ops.tiled` (two launches:
-  `gemmTile`, `untileA`);
+* without a batch and with room for a tile (`Host.TileCodes.pick`): by tiles, `Host.Ops.tiledC` (one launch of
+  `gemmTileC`, whose tiles store into the product);
 * without a batch and smaller than a tile: entry by entry, `Host.Ops.entries` (one launch of `gemmEntryA`);
 * with a batch: `gemmBatch`, one launch.
 
@@ -20,7 +20,7 @@ conjugation flags) and the codes `L : Host.TileCodes R`; **the same tensor as `O
 no list and no launch); another operand is gathered first (`Host.Ops.rowMajorBuf`). A transposed or strided
 operand therefore costs one launch of `gatherK` more.
 
-`Host.Tile R` is one size of tile with its two compiled kernels; `Host.TileCodes R` is the three sizes of a
+`Host.Tile R` is one size of tile with its compiled kernel; `Host.TileCodes R` is the three sizes of a
 scalar (two for a CPU with AVX-512, one for 256-bit vectors), the flag of the CPU, the code of `gemmEntryA` and
 the codes of the library; `Host.tiles32` and `Host.tiles64` are the two values.
 
@@ -28,7 +28,8 @@ the codes of the library; `Host.tiles32` and `Host.tiles64` are the two values.
 integers also when the integers of the launch fit 32 bits. The C compiler loads the 48 consecutive entries of a
 row of `B` as three vectors from that text, and one by one (`vgatherdps`) from the text with 32-bit integers,
 whose wrapping index arithmetic hides that they are consecutive; measured 5 times faster (`gemmTile8x48` at
-`1000 x 1000`, `Float32`: 300 against 40 to 75 GFLOP/s).
+`1000 x 1000`, `Float32`: 300 against 40 to 75 GFLOP/s). The tiles are launched through
+`Host.Code.run64`.
 
 `Layout.rowStrides`, `Layout.rowStridesAcc` and `Layout.rowMajorStrides` are the specification side of
 `Layout.plain`. Proof obligation kept here: `Host.numel_of_batch_one` (without a batch the product has the entries
@@ -108,24 +109,9 @@ def Compiled.runAt64 (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins
   match k, c, params, ins with
   | _, ⟨c, rfl⟩, params, ins => c.runAt64 params ins gdims 0 init
 
-end Host
-
-variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
-  [ArrayType Rs R]
-
-/-- **The launch of a per-element kernel, compiled, by the C with 64-bit integers**, the flat storage of its
-output: `ElemKernel.runFlat` (`ElemKernel.Lemmas.runFlatHost64_eq`). -/
-@[inline] def ElemKernel.runFlatHost64 {out : Ty} (k : ElemKernel out) (c : Host.Code k.toKernel R)
-    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) :
-    Tensor R (Fin (axesSize gdims * out.outWidth)) :=
-  c.run64 params ins gdims (Tensor.ofFn fun _ => 0)
-    (ElemKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) gdims _)
-
-namespace Host
-
 /-! ### The codes of the tiles -/
 
-/-- **One size of tile with its compiled kernels** at the scalar `R`: `gemmTile tm tn` and `untileA tm tn`. -/
+/-- **One size of tile with its compiled kernel** at the scalar `R`: `gemmTileC tm tn`. -/
 structure Tile (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The rows of a tile. -/
@@ -137,9 +123,7 @@ structure Tile (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [Sm
   /-- A tile has a column. -/
   tn_pos : 0 < tn
   /-- The compiled tiles. -/
-  tile : Code (gemmTile tm tn).toKernel R
-  /-- The compiled matrix from the tiles. -/
-  untile : Code (untileA tm tn).toKernel R
+  code : Code (gemmTileC tm tn) R
 
 /-- A matrix of `I x J` has room for a tile. -/
 def Tile.fits (T : Tile R) (I J : Nat) : Bool := decide (T.tm ≤ I) && decide (T.tn ≤ J)
@@ -171,20 +155,20 @@ def TileCodes.pick (L : TileCodes R) (I J : Nat) : Option (Tile R) :=
 /-- **The compiled code of the fast matrix product at `Float32`**: tiles of `8 x 48` and `4 x 16` for a CPU with
 AVX-512, of `6 x 16` otherwise. -/
 def tiles32 : TileCodes Float32 where
-  wide := gemmTile8x48.cpu ()
-  big := { tm := 8, tn := 48, tm_pos := by decide, tn_pos := by decide, tile := gemmTile8x48.host32, untile := untileA8x48.host32 }
-  small := { tm := 4, tn := 16, tm_pos := by decide, tn_pos := by decide, tile := gemmTile4x16.host32, untile := untileA4x16.host32 }
-  narrow := { tm := 6, tn := 16, tm_pos := by decide, tn_pos := by decide, tile := gemmTile6x16.host32, untile := untileA6x16.host32 }
+  wide := gemmTileC8x48.cpu ()
+  big := { tm := 8, tn := 48, tm_pos := by decide, tn_pos := by decide, code := gemmTileC8x48.host32 }
+  small := { tm := 4, tn := 16, tm_pos := by decide, tn_pos := by decide, code := gemmTileC4x16.host32 }
+  narrow := { tm := 6, tn := 16, tm_pos := by decide, tn_pos := by decide, code := gemmTileC6x16.host32 }
   entry := gemmEntryA.host32
   lib := codes32
 
 /-- **The compiled code of the fast matrix product at `Float64`**: tiles of `8 x 24` and `4 x 8` for a CPU with
 AVX-512, of `6 x 8` otherwise. -/
 def tiles64 : TileCodes Float64 where
-  wide := gemmTile8x24.cpu ()
-  big := { tm := 8, tn := 24, tm_pos := by decide, tn_pos := by decide, tile := gemmTile8x24.host64, untile := untileA8x24.host64 }
-  small := { tm := 4, tn := 8, tm_pos := by decide, tn_pos := by decide, tile := gemmTile4x8.host64, untile := untileA4x8.host64 }
-  narrow := { tm := 6, tn := 8, tm_pos := by decide, tn_pos := by decide, tile := gemmTile6x8.host64, untile := untileA6x8.host64 }
+  wide := gemmTileC8x24.cpu ()
+  big := { tm := 8, tn := 24, tm_pos := by decide, tn_pos := by decide, code := gemmTileC8x24.host64 }
+  small := { tm := 4, tn := 8, tm_pos := by decide, tn_pos := by decide, code := gemmTileC4x8.host64 }
+  narrow := { tm := 6, tn := 8, tm_pos := by decide, tn_pos := by decide, code := gemmTileC6x8.host64 }
   entry := gemmEntryA.host64
   lib := codes64
 
@@ -194,17 +178,12 @@ namespace Ops
 
 variable {q : Rank} {shape : Shape q}
 
-/-- `Gemm.tiles` with the compiled launch, by the C with 64-bit integers: the scalars of the tiles of the product
-of two row-major matrices. -/
-def tiles (T : Tile R) (I J K : Nat) (A B : AnyBuf R .real) :
-    Tensor R (Fin (axesSize [(I + T.tm - 1) / T.tm, (J + T.tn - 1) / T.tn] * (T.tm * T.tn))) :=
-  (gemmTile T.tm T.tn).runFlatHost64 T.tile ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ()))
-    [(I + T.tm - 1) / T.tm, (J + T.tn - 1) / T.tn]
-
-/-- `Gemm.tiled` with the compiled launches: **`alpha` times the product of two row-major matrices, by tiles**. -/
-def tiled (T : Tile R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin I × Fin J) :=
-  (untileA T.tm T.tn).runHost T.untile ((((J + T.tn - 1) / T.tn : Nat) : Int), (alpha, ()))
-    (AnyBuf.ofTensor (tiles T I J K A B), ()) (Fin I × Fin J)
+/-- `Gemm.tiledC` with the compiled launch, by the C with 64-bit integers: **`alpha` times the product of two
+row-major matrices, by tiles stored into the product**, the entry `(i, j)` at `i * J + j`. -/
+def tiledC (T : Tile R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin (I * J)) :=
+  T.code.run64 ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ()))
+    [(J + T.tn - 1) / T.tn, (I + T.tm - 1) / T.tm] (Tensor.ofFn fun _ => 0)
+    (Gemm.Lemmas.tileC_independent T.tm T.tn I J K _ _ alpha A.view B.view (I * J))
 
 /-- `Gemm.entries` with the compiled launch: **`alpha` times the product of two row-major matrices, entry by
 entry**. -/
@@ -235,13 +214,13 @@ def gemmNewTile (L : TileCodes R) {an bn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
     R^[(bs.prod (is.prod js)).numel] :=
   if hb : bs.numel = 1 then
-    (match L.pick is.numel js.numel with
-      | some T =>
-        Ops.tiled T is.numel js.numel ks.numel alpha (Ops.rowMajorBuf L.lib A amap) (Ops.rowMajorBuf L.lib B bmap)
-      | none =>
-        Ops.entries L.entry is.numel js.numel ks.numel alpha (Ops.rowMajorBuf L.lib A amap)
-          (Ops.rowMajorBuf L.lib B bmap)).reindex
-      (J := Fin (bs.prod (is.prod js)).numel) (numel_of_batch_one hb)
+    match L.pick is.numel js.numel with
+    | some T =>
+      (Ops.tiledC T is.numel js.numel ks.numel alpha (Ops.rowMajorBuf L.lib A amap)
+        (Ops.rowMajorBuf L.lib B bmap)).reindex (J := Fin (bs.prod (is.prod js)).numel) (numel_of_batch_one hb)
+    | none =>
+      (Ops.entries L.entry is.numel js.numel ks.numel alpha (Ops.rowMajorBuf L.lib A amap)
+        (Ops.rowMajorBuf L.lib B bmap)).reindex (J := Fin (bs.prod (is.prod js)).numel) (numel_of_batch_one hb)
   else
     gemmBatch.runHost L.lib.gemmBatch ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (alpha, ()))))
       (Ops.rowMajorBuf L.lib A amap, (Ops.rowMajorBuf L.lib B bmap, ())) (Fin (bs.prod (is.prod js)).numel)

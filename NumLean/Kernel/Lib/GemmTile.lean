@@ -1,42 +1,46 @@
 module
 
+public import NumLean.Kernel.IR.Steps
 public import NumLean.Kernel.Lib.Fma
+public import NumLean.Kernel.Lib.Update
 public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.Run.ElemKernel
+public import NumLean.Kernel.Run.Tensor
 
 /-!
 # The matrix product for a CPU: a tile of the result per work item
 
-Per-element kernels (no shared memory, one work item per group), written for one core of a CPU, where a work item
-is an iteration of a loop and its small-array locals are registers:
+Kernels without shared memory, one work item per group, written for one core of a CPU, where a work item is an
+iteration of a loop and its small-array locals are registers. A work item computes a `tm x tn` tile of `C = A B`:
+every entry is the terms `A[i, k] * B[k, j]` added in the order of `k`, from `0`, each by one fused multiply-add
+(the fold `Update.fmaSum`, which is the fold of `Gemm.entry` and of `gemmBatch`); the `tm tn` sums of a work item
+are independent chains, which a compiler computes side by side.
 
-* `gemmTile tm tn`: the work item `(gy, gx)` of a launch over the grid of tiles computes a `tm x tn` tile of
-  `C = A B` as its output element `real[tm, tn]`. Every entry is the terms `A[i, k] * B[k, j]` added in the order
-  of `k`, from `0`, each by one fused multiply-add (the fold `Update.fmaSum`, which is the fold of `Gemm.entry`
-  and of `gemmBatch`); the `tm tn` sums of a work item are independent chains, which a compiler computes side by
-  side.
-  **The tiles at the end overlap their neighbours**: the tile `(gy, gx)` starts at the row `min (gy tm) (I - tm)`
-  and the column `min (gx tn) (J - tn)`.
+**The tiles at the end overlap their neighbours**: the tile `(gy, gx)` starts at the row `min (gy tm) (I - tm)`
+and the column `min (gx tn) (J - tn)`.
 
-  ```
-  J = 10, tn = 4:   columns  0 1 2 3 4 5 6 7 8 9
-  tile 0                     x x x x
-  tile 1                             x x x x
-  tile 2 (moved inward)                  x x x x      the columns 6, 7 are computed twice: the same fold
-  ```
+```
+J = 10, tn = 4:   columns  0 1 2 3 4 5 6 7 8 9
+tile 0                     x x x x
+tile 1                             x x x x
+tile 2 (moved inward)                  x x x x      the columns 6, 7 are computed twice: the same fold
+```
 
-  So for `I ≥ tm` and `J ≥ tn` every load is inside its buffer for every extent (nothing is tested and nothing is
-  padded). A tile is the output element of its work item, so no two work items store to one location: the launch
-  is independent as every per-element launch is (`ElemKernel.Lemmas.independent_toKernel`), and the entries
-  computed twice sit in two tiles.
-* `untile tm tn`, `untileA tm tn`: the row-major matrix from the scalars of the tiles: the entry `(i, j)` is read
-  from the tile `(i / tm, j / tn)` at its position in that tile (`untileA`: times a factor).
-* `gemmEntry`, `gemmEntryA`: one entry per work item, for the matrices smaller than a tile.
-* `Gemm.tiled`, `Gemm.entries`: the launches on flat row-major operands.
+So for `I ≥ tm` and `J ≥ tn` every load is inside its buffer for every extent: nothing is tested and nothing is
+padded. A launch must be independent (`Kernel.Independent`: no two stores to one location, also of equal values),
+and the two kernels meet this in two ways:
 
-`gemmTile.start` is the specification side. The theorems are in `Lib/GemmTileLemmas.lean`, proved in
-`Lib/Internal/GemmTile.lean`. The launches on NumLean's layouts with compiled code are in
-`Kernel/Host/GemmFast.lean`.
+* **`gemmTileC tm tn`** (what the host runs): the tile stores into the row-major product the entries that no
+  tile before it has; a tile that is not moved inward stores all of them, without a test. One launch gives the
+  product, times `alpha`. The launch is `Gemm.tiledC` (`Lib/GemmTileRun.lean`).
+* `gemmTile tm tn` (the kernel of the CPU line, a per-element kernel): the tile is the output element of its work
+  item, so the overlapping tiles are different elements; a second launch (`untile`, `untileA`: times a factor)
+  reads the row-major matrix from the scalars of the tiles. The launches are `Gemm.tiles`, `Gemm.tiled`.
+* `gemmEntry`, `gemmEntryA`: one entry per work item, for the matrices smaller than a tile (`Gemm.entries`).
+
+`gemmTile.start`, `Gemm.tileCSig` and `Gemm.tileCStores` are the specification side. The theorems are in
+`Lib/GemmTileLemmas.lean`, proved in `Lib/Internal/GemmTile.lean`, `GemmTileC.lean` and `GemmTileRun.lean`. The
+launches on NumLean's layouts with compiled code are in `Kernel/Host/GemmFast.lean`.
 -/
 
 @[expose] public section
@@ -92,42 +96,89 @@ def gemmEntryA : ElemKernel .real :=
       acc := fma(A[i * K + k], B[k * J + j], acc)
     return alpha * acc
 
+/-- **The tile `(gy, gx)` of `alpha` times the product, stored into the row-major product**: the sums of
+`gemmTile`, and the stores of the entries of the tile that no tile before it on an axis has: the entry `(m, n)` of
+the tile is stored, at `(row0 + m) * J + (col0 + n)`, when `row0 + m ≥ gy tm` and `col0 + n ≥ gx tn`. A tile that
+is not moved inward stores all its entries (the first branch: stores without a test, which a C compiler writes as
+vectors). The grid of groups has the columns of tiles as its first axis (`groups [gx, gy]`: the launch is over
+`[⌈J / tn⌉, ⌈I / tm⌉]`), so that the tiles that follow one another read the same columns of `B`.
+
+```
+J = 10, tn = 4:   columns  0 1 2 3 4 5 6 7 8 9
+tile 0 stores              x x x x
+tile 1 stores                      x x x x
+tile 2 (moved inward)                  . . x x      computes 6 to 9, stores 8 and 9
+```
+
+So no two work items store to one location (`Gemm.Lemmas.tileC_independent`), every entry is stored
+(`Gemm.Lemmas.tileC_store_mem`), and for `I ≥ tm`, `J ≥ tn` every load and store is in bounds.
+
+Two choices in the text are for the analysis of the bounds (`Kernel.boundsWhen`), which keeps three bounds of a
+value, in the order of the program: the starts are written `min(I - tm, gy * tm)`, the bound by the extent first
+(the bound of the position of a store that holds for every extent is the one by the two extents); and the test
+of a tile that is not moved inward is written on the extents (`gy * tm ≤ I - tm`), not on the starts
+(`row0 == gy * tm`, which the analysis would read as a bound of `row0`). -/
+def gemmTileC (tm tn : Nat) : Kernel :=
+  kernel% (I J K : int) (alpha : real) [A, B] -> [C] items [_ty < 1, _tx < 1] groups [gx, gy] =>
+    let row0 := min(I - ↑(tm), gy * ↑(tm))
+    let col0 := min(J - ↑(tn), gx * ↑(tn))
+    let mut acc : real[tm, tn] := mat% _m in [0:tm], _n in [0:tn] => 0
+    for k in [0:K] do
+      acc := mat% m in [0:tm], n in [0:tn] => fma(A[(row0 + m) * K + k], B[k * J + (col0 + n)], acc[m, n])
+    if gy * ↑(tm) <= I - ↑(tm) && gx * ↑(tn) <= J - ↑(tn) then
+      for% m in [0:tm] do
+        for% n in [0:tn] do
+          C[(row0 + m) * J + (col0 + n)] := alpha * acc[m, n]
+    else
+      for% m in [0:tm] do
+        for% n in [0:tn] do
+          if row0 + m >= gy * ↑(tm) && col0 + n >= gx * ↑(tn) then
+            C[(row0 + m) * J + (col0 + n)] := alpha * acc[m, n]
+
+derive_steps gemmTileC
+
 /-- The first row (or column) of the tile number `a` of tiles of `t` along an axis of extent `ext`: `a t`, or
 `ext - t` for the last tile, which overlaps the one before it. The specification side of `gemmTile`. -/
 def gemmTile.start (ext t a : Nat) : Int :=
   if (ext : Int) - (t : Int) < (a : Int) * (t : Int) then (ext : Int) - (t : Int) else (a : Int) * (t : Int)
 
+/-- The signature of `gemmTileC`: `I`, `J`, `K`, `alpha`; `A` and `B`; `C`. -/
+abbrev Gemm.tileCSig : Sig :=
+  { params := [Ty.int, Ty.int, Ty.int, Ty.real], bufs := [Ty.real, Ty.real], outs := [Ty.real] }
+
+/-- **The stores of the tile `(gy, gx)` of `gemmTileC`**, as pairs of a position of the row-major product and a
+value: for every entry `(m, n)` of the tile that no tile before it has, `alpha` times the fused fold of the `K`
+terms `A[row0 + m, k] * B[k, col0 + n]`, at `(row0 + m) * J + (col0 + n)`. The specification side of `gemmTileC`
+(`Gemm.Lemmas.evalGroup_tileC`). -/
+def Gemm.tileCStores {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+    (tm tn I J K : Nat) (alpha : R) (A B : BufView R .real) (gy gx : Nat) : List (Int × R) :=
+  (List.finRange tm).flatMap fun m => (List.finRange tn).flatMap fun n =>
+    if (gy : Int) * (tm : Int) ≤ gemmTile.start I tm gy + (m.val : Int)
+        ∧ (gx : Int) * (tn : Int) ≤ gemmTile.start J tn gx + (n.val : Int) then
+      [((gemmTile.start I tm gy + (m.val : Int)) * (J : Int) + (gemmTile.start J tn gx + (n.val : Int)),
+        alpha * Update.fmaSum
+          (fun k => A.read ((gemmTile.start I tm gy + (m.val : Int)) * (K : Int) + (k : Int)))
+          (fun k => B.read ((k : Int) * (J : Int) + (gemmTile.start J tn gx + (n.val : Int)))) K)]
+    else []
+
 /-! ### The tiles that the host compiles
 
-Closed instances of `gemmTile` and `untileA`, for `@[kernel_extern]` (`Host/Lib/GemmTile.lean`). A tile is as many
-sums as a CPU keeps in registers: `8 x 48` scalars of `Float32` are 24 vectors of 512 bits, of the 32 registers;
-`6 x 16` are 12 vectors of 256 bits, of the 16. -/
+Closed instances of `gemmTileC`, for `@[kernel_extern]` (`Host/Lib/GemmTile.lean`). A tile is as many sums as a
+CPU keeps in registers: `8 x 48` scalars of `Float32` are 24 vectors of 512 bits, of the 32 registers; `6 x 16`
+are 12 vectors of 256 bits, of the 16. -/
 
 /-- Tiles of `8 x 48`: `Float32` in 512-bit vectors (three vectors a row). -/
-def gemmTile8x48 : ElemKernel (.mat 8 48) := gemmTile 8 48
+def gemmTileC8x48 : Kernel := gemmTileC 8 48
 /-- Tiles of `4 x 16`: `Float32` in 512-bit vectors, for the matrices without room for `8 x 48`. -/
-def gemmTile4x16 : ElemKernel (.mat 4 16) := gemmTile 4 16
+def gemmTileC4x16 : Kernel := gemmTileC 4 16
 /-- Tiles of `6 x 16`: `Float32` in 256-bit vectors. -/
-def gemmTile6x16 : ElemKernel (.mat 6 16) := gemmTile 6 16
+def gemmTileC6x16 : Kernel := gemmTileC 6 16
 /-- Tiles of `8 x 24`: `Float64` in 512-bit vectors (three vectors a row). -/
-def gemmTile8x24 : ElemKernel (.mat 8 24) := gemmTile 8 24
+def gemmTileC8x24 : Kernel := gemmTileC 8 24
 /-- Tiles of `4 x 8`: `Float64` in 512-bit vectors, for the matrices without room for `8 x 24`. -/
-def gemmTile4x8 : ElemKernel (.mat 4 8) := gemmTile 4 8
+def gemmTileC4x8 : Kernel := gemmTileC 4 8
 /-- Tiles of `6 x 8`: `Float64` in 256-bit vectors. -/
-def gemmTile6x8 : ElemKernel (.mat 6 8) := gemmTile 6 8
-
-/-- `untileA` for tiles of `8 x 48`. -/
-def untileA8x48 : ElemKernel .real := untileA 8 48
-/-- `untileA` for tiles of `4 x 16`. -/
-def untileA4x16 : ElemKernel .real := untileA 4 16
-/-- `untileA` for tiles of `6 x 16`. -/
-def untileA6x16 : ElemKernel .real := untileA 6 16
-/-- `untileA` for tiles of `8 x 24`. -/
-def untileA8x24 : ElemKernel .real := untileA 8 24
-/-- `untileA` for tiles of `4 x 8`. -/
-def untileA4x8 : ElemKernel .real := untileA 4 8
-/-- `untileA` for tiles of `6 x 8`. -/
-def untileA6x8 : ElemKernel .real := untileA 6 8
+def gemmTileC6x8 : Kernel := gemmTileC 6 8
 
 section
 

@@ -12,12 +12,10 @@ public import Tests.Kernel.Host.Util
 for 512-bit vectors and for 256-bit vectors both (the field `wide` set by hand; the build of a kernel that runs is
 still chosen by the CPU):
 
-* **the launches** of `gemmTile tm tn` (the scalars of the tiles) and of `untileA tm tn` for the six compiled
-  sizes of tile, each compared with the reference for every valid compiled code (32-bit and 64-bit integers, with
-  and without bounds tests): extents that are multiples of the tile and that are not (overlapping end tiles),
-  one tile exactly, `K = 0`. **The test of the launch of `gemmTile` must choose the code without bounds tests**
-  (the verdict `i32In`); the test of `untileA` chooses the code with bounds tests (the verdict `i32`: the analysis
-  does not bound the position in the tile of a quotient, see `Tests/Kernel/Lib/GemmTile.lean`);
+* **the launches** of `gemmTileC tm tn` (the tiles stored into the product) for the six compiled sizes of tile,
+  each compared with the reference for every valid compiled code (32-bit and 64-bit integers, with and without
+  bounds tests): extents that are multiples of the tile and that are not (overlapping end tiles), one tile
+  exactly, `K = 0`. **The test of the launch must choose the code without bounds tests** (the verdict `i32In`);
 * **`Host.gemmNewTile` against `Ops.gemmNewR`** through the interpreter, every scalar bit for bit: square and
   rectangular matrices, `1 x n`, `n x 1`, sizes below a tile, sizes that are not multiples of the tile, empty
   ones, groups of axes of ranks 1 and 2, a batch; the operands through row-major layouts (not gathered) and
@@ -39,20 +37,15 @@ section
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
   [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [TensorRingOps Rs R]
 
-/-- The two launches of the product by the tiles `Tl` of an `I x K` and a `K x J` matrix, each checked. -/
+/-- The launch of the product by the tiles `Tl` of an `I x K` and a `K x J` matrix, checked. -/
 def tileLaunches (T : Tally) (X : PrecOps R) (Tl : Host.Tile R) (I J K : Nat) : IO Unit := do
   let A : R^[I * K] := vec _ (g X 71)
   let B : R^[K * J] := vec _ (g X 72)
-  let GY := (I + Tl.tm - 1) / Tl.tm
-  let GX := (J + Tl.tn - 1) / Tl.tn
-  let name := s!"tiles {Tl.tm} x {Tl.tn} of ({I} x {K}) ({K} x {J})"
-  let init : R^[GY * GX * (Tl.tm * Tl.tn)] := vec _ fun _ => X.ofFloat 0
-  check T X s!"gemmTile, {name}" Tl.tile ((I : Int), ((J : Int), ((K : Int), ())))
-    (AnyBuf.ofTensor A, (AnyBuf.ofTensor B, ())) [GY, GX] init true (expect := some .i32In)
-  let Tt := Host.Ops.tiles Tl I J K (AnyBuf.ofTensor A) (AnyBuf.ofTensor B)
-  let init2 : R^[I * J] := vec _ fun _ => X.ofFloat 0
-  check T X s!"untileA, {name}" Tl.untile ((GX : Int), (X.ofFloat 0.731, ())) (AnyBuf.ofTensor Tt, ()) [I, J] init2
-    true (expect := some .i32)
+  let init : R^[I * J] := vec _ (g X 73)
+  check T X s!"gemmTileC, tiles {Tl.tm} x {Tl.tn} of ({I} x {K}) ({K} x {J})" Tl.code
+    ((I : Int), ((J : Int), ((K : Int), (X.ofFloat 0.731, ()))))
+    (AnyBuf.ofTensor A, (AnyBuf.ofTensor B, ())) [(J + Tl.tn - 1) / Tl.tn, (I + Tl.tm - 1) / Tl.tm] init true
+    (expect := some .i32In)
 
 /-- `Host.gemmNewTile` over four groups of axes, through row-major and column-major layouts of the operands,
 against `Ops.gemmNewR` through the interpreter and against NumLean's `tensorGemmNew` on exact data. -/
