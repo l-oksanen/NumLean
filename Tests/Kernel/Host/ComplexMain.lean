@@ -14,4 +14,5 @@ public section
 /-- Every test of the compiled complex kernels. -/
 def main : IO Unit := do
   NumLean.Tests.KernelLang.Host.runComplex
+  NumLean.Tests.KernelLang.Host.runComplexAuto
   unsafe NumLean.Tests.KernelLang.Host.runComplexInPlace

@@ -4,6 +4,7 @@ public import NumLean.Kernel.Complex.LibLemmas
 public import NumLean.Kernel.Complex.Ops
 public import NumLean.Kernel.Complex.Ops.Products
 public import NumLean.Kernel.Host.Front
+public import NumLean.Kernel.Host.GemmFast
 public import NumLean.Kernel.Host.Ops
 
 /-!
@@ -19,7 +20,8 @@ values).
 
 | `Complex/` | compiled form |
 |---|---|
-| `Cx.gather`, `Cx.outer` | `Host.Cx.gather L`, `Host.Cx.outer L` |
+| `Cx.gather` | `Host.Cx.gather L` (always a launch), `Host.Cx.rowMajor L` (no launch for a plain layout) |
+| `Cx.outer` | `Host.Cx.outer L` |
 | `Ops.cupdFlat`, `Ops.cupdK`, `Ops.cupdRow`, `Ops.cscatterOpt` | `Host.Ops.cupdFlat L`, `cupdK L`, `cupdRow L`, `cscatterOpt L` |
 | `Ops.caxpyR`, `Ops.cmulR`, `Ops.cscalR`, `Ops.caxpySelfR` | `Host.Ops.caxpyR L`, `cmulR L`, `cscalR L`, `caxpySelfR L` |
 | `Ops.cgerR` | `Host.Ops.cgerR L` |
@@ -30,6 +32,13 @@ values).
 **The numbers of a launch are computed once**: a launch through layouts takes its grid and its integer
 parameters from one normalisation of the axes (`Host.Ops.cupdWith`, `Host.Cx.gatherWith`, with the parameters
 built from a list, `Env.intsL`), as the real operations do.
+
+**An operand whose layout is row-major from position 0 and covers its storage is not gathered**
+(`Host.Cx.rowMajor`: `Layout.plain`, `Host/GemmFast.lean`, a walk over the strides; the operand itself is then
+the row-major buffer). Every operation that gathers an operand (`caxpySelfR`, `cdotR`, `csumR`, `cgerR`, the
+products) does it through `Host.Cx.rowMajor`: a product of whole row-major matrices, a dot product or a sum of
+whole vectors launch the kernel on the storage of their operands, and a transposed, strided or sliced operand
+costs one launch of `cgatherN` more.
 
 `Host.Family.runArrE` is the launch of a member of a family of per-element kernels of small arrays (the complex
 gather), which `Host/Front.lean` has for kernels of reals only.
@@ -97,6 +106,14 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   Cx.gatherWith L P xmap d rfl (Ops.layoutList d (Layout.offZ xmap) (Axes.strides ax 0))
     (Ops.Lemmas.layoutList_ints1 xmap)
 
+/-- **An operand as a row-major buffer of `real[2]`**: the operand itself when its layout is row-major from
+position `0` (`Layout.plain`) and covers its storage, else its entries gathered through the layout (one launch).
+The same tensor as `Cx.gather` (`Host.Cx.Lemmas.rowMajor_eq`). -/
+@[specialize] def Cx.rowMajor (L : CxCodes R) {n : Nat} (P : Tensor (SmallTensor R h(2)) (Fin n))
+    (xmap : Layout shape h(n)) : Tensor (SmallTensor R h(2)) (Fin shape.numel) :=
+  if h : Layout.plain xmap = true ∧ n = shape.numel then P.reindex (J := Fin shape.numel) h.2
+  else Cx.gather L P xmap
+
 /-- `Cx.outer` with the compiled launch: **the complex outer product of two row-major vectors, row-major**. -/
 @[specialize] def Cx.outer (L : CxCodes R) {I J : Nat} (alpha : SmallTensor R h(2))
     (u : Tensor (SmallTensor R h(2)) (Fin I)) (v : Tensor (SmallTensor R h(2)) (Fin J)) (N : Nat) :
@@ -123,13 +140,24 @@ namespace Ops
       exact Cx.Lemmas.cupdN_inPlace op _ a _ _ _ (axpyGrid xmap ymap) (m * 2))
 
 /-- `Ops.cupdFlat` with the compiled launch: **`ys[ymap t] := op(a, ys[ymap t], P[xmap t])` on complex entries,
-in place**, on the flat storage of `m` complex entries. The axes are normalised once. -/
+in place**, on the flat storage of `m` complex entries. The axes are normalised once, and not at all for a shape
+of one axis (its grid and its integers are read from the layouts: `Host.Ops.Lemmas.grid2_leaf`, `ints2_leaf`). -/
 @[specialize] def cupdFlat (L : CxCodes R) (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2))
     (P : Tensor (SmallTensor R h(2)) (Fin k)) (xmap : Layout shape h(n)) (ys : Tensor R (Fin (m * 2)))
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) : Tensor R (Fin (m * 2)) :=
-  let ax := axpyAxes xmap ymap
-  cupdWith L op a P xmap ys ymap hymap (gridOf shape.numel ax (axpyGrid xmap ymap).n_eq) rfl
-    ((Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)) rfl
+  match q, shape, xmap, ymap, hymap with
+  | _, .leaf e, xmap, ymap, hymap =>
+    if he : e = 1 then
+      cupdWith L op a P xmap ys ymap hymap (axpyGrid xmap ymap) rfl
+        ((Layout.offZ xmap :: Axes.strides (axpyAxes xmap ymap) 0) ++
+          (Layout.offZ ymap :: Axes.strides (axpyAxes xmap ymap) 1)) rfl
+    else
+      cupdWith L op a P xmap ys ymap hymap ⟨e, [e], rfl⟩ (Lemmas.grid2_leaf xmap ymap he)
+        [Layout.offZ xmap, stride1 xmap, Layout.offZ ymap, stride1 ymap] (Lemmas.ints2_leaf xmap ymap he)
+  | _, shape, xmap, ymap, hymap =>
+    let ax := axpyAxes xmap ymap
+    cupdWith L op a P xmap ys ymap hymap (gridOf shape.numel ax (axpyGrid xmap ymap).n_eq) rfl
+      ((Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)) rfl
 
 end Ops
 
@@ -188,19 +216,19 @@ in place. -/
 tensor**, the source gathered first. -/
 @[specialize] def caxpySelfR (L : CxCodes R) {n : Nat} (a : K) (data : Tensor K (Fin n))
     (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective) : Tensor K (Fin n) :=
-  cupdRow L .axpy a (Cx.gather L (Cx.toPairs data) srcMap) data dstMap hd
+  cupdRow L .axpy a (Cx.rowMajor L (Cx.toPairs data) srcMap) data dstMap hd
 
 /-- `Ops.cdotR` with the compiled launches: **the sesquilinear dot product `∑ star xs[xmap t] * ys[ymap t]`**. -/
 @[specialize] def cdotR (L : CxCodes R) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : K :=
   Cx.ofPair ((cdotK.runArrHost L.cdotK ((shape.numel : Int), ())
-    (AnyBuf.ofTensorArr (Cx.gather L (Cx.toPairs (R := R) xs) xmap),
-      (AnyBuf.ofTensorArr (Cx.gather L (Cx.toPairs (R := R) ys) ymap), ())) (Fin 1))[(0 : Fin 1)])
+    (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) xs) xmap),
+      (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) ys) ymap), ())) (Fin 1))[(0 : Fin 1)])
 
 /-- `Ops.csumR` with the compiled launches: **the sum of the entries a layout selects**. -/
 @[specialize] def csumR (L : CxCodes R) {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K :=
   Cx.ofPair ((csumK.runArrHost L.csumK ((shape.numel : Int), ())
-    (AnyBuf.ofTensorArr (Cx.gather L (Cx.toPairs (R := R) xs) xmap), ()) (Fin 1))[(0 : Fin 1)])
+    (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) xs) xmap), ()) (Fin 1))[(0 : Fin 1)])
 
 end Update
 
@@ -214,8 +242,8 @@ rank**, in place. -/
     (xmap : Layout rows h(xn)) (y : Tensor K (Fin yn)) (ymap : Layout cols h(yn)) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : Tensor K (Fin an) :=
   cupdRow L .add (RCOps.make 0 0)
-    (Cx.outer L (Cx.toPair alpha) (Cx.gather L (Cx.toPairs (R := R) x) xmap)
-      (Cx.gather L (Cx.toPairs (R := R) y) ymap) (rows.prod cols).numel) A amap ha
+    (Cx.outer L (Cx.toPair alpha) (Cx.rowMajor L (Cx.toPairs (R := R) x) xmap)
+      (Cx.rowMajor L (Cx.toPairs (R := R) y) ymap) (rows.prod cols).numel) A amap ha
 
 /-- `Ops.cgemvNewP` with the compiled launches: the fresh product `alpha * op(A) x` as a row-major buffer of
 `real[2]` over `rows`. -/
@@ -223,8 +251,8 @@ rank**, in place. -/
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
     Tensor (SmallTensor R h(2)) (Fin rows.numel) :=
   (cgemvK conjA).runArrHost (L.cgemvK conjA) ((cols.numel : Int), (Cx.toPair alpha, ()))
-    (AnyBuf.ofTensorArr (Cx.gather L (Cx.toPairs (R := R) A) amap),
-      (AnyBuf.ofTensorArr (Cx.gather L (Cx.toPairs (R := R) x) xmap), ())) (Fin rows.numel)
+    (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) A) amap),
+      (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) x) xmap), ())) (Fin rows.numel)
 
 /-- `Ops.cgemvNewR` with the compiled launches: **the fresh complex matrix-vector product `alpha * op(A) x`**,
 row-major over `rows`. -/
@@ -255,8 +283,8 @@ over `bs x (is x js)`. -/
     Tensor (SmallTensor R h(2)) (Fin (bs.prod (is.prod js)).numel) :=
   (cgemmK conjA conjB).runArrHost (L.cgemmK conjA conjB)
     ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (Cx.toPair alpha, ()))))
-    (AnyBuf.ofTensorArr (Cx.gather L (Cx.toPairs (R := R) A) amap),
-      (AnyBuf.ofTensorArr (Cx.gather L (Cx.toPairs (R := R) B) bmap), ())) (Fin (bs.prod (is.prod js)).numel)
+    (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) A) amap),
+      (AnyBuf.ofTensorArr (Cx.rowMajor L (Cx.toPairs (R := R) B) bmap), ())) (Fin (bs.prod (is.prod js)).numel)
 
 /-- `Ops.cgemmNewR` with the compiled launches: **the fresh batched complex matrix product
 `alpha * op(A[b]) op(B[b])`**, row-major over `bs x (is x js)`. -/

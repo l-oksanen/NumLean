@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Kernel.Host.ComplexAutoLemmas
 public import NumLean.Kernel.Host.ComplexRingLemmas
 
 /-!
@@ -56,5 +57,19 @@ info: 'NumLean.KernelLang.Host.Cx.Lemmas.lawfulRoundingComplexTensorRingOps64' d
  Quot.sound]
 -/
 #guard_msgs in #print axioms NumLean.KernelLang.Host.Cx.Lemmas.lawfulRoundingComplexTensorRingOps64
+
+/--
+info: 'NumLean.KernelLang.Host.Cx.Lemmas.tensorRingOpsAuto32_eq_generic' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms NumLean.KernelLang.Host.Cx.Lemmas.tensorRingOpsAuto32_eq_generic
+
+/--
+info: 'NumLean.KernelLang.Host.Cx.Lemmas.tensorRingOpsAuto64_eq_generic' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms NumLean.KernelLang.Host.Cx.Lemmas.tensorRingOpsAuto64_eq_generic
 
 end NumLean.Tests.KernelLang.Host

@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public import NumLean.Kernel.Host.ComplexRing
+public import NumLean.Kernel.Host.ComplexAuto
 public import Tests.Kernel.Host.Util
 
 /-!
@@ -25,6 +25,9 @@ representable (the equalities are of bits, with every rounding):
   through contiguous layouts (row-major, a contiguous slice) and strided ones (column-major, a slice with a
   stride), with every conjugation flag, with and without `beta`, without a batch and with one; and against the
   instance alone on larger operands (the interpreter is slow);
+* `runComplexAuto`: every method of `Host.Cx.tensorRingOpsAuto32` and `Host.Cx.tensorRingOpsAuto64` (the dispatch
+  by size of `Host/ComplexAuto.lean`) against the instance of the scalar, on operands below and above the
+  cutoffs;
 * `runComplexInPlace` (unsafe: it reads addresses): an update in place of a complex tensor that nothing else
   holds stores into its buffer, and one that is still held is not changed.
 
@@ -321,6 +324,15 @@ def runComplex : IO Unit := do
   cxAll T p64 Host.Cx.tensorRingOps64 (inferInstance : TensorRingOps (Buffer Complex64) Complex64)
     "Complex64, compiled/instance" true
   IO.println s!"host backend, complex: {← T.calls.get} calls of the eleven methods of Host.Cx.tensorRingOps32 and Host.Cx.tensorRingOps64 agree with the TensorRingOps instances of Complex32 (generic) and Complex64 (native C) bit for bit"
+
+/-- The structures by size against the instances of the host: operands below and above the cutoffs. -/
+def runComplexAuto : IO Unit := do
+  let T ← Tally.new
+  cxAll T p32 Host.Cx.tensorRingOpsAuto32 (inferInstance : TensorRingOps (Buffer Complex32) Complex32)
+    "Complex32, by size/instance" true
+  cxAll T p64 Host.Cx.tensorRingOpsAuto64 (inferInstance : TensorRingOps (Buffer Complex64) Complex64)
+    "Complex64, by size/instance" true
+  IO.println s!"host backend, complex: {← T.calls.get} calls of the eleven methods of Host.Cx.tensorRingOpsAuto32 and Host.Cx.tensorRingOpsAuto64 (the loops below the cutoffs, the compiled kernels from them on) agree with the TensorRingOps instances of Complex32 and Complex64 bit for bit"
 
 /-- **Updates in place of a complex tensor**: a tensor that nothing else holds is stored into; a tensor that is
 still held is not changed. -/
