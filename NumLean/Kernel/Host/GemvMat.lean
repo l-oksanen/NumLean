@@ -33,8 +33,17 @@ shapes that are not a matrix (`rows` or `cols` of another rank than one axis) th
 `Host.Ops.rowMajorBuf` of `Host/GemmFast.lean`); another layout of `x` is gathered first, as `Host.Ops.gemvRowsC`
 does.
 
-The launches run the C with 64-bit integers (`Host.Code.run64`, `Host.Family.run64`), from which the C compiler
-makes the `16` loads of a block of consecutive entries vector loads.
+The launches run the C with 64-bit integers, from which the C compiler makes the `16` loads of a block of
+consecutive entries vector loads. **The launches of a matrix ask the straight-line test of the launch**
+(`Host.Code.run64T`, over `Host.Compiled.runAt64T`): `Host.Code.run64` of `Host/GemmFast.lean` asks
+`Host.Plan.test` of the plan, which walks the polynomials of the plan at every launch; `Host.Compiled.test` is
+the same verdict (`Host.Compiled.Lemmas.test_eq`) by the code that `@[kernel_extern]` wrote for the kernel.
+Measured (`Float32`, the fresh product of a `16 x 16` matrix, one launch): 916 ns with the test of the plan,
+367 ns with the straight-line test. The launch of `gemvChunkN4` for other shapes is `Host.Family.run64`.
+
+`Host.Compiled.runAt64T` calls `Host.Compiled.store`, the trusted declaration of the backend
+(`Host/Compiled.lean`), exactly as `Host.Compiled.runAt64` does and inside the same stated assumption; it adds no
+trusted declaration.
 
 Each is equal to `Ops.gemvRowsC`, `Ops.gemvNewC`, `Ops.gemvC`, through any instance of `KernelOps R`
 (`Host.Ops.Lemmas.gemvRowsM_eq`, `gemvNewM_eq`, `gemvM_eq` in `Host/GemvMatLemmas.lean`). There are no theorems
@@ -74,6 +83,36 @@ def matCodes64 : MatCodes Float64 where
   gemvMatSet4 := gemvMatSet4.host64
   gemvMatSet4N := gemvMatSet4N.host64
 
+section
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R]
+
+/-- **The output number `o` of a launch of the compiled kernel, by the C with 64-bit integers, after the
+straight-line test of the launch**: `Host.Compiled.runAt64` (`Host/GemmFast.lean`) with the verdict of
+`Host.Compiled.test` (the straight-line code that `@[kernel_extern]` wrote for the kernel) in place of
+`Host.Plan.test` of the plan, which walks the polynomials of the plan at every launch. The two are the same
+verdict (`Host.Compiled.Lemmas.test_eq`), so this calls `Host.Compiled.store` as `runAt64` does: inside its
+stated assumption, the text with 64-bit integers for a launch whose integers fit 32 bits, with the flag
+`all_in` of the verdict. The same tensor (`Host.Compiled.Lemmas.runAt64T_eq`). -/
+def Compiled.runAt64T (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
+  match c.test params ins gdims o m with
+  | .semantics => c.slowAt params ins gdims o init
+  | .i32 => c.store .i64 o c.noAlias params ins gdims init
+  | .i32In => c.store .i64In o c.noAlias params ins gdims init
+  | v => c.store v o c.noAlias params ins gdims init
+
+/-- **The launch of the compiled kernel `k`, by the C with 64-bit integers, after the straight-line test of
+the launch**: `Kernel.run k` (`Host.Code.Lemmas.run64T_eq_run`). -/
+@[inline] def Code.run64T {k : Kernel} (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
+    (_h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) : Tensor R (Fin m) :=
+  match k, c, params, ins with
+  | _, ⟨c, rfl⟩, params, ins => c.runAt64T params ins gdims 0 init
+
+end
+
 namespace Ops
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
@@ -85,13 +124,13 @@ AVX-512 for consecutive memory, the code without it for other strides. -/
 def gemvRowsMat (M : MatCodes R) {I K an xn : Nat} (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf K)) h(an))
     (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) : R^[I] :=
   if Layout.matAC amap == 1 && Layout.vecS xmap == 1 then
-    M.gemvMatChunk4.run64
+    M.gemvMatChunk4.run64T
       ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
         (Layout.vecS xmap)) 5)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
       (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I)
   else
-    M.gemvMatChunk4N.run64
+    M.gemvMatChunk4N.run64T
       ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
         (Layout.vecS xmap)) 5)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
@@ -103,13 +142,13 @@ def gemvNewMat (M : MatCodes R) {I K an xn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf K)) h(an)) (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) :
     R^[I] :=
   if Layout.matAC amap == 1 && Layout.vecS xmap == 1 then
-    M.gemvMatSet4.run64
+    M.gemvMatSet4.run64T
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
         (Layout.offZ xmap) (Layout.vecS xmap)) 0 1 alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
       (Reduce.Lemmas.gemvMatSet_independent 4 _ _ 0 1 alpha _ _ I I fun g g' _ _ h => by omega)
   else
-    M.gemvMatSet4N.run64
+    M.gemvMatSet4N.run64T
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
         (Layout.offZ xmap) (Layout.vecS xmap)) 0 1 alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
@@ -121,13 +160,13 @@ def gemvSetMat (M : MatCodes R) {I K an xn yn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf K)) h(an)) (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (y : R^[yn])
     (ymap : Layout (.leaf I) h(yn)) (hy : ymap.Injective) : R^[yn] :=
   if Layout.matAC amap == 1 && Layout.vecS xmap == 1 then
-    M.gemvMatSet4.run64
+    M.gemvMatSet4.run64T
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
         (Layout.offZ xmap) (Layout.vecS xmap)) (Layout.offZ ymap) (Layout.vecS ymap) alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y
       (Reduce.Lemmas.gemvMatSet_independent 4 _ _ _ _ alpha _ _ I yn (Layout.Lemmas.vec_inj ymap hy))
   else
-    M.gemvMatSet4N.run64
+    M.gemvMatSet4N.run64T
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
         (Layout.offZ xmap) (Layout.vecS xmap)) (Layout.offZ ymap) (Layout.vecS ymap) alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y

@@ -11,6 +11,8 @@ The theorems about the operations of `Host/GemvMat.lean`, in the namespace `Host
 for any codes, is the operation in the order of the host of `Ops/ReduceChunk.lean`, through any instance of
 `KernelOps R`.
 
+* `Host.Compiled.Lemmas.runAt64T_eq`, `Host.Code.Lemmas.run64T_eq_run`: a launch by the C with 64-bit integers
+  after the straight-line test is the launch;
 * `gemvRowsMat_eq`, `gemvNewMat_eq`, `gemvSetMat_eq`: the compiled `gemvRowsMat`, `gemvNewMat`, `gemvSetMat` are
   `Ops.gemvRowsMat`, `Ops.gemvNewMat`, `Ops.gemvSetMat`;
 * `gemvRowsCB_eq`: the launch of `gemvChunkN4` on a buffer that is read as the gathered vector is
@@ -23,6 +25,41 @@ So the theorems of `Ops/ReduceChunkLemmas.lean` (the entries in every model, the
 -/
 
 @[expose] public section
+
+namespace NumLean.KernelLang.Host
+
+open NumLean.Tensor
+
+section
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R]
+
+/-- **The output number `o` of a launch by the C with 64-bit integers, after the straight-line test, is the
+reference.** -/
+theorem Compiled.Lemmas.runAt64T_eq (c : Compiled R) (params : Env R c.k.sig.params)
+    (ins : Ins R c.k.sig.bufs) (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m)) :
+    c.runAt64T params ins gdims o init = c.k.evalTensorAt params ins gdims o init := by
+  unfold Compiled.runAt64T
+  split
+  · exact Host.Lemmas.semantics_eq _
+  · rfl
+  · rfl
+  · rfl
+
+/-- **The launch of the compiled code of `k` by the C with 64-bit integers, after the straight-line test, is the
+launch of `k`**, through any instance of `KernelOps`. -/
+theorem Code.Lemmas.run64T_eq_run [KernelOps R] {k : Kernel} (c : Code k R) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
+    c.run64T params ins gdims init h = k.run params ins gdims init h := by
+  obtain ⟨c, rfl⟩ := c
+  exact (Compiled.Lemmas.runAt64T_eq c params ins gdims 0 init).trans
+    (KernelOps.run_eq c.k params ins gdims init h).symm
+
+end
+
+end NumLean.KernelLang.Host
 
 namespace NumLean.KernelLang.Host.Ops
 
@@ -37,8 +74,8 @@ theorem Lemmas.gemvRowsMat_eq (M : MatCodes R) {I K an xn : Nat} (A : R^[an])
     gemvRowsMat M A amap x xmap zero = KernelLang.Ops.gemvRowsMat A amap x xmap zero := by
   unfold gemvRowsMat
   split
-  · exact Code.Lemmas.run64_eq_run _ _ _ _ _ _
-  · exact Code.Lemmas.run64_eq_run M.gemvMatChunk4N _ _ _ _ _
+  · exact Code.Lemmas.run64T_eq_run _ _ _ _ _ _
+  · exact Code.Lemmas.run64T_eq_run M.gemvMatChunk4N _ _ _ _ _
 
 /-- The compiled `gemvNewMat` is `Ops.gemvNewMat`. -/
 theorem Lemmas.gemvNewMat_eq (M : MatCodes R) {I K an xn : Nat} (alpha : R) (A : R^[an])
@@ -46,8 +83,8 @@ theorem Lemmas.gemvNewMat_eq (M : MatCodes R) {I K an xn : Nat} (alpha : R) (A :
     gemvNewMat M alpha A amap x xmap zero = KernelLang.Ops.gemvNewMat alpha A amap x xmap zero := by
   unfold gemvNewMat
   split
-  · exact Code.Lemmas.run64_eq_run _ _ _ _ _ _
-  · exact Code.Lemmas.run64_eq_run M.gemvMatSet4N _ _ _ _ _
+  · exact Code.Lemmas.run64T_eq_run _ _ _ _ _ _
+  · exact Code.Lemmas.run64T_eq_run M.gemvMatSet4N _ _ _ _ _
 
 /-- The compiled `gemvSetMat` is `Ops.gemvSetMat`. -/
 theorem Lemmas.gemvSetMat_eq (M : MatCodes R) {I K an xn yn : Nat} (alpha : R) (A : R^[an])
@@ -56,8 +93,8 @@ theorem Lemmas.gemvSetMat_eq (M : MatCodes R) {I K an xn yn : Nat} (alpha : R) (
     gemvSetMat M alpha A amap x xmap y ymap hy = KernelLang.Ops.gemvSetMat alpha A amap x xmap y ymap hy := by
   unfold gemvSetMat
   split
-  · exact Code.Lemmas.run64_eq_run _ _ _ _ _ _
-  · exact Code.Lemmas.run64_eq_run M.gemvMatSet4N _ _ _ _ _
+  · exact Code.Lemmas.run64T_eq_run _ _ _ _ _ _
+  · exact Code.Lemmas.run64T_eq_run M.gemvMatSet4N _ _ _ _ _
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
