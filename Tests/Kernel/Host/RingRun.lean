@@ -165,6 +165,16 @@ def ringAll (T : Tally) (X : PrecOps R) (K : TensorRingOps Rs R) : IO Unit := do
 
 end
 
+/-! The reference of this file is NumLean's generic loops. They are named here, at a priority above the instances
+of the float scalars (`KernelLang.Host.tensorRingOpsAuto32`, `tensorRingOpsAuto64`: the dispatch between these
+loops and the compiled kernels), so that `TensorRingOps.…` below is the generic loop at every size. -/
+
+local instance (priority := high) genericLoops32 : NumLean.TensorRingOps (NumLean.Buffer Float32) Float32 :=
+  NumLean.instTensorRingOpsOfArrayType
+
+local instance (priority := high) genericLoops64 : NumLean.TensorRingOps (NumLean.Buffer Float) Float :=
+  NumLean.instTensorRingOpsOfArrayType
+
 /-- Every method of the two structures of the host against the generic instance. -/
 def runRing : IO Unit := do
   let T ← Tally.new

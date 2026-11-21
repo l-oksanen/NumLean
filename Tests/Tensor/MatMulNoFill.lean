@@ -33,17 +33,22 @@ open NumLean.Tests.Util
 
 /-! ### IR: one allocation, no fill pass
 
-The final IR of `matMul` at `Float64` (checked on the module that defines the wrapper, with
-`NumLean.CodegenCheck`), against a control with the formula of the previous implementation. -/
+The final IR of `matMul` at `Float64` through the generic loops (checked on the module that defines the wrapper,
+with `NumLean.CodegenCheck`), against a control with the formula of the previous implementation. The generic
+instance is named in both: at `Float64` instance search finds the dispatch between the generic loops and the
+compiled kernels, whose family also contains the launch of a kernel (with the bulk fill of its fresh output). -/
 
 section IR
 
 open NumLean.CodegenCheck
 
-/-- `A *ᵥ B` at `Float64`, with the sizes as arguments so that no constant is hoisted out of the
-function (a closed `emptyWithCapacity` would be a shared constant, copied by its first push). -/
+/-- `A *ᵥ B` at `Float64` **through NumLean's generic loops** (`instTensorRingOpsOfArrayType`, named: the instance
+of `Float64` is the dispatch between these loops and the compiled kernels, `KernelLang.Host.tensorRingOpsAuto64`,
+and this test is about the code of the loops), with the sizes as arguments so that no constant is hoisted out of
+the function (a closed `emptyWithCapacity` would be a shared constant, copied by its first push). -/
 @[noinline] def matMulF64 (n k m : Nat) (A : @& Float64^[n, k]) (B : @& Float64^[k, m]) :
     Float64^[n, m] :=
+  letI : TensorRingOps (Buffer Float64) Float64 := instTensorRingOpsOfArrayType
   A *ᵥ B
 
 /-- The control: the formula of the previous implementation, `tensorGemm … (some 0)` on
@@ -53,8 +58,8 @@ function (a closed `emptyWithCapacity` would be a shared constant, copied by its
   let amap := ((Layout.rowMajor h(n, k)).cast h(n, k) _).unitBatch
   let bmap := ((Layout.rowMajor h(k, m)).cast h(k, m) _).unitBatch
   let cmap := ((Layout.rowMajor h(n, m)).cast h(n, m) _).unitBatch
-  ofFlat (tensorGemm (Ks := Buffer Float) false false (1 : Float) (some 0)
-    A.flat amap B.flat bmap (Tensor.replicate (I := Fin (n * m * 1)) (0 : Float)) cmap
+  ofFlat ((instTensorRingOpsOfArrayType : TensorRingOps (Buffer Float) Float).tensorGemm false false (1 : Float)
+    (some 0) A.flat amap B.flat bmap (Tensor.replicate (I := Fin (n * m * 1)) (0 : Float)) cmap
     (by grind))
 
 run_meta do
@@ -92,6 +97,17 @@ run_meta do
     throwError "masterMatMulF64: unexpected ByteArray.emptyWithCapacity"
   assertIRHas ``masterMatMulF64 ["gemmBatchStrided", "gemmColsStrided"] (family := true)
     (boxed := false)
+
+/-- `A *ᵥ B` at `Float64` through the instance, as a user writes it. Declared after the checks above: the
+compiler shares the specialisations of equal terms, and the family of a declaration is found by name. -/
+@[noinline] def matMulInstF64 (n k m : Nat) (A : @& Float64^[n, k]) (B : @& Float64^[k, m]) :
+    Float64^[n, m] :=
+  A *ᵥ B
+
+run_meta do
+  -- 5. The instance: `A *ᵥ B` as a user writes it contains both branches of the dispatch, each specialised
+  -- into its family: the generic loops, and the product by tiles of the compiled kernels.
+  assertIRHas ``matMulInstF64 ["gemmBatchStrided", "gemmNewTile"] (family := true) (boxed := false)
 
 end IR
 

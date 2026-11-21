@@ -18,9 +18,11 @@ proves **every law of `LawfulTensorRingOps`** for it, for every complex scalar t
 in the float models too, because the kernels do the operations of the specification in its order and fuse
 nothing.
 
-Both are **definitions, not instances**: `Complex64` already has its `TensorRingOps` (the native one of
-`Interface/Host/Complex64/TensorAlgebra.lean`), and which one a program uses is the choice of the task that
-replaces it. To use them locally: `attribute [local instance] Cx.tensorRingOps`.
+Both are **definitions, not instances**: `Complex64` and `Complex32` have their `TensorRingOps` (the generic
+instance under the names of `Interface/Host/ComplexTensorAlgebra.lean`), and the code that runs for them is the
+dispatch `Host.Cx.tensorRingOpsAuto64`, `tensorRingOpsAuto32` over the compiled form of this structure
+(`Host/ComplexAuto.lean`, `Scalar/Model/Float.lean`). To use them locally:
+`attribute [local instance] Cx.tensorRingOps`.
 
 Proof obligation kept here: none (`Cx.lawfulTensorRingOps` is the theorem this file is for; its proofs are the
 `toVector_…` theorems of `Complex/Internal/`).

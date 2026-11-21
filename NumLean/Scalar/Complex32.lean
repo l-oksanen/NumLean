@@ -16,10 +16,11 @@ the arithmetic and `Axpy`.
 
 Elsewhere:
 * `HasDefaultFlatRepr Complex32 (Buffer Complex32)`: `Scalar/Complex32/Storage.lean`;
-* `ComplexModelOps Float32 Complex32 (Buffer Complex32)`: `Scalar/Model.lean`;
-* the native `TensorRingOps` at `Buffer Complex32`: `Interface/Host/Internal/Complex32/TensorAlgebra.lean`;
+* `ComplexModelOps Float32 Complex32 (Buffer Complex32)`: `Scalar/Model/Float.lean`;
+* `TensorRingOps` at `Buffer Complex32`: `Interface/Host/ComplexTensorAlgebra.lean` (the generic loops; the code
+  that runs is the dispatch over the compiled kernels, `Kernel/Host/ComplexAuto.lean`);
 * the C names `ComplexMapCNames.cComplex32` (a definition): `Internal/Complex32/CNames.lean`;
-* the rounding instances: `Rounding/Instances.lean`.
+* the rounding instances: `Rounding/ScalarInstances.lean` (the scalar), `Rounding/Instances.lean` (its tensors).
 -/
 
 @[expose] public section
@@ -37,7 +38,7 @@ attribute [ext] Complex32
 /-- Decimal literals: the real part is the `Float32` literal (fast, see
 `NumLean.Scalar.Internal.FastLiterals`), the imaginary part zero. This replaces Mathlib's
 `NNRatCast.toOfScientific` path (a `Rat` built with a gcd, then `Float64.ofRat`), so it is not
-definitionally equal to it. The rounding laws of `Complex32` are in `Rounding/Instances.lean`
+definitionally equal to it. The rounding laws of `Complex32` are in `Rounding/ScalarInstances.lean`
 (`LawfulRoundingRCOps`) and `Rounding/Instances.lean`
 (`LawfulRoundingComplexTensorRingOps`). -/
 instance (priority := high) instOfScientificComplex32 : OfScientific Complex32 :=

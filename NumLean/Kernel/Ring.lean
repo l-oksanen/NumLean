@@ -6,9 +6,11 @@ public import NumLean.Kernel.Ring.Internal.Exact
 public import NumLean.Kernel.Ring.Internal.Lawful
 public import NumLean.Kernel.Ring.Internal.Reduce
 public import NumLean.Kernel.Ring.Internal.ReduceBound
+public import NumLean.Kernel.Ring.Internal.ReduceChunk
 public import NumLean.Kernel.Ring.Internal.Rounding
 public import NumLean.Kernel.Ring.Internal.RoundingReduce
 public import NumLean.Kernel.Ring.ReduceBound
+public import NumLean.Kernel.Ring.ReduceChunkLemmas
 public import NumLean.Kernel.Ring.TensorRingOps
 public import NumLean.Kernel.Ring.TensorRingOpsLemmas
 

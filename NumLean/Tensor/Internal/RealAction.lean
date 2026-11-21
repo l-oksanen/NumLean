@@ -52,7 +52,7 @@ At `â„‚` the instances of Mathlib are used, never a second NumLean one: `SMul â„
 `Tests/Algebra/VectorSpaceDiamonds.lean`).
 
 These operations have no rounding law yet (the rounding laws of the complex scalars are
-`LawfulRoundingRCOps` in `Rounding/Instances.lean`); the agreement
+`LawfulRoundingRCOps` in `Rounding/ScalarInstances.lean`); the agreement
 with the route through the complex scalar is checked on finite data in
 `Tests/Scalar/RealOnComplexEval.lean` and `Tests/Tensor/Complex32Tensor.lean`. -/
 

@@ -5,13 +5,18 @@ public meta import NumLean
 public import Tests.Util
 public meta import Tests.Util
 
-/-! Native `Complex64` dot/GEMV/GEMM kernels (`c/complex64_tensor_ops.c`) against the `Vector`
+/-! The tensor algebra of `Complex64` that a program runs (the instance
+`instTensorRingOpsBufferComplex64`; in compiled code the dispatch `KernelLang.Host.Cx.tensorRingOpsAuto64`:
+NumLean's loops below the cutoffs, the compiled kernels from them on) against the `Vector`
 reference model (`NumLean.Vector.tensorDot/Gemv/Gemm`, the model of the `Lawful*` instances) and
 against the generic `USize` loops (`ArrayType.tensorDot/Gemv/Gemm` at `Buffer Complex64`).
+The cases "large" are above the cutoffs, so in the test program they run the compiled kernels. (Until the
+native C kernels of `dot`, `gemv` and `gemm` were retired this file compared those; the cases are the same,
+with the large ones added.)
 
 Tolerance: every real and imaginary component must satisfy
-`|native - reference| ≤ 4 ε max(|reference|, 1)` with `ε = 2⁻⁵²`.  The kernels evaluate in the
-reference order without FP contraction, so the observed difference is `0`; the maximum is
+`|instance - reference| ≤ 4 ε max(|reference|, 1)` with `ε = 2⁻⁵²`.  Both branches of the dispatch evaluate
+in the reference order without FP contraction, so the observed difference is `0`; the maximum is
 printed. -/
 
 @[expose] public section
@@ -45,7 +50,7 @@ def vecDiff {n : Nat} (got : Tensor Complex64 (Fin n)) (ref : _root_.Vector Comp
 
 def check (name : String) (diff : Float) : IO Unit := do
   unless diff ≤ 4.0 * eps do
-    throw <| IO.userError s!"Complex64 native kernel test failed: {name}, relative diff {diff}"
+    throw <| IO.userError s!"Complex64 tensor algebra test failed: {name}, relative diff {diff}"
 
 def alpha : Complex64 := ⟨0.5, -1.25⟩
 def beta : Complex64 := ⟨-0.75, 0.3⟩
@@ -53,7 +58,7 @@ def beta : Complex64 := ⟨-0.75, 0.3⟩
 def dotCase {r : Rank} {m n : Nat} {shape : Shape r} (name : String)
     (xs : Tensor Complex64 (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor Complex64 (Fin m)) (ymap : Layout shape h(m)) : IO Float := do
-  let native := Complex64.tensorDot xs xmap ys ymap
+  let native := TensorRingOps.tensorDot xs xmap ys ymap
   let ref := NumLean.Vector.tensorDot xs.toVector xmap ys.toVector ymap
   let impl := ArrayType.tensorDot xs xmap ys ymap
   let d := max (complexDiff native ref) (complexDiff native impl)
@@ -69,7 +74,7 @@ def gemvCase {an xn yn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (y : Tensor Complex64 (Fin yn)) (ymap : Layout rows h(yn))
     (hymap : ymap.Injective) (conjA : Bool := false) (bo : Option Complex64 := some beta) :
     IO Float := do
-  let native := Complex64.tensorGemv conjA alpha bo A amap x xmap y ymap hymap
+  let native := TensorRingOps.tensorGemv conjA alpha bo A amap x xmap y ymap hymap
   let ref := NumLean.Vector.tensorGemv conjA alpha bo A.toVector amap x.toVector xmap y.toVector ymap hymap
   let impl := ArrayType.tensorGemv conjA alpha bo A amap x xmap y ymap hymap
   let d := max (vecDiff native ref) (vecDiff native impl.toVector)
@@ -86,7 +91,7 @@ def gemmCase {an bn cn : Nat} {ri rj rk : Rank}
     (hcmap : cmap.Injective) (conjA conjB : Bool := false) (bo : Option Complex64 := some beta) :
     IO Float := do
   let hc := FinHTupleMap.Lemmas.injective_unitBatch hcmap
-  let native := Complex64.tensorGemm conjA conjB alpha bo A amap.unitBatch B bmap.unitBatch C
+  let native := TensorRingOps.tensorGemm conjA conjB alpha bo A amap.unitBatch B bmap.unitBatch C
     cmap.unitBatch hc
   let ref := NumLean.Vector.tensorGemm conjA conjB alpha bo A.toVector amap.unitBatch
     B.toVector bmap.unitBatch C.toVector cmap.unitBatch hc
@@ -96,12 +101,12 @@ def gemmCase {an bn cn : Nat} {ri rj rk : Rank}
   check s!"GEMM {name}" d
   return d
 
-/-- The kernel must not mutate a shared output buffer. -/
+/-- A shared output buffer must not be mutated. -/
 def sharedOutputUnchanged : Bool :=
   let A := mkVec 4 1
   let x := mkVec 2 2
   let y := mkVec 2 3
-  let y' := Complex64.tensorGemv false alpha (some beta) A (FinHTupleMap.rowMajorMap h(2, 2))
+  let y' := TensorRingOps.tensorGemv false alpha (some beta) A (FinHTupleMap.rowMajorMap h(2, 2))
     x (FinHTupleMap.rowMajorMap h(2)) y (FinHTupleMap.rowMajorMap h(2))
     (FinHTupleMap.Lemmas.injective_rowMajorMap _)
   vecDiff y (mkVec 2 3).toVector == 0 && vecDiff y' y.toVector != 0
@@ -177,7 +182,7 @@ def runKernels : IO Unit := do
     (mkVec 48 38) (FinHTupleMap.rowMajorMap (h(2, 4).prod h(3, 2)))
     (mkVec 36 39) (FinHTupleMap.rowMajorMap (h(2, 3).prod h(3, 2)))
     (FinHTupleMap.Lemmas.injective_rowMajorMap _))
-  -- more than 64 `k`: the packed panels of B are allocated, not on the stack
+  -- more than 64 `k`
   maxDiff := max maxDiff (← gemmCase "long k 3x70x9, transposed B"
     (mkVec 210 43) (FinHTupleMap.rowMajorMap h(3, 70))
     (mkVec 630 44) (FinHTupleMap.colMajorMap h(70, 9))
@@ -218,9 +223,34 @@ def runKernels : IO Unit := do
     (mkVec 21 76) (FinHTupleMap.rowMajorMap h(7, 3))
     (mkVec 15 77) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
     false false none)
+  -- above the cutoffs of `KernelLang.Host.Cx.cutoffs64`: the compiled kernels in a compiled program
+  maxDiff := max maxDiff (← dotCase "large contiguous 600"
+    (mkVec 600 80) (FinHTupleMap.rowMajorMap h(600)) (mkVec 600 81) (FinHTupleMap.rowMajorMap h(600)))
+  maxDiff := max maxDiff (← dotCase "large strided 600"
+    (mkVec 1800 82) (FinHTupleMap.strided1D (len := 600) 0 3 (by omega)) (mkVec 1200 83)
+    (FinHTupleMap.strided1D (len := 600) 0 2 (by omega)))
+  maxDiff := max maxDiff (← gemvCase "large square 48"
+    (mkVec (48 * 48) 84) (FinHTupleMap.rowMajorMap h(48, 48))
+    (mkVec 48 85) (FinHTupleMap.rowMajorMap h(48))
+    (mkVec 48 86) (FinHTupleMap.rowMajorMap h(48)) (FinHTupleMap.Lemmas.injective_rowMajorMap _))
+  maxDiff := max maxDiff (← gemvCase "large transposed 48, conjA, beta none"
+    (mkVec (48 * 48) 87) (FinHTupleMap.colMajorMap h(48, 48))
+    (mkVec 48 88) (FinHTupleMap.rowMajorMap h(48))
+    (mkVec 48 89) (FinHTupleMap.rowMajorMap h(48)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+    (conjA := true) (bo := none))
+  maxDiff := max maxDiff (← gemmCase "large square 14"
+    (mkVec 196 90) (FinHTupleMap.rowMajorMap h(14, 14))
+    (mkVec 196 91) (FinHTupleMap.rowMajorMap h(14, 14))
+    (mkVec 196 92) (FinHTupleMap.rowMajorMap h(14, 14)) (FinHTupleMap.Lemmas.injective_rowMajorMap _))
+  for (ca, cb) in [(true, false), (false, true), (true, true)] do
+    maxDiff := max maxDiff (← gemmCase s!"large conj {ca} {cb}, beta none, 12x20x16, transposed B"
+      (mkVec 240 93) (FinHTupleMap.rowMajorMap h(12, 20))
+      (mkVec 320 94) (FinHTupleMap.colMajorMap h(20, 16))
+      (mkVec 192 95) (FinHTupleMap.rowMajorMap h(12, 16)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+      ca cb none)
   unless sharedOutputUnchanged do
-    throw <| IO.userError "Complex64 native kernel test failed: shared output buffer was mutated"
-  IO.println s!"Complex64 native kernels: max relative diff {maxDiff} (bit-exact: {maxDiff == 0}), tolerance 4 * 2^-52"
+    throw <| IO.userError "Complex64 tensor algebra test failed: shared output buffer was mutated"
+  IO.println s!"Complex64 tensor algebra: max relative diff {maxDiff} (bit-exact: {maxDiff == 0}), tolerance 4 * 2^-52"
 
 def run : IO Unit := runKernels
 
@@ -266,7 +296,7 @@ def realCase (n : Nat) : IO Unit := do
     fail "a shared input was mutated"
   -- dot
   let dot := Complex64.realInner xs ys
-  let viaComplex := (Complex64.tensorDot xs lay ys lay).re
+  let viaComplex := (TensorRingOps.tensorDot xs lay ys lay).re
   unless componentDiff dot viaComplex ≤ 4.0 * eps * (n.toFloat + 1.0) do
     fail s!"dot against the complex route ({dot} vs {viaComplex})"
   let comp (v : Tensor Complex64 (Fin n)) (k : Nat) : Float :=

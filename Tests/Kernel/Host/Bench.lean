@@ -271,6 +271,16 @@ end
 
 end NumLean.Tests.KernelLang.Host.Bench
 
+/-! The reference of this file is NumLean's generic loops. They are named here, at a priority above the instances
+of the float scalars (`KernelLang.Host.tensorRingOpsAuto32`, `tensorRingOpsAuto64`: the dispatch between these
+loops and the compiled kernels), so that `TensorRingOps.…` below is the generic loop at every size. -/
+
+local instance (priority := high) genericLoops32 : NumLean.TensorRingOps (NumLean.Buffer Float32) Float32 :=
+  NumLean.instTensorRingOpsOfArrayType
+
+local instance (priority := high) genericLoops64 : NumLean.TensorRingOps (NumLean.Buffer Float) Float :=
+  NumLean.instTensorRingOpsOfArrayType
+
 open NumLean.Tests.KernelLang.Host.Bench in
 /-- The timing program. `overhead` as the second argument: the fixed cost of a launch only. -/
 def main (args : List String) : IO Unit := do

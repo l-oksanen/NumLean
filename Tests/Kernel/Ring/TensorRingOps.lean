@@ -190,6 +190,16 @@ def runAll (name : String) : IO Unit := do
 
 end
 
+/-! The reference of this file is NumLean's generic loops. They are named here, at a priority above the instances
+of the float scalars (`KernelLang.Host.tensorRingOpsAuto32`, `tensorRingOpsAuto64`: the dispatch between these
+loops and the compiled kernels), so that `TensorRingOps.…` below is the generic loop at every size. -/
+
+local instance (priority := high) genericLoops32 : NumLean.TensorRingOps (NumLean.Buffer Float32) Float32 :=
+  NumLean.instTensorRingOpsOfArrayType
+
+local instance (priority := high) genericLoops64 : NumLean.TensorRingOps (NumLean.Buffer Float) Float :=
+  NumLean.instTensorRingOpsOfArrayType
+
 /-- Every method, at `Float64` and at `Float32`. -/
 def run : IO Unit := do
   runAll Float64 (fun z => Float.ofInt z) (fun x => x.toBits) "Float64"

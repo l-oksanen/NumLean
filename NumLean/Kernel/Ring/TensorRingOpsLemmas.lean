@@ -4,7 +4,7 @@ public import NumLean.Kernel.Ring.TensorRingOps
 public import NumLean.Kernel.Ring.ReduceBound
 public import NumLean.Kernel.Ring.Internal.Exact
 public import NumLean.Kernel.Ring.Internal.Lawful
-public import NumLean.Rounding.Instances
+public import NumLean.Rounding.ScalarInstances
 
 /-!
 # `TensorRingOps` from the kernels: the laws

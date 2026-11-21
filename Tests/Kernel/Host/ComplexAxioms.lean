@@ -40,9 +40,11 @@ info: 'NumLean.KernelLang.Host.Cx.Lemmas.lawfulTensorRingOps64' depends on axiom
 #guard_msgs in #print axioms NumLean.KernelLang.Host.Cx.Lemmas.lawfulTensorRingOps64
 
 /--
-info: 'NumLean.KernelLang.Host.Cx.Lemmas.tensorRingOps64_eq_native' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Host.Cx.Lemmas.tensorRingOps64_eq_generic' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Host.Cx.Lemmas.tensorRingOps64_eq_native
+#guard_msgs in #print axioms NumLean.KernelLang.Host.Cx.Lemmas.tensorRingOps64_eq_generic
 
 /--
 info: 'NumLean.KernelLang.Host.Cx.Lemmas.lawfulRoundingComplexTensorRingOps32' depends on axioms: [propext,

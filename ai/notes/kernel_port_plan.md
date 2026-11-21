@@ -544,7 +544,7 @@ Streams (each a subagent; this section is updated as they report):
 | E | `Kernel/Host/`: `@[kernel_extern]` on the code generator | **done, first stage** (`d63e8591` … `356fec86`): `@[kernel_extern]`, the trusted statement `Host.Compiled.store`, 82+514 launches bit for bit. Open: no `KernelOps` instance at the floats, the remaining compiled operations, the speed of the reductions and of gemm |
 | F1 | `Kernel/Ring/`: `TensorRingOps` from `Ops/`, `LawfulRoundingTensorRingOps` for it | **done** (`378df1c2` … `57a457c8`); needs `AddZeroExact`, proved for IEEE floats |
 | F2 | `Kernel/Complex/`: complex scalars as `real[2]`, complex kernels and operations | **done** (`6ddae303` … `08fb718f`): `Cx.tensorRingOps`, lawful, unfused |
-| F3 | the instances of the four scalars on the host; `TensorKernelOps` from `MapExpr`; `TensorType`, `TensorScatterAddOps` | after E, F1, F2 |
+| F3 | the instances of the four scalars on the host; `TensorKernelOps` from `MapExpr`; `TensorType`, `TensorScatterAddOps` | **`TensorRingOps` done** (branch `kp-switch`, 2026-11-21): the dispatch is the tensor algebra of `Float32`, `Float64` (the instance) and of `Complex32`, `Complex64` (the code of the instance); see "The state after the switch" below. Not started: `TensorKernelOps` from `MapExpr`, `TensorType`, `TensorScatterAddOps` |
 | G | NumLeanOpenCL | stage 1 **done** (branch `kernel-port` `a7077ad`: builds, 39 test groups pass on the RTX 5070 Ti); stage 2 **done** (NumLeanOpenCL `9955e28`): `KernelOps (CL Float32/64)`, 23 kernel test groups on the device; findings in its `ai/notes/codegen_opencl_findings.md` |
 | H | NumLeanAD (forward mode first, then reverse) | **done**: forward mode and pattern reverse mode (NumLeanAD `d37618c`) |
 | I | benchmarks against OpenBLAS and cuBLAS, tuning | last |
@@ -574,3 +574,66 @@ this worktree, where several agents build at once.
 * PoCL faults with barriers under the `all_in` branch.
 * `Kernel.bound` gives `i64` for plain `Int32` index buffers and nothing for `int[d]` and the integer primitives.
 * The tokens `h(` and `hp(` shadow `h(x)`.
+
+### The state after the switch of the instances (2026-11-21)
+
+Streams A to F2, G (stages 1 and 2) and H are done as the table says; of F3 the tensor algebra is done.
+
+**What the tensor algebra of the four scalars is now.**
+
+* `Float32`, `Float64`: the instances `TensorRingOps (Buffer Float32) Float32`, `TensorRingOps (Buffer Float64) Float64`
+  are `KernelLang.Host.tensorRingOpsAuto32`, `tensorRingOpsAuto64` (`NumLean/Kernel/Host/Auto.lean`, made instances
+  there; default priority over the generic `instTensorRingOpsOfArrayType`). `RealModelOps Float64 (Buffer Float64)`
+  and its `Float32`, `Complex64`, `Complex32` relatives are in `NumLean/Scalar/Model/Float.lean` (above the kernel
+  language; `Scalar/Model.lean` keeps the classes and the instances of `ℝ`, `ℂ`). The rounding instances are
+  `Host.Lemmas.lawfulRoundingTensorRingOpsAuto64/32` (`Rounding/Instances.lean`; the scalar instances moved to
+  `Rounding/ScalarInstances.lean`, which the kernel language imports). Only the rounding law is promised.
+* `Complex32`, `Complex64`: the instances are the generic one under the names `instTensorRingOpsBufferComplex32`,
+  `instTensorRingOpsBufferComplex64` (`Interface/Host/ComplexTensorAlgebra.lean`), and the code that runs for them
+  is `Host.Cx.tensorRingOpsAuto32`, `tensorRingOpsAuto64`, attached by two `@[csimp]` theorems in
+  `Scalar/Model/Float.lean`. A swap and not an instance of its own, because the complex dispatch is equal to the
+  generic instance: the logical instance can stay below the kernel language, where every module sees the same
+  one (no diamond to guard, no proof or test changes), and only the code is replaced; for the reals no such
+  equality holds (the kernels fuse and reorder), so there the dispatch has to be the instance itself. The price:
+  a module that does not import `Scalar/Model/Float.lean` runs the loops (the same bits, slower).
+* **What the dispatch does**: the size of the call is compared first (below the threshold of the method the
+  generic loop runs, and the layout is not looked at); from it on, consecutive memory through a shape of one axis
+  or a matrix runs the compiled kernel (chunk reductions, launches on the operands, the product by tiles); strided
+  updates of one axis and the other layouts a kernel serves well run it from higher thresholds; the layouts a
+  kernel serves badly (strided sums and dot products, shapes of several axes that are not consecutive memory, a
+  batch of products) always run the generic loop. The complex dispatch is by size only.
+* **Under the interpreter of Lean every call runs the generic loops** (`Host.nativeCode`,
+  `NumLean/Kernel/Host/NativeCode.lean`: `false` under `#eval`, `true` in a compiled program; the constants
+  `X.cpu` of `@[kernel_extern (wide := …)]` are guarded by it). A compiled kernel is C inside the C of its module
+  and cannot be called there. So `#eval` and a compiled program may differ in the last bits of a `Float64` result
+  above the thresholds; both satisfy the rounding laws.
+* No module of `NumLean/` resolves the tensor algebra of a float by instance search below `Host/Auto.lean`
+  (it would get the generic instance): checked by a scan of the environment in
+  `Tests/Scalar/FloatTensorRingOpsDiamonds.lean`, with the `with_reducible_and_instances rfl` checks of the
+  instance, the parent of the model and the structure of the rounding instance.
+* Retired: the native C of the complex `dot`, `gemv`, `gemm` (`c/complex64_tensor_ops.c` keeps `realScal`,
+  `realAxpy`, `realDot`, the real action on `Complex64` tensors; the plain Lean loops are equal for `scal` and
+  `inner` and 15 to 20 % slower for `axpy`, so the C file, `libNumLeanNative` and the lakefile block stay).
+
+**Open.**
+
+* **The device replacement is not at parity**: the instances of `CL Float32/64` on the GPU (NumLeanOpenCL) still
+  need the launch counts and the kernels of the host work (in progress on a branch of its own: `Kernel/Ops/**`,
+  `Ring/TensorRingOps*`, `Lib/**`).
+* **Complex lanes** (`Kernel/Complex/**Lanes*`, `Cx.tensorRingOpsLanes`): in progress; not yet what the complex
+  dispatch runs.
+* **`gemv` and `gemm` as launches on the operands**: their launches still read tuples (two to four launches per
+  call, 0.25 to 0.7 us), which is why their thresholds are high.
+* **Fresh outputs are filled before they are stored into** (`Host.Compiled.zeroT`, one bulk fill): a launch
+  without initial contents (`Covers`) is not done.
+* **The 32-bit index text of `Codegen`** computes an index with the wrap of the semantics and is not vectorised;
+  the host runs the 64-bit text (`ai/notes/kernel_host_benchmarks.md`).
+* **The tokens `h(` and `hp(`** shadow `h(x)`.
+* The real action on `Complex64` tensors by kernels (`cscale`/`cupdN` or the real kernels on the flat storage),
+  which would remove the last C file; `TensorKernelOps` from `MapExpr`, `TensorType`, `TensorScatterAddOps` from
+  kernels; the two-sided add-zero law as a field of `LawfulRoundingROps` in the place of the hypotheses
+  `AddZeroExact` (every instance can prove it: `ofIEEEBinary`, the exact models, the device scalars by transfer;
+  not done here because it changes the signatures of `Ring/TensorRingOpsLemmas.lean` and `Ring/Internal/**`, which
+  another branch is editing).
+* `Tests.lean` imports every test module that has no `main` of its own, but its `main` does not yet call
+  `runRing`, `runComplex`, `runGemmTile`, `runChunk` (`Tests/Kernel/Host/run.sh` runs them).

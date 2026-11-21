@@ -16,10 +16,10 @@ halves, `tensorScal`, `tensorMul`), matrices `n x n` for `n = 16, 64, 288, 1000`
 structure (the columns of `vecs32`, `vecs64`, `mats32`, `mats64`):
 
 * `compiled`: `Host.Cx.tensorRingOps32`, `Host.Cx.tensorRingOps64` (the compiled complex kernels);
-* `instance`: the `TensorRingOps` instance of the scalar (`Complex32`: NumLean's generic loops; `Complex64`: the
-  native C of `c/complex64_tensor_ops.c` for `dot`, `gemv`, `gemm`, the generic loops for the rest);
-* `auto`: `Host.Cx.tensorRingOpsAuto32`, `Host.Cx.tensorRingOpsAuto64` (the instance below the cutoffs of
-  `Host/ComplexAuto.lean`, the compiled kernels from them on).
+* `loops`: NumLean's generic loops, named (`instTensorRingOpsOfArrayType`);
+* `instance`: the `TensorRingOps` instance of the scalar, found by instance search: what user code runs. Its code
+  is `Host.Cx.tensorRingOpsAuto32`, `Host.Cx.tensorRingOpsAuto64` (the loops below the cutoffs of
+  `Host/ComplexAuto.lean`, the compiled kernels from them on; `@[csimp]`, `Scalar/Model/Float.lean`).
 
 Every number is the best of `REPS` measurements (default 5; at most 2 for a call of more than `10^8` complex
 operations); a measurement of a small size is the time of a loop of calls divided by their number. An update in
@@ -198,30 +198,30 @@ def sc64 : Sc Float64 Complex64 := { name := "Complex64", ofFloat := id, toFloat
 /-- The methods on vectors at `Complex32`: one column per structure. -/
 def vecs32 (reps n : Nat) : IO Unit := do
   let c ← vecs sc32 (A := Host.Cx.tensorRingOps32) reps n
-  let i ← vecs sc32 (A := (inferInstance : TensorRingOps (Buffer Complex32) Complex32)) reps n
-  let a ← vecs sc32 (A := Host.Cx.tensorRingOpsAuto32) reps n
-  table sc32 vecNames n [("compiled", c), ("instance", i), ("auto", a)]
+  let i ← vecs sc32 (A := (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex32) Complex32)) reps n
+  let a ← vecs sc32 (A := (inferInstance : TensorRingOps (Buffer Complex32) Complex32)) reps n
+  table sc32 vecNames n [("compiled", c), ("loops", i), ("instance", a)]
 
 /-- The methods on vectors at `Complex64`: one column per structure. -/
 def vecs64 (reps n : Nat) : IO Unit := do
   let c ← vecs sc64 (A := Host.Cx.tensorRingOps64) reps n
-  let i ← vecs sc64 (A := (inferInstance : TensorRingOps (Buffer Complex64) Complex64)) reps n
-  let a ← vecs sc64 (A := Host.Cx.tensorRingOpsAuto64) reps n
-  table sc64 vecNames n [("compiled", c), ("instance", i), ("auto", a)]
+  let i ← vecs sc64 (A := (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex64) Complex64)) reps n
+  let a ← vecs sc64 (A := (inferInstance : TensorRingOps (Buffer Complex64) Complex64)) reps n
+  table sc64 vecNames n [("compiled", c), ("loops", i), ("instance", a)]
 
 /-- The methods on matrices at `Complex32`: one column per structure. -/
 def mats32 (reps n : Nat) : IO Unit := do
   let c ← mats sc32 (A := Host.Cx.tensorRingOps32) reps n
-  let i ← mats sc32 (A := (inferInstance : TensorRingOps (Buffer Complex32) Complex32)) reps n
-  let a ← mats sc32 (A := Host.Cx.tensorRingOpsAuto32) reps n
-  table sc32 matNames n [("compiled", c), ("instance", i), ("auto", a)]
+  let i ← mats sc32 (A := (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex32) Complex32)) reps n
+  let a ← mats sc32 (A := (inferInstance : TensorRingOps (Buffer Complex32) Complex32)) reps n
+  table sc32 matNames n [("compiled", c), ("loops", i), ("instance", a)]
 
 /-- The methods on matrices at `Complex64`: one column per structure. -/
 def mats64 (reps n : Nat) : IO Unit := do
   let c ← mats sc64 (A := Host.Cx.tensorRingOps64) reps n
-  let i ← mats sc64 (A := (inferInstance : TensorRingOps (Buffer Complex64) Complex64)) reps n
-  let a ← mats sc64 (A := Host.Cx.tensorRingOpsAuto64) reps n
-  table sc64 matNames n [("compiled", c), ("instance", i), ("auto", a)]
+  let i ← mats sc64 (A := (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex64) Complex64)) reps n
+  let a ← mats sc64 (A := (inferInstance : TensorRingOps (Buffer Complex64) Complex64)) reps n
+  table sc64 matNames n [("compiled", c), ("loops", i), ("instance", a)]
 
 end NumLean.Tests.KernelLang.Host.ComplexBench
 

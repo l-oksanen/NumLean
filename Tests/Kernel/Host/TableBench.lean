@@ -17,10 +17,11 @@ Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.TableBench [REPS] [key=v
 **What is measured.** The time of one call of every method of `TensorRingOps`, for `Float32` on `Buffer Float32`
 and `Float64` on `Buffer Float64`, by three implementations:
 
-* `generic`: the instance that instance resolution finds (NumLean's Lean loops);
+* `generic`: `instTensorRingOpsOfArrayType`, named (NumLean's Lean loops);
 * `compiled`: `Host.tensorRingOps32`, `Host.tensorRingOps64` (every call launches a compiled kernel);
-* `auto`: `Host.tensorRingOpsAuto32`, `Host.tensorRingOpsAuto64` (the generic loop below a threshold per method,
-  the compiled kernel from it on).
+* `auto`: **the instance that instance resolution finds**, which is `Host.tensorRingOpsAuto32`,
+  `Host.tensorRingOpsAuto64` (the generic loop below a threshold per method, the compiled kernel from it on):
+  what user code at `Float32` and `Float64` runs.
 
 **Sizes.** Vectors (`sum`, `dot`, `axpy`, `axpySelf`, `scal`, `mul`): `n = 1, 4, 16, 64, 256, 1000, 10^4, 10^5,
 10^6, 10^7` entries. Matrices `n x n` (`gemv`, `gemvNew`, `ger`, `gemm`, `gemmNew`): `n = 4, 16, 64, 288, 1000,
@@ -285,20 +286,20 @@ end
 def stepAll (cfg : Config) (lay : String) (mat : Bool) (n : Nat) : IO Unit := do
   if sel cfg.precs "f32" then
     if sel cfg.impls "generic" then
-      step (R := Float32) ⟨cfg, lay, "f32", "generic"⟩ Float.toFloat32 Float32.toFloat mat n
+      step (R := Float32) (inst := instTensorRingOpsOfArrayType) ⟨cfg, lay, "f32", "generic"⟩
+        Float.toFloat32 Float32.toFloat mat n
     if sel cfg.impls "compiled" then
       step (inst := NumLean.KernelLang.Host.tensorRingOps32) ⟨cfg, lay, "f32", "compiled"⟩
         Float.toFloat32 Float32.toFloat mat n
     if sel cfg.impls "auto" then
-      step (inst := NumLean.KernelLang.Host.tensorRingOpsAuto32) ⟨cfg, lay, "f32", "auto"⟩
-        Float.toFloat32 Float32.toFloat mat n
+      step (R := Float32) ⟨cfg, lay, "f32", "auto"⟩ Float.toFloat32 Float32.toFloat mat n
   if sel cfg.precs "f64" then
     if sel cfg.impls "generic" then
-      step (R := Float64) ⟨cfg, lay, "f64", "generic"⟩ id id mat n
+      step (R := Float64) (inst := instTensorRingOpsOfArrayType) ⟨cfg, lay, "f64", "generic"⟩ id id mat n
     if sel cfg.impls "compiled" then
       step (inst := NumLean.KernelLang.Host.tensorRingOps64) ⟨cfg, lay, "f64", "compiled"⟩ id id mat n
     if sel cfg.impls "auto" then
-      step (inst := NumLean.KernelLang.Host.tensorRingOpsAuto64) ⟨cfg, lay, "f64", "auto"⟩ id id mat n
+      step (R := Float64) ⟨cfg, lay, "f64", "auto"⟩ id id mat n
 
 /-- The names of the operations on vectors. -/
 def vecNames : List String := ["sum", "dot", "axpy", "axpySelf", "scal", "mul"]

@@ -161,6 +161,8 @@ public import Tests.Kernel.Complex.Util
 public import Tests.Kernel.Complex.Update
 public import Tests.Kernel.Complex.Products
 public import Tests.Kernel.Complex.Instance
+public import Tests.Kernel.Complex.Lanes
+public import Tests.Kernel.Complex.LanesGemm
 public import Tests.Kernel.Host.Util
 public import Tests.Kernel.Host.Kernels
 public import Tests.Kernel.Host.Launch
@@ -172,6 +174,20 @@ public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Kernel.Host.AxpySelfGer
 public import Tests.Kernel.Host.GemvMatRun
 public import Tests.Kernel.Host.DirectIR
+public import Tests.Kernel.Host.NativeCode
+public import Tests.Kernel.Host.ComplexAxioms
+public import Tests.Kernel.Host.ComplexIR
+public import Tests.Kernel.Host.ComplexRun
+public import Tests.Kernel.Host.GemmTileAxioms
+public import Tests.Kernel.Host.GemmTile
+public import Tests.Kernel.Host.ReduceChunk
+public import Tests.Kernel.Host.RingRun
+public import Tests.Kernel.Host.TableLayouts
+public import Tests.Kernel.Lib.GemmTile
+public import Tests.Kernel.Machine.BoundAt
+public import Tests.Kernel.Machine.ReduceChunk
+public import Tests.Kernel.Ring.ReduceChunk
+public import Tests.Scalar.FloatTensorRingOpsDiamonds
 public import Tests.Tensor.LawfulRNorm
 public import Tests.Interface.LayoutWalkKernels
 public import Tests.Interface.SliceRangeOps
@@ -338,6 +354,7 @@ def main : IO Unit := do
   NumLean.Tests.Symmetry.run
   NumLean.Tests.Submatrix.run
   NumLean.Tests.Triangular.run
+  NumLean.Tests.KernelLang.Host.NativeCode.runNativeCode
   NumLean.Tests.KernelLang.Host.run
   NumLean.Tests.KernelLang.Host.runOps
   unsafe NumLean.Tests.KernelLang.Host.runInPlace

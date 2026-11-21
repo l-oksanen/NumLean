@@ -18,9 +18,10 @@ powers, scalar multiplications, `FieldOps`, `RCOps`, `ROps`, `Axpy`.
 
 Elsewhere:
 * `HasDefaultFlatRepr Float32 (Buffer Float32)`: `Scalar/Float32/Storage.lean`;
-* `RealModelOps Float32 (Buffer Float32)`: `Scalar/Model.lean`;
+* `RealModelOps Float32 (Buffer Float32)`: `Scalar/Model/Float.lean`; its tensor algebra `TensorRingOps (Buffer Float32) Float32` is
+  the dispatch between the generic loops and the compiled kernels, `Kernel/Host/Auto.lean`;
 * the C names `MapCNames.cFloat32` (a definition, not an instance): `Internal/Float32/CNames.lean`;
-* `LawfulRoundingROps Float32` and the headline values `u`, `η`: `Rounding/Instances.lean`;
+* `LawfulRoundingROps Float32` and the headline values `u`, `η`: `Rounding/ScalarInstances.lean`;
 * `IEEEBinary Float32`: `Rounding/Internal/Float32.lean`;
 * the fast literal instances (here) and their run-time code: `Internal/FastLiterals.lean`.
 -/

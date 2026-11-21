@@ -14,10 +14,11 @@ the arithmetic and `Axpy`.
 
 Elsewhere:
 * `HasDefaultFlatRepr Complex64 (Buffer Complex64)`: `Scalar/Complex64/Storage.lean`;
-* `ComplexModelOps Float64 Complex64 (Buffer Complex64)`: `Scalar/Model.lean`;
-* the native `TensorRingOps` at `Buffer Complex64`: `Interface/Host/Internal/Complex64/TensorAlgebra.lean`;
+* `ComplexModelOps Float64 Complex64 (Buffer Complex64)`: `Scalar/Model/Float.lean`;
+* `TensorRingOps` at `Buffer Complex64`: `Interface/Host/ComplexTensorAlgebra.lean` (the generic loops; the code
+  that runs is the dispatch over the compiled kernels, `Kernel/Host/ComplexAuto.lean`);
 * the C names `ComplexMapCNames.cComplex64` (a definition): `Internal/Complex64/CNames.lean`;
-* the rounding instances: `Rounding/Instances.lean`.
+* the rounding instances: `Rounding/ScalarInstances.lean` (the scalar), `Rounding/Instances.lean` (its tensors).
 -/
 
 @[expose] public section
@@ -33,7 +34,7 @@ structure Complex64 where
 /-- Decimal literals: the real part is the `Float64` literal (fast, see
 `NumLean.Scalar.Internal.FastLiterals`), the imaginary part zero. This replaces Mathlib's
 `NNRatCast.toOfScientific` path (a `Rat` built with a gcd, then `Float64.ofRat`), so it is not
-definitionally equal to it. The rounding laws of `Complex64` are in `Rounding/Instances.lean`
+definitionally equal to it. The rounding laws of `Complex64` are in `Rounding/ScalarInstances.lean`
 (`LawfulRoundingRCOps`) and `Rounding/Instances.lean`
 (`LawfulRoundingComplexTensorRingOps`). -/
 instance (priority := high) instOfScientificComplex64 : OfScientific Complex64 :=

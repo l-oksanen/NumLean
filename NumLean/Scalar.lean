@@ -2,10 +2,10 @@ module
 
 public import NumLean.Scalar.AdaptiveFloat
 public import NumLean.Scalar.AdaptiveFloat.InputRange
+public import NumLean.Scalar.AdaptiveFloat.Ops
 public import NumLean.Scalar.AdaptiveFloat.Spec
 public import NumLean.Scalar.AdaptiveFloat.Within
 public import NumLean.Scalar.AdaptiveFloatLemmas
-public import NumLean.Scalar.AdaptiveFloat.Ops
 public import NumLean.Scalar.Bridge.RCLike
 public import NumLean.Scalar.Complex32
 public import NumLean.Scalar.Complex32.Storage
@@ -33,13 +33,14 @@ public import NumLean.Scalar.Internal.Float32.CNames
 public import NumLean.Scalar.Internal.Float64.CNames
 public import NumLean.Scalar.Internal.FloatModel
 public import NumLean.Scalar.Model
+public import NumLean.Scalar.Model.Float
 public import NumLean.Scalar.RCOps
 public import NumLean.Scalar.RCOpsLemmas
 public import NumLean.Scalar.ROps
 public import NumLean.Scalar.ROpsLemmas
 public import NumLean.Scalar.Real
-public import NumLean.Scalar.RealLemmas
 public import NumLean.Scalar.Real.Storage
+public import NumLean.Scalar.RealLemmas
 public import NumLean.Scalar.ScalarOf
 public import NumLean.Scalar.ToReal
 public import NumLean.Scalar.ToRealLemmas

@@ -23,9 +23,9 @@ public import NumLean.Interface.Host.TensorScatter
 # `Float32` on host storage
 
 The default storage of tensors of `Float32`: packed `Buffer Float32`
-(`HasDefaultFlatRepr`), whose `TensorType`, `TensorRingOps` and `TensorScatterAddOps` are the generic
-`ArrayType` instances (natively accelerated where noted). The model instance `RealModelOps Float32 (Buffer Float32)`
-is declared in `Scalar/Model.lean`: it needs the tensor algebra, which needs this storage.
+(`HasDefaultFlatRepr`), whose `TensorType` and `TensorScatterAddOps` are the generic `ArrayType` instances; its
+`TensorRingOps` is the dispatch between the generic loops and the compiled kernels (`Kernel/Host/Auto.lean`). The model instance `RealModelOps Float32 (Buffer Float32)`
+is declared in `Scalar/Model/Float.lean`: it needs the tensor algebra, which needs this storage.
 -/
 
 @[expose] public section

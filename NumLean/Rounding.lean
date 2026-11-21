@@ -25,6 +25,7 @@ public import NumLean.Rounding.Internal.LogSumExp
 public import NumLean.Rounding.Internal.Norm
 public import NumLean.Rounding.Internal.Products
 public import NumLean.Rounding.Scalar
+public import NumLean.Rounding.ScalarInstances
 public import NumLean.Rounding.ScalarLemmas
 public import NumLean.Rounding.SmallTensorLemmas
 public import NumLean.Rounding.Tensor

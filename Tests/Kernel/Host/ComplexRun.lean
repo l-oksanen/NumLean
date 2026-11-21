@@ -364,20 +364,21 @@ def runComplex : IO Unit := do
   cxAll T p64 Host.Cx.tensorRingOps64 (Cx.tensorRingOps (R := Float64)) "Complex64, compiled/interpreter" false
   IO.println s!"host backend, complex: {← T.calls.get} calls of the eleven methods of Host.Cx.tensorRingOps32 and Host.Cx.tensorRingOps64 agree with the interpreter (Cx.tensorRingOps) bit for bit"
   let T ← Tally.new
-  cxAll T p32 Host.Cx.tensorRingOps32 (inferInstance : TensorRingOps (Buffer Complex32) Complex32)
-    "Complex32, compiled/instance" true
-  cxAll T p64 Host.Cx.tensorRingOps64 (inferInstance : TensorRingOps (Buffer Complex64) Complex64)
-    "Complex64, compiled/instance" true
-  IO.println s!"host backend, complex: {← T.calls.get} calls of the eleven methods of Host.Cx.tensorRingOps32 and Host.Cx.tensorRingOps64 agree with the TensorRingOps instances of Complex32 (generic) and Complex64 (native C) bit for bit"
+  cxAll T p32 Host.Cx.tensorRingOps32 (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex32) Complex32)
+    "Complex32, compiled/generic loops" true
+  cxAll T p64 Host.Cx.tensorRingOps64 (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex64) Complex64)
+    "Complex64, compiled/generic loops" true
+  IO.println s!"host backend, complex: {← T.calls.get} calls of the eleven methods of Host.Cx.tensorRingOps32 and Host.Cx.tensorRingOps64 agree with NumLean's generic loops (instTensorRingOpsOfArrayType, which the instances of Complex32 and Complex64 are for the logic) bit for bit"
 
-/-- The structures by size against the instances of the host: operands below and above the cutoffs. -/
+/-- The structures by size against NumLean's generic loops, named (in a compiled program the code of the instances
+of `Complex32` and `Complex64` is the structures by size themselves): operands below and above the cutoffs. -/
 def runComplexAuto : IO Unit := do
   let T ← Tally.new
-  cxAll T p32 Host.Cx.tensorRingOpsAuto32 (inferInstance : TensorRingOps (Buffer Complex32) Complex32)
-    "Complex32, by size/instance" true
-  cxAll T p64 Host.Cx.tensorRingOpsAuto64 (inferInstance : TensorRingOps (Buffer Complex64) Complex64)
-    "Complex64, by size/instance" true
-  IO.println s!"host backend, complex: {← T.calls.get} calls of the eleven methods of Host.Cx.tensorRingOpsAuto32 and Host.Cx.tensorRingOpsAuto64 (the loops below the cutoffs, the compiled kernels from them on) agree with the TensorRingOps instances of Complex32 and Complex64 bit for bit"
+  cxAll T p32 Host.Cx.tensorRingOpsAuto32 (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex32) Complex32)
+    "Complex32, by size/generic loops" true
+  cxAll T p64 Host.Cx.tensorRingOpsAuto64 (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex64) Complex64)
+    "Complex64, by size/generic loops" true
+  IO.println s!"host backend, complex: {← T.calls.get} calls of the eleven methods of Host.Cx.tensorRingOpsAuto32 and Host.Cx.tensorRingOpsAuto64 (the loops below the cutoffs, the compiled kernels from them on) agree with NumLean's generic loops (instTensorRingOpsOfArrayType) bit for bit"
 
 /-- **Updates in place of a complex tensor**: a tensor that nothing else holds is stored into; a tensor that is
 still held is not changed. -/
@@ -390,7 +391,7 @@ unsafe def runComplexInPlace : IO Unit := do
   let x : Complex64^[N] := cdat p64 N 71
   let y0 : Complex64^[N] := cdat p64 N 72
   let a : Complex64 := ⟨0.3, -0.7⟩
-  let want := TensorRingOps.tensorAxpy a x row y0 row hrow
+  let want := (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex64) Complex64).tensorAxpy a x row y0 row hrow
   -- a tensor of its own (built from `y0` by another expression: the compiler shares equal expressions)
   let y : Complex64^[N] := Tensor.ofFn fun i => y0[i]
   let addr := ptrAddrUnsafe y.data

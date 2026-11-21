@@ -8,6 +8,12 @@ public import NumLean.Kernel.Host.AxpySelf
 public import NumLean.Kernel.Host.AxpySelfLemmas
 public import NumLean.Kernel.Host.Compiled
 public import NumLean.Kernel.Host.CompiledLemmas
+public import NumLean.Kernel.Host.ComplexAuto
+public import NumLean.Kernel.Host.ComplexAutoLemmas
+public import NumLean.Kernel.Host.ComplexOps
+public import NumLean.Kernel.Host.ComplexOpsLemmas
+public import NumLean.Kernel.Host.ComplexRing
+public import NumLean.Kernel.Host.ComplexRingLemmas
 public import NumLean.Kernel.Host.Direct
 public import NumLean.Kernel.Host.DirectLemmas
 public import NumLean.Kernel.Host.Family
@@ -22,9 +28,16 @@ public import NumLean.Kernel.Host.GemvMat
 public import NumLean.Kernel.Host.GemvMatLemmas
 public import NumLean.Kernel.Host.GerRows
 public import NumLean.Kernel.Host.GerRowsLemmas
+public import NumLean.Kernel.Host.Internal.Auto
+public import NumLean.Kernel.Host.Internal.ComplexRing
+public import NumLean.Kernel.Host.Internal.GemmFast
+public import NumLean.Kernel.Host.Internal.NativeCode
+public import NumLean.Kernel.Host.Internal.Ring
 public import NumLean.Kernel.Host.Internal.Test
 public import NumLean.Kernel.Host.Lib
 public import NumLean.Kernel.Host.Lib.AxpySelf
+public import NumLean.Kernel.Host.Lib.Complex
+public import NumLean.Kernel.Host.Lib.ComplexStrip
 public import NumLean.Kernel.Host.Lib.Direct
 public import NumLean.Kernel.Host.Lib.Gemm
 public import NumLean.Kernel.Host.Lib.GemmTile
@@ -33,6 +46,7 @@ public import NumLean.Kernel.Host.Lib.GerRows
 public import NumLean.Kernel.Host.Lib.Reduce
 public import NumLean.Kernel.Host.Lib.ReduceChunk
 public import NumLean.Kernel.Host.Lib.Update
+public import NumLean.Kernel.Host.NativeCode
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.OpsLemmas
 public import NumLean.Kernel.Host.ReduceFast
@@ -41,6 +55,7 @@ public import NumLean.Kernel.Host.Ring
 public import NumLean.Kernel.Host.RingLemmas
 public import NumLean.Kernel.Host.Test
 public import NumLean.Kernel.Host.TestLemmas
+public import NumLean.Kernel.Host.TestText
 public import NumLean.Kernel.Host.Text
 
 /-!

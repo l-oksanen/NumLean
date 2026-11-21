@@ -1,8 +1,8 @@
 module
 
-public import NumLean.Interface.Host.Complex64.TensorAlgebra
 public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Kernel.Host.ComplexRing
+public import NumLean.Kernel.Host.NativeCode
 
 /-!
 # `TensorRingOps` of a complex scalar on the host, by size: the loops for small operands, the compiled kernels for large ones
@@ -17,21 +17,24 @@ something to vectorise. So the structure for a program chooses per call:
   `tensorGemvNew` and `tensorGer`, `bs.numel * is.numel * js.numel * ks.numel` for `tensorGemm` and
   `tensorGemmNew`. A matrix product also needs `gemmCols` columns for the compiled kernel, and a matrix-vector
   product `gemvRows` rows;
-* `Host.Cx.choose c small big : TensorRingOps Ks K`: every method is the method of `small` below the cutoff and
-  the method of `big` from it on;
+* `Host.Cx.choose on c small big : TensorRingOps Ks K`: every method is the method of `small` below the cutoff
+  (and always when `on` is `false`) and the method of `big` from it on;
 * `Host.Cx.cutoffs32`, `Host.Cx.cutoffs64`: the cutoffs measured on the host (`Tests/Kernel/Host/ComplexBench.lean`);
-* `Host.Cx.tensorRingOpsAuto32 : TensorRingOps (Buffer Complex32) Complex32`: NumLean's generic loops below the
-  cutoffs, `Host.Cx.tensorRingOps32` from them on;
-* `Host.Cx.tensorRingOpsAuto64 : TensorRingOps (Buffer Complex64) Complex64`: the present instance of
-  `Complex64` (the generic loops, and the native C for `dot`, `gemv`, `gemm`) below the cutoffs,
-  `Host.Cx.tensorRingOps64` from them on.
+* `Host.Cx.tensorRingOpsAuto32 : TensorRingOps (Buffer Complex32) Complex32` and
+  `Host.Cx.tensorRingOpsAuto64 : TensorRingOps (Buffer Complex64) Complex64`: NumLean's generic loops below the
+  cutoffs, `Host.Cx.tensorRingOps32` and `Host.Cx.tensorRingOps64` from them on; `on` is `Host.nativeCode`
+  (`Host/NativeCode.lean`), so **under the interpreter of Lean** (`#eval`), where a compiled kernel cannot be
+  called, every call runs the loops.
 
 **The choice changes no bit**: both branches compute the `Vector` specification of the method (the compiled
 kernels are lawful, `Host.Cx.Lemmas.lawfulTensorRingOps`), so the two structures are NumLean's generic instance
 (`Host.Cx.Lemmas.tensorRingOpsAuto32_eq_generic`, `tensorRingOpsAuto64_eq_generic`, in
 `Host/ComplexAutoLemmas.lean`), whatever the cutoffs.
 
-They are definitions, not instances. There are no theorems here.
+They are definitions, not instances: the instances of the two scalars are `instTensorRingOpsBufferComplex32`
+and `instTensorRingOpsBufferComplex64` (`Interface/Host/ComplexTensorAlgebra.lean`, the generic instance under
+two names), and **these structures are the code that runs for them** in every module that imports
+`Scalar/Model/Float.lean` (the `@[csimp]` theorems there). There are no theorems here.
 -/
 
 @[expose] public section
@@ -76,38 +79,41 @@ structure Cutoffs where
 
 variable {Ks K : Type} [RingOps K] [Star K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
 
-/-- **A `TensorRingOps` that chooses by the size of the call**: every method is the method of `small` when the
-size of the call is below the cutoff of the method, and the method of `big` otherwise. Not an instance. -/
-@[instance_reducible, inline] def choose (c : Cutoffs) (small big : TensorRingOps Ks K) : TensorRingOps Ks K where
+/-- **A `TensorRingOps` that chooses by the size of the call**: every method is the method of `small` when `on`
+is `false` or the size of the call is below the cutoff of the method, and the method of `big` otherwise. `on` is
+tested inside every method (the structure is a tuple of functions whatever `on` is, which is what lets the
+compiler specialise a method of an instance whose code this is). Not an instance. -/
+@[instance_reducible, inline] def choose (on : Bool) (c : Cutoffs) (small big : TensorRingOps Ks K) :
+    TensorRingOps Ks K where
   tensorSum {_ _ shape} xs xmap :=
-    if shape.numel < c.sum then small.tensorSum xs xmap else big.tensorSum xs xmap
+    if on = false ∨ shape.numel < c.sum then small.tensorSum xs xmap else big.tensorSum xs xmap
   tensorAxpy {_ _ _ shape} a xs xmap ys ymap hymap :=
-    if shape.numel < c.axpy then small.tensorAxpy a xs xmap ys ymap hymap else big.tensorAxpy a xs xmap ys ymap hymap
+    if on = false ∨ shape.numel < c.axpy then small.tensorAxpy a xs xmap ys ymap hymap else big.tensorAxpy a xs xmap ys ymap hymap
   tensorAxpySelf {_ _ shape} a data srcMap dstMap hdst h :=
-    if shape.numel < c.axpySelf then small.tensorAxpySelf a data srcMap dstMap hdst h
+    if on = false ∨ shape.numel < c.axpySelf then small.tensorAxpySelf a data srcMap dstMap hdst h
     else big.tensorAxpySelf a data srcMap dstMap hdst h
   tensorScal {_ _ shape} a xs xmap hxmap :=
-    if shape.numel < c.scal then small.tensorScal a xs xmap hxmap else big.tensorScal a xs xmap hxmap
+    if on = false ∨ shape.numel < c.scal then small.tensorScal a xs xmap hxmap else big.tensorScal a xs xmap hxmap
   tensorDot {_ _ _ shape} xs xmap ys ymap :=
-    if shape.numel < c.dot then small.tensorDot xs xmap ys ymap else big.tensorDot xs xmap ys ymap
+    if on = false ∨ shape.numel < c.dot then small.tensorDot xs xmap ys ymap else big.tensorDot xs xmap ys ymap
   tensorMul {_ _ _ shape} xs xmap ys ymap hymap :=
-    if shape.numel < c.mul then small.tensorMul xs xmap ys ymap hymap else big.tensorMul xs xmap ys ymap hymap
+    if on = false ∨ shape.numel < c.mul then small.tensorMul xs xmap ys ymap hymap else big.tensorMul xs xmap ys ymap hymap
   tensorGemv {_ _ _ _ _ rows cols} conjA alpha beta A amap x xmap y ymap hymap :=
-    if rows.numel * cols.numel < c.gemv ∨ rows.numel < c.gemvRows then
+    if on = false ∨ rows.numel * cols.numel < c.gemv ∨ rows.numel < c.gemvRows then
       small.tensorGemv conjA alpha beta A amap x xmap y ymap hymap
     else big.tensorGemv conjA alpha beta A amap x xmap y ymap hymap
   tensorGer {_ _ _ _ _ rows cols} alpha x xmap y ymap A amap hamap :=
-    if rows.numel * cols.numel < c.ger then small.tensorGer alpha x xmap y ymap A amap hamap
+    if on = false ∨ rows.numel * cols.numel < c.ger then small.tensorGer alpha x xmap y ymap A amap hamap
     else big.tensorGer alpha x xmap y ymap A amap hamap
   tensorGemm {_ _ _ _ _ _ _ bs is js ks} conjA conjB alpha beta A amap B bmap C cmap hcmap :=
-    if bs.numel * is.numel * js.numel * ks.numel < c.gemm ∨ js.numel < c.gemmCols then
+    if on = false ∨ bs.numel * is.numel * js.numel * ks.numel < c.gemm ∨ js.numel < c.gemmCols then
       small.tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap
     else big.tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap
   tensorGemvNew {_ _ _ _ rows cols} conjA alpha A amap x xmap :=
-    if rows.numel * cols.numel < c.gemvNew ∨ rows.numel < c.gemvRows then small.tensorGemvNew conjA alpha A amap x xmap
+    if on = false ∨ rows.numel * cols.numel < c.gemvNew ∨ rows.numel < c.gemvRows then small.tensorGemvNew conjA alpha A amap x xmap
     else big.tensorGemvNew conjA alpha A amap x xmap
   tensorGemmNew {_ _ _ _ _ _ bs is js ks} conjA conjB alpha A amap B bmap :=
-    if bs.numel * is.numel * js.numel * ks.numel < c.gemmNew ∨ js.numel < c.gemmCols then
+    if on = false ∨ bs.numel * is.numel * js.numel * ks.numel < c.gemmNew ∨ js.numel < c.gemmCols then
       small.tensorGemmNew conjA conjB alpha A amap B bmap
     else big.tensorGemmNew conjA conjB alpha A amap B bmap
 
@@ -141,43 +147,25 @@ def cutoffs32 : Cutoffs where
   gemmCols := 0
   gemvRows := 0
 
-/-- **The cutoffs of `Complex64` on the host**, measured against the present instance of `Complex64` (the generic
-loops, and the native C of `c/complex64_tensor_ops.c` for `dot`, `gemv`, `gemm`):
-
-* `dot`: 0.49 us against 0.79 us at `n = 1000`, 0.12 us against 0.08 us at `n = 64`;
-* `axpy`: 0.60 us against 0.65 us at `n = 1000`; `scal`, `mul`: 37 us against 49 us at `n = 10^5`, 0.56 us against
-  0.50 us at `n = 1000`;
-* `gemv`, `gemvNew`, **by strips only** (`gemvRows = 8`): 18.5 us against 24.7 us for `288 x 288`, 1.6 to 2.1 us
-  against 1.3 us for `64 x 64`; row by row the compiled product is 1.3 times slower than the native C;
-* `gemm`, `gemmNew`, **by strips only** (`gemmCols = 16`): 44 to 58 us against 80 us for `64 x 64 x 64`, 2.1 to
-  3.0 us against 1.7 us for `16 x 16 x 16`; entry by entry the compiled product is 2.3 times slower than the
-  native C;
-* `sum`, `axpySelf`, `ger`: as for `Complex32`. -/
-def cutoffs64 : Cutoffs where
-  sum := Cutoffs.never
-  dot := 256
-  axpy := 1024
-  axpySelf := Cutoffs.never
-  scal := 4096
-  mul := 4096
-  gemv := 16384
-  ger := Cutoffs.never
-  gemm := 32768
-  gemvNew := 16384
-  gemmNew := 16384
-  gemmCols := 16
-  gemvRows := 8
+/-- **The cutoffs of `Complex64` on the host**: those of `Complex32`. Both are measured against NumLean's
+generic loops (the native C that `Complex64` had for `dot`, `gemv` and `gemm` is retired, so the generic loops
+are the baseline of both scalars). The times of the compiled kernel and of the loops at `Complex64`
+(`Tests/Kernel/Host/ComplexBench.lean`): `ai/notes/kernel_host_benchmarks.md`, the section on the complex
+scalars. -/
+def cutoffs64 : Cutoffs := cutoffs32
 
 /-- **The tensor algebra interface of `Complex32` on `Buffer Complex32`, by size**: NumLean's generic loops below
-the cutoffs `Host.Cx.cutoffs32`, the compiled kernels `Host.Cx.tensorRingOps32` from them on. The same bits as
-either (`Host.Cx.Lemmas.tensorRingOpsAuto32_eq_generic`). Not an instance. -/
-@[instance_reducible] def tensorRingOpsAuto32 : TensorRingOps (Buffer Complex32) Complex32 :=
-  choose cutoffs32 instTensorRingOpsOfArrayType tensorRingOps32
+the cutoffs `Host.Cx.cutoffs32` and under the interpreter, the compiled kernels `Host.Cx.tensorRingOps32` from
+them on. The same bits as either (`Host.Cx.Lemmas.tensorRingOpsAuto32_eq_generic`). Not an instance: the code
+that runs for the instance `instTensorRingOpsBufferComplex32` (`Scalar/Model/Float.lean`). -/
+@[instance_reducible, inline] def tensorRingOpsAuto32 : TensorRingOps (Buffer Complex32) Complex32 :=
+  choose nativeCode cutoffs32 instTensorRingOpsOfArrayType tensorRingOps32
 
-/-- **The tensor algebra interface of `Complex64` on `Buffer Complex64`, by size**: the present instance of
-`Complex64` below the cutoffs `Host.Cx.cutoffs64`, the compiled kernels `Host.Cx.tensorRingOps64` from them on.
-The same bits as either (`Host.Cx.Lemmas.tensorRingOpsAuto64_eq_generic`). Not an instance. -/
-@[instance_reducible] def tensorRingOpsAuto64 : TensorRingOps (Buffer Complex64) Complex64 :=
-  choose cutoffs64 instTensorRingOpsBufferComplex64 tensorRingOps64
+/-- **The tensor algebra interface of `Complex64` on `Buffer Complex64`, by size**: NumLean's generic loops below
+the cutoffs `Host.Cx.cutoffs64` and under the interpreter, the compiled kernels `Host.Cx.tensorRingOps64` from
+them on. The same bits as either (`Host.Cx.Lemmas.tensorRingOpsAuto64_eq_generic`). Not an instance: the code
+that runs for the instance `instTensorRingOpsBufferComplex64` (`Scalar/Model/Float.lean`). -/
+@[instance_reducible, inline] def tensorRingOpsAuto64 : TensorRingOps (Buffer Complex64) Complex64 :=
+  choose nativeCode cutoffs64 instTensorRingOpsOfArrayType tensorRingOps64
 
 end NumLean.KernelLang.Host.Cx

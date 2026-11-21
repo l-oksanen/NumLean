@@ -3,14 +3,12 @@ module
 public import NumLean.Interface.Host.Array
 public import NumLean.Interface.Host.Buffer
 public import NumLean.Interface.Host.BufferTensorKernel
-public import NumLean.Interface.Host.Complex64.TensorAlgebra
+public import NumLean.Interface.Host.ComplexTensorAlgebra
 public import NumLean.Interface.Host.Internal.Array
 public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Interface.Host.Internal.BufferTensorKernel
 public import NumLean.Interface.Host.Internal.Complex64.NativeKernels
-public import NumLean.Interface.Host.Internal.Complex64.NativeTensorAlgebra
 public import NumLean.Interface.Host.Internal.Complex64.RealAction
-public import NumLean.Interface.Host.Internal.Complex64.TensorAlgebra
 public import NumLean.Interface.Host.Internal.LayoutWalk
 public import NumLean.Interface.Host.Internal.StridedTensorAlgebra
 public import NumLean.Interface.Host.Internal.StridedTensorKernel
@@ -52,16 +50,22 @@ storage-specific instance wins). They run the strided walks of `Internal/LayoutW
 * `TensorKernelOps (Buffer K) K`: `Host/BufferTensorKernel.lean`; the `Buffer` fast path, default
   priority over the generic one: a map or zip over a contiguous layout is `Buffer.mapInPlace` /
   `Buffer.zipWithInPlace`.
-* `TensorRingOps (Buffer Complex64) Complex64`: `Host/Complex64/TensorAlgebra.lean`; `tensorDot`,
-  `tensorGemv`, `tensorGemm`, `tensorGemvNew` and `tensorGemmNew` run the C kernels of
-  `c/complex64_tensor_ops.c` through `Internal/Complex64/NativeTensorAlgebra.lean` (bound in
-  `Internal/Complex64/NativeKernels.lean`); default priority over the generic `low` instance, with the
-  same logical bodies.
+* `TensorRingOps (Buffer Complex64) Complex64` and `TensorRingOps (Buffer Complex32) Complex32`:
+  `Host/ComplexTensorAlgebra.lean`; each is the generic instance under a name of its own, at default priority.
+  The code that runs for them is the dispatch between the generic loops and the compiled kernels of the kernel
+  language (`Kernel/Host/ComplexAuto.lean`, attached by `@[csimp]` in `Scalar/Model/Float.lean`).
 * The real action on `Complex64` tensors (`SMul Float64`, `Axpy Float64`, `Inner Float64`):
-  `Internal/Complex64/RealAction.lean`, the native `realScal`/`realAxpy`/`realDot` kernels.
+  `Internal/Complex64/RealAction.lean`, the native `realScal`/`realAxpy`/`realDot` kernels of
+  `c/complex64_tensor_ops.c` (bound in `Internal/Complex64/NativeKernels.lean`).
 
-The laws of the host instances against floating-point rounding (`LawfulRoundingROps` and the
-`LawfulRounding…` tensor classes) are in `Rounding/Instances.lean`.
+The tensor algebra of the real float scalars, `TensorRingOps (Buffer Float64) Float64` and
+`TensorRingOps (Buffer Float32) Float32`, is not declared here: it is the dispatch
+`KernelLang.Host.tensorRingOpsAuto64`, `tensorRingOpsAuto32` (`Kernel/Host/Auto.lean`), which is above this folder
+in the import order. A module that imports only this folder sees the generic instance at the floats.
+
+The laws of the host instances against floating-point rounding are in `Rounding/ScalarInstances.lean`
+(`LawfulRoundingROps`, `LawfulRoundingRCOps`) and `Rounding/Instances.lean` (the `LawfulRounding…` tensor
+classes).
 -/
 
 @[expose] public section

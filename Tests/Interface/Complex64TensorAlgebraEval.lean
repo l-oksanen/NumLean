@@ -115,18 +115,26 @@ def run : IO Unit := do
   check "transposed GEMM 20" <| transposeGemm[2, 0] == c 75 0
   check "transposed GEMM 21" <| transposeGemm[2, 1] == c 84 0
 
-/- The native-backed instance is the one found at `Buffer Complex64`, and its `tensorDot` is the
-native `Complex64.tensorDot`. -/
+/- The instance found at `Buffer Complex64` is the named one, which is the generic instance (its `tensorDot`,
+`tensorGemvNew`, `tensorGemmNew` are the generic loops for the logic), and the code that runs for it is the
+dispatch over the compiled kernels (`@[csimp]`, `Scalar/Model/Float.lean`). Until the native C kernels were
+retired, these examples pinned the native wrappers `Complex64.tensorDot`, `tensorGemvNew`, `tensorGemmNew`. -/
 example : (inferInstance : TensorRingOps (Buffer Complex64) Complex64) =
     instTensorRingOpsBufferComplex64 := by
   with_reducible rfl
+
+example : instTensorRingOpsBufferComplex64 = instTensorRingOpsOfArrayType := by
+  with_reducible_and_instances rfl
+
+example : @instTensorRingOpsBufferComplex64 = @KernelLang.Host.Cx.tensorRingOpsAuto64 :=
+  NumLean.Lemmas.instTensorRingOpsBufferComplex64_eq_auto
 
 open Tensor in
 example {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor Complex64 (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor Complex64 (Fin m)) (ymap : Layout shape h(m)) :
     @TensorRingOps.tensorDot (Buffer Complex64) Complex64 _ _ _ _ inferInstance r m n shape
-      xs xmap ys ymap = Complex64.tensorDot xs xmap ys ymap := by
+      xs xmap ys ymap = ArrayType.tensorDot xs xmap ys ymap := by
   with_reducible_and_instances rfl
 
 open Tensor in
@@ -137,7 +145,7 @@ example {an bn : Nat} {rb ri rj rk : Rank}
     (B : Tensor Complex64 (Fin bn)) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
     @TensorRingOps.tensorGemmNew (Buffer Complex64) Complex64 _ _ _ _ inferInstance an bn
       rb ri rj rk bs is js ks conjA conjB alpha A amap B bmap =
-    Complex64.tensorGemmNew conjA conjB alpha A amap B bmap := by
+    ArrayType.tensorGemmNew conjA conjB alpha A amap B bmap := by
   with_reducible_and_instances rfl
 
 open Tensor in
@@ -147,7 +155,7 @@ example {an xn : Nat} {ra rc : Rank} {rows : Shape ra} {cols : Shape rc}
     (x : Tensor Complex64 (Fin xn)) (xmap : Layout cols h(xn)) :
     @TensorRingOps.tensorGemvNew (Buffer Complex64) Complex64 _ _ _ _ inferInstance an xn
       ra rc rows cols conjA alpha A amap x xmap =
-    Complex64.tensorGemvNew conjA alpha A amap x xmap := by
+    ArrayType.tensorGemvNew conjA alpha A amap x xmap := by
   with_reducible_and_instances rfl
 
 end NumLean.Tests.Complex64TensorAlgebraEval

@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.GemmFast
+public import NumLean.Kernel.Host.Internal.GemmFast
 public import NumLean.Kernel.Host.OpsLemmas
 public import NumLean.Kernel.Lib.GemmTileLemmas
 public import NumLean.Kernel.Ops.GemmLemmas
@@ -33,6 +34,7 @@ What it stands on:
 * `Host.Ops.Lemmas.tiledC_eq`, `entries_eq`: the compiled launches are `Gemm.tiledC`, `Gemm.entries`;
 * `Host.Ops.Lemmas.read_rowMajorBuf`: inside the shape, the row-major buffer of an operand is read as its
   gathered tensor;
+* `Host.Lemmas.gemmBatch_runHost_eq`: the launch of `gemmBatch` (a product with a batch) is `Ops.gemmNewR`;
 * `Host.Lemmas.flat_eq_gemmNewR`, `Host.Lemmas.reindex_eq_gemmNewR`: a matrix whose entries are `alpha` times
   the fused folds of the gathered operands (given flat, or over pairs of indices) is `Ops.gemmNewR` without a
   batch;
@@ -239,20 +241,9 @@ theorem Lemmas.reindex_eq_gemmNewR (L : LibCodes R) (hb : bs.numel = 1) {an bn :
   generalize hp : (IndexType.fromFin (Fin.cast (numel_of_batch_one hb).symm (IndexType.toFin g)) :
     Fin is.numel × Fin js.numel) = p
   obtain ⟨i, j⟩ := p
-  have hv : i.val * js.numel + j.val = g.val := by
-    have h1 := congrArg (fun q : Fin is.numel × Fin js.numel => (IndexType.toFin q).val) hp
-    simp only [IndexType.toFin_fromFin] at h1
-    rw [IndexType.val_toFin_pair] at h1
-    exact h1.symm
+  have hv : i.val * js.numel + j.val = g.val := Internal.val_pair_of_fromFin _ i j hp
   rw [hP]
-  have hg : g.val < is.numel * js.numel := by
-    rw [← hv]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right i.isLt j.isLt
-  have d1 : g.val / (is.numel * js.numel) = 0 := Nat.div_eq_of_lt hg
-  have hJ0 : 0 < js.numel := Nat.lt_of_le_of_lt (Nat.zero_le _) j.isLt
-  have d2 : g.val / js.numel = i.val := by
-    rw [← hv, Nat.mul_comm, Nat.mul_add_div hJ0, Nat.div_eq_of_lt j.isLt, Nat.add_zero]
-  have d3 : g.val % js.numel = j.val := by
-    rw [← hv, Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt j.isLt]
+  obtain ⟨d1, d2, d3⟩ := Internal.div_mod_of_pair hv i.isLt j.isLt
   rw [d1, d2, d3, Nat.mod_eq_of_lt i.isLt]
   congr 1
   refine KernelLang.Ops.Lemmas.fmaSum_congr _ fun k hk => ⟨?_, ?_⟩
@@ -302,6 +293,38 @@ theorem Lemmas.flat_eq_gemmNewR (L : LibCodes R) (hb : bs.numel = 1) {an bn : Na
   rw [Tensor.Lemmas.getElem_ofFn]
   exact hP i j
 
+/-- **The entry-by-entry product with a batch on the host is `Ops.gemmNewR`**: the launch of `gemmBatch` on the
+row-major buffers of the operands, in every model. -/
+theorem Lemmas.gemmBatch_runHost_eq (L : TileCodes R) {an bn : Nat} (alpha : R) (A : R^[an])
+    (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
+    gemmBatch.runHost L.lib.gemmBatch (↑is.numel, ↑js.numel, ↑ks.numel, alpha, ())
+        (Ops.rowMajorBuf L.lib A amap, Ops.rowMajorBuf L.lib B bmap, ())
+        (Fin (bs.prod (is.prod js)).numel)
+      = KernelLang.Ops.gemmNewR alpha A amap B bmap := by
+  refine Tensor.Lemmas.ext fun g => ?_
+  rw [KernelLang.Ops.Lemmas.getElem_gemmNewR]
+  refine (congrArg (fun t : R^[(bs.prod (is.prod js)).numel] => t[g])
+    (ElemKernel.Lemmas.runHost_eq gemmBatch L.lib.gemmBatch _ _ (Fin (bs.prod (is.prod js)).numel))).trans ?_
+  refine (ElemKernel.Lemmas.getElem_run gemmBatch _ _ (Fin (bs.prod (is.prod js)).numel) g).trans ?_
+  refine (gemmBatch.Lemmas.evalAt_eq is.numel js.numel ks.numel alpha _ _ g.val _).trans ?_
+  congr 1
+  have hg : g.val < bs.numel * (is.numel * js.numel) := g.isLt
+  have hIJ : 0 < is.numel * js.numel := Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.mul_zero] at hg; omega
+  have hJ : 0 < js.numel := Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.mul_zero] at hIJ; omega
+  have hI : 0 < is.numel := Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.zero_mul] at hIJ; omega
+  have hbq : g.val / (is.numel * js.numel) < bs.numel := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hg)
+  have hi : g.val / js.numel % is.numel < is.numel := Nat.mod_lt _ hI
+  have hj : g.val % js.numel < js.numel := Nat.mod_lt _ hJ
+  refine KernelLang.Ops.Lemmas.fmaSum_congr _ fun k hk => ⟨?_, ?_⟩
+  · refine Ops.Lemmas.read_rowMajorBuf L.lib A amap _ ?_
+    show _ < bs.numel * (is.numel * ks.numel)
+    rw [Nat.add_assoc]
+    exact Nat.mul_add_lt_mul_of_lt_of_lt_right hbq (Nat.mul_add_lt_mul_of_lt_of_lt_right hi hk)
+  · refine Ops.Lemmas.read_rowMajorBuf L.lib B bmap _ ?_
+    show _ < bs.numel * (ks.numel * js.numel)
+    rw [Nat.add_assoc]
+    exact Nat.mul_add_lt_mul_of_lt_of_lt_right hbq (Nat.mul_add_lt_mul_of_lt_of_lt_right hk hj)
+
 /-- **The product by tiles on the host is `Ops.gemmNewR`**: the same tensor for every shape, layout and batch,
 whatever the codes and the tiles, through any instance of `KernelOps R`. -/
 theorem Lemmas.gemmNewTile_eq (L : TileCodes R) {an bn : Nat} (alpha : R) (A : R^[an])
@@ -319,29 +342,7 @@ theorem Lemmas.gemmNewTile_eq (L : TileCodes R) {an bn : Nat} (alpha : R) (A : R
     · refine Lemmas.reindex_eq_gemmNewR L.lib hb alpha A amap B bmap _ fun i j => ?_
       rw [Ops.Lemmas.entries_eq]
       exact Gemm.Lemmas.getElem_entries _ _ _ alpha _ _ i j
-  · refine Tensor.Lemmas.ext fun g => ?_
-    rw [KernelLang.Ops.Lemmas.getElem_gemmNewR]
-    refine (congrArg (fun t : R^[(bs.prod (is.prod js)).numel] => t[g])
-      (ElemKernel.Lemmas.runHost_eq gemmBatch L.lib.gemmBatch _ _ (Fin (bs.prod (is.prod js)).numel))).trans ?_
-    refine (ElemKernel.Lemmas.getElem_run gemmBatch _ _ (Fin (bs.prod (is.prod js)).numel) g).trans ?_
-    refine (gemmBatch.Lemmas.evalAt_eq is.numel js.numel ks.numel alpha _ _ g.val _).trans ?_
-    congr 1
-    have hg : g.val < bs.numel * (is.numel * js.numel) := g.isLt
-    have hIJ : 0 < is.numel * js.numel := Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.mul_zero] at hg; omega
-    have hJ : 0 < js.numel := Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.mul_zero] at hIJ; omega
-    have hI : 0 < is.numel := Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.zero_mul] at hIJ; omega
-    have hbq : g.val / (is.numel * js.numel) < bs.numel := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hg)
-    have hi : g.val / js.numel % is.numel < is.numel := Nat.mod_lt _ hI
-    have hj : g.val % js.numel < js.numel := Nat.mod_lt _ hJ
-    refine KernelLang.Ops.Lemmas.fmaSum_congr _ fun k hk => ⟨?_, ?_⟩
-    · refine Ops.Lemmas.read_rowMajorBuf L.lib A amap _ ?_
-      show _ < bs.numel * (is.numel * ks.numel)
-      rw [Nat.add_assoc]
-      exact Nat.mul_add_lt_mul_of_lt_of_lt_right hbq (Nat.mul_add_lt_mul_of_lt_of_lt_right hi hk)
-    · refine Ops.Lemmas.read_rowMajorBuf L.lib B bmap _ ?_
-      show _ < bs.numel * (ks.numel * js.numel)
-      rw [Nat.add_assoc]
-      exact Nat.mul_add_lt_mul_of_lt_of_lt_right hbq (Nat.mul_add_lt_mul_of_lt_of_lt_right hk hj)
+  · exact Lemmas.gemmBatch_runHost_eq L alpha A amap B bmap
 
 /-- **Into a plain destination of the size of the product, without `beta`, the result is the product itself**, in
 every model: nothing needs to be put anywhere. -/

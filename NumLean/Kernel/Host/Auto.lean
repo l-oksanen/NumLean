@@ -1,13 +1,14 @@
 module
 
 public import NumLean.Interface.Host.TensorAlgebra
+public import NumLean.Kernel.Host.NativeCode
 public import NumLean.Kernel.Host.Ring
 
 /-!
 # The size-aware tensor algebra of the host: a dispatch between NumLean's loops and the compiled kernels
 
 A launch of a compiled kernel has a fixed cost (the test of the launch, the call of the C: some tens of
-nanoseconds), and NumLean's generic loop over four entries takes two. So the structure that is to be the
+nanoseconds), and NumLean's generic loop over four entries takes two. So the structure that is the
 `TensorRingOps` of `Float32` and `Float64` is **a dispatch on the size of the problem**:
 
 * `Host.Thresholds`: one number per method of `TensorRingOps`, **the work below which the generic loop runs**
@@ -25,7 +26,10 @@ nanoseconds), and NumLean's generic loop over four entries takes two. So the str
   not of a matrix, a batch of matrix products);
 * `Host.thresholds32`, `Host.thresholdsStrided32`, `Host.thresholdsMany32` and the three of `Float64`: the
   measured values
-  (the crossover table is in `ai/notes/kernel_host_benchmarks.md`); `Host.choice32`, `Host.choice64`;
+  (the crossover table is in `ai/notes/kernel_host_benchmarks.md`);
+* `Host.Choice.whenNative ch`: the decisions `ch` in a compiled program, and **always the generic loop under the
+  interpreter of Lean** (`#eval`), where a compiled kernel cannot be called (`Host.nativeCode`,
+  `Host/NativeCode.lean`); `Host.choice32`, `Host.choice64`: the decisions of the two scalars, with it;
 * `Host.tensorRingOpsDispatch ch small big : TensorRingOps Rs R`: every method is
   `if decision then small.method … else big.method …`;
 * `Host.tensorRingOpsAuto ch T C X`: the dispatch between **NumLean's generic instance**
@@ -34,7 +38,9 @@ nanoseconds), and NumLean's generic loop over four entries takes two. So the str
 * `Host.tensorRingOpsAutoModel ch`: the same with the model `Host.tensorRingOpsModel` (the launches of
   `KernelOps`) in the place of the compiled kernels: what `Host.tensorRingOpsAuto` is equal to;
 * **`Host.tensorRingOpsAuto32 : TensorRingOps (Buffer Float32) Float32`** and
-  **`Host.tensorRingOpsAuto64 : TensorRingOps (Buffer Float64) Float64`**.
+  **`Host.tensorRingOpsAuto64 : TensorRingOps (Buffer Float64) Float64`**: **the instances** of the two float
+  scalars (the last lines of this file; default priority, so they are chosen over the generic instance, which has
+  a low one).
 
 **The bits of a result depend on the size class and on the class of the layout.** The two branches are different programs: the generic loop adds
 in the order of the entries and does not fuse; the compiled kernels fuse (`fma`) and sum in the order of the
@@ -42,10 +48,17 @@ host's chunks. On floats a sum of 100 entries and the same sum as part of a call
 their last bits. This is within the contract of the class on floats: **only the rounding laws are promised**
 (`LawfulRoundingTensorRingOps`: every method within its error bound of the exact real result), not the bits, and
 both branches satisfy them, so the dispatch does (`Host.Lemmas.lawfulRoundingTensorRingOpsDispatch`). A given
-call (the same shapes and layouts) always takes the same branch, so a result is reproducible. Over `ℝ` nothing depends on the
+call (the same shapes and layouts) always takes the same branch in one program, so a result is reproducible;
+under the interpreter every call takes the generic branch, so `#eval` and a compiled program may differ in the
+last bits above the thresholds. Over `ℝ` nothing depends on the
 branch: the dispatch is every lawful `TensorRingOps` (`Host.Lemmas.tensorRingOpsAutoModel_real_eq`).
 
-They are **definitions, not instances**. The theorems are in `Host/AutoLemmas.lean`.
+**A module below this one sees only the generic instance at the floats.** So no module below this one may
+resolve `TensorRingOps (Buffer Float64) Float64` or `TensorRingOps (Buffer Float32) Float32` by instance search
+(it would get a different structure from the one of its importers); the modules of `NumLean/Kernel/` name the
+structure they mean. `Tests/Scalar/FloatTensorRingOpsDiamonds.lean` checks that the library has no such use, and
+that the instance, the parent of `RealModelOps` (`Scalar/Model/Float.lean`) and the structure of the rounding
+instance (`Rounding/Instances.lean`) are one. The theorems are in `Host/AutoLemmas.lean`.
 -/
 
 @[expose] public section
@@ -336,22 +349,48 @@ def thresholdsStrided64 : Thresholds where
   gemvNew := 0
   gemmNew := 0
 
-/-- **The decisions of `Float32`**: `Host.Choice.ofThresholds` of its three sets of thresholds. -/
-@[inline] def choice32 : Choice := Choice.ofThresholds thresholds32 thresholdsStrided32 thresholdsMany32
+/-- **The decisions `ch` where compiled code runs, and always the first implementation (the generic loop) under
+the interpreter of Lean**, where a compiled kernel cannot be called: every decision is
+`!Host.nativeCode || ch.method …`. `Host.nativeCode` is tested first (the load of a byte). -/
+@[inline] def Choice.whenNative (ch : Choice) : Choice where
+  sum xmap := !nativeCode || ch.sum xmap
+  axpy xmap ymap := !nativeCode || ch.axpy xmap ymap
+  axpySelf src dst := !nativeCode || ch.axpySelf src dst
+  scal xmap := !nativeCode || ch.scal xmap
+  dot xmap ymap := !nativeCode || ch.dot xmap ymap
+  mul xmap ymap := !nativeCode || ch.mul xmap ymap
+  gemv amap xmap ymap := !nativeCode || ch.gemv amap xmap ymap
+  ger xmap ymap amap := !nativeCode || ch.ger xmap ymap amap
+  gemm amap bmap cmap := !nativeCode || ch.gemm amap bmap cmap
+  gemvNew amap xmap := !nativeCode || ch.gemvNew amap xmap
+  gemmNew amap bmap := !nativeCode || ch.gemmNew amap bmap
 
-/-- **The decisions of `Float64`**: `Host.Choice.ofThresholds` of its three sets of thresholds. -/
-@[inline] def choice64 : Choice := Choice.ofThresholds thresholds64 thresholdsStrided64 thresholdsMany64
+/-- **The decisions of `Float32`**: `Host.Choice.ofThresholds` of its three sets of thresholds where compiled
+code runs, the generic loop under the interpreter (`Host.Choice.whenNative`). -/
+@[inline] def choice32 : Choice := (Choice.ofThresholds thresholds32 thresholdsStrided32 thresholdsMany32).whenNative
+
+/-- **The decisions of `Float64`**: `Host.Choice.ofThresholds` of its three sets of thresholds where compiled
+code runs, the generic loop under the interpreter (`Host.Choice.whenNative`). -/
+@[inline] def choice64 : Choice := (Choice.ofThresholds thresholds64 thresholdsStrided64 thresholdsMany64).whenNative
 
 /-- **The size-aware tensor algebra of `Float32` on `Buffer Float32`**: NumLean's loops below
-the thresholds of `Host.choice32`, the compiled kernels from them on. Not an instance. Its rounding laws:
-`Host.Lemmas.lawfulRoundingTensorRingOpsAuto32`. -/
+the thresholds of `Host.choice32` (and under the interpreter), the compiled kernels from them on. **The instance
+`TensorRingOps (Buffer Float32) Float32`** (below). Its rounding laws:
+`Host.Lemmas.lawfulRoundingTensorRingOpsAuto32`, the instance in `Rounding/Instances.lean`. -/
 @[instance_reducible] def tensorRingOpsAuto32 : TensorRingOps (Buffer Float32) Float32 :=
   tensorRingOpsAuto choice32 tiles32 chunkCodes32 xcodes32
 
 /-- **The size-aware tensor algebra of `Float64` on `Buffer Float64`**: NumLean's loops below
-the thresholds of `Host.choice64`, the compiled kernels from them on. Not an instance. Its rounding laws:
-`Host.Lemmas.lawfulRoundingTensorRingOpsAuto64`. -/
+the thresholds of `Host.choice64` (and under the interpreter), the compiled kernels from them on. **The instance
+`TensorRingOps (Buffer Float64) Float64`** (below). Its rounding laws:
+`Host.Lemmas.lawfulRoundingTensorRingOpsAuto64`, the instance in `Rounding/Instances.lean`. -/
 @[instance_reducible] def tensorRingOpsAuto64 : TensorRingOps (Buffer Float64) Float64 :=
   tensorRingOpsAuto choice64 tiles64 chunkCodes64 xcodes64
+
+/-! ### The instances of the float scalars
+
+Default priority: chosen over the generic `instTensorRingOpsOfArrayType`, which has a low one. -/
+
+attribute [instance] tensorRingOpsAuto32 tensorRingOpsAuto64
 
 end NumLean.KernelLang.Host

@@ -6,6 +6,7 @@ public import NumLean.Kernel.Host.CompiledLemmas
 public meta import NumLean.Kernel.Host.CompiledLemmas
 public import NumLean.Kernel.Host.Family
 public meta import NumLean.Kernel.Host.Family
+public import NumLean.Kernel.Host.NativeCode
 public import NumLean.Kernel.Host.TestText
 public meta import NumLean.Kernel.Host.TestText
 public import NumLean.Kernel.Host.Text
@@ -71,7 +72,8 @@ The class `Host.Direct` (`Host/Direct.lean`) collects the launches that the oper
 
 With `wide := "t"` also `B.c<p>i<w>w`, a second function with the same text, compiled for the target `t` of the
 C compiler (between `B.c<p>i<w>w.push` and `B.c<p>i<w>w.pop`, `Host.pushTarget`), its call `B.call<p>i<w>w`, and
-`B.cpu`, whether the CPU that runs has the target; a launch then runs the second build on such a CPU. The package
+`B.cpu`, whether the CPU that runs has the target (`B.cpu.raw`, the question in C, asked in compiled code only:
+`Host.nativeCode`); a launch then runs the second build on such a CPU. The package
 is compiled without `-march=native`: this is how a kernel gets wider vectors.
 
 **Errors**, where the attribute is given: the constant is not a kernel or a family; the code generator does not
@@ -505,8 +507,15 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
   let cpuName := base ++ `cpu
   if let some t := opts.wide then
     let ty := mkForall `u .default (mkConst ``Unit) (mkConst ``Bool)
-    addExtern cpuName ty (mkLambda `u .default (mkConst ``Unit) (mkConst ``Bool.false)) (Host.cpuSupports t)
-      s!"The CPU that runs has the target `{t}`. Logically an unspecified constant."
+    let rawName := cpuName ++ `raw
+    addExtern rawName ty (mkLambda `u .default (mkConst ``Unit) (mkConst ``Bool.false)) (Host.cpuSupports t)
+      s!"The CPU that runs has the target `{t}`: the question to the run time of the C compiler. Logically an unspecified constant. It cannot be called under the interpreter of Lean; `{cpuName}` can."
+    -- `and` is expanded where it is used, so the question is asked in compiled code only
+    addDef cpuName ty
+      (mkLambda `u .default (mkConst ``Unit)
+        (mkApp2 (mkConst ``and) (mkConst ``Host.nativeCode) (mkApp (mkConst rawName) (.bvar 0))))
+      s!"The CPU that runs has the target `{t}`, in compiled code (`Host.nativeCode`); `false` under the interpreter of Lean, where the second build cannot be called. Logically an unspecified constant."
+      (noinline := true)
   let usize := mkConst ``USize
   let mut out : List Name := []
   for pi in precs do

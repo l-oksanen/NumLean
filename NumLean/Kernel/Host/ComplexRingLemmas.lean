@@ -1,10 +1,10 @@
 module
 
-public import NumLean.Interface.Host.Complex64.TensorAlgebra
+public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Kernel.Host.ComplexOpsLemmas
 public import NumLean.Kernel.Host.ComplexRing
 public import NumLean.Kernel.Host.Internal.ComplexRing
-public import NumLean.Rounding.Instances
+public import NumLean.Rounding.ScalarInstances
 public import NumLean.Rounding.Internal.ComplexHost
 
 /-!
@@ -21,8 +21,7 @@ In the namespace `Host.Cx.Lemmas`:
   specification, bit for bit. `lawfulTensorRingOps32`, `lawfulTensorRingOps64`: at `Complex32` and `Complex64`;
 * `tensorRingOps_eq_generic`: hence it **is NumLean's generic instance** `instTensorRingOpsOfArrayType` (two
   lawful structures are equal: `TensorRingOps.Internal.eq_of_lawful`, `Host/Internal/ComplexRing.lean`);
-  `tensorRingOps32_eq_generic`, `tensorRingOps64_eq_generic`, and `tensorRingOps64_eq_native`: it is the present
-  instance of `Complex64`, whose native kernels have the generic loops as their logical definitions;
+  `tensorRingOps32_eq_generic`, `tensorRingOps64_eq_generic`;
 * `lawfulRoundingComplexTensorRingOps`: **the rounding laws `LawfulRoundingComplexTensorRingOps`** for
   `Host.Cx.tensorRingOps L`, from the proof for the generic instance
   (`ArrayType.lawfulRoundingComplexTensorRingOps`, `Rounding/Internal/ComplexHost.lean`) along that equality;
@@ -104,11 +103,6 @@ theorem tensorRingOps32_eq_generic :
 theorem tensorRingOps64_eq_generic :
     tensorRingOps64 = (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex64) Complex64) :=
   tensorRingOps_eq_generic (R := Float64) cxCodes64
-
-/-- **`Host.Cx.tensorRingOps64` is the present instance of `Complex64`** (the generic loops with the native
-kernels of `c/complex64_tensor_ops.c`, whose logical definitions are the generic loops). -/
-theorem tensorRingOps64_eq_native : tensorRingOps64 = instTensorRingOpsBufferComplex64 :=
-  tensorRingOps64_eq_generic
 
 /-- **The rounding laws of the compiled kernels on `Complex32`.** -/
 theorem lawfulRoundingComplexTensorRingOps32 :
