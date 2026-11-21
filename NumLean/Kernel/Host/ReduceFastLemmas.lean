@@ -23,8 +23,8 @@ namespace NumLean.KernelLang.Host
 
 /-- **The launch of a member of a family by the C with 64-bit integers is the launch of that kernel**, through any
 instance of `KernelOps`. -/
-theorem Family.Lemmas.run64_eq_run {R Rs : Type} [ROps R] {Rt : {r : NumLean.Tensor.Rank} → NumLean.Tensor.Shape r → Type}
-    [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] {fam : Nat → Kernel}
+theorem Family.Lemmas.run64_eq_run {R Rs : Type} [ROps R]
+    {Rt : {r : NumLean.Tensor.Rank} → NumLean.Tensor.Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] {fam : Nat → Kernel}
     (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params) (ins : Ins R (fam r).sig.bufs)
     (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) :

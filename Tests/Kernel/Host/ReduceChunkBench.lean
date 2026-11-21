@@ -8,8 +8,9 @@ public import NumLean.Kernel.Ring.TensorRingOps
 /-!
 # Timings of the reductions on the host
 
-Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.ReduceChunkBench [REPS [overhead | chunk]]` builds and runs it
-(`overhead`: the fixed cost of a call only; `chunk`: the reductions in the order of the host only). One thread.
+Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.ReduceChunkBench [REPS [overhead | chunk | layouts]]` builds and runs
+it (`overhead`: the fixed cost of a call only; `chunk`: the reductions in the order of the host only; `layouts`:
+sums through a strided and a column-major layout). One thread.
 For `Float32` and `Float64`, on row-major layouts:
 
 * `sum` (`n = 4, 1000, 10^5, 10^7`): `Host.Ops.sumC` (16 lanes over consecutive entries, one launch) against
@@ -151,6 +152,28 @@ sum, the launch alone (the normalised axes given) and the normalisation of the a
     (fun acc => acc + (Layout.axes1 (Layout.rowMajor h(n + (acc.toUInt64.toNat % 1)))).length.toFloat) id
   IO.println s!"overhead {name}: sumC on 4 entries {showNs ts} (the launch with the axes of the layout given {showNs tl}, the normalisation of the axes of the layout {showNs ta}), dotC on 4 entries {showNs td}"
 
+/-- **Layouts that are not contiguous**: the sum of every third entry of a vector (one axis with the stride `3`:
+the general loop, scalar loads) and the sum of a matrix through its column-major layout (two axes: the position
+of an entry is computed from its row-major position by a division), against NumLean's `tensorSum`. -/
+@[specialize] def layouts (name : String) (ofFloat : Float → R) (toFloat : R → Float) (C : Host.ChunkCodes R)
+    (reps : Nat) : IO Unit := do
+  let len := 100000
+  let x : R^[3 * len] := mk ofFloat (3 * len) 1
+  let smap : Layout h(len) h(3 * len) := FinHTupleMap.strided1D 0 3 (by decide)
+  let iters := itersFor len
+  let (t1, _) ← timeLoop reps iters (0 : Float)
+    (fun acc => acc + toFloat (Host.Ops.sumC C x smap (zeros 1))[(0 : Fin 1)]) id
+  let (t2, _) ← timeLoop reps iters (0 : Float) (fun acc => acc + toFloat (TensorRingOps.tensorSum x smap)) id
+  IO.println s!"sum {name}, 100000 entries with the stride 3: chunk {showNs t1}, NumLean {showNs t2}"
+  let shape : Shape _ := h(300, 300)
+  let A : R^[shape.numel] := mk ofFloat _ 2
+  let col : Layout shape h(shape.numel) := Layout.colMajor shape
+  let iters := itersFor shape.numel
+  let (t3, _) ← timeLoop reps iters (0 : Float)
+    (fun acc => acc + toFloat (Host.Ops.sumC C A col (zeros 1))[(0 : Fin 1)]) id
+  let (t4, _) ← timeLoop reps iters (0 : Float) (fun acc => acc + toFloat (TensorRingOps.tensorSum A col)) id
+  IO.println s!"sum {name}, 300 x 300 through the column-major layout: chunk {showNs t3}, NumLean {showNs t4}"
+
 /-- All the timings at one precision. -/
 @[specialize] def all (name : String) (ofFloat : Float → R) (toFloat : R → Float) (L : Host.LibCodes R)
     (C : Host.ChunkCodes R) (reps : Nat) (only : Bool) : IO Unit := do
@@ -167,12 +190,16 @@ end NumLean.Tests.KernelLang.Host.ChunkBench
 
 open NumLean.Tests.KernelLang.Host.ChunkBench in
 /-- The timing program of the reductions. `overhead` as the second argument: the fixed cost of a call only;
-`chunk`: the reductions in the order of the host only. -/
+`chunk`: the reductions in the order of the host only; `layouts`: sums through layouts that are not contiguous. -/
 def main (args : List String) : IO Unit := do
   let reps := (args.head?.bind String.toNat?).getD 5
   if args.drop 1 == ["overhead"] then
     overhead "Float32" Float.toFloat32 Float32.toFloat NumLean.KernelLang.Host.chunkCodes32 reps
     overhead "Float64" id id NumLean.KernelLang.Host.chunkCodes64 reps
+    return
+  if args.drop 1 == ["layouts"] then
+    layouts "Float32" Float.toFloat32 Float32.toFloat NumLean.KernelLang.Host.chunkCodes32 reps
+    layouts "Float64" id id NumLean.KernelLang.Host.chunkCodes64 reps
     return
   let only := args.drop 1 == ["chunk"]
   all "Float32" Float.toFloat32 Float32.toFloat NumLean.KernelLang.Host.codes32 NumLean.KernelLang.Host.chunkCodes32

@@ -884,7 +884,8 @@ theorem Lemmas.gemvChunkN_group (lg r : Nat) (K : Int) (f : Nat → Int) (A x : 
 theorem Lemmas.outStores_gemvChunkN (lg r : Nat) (K : Int) (f : Nat → Int) (A x : BufView R .real) (G : Nat) :
     (gemvChunkN lg r).outStores (R := R) (K, Env.ints f (3 * r + 1)) (A, (x, ())) [G] 0
       = (List.range G).flatMap fun g : Nat => (List.range 1).map fun _ =>
-          ((g : Int), tree lg (fun v => rowLane A x (Axes.posZ f r 0 (2 * r)) K (2 ^ lg) (g : Int) (v : Int)) lg 0) := by
+          ((g : Int),
+            tree lg (fun v => rowLane A x (Axes.posZ f r 0 (2 * r)) K (2 ^ lg) (g : Int) (v : Int)) lg 0) := by
   unfold Kernel.outStores Kernel.stores
   rw [List.flatMap_assoc]
   refine List.flatMap_congr fun g _ => ?_

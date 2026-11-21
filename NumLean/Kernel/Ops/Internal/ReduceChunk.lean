@@ -106,7 +106,8 @@ theorem dotC_eq_tensorDot {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [Sm
       (AnyBuf.ofTensor xs).view.read
           (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) (i.val : Int)) *
         (AnyBuf.ofTensor ys).view.read
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) (i.val : Int))
+          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1)
+            (i.val : Int))
       = xs[xmap (IndexType.fromFin (I := FinHTuple shape) i).val]'(FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
             (IndexType.fromFin (I := FinHTuple shape) i).isLt) *
           ys[ymap (IndexType.fromFin (I := FinHTuple shape) i).val]'(FinHTupleMap.Lemmas.eval_toScalar_lt ymap _
