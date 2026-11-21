@@ -1,12 +1,15 @@
 module
 
 public import NumLean.Kernel.Run.Internal.ElemKernel
+public import NumLean.Kernel.Run.Layout
+public import NumLean.Tensor.BasicLemmas
 
 /-!
 # A per-element kernel on tensors: one launch of its kernel
 
 `ElemKernel.runFlat k params ins gdims` launches `k.toKernel` (`IR/ElemKernel.lean`) over the axes `gdims` and
-returns the flat storage of the output: `out.outWidth` scalars per work item, the scalars of its element
+returns the flat storage of the output (`ElemKernel.run k params ins J` returns it as a tensor of reals over the
+index type `J`): `out.outWidth` scalars per work item, the scalars of its element
 (`Ty.scalar`). There is no class for per-element kernels: this is `Kernel.run`, so a backend that runs kernels
 runs these.
 
@@ -35,6 +38,26 @@ def ElemKernel.runFlat [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.
     (gdims : List Nat) : Tensor R (Fin (axesSize gdims * out.outWidth)) :=
   k.toKernel.run params ins gdims (Tensor.ofFn fun _ => 0)
     (ElemKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) gdims _)
+
+/-! ### The result as a tensor over an index type
+
+Proof obligation: `Lemmas.axesSize_shape` (the number of work items of a launch over the axes of an index type
+is the number of its indices), for `ElemKernel.run`. -/
+
+/-- The axes of a tensor index type have as many positions as the type has indices. -/
+theorem Lemmas.axesSize_shape (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q}
+    [TensorIndexType J nJ q sh] : axesSize sh.toList = nJ := by
+  rw [Lemmas.axesSize_eq_prod, ← Axes.Lemmas.numel_eq_prod]
+  exact (TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := q)).symm
+
+/-- **The launch of a per-element kernel of reals over an index type**: one work item per index of `J` (at its
+row-major position, with the axes of `J` as the axes of the launch), and the tensor of their elements, a view of
+the storage that the launch fills. On device tensors this is one launch. -/
+def ElemKernel.run [KernelOps R] (k : ElemKernel .real) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] : Tensor R J :=
+  (k.runFlat params ins sh.toList).reindex (J := J) (by
+    show axesSize sh.toList * 1 = nJ
+    rw [Nat.mul_one, Lemmas.axesSize_shape J])
 
 end Tensor
 
