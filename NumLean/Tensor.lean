@@ -47,6 +47,7 @@ public import NumLean.Tensor.Internal.Offsets.Positions.Dispatch
 public import NumLean.Tensor.Internal.Offsets.Positions.Kernels
 public import NumLean.Tensor.Internal.Offsets.Positions.KernelsSpec
 public import NumLean.Tensor.Internal.Offsets.SearchSegment
+public import NumLean.Tensor.Internal.Offsets.Select.Formula
 public import NumLean.Tensor.Internal.Offsets.Select.Kernels
 public import NumLean.Tensor.Internal.Offsets.Select.KernelsSpec
 public import NumLean.Tensor.Internal.ProductEntries

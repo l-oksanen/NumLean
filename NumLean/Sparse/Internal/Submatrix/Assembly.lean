@@ -124,7 +124,8 @@ theorem selectPointers_eq_formula [Zero X] {ι κ μ : Type} [IndexInteger ι] [
         IndexArray (outerSel.nnz + 1)) = (submatrixFormula L outerSel innerSel).pattern.pointers := by
   have hnO : nOuter < USize.size := by have := hfit.1; omega
   have hsel : outerSel.nnz + 1 < USize.size := by have := SparseVector.Lemmas.Pattern.nnz_le outerSel; have := hfit.1; omega
-  have hcount := toNat_get_selectCounts L.pattern outerSel innerSel hlp hlx hfit.2.2
+  have hcount := toNat_get_selectCounts (pointerOffsets L.pattern) (indexMap L.pattern)
+    (positionMap outerSel) (rankOffsets innerSel) hlp hlx hfit.2.2
     (by have := hfit.2.1; omega) rowsW (size_selectionTable_of_eq outerSel rowsW hrowsW)
     (toNat_get_selectionTable_of_fit outerSel hnO rowsW hrowsW) (rankTable innerSel colsW hcolsW hc).1
     (rankTable innerSel colsW hcolsW hc).2 (toNat_get_rankTable innerSel colsW hcolsW hc) nOuter.toUSize
@@ -149,7 +150,8 @@ theorem getElem_indices_of_fill [Zero X] {μ : Type} [IndexInteger μ] (L : Comp
       (submatrixFormula L outerSel innerSel).pattern.indices[(⟨j.1, by rw [← hs]; exact j.2⟩ :
         Fin (submatrixFormula L outerSel innerSel).pattern.nnz)] := by
   have hle : (submatrixFormula L outerSel innerSel).pattern.nnz ≤ L.pattern.nnz := by
-    rw [nnz_submatrixFormula]; exact length_submatrixSources_le L.pattern outerSel innerSel
+    rw [nnz_submatrixFormula]; exact length_keptSources_le (pointerOffsets L.pattern) (indexMap L.pattern) (positionMap outerSel) (rankOffsets innerSel)
+      (injective_positionMap (p := outerSel))
   show (wrap s rfl).get j = _
   rw [get_wrap_eq_toNat_uget s rfl (by omega) j]
   exact he ⟨j.1, by rw [← hs]; exact j.2⟩ _
@@ -158,10 +160,10 @@ theorem getElem_indices_of_fill [Zero X] {μ : Type} [IndexInteger μ] (L : Comp
 gather of the values. -/
 theorem toNat_uget_sources_lt (L : CompressedLayout X nOuter nInner) (outerSel : SparseVector.Pattern nOuter)
     (innerSel : SparseVector.Pattern nInner) (b : Buffer UInt64)
-    (hb : b.size = (submatrixSources L.pattern outerSel innerSel).length)
-    (he : ∀ (t : Nat) (ht : t < (submatrixSources L.pattern outerSel innerSel).length)
+    (hb : b.size = (keptSources (pointerOffsets L.pattern) (indexMap L.pattern) (positionMap outerSel) (rankOffsets innerSel)).length)
+    (he : ∀ (t : Nat) (ht : t < (keptSources (pointerOffsets L.pattern) (indexMap L.pattern) (positionMap outerSel) (rankOffsets innerSel)).length)
       (hu : t.toUSize.toNat < b.size),
-      (b.uget t.toUSize hu).toNat = ((submatrixSources L.pattern outerSel innerSel)[t]).1 ∧
+      (b.uget t.toUSize hu).toNat = ((keptSources (pointerOffsets L.pattern) (indexMap L.pattern) (positionMap outerSel) (rankOffsets innerSel))[t]).1 ∧
         (b.uget t.toUSize hu).toNat < L.pattern.nnz)
     (k : USize) (hk : k.toNat < size (ι := UInt64) b) : toNat (uget (ι := UInt64) b k hk) < L.pattern.nnz := by
   have e : k.toNat.toUSize = k := USize.toNat_inj.mp (USize.toNat_toUSize_of_lt _ k.toNat_lt_size)
@@ -170,21 +172,22 @@ theorem toNat_uget_sources_lt (L : CompressedLayout X nOuter nInner) (outerSel :
   exact h2
 
 /-- Entry `j` of the source buffer wrapped as an `IndexArray` (`IndexArray.ofBuffer`, no copy) is the source position
-`(submatrixSources …)[j]`: the entry read by `uget` at `j.toUSize` is that position (`he`), and the number of sources
+`(keptSources …)[j]`: the entry read by `uget` at `j.toUSize` is that position (`he`), and the number of sources
 is at most `nnz`, which fits a `USize`. -/
 theorem getElem_ofBuffer_sources (L : CompressedLayout X nOuter nInner) (outerSel : SparseVector.Pattern nOuter)
     (innerSel : SparseVector.Pattern nInner) (b : Buffer UInt64)
-    (hb : b.size = (submatrixSources L.pattern outerSel innerSel).length)
-    (he : ∀ (t : Nat) (ht : t < (submatrixSources L.pattern outerSel innerSel).length)
+    (hb : b.size = (keptSources (pointerOffsets L.pattern) (indexMap L.pattern) (positionMap outerSel) (rankOffsets innerSel)).length)
+    (he : ∀ (t : Nat) (ht : t < (keptSources (pointerOffsets L.pattern) (indexMap L.pattern) (positionMap outerSel) (rankOffsets innerSel)).length)
       (hu : t.toUSize.toNat < b.size),
-      (b.uget t.toUSize hu).toNat = ((submatrixSources L.pattern outerSel innerSel)[t]).1 ∧
+      (b.uget t.toUSize hu).toNat = ((keptSources (pointerOffsets L.pattern) (indexMap L.pattern) (positionMap outerSel) (rankOffsets innerSel))[t]).1 ∧
         (b.uget t.toUSize hu).toNat < L.pattern.nnz)
     (hnnz : L.pattern.nnz < USize.size) {m : Nat} (hm : b.size = m) (j : Fin m) :
     (IndexArray.ofBuffer b hm)[j] =
-      ((submatrixSources L.pattern outerSel innerSel)[j.1]'(by have := j.2; omega)).1 := by
-  have hlen := length_submatrixSources_le L.pattern outerSel innerSel
+      ((keptSources (pointerOffsets L.pattern) (indexMap L.pattern) (positionMap outerSel) (rankOffsets innerSel))[j.1]'(by have := j.2; omega)).1 := by
+  have hlen := length_keptSources_le (pointerOffsets L.pattern) (indexMap L.pattern) (positionMap outerSel) (rankOffsets innerSel)
+      (injective_positionMap (p := outerSel))
   have hmn : m < USize.size := by omega
-  have hj : j.1 < (submatrixSources L.pattern outerSel innerSel).length := by have := j.2; omega
+  have hj : j.1 < (keptSources (pointerOffsets L.pattern) (indexMap L.pattern) (positionMap outerSel) (rankOffsets innerSel)).length := by have := j.2; omega
   show IndexArray.Internal.entry (Quot.mk _ (wrap (ι := UInt64) b hm)) j = _
   rw [entry_eq_toNat_uget rfl hmn j]
   exact (he j.1 hj _).1
@@ -193,10 +196,10 @@ theorem getElem_ofBuffer_sources (L : CompressedLayout X nOuter nInner) (outerSe
 indices. -/
 theorem toUSize_uget_sources_lt (L : CompressedLayout X nOuter nInner) (outerSel : SparseVector.Pattern nOuter)
     (innerSel : SparseVector.Pattern nInner) (b : Buffer UInt64)
-    (hb : b.size = (submatrixSources L.pattern outerSel innerSel).length)
-    (he : ∀ (t : Nat) (ht : t < (submatrixSources L.pattern outerSel innerSel).length)
+    (hb : b.size = (keptSources (pointerOffsets L.pattern) (indexMap L.pattern) (positionMap outerSel) (rankOffsets innerSel)).length)
+    (he : ∀ (t : Nat) (ht : t < (keptSources (pointerOffsets L.pattern) (indexMap L.pattern) (positionMap outerSel) (rankOffsets innerSel)).length)
       (hu : t.toUSize.toNat < b.size),
-      (b.uget t.toUSize hu).toNat = ((submatrixSources L.pattern outerSel innerSel)[t]).1 ∧
+      (b.uget t.toUSize hu).toNat = ((keptSources (pointerOffsets L.pattern) (indexMap L.pattern) (positionMap outerSel) (rankOffsets innerSel))[t]).1 ∧
         (b.uget t.toUSize hu).toNat < L.pattern.nnz)
     (hnnz : L.pattern.nnz < USize.size) (t : USize) (ht : t.toNat < b.size) :
     (b.uget t ht).toUSize < L.pattern.nnz.toUSize := by

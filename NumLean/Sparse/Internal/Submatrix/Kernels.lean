@@ -10,7 +10,7 @@ public import NumLean.Sparse.SparseVector.Pattern
 
 The submatrix of a compressed layout by a selection `outerSel` of its segments and a selection `innerSel`
 of its inner indices (both patterns, `Formula.lean`) keeps, in the segment `outerSel[o']`, the stored
-entries whose inner index is in `innerSel` (`CompressedPattern.Internal.keptInSegment`, `Segments.lean`).
+entries whose inner index is in `innerSel` (`Tensor.Offsets.Internal.keptInSegment`, `Segments.lean`).
 Once per call, outside the loops:
 
 * the selections as 64-bit tables (`selectionTable`): the words of `p.indices`, without a copy for a 64-bit

@@ -24,8 +24,9 @@ They run on the raw stores `sp` of the offsets and `sx` of the values, and on `U
 
 The segment `o := rows[o']` is read from the table and its offsets `sp[o]`, `sp[o + 1]`, the end clamped to the number of
 positions `nx`; a value `j := sx[k]` is below `ni` by a hypothesis on the store, so `ranks[j]` and `ranks[j + 1]` are read
-without a check. Nothing panics, and there is no `Nat` arithmetic in a loop. The specification is
-`Tensor/Internal/Offsets/Select/KernelsSpec.lean` and, for the layout, `Sparse/Internal/Submatrix/KernelsSpec.lean`.
+without a check. Nothing panics, and there is no `Nat` arithmetic in a loop. Their meaning is
+`Formula.lean` (`keptInSegment`, `keptSources`) and their laws are `KernelsSpec.lean`; for the layout,
+`Sparse/Internal/Submatrix/KernelsSpec.lean`.
 -/
 
 @[expose] public section
@@ -38,9 +39,9 @@ open IndexInteger IndexArray.Internal Tensor.Internal
 
 variable {ι κ μ : Type} [IndexInteger ι] [IndexInteger κ] [IndexInteger μ]
 
-/-- The sizes that the loops of the selection form as `USize`s fit: the `nOuter + 1` pointers, the
-`nInner + 1` entries of the rank table and the `nnz` stored entries. The selections fit with them
-(`outerSel.nnz ≤ nOuter`, `innerSel.nnz ≤ nInner`). The one size test of a call; the gather of the values
+/-- The sizes that the loops of the selection form as `USize`s fit: the `nOuter + 1` offsets, the
+`nInner + 1` entries of the rank table and the `nnz` positions. The selected segments and the selected inner
+indices, at most `nOuter` and `nInner`, fit with them. The one size test of a call; the gather of the values
 tests its own sizes (`Tensor.Internal.gatherBlocks`). -/
 def SelectFit (nOuter nInner nnz : Nat) : Prop :=
   nOuter + 1 < USize.size ∧ nInner + 1 < USize.size ∧ nnz < USize.size

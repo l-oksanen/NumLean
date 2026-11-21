@@ -12,6 +12,10 @@ below `j`. Where `j` is a position of `p` it is the number `k` with `p[k] = j`, 
 (`rank_lt_rank_succ_iff`), and then the entry is the inverse of `k ↦ p[k]` (`getElem_rank_getElem`,
 `indices_getElem_rank`). It is `Tensor.countOffsets` of the positions: the counting loops of
 the conversions, run on the selection of a submatrix once per call.
+
+For the segmented selection of `Tensor/Internal/Offsets/Select/`, the rank table is `rankOffsets p`, the offsets of
+the `n` positions of the vector into the `nnz` positions of `p` (`j` is kept iff `rankOffsets_kept_iff`), and the
+positions are `positionMap p`, a lookup map into `Fin n` (injective, `injective_positionMap`).
 -/
 
 @[expose] public section
@@ -119,6 +123,36 @@ theorem rank_lt_rank {j j' : Nat} (hs : j ∈ p) (h : j < j') (hj' : j' < n + 1)
   have h1 : ¬ k.1 < (rank p)[j] := by rw [lt_rank_iff p _ (by omega)]; omega
   have h2 : k.1 < (rank p)[j'] := by rw [lt_rank_iff p _ hj']; omega
   omega
+
+/-! ### The rank table as offsets, the positions as a lookup map -/
+
+variable (p) in
+/-- The rank table of `p` as the offsets of the `n` positions of the vector into the `nnz` positions of `p`:
+segment `j` is the position of `p` at `j`, of length one if `j ∈ p` and empty otherwise. -/
+abbrev rankOffsets : Tensor.Offsets n p.nnz :=
+  ⟨rank p, Tensor.Lemmas.offsetsValid_countOffsets n p.indices p.bounded,
+    Tensor.Lemmas.getElem_countOffsets_last n p.indices p.bounded⟩
+
+variable (p) in
+/-- The positions of `p` as a lookup map: entry `k` is `p[k]`. -/
+abbrev positionMap : Tensor.LookupMap p.nnz n := ⟨p.indices, p.bounded⟩
+
+/-- Entry `k` of the positions is `p[k]`. -/
+@[simp] theorem positionMap_get (k : Fin p.nnz) : (positionMap p).get k = p[k.1] := rfl
+
+/-- The kept test of the rank table is membership: `j` is a non-empty segment of `rankOffsets p` iff `j ∈ p`. -/
+theorem rankOffsets_kept_iff (j : Fin n) :
+    (rankOffsets p).start j < (rankOffsets p).finish j ↔ j.1 ∈ p :=
+  rank_lt_rank_succ_iff j
+
+/-- The positions of a pattern are distinct. -/
+theorem injective_positionMap : Function.Injective (positionMap p).get := by
+  intro k k' h
+  have h' : p.indices[k] = p.indices[k'] := congrArg Fin.val h
+  rcases lt_trichotomy k k' with hk | hk | hk
+  · exact absurd h' (Nat.ne_of_lt (p.sorted k k' (Nat.zero_le _) hk k'.2))
+  · exact hk
+  · exact absurd h'.symm (Nat.ne_of_lt (p.sorted k' k (Nat.zero_le _) hk k.2))
 
 end SparseVector.Pattern.Internal
 
