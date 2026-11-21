@@ -86,6 +86,9 @@ what was closed without unifying).
    phase and its uses switch: no deprecated alias, no old name next to the new one, no shim between phases. Before
    adding a helper, search NumLean and Mathlib. Every rename, signature change and deletion goes into the phase
    record as a table row (old name and type, new name and type); Phase 5 builds the downstream record from them.
+   `ai/skills/code-structure/SKILL.md` is one of the files a phase may change (owner's decision, 2026-11-21): when a
+   phase deletes or renames a declaration that the skill names as an example, the same phase changes the name there
+   (and `git grep` of the old name over `ai/skills`, `NumLean`, `Tests` is empty); the rest of the skill is not edited.
 3. **`x[i]` with a `Nat` index is the simp normal form**; accessors simp to `getElem`. Statements are readable:
    named constants, `Prop` predicates instead of `= true`, the textbook form first (for a product: the sum).
 4. **Trusted code.** No new `implemented_by`, `extern`, `unsafe`, `unsafeCast` or `lcProof`.
@@ -671,6 +674,8 @@ Settled details:
 * The C baseline `bucket_u32` writes 64-bit outputs for both key widths, as `bucket_u64` does; the Lean `bucket?` chooses the output storage from `n + 1` (32-bit words at `N = 2^20`). The two C
   kernels are the same loop at two key widths.
 * 32-bit digit words for the passes of the radix sort were not tried; `radixSort_u32` and `radixSort_u64` differ only in the storage of the input keys.
+* `ai/skills/code-structure/SKILL.md` names `Lemmas.Offsets.start_add_segmentLength_le` (declared in `Tensor/Lookup.lean`) as its example of a proof obligation kept in a tier-1 file; it named
+  `Lemmas.Ragged.start_add_segmentLength_le`, deleted in step s11. The gate found it; the skill is a file a phase may change (Rule 2).
 * Limits that Phase 3 and later compare against: the lowered limits of `indirect.budget` above, and the limits of `Benchmarks/CBaseline/sparse/*.budget` of Phase 1 (unchanged).
 
 ### Exit checks (2026-11-21, commit `b0b8847a`)
@@ -765,3 +770,4 @@ Settled details:
 | `CompressedPattern.Internal.positionsCompiled`, `getElem_positionsCompiled`, `bounded_positionsCompiled`, `positions_eq_linearIndices` | renamed `CompressedPattern.Internal.linearCompiled`, `getElem_linearCompiled`, `bounded_linearCompiled`, `linearCompiled_eq_linearIndices` (same types; the old prefix named the deleted `CompressedPattern.Internal.positions`) |
 | `CompressedPattern.Lemmas.getElem_segmentIndices` | renamed `getElem_segmentPattern_indices` (same type) |
 | `CompressedLayout.Internal.submatrixPointers_eq_formula` (`Sparse/Internal/Submatrix/Assembly.lean`) | renamed `selectPointers_eq_formula` (same type, with the loops it is about) |
+| `Lemmas.Ragged.start_add_segmentLength_le` as the example of a tier-1 proof obligation in `ai/skills/code-structure/SKILL.md` | `Lemmas.Offsets.start_add_segmentLength_le` (text of the skill only; no declaration changed) |
