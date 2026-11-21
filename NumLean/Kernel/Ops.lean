@@ -2,9 +2,15 @@ module
 
 public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Ops.AxpyLemmas
+public import NumLean.Kernel.Ops.Gemm
+public import NumLean.Kernel.Ops.GemmLemmas
+public import NumLean.Kernel.Ops.Gemv
+public import NumLean.Kernel.Ops.GemvLemmas
 public import NumLean.Kernel.Ops.Ger
 public import NumLean.Kernel.Ops.GerLemmas
 public import NumLean.Kernel.Ops.Internal.Axpy
+public import NumLean.Kernel.Ops.Internal.Gemm
+public import NumLean.Kernel.Ops.Internal.Gemv
 public import NumLean.Kernel.Ops.Internal.Ger
 public import NumLean.Kernel.Ops.Internal.Reduce
 public import NumLean.Kernel.Ops.Internal.Scatter
@@ -22,5 +28,6 @@ public import NumLean.Kernel.Ops.UpdateLemmas
 The operations of `TensorRingOps` (`Interface/TensorAlgebra.lean`) on tensors read through NumLean layouts of any
 rank, each one launch (or a few) of a kernel of `Lib/`, with its entries in every model and its equality with
 NumLean's operation over the reals: `Axpy` (`axpyR`), `Update` (`scalR`, `mulR`, `axpySelfR`), `Scatter`, `Ger`
-(`gerR`), `Reduce` (`sumR`).
+(`gerR`), `Reduce` (`sumR`), `Gemm` (`gemmNewR`, `gemmR`: gather, the batched product, scatter), `Gemv`
+(`gemvR`, `dotR`).
 -/
