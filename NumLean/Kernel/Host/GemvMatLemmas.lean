@@ -33,8 +33,11 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- The compiled `gemvRowsMat` is `Ops.gemvRowsMat`. -/
 theorem Lemmas.gemvRowsMat_eq (M : MatCodes R) {I K an xn : Nat} (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf K)) h(an)) (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) :
-    gemvRowsMat M A amap x xmap zero = KernelLang.Ops.gemvRowsMat A amap x xmap zero :=
-  Code.Lemmas.run64_eq_run _ _ _ _ _ _
+    gemvRowsMat M A amap x xmap zero = KernelLang.Ops.gemvRowsMat A amap x xmap zero := by
+  unfold gemvRowsMat
+  split
+  · exact Code.Lemmas.run64_eq_run _ _ _ _ _ _
+  · exact Code.Lemmas.run64_eq_run M.gemvMatChunk4N _ _ _ _ _
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 

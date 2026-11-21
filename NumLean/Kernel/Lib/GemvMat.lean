@@ -29,7 +29,8 @@ and none otherwise (`Reduce.loopF`), followed by the general loop, which runs th
 `A` and of `x`, which a C compiler loads as vectors.
 
 * `Reduce.matLane A x K L ao ar ac xo xs row v`: the value of the lane `v` of the row `row`;
-* `gemvMatChunk lg`, and `gemvMatChunk4` with `L = 16`, which `Ops.gemvRowsM` (`Ops/GemvMat.lean`) launches.
+* `gemvMatChunk lg`, and `gemvMatChunk4` with `L = 16`, which `Ops.gemvRowsM` (`Ops/GemvMat.lean`) launches;
+  `gemvMatChunk4N` is the same kernel under a second name, for a second compiled code.
 
 Parameters: `K`, then `ao`, `ar`, `ac`, `xo`, `xs`. Buffers: `A`, `x`. The theorems are in
 `Lib/GemvMatLemmas.lean`. There are no theorems here.
@@ -128,5 +129,9 @@ def gemvMatChunk (lg : Nat) : Kernel where
 
 /-- The rows of a matrix-vector product of a matrix through any layout by `16` lanes over the columns. -/
 def gemvMatChunk4 : Kernel := gemvMatChunk 4
+
+/-- `gemvMatChunk4` again, as a second constant: the same kernel, to be compiled a second way
+(`Host/Lib/GemvMat.lean`). -/
+def gemvMatChunk4N : Kernel := gemvMatChunk 4
 
 end NumLean.KernelLang

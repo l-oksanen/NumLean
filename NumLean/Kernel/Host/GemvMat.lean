@@ -10,8 +10,11 @@ public import NumLean.Kernel.Ops.GemvMat
 The operations of `Ops/GemvMat.lean` with every launch replaced by the compiled launch, as `Host/ReduceFast.lean`
 does for the operations of `Ops/ReduceChunk.lean`.
 
-`Host.MatCodes R` is the compiled code of `gemvMatChunk4` at the scalar `R` (`Host.matCodes32`,
-`Host.matCodes64` are the two values).
+`Host.MatCodes R` is the compiled code of `gemvMatChunk4` at the scalar `R`, in its two builds
+(`Host/Lib/GemvMat.lean`): with the build for AVX-512, which the launch takes when the columns of the matrix and
+the vector have the stride `1` (consecutive memory: vector loads), and without it, which the launch takes for
+other strides (the entries of a block are loaded one by one, which the build for AVX-512 does more slowly, with
+gather instructions). `Host.matCodes32`, `Host.matCodes64` are the two values.
 
 | `Ops/` | compiled form |
 |---|---|
@@ -47,14 +50,18 @@ structure MatCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The rows of `A x` from the offsets and strides of a matrix and a vector (`Ops.gemvRowsMat`). -/
   gemvMatChunk4 : Code gemvMatChunk4 R
+  /-- The same kernel without the build for wider vectors. -/
+  gemvMatChunk4N : Code gemvMatChunk4N R
 
 /-- **The compiled code of the rows of a matrix at `Float32`.** -/
 def matCodes32 : MatCodes Float32 where
   gemvMatChunk4 := gemvMatChunk4.host32
+  gemvMatChunk4N := gemvMatChunk4N.host32
 
 /-- **The compiled code of the rows of a matrix at `Float64`.** -/
 def matCodes64 : MatCodes Float64 where
   gemvMatChunk4 := gemvMatChunk4.host64
+  gemvMatChunk4N := gemvMatChunk4N.host64
 
 namespace Ops
 
@@ -62,14 +69,22 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R]
 
 /-- `Ops.gemvRowsMat` with the compiled launch: **the rows of `A x` for a matrix through any layout**, into
-`zero`; `x` is read through its layout. -/
+`zero`; `x` is read through its layout. The two branches launch the same kernel: the code with the build for
+AVX-512 for consecutive memory, the code without it for other strides. -/
 def gemvRowsMat (M : MatCodes R) {I K an xn : Nat} (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf K)) h(an))
     (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) : R^[I] :=
-  M.gemvMatChunk4.run64
-    ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
-      (Layout.vecS xmap)) 5)
-    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
-    (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I)
+  if Layout.matAC amap == 1 && Layout.vecS xmap == 1 then
+    M.gemvMatChunk4.run64
+      ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
+        (Layout.vecS xmap)) 5)
+      (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
+      (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I)
+  else
+    M.gemvMatChunk4N.run64
+      ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
+        (Layout.vecS xmap)) 5)
+      (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
+      (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I)
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
