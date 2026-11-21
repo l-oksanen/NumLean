@@ -7,7 +7,8 @@ public import NumLean.Kernel.Ring.TensorRingOps
 /-!
 # Timings of the matrix product by tiles on the host
 
-Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.GemmTileBench [REPS [MAXGENERIC]]` builds and runs it. One
+Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.GemmTileBench [REPS [MAXGENERIC [small N…]]]` builds and
+runs it. One
 thread. For `Float32` and `Float64`, `n x n` matrices with `n = 4, 16, 64, 288, 1000, 2000`, row-major layouts, a
 fresh product:
 
@@ -104,10 +105,20 @@ end
 
 end NumLean.Tests.KernelLang.Host.GemmTileBench
 
-open NumLean.Tests.KernelLang.Host.GemmTileBench in
-/-- The timing program. -/
+open NumLean.Tests.KernelLang.Host.GemmTileBench NumLean.KernelLang in
+/-- The timing program. A third argument `small` runs the tiles `small` in the place of the tiles `big` (to
+compare the two sizes of tile on one size of matrix), on the sizes that follow it. -/
 def main (args : List String) : IO Unit := do
   let reps := (args.head?.bind String.toNat?).getD 5
   let maxGeneric := ((args.drop 1).head?.bind String.toNat?).getD 1000
-  all "Float32" Float.toFloat32 Float32.toFloat NumLean.KernelLang.Host.tiles32 reps maxGeneric
-  all "Float64" id id NumLean.KernelLang.Host.tiles64 reps maxGeneric
+  if (args.drop 2).head? == some "small" then
+    let L := Host.tiles32
+    let D := Host.tiles64
+    for n in (args.drop 3).filterMap String.toNat? do
+      gemm "Float32, tiles big" Float.toFloat32 Float32.toFloat L reps n false
+      gemm "Float32, tiles small" Float.toFloat32 Float32.toFloat { L with big := L.small } reps n false
+      gemm "Float64, tiles big" id id D reps n false
+      gemm "Float64, tiles small" id id { D with big := D.small } reps n false
+  else
+    all "Float32" Float.toFloat32 Float32.toFloat Host.tiles32 reps maxGeneric
+    all "Float64" id id Host.tiles64 reps maxGeneric
