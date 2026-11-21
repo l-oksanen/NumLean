@@ -13,7 +13,7 @@ public import NumLean.Kernel.Lib.IVec
 # The `kernel%` syntax
 
 ```lean
-def horner : Kernel := kernel% (a : real) (m : int) [x, y] =>
+def horner : ElemKernel := kernel% (a : real) (m : int) [x, y] =>
   let mut acc := 0.0
   for k in [0:m] do
     acc := acc * a + x[gid + k]
@@ -44,7 +44,7 @@ def horner : Kernel := kernel% (a : real) (m : int) [x, y] =>
   an operand is repeated once per use of an entry.
 * A numeral is an `int`, or a `real` where a real is expected (`acc + 1`, `let mut s : real := 0`).
 
-The front end resolves names and checks types itself, and produces a term of the typed IR (`Kernel out`); a type
+The front end resolves names and checks types itself, and produces a term of the typed IR (`ElemKernel out`); a type
 error is reported at the offending subterm. The dimensions of vectors are checked by Lean (they are Lean terms).
 
 **In the editor** (the Lean language server): a kernel variable shows its kernel type on hover (`a : real`,
@@ -238,7 +238,7 @@ the law that makes a gather over the rows the adjoint of a gather over the conne
 /-! ### Work-group programs
 
 ```lean
-def tiledSum (ts : Nat) : WKernel := workgroup% (n : int) [x] -> [y] shared [s[ts]] items ts =>
+def tiledSum (ts : Nat) : Kernel := workgroup% (n : int) [x] -> [y] shared [s[ts]] items ts =>
   let mut acc : real := 0
   for t in [0 : n] do
     s[lid] := x[gid] * real(t)
@@ -247,7 +247,7 @@ def tiledSum (ts : Nat) : WKernel := workgroup% (n : int) [x] -> [y] shared [s[t
   y[gid] := acc
 ```
 
-`workgroup% (params) [inputs] -> [outputs] shared [arrays] items l => body` is a `WKernel`
+`workgroup% (params) [inputs] -> [outputs] shared [arrays] items l => body` is a `Kernel`
 (`Launch/WorkGroup.lean`): the program of one work item of a group of `l` (a Lean number). The shared arrays have
 their sizes in brackets (Lean numbers) and elements of type `real` unless a type is given.
 

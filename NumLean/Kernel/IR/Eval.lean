@@ -5,9 +5,9 @@ public import NumLean.Kernel.IR.Basic
 /-!
 # The semantics, polymorphic in the model
 
-`Expr.eval`, `Stmt.eval`, `Body.eval` and `Kernel.evalAt` need only `[ROps R]`: the same tree is a function over
-`ℝ` and over the floats. `Kernel.evalAt` is the output element of one work item; the kernel on whole tensors is
-`Kernel.run` (`Launch/Tensor.lean`).
+`Expr.eval`, `Stmt.eval`, `Body.eval` and `ElemKernel.evalAt` need only `[ROps R]`: the same tree is a function over
+`ℝ` and over the floats. `ElemKernel.evalAt` is the output element of one work item; the kernel on whole tensors is
+`ElemKernel.run` (`Launch/Tensor.lean`).
 
 Conventions that a backend must print:
 
@@ -302,7 +302,7 @@ none. -/
   | _, _, .seq s rest, ρ => rest.eval c (s.eval c ρ)
 
 /-- The output element `i` of the kernel. -/
-@[nospecialize] def Kernel.evalAt {out : Ty} (k : Kernel out) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (i : Nat)
+@[nospecialize] def ElemKernel.evalAt {out : Ty} (k : ElemKernel out) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (i : Nat)
     (odims : List Nat := []) : out.denote R :=
   k.body.eval { params := params, bufs := bufs, gid := i, odims := odims } ()
 

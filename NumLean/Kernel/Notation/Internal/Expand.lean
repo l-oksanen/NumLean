@@ -99,7 +99,7 @@ def expandKernel (stx : Syntax) : KM Term := do
     let mut bodyT ← elabBody sc outTy body (seqItems body).toList
     for (_, e) in prelude.reverse do
       bodyT ← `(NumLean.KernelLang.Body.letMut $e $bodyT)
-    `(({ sig := { params := [$ptys,*], bufs := [$btys,*] }, body := $bodyT } : NumLean.KernelLang.Kernel $(← tyTerm outTy)))
+    `(({ sig := { params := [$ptys,*], bufs := [$btys,*] }, body := $bodyT } : NumLean.KernelLang.ElemKernel $(← tyTerm outTy)))
   | _ => Macro.throwUnsupported
 
 open Elab in
@@ -365,7 +365,7 @@ open Elab in
 /-- The synchronised statements of a work-group program. `sc` is the scope of the code of a work item (its locals
 are the private variables), `usc` the scope of a uniform expression. -/
 partial def Elab.elabW (sc usc : Scope) : List (TSyntax `kstmt) → KM Term
-  | [] => `($(wname `WStmt.skip))
+  | [] => `($(wname `Prog.skip))
   | s :: rest =>
     match s with
     | `(kstmt| syncgroup) => elabW sc usc rest
@@ -379,7 +379,7 @@ partial def Elab.elabW (sc usc : Scope) : List (TSyntax `kstmt) → KM Term
         let usc' := { usc with params := usc.params.insertIdx! 1 (i.getId, .int), paramIds := usc.paramIds.insertIdx! 1 id }
         let body' ← elabW sc' usc' (seqItems body).toList
         let rest' ← elabW sc usc rest
-        `($(wname `WStmt.seq) ($(wname `WStmt.forRange) $lo' $hi' $body') $rest')
+        `($(wname `Prog.seq) ($(wname `Prog.forRange) $lo' $hi' $body') $rest')
       else step sc usc (s :: rest)
     | `(kstmt| if $_ then $t $[else $e?]?) =>
       if hasSync t || (e?.map (hasSync ·)).getD false then
@@ -395,7 +395,7 @@ partial def Elab.elabW (sc usc : Scope) : List (TSyntax `kstmt) → KM Term
         let usc' := { usc with staged := usc.staged.push (a.getId, a, id) }
         let body' ← elabW sc' usc' (seqItems body).toList
         let rest' ← elabW sc usc rest
-        `($(wname `WStmt.seq) ($(wname `WStmt.seqOf) (List.ofFn fun ($a : Fin $n) => $body')) $rest')
+        `($(wname `Prog.seq) ($(wname `Prog.seqOf) (List.ofFn fun ($a : Fin $n) => $body')) $rest')
       else step sc usc (s :: rest)
     | _ => step sc usc (s :: rest)
 where
@@ -454,9 +454,9 @@ where
     for t in stmts.reverse do
       stepT ← if t == stmts.back! then pure t else `(NumLean.KernelLang.Stmt.seq $t $stepT)
     let restT ← Elab.elabW cur usc rest
-    let mut out : Term ← `($(wname `WStmt.seq) ($(wname `WStmt.step) $stepT) $restT)
+    let mut out : Term ← `($(wname `Prog.seq) ($(wname `Prog.step) $stepT) $restT)
     for _ in [0:n] do
-      out ← `($(wname `WStmt.letMut) (NumLean.KernelLang.Expr.zeroOf _) $out)
+      out ← `($(wname `Prog.letMut) (NumLean.KernelLang.Expr.zeroOf _) $out)
     return out
 
 open Elab in
@@ -558,7 +558,7 @@ def expandWorkgroupCore (l : Syntax) (ps : Array (TSyntax ``kparam)) (bs : Array
   let stys ← shared.mapM fun (_, τ) => tyTerm τ
   let bodyT ← Elab.elabW sc usc (seqItems body).toList
   `(({ sig := { params := [$ptys,*], bufs := [$btys,*], outs := [$otys,*] }
-       shared := [$stys,*], ssize := [$sizes,*], laxes := [$lterms,*], body := $bodyT } : $(wname `WKernel)))
+       shared := [$stys,*], ssize := [$sizes,*], laxes := [$lterms,*], body := $bodyT } : $(wname `Kernel)))
 
 open Elab in
 /-- The IR term of a work-group program, with what the editor needs. -/

@@ -9,7 +9,7 @@ public meta import Lean
 
 The two entry points of the kernel notation:
 
-* `kernel% (params) [buffers] : type => body` is a term of type `Kernel out`;
+* `kernel% (params) [buffers] : type => body` is a term of type `ElemKernel out`;
 * `kernel_fn name {static} (args) : type where spec := … impl := … correct := …` declares a `KFun`.
 
 What can be written in them is in `Notation/Syntax.lean` (the grammar and its documentation). The front end that

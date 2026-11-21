@@ -18,7 +18,7 @@ when every integer of the launch fits, else 64 bits, else it runs the semantics 
 * `Stmt S Γ` is a statement over the mutable locals `Γ`: assignment, a scoped declaration, `if`, and a `for`
   loop over an integer range whose bounds are evaluated once.
 * `Body S Γ τ` is a statement list that ends in the returned expression.
-* `Kernel` is a signature and a body that computes the output element of the work item `gid`.
+* `ElemKernel` is a signature and a body that computes the output element of the work item `gid`.
 
 There are no theorems about the IR itself; the ones about its semantics are in `IR/EvalLemmas.lean`. Proof
 obligation kept here: `Range.Lemmas.InR.none` (the default proof of `FnSpec.range_sound`).
@@ -413,16 +413,16 @@ def Stmt.noAssign {S : Sig} : {Γ : List Ty} → Stmt S Γ → Bool
 /-- A per-element kernel with output elements of type `out` (`real` or `vec n`): the work item `gid` computes the
 output element `gid` from the parameters and the input buffers. Every work item writes only its own element, so
 there is no race by construction. -/
-structure Kernel (out : Ty) where
+structure ElemKernel (out : Ty) where
   sig : Sig
   body : Body sig [] out
 
 /-- The axis extents the kernel reads, each once: the extra integer arguments of the printed kernel, in order. -/
-def Kernel.dimArgs {out : Ty} (k : Kernel out) : List (Option Nat × Nat) := k.body.dimUses.eraseDups
+def ElemKernel.dimArgs {out : Ty} (k : ElemKernel out) : List (Option Nat × Nat) := k.body.dimUses.eraseDups
 
 /-- `some r` when the kernel reads its position on the axes of a launch with `r` axes, `r` being 2 or 3 and the
 same at every use: a device can then launch it over `r` dimensions and hand it these indices. -/
-def Kernel.launchRank {out : Ty} (k : Kernel out) : Option Nat :=
+def ElemKernel.launchRank {out : Ty} (k : ElemKernel out) : Option Nat :=
   match k.body.axisRanks.eraseDups with
   | [r] => if 2 ≤ r ∧ r ≤ 3 then some r else none
   | _ => none

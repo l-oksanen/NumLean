@@ -5,7 +5,7 @@ public import NumLean.Kernel.IR.Eval
 /-!
 # Lemmas for reasoning about kernels
 
-The evaluation functions unfold by `simp` (`Kernel.evalAt`, `Body.eval`, `Stmt.eval`, `Expr.eval`, `Env.get`,
+The evaluation functions unfold by `simp` (`ElemKernel.evalAt`, `Body.eval`, `Stmt.eval`, `Expr.eval`, `Env.get`,
 `Env.set` and the operation tables). What is left is about loops and loads:
 
 * `Lemmas.forLoop_zero`, `Lemmas.forLoop_succ`: a loop is its last iteration after the loop without it;

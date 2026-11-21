@@ -15,15 +15,18 @@ public import NumLean.Kernel.IR.KFun
 public import NumLean.Kernel.IR.KFunLemmas
 public import NumLean.Kernel.IR.Matrix
 public import NumLean.Kernel.IR.MatrixLemmas
+public import NumLean.Kernel.IR.Prog
+public import NumLean.Kernel.IR.Steps
 public import NumLean.Kernel.IR.WP
 public import NumLean.Kernel.IR.WPLemmas
 
 /-!
 # IR: the kernel language and its semantics
 
-The typed tree of a kernel (`Ty`, `Var`, `Expr`, `Stmt`, `Body`, `Sig`, `Kernel`: intrinsically typed, de Bruijn)
+The typed tree of a kernel (`Ty`, `Var`, `Expr`, `Stmt`, `Body`, `Sig`, `ElemKernel`: intrinsically typed, de Bruijn)
 and its meaning in every model (`Expr.eval`, `Stmt.eval`, `Stmt.writes`, for `[ROps R]` and NumLean's small
 tensors), the terms the vector, matrix and multi-index notation is made of (`Matrix`, `Index`, `Axes`),
-primitives and kernel functions (`KFun`), intervals of integers (`Interval`), and Hoare triples about statements
+the program of a work item with its
+work-group (`Prog`, `Kernel`, with `derive_steps`), primitives and kernel functions (`KFun`), intervals of integers (`Interval`), and Hoare triples about statements
 for `vcgen` (`WP`). Namespace `NumLean.KernelLang`.
 -/

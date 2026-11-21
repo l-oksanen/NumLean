@@ -5,7 +5,7 @@ public import NumLean
 /-!
 # Example kernels and theorems about them
 
-Each kernel is one IR tree. The theorems are about `Kernel.evalAt`, the value of one output element:
+Each kernel is one IR tree. The theorems are about `ElemKernel.evalAt`, the value of one output element:
 
 * `axpy_evalAt` holds in **every** model (`[ROps R]`: `ℝ`, `Float32`, `Float64`), by `rfl`;
 * `sumLoop_evalAt` reduces a loop to an iterate in every model; `sumLoop_real` is its value over `ℝ`
@@ -20,12 +20,12 @@ namespace NumLean.Tests.KernelLang
 open NumLean.KernelLang NumLean
 
 /-- `out[i] = a * x[i] + y[i]`. -/
-def axpy : Kernel .real := kernel% (a : real) [x, y] =>
+def axpy : ElemKernel .real := kernel% (a : real) [x, y] =>
   return a * x[gid] + y[gid]
 
 /-- A Horner-like loop over a window of `x` with a branch: mutable locals, a loop bound that is a parameter,
 integer index arithmetic, and loads that run past the end of `x` (they give `0`). -/
-def horner : Kernel .real := kernel% (a : real) (m : int) [x, y] =>
+def horner : ElemKernel .real := kernel% (a : real) (m : int) [x, y] =>
   let mut acc := 0.0
   for k in [0:m] do
     acc := acc * a + x[gid + k]
@@ -36,14 +36,14 @@ def horner : Kernel .real := kernel% (a : real) (m : int) [x, y] =>
   return acc + y[gid]
 
 /-- The window size is a staging constant: `window 3` and `window 5` are different kernels. -/
-def window (w : Nat) : Kernel .real := kernel% [x] =>
+def window (w : Nat) : ElemKernel .real := kernel% [x] =>
   let mut s : real := 0
   for k in [0:↑(w)] do
     s := s + x[gid + k - ↑(w / 2)]
   return s / real(↑(w))
 
 /-- `min`, `max`, `abs`, `sqrt`, `select`, comparisons, booleans, an `int` local and a `bool` parameter. -/
-def mix : Kernel .real := kernel% (lo hi : real) (flip : bool) [x] =>
+def mix : ElemKernel .real := kernel% (lo hi : real) (flip : bool) [x] =>
   let mut v := min(max(x[gid], lo), hi)
   let mut j := gid * 3 - 7
   if (j > 10 && !flip) || v == lo then
@@ -52,41 +52,41 @@ def mix : Kernel .real := kernel% (lo hi : real) (flip : bool) [x] =>
   return select(flip || far, -v, v) * 0.5
 
 /-- The device's `exp`, `sin`, `cos`, `log` are not the host's: compared within a tolerance. -/
-def transc : Kernel .real := kernel% [x] =>
+def transc : ElemKernel .real := kernel% [x] =>
   return exp(sin(x[gid])) + log(1.5 + cos(x[gid]) * cos(x[gid]))
 
 /-- `m` times `x[i]`, added in a loop. -/
-def sumLoop : Kernel .real := kernel% (m : int) [x] =>
+def sumLoop : ElemKernel .real := kernel% (m : int) [x] =>
   let mut s : real := 0
   for _k in [0:m] do
     s := s + x[gid]
   return s
 
 /-- The 1D second difference. -/
-def laplace1D : Kernel .real := kernel% [u] =>
+def laplace1D : ElemKernel .real := kernel% [u] =>
   return u[gid - 1] - 2.0 * u[gid] + u[gid + 1]
 
 /-- Integer division and remainder by a parameter, also by `0`, `-1` and a negative divisor. -/
-def divmod : Kernel .real := kernel% (a d : int) [x] =>
+def divmod : ElemKernel .real := kernel% (a d : int) [x] =>
   let q := (gid - 500) / d
   let r := (gid - 500) % d
   return real(q) + real(r) * 0.001 + real(a / d) + real(a % d)
 
 /-- Index arithmetic far outside the buffer that comes back into it: `off` may be larger than any machine
 integer. -/
-def farIndex : Kernel .real := kernel% (off : int) [x] =>
+def farIndex : ElemKernel .real := kernel% (off : int) [x] =>
   let j := gid + off
   return x[j - off] + real((j - off) % 7) + real(j / off)
 
 /-- An `int` counter assigned in a loop (the range analysis does not bound it). -/
-def counter : Kernel .real := kernel% [x] =>
+def counter : ElemKernel .real := kernel% [x] =>
   let mut c := 0
   for k in [0:5] do
     c := c + k
   return x[gid] + real(c)
 
 /-- The index of the largest of the next `m` elements: an `int` remembered from the loop variable. -/
-def argmaxK : Kernel .real := kernel% (m : int) [x] =>
+def argmaxK : ElemKernel .real := kernel% (m : int) [x] =>
   let mut best := 0
   let mut bestVal := x[gid]
   for k in [1:m] do
@@ -110,7 +110,7 @@ theorem axpy_evalAt_get {R : Type} [ROps R] {Rt : {r : NumLean.Tensor.Rank} → 
 theorem sumLoop_evalAt {R : Type} [ROps R] {Rt : {r : NumLean.Tensor.Rank} → NumLean.Tensor.Shape r → Type} [NumLean.SmallTensorOps R Rt] (m : Int) (x : BufView R .real) (i : Nat) :
     sumLoop.evalAt (m, ()) (x, ()) i = ((fun s => s + x.read (i : Int))^[m.toNat]) (litNatVal 0) := by
   rw [← Lemmas.forLoop_const 0]
-  simp only [sumLoop, Kernel.evalAt, Body.eval, Stmt.eval, Expr.eval, Env.get, Env.set, RBin.eval,
+  simp only [sumLoop, ElemKernel.evalAt, Body.eval, Stmt.eval, Expr.eval, Env.get, Env.set, RBin.eval,
     Int.sub_zero]
   exact Lemmas.forLoop_map (α := R × Unit) Prod.fst _ _ _ _ (fun _ _ => rfl) _
 

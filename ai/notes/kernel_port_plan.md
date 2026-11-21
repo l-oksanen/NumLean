@@ -308,3 +308,31 @@ Decided by the user on 2026-11-21:
   * Not needed after all: request R3 (the token `out`) is not in the ported grammar; the lemmas of request R4
     are on `main` already and came with the files.
   * The scripts used are not in the repository: a header converter for library files and one for tests.
+* 2026-11-21. The user: the two agents keep working on their own copies; this branch takes from them what they
+  have done (cherry-picks by content, since the files are converted). Commits use the author
+  `skrivantomas@seznam.cz`.
+* 2026-11-21, phase 2, step 1 (the names, and the work-group model as it is):
+  * The per-element structure is `ElemKernel out` (it was `Kernel out`); `WKernel` is **`Kernel`**, `WStmt` is
+    **`Prog`**, `WState` is `GroupState`, `WKernelOps` is `KernelOps` (one class).
+  * `IR/Prog.lean` (from `Launch/WorkGroup.lean`, with `Bufs.append`, `Bufs.set` of `Launch/Group.lean`,
+    `Bufs.sizeAt`, `Bufs.dimAt` of `Launch/Bound.lean` and the syntactic step checks `Stmt.sharedReads`,
+    `sharedStores`, `Prog.stepsOK` of `Launch/WorkGroup/Device.lean`), `IR/Steps.lean` (`derive_steps`; the
+    declarations it adds are exported with their bodies, which the module system needs for the `rfl` proofs
+    about steps in other modules).
+  * `Run/`: `Stores`, `StoresLemmas` (the list part of `Scatter/Store*.lean`), `Buffers`, `BuffersLemmas`
+    (`AnyBuf`, `Ins` of `Launch/Tensor*.lean`), `Tensor`, `TensorLemmas`, `SharedLemmas`
+    (`Launch/WorkGroup/Tensor*.lean`, `SharedLemmas.lean`).
+  * `Lib/`: `Gemm`, `GemmLemmas`, `GemmRegLemmas`, `Reduce`, `ReduceLemmas`, `ReduceRun`: the kernels and their
+    proofs build unchanged (2 500 lines of proofs), so `workgroup%` works on the renamed types.
+  * Not ported: `GroupKernel`, the interval analysis, the printers, the machine semantics.
+  * Tests `GemmTheorems` and `ReduceTheorems` wait for `Scatter/Relation` (sums over the reals).
+* **The per-element kernel in the one shape (design, to do next).** `ElemKernel out` stays as the type that
+  `kernel% … return e` gives, with its specification `ElemKernel.evalAt` (the theorems of the per-element `Lib`
+  kernels are about it and carry over). What changes is underneath: `ElemKernel.toKernel : Kernel`
+  (`Kernel.ofBody`: one work item per group, one step that stores the result at its own position) and one
+  theorem, "the launch of `toKernel` is the tensor of `evalAt`". `ElemKernel.run` is then a definition on top of
+  `Kernel.run`, with no class of its own: a backend, an analysis and a printer see `Kernel` only. Needed for it:
+  (a) outputs of any element type in `Kernel.evalTensor` and `Outs` (today reals only: `Write.realAt`);
+  (b) a renaming of the signature of expressions and statements (`params` shifted behind `lid`, `group`), with
+  its evaluation lemma; (c) `Body.toStmt` (the result stored); (d) independence and coverage of `toKernel`,
+  proved once.

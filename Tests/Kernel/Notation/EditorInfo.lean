@@ -28,7 +28,7 @@ def src : String :=
   let mut s : real := 0
   for k in [0:m] do
     s := s + dot(v, v) * x[gid + k]
-  return sqrt(s) : NumLean.KernelLang.Kernel .real)"
+  return sqrt(s) : NumLean.KernelLang.ElemKernel .real)"
 
 partial def collect : InfoTree → Array Info
   | .context _ t => collect t
@@ -101,7 +101,7 @@ s (use) : Hover.real
 /-! A call of a kernel function refers to its declaration. -/
 
 def srcCall : String :=
-  "(kernel% [A : real[2, 2]] => return KFun.det(A[gid]) + 1.0 : NumLean.KernelLang.Kernel .real)"
+  "(kernel% [A : real[2, 2]] => return KFun.det(A[gid]) + 1.0 : NumLean.KernelLang.ElemKernel .real)"
 
 /-- The built-in and function references of `srcCall`. -/
 def reportCall : TermElabM (Array String) := do
@@ -151,15 +151,15 @@ def constsAt (src : String) (name : Name) : TermElabM (Array Name) := do
 
 /-- info: #[`NumLean.KernelLang.KFun.transpose] -/
 #guard_msgs in
-#eval constsAt "(kernel% [G : real[2, 3]] =>\n  let Gt := transpose(G[gid])\n  return Gt[0, 0] : NumLean.KernelLang.Kernel .real)" `transpose
+#eval constsAt "(kernel% [G : real[2, 3]] =>\n  let Gt := transpose(G[gid])\n  return Gt[0, 0] : NumLean.KernelLang.ElemKernel .real)" `transpose
 
 /-- info: #[`NumLean.KernelLang.KFun.matmul] -/
 #guard_msgs in
-#eval constsAt "(kernel% [G : real[2, 2]] =>\n  let P := matmul(G[gid], transpose(G[gid]))\n  return P[0, 0] + det(matmul(P, P)) : NumLean.KernelLang.Kernel .real)" `matmul
+#eval constsAt "(kernel% [G : real[2, 2]] =>\n  let P := matmul(G[gid], transpose(G[gid]))\n  return P[0, 0] + det(matmul(P, P)) : NumLean.KernelLang.ElemKernel .real)" `matmul
 
 /-- info: #[`NumLean.KernelLang.KFun.eye] -/
 #guard_msgs in
-#eval constsAt "(kernel% [G : real[2, 2]] =>\n  let r : real[2, 2] := G[gid] + eye() * 2.0\n  return r[0, 0] : NumLean.KernelLang.Kernel .real)" `eye
+#eval constsAt "(kernel% [G : real[2, 2]] =>\n  let r : real[2, 2] := G[gid] + eye() * 2.0\n  return r[0, 0] : NumLean.KernelLang.ElemKernel .real)" `eye
 
 /-! The same inside the implementation of a `kernel_fn`. -/
 

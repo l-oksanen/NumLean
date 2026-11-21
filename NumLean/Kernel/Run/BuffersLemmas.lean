@@ -1,0 +1,173 @@
+module
+
+public import NumLean.Kernel.Run.Buffers
+public import NumLean.Kernel.IR.IntervalLemmas
+
+/-!
+# Lemmas about the inputs of a launch
+
+`AnyBuf.Lemmas`: the view of a tensor reads its entries (`read_ofTensor`), the size and the extents of a view, the
+range of a buffer of integers is sound (`erange_sound`, `erange_withRange`, `view_ofInt32In?`). `Ins.Lemmas`: the
+sizes, extents and ranges of the inputs of a signature, buffer by buffer.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang
+
+open NumLean.Tensor
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R]
+
+namespace AnyBuf
+
+@[simp] theorem Lemmas.view_scalar_size {m : Nat} (d : List Nat) (x : Tensor R (Fin m)) :
+    (AnyBuf.scalar d x).view.size = m := rfl
+
+@[simp] theorem Lemmas.view_array_size {m : Nat} {r : Rank} {s : Shape r} (d : List Nat)
+    (x : Tensor (SmallTensor R s) (Fin m)) : (AnyBuf.array d x).view.size = m := rfl
+
+@[simp] theorem Lemmas.view_scalar_get {m : Nat} (d : List Nat) (x : Tensor R (Fin m)) (i : Fin m) :
+    (AnyBuf.scalar d x).view.get i.val = x[i] := by
+  simp [view]
+
+@[simp] theorem Lemmas.view_array_get {m : Nat} {r : Rank} {s : Shape r} (d : List Nat)
+    (x : Tensor (SmallTensor R s) (Fin m)) (i : Fin m) : (AnyBuf.array d x).view.get i.val = x[i] := by
+  simp [view]
+
+@[simp] theorem Lemmas.view_ofTensor_size {n : Nat} (x : Tensor R (Fin n)) : (AnyBuf.ofTensor x).view.size = n := rfl
+
+@[simp] theorem Lemmas.view_ofTensor_get {n : Nat} (x : Tensor R (Fin n)) (i : Fin n) :
+    (AnyBuf.ofTensor x).view.get i.val = x[i] :=
+  Lemmas.view_scalar_get _ _ i
+
+/-- An entry of a tensor, read through its view at a position inside it. -/
+theorem Lemmas.read_ofTensor {m : Nat} (y : Tensor R (Fin m)) (j : Fin m) :
+    (AnyBuf.ofTensor y).view.read (j.val : Int) = y[j] := by
+  rw [BufView.Lemmas.read_natCast _ _ j.isLt]
+  exact Lemmas.view_ofTensor_get y j
+
+@[simp] theorem Lemmas.view_ofTensorArr_size {n : Nat} {r : Rank} {s : Shape r} (x : Tensor (SmallTensor R s) (Fin n)) :
+    (AnyBuf.ofTensorArr x).view.size = n := rfl
+
+@[simp] theorem Lemmas.view_ofTensorArr_get {n : Nat} {r : Rank} {s : Shape r} (x : Tensor (SmallTensor R s) (Fin n))
+    (i : Fin n) : (AnyBuf.ofTensorArr x).view.get i.val = x[i] :=
+  Lemmas.view_array_get _ _ i
+
+end AnyBuf
+
+end NumLean.KernelLang
+
+namespace NumLean.KernelLang
+
+open NumLean.Tensor
+
+variable {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
+  [HasDefaultFlatRepr R Rs] [ArrayType Rs R]
+
+namespace AnyBuf
+
+theorem Lemmas.view_size : ∀ {τ : Ty} (b : AnyBuf R τ), b.view.size = b.size
+  | _, .scalar _ _ => rfl
+  | _, .array _ _ => rfl
+  | _, .ints .. => rfl
+  | _, .u32s .. => rfl
+  | _, .u64s .. => rfl
+
+theorem Lemmas.view_dims : ∀ {τ : Ty} (b : AnyBuf R τ), b.view.dims = b.dims
+  | _, .scalar _ _ => rfl
+  | _, .array _ _ => rfl
+  | _, .ints .. => rfl
+  | _, .u32s .. => rfl
+  | _, .u64s .. => rfl
+
+/-- Every read of a buffer of integers, inside or outside, lies in its range. -/
+theorem Lemmas.erange_sound (b : AnyBuf R .int) (j : Range.Itv) (h : b.erange = some j) (x : Int) :
+    Range.Itv.Mem (b.view.read x : Int) j := by
+  match b, h with
+  | .ints m d g st r mem zero, h =>
+    have hj : r = j := by simpa [erange] using h
+    subst hj
+    unfold BufView.read
+    split
+    · exact mem _
+    · exact zero
+
+/-- The range given with `withRange` is the range of the buffer (with zero). -/
+theorem Lemmas.erange_withRange (b : AnyBuf R .int) (lo hi : Int) (h : ∀ j, lo ≤ b.view.get j ∧ b.view.get j ≤ hi) :
+    (b.withRange lo hi h).erange = some ⟨min lo 0, max hi 0⟩ := by
+  match b, h with
+  | .ints .., _ => rfl
+
+/-- Narrowing the range changes nothing a kernel reads. -/
+theorem Lemmas.view_withRange (b : AnyBuf R .int) (lo hi : Int) (h : ∀ j, lo ≤ b.view.get j ∧ b.view.get j ≤ hi) :
+    (b.withRange lo hi h).view = b.view := by
+  match b, h with
+  | .ints .., _ => rfl
+
+/-- The entries of a host tensor of 32-bit integers. -/
+theorem Lemmas.entry_ofInt32 {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
+    (x : Tensor Int32 I) (p : Nat) (hp : p < nI) :
+    (AnyBuf.ofInt32 (R := R) x).entry p = ((flatT x)[(⟨p, hp⟩ : Fin nI)]).toInt := by
+  have hp' : p < (AnyBuf.ofInt32 (R := R) x).view.size := hp
+  rw [entry, BufView.Lemmas.read_natCast _ p hp']
+  show (if h : p < nI then ((flatT x)[(⟨p, h⟩ : Fin nI)]).toInt else 0) = _
+  simp only [hp, ↓reduceDIte]
+
+/-- A buffer with a checked range reads what the tensor holds. -/
+theorem Lemmas.view_ofInt32In? {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
+    {x : Tensor Int32 I} {lo hi : Int} {b : AnyBuf R .int} (h : AnyBuf.ofInt32In? x lo hi = some b) :
+    b.view = (AnyBuf.ofInt32 (R := R) x).view := by
+  unfold ofInt32In? at h
+  split at h
+  · rw [← Option.some.inj h, Lemmas.view_withRange]
+  · nomatch h
+
+/-- The entries of a buffer with a checked range: those of the tensor, and they are in the range. -/
+theorem Lemmas.entry_ofInt32In? {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI]
+    [TensorIndexType I nI q sh] {x : Tensor Int32 I} {lo hi : Int} {b : AnyBuf R .int}
+    (h : AnyBuf.ofInt32In? x lo hi = some b) (p : Nat) (hp : p < nI) :
+    b.entry p = ((flatT x)[(⟨p, hp⟩ : Fin nI)]).toInt ∧ lo ≤ b.entry p ∧ b.entry p ≤ hi := by
+  have e : b.entry p = ((flatT x)[(⟨p, hp⟩ : Fin nI)]).toInt := by
+    rw [entry, Lemmas.view_ofInt32In? h]
+    exact Lemmas.entry_ofInt32 x p hp
+  refine ⟨e, ?_⟩
+  rw [e]
+  unfold ofInt32In? at h
+  split at h
+  · rename_i hall
+    exact of_decide_eq_true (Lemmas.natAll_apply hall p hp)
+  · nomatch h
+
+end AnyBuf
+
+namespace Ins
+
+theorem Lemmas.sizes_getD : ∀ {Γ : List Ty} (ins : Ins R Γ) {τ : Ty} (b : Var Γ τ),
+    (Ins.sizes Γ ins).toArray.getD b.idx 0 = ((Ins.views Γ ins).get b).size
+  | _ :: _, ins, _, .here => by simp [Ins.sizes, Ins.views, Bufs.get, Var.idx, AnyBuf.Lemmas.view_size]
+  | _ :: Γ, ins, _, .there v => by
+    have := Lemmas.sizes_getD (Γ := Γ) ins.2 v
+    simpa [Ins.sizes, Ins.views, Bufs.get, Var.idx] using this
+
+theorem Lemmas.dimss_getD : ∀ {Γ : List Ty} (ins : Ins R Γ) {τ : Ty} (b : Var Γ τ),
+    (Ins.dimss Γ ins).toArray.getD b.idx [] = ((Ins.views Γ ins).get b).dims
+  | _ :: _, ins, _, .here => by simp [Ins.dimss, Ins.views, Bufs.get, Var.idx, AnyBuf.Lemmas.view_dims]
+  | _ :: Γ, ins, _, .there v => by
+    have := Lemmas.dimss_getD (Γ := Γ) ins.2 v
+    simpa [Ins.dimss, Ins.views, Bufs.get, Var.idx] using this
+
+theorem Lemmas.eranges_sound : ∀ {Γ : List Ty} (ins : Ins R Γ) (b : Var Γ .int) (j : Range.Itv),
+    (Ins.eranges Γ ins).toArray.getD b.idx none = some j →
+      ∀ x : Int, Range.Itv.Mem (((Ins.views Γ ins).get b).read x : Int) j
+  | _ :: _, ins, .here, j, h => by
+    have h' : ins.1.erange = some j := by simpa [Ins.eranges, Var.idx] using h
+    exact AnyBuf.Lemmas.erange_sound ins.1 j h'
+  | _ :: Γ, ins, .there v, j, h => by
+    have h' : (Ins.eranges Γ ins.2).toArray.getD v.idx none = some j := by
+      simpa [Ins.eranges, Var.idx] using h
+    exact Lemmas.eranges_sound (Γ := Γ) ins.2 v j h'
+
+end Ins
+
+end NumLean.KernelLang
