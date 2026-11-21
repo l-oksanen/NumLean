@@ -17,7 +17,8 @@ The theorems about `gemvMatChunk` (`Lib/GemvMat.lean`), in the namespace `Reduce
 * `lane_entry_lt`: the columns of a lane are below `K`;
 * `matLane_eq_rowLane`: **the lane is the lane `Reduce.rowLane` of `gemvChunkN`** on a matrix and a vector whose
   reads are the same; so a group of `gemvMatChunk` stores what a group of `gemvChunkN` stores for them
-  (`Reduce.Lemmas.gemvChunkN_group`).
+  (`Reduce.Lemmas.gemvChunkN_group`);
+* `rowLane_congr`: `Reduce.rowLane` reads the columns below `K` of the vector only.
 -/
 
 @[expose] public section
@@ -78,6 +79,13 @@ theorem Lemmas.matLane_eq_rowLane (A x A' x' : BufView R .real) (F : Int → Int
     (hx : ∀ e : Nat, e < K → x.read (xo + (e : Int) * xs) = x'.read (e : Int)) :
     matLane A x (K : Int) (L : Int) ao ar ac xo xs row (v : Int) = rowLane A' x' F (K : Int) (L : Int) row (v : Int) :=
   Internal.matLane_eq_rowLane A x A' x' F K L hL ao ar ac xo xs row v hA hx
+
+/-- **The lane of a row reads the columns below `K` of the vector only**: `Reduce.rowLane` is the same on two
+vectors whose entries below `K` are the same. In every model. -/
+theorem Lemmas.rowLane_congr (A x x' : BufView R .real) (F : Int → Int) (K L : Nat) (hL : 0 < L) (row : Int)
+    (v : Nat) (hx : ∀ e : Nat, e < K → x.read (e : Int) = x'.read (e : Int)) :
+    rowLane A x F (K : Int) (L : Int) row (v : Int) = rowLane A x' F (K : Int) (L : Int) row (v : Int) :=
+  Internal.rowLane_congr A x x' F K L hL row v hx
 
 end Reduce
 

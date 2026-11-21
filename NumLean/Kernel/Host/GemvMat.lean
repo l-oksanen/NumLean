@@ -1,0 +1,111 @@
+module
+
+public import NumLean.Kernel.Host.Lib.GemvMat
+public import NumLean.Kernel.Host.ReduceFast
+public import NumLean.Kernel.Ops.GemvMat
+
+/-!
+# The matrix-vector product of a matrix through any layout, with compiled launches
+
+The operations of `Ops/GemvMat.lean` with every launch replaced by the compiled launch, as `Host/ReduceFast.lean`
+does for the operations of `Ops/ReduceChunk.lean`.
+
+`Host.MatCodes R` is the compiled code of `gemvMatChunk4` at the scalar `R` (`Host.matCodes32`,
+`Host.matCodes64` are the two values).
+
+| `Ops/` | compiled form |
+|---|---|
+| `Ops.gemvRowsMat` | `Host.Ops.gemvRowsMat M` |
+| `Ops.gemvRowsM`, `Ops.gemvNewM`, `Ops.gemvM` | `Host.Ops.gemvRowsM M L C`, `gemvNewM M L C`, `gemvM M L C` |
+
+`L : Host.LibCodes R` and `C : Host.ChunkCodes R` are the codes of `Host/Ops.lean` and `Host/ReduceFast.lean`:
+the product scales the rows and stores them through a layout with the kernels of the library, and for shapes
+that are not a matrix (`rows` or `cols` of another rank than one axis) it launches `gemvChunkN4`.
+
+**For a matrix `x` is not gathered**, whatever its layout: the kernel reads it through its offset and stride.
+**For other shapes `x` is not gathered when its layout is row-major from position `0`** (`Layout.plain`,
+`Host.Ops.rowMajorBuf` of `Host/GemmFast.lean`); another layout of `x` is gathered first, as `Host.Ops.gemvRowsC`
+does.
+
+The launches run the C with 64-bit integers (`Host.Code.run64`, `Host.Family.run64`), from which the C compiler
+makes the `16` loads of a block of consecutive entries vector loads.
+
+Each is equal to `Ops.gemvRowsC`, `Ops.gemvNewC`, `Ops.gemvC`, through any instance of `KernelOps R`
+(`Host.Ops.Lemmas.gemvRowsM_eq`, `gemvNewM_eq`, `gemvM_eq` in `Host/GemvMatLemmas.lean`). There are no theorems
+here.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang.Host
+
+open NumLean.Tensor NumLean.KernelLang.Ops
+
+/-- **The compiled code of the rows of a matrix through any layout** at the scalar `R`: the kernel that
+`Ops.gemvRowsMat` launches. -/
+structure MatCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
+  /-- The rows of `A x` from the offsets and strides of a matrix and a vector (`Ops.gemvRowsMat`). -/
+  gemvMatChunk4 : Code gemvMatChunk4 R
+
+/-- **The compiled code of the rows of a matrix at `Float32`.** -/
+def matCodes32 : MatCodes Float32 where
+  gemvMatChunk4 := gemvMatChunk4.host32
+
+/-- **The compiled code of the rows of a matrix at `Float64`.** -/
+def matCodes64 : MatCodes Float64 where
+  gemvMatChunk4 := gemvMatChunk4.host64
+
+namespace Ops
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R]
+
+/-- `Ops.gemvRowsMat` with the compiled launch: **the rows of `A x` for a matrix through any layout**, into
+`zero`; `x` is read through its layout. -/
+def gemvRowsMat (M : MatCodes R) {I K an xn : Nat} (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf K)) h(an))
+    (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) : R^[I] :=
+  M.gemvMatChunk4.run64
+    ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
+      (Layout.vecS xmap)) 5)
+    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
+    (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I)
+
+variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
+
+/-- The launch of `gemvChunkN4` on a vector given as a buffer `gx` that is read row-major: the tensor of `x`
+itself or its gathered entries (`Host.Ops.rowMajorBuf`). The integers of the launch are computed once
+(`Host.axesIntsArr`). -/
+def gemvRowsCB (C : ChunkCodes R) {an : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
+    (gx : AnyBuf R .real) (zero : R^[rows.numel]) : R^[rows.numel] :=
+  let ax := Layout.axes1 amap
+  let a := axesIntsArr (ax.map (·.1)) (Layout.offZ amap :: Axes.strides ax 0)
+  C.gemvChunkN4.run64 (ax.map (·.1)).length ((cols.numel : Int), Env.ints (fun j => a.getD j 0) _)
+    (AnyBuf.ofTensor A, (gx, ())) [rows.numel] zero
+    (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ rows.numel rows.numel)
+
+/-- `Ops.gemvRowsM` with the compiled launches: **the rows of `A x`, row-major over `rows`, into `zero`**. For a
+matrix one launch of `gemvMatChunk4`; for other shapes one launch of `gemvChunkN4`, after a gather of `x` unless
+its layout is row-major from position `0`. -/
+def gemvRowsM (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (A : R^[an])
+    (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) :
+    R^[rows.numel] :=
+  match rr, rc, rows, cols, amap, xmap, zero with
+  | .leaf, .leaf, .leaf _, .leaf _, amap, xmap, zero => gemvRowsMat M A amap x xmap zero
+  | _, _, _, _, amap, xmap, zero => gemvRowsCB C A amap (rowMajorBuf L x xmap) zero
+
+/-- `Ops.gemvNewM` with the compiled launches: the fresh product `alpha * A x`, row-major over `rows`. -/
+def gemvNewM (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (alpha : R) (A : R^[an])
+    (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) :
+    R^[rows.numel] :=
+  scalAll L alpha (gemvRowsM M L C A amap x xmap zero)
+
+/-- `Ops.gemvM` with the compiled launches: **`y := alpha A x + beta y` through layouts of any rank**. -/
+def gemvM (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn yn : Nat} (alpha : R) (beta : Option R)
+    (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn])
+    (ymap : Layout rows h(yn)) (hy : ymap.Injective) (zero : R^[rows.numel]) : R^[yn] :=
+  scatterOpt L beta (gemvNewM M L C alpha A amap x xmap zero) y ymap hy
+
+end Ops
+
+end NumLean.KernelLang.Host

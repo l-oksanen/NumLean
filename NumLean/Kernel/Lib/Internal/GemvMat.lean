@@ -14,7 +14,8 @@ The proofs of the theorems of `Lib/GemvMatLemmas.lean` that are long, in the nam
 * `gemvMatChunk_group`: what a group stores (from `Reduce.Lemmas.chunkBody_group`);
 * `lane_entry_lt`: the columns of a lane are below `K`;
 * `matLane_eq_rowLane`: the lane is `Reduce.rowLane` when its reads are the reads of a layout and of a row-major
-  vector.
+  vector;
+* `rowLane_congr`: `Reduce.rowLane` reads the columns below `K` of the vector only.
 -/
 
 @[expose] public section
@@ -165,6 +166,18 @@ theorem Internal.matLane_eq_rowLane (A x A' x' : BufView R .real) (F : Int → I
   have he : (v : Int) + ((0 : Int) + (j : Int)) * (L : Int) = ((v + j * L : Nat) : Int) := by
     push_cast; rw [Int.zero_add]
   rw [he, hA _ hlt, hx _ hlt]
+
+/-- **The lane of a row reads the columns below `K` of the vector only**: `Reduce.rowLane` is the same on two
+vectors whose entries below `K` are the same. In every model. -/
+theorem Internal.rowLane_congr (A x x' : BufView R .real) (F : Int → Int) (K L : Nat) (hL : 0 < L) (row : Int)
+    (v : Nat) (hx : ∀ e : Nat, e < K → x.read (e : Int) = x'.read (e : Int)) :
+    rowLane A x F (K : Int) (L : Int) row (v : Int) = rowLane A x' F (K : Int) (L : Int) row (v : Int) := by
+  unfold rowLane
+  refine NumLean.KernelLang.Lemmas.forLoop_congr_states 0 _ _ _ _ fun j hj => ?_
+  have hlt := Internal.lane_entry_lt K L v j hL hj
+  have he : (v : Int) + ((0 : Int) + (j : Int)) * (L : Int) = ((v + j * L : Nat) : Int) := by
+    push_cast; rw [Int.zero_add]
+  rw [he, hx _ hlt]
 
 end Reduce
 
