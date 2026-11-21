@@ -113,6 +113,7 @@ public import Tests.Kernel.Lib.Unsigned
 public import Tests.Kernel.Run.PDE
 public import Tests.Kernel.Run.PDETheorems
 public import Tests.Kernel.Run.WorkGroups
+public import Tests.Kernel.Run.InPlace
 public import Tests.Kernel.Run.MultiOut
 public import Tests.Kernel.Run.IntBuffers
 public import Tests.Kernel.Run.Solver

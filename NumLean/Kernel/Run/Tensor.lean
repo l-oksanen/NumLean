@@ -24,6 +24,12 @@ components (`Write.scalarsAt`).
   under the proposition that every work item loads from it only where nobody stores, or at its own destination
   before it stores there (`Stmt.Loads`, `IR/Loads.lean`). No expression reads an output: the kernel is the one
   that `Kernel.run` takes, with the buffer as an input and as the initial contents;
+* `Kernel.InPlaceAt`, `Kernel.InPlaceAll`, `OutDecl`, `Kernel.runAllInPlace`: **the update in place for every
+  output**. Each output is declared (`OutDecl`) to be a tensor of its own or the storage of an input buffer;
+  `Kernel.InPlaceAt … o j m` is `Kernel.InPlace` for the output number `o` in place of the output `0`
+  (`Kernel.Lemmas.inPlace_iff_inPlaceAt_zero`), and `Kernel.InPlaceAll` is it for every output that is the
+  storage of a buffer, with the destinations of that output. The rules that prove these propositions step by
+  step are in `Run/InPlace.lean` and `Run/InPlaceLemmas.lean`;
 * the class `KernelOps` with the law that every instance computes the reference.
 
 The theorems are in `Run/TensorLemmas.lean`, in the namespaces `Prog.Lemmas` and `Kernel.Lemmas`.
@@ -193,6 +199,67 @@ def Kernel.InPlace (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.s
   ∀ g, g < axesSize gdims →
     k.body.InPlace k.lsize gdims params bufs g j m ((k.outStores params bufs gdims 0).map Prod.fst) () k.initState
 
+/-! ### Storing into a buffer that the launch reads, for any output
+
+The same three definitions with the number `o` of the output whose storage the buffer is. For `o = 0` they are
+the ones above (`Write.Lemmas.outDestsAt_zero`, `Lemmas.inPlaceLoadAt_zero`, `Prog.Lemmas.inPlaceAt_zero`,
+`Kernel.Lemmas.inPlace_iff_inPlaceAt_zero` in `Run/InPlaceLemmas.lean`). -/
+
+/-- The destinations of the stores of scalars of a list of stores to the output number `o`. -/
+def Write.outDestsAt {outs : List Ty} (o : Nat) (ws : List (Write R outs)) : List Int :=
+  (ws.flatMap (Write.scalarsAt o)).map Prod.fst
+
+/-- **The condition of a load when the input buffer number `j` is the storage of the output number `o`**, of `m`
+scalars: `InPlaceLoad` with the stores to the output `o` in place of the stores to the output `0`. A load from
+that buffer at a location that some store of the launch to the output `o` goes to (`dests`) must be at a
+destination of the work item's own stores of this step to that output (`own`), which it has not issued yet
+(`ws`: its stores so far). -/
+def InPlaceLoadAt (shared : List Ty) (o j m : Nat) (dests own : List Int) (ws : List (Write R (shared ++ S.outs)))
+    {σ : Ty} (b : Var (shared ++ S.bufs) σ) (i : Int) : Prop :=
+  b.idx = shared.length + j → Stores.InB m i → i ∈ dests →
+    i ∈ own ∧ i ∉ Write.outDestsAt o (Write.toOuts (S := S) ws)
+
+/-- **In every step of the run of a group, the loads from the input buffer number `j` are compatible with
+storing the output number `o` into it**: `Prog.InPlace` for the output `o`. -/
+def Prog.InPlaceAt (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+    (o j m : Nat) (dests : List Int) :
+    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ → Prop
+  | _, _, .skip, _, _ => True
+  | _, _, .seq a b, δ, st =>
+    a.InPlaceAt lsize gdims params bufs g o j m dests δ st ∧
+      b.InPlaceAt lsize gdims params bufs g o j m dests δ (a.eval lsize gdims params bufs g δ st)
+  | _, _, .step s, δ, st =>
+    ∀ lid : Fin lsize,
+      s.Loads (fun ws {_} b i => InPlaceLoadAt (S := S) shared o j m dests
+          (Write.outDestsAt o
+            (Write.toOuts (S := S) (s.writes (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid])))
+          ws b i)
+        (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid] []
+  | _, _, .letMut e rest, δ, st =>
+    (∀ lid : Fin lsize,
+      e.Loads (fun {_} b i => InPlaceLoadAt (R := R) (S := S) shared o j m dests [] [] b i)
+        (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]) ∧
+    rest.InPlaceAt lsize gdims params bufs g o j m dests δ
+      { st with pv := Vector.ofFn fun lid : Fin lsize =>
+          (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
+  | _, _, .forRange lo hi body, δ, st =>
+    let l : Int := lo.eval (uctx gdims params bufs g δ) ()
+    let h : Int := hi.eval (uctx gdims params bufs g δ) ()
+    lo.Loads (fun {_} b i => b.idx = j → Stores.InB m i → i ∉ dests) (uctx gdims params bufs g δ) () ∧
+    hi.Loads (fun {_} b i => b.idx = j → Stores.InB m i → i ∉ dests) (uctx gdims params bufs g δ) () ∧
+    ∀ k : Nat, k < (h - l).toNat →
+      body.InPlaceAt lsize gdims params bufs g o j m dests (l + k, δ)
+        (forLoop l k (fun i st => body.eval lsize gdims params bufs g (i, δ) st) st)
+
+/-- **The launch may store its output number `o` into its input buffer number `j`** (of `m` scalars):
+`Kernel.InPlace` for the output `o`. Every work item loads from that buffer only where no store of the launch to
+the output `o` goes, or at a destination of its own stores of the step to that output, before it issues them. -/
+def Kernel.InPlaceAt (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat)
+    (o j m : Nat) : Prop :=
+  ∀ g, g < axesSize gdims →
+    k.body.InPlaceAt k.lsize gdims params bufs g o j m ((k.outStores params bufs gdims o).map Prod.fst) ()
+      k.initState
+
 end Eval
 
 section Tensor
@@ -241,6 +308,67 @@ The outputs may have different sizes. -/
     (gdims : List Nat) {ms : List Nat} (inits : Outs R ms) : Outs R ms :=
   k.evalFrom params ins gdims 0 inits
 
+/-! ### Outputs that are the storage of input buffers -/
+
+/-- **Where an output of a launch is stored**: in a tensor of its own of `m` scalars (`fresh m`), which the
+launch is given with its initial contents, or in the storage of the input buffer `v` (`buf v`), whose contents
+before the launch are the initial contents of the output. -/
+inductive OutDecl (Γ : List Ty) : Type where
+  | fresh (m : Nat) : OutDecl Γ
+  | buf (v : Var Γ .real) : OutDecl Γ
+
+/-- The number of scalars of a declared output. -/
+def OutDecl.size {Γ : List Ty} (ins : Ins R Γ) : OutDecl Γ → Nat
+  | .fresh m => m
+  | .buf v => (ins.get v).size
+
+/-- The numbers of scalars of the declared outputs. -/
+def OutDecl.sizes {Γ : List Ty} (ins : Ins R Γ) : List (OutDecl Γ) → List Nat
+  | [] => []
+  | d :: ds => d.size ins :: OutDecl.sizes ins ds
+
+/-- **The tensors a launch is given for its declared outputs**: the initial contents of every output that has a
+tensor of its own, in order. An output that is the storage of a buffer has none: its buffer is among the
+inputs. -/
+@[reducible] def OutDecl.Inits (R : Type) {Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {Γ : List Ty} :
+    List (OutDecl Γ) → Type
+  | [] => Unit
+  | .fresh m :: ds => Tensor R (Fin m) × OutDecl.Inits R ds
+  | .buf _ :: ds => OutDecl.Inits R ds
+
+/-- **The initial contents of every declared output**: the given tensor, or the tensor of the buffer. -/
+def OutDecl.outs {Γ : List Ty} (ins : Ins R Γ) :
+    (ds : List (OutDecl Γ)) → OutDecl.Inits R ds → Outs R (OutDecl.sizes ins ds)
+  | [], _ => ()
+  | .fresh _ :: ds, (t, ts) => (t, OutDecl.outs ins ds ts)
+  | .buf v :: ds, ts => ((ins.get v).tensor, OutDecl.outs ins ds ts)
+
+/-- The positions of the input buffers that are the storage of an output. -/
+def OutDecl.bufIdxs {Γ : List Ty} : List (OutDecl Γ) → List Nat
+  | [] => []
+  | .fresh _ :: ds => OutDecl.bufIdxs ds
+  | .buf v :: ds => v.idx :: OutDecl.bufIdxs ds
+
+/-- The launch may store the outputs `o, o + 1, …` as declared: `Kernel.InPlaceAt` for each of them that is the
+storage of an input buffer. -/
+def Kernel.InPlaceFrom (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) :
+    (o : Nat) → List (OutDecl k.sig.bufs) → Prop
+  | _, [] => True
+  | o, .fresh _ :: ds => k.InPlaceFrom params ins gdims (o + 1) ds
+  | o, .buf v :: ds =>
+    k.InPlaceAt params (Ins.views k.sig.bufs ins) gdims o v.idx (ins.get v).size ∧
+      k.InPlaceFrom params ins gdims (o + 1) ds
+
+/-- **The launch may store its outputs as declared.** For every output `o` that is declared to be the storage of
+an input buffer `v`, the launch may store that output into that buffer (`Kernel.InPlaceAt`, with the
+destinations of the stores to the output `o`); and no buffer is the storage of two outputs. A conjunction over
+the outputs: for a list of declarations that is written out it is one `Kernel.InPlaceAt` per buffer, and the
+second part is decided (`by decide`); `Kernel.Lemmas.inPlaceAll_iff` states it by the output number. It is the
+proposition that `Kernel.runAllInPlace` demands, next to independence for every output. -/
+def Kernel.InPlaceAll (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    (ds : List (OutDecl k.sig.bufs)) : Prop :=
+  k.InPlaceFrom params ins gdims 0 ds ∧ (OutDecl.bufIdxs ds).Nodup
+
 /-- Running work-group programs on the tensors of `R`. Every instance computes the reference (`run_eq`,
 `runAll_eq`). -/
 class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
@@ -267,6 +395,17 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
   runAll_eq (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
     {ms : List Nat} (inits : Outs R ms) (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms) :
     runAll k params ins gdims inits h = k.evalAll params ins gdims inits
+  /-- The launch that returns every output, each stored as declared: in a tensor of its own or in the storage
+  of an input buffer. -/
+  runAllInPlace (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
+    (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
+    (hs : k.InPlaceAll params ins gdims ds) : Outs R (OutDecl.sizes ins ds)
+  runAllInPlace_eq (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
+    (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
+    (hs : k.InPlaceAll params ins gdims ds) :
+    runAllInPlace k params ins gdims ds inits h hs = k.evalAll params ins gdims (OutDecl.outs ins ds inits)
 
 /-- Without a backend the kernel is interpreted: the reference itself. -/
 instance (priority := low) instKernelOpsDefault : KernelOps R where
@@ -276,6 +415,8 @@ instance (priority := low) instKernelOpsDefault : KernelOps R where
   runInPlace_eq _ _ _ _ _ _ _ := rfl
   runAll k params ins gdims _ inits _ := k.evalAll params ins gdims inits
   runAll_eq _ _ _ _ _ _ _ := rfl
+  runAllInPlace k params ins gdims ds inits _ _ := k.evalAll params ins gdims (OutDecl.outs ins ds inits)
+  runAllInPlace_eq _ _ _ _ _ _ _ _ := rfl
 
 /-- **The work-group program on tensors**: a grid of `gdims` groups (one number per axis of the work-group) store
 into the output that starts as `init`. It takes the proof that the launch is independent; nothing is checked when
@@ -306,6 +447,19 @@ def Kernel.runAll [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins 
     (gdims : List Nat) {ms : List Nat} (inits : Outs R ms)
     (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms) : Outs R ms :=
   KernelOps.runAll k params ins gdims inits h
+
+/-- **The work-group program on tensors, every output, in place**: one launch stores into all the outputs and
+returns them all, where each output is stored as `ds` declares: `OutDecl.fresh m` is a tensor of its own, which
+starts as its tensor of `inits`; `OutDecl.buf v` is the storage of the input buffer `v`, which a work item may
+also read. Logically the stores are computed from the contents of the buffers before the launch (`Kernel.runAll`
+with the tensors of these buffers as initial contents); on device tensors this is one launch that reads and
+stores into the buffers, without a copy. It takes the proof of independence for every output and the proof that
+the launch may store as declared (`Kernel.InPlaceAll`). Nothing is checked when it runs. -/
+def Kernel.runAllInPlace [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
+    (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
+    (hs : k.InPlaceAll params ins gdims ds) : Outs R (OutDecl.sizes ins ds) :=
+  KernelOps.runAllInPlace k params ins gdims ds inits h hs
 
 end Tensor
 

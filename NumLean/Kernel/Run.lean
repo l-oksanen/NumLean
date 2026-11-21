@@ -4,6 +4,8 @@ public import NumLean.Kernel.Run.Buffers
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.ElemKernel
 public import NumLean.Kernel.Run.ElemKernelLemmas
+public import NumLean.Kernel.Run.InPlace
+public import NumLean.Kernel.Run.InPlaceLemmas
 public import NumLean.Kernel.Run.Internal.ElemKernel
 public import NumLean.Kernel.Run.Internal.GroupState
 public import NumLean.Kernel.Run.Internal.SharedLemmas

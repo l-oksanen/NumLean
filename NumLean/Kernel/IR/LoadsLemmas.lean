@@ -15,7 +15,10 @@ buffers hold the same element at every index that satisfies `P`.
 
 * `Expr.Lemmas.loads_mono`, `Stmt.Lemmas.loads_mono`, `Body.Lemmas.loads_mono`: a weaker condition holds of the
   same loads; `Prim.Lemmas.loads_call`, `Expr.Lemmas.loads_loadN_one`: the loads of a call of a primitive and of
-  a load at one index.
+  a load at one index;
+* `Expr.Lemmas.loads_of_mem`, `Stmt.Lemmas.loads_of_mem`: a condition that holds of every index of the buffers
+  that occur in the syntax (`Expr.loads`, `Stmt.loads`) holds of the loads. So an expression in which a buffer
+  does not occur satisfies every condition that is about that buffer only.
 
 So a work item that loads from a buffer only where the buffer has not changed computes what it computes from the
 unchanged buffer: the fact under an update in place (`Run/InPlace.lean`).
@@ -135,5 +138,79 @@ theorem Body.Lemmas.loads_mono {P Q : {σ : Ty} → Var S.bufs σ → Int → Pr
   | seq s rest ih =>
     intro ρ hl
     exact ⟨Stmt.Lemmas.loads_mono (fun _ {_} b i hp => h b i hp) s ρ [] hl.1, ih _ hl.2⟩
+
+/-! ### The loads, from the buffers that occur in the syntax -/
+
+/-- **A condition that holds at every index of the buffers that occur in an expression holds of its loads.** -/
+theorem Expr.Lemmas.loads_of_mem {P : {σ : Ty} → Var S.bufs σ → Int → Prop} {c : Ctx R S} {Γ : List Ty}
+    (ρ : Env R Γ) {τ : Ty} (e : Expr S Γ τ) :
+    (∀ {σ : Ty} (b : Var S.bufs σ) (i : Int), b.idx ∈ e.loads → P b i) → e.Loads P c ρ := by
+  induction e with
+  | load b i ih =>
+    intro h
+    exact ⟨ih fun b' i' hm => h b' i' (List.mem_cons_of_mem _ hm), h b _ List.mem_cons_self⟩
+  | loadv b n i ih =>
+    intro h
+    exact ⟨ih fun b' i' hm => h b' i' (List.mem_cons_of_mem _ hm), fun k => h b _ List.mem_cons_self⟩
+  | select k a b ihk iha ihb =>
+    intro h
+    exact ⟨ihk fun b' i' hm => h b' i' (List.mem_append_left _ (List.mem_append_left _ hm)),
+      iha fun b' i' hm => h b' i' (List.mem_append_left _ (List.mem_append_right _ hm)),
+      ihb fun b' i' hm => h b' i' (List.mem_append_right _ hm)⟩
+  | vofFn f ih =>
+    intro h j
+    exact ih j fun b' i' hm => h b' i' (List.mem_flatMap.mpr ⟨j, List.mem_finRange j, hm⟩)
+  | call fn xs ih =>
+    intro h j
+    exact ih j fun b' i' hm => h b' i' (List.mem_flatMap.mpr ⟨j, List.mem_finRange j, hm⟩)
+  | var _ | param _ | gid | len _ | dim _ _ | odim _ | gaxis _ _ | litInt _ | litNat _ | litSci _ _ _
+  | litBool _ => intro _; trivial
+  | runa _ a ih | ineg a ih | not a ih | toReal a ih | vconst a ih | vuna _ a ih => intro h; exact ih h
+  | rbin _ a b iha ihb | ibin _ a b iha ihb | rcmp _ a b iha ihb | icmp _ a b iha ihb | and a b iha ihb
+  | or a b iha ihb | vbin _ a b iha ihb | dot a b iha ihb | comp a b iha ihb =>
+    intro h
+    exact ⟨iha fun b' i' hm => h b' i' (List.mem_append_left _ hm),
+      ihb fun b' i' hm => h b' i' (List.mem_append_right _ hm)⟩
+
+/-- **A condition that holds at every index of the buffers that occur in a statement holds of its loads**,
+whatever stores were issued before. -/
+theorem Stmt.Lemmas.loads_of_mem {P : List (Write R S.outs) → {σ : Ty} → Var S.bufs σ → Int → Prop} {c : Ctx R S}
+    {Γ : List Ty} (s : Stmt S Γ) :
+    ∀ (ρ : Env R Γ) (ws : List (Write R S.outs)),
+      (∀ (ws : List (Write R S.outs)) {σ : Ty} (b : Var S.bufs σ) (i : Int), b.idx ∈ s.loads → P ws b i) →
+      s.Loads P c ρ ws := by
+  induction s with
+  | skip => intro _ _ _; trivial
+  | seq a b iha ihb =>
+    intro ρ ws h
+    exact ⟨iha ρ ws fun ws' _ b' i' hm => h ws' b' i' (List.mem_append_left _ hm),
+      ihb _ _ fun ws' _ b' i' hm => h ws' b' i' (List.mem_append_right _ hm)⟩
+  | assign v e => intro ρ ws h; exact Expr.Lemmas.loads_of_mem ρ e fun b' i' hm => h ws b' i' hm
+  | setComp v k e =>
+    intro ρ ws h
+    exact ⟨Expr.Lemmas.loads_of_mem ρ k fun b' i' hm => h ws b' i' (List.mem_append_left _ hm),
+      Expr.Lemmas.loads_of_mem ρ e fun b' i' hm => h ws b' i' (List.mem_append_right _ hm)⟩
+  | letMut e rest ih =>
+    intro ρ ws h
+    exact ⟨Expr.Lemmas.loads_of_mem ρ e fun b' i' hm => h ws b' i' (List.mem_append_left _ hm),
+      ih _ _ fun ws' _ b' i' hm => h ws' b' i' (List.mem_append_right _ hm)⟩
+  | ite k t e iht ihe =>
+    intro ρ ws h
+    refine ⟨Expr.Lemmas.loads_of_mem ρ k fun b' i' hm =>
+      h ws b' i' (List.mem_append_left _ (List.mem_append_left _ hm)), ?_⟩
+    cases k.eval c ρ with
+    | true => exact iht ρ ws fun ws' _ b' i' hm => h ws' b' i' (List.mem_append_left _ (List.mem_append_right _ hm))
+    | false => exact ihe ρ ws fun ws' _ b' i' hm => h ws' b' i' (List.mem_append_right _ hm)
+  | forRange lo hi body ih =>
+    intro ρ ws h
+    exact ⟨Expr.Lemmas.loads_of_mem ρ lo fun b' i' hm =>
+        h ws b' i' (List.mem_append_left _ (List.mem_append_left _ hm)),
+      Expr.Lemmas.loads_of_mem ρ hi fun b' i' hm =>
+        h ws b' i' (List.mem_append_left _ (List.mem_append_right _ hm)),
+      fun j _ => ih _ _ fun ws' _ b' i' hm => h ws' b' i' (List.mem_append_right _ hm)⟩
+  | store b i e =>
+    intro ρ ws h
+    exact ⟨Expr.Lemmas.loads_of_mem ρ i fun b' i' hm => h ws b' i' (List.mem_append_left _ hm),
+      Expr.Lemmas.loads_of_mem ρ e fun b' i' hm => h ws b' i' (List.mem_append_right _ hm)⟩
 
 end NumLean.KernelLang

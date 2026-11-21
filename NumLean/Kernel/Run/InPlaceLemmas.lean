@@ -1,0 +1,379 @@
+module
+
+public import NumLean.Kernel.Run.InPlace
+public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.IR.LoadsLemmas
+
+/-!
+# Rules for launches that store into a buffer they read
+
+**The launches** (`Kernel.Lemmas`): `runInPlace_eq`, `getElem_runInPlace`, `runAllInPlace_eq`,
+`getElem_runAllInPlace`: an entry of the result of an in-place launch is `Stores.run` of the stores of the launch
+from the contents of the buffer (or of the given tensor) before the launch, in every instance.
+
+**The proposition, from the steps.**
+
+* `Prog.Lemmas.inPlaceAt_of_steps`, `Kernel.Lemmas.inPlaceAt_of_steps`, `Kernel.Lemmas.inPlace_of_steps`: a
+  program all of whose steps may run in place (`Prog.InPlaceSteps`) is in place, from every state;
+* `Prog.Lemmas.inPlaceSteps_of_allSteps`: `Prog.InPlaceSteps` from `Prog.AllSteps` of `Stmt.StepInPlace`, for a
+  program that does not load the buffer outside its steps (`Prog.outerNoLoad`, by `rfl`);
+* `Prog.Lemmas.stepInPlace_of_noLoad`: **a step in which the buffer does not occur** may run in place (decided
+  from the statement);
+* `Prog.Lemmas.stepInPlace_of_loads`: **a step in which every work item loads the buffer only at destinations
+  of its own stores of the step, not yet issued, or where no store of the launch goes**. The hypothesis is
+  `Stmt.Loads` of the step with that condition, so for a step that is written out it is proved by unfolding:
+  `intro δ sh ρ lid; simp [Stmt.Loads, Expr.Loads, Stmt.writes, …]`, which leaves one goal per load of the
+  buffer;
+* `Prog.Lemmas.stepInPlace_of_not_dest`: the case where no load is at a destination of the launch.
+
+**The condition of one load** (`Lemmas.inPlaceLoadAt_…`): `of_idx_ne` (a load from another buffer),
+`of_not_inB` (outside the output), `of_not_mem` (where nobody stores), `of_own` (at an own destination, not yet
+issued); `Write.Lemmas.outDestsAt_nil`, `outDestsAt_append`, `outDestsAt_cons`, `toOuts_nil`, `toOuts_append`
+compute the destinations of a list of stores.
+
+**The output `0`.** `Write.Lemmas.outDestsAt_zero`, `Lemmas.inPlaceLoadAt_zero`, `Prog.Lemmas.inPlaceAt_zero`,
+`Kernel.Lemmas.inPlace_iff_inPlaceAt_zero`: the definitions for the output `0` are the definitions for the
+output `o` at `0`.
+
+**Every output.** `Kernel.Lemmas.inPlaceAll_iff`: `Kernel.InPlaceAll` by the output number.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang
+
+open NumLean.Tensor
+
+section Eval
+
+variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig} {shared : List Ty}
+
+/-! ### The output `0` -/
+
+omit [ROps R] in
+/-- The destinations of the stores to the output `0`. -/
+theorem Write.Lemmas.outDestsAt_zero {outs : List Ty} (ws : List (Write R outs)) :
+    Write.outDestsAt 0 ws = Write.outDests ws := rfl
+
+omit [ROps R] in
+/-- The condition of a load for the output `0`. -/
+theorem Lemmas.inPlaceLoadAt_zero (j m : Nat) (dests own : List Int) (ws : List (Write R (shared ++ S.outs)))
+    {σ : Ty} (b : Var (shared ++ S.bufs) σ) (i : Int) :
+    InPlaceLoadAt (S := S) shared 0 j m dests own ws b i = InPlaceLoad (S := S) shared j m dests own ws b i := rfl
+
+/-- **`Prog.InPlace` is `Prog.InPlaceAt` for the output `0`.** -/
+theorem Prog.Lemmas.inPlaceAt_zero (lsize : Nat) (gdims : List Nat) (params : Env R S.params)
+    (bufs : Bufs R S.bufs) (g j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
+    ∀ (δ : Env R (counters d)) (st : GroupState R shared S.outs lsize Γ),
+      w.InPlaceAt lsize gdims params bufs g 0 j m dests δ st ↔ w.InPlace lsize gdims params bufs g j m dests δ st := by
+  induction w with
+  | skip => intro δ st; exact Iff.rfl
+  | seq a b iha ihb => intro δ st; exact and_congr (iha δ st) (ihb δ _)
+  | step s => intro δ st; exact Iff.rfl
+  | letMut e rest ih => intro δ st; exact and_congr Iff.rfl (ih δ _)
+  | forRange lo hi body ih =>
+    intro δ st
+    exact and_congr Iff.rfl (and_congr Iff.rfl (forall_congr' fun k => imp_congr Iff.rfl (ih _ _)))
+
+/-- **`Kernel.InPlace` is `Kernel.InPlaceAt` for the output `0`.** -/
+theorem Kernel.Lemmas.inPlace_iff_inPlaceAt_zero (k : Kernel) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims : List Nat) (j m : Nat) :
+    k.InPlace params bufs gdims j m ↔ k.InPlaceAt params bufs gdims 0 j m :=
+  forall_congr' fun g => imp_congr Iff.rfl (Prog.Lemmas.inPlaceAt_zero _ _ _ _ g j m _ k.body () _).symm
+
+/-! ### The condition of one load -/
+
+omit [ROps R] in
+/-- A load from another buffer is free. -/
+theorem Lemmas.inPlaceLoadAt_of_idx_ne {o j m : Nat} {dests own : List Int}
+    {ws : List (Write R (shared ++ S.outs))} {σ : Ty} {b : Var (shared ++ S.bufs) σ} {i : Int}
+    (h : b.idx ≠ shared.length + j) : InPlaceLoadAt (S := S) shared o j m dests own ws b i :=
+  fun hb => absurd hb h
+
+omit [ROps R] in
+/-- A load outside the output is free. -/
+theorem Lemmas.inPlaceLoadAt_of_not_inB {o j m : Nat} {dests own : List Int}
+    {ws : List (Write R (shared ++ S.outs))} {σ : Ty} {b : Var (shared ++ S.bufs) σ} {i : Int}
+    (h : ¬ Stores.InB m i) : InPlaceLoadAt (S := S) shared o j m dests own ws b i :=
+  fun _ hin => absurd hin h
+
+omit [ROps R] in
+/-- A load from a location that no store of the launch goes to is free. -/
+theorem Lemmas.inPlaceLoadAt_of_not_mem {o j m : Nat} {dests own : List Int}
+    {ws : List (Write R (shared ++ S.outs))} {σ : Ty} {b : Var (shared ++ S.bufs) σ} {i : Int}
+    (h : i ∉ dests) : InPlaceLoadAt (S := S) shared o j m dests own ws b i :=
+  fun _ _ hd => absurd hd h
+
+omit [ROps R] in
+/-- A load at a destination of the work item's own stores of the step, before it issues a store there. -/
+theorem Lemmas.inPlaceLoadAt_of_own {o j m : Nat} {dests own : List Int}
+    {ws : List (Write R (shared ++ S.outs))} {σ : Ty} {b : Var (shared ++ S.bufs) σ} {i : Int}
+    (h : i ∈ own) (h' : i ∉ Write.outDestsAt o (Write.toOuts (S := S) ws)) :
+    InPlaceLoadAt (S := S) shared o j m dests own ws b i :=
+  fun _ _ _ => ⟨h, h'⟩
+
+omit [ROps R] in
+/-- No store, no destination. -/
+@[simp] theorem Write.Lemmas.outDestsAt_nil {outs : List Ty} (o : Nat) :
+    Write.outDestsAt o ([] : List (Write R outs)) = [] := rfl
+
+omit [ROps R] in
+/-- The destinations of two lists of stores. -/
+theorem Write.Lemmas.outDestsAt_append {outs : List Ty} (o : Nat) (ws ws' : List (Write R outs)) :
+    Write.outDestsAt o (ws ++ ws') = Write.outDestsAt o ws ++ Write.outDestsAt o ws' := by
+  simp [Write.outDestsAt]
+
+omit [ROps R] in
+/-- The destinations of a list of stores, by its first store. -/
+theorem Write.Lemmas.outDestsAt_cons {outs : List Ty} (o : Nat) (w : Write R outs) (ws : List (Write R outs)) :
+    Write.outDestsAt o (w :: ws) = (Write.scalarsAt o w).map Prod.fst ++ Write.outDestsAt o ws := by
+  simp [Write.outDestsAt]
+
+omit [ROps R] in
+/-- No store, no store to an output. -/
+@[simp] theorem Write.Lemmas.toOuts_nil :
+    Write.toOuts (S := S) (shared := shared) ([] : List (Write R (shared ++ S.outs))) = [] := rfl
+
+omit [ROps R] in
+/-- The stores to the outputs of two lists of stores. -/
+theorem Write.Lemmas.toOuts_append (ws ws' : List (Write R (shared ++ S.outs))) :
+    Write.toOuts (S := S) (ws ++ ws') = Write.toOuts (S := S) ws ++ Write.toOuts (S := S) ws' := by
+  simp [Write.toOuts]
+
+end Eval
+
+namespace Prog.Lemmas
+
+variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig} {shared : List Ty}
+
+/-! ### A program, from its steps -/
+
+/-- **A program all of whose steps may run in place is in place**, from every state. -/
+theorem inPlaceAt_of_steps (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+    (g o j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ)
+    (h : w.InPlaceSteps lsize gdims params bufs g o j m dests) :
+    ∀ (δ : Env R (counters d)) (st : GroupState R shared S.outs lsize Γ),
+      w.InPlaceAt lsize gdims params bufs g o j m dests δ st := by
+  induction w with
+  | skip => intro δ st; trivial
+  | seq a b iha ihb => intro δ st; exact ⟨iha h.1 δ st, ihb h.2 δ _⟩
+  | step s => intro δ st lid; exact h δ st.sh st.pv[lid] lid
+  | letMut e rest ih =>
+    intro δ st
+    refine ⟨fun lid => ?_, ih h.2 δ _⟩
+    refine Expr.Lemmas.loads_mono (fun {_} b i hp => ?_) _ e (h.1 δ st.sh st.pv[lid] lid)
+    intro hb hin hd
+    exact absurd hd (hp hb hin)
+  | forRange lo hi body ih => intro δ st; exact ⟨h.1 δ, h.2.1 δ, fun k _ => ih h.2.2 _ _⟩
+
+/-- **A program that does not load the buffer outside its steps, and whose steps may all run in place**, has
+`Prog.InPlaceSteps`. The first hypothesis is computed from the program (`rfl`). -/
+theorem inPlaceSteps_of_allSteps (lsize : Nat) (gdims : List Nat) (params : Env R S.params)
+    (bufs : Bufs R S.bufs) (g o j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ)
+    (h0 : w.outerNoLoad j = true)
+    (h : w.AllSteps (fun s => Stmt.StepInPlace lsize gdims params bufs g o j m dests s)) :
+    w.InPlaceSteps lsize gdims params bufs g o j m dests := by
+  induction w with
+  | skip => trivial
+  | seq a b iha ihb =>
+    simp only [Prog.outerNoLoad, Bool.and_eq_true] at h0
+    exact ⟨iha h0.1 h.1, ihb h0.2 h.2⟩
+  | step s => exact h
+  | letMut e rest ih =>
+    simp only [Prog.outerNoLoad, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
+      decide_eq_false_iff_not] at h0
+    refine ⟨fun δ sh ρ lid => Expr.Lemmas.loads_of_mem ρ e fun b i hm => ?_, ih h0.2 h⟩
+    intro hb _
+    exact absurd (hb ▸ hm) h0.1
+  | forRange lo hi body ih =>
+    simp only [Prog.outerNoLoad, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
+      decide_eq_false_iff_not] at h0
+    refine ⟨fun δ => Expr.Lemmas.loads_of_mem () lo fun b i hm => ?_,
+      fun δ => Expr.Lemmas.loads_of_mem () hi fun b i hm => ?_, ih h0.2 h⟩
+    · intro hb _
+      exact absurd (hb ▸ hm) h0.1.1
+    · intro hb _
+      exact absurd (hb ▸ hm) h0.1.2
+
+/-! ### One step -/
+
+/-- **A step in which the buffer does not occur may run in place.** `Stmt.loads` is computed from the
+statement, so the hypothesis is proved by `rfl` or `by decide`. -/
+theorem stepInPlace_of_noLoad (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+    (g o j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty} (s : Stmt (wsig S shared d) Γ)
+    (h : s.loads.contains (shared.length + j) = false) :
+    Stmt.StepInPlace lsize gdims params bufs g o j m dests s := by
+  intro δ sh ρ lid
+  refine Stmt.Lemmas.loads_of_mem s ρ [] fun ws {_} b i hm => Lemmas.inPlaceLoadAt_of_idx_ne fun hb => ?_
+  have : s.loads.contains (shared.length + j) = true := by simpa using hb ▸ hm
+  rw [h] at this
+  cases this
+
+/-- **A step in which every work item loads the buffer only at a destination of its own stores of the step that
+it has not issued yet, or where no store of the launch goes**, may run in place. The hypothesis is about the
+loads of the step alone (`Stmt.Loads`): `ws` are the stores the work item has issued before the load. -/
+theorem stepInPlace_of_loads (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+    (g o j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty} (s : Stmt (wsig S shared d) Γ)
+    (h : ∀ (δ : Env R (counters d)) (sh : Bufs R shared) (ρ : Env R Γ) (lid : Fin lsize),
+      s.Loads (fun ws {_} b i => b.idx = shared.length + j → Stores.InB m i →
+          (i ∈ Write.outDestsAt o
+              (Write.toOuts (S := S) (s.writes (wctx gdims params bufs g δ sh lid.val) ρ)) ∧
+            i ∉ Write.outDestsAt o (Write.toOuts (S := S) ws)) ∨ i ∉ dests)
+        (wctx gdims params bufs g δ sh lid.val) ρ []) :
+    Stmt.StepInPlace lsize gdims params bufs g o j m dests s := by
+  intro δ sh ρ lid
+  refine Stmt.Lemmas.loads_mono (fun ws {_} b i hp => ?_) s ρ [] (h δ sh ρ lid)
+  intro hb hin hd
+  rcases hp hb hin with h1 | h2
+  · exact h1
+  · exact absurd hd h2
+
+/-- **A step in which no work item loads the buffer at a destination of a store of the launch** may run in
+place. -/
+theorem stepInPlace_of_not_dest (lsize : Nat) (gdims : List Nat) (params : Env R S.params)
+    (bufs : Bufs R S.bufs) (g o j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty}
+    (s : Stmt (wsig S shared d) Γ)
+    (h : ∀ (δ : Env R (counters d)) (sh : Bufs R shared) (ρ : Env R Γ) (lid : Fin lsize),
+      s.Loads (fun _ {_} b i => b.idx = shared.length + j → Stores.InB m i → i ∉ dests)
+        (wctx gdims params bufs g δ sh lid.val) ρ []) :
+    Stmt.StepInPlace lsize gdims params bufs g o j m dests s :=
+  stepInPlace_of_loads lsize gdims params bufs g o j m dests s fun δ sh ρ lid =>
+    Stmt.Lemmas.loads_mono (fun _ {_} _ _ hp hb hin => Or.inr (hp hb hin)) s ρ [] (h δ sh ρ lid)
+
+end Prog.Lemmas
+
+/-! ### The launches -/
+
+section Tensor
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R]
+
+omit [HasDefaultFlatRepr R Rs] [ArrayType Rs R] in
+/-- **A kernel all of whose steps may run in place may store its output `o` into the buffer `j`.** -/
+theorem Kernel.Lemmas.inPlaceAt_of_steps (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
+    (gdims : List Nat) (o j m : Nat)
+    (h : ∀ g, g < axesSize gdims → k.body.InPlaceSteps k.lsize gdims params bufs g o j m
+      ((k.outStores params bufs gdims o).map Prod.fst)) :
+    k.InPlaceAt params bufs gdims o j m :=
+  fun g hg => Prog.Lemmas.inPlaceAt_of_steps _ _ _ _ g o j m _ k.body (h g hg) () _
+
+omit [HasDefaultFlatRepr R Rs] [ArrayType Rs R] in
+/-- **A kernel all of whose steps may run in place may store its first output into the buffer `j`.** -/
+theorem Kernel.Lemmas.inPlace_of_steps (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
+    (gdims : List Nat) (j m : Nat)
+    (h : ∀ g, g < axesSize gdims → k.body.InPlaceSteps k.lsize gdims params bufs g 0 j m
+      ((k.outStores params bufs gdims 0).map Prod.fst)) :
+    k.InPlace params bufs gdims j m :=
+  (Kernel.Lemmas.inPlace_iff_inPlaceAt_zero k params bufs gdims j m).mpr
+    (Kernel.Lemmas.inPlaceAt_of_steps k params bufs gdims 0 j m h)
+
+/-- `Kernel.InPlaceFrom` by the output number. -/
+theorem Kernel.Lemmas.inPlaceFrom_iff (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) : ∀ (o0 : Nat) (ds : List (OutDecl k.sig.bufs)),
+    k.InPlaceFrom params ins gdims o0 ds ↔
+      ∀ (o : Nat) (v : Var k.sig.bufs .real), ds[o]? = some (.buf v) →
+        k.InPlaceAt params (Ins.views k.sig.bufs ins) gdims (o0 + o) v.idx (ins.get v).size
+  | _, [] => by simp [Kernel.InPlaceFrom]
+  | o0, .fresh m :: ds => by
+    rw [Kernel.InPlaceFrom, inPlaceFrom_iff k params ins gdims (o0 + 1) ds]
+    constructor
+    · intro h o v ho
+      cases o with
+      | zero => simp at ho
+      | succ o => simpa [Nat.add_assoc, Nat.add_comm 1 o] using h o v (by simpa using ho)
+    · intro h o v ho
+      simpa [Nat.add_assoc, Nat.add_comm 1 o] using h (o + 1) v (by simpa using ho)
+  | o0, .buf u :: ds => by
+    rw [Kernel.InPlaceFrom, inPlaceFrom_iff k params ins gdims (o0 + 1) ds]
+    constructor
+    · rintro ⟨h0, h⟩ o v ho
+      cases o with
+      | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq, OutDecl.buf.injEq] at ho
+        subst ho
+        exact h0
+      | succ o => simpa [Nat.add_assoc, Nat.add_comm 1 o] using h o v (by simpa using ho)
+    · intro h
+      exact ⟨h 0 u rfl, fun o v ho => by simpa [Nat.add_assoc, Nat.add_comm 1 o] using h (o + 1) v (by simpa using ho)⟩
+
+/-- **`Kernel.InPlaceAll` by the output number**: every output `o` that is declared to be the storage of the
+buffer `v` may be stored into it, and the buffers of the declarations are different. -/
+theorem Kernel.Lemmas.inPlaceAll_iff (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) :
+    k.InPlaceAll params ins gdims ds ↔
+      (∀ (o : Nat) (v : Var k.sig.bufs .real), ds[o]? = some (.buf v) →
+        k.InPlaceAt params (Ins.views k.sig.bufs ins) gdims o v.idx (ins.get v).size) ∧
+      (OutDecl.bufIdxs ds).Nodup := by
+  unfold Kernel.InPlaceAll
+  rw [Kernel.Lemmas.inPlaceFrom_iff]
+  simp only [Nat.zero_add]
+
+variable [KernelOps R]
+
+/-- The update in place computes the reference from the contents of the buffer, in every instance. -/
+theorem Kernel.Lemmas.runInPlace_eq (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (j : Var k.sig.bufs .real)
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims (ins.get j).size)
+    (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) :
+    k.runInPlace params ins gdims j h hs = k.evalTensor params ins gdims (ins.get j).tensor :=
+  KernelOps.runInPlace_eq k params ins gdims j h hs
+
+/-- **An entry of an update in place**: the stores of the launch to its first output in the sequential order,
+from the contents of the buffer before the launch. -/
+theorem Kernel.Lemmas.getElem_runInPlace (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (j : Var k.sig.bufs .real)
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims (ins.get j).size)
+    (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) (i : Fin (ins.get j).size) :
+    (k.runInPlace params ins gdims j h hs)[i]
+      = Stores.run (ins.get j).size (k.outStores params (Ins.views k.sig.bufs ins) gdims 0)
+          (initFn (ins.get j).tensor) i.val := by
+  rw [runInPlace_eq, ← Kernel.Lemmas.evalTensorAt_zero, Kernel.Lemmas.getElem_evalTensorAt]
+
+/-- **An entry of an update in place, at a destination**: a store of the launch to the position `d` of the
+buffer gives the entry `d` of the result (the launch is independent, so it is the only store there). -/
+theorem Kernel.Lemmas.getElem_runInPlace_of_store (k : Kernel) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) (j : Var k.sig.bufs .real)
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims (ins.get j).size)
+    (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) (d : Nat) (x : R)
+    (hd : d < (ins.get j).size)
+    (hw : ((d : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0) :
+    (k.runInPlace params ins gdims j h hs)[(⟨d, hd⟩ : Fin (ins.get j).size)] = x := by
+  rw [getElem_runInPlace]
+  exact Stores.Lemmas.run_eq_writer h.2 _ hw
+    ⟨Int.natCast_nonneg _, by show (d : Int) < ((ins.get j).size : Int); exact_mod_cast hd⟩
+
+/-- The launch that returns every output, in place, computes the reference from the contents of the buffers and
+of the given tensors, in every instance. -/
+theorem Kernel.Lemmas.runAllInPlace_eq (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
+    (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
+    (hs : k.InPlaceAll params ins gdims ds) :
+    k.runAllInPlace params ins gdims ds inits h hs = k.evalAll params ins gdims (OutDecl.outs ins ds inits) :=
+  KernelOps.runAllInPlace_eq k params ins gdims ds inits h hs
+
+/-- **The launch in place is the launch from the contents before it**: `Kernel.runAll` with the tensors of the
+buffers as the initial contents of the outputs that are stored in them. -/
+theorem Kernel.Lemmas.runAllInPlace_eq_runAll (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
+    (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
+    (hs : k.InPlaceAll params ins gdims ds) :
+    k.runAllInPlace params ins gdims ds inits h hs = k.runAll params ins gdims (OutDecl.outs ins ds inits) h := by
+  rw [runAllInPlace_eq, Kernel.Lemmas.runAll_eq]
+
+/-- **An entry of an output of a launch that returns every output, in place**: the stores of the launch to that
+output in the sequential order, from its contents before the launch (`OutDecl.outs`: the given tensor, or the
+tensor of the buffer that is its storage). -/
+theorem Kernel.Lemmas.getElem_runAllInPlace (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
+    (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
+    (hs : k.InPlaceAll params ins gdims ds) (j : Fin (OutDecl.sizes ins ds).length)
+    (i : Fin (OutDecl.sizes ins ds)[j.val]) :
+    ((k.runAllInPlace params ins gdims ds inits h hs).get j)[i]
+      = Stores.run (OutDecl.sizes ins ds)[j.val] (k.outStores params (Ins.views k.sig.bufs ins) gdims j.val)
+          (initFn ((OutDecl.outs ins ds inits).get j)) i.val := by
+  rw [runAllInPlace_eq, Kernel.Lemmas.get_evalAll, Kernel.Lemmas.getElem_evalTensorAt]
+
+end Tensor
+
+end NumLean.KernelLang
