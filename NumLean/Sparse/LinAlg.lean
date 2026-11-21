@@ -31,7 +31,7 @@ literal block shape reaches the block loops.
 
 The headline laws are the sums, for a commutative ring: `getElem_matVecMul`, `getElem_vecMatMul`, `getElem_matMul`,
 `getElem_blockMatVecMul`, `getElem_blockVecMatMul`; then the folds for every scalar type, floats included
-(`getElem_…_eq_foldSegment`, `…_eq_foldInner`, which fix the order of the additions). The theorems are in
+(`getElem_…_eq_foldRow`, `…_eq_foldCol`, the folds over a row or a column of `SparseMatrix.foldRow` and `foldCol`, which fix the order of the additions). The theorems are in
 `Sparse/LinAlgLemmas.lean`, in `SparseMatrix.Lemmas`, derived from the laws of the segmented operations
 (`Tensor.Lemmas.Ragged`). The proof obligation kept here is `Lemmas.scalarEntries_lt` (the position bound of
 `scalarEntries`).
@@ -67,7 +67,7 @@ The sums are over a commutative ring and are the headline laws, the first theore
 product over one segment (`Tensor.Ragged.segmentGatherDot` and `segmentGatherRowsDot`) adds the stored entries of the
 row (or column) in stored order, from `0`; a product over one inner index (`Tensor.Ragged.scatterAddScaled` and
 `scatterAddScaledRows` into a zero tensor) adds them in increasing stored position, from `0`. The fold forms
-`Lemmas.getElem_…_eq_foldSegment`/`_eq_foldInner` state this for every `R`, floats included, and
+`Lemmas.getElem_…_eq_foldRow`/`_eq_foldCol` state this for every `R`, floats included, and
 `Lemmas.toDense_matVecMul`, `vecMatMul_toDense`, `toDense_matMul` relate the products to the dense ones. The value is
 the left factor of every product, `v * x[·]`.
 -/
@@ -85,10 +85,10 @@ variable [Zero R] [Add R] [Mul R]
 
 /-- The product `A *ᵥ x`: entry `i` adds `v * x[j]` over the stored entries of the row `i`, from `0` (sum
 `Lemmas.getElem_matVecMul`). By rows it is the segmented reduction of the layout with `x` gathered through the column
-indices (`Tensor.Ragged.segmentGatherDot`), in stored order (`Lemmas.getElem_matVecMul_eq_foldSegment`); by columns the
+indices (`Tensor.Ragged.segmentGatherDot`), in stored order (`Lemmas.getElem_matVecMul_eq_foldRow`); by columns the
 scatter-add of the values of the layout, each scaled by the entry of `x` at its column, into a zero tensor
 (`Tensor.Ragged.scatterAddScaled`), in increasing stored position, column by column
-(`Lemmas.getElem_matVecMul_eq_foldInner`). `x` is read as a `R^[nJ]` and not copied. -/
+(`Lemmas.getElem_matVecMul_eq_foldRow`). `x` is read as a `R^[nJ]` and not copied. -/
 @[inline] def matVecMul (A : SparseMatrix o R I J) (x : Tensor R J) : Tensor R I :=
   match o, A with
   | .rows, A => (A.layout.toRagged.segmentGatherDot A.pattern.indices (x.reindex (J := Fin nJ) rfl)).reindex rfl
@@ -99,9 +99,9 @@ scatter-add of the values of the layout, each scaled by the entry of `x` at its 
 /-- The product `x *ᵥ A`: entry `j` adds `v * x[i]` over the stored entries of the column `j`, from `0` (sum
 `Lemmas.getElem_vecMatMul`). By rows it is the scatter-add of the values of the layout, each scaled by the entry of `x`
 at its row, into a zero tensor (`Tensor.Ragged.scatterAddScaled`), in increasing stored position, row by row
-(`Lemmas.getElem_vecMatMul_eq_foldInner`); by columns the segmented reduction of the layout with `x` gathered through
+(`Lemmas.getElem_vecMatMul_eq_foldCol`); by columns the segmented reduction of the layout with `x` gathered through
 the row indices (`Tensor.Ragged.segmentGatherDot`), a column being a segment, in stored order
-(`Lemmas.getElem_vecMatMul_eq_foldSegment`). `x` is read as a `R^[nI]` and not copied. -/
+(`Lemmas.getElem_vecMatMul_eq_foldCol`). `x` is read as a `R^[nI]` and not copied. -/
 @[inline] def vecMatMul (x : Tensor R I) (A : SparseMatrix o R I J) : Tensor R J :=
   match o, A with
   | .rows, A =>
@@ -111,9 +111,9 @@ the row indices (`Tensor.Ragged.segmentGatherDot`), a column being a segment, in
 
 /-- The product `A *ᵥ B` with a dense matrix: entry `(i, l)` adds `v * B[j, l]` over the stored entries of the row `i`,
 from `0` (sum `Lemmas.getElem_matMul`). By rows it is the segmented reduction with the rows of `B` gathered through the
-column indices (`Tensor.Ragged.segmentGatherRowsDot`), in stored order (`Lemmas.getElem_matMul_eq_foldSegment`); by
+column indices (`Tensor.Ragged.segmentGatherRowsDot`), in stored order (`Lemmas.getElem_matMul_eq_foldRow`); by
 columns the scatter-add of the values of the layout, each scaling the row of `B` at its column, into a zero matrix
-(`Tensor.Ragged.scatterAddScaledRows`), in increasing stored position (`Lemmas.getElem_matMul_eq_foldInner`). `B` is
+(`Tensor.Ragged.scatterAddScaledRows`), in increasing stored position (`Lemmas.getElem_matMul_eq_foldRow`). `B` is
 read as a `R^[nJ, nL]` and not copied. -/
 @[inline] def matMul (A : SparseMatrix o R I J) (B : R^[J, L]) : R^[I, L] :=
   match o, A with
@@ -156,7 +156,7 @@ gathered through the column indices (`Tensor.Ragged.segmentGatherBlockMatVec`, t
 stored order from `0`), and `blockVecMatMul` the scatter-add of the transposed block products into a zero tensor
 (`Tensor.Ragged.scatterAddBlockMatVec`, added in increasing stored position), with the accumulator on the left and
 the stored scalar the left factor of every scalar product; they need only `Zero`, `Add` and `Mul` on the scalars. The
-fold forms `Lemmas.getElem_blockMatVecMul_eq_foldSegment` and `Lemmas.getElem_blockVecMatMul_eq_foldInner` state this
+fold forms `Lemmas.getElem_blockMatVecMul_eq_foldRow` and `Lemmas.getElem_blockVecMatMul_eq_foldCol` state this
 for every `R`, floats included. The products are inlined so that the shape reaches the loops: call them at a literal
 shape.
 
@@ -224,7 +224,7 @@ scalar is the left factor of every scalar product, `v[a, b] * x[j][b]`, as in th
 column indices (`Tensor.Ragged.segmentGatherBlockMatVec`); `x` is read as a tensor of blocks over `Fin nJ` (no copy).
 It is inlined into the caller, so that the shape reaches the loop: call the product at a literal shape. At a concrete
 scalar and a variable shape, the code generator does not finish (`SmallTensor.matVecMul` at a concrete scalar). The sum
-over all columns is `Lemmas.getElem_blockMatVecMul`, this order `Lemmas.getElem_blockMatVecMul_eq_foldSegment`. -/
+over all columns is `Lemmas.getElem_blockMatVecMul`, this order `Lemmas.getElem_blockMatVecMul_eq_foldRow`. -/
 @[inline] def blockMatVecMul (A : CsrMatrix R^⟦m, n⟧ I J) (x : R^⟦n⟧^[J]) : R^⟦m⟧^[I] :=
   (A.layout.toRagged.segmentGatherBlockMatVec A.pattern.indices (x.reindex (J := Fin nJ) rfl)).reindex rfl
 
@@ -236,7 +236,7 @@ transposed block products, each with the block of `x` at its row, into a zero te
 `Tensor.replicate 0`, `Tensor.Lemmas.getElem_ofFlat_replicate_zero`): `Tensor.replicate 0` of small tensors fills block
 by block, which costs as much as the product. As for `blockMatVecMul`, it is inlined into the caller: call the product
 at a literal shape. The sum over all rows is `Lemmas.getElem_blockVecMatMul`, this order
-`Lemmas.getElem_blockVecMatMul_eq_foldInner`. -/
+`Lemmas.getElem_blockVecMatMul_eq_foldCol`. -/
 @[inline] def blockVecMatMul (x : R^⟦m⟧^[I]) (A : CsrMatrix R^⟦m, n⟧ I J) : R^⟦n⟧^[J] :=
   (A.layout.toRagged.scatterAddBlockMatVec A.pattern.indices (x.reindex (J := Fin nI) rfl)
     (Tensor.ofFlat (X := R^⟦n⟧) (I := Fin nJ) (Tensor.replicate (0 : R)))).reindex rfl

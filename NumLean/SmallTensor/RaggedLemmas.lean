@@ -12,7 +12,7 @@ segmented reductions (`Tensor/IndirectLemmas.lean`):
 
 * `getElem_segmentGatherBlockMatVec`: block `s` of `xs.segmentGatherBlockMatVec map x` is the sum of
   `xs.values[k].matVecMul x[map.get k]` over the positions of segment `s` (at a commutative ring, as
-  `CsrMatrix.Lemmas.getElem_blockMatVecMul`), then `getElem_segmentGatherBlockMatVec_eq_foldSegment`: it is the fold of
+  `SparseMatrix.Lemmas.getElem_blockMatVecMul`), then `getElem_segmentGatherBlockMatVec_eq_foldSegment`: it is the fold of
   the segment in increasing position from `0`, for every `R` with `Zero`, `Add` and `Mul`, floats included;
 * `getElem_scatterAddBlockMatVec`: block `i` of `xs.scatterAddBlockMatVec map scale dst` is `dst[i]` plus the sum of
   `(transpose xs.values[k]).matVecMul scale[s]` over the positions `k` with `map.get k = i`, `s` the segment of `k` (at a
