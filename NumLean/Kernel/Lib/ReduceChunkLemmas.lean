@@ -19,10 +19,12 @@ The theorems about `sumChunkN`, `dotChunkN`, `gemvChunkN` (`Lib/ReduceChunk.lean
 * `sumChunkN_independent`, `dotChunkN_independent`, `gemvChunkN_independent`: the launch is independent, the
   proposition that `Kernel.run` demands;
 * `outStores_gemvChunkN_eq`: a launch of `gemvChunkN lg r` stores what a launch of `gemvLanesN lg r` stores;
-* `chunkBody_group`: the same for any program `Reduce.chunkBody` (a loop of the group whose step updates the sum
-  of every work item, a step for the block that is not whole, the tree, the store), from which the three are
-  proved; with `chunk_loop`, `chunk_tail`, `tree_out` (its parts) and `laneCount_chunk` (the number of entries of
-  a lane is the number of whole blocks, and one more when its entry in the last block exists);
-* `fastIf_eval`, `fastIf_writes`, `unitPos_eval`, `unitStride_eval`: a statement with a second form for contiguous
-  layouts (`Reduce.fastIf`) means its general form.
+* `chunkBody_group`: the same for any program `Reduce.chunkBody` (two loops of the group of which one runs, whose
+  step updates the sum of every work item; a step for the block that is not whole; the tree; the store), from
+  which the three are proved; with `chunk_loop`, `chunk_loop_zero`, `chunk_loops`, `chunk_tail`, `tree_out` (its
+  parts) and `laneCount_chunk` (the number of entries of a lane is the number of whole blocks, and one more when
+  its entry in the last block exists);
+* `loop_cases`, `fastStmt_eq`, `unitPos_eval`, `unitStride_eval`: of the loop for contiguous layouts
+  (`Reduce.loopF`) and the general loop (`Reduce.loopG`) one runs, and the step of the first reads the positions
+  that the general step reads.
 -/

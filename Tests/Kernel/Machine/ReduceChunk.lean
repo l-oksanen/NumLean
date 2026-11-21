@@ -13,8 +13,9 @@ For the kernels of `NumLean/Kernel/Lib/ReduceChunk.lean` (`sumChunkN`, `dotChunk
 * **the bound of the integers** (`Kernel.bound`): every kernel has one, so a launch can choose machine integers
   and run compiled code;
 * **the conditions of a launch without bounds tests** (`Kernel.boundsWhen` with lazy guards), as text, for one
-  axis: the index shapes of the kernels are accepted (the counter `j < n / 16` of the loop of the group in
-  `v + 16 j`, the entry of the last block under its guard, the two forms of a load);
+  axis: the index shapes of the kernels are accepted (the counter `j < select(c, n, 0) / 16` of a loop of the
+  group in `v + 16 j`, the entry of the last block under its guard, the loads of the loop for the stride `1` and of
+  the general loop);
 * on small launches of the kernels over one axis (any numbers, strides `1` and others), the test accepts only
   what the brute-force check of `Tests/Kernel/Machine/InBounds.lean` accepts, and on the launches of a sum of `n`
   entries it accepts exactly the launches in bounds;
@@ -48,9 +49,26 @@ Parameters of `sumChunkN lg 1`: `p0 = n`, then the integers of the layout: `p1` 
 #guard (List.range 5).all fun r =>
   [sumChunkN 4 r, dotChunkN 4 r, gemvChunkN 4 r].all fun k => (k.boundsWhen).isSome && (k.boundsWhen true).isSome
 
--- no axis: the one entry is at the offset
-#guard conds (sumChunkN 4 0) true = some ["p0 ≥ 0", "p1 ≥ 0", "p1 < size0", "gaxis0_1 ≤ osize0"] ||
-  (conds (sumChunkN 4 0) true).isSome
+-- no axis: the one entry is at the offset `p1`
+#guard conds (sumChunkN 4 0) true = some ["p0 ≥ 0", "p1 ≥ 0", "1 + p1 ≤ size0", "gaxis0_1 ≤ osize0"]
+
+-- one axis. The loop for the stride `1` reads `x[p3 + e]` for `e < p0`: `p0 + p3 ≤ size x`; the general loop and
+-- the step after the loops read `x[p3 + e p4]`: `p3 + (p0 - 1) p4 + 1 ≤ size x`. The counter `j < select(c, n, 0) / 16`
+-- of a loop is followed: `v + 16 j < n`. Both hold for a layout with a stride of at least `1`
+#guard conds (sumChunkN 4 1) true = some
+  ["p4 ≥ 0", "p0 ≥ 0", "p3 ≥ 0", "p0 + p3 ≤ size0", "1 + p0 p4 + p3 ≤ size0 + p4", "gaxis0_1 ≤ osize0"]
+#guard conds (sumChunkN 4 1) = conds (sumChunkN 4 1) true
+
+-- two layouts over one axis (`p3`, `p4` the offset and the stride of `x`, `p5`, `p6` those of `y`): the
+-- conditions of the sum for both buffers
+#guard conds (dotChunkN 4 1) true = some
+  ["p4 ≥ 0", "p6 ≥ 0", "p0 ≥ 0", "p3 ≥ 0", "p0 + p3 ≤ size0", "p5 ≥ 0", "p0 + p5 ≤ size1",
+    "1 + p0 p4 + p3 ≤ size0 + p4", "1 + p0 p6 + p5 ≤ size1 + p6", "gaxis0_1 ≤ osize0"]
+
+-- the rows of a matrix over one axis (`p0 = K`): `rows K + offset ≤ size A`, `K ≤ size x`, and the strided form
+#guard conds (gemvChunkN 4 1) true = some
+  ["p4 ≥ 0", "p0 ≥ 0", "p3 ≥ 0", "gaxis0_1 p0 + p3 ≤ size0", "p0 ≤ size1", "1 + gaxis0_1 p0 p4 + p3 ≤ size0 + p4",
+    "gaxis0_1 ≤ osize0"]
 
 /-! ### Small launches against the brute-force check -/
 

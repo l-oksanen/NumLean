@@ -8,7 +8,8 @@ public import NumLean.Kernel.Ring.TensorRingOps
 /-!
 # Timings of the reductions on the host
 
-Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.ReduceChunkBench [REPS]` builds and runs it. One thread.
+Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.ReduceChunkBench [REPS [overhead | chunk]]` builds and runs it
+(`overhead`: the fixed cost of a call only; `chunk`: the reductions in the order of the host only). One thread.
 For `Float32` and `Float64`, on row-major layouts:
 
 * `sum` (`n = 4, 1000, 10^5, 10^7`): `Host.Ops.sumC` (16 lanes over consecutive entries, one launch) against
@@ -67,7 +68,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- `sum` at one size. -/
 @[specialize] def sum (name : String) (ofFloat : Float → R) (toFloat : R → Float) (L : Host.LibCodes R)
-    (C : Host.ChunkCodes R) (reps n : Nat) : IO Unit := do
+    (C : Host.ChunkCodes R) (reps n : Nat) (only : Bool) : IO Unit := do
   let shape : Shape _ := h(n)
   let row : Layout shape h(n) := Layout.rowMajor shape
   let x : R^[n] := mk ofFloat n 1
@@ -75,6 +76,9 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   let iters := itersFor n
   let (tc, s0) ← timeLoop reps iters (0 : Float)
     (fun acc => acc + toFloat (Host.Ops.sumC C x row (zeros 1))[(0 : Fin 1)]) id
+  if only then
+    IO.println s!"sum {name} n = {n}: chunk {showNs tc}   (checksum {s0 / iters.toFloat})"
+    return
   let (tk, s1) ← timeLoop reps (max 1 (iters / 50)) (0 : Float)
     (fun acc => acc + toFloat (Host.Ops.sumR L G x row (zeros G) (zeros 1))[(0 : Fin 1)]) id
   let (tn, s2) ← timeLoop reps iters (0 : Float) (fun acc => acc + toFloat (TensorRingOps.tensorSum x row)) id
@@ -82,7 +86,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- `dot` at one size. -/
 @[specialize] def dot (name : String) (ofFloat : Float → R) (toFloat : R → Float) (L : Host.LibCodes R)
-    (C : Host.ChunkCodes R) (reps n : Nat) : IO Unit := do
+    (C : Host.ChunkCodes R) (reps n : Nat) (only : Bool) : IO Unit := do
   let shape : Shape _ := h(n)
   let row : Layout shape h(n) := Layout.rowMajor shape
   let x : R^[n] := mk ofFloat n 1
@@ -91,6 +95,9 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   let iters := itersFor n
   let (tc, s0) ← timeLoop reps iters (0 : Float)
     (fun acc => acc + toFloat (Host.Ops.dotC C x row y row (zeros 1))[(0 : Fin 1)]) id
+  if only then
+    IO.println s!"dot {name} n = {n}: chunk {showNs tc}   (checksum {s0 / iters.toFloat})"
+    return
   let (tk, s1) ← timeLoop reps (max 1 (iters / 50)) (0 : Float)
     (fun acc => acc + toFloat (Host.Ops.dotR L G x row y row (zeros G) (zeros 1))[(0 : Fin 1)]) id
   let (tn, s2) ← timeLoop reps iters (0 : Float) (fun acc => acc + toFloat (TensorRingOps.tensorDot x row y row)) id
@@ -98,7 +105,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- `gemv` at one size: an `n x n` matrix. -/
 @[specialize] def gemv (name : String) (ofFloat : Float → R) (toFloat : R → Float) (L : Host.LibCodes R)
-    (C : Host.ChunkCodes R) (reps n : Nat) : IO Unit := do
+    (C : Host.ChunkCodes R) (reps n : Nat) (only : Bool) : IO Unit := do
   let (rows, cols) := (h(n), h(n))
   let an := (rows.prod cols).numel
   let A : R^[an] := mk ofFloat an 3
@@ -110,30 +117,64 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   let at0 (P : R^[rows.numel]) : Float := if h : 0 < rows.numel then toFloat P[(⟨0, h⟩ : Fin _)] else 0
   let (tc, s0) ← timeLoop reps iters (0 : Float)
     (fun acc => acc + at0 (Host.Ops.gemvNewC L C alpha A amap x xmap (zeros _))) id
+  if only then
+    IO.println s!"gemv {name} n = {n}: chunk {showNs tc}   (checksum {s0 / iters.toFloat})"
+    return
   let (tk, s1) ← timeLoop reps (max 1 (iters / 20)) (0 : Float)
     (fun acc => acc + at0 (Host.Ops.gemvNewR L alpha A amap x xmap (zeros _))) id
   let (tn, s2) ← timeLoop reps iters (0 : Float)
     (fun acc => acc + at0 (TensorRingOps.tensorGemvNew false alpha A amap x xmap)) id
   IO.println s!"gemv {name} n = {n}: chunk {showNs tc}, lanes {showNs tk}, NumLean {showNs tn}   (checksums {s0 / iters.toFloat} {s1 / (max 1 (iters / 20)).toFloat} {s2 / iters.toFloat})"
 
+/-- **The fixed cost of a call**, on 4 entries: `Host.Ops.sumC` and `Host.Ops.dotC` (the normalisation of the
+axes of the layouts, the integers of the launch, the tensor of zeros, the test of the launch, the C); and of the
+sum, the launch alone (the normalised axes given) and the normalisation of the axes alone. -/
+@[specialize] def overhead (name : String) (ofFloat : Float → R) (toFloat : R → Float) (C : Host.ChunkCodes R)
+    (reps : Nat) : IO Unit := do
+  let n := 4 + (← IO.rand 0 0)
+  let shape : Shape _ := h(n)
+  let row : Layout shape h(n) := Layout.rowMajor shape
+  let x : R^[n] := mk ofFloat n 1
+  let y : R^[n] := mk ofFloat n 2
+  let iters := 2000000
+  let (ts, _) ← timeLoop reps iters (0 : Float)
+    (fun acc => acc + toFloat (Host.Ops.sumC C x row (zeros 1))[(0 : Fin 1)]) id
+  let (td, _) ← timeLoop reps iters (0 : Float)
+    (fun acc => acc + toFloat (Host.Ops.dotC C x row y row (zeros 1))[(0 : Fin 1)]) id
+  -- the same launch with the normalised axes of the layout computed before the loop
+  let ax := Layout.axes1 row
+  let off := Layout.offZ row
+  let (tl, _) ← timeLoop reps iters (0 : Float)
+    (fun acc => acc + toFloat (Host.Ops.sumCA C x (n + (acc.toUInt64.toNat % 1)) off ax (zeros 1))[(0 : Fin 1)]) id
+  -- the normalisation of the axes alone
+  let (ta, _) ← timeLoop reps iters (0 : Float)
+    (fun acc => acc + (Layout.axes1 (Layout.rowMajor h(n + (acc.toUInt64.toNat % 1)))).length.toFloat) id
+  IO.println s!"overhead {name}: sumC on 4 entries {showNs ts} (the launch with the axes of the layout given {showNs tl}, the normalisation of the axes of the layout {showNs ta}), dotC on 4 entries {showNs td}"
+
 /-- All the timings at one precision. -/
 @[specialize] def all (name : String) (ofFloat : Float → R) (toFloat : R → Float) (L : Host.LibCodes R)
-    (C : Host.ChunkCodes R) (reps : Nat) : IO Unit := do
+    (C : Host.ChunkCodes R) (reps : Nat) (only : Bool) : IO Unit := do
   for n in [4, 1000, 100000, 10000000] do
-    sum name ofFloat toFloat L C reps n
+    sum name ofFloat toFloat L C reps n only
   for n in [4, 1000, 100000, 10000000] do
-    dot name ofFloat toFloat L C reps n
+    dot name ofFloat toFloat L C reps n only
   for n in [100, 1000, 3000] do
-    gemv name ofFloat toFloat L C reps n
+    gemv name ofFloat toFloat L C reps n only
 
 end
 
 end NumLean.Tests.KernelLang.Host.ChunkBench
 
 open NumLean.Tests.KernelLang.Host.ChunkBench in
-/-- The timing program of the reductions. -/
+/-- The timing program of the reductions. `overhead` as the second argument: the fixed cost of a call only;
+`chunk`: the reductions in the order of the host only. -/
 def main (args : List String) : IO Unit := do
   let reps := (args.head?.bind String.toNat?).getD 5
+  if args.drop 1 == ["overhead"] then
+    overhead "Float32" Float.toFloat32 Float32.toFloat NumLean.KernelLang.Host.chunkCodes32 reps
+    overhead "Float64" id id NumLean.KernelLang.Host.chunkCodes64 reps
+    return
+  let only := args.drop 1 == ["chunk"]
   all "Float32" Float.toFloat32 Float32.toFloat NumLean.KernelLang.Host.codes32 NumLean.KernelLang.Host.chunkCodes32
-    reps
-  all "Float64" id id NumLean.KernelLang.Host.codes64 NumLean.KernelLang.Host.chunkCodes64 reps
+    reps only
+  all "Float64" id id NumLean.KernelLang.Host.codes64 NumLean.KernelLang.Host.chunkCodes64 reps only
