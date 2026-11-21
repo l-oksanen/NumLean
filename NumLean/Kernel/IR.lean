@@ -23,6 +23,8 @@ public import NumLean.Kernel.IR.Prog
 public import NumLean.Kernel.IR.SigMap
 public import NumLean.Kernel.IR.SigMapLemmas
 public import NumLean.Kernel.IR.Steps
+public import NumLean.Kernel.IR.Subst
+public import NumLean.Kernel.IR.SubstLemmas
 public import NumLean.Kernel.IR.WP
 public import NumLean.Kernel.IR.WPLemmas
 

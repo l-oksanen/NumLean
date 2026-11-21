@@ -4,7 +4,11 @@ public import NumLean.Kernel.Run.Buffers
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.ElemKernel
 public import NumLean.Kernel.Run.ElemKernelLemmas
+public import NumLean.Kernel.Run.Internal.StoreKernel
 public import NumLean.Kernel.Run.SharedLemmas
+public import NumLean.Kernel.Run.StoreKernel
+public import NumLean.Kernel.Run.StoreKernel.Run
+public import NumLean.Kernel.Run.StoreKernel.RunLemmas
 public import NumLean.Kernel.Run.Stores
 public import NumLean.Kernel.Run.StoresLemmas
 public import NumLean.Kernel.Run.Tensor
