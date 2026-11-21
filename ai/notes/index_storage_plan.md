@@ -587,6 +587,18 @@ The three runs follow one another within three seconds and drift upwards (the ma
 | (new) | `Tensor.Lemmas.keys_of_bucket?_eq_some (h : bucket? nBuckets keys = some bucketed) : bucketed.keys = keys` |
 | `Tensor.Internal.bucketPass (keys : Buffer UInt64) (hk) (nBuckets)`: `bucket? nBuckets keys`, then `hk ▸ bucketed.sourceMap` | same signature; `bucket? nBuckets (IndexArray.ofBuffer keys hk)` (no copy), then `bucketed.sourceMap`; `stableSortOf_bucketPass` unchanged in statement, proved from `Lemmas.Bucketed.stableSortOf_sourceMap` |
 | `Tensor.Internal.bucket?_keys (h : bucket? nBuckets keys = some bucketed) : bucketed.keys = keys` (`RadixSortSpec.lean`, on `Buffer UInt64`) | deleted; `Tensor.Lemmas.keys_of_bucket?_eq_some` |
+| `Tensor.Internal.bucketPass (keys : Buffer UInt64) (hk : keys.size = n) (nBuckets : Nat) : Option (LookupMap n n)` | `bucketPass (keys : IndexArray n) (nBuckets : Nat) : Option (LookupMap n n)`, `(bucket? nBuckets keys).map (·.sourceMap)` |
+| (new) | `Tensor.Internal.passKeys (s : Store ι) (hs) (word : Bool) (bits passes pass : Nat) : IndexArray n`: the digit words of `passDigits` wrapped by `IndexArray.ofBuffer`; `radixLoop` wraps the gathered digits the same way |
+| `Tensor.Internal.radixSortStorage (a : IndexArray.Storage n) (bound : Nat) : Option (LookupMap n n)` | deleted; `Tensor.Internal.radixSort` dispatches on the storage by `withStorage` |
+| `Tensor.Internal.radixSortAt? (s : Store ι) (hs) (bound : Nat) : Option (LookupMap n n)` | same signature and statement of `radixSortAt?_spec`; its condition `n < USize.size ∧ n < 2 ^ 63` stays (`sortPlan_spec` needs `n < 2 ^ 63` for `bits ≤ 64`); the dispatch falls back to the formula where it gives `none` |
+| `Tensor.Internal.stableSortOf_bucketPass (keys : Buffer UInt64) (hk) (nBuckets) (h : bucketPass keys hk nBuckets = some step) : StableSortOf (fun i => keys.getNat! i) step.get` | `stableSortOf_bucketPass (keys : IndexArray n) (nBuckets) (h : bucketPass keys nBuckets = some step) : StableSortOf (fun i => keys[i]) step.get` |
+| `Tensor.Internal.getNat!_gather_data (digits : Tensor UInt64 (Fin n)) (perm) (i)` | `getElem_ofBuffer_gather_data (digits) (perm) (h) (hd) (i) : (IndexArray.ofBuffer (gather digits perm).data h)[i] = (IndexArray.ofBuffer digits.data hd)[perm.get i]` |
+| `Tensor.Internal.passDigits_sortPlan` (the digit law at the plan, on `getNat!` of the digit words) | `getElem_passKeys_sortPlan`, on the entries of `passKeys`; `getElem_passKeys` is the digit law of one pass (`getNat!_passDigits` stays as its word-level form); `radixLoop_spec` and `sortPasses_spec` take `hdig` on `(passKeys …)[k]` |
+| (new) | `Tensor.Lemmas.LookupMap.ext {a b : LookupMap m n} (h : ∀ i, a.get i = b.get i) : a = b` (`NumLean/Tensor/LookupLemmas.lean`) |
+| (new) | `Tensor.Internal.radixSortFormula (keys : IndexArray n) : LookupMap n n` (`@[noinline]`, `LookupMap.ofFn (Tuple.sort fun i => keys[i])`), `radixSortArray (bound) (keys) (s : Store ι) (hs) : LookupMap n n` (`@[specialize]`, the `Option` fallback wrapper), `radixSortArray_eq`, `radixSort (bound : Nat) (keys : IndexArray n) (h : keys.Bounded bound) : LookupMap n n` (`@[inline]`, one `withStorage`), `radixSort_eq : radixSort bound keys h = radixSortFormula keys` (`NumLean/Tensor/Internal/RadixSortDispatch.lean`) |
+| `Tensor.radixSort? (bound : Nat) (keys : Buffer UInt64) : Option (LookupMap keys.size keys.size)` | `radixSort? (bound : Nat) (keys : IndexArray n) : Option (LookupMap n n)`, `if h : keys.Bounded bound then some (Internal.radixSort bound keys h) else none` |
+| `Tensor.Lemmas.radixSort?_spec (bound) (keys : Buffer UInt64) (hb : ∀ i, keys.getNat! i < bound) (h) : StableSortOf (fun i => keys.getNat! i) perm.get` | `radixSort?_spec (h : radixSort? bound keys = some perm) : StableSortOf (fun i => keys[i]) perm.get`, no range hypothesis |
+| (new) | `Tensor.Lemmas.radixSort?_eq_none_iff : radixSort? bound keys = none ↔ ¬ keys.Bounded bound`, `radixSort?_eq_some (h : keys.Bounded bound) : radixSort? bound keys = some (Internal.radixSort bound keys h)`, `get_radixSort? (h : radixSort? bound keys = some perm) (p) : perm.get p = Tuple.sort (fun i => keys[i]) p` (`NumLean/Tensor/RadixSortLemmas.lean`) |
 
 ### Settled details
 
@@ -594,4 +606,7 @@ The three runs follow one another within three seconds and drift upwards (the ma
   the tables of `Tuple.sort` of the keys and the counts of `countOffsets`), so `Bucketed.certificate_bucketTables`
   proves the certificate and `bucket?` checks only the range of the keys (`IndexArray.isBounded`). `Bucketed.mk?` (full
   `Certificate`) and `mkLinear?` (`LinearCertificate`) keep the compiled check, for tables that come from outside.
-
+* The radix sort wraps its `UInt64` digit words with `IndexArray.ofBuffer` (no copy) and gathers them through the
+  current permutation with `Tensor.gather` as before; 32-bit digit words for passes of at most `2 ^ 31` buckets were
+  not tried (not measured). `radixSortAt?` keeps the condition `n < 2 ^ 63`: `sortPlan_spec` needs it for `bits ≤ 64`,
+  and the cold branch of `radixSort` (`radixSortFormula`) is the fallback where it fails.

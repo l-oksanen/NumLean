@@ -26,7 +26,7 @@ order of equal keys: the specification of a stable sort. It is the specification
 `Tensor.radixSort?` (`Tensor/RadixSort.lean`).
 
 The theorems are in `Tensor/LookupLemmas.lean`, in the namespace `Tensor.Lemmas`: for `LookupMap` (namespace
-`Tensor.Lemmas.LookupMap`) `mk?_eq_some`, `mk?_eq_none`, `get_val`, `getElem_table_lt`, `get_ofFn`,
+`Tensor.Lemmas.LookupMap`) `ext`, `mk?_eq_some`, `mk?_eq_none`, `get_val`, `getElem_table_lt`, `get_ofFn`,
 `getElem_table_ofFn`, `get_identity`, `getElem_table_comp`, `get_comp`, and for `Offsets` (namespace
 `Tensor.Lemmas.Offsets`) `mk?_eq_some`, `mk?_eq_none`, `start_eq`, `finish_eq`, `getElem_zero`,
 `getElem_le_getElem`, `getElem_le`, `start_le_finish`, `finish_le`. The bound of the table of `comp` is the proof

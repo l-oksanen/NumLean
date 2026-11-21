@@ -5,12 +5,12 @@ public import Tests.Storage.IndexArrayRun
 
 @[expose] public section
 
-/-! Run-time tests of the sorting kernel of `compress` (`Tensor.Internal.radixSortAt?`): on the
+/-! Run-time tests of the radix sort (`Tensor.radixSort?`, the kernel `Tensor.Internal.radixSortAt?` of `compress`): on the
 three storages (indices stored for the bounds `2 ^ 31`, `2 ^ 40` and `2 ^ 70`, width checked), in the
 one-pass and the multi-pass regime, on random entries with many duplicates, sorted, reversed and equal
 entries, and `n = 0`, `n = 1`. The result is checked to be a permutation of `0, …, n - 1` along which the
 entries are non-decreasing and equal entries keep their source order, and against the stable sort of
-the model (`List.mergeSort`). The stores come from `IndexArray.unsafeStorage`. -/
+the model (`List.mergeSort`). Keys that are not below the bound are rejected. -/
 
 namespace NumLean.Tests.RadixSort
 
@@ -52,7 +52,7 @@ unsafe def checkSort (n storeBound sortBound : Nat) (f : Nat → Nat) (multi : B
     let what := s!"{what} (n = {n}, stored for {storeBound}, sorted below {sortBound})"
     check (width x == expectedWidth storeBound) s!"{what}: width {width x}"
     check (decide (1 < (sortPlan n sortBound).2) == multi) s!"{what}: {(sortPlan n sortBound).2} passes"
-    match radixSortStorage x.unsafeStorage sortBound with
+    match Tensor.radixSort? sortBound x with
     | none => throw (IO.userError s!"CooTensor sort test failed: {what}: rejected")
     | some perm =>
       let keys := x.toList.toArray
@@ -64,13 +64,13 @@ unsafe def checkSort (n storeBound sortBound : Nat) (f : Nat → Nat) (multi : B
   else
     throw (IO.userError s!"CooTensor sort test: bad bounds {sortBound}, {storeBound}")
 
-/-- Entries not below the bound passed to the kernel: no panic, and a result, if any, is a
-permutation. -/
+/-- Entries not below the bound passed to the sort: no panic, and a result, if any, is a
+permutation (`radixSort?` rejects them). -/
 unsafe def checkOutOfRange (n storeBound sortBound : Nat) (what : String) : IO Unit := do
   if h : 0 < storeBound then
     let x := IndexArray.ofFn (n := n) storeBound (fun i => entry storeBound 17 i.1)
       (fun i => entry_lt storeBound 17 i.1 h)
-    match radixSortStorage x.unsafeStorage sortBound with
+    match Tensor.radixSort? sortBound x with
     | none => pure ()
     | some perm =>
       check (isPermutation n (tableList perm)) s!"{what}: out-of-range entries, not a permutation"

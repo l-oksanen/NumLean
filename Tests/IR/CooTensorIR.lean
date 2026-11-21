@@ -47,9 +47,9 @@ namespace NumLean.Tests.CooTensorIR
 
 open NumLean NumLean.CodegenCheck
 
-@[noinline] def sortProbe (a : IndexArray.Storage 100) (bound : Nat) :
-    Option (Tensor.LookupMap 100 100) :=
-  Tensor.Internal.radixSortStorage a bound
+@[noinline] def sortProbe (keys : IndexArray 100) (bound : Nat) (h : keys.Bounded bound) :
+    Tensor.LookupMap 100 100 :=
+  Tensor.Internal.radixSort bound keys h
 
 run_meta do
   assertIRLacks ``sortProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)

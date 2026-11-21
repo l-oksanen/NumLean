@@ -268,7 +268,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Tensor/NDArray.lean`: Tensors of runtime rank and shape
   - `Tensor/Notation.lean`: Notation for tensors
   - `Tensor/Operations.lean`: Operations on tensors
-  - `Tensor/RadixSort.lean`: Radix sort of packed keys
+  - `Tensor/RadixSort.lean`: Radix sort of index arrays
   - `Tensor/View.lean`: Views of tensors
   - `Tensor/Algebra/`: tiers 1 and 2, 11 files
     - `Tensor/Algebra/Equiv.lean`: Entry-coordinate equivalences of tensors
@@ -277,7 +277,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Tensor/Algebra/NormedRCLike.lean`: Normed tensors over a Mathlib `RCLike` scalar
     - `Tensor/Algebra/Ops.lean`: Entry-wise tensor operations
     - `Tensor/Algebra/ToRn.lean`: The exact real image `toRn` of a tensor
-  - `Tensor/Internal/`: tier 3, 36 files
+  - `Tensor/Internal/`: tier 3, 37 files
     - `Tensor/Internal/Bucket/`: tier 3, 5 files
     - `Tensor/Internal/Compressed/`: tier 3, 7 files
     - `Tensor/Internal/Gather/`: tier 3, 4 files

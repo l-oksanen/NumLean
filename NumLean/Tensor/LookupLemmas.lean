@@ -8,7 +8,7 @@ public import Mathlib.Data.Fin.Tuple.Sort
 # Lemmas of checked index tables
 
 The theorems about `Tensor/Lookup.lean`, in the namespace `NumLean.Tensor.Lemmas`: for `LookupMap`
-(`Lemmas.LookupMap`) `mk?_eq_some`, `mk?_eq_none`, `get_val`, `getElem_table_lt`, `get_ofFn`, `getElem_table_ofFn`,
+(`Lemmas.LookupMap`) `ext`, `mk?_eq_some`, `mk?_eq_none`, `get_val`, `getElem_table_lt`, `get_ofFn`, `getElem_table_ofFn`,
 `get_identity`, `getElem_table_comp`, `get_comp`; and for the offsets, in `Lemmas.Offsets`: `mk?_eq_some`,
 `mk?_eq_none`, `start_eq`, `finish_eq`, `getElem_zero`, `getElem_le_getElem`, `getElem_le`, `start_le_finish`,
 `finish_le`; and for `StableSortOf`, in `Lemmas.StableSortOf`: `surjective`, `bijective`, `congr`, `eq_sort` (a stable
@@ -35,6 +35,13 @@ theorem mk?_eq_some (table : IndexArray m) (h : table.Bounded n) :
 /-- A table with an entry that is not below `n` is rejected. -/
 theorem mk?_eq_none (table : IndexArray m) (h : ¬ table.Bounded n) : mk? n table = none := by
   simp [mk?, h]
+
+/-- Two lookup maps with the same entries are equal. -/
+theorem ext {a b : LookupMap m n} (h : ∀ i, a.get i = b.get i) : a = b := by
+  obtain ⟨ta, ha⟩ := a
+  obtain ⟨tb, hb⟩ := b
+  obtain rfl : ta = tb := IndexArray.Lemmas.ext fun i => congrArg Fin.val (h i)
+  rfl
 
 @[simp]
 theorem get_val (map : LookupMap m n) (i : Fin m) : (map.get i).1 = map.table[i] := rfl

@@ -49,6 +49,7 @@ public import NumLean.Tensor.Internal.Notation.Meta
 public import NumLean.Tensor.Internal.Notation.Slice
 public import NumLean.Tensor.Internal.ProductEntries
 public import NumLean.Tensor.Internal.RadixSort
+public import NumLean.Tensor.Internal.RadixSortDispatch
 public import NumLean.Tensor.Internal.RadixSortSpec
 public import NumLean.Tensor.Internal.ReadBlock
 public import NumLean.Tensor.Internal.RealAction

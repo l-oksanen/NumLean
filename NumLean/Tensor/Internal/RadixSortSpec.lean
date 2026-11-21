@@ -15,8 +15,9 @@ loop in `Internal/RadixSort.lean`.
   is a stable sort of the keys it was given (`Lemmas.Bucketed.stableSortOf_sourceMap`).
 * `sortPlan_spec`: the facts of the pass plan (`bits`, `passes`): at least one pass, the passes cover the
   bit length of `bound`, `bits ≤ 64`, and on the word path every shift is below the word size.
-* `getNat!_passDigits`: the digit law. Word `k` of the digit keys of pass `t` is
-  `x / 2 ^ (bits * t) % 2 ^ bits` for the entry `x` at `k`, on the word path and on the `Nat` path.
+* `getElem_passKeys`: the digit law. Entry `k` of the digit array of pass `t` is
+  `x / 2 ^ (bits * t) % 2 ^ bits` for the entry `x` at `k`, on the word path and on the `Nat` path
+  (`getNat!_passDigits` is the same law on the words).
 * `radixLoop_spec`: the invariant of the radix loop, the order after `t` passes sorts the keys modulo
   `2 ^ (bits * t)` (the step is `StableSortOf.comp`, the composition of the tables is `LookupMap.get_comp`).
 * `radixSortAt?_spec`: the kernel returns a stable sort permutation of the entries below `bound`.
@@ -34,27 +35,23 @@ open NumLean.Tensor.Lemmas
 /-! ### The law of one `bucket?` pass -/
 
 /-- One pass of the radix loop is a stable sort of the keys it was given: `sorted position ↦ source
-position`, the keys read by `getNat!`. -/
-theorem stableSortOf_bucketPass {n : Nat} (keys : Buffer UInt64) (hk : keys.size = n)
-    (nBuckets : Nat) {step : LookupMap n n} (h : bucketPass keys hk nBuckets = some step) :
-    StableSortOf (fun i => keys.getNat! i) step.get := by
-  unfold bucketPass at h
-  split at h
-  next bucketed hb =>
-    obtain rfl : bucketed.sourceMap = step := Option.some.inj h
-    have hkeys := keys_of_bucket?_eq_some hb
-    refine StableSortOf.congr (Bucketed.stableSortOf_sourceMap bucketed) fun i => ?_
-    rw [hkeys, IndexArray.Lemmas.getNat!_eq_getElem keys hk i]
-  next => cases h
+position`. -/
+theorem stableSortOf_bucketPass {n : Nat} (keys : IndexArray n) (nBuckets : Nat) {step : LookupMap n n}
+    (h : bucketPass keys nBuckets = some step) : StableSortOf (fun i => keys[i]) step.get := by
+  obtain ⟨bucketed, hb, rfl⟩ := Option.map_eq_some_iff.1 h
+  have hkeys := keys_of_bucket?_eq_some hb
+  refine StableSortOf.congr (Bucketed.stableSortOf_sourceMap bucketed) fun i => ?_
+  rw [hkeys]
 
 /-! ### Reads of the radix loop -/
 
-/-- The `getNat!` read of a digit tensor gathered through `perm`: entry `i` is the digit of the source
-position `perm.get i`. -/
-theorem getNat!_gather_data {n : Nat} (digits : Tensor UInt64 (Fin n)) (perm : LookupMap n n)
-    (i : Fin n) :
-    (Tensor.gather digits perm).data.getNat! i = digits.data.getNat! (perm.get i) := by
-  rw [Tensor.Lemmas.getNat!_data_eq, Tensor.Lemmas.getElem_gather, ← Tensor.Lemmas.getNat!_data_eq]
+/-- The digits gathered through `perm`, wrapped as an `IndexArray`: entry `i` is the entry of the digits at the
+source position `perm.get i`. -/
+theorem getElem_ofBuffer_gather_data {n : Nat} (digits : Tensor UInt64 (Fin n)) (perm : LookupMap n n)
+    (h : (Tensor.gather digits perm).data.size = n) (hd : digits.data.size = n) (i : Fin n) :
+    (IndexArray.ofBuffer (Tensor.gather digits perm).data h)[i] = (IndexArray.ofBuffer digits.data hd)[perm.get i] := by
+  rw [← IndexArray.Lemmas.getNat!_eq_getElem, ← IndexArray.Lemmas.getNat!_eq_getElem,
+    Tensor.Lemmas.getNat!_data_eq, Tensor.Lemmas.getElem_gather, ← Tensor.Lemmas.getNat!_data_eq]
 
 /-! ### The pass plan -/
 
@@ -206,6 +203,19 @@ theorem getNat!_passDigits (s : IndexInteger.Store ι) (hs : IndexInteger.size s
     · rw [Nat.one_shiftLeft, USize.toNat_toUSize_of_lt _ (by omega),
         Nat.and_two_pow_sub_one_eq_mod]
 
+/-- The digit law of a pass on the digit array: for an entry `x` below `2 ^ (bits * passes)`, entry `k` of
+`passKeys` of pass `pass < passes` is the digit `x / 2 ^ (bits * pass) % 2 ^ bits`. -/
+theorem getElem_passKeys (s : IndexInteger.Store ι) (hs : IndexInteger.size s = n) (word : Bool)
+    (bits passes pass : Nat) (hpass : pass < passes) (hbits : bits ≤ 64) (k : USize)
+    (hk : k.toNat < IndexInteger.size s)
+    (hx : IndexInteger.toNat (IndexInteger.uget s k hk) < 2 ^ (bits * passes))
+    (hword : word = true → IndexInteger.toNat (IndexInteger.uget s k hk) < USize.size ∧
+      bits ≤ System.Platform.numBits ∧ bits * pass < System.Platform.numBits) :
+    (passKeys s hs word bits passes pass)[(⟨k.toNat, hs ▸ hk⟩ : Fin n)] =
+      IndexInteger.toNat (IndexInteger.uget s k hk) / 2 ^ (bits * pass) % 2 ^ bits := by
+  rw [← getNat!_passDigits s hs word bits passes pass hpass hbits k hk hx hword]
+  exact (IndexArray.Lemmas.getNat!_eq_getElem _ _ ⟨k.toNat, hs ▸ hk⟩).symm
+
 /-! ### The radix loop -/
 
 /-- The key modulo `2 ^ (b * (t + 1))` is digit `t` above the key modulo `2 ^ (b * t)`: the key of the
@@ -220,7 +230,7 @@ sort the keys modulo `2 ^ (bits * passes)`. -/
 theorem radixLoop_spec (s : IndexInteger.Store ι) (hs : IndexInteger.size s = n) (word : Bool) (bound bits passes : Nat)
     (key : Fin n → Nat)
     (hdig : ∀ pass < passes, ∀ k : Fin n,
-      (passDigits s hs word bits passes pass).1.getNat! k = key k / 2 ^ (bits * pass) % 2 ^ bits)
+      (passKeys s hs word bits passes pass)[k] = key k / 2 ^ (bits * pass) % 2 ^ bits)
     (pass fuel : Nat) (hpf : pass + fuel = passes) (perm : LookupMap n n)
     (hperm : StableSortOf (fun k => key k % 2 ^ (bits * pass)) perm.get) {result : LookupMap n n}
     (h : radixLoop s hs word bound bits passes pass fuel perm = some result) :
@@ -236,11 +246,11 @@ theorem radixLoop_spec (s : IndexInteger.Store ι) (hs : IndexInteger.size s = n
     split at h
     next step hstep =>
       refine ih (pass + 1) (by omega) _ ?_ h
-      have hτ := stableSortOf_bucketPass _ _ _ hstep
+      have hτ := stableSortOf_bucketPass _ _ hstep
       have hcomp := StableSortOf.comp hperm
         (d := fun k => key k / 2 ^ (bits * pass) % 2 ^ bits) (M := 2 ^ (bits * pass))
         (Tensor.Lemmas.StableSortOf.congr hτ fun p => by
-          rw [getNat!_gather_data]
+          rw [getElem_ofBuffer_gather_data _ _ _ (passDigits s hs word bits passes pass).2]
           exact hdig pass (by omega) _)
         (fun k => Nat.mod_lt _ (Nat.two_pow_pos _))
       have hget : (perm.comp step).get = perm.get ∘ step.get :=
@@ -257,29 +267,28 @@ then `radixLoop` from pass `1`. -/
 theorem sortPasses_spec (s : IndexInteger.Store ι) (hs : IndexInteger.size s = n) (word : Bool) (bound bits passes : Nat)
     (key : Fin n → Nat)
     (hdig : ∀ pass < passes, ∀ k : Fin n,
-      (passDigits s hs word bits passes pass).1.getNat! k = key k / 2 ^ (bits * pass) % 2 ^ bits)
+      (passKeys s hs word bits passes pass)[k] = key k / 2 ^ (bits * pass) % 2 ^ bits)
     (hp1 : 1 ≤ passes) (hcover : ∀ k, key k < 2 ^ (bits * passes)) {perm : LookupMap n n}
-    (h : (match bucketPass (passDigits s hs word bits passes 0).1 (passDigits s hs word bits passes 0).2
-        (passBuckets bound bits passes 0) with
+    (h : (match bucketPass (passKeys s hs word bits passes 0) (passBuckets bound bits passes 0) with
       | some first => radixLoop s hs word bound bits passes 1 (passes - 1) first
       | none => none) = some perm) :
     StableSortOf key perm.get := by
   split at h
   next first hfirst =>
-    have h0 := stableSortOf_bucketPass _ _ _ hfirst
+    have h0 := stableSortOf_bucketPass _ _ hfirst
     have hres := radixLoop_spec s hs _ bound bits passes key hdig 1 (passes - 1) (by omega) first
       (Tensor.Lemmas.StableSortOf.congr h0 fun k => by rw [hdig 0 hp1 k]; simp) h
     exact (Tensor.Lemmas.StableSortOf.congr hres) fun k => Nat.mod_eq_of_lt (hcover k)
   next => cases h
 
-/-- The digit keys of a pass of `radixSortAt?` are the digits of the keys: `getNat!_passDigits` at
+/-- The digit keys of a pass of `radixSortAt?` are the digits of the keys: `getElem_passKeys` at
 the plan of `sortPlan`, read at the position `k` of the keys. -/
-theorem passDigits_sortPlan (s : IndexInteger.Store ι) (hs : IndexInteger.size s = n) (bound : Nat) (key : Fin n → Nat)
+theorem getElem_passKeys_sortPlan (s : IndexInteger.Store ι) (hs : IndexInteger.size s = n) (bound : Nat)
+    (key : Fin n → Nat)
     (hkey : ∀ (k : USize) (hk : k.toNat < IndexInteger.size s), key ⟨k.toNat, hs ▸ hk⟩ = IndexInteger.toNat (IndexInteger.uget s k hk))
     (hb : ∀ k, key k < bound) (hn : n < USize.size ∧ n < 2 ^ 63) (pass : Nat)
     (hpass : pass < (sortPlan n bound).2) (k : Fin n) :
-    (passDigits s hs (decide (bound ≤ USize.size)) (sortPlan n bound).1 (sortPlan n bound).2
-        pass).1.getNat! k =
+    (passKeys s hs (decide (bound ≤ USize.size)) (sortPlan n bound).1 (sortPlan n bound).2 pass)[k] =
       key k / 2 ^ ((sortPlan n bound).1 * pass) % 2 ^ (sortPlan n bound).1 := by
   obtain ⟨hp1, hL, hbits, hbL, hsh⟩ := sortPlan_spec n bound hn.2
   have hku : (k.1.toUSize).toNat = k.1 := USize.toNat_toUSize_of_lt _ (by omega)
@@ -289,13 +298,9 @@ theorem passDigits_sortPlan (s : IndexInteger.Store ι) (hs : IndexInteger.size 
   have hcover : key k < 2 ^ ((sortPlan n bound).1 * (sortPlan n bound).2) :=
     Nat.lt_of_lt_of_le (hb k) (Nat.le_trans (le_two_pow_boundBits bound)
       (Nat.pow_le_pow_right (by omega) hL))
-  calc (passDigits s hs (decide (bound ≤ USize.size)) (sortPlan n bound).1 (sortPlan n bound).2
-        pass).1.getNat! k
-      = (passDigits s hs (decide (bound ≤ USize.size)) (sortPlan n bound).1 (sortPlan n bound).2
-          pass).1.getNat! (k.1.toUSize).toNat := by rw [hku]
-    _ = key k / 2 ^ ((sortPlan n bound).1 * pass) % 2 ^ (sortPlan n bound).1 := by
-      rw [hkey']
-      refine getNat!_passDigits s hs _ _ _ pass hpass hbits _ hk (hkey' ▸ hcover) fun hw => ?_
+  have e : (⟨k.1.toUSize.toNat, hs ▸ hk⟩ : Fin n) = k := Fin.ext hku
+  have := getElem_passKeys s hs (decide (bound ≤ USize.size)) (sortPlan n bound).1 (sortPlan n bound).2
+    pass hpass hbits _ hk (hkey' ▸ hcover) fun hw => by
       have hbU : bound ≤ USize.size := of_decide_eq_true hw
       have hLw : boundBits bound ≤ System.Platform.numBits :=
         boundBits_le (USize.size_eq_two_pow ▸ hbU)
@@ -305,6 +310,8 @@ theorem passDigits_sortPlan (s : IndexInteger.Store ι) (hs : IndexInteger.size 
         rcases System.Platform.numBits_eq with e | e <;> omega
       refine ⟨by rw [← hkey']; have := hb k; omega, by omega, ?_⟩
       rcases hsh (by omega) pass hpass with e | e <;> omega
+  rw [e] at this
+  rw [this, hkey']
 
 /-- `radixSortAt?` is a stable sort of the entries: for keys `key` that are the entries of `s`
 (`hkey`) and below `bound` (`hb`), the permutation it returns sorts them stably. -/
@@ -316,7 +323,7 @@ theorem radixSortAt?_spec (s : IndexInteger.Store ι) (hs : IndexInteger.size s 
   split at h
   next hn =>
     obtain ⟨hp1, hL, -, -, -⟩ := sortPlan_spec n bound hn.2
-    exact sortPasses_spec s hs _ bound _ _ key (passDigits_sortPlan s hs bound key hkey hb hn) hp1
+    exact sortPasses_spec s hs _ bound _ _ key (getElem_passKeys_sortPlan s hs bound key hkey hb hn) hp1
       (fun k => Nat.lt_of_lt_of_le (hb k) (Nat.le_trans (le_two_pow_boundBits bound)
         (Nat.pow_le_pow_right (by omega) hL))) h
   next => cases h

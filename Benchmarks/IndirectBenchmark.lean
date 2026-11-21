@@ -26,9 +26,9 @@ Kernel names and what they time, `n` being `N` (the number of entries, keys or p
   (`IndexArray.ofFn` with a bound `2^31`), resp. of 64-bit words (`IndexArray.ofBuffer` of a `Buffer UInt64`);
 * `scatterAdd_u32`, `scatterAdd_u64`: `Tensor.scatterAdd (Tensor.replicate 0) map src`, the scatter-add of `N` values
   at the positions of the lookup map of 32-bit, resp. 64-bit words, into a tensor of zeros;
-* `bucket_u64`: `Tensor.bucket?` of the keys in a `Buffer UInt64`;
+* `bucket_u64`: `Tensor.bucket?` of the keys in a `Buffer UInt64`, wrapped by `IndexArray.ofBuffer`;
 * `radixSort_u32`: `Tensor.Internal.radixSortAt?` of the keys in a `Buffer UInt32`;
-* `radixSort_u64`: `Tensor.radixSort?` of the keys in a `Buffer UInt64`.
+* `radixSort_u64`: `Tensor.radixSort?` of the keys in a `Buffer UInt64`, wrapped by `IndexArray.ofBuffer`.
 
 Each has one untimed pass (token 0), then `runs` timed passes of a `@[noinline]` function that computes the whole
 result and returns a checksum (a few entries of the result, one of them chosen by the token), so that nothing is
@@ -128,9 +128,9 @@ def mkMap64 (r : Raw) : IO (LookupMap r.n r.n) := do
     | none => throw <| IO.userError "indirect bench: a position is out of range"
   else throw <| IO.userError "indirect bench: the positions have the wrong size"
 
-/-- Entry `i` of the permutation of a bucketing, as a number. -/
+/-- Entry `i` of the permutation of a bucketing, as a number (`0` out of range). -/
 def permutationAt {nBuckets n : Nat} (b : Bucketed nBuckets n) (i : Nat) : Nat :=
-  (b.permutation.get! i).toNat
+  if h : i < n then b.permutation[(⟨i, h⟩ : Fin n)] else 0
 
 /-- Entry `i` of a lookup map, as a number (`0` out of range). -/
 def lookupAt {n : Nat} (map : LookupMap n n) (i : Nat) : Nat :=
@@ -152,12 +152,12 @@ def checksum {m : Nat} (ys : Float^[m]) (t : Nat) : Float :=
   pure (checksum (Tensor.scatterAdd (Tensor.replicate 0.0) map src) t)
 
 @[noinline] def bucketU64 (keys : Buffer UInt64) (t : Nat) : IO Float :=
-  match Tensor.bucket? nBuckets keys with
+  match Tensor.bucket? nBuckets (IndexArray.ofBuffer keys rfl) with
   | some b => pure (Float.ofNat (permutationAt b (t % keys.size) + permutationAt b (keys.size / 2)))
   | none => throw <| IO.userError "indirect bench: bucket? rejected the keys"
 
 @[noinline] def radixSortU64 (keys : Buffer UInt64) (t : Nat) : IO Float :=
-  match Tensor.radixSort? keyBound keys with
+  match Tensor.radixSort? keyBound (IndexArray.ofBuffer keys rfl) with
   | some p => pure (Float.ofNat (lookupAt p (t % keys.size) + lookupAt p (keys.size / 2)))
   | none => throw <| IO.userError "indirect bench: radixSort? rejected the keys"
 
