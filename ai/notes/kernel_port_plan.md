@@ -405,3 +405,29 @@ Decided by the user on 2026-11-21:
     contents (`Covers`); (3) reading an output in place; (4) the per-element `Lib` kernels (`Blas`, `Gemv`,
     `GemmTile`, `Gather`) and the store kernels (`Update`, `UpdateN`) as programs; (5) `Scatter/` (relations,
     colourings), then the tests that wait for them.
+* 2026-11-21. **The requests of reverse mode** (`NumLeanAD-exp-kernel/ai/notes/numleankernel_reverse_requests.md`,
+  written against NumLeanKernel `e1a7af5`), read against this branch. They move up in the order of work.
+  * N1, a launch that updates a buffer in place, for `run` and `runAll`: this is item (3) above, and it is next
+    after the typed result. The request settles its form: **no expression that reads an output**; an input is
+    declared to be the storage of an output, under a proposition (`StoreKernel.InPlace` generalised to `Kernel`:
+    a work item reads the aliased buffer only where no other work item stores, and not after its own store
+    there). Section 3.1 of this plan proposed a body that loads from an output; that is dropped.
+  * N2, integer buffers in programs: the semantics has them (`Expr.load` is typed by the buffer, `AnyBuf.ints`).
+    What is missing is in parts that are not ported yet, so it is a requirement on them from the start: the
+    header of the program form of `kernel%` (also `back : rel[s]`), the one analysis (the range of a buffer as an
+    atom, already in 3.2), both dialects, both drivers (a buffer kept on the device).
+  * N3, the index maps of a relation as IR, with the item and the slot as argument expressions and the lemma
+    `eval = the field of Rel`: needs `Scatter/Relation` here first (item (5) above moves before the remaining
+    `Lib` kernels), then the bundle (`AccessPattern`) in NumLean, since the lemmas about `shiftIdx` and the table
+    buffers are ours.
+  * N4, a local function without a launch: the statement notation with a header of given locals, giving a
+    `Stmt S Γ`. The alternative the note offers (`Stmt.substGid`) is close to `Stmt.mapSig` of `IR/SigMap.lean`:
+    a substitution of `gid`/`gaxis` by expressions with its evaluation lemma.
+  * N5, what must stay: all five hold here (a load outside is zero and a store outside is dropped; `runAll`;
+    private small arrays; staged loops are unrolled sequences; a buffer may be an input and the initial output).
+  * The contract on constructors: none of `Expr`, `Stmt`, `Ty` was added or changed; `WStmt` is `Prog` with the
+    same constructors. **But the AD code does not build against this branch as it is**, and its agent should be
+    told what changed around the IR: the namespace `NumLean.KernelLang` and modules; `WKernel`/`WStmt`/`WState`
+    are `Kernel`/`Prog`/`GroupState`, the old `Kernel` is `ElemKernel`; `wsig` has no `group` parameter and
+    `Kernel.asig`/`gparams` are gone (the group is `Expr.gid`/`Expr.gaxis`); `Prog.eval`, `RaceFree`, `StepSafe`,
+    `wctx`, `uctx` take `gdims`; `Write.realAt` is `Write.scalarsAt`; `workgroup%` is `kernel%`.
