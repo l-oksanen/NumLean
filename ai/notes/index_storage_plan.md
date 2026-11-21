@@ -1291,23 +1291,23 @@ count() { c=$1
 count 4fc87f03; count 54403d1f
 ```
 
-Before Phase 1 is `4fc87f03` (its library is master's `6fb5d976`); the head of Phase 3 is `54403d1f`. Cells are files / lines.
+Before Phase 1 is `4fc87f03` (its library is master's `6fb5d976`); the head of Phase 3 is `54403d1f`. Cells are files / lines. The end-of-Phase-4 column is `count HEAD` at the commit of step s14 (`31cced17`), measured in step s15 with the command above (`count` as a script file, run from the repository root).
 
 | folder | tier | before Phase 1 (`4fc87f03`) | head of Phase 3 (`54403d1f`) | end of Phase 4 |
 |---|---|---|---|---|
-| `Sparse/` | 1 | 8 / 2233 | 8 / 2095 | |
-| `Sparse/` | 2 | 10 / 2418 | 10 / 2606 | |
-| `Sparse/` | 3 | 60 / 10856 | 43 / 7142 | |
-| `Tensor/` | 1 | 17 / 3619 | 17 / 3691 | |
-| `Tensor/` | 2 | 15 / 3733 | 15 / 4105 | |
-| `Tensor/` | 3 | 27 / 4793 | 51 / 8786 | |
-| `Storage/` | 1 | 14 / 2389 | 14 / 2428 | |
-| `Storage/` | 2 | 8 / 1850 | 8 / 1877 | |
-| `Storage/` | 3 | 21 / 5222 | 21 / 5291 | |
-| all three | 1 | 39 / 8241 | 39 / 8214 | |
-| all three | 2 | 33 / 8001 | 33 / 8588 | |
-| all three | 3 | 108 / 20871 | 115 / 21219 | |
-| all three | total | 180 / 37113 | 187 / 38021 | |
+| `Sparse/` | 1 | 8 / 2233 | 8 / 2095 | 7 / 1909 |
+| `Sparse/` | 2 | 10 / 2418 | 10 / 2606 | 9 / 2215 |
+| `Sparse/` | 3 | 60 / 10856 | 43 / 7142 | 41 / 6940 |
+| `Tensor/` | 1 | 17 / 3619 | 17 / 3691 | 17 / 3691 |
+| `Tensor/` | 2 | 15 / 3733 | 15 / 4105 | 15 / 4165 |
+| `Tensor/` | 3 | 27 / 4793 | 51 / 8786 | 51 / 8784 |
+| `Storage/` | 1 | 14 / 2389 | 14 / 2428 | 14 / 2428 |
+| `Storage/` | 2 | 8 / 1850 | 8 / 1877 | 8 / 1877 |
+| `Storage/` | 3 | 21 / 5222 | 21 / 5291 | 21 / 5291 |
+| all three | 1 | 39 / 8241 | 39 / 8214 | 38 / 8028 |
+| all three | 2 | 33 / 8001 | 33 / 8588 | 32 / 8257 |
+| all three | 3 | 108 / 20871 | 115 / 21219 | 113 / 21015 |
+| all three | total | 180 / 37113 | 187 / 38021 | 183 / 37300 |
 
 ### Design of `SparseMatrix`
 
@@ -1520,3 +1520,22 @@ Rule 6: no benchmark measures `CooTensor.toDense` or `compress`. The kernel they
 | `CsrMatrix.Lemmas.getElem_vecMatMul_eq_foldInner`, `CscMatrix.Lemmas.getElem_vecMatMul_eq_foldSegment` | `(x *ᵥ A)[j] = A.layout.foldInner (toFin j) 0 fun acc i v => acc + v * x[(fromFin i : I)]` (CSR), `foldSegment` (CSC) | `SparseMatrix.Lemmas.getElem_vecMatMul_eq_foldCol (x) (A) (j) : (x *ᵥ A)[j] = A.foldCol j 0 fun acc i v => acc + v * x[i]` |
 | `CsrMatrix.Lemmas.getElem_matMul_eq_foldSegment`, `CscMatrix.Lemmas.getElem_matMul_eq_foldInner` | `(A *ᵥ B)[i, l] = A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * B[(fromFin j : J), l]` (CSR), `foldInner` (CSC) | `SparseMatrix.Lemmas.getElem_matMul_eq_foldRow (A) (B) (i) (l) : (A *ᵥ B)[i, l] = A.foldRow i 0 fun acc j v => acc + v * B[j, l]` |
 | `CsrMatrix.Lemmas.getElem_blockMatVecMul_eq_foldSegment`, `getElem_blockVecMatMul_eq_foldInner` | `A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v.matVecMul x[(fromFin j : J)]`, `A.layout.foldInner (toFin j) 0 fun acc i v => acc + (SmallTensor.transpose v).matVecMul x[(fromFin i : I)]` | `SparseMatrix.Lemmas.getElem_blockMatVecMul_eq_foldRow : (A *ᵥ x)[i] = A.foldRow i 0 fun acc j v => acc + v.matVecMul x[j]`, `getElem_blockVecMatMul_eq_foldCol : (x *ᵥ A)[j] = A.foldCol j 0 fun acc i v => acc + (SmallTensor.transpose v).matVecMul x[i]` |
+
+### Exit checks
+
+Run in step s15 on the code of the phase at `31cced17` (2026-11-21).
+
+| check | result |
+|---|---|
+| `lake build NumLeanAll Tests` | builds, no warning, no error (the step 13 build of this code, no source changed since; step 15 ran it again and it was up to date) |
+| `lake test` | exit 0, `tests done!` |
+| `lake build indirectBenchmark bucketBenchmark sparseBenchmark sparseIndexBench` | builds |
+| `scripts/lint-layout.sh` | exit 0; `scripts/lint-layout.sh --agents` reproduces `AGENTS.md` (no regeneration needed) |
+| `scripts/fix-imports.sh` | changes nothing |
+| `python3 -I scripts/check_trusted.py` | passes (exit 0); `git diff 54403d1f HEAD` adds no line with `unsafe`, `implemented_by`, `lcProof` or `extern`, and neither `scripts/trusted_allowlist.txt` nor `scripts/check_trusted.py` changed |
+| code-structure rubric, rule 14 (the `#eval` of `ai/skills/code-structure/SKILL.md` over `SparseMatrix`, `SparseMatrix.Orientation`, `CooTensor`, `CompressedLayout`) | no theorem directly under `SparseMatrix`, `CooTensor` or `CompressedLayout`; under `SparseMatrix.Orientation` only `ofNat_ctorIdx`, which the `deriving` of the enumeration generates |
+| `git grep -nE 'Phase [0-9]|index_storage_plan' -- NumLean Tests Benchmarks scripts` | empty |
+| `git grep` of the deleted names (`CsrMatrix.Lemmas`, `CscMatrix.Lemmas`, `CsrMatrix.Internal`, `CscMatrix.Internal`, `columnMajor_lt`, `CooTensor.Internal.scatterAddKernel`, and the Sparse lemmas `getElem_{matVecMul,vecMatMul,matMul,blockMatVecMul,blockVecMatMul}_eq_{foldSegment,foldInner}`) over `NumLean Tests Benchmarks ai/skills` | empty. The bare patterns `_eq_foldSegment` and `_eq_foldInner` still match the lemmas of `Tensor/` and `SmallTensor/` that have those names (`Tensor.Lemmas.Ragged.getElem_segmentGatherDot_eq_foldSegment`, `getElem_segmentGatherBlockMatVec_eq_foldSegment`, `obs_segmentWalk_eq_foldSegment`), which Phase 4 did not touch, so the check is on the Sparse names |
+| IR assertions unchanged (`git diff 54403d1f HEAD -- Tests/IR`) | declaration names changed inside the assertion calls (`CooTensor.Internal.toDenseFormula` → `Tensor.Internal.scatterAddFormula`, `CscMatrix.Internal.toDenseFormula` → `SparseMatrix.Internal.toDenseFormula`) and docstrings; no list of `assertIRLacks`/`assertIRHas`/`assertHotPath`/`checkNestedDispatch`/`checkDispatch…` was shortened. One probe was added, `csrToDenseProbe` (`SparseMatrix.toDense` by rows), with the three assertions of `cscToDenseProbe`, including its `sizeCalls := [linearCompiled _redArg]` allowance (the same allowance as the existing columns probe) |
+| benchmarks of items 2 and 3 | "Benchmarks of item 3" (`bench_indirect.sh`, 8 of 8 rounds, ok) and "Benchmarks of item 2" (`spmv`, `bsrmv`, `select`, `access`, each last line `gated: true`, `ok: true`, all 26 kernels within their limits at the first run, no limit re-baselined) |
+| Rule 2 table and the table of changed `Sparse/` statements against the tree | a script read every declaration of `NumLean/Sparse/` at `54403d1f` and at `HEAD` (namespace-aware, `def`, `theorem`, `abbrev`, `structure`, …): of the 286 full names that exist at `54403d1f` and not now, every one has a row of the Rule 2 table naming its last component and its namespace root (`CsrMatrix`, `CscMatrix`, `CooTensor`, `CompressedPattern`, `CompressedLayout`); every backticked name of the "new" column exists as a declaration or a field of the tree (the one other token is the file name `CsrMatrixLemmas`, which the row says is deleted); no row was missing, so none was added |
