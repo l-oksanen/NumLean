@@ -19,6 +19,7 @@ public import NumLean.Tensor.HasFlatRepr
 public import NumLean.Tensor.HasFlatReprLemmas
 public import NumLean.Tensor.Indirect
 public import NumLean.Tensor.IndirectLemmas
+public import NumLean.Tensor.Internal.Bucket.Dispatch
 public import NumLean.Tensor.Internal.Bucket.Formula
 public import NumLean.Tensor.Internal.Bucket.Kernels
 public import NumLean.Tensor.Internal.Bucket.KernelsSpec
