@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Complex.Lib.Dense
 public import NumLean.Kernel.Complex.Ops
+public import NumLean.Mathlib.Algebra.Star.StarIf
 public import NumLean.Kernel.Run.ElemKernel
 public import NumLean.Kernel.Run.Layout
 
@@ -27,7 +28,9 @@ operand).
   batched matrix product: the arguments of `tensorGemmNew` and `tensorGemm`;
 * `cdotR xs xmap ys ymap`: the sesquilinear dot product `∑ star xs[xmap t] * ys[ymap t]`, the arguments of
   `tensorDot`;
-* `csumR xs xmap`: the sum of the selected entries, the arguments of `tensorSum`.
+* `csumR xs xmap`: the sum of the selected entries, the arguments of `tensorSum`;
+* `cgemvEntry`, `cgemmEntry`, `cdotSpec`, `csumSpec`: **the specifications on the complex scalar**: the left
+  folds from `0` over the row-major order of the summation index, which the kernels compute in every model.
 
 **The conjugation flags are Lean booleans of the kernel family** (`cgemvK conjA`, `cgemmK conjA conjB`): the
 kernel that is launched has the conjugation or does not.
@@ -99,6 +102,18 @@ def caxpySelfR {n : Nat} (a : K) (data : Tensor K (Fin n)) (srcMap dstMap : Layo
     (hd : dstMap.Injective) : Tensor K (Fin n) :=
   cupdRow .axpy a (Cx.gather (Cx.toPairs data) srcMap) data dstMap hd
 
+/-- **The specification of `cdotR`**: the left fold from `0` of `star xs[xmap t] * ys[ymap t]` over the indices `t`
+in row-major order, on the complex scalar. -/
+def cdotSpec {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
+    (ymap : Layout shape h(m)) : K :=
+  Fin.foldl shape.numel (fun acc e =>
+    acc + star (xs.atLayout xmap (IndexType.fromFin e)) * ys.atLayout ymap (IndexType.fromFin e)) 0
+
+/-- **The specification of `csumR`**: the left fold from `0` of `xs[xmap t]` over the indices `t` in row-major
+order, on the complex scalar. -/
+def csumSpec {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K :=
+  Fin.foldl shape.numel (fun acc e => acc + xs.atLayout xmap (IndexType.fromFin e)) 0
+
 /-- **The sesquilinear dot product `∑ star xs[xmap t] * ys[ymap t]`** of the entries two layouts select: what
 NumLean's `tensorDot` takes (the first argument is conjugated). The operands are gathered and one work item
 folds the products in the order of the indices. -/
@@ -130,6 +145,14 @@ def cgerR {an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn)) (xmap : Layout ro
     (Cx.outer (Cx.toPair alpha) (Cx.gather (Cx.toPairs (R := R) x) xmap) (Cx.gather (Cx.toPairs (R := R) y) ymap)
       (rows.prod cols).numel) A amap ha
 
+/-- **The specification of an entry of the matrix-vector product**: `alpha` times the left fold from `0` of
+`op(A[amap (i, k)]) * x[xmap k]` over the column indices `k` in row-major order, on the complex scalar. -/
+def cgemvEntry {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
+    (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
+    (i : FinHTuple rows) : K :=
+  alpha * Fin.foldl cols.numel (fun acc k =>
+    acc + starIf conjA (A.atLayout amap (i.prod (IndexType.fromFin k))) * x.atLayout xmap (IndexType.fromFin k)) 0
+
 /-- The fresh product `alpha * op(A) x` as a row-major buffer of `real[2]` over `rows`. -/
 def cgemvNewP {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
@@ -157,6 +180,16 @@ end Ger
 section Gemm
 
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+
+/-- **The specification of an entry of the batched matrix product**: `alpha` times the left fold from `0` of
+`op(A[amap (b, i, k)]) * op(B[bmap (b, k, j)])` over the indices `k` in row-major order, on the complex
+scalar. -/
+def cgemmEntry {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
+    (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) : K :=
+  alpha * Fin.foldl ks.numel (fun acc k =>
+    acc + starIf conjA (A.atLayout amap (b.prod (i.prod (IndexType.fromFin k))))
+      * starIf conjB (B.atLayout bmap (b.prod ((IndexType.fromFin k : FinHTuple ks).prod j)))) 0
 
 /-- The fresh batched product as a row-major buffer of `real[2]` over `bs x (is x js)`. -/
 def cgemmNewP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
