@@ -96,10 +96,10 @@ checked against it (the `getElem_…` theorems).
 * **The files** (each has its lemma file `XLemmas.lean`, with the theorems in `T.Lemmas`). `SparseVector.lean` and
   `SparseVector/Pattern.lean`: `SparseVector X I` and its positions `SparseVector.Pattern n` (strictly increasing, bounded).
   `CooTensor.lean`: a list of entries, duplicates allowed, that `compress` sums and sorts. `Compressed.lean`: the compressed layout
-  of `Tensor/Compressed.lean` (`CompressedPattern`, `CompressedLayout`) read as sparse vectors. `CsrMatrix.lean`, `CscMatrix.lean`:
-  that layout read by rows or by columns, with the three arrays of SuiteSparse (the pointers are a `Tensor.Offsets`, the indices a `Tensor.LookupMap`). `Operations.lean`, in sections: `transpose`, `toCsc`,
+  of `Tensor/Compressed.lean` (`CompressedPattern`, `CompressedLayout`) read as sparse vectors. `SparseMatrix.lean`:
+  one type `SparseMatrix o X I J`, that layout read by rows (`CsrMatrix`) or by columns (`CscMatrix`), with the three arrays of SuiteSparse (the pointers are a `Tensor.Offsets`, the indices a `Tensor.LookupMap`). `Operations.lean`, in sections: `transpose`, `toCsc`,
   `toCsr`; `diagonal`; `submatrix`; `IsSymmetric`, `symmetryDefect`. `LinAlg.lean`, in sections: the products `A *ᵥ x`, `x *ᵥ A`,
-  `A *ᵥ B`, and those of a block matrix `CsrMatrix R^⟦m, n⟧ I J`; each product is one call of a segmented operation of `Tensor.Ragged` on `A.layout.toRagged` (`segmentGatherDot`, `scatterAddScaled` in `Tensor/Indirect.lean`, kernels in `Tensor/Internal/Ragged/`; the block forms in `SmallTensor/Ragged.lean`). `Bridge/` (tier 2): a sparse matrix as a Mathlib matrix.
+  `A *ᵥ B`, and those of a block matrix `CsrMatrix R^⟦m, n⟧ I J`; each product is written once, one call of a segmented operation per orientation of `Tensor.Ragged` on `A.layout.toRagged` (`segmentGatherDot`, `scatterAddScaled` in `Tensor/Indirect.lean`, kernels in `Tensor/Internal/Ragged/`; the block forms in `SmallTensor/Ragged.lean`). `Bridge/` (tier 2): a sparse matrix as a Mathlib matrix.
 * **The index arrays.** `IndexArray n` (`Storage/IndexArray.lean`) stores its entries in 32-bit words, 64-bit words or `Nat`s, chosen
   from the bound. A kernel is written once over `IndexInteger` (`Storage/IndexInteger.lean`) and dispatched once on the storage.
 * **Element access.** `A[i, j]` and `v[i]` are a binary search, compiled through `getImpl` (`@[csimp]`): machine-word indices, one

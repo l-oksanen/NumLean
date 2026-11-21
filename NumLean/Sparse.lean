@@ -6,10 +6,6 @@ public import NumLean.Sparse.Compressed
 public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.CooTensor
 public import NumLean.Sparse.CooTensorLemmas
-public import NumLean.Sparse.CscMatrix
-public import NumLean.Sparse.CscMatrixLemmas
-public import NumLean.Sparse.CsrMatrix
-public import NumLean.Sparse.CsrMatrixLemmas
 public import NumLean.Sparse.Internal.BlockProduct.Expand
 public import NumLean.Sparse.Internal.Compressed.Dispatch
 public import NumLean.Sparse.Internal.Compressed.Formula
@@ -21,11 +17,11 @@ public import NumLean.Sparse.Internal.CooTensor.CompressDispatch
 public import NumLean.Sparse.Internal.CooTensor.CompressFormula
 public import NumLean.Sparse.Internal.CooTensor.KernelsSpec
 public import NumLean.Sparse.Internal.CooTensor.ToDenseFormula
-public import NumLean.Sparse.Internal.CscMatrix.Dispatch
-public import NumLean.Sparse.Internal.CsrMatrix.Linear
 public import NumLean.Sparse.Internal.Diagonal.Dispatch
 public import NumLean.Sparse.Internal.Diagonal.Kernels
 public import NumLean.Sparse.Internal.Diagonal.KernelsSpec
+public import NumLean.Sparse.Internal.SparseMatrix.Dispatch
+public import NumLean.Sparse.Internal.SparseMatrix.Linear
 public import NumLean.Sparse.Internal.SparseVector.AxpyDispatch
 public import NumLean.Sparse.Internal.SparseVector.Dot
 public import NumLean.Sparse.Internal.SparseVector.Get
@@ -55,6 +51,8 @@ public import NumLean.Sparse.LinAlg
 public import NumLean.Sparse.LinAlgLemmas
 public import NumLean.Sparse.Operations
 public import NumLean.Sparse.OperationsLemmas
+public import NumLean.Sparse.SparseMatrix
+public import NumLean.Sparse.SparseMatrixLemmas
 public import NumLean.Sparse.SparseVector
 public import NumLean.Sparse.SparseVector.Pattern
 public import NumLean.Sparse.SparseVector.PatternLemmas
@@ -70,7 +68,8 @@ specification.
   `SparseVector X I`.
 * `CooTensor.lean`: `CooTensor X I`, a list of entries (index, value), duplicates allowed.
 * `Compressed.lean`: the compressed layout read as sparse vectors (`toLinear`, `ofLinear`, `segment`, `compressByInner`).
-* `CsrMatrix.lean`, `CscMatrix.lean`: matrices in compressed sparse row and column layout.
+* `SparseMatrix.lean`: `SparseMatrix o X I J`, a matrix in compressed sparse layout read by rows (`CsrMatrix`) or by columns
+  (`CscMatrix`), one type with one definition of each operation.
 * `Operations.lean`: operations on sparse matrices: the conversions between CSR and CSC (`transpose`, `toCsc`,
   `toCsr`), the diagonal, the submatrix by selections of rows and columns, and symmetry of a square matrix.
 * `LinAlg.lean`: products of a sparse matrix with a dense tensor, with scalar entries and with small-tensor blocks,
@@ -81,7 +80,7 @@ specification.
 Each file `X.lean` has its theorems in `XLemmas.lean` (namespace `<Type>.Lemmas`); the API files keep the definition as a
 formula and attach the kernel by `@[csimp]` to its `…Impl`, except the products of `LinAlg.lean`, which are calls of
 the segmented operations of `Tensor/` and `SmallTensor/`. `Internal/` has a folder for each file or family
-(`Diagonal/`, `Submatrix/`, `Symmetry/`, `SparseVector/`, `CooTensor/`, `Compressed/`, `CsrMatrix/`, `CscMatrix/`, and
+(`Diagonal/`, `Submatrix/`, `Symmetry/`, `SparseVector/`, `CooTensor/`, `Compressed/`, `SparseMatrix/`, and
 the expansion of the blocks in `BlockProduct/`), whose files are named by role: `Kernels` (the loops),
 `KernelsSpec` (what they compute), `Dispatch` (the dispatch on the index storage and the equation), `Formula` (the
 logical definition, if not in tier 1), `FoldLaws` (folds of the layout as sums), with the family as a prefix where a

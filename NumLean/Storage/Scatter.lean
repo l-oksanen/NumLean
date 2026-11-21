@@ -26,7 +26,7 @@ Their laws (`size_scatterBlocks`, `get_scatterBlocks`, `get_scatterAddBlocks`, `
 
 **One loop.** Every scatter of the library runs `ArrayType.Internal.blocksLoop`: `scatterBlocks` and
 `scatterAddBlocks` (with the block operations `writeBlock` and `addBlock`), and so the scatters of `SparseVector`
-(`SparseVector.toDense`, `axpy`, `CscMatrix.toDense`); and the scatter-add of whole elements, with the element
+(`SparseVector.toDense`, `axpy`, `SparseMatrix.toDense`); and the scatter-add of whole elements, with the element
 operation `addElem` (`X`'s `+`, the accumulator on the left): `Tensor.scatterAdd` (`Tensor/Internal/ScatterAdd/`) and,
 through its kernel at `dst := replicate 0`, `CooTensor.toDense` and `CooTensor.compress`.
 -/

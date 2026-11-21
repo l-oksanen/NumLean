@@ -11,7 +11,7 @@ public import NumLean.Loop.Range.RcoLoops
 # What the kernels of `SparseVector` compute
 
 The specification of the shared kernels of `Internal/SparseVector/Kernels.lean`, in two sections: the scatter kernels
-(`scatterKernel` and `scatterAddKernel`, used by `SparseVector.toDense` and `axpy`, and by `CscMatrix.toDense`) and
+(`scatterKernel` and `scatterAddKernel`, used by `SparseVector.toDense` and `axpy`, and by `SparseMatrix.toDense`) and
 the compaction kernel (`compactKernel`, used by `SparseVector.ofDense`). The dispatch that runs them is in
 `ToDenseDispatch.lean`, `AxpyDispatch.lean` and `OfDenseDispatch.lean`.
 -/
@@ -34,7 +34,7 @@ scatter-add of `SparseVector.axpy` are the two kernels here; the scatter-add of 
 the flat data and `Nat` positions:
 
 * `getElem_scatterKernel`, `getElem_scatterKernel_eq_zero`: the read of `scatterKernel`, which
-  `SparseVector.toDense` and `CscMatrix.toDense` share. With pairwise distinct positions, the entry
+  `SparseVector.toDense` and `SparseMatrix.toDense` share. With pairwise distinct positions, the entry
   at a stored position is the stored value; the entry at any other position is `0`.
 * `get_scatterAddKernel`: component `p * nX + c` of `scatterAddKernel` is the fold of the updates over the entries
   `k` with `indices[k] = p`, with `K`'s `*` and `+` and the accumulator on the right.

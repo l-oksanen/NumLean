@@ -39,13 +39,11 @@ value if `n` is stored in the segment `o`, found by `find`, and `0` otherwise. I
 at run time), from which the bounds on `nOuter` and `nnz` follow; the inner dimension, the size of no store, by the
 exact test `fitsUSize`, one machine comparison, which depends on the matrix only and so can be hoisted out of a
 loop over the queries. This is the one comparison that remains.
-Where the test fails the caller runs the `Nat` search of `CompressedLayout.get` (`CsrMatrix.Internal.getCold`,
-`CscMatrix.Internal.getCold`).
+Where the test fails the caller runs the `Nat` search of `CompressedLayout.get` (`SparseMatrix.getCold`).
 
 ## Who calls it
 
-`CsrMatrix.getImpl` and `CscMatrix.getImpl` are the run-time bodies of `A[i, j]` (`CsrMatrix.Lemmas.get_eq_getImpl`,
-`CscMatrix.Lemmas.get_eq_getImpl`, both `@[csimp]`). They convert the indices with `IndexType.toUSize` (the segment
+`SparseMatrix.getImpl` is the run-time body of `A[i, j]` for both orientations (`SparseMatrix.Lemmas.get_eq_getImpl`, `@[csimp]`). They convert the indices with `IndexType.toUSize` (the segment
 index `i` and the inner index `j` of a CSR matrix, `j` and `i` of a CSC matrix), pass them to `getUSize` under
 `getFit`, and read every argument without consuming it, so that a loop that indexes the matrix does not count
 references to it. `getCold` is the body of `get` written out as more than one call, so that its specialisation stays
