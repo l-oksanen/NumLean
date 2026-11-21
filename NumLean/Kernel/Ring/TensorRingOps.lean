@@ -1,0 +1,88 @@
+module
+
+public import NumLean.Interface.TensorAlgebra
+public import NumLean.Kernel.Ops.Axpy
+public import NumLean.Kernel.Ops.Gemm
+public import NumLean.Kernel.Ops.Gemv
+public import NumLean.Kernel.Ops.Ger
+public import NumLean.Kernel.Ops.Reduce
+public import NumLean.Kernel.Ops.Update
+
+/-!
+# `TensorRingOps` from the kernels
+
+`tensorRingOpsOfKernels : TensorRingOps Rs R`: the tensor algebra interface of NumLean
+(`NumLean/Interface/TensorAlgebra.lean`) for a real scalar `R`, every method one of the operations of
+`NumLean/Kernel/Ops/`, which are launches of kernels (`[KernelOps R]`: a backend, or the interpreter).
+
+It is a **definition, not an instance**: the library has the generic instance
+`instTensorRingOpsOfArrayType` already, and which of the two a scalar uses is chosen per scalar.
+
+| method | operation of `Ops/` |
+|---|---|
+| `tensorSum` | `sumR` with `reduceGroups shape.numel` groups, entry `0` of the result |
+| `tensorDot` | `dotR` with `reduceGroups shape.numel` groups, entry `0` of the result |
+| `tensorAxpy` | `axpyR` |
+| `tensorAxpySelf` | `axpySelfR` (the disjointness of the layouts is not used) |
+| `tensorScal` | `scalR` |
+| `tensorMul` | `mulR` |
+| `tensorGemv` | `gemvR` |
+| `tensorGer` | `gerR` |
+| `tensorGemm` | `gemmR` |
+| `tensorGemvNew` | `gemvNewR` |
+| `tensorGemmNew` | `gemmNew` |
+
+No method falls back to the generic implementation. The arguments of the class that `Ops/` does not take:
+
+* **`conjA`, `conjB`** are ignored: `R` is a real scalar, where `star` is the identity (over `ℝ` the methods are
+  the generic ones at every value of the flags; the rounding laws of a real scalar are stated without `star`);
+* **`beta : Option R`** is the argument of `gemvR` and `gemmR`: `none` overwrites the destination without reading
+  it, `some β` stores the fused `β * c + product`;
+* **the batch axes of `tensorGemm` and `tensorGemmNew`** are those of `gemmR` and `gemmNew`: the batched kernel,
+  or the register-blocked kernel for one matrix and for every element of a batch of large matrices;
+* **the zero tensors** the reductions and the products store into are made here (`zeros`).
+
+The kernels fuse (`a * x + y` is one `fma`) and reorder sums (lanes and a halving tree), so on floats the methods
+are not those of the generic instance bit for bit: `LawfulTensorRingOps` holds for this structure over `ℝ`, and the
+rounding laws `LawfulRoundingTensorRingOps` hold on floats (`Ring/TensorRingOpsLemmas.lean`).
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang
+
+open NumLean.Tensor NumLean.KernelLang.Ops
+
+/-- The number of work-groups of the reductions `tensorSum` and `tensorDot` over `n` entries: a group of `256`
+lanes for every `2 ^ 14` entries, at least `1` and at most `64`. What is added to what is fixed by `n` and this
+number, so the result does not depend on the device. -/
+def reduceGroups (n : Nat) : Nat := max 1 (min 64 (n / 2 ^ 14))
+
+/-- There is at least one group. (The hypothesis of the theorems about `sumR` and `dotR`.) -/
+theorem reduceGroups_pos (n : Nat) : 0 < reduceGroups n := Nat.lt_of_lt_of_le Nat.one_pos (Nat.le_max_left _ _)
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R] [KernelOps R]
+
+/-- A tensor of zeros: what a launch stores into. -/
+def zeros (m : Nat) : R^[m] := Tensor.ofFn fun _ => 0
+
+/-- **The tensor algebra interface of a real scalar, by kernels**: every method is the operation of
+`NumLean/Kernel/Ops/` with the same arguments (the table of the module docstring). The conjugation flags are
+ignored (a real scalar); nothing falls back to the generic implementation. Not an instance. -/
+@[instance_reducible] def tensorRingOpsOfKernels : TensorRingOps Rs R where
+  tensorSum {_ _ shape} xs xmap :=
+    (sumR (reduceGroups shape.numel) xs xmap (zeros _) (zeros 1))[(0 : Fin 1)]
+  tensorAxpy a xs xmap ys ymap hymap := axpyR a xs xmap ys ymap hymap
+  tensorAxpySelf a data srcMap dstMap hdst _ := axpySelfR a data srcMap dstMap hdst
+  tensorScal a xs xmap hxmap := scalR a xs xmap hxmap
+  tensorDot {_ _ _ shape} xs xmap ys ymap :=
+    (dotR (reduceGroups shape.numel) xs xmap ys ymap (zeros _) (zeros 1))[(0 : Fin 1)]
+  tensorMul xs xmap ys ymap hymap := mulR xs xmap ys ymap hymap
+  tensorGemv _ alpha beta A amap x xmap y ymap hymap := gemvR alpha beta A amap x xmap y ymap hymap (zeros _)
+  tensorGer alpha x xmap y ymap A amap hamap := gerR alpha x xmap y ymap A amap hamap
+  tensorGemm _ _ alpha beta A amap B bmap C cmap hcmap := gemmR alpha beta A amap B bmap C cmap hcmap (zeros _)
+  tensorGemvNew _ alpha A amap x xmap := gemvNewR alpha A amap x xmap (zeros _)
+  tensorGemmNew _ _ alpha A amap B bmap := gemmNew alpha A amap B bmap (zeros _)
+
+end NumLean.KernelLang
