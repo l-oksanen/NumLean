@@ -1,0 +1,116 @@
+module
+
+/-!
+# Polynomials in the numbers of a launch
+
+The integers a kernel forms are bounded **once per kernel** by polynomials in the numbers of a launch; a launch
+evaluates a polynomial and tests an inequality. This file is the polynomials, and nothing of the kernel language:
+
+* `Bound.Atom`: a number of a launch (the number of groups and the extents of the launch grid, the sizes and the
+  axis extents of the buffers, the sizes of the outputs, the magnitudes of the `int` parameters, the proved
+  magnitudes of the elements of the integer buffers). The shape of a work-group and the sizes of the shared
+  arrays are literals of a kernel, so they are constants of a polynomial and not atoms;
+* `Bound.Mono`: a monomial, the sorted list of its atoms;
+* `Bound.Poly`: a polynomial with natural coefficients, with `const`, `atom`, `add`, `mul`, the coefficient-wise
+  maximum `cmax` (an upper bound of both, since atoms are natural numbers) and the coefficient-wise test `le`;
+* `Bound.Poly.eval ν p`: the value for the numbers `ν : Atom → Nat` of a launch.
+
+The theorems are in `Machine/PolyLemmas.lean`, in the namespace `Bound.Lemmas.Poly`: the value of a sum, a
+product, a maximum, and that `le` implies the order of the values.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang
+
+namespace Bound
+
+/-- A number of a launch. -/
+inductive Atom where
+  /-- The number of groups of the launch: the product of the extents of the launch grid. -/
+  | groups
+  /-- The extent of the axis `k` of the launch grid (`1` for an axis it does not have). -/
+  | gdim (k : Nat)
+  /-- The number of elements of the input buffer `b`. -/
+  | size (b : Nat)
+  /-- The extent of the axis `k` of the input buffer `b`. -/
+  | dim (b k : Nat)
+  /-- The number of elements of the output `j`. -/
+  | osize (j : Nat)
+  /-- The magnitude of the `int` parameter `j` of the kernel. -/
+  | param (j : Nat)
+  /-- A proved bound of the magnitude of every element of the input buffer of integers `b`. -/
+  | erange (b : Nat)
+  deriving DecidableEq, Ord, Repr
+
+/-- A monomial: its atoms, sorted, with repetition. -/
+abbrev Mono := List Atom
+
+/-- A polynomial with natural coefficients: a list of monomials with coefficients, kept sorted by monomial by the
+operations below. Its value (`Poly.eval`) is the sum of the terms whatever the order, so no fact about the value
+needs the list to be sorted: sorting only makes equal monomials meet, which makes `cmax` and `le` precise. -/
+structure Poly where
+  terms : List (Mono × Nat) := []
+  deriving Repr
+
+namespace Poly
+
+/-- Two sorted lists of terms merged; the coefficients of a monomial of both are combined by `f`. -/
+def merge (f : Nat → Nat → Nat) : List (Mono × Nat) → List (Mono × Nat) → List (Mono × Nat)
+  | [], q => q
+  | p, [] => p
+  | (m, c) :: p, (m', c') :: q =>
+    if m = m' then (m, f c c') :: merge f p q
+    else if compare m m' = .lt then (m, c) :: merge f p ((m', c') :: q)
+    else (m', c') :: merge f ((m, c) :: p) q
+
+/-- The constant polynomial. -/
+def const (c : Nat) : Poly := ⟨if c = 0 then [] else [([], c)]⟩
+
+/-- The polynomial of one atom. -/
+def atom (a : Atom) : Poly := ⟨[([a], 1)]⟩
+
+/-- The sum. -/
+def add (p q : Poly) : Poly := ⟨merge (· + ·) p.terms q.terms⟩
+
+/-- The coefficient-wise maximum: an upper bound of both for natural values of the atoms. -/
+def cmax (p q : Poly) : Poly := ⟨merge max p.terms q.terms⟩
+
+/-- The product of two monomials. -/
+def mulMono (m m' : Mono) : Mono := (m ++ m').mergeSort (fun a b => compare a b != .gt)
+
+/-- The polynomial times one term, its terms put in order again. -/
+def scale (m : Mono) (c : Nat) (q : List (Mono × Nat)) : List (Mono × Nat) :=
+  q.foldl (fun r t => merge (· + ·) r [(mulMono m t.1, c * t.2)]) []
+
+/-- The product. -/
+def mul (p q : Poly) : Poly :=
+  ⟨p.terms.foldl (fun r t => merge (· + ·) r (scale t.1 t.2 q.terms)) []⟩
+
+/-- Whether `p` is at most `q` coefficient by coefficient, for sorted lists (then also in value, sorted or not:
+`Bound.Lemmas.Poly.eval_le_of_le`). -/
+def leTerms : List (Mono × Nat) → List (Mono × Nat) → Bool
+  | [], _ => true
+  | _ :: _, [] => false
+  | (m, c) :: p, (m', c') :: q =>
+    if m = m' then decide (c ≤ c') && leTerms p q
+    else if compare m' m = .lt then leTerms ((m, c) :: p) q
+    else false
+
+/-- Whether `p` is at most `q` coefficient by coefficient. -/
+def le (p q : Poly) : Bool := leTerms p.terms q.terms
+
+/-- The value of a monomial for the numbers `ν` of a launch. -/
+def mval (ν : Atom → Nat) (m : Mono) : Nat := (m.map ν).prod
+
+/-- The value of a list of terms. -/
+def evalTerms (ν : Atom → Nat) (t : List (Mono × Nat)) : Nat := (t.map fun x => x.2 * mval ν x.1).sum
+
+/-- The value for the numbers `ν` of a launch. -/
+def eval (ν : Atom → Nat) (p : Poly) : Nat := evalTerms ν p.terms
+
+end Poly
+
+end Bound
+
+end NumLean.KernelLang
