@@ -110,12 +110,13 @@ decreasing_by
   have := USize.lt_iff_toNat_lt.mp ho
   omega
 
-/-- The sizes that the loops form as `USize`s fit: the offsets, the values and `x`. -/
-def SegmentGatherDotFit (nSegments n nValues : Nat) : Prop :=
+/-- The sizes that the loops of the kernels of the ragged tensors form as `USize`s fit: the offsets, the values and the
+tensor `x` that the kernel reads (`segmentGatherDotKernel`) or writes (`scatterAddScaledKernel`). -/
+def SegmentFit (nSegments n nValues : Nat) : Prop :=
   nSegments + 1 < USize.size ∧ nValues < USize.size ∧ n < USize.size
 
-instance (nSegments n nValues : Nat) : Decidable (SegmentGatherDotFit nSegments n nValues) := by
-  unfold SegmentGatherDotFit; infer_instance
+instance (nSegments n nValues : Nat) : Decidable (SegmentFit nSegments n nValues) := by
+  unfold SegmentFit; infer_instance
 
 variable [HasDefaultFlatRepr R Rs]
 
@@ -127,7 +128,7 @@ where a size does not fit a `USize`. -/
     (hp : size sp = nSegments + 1) (sx : Store κ) (hx : size sx = nValues)
     (hb : ∀ (k : USize) (hk : k.toNat < size sx), toNat (uget sx k hk) < n)
     (vals : Tensor R (Fin nValues)) (x : Tensor R (Fin n)) : Option (Tensor R (Fin nSegments)) :=
-  if hfit : SegmentGatherDotFit nSegments n nValues then
+  if hfit : SegmentFit nSegments n nValues then
     have hno : nSegments.toUSize.toNat = nSegments := USize.toNat_toUSize_of_lt _ (by have := hfit.1; omega)
     have hnx : nValues.toUSize.toNat = nValues := USize.toNat_toUSize_of_lt _ hfit.2.1
     have hvals : ArrayType.size vals.data = nValues := by rw [vals.size_data, Nat.mul_one]

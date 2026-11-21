@@ -23,6 +23,7 @@ public import NumLean.Tensor.Internal.ScatterAdd.Dispatch
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
 public import NumLean.Tensor.Internal.Offsets.Positions.Dispatch
 public import NumLean.Tensor.Internal.Ragged.DotDispatch
+public import NumLean.Tensor.Internal.Ragged.ScatterDispatch
 
 /-!
 # Indirect access: lookup maps, gathers, scatters, ragged tensors, bucketing
@@ -40,6 +41,9 @@ Reading and writing tensors through index maps that a `Layout` cannot express:
 * `Ragged.segmentGatherDot xs map x`: the segmented reduction with a gathered operand, entry `s` the sum of
   `xs.values[k] * x[map.get k]` over the positions `k` of segment `s` (the product of a CSR matrix with a vector),
   fused in one pass with no gathered array (`Lemmas.Ragged.getElem_segmentGatherDot`);
+* `Ragged.scatterAddScaled xs map scale dst`: the scaled scatter-add, `dst` with `xs.values[k] * scale[s]` added at
+  `map.get k` for the positions `k` of every segment `s` (the product of a CSR matrix with a vector from the left, in
+  place when `dst` is exclusive; `Lemmas.Ragged.getElem_scatterAddScaled`);
 * `bucket? nBuckets keys`: the stable counting sort of the positions by keys in an `IndexArray`, giving the
   proof-carrying `Bucketed nBuckets n` (`gather`, `toRagged`, `sourceMap`);
 * `countOffsets nBuckets keys h`: the counting step of a counting sort on keys in an `IndexArray` (the stability of a
@@ -240,6 +244,32 @@ variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {nSegments nVa
   Ragged.Internal.segmentGatherDot xs.offsets xs.values map x
 
 end SegmentGatherDot
+
+/-! ### A scaled scatter-add along the segments (the CSR product from the left)
+
+`xs.scatterAddScaled map scale dst` is `dst` with, for the segments `s` in order and the positions `k` of each in order,
+`xs.values[k] * scale[s]` added at the entry `map.get k`: the scatter-add (`Tensor.scatterAdd`) of the values, each scaled
+by the entry of `scale` of its segment. It is the product of a compressed matrix with a vector along the other axis
+(`scale` the vector, `map` the inner indices, `dst` the start of the result). For a commutative additive structure it is
+`dst` plus the sum of the scaled values that the map sends to each entry
+(`Lemmas.Ragged.getElem_scatterAddScaled`); for every `R` it adds in increasing position, from `dst`, the value on the
+left (`Lemmas.Ragged.getElem_scatterAddScaled_eq_foldl`), so at floats it is that sequential evaluation, and a target
+that is repeated across segments accumulates. It is one call of `Ragged.Internal.scatterAddScaled`
+(`Tensor/Internal/Ragged/ScatterDispatch.lean`): one dispatch on the storages of the offsets and of `map`, then a fused
+kernel that reads `scale[s]` once per segment and updates the data of `dst` in place when `dst` is exclusive. -/
+
+section ScatterAddScaled
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {nSegments nValues n : Nat}
+
+/-- The scaled scatter-add: `dst` with `xs.values[k] * scale[s]` added at the entry `map.get k`, for the segments `s`
+in order and the positions `k` of each in order, the accumulator and the stored value on the left. A repeated entry
+accumulates, and the update is in place when `dst` is exclusive. `scale[s]` is read once per segment. -/
+@[inline] def Ragged.scatterAddScaled [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (scale : R^[nSegments]) (dst : R^[n]) : R^[n] :=
+  Ragged.Internal.scatterAddScaled xs.offsets xs.values map scale dst
+
+end ScatterAddScaled
 
 /-! ## Stable bucketing
 

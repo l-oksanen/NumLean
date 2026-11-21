@@ -13,7 +13,7 @@ public meta import NumLean.Scalar.Float64
 public meta import NumLean.Scalar.Float64.Storage
 
 /-!
-# `Ragged.segmentFold` and `Ragged.segmentGatherDot`
+# `Ragged.segmentFold`, `Ragged.segmentGatherDot` and `Ragged.scatterAddScaled`
 
 The fold of every segment of a ragged tensor, in stored order and with the accumulator on the left, on small cases:
 empty segments, offsets tables of 32-bit and 64-bit storage (`IndexArray.ofBuffer`, no copy) and of the storage that
@@ -24,6 +24,11 @@ The segmented reduction with a gathered operand at `Float64`, run by its fused k
 (`Tensor.Lemmas.Ragged.getElem_segmentGatherDot_eq_foldSegment`) bit for bit: offsets and index tables of 32-bit and
 64-bit words and of the storage `IndexArray.ofArray` chooses, empty segments, repeated indices, and values whose sum
 depends on the order of the additions.
+
+The scaled scatter-add at `Float64`, run by its fused kernel, against its fold law
+(`Tensor.Lemmas.Ragged.getElem_scatterAddScaled_eq_foldl`) bit for bit at every pair of widths of the offsets and of
+the index table: targets that repeat across segments and inside one, a non-zero `dst`, empty segments, values whose sum
+depends on the order of the additions, and a `dst` that is updated in place when it is exclusive.
 -/
 
 @[expose] public section
@@ -193,5 +198,122 @@ def dotList {nSegments nValues n : Nat} (values : Tensor Float64 (Fin nValues))
 
 -- An index table with an entry out of the range of `x` is not a lookup map.
 #guard dotBits fvalues foffsets32 (IndexArray.ofArray #[3, 0, 1, 1, 4, 1] : IndexArray 6) fx == none
+
+/-! ### `scatterAddScaled` at `Float64` -/
+
+/-- The scales of the four segments (those of the empty segments are not used). -/
+def fscale : Tensor Float64 (Fin 4) := Tensor.ofFn fun i => #[2, 100, 10, 7][i.1]!
+
+/-- A non-zero start `[1000, 2000, 3000, 4000]` of the result. -/
+def fdst : Tensor Float64 (Fin 4) := Tensor.ofFn fun i => ((i.1 + 1) * 1000).toFloat
+
+/-- A start with `0` at the entry `1`, where the large value of `bigValues` is added first. -/
+def zeroDst : Tensor Float64 (Fin 4) := Tensor.ofFn fun i => if i.1 = 1 then 0 else ((i.1 + 1) * 1000).toFloat
+
+/-- The bits of `scatterAddScaled` (the kernel) and of its fold law (the fold computed from its definition), or `none`
+if the offsets or the table are rejected. -/
+def scatterBits {nSegments nValues n : Nat} (values : Tensor Float64 (Fin nValues))
+    (offsets : IndexArray (nSegments + 1)) (table : IndexArray nValues) (scale : Tensor Float64 (Fin nSegments))
+    (dst : Tensor Float64 (Fin n)) : Option (List UInt64 × List UInt64) :=
+  match Tensor.Ragged.mk? values offsets, Tensor.LookupMap.mk? n table with
+  | some xs, some map =>
+    some (bits (xs.scatterAddScaled map scale dst),
+      List.ofFn fun i : Fin n =>
+        (Fin.foldl nSegments (fun acc s => xs.offsets.foldSegment s acc fun acc' k =>
+          if map.get k = i then acc' + xs.values[k] * scale[s] else acc') dst[i]).toBits)
+  | _, _ => none
+
+/-- The kernel agrees with the fold law bit for bit. -/
+def scatterAgrees {nSegments nValues n : Nat} (values : Tensor Float64 (Fin nValues))
+    (offsets : IndexArray (nSegments + 1)) (table : IndexArray nValues) (scale : Tensor Float64 (Fin nSegments))
+    (dst : Tensor Float64 (Fin n)) : Bool :=
+  match scatterBits values offsets table scale dst with
+  | some (a, b) => a == b
+  | none => false
+
+/-- The entries of `scatterAddScaled`, or `[]` if the offsets or the table are rejected. -/
+def scatterList {nSegments nValues n : Nat} (values : Tensor Float64 (Fin nValues))
+    (offsets : IndexArray (nSegments + 1)) (table : IndexArray nValues) (scale : Tensor Float64 (Fin nSegments))
+    (dst : Tensor Float64 (Fin n)) : List Float64 :=
+  match Tensor.Ragged.mk? values offsets, Tensor.LookupMap.mk? n table with
+  | some xs, some map => List.ofFn fun i : Fin n => (xs.scatterAddScaled map scale dst)[i]
+  | _, _ => []
+
+-- Every pair of widths of the two tables: the kernel is the fold law, bit for bit.
+#guard scatterAgrees fvalues foffsets32 table32 fscale fdst
+#guard scatterAgrees fvalues foffsets32 table64 fscale fdst
+#guard scatterAgrees fvalues foffsets32 tableArray fscale fdst
+#guard scatterAgrees fvalues foffsets64 table32 fscale fdst
+#guard scatterAgrees fvalues foffsets64 table64 fscale fdst
+#guard scatterAgrees fvalues foffsets64 tableArray fscale fdst
+#guard scatterAgrees fvalues foffsetsArray table32 fscale fdst
+#guard scatterAgrees fvalues foffsetsArray table64 fscale fdst
+#guard scatterAgrees fvalues foffsetsArray tableArray fscale fdst
+
+-- The values, from `dst = [1000, 2000, 3000, 4000]` and the scales `[2, 100, 10, 7]`. The segments `[0, 2)` and `[2, 6)`
+-- hold the positions `0, 1` (entries `3, 0`) and `2, 3, 4, 5` (entries `1, 1, 3, 1`), so the entry `3` is added to in
+-- two segments and the entry `1` three times in one: `1004` (`2 * 2`), `2130` (`3 * 10 + 4 * 10 + 6 * 10`), `3000`
+-- (never a target), `4052` (`1 * 2 + 5 * 10`). The empty segments `[2, 2)` and `[6, 6)` add nothing.
+#guard scatterList fvalues foffsets32 table32 fscale fdst == [1004, 2130, 3000, 4052]
+#guard scatterList fvalues foffsets64 table64 fscale fdst == [1004, 2130, 3000, 4052]
+#guard scatterList fvalues foffsetsArray tableArray fscale fdst == [1004, 2130, 3000, 4052]
+
+-- The order of the additions: into the entry `1` the products are `1e16 * 10`, then `1 * 10`, `1 * 10`, from `0`. In
+-- order the sum rounds up twice (the spacing of the floats near `1e17` is `16`): `1e17 + 32`, where the exact sum is
+-- `1e17 + 20`.
+#guard scatterAgrees bigValues foffsets32 table32 fscale zeroDst
+#guard scatterAgrees bigValues foffsets64 table64 fscale zeroDst
+#guard scatterAgrees bigValues foffsetsArray tableArray fscale zeroDst
+#guard (scatterList bigValues foffsets32 table32 fscale zeroDst)[1]! == 1e17 + 32
+#guard (scatterList bigValues foffsets64 table64 fscale zeroDst)[1]! == 1e17 + 32
+
+-- Only empty segments: `dst` is unchanged. No segment: likewise.
+#guard scatterList (Tensor.ofFn fun i : Fin 0 => i.elim0 : Tensor Float64 (Fin 0))
+  (IndexArray.ofArray #[0, 0, 0] : IndexArray (2 + 1)) (IndexArray.ofArray #[] : IndexArray 0)
+  (Tensor.ofFn fun i : Fin 2 => (i.1 + 1).toFloat) fdst == [1000, 2000, 3000, 4000]
+#guard scatterList (Tensor.ofFn fun i : Fin 0 => i.elim0 : Tensor Float64 (Fin 0))
+  (IndexArray.ofArray #[0] : IndexArray (0 + 1)) (IndexArray.ofArray #[] : IndexArray 0)
+  (Tensor.ofFn fun i : Fin 0 => i.elim0 : Tensor Float64 (Fin 0)) fdst == [1000, 2000, 3000, 4000]
+
+-- An index table with an entry out of the range of `dst` is not a lookup map.
+#guard scatterBits fvalues foffsets32 (IndexArray.ofArray #[3, 0, 1, 1, 4, 1] : IndexArray 6) fscale fdst == none
+
+/-! #### In place
+
+An exclusive `dst` is updated in place: the data of the result is the data of `dst`. `dst` is built at run time, so
+that it is not a shared constant, and read once, by the call. -/
+
+/-- Fails unless `a` and `b` are the same object exactly when `expected`. -/
+unsafe def checkSame {α : Type} (msg : String) (expected : Bool) (a b : α) : IO Unit :=
+  unless (ptrAddrUnsafe a == ptrAddrUnsafe b) == expected do throw (IO.userError msg)
+
+/-- The scatter-add into an exclusive `dst` reuses its data, whatever the widths of the offsets and of the table. -/
+unsafe def inPlace (what : String) (offsets : IndexArray (4 + 1)) (table : IndexArray 6) : IO Unit := do
+  let seed := (← IO.monoNanosNow) % 2
+  match Tensor.Ragged.mk? fvalues offsets, Tensor.LookupMap.mk? 4 table with
+  | some xs, some map =>
+    let dst : Tensor Float64 (Fin 4) := Tensor.ofFn fun i => ((i.1 + 1) * 1000 + seed).toFloat
+    let before := ptrAddrUnsafe dst.data
+    let out := xs.scatterAddScaled map fscale dst
+    unless before == ptrAddrUnsafe out.data do
+      throw (IO.userError s!"scatterAddScaled did not update an exclusive dst in place: {what}")
+  | _, _ => throw (IO.userError s!"scatterAddScaled in place: rejected: {what}")
+
+#eval inPlace "32-bit words" foffsets32 table32
+#eval inPlace "64-bit words" foffsets64 table64
+#eval inPlace "ofArray" foffsetsArray tableArray
+
+-- A shared `dst` is not changed: the result is a copy.
+unsafe def sharedKept : IO Unit := do
+  let seed := (← IO.monoNanosNow) % 2
+  match Tensor.Ragged.mk? fvalues foffsets32, Tensor.LookupMap.mk? 4 table32 with
+  | some xs, some map =>
+    let dst : Tensor Float64 (Fin 4) := Tensor.ofFn fun i => ((i.1 + 1) * 1000 + seed).toFloat
+    let out := xs.scatterAddScaled map fscale dst
+    unless dst[(0 : Fin 4)] == (1000 + seed).toFloat && out[(0 : Fin 4)] == (1004 + seed).toFloat do
+      throw (IO.userError "scatterAddScaled changed a shared dst")
+  | _, _ => throw (IO.userError "scatterAddScaled shared: rejected")
+
+#eval sharedKept
 
 end Tests.RaggedProducts

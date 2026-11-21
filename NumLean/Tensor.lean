@@ -57,6 +57,9 @@ public import NumLean.Tensor.Internal.RadixSortSpec
 public import NumLean.Tensor.Internal.Ragged.DotDispatch
 public import NumLean.Tensor.Internal.Ragged.DotKernels
 public import NumLean.Tensor.Internal.Ragged.DotKernelsSpec
+public import NumLean.Tensor.Internal.Ragged.ScatterDispatch
+public import NumLean.Tensor.Internal.Ragged.ScatterKernels
+public import NumLean.Tensor.Internal.Ragged.ScatterKernelsSpec
 public import NumLean.Tensor.Internal.ReadBlock
 public import NumLean.Tensor.Internal.RealAction
 public import NumLean.Tensor.Internal.Runs.Kernels
@@ -91,7 +94,7 @@ functions only), in the `…Lemmas` file next to its API file.
   reductions (`map`, `zipWith`, `mapMax`, `mapSum`, `cmap`, …), `maxEntry`/`minEntry`, `re`/`im`/`ofReal`.
 * `Indirect.lean`: `gather` and `scatterAdd` (through a `LookupMap`), `View.scatterAdd` (through the layouts of two
   views), `countOffsets`, ragged tensors `Ragged X nSegments nValues` (on `Offsets`) and their segmented reductions
-  (`segmentFold`, `segmentGatherDot`), `Offsets.positions` (the segment of each value), stable bucketing
+  (`segmentFold`, `segmentGatherDot`, `scatterAddScaled`), `Offsets.positions` (the segment of each value), stable bucketing
   `bucket?`/`Bucketed` on `IndexArray` keys.
 * `LinAlg.lean`: `dot`, `sum`, the products `vecMatMul`, `matVecMul`, `matMul`, `outer`, the batched and
   conjugated products, and the same for views.
@@ -109,7 +112,7 @@ product entry proofs, and the kernels, their specifications and their width disp
 the search in a segment, gather, scatter-add (`Internal/ScatterAdd/`), lookup-map composition, count-offsets, the
 counting sort (`Internal/Bucket/`), the radix sort, the offsets (`Internal/Offsets/`: the segment of each value, the
 search in a segment, the segment walk over the offsets and a lookup map, the segmented selection), the segmented
-reduction with a gathered operand (`Internal/Ragged/`) and the runs of equal keys (`Internal/Runs/`).
+reduction with a gathered operand and the scaled scatter-add (`Internal/Ragged/`) and the runs of equal keys (`Internal/Runs/`).
 -/
 
 @[expose] public section
