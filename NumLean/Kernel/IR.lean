@@ -6,6 +6,7 @@ public import NumLean.Kernel.IR.Basic
 public import NumLean.Kernel.IR.Builtin
 public import NumLean.Kernel.IR.BuiltinLemmas
 public import NumLean.Kernel.IR.ElemKernel
+public import NumLean.Kernel.IR.ElemKernelLemmas
 public import NumLean.Kernel.IR.Eval
 public import NumLean.Kernel.IR.EvalLemmas
 public import NumLean.Kernel.IR.Index

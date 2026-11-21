@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Run.ElemKernel
+public import NumLean.Kernel.IR.ElemKernelLemmas
 public import NumLean.Kernel.Run.Internal.ElemKernelInPlace
 
 /-!
