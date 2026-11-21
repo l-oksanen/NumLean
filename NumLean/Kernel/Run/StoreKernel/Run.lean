@@ -10,8 +10,11 @@ over the axes of `n`: the work items store into the output that starts as `init`
 store kernel is independent; the independence of its kernel follows
 (`StoreKernel.Lemmas.independent_toKernel`). There is no class for store kernels: this is `Kernel.run`.
 
-`StoreKernel.Lemmas.getElem_run` (`Run/StoreKernel/RunLemmas.lean`): the result is the specification
-`StoreKernel.evalSeq`, entry by entry, in every model and on every backend.
+`StoreKernel.runInPlace k params ins n j h hs` is the launch that stores into its input buffer `j`
+(`Kernel.runInPlace`), under `StoreKernel.InPlace`.
+
+`StoreKernel.Lemmas.getElem_run`, `getElem_runInPlace` (`Run/StoreKernel/RunLemmas.lean`): the result is the
+specification `StoreKernel.evalSeq`, entry by entry, in every model and on every backend.
 -/
 
 @[expose] public section
@@ -31,5 +34,20 @@ def StoreKernel.run [KernelOps R] (k : StoreKernel) (params : Env R k.sig.params
     Tensor R (Fin m) :=
   k.toKernel.run params ins n.dims init
     (StoreKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) n m h)
+
+/-- **An update in place**: the input buffer `j` of the store kernel is the output. The work items store into the
+tensor of that input, and a body may read it: logically the stores are computed from the contents of the tensor
+before the launch, and on device tensors this is one launch that reads and stores into the one buffer, without a
+copy. It takes the proof of independence and the proof that the launch may store into the buffer it reads
+(`StoreKernel.InPlace`); the two propositions of its kernel follow
+(`StoreKernel.Lemmas.independent_toKernel`, `inPlace_toKernel`). Nothing is checked when it runs. -/
+def StoreKernel.runInPlace [KernelOps R] (k : StoreKernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (n : Grid) (j : Var k.sig.bufs .real)
+    (h : k.Independent params (Ins.views k.sig.bufs ins) n (ins.get j).size)
+    (hs : k.InPlace params (Ins.views k.sig.bufs ins) n (ins.get j).size j.idx) :
+    Tensor R (Fin (ins.get j).size) :=
+  k.toKernel.runInPlace params ins n.dims j
+    (StoreKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) n _ h)
+    (StoreKernel.Lemmas.inPlace_toKernel k params (Ins.views k.sig.bufs ins) n _ _ h hs)
 
 end NumLean.KernelLang

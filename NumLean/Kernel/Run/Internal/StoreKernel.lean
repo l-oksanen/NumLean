@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Run.StoreKernel
 public import NumLean.Kernel.IR.Internal.SubstLemmas
+public import NumLean.Kernel.IR.Internal.SubstLoadsLemmas
 public import NumLean.Kernel.Run.TensorLemmas
 public import NumLean.Kernel.Run.Internal.SharedLemmas
 public import NumLean.Kernel.IR.Internal.ElemKernel
@@ -14,7 +15,9 @@ The proofs behind `StoreKernel.run` and `StoreKernel.runInPlace` (`Run/StoreKern
 * `StoreKernel.Lemmas.evalGroup_toKernel`: the group `g` of `k.toKernel` issues, for every slot `s` of the work
   item `g` in order, the store of `valAt g s` at `destAt g s`;
 * `StoreKernel.Lemmas.outStores_toKernel`: the launch of `k.toKernel` stores `k.stores`;
-* `StoreKernel.Lemmas.independent_toKernel`: an independent store kernel has an independent kernel.
+* `StoreKernel.Lemmas.independent_toKernel`: an independent store kernel has an independent kernel;
+* `StoreKernel.Lemmas.inPlace_toKernel`: a store kernel that may store into an input buffer has a kernel that
+  may.
 -/
 
 @[expose] public section
@@ -143,6 +146,111 @@ theorem independent_toKernel (m : Nat) (h : k.Independent params bufs n m) :
     exact Prog.Lemmas.raceFree_of_allSteps (S := k.ksig) (shared := []) k.toKernel.lsize n.dims params bufs g _ ha () _
   · rw [outStores_toKernel]
     exact h
+
+/-- **In an independent launch two slots of a work item do not store to the same location of the output.** -/
+theorem destAt_ne_of_lt (m : Nat) (h : k.Independent params bufs n m) {g s' s : Nat} (hg : g < n.n) (hlt : s' < s)
+    (hs : s < k.countAt params bufs n g) (hin : Stores.InB m (k.destAt params bufs n g s)) :
+    k.destAt params bufs n g s' ≠ k.destAt params bufs n g s := by
+  intro he
+  unfold StoreKernel.Independent Stores.Independent StoreKernel.stores at h
+  rw [List.Nodup, List.pairwise_map, List.pairwise_filter, List.pairwise_flatMap] at h
+  have h1 := h.1 g (List.mem_range.mpr hg)
+  rw [List.pairwise_map, List.pairwise_iff_getElem] at h1
+  have h2 := h1 s' s (by simpa using Nat.lt_trans hlt hs) (by simpa using hs) hlt
+  simp only [List.getElem_range, decide_eq_true_eq] at h2
+  exact h2 (he ▸ hin) hin he
+
+/-- The destinations of the stores of scalars of the stores of a list of slots. -/
+theorem outDests_slotWrites (g : Nat) (l : List Nat) :
+    Write.outDests (l.map (slotWrite k params bufs n g)) = l.map (k.destAt params bufs n g) := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [Write.outDests, List.map_cons, List.flatMap_cons, List.map_append] at ih ⊢
+    rw [ih]
+    simp [Write.scalarsAt, Var.idx]
+
+/-- The expressions that the parameters of a body are replaced by perform no load. -/
+theorem bodySubst_noLoads {Δ : List Ty} (slot dest : Expr (wsig k.ksig [] 0) Δ .int)
+    (P : {σ₁ : Ty} → Var (wsig k.ksig [] 0).bufs σ₁ → Int → Prop) (c' : Ctx R (wsig k.ksig [] 0)) (δ : Env R Δ)
+    (hs : slot.Loads P c' δ) (hd : dest.Loads P c' δ) {τ : Ty} (v : Var (ssig k.sig).params τ) :
+    ((k.bodySubst slot dest).param v).Loads P c' δ := by
+  cases v with
+  | here => exact hs
+  | there v =>
+    cases v with
+    | here => exact hd
+    | there v => trivial
+
+/-- **A store kernel that may store into its input buffer `j` has a kernel that may**: the loads of the step are
+the loads of the three bodies, and the value of a slot loads the buffer at the slot's own destination before the
+step stores there. -/
+theorem inPlace_toKernel (m j : Nat) (hi : k.Independent params bufs n m) (hs : k.InPlace params bufs n m j) :
+    k.toKernel.InPlace params bufs n.dims j m := by
+  intro g hg
+  have hg' : g < n.n := n.n_eq ▸ hg
+  obtain ⟨hcount, hslots⟩ := hs g hg'
+  intro lid
+  have hlid : lid.val = 0 := Nat.lt_one_iff.mp lid.isLt
+  rw [hlid]
+  show Stmt.Loads (S := wsig k.ksig [] 0) (fun (ws : List (Write R (wsig k.ksig [] 0).outs)) {σ₁ : Ty}
+        (b : Var (wsig k.ksig [] 0).bufs σ₁) (i : Int) =>
+      InPlaceLoad (R := R) (S := k.ksig) [] j m ((k.toKernel.outStores params bufs n.dims 0).map Prod.fst)
+        (Write.outDests (Write.toOuts (S := k.ksig) (shared := [])
+          (k.stepStmt.writes (kctx k params bufs n g) ()))) ws b i)
+    (kctx k params bufs n g) k.stepStmt () []
+  rw [stepStmt_writes, Write.Lemmas.toOuts_nil_shared, outDests_slotWrites, outStores_toKernel]
+  -- the condition of a load in the step, with the stores issued so far
+  generalize hP' : (fun (ws : List (Write R ([] ++ k.ksig.outs))) {σ₁ : Ty} (b : Var ([] ++ k.ksig.bufs) σ₁)
+      (i : Int) => InPlaceLoad (R := R) (S := k.ksig) [] j m ((k.stores params bufs n).map Prod.fst)
+        ((List.range (k.countAt params bufs n g)).map (k.destAt params bufs n g)) ws b i) = P'
+  have hc := bodySubst_agree k params bufs n (Δ := [.int]) (.litInt 0) (.litInt 0) ((0 : Int), ()) g 0 0 rfl rfl
+  have wc := Write.Lemmas.eq_nil_of_no_outs (k.count.writes (sctx params bufs n g 0 0) ())
+  -- a load that is at no destination of the launch satisfies the condition
+  have hfree : ∀ (ws : List (Write R ([] ++ k.ksig.outs))) {σ₁ : Ty} (b : Var k.sig.bufs σ₁) (i : Int),
+      (b.idx = j → Stores.InB m i → i ∉ (k.stores params bufs n).map Prod.fst) → P' ws b i := by
+    intro ws σ₁ b i h
+    subst hP'
+    intro hb hin hd
+    exact absurd hd (h (by simpa using hb) hin)
+  simp only [StoreKernel.stepStmt, Stmt.Loads, Expr.Loads, true_and, Body.Lemmas.eval_toAssign_nil hc,
+    Body.Lemmas.writes_toAssign_nil hc, wc, Env.set, Env.get, Expr.eval, Int.sub_zero]
+  refine ⟨Body.Lemmas.loads_toAssign_nil hc [] (fun ws {_} b i h => hfree _ b i h)
+    (fun ws {_} v => bodySubst_noLoads k _ _ _ _ _ (by trivial) (by trivial) v) .here k.count hcount, fun s hs' => ?_⟩
+  have hs'' : s < k.countAt params bufs n g := hs'
+  obtain ⟨hdest, hval⟩ := hslots s hs''
+  -- the state of the loop before the slot `s`
+  rw [NumLean.KernelLang.Lemmas.forLoop_append_single _ _ _ (slotWrite k params bufs n g)
+    (fun j' l => by
+      obtain ⟨e1, e2⟩ := slotStmt_spec k params bufs n g j' (k.count.eval (sctx params bufs n g 0 0) ())
+      simp only [e1, e2])]
+  have hd := bodySubst_agree k params bufs n (Δ := [.int, .int, .int]) (.var (.there .here)) (.litInt 0)
+    ((0 : Int), (s : Int), k.count.eval (sctx params bufs n g 0 0) (), ()) g s 0 rfl rfl
+  have hv := bodySubst_agree k params bufs n (Δ := [.real, .int, .int, .int]) (.var (.there (.there .here)))
+    (.var (.there .here)) (litNatVal 0, k.dest.eval (sctx params bufs n g s 0) (), (s : Int),
+      k.count.eval (sctx params bufs n g 0 0) (), ()) g s (k.dest.eval (sctx params bufs n g s 0) ()) rfl rfl
+  have wd := Write.Lemmas.eq_nil_of_no_outs (k.dest.writes (sctx params bufs n g s 0) ())
+  simp only [StoreKernel.slotStmt, Stmt.Loads, Expr.Loads, true_and, and_true, Int.zero_add, List.nil_append,
+    Body.Lemmas.eval_toAssign_nil hd, Body.Lemmas.writes_toAssign_nil hd, wd, Env.set, Expr.eval]
+  refine ⟨Body.Lemmas.loads_toAssign_nil hd _ (fun ws {_} b i h => hfree _ b i h)
+    (fun ws {_} v => bodySubst_noLoads k _ _ _ _ _ (by trivial) (by trivial) v) .here k.dest hdest, ?_⟩
+  refine Body.Lemmas.loads_toAssign_nil hv _ (fun ws {σ₁} b i h => ?_)
+    (fun ws {_} v => bodySubst_noLoads k _ _ _ _ _ (by trivial) (by trivial) v) .here k.val hval
+  -- the value of the slot loads the buffer at its own destination, which no earlier slot stored to
+  rw [Write.Lemmas.eq_nil_of_no_outs ws]
+  simp only [List.nil_append]
+  subst hP'
+  intro hb hin hdm
+  have hb' : b.idx = j := hb.trans (Nat.zero_add j)
+  have he := h hb' hin hdm
+  refine ⟨he ▸ List.mem_map.mpr ⟨s, List.mem_range.mpr hs'', rfl⟩, ?_⟩
+  rw [Write.Lemmas.toOuts_nil_shared]
+  show i ∉ Write.outDests (((List.range s).map (slotWrite k params bufs n g) ++
+    ([] : List (Write R k.ksig.outs))) ++ ([] : List (Write R k.ksig.outs)))
+  rw [List.append_nil, List.append_nil, outDests_slotWrites]
+  intro hmem
+  obtain ⟨s0, hs0, e0⟩ := List.mem_map.mp hmem
+  exact destAt_ne_of_lt k params bufs n m hi hg' (List.mem_range.mp hs0) hs'' (he ▸ hin) (e0.trans he)
 
 end StoreKernel.Lemmas
 

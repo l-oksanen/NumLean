@@ -5,8 +5,9 @@ public import NumLean.Kernel.Run.StoreKernel.Run
 /-!
 # The launch of a store kernel computes its specification
 
-`StoreKernel.Lemmas.getElem_run`: the entry `i` of `StoreKernel.run` is the entry `i` of `StoreKernel.evalSeq`
-from the initial contents, in every model and on every backend. A proof about a store kernel is therefore about
+`StoreKernel.Lemmas.getElem_run`, `getElem_runInPlace`: the entry `i` of `StoreKernel.run` (of
+`StoreKernel.runInPlace`) is the entry `i` of `StoreKernel.evalSeq` from the initial contents (the contents of
+the buffer before the launch), in every model and on every backend. A proof about a store kernel is therefore about
 `countAt`, `destAt` and `valAt`, and never looks at the kernel underneath.
 -/
 
@@ -27,6 +28,17 @@ theorem StoreKernel.Lemmas.getElem_run [KernelOps R] (k : StoreKernel) (params :
     (k.run params ins n init h)[i] = k.evalSeq params (Ins.views k.sig.bufs ins) n m (initFn init) i.val := by
   unfold StoreKernel.run Kernel.run StoreKernel.evalSeq
   rw [KernelOps.run_eq, ← Kernel.Lemmas.evalTensorAt_zero, Kernel.Lemmas.getElem_evalTensorAt,
+    StoreKernel.Lemmas.outStores_toKernel]
+
+/-- **An update in place is the specification** from the contents of the buffer before the launch. -/
+theorem StoreKernel.Lemmas.getElem_runInPlace [KernelOps R] (k : StoreKernel) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (n : Grid) (j : Var k.sig.bufs .real)
+    (h : k.Independent params (Ins.views k.sig.bufs ins) n (ins.get j).size)
+    (hs : k.InPlace params (Ins.views k.sig.bufs ins) n (ins.get j).size j.idx) (i : Fin (ins.get j).size) :
+    (k.runInPlace params ins n j h hs)[i]
+      = k.evalSeq params (Ins.views k.sig.bufs ins) n (ins.get j).size (initFn (ins.get j).tensor) i.val := by
+  unfold StoreKernel.runInPlace Kernel.runInPlace StoreKernel.evalSeq
+  rw [KernelOps.runInPlace_eq, ← Kernel.Lemmas.evalTensorAt_zero, Kernel.Lemmas.getElem_evalTensorAt,
     StoreKernel.Lemmas.outStores_toKernel]
 
 end NumLean.KernelLang
