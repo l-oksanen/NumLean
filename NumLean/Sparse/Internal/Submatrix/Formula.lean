@@ -47,8 +47,8 @@ def Internal.submatrixLinearPattern (L : CompressedLayout X nOuter nInner)
     (outerSel : SparseVector.Pattern nOuter) (innerSel : SparseVector.Pattern nInner) :
     SparseVector.Pattern (outerSel.nnz * innerSel.nnz) :=
   ⟨(keptPositions (outerSel.nnz * innerSel.nnz) (Internal.storedInSubmatrix L outerSel innerSel)).length,
-    keptIndices _ (Internal.storedInSubmatrix L outerSel innerSel), sorted_keptIndices _ _,
-    bounded_keptIndices _ _⟩
+    ⟨keptIndices _ (Internal.storedInSubmatrix L outerSel innerSel), bounded_keptIndices _ _⟩,
+    sorted_keptIndices _ _⟩
 
 /-- The formula of the submatrix, its meaning and the cold branch of its dispatch: the linear positions of the
 stored entries (`Internal.submatrixLinearPattern`), the pattern `ofLinear` of them, and the stored values

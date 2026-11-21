@@ -65,7 +65,7 @@ def submatrixBound (L : CompressedLayout X nOuter nInner) (innerSel : SparseVect
     (hcolsW : colsW = selectionTable innerSel)
     (hμ : ∀ v, v < submatrixBound L innerSel + 1 → toNat (ofNatUSize v v.toUSize : μ) = v)
     (sp : Store ι) (hp : size sp = nOuter + 1) (sx : Store κ) (hx : size sx = L.pattern.nnz)
-    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices) :
+    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table) (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices.table) :
     CompressedLayout X outerSel.nnz innerSel.nnz :=
   match submatrixKernel μ L outerSel innerSel sp hp sx hx hlp hlx rowsW colsW hrowsW hcolsW
       (fun v hv => hμ v (by unfold submatrixBound; omega))
@@ -80,7 +80,7 @@ theorem submatrixArray_eq (μ : Type) [IndexInteger μ] (L : CompressedLayout X 
     (hcolsW : colsW = selectionTable innerSel)
     (hμ : ∀ v, v < submatrixBound L innerSel + 1 → toNat (ofNatUSize v v.toUSize : μ) = v)
     (sp : Store ι) (hp : size sp = nOuter + 1) (sx : Store κ) (hx : size sx = L.pattern.nnz)
-    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices) :
+    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table) (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices.table) :
     submatrixArray μ L outerSel innerSel rowsW colsW hrowsW hcolsW hμ sp hp sx hx hlp hlx =
       submatrixFormula L outerSel innerSel := by
   unfold submatrixArray
@@ -96,9 +96,9 @@ theorem submatrixArray_eq (μ : Type) [IndexInteger μ] (L : CompressedLayout X 
     (rowsW colsW : Buffer UInt64) (hrowsW : rowsW = selectionTable outerSel)
     (hcolsW : colsW = selectionTable innerSel)
     (hμ : ∀ v, v < submatrixBound L innerSel + 1 → toNat (ofNatUSize v v.toUSize : μ) = v)
-    (sp : Store ι) (hp : size sp = nOuter + 1) (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) :
+    (sp : Store ι) (hp : size sp = nOuter + 1) (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table) :
     CompressedLayout X outerSel.nnz innerSel.nnz :=
-  withStorage L.pattern.indices (fun _ => submatrixFormula L outerSel innerSel)
+  withStorage L.pattern.indices.table (fun _ => submatrixFormula L outerSel innerSel)
     (fun sx hx _ hlx => submatrixArray μ L outerSel innerSel rowsW colsW hrowsW hcolsW hμ sp hp sx hx hlp hlx)
     (fun sx hx _ hlx => submatrixArray_eq μ L outerSel innerSel rowsW colsW hrowsW hcolsW hμ sp hp sx hx hlp hlx)
 
@@ -107,7 +107,7 @@ theorem submatrixInner_eq (μ : Type) [IndexInteger μ] (L : CompressedLayout X 
     (rowsW colsW : Buffer UInt64) (hrowsW : rowsW = selectionTable outerSel)
     (hcolsW : colsW = selectionTable innerSel)
     (hμ : ∀ v, v < submatrixBound L innerSel + 1 → toNat (ofNatUSize v v.toUSize : μ) = v)
-    (sp : Store ι) (hp : size sp = nOuter + 1) (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) :
+    (sp : Store ι) (hp : size sp = nOuter + 1) (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table) :
     submatrixInner μ L outerSel innerSel rowsW colsW hrowsW hcolsW hμ sp hp hlp =
       submatrixFormula L outerSel innerSel :=
   withStorage_eq _ _ _ _
@@ -121,7 +121,7 @@ as the dispatch of `positions` is. -/
     (hcolsW : colsW = selectionTable innerSel)
     (hμ : ∀ v, v < submatrixBound L innerSel + 1 → toNat (ofNatUSize v v.toUSize : μ) = v) :
     CompressedLayout X outerSel.nnz innerSel.nnz :=
-  withStorage L.pattern.pointers (fun _ => submatrixFormula L outerSel innerSel)
+  withStorage L.pattern.pointers.table (fun _ => submatrixFormula L outerSel innerSel)
     (fun sp hp _ hlp => submatrixInner μ L outerSel innerSel rowsW colsW hrowsW hcolsW hμ sp hp hlp)
     (fun sp hp _ hlp => submatrixInner_eq μ L outerSel innerSel rowsW colsW hrowsW hcolsW hμ sp hp hlp)
 

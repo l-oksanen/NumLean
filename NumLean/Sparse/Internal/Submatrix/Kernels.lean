@@ -52,7 +52,7 @@ variable {ι κ μ : Type} [IndexInteger ι] [IndexInteger κ] [IndexInteger μ]
 /-- The positions of a selection as 64-bit words: the words of `p.indices`, without a copy for a 64-bit
 storage. A word is the position where the positions are below `2 ^ 64`. -/
 @[inline] def selectionTable {n : Nat} (p : SparseVector.Pattern n) : Buffer UInt64 :=
-  p.indices.toBuffer64Wrapping
+  p.indices.table.toBuffer64Wrapping
 
 /-- The rank table of the selection `p`: `n + 1` words, word `j` the number of positions of `p` below `j`
 (`SparseVector.Pattern.Internal.rank p`). The two passes of `countOffsetsKernel` on the words `words` of `p`
@@ -62,7 +62,7 @@ output entry type `UInt64`: `countLoop`, then `prefixLoop` from `0`. Its size te
 @[inline] def rankTable {n : Nat} (p : SparseVector.Pattern n) (words : Buffer UInt64)
     (hwords : words = selectionTable p) (hfit : CountFit n p.nnz) : { t : Buffer UInt64 // t.size = n + 1 } :=
   have hn : (p.nnz.toUSize).toNat ≤ size (ι := UInt64) words := by
-    rw [USize.toNat_toUSize_of_lt _ hfit.2, hwords]; exact Nat.le_of_eq (IndexArray.Lemmas.size_toBuffer64Wrapping p.indices).symm
+    rw [USize.toNat_toUSize_of_lt _ hfit.2, hwords]; exact Nat.le_of_eq (IndexArray.Lemmas.size_toBuffer64Wrapping p.indices.table).symm
   let counts := countLoop (ι := UInt64) words p.nnz.toUSize hn n n.toUSize
     (USize.toNat_toUSize_of_lt _ hfit.1) (Buffer.replicate n (0 : UInt64)) (Buffer.Lemmas.size_replicate _ _) 0
   have hm : (n.toUSize).toNat ≤ counts.1.size := by rw [USize.toNat_toUSize_of_lt _ hfit.1, counts.2]
