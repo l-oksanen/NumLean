@@ -21,8 +21,7 @@ the number of keys below `s`. The keys are in a store of entry type `ι`, the ou
 type `μ`, chosen from `n + 1` outside the loops. The counters are a `Buffer UInt64` (written in place,
 one read and one write per key), and the running total is a `USize`; the prefix loop knows the number of
 entries it has written (`s + 1`) and appends with `pushAt`, so the output is built with no `Nat`.
-`Tensor.bucketCounts` and `Tensor.bucketOffsets` count the same, but only the keys of a
-`Buffer UInt64`, with `Nat` arithmetic, and they stay as they are.
+The counting sort of `Tensor.bucket?` (`Tensor/Internal/Bucket/Kernels.lean`) counts with the same two loops.
 
 A key that is not below the number of buckets is not counted: the reads and writes are guarded by a
 test that is one `USize` comparison per key, so no `lcProof` is used and the kernel never panics. Where all

@@ -15,8 +15,7 @@ public import NumLean.Interface.Host.TensorType
 public import NumLean.Tensor.View
 public import NumLean.Tensor.Lookup
 public import NumLean.Tensor.LookupLemmas
-public import NumLean.Tensor.Internal.BucketCertificate
-public import NumLean.Tensor.Internal.BucketSort
+public import NumLean.Tensor.Internal.Bucket.Certificate
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Tensor.Internal.Gather.Dispatch
@@ -34,20 +33,19 @@ Reading and writing tensors through index maps that a `Layout` cannot express:
   repeated position accumulating; `View.scatterAdd`: the same through the layouts of two views;
 * `Ragged X nSegments nValues`: packed CSR data, the values of a vector and the `Offsets nSegments nValues` of
   `Tensor/Lookup.lean` (`mk?`, `start`, `finish`, `segmentLength`, `segmentIndex`, `segment`, all on `Fin nSegments`);
-* `bucket? nBuckets keys`: a stable counting sort of positions by packed keys, giving the
+* `bucket? nBuckets keys`: the stable counting sort of the positions by keys in an `IndexArray`, giving the
   proof-carrying `Bucketed nBuckets n` (`gather`, `toRagged`, `sourceMap`);
 * `countOffsets nBuckets keys h`: the counting step of a counting sort on keys in an `IndexArray` (the stability of a
   sort is `StableSortOf key σ`, `Tensor/Lookup.lean`).
 
 `Ragged` carries its offsets as an `Offsets` (an `IndexArray` that `Offsets.mk?` checks with the compiled test
-`IndexArray.isOffsetsValid`), so `Ragged.mk?` takes an `IndexArray`. `Bucketed` (like `LookupMap`) carries one
-`valid` field, of a `Prop` structure with named fields, which `mk?` decides with `Nat.decideForallFin`; its
-tables are `UInt64` buffers (`UInt64.toUSize` is free on 64-bit targets), read as a `Nat` with `Buffer.getNat!`,
-and `Bucketed.toRagged` wraps its offsets buffer as an `IndexArray` without a copy.
+`IndexArray.isOffsetsValid`), so `Ragged.mk?` takes an `IndexArray`. `Bucketed` holds three `IndexArray` tables and an
+`Offsets`, with one `valid` field, the `Prop` structure `Bucketed.Certificate` with named fields
+(`Tensor/Internal/Bucket/Certificate.lean`). `bucket?` proves it of the tables of its counting sort;
+`Bucketed.mk?` and `mkLinear?` decide it for tables that come from outside.
 
-The theorems are in `Tensor/IndirectLemmas.lean`, in the namespace `Tensor.Lemmas`, except the two
-proof obligations of the definitions, `Lemmas.Ragged.start_add_segmentLength_le` and
-`Lemmas.Bucketed.offsetsValid`.
+The theorems are in `Tensor/IndirectLemmas.lean`, in the namespace `Tensor.Lemmas`, except the proof obligation of
+the definitions, `Lemmas.Ragged.start_add_segmentLength_le`.
 -/
 
 @[expose] public section
@@ -186,129 +184,109 @@ end Ragged
 
 end Ragged
 
-/-! ## Stable bucketing of packed keys
+/-! ## Stable bucketing
 
-`Tensor.bucket? nBuckets keys` sorts the source positions `0 … n - 1` stably by their key, a
-packed `Buffer UInt64` of values below `nBuckets`, and returns the result as proof-carrying
-metadata `Tensor.Bucketed nBuckets n`, or `none` when a key is out of range
-(`bucket?_eq_none_of_key_out_of_range`).
+`Tensor.bucket? nBuckets keys` sorts the source positions `0 … n - 1` stably by their key, an `IndexArray n` of
+values below `nBuckets`, and returns the result as the proof-carrying `Tensor.Bucketed nBuckets n`, or `none` when a
+key is out of range (`Lemmas.bucket?_eq_none_iff`).
 
-`Bucketed` holds the four packed tables and `valid`, a `Bucketed.Certificate` of them. The
-certificate guarantees, for the tables `keys`, `permutation` (sorted position to source position),
-`inverse` and `offsets`:
-* `permutation` and `inverse` are mutually inverse bijections of `Fin n`, and every key is
-  `< nBuckets`;
-* the keys are sorted along the sorted positions, and equal keys keep their source order
-  (stability);
-* bucket `b` is exactly the sorted positions `p` with `offsets[b] ≤ p < offsets[b + 1]`, and
-  `offsets` runs monotonically from `0` to `n`.
+`Bucketed` holds the tables `keys`, `permutation` (sorted position ↦ source position), `inverse` (back) and the
+`offsets : Offsets nBuckets n` of the buckets, and `valid`, a `Bucketed.Certificate` of them
+(`Tensor/Internal/Bucket/Certificate.lean`):
+* every key is below `nBuckets`, and `permutation` and `inverse` are inverse maps of the positions below `n`;
+* the keys read along the permutation are a stable sort of the keys (`StableSortOf`, `Tensor/Lookup.lean`);
+* the bucket `b` is exactly the sorted positions `p` with `offsets.start b ≤ p < offsets.finish b`.
 
-Its fields are documented in `Tensor/Internal/BucketCertificate.lean`; the counting sort that fills
-the tables is in `Tensor/Internal/BucketSort.lean`. `bucket?` checks the filled tables with the
-linear-time `LinearCertificate` (`mkLinear?`), so the certificate is a run-time check, not a
-trusted claim; `mk?` checks raw tables with the full `Certificate`.
+`bucket?` is certified by proof: its tables are those of the counting sort `Tensor.Internal.bucketTables`
+(`Tensor/Internal/Bucket/Dispatch.lean`), which are the tables of the stable sort `Tuple.sort` of the keys
+(`bucketTables_eq`), so `certificate_bucketTables` proves the certificate and nothing is checked at run time but
+the range of the keys. `Bucketed.mk?` (the full `Certificate`, quadratic) and `mkLinear?` (`LinearCertificate`, on
+adjacent positions, linear) check tables that come from outside.
 
 Consumers: `sourceMap` (the permutation as a `LookupMap`), `gather` (the values in bucket order),
-`toRagged` (the gathered values with the certified offsets as a `Ragged` tensor, bucket `b` being segment `b`). -/
+`toRagged` (the gathered values with the offsets as a `Ragged` tensor, bucket `b` being segment `b`). -/
 
 section Bucket
 
-/-- Proof-carrying metadata for a stable bucket ordering of `n` source elements. -/
+/-- Proof-carrying tables of a stable bucket ordering of `n` source positions by keys below `nBuckets`. -/
 structure Bucketed (nBuckets n : Nat) where
-  /-- The original bucket key for every source element. -/
-  keys : Buffer UInt64
-  /-- Packed map from sorted position to source position. -/
-  permutation : Buffer UInt64
-  /-- Packed inverse map from source position to sorted position. -/
-  inverse : Buffer UInt64
-  /-- CSR bucket boundaries in sorted-position space. -/
-  offsets : Buffer UInt64
-  valid : Bucketed.Certificate nBuckets n keys permutation inverse offsets
+  /-- The bucket key of every source position. -/
+  keys : IndexArray n
+  /-- The source position of every sorted position. -/
+  permutation : IndexArray n
+  /-- The sorted position of every source position. -/
+  inverse : IndexArray n
+  /-- The boundaries of the buckets among the sorted positions. -/
+  offsets : Offsets nBuckets n
+  valid : Bucketed.Certificate keys permutation inverse offsets
 
 namespace Bucketed
 
-/-- Check raw packed arrays before treating them as stable bucket metadata. -/
-def mk? (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
+/-- Check tables from outside before treating them as stable bucket tables: the offsets with `Offsets.mk?`, then the
+full `Certificate` (quadratic in `n`). -/
+def mk? (nBuckets : Nat) (keys permutation inverse : IndexArray n) (offsets : IndexArray (nBuckets + 1)) :
     Option (Bucketed nBuckets n) :=
-  if h : Certificate nBuckets n keys permutation inverse offsets then
-    some { keys, permutation, inverse, offsets, valid := h }
-  else
-    none
+  match Offsets.mk? n offsets with
+  | some o =>
+    if h : Certificate keys permutation inverse o then
+      some { keys, permutation, inverse, offsets := o, valid := h }
+    else none
+  | none => none
 
-/-- Check raw packed bucket arrays in linear time before attaching the global certificate. -/
-def mkLinear? (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64) :
+/-- Check tables from outside in linear time: the offsets with `Offsets.mk?`, then the `LinearCertificate`, which
+gives the `Certificate`. -/
+def mkLinear? (nBuckets : Nat) (keys permutation inverse : IndexArray n) (offsets : IndexArray (nBuckets + 1)) :
     Option (Bucketed nBuckets n) :=
-  if h : LinearCertificate nBuckets n keys permutation inverse offsets then
-    some { keys, permutation, inverse, offsets, valid := h.toCertificate }
-  else
-    none
+  match Offsets.mk? n offsets with
+  | some o =>
+    if h : LinearCertificate keys permutation inverse o then
+      some { keys, permutation, inverse, offsets := o, valid := h.toCertificate }
+    else none
+  | none => none
 
-/-- The certified packed source map from sorted positions to original positions. -/
-def sourceMap (bucketed : Bucketed nBuckets n) : LookupMap n n where
-  table := IndexArray.ofBuffer bucketed.permutation bucketed.valid.permutation_size
-  bounded := fun i => by
-    have h := bucketed.valid.permutation_lt i
-    rwa [Bucketed.sourceAt, IndexArray.Lemmas.getNat!_eq_getElem bucketed.permutation
-      bucketed.valid.permutation_size i] at h
+/-- The certified map from sorted positions to source positions: the permutation with its bound, no conversion. -/
+def sourceMap (bucketed : Bucketed nBuckets n) : LookupMap n n :=
+  ⟨bucketed.permutation, bucketed.valid.permutation_lt⟩
 
 variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [HasDefaultFlatRepr K Ks] [TensorType Ks]
 
-/-- Gather source values into the packed stable bucket order. -/
+/-- Gather source values into the stable bucket order. -/
 def gather (bucketed : Bucketed nBuckets n) (xs : X^[n]) : X^[n] :=
   Tensor.gather xs bucketed.sourceMap
 
-/-- The bucket offsets as an index array: the buffer `offsets` wrapped without a copy. -/
-def offsetsTable (bucketed : Bucketed nBuckets n) : IndexArray (nBuckets + 1) :=
-  IndexArray.ofBuffer bucketed.offsets bucketed.valid.offsets_size
-
-/-- The wrapped bucket offsets are valid offsets of the `n` positions, and the last one is `n`, without a
-second runtime check: the proof obligation of `toRagged`. -/
-theorem _root_.NumLean.Tensor.Lemmas.Bucketed.offsetsValid (bucketed : Bucketed nBuckets n) :
-    bucketed.offsetsTable.OffsetsValid n ∧ bucketed.offsetsTable[nBuckets] = n := by
-  have hsize := bucketed.valid.offsets_size
-  have e (i : Nat) (hi : i < nBuckets + 1) :
-      bucketed.offsets.getNat! i = bucketed.offsetsTable[i] :=
-    IndexArray.Lemmas.getNat!_eq_getElem bucketed.offsets hsize ⟨i, hi⟩
-  refine ⟨⟨by omega, ?_, fun i hi => ?_, fun i => ?_⟩, ?_⟩
-  · exact (e 0 (by omega)).symm.trans bucketed.valid.offsets_zero
-  · have h : bucketed.offsets.getNat! i ≤ bucketed.offsets.getNat! (i + 1) :=
-      bucketed.valid.offsets_mono ⟨i, by omega⟩ ⟨i + 1, hi⟩ (Nat.le_succ _)
-    exact (e i (by omega)).symm.trans_le (h.trans_eq (e (i + 1) hi))
-  · exact (e i i.2).symm.trans_le (bucketed.valid.offsets_le i)
-  · exact (e nBuckets (by omega)).symm.trans bucketed.valid.offsets_last
-
-/-- The gathered values and certified CSR offsets viewed as a ragged tensor: bucket `b` is the segment `b`. -/
+/-- The gathered values and the offsets of the buckets viewed as a ragged tensor: bucket `b` is the segment `b`. -/
 def toRagged (bucketed : Bucketed nBuckets n) (xs : X^[n]) : Ragged X nBuckets n where
   values := bucketed.gather xs
-  offsets := ⟨bucketed.offsetsTable, (Lemmas.Bucketed.offsetsValid bucketed).1,
-    (Lemmas.Bucketed.offsetsValid bucketed).2⟩
+  offsets := bucketed.offsets
 
 end Bucketed
 
-/-- Stably bucket packed source indices by packed integer key.
+/-- Stably bucket the positions `0 … n - 1` by their keys `keys`, all below `nBuckets`; `none` if a key is not.
 
-The kernel first validates key bounds, then uses packed count, offset, cursor, permutation, and
-inverse buffers.  The final checked constructor attaches the stable-bucketing certificate. -/
-def bucket? (nBuckets : Nat) (keys : Buffer UInt64) : Option (Bucketed nBuckets keys.size) :=
-  if _ : KeysInRange nBuckets keys then
-    let counts := bucketCounts nBuckets keys
-    let offsets := bucketOffsets nBuckets counts
-    let cursors := bucketCursors nBuckets offsets
-    let (permutation, inverse) := bucketMaps keys cursors
-    Bucketed.mkLinear? nBuckets keys.size keys permutation inverse offsets
+The compiled range test `IndexArray.isBounded` (one pass over the keys), then the counting sort
+`Internal.bucketTables`: one pass counts the keys, one sums the counts, one fills the permutation and the inverse,
+`O(n + nBuckets)`, in the storage chosen from `n + 1`. The certificate is a proof (`certificate_bucketTables`): no
+certificate is checked at run time. -/
+def bucket? (nBuckets : Nat) (keys : IndexArray n) : Option (Bucketed nBuckets n) :=
+  if h : keys.Bounded nBuckets then
+    some { keys
+           permutation := (Internal.bucketTables nBuckets keys h).1
+           inverse := (Internal.bucketTables nBuckets keys h).2.1
+           offsets := Bucketed.bucketTablesOffsets nBuckets keys h
+           valid := Bucketed.certificate_bucketTables nBuckets keys h }
   else
     none
 
 /-! ### The counting step on an index array
 
 `Tensor.countOffsets nBuckets keys h` is the counting step of a counting sort on keys in an `IndexArray` of any
-storage (`bucket?` takes `Buffer UInt64` keys): entry `s` of the result is the number of keys below `s`
+storage: entry `s` of the result is the number of keys below `s`
 (`Lemmas.getElem_countOffsets`), they are valid offsets (`Lemmas.offsetsValid_countOffsets`), and for
 non-decreasing keys the bucket `s` is exactly the positions with the key `s`
-(`Lemmas.countOffsets_le_and_lt_iff`). Its kernel and the proofs are in `Tensor/Internal/CountOffsets*.lean`.
-`bucketCounts` and `bucketOffsets` of the counting sort above are not defined through it. -/
+(`Lemmas.countOffsets_le_and_lt_iff`). Its kernel and the proofs are in `Tensor/Internal/CountOffsets*.lean`; the
+counting sort of `bucket?` counts with the same kernel. -/
 
 /-- The offsets of the buckets of the positions `k < n` by the key `keys[k] < nBuckets`: entry `s` is the
 number of positions `k` with `keys[k] < s`. The keys need not be sorted; for non-decreasing keys the bucket

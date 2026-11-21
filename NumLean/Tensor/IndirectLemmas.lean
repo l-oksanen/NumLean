@@ -21,8 +21,8 @@ The theorems about `Tensor/Indirect.lean`, in the namespace `NumLean.Tensor.Lemm
 * `Ragged.mk?_eq_some`, `mk?_eq_none` and the segment lemmas of `Ragged` (`start_le_finish`,
   `finish_le_nValues`, `start_add_segmentLength`, `segment_data`, `segment_layout`,
   `segment_layout_apply`); the lemmas of the offsets are in `Tensor/LookupLemmas.lean`;
-* `Bucketed.mk?_eq_some`, `mk?_eq_none`, `sourceMap_get`, `getElem_gather`, and
-  `bucket?_eq_none_of_key_out_of_range`;
+* `Bucketed.mk?_eq_some`, `mk?_eq_none`, `sourceMap_get`, `stableSortOf_sourceMap`, `sourceMap_get_eq_sort`,
+  `getElem_gather`, and `bucket?_eq_none_iff`, `keys_of_bucket?_eq_some`;
 * `getElem_countOffsets`, `offsetsValid_countOffsets`,
   `getElem_countOffsets_last`, `lt_countOffsets_iff`, `countOffsets_le_and_lt_iff`, and along a stable sort of the keys
   (`StableSortOf`, `Tensor/Lookup.lean`) `lt_countOffsets_iff_of_sort`, `countOffsets_le_and_lt_iff_of_sort`.
@@ -82,8 +82,7 @@ end Scatter
 
 section Words
 
-/-- The entry `i` of a `UInt64` tensor is the word `i` of its data, read by `Buffer.getNat!` as `LookupMap`
-and `Bucketed` read their tables. -/
+/-- The entry `i` of a `UInt64` tensor is the word `i` of its data, read by `Buffer.getNat!`. -/
 theorem getNat!_data_eq {n : Nat} (t : UInt64^[n]) (i : Fin n) :
     t.data.getNat! i = t[i].toNat := by
   rw [getElem_eq_get]
@@ -150,7 +149,7 @@ end Ragged
 
 end Ragged
 
-/-! ## Stable bucketing of packed keys -/
+/-! ## Stable bucketing -/
 
 section Bucket
 
@@ -158,44 +157,73 @@ namespace Bucketed
 
 open NumLean.Tensor.Bucketed
 
+variable {nBuckets n : Nat}
+
+/-- Tables whose offsets are valid and that satisfy the certificate are accepted. -/
 @[simp]
-theorem mk?_eq_some (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64)
-    (h : Certificate nBuckets n keys permutation inverse offsets) :
-    mk? nBuckets n keys permutation inverse offsets =
+theorem mk?_eq_some (keys permutation inverse : IndexArray n) (offsets : Offsets nBuckets n)
+    (h : Certificate keys permutation inverse offsets) :
+    mk? nBuckets keys permutation inverse offsets.table =
       some { keys, permutation, inverse, offsets, valid := h } := by
-  simp [mk?, h]
+  unfold mk?
+  rw [Offsets.mk?_eq_some offsets.table offsets.valid offsets.getElem_last]
+  simp [h]
 
-@[simp]
-theorem mk?_eq_none (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64)
-    (h : ¬ Certificate nBuckets n keys permutation inverse offsets) :
-    mk? nBuckets n keys permutation inverse offsets = none := by
-  simp [mk?, h]
+/-- Tables that are not the tables of any certified offsets with this table are rejected. -/
+theorem mk?_eq_none (keys permutation inverse : IndexArray n) (offsets : IndexArray (nBuckets + 1))
+    (h : ¬ ∃ o : Offsets nBuckets n, o.table = offsets ∧ Certificate keys permutation inverse o) :
+    mk? nBuckets keys permutation inverse offsets = none := by
+  unfold mk?
+  split
+  · rename_i o ho
+    have hot : o.table = offsets := by
+      unfold Offsets.mk? at ho
+      split_ifs at ho
+      cases ho
+      rfl
+    have hn : ¬ Certificate keys permutation inverse o := fun hc => h ⟨o, hot, hc⟩
+    simp [hn]
+  · rfl
 
+/-- The source position at the sorted position `p` is entry `p` of the permutation. -/
 @[simp]
-theorem sourceMap_get (bucketed : Bucketed nBuckets n) (i : Fin n) :
-    (bucketed.sourceMap.get i).1 = sourceAt bucketed.permutation i :=
-  (IndexArray.Lemmas.getNat!_eq_getElem bucketed.permutation bucketed.valid.permutation_size i).symm
+theorem sourceMap_get (bucketed : Bucketed nBuckets n) (p : Fin n) :
+    (bucketed.sourceMap.get p).1 = bucketed.permutation[p] := rfl
+
+/-- The source map is a stable sort of the keys. -/
+theorem stableSortOf_sourceMap (bucketed : Bucketed nBuckets n) :
+    StableSortOf (fun i => bucketed.keys[i]) bucketed.sourceMap.get :=
+  bucketed.valid.stableSortOf
+
+/-- The source map is Mathlib's `Tuple.sort` of the keys. -/
+theorem sourceMap_get_eq_sort (bucketed : Bucketed nBuckets n) (p : Fin n) :
+    bucketed.sourceMap.get p = Tuple.sort (fun i => bucketed.keys[i]) p :=
+  StableSortOf.eq_sort (stableSortOf_sourceMap bucketed) p
 
 variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [HasDefaultFlatRepr K Ks] [TensorType Ks]
 
-/-- Reading a gathered bucket position reads its packed permutation source. -/
-theorem getElem_gather (bucketed : Bucketed nBuckets n) (xs : X^[n]) (i : Fin n) :
-    (bucketed.gather xs)[i] = xs[bucketed.sourceMap.get i] :=
-  Tensor.Lemmas.getElem_gather xs bucketed.sourceMap i
+/-- Entry `p` of the gathered values is the value at the source position of the sorted position `p`. -/
+theorem getElem_gather (bucketed : Bucketed nBuckets n) (xs : X^[n]) (p : Fin n) :
+    (bucketed.gather xs)[p] = xs[bucketed.sourceMap.get p] :=
+  Tensor.Lemmas.getElem_gather xs bucketed.sourceMap p
 
 end Bucketed
 
-/-- A source key outside the requested bucket range makes `bucket?` reject the input. -/
-theorem bucket?_eq_none_of_key_out_of_range (nBuckets : Nat) (keys : Buffer UInt64)
-    (i : Fin keys.size) (h : nBuckets ≤ keys.getNat! i) :
-    bucket? nBuckets keys = none := by
+/-- `bucket?` rejects the keys exactly when one of them is not below `nBuckets`. -/
+theorem bucket?_eq_none_iff {n : Nat} (nBuckets : Nat) (keys : IndexArray n) :
+    bucket? nBuckets keys = none ↔ ¬ keys.Bounded nBuckets := by
   unfold bucket?
-  split
-  · next hRange =>
-    exact False.elim ((Nat.not_lt_of_ge h) (hRange i))
-  · rfl
+  split <;> simp_all
+
+/-- The keys of the result of `bucket?` are its input. -/
+theorem keys_of_bucket?_eq_some {n nBuckets : Nat} {keys : IndexArray n} {bucketed : Bucketed nBuckets n}
+    (h : bucket? nBuckets keys = some bucketed) : bucketed.keys = keys := by
+  unfold bucket? at h
+  split at h
+  · cases h; rfl
+  · cases h
 
 /-! ### The counting step on an index array -/
 

@@ -16,9 +16,8 @@ along it are non-decreasing and equal entries keep their source order. It is wri
 definition is `Tensor.Internal.radixSortAt?_spec` (`Internal/RadixSortSpec.lean`).
 
 Every pass is one call of the stable bucket sort `Tensor.bucket?` (`Tensor/Indirect.lean`) on
-a `Buffer UInt64` of digit keys, so that the certificate of `Bucketed` (a permutation, sorted, stable) is
-checked by `bucket?`'s linear check once per pass; the kernel does not call the pieces of `bucket?`
-(`bucketCounts`, `bucketOffsets`, `bucketCursors`, `bucketMaps`) itself.
+a `Buffer UInt64` of digit keys wrapped as an `IndexArray` (`IndexArray.ofBuffer`, no copy); the certificate of
+`Bucketed` (a stable sort, `StableSortOf`) is the proof that `bucket?` carries.
 
 * **One pass** when `bound ≤ max (2 * n) (2 ^ 16)`: the digit of an entry is the entry, and the pass
   has `bound` buckets.
@@ -81,12 +80,12 @@ on words. -/
 def passBuckets (bound bits passes pass : Nat) : Nat :=
   if pass + 1 = passes then ((bound - 1) >>> (bits * pass)) + 1 else 1 <<< bits
 
-/-- The stable bucket order of `keys` as a lookup map, through `bucket?` (`none` where it
-rejects the keys). -/
+/-- The stable bucket order of `keys` as a lookup map, through `bucket?` on the keys wrapped as an
+`IndexArray` without a copy (`none` where it rejects the keys). -/
 def bucketPass (keys : Buffer UInt64) (hk : keys.size = n) (nBuckets : Nat) :
     Option (LookupMap n n) :=
-  match bucket? nBuckets keys with
-  | some bucketed => some (hk ▸ bucketed.sourceMap)
+  match bucket? nBuckets (IndexArray.ofBuffer keys hk) with
+  | some bucketed => some bucketed.sourceMap
   | none => none
 
 /-- The passes `pass, pass + 1, …` (`fuel` of them) of the radix sort, `perm` being the order after the

@@ -12,7 +12,7 @@ order and keeps the source order of equal keys. It is the specification of `radi
 loop in `Internal/RadixSort.lean`.
 
 * `stableSortOf_bucketPass`: the table returned by one `bucketPass` (one call of `bucket?`)
-  is a stable sort of the keys it was given, read from the certificate of `Bucketed`.
+  is a stable sort of the keys it was given (`Lemmas.Bucketed.stableSortOf_sourceMap`).
 * `sortPlan_spec`: the facts of the pass plan (`bits`, `passes`): at least one pass, the passes cover the
   bit length of `bound`, `bits ≤ 64`, and on the word path every shift is below the word size.
 * `getNat!_passDigits`: the digit law. Word `k` of the digit keys of pass `t` is
@@ -33,17 +33,6 @@ open NumLean.Tensor.Lemmas
 
 /-! ### The law of one `bucket?` pass -/
 
-/-- The `Bucketed` returned by `bucket?` has the input buffer as its `keys`. -/
-theorem bucket?_keys {nBuckets : Nat} {keys : Buffer UInt64} {bucketed : Bucketed nBuckets keys.size}
-    (h : bucket? nBuckets keys = some bucketed) : bucketed.keys = keys := by
-  unfold bucket? at h
-  split at h
-  · simp only [Bucketed.mkLinear?] at h
-    split at h
-    · cases h; rfl
-    · cases h
-  · cases h
-
 /-- One pass of the radix loop is a stable sort of the keys it was given: `sorted position ↦ source
 position`, the keys read by `getNat!`. -/
 theorem stableSortOf_bucketPass {n : Nat} (keys : Buffer UInt64) (hk : keys.size = n)
@@ -52,35 +41,10 @@ theorem stableSortOf_bucketPass {n : Nat} (keys : Buffer UInt64) (hk : keys.size
   unfold bucketPass at h
   split at h
   next bucketed hb =>
-    have hstep : step = hk ▸ bucketed.sourceMap := (Option.some.inj h).symm
-    have hget : ∀ p : Fin n, (step.get p).1 = bucketed.permutation.getNat! p := by
-      subst hstep
-      subst hk
-      intro p
-      exact (IndexArray.Lemmas.getNat!_eq_getElem bucketed.permutation
-        bucketed.valid.permutation_size p).symm
-    have hkeys := bucket?_keys hb
-    have hv := bucketed.valid
-    subst hk
-    refine ⟨fun p q hpq => ?_, fun p q hpq => ?_, fun p q hpq he => ?_⟩
-    · apply Fin.ext
-      have := congrArg Fin.val hpq
-      have h1 := hv.inverse_permutation p
-      have h2 := hv.inverse_permutation q
-      rw [hget, hget] at this
-      unfold Bucketed.sourceAt at h1 h2
-      rw [this] at h1
-      omega
-    · have := hv.sorted p q hpq
-      show keys.getNat! (step.get p).1 ≤ keys.getNat! (step.get q).1
-      rw [hget, hget]
-      simpa [Bucketed.keyAt, Bucketed.sourceAt, hkeys] using this
-    · have he' : keys.getNat! (step.get p).1 = keys.getNat! (step.get q).1 := he
-      rw [hget, hget] at he'
-      have := hv.stable p q hpq (by simpa [Bucketed.keyAt, Bucketed.sourceAt, hkeys] using he')
-      show (step.get p).1 < (step.get q).1
-      rw [hget, hget]
-      exact this
+    obtain rfl : bucketed.sourceMap = step := Option.some.inj h
+    have hkeys := keys_of_bucket?_eq_some hb
+    refine StableSortOf.congr (Bucketed.stableSortOf_sourceMap bucketed) fun i => ?_
+    rw [hkeys, IndexArray.Lemmas.getNat!_eq_getElem keys hk i]
   next => cases h
 
 /-! ### Reads of the radix loop -/

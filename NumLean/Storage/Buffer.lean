@@ -172,7 +172,7 @@ Sound because `Bytes.ltSizeDiv` has just checked `i < bs.size / n`: the `lcProof
   xs.getD i default
 
 /-- `getNat!` at run time: the body of `getBangImpl` at `UInt64`, with the conversion to `Nat`.
-Inlined, with the `UInt64` read written out here: inside the generic definitions of `Bucketed` the
+Inlined, with the `UInt64` read written out here: inside generic definitions the
 compiler does not specialise `get!`, and a call of it there is a call to the generic `getBangImpl`
 that boxes the `UInt64`.
 Sound for the reasons of `getBangImpl`. -/
@@ -182,8 +182,7 @@ Sound for the reasons of `getBangImpl`. -/
     (ureadElem bs (Bytes.unboxIndex i) lcProof : UInt64).toNat
   else 0
 
-/-- Element `i` of a packed `UInt64` array as a `Nat` (`0` out of bounds): the read of the keys,
-permutations and offsets of `Bucketed` (`Tensor/Indirect.lean`). -/
+/-- Element `i` of a packed `UInt64` array as a `Nat` (`0` out of bounds). -/
 @[implemented_by getNatBangImpl] def getNat! (xs : Buffer UInt64) (i : Nat) : Nat :=
   (xs.get! i).toNat
 
