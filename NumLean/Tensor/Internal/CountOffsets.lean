@@ -31,6 +31,8 @@ the total does not wrap (`toNat_get_countLoop`, `countOffsetsKernel_eq` in
 `CountOffsetsSpec.lean`). The dispatch (the choice of `μ` from `n + 1`, and one
 `withStorage` on the keys per output type) is `CountOffsetsDispatch.lean`.
 
+* `countOffsetsStore`: the two passes into a store of `μ`, shared with the counting sort `bucketKernel`
+  (`Tensor/Internal/Bucket/Kernels.lean`); `countOffsetsKernel` wraps it;
 * `countOffsetsFormula`: the meaning, `IndexArray.ofFn` of the counts, the cold branch of the size rule and
   the fallback of the kernel;
 * `countOffsetsArray`: the kernel at one output type on the store of the keys, as an array, with the fall back
@@ -99,21 +101,28 @@ def CountFit (nBuckets n : Nat) : Prop := nBuckets < USize.size ∧ n < USize.si
 instance (nBuckets n : Nat) : Decidable (CountFit nBuckets n) := by
   unfold CountFit; infer_instance
 
-/-- `countOffsets` on the keys `sk`, at the output entry type `μ`: the counting pass, then the prefix
-pass into an empty store of capacity `nBuckets + 1`, starting with `0`; `none` when a size does not fit a
-`USize` or the output does not have `nBuckets + 1` entries. -/
+/-- The offsets of the keys `sk` in a store of entry type `μ`: the counting pass (`countLoop`) into
+`nBuckets` counters, then the prefix pass (`prefixLoop`) into an empty store of capacity `nBuckets + 1`
+that starts with `0`. The sizes fit a `USize` (`hfit`). The counting of `countOffsetsKernel` and of the
+counting sort `bucketKernel` (`Tensor/Internal/Bucket/Kernels.lean`). -/
+@[specialize] def countOffsetsStore (μ : Type) [IndexInteger μ] {n : Nat} (sk : Store ι)
+    (hk : size sk = n) (nBuckets : Nat) (hfit : CountFit nBuckets n) : Store μ :=
+  have hn : (n.toUSize).toNat ≤ size sk := by
+    rw [USize.toNat_toUSize_of_lt _ hfit.2, hk]
+  let counts := countLoop sk n.toUSize hn nBuckets nBuckets.toUSize (USize.toNat_toUSize_of_lt _ hfit.1)
+    (Buffer.replicate nBuckets (0 : UInt64)) (Buffer.Lemmas.size_replicate _ _) 0
+  have hm : (nBuckets.toUSize).toNat ≤ counts.1.size := by
+    rw [USize.toNat_toUSize_of_lt _ hfit.1, counts.2]
+  prefixLoop counts.1 nBuckets.toUSize hm 0 0
+    (push (emptyWithCapacity (ι := μ) (nBuckets + 1)) (ofNatUSize 0 0))
+    (by rw [size_push, size_emptyWithCapacity]; rfl)
+
+/-- `countOffsets` on the keys `sk`, at the output entry type `μ`: `countOffsetsStore`, wrapped; `none`
+when a size does not fit a `USize` or the output does not have `nBuckets + 1` entries. -/
 @[specialize] def countOffsetsKernel (μ : Type) [IndexInteger μ] {n : Nat} (sk : Store ι)
     (hk : size sk = n) (nBuckets : Nat) : Option (IndexArray.Storage (nBuckets + 1)) :=
   if hfit : CountFit nBuckets n then
-    have hn : (n.toUSize).toNat ≤ size sk := by
-      rw [USize.toNat_toUSize_of_lt _ hfit.2, hk]
-    let counts := countLoop sk n.toUSize hn nBuckets nBuckets.toUSize (USize.toNat_toUSize_of_lt _ hfit.1) (Buffer.replicate nBuckets (0 : UInt64))
-      (Buffer.Lemmas.size_replicate _ _) 0
-    have hm : (nBuckets.toUSize).toNat ≤ counts.1.size := by
-      rw [USize.toNat_toUSize_of_lt _ hfit.1, counts.2]
-    let out := prefixLoop counts.1 nBuckets.toUSize hm 0 0
-      (push (emptyWithCapacity (ι := μ) (nBuckets + 1)) (ofNatUSize 0 0))
-      (by rw [size_push, size_emptyWithCapacity]; rfl)
+    let out := countOffsetsStore μ sk hk nBuckets hfit
     if h : size out = nBuckets + 1 then some (wrap out h) else none
   else
     none

@@ -28,6 +28,8 @@ the list of the values of the output store (`IndexInteger.toList`):
   the output entry type holds them, the output is the running totals of the counters;
 * `sum_card_filter_eq_card_filter_lt`: the numbers of keys `i`, `i < t`, add up to the number of keys below
   `t`;
+* `toList_countOffsetsStore`: on the store of the keys of `keys`, all below `nBuckets`, the store that
+  `countOffsetsStore` builds holds the count of the keys below each segment;
 * `countOffsetsKernel_eq`: on the store of the keys of `keys`, all below `nBuckets`, a result of
   `countOffsetsKernel` is the count of the keys below each segment, the body of `countOffsetsFormula`.
 -/
@@ -210,6 +212,68 @@ theorem sum_card_filter_eq_card_filter_lt {n : Nat} (f : Fin n → Nat) (t : Nat
   · intro e; exact ⟨by omega, e⟩
   · exact fun h => h.2
 
+/-- **The offsets in a store.** On the store `sk` of the keys `keys` (linked by `hlk`), all below `nBuckets`,
+`countOffsetsStore` holds the count of the keys below each segment: entry `t ≤ nBuckets` is the number of
+positions `k` with `keys[k] < t`. `μ` holds the values up to `n` (`hμ`). -/
+theorem toList_countOffsetsStore (μ : Type) [IndexInteger μ] {n : Nat} (keys : IndexArray n)
+    (sk : Store ι) (hk : size sk = n) (hlk : Quot.mk _ (wrap sk hk) = keys) (nBuckets : Nat)
+    (h : keys.Bounded nBuckets) (hμ : ∀ v, v < n + 1 → toNat (ofNatUSize v v.toUSize : μ) = v)
+    (hfit : CountFit nBuckets n) :
+    toList (countOffsetsStore μ sk hk nBuckets hfit) =
+      (List.range (nBuckets + 1)).map fun t => (Finset.univ.filter fun k : Fin n => keys[k] < t).card := by
+  unfold countOffsetsStore
+  have hn := hfit.2
+  have hnu : n.toUSize.toNat = n := USize.toNat_toUSize_of_lt _ hn
+  have hsu : nBuckets.toUSize.toNat = nBuckets := USize.toNat_toUSize_of_lt _ hfit.1
+  have hn' : n.toUSize.toNat ≤ size sk := by rw [hnu, hk]
+  set cl := countLoop sk n.toUSize hn' nBuckets nBuckets.toUSize hsu (Buffer.replicate nBuckets 0)
+    (Buffer.Lemmas.size_replicate _ _) 0 with hcl
+  have hm' : nBuckets.toUSize.toNat ≤ cl.1.size := by rw [hsu, cl.2]
+  -- the keys of the store are those of `keys`
+  have hkey : ∀ (j : Nat) (hj : j < n) (hj' : j.toUSize.toNat < size sk),
+      toNat (uget sk j.toUSize hj') = keys[(⟨j, hj⟩ : Fin n)] := by
+    intro j hj hj'
+    rw [toNat_uget_eq_entry hlk j.toUSize hj']
+    congr 1
+    exact Fin.ext (USize.toNat_toUSize_of_lt _ (Nat.lt_trans hj hn))
+  have hkeys : ∀ (j : USize) (hj : j.toNat < size sk), j.toNat < n.toUSize.toNat →
+      toNat (uget sk j hj) < nBuckets := by
+    intro j hj _
+    rw [toNat_uget_eq_entry hlk j hj]
+    exact h _
+  -- the counter `s` is the number of keys `s`
+  let C : Nat → Nat := fun s => (Finset.univ.filter fun k : Fin n => keys[k] = s).card
+  have hC : ∀ (s : Nat) (hs : s < nBuckets.toUSize.toNat),
+      (cl.1.get s (by rw [cl.2]; omega)).toNat = C s := by
+    intro s hs
+    rw [hcl, toNat_get_countLoop sk n.toUSize hn' nBuckets nBuckets.toUSize hsu hkeys s (by omega)]
+    refine Finset.card_bij (fun j _ => ⟨j.1, by omega⟩) ?_ ?_ ?_
+    · intro j hj
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj ⊢
+      rw [← hkey j.1 (by omega)]
+      exact hj
+    · intro j _ j' _ e
+      exact Fin.ext (by simpa using congrArg Fin.val e)
+    · intro j hj
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj
+      refine ⟨⟨j.1, by omega⟩, ?_, rfl⟩
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+      rw [hkey j.1 j.2]
+      exact hj
+  have hsum : ∀ t, ∑ i ∈ Finset.Ico 0 t, C i = (Finset.univ.filter fun k : Fin n => keys[k] < t).card :=
+    fun t => by rw [← Finset.range_eq_Ico]; exact sum_card_filter_eq_card_filter_lt _ t
+  have htot : ∑ i ∈ Finset.range nBuckets.toUSize.toNat, C i ≤ n := by
+    rw [hsu, Finset.range_eq_Ico, hsum]
+    exact (Finset.card_le_univ _).trans_eq (Fintype.card_fin n)
+  have h0 : toNat (ofNatUSize 0 0 : μ) = 0 := hμ 0 (Nat.succ_pos _)
+  -- the output is the running totals of the counters
+  rw [toList_prefixLoop_of_le cl.1 nBuckets.toUSize hm' C hC n hn hμ htot
+    (push (emptyWithCapacity (ι := μ) (nBuckets + 1)) (ofNatUSize 0 0))
+    (by rw [size_push, size_emptyWithCapacity]; rfl)
+    (by rw [toList_push, toList_emptyWithCapacity, h0, List.nil_append]), hsu]
+  refine List.map_congr_left fun t _ => ?_
+  rw [Finset.range_eq_Ico, hsum]
+
 /-- On the store of the keys `keys`, all below `nBuckets`, a result of `countOffsetsKernel` is the count of
 the keys below each segment: entry `s` is the number of positions `k` with `keys[k] < s`, the body of
 `countOffsetsFormula`. `μ` holds the values up to `n` (`hμ`: `toNat_ofNatUSize_uint32` for
@@ -232,59 +296,10 @@ theorem countOffsetsKernel_eq (μ : Type) [IndexInteger μ] {n : Nat} (keys : In
       refine Quot.sound fun i => ?_
       rw [IndexArray.Storage.get_ofFn,
         get_wrap_eq_toNat_uget_of_lt _ hsize i (by have := i.2; have := hfit.1; omega)]
-      have hn := hfit.2
-      have hnu : n.toUSize.toNat = n := USize.toNat_toUSize_of_lt _ hn
-      have hsu : nBuckets.toUSize.toNat = nBuckets := USize.toNat_toUSize_of_lt _ hfit.1
       have hiu : i.1.toUSize.toNat = i.1 :=
         USize.toNat_toUSize_of_lt _ (by have := i.2; have := hfit.1; omega)
-      have hn' : n.toUSize.toNat ≤ size sk := by rw [hnu, hk]
-      set cl := countLoop sk n.toUSize hn' nBuckets nBuckets.toUSize hsu (Buffer.replicate nBuckets 0)
-        (Buffer.Lemmas.size_replicate _ _) 0 with hcl
-      have hm' : nBuckets.toUSize.toNat ≤ cl.1.size := by rw [hsu, cl.2]
-      -- the keys of the store are those of `keys`
-      have hkey : ∀ (j : Nat) (hj : j < n) (hj' : j.toUSize.toNat < size sk),
-          toNat (uget sk j.toUSize hj') = keys[(⟨j, hj⟩ : Fin n)] := by
-        intro j hj hj'
-        rw [toNat_uget_eq_entry hlk j.toUSize hj']
-        congr 1
-        exact Fin.ext (USize.toNat_toUSize_of_lt _ (Nat.lt_trans hj hn))
-      have hkeys : ∀ (j : USize) (hj : j.toNat < size sk), j.toNat < n.toUSize.toNat →
-          toNat (uget sk j hj) < nBuckets := by
-        intro j hj _
-        rw [toNat_uget_eq_entry hlk j hj]
-        exact h _
-      -- the counter `s` is the number of keys `s`
-      let C : Nat → Nat := fun s => (Finset.univ.filter fun k : Fin n => keys[k] = s).card
-      have hC : ∀ (s : Nat) (hs : s < nBuckets.toUSize.toNat),
-          (cl.1.get s (by rw [cl.2]; omega)).toNat = C s := by
-        intro s hs
-        rw [hcl, toNat_get_countLoop sk n.toUSize hn' nBuckets nBuckets.toUSize hsu hkeys s (by omega)]
-        refine Finset.card_bij (fun j _ => ⟨j.1, by omega⟩) ?_ ?_ ?_
-        · intro j hj
-          simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj ⊢
-          rw [← hkey j.1 (by omega)]
-          exact hj
-        · intro j _ j' _ e
-          exact Fin.ext (by simpa using congrArg Fin.val e)
-        · intro j hj
-          simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj
-          refine ⟨⟨j.1, by omega⟩, ?_, rfl⟩
-          simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-          rw [hkey j.1 j.2]
-          exact hj
-      have hsum : ∀ t, ∑ i ∈ Finset.Ico 0 t, C i = (Finset.univ.filter fun k : Fin n => keys[k] < t).card :=
-        fun t => by rw [← Finset.range_eq_Ico]; exact sum_card_filter_eq_card_filter_lt _ t
-      have htot : ∑ i ∈ Finset.range nBuckets.toUSize.toNat, C i ≤ n := by
-        rw [hsu, Finset.range_eq_Ico, hsum]
-        exact (Finset.card_le_univ _).trans_eq (Fintype.card_fin n)
-      have h0 : toNat (ofNatUSize 0 0 : μ) = 0 := hμ 0 (Nat.succ_pos _)
-      -- the output is the running totals of the counters
-      have hL := toList_prefixLoop_of_le cl.1 nBuckets.toUSize hm' C hC n hn hμ htot
-        (push (emptyWithCapacity (ι := μ) (nBuckets + 1)) (ofNatUSize 0 0))
-        (by rw [size_push, size_emptyWithCapacity]; rfl)
-        (by rw [toList_push, toList_emptyWithCapacity, h0, List.nil_append])
-      rw [← getElem_toList, List.getElem_of_eq hL, List.getElem_map, List.getElem_range, hiu,
-        Finset.range_eq_Ico, hsum]
+      rw [← getElem_toList, List.getElem_of_eq (toList_countOffsetsStore μ keys sk hk hlk nBuckets h hμ hfit),
+        List.getElem_map, List.getElem_range, hiu]
     · exact absurd hr (by simp)
   · exact absurd hr (by simp)
 

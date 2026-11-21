@@ -21,7 +21,8 @@ The kernel proofs of `Storage/Internal/IndexArray/` use only these statements.
 * `toNat_toUSize_lt_size`, `toNat_toUSize_lt_size_of_lt`: the position `k.toUSize` of a position below a
   range of the store is a position of the store;
 * `toNat_uget_push_lt`, `toNat_uget_push_size`: reading a pushed store, in values;
-* `size_pushAt`: the size after `pushAt` (which is `push`, `pushAt_eq`).
+* `size_pushAt`: the size after `pushAt` (which is `push`, `pushAt_eq`);
+* `get_wrap_eq_getElem_toList`, `toList_uset`: the values of a wrapped store, and of a store written in place.
 -/
 
 @[expose] public section
@@ -261,6 +262,32 @@ theorem getElem_toList_wrap (s : Store ι) (i : Nat) (hi : i < (toList s).length
 theorem getElem_toList (s : Store ι) (k : USize) (hk : k.toNat < size s) :
     (toList s)[k.toNat]'(by simpa using hk) = toNat (uget s k hk) := by
   rw [getElem_toList_wrap, toNat_uget]
+
+/-- Entry `i` of a wrapped store is entry `i` of the list of its values. -/
+theorem get_wrap_eq_getElem_toList (s : Store ι) {m : Nat} (h : size s = m) (i : Fin m) :
+    (wrap s h).get i = (toList s)[i.1]'(by rw [length_toList, h]; exact i.2) := by
+  subst h
+  rw [getElem_toList_wrap]
+
+/-- Writing `x` at the position `k` sets entry `k` of the values to the value of `x`, if the size of the store
+fits a `USize` (`uget_uset` reads at `USize` positions). -/
+theorem toList_uset (s : Store ι) (k : USize) (hk : k.toNat < size s) (x : ι) (hs : size s < USize.size) :
+    toList (uset s k hk x) = (toList s).set k.toNat (toNat x) := by
+  apply List.ext_getElem
+  · simp [size_uset]
+  · intro i h1 h2
+    have hi : i < size s := by simpa using h2
+    have hiu : i.toUSize.toNat = i := USize.toNat_toUSize_of_lt _ (by omega)
+    have e1 := getElem_toList (uset s k hk x) i.toUSize (by rw [size_uset, hiu]; exact hi)
+    have e2 := getElem_toList s i.toUSize (by rw [hiu]; exact hi)
+    simp only [hiu] at e1 e2
+    rw [e1, uget_uset, List.getElem_set]
+    by_cases h : i.toUSize = k
+    · have : k.toNat = i := by rw [← h, hiu]
+      simp [h, this]
+    · have : k.toNat ≠ i := fun e => h (USize.toNat_inj.mp (by rw [hiu, e]))
+      simp only [h, this, ite_false]
+      exact e2.symm
 
 /-- An empty store has no entries. -/
 @[simp] theorem toList_emptyWithCapacity (c : Nat) : toList (emptyWithCapacity (ι := ι) c) = [] :=
