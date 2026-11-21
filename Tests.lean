@@ -123,6 +123,7 @@ public import Tests.Kernel.Run.InPlace
 public import Tests.Kernel.Run.MultiOut
 public import Tests.Kernel.Run.Fresh
 public import Tests.Kernel.Run.Built
+public import Tests.Kernel.Run.StoreArr
 public import Tests.Kernel.Run.OutWidth
 public import Tests.Kernel.Run.IntBuffers
 public import Tests.Kernel.Run.Solver

@@ -3,6 +3,7 @@ module
 public import NumLean.Kernel.Run.InPlace
 public import NumLean.Kernel.Run.TensorLemmas
 public import NumLean.Kernel.IR.LoadsLemmas
+public import NumLean.SmallTensor.ConvertLemmas
 
 /-!
 # Rules for launches that store into a buffer they read
@@ -10,6 +11,10 @@ public import NumLean.Kernel.IR.LoadsLemmas
 **The launches** (`Kernel.Lemmas`): `runInPlace_eq`, `getElem_runInPlace`, `runAllInPlace_eq`,
 `getElem_runAllInPlace`: an entry of the result of an in-place launch is `Stores.run` of the stores of the launch
 from the contents of the buffer (or of the given tensor) before the launch, in every instance.
+
+**Small arrays** (`Kernel.runInPlaceArr`): `Kernel.Lemmas.runInPlaceArr_eq`, `runInPlaceArr_eq_run`,
+`getFlat_runInPlaceArr`, `getFlat_runInPlaceArr_of_store` (the scalar `c` of the element `i` is the scalar
+`s.numel * i + c` of the storage: `Lemmas.getFlat_getElem_ofFlat`).
 
 **The proposition, from the steps.**
 
@@ -373,6 +378,73 @@ theorem Kernel.Lemmas.getElem_runAllInPlace (k : Kernel) (params : Env R k.sig.p
       = Stores.run (OutDecl.sizes ins ds)[j.val] (k.outStores params (Ins.views k.sig.bufs ins) gdims j.val)
           (initFn ((OutDecl.outs ins ds inits).get j)) i.val := by
   rw [runAllInPlace_eq, Kernel.Lemmas.get_evalAll, Kernel.Lemmas.getElem_evalTensorAt]
+
+/-! ### An update in place of a tensor of small arrays -/
+
+/-- The scalar `c` of the element `i` is inside the flat storage of `m` elements of `w` scalars. -/
+theorem Lemmas.scalarPos_lt {w m i c : Nat} (hi : i < m) (hc : c < w) : w * i + c < m * w := by
+  rw [Nat.mul_comm w i]
+  exact Nat.mul_add_lt_mul_of_lt_of_lt_right hi hc
+
+omit [ROps R] [KernelOps R] in
+/-- **The scalar `c` of the element `i` of a tensor of small arrays over a flat storage** is the scalar
+`s.numel * i + c` of the storage. -/
+theorem Lemmas.getFlat_getElem_ofFlat {m : Nat} {r : Rank} {s : Shape r} (t : Tensor R (Fin (m * s.numel)))
+    (i : Fin m) (c : Fin s.numel) :
+    SmallTensor.getFlat (Tensor.ofFlat t : Tensor (SmallTensor R s) (Fin m))[i] c
+      = t[(⟨s.numel * i.val + c.val, Lemmas.scalarPos_lt i.isLt c.isLt⟩ : Fin (m * s.numel))] := by
+  show (Tensor.ofFlat t : Tensor (SmallTensor R s) (Fin m))[i][SmallTensor.unflatten c] = _
+  rw [SmallTensor.Lemmas.get_getElem_eq_array_get, Tensor.Lemmas.getElem_fin_eq_getElem_nat]
+  refine (Tensor.Lemmas.get_data_eq_getElem_flat (Tensor.ofFlat t : Tensor (SmallTensor R s) (Fin m)) _ _).trans ?_
+  exact Tensor.Lemmas.getElem_nat_congr t (by rw [Nat.mul_comm]; rfl) _ _
+
+/-- The update in place of a tensor of small arrays computes the reference from the flat storage of the buffer,
+in every instance. -/
+theorem Kernel.Lemmas.runInPlaceArr_eq (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) {r : Rank} {s : Shape r} (j : Var k.sig.bufs (.arr s))
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims ((ins.get j).size * s.numel))
+    (hs : k.InPlaceW params (Ins.views k.sig.bufs ins) gdims s.numel j.idx ((ins.get j).size * s.numel)) :
+    k.runInPlaceArr params ins gdims j h hs = Tensor.ofFlat (k.evalTensor params ins gdims (ins.get j).flat) :=
+  (KernelOps.runInPlaceArr k params ins gdims j h hs).2
+
+/-- **The update in place of a tensor of small arrays is the launch from its flat storage**, read as small
+arrays again: a theorem about `Kernel.run` is one about `Kernel.runInPlaceArr`. -/
+theorem Kernel.Lemmas.runInPlaceArr_eq_run (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) {r : Rank} {s : Shape r} (j : Var k.sig.bufs (.arr s))
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims ((ins.get j).size * s.numel))
+    (hs : k.InPlaceW params (Ins.views k.sig.bufs ins) gdims s.numel j.idx ((ins.get j).size * s.numel)) :
+    k.runInPlaceArr params ins gdims j h hs = Tensor.ofFlat (k.run params ins gdims (ins.get j).flat h) := by
+  rw [runInPlaceArr_eq]
+  exact congrArg Tensor.ofFlat (KernelOps.run_eq k params ins gdims _ h).symm
+
+/-- **A scalar of an element of an update in place of a tensor of small arrays**: the stores of the launch to
+its first output in the sequential order, from the flat storage of the buffer before the launch, at the scalar
+`s.numel * i + c`. -/
+theorem Kernel.Lemmas.getFlat_runInPlaceArr (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) {r : Rank} {s : Shape r} (j : Var k.sig.bufs (.arr s))
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims ((ins.get j).size * s.numel))
+    (hs : k.InPlaceW params (Ins.views k.sig.bufs ins) gdims s.numel j.idx ((ins.get j).size * s.numel))
+    (i : Fin (ins.get j).size) (c : Fin s.numel) :
+    SmallTensor.getFlat (k.runInPlaceArr params ins gdims j h hs)[i] c
+      = Stores.run ((ins.get j).size * s.numel) (k.outStores params (Ins.views k.sig.bufs ins) gdims 0)
+          (initFn (ins.get j).flat) (s.numel * i.val + c.val) := by
+  rw [runInPlaceArr_eq, Lemmas.getFlat_getElem_ofFlat, ← Kernel.Lemmas.evalTensorAt_zero,
+    Kernel.Lemmas.getElem_evalTensorAt]
+
+/-- **A scalar of an element of an update in place of a tensor of small arrays, at a destination**: a store of
+the launch to the scalar `s.numel * i + c` of the storage gives the scalar `c` of the element `i`. -/
+theorem Kernel.Lemmas.getFlat_runInPlaceArr_of_store (k : Kernel) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) {r : Rank} {s : Shape r} (j : Var k.sig.bufs (.arr s))
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims ((ins.get j).size * s.numel))
+    (hs : k.InPlaceW params (Ins.views k.sig.bufs ins) gdims s.numel j.idx ((ins.get j).size * s.numel))
+    (i : Fin (ins.get j).size) (c : Fin s.numel) (x : R)
+    (hw : (((s.numel * i.val + c.val : Nat) : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0) :
+    SmallTensor.getFlat (k.runInPlaceArr params ins gdims j h hs)[i] c = x := by
+  rw [getFlat_runInPlaceArr]
+  exact Stores.Lemmas.run_eq_writer h.2 _ hw
+    ⟨Int.natCast_nonneg _, by
+      show ((s.numel * i.val + c.val : Nat) : Int) < (((ins.get j).size * s.numel : Nat) : Int)
+      exact_mod_cast Lemmas.scalarPos_lt i.isLt c.isLt⟩
 
 end Tensor
 

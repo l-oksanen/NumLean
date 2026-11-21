@@ -11,6 +11,7 @@ public import NumLean.Kernel.Run.Internal.ElemKernelInPlace
 public import NumLean.Kernel.Run.Internal.GroupState
 public import NumLean.Kernel.Run.Internal.SharedLemmas
 public import NumLean.Kernel.Run.Internal.StoreKernel
+public import NumLean.Kernel.Run.Internal.StoreKernelT
 public import NumLean.Kernel.Run.Internal.Stores
 public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Run.LayoutLemmas
@@ -19,6 +20,10 @@ public import NumLean.Kernel.Run.StoreKernel
 public import NumLean.Kernel.Run.StoreKernel.Run
 public import NumLean.Kernel.Run.StoreKernel.RunLemmas
 public import NumLean.Kernel.Run.StoreKernelLemmas
+public import NumLean.Kernel.Run.StoreKernelT
+public import NumLean.Kernel.Run.StoreKernelT.Run
+public import NumLean.Kernel.Run.StoreKernelT.RunLemmas
+public import NumLean.Kernel.Run.StoreKernelTLemmas
 public import NumLean.Kernel.Run.Stores
 public import NumLean.Kernel.Run.StoresLemmas
 public import NumLean.Kernel.Run.Tensor
@@ -31,4 +36,8 @@ The inputs of a launch (`AnyBuf`, `Ins`: NumLean tensors as buffers), lists of s
 (`Stores`), and the launch itself: `Kernel.evalTensor` (the reference), `Kernel.Independent` (the proposition a
 launch demands), the class `KernelOps` and `Kernel.run`, `Kernel.runAll`; and the launch of a per-element kernel
 as a launch of its kernel (`ElemKernel.runFlat`, with its independence proved once).
+
+A launch into a fresh output is `Kernel.runNew`; a launch with a kernel object built once is `Kernel.built`
+(`StoreKernel.runWith`, `ElemKernel.runWith`, …); store kernels are `StoreKernel` (reals) and `StoreKernelT out`
+(any element type, with the update in place of a tensor of small arrays, `Kernel.runInPlaceArr`).
 -/

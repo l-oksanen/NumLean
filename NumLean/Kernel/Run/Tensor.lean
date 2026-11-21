@@ -24,6 +24,10 @@ components (`Write.scalarsAt`).
   under the proposition that every work item loads from it only where nobody stores, or at its own destination
   before it stores there (`Stmt.Loads`, `IR/Loads.lean`). No expression reads an output: the kernel is the one
   that `Kernel.run` takes, with the buffer as an input and as the initial contents;
+* `Kernel.InPlaceW`, `Kernel.runInPlaceArr`: **an update in place of a tensor of small arrays**. The input
+  buffer is a buffer of elements of `w` scalars, and the load of the element `i` reads the scalars `w i + c` of
+  the storage: each of them is subject to the condition of `Kernel.InPlace` (`InPlaceLoadW`, `FreeLoadW`,
+  `Prog.InPlaceW`);
 * `Kernel.InPlaceAt`, `Kernel.InPlaceAll`, `OutDecl`, `Kernel.runAllInPlace`: **the update in place for every
   output**. Each output is declared (`OutDecl`) to be a tensor of its own or the storage of an input buffer;
   `Kernel.InPlaceAt … o j m` is `Kernel.InPlace` for the output number `o` in place of the output `0`
@@ -266,6 +270,71 @@ def Kernel.InPlaceAt (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k
     k.body.InPlaceAt k.lsize gdims params bufs g o j m ((k.outStores params bufs gdims o).map Prod.fst) ()
       k.initState
 
+/-! ### Storing into a buffer of small arrays that the launch reads
+
+The same three definitions for an input buffer whose elements are `w` scalars each (a buffer of `real[n]`,
+`w = n`; of small arrays of the shape `s`, `w = s.numel`): the load of the element `i` of the buffer reads the
+scalars `w i, …, w i + w - 1` of its storage, and each of them is subject to the condition of `InPlaceLoad`. For
+`w = 1` these are the definitions above. -/
+
+/-- **The load of the element `i` of a buffer of elements of `w` scalars touches no destination**: when the
+buffer is the input number `j`, the storage of an output of `m` scalars, none of the scalars `w i + c` of the
+element inside the output is in `dests`. -/
+def FreeLoadW (w j m : Nat) (dests : List Int) {Δ : List Ty} {σ : Ty} (b : Var Δ σ) (i : Int) : Prop :=
+  b.idx = j → ∀ c : Nat, c < w → Stores.InB m ((w : Int) * i + (c : Int)) → (w : Int) * i + (c : Int) ∉ dests
+
+/-- **The condition of a load when the input buffer number `j`, of elements of `w` scalars, is the storage of
+the output** of `m` scalars: `InPlaceLoad` for each of the `w` scalars of the element loaded. A scalar of the
+element at a location that some store of the launch goes to must be at a destination of the work item's own
+stores of this step, which it has not issued yet. -/
+def InPlaceLoadW (shared : List Ty) (w j m : Nat) (dests own : List Int) (ws : List (Write R (shared ++ S.outs)))
+    {σ : Ty} (b : Var (shared ++ S.bufs) σ) (i : Int) : Prop :=
+  b.idx = shared.length + j → ∀ c : Nat, c < w → Stores.InB m ((w : Int) * i + (c : Int)) →
+    (w : Int) * i + (c : Int) ∈ dests →
+      (w : Int) * i + (c : Int) ∈ own ∧ (w : Int) * i + (c : Int) ∉ Write.outDests (Write.toOuts (S := S) ws)
+
+/-- **In every step of the run of a group, the loads from the input buffer number `j`, of elements of `w`
+scalars, are compatible with storing into it**: `Prog.InPlace` with the condition `InPlaceLoadW` on a load. -/
+def Prog.InPlaceW (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+    (w j m : Nat) (dests : List Int) :
+    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ → Prop
+  | _, _, .skip, _, _ => True
+  | _, _, .seq a b, δ, st =>
+    a.InPlaceW lsize gdims params bufs g w j m dests δ st ∧
+      b.InPlaceW lsize gdims params bufs g w j m dests δ (a.eval lsize gdims params bufs g δ st)
+  | _, _, .step s, δ, st =>
+    ∀ lid : Fin lsize,
+      s.Loads (fun ws {_} b i => InPlaceLoadW (S := S) shared w j m dests
+          (Write.outDests (Write.toOuts (S := S) (s.writes (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid])))
+          ws b i)
+        (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid] []
+  | _, _, .letMut e rest, δ, st =>
+    (∀ lid : Fin lsize,
+      e.Loads (fun {_} b i => InPlaceLoadW (R := R) (S := S) shared w j m dests [] [] b i)
+        (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]) ∧
+    rest.InPlaceW lsize gdims params bufs g w j m dests δ
+      { st with pv := Vector.ofFn fun lid : Fin lsize =>
+          (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
+  | _, _, .forRange lo hi body, δ, st =>
+    let l : Int := lo.eval (uctx gdims params bufs g δ) ()
+    let h : Int := hi.eval (uctx gdims params bufs g δ) ()
+    lo.Loads (fun {_} b i => FreeLoadW w j m dests b i) (uctx gdims params bufs g δ) () ∧
+    hi.Loads (fun {_} b i => FreeLoadW w j m dests b i) (uctx gdims params bufs g δ) () ∧
+    ∀ k : Nat, k < (h - l).toNat →
+      body.InPlaceW lsize gdims params bufs g w j m dests (l + k, δ)
+        (forLoop l k (fun i st => body.eval lsize gdims params bufs g (i, δ) st) st)
+
+/-- **The launch may store into its input buffer number `j`, a buffer of elements of `w` scalars** (an update
+in place of an output of `m` scalars: a tensor of small arrays): every work item loads from that buffer only
+elements none of whose scalars a store of the launch goes to, or whose scalars that some store goes to are
+destinations of its own stores of the step, before it issues them. It is the proposition that
+`Kernel.runInPlaceArr` demands, next to independence; for `w = 1` it is `Kernel.InPlace`. -/
+def Kernel.InPlaceW (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat)
+    (w j m : Nat) : Prop :=
+  ∀ g, g < axesSize gdims →
+    k.body.InPlaceW k.lsize gdims params bufs g w j m ((k.outStores params bufs gdims 0).map Prod.fst) ()
+      k.initState
+
 end Eval
 
 section Tensor
@@ -384,10 +453,12 @@ def Kernel.InPlaceAll (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.
 /-- Running work-group programs on the tensors of `R`. Every instance computes the reference (`run_eq`,
 `runAll_eq`).
 
-The fields `runNew` and `runAllNew` (a launch into fresh outputs) hold the result together with its law (a
-subtype), so that they have default values in terms of `run` and `runAll` from tensors of zeros: an instance
-that does not give them keeps compiling and pays one fill per output. An instance that gives its own `runNew` (an
-allocation without contents) gives the proof with it, `⟨result, proof⟩`. A subtype is its value at run time. -/
+The fields `runNew` and `runAllNew` (a launch into fresh outputs) and `runInPlaceArr` (an update in place of a
+tensor of small arrays) hold the result together with its law (a subtype), so that they have default values in
+terms of `run` and `runAll`: an instance that does not give them keeps compiling, and pays one fill per fresh
+output and one copy of the buffer updated. An instance that gives its own `runNew` (an allocation without
+contents) or `runInPlaceArr` (the stores into the one buffer) gives the proof with it, `⟨result, proof⟩`. A
+subtype is its value at run time. -/
 class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   run (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) {m : Nat}
@@ -423,6 +494,18 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
     (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
     (hs : k.InPlaceAll params ins gdims ds) :
     runAllInPlace k params ins gdims ds inits h hs = k.evalAll params ins gdims (OutDecl.outs ins ds inits)
+  /-- The launch that stores into its input buffer `j` of small arrays: an update in place of a tensor of
+  small arrays, with its law. The result is the reference from the flat storage of the buffer, read as small
+  arrays again. The default is `run` from the storage of the buffer (which a backend copies, since the launch
+  also reads it); a backend that stores into the one buffer gives its own. -/
+  runInPlaceArr (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    {r : Rank} {s : Shape r} (j : Var k.sig.bufs (.arr s))
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims ((ins.get j).size * s.numel))
+    (_hs : k.InPlaceW params (Ins.views k.sig.bufs ins) gdims s.numel j.idx ((ins.get j).size * s.numel)) :
+    { t : Tensor (SmallTensor R s) (Fin (ins.get j).size) //
+      t = Tensor.ofFlat (k.evalTensor params ins gdims (ins.get j).flat) } :=
+    ⟨Tensor.ofFlat (run k params ins gdims (ins.get j).flat h),
+      congrArg Tensor.ofFlat (run_eq k params ins gdims (ins.get j).flat h)⟩
   /-- The launch into a fresh output of `m` scalars, without initial contents, with its law: the result is the
   reference from the tensor of zeros. A backend allocates the output and may leave it uninitialised where it
   knows that the launch stores to every location. The default is `run` from `Tensor.replicate 0` (one fill). -/
@@ -448,6 +531,7 @@ instance (priority := low) instKernelOpsDefault : KernelOps R where
   runAll_eq _ _ _ _ _ _ _ := rfl
   runAllInPlace k params ins gdims ds inits _ _ := k.evalAll params ins gdims (OutDecl.outs ins ds inits)
   runAllInPlace_eq _ _ _ _ _ _ _ _ := rfl
+  runInPlaceArr k params ins gdims _ _ j _ _ := ⟨Tensor.ofFlat (k.evalTensor params ins gdims (ins.get j).flat), rfl⟩
   runNew k params ins gdims _ _ := ⟨k.evalTensor params ins gdims (Tensor.replicate 0), rfl⟩
   runAllNew k params ins gdims ms _ := ⟨k.evalAll params ins gdims (Outs.zeros ms), rfl⟩
 
@@ -513,6 +597,20 @@ def Kernel.runInPlace [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (
     (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) :
     Tensor R (Fin (ins.get j).size) :=
   KernelOps.runInPlace k params ins gdims j h hs
+
+/-- **An update in place of a tensor of small arrays**: the input buffer `j` of the kernel, a buffer of small
+arrays of the shape `s`, is the output. The launch stores into the storage of that input (the element `i` is the
+scalars `s.numel * i + c`), and a work item may read it. Logically the stores are computed from the contents of
+the buffer before the launch: the result is `Kernel.run` from its flat storage, read as small arrays again
+(`Kernel.Lemmas.runInPlaceArr_eq`). On device tensors this is one launch that reads and stores into the one
+buffer, without a copy. It takes the proof of independence and the proof that the launch may store into the
+buffer it reads (`Kernel.InPlaceW` with `w = s.numel`). Nothing is checked when it runs. -/
+def Kernel.runInPlaceArr [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) {r : Rank} {s : Shape r} (j : Var k.sig.bufs (.arr s))
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims ((ins.get j).size * s.numel))
+    (hs : k.InPlaceW params (Ins.views k.sig.bufs ins) gdims s.numel j.idx ((ins.get j).size * s.numel)) :
+    Tensor (SmallTensor R s) (Fin (ins.get j).size) :=
+  (KernelOps.runInPlaceArr k params ins gdims j h hs).1
 
 /-- **The work-group program on tensors, every output**: one launch stores into all the outputs, each starting as
 its tensor of `inits` (the outputs may have different sizes), and returns them all. It takes the proof that the

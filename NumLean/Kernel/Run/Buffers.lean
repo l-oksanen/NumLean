@@ -226,6 +226,15 @@ end AnyBuf
 def AnyBuf.tensor : (b : AnyBuf R .real) → Tensor R (Fin b.size)
   | .scalar _ x => x
 
+/-- The tensor of a buffer of small arrays, over its flat index. -/
+def AnyBuf.arrTensor {r : Rank} {s : Shape r} : (b : AnyBuf R (.arr s)) → Tensor (SmallTensor R s) (Fin b.size)
+  | .array _ x => x
+
+/-- **The flat storage of a buffer of small arrays**, as a tensor of scalars (no copy): the element `i` is the
+scalars `s.numel * i, …, s.numel * i + s.numel - 1`. What a launch that stores into the buffer starts from. -/
+def AnyBuf.flat {r : Rank} {s : Shape r} (b : AnyBuf R (.arr s)) : Tensor R (Fin (b.size * s.numel)) :=
+  b.arrTensor.flat
+
 /-- One input per buffer of a signature: a nested tuple, `(↑x, ↑y, ())`. -/
 @[reducible] def Ins (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] : List Ty → Type
