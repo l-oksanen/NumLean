@@ -121,7 +121,7 @@ every pair `(e, a)` of that row, in the order of the table. -/
 syntax "for " "(" ident ", " ident ")" " in " ident noWs "[" kexpr "]" " do " kseq : kstmt
 /-- The same loop with a name for the item itself: `for p@(e, a) in r[i] do body` also binds `p = e * s + a`, the
 position of the pair in a table with rows of `s` slots (so `t[p]` is the entry of slot `a` of the row `e`). -/
-syntax "for " ident noWs "@(" ident ", " ident ")" " in " ident noWs "[" kexpr "]" " do " kseq : kstmt
+syntax "for " ident noWs "@" noWs "(" ident ", " ident ")" " in " ident noWs "[" kexpr "]" " do " kseq : kstmt
 /-- A loop over a point of a grid, if it exists: `for (jy, jx) in grid[my, mx](ey, ex) do body` runs `body` once with
 `(jy, jx) = (ey, ex)` when `0 ≤ ey < my` and `0 ≤ ex < mx`, and not at all otherwise. Any number of axes. -/
 syntax "for " "(" ident,+ ")" " in " &"grid" noWs "[" kexpr,+ "]" noWs "(" kexpr,+ ")" " do " kseq : kstmt
