@@ -184,20 +184,20 @@ variable {Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R]
 /-- **The scalars of the launch of the tiles**: the scalar `(m, n)` of the tile `(gy, gx)` of `Gemm.tiles`, at the
 position `tm tn (gy GX + gx) + (m tn + n)` with `GX = ⌈J / tn⌉` columns of tiles, is the fused fold over `k` of
 the products of the entries of the row `start + m` of `A` and the column `start + n` of `B`. For every extent. -/
-theorem Gemm.Lemmas.getElem_tiles (tm tn I J K : Nat) {an bn : Nat} (A : Tensor R (Fin an)) (B : Tensor R (Fin bn))
+theorem Gemm.Lemmas.getElem_tiles (tm tn I J K : Nat) (A B : AnyBuf R .real)
     (gy gx : Nat) (hgy : gy < (I + tm - 1) / tm) (hgx : gx < (J + tn - 1) / tn) (m : Fin tm) (n : Fin tn)
     (hp : tm * tn * (gy * ((J + tn - 1) / tn) + gx) + (m.val * tn + n.val)
       < axesSize [(I + tm - 1) / tm, (J + tn - 1) / tn] * (tm * tn)) :
     (Gemm.tiles tm tn I J K A B)[(⟨tm * tn * (gy * ((J + tn - 1) / tn) + gx) + (m.val * tn + n.val), hp⟩ : Fin _)]
       = Update.fmaSum
-          (fun k => (AnyBuf.ofTensor A).view.read ((gemmTile.start I tm gy + (m.val : Int)) * (K : Int) + (k : Int)))
-          (fun k => (AnyBuf.ofTensor B).view.read ((k : Int) * (J : Int) + (gemmTile.start J tn gx + (n.val : Int))))
+          (fun k => A.view.read ((gemmTile.start I tm gy + (m.val : Int)) * (K : Int) + (k : Int)))
+          (fun k => B.view.read ((k : Int) * (J : Int) + (gemmTile.start J tn gx + (n.val : Int))))
           K := by
   have hg : gy * ((J + tn - 1) / tn) + gx < axesSize [(I + tm - 1) / tm, (J + tn - 1) / tn] := by
     exact Nat.mul_add_lt_mul_of_lt_of_lt_right hgy hgx
   have hc : m.val * tn + n.val < (Ty.mat tm tn).outWidth := Nat.mul_add_lt_mul_of_lt_of_lt_right m.isLt n.isLt
   have h := ElemKernel.Lemmas.getElem_runFlat (gemmTile tm tn) ((I : Int), ((J : Int), ((K : Int), ())))
-    (AnyBuf.ofTensor A, (AnyBuf.ofTensor B, ())) [(I + tm - 1) / tm, (J + tn - 1) / tn] _ _ hg hc
+    (A, (B, ())) [(I + tm - 1) / tm, (J + tn - 1) / tn] _ _ hg hc
   refine Eq.trans ?_ (h.trans ?_)
   · rfl
   · have hs : ∀ v : SmallTensor R h(tm, tn), Ty.scalar (R := R) (.mat tm tn) v (m.val * tn + n.val) = v[(m, n)] := by
@@ -210,7 +210,7 @@ theorem Gemm.Lemmas.getElem_tiles (tm tn I J K : Nat) {an bn : Nat} (A : Tensor 
       rfl
     rw [hs]
     show ((gemmTile tm tn).evalAt ((I : Int), ((J : Int), ((K : Int), ())))
-      ((AnyBuf.ofTensor A).view, ((AnyBuf.ofTensor B).view, ())) (gy * ((J + tn - 1) / tn) + gx)
+      (A.view, (B.view, ())) (gy * ((J + tn - 1) / tn) + gx)
       [(I + tm - 1) / tm, (J + tn - 1) / tn])[(m, n)] = _
     rw [gemmTile.Lemmas.evalAt_get, (gemmTile.Lemmas.axisIndex_pair _ _ gy gx hgx).1,
       (gemmTile.Lemmas.axisIndex_pair _ _ gy gx hgx).2]
@@ -218,10 +218,10 @@ theorem Gemm.Lemmas.getElem_tiles (tm tn I J K : Nat) {an bn : Nat} (A : Tensor 
 /-- **The entries of the product by tiles, in every model**: `alpha` times the fused fold over `k` of the products
 of the entries of the two row-major operands. -/
 theorem Gemm.Lemmas.getElem_tiled (tm tn I J K : Nat) (htm : 0 < tm) (htn : 0 < tn) (hI : tm ≤ I) (hJ : tn ≤ J)
-    (alpha : R) {an bn : Nat} (A : Tensor R (Fin an)) (B : Tensor R (Fin bn)) (i : Fin I) (j : Fin J) :
+    (alpha : R) (A B : AnyBuf R .real) (i : Fin I) (j : Fin J) :
     (Gemm.tiled tm tn I J K alpha A B)[(i, j)]
-      = alpha * Update.fmaSum (fun k => (AnyBuf.ofTensor A).view.read (((i.val * K + k : Nat) : Int)))
-          (fun k => (AnyBuf.ofTensor B).view.read (((k * J + j.val : Nat) : Int))) K := by
+      = alpha * Update.fmaSum (fun k => A.view.read (((i.val * K + k : Nat) : Int)))
+          (fun k => B.view.read (((k * J + j.val : Nat) : Int))) K := by
   unfold Gemm.tiled
   refine (ElemKernel.Lemmas.getElem_run (untileA tm tn) _ _ (Fin I × Fin J) (i, j)).trans ?_
   obtain ⟨hr1, hr2, hr3⟩ := gemmTile.Lemmas.tile_of I tm i.val htm hI i.isLt
@@ -262,15 +262,15 @@ theorem Gemm.Lemmas.getElem_tiled (tm tn I J K : Nat) (htm : 0 < tm) (htn : 0 < 
   congr 1
 
 /-- **The entries of the product entry by entry, in every model**: as `Gemm.Lemmas.getElem_tiled`. -/
-theorem Gemm.Lemmas.getElem_entries (I J K : Nat) (alpha : R) {an bn : Nat} (A : Tensor R (Fin an))
-    (B : Tensor R (Fin bn)) (i : Fin I) (j : Fin J) :
+theorem Gemm.Lemmas.getElem_entries (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) (i : Fin I)
+    (j : Fin J) :
     (Gemm.entries I J K alpha A B)[(i, j)]
-      = alpha * Update.fmaSum (fun k => (AnyBuf.ofTensor A).view.read (((i.val * K + k : Nat) : Int)))
-          (fun k => (AnyBuf.ofTensor B).view.read (((k * J + j.val : Nat) : Int))) K := by
+      = alpha * Update.fmaSum (fun k => A.view.read (((i.val * K + k : Nat) : Int)))
+          (fun k => B.view.read (((k * J + j.val : Nat) : Int))) K := by
   unfold Gemm.entries
   refine (ElemKernel.Lemmas.getElem_run gemmEntryA _ _ (Fin I × Fin J) (i, j)).trans ?_
   have hg : (IndexType.toFin (i, j)).val = i.val * J + j.val := IndexType.val_toFin_pair i j
-  show gemmEntryA.evalAt ((K : Int), (alpha, ())) ((AnyBuf.ofTensor A).view, ((AnyBuf.ofTensor B).view, ()))
+  show gemmEntryA.evalAt ((K : Int), (alpha, ())) (A.view, (B.view, ()))
     (IndexType.toFin (i, j)).val [I, J] = _
   rw [hg, gemmEntryA.Lemmas.evalAt_eq K alpha _ _ I J i.val j.val j.isLt]
 

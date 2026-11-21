@@ -137,24 +137,22 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- The scalars of the tiles of the product of two row-major matrices given flat: one launch of `gemmTile` over
 the grid of `⌈I / tm⌉ x ⌈J / tn⌉` tiles; the tile `(gy, gx)` is the `tm tn` scalars from the position
 `(gy ⌈J / tn⌉ + gx) tm tn`, row-major. -/
-def Gemm.tiles (tm tn I J K : Nat) {an bn : Nat} (A : Tensor R (Fin an)) (B : Tensor R (Fin bn)) :
+def Gemm.tiles (tm tn I J K : Nat) (A B : AnyBuf R .real) :
     Tensor R (Fin (axesSize [(I + tm - 1) / tm, (J + tn - 1) / tn] * (tm * tn))) :=
-  (gemmTile tm tn).runFlat ((I : Int), ((J : Int), ((K : Int), ()))) (AnyBuf.ofTensor A, (AnyBuf.ofTensor B, ()))
+  (gemmTile tm tn).runFlat ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ()))
     [(I + tm - 1) / tm, (J + tn - 1) / tn]
 
 /-- **`alpha` times the product of two row-major matrices given flat, by tiles of `tm x tn`**: `A` is `I x K`, `B`
-is `K x J`. Two launches: the tiles (`gemmTile`), then the matrix read from them (`untileA`). For `tm ≤ I` and
-`tn ≤ J`; its entries are `Gemm.Lemmas.getElem_tiled`. -/
-def Gemm.tiled (tm tn I J K : Nat) (alpha : R) {an bn : Nat} (A : Tensor R (Fin an)) (B : Tensor R (Fin bn)) :
-    Tensor R (Fin I × Fin J) :=
+is `K x J` (buffers of reals: tensors, `AnyBuf.ofTensor`). Two launches: the tiles (`gemmTile`), then the matrix
+read from them (`untileA`). For `tm ≤ I` and `tn ≤ J`; its entries are `Gemm.Lemmas.getElem_tiled`. -/
+def Gemm.tiled (tm tn I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin I × Fin J) :=
   (untileA tm tn).run ((((J + tn - 1) / tn : Nat) : Int), (alpha, ()))
     (AnyBuf.ofTensor (Gemm.tiles tm tn I J K A B), ()) (Fin I × Fin J)
 
 /-- **`alpha` times the product of two row-major matrices given flat, one entry per work item**: for the matrices
 smaller than a tile. Its entries are `Gemm.Lemmas.getElem_entries`. -/
-def Gemm.entries (I J K : Nat) (alpha : R) {an bn : Nat} (A : Tensor R (Fin an)) (B : Tensor R (Fin bn)) :
-    Tensor R (Fin I × Fin J) :=
-  gemmEntryA.run ((K : Int), (alpha, ())) (AnyBuf.ofTensor A, (AnyBuf.ofTensor B, ())) (Fin I × Fin J)
+def Gemm.entries (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin I × Fin J) :=
+  gemmEntryA.run ((K : Int), (alpha, ())) (A, (B, ())) (Fin I × Fin J)
 
 end
 
