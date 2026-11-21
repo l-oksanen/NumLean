@@ -6,9 +6,11 @@ public import NumLean.Storage.Internal.IndexArray.Dispatch
 /-!
 # `IndexArray n`: an array of `n` natural numbers
 
-The indices and pointers of the sparse formats. The storage of an array (32-bit words, 64-bit words or
-`Nat`s) is invisible in the logic: two arrays with the same entries are equal, and statements speak the
-entries `x[i] : Nat`.
+The one index storage of the host side. It holds the tables of `Tensor.LookupMap` (`LookupMap.table`), the tables
+of `Tensor.Offsets` (the offsets of `Tensor.Ragged` and `Tensor.Bucketed`, the pointers of `Tensor.CompressedPattern`),
+the keys of `Tensor.bucket?` and `Tensor.radixSort?`, and the indices of the sparse formats. The storage of an array
+(32-bit words, 64-bit words or `Nat`s) is invisible in the logic: two arrays with the same entries are equal, and
+statements speak the entries `x[i] : Nat`.
 
 * `IndexArray n`, `get` (`x[i]`), `ofFn bound f h` and its checked form `ofFn?`, `ofArray`, `set`, `push`, `append`, `extract`,
   `toList`.
@@ -200,7 +202,7 @@ theorem Lemmas.isOffsetsValid_eq_true_iff (nValues : Nat) (p : IndexArray k) :
 
 /-! ### Foreign code
 
-For C kernels (SuiteSparse and BLAS-like libraries) that read the arrays of the sparse formats as buffers of
+For C kernels (SuiteSparse and BLAS-like libraries) and other foreign code that read an index array as a buffer of
 `UInt32` or `UInt64`. The widths are named here and nowhere else in the public API. The laws are
 `Lemmas.getElem_ofBuffer`, `size_toBuffer`, `get_toBuffer`, `ofBuffer_toBuffer`, `toBuffer_ofBuffer` and
 `ofBuffer_toBuffer64Wrapping`. -/

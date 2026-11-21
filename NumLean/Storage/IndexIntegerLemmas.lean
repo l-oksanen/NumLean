@@ -17,12 +17,18 @@ The kernel proofs of `Storage/Internal/IndexArray/` use only these statements.
 * `toNat_uget_uint64`: reading a `UInt64` store is reading the `Buffer`;
 * `toNat_cast_of_lt`: `cast` into another store type keeps the value of an entry below a bound that it
   represents;
-* `toNat_usize`: the size of a store as a `USize`;
+* `toNat_ofNat_uint64`, `toNat_ofNat_nat`, `toNat_ofNatUSize_uint32`, `toNat_ofNatUSize_uint64`,
+  `toNat_ofNatUSize_uint64_of_le`, `toNat_ofNatUSize_nat`: the exactness of `ofNat` and `ofNatUSize` at each entry type;
+* `toNat_usize`, `toNat_usize_le`: the size of a store as a `USize`; `size_map`: the size of a mapped store;
+* `uget_congr`: reading at equal positions;
 * `toNat_toUSize_lt_size`, `toNat_toUSize_lt_size_of_lt`: the position `k.toUSize` of a position below a
   range of the store is a position of the store;
 * `toNat_uget_push_lt`, `toNat_uget_push_size`: reading a pushed store, in values;
 * `size_pushAt`: the size after `pushAt` (which is `push`, `pushAt_eq`);
-* `get_wrap_eq_getElem_toList`, `toList_uset`: the values of a wrapped store, and of a store written in place.
+* `length_toList`, `get_wrap_eq_getElem_toList`, `toList_uset`: the values of a store as a list, of a wrapped store, and of a
+  store written in place;
+* `toList_emptyWithCapacity`, `toList_push`, `toList_pushAt`, `toList_foldl_push`, `toList_foldl_ite_push`,
+  `toList_foldl_ite_push_of_eq`: the values of a store built by pushing in a loop.
 -/
 
 @[expose] public section

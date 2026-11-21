@@ -34,7 +34,7 @@ value if `n` is stored in the segment `o`, found by `find`, and `0` otherwise. I
   which does not mention them, nor `getInner`, whose unused parameters the compiler removes (which needs
   `matchStorage` to have no value argument, as its docstring says).
 
-`getFit` decides `GetFit` for the callers, in master's way: the sizes of the stores (the `nOuter + 1` pointers, the
+`getFit` decides `GetFit` for the callers, the sizes of the stores (the `nOuter + 1` pointers, the
 `nnz` indices, the `nnz * nX` scalars of the values) by `fitsWord` (`IndexArray.Internal.fits`, the constant `true`
 at run time), from which the bounds on `nOuter` and `nnz` follow; the inner dimension, the size of no store, by the
 exact test `fitsUSize`, one machine comparison, which depends on the matrix only and so can be hoisted out of a

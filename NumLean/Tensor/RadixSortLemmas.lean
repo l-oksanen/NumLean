@@ -5,7 +5,8 @@ public import NumLean.Tensor.RadixSort
 /-!
 # Radix sort of index arrays: lemmas
 
-* `Tensor.Lemmas.radixSort?_eq_none_iff`: `radixSort?` rejects the keys exactly when one is not below `bound`.
+* `Tensor.Lemmas.radixSort?_eq_some`, `radixSort?_eq_none_iff`: `radixSort?` accepts the keys below `bound` and rejects them exactly
+  when one is not below `bound`.
 * `Tensor.Lemmas.radixSort?_spec`: the permutation reads the keys in non-decreasing order and keeps the order of equal
   keys (`StableSortOf`).
 * `Tensor.Lemmas.get_radixSort?`: entry `p` of the permutation is `Tuple.sort` of the keys at `p`.

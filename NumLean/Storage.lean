@@ -59,8 +59,10 @@ are in the `…Lemmas` files, those about `Buffer` in the namespace `Buffer.Lemm
 * `SetElem.lean`, `CopyInto.lean`: the functional element update and the in-place copy.
 * `Scatter.lean`: `ArrayType.scatterBlocks` and `scatterAddBlocks`, the scatter of blocks through an index table
   (the loops are in `Internal/Scatter.lean`).
-* `IndexArray.lean`, `IndexInteger.lean`: arrays of indices stored in 32-bit words, 64-bit words or `Nat`s, and the
-  entry class of their stores (`Internal/IndexArray/` has the representation, the dispatch on it and the kernels).
+* `IndexArray.lean`, `IndexInteger.lean`: `IndexArray`, the one index storage of the host side (the tables of
+  `Tensor.LookupMap` and `Tensor.Offsets`, the keys of `Tensor.bucket?` and `Tensor.radixSort?`, the indices of the sparse
+  formats), in 32-bit words, 64-bit words or `Nat`s, and the entry class of their stores (`Internal/IndexArray/` has the
+  representation, the dispatch on it and the kernels).
 
 The lemmas are in `ByteReprLemmas.lean`, `BufferLemmas.lean`, `Buffer/OpsLemmas.lean`,
 `Buffer/BuildLemmas.lean`, `HasFlatReprLemmas.lean`, `IndexArrayLemmas.lean`, `IndexIntegerLemmas.lean` and `ScatterLemmas.lean`. `Internal/` has the native little-endian
