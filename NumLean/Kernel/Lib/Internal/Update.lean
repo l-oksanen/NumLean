@@ -89,6 +89,21 @@ theorem Update.Lemmas.scalS_destAt (a : R) (yo ys : Int) (y : BufView R .real) (
     scalS.destAt (R := R) (a, (yo, (ys, ()))) (y, ()) n i s = yo + (i : Int) * ys := by
   simp [scalS, StoreKernel.destAt, sctx, Body.eval, Expr.eval, Env.get, IBin.eval]
 
+/-- **What a work item of `scalS` stores**: `a * y[yo + i ys]`. -/
+theorem Update.Lemmas.scalS_valAt (a : R) (yo ys : Int) (y : BufView R .real) (n i s : Nat) :
+    scalS.valAt (R := R) (a, (yo, (ys, ()))) (y, ()) n i s = a * y.read (yo + (i : Int) * ys) := by
+  simp only [scalS, StoreKernel.valAt, sctx, Body.eval, Expr.eval, Env.get, IBin.eval, RBin.eval]
+  rfl
+
+/-- **`scalS` is independent** when the stride of the destination is not zero. (Proof obligation of
+`Ops.scalAll`.) -/
+theorem Update.Lemmas.scalS_independent (a : R) (yo ys : Int) (hys : ys ≠ 0) (y : BufView R .real) (n m : Nat) :
+    scalS.Independent (R := R) (a, (yo, (ys, ()))) (y, ()) n m := by
+  refine StoreKernel.Lemmas.independent_of_inj _ _ _ _ _ fun i s i' s' _ hs _ hs' _ he => ?_
+  rw [scalS_countAt] at hs hs'
+  rw [scalS_destAt, scalS_destAt] at he
+  exact ⟨affine_inj hys he, by omega⟩
+
 /-- **`scalS` may store into the buffer `y` it reads**: a work item loads `y` only at its own destination. -/
 theorem Update.Lemmas.scalS_inPlace (a : R) (yo ys : Int) (y : BufView R .real) (n : Grid) (m : Nat) :
     scalS.InPlace (R := R) (a, (yo, (ys, ()))) (y, ()) n m 0 := by

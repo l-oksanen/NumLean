@@ -29,30 +29,12 @@ model (`Lemmas.getElem_gemmNewR`), `gemmNew` is `gemmNewR` in every model (`Lemm
 `gemmNewR` is NumLean's `tensorGemmNew` and `gemmR` is NumLean's `tensorGemm`
 (`Lemmas.gemmNewR_eq_tensorGemmNew`, `Lemmas.gemmR_eq_tensorGemm`).
 
-Proof obligation kept here, for `scalAll`: `Update.Lemmas.scalS_independent` (the launch of `scalS` is independent
-when the stride is not zero). The other proofs the launches take are `Update.Lemmas.scalS_inPlace`
-(`Lib/UpdateLemmas.lean`) and `Gemm.Lemmas.reg_independent` (`Lib/GemmLemmas.lean`).
+No proof obligation is kept here. The proofs the launches take are `Update.Lemmas.scalS_independent` (the launch
+of `scalS` is independent when the stride is not zero), `Update.Lemmas.scalS_inPlace` (`Lib/UpdateLemmas.lean`) and
+`Gemm.Lemmas.reg_independent` (`Lib/GemmLemmas.lean`).
 -/
 
 @[expose] public section
-
-namespace NumLean.KernelLang
-
-open NumLean.Tensor
-
-/-! ### Proof obligations: the launch of `scalAll` is independent -/
-
-/-- **`scalS` is independent** when the stride of the destination is not zero. (Proof obligation of
-`Ops.scalAll`.) -/
-theorem Update.Lemmas.scalS_independent {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    (a : R) (yo ys : Int) (hys : ys ≠ 0) (y : BufView R .real) (n m : Nat) :
-    scalS.Independent (R := R) (a, (yo, (ys, ()))) (y, ()) n m := by
-  refine StoreKernel.Lemmas.independent_of_inj _ _ _ _ _ fun i s i' s' _ hs _ hs' _ he => ?_
-  rw [scalS_countAt] at hs hs'
-  rw [scalS_destAt, scalS_destAt] at he
-  exact ⟨affine_inj hys he, by omega⟩
-
-end NumLean.KernelLang
 
 namespace NumLean.KernelLang.Ops
 

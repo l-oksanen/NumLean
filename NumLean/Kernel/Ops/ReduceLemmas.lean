@@ -13,9 +13,8 @@ The theorems about `sumPartialsR` and `sumR` (`Ops/Reduce.lean`), in the namespa
 * `read_pos` (with `Axes.Lemmas.posZ_ints1`): the entry a lane reads for the row-major position `e` is
   `xs[xmap (fromFin e)]`;
 * `sumR_eq_tensorSum`: **over `ℝ`, `sumR` is NumLean's `tensorSum`**, for layouts of any shape and every number of
-  groups `G > 0`;
-* `getElem_sumPartials`, `getElem_dotPartials`: the entries of the launches `sumPartials` and `dotPartials` of
-  `Lib/ReduceRun.lean`, in every model;
-* `sumPartials_one'`: over `ℝ` the sum by one group of the partial sums is their sum, for every storage of the
-  tensors.
+  groups `G > 0`.
+
+The entries of the launches `sumPartials` and `dotPartials` (`Lemmas.getElem_sumPartials`,
+`Lemmas.getElem_dotPartials`, `Lemmas.sumPartials_one'`) are in `Lib/ReduceRunLemmas.lean`.
 -/

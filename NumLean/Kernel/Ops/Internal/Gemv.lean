@@ -186,7 +186,7 @@ theorem dotR_eq_tensorDot {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [Sm
     (ymap : Layout shape h(m)) (zero : ℝ^[G]) (zero1 : ℝ^[1]) :
     (dotR G xs xmap ys ymap zero zero1)[(0 : Fin 1)] = TensorRingOps.tensorDot (Ks := Rs) xs xmap ys ymap := by
   unfold dotR
-  rw [sumPartials_one']
+  rw [Lemmas.sumPartials_one']
   simp only [getElem_dotPartialsR]
   rw [← Finset.sum_range (fun g => Reduce.tree 8 (fun v => Reduce.laneDotF (AnyBuf.ofTensor xs).view
       (AnyBuf.ofTensor ys).view

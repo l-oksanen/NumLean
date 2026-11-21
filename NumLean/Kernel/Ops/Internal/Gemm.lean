@@ -24,7 +24,7 @@ the ones to use.
 * `fmaSum_real`, `fmaSum_congr`, `entry_eq_fmaSum`: the fused fold (over `ℝ` the sum of the products; it depends on
   its terms below the count only; the entry of `Gemm.entry` is one);
 * `gemmNewR_eq_tensorGemmNew`: over `ℝ`, `gemmNewR` is NumLean's `tensorGemmNew`;
-* `getElem_scalAll` (with `Update.Lemmas.scalS_valAt`: what a work item of `scalS` stores), `lt_grid`,
+* `getElem_scalAll`, `lt_grid`,
   `read_sliceT`, `getElem_gemmPart`, `foldl_placeT`: the launches of the register-blocked product;
 * `gemmNewFast_eq`, `gemmNewLoop_eq`, `gemmNew_eq`: the register-blocked products give the tensor of `gemmNewR`,
   in every model;
@@ -32,19 +32,6 @@ the ones to use.
 -/
 
 @[expose] public section
-
-namespace NumLean.KernelLang
-
-open NumLean.Tensor
-
-/-- **What a work item of `scalS` stores**: `a * y[yo + i ys]`. -/
-theorem Update.Lemmas.scalS_valAt {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    (a : R) (yo ys : Int) (y : BufView R .real) (n i s : Nat) :
-    scalS.valAt (R := R) (a, (yo, (ys, ()))) (y, ()) n i s = a * y.read (yo + (i : Int) * ys) := by
-  simp only [scalS, StoreKernel.valAt, sctx, Body.eval, Expr.eval, Env.get, IBin.eval, RBin.eval]
-  rfl
-
-end NumLean.KernelLang
 
 namespace NumLean.KernelLang.Ops.Lemmas
 
