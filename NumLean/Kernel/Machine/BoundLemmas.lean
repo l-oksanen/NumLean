@@ -2,6 +2,8 @@ module
 
 public import NumLean.Kernel.Machine.Bound
 public import NumLean.Kernel.Machine.Internal.BoundProg
+public import NumLean.Kernel.Run.Internal.ElemKernel
+public import NumLean.Kernel.Run.Internal.StoreKernel
 
 /-!
 # The test of a launch is sound: machine integers compute the semantics
@@ -17,7 +19,12 @@ machine integers of `Machine/Int.lean`:
 * `Kernel.Lemmas.evalGroupW_eq_evalGroup_of_launchWidth`, `Kernel.Lemmas.storesW_eq_stores_of_launchWidth`: for a
   launch on tensors (`Kernel.launchWidth`), with no hypothesis on the buffers: a buffer of integers carries the
   proof of its range (`Ins.Lemmas.natAbs_read_le_emags`);
-* `Kernel.Lemmas.bound_isSome_of_width`, `Kernel.Lemmas.eval_lt_limit_of_width`: what the test says.
+* `Kernel.Lemmas.bound_isSome_of_width`, `Kernel.Lemmas.eval_lt_limit_of_width`: what the test says;
+* `ElemKernel.Lemmas.evalGroupW_toKernel`, `StoreKernel.Lemmas.storesW_toKernel`: the two front types. On machine
+  integers of a width that the test accepts, a work item of the kernel of a per-element kernel stores its element
+  (`ElemKernel.itemStores`, which is `ElemKernel.evalAt` at its position), and the kernel of a store kernel stores
+  `StoreKernel.stores`. Whether such a kernel has a polynomial is decided by computing `Kernel.bound` of its
+  `toKernel`, once; the kernels of `Lib/` all have one (`Tests/Kernel/Machine/Bound.lean`).
 
 The launch is any grid `gdims` of groups; the hypotheses are that `g` is a group of the grid, and that the
 elements of the buffers of integers are within the magnitudes `eranges` the test was given. Per-element kernels
@@ -132,5 +139,35 @@ theorem Kernel.Lemmas.storesW_eq_stores_of_launchWidth (k : Kernel) (params : En
   Kernel.Lemmas.storesW_eq_stores k params _ gdims osizes _ w (Ins.Lemmas.natAbs_read_le_emags ins) hw
 
 end Ins
+
+/-! ### The two front types -/
+
+section Front
+
+variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+
+/-- **A per-element kernel on machine integers**: when the test accepts a launch of its kernel at the width `w`,
+the work item `g` stores, on machine integers of that width, the stores of its body and its element
+`ElemKernel.evalAt` at its position (`ElemKernel.itemStores`). -/
+theorem ElemKernel.Lemmas.evalGroupW_toKernel {out : Ty} (k : ElemKernel out) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims osizes eranges : List Nat) (w : IntW)
+    (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
+    (hw : k.toKernel.width params bufs gdims osizes eranges = some w) (g : Nat) (hg : g < axesSize gdims) :
+    k.toKernel.evalGroupW w.wrap params bufs gdims g = k.itemStores params bufs gdims g := by
+  rw [Kernel.Lemmas.evalGroupW_eq_evalGroup k.toKernel params bufs gdims osizes eranges w he hw g hg]
+  exact ElemKernel.Lemmas.evalGroup_toKernel k params bufs gdims g
+
+/-- **A store kernel on machine integers**: when the test accepts a launch of its kernel at the width `w`, the
+launch stores, on machine integers of that width, the stores of the store kernel (`StoreKernel.stores`: for every
+work item and slot, the value at the destination), in the same order. -/
+theorem StoreKernel.Lemmas.storesW_toKernel (k : StoreKernel) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (n : Grid) (osizes eranges : List Nat) (w : IntW)
+    (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
+    (hw : k.toKernel.width params bufs n.dims osizes eranges = some w) :
+    (k.toKernel.storesW w.wrap params bufs n.dims).flatMap (Write.scalarsAt 0) = k.stores params bufs n := by
+  rw [Kernel.Lemmas.storesW_eq_stores k.toKernel params bufs n.dims osizes eranges w he hw]
+  exact StoreKernel.Lemmas.outStores_toKernel k params bufs n
+
+end Front
 
 end NumLean.KernelLang

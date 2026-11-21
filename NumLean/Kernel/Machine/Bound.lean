@@ -71,7 +71,10 @@ And these are bounded, but coarsely:
   by `n + 1`;
 * the conditions of `if` and `select` are not used: both branches are bounded for every value;
 * a product of two indices along axes is bounded by the product of their bounds; only a quotient times its own
-  divisor (a parameter, a size or an extent) is recognised as bounded by the dividend.
+  divisor (a parameter, a size or an extent) is recognised as bounded by the dividend;
+* the polynomial of the kernel is the coefficient-wise maximum of the bounds of its integers, and its value is the
+  sum of its terms: the test compares the sum of the distinct monomials with the limit, which may be a small
+  factor above the greatest integer.
 -/
 
 @[expose] public section
