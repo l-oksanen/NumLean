@@ -5,6 +5,7 @@ public import NumLean.Scalar.RCOps
 public import NumLean.Scalar.Complex64
 public import NumLean.Scalar.Complex32
 public import NumLean.Scalar.Real
+public import NumLean.Storage.ByteRepr
 
 /-!
 # Complex numbers as pairs of reals
@@ -21,7 +22,11 @@ its real and imaginary parts, and complex arithmetic is written on the component
 * `ComplexPairArith R K`: the complex scalar `K` over the real scalar `R` computes its operations by exactly these
   formulas (the statement that makes the correspondence honest). Instances: `Complex64` over `Float64`,
   `Complex32` over `Float32` (by definition), `ℂ` over `ℝ`;
-* `Cx.toPair z`, `Cx.ofPair p`: the correspondence between `K` and the pairs.
+* `Cx.toPair z`, `Cx.ofPair p`: the correspondence between `K` and the pairs;
+* `PairByteRepr R K`: **the assumption on the encoding under which a buffer of `K` and the buffer of `R` of its
+  parts are the same bytes**: an element of `K` takes twice the bytes of an element of `R`, and reading it gives
+  the real part from the first half and the imaginary part from the second half. The instances (`Complex64` over
+  `Float64`, `Complex32` over `Float32`) and the reinterpretation are in `Complex/Repr.lean`.
 
 The theorems are in `Complex/PairLemmas.lean`. No theorem is kept here; the instances of `ComplexPairArith` are
 below their class.
@@ -96,6 +101,15 @@ instance : ComplexPairArith ℝ ℂ where
   im_star _ := rfl
   re_smul r z := by show (r • z).re = r * z.re; simp
   im_smul r z := by show (r • z).im = r * z.im; simp
+
+/-- **An element of `K` is stored as its real part followed by its imaginary part**, each in the encoding of
+`R`: the assumption under which a buffer of `K` and the buffer of `R` of its parts are the same bytes. -/
+class PairByteRepr (R K : Type) {n nK : Nat} [FieldOps R] [RCOps R K] [ByteRepr R n] [ByteRepr K nK] : Prop where
+  size_eq : nK = n + n
+  re_read : ∀ (bs : ByteArray) (off : Nat) (h : off + nK ≤ bs.size) (h' : off + n ≤ bs.size),
+    RCOps.re (ByteRepr.read bs off h : K) = (ByteRepr.read bs off h' : R)
+  im_read : ∀ (bs : ByteArray) (off : Nat) (h : off + nK ≤ bs.size) (h' : off + n + n ≤ bs.size),
+    RCOps.im (ByteRepr.read bs off h : K) = (ByteRepr.read bs (off + n) h' : R)
 
 namespace Cx
 

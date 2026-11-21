@@ -24,8 +24,9 @@ the bytes** (no copy).
   `make d₀ d₁, make d₂ d₃, …`). The class says what the maps compute, in every instance; whether they copy is a
   matter of the instance:
   * `Buffer K` and `Buffer R` under `PairByteRepr R K` (an element of `K` is encoded as its real part followed by
-    its imaginary part, `Complex/Internal/PairStorage.lean`): **the same bytes**, by `Internal.bufferToPairs` and
-    `Internal.bufferOfPairs`. This is the case of `Complex64` over `Float64` and of `Complex32` over `Float32`;
+    its imaginary part, `Complex/Pair.lean`): **the same bytes**, by `Internal.bufferToPairs` and
+    `Internal.bufferOfPairs` (`Complex/Internal/PairStorage.lean`, where the one run-time test of the size is
+    explained). This is the case of `Complex64` over `Float64` and of `Complex32` over `Float32`;
   * `Array K` and `Array R` (the model `ℂ` over `ℝ`, and any scalar on the specification storage): a copy.
 * `Cx.toPairs x : Tensor (SmallTensor R h(2)) I` for `x : Tensor K I`, and `Cx.ofPairs`: the tensors on these
   storages. Their entries are `Cx.toPair x[i]` and `Cx.ofPair p[i]` (`Cx.Lemmas.getElem_toPairs`,

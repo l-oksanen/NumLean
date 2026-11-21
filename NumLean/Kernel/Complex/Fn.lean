@@ -32,7 +32,8 @@ and it is the simplest one that keeps the bits of NumLean:
   order, so **a kernel written with them returns the bits of NumLean's complex operations** (the equalities with
   `TensorRingOps` at `Complex64` hold in the float model, not only over `ℂ`);
 * NumLean's rounding law of a complex product (`LawfulRoundingRCOps.re_mul_error_le`, `im_mul_error_le`,
-  `NumLean/Rounding/Scalar.lean`) bounds each part by `γ₂` of `|a c| + |b d|`, and it is stated so that it holds
+  `NumLean/Rounding/Scalar.lean`) bounds each part by `γ₂ (|a c| + |b d|)` plus an underflow term, and it is
+  stated so that it holds
   "with or without FMA": a product whose parts are computed as `fma(a, c, -(b d))` satisfies the same bound. So a
   later version may fuse inside the product without changing the rounding theorems of the complex kernels; what
   would change is the equality with the host operations bit for bit (a fused part differs from the unfused one

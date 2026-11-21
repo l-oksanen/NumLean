@@ -17,10 +17,8 @@ Behind the class `PairStorage` (`Complex/Repr.lean`):
   storage of the parts `re z₀, im z₀, re z₁, …` of the elements of `d`, and the storage of the complex scalars
   `make d₀ d₁, make d₂ d₃, …`. They copy. `Internal.size_copyToPairs`, `get_copyToPairs_re`, `get_copyToPairs_im`,
   `size_copyOfPairs`, `get_copyOfPairs` are their sizes and elements;
-* `PairByteRepr R K`: **the assumption under which the bytes can be shared**: an element of `K` is encoded in
-  twice the bytes of an element of `R`, and reading it gives the real part from the first half and the imaginary
-  part from the second half;
-* `Internal.bufferToPairs`, `Internal.bufferOfPairs`: under `PairByteRepr`, the same two maps between
+* `Internal.bufferToPairs`, `Internal.bufferOfPairs`: under `PairByteRepr R K` (`Complex/Pair.lean`: an element
+  of `K` is encoded as its real part followed by its imaginary part), the same two maps between
   `Buffer K` and `Buffer R` **on the bytes of the buffer, without a copy**, with the proofs that they are the
   specification (`Internal.bufferToPairs_eq`, `Internal.bufferOfPairs_eq`).
 
@@ -38,15 +36,6 @@ elements.
 namespace NumLean.KernelLang
 
 open NumLean.Tensor
-
-/-- **An element of `K` is stored as its real part followed by its imaginary part**, each in the encoding of
-`R`: the assumption under which a buffer of `K` and the buffer of `R` of its parts are the same bytes. -/
-class PairByteRepr (R K : Type) {n nK : Nat} [FieldOps R] [RCOps R K] [ByteRepr R n] [ByteRepr K nK] : Prop where
-  size_eq : nK = n + n
-  re_read : ∀ (bs : ByteArray) (off : Nat) (h : off + nK ≤ bs.size) (h' : off + n ≤ bs.size),
-    RCOps.re (ByteRepr.read bs off h : K) = (ByteRepr.read bs off h' : R)
-  im_read : ∀ (bs : ByteArray) (off : Nat) (h : off + nK ≤ bs.size) (h' : off + n + n ≤ bs.size),
-    RCOps.im (ByteRepr.read bs off h : K) = (ByteRepr.read bs (off + n) h' : R)
 
 namespace Internal
 
