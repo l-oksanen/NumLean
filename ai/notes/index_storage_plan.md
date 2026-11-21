@@ -510,3 +510,50 @@ Settled details:
 | (record) | One loop: `ArrayType.scatterBlocks`, `ArrayType.scatterAddBlocks`, the scatters of `SparseVector` (`scatterKernel`, `scatterAddKernel`), `CooTensor.toDense`/`compress` (through `Tensor.Internal.scatterAddKernel`) and `Tensor.scatterAdd` all run `ArrayType.Internal.blocksLoop`; the element operations are `writeBlock`, `addBlock` and `addElem` |
 | `IndexArray.Internal.gatherLoop`, `gatherKernel`, `toList_gatherLoop`, `getElem_gatherKernel`, `gatherFormula`, `getElem_gatherFormula`, `gatherArray`, `gatherArray_eq`, `gather`, `gather_eq`, `getElem_gather`, private `entry_wrap_eq` (`Tensor/Internal/IndexArrayGather.lean`, the gather of an index array through a lookup map) | deleted with the file; the loop is the composition kernel `Tensor.LookupMap.Internal.compLoop`/`compKernel` and its dispatch (`entry_wrap_eq` kept private in `CompKernelsSpec.lean`) |
 | `Tensor.gatherAt?` uses in `Benchmarks/IndirectBenchmark.lean` (`gatherU32` on an `IndexArray`, `CooTensor.toDense` rows) | `gather` through `mkMap32`/`mkMap64` and `Tensor.scatterAdd (Tensor.replicate 0) map src` (kernel names unchanged) |
+
+## Phase 2 record
+
+### Baselines
+
+Measured on the unchanged code of commit `27c856db` (Phase 1 gate), 2026-11-21, pinned core 11. No file under
+`NumLean/`, `Tests/` or `Benchmarks/` changed.
+
+`scripts/bench_indirect.sh --rounds 8 --cpu 11`: gated (8 of 8 rounds, `load_max` 3.20), appended to
+`perf/kernels/indirect.jsonl` (time `2026-11-21T00:07:17Z`), all kernels within the limits of
+`Benchmarks/CBaseline/indirect.budget`. Median over the rounds:
+
+| kernel | Lean ns | C ns | ratio | limit |
+|---|---|---|---|---|
+| gather_u32 | 3.733 | 1.924 | 1.881 | 2.7 |
+| gather_u64 | 3.986 | 2.142 | 1.832 | 2.2 |
+| scatterAdd_u32 | 3.970 | 3.038 | 1.294 | 1.5 |
+| scatterAdd_u64 | 4.144 | 3.204 | 1.240 | 1.5 |
+| bucket_u64 | 56.524 | 4.813 | 11.502 | 15.5 |
+| radixSort_u32 | 126.369 | 20.643 | 6.404 | 7.7 |
+| radixSort_u64 | 125.249 | 31.893 | 4.760 | 5.0 |
+
+`bucketBenchmark` (`N = 1000000`, 4096 buckets, `M = 100000`, best of 8 trials, ns per unit), three runs on
+`taskset -c 11` after the load had fallen below 2 (1.55 at the start); raw output in `perf/kernels/bucket.log`.
+The three runs follow one another within three seconds and drift upwards (the machine was not quieter than load
+1.5), so the spread is part of the baseline; compare later numbers with the median and the spread.
+
+| row | unit | run 1 | run 2 | run 3 | median |
+|---|---|---|---|---|---|
+| `bucket?` (whole) | key | 37.721 | 47.058 | 55.485 | 47.058 |
+| `bucketCounts` | key | 1.347 | 1.712 | 2.054 | 1.712 |
+| `bucketOffsets`+`bucketCursors` | bucket | 2.675 | 3.454 | 4.123 | 3.454 |
+| `bucketMaps` | key | 4.578 | 5.715 | 6.888 | 5.715 |
+| `Bucketed.mkLinear?` | key | 30.721 | 38.580 | 44.294 | 38.580 |
+| `LookupMap.mk?` | entry | 1.509 | 2.033 | 2.312 | 2.033 |
+| `Tensor.gather` | element | 5.125 | 5.696 | 6.159 | 5.696 |
+| `Ragged.mk?` | offset | 1.168 | 1.516 | 1.758 | 1.516 |
+| `Ragged` pass (finish - start) | segment | 3.562 | 4.821 | 5.612 | 4.821 |
+| reference: `FloatArray` sum | element | 0.920 | 1.182 | 1.374 | 1.182 |
+
+### Rule 2 table: renames, signature changes and deletions
+
+| old name and type | new name and type |
+|---|---|
+
+### Settled details
+
