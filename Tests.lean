@@ -118,6 +118,7 @@ public import Tests.Kernel.Run.InPlace
 public import Tests.Kernel.Run.MultiOut
 public import Tests.Kernel.Run.IntBuffers
 public import Tests.Kernel.Run.Solver
+public import Tests.Kernel.Scatter.AccessPatterns
 public import Tests.Kernel.Scatter.Relations
 public import Tests.Kernel.Scatter.RelationTheorems
 public import Tests.Kernel.Lib.GemmTheorems
