@@ -1,0 +1,264 @@
+module
+
+public import NumLean.Kernel.Codegen.C
+
+/-!
+# Dialects of C
+
+A `Dialect` is what differs between the targets of the printer (`Codegen/Print.lean`) in spelling: the names of
+the types, the qualifiers of the address spaces, the barrier, how the position of a work item is read, how every
+helper (`C.Helper`) is written, and whether helper functions can be defined before the kernel (a prelude).
+
+* `Dialect.openCL`: OpenCL C. The helpers are functions of a prelude (`k_min`, `k_idiv`, `k_load`, …), the
+  position comes from `get_global_id`, `get_group_id`, `get_local_id`, the shared arrays are `__local`.
+* `Dialect.hostC`: GNU C that can be spliced into a function body, for the inline `extern` of a Lean function.
+  **No preprocessor line** (`#` is the placeholder character of an inline `extern`) and **no function outside
+  the text**: the fixed-width integers are the compiler's own names (`__INT64_TYPE__`, …), a function of the C
+  library is the compiler's built-in at the precision (`__builtin_sqrtf`, `__builtin_fma`), and every other
+  helper is a statement expression in place, which evaluates each argument once.
+
+Both dialects define the type names `T` (the real), `I` and `U` (the integer of the launch and its unsigned
+type), `uint` and `ulong`: the templates of the primitives of `Lib/` are written with them.
+
+`Dialect.Piece` is a piece of the text of a helper: verbatim text, or the argument number `i`. There are no
+theorems.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang
+
+/-- A piece of a text with arguments. -/
+inductive Dialect.Piece where
+  | text (s : String)
+  /-- The argument number `i`. -/
+  | arg (i : Nat)
+  deriving Repr, Inhabited
+
+/-- A dialect of C: the spelling of what the C tree leaves open. -/
+structure Dialect where
+  name : String
+  /-- The machine name of the real scalar. -/
+  real : Prec → String
+  /-- The machine name of the signed integer of 32 (`false`) or 64 (`true`) bits. -/
+  sint : Bool → String
+  /-- The machine name of the unsigned integer of 32 or 64 bits. -/
+  uint : Bool → String
+  bool : String
+  /-- The literals of `bool`. -/
+  litTrue : String
+  litFalse : String
+  /-- The device vector of `n` reals (no meaning in a dialect without one). -/
+  rvec : Prec → Nat → String
+  /-- Positive infinity and a NaN as real constants. -/
+  inf : Prec → String
+  nan : Prec → String
+  /-- The qualifier of an address space, with the space after it; empty when the dialect has none. -/
+  space : C.Space → String
+  /-- The qualifier of a pointer that nothing else aliases, with the space before it. -/
+  restrict : String
+  /-- The attribute of an array aligned for the widest device vector, with the space before it. -/
+  aligned : String
+  /-- The statement of a barrier; empty in a sequential dialect. -/
+  barrier : String
+  /-- What precedes the name of the function: the qualifiers, the attribute of the work-group size (by device
+  dimension) and the result type. -/
+  fnHead : Option (List Nat) → String
+  /-- Helper functions can be defined before the kernel, and `prelude` is their text; otherwise the type names
+  are defined at the start of the body by `typedefs`, and the function is declared with the machine names. -/
+  hasPrelude : Bool
+  prelude : Prec → IntW → String
+  typedefs : Prec → IntW → List String
+  /-- **The text of a helper** applied to `arity` arguments. -/
+  helper : Prec → C.Helper → (arity : Nat) → List Dialect.Piece
+
+namespace Dialect
+
+open C
+
+/-- The arguments `0, …, n - 1` separated by commas. -/
+def argList (n : Nat) : List Piece :=
+  ((List.range n).flatMap fun i => [Piece.text ", ", Piece.arg i]).drop 1
+
+/-- The call `name(arg 0, …, arg (n - 1))`. -/
+def callOf (name : String) (n : Nat) : List Piece :=
+  [.text s!"{name}("] ++ argList n ++ [.text ")"]
+
+/-- The name of a storage type inside the names of the load functions; `none` for the real scalar. -/
+def elemTag : C.Ty → Option String
+  | .real => none
+  | .sint false => some "i32"
+  | .sint true => some "i64"
+  | .uint false => some "u32"
+  | .uint true => some "u64"
+  | .int => some "int"
+  | _ => some "x"
+
+/-- The name of the tested load function of OpenCL for scalars of the type `elem` in the address space `space`:
+`k_load`, `k_loadv` (one component) for reals, `k_ld_<t>`, `k_ldv_<t>` for integers of the storage type `t`; with
+`l` appended to the stem for work-group memory (`k_loadl`, `k_loadvl`, `k_ldl_<t>`, `k_ldvl_<t>`). -/
+def loadName (space : C.Space) (elem : C.Ty) (comp : Bool) : String :=
+  let l := if space == .global then "" else "l"
+  let v := if comp then "v" else ""
+  match elemTag elem with
+  | none => s!"k_load{v}{l}"
+  | some t => s!"k_ld{v}{l}_{t}"
+
+/-! ### OpenCL C -/
+
+/-- The type names of OpenCL C. -/
+def openCLTy (elem : C.Ty) : String :=
+  match elem with
+  | .real => "T"
+  | .sint false => "int"
+  | .sint true => "long"
+  | .uint false => "uint"
+  | .uint true => "ulong"
+  | .int => "I"
+  | _ => "T"
+
+/-- The tested load functions of the prelude of OpenCL C: for both address spaces and every storage type, the
+element `i` (`0` outside the buffer) and the component `c` of the element `i` of `dim` scalars. -/
+def openCLLoads : String :=
+  String.join <| [C.Space.global, C.Space.wgroup].flatMap fun space =>
+    [C.Ty.real, .sint false, .sint true, .uint false, .uint true, .int].flatMap fun elem =>
+      let e := openCLTy elem
+      let q := if space == .global then "__global" else "__local"
+      [s!"static {e} {loadName space elem false}({q} const {e}* b, I n, I i) \{ return (i >= 0 && i < n) ? b[i] : ({e})0; }\n",
+       s!"static {e} {loadName space elem true}({q} const {e}* b, I n, I i, I dim, I c) \{ return (i >= 0 && i < n) ? b[i * dim + c] : ({e})0; }\n"]
+
+/-- **OpenCL C.** The source of a kernel is the prelude (the pragma that forbids contraction, the type names and
+the helper functions) followed by the kernel. -/
+def openCL : Dialect where
+  name := "OpenCL C"
+  real
+    | .f32 => "float"
+    | .f64 => "double"
+  sint b := if b then "long" else "int"
+  uint b := if b then "ulong" else "uint"
+  bool := "bool"
+  litTrue := "true"
+  litFalse := "false"
+  rvec p n := (match p with | .f32 => "float" | .f64 => "double") ++ toString n
+  inf _ := "INFINITY"
+  nan _ := "NAN"
+  space
+    | .global => "__global "
+    | .wgroup => "__local "
+    | .priv => ""
+  restrict := " restrict"
+  aligned := " __attribute__((aligned(128)))"
+  barrier := "barrier(CLK_LOCAL_MEM_FENCE);"
+  fnHead
+    | none => "__kernel void"
+    | some wg => s!"__kernel __attribute__((reqd_work_group_size({", ".intercalate (wg.map toString)}))) void"
+  hasPrelude := true
+  prelude p w :=
+    let (i, u) := match w with
+      | .i32 => ("int", "uint")
+      | .i64 => ("long", "ulong")
+    s!"#pragma OPENCL FP_CONTRACT OFF
+typedef {match p with | .f32 => "float" | .f64 => "double"} T;
+typedef {i} I;
+typedef {u} U;
+static T k_max(T a, T b) \{ return isnan(b) ? b : (a < b ? b : a); }
+static T k_min(T a, T b) \{ return isnan(b) ? b : (b < a ? b : a); }
+static I k_imax(I a, I b) \{ return a < b ? b : a; }
+static I k_imin(I a, I b) \{ return b < a ? b : a; }
+static I k_idiv(I a, I b) \{ return b == 0 ? (I)0 : (b == -1 ? (I)((U)0 - (U)a) : a / b); }
+static I k_imod(I a, I b) \{ return b == 0 ? a : (b == -1 ? (I)0 : a % b); }
+" ++ openCLLoads
+  typedefs _ _ := []
+  helper _ h n :=
+    match h with
+    | .rmin => callOf "k_min" n
+    | .rmax => callOf "k_max" n
+    | .imin => callOf "k_imin" n
+    | .imax => callOf "k_imax" n
+    | .idiv => callOf "k_idiv" n
+    | .imod => callOf "k_imod" n
+    | .load space elem => callOf (loadName space elem false) n
+    | .loadv space elem => callOf (loadName space elem true) n
+    | .lib name => callOf name n
+    | .globalId => callOf "get_global_id" n
+    -- the clamp is the identity (the attribute of the kernel fixes the extent of the group); it tells the
+    -- device compiler that the index is below the extent
+    | .localId => [.text "(I)min(get_local_id(", .arg 0, .text "), (size_t)", .arg 1, .text ")"]
+    | .groupId => callOf "get_group_id" n
+    | .numGroups => callOf "get_num_groups" n
+
+/-! ### GNU C for the host -/
+
+/-- The type names of the host inside a body, where `T`, `I`, `uint`, `ulong` are defined. -/
+def hostTy (elem : C.Ty) : String :=
+  match elem with
+  | .real => "T"
+  | .sint false => "__INT32_TYPE__"
+  | .sint true => "__INT64_TYPE__"
+  | .uint false => "uint"
+  | .uint true => "ulong"
+  | .int => "I"
+  | _ => "T"
+
+/-- The functions of the C library that the host prints as built-ins of the compiler at the precision. -/
+def hostBuiltins : List String := ["fabs", "sqrt", "fma", "exp", "log", "sin", "cos"]
+
+/-- **GNU C for the host**: text for a function body, without preprocessor lines and without helper functions.
+A helper is a statement expression that evaluates every argument once; the names it declares (`a_`, `b_`, `i_`)
+are local to it, and an argument is evaluated before they are in scope or is a variable or a literal. -/
+def hostC : Dialect where
+  name := "GNU C"
+  real
+    | .f32 => "float"
+    | .f64 => "double"
+  sint b := if b then "__INT64_TYPE__" else "__INT32_TYPE__"
+  uint b := if b then "__UINT64_TYPE__" else "__UINT32_TYPE__"
+  bool := "_Bool"
+  litTrue := "1"
+  litFalse := "0"
+  rvec _ _ := "T"
+  inf
+    | .f32 => "__builtin_inff()"
+    | .f64 => "__builtin_inf()"
+  nan
+    | .f32 => "__builtin_nanf(\"\")"
+    | .f64 => "__builtin_nan(\"\")"
+  space _ := ""
+  restrict := " restrict"
+  aligned := ""
+  barrier := ""
+  fnHead _ := "static void"
+  hasPrelude := false
+  prelude _ _ := ""
+  typedefs p w :=
+    let (i, u) := match w with
+      | .i32 => ("__INT32_TYPE__", "__UINT32_TYPE__")
+      | .i64 => ("__INT64_TYPE__", "__UINT64_TYPE__")
+    [s!"typedef {match p with | .f32 => "float" | .f64 => "double"} T;", s!"typedef {i} I;", s!"typedef {u} U;",
+     "typedef __UINT32_TYPE__ uint;", "typedef __UINT64_TYPE__ ulong;"]
+  helper p h n :=
+    let two (ty res : String) : List Piece :=
+      [.text s!"(\{ const {ty} a_ = ", .arg 0, .text s!"; const {ty} b_ = ", .arg 1, .text s!"; {res}; })"]
+    match h with
+    | .rmax => two "T" "(b_ != b_) ? b_ : (a_ < b_ ? b_ : a_)"
+    | .rmin => two "T" "(b_ != b_) ? b_ : (b_ < a_ ? b_ : a_)"
+    | .imax => two "I" "a_ < b_ ? b_ : a_"
+    | .imin => two "I" "b_ < a_ ? b_ : a_"
+    | .idiv => two "I" "b_ == 0 ? (I)0 : (b_ == -1 ? (I)((U)0 - (U)a_) : a_ / b_)"
+    | .imod => two "I" "b_ == 0 ? a_ : (b_ == -1 ? (I)0 : a_ % b_)"
+    | .load _ elem =>
+      [.text "({ const I i_ = ", .arg 2, .text "; (i_ >= 0 && i_ < ", .arg 1, .text ") ? ", .arg 0,
+       .text s!"[i_] : ({hostTy elem})0; })"]
+    | .loadv _ elem =>
+      [.text "({ const I i_ = ", .arg 2, .text "; (i_ >= 0 && i_ < ", .arg 1, .text ") ? ", .arg 0,
+       .text "[i_ * ", .arg 3, .text " + ", .arg 4, .text s!"] : ({hostTy elem})0; })"]
+    | .lib name =>
+      if hostBuiltins.contains name then
+        callOf s!"__builtin_{name}{match p with | .f32 => "f" | .f64 => ""}" n
+      else callOf name n
+    -- the host has no device: the sequential schedule never asks for a position
+    | .globalId | .localId | .groupId | .numGroups => [.text "0"]
+
+end Dialect
+
+end NumLean.KernelLang

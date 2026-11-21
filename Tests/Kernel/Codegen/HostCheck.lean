@@ -1,0 +1,352 @@
+module
+
+public import NumLean
+public meta import NumLean
+public import NumLean.Kernel.Codegen.Print
+public meta import NumLean.Kernel.Codegen.Print
+public import Tests.Kernel.Codegen.Kernels
+public meta import Tests.Kernel.Codegen.Kernels
+
+/-!
+# The compiled check of the host dialect
+
+For every launch of the list `launches`, at `Float64` and `Float32` and with 64-bit and 32-bit integers:
+
+1. the kernel is printed as a GNU C function (`Kernel.toHostCFn`);
+2. a C program is written around it: the inputs of the launch as arrays (reals by their bit patterns), the call
+   of `kmain` **built from `Kernel.launchSig`** (every argument by its role), and a loop that prints the bits of
+   the output; once with the flag `all_in = 0` (the code with the bounds tests) and, for a launch whose loads and
+   stores are all inside, once with `all_in = 1` (the code without them);
+3. the program is compiled with `cc -O2 -ffp-contract=off -mfma` and run (and, when the compiler has them, again
+   with the address and undefined-behaviour sanitizers, which catch a read outside a buffer);
+4. the printed bits are compared with the interpreter, `Kernel.evalTensor`, **bit for bit** (two NaNs count as
+   equal whatever their payloads: the order of the operands of a commutative operation, which decides the payload
+   on x86, is the C compiler's).
+
+Everything of the C program is derived from the values the interpreter is given (`Ins`, `Env`, the initial
+contents), so the two sides cannot be handed different launches.
+
+**This file needs a C compiler, so it is not imported by `Tests.lean` and must not be.** Run it with
+
+```
+Tests/Kernel/Codegen/host-check.sh
+```
+
+(from anywhere in the repository), which elaborates this file: the check runs in `#eval main` below and fails the
+build of this module on any difference.
+-/
+
+@[expose] public section
+
+namespace NumLean.Tests.KernelLang.Codegen.HostCheck
+
+open NumLean.KernelLang NumLean NumLean.Tensor
+
+/-- A precision of the check: its C type, and the bits and the exact C constant of a scalar. -/
+structure PrecOps (R : Type) where
+  prec : Prec
+  cty : String
+  bitsTy : String
+  lit : R → String
+  bits : R → UInt64
+  ofFloat : Float → R
+  /-- The bits are a NaN. -/
+  isNaN : UInt64 → Bool
+
+def p64 : PrecOps Float64 where
+  prec := .f64
+  cty := "double"
+  bitsTy := "uint64_t"
+  lit := NumLean.Float64.toCHexLiteral
+  bits x := x.toBits
+  ofFloat x := x
+  isNaN u := (u &&& 0x7ff0000000000000) == 0x7ff0000000000000 && (u &&& 0x000fffffffffffff) != 0
+
+def p32 : PrecOps Float32 where
+  prec := .f32
+  cty := "float"
+  bitsTy := "uint32_t"
+  lit := NumLean.Float32.toCHexLiteral
+  bits x := x.toBits.toUInt64
+  ofFloat x := x.toFloat32
+  isNaN u := (u &&& 0x7f800000) == 0x7f800000 && (u &&& 0x007fffff) != 0
+
+/-- An array of the C program: its element type, its values as C constants (bit patterns of the type `bitsTy`
+when that is given), its number of elements and the extents of its axes. -/
+structure CArr where
+  cty : String
+  vals : List String
+  bitsTy : Option String := none
+  elems : Nat
+  dims : List Nat
+  deriving Inhabited
+
+def hex (n : Nat) : String := "0x" ++ String.ofList (Nat.toDigits 16 n) ++ "ull"
+
+/-- The C statements that declare the array `name` with its values. -/
+def CArr.decl (a : CArr) (name : String) : String :=
+  let n := max a.vals.length 1
+  let init := if a.vals.isEmpty then "0" else ", ".intercalate a.vals
+  match a.bitsTy with
+  | some bt =>
+    s!"    static const {bt} {name}_bits[{n}] = \{ {init} };\n    {a.cty} {name}[{n}];\n" ++
+      s!"    memcpy({name}, {name}_bits, sizeof({name}));\n"
+  | none => s!"    {a.cty} {name}[{n}] = \{ {init} };\n"
+
+section
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+  [HasDefaultFlatRepr R Rs] [ArrayType Rs R]
+
+/-- The C type of the storage of a buffer of integers. -/
+def storeCTy : Nat × Bool → String
+  | (4, true) => "int32_t"
+  | (4, false) => "uint32_t"
+  | (_, true) => "int64_t"
+  | (_, false) => "uint64_t"
+
+/-- An input of a launch as an array of the C program: the elements the kernel reads. -/
+def cArrOf (X : PrecOps R) : {τ : Ty} → AnyBuf R τ → CArr
+  | .real, b =>
+    { cty := X.cty, bitsTy := some X.bitsTy, elems := b.size, dims := b.dims
+      vals := (List.range b.size).map fun j => hex (X.bits (b.view.get j)).toNat }
+  | .arr s, b =>
+    { cty := X.cty, bitsTy := some X.bitsTy, elems := b.size, dims := b.dims
+      vals := (List.range b.size).flatMap fun j =>
+        (List.finRange s.numel).map fun c => hex (X.bits (SmallTensor.getFlat (b.view.get j) c)).toNat }
+  | .int, b =>
+    { cty := storeCTy ((b.store?.map IntStore.kind).getD (4, true)), elems := b.size, dims := b.dims
+      vals := (List.range b.size).map fun j => s!"({(b.view.get j : Int)})" }
+  | .uint false, b =>
+    { cty := "uint32_t", elems := b.size, dims := b.dims
+      vals := (List.range b.size).map fun j => s!"{(b.view.get j : UInt32).toNat}u" }
+  | .uint true, b =>
+    { cty := "uint64_t", elems := b.size, dims := b.dims
+      vals := (List.range b.size).map fun j => s!"{(b.view.get j : UInt64).toNat}ull" }
+  | _, b => { cty := "int", vals := [], elems := b.size, dims := b.dims }
+
+/-- The inputs of a launch as arrays of the C program. -/
+def insArrs (X : PrecOps R) : (Γ : List Ty) → Ins R Γ → List CArr
+  | [], _ => []
+  | _ :: Γ, ins => cArrOf X ins.1 :: insArrs X Γ ins.2
+
+/-- The machine values of the parameters of a launch as C constants, parameter by parameter. -/
+def paramVals (X : PrecOps R) : (ts : List Ty) → Env R ts → List (List String)
+  | [], _ => []
+  | .real :: ts, ρ => [X.lit ρ.1] :: paramVals X ts ρ.2
+  | .int :: ts, ρ => [s!"({(ρ.1 : Int)})"] :: paramVals X ts ρ.2
+  | .bool :: ts, ρ => [if (ρ.1 : Bool) then "1" else "0"] :: paramVals X ts ρ.2
+  | .uint false :: ts, ρ => [s!"{(ρ.1 : UInt32).toNat}u"] :: paramVals X ts ρ.2
+  | .uint true :: ts, ρ => [s!"{(ρ.1 : UInt64).toNat}ull"] :: paramVals X ts ρ.2
+  | .arr s :: ts, ρ =>
+    ((List.finRange s.numel).map fun c => X.lit (SmallTensor.getFlat (ρ.1 : SmallTensor R s) c)) :: paramVals X ts ρ.2
+  | .iarr s :: ts, ρ =>
+    ((List.finRange s.numel).map fun c => s!"({SmallTensor.getFlat (ρ.1 : SmallTensor Int s) c})") ::
+      paramVals X ts ρ.2
+
+/-- **The C program of one launch**: the function, the arrays, the call built from the signature of the launch
+(`sig`: every argument by its role), and the bits of the output, for every flag of `flags`. `inPlace`: the output
+is the storage of that input (an update in place). -/
+def program (X : PrecOps R) (fn : String) (sig : LaunchSig) (ins : List CArr) (out : CArr) (gdims : List Nat)
+    (params : List (List String)) (inPlace : Option Nat) (flags : List Nat) : String :=
+  let arg (a : LaunchArg) : String :=
+    match a.role with
+    | .input i => s!"in{i}"
+    | .output j => if j == 0 then (match inPlace with | some i => s!"in{i}" | none => "out0") else "0"
+    | .inputSize i => toString (ins.getD i default).elems
+    | .outputSize j => if j == 0 then toString out.elems else "0"
+    | .inputDim i ax => toString ((ins.getD i default).dims.getD ax 1)
+    | .groups => toString (axesSize gdims)
+    | .gridDim ax => toString (gdims.getD ax 1)
+    | .param i c => (params.getD i []).getD c "0"
+    | .inBounds => "flag"
+  let outName := match inPlace with
+    | some i => s!"in{i}"
+    | none => "out0"
+  "#include <stdio.h>\n#include <stdint.h>\n#include <string.h>\n#include <math.h>\n" ++ fn ++
+  "static void run(int flag) {\n" ++
+  String.join (ins.zipIdx.map fun (a, i) => a.decl s!"in{i}") ++
+  (if inPlace.isNone then out.decl "out0" else "") ++
+  s!"    {sig.name}({", ".intercalate (sig.args.map arg)});\n" ++
+  s!"    for (int i = 0; i < {out.elems}; i++) \{ {X.bitsTy} u = 0; memcpy(&u, &{outName}[i], sizeof(u)); " ++
+    "printf(\"%llx\\n\", (unsigned long long)u); }\n" ++
+  "}\n" ++
+  s!"int main(void) \{ {String.join (flags.map fun f => s!"run({f}); ")}return 0; }\n"
+
+/-- Where and how the programs are compiled. -/
+structure CC where
+  dir : System.FilePath
+  /-- The compilers: a name for the messages, the command and its flags. -/
+  ccs : List (String × String × Array String)
+  /-- The number of programs run so far. -/
+  count : IO.Ref Nat
+
+/-- Compile and run a program; its output, line by line. -/
+def runC (cc : CC) (name src : String) (cmd : String) (flags : Array String) : IO (List String) := do
+  let c := cc.dir / s!"{name}.c"
+  let exe := cc.dir / s!"{name}.exe"
+  IO.FS.writeFile c src
+  let r ← IO.Process.output { cmd := cmd, args := flags ++ #["-o", exe.toString, c.toString, "-lm"] }
+  if r.exitCode != 0 then
+    throw (IO.userError s!"host check: {name}: the C compiler failed\n{r.stderr}\n(source kept in {c})")
+  let o ← IO.Process.output { cmd := exe.toString }
+  if o.exitCode != 0 then
+    throw (IO.userError s!"host check: {name}: the program failed ({o.exitCode})\n{o.stderr}\n(source kept in {c})")
+  cc.count.modify (· + 1)
+  pure ((o.stdout.splitOn "\n").filter (· ≠ ""))
+
+/-- **One launch, checked**: the host text of `k` at the precision of `X` with the integers `w`, compiled and
+run, against `Kernel.evalTensor`. `inside`: every load and store of the launch is inside its buffer, so the code
+without bounds tests is run too. `inPlace`: the output is the buffer of that input in the C program (the launch
+stores into a buffer it reads); `init` must then be the contents of that input. -/
+def check (cc : CC) (X : PrecOps R) (w : IntW) (name : String) (k : Kernel) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) (inside : Bool)
+    (inPlace : Option Nat := none) : IO Unit := do
+  let issues := k.codegenIssues
+  unless issues.isEmpty do throw (IO.userError s!"host check: {name}: {issues}")
+  let istore := Ins.istore k.sig.bufs ins
+  let sig := k.launchSig istore
+  if let some r := sig.hostGrid then
+    unless gdims.length ≤ r do throw (IO.userError s!"host check: {name}: the launch has more than {r} axes")
+  let ref := k.evalTensor params ins gdims init
+  let canon (u : UInt64) : UInt64 := if X.isNaN u then 0 else u
+  let expected : List UInt64 := (List.finRange m).map fun i => canon (X.bits ref[i])
+  let flags := if inside then [0, 1] else [0]
+  let out : CArr :=
+    { cty := X.cty, bitsTy := some X.bitsTy, elems := m, dims := [m]
+      vals := (List.finRange m).map fun i => hex (X.bits init[i]).toNat }
+  let tag := s!"{name}_{match X.prec with | .f32 => "f32" | .f64 => "f64"}_{match w with | .i32 => "i32" | .i64 => "i64"}"
+  let src := program X (k.toHostCFn X.prec w istore) sig (insArrs X k.sig.bufs ins) out gdims
+    (paramVals X k.sig.params params) inPlace flags
+  for (ccName, cmd, cflags) in cc.ccs do
+    let lines ← runC cc s!"{tag}_{ccName}" src cmd cflags
+    let digit (ch : Char) : Nat := if ch.isDigit then ch.toNat - '0'.toNat else ch.toNat - 'a'.toNat + 10
+    let got : List UInt64 := lines.map fun l => canon (UInt64.ofNat (l.foldl (fun acc ch => acc * 16 + digit ch) 0))
+    let want := flags.flatMap fun _ => expected
+    unless got == want do
+      let bad := (got.zip want).zipIdx.filter fun ((g, e), _) => g != e
+      throw (IO.userError
+        (s!"host check: {tag} ({ccName}): {bad.length} of {want.length} scalars differ (got {got.length}); first: " ++
+          s!"{bad.head?.map fun ((g, e), i) => s!"position {i}: C {g}, interpreter {e}"}\n(source kept in {cc.dir})"))
+
+/-! ### The launches -/
+
+/-- Deterministic data in `[-2, 2]`. -/
+def g (X : PrecOps R) (seed i : Nat) : R := X.ofFloat ((Float.ofNat (((i + seed) * 7919 + 13) % 4001) - 2000.0) * 0.001)
+
+/-- A tensor of reals from a function of the position. -/
+def vec (n : Nat) (f : Nat → R) : Tensor R (Fin n) := Tensor.ofFn fun i => f i.val
+
+/-- A tensor of small arrays from a function of the position and the component. -/
+def vecs (n : Nat) {r : Rank} (s : Shape r) (f : Nat → Nat → R) : Tensor (SmallTensor R s) (Fin n) :=
+  Tensor.ofFn fun i => SmallTensor.ofFlat fun c => f i.val c.val
+
+/-- **The launches of the check**, at one precision and one integer width. -/
+def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
+  let z (n : Nat) : Tensor R (Fin n) := vec n fun _ => X.ofFloat 0
+  let a : R := X.ofFloat 0.7
+  -- `axpyK`: a per-element kernel; inside, and with work items and loads beyond the buffers
+  check cc X w "axpyK" axpyK.toKernel (a, ()) (↑(vec 9 (g X 1)), ↑(vec 9 (g X 2)), ()) [9] (z 9) true
+  check cc X w "axpyK_out" axpyK.toKernel (a, ()) (↑(vec 9 (g X 1)), ↑(vec 7 (g X 2)), ()) [12] (vec 10 (g X 3)) false
+  -- `axpyS`: a store kernel, into a separate buffer and in place; with destinations outside
+  let y := vec 13 (g X 4)
+  let sp : Env R axpyS.toKernel.sig.params := (a, ((1 : Int), ((2 : Int), ((0 : Int), ((3 : Int), ())))))
+  check cc X w "axpyS" axpyS.toKernel sp (↑y, ↑(vec 12 (g X 5)), ()) [4] y true
+  check cc X w "axpyS_inplace" axpyS.toKernel sp (↑y, ↑(vec 12 (g X 5)), ()) [4] y true (inPlace := some 0)
+  check cc X w "axpyS_out" axpyS.toKernel sp (↑y, ↑(vec 12 (g X 5)), ()) [7] y false
+  -- `sumLanes`: a reduction with a halving tree in shared memory
+  check cc X w "sumLanes" (sumLanes 2) ((37 : Int), ((12 : Int), ())) (↑(vec 37 (g X 6)), ()) [3] (z 3) true
+  check cc X w "sumLanes0" (sumLanes 0) ((10 : Int), ((2 : Int), ())) (↑(vec 10 (g X 6)), ()) [2] (z 2) true
+  -- `gemmReg`: vector loads (`K` even) and scalar loads (`K` odd), a partial last slice, groups of two items
+  let gemm (name : String) (k : Kernel) (hp : k.sig.params = [.int, .int, .int]) (hb : k.sig.bufs = [.real, .real])
+      (bm bn I J K : Nat) : IO Unit :=
+    check cc X w name k (hp ▸ ((I : Int), ((J : Int), ((K : Int), ()))))
+      (hb ▸ (↑(vec (I * K) (g X 7)), ↑(vec (K * J) (g X 8)), ())) [(I + bm - 1) / bm, (J + bn - 1) / bn]
+      (z (I * J)) true
+  gemm "gemmReg_a" (gemmReg 1 2 1 1 2 2) rfl rfl 2 4 5 6 7
+  gemm "gemmReg_b" (gemmReg 1 2 1 1 2 2) rfl rfl 2 4 4 8 8
+  gemm "gemmReg_c" (gemmReg 2 2 1 2 1 1) rfl rfl 2 4 3 5 4
+  gemm "gemmTiled" (gemmTiled 2) rfl rfl 2 2 3 5 4
+  -- the real operations, with loads outside, a NaN and a negative zero
+  let xr := vec 8 fun i => if i == 3 then X.ofFloat (0.0 / 0.0) else if i == 5 then X.ofFloat (-0.0) else g X 9 i
+  check cc X w "zooReal" zooReal.toKernel (a, ((2 : Int), ())) (↑xr, ↑(vec 8 (g X 10)), ()) [8] (z 8) false
+  -- the integer operations: divisors 2, -3, 0, -1
+  for (mm, d) in [((5 : Int), (2 : Int)), (-4, -3), (3, 0), (7, -1)] do
+    check cc X w s!"zooInt_{mm.natAbs}" zooInt.toKernel (mm, (d, ())) (↑(vec 6 (g X 11)), ()) [9] (z 9) false
+  -- small arrays: a component set at a parameter that is inside, outside, negative
+  let s3 : SmallTensor R h(3) := SmallTensor.ofFlat fun c => g X 12 c.val
+  let pv := vecs 5 h(3) fun i c => g X 13 (3 * i + c)
+  for j in [(1 : Int), 5, -1] do
+    check cc X w s!"zooVec_{j.natAbs}" zooVec.toKernel (s3, (j, ())) (AnyBuf.ofTensorArr pv, ()) [5] (z 15) true
+  check cc X w "zooVec_out" zooVec.toKernel (s3, ((0 : Int), ())) (AnyBuf.ofTensorArr pv, ()) [6] (z 16) false
+  -- buffers of integers, stored in 32 and in 64 bits
+  let rowptr : Array Nat := #[0, 2, 3, 3, 6, 7]
+  let col : Array Nat := #[0, 3, 1, 0, 2, 4, 4]
+  let rp32 : Tensor Int32 (Fin 6) := Tensor.ofFn fun i => Int32.ofNat rowptr[i.val]!
+  let cl32 : Tensor Int32 (Fin 7) := Tensor.ofFn fun i => Int32.ofNat col[i.val]!
+  let rp64 : Tensor Int64 (Fin 6) := Tensor.ofFn fun i => Int64.ofNat rowptr[i.val]!
+  let cl64 : Tensor Int64 (Fin 7) := Tensor.ofFn fun i => Int64.ofNat col[i.val]!
+  check cc X w "spmv32" spmv.toKernel () (AnyBuf.ofInt32 rp32, AnyBuf.ofInt32 cl32, ↑(vec 7 (g X 14)), ↑(vec 5 (g X 15)), ())
+    [5] (z 5) true
+  check cc X w "spmv64" spmv.toKernel () (AnyBuf.ofInt64 rp64, AnyBuf.ofInt32 cl32, ↑(vec 7 (g X 14)), ↑(vec 5 (g X 15)), ())
+    [5] (z 5) true
+  check cc X w "spmv64b" spmv.toKernel () (AnyBuf.ofInt32 rp32, AnyBuf.ofInt64 cl64, ↑(vec 7 (g X 14)), ↑(vec 5 (g X 15)), ())
+    [5] (z 5) true
+  -- a buffer of `u32` and the unsigned primitives
+  let tu : Tensor UInt32 (Fin 11) := Tensor.ofFn fun i => UInt32.ofNat (i.val * i.val * 7919 + 12345)
+  check cc X w "hashed" hashed.toKernel () (AnyBuf.ofUInt32 tu, ()) [11] (z 11) true
+  -- a buffer and an output of small arrays, a buffer of integers with two axes, `inv`, `det`, `matmul`
+  let nodes := vecs 4 h(2) fun i c => X.ofFloat (if c == 0 then Float.ofNat (i % 2) else Float.ofNat (i / 2)) + X.ofFloat 0.1 * g X 16 (2 * i + c)
+  let tri : Tensor Int32 (Fin 2 × Fin 3) := Tensor.ofFn fun ta => Int32.ofNat (#[0, 1, 3, 0, 3, 2][3 * ta.1.val + ta.2.val]!)
+  check cc X w "meshK" meshK.toKernel () (AnyBuf.ofTensorArr nodes, AnyBuf.ofInt32 tri, ()) [2] (z 18) true
+  -- the position on the axes of the launch: nested loops, a missing axis, and by divisions
+  check cc X w "outerK" outerK.toKernel () (↑(vec 3 (g X 17)), ↑(vec 4 (g X 18)), ()) [3, 4] (z 12) true
+  check cc X w "outerK_1" outerK.toKernel () (↑(vec 5 (g X 17)), ↑(vec 1 (g X 18)), ()) [5] (z 5) true
+  check cc X w "mixedAxes" mixedAxes.toKernel () (↑(vec 31 (g X 19)), ()) [2, 3, 4] (z 24) true
+  -- a work-group program with a loop of the group
+  for rounds in [(3 : Int), 0] do
+    check cc X w s!"twoSteps_{rounds}" twoSteps (rounds, ((2 : Int), ())) (↑(vec 24 (g X 20)), ()) [2, 2] (z 24) true
+
+end
+
+/-- The command exists. -/
+def hasCmd (cmd : String) : IO Bool := do
+  try
+    let r ← IO.Process.output { cmd := cmd, args := #["--version"] }
+    pure (r.exitCode == 0)
+  catch _ => pure false
+
+/-- The compiler accepts the flags (on a trivial program that it also runs). -/
+def flagsWork (dir : System.FilePath) (cmd : String) (flags : Array String) : IO Bool := do
+  try
+    let c := dir / "probe.c"
+    let exe := dir / "probe.exe"
+    IO.FS.writeFile c "int main(void) { return 0; }\n"
+    let r ← IO.Process.output { cmd := cmd, args := flags ++ #["-o", exe.toString, c.toString] }
+    if r.exitCode != 0 then return false
+    let o ← IO.Process.output { cmd := exe.toString }
+    pure (o.exitCode == 0)
+  catch _ => pure false
+
+/-- The whole check. -/
+def main : IO Unit := do
+  let dir ← IO.FS.createTempDir
+  let base : Array String := #["-O2", "-ffp-contract=off", "-mfma"]
+  let san : Array String := base ++ #["-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+  let mut ccs : List (String × String × Array String) := []
+  for cmd in ["cc", "clang"] do
+    if ← hasCmd cmd then
+      ccs := ccs ++ [(cmd, cmd, base)]
+      if ← flagsWork dir cmd san then ccs := ccs ++ [(cmd ++ "_san", cmd, san)]
+  if ccs.isEmpty then throw (IO.userError "host check: no C compiler (`cc` or `clang`) found")
+  let cc : CC := { dir := dir, ccs := ccs, count := ← IO.mkRef 0 }
+  launches cc p64 .i64
+  launches cc p32 .i32
+  launches cc p64 .i32
+  launches cc p32 .i64
+  IO.println s!"host check: {← cc.count.get} programs ({", ".intercalate (ccs.map (·.1))}) agree with the interpreter bit for bit"
+  IO.FS.removeDirAll dir
+
+#eval main
+
+end NumLean.Tests.KernelLang.Codegen.HostCheck
