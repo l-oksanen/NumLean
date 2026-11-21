@@ -22,13 +22,15 @@ def indices : IndexArray 3 :=
 
 def values : Tensor Float64 (Fin 3) := Tensor.ofFn fun k => k.1.toFloat + 1
 
-example (h : CompressedPattern.Valid 4 pointers indices) :
-    (CsrMatrix.ofValid pointers indices values h : CsrMatrix Float64 (Fin 2) (Fin 4)).nnz = 3 := rfl
+example (po : Tensor.Offsets 2 3) (im : Tensor.LookupMap 3 4)
+    (h : CompressedPattern.SortedSegments po im) :
+    (CsrMatrix.ofValid po im values h : CsrMatrix Float64 (Fin 2) (Fin 4)).nnz = 3 := rfl
 
--- `mk?` accepts the arrays that satisfy the invariant
-example (h : CompressedPattern.Valid 4 pointers indices) :
-    (CsrMatrix.mk? pointers indices values : Option (CsrMatrix Float64 (Fin 2) (Fin 4))) =
-      some (CsrMatrix.ofValid pointers indices values h) :=
+-- `mk?` accepts the tables of checked pointers and indices that are increasing in every row
+example (po : Tensor.Offsets 2 3) (im : Tensor.LookupMap 3 4)
+    (h : CompressedPattern.SortedSegments po im) :
+    (CsrMatrix.mk? po.table im.table values : Option (CsrMatrix Float64 (Fin 2) (Fin 4))) =
+      some (CsrMatrix.ofValid po im values h) :=
   CsrMatrix.Lemmas.mk?_eq_some _ _ _ h
 
 -- the entry at a pair of indices, and on a product index type
@@ -52,14 +54,14 @@ example : @CsrMatrix.toDense = @CsrMatrix.toDenseImpl := CsrMatrix.Lemmas.toDens
 
 -- the stored entry `k` of the row `r` is read back from the dense matrix
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) (r : Fin 2) (k : Fin A.nnz)
-    (h1 : A.pattern.start r ≤ k.1) (h2 : k.1 < A.pattern.stop r) :
-    (CsrMatrix.toDense A)[((fromFin r : Fin 2), (fromFin ⟨A.indices[k], A.pattern.bounded k⟩ : Fin 4))] =
+    (h1 : A.pointers.start r ≤ k.1) (h2 : k.1 < A.pointers.finish r) :
+    (CsrMatrix.toDense A)[((fromFin r : Fin 2), (fromFin (A.indices.get k) : Fin 4))] =
       A.values[k] :=
   CsrMatrix.Lemmas.getElem_toDense_index A r k h1 h2
 
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) (i : Fin 2) (j : Fin 4)
-    (h : ∀ k : Fin A.nnz, A.pattern.start (toFin i) ≤ k.1 → k.1 < A.pattern.stop (toFin i) →
-      A.indices[k] ≠ (toFin j).1) : (CsrMatrix.toDense A)[i, j] = 0 :=
+    (h : ∀ k : Fin A.nnz, A.pointers.start (toFin i) ≤ k.1 → k.1 < A.pointers.finish (toFin i) →
+      A.indices.table[k] ≠ (toFin j).1) : (CsrMatrix.toDense A)[i, j] = 0 :=
   CsrMatrix.Lemmas.getElem_toDense_of_forall_ne A i j h
 
 example (A : CsrMatrix Float64 (Fin 2) (Fin 4)) : A.nnz ≤ 2 * 4 := CsrMatrix.Lemmas.nnz_le A

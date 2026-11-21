@@ -52,11 +52,21 @@ example : (y *ᵥ A : Tensor (SmallTensor Float64 h(3)) (Fin 4 × Fin 2)) = CsrM
 
 end Rectangular
 
--- the definitions are the folds; compiled code runs the kernels
-example : @CsrMatrix.blockMatVecMul = @CsrMatrix.blockMatVecMulImpl :=
-  CsrMatrix.Lemmas.blockMatVecMul_eq_blockMatVecMulImpl
-example : @CsrMatrix.blockVecMatMul = @CsrMatrix.blockVecMatMulImpl :=
-  CsrMatrix.Lemmas.blockVecMatMul_eq_blockVecMatMulImpl
+-- the block products are one call of the segmented block operations of `Tensor.Ragged` on the layout
+section Segmented
+
+variable (A : CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin 5) (Fin 4))
+  (x : Tensor (SmallTensor Float64 h(3)) (Fin 4)) (y : Tensor (SmallTensor Float64 h(2)) (Fin 5))
+
+example : CsrMatrix.blockMatVecMul A x =
+    (A.layout.toRagged.segmentGatherBlockMatVec A.pattern.indices (x.reindex (J := Fin 4) rfl)).reindex rfl := by
+  unfold CsrMatrix.blockMatVecMul; rfl
+example : CsrMatrix.blockVecMatMul y A =
+    (A.layout.toRagged.scatterAddBlockMatVec A.pattern.indices (y.reindex (J := Fin 5) rfl)
+      (Tensor.replicate 0)).reindex rfl := by
+  unfold CsrMatrix.blockVecMatMul; rfl
+
+end Segmented
 
 -- `expandBlocks` is `ofCoo` of the scalar entries in block order
 example (A : CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin 5) (Fin 4)) :

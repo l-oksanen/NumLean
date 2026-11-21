@@ -81,8 +81,8 @@ unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed 
   check (width ptr == expectedWidth pb && width ind == expectedWidth ib) s!"input widths ({tag})"
   let vals : Tensor (SmallTensor Float64 h(m, n)) (Fin inds.size) :=
     Tensor.ofFn fun k => SmallTensor.ofFn2 fun a b => bv k.1 a.1 b.1
-  if h : CompressedPattern.Valid nInner ptr ind then
-    let A : CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nOuter) (Fin nInner) := CsrMatrix.ofValid ptr ind vals h
+  match (CsrMatrix.mk? ptr ind vals : Option (CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nOuter) (Fin nInner))) with
+  | some A =>
     let E := A.expandBlocks
     let D := CsrMatrix.toDense A
     let DE := CsrMatrix.toDense E
@@ -130,8 +130,7 @@ unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed 
       for j in List.finRange nInner do
         for b in List.finRange n do
           check (yE[(j, b)] == yA[j][b.1]) s!"x *ᵥ A against the expansion [{j}, {b}] ({tag})"
-  else
-    throw (IO.userError s!"the pattern is not valid ({tag})")
+  | _ => throw (IO.userError s!"the pattern is not valid ({tag})")
 
 unsafe def run : IO Unit := do
   for (name, nOuter, nInner, full, seed) in shapes do

@@ -66,9 +66,9 @@ def checkScalar (n seed : Nat) (full : Bool) (pb ib : Nat) (hpb : 0 < pb) (hib :
   let (ptrs, inds, ptr, ind) := stores n seed full pb ib hpb hib
   let tag := s!"scalar, n = {n}, seed {seed}, full {full}, pointers {pb}, indices {ib}"
   let vals : Tensor Float64 (Fin _) := Tensor.ofFn fun k => value seed k.1 0 0
-  if h : CompressedPattern.Valid n ptr ind then
-    let R : CsrMatrix Float64 (Fin n) (Fin n) := CsrMatrix.ofValid ptr ind vals h
-    let C : CscMatrix Float64 (Fin n) (Fin n) := CscMatrix.ofValid ptr ind vals h
+  match (CsrMatrix.mk? ptr ind vals : Option (CsrMatrix Float64 (Fin n) (Fin n))),
+      (CscMatrix.mk? ptr ind vals : Option (CscMatrix Float64 (Fin n) (Fin n))) with
+  | some R, some C =>
     let dR := R.diagonal
     let dC := C.diagonal
     let DR := CsrMatrix.toDense R
@@ -83,8 +83,7 @@ def checkScalar (n seed : Nat) (full : Bool) (pb ib : Nat) (hpb : 0 < pb) (hib :
         s!"CsrMatrix.diagonal against the matrix [{i}] ({tag})"
       check (dC[i].toBits == C[(i, i)].toBits && dC[i].toBits == DC[(i, i)].toBits)
         s!"CscMatrix.diagonal against the matrix [{i}] ({tag})"
-  else
-    throw (IO.userError s!"the pattern is not valid ({tag})")
+  | _, _ => throw (IO.userError s!"the pattern is not valid ({tag})")
 
 /-- The diagonal of the block matrix (blocks of shape `h(2, 3)`) of one pattern in both formats. -/
 def checkBlocks (n seed : Nat) (full : Bool) (pb ib : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO Unit := do
@@ -92,9 +91,9 @@ def checkBlocks (n seed : Nat) (full : Bool) (pb ib : Nat) (hpb : 0 < pb) (hib :
   let tag := s!"blocks h(2, 3), n = {n}, seed {seed}, full {full}, pointers {pb}, indices {ib}"
   let vals : Tensor (SmallTensor Float64 h(2, 3)) (Fin _) :=
     Tensor.ofFn fun k => SmallTensor.ofFn2 fun a b => value seed k.1 a.1 b.1
-  if h : CompressedPattern.Valid n ptr ind then
-    let R : CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin n) (Fin n) := CsrMatrix.ofValid ptr ind vals h
-    let C : CscMatrix (SmallTensor Float64 h(2, 3)) (Fin n) (Fin n) := CscMatrix.ofValid ptr ind vals h
+  match (CsrMatrix.mk? ptr ind vals : Option (CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin n) (Fin n))),
+      (CscMatrix.mk? ptr ind vals : Option (CscMatrix (SmallTensor Float64 h(2, 3)) (Fin n) (Fin n))) with
+  | some R, some C =>
     let dR := R.diagonal
     let dC := C.diagonal
     let DR := CsrMatrix.toDense R
@@ -107,16 +106,15 @@ def checkBlocks (n seed : Nat) (full : Bool) (pb ib : Nat) (hpb : 0 < pb) (hib :
       check (bits dC[i] == want) s!"CscMatrix.diagonal [{i}] ({tag})"
       check (bits dR[i] == bits DR[(i, i)]) s!"CsrMatrix.diagonal against toDense [{i}] ({tag})"
       check (bits dC[i] == bits DC[(i, i)]) s!"CscMatrix.diagonal against toDense [{i}] ({tag})"
-  else
-    throw (IO.userError s!"the pattern is not valid ({tag})")
+  | _, _ => throw (IO.userError s!"the pattern is not valid ({tag})")
 
 /-- The diagonal kernel on the storages of the pointers and the indices of `L`, taken as they are
 (`unsafeWithStorage`): it gives `some` where the sizes fit a `USize`. `diagonal` dispatches to the kernel
 and falls back to the formula where it gives `none`; this checks that the fall back is not what runs. -/
 unsafe def kernelRuns {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
     [HasFlatRepr X Ks nX] [Zero X] {n : Nat} (L : CompressedLayout X n n) : Bool :=
-  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
+  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers.table fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices.table fun sx hx =>
       CompressedLayout.Internal.diagonalKernel sp hp sx hx L.values).isSome
 
 /-- The value of the diagonal entry `i` of the model of `entries` (positions `i * n + j`, summed from

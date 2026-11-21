@@ -46,13 +46,41 @@ example (A : CsrMatrix Float64 (Fin 2 × Fin 3) (Fin 4)) (x : Tensor Float64 (Fi
 example (A : CscMatrix Float64 (Fin 2) (Fin 4 × Fin 3)) (x : Tensor Float64 (Fin 2)) :
     Tensor Float64 (Fin 4 × Fin 3) := x *ᵥ A
 
--- the definitions are the folds; compiled code runs the kernels
-example : @CsrMatrix.matVecMul = @CsrMatrix.matVecMulImpl := CsrMatrix.Lemmas.matVecMul_eq_matVecMulImpl
-example : @CsrMatrix.vecMatMul = @CsrMatrix.vecMatMulImpl := CsrMatrix.Lemmas.vecMatMul_eq_vecMatMulImpl
-example : @CsrMatrix.matMul = @CsrMatrix.matMulImpl := CsrMatrix.Lemmas.matMul_eq_matMulImpl
-example : @CscMatrix.matVecMul = @CscMatrix.matVecMulImpl := CscMatrix.Lemmas.matVecMul_eq_matVecMulImpl
-example : @CscMatrix.vecMatMul = @CscMatrix.vecMatMulImpl := CscMatrix.Lemmas.vecMatMul_eq_vecMatMulImpl
-example : @CscMatrix.matMul = @CscMatrix.matMulImpl := CscMatrix.Lemmas.matMul_eq_matMulImpl
+-- the products are one call of the segmented operations of `Tensor.Ragged` on the layout (`toRagged`)
+section Segmented
+
+variable (A : CsrMatrix Float64 (Fin 2) (Fin 4)) (C : CscMatrix Float64 (Fin 2) (Fin 4))
+  (x : Tensor Float64 (Fin 4)) (y : Tensor Float64 (Fin 2)) (B : Tensor Float64 (Fin 4 × Fin 3))
+
+example : A *ᵥ x =
+    (A.layout.toRagged.segmentGatherDot A.pattern.indices (x.reindex (J := Fin 4) rfl)).reindex rfl := by
+  show CsrMatrix.matVecMul A x = _
+  unfold CsrMatrix.matVecMul; rfl
+example : y *ᵥ A =
+    (A.layout.toRagged.scatterAddScaled A.pattern.indices (y.reindex (J := Fin 2) rfl)
+      (Tensor.replicate 0)).reindex rfl := by
+  show CsrMatrix.vecMatMul y A = _
+  unfold CsrMatrix.vecMatMul; rfl
+example : A *ᵥ B =
+    (A.layout.toRagged.segmentGatherRowsDot A.pattern.indices (B.reindex (J := Fin 4 × Fin 3) rfl)).reindex rfl := by
+  show CsrMatrix.matMul A B = _
+  unfold CsrMatrix.matMul; rfl
+example : C *ᵥ x =
+    (C.layout.toRagged.scatterAddScaled C.pattern.indices (x.reindex (J := Fin 4) rfl)
+      (Tensor.replicate 0)).reindex rfl := by
+  show CscMatrix.matVecMul C x = _
+  unfold CscMatrix.matVecMul; rfl
+example : y *ᵥ C =
+    (C.layout.toRagged.segmentGatherDot C.pattern.indices (y.reindex (J := Fin 2) rfl)).reindex rfl := by
+  show CscMatrix.vecMatMul y C = _
+  unfold CscMatrix.vecMatMul; rfl
+example : C *ᵥ B =
+    (C.layout.toRagged.scatterAddScaledRows C.pattern.indices (B.reindex (J := Fin 4 × Fin 3) rfl)
+      (Tensor.replicate 0)).reindex rfl := by
+  show CscMatrix.matMul C B = _
+  unfold CscMatrix.matMul; rfl
+
+end Segmented
 
 -- the sums over a commutative ring, the headline laws of the products
 section Sums

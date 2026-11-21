@@ -51,8 +51,8 @@ example (A : CscMatrix Float64 (Fin 2) (Fin 4)) :
 example (A : CscMatrix Float64 (Fin 2) (Fin 4)) : A.nnz ≤ 2 * 4 := CscMatrix.Lemmas.nnz_le A
 
 example (A : CscMatrix Float64 (Fin 2) (Fin 4)) (c : Fin 4) (k : Fin A.nnz)
-    (h1 : A.pattern.start c ≤ k.1) (h2 : k.1 < A.pattern.stop c) :
-    (CscMatrix.toDense A)[((fromFin ⟨A.indices[k], A.pattern.bounded k⟩ : Fin 2), (fromFin c : Fin 4))] =
+    (h1 : A.pointers.start c ≤ k.1) (h2 : k.1 < A.pointers.finish c) :
+    (CscMatrix.toDense A)[((fromFin (A.indices.get k) : Fin 2), (fromFin c : Fin 4))] =
       A.values[k] :=
   CscMatrix.Lemmas.getElem_toDense_index A c k h1 h2
 

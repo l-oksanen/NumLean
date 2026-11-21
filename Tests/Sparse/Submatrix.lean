@@ -53,7 +53,7 @@ example : @CscMatrix.submatrix = @CscMatrix.submatrixImpl := CscMatrix.Lemmas.su
 -- the checked form, and the CSC submatrix through `transpose`
 example (A : CsrMatrix Float64 (Fin 5) (Fin 6)) {k l : Nat} (rows : IndexArray k) (cols : IndexArray l)
     (hr : rows.Sorted 0 k) (hrb : rows.Bounded 5) (hc : cols.Sorted 0 l) (hcb : cols.Bounded 6) :
-    A.submatrix? rows cols = some (A.submatrix ⟨k, rows, hr, hrb⟩ ⟨l, cols, hc, hcb⟩) :=
+    A.submatrix? rows cols = some (A.submatrix ⟨k, ⟨rows, hrb⟩, hr⟩ ⟨l, ⟨cols, hcb⟩, hc⟩) :=
   CsrMatrix.Lemmas.submatrix?_eq_some A rows cols hr hrb hc hcb
 
 example (A : CsrMatrix Float64 (Fin 5) (Fin 6)) (rows : SparseVector.Pattern 5) (cols : SparseVector.Pattern 6) :

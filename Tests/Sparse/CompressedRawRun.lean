@@ -85,14 +85,14 @@ def checkRaw {nSeg nInner : Nat} (tag : String) (p : CompressedPattern nSeg nInn
       let ib := p.indicesBuffer UInt32 hi32
       let got := (csGaxpyDi pb ib values nInner.toUSize nSeg.toUSize x).toBits
       check (got == want) s!"cs_di gaxpy ({tag}): {got}, {want}"
-      check (words32 pb p.pointers.toList && words32 ib p.indices.toList) s!"32-bit words ({tag})"
-      if width p.pointers == 32 then check (addr pb == addr32 p.pointers) s!"32-bit pointers are not copied ({tag})"
-      if width p.indices == 32 then check (addr ib == addr32 p.indices) s!"32-bit indices are not copied ({tag})"
+      check (words32 pb p.pointers.table.toList && words32 ib p.indices.table.toList) s!"32-bit words ({tag})"
+      if width p.pointers.table == 32 then check (addr pb == addr32 p.pointers.table) s!"32-bit pointers are not copied ({tag})"
+      if width p.indices.table == 32 then check (addr ib == addr32 p.indices.table) s!"32-bit indices are not copied ({tag})"
       match CompressedPattern.ofBuffers (nInner := nInner) pb (CompressedPattern.Lemmas.size_pointersBuffer p h32)
           ib (CompressedPattern.Lemmas.size_indicesBuffer p hi32) with
       | some q =>
         check (decide (q = p)) s!"ofBuffers (32-bit) round trip ({tag})"
-        check (addr32 q.pointers == addr pb && addr32 q.indices == addr ib) s!"ofBuffers (32-bit) copies ({tag})"
+        check (addr32 q.pointers.table == addr pb && addr32 q.indices.table == addr ib) s!"ofBuffers (32-bit) copies ({tag})"
       | none => throw (IO.userError s!"CompressedRaw test failed: ofBuffers (32-bit) rejects ({tag})")
       -- a negative `int32_t` as an index, and a first pointer that is not 0, are rejected
       if h : 0 < p.nnz then
@@ -108,14 +108,14 @@ def checkRaw {nSeg nInner : Nat} (tag : String) (p : CompressedPattern nSeg nInn
       let ib := p.indicesBuffer UInt64 hi64
       let got := (csGaxpyDl pb ib values nInner.toUSize nSeg.toUSize x).toBits
       check (got == want) s!"cs_dl gaxpy ({tag}): {got}, {want}"
-      check (words64 pb p.pointers.toList && words64 ib p.indices.toList) s!"64-bit words ({tag})"
-      if width p.pointers == 64 then check (addr pb == addr64 p.pointers) s!"64-bit pointers are not copied ({tag})"
-      if width p.indices == 64 then check (addr ib == addr64 p.indices) s!"64-bit indices are not copied ({tag})"
+      check (words64 pb p.pointers.table.toList && words64 ib p.indices.table.toList) s!"64-bit words ({tag})"
+      if width p.pointers.table == 64 then check (addr pb == addr64 p.pointers.table) s!"64-bit pointers are not copied ({tag})"
+      if width p.indices.table == 64 then check (addr ib == addr64 p.indices.table) s!"64-bit indices are not copied ({tag})"
       match CompressedPattern.ofBuffers (nInner := nInner) pb (CompressedPattern.Lemmas.size_pointersBuffer p h64)
           ib (CompressedPattern.Lemmas.size_indicesBuffer p hi64) with
       | some q =>
         check (decide (q = p)) s!"ofBuffers (64-bit) round trip ({tag})"
-        check (addr64 q.pointers == addr pb && addr64 q.indices == addr ib) s!"ofBuffers (64-bit) copies ({tag})"
+        check (addr64 q.pointers.table == addr pb && addr64 q.indices.table == addr ib) s!"ofBuffers (64-bit) copies ({tag})"
       | none => throw (IO.userError s!"CompressedRaw test failed: ofBuffers (64-bit) rejects ({tag})")
 
 /-- One case at one pair of storages, with 8 inner indices: the CSC matrix (the `cs` itself) and the CSR
@@ -145,7 +145,7 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO U
     -- the matrix-level wrappers are the pattern's buffers, and wrap back to the same matrix
     if h : A.nnz < 2 ^ 31 then
       if hi : 8 ≤ 2 ^ 31 then
-        check (words32 (A.pointersBuffer UInt32 h) A.pointers.toList && words32 (A.indicesBuffer UInt32 hi) A.indices.toList)
+        check (words32 (A.pointersBuffer UInt32 h) A.pointers.table.toList && words32 (A.indicesBuffer UInt32 hi) A.indices.table.toList)
           s!"CSC buffers ({tag})"
         match (CscMatrix.ofBuffers (I := Fin 8) (J := Fin nSeg) (A.pointersBuffer UInt32 h)
           (CompressedPattern.Lemmas.size_pointersBuffer A.pattern h) (A.indicesBuffer UInt32 hi)

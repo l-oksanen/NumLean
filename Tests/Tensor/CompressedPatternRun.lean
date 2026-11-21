@@ -9,7 +9,7 @@ public import Tests.Storage.IndexArrayRun
 /-! Run-time tests of `CompressedPattern` and `CompressedLayout`: `mk?` accepts and rejects the cases of
 the invariant (empty segments, `nnz = 0`, `nOuter = 0`, an index decrease across a segment boundary;
 non-monotone pointers, a first pointer `≠ 0`, a last pointer `≠ nnz`, an index `≥ nInner`, a duplicate
-and a decrease inside a segment), and `find`, `outer`, `CompressedLayout.get` and `DecidableEq` against a
+and a decrease inside a segment), and `find`, `pointers.segmentOf`, `CompressedLayout.get` and `DecidableEq` against a
 brute-force model, with pointers and indices in the three storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`),
 also of different widths for the pointers and the indices. The linear positions (`positions` at the
 row-major, the transposed and the segment reading, and `toLinear`), the search of a linear position
@@ -94,7 +94,7 @@ def modelPositions (ptrs inds : List Nat) (so si : Nat) : List Nat :=
 /-- `positions so si bound` against the model, and its storage chosen from `bound`. -/
 def checkPositions {nOuter nInner : Nat} (tag : String) (ptrs inds : List Nat)
     (p : CompressedPattern nOuter nInner) (so si bound : Nat) : IO Unit := do
-  if h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound then
+  if h : ∀ k : Fin p.nnz, (p.pointers.segmentOf k).1 * so + p.indices.table[k] * si < bound then
     let x := CompressedPattern.Internal.linearCompiled p so si bound h
     let want := modelPositions ptrs inds so si
     check (x.toList == want) s!"positions {so} {si} ({tag}): {x.toList}, {want}"
@@ -113,33 +113,33 @@ def checkLinear (tag : String) (nOuter nInner : Nat) (ptrs inds : List Nat)
   let lin := p.toLinear
   let want := (List.range inds.length).map fun k => inds[k]! + nInner * (modelOuter ptrs k).getD 0
   check (lin.nnz == inds.length) s!"toLinear nnz ({tag})"
-  check (lin.indices.toList == want) s!"toLinear ({tag}): {lin.indices.toList}, {want}"
-  check (width lin.indices == expectedWidth (nOuter * nInner)) s!"toLinear width ({tag})"
+  check (lin.indices.table.toList == want) s!"toLinear ({tag}): {lin.indices.table.toList}, {want}"
+  check (width lin.indices.table == expectedWidth (nOuter * nInner)) s!"toLinear width ({tag})"
   for o in List.finRange nOuter do
     for n in probes nInner inds do
       if n < nInner then
-        let got := (lin.indices.findSorted 0 lin.nnz (n + nInner * o.1)).map (·.1)
+        let got := (lin.indices.table.findSorted 0 lin.nnz (n + nInner * o.1)).map (·.1)
         let want := modelFind ptrs inds o.1 n
         check (got == want) s!"findSorted toLinear {o} {n} ({tag}): {got}, {want}"
 
-/-- The model against `p`: sizes, entries, widths, `find`, `outer`, and the entry of the layout. -/
+/-- The model against `p`: sizes, entries, widths, `find`, `pointers.segmentOf`, and the entry of the layout. -/
 def checkPattern (c : Case) (pb ib : Nat) (nOuter nInner : Nat) (inds : List Nat)
     (p : CompressedPattern nOuter nInner) : IO Unit := do
   let tag := s!"{c.name}, pointers {pb}, indices {ib}"
   check (p.nnz == inds.length) s!"nnz ({tag})"
-  check (width p.pointers == expectedWidth pb) s!"pointers width ({tag})"
-  check (width p.indices == expectedWidth ib) s!"indices width ({tag})"
-  check (p.pointers.toList == c.ptrs) s!"pointers ({tag})"
-  check (p.indices.toList == inds) s!"indices ({tag})"
+  check (width p.pointers.table == expectedWidth pb) s!"pointers width ({tag})"
+  check (width p.indices.table == expectedWidth ib) s!"indices width ({tag})"
+  check (p.pointers.table.toList == c.ptrs) s!"pointers ({tag})"
+  check (p.indices.table.toList == inds) s!"indices ({tag})"
   for o in List.finRange nOuter do
-    check (p.start o == c.ptrs[o.1]!) s!"start {o} ({tag})"
-    check (p.stop o == c.ptrs[o.1 + 1]!) s!"stop {o} ({tag})"
+    check (p.pointers.start o == c.ptrs[o.1]!) s!"start {o} ({tag})"
+    check (p.pointers.finish o == c.ptrs[o.1 + 1]!) s!"stop {o} ({tag})"
     for n in probes nInner inds do
       let got := (p.find o n).map (·.1)
       let want := modelFind c.ptrs inds o.1 n
       check (got == want) s!"find {o} {n} ({tag}): {got}, {want}"
   for k in List.finRange p.nnz do
-    let got := (p.outer k).1
+    let got := (p.pointers.segmentOf k).1
     let want := modelOuter c.ptrs k.1
     check (some got == want) s!"outer {k} ({tag}): {got}, {want}"
   checkLinear tag nOuter nInner c.ptrs inds p
@@ -203,11 +203,11 @@ def checkEq (pb pb' ib ib' : Nat) (hpb : 0 < pb) (hpb' : 0 < pb') (hib : 0 < ib)
   for n in [0, 1, 4] do
     let e : CompressedPattern n (2 ^ 40) := CompressedPattern.empty n (2 ^ 40)
     check (e.nnz == 0) "empty nnz"
-    check (e.pointers.toList == List.replicate (n + 1) 0) "empty pointers"
-    check (e.indices.toList == []) "empty indices"
+    check (e.pointers.table.toList == List.replicate (n + 1) 0) "empty pointers"
+    check (e.indices.table.toList == []) "empty indices"
     check (decide (e = CompressedPattern.empty n (2 ^ 40))) "empty = empty"
     for o in List.finRange n do
-      check ((e.find o 0).isNone && e.start o == 0 && e.stop o == 0) "empty find"
+      check ((e.find o 0).isNone && e.pointers.start o == 0 && e.pointers.finish o == 0) "empty find"
     match CompressedPattern.mk? (nInner := 2 ^ 40) (IndexArray.ofFn (n := n + 1) pb (fun _ => 0)
         (fun _ => hpb)) (IndexArray.ofFn (n := 0) ib (fun i => i.elim0) (fun i => i.elim0)) with
     | some q => check (decide (q = CompressedPattern.empty n (2 ^ 40))) s!"mk? zeros = empty ({tag})"
@@ -240,15 +240,15 @@ def checkOfLinear (nOuter nInner sb : Nat) (hsb : 0 < sb) (pos : List Nat) : IO 
   let x : IndexArray pos.length := IndexArray.ofFn sb (fun i => pos[i.1]! % sb) (fun _ => Nat.mod_lt _ hsb)
   check (pos.all (· < sb)) s!"positions below the storage bound ({tag})"
   if h : x.Sorted 0 pos.length ∧ x.Bounded (nOuter * nInner) then
-    let q : SparseVector.Pattern (nOuter * nInner) := ⟨pos.length, x, h.1, h.2⟩
+    let q : SparseVector.Pattern (nOuter * nInner) := ⟨pos.length, ⟨x, h.2⟩, h.1⟩
     let p := CompressedPattern.ofLinear q
     let (ptrs, inds) := modelCsr nOuter nInner pos
     check (p.nnz == pos.length) s!"nnz ({tag})"
-    check (p.pointers.toList == ptrs) s!"pointers ({tag}): {p.pointers.toList}, {ptrs}"
-    check (p.indices.toList == inds) s!"indices ({tag}): {p.indices.toList}, {inds}"
-    check (width p.pointers == expectedWidth (pos.length + 1)) s!"pointers width ({tag})"
-    check (width p.indices == expectedWidth nInner) s!"indices width ({tag})"
-    check (p.toLinear.indices.toList == pos) s!"toLinear ofLinear entries ({tag})"
+    check (p.pointers.table.toList == ptrs) s!"pointers ({tag}): {p.pointers.table.toList}, {ptrs}"
+    check (p.indices.table.toList == inds) s!"indices ({tag}): {p.indices.table.toList}, {inds}"
+    check (width p.pointers.table == expectedWidth (pos.length + 1)) s!"pointers width ({tag})"
+    check (width p.indices.table == expectedWidth nInner) s!"indices width ({tag})"
+    check (p.toLinear.indices.table.toList == pos) s!"toLinear ofLinear entries ({tag})"
     check (decide (p.toLinear = q)) s!"toLinear ofLinear ({tag})"
     let values : Tensor Float64 (Fin q.nnz) := Tensor.ofFn fun k => value k.1
     let L := CompressedLayout.ofLinear q values

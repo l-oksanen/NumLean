@@ -54,8 +54,8 @@ open NumLean NumLean.Tests.IndexArray NumLean.Tests.ProductKernels NumLean.Tests
 /-- The mirrored fold kernel on the storages of `L`, taken as they are (`unsafeWithStorage`): `some` where the
 sizes fit a `USize`. The checks dispatch to it and fall back to the formula on `none`. -/
 unsafe def kernelRuns {n : Nat} (L : CompressedLayout Float64 n n) : Bool :=
-  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
+  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers.table fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices.table fun sx hx =>
       CompressedLayout.Internal.mirrorFoldKernel sp hp sx hx lcProof L.values true
         (fun (acc : Bool) (v w : Float64) => acc && v == w)).isSome
 

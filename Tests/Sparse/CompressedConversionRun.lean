@@ -52,11 +52,11 @@ def checkCsc {nI nJ : Nat} (tag : String) (A : CscMatrix Float64 (Fin nI) (Fin n
     (es : List (Nat × Nat × Float64)) (widths : Bool := true) : IO Unit := do
   let (ptrs, rows, vals) := compressedModel nJ (es.map fun (i, j, v) => (j, i, v))
   check (A.nnz == es.length) s!"CSC nnz ({tag}): {A.nnz}, {es.length}"
-  check (A.pointers.toList == ptrs) s!"CSC pointers ({tag}): {A.pointers.toList}, {ptrs}"
-  check (A.indices.toList == rows) s!"CSC indices ({tag}): {A.indices.toList}, {rows}"
+  check (A.pointers.table.toList == ptrs) s!"CSC pointers ({tag}): {A.pointers.table.toList}, {ptrs}"
+  check (A.indices.table.toList == rows) s!"CSC indices ({tag}): {A.indices.table.toList}, {rows}"
   if widths then
-    check (width A.pointers == expectedWidth (es.length + 1)) s!"CSC pointers width ({tag})"
-    check (width A.indices == expectedWidth nI) s!"CSC indices width ({tag})"
+    check (width A.pointers.table == expectedWidth (es.length + 1)) s!"CSC pointers width ({tag})"
+    check (width A.indices.table == expectedWidth nI) s!"CSC indices width ({tag})"
   for h : k in [0:A.nnz] do
     if hk : k < A.nnz then
       check ((A.values[(⟨k, hk⟩ : Fin A.nnz)]).toBits == (vals[k]!).toBits) s!"CSC value {k} ({tag})"
@@ -72,11 +72,11 @@ def checkCsr {nI nJ : Nat} (tag : String) (A : CsrMatrix Float64 (Fin nI) (Fin n
     (es : List (Nat × Nat × Float64)) (widths : Bool := true) : IO Unit := do
   let (ptrs, cols, vals) := compressedModel nI es
   check (A.nnz == es.length) s!"CSR nnz ({tag}): {A.nnz}, {es.length}"
-  check (A.pointers.toList == ptrs) s!"CSR pointers ({tag}): {A.pointers.toList}, {ptrs}"
-  check (A.indices.toList == cols) s!"CSR indices ({tag}): {A.indices.toList}, {cols}"
+  check (A.pointers.table.toList == ptrs) s!"CSR pointers ({tag}): {A.pointers.table.toList}, {ptrs}"
+  check (A.indices.table.toList == cols) s!"CSR indices ({tag}): {A.indices.table.toList}, {cols}"
   if widths then
-    check (width A.pointers == expectedWidth (es.length + 1)) s!"CSR pointers width ({tag})"
-    check (width A.indices == expectedWidth nJ) s!"CSR indices width ({tag})"
+    check (width A.pointers.table == expectedWidth (es.length + 1)) s!"CSR pointers width ({tag})"
+    check (width A.indices.table == expectedWidth nJ) s!"CSR indices width ({tag})"
   for h : k in [0:A.nnz] do
     if hk : k < A.nnz then
       check ((A.values[(⟨k, hk⟩ : Fin A.nnz)]).toBits == (vals[k]!).toBits) s!"CSR value {k} ({tag})"
@@ -92,7 +92,7 @@ def checkCsr {nI nJ : Nat} (tag : String) (A : CsrMatrix Float64 (Fin nI) (Fin n
 not the branch that ran in the checks. The link of the store to the indices is the view itself (`lcProof`
 in this unsafe test). -/
 unsafe def kernelApplies {o i : Nat} (L : CompressedLayout Float64 o i) : Bool :=
-  NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun s h =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices.table fun s h =>
     if hn : L.pattern.nnz < USize.size then
       (CompressedLayout.Internal.compressByInnerKernel L s h hn lcProof).isSome
     else false
@@ -101,10 +101,10 @@ unsafe def kernelApplies {o i : Nat} (L : CompressedLayout Float64 o i) : Bool :
 against the formula `CompressedLayout.Internal.compressByInnerFormula`. -/
 def checkSameLayout {o i : Nat} (tag : String) (L M : CompressedLayout Float64 o i) : IO Unit := do
   check (L.pattern.nnz == M.pattern.nnz) s!"kernel nnz ({tag})"
-  check (L.pattern.pointers.toList == M.pattern.pointers.toList) s!"kernel pointers ({tag})"
-  check (L.pattern.indices.toList == M.pattern.indices.toList) s!"kernel indices ({tag})"
-  check (width L.pattern.pointers == width M.pattern.pointers) s!"kernel pointers width ({tag})"
-  check (width L.pattern.indices == width M.pattern.indices) s!"kernel indices width ({tag})"
+  check (L.pattern.pointers.table.toList == M.pattern.pointers.table.toList) s!"kernel pointers ({tag})"
+  check (L.pattern.indices.table.toList == M.pattern.indices.table.toList) s!"kernel indices ({tag})"
+  check (width L.pattern.pointers.table == width M.pattern.pointers.table) s!"kernel pointers width ({tag})"
+  check (width L.pattern.indices.table == width M.pattern.indices.table) s!"kernel indices width ({tag})"
   let lv := (List.finRange L.pattern.nnz).map fun k => (L.values[k]).toBits
   let mv := (List.finRange M.pattern.nnz).map fun k => (M.values[k]).toBits
   check (lv == mv) s!"kernel values ({tag})"
@@ -135,7 +135,7 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO U
   match (CsrMatrix.mk? ptr ind values : Option (CsrMatrix Float64 (Fin nOuter) (Fin 8))),
       (CscMatrix.mk? ptr ind values : Option (CscMatrix Float64 (Fin 8) (Fin nOuter))) with
   | some A, some B =>
-    check (width A.pointers == expectedWidth pb && width A.indices == expectedWidth ib)
+    check (width A.pointers.table == expectedWidth pb && width A.indices.table == expectedWidth ib)
       s!"input widths ({tag})"
     checkCsr s!"CSR input, {tag}" A stored (widths := false)
     checkCsc s!"toCsc, {tag}" A.toCsc stored
@@ -210,9 +210,9 @@ def checkRadix (nRows pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO Unit 
       s!"kernel applies ({tag})"
     let C := A.toCsc
     check (C.nnz == nnz) s!"nnz ({tag})"
-    check (C.indices.toList == sorted.map (·.1)) s!"row indices ({tag})"
-    check (width C.pointers == expectedWidth (nnz + 1)) s!"pointers width ({tag})"
-    check (width C.indices == expectedWidth nRows) s!"indices width ({tag})"
+    check (C.indices.table.toList == sorted.map (·.1)) s!"row indices ({tag})"
+    check (width C.pointers.table == expectedWidth (nnz + 1)) s!"pointers width ({tag})"
+    check (width C.indices.table == expectedWidth nRows) s!"indices width ({tag})"
     for h : k in [0:C.nnz] do
       if hk : k < C.nnz then
         check ((C.values[(⟨k, hk⟩ : Fin C.nnz)]).toBits == (sorted[k]!).2.2.toBits) s!"value {k} ({tag})"
@@ -223,7 +223,7 @@ def checkRadix (nRows pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO Unit 
     for c in [0:nCols + 1] do
       acc := acc + counts[c]!
       if hc : c < nCols + 1 then
-        if C.pointers[c] != acc then
+        if C.pointers.table[c] != acc then
           throw (IO.userError s!"CompressedConversion test failed: pointer {c} ({tag})")
     checkRoundTrip s!"radix round trip, {tag}" A.toCsc.toCsr.layout A.layout
 

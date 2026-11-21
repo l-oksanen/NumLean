@@ -59,8 +59,8 @@ def positions (kind m lx ly : Nat) : List Nat × List Nat :=
 dispatch `unsafeWithStorage` (test only): whether it runs, that is, gives `some`. -/
 unsafe def kernelRunsAt (κ : Type) [IndexInteger κ] {n : Nat} (x y : SparseVector Float64 (Fin n)) :
     Bool :=
-  NumLean.Tests.UnsafeStorage.unsafeWithStorage x.indices fun sa ha =>
-    NumLean.Tests.UnsafeStorage.unsafeWithStorage y.indices fun sb hb =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage x.indices.table fun sa ha =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage y.indices.table fun sb hb =>
       (SparseVector.Internal.mergeKernel (X := Float64) κ sa ha sb hb x.values.data x.values.size_data
         y.values.data y.values.size_data).isSome
 
@@ -91,17 +91,17 @@ def check1 (n bx by' kind seed : Nat) (dense : Bool) : IO Unit := do
   let ys := py.zipIdx.map fun (q, k) => (q, value (seed + 11) k)
   let x ← build n bx xs
   let y ← build n by' ys
-  let what := s!"(n = {n}, widths {width x.indices}/{width y.indices}, kind {kind})"
+  let what := s!"(n = {n}, widths {width x.indices.table}/{width y.indices.table}, kind {kind})"
   let ran := unsafe kernelRuns x y
   check ran s!"add: the merge kernel does not run {what}"
   let model := SparseVector.Internal.mergeList xs ys
   let z := x + y
   check (z.nnz == model.length) s!"add nnz {z.nnz}, expected {model.length} {what}"
-  check (width z.indices == expectedWidth n) s!"add output width {width z.indices} {what}"
+  check (width z.indices.table == expectedWidth n) s!"add output width {width z.indices.table} {what}"
   for h : k in [0:z.nnz] do
     have hk : k < z.nnz := h.upper
     let (q, v) := model[k]!
-    check (z.indices[k] == q) s!"add index {k}: {z.indices[k]}, expected {q} {what}"
+    check (z.indices.table[k] == q) s!"add index {k}: {z.indices.table[k]}, expected {q} {what}"
     check (z.values[(⟨k, hk⟩ : Fin z.nnz)].toBits == v.toBits)
       s!"add value {k}: {z.values[(⟨k, hk⟩ : Fin z.nnz)]}, expected {v} {what}"
   if dense then

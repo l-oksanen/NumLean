@@ -34,13 +34,13 @@ example (i j : Fin n) : (toDense A)[(i, j)] = Tensor.matrixEquiv (toDense A) i j
 -- or `0` if there is none
 example (i j : Fin n) :
     Tensor.matrixEquiv (toDense A) i j =
-      if h : ∃ k : Fin A.nnz, A.pattern.start i ≤ k.1 ∧ k.1 < A.pattern.stop i ∧
-          A.indices[k] = (toFin j).1 then A.values[h.choose] else 0 := by
+      if h : ∃ k : Fin A.nnz, A.pointers.start i ≤ k.1 ∧ k.1 < A.pointers.finish i ∧
+          A.indices.table[k] = (toFin j).1 then A.values[h.choose] else 0 := by
   split_ifs with h
   · obtain ⟨k, hk⟩ : ∃ k, k = h.choose := ⟨_, rfl⟩
     rw [← hk]
     obtain ⟨h1, h2, h3⟩ := hk ▸ h.choose_spec
-    have hj : (fromFin ⟨A.indices[k], A.pattern.bounded k⟩ : Fin n) = j := by
+    have hj : (fromFin (A.indices.get k) : Fin n) = j := by
       rw [← IndexType.fromFin_toFin j]
       congr 1
       exact Fin.ext h3
@@ -97,7 +97,7 @@ example : A.IsSymmetric ↔ (Tensor.matrixEquiv (toDense A)).IsSymm := isSymmetr
 -- `entry_ofTriples`: the entry of `ofCoo` is the sum of the values at the position; no out-of-range case
 example (x : CooTensor ℝ (Fin n × Fin n)) (i j : Fin n) :
     (ofCoo x : CsrMatrix ℝ (Fin n) (Fin n))[(i, j)] =
-      ∑ k : Fin x.nnz with x.indices[k] = (toFin (i, j)).1, x.values[k] :=
+      ∑ k : Fin x.nnz with x.indices.table[k] = (toFin (i, j)).1, x.values[k] :=
   getElem_ofCoo x i j
 
 -- `submatrix` at `Fin n`: `fromFin` is the identity, the maps are the order embeddings
@@ -136,7 +136,7 @@ example (h : (Tensor.matrixEquiv (toDense B)).IsHermitian) (x y : Tensor ℝ (Fi
 
 example (x : CooTensor ℝ (Fin n × Fin n)) (i j : Fin n) :
     (ofCoo x : CscMatrix ℝ (Fin n) (Fin n))[(i, j)] =
-      ∑ k : Fin x.nnz with x.indices[k] = (toFin (i, j)).1, x.values[k] :=
+      ∑ k : Fin x.nnz with x.indices.table[k] = (toFin (i, j)).1, x.values[k] :=
   getElem_ofCoo x i j
 
 end Csc

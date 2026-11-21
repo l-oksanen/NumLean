@@ -50,7 +50,7 @@ def checkToCoo {nOuter nInner : Nat} (tag : String) (A : CsrMatrix Float64 (Fin 
     (stored : List (Nat × Float64)) (dense : Bool) : IO Unit := do
   let coo := A.toCoo
   check (coo.nnz == stored.length) s!"toCoo nnz ({tag})"
-  check (coo.indices.toList == stored.map (·.1)) s!"toCoo positions ({tag})"
+  check (coo.indices.table.toList == stored.map (·.1)) s!"toCoo positions ({tag})"
   for h : k in [0:coo.nnz] do
     if hk : k < coo.nnz then
       check ((coo.values[(⟨k, hk⟩ : Fin coo.nnz)]).toBits == (stored[k]!).2.toBits)
@@ -72,8 +72,8 @@ def checkSegment (tag : String) (c : Case) (inds : List Nat) (seed o nInner : Na
   let lo := c.ptrs[o]!
   let hi := c.ptrs[o + 1]!
   check (v.nnz == hi - lo) s!"segment {o} nnz ({tag}): {v.nnz}, {hi - lo}"
-  check (v.indices.toList == (inds.drop lo).take (hi - lo)) s!"segment {o} indices ({tag})"
-  check (width v.indices == width') s!"segment {o} width ({tag}): {width v.indices}, {width'}"
+  check (v.indices.table.toList == (inds.drop lo).take (hi - lo)) s!"segment {o} indices ({tag})"
+  check (width v.indices.table == width') s!"segment {o} width ({tag}): {width v.indices.table}, {width'}"
   for h : k in [0:v.nnz] do
     if hk : k < v.nnz then
       check ((v.values[(⟨k, hk⟩ : Fin v.nnz)]).toBits == (Tests.SparseVector.value seed (lo + k)).toBits)
@@ -106,7 +106,7 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) (small
   | some A =>
     check c.valid s!"mk? accepted an invalid matrix ({tag})"
     check (A.nnz == inds.length) s!"nnz ({tag})"
-    check (width A.pointers == expectedWidth pb && width A.indices == expectedWidth ib)
+    check (width A.pointers.table == expectedWidth pb && width A.indices.table == expectedWidth ib)
       s!"widths ({tag})"
     for o in List.finRange nOuter do
       for n in probes nInner inds do
@@ -117,7 +117,7 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) (small
     checkToCoo tag A (storedModel c inds nInner seed) small
     -- every row, empty ones included, as a sparse vector that keeps the storage of the indices
     for o in List.finRange nOuter do
-      checkSegment s!"row, {tag}" c inds seed o.1 nInner (width A.indices) (A.row o) small
+      checkSegment s!"row, {tag}" c inds seed o.1 nInner (width A.indices.table) (A.row o) small
       if small then
         let d := CsrMatrix.toDense A
         let r := SparseVector.toDense (A.row o)
@@ -154,10 +154,10 @@ def checkStored {nI nJ : Nat} (tag : String) (A : CsrMatrix Float64 (Fin nI) (Fi
     (stored : List (Nat × Float64)) (dense : Bool) : IO Unit := do
   let (ptrs, cols) := arraysOf nI nJ stored
   check (A.nnz == stored.length) s!"nnz ({tag}): {A.nnz}, {stored.length}"
-  check (A.pointers.toList == ptrs) s!"pointers ({tag}): {A.pointers.toList}, {ptrs}"
-  check (A.indices.toList == cols) s!"indices ({tag})"
-  check (width A.pointers == expectedWidth (stored.length + 1)) s!"pointers width ({tag}): {width A.pointers}"
-  check (width A.indices == expectedWidth nJ) s!"indices width ({tag}): {width A.indices}"
+  check (A.pointers.table.toList == ptrs) s!"pointers ({tag}): {A.pointers.table.toList}, {ptrs}"
+  check (A.indices.table.toList == cols) s!"indices ({tag})"
+  check (width A.pointers.table == expectedWidth (stored.length + 1)) s!"pointers width ({tag}): {width A.pointers.table}"
+  check (width A.indices.table == expectedWidth nJ) s!"indices width ({tag}): {width A.indices.table}"
   for h : k in [0:A.nnz] do
     if hk : k < A.nnz then
       check ((A.values[(⟨k, hk⟩ : Fin A.nnz)]).toBits == (stored[k]!).2.toBits) s!"value {k} ({tag})"

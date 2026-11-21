@@ -13,16 +13,16 @@ public import Tests.Sparse.BlockProductRun
 /-! Run-time test of the kernels of the block products, bit for bit (`Float64.toBits`, so `-0.0`, the
 infinities and the payloads of NaN are distinguished):
 
-* the row kernel (`Internal/BlockProduct/RowKernels.lean`), the compiled code of
-  `CsrMatrix.blockMatVecMul` (`CompressedLayout.Internal.blockProduct`): `blockKernelRuns` runs
-  `blockProductKernel` on the storages of the layout and checks that it gives `some`, so the product is not
-  the formula against itself; `A *ᵥ x` must agree with the formula `blockProductFormula` and with the model
+* the segmented block product (`SmallTensor/Internal/Ragged/BlockKernels.lean`), the compiled code of
+  `CsrMatrix.blockMatVecMul` (`Tensor.Ragged.segmentGatherBlockMatVec`): `blockKernelRuns` runs
+  `segmentGatherBlockMatVecKernel` on the storages of the layout and checks that it gives `some`, so the product is
+  not the formula against itself; `A *ᵥ x` must agree with the formula `segmentGatherBlockMatVecFormula` and with the model
   of `BlockProductRun.lean` (the blocks of the row in stored order from `0.0`, each block product the
   left-associated sum of `v[a, b] * x[j][b]`);
-* the scatter kernel (`Internal/BlockProduct/ScatterKernels.lean`), the compiled code of
-  `CsrMatrix.blockVecMatMul` (`CompressedLayout.Internal.blockScatter`): `blockScatterKernelRuns` runs
-  `blockScatterKernel` on the storages of the layout and checks that it gives `some`; `y *ᵥ A` must agree
-  with the formula `blockScatterFormula` and with the model of the transposed product (column `j`: the blocks
+* the block scatter (`SmallTensor/Internal/Ragged/BlockScatterKernels.lean`), the compiled code of
+  `CsrMatrix.blockVecMatMul` (`Tensor.Ragged.scatterAddBlockMatVec` into a zero tensor): the kernel has no `none`,
+  the dispatch runs it when `SegmentBlockFit` holds, and `blockScatterKernelRuns` checks that it holds; `y *ᵥ A`
+  must agree with the formula `scatterAddBlockMatVecFormula` and with the model of the transposed product (column `j`: the blocks
   stored at `j` in increasing stored position from `0.0`, each the left-associated sum of
   `v[a, b] * y[i][a]`). Several rows store the same column (checked on the
   pattern `random`), so an output block receives several additions.
@@ -49,36 +49,30 @@ abbrev BlockRuns (m n : Nat) : Type :=
   (nO nI : Nat) → CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nO) (Fin nI) → Tensor (SmallTensor Float64 h(n)) (Fin nI) →
     Bool
 
-/-- `blockProductKernel` on the storages of the pointers and the indices of `L` (`unsafeWithStorage`), with
-the bound of the indices assumed, and the block step at the shape of the caller (`@[inline]`, so that it is
-built at the literal shape): whether it gives `some`. The product dispatches to the kernel through
-`blockProduct`, which falls back to the formula where it gives `none`; this checks that the fall back is not
-what runs. -/
+/-- `segmentGatherBlockMatVecKernel` on the storages of the pointers and the indices of `L`
+(`unsafeWithStorage`), with the bound of the indices assumed, and the block step at the shape of the caller
+(`@[inline]`, so that it is built at the literal shape): whether it gives `some`. The product dispatches to the
+kernel through `Tensor.Ragged.segmentGatherBlockMatVec`, which falls back to the formula where it gives `none`;
+this checks that the fall back is not what runs. -/
 @[inline] unsafe def blockKernelRuns {m n nO nI : Nat} (L : CompressedLayout (SmallTensor Float64 h(m, n)) nO nI)
     (x : Tensor (SmallTensor Float64 h(n)) (Fin nI)) : Bool :=
-  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
-      CompressedLayout.Internal.blockProductKernel (nInner := nI) m n sp hp sx hx lcProof
-        (CompressedLayout.Internal.blockStep m n L.values.data x.data L.values.size_data x.size_data)).isSome
+  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers.table fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices.table fun sx hx =>
+      Tensor.Ragged.Internal.segmentGatherBlockMatVecKernel (nx := nI) m n sp hp sx hx lcProof
+        (Tensor.Ragged.Internal.blockStep m n (nSegments := nO) (nx := nI) L.values.data x.data
+          L.values.size_data x.size_data)).isSome
 
-/-- Whether the block scatter kernel gives `some` on the storages of the layout of `A`, at the shape
-`h(m, n)`, for every number of rows and columns. -/
+/-- Whether the block scatter kernel applies to the layout of `A`, at the shape `h(m, n)`, for every number of
+rows and columns. -/
 abbrev BlockScatterRuns (m n : Nat) : Type :=
-  (nO nI : Nat) → CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nO) (Fin nI) → Tensor (SmallTensor Float64 h(m)) (Fin nO) →
-    Bool
+  (nO nI : Nat) → CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nO) (Fin nI) → Bool
 
-/-- `blockScatterKernel` on the storages of the pointers and the indices of `L`, as `blockKernelRuns`, with
-the load and the step at the shape of the caller. -/
-@[inline] unsafe def blockScatterKernelRuns {m n nO nI : Nat}
-    (L : CompressedLayout (SmallTensor Float64 h(m, n)) nO nI) (y : Tensor (SmallTensor Float64 h(m)) (Fin nO)) :
-    Bool :=
-  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
-      CompressedLayout.Internal.blockScatterKernel (nInner := nI) m n sp hp sx hx lcProof
-        (CompressedLayout.Internal.blockScatterLoad m n (nInner := nI) (nnz := L.pattern.nnz) y.data
-          y.size_data)
-        (CompressedLayout.Internal.blockScatterStep m n (nOuter := nO) (nInner := nI) L.values.data
-          L.values.size_data)).isSome
+/-- The block scatter kernel applies to the layout: its size test `SegmentBlockFit` holds, which is what the
+dispatch of `Tensor.Ragged.scatterAddBlockMatVec` tests before it runs the kernel (the kernel has no `none`, so
+that it can update its destination in place). -/
+def blockScatterKernelRuns {m n nO nI : Nat}
+    (L : CompressedLayout (SmallTensor Float64 h(m, n)) nO nI) : Bool :=
+  decide (Tensor.Ragged.Internal.SegmentBlockFit nO nI L.pattern.nnz m n)
 
 /-- Component `(a, b)` of the block `k`: a fraction, sometimes a special value. -/
 def blockAt (seed m n k a b : Nat) : Float64 := valueAt seed (k * (m * n) + a * n + b)
@@ -119,23 +113,23 @@ unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed 
         else acc) acc) 0.0).toBits
   if name == "random" then
     check (inds.length != inds.eraseDups.length) s!"some column is stored by several rows ({tag})"
-  if h : CompressedPattern.Valid nInner ptr ind then
-    let A : CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nOuter) (Fin nInner) := CsrMatrix.ofValid ptr ind vals h
-    check (width A.pointers == expectedWidth pb && width A.indices == expectedWidth ib) s!"widths ({tag})"
+  match (CsrMatrix.mk? ptr ind vals : Option (CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nOuter) (Fin nInner))) with
+  | some A =>
+    check (width A.pointers.table == expectedWidth pb && width A.indices.table == expectedWidth ib) s!"widths ({tag})"
     unless runs nOuter nInner A x do
       throw (IO.userError s!"BlockProductKernels test failed: the kernel does not apply ({tag})")
     let got := smallBits (mv nOuter nInner A x)
-    let ref := smallBits (CompressedLayout.Internal.blockProductFormula A.layout x)
+    let ref := smallBits (Tensor.Ragged.Internal.segmentGatherBlockMatVecFormula A.layout.toRagged A.indices x)
     check (got == ref) s!"BlockProductKernels: A *ᵥ x against the formula ({tag}): {got}, {ref}"
     check (got == want) s!"BlockProductKernels: A *ᵥ x against the model ({tag}): {got}, {want}"
-    unless scatterRuns nOuter nInner A y do
+    unless scatterRuns nOuter nInner A do
       throw (IO.userError s!"BlockProductKernels test failed: the scatter kernel does not apply ({tag})")
     let got := smallBits (vm nOuter nInner y A)
-    let ref := smallBits (CompressedLayout.Internal.blockScatterFormula A.layout y)
+    let ref := smallBits (Tensor.Ragged.Internal.scatterAddBlockMatVecFormula A.layout.toRagged A.indices y
+      (Tensor.replicate 0))
     check (got == ref) s!"BlockProductKernels: y *ᵥ A against the formula ({tag}): {got}, {ref}"
     check (got == wantT) s!"BlockProductKernels: y *ᵥ A against the model ({tag}): {got}, {wantT}"
-  else
-    throw (IO.userError s!"BlockProductKernels test failed: invalid pattern ({tag})")
+  | _ => throw (IO.userError s!"BlockProductKernels test failed: invalid pattern ({tag})")
 
 unsafe def run : IO Unit := do
   for (name, nOuter, nInner, full, seed) in shapes do
@@ -146,17 +140,17 @@ unsafe def run : IO Unit := do
             checkShape name nOuter nInner full seed pb ib 3 3 hpb hib
               (fun _ _ A x => blockKernelRuns A.layout x)
               (fun _ _ A x => A *ᵥ x)
-              (fun _ _ A y => blockScatterKernelRuns A.layout y)
+              (fun _ _ A => blockScatterKernelRuns A.layout)
               (fun _ _ y A => y *ᵥ A)
             checkShape name nOuter nInner full seed pb ib 2 3 hpb hib
               (fun _ _ A x => blockKernelRuns A.layout x)
               (fun _ _ A x => A *ᵥ x)
-              (fun _ _ A y => blockScatterKernelRuns A.layout y)
+              (fun _ _ A => blockScatterKernelRuns A.layout)
               (fun _ _ y A => y *ᵥ A)
             checkShape name nOuter nInner full seed pb ib 5 2 hpb hib
               (fun _ _ A x => blockKernelRuns A.layout x)
               (fun _ _ A x => A *ᵥ x)
-              (fun _ _ A y => blockScatterKernelRuns A.layout y)
+              (fun _ _ A => blockScatterKernelRuns A.layout)
               (fun _ _ y A => y *ᵥ A)
   IO.println "BlockProductKernelsTests: passed"
 
