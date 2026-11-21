@@ -193,14 +193,11 @@ loop. -/
   gemmNew {_ _ _ _ _ _ bs is js ks} amap bmap :=
     mulSmall bs is js ks one.gemmNew many.gemmNew fun _ => Layout.plain amap && Layout.plain bmap
 
-variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
-  [ArrayType Rs R]
-
 /-- **A `TensorRingOps` that chooses between two by the shapes and the layouts of the call**: every method runs
-`small` when the decision `ch` of the method is `true`, and `big` otherwise (see the module documentation). Not
-an instance. -/
-@[instance_reducible, inline] def tensorRingOpsDispatch (ch : Choice) (small big : TensorRingOps Rs R) :
-    TensorRingOps Rs R where
+`small` when the decision `ch` of the method is `true`, and `big` otherwise (see the module documentation). For
+any scalar (real or complex) and any storage. Not an instance. -/
+@[instance_reducible, inline] def tensorRingOpsDispatch {Rs R : Type} [RingOps R] [Star R] [ArrayType Rs R]
+    [HasDefaultFlatRepr R Rs] (ch : Choice) (small big : TensorRingOps Rs R) : TensorRingOps Rs R where
   tensorSum xs xmap := if ch.sum xmap then small.tensorSum xs xmap else big.tensorSum xs xmap
   tensorAxpy a xs xmap ys ymap hymap :=
     if ch.axpy xmap ymap then small.tensorAxpy a xs xmap ys ymap hymap
@@ -229,6 +226,9 @@ an instance. -/
   tensorGemmNew conjA conjB alpha A amap B bmap :=
     if ch.gemmNew amap bmap then small.tensorGemmNew conjA conjB alpha A amap B bmap
     else big.tensorGemmNew conjA conjB alpha A amap B bmap
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R]
 
 /-- **The size-aware tensor algebra over the model**: NumLean's generic instance below the thresholds, the model
 `Host.tensorRingOpsModel` (the launches of `KernelOps`) from them on. What `Host.tensorRingOpsAuto` is equal to

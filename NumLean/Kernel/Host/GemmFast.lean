@@ -185,7 +185,7 @@ variable {q : Rank} {shape : Shape q}
 row-major matrices, by tiles stored into the product**, the entry `(i, j)` at `i * J + j`. -/
 def tiledC (T : Tile R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin (I * J)) :=
   T.code.run64 ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ()))
-    [(J + T.tn - 1) / T.tn, (I + T.tm - 1) / T.tm] (Tensor.ofFn fun _ => 0)
+    [(J + T.tn - 1) / T.tn, (I + T.tm - 1) / T.tm] Host.Compiled.zeroT
     (Gemm.Lemmas.tileC_independent T.tm T.tn I J K _ _ alpha A.view B.view (I * J))
 
 /-- `Gemm.entries` with the compiled launch: **`alpha` times the product of two row-major matrices, entry by

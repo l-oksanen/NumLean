@@ -56,7 +56,7 @@ the compiled code of its kernel. -/
 @[inline] def ElemKernel.runFlatHost {out : Ty} (k : ElemKernel out) (c : Host.Code k.toKernel R)
     (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) :
     Tensor R (Fin (axesSize gdims * out.outWidth)) :=
-  c.run params ins gdims (Tensor.ofFn fun _ => 0)
+  c.run params ins gdims Host.Compiled.zeroT
     (ElemKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) gdims _)
 
 /-- **The launch of a per-element kernel of reals over an index type, compiled**: `ElemKernel.run` with the
@@ -105,7 +105,7 @@ compiled if the table has the member. -/
 @[inline] def runFlatE {out : Ty} {fam : Nat → ElemKernel out} (F : Family (fun r => (fam r).toKernel) R)
     (r : Nat) (params : Env R (fam r).sig.params) (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) :
     Tensor R (Fin (axesSize gdims * out.outWidth)) :=
-  F.run r params ins gdims (Tensor.ofFn fun _ => 0)
+  F.run r params ins gdims Host.Compiled.zeroT
     (ElemKernel.Lemmas.independent_toKernel (fam r) params (Ins.views (fam r).sig.bufs ins) gdims _)
 
 /-- **The launch of the member `r` of a family of per-element kernels of reals over an index type**:

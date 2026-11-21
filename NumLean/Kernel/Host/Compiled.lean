@@ -46,7 +46,8 @@ semantics (`Host.Compiled.Lemmas.run_eq`, …, `Host/CompiledLemmas.lean`) is th
 A value of `Host.Compiled R` is to be made by `@[kernel_extern]` only: the fields `call32`, `call64` and `wide`
 are opaque functions for the logic, and the assumption is about the ones the attribute generates.
 
-There are no theorems here.
+Proof obligation kept here: `Host.Compiled.Lemmas.zeroT_eq_zeroFill` (`@[csimp]`: the tensor of zeros of a
+fresh output is one fill).
 -/
 
 @[expose] public section
@@ -212,6 +213,20 @@ comparison, at the first launch); otherwise it interprets the plan. -/
   match o with
   | 0 => if c.litOK () then c.test0 params ins gdims m else (c.plan ()).test c.k params ins gdims 0 m
   | o + 1 => (c.plan ()).test c.k params ins gdims (o + 1) m
+
+/-- The tensor of zeros that a launch into a fresh output starts from, by one fill (`Tensor.replicate`: an
+allocation and one bulk fill, not a loop of stores). -/
+def zeroFill {m : Nat} : Tensor R (Fin m) := Tensor.replicate 0
+
+/-- **The tensor of zeros that a launch into a fresh output starts from.** Its compiled code is one bulk fill
+(`Lemmas.zeroT_eq_zeroFill`, `@[csimp]`). -/
+def zeroT {m : Nat} : Tensor R (Fin m) := Tensor.ofFn fun _ => 0
+
+/-- The compiled `zeroT` is one fill. (Proof obligation of the compiled code, `@[csimp]`.) -/
+@[csimp] theorem Lemmas.zeroT_eq_zeroFill : @zeroT = @zeroFill := by
+  funext R Rs _ _ _ m
+  ext i
+  rw [zeroT, zeroFill, Tensor.Lemmas.getElem_ofFn, Tensor.Lemmas.getElem_replicate]
 
 /-- The result of a call of the C that has not the size of the output it was given. It has: the C returns the
 buffer it was given, or a copy. A function of its own, not inlined, so that a launch builds nothing for this
