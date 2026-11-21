@@ -171,6 +171,10 @@ instance (priority := low) LawfulROps.toLawfulRoundingROps {R : Type u} [ROps R]
   sqrt_error_le _ := by
     simp [LawfulROps.unitRoundoff_eq_zero, LawfulROps.underflowBound_eq_zero,
       LawfulROps.toReal_sqrt]
+  isFinite_fma _ := ⟨LawfulROps.isFinite _, LawfulROps.isFinite _, LawfulROps.isFinite _⟩
+  fma_error_le _ := by
+    simp [LawfulROps.unitRoundoff_eq_zero, LawfulROps.underflowBound_eq_zero,
+      LawfulROps.toReal_fma]
   toReal_one := LawfulROps.toReal_one_eq
   isFinite_neg := iff_of_true (LawfulROps.isFinite _) (LawfulROps.isFinite _)
   toReal_neg _ := LawfulRCOps.toReal_neg (K := R) _

@@ -18,7 +18,9 @@ public import NumLean.Mathlib.Algebra.Star.StarIf
 whatever the order of a computation and with or without FMA: the standard model of Higham,
 *Accuracy and Stability of Numerical Algorithms*, §2.2, exact `neg`, `abs`, `max`, `min`,
 comparisons, `floor`, `ceil`, `round` and `0 + a`, a correctly rounded `√`, correctly rounded
-decimal literals and `π`.
+decimal literals and `π`. The fused multiply-add `ROps.fma a b c` is in the standard model too, as
+`a * b + c` with one rounding (`isFinite_fma`, `fma_error_le`); the bounds of the folds built from
+it are in `NumLean/Rounding/FusedLemmas.lean`.
 
 `unitRoundoff R` is the relative error `u` of one rounding and `underflowBound R` the absolute
 error `η` of `*` and `/` (and of `√` and literals) in the underflow range. They are defined from
@@ -70,8 +72,8 @@ error `u` (`0` for `ℝ`). Irreducible, like `unitRoundoff`. -/
 for every IEEE-conforming evaluation (no assumption on the order of operations or on FMA).
 
 Write `u` for `unitRoundoff R`, `η` for `underflowBound R` and `F x` for `ROps.IsFinite x`.
-Each basic operation returns the exact result up to the relative error `u`; `*`, `/`, `√` and
-literals have the extra absolute error `η` (underflow); `+` and `-` are exact in the underflow
+Each basic operation returns the exact result up to the relative error `u`; `*`, `/`, `√`, `fma`
+and literals have the extra absolute error `η` (underflow); `+` and `-` are exact in the underflow
 range, so they have no `η`. All bounds are conditional on the result being finite, and non-finite
 values propagate through `+ - *` (`isFinite_add`, …). `neg`, `abs`, `max`, `min`, `≤`, `<`,
 `floor`, `ceil`, `round` and `0 + a` are exact. Literals (`ofScientific_error_le`), `Nat.cast`
@@ -92,6 +94,16 @@ class LawfulRoundingROps (R : Type u) [ROps R] [ToReal R] : Prop where
   sqrt_error_le {a : R} : ROps.IsFinite (ROps.sqrt a) →
     |toReal (ROps.sqrt a) - Real.sqrt (toReal a)| ≤
       unitRoundoff R * Real.sqrt (toReal a) + underflowBound R
+  -- fused multiply-add
+  /-- Non-finite values propagate through `fma`: a finite `fma a b c` has finite operands. -/
+  isFinite_fma {a b c : R} : ROps.IsFinite (ROps.fma a b c) →
+    ROps.IsFinite a ∧ ROps.IsFinite b ∧ ROps.IsFinite c
+  /-- The standard model for `fma`: `a * b + c` with **one** rounding, and the underflow term `η` of
+  `*` (the exact `a * b + c` need not be on the grid in the underflow range, unlike a sum of two
+  floats). -/
+  fma_error_le {a b c : R} : ROps.IsFinite (ROps.fma a b c) →
+    |toReal (ROps.fma a b c) - (toReal a * toReal b + toReal c)| ≤
+      unitRoundoff R * |toReal a * toReal b + toReal c| + underflowBound R
   -- exact operations
   /-- `1` is interpreted as `1`. -/
   toReal_one : toReal (1 : R) = 1

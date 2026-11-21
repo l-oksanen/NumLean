@@ -4,6 +4,7 @@ public import NumLean.Rounding.Internal.IEEE.Binary
 public import NumLean.Rounding.Internal.IEEE.Constants
 public import NumLean.Rounding.Internal.IEEE.StandardModel
 public import NumLean.Rounding.Internal.IEEE.ExactOps
+public import NumLean.Rounding.Internal.IEEE.Fma
 public import NumLean.Rounding.Internal.IEEE.RoundingFamily
 
 @[expose] public section
@@ -53,6 +54,8 @@ theorem LawfulRoundingROps.ofIEEEBinary {F : Type} [ROps F] [IEEEBinary F]
       toReal_zero_add := IEEEBinary.toReal_zero_add }
   isFinite_sqrt := IEEEBinary.isFinite_sqrt
   sqrt_error_le := IEEEBinary.sqrt_error_le
+  isFinite_fma := IEEEBinary.isFinite_fma
+  fma_error_le := IEEEBinary.fma_error_le
   toReal_one := IEEEBinary.toReal_one
   isFinite_neg := IEEEBinary.isFinite_neg
   toReal_neg := IEEEBinary.toReal_neg

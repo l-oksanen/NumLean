@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Rounding.Instances
+public import NumLean.Rounding.FusedLemmas
 public meta import NumLean.Rounding.Instances
 public import NumLean.Mathlib.Rounding.SumTree
 
@@ -103,6 +104,43 @@ example {α : Type} (f : α → Float32) (t : NumLean.Rounding.SumTree α)
         t.eval (fun a => |toReal (f a)|) :=
   NumLean.Rounding.SumTree.eval_error_le (LawfulRoundingROps.isRoundingModel (R := Float32)) t
     hfin hd
+
+/-! ### Fused multiply-add -/
+
+/-- The `fma` law at `Float`, with `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`: one rounding of `a * b + c`. -/
+example (a b c : Float) (h : ROps.IsFinite (ROps.fma a b c)) :
+    |toReal (ROps.fma a b c) - (toReal a * toReal b + toReal c)| ≤
+      2 ^ (-53 : ℤ) * |toReal a * toReal b + toReal c| + 2 ^ (-1075 : ℤ) := by
+  have := LawfulRoundingROps.fma_error_le h
+  rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow, Float64.Lemmas.underflowBound_eq_two_zpow] at this
+
+example (a b c : Float32) (h : ROps.IsFinite (ROps.fma a b c)) :
+    ROps.IsFinite a ∧ ROps.IsFinite b ∧ ROps.IsFinite c := LawfulRoundingROps.isFinite_fma h
+
+/-- `fma` is exact at `ℝ`. -/
+example (a b c : ℝ) : |toReal (ROps.fma a b c) - (toReal a * toReal b + toReal c)| ≤ 0 := by
+  have := LawfulRoundingROps.fma_error_le (R := ℝ) (a := a) (b := b) (c := c) (LawfulROps.isFinite _)
+  rwa [unitRoundoff_real, underflowBound_real, zero_mul, add_zero] at this
+
+/-- The fused sum is the kernel recursion (`Update.fmaSum`, `Gemm.entry`): it unfolds by `rfl`. -/
+example (a b : ℕ → Float) (n : ℕ) :
+    Rounding.fmaSum a b 0 (n + 1) = ROps.fma (a n) (b n) (Rounding.fmaSum a b 0 n) := rfl
+
+/-- The fused sum at `Float32`: a finite result is within `γₙ Σ |aₖ bₖ| + (1 + γₙ₋₁) n η` of the
+exact sum. -/
+example (a b : ℕ → Float32) (n : ℕ) (hfin : ROps.IsFinite (Rounding.fmaSum a b 0 n))
+    (hn : Rounding.GammaValid (unitRoundoff Float32) n) :
+    |toReal (Rounding.fmaSum a b 0 n) - ∑ k ∈ Finset.range n, toReal (a k) * toReal (b k)| ≤
+      Rounding.gamma (unitRoundoff Float32) n * ∑ k ∈ Finset.range n, |toReal (a k) * toReal (b k)|
+        + Rounding.loopUnderflow (unitRoundoff Float32) (underflowBound Float32) n :=
+  Rounding.Lemmas.fmaSum_zero_error_le a b n hfin hn
+
+/-- The fused sum is exact at `ℝ`. -/
+example (a b : ℕ → ℝ) (n : ℕ) :
+    Rounding.fmaSum a b 0 n = ∑ k ∈ Finset.range n, a k * b k := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [Rounding.fmaSum, ih, Finset.sum_range_succ, add_comm]; rfl
 
 /-! ## `Complex64` and `Complex32` -/
 

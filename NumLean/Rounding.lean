@@ -7,6 +7,8 @@ public import NumLean.Rounding.ElementaryFn
 public import NumLean.Rounding.ElementaryFnLemmas
 public import NumLean.Rounding.ErrorFree
 public import NumLean.Rounding.ErrorFreeLemmas
+public import NumLean.Rounding.Fused
+public import NumLean.Rounding.FusedLemmas
 public import NumLean.Rounding.Instances
 public import NumLean.Rounding.Interface
 public import NumLean.Rounding.Internal.ComplexHost
@@ -14,6 +16,7 @@ public import NumLean.Rounding.Internal.ComplexLoopBounds
 public import NumLean.Rounding.Internal.ComplexScalarBounds
 public import NumLean.Rounding.Internal.Float32
 public import NumLean.Rounding.Internal.Float64
+public import NumLean.Rounding.Internal.Fused
 public import NumLean.Rounding.Internal.Host
 public import NumLean.Rounding.Internal.IEEE
 public import NumLean.Rounding.Internal.Instances
@@ -41,6 +44,8 @@ What can be proved about floating-point arithmetic, over `ℝ`.
   the rounding lemmas of `Tensor` and `SmallTensor` operations.
 * `Algorithms.lean`, `AlgorithmsLemmas.lean`: the bounds of the algorithms of `NumLean/Algorithms/`.
 * `ElementaryFn.lean`, `ElementaryFnLemmas.lean`: elementary functions and their accuracy assumption.
+* `Fused.lean`, `FusedLemmas.lean`: the folds that add every product by one fused multiply-add
+  (`Rounding.fmaSum`, `Rounding.fmaLoop`) and their bounds, for the kernels of `NumLean/Kernel/`.
 * `ErrorFree.lean`, `ErrorFreeLemmas.lean`: `Fast2Sum`, `TwoSum`, `TwoProduct`, FMA, magic-number
   rounding.
 
