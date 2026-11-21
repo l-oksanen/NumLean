@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.IR.Prog
-public import NumLean.Kernel.IR.SigMap
+public import NumLean.Kernel.IR.Internal.SigMap
 
 /-!
 # A per-element kernel is a kernel
@@ -13,7 +13,7 @@ axes: `Expr.gid`, `Expr.gaxis` and `Expr.odim` mean the same in both.
 
 So a backend, an analysis and a printer are written for `Kernel` only. The specification of a per-element kernel
 stays `ElemKernel.evalAt`: `ElemKernel.itemStores` is what a work item stores (its element at its position), and
-`ElemKernel.Lemmas.evalGroup_toKernel` (`IR/ElemKernelLemmas.lean`) says that the group `g` of `toKernel` issues
+`ElemKernel.Lemmas.evalGroup_toKernel` (`IR/Internal/ElemKernel.lean`) says that the group `g` of `toKernel` issues
 exactly these stores.
 -/
 
@@ -46,9 +46,23 @@ with the output (`k.toKernel.sig.params` is `k.sig.params`). -/
   laxes := []
   body := .step (k.body.toStmt k.stepMap .here)
 
+/-- The number of scalars an element of the type takes in the flat storage of an output: `1` for a real, the
+number of components for a small array of reals, and `0` for a type that has no tensors yet (integers). -/
+def Ty.outWidth : Ty → Nat
+  | .real => 1
+  | .arr s => s.numel
+  | _ => 0
+
 section Eval
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+
+/-- The scalar number `c` of a value in the flat storage of an output: the value itself for a real, the component
+`c` (row-major) of a small array of reals. -/
+def Ty.scalar : (τ : Ty) → τ.denote R → Nat → R
+  | .real, v, _ => v
+  | .arr s, v, c => if h : c < s.numel then SmallTensor.getFlat v ⟨c, h⟩ else 0
+  | _, _, _ => 0
 
 /-- **The stores of the work item `g`** of a launch of a per-element kernel over the axes `gdims`: the stores of
 the statements of its body (none for a kernel without buffers to store to), then its element at its position in

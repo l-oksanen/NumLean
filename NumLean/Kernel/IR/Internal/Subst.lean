@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.IR.SigMap
+public import NumLean.Kernel.IR.Internal.SigMap
 public import NumLean.Kernel.IR.Prog
 
 /-!
@@ -20,7 +20,7 @@ has the locals `Γ ++ Δ`, its own first.
   a function is statements of the caller.
 
 `Subst.Agree σ c c' δ` says that the contexts `c`, `c'` and the outer locals `δ` agree along `σ`. That
-substitution does not change the meaning for such contexts is in `IR/SubstLemmas.lean`.
+substitution does not change the meaning for such contexts is in `IR/Internal/SubstLemmas.lean`.
 -/
 
 @[expose] public section

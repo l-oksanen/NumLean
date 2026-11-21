@@ -4,8 +4,12 @@ public import NumLean.Kernel.Run.Buffers
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.ElemKernel
 public import NumLean.Kernel.Run.ElemKernelLemmas
+public import NumLean.Kernel.Run.Internal.ElemKernel
+public import NumLean.Kernel.Run.Internal.GroupState
+public import NumLean.Kernel.Run.Internal.SharedLemmas
 public import NumLean.Kernel.Run.Internal.StoreKernel
-public import NumLean.Kernel.Run.SharedLemmas
+public import NumLean.Kernel.Run.Layout
+public import NumLean.Kernel.Run.LayoutLemmas
 public import NumLean.Kernel.Run.StoreKernel
 public import NumLean.Kernel.Run.StoreKernel.Run
 public import NumLean.Kernel.Run.StoreKernel.RunLemmas

@@ -1,10 +1,10 @@
 module
 
 public import NumLean.Kernel.Run.StoreKernel
-public import NumLean.Kernel.IR.SubstLemmas
+public import NumLean.Kernel.IR.Internal.SubstLemmas
 public import NumLean.Kernel.Run.TensorLemmas
-public import NumLean.Kernel.Run.SharedLemmas
-public import NumLean.Kernel.IR.ElemKernelLemmas
+public import NumLean.Kernel.Run.Internal.SharedLemmas
+public import NumLean.Kernel.IR.Internal.ElemKernel
 
 /-!
 # The kernel of a store kernel issues its stores
@@ -121,8 +121,8 @@ theorem evalGroup_toKernel (g : Nat) :
 /-- **The launch of the kernel of a store kernel stores the stores of the store kernel**, in the same order. -/
 theorem outStores_toKernel :
     k.toKernel.outStores params bufs n.dims 0 = k.stores params bufs n := by
-  unfold Kernel.outStores Kernel.stores StoreKernel.stores Grid.n
-  rw [List.flatMap_assoc]
+  unfold Kernel.outStores Kernel.stores StoreKernel.stores
+  rw [List.flatMap_assoc, ← n.n_eq]
   refine List.flatMap_congr fun g _ => ?_
   rw [evalGroup_toKernel, List.flatMap_map]
   simp only [Write.scalarsAt, Var.idx, ite_true]

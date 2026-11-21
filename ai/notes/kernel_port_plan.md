@@ -460,3 +460,31 @@ Decided by the user on 2026-11-21:
   6. The instances: `TensorRingOps` from `Ops/`; `TensorKernelOps` from `MapExpr.toKernel` (an `ElemKernel`);
      `TensorType` from `Slice`/`Gather`; `TensorScatterAddOps` from `ScatterN`. On floats the law is
      `LawfulRoundingTensorRingOps`, which needs the `fma` laws in `LawfulRoundingROps`.
+* 2026-11-21. **The user: the port must follow NumLean's file structure** (`ai/skills/code-structure/SKILL.md`):
+  what is not interesting to read or to search goes to `Internal/`. Done for what is ported:
+  * `IR/Internal/`: `SigMap`, `SigMapLemmas`, `Subst`, `SubstLemmas`, `SubstLoadsLemmas` (the renaming and the
+    substitution of signatures: machinery of the bridges, not an API), `ElemKernel` (what a group of
+    `ElemKernel.toKernel` stores), `Loads` (`Ctx.AgreeOn` and the two long proofs; `IR/LoadsLemmas.lean` states
+    the theorems). `Body.writes` is in `IR/Eval.lean`; `Ty.outWidth`, `Ty.scalar` in `IR/ElemKernel.lean`.
+  * `Run/Internal/`: `GroupState` (the state of a group step by step, split out of `Run/TensorLemmas.lean`, which
+    keeps the rules of independence and the theorems about `run`), `SharedLemmas`, `ElemKernel`, `StoreKernel`.
+  * `Lib/Internal/`: `GemmTiled`, `GemmReg`, `Reduce` (the step-by-step proofs, 1 900 lines). `Lib/GemmLemmas.lean`
+    and `Lib/ReduceLemmas.lean` are for now lists of the theorems to use, with the imports; the statements should
+    move into them (`:= Internal.…`).
+  * Still against the rubric (proofs over 25 lines in tier 1 or 2, from `scripts/lint-layout.sh`): `norm_spec`,
+    `posZ_layoutInts`, `posZ_axesInts` (`IR/AxesLemmas`), `writes_target_mem`, `mem_writes_groupFor`,
+    `perm_groupFor_positions` (`IR/EvalLemmas`), `Itv.mem_mul` (`IR/IntervalLemmas`), `spec_forRange`
+    (`IR/WPLemmas`), `independent_of_inj` (`Run/Stores`), `runLive_eq`, `runArray_getD` (`Run/StoresLemmas`).
+    Rule for what is ported from now on: definitions in `X.lean`, the theorems a user needs in `XLemmas.lean`,
+    everything else in `Internal/`, at the time of the port and not afterwards.
+* Also done since the last entry: `IR/Loads.lean` (`Expr.Loads`, `Stmt.Loads`, in-bounds as an instance),
+  `Kernel.InPlace` and `Kernel.runInPlace` (the loads of a work item from the aliased buffer are where nobody
+  stores or at its own destination before it stores; this is stronger than the insensitivity that
+  `StoreKernel.InPlace` was on the GPU line, and rigorous: a location that is loaded and stored by another work
+  item is a race even when the result does not depend on it); `StoreKernel` on `Kernel` (`toKernel`,
+  `outStores_toKernel`, `independent_toKernel`, `StoreKernel.run`, `getElem_run`); `Grid` carries
+  `n = axesSize dims`; `Run/Layout.lean`, `LayoutLemmas.lean` (the bridge to NumLean's layouts, from `main`
+  `5d4bd83`, with `IR/Axes*` refreshed from it).
+  Owed in this group: `StoreKernel.runInPlace` (the transfer of `StoreKernel.InPlace` to `Kernel.InPlace`); the
+  `…_inPlace` theorems of the layout kernels have to be proved again for the loads form (14 of them, all "the
+  value loads the output at its own destination only").

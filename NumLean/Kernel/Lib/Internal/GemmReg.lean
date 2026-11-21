@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.IR.KFunLemmas
-public import NumLean.Kernel.Lib.GemmLemmas
+public import NumLean.Kernel.Lib.Internal.GemmTiled
 public import NumLean.Kernel.IR.MatrixLemmas
 public import NumLean.Kernel.IR.WPLemmas
 

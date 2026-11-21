@@ -103,11 +103,12 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/IR/Index.lean`: Multi-indices, as derived forms
     - `Kernel/IR/Interval.lean`: Intervals of integers
     - `Kernel/IR/KFun.lean`: Kernel functions and primitives
+    - `Kernel/IR/Loads.lean`: The loads of an expression and of a statement
     - `Kernel/IR/Matrix.lean`: Vectors and matrices: the terms the kernel notation is made of
     - `Kernel/IR/Prog.lean`: `Kernel`: the program of a work item of a work-group
-    - `Kernel/IR/SigMap.lean`: Renaming the signature of expressions and statements
     - `Kernel/IR/Steps.lean`: The steps of a work-group kernel, as definitions of their own
     - `Kernel/IR/WP.lean`: Hoare triples about statements, for Lean's `vcgen`
+    - `Kernel/IR/Internal/`: tier 3, 7 files
   - `Kernel/Lib/`: Lib: functions to call from kernels
     - `Kernel/Lib/Fma.lean`: Fused multiply-add
     - `Kernel/Lib/Gemm.lean`: The matrix product as a work-group program
@@ -116,6 +117,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/Reduce.lean`: Reductions: the sum and the dot product as a fixed tree
     - `Kernel/Lib/ReduceRun.lean`: The sum and the dot product on tensors
     - `Kernel/Lib/UInt.lean`: Unsigned integers with modular arithmetic: `u32` and `u64`
+    - `Kernel/Lib/Internal/`: tier 3, 3 files
   - `Kernel/MapExpr/`: Map expressions: the tree of an element-wise map
     - `Kernel/MapExpr/Basic.lean`: `MapExpr`: the tree of an element-wise map of real scalars
     - `Kernel/MapExpr/Compile.lean`: The `compile_map` tactic
@@ -129,8 +131,13 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Kernel/Run/`: Run: a kernel on tensors
     - `Kernel/Run/Buffers.lean`: The inputs of a launch: tensors as buffers
     - `Kernel/Run/ElemKernel.lean`: A per-element kernel on tensors: one launch of its kernel
+    - `Kernel/Run/Layout.lean`: NumLean's layouts as launches over axes
+    - `Kernel/Run/StoreKernel.lean`: Store kernels: work items that store to computed locations
     - `Kernel/Run/Stores.lean`: Lists of stores
     - `Kernel/Run/Tensor.lean`: Work-group programs on tensors
+    - `Kernel/Run/Internal/`: tier 3, 4 files
+    - `Kernel/Run/StoreKernel/`: Store kernels: work items that store to computed locations
+      - `Kernel/Run/StoreKernel/Run.lean`: Store kernels on tensors
 - `Loop/`: Loops: folds, ranges and the `for_all` notation
   - `Loop/Fold.lean`: Folds over a collection
   - `Loop/ForAll.lean`: `for_all` and `for_all_fast`

@@ -355,6 +355,51 @@ theorem Lemmas.posZ_layoutInts (dims : List Nat) (off : Int) (strs : List Int) (
     rfl
   rw [Axes.Lemmas.posZ_eq _ dims 0 (2 * dims.length) e h1 h2, h3, h4]
 
+/-- **The position `Expr.posAt` computes with `Axes.axesInts`** for a layout whose offset and strides start at
+the position `pre.length` of the tail: the offset plus `Axes.dot` of the indices of the entry with the strides. -/
+theorem Lemmas.posZ_axesInts (dims : List Nat) (pre post : List Int) (off : Int) (strs : List Int)
+    (hs : strs.length = dims.length) (e : Nat) :
+    Axes.posZ (axesInts dims (pre ++ off :: strs ++ post)) dims.length 0 (2 * dims.length + pre.length) (e : Int)
+      = off + Axes.dot (Axes.digits dims e) strs := by
+  have h1 : ∀ j, j < dims.length →
+      axesInts dims (pre ++ off :: strs ++ post) (0 + j) = (axisStride dims dims.length j : Nat) := by
+    intro j hj
+    unfold axesInts
+    rw [Nat.zero_add, List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hj)]
+    simp [hj]
+  have h2 : ∀ j (h : j < dims.length),
+      axesInts dims (pre ++ off :: strs ++ post) (0 + dims.length + j) = (dims[j] : Nat) := by
+    intro j hj
+    unfold axesInts
+    rw [Nat.zero_add, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp),
+      List.getElem?_append_left (by simpa using hj)]
+    simp [hj]
+  have hget : ∀ t, axesInts dims (pre ++ off :: strs ++ post) (2 * dims.length + pre.length + t)
+      = (off :: strs ++ post).getD t 0 := by
+    intro t
+    unfold axesInts
+    have hl : ((List.range dims.length).map fun k => ((axisStride dims dims.length k : Nat) : Int)) ++
+        ((dims.map fun d => ((d : Nat) : Int)) ++ (pre ++ off :: strs ++ post))
+        = (((List.range dims.length).map fun k => ((axisStride dims dims.length k : Nat) : Int)) ++
+            (dims.map fun d => ((d : Nat) : Int)) ++ pre) ++ (off :: strs ++ post) := by
+      simp [List.append_assoc]
+    have hlen : (((List.range dims.length).map fun k => ((axisStride dims dims.length k : Nat) : Int)) ++
+        (dims.map fun d => ((d : Nat) : Int)) ++ pre).length = 2 * dims.length + pre.length := by
+      simp; omega
+    rw [hl, List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [hlen]; omega), hlen,
+      List.getD_eq_getElem?_getD, Nat.add_sub_cancel_left]
+  have h3 : axesInts dims (pre ++ off :: strs ++ post) (2 * dims.length + pre.length) = off := by
+    have := hget 0
+    simpa using this
+  have h4 : (List.range dims.length).map
+      (fun j => axesInts dims (pre ++ off :: strs ++ post) (2 * dims.length + pre.length + 1 + j)) = strs := by
+    refine List.ext_getElem (by simp [hs]) fun j hj1 hj2 => ?_
+    simp only [List.getElem_map, List.getElem_range]
+    rw [Nat.add_assoc, hget (1 + j), Nat.add_comm 1 j, List.getD_eq_getElem?_getD, List.cons_append,
+      List.getElem?_cons_succ, List.getElem?_append_left hj2, List.getElem?_eq_getElem hj2]
+    rfl
+  rw [Axes.Lemmas.posZ_eq _ dims 0 (2 * dims.length + pre.length) e h1 h2, h3, h4]
+
 end Axes
 
 section Eval

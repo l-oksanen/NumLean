@@ -96,6 +96,13 @@ def layoutInts (dims : List Nat) (off : Int) (strs : List Int) : Nat → Int :=
   fun j => (((List.range dims.length).map fun k => ((axisStride dims dims.length k : Nat) : Int)) ++
     ((dims.map fun d => ((d : Nat) : Int)) ++ off :: strs)).getD j 0
 
+/-- **The integers of the axes `dims` followed by the integers `tail`**, for `Expr.posAt` with `D = 0`: the
+row-major strides of the axes, their extents, then `tail` (the offsets and strides of one or several layouts,
+each at its `B`). -/
+def axesInts (dims : List Nat) (tail : List Int) : Nat → Int :=
+  fun j => (((List.range dims.length).map fun k => ((axisStride dims dims.length k : Nat) : Int)) ++
+    ((dims.map fun d => ((d : Nat) : Int)) ++ tail)).getD j 0
+
 end Axes
 
 /-- `acc + ∑ⱼ gaxis r (k + j) * strs[j]`: with `k = 0` and `acc` an offset, the position of the work item of a

@@ -10,11 +10,11 @@ the same type. `Expr.mapSig`, `Stmt.mapSig` rename a tree along it; the locals a
 written over the signature of a kernel is a tree over the signature of a step of a work-group program (`wsig`:
 the same parameters behind the local index).
 
-`Body.toStmt f o` is the statement of a body that **stores its result**: the statements of the body, renamed,
+`Body.toStmt f o` (with `Body.writes` of `IR/Eval.lean`) is the statement of a body that **stores its result**: the statements of the body, renamed,
 and at the end the store of the returned value to the writable buffer `o` at the position of the work item
 (`Expr.gid`). It is how a per-element kernel is a kernel (`ElemKernel.toKernel`, `IR/ElemKernel.lean`).
 
-That renaming does not change the meaning is in `IR/SigMapLemmas.lean`.
+That renaming does not change the meaning is in `IR/Internal/SigMapLemmas.lean`.
 -/
 
 @[expose] public section
@@ -91,13 +91,6 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 /-- The store with its buffer renamed. -/
 def Write.mapOut (f : SigMap S S') (w : Write R S.outs) : Write R S'.outs :=
   { τ := w.τ, target := f.out w.target, idx := w.idx, val := w.val }
-
-/-- **The stores the statements of a body issue**, in the order of the program (the returned expression issues
-none). -/
-@[nospecialize] def Body.writes (c : Ctx R S) : {Γ : List Ty} → {τ : Ty} → Body S Γ τ → Env R Γ → List (Write R S.outs)
-  | _, _, .ret _, _ => []
-  | _, _, .letMut e rest, ρ => rest.writes c (e.eval c ρ, ρ)
-  | _, _, .seq s rest, ρ => s.writes c ρ ++ rest.writes c (s.eval c ρ)
 
 /-- The two contexts agree along the renaming: a renamed parameter or buffer is the original one, and the position
 in the launch is the same. -/

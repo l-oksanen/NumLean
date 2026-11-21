@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Kernel.IR.Subst
-public import NumLean.Kernel.IR.SigMapLemmas
+public import NumLean.Kernel.IR.Internal.Subst
+public import NumLean.Kernel.IR.Internal.SigMapLemmas
 
 /-!
 # Substituting the parameters does not change the meaning

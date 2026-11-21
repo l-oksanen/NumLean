@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.IR.SigMap
+public import NumLean.Kernel.IR.Internal.SigMap
 public import NumLean.Kernel.IR.EvalLemmas
 
 /-!

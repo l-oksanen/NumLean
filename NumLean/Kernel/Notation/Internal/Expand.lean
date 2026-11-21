@@ -353,7 +353,7 @@ where
 
 /-! ### Work-group programs -/
 
-/-- A name of the work-group IR (`Launch/WorkGroup.lean`, which is defined after the notation): resolved where the
+/-- A name of the work-group IR (`IR/Prog.lean`, which is defined after the notation): resolved where the
 notation is used. -/
 def Elab.wname (n : Name) : Ident := mkIdent (`KernelLang ++ n)
 

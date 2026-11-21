@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.IR.Subst
+public import NumLean.Kernel.IR.Internal.Subst
 public import NumLean.Kernel.Run.Tensor
 
 /-!
@@ -50,18 +50,18 @@ structure StoreKernel where
   dest : Body (ssig sig) [] .int
   val : Body (ssig sig) [] .real
 
-/-- **The work items of a launch**: all the positions of axes with the extents `dims`. The work item `i` is the
-row-major position on the axes (the last axis runs fastest), and a body reads its index along the axis `k` of `r`
-by `Expr.gaxis r k`; a device launches over the axes and gives the indices itself. A number of work items is the
-launch over one axis (a coercion). -/
+/-- **The work items of a launch**: all the positions of axes with the extents `dims`, `n` of them. The work item
+`i` is the row-major position on the axes (the last axis runs fastest), and a body reads its index along the axis
+`k` of `r` by `Expr.gaxis r k`; a device launches over the axes and gives the indices itself. A number of work
+items is the launch over one axis (a coercion). The number `n` is a field, so that a launch over the indices of a
+shape has `shape.numel` work items by definition, whatever axes it is given on. -/
 structure Grid where
+  n : Nat
   dims : List Nat
-
-/-- The number of work items of the launch. -/
-def Grid.n (g : Grid) : Nat := axesSize g.dims
+  n_eq : n = axesSize dims
 
 /-- One axis of `n` work items. -/
-instance : Coe Nat Grid := ⟨fun n => ⟨[n]⟩⟩
+instance : Coe Nat Grid := ⟨fun n => ⟨n, [n], rfl⟩⟩
 
 /-- The launch over one axis of `n` work items has `n` work items. -/
 @[simp] theorem Grid.Lemmas.n_natCast (n : Nat) : ((n : Nat) : Grid).n = n := rfl
@@ -70,7 +70,7 @@ instance : Coe Nat Grid := ⟨fun n => ⟨[n]⟩⟩
 @[simp] theorem Grid.Lemmas.dims_natCast (n : Nat) : ((n : Nat) : Grid).dims = [n] := rfl
 
 /-- All the positions of the axes `dims`. -/
-def Grid.ofDims (dims : List Nat) : Grid := ⟨dims⟩
+def Grid.ofDims (dims : List Nat) : Grid := ⟨axesSize dims, dims, rfl⟩
 
 section Eval
 

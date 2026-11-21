@@ -3,9 +3,11 @@ module
 public import NumLean.Kernel.Lib.Fma
 public import NumLean.Kernel.Lib.Gemm
 public import NumLean.Kernel.Lib.GemmLemmas
-public import NumLean.Kernel.Lib.GemmRegLemmas
 public import NumLean.Kernel.Lib.IVec
 public import NumLean.Kernel.Lib.IVecLemmas
+public import NumLean.Kernel.Lib.Internal.GemmReg
+public import NumLean.Kernel.Lib.Internal.GemmTiled
+public import NumLean.Kernel.Lib.Internal.Reduce
 public import NumLean.Kernel.Lib.LinAlg
 public import NumLean.Kernel.Lib.Reduce
 public import NumLean.Kernel.Lib.ReduceLemmas

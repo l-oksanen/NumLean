@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.IR.ElemKernel
-public import NumLean.Kernel.IR.SigMapLemmas
+public import NumLean.Kernel.IR.Internal.SigMapLemmas
 
 /-!
 # The kernel of a per-element kernel stores its elements

@@ -7,7 +7,7 @@ public import NumLean.Kernel.IR.Basic
 
 `Expr.eval`, `Stmt.eval`, `Body.eval` and `ElemKernel.evalAt` need only `[ROps R]`: the same tree is a function over
 `ℝ` and over the floats. `ElemKernel.evalAt` is the output element of one work item; the kernel on whole tensors is
-`ElemKernel.run` (`Launch/Tensor.lean`).
+`ElemKernel.runFlat` (`Run/ElemKernel.lean`).
 
 Conventions that a backend must print:
 
@@ -25,7 +25,7 @@ The theorems are in `IR/EvalLemmas.lean`, in the namespaces `KernelLang.Lemmas`,
 **Stores.** A statement of a kernel with writable buffers (`Sig.outs`) may issue stores (`Stmt.store`). A store
 does not change the environment: `Stmt.eval` is the environment after the statement, and `Stmt.writes` is the list
 of stores it issues, in the order of the program. The kernel shape says when they take effect
-(`Launch/WorkGroup.lean`). A kernel without writable buffers issues none (`Stmt.Lemmas.writes_eq_nil`).
+(`IR/Prog.lean`). A kernel without writable buffers issues none (`Stmt.Lemmas.writes_eq_nil`).
 -/
 
 @[expose] public section
@@ -300,6 +300,13 @@ none. -/
   | _, _, .ret e, ρ => e.eval c ρ
   | _, _, .letMut e rest, ρ => rest.eval c (e.eval c ρ, ρ)
   | _, _, .seq s rest, ρ => rest.eval c (s.eval c ρ)
+
+/-- **The stores the statements of a body issue**, in the order of the program (the returned expression issues
+none). -/
+@[nospecialize] def Body.writes (c : Ctx R S) : {Γ : List Ty} → {τ : Ty} → Body S Γ τ → Env R Γ → List (Write R S.outs)
+  | _, _, .ret _, _ => []
+  | _, _, .letMut e rest, ρ => rest.writes c (e.eval c ρ, ρ)
+  | _, _, .seq s rest, ρ => s.writes c ρ ++ rest.writes c (s.eval c ρ)
 
 /-- The output element `i` of the kernel. -/
 @[nospecialize] def ElemKernel.evalAt {out : Ty} (k : ElemKernel out) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (i : Nat)

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Lib.ReduceLemmas
+public import NumLean.Kernel.Lib.Internal.Reduce
 
 /-!
 # The sum and the dot product on tensors
