@@ -12,7 +12,9 @@ public import NumLean.Kernel.Host.Family
   payload an operation on two NaNs keeps is the C compiler's choice of the order of the operands);
 * `check`: **one launch, checked**. The compiled launch of a kernel (`Host.Compiled.runAt`) against the reference
   semantics `Kernel.evalTensorAt`, bit for bit; then every other compiled code that is valid for the launch,
-  called directly (`Host.Compiled.store`): with 64-bit integers when the test of the launch chose 32-bit ones,
+  called directly (`Host.Compiled.store`). The test that the launch asks (`Host.Compiled.test`, the straight-line
+  code of the kernel) is compared with `Host.Plan.test` of the plan, and the literal of the plan with the plan.
+  The other codes: with 64-bit integers when the test of the launch chose 32-bit ones,
   with the bounds tests when it chose the code without them, and without them when the caller knows that every
   load and store is inside (`inside`). The verdict of the test of the launch is compared with the expected one,
   when one is given, and a launch that reads or stores outside (`inside = false`) must not get the code without
@@ -111,6 +113,12 @@ def check (T : Tally) (X : PrecOps R) (name : String) {k : Kernel} (c : Host.Cod
     if let some e := expect then
       unless v == e do
         throw <| IO.userError s!"host backend test failed: {name} ({X.name}): the verdict is {repr v}, expected {repr e}"
+    -- the straight-line test of the kernel runs (its literal is the plan), and it is the test of the plan
+    unless c.litOK () do
+      throw <| IO.userError s!"host backend test failed: {name} ({X.name}): the plan literal of the kernel is not its plan"
+    unless c.test params ins gdims o m == v do
+      throw <| IO.userError
+        s!"host backend test failed: {name} ({X.name}): the straight-line test gives {repr (c.test params ins gdims o m)}, the test of the plan {repr v}"
     if v.allIn && !inside then
       throw <| IO.userError
         s!"host backend test failed: {name} ({X.name}): the launch reads or stores outside, and its test chose the code without bounds tests"

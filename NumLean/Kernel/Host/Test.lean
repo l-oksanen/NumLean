@@ -28,6 +28,13 @@ rank of its host grid, the numbers of scalars of the elements of its outputs. `H
 `k`; `@[kernel_extern]` keeps it behind a function, so that the analyses run at the first launch of a kernel and
 never for a kernel that is not launched.
 
+**The shape of the evaluation.** `Host.Plan.test` is written so that, for a plan that is a literal, it unfolds to
+straight-line arithmetic: a sum of the terms of a polynomial without a leading `0`, a product of the atoms of a
+monomial without a leading `1` (`Host.monoVal`, `termVal`, `polyVal`), the conjunction of the conditions without
+a trailing `true` (`Host.condsOK`), a limit tested by a shift (`Host.below`), the elements of an output whose
+elements are one scalar without a division (`Host.elemsUp`, `elemsDown`). `@[kernel_extern]` writes that
+straight-line code per kernel (`Host/TestText.lean`) and the kernel of Lean checks that it is this test.
+
 **The sizes of the output.** The launch stores to the output number `o`, a tensor of `m` scalars; the other
 outputs are empty. `Kernel.launchWidth` is asked with `⌈m / w⌉` elements (`w` the scalars of an element), so
 that its bound covers the `m` scalars; `Kernel.launchInBounds` with `⌊m / w⌋` elements, so that an element
@@ -93,6 +100,11 @@ structure Plan where
   grid : Option Nat
   /-- The numbers of scalars of the elements of the outputs. -/
   owidths : List Nat
+  deriving DecidableEq, Repr
+
+/-- Two plans are the same. A function of its own, so that a statement about it is no statement about a
+decision procedure that the elaborator would unfold. -/
+def Plan.same (p q : Plan) : Bool := decide (p = q)
 
 /-- A condition without the alternatives that are no polynomials in the numbers of a launch
 (`SBound.SPoly.launch`): `SBound.Cond.holds` does not count them, and the test of a launch then need not look. -/
@@ -173,38 +185,68 @@ def insNonneg : (Γ : List Ty) → Ins R Γ → Nat → Bool
   | _ :: _, ins, 0 => bufNonneg ins.1
   | _ :: Γ, ins, b + 1 => insNonneg Γ ins.2 b
 
+/-- The magnitude of the `int` parameter `j` (`0` for a parameter of another type). -/
+@[inline] def paramMag (ps : List Ty) (params : Env R ps) (j : Nat) : Nat := (params.intAt j).natAbs
+
+/-- The `int` parameter `j` is not negative. -/
+@[inline] def paramNonneg (ps : List Ty) (params : Env R ps) (j : Nat) : Bool := decide (0 ≤ params.intAt j)
+
+/-- The number of indices along the first of `r` axes that the `ng` groups of a launch over the grid `gdims`
+have: `Bound.Atom.gaxis0 r`. -/
+@[inline] def gaxis0 (gdims : List Nat) (ng r : Nat) : Nat := (ng - 1) / axisStride gdims r 0 + 1
+
+/-- The quotient of two numbers of a launch, rounded up: `Bound.Atom.cdiv`. -/
+@[inline] def cdiv (a c : Nat) : Nat := (a - 1) / c + 1
+
 /-- **A number of a launch** of the kernel `k` that stores to the output `o` alone, of `n` elements, over a
 grid of `ng = axesSize gdims` groups: `Kernel.atoms` of that launch (`Host.Lemmas.atom_eq`). -/
 def atom (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) (ng o n : Nat) :
     Bound.Atom → Nat
   | .groups => ng
   | .gdim j => gdims.getD j 1
-  | .gaxis0 r => (ng - 1) / axisStride gdims r 0 + 1
+  | .gaxis0 r => gaxis0 gdims ng r
   | .size b => insSize k.sig.bufs ins b
   | .dim b a => insDim k.sig.bufs ins b a
   | .osize j => if j = o then n else 0
-  | .param j => (params.intAt j).natAbs
+  | .param j => paramMag k.sig.params params j
   | .erange b => insMag k.sig.bufs ins b
   | .loc _ => 0
   | .gix _ _ => 0
   | .mul a b => atom k params ins gdims ng o n a * atom k params ins gdims ng o n b
-  | .cdiv a c => (atom k params ins gdims ng o n a - 1) / atom k params ins gdims ng o n c + 1
+  | .cdiv a c => cdiv (atom k params ins gdims ng o n a) (atom k params ins gdims ng o n c)
 
-/-- `acc` times the value of a monomial for the numbers `ν`. -/
-@[specialize] def monoVal (ν : Bound.Atom → Nat) : Bound.Mono → Nat → Nat
-  | [], acc => acc
-  | a :: m, acc => monoVal ν m (acc * ν a)
+/-- The value of a monomial for the numbers `ν`: the product of its atoms, without a leading `1`
+(`Bound.Poly.mval`, `Host.Lemmas.monoVal_eq`). -/
+@[specialize] def monoVal (ν : Bound.Atom → Nat) : Bound.Mono → Nat
+  | [] => 1
+  | [a] => ν a
+  | a :: m => ν a * monoVal ν m
 
-/-- `acc` plus the value of the terms of a polynomial for the numbers `ν`: `Bound.Poly.eval`
-(`Host.Lemmas.polyVal_eq`), in one pass. -/
-@[specialize] def polyVal (ν : Bound.Atom → Nat) : List (Bound.Mono × Nat) → Nat → Nat
-  | [], acc => acc
-  | t :: ts, acc => polyVal ν ts (acc + monoVal ν t.1 t.2)
+/-- The value of a term for the numbers `ν`: the coefficient times the monomial, without a factor `1`. -/
+@[specialize] def termVal (ν : Bound.Atom → Nat) (t : Bound.Mono × Nat) : Nat :=
+  match t.1 with
+  | [] => t.2
+  | m => if t.2 = 1 then monoVal ν m else t.2 * monoVal ν m
+
+/-- The value of the terms of a polynomial for the numbers `ν`, without a leading `0`: `Bound.Poly.eval`
+(`Host.Lemmas.polyVal_eq`). -/
+@[specialize] def polyVal (ν : Bound.Atom → Nat) : List (Bound.Mono × Nat) → Nat
+  | [] => 0
+  | [t] => termVal ν t
+  | t :: ts => termVal ν t + polyVal ν ts
 
 /-- One of the signed polynomials is non-negative for the numbers `ν`. -/
 @[specialize] def anyNonneg (ν : Bound.Atom → Nat) : List SBound.SPoly → Bool
   | [] => false
-  | p :: ps => Nat.ble (polyVal ν p.neg.terms 0) (polyVal ν p.pos.terms 0) || anyNonneg ν ps
+  | [p] => Nat.ble (polyVal ν p.neg.terms) (polyVal ν p.pos.terms)
+  | p :: ps => Nat.ble (polyVal ν p.neg.terms) (polyVal ν p.pos.terms) || anyNonneg ν ps
+
+/-- A condition holds for the numbers `ν` of a launch with the parameters `params` and the inputs `ins`. -/
+@[specialize] def condOK (ν : Bound.Atom → Nat) (ps : List Ty) (params : Env R ps) (Γ : List Ty) (ins : Ins R Γ) :
+    SBound.Cond → Bool
+  | .any alts => anyNonneg ν alts
+  | .param j => paramNonneg ps params j
+  | .elems b => insNonneg Γ ins b
 
 /-- **Every condition holds** for the numbers `ν` of a launch with the parameters `params` and the inputs
 `ins`. For the conditions of a plan (`Host.condLaunch` of the conditions of the kernel) this is
@@ -212,9 +254,20 @@ def atom (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gd
 @[specialize] def condsOK (ν : Bound.Atom → Nat) (ps : List Ty) (params : Env R ps) (Γ : List Ty) (ins : Ins R Γ) :
     List SBound.Cond → Bool
   | [] => true
-  | .any alts :: cs => anyNonneg ν alts && condsOK ν ps params Γ ins cs
-  | .param j :: cs => decide (0 ≤ params.intAt j) && condsOK ν ps params Γ ins cs
-  | .elems b :: cs => insNonneg Γ ins b && condsOK ν ps params Γ ins cs
+  | [c] => condOK ν ps params Γ ins c
+  | c :: cs => condOK ν ps params Γ ins c && condsOK ν ps params Γ ins cs
+
+/-- `b < 2 ^ s`, by a shift: no number beyond a machine word is formed for a `b` that is one
+(`Host.Lemmas.below_iff`). -/
+@[inline] def below (b s : Nat) : Bool := b >>> s == 0
+
+/-- The elements of an output of `m` scalars, `wd` scalars each, rounded up: `(m + wd - 1) / wd`, and `m` for
+`wd = 1` without a division (`Host.Lemmas.elemsUp_eq`). -/
+@[inline] def elemsUp (m wd : Nat) : Nat := if wd = 1 then m else (m + wd - 1) / wd
+
+/-- The elements of an output of `m` scalars, `wd` scalars each, rounded down: `m / wd`, and `m` for `wd = 1`
+without a division (`Host.Lemmas.elemsDown_eq`). -/
+@[inline] def elemsDown (m wd : Nat) : Nat := if wd = 1 then m else m / wd
 
 /-- **The test of a launch** of the kernel `k` with the plan `p` (`Plan.of k`) that stores to the output number
 `o`, a tensor of `m` scalars (see the module documentation). -/
@@ -227,13 +280,13 @@ def Plan.test (p : Plan) (k : Kernel) (params : Env R k.sig.params) (ins : Ins R
       let wd := p.owidths.getD o 1
       let ng := axesSize gdims
       -- the bound of the integers, with the elements of the output rounded up
-      let b := polyVal (atom k params ins gdims ng o ((m + wd - 1) / wd)) q.terms 0
-      if b < 2 ^ 63 && m < 2 ^ 63 then
+      let b := polyVal (atom k params ins gdims ng o (elemsUp m wd)) q.terms
+      if below b 63 && below m 63 then
         -- the conditions of the code without bounds tests, with the elements of the output rounded down
         let allIn := match p.conds with
           | none => false
-          | some cs => condsOK (atom k params ins gdims ng o (m / wd)) k.sig.params params k.sig.bufs ins cs
-        if b < 2 ^ 31 && m < 2 ^ 31 then (if allIn then .i32In else .i32) else (if allIn then .i64In else .i64)
+          | some cs => condsOK (atom k params ins gdims ng o (elemsDown m wd)) k.sig.params params k.sig.bufs ins cs
+        if below b 31 && below m 31 then (if allIn then .i32In else .i32) else (if allIn then .i64In else .i64)
       else .semantics
   else .semantics
 

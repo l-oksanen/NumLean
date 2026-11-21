@@ -121,28 +121,51 @@ theorem Internal.atom_eq (k : Kernel) (params : Env R k.sig.params) (ins : Ins R
   | loc l => rfl
   | gix r k => rfl
   | mul a b iha ihb => simp only [atom, Kernel.atoms, iha, ihb]
-  | cdiv a c iha ihc => simp only [atom, Kernel.atoms, iha, ihc]
+  | cdiv a c iha ihc => simp only [atom, Kernel.atoms, iha, ihc, cdiv]
 
-/-- `monoVal` is the value of the monomial, times the accumulator. -/
-theorem Internal.monoVal_eq (ν : Bound.Atom → Nat) : (m : Bound.Mono) → (acc : Nat) →
-    monoVal ν m acc = acc * Bound.Poly.mval ν m
-  | [], acc => by simp [monoVal, Bound.Poly.mval]
-  | a :: m, acc => by
-    rw [monoVal, Internal.monoVal_eq ν m]
-    simp [Bound.Poly.mval, Nat.mul_assoc]
+/-- `monoVal` of a monomial with a first atom. -/
+theorem Internal.monoVal_cons (ν : Bound.Atom → Nat) (a : Bound.Atom) (m : Bound.Mono) :
+    monoVal ν (a :: m) = ν a * monoVal ν m := by
+  cases m <;> simp [monoVal]
 
-/-- `polyVal` is the value of the terms, plus the accumulator. -/
-theorem Internal.polyVal_eq' (ν : Bound.Atom → Nat) : (ts : List (Bound.Mono × Nat)) → (acc : Nat) →
-    polyVal ν ts acc = acc + Bound.Poly.evalTerms ν ts
-  | [], acc => by simp [polyVal, Bound.Poly.evalTerms]
-  | t :: ts, acc => by
-    rw [polyVal, Internal.polyVal_eq' ν ts, Internal.monoVal_eq]
-    simp [Bound.Poly.evalTerms, Nat.add_assoc]
+/-- `monoVal` is the value of the monomial. -/
+theorem Internal.monoVal_eq (ν : Bound.Atom → Nat) : (m : Bound.Mono) → monoVal ν m = Bound.Poly.mval ν m
+  | [] => by simp [monoVal, Bound.Poly.mval]
+  | a :: m => by
+    rw [Internal.monoVal_cons, Internal.monoVal_eq ν m]
+    simp [Bound.Poly.mval]
 
-/-- `polyVal` from `0` is `Bound.Poly.eval`. -/
-theorem Internal.polyVal_eq (ν : Bound.Atom → Nat) (p : Bound.Poly) : polyVal ν p.terms 0 = p.eval ν := by
-  rw [Internal.polyVal_eq', Nat.zero_add]
-  rfl
+/-- `termVal` is the coefficient times the value of the monomial. -/
+theorem Internal.termVal_eq (ν : Bound.Atom → Nat) (t : Bound.Mono × Nat) :
+    termVal ν t = t.2 * Bound.Poly.mval ν t.1 := by
+  obtain ⟨m, c⟩ := t
+  cases m with
+  | nil => simp [termVal, Bound.Poly.mval]
+  | cons a m =>
+    simp only [termVal, Internal.monoVal_eq]
+    split <;> simp_all
+
+/-- `polyVal` of a list of terms with a first term. -/
+theorem Internal.polyVal_cons (ν : Bound.Atom → Nat) (t : Bound.Mono × Nat) (ts : List (Bound.Mono × Nat)) :
+    polyVal ν (t :: ts) = termVal ν t + polyVal ν ts := by
+  cases ts <;> simp [polyVal]
+
+/-- `polyVal` is the value of the terms. -/
+theorem Internal.polyVal_eq' (ν : Bound.Atom → Nat) : (ts : List (Bound.Mono × Nat)) →
+    polyVal ν ts = Bound.Poly.evalTerms ν ts
+  | [] => by simp [polyVal, Bound.Poly.evalTerms]
+  | t :: ts => by
+    rw [Internal.polyVal_cons, Internal.polyVal_eq' ν ts, Internal.termVal_eq]
+    simp [Bound.Poly.evalTerms]
+
+/-- `polyVal` is `Bound.Poly.eval`. -/
+theorem Internal.polyVal_eq (ν : Bound.Atom → Nat) (p : Bound.Poly) : polyVal ν p.terms = p.eval ν :=
+  Internal.polyVal_eq' ν p.terms
+
+/-- `anyNonneg` of a list with a first polynomial. -/
+theorem Internal.anyNonneg_cons (ν : Bound.Atom → Nat) (p : SBound.SPoly) (ps : List SBound.SPoly) :
+    anyNonneg ν (p :: ps) = (Nat.ble (polyVal ν p.neg.terms) (polyVal ν p.pos.terms) || anyNonneg ν ps) := by
+  cases ps <;> simp [anyNonneg]
 
 /-- `anyNonneg` of the alternatives in the numbers of a launch is the condition `Cond.any`. -/
 theorem Internal.anyNonneg_eq (ν : Bound.Atom → Nat) : (alts : List SBound.SPoly) →
@@ -153,11 +176,18 @@ theorem Internal.anyNonneg_eq (ν : Bound.Atom → Nat) : (alts : List SBound.SP
     cases hp : p.launch with
     | false => simp
     | true =>
-      simp only [ite_true, anyNonneg, Bool.true_and, Internal.polyVal_eq]
+      simp only [ite_true, Internal.anyNonneg_cons, Bool.true_and, Internal.polyVal_eq]
       congr 1
       rw [Bool.eq_iff_iff, Nat.ble_eq, decide_eq_true_eq]
       unfold SBound.SPoly.eval
       omega
+
+omit [ROps R] in
+/-- `condsOK` of a list with a first condition. -/
+theorem Internal.condsOK_cons (ν : Bound.Atom → Nat) (ps : List Ty) (params : Env R ps) (Γ : List Ty) (ins : Ins R Γ)
+    (c : SBound.Cond) (cs : List SBound.Cond) :
+    condsOK ν ps params Γ ins (c :: cs) = (condOK ν ps params Γ ins c && condsOK ν ps params Γ ins cs) := by
+  cases cs <;> simp [condsOK]
 
 omit [ROps R] in
 /-- `condsOK` of the conditions of a plan is every `Cond.holds`. -/
@@ -167,16 +197,17 @@ theorem Internal.condsOK_eq (ν : Bound.Atom → Nat) (ps : List Ty) (params : E
       cs.all fun c => c.holds ν (fun j => decide (0 ≤ params.intAt j)) (fun b => (Ins.enonneg Γ ins).getD b false)
   | [] => rfl
   | .any alts :: cs => by
-    rw [List.map_cons, condLaunch, condsOK, Internal.condsOK_eq ν ps params Γ ins cs, List.all_cons,
-      Internal.anyNonneg_eq]
+    rw [List.map_cons, condLaunch, Internal.condsOK_cons, Internal.condsOK_eq ν ps params Γ ins cs, List.all_cons,
+      condOK, Internal.anyNonneg_eq]
     rfl
   | .param j :: cs => by
     show condsOK ν ps params Γ ins (.param j :: cs.map condLaunch) = _
-    rw [condsOK, Internal.condsOK_eq ν ps params Γ ins cs, List.all_cons]
+    rw [Internal.condsOK_cons, Internal.condsOK_eq ν ps params Γ ins cs, List.all_cons]
     rfl
   | .elems b :: cs => by
     show condsOK ν ps params Γ ins (.elems b :: cs.map condLaunch) = _
-    rw [condsOK, Internal.condsOK_eq ν ps params Γ ins cs, List.all_cons, ← Internal.insNonneg_eq]
+    rw [Internal.condsOK_cons, Internal.condsOK_eq ν ps params Γ ins cs, List.all_cons, condOK,
+      ← Internal.insNonneg_eq]
     rfl
 
 omit [ROps R] in
@@ -193,6 +224,34 @@ theorem Internal.conds_eq (ν : Bound.Atom → Nat) (ps : List Ty) (params : Env
   cases cs? with
   | none => rfl
   | some cs => exact Internal.condsOK_eq ν ps params Γ ins cs
+
+/-- The limit tested by a shift is the limit. -/
+theorem Internal.below_iff (b s : Nat) : below b s = true ↔ b < 2 ^ s := by
+  unfold below
+  rw [beq_iff_eq, Nat.shiftRight_eq_div_pow, Nat.div_eq_zero_iff]
+  constructor
+  · rintro (h | h)
+    · exact absurd h (Nat.pos_iff_ne_zero.mp (Nat.two_pow_pos s))
+    · exact h
+  · exact Or.inr
+
+/-- `below` as a decision. -/
+theorem Internal.below_eq (b s : Nat) : below b s = decide (b < 2 ^ s) := by
+  rw [Bool.eq_iff_iff, Internal.below_iff, decide_eq_true_eq]
+
+/-- The elements of an output rounded up. -/
+theorem Internal.elemsUp_eq (m wd : Nat) : elemsUp m wd = (m + wd - 1) / wd := by
+  unfold elemsUp
+  split
+  · next h => subst h; simp
+  · rfl
+
+/-- The elements of an output rounded down. -/
+theorem Internal.elemsDown_eq (m wd : Nat) : elemsDown m wd = m / wd := by
+  unfold elemsDown
+  split
+  · next h => subst h; simp
+  · rfl
 
 /-- The verdict from the bound `B` of the integers, the scalars `m` of the output and the flag `A`. -/
 theorem Internal.verdict_cases (B m : Nat) (A : Bool) (w : IntW)
@@ -227,7 +286,8 @@ theorem Internal.test_sound (k : Kernel) (params : Env R k.sig.params) (ins : In
   · have hc' := hc
     rw [Bool.and_eq_true] at hc'
     refine ⟨hc'.1, hc'.2, ?_⟩
-    simp only [Plan.test, Plan.of, hc, ite_true] at h ⊢
+    simp only [Plan.test, Plan.of, hc, ite_true, Internal.below_eq, Internal.elemsUp_eq, Internal.elemsDown_eq]
+      at h ⊢
     simp only [Kernel.launchWidth, Kernel.width, Kernel.launchInBounds, Kernel.inBounds, Kernel.condsHold]
     cases hb : k.bound with
     | none =>

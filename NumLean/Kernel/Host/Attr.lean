@@ -4,6 +4,8 @@ public import Lean
 public meta import Lean
 public import NumLean.Kernel.Host.Family
 public meta import NumLean.Kernel.Host.Family
+public import NumLean.Kernel.Host.TestText
+public meta import NumLean.Kernel.Host.TestText
 public import NumLean.Kernel.Host.Text
 public meta import NumLean.Kernel.Host.Text
 public import NumLean.Kernel.IR.ElemKernel
@@ -33,6 +35,12 @@ when the constant is compiled, prints its C (`Host.externText`, around `Kernel.t
 and, per kernel (`B` is `X`, or `X.m<i>` for the member `i` of a family):
 
 * `B.kernel : Kernel`: the kernel; `B.plan : Unit → Host.Plan`: its plan, computed at its first launch;
+* `B.lit : Host.Plan`: the plan as a literal, computed by the handler (`Host.planText`), and
+  `B.litOK : Unit → Bool`: whether it is the plan, compared once at the first launch;
+* per precision `<p>`: `B.test<p>`, **the test of a launch to the output `0` as straight-line code**
+  (`Host.testText`, `Host/TestText.lean`), and the theorem `B.test<p>_eq`: it is `Host.Plan.test` of `B.lit`.
+  The proof is reflexivity, checked by the kernel of Lean when the attribute is given: a text that were not the
+  test is an error there;
 * per precision `<p>` (32, 64) and integer width `<w>` (32, 64): `B.c<p>i<w>.raw`, an `extern` whose inline C is
   the text of the kernel; `B.c<p>i<w>`, the one function that contains it; `B.call<p>i<w> : Host.Call B.kernel R`,
   the arguments read from a launch (`Host/Args.lean`) and the call;
@@ -137,6 +145,18 @@ def elabAt (stx : Syntax) (ty : Lean.Expr) : TermElabM Lean.Expr := do
   Term.synthesizeSyntheticMVarsNoPostponing
   instantiateMVars e
 
+/-- Run `x` without the limit on the depth of the recursion that suits a term a person writes: the test of a
+launch is written by a function (`Host.testText`), and a sequence of some hundred `let`s is as deep for the
+elaborator and for the compiler as it is long. -/
+def deep {α : Type} (x : TermElabM α) : TermElabM α :=
+  withTheReader Core.Context (fun c => { c with maxRecDepth := 65536 }) x
+
+/-- Parse the text of a Lean term and elaborate it at a type. -/
+def elabText (what text : String) (ty : Lean.Expr) : TermElabM Lean.Expr := do
+  match Parser.runParserCategory (← getEnv) `term text with
+  | .ok stx => elabAt stx ty
+  | .error msg => throwError "kernel_extern: internal error: {what} is not a term: {msg}\n{text}"
+
 /-- A precision: its constructor of `Prec`, its scalar type, and its tag in the names. -/
 structure PrecInfo where
   /-- The constructor of `Prec`. -/
@@ -176,6 +196,25 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
   let planTy := mkForall `u .default (mkConst ``Unit) (mkConst ``Host.Plan)
   let planVal := mkLambda `u .default (mkConst ``Unit) (mkApp (mkConst ``Host.Plan.of) K)
   addDef planName planTy planVal s!"The plan of the kernel `{kernelName}` (`Host.Plan.of`), computed at its first launch."
+  -- the plan as a literal, and whether the literal is the plan (compared at the first launch)
+  let planE := mkApp (mkConst ``Host.Plan.of) K
+  let litName := base ++ `lit
+  let litVal ← elabText s!"the plan of `{base}`" (← evalString (mkApp (mkConst ``Host.planText) planE))
+    (mkConst ``Host.Plan)
+  addDef litName (mkConst ``Host.Plan) litVal
+    s!"The plan of the kernel `{kernelName}` as a literal, computed when the kernel was compiled."
+  let okName := base ++ `litOK
+  let okTy := mkForall `u .default (mkConst ``Unit) (mkConst ``Bool)
+  let same := mkApp2 (mkConst ``Host.Plan.same) (mkConst litName) planE
+  addDef okName okTy (mkLambda `u .default (mkConst ``Unit) same)
+    s!"The literal `{litName}` is the plan of the kernel `{kernelName}`: compared once, at the first launch."
+    (noinline := true)
+  -- reflexivity, by the kernel of Lean (the elaborator is not asked: it would evaluate the comparison)
+  let okEqName := base ++ `litOK_eq
+  let okLhs := mkApp (mkConst okName) (mkConst ``Unit.unit)
+  addDecl (.thmDecl { name := okEqName, levelParams := [], type := ← mkEq okLhs same, value := ← mkEqRefl okLhs })
+  addDocStringCore okEqName s!"`{okName}` is the comparison of `{litName}` with the plan of `{kernelName}`."
+  let testText ← evalString (mkApp2 (mkConst ``Host.testText) planE (toExpr (toString kernelName)))
   -- whether the CPU that runs has the target of the second build
   let cpuName := base ++ `cpu
   if let some t := opts.wide then
@@ -283,6 +322,29 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
         let wcallName := base ++ Name.mkSimple s!"call{pi.tag}i{wtag}w"
         mkCall wcallName wName
         wcalls := wcalls.push wcallName
+    -- the test of a launch to the output `0` as straight-line code, and the check that it is the test of the
+    -- literal: reflexivity, by the kernel of Lean
+    let testName := base ++ Name.mkSimple s!"test{pi.tag}"
+    let testTy ← forallTelescopeReducing callTy fun xs _ => do
+      mkForallFVars #[xs[5]!, xs[6]!] (← mkArrow (← mkAppM ``List #[mkConst ``Nat])
+        (← mkArrow (mkConst ``Nat) (mkConst ``Host.Verdict)))
+    let testEqName := base ++ Name.mkSimple s!"test{pi.tag}_eq"
+    deep do
+      let testVal ← elabText s!"the test of `{base}`" testText testTy
+      addDef testName testTy testVal
+        (s!"The test of a launch of the kernel `{kernelName}` at `{pi.real}` to its output `0`, as straight-line " ++
+          "code (`Host.testText`).")
+      let (eqTy, eqVal) ← forallBoundedTelescope testTy (some 4) fun xs _ => do
+        let lhs := mkAppN (mkConst testName) xs
+        let rhs ← mkAppM ``Host.Plan.test #[mkConst litName, K, xs[0]!, xs[1]!, xs[2]!, mkNatLit 0, xs[3]!]
+        let eq ← mkEq lhs rhs
+        return (← mkForallFVars xs eq, ← mkLambdaFVars xs (← mkEqRefl lhs))
+      try
+        addDecl (.thmDecl { name := testEqName, levelParams := [], type := eqTy, value := eqVal })
+      catch e =>
+        throwError "kernel_extern: internal error: the straight-line test of `{base}` is not the test of its plan (`Host.testText` against `Host.Plan.test`): {e.toMessageData}"
+    addDocStringCore testEqName
+      s!"The straight-line test `{testName}` is `Host.Plan.test` of the literal `{litName}`: by reflexivity."
     -- the compiled kernel
     let compiledName := base ++ Name.mkSimple s!"compiled{pi.tag}"
     let compiledTy ← instantiateMVars (← mkAppOptM ``Host.Compiled #[R, none, none, none, none, none])
@@ -291,6 +353,8 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
         `(some { supported := $(mkCIdent cpuName) (), call32 := $(mkCIdent wcalls[0]!), call64 := $(mkCIdent wcalls[1]!) })
       | none => `(none)
     let stx ← `({ k := $(mkCIdent kernelName), plan := $(mkCIdent planName), plan_eq := rfl,
+                  lit := $(mkCIdent litName), litOK := $(mkCIdent okName), litOK_eq := $(mkCIdent okEqName),
+                  test0 := $(mkCIdent testName), test0_eq := $(mkCIdent testEqName),
                   call32 := $(mkCIdent calls[0]!), call64 := $(mkCIdent calls[1]!), wide := $wideStx })
     let value ← elabAt stx compiledTy
     addDef compiledName compiledTy value

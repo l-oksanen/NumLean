@@ -23,7 +23,8 @@ These are the hypotheses of the trusted statement about the compiled code (`Host
 The test reads the numbers of a launch without building the views and the lists that these analyses are stated
 with. That it computes the same values: `Host.Lemmas.atom_eq` (the numbers are `Kernel.atoms`),
 `Host.Lemmas.polyVal_eq` (the polynomial is `Bound.Poly.eval`), `Host.Lemmas.condsOK_eq` (the conditions are
-`SBound.Cond.holds`). The proofs are in `Host/Internal/Test.lean`.
+`SBound.Cond.holds`), `Host.Lemmas.below_iff`, `elemsUp_eq`, `elemsDown_eq` (the limits and the elements of the
+output are what the module documentation of `Host/Test.lean` says). The proofs are in `Host/Internal/Test.lean`.
 -/
 
 @[expose] public section
@@ -44,8 +45,21 @@ theorem Lemmas.atom_eq (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k
   Internal.atom_eq k params ins gdims o n
 
 /-- **The polynomial as the test of a launch evaluates it is `Bound.Poly.eval`.** -/
-theorem Lemmas.polyVal_eq (ν : Bound.Atom → Nat) (p : Bound.Poly) : polyVal ν p.terms 0 = p.eval ν :=
+theorem Lemmas.polyVal_eq (ν : Bound.Atom → Nat) (p : Bound.Poly) : polyVal ν p.terms = p.eval ν :=
   Internal.polyVal_eq ν p
+
+/-- A monomial as the test of a launch evaluates it is `Bound.Poly.mval`. -/
+theorem Lemmas.monoVal_eq (ν : Bound.Atom → Nat) (m : Bound.Mono) : monoVal ν m = Bound.Poly.mval ν m :=
+  Internal.monoVal_eq ν m
+
+/-- The limit tested by a shift is the limit. -/
+theorem Lemmas.below_iff (b s : Nat) : below b s = true ↔ b < 2 ^ s := Internal.below_iff b s
+
+/-- The elements of an output rounded up. -/
+theorem Lemmas.elemsUp_eq (m wd : Nat) : elemsUp m wd = (m + wd - 1) / wd := Internal.elemsUp_eq m wd
+
+/-- The elements of an output rounded down. -/
+theorem Lemmas.elemsDown_eq (m wd : Nat) : elemsDown m wd = m / wd := Internal.elemsDown_eq m wd
 
 omit [ROps R] in
 /-- **The conditions of a plan as the test of a launch evaluates them are `SBound.Cond.holds`** of the conditions

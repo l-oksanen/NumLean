@@ -128,9 +128,40 @@ theorem Lemmas.runAllInPlace_eq_runAllInPlace [KernelOps R] (c : Compiled R) (pa
   (Lemmas.runAllInPlace_eq c params ins gdims ds inits h hs).trans
     (KernelOps.runAllInPlace_eq c.k params ins gdims ds inits h hs).symm
 
+omit [ROps R] in
+/-- **The test of a launch of a compiled kernel is `Host.Plan.test` of the plan of its kernel**: the
+straight-line code of the output `0` is the test of the literal (`test0_eq`, checked by the kernel of Lean), and
+it runs only when the literal is the plan (`litOK_eq`). -/
+theorem Lemmas.test_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (o m : Nat) :
+    c.test params ins gdims o m = (Plan.of c.k).test c.k params ins gdims o m := by
+  unfold test
+  cases o with
+  | zero =>
+    show (if c.litOK () = true then _ else _) = _
+    split
+    · next h =>
+      rw [c.litOK_eq, Plan.same, decide_eq_true_eq] at h
+      rw [c.test0_eq, h]
+    · rw [c.plan_eq]
+  | succ o => rw [c.plan_eq]
+
+/-- **The C of a compiled kernel runs only for a launch that passed the tests**: `Host.Lemmas.test_sound` for
+the test that the launches of `Host/Compiled.lean` ask, `Host.Compiled.test`. -/
+theorem Lemmas.test_sound' (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (o m : Nat) (w : IntW) (h : (c.test params ins gdims o m).width? = some w) :
+    gridOK (Codegen.gridRank c.k) gdims = true ∧ storesOK c.k.sig.bufs ins = true ∧
+    (∃ w' : IntW, c.k.launchWidth params ins gdims (osizes o ((m + (c.k.sig.outs.map Ty.width).getD o 1 - 1)
+      / (c.k.sig.outs.map Ty.width).getD o 1)) = some w' ∧ w'.limit ≤ w.limit) ∧
+    m < w.limit ∧
+    ((c.test params ins gdims o m).allIn = true →
+      c.k.launchInBounds params ins gdims (osizes o (m / (c.k.sig.outs.map Ty.width).getD o 1)) true = true) := by
+  rw [Lemmas.test_eq] at h ⊢
+  exact Host.Lemmas.test_sound c.k params ins gdims o m w h
+
 /-- **The C of a compiled kernel runs only for a launch that passed the tests**: `Host.Lemmas.test_sound` for the
-plan that the compiled kernel holds. The launches of `Host/Compiled.lean` call `Host.Compiled.store` with the
-verdict of this test. -/
+plan that the compiled kernel holds (`Lemmas.test_sound'` is the same for `Host.Compiled.test`, whose verdict
+the launches of `Host/Compiled.lean` call `Host.Compiled.store` with). -/
 theorem Lemmas.test_sound (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) (o m : Nat) (w : IntW) (h : ((c.plan ()).test c.k params ins gdims o m).width? = some w) :
     gridOK (Codegen.gridRank c.k) gdims = true ∧ storesOK c.k.sig.bufs ins = true ∧

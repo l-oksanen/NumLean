@@ -24,7 +24,9 @@ The launches of a compiled kernel `c`, each **logically the reference semantics*
   there are outputs. An output declared to be the storage of an input is computed into a copy;
 * `c.runAt … o init`: the output number `o` alone (`Kernel.evalTensorAt`), the pass of `runAll`.
 
-Every launch first asks `Host.Plan.test`. Its verdict chooses the C with 32-bit or 64-bit integers, with or
+Every launch first asks `Host.Compiled.test`, which is `Host.Plan.test` of the plan of the kernel
+(`Host.Compiled.Lemmas.test_eq`): for the output `0` it is the straight-line code that `@[kernel_extern]` wrote
+for the kernel (`Host/TestText.lean`; the fields `lit`, `litOK`, `test0`). Its verdict chooses the C with 32-bit or 64-bit integers, with or
 without bounds tests; or the semantics (`Host.semantics`: the interpreter, with a message on standard error),
 when the grid has more axes than the host code serves, when a buffer of integers is not stored as the text reads
 it, or when the integers of the launch may not fit 64 bits.
@@ -92,6 +94,19 @@ structure Compiled (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   plan : Unit → Plan
   /-- The plan is the plan of the kernel. -/
   plan_eq : plan () = Plan.of k
+  /-- The plan as `@[kernel_extern]` computed it when the kernel was compiled: a literal. -/
+  lit : Plan
+  /-- The literal is the plan of the kernel. A function, so that the comparison runs once, at the first launch
+  (it is true unless the analyses of the plan give another result in the program than in the compiler). -/
+  litOK : Unit → Bool
+  /-- `litOK` is that comparison. -/
+  litOK_eq : litOK () = lit.same (Plan.of k)
+  /-- **The test of a launch to the output `0`, as straight-line code** written from the literal
+  (`Host.testText`, `Host/TestText.lean`). -/
+  test0 : Env R k.sig.params → Ins R k.sig.bufs → List Nat → Nat → Verdict
+  /-- The straight-line code is the test of the literal: checked by the kernel of Lean, by reflexivity. -/
+  test0_eq : ∀ (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) (m : Nat),
+    test0 params ins gdims m = lit.test k params ins gdims 0 m
   /-- The C with 32-bit integers. -/
   call32 : Call k R
   /-- The C with 64-bit integers. -/
@@ -125,6 +140,16 @@ def callOf (c : Compiled R) (v : Verdict) : Call c.k R :=
     if wd.supported then (if wide64 then wd.call64 else wd.call32)
     else (if wide64 then c.call64 else c.call32)
   | none => if wide64 then c.call64 else c.call32
+
+/-- **The test of a launch of the compiled kernel** that stores to the output number `o`, a tensor of `m`
+scalars: `Host.Plan.test` of the plan of the kernel (`Lemmas.test_eq`, `Host/CompiledLemmas.lean`). For the
+output `0` it runs the straight-line code of the kernel, when the literal it was written from is the plan (one
+comparison, at the first launch); otherwise it interprets the plan. -/
+def test (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
+    (o m : Nat) : Verdict :=
+  match o with
+  | 0 => if c.litOK () then c.test0 params ins gdims m else (c.plan ()).test c.k params ins gdims 0 m
+  | o + 1 => (c.plan ()).test c.k params ins gdims (o + 1) m
 
 /-- The compiled code of `Host.Compiled.store`: one call of the C on the buffer of `init`. The result is checked
 to have the size of `init` (it has: the C returns the buffer it was given, or a copy), so no proof is forged;
@@ -164,7 +189,8 @@ that `@[kernel_extern]` made and a verdict `v` that is not `Verdict.semantics`:
 > is not needed).
 
 Here `wd` is the number of scalars of an element of the output `o`. The launches of this file call `store` with
-the verdict of `Host.Plan.test` only, which gives (1) to (3) (`Host.Lemmas.test_sound`); (4) is the hypothesis
+the verdict of `Host.Compiled.test` only, which is the verdict of `Host.Plan.test` (`Lemmas.test_eq`) and gives
+(1) to (3) (`Host.Lemmas.test_sound`, `Lemmas.test_sound'`); (4) is the hypothesis
 of `runInPlace`. What stands behind the assumption is tested, not proved: the code generator
 (`Codegen/Lower.lean`, its trusted base is listed there), the C compiler, the binding of the arguments. -/
 @[implemented_by storeImpl]
@@ -183,7 +209,7 @@ path (no closure that would hold the inputs of the launch). -/
 of the launch allows it, the semantics otherwise. -/
 def runAt (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) (o : Nat)
     {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
-  match (c.plan ()).test c.k params ins gdims o m with
+  match c.test params ins gdims o m with
   | .semantics => c.slowAt params ins gdims o init
   | v => c.store v o c.noAlias params ins gdims init
 
@@ -200,7 +226,7 @@ def runInPlace (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k
     (_h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims (ins.get j).size)
     (_hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size) :
     Tensor R (Fin (ins.get j).size) :=
-  match (c.plan ()).test c.k params ins gdims 0 (ins.get j).size with
+  match c.test params ins gdims 0 (ins.get j).size with
   | .semantics => c.slowAt params ins gdims 0 (ins.get j).tensor
   | v => c.store v 0 j.idx params ins gdims (ins.get j).tensor
 
