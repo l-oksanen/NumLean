@@ -866,6 +866,9 @@ Rule 7: the first `bsrmv` run (2026-11-21T07:39Z, gated, load_max 3.51) had `bsr
 | `Tensor.Offsets.Internal.toNat_searchSegment (o) (values : IndexArray nValues) (hlp) (hlx : … = values) (hvalues : values.Bounded nInner) (hnSegments) (hnInner) (hnx) (s) (v) : … = match values.findSorted … with …` | `Tensor.Offsets.Internal.toNat_searchSegment (o) (map : LookupMap nValues nInner) (hlp) (hlx : … = map.table) (hnSegments) (hnInner) (hnx) (s) (v) : … = match map.table.findSorted … with …` (the bound is `map.bounded`) |
 | `CompressedLayout.Internal.segmentEntry_eq (L) (hlp : … = L.pattern.pointers) … : segmentEntry L.pattern.indices …`; `getKernel_eq_get (hlp : … = L.pattern.pointers) (hlx : … = L.pattern.indices)`, `getInner`, `getInner_eq (hlp : … = L.pattern.pointers)` | the same with `hlp : … = L.pattern.pointers.table`, `hlx : … = L.pattern.indices.table` and `segmentEntry L.pattern.indices.table …` |
 | `CompressedPattern.Internal.ustart_eq : ustart p o ho = (p.start ⟨o.toNat, ho⟩).toUSize`, `ustop_eq : … = (p.stop ⟨o.toNat, ho⟩).toUSize` | `… = (p.pointers.start ⟨o.toNat, ho⟩).toUSize`, `… = (p.pointers.finish ⟨o.toNat, ho⟩).toUSize`; `ustart`, `ustop` read `p.pointers.table` |
+| (new) | `Tensor.Ragged.segmentFold (xs : Ragged X nSegments nValues) (init : Y) (f : Y → X → Y) : Y^[nSegments]`, `@[specialize]`: `Tensor.ofFn fun s => xs.offsets.foldSegment s init fun acc k => f acc xs.values[k]` (`Tensor/Indirect.lean`) |
+| (new) | `Tensor.Lemmas.Ragged.getElem_segmentFold_add_eq_sum [AddCommMonoid X] (xs) (s) : (xs.segmentFold 0 (· + ·))[s] = ∑ k : Fin nValues with xs.offsets.segmentOf k = s, xs.values[k]`, `getElem_segmentFold (xs) (init) (f) (s) : (xs.segmentFold init f)[s] = xs.offsets.foldSegment s init fun acc k => f acc xs.values[k]` (`Tensor/IndirectLemmas.lean`) |
+| (new) | `Tensor.Lemmas.Offsets.foldSegment_add_eq_sum [AddCommMonoid Y] (o) (s) (g : Fin nValues → Y) : o.foldSegment s 0 (fun acc k => acc + g k) = ∑ k : Fin nValues with o.segmentOf k = s, g k`, `segmentOf_segmentIndex`, `segmentIndex_injective`, `exists_segmentIndex_eq` (`Tensor/LookupLemmas.lean`) |
 
 ### Public statements of `Sparse/` that changed form
 
@@ -875,3 +878,4 @@ Rule 7: the first `bsrmv` run (2026-11-21T07:39Z, gated, load_max 3.51) had `bsr
 ### Settled details
 
 * `CompressedLayout` keeps `pattern` and `values` as two fields, because patterns are shared between layouts (`addSamePattern`, the `DecidableEq` of patterns, conversions that keep the pattern). It shares `Offsets` and `LookupMap` through its pattern, and `CompressedLayout.toRagged` is its view as a ragged tensor.
+* `Ragged.segmentFold` has no separate kernel. At run time it is `Tensor.ofFn` of `Offsets.foldSegment`: two offset reads per segment and one loop over the values of the segment (decision 3 accepts the reads). No sparse kernel is a plain fold, and the fused segmented reductions with a gathered operand of the next steps are its specialisations.

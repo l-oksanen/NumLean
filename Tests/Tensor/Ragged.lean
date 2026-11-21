@@ -60,14 +60,16 @@ example : ragged.start 2 + ragged.segmentLength 2 ≤ 5 := by
 def j1 : Fin (ragged.segmentLength 2) := ⟨1, by
   simp [Tensor.Ragged.segmentLength, Tensor.Offsets.segmentLength]⟩
 
-theorem segment_index_j1 : ragged.segmentIndex 2 j1 = (3 : Fin 5) := by
+theorem segment_index_j1 : ragged.offsets.segmentIndex 2 j1 = (3 : Fin 5) := by
   apply Fin.ext
-  simp [ragged, j1, Tensor.Ragged.start, Tensor.Ragged.segmentIndex]
+  simp [ragged, j1, Tensor.Offsets.segmentIndex]
 
 example : (ragged.segment 2).layout h(j1.1) = h(3) := by
-  simpa [segment_index_j1] using (Tensor.Lemmas.Ragged.segment_layout_apply ragged) 2 j1
+  have h := (Tensor.Lemmas.Ragged.segment_layout_apply ragged) 2 j1
+  rw [segment_index_j1] at h
+  exact h
 
-example : (ragged.segment 2).data[ragged.segmentIndex 2 j1] =
+example : (ragged.segment 2).data[ragged.offsets.segmentIndex 2 j1] =
     values[(3 : Fin 5)] := by
   rw [(Tensor.Lemmas.Ragged.segment_data ragged), segment_index_j1]
 

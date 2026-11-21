@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Mathlib.Data.Fin.Foldl
 public import NumLean.Tensor.Lookup
 public import NumLean.Storage.IndexArrayLemmas
 public import Mathlib.Data.Fin.Tuple.Sort
@@ -12,9 +13,10 @@ The theorems about `Tensor/Lookup.lean`, in the namespace `NumLean.Tensor.Lemmas
 `get_identity`, `getElem_table_comp`, `get_comp`; and for the offsets, in `Lemmas.Offsets`: `mk?_eq_some`,
 `mk?_eq_none`, `start_eq`, `finish_eq`, `getElem_zero`, `getElem_le_getElem`, `getElem_le`, `start_le_finish`,
 `finish_le`, `start_le`, `start_mono`, `finish_mono`, `start_add_segmentLength`, `getElem_segment`, `sorted_segment`, `finish_le_start`, `lt_finish_segmentOf`, `finish_le_of_lt_segmentOf`,
-`start_segmentOf_le`, `segmentOf_eq_iff`, `segmentOf_mono` (the proof obligations `start_add_segmentLength_le` of
-`Offsets.segment` and `Offsets.segmentIndex`, `bounded_table` of the table and `exists_lt_finish` of `Offsets.segmentOf`
-are with their definitions); and for `StableSortOf`, in `Lemmas.StableSortOf`: `surjective`, `bijective`, `congr`, `eq_sort` (a stable
+`start_segmentOf_le`, `segmentOf_eq_iff`, `segmentOf_mono`, `segmentOf_segmentIndex`, `segmentIndex_injective`, `exists_segmentIndex_eq` and
+`foldSegment_add_eq_sum` (the fold over a segment that adds is the sum over the positions of the segment); the proof
+obligations `start_add_segmentLength_le` of `Offsets.segment` and `Offsets.segmentIndex`, `bounded_table` of the table and
+`exists_lt_finish` of `Offsets.segmentOf` are with their definitions; and for `StableSortOf`, in `Lemmas.StableSortOf`: `surjective`, `bijective`, `congr`, `eq_sort` (a stable
 sort permutation is Mathlib's `Tuple.sort`), `comp` (the step of an LSD radix sort) and `sort` (`Tuple.sort` is a
 stable sort permutation). The bound of the table of `LookupMap.comp`, `LookupMap.comp_bounded`, is with its definition.
 -/
@@ -207,6 +209,36 @@ theorem segmentOf_mono (o : Offsets nSegments nValues) {k k' : Fin nValues} (h :
   have := lt_finish_segmentOf o k'
   have := Fin.le_def.1 h
   omega
+
+/-- The position of the entry `t` of the segment `s` is in the segment `s`. -/
+theorem segmentOf_segmentIndex (o : Offsets nSegments nValues) (s : Fin nSegments)
+    (t : Fin (o.segmentLength s)) : o.segmentOf (o.segmentIndex s t) = s := by
+  rw [segmentOf_eq_iff]
+  have := start_add_segmentLength o s
+  exact ⟨Nat.le_add_right _ _, by show o.start s + t.1 < o.finish s; omega⟩
+
+/-- Different entries of a segment are different positions. -/
+theorem segmentIndex_injective (o : Offsets nSegments nValues) (s : Fin nSegments) :
+    Function.Injective (o.segmentIndex s) := fun _ _ h =>
+  Fin.ext (Nat.add_left_cancel (congrArg Fin.val h))
+
+/-- Every position of the segment `s` is the position of an entry of it. -/
+theorem exists_segmentIndex_eq (o : Offsets nSegments nValues) (s : Fin nSegments) (k : Fin nValues)
+    (hk : o.segmentOf k = s) : ∃ t : Fin (o.segmentLength s), o.segmentIndex s t = k := by
+  obtain ⟨h1, h2⟩ := (segmentOf_eq_iff o k s).1 hk
+  have := start_add_segmentLength o s
+  exact ⟨⟨k.1 - o.start s, by omega⟩, Fin.ext (show o.start s + (k.1 - o.start s) = k.1 by omega)⟩
+
+/-- **The fold over a segment that adds is the segment sum.** `foldSegment s 0 (· + g ·)` is the sum of `g` over the
+positions `k` with `segmentOf k = s`. -/
+theorem foldSegment_add_eq_sum {Y : Type*} [AddCommMonoid Y] (o : Offsets nSegments nValues)
+    (s : Fin nSegments) (g : Fin nValues → Y) :
+    o.foldSegment s 0 (fun acc k => acc + g k) = ∑ k : Fin nValues with o.segmentOf k = s, g k := by
+  rw [Offsets.foldSegment, Fin.foldl_add_eq_sum _ (fun t => g (o.segmentIndex s t))]
+  refine Finset.sum_bij (fun t _ => o.segmentIndex s t) (fun t _ => by simp [segmentOf_segmentIndex])
+    (fun _ _ _ _ h => segmentIndex_injective o s h) (fun k hk => ?_) (fun t _ => rfl)
+  obtain ⟨t, ht⟩ := exists_segmentIndex_eq o s k (by simpa using hk)
+  exact ⟨t, Finset.mem_univ _, ht⟩
 
 end Offsets
 

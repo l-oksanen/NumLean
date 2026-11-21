@@ -22,6 +22,8 @@ The theorems about `Tensor/Indirect.lean`, in the namespace `NumLean.Tensor.Lemm
 * `Ragged.mk?_eq_some`, `mk?_eq_none` and the segment lemmas of `Ragged` (`start_le_finish`,
   `finish_le_nValues`, `start_add_segmentLength`, `segment_data`, `segment_layout`,
   `segment_layout_apply`); the lemmas of the offsets are in `Tensor/LookupLemmas.lean`;
+* `Ragged.getElem_segmentFold_add_eq_sum`: entry `s` of `xs.segmentFold 0 (· + ·)` is the sum of the values of segment `s`
+  (the segment sum), then `Ragged.getElem_segmentFold`: entry `s` of `segmentFold` is the fold of the segment, for every `X`;
 * `Bucketed.mk?_eq_some`, `mk?_eq_none`, `sourceMap_get`, `stableSortOf_sourceMap`, `sourceMap_get_eq_sort`,
   `getElem_gather`, and `bucket?_eq_none_iff`, `keys_of_bucket?_eq_some`;
 * `getElem_countOffsets`, `offsetsValid_countOffsets`,
@@ -155,6 +157,20 @@ theorem segment_layout_apply (xs : Ragged X nSegments nValues) (i : Fin nSegment
     (xs.segment i).layout h(j.1) = h((xs.offsets.segmentIndex i j).1) := by
   exact FinHTupleMap.Lemmas.eval_contiguous1D (len := xs.segmentLength i) (xs.start i)
     (Lemmas.Offsets.start_add_segmentLength_le xs.offsets i) h(j.1)
+
+/-- **The segment sum.** Entry `s` of `xs.segmentFold 0 (· + ·)` is the sum of the values of segment `s`, the values
+`xs.values[k]` at the positions `k` with `xs.offsets.segmentOf k = s`. -/
+theorem getElem_segmentFold_add_eq_sum [AddCommMonoid X]
+    (xs : Ragged X nSegments nValues) (s : Fin nSegments) :
+    (xs.segmentFold (Ys := Ks) (0 : X) (· + ·))[s] = ∑ k : Fin nValues with xs.offsets.segmentOf k = s, xs.values[k] :=
+  (Tensor.Lemmas.getElem_ofFn _ s).trans (Offsets.foldSegment_add_eq_sum xs.offsets s fun k => xs.values[k])
+
+/-- Entry `s` of `segmentFold` is the fold over the values of segment `s`, in stored order. -/
+theorem getElem_segmentFold {Y : Type y} {Ys : Type v'} {L : Type w'} {nY : Nat}
+    [HasDefaultFlatRepr Y Ys] [ArrayType Ys L] [HasFlatRepr Y Ys nY]
+    (xs : Ragged X nSegments nValues) (init : Y) (f : Y → X → Y) (s : Fin nSegments) :
+    (xs.segmentFold init f)[s] = xs.offsets.foldSegment s init fun acc k => f acc xs.values[k] :=
+  Tensor.Lemmas.getElem_ofFn _ s
 
 end Ragged
 

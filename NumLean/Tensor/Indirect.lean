@@ -34,6 +34,8 @@ Reading and writing tensors through index maps that a `Layout` cannot express:
   repeated position accumulating; `View.scatterAdd`: the same through the layouts of two views;
 * `Ragged X nSegments nValues`: packed CSR data, the values of a vector and the `Offsets nSegments nValues` of
   `Tensor/Lookup.lean` (`mk?`, `start`, `finish`, `segmentLength`, `segment`, all on `Fin nSegments`; `Offsets.segmentIndex` is the position of an entry of a segment, `Offsets.segment` copies the segment of an `IndexArray`);
+* `Ragged.segmentFold xs init f`: the fold of every segment in stored order, with the accumulator on the left, as a
+  tensor with one entry per segment (the segment sum is `Lemmas.Ragged.getElem_segmentFold_add_eq_sum`);
 * `bucket? nBuckets keys`: the stable counting sort of the positions by keys in an `IndexArray`, giving the
   proof-carrying `Bucketed nBuckets n` (`gather`, `toRagged`, `sourceMap`);
 * `countOffsets nBuckets keys h`: the counting step of a counting sort on keys in an `IndexArray` (the stability of a
@@ -184,6 +186,32 @@ def segment (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
 end Ragged
 
 end Ragged
+
+/-! ## Segmented reductions of a ragged tensor
+
+`Ragged.segmentFold xs init f` folds every segment of `xs` in stored order, with the accumulator on the left: entry `s`
+is `f (… (f (f init v₀) v₁) …) vₙ` over the values `v₀ … vₙ` of segment `s`. It is `Tensor.ofFn` of
+`Offsets.foldSegment`, so at run time two offset reads per segment and one loop over its values; it has no kernel of
+its own, because the fused segmented reductions with a gathered operand are its specialisations (they fuse the
+gather into the loop). At an additive commutative monoid and `f = (· + ·)` from `0` it is the segment sum
+(`Lemmas.Ragged.getElem_segmentFold_add_eq_sum`); at floats it is the specification of a sequential evaluation and
+nothing more. -/
+
+section SegmentFold
+
+variable {X : Type u} {Y : Type y} {nSegments nValues : Nat}
+  {Ks : Type v} {K : Type w} {nX : Nat} {Ys : Type v'} {L : Type w'} {nY : Nat}
+  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+  [HasDefaultFlatRepr Y Ys] [ArrayType Ys L] [HasFlatRepr Y Ys nY]
+
+/-- Fold every segment of `xs` in stored order, with the accumulator on the left: entry `s` is
+`xs.offsets.foldSegment s init fun acc k => f acc xs.values[k]`, the values of segment `s` in increasing position
+folded into `init` by `f`. -/
+@[specialize] def Ragged.segmentFold (xs : Ragged X nSegments nValues) (init : Y) (f : Y → X → Y) :
+    Y^[nSegments] :=
+  Tensor.ofFn fun s => xs.offsets.foldSegment s init fun acc k => f acc xs.values[k]
+
+end SegmentFold
 
 /-! ## Stable bucketing
 
