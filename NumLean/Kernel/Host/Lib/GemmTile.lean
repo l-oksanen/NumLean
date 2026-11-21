@@ -29,7 +29,8 @@ There are no theorems.
 
 namespace NumLean.KernelLang
 
-attribute [kernel_extern (wide := "avx512f")] gemmTileC8x48 gemmTileC4x16 gemmTileC8x24 gemmTileC4x8
+attribute [kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw")] gemmTileC8x48 gemmTileC4x16 gemmTileC8x24
+  gemmTileC4x8
 
 attribute [kernel_extern] gemmTileC6x16 gemmTileC6x8
 
