@@ -6,15 +6,7 @@ public import NumLean.Tensor.LinAlgLemmas
 public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Index.Internal.FlatPosition
 public import NumLean.SmallTensor.Convert
-public import NumLean.Sparse.Internal.Product.FoldLaws
-public import NumLean.Sparse.Internal.Product.RowDispatch
-public import NumLean.Sparse.Internal.Product.ScatterDispatch
-public import NumLean.Sparse.Internal.Product.MatrixDispatch
-public import NumLean.Sparse.Internal.BlockProduct.FoldLaws
-public import NumLean.Sparse.Internal.BlockProduct.RowKernels
-public import NumLean.Sparse.Internal.BlockProduct.ScatterKernels
-public import NumLean.Sparse.Internal.BlockProduct.RowDispatch
-public import NumLean.Sparse.Internal.BlockProduct.ScatterDispatch
+public import NumLean.SmallTensor.Ragged
 
 /-!
 # Products of sparse matrices
@@ -22,22 +14,26 @@ public import NumLean.Sparse.Internal.BlockProduct.ScatterDispatch
 Products of `CsrMatrix` and `CscMatrix` with dense tensors, each written `*ᵥ` (`VMul`), in two sections:
 
 * **Products with scalar entries.** `matVecMul`, `vecMatMul` and `matMul` of `CsrMatrix R I J` and `CscMatrix R I J`:
-  `A *ᵥ x`, `x *ᵥ A` and `A *ᵥ B`, folds over the stored entries of one segment or one inner index of the layout.
+  `A *ᵥ x`, `x *ᵥ A` and `A *ᵥ B`.
 * **Block products.** For `A : CsrMatrix R^⟦m, n⟧ I J`: `blockMatVecMul` and `blockVecMatMul`
   (`A *ᵥ x` and `x *ᵥ A` on vectors of small vectors), and `expandBlocks`, the scalar matrix of the blocks (with
   `scalarEntries`, the entries it is built from).
 
+Each product is one call of a segmented operation of a ragged tensor on the layout read as one
+(`CompressedLayout.toRagged`: the values and the pointers), with the indices as the lookup map and the dense operand
+read over `Fin` (`Tensor.reindex`, no copy). A product over the segments (`CsrMatrix.matVecMul`, `matMul`,
+`blockMatVecMul`, `CscMatrix.vecMatMul`) is a segmented reduction with a gathered operand
+(`Tensor.Ragged.segmentGatherDot`, `segmentGatherRowsDot`, `segmentGatherBlockMatVec`); a product over the inner
+indices (`CsrMatrix.vecMatMul`, `blockVecMatMul`, `CscMatrix.matVecMul`, `matMul`) is a scaled scatter-add into a
+fresh zero tensor (`Tensor.Ragged.scatterAddScaled`, `scatterAddScaledRows`, `scatterAddBlockMatVec`). The products are
+`@[inline]`, so that the operation is specialised in the caller and a literal block shape reaches the block loops.
+
 The headline laws are the sums, for a commutative ring: `getElem_matVecMul`, `getElem_vecMatMul`, `getElem_matMul`,
 `getElem_blockMatVecMul`, `getElem_blockVecMatMul`; then the folds for every scalar type, floats included
 (`getElem_…_eq_foldSegment`, `…_eq_foldInner`, which fix the order of the additions). The theorems are in
-`Sparse/LinAlgLemmas.lean`, in `CsrMatrix.Lemmas` and `CscMatrix.Lemmas`. The `@[csimp]` lemmas that make compiled
-code run the `…Impl` (the row and scatter kernels of `Internal/Product/` and
-`Internal/BlockProduct/`) stay here, in the `Proof obligations` blocks after the definitions.
-
-The proof obligations kept here are the `@[csimp]` lemmas `Lemmas.matVecMul_eq_matVecMulImpl`,
-`Lemmas.vecMatMul_eq_vecMatMulImpl`, `Lemmas.matMul_eq_matMulImpl` (for each of `CsrMatrix` and `CscMatrix`),
-`Lemmas.blockMatVecMul_eq_blockMatVecMulImpl`, `Lemmas.blockVecMatMul_eq_blockVecMatMulImpl`, and
-`Lemmas.scalarEntries_lt` (the position bound of `scalarEntries`).
+`Sparse/LinAlgLemmas.lean`, in `CsrMatrix.Lemmas` and `CscMatrix.Lemmas`, derived from the laws of the segmented
+operations (`Tensor.Lemmas.Ragged`). The proof obligation kept here is `Lemmas.scalarEntries_lt` (the position bound
+of `scalarEntries`).
 -/
 
 @[expose] public section
@@ -58,15 +54,15 @@ tensors, each written `*ᵥ` (`VMul`):
 | `A *ᵥ B` | `B : R^[J, L]` | `R^[I, L]`, entry `(i, l)` is `∑ j, A[i, j] * B[j, l]` (`Lemmas.getElem_matMul`) |
 
 The sums are over a commutative ring and are the headline laws, the first theorems of
-`Sparse/LinAlgLemmas.lean`. Each product is defined as a fold over the stored entries of one
-segment or one inner index of the layout (`CompressedLayout.foldSegment`, `foldInner`), with `Zero`, `Add` and
-`Mul` on the entries only, and the fold fixes the order of the additions: the product over one segment
-(`CsrMatrix.matVecMul`, `matMul`, `CscMatrix.vecMatMul`) adds the stored entries of the row (or column) in stored
-order, the product over one inner index (`CsrMatrix.vecMatMul`, `CscMatrix.matVecMul`, `matMul`) adds them in
-increasing stored position. The fold forms `Lemmas.getElem_…_eq_foldSegment`/`_eq_foldInner` state this for every
-`R`, floats included, and `Lemmas.toDense_matVecMul`, `vecMatMul_toDense`, `toDense_matMul` relate the products to
-the dense ones. Compiled code runs the `…Impl` of each product (`@[csimp]`), the row kernel or the scatter kernel
-of `Internal/Product/`, which compute the same bits as the folds.
+`Sparse/LinAlgLemmas.lean`. Each product is one call of a segmented operation of the layout read as a ragged tensor
+(`CompressedLayout.toRagged`), with `Zero`, `Add` and `Mul` on the entries only, and it adds in a fixed order: the
+product over one segment (`CsrMatrix.matVecMul`, `matMul`, `CscMatrix.vecMatMul`, by `Tensor.Ragged.segmentGatherDot`
+and `segmentGatherRowsDot`) adds the stored entries of the row (or column) in stored order, from `0`; the product over
+one inner index (`CsrMatrix.vecMatMul`, `CscMatrix.matVecMul`, `matMul`, by `Tensor.Ragged.scatterAddScaled` and
+`scatterAddScaledRows` into a zero tensor) adds them in increasing stored position, from `0`. The fold forms
+`Lemmas.getElem_…_eq_foldSegment`/`_eq_foldInner` state this for every `R`, floats included, and
+`Lemmas.toDense_matVecMul`, `vecMatMul_toDense`, `toDense_matMul` relate the products to the dense ones. The value is
+the left factor of every product, `v * x[·]`.
 -/
 
 section ScalarProducts
@@ -80,79 +76,27 @@ section Product
 
 variable [Zero R] [Add R] [Mul R]
 
-/-- The product `A *ᵥ x`: entry `i` adds `v * x[j]` over the stored entries of the row `i`, in stored
-order, from `0` (sum `Lemmas.getElem_matVecMul`, this order `Lemmas.getElem_matVecMul_eq_foldSegment`). Compiled code runs `matVecMulImpl`, the row kernel
-(`Lemmas.matVecMul_eq_matVecMulImpl`). -/
-def matVecMul (A : CsrMatrix R I J) (x : Tensor R J) : Tensor R I :=
-  Tensor.ofFn fun i => A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)]
-
-/-- The run-time body of `matVecMul` (`Lemmas.matVecMul_eq_matVecMulImpl`): the row kernel on the layout, the size
-rules of the pointers and of the indices and a match on each storage, then one pass over the pointers that
-gathers `x`, multiplies and sums in a loop per segment, with the additions of the fold; `x` is read as a
+/-- The product `A *ᵥ x`: entry `i` adds `v * x[j]` over the stored entries of the row `i`, in stored order, from `0`
+(sum `Lemmas.getElem_matVecMul`, this order `Lemmas.getElem_matVecMul_eq_foldSegment`). It is the segmented reduction
+of the layout with `x` gathered through the column indices (`Tensor.Ragged.segmentGatherDot`); `x` is read as a
 `R^[nJ]` and not copied. -/
-@[inline] def matVecMulImpl (A : CsrMatrix R I J) (x : Tensor R J) : Tensor R I :=
-  (CompressedLayout.Internal.segmentProduct A.layout (x.reindex (J := Fin nJ) rfl)).reindex rfl
+@[inline] def matVecMul (A : CsrMatrix R I J) (x : Tensor R J) : Tensor R I :=
+  (A.layout.toRagged.segmentGatherDot A.pattern.indices (x.reindex (J := Fin nJ) rfl)).reindex rfl
 
-/-- The product `x *ᵥ A`: entry `j` adds `v * x[i]` over the stored entries of the column `j`, in
-increasing stored position (segment by segment), from `0` (sum `Lemmas.getElem_vecMatMul`, this order `Lemmas.getElem_vecMatMul_eq_foldInner`). Compiled code runs
-`vecMatMulImpl`, the scatter kernel (`Lemmas.vecMatMul_eq_vecMatMulImpl`). -/
-def vecMatMul (x : Tensor R I) (A : CsrMatrix R I J) : Tensor R J :=
-  Tensor.ofFn fun j => A.layout.foldInner (toFin j) 0 fun acc i v => acc + v * x[(fromFin i : I)]
+/-- The product `x *ᵥ A`: entry `j` adds `v * x[i]` over the stored entries of the column `j`, in increasing stored
+position (row by row), from `0` (sum `Lemmas.getElem_vecMatMul`, this order `Lemmas.getElem_vecMatMul_eq_foldInner`).
+It is the scatter-add of the values of the layout, each scaled by the entry of `x` at its row, into a zero tensor
+(`Tensor.Ragged.scatterAddScaled`); `x` is not copied. -/
+@[inline] def vecMatMul (x : Tensor R I) (A : CsrMatrix R I J) : Tensor R J :=
+  (A.layout.toRagged.scatterAddScaled A.pattern.indices (x.reindex (J := Fin nI) rfl)
+    (Tensor.replicate 0)).reindex rfl
 
-/-- The run-time body of `vecMatMul` (`Lemmas.vecMatMul_eq_vecMatMulImpl`): the scatter kernel on the layout, the
-size rules and a match on each storage, then the rows in order, each scattering `v * x[i]` into a fresh output in
-place, so an output entry receives its additions in that order; `x` is not copied. -/
-@[inline] def vecMatMulImpl (x : Tensor R I) (A : CsrMatrix R I J) : Tensor R J :=
-  (CompressedLayout.Internal.scatterProduct A.layout (x.reindex (J := Fin nI) rfl)).reindex rfl
-
-/-- The product `A *ᵥ B` with a dense matrix: entry `(i, l)` adds `v * B[j, l]` over the stored entries
-of the row `i`, in stored order, from `0` (sum `Lemmas.getElem_matMul`, this order `Lemmas.getElem_matMul_eq_foldSegment`). Compiled code runs `matMulImpl`, the row
-kernel with a loop over the columns of `B` (`Lemmas.matMul_eq_matMulImpl`). -/
-def matMul (A : CsrMatrix R I J) (B : R^[J, L]) : R^[I, L] :=
-  Tensor.ofFn fun il =>
-    A.layout.foldSegment (toFin il.1) 0 fun acc j v => acc + v * B[(fromFin j : J), il.2]
-
-/-- The run-time body of `matMul` (`Lemmas.matMul_eq_matMulImpl`): the row kernel with a loop over the columns of
-`B`, the size rules and a match on each storage, then one pass over the pointers, each stored entry adding
-`v * B[j, ·]` to a row of the output in place; `B` is read as a `R^[nJ * nL]` and not copied. -/
-@[inline] def matMulImpl (A : CsrMatrix R I J) (B : R^[J, L]) : R^[I, L] :=
-  (CompressedLayout.Internal.rowMatrix A.layout (B.reindex (J := Fin (nJ * nL)) rfl)).reindex rfl
-
-/-! ### Proof obligations
-
-The kernels compute the folds. -/
-
-/-- Compiled code runs `matVecMul` as `matVecMulImpl`. -/
-@[csimp] theorem Lemmas.matVecMul_eq_matVecMulImpl : @matVecMul = @matVecMulImpl := by
-  funext R Rs _ _ I J nI nJ _ _ _ _ _ A x
-  refine Tensor.Lemmas.ext fun i => ?_
-  rw [matVecMul, matVecMulImpl, Tensor.Lemmas.getElem_ofFn, Tensor.Lemmas.getElem_reindex_of_fin,
-    CompressedLayout.Internal.getElem_segmentProduct]
-  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
-
-/-- Compiled code runs `vecMatMul` as `vecMatMulImpl`. -/
-@[csimp] theorem Lemmas.vecMatMul_eq_vecMatMulImpl : @vecMatMul = @vecMatMulImpl := by
-  funext R Rs _ _ I J nI nJ _ _ _ _ _ x A
-  refine Tensor.Lemmas.ext fun j => ?_
-  rw [vecMatMul, vecMatMulImpl, Tensor.Lemmas.getElem_ofFn, Tensor.Lemmas.getElem_reindex_of_fin,
-    CompressedLayout.Internal.getElem_scatterProduct]
-  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
-
-/-- Compiled code runs `matMul` as `matMulImpl`. -/
-@[csimp] theorem Lemmas.matMul_eq_matMulImpl : @matMul = @matMulImpl := by
-  funext R Rs _ _ I J L nI nJ nL _ _ _ _ _ _ A B
-  refine Tensor.Lemmas.ext fun il => ?_
-  obtain ⟨i, l⟩ := il
-  rw [matMul, matMulImpl, Tensor.Lemmas.getElem_ofFn, Tensor.Lemmas.getElem_reindex_of_fin,
-    IndexType.toFin_pair i l, CompressedLayout.Internal.getElem_rowMatrix]
-  congr 1
-  funext acc j v
-  rw [Tensor.Lemmas.getElem_reindex_to_fin]
-  have e : (⟨j.1 * nL + (toFin l).1, Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 (toFin l).2⟩ :
-      Fin (nJ * nL)) = toFin ((fromFin j : J), l) := by
-    rw [IndexType.toFin_pair]
-    simp only [IndexType.toFin_fromFin]
-  rw [e, IndexType.fromFin_toFin]
+/-- The product `A *ᵥ B` with a dense matrix: entry `(i, l)` adds `v * B[j, l]` over the stored entries of the row
+`i`, in stored order, from `0` (sum `Lemmas.getElem_matMul`, this order `Lemmas.getElem_matMul_eq_foldSegment`). It is
+the segmented reduction with the rows of `B` gathered through the column indices (`Tensor.Ragged.segmentGatherRowsDot`);
+`B` is read as a `R^[nJ, nL]` and not copied. -/
+@[inline] def matMul (A : CsrMatrix R I J) (B : R^[J, L]) : R^[I, L] :=
+  (A.layout.toRagged.segmentGatherRowsDot A.pattern.indices (B.reindex (J := Fin nJ × Fin nL) rfl)).reindex rfl
 
 instance : VMul (CsrMatrix R I J) (Tensor R J) (Tensor R I) := ⟨matVecMul⟩
 instance : VMul (Tensor R I) (CsrMatrix R I J) (Tensor R J) := ⟨vecMatMul⟩
@@ -174,77 +118,29 @@ section Product
 
 variable [Zero R] [Add R] [Mul R]
 
-/-- The product `A *ᵥ x`: entry `i` adds `v * x[j]` over the stored entries of the row `i`, in
-increasing stored position (column by column), from `0` (sum `Lemmas.getElem_matVecMul`, this order `Lemmas.getElem_matVecMul_eq_foldInner`). Compiled code runs
-`matVecMulImpl`, the scatter kernel (`Lemmas.matVecMul_eq_matVecMulImpl`). -/
-def matVecMul (A : CscMatrix R I J) (x : Tensor R J) : Tensor R I :=
-  Tensor.ofFn fun i => A.layout.foldInner (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)]
+/-- The product `A *ᵥ x`: entry `i` adds `v * x[j]` over the stored entries of the row `i`, in increasing stored
+position (column by column), from `0` (sum `Lemmas.getElem_matVecMul`, this order
+`Lemmas.getElem_matVecMul_eq_foldInner`). It is the scatter-add of the values of the layout, each scaled by the entry
+of `x` at its column, into a zero tensor (`Tensor.Ragged.scatterAddScaled`); `x` is not copied. -/
+@[inline] def matVecMul (A : CscMatrix R I J) (x : Tensor R J) : Tensor R I :=
+  (A.layout.toRagged.scatterAddScaled A.pattern.indices (x.reindex (J := Fin nJ) rfl)
+    (Tensor.replicate 0)).reindex rfl
 
-/-- The run-time body of `matVecMul` (`Lemmas.matVecMul_eq_matVecMulImpl`): the scatter kernel on the layout, the
-columns in order, each scattering `v * x[j]` into a fresh output in place, so an output entry receives its
-additions in that order; `x` is not copied. -/
-@[inline] def matVecMulImpl (A : CscMatrix R I J) (x : Tensor R J) : Tensor R I :=
-  (CompressedLayout.Internal.scatterProduct A.layout (x.reindex (J := Fin nJ) rfl)).reindex rfl
+/-- The product `x *ᵥ A`: entry `j` adds `v * x[i]` over the stored entries of the column `j`, in stored order, from
+`0` (sum `Lemmas.getElem_vecMatMul`, this order `Lemmas.getElem_vecMatMul_eq_foldSegment`). It is the segmented
+reduction of the layout with `x` gathered through the row indices (`Tensor.Ragged.segmentGatherDot`), a column being a
+segment; `x` is not copied. -/
+@[inline] def vecMatMul (x : Tensor R I) (A : CscMatrix R I J) : Tensor R J :=
+  (A.layout.toRagged.segmentGatherDot A.pattern.indices (x.reindex (J := Fin nI) rfl)).reindex rfl
 
-/-- The product `x *ᵥ A`: entry `j` adds `v * x[i]` over the stored entries of the column `j`, in
-stored order, from `0` (sum `Lemmas.getElem_vecMatMul`, this order `Lemmas.getElem_vecMatMul_eq_foldSegment`). Compiled code runs `vecMatMulImpl`, the row kernel on the
-columns (`Lemmas.vecMatMul_eq_vecMatMulImpl`). -/
-def vecMatMul (x : Tensor R I) (A : CscMatrix R I J) : Tensor R J :=
-  Tensor.ofFn fun j => A.layout.foldSegment (toFin j) 0 fun acc i v => acc + v * x[(fromFin i : I)]
-
-/-- The run-time body of `vecMatMul` (`Lemmas.vecMatMul_eq_vecMatMulImpl`): the row kernel on the layout, a column
-being a segment, so the run is that of `CsrMatrix.matVecMulImpl`, with the additions of the fold. -/
-@[inline] def vecMatMulImpl (x : Tensor R I) (A : CscMatrix R I J) : Tensor R J :=
-  (CompressedLayout.Internal.segmentProduct A.layout (x.reindex (J := Fin nI) rfl)).reindex rfl
-
-/-- The product `A *ᵥ B` with a dense matrix: entry `(i, l)` adds `v * B[j, l]` over the stored entries
-of the row `i`, in increasing stored position (column by column), from `0` (sum `Lemmas.getElem_matMul`, this order `Lemmas.getElem_matMul_eq_foldInner`). Compiled
-code runs `matMulImpl`, the scatter kernel with a loop over the columns of `B` (`Lemmas.matMul_eq_matMulImpl`). -/
-def matMul (A : CscMatrix R I J) (B : R^[J, L]) : R^[I, L] :=
-  Tensor.ofFn fun il =>
-    A.layout.foldInner (toFin il.1) 0 fun acc j v => acc + v * B[(fromFin j : J), il.2]
-
-/-- The run-time body of `matMul` (`Lemmas.matMul_eq_matMulImpl`): the scatter kernel with a loop over the columns
-of `B`, the columns of `A` in order, each adding `v * B[j, ·]` to the row of its stored index in a fresh output in
-place; `B` is not copied. -/
-@[inline] def matMulImpl (A : CscMatrix R I J) (B : R^[J, L]) : R^[I, L] :=
-  (CompressedLayout.Internal.scatterMatrix A.layout (B.reindex (J := Fin (nJ * nL)) rfl)).reindex rfl
-
-/-! ### Proof obligations
-
-The kernels compute the folds. -/
-
-/-- Compiled code runs `matVecMul` as `matVecMulImpl`. -/
-@[csimp] theorem Lemmas.matVecMul_eq_matVecMulImpl : @matVecMul = @matVecMulImpl := by
-  funext R Rs _ _ I J nI nJ _ _ _ _ _ A x
-  refine Tensor.Lemmas.ext fun i => ?_
-  rw [matVecMul, matVecMulImpl, Tensor.Lemmas.getElem_ofFn, Tensor.Lemmas.getElem_reindex_of_fin,
-    CompressedLayout.Internal.getElem_scatterProduct]
-  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
-
-/-- Compiled code runs `vecMatMul` as `vecMatMulImpl`. -/
-@[csimp] theorem Lemmas.vecMatMul_eq_vecMatMulImpl : @vecMatMul = @vecMatMulImpl := by
-  funext R Rs _ _ I J nI nJ _ _ _ _ _ x A
-  refine Tensor.Lemmas.ext fun j => ?_
-  rw [vecMatMul, vecMatMulImpl, Tensor.Lemmas.getElem_ofFn, Tensor.Lemmas.getElem_reindex_of_fin,
-    CompressedLayout.Internal.getElem_segmentProduct]
-  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
-
-/-- Compiled code runs `matMul` as `matMulImpl`. -/
-@[csimp] theorem Lemmas.matMul_eq_matMulImpl : @matMul = @matMulImpl := by
-  funext R Rs _ _ I J L nI nJ nL _ _ _ _ _ _ A B
-  refine Tensor.Lemmas.ext fun il => ?_
-  obtain ⟨i, l⟩ := il
-  rw [matMul, matMulImpl, Tensor.Lemmas.getElem_ofFn, Tensor.Lemmas.getElem_reindex_of_fin,
-    IndexType.toFin_pair i l, CompressedLayout.Internal.getElem_scatterMatrix]
-  congr 1
-  funext acc j v
-  rw [Tensor.Lemmas.getElem_reindex_to_fin]
-  have e : (⟨j.1 * nL + (toFin l).1, Nat.mul_add_lt_mul_of_lt_of_lt_right j.2 (toFin l).2⟩ :
-      Fin (nJ * nL)) = toFin ((fromFin j : J), l) := by
-    rw [IndexType.toFin_pair]
-    simp only [IndexType.toFin_fromFin]
-  rw [e, IndexType.fromFin_toFin]
+/-- The product `A *ᵥ B` with a dense matrix: entry `(i, l)` adds `v * B[j, l]` over the stored entries of the row
+`i`, in increasing stored position (column by column), from `0` (sum `Lemmas.getElem_matMul`, this order
+`Lemmas.getElem_matMul_eq_foldInner`). It is the scatter-add of the values of the layout, each scaling the row of `B`
+at its column, into a zero matrix (`Tensor.Ragged.scatterAddScaledRows`); `B` is read as a `R^[nJ, nL]` and not
+copied. -/
+@[inline] def matMul (A : CscMatrix R I J) (B : R^[J, L]) : R^[I, L] :=
+  (A.layout.toRagged.scatterAddScaledRows A.pattern.indices (B.reindex (J := Fin nJ × Fin nL) rfl)
+    (Tensor.replicate 0)).reindex rfl
 
 instance : VMul (CscMatrix R I J) (Tensor R J) (Tensor R I) := ⟨matVecMul⟩
 instance : VMul (Tensor R I) (CscMatrix R I J) (Tensor R J) := ⟨vecMatMul⟩
@@ -274,15 +170,14 @@ has the block sparse row layout. With `A : CsrMatrix R^⟦m, n⟧ I J`:
 | `x *ᵥ A` | `x : R^⟦m⟧^[I]` | `R^⟦n⟧^[J]`, entry `j` is `∑ i, (SmallTensor.transpose A[i, j]).matVecMul x[i]` (`Lemmas.getElem_blockVecMatMul`) |
 
 The sums are over a commutative ring and are the headline laws, the first theorems of
-`Sparse/LinAlgLemmas.lean`. The definitions `blockMatVecMul` and `blockVecMatMul` are the folds over the
-stored blocks, `foldSegment` for `A *ᵥ x` (the block products of a row, added in stored order from `0`) and
-`foldInner` for `x *ᵥ A` (added in increasing stored position), with the accumulator on the left and the stored
-scalar the left factor of every scalar product; they need only `Zero`, `Add` and `Mul` on the scalars. The fold
-forms `Lemmas.getElem_blockMatVecMul_eq_foldSegment` and `Lemmas.getElem_blockVecMatMul_eq_foldInner` state this for
-every `R`, floats included. Compiled code runs `blockMatVecMulImpl`, a row kernel, and `blockVecMatMulImpl`, a
-scatter kernel (`@[csimp]`; `Internal/BlockProduct/`), one pass each over the stored blocks, with the same
-additions in the same order. The run-time bodies are inlined so that the shape reaches the loops: call the products
-at a literal shape.
+`Sparse/LinAlgLemmas.lean`. `blockMatVecMul` is the segmented block product of the layout with the blocks of `x`
+gathered through the column indices (`Tensor.Ragged.segmentGatherBlockMatVec`, the block products of a row added in
+stored order from `0`), and `blockVecMatMul` the scatter-add of the transposed block products into a zero tensor
+(`Tensor.Ragged.scatterAddBlockMatVec`, added in increasing stored position), with the accumulator on the left and
+the stored scalar the left factor of every scalar product; they need only `Zero`, `Add` and `Mul` on the scalars. The
+fold forms `Lemmas.getElem_blockMatVecMul_eq_foldSegment` and `Lemmas.getElem_blockVecMatMul_eq_foldInner` state this
+for every `R`, floats included. The products are inlined so that the shape reaches the loops: call them at a literal
+shape.
 
 `A.expandBlocks : CsrMatrix R (I × Fin m) (J × Fin n)` is the scalar matrix of the blocks (`ofCoo` of
 `A.scalarEntries`): its entry `((i, a), (j, b))` is the component `(a, b)` of the block `A[i, j]`
@@ -309,9 +204,9 @@ The side condition of `scalarEntries`: the position of a scalar of a block is be
 /-- The row-major position of `((i, a), (j, b))` in `(I × Fin m) × (J × Fin n)`, for the block at the linear
 position `p = toFin j + nJ * toFin i` and `e = k * (m * n) + a * n + b`, is below `nI * m * (nJ * n)`. -/
 theorem Lemmas.scalarEntries_lt (A : CsrMatrix R^⟦m, n⟧ I J) (e : Fin (A.nnz * (m * n))) :
-    (e.modNat.modNat.1 + n * (A.pattern.toLinear.indices[e.divNat] % nJ)) +
-      (nJ * n) * (e.modNat.divNat.1 + m * (A.pattern.toLinear.indices[e.divNat] / nJ)) < nI * m * (nJ * n) :=
-  NumLean.Internal.blockPosition_lt (A.pattern.toLinear.bounded _) e.modNat.divNat.2 e.modNat.modNat.2
+    (e.modNat.modNat.1 + n * (A.pattern.toLinear.indices.table[e.divNat] % nJ)) +
+      (nJ * n) * (e.modNat.divNat.1 + m * (A.pattern.toLinear.indices.table[e.divNat] / nJ)) < nI * m * (nJ * n) :=
+  NumLean.Internal.blockPosition_lt (A.pattern.toLinear.indices.bounded _) e.modNat.divNat.2 e.modNat.modNat.2
 
 /-- The scalars of the blocks of `A` as a `CooTensor` over `(I × Fin m) × (J × Fin n)`, in block order: the
 entry `e = k * (m * n) + a * n + b` is the component `(a, b)` of the stored block `k`, at the row-major position
@@ -319,13 +214,13 @@ of `((i, a), (j, b))`, `(b + n * (p % nJ)) + (nJ * n) * (a + m * (p / nJ))` for 
 block (`CompressedPattern.toLinear`). The values are the flat view of `A.values` (`Tensor.flat`, the block sparse
 row layout), without a copy. -/
 def scalarEntries (A : CsrMatrix R^⟦m, n⟧ I J) : CooTensor R ((I × Fin m) × (J × Fin n)) :=
-  let p := A.pattern.toLinear.indices
+  let p := A.pattern.toLinear.indices.table
   ⟨A.nnz * (m * n),
-    IndexArray.ofFn (nI * m * (nJ * n))
+    ⟨IndexArray.ofFn (nI * m * (nJ * n))
       (fun e => (e.modNat.modNat.1 + n * (p[e.divNat] % nJ)) +
         (nJ * n) * (e.modNat.divNat.1 + m * (p[e.divNat] / nJ)))
       (Lemmas.scalarEntries_lt A),
-    IndexArray.Lemmas.bounded_ofFn _ _ _, (Tensor.flat A.values : R^[A.nnz * (m * n)])⟩
+    IndexArray.Lemmas.bounded_ofFn _ _ _⟩, (Tensor.flat A.values : R^[A.nnz * (m * n)])⟩
 
 /-- The scalar matrix of the blocks of `A`: the entry `((i, a), (j, b))` is the component `(a, b)`
 of the block at `(i, j)`, stored where the block is. It has no kernel of its own: it is `ofCoo` of
@@ -340,66 +235,28 @@ section Product
 
 variable [Zero R] [Add R] [Mul R]
 
-/-- The product `A *ᵥ x` of a block matrix with a vector of small vectors: entry `i` adds the small
-products `v.matVecMul x[j]` over the stored blocks `v` of the row `i`, in stored order
-(`foldSegment`), from `0`, with the accumulator on the left. Each block product is
-`SmallTensor.matVecMul`, whose sums are left-associated (`unrolledSum`), and the stored scalar is the
-left factor of every scalar product, `v[a, b] * x[j][b]`, as in the products with scalar entries
-(`CsrMatrix.matVecMul`). Compiled code runs `blockMatVecMulImpl` (`Lemmas.blockMatVecMul_eq_blockMatVecMulImpl`),
-the row kernel, with the same additions, so the same bits at `Float64`. The sum over all columns is
-`Lemmas.getElem_blockMatVecMul`, this order `Lemmas.getElem_blockMatVecMul_eq_foldSegment`. -/
-def blockMatVecMul (A : CsrMatrix R^⟦m, n⟧ I J) (x : R^⟦n⟧^[J]) :
-    R^⟦m⟧^[I] :=
-  Tensor.ofFn fun i => A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v.matVecMul x[(fromFin j : J)]
+/-- The product `A *ᵥ x` of a block matrix with a vector of small vectors: entry `i` adds the small products
+`v.matVecMul x[j]` over the stored blocks `v` of the row `i`, in stored order, from `0`, with the accumulator on the
+left. Each block product is `SmallTensor.matVecMul`, whose sums are left-associated (`unrolledSum`), and the stored
+scalar is the left factor of every scalar product, `v[a, b] * x[j][b]`, as in the products with scalar entries
+(`CsrMatrix.matVecMul`). It is the segmented block product of the layout with the blocks of `x` gathered through the
+column indices (`Tensor.Ragged.segmentGatherBlockMatVec`); `x` is read as a tensor of blocks over `Fin nJ` (no copy).
+It is inlined into the caller, so that the shape reaches the loop: call the product at a literal shape. At a concrete
+scalar and a variable shape, the code generator does not finish (`SmallTensor.matVecMul` at a concrete scalar). The sum
+over all columns is `Lemmas.getElem_blockMatVecMul`, this order `Lemmas.getElem_blockMatVecMul_eq_foldSegment`. -/
+@[inline] def blockMatVecMul (A : CsrMatrix R^⟦m, n⟧ I J) (x : R^⟦n⟧^[J]) : R^⟦m⟧^[I] :=
+  (A.layout.toRagged.segmentGatherBlockMatVec A.pattern.indices (x.reindex (J := Fin nJ) rfl)).reindex rfl
 
-/-- The run-time body of `blockMatVecMul` (`Lemmas.blockMatVecMul_eq_blockMatVecMulImpl`): the block row kernel on
-the layout, the blocks of `x` gathered by column, one block product per stored block and the sum over the row, in
-one pass with the accumulator in the output; `x` is read as a tensor of blocks over `Fin nJ` (no copy). It is inlined into
-the caller, so that the shape reaches the loop: call the product at a literal shape. At a concrete scalar and a
-variable shape, the code generator does not finish (`SmallTensor.matVecMul` at a concrete scalar). -/
-@[inline] def blockMatVecMulImpl (A : CsrMatrix R^⟦m, n⟧ I J) (x : R^⟦n⟧^[J]) :
-    R^⟦m⟧^[I] :=
-  (CompressedLayout.Internal.blockProduct A.layout (x.reindex (J := Fin nJ) rfl)).reindex rfl
-
-/-- The product `x *ᵥ A`: entry `j` adds the small products `(SmallTensor.transpose v).matVecMul x[i]`
-over the stored blocks `v` of the column `j`, in increasing stored position (`foldInner`), from `0`,
-with the accumulator on the left. The scalar products are `v[a, b] * x[i][a]`: the stored scalar is
-on the left, as in `blockMatVecMul`. Compiled code runs `blockVecMatMulImpl`
-(`Lemmas.blockVecMatMul_eq_blockVecMatMulImpl`), the scatter kernel. The sum over all rows is
-`Lemmas.getElem_blockVecMatMul`, this order `Lemmas.getElem_blockVecMatMul_eq_foldInner`. -/
-def blockVecMatMul (x : R^⟦m⟧^[I]) (A : CsrMatrix R^⟦m, n⟧ I J) :
-    R^⟦n⟧^[J] :=
-  Tensor.ofFn fun j => A.layout.foldInner (toFin j) 0 fun acc i v =>
-    acc + (SmallTensor.transpose v).matVecMul x[(fromFin i : I)]
-
-/-- The run-time body of `blockVecMatMul` (`Lemmas.blockVecMatMul_eq_blockVecMatMulImpl`): the block scatter kernel
-on the layout; for the rows in order, the block `x[i]` read once, and each stored block `v` of the row adding
-`(SmallTensor.transpose v).matVecMul x[i]` in place to the output block of its column, so an output block receives
-its additions in increasing stored position, from `0`, the order of `foldInner`. As for `blockMatVecMulImpl`, it is
-inlined into the caller: call the product at a literal shape. -/
-@[inline] def blockVecMatMulImpl (x : R^⟦m⟧^[I]) (A : CsrMatrix R^⟦m, n⟧ I J) :
-    R^⟦n⟧^[J] :=
-  (CompressedLayout.Internal.blockScatter A.layout (x.reindex (J := Fin nI) rfl)).reindex rfl
-
-/-! ### Proof obligations
-
-The block kernels compute the folds. -/
-
-/-- Compiled code runs `blockMatVecMul` as `blockMatVecMulImpl`. -/
-@[csimp] theorem Lemmas.blockMatVecMul_eq_blockMatVecMulImpl : @blockMatVecMul = @blockMatVecMulImpl := by
-  funext R Rs _ Ks _ _ I J nI nJ _ _ m n _ _ _ A x
-  refine Tensor.Lemmas.ext fun i => ?_
-  rw [blockMatVecMul, blockMatVecMulImpl, Tensor.Lemmas.getElem_ofFn, Tensor.Lemmas.getElem_reindex_of_fin,
-    CompressedLayout.Internal.getElem_blockProduct]
-  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
-
-/-- Compiled code runs `blockVecMatMul` as `blockVecMatMulImpl`. -/
-@[csimp] theorem Lemmas.blockVecMatMul_eq_blockVecMatMulImpl : @blockVecMatMul = @blockVecMatMulImpl := by
-  funext R Rs _ Ks _ _ I J nI nJ _ _ m n _ _ _ x A
-  refine Tensor.Lemmas.ext fun j => ?_
-  rw [blockVecMatMul, blockVecMatMulImpl, Tensor.Lemmas.getElem_ofFn, Tensor.Lemmas.getElem_reindex_of_fin,
-    CompressedLayout.Internal.getElem_blockScatter]
-  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
+/-- The product `x *ᵥ A`: entry `j` adds the small products `(SmallTensor.transpose v).matVecMul x[i]` over the stored
+blocks `v` of the column `j`, in increasing stored position, from `0`, with the accumulator on the left. The scalar
+products are `v[a, b] * x[i][a]`: the stored scalar is on the left, as in `blockMatVecMul`. It is the scatter-add of the
+transposed block products, each with the block of `x` at its row, into a zero tensor
+(`Tensor.Ragged.scatterAddBlockMatVec`); as for `blockMatVecMul`, it is inlined into the caller: call the product at a
+literal shape. The sum over all rows is `Lemmas.getElem_blockVecMatMul`, this order
+`Lemmas.getElem_blockVecMatMul_eq_foldInner`. -/
+@[inline] def blockVecMatMul (x : R^⟦m⟧^[I]) (A : CsrMatrix R^⟦m, n⟧ I J) : R^⟦n⟧^[J] :=
+  (A.layout.toRagged.scatterAddBlockMatVec A.pattern.indices (x.reindex (J := Fin nI) rfl)
+    (Tensor.replicate 0)).reindex rfl
 
 instance : VMul (CsrMatrix R^⟦m, n⟧ I J) (R^⟦n⟧^[J])
     (R^⟦m⟧^[I]) := ⟨blockMatVecMul⟩

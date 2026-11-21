@@ -4,12 +4,21 @@ public import NumLean.Sparse.LinAlg
 public import NumLean.Sparse.CsrMatrixLemmas
 public import NumLean.Sparse.CscMatrixLemmas
 public import NumLean.Sparse.Internal.BlockProduct.Expand
+public import NumLean.Sparse.Internal.Product.FoldLaws
+public import NumLean.Sparse.Internal.BlockProduct.FoldLaws
+public import NumLean.Tensor.IndirectLemmas
+public import NumLean.SmallTensor.RaggedLemmas
 
 /-!
 # Products of sparse matrices: lemmas
 
-The laws of `Sparse/LinAlg.lean`, in `CsrMatrix.Lemmas` and `CscMatrix.Lemmas`, in its two sections. In each, the sums
-come first, then the folds for every scalar type:
+The laws of `Sparse/LinAlg.lean`, in `CsrMatrix.Lemmas` and `CscMatrix.Lemmas`, in its two sections. A product is one
+call of a segmented operation of the layout read as a ragged tensor, so the entry of a product is the fold law of that
+operation (`Tensor.Lemmas.Ragged.getElem_segmentGatherDot_eq_foldSegment`, `getElem_scatterAddScaled_eq_foldl`, their
+row-block and block forms) read on the layout: the fold of `CompressedLayout.foldSegment` or `foldInner`. The sums
+follow from it by the fold laws of `Sparse/Internal/Product/FoldLaws.lean` and
+`Sparse/Internal/BlockProduct/FoldLaws.lean` (`CompressedLayout.Lemmas.foldSegment_add_eq_sum`, `foldInner_add_eq_sum`
+and the index type). In each section, the sums come first, then the folds for every scalar type:
 
 * **Products with scalar entries.** `getElem_matVecMul : (A *ᵥ x)[i] = ∑ j, A[i, j] * x[j]`, `getElem_vecMatMul`,
   `getElem_matMul`; the folds `getElem_matVecMul_eq_foldSegment`, `getElem_vecMatMul_eq_foldInner`,
@@ -39,7 +48,49 @@ section ScalarProducts
 variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type v} {J : Type w} {L : Type}
   {nI nJ nL : Nat} [IndexType I nI] [IndexType J nJ] [IndexType L nL]
 
+/-- The entry `(i, l)` of a matrix reindexed from `A' × B'` to `A × B` (with the same sizes) is the entry at the
+indices of the same flat positions. -/
+private theorem getElem_reindex_pair {X : Type} {Xs K : Type} {nX : Nat} [HasDefaultFlatRepr X Xs] [ArrayType Xs K]
+    [HasFlatRepr X Xs nX] {A B A' B' : Type _} {a b : Nat} [IndexType A a] [IndexType B b] [IndexType A' a]
+    [IndexType B' b] (y : Tensor X (A' × B')) (i : A) (l : B) :
+    (y.reindex (J := A × B) rfl)[(i, l)] = y[((IndexType.fromFin (toFin i) : A'), (IndexType.fromFin (toFin l) : B'))] := by
+  rw [Tensor.Lemmas.getElem_reindex]
+  simp [IndexType.fromFin_prod, IndexType.toFin_prod]
+
 namespace CsrMatrix.Lemmas
+
+/-! ### The entries as folds of the layout
+
+A product is one call of a segmented operation of `A.layout.toRagged`; its fold law, read on the layout, is the fold
+of `CompressedLayout.foldSegment` or `foldInner`. The sums and the public fold forms below are these entries. -/
+
+section Entries
+
+variable [Zero R] [Add R] [Mul R]
+
+private theorem entry_matVecMul (A : CsrMatrix R I J) (x : Tensor R J) (i : I) :
+    (A *ᵥ x)[i] = A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)] := by
+  show (matVecMul A x)[i] = _
+  rw [matVecMul, Tensor.Lemmas.getElem_reindex_of_fin, Tensor.Lemmas.Ragged.getElem_segmentGatherDot_eq_foldSegment]
+  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
+  rfl
+
+private theorem entry_vecMatMul (x : Tensor R I) (A : CsrMatrix R I J) (j : J) :
+    (x *ᵥ A)[j] = A.layout.foldInner (toFin j) 0 fun acc i v => acc + v * x[(fromFin i : I)] := by
+  show (vecMatMul x A)[j] = _
+  rw [vecMatMul, Tensor.Lemmas.getElem_reindex_of_fin, Tensor.Lemmas.Ragged.getElem_scatterAddScaled_eq_foldl,
+    Tensor.Lemmas.getElem_replicate]
+  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
+  rfl
+
+private theorem entry_matMul (A : CsrMatrix R I J) (B : R^[J, L]) (i : I) (l : L) :
+    (A *ᵥ B)[i, l] = A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * B[(fromFin j : J), l] := by
+  show (matMul A B)[(i, l)] = _
+  rw [matMul, getElem_reindex_pair, Tensor.Lemmas.Ragged.getElem_segmentGatherRowsDot_eq_foldSegment]
+  simp only [getElem_reindex_pair, IndexType.fromFin_toFin, IndexType.fromFin_fin, IndexType.toFin_fin]
+  rfl
+
+end Entries
 
 /-! ### The sums -/
 
@@ -50,22 +101,19 @@ variable [CommRing R]
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. The entries that are not stored contribute `0`. -/
 theorem getElem_matVecMul [Fintype J] (A : CsrMatrix R I J) (x : Tensor R J) (i : I) :
     (A *ᵥ x)[i] = ∑ j : J, A[i, j] * x[j] := by
-  show (matVecMul A x)[i] = _
-  rw [matVecMul, Tensor.Lemmas.getElem_ofFn, CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun j => x[j])]
+  rw [entry_matVecMul, CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun j => x[j])]
   rfl
 
 /-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[i, j]`. The entries that are not stored contribute `0`. -/
 theorem getElem_vecMatMul [Fintype I] (x : Tensor R I) (A : CsrMatrix R I J) (j : J) :
     (x *ᵥ A)[j] = ∑ i : I, x[i] * A[i, j] := by
-  show (vecMatMul x A)[j] = _
-  rw [vecMatMul, Tensor.Lemmas.getElem_ofFn, CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun i => x[i])]
+  rw [entry_vecMatMul, CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun i => x[i])]
   exact Finset.sum_congr rfl fun i _ => mul_comm _ _
 
 /-- Entry `(i, l)` of `A *ᵥ B` is `∑ j, A[i, j] * B[j, l]`. The entries that are not stored contribute `0`. -/
 theorem getElem_matMul [Fintype J] (A : CsrMatrix R I J) (B : R^[J, L]) (i : I) (l : L) :
     (A *ᵥ B)[i, l] = ∑ j : J, A[i, j] * B[j, l] := by
-  show (matMul A B)[(i, l)] = _
-  rw [matMul, Tensor.Lemmas.getElem_ofFn, CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun j => B[(j, l)])]
+  rw [entry_matMul, CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun j => B[(j, l)])]
   rfl
 
 end Sum
@@ -79,26 +127,20 @@ variable [Zero R] [Add R] [Mul R]
 /-- Entry `i` of `A *ᵥ x` as the evaluation that the compiled code runs: the fold over the row `i`, adding
 `v * x[j]` in stored order from `0`. It holds for every `R`, floats included, where `getElem_matVecMul` needs a commutative ring. -/
 theorem getElem_matVecMul_eq_foldSegment (A : CsrMatrix R I J) (x : Tensor R J) (i : I) :
-    (A *ᵥ x)[i] = A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)] := by
-  show (matVecMul A x)[i] = _
-  rw [matVecMul]
-  exact Tensor.Lemmas.getElem_ofFn _ i
+    (A *ᵥ x)[i] = A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)] :=
+  entry_matVecMul A x i
 
 /-- Entry `j` of `x *ᵥ A` as the evaluation that the compiled code runs: the fold over the column `j`, adding
 `v * x[i]` in increasing stored position (row by row) from `0`. It holds for every `R`, floats included, where `getElem_vecMatMul` needs a commutative ring. -/
 theorem getElem_vecMatMul_eq_foldInner (x : Tensor R I) (A : CsrMatrix R I J) (j : J) :
-    (x *ᵥ A)[j] = A.layout.foldInner (toFin j) 0 fun acc i v => acc + v * x[(fromFin i : I)] := by
-  show (vecMatMul x A)[j] = _
-  rw [vecMatMul]
-  exact Tensor.Lemmas.getElem_ofFn _ j
+    (x *ᵥ A)[j] = A.layout.foldInner (toFin j) 0 fun acc i v => acc + v * x[(fromFin i : I)] :=
+  entry_vecMatMul x A j
 
 /-- Entry `(i, l)` of `A *ᵥ B` as the evaluation that the compiled code runs: the fold over the row `i`, adding
 `v * B[j, l]` in stored order from `0`. It holds for every `R`, floats included, where `getElem_matMul` needs a commutative ring. -/
 theorem getElem_matMul_eq_foldSegment (A : CsrMatrix R I J) (B : R^[J, L]) (i : I) (l : L) :
-    (A *ᵥ B)[i, l] = A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * B[(fromFin j : J), l] := by
-  show (matMul A B)[(i, l)] = _
-  rw [matMul]
-  exact Tensor.Lemmas.getElem_ofFn _ (i, l)
+    (A *ᵥ B)[i, l] = A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * B[(fromFin j : J), l] :=
+  entry_matMul A B i l
 
 end Fold
 
@@ -135,6 +177,39 @@ end CsrMatrix.Lemmas
 
 namespace CscMatrix.Lemmas
 
+/-! ### The entries as folds of the layout
+
+As for `CsrMatrix`: the fold law of the segmented operation, read on the layout. -/
+
+section Entries
+
+variable [Zero R] [Add R] [Mul R]
+
+private theorem entry_matVecMul (A : CscMatrix R I J) (x : Tensor R J) (i : I) :
+    (A *ᵥ x)[i] = A.layout.foldInner (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)] := by
+  show (matVecMul A x)[i] = _
+  rw [matVecMul, Tensor.Lemmas.getElem_reindex_of_fin, Tensor.Lemmas.Ragged.getElem_scatterAddScaled_eq_foldl,
+    Tensor.Lemmas.getElem_replicate]
+  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
+  rfl
+
+private theorem entry_vecMatMul (x : Tensor R I) (A : CscMatrix R I J) (j : J) :
+    (x *ᵥ A)[j] = A.layout.foldSegment (toFin j) 0 fun acc i v => acc + v * x[(fromFin i : I)] := by
+  show (vecMatMul x A)[j] = _
+  rw [vecMatMul, Tensor.Lemmas.getElem_reindex_of_fin, Tensor.Lemmas.Ragged.getElem_segmentGatherDot_eq_foldSegment]
+  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
+  rfl
+
+private theorem entry_matMul (A : CscMatrix R I J) (B : R^[J, L]) (i : I) (l : L) :
+    (A *ᵥ B)[i, l] = A.layout.foldInner (toFin i) 0 fun acc j v => acc + v * B[(fromFin j : J), l] := by
+  show (matMul A B)[(i, l)] = _
+  rw [matMul, getElem_reindex_pair, Tensor.Lemmas.Ragged.getElem_scatterAddScaledRows_eq_foldl,
+    Tensor.Lemmas.getElem_replicate]
+  simp only [getElem_reindex_pair, IndexType.fromFin_toFin, IndexType.fromFin_fin, IndexType.toFin_fin]
+  rfl
+
+end Entries
+
 /-! ### The sums -/
 
 section Sum
@@ -144,22 +219,19 @@ variable [CommRing R]
 /-- Entry `i` of `A *ᵥ x` is `∑ j, A[i, j] * x[j]`. The entries that are not stored contribute `0`. -/
 theorem getElem_matVecMul [Fintype J] (A : CscMatrix R I J) (x : Tensor R J) (i : I) :
     (A *ᵥ x)[i] = ∑ j : J, A[i, j] * x[j] := by
-  show (matVecMul A x)[i] = _
-  rw [matVecMul, Tensor.Lemmas.getElem_ofFn, CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun j => x[j])]
+  rw [entry_matVecMul, CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun j => x[j])]
   rfl
 
 /-- Entry `j` of `x *ᵥ A` is `∑ i, x[i] * A[i, j]`. The entries that are not stored contribute `0`. -/
 theorem getElem_vecMatMul [Fintype I] (x : Tensor R I) (A : CscMatrix R I J) (j : J) :
     (x *ᵥ A)[j] = ∑ i : I, x[i] * A[i, j] := by
-  show (vecMatMul x A)[j] = _
-  rw [vecMatMul, Tensor.Lemmas.getElem_ofFn, CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun i => x[i])]
+  rw [entry_vecMatMul, CompressedLayout.Internal.foldSegment_mul_eq_sum (y := fun i => x[i])]
   exact Finset.sum_congr rfl fun i _ => mul_comm _ _
 
 /-- Entry `(i, l)` of `A *ᵥ B` is `∑ j, A[i, j] * B[j, l]`. The entries that are not stored contribute `0`. -/
 theorem getElem_matMul [Fintype J] (A : CscMatrix R I J) (B : R^[J, L]) (i : I) (l : L) :
     (A *ᵥ B)[i, l] = ∑ j : J, A[i, j] * B[j, l] := by
-  show (matMul A B)[(i, l)] = _
-  rw [matMul, Tensor.Lemmas.getElem_ofFn, CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun j => B[(j, l)])]
+  rw [entry_matMul, CompressedLayout.Internal.foldInner_mul_eq_sum (y := fun j => B[(j, l)])]
   rfl
 
 end Sum
@@ -173,26 +245,20 @@ variable [Zero R] [Add R] [Mul R]
 /-- Entry `i` of `A *ᵥ x` as the evaluation that the compiled code runs: the fold over the row `i`, adding
 `v * x[j]` in increasing stored position (column by column) from `0`. It holds for every `R`, floats included, where `getElem_matVecMul` needs a commutative ring. -/
 theorem getElem_matVecMul_eq_foldInner (A : CscMatrix R I J) (x : Tensor R J) (i : I) :
-    (A *ᵥ x)[i] = A.layout.foldInner (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)] := by
-  show (matVecMul A x)[i] = _
-  rw [matVecMul]
-  exact Tensor.Lemmas.getElem_ofFn _ i
+    (A *ᵥ x)[i] = A.layout.foldInner (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : J)] :=
+  entry_matVecMul A x i
 
 /-- Entry `j` of `x *ᵥ A` as the evaluation that the compiled code runs: the fold over the column `j`, adding
 `v * x[i]` in stored order from `0`. It holds for every `R`, floats included, where `getElem_vecMatMul` needs a commutative ring. -/
 theorem getElem_vecMatMul_eq_foldSegment (x : Tensor R I) (A : CscMatrix R I J) (j : J) :
-    (x *ᵥ A)[j] = A.layout.foldSegment (toFin j) 0 fun acc i v => acc + v * x[(fromFin i : I)] := by
-  show (vecMatMul x A)[j] = _
-  rw [vecMatMul]
-  exact Tensor.Lemmas.getElem_ofFn _ j
+    (x *ᵥ A)[j] = A.layout.foldSegment (toFin j) 0 fun acc i v => acc + v * x[(fromFin i : I)] :=
+  entry_vecMatMul x A j
 
 /-- Entry `(i, l)` of `A *ᵥ B` as the evaluation that the compiled code runs: the fold over the row `i`, adding
 `v * B[j, l]` in increasing stored position (column by column) from `0`. It holds for every `R`, floats included, where `getElem_matMul` needs a commutative ring. -/
 theorem getElem_matMul_eq_foldInner (A : CscMatrix R I J) (B : R^[J, L]) (i : I) (l : L) :
-    (A *ᵥ B)[i, l] = A.layout.foldInner (toFin i) 0 fun acc j v => acc + v * B[(fromFin j : J), l] := by
-  show (matMul A B)[(i, l)] = _
-  rw [matMul]
-  exact Tensor.Lemmas.getElem_ofFn _ (i, l)
+    (A *ᵥ B)[i, l] = A.layout.foldInner (toFin i) 0 fun acc j v => acc + v * B[(fromFin j : J), l] :=
+  entry_matMul A B i l
 
 end Fold
 
@@ -244,6 +310,33 @@ variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs]
 
 namespace CsrMatrix.Lemmas
 
+/-! ### The entries as folds of the layout
+
+As for the products with scalar entries: the fold law of the segmented block operation, read on the layout. -/
+
+section Entries
+
+variable [Zero R] [Add R] [Mul R]
+
+private theorem entry_blockMatVecMul (A : CsrMatrix R^⟦m, n⟧ I J) (x : R^⟦n⟧^[J]) (i : I) :
+    (A *ᵥ x)[i] = A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v.matVecMul x[(fromFin j : J)] := by
+  show (blockMatVecMul A x)[i] = _
+  rw [blockMatVecMul, Tensor.Lemmas.getElem_reindex_of_fin,
+    Tensor.Lemmas.Ragged.getElem_segmentGatherBlockMatVec_eq_foldSegment]
+  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
+  rfl
+
+private theorem entry_blockVecMatMul (x : R^⟦m⟧^[I]) (A : CsrMatrix R^⟦m, n⟧ I J) (j : J) :
+    (x *ᵥ A)[j] = A.layout.foldInner (toFin j) 0 fun acc i v =>
+      acc + (SmallTensor.transpose v).matVecMul x[(fromFin i : I)] := by
+  show (blockVecMatMul x A)[j] = _
+  rw [blockVecMatMul, Tensor.Lemmas.getElem_reindex_of_fin,
+    Tensor.Lemmas.Ragged.getElem_scatterAddBlockMatVec_eq_foldl, Tensor.Lemmas.getElem_replicate]
+  simp only [Tensor.Lemmas.getElem_reindex_to_fin]
+  rfl
+
+end Entries
+
 /-! ### The sums -/
 
 section Sum
@@ -255,8 +348,7 @@ blocks that are not stored contribute `0`. -/
 theorem getElem_blockMatVecMul [Fintype J] (A : CsrMatrix R^⟦m, n⟧ I J)
     (x : R^⟦n⟧^[J]) (i : I) :
     (A *ᵥ x)[i] = ∑ j : J, (A[i, j]).matVecMul x[j] := by
-  show (blockMatVecMul A x)[i] = _
-  rw [blockMatVecMul, Tensor.Lemmas.getElem_ofFn, NumLean.Internal.foldSegment_matVecMul_eq_sum (y := fun j => x[j])]
+  rw [entry_blockMatVecMul, NumLean.Internal.foldSegment_matVecMul_eq_sum (y := fun j => x[j])]
   rfl
 
 /-- Entry `j` of `x *ᵥ A` is `∑ i, (SmallTensor.transpose A[i, j]).matVecMul x[i]`, the sum of the transposed
@@ -264,9 +356,7 @@ block products over all rows. The blocks that are not stored contribute `0`. -/
 theorem getElem_blockVecMatMul [Fintype I] (x : R^⟦m⟧^[I])
     (A : CsrMatrix R^⟦m, n⟧ I J) (j : J) :
     (x *ᵥ A)[j] = ∑ i : I, (SmallTensor.transpose (A[i, j])).matVecMul x[i] := by
-  show (blockVecMatMul x A)[j] = _
-  rw [blockVecMatMul, Tensor.Lemmas.getElem_ofFn,
-    NumLean.Internal.foldInner_transpose_matVecMul_eq_sum (y := fun i => x[i])]
+  rw [entry_blockVecMatMul, NumLean.Internal.foldInner_transpose_matVecMul_eq_sum (y := fun i => x[i])]
   rfl
 
 end Sum
@@ -283,10 +373,8 @@ adding the block products in stored order from `0`. It holds for every `R`, floa
 theorem getElem_blockMatVecMul_eq_foldSegment (A : CsrMatrix R^⟦m, n⟧ I J)
     (x : R^⟦n⟧^[J]) (i : I) :
     (A *ᵥ x)[i] =
-      A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v.matVecMul x[(fromFin j : J)] := by
-  show (blockMatVecMul A x)[i] = _
-  rw [blockMatVecMul]
-  exact Tensor.Lemmas.getElem_ofFn _ i
+      A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v.matVecMul x[(fromFin j : J)] :=
+  entry_blockMatVecMul A x i
 
 /-- Entry `j` of `x *ᵥ A` as the evaluation that the compiled code runs: the fold over the blocks of the column
 `j`, adding the transposed block products in increasing stored position from `0`. It holds for every `R`, floats
@@ -294,10 +382,8 @@ included, where `getElem_blockVecMatMul` needs a commutative ring. -/
 theorem getElem_blockVecMatMul_eq_foldInner (x : R^⟦m⟧^[I])
     (A : CsrMatrix R^⟦m, n⟧ I J) (j : J) :
     (x *ᵥ A)[j] = A.layout.foldInner (toFin j) 0 fun acc i v =>
-      acc + (SmallTensor.transpose v).matVecMul x[(fromFin i : I)] := by
-  show (blockVecMatMul x A)[j] = _
-  rw [blockVecMatMul]
-  exact Tensor.Lemmas.getElem_ofFn _ j
+      acc + (SmallTensor.transpose v).matVecMul x[(fromFin i : I)] :=
+  entry_blockVecMatMul x A j
 
 end Fold
 

@@ -11,15 +11,7 @@ public import NumLean.Sparse.CscMatrixLemmas
 public import NumLean.Sparse.CsrMatrix
 public import NumLean.Sparse.CsrMatrixLemmas
 public import NumLean.Sparse.Internal.BlockProduct.Expand
-public import NumLean.Sparse.Internal.BlockProduct.Expand
-public import NumLean.Sparse.Internal.BlockProduct.RowKernels
-public import NumLean.Sparse.Internal.BlockProduct.RowKernelsSpec
-public import NumLean.Sparse.Internal.BlockProduct.RowDispatch
-public import NumLean.Sparse.Internal.BlockProduct.ScatterDispatch
-public import NumLean.Sparse.Internal.BlockProduct.ScatterKernels
-public import NumLean.Sparse.Internal.BlockProduct.ScatterKernelsSpec
 public import NumLean.Sparse.Internal.BlockProduct.FoldLaws
-public import NumLean.Sparse.Internal.BlockProduct.RowKernelsSpec
 public import NumLean.Sparse.Internal.Compressed.Dispatch
 public import NumLean.Sparse.Internal.Compressed.Formula
 public import NumLean.Sparse.Internal.Compressed.Kernels
@@ -37,27 +29,7 @@ public import NumLean.Sparse.Internal.CsrMatrix.Linear
 public import NumLean.Sparse.Internal.Diagonal.Dispatch
 public import NumLean.Sparse.Internal.Diagonal.Kernels
 public import NumLean.Sparse.Internal.Diagonal.KernelsSpec
-public import NumLean.Sparse.Internal.Product.RowKernels
-public import NumLean.Sparse.Internal.Product.RowKernelsSpec
-public import NumLean.Sparse.Internal.Product.MatrixDispatch
-public import NumLean.Sparse.Internal.Product.MatrixKernels
-public import NumLean.Sparse.Internal.Product.MatrixKernelsSpec
-public import NumLean.Sparse.Internal.Product.RowDispatch
-public import NumLean.Sparse.Internal.Product.ScatterDispatch
-public import NumLean.Sparse.Internal.Product.ScatterKernels
-public import NumLean.Sparse.Internal.Product.ScatterKernelsSpec
 public import NumLean.Sparse.Internal.Product.FoldLaws
-public import NumLean.Sparse.Internal.Submatrix.Assembly
-public import NumLean.Sparse.Internal.Submatrix.Dispatch
-public import NumLean.Sparse.Internal.Submatrix.Formula
-public import NumLean.Sparse.Internal.Submatrix.Kernels
-public import NumLean.Sparse.Internal.Submatrix.KernelsSpec
-public import NumLean.Sparse.Internal.Submatrix.Rank
-public import NumLean.Sparse.Internal.Submatrix.Segments
-public import NumLean.Sparse.Internal.Symmetry.Dispatch
-public import NumLean.Sparse.Internal.Symmetry.Kernels
-public import NumLean.Sparse.Internal.Symmetry.KernelsSpec
-public import NumLean.Sparse.Internal.Symmetry.FoldLaws
 public import NumLean.Sparse.Internal.SparseVector.AxpyDispatch
 public import NumLean.Sparse.Internal.SparseVector.Dot
 public import NumLean.Sparse.Internal.SparseVector.Get
@@ -72,6 +44,17 @@ public import NumLean.Sparse.Internal.SparseVector.OfDenseDispatch
 public import NumLean.Sparse.Internal.SparseVector.OfDenseFormula
 public import NumLean.Sparse.Internal.SparseVector.Sorted
 public import NumLean.Sparse.Internal.SparseVector.ToDenseDispatch
+public import NumLean.Sparse.Internal.Submatrix.Assembly
+public import NumLean.Sparse.Internal.Submatrix.Dispatch
+public import NumLean.Sparse.Internal.Submatrix.Formula
+public import NumLean.Sparse.Internal.Submatrix.Kernels
+public import NumLean.Sparse.Internal.Submatrix.KernelsSpec
+public import NumLean.Sparse.Internal.Submatrix.Rank
+public import NumLean.Sparse.Internal.Submatrix.Segments
+public import NumLean.Sparse.Internal.Symmetry.Dispatch
+public import NumLean.Sparse.Internal.Symmetry.FoldLaws
+public import NumLean.Sparse.Internal.Symmetry.Kernels
+public import NumLean.Sparse.Internal.Symmetry.KernelsSpec
 public import NumLean.Sparse.LinAlg
 public import NumLean.Sparse.LinAlgLemmas
 public import NumLean.Sparse.Operations
@@ -94,15 +77,19 @@ specification.
 * `CsrMatrix.lean`, `CscMatrix.lean`: matrices in compressed sparse row and column layout.
 * `Operations.lean`: operations on sparse matrices: the conversions between CSR and CSC (`transpose`, `toCsc`,
   `toCsr`), the diagonal, the submatrix by selections of rows and columns, and symmetry of a square matrix.
-* `LinAlg.lean`: products of a sparse matrix with a dense tensor, with scalar entries and with small-tensor blocks.
+* `LinAlg.lean`: products of a sparse matrix with a dense tensor, with scalar entries and with small-tensor blocks,
+  each one call of a segmented operation of the layout read as a ragged tensor (`Tensor.Ragged.segmentGatherDot`,
+  `scatterAddScaled` and their row-block and block forms, `Tensor/Indirect.lean`, `SmallTensor/Ragged.lean`).
 * `Bridge/Matrix.lean`, `Bridge/PosDef.lean`: a sparse matrix as a Mathlib matrix.
 
 Each file `X.lean` has its theorems in `XLemmas.lean` (namespace `<Type>.Lemmas`); the API files keep the definition as a
-formula and attach the kernel by `@[csimp]` to its `…Impl`. `Internal/` has a folder for each file or family (`Product/`,
-`BlockProduct/`, `Diagonal/`, `Submatrix/`, `Symmetry/`, `SparseVector/`, `CooTensor/`, `Compressed/`, `CsrMatrix/`,
-`CscMatrix/`), whose files are named by role: `Kernels` (the loops), `KernelsSpec` (what they compute), `Dispatch` (the
-dispatch on the index storage and the equation), `Formula` (the logical definition, if not in tier 1), with the family as a
-prefix where a folder has several (`RowKernels`, `ScatterDispatch`, `MergeFormula`).
+formula and attach the kernel by `@[csimp]` to its `…Impl`, except the products of `LinAlg.lean`, which are calls of
+the segmented operations of `Tensor/` and `SmallTensor/`. `Internal/` has a folder for each file or family
+(`Diagonal/`, `Submatrix/`, `Symmetry/`, `SparseVector/`, `CooTensor/`, `Compressed/`, `CsrMatrix/`, `CscMatrix/`, and
+the fold laws of the products in `Product/` and `BlockProduct/`), whose files are named by role: `Kernels` (the loops),
+`KernelsSpec` (what they compute), `Dispatch` (the dispatch on the index storage and the equation), `Formula` (the
+logical definition, if not in tier 1), `FoldLaws` (folds of the layout as sums), with the family as a prefix where a
+folder has several (`MergeFormula`, `CompressDispatch`).
 
 Shared pieces live in other topics: `Storage/IndexArray.lean` and `Storage/IndexInteger.lean` (the index
 arrays and their entry class), `Tensor/Compressed.lean` (the layout of CSR and CSC), `Tensor/RadixSort.lean` (the stable
