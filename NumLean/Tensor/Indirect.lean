@@ -22,6 +22,7 @@ public import NumLean.Tensor.Internal.Gather.Dispatch
 public import NumLean.Tensor.Internal.ScatterAdd.Dispatch
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
 public import NumLean.Tensor.Internal.Offsets.Positions.Dispatch
+public import NumLean.Tensor.Internal.Ragged.DotDispatch
 
 /-!
 # Indirect access: lookup maps, gathers, scatters, ragged tensors, bucketing
@@ -36,6 +37,9 @@ Reading and writing tensors through index maps that a `Layout` cannot express:
   `Tensor/Lookup.lean` (`mk?`, `start`, `finish`, `segmentLength`, `segment`, all on `Fin nSegments`; `Offsets.segmentIndex` is the position of an entry of a segment, `Offsets.segment` copies the segment of an `IndexArray`);
 * `Ragged.segmentFold xs init f`: the fold of every segment in stored order, with the accumulator on the left, as a
   tensor with one entry per segment (the segment sum is `Lemmas.Ragged.getElem_segmentFold_add_eq_sum`);
+* `Ragged.segmentGatherDot xs map x`: the segmented reduction with a gathered operand, entry `s` the sum of
+  `xs.values[k] * x[map.get k]` over the positions `k` of segment `s` (the product of a CSR matrix with a vector),
+  fused in one pass with no gathered array (`Lemmas.Ragged.getElem_segmentGatherDot`);
 * `bucket? nBuckets keys`: the stable counting sort of the positions by keys in an `IndexArray`, giving the
   proof-carrying `Bucketed nBuckets n` (`gather`, `toRagged`, `sourceMap`);
 * `countOffsets nBuckets keys h`: the counting step of a counting sort on keys in an `IndexArray` (the stability of a
@@ -212,6 +216,30 @@ folded into `init` by `f`. -/
   Tensor.ofFn fun s => xs.offsets.foldSegment s init fun acc k => f acc xs.values[k]
 
 end SegmentFold
+
+/-! ### A segmented reduction with a gathered operand (the CSR product)
+
+`xs.segmentGatherDot map x` is the tensor whose entry `s` is the sum of `xs.values[k] * x[map.get k]` over the
+positions `k` of segment `s`: a gather of `x` through `map`, a multiplication by the values and the segment sum, the
+product of a compressed matrix with a vector along its segments (the values and offsets of a CSR matrix, `map` its
+column indices). At a semiring it is the segment sum of the values times the gathered operand
+(`Lemmas.Ragged.getElem_segmentGatherDot`); for every `R` it adds in increasing position from `0`, the value on the
+left (`Lemmas.Ragged.getElem_segmentGatherDot_eq_foldSegment`), so at floats it is that sequential evaluation. It is
+one call of `Ragged.Internal.segmentGatherDot` (`Tensor/Internal/Ragged/DotDispatch.lean`): one dispatch on the
+storages of the offsets and of `map`, then a fused kernel that keeps the sum of a segment in a register and writes
+each entry once, with no gathered array and no checked read. -/
+
+section SegmentGatherDot
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {nSegments nValues n : Nat}
+
+/-- The segmented reduction with a gathered operand: entry `s` adds `xs.values[k] * x[map.get k]` over the positions
+`k` of segment `s`, in increasing position, from `0`, in one pass with no gathered array. -/
+@[inline] def Ragged.segmentGatherDot [Zero R] [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (x : R^[n]) : R^[nSegments] :=
+  Ragged.Internal.segmentGatherDot xs.offsets xs.values map x
+
+end SegmentGatherDot
 
 /-! ## Stable bucketing
 

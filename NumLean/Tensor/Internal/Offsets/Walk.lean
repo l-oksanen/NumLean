@@ -23,9 +23,10 @@ pointers and the inner indices of a compressed matrix), share one shape, the wal
 
 Two kernels have the shape and keep loops of their own, recorded exceptions:
 
-* the scalar row form of the segmented product: its sum stays in a register, where the walk's state, the output,
-  would be read and written at every stored value (about 10 to 25 % slower in the `spmv` benchmark). Its
-  specification uses `segmentLoop_eq_foldl`, the outer-loop theorem below, so that theorem and the lemmas of its
+* `Tensor.Ragged.Internal.segmentGatherDotKernel` (`Tensor/Internal/Ragged/DotKernels.lean`), the kernel of
+  `Ragged.segmentGatherDot`, the scalar row form of the segmented product: its sum stays in a register, where the
+  walk's state, the output, would be read and written at every stored value (about 10 to 25 % slower in the `spmv`
+  benchmark). Its specification uses `segmentLoop_eq_foldl`, the outer-loop theorem below, so that theorem and the lemmas of its
   statement (`toUSize_lt_of_lt`, `toNat_toUSize_finish_le`, `succ_lt_size_table`) are public;
 * `Tensor.Offsets.Internal.positionsLoop` (`Tensor/Internal/Offsets/Positions/Kernels.lean`): it tests the end of a
   segment instead of clamping it, so that the start of every segment is the number of entries it has pushed, the

@@ -24,6 +24,10 @@ The theorems about `Tensor/Indirect.lean`, in the namespace `NumLean.Tensor.Lemm
   `segment_layout_apply`); the lemmas of the offsets are in `Tensor/LookupLemmas.lean`;
 * `Ragged.getElem_segmentFold_add_eq_sum`: entry `s` of `xs.segmentFold 0 (· + ·)` is the sum of the values of segment `s`
   (the segment sum), then `Ragged.getElem_segmentFold`: entry `s` of `segmentFold` is the fold of the segment, for every `X`;
+* `Ragged.getElem_segmentGatherDot`: entry `s` of `xs.segmentGatherDot map x` is the sum of
+  `xs.values[k] * x[map.get k]` over the positions of segment `s` (at a semiring), then
+  `Ragged.getElem_segmentGatherDot_eq_foldSegment`: it is the fold of the segment in increasing position from `0`, for
+  every `R` with `Zero`, `Add` and `Mul`;
 * `Bucketed.mk?_eq_some`, `mk?_eq_none`, `sourceMap_get`, `stableSortOf_sourceMap`, `sourceMap_get_eq_sort`,
   `getElem_gather`, and `bucket?_eq_none_iff`, `keys_of_bucket?_eq_some`;
 * `getElem_countOffsets`, `offsetsValid_countOffsets`,
@@ -171,6 +175,30 @@ theorem getElem_segmentFold {Y : Type y} {Ys : Type v'} {L : Type w'} {nY : Nat}
     (xs : Ragged X nSegments nValues) (init : Y) (f : Y → X → Y) (s : Fin nSegments) :
     (xs.segmentFold init f)[s] = xs.offsets.foldSegment s init fun acc k => f acc xs.values[k] :=
   Tensor.Lemmas.getElem_ofFn _ s
+
+section SegmentGatherDot
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {n : Nat}
+
+/-- **The segment sum of the gathered operand.** Entry `s` of `xs.segmentGatherDot map x` is the sum, over the
+positions `k` of segment `s`, of the value `xs.values[k]` times the entry `x[map.get k]` of the operand gathered
+through `map`. -/
+theorem getElem_segmentGatherDot [NonUnitalNonAssocSemiring R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (x : R^[n]) (s : Fin nSegments) :
+    (xs.segmentGatherDot map x)[s] =
+      ∑ k : Fin nValues with xs.offsets.segmentOf k = s, xs.values[k] * x[map.get k] := by
+  rw [segmentGatherDot, Ragged.Internal.getElem_segmentGatherDot]
+  exact Offsets.foldSegment_add_eq_sum xs.offsets s fun k => xs.values[k] * x[map.get k]
+
+/-- Entry `s` of `segmentGatherDot` is the fold over the positions of segment `s`, in increasing position from `0`,
+the value on the left: the order of its additions, for every `R` (floats included). -/
+theorem getElem_segmentGatherDot_eq_foldSegment [Zero R] [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (x : R^[n]) (s : Fin nSegments) :
+    (xs.segmentGatherDot map x)[s] =
+      xs.offsets.foldSegment s 0 fun acc k => acc + xs.values[k] * x[map.get k] :=
+  Ragged.Internal.getElem_segmentGatherDot xs.offsets xs.values map x s
+
+end SegmentGatherDot
 
 end Ragged
 
