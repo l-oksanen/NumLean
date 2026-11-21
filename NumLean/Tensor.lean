@@ -53,6 +53,8 @@ public import NumLean.Tensor.Internal.RadixSortDispatch
 public import NumLean.Tensor.Internal.RadixSortSpec
 public import NumLean.Tensor.Internal.ReadBlock
 public import NumLean.Tensor.Internal.RealAction
+public import NumLean.Tensor.Internal.Runs.Kernels
+public import NumLean.Tensor.Internal.Runs.KernelsSpec
 public import NumLean.Tensor.Internal.ScatterAdd.Dispatch
 public import NumLean.Tensor.Internal.ScatterAdd.Kernels
 public import NumLean.Tensor.Internal.ScatterAdd.KernelsSpec

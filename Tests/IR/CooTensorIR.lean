@@ -65,8 +65,8 @@ the input storage, whose function is one call of `compressArray`. The family has
 object; `checkDispatch` asserts the shape (one size test, the formula once in the cold branch, one specialised
 kernel per storage) and holds the 32-bit and 64-bit loops to the hot-path preset. The exemptions are the
 recorded costs and the work that the kernels do once per call or per pass, not per entry of a hot loop:
-`Nat.mul` (in `runNumbers`, once per call, outside its loop: the byte size of the slot buffer; the scatter-add
-loop has none), `Nat.shiftRight` (`Buffer.size`, and the pushes of the run store outside `runLoop`:
+`Nat.mul` (in `Tensor.Internal.runNumbers`, once per call, outside its loop: the byte size of the slot buffer; the scatter-add
+loop has none), `Nat.shiftRight` (`Buffer.size`, and the pushes of the run store outside `Tensor.Internal.runLoop`:
 `runLoop` itself pushes with `Buffer.pushAt`, and the
 assertion keeps the exemption), `ctor_0[Prod.mk]` (the state that a loop
 returns once, at its exit), `Nat.decLt` (`0 < n` of the run numbering, once), `ByteArray.emptyWithCapacity` (the
