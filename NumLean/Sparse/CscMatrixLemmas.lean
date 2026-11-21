@@ -8,7 +8,8 @@ public import NumLean.Sparse.CsrMatrixLemmas
 
 The laws of `Sparse/CscMatrix.lean`, in namespace `CscMatrix.Lemmas`:
 
-* `mk?` accepts exactly the arrays that satisfy the invariant (`mk?_eq_some`, `mk?_eq_none`, `mk?_isSome_iff`),
+* `mk?` accepts exactly the tables of checked pointers and indices that are increasing in every column
+  (`mk?_eq_some`, `mk?_eq_none`, `mk?_isSome_iff`),
   and the number of stored entries (`nnz_ofValid`, `nnz_le`, `nnz_toCoo`, …).
 * The entry `A[i, j]` and the dense matrix: `getElem_toDense`, `getElem_toDense_index`,
   `getElem_toDense_of_forall_ne`; `col` (`getElem_col`, `getElem_toDense_col`).
@@ -31,50 +32,57 @@ variable {X : Type u} {I : Type v} {J : Type w} {Ks : Type} {K : Type} {nX nI nJ
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [IndexType I nI]
   [IndexType J nJ] {k : Nat}
 
-/-- Arrays that satisfy the invariant make a matrix. -/
-theorem mk?_eq_some (pointers : IndexArray (nJ + 1)) (indices : IndexArray k)
-    (values : X^[k]) (h : CompressedPattern.Valid nI pointers indices) :
-    (mk? pointers indices values : Option (CscMatrix X I J)) =
+/-- Checked pointers and indices that are increasing in every column make a matrix: `mk?` of their tables. -/
+theorem mk?_eq_some (pointers : Tensor.Offsets nJ k) (indices : Tensor.LookupMap k nI)
+    (values : X^[k]) (h : CompressedPattern.SortedSegments pointers indices) :
+    (mk? pointers.table indices.table values : Option (CscMatrix X I J)) =
       some (ofValid pointers indices values h) := by
-  simp [mk?, CompressedLayout.mk?, h, ofValid]
+  simp [mk?, CompressedLayout.Lemmas.mk?_eq_some pointers indices values h, ofValid]
 
-/-- Arrays that do not satisfy the invariant make no matrix. -/
+/-- Arrays that are not the tables of checked pointers and indices that are increasing in every column make no
+matrix. -/
 theorem mk?_eq_none (pointers : IndexArray (nJ + 1)) (indices : IndexArray k)
-    (values : X^[k]) (h : ¬ CompressedPattern.Valid nI pointers indices) :
+    (values : X^[k])
+    (h : ∀ (p : Tensor.Offsets nJ k) (i : Tensor.LookupMap k nI), p.table = pointers →
+      i.table = indices → ¬ CompressedPattern.SortedSegments p i) :
     (mk? pointers indices values : Option (CscMatrix X I J)) = none := by
-  simp [mk?, CompressedLayout.mk?, h]
+  simp [mk?, CompressedLayout.Lemmas.mk?_eq_none pointers indices values h]
 
 theorem mk?_isSome_iff (pointers : IndexArray (nJ + 1)) (indices : IndexArray k)
     (values : X^[k]) :
     (mk? pointers indices values : Option (CscMatrix X I J)).isSome ↔
-      CompressedPattern.Valid nI pointers indices := by
-  by_cases h : CompressedPattern.Valid nI pointers indices
-  · simp [mk?_eq_some _ _ _ h, h]
-  · simp [mk?_eq_none _ _ _ h, h]
+      ∃ (p : Tensor.Offsets nJ k) (i : Tensor.LookupMap k nI), p.table = pointers ∧ i.table = indices ∧
+        CompressedPattern.SortedSegments p i := by
+  constructor
+  · intro h
+    by_contra hne
+    rw [mk?_eq_none pointers indices values fun p i hp hi hs => hne ⟨p, i, hp, hi, hs⟩] at h
+    exact absurd h (by simp)
+  · rintro ⟨p, i, rfl, rfl, hs⟩
+    simp [mk?_eq_some p i values hs]
 
-@[simp] theorem nnz_ofValid (pointers : IndexArray (nJ + 1)) (indices : IndexArray k)
-    (values : X^[k]) (h : CompressedPattern.Valid nI pointers indices) :
+@[simp] theorem nnz_ofValid (pointers : Tensor.Offsets nJ k) (indices : Tensor.LookupMap k nI)
+    (values : X^[k]) (h : CompressedPattern.SortedSegments pointers indices) :
     (ofValid pointers indices values h : CscMatrix X I J).nnz = k := rfl
 
 /-- A matrix built by `mk?` has as many stored entries as the arrays. -/
 theorem nnz_of_mk?_eq_some {pointers : IndexArray (nJ + 1)} {indices : IndexArray k}
     {values : X^[k]} {A : CscMatrix X I J} (h : mk? pointers indices values = some A) :
     A.nnz = k := by
-  by_cases hv : CompressedPattern.Valid nI pointers indices
-  · rw [mk?_eq_some _ _ _ hv] at h
-    cases h
-    rfl
-  · rw [mk?_eq_none _ _ _ hv] at h
-    cases h
+  have hsome : (mk? pointers indices values : Option (CscMatrix X I J)).isSome := by rw [h]; rfl
+  obtain ⟨p, i, rfl, rfl, hs⟩ := (mk?_isSome_iff pointers indices values).1 hsome
+  rw [mk?_eq_some p i values hs] at h
+  cases h
+  rfl
 
 /-- The last column pointer is the number of stored entries. -/
-theorem getElem_pointers_last (A : CscMatrix X I J) : A.pointers[nJ] = A.nnz :=
-  A.pattern.getElem_pointers_last
+theorem getElem_pointers_last (A : CscMatrix X I J) : A.pointers.table[nJ] = A.nnz :=
+  A.pointers.getElem_last
 
 /-- The number of stored entries is at most `nI * nJ`. -/
 theorem nnz_le (A : CscMatrix X I J) : A.nnz ≤ nI * nJ := by
   have h := A.layout.pattern.toLinear.sorted
-  have hb := A.layout.pattern.toLinear.bounded
+  have hb := A.layout.pattern.toLinear.indices.bounded
   have hinj := IndexArray.Lemmas.Sorted.injective h
   have := Fintype.card_le_of_injective
     (fun k : Fin A.nnz => (⟨_, hb k⟩ : Fin (nJ * nI))) fun a b e => hinj (congrArg Fin.val e)
@@ -96,17 +104,17 @@ theorem getElem_eq_get (A : CscMatrix X I J) (i : I) (j : J) : A[i, j] = A.get i
 
 /-- The entry of the dense matrix at a stored position `k` of the column `c` is `values[k]`. -/
 theorem getElem_toDense_index (A : CscMatrix X I J) (c : Fin nJ) (k : Fin A.nnz)
-    (h1 : A.pattern.start c ≤ k.1) (h2 : k.1 < A.pattern.stop c) :
-    (toDense A)[(fromFin ⟨A.indices[k], A.pattern.bounded k⟩ : I), (fromFin c : J)] =
+    (h1 : A.pointers.start c ≤ k.1) (h2 : k.1 < A.pointers.finish c) :
+    (toDense A)[(fromFin (A.indices.get k) : I), (fromFin c : J)] =
       A.values[k] := by
   rw [getElem_toDense, getElem_eq_get, get, IndexType.toFin_fromFin, IndexType.toFin_fromFin]
-  exact CompressedLayout.Internal.get_eq_values A.layout c k h1 h2 (A.pattern.bounded k)
+  exact CompressedLayout.Internal.get_eq_values A.layout c k h1 h2 (A.indices.bounded k)
 
 /-- A position with no stored entry in its column holds `0`: no stored entry of the column `toFin j` has
 the row index `toFin i`. -/
 theorem getElem_toDense_of_forall_ne (A : CscMatrix X I J) (i : I) (j : J)
-    (h : ∀ k : Fin A.nnz, A.pattern.start (toFin j) ≤ k.1 → k.1 < A.pattern.stop (toFin j) →
-      A.indices[k] ≠ (toFin i).1) : (toDense A)[i, j] = 0 := by
+    (h : ∀ k : Fin A.nnz, A.pointers.start (toFin j) ≤ k.1 → k.1 < A.pointers.finish (toFin j) →
+      A.indices.table[k] ≠ (toFin i).1) : (toDense A)[i, j] = 0 := by
   rw [getElem_toDense, getElem_eq_get, get]
   exact CompressedLayout.Internal.get_eq_zero A.layout _ _ h
 
@@ -205,7 +213,7 @@ variable [AddCommMonoid X]
 
 /-- The entry of `ofCoo x` is the sum of the values of the triples at that position. -/
 theorem getElem_ofCoo (x : CooTensor X (I × J)) (i : I) (j : J) :
-    (ofCoo x : CscMatrix X I J)[i, j] = ∑ k : Fin x.nnz with x.indices[k] = (toFin (i, j)).1, x.values[k] := by
+    (ofCoo x : CscMatrix X I J)[i, j] = ∑ k : Fin x.nnz with x.indices.table[k] = (toFin (i, j)).1, x.values[k] := by
   rw [← getElem_toDense, toDense_ofCoo, CooTensor.Lemmas.getElem_toDense_eq_sum]
 
 end OfCoo

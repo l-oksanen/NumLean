@@ -12,7 +12,8 @@ public import NumLean.Sparse.CooTensorLemmas
 A matrix with rows of the index type `I` and columns of `J`, stored as in SuiteSparse's CSC: the column
 `pointers`, the row `indices` and the `values`. It holds a `CompressedLayout X nJ nI`, the layout of `CsrMatrix`
 with the outer index meaning the column and the inner index the row; the invariant of its `CompressedPattern` is
-checked data (`mk?`, `ofValid`); `A.pattern` is its pattern. Entries that are not stored are `0`.
+checked data (`mk?` decides the invariant, `ofValid` takes the sortedness of checked `Tensor.Offsets` and
+`Tensor.LookupMap` as a proof); `A.pattern` is its pattern. Entries that are not stored are `0`.
 
 * `A[i, j]` (`get`) is the stored value found by binary search in the column `j`, `0` otherwise
   (`Lemmas.getElem_toDense_index`, `Lemmas.getElem_toDense_of_forall_ne`). Compiled code reads through `getImpl`
@@ -66,10 +67,10 @@ abbrev values (A : CscMatrix X I J) : X^[A.pattern.nnz] := A.layout.values
 abbrev nnz (A : CscMatrix X I J) : Nat := A.pattern.nnz
 
 /-- The start of every column, and `nnz` at the end. -/
-abbrev pointers (A : CscMatrix X I J) : IndexArray (nJ + 1) := A.pattern.pointers
+abbrev pointers (A : CscMatrix X I J) : Tensor.Offsets nJ A.nnz := A.pattern.pointers
 
 /-- The row index of every stored entry. -/
-abbrev indices (A : CscMatrix X I J) : IndexArray A.nnz := A.pattern.indices
+abbrev indices (A : CscMatrix X I J) : Tensor.LookupMap A.nnz nI := A.pattern.indices
 
 /-- The matrix with the column pointers `pointers`, the row indices `indices` and the values `values`, if
 they satisfy the invariant: pointers monotone from `0` to `nnz`, indices below `nI` and strictly
@@ -78,11 +79,11 @@ def mk? {k : Nat} (pointers : IndexArray (nJ + 1)) (indices : IndexArray k)
     (values : X^[k]) : Option (CscMatrix X I J) :=
   (CompressedLayout.mk? (nInner := nI) pointers indices values).map (⟨·⟩)
 
-/-- The matrix of arrays that satisfy the invariant, given as a proof. -/
-def ofValid {k : Nat} (pointers : IndexArray (nJ + 1)) (indices : IndexArray k)
-    (values : X^[k]) (h : CompressedPattern.Valid nI pointers indices) :
+/-- The matrix of checked pointers and indices that are increasing in every column, given as a proof. -/
+def ofValid {k : Nat} (pointers : Tensor.Offsets nJ k) (indices : Tensor.LookupMap k nI)
+    (values : X^[k]) (h : CompressedPattern.SortedSegments pointers indices) :
     CscMatrix X I J :=
-  ⟨⟨CompressedPattern.ofValid pointers indices h, values⟩⟩
+  ⟨⟨⟨k, pointers, indices, h⟩, values⟩⟩
 
 section Get
 

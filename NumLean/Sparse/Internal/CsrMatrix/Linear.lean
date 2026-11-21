@@ -45,14 +45,15 @@ theorem get_toFin_eq_getElem_toLinear (L : CompressedLayout X nI nJ) (i : I) (j 
 
 /-- The entry at a stored position of the segment `o` is its value. -/
 theorem get_eq_values (L : CompressedLayout X nI nJ) (o : Fin nI) (k : Fin L.pattern.nnz)
-    (h1 : L.pattern.start o ≤ k.1) (h2 : k.1 < L.pattern.stop o) (hn : L.pattern.indices[k] < nJ) :
-    L.get o ⟨L.pattern.indices[k], hn⟩ = L.values[k] :=
+    (h1 : L.pattern.pointers.start o ≤ k.1) (h2 : k.1 < L.pattern.pointers.finish o)
+    (hn : L.pattern.indices.table[k] < nJ) :
+    L.get o ⟨L.pattern.indices.table[k], hn⟩ = L.values[k] :=
   CompressedLayout.Lemmas.get_of_find_eq_some L o _ k ((CompressedPattern.Lemmas.find_eq_some_iff L.pattern o _ k).2 ⟨h1, h2, rfl⟩)
 
 /-- Nothing stored at the inner index `n` in the segment `o` gives `0`. -/
 theorem get_eq_zero (L : CompressedLayout X nI nJ) (o : Fin nI) (n : Fin nJ)
-    (h : ∀ k : Fin L.pattern.nnz, L.pattern.start o ≤ k.1 → k.1 < L.pattern.stop o →
-      L.pattern.indices[k] ≠ n.1) : L.get o n = 0 :=
+    (h : ∀ k : Fin L.pattern.nnz, L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
+      L.pattern.indices.table[k] ≠ n.1) : L.get o n = 0 :=
   CompressedLayout.Lemmas.get_of_find_eq_none L o n ((CompressedPattern.Lemmas.find_eq_none_iff L.pattern o n.1).2 h)
 
 end CompressedLayout.Internal
@@ -96,18 +97,18 @@ variable {X : Type u} {J : Type v} {Ks : Type} {K : Type} {nX nJ : Nat} [HasDefa
 /-- The stored entries of a sparse vector as a COO tensor have the dense tensor of the vector: the
 positions are distinct, so the fold at a position is `0 + value`, and `0 + a = a` by the flat laws. -/
 theorem toDense_ofSparseVector (x : SparseVector X J) :
-    CooTensor.toDense (⟨x.nnz, x.indices, x.pattern.bounded, x.values⟩ : CooTensor X J) =
+    CooTensor.toDense (⟨x.nnz, x.indices, x.values⟩ : CooTensor X J) =
       SparseVector.toDense x :=
   Tensor.Lemmas.ext fun i => by
     rw [CooTensor.Lemmas.getElem_toDense, SparseVector.Lemmas.getElem_toDense, SparseVector.Lemmas.getElem_eq_get,
       SparseVector.Internal.get_eq_entry]
-    refine (Internal.entry_findSorted x.indices x.pattern.sorted x.values (toFin i).1 _
+    refine (Internal.entry_findSorted x.indices.table x.pattern.sorted x.values (toFin i).1 _
       (fun j hj => ?_) (fun h => ?_)).symm
-    · have hu : ∀ k : Fin x.nnz, x.indices[k] = (toFin i).1 ↔ k = j := fun k =>
+    · have hu : ∀ k : Fin x.nnz, x.indices.table[k] = (toFin i).1 ↔ k = j := fun k =>
         ⟨fun hk => IndexArray.Lemmas.Sorted.injective x.pattern.sorted (hk.trans hj.symm), fun h => h ▸ hj⟩
-      exact ((Internal.condFold_of_unique x.indices x.values (toFin i).1 j hu 0).trans
+      exact ((Internal.condFold_of_unique x.indices.table x.values (toFin i).1 j hu 0).trans
         (HasFlatRepr.zero_add_of_flat _)).symm
-    · exact Internal.condFold_of_forall_ne x.indices x.values (toFin i).1 h 0
+    · exact Internal.condFold_of_forall_ne x.indices.table x.values (toFin i).1 h 0
 
 end CooTensor.Internal
 

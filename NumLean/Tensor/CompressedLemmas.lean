@@ -14,6 +14,8 @@ The theorems about `Tensor/Compressed.lean`, in the namespaces `CompressedPatter
 of `Tensor/LookupLemmas.lean` (`Tensor.Lemmas.Offsets.start_le_finish`, `finish_le`, `segmentOf_eq_iff`, …); what is
 here is about the pattern as a whole.
 
+* `mk?_eq_some`, `mk?_eq_none`: the checked constructor accepts the tables of checked offsets and indices that are
+  sorted in every segment.
 * `find_eq_some_iff`, `find_eq_none_iff`: the search finds the stored position of an inner index.
 * The entry: `get_of_find_eq_some`, `get_of_find_eq_none`, a stored entry is an entry of the layout
   (`get_indices_segmentIndex`), an inner index that is not stored has the entry `0`
@@ -79,6 +81,37 @@ universe u w
 
 variable {X : Type u} {nOuter nInner : Nat} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] {Y : Type w}
+
+/-- Checked offsets and a lookup map that are increasing in every segment make a layout: `mk?` of their tables. -/
+theorem mk?_eq_some {k : Nat} (pointers : Tensor.Offsets nOuter k) (indices : Tensor.LookupMap k nInner)
+    (values : X^[k]) (h : CompressedPattern.SortedSegments pointers indices) :
+    mk? (nInner := nInner) pointers.table indices.table values = some ⟨⟨k, pointers, indices, h⟩, values⟩ := by
+  unfold mk?
+  rw [Tensor.Lemmas.Offsets.mk?_eq_some pointers.table pointers.valid pointers.getElem_last,
+    Tensor.Lemmas.LookupMap.mk?_eq_some indices.table indices.bounded]
+  simp [h]
+
+/-- Arrays that are not the tables of checked offsets and a lookup map that are increasing in every segment make no
+layout. -/
+theorem mk?_eq_none {k : Nat} (pointers : IndexArray (nOuter + 1)) (indices : IndexArray k) (values : X^[k])
+    (h : ∀ (p : Tensor.Offsets nOuter k) (i : Tensor.LookupMap k nInner), p.table = pointers →
+      i.table = indices → ¬ CompressedPattern.SortedSegments p i) :
+    (mk? (nInner := nInner) pointers indices values : Option (CompressedLayout X nOuter nInner)) = none := by
+  unfold mk?
+  split
+  · rename_i ptr idx hp hi
+    have e1 : ptr.table = pointers := by
+      unfold Tensor.Offsets.mk? at hp
+      split_ifs at hp
+      cases hp
+      rfl
+    have e2 : idx.table = indices := by
+      unfold Tensor.LookupMap.mk? at hi
+      split_ifs at hi
+      cases hi
+      rfl
+    simp [h ptr idx e1 e2]
+  · rfl
 
 section Sum
 
