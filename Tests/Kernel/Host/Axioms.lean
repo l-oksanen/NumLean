@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.OpsLemmas
+public import NumLean.Kernel.Host.RingLemmas
 
 /-!
 # The axioms of the theorems of the host backend
@@ -40,5 +41,29 @@ info: 'NumLean.KernelLang.Host.Ops.Lemmas.axpyR_eq' depends on axioms: [propext,
 info: 'NumLean.KernelLang.Host.Ops.Lemmas.gemmNewFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms NumLean.KernelLang.Host.Ops.Lemmas.gemmNewFast_eq
+
+/--
+info: 'NumLean.KernelLang.Host.Ops.Lemmas.gemmR_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms NumLean.KernelLang.Host.Ops.Lemmas.gemmR_eq
+
+/--
+info: 'NumLean.KernelLang.Host.Lemmas.tensorRingOps_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms NumLean.KernelLang.Host.Lemmas.tensorRingOps_eq
+
+/--
+info: 'NumLean.KernelLang.Host.Lemmas.lawfulRoundingTensorRingOps32' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms NumLean.KernelLang.Host.Lemmas.lawfulRoundingTensorRingOps32
+
+/--
+info: 'NumLean.KernelLang.Host.Lemmas.lawfulRoundingTensorRingOps64' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in #print axioms NumLean.KernelLang.Host.Lemmas.lawfulRoundingTensorRingOps64
 
 end NumLean.Tests.KernelLang.Host

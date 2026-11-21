@@ -2,6 +2,7 @@ module
 
 public import Tests.Kernel.Host.Launch
 public import Tests.Kernel.Host.OpsRun
+public import Tests.Kernel.Host.RingRun
 
 /-!
 # The test program of the host backend
@@ -17,4 +18,5 @@ public section
 def main : IO Unit := do
   NumLean.Tests.KernelLang.Host.run
   NumLean.Tests.KernelLang.Host.runOps
+  NumLean.Tests.KernelLang.Host.runRing
   unsafe NumLean.Tests.KernelLang.Host.runInPlace
