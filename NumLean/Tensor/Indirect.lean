@@ -283,9 +283,9 @@ def bucket? (nBuckets : Nat) (keys : IndexArray n) : Option (Bucketed nBuckets n
     some { keys
            permutation := tables.1
            inverse := tables.2.1
-           offsets := ⟨tables.2.2, Bucketed.offsetsValid_bucketTables nBuckets keys h,
-             Bucketed.getElem_bucketTables_last nBuckets keys h⟩
-           valid := Bucketed.certificate_bucketTables nBuckets keys h }
+           offsets := ⟨tables.2.2, Internal.offsetsValid_bucketTables nBuckets keys h,
+             Internal.getElem_bucketTables_last nBuckets keys h⟩
+           valid := Internal.certificate_bucketTables nBuckets keys h }
   else
     none
 

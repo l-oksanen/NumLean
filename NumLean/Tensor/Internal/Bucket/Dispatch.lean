@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Tensor.Lookup
 public import NumLean.Tensor.Internal.Bucket.KernelsSpec
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
 public import Mathlib.Data.Fin.Tuple.Sort
@@ -22,7 +23,8 @@ keys and the offsets of `countOffsetsFormula`, and its code is the template of
 
 The entries of the tables: `getElem_bucketTables_fst` (entry `p` of the permutation is `Tuple.sort key p`),
 `getElem_bucketTables_snd_fst` (entry `k` of the inverse is `(Tuple.sort key).symm k`) and
-`getElem_bucketTables_snd_snd` (the offsets are the counts of `getElem_countOffsets`).
+`getElem_bucketTables_snd_snd` (the offsets are the counts of `getElem_countOffsets`). The offsets as `Offsets`:
+`bucketTablesOffsets`, with `offsetsValid_bucketTables` and `getElem_bucketTables_last`.
 -/
 
 @[expose] public section
@@ -141,6 +143,22 @@ theorem getElem_bucketTables_snd_snd (s : Fin (nBuckets + 1)) :
     (bucketTables nBuckets keys h).2.2[s] = (Finset.univ.filter fun k : Fin n => keys[k] < s.1).card := by
   rw [snd_snd_bucketTables]
   exact getElem_countOffsets nBuckets keys h s
+
+
+/-- The offsets of the counting sort `bucketTables` are valid offsets of the `n` positions. -/
+theorem offsetsValid_bucketTables : (bucketTables nBuckets keys h).2.2.OffsetsValid n := by
+  rw [snd_snd_bucketTables]
+  exact offsetsValid_countOffsets nBuckets keys h
+
+/-- The last offset of the counting sort `bucketTables` is `n`. -/
+theorem getElem_bucketTables_last : (bucketTables nBuckets keys h).2.2[nBuckets] = n := by
+  rw [snd_snd_bucketTables]
+  exact getElem_countOffsets_last nBuckets keys h
+
+/-- The offsets of the counting sort `bucketTables`, as `Offsets`. -/
+def bucketTablesOffsets : Offsets nBuckets n :=
+  ⟨(bucketTables nBuckets keys h).2.2, offsetsValid_bucketTables nBuckets keys h,
+    getElem_bucketTables_last nBuckets keys h⟩
 
 end Entries
 

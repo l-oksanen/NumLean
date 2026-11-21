@@ -66,7 +66,7 @@ theorem validTables : Bucketed.Tables 3 keys permutation inverse where
 theorem validCertificate : Bucketed.Certificate keys permutation inverse offsets :=
   { validTables with
     stableSortOf :=
-      { injective := fun p q e => Fin.ext (validTables.injective_permutation (Fin.mk.inj e))
+      { injective := fun p q e => Fin.ext (Lemmas.Bucketed.Tables.injective_permutation validTables (Fin.mk.inj e))
         monotone := fun p q hpq => by
           fin_cases p <;> fin_cases q <;> simp at hpq ⊢
         stable := fun p q hpq hkey => by

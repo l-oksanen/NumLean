@@ -26,7 +26,7 @@ non-decreasing, `n` last) is the invariant of `Offsets` and is not checked again
   branch on the storage, and the instances that name them. `Certificate` is quadratic in `n`, `LinearCertificate`
   linear in `n + nBuckets`;
 * `certificate_bucketTables`: the tables of the counting sort `Tensor.Internal.bucketTables` satisfy `Certificate`
-  (they are the tables of `Tuple.sort`, `bucketTables_eq`), with the offsets `bucketTablesOffsets`.
+  (they are the tables of `Tuple.sort`, `bucketTables_eq`), with the offsets `bucketTablesOffsets` (`Bucket/Dispatch.lean`).
 -/
 
 @[expose] public section
@@ -49,7 +49,7 @@ structure Tables (nBuckets : Nat) (keys permutation inverse : IndexArray n) : Pr
   permutation_inverse : ∀ k : Fin n, permutation[inverse[k]]'(inverse_lt k) = k.1
 
 /-- Two sorted positions with the same source position are equal: the inverse law. -/
-theorem Tables.injective_permutation {keys permutation inverse : IndexArray n}
+theorem _root_.NumLean.Tensor.Lemmas.Bucketed.Tables.injective_permutation {keys permutation inverse : IndexArray n}
     (ht : Tables nBuckets keys permutation inverse) {p q : Fin n} (e : permutation[p] = permutation[q]) :
     p.1 = q.1 := by
   have hcongr : ∀ (i j : Nat) (hi : i < n) (hj : j < n), i = j → inverse[i] = inverse[j] := by
@@ -113,7 +113,7 @@ def decideCertificate (keys permutation inverse : IndexArray n) (offsets : Offse
           isTrue
             { ht with
               stableSortOf :=
-                { injective := fun p q e => Fin.ext (ht.injective_permutation (Fin.mk.inj e))
+                { injective := fun p q e => Fin.ext (Lemmas.Bucketed.Tables.injective_permutation ht (Fin.mk.inj e))
                   monotone := hm
                   stable := fun p q hpq hk => Fin.mk_lt_mk.mpr (hs p q hpq hk) }
               span_iff := hb }
@@ -263,7 +263,7 @@ theorem toCertificate (h : LinearCertificate keys permutation inverse offsets) :
     Certificate keys permutation inverse offsets :=
   { h.toTables with
     stableSortOf :=
-      { injective := fun p q e => Fin.ext (h.toTables.injective_permutation (Fin.mk.inj e))
+      { injective := fun p q e => Fin.ext (Lemmas.Bucketed.Tables.injective_permutation h.toTables (Fin.mk.inj e))
         monotone := fun p q hpq => by
           have := h.keyOf_le_keyOf (Fin.le_def.mp hpq) q.2
           rwa [h.keyOf_of_lt p.2, h.keyOf_of_lt q.2] at this
@@ -278,26 +278,15 @@ end LinearCertificate
 
 /-! ### The tables of the counting sort -/
 
+end Bucketed
+
+namespace Internal
+
 section CountingSort
 
-open NumLean.Tensor.Internal
+open Bucketed
 
-variable (nBuckets : Nat) (keys : IndexArray n) (h : keys.Bounded nBuckets)
-
-/-- The offsets of the counting sort `bucketTables` are valid offsets of the `n` positions. -/
-theorem offsetsValid_bucketTables : (bucketTables nBuckets keys h).2.2.OffsetsValid n := by
-  rw [snd_snd_bucketTables]
-  exact offsetsValid_countOffsets nBuckets keys h
-
-/-- The last offset of the counting sort `bucketTables` is `n`. -/
-theorem getElem_bucketTables_last : (bucketTables nBuckets keys h).2.2[nBuckets] = n := by
-  rw [snd_snd_bucketTables]
-  exact getElem_countOffsets_last nBuckets keys h
-
-/-- The offsets of the counting sort `bucketTables`, as `Offsets`. -/
-def bucketTablesOffsets : Offsets nBuckets n :=
-  ⟨(bucketTables nBuckets keys h).2.2, offsetsValid_bucketTables nBuckets keys h,
-    getElem_bucketTables_last nBuckets keys h⟩
+variable {n : Nat} (nBuckets : Nat) (keys : IndexArray n) (h : keys.Bounded nBuckets)
 
 /-- **The tables of the counting sort are certified.** The permutation, the inverse and the offsets of
 `bucketTables` (the tables of `Tuple.sort` of the keys and the counts of `countOffsets`, `bucketTables_eq`) satisfy
@@ -332,7 +321,7 @@ theorem certificate_bucketTables :
 
 end CountingSort
 
-end Bucketed
+end Internal
 
 end Tensor
 end NumLean
