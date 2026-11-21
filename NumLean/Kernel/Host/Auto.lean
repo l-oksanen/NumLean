@@ -19,9 +19,9 @@ nanoseconds), and NumLean's generic loop over four entries takes two. So the str
   vectors, `rows * cols` for `tensorGemv`, `tensorGemvNew` and `tensorGer`, `batch * i * j * k` (the number of
   multiply-adds) for `tensorGemm` and `tensorGemmNew`. The test is one comparison of machine words for a shape of
   one axis;
-* `Host.tensorRingOpsAuto thr T C`: the dispatch between **NumLean's generic instance**
+* `Host.tensorRingOpsAuto thr T C X`: the dispatch between **NumLean's generic instance**
   (`instTensorRingOpsOfArrayType`, the loops of `NumLean/Interface/Host/`) below the threshold and **the compiled
-  kernels** `Host.tensorRingOps T C` (`Host/Ring.lean`) from it on;
+  kernels** `Host.tensorRingOps T C X` (`Host/Ring.lean`) from it on;
 * `Host.tensorRingOpsAutoModel thr`: the same with the model `Host.tensorRingOpsModel` (the launches of
   `KernelOps`) in the place of the compiled kernels: what `Host.tensorRingOpsAuto` is equal to;
 * **`Host.tensorRingOpsAuto32 : TensorRingOps (Buffer Float32) Float32`** and
@@ -126,10 +126,10 @@ work of the call is below its threshold, and `big` otherwise (see the module doc
   tensorRingOpsDispatch thr instTensorRingOpsOfArrayType tensorRingOpsModel
 
 /-- **The size-aware tensor algebra of a real scalar on the host**: NumLean's generic instance below the
-thresholds `thr`, the compiled kernels `Host.tensorRingOps T C` from them on. Not an instance. -/
-@[instance_reducible, inline] def tensorRingOpsAuto (thr : Thresholds) (T : TileCodes R) (C : ChunkCodes R) :
-    TensorRingOps Rs R :=
-  tensorRingOpsDispatch thr instTensorRingOpsOfArrayType (tensorRingOps T C)
+thresholds `thr`, the compiled kernels `Host.tensorRingOps T C X` from them on. Not an instance. -/
+@[instance_reducible, inline] def tensorRingOpsAuto [Direct R] (thr : Thresholds) (T : TileCodes R)
+    (C : ChunkCodes R) (X : XCodes R) : TensorRingOps Rs R :=
+  tensorRingOpsDispatch thr instTensorRingOpsOfArrayType (tensorRingOps T C X)
 
 /-- **The thresholds of `Float32`**: the measured work below which the generic loop is faster than the compiled
 kernel, with a margin (`ai/notes/kernel_host_benchmarks.md` has the crossover table and how it was read). -/
@@ -164,12 +164,12 @@ def thresholds64 : Thresholds where
 `Host.thresholds32`, the compiled kernels from them on. Not an instance. Its rounding laws:
 `Host.Lemmas.lawfulRoundingTensorRingOpsAuto32`. -/
 @[instance_reducible] def tensorRingOpsAuto32 : TensorRingOps (Buffer Float32) Float32 :=
-  tensorRingOpsAuto thresholds32 tiles32 chunkCodes32
+  tensorRingOpsAuto thresholds32 tiles32 chunkCodes32 xcodes32
 
 /-- **The size-aware tensor algebra of `Float64` on `Buffer Float64`**: NumLean's loops below
 `Host.thresholds64`, the compiled kernels from them on. Not an instance. Its rounding laws:
 `Host.Lemmas.lawfulRoundingTensorRingOpsAuto64`. -/
 @[instance_reducible] def tensorRingOpsAuto64 : TensorRingOps (Buffer Float64) Float64 :=
-  tensorRingOpsAuto thresholds64 tiles64 chunkCodes64
+  tensorRingOpsAuto thresholds64 tiles64 chunkCodes64 xcodes64
 
 end NumLean.KernelLang.Host
