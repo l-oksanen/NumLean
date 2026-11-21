@@ -13,7 +13,11 @@ segmented reductions (`Tensor/IndirectLemmas.lean`):
 * `getElem_segmentGatherBlockMatVec`: block `s` of `xs.segmentGatherBlockMatVec map x` is the sum of
   `xs.values[k].matVecMul x[map.get k]` over the positions of segment `s` (at a commutative ring, as
   `CsrMatrix.Lemmas.getElem_blockMatVecMul`), then `getElem_segmentGatherBlockMatVec_eq_foldSegment`: it is the fold of
-  the segment in increasing position from `0`, for every `R` with `Zero`, `Add` and `Mul`, floats included.
+  the segment in increasing position from `0`, for every `R` with `Zero`, `Add` and `Mul`, floats included;
+* `getElem_scatterAddBlockMatVec`: block `i` of `xs.scatterAddBlockMatVec map scale dst` is `dst[i]` plus the sum of
+  `(transpose xs.values[k]).matVecMul scale[s]` over the positions `k` with `map.get k = i`, `s` the segment of `k` (at a
+  commutative ring), then `getElem_scatterAddBlockMatVec_eq_foldl`: it is the fold over the segments, in increasing
+  position from `dst[i]`, for every `R` with `Zero`, `Add` and `Mul`, floats included.
 -/
 
 @[expose] public section
@@ -45,6 +49,53 @@ theorem getElem_segmentGatherBlockMatVec_eq_foldSegment [Zero R] [Add R] [Mul R]
     (xs.segmentGatherBlockMatVec map x)[s] =
       xs.offsets.foldSegment s 0 fun acc k => acc + xs.values[k].matVecMul x[map.get k] :=
   Ragged.Internal.getElem_segmentGatherBlockMatVec xs map x s
+
+/-- **The scatter-add of the scaled blocks.** Block `i` of `xs.scatterAddBlockMatVec map scale dst` is `dst[i]` plus the
+sum, over the positions `k` that `map` sends to `i`, of the small product of the transposed block `xs.values[k]` with the
+block `scale[s]` of its segment `s = xs.offsets.segmentOf k`. -/
+theorem getElem_scatterAddBlockMatVec [CommRing R] (xs : Tensor.Ragged R^⟦m, n⟧ nSegments nValues)
+    (map : LookupMap nValues nd) (scale : R^⟦m⟧^[nSegments]) (dst : R^⟦n⟧^[nd]) (i : Fin nd) :
+    (xs.scatterAddBlockMatVec map scale dst)[i] =
+      dst[i] + ∑ k : Fin nValues with map.get k = i,
+        (SmallTensor.transpose xs.values[k]).matVecMul scale[xs.offsets.segmentOf k] := by
+  rw [Tensor.Ragged.scatterAddBlockMatVec, Ragged.Internal.getElem_scatterAddBlockMatVec]
+  -- every segment adds the sum of its terms: `h s k` is the term of the position `k` in the segment `s`
+  let h : Fin nSegments → Fin nValues → SmallTensor R h(n) := fun s k =>
+    if map.get k = i then (SmallTensor.transpose xs.values[k]).matVecMul scale[s] else 0
+  have hseg : ∀ (s : Fin nSegments) (acc : SmallTensor R h(n)),
+      xs.offsets.foldSegment s acc (fun acc' k =>
+          if map.get k = i then acc' + (SmallTensor.transpose xs.values[k]).matVecMul scale[s] else acc') =
+        acc + ∑ k : Fin nValues with xs.offsets.segmentOf k = s, h s k := fun s acc => by
+    rw [← Offsets.foldSegment_add_eq_add_sum xs.offsets s acc (h s)]
+    congr 1
+    funext acc' k
+    simp only [h]
+    split_ifs <;> simp
+  simp_rw [hseg]
+  rw [Fin.foldl_add_eq_add_sum nSegments (dst[i])
+    fun s => ∑ k : Fin nValues with xs.offsets.segmentOf k = s, h s k]
+  congr 1
+  -- regroup the sum over the segments and their positions into the sum over the positions
+  rw [Finset.sum_filter]
+  calc ∑ s : Fin nSegments, ∑ k : Fin nValues with xs.offsets.segmentOf k = s, h s k
+      = ∑ s : Fin nSegments, ∑ k : Fin nValues with xs.offsets.segmentOf k = s,
+          h (xs.offsets.segmentOf k) k :=
+        Finset.sum_congr rfl fun s _ => Finset.sum_congr rfl fun k hk => by
+          rw [(Finset.mem_filter.1 hk).2]
+    _ = ∑ k : Fin nValues, h (xs.offsets.segmentOf k) k :=
+        Finset.sum_fiberwise Finset.univ xs.offsets.segmentOf fun k => h (xs.offsets.segmentOf k) k
+    _ = _ := Finset.sum_congr rfl fun k _ => rfl
+
+/-- Block `i` of `scatterAddBlockMatVec` is the fold over the segments `s`, each of `foldSegment s`, of the additions of
+`(transpose xs.values[k]).matVecMul scale[s]` at the positions `k` with `map.get k = i`, in increasing position, from
+`dst[i]`, the accumulator on the left: the order of its additions, for every `R` (floats included). -/
+theorem getElem_scatterAddBlockMatVec_eq_foldl [Zero R] [Add R] [Mul R]
+    (xs : Tensor.Ragged R^⟦m, n⟧ nSegments nValues) (map : LookupMap nValues nd) (scale : R^⟦m⟧^[nSegments])
+    (dst : R^⟦n⟧^[nd]) (i : Fin nd) :
+    (xs.scatterAddBlockMatVec map scale dst)[i] =
+      Fin.foldl nSegments (fun acc s => xs.offsets.foldSegment s acc fun acc' k =>
+        if map.get k = i then acc' + (SmallTensor.transpose xs.values[k]).matVecMul scale[s] else acc') dst[i] :=
+  Ragged.Internal.getElem_scatterAddBlockMatVec xs map scale dst i
 
 end Tensor.Lemmas.Ragged
 

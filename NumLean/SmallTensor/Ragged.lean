@@ -1,6 +1,7 @@
 module
 
 public import NumLean.SmallTensor.Internal.Ragged.BlockDispatch
+public import NumLean.SmallTensor.Internal.Ragged.BlockScatterDispatch
 public import NumLean.SmallTensor.Notation
 public import NumLean.Tensor.Notation
 
@@ -13,7 +14,10 @@ and a lookup map its block column indices.
 
 * `Tensor.Ragged.segmentGatherBlockMatVec xs map x`: the segmented block product with a gathered operand, block `s`
   the sum of `xs.values[k].matVecMul x[map.get k]` over the positions `k` of segment `s` (the product of a BSR matrix
-  with a vector of blocks), fused in one pass with no gathered array.
+  with a vector of blocks), fused in one pass with no gathered array;
+* `Tensor.Ragged.scatterAddBlockMatVec xs map scale dst`: the scaled block scatter, `dst` with the small products
+  `(SmallTensor.transpose xs.values[k]).matVecMul scale[s]` added at the block `map.get k` for the positions `k` of every
+  segment `s` (the product of a vector of blocks with a BSR matrix from the left, in place when `dst` is exclusive).
 
 They are operations on `Tensor.Ragged`, but they live here and not in `Tensor/`: their blocks are `SmallTensor`s, and
 `SmallTensor/` imports `Tensor/`, so `Tensor/` cannot import `SmallTensor/`.
@@ -21,7 +25,8 @@ They are operations on `Tensor.Ragged`, but they live here and not in `Tensor/`:
 The theorems are in `SmallTensor/RaggedLemmas.lean`, in the namespace `Tensor.Lemmas.Ragged`, with the laws of the
 other segmented reductions: the segment sum of the block products at a commutative ring
 (`getElem_segmentGatherBlockMatVec`), then the fold in increasing position from `0` for every scalar, floats included
-(`getElem_segmentGatherBlockMatVec_eq_foldSegment`).
+(`getElem_segmentGatherBlockMatVec_eq_foldSegment`); likewise for the scatter (`getElem_scatterAddBlockMatVec`,
+`getElem_scatterAddBlockMatVec_eq_foldl`).
 -/
 
 @[expose] public section
@@ -55,5 +60,34 @@ as the left factor, in one pass with no gathered array. -/
   Tensor.Ragged.Internal.segmentGatherBlockMatVec xs map x
 
 end SegmentGatherBlockMatVec
+
+/-! ## A scaled block scatter along the segments (the BSR product from the left)
+
+`xs.scatterAddBlockMatVec map scale dst` is `dst` with, for the segments `s` in order and the positions `k` of each in
+order, the small product `(SmallTensor.transpose xs.values[k]).matVecMul scale[s]` added at the block `map.get k`: the
+scatter-add of the transposed blocks times the block of `scale` of their segment, the product of a vector of blocks with a
+BSR matrix from the left (`scale` the vector, `map` the block column indices, `dst` the start of the result). It adds in
+increasing position, from `dst`, with the accumulator on the left, each small product being `SmallTensor.matVecMul` of
+the transposed block, whose sums are left-associated and whose stored scalar is the left factor of every scalar product.
+A repeated block accumulates, `scale[s]` is read once per segment, and the update is in place when `dst` is exclusive. It
+is one call of `Ragged.Internal.scatterAddBlockMatVec` (`SmallTensor/Internal/Ragged/BlockScatterDispatch.lean`): one
+dispatch on the storages of the offsets and of `map`, then the segment walk with a load and a block step built at the
+shape of the caller. It is `@[inline]`, so that at a literal shape the block step is straight-line scalar code; call it at
+a literal shape. -/
+
+section ScatterAddBlockMatVec
+
+variable {R : Type} {Rs : {r : Rank} → Shape r → Type} [SmallTensorOps R Rs] {Ks : Type}
+  [ArrayType Ks R] [HasDefaultFlatRepr R Ks] {m n nSegments nValues nd : Nat}
+
+/-- The scaled block scatter: `dst` with `(SmallTensor.transpose xs.values[k]).matVecMul scale[s]` added at the block
+`map.get k`, for the segments `s` in order and the positions `k` of each in order, the accumulator on the left. A repeated
+block accumulates, and the update is in place when `dst` is exclusive. -/
+@[inline] def Tensor.Ragged.scatterAddBlockMatVec [Zero R] [Add R] [Mul R]
+    (xs : Tensor.Ragged R^⟦m, n⟧ nSegments nValues) (map : Tensor.LookupMap nValues nd)
+    (scale : R^⟦m⟧^[nSegments]) (dst : R^⟦n⟧^[nd]) : R^⟦n⟧^[nd] :=
+  Tensor.Ragged.Internal.scatterAddBlockMatVec xs map scale dst
+
+end ScatterAddBlockMatVec
 
 end NumLean

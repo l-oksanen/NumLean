@@ -6,7 +6,7 @@ public meta import NumLean.SmallTensor
 public meta import NumLean.Tensor
 
 /-!
-# `Tensor.Ragged.segmentGatherBlockMatVec`
+# `Tensor.Ragged.segmentGatherBlockMatVec` and `Tensor.Ragged.scatterAddBlockMatVec`
 
 The segmented block product with a gathered operand at `Float64`, run by its kernel (the segment walk with the block
 step built at a literal shape), bit for bit (`Float64.toBits`) against two references: its fold law
@@ -127,5 +127,107 @@ def agrees (r : Option (List UInt64 × List UInt64)) (model : List UInt64) : Boo
 
 -- An index table with an entry out of the range of `x` is not a lookup map.
 #guard bits33 offsets32 (IndexArray.ofArray #[3, 0, 1, 1, 4, 1] : IndexArray 6) == none
+
+/-! ### `scatterAddBlockMatVec`
+
+The scaled block scatter at `Float64`, run by its kernel (the segment walk with the load and the block step built at a
+literal shape, from the data of `dst`), bit for bit against its fold law
+(`Tensor.Lemmas.Ragged.getElem_scatterAddBlockMatVec_eq_foldl`) and a model on lists that knows only the order of the
+additions: the entry `b` of the block `j` is `dst[j][b]`, then for the segments `s` in increasing order and the positions
+`k` of `s` with the table entry `j`, in increasing position, `acc + ` the left-associated sum over `a` of
+`v[a, b] * scale[s][a]` (the transposed block times the block of `scale`). The same offsets and tables, at the shapes
+`h(3, 3)` and `h(2, 3)`: the block `3` is added to by two segments, the block `1` three times in one segment, the block
+`2` by none. An exclusive `dst` is updated in place. -/
+
+/-- The scalar `a` of the block `s` of `scale`, and the scalar `b` of the block `j` of `dst`. -/
+def sf (s a : Nat) : Float64 := (7 * s + a + 1).toFloat / 5
+
+def df (j b : Nat) : Float64 := (13 * j + b + 1).toFloat / 11
+
+/-- The four blocks of `scale` at `h(m)`, and the four blocks of `dst` at `h(n)`. -/
+def scale3 : Tensor (SmallTensor Float64 h(3)) (Fin 4) := Tensor.ofFn fun s => SmallTensor.ofFn1 fun a => sf s.1 a.1
+
+def scale2 : Tensor (SmallTensor Float64 h(2)) (Fin 4) := Tensor.ofFn fun s => SmallTensor.ofFn1 fun a => sf s.1 a.1
+
+def dst3 : Tensor (SmallTensor Float64 h(3)) (Fin 4) := Tensor.ofFn fun j => SmallTensor.ofFn1 fun b => df j.1 b.1
+
+/-- The scatter model: see the docstring of this section. -/
+def scatterModel (m n nd : Nat) (offsets table : List Nat) : List UInt64 :=
+  ((List.range nd).map fun j => (List.range n).map fun b =>
+    ((List.range (offsets.length - 1)).foldl (fun acc s =>
+      (List.range' offsets[s]! (offsets[s + 1]! - offsets[s]!)).foldl (fun acc' k =>
+        if table[k]! = j then
+          acc' + (List.range (m - 1)).foldl (fun t a => t + vf k (a + 1) b * sf s (a + 1)) (vf k 0 b * sf s 0)
+        else acc') acc) (df j b)).toBits).flatten
+
+def smodel33 : List UInt64 := scatterModel 3 3 4 [0, 2, 2, 6, 6] [3, 0, 1, 1, 3, 1]
+
+def smodel23 : List UInt64 := scatterModel 2 3 4 [0, 2, 2, 6, 6] [3, 0, 1, 1, 3, 1]
+
+/-- At `h(3, 3)`: the bits of the scatter (the kernel) and of its fold law, or `none` if a table is rejected. -/
+def sbits33 (offsets : IndexArray (4 + 1)) (table : IndexArray 6) : Option (List UInt64 × List UInt64) :=
+  match Tensor.Ragged.mk? values33 offsets, Tensor.LookupMap.mk? 4 table with
+  | some xs, some map =>
+    some (blockBits (xs.scatterAddBlockMatVec map scale3 dst3),
+      blockBits (Tensor.ofFn fun j => Fin.foldl 4 (fun acc s => xs.offsets.foldSegment s acc fun acc' k =>
+        if map.get k = j then acc' + (SmallTensor.transpose xs.values[k]).matVecMul scale3[s] else acc') dst3[j] :
+        Tensor (SmallTensor Float64 h(3)) (Fin 4)))
+  | _, _ => none
+
+/-- At `h(2, 3)`, as `sbits33`: the blocks of `scale` are `h(2)`. -/
+def sbits23 (offsets : IndexArray (4 + 1)) (table : IndexArray 6) : Option (List UInt64 × List UInt64) :=
+  match Tensor.Ragged.mk? values23 offsets, Tensor.LookupMap.mk? 4 table with
+  | some xs, some map =>
+    some (blockBits (xs.scatterAddBlockMatVec map scale2 dst3),
+      blockBits (Tensor.ofFn fun j => Fin.foldl 4 (fun acc s => xs.offsets.foldSegment s acc fun acc' k =>
+        if map.get k = j then acc' + (SmallTensor.transpose xs.values[k]).matVecMul scale2[s] else acc') dst3[j] :
+        Tensor (SmallTensor Float64 h(3)) (Fin 4)))
+  | _, _ => none
+
+-- `h(3, 3)`, every pair of storages of the offsets and of the index table.
+#guard agrees (sbits33 offsets32 table32) smodel33
+#guard agrees (sbits33 offsets32 table64) smodel33
+#guard agrees (sbits33 offsets32 tableArray) smodel33
+#guard agrees (sbits33 offsets64 table32) smodel33
+#guard agrees (sbits33 offsets64 table64) smodel33
+#guard agrees (sbits33 offsets64 tableArray) smodel33
+#guard agrees (sbits33 offsetsArray table32) smodel33
+#guard agrees (sbits33 offsetsArray table64) smodel33
+#guard agrees (sbits33 offsetsArray tableArray) smodel33
+
+-- `h(2, 3)`, every pair of storages.
+#guard agrees (sbits23 offsets32 table32) smodel23
+#guard agrees (sbits23 offsets32 table64) smodel23
+#guard agrees (sbits23 offsets32 tableArray) smodel23
+#guard agrees (sbits23 offsets64 table32) smodel23
+#guard agrees (sbits23 offsets64 table64) smodel23
+#guard agrees (sbits23 offsets64 tableArray) smodel23
+#guard agrees (sbits23 offsetsArray table32) smodel23
+#guard agrees (sbits23 offsetsArray table64) smodel23
+#guard agrees (sbits23 offsetsArray tableArray) smodel23
+
+-- The block `2` is no entry of the table: it is `dst[2]`, unchanged (the components `6` to `8` at `h(3, 3)`).
+#guard smodel33.length == 12 && (smodel33.drop 6).take 3 == (List.range 3).map fun b => (df 2 b).toBits
+
+-- An index table with an entry out of the range of `dst` is not a lookup map.
+#guard sbits33 offsets32 (IndexArray.ofArray #[3, 0, 1, 1, 4, 1] : IndexArray 6) == none
+
+/-- The scatter into an exclusive `dst` reuses its data, whatever the widths of the offsets and of the table. `dst` is
+built at run time, so that it is not a shared constant, and read once, by the call. -/
+unsafe def inPlace (what : String) (offsets : IndexArray (4 + 1)) (table : IndexArray 6) : IO Unit := do
+  let seed := (← IO.monoNanosNow) % 2
+  match Tensor.Ragged.mk? values33 offsets, Tensor.LookupMap.mk? 4 table with
+  | some xs, some map =>
+    let dst : Tensor (SmallTensor Float64 h(3)) (Fin 4) :=
+      Tensor.ofFn fun j => SmallTensor.ofFn1 fun b => df j.1 b.1 + seed.toFloat
+    let before := ptrAddrUnsafe dst.data
+    let out := xs.scatterAddBlockMatVec map scale3 dst
+    unless before == ptrAddrUnsafe out.data do
+      throw (IO.userError s!"scatterAddBlockMatVec did not update an exclusive dst in place: {what}")
+  | _, _ => throw (IO.userError s!"scatterAddBlockMatVec in place: rejected: {what}")
+
+#eval inPlace "32-bit words" offsets32 table32
+#eval inPlace "64-bit words" offsets64 table64
+#eval inPlace "ofArray" offsetsArray tableArray
 
 end Tests.RaggedBlock
