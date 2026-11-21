@@ -32,10 +32,10 @@ error: kernel_extern: expected a `Kernel`, a `StoreKernel` or an `ElemKernel`, g
 attribute [kernel_extern] three
 
 /--
-error: kernel_extern: the integers of `NumLean.Tests.KernelLang.Codegen.zooInt` have no bound (`Kernel.bound` is `none`: see `Machine/Bound.lean` for what the analysis does not bound), so no launch of it could run the C.
+error: kernel_extern: the integers of `NumLean.Tests.KernelLang.Codegen.ivecOps` have no bound (`Kernel.bound` is `none`: see `Machine/Bound.lean` for what the analysis does not bound), so no launch of it could run the C.
 -/
 #guard_msgs in
-attribute [kernel_extern] zooInt
+attribute [kernel_extern] ivecOps
 
 /-- A family. -/
 def fam (r : Nat) : StoreKernel := axpyN r

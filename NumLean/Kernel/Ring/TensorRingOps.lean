@@ -65,8 +65,9 @@ def reduceGroups (n : Nat) : Nat := max 1 (min 64 (n / 2 ^ 14))
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- A tensor of zeros: what a launch stores into. -/
-def zeros (m : Nat) : R^[m] := Tensor.ofFn fun _ => 0
+/-- A tensor of zeros: what a launch stores into. One fill of the storage (`Tensor.replicate`), not a store per
+entry. -/
+def zeros (m : Nat) : R^[m] := Tensor.replicate 0
 
 /-- **The tensor algebra interface of a real scalar, by kernels**: every method is the operation of
 `NumLean/Kernel/Ops/` with the same arguments (the table of the module docstring). The conjugation flags are
