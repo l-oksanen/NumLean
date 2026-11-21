@@ -17,10 +17,11 @@
        doubles is allocated at every pass. The checksum is out[t % n] + out[n / 2] + out[n - 1] (the token t).
      scatterAdd_u32, scatterAdd_u64: a zeroed output of n doubles, allocated at every pass, then
        out[idx[k]] += v[k] for k = 0, 1, ... in order; the same checksum.
-     bucket_u64: a counting sort of the 64-bit keys below 4096 that produces the permutation (sorted position to
-       source position), its inverse and the offsets of the buckets, all of 64-bit entries and allocated at every
-       pass: a count per key, the prefix sum, a pass over the keys in order that places each at the cursor of its
-       bucket. The checksum is perm[t % n] + perm[n / 2] as a double.
+     bucket_u32, bucket_u64: a counting sort of the 32-bit, resp. 64-bit keys below 4096 that produces the
+       permutation (sorted position to source position), its inverse and the offsets of the buckets, all of 64-bit
+       entries (for both widths of the keys) and allocated at every pass: a count per key, the prefix sum, a pass
+       over the keys in order that places each at the cursor of its bucket. The checksum is perm[t % n] + perm[n / 2]
+       as a double, the same for both.
      radixSort_u32, radixSort_u64: an LSD radix sort of the keys below 2^32 that produces the permutation (sorted
        position to source position) in entries of the width of the keys, allocated at every pass. The digit plan is
        that of `Tensor.Internal.sortPlan`: one pass of `bits(bound)` bits when `bound <= max (2 n) 2^16`, otherwise
@@ -36,7 +37,7 @@
 #define KEY_BOUND (1ULL << 32)
 
 static unsigned long N;
-static uint32_t *POS32, *KEYS32;
+static uint32_t *POS32, *KEYS32, *BUCKET_KEYS32;
 static uint64_t *POS64, *KEYS64, *BUCKET_KEYS;
 static double *VALUES, *SOURCE;
 
@@ -141,24 +142,28 @@ DEFINE_RADIX(u32, uint32_t)
 DEFINE_RADIX(u64, uint64_t)
 
 /* The counting sort of the keys below 4096: the permutation, its inverse and the offsets of the buckets. */
-NOINLINE static double bucket_u64(const uint64_t *keys, uint64_t t) {
-  uint64_t *perm = malloc(N * sizeof(uint64_t));
-  uint64_t *inverse = malloc(N * sizeof(uint64_t));
-  uint64_t *offsets = malloc((N_BUCKETS + 1) * sizeof(uint64_t));
-  uint64_t *cursor = malloc(N_BUCKETS * sizeof(uint64_t));
-  for (unsigned long b = 0; b <= N_BUCKETS; b++) offsets[b] = 0;
-  for (unsigned long k = 0; k < N; k++) offsets[keys[k] + 1]++;
-  for (unsigned long b = 0; b < N_BUCKETS; b++) offsets[b + 1] += offsets[b];
-  for (unsigned long b = 0; b < N_BUCKETS; b++) cursor[b] = offsets[b];
-  for (unsigned long k = 0; k < N; k++) {
-    uint64_t pos = cursor[keys[k]]++;
-    perm[pos] = k;
-    inverse[k] = pos;
+#define DEFINE_BUCKET(NAME, KEY)                                                                 \
+  NOINLINE static double NAME(const KEY *keys, uint64_t t) {                                    \
+    uint64_t *perm = malloc(N * sizeof(uint64_t));                                               \
+    uint64_t *inverse = malloc(N * sizeof(uint64_t));                                            \
+    uint64_t *offsets = malloc((N_BUCKETS + 1) * sizeof(uint64_t));                              \
+    uint64_t *cursor = malloc(N_BUCKETS * sizeof(uint64_t));                                     \
+    for (unsigned long b = 0; b <= N_BUCKETS; b++) offsets[b] = 0;                               \
+    for (unsigned long k = 0; k < N; k++) offsets[keys[k] + 1]++;                                \
+    for (unsigned long b = 0; b < N_BUCKETS; b++) offsets[b + 1] += offsets[b];                  \
+    for (unsigned long b = 0; b < N_BUCKETS; b++) cursor[b] = offsets[b];                        \
+    for (unsigned long k = 0; k < N; k++) {                                                      \
+      uint64_t pos = cursor[keys[k]]++;                                                          \
+      perm[pos] = k;                                                                             \
+      inverse[k] = pos;                                                                          \
+    }                                                                                            \
+    double r = (double)(perm[t % N] + perm[N / 2]);                                             \
+    free(perm); free(inverse); free(offsets); free(cursor);                                      \
+    return r;                                                                                    \
   }
-  double r = (double)(perm[t % N] + perm[N / 2]);
-  free(perm); free(inverse); free(offsets); free(cursor);
-  return r;
-}
+
+DEFINE_BUCKET(bucket_u32, uint32_t)
+DEFINE_BUCKET(bucket_u64, uint64_t)
 
 static int is_arg(const char *s, const char *want) {
   while (*s && *s == *want) { s++; want++; }
@@ -197,9 +202,10 @@ int main(int argc, char **argv) {
   KEYS32 = malloc(N * sizeof(uint32_t));
   KEYS64 = malloc(N * sizeof(uint64_t));
   BUCKET_KEYS = malloc(N * sizeof(uint64_t));
+  BUCKET_KEYS32 = malloc(N * sizeof(uint32_t));
   VALUES = malloc(N * sizeof(double));
   SOURCE = malloc(N * sizeof(double));
-  if (!(POS32 && POS64 && KEYS32 && KEYS64 && BUCKET_KEYS && VALUES && SOURCE)) {
+  if (!(POS32 && POS64 && KEYS32 && KEYS64 && BUCKET_KEYS && BUCKET_KEYS32 && VALUES && SOURCE)) {
     dprintf(2, "indirect: out of memory\n");
     return 2;
   }
@@ -216,6 +222,7 @@ int main(int argc, char **argv) {
     KEYS32[k] = (uint32_t)key;
     KEYS64[k] = key;
     BUCKET_KEYS[k] = key % N_BUCKETS;
+    BUCKET_KEYS32[k] = (uint32_t)(key % N_BUCKETS);
   }
   /* The source of the gather is the stream of values, the values of the scatter-add are the same stream
      rotated by N / 2 (the Lean side's `xs` and `vs`). */
@@ -229,9 +236,10 @@ int main(int argc, char **argv) {
   MEASURE("gather_u64", gather_u64(POS64, t));
   MEASURE("scatterAdd_u32", scatter_add_u32(POS32, t));
   MEASURE("scatterAdd_u64", scatter_add_u64(POS64, t));
+  MEASURE("bucket_u32", bucket_u32(BUCKET_KEYS32, t));
   MEASURE("bucket_u64", bucket_u64(BUCKET_KEYS, t));
   MEASURE("radixSort_u32", radix_sort_u32(KEYS32, t));
   MEASURE("radixSort_u64", radix_sort_u64(KEYS64, t));
-  free(POS32); free(POS64); free(KEYS32); free(KEYS64); free(BUCKET_KEYS); free(VALUES); free(SOURCE);
+  free(POS32); free(POS64); free(KEYS32); free(KEYS64); free(BUCKET_KEYS); free(BUCKET_KEYS32); free(VALUES); free(SOURCE);
   return 0;
 }

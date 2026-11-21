@@ -271,10 +271,13 @@ The compiled range test `IndexArray.isBounded` (one pass over the keys), then th
 certificate is checked at run time. -/
 def bucket? (nBuckets : Nat) (keys : IndexArray n) : Option (Bucketed nBuckets n) :=
   if h : keys.Bounded nBuckets then
+    -- the counting sort runs once: the three tables are read from one result
+    let tables := Internal.bucketTables nBuckets keys h
     some { keys
-           permutation := (Internal.bucketTables nBuckets keys h).1
-           inverse := (Internal.bucketTables nBuckets keys h).2.1
-           offsets := Bucketed.bucketTablesOffsets nBuckets keys h
+           permutation := tables.1
+           inverse := tables.2.1
+           offsets := ⟨tables.2.2, Bucketed.offsetsValid_bucketTables nBuckets keys h,
+             Bucketed.getElem_bucketTables_last nBuckets keys h⟩
            valid := Bucketed.certificate_bucketTables nBuckets keys h }
   else
     none

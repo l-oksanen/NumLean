@@ -6,10 +6,10 @@
 #   scatterAdd_u32, scatterAdd_u64    `CooTensor.toDense` of 2^20 values at the positions of an `IndexArray` of 32-bit
 #                                     and of 64-bit words (the scatter-add into zeros), against `out[idx[k]] += v[k]`
 #                                     in order.
-#   bucket_u64                        `Tensor.bucket?` of 64-bit keys below 4096 against a counting sort that produces
-#                                     the permutation, its inverse and the offsets.
+#   bucket_u32, bucket_u64            `Tensor.bucket?` of 32-bit and of 64-bit keys below 4096 against a counting sort that
+#                                     produces the permutation, its inverse and the offsets.
 #   radixSort_u32, radixSort_u64      the stable radix sort of keys below 2^32 (two passes of 16 bits) in 32-bit and in
-#                                     64-bit words (`Tensor.Internal.radixSortAt?`, `Tensor.radixSort?`), against an LSD
+#                                     64-bit words (`Tensor.radixSort?`), against an LSD
 #                                     radix sort with the same digits.
 #
 # usage: scripts/bench_indirect.sh [c_baseline.sh options, e.g. --rounds 8 --cpu 11]

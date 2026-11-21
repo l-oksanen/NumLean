@@ -4,7 +4,7 @@ import NumLean
 # Benchmark of the kernels that read or write through a table of indices, against C loops
 
 The gather `xs[idx[k]]`, the scatter-add of values at the positions `idx[k]`, the bucketing of keys and the radix sort
-of keys, each with the index table or the keys in 32-bit and in 64-bit words, against the plain C loops of
+of keys, each with the index table or the keys in 32-bit and in 64-bit words (8 kernels), against the plain C loops of
 `Benchmarks/CBaseline/indirect.c`, which builds the same tables from the same generators. The budget is in
 `Benchmarks/CBaseline/indirect.budget`.
 
@@ -26,9 +26,10 @@ Kernel names and what they time, `n` being `N` (the number of entries, keys or p
   (`IndexArray.ofFn` with a bound `2^31`), resp. of 64-bit words (`IndexArray.ofBuffer` of a `Buffer UInt64`);
 * `scatterAdd_u32`, `scatterAdd_u64`: `Tensor.scatterAdd (Tensor.replicate 0) map src`, the scatter-add of `N` values
   at the positions of the lookup map of 32-bit, resp. 64-bit words, into a tensor of zeros;
-* `bucket_u64`: `Tensor.bucket?` of the keys in a `Buffer UInt64`, wrapped by `IndexArray.ofBuffer`;
-* `radixSort_u32`: `Tensor.Internal.radixSortAt?` of the keys in a `Buffer UInt32`;
-* `radixSort_u64`: `Tensor.radixSort?` of the keys in a `Buffer UInt64`, wrapped by `IndexArray.ofBuffer`.
+* `bucket_u32`, `bucket_u64`: `Tensor.bucket?` of the keys in a `Buffer UInt32`, resp. a `Buffer UInt64`, wrapped by
+  `IndexArray.ofBuffer` (no copy);
+* `radixSort_u32`, `radixSort_u64`: `Tensor.radixSort?` of the keys in a `Buffer UInt32`, resp. a `Buffer UInt64`,
+  wrapped by `IndexArray.ofBuffer`.
 
 Each has one untimed pass (token 0), then `runs` timed passes of a `@[noinline]` function that computes the whole
 result and returns a checksum (a few entries of the result, one of them chosen by the token), so that nothing is
@@ -80,6 +81,7 @@ structure Raw where
   keys32 : Buffer UInt32
   keys64 : Buffer UInt64
   bucketKeys : Buffer UInt64
+  bucketKeys32 : Buffer UInt32
 
 /-- The tables of size `n`. -/
 def Raw.make (n : Nat) : Raw := Id.run do
@@ -89,6 +91,7 @@ def Raw.make (n : Nat) : Raw := Id.run do
   let mut k32 : Buffer UInt32 := Buffer.emptyWithCapacity n
   let mut k64 : Buffer UInt64 := Buffer.emptyWithCapacity n
   let mut bk : Buffer UInt64 := Buffer.emptyWithCapacity n
+  let mut bk32 : Buffer UInt32 := Buffer.emptyWithCapacity n
   let mut sp := seedPositions
   let mut sv := seedValues
   let mut sk := seedKeys
@@ -104,8 +107,9 @@ def Raw.make (n : Nat) : Raw := Id.run do
     k32 := k32.push key.toUInt32
     k64 := k64.push key
     bk := bk.push (key % nBuckets.toUInt64)
+    bk32 := bk32.push (key % nBuckets.toUInt64).toUInt32
   return { n, positions32 := p32, positions64 := p64, values := vs, keys32 := k32, keys64 := k64,
-           bucketKeys := bk }
+           bucketKeys := bk, bucketKeys32 := bk32 }
 
 /-! ### Input helpers and consumers of the results (the only code that names the index storage) -/
 
@@ -156,15 +160,20 @@ def checksum {m : Nat} (ys : Float^[m]) (t : Nat) : Float :=
   | some b => pure (Float.ofNat (permutationAt b (t % keys.size) + permutationAt b (keys.size / 2)))
   | none => throw <| IO.userError "indirect bench: bucket? rejected the keys"
 
+@[noinline] def bucketU32 (keys : Buffer UInt32) (t : Nat) : IO Float :=
+  match Tensor.bucket? nBuckets (IndexArray.ofBuffer keys rfl) with
+  | some b => pure (Float.ofNat (permutationAt b (t % keys.size) + permutationAt b (keys.size / 2)))
+  | none => throw <| IO.userError "indirect bench: bucket? rejected the keys"
+
 @[noinline] def radixSortU64 (keys : Buffer UInt64) (t : Nat) : IO Float :=
   match Tensor.radixSort? keyBound (IndexArray.ofBuffer keys rfl) with
   | some p => pure (Float.ofNat (lookupAt p (t % keys.size) + lookupAt p (keys.size / 2)))
   | none => throw <| IO.userError "indirect bench: radixSort? rejected the keys"
 
 @[noinline] def radixSortU32 (keys : Buffer UInt32) (t : Nat) : IO Float :=
-  match Tensor.Internal.radixSortAt? (ι := UInt32) (n := keys.size) keys rfl keyBound with
+  match Tensor.radixSort? keyBound (IndexArray.ofBuffer keys rfl) with
   | some p => pure (Float.ofNat (lookupAt p (t % keys.size) + lookupAt p (keys.size / 2)))
-  | none => throw <| IO.userError "indirect bench: radixSortAt? rejected the keys"
+  | none => throw <| IO.userError "indirect bench: radixSort? rejected the keys"
 
 /-! ### Harness -/
 
@@ -205,6 +214,7 @@ def run (args : List String) : IO Unit := do
     ⟨"gather_u64", gather xs map64⟩,
     ⟨"scatterAdd_u32", scatterAdd map32 vs⟩,
     ⟨"scatterAdd_u64", scatterAdd map64 vs⟩,
+    ⟨"bucket_u32", bucketU32 r.bucketKeys32⟩,
     ⟨"bucket_u64", bucketU64 r.bucketKeys⟩,
     ⟨"radixSort_u32", radixSortU32 r.keys32⟩,
     ⟨"radixSort_u64", radixSortU64 r.keys64⟩]
