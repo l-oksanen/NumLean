@@ -12,12 +12,12 @@ public import Tests.Tensor.CompressedPatternRun
 `-0.0`, the infinities and the payloads of NaN are distinguished):
 
 * the segmented reduction with a gathered operand (`Tensor/Internal/Ragged/DotKernels.lean`), the compiled code of
-  `CsrMatrix.matVecMul` and `CscMatrix.vecMatMul` (`Tensor.Ragged.segmentGatherDot`), against its formula
+  `SparseMatrix.matVecMul` by rows and `SparseMatrix.vecMatMul` by columns (`Tensor.Ragged.segmentGatherDot`), against its formula
   `Tensor.Ragged.Internal.segmentGatherDotFormula`, and against a model that adds `v * x[j]` over the
   stored entries of each segment, in stored order, from `0`. `kernelRuns` runs `segmentGatherDotKernel` on the
   storages of the layout and checks that it gives `some`, so the products are not the formula against itself;
 * the scaled scatter-add (`Tensor/Internal/Ragged/ScatterKernels.lean`), the compiled code of
-  `CscMatrix.matVecMul` and `CsrMatrix.vecMatMul` (`Tensor.Ragged.scatterAddScaled` into a zero tensor), against its
+  `SparseMatrix.vecMatMul` by rows and `SparseMatrix.matVecMul` by columns (`Tensor.Ragged.scatterAddScaled` into a zero tensor), against its
   formula `Tensor.Ragged.Internal.scatterAddScaledFormula`, and against a model that adds
   `v * y[o]` over the stored entries of each inner index, in increasing stored position, from `0`
   (several segments store the same inner index, so an output entry receives several additions).
@@ -25,8 +25,8 @@ public import Tests.Tensor.CompressedPatternRun
   `SegmentFit` holds;
 
 * the two kernels of the products with a dense matrix (`Tensor/Internal/Ragged/RowsKernels.lean`, with `nL` in
-  `{0, 1, 3}` columns), the compiled code of `CsrMatrix.matMul` (`Tensor.Ragged.segmentGatherRowsDot`) and
-  `CscMatrix.matMul` (`Tensor.Ragged.scatterAddScaledRows`), against the formulas `segmentGatherRowsDotFormula`
+  `{0, 1, 3}` columns), the compiled code of `SparseMatrix.matMul` by rows (`Tensor.Ragged.segmentGatherRowsDot`) and
+  by columns (`Tensor.Ragged.scatterAddScaledRows`), against the formulas `segmentGatherRowsDotFormula`
   and `scatterAddScaledRowsFormula`, and against the models of the matrix-vector products at every column of `B`.
   `gatherRowsKernelRuns` runs `segmentGatherRowsKernel` on the storages of the layout and checks that it gives
   `some`, and `scatterRowsKernelRuns` checks `SegmentRowsFit`.
@@ -34,7 +34,7 @@ public import Tests.Tensor.CompressedPatternRun
 The patterns have empty segments, one full segment, `nnz = 0`, no segment (`nOuter = 0`) and no inner
 index, and pseudo-random segments; the pointers and the indices are in each of the three storages
 independently (`IndexArray.ofFn` at the bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`, checked through
-`unsafeStorage`), and the matrices are built with `CsrMatrix.mk?` and `CscMatrix.mk?`. The
+`unsafeStorage`), and the matrices are built with `SparseMatrix.mk?` at `CsrMatrix` and at `CscMatrix`. The
 values and the vectors mix small fractions with `-0.0`, `0.0`, `±inf`, NaN with payloads (quiet and
 signalling) and huge numbers. The kernels must apply (`kernelRuns`, `scatterKernelRuns`, `gatherRowsKernelRuns` and
 `scatterRowsKernelRuns` hold) on all of them (on a 64-bit platform), so that the comparison is not the formula
@@ -148,8 +148,8 @@ unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed 
   let y : Tensor Float64 (Fin nOuter) := Tensor.ofFn fun o => valueAt (seed + 11) o.1
   let wantScatter :=
     (modelScatter ptrs inds nInner (valueAt seed) (valueAt (seed + 11))).map (·.toBits)
-  match (CsrMatrix.mk? ptr ind vals : Option (CsrMatrix Float64 (Fin nOuter) (Fin nInner))),
-      (CscMatrix.mk? ptr ind vals : Option (CscMatrix Float64 (Fin nInner) (Fin nOuter))) with
+  match (SparseMatrix.mk? ptr ind vals : Option (CsrMatrix Float64 (Fin nOuter) (Fin nInner))),
+      (SparseMatrix.mk? ptr ind vals : Option (CscMatrix Float64 (Fin nInner) (Fin nOuter))) with
   | some A, some B =>
     -- CSR: the segments are the rows, `A *ᵥ x`
     check (width A.pointers.table == expectedWidth pb && width A.indices.table == expectedWidth ib)

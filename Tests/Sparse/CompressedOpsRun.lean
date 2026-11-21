@@ -5,7 +5,7 @@ public import NumLean
 public import Tests.Storage.IndexArrayRun
 public import Tests.Tensor.CompressedPatternRun
 public import Tests.Sparse.SparseVectorRun
-public import Tests.Sparse.CsrMatrixRun
+public import Tests.Sparse.SparseMatrixRun
 
 @[expose] public section
 
@@ -21,7 +21,7 @@ is not formed at an entry that is not stored). -/
 
 namespace NumLean.Tests.CompressedOps
 
-open NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern NumLean.Tests.CsrMatrix
+open NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern NumLean.Tests.SparseMatrix
 
 /-- The bits of the entries of a tensor over `Fin n`. -/
 def bitsOf {n : Nat} (t : Tensor Float64 (Fin n)) : List UInt64 :=
@@ -36,7 +36,7 @@ structure Access where
 
 /-- The access to a CSR matrix with `nSeg` rows and `nInner` columns. -/
 def accessCsr {nSeg nInner : Nat} (A : CsrMatrix Float64 (Fin nSeg) (Fin nInner)) (small : Bool) : Access :=
-  let d := if small then some (CsrMatrix.toDense A) else none
+  let d := if small then some (SparseMatrix.toDense A) else none
   ⟨A.nnz, bitsOf A.values, fun o n =>
     match d with
     | some d => if ho : o < nSeg then (if hn : n < nInner then (d[((⟨o, ho⟩ : Fin nSeg), (⟨n, hn⟩ : Fin nInner))]).toBits else 0) else 0
@@ -44,7 +44,7 @@ def accessCsr {nSeg nInner : Nat} (A : CsrMatrix Float64 (Fin nSeg) (Fin nInner)
 
 /-- The access to a CSC matrix with `nInner` rows and `nSeg` columns. -/
 def accessCsc {nSeg nInner : Nat} (A : CscMatrix Float64 (Fin nInner) (Fin nSeg)) (small : Bool) : Access :=
-  let d := if small then some (CscMatrix.toDense A) else none
+  let d := if small then some (SparseMatrix.toDense A) else none
   ⟨A.nnz, bitsOf A.values, fun o n =>
     match d with
     | some d => if ho : o < nSeg then (if hn : n < nInner then (d[((⟨n, hn⟩ : Fin nInner), (⟨o, ho⟩ : Fin nSeg))]).toBits else 0) else 0
@@ -101,10 +101,10 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) (small
   let values2 : Tensor Float64 (Fin c.offsets.length) :=
     Tensor.ofFn fun k => Tests.SparseVector.value (seed + 7) k.1
   let tag := s!"{c.name}, pointers {pb}, indices {ib}, small {small}, seed {seed}"
-  match (CsrMatrix.mk? ptr ind values1 : Option (CsrMatrix Float64 (Fin nSeg) (Fin nInner))),
-      (CsrMatrix.mk? ptr ind values2 : Option (CsrMatrix Float64 (Fin nSeg) (Fin nInner))),
-      (CscMatrix.mk? ptr ind values1 : Option (CscMatrix Float64 (Fin nInner) (Fin nSeg))),
-      (CscMatrix.mk? ptr ind values2 : Option (CscMatrix Float64 (Fin nInner) (Fin nSeg))) with
+  match (SparseMatrix.mk? ptr ind values1 : Option (CsrMatrix Float64 (Fin nSeg) (Fin nInner))),
+      (SparseMatrix.mk? ptr ind values2 : Option (CsrMatrix Float64 (Fin nSeg) (Fin nInner))),
+      (SparseMatrix.mk? ptr ind values1 : Option (CscMatrix Float64 (Fin nInner) (Fin nSeg))),
+      (SparseMatrix.mk? ptr ind values2 : Option (CscMatrix Float64 (Fin nInner) (Fin nSeg))) with
   | some A, some B, some A', some B' =>
     check c.valid s!"mk? accepted an invalid matrix ({tag})"
     -- the pattern is kept by the operations and the twin has the same pattern

@@ -9,7 +9,7 @@ public import Tests.Sparse.SparseVectorRun
 public section
 
 /-! Run-time tests of the raw access to the arrays of `CsrMatrix` and `CscMatrix` for foreign code
-(`CsrMatrix.pointersBuffer`, `indicesBuffer`, `valuesData` and `ofBuffers`, in `Sparse/CsrMatrix.lean` and `Sparse/CscMatrix.lean`), with a C function that reads them through a struct with the field layout of
+(`SparseMatrix.pointersBuffer`, `indicesBuffer`, `valuesData` and `ofBuffers`, in `Sparse/SparseMatrix.lean`), with a C function that reads them through a struct with the field layout of
 CSparse's `cs`: `nzmax, m, n, p, i, x, nz` with `int32_t` words for `cs_di` and `int64_t` for `cs_dl`
 (no SuiteSparse is linked). The function fills the struct with the pointers of the buffers, copying
 nothing, `nz = -1` for compressed columns, runs the loop of `cs_gaxpy` (`y[Ai[p]] += Ax[p] * x[j]`) into a
@@ -129,15 +129,15 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO U
     (fun _ => Nat.mod_lt _ hib)
   let values := valuesOf seed c.offsets.length
   let tag := s!"{c.name}, pointers {pb}, indices {ib}, seed {seed}"
-  match (CscMatrix.mk? ptr ind values : Option (CscMatrix Float64 (Fin 8) (Fin nSeg))),
-      (CsrMatrix.mk? ptr ind values : Option (CsrMatrix Float64 (Fin nSeg) (Fin 8))) with
+  match (SparseMatrix.mk? ptr ind values : Option (CscMatrix Float64 (Fin 8) (Fin nSeg))),
+      (SparseMatrix.mk? ptr ind values : Option (CsrMatrix Float64 (Fin nSeg) (Fin 8))) with
   | some A, some R =>
     check c.valid s!"mk? accepted an invalid matrix ({tag})"
-    let d := CscMatrix.toDense A
+    let d := SparseMatrix.toDense A
     let entryCsc : Nat → Nat → Float64 := fun r k =>
       if hr : r < 8 then (if hk : k < nSeg then d[((⟨r, hr⟩ : Fin 8), (⟨k, hk⟩ : Fin nSeg))] else 0.0) else 0.0
     checkRaw s!"CSC, {tag}" A.pattern A.valuesData entryCsc
-    let dr := CsrMatrix.toDense R
+    let dr := SparseMatrix.toDense R
     -- the `cs` of the transpose: its row `r` is the column `r` of `R`, its column `k` the row `k`
     let entryCsr : Nat → Nat → Float64 := fun r k =>
       if hr : r < 8 then (if hk : k < nSeg then dr[((⟨k, hk⟩ : Fin nSeg), (⟨r, hr⟩ : Fin 8))] else 0.0) else 0.0
@@ -147,7 +147,7 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO U
       if hi : 8 ≤ 2 ^ 31 then
         check (words32 (A.pointersBuffer UInt32 h) A.pointers.table.toList && words32 (A.indicesBuffer UInt32 hi) A.indices.table.toList)
           s!"CSC buffers ({tag})"
-        match (CscMatrix.ofBuffers (I := Fin 8) (J := Fin nSeg) (A.pointersBuffer UInt32 h)
+        match (SparseMatrix.ofBuffers (I := Fin 8) (J := Fin nSeg) (A.pointersBuffer UInt32 h)
           (CompressedPattern.Lemmas.size_pointersBuffer A.pattern h) (A.indicesBuffer UInt32 hi)
           (CompressedPattern.Lemmas.size_indicesBuffer A.pattern hi) A.values) with
         | some B =>
@@ -156,7 +156,7 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO U
         | none => throw (IO.userError s!"CompressedRaw test failed: CSC ofBuffers (32-bit) ({tag})")
     if hR : R.nnz < 2 ^ 31 then
       if hi : 8 ≤ 2 ^ 31 then
-        match (CsrMatrix.ofBuffers (I := Fin nSeg) (J := Fin 8) (R.pointersBuffer UInt32 hR)
+        match (SparseMatrix.ofBuffers (I := Fin nSeg) (J := Fin 8) (R.pointersBuffer UInt32 hR)
           (CompressedPattern.Lemmas.size_pointersBuffer R.pattern hR) (R.indicesBuffer UInt32 hi)
           (CompressedPattern.Lemmas.size_indicesBuffer R.pattern hi) R.values) with
         | some B =>

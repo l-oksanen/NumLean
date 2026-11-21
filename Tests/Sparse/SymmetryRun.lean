@@ -6,7 +6,7 @@ public import Tests.Storage.IndexArrayRun
 public import Tests.Sparse.ProductKernelsRun
 public import Tests.Tensor.CompressedPatternRun
 public import Tests.Sparse.SparseVectorRun
-public import Tests.Sparse.CsrMatrixRun
+public import Tests.Sparse.SparseMatrixRun
 public import Tests.Sparse.DiagonalRun
 
 @[expose] public section
@@ -23,33 +23,33 @@ the indices, and from `toCsc`. The kernel applies (`isSome`) on every layout. -/
 namespace NumLean.Tests.Symmetry
 
 -- the definitions are the folds, and compiled code runs the kernels
-example : @CsrMatrix.isSymmetric = @CsrMatrix.isSymmetricImpl := CsrMatrix.Lemmas.isSymmetric_eq_isSymmetricImpl
-example : @CscMatrix.isSymmetric = @CscMatrix.isSymmetricImpl := CscMatrix.Lemmas.isSymmetric_eq_isSymmetricImpl
-example : @CsrMatrix.symmetryDefect = @CsrMatrix.symmetryDefectImpl :=
-  CsrMatrix.Lemmas.symmetryDefect_eq_symmetryDefectImpl
-example : @CscMatrix.symmetryDefect = @CscMatrix.symmetryDefectImpl :=
-  CscMatrix.Lemmas.symmetryDefect_eq_symmetryDefectImpl
+example : @SparseMatrix.isSymmetric = @SparseMatrix.isSymmetricImpl := SparseMatrix.Lemmas.isSymmetric_eq_isSymmetricImpl
+example : @SparseMatrix.isSymmetric = @SparseMatrix.isSymmetricImpl := SparseMatrix.Lemmas.isSymmetric_eq_isSymmetricImpl
+example : @SparseMatrix.symmetryDefect = @SparseMatrix.symmetryDefectImpl :=
+  SparseMatrix.Lemmas.symmetryDefect_eq_symmetryDefectImpl
+example : @SparseMatrix.symmetryDefect = @SparseMatrix.symmetryDefectImpl :=
+  SparseMatrix.Lemmas.symmetryDefect_eq_symmetryDefectImpl
 
 -- the textbook laws: the check decides `IsSymmetric`, the defect is the sup norm of `A[i, j] - A[j, i]` over `ℝ`
 example (A : CsrMatrix ℝ (Fin 3) (Fin 3)) : A.isSymmetric = true ↔ A.IsSymmetric :=
-  CsrMatrix.Lemmas.isSymmetric_eq_true_iff A
+  SparseMatrix.Lemmas.isSymmetric_eq_true_iff A
 example (A : CscMatrix ℝ (Fin 3) (Fin 3)) : A.isSymmetric = true ↔ A.IsSymmetric :=
-  CscMatrix.Lemmas.isSymmetric_eq_true_iff A
+  SparseMatrix.Lemmas.isSymmetric_eq_true_iff A
 example (A : CsrMatrix ℝ (Fin 3) (Fin 3)) :
     toReal A.symmetryDefect = ‖fun ij : Fin 3 × Fin 3 => toReal (A[ij.1, ij.2]) - toReal (A[ij.2, ij.1])‖ :=
-  CsrMatrix.Lemmas.symmetryDefect_eq_norm A
+  SparseMatrix.Lemmas.symmetryDefect_eq_norm A
 example (A : CscMatrix ℝ (Fin 3) (Fin 3)) :
     toReal A.symmetryDefect = ‖fun ij : Fin 3 × Fin 3 => toReal (A[ij.1, ij.2]) - toReal (A[ij.2, ij.1])‖ :=
-  CscMatrix.Lemmas.symmetryDefect_eq_norm A
+  SparseMatrix.Lemmas.symmetryDefect_eq_norm A
 
 -- the folds, the evaluation at floats
 example (A : CsrMatrix Float64 (Fin 3) (Fin 3)) :
-    A.symmetryDefect = A.layout.foldStored 0 fun acc i j v =>
-      ROps.max acc (ROps.abs (v - A[(fromFin j : Fin 3), (fromFin i : Fin 3)])) :=
-  CsrMatrix.Lemmas.symmetryDefect_eq_foldStored A
+    A.symmetryDefect = A.foldStored 0 fun acc i j v =>
+      ROps.max acc (ROps.abs (v - A[j, i])) :=
+  SparseMatrix.Lemmas.symmetryDefect_eq_foldStored A
 
 open NumLean NumLean.Tests.IndexArray NumLean.Tests.ProductKernels NumLean.Tests.CompressedPattern
-  NumLean.Tests.CsrMatrix NumLean.Tests.Diagonal
+  NumLean.Tests.SparseMatrix NumLean.Tests.Diagonal
 
 /-- The mirrored fold kernel on the storages of `L`, taken as they are (`unsafeWithStorage`): `some` where the
 sizes fit a `USize`. The checks dispatch to it and fall back to the formula on `none`. -/
@@ -83,9 +83,9 @@ def checkMatrix (tag : String) (n : Nat) (A : CsrMatrix Float64 (Fin n) (Fin n))
   Tests.Diagonal.check (unsafe kernelRuns C.layout) s!"the kernel does not apply to the CSC layout ({tag})"
   let B := A.toCsc
   Tests.Diagonal.check (unsafe kernelRuns B.layout) s!"the kernel does not apply to the converted CSC layout ({tag})"
-  checkOne s!"CSR, {tag}" n (CsrMatrix.toDense A) stored A.isSymmetric A.symmetryDefect expect
-  checkOne s!"CSR toCsc, {tag}" n (CscMatrix.toDense B) stored B.isSymmetric B.symmetryDefect expect
-  checkOne s!"CSC, {tag}" n (CscMatrix.toDense C) storedC C.isSymmetric C.symmetryDefect expect
+  checkOne s!"CSR, {tag}" n (SparseMatrix.toDense A) stored A.isSymmetric A.symmetryDefect expect
+  checkOne s!"CSR toCsc, {tag}" n (SparseMatrix.toDense B) stored B.isSymmetric B.symmetryDefect expect
+  checkOne s!"CSC, {tag}" n (SparseMatrix.toDense C) storedC C.isSymmetric C.symmetryDefect expect
 
 /-- Matrices of the COO entries `entries` (positions `i * n + j`) in the three storages of the indices. -/
 def checkCoo (tag : String) (n : Nat) (entries : List (Nat × Float64)) (expect : Option Bool) : IO Unit := do
@@ -98,7 +98,7 @@ def checkCoo (tag : String) (n : Nat) (entries : List (Nat × Float64)) (expect 
       match CooTensor.mk? (I := Fin n × Fin n) indices values with
       | none => throw (IO.userError s!"Symmetry test failed: CooTensor.mk? ({tag}, bound {sb})")
       | some x =>
-        checkMatrix s!"{tag}, bound {sb}" n (CsrMatrix.ofCoo x) (CscMatrix.ofCoo x) stored stored expect
+        checkMatrix s!"{tag}, bound {sb}" n (SparseMatrix.ofCoo x) (SparseMatrix.ofCoo x) stored stored expect
 
 def at' (n i j : Nat) (v : Float64) : Nat × Float64 := (i * n + j, v)
 
@@ -144,8 +144,8 @@ def checkMk (n seed : Nat) (full : Bool) (pb ib : Nat) (hpb : 0 < pb) (hib : 0 <
   let vals : Tensor Float64 (Fin _) := Tensor.ofFn fun k => Tests.Diagonal.value seed k.1 0 0
   let stored : List (Nat × Nat) := (List.range n).flatMap fun o =>
     (List.range' ptrs[o]! (ptrs[o + 1]! - ptrs[o]!)).map fun k => (o, inds[k]!)
-  match (CsrMatrix.mk? ptr ind vals : Option (CsrMatrix Float64 (Fin n) (Fin n))),
-      (CscMatrix.mk? ptr ind vals : Option (CscMatrix Float64 (Fin n) (Fin n))) with
+  match (SparseMatrix.mk? ptr ind vals : Option (CsrMatrix Float64 (Fin n) (Fin n))),
+      (SparseMatrix.mk? ptr ind vals : Option (CscMatrix Float64 (Fin n) (Fin n))) with
   | some A, some C => checkMatrix tag n A C stored (stored.map fun (i, j) => (j, i)) none
   | _, _ => throw (IO.userError s!"Symmetry test failed: mk? ({tag})")
 

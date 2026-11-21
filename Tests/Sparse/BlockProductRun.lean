@@ -8,7 +8,7 @@ public import Tests.Tensor.CompressedPatternRun
 
 @[expose] public section
 
-/-! Run-time test of `CsrMatrix.expandBlocks` (`NumLean/Sparse/LinAlg.lean`): for block matrices
+/-! Run-time test of `SparseMatrix.expandBlocks` (`NumLean/Sparse/LinAlg.lean`): for block matrices
 `CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nI) (Fin nJ)` with blocks of shape `h(2, 3)`, `h(3, 3)` and
 `h(5, 2)`, `toDense A.expandBlocks` is the expansion of `toDense A`: the entry `((i, a), (j, b))` is
 `(toDense A)[(i, j)][a, b]`, and also the stored value of the block (a model on lists, `0` where nothing is
@@ -81,11 +81,11 @@ unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed 
   check (width ptr == expectedWidth pb && width ind == expectedWidth ib) s!"input widths ({tag})"
   let vals : Tensor (SmallTensor Float64 h(m, n)) (Fin inds.size) :=
     Tensor.ofFn fun k => SmallTensor.ofFn2 fun a b => bv k.1 a.1 b.1
-  match (CsrMatrix.mk? ptr ind vals : Option (CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nOuter) (Fin nInner))) with
+  match (SparseMatrix.mk? ptr ind vals : Option (CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nOuter) (Fin nInner))) with
   | some A =>
     let E := A.expandBlocks
-    let D := CsrMatrix.toDense A
-    let DE := CsrMatrix.toDense E
+    let D := SparseMatrix.toDense A
+    let DE := SparseMatrix.toDense E
     check (A.nnz == inds.size && E.nnz == inds.size * (m * n)) s!"nnz ({tag})"
     check (A.scalarEntries.nnz == inds.size * (m * n)) s!"scalarEntries nnz ({tag})"
     for i in List.finRange nOuter do

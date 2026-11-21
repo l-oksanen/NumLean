@@ -6,11 +6,11 @@ public import Tests.Storage.IndexArrayRun
 public import Tests.Sparse.ProductKernelsRun
 public import Tests.Tensor.CompressedPatternRun
 public import Tests.Sparse.SparseVectorRun
-public import Tests.Sparse.CsrMatrixRun
+public import Tests.Sparse.SparseMatrixRun
 
 @[expose] public section
 
-/-! Run-time test of `CsrMatrix.diagonal` and `CscMatrix.diagonal` (`NumLean/Sparse/Operations.lean`):
+/-! Run-time test of `SparseMatrix.diagonal` by rows and by columns (`NumLean/Sparse/Operations.lean`):
 entry `i` of the diagonal is `A[i, i]` and the entry `(i, i)` of `toDense A`, and the stored value of the
 segment `i` at the inner index `i` (`0` if there is none), compared bit for bit (`Float64.toBits`; a stored
 `-0.0` is returned as `-0.0`). The matrices are square, with `Float64` entries and with
@@ -22,15 +22,15 @@ nine kernel copies of the dispatch run for each format. -/
 namespace NumLean.Tests.Diagonal
 
 open NumLean NumLean.Tests.IndexArray NumLean.Tests.ProductKernels NumLean.Tests.CompressedPattern
-  NumLean.Tests.CsrMatrix
+  NumLean.Tests.SparseMatrix
 
 -- the diagonal is the formula, and compiled code runs the kernel
-example : @CsrMatrix.diagonal = @CsrMatrix.diagonalImpl := CsrMatrix.Lemmas.diagonal_eq_diagonalImpl
-example : @CscMatrix.diagonal = @CscMatrix.diagonalImpl := CscMatrix.Lemmas.diagonal_eq_diagonalImpl
+example : @SparseMatrix.diagonal = @SparseMatrix.diagonalImpl := SparseMatrix.Lemmas.diagonal_eq_diagonalImpl
+example : @SparseMatrix.diagonal = @SparseMatrix.diagonalImpl := SparseMatrix.Lemmas.diagonal_eq_diagonalImpl
 example (A : CsrMatrix Float64 (Fin 3) (Fin 3)) (i : Fin 3) : A.diagonal[i] = A[i, i] :=
-  CsrMatrix.Lemmas.getElem_diagonal A i
-example (A : CscMatrix Float64 (Fin 3) (Fin 3)) (i : Fin 3) : A.diagonal[i] = (CscMatrix.toDense A)[i, i] :=
-  CscMatrix.Lemmas.getElem_diagonal_eq_toDense A i
+  SparseMatrix.Lemmas.getElem_diagonal A i
+example (A : CscMatrix Float64 (Fin 3) (Fin 3)) (i : Fin 3) : A.diagonal[i] = (SparseMatrix.toDense A)[i, i] :=
+  SparseMatrix.Lemmas.getElem_diagonal_eq_toDense A i
 
 /-- Component `(a, b)` of the value `k`: a small fraction; `-0.0` at every fifth value, component `(0, 0)`. -/
 def value (seed k a b : Nat) : Float64 :=
@@ -66,13 +66,13 @@ def checkScalar (n seed : Nat) (full : Bool) (pb ib : Nat) (hpb : 0 < pb) (hib :
   let (ptrs, inds, ptr, ind) := stores n seed full pb ib hpb hib
   let tag := s!"scalar, n = {n}, seed {seed}, full {full}, pointers {pb}, indices {ib}"
   let vals : Tensor Float64 (Fin _) := Tensor.ofFn fun k => value seed k.1 0 0
-  match (CsrMatrix.mk? ptr ind vals : Option (CsrMatrix Float64 (Fin n) (Fin n))),
-      (CscMatrix.mk? ptr ind vals : Option (CscMatrix Float64 (Fin n) (Fin n))) with
+  match (SparseMatrix.mk? ptr ind vals : Option (CsrMatrix Float64 (Fin n) (Fin n))),
+      (SparseMatrix.mk? ptr ind vals : Option (CscMatrix Float64 (Fin n) (Fin n))) with
   | some R, some C =>
     let dR := R.diagonal
     let dC := C.diagonal
-    let DR := CsrMatrix.toDense R
-    let DC := CscMatrix.toDense C
+    let DR := SparseMatrix.toDense R
+    let DC := SparseMatrix.toDense C
     for i in List.finRange n do
       let want := match storedPosition ptrs inds i.1 with
         | some k => value seed k 0 0
@@ -91,13 +91,13 @@ def checkBlocks (n seed : Nat) (full : Bool) (pb ib : Nat) (hpb : 0 < pb) (hib :
   let tag := s!"blocks h(2, 3), n = {n}, seed {seed}, full {full}, pointers {pb}, indices {ib}"
   let vals : Tensor (SmallTensor Float64 h(2, 3)) (Fin _) :=
     Tensor.ofFn fun k => SmallTensor.ofFn2 fun a b => value seed k.1 a.1 b.1
-  match (CsrMatrix.mk? ptr ind vals : Option (CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin n) (Fin n))),
-      (CscMatrix.mk? ptr ind vals : Option (CscMatrix (SmallTensor Float64 h(2, 3)) (Fin n) (Fin n))) with
+  match (SparseMatrix.mk? ptr ind vals : Option (CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin n) (Fin n))),
+      (SparseMatrix.mk? ptr ind vals : Option (CscMatrix (SmallTensor Float64 h(2, 3)) (Fin n) (Fin n))) with
   | some R, some C =>
     let dR := R.diagonal
     let dC := C.diagonal
-    let DR := CsrMatrix.toDense R
-    let DC := CscMatrix.toDense C
+    let DR := SparseMatrix.toDense R
+    let DC := SparseMatrix.toDense C
     for i in List.finRange n do
       let want : List UInt64 := match storedPosition ptrs inds i.1 with
         | some k => (List.range 2).flatMap fun a => (List.range 3).map fun b => (value seed k a b).toBits
@@ -131,8 +131,8 @@ def checkDiagonal (tag : String) (n : Nat) (A : CsrMatrix Float64 (Fin n) (Fin n
   let dA := A.diagonal
   let dB := A.toCsc.diagonal
   let dC := C.diagonal
-  let DA := CsrMatrix.toDense A
-  let DC := CscMatrix.toDense C
+  let DA := SparseMatrix.toDense A
+  let DC := SparseMatrix.toDense C
   check (unsafe kernelRuns A.layout) s!"the kernel does not apply to the CSR layout ({tag})"
   check (unsafe kernelRuns C.layout) s!"the kernel does not apply to the CSC layout ({tag})"
   for i in List.finRange n do
@@ -155,7 +155,7 @@ def checkCoo (tag : String) (n : Nat) (entries : List (Nat × Float64)) : IO Uni
       match CooTensor.mk? (I := Fin n × Fin n) indices values with
       | none => throw (IO.userError s!"Diagonal test failed: CooTensor.mk? ({tag}, bound {sb})")
       | some x =>
-        checkDiagonal s!"{tag}, bound {sb}" n (CsrMatrix.ofCoo x) (CscMatrix.ofCoo x)
+        checkDiagonal s!"{tag}, bound {sb}" n (SparseMatrix.ofCoo x) (SparseMatrix.ofCoo x)
           (modelDiagonal n entries)
 
 /-- Entries at `(i, j)` with the value `v`. -/
@@ -181,14 +181,14 @@ def randomEntries (n seed : Nat) : List (Nat × Float64) :=
     if prng (seed + 977 * p) / 2 ^ 13 % (if diag then 2 else 4) == 0
     then some (p, Tests.SparseVector.value seed p) else none).reverse
 
-/-- Random matrices through `CsrMatrix.mk?` and `CscMatrix.mk?` on the random patterns of `segments`, with
+/-- Random matrices through `SparseMatrix.mk?` (`CsrMatrix` and `CscMatrix`) on the random patterns of `segments`, with
 the pointers in each storage, against the model of the segments. -/
 def checkMk (n seed : Nat) (full : Bool) (pb ib : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO Unit := do
   let (ptrs, inds, ptr, ind) := stores n seed full pb ib hpb hib
   let tag := s!"mk?, n = {n}, seed {seed}, full {full}, pointers {pb}, indices {ib}"
   let vals : Tensor Float64 (Fin _) := Tensor.ofFn fun k => value seed k.1 0 0
-  match (CsrMatrix.mk? ptr ind vals : Option (CsrMatrix Float64 (Fin n) (Fin n))),
-      (CscMatrix.mk? ptr ind vals : Option (CscMatrix Float64 (Fin n) (Fin n))) with
+  match (SparseMatrix.mk? ptr ind vals : Option (CsrMatrix Float64 (Fin n) (Fin n))),
+      (SparseMatrix.mk? ptr ind vals : Option (CscMatrix Float64 (Fin n) (Fin n))) with
   | some A, some C =>
     checkDiagonal tag n A C fun i =>
       match storedPosition ptrs inds i with
@@ -209,12 +209,12 @@ def checkBlockCoo (n seed : Nat) : IO Unit := do
   match CooTensor.mk? (I := Fin n × Fin n) indices values with
   | none => throw (IO.userError s!"Diagonal test failed: CooTensor.mk? ({tag})")
   | some x =>
-    let A := CsrMatrix.ofCoo x
-    let C := CscMatrix.ofCoo x
+    let A : CsrMatrix (SmallTensor Float64 h(2, 2)) (Fin n) (Fin n) := SparseMatrix.ofCoo x
+    let C : CscMatrix (SmallTensor Float64 h(2, 2)) (Fin n) (Fin n) := SparseMatrix.ofCoo x
     let dA := A.diagonal
     let dC := C.diagonal
-    let DA := CsrMatrix.toDense A
-    let DC := CscMatrix.toDense C
+    let DA := SparseMatrix.toDense A
+    let DC := SparseMatrix.toDense C
     check (unsafe kernelRuns A.layout) s!"the kernel does not apply to the CSR block layout ({tag})"
     check (unsafe kernelRuns C.layout) s!"the kernel does not apply to the CSC block layout ({tag})"
     for i in List.finRange n do

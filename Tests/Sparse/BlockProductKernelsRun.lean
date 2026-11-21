@@ -14,13 +14,13 @@ public import Tests.Sparse.BlockProductRun
 infinities and the payloads of NaN are distinguished):
 
 * the segmented block product (`SmallTensor/Internal/Ragged/BlockKernels.lean`), the compiled code of
-  `CsrMatrix.blockMatVecMul` (`Tensor.Ragged.segmentGatherBlockMatVec`): `blockKernelRuns` runs
+  `SparseMatrix.blockMatVecMul` (`Tensor.Ragged.segmentGatherBlockMatVec`): `blockKernelRuns` runs
   `segmentGatherBlockMatVecKernel` on the storages of the layout and checks that it gives `some`, so the product is
   not the formula against itself; `A *ᵥ x` must agree with the formula `segmentGatherBlockMatVecFormula` and with the model
   of `BlockProductRun.lean` (the blocks of the row in stored order from `0.0`, each block product the
   left-associated sum of `v[a, b] * x[j][b]`);
 * the block scatter (`SmallTensor/Internal/Ragged/BlockScatterKernels.lean`), the compiled code of
-  `CsrMatrix.blockVecMatMul` (`Tensor.Ragged.scatterAddBlockMatVec` into a zero tensor): the kernel has no `none`,
+  `SparseMatrix.blockVecMatMul` (`Tensor.Ragged.scatterAddBlockMatVec` into a zero tensor): the kernel has no `none`,
   the dispatch runs it when `SegmentBlockFit` holds, and `blockScatterKernelRuns` checks that it holds; `y *ᵥ A`
   must agree with the formula `scatterAddBlockMatVecFormula` and with the model of the transposed product (column `j`: the blocks
   stored at `j` in increasing stored position from `0.0`, each the left-associated sum of
@@ -113,7 +113,7 @@ unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed 
         else acc) acc) 0.0).toBits
   if name == "random" then
     check (inds.length != inds.eraseDups.length) s!"some column is stored by several rows ({tag})"
-  match (CsrMatrix.mk? ptr ind vals : Option (CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nOuter) (Fin nInner))) with
+  match (SparseMatrix.mk? ptr ind vals : Option (CsrMatrix (SmallTensor Float64 h(m, n)) (Fin nOuter) (Fin nInner))) with
   | some A =>
     check (width A.pointers.table == expectedWidth pb && width A.indices.table == expectedWidth ib) s!"widths ({tag})"
     unless runs nOuter nInner A x do

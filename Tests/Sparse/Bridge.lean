@@ -11,7 +11,7 @@ public import NumLean
 `A : CsrMatrix ℝ (Fin n) (Fin n)` and closed by one theorem of the library or a few lines. `A.toMatrix` is
 `Tensor.matrixEquiv (toDense A)`, `CSR.matVec A x` is `A *ᵥ x`, `CSR.diagonal A` is `A.diagonal`, `A.matVecLin` is
 `A.matVecMulLinearMap`, `inner ℝ x y` is `Tensor.linearEquivFun x ⬝ᵥ Tensor.linearEquivFun y`, and `CSR.ofTriples`
-is `CsrMatrix.ofCoo` of a `CooTensor ℝ (Fin n × Fin n)` (the triples are in range by the index type). -/
+is `SparseMatrix.ofCoo` of a `CooTensor ℝ (Fin n × Fin n)` (the triples are in range by the index type). -/
 
 namespace NumLean.Tests.Bridge
 
@@ -20,7 +20,7 @@ variable {Rs : Type} [HasDefaultFlatRepr ℝ Rs] [ArrayType Rs ℝ] [TensorRingO
 
 section Csr
 
-open CsrMatrix CsrMatrix.Lemmas
+open SparseMatrix SparseMatrix.Lemmas
 
 -- `toMatrix_apply`: the matrix has the entries of `A`
 example (i j : Fin n) : Tensor.matrixEquiv (toDense A) i j = A[i, j] :=
@@ -34,21 +34,15 @@ example (i j : Fin n) : (toDense A)[(i, j)] = Tensor.matrixEquiv (toDense A) i j
 -- or `0` if there is none
 example (i j : Fin n) :
     Tensor.matrixEquiv (toDense A) i j =
-      if h : ∃ k : Fin A.nnz, A.pointers.start i ≤ k.1 ∧ k.1 < A.pointers.finish i ∧
-          A.indices.table[k] = (toFin j).1 then A.values[h.choose] else 0 := by
+      if h : ∃ k : Fin A.nnz, A.rowOf k = i ∧ A.colOf k = j then A.values[h.choose] else 0 := by
   split_ifs with h
-  · obtain ⟨k, hk⟩ : ∃ k, k = h.choose := ⟨_, rfl⟩
-    rw [← hk]
-    obtain ⟨h1, h2, h3⟩ := hk ▸ h.choose_spec
-    have hj : (fromFin (A.indices.get k) : Fin n) = j := by
-      rw [← IndexType.fromFin_toFin j]
-      congr 1
-      exact Fin.ext h3
-    have := getElem_toDense_index A (toFin i) k h1 h2
-    rw [hj, IndexType.fromFin_toFin] at this
+  · obtain ⟨hr, hc⟩ := h.choose_spec
+    have := getElem_toDense_rowOf_colOf A h.choose
+    rw [hr, hc] at this
     rw [Tensor.Lemmas.matrixEquiv_apply]
     exact this
-  · refine getElem_toDense_of_forall_ne A i j fun k h1 h2 h3 => h ⟨k, h1, h2, h3⟩
+  · rw [Tensor.Lemmas.matrixEquiv_apply]
+    exact getElem_toDense_of_forall_ne A i j fun k hk => h ⟨k, congrArg Prod.fst hk, congrArg Prod.snd hk⟩
 
 -- `diagonal_real`
 example (i : Fin n) : A.diagonal[i] = Tensor.matrixEquiv (toDense A) i i := by
@@ -56,8 +50,8 @@ example (i : Fin n) : A.diagonal[i] = Tensor.matrixEquiv (toDense A) i i := by
 
 -- `matVec_eq_sum`: the entry of the product is the fold over the stored entries of the row
 example (x : Tensor ℝ (Fin n)) (i : Fin n) :
-    (A *ᵥ x)[i] = A.layout.foldSegment (toFin i) 0 fun acc j v => acc + v * x[(fromFin j : Fin n)] :=
-  getElem_matVecMul_eq_foldSegment A x i
+    (A *ᵥ x)[i] = A.foldRow i 0 fun acc j v => acc + v * x[j] :=
+  getElem_matVecMul_eq_foldRow A x i
 
 -- `matVec_real`: the product with the matrix
 example (x : Tensor ℝ (Fin n)) (i : Fin n) :
@@ -118,7 +112,7 @@ end Csr
 
 section Csc
 
-open CscMatrix CscMatrix.Lemmas
+open SparseMatrix SparseMatrix.Lemmas
 
 variable (B : CscMatrix ℝ (Fin n) (Fin n))
 
