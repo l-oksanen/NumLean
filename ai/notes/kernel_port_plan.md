@@ -1,0 +1,310 @@
+# Porting the kernel language into NumLean: proposal (2026-11-21)
+
+A proposal, not yet a decided plan. Branch `kernel-port`, worktree `~/Documents/NumLean-kernel-port`.
+
+Sources read: NumLeanKernel `main` (7f11771, the GPU line) and `cpu-c` (932286c, the CPU line), which forked at
+`ceb1803`; their `README.md`, `PLAN.md`, `PLAN-CPU.md`; NumLeanOpenCL `numlean/fma`; NumLeanAD `exp/kernel-ad`
+(`ai/notes/numleankernel_requests.md`); NumLean `master` (fd77f9cb). Both kernel lines are still moving, so line
+numbers below are of those commits.
+
+## 1. What exists
+
+About 24 700 lines of library code and 7 300 of tests (cpu-c, the superset except three GPU-only `Lib` files):
+
+| Part | Lines | State |
+|---|---|---|
+| `IR/` (types, expressions, statements, semantics, `KFun`, `vcgen`) | 2 900 | stable; neither line has changed it since the fork except `IR/Axes` (GPU, additive) |
+| `Notation/` (`kernel%`, `kernel_fn`, `workgroup%`) | 1 800 | stable |
+| `Launch/` (five kernel shapes' launches, three analyses, machine semantics, OpenCL printer) | 7 900 | most of the debt |
+| `Scatter/` (store kernels, colourings, relations, layout bridge) | 3 000 | half shape-specific, half general |
+| `Lib/` (BLAS-like kernels and their proofs) | 3 800 | the product; proofs are per shape |
+| `CPU/` (`@[kernel_extern]`, host C printer, `boundsWhen`) | 4 000 | cpu-c only |
+| `NumLeanKernelOpenCL/` | 1 300 | launch drivers, all `unsafe` |
+
+No `sorry`, no axiom, no `native_decide`. Nothing uses the module system; everything is in namespace `KernelLang`.
+
+## 2. The debt, in order of cost
+
+1. **Five kernel shapes.** `Kernel` (per element), `GroupKernel`, `WKernel`, `StoreKernel`, `AccKernel`. Each has
+   its own reference semantics, its own class (`KernelOps`, `GroupKernelOps`, `WKernelOps`, `StoreKernelOps`,
+   `AccKernelOps`), its own top-level printer per target (8 written, with the signature assembly copy-pasted in
+   three), its own instance of each integer analysis, its own launch body per backend and precision, and its own
+   case in `@[kernel_extern]`. `Stmt.store` with `Sig.outs` already exists and only `WStmt.step` uses it.
+   `GroupKernel` has no user outside its own tests. `Lib/Update.lean` writes `dest` in raw de Bruijn terms
+   because `kernel%` cannot target a `StoreKernel`.
+2. **Three integer analyses, about 5 000 lines of soundness.** The interval analysis per launch
+   (`Launch/Range.lean`, soundness 1 354 lines), the polynomial magnitude bound per kernel (`Launch/Bound.lean`,
+   1 294 + 614 + 202), the signed polynomial bounds with launch conditions (`CPU/Bounds.lean`, 620 + 903 + 165).
+   The three traversals are parallel copies, each re-instantiated per shape. Still unproved: the interval variants
+   for `WKernel`, `StoreKernel`, `AccKernel`, and `WKernel.allInBounds`. The CPU fast path (`boundsWhen`) exists
+   for per-element kernels only; work-group programs pay 1.65 ms per launch for `gemmReg`.
+3. **The printer works on text.** `Expr.toC` returns a `String`; common subexpressions are shared by wrapping
+   subterms in control characters and parsing the text back (`Print.lean:269-345`); aliasing is decided by
+   `splitOn` on printed text; the host target is a function that matches helper names (`"k_load"`, …) and
+   rewrites them. `PCfg` has 14 fields, four added for the host. The OpenCL source depends on the numbers of a
+   launch (to drop bounds tests), which is why the device needs a plan cache keyed by kernel address and numbers.
+4. **Launch plumbing.** `OutT` is `Unit` for outputs that are not `real` or `arr`. `Outs` are tensors of reals
+   only. In-place update is a separate method (`runInPlace`) that aliases the first input with the output. A
+   kernel family must be bound to a constant by hand or the plan cache misses (`@[csimp]` tables in three `Lib`
+   files). Device notions sit in the core (`KHandle`, `Kernel.launchRank` limited to 2 or 3 axes, `PCfg.nl`).
+5. **Universe and primitives.** `Expr`, `Stmt`, `Body`, `WStmt` are in `Type 2` because `FnSpec.spec`
+   quantifies over every model. The AD work carries this through (`PrimRule : Type 2`) and finds primitives by
+   their name string.
+6. **Two facilities called "kernel".** NumLean's `KernelExpr` / `compile_kernel` (element-wise maps found from
+   a lambda) and the kernel language do not know each other. NumLeanOpenCL prints `KernelExpr` with its own
+   printers into `kmap.cl`.
+7. **Fallback to the interpreter is quiet on the device** and looks like a hang.
+
+## 3. Proposed design
+
+### 3.1 One kernel shape
+
+Decided with the user (2026-11-21): **drop the per-element `Kernel`, keep `WKernel` and call it `Kernel`; one
+`kernel%`.** The proposal extends this to all five shapes.
+
+```lean
+structure Kernel where
+  sig    : Sig                 -- params; bufs (read); outs (stored to, typed)
+  shared : List Ty             -- work-group local arrays
+  ssize  : List Nat
+  laxes  : List Nat            -- the shape of a work-group; `[]` or `[1]` for "no groups"
+  body   : Prog …              -- today's `WStmt`: steps, private variables, uniform loops
+```
+
+What the other shapes become:
+
+| Today | In the one shape |
+|---|---|
+| `Kernel out`, body `… return e` | one work item per group, one step `store out[gid] := e`. A derived constructor `Kernel.ofBody` |
+| `GroupKernel` | deleted; nothing to port |
+| `StoreKernel` (`count`, `dest`, `val`) | one step `for s in [0:count] do store out[dest] := val`, written in `kernel%` |
+| `AccKernel` | a store kernel that reads its destination, launched once per colour class. `Scatter/Colour.lean` (colourings, checkers, `lattice_conflictFree`) is general and is kept |
+
+Four things the unified shape must have that `WKernel` lacks today:
+
+* **No proof argument in the simple case.** `run` takes `(h : k.Independent … := by kernel_independent)`. For
+  `Kernel.ofBody` independence is one theorem (the store index is the work item's position), so
+  `kernel% … => return e` launches as it does now. The tactic applies the structural rules that exist
+  (`raceFree_of_allSteps`, `stepSafe_of_noShared`, `stepSafe_of_disjoint`, `independent_of_inj`).
+* **Typed outputs.** `Sig.outs : List Ty` is already typed; `Outs` becomes one tensor per output with elements of
+  its type (reals, small arrays, integers). `OutT` and its `Unit` cases go away, and integer outputs (a
+  connectivity, a sparsity pattern) come for free.
+* **Reading an output.** A body may load from an output: it sees the contents before the launch. The stores are
+  still computed from the initial contents, so `Stores.run` and independence do not change. `StoreKernel.InPlace`
+  and `evalLive_eq` become the general theorem "a backend may read and write the one buffer". `runInPlace` and the
+  aliasing argument `hb : k.sig.bufs = .real :: bs` go away.
+* **A launch without initial contents** when every element is stored exactly once (`Covers`, proved structurally
+  for `ofBody`): the output starts uninitialised on the device. This also removes the copy of a shared zero
+  tensor that the reductions pay today.
+
+One class, `KernelOps R` with `run` and `run_eq`, and one launch grid type (`Grid`: the extents of the axes).
+`Kernel.launchRank`'s limit of 2 or 3 axes moves to the OpenCL driver, where it belongs.
+
+### 3.2 One integer analysis
+
+Keep the signed-polynomial analysis of `CPU/Bounds.lean` as the base and run it on the one shape. Per kernel,
+once: for every integer a set of lower and upper bounds (polynomials in the numbers of a launch), and a list of
+conditions on those numbers. From it:
+
+* the machine width: the magnitude bound is the larger of the two sides (today's `Bound.Poly` as a corollary);
+* loads and stores in bounds: the conditions `0 ≤ i`, `i < size`;
+* both for shared arrays, whose sizes are literals, so those are decided when the kernel is built.
+
+To add, each of which the plans already list as owed: the quotient rule of `Bound.BV`, the conditions of
+`if`/`select` (needed for `gemmReg`'s guarded loads), a proved element range of an integer buffer as an atom
+(`AnyBuf.withRange`), one flag per load instead of one for the kernel.
+
+The interval analysis per launch is **not ported**. What it alone covers today (`spmv`, integer vectors) either
+gets a rule in the one analysis or runs the semantics. One soundness proof against the machine semantics of one
+shape replaces about 5 000 lines over three analyses and five shapes.
+
+A launch whose check fails runs the semantics. That is the only sound choice, since `run` is logically the
+semantics for every input. It must print a message on every backend, and a kernel for which no bound exists
+(a counter updated in a loop) is an error where it is defined when it is tagged for a backend.
+
+### 3.3 Code generation through a small C tree
+
+```
+Kernel  ──lower──▶  C.Fn (a small typed tree: expressions, statements, declarations)  ──print──▶  OpenCL C
+        (shared)                                                                       ──print──▶  host C
+```
+
+* `lower` is written once: the signature of the entry function (buffers, sizes, extents, parameters split into
+  machine values; today's `HostSig`, `SigC`, and three copies), private variables, steps, shared arrays, the
+  loop over work items, and the two variants of each load (tested or not).
+* Common subexpressions are shared on the tree. The control-character text parser goes.
+* A dialect is a small record: type names, how to read the position of a work item, address-space qualifiers,
+  barriers, the spelling of the helpers. Host C and OpenCL C are two values of it; CUDA and Metal are later ones.
+* The source no longer depends on the numbers of a launch (the flags are arguments), so a device compiles a
+  kernel once and the plan cache is keyed by the kernel alone.
+
+The trusted base is then stated once: `lower`, the dialect printers, the C compiler, the launch driver.
+
+### 3.4 Primitives and the universe
+
+Try `Type 1` first (the quantified binders are `Type 1` objects; not compiled yet). The better fix is a primitive
+table: `Expr.call` holds a key, and the meaning in every model comes from a registered table, so the IR is in
+`Type` and the AD rules are found by a key instead of a name string. It changes `Expr.call` and `KFun` only, but
+it touches every induction over `Expr`, so do it in the same step as 3.1 or not at all.
+
+### 3.5 The old `KernelExpr`
+
+Rename, do not delete: `KernelExpr` → **`MapExpr`**, `ComplexKernelExpr` → `ComplexMapExpr`, `IsKernel₁` →
+`IsMap₁`, `compile_kernel` → `compile_map`, folder `NumLean/Kernel/MapExpr/`. It is the expression of an
+element-wise map, found from a lambda; `Tensor.map` and `TensorKernelOps` keep taking it.
+
+Then connect it: `MapExpr.toKernel` gives the kernel of the map in the IR (a few lines; complex scalars as
+`real[2]`, as `PLAN-CPU.md` proposes). After that NumLeanOpenCL's `kmap.cl`, `kcmap.cl` and both of its
+expression printers can be replaced by launches of generated kernels, and NumLean's `toCExpr`, `KernelCNames`
+and the four `CNames.lean` files reduce to the hexadecimal literal printer that the kernel printer needs anyway.
+
+Alternatives considered for the name: `ScalarExpr` (says less about what it is for), `InlineExpr` (suggests
+inlining), `Pointwise` (not a noun for a tree).
+
+### 3.6 Names and layout
+
+Namespace **`NumLean.KernelLang`** (the user, 2026-11-21: keep `KernelLang`), with the structure
+`NumLean.KernelLang.Kernel`: `Expr`, `Stmt`, `Ty`, `Sig`, `Prog`, `k.run`. The other repositories change
+`namespace KernelLang` to `namespace NumLean.KernelLang`. The names that would collide with NumLean's (`Grid`,
+`Layout`, `Range`, `Rel`) stay inside it.
+
+```
+NumLean/Kernel/
+  MapExpr/     the present Kernel/ (maps found from lambdas, `compile_map`). It is below `Tensor/` in the
+               import order (`Tensor/Operations.lean` imports `NumLean.Kernel.MapExpr`); everything else here
+               is above it
+  IR/          Ty, Var, Expr, Stmt, Prog, Sig, Kernel; Eval; KFun and primitives; Axes; WP
+  Notation/    `kernel%`, `kernel_fn` (front end in Internal/)
+  Machine/     the semantics on machine integers; the one analysis; soundness in Internal/
+  Run/         buffers and outputs on tensors, `Independent`, `Covers`, `KernelOps`, the layout bridge
+  Codegen/     the C tree, `lower`, the dialects (host C, OpenCL C)
+  Host/        `@[kernel_extern]`: the attribute, the run-time bodies
+  Lib/         functions to call from kernels (LinAlg, UInt, IVec) and kernels with proofs (Blas, Update,
+               Reduce, Gemm, GemmTile, Gather)
+  Scatter/     colourings, relations with their transpose, certified index structures
+```
+
+`vecFamily`, `smallTensorOpsOfVector` and `SmallTensorOps Int` go to `NumLean/SmallTensor/`. The certified index
+structures (`InjIdx`, `RowPtr`) should be built on `IndexArray` (`ai/notes/index_storage_plan.md`), not on
+`Tensor Int32`.
+
+## 4. What goes where
+
+| | NumLean | NumLeanOpenCL |
+|---|---|---|
+| IR, semantics, notation, `KFun` | all | |
+| Analysis, machine semantics, soundness | all | |
+| `lower`, the C tree, **both** dialect printers | all (pure functions; the OpenCL text is pinned by tests without a device) | |
+| The check of a launch, the argument list of a launch | all (one definition for both backends) | |
+| Host backend (`@[kernel_extern]`) | all | |
+| `Lib/` kernels and every theorem, including the bridges to `tensorAxpy`, `tensorSum`, `tensorGemmNew` (today in `Tests/`) | all | |
+| Layout normalisation (`Axes.norm`, proved) | all; it replaces the unproved `numleanopencl_layout.c` | uses it |
+| Colourings, relations | all | `toDevice` wrappers |
+| Device scalars `CL K`, `SmallTensorOps (CL K)` | | all |
+| The launch driver: `launchRaw`, program cache, device-resident integer buffers, `KernelOps (CL K)` | | all (what is left of `NumLeanKernelOpenCL/`, about 400 lines after 3.1) |
+| Tests: semantics, theorems, printed text, host bit-for-bit | all | device against host bit for bit |
+
+The reason to keep the OpenCL printer in NumLean: it shares everything but the dialect record with the host
+printer, and a change of `lower` must be checked against both.
+
+Not ported: `GroupKernel` and its lemmas; `Launch/Range.lean` and its soundness; `Kernel.loadsInBounds`;
+`StoreKernel` and `AccKernel` as structures; the plan cache keyed by launch numbers; the stale `exp/*` branches.
+
+## 5. Order of work
+
+Each phase ends with `lake build` and the tests passing, no `sorry`, zero warnings, a commit.
+
+| Phase | Content | Depends on |
+|---|---|---|
+| 0 | Rename `KernelExpr` → `MapExpr`, move to `Kernel/MapExpr/`. Mechanical; NumLeanOpenCL follows with a rename | nothing |
+| 1 | Move `IR/` and `Notation/` as they are: module system, namespace, exact imports instead of `import NumLean`, the `SmallTensor` instances, the AD lemmas of request R4, the token `out` made non-reserved (R3). Tests of the semantics move too | 0 |
+| 2 | The one shape (3.1), `kernel%` for it, primitives (3.4). `Lib/` kernels restated; their proofs ported (the `WKernel` proofs carry over; the per-element and store-kernel proofs need the `ofBody` and loop lemmas once) | 1 |
+| 3 | Machine semantics, the one analysis, its soundness (3.2) | 2 |
+| 4 | Codegen (3.3) with pinned text for both dialects | 2 |
+| 5 | Host backend; bit-for-bit tests; the timings of `PLAN-CPU.md` reproduced | 3, 4 |
+| 6 | NumLeanOpenCL: the driver on the new launch, `MapExpr.toKernel`, `NumLeanKernelOpenCL/` deleted | 3, 4 |
+| 7 | `TensorRingOps` from kernels on the host and on the device, with `LawfulRoundingTensorRingOps` | 5, 6, and the `fma` laws in `LawfulRoundingROps` |
+
+Phases 0 and 1 conflict with nothing: no file of `IR/` or `Notation/` has been changed by both lines. After
+phase 1 both kernel repositories can import the IR from NumLean and delete their copy.
+
+Phase 2 changes the per-shape wrappers under both agents (the launch body, the top level of a printer and the
+check of a launch for each shape). What is stated on `Expr`/`Stmt`, and the `Lib` kernels with their proofs,
+carries over with small changes (section 6).
+
+## 6. Decisions
+
+Decided by the user on 2026-11-21:
+
+* **No `-march=native` in NumLean's lakefile.** The package keeps `-mfma -ffp-contract=off`. The tiles of the
+  matrix product are chosen at run time (`hostHasAVX512`); how a user opts into a wide build is open.
+* **`LawfulTensorRingOps` is never wanted on floats.** A kernel-backed instance on floats has to satisfy
+  `LawfulRoundingTensorRingOps` only, so the kernels are free to fuse and to choose the order of additions.
+  What NumLean lacks for it: `LawfulRoundingROps` (`Rounding/Scalar.lean`) has no field for `ROps.fma`. The fact
+  exists one layer down (`Rounding/Internal/IEEE/Fma.lean`: `isFinite_fma`, `fma_error_le`,
+  `isNearestFloat_fma`). Add the `fma` laws to `LawfulRoundingROps`, then prove the kernel bounds with fused
+  terms. This is a prerequisite of phase 7 and independent of phases 0 to 6.
+* **The interval analysis is dropped** (3.2); `spmv`-like kernels run the semantics until the one analysis has
+  element ranges.
+* **The two agents continue.** Most of what they write carries over with small changes: the `Lib` kernels and
+  their proofs, and everything stated on `Expr`/`Stmt` (the walk of `boundsWhen` and its soundness, the
+  expression and statement printers). What does not carry over is thin: the per-shape wrappers (a `hostCheck`,
+  a `toHostC` top level, a launch body per shape; `CPU/StoreBounds*.lean` is 240 lines). So no stop is needed;
+  the one thing to avoid is new per-shape infrastructure (a sixth shape, a new class, a new analysis).
+
+* **Names**: as proposed in 3.5 and 3.6, with the namespace `NumLean.KernelLang`. The per-element constructor is
+  `Kernel.ofBody`, the program of a work item is `Prog`, one `kernel%`, one class `KernelOps`.
+
+## 6b. Found while porting
+
+* **Primitives tie the IR to the analysis and to the printer.** `FnSpec`/`Prim` carries an interval rule
+  (`range`, `range_sound`, stated with `Range.Itv`) and a tag that is a small format language of the text printer
+  (`"\{0@{k}}"`, `"#set:{k}"`, `"(I)((U)({0@}) + (U)({1@}))"`). So `Notation/` imports `Lib/IVec.lean`, which
+  imports `Launch/Internal/Soundness.lean`, the soundness of the interval analysis that is to be dropped.
+  Phase 1 moves the interval type and its arithmetic lemmas next to the IR and keeps the rule as it is. Phases 3
+  and 4 replace both fields: a primitive is a name and a meaning; its rule for the analysis and its lowering are
+  given where the analysis and the code generator are (this is the table of 3.4).
+* **`MapExpr` cannot share an umbrella with the language**: `Tensor/Operations.lean` needs `compile_map`, and
+  the language needs tensors. `NumLean/Kernel/MapExpr.lean` is the umbrella of the first (with the
+  `public meta import`s that make the tactic run); `NumLean/Kernel.lean` imports both.
+
+
+
+## 7. Risks
+
+* Phase 2 is a redesign of the centre while two lines of work depend on it. Mitigation: phases 0 and 1 first,
+  and the agents moved onto NumLean's IR before phase 2 starts.
+* The proofs of `gemmReg` and the reductions (about 2 500 lines) follow the present `WStmt.eval` closely. The
+  one shape should keep `WStmt.eval` as it is and add to it (typed outputs, readable outputs), not rewrite it.
+* The inline-`extern` mechanism of the host backend cannot contain `#` (no pragma, no include) and cannot be run
+  by `#eval`. NumLean already builds a native library with precompiled modules, so the generated-file mechanism
+  (B in `PLAN-CPU.md`) is closer here than it was there; it is needed for threads, not before.
+* The speed results (the host `matMul32` at OpenBLAS's level with AVX-512, element-wise device kernels at the
+  level of the hand-written ones) were measured on the present printers. Phase 5 and 6 must reproduce them before
+  the old code is deleted.
+
+## 8. Log
+
+* 2026-11-21, phase 0 done (not committed). `NumLean/Kernel/*` moved to `NumLean/Kernel/MapExpr/` (`Basic`,
+  `BasicLemmas`, `Complex`, `ComplexLemmas`, `C`, `ComplexC`, `Compile`, `Internal/`), with the umbrella
+  `Kernel/MapExpr.lean`. Renamed: `KernelExpr` → `MapExpr` (and `Real…`, `Complex…`), `IsKernel…` → `IsMap…`,
+  `KernelCNames` → `MapCNames`, `compile_kernel` → `compile_map`, the meta helpers likewise. The classes
+  `TensorKernelOps`, `ComplexTensorKernelOps` keep their names. NumLeanOpenCL needs the same renames when it
+  moves to this branch.
+* 2026-11-21, phase 1 done (not committed), from NumLeanKernel `main` at `5e85b51`:
+  * `Kernel/IR/` (15 files, unchanged except the header: `module`, `public import`, `@[expose] public section`,
+    `namespace NumLean.KernelLang`), plus `IR/Interval.lean` and `IR/IntervalLemmas.lean` (the interval
+    arithmetic taken out of `Launch/Range.lean` and `Launch/Internal/Soundness.lean`, section 6b).
+  * `Kernel/Notation/` (the front end is `public meta section`; `Notation.lean` meta-imports the entry points).
+  * `Kernel/Lib/`: `UInt`, `IVec`, `IVecLemmas`, `LinAlg`, `Fma`.
+  * `vecFamily` and `smallTensorOpsOfVector` are not ported: `instSmallTensorOpsInt` is
+    `SmallTensor.packedOps (Array ℤ)` in `SmallTensor/Scalars.lean`. The device scalars of NumLeanOpenCL can use
+    `packedOps (Array (CL K))` in the same way.
+  * Tests: `Tests/Kernel/IR/{Examples,Vcgen}.lean`, `Tests/Kernel/Notation/{EditorInfo,Errors}.lean`. In
+    `EditorInfo` the name filter and the pinned text follow the new namespace. In `Errors` the two
+    `workgroup%` examples name `WKernel`, which is not here yet; they check only the error of the front end.
+  * `lake build NumLeanAll Tests` passes; the layout, trusted-code and module-docstring checks are clean.
+    The test executable was not run (the ported tests are checked when they are compiled).
+  * Not needed after all: request R3 (the token `out`) is not in the ported grammar; the lemmas of request R4
+    are on `main` already and came with the files.
+  * The scripts used are not in the repository: a header converter for library files and one for tests.
