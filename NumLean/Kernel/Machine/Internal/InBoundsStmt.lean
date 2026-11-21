@@ -15,6 +15,12 @@ the facts it was given hold and the bounds of the locals hold before it, then
   (`SBound.Cx.osize`);
 * the bounds after it hold of the locals after it.
 
+The numbers `ν` of the proof have the values of the locals at the symbolic atoms `Bound.Atom.loc`
+(`SBound.LocOK`), so they change with the environment: after the statement they are `SBound.reloc ν` of the
+environment after it. A bound that is kept across a change of a local does not mention it
+(`Machine/Internal/InBoundsLocals.lean`), and the variable of a loop keeps bounds that mention the locals that the
+body does not assign, which the body does not change (`SBound.Lemmas.intAt_eval`).
+
 `SBound.Lemmas.stmt_good_before`, `SBound.Lemmas.stmt_sound`.
 -/
 
@@ -65,7 +71,7 @@ theorem Lemmas.stmt_good_before {Γ : List Ty} (st : Stmt S Γ) :
     exact Lemmas.expr_good_before ν pos epos cx ρa i F s
       (Lemmas.expr_good_before ν pos epos cx ρa e F _ (Lemmas.checkStore_good_before ν pos epos g))
 
-variable {cx} {c : Ctx R S} (hc : CtxOK ν pos epos cx c)
+variable {cx} {c : Ctx R S}
 
 omit [ROps R] in
 /-- The bounds of the variable of a loop hold of every value it takes. -/
@@ -83,7 +89,7 @@ theorem Lemmas.sValOK_loopVar {rl rh : Option SV} {l h : Int} (hl : ∀ v, rl = 
       subst hw
       have hL := hl L rfl
       have hH := hh H rfl
-      refine Lemmas.holds_mk ν ?_ ?_
+      refine ⟨?_, ?_, ?_⟩
       · intro p hp
         have := hL.1 p hp
         omega
@@ -92,53 +98,116 @@ theorem Lemmas.sValOK_loopVar {rl rh : Option SV} {l h : Int} (hl : ∀ v, rl = 
         rw [Lemmas.SPoly.eval_sub, Lemmas.SPoly.eval_const]
         have := hH.2.1 q hq
         omega
+      · -- `d h ≤ q` and the variable is at most `h - 1`
+        intro p hp
+        obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+        have h1 := hH.2.2 q hq
+        refine ⟨h1.1, ?_⟩
+        show q.1.eval ν * (l + (j : Int)) ≤ (q.2.sub q.1).eval ν
+        rw [Lemmas.SPoly.eval_sub]
+        have h2 : q.1.eval ν * (l + (j : Int)) ≤ q.1.eval ν * (h - 1) :=
+          Int.mul_le_mul_of_nonneg_left (by omega) h1.1
+        have e : q.1.eval ν * (h - 1) = q.1.eval ν * h - q.1.eval ν := by ring
+        linarith [h1.2]
 
-include hc in
-/-- **Soundness for statements.** When the state after the statement is good, and the facts and the bounds of the
-variables hold before it, every load that the run of the statement performs is inside its buffer, the bounds
-after it hold of the variables after it, and every store it issues is inside the buffer it goes to. -/
+omit [ROps R] in
+/-- The size of a buffer that is stored to does not depend on the values of the locals. -/
+theorem Lemmas.eval_osize_offLoc {ν ν' : Atom → Nat} (h : OffLoc ν ν') (cx : Cx) (j : Nat) :
+    (cx.osize j).eval ν' = (cx.osize j).eval ν := by
+  unfold Cx.osize
+  split
+  · rw [Lemmas.SPoly.eval_const, Lemmas.SPoly.eval_const]
+  · rw [Lemmas.SPoly.eval_atom, Lemmas.SPoly.eval_atom, h _ rfl]
+
+/-- **Soundness for statements.** The numbers `ν` are those of the work item with the values of its locals
+(`LocOK`), and describe its context whatever these values are. When the state after the statement is good, and
+the facts and the bounds of the variables hold before it, every load that the run of the statement performs is
+inside its buffer, the bounds after it hold of the variables after it (for the numbers with the values the locals
+then have, `reloc`), and every store it issues is inside the buffer it goes to. -/
 theorem Lemmas.stmt_sound {Γ : List Ty} (st : Stmt S Γ) :
-    ∀ (ρa : AEnv) (ρ : Env R Γ) (F : Facts) (s : St) (ws : List (Write R S.outs)), EnvOK ν Γ ρa ρ →
+    ∀ (ν : Atom → Nat) (ρa : AEnv) (ρ : Env R Γ) (F : Facts) (s : St) (ws : List (Write R S.outs)),
+      (∀ ν', OffLoc ν ν' → CtxOK ν' pos epos cx c) → LocOK ν Γ ρ → EnvOK ν Γ ρa ρ →
       FactsOK ν c ρ F → ((stmtSV cx st ρa F s).2).Good ν pos epos →
-      st.GLoads cx.lz (fun _ {_} b i => c.InBuf b i) c ρ ws ∧ EnvOK ν Γ (stmtSV cx st ρa F s).1 (st.eval c ρ) ∧
+      st.GLoads cx.lz (fun _ {_} b i => c.InBuf b i) c ρ ws ∧
+        EnvOK (reloc ν (st.eval c ρ)) Γ (stmtSV cx st ρa F s).1 (st.eval c ρ) ∧
         ∀ w ∈ st.writes c ρ, 0 ≤ w.idx ∧ w.idx < (cx.osize w.target.idx).eval ν := by
   induction st with
-  | skip => intro ρa ρ F s ws hρ hF g; exact ⟨trivial, hρ, fun w hw => absurd hw List.not_mem_nil⟩
+  | skip =>
+    intro ν ρa ρ F s ws hc hloc hρ hF g
+    refine ⟨trivial, ?_, fun w hw => absurd hw List.not_mem_nil⟩
+    show EnvOK (reloc ν ρ) _ ρa ρ
+    rw [Lemmas.reloc_eq_self hloc]
+    exact hρ
   | seq a b iha ihb =>
-    intro ρa ρ F s ws hρ hF g
+    intro ν ρa ρ F s ws hc hloc hρ hF g
     simp only [stmtSV] at g ⊢
     have ga := Lemmas.stmt_good_before ν pos epos cx b _ _ _ g
-    have ha := iha ρa ρ F s ws hρ hF ga
-    have hFb : FactsOK ν c (a.eval c ρ) (if a.noAssign = true then F else []) := by
+    have ha := iha ν ρa ρ F s ws hc hloc hρ hF ga
+    have hoff := Lemmas.offLoc_reloc ν (a.eval c ρ)
+    have hFb : FactsOK (reloc ν (a.eval c ρ)) c (a.eval c ρ) (if a.noAssign = true then F else []) := by
       split
-      · rename_i hna; rw [Stmt.Lemmas.eval_of_noAssign c a hna ρ]; exact hF
-      · exact Lemmas.factsOK_nil ν
-    have hb := ihb _ _ _ _ (ws ++ a.writes c ρ) ha.2.1 hFb g
-    refine ⟨⟨ha.1, hb.1⟩, hb.2.1, fun w hw => ?_⟩
-    rcases List.mem_append.mp hw with hw | hw
-    · exact ha.2.2 w hw
-    · exact hb.2.2 w hw
+      · rename_i hna
+        rw [Stmt.Lemmas.eval_of_noAssign c a hna ρ, Lemmas.reloc_eq_self hloc]
+        exact hF
+      · exact Lemmas.factsOK_nil _
+    have hb := ihb (reloc ν (a.eval c ρ)) _ _ _ _ (ws ++ a.writes c ρ)
+      (fun ν' h => hc ν' (Lemmas.OffLoc.trans hoff h)) (Lemmas.locOK_reloc _ _) ha.2.1 hFb
+      (Lemmas.good_offLoc pos epos hoff g)
+    refine ⟨⟨ha.1, hb.1⟩, ?_, fun w hw => ?_⟩
+    · have := hb.2.1
+      rw [Lemmas.reloc_reloc] at this
+      exact this
+    · rcases List.mem_append.mp hw with hw | hw
+      · exact ha.2.2 w hw
+      · have := hb.2.2 w hw
+        rw [Lemmas.eval_osize_offLoc hoff] at this
+        exact this
   | assign v e =>
-    intro ρa ρ F s ws hρ hF g
+    intro ν ρa ρ F s ws hc hloc hρ hF g
     simp only [stmtSV] at g ⊢
-    have he := Lemmas.expr_sound ν pos epos hc ρa ρ hρ e F s hF g
-    exact ⟨he.1, Lemmas.EnvOK.set ν v ρa ρ _ _ (Lemmas.ValOK.sv ν c he.2) hρ, fun w hw => absurd hw List.not_mem_nil⟩
+    have he := Lemmas.expr_sound ν pos epos (hc ν (Lemmas.OffLoc.refl ν)) ρa ρ hρ hloc e F s hF g
+    refine ⟨he.1, ?_, fun w hw => absurd hw List.not_mem_nil⟩
+    have h1 := Lemmas.EnvOK.set ν v ρa ρ _ _ (Lemmas.ValOK.sv ν c he.2) hρ
+    exact Lemmas.EnvOK.restrict
+      (Lemmas.reloc_of_frame hloc [v.idx] (fun j hj => Lemmas.intAt_set v _ ρ j (by simpa using hj))) _ _ h1
   | setComp v k e =>
-    intro ρa ρ F s ws hρ hF g
+    intro ν ρa ρ F s ws hc hloc hρ hF g
     simp only [stmtSV] at g ⊢
-    have he := Lemmas.expr_sound ν pos epos hc ρa ρ hρ e F _ hF g
-    have hk := Lemmas.expr_sound ν pos epos hc ρa ρ hρ k F s hF (Lemmas.expr_good_before ν pos epos cx ρa e F _ g)
-    exact ⟨⟨hk.1, he.1⟩, Lemmas.EnvOK.setArr ν v ρa ρ hρ _, fun w hw => absurd hw List.not_mem_nil⟩
-  | letMut e rest ih =>
-    intro ρa ρ F s ws hρ hF g
+    have hc0 := hc ν (Lemmas.OffLoc.refl ν)
+    have he := Lemmas.expr_sound ν pos epos hc0 ρa ρ hρ hloc e F _ hF g
+    have hk := Lemmas.expr_sound ν pos epos hc0 ρa ρ hρ hloc k F s hF
+      (Lemmas.expr_good_before ν pos epos cx ρa e F _ g)
+    refine ⟨⟨hk.1, he.1⟩, ?_, fun w hw => absurd hw List.not_mem_nil⟩
+    show EnvOK (reloc ν (ρ.set v _)) _ ρa (ρ.set v _)
+    rw [Lemmas.reloc_congr ν (fun j => Lemmas.intAt_set_arr v _ ρ j), Lemmas.reloc_eq_self hloc]
+    exact Lemmas.EnvOK.setArr ν v ρa ρ hρ _
+  | @letMut Γ σ e rest ih =>
+    intro ν ρa ρ F s ws hc hloc hρ hF g
     simp only [stmtSV] at g ⊢
     have ge := Lemmas.stmt_good_before ν pos epos cx rest _ _ _ g
-    have he := Lemmas.expr_sound ν pos epos hc ρa ρ hρ e F s hF ge
-    have hr := ih _ (e.eval c ρ, ρ) _ _ ws (Lemmas.EnvOK.cons ν (Lemmas.ValOK.sv ν c he.2) hρ)
-      (Lemmas.factsOK_shift ν _ hF) g
-    exact ⟨⟨he.1, hr.1⟩, hr.2.1.2, hr.2.2⟩
+    have he := Lemmas.expr_sound ν pos epos (hc ν (Lemmas.OffLoc.refl ν)) ρa ρ hρ hloc e F s hF ge
+    -- the numbers with the new local
+    have hag : ∀ a, notLocIn [Γ.length] a = true →
+        reloc (Γ := σ :: Γ) ν (e.eval c ρ, ρ) a = ν a := fun a ha => by
+      rw [Lemmas.reloc_tail (Γ := Γ) (σ := σ) ν (e.eval c ρ, ρ) a ha]
+      show reloc ν ρ a = ν a
+      rw [Lemmas.reloc_eq_self hloc]
+    have hoff := Lemmas.offLoc_reloc (Γ := σ :: Γ) ν (e.eval c ρ, ρ)
+    have hr := ih (reloc (Γ := σ :: Γ) ν (e.eval c ρ, ρ)) _ (e.eval c ρ, ρ) _ _ ws
+      (fun ν' h => hc ν' (Lemmas.OffLoc.trans hoff h)) (Lemmas.locOK_reloc _ _)
+      (Lemmas.EnvOK.cons _ (Lemmas.SValOK.restrict hag (Lemmas.ValOK.sv ν c he.2))
+        (Lemmas.EnvOK.restrict hag ρa ρ hρ))
+      (Lemmas.factsOK_restrict hag (Lemmas.factsOK_shift ν _ hF)) (Lemmas.good_offLoc pos epos hoff g)
+    refine ⟨⟨he.1, hr.1⟩, ?_, fun w hw => ?_⟩
+    · have h2 := hr.2.1
+      rw [Lemmas.reloc_reloc] at h2
+      exact Lemmas.EnvOK.restrict
+        (fun a ha => (Lemmas.reloc_tail (Γ := Γ) (σ := σ) ν (rest.eval c (e.eval c ρ, ρ)) a ha).symm) _ _ h2.2
+    · have := hr.2.2 w hw
+      rw [Lemmas.eval_osize_offLoc hoff] at this
+      exact this
   | ite k t e iht ihe =>
-    intro ρa ρ F s ws hρ hF g
+    intro ν ρa ρ F s ws hc hloc hρ hF g
     simp only [stmtSV] at g ⊢
     split at g
     case isFalse => exact (Lemmas.not_good_fail ν pos epos g).elim
@@ -146,52 +215,91 @@ theorem Lemmas.stmt_sound {Γ : List Ty} (st : Stmt S Γ) :
       simp only [Bool.and_eq_true] at hkeep
       have gt := Lemmas.stmt_good_before ν pos epos cx e _ _ _ g
       have gk := Lemmas.stmt_good_before ν pos epos cx t _ _ _ gt
-      have hk := Lemmas.expr_sound ν pos epos hc ρa ρ hρ k F s hF gk
+      have hk := Lemmas.expr_sound ν pos epos (hc ν (Lemmas.OffLoc.refl ν)) ρa ρ hρ hloc k F s hF gk
       cases hkv : k.eval c ρ with
       | true =>
-        have ht := iht ρa ρ _ _ ws hρ (Lemmas.factsOK_append ν (hk.2.1 hkv) hF) gt
+        have ht := iht ν ρa ρ _ _ ws hc hloc hρ (Lemmas.factsOK_append ν (hk.2.1 hkv) hF) gt
         refine ⟨⟨hk.1, ?_⟩, ?_, fun w hw => ?_⟩
         · rw [hkv]; exact ht.1
-        · show EnvOK ν _ _ (bif k.eval c ρ then t.eval c ρ else e.eval c ρ)
-          rw [hkv]; exact Lemmas.EnvOK.of_keeps ν _ _ _ hkeep.1 ht.2.1
+        · show EnvOK (reloc ν (bif k.eval c ρ then t.eval c ρ else e.eval c ρ)) _ _
+            (bif k.eval c ρ then t.eval c ρ else e.eval c ρ)
+          rw [hkv]; exact Lemmas.EnvOK.of_keeps _ _ _ _ hkeep.1 ht.2.1
         · have hw' : w ∈ (bif k.eval c ρ then t.writes c ρ else e.writes c ρ) := hw
           rw [hkv] at hw'
           exact ht.2.2 w hw'
       | false =>
-        have he := ihe ρa ρ _ _ ws hρ (Lemmas.factsOK_append ν (hk.2.2 hkv) hF) g
+        have he := ihe ν ρa ρ _ _ ws hc hloc hρ (Lemmas.factsOK_append ν (hk.2.2 hkv) hF) g
         refine ⟨⟨hk.1, ?_⟩, ?_, fun w hw => ?_⟩
         · rw [hkv]; exact he.1
-        · show EnvOK ν _ _ (bif k.eval c ρ then t.eval c ρ else e.eval c ρ)
-          rw [hkv]; exact Lemmas.EnvOK.of_keeps ν _ _ _ hkeep.2 he.2.1
+        · show EnvOK (reloc ν (bif k.eval c ρ then t.eval c ρ else e.eval c ρ)) _ _
+            (bif k.eval c ρ then t.eval c ρ else e.eval c ρ)
+          rw [hkv]; exact Lemmas.EnvOK.of_keeps _ _ _ _ hkeep.2 he.2.1
         · have hw' : w ∈ (bif k.eval c ρ then t.writes c ρ else e.writes c ρ) := hw
           rw [hkv] at hw'
           exact he.2.2 w hw'
-  | forRange lo hi body ih =>
-    intro ρa ρ F s ws hρ hF g
+  | @forRange Γ lo hi body ih =>
+    intro ν ρa ρ F s ws hc hloc hρ hF g
     simp only [stmtSV] at g ⊢
     split at g
     case isFalse => exact (Lemmas.not_good_fail ν pos epos g).elim
     case isTrue hkeep =>
+      have hc0 := hc ν (Lemmas.OffLoc.refl ν)
       have gh := Lemmas.stmt_good_before ν pos epos cx body _ _ _ g
       have gl := Lemmas.expr_good_before ν pos epos cx ρa hi F _ gh
-      have hl := Lemmas.expr_sound ν pos epos hc ρa ρ hρ lo F s hF gl
-      have hh := Lemmas.expr_sound ν pos epos hc ρa ρ hρ hi F _ hF gh
-      -- the invariant: the bounds of the variables that the loop does not assign
-      have hρh := Lemmas.EnvOK.forget ν ρa ρ
-        ((Bound.assigned body).filterMap fun j => if j = 0 then none else some (j - 1)) hρ
-      have step : ∀ (j : Nat), j < (hi.eval c ρ - lo.eval c ρ).toNat → ∀ (a : Env R _) (ws' : List (Write R S.outs)),
-          EnvOK ν _ (forget ρa ((Bound.assigned body).filterMap fun j => if j = 0 then none else some (j - 1))) a →
+      have hl := Lemmas.expr_sound ν pos epos hc0 ρa ρ hρ hloc lo F s hF gl
+      have hh := Lemmas.expr_sound ν pos epos hc0 ρa ρ hρ hloc hi F _ hF gh
+      -- the locals that the body assigns, the atoms that stay, the environment of the loop
+      generalize hA : ((Bound.assigned body).filterMap fun j => if j = 0 then none else some (j - 1)) = A
+        at g hkeep ⊢
+      generalize hf : notLocIn (Γ.length :: levels Γ.length A) = f at g hkeep ⊢
+      have hf1 : ∀ a, f a = true → notLocIn [Γ.length] a = true := fun a ha =>
+        (Lemmas.notLocIn_cons (hf ▸ ha)).1
+      have hf2 : ∀ a, f a = true → notLocIn (levels Γ.length A) a = true := fun a ha =>
+        (Lemmas.notLocIn_cons (hf ▸ ha)).2
+      -- one iteration from locals that the invariant describes
+      have step : ∀ (j : Nat), j < (hi.eval c ρ - lo.eval c ρ).toNat → ∀ (a : Env R Γ) (ws' : List (Write R S.outs)),
+          (∀ i, i ∉ A → a.intAt i = ρ.intAt i) →
+          EnvOK (reloc ν a) Γ (restrictEnv f (forget ρa A)) a →
           body.GLoads cx.lz (fun _ {_} b i => c.InBuf b i) c (lo.eval c ρ + (j : Int), a) ws' ∧
-          EnvOK ν _ (forget ρa ((Bound.assigned body).filterMap fun j => if j = 0 then none else some (j - 1)))
+          (∀ i, i ∉ A → Env.intAt (body.eval c (lo.eval c ρ + (j : Int), a)).2 i = ρ.intAt i) ∧
+          EnvOK (reloc ν (body.eval c (lo.eval c ρ + (j : Int), a)).2) Γ (restrictEnv f (forget ρa A))
             (body.eval c (lo.eval c ρ + (j : Int), a)).2 ∧
           ∀ w ∈ body.writes c (lo.eval c ρ + (j : Int), a), 0 ≤ w.idx ∧ w.idx < (cx.osize w.target.idx).eval ν := by
-        intro j hj a ws' ha
-        have hb := ih _ ((lo.eval c ρ + (j : Int) : Int), a) [] _ ws'
-          (Lemmas.EnvOK.cons ν (Lemmas.sValOK_loopVar ν hl.2 hh.2 j hj) ha) (Lemmas.factsOK_nil ν) g
-        exact ⟨hb.1, Lemmas.EnvOK.of_keeps ν _ _ _ hkeep hb.2.1.2, hb.2.2⟩
+        intro j hj a ws' hfr ha
+        -- the numbers in the body: `ν` on the atoms that stay
+        have hin : ∀ x, f x = true →
+            reloc (Γ := .int :: Γ) ν (lo.eval c ρ + (j : Int), a) x = ν x := fun x hx => by
+          rw [Lemmas.reloc_tail (Γ := Γ) (σ := .int) ν (lo.eval c ρ + (j : Int), a) x (hf1 x hx)]
+          exact Lemmas.reloc_of_frame hloc A hfr x (hf2 x hx)
+        have hoff := Lemmas.offLoc_reloc (Γ := .int :: Γ) ν (lo.eval c ρ + (j : Int), a)
+        have hta : EnvOK (reloc (Γ := .int :: Γ) ν (lo.eval c ρ + (j : Int), a)) Γ
+            (restrictEnv f (forget ρa A)) a :=
+          Lemmas.EnvOK.restrict'
+            (fun x hx => Lemmas.reloc_tail (Γ := Γ) (σ := .int) ν (lo.eval c ρ + (j : Int), a) x (hf1 x hx)) _ _ ha
+        have hb := ih (reloc (Γ := .int :: Γ) ν (lo.eval c ρ + (j : Int), a)) _
+          ((lo.eval c ρ + (j : Int) : Int), a) [] _ ws'
+          (fun ν' h => hc ν' (Lemmas.OffLoc.trans hoff h)) (Lemmas.locOK_reloc _ _)
+          (Lemmas.EnvOK.cons _ (Lemmas.SValOK.restrict hin (Lemmas.sValOK_loopVar ν hl.2 hh.2 j hj)) hta)
+          (Lemmas.factsOK_nil _) (Lemmas.good_offLoc pos epos hoff g)
+        refine ⟨hb.1, fun i hi => ?_, ?_, fun w hw => ?_⟩
+        · rw [Lemmas.intAt_eval_tail c body _ i (hA ▸ hi)]
+          exact hfr i hi
+        · have h2 := hb.2.1
+          rw [Lemmas.reloc_reloc] at h2
+          exact Lemmas.EnvOK.restrict'
+            (fun x hx => (Lemmas.reloc_tail (Γ := Γ) (σ := .int) ν
+              (body.eval c (lo.eval c ρ + (j : Int), a)) x (hf1 x hx)).symm) _ _
+            (Lemmas.EnvOK.of_keeps _ _ _ _ hkeep h2.2)
+        · have := hb.2.2 w hw
+          rw [Lemmas.eval_osize_offLoc hoff] at this
+          exact this
       -- the locals and the stores after `j` iterations
       have inv : ∀ j : Nat, j ≤ (hi.eval c ρ - lo.eval c ρ).toNat →
-          EnvOK ν _ (forget ρa ((Bound.assigned body).filterMap fun j => if j = 0 then none else some (j - 1)))
+          (∀ i, i ∉ A → (forLoop (lo.eval c ρ) j (fun i (st : Env R _ × List (Write R S.outs)) =>
+              ((body.eval c (i, st.1)).2, st.2 ++ body.writes c (i, st.1))) (ρ, [])).1.intAt i = ρ.intAt i) ∧
+          EnvOK (reloc ν (forLoop (lo.eval c ρ) j (fun i (st : Env R _ × List (Write R S.outs)) =>
+              ((body.eval c (i, st.1)).2, st.2 ++ body.writes c (i, st.1))) (ρ, [])).1) Γ
+            (restrictEnv f (forget ρa A))
             (forLoop (lo.eval c ρ) j (fun i (st : Env R _ × List (Write R S.outs)) =>
               ((body.eval c (i, st.1)).2, st.2 ++ body.writes c (i, st.1))) (ρ, [])).1 ∧
           ∀ w ∈ (forLoop (lo.eval c ρ) j (fun i (st : Env R _ × List (Write R S.outs)) =>
@@ -199,36 +307,48 @@ theorem Lemmas.stmt_sound {Γ : List Ty} (st : Stmt S Γ) :
             0 ≤ w.idx ∧ w.idx < (cx.osize w.target.idx).eval ν := by
         intro j
         induction j with
-        | zero => intro _; exact ⟨hρh, fun w hw => absurd hw List.not_mem_nil⟩
+        | zero =>
+          intro _
+          refine ⟨fun _ _ => rfl, ?_, fun w hw => absurd hw List.not_mem_nil⟩
+          show EnvOK (reloc ν ρ) Γ _ ρ
+          rw [Lemmas.reloc_eq_self hloc]
+          exact Lemmas.EnvOK.restrict (fun _ _ => rfl) _ _ (Lemmas.EnvOK.forget ν ρa ρ A hρ)
         | succ j ihj =>
           intro hj
           rw [Lemmas.forLoop_succ]
           have hp := ihj (by omega)
-          have hs := step j (by omega) _ [] hp.1
-          refine ⟨hs.2.1, fun w hw => ?_⟩
+          have hs := step j (by omega) _ [] hp.1 hp.2.1
+          refine ⟨hs.2.1, hs.2.2.1, fun w hw => ?_⟩
           rcases List.mem_append.mp hw with hw | hw
-          · exact hp.2 w hw
-          · exact hs.2.2 w hw
-      refine ⟨⟨hl.1, hh.1, fun j hj => (step j hj _ _ (inv j (by omega)).1).1⟩, ?_, ?_⟩
+          · exact hp.2.2 w hw
+          · exact hs.2.2.2 w hw
+      refine ⟨⟨hl.1, hh.1, fun j hj => (step j hj _ _ (inv j (by omega)).1 (inv j (by omega)).2.1).1⟩, ?_, ?_⟩
       · have e : (forLoop (lo.eval c ρ) (hi.eval c ρ - lo.eval c ρ).toNat (fun i (st : Env R _ × List (Write R S.outs)) =>
               ((body.eval c (i, st.1)).2, st.2 ++ body.writes c (i, st.1))) (ρ, [])).1
             = forLoop (lo.eval c ρ) (hi.eval c ρ - lo.eval c ρ).toNat (fun i ρ => (body.eval c (i, ρ)).2) ρ :=
           Lemmas.forLoop_map Prod.fst _ _ _ _ (fun _ _ => rfl) _
-        show EnvOK ν _ _ (forLoop (lo.eval c ρ) (hi.eval c ρ - lo.eval c ρ).toNat (fun i ρ => (body.eval c (i, ρ)).2) ρ)
+        show EnvOK (reloc ν (forLoop (lo.eval c ρ) (hi.eval c ρ - lo.eval c ρ).toNat
+            (fun i ρ => (body.eval c (i, ρ)).2) ρ)) _ _
+          (forLoop (lo.eval c ρ) (hi.eval c ρ - lo.eval c ρ).toNat (fun i ρ => (body.eval c (i, ρ)).2) ρ)
         rw [← e]
-        exact (inv _ (Nat.le_refl _)).1
-      · exact (inv _ (Nat.le_refl _)).2
+        exact (inv _ (Nat.le_refl _)).2.1
+      · exact (inv _ (Nat.le_refl _)).2.2
   | store b i e =>
-    intro ρa ρ F s ws hρ hF g
+    intro ν ρa ρ F s ws hc hloc hρ hF g
     simp only [stmtSV] at g ⊢
+    have hc0 := hc ν (Lemmas.OffLoc.refl ν)
     have ge := Lemmas.checkStore_good_before ν pos epos g
-    have he := Lemmas.expr_sound ν pos epos hc ρa ρ hρ e F _ hF ge
-    have hi := Lemmas.expr_sound ν pos epos hc ρa ρ hρ i F s hF (Lemmas.expr_good_before ν pos epos cx ρa e F _ ge)
+    have he := Lemmas.expr_sound ν pos epos hc0 ρa ρ hρ hloc e F _ hF ge
+    have hi := Lemmas.expr_sound ν pos epos hc0 ρa ρ hρ hloc i F s hF
+      (Lemmas.expr_good_before ν pos epos cx ρa e F _ ge)
     have hs := Lemmas.checkStore_sound ν pos epos hi.2 g
-    refine ⟨⟨hi.1, he.1⟩, hρ, fun w hw => ?_⟩
-    simp only [Stmt.writes, List.mem_singleton] at hw
-    subst hw
-    exact hs
+    refine ⟨⟨hi.1, he.1⟩, ?_, fun w hw => ?_⟩
+    · show EnvOK (reloc ν ρ) _ ρa ρ
+      rw [Lemmas.reloc_eq_self hloc]
+      exact hρ
+    · simp only [Stmt.writes, List.mem_singleton] at hw
+      subst hw
+      exact hs
 
 end Walk
 

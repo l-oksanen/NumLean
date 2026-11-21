@@ -1,15 +1,16 @@
 module
 
-public import NumLean.Kernel.Machine.Internal.InBoundsValues
+public import NumLean.Kernel.Machine.Internal.InBoundsLocals
 
 /-!
 # Soundness of the conditions of a launch: expressions
 
 The walk over an expression (`SBound.exprSV`, `Machine/InBounds.lean`) is sound: when the state after it is good
-(`SBound.St.Good`: every load had bounds, every condition holds in the launch), the facts it was given hold and
-the bounds of the locals hold, then every load that the evaluation performs is inside its buffer (`Expr.GLoads`,
-with lazy guards or without, as the walk was run), and what the walk returns holds of the value: the bounds of an
-`int`, the facts of a condition for the truth value it has (`SBound.ValOK`).
+(`SBound.St.Good`: every load had bounds, every condition holds in the launch), the facts it was given hold,
+the bounds of the locals hold and the symbolic atoms of the locals are their values (`SBound.LocOK`), then every
+load that the evaluation performs is inside its buffer (`Expr.GLoads`, with lazy guards or without, as the walk
+was run), and what the walk returns holds of the value: the bounds of an `int`, the facts of a condition for the
+truth value it has (`SBound.ValOK`).
 
 * `SBound.CtxOK`: the numbers `ν` are the numbers of the context of the work item;
 * `SBound.Lemmas.expr_good_before`: a good state after an expression is a good state before it;
@@ -37,10 +38,11 @@ section Walk
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig}
 
 /-- **The numbers `ν` are the numbers of the context of the work item**: the group is one of `ν .groups`, its
-index along an axis is below the number of the axis, the sizes and the extents are those of the buffers and of
-the launch, the first parameters have the bounds `cx.pe`, an `int` parameter of the launch that the launch found
-non-negative is its magnitude, and the elements of a buffer of integers that the launch found non-negative are
-between `0` and the magnitude of the launch. -/
+index along an axis is below the number of the axis and is the symbolic atom of the axis, the sizes and the
+extents are those of the buffers and of the launch, the first parameters have the bounds `cx.pe`, an `int`
+parameter of the launch that the launch found non-negative is its magnitude, the elements of a buffer of integers
+that the launch found non-negative are between `0` and the magnitude of the launch, and the atoms of products and
+quotients are the products and the quotients (`SBound.Coh`). -/
 structure CtxOK (cx : Cx) (c : Ctx R S) : Prop where
   gid : c.gid < ν .groups
   size : ∀ {τ : Ty} (b : Var S.bufs τ), (cx.size b.idx).eval ν = ((c.bufs.get b).size : Nat)
@@ -54,6 +56,8 @@ structure CtxOK (cx : Cx) (c : Ctx R S) : Prop where
     (c.params.get x : Int) = (ν (.param (x.idx - cx.pe.length)) : Nat)
   eload : ∀ b : Var S.bufs .int, cx.ns ≤ b.idx → epos (b.idx - cx.ns) = true → ∀ k : Int,
     0 ≤ ((c.bufs.get b).read k : Int) ∧ ((c.bufs.get b).read k : Int) ≤ (ν (.erange (b.idx - cx.ns)) : Nat)
+  gix : ∀ r k : Nat, ν (.gix r k) = axisIndex c.odims c.gid r k
+  coh : Coh ν
 
 /-- What the walk returns holds of the value: the bounds of an `int`, and for a condition the facts of the truth
 value it has. -/
@@ -164,6 +168,39 @@ theorem Lemmas.factsOK_guard {Γ : List Ty} {ρ : Env R Γ} {G F : Facts} (hG : 
   · rename_i h; exact Lemmas.factsOK_append ν (hG h) hF
   · exact hF
 
+omit [ROps R] in
+/-- The bounds of a local with its symbolic atom in front hold of its value. -/
+theorem Lemmas.holds_symVar {Γ : List Ty} (v : Var Γ .int) (ρ : Env R Γ) (hloc : LocOK ν Γ ρ) {r : Option SV}
+    (hr : ∀ w, r = some w → w.Holds ν (ρ.get v : Int)) :
+    ∀ w, symVar (Γ.length - 1 - v.idx) r = some w → w.Holds ν (ρ.get v : Int) := by
+  intro w hw
+  cases r with
+  | none => simp [symVar] at hw
+  | some u =>
+    have hu := hr u rfl
+    simp only [symVar] at hw
+    split at hw
+    · rename_i hnn
+      injection hw with hw
+      subst hw
+      obtain ⟨p, hp, hp0⟩ := List.any_eq_true.mp hnn
+      have x0 : 0 ≤ (ρ.get v : Int) := Int.le_trans (Lemmas.SPoly.nonneg_sound ν p hp0) (hu.1 p hp)
+      have hlt := Lemmas.idx_lt v
+      have e : (SPoly.atom (.loc (Γ.length - 1 - v.idx))).eval ν = (ρ.get v : Int) := by
+        rw [Lemmas.SPoly.eval_atom, hloc _ (by omega), show Γ.length - 1 - (Γ.length - 1 - v.idx) = v.idx by omega,
+          Env.Lemmas.intAt_idx]
+        exact Int.toNat_of_nonneg x0
+      refine ⟨fun l hl => ?_, fun h hh => ?_, hu.2.2⟩
+      · rcases List.mem_cons.mp hl with rfl | hl
+        · rw [e]
+        · exact hu.1 l hl
+      · rcases List.mem_cons.mp hh with rfl | hh
+        · rw [e]
+        · exact hu.2.1 h hh
+    · injection hw with hw
+      subst hw
+      exact hu
+
 /-- A load is inside its buffer when the conditions asked for it hold. -/
 theorem Lemmas.checkLoad_sound {size : SPoly} {n m : Nat} (hsz : size.eval ν = (m : Nat)) {r : Option SV} {s : St}
     {x : Int} (hr : ∀ v, r = some v → v.Holds ν x) (g : (checkLoad size n r s).Good ν pos epos) :
@@ -181,9 +218,9 @@ theorem Lemmas.checkLoad_sound {size : SPoly} {n m : Nat} (hsz : size.eval ν = 
     rcases List.mem_append.mp (Lemmas.mem_of_mem_uniq hp) with hp | hp
     · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
       obtain ⟨hq1, hq2⟩ := List.mem_filter.mp hq
-      have hqn : q.1 = n := by simpa using hq2
-      have := hx.2.2 q hq1
-      rw [hqn] at this
+      have hqn : q.1 = SPoly.const n := by simpa using hq2
+      have := (hx.2.2 q hq1).2
+      rw [hqn, Lemmas.SPoly.eval_const] at this
       rw [Lemmas.SPoly.eval_sub, Lemmas.SPoly.eval_sub, Lemmas.SPoly.eval_const, hsz] at hp0
       omega
     · obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
@@ -361,7 +398,8 @@ include hc in
 /-- **Soundness for expressions.** When the state after the expression is good, and the facts and the bounds of
 the locals hold, every load that its evaluation performs (with lazy guards or without, as the walk was run) is
 inside its buffer, and what is returned holds of its value. -/
-theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : EnvOK ν Γ ρa ρ) {τ : Ty} (e : Expr S Γ τ) :
+theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : EnvOK ν Γ ρa ρ) (hloc : LocOK ν Γ ρ)
+    {τ : Ty} (e : Expr S Γ τ) :
     ∀ (F : Facts) (s : St), FactsOK ν c ρ F → ((exprSV cx ρa e F s).2).Good ν pos epos →
       e.GLoads cx.lz (fun {_} b i => c.InBuf b i) c ρ ∧ ValOK ν c ρ τ (exprSV cx ρa e F s).1 (e.eval c ρ) := by
   induction e with
@@ -372,7 +410,8 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
       simp only [exprSV] at g ⊢
       refine ⟨trivial, fun w hw => ?_⟩
       rw [Lemmas.sv?_ofSV] at hw
-      exact Lemmas.holds_tightenE ν c (Expr.var v) hF (fun w hw => Lemmas.EnvOK.get ν v ρa ρ hρ w hw) w hw
+      exact Lemmas.holds_tightenE ν c (Expr.var v) hF
+        (Lemmas.holds_symVar ν v ρ hloc fun w hw => Lemmas.EnvOK.get ν v ρa ρ hρ w hw) w hw
     | real => simp only [exprSV]; exact ⟨trivial, trivial⟩
     | bool => simp only [exprSV]; exact ⟨trivial, Lemmas.ValOK.none ν c ρ _ _⟩
     | arr n => simp only [exprSV]; exact ⟨trivial, trivial⟩
@@ -444,20 +483,30 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     refine ⟨trivial, fun w hw => ?_⟩
     simp only [AV.sv?, Option.some.injEq] at hw
     subst hw
-    refine Lemmas.holds_range ν ?_ ?_
-    · rw [Lemmas.SPoly.eval_const]
-      show (0 : Int) ≤ ((axisIndex c.odims c.gid r k : Nat) : Int)
-      omega
-    · rw [Lemmas.SPoly.eval_sub, Lemmas.SPoly.eval_atom, Lemmas.SPoly.eval_const]
-      show ((axisIndex c.odims c.gid r k : Nat) : Int) ≤ _
-      by_cases hk : k = 0
-      · subst hk
-        have := hc.axis0 r
-        simp only [↓reduceIte]
+    have hix : (SPoly.atom (.gix r k)).eval ν = ((axisIndex c.odims c.gid r k : Nat) : Int) := by
+      rw [Lemmas.SPoly.eval_atom, hc.gix]
+    refine Lemmas.holds_mk ν ?_ ?_
+    · intro l hl
+      show l.eval ν ≤ ((axisIndex c.odims c.gid r k : Nat) : Int)
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
+      rcases hl with rfl | rfl
+      · rw [hix]
+      · rw [Lemmas.SPoly.eval_const]
         omega
-      · have := hc.axis r k hk
-        simp only [hk, ↓reduceIte]
-        omega
+    · intro h hh
+      show ((axisIndex c.odims c.gid r k : Nat) : Int) ≤ h.eval ν
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hh
+      rcases hh with rfl | rfl
+      · rw [hix]
+      · rw [Lemmas.SPoly.eval_sub, Lemmas.SPoly.eval_atom, Lemmas.SPoly.eval_const]
+        by_cases hk : k = 0
+        · subst hk
+          have := hc.axis0 r
+          simp only [↓reduceIte]
+          omega
+        · have := hc.axis r k hk
+          simp only [hk, ↓reduceIte]
+          omega
   | @load τ b i ih =>
     intro F s hF g
     -- the loads of the index, and the load itself, from the conditions of the load
@@ -561,7 +610,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
         have hgb := Lemmas.ibin_good_before ν pos epos op g
         have hb := ihb F _ hF hgb
         have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ hgb)
-        have hv := Lemmas.ibin_sound ν pos epos op g (ha.2 x hra) (hb.2 y hrb)
+        have hv := Lemmas.ibin_sound ν pos epos hc.coh op g (ha.2 x hra) (hb.2 y hrb)
         refine ⟨⟨ha.1, hb.1⟩, fun w hw => ?_⟩
         rw [Lemmas.sv?_ofSV] at hw
         exact Lemmas.holds_tightenE ν c (Expr.ibin op a b) hF hv.2 w hw

@@ -435,7 +435,9 @@ def Env.intAt : {Γ : List Ty} → Env R Γ → Nat → Int
 /-- **The numbers of a launch of a kernel**, for its polynomial: the number of groups, the extents and the number
 of indices along the first axis of the grid `gdims`, the sizes and the extents of the buffers, the sizes `osizes`
 of the outputs, the magnitudes of the `int` parameters, and for the buffer of integers at the position `b` the
-magnitude `eranges[b]` that bounds its elements. -/
+magnitude `eranges[b]` that bounds its elements; a product and a quotient rounded up of such numbers
+(`Bound.Atom.mul`, `Bound.Atom.cdiv`). The symbolic atoms (`Bound.Atom.loc`, `Bound.Atom.gix`) are not numbers of
+a launch and get `0`: no polynomial that is evaluated at these numbers has one. -/
 def Kernel.atoms (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
     (gdims osizes eranges : List Nat) : Bound.Atom → Nat
   | .groups => axesSize gdims
@@ -446,6 +448,11 @@ def Kernel.atoms (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig
   | .osize j => osizes.getD j 0
   | .param j => (params.intAt j).natAbs
   | .erange b => eranges.getD b 0
+  | .loc _ => 0
+  | .gix _ _ => 0
+  | .mul a b => Kernel.atoms k params bufs gdims osizes eranges a * Kernel.atoms k params bufs gdims osizes eranges b
+  | .cdiv a c =>
+    (Kernel.atoms k params bufs gdims osizes eranges a - 1) / Kernel.atoms k params bufs gdims osizes eranges c + 1
 
 /-- **The machine integers of a launch**: `some .i32` when the polynomial of the kernel at the numbers of the
 launch is below `2 ^ 31`, `some .i64` when it is below `2 ^ 63`; `none` when it is not, or when the kernel has no

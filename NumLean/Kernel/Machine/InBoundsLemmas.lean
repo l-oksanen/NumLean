@@ -35,7 +35,7 @@ magnitudes `eranges` (`he`), and non-negative where `enonneg` says so (`hnn`). P
 kernels are kernels (`ElemKernel.toKernel`, `StoreKernel.toKernel`), so the theorems hold for them.
 
 The proofs are in `Machine/Internal/InBoundsProg.lean` (programs and the launch), `InBoundsStmt.lean`,
-`InBoundsExpr.lean` and `InBoundsValues.lean`.
+`InBoundsExpr.lean`, `InBoundsLocals.lean` (the symbolic atoms of the locals) and `InBoundsValues.lean`.
 -/
 
 @[expose] public section

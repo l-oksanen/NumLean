@@ -8,9 +8,13 @@ evaluates a polynomial and tests an inequality. This file is the polynomials, an
 
 * `Bound.Atom`: a number of a launch (the number of groups and the extents of the launch grid, the number of
   indices along its first axis, the sizes and the axis extents of the buffers, the sizes of the outputs, the
-  magnitudes of the `int` parameters, the proved magnitudes of the elements of the integer buffers). The shape
-  of a work-group and the sizes of the shared arrays are literals of a kernel, so they are constants of a
-  polynomial and not atoms;
+  magnitudes of the `int` parameters, the proved magnitudes of the elements of the integer buffers; the product
+  of two such numbers and their quotient rounded up, `Atom.mul` and `Atom.cdiv`). The shape of a work-group and
+  the sizes of the shared arrays are literals of a kernel, so they are constants of a polynomial and not atoms.
+  Two atoms are **symbolic** (`Atom.isSym`) and are not numbers of a launch: the value of a local of the work
+  item that is running (`Atom.loc`) and the index of the running group along an axis (`Atom.gix`). The analysis
+  of `Machine/InBounds.lean` uses them in the bounds of an integer, never in a condition of a launch; the
+  polynomial of `Kernel.bound` has none;
 * `Bound.Mono`: a monomial, the sorted list of its atoms;
 * `Bound.Poly`: a polynomial with natural coefficients, with `const`, `atom`, `add`, `mul`, the coefficient-wise
   maximum `cmax` (an upper bound of both, since atoms are natural numbers) and the coefficient-wise test `le`;
@@ -46,7 +50,29 @@ inductive Atom where
   | param (j : Nat)
   /-- A proved bound of the magnitude of every element of the input buffer of integers `b`. -/
   | erange (b : Nat)
+  /-- **Symbolic**, not a number of a launch: the value of the `int` local at the level `l` (its position counted
+  from the outermost local) in the work item that is running, when that value is not negative. -/
+  | loc (l : Nat)
+  /-- **Symbolic**, not a number of a launch: the index of the group that is running along the axis `k` of `r`
+  axes (the value of `Expr.gaxis r k`). -/
+  | gix (r k : Nat)
+  /-- The product of two numbers of a launch. -/
+  | mul (a b : Atom)
+  /-- The quotient of two numbers of a launch, rounded up: `(a - 1) / c + 1` (natural subtraction and division;
+  `1` when `c` is zero). A non-negative integer below `a` divided by `c` is below it. -/
+  | cdiv (a c : Atom)
   deriving DecidableEq, Ord, Repr
+
+/-- Whether the atom is symbolic: the value of a local or the index of the running group, which change from one
+work item to the next. A condition of a launch has no such atom. -/
+def Atom.isSym : Atom → Bool
+  | .loc _ | .gix _ _ => true
+  | _ => false
+
+/-- Whether the atom is the value of a local. -/
+def Atom.isLoc : Atom → Bool
+  | .loc _ => true
+  | _ => false
 
 /-- A monomial: its atoms, sorted, with repetition. -/
 abbrev Mono := List Atom
