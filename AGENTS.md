@@ -214,14 +214,14 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Sparse/Operations.lean`: Operations on sparse matrices
   - `Sparse/SparseVector.lean`: `SparseVector X I`: a vector with stored entries at some of its positions
   - `Sparse/Bridge/`: tier 2, 2 files
-  - `Sparse/Internal/`: tier 3, 54 files
+  - `Sparse/Internal/`: tier 3, 51 files
     - `Sparse/Internal/BlockProduct/`: tier 3, 8 files
     - `Sparse/Internal/Compressed/`: tier 3, 6 files
     - `Sparse/Internal/CooTensor/`: tier 3, 6 files
     - `Sparse/Internal/CscMatrix/`: tier 3, 1 file
     - `Sparse/Internal/CsrMatrix/`: tier 3, 1 file
     - `Sparse/Internal/Diagonal/`: tier 3, 3 files
-    - `Sparse/Internal/Product/`: tier 3, 4 files
+    - `Sparse/Internal/Product/`: tier 3, 1 file
     - `Sparse/Internal/SparseVector/`: tier 3, 14 files
     - `Sparse/Internal/Submatrix/`: tier 3, 7 files
     - `Sparse/Internal/Symmetry/`: tier 3, 4 files
@@ -277,7 +277,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Tensor/Algebra/NormedRCLike.lean`: Normed tensors over a Mathlib `RCLike` scalar
     - `Tensor/Algebra/Ops.lean`: Entry-wise tensor operations
     - `Tensor/Algebra/ToRn.lean`: The exact real image `toRn` of a tensor
-  - `Tensor/Internal/`: tier 3, 48 files
+  - `Tensor/Internal/`: tier 3, 51 files
     - `Tensor/Internal/Bucket/`: tier 3, 5 files
     - `Tensor/Internal/Compressed/`: tier 3, 2 files
     - `Tensor/Internal/Gather/`: tier 3, 4 files
@@ -286,6 +286,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Tensor/Internal/Offsets/`: tier 3, 8 files
       - `Tensor/Internal/Offsets/Positions/`: tier 3, 3 files
       - `Tensor/Internal/Offsets/Select/`: tier 3, 3 files
-    - `Tensor/Internal/Ragged/`: tier 3, 6 files
+    - `Tensor/Internal/Ragged/`: tier 3, 9 files
     - `Tensor/Internal/Runs/`: tier 3, 2 files
     - `Tensor/Internal/ScatterAdd/`: tier 3, 3 files

@@ -32,6 +32,10 @@ The theorems about `Tensor/Indirect.lean`, in the namespace `NumLean.Tensor.Lemm
   `xs.values[k]` scaled by the entry of `scale` of their segment, over the positions `k` with `map.get k = i`, then
   `Ragged.getElem_scatterAddScaled_eq_foldl`: it is the fold over the segments, in increasing position from `dst[i]`, for
   every `R` with `Add` and `Mul`;
+* `Ragged.getElem_segmentGatherRowsDot` and `Ragged.getElem_scatterAddScaledRows`: the entries `(s, l)` and `(i, l)` of the
+  row-block forms are the sums of the scalar forms at the column `l` (at a semiring, an additive commutative monoid with
+  `Mul`), then `Ragged.getElem_segmentGatherRowsDot_eq_foldSegment` and `Ragged.getElem_scatterAddScaledRows_eq_foldl`:
+  the folds, in the order of the scalar forms, for every `R`;
 * `Bucketed.mk?_eq_some`, `mk?_eq_none`, `sourceMap_get`, `stableSortOf_sourceMap`, `sourceMap_get_eq_sort`,
   `getElem_gather`, and `bucket?_eq_none_iff`, `keys_of_bucket?_eq_some`;
 * `getElem_countOffsets`, `offsetsValid_countOffsets`,
@@ -252,6 +256,110 @@ theorem getElem_scatterAddScaled_eq_foldl [Add R] [Mul R] (xs : Ragged R nSegmen
   Ragged.Internal.getElem_scatterAddScaled xs.offsets xs.values map scale dst i
 
 end ScatterAddScaled
+
+section Rows
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {n w : Nat}
+
+/-- The entry of a matrix read flat: `x` reindexed to `Fin (a * m)` has at `a' * m + l` the entry `(a', l)`. -/
+private theorem getElem_reindex_flat {X : Type} {Xs : Type} {K : Type} {nX : Nat} {a m : Nat}
+    [HasDefaultFlatRepr X Xs] [ArrayType Xs K] [HasFlatRepr X Xs nX] (x : X^[a, m]) (a' : Fin a) (l : Fin m) :
+    (x.reindex (J := Fin (a * m)) rfl)[(⟨a'.1 * m + l.1, Nat.mul_add_lt_mul_of_lt_of_lt_right a'.2 l.2⟩ :
+      Fin (a * m))] = x[a', l] := by
+  rw [Tensor.Lemmas.getElem_reindex_to_fin]
+  have hf := IndexType.fromFin_toFin ((a', l) : Fin a × Fin m)
+  rw [IndexType.toFin_pair] at hf
+  exact congrArg (fun z => x[z]) hf
+
+/-- The entry `(s, l)` of `segmentGatherRowsDot` is the fold of the segment `s` at the column `l`: the dispatch states it on
+flat positions, here on the entries of the dense operand. -/
+private theorem entry_segmentGatherRowsDot [Zero R] [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (B : R^[n, w]) (s : Fin nSegments) (l : Fin w) :
+    (xs.segmentGatherRowsDot map B)[s, l] =
+      xs.offsets.foldSegment s 0 fun acc k => acc + xs.values[k] * B[map.get k, l] := by
+  rw [segmentGatherRowsDot, Tensor.Lemmas.getElem_reindex_of_fin]
+  have hs : (IndexType.toFin (s, l) : Fin (nSegments * w)) =
+      ⟨s.1 * w + l.1, Nat.mul_add_lt_mul_of_lt_of_lt_right s.2 l.2⟩ := IndexType.toFin_pair s l
+  rw [hs, Ragged.Internal.getElem_segmentGatherRowsDot]
+  simp only [getElem_reindex_flat]
+
+/-- The entry `(i, l)` of `scatterAddScaledRows` is the fold at the column `l`, on the entries of the dense operands. -/
+private theorem entry_scatterAddScaledRows [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (scale : R^[nSegments, w]) (dst : R^[n, w]) (i : Fin n) (l : Fin w) :
+    (xs.scatterAddScaledRows map scale dst)[i, l] =
+      Fin.foldl nSegments (fun acc s => xs.offsets.foldSegment s acc fun acc' k =>
+        if map.get k = i then acc' + xs.values[k] * scale[s, l] else acc') (dst[i, l]) := by
+  rw [scatterAddScaledRows, Tensor.Lemmas.getElem_reindex_of_fin]
+  have hs : (IndexType.toFin (i, l) : Fin (n * w)) =
+      ⟨i.1 * w + l.1, Nat.mul_add_lt_mul_of_lt_of_lt_right i.2 l.2⟩ := IndexType.toFin_pair i l
+  rw [hs, Ragged.Internal.getElem_scatterAddScaledRows]
+  simp only [getElem_reindex_flat]
+
+/-- **The segment sum of the gathered rows.** Entry `(s, l)` of `xs.segmentGatherRowsDot map B` is the sum, over the
+positions `k` of segment `s`, of the value `xs.values[k]` times the entry `B[map.get k, l]` of the row of `B` that `map`
+gathers: the scalar form at the column `l`. -/
+theorem getElem_segmentGatherRowsDot [NonUnitalNonAssocSemiring R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (B : R^[n, w]) (s : Fin nSegments) (l : Fin w) :
+    (xs.segmentGatherRowsDot map B)[s, l] =
+      ∑ k : Fin nValues with xs.offsets.segmentOf k = s, xs.values[k] * B[map.get k, l] := by
+  rw [entry_segmentGatherRowsDot]
+  exact Offsets.foldSegment_add_eq_sum xs.offsets s fun k => xs.values[k] * B[map.get k, l]
+
+/-- **The scatter-add of the scaled rows.** Entry `(i, l)` of `xs.scatterAddScaledRows map scale dst` is `dst[i, l]` plus
+the sum of the values `xs.values[k]`, each scaled by the entry `scale[s, l]` of its segment `s = xs.offsets.segmentOf k`,
+over the positions `k` that `map` sends to `i`: the scalar form at the column `l`. -/
+theorem getElem_scatterAddScaledRows [AddCommMonoid R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (scale : R^[nSegments, w]) (dst : R^[n, w]) (i : Fin n) (l : Fin w) :
+    (xs.scatterAddScaledRows map scale dst)[i, l] =
+      dst[i, l] + ∑ k : Fin nValues with map.get k = i,
+        xs.values[k] * scale[xs.offsets.segmentOf k, l] := by
+  rw [entry_scatterAddScaledRows]
+  -- every segment adds the sum of its terms: `h s k` is the term of the position `k` in the segment `s`
+  let h : Fin nSegments → Fin nValues → R := fun s k =>
+    if map.get k = i then xs.values[k] * scale[s, l] else 0
+  have hseg : ∀ (s : Fin nSegments) (acc : R),
+      xs.offsets.foldSegment s acc (fun acc' k =>
+          if map.get k = i then acc' + xs.values[k] * scale[s, l] else acc') =
+        acc + ∑ k : Fin nValues with xs.offsets.segmentOf k = s, h s k := fun s acc => by
+    rw [← Offsets.foldSegment_add_eq_add_sum xs.offsets s acc (h s)]
+    congr 1
+    funext acc' k
+    simp only [h]
+    split_ifs <;> simp
+  simp_rw [hseg]
+  rw [Fin.foldl_add_eq_add_sum nSegments (dst[i, l])
+    fun s => ∑ k : Fin nValues with xs.offsets.segmentOf k = s, h s k]
+  congr 1
+  -- regroup the sum over the segments and their positions into the sum over the positions
+  rw [Finset.sum_filter]
+  calc ∑ s : Fin nSegments, ∑ k : Fin nValues with xs.offsets.segmentOf k = s, h s k
+      = ∑ s : Fin nSegments, ∑ k : Fin nValues with xs.offsets.segmentOf k = s,
+          h (xs.offsets.segmentOf k) k :=
+        Finset.sum_congr rfl fun s _ => Finset.sum_congr rfl fun k hk => by
+          rw [(Finset.mem_filter.1 hk).2]
+    _ = ∑ k : Fin nValues, h (xs.offsets.segmentOf k) k :=
+        Finset.sum_fiberwise Finset.univ xs.offsets.segmentOf fun k => h (xs.offsets.segmentOf k) k
+    _ = _ := Finset.sum_congr rfl fun k _ => rfl
+
+/-- Entry `(s, l)` of `segmentGatherRowsDot` is the fold over the positions of segment `s`, in increasing position from
+`0`, the value on the left: the order of its additions, for every `R` (floats included). -/
+theorem getElem_segmentGatherRowsDot_eq_foldSegment [Zero R] [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (B : R^[n, w]) (s : Fin nSegments) (l : Fin w) :
+    (xs.segmentGatherRowsDot map B)[s, l] =
+      xs.offsets.foldSegment s 0 fun acc k => acc + xs.values[k] * B[map.get k, l] :=
+  entry_segmentGatherRowsDot xs map B s l
+
+/-- Entry `(i, l)` of `scatterAddScaledRows` is the fold over the segments `s`, each of `foldSegment s`, of the additions of
+`xs.values[k] * scale[s, l]` at the positions `k` with `map.get k = i`, in increasing position, from `dst[i, l]`, the value
+on the left: the order of its additions, for every `R` (floats included). -/
+theorem getElem_scatterAddScaledRows_eq_foldl [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (scale : R^[nSegments, w]) (dst : R^[n, w]) (i : Fin n) (l : Fin w) :
+    (xs.scatterAddScaledRows map scale dst)[i, l] =
+      Fin.foldl nSegments (fun acc s => xs.offsets.foldSegment s acc fun acc' k =>
+        if map.get k = i then acc' + xs.values[k] * scale[s, l] else acc') (dst[i, l]) :=
+  entry_scatterAddScaledRows xs map scale dst i l
+
+end Rows
 
 end Ragged
 

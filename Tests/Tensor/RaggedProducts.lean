@@ -13,7 +13,7 @@ public meta import NumLean.Scalar.Float64
 public meta import NumLean.Scalar.Float64.Storage
 
 /-!
-# `Ragged.segmentFold`, `Ragged.segmentGatherDot` and `Ragged.scatterAddScaled`
+# `Ragged.segmentFold`, `Ragged.segmentGatherDot`, `Ragged.scatterAddScaled` and their row-block forms
 
 The fold of every segment of a ragged tensor, in stored order and with the accumulator on the left, on small cases:
 empty segments, offsets tables of 32-bit and 64-bit storage (`IndexArray.ofBuffer`, no copy) and of the storage that
@@ -29,6 +29,11 @@ The scaled scatter-add at `Float64`, run by its fused kernel, against its fold l
 (`Tensor.Lemmas.Ragged.getElem_scatterAddScaled_eq_foldl`) bit for bit at every pair of widths of the offsets and of
 the index table: targets that repeat across segments and inside one, a non-zero `dst`, empty segments, values whose sum
 depends on the order of the additions, and a `dst` that is updated in place when it is exclusive.
+
+The row-block forms `Ragged.segmentGatherRowsDot` and `Ragged.scatterAddScaledRows` at `Float64`, with a block width `w = 1`
+(the scalar forms: the same values) and `w = 3`, run by their fused kernels, against their fold laws
+(`Tensor.Lemmas.Ragged.getElem_segmentGatherRowsDot_eq_foldSegment`, `getElem_scatterAddScaledRows_eq_foldl`) bit for bit at
+every pair of widths of the offsets and of the table, with a non-zero `dst` that is updated in place when it is exclusive.
 -/
 
 @[expose] public section
@@ -315,5 +320,187 @@ unsafe def sharedKept : IO Unit := do
   | _, _ => throw (IO.userError "scatterAddScaled shared: rejected")
 
 #eval sharedKept
+
+/-! ### The row-block forms at `Float64`, `w = 1` and `w = 3` -/
+
+/-- The dense operand with `4` rows and `w` columns, entry `(j, l)` equal to `(j + 1) * 10 + l`. -/
+def fB (w : Nat) : Tensor Float64 (Fin 4 × Fin w) := Tensor.ofFn fun jl => ((jl.1.1 + 1) * 10 + jl.2.1).toFloat
+
+/-- The scales of the four segments, entry `(s, l)` equal to `#[2, 100, 10, 7][s] + l`. -/
+def fScaleRows (w : Nat) : Tensor Float64 (Fin 4 × Fin w) :=
+  Tensor.ofFn fun sl => #[(2 : Float64), 100, 10, 7][sl.1.1]! + sl.2.1.toFloat
+
+/-- A non-zero start with `4` rows and `w` columns, entry `(i, l)` equal to `(i + 1) * 1000 + l`. -/
+def fDstRows (w : Nat) : Tensor Float64 (Fin 4 × Fin w) := Tensor.ofFn fun il => ((il.1.1 + 1) * 1000 + il.2.1).toFloat
+
+/-- The entries of a matrix, row by row. -/
+def rowsList {a w : Nat} (t : Tensor Float64 (Fin a × Fin w)) : List (List Float64) :=
+  List.ofFn fun i : Fin a => List.ofFn fun l : Fin w => t[i, l]
+
+/-- The bits of a matrix, row by row. -/
+def rowsBits {a w : Nat} (t : Tensor Float64 (Fin a × Fin w)) : List (List UInt64) :=
+  List.ofFn fun i : Fin a => List.ofFn fun l : Fin w => t[i, l].toBits
+
+/-- The bits of `segmentGatherRowsDot` (the kernel) and of its fold law (computed from the definition), or `none` if the
+offsets or the table are rejected. -/
+def gatherRowsBits {nSegments nValues n w : Nat} (values : Tensor Float64 (Fin nValues))
+    (offsets : IndexArray (nSegments + 1)) (table : IndexArray nValues) (B : Tensor Float64 (Fin n × Fin w)) :
+    Option (List (List UInt64) × List (List UInt64)) :=
+  match Tensor.Ragged.mk? values offsets, Tensor.LookupMap.mk? n table with
+  | some xs, some map =>
+    some (rowsBits (xs.segmentGatherRowsDot map B),
+      List.ofFn fun s : Fin nSegments => List.ofFn fun l : Fin w =>
+        (xs.offsets.foldSegment s 0 fun acc k => acc + xs.values[k] * B[map.get k, l]).toBits)
+  | _, _ => none
+
+/-- The bits of `scatterAddScaledRows` (the kernel) and of its fold law, or `none` if the offsets or the table are
+rejected. -/
+def scatterRowsBits {nSegments nValues n w : Nat} (values : Tensor Float64 (Fin nValues))
+    (offsets : IndexArray (nSegments + 1)) (table : IndexArray nValues) (scale : Tensor Float64 (Fin nSegments × Fin w))
+    (dst : Tensor Float64 (Fin n × Fin w)) : Option (List (List UInt64) × List (List UInt64)) :=
+  match Tensor.Ragged.mk? values offsets, Tensor.LookupMap.mk? n table with
+  | some xs, some map =>
+    some (rowsBits (xs.scatterAddScaledRows map scale dst),
+      List.ofFn fun i : Fin n => List.ofFn fun l : Fin w =>
+        (Fin.foldl nSegments (fun acc s => xs.offsets.foldSegment s acc fun acc' k =>
+          if map.get k = i then acc' + xs.values[k] * scale[s, l] else acc') (dst[i, l])).toBits)
+  | _, _ => none
+
+/-- The kernel agrees with the fold law bit for bit. -/
+def gatherRowsAgrees {nSegments nValues n w : Nat} (values : Tensor Float64 (Fin nValues))
+    (offsets : IndexArray (nSegments + 1)) (table : IndexArray nValues) (B : Tensor Float64 (Fin n × Fin w)) : Bool :=
+  match gatherRowsBits values offsets table B with
+  | some (a, b) => a == b
+  | none => false
+
+/-- The kernel agrees with the fold law bit for bit. -/
+def scatterRowsAgrees {nSegments nValues n w : Nat} (values : Tensor Float64 (Fin nValues))
+    (offsets : IndexArray (nSegments + 1)) (table : IndexArray nValues)
+    (scale : Tensor Float64 (Fin nSegments × Fin w)) (dst : Tensor Float64 (Fin n × Fin w)) : Bool :=
+  match scatterRowsBits values offsets table scale dst with
+  | some (a, b) => a == b
+  | none => false
+
+/-- The entries of `segmentGatherRowsDot`, or `[]` if the offsets or the table are rejected. -/
+def gatherRowsList {nSegments nValues n w : Nat} (values : Tensor Float64 (Fin nValues))
+    (offsets : IndexArray (nSegments + 1)) (table : IndexArray nValues) (B : Tensor Float64 (Fin n × Fin w)) :
+    List (List Float64) :=
+  match Tensor.Ragged.mk? values offsets, Tensor.LookupMap.mk? n table with
+  | some xs, some map => rowsList (xs.segmentGatherRowsDot map B)
+  | _, _ => []
+
+/-- The entries of `scatterAddScaledRows`, or `[]` if the offsets or the table are rejected. -/
+def scatterRowsList {nSegments nValues n w : Nat} (values : Tensor Float64 (Fin nValues))
+    (offsets : IndexArray (nSegments + 1)) (table : IndexArray nValues)
+    (scale : Tensor Float64 (Fin nSegments × Fin w)) (dst : Tensor Float64 (Fin n × Fin w)) : List (List Float64) :=
+  match Tensor.Ragged.mk? values offsets, Tensor.LookupMap.mk? n table with
+  | some xs, some map => rowsList (xs.scatterAddScaledRows map scale dst)
+  | _, _ => []
+
+-- Every pair of widths of the two tables, at both block widths: the kernel is the fold law, bit for bit.
+#guard gatherRowsAgrees fvalues foffsets32 table32 (fB 1)
+#guard gatherRowsAgrees fvalues foffsets32 table64 (fB 1)
+#guard gatherRowsAgrees fvalues foffsets32 tableArray (fB 1)
+#guard gatherRowsAgrees fvalues foffsets64 table32 (fB 1)
+#guard gatherRowsAgrees fvalues foffsets64 table64 (fB 1)
+#guard gatherRowsAgrees fvalues foffsets64 tableArray (fB 1)
+#guard gatherRowsAgrees fvalues foffsetsArray table32 (fB 1)
+#guard gatherRowsAgrees fvalues foffsetsArray table64 (fB 1)
+#guard gatherRowsAgrees fvalues foffsetsArray tableArray (fB 1)
+#guard gatherRowsAgrees fvalues foffsets32 table32 (fB 3)
+#guard gatherRowsAgrees fvalues foffsets32 table64 (fB 3)
+#guard gatherRowsAgrees fvalues foffsets32 tableArray (fB 3)
+#guard gatherRowsAgrees fvalues foffsets64 table32 (fB 3)
+#guard gatherRowsAgrees fvalues foffsets64 table64 (fB 3)
+#guard gatherRowsAgrees fvalues foffsets64 tableArray (fB 3)
+#guard gatherRowsAgrees fvalues foffsetsArray table32 (fB 3)
+#guard gatherRowsAgrees fvalues foffsetsArray table64 (fB 3)
+#guard gatherRowsAgrees fvalues foffsetsArray tableArray (fB 3)
+#guard scatterRowsAgrees fvalues foffsets32 table32 (fScaleRows 1) (fDstRows 1)
+#guard scatterRowsAgrees fvalues foffsets32 table64 (fScaleRows 1) (fDstRows 1)
+#guard scatterRowsAgrees fvalues foffsets32 tableArray (fScaleRows 1) (fDstRows 1)
+#guard scatterRowsAgrees fvalues foffsets64 table32 (fScaleRows 1) (fDstRows 1)
+#guard scatterRowsAgrees fvalues foffsets64 table64 (fScaleRows 1) (fDstRows 1)
+#guard scatterRowsAgrees fvalues foffsets64 tableArray (fScaleRows 1) (fDstRows 1)
+#guard scatterRowsAgrees fvalues foffsetsArray table32 (fScaleRows 1) (fDstRows 1)
+#guard scatterRowsAgrees fvalues foffsetsArray table64 (fScaleRows 1) (fDstRows 1)
+#guard scatterRowsAgrees fvalues foffsetsArray tableArray (fScaleRows 1) (fDstRows 1)
+#guard scatterRowsAgrees fvalues foffsets32 table32 (fScaleRows 3) (fDstRows 3)
+#guard scatterRowsAgrees fvalues foffsets32 table64 (fScaleRows 3) (fDstRows 3)
+#guard scatterRowsAgrees fvalues foffsets32 tableArray (fScaleRows 3) (fDstRows 3)
+#guard scatterRowsAgrees fvalues foffsets64 table32 (fScaleRows 3) (fDstRows 3)
+#guard scatterRowsAgrees fvalues foffsets64 table64 (fScaleRows 3) (fDstRows 3)
+#guard scatterRowsAgrees fvalues foffsets64 tableArray (fScaleRows 3) (fDstRows 3)
+#guard scatterRowsAgrees fvalues foffsetsArray table32 (fScaleRows 3) (fDstRows 3)
+#guard scatterRowsAgrees fvalues foffsetsArray table64 (fScaleRows 3) (fDstRows 3)
+#guard scatterRowsAgrees fvalues foffsetsArray tableArray (fScaleRows 3) (fDstRows 3)
+
+-- The values at `w = 1` are those of the scalar forms (`[60, 0, 460, 0]`, `[1004, 2130, 3000, 4052]`).
+#guard gatherRowsList fvalues foffsets32 table32 (fB 1) == [[60], [0], [460], [0]]
+#guard gatherRowsList fvalues foffsets64 table64 (fB 1) == [[60], [0], [460], [0]]
+#guard scatterRowsList fvalues foffsets32 table32 (fScaleRows 1) (fDstRows 1) == [[1004], [2130], [3000], [4052]]
+#guard scatterRowsList fvalues foffsets64 table64 (fScaleRows 1) (fDstRows 1) == [[1004], [2130], [3000], [4052]]
+
+-- At `w = 3` the column `l` adds `l` times the sum of the values of the segment (`3`, `18`) to the gather: `60 + 3 l`,
+-- `460 + 18 l`; and the scatter adds `l` to every entry of `dst` and to every scale: `1004 + 3 l`, `2130 + 14 l`,
+-- `3000 + l`, `4052 + 7 l`.
+#guard gatherRowsList fvalues foffsets32 table32 (fB 3) ==
+  [[60, 63, 66], [0, 0, 0], [460, 478, 496], [0, 0, 0]]
+#guard gatherRowsList fvalues foffsetsArray tableArray (fB 3) ==
+  [[60, 63, 66], [0, 0, 0], [460, 478, 496], [0, 0, 0]]
+#guard scatterRowsList fvalues foffsets32 table32 (fScaleRows 3) (fDstRows 3) ==
+  [[1004, 1007, 1010], [2130, 2144, 2158], [3000, 3001, 3002], [4052, 4059, 4066]]
+#guard scatterRowsList fvalues foffsets64 table64 (fScaleRows 3) (fDstRows 3) ==
+  [[1004, 1007, 1010], [2130, 2144, 2158], [3000, 3001, 3002], [4052, 4059, 4066]]
+#guard scatterRowsList fvalues foffsetsArray tableArray (fScaleRows 3) (fDstRows 3) ==
+  [[1004, 1007, 1010], [2130, 2144, 2158], [3000, 3001, 3002], [4052, 4059, 4066]]
+
+-- The order of the additions, at `w = 3`: the large value of `bigValues` enters the segment `[2, 6)` first, so the
+-- fold law and the kernel agree bit for bit, and the entry `(1, 0)` of the scatter, from `0`, is `1e17 + 32`.
+#guard gatherRowsAgrees bigValues foffsets32 table32 (fB 3)
+/-- A start with `0` in the row `1`, where the large value of `bigValues` is added first. -/
+def zeroDstRows : Tensor Float64 (Fin 4 × Fin 3) :=
+  Tensor.ofFn fun il => if il.1.1 = 1 then 0 else ((il.1.1 + 1) * 1000 + il.2.1).toFloat
+
+#guard scatterRowsAgrees bigValues foffsets32 table32 (fScaleRows 3) zeroDstRows
+#guard ((scatterRowsList bigValues foffsets64 table64 (fScaleRows 3) zeroDstRows)[1]!)[0]! == 1e17 + 32
+
+-- Only empty segments: `dst` is unchanged, the gather is `0`.
+#guard scatterRowsList (Tensor.ofFn fun i : Fin 0 => i.elim0 : Tensor Float64 (Fin 0))
+  (IndexArray.ofArray #[0, 0, 0] : IndexArray (2 + 1)) (IndexArray.ofArray #[] : IndexArray 0)
+  (Tensor.ofFn fun _ : Fin 2 × Fin 3 => 1) (fDstRows 3) ==
+  [[1000, 1001, 1002], [2000, 2001, 2002], [3000, 3001, 3002], [4000, 4001, 4002]]
+#guard gatherRowsList (Tensor.ofFn fun i : Fin 0 => i.elim0 : Tensor Float64 (Fin 0))
+  (IndexArray.ofArray #[0, 0, 0] : IndexArray (2 + 1)) (IndexArray.ofArray #[] : IndexArray 0) (fB 3) ==
+  [[0, 0, 0], [0, 0, 0]]
+
+-- An index table with an entry out of the range of the operand is not a lookup map.
+#guard gatherRowsBits fvalues foffsets32 (IndexArray.ofArray #[3, 0, 1, 1, 4, 1] : IndexArray 6) (fB 3) == none
+#guard scatterRowsBits fvalues foffsets32 (IndexArray.ofArray #[3, 0, 1, 1, 4, 1] : IndexArray 6) (fScaleRows 3)
+  (fDstRows 3) == none
+
+/-! #### In place
+
+An exclusive `dst` of the row-block scatter is updated in place. -/
+
+/-- The scatter-add of the scaled rows into an exclusive `dst` reuses its data, whatever the widths of the offsets and of
+the table. -/
+unsafe def inPlaceRows (what : String) (w : Nat) (offsets : IndexArray (4 + 1)) (table : IndexArray 6) : IO Unit := do
+  let seed := (← IO.monoNanosNow) % 2
+  match w with
+  | 3 =>
+    match Tensor.Ragged.mk? fvalues offsets, Tensor.LookupMap.mk? 4 table with
+    | some xs, some map =>
+      let dst : Tensor Float64 (Fin 4 × Fin 3) := Tensor.ofFn fun il => ((il.1.1 + 1) * 1000 + il.2.1 + seed).toFloat
+      let before := ptrAddrUnsafe dst.data
+      let out := xs.scatterAddScaledRows map (fScaleRows 3) dst
+      unless before == ptrAddrUnsafe out.data do
+        throw (IO.userError s!"scatterAddScaledRows did not update an exclusive dst in place: {what}")
+    | _, _ => throw (IO.userError s!"scatterAddScaledRows in place: rejected: {what}")
+  | _ => throw (IO.userError "inPlaceRows: only w = 3")
+
+#eval inPlaceRows "32-bit words" 3 foffsets32 table32
+#eval inPlaceRows "64-bit words" 3 foffsets64 table64
+#eval inPlaceRows "ofArray" 3 foffsetsArray tableArray
 
 end Tests.RaggedProducts

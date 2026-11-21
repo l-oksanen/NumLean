@@ -23,6 +23,7 @@ public import NumLean.Tensor.Internal.ScatterAdd.Dispatch
 public import NumLean.Tensor.Internal.CountOffsetsDispatch
 public import NumLean.Tensor.Internal.Offsets.Positions.Dispatch
 public import NumLean.Tensor.Internal.Ragged.DotDispatch
+public import NumLean.Tensor.Internal.Ragged.RowsDispatch
 public import NumLean.Tensor.Internal.Ragged.ScatterDispatch
 
 /-!
@@ -44,6 +45,10 @@ Reading and writing tensors through index maps that a `Layout` cannot express:
 * `Ragged.scatterAddScaled xs map scale dst`: the scaled scatter-add, `dst` with `xs.values[k] * scale[s]` added at
   `map.get k` for the positions `k` of every segment `s` (the product of a CSR matrix with a vector from the left, in
   place when `dst` is exclusive; `Lemmas.Ragged.getElem_scatterAddScaled`);
+* `Ragged.segmentGatherRowsDot xs map B` and `Ragged.scatterAddScaledRows xs map scale dst`: the two with a row of `w` entries
+  in place of a scalar (the product of a CSR matrix with a dense matrix, and its scatter form), the entry `(s, l)` or
+  `(i, l)` as the scalar form at the column `l` (`Lemmas.Ragged.getElem_segmentGatherRowsDot`,
+  `Lemmas.Ragged.getElem_scatterAddScaledRows`);
 * `bucket? nBuckets keys`: the stable counting sort of the positions by keys in an `IndexArray`, giving the
   proof-carrying `Bucketed nBuckets n` (`gather`, `toRagged`, `sourceMap`);
 * `countOffsets nBuckets keys h`: the counting step of a counting sort on keys in an `IndexArray` (the stability of a
@@ -270,6 +275,36 @@ accumulates, and the update is in place when `dst` is exclusive. `scale[s]` is r
   Ragged.Internal.scatterAddScaled xs.offsets xs.values map scale dst
 
 end ScatterAddScaled
+
+/-! ### The row-block forms (the products with a dense matrix)
+
+`xs.segmentGatherRowsDot map B` and `xs.scatterAddScaledRows map scale dst` are `segmentGatherDot` and `scatterAddScaled` with
+a row of `w` entries in place of a scalar: the operand `B : R^[n, w]` has the row `B[j, ·]` gathered by `map`, and `scale :
+R^[nSegments, w]` has the row `scale[s, ·]` of the segment `s`. Their entry `(s, l)` or `(i, l)` is that of the scalar form
+at the column `l` (`Lemmas.Ragged.getElem_segmentGatherRowsDot`, `Lemmas.Ragged.getElem_scatterAddScaledRows`), and the
+order of the additions is that of the scalar form, so at floats they are that sequential evaluation. Each is one call of its
+dispatch (`Tensor/Internal/Ragged/RowsDispatch.lean`) on the dense operands read as flat matrices (`Tensor.reindex`, no
+copy), with a loop over the `w` entries of a row in place of one entry per position. -/
+
+section Rows
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {nSegments nValues n w : Nat}
+
+/-- The row-block segmented reduction with a gathered operand: entry `(s, l)` adds `xs.values[k] * B[map.get k, l]` over
+the positions `k` of segment `s`, in increasing position, from `0`. -/
+@[inline] def Ragged.segmentGatherRowsDot [Zero R] [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (B : R^[n, w]) : R^[nSegments, w] :=
+  (Ragged.Internal.segmentGatherRowsDot xs.offsets xs.values map (B.reindex (J := Fin (n * w)) rfl)).reindex rfl
+
+/-- The row-block scaled scatter-add: `dst` with `xs.values[k] * scale[s, l]` added at the entry `(map.get k, l)` for the
+segments `s` in order and the positions `k` of each in order, the accumulator and the stored value on the left. A repeated
+entry accumulates, and the update is in place when `dst` is exclusive. -/
+@[inline] def Ragged.scatterAddScaledRows [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (scale : R^[nSegments, w]) (dst : R^[n, w]) : R^[n, w] :=
+  (Ragged.Internal.scatterAddScaledRows xs.offsets xs.values map (scale.reindex (J := Fin (nSegments * w)) rfl)
+    (dst.reindex (J := Fin (n * w)) rfl)).reindex rfl
+
+end Rows
 
 /-! ## Stable bucketing
 
