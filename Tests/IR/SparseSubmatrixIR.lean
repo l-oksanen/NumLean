@@ -36,10 +36,10 @@ The submatrix kernel reads 64-bit tables of its own (the selection table, the ra
 sources) whatever the storages of its inputs, so `checkNestedDispatch` is told that `ureadUInt64` may be such a
 read (`ownReads`), and the formula is `nospecialize` (`coldInstances`).
 
-The second probe calls the tier-1 `CsrMatrix.submatrix`, whose body is the formula and which compiled code replaces
-by the `@[inline]` `CsrMatrix.submatrixImpl` (`@[csimp]`), so that it is specialised at `Float64` into the caller, with
+The second probe calls the tier-1 `SparseMatrix.submatrix`, whose body is the formula and which compiled code replaces
+by the `@[inline]` `SparseMatrix.submatrixImpl` (`@[csimp]`), so that it is specialised at `Float64` into the caller, with
 the choice of the output entry type: its loops are those of the first probe, which is what an importer of the
-generic operation gets. The third probe is the same for `CscMatrix.submatrix`; it shares the specialised copies of the first, so only the
+generic operation gets. The third probe is the same for `SparseMatrix.submatrix` by columns; it shares the specialised copies of the first, so only the
 absence of a closure is asserted.
 -/
 

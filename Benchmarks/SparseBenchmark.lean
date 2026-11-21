@@ -7,7 +7,7 @@ import NumLean
 The budget is 1.5 times the C loop: `A *ᵥ x` (the row kernel) and `x *ᵥ A` (the scatter kernel) of a `CsrMatrix Float64`
 against the plain C loops of `Benchmarks/CBaseline/sparse/spmv.c`, which builds the same matrices with the same
 generators. Two matrices, each with the pointers and the indices at both storage widths (forced with
-`CsrMatrix.ofBuffers` at `UInt32` and at `UInt64` buffers, since `IndexArray.ofFn` would choose 32 bits for both):
+`SparseMatrix.ofBuffers` at `UInt32` and at `UInt64` buffers, since `IndexArray.ofFn` would choose 32 bits for both):
 
 * `laplace5`: the 5-point Laplacian of a `g × g` grid, `n = g * g` (`g = 1000`: `n = 10^6`,
   `nnz = 4 996 000`), `4` on the diagonal and `-1` off it;
@@ -49,7 +49,7 @@ order of the fold, so the guards agree bit for bit. Run through `scripts/bench_s
 
 ## The diagonal and the submatrices (`--select`)
 
-`sparseBenchmark --lines --select` measures `CsrMatrix.diagonal` and `CsrMatrix.submatrix` of the `laplace5`
+`sparseBenchmark --lines --select` measures `SparseMatrix.diagonal` and `SparseMatrix.submatrix` of the `laplace5`
 matrix above (`g = 1000`, `n = 10^6`; `--quick`: `g = 30`) against the plain C loops of
 `Benchmarks/CBaseline/sparse/select.c`, with the pointers and the indices at both widths. The selections are the
 elimination of the Dirichlet conditions of a finite element system: `free` is the interior nodes of the grid
@@ -173,7 +173,7 @@ def random10 (n : Nat) : Raw := Id.run do
 def matrix32 (r : Raw) : IO (CsrMatrix Float64 (Fin r.n) (Fin r.n)) := do
   if hp : r.ptr32.size = r.n + 1 then
     let vals : Tensor Float64 (Fin r.idx32.size) := Tensor.ofFn fun i => r.vals[i.1]!
-    match CsrMatrix.ofBuffers r.ptr32 hp r.idx32 rfl vals with
+    match SparseMatrix.ofBuffers (o := .rows) r.ptr32 hp r.idx32 rfl vals with
     | some A => pure A
     | none => throw (IO.userError "matrix32: the arrays do not satisfy the invariant")
   else throw (IO.userError "matrix32: wrong number of pointers")
@@ -182,7 +182,7 @@ def matrix32 (r : Raw) : IO (CsrMatrix Float64 (Fin r.n) (Fin r.n)) := do
 def matrix64 (r : Raw) : IO (CsrMatrix Float64 (Fin r.n) (Fin r.n)) := do
   if hp : r.ptr64.size = r.n + 1 then
     let vals : Tensor Float64 (Fin r.idx64.size) := Tensor.ofFn fun i => r.vals[i.1]!
-    match CsrMatrix.ofBuffers r.ptr64 hp r.idx64 rfl vals with
+    match SparseMatrix.ofBuffers (o := .rows) r.ptr64 hp r.idx64 rfl vals with
     | some A => pure A
     | none => throw (IO.userError "matrix64: the arrays do not satisfy the invariant")
   else throw (IO.userError "matrix64: wrong number of pointers")
@@ -198,12 +198,12 @@ def matrix64 (r : Raw) : IO (CsrMatrix Float64 (Fin r.n) (Fin r.n)) := do
 /-- One whole product `A *ᵥ x` of a pass. -/
 @[noinline] def matvecPass {n : Nat} (A : CsrMatrix Float64 (Fin n) (Fin n)) (x : Tensor Float64 (Fin n))
     (t : Nat) : Float :=
-  checksum (CsrMatrix.matVecMul A x) t
+  checksum (SparseMatrix.matVecMul A x) t
 
 /-- One whole product `x *ᵥ A` of a pass. -/
 @[noinline] def vecmatPass {n : Nat} (A : CsrMatrix Float64 (Fin n) (Fin n)) (x : Tensor Float64 (Fin n))
     (t : Nat) : Float :=
-  checksum (CsrMatrix.vecMatMul x A) t
+  checksum (SparseMatrix.vecMatMul x A) t
 
 /-- `ns` as a decimal with six digits (an integer number of nanoseconds). -/
 def fmtNs (ns : Nat) : String := s!"{ns}.000000"
@@ -224,10 +224,10 @@ def timeLine (name : String) (n runs : Nat) (pass : Nat → Float) : IO Unit := 
 /-- The two widths of a matrix give bit-identical products (checked once, outside the timing). -/
 def checkWidths (name : String) {n : Nat} (A32 A64 : CsrMatrix Float64 (Fin n) (Fin n))
     (x : Tensor Float64 (Fin n)) : IO Unit := do
-  let y32 := CsrMatrix.matVecMul A32 x
-  let y64 := CsrMatrix.matVecMul A64 x
-  let z32 := CsrMatrix.vecMatMul x A32
-  let z64 := CsrMatrix.vecMatMul x A64
+  let y32 := SparseMatrix.matVecMul A32 x
+  let y64 := SparseMatrix.matVecMul A64 x
+  let z32 := SparseMatrix.vecMatMul x A32
+  let z64 := SparseMatrix.vecMatMul x A64
   for h : i in [0:n] do
     let j : Fin n := ⟨i, h.upper⟩
     unless y32[j].toBits == y64[j].toBits do
@@ -360,7 +360,7 @@ def smallTensors {r : Rank} {s : Shape r} {k : Nat} (b : Buffer Float64) (h : b.
 def matrix32 (r : BlockRaw) : IO (CsrMatrix (SmallTensor Float64 h(3, 3)) (Fin r.n) (Fin r.n)) := do
   if hp : r.ptr32.size = r.n + 1 then
     if hv : r.vals.size = r.idx32.size * (3 * 3) then
-      match CsrMatrix.ofBuffers r.ptr32 hp r.idx32 rfl (smallTensors (s := h(3, 3)) r.vals hv) with
+      match SparseMatrix.ofBuffers (o := .rows) r.ptr32 hp r.idx32 rfl (smallTensors (s := h(3, 3)) r.vals hv) with
       | some A => pure A
       | none => throw (IO.userError "matrix32: the arrays do not satisfy the invariant")
     else throw (IO.userError "matrix32: wrong number of values")
@@ -370,7 +370,7 @@ def matrix32 (r : BlockRaw) : IO (CsrMatrix (SmallTensor Float64 h(3, 3)) (Fin r
 def matrix64 (r : BlockRaw) : IO (CsrMatrix (SmallTensor Float64 h(3, 3)) (Fin r.n) (Fin r.n)) := do
   if hp : r.ptr64.size = r.n + 1 then
     if hv : r.vals.size = r.idx64.size * (3 * 3) then
-      match CsrMatrix.ofBuffers r.ptr64 hp r.idx64 rfl (smallTensors (s := h(3, 3)) r.vals hv) with
+      match SparseMatrix.ofBuffers (o := .rows) r.ptr64 hp r.idx64 rfl (smallTensors (s := h(3, 3)) r.vals hv) with
       | some A => pure A
       | none => throw (IO.userError "matrix64: the arrays do not satisfy the invariant")
     else throw (IO.userError "matrix64: wrong number of values")
@@ -455,7 +455,7 @@ def selections (r : Raw) (g : Nat) : IO (SparseVector.Pattern r.n × SparseVecto
 
 /-- One whole diagonal of a pass, with the checksum of its entries. -/
 @[noinline] def diagonalPass {n : Nat} (A : CsrMatrix Float64 (Fin n) (Fin n)) (t : Nat) : Float :=
-  checksum (CsrMatrix.diagonal A) t
+  checksum (SparseMatrix.diagonal A) t
 
 /-- One whole submatrix of a pass: the number of its stored entries plus the checksum of its values. -/
 @[noinline] def submatrixPass {n : Nat} (A : CsrMatrix Float64 (Fin n) (Fin n)) (rows cols : SparseVector.Pattern n)
@@ -479,8 +479,8 @@ def sameLayout (name : String) {a b : Nat} (L1 L2 : CompressedLayout Float64 a b
 /-- The diagonals and the submatrices of the two widths are identical (checked once, outside the timing). -/
 def checkWidths {n : Nat} (A32 A64 : CsrMatrix Float64 (Fin n) (Fin n)) (free fixed : SparseVector.Pattern n) :
     IO Unit := do
-  let d32 := CsrMatrix.diagonal A32
-  let d64 := CsrMatrix.diagonal A64
+  let d32 := SparseMatrix.diagonal A32
+  let d64 := SparseMatrix.diagonal A64
   for h : i in [0:n] do
     let j : Fin n := ⟨i, h.upper⟩
     unless d32[j].toBits == d64[j].toBits do

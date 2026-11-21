@@ -20,7 +20,7 @@ loop (`segmentDotLoop`, one copy per storage of the indices) passes the hot-path
 no `Nat` operation, no boxing, no allocation; so does the loop over the segments (`segmentGatherDotLoop`)
 where the pointers are packed words: the pointer reads and the in-place write of `out[o]`.
 
-The second probe calls the tier-1 `CsrMatrix.matVecMul`, which is `@[inline]` and so specialised at `Float64`
+The second probe calls the tier-1 `SparseMatrix.matVecMul`, which is `@[inline]` and so specialised at `Float64`
 into the caller: its family is that of the first probe, which is what an importer of the generic operation
 gets.
 
@@ -117,7 +117,7 @@ packed words; `checkNestedDispatch` asserts the shape against `scatterAddScaledF
 passes the hot-path preset with nothing exempted: no `Nat` operation, no boxing, no allocation; so does the
 loop over the segments (`segmentWalk`) where the pointers are packed words, which reads the scale `x[o]` once
 per segment.
-The second probe calls the tier-1 `CscMatrix.matVecMul`, which is `@[inline]`, as for the row kernel. -/
+The second probe calls the tier-1 `SparseMatrix.matVecMul` by columns, which is `@[inline]`, as for the row kernel. -/
 
 @[noinline] def scatterAddScaledProbe {nOuter nInner : Nat} (L : CompressedLayout Float64 nOuter nInner)
     (x : Tensor Float64 (Fin nOuter)) : Tensor Float64 (Fin nInner) :=
