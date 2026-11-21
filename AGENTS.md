@@ -202,8 +202,10 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `SmallTensor/Module.lean`: The module structure of `SmallTensor`
   - `SmallTensor/Notation.lean`: `⊞` builder notation for `SmallTensor`
   - `SmallTensor/Operations.lean`: Componentwise operations on small tensors
+  - `SmallTensor/Ragged.lean`: Block products of ragged tensors of small matrices
   - `SmallTensor/Scalars.lean`: The scalars of `SmallTensor`
-  - `SmallTensor/Internal/`: tier 3, 8 files
+  - `SmallTensor/Internal/`: tier 3, 11 files
+    - `SmallTensor/Internal/Ragged/`: tier 3, 3 files
     - `SmallTensor/Internal/Scalars/`: tier 3, 2 files
 - `Sparse/`: Sparse: sparse vectors, tensors and matrices
   - `Sparse/Compressed.lean`: The compressed layout read as sparse vectors
@@ -214,8 +216,8 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Sparse/Operations.lean`: Operations on sparse matrices
   - `Sparse/SparseVector.lean`: `SparseVector X I`: a vector with stored entries at some of its positions
   - `Sparse/Bridge/`: tier 2, 2 files
-  - `Sparse/Internal/`: tier 3, 51 files
-    - `Sparse/Internal/BlockProduct/`: tier 3, 8 files
+  - `Sparse/Internal/`: tier 3, 48 files
+    - `Sparse/Internal/BlockProduct/`: tier 3, 5 files
     - `Sparse/Internal/Compressed/`: tier 3, 6 files
     - `Sparse/Internal/CooTensor/`: tier 3, 6 files
     - `Sparse/Internal/CscMatrix/`: tier 3, 1 file
