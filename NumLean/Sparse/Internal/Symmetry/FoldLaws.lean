@@ -46,36 +46,37 @@ variable {X : Type u} {nOuter nInner : Nat} {Ks : Type} {K : Type} {nX : Nat}
 /-- The stored positions of the segment `o` are the positions `k` with `start o ≤ k < stop o`. -/
 theorem forall_segmentPosition_iff (L : CompressedLayout X nOuter nInner) (o : Fin nOuter)
     (P : Fin L.pattern.nnz → Prop) :
-    (∀ t : Fin (L.pattern.segmentLength o), P (L.segmentPosition o t)) ↔
-      ∀ k : Fin L.pattern.nnz, L.pattern.start o ≤ k.1 → k.1 < L.pattern.stop o → P k := by
-  have hlen := CompressedPattern.Lemmas.start_add_segmentLength L.pattern o
+    (∀ t : Fin (L.pattern.pointers.segmentLength o), P (L.pattern.pointers.segmentIndex o t)) ↔
+      ∀ k : Fin L.pattern.nnz, L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o → P k := by
+  have hlen := Tensor.Lemmas.Offsets.start_add_segmentLength L.pattern.pointers o
   refine ⟨fun h k h1 h2 => ?_, fun h t => h _ ?_ ?_⟩
-  · have e : L.segmentPosition o ⟨k.1 - L.pattern.start o, by omega⟩ = k :=
-      Fin.ext (by simp [segmentPosition]; omega)
+  · have e : L.pattern.pointers.segmentIndex o ⟨k.1 - L.pattern.pointers.start o, by omega⟩ = k :=
+      Fin.ext (show L.pattern.pointers.start o + (k.1 - L.pattern.pointers.start o) = k.1 by omega)
     exact e ▸ h _
-  · simp [segmentPosition]
-  · simp only [segmentPosition]; omega
+  · exact Nat.le_add_right _ _
+  · show L.pattern.pointers.start o + t.1 < _
+    omega
 
 /-- A fold over a segment of `acc && p n v` from `acc` is `true` iff `acc` is and every stored entry of the
 segment passes `p`. -/
 theorem foldSegment_and_eq_true_iff (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (acc : Bool)
     (p : Fin nInner → X → Bool) :
     L.foldSegment o acc (fun acc' n v => acc' && p n v) = true ↔
-      acc = true ∧ ∀ k : Fin L.pattern.nnz, L.pattern.start o ≤ k.1 → k.1 < L.pattern.stop o →
-        p (L.innerIndex k) L.values[k] = true := by
-  rw [CompressedLayout.foldSegment, Fin.foldl_eq_true_iff _ (fun t => p (L.innerIndex (L.segmentPosition o t))
-    L.values[L.segmentPosition o t] = true) (fun a t => Iff.of_eq (Bool.and_eq_true _ _)) acc,
-    forall_segmentPosition_iff L o fun k => p (L.innerIndex k) L.values[k] = true]
+      acc = true ∧ ∀ k : Fin L.pattern.nnz, L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
+        p (L.pattern.indices.get k) L.values[k] = true := by
+  rw [CompressedLayout.foldSegment, Tensor.Offsets.foldSegment, Fin.foldl_eq_true_iff _ (fun t => p (L.pattern.indices.get (L.pattern.pointers.segmentIndex o t))
+    L.values[L.pattern.pointers.segmentIndex o t] = true) (fun a t => Iff.of_eq (Bool.and_eq_true _ _)) acc,
+    forall_segmentPosition_iff L o fun k => p (L.pattern.indices.get k) L.values[k] = true]
 
 /-- A fold over all the stored entries of `acc && p o n v` from `true` is `true` iff every stored entry passes
 `p`. -/
 theorem foldStored_and_eq_true_iff (L : CompressedLayout X nOuter nInner)
     (p : Fin nOuter → Fin nInner → X → Bool) :
     L.foldStored true (fun acc o n v => acc && p o n v) = true ↔
-      ∀ (o : Fin nOuter) (k : Fin L.pattern.nnz), L.pattern.start o ≤ k.1 → k.1 < L.pattern.stop o →
-        p o (L.innerIndex k) L.values[k] = true := by
+      ∀ (o : Fin nOuter) (k : Fin L.pattern.nnz), L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
+        p o (L.pattern.indices.get k) L.values[k] = true := by
   rw [CompressedLayout.foldStored, Fin.foldl_eq_true_iff _ (fun o => ∀ k : Fin L.pattern.nnz,
-    L.pattern.start o ≤ k.1 → k.1 < L.pattern.stop o → p o (L.innerIndex k) L.values[k] = true)
+    L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o → p o (L.pattern.indices.get k) L.values[k] = true)
     (fun a o => foldSegment_and_eq_true_iff L o a (p o)) true]
   simp
 
@@ -85,11 +86,11 @@ theorem foldSegment_pred_iff {Y : Type*} (L : CompressedLayout X nOuter nInner) 
     (Q : Fin nInner → X → Prop) (g : Y → Fin nInner → X → Y)
     (hg : ∀ (a : Y) (n : Fin nInner) (v : X), P (g a n v) ↔ P a ∧ Q n v) (a : Y) :
     P (L.foldSegment o a g) ↔
-      P a ∧ ∀ k : Fin L.pattern.nnz, L.pattern.start o ≤ k.1 → k.1 < L.pattern.stop o →
-        Q (L.innerIndex k) L.values[k] := by
-  rw [CompressedLayout.foldSegment, Fin.foldl_pred_iff _ P
-    (fun t => Q (L.innerIndex (L.segmentPosition o t)) L.values[L.segmentPosition o t]) (fun a t => hg _ _ _) a,
-    forall_segmentPosition_iff L o fun k => Q (L.innerIndex k) L.values[k]]
+      P a ∧ ∀ k : Fin L.pattern.nnz, L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
+        Q (L.pattern.indices.get k) L.values[k] := by
+  rw [CompressedLayout.foldSegment, Tensor.Offsets.foldSegment, Fin.foldl_pred_iff _ P
+    (fun t => Q (L.pattern.indices.get (L.pattern.pointers.segmentIndex o t)) L.values[L.pattern.pointers.segmentIndex o t]) (fun a t => hg _ _ _) a,
+    forall_segmentPosition_iff L o fun k => Q (L.pattern.indices.get k) L.values[k]]
 
 /-- A fold over all the stored entries satisfies `P` iff its start does and every stored entry passes `Q`, when a
 step keeps `P` iff `P` held before and the entry passes `Q`. -/
@@ -97,18 +98,18 @@ theorem foldStored_pred_iff {Y : Type*} (L : CompressedLayout X nOuter nInner) (
     (Q : Fin nOuter → Fin nInner → X → Prop) (g : Y → Fin nOuter → Fin nInner → X → Y)
     (hg : ∀ (a : Y) (o : Fin nOuter) (n : Fin nInner) (v : X), P (g a o n v) ↔ P a ∧ Q o n v) (a : Y) :
     P (L.foldStored a g) ↔
-      P a ∧ ∀ (o : Fin nOuter) (k : Fin L.pattern.nnz), L.pattern.start o ≤ k.1 → k.1 < L.pattern.stop o →
-        Q o (L.innerIndex k) L.values[k] :=
-  Fin.foldl_pred_iff _ P (fun o => ∀ k : Fin L.pattern.nnz, L.pattern.start o ≤ k.1 → k.1 < L.pattern.stop o →
-    Q o (L.innerIndex k) L.values[k]) (fun a o => foldSegment_pred_iff L o P (Q o) _ (fun a n v => hg a o n v) a) a
+      P a ∧ ∀ (o : Fin nOuter) (k : Fin L.pattern.nnz), L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
+        Q o (L.pattern.indices.get k) L.values[k] :=
+  Fin.foldl_pred_iff _ P (fun o => ∀ k : Fin L.pattern.nnz, L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
+    Q o (L.pattern.indices.get k) L.values[k]) (fun a o => foldSegment_pred_iff L o P (Q o) _ (fun a n v => hg a o n v) a) a
 
 variable [Zero X]
 
 /-- For a square layout: every stored value equals the entry across the diagonal iff the entries of the layout
 are symmetric. -/
 theorem forall_stored_eq_get_iff {n : Nat} (L : CompressedLayout X n n) :
-    (∀ (o : Fin n) (k : Fin L.pattern.nnz), L.pattern.start o ≤ k.1 → k.1 < L.pattern.stop o →
-        L.values[k] = L.get (L.innerIndex k) o) ↔ ∀ o m : Fin n, L.get o m = L.get m o := by
+    (∀ (o : Fin n) (k : Fin L.pattern.nnz), L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
+        L.values[k] = L.get (L.pattern.indices.get k) o) ↔ ∀ o m : Fin n, L.get o m = L.get m o := by
   refine ⟨fun h o m => ?_, fun h o k h1 h2 => ?_⟩
   · rcases hom : L.pattern.find o m.1 with _ | k
     · rw [CompressedLayout.Lemmas.get_of_find_eq_none L o m hom]
@@ -116,25 +117,25 @@ theorem forall_stored_eq_get_iff {n : Nat} (L : CompressedLayout X n n) :
       · rw [CompressedLayout.Lemmas.get_of_find_eq_none L m o hmo]
       · obtain ⟨h1, h2, h3⟩ := (CompressedPattern.Lemmas.find_eq_some_iff L.pattern m o.1 k').1 hmo
         have e := h m k' h1 h2
-        have hi : L.innerIndex k' = o := Fin.ext h3
+        have hi : L.pattern.indices.get k' = o := Fin.ext h3
         rw [hi, CompressedLayout.Lemmas.get_of_find_eq_none L o m hom] at e
         rw [CompressedLayout.Lemmas.get_of_find_eq_some L m o k' hmo, e]
     · obtain ⟨h1, h2, h3⟩ := (CompressedPattern.Lemmas.find_eq_some_iff L.pattern o m.1 k).1 hom
-      have hi : L.innerIndex k = m := Fin.ext h3
+      have hi : L.pattern.indices.get k = m := Fin.ext h3
       have e := h o k h1 h2
       rw [hi] at e
       rw [CompressedLayout.Lemmas.get_of_find_eq_some L o m k hom, e]
-  · have hi : L.pattern.find o (L.innerIndex k).1 = some k :=
+  · have hi : L.pattern.find o (L.pattern.indices.get k).1 = some k :=
       (CompressedPattern.Lemmas.find_eq_some_iff L.pattern o _ k).2 ⟨h1, h2, rfl⟩
-    rw [← h o (L.innerIndex k), CompressedLayout.Lemmas.get_of_find_eq_some L o _ k hi]
+    rw [← h o (L.pattern.indices.get k), CompressedLayout.Lemmas.get_of_find_eq_some L o _ k hi]
 
 /-- For a square layout and a relation `Q` that is symmetric and holds at `(0, 0)`: every stored value is in `Q`
 with the entry across the diagonal iff every entry is in `Q` with its mirror. The cases of an entry `(o, m)` are those
 of `forall_stored_eq_get_iff`: stored, only `(m, o)` stored (then `Q` holds the other way round), neither (`Q 0 0`). -/
 theorem forall_stored_mirror_iff {n : Nat} (L : CompressedLayout X n n) (Q : X → X → Prop)
     (hQ : ∀ a b, Q a b → Q b a) (h0 : Q 0 0) :
-    (∀ (o : Fin n) (k : Fin L.pattern.nnz), L.pattern.start o ≤ k.1 → k.1 < L.pattern.stop o →
-        Q L.values[k] (L.get (L.innerIndex k) o)) ↔ ∀ o m : Fin n, Q (L.get o m) (L.get m o) := by
+    (∀ (o : Fin n) (k : Fin L.pattern.nnz), L.pattern.pointers.start o ≤ k.1 → k.1 < L.pattern.pointers.finish o →
+        Q L.values[k] (L.get (L.pattern.indices.get k) o)) ↔ ∀ o m : Fin n, Q (L.get o m) (L.get m o) := by
   refine ⟨fun h o m => ?_, fun h o k h1 h2 => ?_⟩
   · rcases hom : L.pattern.find o m.1 with _ | k
     · rw [CompressedLayout.Lemmas.get_of_find_eq_none L o m hom]
@@ -143,19 +144,19 @@ theorem forall_stored_mirror_iff {n : Nat} (L : CompressedLayout X n n) (Q : X �
         exact h0
       · obtain ⟨h1, h2, h3⟩ := (CompressedPattern.Lemmas.find_eq_some_iff L.pattern m o.1 k').1 hmo
         have e := h m k' h1 h2
-        have hi : L.innerIndex k' = o := Fin.ext h3
+        have hi : L.pattern.indices.get k' = o := Fin.ext h3
         rw [hi, CompressedLayout.Lemmas.get_of_find_eq_none L o m hom] at e
         rw [CompressedLayout.Lemmas.get_of_find_eq_some L m o k' hmo]
         exact hQ _ _ e
     · obtain ⟨h1, h2, h3⟩ := (CompressedPattern.Lemmas.find_eq_some_iff L.pattern o m.1 k).1 hom
-      have hi : L.innerIndex k = m := Fin.ext h3
+      have hi : L.pattern.indices.get k = m := Fin.ext h3
       have e := h o k h1 h2
       rw [hi] at e
       rw [CompressedLayout.Lemmas.get_of_find_eq_some L o m k hom]
       exact e
-  · have hi : L.pattern.find o (L.innerIndex k).1 = some k :=
+  · have hi : L.pattern.find o (L.pattern.indices.get k).1 = some k :=
       (CompressedPattern.Lemmas.find_eq_some_iff L.pattern o _ k).2 ⟨h1, h2, rfl⟩
-    have := h o (L.innerIndex k)
+    have := h o (L.pattern.indices.get k)
     rwa [CompressedLayout.Lemmas.get_of_find_eq_some L o _ k hi] at this
 
 variable [BEq X] [LawfulBEq X]

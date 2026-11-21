@@ -1,7 +1,8 @@
 module
 
 public import NumLean.Sparse.Internal.Symmetry.Kernels
-public import NumLean.Sparse.Internal.Product.RowKernelsSpec
+public import NumLean.Tensor.CompressedLemmas
+public import NumLean.Tensor.Internal.Flat
 
 /-!
 # What the mirrored-entry fold computes
@@ -12,7 +13,7 @@ result of `mirrorFoldKernel` with the values of `L` is
 entries, segment by segment and in stored order, of the stored value with the entry across the
 diagonal. The statement is exact for every `Y` and every `f`, with no laws.
 
-The proof is the walk theorem `segmentWalk_eq_foldl` (`Tensor/Internal/Compressed/SegmentLoop.lean`: the walk is
+The proof is the walk theorem `segmentWalk_eq_foldl` (`Tensor/Internal/Offsets/Walk.lean`: the walk is
 the fold over the segments of the fold of its step over the stored positions of the segment, the order of
 `foldStored`) with the step `mirrorFoldStep` read at one stored position: its mirrored read at the answer `r`
 of the search is `L.get j o` (`mirrorRead_eq`), `r` being the position that `L.pattern.find j o` finds, or `nnz`
@@ -26,7 +27,7 @@ namespace NumLean
 
 namespace CompressedLayout.Internal
 
-open IndexInteger IndexArray.Internal CompressedPattern.Internal Tensor.Offsets.Internal
+open IndexInteger IndexArray.Internal Tensor.Offsets.Internal
 
 variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [Zero R]
   {ι κ : Type} [IndexInteger ι] [IndexInteger κ] {n : Nat}
@@ -62,10 +63,11 @@ theorem mirrorRead_eq (L : CompressedLayout R n n) {nx : USize} (hnx : nx.toNat 
 square layout `L` (linked by `hlp` and `hlx`), a result of `mirrorFoldKernel` with the values of `L` is
 the fold over the stored entries, segment by segment and in stored order, of `f acc v (L.get j o)`: the
 stored value `v` at `(o, j)` with the entry at `(j, o)`. Exact for every `Y` and every `f`. `hb` is any
-proof (at the dispatch, `IndexArray.Internal.toNat_uget_lt_of_entry_lt hlx L.pattern.bounded`). -/
+proof (at the dispatch, `IndexArray.Internal.toNat_uget_lt_of_entry_lt hlx L.pattern.indices.bounded`). -/
 theorem mirrorFoldKernel_eq {Y : Type} (L : CompressedLayout R n n) {sp : Store ι}
     {hp : size sp = n + 1} {sx : Store κ} {hx : size sx = L.pattern.nnz}
-    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices)
+    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table)
+    (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices.table)
     (hb : ∀ (k : USize) (hk : k.toNat < size sx), toNat (uget sx k hk) < n) (init : Y)
     (f : Y → R → R → Y) {y : Y} (hy : mirrorFoldKernel sp hp sx hx hb L.values init f = some y) :
     y = L.foldStored init fun acc o j v => f acc v (L.get j o) := by
@@ -78,28 +80,26 @@ theorem mirrorFoldKernel_eq {Y : Type} (L : CompressedLayout R n n) {sp : Store 
   have hnn : n < USize.size := by have := hfit.1; omega
   have hb' : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < n :=
     fun k hk => by rw [toNat_toUSize _ (Nat.lt_trans (hb k hk) hnn)]; exact hb k hk
-  rw [segmentWalk_eq_foldl L sp hp sx hx hlp hlx hb' (fun o _ => o)
+  rw [segmentWalk_eq_foldl L.pattern.pointers L.pattern.indices sp hp sx hx hlp hlx hb' (fun o _ => o)
     (mirrorFoldStep sp hp sx L.values.data hvals L.pattern.nnz.toUSize hnx (by rw [hnx, hx]) f)
     hno hnx hnn init]
   unfold foldStored foldSegment
   congr 1
   funext acc o
   congr 1
-  funext acc t
-  -- the step at the stored position `start o + t`: `f acc v (L.get j o)`
-  set pos := L.segmentPosition o t with hpos
-  set j := L.innerIndex pos with hj
-  have hlt : pos.1.toUSize.toNat = pos.1 :=
-    USize.toNat_toUSize_of_lt _ (Nat.lt_trans pos.2 (hnx ▸ L.pattern.nnz.toUSize.toNat_lt_size))
-  -- the offsets of the pattern: the segment of `L.pattern.find` is the segment of its pointers
-  let off : Tensor.Offsets _ L.pattern.nnz :=
-    ⟨L.pattern.pointers, L.pattern.pointersValid, L.pattern.getElem_pointers_last⟩
-  have hs := toNat_searchSegment off L.pattern.indices hlp hlx L.pattern.bounded hfit.1 hnn hnx j o
-  rw [show L.pattern.indices.findSorted (off.start j) (off.finish j) o.1 = L.pattern.find j o.1 from rfl] at hs
+  funext acc k
+  -- the step at the stored position `k`: `f acc v (L.get j o)`
+  set j := L.pattern.indices.get k with hj
+  have hlt : k.1.toUSize.toNat = k.1 :=
+    USize.toNat_toUSize_of_lt _ (Nat.lt_trans k.2 (hnx ▸ L.pattern.nnz.toUSize.toNat_lt_size))
+  -- the segment of `L.pattern.find` is the segment of its pointers
+  have hs := toNat_searchSegment L.pattern.pointers L.pattern.indices hlp hlx hfit.1 hnn hnx j o
+  rw [show L.pattern.indices.table.findSorted (L.pattern.pointers.start j) (L.pattern.pointers.finish j) o.1 =
+    L.pattern.find j o.1 from rfl] at hs
   simp only [mirrorFoldStep]
   congr 1
-  · rw [ArrayType.uget_eq, Tensor.Lemmas.getElem_eq_get_data L.values pos
-      (by rw [L.values.size_data, Nat.mul_one]; exact pos.2)]
+  · rw [ArrayType.uget_eq, Tensor.Lemmas.getElem_eq_get_data L.values k
+      (by rw [L.values.size_data, Nat.mul_one]; exact k.2)]
     exact ArrayType.get_congr _ hlt _ _
   · refine mirrorRead_eq L hnx (by rw [hnx, hvals]) j o _ ?_
     rw [hs]

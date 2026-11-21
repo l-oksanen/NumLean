@@ -256,7 +256,7 @@ theorem transpose_submatrix :
 /-- Arrays that are patterns give the submatrix of the patterns. -/
 theorem submatrix?_eq_some {k l : Nat} (rows : IndexArray k) (cols : IndexArray l)
     (hr : rows.Sorted 0 k) (hrb : rows.Bounded nI) (hc : cols.Sorted 0 l) (hcb : cols.Bounded nJ) :
-    A.submatrix? rows cols = some (A.submatrix ⟨k, rows, hr, hrb⟩ ⟨l, cols, hc, hcb⟩) := by
+    A.submatrix? rows cols = some (A.submatrix ⟨k, ⟨rows, hrb⟩, hr⟩ ⟨l, ⟨cols, hcb⟩, hc⟩) := by
   simp [CsrMatrix.submatrix?, SparseVector.Lemmas.Pattern.mk?_eq_some _ hr hrb,
     SparseVector.Lemmas.Pattern.mk?_eq_some _ hc hcb]
 
@@ -298,7 +298,7 @@ theorem transpose_submatrix :
 /-- Arrays that are patterns give the submatrix of the patterns. -/
 theorem submatrix?_eq_some {k l : Nat} (rows : IndexArray k) (cols : IndexArray l)
     (hr : rows.Sorted 0 k) (hrb : rows.Bounded nI) (hc : cols.Sorted 0 l) (hcb : cols.Bounded nJ) :
-    A.submatrix? rows cols = some (A.submatrix ⟨k, rows, hr, hrb⟩ ⟨l, cols, hc, hcb⟩) := by
+    A.submatrix? rows cols = some (A.submatrix ⟨k, ⟨rows, hrb⟩, hr⟩ ⟨l, ⟨cols, hcb⟩, hc⟩) := by
   simp [CscMatrix.submatrix?, SparseVector.Lemmas.Pattern.mk?_eq_some _ hr hrb,
     SparseVector.Lemmas.Pattern.mk?_eq_some _ hc hcb]
 
