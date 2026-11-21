@@ -19,7 +19,7 @@ This file is the place to look to learn how to add a function of your own:
   components, and `sum% l in [0:k], e` is a sum; all three are written out for the sizes of the call. A component
   at such an index (`A[i, l]`) has no bounds test;
 * a body may also have `let`, `let mut`, loops and branches, and may call other kernel functions
-  (`Tests/KernelTests/Lib/Functions.lean` has examples: `horner`, `rayleigh`, `traceRayleigh`);
+  (`Tests/Kernel/Lib/Functions.lean` has examples: `horner`, `rayleigh`, `traceRayleigh`);
 * `correct` states that running the implementation sets the destination `d` to `spec` of the arguments and
   changes nothing else. For an implementation that is one `return e`, `Stmt.Lemmas.eval_assign_eq` reduces it to
   "`e` evaluates to `spec`", and the lemmas of `IR/MatrixLemmas.lean` say what each piece of the notation evaluates

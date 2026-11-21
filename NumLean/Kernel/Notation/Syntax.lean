@@ -138,7 +138,7 @@ syntax kparam := "(" ident+ " : " kty ")"
 syntax kbuf := ident (noWs "[" ident,+ "]")? (" : " kty)?
 syntax kaxis := ident " < " ident
 
-/-- A per-element kernel; see the module documentation of `NumLeanKernel.Notation.Syntax`. -/
+/-- A per-element kernel; see the module documentation of `NumLean.Kernel.Notation.Syntax`. -/
 syntax (name := kernelTerm) "kernel% " kparam* ("[" kbuf,* "]")? (" : " kty)? (" @[" kaxis,+ "]")? " => " kseq : term
 
 syntax kshared := ident noWs "[" term "]" (" : " kty)?
@@ -147,7 +147,7 @@ syntax kshared := ident noWs "[" term "]" (" : " kty)?
 syntax kwaxis := ident " < " term:51
 
 /-- A work-group program; see "Work-group programs" in the module documentation of
-`NumLeanKernel.Notation.Syntax`. -/
+`NumLean.Kernel.Notation.Syntax`. -/
 syntax (name := workgroupTerm) "kernel% " kparam* "[" kbuf,* "]" " -> " "[" ident,* "]"
   (&" shared " "[" kshared,* "]")? &" items " (("[" kwaxis,+ "]") <|> term:max) (&" groups " "[" ident,+ "]")?
   " => " kseq : term

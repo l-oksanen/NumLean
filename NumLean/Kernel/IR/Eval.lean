@@ -13,7 +13,7 @@ Conventions that a backend must print:
 
 * `int` is `Int`: integer arithmetic never overflows; `/` and `%` round toward zero (`Int.tdiv`, `Int.tmod`), with
   `a / 0 = 0` and `a % 0 = a`. A backend may use machine integers only for a launch in which every integer fits
-  (`Launch/Range.lean`);
+  (the bound of a kernel, `Kernel/Machine/`);
 * a load out of bounds gives zero, and so does a component of a small array out of bounds;
 * a small array `real[n]`, `real[m, n]` is NumLean's `SmallTensor R s`, its components in row-major order;
 * the dot product is NumLean's: `a₀ b₀ + a₁ b₁ + …`, left-associated, with no leading `0 +`;

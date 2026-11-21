@@ -9,8 +9,8 @@ public import NumLean.Tensor
 A small first-order language for per-element kernels. The IR mentions **no scalar type**: `Ty.real` is a symbol
 that each model interprets (`Ty.denote R`), so one tree has a meaning at `ℝ`, at `Float32`, at `Float64`, and is
 the text that a backend prints. `int` is the **mathematical integers** (`Int`) in every model: no theorem about a
-kernel needs a bound on a size or an index. A backend chooses a machine width per launch (`Launch/Range.lean`: 32 bits
-when every integer of the launch fits, else 64 bits, else it runs the semantics itself).
+kernel needs a bound on a size or an index. A backend chooses a machine width per launch (the bound of a kernel,
+`Kernel/Machine/`: 32 bits when every integer of the launch fits, else 64 bits, else it runs the semantics itself).
 
 * `Var Γ τ` is a typed de Bruijn index into the context `Γ` (the innermost variable is `here`).
 * `Expr S Γ τ` is an expression of type `τ` over the kernel signature `S` (the scalar parameters and the input
