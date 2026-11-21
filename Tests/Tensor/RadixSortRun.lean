@@ -64,16 +64,19 @@ unsafe def checkSort (n storeBound sortBound : Nat) (f : Nat → Nat) (multi : B
   else
     throw (IO.userError s!"CooTensor sort test: bad bounds {sortBound}, {storeBound}")
 
-/-- Entries not below the bound passed to the sort: no panic, and a result, if any, is a
-permutation (`radixSort?` rejects them). -/
+/-- Entries not below the bound passed to the sort: `radixSort?` gives `none` exactly when an entry is not below the
+bound, and a result is a permutation. -/
 unsafe def checkOutOfRange (n storeBound sortBound : Nat) (what : String) : IO Unit := do
   if h : 0 < storeBound then
     let x := IndexArray.ofFn (n := n) storeBound (fun i => entry storeBound 17 i.1)
       (fun i => entry_lt storeBound 17 i.1 h)
+    let allBelow := x.toList.all (· < sortBound)
+    check (width x == expectedWidth storeBound) s!"{what}: width {width x}"
     match Tensor.radixSort? sortBound x with
-    | none => pure ()
+    | none => check (!allBelow) s!"{what}: keys below the bound rejected"
     | some perm =>
-      check (isPermutation n (tableList perm)) s!"{what}: out-of-range entries, not a permutation"
+      check allBelow s!"{what}: keys out of range accepted"
+      check (isPermutation n (tableList perm)) s!"{what}: not a permutation"
 
 /-- The entry patterns: random with many duplicates (a pool of `n / 8 + 1` values), random, sorted,
 reversed, all equal. -/

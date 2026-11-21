@@ -28,27 +28,25 @@ def scalarMap : Tensor.Layout h() h(1) :=
 the proof-carrying metadata records both inverse permutation directions, ordered keys, stable
 repeated keys, and the `toRagged` segment boundaries. -/
 
-example : Bucket.valid.inverse.getNat! (Bucketed.sourceAt Bucket.valid.permutation 3) = 3 :=
+example : Bucket.valid.inverse[Bucket.valid.permutation[(3 : Fin 5)]]'(Bucket.valid.valid.permutation_lt 3) = 3 :=
   Bucket.valid.valid.inverse_permutation 3
 
-example : Bucketed.sourceAt Bucket.valid.permutation (Bucket.valid.inverse.getNat! 4) = 4 :=
+example : Bucket.valid.permutation[Bucket.valid.inverse[(4 : Fin 5)]]'(Bucket.valid.valid.inverse_lt 4) = 4 :=
   Bucket.valid.valid.permutation_inverse 4
 
-example : Bucketed.keyAt Bucket.valid.keys Bucket.valid.permutation 0 ≤
-    Bucketed.keyAt Bucket.valid.keys Bucket.valid.permutation 4 :=
-  Bucket.valid.valid.sorted 0 4 (by decide)
+example : Bucket.valid.keys[Bucket.valid.permutation[(0 : Fin 5)]]'(Bucket.valid.valid.permutation_lt 0) ≤
+    Bucket.valid.keys[Bucket.valid.permutation[(4 : Fin 5)]]'(Bucket.valid.valid.permutation_lt 4) :=
+  Bucket.valid.valid.stableSortOf.monotone 0 4 (by decide)
 
 example : (Bucket.valid.toRagged Bucket.values).start (1 : Fin 3) = 1 := by
-  simp [Bucketed.toRagged, Bucketed.offsetsTable, Ragged.start, Bucket.valid,
-    Bucket.offsets]
+  simp [Bucketed.toRagged, Ragged.start, Offsets.start, Bucket.valid, Bucket.offsets]
 
 example : (Bucket.valid.toRagged Bucket.values).finish (1 : Fin 3) = 4 := by
-  simp [Bucketed.toRagged, Bucketed.offsetsTable, Ragged.finish, Bucket.valid,
-    Bucket.offsets]
+  simp [Bucketed.toRagged, Ragged.finish, Offsets.finish, Bucket.valid, Bucket.offsets]
 
 example : (Bucket.valid.gather Bucket.values)[(3 : Fin 5)] = Bucket.values[(4 : Fin 5)] := by
   rw [Tensor.Lemmas.Bucketed.getElem_gather Bucket.valid]
-  simp [Bucketed.sourceMap, Bucket.valid, Bucket.permutation, LookupMap.get]
+  simp [Bucketed.sourceMap, Bucket.valid, LookupMap.get]
 
 /-- Exact real-valued reference scatter-add with a repeated destination. -/
 def realScatter : Vector ℝ 2 :=
@@ -104,7 +102,8 @@ def scatterSegmentToBucket {len : Nat} (src : Tensor.View Float (Fin len) (Fin 5
   src.scatterAdd (dst.mkView dstMap)
 
 /-- A packed Float particle payload with repeated keys and two empty buckets. -/
-def pipelineKeys : Buffer UInt64 := Buffer.ofArray #[2, 0, 2, 0, 2]
+def pipelineKeys : IndexArray 5 :=
+  IndexArray.ofBuffer (Buffer.ofArray #[2, 0, 2, 0, 2] : Buffer UInt64) (by simp)
 def pipelineValues : Tensor Float (Fin 5) :=
   Tensor.ofVector #v[1, 2, 3, 4, 5]
 def pipelineDestination : Tensor Float (Fin 4) :=
@@ -137,13 +136,9 @@ def packedBucketGatherScatterChecksOf (bucketed : Bucketed 4 5) : Bool :=
   g0 == 2 && g1 == 4 && g2 == 1 && g3 == 3 && g4 == 5 &&
     d0 == 6 && d1 == 0 && d2 == 9 && d3 == 0
 
-theorem pipelineKeys_size : pipelineKeys.size = 5 := by simp [pipelineKeys]
-
-/-- `Buffer.size` of a literal does not reduce by `rfl`, so the size `5` is transported along
-`pipelineKeys_size`. -/
 def packedBucketGatherScatterChecks : Bool :=
   match Tensor.bucket? 4 pipelineKeys with
-  | some bucketed => packedBucketGatherScatterChecksOf (pipelineKeys_size ▸ bucketed)
+  | some bucketed => packedBucketGatherScatterChecksOf bucketed
   | none => false
 
 def packedScatterChecks : Bool :=
@@ -152,8 +147,7 @@ def packedScatterChecks : Bool :=
     complexBucketGatherChecks && packedBucketGatherScatterChecks
 
 def bucketScatterChecks : Bool :=
-  Bucket.stableBucketChecks && Bucket.emptyBucketChecks && Bucket.emptyInputChecks &&
-    Bucket.gatheredBucketChecks && packedScatterChecks
+  Bucket.checkedBucketPasses && Bucket.gatheredBucketChecks && packedScatterChecks
 
 def run : IO Unit := do
   unless bucketScatterChecks do

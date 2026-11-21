@@ -162,6 +162,7 @@ public import Tests.IR.GatherIR
 public import Tests.IR.LookupMapIR
 public import Tests.IR.ScatterAddIR
 public import Tests.Sparse.CooTensor
+public import Tests.IR.BucketIR
 public import Tests.IR.CooTensorIR
 public import Tests.Sparse.CsrMatrix
 public import Tests.Sparse.CscMatrix
