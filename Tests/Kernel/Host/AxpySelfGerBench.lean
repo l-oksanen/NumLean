@@ -2,8 +2,10 @@ module
 
 public import NumLean
 public import NumLean.Kernel.Host.AxpySelf
+public import NumLean.Kernel.Host.GerRows
 public import NumLean.Kernel.Host.Lib
 public import NumLean.Kernel.Host.Lib.AxpySelf
+public import NumLean.Kernel.Host.Lib.GerRows
 public import Tests.Kernel.Host.AxpySelfGerUtil
 
 /-!
@@ -15,12 +17,16 @@ One thread. For `Float32` and `Float64`:
 * `axpySelf`: `Host.Ops.axpySelfD` (one launch in place of `axpySelfN`: the new compiled form) against
   `Host.Ops.axpySelfR` (a gather and a launch of `scatterOpK .axpy`: the old compiled form) and NumLean's
   `TensorRingOps.tensorAxpySelf` (the generic instance), for `n = 1000, …, 10^7` entries, through the two
-  contiguous halves of a tensor and through the entries at even and at odd positions (stride 2).
+  contiguous halves of a tensor and through the entries at even and at odd positions (stride 2);
+* `ger`: `Host.Ops.gerD` (one launch in place of `gerRows` or `gerCols`: the new compiled form) against
+  `Host.Ops.gerR` (two gathers and a launch of `gerK`: the old compiled form) and NumLean's
+  `TensorRingOps.tensorGer`, for `n x n` matrices, `n = 64, 288, 1000, 2000`, through a row-major layout, a
+  strided layout (every second column of a row-major matrix `n x 2 n`) and a column-major layout.
 
 Every number is the best of `REPS` measurements (default 5); a measurement of a small size is the time of a loop
 of calls divided by their number. The updates run in place on a tensor that only the loop holds. The results of
 the kernels differ in bits from NumLean's generic operations (the kernels fuse), so nothing is compared here: the
-comparison with the interpreter is `Tests/Kernel/Host/AxpySelfGerRun.lean`.
+comparison with the interpreter is `Tests/Kernel/Host/AxpySelfGer.lean`.
 -/
 
 @[expose] public section
@@ -67,6 +73,33 @@ each from `init`. -/
     (fun d => Host.Ops.axpySelfD F a d srcS dstS hdstS hdisS) (fun d => Host.Ops.axpySelfR L a d srcS dstS hdstS)
     (fun d => TensorRingOps.tensorAxpySelf a d srcS dstS hdstS hdisS) sinkV
 
+/-- `ger` at one size: an `n x n` matrix through a row-major, a strided and a column-major layout. -/
+@[specialize] def ger (name : String) (ofFloat : Float → R) (toFloat : R → Float)
+    (G : Host.GerCodes R) (L : Host.LibCodes R) (reps n : Nat) : IO Unit := do
+  let n := n + (← IO.rand 0 0)
+  let a : R := ofFloat 0.001
+  let it := itersFor (4 * n * n)
+  let sinkV {m : Nat} (y : R^[m]) : Float := if h : 0 < m then toFloat y[(⟨m - 1, by omega⟩ : Fin m)] else 0
+  let row1 : Layout h(n) h(n) := Layout.rowMajor h(n)
+  let x : R^[n] := mk ofFloat n 1
+  let y : R^[n] := mk ofFloat n 2
+  let an := (h(n).prod h(n)).numel
+  let arow : Layout (h(n).prod h(n)) h(an) := Layout.rowMajor _
+  have harow : arow.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap _
+  row3 "ger row-major" name n reps it (fun _ => mk ofFloat an 3)
+    (fun A => Host.Ops.gerD G L a x row1 y row1 A arow harow) (fun A => Host.Ops.gerR L a x row1 y row1 A arow harow)
+    (fun A => TensorRingOps.tensorGer a x row1 y row1 A arow harow) sinkV
+  let astr := stridedMat n (n * 2) n n 0 1 0 2 (by omega) (by omega)
+  have hastr : astr.Injective := stridedMat_injective _ _ _ _ _ _ _ _ _ _
+  row3 "ger strided" name n reps it (fun _ => mk ofFloat (h(n, n * 2)).numel 3)
+    (fun A => Host.Ops.gerD G L a x row1 y row1 A astr hastr) (fun A => Host.Ops.gerR L a x row1 y row1 A astr hastr)
+    (fun A => TensorRingOps.tensorGer a x row1 y row1 A astr hastr) sinkV
+  let acol : Layout (h(n).prod h(n)) h(an) := Layout.colMajor _
+  have hacol : acol.Injective := (FinHTupleMap.Lemmas.bijective_colMajorMap _).1
+  row3 "ger column-major" name n reps it (fun _ => mk ofFloat an 3)
+    (fun A => Host.Ops.gerD G L a x row1 y row1 A acol hacol) (fun A => Host.Ops.gerR L a x row1 y row1 A acol hacol)
+    (fun A => TensorRingOps.tensorGer a x row1 y row1 A acol hacol) sinkV
+
 end
 
 end NumLean.Tests.KernelLang.Host.SelfGer
@@ -80,3 +113,7 @@ def main (args : List String) : IO Unit := do
     for n in [1000, 10000, 100000, 1000000, 10000000] do
       self "Float32" Float.toFloat32 Float32.toFloat axpySelfN.host32 Host.codes32 reps n
       self "Float64" id id axpySelfN.host64 Host.codes64 reps n
+  if what == "ger" || what == "all" then
+    for n in [64, 288, 1000, 2000] do
+      ger "Float32" Float.toFloat32 Float32.toFloat Host.gerCodes32 Host.codes32 reps n
+      ger "Float64" id id Host.gerCodes64 Host.codes64 reps n

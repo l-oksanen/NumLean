@@ -5,7 +5,7 @@ public import NumLean
 /-!
 # Layouts and timing helpers of the tests of `axpySelfD` and `gerD`
 
-For `Tests/Kernel/Host/AxpySelfGerRun.lean` (the compiled operations against the interpreter) and
+For `Tests/Kernel/Host/AxpySelfGer.lean` (the compiled operations against the interpreter) and
 `Tests/Kernel/Host/AxpySelfGerBench.lean` (their timings):
 
 * layouts of one tensor with disjoint ranges and their proofs: two contiguous pieces (`contiguous_disjoint`,
