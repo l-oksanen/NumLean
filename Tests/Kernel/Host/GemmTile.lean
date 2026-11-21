@@ -20,6 +20,8 @@ still chosen by the CPU):
   rectangular matrices, `1 x n`, `n x 1`, sizes below a tile, sizes that are not multiples of the tile, empty
   ones, groups of axes of ranks 1 and 2, a batch; the operands through row-major layouts (not gathered) and
   through column-major layouts (transposed storage, strided: gathered), in the four combinations;
+* **`Host.gemmTileR` against `Ops.gemmR`** (the product into a destination layout, row-major and column-major,
+  with and without `beta`), every scalar bit for bit;
 * **`Host.gemmNewTile` against NumLean's generic `tensorGemmNew`** on data on which the arithmetic is exact
   (small integers), the same bits.
 
@@ -75,6 +77,30 @@ def tileProduct (T : Tally) (X : PrecOps R) (L : Host.TileCodes R) {rb ri rj rk 
   one (row _) (col _) "row/col"
   one (col _) (col _) "col/col"
 
+/-- `Host.gemmTileR` (the product into a destination layout, `beta` given or not) against `Ops.gemmR` through
+the interpreter, into a row-major and into a column-major destination. -/
+def tileProductR (T : Tally) (X : PrecOps R) (L : Host.TileCodes R) {rb ri rj rk : Rank} (bs : Shape rb)
+    (is : Shape ri) (js : Shape rj) (ks : Shape rk) (name : String) : IO Unit := do
+  let an := (bs.prod (is.prod ks)).numel
+  let bn := (bs.prod (ks.prod js)).numel
+  let cn := (bs.prod (is.prod js)).numel
+  let A : R^[an] := vec an (g X 67)
+  let B : R^[bn] := vec bn (g X 68)
+  let C : R^[cn] := vec cn (g X 69)
+  let zero : R^[cn] := vec cn fun _ => X.ofFloat 0
+  let alpha : R := X.ofFloat 0.731
+  let one (amap : Layout (bs.prod (is.prod ks)) h(an)) (bmap : Layout (bs.prod (ks.prod js)) h(bn))
+      (cmap : Layout (bs.prod (is.prod js)) h(cn)) (hc : cmap.Injective) (lname : String) : IO Unit := do
+    for beta in [none, some (X.ofFloat (-0.3))] do
+      same X s!"gemmTileR {name} {lname}, beta given: {beta.isSome}" (Host.gemmTileR L alpha beta A amap B bmap C cmap hc)
+        (Ops.gemmR alpha beta A amap B bmap C cmap hc zero)
+      T.launches.modify (· + 1)
+  let row {q : Rank} (s : Shape q) : Layout s h(s.numel) := Layout.rowMajor s
+  let col {q : Rank} (s : Shape q) : Layout s h(s.numel) := Layout.colMajor s
+  one (row _) (row _) (row _) (FinHTupleMap.Lemmas.injective_rowMajorMap _) "row/row into row"
+  one (col _) (row _) (row _) (FinHTupleMap.Lemmas.injective_rowMajorMap _) "col/row into row"
+  one (row _) (col _) (col _) (FinHTupleMap.Lemmas.bijective_colMajorMap _).1 "row/col into col"
+
 /-- The tests at one precision. -/
 def gemmTileAt (T : Tally) (X : PrecOps R) (L : Host.TileCodes R) : IO Unit := do
   for Tl in [L.big, L.small, L.narrow] do
@@ -117,6 +143,11 @@ def gemmTileAt (T : Tally) (X : PrecOps R) (L : Host.TileCodes R) : IO Unit := d
   tileProduct T X L h(2) h(3) h(5) h(4) "2 x (3 x 4) (4 x 5)"
   tileProduct T X L h(3) h(17) h(9) h(11) "3 x (17 x 11) (11 x 9)"
   tileProduct T X L h(2, 2) h(2, 3) h(5) h(2, 2) "(2, 2) x ((2, 3) x (2, 2)) ((2, 2) x 5)"
+  -- into a destination layout, `beta` given or not
+  tileProductR T X L h(1) h(3) h(5) h(4) "(3 x 4) (4 x 5)"
+  tileProductR T X L h(1) h(19) h(101) h(13) "(19 x 13) (13 x 101)"
+  tileProductR T X L h(1) h(13) h(31) h(6) "(13 x 6) (6 x 31)"
+  tileProductR T X L h(2) h(9) h(17) h(6) "2 x (9 x 6) (6 x 17)"
 
 end
 

@@ -4,6 +4,7 @@ public import NumLean.Kernel.Host.GemmFast
 public import NumLean.Kernel.Host.OpsLemmas
 public import NumLean.Kernel.Lib.GemmTileLemmas
 public import NumLean.Kernel.Ops.GemmLemmas
+public import NumLean.Kernel.Ops.ScatterLemmas
 public import NumLean.Kernel.Run.LayoutLemmas
 
 /-!
@@ -17,6 +18,11 @@ The theorems about `Host/GemmFast.lean`. The one to use:
   model (`Ops.Lemmas.getElem_gemmNewR`: `alpha` times the fused fold `Update.fmaSum` over `k`), over `ℝ` it is
   NumLean's `tensorGemmNew` (`Ops.Lemmas.gemmNewR_eq_tensorGemmNew`), and the rounding bounds of `Ring/`, which
   are stated for that fold.
+
+* **`Host.Lemmas.gemmTileR_eq`**: `Host.gemmTileR L alpha beta A amap B bmap C cmap hc
+  = Ops.gemmR alpha beta A amap B bmap C cmap hc zero`, for every `zero` (with `Host.Lemmas.scatter_plain`: into a
+  plain destination of the size of the product, without `beta`, the result is the product). Over `ℝ` this is
+  NumLean's `tensorGemm` (`Ops.Lemmas.gemmR_eq_tensorGemm`), and `Ring.gemmR_error_le` bounds its rounding.
 
 What it stands on:
 
@@ -338,6 +344,35 @@ theorem Lemmas.gemmNewTile_eq (L : TileCodes R) {an bn : Nat} (alpha : R) (A : R
       show _ < bs.numel * (ks.numel * js.numel)
       rw [Nat.add_assoc]
       exact Nat.mul_add_lt_mul_of_lt_of_lt_right hbq (Nat.mul_add_lt_mul_of_lt_of_lt_right hk hj)
+
+/-- **Into a plain destination of the size of the product, without `beta`, the result is the product itself**, in
+every model: nothing needs to be put anywhere. -/
+theorem Lemmas.scatter_plain {q : Rank} {shape : Shape q} {cn : Nat} (P : R^[shape.numel]) (C : R^[cn])
+    (cmap : Layout shape h(cn)) (hc : cmap.Injective) (h : Layout.plain cmap = true) (hn : shape.numel = cn) :
+    KernelLang.Ops.scatterOpt none P C cmap hc = P.reindex (J := Fin cn) hn := by
+  refine Tensor.Lemmas.ext fun j => ?_
+  rw [KernelLang.Ops.Lemmas.getElem_scatterOpt_dest none P C cmap hc ⟨j.val, hn ▸ j.isLt⟩ j
+    (Layout.Lemmas.pos_plain cmap h _), Tensor.Lemmas.getElem_reindex]
+  rfl
+
+/-- **The product into a destination layout by tiles on the host is `Ops.gemmR`** (whatever the tensor `zero`
+that `Ops.gemmR` computes into): the same tensor for every shape, layout, batch and `beta`, through any instance
+of `KernelOps R`. Over `ℝ` it is NumLean's `tensorGemm` (`Ops.Lemmas.gemmR_eq_tensorGemm`). -/
+theorem Lemmas.gemmTileR_eq (L : TileCodes R) {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
+    (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective)
+    (zero : R^[(bs.prod (is.prod js)).numel]) :
+    gemmTileR L alpha beta A amap B bmap C cmap hc = KernelLang.Ops.gemmR alpha beta A amap B bmap C cmap hc zero := by
+  unfold gemmTileR KernelLang.Ops.gemmR
+  rw [KernelLang.Ops.Lemmas.gemmNew_eq, ← Lemmas.gemmNewTile_eq L]
+  cases beta with
+  | some β => exact Ops.Lemmas.scatterOpt_eq L.lib (some β) _ C cmap hc
+  | none =>
+    simp only
+    split
+    · rename_i h
+      exact (Lemmas.scatter_plain _ C cmap hc h.1 h.2).symm
+    · exact Ops.Lemmas.scatterOpt_eq L.lib none _ C cmap hc
 
 end Host
 
