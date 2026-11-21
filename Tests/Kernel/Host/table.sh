@@ -17,7 +17,7 @@
 # ai/notes/kernel_host_benchmarks.md; it must have the two marker lines of table.py).
 #
 # The lines are kept in .lake/build/host-tests/table-raw.txt, what the programs print on stderr (checksums, the
-# configuration of OpenBLAS) in table-log.txt. A full run takes about half an hour.
+# configuration of OpenBLAS) in table-log.txt. A full run takes about 7 minutes.
 set -e
 cd "$(dirname "$0")/../../.."
 OUT=".lake/build/host-tests"
@@ -58,7 +58,7 @@ if [ "$RUN" = 1 ]; then
     echo
     echo "* CPU: $(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -1), pinned to the core $CORE (\`taskset -c $CORE\`), one thread; $(uname -sr)."
     echo "* Best of $REPS measurements per row."
-    echo "* Lean: $(lake env lean --version | sed 's/ (.*//'); the C that Lean generates is compiled by \`leanc\` ($(lake env leanc --version 2>/dev/null | head -1 | sed 's/ (.*//')) with Lake's release flags (\`-O3 -DNDEBUG\`) and the \`moreLeancArgs\` of the lakefile: \`$(sed -n 's/.*moreLeancArgs := #\[\(.*\)\].*/\1/p' lakefile.lean | head -1)\`. No \`-march=native\`, no \`-ffast-math\`."
+    echo "* Lean: $(lake env lean --version | sed 's/^Lean (version \([^,]*\),.*/Lean \1/'); the C that Lean generates is compiled by \`leanc\` ($(lake env leanc --version 2>/dev/null | head -1 | sed 's/ (.*//')) with Lake's release flags (\`-O3 -DNDEBUG\`) and the \`moreLeancArgs\` of the lakefile: \`$(sed -n 's/.*moreLeancArgs := #\[\(.*\)\].*/\1/p' lakefile.lean | head -1)\`. No \`-march=native\`, no \`-ffast-math\`."
     echo "* OpenBLAS: $(sed -n 's/^# \(OpenBLAS.*\)$/\1/p' "$LOG" | head -1); the C program by \`$(cc --version | head -1)\` with \`-O2\`."
     echo "* Load average (1, 5, 15 min) of the machine at the start: $LOAD0; at the end: $LOAD1. The machine has $(nproc) hardware threads; a load well above 1 means that other work (builds of other agents) ran at the same time."
   } > "$INFO"

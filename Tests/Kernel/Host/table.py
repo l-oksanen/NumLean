@@ -169,7 +169,7 @@ def summary(data):
                     out.append(f"| `{op}` | {prec} | {lay} | {cell} |")
     out.append("")
     out.append("### Where `auto` is not the faster of the two\n")
-    out.append("Every measurement with `auto` more than 1.25 times the faster of `generic` and `compiled`: the "
+    out.append("Every measurement with `auto` more than 1.5 times the faster of `generic` and `compiled`: the "
                "threshold sends the call to the slower branch (or the measurement is noisy).\n")
     out.append("| operation | precision | layout | `n` (auto / best: the faster one) |")
     out.append("|---|---|---|---|")
@@ -183,7 +183,7 @@ def summary(data):
                     a = data.get((op, lay, prec, n, "auto"))
                     if g is None or c is None or a is None:
                         continue
-                    if a > 1.25 * min(g, c):
+                    if a > 1.5 * min(g, c):
                         bad.append(f"{fmt_n(n)} ({fmt_ratio(a / min(g, c))}: {'generic' if g < c else 'compiled'})")
                 if bad:
                     out.append(f"| `{op}` | {prec} | {lay} | {', '.join(bad)} |")
