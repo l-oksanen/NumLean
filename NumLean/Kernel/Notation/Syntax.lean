@@ -212,6 +212,7 @@ syntax (name := kernelFn) (docComment)? "kernel_fn " ident kfnStatic* kparam* " 
 An input `r : rel[s]` is a relation in CSR form between the rows of the launch and pairs `(e, a)` with `a < s`:
 two buffers of integers, the pointer `r.ptr` (the items of the row `i` are at `r.ptr[i] ≤ q < r.ptr[i + 1]`) and
 the items `r.items` (an item `p = e * s + a`). It takes two places in the tuple of inputs, the pointer first.
+Both forms of `kernel%` take it (the per-element form and the program form with `-> [outputs]`).
 
     for (e, a) in r[i] do body
 
@@ -276,6 +277,14 @@ their sizes in brackets (Lean numbers) and elements of type `real` unless a type
   The index counts vectors, so the vector is aligned. For `n` 2, 4, 8 or 16, in a launch where the range analysis
   shows the vector inside the buffer, the device reads it with one vector load. It is also available in
   `kernel%`.
+* **The inputs** are declared as in the per-element form: `x` (reals), `x : ty` (`int`, `u32`, `u64`,
+  `real[n]`, `real[m, n]`), `x[my, mx]` (an input with axes: `x[i, j]` is a load at two indices, and `my`, `mx`
+  name its extents, `Expr.dim`, also in the bounds of a loop of the group; a name that starts with `_` only
+  counts the axis), and `r : rel[s]` (a relation: the two buffers of integers `r.ptr` and `r.items`, in this
+  order, see "Relations as inputs").
+* **Loops over a relation and over a point of a grid** (`for (e, a) in r[i] do …`, `for p@(e, a) in r[i] do …`,
+  `for (jy, jx) in grid[my, mx](ey, ex) do …`) are available inside a step: they are notation for an ordinary
+  loop and an ordinary `if`, so they cannot contain a `syncgroup`.
 * Everything else (expressions, `if`, loops without `syncgroup`, staged loops) is as in `kernel%`. Calls of kernel
   functions are not available yet. -/
 

@@ -44,16 +44,7 @@ open Lean.Elab Lean.Elab.Term in
     | `(kernel% $ps:kparam* $[[$bs?,*]]? $[: $out?]? $[@[$axes?,*]]? => $body:kseq) =>
       let bs := (bs?.map (·.getElems)).getD #[]
       let rels := Elab.relBufs bs
-      let mut bs' : Array (TSyntax `NumLean.KernelLang.kbuf) := #[]
-      for b in bs do
-        match b with
-        | `(kbuf| $x:ident : rel[$_]) =>
-          let ptr := mkIdentFrom x (x.getId ++ `ptr)
-          let items := mkIdentFrom x (x.getId ++ `items)
-          let intTy ← `(kty| $(mkIdentFrom x `int):ident)
-          bs' := bs'.push (← `(kbuf| $ptr:ident : $intTy))
-          bs' := bs'.push (← `(kbuf| $items:ident : $intTy))
-        | _ => bs' := bs'.push b
+      let bs' ← Elab.expandRelBufs bs
       let body' : TSyntax `NumLean.KernelLang.kseq := ⟨← Elab.desugarRelLoops rels body⟩
       if bs?.isSome then `(kernel% $ps:kparam* [$bs',*] $[: $out?]? $[@[$axes?,*]]? => $body')
       else `(kernel% $ps:kparam* $[: $out?]? $[@[$axes?,*]]? => $body')

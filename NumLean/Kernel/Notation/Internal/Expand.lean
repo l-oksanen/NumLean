@@ -290,6 +290,22 @@ def Elab.relBufs (bs : Array (TSyntax `NumLean.KernelLang.kbuf)) : Array (Name �
     | `(kbuf| $x:ident : rel[$s]) => some (x.getId, s)
     | _ => none
 
+/-- The buffers of a kernel header with every relation `r : rel[s]` replaced by its two buffers of integers,
+`r.ptr` and `r.items`, in this order. -/
+def Elab.expandRelBufs (bs : Array (TSyntax `NumLean.KernelLang.kbuf)) :
+    MacroM (Array (TSyntax `NumLean.KernelLang.kbuf)) := do
+  let mut bs' : Array (TSyntax `NumLean.KernelLang.kbuf) := #[]
+  for b in bs do
+    match b with
+    | `(kbuf| $x:ident : rel[$_]) =>
+      let ptr := mkIdentFrom x (x.getId ++ `ptr)
+      let items := mkIdentFrom x (x.getId ++ `items)
+      let intTy ← `(kty| $(mkIdentFrom x `int):ident)
+      bs' := bs'.push (← `(kbuf| $ptr:ident : $intTy))
+      bs' := bs'.push (← `(kbuf| $items:ident : $intTy))
+    | _ => bs' := bs'.push b
+  return bs'
+
 /-- `for (e, a) in r[i] do body` and `for p@(e, a) in r[i] do body` as the loop over the items of the row. -/
 partial def Elab.desugarRelLoops (rels : Array (Name × Term)) (stx : Syntax) : MacroM Syntax :=
   stx.replaceM fun s => match s with
@@ -467,6 +483,10 @@ def expandWorkgroupCore (l : Syntax) (ps : Array (TSyntax ``kparam)) (bs : Array
     (body : TSyntax ``kseq) : KM Term := do
   let r := axes.size
   unless 1 ≤ r && r ≤ 3 do Macro.throwErrorAt l "a work-group has one, two or three axes"
+  -- relations in the header become their two buffers, and the loops over relations and grids ordinary statements
+  let rels := Elab.relBufs bs
+  let bs ← Elab.expandRelBufs bs
+  let body : TSyntax ``kseq := ⟨← Elab.desugarRelLoops rels body⟩
   let gnames : Array Ident := match gs? with
     | some gs => gs
     | none => (Array.range r).map fun j => mkIdentFrom l (Name.mkSimple s!"_grp{j}")
@@ -487,9 +507,22 @@ def expandWorkgroupCore (l : Syntax) (ps : Array (TSyntax ``kparam)) (bs : Array
     | _ => Macro.throwUnsupported
   let mut bufs : Array (Name × MTy) := #[]
   let mut bufIds : Array Nat := #[]
+  let mut bufRanks : Array Nat := #[]
+  -- the names of the extents of the inputs: the name, the position of the buffer, the axis
+  let mut dimNames : Array (Ident × Nat × Nat) := #[]
   for b in bs do
     match b with
-    | `(kbuf| $x:ident $[: $ty?]?) =>
+    | `(kbuf| $x:ident $[[$dims?,*]]? $[: $ty?]?) =>
+      let ds : Array Ident := match dims? with
+        | some ds => ds.getElems
+        | none => #[]
+      bufRanks := bufRanks.push (if ds.isEmpty then 1 else ds.size)
+      for (d, k) in ds.zipIdx do
+        -- a name that starts with `_` only counts the axis
+        unless d.getId.toString.startsWith "_" do
+          if params.any (·.1 == d.getId) || dimNames.any (·.1.getId == d.getId) then
+            Macro.throwErrorAt d s!"'{d.getId}' is declared twice"
+          dimNames := dimNames.push (d, bufs.size, k)
       let τ ← match ty? with
         | some ty => parseTy ty
         | none => pure MTy.real
@@ -497,7 +530,7 @@ def expandWorkgroupCore (l : Syntax) (ps : Array (TSyntax ``kparam)) (bs : Array
       let id ← newBinder x x.getId τ true
       modify fun s => { s with iface := s.iface.push id }
       bufIds := bufIds.push id
-    | _ => Macro.throwErrorAt b "the axes of an input are not available in a work-group program yet: write 'x' or 'x : ty'"
+    | _ => Macro.throwErrorAt b "an input of a work-group program is 'x', 'x : ty', 'x[my, mx]' or 'r : rel[s]'"
   let mut outs : Array (Name × MTy) := #[]
   let mut outIds : Array Nat := #[]
   for o in os do
@@ -542,14 +575,25 @@ def expandWorkgroupCore (l : Syntax) (ps : Array (TSyntax ``kparam)) (bs : Array
     lax := lax.push (x.getId, .int, false)
     laxIds := laxIds.push id
   let lterms := axes.map (·.2)
+  -- the extents of the inputs are names for `Expr.dim`: in the code of a work item the inputs come after the
+  -- shared arrays, in a uniform expression they are the only buffers
+  let mut dimsW : Array (Name × Term × Nat) := #[]
+  let mut dimsU : Array (Name × Term × Nat) := #[]
+  for (d, b, k) in dimNames do
+    if launch.any (·.1 == d.getId) || lax.any (·.1 == d.getId) then
+      Macro.throwErrorAt d s!"'{d.getId}' is declared twice"
+    let id ← newBinder d d.getId .int
+    modify fun s => { s with iface := s.iface.push id }
+    dimsW := dimsW.push (d.getId, ← `(NumLean.KernelLang.Expr.dim $(← varTerm (shared.size + b)) $(quote k)), id)
+    dimsU := dimsU.push (d.getId, ← `(NumLean.KernelLang.Expr.dim $(← varTerm b) $(quote k)), id)
   let sc : Scope :=
-    { params := #[(`lid, .int)] ++ params, paramIds := #[lidId] ++ paramIds, launch := launch
+    { params := #[(`lid, .int)] ++ params, paramIds := #[lidId] ++ paramIds, launch := launch ++ dimsW
       locals := lax, localIds := laxIds, group := some (← `($(wname `axesSize) [$lterms,*]))
-      bufs := shared ++ bufs, bufIds := sharedIds ++ bufIds, bufRanks := (shared ++ bufs).map fun _ => 1
+      bufs := shared ++ bufs, bufIds := sharedIds ++ bufIds, bufRanks := (shared.map fun _ => 1) ++ bufRanks
       outs := shared ++ outs, outIds := sharedIds ++ outIds }
   let usc : Scope :=
-    { params := params, paramIds := paramIds, launch := launch
-      bufs := bufs, bufIds := bufIds, bufRanks := bufs.map fun _ => 1 }
+    { params := params, paramIds := paramIds, launch := launch ++ dimsU
+      bufs := bufs, bufIds := bufIds, bufRanks := bufRanks }
   let ptys ← params.mapM fun (_, τ) => tyTerm τ
   let btys ← bufs.mapM fun (_, τ) => tyTerm τ
   let otys ← outs.mapM fun (_, τ) => tyTerm τ

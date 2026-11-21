@@ -102,6 +102,7 @@ public import Tests.Kernel.IR.Examples
 public import Tests.Kernel.IR.Vcgen
 public import Tests.Kernel.Notation.EditorInfo
 public import Tests.Kernel.Notation.Errors
+public import Tests.Kernel.Notation.Programs
 public import Tests.Kernel.Notation.Tokens
 public import Tests.Kernel.Util
 public import Tests.Kernel.IR.Vectors
