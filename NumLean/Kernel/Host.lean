@@ -2,6 +2,8 @@ module
 
 public import NumLean.Kernel.Host.Args
 public import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.Auto
+public import NumLean.Kernel.Host.AutoLemmas
 public import NumLean.Kernel.Host.Compiled
 public import NumLean.Kernel.Host.CompiledLemmas
 public import NumLean.Kernel.Host.Family
