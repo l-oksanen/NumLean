@@ -99,6 +99,7 @@ public import Tests.Scalar.InverseTrig
 public import Tests.Kernel.MapCompileImport
 public import Tests.Kernel.MapExpr
 public import Tests.Kernel.IR.Examples
+public import Tests.Kernel.IR.SubstAt
 public import Tests.Kernel.IR.Vcgen
 public import Tests.Kernel.Notation.EditorInfo
 public import Tests.Kernel.Notation.Errors
