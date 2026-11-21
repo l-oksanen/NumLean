@@ -136,6 +136,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/Internal/`: tier 3, 1 file
     - `Kernel/Host/Lib/`: The kernels of the library, compiled on the host
       - `Kernel/Host/Lib/Gemm.lean`: The kernels of the matrix product of the library, compiled on the host
+      - `Kernel/Host/Lib/GemmTile.lean`: The kernels of the matrix product by tiles, compiled on the host
       - `Kernel/Host/Lib/Reduce.lean`: The reduction kernels of the library, compiled on the host
       - `Kernel/Host/Lib/Update.lean`: The update kernels of the library, compiled on the host
   - `Kernel/IR/`: IR: the kernel language and its semantics
@@ -160,6 +161,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/Gather.lean`: Gathering the entries of a layout
     - `Kernel/Lib/Gemm.lean`: The matrix product as a work-group program
     - `Kernel/Lib/GemmBatch.lean`: The batched matrix product, entry by entry
+    - `Kernel/Lib/GemmTile.lean`: The matrix product for a CPU: a tile of the result per work item
     - `Kernel/Lib/Gemv.lean`: The matrix-vector product as a per-element kernel
     - `Kernel/Lib/GerN.lean`: The rank-one update through a layout of any rank
     - `Kernel/Lib/IVec.lean`: Small arrays of integers: `int[n]`
@@ -173,7 +175,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/UInt.lean`: Unsigned integers with modular arithmetic: `u32` and `u64`
     - `Kernel/Lib/Update.lean`: Updates in place through strided layouts
     - `Kernel/Lib/UpdateN.lean`: Updates in place through layouts of any rank
-    - `Kernel/Lib/Internal/`: tier 3, 16 files
+    - `Kernel/Lib/Internal/`: tier 3, 17 files
   - `Kernel/Machine/`: Machine: a kernel on machine integers
     - `Kernel/Machine/Bound.lean`: The integers of a kernel bounded once: a polynomial in the numbers of a launch
     - `Kernel/Machine/InBounds.lean`: Loads and stores in bounds: conditions on the numbers of a launch, found once

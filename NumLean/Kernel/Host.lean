@@ -11,6 +11,7 @@ public import NumLean.Kernel.Host.FrontLemmas
 public import NumLean.Kernel.Host.Internal.Test
 public import NumLean.Kernel.Host.Lib
 public import NumLean.Kernel.Host.Lib.Gemm
+public import NumLean.Kernel.Host.Lib.GemmTile
 public import NumLean.Kernel.Host.Lib.Reduce
 public import NumLean.Kernel.Host.Lib.Update
 public import NumLean.Kernel.Host.Ops
