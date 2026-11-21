@@ -10,10 +10,13 @@ over the axes of `n`: the work items store into the output that starts as `init`
 store kernel is independent; the independence of its kernel follows
 (`StoreKernel.Lemmas.independent_toKernel`). There is no class for store kernels: this is `Kernel.run`.
 
+`StoreKernel.runNew k params ins n m h` is the launch into a fresh output of `m` elements, for a kernel that
+starts from nothing (`Kernel.runNew`: logically from zeros, on a device without initial contents).
+
 `StoreKernel.runInPlace k params ins n j h hs` is the launch that stores into its input buffer `j`
 (`Kernel.runInPlace`), under `StoreKernel.InPlace`.
 
-`StoreKernel.Lemmas.getElem_run`, `getElem_runInPlace` (`Run/StoreKernel/RunLemmas.lean`): the result is the
+`StoreKernel.Lemmas.getElem_run`, `getElem_runNew`, `getElem_runInPlace` (`Run/StoreKernel/RunLemmas.lean`): the result is the
 specification `StoreKernel.evalSeq`, entry by entry, in every model and on every backend.
 -/
 
@@ -33,6 +36,15 @@ def StoreKernel.run [KernelOps R] (k : StoreKernel) (params : Env R k.sig.params
     (n : Grid) {m : Nat} (init : Tensor R (Fin m)) (h : k.Independent params (Ins.views k.sig.bufs ins) n m) :
     Tensor R (Fin m) :=
   k.toKernel.run params ins n.dims init
+    (StoreKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) n m h)
+
+/-- **The store kernel on tensors, into a fresh output**: the work items of the launch `n` store into an output
+of `m` elements that the launch makes (`Kernel.runNew`). Logically it starts as zeros: this is `StoreKernel.run`
+from `Tensor.replicate 0` (`StoreKernel.Lemmas.runNew_eq_run`), and an element that no work item stores to is
+zero. On device tensors it is one allocation and one launch, with no contents uploaded. -/
+def StoreKernel.runNew [KernelOps R] (k : StoreKernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (n : Grid) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) n m) : Tensor R (Fin m) :=
+  k.toKernel.runNew params ins n.dims m
     (StoreKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) n m h)
 
 /-- **An update in place**: the input buffer `j` of the store kernel is the output. The work items store into the

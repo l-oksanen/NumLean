@@ -5,8 +5,8 @@ public import NumLean.Kernel.Run.StoreKernel.Run
 /-!
 # The launch of a store kernel computes its specification
 
-`StoreKernel.Lemmas.getElem_run`, `getElem_runInPlace`: the entry `i` of `StoreKernel.run` (of
-`StoreKernel.runInPlace`) is the entry `i` of `StoreKernel.evalSeq` from the initial contents (the contents of
+`StoreKernel.Lemmas.getElem_run`, `getElem_runNew`, `getElem_runInPlace`: the entry `i` of `StoreKernel.run` (of
+`StoreKernel.runNew`, from zeros: `runNew_eq_run`; of `StoreKernel.runInPlace`) is the entry `i` of `StoreKernel.evalSeq` from the initial contents (the contents of
 the buffer before the launch), in every model and on every backend. A proof about a store kernel is therefore about
 `countAt`, `destAt` and `valAt`, and never looks at the kernel underneath.
 -/
@@ -33,6 +33,20 @@ theorem StoreKernel.Lemmas.getElem_run [KernelOps R] (k : StoreKernel) (params :
   unfold StoreKernel.run Kernel.run StoreKernel.evalSeq
   rw [KernelOps.run_eq, ← Kernel.Lemmas.evalTensorAt_zero, Kernel.Lemmas.getElem_evalTensorAt,
     StoreKernel.Lemmas.outStores_toKernel]
+
+/-- **The launch of a store kernel into a fresh output is its launch from the tensor of zeros.** -/
+theorem StoreKernel.Lemmas.runNew_eq_run [KernelOps R] (k : StoreKernel) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (n : Grid) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) n m) :
+    k.runNew params ins n m h = k.run params ins n (Tensor.replicate 0) h :=
+  Kernel.Lemmas.runNew_eq_run k.toKernel params ins n.dims m _
+
+/-- **The launch of a store kernel into a fresh output is its specification from zeros**: the output after the
+stores of the work items in order, where an element that nobody stores to is zero. -/
+theorem StoreKernel.Lemmas.getElem_runNew [KernelOps R] (k : StoreKernel) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (n : Grid) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) n m)
+    (i : Fin m) :
+    (k.runNew params ins n m h)[i] = k.evalSeq params (Ins.views k.sig.bufs ins) n m (fun _ => 0) i.val := by
+  rw [StoreKernel.Lemmas.runNew_eq_run, StoreKernel.Lemmas.getElem_run, Lemmas.initFn_replicate_zero]
 
 /-- **An update in place is the specification** from the contents of the buffer before the launch. -/
 theorem StoreKernel.Lemmas.getElem_runInPlace [KernelOps R] (k : StoreKernel) (params : Env R k.sig.params)

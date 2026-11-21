@@ -18,6 +18,11 @@ The launch takes no proof from the caller: `ElemKernel.Lemmas.independent_toKern
 and its scalars (`Ty.outWidth`, `Ty.scalar`) are in `IR/ElemKernel.lean`; the theorems about the result are in
 `Run/ElemKernelLemmas.lean`.
 
+The output of a launch is fresh: logically `runFlat` is `Kernel.run` from a tensor of zeros, and its compiled
+code is `ElemKernel.runFlatNew`, the launch without initial contents (`Kernel.runNew`). Proof obligations kept
+here: `Lemmas.ofFn_zero_eq_replicate` and `ElemKernel.Lemmas.runFlat_eq_runFlatNew` (the `@[csimp]` equation),
+`Lemmas.axesSize_shape`.
+
 `ElemKernel.runInPlace k params ins j h` is the launch of a kernel of reals that stores into its input buffer
 `j` (`Kernel.runInPlace` of `k.toKernel`): an update `y[i] := f(y[i], …)` written as a per-element kernel.
 -/
@@ -41,6 +46,30 @@ def ElemKernel.runFlat [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.
     (gdims : List Nat) : Tensor R (Fin (axesSize gdims * out.outWidth)) :=
   k.toKernel.run params ins gdims (Tensor.ofFn fun _ => 0)
     (ElemKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) gdims _)
+
+/-- **The launch of a per-element kernel, as it is compiled**: `ElemKernel.runFlat` into a fresh output
+(`Kernel.runNew`), without a tensor of zeros to start from. A per-element kernel stores to every scalar of its
+output, so the two are equal (`ElemKernel.Lemmas.runFlat_eq_runFlatNew`, which is `@[csimp]`: every compiled
+`runFlat`, `run`, `runArr` is this function). On device tensors it is one allocation and one launch. -/
+def ElemKernel.runFlatNew [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) : Tensor R (Fin (axesSize gdims * out.outWidth)) :=
+  k.toKernel.runNew params ins gdims _
+    (ElemKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) gdims _)
+
+/-! ### Proof obligations: the compiled `runFlat` -/
+
+/-- The tensor of zeros that `ElemKernel.runFlat` starts from is the tensor that one fill gives. -/
+theorem Lemmas.ofFn_zero_eq_replicate (m : Nat) :
+    (Tensor.ofFn fun _ => 0 : Tensor R (Fin m)) = Tensor.replicate 0 := by
+  ext i
+  rw [Tensor.Lemmas.getElem_ofFn, Tensor.Lemmas.getElem_replicate]
+
+/-- The compiled `ElemKernel.runFlat` launches into a fresh output (`@[csimp]`, for `ElemKernel.runFlat` and
+through it for `ElemKernel.run` and `ElemKernel.runArr`). -/
+@[csimp] theorem ElemKernel.Lemmas.runFlat_eq_runFlatNew : @ElemKernel.runFlat = @ElemKernel.runFlatNew := by
+  funext R Rs _ Rt _ _ _ out _ k params ins gdims
+  unfold ElemKernel.runFlat ElemKernel.runFlatNew
+  rw [Kernel.Lemmas.runNew_eq_run, Lemmas.ofFn_zero_eq_replicate]
 
 /-! ### The result as a tensor over an index type
 

@@ -30,7 +30,10 @@ components (`Write.scalarsAt`).
   (`Kernel.Lemmas.inPlace_iff_inPlaceAt_zero`), and `Kernel.InPlaceAll` is it for every output that is the
   storage of a buffer, with the destinations of that output. The rules that prove these propositions step by
   step are in `Run/InPlace.lean` and `Run/InPlaceLemmas.lean`;
-* the class `KernelOps` with the law that every instance computes the reference.
+* the class `KernelOps` with the law that every instance computes the reference;
+* `Kernel.runNew`, `Kernel.runAllNew`: **the launch into a fresh output**, without initial contents. Logically
+  it is `Kernel.run` (`Kernel.runAll`) from the tensor of zeros (`Tensor.replicate 0`, `Outs.zeros`); a backend
+  allocates the output, and fills it with zeros only if it cannot tell that the launch stores to every location.
 
 The theorems are in `Run/TensorLemmas.lean`, in the namespaces `Prog.Lemmas` and `Kernel.Lemmas`.
 -/
@@ -296,6 +299,12 @@ def Outs.get : {ms : List Nat} → Outs R ms → (j : Fin ms.length) → Tensor 
   | _ :: _, (t, _), ⟨0, _⟩ => t
   | _ :: _, (_, ts), ⟨j + 1, h⟩ => Outs.get ts ⟨j, Nat.lt_of_succ_lt_succ h⟩
 
+/-- **The outputs of zeros**: every output is `Tensor.replicate 0`, one fill each. What a launch into fresh
+outputs starts from, logically (`Kernel.runAllNew`). -/
+def Outs.zeros : (ms : List Nat) → Outs R ms
+  | [] => ()
+  | _ :: ms => (Tensor.replicate 0, Outs.zeros ms)
+
 /-- The reference for the outputs `j, j + 1, …`, from their contents. -/
 @[nospecialize] def Kernel.evalFrom (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) : (j : Nat) → {ms : List Nat} → Outs R ms → Outs R ms
@@ -370,7 +379,12 @@ def Kernel.InPlaceAll (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.
   k.InPlaceFrom params ins gdims 0 ds ∧ (OutDecl.bufIdxs ds).Nodup
 
 /-- Running work-group programs on the tensors of `R`. Every instance computes the reference (`run_eq`,
-`runAll_eq`). -/
+`runAll_eq`).
+
+The fields `runNew` and `runAllNew` (a launch into fresh outputs) hold the result together with its law (a
+subtype), so that they have default values in terms of `run` and `runAll` from tensors of zeros: an instance
+that does not give them keeps compiling and pays one fill per output. An instance that gives its own `runNew` (an
+allocation without contents) gives the proof with it, `⟨result, proof⟩`. A subtype is its value at run time. -/
 class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   run (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) {m : Nat}
@@ -406,6 +420,20 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
     (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
     (hs : k.InPlaceAll params ins gdims ds) :
     runAllInPlace k params ins gdims ds inits h hs = k.evalAll params ins gdims (OutDecl.outs ins ds inits)
+  /-- The launch into a fresh output of `m` scalars, without initial contents, with its law: the result is the
+  reference from the tensor of zeros. A backend allocates the output and may leave it uninitialised where it
+  knows that the launch stores to every location. The default is `run` from `Tensor.replicate 0` (one fill). -/
+  runNew (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) (m : Nat)
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
+    { t : Tensor R (Fin m) // t = k.evalTensor params ins gdims (Tensor.replicate 0) } :=
+    ⟨run k params ins gdims (Tensor.replicate 0) h, run_eq k params ins gdims (Tensor.replicate 0) h⟩
+  /-- The launch that returns every output, into fresh outputs of `ms[j]` scalars, without initial contents,
+  with its law: the result is the reference from tensors of zeros. The default is `runAll` from `Outs.zeros ms`
+  (one fill per output). -/
+  runAllNew (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) (ms : List Nat)
+    (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms) :
+    { ts : Outs R ms // ts = k.evalAll params ins gdims (Outs.zeros ms) } :=
+    ⟨runAll k params ins gdims (Outs.zeros ms) h, runAll_eq k params ins gdims (Outs.zeros ms) h⟩
 
 /-- Without a backend the kernel is interpreted: the reference itself. -/
 instance (priority := low) instKernelOpsDefault : KernelOps R where
@@ -417,6 +445,8 @@ instance (priority := low) instKernelOpsDefault : KernelOps R where
   runAll_eq _ _ _ _ _ _ _ := rfl
   runAllInPlace k params ins gdims ds inits _ _ := k.evalAll params ins gdims (OutDecl.outs ins ds inits)
   runAllInPlace_eq _ _ _ _ _ _ _ _ := rfl
+  runNew k params ins gdims _ _ := ⟨k.evalTensor params ins gdims (Tensor.replicate 0), rfl⟩
+  runAllNew k params ins gdims ms _ := ⟨k.evalAll params ins gdims (Outs.zeros ms), rfl⟩
 
 /-- **The work-group program on tensors**: a grid of `gdims` groups (one number per axis of the work-group) store
 into the output that starts as `init`. It takes the proof that the launch is independent; nothing is checked when
@@ -425,6 +455,24 @@ def Kernel.run [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : I
     (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) : Tensor R (Fin m) :=
   KernelOps.run k params ins gdims init h
+
+/-- **The work-group program on tensors, into a fresh output**: the launch has no initial contents. A grid of
+`gdims` groups store into an output of `m` scalars that the launch makes; logically it starts as the tensor of
+zeros, so this is `Kernel.run` from `Tensor.replicate 0` (`Kernel.Lemmas.runNew_eq_run`) and every theorem about
+`Kernel.run` is one about it. On device tensors this is one allocation and one launch: no contents are uploaded,
+and the backend fills the output with zeros only if it cannot tell that the launch stores to every location. -/
+def Kernel.runNew [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
+    Tensor R (Fin m) :=
+  (KernelOps.runNew k params ins gdims m h).1
+
+/-- **The work-group program on tensors, every output, into fresh outputs**: one launch stores into outputs of
+`ms[j]` scalars that the launch makes, and returns them all. Logically they start as tensors of zeros: this is
+`Kernel.runAll` from `Outs.zeros ms` (`Kernel.Lemmas.runAllNew_eq_runAll`). -/
+def Kernel.runAllNew [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (ms : List Nat) (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms) :
+    Outs R ms :=
+  (KernelOps.runAllNew k params ins gdims ms h).1
 
 /-- **An update in place**: the input buffer `j` of the kernel is the output. The launch stores into the tensor
 of that input, and a work item may read it. Logically the stores are computed from the contents of the tensor

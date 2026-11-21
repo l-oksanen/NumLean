@@ -24,6 +24,10 @@ In the namespace `Prog.Lemmas`:
 * `get_sh_step`: **what a shared array holds after a step**, the value of the last store that goes to the location
   (`Write.valueAt`); `valueAt_of_forall` (the unique writer) and `valueAt_of_none` compute it.
 
+In the namespace `Kernel.Lemmas`, for the launch into fresh outputs: `runNew_eq_run`, `runAllNew_eq_runAll` (it is
+the launch from zeros), `getElem_runNew_of_store`, `getElem_runAllNew`, `run_eq_runNew_of_covers` (a launch that
+stores to every location does not depend on the initial contents).
+
 `Stores.Lemmas.independent_flatMap`: lists of stores indexed by a list (the groups, the work items) are independent
 together when each is and a destination determines the index.
 -/
@@ -260,6 +264,74 @@ theorem Kernel.Lemmas.run_eq_runAll (k : Kernel) (params : Env R k.sig.params) (
           ((independent_iff_independentAll k params _ gdims m).mp h)).1 := by
   rw [runAll_eq]
   exact KernelOps.run_eq k params ins gdims init h
+
+/-! ### A launch into fresh outputs -/
+
+/-- **The launch into a fresh output is the launch from the tensor of zeros**, in every instance. A theorem about
+`Kernel.run` (for every initial tensor) is a theorem about `Kernel.runNew` by this rewrite. -/
+theorem Kernel.Lemmas.runNew_eq_run (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
+    k.runNew params ins gdims m h = k.run params ins gdims (Tensor.replicate 0) h :=
+  (KernelOps.runNew k params ins gdims m h).2.trans (KernelOps.run_eq k params ins gdims _ h).symm
+
+/-- The launch into a fresh output computes the reference from the tensor of zeros, in every instance. -/
+theorem Kernel.Lemmas.runNew_eq (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
+    k.runNew params ins gdims m h = k.evalTensor params ins gdims (Tensor.replicate 0) :=
+  (KernelOps.runNew k params ins gdims m h).2
+
+/-- **An entry of the result of a launch into a fresh output**: a store of the launch to the position `d` gives
+the entry `d` (`Kernel.Lemmas.getElem_run_of_store` for `Kernel.runNew`). -/
+theorem Kernel.Lemmas.getElem_runNew_of_store (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) (d : Nat) (x : R)
+    (hd : d < m) (hw : ((d : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0) :
+    (k.runNew params ins gdims m h)[(⟨d, hd⟩ : Fin m)] = x := by
+  rw [runNew_eq_run]
+  exact getElem_run_of_store k params ins gdims _ h d x hd hw
+
+/-- **The result of a launch does not depend on the initial contents when the launch stores to every
+location**: then it is the launch into a fresh output. The hypothesis gives, for every position of the output, a
+store of the launch that goes there. -/
+theorem Kernel.Lemmas.run_eq_runNew_of_covers (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
+    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0) :
+    k.run params ins gdims init h = k.runNew params ins gdims m h := by
+  ext d
+  obtain ⟨x, hx⟩ := hc d
+  rw [getElem_run_of_store k params ins gdims init h d.val x d.isLt hx,
+    getElem_runNew_of_store k params ins gdims m h d.val x d.isLt hx]
+
+/-- **The launch into fresh outputs that returns every output is the launch from tensors of zeros**, in every
+instance. -/
+theorem Kernel.Lemmas.runAllNew_eq_runAll (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (ms : List Nat) (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms) :
+    k.runAllNew params ins gdims ms h = k.runAll params ins gdims (Outs.zeros ms) h :=
+  (KernelOps.runAllNew k params ins gdims ms h).2.trans (KernelOps.runAll_eq k params ins gdims _ h).symm
+
+/-- The contents of the tensor of zeros, by position: zero. -/
+theorem Lemmas.initFn_replicate_zero (m : Nat) :
+    initFn (Tensor.replicate (0 : R) : Tensor R (Fin m)) = fun _ => 0 := by
+  funext p
+  unfold initFn
+  split
+  · exact Tensor.Lemmas.getElem_replicate _ _
+  · rfl
+
+/-- The tensor of zeros of an output of `Outs.zeros`. -/
+theorem Lemmas.get_outs_zeros : ∀ (ms : List Nat) (j : Fin ms.length),
+    (Outs.zeros (R := R) ms).get j = Tensor.replicate 0
+  | _ :: _, ⟨0, _⟩ => rfl
+  | _ :: ms, ⟨j + 1, h⟩ => Lemmas.get_outs_zeros ms ⟨j, Nat.lt_of_succ_lt_succ h⟩
+
+/-- **An entry of an output of a launch into fresh outputs**: the stores of the launch to that output in the
+sequential order, from zeros. -/
+theorem Kernel.Lemmas.getElem_runAllNew (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (ms : List Nat) (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms)
+    (j : Fin ms.length) (i : Fin ms[j.val]) :
+    ((k.runAllNew params ins gdims ms h).get j)[i]
+      = Stores.run ms[j.val] (k.outStores params (Ins.views k.sig.bufs ins) gdims j.val) (fun _ => 0) i.val := by
+  rw [runAllNew_eq_runAll, getElem_runAll, Lemmas.get_outs_zeros, Lemmas.initFn_replicate_zero]
 
 end AllOutputs
 
