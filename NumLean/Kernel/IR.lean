@@ -14,6 +14,7 @@ public import NumLean.Kernel.IR.Internal.Axes
 public import NumLean.Kernel.IR.Internal.AxesLoads
 public import NumLean.Kernel.IR.Internal.ElemKernel
 public import NumLean.Kernel.IR.Internal.Eval
+public import NumLean.Kernel.IR.Internal.Inst
 public import NumLean.Kernel.IR.Internal.Interval
 public import NumLean.Kernel.IR.Internal.Loads
 public import NumLean.Kernel.IR.Internal.SigMap
@@ -35,6 +36,8 @@ public import NumLean.Kernel.IR.Matrix
 public import NumLean.Kernel.IR.MatrixLemmas
 public import NumLean.Kernel.IR.Prog
 public import NumLean.Kernel.IR.Steps
+public import NumLean.Kernel.IR.Subst
+public import NumLean.Kernel.IR.SubstLemmas
 public import NumLean.Kernel.IR.WP
 public import NumLean.Kernel.IR.WPLemmas
 
