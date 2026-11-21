@@ -8,37 +8,16 @@ public import NumLean.Tensor.ViewLemmas
 
 The segment `o` of a `CompressedLayout` (a row of CSR, a column of CSC), `CompressedLayout.segment`
 (`Sparse/Compressed.lean`), is a sparse vector over the inner index: its indices are the stored indices
-`pointers[o] ≤ k < pointers[o + 1]`, copied out (`IndexArray.extract`, in the storage of the layout), sorted and
+`pointers[o] ≤ k < pointers[o + 1]`, copied out (`Tensor.Offsets.segment` of the pointers, in the storage of the layout), sorted and
 bounded because the layout is; its values are the slice of `L.values` at the same positions, copied by
 `Tensor.View.extract` of the contiguous view `Layout.contiguous1D`, as `Ragged.segment` builds the view of a
-segment. `segmentIndices`, `segmentView` and `segmentValues` are those arrays and the view, for the proofs: the
+segment. `segmentView` and `segmentValues` are those arrays and the view, for the proofs: the
 entry law is `entry_segment`, the entry of the copy at `n` is `L.get o n`.
 -/
 
 @[expose] public section
 
 namespace NumLean
-
-namespace CompressedPattern.Internal
-
-variable {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
-
-/-- The stored indices of the segment `o`, copied: `indices[start o + k]` for `k < segmentLength o`, in the
-storage of `indices`. -/
-def segmentIndices (o : Fin nOuter) : IndexArray (p.segmentLength o) :=
-  p.indices.extract (p.start o) (p.segmentLength o) (CompressedPattern.Lemmas.start_add_segmentLength_le p o)
-
-/-- The stored indices of the segment `o` are sorted. -/
-theorem sorted_segmentIndices (o : Fin nOuter) : (segmentIndices p o).Sorted 0 (p.segmentLength o) :=
-  IndexArray.Lemmas.Sorted.extract (p.sorted o) _ _ _ (Nat.le_refl _)
-    (CompressedPattern.Lemmas.start_add_segmentLength p o).le
-
-@[simp] theorem getElem_segmentIndices (o : Fin nOuter) (k : Fin (p.segmentLength o)) :
-    (segmentIndices p o)[k] = p.indices[(⟨p.start o + k.1, by
-      have := CompressedPattern.Lemmas.start_add_segmentLength_le p o; omega⟩ : Fin p.nnz)] :=
-  IndexArray.Lemmas.getElem_extract _ _ _ _ k
-
-end CompressedPattern.Internal
 
 namespace CompressedLayout.Internal
 
@@ -83,28 +62,34 @@ variable [Zero X]
 the segment `o`. -/
 theorem entry_segment (L : CompressedLayout X nOuter nInner) (o : Fin nOuter) (n : Nat) :
     Tensor.Internal.entry (segmentValues L o)
-        ((CompressedPattern.Internal.segmentIndices L.pattern o).findSorted 0 (L.pattern.segmentLength o) n) =
+        (((⟨L.pattern.pointers, L.pattern.pointersValid, L.pattern.getElem_pointers_last⟩ :
+          Tensor.Offsets nOuter L.pattern.nnz).segment L.pattern.indices o).findSorted
+          0 (L.pattern.segmentLength o) n) =
       Tensor.Internal.entry L.values (L.pattern.find o n) := by
-  have hs : (CompressedPattern.Internal.segmentIndices L.pattern o).Sorted 0 (L.pattern.segmentLength o) :=
-    CompressedPattern.Internal.sorted_segmentIndices L.pattern o
+  let off : Tensor.Offsets nOuter L.pattern.nnz :=
+    ⟨L.pattern.pointers, L.pattern.pointersValid, L.pattern.getElem_pointers_last⟩
+  have hst : off.start o = L.pattern.start o := rfl
+  have hsl : off.segmentLength o = L.pattern.segmentLength o := rfl
+  have hs : (off.segment L.pattern.indices o).Sorted 0 (L.pattern.segmentLength o) :=
+    Tensor.Lemmas.Offsets.sorted_segment off L.pattern.indices o (L.pattern.sorted o)
   have hlen := CompressedPattern.Lemmas.start_add_segmentLength L.pattern o
   have hle := CompressedPattern.Lemmas.start_add_segmentLength_le L.pattern o
-  cases hr : (CompressedPattern.Internal.segmentIndices L.pattern o).findSorted 0 (L.pattern.segmentLength o) n with
+  cases hr : (off.segment L.pattern.indices o).findSorted 0 (L.pattern.segmentLength o) n with
   | some k =>
     obtain ⟨-, hk2, hk3⟩ := (IndexArray.Lemmas.findSorted_eq_some_iff hs n k).1 hr
     have hk2' : k.1 < L.pattern.segmentLength o := k.2
     have hf : L.pattern.find o n = some ⟨L.pattern.start o + k.1, by omega⟩ :=
       (CompressedPattern.Lemmas.find_eq_some_iff L.pattern o n _).2 ⟨by simp, by simp; omega, by
-        rw [← hk3, CompressedPattern.Internal.getElem_segmentIndices]⟩
+        rw [← hk3]; exact (Tensor.Lemmas.Offsets.getElem_segment off L.pattern.indices o k).symm⟩
     rw [hf]
     exact getElem_segmentValues L o k
   | none =>
     have hn := (IndexArray.Lemmas.findSorted_eq_none_iff hs n).1 hr
     have hf : L.pattern.find o n = none := (CompressedPattern.Lemmas.find_eq_none_iff L.pattern o n).2 fun k hk1 hk2 => by
       have := hn ⟨k.1 - L.pattern.start o, by omega⟩ (Nat.zero_le _) (by simp; omega)
-      rw [CompressedPattern.Internal.getElem_segmentIndices] at this
-      have e : (⟨L.pattern.start o + (k.1 - L.pattern.start o), by omega⟩ : Fin L.pattern.nnz) = k :=
-        Fin.ext (by simp; omega)
+      rw [Tensor.Lemmas.Offsets.getElem_segment] at this
+      have e : (⟨off.start o + (k.1 - L.pattern.start o), by omega⟩ : Fin L.pattern.nnz) = k :=
+        Fin.ext (by show L.pattern.start o + (k.1 - L.pattern.start o) = k.1; omega)
       rwa [e] at this
     rw [hf]
     rfl

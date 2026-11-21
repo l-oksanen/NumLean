@@ -137,13 +137,14 @@ theorem segment_data (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
 /-- The layout of a segment is precisely its CSR half-open interval. -/
 theorem segment_layout (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
     (xs.segment i).layout =
-      Layout.contiguous1D (xs.start i) (start_add_segmentLength_le xs i) := rfl
+      Layout.contiguous1D (xs.start i) (Lemmas.Offsets.start_add_segmentLength_le xs.offsets i) := rfl
 
 /-- Evaluating a segment layout selects the corresponding packed payload index. -/
 theorem segment_layout_apply (xs : Ragged X nSegments nValues) (i : Fin nSegments)
     (j : Fin (xs.segmentLength i)) :
     (xs.segment i).layout h(j.1) = h((xs.segmentIndex i j).1) := by
-  simp [Ragged.segment, Ragged.segmentIndex, FinHTupleMap.Lemmas.eval_contiguous1D]
+  exact FinHTupleMap.Lemmas.eval_contiguous1D (len := xs.segmentLength i) (xs.start i)
+    (Lemmas.Offsets.start_add_segmentLength_le xs.offsets i) h(j.1)
 
 end Ragged
 

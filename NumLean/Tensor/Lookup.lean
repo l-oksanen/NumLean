@@ -18,7 +18,7 @@ map to read a tensor.
 `Offsets nSegments nValues` is the table of the boundaries of `nSegments` consecutive segments of `nValues` values: an
 `IndexArray (nSegments + 1)` that is `IndexArray.OffsetsValid nValues` (the one definition of valid offsets, whatever the
 storage of the array) and whose last entry is `nValues`. `Offsets.mk?` checks a table with the compiled test
-`IndexArray.isOffsetsValid` and one read, and `start`/`finish` are the first and the past-the-end position of a segment.
+`IndexArray.isOffsetsValid` and one read, and `start`/`finish`/`segmentLength` are the first and the past-the-end position of a segment.
 
 `StableSortOf key σ` says that a permutation `σ` of the positions, a map from a sorted position to a source
 position (the convention of the `LookupMap` tables), reads the keys `key` in non-decreasing order and keeps the source
@@ -121,6 +121,26 @@ def start {nSegments nValues : Nat} (o : Offsets nSegments nValues) (i : Fin nSe
 /-- The position where segment `i` ends (the start of the next one): entry `i + 1` of the table. -/
 def finish {nSegments nValues : Nat} (o : Offsets nSegments nValues) (i : Fin nSegments) : Nat :=
   o.table[i.succ]
+
+/-- The number of positions of segment `s`: `finish s - start s`. It fits: `Lemmas.Offsets.start_add_segmentLength_le`. -/
+def segmentLength {nSegments nValues : Nat} (o : Offsets nSegments nValues) (s : Fin nSegments) : Nat :=
+  o.finish s - o.start s
+
+/-- The segment fits in the values: `start s + segmentLength s ≤ nValues`. The proof obligation of `segment` (so it
+is with the definition, as `LookupMap.comp_bounded` is). -/
+theorem _root_.NumLean.Tensor.Lemmas.Offsets.start_add_segmentLength_le {nSegments nValues : Nat}
+    (o : Offsets nSegments nValues) (s : Fin nSegments) : o.start s + o.segmentLength s ≤ nValues := by
+  have h₁ : o.start s ≤ o.finish s :=
+    IndexArray.Lemmas.OffsetsValid.le_of_le o.valid (Fin.castSucc_le_succ s)
+  have h₂ : o.finish s ≤ nValues := o.valid.getElem_le s.succ
+  unfold segmentLength
+  omega
+
+/-- The entries of `x` in segment `s`, copied (`IndexArray.extract`, in the storage of `x`): entry `k` is
+`x[o.start s + k]` (`Lemmas.Offsets.getElem_segment`). -/
+def segment {nSegments nValues : Nat} (o : Offsets nSegments nValues) (x : IndexArray nValues)
+    (s : Fin nSegments) : IndexArray (o.segmentLength s) :=
+  x.extract (o.start s) (o.segmentLength s) (Lemmas.Offsets.start_add_segmentLength_le o s)
 
 end Offsets
 

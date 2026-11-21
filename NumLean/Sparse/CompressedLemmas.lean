@@ -80,7 +80,8 @@ end OfLinear
 @[simp] theorem getElem_segmentIndices (o : Fin nOuter) (k : Fin (p.segmentLength o)) :
     (p.segmentPattern o).indices[k.1]'k.2 = p.indices[(⟨p.start o + k.1, by
       have := Lemmas.start_add_segmentLength_le p o; omega⟩ : Fin p.nnz)] :=
-  Internal.getElem_segmentIndices p o k
+  Tensor.Lemmas.Offsets.getElem_segment
+    (⟨p.pointers, p.pointersValid, p.getElem_pointers_last⟩ : Tensor.Offsets nOuter p.nnz) p.indices o k
 
 end CompressedPattern.Lemmas
 

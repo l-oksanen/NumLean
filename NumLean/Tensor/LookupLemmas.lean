@@ -11,7 +11,8 @@ The theorems about `Tensor/Lookup.lean`, in the namespace `NumLean.Tensor.Lemmas
 (`Lemmas.LookupMap`) `ext`, `mk?_eq_some`, `mk?_eq_none`, `get_val`, `getElem_table_lt`, `get_ofFn`, `getElem_table_ofFn`,
 `get_identity`, `getElem_table_comp`, `get_comp`; and for the offsets, in `Lemmas.Offsets`: `mk?_eq_some`,
 `mk?_eq_none`, `start_eq`, `finish_eq`, `getElem_zero`, `getElem_le_getElem`, `getElem_le`, `start_le_finish`,
-`finish_le`; and for `StableSortOf`, in `Lemmas.StableSortOf`: `surjective`, `bijective`, `congr`, `eq_sort` (a stable
+`finish_le`, `getElem_segment`, `sorted_segment` (the proof obligation `start_add_segmentLength_le` of `Offsets.segment` is
+with its definition); and for `StableSortOf`, in `Lemmas.StableSortOf`: `surjective`, `bijective`, `congr`, `eq_sort` (a stable
 sort permutation is Mathlib's `Tuple.sort`), `comp` (the step of an LSD radix sort) and `sort` (`Tuple.sort` is a
 stable sort permutation). The bound of the table of `LookupMap.comp`, `LookupMap.comp_bounded`, is with its definition.
 -/
@@ -118,6 +119,21 @@ theorem start_le_finish (o : Offsets nSegments nValues) (i : Fin nSegments) : o.
 /-- A segment ends at or before `nValues`. -/
 theorem finish_le (o : Offsets nSegments nValues) (i : Fin nSegments) : o.finish i ≤ nValues :=
   getElem_le o i.succ
+
+/-- Entry `k` of the segment `s` of `x` is `x[o.start s + k]`. -/
+theorem getElem_segment (o : Offsets nSegments nValues) (x : IndexArray nValues) (s : Fin nSegments)
+    (k : Fin (o.segmentLength s)) :
+    (o.segment x s)[k] = x[(⟨o.start s + k.1, by
+      have := start_add_segmentLength_le o s; omega⟩ : Fin nValues)] :=
+  IndexArray.Lemmas.getElem_extract _ _ _ _ k
+
+/-- The segment of an array that is sorted on the segment is sorted. -/
+theorem sorted_segment (o : Offsets nSegments nValues) (x : IndexArray nValues) (s : Fin nSegments)
+    (hx : x.Sorted (o.start s) (o.finish s)) : (o.segment x s).Sorted 0 (o.segmentLength s) :=
+  IndexArray.Lemmas.Sorted.extract hx _ _ _ (Nat.le_refl _) (by
+    have := start_add_segmentLength_le o s
+    have := start_le_finish o s
+    unfold segmentLength; omega)
 
 end Offsets
 

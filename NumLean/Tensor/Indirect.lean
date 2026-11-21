@@ -32,7 +32,7 @@ Reading and writing tensors through index maps that a `Layout` cannot express:
 * `scatterAdd dst map src` through a lookup map: `dst` with `src[k]` added at `map.get k`, in table order, a
   repeated position accumulating; `View.scatterAdd`: the same through the layouts of two views;
 * `Ragged X nSegments nValues`: packed CSR data, the values of a vector and the `Offsets nSegments nValues` of
-  `Tensor/Lookup.lean` (`mk?`, `start`, `finish`, `segmentLength`, `segmentIndex`, `segment`, all on `Fin nSegments`);
+  `Tensor/Lookup.lean` (`mk?`, `start`, `finish`, `segmentLength`, `segmentIndex`, `segment`, all on `Fin nSegments`; `Offsets.segment` copies the segment of an `IndexArray`);
 * `bucket? nBuckets keys`: the stable counting sort of the positions by keys in an `IndexArray`, giving the
   proof-carrying `Bucketed nBuckets n` (`gather`, `toRagged`, `sourceMap`);
 * `countOffsets nBuckets keys h`: the counting step of a counting sort on keys in an `IndexArray` (the stability of a
@@ -44,8 +44,8 @@ Reading and writing tensors through index maps that a `Layout` cannot express:
 (`Tensor/Internal/Bucket/Certificate.lean`). `bucket?` proves it of the tables of its counting sort;
 `Bucketed.mk?` and `mkLinear?` decide it for tables that come from outside.
 
-The theorems are in `Tensor/IndirectLemmas.lean`, in the namespace `Tensor.Lemmas`, except the proof obligation of
-the definitions, `Lemmas.Ragged.start_add_segmentLength_le`.
+The theorems are in `Tensor/IndirectLemmas.lean`, in the namespace `Tensor.Lemmas`; the proof obligation of
+`segmentIndex` and `segment` is `Lemmas.Offsets.start_add_segmentLength_le` (`Tensor/Lookup.lean`).
 -/
 
 @[expose] public section
@@ -157,28 +157,19 @@ def finish (xs : Ragged X nSegments nValues) (i : Fin nSegments) : Nat := xs.off
 
 /-- The number of packed values in a segment. -/
 def segmentLength (xs : Ragged X nSegments nValues) (i : Fin nSegments) : Nat :=
-  xs.finish i - xs.start i
-
-/-- The segment interval fits entirely in the packed value payload: the proof obligation of
-`segmentIndex` and `segment`. -/
-theorem _root_.NumLean.Tensor.Lemmas.Ragged.start_add_segmentLength_le (xs : Ragged X nSegments nValues)
-    (i : Fin nSegments) : xs.start i + xs.segmentLength i ≤ nValues := by
-  have h₁ : xs.start i ≤ xs.finish i := Lemmas.Offsets.start_le_finish xs.offsets i
-  have h₂ : xs.finish i ≤ nValues := Lemmas.Offsets.finish_le xs.offsets i
-  unfold segmentLength
-  omega
+  xs.offsets.segmentLength i
 
 /-- The payload index selected by a segment-relative index. -/
 def segmentIndex (xs : Ragged X nSegments nValues) (i : Fin nSegments)
     (j : Fin (xs.segmentLength i)) : Fin nValues :=
   ⟨xs.start i + j.1,
-    Nat.lt_of_lt_of_le (Nat.add_lt_add_left j.2 _) (Lemmas.Ragged.start_add_segmentLength_le xs i)⟩
+    Nat.lt_of_lt_of_le (Nat.add_lt_add_left j.2 _) (Lemmas.Offsets.start_add_segmentLength_le xs.offsets i)⟩
 
 /-- A zero-copy contiguous view of one CSR segment. -/
 def segment (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
     Tensor.View X (Fin (xs.segmentLength i)) (Fin nValues) where
   data := xs.values
-  layout := Layout.contiguous1D (xs.start i) (Lemmas.Ragged.start_add_segmentLength_le xs i)
+  layout := Layout.contiguous1D (xs.start i) (Lemmas.Offsets.start_add_segmentLength_le xs.offsets i)
 
 end Ragged
 

@@ -138,12 +138,10 @@ def ofLinear : CompressedPattern nOuter nInner :=
 end OfLinear
 
 /-- The pattern of the segment `o`: its stored indices (copied, in the storage of `indices`), sorted and below
-`nInner` (`Lemmas.getElem_segmentIndices`). -/
+`nInner` (`Lemmas.getElem_segmentIndices`; it is `Tensor.Offsets.segment` of the pointers). -/
 def segmentPattern (o : Fin nOuter) : SparseVector.Pattern nInner :=
-  ⟨p.segmentLength o,
-    p.indices.extract (p.start o) (p.segmentLength o) (Lemmas.start_add_segmentLength_le p o),
-    IndexArray.Lemmas.Sorted.extract (p.sorted o) _ _ _ (Nat.le_refl _)
-      (Lemmas.start_add_segmentLength p o).le,
+  let off : Tensor.Offsets nOuter p.nnz := ⟨p.pointers, p.pointersValid, p.getElem_pointers_last⟩
+  ⟨off.segmentLength o, off.segment p.indices o, Tensor.Lemmas.Offsets.sorted_segment off p.indices o (p.sorted o),
     IndexArray.Lemmas.Bounded.extract p.bounded _ _ _⟩
 
 end CompressedPattern

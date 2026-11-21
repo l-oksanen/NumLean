@@ -55,10 +55,10 @@ example : (ragged.segment 1).data = values := by
   exact (Tensor.Lemmas.Ragged.segment_data ragged) 1
 
 example : ragged.start 2 + ragged.segmentLength 2 ≤ 5 := by
-  exact (Tensor.Lemmas.Ragged.start_add_segmentLength_le ragged) 2
+  exact Tensor.Lemmas.Offsets.start_add_segmentLength_le ragged.offsets 2
 
 def j1 : Fin (ragged.segmentLength 2) := ⟨1, by
-  simp [Tensor.Ragged.segmentLength, Tensor.Ragged.start, Tensor.Ragged.finish]⟩
+  simp [Tensor.Ragged.segmentLength, Tensor.Offsets.segmentLength]⟩
 
 theorem segment_index_j1 : ragged.segmentIndex 2 j1 = (3 : Fin 5) := by
   apply Fin.ext
