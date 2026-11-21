@@ -63,21 +63,26 @@ namespace NumLean.KernelLang.Host.Attr
 
 open Lean Meta Elab
 
-/-- The value of a closed term of type `String`, by the interpreter. -/
+/-- The value of a closed term of type `String`, by the interpreter. Code of the elaborator: it runs when a
+module is compiled, never in a program. It implements `evalString`, an action without a logical definition
+(`opaque`); `evalExpr` checks that the term has the type `String` before it is run, which is what makes reading
+the result as a `String` sound. -/
 unsafe def evalStringImpl (e : Lean.Expr) : MetaM String := evalExpr String (mkConst ``String) e
 
 /-- The value of a closed term of type `String`. -/
 @[implemented_by evalStringImpl]
 opaque evalString (e : Lean.Expr) : MetaM String
 
-/-- The value of a closed term of type `Bool`. -/
+/-- The value of a closed term of type `Bool`, by the interpreter: as `evalStringImpl`, for `evalBool`
+(`evalExpr` checks that the term has the type `Bool`). -/
 unsafe def evalBoolImpl (e : Lean.Expr) : MetaM Bool := evalExpr Bool (mkConst ``Bool) e
 
 /-- The value of a closed term of type `Bool`. -/
 @[implemented_by evalBoolImpl]
 opaque evalBool (e : Lean.Expr) : MetaM Bool
 
-/-- The value of a closed term of type `List String`. -/
+/-- The value of a closed term of type `List String`, by the interpreter: as `evalStringImpl`, for `evalStrings`
+(`evalExpr` checks that the term has the type `List String`). -/
 unsafe def evalStringsImpl (e : Lean.Expr) : MetaM (List String) :=
   evalExpr (List String) (mkApp (mkConst ``List [Level.zero]) (mkConst ``String)) e
 
@@ -85,7 +90,8 @@ unsafe def evalStringsImpl (e : Lean.Expr) : MetaM (List String) :=
 @[implemented_by evalStringsImpl]
 opaque evalStrings (e : Lean.Expr) : MetaM (List String)
 
-/-- The value of a closed term of type `List Host.Arg`. -/
+/-- The value of a closed term of type `List Host.Arg`, by the interpreter: as `evalStringImpl`, for `evalArgs`
+(`evalExpr` checks that the term has the type `List Host.Arg`). -/
 unsafe def evalArgsImpl (e : Lean.Expr) : MetaM (List Host.Arg) :=
   evalExpr (List Host.Arg) (mkApp (mkConst ``List [Level.zero]) (mkConst ``Host.Arg)) e
 

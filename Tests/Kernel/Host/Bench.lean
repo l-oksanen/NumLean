@@ -45,6 +45,11 @@ open NumLean.KernelLang NumLean NumLean.Tensor
 /-- The number of calls of a measurement for a problem of `work` scalar operations. -/
 def itersFor (work : Nat) : Nat := max 1 (min 200000 (20000000 / max 1 work))
 
+/-- A rate with two decimals. -/
+def showG (x : Float) : String :=
+  let n := (x * 100).round.toUInt64.toNat
+  s!"{n / 100}.{if n % 100 < 10 then "0" else ""}{n % 100}"
+
 /-- A time in a readable unit. -/
 def showNs (t : Float) : String :=
   let f (x : Float) : String :=
@@ -111,9 +116,9 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
       (fun acc =>
         let P : R^[(bs.prod (is.prod js)).numel] := TensorRingOps.tensorGemmNew false false alpha A amap B bmap
         acc + (if h : 0 < (bs.prod (is.prod js)).numel then toFloat P[(⟨0, h⟩ : Fin _)] else 0)) id
-    IO.println s!"gemm {name} n = {n}: compiled kernel {showNs tk} ({(gf tk * 100).round / 100} GFLOP/s), NumLean {showNs tn} ({(gf tn * 100).round / 100} GFLOP/s)   (checksums {s1} {s2})"
+    IO.println s!"gemm {name} n = {n}: compiled kernel {showNs tk} ({showG (gf tk)} GFLOP/s), NumLean {showNs tn} ({showG (gf tn)} GFLOP/s)   (checksums {s1} {s2})"
   else
-    IO.println s!"gemm {name} n = {n}: compiled kernel {showNs tk} ({(gf tk * 100).round / 100} GFLOP/s)   (checksum {s1})"
+    IO.println s!"gemm {name} n = {n}: compiled kernel {showNs tk} ({showG (gf tk)} GFLOP/s)   (checksum {s1})"
 
 /-- The test of a launch of the compiled code of `k`. -/
 @[specialize] def testOf {k : Kernel} (c : Host.Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
@@ -137,7 +142,7 @@ with literal parameters: the test of the launch, the arguments, the C), the test
       acc + (if testOf L.scalS (a, (((acc % 1 : Nat) : Int), ((1 : Int), ()))) (AnyBuf.ofTensor y0, ()) [n] 0 n == .i32In
         then 1 else 0))
     Nat.toFloat
-  IO.println s!"overhead {name}: one launch of scalS on 4 scalars {showNs t1}; its test alone {showNs t2} ({v / reps.toFloat} of {iters} launches without bounds tests)"
+  IO.println s!"overhead {name}: one launch of scalS on 4 scalars {showNs t1}; its test alone {showNs t2} ({(v / reps.toFloat).toUInt64} of {iters} launches without bounds tests)"
 
 /-- All the timings at one precision. -/
 @[specialize] def all (name : String) (ofFloat : Float → R) (toFloat : R → Float) (L : Host.LibCodes R) (reps : Nat) :
