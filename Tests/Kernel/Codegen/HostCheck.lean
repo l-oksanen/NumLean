@@ -25,6 +25,10 @@ For every launch of the list `launches`, at `Float64` and `Float32` and with 64-
    equal whatever their payloads: the order of the operands of a commutative operation, which decides the payload
    on x86, is the C compiler's).
 
+5. when `clang` is there, the OpenCL text of the same kernel (`Kernel.toOpenCL`) is given to its OpenCL C front
+   end (`clang -x cl -fsyntax-only`): the text is well-formed and well-typed OpenCL C. It is **not run**: no
+   device is assumed here.
+
 Everything of the C program is derived from the values the interpreter is given (`Ins`, `Env`, the initial
 contents), so the two sides cannot be handed different launches.
 
@@ -185,6 +189,10 @@ structure CC where
   ccs : List (String × String × Array String)
   /-- The number of programs run so far. -/
   count : IO.Ref Nat
+  /-- `clang` has an OpenCL C front end: the OpenCL text of every launch is checked with it. -/
+  openCL : Bool
+  /-- The number of OpenCL sources checked so far. -/
+  countCL : IO.Ref Nat
 
 /-- Compile and run a program; its output, line by line. -/
 def runC (cc : CC) (name src : String) (cmd : String) (flags : Array String) : IO (List String) := do
@@ -226,6 +234,15 @@ def check (cc : CC) (X : PrecOps R) (w : IntW) (name : String) (k : Kernel) (par
     k.toHostC X.prec w istore ++ "});\n}\n"
   let src := program X fn sig (insArrs X k.sig.bufs ins) out gdims
     (paramVals X k.sig.params params) inPlace flags
+  -- the OpenCL text of the same kernel: accepted by the OpenCL C front end of `clang` (syntax and types)
+  if cc.openCL then
+    let cl := cc.dir / s!"{tag}.cl"
+    IO.FS.writeFile cl (k.toOpenCL X.prec w istore)
+    let r ← IO.Process.output
+      { cmd := "clang", args := #["-x", "cl", "-cl-std=CL1.2", "-fsyntax-only", "-Werror=implicit-function-declaration", cl.toString] }
+    unless r.exitCode == 0 do
+      throw (IO.userError s!"host check: {tag}: clang rejects the OpenCL text\n{r.stderr}\n(source kept in {cl})")
+    cc.countCL.modify (· + 1)
   for (ccName, cmd, cflags) in cc.ccs do
     let lines ← runC cc s!"{tag}_{ccName}" src cmd cflags
     let digit (ch : Char) : Nat := if ch.isDigit then ch.toNat - '0'.toNat else ch.toNat - 'a'.toNat + 10
@@ -358,12 +375,23 @@ def main : IO Unit := do
       ccs := ccs ++ [(cmd, cmd, base)]
       if ← flagsWork dir cmd san then ccs := ccs ++ [(cmd ++ "_san", cmd, san)]
   if ccs.isEmpty then throw (IO.userError "host check: no C compiler (`cc` or `clang`) found")
-  let cc : CC := { dir := dir, ccs := ccs, count := ← IO.mkRef 0 }
+  -- the OpenCL C front end of `clang`, when it is there
+  let openCL ← (do
+    try
+      let f := dir / "probe.cl"
+      IO.FS.writeFile f "__kernel void k(__global float* x) { x[get_global_id(0)] = 0.0f; }\n"
+      let r ← IO.Process.output { cmd := "clang", args := #["-x", "cl", "-cl-std=CL1.2", "-fsyntax-only", f.toString] }
+      pure (r.exitCode == 0)
+    catch _ => pure false : IO Bool)
+  let cc : CC := { dir := dir, ccs := ccs, count := ← IO.mkRef 0, openCL := openCL, countCL := ← IO.mkRef 0 }
   launches cc p64 .i64
   launches cc p32 .i32
   launches cc p64 .i32
   launches cc p32 .i64
   IO.println s!"host check: {← cc.count.get} programs ({", ".intercalate (ccs.map (·.1))}) agree with the interpreter bit for bit"
+  if openCL then
+    IO.println s!"host check: {← cc.countCL.get} OpenCL sources are accepted by `clang -x cl` (syntax and types; not run)"
+  else IO.println "host check: `clang -x cl` is not available; the OpenCL text was not checked"
   IO.FS.removeDirAll dir
 
 #eval main
