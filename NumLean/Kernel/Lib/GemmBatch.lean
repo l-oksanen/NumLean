@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Kernel.IR.ElemKernel
 public import NumLean.Kernel.Lib.Fma
 public import NumLean.Kernel.Notation.Kernel
 
@@ -15,6 +16,9 @@ It is the product behind `tensorGemm` for every layout: the operands are gathere
 (`Layout.gather`), and a batch is no special case.
 
 The theorems are in `Lib/GemmBatchLemmas.lean`, proved in `Lib/Internal/GemmBatch.lean`.
+
+`gemmBatch.built` is the kernel of `gemmBatch` (`ElemKernel.toKernel`) as a constant, built once: a launch with
+`gemmBatch.runWith gemmBatch.built rfl` hands the backend the same kernel object every time.
 -/
 
 @[expose] public section
@@ -33,5 +37,14 @@ def gemmBatch : ElemKernel .real := kernel% (I J K : int) (alpha : real) [A, B] 
   for k in [0:K] do
     acc := fma(A[b * (I * K) + i * K + k], B[b * (K * J) + k * J + j], acc)
   return alpha * acc
+
+/-! ### The kernels, built once
+
+A backend keeps what it knows about a kernel by the kernel object, and `ElemKernel.toKernel` builds a new one at every
+call. `X.built` is the kernel of `X` as one object: a launch is `X.runWith X.built rfl …`, which is
+`X.run …` by `rfl`. -/
+
+/-- **The kernel of `gemmBatch`** (`ElemKernel.toKernel`), built once: the same object at every launch. -/
+def gemmBatch.built : Kernel := gemmBatch.toKernel
 
 end NumLean.KernelLang

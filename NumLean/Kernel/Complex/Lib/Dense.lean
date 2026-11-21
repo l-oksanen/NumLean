@@ -33,6 +33,12 @@ test at run time.
 
 The theorems (what a work item computes, in every model) are listed in `Complex/Lib/DenseLemmas.lean` and proved
 in `Complex/Internal/Dense.lean`.
+
+`cgatherN.built r`, `couterK.built`, `cgemvK.built conjA`, `cgemmK.built conjA conjB`, `cdotK.built`,
+`csumK.built` are the kernels of these per-element kernels (`ElemKernel.toKernel`) as objects built once (a table
+for `cgatherN`, constants for the others): the launches of `Complex/Ops/Products.lean` hand them to the backend
+(`ElemKernel.runArrWith`). Proof obligations kept here, the `@[csimp]` equations: `cgatherN.Lemmas.built_eq_cached`,
+`cgemvK.Lemmas.built_eq_cached`, `cgemmK.Lemmas.built_eq_cached`.
 -/
 
 @[expose] public section
@@ -174,5 +180,91 @@ def csumK : ElemKernel (.vec 2) :=
     for e in [0:N] do
       acc := cadd(acc, x[e])
     return acc
+
+/-! ### The kernels, built once
+
+A backend keeps what it knows about a kernel by the kernel object, and `ElemKernel.toKernel` builds a new one at
+every call. `X.built` is the kernel of `X` as one object: a launch is `X.runArrWith X.built rfl …`, which is
+`X.runArr …` by definition. The kernels of `cgatherN` for the first ranks are in a table, and the kernels of the
+two conjugation flags are constants; the compiled `cgatherN.built`, `cgemvK.built`, `cgemmK.built` take them from
+there (`@[csimp]`). -/
+
+/-- The kernels of `cgatherN 0, …, cgatherN 8` (`ElemKernel.toKernel`), built once. -/
+def cgatherN.builtTable : Array Kernel := Array.ofFn (n := 9) fun k => (cgatherN k.val).toKernel
+
+/-- **The kernel of `cgatherN r`**, the same object at every call for `r ≤ 8`: what a launch hands the backend
+(`(cgatherN r).runArrWith (cgatherN.built r) rfl …`). -/
+def cgatherN.built (r : Nat) : Kernel := (cgatherN r).toKernel
+
+/-- `cgatherN.built r` from the table. -/
+def cgatherN.built.cached (r : Nat) : Kernel :=
+  if h : r < cgatherN.builtTable.size then cgatherN.builtTable[r] else (cgatherN r).toKernel
+
+/-- The compiled `cgatherN.built` takes the kernel from the table. -/
+@[csimp] theorem cgatherN.Lemmas.built_eq_cached : @cgatherN.built = @cgatherN.built.cached := by
+  funext r
+  unfold cgatherN.built cgatherN.built.cached cgatherN.builtTable
+  split
+  · simp
+  · rfl
+
+/-- **The kernel of `couterK`** (`ElemKernel.toKernel`), built once: the same object at every launch. -/
+def couterK.built : Kernel := couterK.toKernel
+
+/-- **The kernel of `cdotK`** (`ElemKernel.toKernel`), built once: the same object at every launch. -/
+def cdotK.built : Kernel := cdotK.toKernel
+
+/-- **The kernel of `csumK`** (`ElemKernel.toKernel`), built once: the same object at every launch. -/
+def csumK.built : Kernel := csumK.toKernel
+
+/-- The kernel of `cgemvK false`, built once. -/
+def cgemvK.builtPlain : Kernel := (cgemvK false).toKernel
+
+/-- The kernel of `cgemvK true`, built once. -/
+def cgemvK.builtConj : Kernel := (cgemvK true).toKernel
+
+/-- **The kernel of `cgemvK conjA`**, the same object at every call: what a launch hands the backend
+(`(cgemvK conjA).runArrWith (cgemvK.built conjA) rfl …`). -/
+def cgemvK.built (conjA : Bool) : Kernel := (cgemvK conjA).toKernel
+
+/-- `cgemvK.built conjA` from the two constants. -/
+def cgemvK.built.cached (conjA : Bool) : Kernel :=
+  match conjA with
+  | false => cgemvK.builtPlain
+  | true => cgemvK.builtConj
+
+/-- The compiled `cgemvK.built` takes the kernel from the two constants. -/
+@[csimp] theorem cgemvK.Lemmas.built_eq_cached : @cgemvK.built = @cgemvK.built.cached := by
+  funext conjA
+  cases conjA <;> rfl
+
+/-- The kernel of `cgemmK false false`, built once. -/
+def cgemmK.builtNN : Kernel := (cgemmK false false).toKernel
+
+/-- The kernel of `cgemmK true false`, built once. -/
+def cgemmK.builtCN : Kernel := (cgemmK true false).toKernel
+
+/-- The kernel of `cgemmK false true`, built once. -/
+def cgemmK.builtNC : Kernel := (cgemmK false true).toKernel
+
+/-- The kernel of `cgemmK true true`, built once. -/
+def cgemmK.builtCC : Kernel := (cgemmK true true).toKernel
+
+/-- **The kernel of `cgemmK conjA conjB`**, the same object at every call: what a launch hands the backend
+(`(cgemmK conjA conjB).runArrWith (cgemmK.built conjA conjB) rfl …`). -/
+def cgemmK.built (conjA conjB : Bool) : Kernel := (cgemmK conjA conjB).toKernel
+
+/-- `cgemmK.built conjA conjB` from the four constants. -/
+def cgemmK.built.cached (conjA conjB : Bool) : Kernel :=
+  match conjA, conjB with
+  | false, false => cgemmK.builtNN
+  | true, false => cgemmK.builtCN
+  | false, true => cgemmK.builtNC
+  | true, true => cgemmK.builtCC
+
+/-- The compiled `cgemmK.built` takes the kernel from the four constants. -/
+@[csimp] theorem cgemmK.Lemmas.built_eq_cached : @cgemmK.built = @cgemmK.built.cached := by
+  funext conjA conjB
+  cases conjA <;> cases conjB <;> rfl
 
 end NumLean.KernelLang

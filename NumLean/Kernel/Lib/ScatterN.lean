@@ -22,6 +22,11 @@ The theorems (what a work item stores, independence, `StoreKernel.InPlace`, the 
 
 Proof obligations kept here: `scatterK.Lemmas.eq_cached`, `scatterAddK.Lemmas.eq_cached` (the `@[csimp]` equations
 of the compiled code: the kernels of the first ranks are built once, in tables).
+
+`scatterK.built r` and `scatterAddK.built r` are the kernels of `scatterK r` and `scatterAddK r`
+(`StoreKernel.toKernel`) as one object each, from the tables `scatterK.builtTable`, `scatterAddK.builtTable` for
+`r ≤ 8` (`scatterK.Lemmas.built_eq_cached`, `scatterAddK.Lemmas.built_eq_cached`, `@[csimp]`, further proof
+obligations kept here).
 -/
 
 @[expose] public section
@@ -87,6 +92,51 @@ def scatterAddK.cached (r : Nat) : StoreKernel :=
 @[csimp] theorem scatterAddK.Lemmas.eq_cached : @scatterAddK = @scatterAddK.cached := by
   funext r
   unfold scatterAddK scatterAddK.cached scatterAddN.table
+  split
+  · simp
+  · rfl
+
+/-! ### The kernels, built once
+
+A backend keeps what it knows about a kernel by the kernel object, and `StoreKernel.toKernel` builds a new one at every
+call. `X.built` is the kernel of `X` as one object: a launch is `X.runWith X.built rfl …`, which is
+`X.run …` by `rfl`. For a family the
+kernels of the first ranks are in a table, and the compiled `X.built` takes them from it (`@[csimp]`). -/
+
+/-- The kernels of `scatterK 0, …, scatterK 8` (`StoreKernel.toKernel`), built once. -/
+def scatterK.builtTable : Array Kernel := Array.ofFn (n := 9) fun k => (scatterN k.val).toKernel
+
+/-- **The kernel of `scatterK r`**, the same object at every call for `r ≤ 8`: what a launch hands the backend
+(`(scatterK r).runWith (scatterK.built r) rfl …`). -/
+def scatterK.built (r : Nat) : Kernel := (scatterK r).toKernel
+
+/-- `scatterK.built r` from the table. -/
+def scatterK.built.cached (r : Nat) : Kernel :=
+  if h : r < scatterK.builtTable.size then scatterK.builtTable[r] else (scatterN r).toKernel
+
+/-- The compiled `scatterK.built` takes the kernel from the table. -/
+@[csimp] theorem scatterK.Lemmas.built_eq_cached : @scatterK.built = @scatterK.built.cached := by
+  funext r
+  unfold scatterK.built scatterK.built.cached scatterK.builtTable scatterK
+  split
+  · simp
+  · rfl
+
+/-- The kernels of `scatterAddK 0, …, scatterAddK 8` (`StoreKernel.toKernel`), built once. -/
+def scatterAddK.builtTable : Array Kernel := Array.ofFn (n := 9) fun k => (scatterAddN k.val).toKernel
+
+/-- **The kernel of `scatterAddK r`**, the same object at every call for `r ≤ 8`: what a launch hands the backend
+(`(scatterAddK r).runInPlaceWith (scatterAddK.built r) rfl …`). -/
+def scatterAddK.built (r : Nat) : Kernel := (scatterAddK r).toKernel
+
+/-- `scatterAddK.built r` from the table. -/
+def scatterAddK.built.cached (r : Nat) : Kernel :=
+  if h : r < scatterAddK.builtTable.size then scatterAddK.builtTable[r] else (scatterAddN r).toKernel
+
+/-- The compiled `scatterAddK.built` takes the kernel from the table. -/
+@[csimp] theorem scatterAddK.Lemmas.built_eq_cached : @scatterAddK.built = @scatterAddK.built.cached := by
+  funext r
+  unfold scatterAddK.built scatterAddK.built.cached scatterAddK.builtTable scatterAddK
   split
   · simp
   · rfl

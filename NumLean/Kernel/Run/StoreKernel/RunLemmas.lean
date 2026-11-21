@@ -9,6 +9,9 @@ public import NumLean.Kernel.Run.StoreKernel.Run
 `StoreKernel.runNew`, from zeros: `runNew_eq_run`; of `StoreKernel.runInPlace`) is the entry `i` of `StoreKernel.evalSeq` from the initial contents (the contents of
 the buffer before the launch), in every model and on every backend. A proof about a store kernel is therefore about
 `countAt`, `destAt` and `valAt`, and never looks at the kernel underneath.
+
+`StoreKernel.Lemmas.runWith_eq`, `runNewWith_eq`, `runInPlaceWith_eq` (`rfl`, `@[simp]`): a launch with the kernel
+built once is the launch.
 -/
 
 @[expose] public section
@@ -58,5 +61,26 @@ theorem StoreKernel.Lemmas.getElem_runInPlace [KernelOps R] (k : StoreKernel) (p
   unfold StoreKernel.runInPlace Kernel.runInPlace StoreKernel.evalSeq
   rw [KernelOps.runInPlace_eq, ← Kernel.Lemmas.evalTensorAt_zero, Kernel.Lemmas.getElem_evalTensorAt,
     StoreKernel.Lemmas.outStores_toKernel]
+
+/-! ### Launches with the kernel built once -/
+
+/-- The launch with the kernel built before is the launch. -/
+@[simp] theorem StoreKernel.Lemmas.runWith_eq [KernelOps R] (k : StoreKernel) (K : Kernel) (hK : K = k.toKernel)
+    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (n : Grid) {m : Nat} (init : Tensor R (Fin m))
+    (h : k.Independent params (Ins.views k.sig.bufs ins) n m) :
+    k.runWith K hK params ins n init h = k.run params ins n init h := rfl
+
+/-- The launch into a fresh output with the kernel built before is the launch into a fresh output. -/
+@[simp] theorem StoreKernel.Lemmas.runNewWith_eq [KernelOps R] (k : StoreKernel) (K : Kernel) (hK : K = k.toKernel)
+    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (n : Grid) (m : Nat)
+    (h : k.Independent params (Ins.views k.sig.bufs ins) n m) :
+    k.runNewWith K hK params ins n m h = k.runNew params ins n m h := rfl
+
+/-- The update in place with the kernel built before is the update in place. -/
+@[simp] theorem StoreKernel.Lemmas.runInPlaceWith_eq [KernelOps R] (k : StoreKernel) (K : Kernel)
+    (hK : K = k.toKernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (n : Grid)
+    (j : Var k.sig.bufs .real) (h : k.Independent params (Ins.views k.sig.bufs ins) n (ins.get j).size)
+    (hs : k.InPlace params (Ins.views k.sig.bufs ins) n (ins.get j).size j.idx) :
+    k.runInPlaceWith K hK params ins n j h hs = k.runInPlace params ins n j h hs := rfl
 
 end NumLean.KernelLang

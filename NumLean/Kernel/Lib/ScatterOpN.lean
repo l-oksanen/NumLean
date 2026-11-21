@@ -27,6 +27,10 @@ proved in `Lib/Internal/ScatterOpN.lean`.
 
 Proof obligations kept here: `scatterOpK.Lemmas.eq_cached`, `mulK.Lemmas.eq_cached` (the `@[csimp]` equations of the
 compiled code: the kernels of the first ranks are built once, in tables).
+
+`scatterOpK.built op r` and `mulK.built r` are the kernels of `scatterOpK op r` and `mulK r`
+(`StoreKernel.toKernel`) as one object each, from tables for `r ≤ 8` (`scatterOpK.Lemmas.built_eq_cached`,
+`mulK.Lemmas.built_eq_cached`, `@[csimp]`, further proof obligations kept here).
 -/
 
 @[expose] public section
@@ -130,6 +134,61 @@ def mulK.cached (r : Nat) : StoreKernel :=
 @[csimp] theorem mulK.Lemmas.eq_cached : @mulK = @mulK.cached := by
   funext r
   unfold mulK mulK.cached scatterOp2N.tableMul
+  split
+  · simp
+  · rfl
+
+/-! ### The kernels, built once
+
+A backend keeps what it knows about a kernel by the kernel object, and `StoreKernel.toKernel` builds a new one at every
+call. `X.built` is the kernel of `X` as one object: a launch is `X.runInPlaceWith X.built rfl …`, which is
+`X.runInPlace …` by `rfl`. For a family the
+kernels of the first ranks are in a table, and the compiled `X.built` takes them from it (`@[csimp]`). -/
+
+/-- The kernels of `scatterOpK .axpy r` for `0, …, 8` axes (`StoreKernel.toKernel`), built once. -/
+def scatterOpK.builtTableAxpy : Array Kernel := Array.ofFn (n := 9) fun k => (scatterOpN .axpy k.val).toKernel
+
+/-- The kernels of `scatterOpK .mul r` for `0, …, 8` axes (`StoreKernel.toKernel`), built once. -/
+def scatterOpK.builtTableMul : Array Kernel := Array.ofFn (n := 9) fun k => (scatterOpN .mul k.val).toKernel
+
+/-- The kernels of `scatterOpK .scal r` for `0, …, 8` axes (`StoreKernel.toKernel`), built once. -/
+def scatterOpK.builtTableScal : Array Kernel := Array.ofFn (n := 9) fun k => (scatterOpN .scal k.val).toKernel
+
+/-- **The kernel of `scatterOpK op r`**, the same object at every call for `r ≤ 8`: what a launch hands the
+backend (`(scatterOpK op r).runInPlaceWith (scatterOpK.built op r) rfl …`). -/
+def scatterOpK.built (op : Update.Op) (r : Nat) : Kernel := (scatterOpK op r).toKernel
+
+/-- `scatterOpK.built op r` from the tables. -/
+def scatterOpK.built.cached (op : Update.Op) (r : Nat) : Kernel :=
+  match op with
+  | .axpy =>
+    if h : r < scatterOpK.builtTableAxpy.size then scatterOpK.builtTableAxpy[r] else (scatterOpN .axpy r).toKernel
+  | .mul =>
+    if h : r < scatterOpK.builtTableMul.size then scatterOpK.builtTableMul[r] else (scatterOpN .mul r).toKernel
+  | .scal =>
+    if h : r < scatterOpK.builtTableScal.size then scatterOpK.builtTableScal[r] else (scatterOpN .scal r).toKernel
+
+/-- The compiled `scatterOpK.built` takes the kernel from the tables. -/
+@[csimp] theorem scatterOpK.Lemmas.built_eq_cached : @scatterOpK.built = @scatterOpK.built.cached := by
+  funext op r
+  cases op <;> simp only [scatterOpK.built, scatterOpK.built.cached, scatterOpK] <;> split <;>
+    simp [scatterOpK.builtTableAxpy, scatterOpK.builtTableMul, scatterOpK.builtTableScal]
+
+/-- The kernels of `mulK 0, …, mulK 8` (`StoreKernel.toKernel`), built once. -/
+def mulK.builtTable : Array Kernel := Array.ofFn (n := 9) fun k => (scatterOp2N .mul k.val).toKernel
+
+/-- **The kernel of `mulK r`**, the same object at every call for `r ≤ 8`: what a launch hands the backend
+(`(mulK r).runInPlaceWith (mulK.built r) rfl …`). -/
+def mulK.built (r : Nat) : Kernel := (mulK r).toKernel
+
+/-- `mulK.built r` from the table. -/
+def mulK.built.cached (r : Nat) : Kernel :=
+  if h : r < mulK.builtTable.size then mulK.builtTable[r] else (scatterOp2N .mul r).toKernel
+
+/-- The compiled `mulK.built` takes the kernel from the table. -/
+@[csimp] theorem mulK.Lemmas.built_eq_cached : @mulK.built = @mulK.built.cached := by
+  funext r
+  unfold mulK.built mulK.built.cached mulK.builtTable mulK
   split
   · simp
   · rfl

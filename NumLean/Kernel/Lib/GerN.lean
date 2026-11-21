@@ -19,6 +19,9 @@ The theorems (what a work item stores, independence, `StoreKernel.InPlace`) are 
 
 Proof obligations kept here: `gerK.Lemmas.eq_cached` (the `@[csimp]` equation of the compiled code: the kernels of
 the first ranks are built once, in a table).
+
+`gerK.built r` is the kernel of `gerK r` (`StoreKernel.toKernel`) as one object, from the table
+`gerK.builtTable` for `r ≤ 8` (`gerK.Lemmas.built_eq_cached`, `@[csimp]`, a further proof obligation kept here).
 -/
 
 @[expose] public section
@@ -53,6 +56,32 @@ def gerK.cached (r : Nat) : StoreKernel := if h : r < gerN.table.size then gerN.
 @[csimp] theorem gerK.Lemmas.eq_cached : @gerK = @gerK.cached := by
   funext r
   unfold gerK gerK.cached gerN.table
+  split
+  · simp
+  · rfl
+
+/-! ### The kernels, built once
+
+A backend keeps what it knows about a kernel by the kernel object, and `StoreKernel.toKernel` builds a new one at every
+call. `X.built` is the kernel of `X` as one object: a launch is `X.runInPlaceWith X.built rfl …`, which is
+`X.runInPlace …` by `rfl`. For a family the
+kernels of the first ranks are in a table, and the compiled `X.built` takes them from it (`@[csimp]`). -/
+
+/-- The kernels of `gerK 0, …, gerK 8` (`StoreKernel.toKernel`), built once. -/
+def gerK.builtTable : Array Kernel := Array.ofFn (n := 9) fun k => (gerN k.val).toKernel
+
+/-- **The kernel of `gerK r`**, the same object at every call for `r ≤ 8`: what a launch hands the backend
+(`(gerK r).runInPlaceWith (gerK.built r) rfl …`). -/
+def gerK.built (r : Nat) : Kernel := (gerK r).toKernel
+
+/-- `gerK.built r` from the table. -/
+def gerK.built.cached (r : Nat) : Kernel :=
+  if h : r < gerK.builtTable.size then gerK.builtTable[r] else (gerN r).toKernel
+
+/-- The compiled `gerK.built` takes the kernel from the table. -/
+@[csimp] theorem gerK.Lemmas.built_eq_cached : @gerK.built = @gerK.built.cached := by
+  funext r
+  unfold gerK.built gerK.built.cached gerK.builtTable gerK
   split
   · simp
   · rfl

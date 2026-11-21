@@ -17,6 +17,9 @@ A batched operation that runs a one-matrix kernel per batch element takes its op
 with them. The theorems are in `Lib/SliceLemmas.lean`, proved in `Lib/Internal/Slice.lean`.
 
 Proof obligation kept here: `placeS.Lemmas.independent` (the launch of `placeS` is independent), for `placeT`.
+
+`sliceK.built` and `placeS.built` are the kernels of the two (`toKernel`) as constants, built once: `sliceT`
+and `placeT` launch these objects, so a backend finds what it keeps by the kernel object.
 -/
 
 @[expose] public section
@@ -35,6 +38,12 @@ def placeS : StoreKernel where
   dest := .ret (.ibin .add (.param (.there (.there .here))) .gid)
   val := .ret (.load .here .gid)
 
+/-- **The kernel of `sliceK`** (`ElemKernel.toKernel`), built once: the same object at every launch. -/
+def sliceK.built : Kernel := sliceK.toKernel
+
+/-- **The kernel of `placeS`** (`StoreKernel.toKernel`), built once: the same object at every launch. -/
+def placeS.built : Kernel := placeS.toKernel
+
 section
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
@@ -42,7 +51,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- The `len` entries of `x` from the position `off`, as a fresh tensor. -/
 def sliceT [KernelOps R] {n : Nat} (off len : Nat) (x : Tensor R (Fin n)) : Tensor R (Fin len) :=
-  sliceK.run ((off : Int), ()) (AnyBuf.ofTensor x, ()) (Fin len)
+  sliceK.runWith sliceK.built rfl ((off : Int), ()) (AnyBuf.ofTensor x, ()) (Fin len)
 
 /-- A launch of `placeS` is independent: different work items store at different positions. (Proof obligation of
 `placeT`.) -/
@@ -58,7 +67,8 @@ theorem placeS.Lemmas.independent (off : Int) (x : BufView R .real) (n m : Nat) 
 /-- `y` with the `k` entries of `x` put at the positions `off, …, off + k - 1`. -/
 def placeT [KernelOps R] {k m : Nat} (off : Nat) (x : Tensor R (Fin k)) (y : Tensor R (Fin m)) :
     Tensor R (Fin m) :=
-  placeS.run ((off : Int), ()) (AnyBuf.ofTensor x, ()) k y (placeS.Lemmas.independent _ _ k m)
+  placeS.runWith placeS.built rfl ((off : Int), ()) (AnyBuf.ofTensor x, ()) k y
+    (placeS.Lemmas.independent _ _ k m)
 
 end
 

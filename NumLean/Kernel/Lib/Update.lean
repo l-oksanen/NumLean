@@ -20,6 +20,10 @@ one entry of `y`, at the position `yo + i * ys` (an offset and a stride), from t
 The launches are independent when the stride of the destination is not zero, and may store into the buffer they
 read (`StoreKernel.InPlace`): a work item reads the output only at its own destination; for `axpySelfS` also at
 its source, which must not be a destination. The theorems are in `Lib/UpdateLemmas.lean`.
+
+`axpyS.built`, `scalS.built`, `mulS.built`, `axpySelfS.built`, `gemvS.built`, `gerS.built` are the kernels of
+these store kernels (`StoreKernel.toKernel`) as constants, built once: a launch with
+`StoreKernel.runInPlaceWith k k.built rfl` hands the backend the same kernel object every time.
 -/
 
 @[expose] public section
@@ -94,5 +98,29 @@ def gerS : StoreKernel where
     (.ibin .mul (.ibin .mod .gid (.param (.there (.there (.there .here))))) (.param (.there (.there (.there (.there (.there (.there (.there (.there (.there (.there .here)))))))))))))
   val := (kernel% (slot loc : int) (alpha : real) (J xo xs yo ys ao ar ac : int) [A, x, y] =>
     return fma(alpha * x[xo + (gid / J) * xs], y[yo + (gid % J) * ys], A[loc])).body
+
+/-! ### The kernels, built once
+
+A backend keeps what it knows about a kernel by the kernel object, and `StoreKernel.toKernel` builds a new one at every
+call. `X.built` is the kernel of `X` as one object: a launch is `X.runInPlaceWith X.built rfl …`, which is
+`X.runInPlace …` by `rfl`. -/
+
+/-- **The kernel of `axpyS`** (`StoreKernel.toKernel`), built once: the same object at every launch. -/
+def axpyS.built : Kernel := axpyS.toKernel
+
+/-- **The kernel of `scalS`** (`StoreKernel.toKernel`), built once: the same object at every launch. -/
+def scalS.built : Kernel := scalS.toKernel
+
+/-- **The kernel of `mulS`** (`StoreKernel.toKernel`), built once: the same object at every launch. -/
+def mulS.built : Kernel := mulS.toKernel
+
+/-- **The kernel of `axpySelfS`** (`StoreKernel.toKernel`), built once: the same object at every launch. -/
+def axpySelfS.built : Kernel := axpySelfS.toKernel
+
+/-- **The kernel of `gemvS`** (`StoreKernel.toKernel`), built once: the same object at every launch. -/
+def gemvS.built : Kernel := gemvS.toKernel
+
+/-- **The kernel of `gerS`** (`StoreKernel.toKernel`), built once: the same object at every launch. -/
+def gerS.built : Kernel := gerS.toKernel
 
 end NumLean.KernelLang

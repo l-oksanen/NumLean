@@ -19,6 +19,9 @@ stores, independence, `StoreKernel.InPlace`) are in `Lib/UpdateNLemmas.lean`, pr
 
 Proof obligations kept here: `axpyN.Lemmas.eq_cached` (the `@[csimp]` equation of the compiled code: the kernels of
 the first ranks are built once, in a table).
+
+`axpyN.built r` is the kernel of `axpyN r` (`StoreKernel.toKernel`) as one object, from the table
+`axpyN.builtTable` for `r ≤ 8` (`axpyN.Lemmas.built_eq_cached`, `@[csimp]`, a further proof obligation kept here).
 -/
 
 @[expose] public section
@@ -65,6 +68,31 @@ def axpyN.cached (r : Nat) : StoreKernel :=
 @[csimp] theorem axpyN.Lemmas.eq_cached : @axpyN = @axpyN.cached := by
   funext r
   unfold axpyN axpyN.cached axpyN.table
+  split
+  · simp
+  · rfl
+
+/-! ### The kernels, built once
+
+A backend keeps what it knows about a kernel by the kernel object, and `StoreKernel.toKernel` builds a new one at every
+call. `axpyN.built r` is the kernel of `axpyN r` as one object: a launch is
+`(axpyN r).runInPlaceWith (axpyN.built r) rfl …`, which is `(axpyN r).runInPlace …` by `rfl`. The kernels of the first ranks are in a table, and the compiled `axpyN.built` takes them from it (`@[csimp]`). -/
+
+/-- The kernels of `axpyN 0, …, axpyN 8` (`StoreKernel.toKernel`), built once. -/
+def axpyN.builtTable : Array Kernel := Array.ofFn (n := 9) fun k => (axpyN.build k.val).toKernel
+
+/-- **The kernel of `axpyN r`**, the same object at every call for `r ≤ 8`: what a launch hands the backend
+(`(axpyN r).runInPlaceWith (axpyN.built r) rfl …`). -/
+def axpyN.built (r : Nat) : Kernel := (axpyN r).toKernel
+
+/-- `axpyN.built r` from the table. -/
+def axpyN.built.cached (r : Nat) : Kernel :=
+  if h : r < axpyN.builtTable.size then axpyN.builtTable[r] else (axpyN.build r).toKernel
+
+/-- The compiled `axpyN.built` takes the kernel from the table. -/
+@[csimp] theorem axpyN.Lemmas.built_eq_cached : @axpyN.built = @axpyN.built.cached := by
+  funext r
+  unfold axpyN.built axpyN.built.cached axpyN.builtTable axpyN
   split
   · simp
   · rfl

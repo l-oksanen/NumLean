@@ -136,4 +136,28 @@ theorem ElemKernel.Lemmas.getElem_runInPlace [KernelOps R] (k : ElemKernel .real
   · exact List.mem_range.mpr Nat.one_pos
   · simp [Ty.outWidth, Ty.scalar]
 
+/-! ### Launches with the kernel built once -/
+
+/-- The launch with the kernel built before is the launch (the flat storage). -/
+@[simp] theorem ElemKernel.Lemmas.runFlatWith_eq [KernelOps R] (k : ElemKernel out) (K : Kernel)
+    (hK : K = k.toKernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) :
+    k.runFlatWith K hK params ins gdims = k.runFlat params ins gdims := rfl
+
+/-- The launch of a per-element kernel of reals with the kernel built before is the launch. -/
+@[simp] theorem ElemKernel.Lemmas.runWith_eq [KernelOps R] (k : ElemKernel .real) (K : Kernel) (hK : K = k.toKernel)
+    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank}
+    {sh : Shape q} [TensorIndexType J nJ q sh] : k.runWith K hK params ins J = k.run params ins J := rfl
+
+/-- The launch of a per-element kernel of small arrays with the kernel built before is the launch. -/
+@[simp] theorem ElemKernel.Lemmas.runArrWith_eq [KernelOps R] {r : Rank} {s : Shape r} (k : ElemKernel (.arr s))
+    (K : Kernel) (hK : K = k.toKernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (J : Type) {nJ : Nat}
+    [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] :
+    k.runArrWith K hK params ins J = k.runArr params ins J := rfl
+
+/-- The per-element kernel in place with the kernel built before is the per-element kernel in place. -/
+@[simp] theorem ElemKernel.Lemmas.runInPlaceWith_eq [KernelOps R] (k : ElemKernel .real) (K : Kernel)
+    (hK : K = k.toKernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (j : Var k.sig.bufs .real)
+    (h : k.toKernel.InPlace params (Ins.views k.sig.bufs ins) [(ins.get j).size] j.idx (ins.get j).size) :
+    k.runInPlaceWith K hK params ins j h = k.runInPlace params ins j h := rfl
+
 end NumLean.KernelLang

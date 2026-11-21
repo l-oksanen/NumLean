@@ -31,11 +31,14 @@ components (`Write.scalarsAt`).
   storage of a buffer, with the destinations of that output. The rules that prove these propositions step by
   step are in `Run/InPlace.lean` and `Run/InPlaceLemmas.lean`;
 * the class `KernelOps` with the law that every instance computes the reference;
+* `Kernel.built spec K h`: **a kernel by an object built once**: logically `spec`, compiled as the object `K`
+  (a constant or a table entry), so that a backend that keys its tables by the kernel object finds it;
 * `Kernel.runNew`, `Kernel.runAllNew`: **the launch into a fresh output**, without initial contents. Logically
   it is `Kernel.run` (`Kernel.runAll`) from the tensor of zeros (`Tensor.replicate 0`, `Outs.zeros`); a backend
   allocates the output, and fills it with zeros only if it cannot tell that the launch stores to every location.
 
-The theorems are in `Run/TensorLemmas.lean`, in the namespaces `Prog.Lemmas` and `Kernel.Lemmas`.
+The theorems are in `Run/TensorLemmas.lean`, in the namespaces `Prog.Lemmas` and `Kernel.Lemmas`. Proof
+obligation kept here: `Kernel.Lemmas.built_eq_impl` (the `@[csimp]` equation of `Kernel.built`).
 -/
 
 @[expose] public section
@@ -447,6 +450,30 @@ instance (priority := low) instKernelOpsDefault : KernelOps R where
   runAllInPlace_eq _ _ _ _ _ _ _ _ := rfl
   runNew k params ins gdims _ _ := ⟨k.evalTensor params ins gdims (Tensor.replicate 0), rfl⟩
   runAllNew k params ins gdims ms _ := ⟨k.evalAll params ins gdims (Outs.zeros ms), rfl⟩
+
+/-! ### A kernel that is built once
+
+A backend keeps what it knows about a kernel (its bound, its text, its compiled code) by the kernel object, so a
+launch should hand it the same object every time. A kernel that is the value of a function (`StoreKernel.toKernel`,
+`ElemKernel.toKernel`, a member of a family) is a new object at every call. `Kernel.built spec K h` is the way to
+launch `spec` with an object `K` that was built once (a constant, an entry of a table): logically it is `spec`,
+and its type is that of `spec` by reduction, so nothing changes in a statement or a proof; the compiled code is
+`K`, and `spec` is not computed.
+
+Proof obligation kept here: `Kernel.Lemmas.built_eq_impl`, the `@[csimp]` equation. -/
+
+/-- **A kernel by an object built before**: the kernel `spec`, for which the compiled code takes the object `K`
+that the caller proves to be `spec` (`rfl` when `K` is a constant or a table entry defined as `spec`). It is
+reducible: its signature is seen to be that of `spec`, and a launch of it is the launch of `spec` by `rfl`. -/
+@[reducible] def Kernel.built (spec K : Kernel) (_h : K = spec) : Kernel := spec
+
+/-- The compiled `Kernel.built`: the object given. -/
+@[inline] def Kernel.built.impl (_spec K : Kernel) (_h : K = _spec) : Kernel := K
+
+/-- The compiled `Kernel.built` is the object given (`@[csimp]`). -/
+@[csimp] theorem Kernel.Lemmas.built_eq_impl : @Kernel.built = @Kernel.built.impl := by
+  funext spec K h
+  exact h.symm
 
 /-- **The work-group program on tensors**: a grid of `gdims` groups (one number per axis of the work-group) store
 into the output that starts as `init`. It takes the proof that the launch is independent; nothing is checked when
