@@ -32,6 +32,9 @@ entries and `G` (lanes and a tree), so on floats the results differ from those o
 What holds: over `ℂ` they are NumLean's `TensorRingOps` methods, and on floats the rounding law
 `LawfulRoundingComplexTensorRingOps` (`Complex/LanesLemmas.lean`).
 
+`cgemvRowL conjA A amap x xmap i`: the row `i` of the product before `alpha`, as the complex scalar of the tree
+over its lanes (the specification).
+
 `Cx.gemvInts amap xmap`: the integers of `cgemvLanesN` (the layout of `A`, then the layout of `x`);
 `Cx.idInts`: the integers of the identity layout of one axis (the second launch of a reduction).
 
@@ -121,6 +124,19 @@ end Reduce
 section Gemv
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
+
+/-- **The row of the product by lanes, before `alpha`**: the complex scalar of the tree over the lanes of the row
+`i`. The entry of `cgemvNewL` is `alpha` times it
+(`Ops.Lemmas.getElem_cgemvNewPL_row`): the specification of the lanes of a row, on the complex scalar. -/
+def cgemvRowL {an xn : Nat} (conjA : Bool) (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (i : FinHTuple rows) : K :=
+  Cx.ofPair (Cx.tree 8 (fun v => Cx.laneMulAdd
+    (fun e => Cx.conjIf conjA ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) A)).view.read
+      (Axes.posZ (Layout.ints1 amap) (Layout.dims1 amap).length 0 (2 * (Layout.dims1 amap).length)
+        (((IndexType.toFin i).val : Int) * (cols.numel : Int) + e))))
+    (fun e => (AnyBuf.ofTensorArr (Cx.toPairs (R := R) x)).view.read
+      (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) e))
+    (cols.numel : Int) ((2 ^ 8 : Nat) : Int) (v : Int)) 8 0)
 
 /-- The fresh product `alpha * op(A) x` as a row-major buffer of `real[2]` over `rows`: one launch of
 `cgemvLanesN8 conjA`, a group of `2 ^ 8` lanes per row, the operands read through their layouts. -/
