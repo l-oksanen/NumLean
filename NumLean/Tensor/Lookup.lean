@@ -19,6 +19,7 @@ map to read a tensor.
 `IndexArray (nSegments + 1)` that is `IndexArray.OffsetsValid nValues` (the one definition of valid offsets, whatever the
 storage of the array) and whose last entry is `nValues`. `Offsets.mk?` checks a table with the compiled test
 `IndexArray.isOffsetsValid` and one read, and `start`/`finish`/`segmentLength` are the first and the past-the-end position of a segment.
+`segmentIndex s t` is the position of the entry `t` of the segment `s` and `foldSegment` folds over a segment in order.
 `segmentOf k` is the segment that holds the position `k` (a search; the segment of every position at once is
 `Offsets.positions`, `Tensor/Indirect.lean`).
 
@@ -33,12 +34,15 @@ The theorems are in `Tensor/LookupLemmas.lean`, in the namespace `Tensor.Lemmas`
 `Tensor.Lemmas.Offsets`) `mk?_eq_some`, `mk?_eq_none`, `start_eq`, `finish_eq`, `getElem_zero`,
 `getElem_le_getElem`, `getElem_le`, `start_le_finish`, `finish_le`, `segmentOf_eq_iff`. The bound of the table of
 `comp` is the proof obligation `Lemmas.LookupMap.comp_bounded`, kept in this file, as are the obligations
-`Lemmas.Offsets.start_add_segmentLength_le` of `segment` and `Lemmas.Offsets.exists_lt_finish` of `segmentOf`.
+`Lemmas.Offsets.start_add_segmentLength_le` of `segment` and `segmentIndex`, `Lemmas.Offsets.bounded_table` of the table
+(the bound of its words) and `Lemmas.Offsets.exists_lt_finish` of `segmentOf`.
 -/
 
 @[expose] public section
 
 namespace NumLean.Tensor
+
+universe w
 
 /-- A rank-one lookup map stored as a table of indices.
 
@@ -144,6 +148,25 @@ theorem _root_.NumLean.Tensor.Lemmas.Offsets.start_add_segmentLength_le {nSegmen
 def segment {nSegments nValues : Nat} (o : Offsets nSegments nValues) (x : IndexArray nValues)
     (s : Fin nSegments) : IndexArray (o.segmentLength s) :=
   x.extract (o.start s) (o.segmentLength s) (Lemmas.Offsets.start_add_segmentLength_le o s)
+
+/-- The entries of the table are at most `nValues`, so they are below `m` if `nValues < m`. The proof obligation of
+`IndexArray.toBuffer` for the table (`CompressedPattern.pointersBuffer`), so it is with the definitions. -/
+theorem _root_.NumLean.Tensor.Lemmas.Offsets.bounded_table {nSegments nValues : Nat}
+    (o : Offsets nSegments nValues) (m : Nat) (h : nValues < m) : o.table.Bounded m := fun i =>
+  Nat.lt_of_le_of_lt (o.valid.getElem_le i) h
+
+/-- The position of the entry `t` of the segment `s`: `start s + t`. -/
+def segmentIndex {nSegments nValues : Nat} (o : Offsets nSegments nValues) (s : Fin nSegments)
+    (t : Fin (o.segmentLength s)) : Fin nValues :=
+  ⟨o.start s + t.1, Nat.lt_of_lt_of_le (Nat.add_lt_add_left t.2 _)
+    (Lemmas.Offsets.start_add_segmentLength_le o s)⟩
+
+/-- Fold `f` over the positions of the segment `s`, in increasing order: `f acc k` for `k = start s`,
+`start s + 1`, …, up to `finish s` (exclusive). `@[specialize]`, so that the loop of a caller is compiled for
+its function `f`. -/
+@[specialize] def foldSegment {nSegments nValues : Nat} {Y : Type w} (o : Offsets nSegments nValues)
+    (s : Fin nSegments) (init : Y) (f : Y → Fin nValues → Y) : Y :=
+  Fin.foldl (o.segmentLength s) (fun acc t => f acc (o.segmentIndex s t)) init
 
 /-- Every position `k` lies below the end of some segment: the last segment ends at `nValues`. The proof obligation of
 `segmentOf` (so it is with the definition). -/

@@ -33,7 +33,7 @@ Reading and writing tensors through index maps that a `Layout` cannot express:
 * `scatterAdd dst map src` through a lookup map: `dst` with `src[k]` added at `map.get k`, in table order, a
   repeated position accumulating; `View.scatterAdd`: the same through the layouts of two views;
 * `Ragged X nSegments nValues`: packed CSR data, the values of a vector and the `Offsets nSegments nValues` of
-  `Tensor/Lookup.lean` (`mk?`, `start`, `finish`, `segmentLength`, `segmentIndex`, `segment`, all on `Fin nSegments`; `Offsets.segment` copies the segment of an `IndexArray`);
+  `Tensor/Lookup.lean` (`mk?`, `start`, `finish`, `segmentLength`, `segment`, all on `Fin nSegments`; `Offsets.segmentIndex` is the position of an entry of a segment, `Offsets.segment` copies the segment of an `IndexArray`);
 * `bucket? nBuckets keys`: the stable counting sort of the positions by keys in an `IndexArray`, giving the
   proof-carrying `Bucketed nBuckets n` (`gather`, `toRagged`, `sourceMap`);
 * `countOffsets nBuckets keys h`: the counting step of a counting sort on keys in an `IndexArray` (the stability of a
@@ -46,7 +46,7 @@ Reading and writing tensors through index maps that a `Layout` cannot express:
 `Bucketed.mk?` and `mkLinear?` decide it for tables that come from outside.
 
 The theorems are in `Tensor/IndirectLemmas.lean`, in the namespace `Tensor.Lemmas`; the proof obligation of
-`segmentIndex` and `segment` is `Lemmas.Offsets.start_add_segmentLength_le` (`Tensor/Lookup.lean`).
+`Offsets.segmentIndex` and `segment` is `Lemmas.Offsets.start_add_segmentLength_le` (`Tensor/Lookup.lean`).
 -/
 
 @[expose] public section
@@ -174,12 +174,6 @@ def finish (xs : Ragged X nSegments nValues) (i : Fin nSegments) : Nat := xs.off
 /-- The number of packed values in a segment. -/
 def segmentLength (xs : Ragged X nSegments nValues) (i : Fin nSegments) : Nat :=
   xs.offsets.segmentLength i
-
-/-- The payload index selected by a segment-relative index. -/
-def segmentIndex (xs : Ragged X nSegments nValues) (i : Fin nSegments)
-    (j : Fin (xs.segmentLength i)) : Fin nValues :=
-  ⟨xs.start i + j.1,
-    Nat.lt_of_lt_of_le (Nat.add_lt_add_left j.2 _) (Lemmas.Offsets.start_add_segmentLength_le xs.offsets i)⟩
 
 /-- A zero-copy contiguous view of one CSR segment. -/
 def segment (xs : Ragged X nSegments nValues) (i : Fin nSegments) :

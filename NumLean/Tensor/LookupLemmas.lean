@@ -11,9 +11,10 @@ The theorems about `Tensor/Lookup.lean`, in the namespace `NumLean.Tensor.Lemmas
 (`Lemmas.LookupMap`) `ext`, `mk?_eq_some`, `mk?_eq_none`, `get_val`, `getElem_table_lt`, `get_ofFn`, `getElem_table_ofFn`,
 `get_identity`, `getElem_table_comp`, `get_comp`; and for the offsets, in `Lemmas.Offsets`: `mk?_eq_some`,
 `mk?_eq_none`, `start_eq`, `finish_eq`, `getElem_zero`, `getElem_le_getElem`, `getElem_le`, `start_le_finish`,
-`finish_le`, `getElem_segment`, `sorted_segment`, `finish_le_start`, `lt_finish_segmentOf`, `finish_le_of_lt_segmentOf`,
-`start_segmentOf_le`, `segmentOf_eq_iff` (the proof obligations `start_add_segmentLength_le` of `Offsets.segment` and
-`exists_lt_finish` of `Offsets.segmentOf` are with their definitions); and for `StableSortOf`, in `Lemmas.StableSortOf`: `surjective`, `bijective`, `congr`, `eq_sort` (a stable
+`finish_le`, `start_le`, `start_mono`, `finish_mono`, `start_add_segmentLength`, `getElem_segment`, `sorted_segment`, `finish_le_start`, `lt_finish_segmentOf`, `finish_le_of_lt_segmentOf`,
+`start_segmentOf_le`, `segmentOf_eq_iff`, `segmentOf_mono` (the proof obligations `start_add_segmentLength_le` of
+`Offsets.segment` and `Offsets.segmentIndex`, `bounded_table` of the table and `exists_lt_finish` of `Offsets.segmentOf`
+are with their definitions); and for `StableSortOf`, in `Lemmas.StableSortOf`: `surjective`, `bijective`, `congr`, `eq_sort` (a stable
 sort permutation is Mathlib's `Tuple.sort`), `comp` (the step of an LSD radix sort) and `sort` (`Tuple.sort` is a
 stable sort permutation). The bound of the table of `LookupMap.comp`, `LookupMap.comp_bounded`, is with its definition.
 -/
@@ -121,6 +122,24 @@ theorem start_le_finish (o : Offsets nSegments nValues) (i : Fin nSegments) : o.
 theorem finish_le (o : Offsets nSegments nValues) (i : Fin nSegments) : o.finish i ≤ nValues :=
   getElem_le o i.succ
 
+/-- A segment starts at or before `nValues`. -/
+theorem start_le (o : Offsets nSegments nValues) (i : Fin nSegments) : o.start i ≤ nValues :=
+  (start_le_finish o i).trans (finish_le o i)
+
+/-- The starts of the segments do not decrease. -/
+theorem start_mono (o : Offsets nSegments nValues) {i j : Fin nSegments} (h : i ≤ j) : o.start i ≤ o.start j :=
+  getElem_le_getElem o (Fin.castSucc_le_castSucc_iff.2 h)
+
+/-- The ends of the segments do not decrease. -/
+theorem finish_mono (o : Offsets nSegments nValues) {i j : Fin nSegments} (h : i ≤ j) : o.finish i ≤ o.finish j :=
+  getElem_le_getElem o (Fin.succ_le_succ_iff.2 h)
+
+/-- The segment is its start plus its length. -/
+theorem start_add_segmentLength (o : Offsets nSegments nValues) (i : Fin nSegments) :
+    o.start i + o.segmentLength i = o.finish i := by
+  have := start_le_finish o i
+  unfold segmentLength; omega
+
 /-- Entry `k` of the segment `s` of `x` is `x[o.start s + k]`. -/
 theorem getElem_segment (o : Offsets nSegments nValues) (x : IndexArray nValues) (s : Fin nSegments)
     (k : Fin (o.segmentLength s)) :
@@ -178,6 +197,16 @@ theorem segmentOf_eq_iff (o : Offsets nSegments nValues) (k : Fin nValues) (s : 
       omega
     · exact h
     · exact absurd h2 (Nat.not_lt.2 (finish_le_of_lt_segmentOf o k h))
+
+/-- The segment of a later position is not before the segment of an earlier one. -/
+theorem segmentOf_mono (o : Offsets nSegments nValues) {k k' : Fin nValues} (h : k ≤ k') :
+    o.segmentOf k ≤ o.segmentOf k' := by
+  refine Fin.not_lt.1 fun hlt => ?_
+  have := finish_le_start o hlt
+  have := start_segmentOf_le o k
+  have := lt_finish_segmentOf o k'
+  have := Fin.le_def.1 h
+  omega
 
 end Offsets
 

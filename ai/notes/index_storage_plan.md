@@ -830,6 +830,27 @@ Rule 7: the first `bsrmv` run (2026-11-21T07:39Z, gated, load_max 3.51) had `bsr
 
 | old name and type | new name and type |
 |---|---|
+| `CompressedPattern (nOuter nInner)` with `pointers : IndexArray (nOuter + 1)`, `indices : IndexArray nnz`, `pointersValid`, `getElem_pointers_last`, `bounded`, `sorted : ∀ o, indices.Sorted pointers[o.castSucc] pointers[o.succ]` | `pointers : Tensor.Offsets nOuter nnz`, `indices : Tensor.LookupMap nnz nInner`, `sorted : ∀ o, indices.table.Sorted (pointers.start o) (pointers.finish o)`; the fields `pointersValid`, `getElem_pointers_last`, `bounded` are deleted (`pointers.valid`, `pointers.getElem_last`, `indices.bounded`) |
+| `CompressedPattern.start`, `stop`, `segmentLength (p) (o : Fin nOuter) : Nat` | deleted; `p.pointers.start o`, `p.pointers.finish o`, `p.pointers.segmentLength o` |
+| `CompressedPattern.outer (p) (k : Fin p.nnz) : Fin nOuter` | deleted; `p.pointers.segmentOf k` |
+| `CompressedPattern.Lemmas.exists_lt_stop`, `start_add_segmentLength_le` | deleted; `Tensor.Lemmas.Offsets.exists_lt_finish`, `start_add_segmentLength_le` |
+| `CompressedPattern.Lemmas.pointers_bounded (m) (h : p.nnz < m) : p.pointers.Bounded m` | deleted; `Tensor.Lemmas.Offsets.bounded_table (o : Offsets nSegments nValues) (m) (h : nValues < m) : o.table.Bounded m` (new, `Tensor/Lookup.lean`) |
+| `CompressedPattern.Lemmas.indices_bounded (m) (h : nInner ≤ m) : p.indices.Bounded m` | deleted; `IndexArray.Lemmas.Bounded.mono p.indices.bounded h` |
+| `CompressedPattern.Lemmas.start_eq`, `stop_eq` | deleted; `Tensor.Lemmas.Offsets.start_eq`, `finish_eq` |
+| `CompressedPattern.Lemmas.start_le_stop`, `stop_le_nnz`, `stop_le_start` | deleted; `Tensor.Lemmas.Offsets.start_le_finish`, `finish_le`, `finish_le_start` |
+| `CompressedPattern.Lemmas.start_le_nnz`, `start_mono`, `stop_mono`, `start_add_segmentLength` | deleted; `Tensor.Lemmas.Offsets.start_le`, `start_mono`, `finish_mono`, `start_add_segmentLength` (new, `Tensor/LookupLemmas.lean`) |
+| `CompressedPattern.Lemmas.lt_stop_outer`, `start_outer_le`, `outer_eq_of_mem`, `outer_eq_segmentOf` | deleted; `Tensor.Lemmas.Offsets.lt_finish_segmentOf`, `start_segmentOf_le`, `segmentOf_eq_iff` |
+| `CompressedPattern.Lemmas.outer_mono (h : k ≤ k') : p.outer k ≤ p.outer k'` | deleted; `Tensor.Lemmas.Offsets.segmentOf_mono (o) (h : k ≤ k') : o.segmentOf k ≤ o.segmentOf k'` (new) |
+| `CompressedPattern.Lemmas.find_eq_some_iff : … ↔ p.start o ≤ k.1 ∧ k.1 < p.stop o ∧ p.indices[k] = n` | `… ↔ p.pointers.start o ≤ k.1 ∧ k.1 < p.pointers.finish o ∧ p.indices.table[k] = n`; `find_eq_none_iff`, `get_pointersBuffer`, `get_indicesBuffer` likewise |
+| `CompressedPattern.Valid (nInner) (pointers : IndexArray (nOuter + 1)) (indices : IndexArray k) : Prop`, `decideValid`, its `Decidable` instance | `CompressedPattern.SortedSegments (pointers : Tensor.Offsets nOuter k) (indices : Tensor.LookupMap k nInner) : Prop`, `decideSortedSegments`, its `Decidable` instance (the other three facts of `Valid` are those of `Offsets.mk?` and `LookupMap.mk?`) |
+| `CompressedPattern.ofValid (pointers) (indices) (h : Valid nInner pointers indices)` | deleted; the anonymous constructor `⟨k, pointers, indices, h⟩` with `h : SortedSegments pointers indices` |
+| `CompressedPattern.mk? (pointers : IndexArray (nOuter + 1)) (indices : IndexArray k)` | the same signature; composes `Tensor.Offsets.mk?`, `Tensor.LookupMap.mk?` and `decideSortedSegments`; `CompressedLayout.mk?` likewise |
+| `CompressedLayout.segmentPosition (L) (o) (t : Fin (L.pattern.segmentLength o)) : Fin L.pattern.nnz` | deleted; `L.pattern.pointers.segmentIndex o t` |
+| `CompressedLayout.innerIndex (L) (k : Fin L.pattern.nnz) : Fin nInner` | deleted; `L.pattern.indices.get k` |
+| `Tensor.Ragged.segmentIndex (xs) (i) (j : Fin (xs.segmentLength i)) : Fin nValues` | deleted; `Tensor.Offsets.segmentIndex (o : Offsets nSegments nValues) (s : Fin nSegments) (t : Fin (o.segmentLength s)) : Fin nValues`, used as `xs.offsets.segmentIndex i j` |
+| (new) | `Tensor.Offsets.foldSegment (o) (s) (init : Y) (f : Y → Fin nValues → Y) : Y`, `@[specialize]` |
+| (new) | `CompressedLayout.toRagged (L) : Tensor.Ragged X nOuter L.pattern.nnz` |
+| `CompressedLayout.Lemmas.innerIndex_segmentPosition_injective`, `get_innerIndex_segmentPosition` | `indices_get_segmentIndex_injective`, `get_indices_segmentIndex` (on `L.pattern.indices.get (L.pattern.pointers.segmentIndex o t)`); `get_eq_zero_of_not_mem` states the image of the same map |
 
 ### Public statements of `Sparse/` that changed form
 
@@ -838,3 +859,4 @@ Rule 7: the first `bsrmv` run (2026-11-21T07:39Z, gated, load_max 3.51) had `bsr
 
 ### Settled details
 
+* `CompressedLayout` keeps `pattern` and `values` as two fields, because patterns are shared between layouts (`addSamePattern`, the `DecidableEq` of patterns, conversions that keep the pattern). It shares `Offsets` and `LookupMap` through its pattern, and `CompressedLayout.toRagged` is its view as a ragged tensor.

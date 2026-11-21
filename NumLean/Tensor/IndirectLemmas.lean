@@ -152,7 +152,7 @@ theorem segment_layout (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
 /-- Evaluating a segment layout selects the corresponding packed payload index. -/
 theorem segment_layout_apply (xs : Ragged X nSegments nValues) (i : Fin nSegments)
     (j : Fin (xs.segmentLength i)) :
-    (xs.segment i).layout h(j.1) = h((xs.segmentIndex i j).1) := by
+    (xs.segment i).layout h(j.1) = h((xs.offsets.segmentIndex i j).1) := by
   exact FinHTupleMap.Lemmas.eval_contiguous1D (len := xs.segmentLength i) (xs.start i)
     (Lemmas.Offsets.start_add_segmentLength_le xs.offsets i) h(j.1)
 
