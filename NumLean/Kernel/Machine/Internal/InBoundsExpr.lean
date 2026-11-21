@@ -201,9 +201,9 @@ theorem Lemmas.checkLoad_good_before {size : SPoly} {n : Nat} {r : Option SV} {s
   | some v => exact Lemmas.good_of_need ν pos epos (Lemmas.good_of_need ν pos epos g)
 
 /-- A store is inside its buffer when the conditions asked for it hold. -/
-theorem Lemmas.checkStore_sound {size : SPoly} {m : Nat} (hsz : size.eval ν = (m : Nat)) {r : Option SV} {s : St}
+theorem Lemmas.checkStore_sound {size : SPoly} {r : Option SV} {s : St}
     {x : Int} (hr : ∀ v, r = some v → v.Holds ν x) (g : (checkStore size r s).Good ν pos epos) :
-    0 ≤ x ∧ x < (m : Int) := by
+    0 ≤ x ∧ x < size.eval ν := by
   unfold checkStore at g
   cases r with
   | none => exact absurd g.1 (by simp [St.fail])
@@ -214,7 +214,7 @@ theorem Lemmas.checkStore_sound {size : SPoly} {m : Nat} (hsz : size.eval ν = (
     have x0 := Lemmas.nonneg_of_need ν pos epos g1.1 hx
     obtain ⟨p, hp, hp0⟩ := g1.2
     obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
-    rw [Lemmas.SPoly.eval_sub, Lemmas.SPoly.eval_sub, Lemmas.SPoly.eval_const, hsz] at hp0
+    rw [Lemmas.SPoly.eval_sub, Lemmas.SPoly.eval_sub, Lemmas.SPoly.eval_const] at hp0
     have hxh := hx.2.1 h hh
     exact ⟨x0, by omega⟩
 
