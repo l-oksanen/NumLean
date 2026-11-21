@@ -431,3 +431,32 @@ Decided by the user on 2026-11-21:
     are `Kernel`/`Prog`/`GroupState`, the old `Kernel` is `ElemKernel`; `wsig` has no `group` parameter and
     `Kernel.asig`/`gparams` are gone (the group is `Expr.gid`/`Expr.gaxis`); `Prog.eval`, `RaceFree`, `StepSafe`,
     `wctx`, `uctx` take `gdims`; `Write.realAt` is `Write.scalarsAt`; `workgroup%` is `kernel%`.
+* 2026-11-21. **The user's priorities.** (1) The goal of the port is NumLean's kernel classes written in the
+  kernel language: `TensorRingOps` first, then `TensorKernelOps`, `TensorScatterAddOps`, `TensorType`. (2) The AD
+  work is kept in mind, not served first. (3) Buffers of integers should be NumLean's `IndexArray`, with a
+  variant that carries a bound on its values (the range the analysis needs; today `AnyBuf.ints` with an
+  `IntStore` over `Tensor Int32`/`Int64` and `AnyBuf.withRange`). Open with it: an `IndexArray` holds natural
+  numbers, and the relations use `-1` for "nothing" (N5); "nothing" would be an index at or beyond the size.
+* **Where the operations are (NumLeanKernel `main` at `5d4bd83`).** `NumLeanKernel/Ops/` has every operation of
+  `TensorRingOps` over layouts of any rank, with its equality with NumLean's over the reals: `axpyR_eq_tensorAxpy`,
+  `scalR_eq_tensorScal`, `mulR_eq_tensorMul`, `axpySelfR_eq_tensorAxpySelf`, `sumR_eq_tensorSum`,
+  `dotR_eq_tensorDot`, `gemvR_eq_tensorGemv`, `gerR_eq_tensorGer`, `gemmR_eq_tensorGemm`,
+  `gemmNewR_eq_tensorGemmNew` (7 100 lines in `Ops/` and `Lib/`). On `cpu-c` (`779c917`) `tensorGemm` through
+  layouts is compiled to C. The updates (`axpy`, `scal`, `mul`, `axpySelf`, `ger`, scatter) are **store kernels**
+  launched in place, and their proofs are written against `StoreKernel` (`countAt`, `destAt`, `valAt`,
+  `Independent`, `InPlace`): 130 uses in `Ops/` and `Lib/`.
+* **So `StoreKernel` is kept as a front type, as `ElemKernel` is** (this revises section 3.1, which made it a
+  program written in `kernel%`). `StoreKernel.toKernel` is the program (one work item per group, one step:
+  `for s in [0:count] do store out[dest] := val`), with the theorem that its launch issues `StoreKernel.stores`.
+  The proofs of the agents then port as they are, and a backend still sees `Kernel` only.
+* **Order of work towards the classes.**
+  1. The in-place launch of `Kernel` (`run`, `runAll`): an input declared to be the storage of an output, under
+     the proposition of N1. `StoreKernel.InPlace` and `evalLive_eq` are its instance for store kernels.
+  2. `StoreKernel` on `Kernel` (`toKernel`, the bridge theorem, `run` and `runInPlace` as definitions).
+  3. The typed result of a per-element launch (`ElemKernel.run … J`), needed by the gathers and `gemmBatch`.
+  4. `Scatter/Layout`, the `Lib` kernels over layouts (`Update`, `UpdateN`, `ScatterN`, `ScatterOpN`, `GerN`,
+     `ReduceN`, `Gather`, `GemmBatch`, `Slice`, `Blas`, `Gemv`) and `Ops/` with the `_eq_tensor…` theorems.
+  5. The one analysis, code generation, the host backend (phases 3 to 5), so that an instance does not interpret.
+  6. The instances: `TensorRingOps` from `Ops/`; `TensorKernelOps` from `MapExpr.toKernel` (an `ElemKernel`);
+     `TensorType` from `Slice`/`Gather`; `TensorScatterAddOps` from `ScatterN`. On floats the law is
+     `LawfulRoundingTensorRingOps`, which needs the `fma` laws in `LawfulRoundingROps`.
