@@ -27,15 +27,14 @@ template of `Storage/Internal/IndexArray/WithStorage.lean`, with an output entry
   (`submatrixArray_eq`, `submatrixInner_eq`, `submatrixAt_eq`, by `withStorage_eq`) and
   `get_submatrix` holds.
 
-`CsrMatrix.submatrixImpl` selects the rows and the columns of the layout of a CSR matrix, and
-`CscMatrix.submatrixImpl` the columns and the rows of a CSC matrix (`Sparse/Operations.lean`): the same
-kernel, the segments being the columns. They are the run-time bodies of `CsrMatrix.submatrix` and
-`CscMatrix.submatrix` (`@[csimp]`). The values are moved, not computed: the entries are those of the matrix at
+`SparseMatrix.submatrixImpl` (`Sparse/Operations.lean`) selects, with this kernel, the rows and then the columns of
+the layout of a matrix by rows, and the columns and then the rows of a matrix by columns (the segments being the
+columns). It is the run-time body of `SparseMatrix.submatrix` (`@[csimp]`). The values are moved, not computed: the entries are those of the matrix at
 the selected indices, exactly, for every entry type with a flat representation (a stored `-0.0` stays `-0.0`).
 The cost is one pass over the columns (the rank table of the column selection), one pass over the stored entries
 of the selected rows counting the kept entries per row, the prefix sum for the pointers and a second pass writing
 the new column indices and the source positions through which the values are gathered: `O(nJ + rows.nnz +
-stored entries of the selected rows)` for a `CsrMatrix` (rows and columns exchanged for a `CscMatrix`).
+stored entries of the selected rows)` by rows (rows and columns exchanged by columns).
 -/
 
 @[expose] public section

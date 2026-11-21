@@ -81,7 +81,7 @@ by rows and `nI` by columns. -/
   | .cols => nI
 
 /-- The other orientation: the orientation of the same layout read as the transpose. -/
-def flip (o : Orientation) : Orientation :=
+@[reducible, inline] def flip (o : Orientation) : Orientation :=
   match o with
   | .rows => .cols
   | .cols => .rows

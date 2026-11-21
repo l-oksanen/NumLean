@@ -23,9 +23,9 @@ and its code is the two-input form of the template of `Storage/Internal/IndexArr
   result is the formula (`mirrorFoldKernel_eq`), so each level is the formula (`mirrorFoldArray_eq`,
   `mirrorFoldInner_eq`, by `withStorage_eq`) and `mirrorFold_eq` holds.
 
-`CsrMatrix.isSymmetricImpl` and `CsrMatrix.symmetryDefectImpl` (and the same for `CscMatrix`,
-`Sparse/Operations.lean`) are `mirrorFold` of the layout with the combining function of the check, and the
-run-time bodies of `isSymmetric` and `symmetryDefect` (`@[csimp]`). The cost is one search per stored entry: the
+`SparseMatrix.isSymmetricImpl` and `SparseMatrix.symmetryDefectImpl` (`Sparse/Operations.lean`) are `mirrorFold` of
+the layout of a square matrix of either orientation (`SparseMatrix.Internal.squareLayout`) with the combining
+function of the check, and the run-time bodies of `isSymmetric` and `symmetryDefect` (`@[csimp]`). The cost is one search per stored entry: the
 stored value at `(i, j)` is compared with the entry at `(j, i)`, found by bisection in the sorted indices of the
 segment `j` (`Tensor.Offsets.Internal.searchSegment`), so `O(nnz log(row length))`, with no `n × n` dense
 matrix and no transpose. The index widths are chosen once per call; where a size does not fit a machine word the

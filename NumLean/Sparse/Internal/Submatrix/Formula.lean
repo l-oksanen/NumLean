@@ -62,7 +62,7 @@ stored entries (`Internal.submatrixLinearPattern`), the pattern `ofLinear` of th
     let r := (keptPositions (outerSel.nnz * innerSel.nnz) (Internal.storedInSubmatrix L outerSel innerSel))[j]
     L.get outerSel[r.divNat] innerSel[r.modNat])
 
-/-- The formula of the submatrix in public names, as `CsrMatrix.submatrix` and `CscMatrix.submatrix` state it: the
+/-- The formula of the submatrix in public names, as the docstring of `SparseMatrix.submatrix` states it: the
 linear pattern of the positions `r` whose entry `L.pattern.find outerSel[r.divNat] innerSel[r.modNat]` is stored
 (`SparseVector.Pattern.filter`), read through `CompressedLayout.ofLinear`, with the values
 `L.get outerSel[r.divNat] innerSel[r.modNat]`. It reads the kept position through the filtered pattern, which

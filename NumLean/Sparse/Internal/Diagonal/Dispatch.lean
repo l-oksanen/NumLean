@@ -22,10 +22,10 @@ formula `diagonalFormula`, and its code is the two-input form of the template of
   result is the formula (`getElem_diagonalKernel`), so each level is the formula (`diagonalArray_eq`,
   `diagonalInner_eq`, by `withStorage_eq`) and `getElem_diagonal` holds.
 
-`CsrMatrix.diagonalImpl` and `CscMatrix.diagonalImpl` (`Sparse/Operations.lean`) read the result as a
-`Tensor X I` (no copy) and are the run-time bodies of `CsrMatrix.diagonal` and `CscMatrix.diagonal`
-(`@[csimp]`). The kernel finds the entry of each row (of each column for `CscMatrix`) by one bisection of the sorted
-stored indices of that row, `O(n log(row length))` for an `n × n` matrix, with no pass over the other entries and
+`SparseMatrix.diagonalImpl` (`Sparse/Operations.lean`) calls it on the layout of a square matrix of either
+orientation (`SparseMatrix.Internal.squareLayout`), reads the result as a `Tensor X I` (no copy) and is the
+run-time body of `SparseMatrix.diagonal` (`@[csimp]`). The kernel finds the entry of each segment (a row by rows, a
+column by columns) by one bisection of the sorted stored indices of that segment, `O(n log(row length))` for an `n × n` matrix, with no pass over the other entries and
 no dense matrix; the index width is chosen once per call, and the cold formula, used where a size does not fit a
 machine word, is `n` searches of `CompressedLayout.get`. The values are moved, not computed: the result is
 exact for every entry type with a flat representation, a stored `-0.0` is returned as `-0.0` and a missing entry
