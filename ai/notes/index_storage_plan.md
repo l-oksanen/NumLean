@@ -826,6 +826,105 @@ Unchanged code at commit `7ffa5f9e` (the Phase 2 gate commit), 2026-11-21, `scri
 
 Rule 7: the first `bsrmv` run (2026-11-21T07:39Z, gated, load_max 3.51) had `bsr3_vecmat_laplace5_i64` at 1.515 against the limit 1.5; it was run once more and all four kernels are within their limits (table above, 1.425), so no budget was edited. The first run stays in `perf/kernels/bsrmv.jsonl`. The first `access` attempt was killed by the tool's time limit before it appended; it was rerun and the record above is the rerun.
 
+### Benchmarks on the phase's code
+
+Gated runs (`scripts/bench_sparse.sh <bench> --rounds 8 --cpu 11`, 8 of 8 rounds gated, cpu 11), 2026-11-21, on the code of the
+phase plus the fix below; `sparseBenchmark` and `sparseIndexBench` built with `lake build`. The last line of each of
+`perf/kernels/{spmv,bsrmv,select,access}.jsonl` is `gated: true`, `ok: true`. The line says `commit 0f1ee404`, the head of step 19, and
+`dirty: true`: the files of step 20 (`Sparse/LinAlg.lean`, `Sparse/LinAlgLemmas.lean`, `SmallTensor/ConvertLemmas.lean`,
+`Tests/Sparse/BlockProduct.lean`) were not committed yet. Ns per call (`access` first two groups: per read); medians over the
+rounds; the limits are those of `Benchmarks/CBaseline/sparse/*.budget`, unchanged. "Baseline ratio" is the line of the
+Baselines section above (commit `7ffa5f9e`); "earlier ratios" is the range of the ratio over all earlier gated lines of the record
+(2026-11-17 to the baseline, 8 or more rounds).
+
+#### `spmv` (2026-11-21T11:09:46Z, gated 8 of 8, cpu 11, load_max 3.3, ok: true, commit `0f1ee404` with the changes of step 20 uncommitted)
+
+| kernel | Lean ns | C ns | ratio | limit | baseline ratio | earlier ratios |
+|---|---|---|---|---|---|---|
+| `csr_matvec_laplace5_i32` | 5.035e+06 | 4.18e+06 | 1.236 | 1.5 | 1.133 | 1.02 to 1.38 |
+| `csr_matvec_laplace5_i64` | 5.863e+06 | 4.715e+06 | 1.283 | 1.5 | 1.206 | 1.05 to 1.38 |
+| `csr_vecmat_laplace5_i32` | 6.432e+06 | 5.261e+06 | 1.296 | 1.5 | 1.307 | 1.13 to 1.47 |
+| `csr_vecmat_laplace5_i64` | 7.332e+06 | 5.865e+06 | 1.312 | 1.5 | 1.309 | 1.14 to 1.47 |
+| `csr_matvec_random10_i32` | 3.375e+07 | 3.045e+07 | 1.147 | 1.5 | 1.099 | 1.02 to 1.23 |
+| `csr_matvec_random10_i64` | 3.649e+07 | 3.667e+07 | 1.052 | 1.5 | 1.024 | 1.00 to 1.16 |
+| `csr_vecmat_random10_i32` | 3.708e+07 | 4.052e+07 | 0.990 | 1.5 | 1.045 | 0.96 to 1.18 |
+| `csr_vecmat_random10_i64` | 3.96e+07 | 4.342e+07 | 0.996 | 1.5 | 0.903 | 0.90 to 1.18 |
+
+#### `bsrmv` (2026-11-21T11:42:16Z, gated 8 of 8, cpu 11, load_max 5.43, ok: true, commit `0f1ee404` with the changes of step 20 uncommitted)
+
+| kernel | Lean ns | C ns | ratio | limit | baseline ratio | earlier ratios |
+|---|---|---|---|---|---|---|
+| `bsr3_matvec_laplace5_i32` | 3.178e+07 | 2.428e+07 | 1.456 | 1.6 | 1.508 | 1.37 to 1.60 |
+| `bsr3_matvec_laplace5_i64` | 3.288e+07 | 2.594e+07 | 1.382 | 1.6 | 1.467 | 1.33 to 1.57 |
+| `bsr3_vecmat_laplace5_i32` | 3.053e+07 | 2.66e+07 | 1.236 | 1.5 | 1.312 | 1.15 to 1.38 |
+| `bsr3_vecmat_laplace5_i64` | 3.838e+07 | 2.794e+07 | 1.405 | 1.5 | 1.425 | 1.27 to 1.52 |
+
+#### `select` (2026-11-21T11:21:21Z, gated 8 of 8, cpu 11, load_max 3.94, ok: true, commit `0f1ee404` with the changes of step 20 uncommitted)
+
+| kernel | Lean ns | C ns | ratio | limit | baseline ratio | earlier ratios |
+|---|---|---|---|---|---|---|
+| `csr_diagonal_laplace5_i32` | 7.08e+06 | 3.659e+06 | 2.089 | 2.4 | 1.831 | 1.83 to 2.24 |
+| `csr_diagonal_laplace5_i64` | 7.281e+06 | 4.576e+06 | 1.694 | 2.0 | 1.556 | 1.56 to 1.84 |
+| `csr_submatrix_ff_laplace5_i32` | 4.71e+07 | 2.66e+07 | 1.852 | 2.2 | 1.910 | 1.78 to 2.16 |
+| `csr_submatrix_ff_laplace5_i64` | 5.018e+07 | 2.785e+07 | 1.803 | 2.2 | 1.976 | 1.79 to 2.06 |
+| `csr_submatrix_fc_laplace5_i32` | 1.582e+07 | 9.991e+06 | 1.653 | 1.9 | 1.806 | 1.51 to 1.81 |
+| `csr_submatrix_fc_laplace5_i64` | 1.631e+07 | 1.086e+07 | 1.541 | 1.8 | 1.610 | 1.47 to 1.66 |
+
+#### `access` (2026-11-21T11:32:59Z, gated 8 of 8, cpu 11, load_max 2.4, ok: true, commit `0f1ee404` with the changes of step 20 uncommitted)
+
+| kernel | Lean ns | C ns | ratio | limit | baseline ratio | earlier ratios |
+|---|---|---|---|---|---|---|
+| `csr_get_random_i32` | 67.77 | 41.88 | 1.622 | 1.9 | 1.604 | 1.51 to 1.86 |
+| `csr_get_random_i64` | 73.68 | 58.61 | 1.313 | 1.7 | 1.568 | 1.32 to 1.71 |
+| `spvec_get_random_i32` | 186.2 | 185.3 | 1.003 | 1.5 | 1.028 | 0.93 to 1.08 |
+| `spvec_get_random_i64` | 209.2 | 218.9 | 0.961 | 1.5 | 0.904 | 0.90 to 1.00 |
+| `csr_elem_matvec_i32` | 2.694e+04 | 1.076e+04 | 2.546 | 3.3 | 3.016 | 2.42 to 3.09 |
+| `csr_elem_matvec_i64` | 2.487e+04 | 9278 | 2.798 | 3.3 | 3.081 | 2.50 to 3.18 |
+| `csr_matvec_i32` | 4.188 | 3.711 | 1.122 | 1.5 | 1.172 | 1.08 to 1.34 |
+| `csr_matvec_i64` | 4.061 | 3.646 | 1.193 | 1.5 | 1.333 | 1.24 to 1.38 |
+
+**What happened, in order** (every line is in the records; the lines of `0f1ee404` are the last ones of each file):
+
+1. First gated run of all four on the code of step 19 (clean tree, 10:32 to 10:41 UTC): `spmv`, `select` and `access` within their
+   limits. `bsrmv` had `bsr3_vecmat_laplace5_i32` at 2.82 and `_i64` at 2.86 against the limit 1.5 (the matvec rows 1.46 and
+   1.36 were fine). That is a factor 2.2 over the baseline (1.31 and 1.43) and far outside the earlier range (1.15 to 1.52), so it is not
+   noise.
+2. Cause (Rule 7: the phase caused it). The block product `x *ᵥ A` (`CsrMatrix.blockVecMatMul`) passed `Tensor.replicate 0`, of
+   a tensor of small tensors, as the start `dst` of `Tensor.Ragged.scatterAddBlockMatVec`; before, `blockScatterKernel` filled the output
+   with `ArrayType.replicate _ 0` itself. `Tensor.replicate` of small tensors is the generic block fill
+   (`ArrayType.ofFnBlocks` with a closure per scalar), which costs about as much as the product. The IR of the loops was
+   unchanged and the IR tests had nothing to say about the fill; the scalar products (`csr_vecmat`, which pass a scalar
+   `Tensor.replicate 0`, one `ArrayType.replicate`) were not slower. Checked by replacing the start by one fill of the flat scalars and
+   timing: 74 ms and 77 ms in the first line, 34 ms and 41 ms in the gated run after the fix (baseline 31 ms and 35 ms).
+3. Fix, in the code and not in a budget: `blockVecMatMul` starts from `Tensor.ofFlat (Tensor.replicate (0 : R))`, the zero fill of
+   the flat scalars with the storage shared (`Sparse/LinAlg.lean`); the law of the entries of that start is
+   `Tensor.Lemmas.getElem_ofFlat_replicate_zero` (`SmallTensor/ConvertLemmas.lean`); `Lemmas.entry_blockVecMatMul` uses it in place of
+   `getElem_replicate`, and the example of `Tests/Sparse/BlockProduct.lean` states the new form. The loops did not change. The IR
+   tests `Tests.IR.BlockProductIR` and `SparseProductIR` pass with unchanged assertions.
+4. Second gated run of all four on the fixed code. `spmv`, `select`, `access`: within their limits. `bsrmv` (10:53): the vecmat rows
+   at 1.42 and 1.70 (i64 over 1.5, load_max 3.52); Rule 7, rerun once (11:42): 1.24 and 1.41, all four within their limits. The i64 row
+   moves with the C loop between runs (C at 25.5 ms in the over-limit run, 27.9 ms in the rerun; baseline 24.7 ms); the rerun is
+   within the earlier range (1.27 to 1.52), so no budget was raised and nothing is re-baselined. No `#### Budgets re-baselined`
+   section is needed in this phase.
+
+**Rule 6 statements.**
+
+* **No kernel is slower beyond the run-to-run spread.** Every ratio of the last lines is inside the range of the earlier gated lines of
+  its record (table); the ones nearest the top of their range are `csr_diagonal_laplace5_i32` (2.09 in 1.83 to 2.24) and
+  `bsr3_vecmat_laplace5_i64` (1.41 in 1.27 to 1.52). The machine was slower in the second round of runs than at the baseline (the C loops
+  of `select` are 19% to 37% slower and those of `access` 28% to 53%, those of `spmv` between 6% faster and 22% slower), and the Lean times
+  moved with them (Lean/baseline between 0.98 and 1.36 per kernel, C/baseline between 0.94 and 1.53), which is why the ratios are
+  compared and not the times. The Lean/baseline time of the kernels
+  that moved loops unchanged (`csr_matvec_*`, `csr_vecmat_*` `laplace5`) is 0.98 to 1.07 with the C loop at 0.94 to 0.98: within
+  the spread. The two runs of the phase's code differ in the ratio by 0.00 to 0.18 per kernel, except `csr_elem_matvec` (0.42, 2.97 and 2.55
+  against the range 2.43 to 3.09) and the `bsrmv` vecmat pair explained above.
+* **The 32-bit tables are no slower than the 64-bit ones.** Lean time of `_i32` over `_i64` in the last lines: `spmv` 0.86, 0.88, 0.92,
+  0.94; `bsrmv` 0.97 and 0.80; `select` 0.97, 0.94, 0.97; `access` `csr_get_random` 0.92, `spvec_get_random` 0.89, `csr_matvec` 1.03,
+  `csr_elem_matvec` 1.08. The two exceptions are not new: `csr_elem_matvec` (the `for_all` loop of element accesses, which this phase
+  did not change) was 1.10 at the baseline and 1.09 in the first run, and `csr_matvec` (n = 4096, 4 ns per entry) was 0.92 at the baseline,
+  1.01 and 1.03 in the two runs, 1 to 3% above equal, inside the spread of that benchmark (the ratio range of `csr_matvec_i32` over the
+  record is 1.08 to 1.34 and of `_i64` 1.24 to 1.38).
+
 ### Rule 2 table: renames, signature changes and deletions
 
 | old name and type | new name and type |
@@ -887,7 +986,7 @@ Rule 7: the first `bsrmv` run (2026-11-21T07:39Z, gated, load_max 3.51) had `bsr
 | `CompressedLayout.Internal.scatterProductKernel {nOuter nInner nnz} (sp) (hp) (sx) (hx) (hb) (vals : Tensor R (Fin nnz)) (x : Tensor R (Fin nOuter)) : Option (Tensor R (Fin nInner))`, `[Zero R] [Add R] [Mul R]`, from `ArrayType.replicate nInner 0` | `Tensor.Ragged.Internal.scatterAddScaledKernel {nSegments nValues n} (hfit : SegmentFit nSegments n nValues) (sp) (hp) (sx) (hx) (hb) (vals : Tensor R (Fin nValues)) (scale : Tensor R (Fin nSegments)) (dst : Tensor R (Fin n)) : Tensor R (Fin n)`, `[Add R] [Mul R]`, from `dst.data`; the fit is a hypothesis (see Settled details) |
 | `CompressedLayout.Internal.getElem_scatterProductKernel (L) (sp) (hp) (sx) (hx) (hlp) (hlx) (hb) (x) (hy : scatterProductKernel … L.values x = some y) (n) : y[n] = L.foldInner n 0 fun acc o v => acc + v * x[o]` | `Tensor.Ragged.Internal.getElem_scatterAddScaledKernel (hfit) (o : Offsets nSegments nValues) (values) (map) (sp) (hp) (sx) (hx) (hlp : … = o.table) (hlx : … = map.table) (hb) (scale) (dst) (i) : (scatterAddScaledKernel hfit … values scale dst)[i] = Fin.foldl nSegments (fun acc s => o.foldSegment s acc fun acc' k => if map.get k = i then acc' + values[k] * scale[s] else acc') dst[i]` |
 | `CompressedLayout.Internal.scatterProductFormula (L) (x)`, `getElem_scatterProductFormula`, `scatterProductArray (L) (x) (sp) (hp) (sx) (hx) (hlx)`, `scatterProductArray_eq`, `scatterProductInner (L) (x) (sp) (hp) (hlp)`, `scatterProductInner_eq`, `scatterProduct (L) (x)`, `scatterProduct_eq`, `getElem_scatterProduct` | `Tensor.Ragged.Internal.scatterAddScaledFormula`, `getElem_scatterAddScaledFormula`, `scatterAddScaledArray`, `scatterAddScaledArray_eq`, `scatterAddScaledInner`, `scatterAddScaledInner_eq`, `scatterAddScaled`, `scatterAddScaled_eq`, `getElem_scatterAddScaled`, each on `(offsets : Offsets nSegments nValues) (values : Tensor R (Fin nValues)) (map : LookupMap nValues n) (scale : Tensor R (Fin nSegments)) (dst : Tensor R (Fin n))` in place of `(L) (x)`; the formula is `Fin.foldl nSegments (fun acc s => offsets.foldSegment s acc fun acc' k => if map.get k = i then acc' + values[k] * scale[s] else acc') dst[i]` at each `i` |
-| `Tensor.Ragged.Internal.SegmentFit` (renamed in this step from `SegmentGatherDotFit`, see the `SegmentProductFit` row above) | the same definition, shared by `segmentGatherDotKernel` and `scatterAddScaledKernel` |
+| `Tensor.Ragged.Internal.SegmentGatherDotFit (nSegments n nValues : Nat) : Prop` (the name of the previous row, `CompressedLayout.Internal.SegmentProductFit`) | `Tensor.Ragged.Internal.SegmentFit (nSegments n nValues : Nat) : Prop`, the same conjuncts, shared by `segmentGatherDotKernel` and `scatterAddScaledKernel` |
 | (new) | `Tensor.Ragged.segmentGatherRowsDot [Zero R] [Add R] [Mul R] (xs : Ragged R nSegments nValues) (map : LookupMap nValues n) (B : R^[n, w]) : R^[nSegments, w]`, `@[inline]`, one call of `Tensor.Ragged.Internal.segmentGatherRowsDot xs.offsets xs.values map (B.reindex rfl)`, reindexed back (`Tensor/Indirect.lean`) |
 | (new) | `Tensor.Ragged.scatterAddScaledRows [Add R] [Mul R] (xs : Ragged R nSegments nValues) (map : LookupMap nValues n) (scale : R^[nSegments, w]) (dst : R^[n, w]) : R^[n, w]`, `@[inline]`, one call of `Tensor.Ragged.Internal.scatterAddScaledRows xs.offsets xs.values map (scale.reindex rfl) (dst.reindex rfl)` (`Tensor/Indirect.lean`) |
 | (new) | `Tensor.Lemmas.Ragged.getElem_segmentGatherRowsDot [NonUnitalNonAssocSemiring R] (xs) (map) (B) (s) (l) : (xs.segmentGatherRowsDot map B)[s, l] = ∑ k : Fin nValues with xs.offsets.segmentOf k = s, xs.values[k] * B[map.get k, l]`; `getElem_scatterAddScaledRows [AddCommMonoid R] [Mul R] (xs) (map) (scale) (dst) (i) (l) : (xs.scatterAddScaledRows map scale dst)[i, l] = dst[i, l] + ∑ k : Fin nValues with map.get k = i, xs.values[k] * scale[xs.offsets.segmentOf k, l]`; `getElem_segmentGatherRowsDot_eq_foldSegment [Zero R] [Add R] [Mul R] : … = xs.offsets.foldSegment s 0 fun acc k => acc + xs.values[k] * B[map.get k, l]`; `getElem_scatterAddScaledRows_eq_foldl [Add R] [Mul R] : … = Fin.foldl nSegments (fun acc s => xs.offsets.foldSegment s acc fun acc' k => if map.get k = i then acc' + xs.values[k] * scale[s, l] else acc') (dst[i, l])` (`Tensor/IndirectLemmas.lean`) |
@@ -992,6 +1091,9 @@ Rule 7: the first `bsrmv` run (2026-11-21T07:39Z, gated, load_max 3.51) had `bsr
 | `Tests/Tensor/CompressedSegmentLoop.lean`: examples on `CompressedPattern.Internal.segmentWalk`, `segmentWalkSegment`, `segmentLoop_eq_foldl` (on `p : CompressedPattern`, `p.start o`, `p.stop o`), `segmentProductLoop`, `succ_lt_size_pointers`, `toNat_toUSize_stop_le` | the same examples on `Tensor.Offsets.Internal.segmentWalk`, `segmentWalkSegment`, `segmentLoop_eq_foldl (o : Tensor.Offsets …)` (`o.start s`, `o.finish s`), `Tensor.Ragged.Internal.segmentGatherDotLoop`, `succ_lt_size_table`, `toNat_toUSize_finish_le`; the file is renamed `Tests/Tensor/OffsetsWalk.lean` (namespace `NumLean.Tests.OffsetsWalk`, `Tests.lean` updated) and imports `NumLean.Tensor` in place of `NumLean.Sparse` |
 | `Tests/Tensor/CompressedKernelsRun.lean`: `p.outer k`, `p.indices[k]`, `unsafeWithStorage p.pointers`, `positionsFormula ⟨p.pointers, p.pointersValid, p.getElem_pointers_last⟩ p.indices …` | `p.pointers.segmentOf k`, `p.indices.table[k]`, `unsafeWithStorage p.pointers.table`, `positionsFormula p.pointers p.indices.table …`; the checks are unchanged |
 | (new) | `Tests/Tensor/RaggedProducts.lean`: section `The sum laws` (the five scalar and row operations applied at `ℝ` as `example`s, and run at `UInt64` on all nine pairs of widths against the sum over `segmentOf` and over the hits of a target) and `segmentFoldAgrees` (`segmentFold` against its fold at `Float64`, three widths); `Tests/SmallTensor/RaggedBlock.lean`: the same for the two block operations at `h(3, 3)` and `h(2, 3)` (at `Float64` on small integers, whose sums are exact, as `SmallTensor` has no `UInt64` operations) |
+| `Tests.IR.BlockProductIR`/`SparseProductIR` probes `segmentProductProbe`, `scatterProductProbe`, `rowMatrixProbe`, `scatterMatrixProbe`, `blockProductProbe`, `blockScatterProbe` | the probes of the old kernels (`CompressedLayout.Internal.segmentProduct`, …) | `segmentGatherDotProbe`, `scatterAddScaledProbe`, `segmentGatherRowsDotProbe`, `scatterAddScaledRowsProbe`, `segmentGatherBlockMatVecProbe`, `scatterAddBlockMatVecProbe`: the same probe shapes on the new operations; the assertions are those of the old probes with the declaration names renamed (one added allowance, see the exit checks) |
+| `CompressedPattern.Internal.toUSize_uget_pointers_zero` (private, `Tensor/Internal/Compressed/SegmentLoop.lean`) | `private theorem toUSize_uget_pointers_zero (p) (hlp : … = p.pointers) …` | `private theorem toUSize_uget_table_zero (o) (hlp : … = o.table) …` (`Tensor/Internal/Offsets/Walk.lean`) |
+| (new, step 20) | `Tensor.Lemmas.getElem_ofFlat_replicate_zero [Zero R] (i : I) : (Tensor.ofFlat (X := SmallTensor R s) (I := I) (Tensor.replicate (0 : R) : Tensor R (Fin (nI * s.numel))))[i] = 0` (`SmallTensor/ConvertLemmas.lean`): the zero start of `CsrMatrix.blockVecMatMul`, see Settled details |
 
 ### Public statements of `Sparse/` that changed form
 
@@ -1032,10 +1134,25 @@ Rule 7: the first `bsrmv` run (2026-11-21T07:39Z, gated, load_max 3.51) had `bsr
 | `CsrMatrix.Lemmas.getElem_ofCoo`, `CscMatrix.Lemmas.getElem_ofCoo` | `∑ k with x.indices[k] = (toFin (i, j)).1, x.values[k]` | `∑ k with x.indices.table[k] = (toFin (i, j)).1, x.values[k]` |
 | `CsrMatrix.Lemmas.submatrix?_eq_some`, `CscMatrix.Lemmas.submatrix?_eq_some` | `A.submatrix? rows cols = some (A.submatrix ⟨k, rows, hr, hrb⟩ ⟨l, cols, hc, hcb⟩)` | `… = some (A.submatrix ⟨k, ⟨rows, hrb⟩, hr⟩ ⟨l, ⟨cols, hcb⟩, hc⟩)` (the patterns hold `indices : Tensor.LookupMap`; the hypotheses are unchanged) |
 | `CsrMatrix.Lemmas.scalarEntries_lt` (`Sparse/LinAlg.lean`) | `… (A.pattern.toLinear.indices[e.divNat] % nJ) … (A.pattern.toLinear.indices[e.divNat] / nJ) … < nI * m * (nJ * n)` | `… (A.pattern.toLinear.indices.table[e.divNat] % nJ) … (A.pattern.toLinear.indices.table[e.divNat] / nJ) … < nI * m * (nJ * n)` |
-| `CsrMatrix.matVecMul`, `vecMatMul`, `matMul`, `blockMatVecMul`, `blockVecMatMul`, `CscMatrix.matVecMul`, `vecMatMul`, `matMul` (`Sparse/LinAlg.lean`) | defined as `Tensor.ofFn` of `A.layout.foldSegment`/`foldInner`, run by `…Impl` through `@[csimp]` | one call of `Tensor.Ragged.segmentGatherDot`, `scatterAddScaled`, `segmentGatherRowsDot`, `scatterAddScaledRows`, `segmentGatherBlockMatVec`, `scatterAddBlockMatVec` on `A.layout.toRagged`, `@[inline]`; the signatures and the `VMul` instances are unchanged |
+| `CsrMatrix.matVecMul`, `vecMatMul`, `matMul`, `blockMatVecMul`, `blockVecMatMul`, `CscMatrix.matVecMul`, `vecMatMul`, `matMul` (`Sparse/LinAlg.lean`) | defined as `Tensor.ofFn` of `A.layout.foldSegment`/`foldInner`, run by `matVecMulImpl`, `vecMatMulImpl`, `matMulImpl` (CSR and CSC), `blockMatVecMulImpl`, `blockVecMatMulImpl` through the `@[csimp]` lemmas `Lemmas.matVecMul_eq_matVecMulImpl`, `vecMatMul_eq_vecMatMulImpl`, `matMul_eq_matMulImpl`, `blockMatVecMul_eq_blockMatVecMulImpl`, `blockVecMatMul_eq_blockVecMatMulImpl` | one call of `Tensor.Ragged.segmentGatherDot`, `scatterAddScaled`, `segmentGatherRowsDot`, `scatterAddScaledRows`, `segmentGatherBlockMatVec`, `scatterAddBlockMatVec` on `A.layout.toRagged`, `@[inline]`; the signatures and the `VMul` instances are unchanged; the five `…Impl` definitions and their five `@[csimp]` lemmas are deleted |
 | The sums `getElem_matVecMul`, `getElem_vecMatMul`, `getElem_matMul` (CSR and CSC), `getElem_blockMatVecMul`, `getElem_blockVecMatMul`, the folds `getElem_…_eq_foldSegment`, `…_eq_foldInner`, the dense forms `toDense_matVecMul`, `vecMatMul_toDense`, `toDense_matMul`, and the expansion laws (`Sparse/LinAlgLemmas.lean`); `Sparse/Bridge/Matrix.lean`, `Sparse/Bridge/PosDef.lean` | — | unchanged: every statement keeps its form; only the proofs changed (the entries are the fold laws of the segmented operations read on the layout, `Sparse/Internal/Product/FoldLaws.lean` and `Sparse/Internal/BlockProduct/FoldLaws.lean` give the sums). The bridges compile unchanged. |
 
-### Settled details
+### Closed gap entries and settled details
+
+#### Closed gap entries
+
+The entries of `ai/notes/sparse_merge_gaps.md` that this phase closes, with the final names (the gaps file itself is updated in the
+documentation phase). Where the final form differs from the proposal of the entry, the difference is stated.
+
+| gap entry | closed by | difference from the proposal of the entry |
+|---|---|---|
+| A segmented reduction with a gathered operand (the CSR product) | `Tensor.Ragged.segmentGatherDot (xs : Ragged R nSegments nValues) (map : LookupMap nValues n) (x : R^[n]) : R^[nSegments]` (`Tensor/Indirect.lean`); kernel `Tensor.Ragged.Internal.segmentGatherDotKernel`, loops `segmentGatherDotLoop`, `segmentDotLoop`, dispatch `segmentGatherDot` with `segmentGatherDotFormula`, fit `SegmentFit` (`Tensor/Internal/Ragged/DotKernels.lean`, `DotKernelsSpec.lean`, `DotDispatch.lean`); laws `Tensor.Lemmas.Ragged.getElem_segmentGatherDot` (the segment sum), `getElem_segmentGatherDot_eq_foldSegment` (`Tensor/IndirectLemmas.lean`). `CsrMatrix.matVecMul` and `CscMatrix.vecMatMul` are one call of it. | No `Ragged.segmentFoldIdx` and no `segmentFold_eq_segmentFoldIdx`: the fold of a segment that also gets the position is `Tensor.Offsets.foldSegment (o) (s) (init) (f : Y → Fin nValues → Y)`, which `segmentFold` is written with. The index table is a `LookupMap nValues n` (its bound is `map.bounded`), not an `IndexArray` with a hypothesis `h : idx.Bounded n`; the offsets are those of the `Ragged`. The headline law is the sum over the positions of the segment, the fold law follows. |
+| A segmented block product with a gathered operand (the BSR product) | `Tensor.Ragged.segmentGatherBlockMatVec (xs : Ragged R^⟦m, n⟧ nSegments nValues) (map) (x : R^⟦n⟧^[nx]) : R^⟦m⟧^[nSegments]` (`SmallTensor/Ragged.lean`); kernel, loops and dispatch in `SmallTensor/Internal/Ragged/BlockKernels.lean`, `BlockKernelsSpec.lean`, `BlockDispatch.lean`; laws `getElem_segmentGatherBlockMatVec` (at a commutative ring), `…_eq_foldSegment` (`SmallTensor/RaggedLemmas.lean`). `CsrMatrix.blockMatVecMul` is one call of it. | In `SmallTensor/`, not `Tensor/`: the blocks are `SmallTensor`s and `Tensor/` cannot import `SmallTensor/` (Settled details). |
+| The products with a dense matrix: the row-block forms of the two kernels above | `Tensor.Ragged.segmentGatherRowsDot` and `Tensor.Ragged.scatterAddScaledRows` (`Tensor/Indirect.lean`); kernels `segmentGatherRowsKernel`, `scatterAddScaledRowsKernel`, with `SegmentRowsFit`, in `Tensor/Internal/Ragged/RowsKernels.lean`, `RowsKernelsSpec.lean`, `RowsDispatch.lean`; laws `getElem_segmentGatherRowsDot`, `getElem_scatterAddScaledRows` and their fold forms. `CsrMatrix.matMul` and `CscMatrix.matMul` are one call each. | The dense operands `R^[n, w]` are read as `R^[n * w]` with `Tensor.reindex` in the tier-1 definition, so the kernels have one width parameter and no matrix type. |
+| A scatter-add through an index table: the scaled segment forms (the column-oriented products of a compressed matrix) | `Tensor.Ragged.scatterAddScaled (xs) (map) (scale : R^[nSegments]) (dst : R^[n]) : R^[n]` (`Tensor/Indirect.lean`; kernel `scatterAddScaledKernel` in `Tensor/Internal/Ragged/ScatterKernels.lean`, `ScatterKernelsSpec.lean`, `ScatterDispatch.lean`); the row and block forms `scatterAddScaledRows` and `SmallTensor`'s `Tensor.Ragged.scatterAddBlockMatVec` (`SmallTensor/Internal/Ragged/BlockScatterKernels.lean`, `BlockScatterKernelsSpec.lean`, `BlockScatterDispatch.lean`); laws `getElem_scatterAddScaled`, `getElem_scatterAddBlockMatVec` (sums) and their `…_eq_foldl`. `CsrMatrix.vecMatMul`, `CscMatrix.matVecMul` and `blockVecMatMul` are one call each. | The kernels start from `dst` and take the fit as a hypothesis (the dispatch tests it), so an exclusive `dst` is updated in place; the products pass a zero tensor as `dst`. The entry's unscaled scatter (`TensorScatterAddOps`, `ArrayType.scatterAddBlocks`, `CooTensor`'s repeated positions) was closed in Phase 1/2 and is not touched. |
+| Runs of equal keys: the `segmentFold` part | `Tensor.Ragged.segmentFold (xs : Ragged X nSegments nValues) (init : Y) (f : Y → X → Y) : Y^[nSegments]` (`Tensor/Indirect.lean`, `@[specialize]`), `Tensor.Offsets.foldSegment` (`Tensor/Lookup.lean`); laws `Tensor.Lemmas.Ragged.getElem_segmentFold_add_eq_sum` (the segment sum), `getElem_segmentFold` (the fold in segment order, accumulator on the left), `Tensor.Lemmas.Offsets.foldSegment_add_eq_sum`, `foldSegment_add_eq_add_sum` (`Tensor/LookupLemmas.lean`). | `segmentFold` has no kernel of its own and no list form of the law (`(List.ofFn (xs.segment s)[·]).foldl f init`): it is `Tensor.ofFn` of `foldSegment`, and its law is stated on `foldSegment`. The `Runs` part of the entry (`Tensor/Internal/Runs/`) is not changed by this phase. |
+
+#### Settled details
 
 * `CompressedLayout` keeps `pattern` and `values` as two fields, because patterns are shared between layouts (`addSamePattern`, the `DecidableEq` of patterns, conversions that keep the pattern). It shares `Offsets` and `LookupMap` through its pattern, and `CompressedLayout.toRagged` is its view as a ragged tensor.
 * `Ragged.segmentFold` has no separate kernel. At run time it is `Tensor.ofFn` of `Offsets.foldSegment`: two offset reads per segment and one loop over the values of the segment (decision 3 accepts the reads). No sparse kernel is a plain fold, and the fused segmented reductions with a gathered operand of the next steps are its specialisations.
@@ -1045,19 +1162,25 @@ Rule 7: the first `bsrmv` run (2026-11-21T07:39Z, gated, load_max 3.51) had `bsr
 * The block forms of the segmented reductions are operations on `Tensor.Ragged` but live in `SmallTensor/` (`SmallTensor/Ragged.lean`, `RaggedLemmas.lean`, the kernels in `SmallTensor/Internal/Ragged/`): their values are `SmallTensor`s, and `SmallTensor/` imports `Tensor/`, so `Tensor/` cannot import `SmallTensor/` (rule 9 of the code-structure skill). No existing grouped `SmallTensor/` file fits: `LinAlg.lean` holds the operations on one small tensor and `Convert.lean` the conversions, so the products of ragged tensors of small matrices are a topic of their own. Since `SmallTensor/` may import `Tensor/Indirect.lean`, the internal functions of the block forms take the `Ragged` structure, unlike those of `Tensor/Internal/Ragged/`. The laws are in `Tensor.Lemmas.Ragged`, with those of the other segmented reductions.
 * The block scatter kernel (`blockScatterKernel`) takes its fit as a hypothesis and starts from `dst.data`; its dispatch (`scatterAddBlockMatVecArray`) tests the fit before the call, for the reason of `scatterAddScaledKernel` (a kernel that returns `none` keeps `dst` alive for the fallback and the update copies). `Tests/SmallTensor/RaggedBlock.lean` checks that an exclusive `dst` keeps its data at each width of the offsets and the table.
 
-### Exit checks (Phase 3, step 19)
+* The zero start of `CsrMatrix.blockVecMatMul` is `Tensor.ofFlat (Tensor.replicate (0 : R))`, not `Tensor.replicate 0` of small tensors: the generic `Tensor.replicate` of a tensor whose entries are small tensors is a block fill (`ArrayType.ofFnBlocks`, a closure call per scalar), which cost as much as the whole product (gated `bsr3_vecmat_laplace5` at 2.8 against 1.4 after the move of the kernel, see "Benchmarks on the phase's code"). The scalar products pass a scalar `Tensor.replicate 0`, which is one `ArrayType.replicate`. The entries of the flat start are the zero small tensor (`Tensor.Lemmas.getElem_ofFlat_replicate_zero`, `SmallTensor/ConvertLemmas.lean`, from `get_getElem_eq_array_get`). The block fill itself was not changed: a faster `HasFlatRepr.replicate` for a small tensor that is not known to be zero is a separate change of `SmallTensor/`. Any product of the segmented block operations that starts from a zero tensor of small tensors should use the flat form.
+
+### Exit checks
+
+Run in step 20 on the final code of the phase (the fix of `blockVecMatMul` included), 2026-11-21; the earlier run of step 19 is in the same rows where it differs.
 
 | check | result |
 |---|---|
-| `lake build NumLeanAll Tests` | builds, no warning |
-| `lake test` | exit 0, `tests done!` (run twice, the second time on the final sources) |
-| `lake build indirectBenchmark bucketBenchmark sparseBenchmark sparseIndexBench` | builds |
-| `scripts/lint-layout.sh` | exit 0; `scripts/lint-layout.sh --agents` reproduces `AGENTS.md` |
-| `scripts/fix-imports.sh` | changes nothing |
-| `python3 -I scripts/check_trusted.py` | passes (exit 0), no new trusted code |
+| `lake build NumLeanAll Tests` | builds, no warning (step 19 and again in step 20 after the fix) |
+| `lake test` | exit 0, `tests done!` (step 19 twice; step 20 once more after the fix) |
+| `lake build indirectBenchmark bucketBenchmark sparseBenchmark sparseIndexBench` | builds (`sparseBenchmark` and `sparseIndexBench` rebuilt in step 20 for the gated runs) |
+| `scripts/lint-layout.sh` | exit 0; `scripts/lint-layout.sh --agents` reproduces `AGENTS.md` (step 20 again) |
+| `scripts/fix-imports.sh` | changes nothing (step 20 again) |
+| `python3 -I scripts/check_trusted.py` | passes (exit 0), no new trusted code (step 20 again) |
 | `git grep -nE 'Phase [0-9]|index_storage_plan' -- NumLean Tests Benchmarks scripts` | empty |
 | `git grep` of the names deleted in this phase (`pointerOffsets`, `indexMap`, `positionMap`, `SegmentLoop`, `segmentProduct`, `scatterProduct`, `rowMatrix`, `scatterMatrix`, `blockProduct…`, `blockScatter…`, the `…Impl` products, `pointersValid`, `CompressedPattern.Valid`, `ofValid` of the pattern, `.innerIndex`, `pattern.outer`, `valid_ofLinear`, `toNat_toUSize_stop_le`, `succ_lt_size_pointers`, …) over `ai/skills NumLean Tests Benchmarks` | empty (`ai/skills/code-structure/SKILL.md` names none of them) |
 | code-structure rubric, rule 14 (script over `Tensor.Offsets`, `LookupMap`, `Ragged`, `CompressedPattern`, `CompressedLayout`, `SparseVector(.Pattern)`, `CooTensor`, `CsrMatrix`, `CscMatrix`) | only structure fields; the three `SmallTensor` theorems it lists are from Phase 2 |
 | rubric, rule 4 (module docstrings) | `lint-layout.sh` section 5: none missing |
 | IR tests, `git diff Tests/IR/` | declaration names changed inside the assertion calls and the probes' bodies; no list of `assertIRLacks`/`assertIRHas`/`assertHotPath`/`checkNestedDispatch` was weakened. One allowance was added: `sizeCalls := [Nat.add, Nat.mul]` for the dense-scatter probes (`scatterAddScaledRowsProbe`, `cscMatMulProbe`), because the products now pass `Tensor.replicate 0` as the start `dst` and its size `nInner * 3` is computed once in the caller (before, the kernel allocated its own zeros); the loops and the dispatch are asserted as before |
-| gated benchmarks `spmv`, `bsrmv`, `select`, `access` (Rule 7) | not run in this step |
+| gated benchmarks `spmv`, `bsrmv`, `select`, `access` (Rule 7) | all four within their limits, the last line of each record `gated: true`, `ok: true` ("Benchmarks on the phase's code"). The first run of `bsrmv` was over the limit by a factor 2 (the phase caused it: the zero start of `blockVecMatMul`), fixed in the code; one rerun of `bsrmv` after the fix, within its limits; no limit re-baselined, no `#### Budgets re-baselined` section |
+| IR assertions unchanged (`Tests/IR/`, `lake build Tests`) | the IR tests build with the lists of `assertIRLacks`/`assertIRHas`/`assertHotPath`/`checkNestedDispatch` of the baseline, the one allowance of step 19 apart (`sizeCalls := [Nat.add, Nat.mul]` for the two dense-scatter probes); the fix of step 20 changed no IR test |
+| Rule 2 table and the table of changed `Sparse/` statements against the code | a script checked every name of the "new" column of both tables against the declarations of the tree (the only names not found are file names, namespaces and the deleted names the row says are deleted); every name of the "old" column exists at commit `7ffa5f9e`; every declaration that exists at `7ffa5f9e` and not now (123 names, by last component) is named in the record, the six IR probes and the private `toUSize_uget_pointers_zero` through rows added in step 20; every public declaration of `Sparse/*.lean` that disappeared or changed its header is in the changed-form table (the five `…Impl` products and their `@[csimp]` lemmas were added by name). Rows added in step 20: the IR probes, the private walk lemma, `SegmentGatherDotFit` → `SegmentFit` with its old name, `getElem_ofFlat_replicate_zero` |

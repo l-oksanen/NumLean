@@ -63,7 +63,7 @@ example : CsrMatrix.blockMatVecMul A x =
   unfold CsrMatrix.blockMatVecMul; rfl
 example : CsrMatrix.blockVecMatMul y A =
     (A.layout.toRagged.scatterAddBlockMatVec A.pattern.indices (y.reindex (J := Fin 5) rfl)
-      (Tensor.replicate 0)).reindex rfl := by
+      (Tensor.ofFlat (X := SmallTensor Float64 h(3)) (I := Fin 4) (Tensor.replicate (0 : Float64)))).reindex rfl := by
   unfold CsrMatrix.blockVecMatMul; rfl
 
 end Segmented

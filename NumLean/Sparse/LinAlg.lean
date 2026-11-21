@@ -251,12 +251,14 @@ over all columns is `Lemmas.getElem_blockMatVecMul`, this order `Lemmas.getElem_
 blocks `v` of the column `j`, in increasing stored position, from `0`, with the accumulator on the left. The scalar
 products are `v[a, b] * x[i][a]`: the stored scalar is on the left, as in `blockMatVecMul`. It is the scatter-add of the
 transposed block products, each with the block of `x` at its row, into a zero tensor
-(`Tensor.Ragged.scatterAddBlockMatVec`); as for `blockMatVecMul`, it is inlined into the caller: call the product at a
-literal shape. The sum over all rows is `Lemmas.getElem_blockVecMatMul`, this order
+(`Tensor.Ragged.scatterAddBlockMatVec`). The zero tensor is one fill of the flat scalars (`Tensor.ofFlat` of
+`Tensor.replicate 0`, `Tensor.Lemmas.getElem_ofFlat_replicate_zero`): `Tensor.replicate 0` of small tensors fills block
+by block, which costs as much as the product. As for `blockMatVecMul`, it is inlined into the caller: call the product
+at a literal shape. The sum over all rows is `Lemmas.getElem_blockVecMatMul`, this order
 `Lemmas.getElem_blockVecMatMul_eq_foldInner`. -/
 @[inline] def blockVecMatMul (x : R^⟦m⟧^[I]) (A : CsrMatrix R^⟦m, n⟧ I J) : R^⟦n⟧^[J] :=
   (A.layout.toRagged.scatterAddBlockMatVec A.pattern.indices (x.reindex (J := Fin nI) rfl)
-    (Tensor.replicate 0)).reindex rfl
+    (Tensor.ofFlat (X := R^⟦n⟧) (I := Fin nJ) (Tensor.replicate (0 : R)))).reindex rfl
 
 instance : VMul (CsrMatrix R^⟦m, n⟧ I J) (R^⟦n⟧^[J])
     (R^⟦m⟧^[I]) := ⟨blockMatVecMul⟩

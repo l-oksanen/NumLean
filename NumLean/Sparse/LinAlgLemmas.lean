@@ -331,7 +331,7 @@ private theorem entry_blockVecMatMul (x : R^⟦m⟧^[I]) (A : CsrMatrix R^⟦m, 
       acc + (SmallTensor.transpose v).matVecMul x[(fromFin i : I)] := by
   show (blockVecMatMul x A)[j] = _
   rw [blockVecMatMul, Tensor.Lemmas.getElem_reindex_of_fin,
-    Tensor.Lemmas.Ragged.getElem_scatterAddBlockMatVec_eq_foldl, Tensor.Lemmas.getElem_replicate]
+    Tensor.Lemmas.Ragged.getElem_scatterAddBlockMatVec_eq_foldl, Tensor.Lemmas.getElem_ofFlat_replicate_zero]
   simp only [Tensor.Lemmas.getElem_reindex_to_fin]
   rfl
 
