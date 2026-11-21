@@ -139,8 +139,11 @@ def elabAt (stx : Syntax) (ty : Lean.Expr) : TermElabM Lean.Expr := do
 
 /-- A precision: its constructor of `Prec`, its scalar type, and its tag in the names. -/
 structure PrecInfo where
+  /-- The constructor of `Prec`. -/
   prec : Name
+  /-- The scalar type. -/
   real : Name
+  /-- `32` or `64`, in the names of the declarations. -/
   tag : String
 
 /-- The two precisions. -/

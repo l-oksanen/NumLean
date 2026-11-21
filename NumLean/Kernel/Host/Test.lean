@@ -51,10 +51,15 @@ namespace Host
 /-- **What a launch of a compiled kernel does**: run the semantics, or run the C with 32-bit or 64-bit integers,
 with its bounds tests or without them (`In`). -/
 inductive Verdict where
+  /-- The semantics runs: the C may not. -/
   | semantics
+  /-- The C with 32-bit integers and bounds tests. -/
   | i32
+  /-- The C with 32-bit integers, without bounds tests. -/
   | i32In
+  /-- The C with 64-bit integers and bounds tests. -/
   | i64
+  /-- The C with 64-bit integers, without bounds tests. -/
   | i64In
   deriving DecidableEq, Repr, Inhabited
 

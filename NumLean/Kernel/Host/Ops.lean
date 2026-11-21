@@ -46,22 +46,39 @@ open NumLean.Tensor NumLean.KernelLang.Ops
 `Ops/` launches. -/
 structure LibCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
+  /-- `y := a x + y` through two layouts of `r` axes (`Ops.axpyR`). -/
   axpyN : Family (fun r => (axpyN r).toKernel) R
+  /-- The update `op` through a layout of `r` axes (`Ops.scatterOp`: `scalR`, `axpySelfR`). -/
   scatterOpK : (op : Update.Op) → Family (fun r => (scatterOpK op r).toKernel) R
+  /-- The entry-wise product through two layouts of `r` axes (`Ops.mulR`). -/
   mulK : Family (fun r => (mulK r).toKernel) R
+  /-- The scatter through a layout of `r` axes (`Ops.scatterR`). -/
   scatterK : Family (fun r => (scatterK r).toKernel) R
+  /-- The fused scatter-add through a layout of `r` axes (`Ops.scatterAddR`). -/
   scatterAddK : Family (fun r => (scatterAddK r).toKernel) R
+  /-- The rank-one update through a layout of `r` axes (`Ops.gerR`). -/
   gerK : Family (fun r => (gerK r).toKernel) R
+  /-- `y := a * y` (`Ops.scalAll`). -/
   scalS : Code scalS.toKernel R
+  /-- A part put at its place (`placeT`). -/
   placeS : Code placeS.toKernel R
+  /-- The partial sums of a vector (`sumPartials`). -/
   sumLanes8 : Code sumLanes8 R
+  /-- The partial dot products of two vectors (`dotPartials`). -/
   dotLanes8 : Code dotLanes8 R
+  /-- The partial sums through a layout of `r` axes (`Ops.sumPartialsR`). -/
   sumLanesN8 : Family sumLanesN8 R
+  /-- The partial dot products through two layouts of `r` axes (`Ops.dotPartialsR`). -/
   dotLanesN8 : Family dotLanesN8 R
+  /-- The rows of a matrix-vector product through a layout of `r` axes (`Ops.gemvRows`). -/
   gemvLanesN8 : Family gemvLanesN8 R
+  /-- The entries a layout of `r` axes selects (`Layout.gather`). -/
   gatherK : Family (fun r => (gatherK r).toKernel) R
+  /-- The batched matrix product, entry by entry (`Ops.gemmNewR`). -/
   gemmBatch : Code gemmBatch.toKernel R
+  /-- A part taken out (`sliceT`). -/
   sliceK : Code sliceK.toKernel R
+  /-- The register-blocked matrix product (`Ops.gemmNewFast`, `Ops.gemmPart`). -/
   gemmRegStd : Code gemmRegStd R
 
 namespace Ops

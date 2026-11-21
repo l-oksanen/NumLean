@@ -72,8 +72,11 @@ target attribute of the C compiler (`Host.pushTarget`), and whether the CPU that
 (`Host.cpuSupports`; logically an unspecified constant, and the two builds compute the same). -/
 structure Wide (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
+  /-- The CPU that runs has the target. -/
   supported : Bool
+  /-- The C with 32-bit integers, compiled for the target. -/
   call32 : Call k R
+  /-- The C with 64-bit integers, compiled for the target. -/
   call64 : Call k R
 
 /-- **A kernel with its compiled code** for the host tensors of the scalar `R` (see the module documentation).
