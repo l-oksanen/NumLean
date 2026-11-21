@@ -24,7 +24,8 @@ still adds the entries `v, v + L, v + 2 L, …` in this order, from `0`.
 
 The program of a group (`Reduce.chunkBody`):
 
-1. a loop of the group over the `full` whole blocks; its step is the update of `acc` by every work item;
+1. a loop of the group over the whole blocks; its step is the update of `acc` by every work item (there are two
+   such loops, of which one runs: see below);
 2. one step for the block that is not whole: the work items whose entry exists (`tc`) run the update once more,
    and every work item stores its sum at `buf[v]`;
 3. the halving tree over the `L` sums in shared memory (`Reduce.levels`, of `Lib/Reduce.lean`), and the store of
@@ -38,9 +39,13 @@ The program of a group (`Reduce.chunkBody`):
 
 **A contiguous layout is read as consecutive memory.** The entry at the row-major position `e` of a layout over
 one axis is `x[offset + e * stride]`; with the stride a number of the launch, the C compiler cannot see that the
-entries of a block are consecutive. So the update is there in two forms (`Reduce.fastIf`): for one axis it is
-`if stride == 1 then acc := acc + x[offset + e] else acc := acc + x[offset + e * stride]`. The two branches do
-the same when the condition holds; the C compiler moves the test out of the loops.
+entries of a block are consecutive. So for one axis the loop over the whole blocks is there twice: a loop whose
+step reads `x[offset + e]`, which runs all the whole blocks when the stride is `1` and none otherwise
+(`Reduce.loopF`: its bound is `select(stride == 1, n, 0) / L`), followed by the general loop, whose step reads
+`x[offset + e * stride]` and which runs the blocks the first did not (`Reduce.loopG`). Exactly one of the two runs
+and they do the same when the stride is `1`, so the group computes what the general loop alone computes. No test
+is inside a loop. A contiguous layout of any rank is one axis with the stride `1` after the normalisation of the
+axes (`Axes.norm`). For another number of axes the first loop runs no block.
 
 A group stores the halving tree over the lane values `Reduce.laneSumF`, `Reduce.laneDotF`, `Reduce.rowLane` of
 `Lib/ReduceN.lean` with the stride `L` (`Lib/ReduceChunkLemmas.lean`): the value of `sumLanesN lg r` launched
@@ -78,10 +83,6 @@ def liftC1 {N : Nat} {bs : List Ty} (v : Var (List.replicate N Ty.int) .int) :
     Var (wsig (sigU (psC N) bs) [Ty.real] 1).params .int :=
   .there (.there (.there v))
 
-/-- The number of whole blocks of `2 ^ lg` among the entries, as the bound of the loop of the group. -/
-def fullU (lg N : Nat) (bs : List Ty) : Expr (usig (sigU (psC N) bs) 0) [] .int :=
-  .ibin .div (.param .here) (.litInt (2 ^ lg))
-
 /-- The number of whole blocks of `2 ^ lg` among the entries, as a step outside the loop sees it. -/
 def full0 (lg N : Nat) (bs : List Ty) {Γ : List Ty} : Expr (wsig (sigU (psC N) bs) [Ty.real] 0) Γ .int :=
   .ibin .div (.param (.there .here)) (.litInt (2 ^ lg))
@@ -112,17 +113,31 @@ def unitStride {S : Sig} {Γ : List Ty} (N B : Nat) (hB : B + 1 < N)
     (lift : Var (List.replicate N Ty.int) .int → Var S.params .int) : Expr S Γ .bool :=
   .icmp .eq (.param (lift (ivar N (B + 1) hB))) (.litInt 1)
 
-/-- **A statement with a second form for contiguous layouts.** For a launch over one axis (`r = 1`) the statement
-is `if c then fast else gen`, otherwise it is `gen`. It is used with `fast` and `gen` that do the same whenever
-`c` holds (`c`: the strides are `1`; `gen` reads `b[offset + e * stride]` and `fast` reads `b[offset + e]`), so
-it means `gen`; the two forms are there for the C compiler, which moves the test out of the loop and makes the
-loop over consecutive `e` of the form `fast` vector loads. A contiguous layout of any rank is one axis with the
-stride `1` after the normalisation of the axes (`Axes.norm`). -/
-def fastIf {S : Sig} {Γ : List Ty} (r : Nat) (c : r = 1 → Expr S Γ .bool) (fast : r = 1 → Stmt S Γ)
-    (gen : Stmt S Γ) : Stmt S Γ :=
-  if h : r = 1 then .ite (c h) (fast h) gen else gen
+/-- An integer parameter of a chunk kernel as the bound of the loop of the group sees it: behind the number of
+entries. -/
+def liftCU {N : Nat} {bs : List Ty} (v : Var (List.replicate N Ty.int) .int) :
+    Var (usig (sigU (psC N) bs) 0).params .int :=
+  .there v
 
-/-- **The step after the loop of the group**: the work items whose entry in the block that is not whole exists
+/-- **The number of blocks of the loop for contiguous layouts**: for a launch over one axis (`r = 1`), all the
+whole blocks of `L` among the `n` entries when the strides are `1` (`c`) and none otherwise:
+`select(c, n, 0) / L`; none for another number of axes. (The condition selects the dividend, not the quotient:
+the analysis of the loads follows a counter below a quotient of `n`, `Machine/InBounds.lean`.) -/
+def loopF {S : Sig} (r : Nat) (c : r = 1 → Expr S [] .bool) (n : Expr S [] .int) (L : Int) : Expr S [] .int :=
+  if h : r = 1 then .ibin .div (.select (c h) n (.litInt 0)) (.litInt L) else .litInt 0
+
+/-- **The number of blocks of the general loop**: the whole blocks that the loop for contiguous layouts does not
+run: for a launch over one axis, none when the strides are `1` and all of them otherwise:
+`select(c, 0, n) / L`; all of them, `n / L`, for another number of axes. -/
+def loopG {S : Sig} (r : Nat) (c : r = 1 → Expr S [] .bool) (n : Expr S [] .int) (L : Int) : Expr S [] .int :=
+  if h : r = 1 then .ibin .div (.select (c h) (.litInt 0) n) (.litInt L) else .ibin .div n (.litInt L)
+
+/-- The step of the loop for contiguous layouts: `fast` for a launch over one axis; for another number of axes
+the loop runs no block, and its step does nothing. -/
+def fastStmt {S : Sig} {Γ : List Ty} (r : Nat) (fast : r = 1 → Stmt S Γ) : Stmt S Γ :=
+  if h : r = 1 then fast h else .skip
+
+/-- **The step after the loops of the group**: the work items whose entry in the block that is not whole exists
 (`tc`) run the update once more (`sT`), and every work item stores its sum at `buf[v]`. The locals are
 `(acc, p, v)`. -/
 def chunkTail {ps bs : List Ty} (tc : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
@@ -130,68 +145,89 @@ def chunkTail {ps bs : List Ty} (tc : Expr (wsig (sigU ps bs) [Ty.real] 0) [.rea
     Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
   (Stmt.ite tc sT Stmt.skip).seq (Stmt.store .here (.var (.there (.there .here))) (.var .here))
 
-/-- **A lane program in the order of the host**: the loop of the group over the `full` whole blocks, whose step
-is the update `s1` of `acc`, run by every work item (`s1` sees the counter of the loop as its second parameter);
-the step `chunkTail tc sT` for the block that is not whole; the halving tree; the store of the group. The private
-variables are `(acc, p, v)` as in `Reduce.lanesBody` (`p` is not used), `acc` is `0` before the loop. -/
-def chunkBody (lg : Nat) (ps bs : List Ty) (full : Expr (usig (sigU ps bs) 0) [] .int)
-    (s1 : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
+/-- **A lane program in the order of the host**: two loops of the group over the whole blocks, of which one runs
+(`fullF` blocks with the step `sF`, then `fullG` blocks with the step `sG`: the update of `acc` by every work
+item, which sees the counter of the loop as its second parameter); the step `chunkTail tc sT` for the block that
+is not whole; the halving tree; the store of the group. The private variables are `(acc, p, v)` as in
+`Reduce.lanesBody` (`p` is not used), `acc` is `0` before the loops. -/
+def chunkBody (lg : Nat) (ps bs : List Ty) (fullF : Expr (usig (sigU ps bs) 0) [] .int)
+    (sF : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int]) (fullG : Expr (usig (sigU ps bs) 0) [] .int)
+    (sG : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
     (tc : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
     (sT : Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int]) :
     Prog (sigU ps bs) [Ty.real] 0 [.int] :=
   Prog.letMut (Expr.zeroOf Ty.int) (Prog.letMut (Expr.litNat 0)
-    ((Prog.forRange (.litInt 0) full (Prog.step s1)).seq
-      ((Prog.step (chunkTail tc sT)).seq
-        ((levels lg).seq ((Prog.step (lanesStepV ps bs)).seq Prog.skip)))))
+    ((Prog.forRange (.litInt 0) fullF (Prog.step sF)).seq
+      ((Prog.forRange (.litInt 0) fullG (Prog.step sG)).seq
+        ((Prog.step (chunkTail tc sT)).seq
+          ((levels lg).seq ((Prog.step (lanesStepV ps bs)).seq Prog.skip))))))
 
-/-- The update of the sum: `acc := acc + x[pos e]` for the entry at the row-major position `e` of a layout over
-`r` axes (`N = 3 r + 1` integers), in its two forms (`fastIf`). `x` is the first buffer of the kernel. -/
-def sumStmt {d : Nat} (r : Nat)
+/-- The update of the sum, the general form: `acc := acc + x[pos e]` for the entry at the row-major position `e`
+of a layout over `r` axes (`N = 3 r + 1` integers). `x` is the first buffer of the kernel. -/
+def sumGen {d : Nat} (r : Nat)
     (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
       Var (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d).params .int)
     (e : Expr (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] .int) :
     Stmt (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] :=
-  fastIf r (fun h => unitStride (3 * r + 1) (2 * r) (by omega) lift)
-    (fun h => .assign .here (.rbin .add (.var .here)
-      (.load (.there .here) (unitPos (3 * r + 1) (2 * r) (by omega) lift e))))
-    (.assign .here (.rbin .add (.var .here)
-      (.load (.there .here) (Expr.posAt r (3 * r + 1) 0 (2 * r) (by omega) (by omega) lift e))))
+  .assign .here (.rbin .add (.var .here)
+    (.load (.there .here) (Expr.posAt r (3 * r + 1) 0 (2 * r) (by omega) (by omega) lift e)))
 
-/-- The update of the dot product: `acc := fma(x[xpos e], y[ypos e], acc)` for the entry at the row-major position
-`e` of two layouts over `r` axes (`N = 4 r + 2` integers), in its two forms (`fastIf`: both strides are `1`).
-`x`, `y` are the buffers of the kernel. -/
-def dotStmt {d : Nat} (r : Nat)
+/-- The update of the sum for one axis with the stride `1`: `acc := acc + x[offset + e]`. -/
+def sumFast {d : Nat} (r : Nat) (h : r = 1)
+    (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
+      Var (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d).params .int)
+    (e : Expr (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] .int) :
+    Stmt (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] :=
+  .assign .here (.rbin .add (.var .here)
+    (.load (.there .here) (unitPos (3 * r + 1) (2 * r) (by omega) lift e)))
+
+/-- The update of the dot product, the general form: `acc := fma(x[xpos e], y[ypos e], acc)` for the entry at the
+row-major position `e` of two layouts over `r` axes (`N = 4 r + 2` integers). `x`, `y` are the buffers of the
+kernel. -/
+def dotGen {d : Nat} (r : Nat)
     (lift : Var (List.replicate (4 * r + 2) Ty.int) .int →
       Var (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d).params .int)
     (e : Expr (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
     Stmt (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
-  fastIf r
-    (fun h => .and (unitStride (4 * r + 2) (2 * r) (by omega) lift)
-      (unitStride (4 * r + 2) (3 * r + 1) (by omega) lift))
-    (fun h => .assign .here (Lib.fma.call
-      (Expr.load (.there .here) (unitPos (4 * r + 2) (2 * r) (by omega) lift e),
-        Expr.load (.there (.there .here)) (unitPos (4 * r + 2) (3 * r + 1) (by omega) lift e),
-        Expr.var .here, PUnit.unit)))
-    (.assign .here (Lib.fma.call
-      (Expr.load (.there .here) (Expr.posAt r (4 * r + 2) 0 (2 * r) (by omega) (by omega) lift e),
-        Expr.load (.there (.there .here)) (Expr.posAt r (4 * r + 2) 0 (3 * r + 1) (by omega) (by omega) lift e),
-        Expr.var .here, PUnit.unit)))
+  .assign .here (Lib.fma.call
+    (Expr.load (.there .here) (Expr.posAt r (4 * r + 2) 0 (2 * r) (by omega) (by omega) lift e),
+      Expr.load (.there (.there .here)) (Expr.posAt r (4 * r + 2) 0 (3 * r + 1) (by omega) (by omega) lift e),
+      Expr.var .here, PUnit.unit))
 
-/-- The update of a row of the matrix-vector product: `acc := fma(A[apos ea], x[k], acc)` for the entry at the
-row-major position `ea` of the layout of `A` over `r` axes (`N = 3 r + 1` integers) and the column `k`, in its two
-forms (`fastIf`). `A`, `x` are the buffers of the kernel. -/
-def gemvStmt {d : Nat} (r : Nat)
+/-- The update of the dot product for one axis with both strides `1`:
+`acc := fma(x[xoffset + e], y[yoffset + e], acc)`. -/
+def dotFast {d : Nat} (r : Nat) (h : r = 1)
+    (lift : Var (List.replicate (4 * r + 2) Ty.int) .int →
+      Var (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d).params .int)
+    (e : Expr (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
+    Stmt (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
+  .assign .here (Lib.fma.call
+    (Expr.load (.there .here) (unitPos (4 * r + 2) (2 * r) (by omega) lift e),
+      Expr.load (.there (.there .here)) (unitPos (4 * r + 2) (3 * r + 1) (by omega) lift e),
+      Expr.var .here, PUnit.unit))
+
+/-- The update of a row of the matrix-vector product, the general form: `acc := fma(A[apos ea], x[k], acc)` for
+the entry at the row-major position `ea` of the layout of `A` over `r` axes (`N = 3 r + 1` integers) and the
+column `k`. `A`, `x` are the buffers of the kernel. -/
+def gemvGen {d : Nat} (r : Nat)
     (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
       Var (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d).params .int)
     (ea k : Expr (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
     Stmt (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
-  fastIf r (fun h => unitStride (3 * r + 1) (2 * r) (by omega) lift)
-    (fun h => .assign .here (Lib.fma.call
-      (Expr.load (.there .here) (unitPos (3 * r + 1) (2 * r) (by omega) lift ea),
-        Expr.load (.there (.there .here)) k, Expr.var .here, PUnit.unit)))
-    (.assign .here (Lib.fma.call
-      (Expr.load (.there .here) (Expr.posAt r (3 * r + 1) 0 (2 * r) (by omega) (by omega) lift ea),
-        Expr.load (.there (.there .here)) k, Expr.var .here, PUnit.unit)))
+  .assign .here (Lib.fma.call
+    (Expr.load (.there .here) (Expr.posAt r (3 * r + 1) 0 (2 * r) (by omega) (by omega) lift ea),
+      Expr.load (.there (.there .here)) k, Expr.var .here, PUnit.unit))
+
+/-- The update of a row of the matrix-vector product for a layout of `A` over one axis with the stride `1`:
+`acc := fma(A[offset + ea], x[k], acc)`. -/
+def gemvFast {d : Nat} (r : Nat) (h : r = 1)
+    (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
+      Var (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d).params .int)
+    (ea k : Expr (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
+    Stmt (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
+  .assign .here (Lib.fma.call
+    (Expr.load (.there .here) (unitPos (3 * r + 1) (2 * r) (by omega) lift ea),
+      Expr.load (.there (.there .here)) k, Expr.var .here, PUnit.unit))
 
 end Reduce
 
@@ -204,9 +240,12 @@ def sumChunkN (lg r : Nat) : Kernel where
   shared := [.real]
   ssize := [2 ^ lg]
   laxes := [2 ^ lg]
-  body := Reduce.chunkBody lg (Reduce.psC (3 * r + 1)) [.real] (Reduce.fullU lg _ _)
-    (Reduce.sumStmt r Reduce.liftC1 (Reduce.entry1 lg _ _)) (Reduce.tailCond lg _ _)
-    (Reduce.sumStmt r Reduce.liftC0 (Reduce.entry0 lg _ _))
+  body := Reduce.chunkBody lg (Reduce.psC (3 * r + 1)) [.real]
+    (Reduce.loopF r (fun h => Reduce.unitStride (3 * r + 1) (2 * r) (by omega) Reduce.liftCU) (.param .here) (2 ^ lg))
+    (Reduce.fastStmt r fun h => Reduce.sumFast r h Reduce.liftC1 (Reduce.entry1 lg _ _))
+    (Reduce.loopG r (fun h => Reduce.unitStride (3 * r + 1) (2 * r) (by omega) Reduce.liftCU) (.param .here) (2 ^ lg))
+    (Reduce.sumGen r Reduce.liftC1 (Reduce.entry1 lg _ _))
+    (Reduce.tailCond lg _ _) (Reduce.sumGen r Reduce.liftC0 (Reduce.entry0 lg _ _))
 
 /-- **The dot product of the entries of two layouts over `r` axes, by `2 ^ lg` lanes over consecutive
 entries**: the work item `v` adds the products `x[xpos e] * y[ypos e]` for the row-major positions
@@ -218,9 +257,14 @@ def dotChunkN (lg r : Nat) : Kernel where
   shared := [.real]
   ssize := [2 ^ lg]
   laxes := [2 ^ lg]
-  body := Reduce.chunkBody lg (Reduce.psC (4 * r + 2)) [.real, .real] (Reduce.fullU lg _ _)
-    (Reduce.dotStmt r Reduce.liftC1 (Reduce.entry1 lg _ _)) (Reduce.tailCond lg _ _)
-    (Reduce.dotStmt r Reduce.liftC0 (Reduce.entry0 lg _ _))
+  body := Reduce.chunkBody lg (Reduce.psC (4 * r + 2)) [.real, .real]
+    (Reduce.loopF r (fun h => .and (Reduce.unitStride (4 * r + 2) (2 * r) (by omega) Reduce.liftCU)
+      (Reduce.unitStride (4 * r + 2) (3 * r + 1) (by omega) Reduce.liftCU)) (.param .here) (2 ^ lg))
+    (Reduce.fastStmt r fun h => Reduce.dotFast r h Reduce.liftC1 (Reduce.entry1 lg _ _))
+    (Reduce.loopG r (fun h => .and (Reduce.unitStride (4 * r + 2) (2 * r) (by omega) Reduce.liftCU)
+      (Reduce.unitStride (4 * r + 2) (3 * r + 1) (by omega) Reduce.liftCU)) (.param .here) (2 ^ lg))
+    (Reduce.dotGen r Reduce.liftC1 (Reduce.entry1 lg _ _))
+    (Reduce.tailCond lg _ _) (Reduce.dotGen r Reduce.liftC0 (Reduce.entry0 lg _ _))
 
 /-- **The rows of a matrix-vector product, by `2 ^ lg` lanes over consecutive columns**: the group `g` is the row
 `g` of a matrix given by a layout over `r` axes (`rows x cols`), and its work item `v` adds the products
@@ -233,12 +277,17 @@ def gemvChunkN (lg r : Nat) : Kernel where
   shared := [.real]
   ssize := [2 ^ lg]
   laxes := [2 ^ lg]
-  body := Reduce.chunkBody lg (Reduce.psC (3 * r + 1)) [.real, .real] (Reduce.fullU lg _ _)
-    (Reduce.gemvStmt r Reduce.liftC1
+  body := Reduce.chunkBody lg (Reduce.psC (3 * r + 1)) [.real, .real]
+    (Reduce.loopF r (fun h => Reduce.unitStride (3 * r + 1) (2 * r) (by omega) Reduce.liftCU) (.param .here) (2 ^ lg))
+    (Reduce.fastStmt r fun h => Reduce.gemvFast r h Reduce.liftC1
+      (.ibin .add (.ibin .mul (.gaxis 1 0) (.param (.there (.there .here)))) (Reduce.entry1 lg _ _))
+      (Reduce.entry1 lg _ _))
+    (Reduce.loopG r (fun h => Reduce.unitStride (3 * r + 1) (2 * r) (by omega) Reduce.liftCU) (.param .here) (2 ^ lg))
+    (Reduce.gemvGen r Reduce.liftC1
       (.ibin .add (.ibin .mul (.gaxis 1 0) (.param (.there (.there .here)))) (Reduce.entry1 lg _ _))
       (Reduce.entry1 lg _ _))
     (Reduce.tailCond lg _ _)
-    (Reduce.gemvStmt r Reduce.liftC0
+    (Reduce.gemvGen r Reduce.liftC0
       (.ibin .add (.ibin .mul (.gaxis 1 0) (.param (.there .here))) (Reduce.entry0 lg _ _))
       (Reduce.entry0 lg _ _))
 

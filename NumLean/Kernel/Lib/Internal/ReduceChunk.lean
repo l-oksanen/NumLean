@@ -13,14 +13,15 @@ ones to use. All are in the namespace `Reduce.Lemmas`.
 * `tree_out`: from a state in which every work item holds its lane value and the shared array holds these values,
   the halving tree and the last step store the tree of the lane values (the second half of
   `Reduce.Lemmas.lanes_out` of `Lib/Internal/Reduce.lean`, for any program before it);
-* `chunk_loop`: the loop of the group: after it the work item `v` holds the fold of the update over the counters
-  of the loop; `chunk_tail`: the step after it;
+* `chunk_loop`: a loop of the group: after it the work item `v` holds the fold of the update over the counters
+  of the loop; `chunk_loop_zero`: a loop that runs no block; `chunk_loops`: the two loops of which one runs;
+  `chunk_tail`: the step after them;
 * `laneCount_chunk`: the number of entries of a lane is the number of whole blocks, and one more when its entry
   in the last block exists;
 * `chunkBody_group`: **what a group of a lane program in the order of the host stores**: the halving tree over the
   folds of the update, each over the number of entries of its lane: the value of `Reduce.lanesBody`;
-* `fastIf_eval`, `fastIf_writes`, `unitPos_eval`, `unitStride_eval`: a statement with a second form for contiguous
-  layouts means its general form;
+* `loop_cases`, `fastStmt_eq`, `unitPos_eval`, `unitStride_eval`: of the loop for contiguous layouts and the
+  general loop one runs, and the step of the first reads the positions that the general step reads;
 * `sumChunkN_group`, `dotChunkN_group`, `gemvChunkN_group`, with the stores of a launch (`outStores_…`) and the
   independence of a launch (`…_independent`).
 -/
@@ -176,6 +177,28 @@ theorem Lemmas.chunk_loop (lg : Nat) {ps bs : List Ty} (gdims : List Nat) (param
   · rw [hev]
     exact inv Q.toNat
 
+/-- **A loop of the group that runs no block**: with a bound that is not positive it leaves the state as it is,
+and no step runs. -/
+theorem Lemmas.chunk_loop_zero (lg : Nat) {ps bs : List Ty} (gdims : List Nat) (params : Env R ps)
+    (bufs : Bufs R bs) (g : Nat) (full : Expr (usig (sigU ps bs) 0) [] .int)
+    (s1 : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
+    (hQ : (full.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () : Int) ≤ 0)
+    (st0 : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.real, .int, .int]) :
+    (Prog.forRange (.litInt 0) full (Prog.step s1)).RaceFree (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st0 ∧
+    (Prog.forRange (.litInt 0) full (Prog.step s1)).eval (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st0
+      = st0 := by
+  have h0 : ((full.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () : Int) - 0).toNat = 0 :=
+    Int.toNat_eq_zero.mpr (by rw [Int.sub_zero]; exact hQ)
+  refine ⟨?_, ?_⟩
+  · intro k hk
+    have hk' : k < ((full.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () : Int) - 0).toNat := hk
+    rw [h0] at hk'
+    exact absurd hk' (Nat.not_lt_zero _)
+  · show forLoop (0 : Int)
+      ((full.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () : Int) - 0).toNat _ st0 = st0
+    rw [h0]
+    rfl
+
 /-- **The step after the loop of the group.** A step `s0` in which the work item `v` comes to hold `lane v` and
 stores it at `buf[v]`, from the state `st0`: after it every work item holds its lane value, the shared array holds
 the lane values, nothing is stored to the outputs, and the stores go to different locations. (As
@@ -320,19 +343,78 @@ theorem Lemmas.laneCount_chunk (n L v : Int) (hL : 0 < L) (hv0 : 0 ≤ v) (hv : 
 
 /-! ### What a group of a lane program in the order of the host stores -/
 
+/-- **The two loops of the group**, of which one runs. The general loop replaces the sum `a` of the work item `v`
+by `U v j a` for the counter `j`. Either the first loop runs no block and the general loop runs `Q`, or the first
+loop runs `Q` blocks with a step that does the same and the general loop runs none. After the two loops the work
+item `v` holds the fold of `U v` over `Q` counters. -/
+theorem Lemmas.chunk_loops (lg : Nat) {ps bs : List Ty} (fullF : Expr (usig (sigU ps bs) 0) [] .int)
+    (sF : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int]) (fullG : Expr (usig (sigU ps bs) 0) [] .int)
+    (sG : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
+    (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (QF QG Q : Int) (U : Int → Int → R → R)
+    (hQF : fullF.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QF)
+    (hQG : fullG.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QG)
+    (hGe : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
+      sG.eval (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
+        = (U (v : Int) j a, p, (v : Int), ()))
+    (hGw : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
+      sG.writes (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])
+    (hcase : (QF ≤ 0 ∧ QG = Q) ∨ (QF = Q ∧ QG ≤ 0 ∧
+      (∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
+        sF.eval (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
+          = (U (v : Int) j a, p, (v : Int), ())) ∧
+      (∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
+        sF.writes (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])))
+    (st0 : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.real, .int, .int]) (acc0 : Nat → R) (pval : Nat → Int)
+    (hsz0 : st0.sh.1.size = 2 ^ lg)
+    (hpv0 : ∀ (v : Nat) (h : v < 2 ^ lg), st0.pv[v] = (acc0 v, pval v, (v : Int), ())) :
+    (Prog.forRange (.litInt 0) fullF (Prog.step sF)).RaceFree (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st0 ∧
+    (Prog.forRange (.litInt 0) fullG (Prog.step sG)).RaceFree (S := sigU ps bs) (2 ^ lg) gdims params bufs g ()
+      ((Prog.forRange (.litInt 0) fullF (Prog.step sF)).eval (S := sigU ps bs) (2 ^ lg) gdims params bufs g ()
+        st0) ∧
+    ((Prog.forRange (.litInt 0) fullG (Prog.step sG)).eval (S := sigU ps bs) (2 ^ lg) gdims params bufs g ()
+      ((Prog.forRange (.litInt 0) fullF (Prog.step sF)).eval (S := sigU ps bs) (2 ^ lg) gdims params bufs g ()
+        st0)).sh.1.size = 2 ^ lg ∧
+    ((Prog.forRange (.litInt 0) fullG (Prog.step sG)).eval (S := sigU ps bs) (2 ^ lg) gdims params bufs g ()
+      ((Prog.forRange (.litInt 0) fullF (Prog.step sF)).eval (S := sigU ps bs) (2 ^ lg) gdims params bufs g ()
+        st0)).out = st0.out ∧
+    ∀ (v : Nat) (h : v < 2 ^ lg),
+      ((Prog.forRange (.litInt 0) fullG (Prog.step sG)).eval (S := sigU ps bs) (2 ^ lg) gdims params bufs g ()
+        ((Prog.forRange (.litInt 0) fullF (Prog.step sF)).eval (S := sigU ps bs) (2 ^ lg) gdims params bufs g ()
+          st0)).pv[v] = (forLoop 0 Q.toNat (fun i acc => U (v : Int) i acc) (acc0 v), pval v, (v : Int), ()) := by
+  rcases hcase with ⟨hF0, hGQ⟩ | ⟨hFQ, hG0, hFe, hFw⟩
+  · obtain ⟨rf1, e1⟩ := Lemmas.chunk_loop_zero lg gdims params bufs g fullF sF (by rw [hQF]; exact hF0) st0
+    rw [e1]
+    obtain ⟨rf2, h2, h3, h4⟩ := Lemmas.chunk_loop lg gdims params bufs g fullG sG Q U (hQG.trans hGQ) hGe hGw st0
+      acc0 pval hsz0 hpv0
+    exact ⟨rf1, rf2, h2, h3, h4⟩
+  · obtain ⟨rf1, h2, h3, h4⟩ := Lemmas.chunk_loop lg gdims params bufs g fullF sF Q U (hQF.trans hFQ) hFe hFw st0
+      acc0 pval hsz0 hpv0
+    obtain ⟨rf2, e2⟩ := Lemmas.chunk_loop_zero lg gdims params bufs g fullG sG (by rw [hQG]; exact hG0)
+      ((Prog.forRange (.litInt 0) fullF (Prog.step sF)).eval (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st0)
+    rw [e2]
+    exact ⟨rf1, rf2, h2, h3, h4⟩
+
 /-- What a group of `Reduce.chunkBody` stores, from the state with the private variables `(acc, p, v)`. -/
-theorem Lemmas.chunkBody_inner (lg : Nat) {ps bs : List Ty} (full : Expr (usig (sigU ps bs) 0) [] .int)
-    (s1 : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
+theorem Lemmas.chunkBody_inner (lg : Nat) {ps bs : List Ty} (fullF : Expr (usig (sigU ps bs) 0) [] .int)
+    (sF : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int]) (fullG : Expr (usig (sigU ps bs) 0) [] .int)
+    (sG : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
     (tc : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
     (sT : Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int])
-    (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (Q : Int) (T : Nat → Prop)
+    (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (QF QG Q : Int) (T : Nat → Prop)
     [DecidablePred T] (U : Int → Int → R → R) (C : Nat → Nat)
-    (hQ : full.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = Q)
-    (h1e : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
-      s1.eval (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
+    (hQF : fullF.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QF)
+    (hQG : fullG.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QG)
+    (hGe : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
+      sG.eval (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
         = (U (v : Int) j a, p, (v : Int), ()))
-    (h1w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
-      s1.writes (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])
+    (hGw : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
+      sG.writes (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])
+    (hcase : (QF ≤ 0 ∧ QG = Q) ∨ (QF = Q ∧ QG ≤ 0 ∧
+      (∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
+        sF.eval (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
+          = (U (v : Int) j a, p, (v : Int), ())) ∧
+      (∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
+        sF.writes (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])))
     (htc : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
       tc.eval (wctx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ()) = decide (T v))
     (hTe : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
@@ -343,20 +425,23 @@ theorem Lemmas.chunkBody_inner (lg : Nat) {ps bs : List Ty} (full : Expr (usig (
     (hC : ∀ v, v < 2 ^ lg → C v = Q.toNat + (if T v then 1 else 0)) (hQ0 : ∀ v, v < 2 ^ lg → T v → 0 ≤ Q)
     (st0 : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.real, .int, .int]) (hsz0 : st0.sh.1.size = 2 ^ lg)
     (hpv0 : ∀ (v : Nat) (h : v < 2 ^ lg), st0.pv[v] = ((0 : R), (0 : Int), (v : Int), ())) (hout0 : st0.out = []) :
-    ((Prog.forRange (.litInt 0) full (Prog.step s1)).seq
-      ((Prog.step (chunkTail tc sT)).seq
-        ((levels lg).seq ((Prog.step (lanesStepV ps bs)).seq Prog.skip)))).RaceFree
+    ((Prog.forRange (.litInt 0) fullF (Prog.step sF)).seq
+      ((Prog.forRange (.litInt 0) fullG (Prog.step sG)).seq
+        ((Prog.step (chunkTail tc sT)).seq
+          ((levels lg).seq ((Prog.step (lanesStepV ps bs)).seq Prog.skip))))).RaceFree
       (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st0 ∧
-    (((Prog.forRange (.litInt 0) full (Prog.step s1)).seq
-      ((Prog.step (chunkTail tc sT)).seq
-        ((levels lg).seq ((Prog.step (lanesStepV ps bs)).seq Prog.skip)))).eval
+    (((Prog.forRange (.litInt 0) fullF (Prog.step sF)).seq
+      ((Prog.forRange (.litInt 0) fullG (Prog.step sG)).seq
+        ((Prog.step (chunkTail tc sT)).seq
+          ((levels lg).seq ((Prog.step (lanesStepV ps bs)).seq Prog.skip))))).eval
       (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st0).out
       = [{ τ := .real, target := .here, idx := (g : Int),
            val := tree lg (fun v => forLoop 0 (C v) (fun i acc => U (v : Int) i acc) 0) lg 0 }] := by
-  obtain ⟨hrf1, hsz1, hout1, hpv1⟩ := Lemmas.chunk_loop lg gdims params bufs g full s1 Q U hQ h1e h1w st0
-    (fun _ => 0) (fun _ => 0) hsz0 hpv0
-  generalize hst1 : (Prog.forRange (.litInt 0) full (Prog.step s1)).eval (S := sigU ps bs) (2 ^ lg) gdims params
-    bufs g () st0 = st1 at hsz1 hout1 hpv1
+  obtain ⟨hrf0, hrf1, hsz1, hout1, hpv1⟩ := Lemmas.chunk_loops lg fullF sF fullG sG gdims params bufs g QF QG Q U
+    hQF hQG hGe hGw hcase st0 (fun _ => 0) (fun _ => 0) hsz0 hpv0
+  generalize hst1 : (Prog.forRange (.litInt 0) fullG (Prog.step sG)).eval (S := sigU ps bs) (2 ^ lg) gdims params
+    bufs g () ((Prog.forRange (.litInt 0) fullF (Prog.step sF)).eval (S := sigU ps bs) (2 ^ lg) gdims params bufs
+      g () st0) = st1 at hsz1 hout1 hpv1
   -- the value of the lane `v`
   have hlane : ∀ (v : Nat), v < 2 ^ lg →
       (bif decide (T v) then U (v : Int) Q (forLoop 0 Q.toNat (fun i acc => U (v : Int) i acc) 0)
@@ -379,31 +464,39 @@ theorem Lemmas.chunkBody_inner (lg : Nat) {ps bs : List Ty} (full : Expr (usig (
   obtain ⟨hrf3, hout3⟩ := Lemmas.tree_out lg (ps := ps) (bs := bs) gdims params bufs g (lanesStepV ps bs)
     (fun v => forLoop 0 (C v) (fun i acc => U (v : Int) i acc) 0) (fun _ => 0) (g : Int)
     (fun sh v a p _ => Lemmas.lanesStepV_writes gdims params bufs g sh v a p v) _ hsz2 hpv2 hbuf2 hout2
-  refine ⟨⟨hrf1, ?_, ?_⟩, ?_⟩
+  refine ⟨⟨hrf0, hrf1, ?_, ?_⟩, ?_⟩
   · rw [hst1]; exact hrf2
   · rw [hst1]; exact hrf3
-  · rw [Prog.Lemmas.eval_seq, Prog.Lemmas.eval_seq, hst1]
+  · rw [Prog.Lemmas.eval_seq, Prog.Lemmas.eval_seq, Prog.Lemmas.eval_seq, hst1]
     exact hout3
 
-
-/-- **What a group of `Reduce.chunkBody` stores.** The step of the loop replaces the sum `a` of the work item `v`
-by `U v j a` for the counter `j`; the loop runs `Q` times; in the step after it the work items with `T v` run the
-update for the counter `Q`. When `C v` is `Q`, and one more for the work items with `T v`, the group stores one
-value at its index: the halving tree over the folds of `U v` over `C v` counters, from `0`: what a group of
-`Reduce.lanesBody` stores when a lane runs `C v` iterations of `U v`. Its stores to the shared array go to
-different locations in every step. In every model. -/
-theorem Lemmas.chunkBody_group (lg : Nat) {ps bs : List Ty} (full : Expr (usig (sigU ps bs) 0) [] .int)
-    (s1 : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
+/-- **What a group of `Reduce.chunkBody` stores.** The general loop replaces the sum `a` of the work item `v` by
+`U v j a` for the counter `j`. Of the two loops one runs `Q` blocks and the other none, and the step of the first
+loop, when it runs, does what the general step does (`hcase`); in the step after them the work items with `T v`
+run the update for the counter `Q`. When `C v` is `Q`, and one more for the work items with `T v`, the group
+stores one value at its index: the halving tree over the folds of `U v` over `C v` counters, from `0`: what a
+group of `Reduce.lanesBody` stores when a lane runs `C v` iterations of `U v`. Its stores to the shared array go
+to different locations in every step. In every model. -/
+theorem Lemmas.chunkBody_group (lg : Nat) {ps bs : List Ty} (fullF : Expr (usig (sigU ps bs) 0) [] .int)
+    (sF : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int]) (fullG : Expr (usig (sigU ps bs) 0) [] .int)
+    (sG : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
     (tc : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
     (sT : Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int])
-    (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (Q : Int) (T : Nat → Prop)
+    (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (QF QG Q : Int) (T : Nat → Prop)
     [DecidablePred T] (U : Int → Int → R → R) (C : Nat → Nat)
-    (hQ : full.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = Q)
-    (h1e : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
-      s1.eval (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
+    (hQF : fullF.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QF)
+    (hQG : fullG.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QG)
+    (hGe : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
+      sG.eval (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
         = (U (v : Int) j a, p, (v : Int), ()))
-    (h1w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
-      s1.writes (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])
+    (hGw : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
+      sG.writes (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])
+    (hcase : (QF ≤ 0 ∧ QG = Q) ∨ (QF = Q ∧ QG ≤ 0 ∧
+      (∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
+        sF.eval (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
+          = (U (v : Int) j a, p, (v : Int), ())) ∧
+      (∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
+        sF.writes (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])))
     (htc : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
       tc.eval (wctx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ()) = decide (T v))
     (hTe : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
@@ -414,49 +507,52 @@ theorem Lemmas.chunkBody_group (lg : Nat) {ps bs : List Ty} (full : Expr (usig (
     (hC : ∀ v, v < 2 ^ lg → C v = Q.toNat + (if T v then 1 else 0)) (hQ0 : ∀ v, v < 2 ^ lg → T v → 0 ≤ Q)
     (st : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.int]) (hsz : st.sh.1.size = 2 ^ lg)
     (hpv : ∀ (v : Nat) (h : v < 2 ^ lg), st.pv[v] = ((v : Int), ())) (hout : st.out = []) :
-    (chunkBody lg ps bs full s1 tc sT).RaceFree (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st ∧
-    ((chunkBody lg ps bs full s1 tc sT).eval (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st).out
+    (chunkBody lg ps bs fullF sF fullG sG tc sT).RaceFree (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st ∧
+    ((chunkBody lg ps bs fullF sF fullG sG tc sT).eval (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st).out
       = [{ τ := .real, target := .here, idx := (g : Int),
            val := tree lg (fun v => forLoop 0 (C v) (fun i acc => U (v : Int) i acc) 0) lg 0 }] := by
   unfold chunkBody
   rw [Prog.Lemmas.out_eval_letMut, Prog.Lemmas.out_eval_letMut]
-  refine Lemmas.chunkBody_inner lg full s1 tc sT gdims params bufs g Q T U C hQ h1e h1w htc hTe hTw hC hQ0 _ hsz
-    (fun v h => ?_) hout
+  refine Lemmas.chunkBody_inner lg fullF sF fullG sG tc sT gdims params bufs g QF QG Q T U C hQF hQG hGe hGw hcase
+    htc hTe hTw hC hQ0 _ hsz (fun v h => ?_) hout
   simp only [Fin.getElem_fin, Vector.getElem_ofFn]
   rw [hpv v h]
   rfl
 
-/-! ### A statement with a second form for contiguous layouts -/
+/-! ### The loop for contiguous layouts -/
 
-/-- **A statement with a second form means its general form**, when the two forms compute the same whenever the
-condition holds. -/
-theorem Lemmas.fastIf_eval {S : Sig} {Γ : List Ty} (r : Nat) (c : r = 1 → Expr S Γ .bool)
-    (fast : r = 1 → Stmt S Γ) (gen : Stmt S Γ) (ctx : Ctx R S) (ρ : Env R Γ)
-    (h : ∀ hr : r = 1, (c hr).eval ctx ρ = true → (fast hr).eval ctx ρ = gen.eval ctx ρ) :
-    (fastIf r c fast gen).eval ctx ρ = gen.eval ctx ρ := by
-  unfold fastIf
-  split
-  · rename_i hr
-    show (bif (c hr).eval ctx ρ then (fast hr).eval ctx ρ else gen.eval ctx ρ) = _
-    cases hc : (c hr).eval ctx ρ
-    · rfl
-    · exact h hr hc
-  · rfl
+/-- **Of the two loops one runs**: either the loop for contiguous layouts runs no block and the general loop runs
+all of them, or the launch is over one axis, the condition holds, the first loop runs all the blocks and the
+general loop none. -/
+theorem Lemmas.loop_cases {S : Sig} (r : Nat) (c : r = 1 → Expr S [] .bool) (n : Expr S [] .int) (L : Int)
+    (ctx : Ctx R S) :
+    ((loopF r c n L).eval ctx () = (0 : Int) ∧ (loopG r c n L).eval ctx () = (n.eval ctx () : Int).tdiv L) ∨
+    (∃ h : r = 1, (c h).eval ctx () = true ∧ (loopF r c n L).eval ctx () = (n.eval ctx () : Int).tdiv L ∧
+      (loopG r c n L).eval ctx () = (0 : Int)) := by
+  unfold loopF loopG
+  by_cases h : r = 1
+  · rw [dite_eq_left h, dite_eq_left h]
+    cases hc : (c h).eval ctx ()
+    · left
+      refine ⟨?_, ?_⟩
+      · show (bif (c h).eval ctx () then (n.eval ctx () : Int) else 0).tdiv L = 0
+        rw [hc]; exact Int.zero_tdiv L
+      · show (bif (c h).eval ctx () then (0 : Int) else n.eval ctx ()).tdiv L = _
+        rw [hc]; rfl
+    · right
+      refine ⟨h, hc, ?_, ?_⟩
+      · show (bif (c h).eval ctx () then (n.eval ctx () : Int) else 0).tdiv L = _
+        rw [hc]; rfl
+      · show (bif (c h).eval ctx () then (0 : Int) else n.eval ctx ()).tdiv L = 0
+        rw [hc]; exact Int.zero_tdiv L
+  · rw [dite_eq_right h, dite_eq_right h]
+    exact Or.inl ⟨rfl, rfl⟩
 
-/-- A statement with a second form stores what its general form stores, when the two forms store the same
-whenever the condition holds. -/
-theorem Lemmas.fastIf_writes {S : Sig} {Γ : List Ty} (r : Nat) (c : r = 1 → Expr S Γ .bool)
-    (fast : r = 1 → Stmt S Γ) (gen : Stmt S Γ) (ctx : Ctx R S) (ρ : Env R Γ)
-    (h : ∀ hr : r = 1, (c hr).eval ctx ρ = true → (fast hr).writes ctx ρ = gen.writes ctx ρ) :
-    (fastIf r c fast gen).writes ctx ρ = gen.writes ctx ρ := by
-  unfold fastIf
-  split
-  · rename_i hr
-    show (bif (c hr).eval ctx ρ then (fast hr).writes ctx ρ else gen.writes ctx ρ) = _
-    cases hc : (c hr).eval ctx ρ
-    · rfl
-    · exact h hr hc
-  · rfl
+/-- The step of the loop for contiguous layouts, for a launch over one axis. -/
+theorem Lemmas.fastStmt_eq {S : Sig} {Γ : List Ty} (r : Nat) (fast : r = 1 → Stmt S Γ) (h : r = 1) :
+    fastStmt r fast = fast h := by
+  unfold fastStmt
+  rw [dite_eq_left h]
 
 /-- The condition "the stride is `1`" holds only when the stride is `1`. -/
 theorem Lemmas.unitStride_eval {S : Sig} {Γ : List Ty} (N B : Nat) (hB : B + 1 < N)
@@ -485,39 +581,6 @@ theorem Lemmas.fmaAssign_eval {S : Sig} (X Y : Expr S [.real, .int, .int] .real)
       = (ROps.fma (X.eval ctx (a, ρ)) (Y.eval ctx (a, ρ)) a, ρ) :=
   Prod.ext (Prim.Lemmas.eval_call Lib.fma _ _ _) rfl
 
-/-! ### `sumChunkN` -/
-
-/-- What the update of the sum computes: `acc + x[pos e]`, in both forms. -/
-theorem Lemmas.sumStmt_eval {d : Nat} (r : Nat)
-    (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
-      Var (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d).params .int)
-    (e : Expr (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] .int)
-    (ctx : Ctx R (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d)) (f : Nat → Int)
-    (hf : ∀ k (hk : k < 3 * r + 1), ctx.params.get (lift (ivar (3 * r + 1) k hk)) = f k) (a : R)
-    (ρ : Env R [.int, .int]) :
-    (sumStmt r lift e).eval ctx (a, ρ)
-      = (a + ctx.bufs.2.1.read (Axes.posZ f r 0 (2 * r) (e.eval ctx (a, ρ))), ρ) := by
-  have hx := Expr.Lemmas.eval_posAt ctx (a, ρ) r (3 * r + 1) 0 (2 * r) (by omega) (by omega) lift f hf e
-  unfold sumStmt
-  rw [Lemmas.fastIf_eval]
-  · exact Prod.ext (congrArg (fun q => a + ctx.bufs.2.1.read q) hx) rfl
-  · intro hr hc
-    have h1 := Lemmas.unitStride_eval (Γ := [.real, .int, .int]) (3 * r + 1) (2 * r) (by omega) lift ctx (a, ρ) f hf hc
-    have ux := Lemmas.unitPos_eval r (3 * r + 1) (2 * r) hr (by omega) lift ctx (a, ρ) f hf h1 e
-    exact Prod.ext (congrArg (fun q => a + ctx.bufs.2.1.read q) (ux.trans hx.symm)) rfl
-
-/-- The update of the sum stores nothing. -/
-theorem Lemmas.sumStmt_writes {d : Nat} (r : Nat)
-    (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
-      Var (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d).params .int)
-    (e : Expr (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] .int)
-    (ctx : Ctx R (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d)) (ρ : Env R [.real, .int, .int]) :
-    (sumStmt r lift e).writes ctx ρ = [] := by
-  unfold sumStmt
-  rw [Lemmas.fastIf_writes]
-  · rfl
-  · intro _ _; rfl
-
 omit [ROps R] in
 /-- The local indices of the work items of a group of `2 ^ lg`: the work item `v` has the index `v`. -/
 theorem Lemmas.initPv (lg v : Nat) (h : v < 2 ^ lg) :
@@ -525,6 +588,34 @@ theorem Lemmas.initPv (lg v : Nat) (h : v < 2 ^ lg) :
   rw [Vector.getElem_ofFn]
   show ((((v / 1) % 2 ^ lg : Nat) : Int), ()) = _
   rw [Nat.div_one, Nat.mod_eq_of_lt h]
+
+/-! ### `sumChunkN` -/
+
+/-- What the update of the sum computes: `acc + x[pos e]`. -/
+theorem Lemmas.sumGen_eval {d : Nat} (r : Nat)
+    (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
+      Var (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d).params .int)
+    (e : Expr (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] .int)
+    (ctx : Ctx R (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d)) (f : Nat → Int)
+    (hf : ∀ k (hk : k < 3 * r + 1), ctx.params.get (lift (ivar (3 * r + 1) k hk)) = f k) (a : R)
+    (ρ : Env R [.int, .int]) :
+    (sumGen r lift e).eval ctx (a, ρ)
+      = (a + ctx.bufs.2.1.read (Axes.posZ f r 0 (2 * r) (e.eval ctx (a, ρ))), ρ) :=
+  Prod.ext (congrArg (fun q => a + ctx.bufs.2.1.read q)
+    (Expr.Lemmas.eval_posAt ctx (a, ρ) r (3 * r + 1) 0 (2 * r) (by omega) (by omega) lift f hf e)) rfl
+
+/-- The update of the sum for one axis with the stride `1` computes what the general form computes. -/
+theorem Lemmas.sumFast_eval {d : Nat} (r : Nat) (hr : r = 1)
+    (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
+      Var (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d).params .int)
+    (e : Expr (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] .int)
+    (ctx : Ctx R (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d)) (f : Nat → Int)
+    (hf : ∀ k (hk : k < 3 * r + 1), ctx.params.get (lift (ivar (3 * r + 1) k hk)) = f k)
+    (h1 : f (2 * r + 1) = 1) (a : R) (ρ : Env R [.int, .int]) :
+    (sumFast r hr lift e).eval ctx (a, ρ)
+      = (a + ctx.bufs.2.1.read (Axes.posZ f r 0 (2 * r) (e.eval ctx (a, ρ))), ρ) :=
+  Prod.ext (congrArg (fun q => a + ctx.bufs.2.1.read q)
+    (Lemmas.unitPos_eval r (3 * r + 1) (2 * r) hr (by omega) lift ctx (a, ρ) f hf h1 e)) rfl
 
 /-- **A group of `sumChunkN`**: its stores to the shared array go to different locations in every step, and it
 stores one value to the output, at its index: the halving tree over the lane sums of its `2 ^ lg` lanes, the lane
@@ -538,19 +629,34 @@ theorem Lemmas.sumChunkN_group (lg r : Nat) (n : Int) (f : Nat → Int) (x : Buf
            val := tree lg (fun v => laneSumF x (Axes.posZ f r 0 (2 * r)) n (2 ^ lg) (v : Int)) lg 0 }] := by
   unfold Kernel.evalGroup
   have hL : (0 : Int) < 2 ^ lg := by positivity
-  refine Lemmas.chunkBody_group lg (ps := psC (3 * r + 1)) (bs := [.real]) _ _ _ _ [G]
-    (n, Env.ints f (3 * r + 1)) (x, ()) g (n.tdiv (2 ^ lg)) (fun v => (v : Int) + n.tdiv (2 ^ lg) * 2 ^ lg < n)
+  refine Lemmas.chunkBody_group lg (ps := psC (3 * r + 1)) (bs := [.real]) _ _ _ _ _ _ [G]
+    (n, Env.ints f (3 * r + 1)) (x, ()) g _ _ (n.tdiv (2 ^ lg)) (fun v => (v : Int) + n.tdiv (2 ^ lg) * 2 ^ lg < n)
     (fun v j a => a + x.read (Axes.posZ f r 0 (2 * r) (v + j * 2 ^ lg)))
-    (fun v => laneCount n (2 ^ lg) (v : Int)) rfl
-    (fun sh v j a p _ => ?_) (fun sh v j a p _ => Lemmas.sumStmt_writes r liftC1 _ _ _)
-    (fun sh v a p _ => rfl) (fun sh v a p _ => ?_) (fun sh v a p _ => Lemmas.sumStmt_writes r liftC0 _ _ _)
+    (fun v => laneCount n (2 ^ lg) (v : Int)) rfl rfl
+    (fun sh v j a p _ => ?_) (fun sh v j a p _ => rfl) ?_
+    (fun sh v a p _ => rfl) (fun sh v a p _ => ?_) (fun sh v a p _ => rfl)
     (fun v h => (Lemmas.laneCount_chunk n (2 ^ lg) (v : Int) hL (by omega) (by exact_mod_cast h)).1)
     (fun v h => (Lemmas.laneCount_chunk n (2 ^ lg) (v : Int) hL (by omega) (by exact_mod_cast h)).2)
     _ rfl (fun v h => Lemmas.initPv lg v h) rfl
-  · exact Lemmas.sumStmt_eval r liftC1 _
+  · exact Lemmas.sumGen_eval r liftC1 _
       (wctx (S := sigU (psC (3 * r + 1)) [.real]) (d := 1) [G] (n, Env.ints f (3 * r + 1)) (x, ()) g (j, ()) sh v) f
       (fun k hk => Env.Lemmas.get_ints (R := R) (3 * r + 1) k hk f) a (p, (v : Int), ())
-  · exact Lemmas.sumStmt_eval r liftC0 _
+  · rcases Lemmas.loop_cases r (fun h => unitStride (3 * r + 1) (2 * r) (by omega) liftCU) (.param .here) (2 ^ lg)
+      (uctx (R := R) (S := sigU (psC (3 * r + 1)) [.real]) [G] (n, Env.ints f (3 * r + 1)) (x, ()) g ())
+      with ⟨h1, h2⟩ | ⟨hr, hc, h1, h2⟩
+    · exact Or.inl ⟨le_of_eq h1, h2⟩
+    · have hs := Lemmas.unitStride_eval (Γ := []) (3 * r + 1) (2 * r) (by omega) liftCU
+        (uctx (R := R) (S := sigU (psC (3 * r + 1)) [.real]) [G] (n, Env.ints f (3 * r + 1)) (x, ()) g ()) () f
+        (fun k hk => Env.Lemmas.get_ints (R := R) (3 * r + 1) k hk f) hc
+      refine Or.inr ⟨h1, le_of_eq h2, fun sh v j a p _ => ?_, fun sh v j a p _ => ?_⟩
+      · rw [Lemmas.fastStmt_eq _ _ hr]
+        exact Lemmas.sumFast_eval r hr liftC1 _
+          (wctx (S := sigU (psC (3 * r + 1)) [.real]) (d := 1) [G] (n, Env.ints f (3 * r + 1)) (x, ()) g (j, ())
+            sh v) f
+          (fun k hk => Env.Lemmas.get_ints (R := R) (3 * r + 1) k hk f) hs a (p, (v : Int), ())
+      · rw [Lemmas.fastStmt_eq _ _ hr]
+        rfl
+  · exact Lemmas.sumGen_eval r liftC0 _
       (wctx (S := sigU (psC (3 * r + 1)) [.real]) (d := 0) [G] (n, Env.ints f (3 * r + 1)) (x, ()) g () sh v) f
       (fun k hk => Env.Lemmas.get_ints (R := R) (3 * r + 1) k hk f) a (p, (v : Int), ())
 
@@ -575,44 +681,39 @@ theorem Lemmas.sumChunkN_independent (lg r : Nat) (n : Int) (f : Nat → Int) (x
 
 /-! ### `dotChunkN` -/
 
-/-- What the update of the dot product computes: `fma(x[xpos e], y[ypos e], acc)`, in both forms. -/
-theorem Lemmas.dotStmt_eval {d : Nat} (r : Nat)
+/-- What the update of the dot product computes: `fma(x[xpos e], y[ypos e], acc)`. -/
+theorem Lemmas.dotGen_eval {d : Nat} (r : Nat)
     (lift : Var (List.replicate (4 * r + 2) Ty.int) .int →
       Var (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d).params .int)
     (e : Expr (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int)
     (ctx : Ctx R (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d)) (f : Nat → Int)
     (hf : ∀ k (hk : k < 4 * r + 2), ctx.params.get (lift (ivar (4 * r + 2) k hk)) = f k) (a : R)
     (ρ : Env R [.int, .int]) :
-    (dotStmt r lift e).eval ctx (a, ρ)
+    (dotGen r lift e).eval ctx (a, ρ)
       = (ROps.fma (ctx.bufs.2.1.read (Axes.posZ f r 0 (2 * r) (e.eval ctx (a, ρ))))
           (ctx.bufs.2.2.1.read (Axes.posZ f r 0 (3 * r + 1) (e.eval ctx (a, ρ)))) a, ρ) := by
-  have hx := Expr.Lemmas.eval_posAt ctx (a, ρ) r (4 * r + 2) 0 (2 * r) (by omega) (by omega) lift f hf e
-  have hy := Expr.Lemmas.eval_posAt ctx (a, ρ) r (4 * r + 2) 0 (3 * r + 1) (by omega) (by omega) lift f hf e
-  unfold dotStmt
-  rw [Lemmas.fastIf_eval]
-  · rw [Lemmas.fmaAssign_eval]
-    exact Prod.ext (congrArg₂ (fun p q => ROps.fma (ctx.bufs.2.1.read p) (ctx.bufs.2.2.1.read q) a) hx hy) rfl
-  · intro hr hc
-    obtain ⟨hc1, hc2⟩ := Bool.and_eq_true_iff.mp hc
-    have h1 := Lemmas.unitStride_eval (Γ := [.real, .int, .int]) (4 * r + 2) (2 * r) (by omega) lift ctx (a, ρ) f hf hc1
-    have h2 := Lemmas.unitStride_eval (Γ := [.real, .int, .int]) (4 * r + 2) (3 * r + 1) (by omega) lift ctx (a, ρ) f hf hc2
-    have ux := Lemmas.unitPos_eval r (4 * r + 2) (2 * r) hr (by omega) lift ctx (a, ρ) f hf h1 e
-    have uy := Lemmas.unitPos_eval r (4 * r + 2) (3 * r + 1) hr (by omega) lift ctx (a, ρ) f hf h2 e
-    rw [Lemmas.fmaAssign_eval, Lemmas.fmaAssign_eval]
-    exact Prod.ext (congrArg₂ (fun p q => ROps.fma (ctx.bufs.2.1.read p) (ctx.bufs.2.2.1.read q) a)
-      (ux.trans hx.symm) (uy.trans hy.symm)) rfl
+  unfold dotGen
+  rw [Lemmas.fmaAssign_eval]
+  exact Prod.ext (congrArg₂ (fun p q => ROps.fma (ctx.bufs.2.1.read p) (ctx.bufs.2.2.1.read q) a)
+    (Expr.Lemmas.eval_posAt ctx (a, ρ) r (4 * r + 2) 0 (2 * r) (by omega) (by omega) lift f hf e)
+    (Expr.Lemmas.eval_posAt ctx (a, ρ) r (4 * r + 2) 0 (3 * r + 1) (by omega) (by omega) lift f hf e)) rfl
 
-/-- The update of the dot product stores nothing. -/
-theorem Lemmas.dotStmt_writes {d : Nat} (r : Nat)
+/-- The update of the dot product for one axis with both strides `1` computes what the general form computes. -/
+theorem Lemmas.dotFast_eval {d : Nat} (r : Nat) (hr : r = 1)
     (lift : Var (List.replicate (4 * r + 2) Ty.int) .int →
       Var (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d).params .int)
     (e : Expr (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int)
-    (ctx : Ctx R (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d)) (ρ : Env R [.real, .int, .int]) :
-    (dotStmt r lift e).writes ctx ρ = [] := by
-  unfold dotStmt
-  rw [Lemmas.fastIf_writes]
-  · rfl
-  · intro _ _; rfl
+    (ctx : Ctx R (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d)) (f : Nat → Int)
+    (hf : ∀ k (hk : k < 4 * r + 2), ctx.params.get (lift (ivar (4 * r + 2) k hk)) = f k)
+    (h1 : f (2 * r + 1) = 1) (h2 : f (3 * r + 1 + 1) = 1) (a : R) (ρ : Env R [.int, .int]) :
+    (dotFast r hr lift e).eval ctx (a, ρ)
+      = (ROps.fma (ctx.bufs.2.1.read (Axes.posZ f r 0 (2 * r) (e.eval ctx (a, ρ))))
+          (ctx.bufs.2.2.1.read (Axes.posZ f r 0 (3 * r + 1) (e.eval ctx (a, ρ)))) a, ρ) := by
+  unfold dotFast
+  rw [Lemmas.fmaAssign_eval]
+  exact Prod.ext (congrArg₂ (fun p q => ROps.fma (ctx.bufs.2.1.read p) (ctx.bufs.2.2.1.read q) a)
+    (Lemmas.unitPos_eval r (4 * r + 2) (2 * r) hr (by omega) lift ctx (a, ρ) f hf h1 e)
+    (Lemmas.unitPos_eval r (4 * r + 2) (3 * r + 1) hr (by omega) lift ctx (a, ρ) f hf h2 e)) rfl
 
 /-- **A group of `dotChunkN`**: it stores, at its index, the halving tree over the lane dot products of its
 `2 ^ lg` lanes, the lane `v` being the fused sum of the products of the entries of the two layouts at the
@@ -627,22 +728,45 @@ theorem Lemmas.dotChunkN_group (lg r : Nat) (n : Int) (f : Nat → Int) (x y : B
              (2 ^ lg) (v : Int)) lg 0 }] := by
   unfold Kernel.evalGroup
   have hL : (0 : Int) < 2 ^ lg := by positivity
-  refine Lemmas.chunkBody_group lg (ps := psC (4 * r + 2)) (bs := [.real, .real]) _ _ _ _ [G]
-    (n, Env.ints f (4 * r + 2)) (x, (y, ())) g (n.tdiv (2 ^ lg))
+  refine Lemmas.chunkBody_group lg (ps := psC (4 * r + 2)) (bs := [.real, .real]) _ _ _ _ _ _ [G]
+    (n, Env.ints f (4 * r + 2)) (x, (y, ())) g _ _ (n.tdiv (2 ^ lg))
     (fun v => (v : Int) + n.tdiv (2 ^ lg) * 2 ^ lg < n)
     (fun v j a => ROps.fma (x.read (Axes.posZ f r 0 (2 * r) (v + j * 2 ^ lg)))
       (y.read (Axes.posZ f r 0 (3 * r + 1) (v + j * 2 ^ lg))) a)
-    (fun v => laneCount n (2 ^ lg) (v : Int)) rfl
-    (fun sh v j a p _ => ?_) (fun sh v j a p _ => Lemmas.dotStmt_writes r liftC1 _ _ _)
-    (fun sh v a p _ => rfl) (fun sh v a p _ => ?_) (fun sh v a p _ => Lemmas.dotStmt_writes r liftC0 _ _ _)
+    (fun v => laneCount n (2 ^ lg) (v : Int)) rfl rfl
+    (fun sh v j a p _ => ?_) (fun sh v j a p _ => rfl) ?_
+    (fun sh v a p _ => rfl) (fun sh v a p _ => ?_) (fun sh v a p _ => rfl)
     (fun v h => (Lemmas.laneCount_chunk n (2 ^ lg) (v : Int) hL (by omega) (by exact_mod_cast h)).1)
     (fun v h => (Lemmas.laneCount_chunk n (2 ^ lg) (v : Int) hL (by omega) (by exact_mod_cast h)).2)
     _ rfl (fun v h => Lemmas.initPv lg v h) rfl
-  · exact Lemmas.dotStmt_eval r liftC1 _
+  · exact Lemmas.dotGen_eval r liftC1 _
       (wctx (S := sigU (psC (4 * r + 2)) [.real, .real]) (d := 1) [G] (n, Env.ints f (4 * r + 2)) (x, (y, ())) g
         (j, ()) sh v) f
       (fun k hk => Env.Lemmas.get_ints (R := R) (4 * r + 2) k hk f) a (p, (v : Int), ())
-  · exact Lemmas.dotStmt_eval r liftC0 _
+  · rcases Lemmas.loop_cases r
+      (fun h => .and (unitStride (4 * r + 2) (2 * r) (by omega) liftCU)
+        (unitStride (4 * r + 2) (3 * r + 1) (by omega) liftCU)) (.param .here) (2 ^ lg)
+      (uctx (R := R) (S := sigU (psC (4 * r + 2)) [.real, .real]) [G] (n, Env.ints f (4 * r + 2)) (x, (y, ())) g ())
+      with ⟨h1, h2⟩ | ⟨hr, hc, h1, h2⟩
+    · exact Or.inl ⟨le_of_eq h1, h2⟩
+    · obtain ⟨hc1, hc2⟩ := Bool.and_eq_true_iff.mp hc
+      have hs1 := Lemmas.unitStride_eval (Γ := []) (4 * r + 2) (2 * r) (by omega) liftCU
+        (uctx (R := R) (S := sigU (psC (4 * r + 2)) [.real, .real]) [G] (n, Env.ints f (4 * r + 2)) (x, (y, ())) g
+          ()) () f
+        (fun k hk => Env.Lemmas.get_ints (R := R) (4 * r + 2) k hk f) hc1
+      have hs2 := Lemmas.unitStride_eval (Γ := []) (4 * r + 2) (3 * r + 1) (by omega) liftCU
+        (uctx (R := R) (S := sigU (psC (4 * r + 2)) [.real, .real]) [G] (n, Env.ints f (4 * r + 2)) (x, (y, ())) g
+          ()) () f
+        (fun k hk => Env.Lemmas.get_ints (R := R) (4 * r + 2) k hk f) hc2
+      refine Or.inr ⟨h1, le_of_eq h2, fun sh v j a p _ => ?_, fun sh v j a p _ => ?_⟩
+      · rw [Lemmas.fastStmt_eq _ _ hr]
+        exact Lemmas.dotFast_eval r hr liftC1 _
+          (wctx (S := sigU (psC (4 * r + 2)) [.real, .real]) (d := 1) [G] (n, Env.ints f (4 * r + 2)) (x, (y, ()))
+            g (j, ()) sh v) f
+          (fun k hk => Env.Lemmas.get_ints (R := R) (4 * r + 2) k hk f) hs1 hs2 a (p, (v : Int), ())
+      · rw [Lemmas.fastStmt_eq _ _ hr]
+        rfl
+  · exact Lemmas.dotGen_eval r liftC0 _
       (wctx (S := sigU (psC (4 * r + 2)) [.real, .real]) (d := 0) [G] (n, Env.ints f (4 * r + 2)) (x, (y, ())) g
         () sh v) f
       (fun k hk => Env.Lemmas.get_ints (R := R) (4 * r + 2) k hk f) a (p, (v : Int), ())
@@ -669,44 +793,40 @@ theorem Lemmas.dotChunkN_independent (lg r : Nat) (n : Int) (f : Nat → Int) (x
 
 /-! ### `gemvChunkN` -/
 
-/-- What the update of a row of the matrix-vector product computes: `fma(A[apos ea], x[k], acc)`, in both
-forms. -/
-theorem Lemmas.gemvStmt_eval {d : Nat} (r : Nat)
+/-- What the update of a row of the matrix-vector product computes: `fma(A[apos ea], x[k], acc)`. -/
+theorem Lemmas.gemvGen_eval {d : Nat} (r : Nat)
     (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
       Var (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d).params .int)
     (ea k : Expr (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int)
     (ctx : Ctx R (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d)) (f : Nat → Int)
     (hf : ∀ j (hj : j < 3 * r + 1), ctx.params.get (lift (ivar (3 * r + 1) j hj)) = f j) (a : R)
     (ρ : Env R [.int, .int]) :
-    (gemvStmt r lift ea k).eval ctx (a, ρ)
+    (gemvGen r lift ea k).eval ctx (a, ρ)
       = (ROps.fma (ctx.bufs.2.1.read (Axes.posZ f r 0 (2 * r) (ea.eval ctx (a, ρ))))
           (ctx.bufs.2.2.1.read (k.eval ctx (a, ρ))) a, ρ) := by
-  have hx := Expr.Lemmas.eval_posAt ctx (a, ρ) r (3 * r + 1) 0 (2 * r) (by omega) (by omega) lift f hf ea
-  unfold gemvStmt
-  rw [Lemmas.fastIf_eval]
-  · rw [Lemmas.fmaAssign_eval]
-    exact Prod.ext (congrArg (fun p => ROps.fma (ctx.bufs.2.1.read p)
+  unfold gemvGen
+  rw [Lemmas.fmaAssign_eval]
+  exact Prod.ext (congrArg (fun p => ROps.fma (ctx.bufs.2.1.read p)
       (ctx.bufs.2.2.1.read (Expr.eval (Γ := [.real, .int, .int]) ctx (a, ρ) k)) a)
-      hx) rfl
-  · intro hr hc
-    have h1 := Lemmas.unitStride_eval (Γ := [.real, .int, .int]) (3 * r + 1) (2 * r) (by omega) lift ctx (a, ρ) f hf hc
-    have ux := Lemmas.unitPos_eval r (3 * r + 1) (2 * r) hr (by omega) lift ctx (a, ρ) f hf h1 ea
-    rw [Lemmas.fmaAssign_eval, Lemmas.fmaAssign_eval]
-    exact Prod.ext (congrArg (fun p => ROps.fma (ctx.bufs.2.1.read p)
-      (ctx.bufs.2.2.1.read (Expr.eval (Γ := [.real, .int, .int]) ctx (a, ρ) k)) a)
-      (ux.trans hx.symm)) rfl
+    (Expr.Lemmas.eval_posAt ctx (a, ρ) r (3 * r + 1) 0 (2 * r) (by omega) (by omega) lift f hf ea)) rfl
 
-/-- The update of a row of the matrix-vector product stores nothing. -/
-theorem Lemmas.gemvStmt_writes {d : Nat} (r : Nat)
+/-- The update of a row for a layout of the matrix over one axis with the stride `1` computes what the general
+form computes. -/
+theorem Lemmas.gemvFast_eval {d : Nat} (r : Nat) (hr : r = 1)
     (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
       Var (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d).params .int)
     (ea k : Expr (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int)
-    (ctx : Ctx R (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d)) (ρ : Env R [.real, .int, .int]) :
-    (gemvStmt r lift ea k).writes ctx ρ = [] := by
-  unfold gemvStmt
-  rw [Lemmas.fastIf_writes]
-  · rfl
-  · intro _ _; rfl
+    (ctx : Ctx R (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d)) (f : Nat → Int)
+    (hf : ∀ j (hj : j < 3 * r + 1), ctx.params.get (lift (ivar (3 * r + 1) j hj)) = f j)
+    (h1 : f (2 * r + 1) = 1) (a : R) (ρ : Env R [.int, .int]) :
+    (gemvFast r hr lift ea k).eval ctx (a, ρ)
+      = (ROps.fma (ctx.bufs.2.1.read (Axes.posZ f r 0 (2 * r) (ea.eval ctx (a, ρ))))
+          (ctx.bufs.2.2.1.read (k.eval ctx (a, ρ))) a, ρ) := by
+  unfold gemvFast
+  rw [Lemmas.fmaAssign_eval]
+  exact Prod.ext (congrArg (fun p => ROps.fma (ctx.bufs.2.1.read p)
+      (ctx.bufs.2.2.1.read (Expr.eval (Γ := [.real, .int, .int]) ctx (a, ρ) k)) a)
+    (Lemmas.unitPos_eval r (3 * r + 1) (2 * r) hr (by omega) lift ctx (a, ρ) f hf h1 ea)) rfl
 
 /-- **A group of `gemvChunkN`**: the row of its index: it stores, there, the halving tree over the lanes of the
 row (`Reduce.rowLane`): what a group of `gemvLanesN` stores. In every model. -/
@@ -718,24 +838,42 @@ theorem Lemmas.gemvChunkN_group (lg r : Nat) (K : Int) (f : Nat → Int) (A x : 
            val := tree lg (fun v => rowLane A x (Axes.posZ f r 0 (2 * r)) K (2 ^ lg) (g : Int) (v : Int)) lg 0 }] := by
   unfold Kernel.evalGroup
   have hL : (0 : Int) < 2 ^ lg := by positivity
-  refine Lemmas.chunkBody_group lg (ps := psC (3 * r + 1)) (bs := [.real, .real]) _ _ _ _ [G]
-    (K, Env.ints f (3 * r + 1)) (A, (x, ())) g (K.tdiv (2 ^ lg))
+  refine Lemmas.chunkBody_group lg (ps := psC (3 * r + 1)) (bs := [.real, .real]) _ _ _ _ _ _ [G]
+    (K, Env.ints f (3 * r + 1)) (A, (x, ())) g _ _ (K.tdiv (2 ^ lg))
     (fun v => (v : Int) + K.tdiv (2 ^ lg) * 2 ^ lg < K)
     (fun v j a => ROps.fma (A.read (Axes.posZ f r 0 (2 * r) ((g : Int) * K + (v + j * 2 ^ lg))))
       (x.read (v + j * 2 ^ lg)) a)
-    (fun v => laneCount K (2 ^ lg) (v : Int)) rfl
-    (fun sh v j a p _ => ?_) (fun sh v j a p _ => Lemmas.gemvStmt_writes r liftC1 _ _ _ _)
-    (fun sh v a p _ => rfl) (fun sh v a p _ => ?_) (fun sh v a p _ => Lemmas.gemvStmt_writes r liftC0 _ _ _ _)
+    (fun v => laneCount K (2 ^ lg) (v : Int)) rfl rfl
+    (fun sh v j a p _ => ?_) (fun sh v j a p _ => rfl) ?_
+    (fun sh v a p _ => rfl) (fun sh v a p _ => ?_) (fun sh v a p _ => rfl)
     (fun v h => (Lemmas.laneCount_chunk K (2 ^ lg) (v : Int) hL (by omega) (by exact_mod_cast h)).1)
     (fun v h => (Lemmas.laneCount_chunk K (2 ^ lg) (v : Int) hL (by omega) (by exact_mod_cast h)).2)
     _ rfl (fun v h => Lemmas.initPv lg v h) rfl
-  · refine (Lemmas.gemvStmt_eval r liftC1 _ _
+  · refine (Lemmas.gemvGen_eval r liftC1 _ _
       (wctx (S := sigU (psC (3 * r + 1)) [.real, .real]) (d := 1) [G] (K, Env.ints f (3 * r + 1)) (A, (x, ())) g
         (j, ()) sh v) f
       (fun k hk => Env.Lemmas.get_ints (R := R) (3 * r + 1) k hk f) a (p, (v : Int), ())).trans ?_
     simp only [entry1, Expr.eval, Env.get, IBin.eval, wctx, Env.append, Lemmas.axisIndex_one]
     rfl
-  · refine (Lemmas.gemvStmt_eval r liftC0 _ _
+  · rcases Lemmas.loop_cases r (fun h => unitStride (3 * r + 1) (2 * r) (by omega) liftCU) (.param .here) (2 ^ lg)
+      (uctx (R := R) (S := sigU (psC (3 * r + 1)) [.real, .real]) [G] (K, Env.ints f (3 * r + 1)) (A, (x, ())) g ())
+      with ⟨h1, h2⟩ | ⟨hr, hc, h1, h2⟩
+    · exact Or.inl ⟨le_of_eq h1, h2⟩
+    · have hs := Lemmas.unitStride_eval (Γ := []) (3 * r + 1) (2 * r) (by omega) liftCU
+        (uctx (R := R) (S := sigU (psC (3 * r + 1)) [.real, .real]) [G] (K, Env.ints f (3 * r + 1)) (A, (x, ())) g
+          ()) () f
+        (fun k hk => Env.Lemmas.get_ints (R := R) (3 * r + 1) k hk f) hc
+      refine Or.inr ⟨h1, le_of_eq h2, fun sh v j a p _ => ?_, fun sh v j a p _ => ?_⟩
+      · rw [Lemmas.fastStmt_eq _ _ hr]
+        refine (Lemmas.gemvFast_eval r hr liftC1 _ _
+          (wctx (S := sigU (psC (3 * r + 1)) [.real, .real]) (d := 1) [G] (K, Env.ints f (3 * r + 1)) (A, (x, ()))
+            g (j, ()) sh v) f
+          (fun k hk => Env.Lemmas.get_ints (R := R) (3 * r + 1) k hk f) hs a (p, (v : Int), ())).trans ?_
+        simp only [entry1, Expr.eval, Env.get, IBin.eval, wctx, Env.append, Lemmas.axisIndex_one]
+        rfl
+      · rw [Lemmas.fastStmt_eq _ _ hr]
+        rfl
+  · refine (Lemmas.gemvGen_eval r liftC0 _ _
       (wctx (S := sigU (psC (3 * r + 1)) [.real, .real]) (d := 0) [G] (K, Env.ints f (3 * r + 1)) (A, (x, ())) g
         () sh v) f
       (fun k hk => Env.Lemmas.get_ints (R := R) (3 * r + 1) k hk f) a (p, (v : Int), ())).trans ?_
