@@ -18,5 +18,6 @@ The theorems about `axpyN r` (`Lib/UpdateN.lean`), in the namespace `Update.Lemm
   work item with the strides.
 
 For a kernel of one's own over `r` axes: `Expr.Lemmas.loads_layoutPos`, `Expr.Lemmas.loads_posAt` (the index
-expressions of `IR/Axes.lean` perform no load), the hypotheses of `StoreKernel.Lemmas.inPlace_of_own`.
+expressions of `IR/Axes.lean` perform no load; `IR/Internal/AxesLoads.lean`), the hypotheses of
+`StoreKernel.Lemmas.inPlace_of_own`.
 -/

@@ -15,5 +15,11 @@ step by step in `Lib/Internal/GemmTiled.lean` and `Lib/Internal/GemmReg.lean`; t
 * `independent`, `reg_independent`: the launch is independent, for every size, extents and grid of groups: the
   proposition that `Kernel.run` demands;
 * `store_mem`, `reg_store_mem`: every entry of the product inside the grid of groups is stored by the launch;
-* `dest_inj`, `dest_surj`, `reg_dest_inj`, `reg_dest_surj`: the destinations of the work items of a launch.
+* `dest_inj`, `dest_surj`, `reg_dest_inj`, `reg_dest_surj`: the destinations of the work items of a launch (the
+  destination determines the group and the work item; every position inside the grid is a destination);
+* `stepsSafe`, `reg_stepsSafe`: every step of a group is safe (its stores to the shared tiles go to different
+  slots), which independence stands on;
+* `entry_succ`, `entry_real`: one more term of the fold `Gemm.entry` is one fused multiply-add, and over `ℝ` the
+  fold is the sum of the products;
+* `gy_eq`, `gy_lt`: the row of a group is `g / gxn`, a row of the grid.
 -/
