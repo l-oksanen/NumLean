@@ -26,8 +26,9 @@ on tensors (`Ins`), with `Kernel.launchWidth` (the polynomial of the kernel, `Ke
 * `shiftMax` (an integer primitive with a range rule, `imaxP`), `ivecOps`, `laplaceExt d`, `coords d` (small
   arrays of integers built from the position and the extents): no polynomial, because the range rule of a
   primitive is asked with intervals of integers; the analysis of the launch gives 32-bit integers;
-* `spmv` (index buffers): the analysis of the launch keeps the signs, and it needs the range of the buffers as
-  the polynomial does.
+* `spmv` (index buffers): the analysis of the launch needs the range of the buffers as the polynomial does;
+* `farIndex` (an offset of magnitude `5e18` that is added and subtracted again): the analysis of the launch keeps
+  the signs and gives 64-bit integers; a counter in a loop with literal ends.
 
 Each launch that gets a width here is covered by `Kernel.Lemmas.evalGroupW_eq_evalGroup_of_launchWidth` or
 `…_of_launchWidthAt`.
@@ -110,6 +111,39 @@ def spmvWidths (n : Nat) (mk : {m : Nat} → Tensor Int32 (Fin m) → AnyBuf Flo
 #guard spmvWidths 200 AnyBuf.ofInt32Ranged == (some .i32, some .i32)
 -- the range of the storage type has the element `-2 ^ 31`, whose magnitude is not below `2 ^ 31`
 #guard spmvWidths 200 AnyBuf.ofInt32 == (some .i64, some .i64)
+
+/-! ### Signs: an offset far outside any buffer that comes back into it -/
+
+/-- Index arithmetic far outside the buffer that comes back into it. -/
+def farIndex : ElemKernel .real := kernel% (off : int) [x] =>
+  let j := gid + off
+  return x[j - off] + real((j - off) % 7) + real(j / off)
+
+/-- The widths of a launch of `farIndex` over 16 work items with the offset `off`. -/
+def farWidths (off : Int) : Option IntW × Option IntW :=
+  let ins : Ins Float64 farIndex.sig.bufs := (↑(vec 16), ())
+  (farIndex.toKernel.launchWidth (off, ()) ins [16] [16], farIndex.toKernel.launchWidthAt (off, ()) ins [16] [16])
+
+#guard farIndex.toKernel.bound.isSome
+#guard farWidths 1000 == (some .i32, some .i32)
+-- the polynomial bounds `j - off` by `groups + 2 |off|`, above `2 ^ 63`; the analysis of the launch knows that
+-- `j - off` is in `[0, 15]` and `j` in `[off, off + 15]`
+#guard farWidths (-5000000000000000000) == (none, some .i64)
+#guard farWidths (10 ^ 30) == (none, none)
+
+/-- An `int` counter in a loop with literal ends. -/
+def counterK : ElemKernel .real := kernel% [x] =>
+  let mut c := 0
+  for k in [0:5] do
+    c := c + k
+  return x[gid] + real(c)
+
+#guard counterK.toKernel.bound.isSome
+#guard counterK.toKernel.launchWidth (R := Float64) () ((↑(vec 16), ()) : Ins Float64 [.real]) [16] [16] == some .i32
+-- five iterations of a step of at most `5` (the magnitude of the loop variable is bounded by its ends): the
+-- counter is at most `25`, `c + k` at most `30`; the exact values are `10` and `10`
+#guard counterK.toKernel.boundAt (R := Float64) () (Ins.views _ ((↑(vec 3), ()) : Ins Float64 [.real])) [3] [3] []
+  == some 30
 
 /-! ### The theorems do not depend on anything unproved -/
 
