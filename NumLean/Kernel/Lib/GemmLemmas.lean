@@ -61,6 +61,15 @@ theorem entry_succ (A B : BufView R .real) (J K i j n : Nat) :
       = ROps.fma (A.read (((i * K + n : Nat) : Int))) (B.read (((n * J + j : Nat) : Int))) (entry A B J K i j n) := rfl
 
 
+/-- The row of a group is its position divided by the number of columns of the grid. -/
+theorem gy_eq (gyn gxn g : Nat) : gy gyn gxn g = g / gxn := by
+  simp [gy, axisIndex, axisStride]
+
+/-- The row of a group of the grid is a row of the grid. -/
+theorem gy_lt {gyn gxn g : Nat} (hg : g < gyn * gxn) : gy gyn gxn g < gyn := by
+  rw [gy_eq]
+  exact Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hg)
+
 /-- The slot `(ty, kk)` of a tile: its position is inside the tile, and it is the slot of the work item with the
 same row and the column `kk`. -/
 theorem slot_row (ts lid kk : Nat) (hts : 0 < ts) (hk : kk < ts) :
@@ -100,25 +109,22 @@ theorem pos_inj {n a b a' b' : Nat} (hb : b < n) (hb' : b' < n) (h : a * n + b =
   exact ⟨rfl, by omega⟩
 
 /-- **The destination of an output determines the group and the work item**: two work items whose outputs are
-inside the product and have the same position are the same work item of the same group. -/
+inside the product and have the same position are the same work item of the same group. The row of a group is
+`g / gxn` and its column `g % gxn`, so this holds for every `g`, in the grid or not. -/
 theorem dest_inj (ts J gyn gxn : Nat) {g g' lid lid' : Nat} (h : lid < ts * ts) (h' : lid' < ts * ts)
-    (hg : g < gyn * gxn) (hg' : g' < gyn * gxn)
     (hc : col ts gxn g lid < J) (hc' : col ts gxn g' lid' < J)
     (he : row ts gyn gxn g lid * J + col ts gxn g lid = row ts gyn gxn g' lid' * J + col ts gxn g' lid') :
     g = g' ∧ lid = lid' := by
   have hts : 0 < ts := Nat.pos_of_ne_zero (fun e => by subst e; simp at h)
-  have hgx : 0 < gxn := Nat.pos_of_ne_zero (fun e => by subst e; simp at hg)
   obtain ⟨hr, hcol⟩ := pos_inj hc hc' he
   obtain ⟨hgy, hty⟩ := pos_inj (b := ty ts lid) (b' := ty ts lid') (Nat.mod_lt _ hts) (Nat.mod_lt _ hts) hr
   obtain ⟨hgxe, htx⟩ := pos_inj (b := tx ts lid) (b' := tx ts lid') (Nat.mod_lt _ hts) (Nat.mod_lt _ hts) hcol
   change lid / ts % ts = lid' / ts % ts at hty
   change lid / 1 % ts = lid' / 1 % ts at htx
-  change g / gxn % gyn = g' / gxn % gyn at hgy
+  rw [gy_eq, gy_eq] at hgy
   change g / 1 % gxn = g' / 1 % gxn at hgxe
   rw [Nat.div_one, Nat.div_one] at htx hgxe
   rw [Nat.mod_eq_of_lt (Nat.div_lt_of_lt_mul h), Nat.mod_eq_of_lt (Nat.div_lt_of_lt_mul h')] at hty
-  rw [Nat.mul_comm] at hg hg'
-  rw [Nat.mod_eq_of_lt (Nat.div_lt_of_lt_mul hg), Nat.mod_eq_of_lt (Nat.div_lt_of_lt_mul hg')] at hgy
   refine ⟨?_, ?_⟩
   · rw [← Nat.div_add_mod g gxn, ← Nat.div_add_mod g' gxn, hgy, hgxe]
   · rw [← Nat.div_add_mod lid ts, ← Nat.div_add_mod lid' ts, hty, htx]
@@ -139,40 +145,39 @@ theorem Gemm.Lemmas.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .real
                 idx := ((row ts gyn gxn g lid.val * J + col ts gxn g lid.val : Nat) : Int),
                 val := entry A B J K (row ts gyn gxn g lid.val) (col ts gxn g lid.val) K } : Write R [.real])]
           else [] := by
-  unfold Kernel.evalGroup Kernel.initState Kernel.gparams Kernel.lsize
+  unfold Kernel.evalGroup Kernel.initState Kernel.lsize
   simp only [gemmTiled, out_eval_letMut, eval_seq, eval_skip]
   rw [out_eval_step]
   -- the size of the group and the number of axes, as numbers
   rw [show axesSize [ts, ts] = ts * ts from rfl]
-  generalize hst0 : Prog.eval (R := R) _ _ _ _ (Prog.step _) _ _ = st0
+  generalize hst0 : Prog.eval (R := R) _ _ _ _ _ (Prog.step _) _ _ = st0
   have h0 : Inv ts I J K A B gyn gxn g 0 st0 := by
     subst hst0
     refine ⟨?_, ?_, ?_, ?_⟩
-    · rw [out_eval_of_noOut _ _ _ _ _ (by simp [Prog.noOut, Stmt.storesTo])]
+    · rw [out_eval_of_noOut _ _ _ _ _ _ (by simp [Prog.noOut, Stmt.storesTo])]
     · rw [size_sh_eval]; rfl
     · rw [size_sh_eval]; rfl
     · intro lid h
       refine ⟨0, ?_, fun _ _ => ?_⟩
-      · rw [pv_eval_step _ _ _ _ _ _ _ lid h]
+      · rw [pv_eval_step _ _ _ _ _ _ _ _ lid h]
         simp [Stmt.eval, Expr.eval, Env.set, Env.get, IBin.eval, wctx, Env.append, col, row, gx, gy, tx, ty,
-          litNatVal, axisEnv, axisEnvFrom, axesSize]
+          litNatVal, axisIndex, axisStride, axisEnv, axisEnvFrom, axesSize]
       · simp [entry]
   clear hst0
-  generalize hstL : Prog.eval (R := R) _ _ _ _ (Prog.forRange _ _ _) _ _ = stL
+  generalize hstL : Prog.eval (R := R) _ _ _ _ _ (Prog.forRange _ _ _) _ _ = stL
   have hL : Inv ts I J K A B gyn gxn g ((((K : Int) + (ts : Int) - 1).tdiv (ts : Int) - 0).toNat) stL := by
     subst hstL
     refine eval_forRange_inv
-      (S := { params := counters [ts, ts].length ++ [Ty.int, Ty.int, Ty.int], bufs := [Ty.real, Ty.real],
-              outs := [Ty.real] })
-      _ _ _ _ _ _ _ _ _ (Inv ts I J K A B gyn gxn g) h0 ?_
+      (S := { params := [Ty.int, Ty.int, Ty.int], bufs := [Ty.real, Ty.real], outs := [Ty.real] })
+      _ _ _ _ _ _ _ _ _ _ (Inv ts I J K A B gyn gxn g) h0 ?_
     intro t st' ht hinv
     simp only [eval_seq, eval_skip]
     obtain ⟨hout, hA, hB, hpv⟩ := hinv
     -- the step that loads the tiles: the private variables and the output do not change
-    generalize hst1 : Prog.eval (R := R) _ _ _ _ (Prog.step (Stmt.seq _ _)) _ st' = st1
+    generalize hst1 : Prog.eval (R := R) _ _ _ _ _ (Prog.step (Stmt.seq _ _)) _ st' = st1
     have h1o : st1.out = [] := by
       subst hst1
-      exact (out_eval_of_noOut _ _ _ _ _ (by simp [Prog.noOut, Stmt.storesTo, Var.idx]) _ _).trans hout
+      exact (out_eval_of_noOut _ _ _ _ _ _ (by simp [Prog.noOut, Stmt.storesTo, Var.idx]) _ _).trans hout
     have h1A : (Bufs.get (Var.here : Var [Ty.real, Ty.real] .real) st1.sh).size = ts * ts := by
       subst hst1; rw [size_sh_eval]; exact hA
     have h1B : (Bufs.get (Var.there .here : Var [Ty.real, Ty.real] .real) st1.sh).size = ts * ts := by
@@ -180,7 +185,7 @@ theorem Gemm.Lemmas.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .real
     have h1pv : ∀ (lid : Nat) (h : lid < ts * ts), st1.pv[lid] = st'.pv[lid] := by
       intro lid h
       subst hst1
-      rw [pv_eval_step _ _ _ _ _ _ _ lid h]
+      rw [pv_eval_step _ _ _ _ _ _ _ _ lid h]
       rfl
     have h1As : ∀ (p : Nat) (hp : p < ts * ts),
         (Bufs.get (Var.here : Var [Ty.real, Ty.real] .real) st1.sh).get p
@@ -190,7 +195,7 @@ theorem Gemm.Lemmas.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .real
             else litSciVal 0 true 1 := by
       intro p hp
       subst hst1
-      rw [(get_sh_step _ _ _ _ _ _ _ Var.here p (by rw [hA]; exact hp)).2]
+      rw [(get_sh_step _ _ _ _ _ _ _ _ Var.here p (by rw [hA]; exact hp)).2]
       refine valueAt_of_forall _ _ _ _ ?_ ?_ _
       · intro w hw y hy
         obtain ⟨lid, _, hw⟩ := List.mem_flatMap.mp hw
@@ -202,8 +207,7 @@ theorem Gemm.Lemmas.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .real
           subst hlp
           obtain ⟨acc, he, _⟩ := hpv lid.val hp
           rw [← hy]
-          simp [he, Expr.loadN, Expr.eval, Env.get, Env.append, Cmp.evalInt, IBin.eval, Bufs.get, Bufs.append,
-            axisEnv, axisEnvFrom]
+          simp [he, Expr.loadN, Expr.eval, Env.get, Env.append, Cmp.evalInt, IBin.eval, Bufs.get, Bufs.append]
         · simp [Write.at?, Var.split, Var.castTo?, Expr.eval, wctx, Env.get] at hy
       · refine ⟨_, List.mem_flatMap.mpr ⟨⟨p, hp⟩, List.mem_finRange _, List.mem_cons_self ..⟩, ?_⟩
         simp [Write.at?, Var.split, Var.castTo?, Expr.eval, wctx, Env.get]
@@ -215,7 +219,7 @@ theorem Gemm.Lemmas.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .real
             else litSciVal 0 true 1 := by
       intro p hp
       subst hst1
-      rw [(get_sh_step _ _ _ _ _ _ _ (Var.there Var.here) p (by rw [hB]; exact hp)).2]
+      rw [(get_sh_step _ _ _ _ _ _ _ _ (Var.there Var.here) p (by rw [hB]; exact hp)).2]
       refine valueAt_of_forall _ _ _ _ ?_ ?_ _
       · intro w hw y hy
         obtain ⟨lid, _, hw⟩ := List.mem_flatMap.mp hw
@@ -228,18 +232,17 @@ theorem Gemm.Lemmas.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .real
           subst hlp
           obtain ⟨acc, he, _⟩ := hpv lid.val hp
           rw [← hy]
-          simp [he, Expr.loadN, Expr.eval, Env.get, Env.append, Cmp.evalInt, IBin.eval, Bufs.get, Bufs.append,
-            axisEnv, axisEnvFrom]
+          simp [he, Expr.loadN, Expr.eval, Env.get, Env.append, Cmp.evalInt, IBin.eval, Bufs.get, Bufs.append]
       · refine ⟨_, List.mem_flatMap.mpr ⟨⟨p, hp⟩, List.mem_finRange _,
           List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, ?_⟩
         simp [Write.at?, Var.split, Var.castTo?, Expr.eval, wctx, Env.get]
     refine ⟨?_, ?_, ?_, ?_⟩
-    · exact (out_eval_of_noOut _ _ _ _ _ (by simp [Prog.noOut, Stmt.storesTo]) _ _).trans h1o
+    · exact (out_eval_of_noOut _ _ _ _ _ _ (by simp [Prog.noOut, Stmt.storesTo]) _ _).trans h1o
     · rw [size_sh_eval]; exact h1A
     · rw [size_sh_eval]; exact h1B
     · intro lid h
       obtain ⟨acc, he, hacc⟩ := hpv lid h
-      rw [pv_eval_step _ _ _ _ _ _ _ lid h, h1pv lid h, he]
+      rw [pv_eval_step _ _ _ _ _ _ _ _ lid h, h1pv lid h, he]
       simp only [Stmt.eval, Expr.eval]
       have hts : 0 < ts := Nat.pos_of_ne_zero (fun e => by subst e; simp at h)
       generalize hF : (fun (i : Int) (ρ : Env R Priv) => (cond _ _ _ : Env R (Ty.int :: Priv)).2) = F
@@ -312,7 +315,7 @@ theorem Gemm.Lemmas.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .real
   obtain ⟨acc, he, hacc⟩ := hLpv lid.val lid.isLt
   have he' : stL.pv[lid] = _ := he
   rw [he']
-  simp [Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, Write.toOuts, wctx, Env.append, axisEnv, axisEnvFrom]
+  simp [Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, Write.toOuts, wctx, Env.append]
   by_cases hc : row ts gyn gxn g lid.val < I ∧ col ts gxn g lid.val < J
   · simp only [hc.1, hc.2, and_self, ↓reduceIte]
     have hts : 0 < ts := Nat.pos_of_ne_zero (fun e => by have := lid.isLt; subst e; simp at this)
@@ -338,13 +341,13 @@ open Gemm Gemm.Lemmas in
 others store to no shared array. -/
 theorem Gemm.Lemmas.stepsSafe (ts I J K gyn gxn : Nat) (A B : BufView R .real) (g : Nat) :
     (gemmTiled ts).body.AllSteps
-      (fun s => Stmt.StepSafe (R := R) (ts * ts)
-        ((gemmTiled ts).gparams ((I : Int), ((J : Int), ((K : Int), ()))) [gyn, gxn] g) (A, (B, ())) g s) := by
+      (fun s => Stmt.StepSafe (R := R) (ts * ts) [gyn, gxn]
+        ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) g s) := by
   simp only [gemmTiled, Prog.AllSteps]
-  refine ⟨stepSafe_of_noShared _ _ _ _ _ (by simp [Stmt.sharedStores, Stmt.storesTo]),
-    ⟨?_, stepSafe_of_noShared _ _ _ _ _ (by simp [Stmt.sharedStores, Stmt.storesTo]), trivial⟩,
-    stepSafe_of_noShared _ _ _ _ _ (by simp [Stmt.sharedStores, Stmt.storesTo, Var.idx]), trivial⟩
-  refine stepSafe_of_disjoint _ _ _ _ _ ?_ ?_
+  refine ⟨stepSafe_of_noShared _ _ _ _ _ _ (by simp [Stmt.sharedStores, Stmt.storesTo]),
+    ⟨?_, stepSafe_of_noShared _ _ _ _ _ _ (by simp [Stmt.sharedStores, Stmt.storesTo]), trivial⟩,
+    stepSafe_of_noShared _ _ _ _ _ _ (by simp [Stmt.sharedStores, Stmt.storesTo, Var.idx]), trivial⟩
+  refine stepSafe_of_disjoint _ _ _ _ _ _ ?_ ?_
   · intro δ sh ρ lid
     rw [sharedKeysAll_eq]
     simp [Stmt.writes, Var.idx]
@@ -367,7 +370,7 @@ open Gemm Gemm.Lemmas in
 `gyn x gxn` groups and output size: the proposition that `Kernel.run` demands. -/
 theorem Gemm.Lemmas.independent (ts I J K gyn gxn : Nat) (A B : BufView R .real) (m : Nat) :
     (gemmTiled ts).Independent (R := R) ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) [gyn, gxn] m := by
-  refine ⟨fun g _ => raceFree_of_allSteps _ _ _ _ _ (stepsSafe ts I J K gyn gxn A B g) () _, ?_⟩
+  refine ⟨fun g _ => raceFree_of_allSteps _ _ _ _ _ _ (stepsSafe ts I J K gyn gxn A B g) () _, ?_⟩
   unfold Kernel.outStores Kernel.stores
   rw [List.filterMap_flatMap]
   -- the stores of a group, as pairs of a destination and a value
@@ -385,23 +388,20 @@ theorem Gemm.Lemmas.independent (ts I J K gyn gxn : Nat) (A B : BufView R .real)
     refine List.flatMap_congr fun lid _ => ?_
     split <;> simp [Write.realAt, Var.idx]
   rw [hgrp]
-  refine Stores.Lemmas.independent_flatMap _ _ List.nodup_range (fun g hg => ?_) (fun i hi j hj a ha b hb _ hab => ?_)
+  refine Stores.Lemmas.independent_flatMap _ _ List.nodup_range (fun g _ => ?_) (fun i _ j _ a ha b hb _ hab => ?_)
   · refine Stores.Lemmas.independent_flatMap _ _ (List.nodup_finRange _) (fun lid _ => ?_)
       (fun l _ l' _ a ha b hb _ hab => ?_)
     · unfold Stores.Independent
       refine List.Nodup.sublist (List.Sublist.map _ List.filter_sublist) ?_
       split <;> simp
-    · have hg' : g < gyn * gxn := List.mem_range.mp hg
-      obtain ⟨hc, rfl⟩ := mem_ite_singleton ha
+    · obtain ⟨hc, rfl⟩ := mem_ite_singleton ha
       obtain ⟨hc', rfl⟩ := mem_ite_singleton hb
-      exact Fin.ext (dest_inj ts J gyn gxn l.isLt l'.isLt hg' hg' hc.2 hc'.2 (Int.ofNat.inj hab)).2
-  · have hi' : i < gyn * gxn := List.mem_range.mp hi
-    have hj' : j < gyn * gxn := List.mem_range.mp hj
-    obtain ⟨l, _, ha⟩ := List.mem_flatMap.mp ha
+      exact Fin.ext (dest_inj ts J gyn gxn l.isLt l'.isLt hc.2 hc'.2 (Int.ofNat.inj hab)).2
+  · obtain ⟨l, _, ha⟩ := List.mem_flatMap.mp ha
     obtain ⟨l', _, hb⟩ := List.mem_flatMap.mp hb
     obtain ⟨hc, rfl⟩ := mem_ite_singleton ha
     obtain ⟨hc', rfl⟩ := mem_ite_singleton hb
-    exact (dest_inj ts J gyn gxn l.isLt l'.isLt hi' hj' hc.2 hc'.2 (Int.ofNat.inj hab)).1
+    exact (dest_inj ts J gyn gxn l.isLt l'.isLt hc.2 hc'.2 (Int.ofNat.inj hab)).1
 
 /-- Every position inside the grid of groups is the output of a work item of a group. -/
 theorem Gemm.Lemmas.dest_surj (ts gyn gxn i j : Nat) (hi : i < gyn * ts) (hj : j < gxn * ts) :
@@ -418,12 +418,12 @@ theorem Gemm.Lemmas.dest_surj (ts gyn gxn i j : Nat) (hi : i < gyn * ts) (hj : j
   · calc i % ts * ts + j % ts < i % ts * ts + ts := by omega
       _ = (i % ts + 1) * ts := by rw [Nat.add_mul, Nat.one_mul]
       _ ≤ ts * ts := Nat.mul_le_mul_right _ him
-  · unfold Gemm.row Gemm.gy Gemm.ty
+  · rw [Gemm.row, Gemm.Lemmas.gy_eq, Gemm.ty]
     have e1 : (i / ts * gxn + j / ts) / gxn = i / ts := by
       rw [Nat.add_comm, Nat.add_mul_div_right _ _ (Nat.zero_lt_of_lt hjq), Nat.div_eq_of_lt hjq, Nat.zero_add]
     have e2 : (i % ts * ts + j % ts) / ts = i % ts := by
       rw [Nat.add_comm, Nat.add_mul_div_right _ _ hts, Nat.div_eq_of_lt hjm, Nat.zero_add]
-    rw [e1, e2, Nat.mod_eq_of_lt hiq, Nat.mod_mod]
+    rw [e1, e2, Nat.mod_mod]
     exact Nat.div_add_mod' i ts
   · unfold Gemm.col Gemm.gx Gemm.tx
     have e1 : (i / ts * gxn + j / ts) % gxn = j / ts := by

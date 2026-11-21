@@ -36,8 +36,9 @@ agree when
 So the kernel's author chooses the algorithm and the memory, never the placement of barriers.
 
 **Nothing new below the steps.** The statement of a step is an ordinary `Stmt` over the signature `wsig`: the
-parameters `lid`, `group`, the loop counters and the kernel's parameters; the shared arrays, then the kernel's
-buffers, to read; the shared arrays, then the kernel's outputs, to store to.
+parameters `lid`, the loop counters and the kernel's parameters; the shared arrays, then the kernel's buffers, to
+read; the shared arrays, then the kernel's outputs, to store to. The position of the group in the launch is read
+as in every statement (`Expr.gid`, `Expr.gaxis`, `Expr.odim`).
 
 `Run/Tensor.lean` builds on this file: the launch on tensors, the proposition of independence it demands, the
 class `KernelOps`. `IR/Steps.lean` gives the steps of a kernel names (`derive_steps`).
@@ -54,16 +55,17 @@ open NumLean.Tensor
   | 0 => []
   | d + 1 => .int :: counters d
 
-/-- The signature of the code of a work item inside `d` uniform loops: the local index, the group index, the
-loop counters, then the kernel's parameters; the shared arrays, then the kernel's buffers, to read; the shared
-arrays, then the kernel's outputs, to store to. -/
+/-- The signature of the code of a work item inside `d` uniform loops: the local index, the loop counters, then
+the kernel's parameters; the shared arrays, then the kernel's buffers, to read; the shared arrays, then the
+kernel's outputs, to store to. The position of the group in the launch is not a parameter: it is `Expr.gid`, and
+along an axis `Expr.gaxis`. -/
 @[reducible] def wsig (S : Sig) (shared : List Ty) (d : Nat) : Sig :=
-  { params := .int :: .int :: (counters d ++ S.params), bufs := shared ++ S.bufs, outs := shared ++ S.outs }
+  { params := .int :: (counters d ++ S.params), bufs := shared ++ S.bufs, outs := shared ++ S.outs }
 
-/-- The signature of a uniform expression (the bounds of a loop around steps): the group index, the loop counters
-and the kernel's parameters; the kernel's buffers only. -/
+/-- The signature of a uniform expression (the bounds of a loop around steps): the loop counters and the kernel's
+parameters; the kernel's buffers only. It may read the position of the group (`Expr.gid`, `Expr.gaxis`). -/
 @[reducible] def usig (S : Sig) (d : Nat) : Sig :=
-  { params := .int :: (counters d ++ S.params), bufs := S.bufs }
+  { params := counters d ++ S.params, bufs := S.bufs }
 
 /-- The synchronised part of a work-group program, inside `d` uniform loops and with the private variables `Γ`. -/
 inductive Prog (S : Sig) (shared : List Ty) : Nat → List Ty → Type 2 where
@@ -117,17 +119,21 @@ def axesSize : List Nat → Nat
   | [a] => a
   | a :: rest => a * axesSize rest
 
-/-- A work-group kernel: the program of one work item of a group.
+/-- A kernel: the program of one work item of a group.
 
-**Axes.** The work-group has the shape `laxes` (one, two or three extents: a line, a rectangle or a box of work
-items), and a launch is a grid of groups of the same number of axes. A work item knows its position in its group
-and the position of its group, axis by axis:
+**The launch.** A launch is a grid of groups, with any number of axes. The position of a group in the grid is
+what a statement reads from its context: `Expr.gid` is the row-major position of the group (the last axis runs
+fastest), `Expr.gaxis r j` its index along the axis `j` of `r`, `Expr.odim j` the extent of the axis `j`. A kernel
+with one work item per group (`laxes = []`) is a per-element kernel, and for it these are the position of the work
+item, as in `ElemKernel`.
 
-* its local indices are its first private variables (the variable number `j` is the index along the axis `j`);
-* the indices of its group are the first parameters of the body (`asig`), before the kernel's own.
+**The work-group.** The work-group has the shape `laxes` (a line, a rectangle or a box of work items; none for a
+single work item). A work item knows its position in its group: its local indices along the axes are its first
+private variables (the variable number `j` is the index along the axis `j`), and its row-major position `lid` is
+the first parameter of a step (`wsig`).
 
-The linear indices `lid` and `group` (row-major: the last axis runs fastest) remain available. On a device the
-axes are the device's own (`get_local_id`, `get_group_id`), so no index is recovered by a division. -/
+On a device the axes are the device's own (`get_group_id`, `get_local_id`), so no index is recovered by a
+division. -/
 structure Kernel where
   sig : Sig
   /-- The element types of the shared arrays. -/
@@ -136,10 +142,7 @@ structure Kernel where
   ssize : List Nat
   /-- The extents of the axes of a work-group. -/
   laxes : List Nat
-  body : Prog { sig with params := counters laxes.length ++ sig.params } shared 0 (counters laxes.length)
-
-/-- The signature of the body: the indices of the group along the axes, then the kernel's parameters. -/
-abbrev Kernel.asig (k : Kernel) : Sig := { k.sig with params := counters k.laxes.length ++ k.sig.params }
+  body : Prog sig shared 0 (counters laxes.length)
 
 /-- The number of work items of a group. -/
 def Kernel.lsize (k : Kernel) : Nat := axesSize k.laxes
@@ -226,15 +229,16 @@ structure GroupState (R : Type) {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 variable {S : Sig} {shared : List Ty}
 
-/-- What the work item `lid` of the group `g` sees, inside the loops with the counters `δ`. -/
-def wctx {d : Nat} (lsize : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+/-- What the work item `lid` of the group `g` of a grid of `gdims` groups sees, inside the loops with the counters
+`δ`: its position in the launch is the position of its group. -/
+def wctx {d : Nat} (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     (δ : Env R (counters d)) (sh : Bufs R shared) (lid : Nat) : Ctx R (wsig S shared d) :=
-  { params := ((lid : Int), (g : Int), Env.append δ params), bufs := Bufs.append sh bufs, gid := g * lsize + lid }
+  { params := ((lid : Int), Env.append δ params), bufs := Bufs.append sh bufs, gid := g, odims := gdims }
 
 /-- What a uniform expression sees. -/
-def uctx {d : Nat} (lsize : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+def uctx {d : Nat} (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     (δ : Env R (counters d)) : Ctx R (usig S d) :=
-  { params := ((g : Int), Env.append δ params), bufs := bufs, gid := g * lsize }
+  { params := Env.append δ params, bufs := bufs, gid := g, odims := gdims }
 
 /-- The shared arrays after the stores of a list that go to shared arrays, in their order. -/
 def Write.applyShared (sh : Bufs R shared) : List (Write R (shared ++ S.outs)) → Bufs R shared
@@ -270,28 +274,30 @@ def Write.valueAt {τ : Ty} (v : Var shared τ) (p : Nat) (old : τ.denote R)
     (ws : List (Write R (shared ++ S.outs))) : τ.denote R :=
   ws.foldl (fun acc w => (Write.at? v p w).getD acc) old
 
-/-- **The semantics of the synchronised statements**, for one group. In a step all work items compute from the
-shared arrays of the beginning of the step; then their stores are applied, in the order of the local index. -/
-@[nospecialize] def Prog.eval (lsize : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) :
+/-- **The semantics of the synchronised statements**, for the group `g` of a grid of `gdims` groups. In a step
+all work items compute from the shared arrays of the beginning of the step; then their stores are applied, in the
+order of the local index. -/
+@[nospecialize] def Prog.eval (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+    (g : Nat) :
     {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ →
       GroupState R shared S.outs lsize Γ
   | _, _, .skip, _, st => st
-  | _, _, .seq a b, δ, st => b.eval lsize params bufs g δ (a.eval lsize params bufs g δ st)
+  | _, _, .seq a b, δ, st => b.eval lsize gdims params bufs g δ (a.eval lsize gdims params bufs g δ st)
   | _, _, .step s, δ, st =>
     -- every work item runs on the shared arrays of the beginning of the step
-    let ws := Vector.ofFn fun lid : Fin lsize => s.writes (wctx lsize params bufs g δ st.sh lid.val) st.pv[lid]
+    let ws := Vector.ofFn fun lid : Fin lsize => s.writes (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]
     { sh := ((List.finRange lsize).foldl (fun sh lid => Write.applyShared sh ws[lid]) st.sh).freeze
-      pv := Vector.ofFn fun lid : Fin lsize => s.eval (wctx lsize params bufs g δ st.sh lid.val) st.pv[lid]
+      pv := Vector.ofFn fun lid : Fin lsize => s.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]
       out := st.out ++ (List.finRange lsize).flatMap fun lid => Write.toOuts ws[lid] }
   | _, _, .letMut e rest, δ, st =>
     let pv := Vector.ofFn fun lid : Fin lsize =>
-      (e.eval (wctx lsize params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid])
-    let st' := rest.eval lsize params bufs g δ { st with pv := pv }
+      (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid])
+    let st' := rest.eval lsize gdims params bufs g δ { st with pv := pv }
     { st' with pv := st'.pv.map (·.2) }
   | _, _, .forRange lo hi body, δ, st =>
-    let l : Int := lo.eval (uctx lsize params bufs g δ) ()
-    let h : Int := hi.eval (uctx lsize params bufs g δ) ()
-    forLoop l (h - l).toNat (fun i st => body.eval lsize params bufs g (i, δ) st) st
+    let l : Int := lo.eval (uctx gdims params bufs g δ) ()
+    let h : Int := hi.eval (uctx gdims params bufs g δ) ()
+    forLoop l (h - l).toNat (fun i st => body.eval lsize gdims params bufs g (i, δ) st) st
 
 /-- The indices along `n` axes with the extents `dims` of the row-major position `i`, from the axis `j` on: the
 index along the axis `j` is `(i / (the product of the later extents)) % (the extent of the axis j)`. -/
@@ -309,16 +315,11 @@ def Kernel.initState (k : Kernel) : GroupState R k.shared k.sig.outs k.lsize (co
     pv := Vector.ofFn fun lid : Fin k.lsize => axisEnv k.laxes.length k.laxes lid.val
     out := [] }
 
-/-- The parameters of the body for the group `g` of a grid of `gdims` groups: its indices along the axes, then
-the kernel's parameters. -/
-def Kernel.gparams (k : Kernel) (params : Env R k.sig.params) (gdims : List Nat) (g : Nat) : Env R k.asig.params :=
-  Env.append (axisEnv k.laxes.length gdims g) params
-
 /-- **The stores of the group `g`** of a grid of `gdims` groups to the outputs: by step, by work item, then in the
 order of the program. -/
 @[nospecialize] def Kernel.evalGroup (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
     (gdims : List Nat) (g : Nat) : List (Write R k.sig.outs) :=
-  (k.body.eval (S := k.asig) k.lsize (k.gparams params gdims g) bufs g () k.initState).out
+  (k.body.eval k.lsize gdims params bufs g () k.initState).out
 
 /-- The stores of a launch over a grid of `gdims` groups, in the sequential order: by group (row-major), then as
 `evalGroup`. -/

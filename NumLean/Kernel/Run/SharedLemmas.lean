@@ -210,13 +210,13 @@ theorem Bufs.Lemmas.dims_freeze : ∀ {Γ : List Ty} {τ : Ty} (v : Var Γ τ) (
   | _, _, .there v, sh => Bufs.Lemmas.dims_freeze v sh.2
 
 /-- A step keeps the extents of the shared arrays. -/
-theorem Prog.Lemmas.dims_sh_step [ROps R] (lsize : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+theorem Prog.Lemmas.dims_sh_step [ROps R] (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     {d : Nat} {Γ : List Ty} (s : Stmt (wsig S shared d) Γ) (δ : Env R (counters d))
     (st : GroupState R shared S.outs lsize Γ) {τ : Ty} (v : Var shared τ) :
-    (Bufs.get v ((Prog.step s).eval lsize params bufs g δ st).sh).dims = (Bufs.get v st.sh).dims := by
+    (Bufs.get v ((Prog.step s).eval lsize gdims params bufs g δ st).sh).dims = (Bufs.get v st.sh).dims := by
   show (Bufs.get v (List.foldl _ st.sh (List.finRange lsize)).freeze).dims = _
   rw [Bufs.Lemmas.dims_freeze, Prog.Lemmas.foldl_applyShared (fun lid : Fin lsize =>
-    (Vector.ofFn fun lid : Fin lsize => s.writes (wctx lsize params bufs g δ st.sh lid.val) st.pv[lid])[lid])]
+    (Vector.ofFn fun lid : Fin lsize => s.writes (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid])[lid])]
   exact Bufs.Lemmas.dims_applyShared v _ st.sh
 
 theorem Lemmas.getFlat_zero [ROps R] {r : Rank} {s : Shape r} (k : Fin s.numel) :

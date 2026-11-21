@@ -375,8 +375,8 @@ partial def Elab.elabW (sc usc : Scope) : List (TSyntax `kstmt) → KM Term
         let lo' ← elabChecked usc lo .int
         let hi' ← elabChecked usc hi .int
         let id ← newBinder i i.getId .int
-        let sc' := { sc with params := sc.params.insertIdx! 2 (i.getId, .int), paramIds := sc.paramIds.insertIdx! 2 id }
-        let usc' := { usc with params := usc.params.insertIdx! 1 (i.getId, .int), paramIds := usc.paramIds.insertIdx! 1 id }
+        let sc' := { sc with params := sc.params.insertIdx! 1 (i.getId, .int), paramIds := sc.paramIds.insertIdx! 1 id }
+        let usc' := { usc with params := usc.params.insertIdx! 0 (i.getId, .int), paramIds := usc.paramIds.insertIdx! 0 id }
         let body' ← elabW sc' usc' (seqItems body).toList
         let rest' ← elabW sc usc rest
         `($(wname `Prog.seq) ($(wname `Prog.forRange) $lo' $hi' $body') $rest')
@@ -523,18 +523,16 @@ def expandWorkgroupCore (l : Syntax) (ps : Array (TSyntax ``kparam)) (bs : Array
       modify fun s => { s with iface := s.iface.push id }
       sharedIds := sharedIds.push id
     | _ => Macro.throwUnsupported
-  -- the local index and the group index are parameters of the code of a work item
+  -- the local index is a parameter of the code of a work item
   let lidId ← newBinder Syntax.missing `lid .int
   let grpId ← newBinder Syntax.missing `group .int
   modify fun s => { s with iface := s.iface.push lidId |>.push grpId }
-  -- the indices of the group along the axes are the first parameters of the body
-  let mut gax : Array (Name × MTy) := #[]
-  let mut gaxIds : Array Nat := #[]
-  for g in gnames do
+  -- the position of the group in the launch: `group`, and its index along each axis of the grid of groups
+  let mut launch : Array (Name × Term × Nat) := #[(`group, ← `(NumLean.KernelLang.Expr.gid), grpId)]
+  for (g, j) in gnames.zipIdx do
     let id ← newBinder g g.getId .int
     modify fun s => { s with iface := s.iface.push id }
-    gax := gax.push (g.getId, .int)
-    gaxIds := gaxIds.push id
+    launch := launch.push (g.getId, ← `(NumLean.KernelLang.Expr.gaxis $(quote r) $(quote j)), id)
   -- the local indices are the first private variables: the axis `0` is the innermost
   let mut lax : Array (Name × MTy × Bool) := #[]
   let mut laxIds : Array Nat := #[]
@@ -545,12 +543,12 @@ def expandWorkgroupCore (l : Syntax) (ps : Array (TSyntax ``kparam)) (bs : Array
     laxIds := laxIds.push id
   let lterms := axes.map (·.2)
   let sc : Scope :=
-    { params := #[(`lid, .int), (`group, .int)] ++ gax ++ params, paramIds := #[lidId, grpId] ++ gaxIds ++ paramIds
+    { params := #[(`lid, .int)] ++ params, paramIds := #[lidId] ++ paramIds, launch := launch
       locals := lax, localIds := laxIds, group := some (← `($(wname `axesSize) [$lterms,*]))
       bufs := shared ++ bufs, bufIds := sharedIds ++ bufIds, bufRanks := (shared ++ bufs).map fun _ => 1
       outs := shared ++ outs, outIds := sharedIds ++ outIds }
   let usc : Scope :=
-    { params := #[(`group, .int)] ++ gax ++ params, paramIds := #[grpId] ++ gaxIds ++ paramIds
+    { params := params, paramIds := paramIds, launch := launch
       bufs := bufs, bufIds := bufIds, bufRanks := bufs.map fun _ => 1 }
   let ptys ← params.mapM fun (_, τ) => tyTerm τ
   let btys ← bufs.mapM fun (_, τ) => tyTerm τ

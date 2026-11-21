@@ -46,33 +46,33 @@ def Write.sharedKeys (sh : Bufs R shared) (ws : List (Write R (shared ++ S.outs)
   (Write.sharedKeysAll ws).filter fun k => decide (0 ≤ k.2 ∧ k.2.toNat < Bufs.sizeAt sh k.1)
 
 /-- **In every step of the run, the stores to shared arrays go to different locations.** -/
-def Prog.RaceFree (lsize : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) :
+def Prog.RaceFree (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) :
     {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ → Prop
   | _, _, .skip, _, _ => True
   | _, _, .seq a b, δ, st =>
-    a.RaceFree lsize params bufs g δ st ∧ b.RaceFree lsize params bufs g δ (a.eval lsize params bufs g δ st)
+    a.RaceFree lsize gdims params bufs g δ st ∧ b.RaceFree lsize gdims params bufs g δ (a.eval lsize gdims params bufs g δ st)
   | _, _, .step s, δ, st =>
     ((List.finRange lsize).flatMap fun lid =>
-      Write.sharedKeys st.sh (s.writes (wctx lsize params bufs g δ st.sh lid.val) st.pv[lid])).Nodup
+      Write.sharedKeys st.sh (s.writes (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid])).Nodup
   | _, _, .letMut e rest, δ, st =>
-    rest.RaceFree lsize params bufs g δ
+    rest.RaceFree lsize gdims params bufs g δ
       { st with pv := Vector.ofFn fun lid : Fin lsize =>
-          (e.eval (wctx lsize params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
+          (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
   | _, _, .forRange lo hi body, δ, st =>
-    let l : Int := lo.eval (uctx lsize params bufs g δ) ()
-    let h : Int := hi.eval (uctx lsize params bufs g δ) ()
+    let l : Int := lo.eval (uctx gdims params bufs g δ) ()
+    let h : Int := hi.eval (uctx gdims params bufs g δ) ()
     ∀ k : Nat, k < (h - l).toNat →
-      body.RaceFree lsize params bufs g (l + k, δ)
-        (forLoop l k (fun i st => body.eval lsize params bufs g (i, δ) st) st)
+      body.RaceFree lsize gdims params bufs g (l + k, δ)
+        (forLoop l k (fun i st => body.eval lsize gdims params bufs g (i, δ) st) st)
 
 /-- **A step is safe**: whatever the state, the stores of its work items to shared arrays go to different
 destinations. For most programs this does not depend on the state at all, because the index of a store is a
 function of the local index. -/
-def Stmt.StepSafe (lsize : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) {d : Nat} {Γ : List Ty}
+def Stmt.StepSafe (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) {d : Nat} {Γ : List Ty}
     (s : Stmt (wsig S shared d) Γ) : Prop :=
   ∀ (δ : Env R (counters d)) (sh : Bufs R shared) (pv : Vector (Env R Γ) lsize),
     ((List.finRange lsize).flatMap fun lid =>
-      Write.sharedKeysAll (s.writes (wctx lsize params bufs g δ sh lid.val) pv[lid])).Nodup
+      Write.sharedKeysAll (s.writes (wctx gdims params bufs g δ sh lid.val) pv[lid])).Nodup
 
 /-- A property of every step of a program. -/
 def Prog.AllSteps (P : {d : Nat} → {Γ : List Ty} → Stmt (wsig S shared d) Γ → Prop) :
@@ -106,7 +106,7 @@ locations, and no two stores inside the output of `m` elements have the same des
 def Kernel.Independent (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat)
     (m : Nat) : Prop :=
   (∀ g, g < axesSize gdims →
-    k.body.RaceFree (S := k.asig) k.lsize (k.gparams params gdims g) bufs g () k.initState) ∧
+    k.body.RaceFree k.lsize gdims params bufs g () k.initState) ∧
   Stores.Independent m (k.outStores params bufs gdims 0)
 
 /-- **The launch is independent, for every output**: in every group and every step the stores to shared arrays
@@ -115,7 +115,7 @@ destination. A conjunction over the outputs: it is proved, and transferred, one 
 def Kernel.IndependentAll (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
     (gdims : List Nat) (ms : List Nat) : Prop :=
   (∀ g, g < axesSize gdims →
-    k.body.RaceFree (S := k.asig) k.lsize (k.gparams params gdims g) bufs g () k.initState) ∧
+    k.body.RaceFree k.lsize gdims params bufs g () k.initState) ∧
   ∀ (j : Nat) (h : j < ms.length), Stores.Independent ms[j] (k.outStores params bufs gdims j)
 
 end Eval

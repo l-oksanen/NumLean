@@ -29,29 +29,29 @@ namespace Reduce
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig}
 
-theorem Lemmas.levelRead_eval (L : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+theorem Lemmas.levelRead_eval (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     (sh : Bufs R [Ty.real]) (lid : Nat) (s : Int) (a : R) (p v : Int) :
-    (levelRead (S := S) s).eval (wctx L params bufs g () sh lid) (a, p, v, ())
+    (levelRead (S := S) s).eval (wctx gdims params bufs g () sh lid) (a, p, v, ())
       = (if v < s then a + sh.1.read (v + s) else a, p, v, ()) := by
   simp only [levelRead, Stmt.eval, Expr.eval, Env.get, Env.set, Cmp.evalInt, RBin.eval, IBin.eval, Expr.loadN, wctx,
     Bufs.get, Bufs.append]
   by_cases h : v < s <;> simp [h]
 
-theorem Lemmas.levelRead_writes (L : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+theorem Lemmas.levelRead_writes (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     (sh : Bufs R [Ty.real]) (lid : Nat) (s : Int) (ρ : Env R [.real, .int, .int]) :
-    (levelRead (S := S) s).writes (wctx L params bufs g () sh lid) ρ = [] := by
+    (levelRead (S := S) s).writes (wctx gdims params bufs g () sh lid) ρ = [] := by
   simp only [levelRead, Stmt.writes]
   cases Expr.eval _ ρ (Expr.icmp Cmp.lt (Expr.var (.there (.there .here))) (Expr.litInt s)) <;> rfl
 
-theorem Lemmas.levelStore_eval (L : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+theorem Lemmas.levelStore_eval (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     (sh : Bufs R [Ty.real]) (lid : Nat) (s : Int) (ρ : Env R [.real, .int, .int]) :
-    (levelStore (S := S) s).eval (wctx L params bufs g () sh lid) ρ = ρ := by
+    (levelStore (S := S) s).eval (wctx gdims params bufs g () sh lid) ρ = ρ := by
   simp only [levelStore, Stmt.eval]
   cases Expr.eval _ ρ (Expr.icmp Cmp.lt (Expr.var (.there (.there .here))) (Expr.litInt s)) <;> rfl
 
-theorem Lemmas.levelStore_writes (L : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+theorem Lemmas.levelStore_writes (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     (sh : Bufs R [Ty.real]) (lid : Nat) (s : Int) (a : R) (p v : Int) :
-    (levelStore (S := S) s).writes (wctx L params bufs g () sh lid) (a, p, v, ())
+    (levelStore (S := S) s).writes (wctx gdims params bufs g () sh lid) (a, p, v, ())
       = if v < s then [{ τ := .real, target := .here, idx := v, val := a }] else [] := by
   simp only [levelStore, Stmt.writes, Expr.eval, Env.get, Cmp.evalInt]
   by_cases h : v < s <;> simp [h]
@@ -92,22 +92,22 @@ theorem Lemmas.nodup_keys (L : Nat) (keys : Fin L → List (Nat × Int)) (hn : �
 /-- **One level of the tree**: from a state in which the work item `v` holds `a v`, after the two steps of the
 level with the stride `s` the work item `v < s` holds `a v + buf[v + s]`, the others what they held, and the
 shared array holds the new sums of the work items below `s`. Nothing is stored to the outputs. -/
-theorem Lemmas.level_pair (L : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) (s : Nat)
+theorem Lemmas.level_pair (L : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) (s : Nat)
     (hs : 2 * s ≤ L) (st : GroupState R [Ty.real] S.outs L [.real, .int, .int]) (a : Nat → R) (p : Nat → Int)
     (hsz : st.sh.1.size = L) (hpv : ∀ v (h : v < L), st.pv[v] = (a v, p v, (v : Int), ())) :
     let st' := ((Prog.step (levelRead (S := S) (s : Int))).seq
-      ((Prog.step (levelStore (S := S) (s : Int))).seq Prog.skip)).eval L params bufs g () st
+      ((Prog.step (levelStore (S := S) (s : Int))).seq Prog.skip)).eval L gdims params bufs g () st
     st'.sh.1.size = L ∧ st'.out = st.out ∧
     (∀ v (h : v < L), st'.pv[v] = (if v < s then a v + st.sh.1.get (v + s) else a v, p v, (v : Int), ())) ∧
     (∀ v, v < s → st'.sh.1.get v = a v + st.sh.1.get (v + s)) := by
   intro st'
   -- the state after the step that reads
-  let st1 := (Prog.step (levelRead (S := S) (s : Int))).eval L params bufs g () st
-  have hst' : st' = (Prog.step (levelStore (S := S) (s : Int))).eval L params bufs g () st1 := rfl
+  let st1 := (Prog.step (levelRead (S := S) (s : Int))).eval L gdims params bufs g () st
+  have hst' : st' = (Prog.step (levelStore (S := S) (s : Int))).eval L gdims params bufs g () st1 := rfl
   have hpv1 : ∀ v (h : v < L), st1.pv[v] = (if v < s then a v + st.sh.1.get (v + s) else a v, p v, (v : Int), ()) := by
     intro v h
-    rw [show st1.pv[v] = ((Prog.step (levelRead (S := S) (s : Int))).eval L params bufs g () st).pv[v] from rfl,
-      Prog.Lemmas.pv_eval_step _ _ _ _ _ _ _ v h, hpv v h, Lemmas.levelRead_eval]
+    rw [show st1.pv[v] = ((Prog.step (levelRead (S := S) (s : Int))).eval L gdims params bufs g () st).pv[v] from rfl,
+      Prog.Lemmas.pv_eval_step _ _ _ _ _ _ _ _ v h, hpv v h, Lemmas.levelRead_eval]
     by_cases hv : v < s
     · have hv' : ((v : Int) < (s : Int)) := by exact_mod_cast hv
       rw [ite_eq_left hv', ite_eq_left hv]
@@ -117,23 +117,23 @@ theorem Lemmas.level_pair (L : Nat) (params : Env R S.params) (bufs : Bufs R S.b
     · have hv' : ¬((v : Int) < (s : Int)) := by exact_mod_cast hv
       rw [ite_eq_right hv', ite_eq_right hv]
   have hws1 : ((List.finRange L).flatMap fun lid : Fin L =>
-      (levelRead (S := S) (s : Int)).writes (wctx L params bufs g () st.sh lid.val) st.pv[lid]) = [] := by
+      (levelRead (S := S) (s : Int)).writes (wctx gdims params bufs g () st.sh lid.val) st.pv[lid]) = [] := by
     simp [Lemmas.levelRead_writes]
   have hsh1 : st1.sh.1.size = L ∧ ∀ q, q < L → st1.sh.1.get q = st.sh.1.get q := by
     refine ⟨?_, fun q hq => ?_⟩
-    · exact (Prog.Lemmas.size_sh_eval L params bufs g (Var.here : Var [Ty.real] .real)
+    · exact (Prog.Lemmas.size_sh_eval L gdims params bufs g (Var.here : Var [Ty.real] .real)
         (Prog.step (levelRead (S := S) (s : Int))) () st).trans hsz
-    · have := (Prog.Lemmas.get_sh_step L params bufs g (levelRead (S := S) (s : Int)) () st
+    · have := (Prog.Lemmas.get_sh_step L gdims params bufs g (levelRead (S := S) (s : Int)) () st
         (Var.here : Var [Ty.real] .real) q (by show q < st.sh.1.size; rw [hsz]; exact hq)).2
       rw [hws1] at this
       exact this
   have hout1 : st1.out = st.out := by
-    rw [show st1.out = ((Prog.step (levelRead (S := S) (s : Int))).eval L params bufs g () st).out from rfl,
+    rw [show st1.out = ((Prog.step (levelRead (S := S) (s : Int))).eval L gdims params bufs g () st).out from rfl,
       Prog.Lemmas.out_eval_step]
     simp [Lemmas.levelRead_writes, Write.toOuts]
   -- the step that stores
   have hws2 : ((List.finRange L).flatMap fun lid : Fin L =>
-      (levelStore (S := S) (s : Int)).writes (wctx L params bufs g () st1.sh lid.val) st1.pv[lid])
+      (levelStore (S := S) (s : Int)).writes (wctx gdims params bufs g () st1.sh lid.val) st1.pv[lid])
       = (List.finRange L).flatMap fun lid : Fin L =>
           if lid.val < s then [bufWrite (S := S) (lid.val : Int) (a lid.val + st.sh.1.get (lid.val + s))]
           else [] := by
@@ -146,20 +146,20 @@ theorem Lemmas.level_pair (L : Nat) (params : Env R S.params) (bufs : Bufs R S.b
       rw [ite_eq_right hv', ite_eq_right hv]
   refine ⟨?_, ?_, fun v h => ?_, fun v hv => ?_⟩
   · rw [hst']
-    exact (Prog.Lemmas.size_sh_eval L params bufs g (Var.here : Var [Ty.real] .real)
+    exact (Prog.Lemmas.size_sh_eval L gdims params bufs g (Var.here : Var [Ty.real] .real)
       (Prog.step (levelStore (S := S) (s : Int))) () st1).trans hsh1.1
   · rw [hst', Prog.Lemmas.out_eval_step, hout1]
     suffices h : ((List.finRange L).flatMap fun lid : Fin L => Write.toOuts (S := S)
-        ((levelStore (S := S) (s : Int)).writes (wctx L params bufs g () st1.sh lid.val) st1.pv[lid])) = [] by
+        ((levelStore (S := S) (s : Int)).writes (wctx gdims params bufs g () st1.sh lid.val) st1.pv[lid])) = [] by
       rw [h, List.append_nil]
     refine List.flatMap_eq_nil_iff.mpr fun lid _ => ?_
     rw [show st1.pv[lid] = st1.pv[lid.val] from rfl, hpv1 lid.val lid.isLt, Lemmas.levelStore_writes]
     split <;> simp [Write.toOuts, Var.split]
-  · rw [hst', Prog.Lemmas.pv_eval_step _ _ _ _ _ _ _ v h, Lemmas.levelStore_eval]
+  · rw [hst', Prog.Lemmas.pv_eval_step _ _ _ _ _ _ _ _ v h, Lemmas.levelStore_eval]
     exact hpv1 v h
   · have hvL : v < L := by omega
     rw [hst']
-    have := (Prog.Lemmas.get_sh_step L params bufs g (levelStore (S := S) (s : Int)) () st1
+    have := (Prog.Lemmas.get_sh_step L gdims params bufs g (levelStore (S := S) (s : Int)) () st1
       (Var.here : Var [Ty.real] .real) v (by show v < st1.sh.1.size; rw [hsh1.1]; exact hvL)).2
     rw [hws2] at this
     refine this.trans (Prog.Lemmas.valueAt_of_forall _ _ _ _ (fun w hw y hy => ?_)
@@ -182,29 +182,29 @@ theorem Lemmas.level_pair (L : Nat) (params : Env R S.params) (bufs : Bufs R S.b
 
 /-- **The two steps of a level store to different locations**: the step that reads stores nothing, and in the
 step that stores every work item stores at its own index. -/
-theorem Lemmas.level_pair_raceFree (L : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) (s : Nat)
+theorem Lemmas.level_pair_raceFree (L : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) (s : Nat)
     (st : GroupState R [Ty.real] S.outs L [.real, .int, .int]) (a : Nat → R) (p : Nat → Int)
     (hpv : ∀ v (h : v < L), st.pv[v] = (a v, p v, (v : Int), ())) :
     ((Prog.step (levelRead (S := S) (s : Int))).seq
-      ((Prog.step (levelStore (S := S) (s : Int))).seq Prog.skip)).RaceFree L params bufs g () st := by
+      ((Prog.step (levelStore (S := S) (s : Int))).seq Prog.skip)).RaceFree L gdims params bufs g () st := by
   refine ⟨?_, ?_, trivial⟩
   · show ((List.finRange L).flatMap fun lid : Fin L => Write.sharedKeys (S := S) st.sh
-      ((levelRead (S := S) (s : Int)).writes (wctx L params bufs g () st.sh lid.val) st.pv[lid])).Nodup
+      ((levelRead (S := S) (s : Int)).writes (wctx gdims params bufs g () st.sh lid.val) st.pv[lid])).Nodup
     have : ((List.finRange L).flatMap fun lid : Fin L => Write.sharedKeys (S := S) st.sh
-        ((levelRead (S := S) (s : Int)).writes (wctx L params bufs g () st.sh lid.val) st.pv[lid])) = [] :=
+        ((levelRead (S := S) (s : Int)).writes (wctx gdims params bufs g () st.sh lid.val) st.pv[lid])) = [] :=
       List.flatMap_eq_nil_iff.mpr fun lid _ => by rw [Lemmas.levelRead_writes]; rfl
     rw [this]; exact List.nodup_nil
   · refine Lemmas.nodup_keys L _ (fun lid => ?_) (fun lid k hk => ?_)
     · show (Write.sharedKeys (S := S) _ ((levelStore (S := S) (s : Int)).writes _
-        ((Prog.step (levelRead (S := S) (s : Int))).eval L params bufs g () st).pv[lid.val])).Nodup
-      rw [Prog.Lemmas.pv_eval_step _ _ _ _ _ _ _ lid.val lid.isLt, hpv lid.val lid.isLt, Lemmas.levelRead_eval,
+        ((Prog.step (levelRead (S := S) (s : Int))).eval L gdims params bufs g () st).pv[lid.val])).Nodup
+      rw [Prog.Lemmas.pv_eval_step _ _ _ _ _ _ _ _ lid.val lid.isLt, hpv lid.val lid.isLt, Lemmas.levelRead_eval,
         Lemmas.levelStore_writes]
       split
       · exact (Lemmas.keys_bufWrite _ _ _).1
       · exact List.nodup_nil
     · have hk' : k ∈ Write.sharedKeys (S := S) _ ((levelStore (S := S) (s : Int)).writes _
-          ((Prog.step (levelRead (S := S) (s : Int))).eval L params bufs g () st).pv[lid.val]) := hk
-      rw [Prog.Lemmas.pv_eval_step _ _ _ _ _ _ _ lid.val lid.isLt, hpv lid.val lid.isLt, Lemmas.levelRead_eval,
+          ((Prog.step (levelRead (S := S) (s : Int))).eval L gdims params bufs g () st).pv[lid.val]) := hk
+      rw [Prog.Lemmas.pv_eval_step _ _ _ _ _ _ _ _ lid.val lid.isLt, hpv lid.val lid.isLt, Lemmas.levelRead_eval,
         Lemmas.levelStore_writes] at hk'
       split at hk'
       · exact (Lemmas.keys_bufWrite _ _ _).2 k hk'
@@ -212,18 +212,18 @@ theorem Lemmas.level_pair_raceFree (L : Nat) (params : Env R S.params) (bufs : B
 
 /-- **The invariant of a list of programs run one after the other**: every program is race free at the state it
 starts from and takes `P` from its position to the next. -/
-theorem Lemmas.seqOf_inv {shared : List Ty} (lsize : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+theorem Lemmas.seqOf_inv {shared : List Ty} (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     {d : Nat} {Γ : List Ty} (δ : Env R (counters d)) (P : Nat → GroupState R shared S.outs lsize Γ → Prop) :
     ∀ (l : List (Prog S shared d Γ)) (k : Nat) (st : GroupState R shared S.outs lsize Γ), P k st →
       (∀ (i : Nat) (h : i < l.length) (st' : GroupState R shared S.outs lsize Γ), P (k + i) st' →
-        l[i].RaceFree lsize params bufs g δ st' ∧ P (k + i + 1) (l[i].eval lsize params bufs g δ st')) →
-      (Prog.seqOf l).RaceFree lsize params bufs g δ st ∧
-        P (k + l.length) ((Prog.seqOf l).eval lsize params bufs g δ st)
+        l[i].RaceFree lsize gdims params bufs g δ st' ∧ P (k + i + 1) (l[i].eval lsize gdims params bufs g δ st')) →
+      (Prog.seqOf l).RaceFree lsize gdims params bufs g δ st ∧
+        P (k + l.length) ((Prog.seqOf l).eval lsize gdims params bufs g δ st)
   | [], _, _, h0, _ => ⟨trivial, h0⟩
   | [a], k, st, h0, hs => hs 0 (by simp) st h0
   | a :: b :: rest, k, st, h0, hs => by
     obtain ⟨r1, p1⟩ := hs 0 (by simp) st h0
-    obtain ⟨r2, p2⟩ := Lemmas.seqOf_inv lsize params bufs g δ P (b :: rest) (k + 1) (a.eval lsize params bufs g δ st) p1
+    obtain ⟨r2, p2⟩ := Lemmas.seqOf_inv lsize gdims params bufs g δ P (b :: rest) (k + 1) (a.eval lsize gdims params bufs g δ st) p1
       (fun i h st' hp => by
         have := hs (i + 1) (by simp at h ⊢; omega) st' (by rw [show k + (i + 1) = k + 1 + i by omega]; exact hp)
         rw [show k + (i + 1) + 1 = k + 1 + i + 1 by omega] at this
@@ -233,31 +233,31 @@ theorem Lemmas.seqOf_inv {shared : List Ty} (lsize : Nat) (params : Env R S.para
     exact p2
 
 /-- The programs of a list one after the other: a fold over the list. -/
-theorem Lemmas.eval_seqOf {shared : List Ty} (lsize : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+theorem Lemmas.eval_seqOf {shared : List Ty} (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     {d : Nat} {Γ : List Ty} (δ : Env R (counters d)) :
     ∀ (l : List (Prog S shared d Γ)) (st : GroupState R shared S.outs lsize Γ),
-      (Prog.seqOf l).eval lsize params bufs g δ st = l.foldl (fun st w => w.eval lsize params bufs g δ st) st
+      (Prog.seqOf l).eval lsize gdims params bufs g δ st = l.foldl (fun st w => w.eval lsize gdims params bufs g δ st) st
   | [], _ => rfl
   | [_], _ => rfl
   | a :: b :: rest, st => by
-    show (Prog.seqOf (b :: rest)).eval lsize params bufs g δ (a.eval lsize params bufs g δ st) = _
-    rw [Lemmas.eval_seqOf lsize params bufs g δ (b :: rest)]
+    show (Prog.seqOf (b :: rest)).eval lsize gdims params bufs g δ (a.eval lsize gdims params bufs g δ st) = _
+    rw [Lemmas.eval_seqOf lsize gdims params bufs g δ (b :: rest)]
     rfl
 
 /-- **The halving tree in shared memory computes `Reduce.tree`.** From a state in which the work item `v` of
 `2 ^ lg` holds `f v` and the shared array holds these values, after the levels the work item `v` holds
 `tree lg f lg v`; nothing is stored to the outputs, and in every step the stores to the shared array go to
 different locations. -/
-theorem Lemmas.levels_inv (lg : Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+theorem Lemmas.levels_inv (lg : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     (st : GroupState R [Ty.real] S.outs (2 ^ lg) [.real, .int, .int]) (f : Nat → R) (p : Nat → Int)
     (hsz : st.sh.1.size = 2 ^ lg) (hpv : ∀ v (h : v < 2 ^ lg), st.pv[v] = (f v, p v, (v : Int), ()))
     (hbuf : ∀ v, v < 2 ^ lg → st.sh.1.get v = f v) :
-    (levels (S := S) lg).RaceFree (2 ^ lg) params bufs g () st ∧
-    ((levels (S := S) lg).eval (2 ^ lg) params bufs g () st).out = st.out ∧
-    ∀ v (h : v < 2 ^ lg), ((levels (S := S) lg).eval (2 ^ lg) params bufs g () st).pv[v]
+    (levels (S := S) lg).RaceFree (2 ^ lg) gdims params bufs g () st ∧
+    ((levels (S := S) lg).eval (2 ^ lg) gdims params bufs g () st).out = st.out ∧
+    ∀ v (h : v < 2 ^ lg), ((levels (S := S) lg).eval (2 ^ lg) gdims params bufs g () st).pv[v]
       = (tree lg f lg v, p v, (v : Int), ()) := by
   unfold levels
-  have key := Lemmas.seqOf_inv (2 ^ lg) params bufs g ()
+  have key := Lemmas.seqOf_inv (2 ^ lg) gdims params bufs g ()
     (fun (k : Nat) (st' : GroupState R [Ty.real] S.outs (2 ^ lg) [.real, .int, .int]) =>
       st'.sh.1.size = 2 ^ lg ∧ st'.out = st.out ∧
       (∀ v (h : v < 2 ^ lg), st'.pv[v] = (tree lg f k v, p v, (v : Int), ())) ∧
@@ -276,12 +276,12 @@ theorem Lemmas.levels_inv (lg : Nat) (params : Env R S.params) (bufs : Bufs R S.
       rw [← Nat.pow_succ']; congr 1; omega
     have hle : 2 ^ (lg - i) ≤ 2 ^ lg := Nat.pow_le_pow_right (by omega) (by omega)
     have hcast : ((2 : Int) ^ (lg - 1 - i)) = ((2 ^ (lg - 1 - i) : Nat) : Int) := by push_cast; rfl
-    show Prog.RaceFree _ _ _ _ ((Prog.step (levelRead (S := S) ((2 : Int) ^ (lg - 1 - i)))).seq
+    show Prog.RaceFree _ _ _ _ _ ((Prog.step (levelRead (S := S) ((2 : Int) ^ (lg - 1 - i)))).seq
         ((Prog.step (levelStore (S := S) ((2 : Int) ^ (lg - 1 - i)))).seq Prog.skip)) _ _ ∧ _
     rw [hcast]
-    refine ⟨Lemmas.level_pair_raceFree (2 ^ lg) params bufs g (2 ^ (lg - 1 - i)) st'
+    refine ⟨Lemmas.level_pair_raceFree (2 ^ lg) gdims params bufs g (2 ^ (lg - 1 - i)) st'
       (fun v => tree lg f i v) p h3, ?_⟩
-    obtain ⟨g1, g2, g3, g4⟩ := Lemmas.level_pair (2 ^ lg) params bufs g (2 ^ (lg - 1 - i)) (by omega) st'
+    obtain ⟨g1, g2, g3, g4⟩ := Lemmas.level_pair (2 ^ lg) gdims params bufs g (2 ^ (lg - 1 - i)) (by omega) st'
       (fun v => tree lg f i v) p h1 h3
     refine ⟨g1, g2.trans h2, fun v h => ?_, fun v hv => ?_⟩
     · rw [g3 v h]
@@ -319,37 +319,37 @@ def outWrite {ps bs : List Ty} (i : Int) (x : R) :
 
 /-- **The first step of a lane program**: every work item holds its lane value, the shared array holds the lane
 values, nothing is stored to the outputs, and the stores go to different locations. -/
-theorem Lemmas.lanes_step0 (lg : Nat) {ps bs : List Ty}
+theorem Lemmas.lanes_step0 (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
     (params : Env R ps) (bufs : Bufs R bs) (g : Nat)
     (s0 : Stmt (wsig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
     (lane : Nat → R) (pval : Nat → Int)
     (h0e : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.eval (wctx (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () sh v)
+      s0.eval (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = (lane v, pval v, (v : Int), ()))
     (h0w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () sh v)
+      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = [bufWrite (v : Int) (lane v)])
     (st0 : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.real, .int, .int]) (hsz0 : st0.sh.1.size = 2 ^ lg)
     (hpv0 : ∀ (v : Nat) (h : v < 2 ^ lg), ∃ (a : R) (p : Int), st0.pv[v] = (a, p, (v : Int), ()))
     (hout0 : st0.out = []) :
-    ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0).sh.1.size = 2 ^ lg ∧
-    (∀ v (h : v < 2 ^ lg), ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0).pv[v]
+    ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0).sh.1.size = 2 ^ lg ∧
+    (∀ v (h : v < 2 ^ lg), ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0).pv[v]
       = (lane v, pval v, (v : Int), ())) ∧
-    (∀ v, v < 2 ^ lg → ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0).sh.1.get v = lane v) ∧
-    ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0).out = [] ∧
-    (Prog.step s0).RaceFree (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0 := by
+    (∀ v, v < 2 ^ lg → ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0).sh.1.get v = lane v) ∧
+    ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0).out = [] ∧
+    (Prog.step s0).RaceFree (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0 := by
   have hws0 : ((List.finRange (2 ^ lg)).flatMap fun lid : Fin (2 ^ lg) =>
-      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0.sh lid.val) st0.pv[lid])
+      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () st0.sh lid.val) st0.pv[lid])
       = (List.finRange (2 ^ lg)).flatMap fun lid : Fin (2 ^ lg) => [bufWrite (lid.val : Int) (lane lid.val)] := by
     refine List.flatMap_congr fun lid _ => ?_
     obtain ⟨a, p, e⟩ := hpv0 lid.val lid.isLt
     rw [show st0.pv[lid] = st0.pv[lid.val] from rfl, e, h0w _ lid.val a p lid.isLt]
   refine ⟨?_, fun v h => ?_, fun v hv => ?_, ?_, ?_⟩
-  · exact (Prog.Lemmas.size_sh_eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g (Var.here : Var [Ty.real] .real)
+  · exact (Prog.Lemmas.size_sh_eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g (Var.here : Var [Ty.real] .real)
       (Prog.step s0) () st0).trans hsz0
   · obtain ⟨a, p, e⟩ := hpv0 v h
-    rw [Prog.Lemmas.pv_eval_step (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g s0 () st0 v h, e, h0e _ v a p h]
-  · have := (Prog.Lemmas.get_sh_step (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g s0 () st0 (Var.here : Var [Ty.real] .real) v
+    rw [Prog.Lemmas.pv_eval_step (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g s0 () st0 v h, e, h0e _ v a p h]
+  · have := (Prog.Lemmas.get_sh_step (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g s0 () st0 (Var.here : Var [Ty.real] .real) v
       (by show v < st0.sh.1.size; rw [hsz0]; exact hv)).2
     rw [hws0] at this
     refine this.trans (Prog.Lemmas.valueAt_of_forall _ _ _ _ (fun w hw y hy => ?_)
@@ -384,48 +384,48 @@ theorem Lemmas.lanes_step0 (lg : Nat) {ps bs : List Ty}
 
 /-- **What a group of a lane program stores**, from the state with the private variables `(acc, p, v)`, and that
 in every step its stores to the shared array go to different locations. -/
-theorem Lemmas.lanes_out_inner (lg : Nat) {ps bs : List Ty}
+theorem Lemmas.lanes_out_inner (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
     (params : Env R ps) (bufs : Bufs R bs) (g : Nat)
     (s0 s1 : Stmt (wsig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
     (lane : Nat → R) (pval : Nat → Int) (gi : Int)
     (h0e : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.eval (wctx (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () sh v)
+      s0.eval (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = (lane v, pval v, (v : Int), ()))
     (h0w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () sh v)
+      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = [bufWrite (v : Int) (lane v)])
     (h1w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () sh v)
+      s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = if v < 1 then [outWrite gi a] else [])
     (st0 : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.real, .int, .int]) (hsz0 : st0.sh.1.size = 2 ^ lg)
     (hpv0 : ∀ (v : Nat) (h : v < 2 ^ lg), ∃ (a : R) (p : Int), st0.pv[v] = (a, p, (v : Int), ()))
     (hout0 : st0.out = []) :
     ((Prog.step s0).seq ((levels lg).seq ((Prog.step s1).seq Prog.skip))).RaceFree
-      (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0 ∧
+      (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0 ∧
     (((Prog.step s0).seq ((levels lg).seq ((Prog.step s1).seq Prog.skip))).eval
-      (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0).out
+      (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0).out
       = [{ τ := .real, target := .here, idx := gi, val := tree lg lane lg 0 }] := by
-  obtain ⟨hsz1, hpv1, hbuf1, hout1, hrf0⟩ := Lemmas.lanes_step0 lg params bufs g s0 lane pval h0e h0w st0
+  obtain ⟨hsz1, hpv1, hbuf1, hout1, hrf0⟩ := Lemmas.lanes_step0 lg gdims params bufs g s0 lane pval h0e h0w st0
     hsz0 hpv0 hout0
-  obtain ⟨hrfL, hout2, hpv2⟩ := Lemmas.levels_inv (S := { params := ps, bufs := bs, outs := [.real] }) lg params bufs g
-    ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0) lane pval hsz1 hpv1 hbuf1
-  have hw1 : ∀ lid : Fin (2 ^ lg), s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g ()
-      ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0)).sh
+  obtain ⟨hrfL, hout2, hpv2⟩ := Lemmas.levels_inv (S := { params := ps, bufs := bs, outs := [.real] }) lg gdims params bufs g
+    ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0) lane pval hsz1 hpv1 hbuf1
+  have hw1 : ∀ lid : Fin (2 ^ lg), s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g ()
+      ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0)).sh
         lid.val)
-      ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0)).pv[lid]
+      ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0)).pv[lid]
       = if lid.val < 1 then [outWrite gi (tree lg lane lg lid.val)] else [] := by
     intro lid
-    rw [show ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g ()
-      st0)).pv[lid] = ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs
+    rw [show ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g ()
+      st0)).pv[lid] = ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs
       g () st0)).pv[lid.val] from rfl, hpv2 lid.val lid.isLt, h1w _ lid.val _ _ lid.isLt]
   refine ⟨⟨hrf0, hrfL, ?_, trivial⟩, ?_⟩
   · -- the last step stores to the output only
     have : ((List.finRange (2 ^ lg)).flatMap fun lid : Fin (2 ^ lg) => Write.sharedKeys (S := { params := ps, bufs := bs, outs := [.real] })
-        ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0)).sh
-        (s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g ()
-          ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0)).sh
+        ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0)).sh
+        (s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g ()
+          ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0)).sh
             lid.val)
-          ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g ()
+          ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g ()
             st0)).pv[lid])) = [] := by
       refine List.flatMap_eq_nil_iff.mpr fun lid _ => ?_
       rw [hw1 lid]
@@ -435,10 +435,10 @@ theorem Lemmas.lanes_out_inner (lg : Nat) {ps bs : List Ty}
   · rw [Prog.Lemmas.eval_seq, Prog.Lemmas.eval_seq, Prog.Lemmas.eval_seq, Prog.Lemmas.eval_skip,
       Prog.Lemmas.out_eval_step, hout2, hout1, List.nil_append]
     have : ((List.finRange (2 ^ lg)).flatMap fun lid : Fin (2 ^ lg) => Write.toOuts (S := { params := ps, bufs := bs, outs := [.real] })
-        (s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g ()
-          ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st0)).sh
+        (s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g ()
+          ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0)).sh
             lid.val)
-          ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g ()
+          ((levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g ()
             st0)).pv[lid]))
         = (List.finRange (2 ^ lg)).flatMap fun lid : Fin (2 ^ lg) =>
             if lid.val < 1 then [({ τ := .real, target := .here, idx := gi, val := tree lg lane lg lid.val } :
@@ -455,60 +455,64 @@ in which the work item `v` computes its lane value `lane v` and stores it to the
 tree, and a last step in which the first work item stores its sum at `gi` of the output. The group stores one
 value: the sum of the tree of the lane values, `tree lg lane lg 0`; and in every step its stores to the shared
 array go to different locations. -/
-theorem Lemmas.lanes_out (lg : Nat) {ps bs : List Ty}
+theorem Lemmas.lanes_out (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
     (params : Env R ps) (bufs : Bufs R bs) (g : Nat)
     (s0 s1 : Stmt (wsig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
     (lane : Nat → R) (pval : Nat → Int) (gi : Int)
     (h0e : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.eval (wctx (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () sh v)
+      s0.eval (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = (lane v, pval v, (v : Int), ()))
     (h0w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () sh v)
+      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = [bufWrite (v : Int) (lane v)])
     (h1w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () sh v)
+      s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = if v < 1 then [outWrite gi a] else [])
     (st : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.int]) (hsz : st.sh.1.size = 2 ^ lg)
     (hpv : ∀ (v : Nat) (h : v < 2 ^ lg), st.pv[v] = ((v : Int), ())) (hout : st.out = []) :
     (Prog.letMut (Expr.zeroOf Ty.int) (Prog.letMut (Expr.zeroOf Ty.real)
         ((Prog.step s0).seq ((levels lg).seq ((Prog.step s1).seq Prog.skip))))).RaceFree
-      (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st ∧
+      (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st ∧
     ((Prog.letMut (Expr.zeroOf Ty.int) (Prog.letMut (Expr.zeroOf Ty.real)
         ((Prog.step s0).seq ((levels lg).seq ((Prog.step s1).seq Prog.skip))))).eval
-      (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) params bufs g () st).out
+      (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st).out
       = [{ τ := .real, target := .here, idx := gi, val := tree lg lane lg 0 }] := by
   rw [Prog.Lemmas.out_eval_letMut, Prog.Lemmas.out_eval_letMut]
-  refine Lemmas.lanes_out_inner lg params bufs g s0 s1 lane pval gi h0e h0w h1w _ hsz (fun v h => ?_) hout
+  refine Lemmas.lanes_out_inner lg gdims params bufs g s0 s1 lane pval gi h0e h0w h1w _ hsz (fun v h => ?_) hout
   simp only [Fin.getElem_fin, Vector.getElem_ofFn]
   exact ⟨_, _, by rw [hpv v h]⟩
 
 /-! ### `sumLanes` -/
 
-theorem Lemmas.sum_step0_eval (lg : Nat) (gi n P : Int) (x : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real]) (lid : Nat)
+/-- The index of the group `g` along the one axis of a launch is `g`, whatever the extent of the grid. -/
+theorem Lemmas.axisIndex_one (gdims : List Nat) (g : Nat) : axisIndex gdims g 1 0 = g := by
+  simp [axisIndex, axisStride]
+
+theorem Lemmas.sum_step0_eval (lg : Nat) (gdims : List Nat) (n P : Int) (x : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real]) (lid : Nat)
     (a : R) (p : Int) (v : Nat) :
-    (sumLanes.step0 lg).eval (wctx (R := R) (2 ^ lg) (S := { params := [.int, .int, .int], bufs := [.real], outs := [.real] })
-        (gi, (n, (P, ()))) (x, ()) g () sh lid) (a, p, (v : Int), ())
-      = (laneSum x n P (gi * 2 ^ lg + v), gi * 2 ^ lg + v, (v : Int), ()) := by
+    (sumLanes.step0 lg).eval (wctx (R := R) gdims (S := { params := [.int, .int], bufs := [.real], outs := [.real] })
+        (n, (P, ())) (x, ()) g () sh lid) (a, p, (v : Int), ())
+      = (laneSum x n P ((g : Int) * 2 ^ lg + v), (g : Int) * 2 ^ lg + v, (v : Int), ()) := by
   simp only [sumLanes.step0, Stmt.eval, Expr.eval, Env.get, Env.set, IBin.eval, RBin.eval, Expr.loadN, wctx,
-    Bufs.get, Bufs.append, Env.append]
-  have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - (gi * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
-    (fun (ρ : Int × Int × Unit) i (acc : R) => acc + x.read (ρ.1 + i * P)) (litNatVal 0, gi * 2 ^ lg + (v : Int), (v : Int), ())
+    Bufs.get, Bufs.append, Env.append, Lemmas.axisIndex_one]
+  have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
+    (fun (ρ : Int × Int × Unit) i (acc : R) => acc + x.read (ρ.1 + i * P)) (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
   rw [Int.sub_zero] at key ⊢
   exact key
 
-theorem Lemmas.sum_step0_writes (lg : Nat) (gi n P : Int) (x : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real]) (lid : Nat)
+theorem Lemmas.sum_step0_writes (lg : Nat) (gdims : List Nat) (n P : Int) (x : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real]) (lid : Nat)
     (a : R) (p : Int) (v : Nat) :
-    (sumLanes.step0 lg).writes (wctx (R := R) (2 ^ lg) (S := { params := [.int, .int, .int], bufs := [.real], outs := [.real] })
-        (gi, (n, (P, ()))) (x, ()) g () sh lid) (a, p, (v : Int), ())
-      = [bufWrite (v : Int) (laneSum x n P (gi * 2 ^ lg + v))] := by
+    (sumLanes.step0 lg).writes (wctx (R := R) gdims (S := { params := [.int, .int], bufs := [.real], outs := [.real] })
+        (n, (P, ())) (x, ()) g () sh lid) (a, p, (v : Int), ())
+      = [bufWrite (v : Int) (laneSum x n P ((g : Int) * 2 ^ lg + v))] := by
   simp only [sumLanes.step0, Stmt.writes, Stmt.eval, Expr.eval, Env.get, Env.set, IBin.eval, RBin.eval, Expr.loadN, wctx,
-    Bufs.get, Bufs.append, Env.append]
-  have k1 := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - (gi * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
-    (fun (ρ : Int × Int × Unit) i (acc : R) => acc + x.read (ρ.1 + i * P)) (litNatVal 0, gi * 2 ^ lg + (v : Int), (v : Int), ())
+    Bufs.get, Bufs.append, Env.append, Lemmas.axisIndex_one]
+  have k1 := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
+    (fun (ρ : Int × Int × Unit) i (acc : R) => acc + x.read (ρ.1 + i * P)) (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
   have k2 := NumLean.KernelLang.Lemmas.forLoop_writes_nil
-    (γ := Write R (wsig { params := [.int, .int, .int], bufs := [.real], outs := [.real] } [Ty.real] 0).outs) 0
-    ((n - (gi * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
-    (fun i (ρ : R × Int × Int × Unit) => (ρ.1 + x.read (ρ.2.1 + i * P), ρ.2)) (litNatVal 0, gi * 2 ^ lg + (v : Int), (v : Int), ())
+    (γ := Write R (wsig { params := [.int, .int], bufs := [.real], outs := [.real] } [Ty.real] 0).outs) 0
+    ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
+    (fun i (ρ : R × Int × Int × Unit) => (ρ.1 + x.read (ρ.2.1 + i * P), ρ.2)) (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
   rw [Int.sub_zero] at k1 k2
   simp only [List.nil_append, Int.sub_zero]
   refine (congrArg (· ++ _) (congrArg Prod.snd k2)).trans ?_
@@ -516,12 +520,12 @@ theorem Lemmas.sum_step0_writes (lg : Nat) (gi n P : Int) (x : BufView R .real) 
     [({ τ := .real, target := .here, idx := L.2.2.1, val := L.1 } : Write R ([Ty.real] ++ [Ty.real]))]) k1).trans ?_
   rfl
 
-theorem Lemmas.sum_step1_writes (lg : Nat) (gi n P : Int) (x : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real]) (lid : Nat)
+theorem Lemmas.sum_step1_writes (lg : Nat) (gdims : List Nat) (n P : Int) (x : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real]) (lid : Nat)
     (a : R) (p : Int) (v : Nat) :
-    (sumLanes.step1 lg).writes (wctx (R := R) (2 ^ lg) (S := { params := [.int, .int, .int], bufs := [.real], outs := [.real] })
-        (gi, (n, (P, ()))) (x, ()) g () sh lid) (a, p, (v : Int), ())
-      = if v < 1 then [outWrite gi a] else [] := by
-  simp only [sumLanes.step1, Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, wctx, Env.append]
+    (sumLanes.step1 lg).writes (wctx (R := R) gdims (S := { params := [.int, .int], bufs := [.real], outs := [.real] })
+        (n, (P, ())) (x, ()) g () sh lid) (a, p, (v : Int), ())
+      = if v < 1 then [outWrite (g : Int) a] else [] := by
+  simp only [sumLanes.step1, Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, wctx, Env.append, Lemmas.axisIndex_one]
   by_cases h : v < 1
   · have h' : ((v : Int) < 1) := by exact_mod_cast h
     simp only [h', h, decide_true, Bool.cond_true, ite_true]; rfl
@@ -531,18 +535,18 @@ theorem Lemmas.sum_step1_writes (lg : Nat) (gi n P : Int) (x : BufView R .real) 
 one value to the output, at the index of the group: the sum of the halving tree over the lane values of its
 `2 ^ lg` lanes. In every model. -/
 theorem Lemmas.sum_group (lg : Nat) (n P : Int) (x : BufView R .real) (G g : Nat) :
-    (sumLanes lg).body.RaceFree (S := (sumLanes lg).asig) (R := R) (sumLanes lg).lsize ((sumLanes lg).gparams (n, (P, ())) [G] g)
+    (sumLanes lg).body.RaceFree (R := R) (sumLanes lg).lsize [G] (n, (P, ()))
       (x, ()) g () (sumLanes lg).initState ∧
     (sumLanes lg).evalGroup (R := R) (n, (P, ())) (x, ()) [G] g
-      = [{ τ := .real, target := .here, idx := gidx G g,
-           val := tree lg (fun v => laneSum x n P (gidx G g * 2 ^ lg + (v : Int))) lg 0 }] := by
+      = [{ τ := .real, target := .here, idx := (g : Int),
+           val := tree lg (fun v => laneSum x n P ((g : Int) * 2 ^ lg + (v : Int))) lg 0 }] := by
   unfold Kernel.evalGroup
   rw [sumLanes.body_eq']
-  refine Lemmas.lanes_out lg (ps := [.int, .int, .int]) (bs := [.real]) (gidx G g, (n, (P, ()))) (x, ()) g
-    (sumLanes.step0 lg) (sumLanes.step1 lg) _ (fun v => gidx G g * 2 ^ lg + (v : Int)) (gidx G g)
-    (fun sh v a p _ => Lemmas.sum_step0_eval lg _ n P x g sh v a p v)
-    (fun sh v a p _ => Lemmas.sum_step0_writes lg _ n P x g sh v a p v)
-    (fun sh v a p _ => Lemmas.sum_step1_writes lg _ n P x g sh v a p v) _ rfl (fun v h => ?_) rfl
+  refine Lemmas.lanes_out lg (ps := [.int, .int]) [G] (bs := [.real]) (n, (P, ())) (x, ()) g
+    (sumLanes.step0 lg) (sumLanes.step1 lg) _ (fun v => (g : Int) * 2 ^ lg + (v : Int)) (g : Int)
+    (fun sh v a p _ => Lemmas.sum_step0_eval lg [G] n P x g sh v a p v)
+    (fun sh v a p _ => Lemmas.sum_step0_writes lg [G] n P x g sh v a p v)
+    (fun sh v a p _ => Lemmas.sum_step1_writes lg [G] n P x g sh v a p v) _ rfl (fun v h => ?_) rfl
   show (Vector.ofFn fun lid : Fin (2 ^ lg) => axisEnvFrom (R := R) [2 ^ lg] lid.val 1 0)[v] = _
   rw [Vector.getElem_ofFn]
   show ((((v / 1) % 2 ^ lg : Nat) : Int), ()) = _
@@ -551,15 +555,15 @@ theorem Lemmas.sum_group (lg : Nat) (n P : Int) (x : BufView R .real) (G g : Nat
 /-- **What a group of `sumLanes` stores**, in every model. -/
 theorem Lemmas.evalGroup_sum (lg : Nat) (n P : Int) (x : BufView R .real) (G g : Nat) :
     (sumLanes lg).evalGroup (R := R) (n, (P, ())) (x, ()) [G] g
-      = [{ τ := .real, target := .here, idx := gidx G g,
-           val := tree lg (fun v => laneSum x n P (gidx G g * 2 ^ lg + (v : Int))) lg 0 }] :=
+      = [{ τ := .real, target := .here, idx := (g : Int),
+           val := tree lg (fun v => laneSum x n P ((g : Int) * 2 ^ lg + (v : Int))) lg 0 }] :=
   (Lemmas.sum_group lg n P x G g).2
 
 /-- The stores of a launch of `sumLanes` to the output: for every group, its sum at its index. -/
 theorem Lemmas.outStores_sum (lg : Nat) (n P : Int) (x : BufView R .real) (G : Nat) :
     (sumLanes lg).outStores (R := R) (n, (P, ())) (x, ()) [G] 0
-      = (List.range G).flatMap fun g => (List.range 1).map fun _ =>
-          (gidx G g, tree lg (fun v => laneSum x n P (gidx G g * 2 ^ lg + (v : Int))) lg 0) := by
+      = (List.range G).flatMap fun g : Nat => (List.range 1).map fun _ =>
+          ((g : Int), tree lg (fun v => laneSum x n P ((g : Int) * 2 ^ lg + (v : Int))) lg 0) := by
   unfold Kernel.outStores Kernel.stores
   rw [List.filterMap_flatMap]
   refine List.flatMap_congr fun g _ => ?_
@@ -572,44 +576,41 @@ theorem Lemmas.sum_independent (lg : Nat) (n P : Int) (x : BufView R .real) (G m
     (sumLanes lg).Independent (R := R) (n, (P, ())) (x, ()) [G] m := by
   refine ⟨fun g _ => (Lemmas.sum_group lg n P x G g).1, ?_⟩
   rw [Lemmas.outStores_sum]
-  refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => gidx G g) _ fun g s g' s' hg hs hg' hs' _ he => ?_
-  have e1 : gidx G g = (g : Int) := by unfold gidx; rw [Nat.div_one, Nat.mod_eq_of_lt hg]
-  have e2 : gidx G g' = (g' : Int) := by unfold gidx; rw [Nat.div_one, Nat.mod_eq_of_lt hg']
-  rw [e1, e2] at he
+  refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => (g : Int)) _ fun g s g' s' _ hs _ hs' _ he => ?_
   exact ⟨by exact_mod_cast he, by omega⟩
 
 /-! ### `dotLanes` -/
 
-theorem Lemmas.dot_step0_eval (lg : Nat) (gi n P : Int) (x y : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real])
+theorem Lemmas.dot_step0_eval (lg : Nat) (gdims : List Nat) (n P : Int) (x y : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real])
     (lid : Nat) (a : R) (p : Int) (v : Nat) :
-    (dotLanes.step0 lg).eval (wctx (R := R) (2 ^ lg)
-        (S := { params := [.int, .int, .int], bufs := [.real, .real], outs := [.real] })
-        (gi, (n, (P, ()))) (x, (y, ())) g () sh lid) (a, p, (v : Int), ())
-      = (laneDot x y n P (gi * 2 ^ lg + v), gi * 2 ^ lg + v, (v : Int), ()) := by
+    (dotLanes.step0 lg).eval (wctx (R := R) gdims
+        (S := { params := [.int, .int], bufs := [.real, .real], outs := [.real] })
+        (n, (P, ())) (x, (y, ())) g () sh lid) (a, p, (v : Int), ())
+      = (laneDot x y n P ((g : Int) * 2 ^ lg + v), (g : Int) * 2 ^ lg + v, (v : Int), ()) := by
   simp only [dotLanes.step0, Stmt.eval, Expr.eval, Env.get, Env.set, IBin.eval, Expr.loadN, wctx,
-    Bufs.get, Bufs.append, Env.append, Prim.Lemmas.eval_call, EArgs.eval, Lib.fma]
-  have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - (gi * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
+    Bufs.get, Bufs.append, Env.append, Prim.Lemmas.eval_call, EArgs.eval, Lib.fma, Lemmas.axisIndex_one]
+  have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
     (fun (ρ : Int × Int × Unit) i (acc : R) => ROps.fma (x.read (ρ.1 + i * P)) (y.read (ρ.1 + i * P)) acc)
-    (litNatVal 0, gi * 2 ^ lg + (v : Int), (v : Int), ())
+    (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
   rw [Int.sub_zero] at key ⊢
   exact key
 
-theorem Lemmas.dot_step0_writes (lg : Nat) (gi n P : Int) (x y : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real])
+theorem Lemmas.dot_step0_writes (lg : Nat) (gdims : List Nat) (n P : Int) (x y : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real])
     (lid : Nat) (a : R) (p : Int) (v : Nat) :
-    (dotLanes.step0 lg).writes (wctx (R := R) (2 ^ lg)
-        (S := { params := [.int, .int, .int], bufs := [.real, .real], outs := [.real] })
-        (gi, (n, (P, ()))) (x, (y, ())) g () sh lid) (a, p, (v : Int), ())
-      = [bufWrite (v : Int) (laneDot x y n P (gi * 2 ^ lg + v))] := by
+    (dotLanes.step0 lg).writes (wctx (R := R) gdims
+        (S := { params := [.int, .int], bufs := [.real, .real], outs := [.real] })
+        (n, (P, ())) (x, (y, ())) g () sh lid) (a, p, (v : Int), ())
+      = [bufWrite (v : Int) (laneDot x y n P ((g : Int) * 2 ^ lg + v))] := by
   simp only [dotLanes.step0, Stmt.writes, Stmt.eval, Expr.eval, Env.get, Env.set, IBin.eval, Expr.loadN, wctx,
-    Bufs.get, Bufs.append, Env.append, Prim.Lemmas.eval_call, EArgs.eval, Lib.fma]
-  have k1 := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - (gi * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
+    Bufs.get, Bufs.append, Env.append, Prim.Lemmas.eval_call, EArgs.eval, Lib.fma, Lemmas.axisIndex_one]
+  have k1 := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
     (fun (ρ : Int × Int × Unit) i (acc : R) => ROps.fma (x.read (ρ.1 + i * P)) (y.read (ρ.1 + i * P)) acc)
-    (litNatVal 0, gi * 2 ^ lg + (v : Int), (v : Int), ())
+    (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
   have k2 := NumLean.KernelLang.Lemmas.forLoop_writes_nil
-    (γ := Write R (wsig { params := [.int, .int, .int], bufs := [.real, .real], outs := [.real] } [Ty.real] 0).outs) 0
-    ((n - (gi * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
+    (γ := Write R (wsig { params := [.int, .int], bufs := [.real, .real], outs := [.real] } [Ty.real] 0).outs) 0
+    ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
     (fun i (ρ : R × Int × Int × Unit) => (ROps.fma (x.read (ρ.2.1 + i * P)) (y.read (ρ.2.1 + i * P)) ρ.1, ρ.2))
-    (litNatVal 0, gi * 2 ^ lg + (v : Int), (v : Int), ())
+    (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
   rw [Int.sub_zero] at k1 k2
   simp only [List.nil_append, Int.sub_zero]
   refine (congrArg (· ++ _) (congrArg Prod.snd k2)).trans ?_
@@ -617,13 +618,13 @@ theorem Lemmas.dot_step0_writes (lg : Nat) (gi n P : Int) (x y : BufView R .real
     [({ τ := .real, target := .here, idx := L.2.2.1, val := L.1 } : Write R ([Ty.real] ++ [Ty.real]))]) k1).trans ?_
   rfl
 
-theorem Lemmas.dot_step1_writes (lg : Nat) (gi n P : Int) (x y : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real])
+theorem Lemmas.dot_step1_writes (lg : Nat) (gdims : List Nat) (n P : Int) (x y : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real])
     (lid : Nat) (a : R) (p : Int) (v : Nat) :
-    (dotLanes.step1 lg).writes (wctx (R := R) (2 ^ lg)
-        (S := { params := [.int, .int, .int], bufs := [.real, .real], outs := [.real] })
-        (gi, (n, (P, ()))) (x, (y, ())) g () sh lid) (a, p, (v : Int), ())
-      = if v < 1 then [outWrite gi a] else [] := by
-  simp only [dotLanes.step1, Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, wctx, Env.append]
+    (dotLanes.step1 lg).writes (wctx (R := R) gdims
+        (S := { params := [.int, .int], bufs := [.real, .real], outs := [.real] })
+        (n, (P, ())) (x, (y, ())) g () sh lid) (a, p, (v : Int), ())
+      = if v < 1 then [outWrite (g : Int) a] else [] := by
+  simp only [dotLanes.step1, Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, wctx, Env.append, Lemmas.axisIndex_one]
   by_cases h : v < 1
   · have h' : ((v : Int) < 1) := by exact_mod_cast h
     simp only [h', h, decide_true, Bool.cond_true, ite_true]; rfl
@@ -634,18 +635,18 @@ theorem Lemmas.dot_step1_writes (lg : Nat) (gi n P : Int) (x y : BufView R .real
 one value to the output, at the index of the group: the sum of the halving tree over the lane values of its
 `2 ^ lg` lanes. In every model. -/
 theorem Lemmas.dot_group (lg : Nat) (n P : Int) (x y : BufView R .real) (G g : Nat) :
-    (dotLanes lg).body.RaceFree (S := (dotLanes lg).asig) (R := R) (dotLanes lg).lsize ((dotLanes lg).gparams (n, (P, ())) [G] g)
+    (dotLanes lg).body.RaceFree (R := R) (dotLanes lg).lsize [G] (n, (P, ()))
       (x, (y, ())) g () (dotLanes lg).initState ∧
     (dotLanes lg).evalGroup (R := R) (n, (P, ())) (x, (y, ())) [G] g
-      = [{ τ := .real, target := .here, idx := gidx G g,
-           val := tree lg (fun v => laneDot x y n P (gidx G g * 2 ^ lg + (v : Int))) lg 0 }] := by
+      = [{ τ := .real, target := .here, idx := (g : Int),
+           val := tree lg (fun v => laneDot x y n P ((g : Int) * 2 ^ lg + (v : Int))) lg 0 }] := by
   unfold Kernel.evalGroup
   rw [dotLanes.body_eq']
-  refine Lemmas.lanes_out lg (ps := [.int, .int, .int]) (bs := [.real, .real]) (gidx G g, (n, (P, ()))) (x, (y, ())) g
-    (dotLanes.step0 lg) (dotLanes.step1 lg) _ (fun v => gidx G g * 2 ^ lg + (v : Int)) (gidx G g)
-    (fun sh v a p _ => Lemmas.dot_step0_eval lg _ n P x y g sh v a p v)
-    (fun sh v a p _ => Lemmas.dot_step0_writes lg _ n P x y g sh v a p v)
-    (fun sh v a p _ => Lemmas.dot_step1_writes lg _ n P x y g sh v a p v) _ rfl (fun v h => ?_) rfl
+  refine Lemmas.lanes_out lg (ps := [.int, .int]) [G] (bs := [.real, .real]) (n, (P, ())) (x, (y, ())) g
+    (dotLanes.step0 lg) (dotLanes.step1 lg) _ (fun v => (g : Int) * 2 ^ lg + (v : Int)) (g : Int)
+    (fun sh v a p _ => Lemmas.dot_step0_eval lg [G] n P x y g sh v a p v)
+    (fun sh v a p _ => Lemmas.dot_step0_writes lg [G] n P x y g sh v a p v)
+    (fun sh v a p _ => Lemmas.dot_step1_writes lg [G] n P x y g sh v a p v) _ rfl (fun v h => ?_) rfl
   show (Vector.ofFn fun lid : Fin (2 ^ lg) => axisEnvFrom (R := R) [2 ^ lg] lid.val 1 0)[v] = _
   rw [Vector.getElem_ofFn]
   show ((((v / 1) % 2 ^ lg : Nat) : Int), ()) = _
@@ -654,15 +655,15 @@ theorem Lemmas.dot_group (lg : Nat) (n P : Int) (x y : BufView R .real) (G g : N
 /-- **What a group of `dotLanes` stores**, in every model. -/
 theorem Lemmas.evalGroup_dot (lg : Nat) (n P : Int) (x y : BufView R .real) (G g : Nat) :
     (dotLanes lg).evalGroup (R := R) (n, (P, ())) (x, (y, ())) [G] g
-      = [{ τ := .real, target := .here, idx := gidx G g,
-           val := tree lg (fun v => laneDot x y n P (gidx G g * 2 ^ lg + (v : Int))) lg 0 }] :=
+      = [{ τ := .real, target := .here, idx := (g : Int),
+           val := tree lg (fun v => laneDot x y n P ((g : Int) * 2 ^ lg + (v : Int))) lg 0 }] :=
   (Lemmas.dot_group lg n P x y G g).2
 
 /-- The stores of a launch of `dotLanes` to the output: for every group, its sum at its index. -/
 theorem Lemmas.outStores_dot (lg : Nat) (n P : Int) (x y : BufView R .real) (G : Nat) :
     (dotLanes lg).outStores (R := R) (n, (P, ())) (x, (y, ())) [G] 0
-      = (List.range G).flatMap fun g => (List.range 1).map fun _ =>
-          (gidx G g, tree lg (fun v => laneDot x y n P (gidx G g * 2 ^ lg + (v : Int))) lg 0) := by
+      = (List.range G).flatMap fun g : Nat => (List.range 1).map fun _ =>
+          ((g : Int), tree lg (fun v => laneDot x y n P ((g : Int) * 2 ^ lg + (v : Int))) lg 0) := by
   unfold Kernel.outStores Kernel.stores
   rw [List.filterMap_flatMap]
   refine List.flatMap_congr fun g _ => ?_
@@ -675,10 +676,7 @@ theorem Lemmas.dot_independent (lg : Nat) (n P : Int) (x y : BufView R .real) (G
     (dotLanes lg).Independent (R := R) (n, (P, ())) (x, (y, ())) [G] m := by
   refine ⟨fun g _ => (Lemmas.dot_group lg n P x y G g).1, ?_⟩
   rw [Lemmas.outStores_dot]
-  refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => gidx G g) _ fun g s g' s' hg hs hg' hs' _ he => ?_
-  have e1 : gidx G g = (g : Int) := by unfold gidx; rw [Nat.div_one, Nat.mod_eq_of_lt hg]
-  have e2 : gidx G g' = (g' : Int) := by unfold gidx; rw [Nat.div_one, Nat.mod_eq_of_lt hg']
-  rw [e1, e2] at he
+  refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => (g : Int)) _ fun g s g' s' _ hs _ hs' _ he => ?_
   exact ⟨by exact_mod_cast he, by omega⟩
 
 end Reduce

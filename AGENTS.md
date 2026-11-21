@@ -98,12 +98,14 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/IR/Axes.lean`: The axes of a launch as lists
     - `Kernel/IR/Basic.lean`: The kernel IR
     - `Kernel/IR/Builtin.lean`: The core names of the kernel language that have no counterpart in NumLean
+    - `Kernel/IR/ElemKernel.lean`: A per-element kernel is a kernel
     - `Kernel/IR/Eval.lean`: The semantics, polymorphic in the model
     - `Kernel/IR/Index.lean`: Multi-indices, as derived forms
     - `Kernel/IR/Interval.lean`: Intervals of integers
     - `Kernel/IR/KFun.lean`: Kernel functions and primitives
     - `Kernel/IR/Matrix.lean`: Vectors and matrices: the terms the kernel notation is made of
     - `Kernel/IR/Prog.lean`: `Kernel`: the program of a work item of a work-group
+    - `Kernel/IR/SigMap.lean`: Renaming the signature of expressions and statements
     - `Kernel/IR/Steps.lean`: The steps of a work-group kernel, as definitions of their own
     - `Kernel/IR/WP.lean`: Hoare triples about statements, for Lean's `vcgen`
   - `Kernel/Lib/`: Lib: functions to call from kernels

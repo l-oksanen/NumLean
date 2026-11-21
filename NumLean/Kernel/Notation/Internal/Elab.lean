@@ -88,6 +88,9 @@ structure Scope where
   fnArgs : Array (Name × Term × MTy) := #[]
   /-- In a work-group program: the number of work items of a group, as a Lean term. -/
   group : Option Term := none
+  /-- Names that stand for an integer expression of the position in the launch (the index of the group, and its
+  index along an axis), with their binders. -/
+  launch : Array (Name × Term × Nat) := #[]
 
 /-- What the front end records for the editor: the binders of the kernel with their kernel types, each use of a
 variable with its binder, and each use of a built-in name. The elaborator turns these into info nodes (hover,
@@ -239,6 +242,10 @@ partial def elabExpr (sc : Scope) (stx : TSyntax `kexpr) (exp : Option MTy) : KM
     if let some (i, τ) := findParam sc n then
       useBinder x (sc.paramIds[i]!)
       return (← `(NumLean.KernelLang.Expr.param $(← varTerm i)), τ)
+    -- the position of the group in the launch
+    if let some (_, t, id) := sc.launch.find? (·.1 == n) then
+      useBinder x id
+      return (t, .int)
     -- an argument or a `let` of a kernel function: the expression it stands for
     if let some (_, t, τ) := sc.fnArgs.reverse.find? (·.1 == n) then
       return (← `(NumLean.KernelLang.Expr.var $(← thereN sc.locals.size t)), τ)

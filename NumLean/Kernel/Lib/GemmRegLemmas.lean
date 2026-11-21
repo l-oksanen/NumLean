@@ -138,16 +138,16 @@ theorem Lemmas.reg_step1_mem (wy wx gm gn kv v : Nat) (hv : 0 < v) (I J K gyn gx
     (hpv : ∀ (lid : Nat) (h : lid < wy * wx), ∃ acc, pv[lid] = regLocals wy wx gm gn v gyn gxn g lid acc)
     (w : Write R ([Ty.real, Ty.real] ++ [Ty.real])) :
     (w ∈ (List.finRange (wy * wx)).flatMap fun lid =>
-        (gemmReg.step1 wy wx gm gn kv v).writes (regCtx wy wx I J K gyn gxn g A B t sh lid.val) pv[lid]) ↔
+        (gemmReg.step1 wy wx gm gn kv v).writes (regCtx I J K gyn gxn g A B t sh lid.val) pv[lid]) ↔
       (∃ (e : Nat) (_ : e < wy * (gm * v) * kv) (_ : 0 < wy * wx) (c : Fin v),
           w = tileAStore wy gm kv v I K gyn gxn g A t e c.val) ∨
       (∃ (e : Nat) (_ : e < kv * v * (wx * gn)) (_ : 0 < wy * wx) (c : Fin v),
           w = tileBStore wx gn kv v J K gxn g B t e c.val) := by
   unfold gemmReg.step1
   rw [show axesSize [wy, wx] = wy * wx from rfl]
-  refine (Stmt.Lemmas.mem_flatMap_writes_seq _ (fun (l : Fin (wy * wx)) => regCtx wy wx I J K gyn gxn g A B t sh l.val)
+  refine (Stmt.Lemmas.mem_flatMap_writes_seq _ (fun (l : Fin (wy * wx)) => regCtx I J K gyn gxn g A B t sh l.val)
     (fun (l : Fin (wy * wx)) => pv[l]) _ _ (by stmt_noassign) w).trans (or_congr ?_ ?_)
-  · refine (Stmt.Lemmas.mem_writes_groupFor' (wy * wx) _ (fun (l : Fin (wy * wx)) => regCtx wy wx I J K gyn gxn g A B t sh l.val)
+  · refine (Stmt.Lemmas.mem_writes_groupFor' (wy * wx) _ (fun (l : Fin (wy * wx)) => regCtx I J K gyn gxn g A B t sh l.val)
       (fun (l : Fin (wy * wx)) => pv[l]) _ _ (fun l => rfl) (by stmt_noassign) w).trans ?_
     refine exists_congr fun e => exists_congr fun he => exists_congr fun hL => ?_
     simp only [Stmt.writes]
@@ -159,7 +159,7 @@ theorem Lemmas.reg_step1_mem (wy wx gm gn kv v : Nat) (hv : 0 < v) (I J K gyn gx
     simp only [Fin.getElem_fin, hρ]
     unfold tileAStore
     congr 1
-    simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt, axisEnv, axisEnvFrom,
+    simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt,
       Expr.Lemmas.eval_ofFn1, Expr.Lemmas.eval_vecGet, Expr.loadN, Bufs.get, Bufs.append,
       Bool.and_eq_true, Bool.cond_eq_ite]
     have hv1 : ((v : Int) - 1) = ((v - 1 : Nat) : Int) := by omega
@@ -168,7 +168,7 @@ theorem Lemmas.reg_step1_mem (wy wx gm gn kv v : Nat) (hv : 0 < v) (I J K gyn gx
     refine (Lemmas.tile_val A v hv _ I K (t * (kv * v) + e % kv * v) ⟨t * kv + e % kv, by ring⟩ c).trans ?_
     rw [Nat.add_assoc]
   · refine (Stmt.Lemmas.mem_writes_groupFor' (wy * wx) _
-      (fun (l : Fin (wy * wx)) => regCtx wy wx I J K gyn gxn g A B t sh l.val)
+      (fun (l : Fin (wy * wx)) => regCtx I J K gyn gxn g A B t sh l.val)
       (fun (l : Fin (wy * wx)) => pv[l]) _ _ (fun l => rfl) (by stmt_noassign) w).trans ?_
     refine exists_congr fun e => exists_congr fun he => exists_congr fun hL => ?_
     simp only [Stmt.writes]
@@ -180,7 +180,7 @@ theorem Lemmas.reg_step1_mem (wy wx gm gn kv v : Nat) (hv : 0 < v) (I J K gyn gx
     simp only [Fin.getElem_fin, hρ]
     unfold tileBStore
     congr 1
-    simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt, axisEnv, axisEnvFrom,
+    simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt,
       Expr.Lemmas.eval_ofFn1, Expr.Lemmas.eval_vecGet, Expr.loadN, Bufs.get, Bufs.append,
       Bool.and_eq_true, Bool.cond_eq_ite]
     have hv1 : ((v : Int) - 1) = ((v - 1 : Nat) : Int) := by omega
@@ -199,10 +199,10 @@ theorem Lemmas.reg_tileA (wy wx gm gn kv v : Nat) (hv : 0 < v) (hkv : 0 < kv) (I
     (k r : Nat) (hk : k < kv * v) (hr : r < wy * (gm * v)) (hL : 0 < wy * wx) :
     (Bufs.get (Var.here : Var [Ty.real, Ty.real] .real)
         ((Prog.step (gemmReg.step1 wy wx gm gn kv v)).eval (wy * wx)
-          ((axisEnv 2 [gyn, gxn] g).append ((I : Int), ((J : Int), ((K : Int), ())))) (A, (B, ())) g
+          [gyn, gxn] ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) g
           ((t : Int), ()) st).sh).get (k * (wy * (gm * v)) + r)
       = padRead A I K (gy gyn gxn g * (wy * (gm * v)) + r) (t * (kv * v) + k) := by
-  rw [(get_sh_step _ _ _ _ _ _ _ Var.here _ (by rw [hA]; exact Lemmas.slot_lt hk hr)).2]
+  rw [(get_sh_step _ _ _ _ _ _ _ _ Var.here _ (by rw [hA]; exact Lemmas.slot_lt hk hr)).2]
   refine valueAt_of_forall _ _ _ _ ?hall ?hex _
   case hall =>
     intro w hw y hy
@@ -236,7 +236,7 @@ theorem Lemmas.reg_tileB (wy wx gm gn kv v : Nat) (hv : 0 < v) (I J K gyn gxn g 
     (kk j : Nat) (hk : kk < kv * v) (hj : j < wx * (gn * v)) (hL : 0 < wy * wx) :
     (Bufs.get (Var.there .here : Var [Ty.real, Ty.real] .real)
         ((Prog.step (gemmReg.step1 wy wx gm gn kv v)).eval (wy * wx)
-          ((axisEnv 2 [gyn, gxn] g).append ((I : Int), ((J : Int), ((K : Int), ())))) (A, (B, ())) g
+          [gyn, gxn] ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) g
           ((t : Int), ()) st).sh).get (kk * (wx * (gn * v)) + j)
       = padRead B K J (t * (kv * v) + kk) (gx gxn g * (wx * (gn * v)) + j) := by
   have hjv : j / v * v + j % v = j := by rw [Nat.mul_comm]; exact Nat.div_add_mod j v
@@ -246,7 +246,7 @@ theorem Lemmas.reg_tileB (wy wx gm gn kv v : Nat) (hv : 0 < v) (I J K gyn gxn g 
   have hslot : (kk * (wx * gn) + j / v) * v + j % v = kk * (wx * (gn * v)) + j := by
     calc (kk * (wx * gn) + j / v) * v + j % v = kk * (wx * (gn * v)) + (j / v * v + j % v) := by ring
       _ = kk * (wx * (gn * v)) + j := by rw [hjv]
-  rw [(get_sh_step _ _ _ _ _ _ _ (Var.there Var.here) _ (by rw [hB]; exact Lemmas.slot_lt hk hj)).2]
+  rw [(get_sh_step _ _ _ _ _ _ _ _ (Var.there Var.here) _ (by rw [hB]; exact Lemmas.slot_lt hk hj)).2]
   refine valueAt_of_forall _ _ _ _ ?hall ?hex _
   case hall =>
     intro w hw y hy
@@ -310,7 +310,7 @@ theorem Lemmas.reg_step2_eval (wy wx gm gn kv v : Nat) (hv : 0 < v) (I J K gyn g
       sh.2.1.get (k * (wx * (gn * v)) + j) = padRead B K J (t * (kv * v) + k) (gx gxn g * (wx * (gn * v)) + j))
     (lid : Nat) (hlid : lid < wy * wx) (htK : t * (kv * v) < K) (acc : SmallTensor R h(gm * v, gn * v))
     (hacc : RegAcc wy wx gm gn v I J K A B gyn gxn g lid (min (t * (kv * v)) K) acc) :
-    ∃ acc', (gemmReg.step2 wy wx gm gn kv v).eval (regCtx wy wx I J K gyn gxn g A B t sh lid)
+    ∃ acc', (gemmReg.step2 wy wx gm gn kv v).eval (regCtx I J K gyn gxn g A B t sh lid)
           (regLocals wy wx gm gn v gyn gxn g lid acc) = regLocals wy wx gm gn v gyn gxn g lid acc' ∧
       RegAcc wy wx gm gn v I J K A B gyn gxn g lid (min ((t + 1) * (kv * v)) K) acc' := by
   rw [Nat.min_eq_left (Nat.le_of_lt htK)] at hacc
@@ -389,8 +389,7 @@ theorem Lemmas.reg_step3_writes (wy wx gm gn kv v : Nat) (I J K gyn gxn g : Nat)
     (sh : Bufs R [Ty.real, Ty.real]) (lid : Nat) (acc : SmallTensor R h(gm * v, gn * v)) :
     Write.toOuts (S := regSig)
         ((gemmReg.step3 wy wx gm gn kv v).writes
-          (wctx (wy * wx) ((axisEnv 2 [gyn, gxn] g).append ((I : Int), ((J : Int), ((K : Int), ())))) (A, (B, ())) g ()
-            sh lid)
+          (wctx [gyn, gxn] ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) g () sh lid)
           (regLocals wy wx gm gn v gyn gxn g lid acc))
       = (List.finRange (gm * v)).flatMap fun (m : Fin (gm * v)) =>
           (List.finRange (gn * v)).flatMap fun (n : Fin (gn * v)) =>
@@ -406,7 +405,7 @@ theorem Lemmas.reg_step3_writes (wy wx gm gn kv v : Nat) (I J K gyn gxn g : Nat)
   rw [Stmt.Lemmas.writes_seqOf_ofFn _ _ _ (fun _ => by stmt_noassign)]
   simp only [List.filterMap_flatMap]
   refine List.flatMap_congr fun n _ => ?_
-  simp [regLocals, Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, wctx, Env.append, axisEnv, axisEnvFrom]
+  simp [regLocals, Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, wctx, Env.append]
   have er : ((gy gyn gxn g : Int) * (↑wy * (↑gm * ↑v)) + ↑(wty wy wx lid) * ↑v
         + (↑↑m / ↑v * (↑v * ↑wy) + ↑↑m % ↑v))
       = ((rrow wy wx gm v gyn gxn g lid m.val : Nat) : Int) := by
@@ -472,32 +471,32 @@ theorem Lemmas.evalGroup_reg (wy wx gm gn kv v : Nat) (hv : 0 < v) (hkv : 0 < kv
                     val := entry A B J K row col K } : Write R [.real])]
               else [] := by
   have hb : 0 < kv * v := Nat.mul_pos hkv hv
-  unfold Kernel.evalGroup Kernel.initState Kernel.gparams Kernel.lsize
+  unfold Kernel.evalGroup Kernel.initState Kernel.lsize
   rw [gemmReg.body_eq]
   dsimp only [gemmReg]
   simp only [out_eval_letMut, eval_seq, eval_skip]
   rw [out_eval_step]
   rw [show axesSize [wy, wx] = wy * wx from rfl]
-  generalize hst0 : Prog.eval (R := R) _ _ _ _ (Prog.step _) _ _ = st0
+  generalize hst0 : Prog.eval (R := R) _ _ _ _ _ (Prog.step _) _ _ = st0
   have h0 : RegInv wy wx gm gn kv v I J K A B gyn gxn g 0 st0 := by
     subst hst0
     refine ⟨?_, ?_, ?_, ?_⟩
-    · rw [out_eval_of_noOut _ _ _ _ _ (Lemmas.reg_step0_noOut ..)]
+    · rw [out_eval_of_noOut _ _ _ _ _ _ (Lemmas.reg_step0_noOut ..)]
     · rw [size_sh_eval]; rfl
     · rw [size_sh_eval]; rfl
     · intro lid h
       refine ⟨SmallTensor.ofFn2 fun _ _ => litNatVal 0, ?_, fun m n _ _ => ?_⟩
-      · rw [pv_eval_step _ _ _ _ _ _ _ lid h]
+      · rw [pv_eval_step _ _ _ _ _ _ _ _ lid h]
         unfold gemmReg.step0
-        simp [regLocals, Stmt.eval, Expr.Lemmas.eval_ofFn2, Expr.eval, Env.set, Env.get, IBin.eval, wctx, Env.append,
-          wty, wtx, gx, gy, axisEnv, axisEnvFrom, axesSize]
+        simp [regLocals, Stmt.eval, Expr.Lemmas.eval_ofFn2, Expr.eval, Env.set, IBin.eval, wctx, Env.append,
+          wty, wtx, gx, gy, axisIndex, axisStride, axisEnv, axisEnvFrom, axesSize]
       · simp [entry, litNatVal]
   clear hst0
-  generalize hstL : Prog.eval (R := R) _ _ _ _ (Prog.forRange _ _ _) _ _ = stL
+  generalize hstL : Prog.eval (R := R) _ _ _ _ _ (Prog.forRange _ _ _) _ _ = stL
   have hL : RegInv wy wx gm gn kv v I J K A B gyn gxn g
       ((((K : Int) + ((kv * v : Nat) : Int) - 1).tdiv ((kv * v : Nat) : Int) - 0).toNat) stL := by
     subst hstL
-    refine eval_forRange_inv (S := regSig) _ _ _ _ _ _ _ _ _ (RegInv wy wx gm gn kv v I J K A B gyn gxn g) h0 ?_
+    refine eval_forRange_inv (S := regSig) _ _ _ _ _ _ _ _ _ _ (RegInv wy wx gm gn kv v I J K A B gyn gxn g) h0 ?_
     intro t st' ht hinv
     have htK : t * (kv * v) < K :=
       Lemmas.tile_lt hb (by simpa [Expr.eval, uctx, Env.get, Env.append, IBin.eval] using ht)
@@ -506,14 +505,14 @@ theorem Lemmas.evalGroup_reg (wy wx gm gn kv v : Nat) (hv : 0 < v) (hkv : 0 < kv
     have hpv' : ∀ (lid : Nat) (h : lid < wy * wx), ∃ acc, st'.pv[lid] = regLocals wy wx gm gn v gyn gxn g lid acc :=
       fun lid h => (hpv lid h).imp fun _ h => h.1
     refine ⟨?_, ?_, ?_, ?_⟩
-    · rw [out_eval_of_noOut _ _ _ _ _ (Lemmas.reg_step2_noOut ..), out_eval_of_noOut _ _ _ _ _ (Lemmas.reg_step1_noOut ..)]
+    · rw [out_eval_of_noOut _ _ _ _ _ _ (Lemmas.reg_step2_noOut ..), out_eval_of_noOut _ _ _ _ _ _ (Lemmas.reg_step1_noOut ..)]
       exact hout
     · rw [size_sh_eval, size_sh_eval]; exact hA
     · rw [size_sh_eval, size_sh_eval]; exact hB
     · intro lid h
       obtain ⟨acc, he, hacc⟩ := hpv lid h
       have hLpos : 0 < wy * wx := Nat.lt_of_le_of_lt (Nat.zero_le _) h
-      rw [pv_eval_step _ _ _ _ _ _ _ lid h, pv_eval_step _ _ _ _ _ _ _ lid h,
+      rw [pv_eval_step _ _ _ _ _ _ _ _ lid h, pv_eval_step _ _ _ _ _ _ _ _ lid h,
         Stmt.Lemmas.eval_of_noAssign _ _ (Lemmas.reg_step1_noAssign ..), he]
       exact Lemmas.reg_step2_eval wy wx gm gn kv v hv I J K gyn gxn g t A B _
         (by show (Bufs.get (Var.here : Var [Ty.real, Ty.real] .real) _).size = _; rw [size_sh_eval]; exact hA)
@@ -538,9 +537,9 @@ theorem Lemmas.evalGroup_reg (wy wx gm gn kv v : Nat) (hv : 0 < v) (hkv : 0 < kv
 
 /-- **The step that loads the tiles is safe**: its stores go to different slots of the shared tiles, whatever
 the state. -/
-theorem Lemmas.reg_step1_safe (wy wx gm gn kv v : Nat) (params : Env R regSig.params)
+theorem Lemmas.reg_step1_safe (wy wx gm gn kv v : Nat) (gdims : List Nat) (params : Env R regSig.params)
     (bufs : Bufs R regSig.bufs) (g : Nat) :
-    Stmt.StepSafe (S := regSig) (shared := [Ty.real, Ty.real]) (wy * wx) params bufs g
+    Stmt.StepSafe (S := regSig) (shared := [Ty.real, Ty.real]) (wy * wx) gdims params bufs g
       (gemmReg.step1 wy wx gm gn kv v) := by
   intro δ sh pv
   rcases Nat.eq_zero_or_pos (wy * wx) with h0 | hL
@@ -552,14 +551,14 @@ theorem Lemmas.reg_step1_safe (wy wx gm gn kv v : Nat) (params : Env R regSig.pa
   unfold Write.sharedKeysAll
   rw [← List.filterMap_flatMap]
   refine (List.Perm.nodup_iff (List.Perm.filterMap _
-    ((Stmt.Lemmas.perm_flatMap_writes_seq _ (fun (l : Fin (wy * wx)) => wctx (wy * wx) params bufs g δ sh l.val)
+    ((Stmt.Lemmas.perm_flatMap_writes_seq _ (fun (l : Fin (wy * wx)) => wctx gdims params bufs g δ sh l.val)
         (fun (l : Fin (wy * wx)) => pv[l]) _ _ (by stmt_noassign)).trans
       (List.Perm.append
         (Stmt.Lemmas.perm_writes_groupFor (wy * wx) _ hL
-          (fun (l : Fin (wy * wx)) => wctx (wy * wx) params bufs g δ sh l.val)
+          (fun (l : Fin (wy * wx)) => wctx gdims params bufs g δ sh l.val)
           (fun (l : Fin (wy * wx)) => pv[l]) _ _ (fun l => rfl) (by stmt_noassign))
         (Stmt.Lemmas.perm_writes_groupFor (wy * wx) _ hL
-          (fun (l : Fin (wy * wx)) => wctx (wy * wx) params bufs g δ sh l.val)
+          (fun (l : Fin (wy * wx)) => wctx gdims params bufs g δ sh l.val)
           (fun (l : Fin (wy * wx)) => pv[l]) _ _ (fun l => rfl) (by stmt_noassign)))))).mpr ?_
   rw [List.filterMap_append, List.filterMap_flatMap, List.filterMap_flatMap]
   simp only [Stmt.writes]
@@ -600,9 +599,10 @@ theorem Lemmas.regRow_inj {wy v ty m ty' m' : Nat} (hty : ty < wy) (hty' : ty' <
   obtain ⟨h3, h4⟩ := Lemmas.pos_inj hty hty' h1
   exact ⟨h4, by rw [← Nat.div_add_mod m v, ← Nat.div_add_mod m' v, h3, h2]⟩
 
-/-- **The destination of an output of `gemmReg` determines the group, the work item and the entry.** -/
+/-- **The destination of an output of `gemmReg` determines the group, the work item and the entry.** The row of
+a group is `g / gxn` and its column `g % gxn`, so the group may be any `g`, in the grid or not. -/
 theorem Lemmas.reg_dest_inj (wy wx gm gn v J gyn gxn : Nat) (hv : 0 < v) {g g' lid lid' : Nat}
-    {m m' : Fin (gm * v)} {n n' : Fin (gn * v)} (hg : g < gyn * gxn) (hg' : g' < gyn * gxn)
+    {m m' : Fin (gm * v)} {n n' : Fin (gn * v)}
     (hl : lid < wy * wx) (hl' : lid' < wy * wx)
     (hc : rcol wx gn v gxn g lid n.val < J) (hc' : rcol wx gn v gxn g' lid' n'.val < J)
     (he : rrow wy wx gm v gyn gxn g lid m.val * J + rcol wx gn v gxn g lid n.val
@@ -610,7 +610,6 @@ theorem Lemmas.reg_dest_inj (wy wx gm gn v J gyn gxn : Nat) (hv : 0 < v) {g g' l
     g = g' ∧ lid = lid' ∧ m = m' ∧ n = n' := by
   have hwy : 0 < wy := Nat.pos_of_mul_pos_right (Nat.lt_of_le_of_lt (Nat.zero_le _) hl)
   have hwx : 0 < wx := Nat.pos_of_mul_pos_left (Nat.lt_of_le_of_lt (Nat.zero_le _) hl)
-  have hgxn : 0 < gxn := Nat.pos_of_mul_pos_left (Nat.lt_of_le_of_lt (Nat.zero_le _) hg)
   obtain ⟨hr, hcol⟩ := Lemmas.pos_inj hc hc' he
   -- rows: the group's row, the work item's row and the entry
   obtain ⟨hgy, hrr⟩ := Lemmas.pos_inj
@@ -622,13 +621,12 @@ theorem Lemmas.reg_dest_inj (wy wx gm gn v J gyn gxn : Nat) (hv : 0 < v) {g g' l
     (Lemmas.regCol_lt wx v gn _ _ (Nat.mod_lt _ hwx) n.isLt hv)
     (Lemmas.regCol_lt wx v gn _ _ (Nat.mod_lt _ hwx) n'.isLt hv) hcol
   obtain ⟨htx, hn⟩ := Lemmas.regRow_inj (Nat.mod_lt _ hwx) (Nat.mod_lt _ hwx) hv hrc
-  change g / gxn % gyn = g' / gxn % gyn at hgy
+  rw [Lemmas.gy_eq, Lemmas.gy_eq] at hgy
   change g / 1 % gxn = g' / 1 % gxn at hgx
   change lid / wx % wy = lid' / wx % wy at hty
   change lid / 1 % wx = lid' / 1 % wx at htx
   rw [Nat.div_one, Nat.div_one] at hgx htx
-  rw [Nat.mul_comm] at hg hg' hl hl'
-  rw [Nat.mod_eq_of_lt (Nat.div_lt_of_lt_mul hg), Nat.mod_eq_of_lt (Nat.div_lt_of_lt_mul hg')] at hgy
+  rw [Nat.mul_comm] at hl hl'
   rw [Nat.mod_eq_of_lt (Nat.div_lt_of_lt_mul hl), Nat.mod_eq_of_lt (Nat.div_lt_of_lt_mul hl')] at hty
   refine ⟨?_, ?_, Fin.ext hm, Fin.ext hn⟩
   · rw [← Nat.div_add_mod g gxn, ← Nat.div_add_mod g' gxn, hgy, hgx]
@@ -653,13 +651,13 @@ theorem Lemmas.reg_step3_noShared (wy wx gm gn kv v : Nat) :
 the others store to no shared array. -/
 theorem Lemmas.reg_stepsSafe (wy wx gm gn kv v I J K gyn gxn : Nat) (A B : BufView R .real) (g : Nat) :
     (gemmReg wy wx gm gn kv v).body.AllSteps
-      (fun s => Stmt.StepSafe (R := R) (wy * wx)
-        ((gemmReg wy wx gm gn kv v).gparams ((I : Int), ((J : Int), ((K : Int), ()))) [gyn, gxn] g) (A, (B, ())) g s) := by
+      (fun s => Stmt.StepSafe (R := R) (wy * wx) [gyn, gxn]
+        ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) g s) := by
   rw [gemmReg.body_eq]
   simp only [Prog.AllSteps]
-  exact ⟨stepSafe_of_noShared _ _ _ _ _ (Lemmas.reg_step0_noShared ..),
-    ⟨Lemmas.reg_step1_safe wy wx gm gn kv v _ _ g, stepSafe_of_noShared _ _ _ _ _ (Lemmas.reg_step2_noShared ..), trivial⟩,
-    stepSafe_of_noShared _ _ _ _ _ (Lemmas.reg_step3_noShared ..), trivial⟩
+  exact ⟨stepSafe_of_noShared _ _ _ _ _ _ (Lemmas.reg_step0_noShared ..),
+    ⟨Lemmas.reg_step1_safe wy wx gm gn kv v _ _ _ g, stepSafe_of_noShared _ _ _ _ _ _ (Lemmas.reg_step2_noShared ..), trivial⟩,
+    stepSafe_of_noShared _ _ _ _ _ _ (Lemmas.reg_step3_noShared ..), trivial⟩
 
 /-- **The launch of the register-blocked product is independent**, for every shape of the work-group and of the
 entries of a work item, every vector width, extents, inputs, grid of groups and output size: the proposition that
@@ -668,7 +666,7 @@ theorem Lemmas.reg_independent (wy wx gm gn kv v : Nat) (hv : 0 < v) (hkv : 0 < 
     (A B : BufView R .real) (m : Nat) :
     (gemmReg wy wx gm gn kv v).Independent (R := R) ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ()))
       [gyn, gxn] m := by
-  refine ⟨fun g _ => raceFree_of_allSteps _ _ _ _ _ (Lemmas.reg_stepsSafe wy wx gm gn kv v I J K gyn gxn A B g) () _, ?_⟩
+  refine ⟨fun g _ => raceFree_of_allSteps _ _ _ _ _ _ (Lemmas.reg_stepsSafe wy wx gm gn kv v I J K gyn gxn A B g) () _, ?_⟩
   · unfold Kernel.outStores Kernel.stores
     rw [List.filterMap_flatMap]
     have hgrp : (fun g => ((gemmReg wy wx gm gn kv v).evalGroup (R := R) ((I : Int), ((J : Int), ((K : Int), ())))
@@ -690,10 +688,8 @@ theorem Lemmas.reg_independent (wy wx gm gn kv v : Nat) (hv : 0 < v) (hkv : 0 < 
     refine Stores.Lemmas.independent_flatMap_ite _
       (((List.nodup_range.product (List.nodup_finRange _)).product (List.nodup_finRange _)).product
         (List.nodup_finRange _)) _ _ _ ?_
-    intro p hp q hq hcp hcq hd
-    have hp' := List.mem_range.mp (List.mem_product.mp (List.mem_product.mp (List.mem_product.mp hp).1).1).1
-    have hq' := List.mem_range.mp (List.mem_product.mp (List.mem_product.mp (List.mem_product.mp hq).1).1).1
-    obtain ⟨h1, h2, h3, h4⟩ := Lemmas.reg_dest_inj wy wx gm gn v J gyn gxn hv hp' hq' p.1.1.2.isLt q.1.1.2.isLt
+    intro p _ q _ hcp hcq hd
+    obtain ⟨h1, h2, h3, h4⟩ := Lemmas.reg_dest_inj wy wx gm gn v J gyn gxn hv p.1.1.2.isLt q.1.1.2.isLt
       hcp.2 hcq.2 (Int.ofNat.inj hd)
     exact Prod.ext (Prod.ext (Prod.ext h1 (Fin.ext h2)) h3) h4
 
@@ -733,9 +729,8 @@ theorem Lemmas.reg_dest_surj (wy wx gm gn v gyn gxn i j : Nat) (hv : 0 < v)
   refine ⟨i / (wy * (gm * v)) * gxn + j / (wx * (gn * v)), ty * wx + tx, ⟨m, hm⟩, ⟨n, hn⟩,
     Lemmas.slot_lt hgy hgx, Lemmas.slot_lt hty htx, ?_, ?_⟩
   · have e1 : gy gyn gxn (i / (wy * (gm * v)) * gxn + j / (wx * (gn * v))) = i / (wy * (gm * v)) := by
-      unfold gy
-      rw [Nat.add_comm, Nat.add_mul_div_right _ _ (Nat.lt_of_le_of_lt (Nat.zero_le _) hgx), Nat.div_eq_of_lt hgx,
-        Nat.zero_add, Nat.mod_eq_of_lt hgy]
+      rw [Lemmas.gy_eq, Nat.add_comm, Nat.add_mul_div_right _ _ (Nat.lt_of_le_of_lt (Nat.zero_le _) hgx),
+        Nat.div_eq_of_lt hgx, Nat.zero_add]
     have e2 : wty wy wx (ty * wx + tx) = ty := by
       unfold wty
       rw [Nat.add_comm, Nat.add_mul_div_right _ _ (Nat.lt_of_le_of_lt (Nat.zero_le _) htx), Nat.div_eq_of_lt htx,

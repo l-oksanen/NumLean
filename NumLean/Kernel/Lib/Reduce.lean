@@ -118,9 +118,6 @@ multiply-add, from `0`. -/
 def laneDot (x y : BufView R .real) (n P p : Int) : R :=
   forLoop 0 (laneCount n P p) (fun i acc => ROps.fma (x.read (p + i * P)) (y.read (p + i * P)) acc) 0
 
-/-- The index of the group `g` of a grid of `G` groups along its axis. -/
-def gidx (G g : Nat) : Int := ((g / 1 % G : Nat) : Int)
-
 end Reduce
 
 /-- The body of `sumLanes`: the lane sums, the levels of the tree, the store of the group's sum. -/

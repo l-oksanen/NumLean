@@ -251,11 +251,13 @@ def tiledSum (ts : Nat) : Kernel := workgroup% (n : int) [x] -> [y] shared [s[ts
 (`Launch/WorkGroup.lean`): the program of one work item of a group of `l` (a Lean number). The shared arrays have
 their sizes in brackets (Lean numbers) and elements of type `real` unless a type is given.
 
-* `lid` is the local index of the work item, `group` the index of its group, `gid = group * l + lid`.
+* `lid` is the local index of the work item. **The position in the launch is the position of the group**: `gid`
+  (also written `group`) is the row-major position of the group in the grid of groups, as `gid` is the position
+  of the work item in a per-element kernel; the position of a work item among all is `gid * l + lid`.
 * **Axes.** `items [ty < wy, tx < wx]` is a work-group of `wy x wx` work items (one to three axes) with the local
-  indices `ty` and `tx`, and `groups [gy, gx]` names the indices of the group in the grid of groups, which has the
-  same number of axes. `lid` and `group` are then the row-major positions (the last axis runs fastest). On a
-  device these are its own indices: nothing is divided.
+  indices `ty` and `tx`, and `groups [gy, gx]` names the indices of the group along the axes of the grid of groups
+  (`Expr.gaxis`, the indices `@[iy < ny, ix < nx]` names in a per-element kernel). `lid` and `gid` are the
+  row-major positions (the last axis runs fastest). On a device these are its own indices: nothing is divided.
 * `b[i] := e` with `b` a shared array or an output is a **store**. A store to a shared array takes effect at the
   next `syncgroup`, for all work items together; until then every work item reads the array as it was.
 * `syncgroup` ends a step. The printer decides whether a barrier is needed there; the author never writes one.

@@ -126,8 +126,10 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 def ty (ts lid : Nat) : Nat := lid / ts % ts
 /-- The column of the work item `lid` in its group. -/
 def tx (ts lid : Nat) : Nat := lid / 1 % ts
-/-- The row of the group `g` in a grid with `gyn` rows and `gxn` columns of groups. -/
-def gy (gyn gxn g : Nat) : Nat := g / gxn % gyn
+/-- The row of the group `g` in a grid with `gyn` rows and `gxn` columns of groups: what the kernel reads
+(`Expr.gaxis 2 0`), which is `g / gxn` (`Gemm.Lemmas.gy_eq`). It is below `gyn` for a group of the grid
+(`Gemm.Lemmas.gy_lt`). -/
+def gy (gyn gxn g : Nat) : Nat := axisIndex [gyn, gxn] g 2 0
 /-- The column of the group `g` in the grid. -/
 def gx (gxn g : Nat) : Nat := g / 1 % gxn
 /-- The row of the output of the work item. -/
@@ -164,16 +166,15 @@ def rrow (wy wx gm v gyn gxn g lid m : Nat) : Nat :=
 def rcol (wx gn v gxn g lid n : Nat) : Nat :=
   gx gxn g * (wx * (gn * v)) + regCol wx v (wtx wx lid) n
 
-/-- The signature of the body of `gemmReg`: the indices of the group, then `I`, `J`, `K`; `A` and `B`; `C`. -/
+/-- The signature of `gemmReg`: `I`, `J`, `K`; `A` and `B`; `C`. -/
 abbrev regSig : Sig :=
-  { params := counters 2 ++ [Ty.int, Ty.int, Ty.int], bufs := [Ty.real, Ty.real], outs := [Ty.real] }
+  { params := [Ty.int, Ty.int, Ty.int], bufs := [Ty.real, Ty.real], outs := [Ty.real] }
 
-/-- The context of the work item `lid` of the group `g` of `gemmReg` in the tile `t` of `k`. -/
-abbrev regCtx (wy wx : Nat) (I J K gyn gxn g : Nat) (A B : BufView R .real) (t : Int)
-    (sh : Bufs R [Ty.real, Ty.real]) (lid : Nat) :
-    Ctx R (wsig { params := counters 2 ++ [Ty.int, Ty.int, Ty.int], bufs := [Ty.real, Ty.real], outs := [Ty.real] }
-      [Ty.real, Ty.real] 1) :=
-  wctx (wy * wx) ((axisEnv 2 [gyn, gxn] g).append ((I : Int), ((J : Int), ((K : Int), ())))) (A, (B, ())) g (t, ()) sh lid
+/-- The context of the work item `lid` of the group `g` of a grid of `gyn x gxn` groups of `gemmReg`, in the tile
+`t` of `k`. -/
+abbrev regCtx (I J K gyn gxn g : Nat) (A B : BufView R .real) (t : Int)
+    (sh : Bufs R [Ty.real, Ty.real]) (lid : Nat) : Ctx R (wsig regSig [Ty.real, Ty.real] 1) :=
+  wctx [gyn, gxn] ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) g (t, ()) sh lid
 
 /-- The locals of a work item of `gemmReg` with the sums `acc`. -/
 abbrev regLocals (wy wx gm gn v gyn gxn g lid : Nat) (acc : SmallTensor R h(gm * v, gn * v)) :

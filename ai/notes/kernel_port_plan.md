@@ -354,3 +354,30 @@ Decided by the user on 2026-11-21:
   Needed for 1: a substitution of the signature of expressions and statements (parameters and buffers renamed,
   `gid`, `odim`, `gaxis` replaced by expressions) with its evaluation lemma for `eval` and `writes`;
   `Body.toStmt`; outputs of any element type; independence and coverage of `toKernel`.
+* 2026-11-21. The user: do the principled option (2), not the translation. **Done: one meaning of the launch.**
+  * `IR/Prog.lean`: the position of a group in the launch is read from the context, as in every statement:
+    `wctx gdims params bufs g δ sh lid` has `gid := g` and `odims := gdims`; `wsig` has the parameters
+    `lid :: counters d ++ params` (no `group`), `usig` has `counters d ++ params`; `Kernel.body : Prog sig shared 0
+    (counters laxes.length)`; `Kernel.asig` and `Kernel.gparams` are gone; `Prog.eval`, `Prog.RaceFree` and
+    `Stmt.StepSafe` take the extents `gdims` of the grid. The grid of groups may have any number of axes (a
+    device needs as many as the work-group has; that is the driver's concern).
+  * `workgroup%`: `group` is `Expr.gid` and the names after `groups [gy, gx]` are `Expr.gaxis 2 0`,
+    `Expr.gaxis 2 1` (`Scope.launch`), not parameters. In a work-group program `gid` is now the position of the
+    group (it was `group * l + lid`); no kernel of `Lib/` used it.
+  * The proofs of `Lib/Gemm` and `Lib/Reduce` are adapted (two subagents). What changed in statements: the index
+    of a group along the first axis has no `% extent` (`Gemm.gy gyn gxn g = g / gxn`; `Reduce.gidx` is gone, the
+    index is `g`); `Gemm.Lemmas.dest_inj` and `reg_dest_inj` lost the hypotheses that the groups are in the grid
+    (the destination determines the group for every `g`); `regCtx` lost `wy wx`. Nothing got weaker.
+  * **For the work of the two agents** this is the adaptation every ported work-group proof needs: an argument
+    `gdims` for `eval`/`RaceFree`/`StepSafe`/`wctx`/`uctx`, the group indices out of the parameter environments,
+    `axisIndex`/`axisStride` in the `simp` sets where `axisEnv` served the group. The AD work (`NumLeanADKernel`)
+    needs the same.
+  * `IR/SigMap.lean`, `SigMapLemmas.lean`: renaming of a signature (`Expr.mapSig`, `Stmt.mapSig`), `Body.toStmt`
+    (a body that stores its result), `Body.writes`, and the theorems that renaming keeps `eval` and `writes`.
+  * `IR/ElemKernel.lean`, `ElemKernelLemmas.lean`: **`ElemKernel.toKernel`** (one work item per group, one step,
+    the body with its parameters behind `lid`, the result stored at `gid`), `ElemKernel.itemStores`, and
+    `ElemKernel.Lemmas.evalGroup_toKernel`: the group `g` of `toKernel` issues exactly the stores of the work
+    item `g`. With one meaning of the launch this is a renaming and a short proof, which is the evidence that the
+    unification is sound.
+  * Next: outputs of any element type on tensors, `ElemKernel.run` as a definition on `Kernel.run` with its
+    theorem (the tensor of `evalAt`), independence and coverage of `toKernel`; then `kernel%` for both forms.
