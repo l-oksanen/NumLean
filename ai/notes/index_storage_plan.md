@@ -1348,6 +1348,30 @@ Rule 6: no benchmark measures `CooTensor.toDense` or `compress`. The kernel they
 | `CooTensor.Internal.toDense (indices : IndexArray nnz) (hb : indices.Bounded nI) (values) : Tensor X I`, `toDense_eq` | deleted; `Tensor.Internal.scatterAdd`, `scatterAdd_eq` |
 | `CooTensor.Internal.getElem_toDense` | deleted; `Tensor.Internal.getElem_scatterAdd` |
 | `CooTensor.toDenseImpl x := Internal.toDense x.indices.table x.indices.bounded x.values` | `CooTensor.toDenseImpl x := (Tensor.scatterAdd (Tensor.replicate 0) x.indices x.values).reindex rfl` (same type, same statement of `Lemmas.toDense_eq_toDenseImpl`) |
+| `structure CsrMatrix X I J where layout : CompressedLayout X nI nJ` (`Sparse/CsrMatrix.lean`, file deleted) | `abbrev CsrMatrix X I J := SparseMatrix .rows X I J` (`Sparse/SparseMatrix.lean`), same implicit and instance binders; `structure SparseMatrix (o : SparseMatrix.Orientation) X I J where layout : CompressedLayout X (o.outer nI nJ) (o.inner nI nJ)`. `⟨L⟩ : CsrMatrix X I J` and `A.layout` are unchanged (`Orientation.rows.outer nI nJ` reduces to `nI` at instance transparency) |
+| `structure CscMatrix X I J where layout : CompressedLayout X nJ nI` (`Sparse/CscMatrix.lean`, file deleted) | `abbrev CscMatrix X I J := SparseMatrix .cols X I J`, as above |
+| — | new: `SparseMatrix.Orientation` (`rows`, `cols`), `Orientation.outer`, `inner`, `flip`, `outerIndex`, `innerIndex`, `rowIndex`, `colIndex` |
+| — | new: `SparseMatrix.rowOf (A) (k : Fin A.nnz) : I`, `SparseMatrix.colOf (A) (k : Fin A.nnz) : J` |
+| — | new: `SparseMatrix.foldRow (A) (i : I) (init : σ) (f : σ → J → X → σ) : σ`, `foldCol (A) (j : J) (init : σ) (f : σ → I → X → σ) : σ`, `foldStored (A) (init : σ) (f : σ → I → J → X → σ) : σ` |
+| `CsrMatrix.pattern (A) : CompressedPattern nI nJ`, `CscMatrix.pattern (A) : CompressedPattern nJ nI` | `SparseMatrix.pattern (A : SparseMatrix o X I J) : CompressedPattern (o.outer nI nJ) (o.inner nI nJ)` |
+| `CsrMatrix.values`, `CscMatrix.values`, `CsrMatrix.nnz`, `CscMatrix.nnz` | `SparseMatrix.values`, `SparseMatrix.nnz` (same types) |
+| `CsrMatrix.pointers (A) : Tensor.Offsets nI A.nnz`, `CscMatrix.pointers (A) : Tensor.Offsets nJ A.nnz` | `SparseMatrix.pointers (A) : Tensor.Offsets (o.outer nI nJ) A.nnz` |
+| `CsrMatrix.indices (A) : Tensor.LookupMap A.nnz nJ`, `CscMatrix.indices (A) : Tensor.LookupMap A.nnz nI` | `SparseMatrix.indices (A) : Tensor.LookupMap A.nnz (o.inner nI nJ)` |
+| `CsrMatrix.mk? (pointers : IndexArray (nI + 1)) …`, `CscMatrix.mk? (pointers : IndexArray (nJ + 1)) …` | `SparseMatrix.mk? (pointers : IndexArray (o.outer nI nJ + 1)) (indices : IndexArray k) (values : X^[k]) : Option (SparseMatrix o X I J)`; the arguments do not fix `o`: call it with an expected type (`(SparseMatrix.mk? p i v : Option (CsrMatrix X I J))`) or with `(o := .rows)` |
+| `CsrMatrix.ofValid (pointers : Tensor.Offsets nI k) (indices : Tensor.LookupMap k nJ) …`, `CscMatrix.ofValid` (`nJ`, `nI`) | `SparseMatrix.ofValid (pointers : Tensor.Offsets (o.outer nI nJ) k) (indices : Tensor.LookupMap k (o.inner nI nJ)) (values) (h) : SparseMatrix o X I J` |
+| `CsrMatrix.get`, `CscMatrix.get` | `SparseMatrix.get (A) (i : I) (j : J) : X := A.layout.get (o.outerIndex (toFin i) (toFin j)) (o.innerIndex (toFin i) (toFin j))` (same value at each orientation) |
+| `CsrMatrix.Internal.getCold`, `CscMatrix.Internal.getCold` | `SparseMatrix.Internal.getCold`, `@[noinline, specialize o]` (the copy of a caller at a literal orientation takes no orientation argument, as before) |
+| `CsrMatrix.getImpl`, `CscMatrix.getImpl` | `SparseMatrix.getImpl`, one `match o` that passes the outer index first to `getUSize` (IR at a literal orientation as before) |
+| `CsrMatrix.Lemmas.get_eq_getImpl`, `CscMatrix.Lemmas.get_eq_getImpl` (`@[csimp]`) | `SparseMatrix.Lemmas.get_eq_getImpl` (`@[csimp]`, `@get = @getImpl`, generic in `o`) |
+| `CsrMatrix.instGetElem…`, `CscMatrix.instGetElem…` | one `instance : GetElem (SparseMatrix o X I J) (I × J) X _` |
+| the `Zero`, `SMul K`, `Neg` instances of `CsrMatrix` and `CscMatrix` | one each on `SparseMatrix o X I J` |
+| `CsrMatrix.addSamePattern`, `CscMatrix.addSamePattern` | `SparseMatrix.addSamePattern` (same type up to `o`) |
+| `CsrMatrix.pointersBuffer`, `CscMatrix.pointersBuffer`, `CsrMatrix.valuesData`, `CscMatrix.valuesData` | `SparseMatrix.pointersBuffer`, `SparseMatrix.valuesData` (same types) |
+| `CsrMatrix.indicesBuffer W A (h : nJ ≤ IndexWord.bound W)`, `CscMatrix.indicesBuffer W A (h : nI ≤ …)` | `SparseMatrix.indicesBuffer W A (h : o.inner nI nJ ≤ IndexWord.bound W)` |
+| `CsrMatrix.ofBuffers (hp : pointers.size = nI + 1) …`, `CscMatrix.ofBuffers (hp : pointers.size = nJ + 1) …` | `SparseMatrix.ofBuffers (hp : pointers.size = o.outer nI nJ + 1) …`, called like `mk?` with an expected type or `(o := …)` |
+| `CsrMatrix.toDense`, `toDenseImpl`, `Lemmas.toDense_eq_toDenseImpl`, `CscMatrix.toDense`, `toDenseImpl`, `Lemmas.toDense_eq_toDenseImpl` | removed in step s3; `SparseMatrix.toDense`, `toDenseImpl`, `Lemmas.toDense_eq_toDenseImpl`, one for both orientations, added in step s4 |
+| `CsrMatrix.toCoo`, `CscMatrix.toCoo`, `CsrMatrix.ofCoo`, `CscMatrix.ofCoo`, `CsrMatrix.ofDense` | removed in step s3; `SparseMatrix.toCoo`, `ofCoo`, `ofDense` added in step s4 |
+| `CsrMatrix.row`, `CsrMatrix.toSparseVector`, `CsrMatrix.ofSparseVector`, `CscMatrix.col` | removed in step s3; the orientation-specific forms are added in step s4 |
 
 ### Public statements of `Sparse/` that changed form
 
