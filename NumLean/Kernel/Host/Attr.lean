@@ -317,7 +317,7 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
     s!"An empty storage of `{pi.real}`, built once: what a call on the operands of `{kernelName}` passes for the buffer that an update in place stores to." (noinline := true)
   let zero := mkNatLit 0
   let mkCallP (name fn : Name) (which : Name) : TermElabM Name := do
-    let eqName := Name.mkSimple (toString name ++ "_eq")
+    let eqName := name.appendAfter "_eq"
     withLocalDeclD `out Rs fun out => withLocalDeclD `m nat fun m => withLocalDeclD `inp nat fun inp =>
         withLocalDeclD `flag (mkConst ``UInt8) fun flag => do
       let argEs ← args.toArray.mapM fun (a : Host.Arg) => do
@@ -423,7 +423,7 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
     let lhs := mkAppN (mkConst name) binders
     let rhs ← mkAppM ``Kernel.evalTensorAt #[K, paramsK, insK, gdimsE, zero, initE]
     let prf ← mkAppM ``Host.Compiled.Lemmas.runBy_eq lArgs
-    addThm (Name.mkSimple (toString name ++ "_eq")) (← mkForallFVars binders (← mkEq lhs rhs))
+    addThm (name.appendAfter "_eq") (← mkForallFVars binders (← mkEq lhs rhs))
       (← mkLambdaFVars binders prf)
       s!"The launch `{name}` on the operands is the reference semantics of `{kernelName}` (`Host.Compiled.Lemmas.runBy_eq`)."
   withLocalDecl `m .implicit nat fun m => do
