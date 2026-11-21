@@ -41,7 +41,9 @@ are.
   for the first ranks (a backend keeps what it knows about a kernel by the kernel object).
 
 **The specifications, on pairs** (in every model): `Cx.tree` (the halving tree with `Cx.add`), `Cx.laneSumF`,
-`Cx.laneDotF`, `Cx.rowLane` (the lanes); `Cx.part` (a part of a pair by its number).
+`Cx.laneDotF`, `Cx.rowLane` (the lanes, which are `Cx.laneAdd` and `Cx.laneMulAdd` of what they read, by
+definition); `Cx.reduce2` (the two launches of a sum or a dot product); `Cx.part` (a part of a pair by its
+number).
 
 The theorems are listed in `Complex/Lib/LanesLemmas.lean` and proved in `Complex/Internal/Lanes.lean`.
 
@@ -67,6 +69,24 @@ def tree (lg : Nat) (f : Nat → SmallTensor R h(2)) : Nat → Nat → SmallTens
   | 0, v => f v
   | k + 1, v =>
     if v < 2 ^ (lg - 1 - k) then add (tree lg f k v) (tree lg f k (v + 2 ^ (lg - 1 - k))) else tree lg f k v
+
+/-- **A lane of a sum**: the pairs `rd e` for the positions `e = p, p + P, …` below `n`, added (`Cx.add`) in this
+order, from `0`. -/
+def laneAdd (rd : Int → SmallTensor R h(2)) (n P p : Int) : SmallTensor R h(2) :=
+  forLoop 0 (Reduce.laneCount n P p) (fun i acc => add acc (rd (p + i * P))) 0
+
+/-- **A lane of a sum of products**: the products `a e * b e` for the positions `e = p, p + P, …` below `n`, each
+added by `Cx.muladd` (the complex product, then the sum: not fused) in this order, from `0`. -/
+def laneMulAdd (a b : Int → SmallTensor R h(2)) (n P p : Int) : SmallTensor R h(2) :=
+  forLoop 0 (Reduce.laneCount n P p) (fun i acc => muladd acc (a (p + i * P)) (b (p + i * P))) 0
+
+/-- **The two launches of a reduction, on pairs**: `G` groups of `2 ^ 8` lanes, the lane `p` with the value
+`lane p`; the value of the group `g` is the tree over its lanes `g 2 ^ 8 + w`; then one group of `2 ^ 8` lanes adds
+the values of the `G` groups (the lane `v` adds the groups `v, v + 2 ^ 8, …` below `G`) and the tree adds its
+lanes. -/
+def reduce2 (G : Nat) (lane : Nat → SmallTensor R h(2)) : SmallTensor R h(2) :=
+  tree 8 (fun v => laneAdd (fun e => tree 8 (fun w => lane (e.toNat * 2 ^ 8 + w)) 8 0)
+    (G : Int) ((2 ^ 8 : Nat) : Int) (v : Int)) 8 0
 
 /-- The sum of the lane `p` of the entries at the positions `F e` of `x`, for the row-major positions
 `e = p, p + P, …` below `n`: added in this order, from `0`. -/
