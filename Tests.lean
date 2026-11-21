@@ -114,6 +114,11 @@ public import Tests.Kernel.Run.PDETheorems
 public import Tests.Kernel.Scatter.Relations
 public import Tests.Kernel.Scatter.RelationTheorems
 public import Tests.Kernel.Lib.GemmTheorems
+public import Tests.Kernel.Scatter.GridTheorems
+public import Tests.Kernel.Scatter.TableTheorems
+public import Tests.Kernel.Lib.GemvTheorems
+public import Tests.Kernel.Lib.BlasTheorems
+public import Tests.Kernel.Lib.ReduceTheorems
 public import Tests.Tensor.LawfulRNorm
 public import Tests.Interface.LayoutWalkKernels
 public import Tests.Interface.SliceRangeOps
