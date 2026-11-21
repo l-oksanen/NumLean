@@ -8,7 +8,7 @@ public import NumLean.Kernel.Run.ElemKernel
 `ElemKernel.Lemmas.getElem_runFlat`: in every model and on every backend, the scalar `w g + c` of the launch of a
 per-element kernel is the scalar `c` of the element `k.evalAt … g` of the work item `g`. The specification of a
 per-element kernel is therefore `ElemKernel.evalAt`: `ElemKernel.Lemmas.getElem_run` says so for the tensor over
-an index type, and a proof about one never looks at the work-group program
+an index type (`ElemKernel.Lemmas.getElem_runArr` for a kernel of small arrays), and a proof about one never looks at the work-group program
 underneath.
 -/
 
@@ -62,5 +62,29 @@ theorem ElemKernel.Lemmas.getElem_run [KernelOps R] (k : ElemKernel .real) (para
     rw [Lemmas.axesSize_shape J]; exact (IndexType.toFin j).isLt
   simpa [IndexType.fromFin, IndexType.toFin] using
     ElemKernel.Lemmas.getElem_runFlat_real k params ins sh.toList (IndexType.toFin j).val hg
+
+/-- **The launch of a per-element kernel of small arrays is the tensor of its elements**: the entry `j` is the
+element of the work item at the row-major position of `j`, with the axes of `J` as the axes of the launch. -/
+theorem ElemKernel.Lemmas.getElem_runArr [KernelOps R] {r : Rank} {s : Shape r} (k : ElemKernel (.arr s))
+    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank}
+    {sh : Shape q} [TensorIndexType J nJ q sh] (j : J) :
+    (k.runArr params ins J)[j] = k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList := by
+  apply Lemmas.SmallTensor.ext_flat
+  intro c
+  have hg : (IndexType.toFin j).val < axesSize sh.toList := by
+    rw [Lemmas.axesSize_shape J]; exact (IndexType.toFin j).isLt
+  have h := ElemKernel.Lemmas.getElem_runFlat k params ins sh.toList (IndexType.toFin j).val c.val hg c.isLt
+  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat] at h
+  have hs : Ty.scalar (.arr s) (k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList) c.val
+      = SmallTensor.getFlat (k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList) c := by
+    simp [Ty.scalar]
+  rw [← hs, ← h]
+  show (k.runArr params ins J)[j][SmallTensor.unflatten c] = _
+  rw [SmallTensor.Lemmas.get_getElem_eq_array_get]
+  have hlt : s.numel * (IndexType.toFin j).val + c.val < ArrayType.size (k.runFlat params ins sh.toList).data := by
+    rw [(k.runFlat params ins sh.toList).size_data, Nat.mul_one]; exact ElemKernel.Lemmas.scalar_lt hg c.isLt
+  refine (ArrayType.get_congr _ (by rw [Nat.mul_comm]) _ hlt).trans ?_
+  rw [Tensor.Lemmas.get_data_eq_getElem_flat]
+  rfl
 
 end NumLean.KernelLang

@@ -9,7 +9,7 @@ public import NumLean.Tensor.BasicLemmas
 
 `ElemKernel.runFlat k params ins gdims` launches `k.toKernel` (`IR/ElemKernel.lean`) over the axes `gdims` and
 returns the flat storage of the output (`ElemKernel.run k params ins J` returns it as a tensor of reals over the
-index type `J`): `out.outWidth` scalars per work item, the scalars of its element
+index type `J`, and `ElemKernel.runArr k params ins J` as a tensor of small arrays over `J`): `out.outWidth` scalars per work item, the scalars of its element
 (`Ty.scalar`). There is no class for per-element kernels: this is `Kernel.run`, so a backend that runs kernels
 runs these.
 
@@ -58,6 +58,16 @@ def ElemKernel.run [KernelOps R] (k : ElemKernel .real) (params : Env R k.sig.pa
   (k.runFlat params ins sh.toList).reindex (J := J) (by
     show axesSize sh.toList * 1 = nJ
     rw [Nat.mul_one, Lemmas.axesSize_shape J])
+
+/-- **The launch of a per-element kernel of small arrays over an index type**: one work item per index of `J`,
+and the tensor of their elements (`(SmallTensor R s)^[J]`), a view of the storage that the launch fills. -/
+def ElemKernel.runArr [KernelOps R] {r : Rank} {s : Shape r} (k : ElemKernel (.arr s))
+    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank}
+    {sh : Shape q} [TensorIndexType J nJ q sh] : Tensor (SmallTensor R s) J :=
+  -- the flat storage `Tensor R (Fin (axesSize sh.toList * s.numel))`, seen as `nJ` small tensors of `s.numel` scalars
+  Tensor.ofFlat ((k.runFlat params ins sh.toList).reindex (J := Fin (nJ * s.numel)) (by
+    show axesSize sh.toList * s.numel = nJ * s.numel
+    rw [Lemmas.axesSize_shape J]))
 
 end Tensor
 
