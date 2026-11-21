@@ -24,7 +24,7 @@ counting sort by the inner index, composed of kernels:
 The facts of the new pattern are proofs from `Formula.lean`: the pointers are `countOffsets`
 (`offsetsValid_countOffsets`, `getElem_countOffsets_last`), the new indices are below `a`
 (`LookupMap.comp_bounded`), and they increase within each new segment because the sort is stable
-(`Tensor.Internal.radixSortAt?_spec`, then `countOffsets_segment_iff_of_sort` and `outer_lt_of_sort`). That a result
+(`Tensor.Internal.radixSortAt?_spec`, then `countOffsets_le_and_lt_iff_of_sort` and `outer_lt_of_sort`). That a result
 of the kernel is the formula is `Internal.compressByInnerKernel_eq` (`KernelsSpec.lean`); the dispatch is
 `Dispatch.lean`.
 -/

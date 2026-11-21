@@ -19,7 +19,9 @@ The laws of `Sparse/SparseMatrix.lean`, in namespace `SparseMatrix.Lemmas`, stat
   A.values[k]` (`getElem_rowOf_colOf`, `getElem_toDense_rowOf_colOf`), and a position that no stored entry has holds `0`
   (`getElem_toDense_of_forall_ne`).
 * `positions` and `toCoo`: `getElem_positions` (the position of the stored entry `k` is `toFin (A.rowOf k, A.colOf k)`),
-  `toDense_toCoo`.
+  `getElem_positions_table`, `eq_of_positions_eq` (two stored entries at the same position are equal), `toDense_toCoo`,
+  `values_toCoo`.
+* `getElem_eq_get` (`A[i, j]` is `A.get i j`) and `size_valuesData` (the flat values hold `nnz * nX` scalars).
 * The constructions `ofSparseVector`, `ofDense` and `ofCoo`: `getElem_ofSparseVector`, `toDense_ofSparseVector`,
   `toDense_ofDense`, `toDense_ofCoo`, `getElem_ofCoo`, and the number of stored entries (`nnz_ofSparseVector`,
   `nnz_ofDense`, `nnz_ofCoo`).

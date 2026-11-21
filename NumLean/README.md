@@ -100,8 +100,12 @@ checked against it (the `getElem_…` theorems).
   one type `SparseMatrix o X I J`, that layout read by rows (`CsrMatrix`) or by columns (`CscMatrix`), with the three arrays of SuiteSparse (the pointers are a `Tensor.Offsets`, the indices a `Tensor.LookupMap`). `Operations.lean`, in sections: `transpose`, `toCsc`,
   `toCsr`; `diagonal`; `submatrix`; `IsSymmetric`, `symmetryDefect`. `LinAlg.lean`, in sections: the products `A *ᵥ x`, `x *ᵥ A`,
   `A *ᵥ B`, and those of a block matrix `CsrMatrix R^⟦m, n⟧ I J`; each product is written once, one call of a segmented operation per orientation of `Tensor.Ragged` on `A.layout.toRagged` (`segmentGatherDot`, `scatterAddScaled` in `Tensor/Indirect.lean`, kernels in `Tensor/Internal/Ragged/`; the block forms in `SmallTensor/Ragged.lean`). `Bridge/` (tier 2): a sparse matrix as a Mathlib matrix.
-* **The index arrays.** `IndexArray n` (`Storage/IndexArray.lean`) stores its entries in 32-bit words, 64-bit words or `Nat`s, chosen
-  from the bound. A kernel is written once over `IndexInteger` (`Storage/IndexInteger.lean`) and dispatched once on the storage.
+* **The index arrays.** `IndexArray n` (`Storage/IndexArray.lean`) is the only index storage of the host: the table of a `LookupMap`
+  (with its bound), of an `Offsets` (the offsets of `Ragged` and `Bucketed`, the pointers of a compressed pattern), the keys of
+  `bucket?` and `radixSort?`, and the indices of the sparse formats. Its entries are in 32-bit words, 64-bit words or `Nat`s, chosen
+  from the bound, and the width stays hidden: a kernel is written once over `IndexInteger` (`Storage/IndexInteger.lean`) and an
+  operation splits on the storage once, at its top level (`Storage/Internal/IndexArray/WithStorage.lean`). Foreign code wraps or reads
+  the words with `IndexArray.ofBuffer`, `toBuffer` and `toBuffer64Wrapping`.
 * **Element access.** `A[i, j]` and `v[i]` are a binary search, compiled through `getImpl` (`@[csimp]`): machine-word indices, one
   match per index array, a bisection on `USize` positions, no allocation, and the matrix only read, so a `for_all` loop over `A[i, j]`
   counts no references to it (`Tests/IR/SparseAccessIR.lean`; `Tensor/Internal/Compressed/Get.lean`). The sizes are tested by
@@ -191,7 +195,7 @@ the lines per topic.
   radix sort of `IndexArray` keys (`RadixSort.lean`, with `RadixSortLemmas.lean`), and under `Algebra/` its module and normed structures.
 * `SmallTensor/`: tensors of static shape that live in registers, with determinant, permanent and cross
   product.
-* `Sparse/`: sparse vectors, COO tensors and CSR and CSC matrices, with `Operations` (conversions, diagonal,
+* `Sparse/`: sparse vectors, COO tensors and the one sparse matrix type `SparseMatrix o X I J`, read by rows (`CsrMatrix`) or by columns (`CscMatrix`), with `Operations` (conversions, diagonal,
   submatrices, symmetry) and `LinAlg` (products, block products), each file with a lemma file, and the Mathlib bridge in
   `Bridge/` (see `# Sparse formats`).
 * Not tiered: `Mathlib/` (results that Mathlib does not have, in Mathlib's folder structure and with no

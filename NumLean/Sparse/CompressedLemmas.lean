@@ -18,7 +18,8 @@ conditions of the definitions and the `@[csimp]` lemmas stay in that file; the l
   `CompressedLayout.Lemmas.get_ofLinear`: the layout of a sparse vector has its entries.
 * `segmentPattern`, `segment`: `getElem_segmentPattern_indices`, `getElem_segmentValues`, `getElem_segment` (the
   entry of the segment `o` at `j` is `L.get o (toFin j)`).
-* `get_compressByInner`: `(compressByInner L).get n o = L.get o n`, exact for every `X`.
+* `nnz_compressByInner`, `get_compressByInner`: `compressByInner` keeps the number of stored entries, and
+  `(compressByInner L).get n o = L.get o n`, exact for every `X`.
 -/
 
 @[expose] public section

@@ -7,7 +7,7 @@ public import NumLean.Storage.Internal.IndexArray.Dispatch
 # `IndexArray n`: an array of `n` natural numbers
 
 The one index storage of the host side. It holds the tables of `Tensor.LookupMap` (`LookupMap.table`), the tables
-of `Tensor.Offsets` (the offsets of `Tensor.Ragged` and `Tensor.Bucketed`, the pointers of `Tensor.CompressedPattern`),
+of `Tensor.Offsets` (the offsets of `Tensor.Ragged` and `Tensor.Bucketed`, the pointers of `CompressedPattern`),
 the keys of `Tensor.bucket?` and `Tensor.radixSort?`, and the indices of the sparse formats. The storage of an array
 (32-bit words, 64-bit words or `Nat`s) is invisible in the logic: two arrays with the same entries are equal, and
 statements speak the entries `x[i] : Nat`.

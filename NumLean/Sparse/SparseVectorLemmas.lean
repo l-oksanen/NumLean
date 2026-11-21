@@ -16,7 +16,7 @@ The theorems about `Sparse/SparseVector.lean`, in the namespace `SparseVector.Le
   `findSorted_eq_some_iff`, `ext_of_toDense`.
 * `ofDense`: `toDense_ofDense` (it stores `x` when `==` is lawful), `nnz_ofDense`. `mk?_eq_some`, `mk?_eq_none`.
 * The instances: `toDense_zero`, `toDense_smul`, `toDense_neg`, `toDense_add` (and `getElem_add_of_mem`, `pattern_add`,
-  `add_def`), `toDense_addSamePattern`, `addSamePattern_eq_add`; `axpy_eq`; `dot_eq_dot_toDense`.
+  `add_def`), `pattern_smul`, `pattern_neg`, `pattern_addSamePattern` (the pattern is kept), `toDense_addSamePattern`, `addSamePattern_eq_add`; `axpy_eq`; `dot_eq_dot_toDense`.
 -/
 
 @[expose] public section

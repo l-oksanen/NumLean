@@ -8,7 +8,7 @@ public import NumLean.Tensor.Internal.Gather.TensorGather
 /-!
 # The submatrix kernel: assembly and its result
 
-`submatrixKernel` composes the passes of `Kernel.lean` on the stores of the pointers and of the indices of a
+`submatrixKernel` composes the passes of `Kernels.lean` on the stores of the pointers and of the indices of a
 layout `L`, after the one size test `SelectFit`: the selection table of `outerSel` and the rank table of
 `innerSel`, the counts of the selected segments, the pointers (their prefix sum), the fill of the source
 positions, and two gathers through them: the new inner indices (`selectInner`) and the values
@@ -18,8 +18,8 @@ the loops.
 
 The facts of the new pattern are proofs, not checks: the arrays are those of
 `CompressedLayout.Internal.submatrixFormula` entry by entry (`selectPointers_eq_formula`,
-`getElem_indices_of_fill`, from the loop specifications of `KernelSpec.lean`), so they satisfy the invariant of
-the formula's pattern (`CompressedPattern.Lemmas.valid_of_entries`). The source positions are below `nnz`
+`getElem_indices_of_fill`, from the loop specifications of `KernelsSpec.lean`), so they satisfy the invariant of
+the formula's pattern (`CompressedPattern.Lemmas.offsets_of_eq`, `bounded_of_entries`, `sorted_of_entries`). The source positions are below `nnz`
 (`toNat_uget_sources_lt`), the bound of the gather. The rank table runs without its size tests
 (`rankTable`, under `CountFit`, which the size test gives), so the kernel returns `none` only where
 `SelectFit` fails. A result of the kernel is the formula

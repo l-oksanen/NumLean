@@ -86,8 +86,8 @@ the expansion of the blocks in `BlockProduct/`), whose files are named by role: 
 logical definition, if not in tier 1), `FoldLaws` (folds of the layout as sums), with the family as a prefix where a
 folder has several (`MergeFormula`, `CompressDispatch`).
 
-Shared pieces live in other topics: `Storage/IndexArray.lean` and `Storage/IndexInteger.lean` (the index
-arrays and their entry class), `Tensor/Compressed.lean` (the layout of CSR and CSC), `Tensor/RadixSort.lean` (the stable
+Shared pieces live in other topics: `Storage/IndexArray.lean` and `Storage/IndexInteger.lean` (`IndexArray`, the one index
+storage of the host, and its entry class), `Tensor/Compressed.lean` (the layout of CSR and CSC), `Tensor/RadixSort.lean` (the stable
 sort, whose permutation is a `LookupMap`), `Tensor/Lookup.lean` (the index tables `LookupMap m n` on an `IndexArray`, and
 their composition `LookupMap.comp`, a kernel), the gather through a `LookupMap` (`Tensor.gather`, `Tensor/Indirect.lean`;
 the kernels without a `TensorType` in their signatures call its dispatch `Tensor.Internal.gatherBlocks` or

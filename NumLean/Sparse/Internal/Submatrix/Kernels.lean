@@ -33,7 +33,7 @@ The loops run on `USize` counters, with no `Nat` arithmetic. The segment `o := r
 table and its pointers `sp[o]`, `sp[o + 1]`, the end clamped to `nnz` as in the other segment loops; an
 inner index `j := sx[k]` is below `nInner` by a hypothesis on the store of the indices (as in
 `mirrorFoldKernel`), so `ranks[j]` and `ranks[j + 1]` are read without a check. Nothing panics. The
-specification is `KernelSpec.lean`.
+specification is `KernelsSpec.lean`.
 -/
 
 @[expose] public section

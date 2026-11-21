@@ -29,7 +29,7 @@ column by columns) by one bisection of the sorted stored indices of that segment
 no dense matrix; the index width is chosen once per call, and the cold formula, used where a size does not fit a
 machine word, is `n` searches of `CompressedLayout.get`. The values are moved, not computed: the result is
 exact for every entry type with a flat representation, a stored `-0.0` is returned as `-0.0` and a missing entry
-is `0`. The kernel is `Internal/Diagonal/Kernels.lean` (specification in `KernelSpec.lean`).
+is `0`. The kernel is `Internal/Diagonal/Kernels.lean` (specification in `KernelsSpec.lean`).
 -/
 
 @[expose] public section
