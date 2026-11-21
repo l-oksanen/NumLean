@@ -1,0 +1,113 @@
+module
+
+public import NumLean.Kernel.Complex.Internal.LanesInstance
+public import NumLean.Kernel.Complex.Lanes
+public import NumLean.Kernel.Complex.LanesBoundLemmas
+
+/-!
+# The complex kernels by lanes as `TensorRingOps`: the laws
+
+The theorems about `Cx.tensorRingOpsLanes` (`Complex/Lanes.lean`), in the namespace `Cx.Lemmas`; the proofs are in
+`Complex/Internal/LanesInstance.lean`, `Complex/Internal/LanesRounding.lean` and
+`Complex/Internal/LanesBound.lean`.
+
+## Rounding
+
+* `lawfulRoundingComplexTensorRingOpsLanes`: **`LawfulRoundingComplexTensorRingOps Ks K` for the structure**,
+  every field as the class states it, for a complex scalar `K` that computes on pairs (`ComplexPairArith R K`)
+  with `LawfulRoundingRCOps K` over a real scalar `R` with `LawfulRoundingROps R` and `AddZeroExact R`;
+* `lawfulRoundingComplexTensorRingOpsLanes_complex64`, `lawfulRoundingComplexTensorRingOpsLanes_complex32`: the
+  class for `Complex64` on `Buffer Complex64` over `Float64` and for `Complex32` on `Buffer Complex32` over
+  `Float32`, for every `KernelOps` of the real scalar (the interpreter, a backend).
+
+The hypothesis `AddZeroExact R` (`Ring/ReduceBound.lean`: a finite sum with an operand of value `0` has the value
+of the other operand; IEEE floats and the exact models have it) is needed by the four fields whose kernels add
+`2 ^ 8` lane values per group by a halving tree whatever the number of entries: with few entries most lanes are
+empty and the tree adds zeros.
+
+The bounds field by field, on the operations (namespace `Ops.Lemmas`, `Complex/Internal/LanesRounding.lean`), each
+with the statement of the field of the class:
+
+| field | theorem | what the kernel computes |
+|---|---|---|
+| `tensorSum_error_le` | `csumL_error_le` | lanes `Cx.add acc x`, the tree, two launches (`Cx.reduce2`) |
+| `tensorDot_error_le` | `cdotL_error_le` | lanes `Cx.muladd acc (conj x) y`, the tree, two launches |
+| `tensorGemvNew_error_le` | `cgemvNewL_error_le` | `alpha * row`, `row` the tree over the lanes `Cx.muladd acc (op A) x` |
+| `tensorGemv_error_le` | `cgemvL_error_le` | `alpha * row`, or `alpha * row + beta * y` |
+| `tensorGemm_error_le`, `tensorGemmNew_error_le` | from the exact-order structure through `Ops.Lemmas.cgemmL_eq_cgemmR`, `cgemmNewL_eq_cgemmNewR` | the left fold of `cgemmK`, by tiles |
+| the five updates | from the exact-order structure (`lawfulRoundingComplexTensorRingOps_exact`): the same operations | `caxpyR`, `cscalR`, `cmulR`, `caxpySelfR`, `cgerR` |
+
+`csumL_error_le` and `cdotL_error_le` hold for every number of groups `G > 0`. Behind them: every part of a lane
+and of the tree is a real padded reduction (`Cx.Lemmas.re_tree`, `im_tree`), the invariants `Reduce.SumBound` and
+`Cx.ProdBound` are kept by additions, and the norm follows from the two parts (`Complex/LanesBoundLemmas.lean`).
+
+## Exact model
+
+* `tensorRingOpsLanes_complex_eq`: **over `ℂ` the structure is equal to every `TensorRingOps Ks ℂ` that satisfies
+  `LawfulTensorRingOps`**;
+* `lawfulTensorRingOpsLanes_complex`: hence it satisfies `LawfulTensorRingOps` there;
+* in the namespace `Ops.Internal`: `csumL_eq_tensorSum`, `cdotL_eq_tensorDot`, `cgemvNewL_eq_tensorGemvNew`,
+  `cgemvL_eq_tensorGemv`: the operations are NumLean's methods over `ℂ` (the rounding bounds with unit roundoff
+  `0`).
+
+On floats the reductions reorder, and `LawfulTensorRingOps` does not hold.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang.Cx.Lemmas
+
+open NumLean.Tensor
+
+/-- **The exact-order complex kernels satisfy the rounding law**: `LawfulRoundingComplexTensorRingOps Ks K` for
+`Cx.tensorRingOps`, which is NumLean's generic instance. -/
+theorem lawfulRoundingComplexTensorRingOps_exact {R K Rs Ks : Type} [ROps R] [RCOps R K]
+    {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [ArrayType Rs R] [ArrayType Ks K]
+    [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks] [KernelOps R] [ToReal R]
+    [LawfulRoundingROps R] [LawfulRoundingRCOps K] [ComplexPairArith R K] :
+    @LawfulRoundingComplexTensorRingOps Ks K R _ _ _ _ _ (tensorRingOps (R := R)) :=
+  Internal.lawfulRoundingComplexTensorRingOps_exact
+
+/-- **The rounding law of the complex kernels by lanes**: `LawfulRoundingComplexTensorRingOps Ks K` for the
+structure `Cx.tensorRingOpsLanes`, every field as the class states it, for a complex scalar that computes on
+pairs over a real scalar with `LawfulRoundingROps` where adding a zero is exact. -/
+theorem lawfulRoundingComplexTensorRingOpsLanes {R K Rs Ks : Type} [ROps R] [RCOps R K]
+    {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [ArrayType Rs R] [ArrayType Ks K]
+    [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks] [KernelOps R] [ToReal R]
+    [LawfulRoundingROps R] [LawfulRoundingRCOps K] [ComplexPairArith R K] (h0 : AddZeroExact R) :
+    @LawfulRoundingComplexTensorRingOps Ks K R _ _ _ _ _ (tensorRingOpsLanes (R := R)) :=
+  Internal.lawfulRoundingComplexTensorRingOpsLanes h0
+
+/-- **The rounding law of the complex kernels by lanes on `Complex64`**, for every `KernelOps Float64` (the
+interpreter, a backend). -/
+theorem lawfulRoundingComplexTensorRingOpsLanes_complex64 (ops : KernelOps Float64) :
+    @LawfulRoundingComplexTensorRingOps (Buffer Complex64) Complex64 Float64 _ _ _ _ _
+      (@tensorRingOpsLanes Float64 Complex64 (Buffer Float64) (Buffer Complex64) _ _ _ _ _ _ _ _ _ ops) :=
+  Internal.lawfulRoundingComplexTensorRingOpsLanes KernelLang.Internal.addZeroExact_of_ieeeBinary
+
+/-- **The rounding law of the complex kernels by lanes on `Complex32`**, for every `KernelOps Float32` (the
+interpreter, a backend). -/
+theorem lawfulRoundingComplexTensorRingOpsLanes_complex32 (ops : KernelOps Float32) :
+    @LawfulRoundingComplexTensorRingOps (Buffer Complex32) Complex32 Float32 _ _ _ _ _
+      (@tensorRingOpsLanes Float32 Complex32 (Buffer Float32) (Buffer Complex32) _ _ _ _ _ _ _ _ _ ops) :=
+  Internal.lawfulRoundingComplexTensorRingOpsLanes KernelLang.Internal.addZeroExact_of_ieeeBinary
+
+section Exact
+
+variable {Rs Ks : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ Rt] [ArrayType Rs ℝ] [ArrayType Ks ℂ]
+  [HasDefaultFlatRepr ℝ Rs] [HasDefaultFlatRepr ℂ Ks] [PairStorage ℝ ℂ Rs Ks] [KernelOps ℝ]
+
+/-- **Over `ℂ` the structure of the lane kernels is every lawful `TensorRingOps`**: equal to it, field by field. -/
+theorem tensorRingOpsLanes_complex_eq [inst : TensorRingOps Ks ℂ] [LawfulTensorRingOps Ks ℂ] :
+    (tensorRingOpsLanes (R := ℝ) : TensorRingOps Ks ℂ) = inst :=
+  Internal.tensorRingOpsLanes_complex_eq
+
+/-- **Over `ℂ` the structure of the lane kernels satisfies `LawfulTensorRingOps`**, on every storage that has a
+lawful `TensorRingOps`. -/
+theorem lawfulTensorRingOpsLanes_complex [inst : TensorRingOps Ks ℂ] [L : LawfulTensorRingOps Ks ℂ] :
+    @LawfulTensorRingOps Ks ℂ _ _ _ _ (tensorRingOpsLanes (R := ℝ)) :=
+  (tensorRingOpsLanes_complex_eq (inst := inst)).symm ▸ L
+
+end Exact
+
+end NumLean.KernelLang.Cx.Lemmas

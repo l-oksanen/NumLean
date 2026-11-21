@@ -9,6 +9,7 @@ public import NumLean.Kernel.Ring.Internal.AddZeroExact
 public import NumLean.Kernel.Ring.Internal.Lawful
 public import NumLean.Rounding.Instances
 public import NumLean.Rounding.Internal.ComplexHost
+public import NumLean.Scalar.RealLemmas
 
 /-!
 # The complex kernels by lanes as `TensorRingOps`: the proofs of the laws
@@ -88,6 +89,146 @@ theorem lawfulRoundingComplexTensorRingOpsLanes (h0 : AddZeroExact R) :
           (Ops.Lemmas.cgemmNewL_eq_cgemmNewR (R := R) conjA conjB alpha A amap B bmap)
       rw [e]
       exact L.tensorGemmNew_error_le conjA conjB alpha A amap B bmap b i j }
+
+end Cx.Internal
+
+/-! ### The exact model -/
+
+namespace Ops.Internal
+
+open NumLean.KernelLang.Ops.Lemmas
+
+variable {Rs Ks : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ Rt] [ArrayType Rs ℝ] [ArrayType Ks ℂ]
+  [HasDefaultFlatRepr ℝ Rs] [HasDefaultFlatRepr ℂ Ks] [PairStorage ℝ ℂ Rs Ks] [KernelOps ℝ]
+
+/-- Adding a zero is exact over `ℝ`. -/
+theorem addZeroExact_real : AddZeroExact ℝ :=
+  KernelLang.Internal.addZeroExact_of_unitRoundoff_eq_zero unitRoundoff_real
+
+/-- Every complex number is finite. -/
+theorem isFinite_complex (z : ℂ) : RCOps.IsFinite z := ⟨LawfulROps.isFinite _, LawfulROps.isFinite _⟩
+
+/-- The bounds of a sum are valid over `ℝ`: the unit roundoff is `0`. -/
+theorem gammaValid_real (k : ℕ) : Rounding.GammaValid (unitRoundoff ℝ) k := by
+  simp [Rounding.GammaValid, unitRoundoff_real]
+
+/-- A tensor read through a layout at the index a position of the range comes from: the entry at the position. -/
+theorem atLayout_rangeNatInv {q : Rank} {shape : Shape q} {n : Nat} (T : Tensor ℂ (Fin n)) (ymap : Layout shape h(n))
+    (idx : Nat) (h : idx ∈ ymap.rangeNat) (hidx : idx < n) :
+    T.atLayout ymap (ymap.rangeNatInv idx h) = T[idx] := by
+  simp only [Tensor.Lemmas.atLayout_def, FinHTupleMap.Lemmas.eval_rangeNatInv]
+
+variable [TensorRingOps Ks ℂ] [LawfulTensorRingOps Ks ℂ]
+
+section Reduce
+
+variable {q : Rank} {shape : Shape q}
+
+/-- **Over `ℂ`, `csumL` is NumLean's `tensorSum`**, for a layout of any shape and every number of groups. -/
+theorem csumL_eq_tensorSum (G : Nat) (hG : 0 < G) {n : Nat} (xs : Tensor ℂ (Fin n)) (xmap : Layout shape h(n)) :
+    csumL G xs xmap = TensorRingOps.tensorSum (Ks := Ks) xs xmap := by
+  have key := csumL_error_le (R := ℝ) (K := ℂ) addZeroExact_real G hG xs xmap (isFinite_complex _)
+    (gammaValid_real _)
+  simp only [unitRoundoff_real, Rounding.gamma_zero_left, zero_mul, RCOps.toComplex_eq_self] at key
+  rw [eq_of_sub_eq_zero (norm_le_zero_iff.mp key), TensorRingOps.tensorSum_eq_sum]
+  rfl
+
+/-- **Over `ℂ`, `cdotL` is NumLean's `tensorDot`**, for layouts of any shape and every number of groups. -/
+theorem cdotL_eq_tensorDot (G : Nat) (hG : 0 < G) {n m : Nat} (xs : Tensor ℂ (Fin n)) (xmap : Layout shape h(n))
+    (ys : Tensor ℂ (Fin m)) (ymap : Layout shape h(m)) :
+    cdotL G xs xmap ys ymap = TensorRingOps.tensorDot (Ks := Ks) xs xmap ys ymap := by
+  have key := cdotL_error_le (R := ℝ) (K := ℂ) addZeroExact_real G hG xs xmap ys ymap (isFinite_complex _)
+    (gammaValid_real _)
+  simp only [unitRoundoff_real, underflowBound_real, Rounding.gamma_zero_left, zero_mul, mul_zero, add_zero,
+    RCOps.toComplex_eq_self, cdotAbsErr, Rounding.loopUnderflow] at key
+  rw [eq_of_sub_eq_zero (norm_le_zero_iff.mp key), TensorRingOps.tensorDot_eq_sum]
+  rfl
+
+end Reduce
+
+section Gemv
+
+variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
+
+/-- **Over `ℂ`, `cgemvNewL` is NumLean's `tensorGemvNew`**, for layouts over groups of axes of any rank and either
+conjugation flag. -/
+theorem cgemvNewL_eq_tensorGemvNew {an xn : Nat} (conjA : Bool) (alpha : ℂ) (A : Tensor ℂ (Fin an))
+    (amap : Layout (.prod rows cols) h(an)) (x : Tensor ℂ (Fin xn)) (xmap : Layout cols h(xn)) :
+    cgemvNewL conjA alpha A amap x xmap = TensorRingOps.tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap := by
+  refine Tensor.Lemmas.ext fun g => ?_
+  obtain ⟨t, rfl⟩ : ∃ t : FinHTuple rows, g = IndexType.toFin t :=
+    ⟨IndexType.fromFin g, (IndexType.toFin_fromFin g).symm⟩
+  have key := cgemvNewL_error_le (R := ℝ) (K := ℂ) addZeroExact_real conjA alpha A amap x xmap t
+    (isFinite_complex _) (gammaValid_real _)
+  simp only [unitRoundoff_real, underflowBound_real, Rounding.gamma_zero_left, zero_mul, mul_zero, add_zero,
+    mul_one, sub_self, RCOps.toComplex_eq_self, cdotAbsErr, cmulRelErr, cmulAbsErr, Rounding.loopUnderflow] at key
+  rw [eq_of_sub_eq_zero (norm_le_zero_iff.mp key), TensorRingOps.getElem_tensorGemvNew]
+  rfl
+
+open Classical in
+/-- **Over `ℂ`, `cgemvL` is NumLean's `tensorGemv`**, for layouts of any rank, either conjugation flag, and
+`beta` given or not. -/
+theorem cgemvL_eq_tensorGemv {an xn yn : Nat} (conjA : Bool) (alpha : ℂ) (beta : Option ℂ) (A : Tensor ℂ (Fin an))
+    (amap : Layout (.prod rows cols) h(an)) (x : Tensor ℂ (Fin xn)) (xmap : Layout cols h(xn))
+    (y : Tensor ℂ (Fin yn)) (ymap : Layout rows h(yn)) (hy : ymap.Injective) :
+    cgemvL conjA alpha beta A amap x xmap y ymap hy
+      = TensorRingOps.tensorGemv (Ks := Ks) conjA alpha beta A amap x xmap y ymap hy := by
+  refine Tensor.Lemmas.ext fun j => ?_
+  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_fin_eq_getElem_nat,
+    TensorRingOps.getElem_tensorGemv]
+  by_cases h : j.val ∈ ymap.rangeNat
+  · rw [dite_eq_left h, ← atLayout_rangeNatInv (cgemvL conjA alpha beta A amap x xmap y ymap hy) ymap j.val h j.isLt]
+    have key := cgemvL_error_le (R := ℝ) (K := ℂ) addZeroExact_real conjA alpha beta A amap x xmap y ymap hy
+      (ymap.rangeNatInv j.val h) (isFinite_complex _) (gammaValid_real _)
+    simp only [unitRoundoff_real, underflowBound_real, Rounding.gamma_zero_left, zero_mul, mul_zero, add_zero,
+      mul_one, sub_self, RCOps.toComplex_eq_self, cdotAbsErr, cmulRelErr, cmulAbsErr, Rounding.loopUnderflow] at key
+    rw [eq_of_sub_eq_zero (norm_le_zero_iff.mp key), atLayout_rangeNatInv y ymap j.val h j.isLt]
+    cases beta with
+    | none =>
+      simp only [Option.map_none, Option.getD_none, zero_mul, add_zero]
+      rfl
+    | some β => rfl
+  · rw [dite_eq_right h]
+    unfold cgemvL
+    rw [getElem_cscatterOpt, dite_eq_right h]
+
+end Gemv
+
+end Ops.Internal
+
+namespace Cx.Internal
+
+variable {Rs Ks : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ Rt] [ArrayType Rs ℝ] [ArrayType Ks ℂ]
+  [HasDefaultFlatRepr ℝ Rs] [HasDefaultFlatRepr ℂ Ks] [PairStorage ℝ ℂ Rs Ks] [KernelOps ℝ]
+
+/-- **Over `ℂ` the structure of the lane kernels is every lawful `TensorRingOps`**: equal to it, field by field. -/
+theorem tensorRingOpsLanes_complex_eq [inst : TensorRingOps Ks ℂ] [LawfulTensorRingOps Ks ℂ] :
+    (tensorRingOpsLanes (R := ℝ) : TensorRingOps Ks ℂ) = inst := by
+  refine TensorRingOps.Internal.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  · funext r n shape xs xmap
+    exact Ops.Internal.csumL_eq_tensorSum _ (KernelLang.Internal.reduceGroups_pos shape.numel) xs xmap
+  · funext r m n shape a xs xmap ys ymap hymap
+    exact Ops.Lemmas.caxpyR_eq_tensorAxpy a xs xmap ys ymap hymap
+  · funext r n shape a data srcMap dstMap hdst h
+    exact Ops.Lemmas.caxpySelfR_eq_tensorAxpySelf a data srcMap dstMap hdst h
+  · funext r n shape a xs xmap hxmap
+    exact Ops.Lemmas.cscalR_eq_tensorScal a xs xmap hxmap
+  · funext r m n shape xs xmap ys ymap
+    exact Ops.Internal.cdotL_eq_tensorDot _ (KernelLang.Internal.reduceGroups_pos shape.numel) xs xmap ys ymap
+  · funext r m n shape xs xmap ys ymap hymap
+    exact Ops.Lemmas.cmulR_eq_tensorMul xs xmap ys ymap hymap
+  · funext an xn yn ra rc rows cols conjA alpha beta A amap x xmap y ymap hymap
+    exact Ops.Internal.cgemvL_eq_tensorGemv conjA alpha beta A amap x xmap y ymap hymap
+  · funext an xn yn rr rc rows cols alpha x xmap y ymap A amap hamap
+    exact Ops.Lemmas.cgerR_eq_tensorGer alpha x xmap y ymap A amap hamap
+  · funext an bn cn rb ri rj rk bs is js ks conjA conjB alpha beta A amap B bmap C cmap hcmap
+    exact (Ops.Lemmas.cgemmL_eq_cgemmR (R := ℝ) conjA conjB alpha beta A amap B bmap C cmap hcmap).trans
+      (Ops.Lemmas.cgemmR_eq_tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap)
+  · funext an xn ra rc rows cols conjA alpha A amap x xmap
+    exact Ops.Internal.cgemvNewL_eq_tensorGemvNew conjA alpha A amap x xmap
+  · funext an bn rb ri rj rk bs is js ks conjA conjB alpha A amap B bmap
+    exact (Ops.Lemmas.cgemmNewL_eq_cgemmNewR (R := ℝ) conjA conjB alpha A amap B bmap).trans
+      (Ops.Lemmas.cgemmNewR_eq_tensorGemmNew conjA conjB alpha A amap B bmap)
 
 end Cx.Internal
 
