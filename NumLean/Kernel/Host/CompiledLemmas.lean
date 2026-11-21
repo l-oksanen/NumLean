@@ -51,6 +51,65 @@ theorem Lemmas.runAt_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : 
   · exact Host.Lemmas.semantics_eq _
   · rfl
 
+omit [ROps R] in
+/-- The call of the C for a verdict is the call of the text that `which` chooses. -/
+theorem Lemmas.callOf_eq_callAt (c : Compiled R) (v : Verdict) : c.callOf v = c.callAt (c.which v) := by
+  unfold callOf which callAt
+  cases c.wide with
+  | none => cases v <;> rfl
+  | some wd =>
+    obtain ⟨sup, w32, w64⟩ := wd
+    cases sup <;> cases v <;> rfl
+
+omit [ROps R] in
+/-- **The four calls written on the operands of a launch are the call of the C for a verdict**, when each is the
+call of its text on the launch. -/
+theorem Lemmas.plain_eq (c : Compiled R) (v : Verdict) (m o inp : Nat) (params : Env R c.k.sig.params)
+    (ins : Ins R c.k.sig.bufs) (gdims : List Nat) (f32 f64 fw32 fw64 : UInt8 → Rs → Rs)
+    (h32 : ∀ flag out, f32 flag out = c.callAt .c32 out m o inp flag params ins gdims)
+    (h64 : ∀ flag out, f64 flag out = c.callAt .c64 out m o inp flag params ins gdims)
+    (hw32 : ∀ flag out, fw32 flag out = c.callAt .w32 out m o inp flag params ins gdims)
+    (hw64 : ∀ flag out, fw64 flag out = c.callAt .w64 out m o inp flag params ins gdims) :
+    (fun out => c.plain v f32 f64 fw32 fw64 out) = fun out => c.callOf v out m o inp v.flag params ins gdims := by
+  funext out
+  rw [Lemmas.callOf_eq_callAt]
+  unfold plain
+  cases c.which v
+  · exact h32 _ _
+  · exact h64 _ _
+  · exact hw32 _ _
+  · exact hw64 _ _
+
+omit [ROps R] in
+/-- **The test of a launch from the straight-line test on its operands**: `tp` is the test of the literal on the
+launch (the test `X.testP<p>` of `@[kernel_extern]`), `cold` the test of the launch; the first runs when the
+literal is the plan. -/
+theorem Lemmas.test_plain (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (m : Nat) (tp : Verdict) (htp : tp = c.lit.test c.k params ins gdims 0 m) (cold : Verdict)
+    (hcold : cold = c.test params ins gdims 0 m) :
+    (if c.litOK () = true then tp else cold) = c.test params ins gdims 0 m := by
+  subst hcold
+  split
+  · next h =>
+    have e : c.test params ins gdims 0 m = c.test0 params ins gdims m := by
+      show (if c.litOK () = true then _ else _) = _
+      simp only [h, ↓reduceIte]
+    rw [e, c.test0_eq, htp]
+  · rfl
+
+/-- **A launch of a compiled kernel on operands given as code is the reference.** -/
+theorem Lemmas.runBy_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (o inp : Nat) {m : Nat} (init : Tensor R (Fin m)) (t : Verdict)
+    (ht : t = c.test params ins gdims o m) (w64 : Bool) (run : Verdict → Rs → Rs)
+    (hrun : ∀ v, run v = fun out => c.callOf v out m o inp v.flag params ins gdims)
+    (slow : Unit → Tensor R (Fin m)) (hslow : slow () = c.slowAt params ins gdims o init) :
+    c.runBy params ins gdims o inp init t ht w64 run hrun slow hslow = c.k.evalTensorAt params ins gdims o init := by
+  unfold runBy
+  split
+  · rw [hslow]
+    exact Host.Lemmas.semantics_eq _
+  · rfl
+
 /-- **The launch of a compiled kernel is the reference.** -/
 theorem Lemmas.run_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))

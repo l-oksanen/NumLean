@@ -12,7 +12,7 @@ public import NumLean.Kernel.Host.Family
   payload an operation on two NaNs keeps is the C compiler's choice of the order of the operands);
 * `check`: **one launch, checked**. The compiled launch of a kernel (`Host.Compiled.runAt`) against the reference
   semantics `Kernel.evalTensorAt`, bit for bit; then every other compiled code that is valid for the launch,
-  called directly (`Host.Compiled.store`). The test that the launch asks (`Host.Compiled.test`, the straight-line
+  called directly (`Host.Compiled.storeCall`, over `Host.Compiled.store`). The test that the launch asks (`Host.Compiled.test`, the straight-line
   code of the kernel) is compared with `Host.Plan.test` of the plan, and the literal of the plan with the plan.
   The other codes: with 64-bit integers when the test of the launch chose 32-bit ones,
   with the bounds tests when it chose the code without them, and without them when the caller knows that every
@@ -127,7 +127,7 @@ def check (T : Tally) (X : PrecOps R) (name : String) {k : Kernel} (c : Host.Cod
     if v.allIn then T.allIn.modify (· + 1)
     if v == .semantics then T.fallbacks.modify (· + 1)
     for v' in variants v inside do
-      same X s!"{name}, the code {repr v'}" (c.store v' o c.noAlias params ins gdims init) want
+      same X s!"{name}, the code {repr v'}" (c.storeCall v' o c.noAlias params ins gdims init) want
       T.calls.modify (· + 1)
 
 end

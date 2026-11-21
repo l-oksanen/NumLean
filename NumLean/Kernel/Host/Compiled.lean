@@ -34,7 +34,9 @@ it, or when the integers of the launch may not fit 64 bits.
 ## What is trusted
 
 **One declaration**: `Host.Compiled.store`, whose logical definition is the reference `Kernel.evalTensorAt` and
-whose compiled code (`@[implemented_by Host.Compiled.storeImpl]`) is one call of the C. No axiom. The assumption,
+whose compiled code (`@[implemented_by Host.Compiled.storeImpl]`) is one call of the C (the call is an argument,
+with the proof that it is the call of the C of the kernel on the launch: `Host.Compiled.storeCall` reads it from
+the tuples of the launch, `Host.Compiled.runBy` takes it written on the operands). No axiom. The assumption,
 shaped as a theorem, is in its docstring. Everything else in this file is ordinary Lean that the compiler
 compiles as written: the test of a launch, the choice of the code, the fallback. That the launches compute the
 semantics (`Host.Compiled.Lemmas.run_eq`, …, `Host/CompiledLemmas.lean`) is then proved, from the definition of
@@ -141,6 +143,66 @@ the build for wider vectors when there is one and the CPU that runs has them. -/
     else (if wide64 then c.call64 else c.call32)
   | none => if wide64 then c.call64 else c.call32
 
+/-- The flag `all_in` of the generated code for a verdict: `1` when the code without bounds tests runs. -/
+@[inline] def _root_.NumLean.KernelLang.Host.Verdict.flag (v : Verdict) : UInt8 := if v.allIn then 1 else 0
+
+/-- The verdict with the C that has 64-bit integers in the place of the one with 32-bit integers: a launch whose
+integers fit 32 bits also fits 64, and the flag `all_in` is the same. -/
+@[inline] def _root_.NumLean.KernelLang.Host.Verdict.to64 : Verdict → Verdict
+  | .i32 => .i64
+  | .i32In => .i64In
+  | v => v
+
+/-- One of the four compiled texts of a kernel: with 32-bit or 64-bit integers, of the package's build or of the
+build for wider vectors. -/
+inductive Which where
+  /-- 32-bit integers. -/
+  | c32
+  /-- 64-bit integers. -/
+  | c64
+  /-- 32-bit integers, the build for wider vectors. -/
+  | w32
+  /-- 64-bit integers, the build for wider vectors. -/
+  | w64
+  deriving DecidableEq, Repr, Inhabited
+
+/-- **Which text runs for a verdict**: with 64-bit integers for `i64`, `i64In`, with 32-bit integers otherwise;
+the build for wider vectors when there is one and the CPU that runs has them. The choice of `callOf`
+(`Lemmas.callOf_eq_callAt`). -/
+@[inline] def which (c : Compiled R) (v : Verdict) : Which :=
+  let wide64 := match v with
+    | .i64 | .i64In => true
+    | _ => false
+  match c.wide with
+  | some wd =>
+    if wd.supported then (if wide64 then .w64 else .w32)
+    else (if wide64 then .c64 else .c32)
+  | none => if wide64 then .c64 else .c32
+
+/-- The call of one of the four texts (the texts of the package's build for a kernel without a second build). -/
+def callAt (c : Compiled R) : Which → Call c.k R
+  | .c32 => c.call32
+  | .c64 => c.call64
+  | .w32 =>
+    match c.wide with
+    | some wd => wd.call32
+    | none => c.call32
+  | .w64 =>
+    match c.wide with
+    | some wd => wd.call64
+    | none => c.call64
+
+/-- **The call of the C for a verdict, from the four calls written on the operands of a launch**: `f32`, `f64`,
+`fw32`, `fw64` take the flag `all_in` and the output buffer, and each is the call of one text on the launch
+(`Lemmas.plain_eq`: then this is `c.callOf v` on that launch). Inlined: with the four given as functions written
+in place, nothing is built. -/
+@[inline] def plain (c : Compiled R) (v : Verdict) (f32 f64 fw32 fw64 : UInt8 → Rs → Rs) (out : Rs) : Rs :=
+  match c.which v with
+  | .c32 => f32 v.flag out
+  | .c64 => f64 v.flag out
+  | .w32 => fw32 v.flag out
+  | .w64 => fw64 v.flag out
+
 /-- **The test of a launch of the compiled kernel** that stores to the output number `o`, a tensor of `m`
 scalars: `Host.Plan.test` of the plan of the kernel (`Lemmas.test_eq`, `Host/CompiledLemmas.lean`). For the
 output `0` it runs the straight-line code of the kernel, when the literal it was written from is the plan (one
@@ -151,26 +213,39 @@ comparison, at the first launch); otherwise it interprets the plan. -/
   | 0 => if c.litOK () then c.test0 params ins gdims m else (c.plan ()).test c.k params ins gdims 0 m
   | o + 1 => (c.plan ()).test c.k params ins gdims (o + 1) m
 
-/-- The compiled code of `Host.Compiled.store`: one call of the C on the buffer of `init`. The result is checked
-to have the size of `init` (it has: the C returns the buffer it was given, or a copy), so no proof is forged;
-`init` is not used after the call, so that the C holds its buffer alone when the caller did. -/
-@[specialize] def storeImpl (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
-    (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
+/-- The result of a call of the C that has not the size of the output it was given. It has: the C returns the
+buffer it was given, or a copy. A function of its own, not inlined, so that a launch builds nothing for this
+case. -/
+@[noinline] def badSize {m : Nat} (_ : Unit) : Tensor R (Fin m) := Tensor.ofFn fun _ => 0
+
+/-- The compiled code of `Host.Compiled.store`: the call `run` of the C on the buffer of `init`. The result is
+checked to have the size of `init` (it has: the C returns the buffer it was given, or a copy), so no proof is
+forged; `init` is not used after the call, so that the C holds its buffer alone when the caller did. Nothing else
+of the launch is used: the tuples `params`, `ins` and the list `gdims` are the specification of the call, and a
+caller that gives `run` as code on the operands themselves builds none of them. -/
+@[inline] def storeImpl (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
+    (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) (run : Rs → Rs)
+    (_hrun : run = fun out => c.callOf v out m o inp v.flag params ins gdims) : Tensor R (Fin m) :=
   let n := ArrayType.size init.data
   have hn := init.size_data
-  let res := c.callOf v init.data m o inp (if v.allIn then 1 else 0) params ins gdims
-  if h : ArrayType.size res = n then ⟨res, h.trans hn⟩ else Tensor.ofFn fun _ => 0
+  let res := run init.data
+  if h : ArrayType.size res = n then ⟨res, h.trans hn⟩ else badSize ()
 
 /-- **The compiled kernel stores into the output number `o`** of a launch, a tensor of `m` scalars that starts
 as `init`. `inp` is the number of the input buffer whose storage `init` is (an update in place), or
 `c.noAlias`. Logically it is the reference: that output after the stores of the launch, in the sequential order
 of the semantics.
 
-**This is the trusted declaration of the host backend.** Its compiled code is `storeImpl`: one call of
-`c.call32`, `c.call64` or of their builds for wider vectors, the `extern`s whose C is
-`Host.externText c.k p w` (`Kernel.toHostC c.k p w` after the binding of its arguments, `Host/Text.lean`), on the
-arguments read from the launch (`Host/Args.lean`). **The assumption** that makes this sound, for a value `c`
-that `@[kernel_extern]` made and a verdict `v` that is not `Verdict.semantics`:
+**This is the trusted declaration of the host backend.** Its compiled code is `storeImpl`: one call of `run` on
+the buffer of `init`, and **`run` is the call of the C of the kernel for the verdict `v` on the arguments of this
+launch** (the hypothesis `_hrun`: `run` is `c.callOf v` applied to the launch, that is `c.call32`, `c.call64` or
+one of their builds for wider vectors, the `extern`s whose C is `Host.externText c.k p w`, `Kernel.toHostC c.k p w`
+after the binding of its arguments, `Host/Text.lean`, on the arguments read from the launch, `Host/Args.lean`).
+`run` is an argument so that a caller may give the same call as code on the operands themselves, without the
+tuples of the launch (the launches `X.launch<p>` that `@[kernel_extern]` writes, `Host/Attr.lean`); that it is the
+same call is proved there, not assumed. `Host.Compiled.storeCall` is the form without the argument.
+**The assumption** that makes this sound, for a value `c` that `@[kernel_extern]` made and a verdict `v` that is
+not `Verdict.semantics`:
 
 > the C text of `Kernel.toHostC c.k p w` (`p` the precision of `R`, `w` the integers of `v`), compiled with
 > contraction of floating-point expressions off and run on the buffers of the tensors of `ins`, on `params`, on
@@ -189,14 +264,23 @@ that `@[kernel_extern]` made and a verdict `v` that is not `Verdict.semantics`:
 > is not needed).
 
 Here `wd` is the number of scalars of an element of the output `o`. The launches of this file call `store` with
-the verdict of `Host.Compiled.test` only, which is the verdict of `Host.Plan.test` (`Lemmas.test_eq`) and gives
-(1) to (3) (`Host.Lemmas.test_sound`, `Lemmas.test_sound'`); (4) is the hypothesis
+the verdict of `Host.Compiled.test` only (or that verdict with 64-bit integers in the place of 32-bit ones,
+`Verdict.to64`: then `w'` is 32 bits and `w` 64), which is the verdict of `Host.Plan.test` (`Lemmas.test_eq`) and
+gives (1) to (3) (`Host.Lemmas.test_sound`, `Lemmas.test_sound'`); (4) is the hypothesis
 of `runInPlace`. What stands behind the assumption is tested, not proved: the code generator
 (`Codegen/Lower.lean`, its trusted base is listed there), the C compiler, the binding of the arguments. -/
 @[implemented_by storeImpl]
 def store (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
-    (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
+    (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) (run : Rs → Rs)
+    (_hrun : run = fun out => c.callOf v out m o inp v.flag params ins gdims) : Tensor R (Fin m) :=
   c.k.evalTensorAt params ins gdims o init
+
+/-- **`Host.Compiled.store` with the call read from the launch**: the C of the verdict `v` on the arguments that
+`Host/Args.lean` reads from the tuples `params` and `ins` and from the list `gdims`. Not trusted: an ordinary
+definition over `store`. -/
+@[specialize] def storeCall (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
+    (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
+  c.store v o inp params ins gdims init (fun out => c.callOf v out m o inp v.flag params ins gdims) rfl
 
 /-- **The launch that does not run the C**: the reference for the output number `o`, with the message of
 `Host.semantics`. A function of its own, not inlined: a launch that runs the C then builds nothing for this
@@ -211,7 +295,7 @@ of the launch allows it, the semantics otherwise. -/
     {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
   match c.test params ins gdims o m with
   | .semantics => c.slowAt params ins gdims o init
-  | v => c.store v o c.noAlias params ins gdims init
+  | v => c.storeCall v o c.noAlias params ins gdims init
 
 /-- **The launch of the compiled kernel**: `Kernel.run` of `c.k` (`Lemmas.run_eq`, `Lemmas.run_eq_run`). -/
 @[specialize] def run (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat}
@@ -228,7 +312,30 @@ of the launch allows it, the semantics otherwise. -/
     Tensor R (Fin (ins.get j).size) :=
   match c.test params ins gdims 0 (ins.get j).size with
   | .semantics => c.slowAt params ins gdims 0 (ins.get j).tensor
-  | v => c.store v 0 j.idx params ins gdims (ins.get j).tensor
+  | v => c.storeCall v 0 j.idx params ins gdims (ins.get j).tensor
+
+/-- **A launch of the compiled kernel on operands given as code**: the output number `o` from its contents `init`
+(`Kernel.evalTensorAt`; `Lemmas.runBy_eq`), `inp` the number of the input whose storage `init` is or `c.noAlias`.
+The caller gives
+
+* `t`, the verdict of the test of the launch (`ht`: it is `Host.Compiled.test` of this launch), computed however
+  the caller likes (the straight-line test on the operands themselves, `X.testP<p>` of `@[kernel_extern]`);
+* `w64`: run the C with 64-bit integers also when the integers of the launch fit 32 bits (`Verdict.to64`);
+* `run v`, the call of the C for the verdict `v` (`hrun`: it is `c.callOf v` on this launch);
+* `slow`, the launch that runs the semantics (`hslow`: it is `c.slowAt` of this launch).
+
+The function is inlined, and so is the compiled code of `store`: with `t`, `run` and `slow` written on the
+operands, **the launch builds no tuple, no list and no closure**: the tuples `params`, `ins` and the list `gdims`
+are the specification of the launch (they appear in the hypotheses and in the logical definition of `store`) and
+nothing of the compiled code reads them. -/
+@[inline] def runBy (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
+    (o inp : Nat) {m : Nat} (init : Tensor R (Fin m)) (t : Verdict) (_ht : t = c.test params ins gdims o m)
+    (w64 : Bool) (run : Verdict → Rs → Rs)
+    (hrun : ∀ v, run v = fun out => c.callOf v out m o inp v.flag params ins gdims)
+    (slow : Unit → Tensor R (Fin m)) (_hslow : slow () = c.slowAt params ins gdims o init) : Tensor R (Fin m) :=
+  match (if w64 then t.to64 else t) with
+  | .semantics => slow ()
+  | v => c.store v o inp params ins gdims init (run v) (hrun v)
 
 /-- The outputs `j, j + 1, …` of a launch of the compiled kernel, each from its contents: one pass per output. -/
 @[specialize] def runFrom (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) :

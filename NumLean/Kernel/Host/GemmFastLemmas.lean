@@ -147,8 +147,6 @@ theorem Host.Compiled.Lemmas.runAt64_eq (c : Host.Compiled R) (params : Env R c.
   split
   · exact Host.Lemmas.semantics_eq _
   · rfl
-  · rfl
-  · rfl
 
 /-- **The launch of the compiled code of `k` by the C with 64-bit integers is the launch of `k`**, through any
 instance of `KernelOps`. -/

@@ -14,7 +14,11 @@ to that code). Here is the text the attribute elaborates:
 * `Host.planText p`: the plan as a Lean term (its `Repr`);
 * `Host.testText p K`: the Lean term `fun params ins gdims m => …` that is `Host.Plan.test p K params ins gdims 0 m`
   for the kernel constant named `K`: every number of the launch is read once (a `let`), every product of numbers
-  is computed once, and the polynomials are sums of these.
+  is computed once, and the polynomials are sums of these;
+* `Host.testTextP p isInt nbufs rank`: the same test **on the operands themselves** (`fun p0 … n0 … g0 … m => …`:
+  the parameters, the numbers of scalars of the buffers, the extents of the grid), for a kernel whose parameters
+  are reals and `int`s and whose buffers are tensors of reals over one axis: the test of the launches that build
+  no tuple (`X.launch<p>`, `Host/Attr.lean`).
 
 Both are functions of a plan, evaluated when the attribute runs (`Host.Plan.of` of the kernel), like the C text
 of the kernel. Nothing here is trusted: a text that were not the test would not pass the check.
@@ -61,33 +65,91 @@ def usesOut : Bound.Atom → Bool
   | .cdiv a c => usesOut a || usesOut c
   | _ => false
 
-/-- The name of a number of the launch, for the kernel constant `K`; `up`: the elements of the output are rounded
+/-- **How the text of a test reads the numbers of a launch**: the text of each number that is read from the
+operands, the parameters or the grid. `named`: the number is given a name by a `let` (a call that is to be
+evaluated once); otherwise the text is used where the number is needed (a variable). -/
+structure Acc where
+  /-- The numbers get a name by a `let`. -/
+  named : Bool
+  /-- The extent of the axis `j` of the grid. -/
+  gdim : Nat → String
+  /-- `Host.gaxis0 gdims ng r`. -/
+  gaxis0 : Nat → String
+  /-- The number of elements of the input buffer `b`. -/
+  size : Nat → String
+  /-- The extent of the axis `a` of the input buffer `b`. -/
+  dim : Nat → Nat → String
+  /-- The magnitude of the `int` parameter `j`. -/
+  param : Nat → String
+  /-- The magnitude that bounds the elements of the input buffer `b`. -/
+  erange : Nat → String
+  /-- The `int` parameter `j` is not negative. -/
+  paramNonneg : Nat → String
+  /-- The elements of the input buffer `b` are not negative. -/
+  elemsNonneg : Nat → String
+
+/-- The numbers of a launch read from the tuples `params`, `ins` and the list `gdims` of a launch of the kernel
+constant `K`: `Host.atom` unfolded once. -/
+def Acc.generic (K : String) : Acc where
+  named := true
+  gdim j := s!"List.getD gdims {j} 1"
+  gaxis0 r := s!"NumLean.KernelLang.Host.gaxis0 gdims ng {r}"
+  size b := s!"NumLean.KernelLang.Host.insSize (NumLean.KernelLang.Kernel.sig {K}).bufs ins {b}"
+  dim b a := s!"NumLean.KernelLang.Host.insDim (NumLean.KernelLang.Kernel.sig {K}).bufs ins {b} {a}"
+  param j := s!"NumLean.KernelLang.Host.paramMag (NumLean.KernelLang.Kernel.sig {K}).params params {j}"
+  erange b := s!"NumLean.KernelLang.Host.insMag (NumLean.KernelLang.Kernel.sig {K}).bufs ins {b}"
+  paramNonneg j := s!"NumLean.KernelLang.Host.paramNonneg (NumLean.KernelLang.Kernel.sig {K}).params params {j}"
+  elemsNonneg b := s!"NumLean.KernelLang.Host.insNonneg (NumLean.KernelLang.Kernel.sig {K}).bufs ins {b}"
+
+/-- The product of the extents of the axes `1, …, r - 1` of a grid whose extents are the variables `g0, g1, …`
+(`1` for an axis the grid has not): `axisStride [g0, …] r 0`, unfolded. -/
+def strideText (rank r : Nat) : String :=
+  (List.range' 1 (r - 1)).foldl (fun acc l => s!"({acc}) * {if l < rank then s!"g{l}" else "1"}") "1"
+
+/-- **The numbers of a launch read from the operands themselves**: the launch has the parameters `p0, p1, …`
+(`isInt[j]`: the parameter `j` is an `int`; the others are reals), buffers of reals that are tensors of
+`n0, n1, …` scalars over one axis, and a grid of `rank` axes with the extents `g0, g1, …`. Each text is what the
+text of `Acc.generic` is for the tuples and the list of such a launch, by definition (the kernel of Lean checks
+it when `@[kernel_extern]` declares the test). -/
+def Acc.plain (isInt : List Bool) (rank : Nat) : Acc where
+  named := false
+  gdim j := if j < rank then s!"g{j}" else "1"
+  gaxis0 r := s!"((ng - 1) / ({strideText rank r}) + 1)"
+  size b := s!"n{b}"
+  dim b a := if a = 0 then s!"n{b}" else "1"
+  param j := if isInt.getD j false then s!"(Int.natAbs p{j})" else "0"
+  erange _ := "0"
+  paramNonneg j := if isInt.getD j false then s!"(decide ((0 : Int) ≤ p{j}))" else "true"
+  elemsNonneg _ := "false"
+
+/-- The name of a number of the launch, read as `A` says; `up`: the elements of the output are rounded
 up. The expression is `Host.atom` unfolded once. -/
-def atom (K : String) (up : Bool) (a : Bound.Atom) : M String := do
+def atom (A : Acc) (up : Bool) (a : Bound.Atom) : M String := do
   let key := (a, up && usesOut a)
   if let some nm := (← get).atoms.lookup key then return nm
   let named (rhs : String) : M String := do
     let nm ← bind rhs
     modify fun s => { s with atoms := (key, nm) :: s.atoms }
     pure nm
+  let read (rhs : String) : M String := if A.named then named rhs else pure rhs
   match a with
   | .groups => pure "ng"
-  | .gdim j => named s!"List.getD gdims {j} 1"
-  | .gaxis0 r => named s!"NumLean.KernelLang.Host.gaxis0 gdims ng {r}"
-  | .size b => named s!"NumLean.KernelLang.Host.insSize (NumLean.KernelLang.Kernel.sig {K}).bufs ins {b}"
-  | .dim b a => named s!"NumLean.KernelLang.Host.insDim (NumLean.KernelLang.Kernel.sig {K}).bufs ins {b} {a}"
+  | .gdim j => read (A.gdim j)
+  | .gaxis0 r => named (A.gaxis0 r)
+  | .size b => read (A.size b)
+  | .dim b a => read (A.dim b a)
   | .osize j => pure (if j = 0 then (if up then "nU" else "nD") else "0")
-  | .param j => named s!"NumLean.KernelLang.Host.paramMag (NumLean.KernelLang.Kernel.sig {K}).params params {j}"
-  | .erange b => named s!"NumLean.KernelLang.Host.insMag (NumLean.KernelLang.Kernel.sig {K}).bufs ins {b}"
+  | .param j => named (A.param j)
+  | .erange b => read (A.erange b)
   | .loc _ => pure "0"
   | .gix _ _ => pure "0"
   | .mul x y => do
-    let x ← atom K up x
-    let y ← atom K up y
+    let x ← atom A up x
+    let y ← atom A up y
     named s!"{x} * {y}"
   | .cdiv x y => do
-    let x ← atom K up x
-    let y ← atom K up y
+    let x ← atom A up x
+    let y ← atom A up y
     named s!"NumLean.KernelLang.Host.cdiv {x} {y}"
 
 /-- The product of the names `xs`, as `Host.monoVal` associates it. -/
@@ -97,24 +159,24 @@ def prodText : List String → String
   | x :: xs => s!"{x} * ({prodText xs})"
 
 /-- The name of the value of a monomial with at least two atoms; the text of the others. -/
-def mono (K : String) (up : Bool) (m : Bound.Mono) : M String := do
+def mono (A : Acc) (up : Bool) (m : Bound.Mono) : M String := do
   match m with
   | [] => pure "1"
-  | [a] => atom K up a
+  | [a] => atom A up a
   | _ =>
     let key := (m, up && m.any usesOut)
     if let some nm := (← get).monos.lookup key then return nm
-    let xs ← m.mapM (atom K up)
+    let xs ← m.mapM (atom A up)
     let nm ← bind (prodText xs)
     modify fun s => { s with monos := (key, nm) :: s.monos }
     pure nm
 
 /-- The text of a term, as `Host.termVal` computes it. -/
-def term (K : String) (up : Bool) (t : Bound.Mono × Nat) : M String := do
+def term (A : Acc) (up : Bool) (t : Bound.Mono × Nat) : M String := do
   match t.1 with
   | [] => pure s!"{t.2}"
   | m =>
-    let x ← mono K up m
+    let x ← mono A up m
     pure (if t.2 = 1 then x else s!"{t.2} * {x}")
 
 /-- The texts `xs` joined by the operator `op`, associated to the right, as `Host.polyVal`, `Host.anyNonneg` and
@@ -128,20 +190,20 @@ def chain (op unit : String) : List String → M String
     bind s!"({x}) {op} {r}"
 
 /-- The text of the value of a polynomial. -/
-def poly (K : String) (up : Bool) (ts : List (Bound.Mono × Nat)) : M String := do
-  chain "+" "0" (← ts.mapM (term K up))
+def poly (A : Acc) (up : Bool) (ts : List (Bound.Mono × Nat)) : M String := do
+  chain "+" "0" (← ts.mapM (term A up))
 
 /-- The text of a condition, as `Host.condOK` computes it. -/
-def cond (K : String) (c : SBound.Cond) : M String := do
+def cond (A : Acc) (c : SBound.Cond) : M String := do
   match c with
   | .any alts =>
     let xs ← alts.mapM fun p => do
-      let neg ← poly K false p.neg.terms
-      let pos ← poly K false p.pos.terms
+      let neg ← poly A false p.neg.terms
+      let pos ← poly A false p.pos.terms
       bind s!"Nat.ble ({neg}) ({pos})"
     chain "||" "false" xs
-  | .param j => pure s!"NumLean.KernelLang.Host.paramNonneg (NumLean.KernelLang.Kernel.sig {K}).params params {j}"
-  | .elems b => pure s!"NumLean.KernelLang.Host.insNonneg (NumLean.KernelLang.Kernel.sig {K}).bufs ins {b}"
+  | .param j => pure (A.paramNonneg j)
+  | .elems b => pure (A.elemsNonneg b)
 
 /-- The `let`s written since the count `from`, one per line. -/
 def letsFrom (s : St) (start : Nat) : String :=
@@ -150,28 +212,21 @@ def letsFrom (s : St) (start : Nat) : String :=
 end TestText
 
 open TestText in
-/-- **The test of the launches of the kernel constant `K` with the plan `p`, to the output `0`, as straight-line
-Lean code**: the term `fun params ins gdims m => …`, which is `Host.Plan.test p K params ins gdims 0 m` unfolded
-(see the module documentation). -/
-def testText (p : Plan) (K : String) : String :=
+/-- The text of the test after its head: the bound, the conditions, the verdict. `head` opens the test and
+`fallback` closes it (the test of the grid and of the storage of the buffers, when the text has it). -/
+def testBody (p : Plan) (A : Acc) (ng head fallback : String) : String :=
   let wd := p.owidths.getD 0 1
   let nU := if wd = 1 then "m" else s!"NumLean.KernelLang.Host.elemsUp m {wd}"
   let nD := if wd = 1 then "m" else s!"NumLean.KernelLang.Host.elemsDown m {wd}"
-  let grid := match p.grid with
-    | none => "none"
-    | some r => s!"(some {r})"
-  let head := s!"fun params ins gdims m =>\n  if NumLean.KernelLang.Host.gridOK {grid} gdims && " ++
-    s!"NumLean.KernelLang.Host.storesOK (NumLean.KernelLang.Kernel.sig {K}).bufs ins then\n"
-  let fallback := "  else NumLean.KernelLang.Host.Verdict.semantics"
   match p.bound with
   | none => head ++ "    NumLean.KernelLang.Host.Verdict.semantics\n" ++ fallback
   | some q =>
-    let (b, s1) := (poly K true q.terms).run {}
+    let (b, s1) := (poly A true q.terms).run {}
     let (allIn, s2) := (match p.conds with
       | none => (pure "false" : M String)
-      | some cs => do chain "&&" "true" (← cs.mapM (cond K))).run s1
+      | some cs => do chain "&&" "true" (← cs.mapM (cond A))).run s1
     head ++
-      s!"      let ng := NumLean.KernelLang.axesSize gdims;\n      let nU := {nU};\n      let nD := {nD};\n" ++
+      s!"      let ng := {ng};\n      let nU := {nU};\n      let nD := {nD};\n" ++
       letsFrom s1 0 ++
       s!"      let b := {b};\n" ++
       "      if NumLean.KernelLang.Host.below b 63 && NumLean.KernelLang.Host.below m 63 then\n" ++
@@ -181,5 +236,39 @@ def testText (p : Plan) (K : String) : String :=
       "        (if allIn then NumLean.KernelLang.Host.Verdict.i32In else NumLean.KernelLang.Host.Verdict.i32)\n" ++
       "      else (if allIn then NumLean.KernelLang.Host.Verdict.i64In else NumLean.KernelLang.Host.Verdict.i64)\n" ++
       "      else NumLean.KernelLang.Host.Verdict.semantics\n" ++ fallback
+
+/-- **The test of the launches of the kernel constant `K` with the plan `p`, to the output `0`, as straight-line
+Lean code**: the term `fun params ins gdims m => …`, which is `Host.Plan.test p K params ins gdims 0 m` unfolded
+(see the module documentation). -/
+def testText (p : Plan) (K : String) : String :=
+  let grid := match p.grid with
+    | none => "none"
+    | some r => s!"(some {r})"
+  let head := s!"fun params ins gdims m =>\n  if NumLean.KernelLang.Host.gridOK {grid} gdims && " ++
+    s!"NumLean.KernelLang.Host.storesOK (NumLean.KernelLang.Kernel.sig {K}).bufs ins then\n"
+  testBody p (TestText.Acc.generic K) "NumLean.KernelLang.axesSize gdims" head
+    "  else NumLean.KernelLang.Host.Verdict.semantics"
+
+/-- The product of the extents `g0, …` of a grid of `rank` axes, as `axesSize [g0, …]` unfolds. -/
+def groupsText : Nat → String
+  | 0 => "1"
+  | rank + 1 =>
+    let rec go : Nat → Nat → String
+      | i, 0 => s!"g{i}"
+      | i, k + 1 => s!"g{i} * ({go (i + 1) k})"
+    go 0 rank
+
+/-- **The test of the launches on the operands themselves, as straight-line Lean code**: for a kernel with the
+plan `p` whose parameters are reals and `int`s (`isInt`), whose `nbufs` buffers are tensors of reals over one
+axis, launched over a grid of `rank` axes, the term `fun p0 … n0 … g0 … m => …` of the parameters, of the numbers
+of scalars of the buffers, of the extents of the grid and of the number of scalars of the output. It is
+`Host.Plan.test p K (p0, …) (AnyBuf.ofTensor x0, …) [g0, …] 0 m` for tensors `x0 : R^[n0], …`, unfolded: the test
+of the grid and of the storage of the buffers holds by evaluation and is not in the text. -/
+def testTextP (p : Plan) (isInt : List Bool) (nbufs rank : Nat) : String :=
+  let ps := String.join ((List.range isInt.length).map fun j => s!" p{j}")
+  let ns := String.join ((List.range nbufs).map fun j => s!" n{j}")
+  let gs := String.join ((List.range rank).map fun j => s!" g{j}")
+  let head := s!"fun{ps}{ns}{gs} m =>\n"
+  testBody p (TestText.Acc.plain isInt rank) (groupsText rank) head ""
 
 end NumLean.KernelLang.Host

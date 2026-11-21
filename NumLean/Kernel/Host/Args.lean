@@ -18,7 +18,8 @@ the C: the accessors are ordinary Lean, compiled by Lean, and they allocate noth
 * `Host.paramReal`, `Host.paramInt`, `Host.paramU32`, `Host.paramU64`, `Host.paramBool`: the parameter `i`, or
   its component `c`.
 
-There are no theorems.
+`Host.Release` is the argument `#6` of the `extern`: what the C releases before it runs. Proof obligation kept
+here: `Host.Lemmas.release_eq`.
 -/
 
 @[expose] public section
@@ -60,6 +61,30 @@ def AnyBuf.hostStore (f : IntStore → α) (d : α) : {τ : Ty} → AnyBuf R τ 
   | _, _ => d
 
 namespace Host
+
+/-- **Something a call of the C holds and releases before it runs**: a value of any type. -/
+structure Held : Type 1 where
+  /-- The type of the value. -/
+  {α : Type}
+  /-- The value. -/
+  val : α
+
+/-- **What a call of the C releases before it runs** (the argument `#6` of the `extern` of a kernel,
+`Host/Text.lean`): the tuple of the inputs of a launch that reads its arguments from that tuple, or nothing. For
+the logic it carries no information: any two values are equal (`Host.Lemmas.release_eq`; it is `Squash`), so two
+calls that differ in it are the same call. For the compiled code it is the value itself (the tuple, which the C
+releases) or a scalar (which the C leaves alone). -/
+abbrev Release : Type 1 := Squash Held
+
+/-- Release the value `a` (the tuple of the inputs) before the C runs. -/
+@[inline] def Release.of {α : Type} (a : α) : Release := Squash.mk ⟨a⟩
+
+/-- Nothing to release: the caller holds no tuple. -/
+@[inline] def Release.none : Release := Squash.mk ⟨()⟩
+
+/-- **Any two values of `Host.Release` are equal.** (Kept here: the equations of the calls on the operands that
+`@[kernel_extern]` proves, `X.callP…_eq`, are this.) -/
+theorem Lemmas.release_eq (a b : Release) : a = b := Subsingleton.elim a b
 
 /-- **The storage of the input buffer `i`**, of reals or of small arrays of reals; `d` when `skip` is set, when
 there is no such input or when it is a buffer of integers. -/

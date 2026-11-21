@@ -100,11 +100,9 @@ assumption: the test of the launch gave the width `w' = 32` bits, and the text t
 at most `w`; the flag `all_in` is the one of the verdict of the test. -/
 def Compiled.runAt64 (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
     (o : Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
-  match (c.plan ()).test c.k params ins gdims o m with
+  match (c.test params ins gdims o m).to64 with
   | .semantics => c.slowAt params ins gdims o init
-  | .i32 => c.store .i64 o c.noAlias params ins gdims init
-  | .i32In => c.store .i64In o c.noAlias params ins gdims init
-  | v => c.store v o c.noAlias params ins gdims init
+  | v => c.storeCall v o c.noAlias params ins gdims init
 
 /-- **The launch of the compiled kernel `k`, by the C with 64-bit integers**: `Kernel.run k`
 (`Host.Code.Lemmas.run64_eq_run`). -/

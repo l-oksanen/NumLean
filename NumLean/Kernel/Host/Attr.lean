@@ -2,6 +2,8 @@ module
 
 public import Lean
 public meta import Lean
+public import NumLean.Kernel.Host.CompiledLemmas
+public meta import NumLean.Kernel.Host.CompiledLemmas
 public import NumLean.Kernel.Host.Family
 public meta import NumLean.Kernel.Host.Family
 public import NumLean.Kernel.Host.TestText
@@ -122,7 +124,8 @@ def ofExceptEnv (r : Except String Environment) : CoreM Unit :=
   | .error msg => throwError "kernel_extern: {msg}"
 
 /-- Add the definition `name`, with its docstring, and compile it. -/
-def addDef (name : Name) (type value : Lean.Expr) (doc : String) (noinline : Bool := false) : MetaM Unit := do
+def addDef (name : Name) (type value : Lean.Expr) (doc : String) (noinline : Bool := false) (inline : Bool := false) :
+    MetaM Unit := do
   let type ← instantiateMVars type
   let value ← instantiateMVars value
   if type.hasMVar || value.hasMVar then
@@ -130,6 +133,7 @@ def addDef (name : Name) (type value : Lean.Expr) (doc : String) (noinline : Boo
   addDecl (.defnDecl (mkDefinitionValEx name [] type value .abbrev .safe [name]))
   addDocStringCore name doc
   if noinline then ofExceptEnv (Compiler.setInlineAttribute (← getEnv) name .noinline)
+  if inline then ofExceptEnv (Compiler.setInlineAttribute (← getEnv) name .inline)
   compileDecls #[name]
 
 /-- Add the constant `name` whose compiled code is the inline C `text`; `value` is its logical value. -/
@@ -195,6 +199,250 @@ def addWrapper (name raw : Name) (ty : Lean.Expr) (doc : String) : MetaM Unit :=
   let value ← forallTelescope ty fun xs _ => mkLambdaFVars xs (mkAppN (mkConst raw) xs)
   addDef name ty value doc (noinline := true)
 
+/-- Elaborate a term, at a type when one is given, with no metavariable left. -/
+def elabFull (stx : Syntax) (ty : Option Lean.Expr) : TermElabM Lean.Expr := do
+  let e ← Term.elabTerm stx ty
+  Term.synthesizeSyntheticMVarsNoPostponing
+  let e ← instantiateMVars e
+  if e.hasMVar then throwError "kernel_extern: internal error: a metavariable is left in{indentExpr e}"
+  pure e
+
+/-- Add the theorem `name`, with its docstring: the kernel of Lean checks the proof. -/
+def addThm (name : Name) (type value : Lean.Expr) (doc : String) : MetaM Unit := do
+  let type ← instantiateMVars type
+  let value ← instantiateMVars value
+  if type.hasMVar || value.hasMVar then
+    throwError "kernel_extern: internal error: `{name}` has a metavariable{indentExpr type}"
+  try
+    addDecl (.thmDecl { name := name, levelParams := [], type := type, value := value })
+  catch e =>
+    throwError "kernel_extern: internal error: the proof of `{name}` is not accepted: {e.toMessageData}"
+  addDocStringCore name doc
+
+/-- **The launches of one kernel on its operands themselves** (see the module documentation): for the kernel
+`kernelName`, whose `np` parameters are reals and `int`s (`isInt`), whose `nbufs` buffers are tensors of reals over
+one axis, and whose launches have a grid of `rank` axes. Declares, at the precision `pi`: the straight-line test
+`base.testP<p>` and its equation; per text the call `base.callP<p>i<w>` (`…w` for the second build) and its
+equation; the two launches that do not run the C (`base.testCold<p>`, `base.slowP<p>`); the launches
+`base.launch<p>`, `base.launchIn<p>` and their equations. -/
+def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs : Lean.Expr)
+    (args : List Host.Arg) (nbufs rank : Nat) (isInt : List Bool) (planE : Lean.Expr)
+    (cNames wNames : Array Name) : TermElabM Unit := do
+  let K := mkConst kernelName
+  let nat := mkConst ``Nat
+  let np := isInt.length
+  let tag := pi.tag
+  let nm (s : String) : Name := base ++ Name.mkSimple s
+  let pDecls : Array (Name × BinderInfo × (Array Lean.Expr → TermElabM Lean.Expr)) :=
+    (Array.range np).map fun j =>
+      (Name.mkSimple s!"p{j}", BinderInfo.default, fun _ => pure (if isInt.getD j false then mkConst ``Int else R))
+  let nDecls : Array (Name × BinderInfo × (Array Lean.Expr → TermElabM Lean.Expr)) :=
+    (Array.range nbufs).map fun j => (Name.mkSimple s!"n{j}", BinderInfo.implicit, fun _ => pure nat)
+  let gDecls : Array (Name × BinderInfo × (Array Lean.Expr → TermElabM Lean.Expr)) :=
+    (Array.range rank).map fun j => (Name.mkSimple s!"g{j}", BinderInfo.default, fun _ => pure nat)
+  let tensorTy (n : Lean.Expr) : TermElabM Lean.Expr := do
+    let t ← Term.elabType (← `(NumLean.Tensor $(← Term.exprToSyntax R) (Fin $(← Term.exprToSyntax n))))
+    Term.synthesizeSyntheticMVarsNoPostponing
+    instantiateMVars t
+  -- the test on the operands: its text, elaborated outside the binders
+  let testPName := nm s!"testP{tag}"
+  let testPText ← evalString (mkApp4 (mkConst ``Host.testTextP) planE (toExpr isInt) (toExpr nbufs) (toExpr rank))
+  let pTys := (List.range np).map fun j => if isInt.getD j false then mkConst ``Int else R
+  let testPTy := pTys.foldr (fun t acc => mkForall `p .default t acc)
+    ((List.replicate (nbufs + rank + 1) nat).foldr (fun t acc => mkForall `n .default t acc) (mkConst ``Host.Verdict))
+  deep do
+    let testPVal ← elabText s!"the test of `{base}` on its operands" testPText testPTy
+    addDef testPName testPTy testPVal
+      (s!"The test of a launch of the kernel `{kernelName}` at `{pi.real}` to its output `0`, on the operands " ++
+        "themselves: the parameters, the numbers of scalars of the buffers, the extents of the grid, the number " ++
+        "of scalars of the output (`Host.testTextP`).") (inline := true)
+  withLocalDecls pDecls fun ps => withLocalDecls nDecls fun ns => do
+  let xDecls : Array (Name × BinderInfo × (Array Lean.Expr → TermElabM Lean.Expr)) :=
+    (Array.range nbufs).map fun j => (Name.mkSimple s!"x{j}", BinderInfo.default, fun _ => tensorTy ns[j]!)
+  withLocalDecls xDecls fun xs => withLocalDecls gDecls fun gs => do
+  let sx (e : Lean.Expr) : TermElabM Term := Term.exprToSyntax e
+  let psS ← ps.mapM sx
+  let xsS ← xs.mapM sx
+  let gsS ← gs.mapM sx
+  -- the tuples and the list that specify the launch
+  let mut paramsS : Term ← `(())
+  for p in psS.reverse do
+    paramsS ← `(($p, $paramsS))
+  let mut insS : Term ← `(())
+  for x in xsS.reverse do
+    insS ← `((NumLean.KernelLang.AnyBuf.ofTensor $x, $insS))
+  let gdimsS : Term ← `([$gsS,*])
+  -- typed with the kernel as the compiled kernel holds it (`c.k`), as the launches of `Host.Compiled` are: the
+  -- terms below then agree with the statements of `Host/CompiledLemmas.lean` as they are written, and only the
+  -- kernel of Lean unfolds the kernel
+  let cE := mkConst compiledName
+  let kE ← mkAppM ``Host.Compiled.k #[cE]
+  let litE ← mkAppM ``Host.Compiled.lit #[cE]
+  let sigE := mkApp (mkConst ``Kernel.sig) kE
+  let paramsE ← elabFull paramsS (some (← mkAppM ``Env #[R, mkApp (mkConst ``Sig.params) sigE]))
+  let insE ← elabFull insS (some (← mkAppM ``Ins #[R, mkApp (mkConst ``Sig.bufs) sigE]))
+  -- the same tuples typed with the kernel constant, for the statements a user reads
+  let sigK := mkApp (mkConst ``Kernel.sig) K
+  let paramsK ← elabFull paramsS (some (← mkAppM ``Env #[R, mkApp (mkConst ``Sig.params) sigK]))
+  let insK ← elabFull insS (some (← mkAppM ``Ins #[R, mkApp (mkConst ``Sig.bufs) sigK]))
+  let gdimsE ← elabFull gdimsS (some (← mkAppM ``List #[nat]))
+  let all := ps ++ ns ++ xs ++ gs
+  -- the equation of the test: reflexivity, by the kernel of Lean
+  let testPEqName := nm s!"testP{tag}_eq"
+  withLocalDeclD `m nat fun m => do
+    let lhs := mkAppN (mkConst testPName) (ps ++ ns ++ gs ++ #[m])
+    -- over variables of the types of the tuples, so that the scalar is read from their types also for a kernel
+    -- whose parameters and buffers do not mention it
+    let envTy ← mkAppM ``Env #[R, mkApp (mkConst ``Sig.params) sigE]
+    let insTy ← mkAppM ``Ins #[R, mkApp (mkConst ``Sig.bufs) sigE]
+    let rhs ← withLocalDeclD `params envTy fun pf => withLocalDeclD `ins insTy fun inf => do
+        let e ← mkAppM ``Host.Plan.test #[litE, kE, pf, inf, gdimsE, mkNatLit 0, m]
+        pure (e.replaceFVars #[pf, inf] #[paramsE, insE])
+    addThm testPEqName (← mkForallFVars (all ++ #[m]) (← mkEq lhs rhs)) (← mkLambdaFVars (all ++ #[m]) (← mkEqRefl lhs))
+      (s!"The test `{testPName}` on the operands is `Host.Plan.test` of the literal of `{compiledName}` on the launch " ++
+        "of those operands: by reflexivity.")
+  -- the calls on the operands
+  let toU (e : Lean.Expr) : Lean.Expr := mkApp (mkConst ``Nat.toUSize) e
+  let ngE ← elabFull (← `(NumLean.KernelLang.axesSize $gdimsS)) (some nat)
+  let ngE ← whnfR ngE
+  let ngE ← (do
+    -- `axesSize [g0, …]` unfolded: a product of the extents
+    let rec go (i : Nat) : MetaM Lean.Expr := do
+      if i + 1 ≥ rank then pure (gs[i]?.getD (mkNatLit 1))
+      else mkAppM ``HMul.hMul #[gs[i]!, ← go (i + 1)]
+    if rank = 0 then pure ngE else go 0)
+  -- an empty storage, built once: the argument of a buffer that is not passed (the one an update in place stores to)
+  let noBufName := nm s!"noBuf{tag}"
+  addDef noBufName Rs (← mkAppOptM ``Inhabited.default #[Rs, none])
+    s!"An empty storage of `{pi.real}`, built once: what a call on the operands of `{kernelName}` passes for the buffer that an update in place stores to." (noinline := true)
+  let zero := mkNatLit 0
+  let mkCallP (name fn : Name) (which : Name) : TermElabM Name := do
+    let eqName := Name.mkSimple (toString name ++ "_eq")
+    withLocalDeclD `out Rs fun out => withLocalDeclD `m nat fun m => withLocalDeclD `inp nat fun inp =>
+        withLocalDeclD `flag (mkConst ``UInt8) fun flag => do
+      let argEs ← args.toArray.mapM fun (a : Host.Arg) => do
+        match a with
+        | .bufReal i =>
+          let skip ← mkEq (mkApp2 (mkConst ``Nat.beq) inp (mkNatLit i)) (mkConst ``Bool.true)
+          mkAppM ``ite #[skip, mkConst noBufName, ← mkAppM ``NumLean.Tensor.data #[xs[i]!]]
+        | .size i => pure (toU ns[i]!)
+        | .dim i a => pure (toU (if a = 0 then ns[i]! else mkNatLit 1))
+        | .groups => pure (toU ngE)
+        | .gdim a => pure (toU (gs[a]?.getD (mkNatLit 1)))
+        | .real i _ => pure ps[i]!
+        | .int i _ => pure (mkApp (mkConst ``Int64.ofInt) ps[i]!)
+        | _ => throwError "kernel_extern: internal error: `{base}` has an argument that a launch on the operands cannot give"
+      let head := #[out, toU m, toU zero, toU inp, flag]
+      let relNone := mkConst ``Host.Release.none
+      let body := mkAppN (mkConst fn) (head ++ #[relNone] ++ argEs)
+      let bs := #[out, m, inp, flag] ++ all
+      addDef name (← mkForallFVars bs Rs) (← mkLambdaFVars bs body)
+        (s!"The call of `{fn}` on the operands of a launch of `{kernelName}` to its output `0`: the output " ++
+          "buffer, its number of scalars, the number of the input it is the storage of, the flag, the " ++
+          "parameters, the tensors of the buffers, the extents of the grid. No tuple is read.") (inline := true)
+      -- its equation: the call that reads the tuples of the same launch, up to what the C releases
+      let lhs := mkAppN (mkConst name) bs
+      let callAt ← mkAppM ``Host.Compiled.callAt #[cE, mkConst which]
+      let rhs := mkAppN callAt #[out, m, zero, inp, flag, paramsE, insE, gdimsE]
+      let relOf ← mkAppM ``Host.Release.of #[insE]
+      let f ← withLocalDeclD `s (mkConst ``Host.Release) fun s =>
+        mkLambdaFVars #[s] (mkAppN (mkConst fn) (head ++ #[s] ++ argEs))
+      let prf ← mkCongrArg f (mkApp2 (mkConst ``Host.Lemmas.release_eq) relNone relOf)
+      addThm eqName (← mkForallFVars bs (← mkEq lhs rhs)) (← mkLambdaFVars bs prf)
+        (s!"The call `{name}` on the operands is the call of that text of `{compiledName}` on the tuples of the same launch " ++
+          "(`Host.Compiled.callAt`): the arguments are the same by definition, up to what the C releases (`Host.Lemmas.release_eq`).")
+    pure eqName
+  let whichNames := #[``Host.Compiled.Which.c32, ``Host.Compiled.Which.c64]
+  let wwhichNames := #[``Host.Compiled.Which.w32, ``Host.Compiled.Which.w64]
+  let mut cps : Array (Name × Name) := #[]
+  for i in [0:2] do
+    let name := nm s!"callP{tag}i{widths[i]!.2}"
+    let eqn ← mkCallP name cNames[i]! whichNames[i]!
+    cps := cps.push (name, eqn)
+  let mut wps : Array (Name × Name) := #[]
+  for i in [0:2] do
+    let name := nm s!"callP{tag}i{widths[i]!.2}w"
+    -- without a second build, the text of the package's build: what `Host.Compiled.callAt` gives
+    let eqn ← mkCallP name (if wNames.size == 2 then wNames[i]! else cNames[i]!) wwhichNames[i]!
+    wps := wps.push (name, eqn)
+  -- the launches that do not run the C: functions of their own, so that a launch builds no tuple
+  let verdict := mkConst ``Host.Verdict
+  let testColdName := nm s!"testCold{tag}"
+  withLocalDeclD `m nat fun m => do
+    let v ← mkAppM ``Host.Compiled.test #[cE, paramsE, insE, gdimsE, zero, m]
+    addDef testColdName (← mkForallFVars (all ++ #[m]) verdict) (← mkLambdaFVars (all ++ #[m]) v)
+      (s!"The test of a launch of `{kernelName}` on its operands by `Host.Compiled.test` on the tuples of the " ++
+        s!"launch: what `{base}.launch{tag}` asks when the literal of the plan is not the plan.") (noinline := true)
+  let slowName := nm s!"slowP{tag}"
+  withLocalDecl `m .implicit nat fun m => do
+    let tT ← tensorTy m
+    withLocalDeclD `init tT fun init => do
+      let v ← mkAppM ``Host.Compiled.slowAt #[cE, paramsE, insE, gdimsE, zero, init]
+      addDef slowName (← mkForallFVars (all ++ #[m, init]) tT) (← mkLambdaFVars (all ++ #[m, init]) v)
+        (s!"The launch of `{kernelName}` on its operands that runs the semantics (`Host.Compiled.slowAt` on the " ++
+          "tuples of the launch).") (noinline := true)
+  -- the launches
+  let mkLaunch (name : Name) (inpLit : Nat) (mE initE : Lean.Expr) (binders : Array Lean.Expr) (doc : String) :
+      TermElabM Unit := do
+    let tT ← tensorTy mE
+    let inpE := mkNatLit inpLit
+    let testPApp := mkAppN (mkConst testPName) (ps ++ ns ++ gs ++ #[mE])
+    let testPEqApp := mkAppN (mkConst testPEqName) (all ++ #[mE])
+    let testColdApp := mkAppN (mkConst testColdName) (all ++ #[mE])
+    let okApp := mkApp (mkConst okName) (mkConst ``Unit.unit)
+    let t ← mkAppM ``ite #[← mkEq okApp (mkConst ``Bool.true), testPApp, testColdApp]
+    let hcold ← mkExpectedTypeHint (← mkEqRefl testColdApp)
+      (← mkEq testColdApp (← mkAppM ``Host.Compiled.test #[cE, paramsE, insE, gdimsE, zero, mE]))
+    -- stated for the direct call of `okName`: that this is the field `litOK` of the compiled kernel is for the
+    -- kernel of Lean (the elaborator would unfold the comparison of the plans)
+    let ht ← mkExpectedTypeHint (← mkAppM ``Host.Compiled.Lemmas.test_plain
+        #[cE, paramsE, insE, gdimsE, mE, testPApp, testPEqApp, testColdApp, hcold])
+      (← mkEq t (← mkAppM ``Host.Compiled.test #[cE, paramsE, insE, gdimsE, zero, mE]))
+    -- the four calls and their equations, as functions of the flag and of the output buffer
+    let fn (n : Name) : TermElabM Lean.Expr :=
+      withLocalDeclD `flag (mkConst ``UInt8) fun flag => withLocalDeclD `out Rs fun out =>
+        mkLambdaFVars #[flag, out] (mkAppN (mkConst n) (#[out, mE, inpE, flag] ++ all))
+    let f32 ← fn cps[0]!.1
+    let f64 ← fn cps[1]!.1
+    let fw32 ← fn wps[0]!.1
+    let fw64 ← fn wps[1]!.1
+    let run ← withLocalDeclD `v verdict fun v => withLocalDeclD `out Rs fun out => do
+      mkLambdaFVars #[v, out] (← mkAppM ``Host.Compiled.plain #[cE, v, f32, f64, fw32, fw64, out])
+    let hrun ← withLocalDeclD `v verdict fun v => do
+      mkLambdaFVars #[v] (← mkAppM ``Host.Compiled.Lemmas.plain_eq
+        #[cE, v, mE, zero, inpE, paramsE, insE, gdimsE, f32, f64, fw32, fw64,
+          ← fn cps[0]!.2, ← fn cps[1]!.2, ← fn wps[0]!.2, ← fn wps[1]!.2])
+    let slowApp := mkAppN (mkConst slowName) (all ++ #[mE, initE])
+    let slow ← withLocalDeclD `u (mkConst ``Unit) fun u => mkLambdaFVars #[u] slowApp
+    let hslow ← mkExpectedTypeHint (← mkEqRefl slowApp)
+      (← mkEq slowApp (← mkAppM ``Host.Compiled.slowAt #[cE, paramsE, insE, gdimsE, zero, initE]))
+    let lArgs := #[cE, paramsE, insE, gdimsE, zero, inpE, initE, t, ht, mkConst ``Bool.true, run, hrun, slow, hslow]
+    let body ← mkAppM ``Host.Compiled.runBy lArgs
+    addDef name (← mkForallFVars binders tT) (← mkLambdaFVars binders body) doc (inline := true)
+    -- its equation: the reference
+    let lhs := mkAppN (mkConst name) binders
+    let rhs ← mkAppM ``Kernel.evalTensorAt #[K, paramsK, insK, gdimsE, zero, initE]
+    let prf ← mkAppM ``Host.Compiled.Lemmas.runBy_eq lArgs
+    addThm (Name.mkSimple (toString name ++ "_eq")) (← mkForallFVars binders (← mkEq lhs rhs))
+      (← mkLambdaFVars binders prf)
+      s!"The launch `{name}` on the operands is the reference semantics of `{kernelName}` (`Host.Compiled.Lemmas.runBy_eq`)."
+  withLocalDecl `m .implicit nat fun m => do
+    let tT ← tensorTy m
+    withLocalDeclD `init tT fun init =>
+      mkLaunch (nm s!"launch{tag}") nbufs m init (all ++ #[m, init])
+        (s!"**The launch of the kernel `{kernelName}` at `{pi.real}` on its operands**: the parameters, the " ++
+          "tensors of the buffers, the extents of the grid, and the contents `init` of the output `0`, which no " ++
+          "input shares. The straight-line test of the launch on these operands, then one call of the C; no " ++
+          "tuple, list or closure is built (`Host.Compiled.runBy`). Logically the reference semantics " ++
+          s!"(`{base}.launch{tag}_eq`).")
+  if nbufs > 0 then
+    mkLaunch (nm s!"launchIn{tag}") 0 ns[0]! xs[0]! all
+      (s!"**The update in place of the kernel `{kernelName}` at `{pi.real}` on its operands**: the first buffer " ++
+        "is the output `0`, and the C reads and stores into it when the caller holds it alone. As " ++
+        s!"`{base}.launch{tag}`. Logically the reference semantics from the contents of that buffer " ++
+        s!"(`{base}.launchIn{tag}_eq`); that the launch may store in place is the caller's proof " ++
+        "(`Kernel.InPlace`, the hypothesis (4) of `Host.Compiled.store`).")
+
 /-- **The declarations of one kernel** `kTerm`, under the name `base` (see the module documentation). Returns
 the constants `base.compiled32` and `base.compiled64`. -/
 def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List Name) := do
@@ -208,6 +456,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
   addDef kernelName (mkConst ``Kernel) kTerm s!"The kernel that `@[kernel_extern]` compiled as `{base}`."
   let K := mkConst kernelName
   let args ← evalArgs (mkApp (mkConst ``Host.args) K)
+  let plain ← evalStrings (mkApp (mkConst ``Host.plainSig) K)
   -- the plan, computed at the first launch
   let planName := base ++ `plan
   let planTy := mkForall `u .default (mkConst ``Unit) (mkConst ``Host.Plan)
@@ -250,6 +499,8 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
       instantiateMVars t
     let mut calls : Array Name := #[]
     let mut wcalls : Array Name := #[]
+    let mut cNames : Array Name := #[]
+    let mut wNames : Array Name := #[]
     for (wn, wtag) in widths do
       let text ← evalString (mkApp3 (mkConst ``Host.externText) K (mkConst pi.prec) (mkConst wn))
       unless Host.holes text == Host.headArgs + args.length do
@@ -266,8 +517,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
         | .u32 _ => pure (mkConst ``UInt32)
         | .u64 _ => pure (mkConst ``UInt64)
         | .bool _ => pure (mkConst ``UInt8)
-      let insTy ← forallTelescopeReducing callTy fun xs _ => inferType xs[6]!
-      let allTys := #[Rs, usize, usize, usize, mkConst ``UInt8, insTy] ++ argTys
+      let allTys := #[Rs, usize, usize, usize, mkConst ``UInt8, mkConst ``Host.Release] ++ argTys
       let cty := allTys.foldr (fun t acc => mkForall `a .default t acc) Rs
       -- logically: the output as it was given
       let n := allTys.size
@@ -321,13 +571,14 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
               withLetDecl (Name.mkSimple s!"a{i}") (← inferType argTerms[i]) argTerms[i] fun x => do
                 mkLetFVars #[x] (← bind (i + 1) (acc.push x)) (generalizeNondepLet := false)
             else
-              pure (mkAppN (mkConst fn) (#[xs[0]!, toU osize, toU which, toU inp, xs[4]!, ins] ++ acc))
+              pure (mkAppN (mkConst fn) (#[xs[0]!, toU osize, toU which, toU inp, xs[4]!, ← mkAppM ``Host.Release.of #[ins]] ++ acc))
           mkLambdaFVars xs (← bind 0 #[])
         addDef callName callTy value
           s!"The call of `{fn}` on the arguments of a launch of `{kernelName}` (`Host.Call`)."
       let callName := base ++ Name.mkSimple s!"call{pi.tag}i{wtag}"
       mkCall callName cName
       calls := calls.push callName
+      cNames := cNames.push cName
       -- the second build: the same text in a function compiled for the target
       if let some t := opts.wide then
         let wName := base ++ Name.mkSimple s!"c{pi.tag}i{wtag}w"
@@ -345,6 +596,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
         let wcallName := base ++ Name.mkSimple s!"call{pi.tag}i{wtag}w"
         mkCall wcallName wName
         wcalls := wcalls.push wcallName
+        wNames := wNames.push wName
     -- the test of a launch to the output `0` as straight-line code, and the check that it is the test of the
     -- literal: reflexivity, by the kernel of Lean
     let testName := base ++ Name.mkSimple s!"test{pi.tag}"
@@ -383,6 +635,12 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
     addDef compiledName compiledTy value
       s!"The kernel `{kernelName}` with its compiled code at `{pi.real}` (`Host.Compiled`), made by `@[kernel_extern]`."
     out := out ++ [compiledName]
+    -- the launches on the operands themselves
+    match plain with
+    | nb :: rk :: tys =>
+      addPlain base kernelName okName compiledName pi R Rs args nb.toNat! rk.toNat!
+        (tys.map (· == "int")) planE cNames wNames
+    | _ => pure ()
   return out
 
 /-- The kernel of a term of the type `ty`: itself, or its `toKernel`. -/

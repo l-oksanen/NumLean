@@ -24,14 +24,15 @@ in which `#1`, `#2`, … are the arguments of the Lean declaration (the placehol
 | `#3` | `USize` | `o`: the number of the output of the kernel that this buffer is. Every other output has no scalar, so its stores are dropped |
 | `#4` | `USize` | `a`: the number of the input buffer whose storage this buffer is (an update in place), or a number that is no input |
 | `#5` | `UInt8` | the flag `all_in` of the generated code |
-| `#6` | the tuple of the inputs of the launch, **owned** | released at once (see below) |
+| `#6` | `Host.Release`: the tuple of the inputs of the launch, or nothing, **owned** | released at once (see below) |
 | `Arg.bufReal i` … | storage, **borrowed** | the input buffer `i`: reals, `Int32`, `UInt32` or `UInt64` |
 | `Arg.size i`, `Arg.dim i a`, `Arg.groups`, `Arg.gdim a` | `USize` | the numbers of the launch, as `Kernel.launchSig` names them |
 | `Arg.real i c` | the scalar | a `real` parameter, or the component `c` of a small array |
 | `Arg.int i c` | `Int64` | an `int` parameter, or the component `c` of a small array of integers |
 | `Arg.u32 i`, `Arg.u64 i`, `Arg.bool i` | `UInt32`, `UInt64`, `UInt8` | the other parameters |
 
-**What the text does before the code of the kernel.** The tuple of the inputs is released (`lean_dec`): the
+**What the text does before the code of the kernel.** The tuple of the inputs is released (`lean_dec`; a call
+that built no tuple passes `Host.Release.none`, a scalar, which `lean_dec` leaves alone): the
 caller has read every other argument from it, and holds the buffers it passes itself. Were the tuple alive
 during the call, the buffer of an update in place would be held twice (by the tuple and as the output), and the
 C would have to copy it. The output is then made exclusive
@@ -117,6 +118,28 @@ def argOf (k : Kernel) (a : LaunchArg) : Option Arg :=
 /-- **The arguments of the `extern` of the kernel** after the head arguments, in the order of
 `Kernel.launchSig k`. -/
 def args (k : Kernel) : List Arg := k.launchSig.args.filterMap (argOf k)
+
+/-- **The kernel can be launched on its operands themselves** (`X.launch<p>`, `Host/Attr.lean`): every parameter
+is a `real` or an `int`, every buffer is a buffer of reals, its first output is of reals, and the grid of its
+launches has at most three axes (`Codegen.gridRank`, one axis for a kernel that reads no index of the grid). The
+result is empty for a kernel that cannot; otherwise the number of buffers, the number of axes of the grid, and
+`"int"` or `"real"` per parameter. A list of strings: `@[kernel_extern]` evaluates it. -/
+def plainSig (k : Kernel) : List String :=
+  let rank := (Codegen.gridRank k).getD 1
+  let isReal : Ty → Bool
+    | .real => true
+    | _ => false
+  let isInt : Ty → Bool
+    | .int => true
+    | _ => false
+  let okP := k.sig.params.all fun t => isReal t || isInt t
+  let okB := k.sig.bufs.all isReal
+  let okO := match k.sig.outs with
+    | t :: _ => isReal t
+    | [] => false
+  if okP && okB && okO && decide (rank ≤ 3) then
+    toString k.sig.bufs.length :: toString rank :: k.sig.params.map fun t => if isInt t then "int" else "real"
+  else []
 
 /-- The placeholder of the argument number `n` (from `1`) of an inline `extern`. -/
 def hole (n : Nat) : String := s!"#{n}"
