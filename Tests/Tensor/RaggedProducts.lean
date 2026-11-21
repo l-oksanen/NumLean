@@ -34,6 +34,9 @@ The row-block forms `Ragged.segmentGatherRowsDot` and `Ragged.scatterAddScaledRo
 (the scalar forms: the same values) and `w = 3`, run by their fused kernels, against their fold laws
 (`Tensor.Lemmas.Ragged.getElem_segmentGatherRowsDot_eq_foldSegment`, `getElem_scatterAddScaledRows_eq_foldl`) bit for bit at
 every pair of widths of the offsets and of the table, with a non-zero `dst` that is updated in place when it is exclusive.
+
+The sum laws of the five operations are applied as `example`s at `ℝ` and checked at run time at `UInt64` on all nine
+pairs of widths (section `The sum laws`); `segmentFold` is also checked against its fold law at `Float64`.
 -/
 
 @[expose] public section
@@ -502,5 +505,105 @@ unsafe def inPlaceRows (what : String) (w : Nat) (offsets : IndexArray (4 + 1)) 
 #eval inPlaceRows "32-bit words" 3 foffsets32 table32
 #eval inPlaceRows "64-bit words" 3 foffsets64 table64
 #eval inPlaceRows "ofArray" 3 foffsetsArray tableArray
+
+/-! ### The sum laws
+
+Every operation is checked against its sum law (`getElem_segmentFold_add_eq_sum`, `getElem_segmentGatherDot`,
+`getElem_scatterAddScaled`, `getElem_segmentGatherRowsDot`, `getElem_scatterAddScaledRows` of
+`Tensor.Lemmas.Ragged`) in two ways. The laws are applied as `example`s at `ℝ`, where they are stated. And the kernels
+are run at `UInt64`, whose addition is exact and commutative (it wraps), on the offsets and the tables of all three
+storages (32-bit words, 64-bit words and `IndexArray.ofArray`, nine pairs), and compared with the sum of the law,
+taken over the positions of the segment (`segmentOf`) or the positions that hit the target, with an empty segment at
+the start, in the middle and at the end and the targets `1` (three times) and `3` (twice) repeated. -/
+
+/-- The six values `1, 4, …, 16`, the operand `x`, the scales of the segments and the start of the result. -/
+def zvalues : Tensor UInt64 (Fin 6) := Tensor.ofFn fun i => (i.1 * 3 + 1).toUInt64
+
+def zx : Tensor UInt64 (Fin 4) := Tensor.ofFn fun j => (j.1 * 5 + 2).toUInt64
+
+def zscale : Tensor UInt64 (Fin 4) := Tensor.ofFn fun s => (s.1 * 11 + 3).toUInt64
+
+def zdst : Tensor UInt64 (Fin 4) := Tensor.ofFn fun i => (i.1 * 1000 + 7).toUInt64
+
+/-- The dense matrices of the row forms, `w = 3`: the gathered `B`, the scales of the segments and the start of the
+result. -/
+def zB : Tensor UInt64 (Fin 4 × Fin 3) := Tensor.ofFn fun jl => (jl.1.1 * 7 + jl.2.1 * 3 + 1).toUInt64
+
+def zScaleRows : Tensor UInt64 (Fin 4 × Fin 3) := Tensor.ofFn fun sl => (sl.1.1 * 5 + sl.2.1 * 13 + 2).toUInt64
+
+def zDstRows : Tensor UInt64 (Fin 4 × Fin 3) := Tensor.ofFn fun il => (il.1.1 * 100 + il.2.1 + 9).toUInt64
+
+/-- The sum of `f k` over the positions `k` of `ps`, from `0`. -/
+def sumOver (ps : List (Fin 6)) (f : Fin 6 → UInt64) : UInt64 := ps.foldl (fun a k => a + f k) 0
+
+/-- Every operation equals its sum law on the offsets and the table: the sums over the positions of the segment
+(`segmentOf k = s`) or over the positions with the target (`map.get k = i`). -/
+def sumLawsHold (offsets : IndexArray (4 + 1)) (table : IndexArray 6) : Bool :=
+  match Tensor.Ragged.mk? zvalues offsets, Tensor.LookupMap.mk? 4 table with
+  | some xs, some map =>
+    let inSegment (s : Fin 4) := (List.finRange 6).filter fun k => xs.offsets.segmentOf k == s
+    let hits (i : Fin 4) := (List.finRange 6).filter fun k => map.get k == i
+    (List.finRange 4).all (fun s => (xs.segmentFold (0 : UInt64) (· + ·))[s] == sumOver (inSegment s) fun k => xs.values[k]) &&
+    (List.finRange 4).all (fun s =>
+      (xs.segmentGatherDot map zx)[s] == sumOver (inSegment s) fun k => xs.values[k] * zx[map.get k]) &&
+    (List.finRange 4).all (fun i =>
+      (xs.scatterAddScaled map zscale zdst)[i] ==
+        zdst[i] + sumOver (hits i) fun k => xs.values[k] * zscale[xs.offsets.segmentOf k]) &&
+    (List.finRange 4).all (fun s => (List.finRange 3).all fun l =>
+      (xs.segmentGatherRowsDot map zB)[s, l] == sumOver (inSegment s) fun k => xs.values[k] * zB[map.get k, l]) &&
+    (List.finRange 4).all (fun i => (List.finRange 3).all fun l =>
+      (xs.scatterAddScaledRows map zScaleRows zDstRows)[i, l] ==
+        zDstRows[i, l] + sumOver (hits i) fun k => xs.values[k] * zScaleRows[xs.offsets.segmentOf k, l])
+  | _, _ => false
+
+#guard sumLawsHold foffsets32 table32
+#guard sumLawsHold foffsets32 table64
+#guard sumLawsHold foffsets32 tableArray
+#guard sumLawsHold foffsets64 table32
+#guard sumLawsHold foffsets64 table64
+#guard sumLawsHold foffsets64 tableArray
+#guard sumLawsHold foffsetsArray table32
+#guard sumLawsHold foffsetsArray table64
+#guard sumLawsHold foffsetsArray tableArray
+
+-- The laws themselves, applied at `ℝ`.
+example (xs : Tensor.Ragged ℝ 4 6) (s : Fin 4) :
+    (xs.segmentFold (0 : ℝ) (· + ·))[s] = ∑ k : Fin 6 with xs.offsets.segmentOf k = s, xs.values[k] :=
+  Tensor.Lemmas.Ragged.getElem_segmentFold_add_eq_sum xs s
+
+example (xs : Tensor.Ragged ℝ 4 6) (map : Tensor.LookupMap 6 4) (x : Tensor ℝ (Fin 4)) (s : Fin 4) :
+    (xs.segmentGatherDot map x)[s] = ∑ k : Fin 6 with xs.offsets.segmentOf k = s, xs.values[k] * x[map.get k] :=
+  Tensor.Lemmas.Ragged.getElem_segmentGatherDot xs map x s
+
+example (xs : Tensor.Ragged ℝ 4 6) (map : Tensor.LookupMap 6 4) (scale dst : Tensor ℝ (Fin 4)) (i : Fin 4) :
+    (xs.scatterAddScaled map scale dst)[i] =
+      dst[i] + ∑ k : Fin 6 with map.get k = i, xs.values[k] * scale[xs.offsets.segmentOf k] :=
+  Tensor.Lemmas.Ragged.getElem_scatterAddScaled xs map scale dst i
+
+example (xs : Tensor.Ragged ℝ 4 6) (map : Tensor.LookupMap 6 4) (B : Tensor ℝ (Fin 4 × Fin 3)) (s : Fin 4)
+    (l : Fin 3) :
+    (xs.segmentGatherRowsDot map B)[s, l] =
+      ∑ k : Fin 6 with xs.offsets.segmentOf k = s, xs.values[k] * B[map.get k, l] :=
+  Tensor.Lemmas.Ragged.getElem_segmentGatherRowsDot xs map B s l
+
+example (xs : Tensor.Ragged ℝ 4 6) (map : Tensor.LookupMap 6 4) (scale dst : Tensor ℝ (Fin 4 × Fin 3)) (i : Fin 4)
+    (l : Fin 3) :
+    (xs.scatterAddScaledRows map scale dst)[i, l] =
+      dst[i, l] + ∑ k : Fin 6 with map.get k = i, xs.values[k] * scale[xs.offsets.segmentOf k, l] :=
+  Tensor.Lemmas.Ragged.getElem_scatterAddScaledRows xs map scale dst i l
+
+-- The fold of `segmentFold` at `Float64` against the fold computed from its definition, bit for bit, at the three
+-- storages of the offsets (the fold law of `segmentFold`, `getElem_segmentFold`).
+def segmentFoldAgrees (offsets : IndexArray (4 + 1)) : Bool :=
+  match Tensor.Ragged.mk? fvalues offsets with
+  | some xs =>
+    (List.ofFn fun s : Fin 4 => ((xs.segmentFold (1.5 : Float64) (fun acc v => acc / 3 + v))[s]).toBits) ==
+      List.ofFn fun s : Fin 4 =>
+        (xs.offsets.foldSegment s (1.5 : Float64) fun acc k => acc / 3 + xs.values[k]).toBits
+  | none => false
+
+#guard segmentFoldAgrees foffsets32
+#guard segmentFoldAgrees foffsets64
+#guard segmentFoldAgrees foffsetsArray
 
 end Tests.RaggedProducts

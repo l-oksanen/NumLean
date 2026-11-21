@@ -1,8 +1,13 @@
 module
 
 public import NumLean.SmallTensor
+public import NumLean.SmallTensor.RaggedLemmas
+public import NumLean.Scalar.Integers
+public import NumLean.Scalar.Real
+public import NumLean.Scalar.Real.Storage
 public import NumLean.Tensor
 public meta import NumLean.SmallTensor
+public meta import NumLean.Scalar.Integers
 public meta import NumLean.Tensor
 
 /-!
@@ -229,5 +234,97 @@ unsafe def inPlace (what : String) (offsets : IndexArray (4 + 1)) (table : Index
 #eval inPlace "32-bit words" offsets32 table32
 #eval inPlace "64-bit words" offsets64 table64
 #eval inPlace "ofArray" offsetsArray tableArray
+
+/-! ### The sum laws
+
+Both operations against their sum laws (`Tensor.Lemmas.Ragged.getElem_segmentGatherBlockMatVec` and
+`getElem_scatterAddBlockMatVec` in `SmallTensor/RaggedLemmas.lean`), in two ways. The laws are applied as `example`s at
+`ℝ`, where they are stated (`[CommRing R]`). And the kernels are run at `Float64` on small integers, whose sums are
+exact in any order, at the shapes `h(3, 3)` and `h(2, 3)`, on the offsets and the tables of all three storages (nine
+pairs), and compared with the sum of the law, taken over the positions of the segment (`segmentOf`) or the positions
+that hit the target, with two empty segments and the targets `1` (three times) and `3` (twice) repeated. -/
+
+/-- The blocks of the values at `Float64`, of the operand, of the scales and of the start of the result. -/
+def uvalues (m n : Nat) (k : Nat) : SmallTensor Float64 h(m, n) :=
+  SmallTensor.ofFn2 fun a b => (100 * k + 10 * a.1 + b.1 + 1).toFloat
+
+def ux : Tensor (SmallTensor Float64 h(3)) (Fin 4) :=
+  Tensor.ofFn fun j => SmallTensor.ofFn1 fun b => (10 * j.1 + b.1 + 3).toFloat
+
+def uscale (m : Nat) : Tensor (SmallTensor Float64 h(m)) (Fin 4) :=
+  Tensor.ofFn fun s => SmallTensor.ofFn1 fun a => (7 * s.1 + a.1 + 2).toFloat
+
+def udst : Tensor (SmallTensor Float64 h(3)) (Fin 4) :=
+  Tensor.ofFn fun j => SmallTensor.ofFn1 fun b => (13 * j.1 + b.1 + 5).toFloat
+
+/-- The components of a tensor of small vectors, block by block. -/
+def comps {m a : Nat} (y : Tensor (SmallTensor Float64 h(m)) (Fin a)) : List UInt64 :=
+  (List.ofFn fun s : Fin a => List.ofFn fun c : Fin m => (y[s])[(c : ℕ)].toBits).flatten
+
+/-- The sum of `f k` over the positions `ps`, from the zero block. -/
+def sumBlocks {m : Nat} (ps : List (Fin 6)) (f : Fin 6 → SmallTensor Float64 h(m)) : SmallTensor Float64 h(m) :=
+  ps.foldl (fun a k => a + f k) 0
+
+/-- Both operations equal their sum laws at the shape `h(3, 3)` on the offsets and the table. -/
+def sumLaws33 (offsets : IndexArray (4 + 1)) (table : IndexArray 6) : Bool :=
+  match Tensor.Ragged.mk? (Tensor.ofFn fun k : Fin 6 => uvalues 3 3 k.1) offsets, Tensor.LookupMap.mk? 4 table with
+  | some xs, some map =>
+    let inSegment (s : Fin 4) := (List.finRange 6).filter fun k => xs.offsets.segmentOf k == s
+    let hits (j : Fin 4) := (List.finRange 6).filter fun k => map.get k == j
+    comps (xs.segmentGatherBlockMatVec map ux) ==
+        comps (Tensor.ofFn fun s => sumBlocks (inSegment s) fun k => xs.values[k].matVecMul ux[map.get k] :
+          Tensor (SmallTensor Float64 h(3)) (Fin 4)) &&
+      comps (xs.scatterAddBlockMatVec map (uscale 3) udst) ==
+        comps (Tensor.ofFn fun j => udst[j] + sumBlocks (hits j) fun k =>
+          (SmallTensor.transpose xs.values[k]).matVecMul (uscale 3)[xs.offsets.segmentOf k] :
+          Tensor (SmallTensor Float64 h(3)) (Fin 4))
+  | _, _ => false
+
+/-- The same at the non-square shape `h(2, 3)`. -/
+def sumLaws23 (offsets : IndexArray (4 + 1)) (table : IndexArray 6) : Bool :=
+  match Tensor.Ragged.mk? (Tensor.ofFn fun k : Fin 6 => uvalues 2 3 k.1) offsets, Tensor.LookupMap.mk? 4 table with
+  | some xs, some map =>
+    let inSegment (s : Fin 4) := (List.finRange 6).filter fun k => xs.offsets.segmentOf k == s
+    let hits (j : Fin 4) := (List.finRange 6).filter fun k => map.get k == j
+    comps (xs.segmentGatherBlockMatVec map ux) ==
+        comps (Tensor.ofFn fun s => sumBlocks (inSegment s) fun k => xs.values[k].matVecMul ux[map.get k] :
+          Tensor (SmallTensor Float64 h(2)) (Fin 4)) &&
+      comps (xs.scatterAddBlockMatVec map (uscale 2) udst) ==
+        comps (Tensor.ofFn fun j => udst[j] + sumBlocks (hits j) fun k =>
+          (SmallTensor.transpose xs.values[k]).matVecMul (uscale 2)[xs.offsets.segmentOf k] :
+          Tensor (SmallTensor Float64 h(3)) (Fin 4))
+  | _, _ => false
+
+#guard sumLaws33 offsets32 table32
+#guard sumLaws33 offsets32 table64
+#guard sumLaws33 offsets32 tableArray
+#guard sumLaws33 offsets64 table32
+#guard sumLaws33 offsets64 table64
+#guard sumLaws33 offsets64 tableArray
+#guard sumLaws33 offsetsArray table32
+#guard sumLaws33 offsetsArray table64
+#guard sumLaws33 offsetsArray tableArray
+#guard sumLaws23 offsets32 table32
+#guard sumLaws23 offsets32 table64
+#guard sumLaws23 offsets32 tableArray
+#guard sumLaws23 offsets64 table32
+#guard sumLaws23 offsets64 table64
+#guard sumLaws23 offsets64 tableArray
+#guard sumLaws23 offsetsArray table32
+#guard sumLaws23 offsetsArray table64
+#guard sumLaws23 offsetsArray tableArray
+
+-- The laws themselves, applied at `ℝ`.
+example (xs : Tensor.Ragged ℝ^⟦3, 2⟧ 4 6) (map : Tensor.LookupMap 6 5) (x : ℝ^⟦2⟧^[5]) (s : Fin 4) :
+    (xs.segmentGatherBlockMatVec map x)[s] =
+      ∑ k : Fin 6 with xs.offsets.segmentOf k = s, xs.values[k].matVecMul x[map.get k] :=
+  Tensor.Lemmas.Ragged.getElem_segmentGatherBlockMatVec xs map x s
+
+example (xs : Tensor.Ragged ℝ^⟦3, 2⟧ 4 6) (map : Tensor.LookupMap 6 5) (scale : ℝ^⟦3⟧^[4]) (dst : ℝ^⟦2⟧^[5])
+    (i : Fin 5) :
+    (xs.scatterAddBlockMatVec map scale dst)[i] =
+      dst[i] + ∑ k : Fin 6 with map.get k = i,
+        (SmallTensor.transpose xs.values[k]).matVecMul scale[xs.offsets.segmentOf k] :=
+  Tensor.Lemmas.Ragged.getElem_scatterAddBlockMatVec xs map scale dst i
 
 end Tests.RaggedBlock

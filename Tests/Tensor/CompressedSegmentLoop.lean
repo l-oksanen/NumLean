@@ -1,19 +1,20 @@
 module
 
-public import NumLean.Sparse
+public import NumLean.Tensor
 
 @[expose] public section
 
-/-! Compile-time tests: the walk `CompressedPattern.Internal.segmentWalk` (the loop of the kernels of the
-compressed formats, `Tensor/Internal/Compressed/SegmentLoop.lean`) has the unfolding equation of
-`CompressedPattern.Internal.segmentLoop_eq_foldl` and its inner loop `segmentWalkSegment` the one of
-`rangeLoop_eq_foldl`; so have the loops of the exception, the scalar row kernel (`segmentProductLoop` and
-`segmentDotLoop`), which keeps loops of its own. Each `example` is the hypothesis `hloop` of the lemma at one
-loop, with the step or the body of that loop written out, and is proved by unfolding the loop once. -/
+/-! Compile-time tests: the walk `Tensor.Offsets.Internal.segmentWalk` (the loop of the kernels of the segmented
+operations and of the compressed formats, `Tensor/Internal/Offsets/Walk.lean`) has the unfolding equation of
+`Tensor.Offsets.Internal.segmentLoop_eq_foldl` and its inner loop `segmentWalkSegment` the one of
+`rangeLoop_eq_foldl`; so have the loops of the exception, the scalar row kernel (`segmentGatherDotLoop` and
+`segmentDotLoop`, `Tensor/Internal/Ragged/DotKernels.lean`), which keeps loops of its own. Each `example` is the
+hypothesis `hloop` of the lemma at one loop, with the step or the body of that loop written out, and is proved by
+unfolding the loop once. The file keeps its name (it is registered in `Tests.lean` under it). -/
 
 namespace NumLean.Tests.CompressedSegmentLoop
 
-open IndexInteger IndexArray.Internal CompressedLayout.Internal CompressedPattern.Internal
+open IndexInteger IndexArray.Internal Tensor.Offsets.Internal Tensor.Ragged.Internal
 
 variable {R Rs : Type} [ArrayType Rs R] [Zero R] [Add R] [Mul R] {ι κ : Type} [IndexInteger ι]
   [IndexInteger κ]
@@ -64,18 +65,18 @@ theorem no_lt_size {nOuter : Nat} (sp : Store ι) (hp : size sp = nOuter + 1) (n
 example (xs : Rs)
     (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < ArrayType.size xs) :
     ∀ (o cur : USize) (s : { y : Rs // ArrayType.size y = no.toNat }),
-      segmentProductLoop sp sx vals xs no nx (no_lt_size sp hp no hno) hnx hnv hb o cur s.1 s.2 =
+      segmentGatherDotLoop sp sx vals xs no nx (no_lt_size sp hp no hno) hnx hnv hb o cur s.1 s.2 =
         if ho : o < no then
           (fun (cur : USize) (s : { y : Rs // ArrayType.size y = no.toNat }) =>
-            segmentProductLoop sp sx vals xs no nx (no_lt_size sp hp no hno) hnx hnv hb (o + 1) cur s.1 s.2)
-          (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho)))
+            segmentGatherDotLoop sp sx vals xs no nx (no_lt_size sp hp no hno) hnx hnv hb (o + 1) cur s.1 s.2)
+          (toUSize (uget sp (o + 1) (succ_lt_size_table hno hp ho)))
           ((fun (stop : USize) (hstop : stop.toNat ≤ nx.toNat) =>
             (⟨ArrayType.uset s.1 o (segmentDotLoop sx vals xs stop (Nat.le_trans hstop hnx)
                 (Nat.le_trans hstop hnv) hb cur 0) (by rw [s.2]; exact USize.lt_iff_toNat_lt.mp ho),
               by rw [ArrayType.size_uset]; exact s.2⟩ : { y : Rs // ArrayType.size y = no.toNat }))
-            (min (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho))) nx) (toNat_min_le _ _))
+            (min (toUSize (uget sp (o + 1) (succ_lt_size_table hno hp ho))) nx) (toNat_min_le _ _))
         else s := by
-  intro o cur s; rw [segmentProductLoop]; rfl
+  intro o cur s; rw [segmentGatherDotLoop]; rfl
 
 example {σ X : Type} {nnz nInner : Nat} (hx : size sx = nnz)
     (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner)
@@ -85,29 +86,29 @@ example {σ X : Type} {nnz nInner : Nat} (hx : size sx = nnz)
       segmentWalk sp sx hx hb load step no nx (no_lt_size sp hp no hno) (Nat.le_of_eq hno) hnx o cur s =
         if ho : o < no then
           segmentWalk sp sx hx hb load step no nx (no_lt_size sp hp no hno) (Nat.le_of_eq hno) hnx (o + 1)
-            (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho)))
+            (toUSize (uget sp (o + 1) (succ_lt_size_table hno hp ho)))
             ((fun (stop : USize) (hstop : stop.toNat ≤ nx.toNat) =>
               segmentWalkSegment sx hx hb step (load o (by have := USize.lt_iff_toNat_lt.mp ho; omega)) stop
                 (Nat.le_trans hstop hnx) cur s)
-              (min (toUSize (uget sp (o + 1) (succ_lt_size_pointers hno hp ho))) nx) (toNat_min_le _ _))
+              (min (toUSize (uget sp (o + 1) (succ_lt_size_table hno hp ho))) nx) (toNat_min_le _ _))
         else s := by
   intro o cur s; rw [segmentWalk]; rfl
 
 /-- The lemmas applied: the walk from `pointers[0]` is the fold over the segments of its inner loop at
-`p.start o` and `p.stop o`, and the inner loop is a fold over its stored positions (what
+`o.start s` and `o.finish s`, and the inner loop is a fold over its stored positions (what
 `segmentWalk_eq_foldl` puts together). -/
-example {σ X : Type} {nInner nnz : Nat} (p : CompressedPattern nOuter nInner)
-    (hlp : Quot.mk _ (wrap sp hp) = p.pointers) (hnxe : nx.toNat = p.nnz) (hx : size sx = nnz)
+example {σ X : Type} {nInner nnz : Nat} (o : Tensor.Offsets nOuter nnz)
+    (hlp : Quot.mk _ (wrap sp hp) = o.table) (hnxe : nx.toNat = nnz) (hx : size sx = nnz)
     (hb : ∀ (k : USize) (hk : k.toNat < size sx), (toUSize (uget sx k hk)).toNat < nInner)
     (load : (o : USize) → o.toNat < nOuter → X)
     (step : (k j : USize) → k.toNat < nnz → j.toNat < nInner → X → σ → σ)
     (h0 : (0 : USize).toNat < size sp) (s : σ) :
     segmentWalk sp sx hx hb load step no nx (no_lt_size sp hp no hno) (Nat.le_of_eq hno) hnx 0
         (toUSize (uget sp 0 h0)) s =
-      Fin.foldl nOuter (fun s o => segmentWalkSegment sx hx hb step
-        (load o.1.toUSize (by have := USize.lt_iff_toNat_lt.mp (toUSize_lt_of_lt hno o.2); omega))
-        (p.stop o).toUSize (Nat.le_trans (toNat_toUSize_stop_le p hnxe o) hnx) (p.start o).toUSize s) s :=
-  segmentLoop_eq_foldl p hlp hno hnxe
+      Fin.foldl nOuter (fun s s' => segmentWalkSegment sx hx hb step
+        (load s'.1.toUSize (by have := USize.lt_iff_toNat_lt.mp (toUSize_lt_of_lt hno s'.2); omega))
+        (o.finish s').toUSize (Nat.le_trans (toNat_toUSize_finish_le o hnxe s') hnx) (o.start s').toUSize s) s :=
+  segmentLoop_eq_foldl o hlp hno hnxe
     (fun o cur s => segmentWalk sp sx hx hb load step no nx (no_lt_size sp hp no hno) (Nat.le_of_eq hno) hnx o
       cur s)
     (fun o ho cur stop hstop s => segmentWalkSegment sx hx hb step

@@ -30,8 +30,8 @@ open NumLean NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern
 indices, read through `unsafeStorage`. -/
 unsafe def kernelApplies {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
     (so si bound : Nat) : Bool :=
-  NumLean.Tests.UnsafeStorage.unsafeWithStorage p.pointers fun sp hp =>
-    NumLean.Tests.UnsafeStorage.unsafeWithStorage p.indices fun sx hx =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage p.pointers.table fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage p.indices.table fun sx hx =>
       if bound ≤ USize.size then
         if bound ≤ 2 ^ 31 then
           (Tensor.Offsets.Internal.positionsKernel UInt32 sp hp sx hx so.toUSize si.toUSize).isSome
@@ -52,14 +52,13 @@ def boundsFrom (least : Nat) : List Nat :=
 storage chosen from the bound, and that the kernel applies. -/
 unsafe def checkPositions {nOuter nInner : Nat} (tag : String) (p : CompressedPattern nOuter nInner)
     (so si : Nat) : IO Unit := do
-  let values := (List.finRange p.nnz).map fun k => (p.outer k).1 * so + p.indices[k] * si
+  let values := (List.finRange p.nnz).map fun k => (p.pointers.segmentOf k).1 * so + p.indices.table[k] * si
   let least := values.foldl max 0 + 1
   for bound in boundsFrom least do
     let tag := s!"{tag}, so {so}, si {si}, bound {bound}"
-    if h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound then
+    if h : ∀ k : Fin p.nnz, (p.pointers.segmentOf k).1 * so + p.indices.table[k] * si < bound then
       let got := CompressedPattern.Internal.linearCompiled p so si bound h
-      let want := Tensor.Offsets.Internal.positionsFormula ⟨p.pointers, p.pointersValid, p.getElem_pointers_last⟩
-        p.indices so si bound h
+      let want := Tensor.Offsets.Internal.positionsFormula p.pointers p.indices.table so si bound h
       check (got.toList == want.toList) s!"positions ({tag}): {got.toList}, {want.toList}"
       check (got.toList == values) s!"positions listing ({tag})"
       check (width got == expectedWidth bound) s!"positions width ({tag}): {width got}"
@@ -84,7 +83,7 @@ unsafe def checkCase (c : Case) (pb ib : Nat) (hpb : 0 < pb) (hib : 0 < ib) (sma
   let tag := s!"{c.name}, pointers {pb}, indices {ib}, small {small}"
   match CompressedPattern.mk? (nInner := nInner) ptr ind with
   | some p =>
-    check (width p.pointers == expectedWidth pb && width p.indices == expectedWidth ib)
+    check (width p.pointers.table == expectedWidth pb && width p.indices.table == expectedWidth ib)
       s!"input widths ({tag})"
     checkPositions tag p nInner 1
     checkPositions tag p 1 nOuter
@@ -159,8 +158,8 @@ pointers and the indices of `p` read through `unsafeStorage`, with `nx = nnz`; `
 it asks for are not in the stores. -/
 unsafe def searchSegmentAt {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner) (o v : Nat) :
     Option Nat :=
-  NumLean.Tests.UnsafeStorage.unsafeWithStorage p.pointers fun sp _ =>
-    NumLean.Tests.UnsafeStorage.unsafeWithStorage p.indices fun sx _ =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage p.pointers.table fun sp _ =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage p.indices.table fun sx _ =>
       if hnx : p.nnz.toUSize.toNat ≤ IndexInteger.size sx then
         if ho : o.toUSize.toNat + 1 < IndexInteger.size sp then
           some (Tensor.Offsets.Internal.searchSegment sp sx p.nnz.toUSize hnx o.toUSize ho
@@ -173,7 +172,7 @@ their neighbours, `0`, the last indices and the values around the storage thresh
 against `p.find`, with `p.nnz` for a value that the segment does not store. -/
 unsafe def checkSearchSegment {nOuter nInner : Nat} (tag : String) (p : CompressedPattern nOuter nInner) :
     IO Unit := do
-  let inds := (List.finRange p.nnz).map fun k => p.indices[k]
+  let inds := (List.finRange p.nnz).map fun k => p.indices.table[k]
   for o in List.finRange nOuter do
     for v in (probes nInner inds).filter (· < USize.size) do
       let want := match p.find o v with
@@ -198,7 +197,7 @@ unsafe def checkSearchCase (c : Case) (pb ib : Nat) (hpb : 0 < pb) (hib : 0 < ib
   let tag := s!"{c.name}, pointers {pb}, indices {ib}, small {small}"
   match CompressedPattern.mk? (nInner := nInner) ptr ind with
   | some p =>
-    check (width p.pointers == expectedWidth pb && width p.indices == expectedWidth ib)
+    check (width p.pointers.table == expectedWidth pb && width p.indices.table == expectedWidth ib)
       s!"search input widths ({tag})"
     checkSearchSegment tag p
   | none => throw (IO.userError s!"CompressedKernels test failed: search mk? ({tag})")
