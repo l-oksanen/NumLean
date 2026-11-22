@@ -21,14 +21,14 @@ def sinExpTree : MapExpr Float64 1 0 :=
 
 example (m : ℝ) :
     IsMap₁ (.add (.var 0) (.param 0) : MapExpr ℝ 1 1) ![m] (fun v : ℝ => v + m) := by
-  rw [isMap₁_iff]
+  rw [MapExpr.Lemmas.isMap₁_iff]
   intro v
   simp
 
 example (c : ℝ) :
     IsMap₂ (.max (.var 0) (.mul (.var 1) (.param 0)) : MapExpr ℝ 2 1) ![c]
       (fun a b : ℝ => ROps.max a (b * c)) := by
-  rw [isMap₂_iff]
+  rw [MapExpr.Lemmas.isMap₂_iff]
   intro a b
   simp
 

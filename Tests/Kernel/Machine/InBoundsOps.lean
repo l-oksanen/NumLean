@@ -1,5 +1,7 @@
 module
 
+public import Tests.Kernel.Machine.Util
+public meta import Tests.Kernel.Machine.Util
 public import NumLean.Kernel.Machine.InBounds
 public meta import NumLean.Kernel.Machine.InBounds
 public import NumLean.Kernel.Ops.Reduce
@@ -34,10 +36,7 @@ The kernels are not run here; that the conditions are sound is the theorem
 
 namespace NumLean.Tests.KernelLang.MachineInBoundsOps
 
-open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.Ops
-
-/-- A tensor of `n` zeros. -/
-def zeros (n : Nat) : Float32^[n] := Tensor.ofFn fun _ => 0
+open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.Ops NumLean.Tests.KernelLang.MachineUtil
 
 /-- The test of the launch of `sumPartials G x zero` (`Lib/ReduceRun.lean`). -/
 def sumPartialsOK (G : Nat) {n : Nat} (x : Float32^[n]) : Bool :=

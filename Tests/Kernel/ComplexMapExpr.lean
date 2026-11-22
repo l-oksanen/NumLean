@@ -49,14 +49,14 @@ def makeTree : ComplexMapExpr Float64 Complex64 1 1 1 :=
 example (c : ℂ) :
     IsComplexMap₁ (.add (.mul (.var 0) (.param 0)) (.conj (.var 0)) :
       ComplexMapExpr ℝ ℂ 1 0 1) ![] ![c] (fun z : ℂ => z * c + star z) := by
-  rw [isComplexMap₁_iff]
+  rw [ComplexMapExpr.Lemmas.isComplexMap₁_iff]
   intro v
   simp
 
 example (s : ℝ) :
     IsRealMap₁ (.mul (.cabs (.var 0)) (.param 0) : RealMapExpr ℝ ℂ 1 1 0) ![s] ![]
       (fun z : ℂ => RCOps.cabs z * s) := by
-  rw [isRealMap₁_iff]
+  rw [RealMapExpr.Lemmas.isRealMap₁_iff]
   intro v
   simp
 

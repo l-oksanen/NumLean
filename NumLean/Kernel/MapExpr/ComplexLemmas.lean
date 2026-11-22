@@ -6,8 +6,8 @@ public import NumLean.Kernel.MapExpr.Complex
 # `ComplexMapExpr` and `RealMapExpr` evaluation lemmas
 
 The `@[simp]` equations `ComplexMapExpr.eval_*` and `RealMapExpr.eval_*` (each is `rfl`: they
-restate the clauses of the two `eval` functions) and the characterisations `isComplexMap₁_iff`,
-`isRealMap₁_iff` of the unary kernel predicates by `![v]` inputs. They serve `Kernel/MapExpr/Complex.lean`: the lemmas `simp` uses
+restate the clauses of the two `eval` functions) and the characterisations `ComplexMapExpr.Lemmas.isComplexMap₁_iff`,
+`RealMapExpr.Lemmas.isRealMap₁_iff` of the unary kernel predicates by `![v]` inputs. They serve `Kernel/MapExpr/Complex.lean`: the lemmas `simp` uses
 on complex kernel trees.
 -/
 
@@ -132,11 +132,11 @@ end RealMapExpr
 
 variable {rparams : Fin nrparam → R} {cparams : Fin ncparam → K}
 
-theorem isComplexMap₁_iff {k : ComplexMapExpr R K 1 nrparam ncparam} {f : K → K} :
+theorem ComplexMapExpr.Lemmas.isComplexMap₁_iff {k : ComplexMapExpr R K 1 nrparam ncparam} {f : K → K} :
     IsComplexMap₁ k rparams cparams f ↔ ∀ v, k.eval ![v] rparams cparams = f v := by
   simp only [IsComplexMap₁, IsComplexMap, Fin.forall_fin_succ_pi, Fin.forall_fin_zero_pi]; rfl
 
-theorem isRealMap₁_iff {k : RealMapExpr R K 1 nrparam ncparam} {f : K → R} :
+theorem RealMapExpr.Lemmas.isRealMap₁_iff {k : RealMapExpr R K 1 nrparam ncparam} {f : K → R} :
     IsRealMap₁ k rparams cparams f ↔ ∀ v, k.eval ![v] rparams cparams = f v := by
   simp only [IsRealMap₁, IsRealMap, Fin.forall_fin_succ_pi, Fin.forall_fin_zero_pi]; rfl
 

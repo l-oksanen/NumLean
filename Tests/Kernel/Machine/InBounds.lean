@@ -1,5 +1,7 @@
 module
 
+public import Tests.Kernel.Machine.Util
+public meta import Tests.Kernel.Machine.Util
 public import NumLean.Kernel.Machine.InBounds
 public meta import NumLean.Kernel.Machine.InBounds
 public import NumLean.Kernel.Lib.Blas
@@ -64,7 +66,7 @@ The launches are described by their numbers only (`BufView`s with a size and no 
 
 namespace NumLean.Tests.KernelLang.MachineInBounds
 
-open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.SBound
+open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.SBound NumLean.Tests.KernelLang.MachineUtil
 
 /-- An atom as text. -/
 def showAtom : Bound.Atom → String
@@ -245,9 +247,6 @@ def brute (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) 
     progOK lz k.ssize osizes k.lsize gdims params bufs g k.body () k.initState
 
 end Brute
-
-/-- A buffer of `n` reals, as the test of a launch sees it: its size. -/
-def rbuf (n : Nat) : BufView Float32 .real := { size := n, get := fun _ => 0 }
 
 /-- The test accepts only launches that the brute-force check accepts. -/
 def sound (l : List (Bool × Bool)) : Bool := l.all fun r => !r.1 || r.2

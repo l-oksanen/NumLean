@@ -1,5 +1,7 @@
 module
 
+public import Tests.Kernel.Machine.Util
+public meta import Tests.Kernel.Machine.Util
 public import NumLean.Kernel.Machine.BoundLemmas
 public meta import NumLean.Kernel.Machine.BoundLemmas
 public import NumLean.Kernel.Lib.Blas
@@ -51,7 +53,7 @@ reads nothing else.
 
 namespace NumLean.Tests.KernelLang.MachineBound
 
-open NumLean NumLean.KernelLang
+open NumLean NumLean.KernelLang NumLean.Tests.KernelLang.MachineUtil
 
 /-! ### Every kernel of `Lib/` has a polynomial -/
 
@@ -225,9 +227,6 @@ def valAt (k : Kernel) (hp : k.sig.params = [.int]) (hb : k.sig.bufs = []) (n : 
   (oneStepArr (.select (.icmp .lt .gid (.litInt 1)) .izero .izero)) rfl rfl 0 == some (1 + 2)
 
 /-! ### The test of a launch -/
-
-/-- A buffer of `n` reals, as the test of a launch sees it: its size. -/
-def rbuf (n : Nat) : BufView Float32 .real := { size := n, get := fun _ => 0 }
 
 /-- The width of a launch of `gemv` (`y[i] = Σ_k A[i K + k] x[k]`) with `m` rows and `K` columns. -/
 def gemvWidth (m K : Nat) : Option IntW :=

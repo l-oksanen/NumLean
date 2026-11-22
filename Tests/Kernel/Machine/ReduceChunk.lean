@@ -1,5 +1,7 @@
 module
 
+public import Tests.Kernel.Machine.Util
+public meta import Tests.Kernel.Machine.Util
 public import NumLean.Kernel.Ops.ReduceChunk
 public meta import NumLean.Kernel.Ops.ReduceChunk
 public import Tests.Kernel.Machine.InBounds
@@ -32,7 +34,7 @@ The kernels are not run here.
 
 namespace NumLean.Tests.KernelLang.MachineReduceChunk
 
-open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.Ops NumLean.Tests.KernelLang.MachineInBounds
+open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.Ops NumLean.Tests.KernelLang.MachineInBounds NumLean.Tests.KernelLang.MachineUtil
 
 /-! ### The bound of the integers -/
 
@@ -151,9 +153,6 @@ def gemvAll : List (Bool × Bool) :=
 #guard [(3, 15), (3, 16), (3, 17), (5, 33)].all fun (m, K) => gemvL 4 m K 0 1 (m * K) K (m - 1) = (false, false)
 
 /-! ### The launches of the operations, on tensors -/
-
-/-- A tensor of `n` zeros. -/
-def zeros (n : Nat) : Float32^[n] := Tensor.ofFn fun _ => 0
 
 /-- The test of the launch of `Ops.sumC xs xmap zero1` (`Ops/ReduceChunk.lean`). -/
 def sumCOK {q : Rank} {shape : Shape q} {n : Nat} (xs : Float32^[n]) (xmap : Layout shape h(n)) : Bool :=

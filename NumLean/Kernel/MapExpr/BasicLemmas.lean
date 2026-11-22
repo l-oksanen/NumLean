@@ -5,8 +5,8 @@ public import NumLean.Kernel.MapExpr.Basic
 /-!
 # `MapExpr` evaluation lemmas
 
-The `@[simp]` equations `MapExpr.eval_*` (each is `rfl`: they restate the clauses of
-`MapExpr.eval`) and the characterisations `isMap₁_iff`, `isMap₂_iff` of `IsMap₁` and
+The `@[simp]` equations `MapExpr.Lemmas.eval_*` (each is `rfl`: they restate the clauses of
+`MapExpr.eval`) and the characterisations `MapExpr.Lemmas.isMap₁_iff`, `isMap₂_iff` of `IsMap₁` and
 `IsMap₂` by `![v]` and `![a, b]` inputs. They serve `Kernel/MapExpr/Basic.lean`: the lemmas `simp` uses on kernel trees.
 -/
 
@@ -22,8 +22,6 @@ variable (vars : Fin nvar → K) (params : Fin nparam → K)
 
 @[simp] theorem Lemmas.eval_var (i : Fin nvar) :
     (var i : MapExpr K nvar nparam).eval vars params = vars i := rfl
-
-open NumLean.MapExpr.Lemmas
 
 @[simp] theorem Lemmas.eval_param (i : Fin nparam) :
     (param i : MapExpr K nvar nparam).eval vars params = params i := rfl
@@ -70,17 +68,16 @@ open NumLean.MapExpr.Lemmas
 @[simp] theorem Lemmas.eval_max (a b : MapExpr K nvar nparam) :
     (a.max b).eval vars params = ROps.max (a.eval vars params) (b.eval vars params) := rfl
 
-end MapExpr
+variable {params}
 
-variable {K : Type} [ROps K] {nvar nparam : Nat} {k : MapExpr K nvar nparam}
-  {params : Fin nparam → K}
-
-theorem isMap₁_iff {k : MapExpr K 1 nparam} {f : K → K} :
+theorem Lemmas.isMap₁_iff {k : MapExpr K 1 nparam} {f : K → K} :
     IsMap₁ k params f ↔ ∀ v, k.eval ![v] params = f v := by
   simp only [IsMap₁, IsMap, Fin.forall_fin_succ_pi, Fin.forall_fin_zero_pi]; rfl
 
-theorem isMap₂_iff {k : MapExpr K 2 nparam} {f : K → K → K} :
+theorem Lemmas.isMap₂_iff {k : MapExpr K 2 nparam} {f : K → K → K} :
     IsMap₂ k params f ↔ ∀ a b, k.eval ![a, b] params = f a b := by
   simp only [IsMap₂, IsMap, Fin.forall_fin_succ_pi, Fin.forall_fin_zero_pi]; rfl
+
+end MapExpr
 
 end NumLean

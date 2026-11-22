@@ -34,8 +34,8 @@ collected; `RCOps.make s t` is one complex parameter). The matching is structura
 `MapExpr`, and kernels compile under `fun c =>` and `do` (see `Kernel/MapExpr/Compile.lean`). The errors are
 pinned by `Tests/Kernel/ComplexMapExpr.lean`.
 
-The equations of the two `eval`s at each constructor and `isComplexMap₁_iff`,
-`isRealMap₁_iff` are in `Kernel/MapExpr/ComplexLemmas.lean`; the tactic `compile_map` is in
+The equations of the two `eval`s at each constructor and `ComplexMapExpr.Lemmas.isComplexMap₁_iff`,
+`RealMapExpr.Lemmas.isRealMap₁_iff` are in `Kernel/MapExpr/ComplexLemmas.lean`; the tactic `compile_map` is in
 `Kernel/MapExpr/Compile.lean`.
 -/
 

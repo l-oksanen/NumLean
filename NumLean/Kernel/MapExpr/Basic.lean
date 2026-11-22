@@ -18,7 +18,7 @@ Design rules:
 * **Indexed by arity, total.** `var : Fin nvar → _` and `param : Fin nparam → _` make every tree
   well formed by construction, so `eval` is total and there is no `WellFormed` predicate.
 
-The equations of `eval` at each constructor (`eval_add`, …) and `isMap₁_iff`, `isMap₂_iff`
+The equations of `eval` at each constructor (`eval_add`, …) and `MapExpr.Lemmas.isMap₁_iff`, `isMap₂_iff`
 are in `Kernel/MapExpr/BasicLemmas.lean`; the tactic `compile_map` that finds the tree of a function is in
 `Kernel/MapExpr/Compile.lean`.
 -/
