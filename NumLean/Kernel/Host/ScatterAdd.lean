@@ -3,6 +3,7 @@ module
 public import NumLean.Interface.Host.FloatTensorScatter
 public import NumLean.Kernel.Host.Lib.ScatterRed
 public import NumLean.Kernel.Host.Ops
+public import NumLean.Kernel.Host.Tuning
 public import NumLean.Kernel.Ops.ScatterAdd
 
 /-!
@@ -23,8 +24,10 @@ that result bit for bit, so the dispatch below is **equal** to NumLean's generic
   the normalisation, or destination strides that `ScatterAdd.injCheck` does not accept), and for the calls the
   launch serves worse (`Host.serves`: an injective destination; a large source read across the cache); the
   compiled launch otherwise;
-* `Host.scatterAddThreshold32`, `scatterAddThreshold64`: the measured thresholds
-  (`ai/notes/kernel_host_benchmarks.md`);
+* the threshold of `Float32` and of `Float64`: the floor of the key `scatterAdd` in the tuning tables of this run
+  (`Host.Tuning.current`, `Host/Tuning.lean`), by default the measured thresholds `Host.scatterAddThreshold32`,
+  `scatterAddThreshold64` (`ai/notes/kernel_host_benchmarks.md`). The dispatch is equal to the generic loop for
+  every threshold, so a tuning file changes its speed only;
 * `Host.tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Float32) Float32` and
   `Host.tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Float64) Float64`: the structures. They are **the
   code** of the instances `instTensorScatterAddOpsBufferFloat32`, `instTensorScatterAddOpsBufferFloat64`
@@ -98,20 +101,16 @@ indices, where the plan of the compiled launch does not apply and where the laun
   if shape.numel < thr then ArrayType.tensorScatterAdd src srcMap dst dstMap
   else scatterAddLarge F src srcMap dst dstMap
 
-/-- The number of indices below which the scatter-add of `Float32` runs NumLean's loop. -/
-def scatterAddThreshold32 : Nat := 256
-
-/-- The number of indices below which the scatter-add of `Float64` runs NumLean's loop. -/
-def scatterAddThreshold64 : Nat := 256
-
 /-- **The ordered scatter-add of `Float32` on `Buffer Float32`**: `scatterAddAuto` with the compiled members of
 `scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat32` (`Host/ScatterAddCode.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Float32) Float32 where
-  tensorScatterAdd src srcMap dst dstMap := scatterAddAuto scatterRedN.host32 scatterAddThreshold32 src srcMap dst dstMap
+  tensorScatterAdd src srcMap dst dstMap :=
+    scatterAddAuto scatterRedN.host32 (Tuning.current.f32.threshold .scatterAdd) src srcMap dst dstMap
 
 /-- **The ordered scatter-add of `Float64` on `Buffer Float64`**: `scatterAddAuto` with the compiled members of
 `scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat64` (`Host/ScatterAddCode.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Float64) Float64 where
-  tensorScatterAdd src srcMap dst dstMap := scatterAddAuto scatterRedN.host64 scatterAddThreshold64 src srcMap dst dstMap
+  tensorScatterAdd src srcMap dst dstMap :=
+    scatterAddAuto scatterRedN.host64 (Tuning.current.f64.threshold .scatterAdd) src srcMap dst dstMap
 
 end NumLean.KernelLang.Host

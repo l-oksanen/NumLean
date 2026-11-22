@@ -11,6 +11,7 @@ public import Tests.Kernel.Host.TableLayouts
   `Choice.ofThresholds` of `Host/Auto.lean` before the tuning tables), method by method, on shapes of one and two
   axes, contiguous, strided and column-major layouts, matrices and matrix products with and without a batch, and
   sizes around every threshold;
+* the keys of the data movement (`scatterAdd`, `copySlice`): their defaults are the thresholds measured before;
 * the text format: the default tables read back from their text are the same tables; a file of one line changes
   one entry and keeps the others; the errors of a file;
 * the setting: `Tuning.load` with a file given by the environment cannot be tested in this process (the variable
@@ -183,6 +184,23 @@ def emptyOK : Bool :=
   | .ok ts => ts.f64.get .axpy .fast == #[] && ts.f64.variant .axpy .fast 1000000 == 0
   | .error _ => false
 
+/-- **The data movement**: the default thresholds of the scatter-add and of `copySlice` are those measured before
+the tuning tables (`256` and `512` at both precisions; the constants `Host.scatterAddThreshold32`, …), only the
+class `fast` has an entry, and a line of a file moves the threshold of one precision. -/
+def movementOK : Bool :=
+  let d := Tuning.Tables.default
+  let one (t : Tuning.Table) (op : Tuning.Op) (thr : Nat) : Bool :=
+    t.get op .fast == #[(thr, 1)] && t.get op .strided == #[] && t.get op .many == #[] && t.get op .other == #[] &&
+      t.threshold op == thr
+  one d.f32 .scatterAdd 256 && one d.f64 .scatterAdd 256 && one d.f32 .copySlice 512 && one d.f64 .copySlice 512 &&
+    scatterAddThreshold32 == 256 && scatterAddThreshold64 == 256 && copyThreshold32 == 512 &&
+    copyThreshold64 == 512 &&
+    match d.parse "numlean-tuning 1\nf64 scatterAdd fast 4096:1\nf32 copySlice fast\n" with
+    | .ok ts =>
+      ts.f64.threshold .scatterAdd == 4096 && ts.f32.threshold .scatterAdd == 256 &&
+        ts.f32.threshold .copySlice == Tuning.never && ts.f64.threshold .copySlice == 512
+    | .error _ => false
+
 /-- Fails with the name of a check that is `false`. -/
 def check (name : String) (b : Bool) : IO Unit :=
   unless b do throw <| IO.userError s!"Tuning: the check {name} failed"
@@ -205,6 +223,7 @@ def run : IO Unit := do
   check "oneLine" oneLineOK
   check "floor" floorOK
   check "empty" emptyOK
+  check "movement" movementOK
   check "refused 0" (refused "")
   check "refused 1" (refused "numlean-tuning 2\n")
   check "refused 2" (refused "numlean-tuning 1\nf16 sum fast 1:1\n")

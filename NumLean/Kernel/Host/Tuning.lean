@@ -7,10 +7,14 @@ public import NumLean.Kernel.Tuning
 
 The tensor algebra of `Float32` and `Float64` (`Host.tensorRingOpsAuto32`, `Host.tensorRingOpsAuto64`,
 `Host/Auto.lean`) runs every call either through NumLean's generic loops or through a compiled kernel. **Which
-one is a tuning table**, like a compiler flag: chosen when the program starts and fixed for the whole run.
+one is a tuning table**, like a compiler flag: chosen when the program starts and fixed for the whole run. The
+same table holds the threshold of the ordered scatter-add (`Host.tensorScatterAddOpsAuto32`, `…64`, and of the
+complex scalars, which run the real dispatch on their parts) and of `copySlice` (`Host.tensorTypeAuto32`, `…64`).
 
-* `Host.Tuning.Op`: the methods of `TensorRingOps`; `Host.Tuning.Cls`: **the class of the layouts of a call**
-  (`fast`, `strided`, `many`, `other`; what each means for each method is in `Cls`);
+* `Host.Tuning.Op`: the methods of `TensorRingOps`, and `scatterAdd`, `copySlice` (the exact dispatches of
+  `TensorScatterAddOps` and of `TensorType.copySlice`, `Host/ScatterAdd.lean`, `Host/Copy.lean`);
+  `Host.Tuning.Cls`: **the class of the layouts of a call** (`fast`, `strided`, `many`, `other`; what each means
+  for each method is in `Cls`);
 * `Host.Tuning.Breaks`: for one method and one class, **the variant as a function of the work** of the call
   (piecewise constant: a sorted list of `work:variant` breakpoints). The variants are `0`, the generic loop,
   and `1`, the compiled kernel; the unit of work is that of `Host.Thresholds`;
@@ -166,30 +170,54 @@ def thresholdsStrided64 : Thresholds where
   gemvNew := 0
   gemmNew := 0
 
+/-- The number of indices below which the ordered scatter-add of `Float32` runs NumLean's loop (the default of the
+key `scatterAdd`; `Host.scatterAddAuto`, `Host/ScatterAdd.lean`). -/
+def scatterAddThreshold32 : Nat := 256
+
+/-- The number of indices below which the ordered scatter-add of `Float64` runs NumLean's loop (the default of the
+key `scatterAdd`). -/
+def scatterAddThreshold64 : Nat := 256
+
+/-- The number of entries below which the `copySlice` of `Float32` runs NumLean's loop (the default of the key
+`copySlice`; `Host.copySliceAuto`, `Host/Copy.lean`). -/
+def copyThreshold32 : Nat := 512
+
+/-- The number of entries below which the `copySlice` of `Float64` runs NumLean's loop (the default of the key
+`copySlice`). -/
+def copyThreshold64 : Nat := 512
+
 namespace Tuning
 
 /-! ### Keys -/
 
-/-- **The methods of `TensorRingOps`**, the first part of the key of a tuning entry. -/
+/-- **The methods of `TensorRingOps`, and the exact data movement of the host** (`scatterAdd`: the method of
+`TensorScatterAddOps`, `Host.scatterAddAuto`; `copySlice`: the method of `TensorType`, `Host.copySliceAuto`), the
+first part of the key of a tuning entry. The dispatches of `scatterAdd` and `copySlice` are **equal** to NumLean's
+loops (`Host.Lemmas.scatterAddAuto_eq`, `Host.Lemmas.copySliceAuto_eq`), so their entries change the speed only,
+never a bit; they read only the floor of their method (`Table.threshold`): from it on, the plan of the launch
+decides. -/
 inductive Op where
-  | sum | axpy | axpySelf | scal | dot | mul | gemv | ger | gemm | gemvNew | gemmNew
+  | sum | axpy | axpySelf | scal | dot | mul | gemv | ger | gemm | gemvNew | gemmNew | scatterAdd | copySlice
   deriving Repr, DecidableEq, Inhabited
 
 /-- The position of a method in a table. -/
 @[inline] def Op.idx : Op → Nat
   | .sum => 0 | .axpy => 1 | .axpySelf => 2 | .scal => 3 | .dot => 4 | .mul => 5 | .gemv => 6 | .ger => 7
-  | .gemm => 8 | .gemvNew => 9 | .gemmNew => 10
+  | .gemm => 8 | .gemvNew => 9 | .gemmNew => 10 | .scatterAdd => 11 | .copySlice => 12
 
 /-- The number of methods. -/
-def Op.count : Nat := 11
+def Op.count : Nat := 13
 
 /-- Every method, in the order of `Op.idx`. -/
-def Op.all : List Op := [.sum, .axpy, .axpySelf, .scal, .dot, .mul, .gemv, .ger, .gemm, .gemvNew, .gemmNew]
+def Op.all : List Op :=
+  [.sum, .axpy, .axpySelf, .scal, .dot, .mul, .gemv, .ger, .gemm, .gemvNew, .gemmNew, .scatterAdd, .copySlice]
 
-/-- The name of a method in a tuning file: the name of the method of `TensorRingOps` without `tensor`. -/
+/-- The name of a method in a tuning file: the name of the method of `TensorRingOps` (or `TensorScatterAddOps`)
+without `tensor`; `copySlice` for the method of `TensorType`. -/
 def Op.name : Op → String
   | .sum => "sum" | .axpy => "axpy" | .axpySelf => "axpySelf" | .scal => "scal" | .dot => "dot" | .mul => "mul"
   | .gemv => "gemv" | .ger => "ger" | .gemm => "gemm" | .gemvNew => "gemvNew" | .gemmNew => "gemmNew"
+  | .scatterAdd => "scatterAdd" | .copySlice => "copySlice"
 
 /-- The method of a name. -/
 def Op.ofName? (s : String) : Option Op := Op.all.find? (·.name == s)
@@ -203,6 +231,7 @@ on the method (`Host.Choice.ofTable`, `Host/Auto.lean`):
 | `gemv`, `gemvNew` | a matrix (one axis of rows, one of columns), the matrix and the vector consecutive | a matrix, otherwise | rows or columns of several axes, the matrix consecutive | rows or columns of several axes, otherwise |
 | `ger` | a matrix | – | – | rows or columns of several axes |
 | `gemm`, `gemmNew` | no batch, every operand row-major from position `0` | no batch, otherwise | – | a batch |
+| `scatterAdd`, `copySlice` | every call (only the floor is read) | – | – | – |
 
 "Consecutive memory" is `Host.rowMajor`: row-major strides from any offset. -/
 inductive Cls where
@@ -291,6 +320,10 @@ question of a dispatch. Not inlined, and the table is borrowed (`@&`), so that a
 references of the table (its value is shared by every thread, and its counts are atomic). -/
 @[noinline] def Table.below (t : @& Table) (op : Op) (work : @& Nat) : Bool := work < t.floor op
 
+/-- **The floor of a method as a threshold**, for the dispatches that compare the work with one number
+(`scatterAdd`, `copySlice`). Not inlined, the table borrowed (see `Table.below`). -/
+@[noinline] def Table.threshold (t : @& Table) (op : Op) : Nat := t.floor op
+
 /-- **Whether a call runs the generic loop**: its variant is `0`. Not inlined, the table borrowed (see
 `Table.below`). -/
 @[noinline] def Table.generic (t : @& Table) (op : Op) (cls : Cls) (work : @& Nat) : Bool :=
@@ -321,6 +354,7 @@ def Table.ofThresholds (one strided many : Thresholds) : Table :=
     | .gemm => mul one.gemm many.gemm
     | .gemvNew => mat one.gemvNew many.gemvNew
     | .gemmNew => mul one.gemmNew many.gemmNew
+    | .scatterAdd | .copySlice => [#[], #[], #[], #[]]
   Table.ofEntries (Op.all.toArray.flatMap fun op => (per op).toArray)
 
 /-- **The tables of the two float scalars.** -/
@@ -331,11 +365,19 @@ structure Tables where
   f64 : Table
   deriving Inhabited, Repr
 
+/-- The table `t` with the thresholds of the data movement: `scatterAdd` and `copySlice`, class `fast`, from
+`scatter` and `copy` on. -/
+def Table.withMovement (t : Table) (scatter copy : Nat) : Table :=
+  (t.set .scatterAdd .fast (.from scatter)).set .copySlice .fast (.from copy)
+
 /-- **The default tables**: the measured thresholds (`Host.thresholds32`, `Host.thresholdsStrided32`,
-`Host.thresholdsMany32` and those of `Float64`). -/
+`Host.thresholdsMany32` and those of `Float64`; `Host.scatterAddThreshold32`, `Host.copyThreshold32` and those of
+`Float64`). -/
 def Tables.default : Tables where
-  f32 := Table.ofThresholds thresholds32 thresholdsStrided32 thresholdsMany32
-  f64 := Table.ofThresholds thresholds64 thresholdsStrided64 thresholdsMany64
+  f32 := (Table.ofThresholds thresholds32 thresholdsStrided32 thresholdsMany32).withMovement
+    scatterAddThreshold32 copyThreshold32
+  f64 := (Table.ofThresholds thresholds64 thresholdsStrided64 thresholdsMany64).withMovement
+    scatterAddThreshold64 copyThreshold64
 
 /-- The table of a scalar by its name in a tuning file (`f32`, `f64`). -/
 def Tables.get? (ts : Tables) : String → Option Table

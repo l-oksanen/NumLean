@@ -88,13 +88,15 @@ parts otherwise (`Cx.scatterAddVia` of `Host.scatterAddAuto`). -/
 The code of the instance `instTensorScatterAddOpsBufferComplex32` (`Host/ScatterAddCode.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Complex32) Complex32 where
   tensorScatterAdd src srcMap dst dstMap :=
-    scatterAddAuto (R := Float32) (Rs := Buffer Float32) scatterRedN.host32 scatterAddThreshold32 src srcMap dst dstMap
+    scatterAddAuto (R := Float32) (Rs := Buffer Float32) scatterRedN.host32
+      (Tuning.current.f32.threshold .scatterAdd) src srcMap dst dstMap
 
 /-- **The ordered scatter-add of `Complex64` on `Buffer Complex64`**: the real dispatch of `Float64` on the parts.
 The code of the instance `instTensorScatterAddOpsBufferComplex64` (`Host/ScatterAddCode.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Complex64) Complex64 where
   tensorScatterAdd src srcMap dst dstMap :=
-    scatterAddAuto (R := Float64) (Rs := Buffer Float64) scatterRedN.host64 scatterAddThreshold64 src srcMap dst dstMap
+    scatterAddAuto (R := Float64) (Rs := Buffer Float64) scatterRedN.host64
+      (Tuning.current.f64.threshold .scatterAdd) src srcMap dst dstMap
 
 end Host.Cx
 

@@ -7,7 +7,8 @@ public import Tests.Kernel.Host.TableLayouts
 # The tuner of the host
 
 `Host.Tuning.tuner`: measures, on this machine, **NumLean's generic loops** (`instTensorRingOpsOfArrayType`) and
-**the compiled kernels** (`Host.tensorRingOps32`, `Host.tensorRingOps64`) for every method of `TensorRingOps`, at
+**the compiled kernels** (`Host.tensorRingOps32`, `Host.tensorRingOps64`) for every method of `TensorRingOps`, and
+the exact dispatches of the scatter-add and of `copySlice` against NumLean's loops (`moveOps`, class `fast`), at
 both precisions, through layouts of the classes of `Host.Tuning.Cls`, at sizes that grow by factors of `1.5` and
 `4/3`, and writes the breakpoints of a tuning file (`Host/Tuning.lean`).
 
@@ -152,6 +153,28 @@ it). -/
     (stride2_injective n)
   return fast ++ strided
 
+/-- **The data movement at `n0` entries** (a multiple of `4`), the class `fast` of the keys `scatterAdd` and
+`copySlice`: the scatter-add of the sums of the rows of a row-major `n0/4 x 4` matrix (`dst[i] += src[i, j]`), and
+`copySlice` of a column-major `n0/4 x 4` matrix into a row-major one (a transpose); both are calls that the
+compiled launches serve. `compiled`: the dispatches of the host from the threshold `0` (`Host.scatterAddAuto`,
+`Host.copySliceAuto`, through the compiled members `Fs`, `Fc`); otherwise NumLean's loops. -/
+@[specialize] def moveOps (ofFloat : Float → R) (toFloat : R → Float)
+    (Fs : Host.Family (fun p => (scatterRedN p).toKernel) R) (Fc : Host.Family (fun r => (copyN r).toKernel) R)
+    (compiled : Bool) (n0 : Nat) : IO (List Row) := do
+  let a := n0 / 4 + (← IO.rand 0 0)
+  let src : R^[(h(a, 4)).numel] := mk ofFloat _ 3
+  let rm : Layout h(a, 4) h((h(a, 4)).numel) := FinHTupleMap.rowMajorMap h(a, 4)
+  let cm : Layout h(a, 4) h((h(a, 4)).numel) := FinHTupleMap.colMajorMap h(a, 4)
+  have hrm : rm.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap _
+  let rows := FinHTupleMap.fstMap h(a) h(4)
+  let tScatter ←
+    if compiled then time (mk ofFloat a 5) (fun d => Host.scatterAddAuto Fs 0 src rm d rows) (first toFloat)
+    else time (mk ofFloat a 5) (fun d => ArrayType.tensorScatterAdd src rm d rows) (first toFloat)
+  let tCopy ←
+    if compiled then time (mk ofFloat _ 6) (fun d => Host.copySliceAuto Fc 0 src cm d rm hrm) (first toFloat)
+    else time (mk ofFloat _ 6) (fun d => ArrayType.copySlice src cm d rm hrm) (first toFloat)
+  return [(.scatterAdd, .fast, n0, tScatter), (.copySlice, .fast, n0, tCopy)]
+
 end
 
 /-- The sizes of the vectors (multiples of `4`). -/
@@ -174,11 +197,12 @@ def breaks (ms : List (Nat × Float × Float)) : Tuning.Breaks :=
   | some w => #[(w, 1)]
   | none => #[]
 
-/-- The measurements of one implementation of one precision, given its two families of measurements. -/
-def measureWith (vec : Nat → IO (List Row)) (mat : Nat → Bool → IO (List Row)) : IO (List Row) := do
+/-- The measurements of one implementation of one precision, given its three families of measurements. -/
+def measureWith (vec : Nat → IO (List Row)) (mat : Nat → Bool → IO (List Row)) (move : Nat → IO (List Row)) :
+    IO (List Row) := do
   let mut rows : List Row := []
   for n in vecSizes do
-    rows := rows ++ (← vec n)
+    rows := rows ++ (← vec n) ++ (← move n)
   for n in matSizes do
     rows := rows ++ (← mat n (decide (n ≤ 128)))
   return rows
@@ -189,14 +213,18 @@ def measureAll (f32 : Bool) (compiled : Bool) : IO (List Row) :=
   | true, false =>
     measureWith (vecAll (R := Float32) (inst := instTensorRingOpsOfArrayType) Float.toFloat32 Float32.toFloat)
       (matAll (R := Float32) (inst := instTensorRingOpsOfArrayType) Float.toFloat32 Float32.toFloat)
+      (moveOps (Rs := Buffer Float32) Float.toFloat32 Float32.toFloat scatterRedN.host32 copyN.host32 false)
   | true, true =>
     measureWith (vecAll (inst := Host.tensorRingOps32) Float.toFloat32 Float32.toFloat)
       (matAll (inst := Host.tensorRingOps32) Float.toFloat32 Float32.toFloat)
+      (moveOps (Rs := Buffer Float32) Float.toFloat32 Float32.toFloat scatterRedN.host32 copyN.host32 true)
   | false, false =>
     measureWith (vecAll (R := Float64) (inst := instTensorRingOpsOfArrayType) id id)
       (matAll (R := Float64) (inst := instTensorRingOpsOfArrayType) id id)
+      (moveOps (Rs := Buffer Float64) id id scatterRedN.host64 copyN.host64 false)
   | false, true =>
     measureWith (vecAll (inst := Host.tensorRingOps64) id id) (matAll (inst := Host.tensorRingOps64) id id)
+      (moveOps (Rs := Buffer Float64) id id scatterRedN.host64 copyN.host64 true)
 
 /-- **The text of the tuning file of this machine**: the header, and a line for every measured method and class
 of both precisions. -/
