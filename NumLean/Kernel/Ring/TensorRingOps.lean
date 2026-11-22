@@ -8,6 +8,7 @@ public import NumLean.Kernel.Ops.Gemv
 public import NumLean.Kernel.Ops.Ger
 public import NumLean.Kernel.Ops.GerRows
 public import NumLean.Kernel.Ops.Once
+public import NumLean.Kernel.Ops.ReduceD
 public import NumLean.Kernel.Ops.Reduce
 public import NumLean.Kernel.Ops.Update
 
@@ -23,8 +24,8 @@ It is a **definition, not an instance**: the library has the generic instance
 
 | method | operation of `Ops/` |
 |---|---|
-| `tensorSum` | `sumR` with `reduceGroups shape.numel` groups, entry `0` of the result |
-| `tensorDot` | `dotR` with `reduceGroups shape.numel` groups, entry `0` of the result |
+| `tensorSum` | `sumD` with `reduceGroups shape.numel` groups, entry `0` of the result: one launch for one group (fewer than `2 ^ 15` entries), else the two launches of `sumR`; fresh outputs |
+| `tensorDot` | `dotD` with `reduceGroups shape.numel` groups, entry `0` of the result: one launch for one group, else the two launches of `dotR`; fresh outputs |
 | `tensorAxpy` | `axpyD`: `axpyR` with the numbers of the launch computed once (`Ops.Lemmas.axpyD_eq`) |
 | `tensorAxpySelf` | `axpySelfD`: one launch in place, nothing gathered; the tensor of `axpySelfR` (`Ops.Lemmas.axpySelfD_eq`) |
 | `tensorScal` | `scalD`: one launch of the kernel with the one buffer; the tensor of `scalR` (`Ops.Lemmas.scalD_eq`) |
@@ -76,13 +77,11 @@ def zeros (m : Nat) : R^[m] := Tensor.replicate 0
 `NumLean/Kernel/Ops/` with the same arguments (the table of the module docstring). The conjugation flags are
 ignored (a real scalar); nothing falls back to the generic implementation. Not an instance. -/
 @[instance_reducible] def tensorRingOpsOfKernels : TensorRingOps Rs R where
-  tensorSum {_ _ shape} xs xmap :=
-    (sumR (reduceGroups shape.numel) xs xmap (zeros _) (zeros 1))[(0 : Fin 1)]
+  tensorSum {_ _ shape} xs xmap := (sumD (reduceGroups shape.numel) xs xmap)[(0 : Fin 1)]
   tensorAxpy a xs xmap ys ymap hymap := axpyD a xs xmap ys ymap hymap
   tensorAxpySelf a data srcMap dstMap hdst h := axpySelfD a data srcMap dstMap hdst h
   tensorScal a xs xmap hxmap := scalD a xs xmap hxmap
-  tensorDot {_ _ _ shape} xs xmap ys ymap :=
-    (dotR (reduceGroups shape.numel) xs xmap ys ymap (zeros _) (zeros 1))[(0 : Fin 1)]
+  tensorDot {_ _ _ shape} xs xmap ys ymap := (dotD (reduceGroups shape.numel) xs xmap ys ymap)[(0 : Fin 1)]
   tensorMul xs xmap ys ymap hymap := mulD xs xmap ys ymap hymap
   tensorGemv _ alpha beta A amap x xmap y ymap hymap := gemvR alpha beta A amap x xmap y ymap hymap (zeros _)
   tensorGer alpha x xmap y ymap A amap hamap := gerD alpha x xmap y ymap A amap hamap

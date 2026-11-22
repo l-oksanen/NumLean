@@ -15,6 +15,8 @@ public import NumLean.Kernel.Lib.GemmTile
 public import NumLean.Kernel.Lib.GemmTileLemmas
 public import NumLean.Kernel.Lib.GemmTileRun
 public import NumLean.Kernel.Lib.Gemv
+public import NumLean.Kernel.Lib.GemvLanesA
+public import NumLean.Kernel.Lib.GemvLanesALemmas
 public import NumLean.Kernel.Lib.GemvLemmas
 public import NumLean.Kernel.Lib.GemvMat
 public import NumLean.Kernel.Lib.GemvMatLemmas
@@ -36,6 +38,7 @@ public import NumLean.Kernel.Lib.Internal.GemmTileC
 public import NumLean.Kernel.Lib.Internal.GemmTileRun
 public import NumLean.Kernel.Lib.Internal.GemmTiled
 public import NumLean.Kernel.Lib.Internal.Gemv
+public import NumLean.Kernel.Lib.Internal.GemvLanesA
 public import NumLean.Kernel.Lib.Internal.GemvMat
 public import NumLean.Kernel.Lib.Internal.GemvMatSet
 public import NumLean.Kernel.Lib.Internal.GerN
@@ -45,6 +48,7 @@ public import NumLean.Kernel.Lib.Internal.ReduceChunk
 public import NumLean.Kernel.Lib.Internal.ReduceN
 public import NumLean.Kernel.Lib.Internal.ReduceReal
 public import NumLean.Kernel.Lib.Internal.ReduceRun
+public import NumLean.Kernel.Lib.Internal.ScalN
 public import NumLean.Kernel.Lib.Internal.ScatterN
 public import NumLean.Kernel.Lib.Internal.ScatterOpN
 public import NumLean.Kernel.Lib.Internal.Slice
@@ -60,6 +64,8 @@ public import NumLean.Kernel.Lib.ReduceNLemmas
 public import NumLean.Kernel.Lib.ReduceRealLemmas
 public import NumLean.Kernel.Lib.ReduceRun
 public import NumLean.Kernel.Lib.ReduceRunLemmas
+public import NumLean.Kernel.Lib.ScalN
+public import NumLean.Kernel.Lib.ScalNLemmas
 public import NumLean.Kernel.Lib.ScatterN
 public import NumLean.Kernel.Lib.ScatterNLemmas
 public import NumLean.Kernel.Lib.ScatterOpN

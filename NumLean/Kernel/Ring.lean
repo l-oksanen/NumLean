@@ -8,6 +8,7 @@ public import NumLean.Kernel.Ring.Internal.Reduce
 public import NumLean.Kernel.Ring.Internal.ReduceBound
 public import NumLean.Kernel.Ring.Internal.ReduceChunk
 public import NumLean.Kernel.Ring.Internal.Rounding
+public import NumLean.Kernel.Ring.Internal.RoundingD
 public import NumLean.Kernel.Ring.Internal.RoundingReduce
 public import NumLean.Kernel.Ring.ReduceBound
 public import NumLean.Kernel.Ring.ReduceChunkLemmas

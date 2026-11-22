@@ -4,7 +4,7 @@ public import NumLean.Kernel.Ops.AxpySelfLemmas
 public import NumLean.Kernel.Ops.GerRowsLemmas
 public import NumLean.Kernel.Ops.OnceLemmas
 public import NumLean.Kernel.Ring.Internal.AddZeroExact
-public import NumLean.Kernel.Ring.Internal.RoundingReduce
+public import NumLean.Kernel.Ring.Internal.RoundingD
 
 /-!
 # The structure of the kernels satisfies `LawfulRoundingTensorRingOps`
@@ -29,8 +29,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 theorem lawfulRoundingTensorRingOps (h0 : AddZeroExact R) :
     @LawfulRoundingTensorRingOps Rs R _ _ _ _ tensorRingOpsOfKernels :=
   letI : TensorRingOps Rs R := tensorRingOpsOfKernels
-  { tensorSum_error_le := fun xs xmap => sumR_error_le h0 _ (reduceGroups_pos _) xs xmap _ _
-    tensorDot_error_le := fun xs xmap ys ymap => dotR_error_le h0 _ (reduceGroups_pos _) xs xmap ys ymap _ _
+  { tensorSum_error_le := fun xs xmap => sumD_error_le h0 _ (reduceGroups_pos _) xs xmap
+    tensorDot_error_le := fun xs xmap ys ymap => dotD_error_le h0 _ (reduceGroups_pos _) xs xmap ys ymap
     tensorScal_error_le := fun a xs xmap hxmap i => by
       have h1 := scalR_error_le a xs xmap hxmap i
       rw [← Ops.Lemmas.scalD_eq a xs xmap hxmap] at h1
