@@ -51,9 +51,8 @@ buffer of `real[2]` (of any length: an entry outside it reads as zero; `scal` do
 def cupdFlat (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2)) (P : Tensor (SmallTensor R h(2)) (Fin k))
     (xmap : Layout shape h(n)) (ys : Tensor R (Fin (m * 2))) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
     Tensor R (Fin (m * 2)) :=
-  (Kernel.built (cupdN op (axpyGrid xmap ymap).dims.length).toKernel
-      (cupdN.built op (axpyGrid xmap ymap).dims.length) rfl).runInPlace (a, Env.ints (axpyInts xmap ymap) _)
-    (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) (axpyGrid xmap ymap).dims .here
+  (cupdN op (axpyGrid xmap ymap).dims.length).runInPlace (K := cupdN.built op (axpyGrid xmap ymap).dims.length)
+    (a, Env.ints (axpyInts xmap ymap) _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) (axpyGrid xmap ymap) .here
     (Cx.Lemmas.cupdN_independent op _ a _ _ _ (axpyGrid xmap ymap) (m * 2) (Lemmas.axpy_posY_inj xmap ymap hymap))
     (Cx.Lemmas.cupdN_inPlace op _ a _ _ _ (axpyGrid xmap ymap) (m * 2))
 

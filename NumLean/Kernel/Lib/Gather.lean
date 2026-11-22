@@ -38,11 +38,10 @@ def gatherN (r : Nat) : ElemKernel .real where
 
 A backend keeps what it knows about a kernel by the kernel object, and `ElemKernel.toKernel` builds a new one at
 every call. `gatherN.built r` is the kernel of `gatherN r` as one object, from a table for `r ≤ 8`
-(`Run/Cached.lean`): a launch is `(gatherN r).runWith (gatherN.built r) rfl …`, which is `(gatherN r).run …` by
-definition. -/
+(`Run/Cached.lean`): a launch is `(gatherN r).run … (K := gatherN.built r)`, logically `(gatherN r).run …`. -/
 
 /-- **The kernel of `gatherN r`**, the same object at every call for `r ≤ 8`: what a launch hands the backend
-(`(gatherN r).runWith (gatherN.built r) rfl …`). -/
+(`(gatherN r).run … (K := gatherN.built r)`). -/
 def gatherN.built (r : Nat) : Kernel := (gatherN r).toKernel
 
 /-- The kernels `gatherN.built 0, …, gatherN.built 8`, built once. -/
@@ -64,7 +63,7 @@ sends the index `fromFin e` to (`Layout.Lemmas.getElem_gather`). One launch, of 
 `gatherN.built`, into a fresh output. -/
 def Layout.gather {q : Rank} {shape : Shape q} {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) :
     R^[shape.numel] :=
-  (gatherN (Layout.dims1 xmap).length).runWith (gatherN.built (Layout.dims1 xmap).length) rfl
+  (gatherN (Layout.dims1 xmap).length).run (K := gatherN.built (Layout.dims1 xmap).length)
     (Env.ints (Layout.ints1 xmap) _) (AnyBuf.ofTensor xs, ()) (Fin shape.numel)
 
 end

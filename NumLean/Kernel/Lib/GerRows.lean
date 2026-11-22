@@ -2,12 +2,12 @@ module
 
 public import NumLean.Kernel.Lib.Fma
 public import NumLean.Kernel.Notation.Kernel
-public import NumLean.Kernel.Run.StoreKernelP
+public import NumLean.Kernel.Run.StoreKernel
 
 /-!
 # The rank-one update of a matrix, one work item per row or per column
 
-Two store kernels with a prelude (`StoreKernelP`, `Run/StoreKernelP.lean`) for
+Two store kernels with a prelude (`StoreKernel .real (some .real)`, `Run/StoreKernel.lean`) for
 `A[ao + i ar + j ac] := (alpha * x[xo + i xs]) * y[yo + j ys] + A[ao + i ar + j ac]`, fused, in place. The matrix
 has an offset and two strides (row-major, column-major, strided), and the two vectors are read through their own
 offsets and strides: nothing is gathered, and the row and the column of an entry are the work item and the slot,
@@ -29,10 +29,10 @@ whose loop has the smaller stride in the matrix. The entry of the other vector i
 (the prelude), so the loop of the generated code has no load at a fixed address, and the C compiler vectorises
 it for an update in place when the strides of the loop are `1`.
 
-`gerRowsK`, `gerColsK` are the kernels of the two (`StoreKernelP.toKernel`) as constants, built once: what a
+`gerRowsK`, `gerColsK` are the kernels of the two (`StoreKernel.toKernel`) as constants, built once: what a
 launch hands the backend, and what `@[kernel_extern]` compiles (`Host/Lib/GerRows.lean`).
 
-The theorems (the slots of a work item, what a slot stores, independence, `StoreKernelP.InPlace`) are in
+The theorems (the slots of a work item, what a slot stores, independence, `StoreKernel.InPlace`) are in
 `Lib/GerRowsLemmas.lean`, proved in `Lib/Internal/GerRows.lean`. There are no theorems here.
 -/
 
@@ -45,7 +45,7 @@ open NumLean.Tensor
 /-- **The rank-one update in place, by rows**: the work item `i` stores the `J` entries of its row,
 `A[ao + i ar + s ac] := (alpha * x[xo + i xs]) * y[yo + s ys] + A[ao + i ar + s ac]`, fused, for the slots
 `s < J`; `alpha * x[xo + i xs]` is computed once. Buffers: `A`, `x`, `y`. -/
-def gerRows : StoreKernelP where
+def gerRows : StoreKernel .real (some .real) where
   sig := { params := [.real, .int, .int, .int, .int, .int, .int, .int, .int], bufs := [.real, .real, .real] }
   -- the number of columns `J`
   count := .ret (.param (.there (.there (.there .here))))
@@ -63,7 +63,7 @@ def gerRows : StoreKernelP where
 /-- **The rank-one update in place, by columns**: the work item `j` stores the `I` entries of its column,
 `A[ao + s ar + j ac] := (alpha * x[xo + s xs]) * y[yo + j ys] + A[ao + s ar + j ac]`, fused, for the slots
 `s < I`; `y[yo + j ys]` is read once. Buffers: `A`, `x`, `y`. -/
-def gerCols : StoreKernelP where
+def gerCols : StoreKernel .real (some .real) where
   sig := { params := [.real, .int, .int, .int, .int, .int, .int, .int, .int], bufs := [.real, .real, .real] }
   -- the number of rows `I`
   count := .ret (.param (.there (.there (.there .here))))
@@ -79,10 +79,10 @@ def gerCols : StoreKernelP where
   val := (kernel% (slot loc : int) (t : real) (alpha : real) (I xo xs yo ys ao ar ac : int) [A, x, y] =>
     return fma(alpha * x[xo + slot * xs], t, A[loc])).body
 
-/-- **The kernel of `gerRows`** (`StoreKernelP.toKernel`), built once: the same object at every launch. -/
+/-- **The kernel of `gerRows`** (`StoreKernel.toKernel`), built once: the same object at every launch. -/
 def gerRowsK : Kernel := gerRows.toKernel
 
-/-- **The kernel of `gerCols`** (`StoreKernelP.toKernel`), built once: the same object at every launch. -/
+/-- **The kernel of `gerCols`** (`StoreKernel.toKernel`), built once: the same object at every launch. -/
 def gerColsK : Kernel := gerCols.toKernel
 
 end NumLean.KernelLang

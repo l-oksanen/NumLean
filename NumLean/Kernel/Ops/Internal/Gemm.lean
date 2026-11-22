@@ -52,7 +52,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 and one launch of `gemmBatch`: the reference form of `gemmNew`. -/
 def gemmNewRef {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) : R^[(bs.prod (is.prod js)).numel] :=
-  gemmBatch.runWith gemmBatch.built rfl ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (alpha, ()))))
+  gemmBatch.run (K := gemmBatch.built) ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (alpha, ()))))
     (AnyBuf.ofTensor (Layout.gather A amap), (AnyBuf.ofTensor (Layout.gather B bmap), ()))
     (Fin (bs.prod (is.prod js)).numel)
 

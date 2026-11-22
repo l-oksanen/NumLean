@@ -11,8 +11,6 @@ public import NumLean.Kernel.Run.Internal.ElemKernel
 public import NumLean.Kernel.Run.Internal.ElemKernelInPlace
 public import NumLean.Kernel.Run.Internal.GroupState
 public import NumLean.Kernel.Run.Internal.StoreKernel
-public import NumLean.Kernel.Run.Internal.StoreKernelP
-public import NumLean.Kernel.Run.Internal.StoreKernelT
 public import NumLean.Kernel.Run.Internal.Stores
 public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Run.LayoutLemmas
@@ -21,14 +19,6 @@ public import NumLean.Kernel.Run.StoreKernel
 public import NumLean.Kernel.Run.StoreKernel.Run
 public import NumLean.Kernel.Run.StoreKernel.RunLemmas
 public import NumLean.Kernel.Run.StoreKernelLemmas
-public import NumLean.Kernel.Run.StoreKernelP
-public import NumLean.Kernel.Run.StoreKernelP.Run
-public import NumLean.Kernel.Run.StoreKernelP.RunLemmas
-public import NumLean.Kernel.Run.StoreKernelPLemmas
-public import NumLean.Kernel.Run.StoreKernelT
-public import NumLean.Kernel.Run.StoreKernelT.Run
-public import NumLean.Kernel.Run.StoreKernelT.RunLemmas
-public import NumLean.Kernel.Run.StoreKernelTLemmas
 public import NumLean.Kernel.Run.Stores
 public import NumLean.Kernel.Run.StoresLemmas
 public import NumLean.Kernel.Run.Tensor
@@ -44,6 +34,8 @@ the launches defined over them, `Kernel.run`, `Kernel.runAll`, `Kernel.runInPlac
 as a launch of its kernel (`ElemKernel.runFlat`, with its independence proved once).
 
 A launch into a fresh output is `Kernel.runNew`; a launch with a kernel object built once is `Kernel.built`
-(`StoreKernel.runWith`, `ElemKernel.runWith`, …); store kernels are `StoreKernel` (reals) and `StoreKernelT out`
-(any element type, with the update in place of a tensor of small arrays, `Kernel.runInPlaceArr`).
+(every launch of a front type takes the object as an optional last argument: `StoreKernel.run … (K := k.built)`).
+The store kernels are `StoreKernel out P`: an output of elements of the type `out` (reals by default, or small
+arrays, with the update in place of a tensor of small arrays, `StoreKernel.runInPlaceArr`) and an optional
+prelude `P` computed once per work item.
 -/

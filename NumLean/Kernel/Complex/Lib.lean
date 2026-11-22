@@ -2,9 +2,9 @@ module
 
 public import NumLean.Kernel.Complex.Expr
 public import NumLean.Kernel.Complex.Pair
-public import NumLean.Kernel.Complex.VUpdate
 public import NumLean.Kernel.IR.Axes
 public import NumLean.Kernel.Lib.Update.Layout
+public import NumLean.Kernel.Run.StoreKernel
 
 /-!
 # Complex kernels on buffers of `real[2]`: updates in place through layouts
@@ -32,10 +32,10 @@ complex scalars in the same order.
 Parameters: `a : real[2]`, then the offset and the `r` strides of `x`, then the offset and the `r` strides of `y`
 (the integer parameters of the real `updN`, so `Ops.axpyInts` gives them). Buffers: `y` (flat), then `x`.
 
-The theorems (what a work item stores, independence, `Kernel.InPlace`) are in `Complex/LibLemmas.lean`, proved in
-`Complex/Internal/Lib.lean`.
+The theorems (what a work item stores, independence, `StoreKernel.InPlace`) are in `Complex/LibLemmas.lean`,
+proved in `Complex/Internal/Lib.lean`.
 
-`cupdN.built op r` is the kernel of `cupdN op r` (`VUpdate.toKernel`) as one object, from a table of the
+`cupdN.built op r` is the kernel of `cupdN op r` (`StoreKernel.toKernel`) as one object, from a table of the
 operations and the ranks `r ≤ 8` (`Run/Cached.lean`). Proof obligation kept here: `cupdN.Lemmas.built_eq_cached`
 (the `@[csimp]` equation of the table).
 -/
@@ -89,29 +89,31 @@ def Cx.readPair {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [Smal
   Cx.mk (y.read (2 * p)) (y.read (2 * p + 1))
 
 /-- An integer parameter of a complex update kernel with one complex parameter in front of `N` integer
-parameters, as the step sees it (behind the local index). -/
+parameters, as a body of a store kernel sees it (behind the slot and the destination). -/
 def Cx.lift {N : Nat} (v : Var (List.replicate N Ty.int) .int) :
-    Var (.int :: Ty.vec 2 :: List.replicate N Ty.int) .int :=
-  .there (.there v)
+    Var (.int :: .int :: Ty.vec 2 :: List.replicate N Ty.int) .int :=
+  .there (.there (.there v))
 
-/-- **`y[ypos] := op(a, y[ypos], x[xpos])` on complex entries through two layouts of `r` axes**, in place.
-Parameters: `a`, then the offset and the `r` strides of `x`, then the offset and the `r` strides of `y`. Buffers:
-the flat storage of `y`, then `x` (a buffer of `real[2]`). -/
-def cupdN (op : Cx.Op) (r : Nat) : VUpdate h(2) where
-  params := .vec 2 :: List.replicate (2 * r + 2) .int
-  bufs := [.real, .vec 2]
-  σ := .vec 2
-  τ := .vec 2
-  dest := Expr.layoutPos r (2 * r + 2) (r + 1) (by omega) Cx.lift
-  x := if op.usesX then .load (.there .here) (Expr.layoutPos r (2 * r + 2) 0 (by omega) Cx.lift)
-    else .vconst (.litNat 0)
-  y := .loadv .here 2 (.var (.there .here))
-  val := op.expr (.param (.there .here)) (.var .here) (.var (.there .here))
+/-- **`y[ypos] := op(a, y[ypos], x[xpos])` on complex entries through two layouts of `r` axes**, in place: a
+store kernel of one slot per work item, whose destination is the position `ypos` of the work item, an element of
+`real[2]` of the output. The value reads the operand `x[xpos]` and the old entry, one vector load of the two
+scalars at the destination of the flat storage of `y`. Parameters: `a`, then the offset and the `r` strides of
+`x`, then the offset and the `r` strides of `y`. Buffers: the flat storage of `y`, then `x` (a buffer of
+`real[2]`). -/
+def cupdN (op : Cx.Op) (r : Nat) : StoreKernel (.vec 2) where
+  sig := { params := .vec 2 :: List.replicate (2 * r + 2) .int, bufs := [.real, .vec 2] }
+  count := .ret (.litInt 1)
+  dest := .ret (Expr.layoutPos r (2 * r + 2) (r + 1) (by omega) Cx.lift)
+  val :=
+    .letMut (if op.usesX then .load (.there .here) (Expr.layoutPos r (2 * r + 2) 0 (by omega) Cx.lift)
+      else .vconst (.litNat 0)) <|
+    .letMut (.loadv .here 2 (.param (.there .here))) <|
+    .ret (op.expr (.param (.there (.there .here))) (.var .here) (.var (.there .here)))
 
 /-! ### The kernels, built once
 
-A backend keeps what it knows about a kernel by the kernel object, and `VUpdate.toKernel` builds a new one at
-every call. `cupdN.built op r` is the kernel of `cupdN op r` as one object, from a table of the operations and the
+A backend keeps what it knows about a kernel by the kernel object, and `StoreKernel.toKernel` builds a new one
+at every call. `cupdN.built op r` is the kernel of `cupdN op r` as one object, from a table of the operations and the
 ranks `r ≤ 8`: the launch of `Ops.cupdFlat` hands it to the backend (`Kernel.built`).
 
 Proof obligation kept here: `cupdN.Lemmas.built_eq_cached`, the `@[csimp]` equation. -/

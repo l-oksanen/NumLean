@@ -54,7 +54,7 @@ theorem Update.Lemmas.scalS_destAt (a : R) (yo ys : Int) (y : BufView R .real) (
 /-- **What a work item of `scalS` stores**: `a * y[yo + i ys]`. -/
 theorem Update.Lemmas.scalS_valAt (a : R) (yo ys : Int) (y : BufView R .real) (n i s : Nat) :
     scalS.valAt (R := R) (a, (yo, (ys, ()))) (y, ()) n i s = a * y.read (yo + (i : Int) * ys) := by
-  simp only [scalS, StoreKernel.valAt, sctx, Body.eval, Expr.eval, Env.get, IBin.eval, RBin.eval]
+  simp only [scalS, StoreKernel.valAt, sctx, vctx, Env.pre, Body.eval, Expr.eval, Env.get, IBin.eval, RBin.eval]
   rfl
 
 /-- **`scalS` is independent** when the stride of the destination is not zero. (Proof obligation of
@@ -99,7 +99,7 @@ theorem Update.Lemmas.gerS_valAt (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x
     gerS.valAt (R := R) (alpha, (J, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ()))))))))) (A, (x, (y, ()))) n i s
       = ROps.fma (alpha * x.read (xo + (i : Int).tdiv J * xs)) (y.read (yo + (i : Int).tmod J * ys))
           (A.read (Update.gerDest J ao ar ac i)) := by
-  simp only [gerS, StoreKernel.valAt, sctx, Body.eval, Expr.eval, Env.get, IBin.eval, RBin.eval,
+  simp only [gerS, StoreKernel.valAt, sctx, vctx, Env.pre, Body.eval, Expr.eval, Env.get, IBin.eval, RBin.eval,
     ssig, Prim.Lemmas.eval_call, EArgs.eval, Expr.loadN, Bufs.get, Lib.fma]
   rfl
 

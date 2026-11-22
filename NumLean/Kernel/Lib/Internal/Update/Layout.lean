@@ -161,7 +161,7 @@ theorem Update.Lemmas.updN_independent {rm : Bool} (op : Update.Op) (r : Nat) (c
 theorem Update.Lemmas.updN_inPlace {rm : Bool} (op : Update.Op) (r : Nat) (c : R) (f : Nat → Int)
     (y x : BufView R .real) (n : Grid) (m : Nat) :
     (updN op r rm).InPlace (R := R) (c, Env.ints f (updN.nInts rm r)) (y, (x, ())) n m 0 := by
-  refine StoreKernel.Lemmas.inPlace_of_own _ _ _ _ _ _ (fun c => ?_) (fun c => ?_) (fun c => ?_)
+  refine StoreKernel.Lemmas.inPlace_of_own _ _ _ _ _ _ (fun c => ?_) (fun _ => trivial) (fun c => ?_) (fun c => ?_)
   · trivial
   · cases rm
     · exact Expr.Lemmas.loads_layoutPos _ c _ r (2 * r + 2) (r + 1) (by omega) _
@@ -219,7 +219,7 @@ theorem Update.Lemmas.scalN_independent (r : Nat) (c : R) (f : Nat → Int) (y :
 /-- **`scalN` may store into the buffer `y` it reads**: a work item loads `y` only at its own destination. -/
 theorem Update.Lemmas.scalN_inPlace (r : Nat) (c : R) (f : Nat → Int) (y : BufView R .real) (n : Grid) (m : Nat) :
     (scalN r).InPlace (R := R) (c, Env.ints f (r + 1)) (y, ()) n m 0 := by
-  refine StoreKernel.Lemmas.inPlace_of_own _ _ _ _ _ _ (fun c => ?_) (fun c => ?_) (fun c => ?_)
+  refine StoreKernel.Lemmas.inPlace_of_own _ _ _ _ _ _ (fun c => ?_) (fun _ => trivial) (fun c => ?_) (fun c => ?_)
   · trivial
   · exact Expr.Lemmas.loads_layoutPos _ c _ r _ _ _ _
   · exact ⟨trivial, trivial, fun _ => rfl⟩
@@ -276,8 +276,8 @@ position of a work item: a work item loads its own destination, and its source, 
 theorem Update.Lemmas.axpySelfN_inPlace (r : Nat) (a : R) (f : Nat → Int) (d : BufView R .real) (n : Grid)
     (m : Nat) (hdisj : ∀ i i' : Nat, i < n.n → i' < n.n → Update.posN f r 0 n i ≠ Update.posN f r (r + 1) n i') :
     (axpySelfN r).InPlace (R := R) (a, Env.ints f (2 * r + 2)) (d, ()) n m 0 := by
-  intro i hi
-  refine ⟨trivial, fun s _ => ⟨Expr.Lemmas.loads_layoutPos _ _ _ r _ _ _ _, ?_⟩⟩
+  refine StoreKernel.Lemmas.inPlace_of_dests _ _ _ _ _ _ fun i hi => ?_
+  refine ⟨trivial, trivial, fun s _ => ⟨Expr.Lemmas.loads_layoutPos _ _ _ r _ _ _ _, ?_⟩⟩
   refine (Prim.Lemmas.loads_call _ _ _).mpr ?_
   refine ⟨trivial, ⟨Expr.Lemmas.loads_layoutPos _ _ _ r _ _ _ _, ?_⟩, ⟨trivial, fun _ _ _ => rfl⟩, trivial⟩
   intro _ _ hmem
@@ -329,7 +329,7 @@ theorem Update.Lemmas.gerN_independent (r : Nat) (alpha : R) (f : Nat → Int) (
 /-- **`gerN` may store into the buffer `A` it reads**: a work item loads `A` only at its own destination. -/
 theorem Update.Lemmas.gerN_inPlace (r : Nat) (alpha : R) (f : Nat → Int) (A u v : BufView R .real) (n : Grid)
     (m : Nat) : (gerN r).InPlace (R := R) (alpha, Env.ints f (r + 2)) (A, (u, (v, ()))) n m 0 := by
-  refine StoreKernel.Lemmas.inPlace_of_own _ _ _ _ _ _ (fun c => ?_) (fun c => ?_) (fun c => ?_)
+  refine StoreKernel.Lemmas.inPlace_of_own _ _ _ _ _ _ (fun c => ?_) (fun _ => trivial) (fun c => ?_) (fun c => ?_)
   · trivial
   · exact Expr.Lemmas.loads_layoutPos _ c _ r _ _ _ _
   · refine (Prim.Lemmas.loads_call _ _ _).mpr ?_

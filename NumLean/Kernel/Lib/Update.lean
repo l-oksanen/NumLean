@@ -19,7 +19,7 @@ theorems are in `Lib/UpdateLemmas.lean`. `Update.fmaSum` is the fused fold of th
 destination of a work item of `gerS`.
 
 `scalS.built`, `gerS.built` are the kernels of these store kernels (`StoreKernel.toKernel`) as constants, built
-once: a launch with `StoreKernel.runInPlaceWith k k.built rfl` hands the backend the same kernel object every time.
+once: a launch with `k.runInPlace … (K := k.built)` hands the backend the same kernel object every time.
 -/
 
 @[expose] public section
@@ -60,7 +60,7 @@ def gerS : StoreKernel where
 /-! ### The kernels, built once
 
 A backend keeps what it knows about a kernel by the kernel object, and `StoreKernel.toKernel` builds a new one at every
-call. `X.built` is the kernel of `X` as one object: a launch is `X.runInPlaceWith X.built rfl …`, which is
+call. `X.built` is the kernel of `X` as one object: a launch is `X.runInPlace … (K := X.built)`, which is
 `X.runInPlace …` by `rfl`. -/
 
 /-- **The kernel of `scalS`** (`StoreKernel.toKernel`), built once: the same object at every launch. -/

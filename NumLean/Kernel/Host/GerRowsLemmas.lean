@@ -31,14 +31,14 @@ theorem Lemmas.gerRowsMat_eq (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) :
     gerRowsMat G alpha x xmap y ymap A amap ha = KernelLang.Ops.gerRowsMat alpha x xmap y ymap A amap ha :=
-  StoreKernelP.Lemmas.runInPlaceHost_eq _ _ _ _ _ _ _ _
+  StoreKernel.Lemmas.runInPlaceHost_eq _ _ _ _ _ _ _ _
 
 /-- The compiled launch by columns is `Ops.gerColsMat`. -/
 theorem Lemmas.gerColsMat_eq (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) :
     gerColsMat G alpha x xmap y ymap A amap ha = KernelLang.Ops.gerColsMat alpha x xmap y ymap A amap ha :=
-  StoreKernelP.Lemmas.runInPlaceHost_eq _ _ _ _ _ _ _ _
+  StoreKernel.Lemmas.runInPlaceHost_eq _ _ _ _ _ _ _ _
 
 /-- The compiled launch of a matrix is `Ops.gerByRowsMat`. -/
 theorem Lemmas.gerByRowsMat_eq (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])

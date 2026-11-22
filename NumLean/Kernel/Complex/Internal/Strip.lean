@@ -217,7 +217,7 @@ theorem getElem_strips (conjA conjB : Bool) (tn Rn I J K : Nat) (A B : AnyBuf R 
     Nat.mul_add_lt_mul_of_lt_of_lt_right hr hgx
   have hc : n.val * 2 + c.val < (Ty.mat tn 2).outWidth := Nat.mul_add_lt_mul_of_lt_of_lt_right n.isLt c.isLt
   have h := ElemKernel.Lemmas.getElem_runFlat (cgemmStrip conjA conjB tn) ((I : Int), ((J : Int), ((K : Int), ())))
-    (A, (B, ())) [Rn, (J + tn - 1) / tn] _ _ hg hc
+    (A, (B, ())) [Rn, (J + tn - 1) / tn] (hK := rfl) _ _ hg hc
   refine Eq.trans ?_ (h.trans ?_)
   · rfl
   · have hs : ∀ v : SmallTensor R h(tn, 2), Ty.scalar (R := R) (.mat tn 2) v (n.val * 2 + c.val) = v[(n, c)] := by
@@ -421,7 +421,7 @@ theorem getElem_vstrips (conjA : Bool) (tm I K : Nat) (A x : AnyBuf R (.vec 2)) 
   have hg : gy < axesSize [(I + tm - 1) / tm] := by simpa [axesSize] using hgy
   have hc : m.val * 2 + c.val < (Ty.mat tm 2).outWidth := Nat.mul_add_lt_mul_of_lt_of_lt_right m.isLt c.isLt
   have h := ElemKernel.Lemmas.getElem_runFlat (cgemvStrip conjA tm) ((I : Int), ((K : Int), ()))
-    (A, (x, ())) [(I + tm - 1) / tm] _ _ hg hc
+    (A, (x, ())) [(I + tm - 1) / tm] (hK := rfl) _ _ hg hc
   refine Eq.trans ?_ (h.trans ?_)
   · rfl
   · have hs : ∀ v : SmallTensor R h(tm, 2), Ty.scalar (R := R) (.mat tm 2) v (m.val * 2 + c.val) = v[(m, c)] := by

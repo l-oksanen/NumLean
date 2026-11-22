@@ -49,7 +49,7 @@ theorem getElem_slotBuffer {n : Nat} (k : ElemKernel (.vec n)) (params : Env R k
     (ins : Ins R k.sig.bufs) (G g c : Nat) (hg : g < G) (hc : c < n) :
     (slotBuffer k params ins G)[n * g + c]'(ElemKernel.Lemmas.scalar_lt hg hc)
       = Ty.scalar (.vec n) (k.evalAt params (Ins.views k.sig.bufs ins) g [G]) c := by
-  have h := ElemKernel.Lemmas.getElem_runFlat k params ins [G] g c hg (by simpa using hc)
+  have h := ElemKernel.Lemmas.getElem_runFlat k params ins [G] (hK := rfl) g c hg (by simpa using hc)
   rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat] at h
   simp only [Ty.Lemmas.outWidth_vec] at h
   unfold slotBuffer

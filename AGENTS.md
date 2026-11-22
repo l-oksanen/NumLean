@@ -125,8 +125,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Complex/Ops.lean`: Complex operations through NumLean's layouts of any rank: updates in place
     - `Kernel/Complex/Pair.lean`: Complex numbers as pairs of reals
     - `Kernel/Complex/Repr.lean`: Complex tensors as tensors of `real[2]`
-    - `Kernel/Complex/VUpdate.lean`: Kernels that update one small array per work item
-    - `Kernel/Complex/Internal/`: tier 3, 16 files
+    - `Kernel/Complex/Internal/`: tier 3, 15 files
     - `Kernel/Complex/Lib/`: Complex kernels on buffers of `real[2]`: updates in place through layouts
       - `Kernel/Complex/Lib/Dense.lean`: Complex kernels on buffers of `real[2]`: per-element kernels
       - `Kernel/Complex/Lib/Lanes.lean`: Complex reductions as a fixed tree: lanes on buffers of `real[2]`
@@ -272,17 +271,11 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Run/InPlace.lean`: Proving that a launch may store into a buffer it reads, step by step
     - `Kernel/Run/Layout.lean`: NumLean's layouts as launches over axes
     - `Kernel/Run/StoreKernel.lean`: Store kernels: work items that store to computed locations
-    - `Kernel/Run/StoreKernelP.lean`: Store kernels with a value computed once per work item
-    - `Kernel/Run/StoreKernelT.lean`: Store kernels of any element type
     - `Kernel/Run/Stores.lean`: Lists of stores
     - `Kernel/Run/Tensor.lean`: Work-group programs on tensors
-    - `Kernel/Run/Internal/`: tier 3, 7 files
+    - `Kernel/Run/Internal/`: tier 3, 5 files
     - `Kernel/Run/StoreKernel/`: Store kernels: work items that store to computed locations
       - `Kernel/Run/StoreKernel/Run.lean`: Store kernels on tensors
-    - `Kernel/Run/StoreKernelP/`: Store kernels with a value computed once per work item
-      - `Kernel/Run/StoreKernelP/Run.lean`: Store kernels with a prelude on tensors
-    - `Kernel/Run/StoreKernelT/`: Store kernels of any element type
-      - `Kernel/Run/StoreKernelT/Run.lean`: Store kernels of any element type on tensors
   - `Kernel/Scatter/`: Scatter: writes through index maps, and adjoints
     - `Kernel/Scatter/AccessPattern.lean`: Access patterns: the index maps of a relation as expressions
     - `Kernel/Scatter/Ordered.lean`: The ordered scatter-add through layouts: which entries add into which destination

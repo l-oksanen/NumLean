@@ -67,8 +67,8 @@ def scatterRedN (p : Nat) : StoreKernel where
 
 /-! ### The kernels, built once
 
-A launch is `(scatterRedN p).runInPlaceWith (scatterRedN.built p) rfl …`, which is `(scatterRedN p).runInPlace …`
-by definition, and the compiled `scatterRedN.built` takes the kernel object from a table. -/
+A launch is `(scatterRedN p).runInPlace … (K := scatterRedN.built p)`, logically `(scatterRedN p).runInPlace …`,
+and the compiled `scatterRedN.built` takes the kernel object from a table. -/
 
 /-- **The kernel of `scatterRedN p`**, the same object at every call for `p ≤ 8`. -/
 def scatterRedN.built (p : Nat) : Kernel := (scatterRedN p).toKernel

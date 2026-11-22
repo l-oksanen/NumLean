@@ -43,7 +43,7 @@ theorem Lemmas.scalFlatS_destAt (a : R) (y : BufView R .real) (n i s : Nat) :
 /-- **What a work item of `scalFlatS` stores**: `a * y[i]`. -/
 theorem Lemmas.scalFlatS_valAt (a : R) (y : BufView R .real) (n i s : Nat) :
     scalFlatS.valAt (R := R) (a, ()) (y, ()) n i s = a * y.read (i : Int) := by
-  simp only [scalFlatS, StoreKernel.valAt, sctx, Body.eval, Expr.eval, Env.get, RBin.eval]
+  simp only [scalFlatS, StoreKernel.valAt, sctx, vctx, Env.pre, Body.eval, Expr.eval, Env.get, RBin.eval]
   rfl
 
 /-- One slot per work item of `axpyFlatS`. -/
@@ -59,7 +59,7 @@ theorem Lemmas.axpyFlatS_destAt (a : R) (y x : BufView R .real) (n i s : Nat) :
 /-- **What a work item of `axpyFlatS` stores**: `y[i] + a * x[i]`, not fused. -/
 theorem Lemmas.axpyFlatS_valAt (a : R) (y x : BufView R .real) (n i s : Nat) :
     axpyFlatS.valAt (R := R) (a, ()) (y, (x, ())) n i s = y.read (i : Int) + a * x.read (i : Int) := by
-  simp only [axpyFlatS, StoreKernel.valAt, sctx, Body.eval, Expr.eval, Env.get, RBin.eval]
+  simp only [axpyFlatS, StoreKernel.valAt, sctx, vctx, Env.pre, Body.eval, Expr.eval, Env.get, RBin.eval]
   rfl
 
 /-- `scalFlatS` is independent: the work items store to different places. -/

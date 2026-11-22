@@ -49,7 +49,7 @@ open NumLean.Tensor
 /-- `y := a * y`, every entry, in place: one launch of `scalS`. -/
 def scalAll {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
     [ArrayType Rs R] [KernelOps R] {m : Nat} (a : R) (y : R^[m]) : R^[m] :=
-  scalS.runInPlaceWith scalS.built rfl (a, (0, (1, ()))) (AnyBuf.ofTensor y, ()) m .here
+  scalS.runInPlace (K := scalS.built) (a, (0, (1, ()))) (AnyBuf.ofTensor y, ()) m .here
     (Update.Lemmas.scalS_independent a 0 1 (by decide) _ m m) (Update.Lemmas.scalS_inPlace a 0 1 _ m m)
 
 /-! ### The tiles -/

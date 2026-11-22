@@ -37,7 +37,7 @@ theorems state.
 
 **The kernels, built once.** A backend keeps what it knows about a kernel by the kernel object, and
 `StoreKernel.toKernel` builds a new one at every call. `X.built r` is the kernel of `X r` as one object: a launch is
-`(X r).runInPlaceWith (X.built r) rfl …`, which is `(X r).runInPlace …` by definition. The kernels of the ranks
+`(X r).runInPlace … (K := X.built r)`, logically `(X r).runInPlace …`. The kernels of the ranks
 `0, …, 8` are in a table (`Run/Cached.lean`), and the compiled `X.built` takes them from it: `updN.built op r`,
 `scalN.built r`, `axpySelfN.built r`, `gerN.built r`.
 
@@ -144,7 +144,7 @@ def updN (op : Update.Op) (r : Nat) (rowMajor : Bool := false) : StoreKernel whe
   val := .ret (op.expr r rowMajor (updN.xPos rowMajor r))
 
 /-- **The kernel of `updN op r rowMajor`**, the same object at every call for `r ≤ 8`: what a launch hands the
-backend (`(updN op r).runInPlaceWith (updN.built op r) rfl …`). -/
+backend (`(updN op r).runInPlace … (K := updN.built op r)`). -/
 def updN.built (op : Update.Op) (r : Nat) (rowMajor : Bool := false) : Kernel := (updN op r rowMajor).toKernel
 
 /-- The key of an update and a choice of the operand in the table: `2 * op.ctorIdx + rowMajor`. -/

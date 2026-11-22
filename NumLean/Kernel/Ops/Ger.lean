@@ -8,7 +8,7 @@ public import NumLean.Kernel.Lib.UpdateLemmas
 public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Run.LayoutLemmas
 public import NumLean.Kernel.Run.StoreKernel.Run
-public import NumLean.Kernel.Run.StoreKernelP.Run
+public import NumLean.Kernel.Run.StoreKernel.Run
 
 /-!
 # `tensorGer` through NumLean's layouts of any rank
@@ -91,7 +91,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **`A := alpha x yᵀ + A` through layouts of any rank**, in place: what NumLean's `tensorGer` takes. -/
 def gerGathered {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout rows h(xn)) (y : R^[yn]) (ymap : Layout cols h(yn))
     (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
-  (gerN (Layout.grid1 amap).dims.length).runInPlaceWith (gerN.built _) rfl (alpha, Env.ints (gerInts amap) _)
+  (gerN (Layout.grid1 amap).dims.length).runInPlace (K := gerN.built _) (alpha, Env.ints (gerInts amap) _)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor (Layout.gather x xmap), (AnyBuf.ofTensor (Layout.gather y ymap), ())))
     (Layout.grid1 amap) .here
     (Update.Lemmas.gerN_independent _ alpha _ _ _ _ _ an (Lemmas.ger_posA_inj amap ha))
@@ -163,7 +163,7 @@ with the offsets and the strides of the three layouts. Nothing is gathered. -/
 def gerRowsMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn])
     (ymap : Layout (.leaf J) h(yn)) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
     (ha : amap.Injective) : R^[an] :=
-  gerRows.runInPlaceWith gerRowsK rfl
+  gerRows.runInPlace (K := gerRowsK)
     (alpha, ((J : Int), (Layout.offZ xmap, (leafStride xmap, (Layout.offZ ymap, (leafStride ymap,
       (Layout.offZ amap, (rowStride amap, (colStride amap, ())))))))))
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (I : Grid) .here
@@ -175,7 +175,7 @@ columns, with the offsets and the strides of the three layouts. Nothing is gathe
 def gerColsMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn])
     (ymap : Layout (.leaf J) h(yn)) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
     (ha : amap.Injective) : R^[an] :=
-  gerCols.runInPlaceWith gerColsK rfl
+  gerCols.runInPlace (K := gerColsK)
     (alpha, ((I : Int), (Layout.offZ xmap, (leafStride xmap, (Layout.offZ ymap, (leafStride ymap,
       (Layout.offZ amap, (rowStride amap, (colStride amap, ())))))))))
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (J : Grid) .here
@@ -236,7 +236,7 @@ gathered. -/
 def gerByEntryMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn])
     (ymap : Layout (.leaf J) h(yn)) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
     (ha : amap.Injective) : R^[an] :=
-  gerS.runInPlaceWith gerS.built rfl
+  gerS.runInPlace (K := gerS.built)
     (alpha, ((J : Int), (Layout.offZ xmap, (leafStride xmap, (Layout.offZ ymap, (leafStride ymap,
       (Layout.offZ amap, (rowStride amap, (colStride amap, ())))))))))
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) ((I * J : Nat) : Grid) .here

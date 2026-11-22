@@ -27,7 +27,7 @@ def X.cached (r : Nat) : Kernel := Cached.get X.table X r
 ```
 
 For a store kernel `X r` the cached object is its kernel `X.built r := (X r).toKernel`, the object a launch hands
-the backend (`StoreKernel.runInPlaceWith`, `Kernel.built`); the store kernel itself is not cached (a launch passes
+the backend (`StoreKernel.runInPlace … (K := X.built r)`, `Kernel.built`); the store kernel itself is not cached (a launch passes
 `X r` only to state the proofs, and the compiled code does not compute it).
 
 Proof obligations kept here (the `@[csimp]` equations of the families): `Cached.Lemmas.eq_get`,

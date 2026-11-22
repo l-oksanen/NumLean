@@ -43,7 +43,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 `updN op r true` over the normalised axes of `cmap`, the operand read at the work item. -/
 def scatterOp {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
     (hc : cmap.Injective) : R^[cn] :=
-  (updN op (Layout.grid1 cmap).dims.length true).runInPlaceWith (updN.built op _ true) rfl
+  (updN op (Layout.grid1 cmap).dims.length true).runInPlace (K := updN.built op _ true)
     (c, Env.ints (Layout.ints0 cmap) _) (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) (Layout.grid1 cmap) .here
     (Update.Lemmas.updN_independent op _ c _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
     (Update.Lemmas.updN_inPlace op _ c _ _ _ _ cn)
@@ -53,7 +53,7 @@ def scatterOp {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[
 /-- The launch of `scalN` on the grid `g` and the integers `l` of the layout. -/
 def scalWith {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) (g : Grid)
     (hg : g = Layout.grid1 xmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) : R^[n] :=
-  (scalN g.dims.length).runInPlaceWith (scalN.built g.dims.length) rfl (a, Env.ofList l _)
+  (scalN g.dims.length).runInPlace (K := scalN.built g.dims.length) (a, Env.ofList l _)
     (AnyBuf.ofTensor xs, ()) g .here
     (by
       subst hg

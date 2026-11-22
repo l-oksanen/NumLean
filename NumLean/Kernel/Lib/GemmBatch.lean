@@ -18,7 +18,7 @@ It is the product behind `tensorGemm` for every layout: the operands are gathere
 The theorems are in `Lib/GemmBatchLemmas.lean`, proved in `Lib/Internal/GemmBatch.lean`.
 
 `gemmBatch.built` is the kernel of `gemmBatch` (`ElemKernel.toKernel`) as a constant, built once: a launch with
-`gemmBatch.runWith gemmBatch.built rfl` hands the backend the same kernel object every time.
+`gemmBatch.run … (K := gemmBatch.built)` hands the backend the same kernel object every time.
 -/
 
 @[expose] public section
@@ -41,8 +41,8 @@ def gemmBatch : ElemKernel .real := kernel% (I J K : int) (alpha : real) [A, B] 
 /-! ### The kernels, built once
 
 A backend keeps what it knows about a kernel by the kernel object, and `ElemKernel.toKernel` builds a new one at every
-call. `X.built` is the kernel of `X` as one object: a launch is `X.runWith X.built rfl …`, which is
-`X.run …` by `rfl`. -/
+call. `X.built` is the kernel of `X` as one object: a launch is `X.run … (K := X.built)`, which is `X.run …` by
+`rfl`. -/
 
 /-- **The kernel of `gemmBatch`** (`ElemKernel.toKernel`), built once: the same object at every launch. -/
 def gemmBatch.built : Kernel := gemmBatch.toKernel

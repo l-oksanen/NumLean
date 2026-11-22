@@ -61,14 +61,14 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 entry of `P` the layout sends the index `fromFin e` to (`Cx.Lemmas.getElem_gather`). One launch. -/
 def Cx.gather {q : Rank} {shape : Shape q} {n : Nat} (P : Tensor (SmallTensor R h(2)) (Fin n))
     (xmap : Layout shape h(n)) : Tensor (SmallTensor R h(2)) (Fin shape.numel) :=
-  (cgatherN (Layout.dims1 xmap).length).runArrWith (cgatherN.built (Layout.dims1 xmap).length) rfl
+  (cgatherN (Layout.dims1 xmap).length).runArr (K := cgatherN.built (Layout.dims1 xmap).length)
     (Env.ints (Layout.ints1 xmap) _) (AnyBuf.ofTensorArr P, ()) (Fin shape.numel)
 
 /-- **The complex outer product of two row-major vectors, row-major**: the entry `i J + j` is
 `(alpha * u[i]) * v[j]`. One launch of `couterK`. -/
 def Cx.outer {I J : Nat} (alpha : SmallTensor R h(2)) (u : Tensor (SmallTensor R h(2)) (Fin I))
     (v : Tensor (SmallTensor R h(2)) (Fin J)) (N : Nat) : Tensor (SmallTensor R h(2)) (Fin N) :=
-  couterK.runArrWith couterK.built rfl ((J : Int), (alpha, ())) (AnyBuf.ofTensorArr u, (AnyBuf.ofTensorArr v, ()))
+  couterK.runArr (K := couterK.built) ((J : Int), (alpha, ())) (AnyBuf.ofTensorArr u, (AnyBuf.ofTensorArr v, ()))
     (Fin N)
 
 end Pairs
@@ -121,14 +121,14 @@ NumLean's `tensorDot` takes (the first argument is conjugated). The operands are
 folds the products in the order of the indices. -/
 def cdotR {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
     (ymap : Layout shape h(m)) : K :=
-  Cx.ofPair ((cdotK.runArrWith cdotK.built rfl ((shape.numel : Int), ())
+  Cx.ofPair ((cdotK.runArr (K := cdotK.built) ((shape.numel : Int), ())
     (AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) xs) xmap),
       (AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) ys) ymap), ())) (Fin 1))[(0 : Fin 1)])
 
 /-- **The sum of the entries a layout selects**: what NumLean's `tensorSum` takes. The entries are gathered and
 one work item adds them in the order of the indices. -/
 def csumR {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K :=
-  Cx.ofPair ((csumK.runArrWith csumK.built rfl ((shape.numel : Int), ())
+  Cx.ofPair ((csumK.runArr (K := csumK.built) ((shape.numel : Int), ())
     (AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) xs) xmap), ()) (Fin 1))[(0 : Fin 1)])
 
 end Update
@@ -159,7 +159,7 @@ def cgemvEntry {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
 def cgemvNewP {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
     Tensor (SmallTensor R h(2)) (Fin rows.numel) :=
-  (cgemvK conjA).runArrWith (cgemvK.built conjA) rfl ((cols.numel : Int), (Cx.toPair alpha, ()))
+  (cgemvK conjA).runArr (K := cgemvK.built conjA) ((cols.numel : Int), (Cx.toPair alpha, ()))
     (AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) A) amap),
       (AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) x) xmap), ())) (Fin rows.numel)
 
@@ -198,7 +198,7 @@ def cgemmNewP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin 
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
     Tensor (SmallTensor R h(2)) (Fin (bs.prod (is.prod js)).numel) :=
-  (cgemmK conjA conjB).runArrWith (cgemmK.built conjA conjB) rfl
+  (cgemmK conjA conjB).runArr (K := cgemmK.built conjA conjB)
     ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (Cx.toPair alpha, ()))))
     (AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) A) amap),
       (AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) B) bmap), ())) (Fin (bs.prod (is.prod js)).numel)

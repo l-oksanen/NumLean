@@ -48,7 +48,7 @@ theorem Update.Lemmas.scatterRedN_valAt (p : Nat) (f : Nat → Int) (y x : BufVi
   unfold StoreKernel.valAt
   rw [hd]
   simp only [scatterRedN, Body.eval, Stmt.eval, Expr.eval, scatterRedN.step, Env.get,
-    Env.set, IBin.eval, RBin.eval, Bufs.get, sctx, Update.lift0, Env.Lemmas.get_ints, Int.sub_zero]
+    Env.set, IBin.eval, RBin.eval, Bufs.get, vctx, Env.pre, Update.lift0, Env.Lemmas.get_ints, Int.sub_zero]
   have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep (β := Int × Unit) 0 (f (2 * p + 2)).toNat
     (fun b t acc => acc + x.read (b.1 + t * f (2 * p + 3)))
   refine (congrArg Prod.fst (key _)).trans ?_
@@ -72,7 +72,7 @@ theorem Update.Lemmas.scatterRedN_independent (p : Nat) (f : Nat → Int) (y x :
 position. -/
 theorem Update.Lemmas.scatterRedN_inPlace (p : Nat) (f : Nat → Int) (y x : BufView R .real) (n : Grid) (m : Nat) :
     (scatterRedN p).InPlace (R := R) (Env.ints f (2 * p + 4)) (y, (x, ())) n m 0 := by
-  refine StoreKernel.Lemmas.inPlace_of_own _ _ _ _ _ _ (fun c => ?_) (fun c => ?_) (fun c => ?_)
+  refine StoreKernel.Lemmas.inPlace_of_own _ _ _ _ _ _ (fun c => ?_) (fun _ => trivial) (fun c => ?_) (fun c => ?_)
   · trivial
   · exact Expr.Lemmas.loads_layoutPos _ c _ p _ _ _ _
   · simp only [scatterRedN, scatterRedN.step, Body.Loads, Stmt.Loads, Expr.Loads,

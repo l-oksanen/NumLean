@@ -10,8 +10,7 @@ Every launch of `Host/Front.lean` is the launch it is named after, through any i
 
 * `StoreKernel.Lemmas.runHost_eq`, `runInPlaceHost_eq`; `ElemKernel.Lemmas.runFlatHost_eq`, `runHost_eq`,
   `runArrHost_eq`;
-* `Host.Family.Lemmas.runS_eq`, `runInPlaceS_eq`, `runFlatE_eq`, `runE_eq`, `runArrE_eq`;
-* `StoreKernelP.Lemmas.runHost_eq`, `runInPlaceHost_eq` (store kernels with a prelude).
+* `Host.Family.Lemmas.runS_eq`, `runInPlaceS_eq`, `runFlatE_eq`, `runE_eq`, `runArrE_eq`.
 
 So a function written with the launches of `KernelOps` and its copy with the compiled launches are equal, and
 every theorem about the first holds for the second.
@@ -27,15 +26,16 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R] [KernelOps R]
 
 /-- **The compiled launch of a store kernel is its launch.** -/
-theorem StoreKernel.Lemmas.runHost_eq (k : StoreKernel) (c : Host.Code k.toKernel R) (params : Env R k.sig.params)
-    (ins : Ins R k.sig.bufs) (n : Grid) {m : Nat} (init : Tensor R (Fin m))
+theorem StoreKernel.Lemmas.runHost_eq {out : Ty} {P : Option Ty} (k : StoreKernel out P)
+    (c : Host.Code k.toKernel R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (n : Grid) {m : Nat} (init : Tensor R (Fin m))
     (h : k.Independent params (Ins.views k.sig.bufs ins) n m) :
     k.runHost c params ins n init h = k.run params ins n init h :=
   Host.Code.Lemmas.run_eq_run c params ins n.dims init _
 
 /-- **The compiled update in place of a store kernel is its update in place.** -/
-theorem StoreKernel.Lemmas.runInPlaceHost_eq (k : StoreKernel) (c : Host.Code k.toKernel R)
-    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (n : Grid) (j : Var k.sig.bufs .real)
+theorem StoreKernel.Lemmas.runInPlaceHost_eq {out : Ty} {P : Option Ty} (k : StoreKernel out P)
+    (c : Host.Code k.toKernel R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (n : Grid)
+    (j : Var k.sig.bufs .real)
     (h : k.Independent params (Ins.views k.sig.bufs ins) n (ins.get j).size)
     (hs : k.InPlace params (Ins.views k.sig.bufs ins) n (ins.get j).size j.idx) :
     k.runInPlaceHost c params ins n j h hs = k.runInPlace params ins n j h hs :=
@@ -65,14 +65,14 @@ theorem ElemKernel.Lemmas.runArrHost_eq {r : Rank} {s : Shape r} (k : ElemKernel
 namespace Host.Family
 
 /-- **The launch of a member of a family of store kernels is its launch**, compiled or not. -/
-theorem Lemmas.runS_eq {fam : Nat → StoreKernel} (F : Family (fun r => (fam r).toKernel) R) (r : Nat)
+theorem Lemmas.runS_eq {out : Ty} {P : Option Ty} {fam : Nat → StoreKernel out P} (F : Family (fun r => (fam r).toKernel) R) (r : Nat)
     (params : Env R (fam r).sig.params) (ins : Ins R (fam r).sig.bufs) (n : Grid) {m : Nat}
     (init : Tensor R (Fin m)) (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) n m) :
     F.runS r params ins n init h = (fam r).run params ins n init h :=
   Lemmas.run_eq_run F r params ins n.dims init _
 
 /-- **The update in place of a member of a family of store kernels is its update in place**, compiled or not. -/
-theorem Lemmas.runInPlaceS_eq {fam : Nat → StoreKernel} (F : Family (fun r => (fam r).toKernel) R) (r : Nat)
+theorem Lemmas.runInPlaceS_eq {out : Ty} {P : Option Ty} {fam : Nat → StoreKernel out P} (F : Family (fun r => (fam r).toKernel) R) (r : Nat)
     (params : Env R (fam r).sig.params) (ins : Ins R (fam r).sig.bufs) (n : Grid)
     (j : Var (fam r).sig.bufs .real)
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) n (ins.get j).size)
@@ -106,20 +106,5 @@ theorem Host.Family.Lemmas.runArrE_eq {r : Rank} {s : Shape r}
     F.runArrE i params ins J = (fam i).runArr params ins J := by
   unfold Host.Family.runArrE ElemKernel.runArr
   rw [Host.Family.Lemmas.runFlatE_eq]
-
-/-- **The compiled launch of a store kernel with a prelude is its launch.** -/
-theorem StoreKernelP.Lemmas.runHost_eq (k : StoreKernelP) (c : Host.Code k.toKernel R)
-    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (n : Grid) {m : Nat} (init : Tensor R (Fin m))
-    (h : k.Independent params (Ins.views k.sig.bufs ins) n m) :
-    k.runHost c params ins n init h = k.run params ins n init h :=
-  Host.Code.Lemmas.run_eq_run c params ins n.dims init _
-
-/-- **The compiled update in place of a store kernel with a prelude is its update in place.** -/
-theorem StoreKernelP.Lemmas.runInPlaceHost_eq (k : StoreKernelP) (c : Host.Code k.toKernel R)
-    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (n : Grid) (j : Var k.sig.bufs .real)
-    (h : k.Independent params (Ins.views k.sig.bufs ins) n (ins.get j).size)
-    (hs : k.InPlace params (Ins.views k.sig.bufs ins) n (ins.get j).size j.idx) :
-    k.runInPlaceHost c params ins n j h hs = k.runInPlace params ins n j h hs :=
-  Host.Code.Lemmas.runInPlace_eq_runInPlace c params ins n.dims j _ _
 
 end NumLean.KernelLang

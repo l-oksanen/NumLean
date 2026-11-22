@@ -134,7 +134,7 @@ namespace Ops
     (P : Tensor (SmallTensor R h(2)) (Fin k)) (xmap : Layout shape h(n)) (ys : Tensor R (Fin (m * 2)))
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
     (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) : Tensor R (Fin (m * 2)) :=
-  (L.cupdN op).runInPlace g.dims.length (a, Env.ofList l _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) g.dims
+  (L.cupdN op).runInPlaceS g.dims.length (a, Env.ofList l _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) g
     .here
     (by
       subst hg

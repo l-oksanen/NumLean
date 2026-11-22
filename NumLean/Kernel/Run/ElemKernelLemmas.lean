@@ -40,8 +40,9 @@ theorem ElemKernel.Lemmas.scalar_lt {w G g c : Nat} (hg : g < G) (hc : c < w) : 
 /-- **The launch of a per-element kernel returns the elements of its work items**: the scalar `c` of the work item
 `g` is the scalar `c` of `k.evalAt params … g gdims`. -/
 theorem ElemKernel.Lemmas.getElem_runFlat [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params)
-    (ins : Ins R k.sig.bufs) (gdims : List Nat) (g c : Nat) (hg : g < axesSize gdims) (hc : c < out.outWidth) :
-    (k.runFlat params ins gdims)[(⟨out.outWidth * g + c, ElemKernel.Lemmas.scalar_lt hg hc⟩ :
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) {K : Kernel} {hK : K = k.toKernel} (g c : Nat)
+    (hg : g < axesSize gdims) (hc : c < out.outWidth) :
+    (k.runFlat params ins gdims K hK)[(⟨out.outWidth * g + c, ElemKernel.Lemmas.scalar_lt hg hc⟩ :
         Fin (axesSize gdims * out.outWidth))]
       = out.scalar (k.evalAt params (Ins.views k.sig.bufs ins) g gdims) c := by
   unfold ElemKernel.runFlat
@@ -51,10 +52,11 @@ theorem ElemKernel.Lemmas.getElem_runFlat [KernelOps R] (k : ElemKernel out) (pa
 
 /-- The scalar of the work item `g` of a launch of a per-element kernel of reals is its element. -/
 theorem ElemKernel.Lemmas.getElem_runFlat_real [KernelOps R] (k : ElemKernel .real) (params : Env R k.sig.params)
-    (ins : Ins R k.sig.bufs) (gdims : List Nat) (g : Nat) (hg : g < axesSize gdims) :
-    (k.runFlat params ins gdims)[g]'(by show g < axesSize gdims * 1; omega)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) {K : Kernel} {hK : K = k.toKernel} (g : Nat)
+    (hg : g < axesSize gdims) :
+    (k.runFlat params ins gdims K hK)[g]'(by show g < axesSize gdims * 1; omega)
       = k.evalAt params (Ins.views k.sig.bufs ins) g gdims := by
-  have h := ElemKernel.Lemmas.getElem_runFlat k params ins gdims g 0 hg Nat.one_pos
+  have h := ElemKernel.Lemmas.getElem_runFlat k params ins gdims (K := K) (hK := hK) g 0 hg Nat.one_pos
   rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat] at h
   exact (Tensor.Lemmas.getElem_nat_congr _ (show g = Ty.outWidth .real * g + 0 by simp [Ty.outWidth]) _ _).trans h
 
@@ -63,35 +65,37 @@ the work item at the row-major position of `j`, with the axes of `J` as the axes
 and on every backend. -/
 theorem ElemKernel.Lemmas.getElem_run [KernelOps R] (k : ElemKernel .real) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q}
-    [TensorIndexType J nJ q sh] (j : J) :
-    (k.run params ins J)[j] = k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList := by
+    [TensorIndexType J nJ q sh] {K : Kernel} {hK : K = k.toKernel} (j : J) :
+    (k.run params ins J K hK)[j] = k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList := by
   unfold ElemKernel.run
   rw [Tensor.Lemmas.getElem_reindex, Tensor.Lemmas.getElem_fin_eq_getElem_nat]
   have hg : (IndexType.toFin j).val < axesSize sh.toList := by
     rw [Lemmas.axesSize_shape J]; exact (IndexType.toFin j).isLt
   simpa [IndexType.fromFin, IndexType.toFin] using
-    ElemKernel.Lemmas.getElem_runFlat_real k params ins sh.toList (IndexType.toFin j).val hg
+    ElemKernel.Lemmas.getElem_runFlat_real k params ins sh.toList (K := K) (hK := hK) (IndexType.toFin j).val hg
 
 /-- **The launch of a per-element kernel of small arrays is the tensor of its elements**: the entry `j` is the
 element of the work item at the row-major position of `j`, with the axes of `J` as the axes of the launch. -/
 theorem ElemKernel.Lemmas.getElem_runArr [KernelOps R] {r : Rank} {s : Shape r} (k : ElemKernel (.arr s))
     (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank}
-    {sh : Shape q} [TensorIndexType J nJ q sh] (j : J) :
-    (k.runArr params ins J)[j] = k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList := by
+    {sh : Shape q} [TensorIndexType J nJ q sh] {K : Kernel} {hK : K = k.toKernel} (j : J) :
+    (k.runArr params ins J K hK)[j] = k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList := by
   apply Lemmas.SmallTensor.ext_flat
   intro c
   have hg : (IndexType.toFin j).val < axesSize sh.toList := by
     rw [Lemmas.axesSize_shape J]; exact (IndexType.toFin j).isLt
-  have h := ElemKernel.Lemmas.getElem_runFlat k params ins sh.toList (IndexType.toFin j).val c.val hg c.isLt
+  have h := ElemKernel.Lemmas.getElem_runFlat k params ins sh.toList (K := K) (hK := hK) (IndexType.toFin j).val
+    c.val hg c.isLt
   rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat] at h
   have hs : Ty.scalar (.arr s) (k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList) c.val
       = SmallTensor.getFlat (k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList) c := by
     simp [Ty.scalar]
   rw [← hs, ← h]
-  show (k.runArr params ins J)[j][SmallTensor.unflatten c] = _
+  show (k.runArr params ins J K hK)[j][SmallTensor.unflatten c] = _
   rw [SmallTensor.Lemmas.get_getElem_eq_array_get]
-  have hlt : s.numel * (IndexType.toFin j).val + c.val < ArrayType.size (k.runFlat params ins sh.toList).data := by
-    rw [(k.runFlat params ins sh.toList).size_data, Nat.mul_one]; exact ElemKernel.Lemmas.scalar_lt hg c.isLt
+  have hlt : s.numel * (IndexType.toFin j).val + c.val
+      < ArrayType.size (k.runFlat params ins sh.toList K hK).data := by
+    rw [(k.runFlat params ins sh.toList K hK).size_data, Nat.mul_one]; exact ElemKernel.Lemmas.scalar_lt hg c.isLt
   refine (ArrayType.get_congr _ (by rw [Nat.mul_comm]) _ hlt).trans ?_
   rw [Tensor.Lemmas.get_data_eq_getElem_flat]
   rfl
@@ -126,8 +130,8 @@ entry of the buffer. In every model and on every backend. -/
 theorem ElemKernel.Lemmas.getElem_runInPlace [KernelOps R] (k : ElemKernel .real) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (j : Var k.sig.bufs .real)
     (h : k.toKernel.InPlace params (Ins.views k.sig.bufs ins) [(ins.get j).size] j.idx (ins.get j).size)
-    (i : Fin (ins.get j).size) :
-    (k.runInPlace params ins j h)[i]
+    {K : Kernel} {hK : K = k.toKernel} (i : Fin (ins.get j).size) :
+    (k.runInPlace params ins j h K hK)[i]
       = k.evalAt params (Ins.views k.sig.bufs ins) i.val [(ins.get j).size] := by
   unfold ElemKernel.runInPlace
   refine Kernel.Lemmas.getElem_runInPlace_of_store k.toKernel params ins [(ins.get j).size] j _ h i.val _ i.isLt ?_
@@ -135,29 +139,5 @@ theorem ElemKernel.Lemmas.getElem_runInPlace [KernelOps R] (k : ElemKernel .real
   refine List.mem_flatMap.mpr ⟨i.val, List.mem_range.mpr i.isLt, List.mem_map.mpr ⟨0, ?_, ?_⟩⟩
   · exact List.mem_range.mpr Nat.one_pos
   · simp [Ty.outWidth, Ty.scalar]
-
-/-! ### Launches with the kernel built once -/
-
-/-- The launch with the kernel built before is the launch (the flat storage). -/
-@[simp] theorem ElemKernel.Lemmas.runFlatWith_eq [KernelOps R] (k : ElemKernel out) (K : Kernel)
-    (hK : K = k.toKernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) :
-    k.runFlatWith K hK params ins gdims = k.runFlat params ins gdims := rfl
-
-/-- The launch of a per-element kernel of reals with the kernel built before is the launch. -/
-@[simp] theorem ElemKernel.Lemmas.runWith_eq [KernelOps R] (k : ElemKernel .real) (K : Kernel) (hK : K = k.toKernel)
-    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank}
-    {sh : Shape q} [TensorIndexType J nJ q sh] : k.runWith K hK params ins J = k.run params ins J := rfl
-
-/-- The launch of a per-element kernel of small arrays with the kernel built before is the launch. -/
-@[simp] theorem ElemKernel.Lemmas.runArrWith_eq [KernelOps R] {r : Rank} {s : Shape r} (k : ElemKernel (.arr s))
-    (K : Kernel) (hK : K = k.toKernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (J : Type) {nJ : Nat}
-    [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] :
-    k.runArrWith K hK params ins J = k.runArr params ins J := rfl
-
-/-- The per-element kernel in place with the kernel built before is the per-element kernel in place. -/
-@[simp] theorem ElemKernel.Lemmas.runInPlaceWith_eq [KernelOps R] (k : ElemKernel .real) (K : Kernel)
-    (hK : K = k.toKernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (j : Var k.sig.bufs .real)
-    (h : k.toKernel.InPlace params (Ins.views k.sig.bufs ins) [(ins.get j).size] j.idx (ins.get j).size) :
-    k.runInPlaceWith K hK params ins j h = k.runInPlace params ins j h := rfl
 
 end NumLean.KernelLang

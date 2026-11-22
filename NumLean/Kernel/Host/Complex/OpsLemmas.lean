@@ -132,20 +132,20 @@ namespace Ops
 `cupdN op r`, on equal integer parameters. -/
 theorem Lemmas.cupdRun_eq (L : CxCodes R) (op : Cx.Op) (r : Nat) (a : SmallTensor R h(2))
     {p p' : Env R (List.replicate (2 * r + 2) Ty.int)} (hp : p = p') {m k : Nat} (ys : Tensor R (Fin (m * 2)))
-    (P : Tensor (SmallTensor R h(2)) (Fin k)) (gdims : List Nat)
-    (h : (cupdN op r).toKernel.Independent (R := R) (a, p)
-      (Ins.views _ (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ()))) gdims (m * 2))
-    (hs : (cupdN op r).toKernel.InPlace (R := R) (a, p)
-      (Ins.views _ (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ()))) gdims 0 (m * 2))
-    (h' : (cupdN op r).toKernel.Independent (R := R) (a, p')
-      (Ins.views _ (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ()))) gdims (m * 2))
-    (hs' : (cupdN op r).toKernel.InPlace (R := R) (a, p')
-      (Ins.views _ (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ()))) gdims 0 (m * 2)) :
-    (L.cupdN op).runInPlace r (a, p) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) gdims .here h hs
-      = (cupdN op r).toKernel.runInPlace (a, p') (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) gdims .here
-          h' hs' := by
+    (P : Tensor (SmallTensor R h(2)) (Fin k)) (n : Grid)
+    (h : (cupdN op r).Independent (R := R) (a, p)
+      (Ins.views _ (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ()))) n (m * 2))
+    (hs : (cupdN op r).InPlace (R := R) (a, p)
+      (Ins.views _ (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ()))) n (m * 2) 0)
+    (h' : (cupdN op r).Independent (R := R) (a, p')
+      (Ins.views _ (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ()))) n (m * 2))
+    (hs' : (cupdN op r).InPlace (R := R) (a, p')
+      (Ins.views _ (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ()))) n (m * 2) 0) :
+    (L.cupdN op).runInPlaceS r (a, p) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) n .here h hs
+      = (cupdN op r).runInPlace (a, p') (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) n .here h' hs'
+          (K := cupdN.built op r) := by
   subst hp
-  exact Family.Lemmas.runInPlace_eq_runInPlace (L.cupdN op) r _ _ gdims .here h hs
+  exact Family.Lemmas.runInPlaceS_eq (L.cupdN op) r _ _ n .here h hs
 
 /-- The launch of `cupdFlat` on a grid and a list of integers is `Ops.cupdFlat`. -/
 theorem Lemmas.cupdWith_eq (L : CxCodes R) (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2))
@@ -155,7 +155,7 @@ theorem Lemmas.cupdWith_eq (L : CxCodes R) (op : Cx.Op) {n m k : Nat} (a : Small
     cupdWith L op a P xmap ys ymap hymap g hg l hl = KernelLang.Ops.cupdFlat op a P xmap ys ymap hymap := by
   subst hg
   exact Lemmas.cupdRun_eq L op (axpyGrid xmap ymap).dims.length a (by rw [KernelLang.Lemmas.ofList_eq, hl]) ys P
-    (axpyGrid xmap ymap).dims _ _ _ _
+    (axpyGrid xmap ymap) _ _ _ _
 
 /-- The compiled `cupdFlat` is `Ops.cupdFlat`. -/
 theorem Lemmas.cupdFlat_eq (L : CxCodes R) (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2))

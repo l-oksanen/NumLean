@@ -19,7 +19,6 @@ public import NumLean.Kernel.Complex.Internal.PairStorage
 public import NumLean.Kernel.Complex.Internal.Products
 public import NumLean.Kernel.Complex.Internal.ProductsSpec
 public import NumLean.Kernel.Complex.Internal.Strip
-public import NumLean.Kernel.Complex.Internal.VUpdate
 public import NumLean.Kernel.Complex.Lanes
 public import NumLean.Kernel.Complex.LanesBound
 public import NumLean.Kernel.Complex.LanesBoundLemmas
@@ -46,8 +45,6 @@ public import NumLean.Kernel.Complex.Pair
 public import NumLean.Kernel.Complex.PairLemmas
 public import NumLean.Kernel.Complex.Repr
 public import NumLean.Kernel.Complex.ReprLemmas
-public import NumLean.Kernel.Complex.VUpdate
-public import NumLean.Kernel.Complex.VUpdateLemmas
 
 /-!
 # Complex: complex scalars as `real[2]` in kernels
@@ -55,8 +52,8 @@ public import NumLean.Kernel.Complex.VUpdateLemmas
 The kernel language has no complex type: a complex number is the small array `real[2]` of its parts. The
 arithmetic on pairs in every model (`Pair`: `Cx.mul`, `Cx.muladd`, `ComplexPairArith`), as expressions of the IR
 (`Expr`) and as kernel functions (`Fn`: `cmul`, `cmuladd`, …); complex tensors read as tensors of `real[2]` on
-the same storage (`Repr`: `PairStorage`, `Cx.toPairs`, `Cx.ofPairs`); kernels that update one small array per
-work item (`VUpdate`); the complex kernels (`Lib`: `cupdN`; `Lib/Dense`: `cgatherN`, `couterK`, `cgemvK`,
+the same storage (`Repr`: `PairStorage`, `Cx.toPairs`, `Cx.ofPairs`); the complex kernels (`Lib`: `cupdN`, a
+store kernel of one `real[2]` per work item; `Lib/Dense`: `cgatherN`, `couterK`, `cgemvK`,
 `cgemmK`) and the complex operations through NumLean's layouts (`Ops`: `caxpyR`, `cmulR`, `cscalR`;
 `Ops/Products`: the products and reductions); and `Cx.tensorRingOps` with `Cx.lawfulTensorRingOps` (`Instance`):
 `TensorRingOps` for a complex scalar that computes on pairs, with every law of `LawfulTensorRingOps`, unfused.

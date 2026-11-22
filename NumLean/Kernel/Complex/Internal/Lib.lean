@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Complex.ExprLemmas
 public import NumLean.Kernel.Complex.Lib
-public import NumLean.Kernel.Complex.VUpdateLemmas
+public import NumLean.Kernel.Run.StoreKernelLemmas
 public import NumLean.Kernel.IR.AxesLemmas
 public import NumLean.Kernel.IR.Internal.AxesLoads
 public import NumLean.Kernel.Lib.Update.LayoutLemmas
@@ -61,72 +61,69 @@ theorem eval_loadv2 {S : Sig} {Γ : List Ty} (c : Ctx R S) (ρ : Env R Γ) (b : 
   | ⟨1, _⟩ => rfl
   | ⟨m + 2, h⟩ => exact absurd (show m + 2 < 2 from h) (by omega)
 
-/-- The signature of the step of `cupdN op r`. -/
-abbrev wS (r : Nat) : Sig := VUpdate.wsig h(2) (.vec 2 :: List.replicate (2 * r + 2) .int) [.real, .vec 2]
+/-- The signature of the bodies of `cupdN op r`. -/
+abbrev sS (r : Nat) : Sig := ssig { params := .vec 2 :: List.replicate (2 * r + 2) .int, bufs := [.real, .vec 2] }
 
 variable (op : Cx.Op) (r : Nat) (a : SmallTensor R h(2)) (f : Nat → Int) (y : BufView R .real)
   (x : BufView R (.vec 2)) (n : Grid)
 
+/-- A work item of `cupdN` has one slot. -/
+theorem cupdN_countAt (g : Nat) :
+    (cupdN op r).countAt (R := R) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n g = 1 := rfl
+
 /-- The destination of a work item of `cupdN`: its position in the layout of `y`. -/
-theorem cupdN_destAt (g : Nat) :
-    (cupdN op r).destAt (R := R) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n.dims g = Update.posN f r (r + 1) n g :=
-  Expr.Lemmas.eval_layoutPos (S := wS r) (Γ := [])
-    ((cupdN op r).ctx (R := R) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n.dims g) () r (2 * r + 2) (r + 1)
-    (by omega) Cx.lift f fun k hk => Env.Lemmas.get_ints _ k hk f
-
-/-- The operand of a work item of `cupdN`: the entry of `x` at its position in the layout of `x` (zero for
-`scal`, which does not read it). -/
-theorem cupdN_xAt (g : Nat) :
-    (cupdN op r).xAt (R := R) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n.dims g
-      = if op.usesX then x.read (Update.posN f r 0 n g) else 0 := by
-  unfold VUpdate.xAt
-  show (if op.usesX then Expr.load (.there .here) (Expr.layoutPos r (2 * r + 2) 0 (by omega) Cx.lift)
-    else Expr.vconst (.litNat 0) : Expr (VUpdate.wsig h(2) _ _) [.int] (.vec 2)).eval _ _ = _
-  cases op.usesX
-  · rfl
-  · exact congrArg x.read (Expr.Lemmas.eval_layoutPos (S := wS r) (Γ := [.int])
-      ((cupdN op r).ctx (R := R) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n.dims g) _ r (2 * r + 2) 0
-      (by omega) Cx.lift f fun k hk => Env.Lemmas.get_ints _ k hk f)
-
-/-- The old entry that a work item of `cupdN` reads: the pair at its position in the layout of `y`. -/
-theorem cupdN_yAt (g : Nat) :
-    (cupdN op r).yAt (R := R) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n.dims g
-      = Cx.readPair y (Update.posN f r (r + 1) n g) := by
-  unfold VUpdate.yAt
-  rw [cupdN_destAt]
-  exact eval_loadv2 (R := R) (S := wS r) (Γ := [.vec 2, .int]) _ _ .here (.var (.there .here))
+theorem cupdN_destAt (g s : Nat) :
+    (cupdN op r).destAt (R := R) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n g s = Update.posN f r (r + 1) n g :=
+  Expr.Lemmas.eval_layoutPos (S := sS r) (Γ := [])
+    (sctx (R := R) (S := (cupdN op r).sig) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n g s 0) () r (2 * r + 2)
+    (r + 1) (by omega) Cx.lift f fun k hk => Env.Lemmas.get_ints _ k hk f
 
 /-- **What a work item of `cupdN` stores**: the update of the old entry at its position in the layout of `y`
-with the entry of `x` at its position in the layout of `x`. -/
-theorem cupdN_valAt (g : Nat) :
-    (cupdN op r).valAt (R := R) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n.dims g
+with the entry of `x` at its position in the layout of `x` (zero for `scal`, which does not read it). -/
+theorem cupdN_valAt (g s : Nat) :
+    (cupdN op r).valAt (R := R) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n g s
       = op.eval a (Cx.readPair y (Update.posN f r (r + 1) n g))
           (if op.usesX then x.read (Update.posN f r 0 n g) else 0) := by
-  unfold VUpdate.valAt
-  rw [cupdN_yAt, cupdN_xAt, cupdN_destAt]
-  exact eval_expr _ _ op _ _ _
+  have hd := cupdN_destAt op r a f y x n g s
+  unfold StoreKernel.destAt at hd
+  unfold StoreKernel.valAt
+  rw [hd]
+  simp only [cupdN, Body.eval]
+  rw [eval_expr, eval_loadv2]
+  congr 1
+  cases op.usesX
+  · rfl
+  · exact congrArg x.read (Expr.Lemmas.eval_layoutPos (S := sS r) (Γ := []) _ () r (2 * r + 2) 0
+      (by omega) Cx.lift f fun k hk => Env.Lemmas.get_ints _ k hk f)
 
 /-- **`cupdN` is independent** when different work items have different positions in the layout of `y`. -/
 theorem cupdN_independent (m : Nat) (hinj : ∀ i i' : Nat, i < n.n → i' < n.n →
       Update.posN f r (r + 1) n i = Update.posN f r (r + 1) n i' → i = i') :
-    (cupdN op r).toKernel.Independent (R := R) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n.dims m := by
-  refine VUpdate.Lemmas.independent_toKernel _ _ _ _ m fun g g' hg hg' h => ?_
+    (cupdN op r).Independent (R := R) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n m := by
+  refine StoreKernel.Lemmas.independent_of_injW _ _ _ _ m fun i s i' s' hi hs hi' hs' h => ?_
+  rw [cupdN_countAt] at hs hs'
   rw [cupdN_destAt, cupdN_destAt] at h
-  exact hinj g g' (n.n_eq ▸ hg) (n.n_eq ▸ hg') h
+  exact ⟨hinj i i' hi hi' h, by omega⟩
 
-/-- **`cupdN` may store into the buffer `y` it reads**: a work item loads `y` only at its own destination. -/
+/-- **`cupdN` may store into the buffer `y` it reads**: a work item loads `y` only at the two scalars of its own
+destination. -/
 theorem cupdN_inPlace (m : Nat) :
-    (cupdN op r).toKernel.InPlace (R := R) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n.dims 0 m := by
-  refine VUpdate.Lemmas.inPlace_toKernel _ _ _ _ 0 m (fun g _ => ?_) (fun g _ => ?_) (fun g _ => ?_) (fun g _ => ?_)
-  · exact Expr.Lemmas.loads_layoutPos (S := wS r) (Γ := []) _ _ _ r (2 * r + 2) (r + 1) (by omega) Cx.lift
+    (cupdN op r).InPlace (R := R) (a, Env.ints f (2 * r + 2)) (y, (x, ())) n m 0 := by
+  intro i _
+  refine ⟨trivial, trivial, fun s _ => ⟨Expr.Lemmas.loads_layoutPos (S := sS r) (Γ := []) _ _ _ r (2 * r + 2)
+    (r + 1) (by omega) Cx.lift, ?_⟩⟩
+  refine ⟨?_, ⟨trivial, fun k hk => ?_⟩, loads_expr _ _ _ op _ _ _ trivial trivial trivial⟩
   · show (if op.usesX then Expr.load (.there .here) (Expr.layoutPos r (2 * r + 2) 0 (by omega) Cx.lift)
-      else Expr.vconst (.litNat 0) : Expr (VUpdate.wsig h(2) _ _) [.int] (.vec 2)).Loads _ _ _
+      else Expr.vconst (.litNat 0) : Expr (sS r) [] (.vec 2)).Loads _ _ _
     cases op.usesX
     · trivial
-    · exact ⟨Expr.Lemmas.loads_layoutPos (S := wS r) (Γ := [.int]) _ _ _ r (2 * r + 2) 0 (by omega) Cx.lift,
+    · exact ⟨Expr.Lemmas.loads_layoutPos (S := sS r) (Γ := []) _ _ _ r (2 * r + 2) 0 (by omega) Cx.lift,
         by simp [Var.idx]⟩
-  · exact ⟨trivial, fun k _ => ⟨k, rfl⟩⟩
-  · exact loads_expr _ _ _ op _ _ _ trivial trivial trivial
+  · intro c hc _ _
+    have : c = 0 := by omega
+    subst this
+    refine List.mem_map.mpr ⟨_, (StoreKernel.Lemmas.mem_slotStores _ _ _ _ i s _).mpr ⟨k.val, k.isLt, rfl⟩, ?_⟩
+    simp [Ty.outWidth, StoreKernel.destAt, Expr.eval, vctx, Env.get]
 
 end Cx.Lemmas
 

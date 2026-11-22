@@ -39,7 +39,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **`xs[xmap t] := a * xs[xmap t]`**: what NumLean's `tensorScal` takes. One launch of `scalN` on the grid and the
 integers named by the functions of the layout. -/
 def scalRef {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) : R^[n] :=
-  (scalN (Layout.grid1 xmap).dims.length).runInPlaceWith (scalN.built _) rfl (a, Env.ints (Layout.ints0 xmap) _)
+  (scalN (Layout.grid1 xmap).dims.length).runInPlace (K := scalN.built _) (a, Env.ints (Layout.ints0 xmap) _)
     (AnyBuf.ofTensor xs, ()) (Layout.grid1 xmap) .here
     (Update.Lemmas.scalN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
     (Update.Lemmas.scalN_inPlace _ a _ _ _ n)
@@ -174,7 +174,7 @@ theorem scalWith_eq {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (h
     (hg : g = Layout.grid1 xmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) :
     scalWith a xs xmap hx g hg l hl = scalRef a xs xmap hx := by
   subst hg
-  unfold scalWith scalRef StoreKernel.runInPlaceWith
+  unfold scalWith scalRef
   exact runInPlace_congrD _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
     (Update.Lemmas.scalN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
     (Update.Lemmas.scalN_inPlace _ a _ _ _ n)

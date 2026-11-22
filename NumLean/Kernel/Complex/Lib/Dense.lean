@@ -38,7 +38,7 @@ in `Complex/Internal/Dense.lean`.
 `cgatherN.built r`, `couterK.built`, `cgemvK.built conjA`, `cgemmK.built conjA conjB`, `cdotK.built`,
 `csumK.built` are the kernels of these per-element kernels (`ElemKernel.toKernel`) as objects built once (a table
 for `cgatherN`, constants for the others): the launches of `Complex/Ops/Products.lean` hand them to the backend
-(`ElemKernel.runArrWith`). Proof obligations kept here, the `@[csimp]` equations: `cgatherN.Lemmas.built_eq_cached`,
+(`ElemKernel.runArr … (K := X.built)`). Proof obligations kept here, the `@[csimp]` equations: `cgatherN.Lemmas.built_eq_cached`,
 `cgemvK.Lemmas.built_eq_cached`, `cgemmK.Lemmas.built_eq_cached`.
 -/
 
@@ -185,13 +185,13 @@ def csumK : ElemKernel (.vec 2) :=
 /-! ### The kernels, built once
 
 A backend keeps what it knows about a kernel by the kernel object, and `ElemKernel.toKernel` builds a new one at
-every call. `X.built` is the kernel of `X` as one object: a launch is `X.runArrWith X.built rfl …`, which is
-`X.runArr …` by definition. The kernels of `cgatherN` for the first ranks are in a table, and the kernels of the
+every call. `X.built` is the kernel of `X` as one object: a launch is `X.runArr … (K := X.built)`, logically
+`X.runArr …`. The kernels of `cgatherN` for the first ranks are in a table, and the kernels of the
 two conjugation flags are constants; the compiled `cgatherN.built`, `cgemvK.built`, `cgemmK.built` take them from
 there (`@[csimp]`). -/
 
 /-- **The kernel of `cgatherN r`**, the same object at every call for `r ≤ 8`: what a launch hands the backend
-(`(cgatherN r).runArrWith (cgatherN.built r) rfl …`). -/
+(`(cgatherN r).runArr … (K := cgatherN.built r)`). -/
 def cgatherN.built (r : Nat) : Kernel := (cgatherN r).toKernel
 
 /-- The kernels `cgatherN.built 0, …, cgatherN.built 8`, built once. -/
@@ -220,7 +220,7 @@ def cgemvK.builtPlain : Kernel := (cgemvK false).toKernel
 def cgemvK.builtConj : Kernel := (cgemvK true).toKernel
 
 /-- **The kernel of `cgemvK conjA`**, the same object at every call: what a launch hands the backend
-(`(cgemvK conjA).runArrWith (cgemvK.built conjA) rfl …`). -/
+(`(cgemvK conjA).runArr … (K := cgemvK.built conjA)`). -/
 def cgemvK.built (conjA : Bool) : Kernel := (cgemvK conjA).toKernel
 
 /-- `cgemvK.built conjA` from the two constants. -/
@@ -247,7 +247,7 @@ def cgemmK.builtNC : Kernel := (cgemmK false true).toKernel
 def cgemmK.builtCC : Kernel := (cgemmK true true).toKernel
 
 /-- **The kernel of `cgemmK conjA conjB`**, the same object at every call: what a launch hands the backend
-(`(cgemmK conjA conjB).runArrWith (cgemmK.built conjA conjB) rfl …`). -/
+(`(cgemmK conjA conjB).runArr … (K := cgemmK.built conjA conjB)`). -/
 def cgemmK.built (conjA conjB : Bool) : Kernel := (cgemmK conjA conjB).toKernel
 
 /-- `cgemmK.built conjA conjB` from the four constants. -/

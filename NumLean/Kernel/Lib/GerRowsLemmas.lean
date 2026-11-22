@@ -16,5 +16,5 @@ in `Lib/Internal/GerRows.lean`; the ones to use:
 * `gerRows_independent`, `gerCols_independent`: the launch is independent when the layout of the matrix sends
   different pairs of a row and a column to different entries;
 * `gerRows_inPlace`, `gerCols_inPlace`: the launch may store into the buffer `A` it reads
-  (`StoreKernelP.InPlace`), so `StoreKernelP.runInPlace` can be called; no hypothesis on the strides.
+  (`StoreKernel.InPlace`), so `StoreKernel.runInPlace` can be called; no hypothesis on the strides.
 -/

@@ -170,12 +170,12 @@ theorem gerByRowsP_eq [Direct R] (G : GerCodes R) (L : LibCodes R) {an xn yn : N
     unfold gerByRowsMat
     by_cases hcs : colStride amap ≤ rowStride amap
     · simp only [hcs, ↓reduceIte]
-      unfold gerRowsMat StoreKernelP.runInPlaceHost
+      unfold gerRowsMat StoreKernel.runInPlaceHost
       refine (Direct.gerRows_eq _ _ _ _ _ _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
       exact Code.Lemmas.runInPlace_eq G.rows _ (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())))
         [_] .here _ _
     · simp only [hcs, ↓reduceIte]
-      unfold gerColsMat StoreKernelP.runInPlaceHost
+      unfold gerColsMat StoreKernel.runInPlaceHost
       refine (Direct.gerCols_eq _ _ _ _ _ _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
       exact Code.Lemmas.runInPlace_eq G.cols _ (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())))
         [_] .here _ _

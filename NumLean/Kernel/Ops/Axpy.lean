@@ -236,7 +236,7 @@ variable {Rs : Type} [ROps R] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [Kernel
 def updateWith {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
     (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) : R^[m] :=
-  (updN op g.dims.length).runInPlaceWith (updN.built op g.dims.length) rfl (c, Env.ofList l _)
+  (updN op g.dims.length).runInPlace (K := updN.built op g.dims.length) (c, Env.ofList l _)
     (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) g .here
     (by
       subst hg
@@ -299,7 +299,7 @@ theorem Lemmas.axpySelf_disj {n : Nat} (srcMap dstMap : Layout shape h(n))
 NumLean's `tensorAxpySelf` takes. One launch over the normalised axes of the shape; nothing is gathered. -/
 def axpySelf {n : Nat} (a : R) (data : R^[n]) (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective)
     (h : Disjoint srcMap.range dstMap.range) : R^[n] :=
-  (axpySelfN (axpyGrid srcMap dstMap).dims.length).runInPlaceWith (axpySelfN.built _) rfl
+  (axpySelfN (axpyGrid srcMap dstMap).dims.length).runInPlace (K := axpySelfN.built _)
     (a, Env.ints (axpyInts srcMap dstMap) _) (AnyBuf.ofTensor data, ()) (axpyGrid srcMap dstMap) .here
     (Update.Lemmas.axpySelfN_independent _ a _ _ _ n (Lemmas.axpy_posY_inj srcMap dstMap hd))
     (Update.Lemmas.axpySelfN_inPlace _ a _ _ _ n (Lemmas.axpySelf_disj srcMap dstMap h))

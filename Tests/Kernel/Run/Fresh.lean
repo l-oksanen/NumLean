@@ -129,8 +129,11 @@ end Generic
 
 run_meta do
   -- the compiled launches of per-element kernels are the launch into a fresh output
-  assertIRHas (``ElemKernel.run ++ `_redArg) ["runFlatNew"]
-  assertIRHas (``ElemKernel.runArr ++ `_redArg) ["runFlatNew"]
+  -- (`ElemKernel.runFlatNew` is inlined into them)
+  assertIRHas (``ElemKernel.run ++ `_redArg) ["runNew"]
+  assertIRLacks (``ElemKernel.run ++ `_redArg) ["ofFn", "replicate"]
+  assertIRHas (``ElemKernel.runArr ++ `_redArg) ["runNew"]
+  assertIRLacks (``ElemKernel.runArr ++ `_redArg) ["ofFn", "replicate"]
   assertIRHas (``ElemKernel.runFlatNew ++ `_redArg) ["runNew"]
   assertIRLacks (``ElemKernel.runFlatNew ++ `_redArg) ["ofFn", "replicate"]
   assertIRLacks ``scaleRun ["ofFn", "replicate"] (family := true)

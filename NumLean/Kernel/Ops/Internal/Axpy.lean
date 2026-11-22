@@ -40,7 +40,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 `updN op` over the axes of the shape, on the grid and the integers named by the functions of the layouts. -/
 def updateRef {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
-  (updN op (axpyGrid xmap ymap).dims.length).runInPlaceWith (updN.built op _) rfl
+  (updN op (axpyGrid xmap ymap).dims.length).runInPlace (K := updN.built op _)
     (c, Env.ints (axpyInts xmap ymap) _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) (axpyGrid xmap ymap) .here
     (Update.Lemmas.updN_independent op _ c _ _ _ _ m (Lemmas.axpy_posY_inj xmap ymap hymap))
     (Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)
@@ -70,8 +70,8 @@ theorem runInPlace_congrD (k : StoreKernel) {p p' : Env R k.sig.params} (hp : p 
     (h : k.Independent p (Ins.views k.sig.bufs ins) n (ins.get j).size)
     (hs : k.InPlace p (Ins.views k.sig.bufs ins) n (ins.get j).size j.idx)
     (h' : k.Independent p' (Ins.views k.sig.bufs ins) n (ins.get j).size)
-    (hs' : k.InPlace p' (Ins.views k.sig.bufs ins) n (ins.get j).size j.idx) :
-    k.runInPlace p ins n j h hs = k.runInPlace p' ins n j h' hs' := by
+    (hs' : k.InPlace p' (Ins.views k.sig.bufs ins) n (ins.get j).size j.idx) {K : Kernel} {hK : K = k.toKernel} :
+    k.runInPlace p ins n j h hs K hK = k.runInPlace p' ins n j h' hs' K hK := by
   subst hp
   rfl
 
@@ -81,7 +81,7 @@ theorem updateWith_eq {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : 
     (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) :
     updateWith op c xs xmap ys ymap hymap g hg l hl = updateRef op c xs xmap ys ymap hymap := by
   subst hg
-  unfold updateWith updateRef StoreKernel.runInPlaceWith
+  unfold updateWith updateRef
   exact runInPlace_congrD _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
     (Update.Lemmas.updN_independent op _ c _ _ _ _ m (axpy_posY_inj xmap ymap hymap))
     (Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)

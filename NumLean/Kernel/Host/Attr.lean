@@ -805,7 +805,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
 def toKernel (e ty : Lean.Expr) : MetaM Lean.Expr := do
   let ty ← whnfR ty
   if ty.isConstOf ``Kernel then pure e
-  else if ty.isConstOf ``StoreKernel then pure (mkApp (mkConst ``StoreKernel.toKernel) e)
+  else if ty.isAppOf ``StoreKernel then mkAppM ``StoreKernel.toKernel #[e]
   else if ty.isAppOf ``ElemKernel then mkAppM ``ElemKernel.toKernel #[e]
   else throwError "kernel_extern: expected a `Kernel`, a `StoreKernel` or an `ElemKernel`, got a value of type{indentExpr ty}"
 

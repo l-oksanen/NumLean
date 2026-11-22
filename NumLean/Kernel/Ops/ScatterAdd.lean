@@ -63,7 +63,7 @@ the indices `i` in their row-major order, when the plan applies (`h`). It is `Ve
 `Vector`s (`Ops.Lemmas.toVector_scatterAddRed`). -/
 def scatterAddRed {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
     (h : ScatterAdd.ok (scatterAxes srcMap dstMap) = true) : R^[m] :=
-  (scatterRedN (scatterGrid (scatterAxes srcMap dstMap)).dims.length).runInPlaceWith (scatterRedN.built _) rfl
+  (scatterRedN (scatterGrid (scatterAxes srcMap dstMap)).dims.length).runInPlace (K := scatterRedN.built _)
     (Env.ints (fun j => (scatterInts (scatterAxes srcMap dstMap) (Layout.offZ srcMap) (Layout.offZ dstMap)).getD j 0)
       _)
     (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ())) (scatterGrid (scatterAxes srcMap dstMap)) .here

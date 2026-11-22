@@ -242,8 +242,9 @@ theorem ElemKernel.Lemmas.evalGroupW_toKernel {out : Ty} (k : ElemKernel out) (p
 
 /-- **A store kernel on machine integers**: when the test accepts a launch of its kernel at the width `w`, the
 launch stores, on machine integers of that width, the stores of the store kernel (`StoreKernel.stores`: for every
-work item and slot, the value at the destination), in the same order. -/
-theorem StoreKernel.Lemmas.storesW_toKernel (k : StoreKernel) (params : Env R k.sig.params)
+work item and slot, the scalars of the value at the destination), in the same order. -/
+theorem StoreKernel.Lemmas.storesW_toKernel {out : Ty} {P : Option Ty} (k : StoreKernel out P)
+    (params : Env R k.sig.params)
     (bufs : Bufs R k.sig.bufs) (n : Grid) (osizes eranges : List Nat) (w : IntW)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hw : k.toKernel.width params bufs n.dims osizes eranges = some w) :
