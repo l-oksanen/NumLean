@@ -9,7 +9,7 @@ public import NumLean.Kernel.Host.Dispatch
 A launch of a compiled kernel has a fixed cost (the test of the launch, the numbers of the layouts, the call),
 and NumLean's loops have none; a compiled kernel is faster per entry for the methods where the C compiler has
 something to vectorise. So the structure for a program chooses per call, by the dispatch of the host
-(`Host/Dispatch.lean`) **by the size of the call only** (`Host.Choice.ofSizeTable`): a call whose size is below the
+(`Host/Dispatch.lean`) **by the size of the call only** (`Host.Choice.ofFloors`): a call whose size is below the
 floor of its method in the tuning table of the scalar runs the loops, a call from that size on runs the compiled
 kernel. The size of a call is the number of entries of its shape: `shape.numel` for the methods over one shape,
 `rows.numel * cols.numel` for `tensorGemv`, `tensorGemvNew` and `tensorGer`, `bs.numel * is.numel * js.numel *
@@ -41,18 +41,24 @@ namespace NumLean.KernelLang.Host.Cx
 
 open NumLean.Tensor
 
+/-- **The floors of `Complex32` in this run**: those of the table `c32` of `Host.Tuning.current`, computed once. -/
+def floors32 : Array Nat := Tuning.current.c32.floors
+
+/-- **The floors of `Complex64` in this run**: those of the table `c64` of `Host.Tuning.current`. -/
+def floors64 : Array Nat := Tuning.current.c64.floors
+
 /-- **The tensor algebra interface of `Complex32` on `Buffer Complex32`, by size**: NumLean's generic loops below
 the floors of the table `c32` of the tuning of this run, the compiled kernels `Host.Cx.tensorRingOps32` from
 them on. The same bits as either (`Host.Cx.Lemmas.tensorRingOpsAuto32_eq_generic`). Not an instance: the code
 that runs for the instance `instTensorRingOpsBufferComplex32` (`Kernel/Host/Code.lean`). -/
 @[instance_reducible, inline] def tensorRingOpsAuto32 : TensorRingOps (Buffer Complex32) Complex32 :=
-  tensorRingOpsDispatch (Choice.ofSizeTable Tuning.current.c32) instTensorRingOpsOfArrayType tensorRingOps32
+  tensorRingOpsDispatch (Choice.ofFloors floors32) instTensorRingOpsOfArrayType tensorRingOps32
 
 /-- **The tensor algebra interface of `Complex64` on `Buffer Complex64`, by size**: NumLean's generic loops below
 the floors of the table `c64` of the tuning of this run, the compiled kernels `Host.Cx.tensorRingOps64` from
 them on. The same bits as either (`Host.Cx.Lemmas.tensorRingOpsAuto64_eq_generic`). Not an instance: the code
 that runs for the instance `instTensorRingOpsBufferComplex64` (`Kernel/Host/Code.lean`). -/
 @[instance_reducible, inline] def tensorRingOpsAuto64 : TensorRingOps (Buffer Complex64) Complex64 :=
-  tensorRingOpsDispatch (Choice.ofSizeTable Tuning.current.c64) instTensorRingOpsOfArrayType tensorRingOps64
+  tensorRingOpsDispatch (Choice.ofFloors floors64) instTensorRingOpsOfArrayType tensorRingOps64
 
 end NumLean.KernelLang.Host.Cx

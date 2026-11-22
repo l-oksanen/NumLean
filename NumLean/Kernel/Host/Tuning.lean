@@ -27,7 +27,7 @@ of the real action on `Complex64` tensors (`Complex64.realScalCode`, `realAxpyCo
   `c64`); `Host.Tuning.Tables.default`: **the default tables**, from the measured thresholds
   (`Host.Tuning.thresholdsOne`, …, `Host.Tuning.complexCutoffs32`; the crossover table is in
   `ai/notes/kernel_host_benchmarks.md`). The complex scalars choose by the size of a call only
-  (`Host.Choice.ofSizeTable`, `Host/Dispatch.lean`): their tables give the floor of every method, and the choice
+  (`Host.Choice.ofFloors`, `Host/Dispatch.lean`): their tables give the floor of every method, and the choice
   changes no bit;
 * a text format (`Host.Tuning.Tables.toText`, `Host.Tuning.Tables.parse`): a header line, then one line per
   scalar, method and class, such as `f64 axpy strided 512:1`. Lines that a file does not have keep their value
@@ -62,7 +62,7 @@ namespace Tuning
 first part of the key of a tuning entry. The dispatches of `scatterAdd` and `copySlice` are **equal** to NumLean's
 loops (`Host.Lemmas.scatterAddAuto_eq`, `Host.Lemmas.copySliceAuto_eq`), so their entries change the speed only,
 never a bit; they read only the floor of their method (`Table.floor`): from it on, the plan of the launch
-decides. `gemmCols` and `gemvRows` are read by the complex tables only (`Host.Choice.ofSizeTable`): the columns
+decides. `gemmCols` and `gemvRows` are read by the complex tables only (`Host.Choice.ofFloors`): the columns
 (`js.numel`) a matrix product and the rows (`rows.numel`) a matrix-vector product need for the compiled kernel,
 besides their work. `realScal` and `realAxpy` are read by the table `c64` only: the number of complex elements
 from which the real action on `Complex64` tensors (`Complex64.realScal`, `realAxpy`) runs its compiled kernel
@@ -200,6 +200,10 @@ question of a dispatch: `work < t.floor op` (the lookup written out, so that the
 inlined, the table borrowed (see `Table.floor`). -/
 @[noinline] def Table.below (t : @& Table) (op : Op) (work : @& Nat) : Bool := work < t.floors.getD op.idx never
 
+/-- **Whether the work `work` is below the floor of `op` in the floors `fs`** of a table (`Table.floors`), inlined:
+the decision of a dispatch that reads the floors only, from an array computed once (`Host.Choice.ofFloors`). -/
+@[inline] def belowFloor (fs : Array Nat) (op : Op) (work : Nat) : Bool := work < fs.getD op.idx never
+
 /-- **Whether a call runs the generic loop**: its variant is `0`. Not inlined, the table borrowed (see
 `Table.below`). -/
 @[noinline] def Table.generic (t : @& Table) (op : Op) (cls : Cls) (work : @& Nat) : Bool :=
@@ -270,14 +274,14 @@ structure Tables where
   f32 : Table
   /-- `Float64` on `Buffer Float64`. -/
   f64 : Table
-  /-- `Complex32` on `Buffer Complex32` (`Host.Choice.ofSizeTable`: the floor of every method). -/
+  /-- `Complex32` on `Buffer Complex32` (`Host.Choice.ofFloors`: the floor of every method). -/
   c32 : Table
   /-- `Complex64` on `Buffer Complex64`. -/
   c64 : Table
   deriving Inhabited, Repr
 
 /-- **The table of the cutoffs of a complex scalar**: for each method the size from which a call runs the compiled
-kernel (class `fast`), no breakpoint where it never does. The form in which `Host.Choice.ofSizeTable` reads it. -/
+kernel (class `fast`), no breakpoint where it never does. The form in which `Host.Choice.ofFloors` reads it. -/
 def Table.ofCutoffs (cs : List (Op × Nat)) : Table :=
   Table.ofEntries (Op.all.toArray.flatMap fun op =>
     #[match cs.lookup op with | some n => .from n | none => #[], #[], #[], #[]])

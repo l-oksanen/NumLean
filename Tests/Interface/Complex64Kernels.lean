@@ -223,7 +223,8 @@ def runKernels : IO Unit := do
     (mkVec 21 76) (FinHTupleMap.rowMajorMap h(7, 3))
     (mkVec 15 77) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
     false false none)
-  -- above the floors of the tuning table `c64` (`KernelLang.Host.Choice.ofSizeTable`): the compiled kernels in a compiled program
+  -- above the floors of the tuning table `c64` (`KernelLang.Host.Choice.ofFloors`): the compiled kernels in a
+  -- compiled program
   maxDiff := max maxDiff (← dotCase "large contiguous 600"
     (mkVec 600 80) (FinHTupleMap.rowMajorMap h(600)) (mkVec 600 81) (FinHTupleMap.rowMajorMap h(600)))
   maxDiff := max maxDiff (← dotCase "large strided 600"

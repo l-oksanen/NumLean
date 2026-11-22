@@ -14,7 +14,7 @@ public import Benchmarks.Kernel.Host.TableLayouts
 * the keys of the data movement and of the real action (`scatterAdd`, `copySlice`, `realScal`, `realAxpy`): their
   defaults are the thresholds measured before;
 * the default tables of the complex scalars make the decisions of the cutoffs measured before the tables
-  (`Host.Choice.ofSizeTable` against `old.sizeChoice`, the rules of `Host.Cx.choose`), and a line of a file changes
+  (`Host.Choice.ofFloors` against `old.sizeChoice`, the rules of `Host.Cx.choose`), and a line of a file changes
   the cutoff of its method;
 * the text format: the default tables read back from their text are the same tables; a file of one line changes
   one entry and keeps the others; the errors of a file;
@@ -192,8 +192,9 @@ def default64_same : Bool :=
 /-- The default tables of the complex scalars make the decisions of the cutoffs measured before the tables. -/
 def complex_same : Bool :=
   let b := old.sizeChoice old.complexCutoffs
-  vecAll (Choice.ofSizeTable Tuning.Tables.default.c32) b && matAll (Choice.ofSizeTable Tuning.Tables.default.c32) b &&
-    vecAll (Choice.ofSizeTable Tuning.Tables.default.c64) b && matAll (Choice.ofSizeTable Tuning.Tables.default.c64) b
+  let c32 := Choice.ofFloors Tuning.Tables.default.c32.floors
+  let c64 := Choice.ofFloors Tuning.Tables.default.c64.floors
+  vecAll c32 b && matAll c32 b && vecAll c64 b && matAll c64 b
 
 
 /-! ### The text format -/
@@ -272,8 +273,8 @@ def run : IO Unit := do
   check "complex_same" complex_same
   check "complexFile" (match Tuning.Tables.default.parse "numlean-tuning 1\nc64 dot fast 100:1\nc64 gemmCols fast 8:1\n" with
     | .ok ts => ts.c64.floor .dot == 100 && ts.c64.floor .gemmCols == 8 && ts.c32.floor .dot == 512 &&
-        (Choice.ofSizeTable ts.c64).dot (Layout.rowMajor h(100)) (Layout.rowMajor h(100)) == false &&
-        (Choice.ofSizeTable ts.c64).dot (Layout.rowMajor h(99)) (Layout.rowMajor h(99)) == true
+        (Choice.ofFloors ts.c64.floors).dot (Layout.rowMajor h(100)) (Layout.rowMajor h(100)) == false &&
+        (Choice.ofFloors ts.c64.floors).dot (Layout.rowMajor h(99)) (Layout.rowMajor h(99)) == true
     | .error _ => false)
   check "default32_same" default32_same
   check "default64_same" default64_same

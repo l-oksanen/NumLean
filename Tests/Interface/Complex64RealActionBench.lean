@@ -6,7 +6,7 @@ public import NumLean.Kernel.Host.RealAction
 /-!
 # The real action on `Complex64` tensors: timings
 
-Not a test: `taskset -c CPU Tests/Kernel/Host/run.sh Tests.Interface.Complex64RealActionBench [REPS [N...]]` times,
+Not a test: `lake build hostRealActionBench && taskset -c CPU .lake/build/bin/hostRealActionBench [REPS [N...]]` times,
 on `n` complex elements, the best of `REPS` (default 40) runs of each of
 
 * `Complex64.realScal`, `realAxpy`, `realInner`: the operations as the instances run them (`realScal`, `realAxpy`:

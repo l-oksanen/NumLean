@@ -20,7 +20,7 @@ the tuning table of the run (`Host.Tuning.current`, `Host/Tuning.lean`):
   one axis: one comparison of machine words), and below it the generic loop runs without a look at the layouts.
   From it on the layouts are classified by a walk over their strides that builds nothing (`Layout.isRowMajor`,
   `Layout.plain`, `Host/Layout.lean`);
-* `Host.Choice.ofSizeTable t`: the decisions by the size of a call only (the floor of every method), for the
+* `Host.Choice.ofFloors t`: the decisions by the size of a call only (the floor of every method), for the
   complex scalars;
 * `Host.tensorRingOpsDispatch ch small big : TensorRingOps Rs R`: every method is
   `if decision then small.method … else big.method …`, for any scalar and storage;
@@ -134,28 +134,29 @@ value: `Host.Tuning.current` is read when the program starts. -/
   gemmNew {_ _ _ _ _ _ bs is js ks} amap bmap :=
     mulSmall t .gemmNew bs is js ks fun _ => Layout.plain amap && Layout.plain bmap
 
-/-- **The decisions of a tuning table by the size of a call only**: `true` (the first structure) when the work of
-the call is below the floor of its method (`Host.Tuning.Table.below`), whatever the layouts. The work is the
+/-- **The decisions by the size of a call only**, from the floors `fs` of a tuning table (`Tuning.Table.floors`,
+an array computed once): `true` (the first structure) when the work of the call is below the floor of its method
+(`Host.Tuning.belowFloor`), whatever the layouts. The work is the
 number of entries of the shape (`rows.numel * cols.numel` for a matrix-vector product and the rank-one update,
 `batch * i * j * k` for a matrix product); a matrix product also needs `gemmCols` columns and a matrix-vector
 product `gemvRows` rows for the second structure. The decisions of the complex scalars, whose two structures
 compute the same bits (`Host.Cx.tensorRingOpsAuto32`, `Host/Complex/Auto.lean`). -/
-@[inline] def Choice.ofSizeTable (t : Tuning.Table) : Choice where
-  sum {_ _ shape} _ := t.below .sum shape.numel
-  axpy {_ _ _ shape} _ _ := t.below .axpy shape.numel
-  axpySelf {_ _ shape} _ _ := t.below .axpySelf shape.numel
-  scal {_ _ shape} _ := t.below .scal shape.numel
-  dot {_ _ _ shape} _ _ := t.below .dot shape.numel
-  mul {_ _ _ shape} _ _ := t.below .mul shape.numel
+@[inline] def Choice.ofFloors (fs : Array Nat) : Choice where
+  sum {_ _ shape} _ := Tuning.belowFloor fs .sum shape.numel
+  axpy {_ _ _ shape} _ _ := Tuning.belowFloor fs .axpy shape.numel
+  axpySelf {_ _ shape} _ _ := Tuning.belowFloor fs .axpySelf shape.numel
+  scal {_ _ shape} _ := Tuning.belowFloor fs .scal shape.numel
+  dot {_ _ _ shape} _ _ := Tuning.belowFloor fs .dot shape.numel
+  mul {_ _ _ shape} _ _ := Tuning.belowFloor fs .mul shape.numel
   gemv {_ _ _ _ _ rows cols} _ _ _ :=
-    t.below .gemv (rows.numel * cols.numel) || t.below .gemvRows rows.numel
-  ger {_ _ _ _ _ rows cols} _ _ _ := t.below .ger (rows.numel * cols.numel)
+    Tuning.belowFloor fs .gemv (rows.numel * cols.numel) || Tuning.belowFloor fs .gemvRows rows.numel
+  ger {_ _ _ _ _ rows cols} _ _ _ := Tuning.belowFloor fs .ger (rows.numel * cols.numel)
   gemm {_ _ _ _ _ _ _ bs is js ks} _ _ _ :=
-    t.below .gemm (bs.numel * is.numel * js.numel * ks.numel) || t.below .gemmCols js.numel
+    Tuning.belowFloor fs .gemm (bs.numel * is.numel * js.numel * ks.numel) || Tuning.belowFloor fs .gemmCols js.numel
   gemvNew {_ _ _ _ rows cols} _ _ :=
-    t.below .gemvNew (rows.numel * cols.numel) || t.below .gemvRows rows.numel
+    Tuning.belowFloor fs .gemvNew (rows.numel * cols.numel) || Tuning.belowFloor fs .gemvRows rows.numel
   gemmNew {_ _ _ _ _ _ bs is js ks} _ _ :=
-    t.below .gemmNew (bs.numel * is.numel * js.numel * ks.numel) || t.below .gemmCols js.numel
+    Tuning.belowFloor fs .gemmNew (bs.numel * is.numel * js.numel * ks.numel) || Tuning.belowFloor fs .gemmCols js.numel
 
 /-- **A `TensorRingOps` that chooses between two by the shapes and the layouts of the call**: every method runs
 `small` when the decision `ch` of the method is `true`, and `big` otherwise (see the module documentation). For

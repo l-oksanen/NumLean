@@ -25,7 +25,7 @@ layouts (from `Benchmarks/Kernel/Host/TableLayouts.lean`):
 | `other` | `Layout.colMajor (colShape n)` | – | – |
 
 **The complex scalars** (`Complex32`, `Complex64`): the same methods of `TensorRingOps` through the contiguous
-layouts (the class `fast`; the complex dispatch reads only the floor of every method, `Host.Choice.ofSizeTable`),
+layouts (the class `fast`; the complex dispatch reads only the floor of every method, `Host.Choice.ofFloors`),
 NumLean's generic loops against `Host.Cx.tensorRingOps32`, `Host.Cx.tensorRingOps64`; the lines `c32 …`, `c64 …`.
 `gemmCols`, `gemvRows` and the real action (`realScal`, `realAxpy`) are not measured.
 
