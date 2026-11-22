@@ -201,7 +201,7 @@ def hostTy (elem : C.Ty) : String :=
   | _ => "T"
 
 /-- The functions of the C library that the host prints as built-ins of the compiler at the precision. -/
-def hostBuiltins : List String := ["fabs", "sqrt", "fma", "exp", "log", "sin", "cos"]
+def hostBuiltins : List String := ["fabs", "sqrt", "fma", "exp", "log", "sin", "cos", "tanh"]
 
 /-- **GNU C for the host**: text for a function body, without preprocessor lines and without helper functions.
 A helper is a statement expression that evaluates every argument once; the names it declares (`a_`, `b_`, `i_`)

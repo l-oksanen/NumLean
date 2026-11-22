@@ -189,7 +189,7 @@ size of the array that `s` stores. -/
 /-- The position of the entry `v` among the positions `lo ≤ k < hi` of the store `s`, compared as `USize`s:
 the bisection `lowerBoundLoop` for the first entry not below `v`, then `r` if `r < hi` and its entry is `v`,
 and the sentinel `nx` otherwise. Neither dispatch nor allocation: it answers a `USize`, not an `Option`. The
-search of a segment (`CompressedPattern.Internal.searchSegment`) runs it on `sp[o] ≤ k < sp[o + 1]`, and the
+search of a segment (`Tensor.Offsets.Internal.searchSegment`) runs it on `sp[o] ≤ k < sp[o + 1]`, and the
 read `v[i]` of a sparse vector on `0 ≤ k < nnz`. -/
 @[inline] def searchSorted {ι : Type} [IndexInteger ι] (s : Store ι) (nx lo hi : USize)
     (hhi : hi.toNat ≤ size s) (v : USize) : USize :=

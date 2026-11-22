@@ -8,11 +8,11 @@ public import NumLean.Sparse.SparseVector.Pattern
 The theorems about `Sparse/SparseVector/Pattern.lean`, in the namespace `SparseVector.Lemmas.Pattern`. The
 `@[csimp]` lemma `union_eq_unionImpl` is kept in that file.
 
-* `val_getElem`: `p[k]` is the position `p.indices[k]`.
+* `val_getElem`: `p[k]` is the position `p.indices.table[k]`.
 * `ext_of_mem`: patterns with the same positions are equal (`nnz` included).
 * `mem_filter`, `nnz_filter` (the number of kept positions), `val_getElem_filter`: the positions of
   `Pattern.filter n keep`.
-* `mk?_eq_some`, `mk?_eq_none`: `Pattern.mk?` checks that the indices are sorted and bounded.
+* `mk?_eq_some`, `mk?_eq_none`: `Pattern.mk?` checks that the indices are bounded and sorted.
 * `mem_union`, `union_self`, `union_comm`, `mem_union_left`, `mem_union_right`: the positions of the union.
 * `getElem_lt_getElem_iff`, `getElem_injective`, `nnz_le`: the positions are ordered as their numbers, so a
   pattern of a vector of length `n` has at most `n` of them.
@@ -26,15 +26,15 @@ namespace SparseVector.Lemmas.Pattern
 
 variable {n : Nat}
 
-/-- `p[k]` is the position `p.indices[k]`, stated at the `Nat` index that `simp` normalises `p[k]` to. -/
+/-- `p[k]` is the position `p.indices.table[k]`, stated at the `Nat` index that `simp` normalises `p[k]` to. -/
 @[simp] theorem val_getElem (p : SparseVector.Pattern n) (k : Fin p.nnz) :
-    (p[k.1]'k.2).1 = p.indices[k] := rfl
+    (p[k.1]'k.2).1 = p.indices.table[k] := rfl
 
 /-- A pattern is determined by its set of positions (`nnz` included): a sorted array without
 duplicates is determined by its set. -/
 theorem ext_of_mem {p q : SparseVector.Pattern n} (h : ∀ v, v ∈ p ↔ v ∈ q) : p = q := by
-  obtain ⟨a, x, hs, hb⟩ := p
-  obtain ⟨b, y, hs', hb'⟩ := q
+  obtain ⟨a, ⟨x, hb⟩, hs⟩ := p
+  obtain ⟨b, ⟨y, hb'⟩, hs'⟩ := q
   obtain ⟨rfl, hxy⟩ := SparseVector.Internal.eq_of_mem hs hs' h
   cases eq_of_heq hxy
   rfl
@@ -51,17 +51,24 @@ theorem nnz_filter (keep : Fin n → Bool) :
 
 /-- The `k`-th position of `filter n keep` is the `k`-th kept position. -/
 theorem val_getElem_filter (keep : Fin n → Bool) (k : Fin (SparseVector.Pattern.filter n keep).nnz) :
-    (SparseVector.Pattern.filter n keep).indices[k] = (((List.finRange n).filter keep)[k.1]'k.2).1 :=
+    (SparseVector.Pattern.filter n keep).indices.table[k] = (((List.finRange n).filter keep)[k.1]'k.2).1 :=
   SparseVector.Internal.getElem_keptIndices n keep k
 
 theorem mk?_eq_some {k : Nat} (indices : IndexArray k) (hs : indices.Sorted 0 k)
     (hb : indices.Bounded n) :
-    SparseVector.Pattern.mk? (n := n) indices = some ⟨k, indices, hs, hb⟩ := by
-  simp only [SparseVector.Pattern.mk?, dite_eq_left (And.intro hs hb)]
+    SparseVector.Pattern.mk? (n := n) indices = some ⟨k, ⟨indices, hb⟩, hs⟩ := by
+  unfold SparseVector.Pattern.mk?
+  rw [Tensor.Lemmas.LookupMap.mk?_eq_some indices hb]
+  simp [hs]
 
 theorem mk?_eq_none {k : Nat} (indices : IndexArray k) (h : ¬ (indices.Sorted 0 k ∧ indices.Bounded n)) :
     SparseVector.Pattern.mk? (n := n) indices = none := by
-  simp only [SparseVector.Pattern.mk?, dite_eq_right h]
+  unfold SparseVector.Pattern.mk?
+  by_cases hb : indices.Bounded n
+  · have hs : ¬ indices.Sorted 0 k := fun hs => h ⟨hs, hb⟩
+    rw [Tensor.Lemmas.LookupMap.mk?_eq_some indices hb]
+    simp [hs]
+  · rw [Tensor.Lemmas.LookupMap.mk?_eq_none indices hb]
 
 /-- The positions of the union are those of the two patterns. -/
 theorem mem_union {p q : SparseVector.Pattern n} {v : Nat} : v ∈ p.union q ↔ v ∈ p ∨ v ∈ q := by
@@ -71,7 +78,8 @@ theorem mem_union {p q : SparseVector.Pattern n} {v : Nat} : v ∈ p.union q ↔
   · rintro ⟨h, hk⟩
     simpa using hk
   · intro h
-    have hv : v < n := h.elim (fun ⟨k, hk⟩ => hk ▸ p.bounded k) (fun ⟨k, hk⟩ => hk ▸ q.bounded k)
+    have hv : v < n :=
+      h.elim (fun ⟨k, hk⟩ => hk ▸ p.indices.bounded k) (fun ⟨k, hk⟩ => hk ▸ q.indices.bounded k)
     exact ⟨hv, by simpa using h⟩
 
 @[simp] theorem union_self (p : SparseVector.Pattern n) : p.union p = p :=

@@ -4,6 +4,7 @@ public import NumLean.Tensor.Indirect
 public import NumLean.Tensor.BasicLemmas
 public import NumLean.Tensor.ViewLemmas
 public import NumLean.Tensor.LookupLemmas
+public import NumLean.Tensor.Internal.Bucket.Formula
 public import NumLean.Scalar.Integers
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Storage.Internal.IndexArray.Raw
@@ -15,16 +16,31 @@ public import Mathlib.Data.Fin.Tuple.Sort
 The theorems about `Tensor/Indirect.lean`, in the namespace `NumLean.Tensor.Lemmas`:
 
 * `getElem_gather`: entry `i` of `gather xs map` is `xs[map.get i]`;
-* `getElem_gatherAt`, `gatherAt?_eq_some`, `gatherAt?_eq_none` (the checked form), `IndexArray.Lemmas.getElem_gather`, `IndexArray.Lemmas.Bounded.gather`: the gathers through and of an
-  index array; `getNat!_data_eq`: the entry of a `UInt64` tensor as a word of its data;
-* `offsetsValid_iff`, `offsetsValid?_eq_true`, and the segment lemmas of `Ragged` (`start_le_finish`,
+* `getElem_scatterAdd`: entry `i` of `dst.scatterAdd map src` is `dst[i] + ∑ k with map.get k = i, src[k]`;
+* `getNat!_data_eq`: the entry of a `UInt64` tensor as a word of its data;
+* `Offsets.getElem_positions`: entry `k` of `o.positions values so si bound h` is `o.segmentOf k * so + values[k] * si`;
+* `Ragged.mk?_eq_some`, `mk?_eq_none` and the segment lemmas of `Ragged` (`start_le_finish`,
   `finish_le_nValues`, `start_add_segmentLength`, `segment_data`, `segment_layout`,
-  `segment_layout_apply`, …);
-* `Bucketed.mk?_eq_some`, `mk?_eq_none`, `sourceMap_get`, `getElem_gather`, and
-  `bucket?_eq_none_of_key_out_of_range`;
-* `IndexArray.Lemmas.offsetsValid_ofBuffer_iff`: `OffsetsValid` of a wrapped 64-bit buffer;
-* `StableSortOf.eq_sort`, `StableSortOf.comp`; `getElem_countOffsets`, `offsetsValid_countOffsets`,
-  `getElem_countOffsets_last`, `lt_countOffsets_iff`, `countOffsets_le_and_lt_iff`.
+  `segment_layout_apply`); the lemmas of the offsets are in `Tensor/LookupLemmas.lean`;
+* `Ragged.getElem_segmentFold_add_eq_sum`: entry `s` of `xs.segmentFold 0 (· + ·)` is the sum of the values of segment `s`
+  (the segment sum), then `Ragged.getElem_segmentFold`: entry `s` of `segmentFold` is the fold of the segment, for every `X`;
+* `Ragged.getElem_segmentGatherDot`: entry `s` of `xs.segmentGatherDot map x` is the sum of
+  `xs.values[k] * x[map.get k]` over the positions of segment `s` (at a semiring), then
+  `Ragged.getElem_segmentGatherDot_eq_foldSegment`: it is the fold of the segment in increasing position from `0`, for
+  every `R` with `Zero`, `Add` and `Mul`;
+* `Ragged.getElem_scatterAddScaled`: entry `i` of `xs.scatterAddScaled map scale dst` is `dst[i]` plus the sum of the values
+  `xs.values[k]` scaled by the entry of `scale` of their segment, over the positions `k` with `map.get k = i`, then
+  `Ragged.getElem_scatterAddScaled_eq_foldl`: it is the fold over the segments, in increasing position from `dst[i]`, for
+  every `R` with `Add` and `Mul`;
+* `Ragged.getElem_segmentGatherRowsDot` and `Ragged.getElem_scatterAddScaledRows`: the entries `(s, l)` and `(i, l)` of the
+  row-block forms are the sums of the scalar forms at the column `l` (at a semiring, an additive commutative monoid with
+  `Mul`), then `Ragged.getElem_segmentGatherRowsDot_eq_foldSegment` and `Ragged.getElem_scatterAddScaledRows_eq_foldl`:
+  the folds, in the order of the scalar forms, for every `R`;
+* `Bucketed.mk?_eq_some`, `mk?_eq_none`, `sourceMap_get`, `stableSortOf_sourceMap`, `sourceMap_get_eq_sort`,
+  `getElem_gather`, and `bucket?_eq_none_iff`, `keys_of_bucket?_eq_some`;
+* `getElem_countOffsets`, `offsetsValid_countOffsets`,
+  `getElem_countOffsets_last`, `lt_countOffsets_iff`, `countOffsets_le_and_lt_iff`, and along a stable sort of the keys
+  (`StableSortOf`, `Tensor/Lookup.lean`) `lt_countOffsets_iff_of_sort`, `countOffsets_le_and_lt_iff_of_sort`.
 -/
 
 @[expose] public section
@@ -37,7 +53,7 @@ namespace NumLean.Tensor.Lemmas
 
 section Gather
 
-variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
+variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [HasDefaultFlatRepr K Ks] [TensorType Ks]
 
@@ -57,12 +73,31 @@ theorem getElem_gather {m n : Nat} (xs : X^[n]) (map : LookupMap m n) (i : Fin m
 
 end Gather
 
-/-! ## Gathering through an index array -/
+/-! ## Scatter-add through a lookup map -/
 
-section GatherAt
+section Scatter
 
-/-- The entry `i` of a `UInt64` tensor is the word `i` of its data, read by `Buffer.getNat!` as `LookupMap`
-and `Bucketed` read their tables. -/
+variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat}
+  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+
+/-- At a commutative monoid, entry `i` of `dst.scatterAdd map src` is `dst[i]` plus the sum of the entries of `src`
+that the map sends to `i`. The order in which the run-time loop adds them (table order, the accumulator on the left,
+`Tensor.Internal.getElem_scatterAdd`) does not show here. -/
+theorem getElem_scatterAdd [AddCommMonoid X] {m n : Nat} (dst : X^[n]) (map : LookupMap m n) (src : X^[m])
+    (i : Fin n) :
+    (dst.scatterAdd map src)[i] = dst[i] + ∑ k : Fin m with map.get k = i, src[k] := by
+  rw [scatterAdd, Internal.getElem_scatterAdd, Finset.sum_filter, ← Fin.foldl_add_eq_add_sum]
+  congr 1
+  funext acc k
+  split_ifs <;> simp
+
+end Scatter
+
+/-! ## Words of a tensor of `UInt64` -/
+
+section Words
+
+/-- The entry `i` of a `UInt64` tensor is the word `i` of its data, read by `Buffer.getNat!`. -/
 theorem getNat!_data_eq {n : Nat} (t : UInt64^[n]) (i : Fin n) :
     t.data.getNat! i = t[i].toNat := by
   rw [getElem_eq_get]
@@ -73,120 +108,264 @@ theorem getNat!_data_eq {n : Nat} (t : UInt64^[n]) (i : Fin n) :
   simp [ArrayType.get, Tensor.offset]
   rfl
 
-variable {X : Type} {Ks : Type} {K : Type} {nX n m : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
-  [HasFlatRepr X Ks nX]
+end Words
 
-@[simp] theorem getElem_gatherAt [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
-    (idx : IndexArray m) (h : idx.Bounded n) (k : Fin m) :
-    (xs.gatherAt idx h)[k] = xs[(⟨idx[k], h k⟩ : Fin n)] := by
-  unfold gatherAt
-  exact Internal.getElem_gatherAt xs idx h k
+/-! ## The positions of offsets -/
 
-/-- `gatherAt?` is `some (gatherAt xs idx h)` when the entries of `idx` are below `n`. -/
-theorem gatherAt?_eq_some [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
-    (idx : IndexArray m) (h : idx.Bounded n) : xs.gatherAt? idx = some (xs.gatherAt idx h) := by
-  simp [gatherAt?, h]
-
-/-- `gatherAt?` is `none` when some entry of `idx` is not below `n`. -/
-theorem gatherAt?_eq_none [HasDefaultFlatRepr K Ks] [TensorType Ks] (xs : X^[n])
-    (idx : IndexArray m) (h : ¬ idx.Bounded n) : xs.gatherAt? idx = none := by
-  simp [gatherAt?, h]
-
-/-- Entry `i` of `gather` is the entry of `x` at the position that `map` holds at `i`. -/
-@[simp] theorem _root_.NumLean.IndexArray.Lemmas.getElem_gather (x : IndexArray n) (map : Tensor.LookupMap m n)
-    (i : Fin m) : (x.gather map)[i] = x[map.get i] := by
-  unfold IndexArray.gather
-  exact IndexArray.Internal.getElem_gather x map i
-
-/-- A bound of `x` is a bound of its gather. -/
-theorem _root_.NumLean.IndexArray.Lemmas.Bounded.gather {b : Nat} {x : IndexArray n} (h : x.Bounded b)
-    (map : Tensor.LookupMap m n) : (x.gather map).Bounded b := fun i => by
-  rw [IndexArray.Lemmas.getElem_gather]
-  exact h _
-
-end GatherAt
+/-- Entry `k` of `o.positions values so si bound h` is `o.segmentOf k * so + values[k] * si`. -/
+theorem Offsets.getElem_positions {nSegments nValues : Nat} (o : Offsets nSegments nValues)
+    (values : IndexArray nValues) (so si bound : Nat)
+    (h : ∀ k : Fin nValues, (o.segmentOf k).1 * so + values[k] * si < bound) (k : Fin nValues) :
+    (o.positions values so si bound h)[k] = (o.segmentOf k).1 * so + values[k] * si :=
+  Offsets.Internal.getElem_positions o values so si bound h k
 
 /-! ## Ragged tensors -/
 
 section Ragged
 
-theorem offsetsValid?_eq_true (nValues : Nat) (offsets : Buffer UInt64) :
-    offsetsValid? nValues offsets = true ↔ OffsetsValid nValues offsets := by
-  simp [offsetsValid?]
-
 namespace Ragged
 
 open NumLean.Tensor.Ragged
 
-variable {X : Type u} {nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
+variable {X : Type u} {nSegments nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
 
+/-- Valid offsets whose last entry is `nValues` are accepted. -/
 @[simp]
-theorem mk?_eq_some (values : X^[nValues]) (offsets : Buffer UInt64)
-    (h : OffsetsValid nValues offsets) :
-    mk? values offsets = some { values, offsets, valid := h } := by
-  simp only [mk?, dite_eq_left h]
+theorem mk?_eq_some (values : X^[nValues]) (offsets : IndexArray (nSegments + 1))
+    (h : offsets.OffsetsValid nValues) (hl : offsets[nSegments] = nValues) :
+    mk? values offsets = some { values, offsets := ⟨offsets, h, hl⟩ } := by
+  simp [mk?, Offsets.mk?_eq_some offsets h hl]
 
-@[simp]
-theorem mk?_eq_none (values : X^[nValues]) (offsets : Buffer UInt64)
-    (h : ¬ OffsetsValid nValues offsets) : mk? values offsets = none := by
-  simp only [mk?, dite_eq_right h]
+/-- Offsets that are not valid, or whose last entry is not `nValues`, are rejected. -/
+theorem mk?_eq_none (values : X^[nValues]) (offsets : IndexArray (nSegments + 1))
+    (h : ¬ (offsets.OffsetsValid nValues ∧ offsets[nSegments] = nValues)) : mk? values offsets = none := by
+  simp [mk?, Offsets.mk?_eq_none offsets h]
 
-end Ragged
-
-namespace Ragged
-
-open NumLean.Tensor.Ragged
-
-variable {X : Type u} {nValues : Nat} {Ks : Type v} {K : Type w} {nX : Nat}
-  [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
-
-@[simp]
-theorem start_eq_offset (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
-    xs.start i = xs.offsets.getNat! i.1 := rfl
-
-@[simp]
-theorem finish_eq_offset (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
-    xs.finish i = xs.offsets.getNat! (i.1 + 1) := rfl
-
-theorem offsets_nonempty (xs : Ragged X nValues) : 0 < xs.offsets.size :=
-  xs.valid.size_pos
-
-theorem offset_zero (xs : Ragged X nValues) : xs.offsets.getNat! 0 = 0 :=
-  xs.valid.getNat!_zero
-
-theorem start_le_finish (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
+theorem start_le_finish (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
     xs.start i ≤ xs.finish i :=
-  xs.valid.getNat!_le_getNat! i
+  Offsets.start_le_finish xs.offsets i
 
-theorem finish_le_nValues (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
+theorem finish_le_nValues (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
     xs.finish i ≤ nValues :=
-  xs.valid.getNat!_le ⟨i.1 + 1, by have := i.2; change i.1 < xs.offsets.size - 1 at this; omega⟩
+  Offsets.finish_le xs.offsets i
 
-theorem start_add_segmentLength (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
+theorem start_add_segmentLength (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
     xs.start i + xs.segmentLength i = xs.finish i :=
   Nat.add_sub_of_le (start_le_finish xs i)
 
 @[simp]
-theorem segment_data (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
+theorem segment_data (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
     (xs.segment i).data = xs.values := rfl
 
 /-- The layout of a segment is precisely its CSR half-open interval. -/
-theorem segment_layout (xs : Ragged X nValues) (i : Fin xs.segmentCount) :
+theorem segment_layout (xs : Ragged X nSegments nValues) (i : Fin nSegments) :
     (xs.segment i).layout =
-      Layout.contiguous1D (xs.start i) (start_add_segmentLength_le xs i) := rfl
+      Layout.contiguous1D (xs.start i) (Lemmas.Offsets.start_add_segmentLength_le xs.offsets i) := rfl
 
 /-- Evaluating a segment layout selects the corresponding packed payload index. -/
-theorem segment_layout_apply (xs : Ragged X nValues) (i : Fin xs.segmentCount)
+theorem segment_layout_apply (xs : Ragged X nSegments nValues) (i : Fin nSegments)
     (j : Fin (xs.segmentLength i)) :
-    (xs.segment i).layout h(j.1) = h((xs.segmentIndex i j).1) := by
-  simp [Ragged.segment, Ragged.segmentIndex, FinHTupleMap.Lemmas.eval_contiguous1D]
+    (xs.segment i).layout h(j.1) = h((xs.offsets.segmentIndex i j).1) := by
+  exact FinHTupleMap.Lemmas.eval_contiguous1D (len := xs.segmentLength i) (xs.start i)
+    (Lemmas.Offsets.start_add_segmentLength_le xs.offsets i) h(j.1)
+
+/-- **The segment sum.** Entry `s` of `xs.segmentFold 0 (· + ·)` is the sum of the values of segment `s`, the values
+`xs.values[k]` at the positions `k` with `xs.offsets.segmentOf k = s`. -/
+theorem getElem_segmentFold_add_eq_sum [AddCommMonoid X]
+    (xs : Ragged X nSegments nValues) (s : Fin nSegments) :
+    (xs.segmentFold (Ys := Ks) (0 : X) (· + ·))[s] = ∑ k : Fin nValues with xs.offsets.segmentOf k = s, xs.values[k] :=
+  (Tensor.Lemmas.getElem_ofFn _ s).trans (Offsets.foldSegment_add_eq_sum xs.offsets s fun k => xs.values[k])
+
+/-- Entry `s` of `segmentFold` is the fold over the values of segment `s`, in stored order. -/
+theorem getElem_segmentFold {Y : Type y} {Ys : Type v'} {L : Type w'} {nY : Nat}
+    [HasDefaultFlatRepr Y Ys] [ArrayType Ys L] [HasFlatRepr Y Ys nY]
+    (xs : Ragged X nSegments nValues) (init : Y) (f : Y → X → Y) (s : Fin nSegments) :
+    (xs.segmentFold init f)[s] = xs.offsets.foldSegment s init fun acc k => f acc xs.values[k] :=
+  Tensor.Lemmas.getElem_ofFn _ s
+
+section SegmentGatherDot
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {n : Nat}
+
+/-- **The segment sum of the gathered operand.** Entry `s` of `xs.segmentGatherDot map x` is the sum, over the
+positions `k` of segment `s`, of the value `xs.values[k]` times the entry `x[map.get k]` of the operand gathered
+through `map`. -/
+theorem getElem_segmentGatherDot [NonUnitalNonAssocSemiring R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (x : R^[n]) (s : Fin nSegments) :
+    (xs.segmentGatherDot map x)[s] =
+      ∑ k : Fin nValues with xs.offsets.segmentOf k = s, xs.values[k] * x[map.get k] := by
+  rw [segmentGatherDot, Ragged.Internal.getElem_segmentGatherDot]
+  exact Offsets.foldSegment_add_eq_sum xs.offsets s fun k => xs.values[k] * x[map.get k]
+
+/-- Entry `s` of `segmentGatherDot` is the fold over the positions of segment `s`, in increasing position from `0`,
+the value on the left: the order of its additions, for every `R` (floats included). -/
+theorem getElem_segmentGatherDot_eq_foldSegment [Zero R] [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (x : R^[n]) (s : Fin nSegments) :
+    (xs.segmentGatherDot map x)[s] =
+      xs.offsets.foldSegment s 0 fun acc k => acc + xs.values[k] * x[map.get k] :=
+  Ragged.Internal.getElem_segmentGatherDot xs.offsets xs.values map x s
+
+end SegmentGatherDot
+
+section ScatterAddScaled
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {n : Nat}
+
+/-- **The scatter-add of the scaled values.** Entry `i` of `xs.scatterAddScaled map scale dst` is `dst[i]` plus the sum of
+the values `xs.values[k]`, each scaled by the entry `scale[s]` of its segment `s = xs.offsets.segmentOf k`, over the
+positions `k` that `map` sends to `i`: the form of `Tensor.Lemmas.getElem_scatterAdd`. -/
+theorem getElem_scatterAddScaled [AddCommMonoid R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (scale : R^[nSegments]) (dst : R^[n]) (i : Fin n) :
+    (xs.scatterAddScaled map scale dst)[i] =
+      dst[i] + ∑ k : Fin nValues with map.get k = i, xs.values[k] * scale[xs.offsets.segmentOf k] := by
+  rw [scatterAddScaled, Ragged.Internal.getElem_scatterAddScaled]
+  -- every segment adds the sum of its terms: `h s k` is the term of the position `k` in the segment `s`
+  let h : Fin nSegments → Fin nValues → R := fun s k =>
+    if map.get k = i then xs.values[k] * scale[s] else 0
+  have hseg : ∀ (s : Fin nSegments) (acc : R),
+      xs.offsets.foldSegment s acc (fun acc' k => if map.get k = i then acc' + xs.values[k] * scale[s] else acc') =
+        acc + ∑ k : Fin nValues with xs.offsets.segmentOf k = s, h s k := fun s acc => by
+    rw [← Offsets.foldSegment_add_eq_add_sum xs.offsets s acc (h s)]
+    congr 1
+    funext acc' k
+    simp only [h]
+    split_ifs <;> simp
+  simp_rw [hseg]
+  rw [Fin.foldl_add_eq_add_sum nSegments dst[i] fun s => ∑ k : Fin nValues with xs.offsets.segmentOf k = s, h s k]
+  congr 1
+  -- regroup the sum over the segments and their positions into the sum over the positions
+  rw [Finset.sum_filter]
+  calc ∑ s : Fin nSegments, ∑ k : Fin nValues with xs.offsets.segmentOf k = s, h s k
+      = ∑ s : Fin nSegments, ∑ k : Fin nValues with xs.offsets.segmentOf k = s,
+          h (xs.offsets.segmentOf k) k :=
+        Finset.sum_congr rfl fun s _ => Finset.sum_congr rfl fun k hk => by
+          rw [(Finset.mem_filter.1 hk).2]
+    _ = ∑ k : Fin nValues, h (xs.offsets.segmentOf k) k :=
+        Finset.sum_fiberwise Finset.univ xs.offsets.segmentOf fun k => h (xs.offsets.segmentOf k) k
+    _ = _ := Finset.sum_congr rfl fun k _ => rfl
+
+/-- Entry `i` of `scatterAddScaled` is the fold over the segments `s`, each of `foldSegment s`, of the additions of
+`xs.values[k] * scale[s]` at the positions `k` with `map.get k = i`, in increasing position, from `dst[i]`, the value on
+the left: the order of its additions, for every `R` (floats included). -/
+theorem getElem_scatterAddScaled_eq_foldl [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (scale : R^[nSegments]) (dst : R^[n]) (i : Fin n) :
+    (xs.scatterAddScaled map scale dst)[i] =
+      Fin.foldl nSegments (fun acc s => xs.offsets.foldSegment s acc fun acc' k =>
+        if map.get k = i then acc' + xs.values[k] * scale[s] else acc') dst[i] :=
+  Ragged.Internal.getElem_scatterAddScaled xs.offsets xs.values map scale dst i
+
+end ScatterAddScaled
+
+section Rows
+
+variable {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {n w : Nat}
+
+/-- The entry of a matrix read flat: `x` reindexed to `Fin (a * m)` has at `a' * m + l` the entry `(a', l)`. -/
+private theorem getElem_reindex_flat {X : Type} {Xs : Type} {K : Type} {nX : Nat} {a m : Nat}
+    [HasDefaultFlatRepr X Xs] [ArrayType Xs K] [HasFlatRepr X Xs nX] (x : X^[a, m]) (a' : Fin a) (l : Fin m) :
+    (x.reindex (J := Fin (a * m)) rfl)[(⟨a'.1 * m + l.1, Nat.mul_add_lt_mul_of_lt_of_lt_right a'.2 l.2⟩ :
+      Fin (a * m))] = x[a', l] := by
+  rw [Tensor.Lemmas.getElem_reindex_to_fin]
+  have hf := IndexType.fromFin_toFin ((a', l) : Fin a × Fin m)
+  rw [IndexType.toFin_pair] at hf
+  exact congrArg (fun z => x[z]) hf
+
+/-- The entry `(s, l)` of `segmentGatherRowsDot` is the fold of the segment `s` at the column `l`: the dispatch states it on
+flat positions, here on the entries of the dense operand. -/
+private theorem entry_segmentGatherRowsDot [Zero R] [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (B : R^[n, w]) (s : Fin nSegments) (l : Fin w) :
+    (xs.segmentGatherRowsDot map B)[s, l] =
+      xs.offsets.foldSegment s 0 fun acc k => acc + xs.values[k] * B[map.get k, l] := by
+  rw [segmentGatherRowsDot, Tensor.Lemmas.getElem_reindex_of_fin]
+  have hs : (IndexType.toFin (s, l) : Fin (nSegments * w)) =
+      ⟨s.1 * w + l.1, Nat.mul_add_lt_mul_of_lt_of_lt_right s.2 l.2⟩ := IndexType.toFin_pair s l
+  rw [hs, Ragged.Internal.getElem_segmentGatherRowsDot]
+  simp only [getElem_reindex_flat]
+
+/-- The entry `(i, l)` of `scatterAddScaledRows` is the fold at the column `l`, on the entries of the dense operands. -/
+private theorem entry_scatterAddScaledRows [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (scale : R^[nSegments, w]) (dst : R^[n, w]) (i : Fin n) (l : Fin w) :
+    (xs.scatterAddScaledRows map scale dst)[i, l] =
+      Fin.foldl nSegments (fun acc s => xs.offsets.foldSegment s acc fun acc' k =>
+        if map.get k = i then acc' + xs.values[k] * scale[s, l] else acc') (dst[i, l]) := by
+  rw [scatterAddScaledRows, Tensor.Lemmas.getElem_reindex_of_fin]
+  have hs : (IndexType.toFin (i, l) : Fin (n * w)) =
+      ⟨i.1 * w + l.1, Nat.mul_add_lt_mul_of_lt_of_lt_right i.2 l.2⟩ := IndexType.toFin_pair i l
+  rw [hs, Ragged.Internal.getElem_scatterAddScaledRows]
+  simp only [getElem_reindex_flat]
+
+/-- **The segment sum of the gathered rows.** Entry `(s, l)` of `xs.segmentGatherRowsDot map B` is the sum, over the
+positions `k` of segment `s`, of the value `xs.values[k]` times the entry `B[map.get k, l]` of the row of `B` that `map`
+gathers: the scalar form at the column `l`. -/
+theorem getElem_segmentGatherRowsDot [NonUnitalNonAssocSemiring R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (B : R^[n, w]) (s : Fin nSegments) (l : Fin w) :
+    (xs.segmentGatherRowsDot map B)[s, l] =
+      ∑ k : Fin nValues with xs.offsets.segmentOf k = s, xs.values[k] * B[map.get k, l] := by
+  rw [entry_segmentGatherRowsDot]
+  exact Offsets.foldSegment_add_eq_sum xs.offsets s fun k => xs.values[k] * B[map.get k, l]
+
+/-- **The scatter-add of the scaled rows.** Entry `(i, l)` of `xs.scatterAddScaledRows map scale dst` is `dst[i, l]` plus
+the sum of the values `xs.values[k]`, each scaled by the entry `scale[s, l]` of its segment `s = xs.offsets.segmentOf k`,
+over the positions `k` that `map` sends to `i`: the scalar form at the column `l`. -/
+theorem getElem_scatterAddScaledRows [AddCommMonoid R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (scale : R^[nSegments, w]) (dst : R^[n, w]) (i : Fin n) (l : Fin w) :
+    (xs.scatterAddScaledRows map scale dst)[i, l] =
+      dst[i, l] + ∑ k : Fin nValues with map.get k = i,
+        xs.values[k] * scale[xs.offsets.segmentOf k, l] := by
+  rw [entry_scatterAddScaledRows]
+  -- every segment adds the sum of its terms: `h s k` is the term of the position `k` in the segment `s`
+  let h : Fin nSegments → Fin nValues → R := fun s k =>
+    if map.get k = i then xs.values[k] * scale[s, l] else 0
+  have hseg : ∀ (s : Fin nSegments) (acc : R),
+      xs.offsets.foldSegment s acc (fun acc' k =>
+          if map.get k = i then acc' + xs.values[k] * scale[s, l] else acc') =
+        acc + ∑ k : Fin nValues with xs.offsets.segmentOf k = s, h s k := fun s acc => by
+    rw [← Offsets.foldSegment_add_eq_add_sum xs.offsets s acc (h s)]
+    congr 1
+    funext acc' k
+    simp only [h]
+    split_ifs <;> simp
+  simp_rw [hseg]
+  rw [Fin.foldl_add_eq_add_sum nSegments (dst[i, l])
+    fun s => ∑ k : Fin nValues with xs.offsets.segmentOf k = s, h s k]
+  congr 1
+  -- regroup the sum over the segments and their positions into the sum over the positions
+  rw [Finset.sum_filter]
+  calc ∑ s : Fin nSegments, ∑ k : Fin nValues with xs.offsets.segmentOf k = s, h s k
+      = ∑ s : Fin nSegments, ∑ k : Fin nValues with xs.offsets.segmentOf k = s,
+          h (xs.offsets.segmentOf k) k :=
+        Finset.sum_congr rfl fun s _ => Finset.sum_congr rfl fun k hk => by
+          rw [(Finset.mem_filter.1 hk).2]
+    _ = ∑ k : Fin nValues, h (xs.offsets.segmentOf k) k :=
+        Finset.sum_fiberwise Finset.univ xs.offsets.segmentOf fun k => h (xs.offsets.segmentOf k) k
+    _ = _ := Finset.sum_congr rfl fun k _ => rfl
+
+/-- Entry `(s, l)` of `segmentGatherRowsDot` is the fold over the positions of segment `s`, in increasing position from
+`0`, the value on the left: the order of its additions, for every `R` (floats included). -/
+theorem getElem_segmentGatherRowsDot_eq_foldSegment [Zero R] [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (B : R^[n, w]) (s : Fin nSegments) (l : Fin w) :
+    (xs.segmentGatherRowsDot map B)[s, l] =
+      xs.offsets.foldSegment s 0 fun acc k => acc + xs.values[k] * B[map.get k, l] :=
+  entry_segmentGatherRowsDot xs map B s l
+
+/-- Entry `(i, l)` of `scatterAddScaledRows` is the fold over the segments `s`, each of `foldSegment s`, of the additions of
+`xs.values[k] * scale[s, l]` at the positions `k` with `map.get k = i`, in increasing position, from `dst[i, l]`, the value
+on the left: the order of its additions, for every `R` (floats included). -/
+theorem getElem_scatterAddScaledRows_eq_foldl [Add R] [Mul R] (xs : Ragged R nSegments nValues)
+    (map : LookupMap nValues n) (scale : R^[nSegments, w]) (dst : R^[n, w]) (i : Fin n) (l : Fin w) :
+    (xs.scatterAddScaledRows map scale dst)[i, l] =
+      Fin.foldl nSegments (fun acc s => xs.offsets.foldSegment s acc fun acc' k =>
+        if map.get k = i then acc' + xs.values[k] * scale[s, l] else acc') (dst[i, l]) :=
+  entry_scatterAddScaledRows xs map scale dst i l
+
+end Rows
 
 end Ragged
 
 end Ragged
 
-/-! ## Stable bucketing of packed keys -/
+/-! ## Stable bucketing -/
 
 section Bucket
 
@@ -194,131 +373,73 @@ namespace Bucketed
 
 open NumLean.Tensor.Bucketed
 
+variable {nBuckets n : Nat}
+
+/-- Tables whose offsets are valid and that satisfy the certificate are accepted. -/
 @[simp]
-theorem mk?_eq_some (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64)
-    (h : Certificate nBuckets n keys permutation inverse offsets) :
-    mk? nBuckets n keys permutation inverse offsets =
+theorem mk?_eq_some (keys permutation inverse : IndexArray n) (offsets : Offsets nBuckets n)
+    (h : Certificate keys permutation inverse offsets) :
+    mk? nBuckets keys permutation inverse offsets.table =
       some { keys, permutation, inverse, offsets, valid := h } := by
-  simp [mk?, h]
+  unfold mk?
+  rw [Offsets.mk?_eq_some offsets.table offsets.valid offsets.getElem_last]
+  simp [h]
 
+/-- Tables that are not the tables of any certified offsets with this table are rejected. -/
+theorem mk?_eq_none (keys permutation inverse : IndexArray n) (offsets : IndexArray (nBuckets + 1))
+    (h : ¬ ∃ o : Offsets nBuckets n, o.table = offsets ∧ Certificate keys permutation inverse o) :
+    mk? nBuckets keys permutation inverse offsets = none := by
+  unfold mk?
+  split
+  · rename_i o ho
+    have hot : o.table = offsets := by
+      unfold Offsets.mk? at ho
+      split_ifs at ho
+      cases ho
+      rfl
+    have hn : ¬ Certificate keys permutation inverse o := fun hc => h ⟨o, hot, hc⟩
+    simp [hn]
+  · rfl
+
+/-- The source position at the sorted position `p` is entry `p` of the permutation. -/
 @[simp]
-theorem mk?_eq_none (nBuckets n : Nat) (keys permutation inverse offsets : Buffer UInt64)
-    (h : ¬ Certificate nBuckets n keys permutation inverse offsets) :
-    mk? nBuckets n keys permutation inverse offsets = none := by
-  simp [mk?, h]
+theorem sourceMap_get (bucketed : Bucketed nBuckets n) (p : Fin n) :
+    (bucketed.sourceMap.get p).1 = bucketed.permutation[p] := rfl
 
-@[simp]
-theorem sourceMap_get (bucketed : Bucketed nBuckets n) (i : Fin n) :
-    (bucketed.sourceMap.get i).1 = sourceAt bucketed.permutation i := rfl
+/-- The source map is a stable sort of the keys. -/
+theorem stableSortOf_sourceMap (bucketed : Bucketed nBuckets n) :
+    StableSortOf (fun i => bucketed.keys[i]) bucketed.sourceMap.get :=
+  bucketed.valid.stableSortOf
 
-variable {X : Type} {Ks : Type} {K : Type} {nX : Nat}
+/-- The source map is Mathlib's `Tuple.sort` of the keys. -/
+theorem sourceMap_get_eq_sort (bucketed : Bucketed nBuckets n) (p : Fin n) :
+    bucketed.sourceMap.get p = Tuple.sort (fun i => bucketed.keys[i]) p :=
+  StableSortOf.eq_sort (stableSortOf_sourceMap bucketed) p
+
+variable {X : Type u} {Ks : Type} {K : Type} {nX : Nat}
   [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
   [HasDefaultFlatRepr K Ks] [TensorType Ks]
 
-/-- Reading a gathered bucket position reads its packed permutation source. -/
-theorem getElem_gather (bucketed : Bucketed nBuckets n) (xs : X^[n]) (i : Fin n) :
-    (bucketed.gather xs)[i] = xs[bucketed.sourceMap.get i] :=
-  Tensor.Lemmas.getElem_gather xs bucketed.sourceMap i
+/-- Entry `p` of the gathered values is the value at the source position of the sorted position `p`. -/
+theorem getElem_gather (bucketed : Bucketed nBuckets n) (xs : X^[n]) (p : Fin n) :
+    (bucketed.gather xs)[p] = xs[bucketed.sourceMap.get p] :=
+  Tensor.Lemmas.getElem_gather xs bucketed.sourceMap p
 
 end Bucketed
 
-/-- A source key outside the requested bucket range makes `bucket?` reject the input. -/
-theorem bucket?_eq_none_of_key_out_of_range (nBuckets : Nat) (keys : Buffer UInt64)
-    (i : Fin keys.size) (h : nBuckets ≤ keys.getNat! i) :
-    bucket? nBuckets keys = none := by
+/-- `bucket?` rejects the keys exactly when one of them is not below `nBuckets`. -/
+theorem bucket?_eq_none_iff {n : Nat} (nBuckets : Nat) (keys : IndexArray n) :
+    bucket? nBuckets keys = none ↔ ¬ keys.Bounded nBuckets := by
   unfold bucket?
-  split
-  · next hRange =>
-    exact False.elim ((Nat.not_lt_of_ge h) (hRange i))
-  · rfl
+  split <;> simp_all
 
-/-- `OffsetsValid` of a wrapped 64-bit buffer is `Tensor.OffsetsValid` of the buffer. -/
-theorem _root_.NumLean.IndexArray.Lemmas.offsetsValid_ofBuffer_iff {n : Nat} (b : Buffer UInt64) (h : b.size = n)
-    (nValues : Nat) :
-    (IndexArray.ofBuffer b h).OffsetsValid nValues ↔ Tensor.OffsetsValid nValues b := by
-  subst h
-  have e (i : Nat) (hi : i < b.size) : b.getNat! i = (IndexArray.ofBuffer b rfl)[i] :=
-    IndexArray.Lemmas.getNat!_eq_getElem b rfl ⟨i, hi⟩
-  constructor
-  · intro v
-    refine ⟨v.size_pos, ?_, fun i => ?_, fun i => ?_⟩
-    · rw [e 0 v.size_pos]; exact v.getElem_zero
-    · rw [e i (by omega), e (i + 1) (by omega)]
-      exact v.getElem_le_getElem_succ i (by omega)
-    · rw [e i i.2]; exact v.getElem_le i
-  · intro v
-    refine ⟨v.size_pos, ?_, fun i hi => ?_, fun i => ?_⟩
-    · have := v.getNat!_zero
-      rwa [e 0 v.size_pos] at this
-    · have := v.getNat!_le_getNat! ⟨i, by omega⟩
-      rwa [e i (by omega), e (i + 1) (by omega)] at this
-    · have := v.getNat!_le i
-      rwa [e i i.2] at this
-
-/-! ### The specification of a sort permutation -/
-
-namespace StableSortOf
-
-variable {n : Nat} {key key' : Fin n → Nat} {σ : Fin n → Fin n}
-
-theorem surjective (h : StableSortOf key σ) : Function.Surjective σ :=
-  Finite.injective_iff_surjective.1 h.injective
-
-theorem bijective (h : StableSortOf key σ) : Function.Bijective σ :=
-  ⟨h.injective, surjective h⟩
-
-theorem congr (h : StableSortOf key σ) (hk : ∀ i, key i = key' i) : StableSortOf key' σ where
-  injective := h.injective
-  monotone p q hpq := by simpa [← hk] using h.monotone p q hpq
-  stable p q hpq he := h.stable p q hpq (by simpa [hk] using he)
-
-/-- A stable sort permutation is Mathlib's `Tuple.sort`. -/
-theorem eq_sort (h : StableSortOf key σ) (p : Fin n) : σ p = Tuple.sort key p := by
-  have h' := (Tuple.eq_sort_iff (f := key) (σ := Equiv.ofBijective σ (bijective h))).2
-    ⟨fun p q hpq => h.monotone p q hpq, fun p q hpq he => by
-      rcases hpq.eq_or_lt with rfl | hlt
-      · exact le_rfl
-      · exact (h.stable p q hlt he).le⟩
-  exact congrArg (fun e : Equiv.Perm (Fin n) => e p) h'
-
-/-- The key `d * M + low` with `low < M` is strictly monotone in `d`. -/
-private theorem key_lt_of_lt {d d' M low low' : Nat} (hd : d < d') (hl : low < M) :
-    d * M + low < d' * M + low' := by
-  have : (d + 1) * M ≤ d' * M := Nat.mul_le_mul_right M hd
-  rw [Nat.add_mul, Nat.one_mul] at this
-  omega
-
-/-- The step of the LSD radix sort: `σ` sorts by the lower key `low`, and `τ` sorts stably the digits
-`d` read along `σ`, so that `σ ∘ τ` sorts by `d * M + low`. -/
-theorem comp {low d : Fin n → Nat} {M : Nat} {σ τ : Fin n → Fin n} (hσ : StableSortOf low σ)
-    (hτ : StableSortOf (fun p => d (σ p)) τ) (hlow : ∀ k, low k < M) :
-    StableSortOf (fun k => d k * M + low k) (σ ∘ τ) where
-  injective := hσ.injective.comp hτ.injective
-  monotone p q hpq := by
-    simp only [Function.comp]
-    rcases hpq.eq_or_lt with rfl | hlt
-    · exact le_rfl
-    · have hd := hτ.monotone p q hlt.le
-      rcases hd.eq_or_lt with he | hd
-      · have := hτ.stable p q hlt he
-        have := hσ.monotone _ _ this.le
-        rw [he]
-        exact Nat.add_le_add_left this _
-      · exact (key_lt_of_lt hd (hlow _)).le
-  stable p q hpq he := by
-    simp only [Function.comp] at he ⊢
-    have hM : 0 < M := Nat.lt_of_le_of_lt (Nat.zero_le _) (hlow (σ (τ p)))
-    have key : ∀ k, (d k * M + low k) / M = d k ∧ (d k * M + low k) % M = low k := fun k =>
-      (Nat.div_mod_unique hM).2 ⟨by rw [Nat.mul_comm M, Nat.add_comm], hlow k⟩
-    have e1 := key (σ (τ p))
-    have e2 := key (σ (τ q))
-    rw [he] at e1
-    obtain ⟨hd, hl⟩ : d (σ (τ p)) = d (σ (τ q)) ∧ low (σ (τ p)) = low (σ (τ q)) :=
-      ⟨e1.1.symm.trans e2.1, e1.2.symm.trans e2.2⟩
-    have hτpq := hτ.stable p q hpq hd
-    exact hσ.stable _ _ hτpq hl
-
-end StableSortOf
+/-- The keys of the result of `bucket?` are its input. -/
+theorem keys_of_bucket?_eq_some {n nBuckets : Nat} {keys : IndexArray n} {bucketed : Bucketed nBuckets n}
+    (h : bucket? nBuckets keys = some bucketed) : bucketed.keys = keys := by
+  unfold bucket? at h
+  split at h
+  · cases h; rfl
+  · cases h
 
 /-! ### The counting step on an index array -/
 
@@ -359,6 +480,22 @@ theorem countOffsets_le_and_lt_iff (hm : Monotone fun k : Fin n => keys[k]) (s :
       keys[k] = s.1 := by
   unfold countOffsets
   exact Internal.countOffsets_le_and_lt_iff h hm s k
+
+variable {σ : Fin n → Fin n}
+
+/-- Along a stable sort of the keys, the sorted positions below the offset `t` are those whose key is below `t`. -/
+theorem lt_countOffsets_iff_of_sort (hσ : StableSortOf (fun k => keys[k]) σ) (t : Fin (nBuckets + 1))
+    (p : Fin n) : p.1 < (countOffsets nBuckets keys h)[t] ↔ keys[σ p] < t.1 := by
+  unfold countOffsets
+  exact Internal.lt_countOffsets_iff_of_sort h hσ t p
+
+/-- Along a stable sort of the keys, the segment `s` of the offsets is the sorted positions whose key is `s`. -/
+theorem countOffsets_le_and_lt_iff_of_sort (hσ : StableSortOf (fun k => keys[k]) σ) (s : Fin nBuckets)
+    (p : Fin n) :
+    (countOffsets nBuckets keys h)[s.castSucc] ≤ p.1 ∧ p.1 < (countOffsets nBuckets keys h)[s.succ] ↔
+      keys[σ p] = s.1 := by
+  unfold countOffsets
+  exact Internal.countOffsets_le_and_lt_iff_of_sort h hσ s p
 
 end CountOffsets
 

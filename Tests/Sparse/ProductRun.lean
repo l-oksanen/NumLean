@@ -41,11 +41,11 @@ def checkShape (nI nJ nL seed keep : Nat) : IO Unit := do
   let x : Tensor Float64 (Fin nJ) := denseVector nJ (seed + 1)
   let y : Tensor Float64 (Fin nI) := denseVector nI (seed + 2)
   let B : Tensor Float64 (Fin nJ × Fin nL) := Tensor.ofFn fun (j, l) => smallInt (seed + 3) (j.1 * 5 + l.1)
-  let R : CsrMatrix Float64 (Fin nI) (Fin nJ) := CsrMatrix.ofDense D
-  let C : CscMatrix Float64 (Fin nI) (Fin nJ) := CscMatrix.ofDense D
-  let dx := CsrMatrix.toDense R *ᵥ x
-  let dy := y *ᵥ CsrMatrix.toDense R
-  let dB := CsrMatrix.toDense R *ᵥ B
+  let R : CsrMatrix Float64 (Fin nI) (Fin nJ) := SparseMatrix.ofDense D
+  let C : CscMatrix Float64 (Fin nI) (Fin nJ) := SparseMatrix.ofDense D
+  let dx := SparseMatrix.toDense R *ᵥ x
+  let dy := y *ᵥ SparseMatrix.toDense R
+  let dB := SparseMatrix.toDense R *ᵥ B
   let rx := R *ᵥ x
   let ry := y *ᵥ R
   let rB := R *ᵥ B
@@ -65,7 +65,7 @@ def checkShape (nI nJ nL seed keep : Nat) : IO Unit := do
   -- the formats store the same matrix
   for i in List.finRange nI do
     for j in List.finRange nJ do
-      check ((CsrMatrix.toDense R)[(i, j)] == D[(i, j)] && (CscMatrix.toDense C)[(i, j)] == D[(i, j)])
+      check ((SparseMatrix.toDense R)[(i, j)] == D[(i, j)] && (SparseMatrix.toDense C)[(i, j)] == D[(i, j)])
         s!"toDense [{i}, {j}] ({tag})"
 
 def shapes : List (Nat × Nat × Nat) :=

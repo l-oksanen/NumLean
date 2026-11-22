@@ -39,7 +39,7 @@ variable {ι : Type} [IndexInteger ι]
 `none`. -/
 @[specialize] def Internal.compressByInnerArray [Zero X] (L : CompressedLayout X a b) (s : Store ι)
     (hs : size s = L.pattern.nnz) (hn : L.pattern.nnz < USize.size)
-    (hx : Quot.mk _ (wrap s hs) = L.pattern.indices) : CompressedLayout X b a :=
+    (hx : Quot.mk _ (wrap s hs) = L.pattern.indices.table) : CompressedLayout X b a :=
   match Internal.compressByInnerKernel L s hs hn hx with
   | some r => r
   | none => Internal.compressByInnerFormula L
@@ -47,7 +47,7 @@ variable {ι : Type} [IndexInteger ι]
 /-- On the store of the inner indices, `compressByInnerArray` is the formula. -/
 theorem Internal.compressByInnerArray_eq [Zero X] (L : CompressedLayout X a b) (s : Store ι)
     (hs : size s = L.pattern.nnz) (hn : L.pattern.nnz < USize.size)
-    (hx : Quot.mk _ (wrap s hs) = L.pattern.indices) :
+    (hx : Quot.mk _ (wrap s hs) = L.pattern.indices.table) :
     Internal.compressByInnerArray L s hs hn hx = Internal.compressByInnerFormula L := by
   unfold Internal.compressByInnerArray
   split
@@ -59,7 +59,7 @@ theorem Internal.compressByInnerArray_eq [Zero X] (L : CompressedLayout X a b) (
 runs `compressByInnerArray`. The function passed to `withStorage` is one call. `compressByInner` is this
 definition. -/
 @[inline] def Internal.compressByInner [Zero X] (L : CompressedLayout X a b) : CompressedLayout X b a :=
-  withStorage L.pattern.indices (fun _ => Internal.compressByInnerFormula L)
+  withStorage L.pattern.indices.table (fun _ => Internal.compressByInnerFormula L)
     (fun s hs hn hx => Internal.compressByInnerArray L s hs hn hx)
     (fun s hs hn hx => Internal.compressByInnerArray_eq L s hs hn hx)
 

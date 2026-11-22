@@ -24,7 +24,7 @@ Theorems go to `XLemmas.lean` next to it. The only theorems allowed in a tier-1 
 own definitions cannot do without:
 
 * proof obligations of definitions (bounds, size proofs): `Tensor.Lemmas.lt_size_data`,
-  `Lemmas.Ragged.start_add_segmentLength_le`, `Lemmas.NDArray.pushShape_eq`;
+  `Lemmas.Offsets.start_add_segmentLength_le`, `Lemmas.NDArray.pushShape_eq`;
 * `@[csimp]` lemmas, which must be imported wherever the code is compiled (`Lemmas.get_eq_getImpl`);
 * `@[grind]`/`@[simp]` lemmas that later definitions' `by grind`/`by simp` side conditions need
   (`Lemmas.InjectiveView.injective_flatLayout`).

@@ -54,7 +54,7 @@ structure SparseVector (X : Type u) (I : Type v)
     [HasFlatRepr X Ks nX] [IndexType I nI] where
   /-- The positions of the stored entries. -/
   pattern : SparseVector.Pattern nI
-  /-- The stored values, `values[k]` at the position `indices[k]`. -/
+  /-- The stored values, `values[k]` at the position `indices.table[k]`. -/
   values : X^[pattern.nnz]
 
 namespace SparseVector
@@ -65,17 +65,16 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat}
 /-- The number of stored entries. -/
 abbrev nnz (x : SparseVector X I) : Nat := x.pattern.nnz
 
-/-- The positions of the stored entries. -/
-abbrev indices (x : SparseVector X I) : IndexArray x.nnz := x.pattern.indices
+/-- The positions of the stored entries, as a lookup map into the positions of the vector. -/
+abbrev indices (x : SparseVector X I) : Tensor.LookupMap x.nnz nI := x.pattern.indices
 
-/-- The vector with the positions `indices` and the values `values`, if the positions are sorted
-without duplicates and below `nI`. -/
+/-- The vector with the positions `indices` and the values `values`, if the positions are below `nI`
+(`Tensor.LookupMap.mk?`) and sorted without duplicates. -/
 def mk? {k : Nat} (indices : IndexArray k) (values : X^[k]) :
     Option (SparseVector X I) :=
-  if h : indices.Sorted 0 k ∧ indices.Bounded nI then
-    some ⟨⟨k, indices, h.1, h.2⟩, values⟩
-  else
-    none
+  match Tensor.LookupMap.mk? nI indices with
+  | some m => if h : m.table.Sorted 0 k then some ⟨⟨k, m, h⟩, values⟩ else none
+  | none => none
 
 section Get
 
@@ -84,13 +83,13 @@ variable [Zero X]
 /-- The entry at `i`: the stored value if `i` is a stored position, found by binary search, and `0`
 otherwise (`Lemmas.getElem_index`, `Lemmas.getElem_of_not_mem`). -/
 def get (x : SparseVector X I) (i : I) : X :=
-  match x.indices.findSorted 0 x.nnz (toFin i).1 with
+  match x.indices.table.findSorted 0 x.nnz (toFin i).1 with
   | some k => x.values[k]
   | none => 0
 
 /-- `get` with its arguments borrowed: the cold branch of `getImpl`. -/
 @[noinline] def Internal.getCold (x : @& SparseVector X I) (i : @& I) : X :=
-  match x.indices.findSorted 0 x.nnz (toFin i).1 with
+  match x.indices.table.findSorted 0 x.nnz (toFin i).1 with
   | some k => x.values[k]
   | none => 0
 
@@ -112,7 +111,7 @@ The kernel of `get` is its formula. -/
   · rename_i h
     rw [Internal.getUSize_eq, IndexType.toNat_toUSize_of_lt i (Internal.getFit_spec h).2.2]
     unfold get Tensor.Internal.entry
-    cases x.indices.findSorted 0 x.nnz (toFin i).1 <;> rfl
+    cases x.indices.table.findSorted 0 x.nnz (toFin i).1 <;> rfl
   · rfl
 
 instance : GetElem (SparseVector X I) I X (fun _ _ => True) where
@@ -138,7 +137,7 @@ The kernel of `toDense` is its formula. -/
   rw [toDense, toDenseImpl, Tensor.Lemmas.getElem_ofFn, Internal.getElem_toDense]
   show x.get i = _
   unfold get Tensor.Internal.entry
-  cases x.indices.findSorted 0 x.nnz (toFin i).1 <;> rfl
+  cases x.indices.table.findSorted 0 x.nnz (toFin i).1 <;> rfl
 
 attribute [irreducible] toDense
 
@@ -205,10 +204,10 @@ The merge computes the formula of `add`. -/
   refine congrArg (SparseVector.mk _) (Tensor.Lemmas.ext fun k => ?_)
   rw [Tensor.Lemmas.getElem_ofFn, Internal.getElem_addValues_eq_ite]
   have e : ∀ (z : SparseVector X I) (j : I),
-      z[j] = Tensor.Internal.entry z.values (z.indices.findSorted 0 z.nnz (toFin j).1) := fun z j => by
+      z[j] = Tensor.Internal.entry z.values (z.indices.table.findSorted 0 z.nnz (toFin j).1) := fun z j => by
     show z.get j = _
     unfold get Tensor.Internal.entry
-    cases z.indices.findSorted 0 z.nnz (toFin j).1 <;> rfl
+    cases z.indices.table.findSorted 0 z.nnz (toFin j).1 <;> rfl
   simp only [e, IndexType.toFin_fromFin]
   rfl
 
@@ -240,7 +239,7 @@ theorem Lemmas.blockComp_lt_size_data {n : Nat} (v : X^[n]) (q : Fin (nI * nX)) 
 (`axpyImpl`, a scatter-add, in place when `y` is exclusive). -/
 def axpy [RingOps K] (a : K) (x : SparseVector X I) (y : Tensor X I) : Tensor X I :=
   ⟨ArrayType.ofFn (nI * nX) fun q =>
-      match x.indices.findSorted 0 x.nnz (q.1 / nX) with
+      match x.indices.table.findSorted 0 x.nnz (q.1 / nX) with
       | some k =>
         a * ArrayType.get x.values.data (k.1 * nX + q.1 % nX) (Lemmas.blockComp_lt_size_data x.values q k) +
           ArrayType.get y.data q.1 (Tensor.Lemmas.lt_size_data y q.2)
@@ -263,7 +262,7 @@ The scatter-add computes the formula of `axpy`: the formula `Internal.axpyFormul
   unfold SparseVector.axpy Internal.axpyFormula
   congr 2
   funext q
-  rcases x.indices.findSorted 0 x.nnz (q.1 / nX) with _ | k <;> rfl
+  rcases x.indices.table.findSorted 0 x.nnz (q.1 / nX) with _ | k <;> rfl
 
 section Ops
 
@@ -301,12 +300,12 @@ variable {X : Type} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat}
 
 /-- The sesquilinear dot product `∑ star xᵢ * yᵢ` of the sparse vector `x` with the dense vector `y`,
 conjugating `x` as `Tensor.dot` conjugates its left argument. Two kernels and no search: the entries of
-`y` at the stored positions are gathered (`Tensor.gatherAt`), then `tensorDot` takes the dot
+`y` at the stored positions are gathered (`Tensor.gather` through the lookup map of the stored positions), then `tensorDot` takes the dot
 product of the stored values with them, `O(nnz)`. At floats the value is that of `tensorDot` over the
 stored entries in increasing order of their positions, each entry's components in their flat order;
 the exact law is `Lemmas.dot_eq_dot_toDense`. -/
 def dot [RingOps K] [Star K] [TensorRingOps Ks K] (x : SparseVector X I) (y : Tensor X I) : K :=
-  x.values.dot ((y.reindex (J := Fin nI) rfl).gatherAt x.indices x.pattern.bounded)
+  x.values.dot ((y.reindex (J := Fin nI) rfl).gather x.pattern.indices)
 
 end SparseVector
 

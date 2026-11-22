@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Sparse.Internal.Diagonal.Kernels
+public import NumLean.Tensor.CompressedLemmas
 public import NumLean.Storage.IndexIntegerLemmas
 
 /-!
@@ -8,10 +9,10 @@ public import NumLean.Storage.IndexIntegerLemmas
 
 On stores linked to the pattern of a square layout `L` (`hlp`, `hlx`), entry `o` of a result of
 `diagonalKernel` is `L.get o o` (`getElem_diagonalKernel`), for every entry type `X`: the values are moved,
-not computed. The proof is that of `Tensor.Internal.getElem_gatherAtKernel`: the entries agree component by
+not computed. The proof is that of `Tensor.Internal.getElem_gatherTensor`: the entries agree component by
 component (`HasFlatRepr.ext`), component `j` of block `o` is the component function at the block value
 (`ArrayType.get_ofFnBlocks`), and the block value is `r * nX` for the answer `r` of the search, which is
-the position that `L.pattern.find o o` finds, or `nnz` (`toNat_searchSegment`). A found position `k` gives
+the position that `L.pattern.find o o` finds, or `nnz` (`Tensor.Offsets.Internal.toNat_searchSegment`). A found position `k` gives
 the base `k * nX < nnz * nX` and the component `j` of `L.values[k]`; no position gives the base
 `nnz * nX` and the component `j` of `0`.
 -/
@@ -22,7 +23,7 @@ namespace NumLean
 
 namespace CompressedLayout.Internal
 
-open IndexInteger IndexArray.Internal CompressedPattern.Internal
+open IndexInteger IndexArray.Internal Tensor.Offsets.Internal
 
 universe u
 
@@ -42,7 +43,8 @@ theorem fit_of_diagonalKernel_eq_some {n nnz : Nat} (sp : Store ι) (hp : size s
 entry `o` of a result of `diagonalKernel` is the entry `L.get o o` of the layout. -/
 theorem getElem_diagonalKernel {n : Nat} (L : CompressedLayout X n n) {sp : Store ι}
     {hp : size sp = n + 1} {sx : Store κ} {hx : size sx = L.pattern.nnz}
-    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices)
+    (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table)
+    (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices.table)
     {d : Tensor X (Fin n)} (hd : diagonalKernel sp hp sx hx L.values = some d) (o : Fin n) :
     d[o] = L.get o o := by
   have hfit := fit_of_diagonalKernel_eq_some sp hp sx hx L.values hd
@@ -56,7 +58,10 @@ theorem getElem_diagonalKernel {n : Nat} (L : CompressedLayout X n n) {sp : Stor
   refine (ArrayType.get_ofFnBlocks (Ks := Ks) n nX _ _ o ⟨j, hj⟩ _).trans ?_
   dsimp only
   have hnx : L.pattern.nnz.toUSize.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hnnz
-  have hs := toNat_searchSegment L.pattern hlp hlx h1 (by omega) hnx o o
+  -- the segment of `L.pattern.find` is the segment of its pointers
+  have hs := toNat_searchSegment L.pattern.pointers L.pattern.indices hlp hlx h1 (by omega) hnx o o
+  rw [show L.pattern.indices.table.findSorted (L.pattern.pointers.start o) (L.pattern.pointers.finish o) o.1 =
+    L.pattern.find o o.1 from rfl] at hs
   have hle := Nat.le_trans (toNat_searchSegment_le sp sx L.pattern.nnz.toUSize (hnx.trans hx.symm).le
     o.1.toUSize (toNat_toUSize_add_one_lt_size hp h1 o) o.1.toUSize) (Nat.le_of_eq hnx)
   have hmul := USize.toNat_mul_toUSize_of_le hw hm _ hle

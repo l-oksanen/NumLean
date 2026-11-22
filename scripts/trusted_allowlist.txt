@@ -15,14 +15,14 @@ NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean lcProof 23
 NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean unsafe 30
 NumLean/Interface/Host/Internal/StridedTensorKernel.lean lcProof 8
 NumLean/Interface/Host/Internal/StridedTensorKernel.lean unsafe 8
-NumLean/Interface/Host/Internal/StridedTensorType.lean lcProof 17
-NumLean/Interface/Host/Internal/StridedTensorType.lean unsafe 10
+NumLean/Interface/Host/Internal/StridedTensorType.lean lcProof 15
+NumLean/Interface/Host/Internal/StridedTensorType.lean unsafe 9
 NumLean/Interface/Host/Internal/TensorAlgebra.lean implemented_by 11
 NumLean/Interface/Host/Internal/TensorKernel.lean implemented_by 4
 NumLean/Interface/Host/Internal/TensorScatter.lean implemented_by 1
 NumLean/Interface/Host/Internal/TensorScatter.lean lcProof 3
 NumLean/Interface/Host/Internal/TensorScatter.lean unsafe 2
-NumLean/Interface/Host/Internal/TensorType.lean implemented_by 4
+NumLean/Interface/Host/Internal/TensorType.lean implemented_by 3
 NumLean/Kernel/Host/Attr.lean implemented_by 4
 NumLean/Kernel/Host/Attr.lean unsafe 4
 NumLean/Kernel/Host/Compiled.lean implemented_by 1

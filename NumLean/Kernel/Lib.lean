@@ -84,6 +84,7 @@ public import NumLean.Kernel.Lib.ScatterRed
 public import NumLean.Kernel.Lib.ScatterRedLemmas
 public import NumLean.Kernel.Lib.Slice
 public import NumLean.Kernel.Lib.SliceLemmas
+public import NumLean.Kernel.Lib.Tanh
 public import NumLean.Kernel.Lib.UInt
 public import NumLean.Kernel.Lib.Update
 public import NumLean.Kernel.Lib.UpdateLemmas

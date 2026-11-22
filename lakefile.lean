@@ -160,6 +160,12 @@ lean_exe reserveBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_lib Tools where
+
+lean_exe numleanTune where
+  root := `Tools.NumLeanTune
+  moreLinkLibs := #[libNumLeanNative]
+
 @[test_driver]
 lean_exe tests where
   root := `Tests
@@ -202,7 +208,17 @@ lean_exe sparseBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe indirectBenchmark where
+  root := `Benchmarks.IndirectBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe sparseIndexBench where
   root := `Benchmarks.SparseIndexBench
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
+lean_exe ofFnKBench where
+  root := `Benchmarks.OfFnKBench
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]

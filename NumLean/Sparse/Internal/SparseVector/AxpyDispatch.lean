@@ -11,16 +11,16 @@ public import NumLean.Tensor.Algebra.ModuleLemmas
 
 `axpy a p v y` adds `a * v` into `y` on the pattern `p`. Its meaning is `axpyFormula`: the flat component
 `q * nX + c` of the result is `a * v.data[k * nX + c] + y.data[q * nX + c]` if the position `q` is the stored
-position `k` (found by `p.indices.findSorted`), and `y.data[q * nX + c]` otherwise. That is exactly what the
+position `k` (found by `p.indices.table.findSorted`), and `y.data[q * nX + c]` otherwise. That is exactly what the
 kernel computes, for every `X`: `ArrayType.scatterAddBlocks` adds componentwise with the `*` and `+` of the scalar type `K`, the
 stored value on the left of the product and the accumulator on the right of the sum. The laws of `X` enter only
 in `axpyFormula_eq`, which says that this is the dense `a • toDenseFormula p v + y`. `axpyFormula` is the body of
 `SparseVector.axpy` at the pattern and values of the vector (`SparseVector.Lemmas.axpy_eq_axpyImpl`).
 
-The code is the template of `Storage/Internal/IndexArray/WithStorage.lean`: one `withStorage` on the storage of `p.indices`,
+The code is the template of `Storage/Internal/IndexArray/WithStorage.lean`: one `withStorage` on the storage of `p.indices.table`,
 whose function is one call of `axpyArray`. `axpyArray` runs `scatterAddKernel` (`Internal/SparseVector/Kernels.lean`)
 when every size fits a `USize` (`ScatterFit`), and the formula otherwise. The bound of the stored positions that the
-kernel needs is `p.bounded` through the link of the store, and the distinctness that its law needs is the
+kernel needs is `p.indices.bounded` through the link of the store, and the distinctness that its law needs is the
 sortedness of the pattern (`uget_injective`); no proof by assumption is used. `y` is used once on each path, so
 the update is in place when `y` is exclusive.
 -/
@@ -56,7 +56,7 @@ of the kernel. -/
 @[noinline] def axpyFormula (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Tensor X I) :
     Tensor X I :=
   ⟨ArrayType.ofFn (nI * nX) fun q =>
-      match p.indices.findSorted 0 p.nnz (q.1 / nX) with
+      match p.indices.table.findSorted 0 p.nnz (q.1 / nX) with
       | some k =>
         a * ArrayType.get v.data (k.1 * nX + q.1 % nX) (Tensor.Lemmas.lt_size_data v (block_comp_lt p.nnz q k)) +
           ArrayType.get y.data q.1 (Tensor.Lemmas.lt_size_data y q.2)
@@ -65,16 +65,16 @@ of the kernel. -/
 
 variable {ι : Type} [IndexInteger ι]
 
-/-- The scatter-add kernel on the store `s` of `p.indices` when every size fits; the formula otherwise (and
+/-- The scatter-add kernel on the store `s` of `p.indices.table` when every size fits; the formula otherwise (and
 for the kernel's one test, once). -/
 @[specialize] def axpyArray (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Tensor X I)
-    (s : Store ι) (hs : size s = p.nnz) (hlx : Quot.mk _ (wrap s hs) = p.indices) : Tensor X I :=
-  if hfit : ScatterFit nX nI p.nnz then scatterAddKernel a s hs v (toNat_uget_lt_of_entry_lt hlx p.bounded) hfit y
+    (s : Store ι) (hs : size s = p.nnz) (hlx : Quot.mk _ (wrap s hs) = p.indices.table) : Tensor X I :=
+  if hfit : ScatterFit nX nI p.nnz then scatterAddKernel a s hs v (toNat_uget_lt_of_entry_lt hlx p.indices.bounded) hfit y
   else axpyFormula a p v y
 
-/-- On the store of `p.indices`, `axpyArray` is the formula. -/
+/-- On the store of `p.indices.table`, `axpyArray` is the formula. -/
 theorem axpyArray_eq (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Tensor X I)
-    (s : Store ι) (hs : size s = p.nnz) (hlx : Quot.mk _ (wrap s hs) = p.indices) :
+    (s : Store ι) (hs : size s = p.nnz) (hlx : Quot.mk _ (wrap s hs) = p.indices.table) :
     axpyArray a p v y s hs hlx = axpyFormula a p v y := by
   unfold axpyArray
   by_cases hfit : ScatterFit nX nI p.nnz
@@ -90,7 +90,7 @@ theorem axpyArray_eq (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Te
     have hc : q % nX < nX := Nat.mod_lt _ hnX
     have e : q = q / nX * nX + q % nX := (Nat.div_add_mod' q nX).symm
     simp only [axpyFormula, ArrayType.get_ofFn]
-    refine (ArrayType.get_congr _ e _ ((Tensor.Lemmas.lt_size_data (scatterAddKernel a s hs v (toNat_uget_lt_of_entry_lt hlx p.bounded) hfit y))
+    refine (ArrayType.get_congr _ e _ ((Tensor.Lemmas.lt_size_data (scatterAddKernel a s hs v (toNat_uget_lt_of_entry_lt hlx p.indices.bounded) hfit y))
         (Nat.mul_add_lt_mul_of_lt_of_lt_right hr hc))).trans
       ((get_scatterAddKernel a s hs v _ hfit y (q / nX) hr (q % nX) hc).trans ?_)
     have hinj : Function.Injective fun k : Fin p.nnz =>
@@ -101,9 +101,9 @@ theorem axpyArray_eq (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Te
         rw [← USize.toNat_toUSize_of_lt a'.1 (Nat.lt_trans a'.2 hn),
           ← USize.toNat_toUSize_of_lt b'.1 (Nat.lt_trans b'.2 hn), hab'])
     have hidx : ∀ k : Fin p.nnz,
-        toNat (uget s k.1.toUSize (toNat_toUSize_lt_size s p.nnz k.1 hs.ge hn k.2)) = p.indices[k] :=
+        toNat (uget s k.1.toUSize (toNat_toUSize_lt_size s p.nnz k.1 hs.ge hn k.2)) = p.indices.table[k] :=
       fun k => (entry_eq_toNat_uget hlx hn k).symm
-    cases hf : p.indices.findSorted 0 p.nnz (q / nX) with
+    cases hf : p.indices.table.findSorted 0 p.nnz (q / nX) with
     | none =>
       have hne := (IndexArray.Lemmas.findSorted_eq_none_iff p.sorted _).1 hf
       rw [Fin.foldl_update_of_forall_ne _ _ _ _ fun k => by
@@ -127,7 +127,7 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat} [HasDefa
 indices, whose branch runs `axpyArray`. The function passed to `withStorage` is one call. `SparseVector.axpyImpl`, the
 run-time body of `SparseVector.axpy`, is this definition. -/
 @[inline] def axpy (a : K) (p : Pattern nI) (v : Tensor X (Fin p.nnz)) (y : Tensor X I) : Tensor X I :=
-  withStorage p.indices (fun _ => axpyFormula a p v y)
+  withStorage p.indices.table (fun _ => axpyFormula a p v y)
     (fun s hs _ hlx => axpyArray a p v y s hs hlx)
     (fun s hs _ hlx => axpyArray_eq a p v y s hs hlx)
 
@@ -164,7 +164,7 @@ theorem axpyFormula_eq [Add X] [SMul K X] [HasFlatRepr.LawfulAdd X Ks] [HasFlatR
   rw [HasFlatRepr.LawfulAdd.getComp_add, HasFlatRepr.LawfulSMul.getComp_smul,
     Tensor.Lemmas.getComp_getElem_eq_get y i c hc]
   simp only [axpyFormula, ArrayType.get_ofFn, hscr, hmod]
-  cases hf : p.indices.findSorted 0 p.nnz (toFin i).1 with
+  cases hf : p.indices.table.findSorted 0 p.nnz (toFin i).1 with
   | none =>
     simp only [Tensor.Internal.entry]
     rw [HasFlatRepr.LawfulZero.getComp_zero, smul_eq_mul, LawfulSemiringOps.mul_zero,

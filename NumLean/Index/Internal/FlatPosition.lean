@@ -92,6 +92,17 @@ theorem swapPosition_eq_iff {nI nJ p a b : Nat} (hp : p < nI * nJ) (ha : a < nI)
     unfold swapPosition
     rw [e.1, e.2]
 
+/-- Swapping twice gives the position back: the position `p` of `I × J` becomes that of `J × I` and returns. -/
+theorem swapPosition_swapPosition {nI nJ p : Nat} (hp : p < nI * nJ) :
+    swapPosition nJ nI (swapPosition nI nJ p) = p := by
+  have hJ : 0 < nJ := Nat.pos_of_ne_zero fun e => by simp [e] at hp
+  have h1 : p / nJ < nI := Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm] at hp)
+  have h2 : p % nJ < nJ := Nat.mod_lt _ hJ
+  have := (swapPosition_eq_iff (nI := nJ) (nJ := nI) (p := swapPosition nI nJ p) (a := p % nJ) (b := p / nJ)
+    (swapPosition_lt hp) h2 h1).2 rfl
+  rw [this]
+  exact Nat.mod_add_div p nJ
+
 end Internal
 
 end NumLean

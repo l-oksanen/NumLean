@@ -98,10 +98,10 @@ def checkOfDense (n variant seed : Nat) : IO Unit := do
   let d : Tensor Float64 (Fin n) := Tensor.ofFn fun i => denseValue variant seed i.1
   let model := keptModel n variant seed
   let x := SparseVector.ofDense d
-  let w := width x.indices
+  let w := width x.indices.table
   check (x.nnz == model.length) s!"ofDense nnz (n = {n}, variant {variant}): {x.nnz}, {model.length}"
   check (w == expectedWidth n) s!"ofDense width {w}, expected {expectedWidth n} (n = {n})"
-  check (x.indices.toList == model.map fun (p : Nat × Float64) => p.1) s!"ofDense indices (n = {n}, variant {variant})"
+  check (x.indices.table.toList == model.map fun (p : Nat × Float64) => p.1) s!"ofDense indices (n = {n}, variant {variant})"
   for h : k in [0:x.nnz] do
     check ((x.values[(⟨k, h.2.1⟩ : Fin x.nnz)]).toBits == (model.map fun (p : Nat × Float64) => p.2)[k]!.toBits)
       s!"ofDense values[{k}] (n = {n}, variant {variant})"

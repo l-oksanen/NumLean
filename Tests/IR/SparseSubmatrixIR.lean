@@ -17,15 +17,17 @@ closure and no instance object) and that the loops of each kernel copy read the 
 packed words, with no `box`/`unbox`, and pass the hot-path preset.
 
 The loops of a kernel are named by `checkLoops`: the counting pass over the selected segments
-(`submatrixCountLoop`, which reads the pointers, and `submatrixSegmentCount`, which reads the indices and the
-rank table), the fill pass of the source positions, of the same shape (`submatrixFillLoop`,
-`submatrixSegmentFill`), the two passes of the rank table and of the pointers (`countLoop`, `prefixLoop`), the
-gather of the new inner indices through the sources (the loop of `ofUFn`) and the gather of the values (the loop
-over the blocks and the loop over the components of `ArrayType.ofFnBlocks`). Each passes the hot-path preset and
+(`selectCountLoop`, which reads the pointers, and `selectSegmentCount`, which reads the indices and the
+rank table), the fill pass of the source positions, of the same shape (`selectFillLoop`,
+`selectSegmentFill`), the two passes of the rank table and of the pointers (`countLoop`, `prefixLoop`), the
+gather of the new inner indices through the sources (the loop of `ofUFn`) and the gather of the values (the loops
+over the blocks and over the components of `ArrayType.ofFnBlocks` in the three kernels of the gather dispatch
+`Tensor.Internal.gatherBlocks`, which the kernel calls through `gatherTensor`; the cold branch of that dispatch,
+`Tensor.Internal.gatherFormula`, has the same loops with `Nat` arithmetic and is not walked: `coldFormulas`). Each passes the hot-path preset and
 has no boxing and no closure; the pointers and the indices are read as packed words. The loops that build their
-output by pushing (`submatrixSegmentFill`, `prefixLoop`) are allowed `Nat.shiftRight` and `Nat.mul`, the byte-size
+output by pushing (`selectSegmentFill`, `prefixLoop`) are allowed `Nat.shiftRight` and `Nat.mul`, the byte-size
 arithmetic of `Buffer.push`; every other
-loop has no `Nat` operation at all. `submatrixSegmentFill` still pushes with `Buffer.push`, because its count (the
+loop has no `Nat` operation at all. `selectSegmentFill` still pushes with `Buffer.push`, because its count (the
 positions kept so far) is not at hand, and still needs the exemption. `prefixLoop` now pushes with `Buffer.pushAt`
 and has neither instruction in its IR;
 the exemption stays in the assertion, which is unchanged, so the check does not tell whether it is used.
@@ -34,10 +36,10 @@ The submatrix kernel reads 64-bit tables of its own (the selection table, the ra
 sources) whatever the storages of its inputs, so `checkNestedDispatch` is told that `ureadUInt64` may be such a
 read (`ownReads`), and the formula is `nospecialize` (`coldInstances`).
 
-The second probe calls the tier-1 `CsrMatrix.submatrix`, whose body is the formula and which compiled code replaces
-by the `@[inline]` `CsrMatrix.submatrixImpl` (`@[csimp]`), so that it is specialised at `Float64` into the caller, with
+The second probe calls the tier-1 `SparseMatrix.submatrix`, whose body is the formula and which compiled code replaces
+by the `@[inline]` `SparseMatrix.submatrixImpl` (`@[csimp]`), so that it is specialised at `Float64` into the caller, with
 the choice of the output entry type: its loops are those of the first probe, which is what an importer of the
-generic operation gets. The third probe is the same for `CscMatrix.submatrix`; it shares the specialised copies of the first, so only the
+generic operation gets. The third probe is the same for `SparseMatrix.submatrix` by columns; it shares the specialised copies of the first, so only the
 absence of a closure is asserted.
 -/
 
@@ -61,7 +63,7 @@ meta def kernelDecls (probe : Lean.Name) : Lean.CoreM (Array Lean.Name) := do
   let mut ds : Array Lean.Name := #[]
   for inner in ← storageCallees probe do
     for kernel in ← storageCallees inner do
-      for d in ← reachableSpecs kernel do
+      for d in ← reachableSpecs kernel #[] (isColdCopy [``Tensor.Internal.gatherFormula]) do
         unless ds.contains d do ds := ds.push d
   return ds
 
@@ -76,10 +78,10 @@ meta def checkLoops (probe : Lean.Name) : Lean.CoreM Unit := do
   let ds ← kernelDecls probe
   let named (prefixStr : String) : Array Lean.Name :=
     ds.filter fun d => (d.toString.splitOn "._at_.").head! == prefixStr
-  let countSegments := named "NumLean.CompressedPattern.Internal.submatrixCountLoop"
-  let countInner := named "NumLean.CompressedPattern.Internal.submatrixSegmentCount"
-  let fillSegments := named "NumLean.CompressedPattern.Internal.submatrixFillLoop"
-  let fillInner := named "NumLean.CompressedPattern.Internal.submatrixSegmentFill"
+  let countSegments := named "NumLean.Tensor.Offsets.Internal.selectCountLoop"
+  let countInner := named "NumLean.Tensor.Offsets.Internal.selectSegmentCount"
+  let fillSegments := named "NumLean.Tensor.Offsets.Internal.selectFillLoop"
+  let fillInner := named "NumLean.Tensor.Offsets.Internal.selectSegmentFill"
   let counts := named "NumLean.Tensor.Internal.countLoop"
   let prefixes := named "NumLean.Tensor.Internal.prefixLoop"
   let gathered := named "NumLean.Buffer.ofUFn.loop"
@@ -108,7 +110,7 @@ meta def checkLoops (probe : Lean.Name) : Lean.CoreM Unit := do
     assertIRLacks d ["box ", "unbox ", "Nat.", "app ", "pap ", "IndexInteger.mk"]
   -- the loops that build their output by pushing: `Nat.shiftRight` and `Nat.mul` are the byte-size arithmetic of
   -- `Buffer.push`, and nothing else;
-  -- `submatrixSegmentFill` still pushes with `push`, `prefixLoop` pushes with `Buffer.pushAt` and does not use them
+  -- `selectSegmentFill` still pushes with `push`, `prefixLoop` pushes with `Buffer.pushAt` and does not use them
   for d in fillInner ++ prefixes do
     assertHotPath d (allow := pushArithmetic) (family := false)
     assertIRLacks d ["box ", "unbox ", "app ", "pap ", "IndexInteger.mk"]
@@ -129,6 +131,7 @@ run_meta do
     "NumLean.Bytes.ureadFloat", "NumLean.Bytes.uwriteFloat"] (family := true)
   checkNestedDispatch ``submatrixProbe ``CompressedLayout.Internal.submatrixFormula (coldInstances := true)
     (allow := pushArithmetic) (ownReads := ["ureadUInt64"])
+    (coldFormulas := [``Tensor.Internal.gatherFormula])
   checkLoops ``submatrixProbe
 
 /-- The tier-1 operation: the generic definition is specialised at `Float64` in the caller, with the choice of

@@ -3,6 +3,7 @@ module
 public import NumLean.Interface.TensorType
 public import NumLean.Interface.Host.Internal.StridedTensorType
 public import NumLean.Tensor.Internal.Flat
+public import NumLean.Tensor.Internal.Gather.Dispatch
 
 /-!
 # `TensorType` for every `ArrayType`
@@ -10,13 +11,16 @@ public import NumLean.Tensor.Internal.Flat
 The data-moving tensor operations only read and write elements, so one instance serves every
 storage `Ks` of scalars `K` (`Buffer Float64`, `Array ℝ`, …) and is lawful for all of them.
 
-* `copyGather` builds its result block by block with `ArrayType.ofFnBlocks` (no fill): the block
-  value is the source block `srcMap.get i`, the components are read from `src`.
+* `copyGather` is the gather dispatch `Tensor.Internal.gatherBlocks` (`Tensor/Internal/Gather/Dispatch.lean`):
+  one match on the storage of the `IndexArray` table of `srcMap`, then a kernel for its width that builds the
+  result block by block with `ArrayType.ofFnBlocks` (no fill), the block base read from the table and the
+  components from `src` with `uget`. It is a plain definition whose code is proved equal to its formula
+  (`gatherBlocks_eq`), so `toVector_copyGather` is the law of the formula.
 * `copySlice`, `copySliceSelf` and `swapSliceSelf` are logically the `for_all` loops of the
   `Vector` specifications (`Vector.copySlice`, …), run on `Tensor.toVector` and turned back with
   `Tensor.ofVector`; their laws are `Tensor.Lemmas.toVector_ofVector`.
 
-Every operation runs as an `unsafe` `USize` loop over `ArrayType.uget`/`uset`
+The other operations run as `unsafe` `USize` loops over `ArrayType.uget`/`uset`
 (`NumLean/Interface/Host/Internal/StridedTensorType.lean`), attached with `@[implemented_by]`. `copySlice` of two
 contiguous layouts (every axis of extent `≠ 1` has the product of the later extents as its stride) is
 instead one `ArrayType.copyRange`, a single `memcpy` for `Buffer`; the loop is the general case.
@@ -34,15 +38,14 @@ open Tensor
 
 variable {Ks : Type} {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
 
-/-- Block `i` of the result is block `srcMap.get i` of `src`: one `ofFnBlocks`, nothing is filled
-first. -/
-@[implemented_by copyGatherImpl]
-def copyGather {m n width : Nat} (src : Tensor K (Fin (n * width)))
+/-- Block `i` of the result is block `srcMap.get i` of `src`: the gather dispatch `Tensor.Internal.gatherBlocks`
+(`Tensor/Internal/Gather/Dispatch.lean`), one match on the storage of the table and one `ofFnBlocks` per width
+of its entries, nothing filled first. `@[inline]`, so that the caller gets the dispatch, specialised to its
+storage, as for every operation of the template. -/
+@[inline] def copyGather {m n width : Nat} (src : Tensor K (Fin (n * width)))
     (srcMap : Tensor.LookupMap m n) : Tensor K (Fin (m * width)) :=
-  { data := ArrayType.ofFnBlocks m width srcMap.get fun b j =>
-      ArrayType.get src.data (b.1 * width + j.1) (by
-        rw [src.size_data, Nat.mul_one]; exact Nat.mul_add_lt_mul_of_lt_of_lt_right b.2 j.2)
-    size_data := by simp }
+  { data := Tensor.Internal.gatherBlocks src.data width (by rw [src.size_data, Nat.mul_one]) srcMap
+    size_data := by rw [Tensor.Internal.size_gatherBlocks, Nat.mul_one] }
 
 theorem toVector_copyGather {m n width : Nat} (src : Tensor K (Fin (n * width)))
     (srcMap : Tensor.LookupMap m n) :
@@ -55,9 +58,9 @@ theorem toVector_copyGather {m n width : Nat} (src : Tensor K (Fin (n * width)))
     ← getElem_nat_eq_getElem_toVector]
   have hd : ↑b * width + ↑c < ArrayType.size (copyGather src srcMap).data := by
     rw [Tensor.size_data]; simpa using hk
-  exact (get_data_eq_getElem_flat (copyGather src srcMap) _ hd).symm.trans
-    ((ArrayType.get_ofFnBlocks m width srcMap.get _ b c hd).trans
-      (get_data_eq_getElem_flat src _ _))
+  refine (get_data_eq_getElem_flat (copyGather src srcMap) _ hd).symm.trans ?_
+  simp only [copyGather, Tensor.Internal.gatherBlocks_eq, Tensor.Internal.gatherFormula]
+  exact (ArrayType.get_ofFnBlocks m width srcMap.get _ b c _).trans (get_data_eq_getElem_flat src _ _)
 
 /-- `dst[dstMap i] := src[srcMap i]` for every `i` of the shape: the `for_all` loop of
 `Vector.copySlice`. -/

@@ -120,7 +120,8 @@ def argOf (k : Kernel) (a : LaunchArg) : Option Arg :=
 def args (k : Kernel) : List Arg := k.launchSig.args.filterMap (argOf k)
 
 /-- **The kernel can be launched on its operands themselves** (`X.launch<p>`, `Host/Attr.lean`): every parameter
-is a `real` or an `int`, every buffer is a buffer of reals, its first output is of reals, and the grid of its
+is a `real` or an `int`, every buffer is a buffer of reals, its first output is of reals or of small arrays of
+reals (whose storage is a buffer of reals, `w` scalars per element), and the grid of its
 launches has at most three axes (`Codegen.gridRank`, one axis for a kernel that reads no index of the grid). The
 result is empty for a kernel that cannot; otherwise the number of buffers, the number of axes of the grid, and
 `"int"` or `"real"` per parameter. A list of strings: `@[kernel_extern]` evaluates it. -/
@@ -135,8 +136,8 @@ def plainSig (k : Kernel) : List String :=
   let okP := k.sig.params.all fun t => isReal t || isInt t
   let okB := k.sig.bufs.all isReal
   let okO := match k.sig.outs with
-    | t :: _ => isReal t
-    | [] => false
+    | .real :: _ | .arr _ :: _ => true
+    | _ => false
   if okP && okB && okO && decide (rank ≤ 3) then
     toString k.sig.bufs.length :: toString rank :: k.sig.params.map fun t => if isInt t then "int" else "real"
   else []

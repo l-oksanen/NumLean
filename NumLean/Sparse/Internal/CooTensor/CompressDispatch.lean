@@ -44,7 +44,7 @@ kernel. `nospecialize`: it is called once, so that the compiled `compress` has n
 @[noinline, nospecialize] def compressFormula (indices : IndexArray n) (_hb : indices.Bounded nI)
     (values : Tensor X (Fin n)) : (p : SparseVector.Pattern nI) × Tensor X (Fin p.nnz) :=
   let kept := keptPositions nI (hasEntry nI indices)
-  ⟨⟨kept.length, keptIndices nI _, sorted_keptIndices nI _, bounded_keptIndices nI _⟩,
+  ⟨⟨kept.length, ⟨keptIndices nI _, bounded_keptIndices nI _⟩, sorted_keptIndices nI _⟩,
     Tensor.ofFn fun j => condFold indices values (kept[j]).1 0⟩
 
 variable {ι : Type} [IndexInteger ι]
@@ -69,15 +69,15 @@ kernel gives `none`. The positions of the result are sorted and bounded by the s
     (p : SparseVector.Pattern nI) × Tensor X (Fin p.nnz) :=
   match h : compressKernel (Ks := Ks) κ nI s hs values hn with
   | some c =>
-    ⟨⟨c.nnz, (Quot.mk _ c.indices : IndexArray c.nnz),
+    ⟨⟨c.nnz, ⟨(Quot.mk _ c.indices : IndexArray c.nnz),
+          (sorted_bounded_of_entries _ (pairwise_keptPositions nI _) c.nnz
+            (compressesTo_of_kernel κ indices hb values hκ s hs hn hx h).nnz_eq _
+            fun j => (compressesTo_of_kernel κ indices hb values hκ s hs hn hx h).indices_get j.1
+              ((compressesTo_of_kernel κ indices hb values hκ s hs hn hx h).nnz_eq ▸ j.2)).2⟩,
         (sorted_bounded_of_entries _ (pairwise_keptPositions nI _) c.nnz
           (compressesTo_of_kernel κ indices hb values hκ s hs hn hx h).nnz_eq _
           fun j => (compressesTo_of_kernel κ indices hb values hκ s hs hn hx h).indices_get j.1
-            ((compressesTo_of_kernel κ indices hb values hκ s hs hn hx h).nnz_eq ▸ j.2)).1,
-        (sorted_bounded_of_entries _ (pairwise_keptPositions nI _) c.nnz
-          (compressesTo_of_kernel κ indices hb values hκ s hs hn hx h).nnz_eq _
-          fun j => (compressesTo_of_kernel κ indices hb values hκ s hs hn hx h).indices_get j.1
-            ((compressesTo_of_kernel κ indices hb values hκ s hs hn hx h).nnz_eq ▸ j.2)).2⟩,
+            ((compressesTo_of_kernel κ indices hb values hκ s hs hn hx h).nnz_eq ▸ j.2)).1⟩,
       ⟨c.values, c.size_values⟩⟩
   | none => compressFormula indices hb values
 
@@ -150,7 +150,7 @@ variable (indices : IndexArray n) (hb : indices.Bounded nI) (values : Tensor X (
 
 /-- The value at the `j`-th position of `compress` is the fold of the entries stored there. -/
 theorem getElem_snd_of_eq_formula (hr : r = compressFormula indices hb values) (j : Fin r.1.nnz) :
-    r.2[j] = condFold indices values r.1.indices[j] 0 := by
+    r.2[j] = condFold indices values r.1.indices.table[j] 0 := by
   subst hr
   refine (Tensor.Lemmas.getElem_ofFn _ j).trans ?_
   congr 1
@@ -158,20 +158,20 @@ theorem getElem_snd_of_eq_formula (hr : r = compressFormula indices hb values) (
 
 /-- `compress` has a position exactly where `indices` has an entry. -/
 theorem exists_indices_of_eq_formula (hr : r = compressFormula indices hb values) (p : Nat) :
-    (∃ j : Fin r.1.nnz, r.1.indices[j] = p) ↔ ∃ k : Fin n, indices[k] = p := by
+    (∃ j : Fin r.1.nnz, r.1.indices.table[j] = p) ↔ ∃ k : Fin n, indices[k] = p := by
   subst hr
   exact exists_compressedIndices_iff indices hb p
 
 /-- The value at the `j`-th position of `compress`, `compress indices hb values`. -/
 theorem getElem_compress (j : Fin (compress (Ks := Ks) indices hb values).1.nnz) :
     (compress (Ks := Ks) indices hb values).2[j] =
-      condFold indices values (compress (Ks := Ks) indices hb values).1.indices[j] 0 :=
+      condFold indices values (compress (Ks := Ks) indices hb values).1.indices.table[j] 0 :=
   getElem_snd_of_eq_formula indices hb values (compress_eq indices hb values) j
 
 /-- `compress` has a position exactly where `indices` has an entry. -/
 theorem exists_indices_compress_iff (p : Nat) :
     (∃ j : Fin (compress (Ks := Ks) indices hb values).1.nnz,
-      (compress (Ks := Ks) indices hb values).1.indices[j] = p) ↔ ∃ k : Fin n, indices[k] = p :=
+      (compress (Ks := Ks) indices hb values).1.indices.table[j] = p) ↔ ∃ k : Fin n, indices[k] = p :=
   exists_indices_of_eq_formula indices hb values (compress_eq indices hb values) p
 
 end Facts

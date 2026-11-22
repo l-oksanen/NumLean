@@ -6,12 +6,12 @@ public import NumLean
 public import Tests.Storage.IndexArrayRun
 public import Tests.Tensor.CompressedPatternRun
 public import Tests.Sparse.SparseVectorRun
-public import Tests.Sparse.CsrMatrixRun
+public import Tests.Sparse.SparseMatrixRun
 
 @[expose] public section
 
-/-! Run-time tests of the CSR ↔ CSC conversion (`CsrMatrix.toCsc`, `CscMatrix.toCsr`, both the kernel and the formula
-of `CompressedLayout.compressByInner`) and of `CscMatrix.ofDense`, bit for bit (`Float.toBits`, so `-0.0`
+/-! Run-time tests of the CSR ↔ CSC conversion (`SparseMatrix.toCsc`, `SparseMatrix.toCsr`, both the kernel and the formula
+of `CompressedLayout.compressByInner`) and of `SparseMatrix.ofDense`, bit for bit (`Float.toBits`, so `-0.0`
 and NaN are distinguished). The matrices are the valid cases of `Tests/Tensor/CompressedPatternRun.lean` (empty segments,
 full segments, `nnz = 0`, no segment) and its random patterns, with 8 inner indices (the formula
 searches every position of the matrix), with the pointers and the indices in the 9 pairs of storages
@@ -23,7 +23,7 @@ arrays. The compiled conversion (a counting sort, `Internal.compressByInner`) is
 formula `CompressedLayout.Internal.compressByInnerFormula` (the same arrays, storages and value bits),
 and its kernel is checked to apply (`kernelApplies`); the round trips give back the pattern and the
 values, and at `2 ^ 20` columns (the sort takes LSD radix passes) the conversion is checked against the
-column-major model, every column pointer included. `CscMatrix.ofDense` is checked against the
+column-major model, every column pointer included. `SparseMatrix.ofDense` is checked against the
 column-major model of the kept entries (`-0.0` dropped, NaN kept). -/
 
 namespace NumLean.Tests.CompressedConversion
@@ -52,15 +52,15 @@ def checkCsc {nI nJ : Nat} (tag : String) (A : CscMatrix Float64 (Fin nI) (Fin n
     (es : List (Nat × Nat × Float64)) (widths : Bool := true) : IO Unit := do
   let (ptrs, rows, vals) := compressedModel nJ (es.map fun (i, j, v) => (j, i, v))
   check (A.nnz == es.length) s!"CSC nnz ({tag}): {A.nnz}, {es.length}"
-  check (A.pointers.toList == ptrs) s!"CSC pointers ({tag}): {A.pointers.toList}, {ptrs}"
-  check (A.indices.toList == rows) s!"CSC indices ({tag}): {A.indices.toList}, {rows}"
+  check (A.pointers.table.toList == ptrs) s!"CSC pointers ({tag}): {A.pointers.table.toList}, {ptrs}"
+  check (A.indices.table.toList == rows) s!"CSC indices ({tag}): {A.indices.table.toList}, {rows}"
   if widths then
-    check (width A.pointers == expectedWidth (es.length + 1)) s!"CSC pointers width ({tag})"
-    check (width A.indices == expectedWidth nI) s!"CSC indices width ({tag})"
+    check (width A.pointers.table == expectedWidth (es.length + 1)) s!"CSC pointers width ({tag})"
+    check (width A.indices.table == expectedWidth nI) s!"CSC indices width ({tag})"
   for h : k in [0:A.nnz] do
     if hk : k < A.nnz then
       check ((A.values[(⟨k, hk⟩ : Fin A.nnz)]).toBits == (vals[k]!).toBits) s!"CSC value {k} ({tag})"
-  let d := CscMatrix.toDense A
+  let d := SparseMatrix.toDense A
   for i in List.finRange nI do
     for j in List.finRange nJ do
       let want := (entryAt es i.1 j.1).toBits
@@ -72,15 +72,15 @@ def checkCsr {nI nJ : Nat} (tag : String) (A : CsrMatrix Float64 (Fin nI) (Fin n
     (es : List (Nat × Nat × Float64)) (widths : Bool := true) : IO Unit := do
   let (ptrs, cols, vals) := compressedModel nI es
   check (A.nnz == es.length) s!"CSR nnz ({tag}): {A.nnz}, {es.length}"
-  check (A.pointers.toList == ptrs) s!"CSR pointers ({tag}): {A.pointers.toList}, {ptrs}"
-  check (A.indices.toList == cols) s!"CSR indices ({tag}): {A.indices.toList}, {cols}"
+  check (A.pointers.table.toList == ptrs) s!"CSR pointers ({tag}): {A.pointers.table.toList}, {ptrs}"
+  check (A.indices.table.toList == cols) s!"CSR indices ({tag}): {A.indices.table.toList}, {cols}"
   if widths then
-    check (width A.pointers == expectedWidth (es.length + 1)) s!"CSR pointers width ({tag})"
-    check (width A.indices == expectedWidth nJ) s!"CSR indices width ({tag})"
+    check (width A.pointers.table == expectedWidth (es.length + 1)) s!"CSR pointers width ({tag})"
+    check (width A.indices.table == expectedWidth nJ) s!"CSR indices width ({tag})"
   for h : k in [0:A.nnz] do
     if hk : k < A.nnz then
       check ((A.values[(⟨k, hk⟩ : Fin A.nnz)]).toBits == (vals[k]!).toBits) s!"CSR value {k} ({tag})"
-  let d := CsrMatrix.toDense A
+  let d := SparseMatrix.toDense A
   for i in List.finRange nI do
     for j in List.finRange nJ do
       let want := (entryAt es i.1 j.1).toBits
@@ -92,7 +92,7 @@ def checkCsr {nI nJ : Nat} (tag : String) (A : CsrMatrix Float64 (Fin nI) (Fin n
 not the branch that ran in the checks. The link of the store to the indices is the view itself (`lcProof`
 in this unsafe test). -/
 unsafe def kernelApplies {o i : Nat} (L : CompressedLayout Float64 o i) : Bool :=
-  NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun s h =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices.table fun s h =>
     if hn : L.pattern.nnz < USize.size then
       (CompressedLayout.Internal.compressByInnerKernel L s h hn lcProof).isSome
     else false
@@ -101,10 +101,10 @@ unsafe def kernelApplies {o i : Nat} (L : CompressedLayout Float64 o i) : Bool :
 against the formula `CompressedLayout.Internal.compressByInnerFormula`. -/
 def checkSameLayout {o i : Nat} (tag : String) (L M : CompressedLayout Float64 o i) : IO Unit := do
   check (L.pattern.nnz == M.pattern.nnz) s!"kernel nnz ({tag})"
-  check (L.pattern.pointers.toList == M.pattern.pointers.toList) s!"kernel pointers ({tag})"
-  check (L.pattern.indices.toList == M.pattern.indices.toList) s!"kernel indices ({tag})"
-  check (width L.pattern.pointers == width M.pattern.pointers) s!"kernel pointers width ({tag})"
-  check (width L.pattern.indices == width M.pattern.indices) s!"kernel indices width ({tag})"
+  check (L.pattern.pointers.table.toList == M.pattern.pointers.table.toList) s!"kernel pointers ({tag})"
+  check (L.pattern.indices.table.toList == M.pattern.indices.table.toList) s!"kernel indices ({tag})"
+  check (width L.pattern.pointers.table == width M.pattern.pointers.table) s!"kernel pointers width ({tag})"
+  check (width L.pattern.indices.table == width M.pattern.indices.table) s!"kernel indices width ({tag})"
   let lv := (List.finRange L.pattern.nnz).map fun k => (L.values[k]).toBits
   let mv := (List.finRange M.pattern.nnz).map fun k => (M.values[k]).toBits
   check (lv == mv) s!"kernel values ({tag})"
@@ -132,10 +132,10 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO U
   let stored := (List.range c.offsets.length).map fun k =>
     ((modelOuter c.ptrs k).getD 0, c.offsets[k]!, Tests.SparseVector.value seed k)
   let tag := s!"{c.name}, pointers {pb}, indices {ib}, seed {seed}"
-  match (CsrMatrix.mk? ptr ind values : Option (CsrMatrix Float64 (Fin nOuter) (Fin 8))),
-      (CscMatrix.mk? ptr ind values : Option (CscMatrix Float64 (Fin 8) (Fin nOuter))) with
+  match (SparseMatrix.mk? ptr ind values : Option (CsrMatrix Float64 (Fin nOuter) (Fin 8))),
+      (SparseMatrix.mk? ptr ind values : Option (CscMatrix Float64 (Fin 8) (Fin nOuter))) with
   | some A, some B =>
-    check (width A.pointers == expectedWidth pb && width A.indices == expectedWidth ib)
+    check (width A.pointers.table == expectedWidth pb && width A.indices.table == expectedWidth ib)
       s!"input widths ({tag})"
     checkCsr s!"CSR input, {tag}" A stored (widths := false)
     checkCsc s!"toCsc, {tag}" A.toCsc stored
@@ -156,7 +156,7 @@ def checkCase (c : Case) (pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO U
     checkRoundTrip s!"toCsr.toCsc, {tag}" B.toCsr.toCsc.layout B.layout
   | _, _ => throw (IO.userError s!"CompressedConversion test failed: mk? ({tag})")
 
-/-- `CscMatrix.ofDense` of the dense matrix `denseValue variant seed (row-major position)`: the entries
+/-- `SparseMatrix.ofDense` of the dense matrix `denseValue variant seed (row-major position)`: the entries
 that are not `0` (`-0.0` dropped, NaN kept) in column-major order, and the dense matrix back. -/
 def checkOfDense (nI nJ variant seed : Nat) : IO Unit := do
   let x : Tensor Float64 (Fin nI × Fin nJ) :=
@@ -164,9 +164,9 @@ def checkOfDense (nI nJ variant seed : Nat) : IO Unit := do
   let kept := Tests.SparseVector.keptModel (nI * nJ) variant seed
   let es := kept.map fun (p, v) => (p / nJ, p % nJ, v)
   let tag := s!"ofDense {nI}×{nJ}, variant {variant}, seed {seed}"
-  let A := CscMatrix.ofDense x
+  let A := SparseMatrix.ofDense x
   checkCsc tag A es
-  let d := CscMatrix.toDense A
+  let d := SparseMatrix.toDense A
   for i in List.finRange nI do
     for j in List.finRange nJ do
       let v := x[(i, j)]
@@ -200,7 +200,7 @@ def checkRadix (nRows pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO Unit 
     (fun _ => Nat.mod_lt _ hpb)
   let ind : IndexArray nnz := IndexArray.ofFn ib (fun i => cols[i.1]! % ib) (fun _ => Nat.mod_lt _ hib)
   let values : Tensor Float64 (Fin nnz) := Tensor.ofFn fun k => Tests.SparseVector.value seed k.1
-  match (CsrMatrix.mk? ptr ind values : Option (CsrMatrix Float64 (Fin nRows) (Fin nCols))) with
+  match (SparseMatrix.mk? ptr ind values : Option (CsrMatrix Float64 (Fin nRows) (Fin nCols))) with
   | none => throw (IO.userError s!"CompressedConversion test failed: mk? ({tag})")
   | some A =>
     let stored := (List.range nnz).map fun k =>
@@ -210,9 +210,9 @@ def checkRadix (nRows pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO Unit 
       s!"kernel applies ({tag})"
     let C := A.toCsc
     check (C.nnz == nnz) s!"nnz ({tag})"
-    check (C.indices.toList == sorted.map (·.1)) s!"row indices ({tag})"
-    check (width C.pointers == expectedWidth (nnz + 1)) s!"pointers width ({tag})"
-    check (width C.indices == expectedWidth nRows) s!"indices width ({tag})"
+    check (C.indices.table.toList == sorted.map (·.1)) s!"row indices ({tag})"
+    check (width C.pointers.table == expectedWidth (nnz + 1)) s!"pointers width ({tag})"
+    check (width C.indices.table == expectedWidth nRows) s!"indices width ({tag})"
     for h : k in [0:C.nnz] do
       if hk : k < C.nnz then
         check ((C.values[(⟨k, hk⟩ : Fin C.nnz)]).toBits == (sorted[k]!).2.2.toBits) s!"value {k} ({tag})"
@@ -223,7 +223,7 @@ def checkRadix (nRows pb ib seed : Nat) (hpb : 0 < pb) (hib : 0 < ib) : IO Unit 
     for c in [0:nCols + 1] do
       acc := acc + counts[c]!
       if hc : c < nCols + 1 then
-        if C.pointers[c] != acc then
+        if C.pointers.table[c] != acc then
           throw (IO.userError s!"CompressedConversion test failed: pointer {c} ({tag})")
     checkRoundTrip s!"radix round trip, {tag}" A.toCsc.toCsr.layout A.layout
 

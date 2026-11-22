@@ -149,6 +149,9 @@ structure Opts where
   members : Option Nat := none
   /-- The target of the second build. -/
   wide : Option String := none
+  /-- Only the code of one scalar (`"32"` or `"64"`), for a caller that launches at that scalar only
+  (`compile_ofFn`); `none`: both. Not an option of the attribute's syntax. -/
+  only : Option String := none
 
 /-- Lean's own error for an environment update that failed. -/
 def ofExceptEnv (r : Except String Environment) : CoreM Unit :=
@@ -222,6 +225,12 @@ structure PrecInfo where
 
 /-- The two precisions. -/
 def precs : List PrecInfo := [⟨``Prec.f32, ``Float32, "32"⟩, ⟨``Prec.f64, ``Float64, "64"⟩]
+
+/-- The scalars whose code is compiled: both, or the one of `opts.only`. -/
+def precsOf (opts : Opts) : List PrecInfo :=
+  match opts.only with
+  | some t => precs.filter (·.tag == t)
+  | none => precs
 
 /-- The two integer widths: the constructor of `IntW` and the tag in the names. -/
 def widths : List (Name × String) := [(``IntW.i32, "32"), (``IntW.i64, "64")]
@@ -634,7 +643,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
       (noinline := true)
   let usize := mkConst ``USize
   let mut out : List Name := []
-  for pi in precs do
+  for pi in precsOf opts do
     let R := mkConst pi.real
     let callTy ← instantiateMVars (← mkAppOptM ``Host.Call #[K, R, none, none, none, none, none])
     let Rs := callTy.getAppArgs[2]!
@@ -817,7 +826,7 @@ def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
       let cs ← addMember (declName ++ Name.mkSimple s!"m{i}") kTerm opts
       tables := (tables.zip cs.toArray).map fun (t, c) => Unhygienic.run
         `(Host.Family.cons $(quote i) ⟨$(mkCIdent c), rfl⟩ $t)
-    for (pi, t) in precs.zip tables.toList do
+    for (pi, t) in (precsOf opts).zip tables.toList do
       let hostTy ← instantiateMVars (← mkAppOptM ``Host.Family #[fam, mkConst pi.real, none, none, none, none, none])
       let value ← elabAt t hostTy
       addDef (declName ++ Name.mkSimple s!"host{pi.tag}") hostTy value
@@ -827,7 +836,7 @@ def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
       throwError "kernel_extern: `members` is for a family of kernels, a function of a natural number, and `{declName}` has the type{indentExpr info.type}"
     let kTerm ← toKernel X ty
     let cs ← addMember declName kTerm opts
-    for (pi, c) in precs.zip cs do
+    for (pi, c) in (precsOf opts).zip cs do
       let hostTy ← instantiateMVars (← mkAppOptM ``Host.Code #[kTerm, mkConst pi.real, none, none, none, none, none])
       let value ← elabAt (← `(⟨$(mkCIdent c), rfl⟩)) hostTy
       addDef (declName ++ Name.mkSimple s!"host{pi.tag}") hostTy value

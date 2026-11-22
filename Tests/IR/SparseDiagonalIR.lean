@@ -25,10 +25,10 @@ exempted, with no `Nat` operation, no boxing and no closure, and that the pointe
 as packed words (`ureadUInt32`, `ureadUInt64`); the sizes `nnz`, `nX` and `nnz * nX` are converted to `USize`
 once, before the loops.
 
-The second probe calls the tier-1 `CsrMatrix.diagonal`, whose body is the formula `Tensor.ofFn fun i => A[i, i]` and
-which compiled code replaces by the `@[inline]` `CsrMatrix.diagonalImpl` (`@[csimp]`), so that it is specialised at
+The second probe calls the tier-1 `SparseMatrix.diagonal`, whose body is the formula `Tensor.ofFn fun i => A[i, i]` and
+which compiled code replaces by the `@[inline]` `SparseMatrix.diagonalImpl` (`@[csimp]`), so that it is specialised at
 `Float64` into the caller: its family is that of the first probe, which is what an importer of the generic
-operation gets. The third probe is the same for `CscMatrix.diagonal`.
+operation gets. The third probe is the same for `SparseMatrix.diagonal` by columns.
 -/
 
 namespace NumLean.Tests.SparseDiagonalIR
