@@ -25,8 +25,8 @@ is a launch of kernels on buffers of `real[2]` over the storage of the tensor:
 
 | method | operation of `Cx.tensorRingOpsLanes` | launches |
 |---|---|---|
-| `tensorSum` | `csumL` with `reduceGroups shape.numel` groups (lanes and a tree) | 1 below `2 ^ 14` entries, else 2 |
-| `tensorDot` | `cdotL` with `reduceGroups shape.numel` groups (lanes and a tree) | 1 below `2 ^ 14` entries, else 2 |
+| `tensorSum` | `csumL` with `reduceGroups shape.numel` groups (lanes and a tree) | 1 below `2 ^ 15` entries (`2 ^ 12` with `wide`), else 2 |
+| `tensorDot` | `cdotL` with `reduceGroups shape.numel` groups (lanes and a tree) | 1 below `2 ^ 15` entries (`2 ^ 12` with `wide`), else 2 |
 | `tensorGemvNew` | `cgemvNewL` (a group of `2 ^ 8` lanes per row) | 1 |
 | `tensorGemv` | `cgemvL` (the same, then the update into `y`) | 2 |
 | `tensorGemmNew` | `cgemmNewL` (tiles of `16 x 16` entries per work-group, the operands staged in shared arrays; the two operands gathered) | 3 |
@@ -35,9 +35,9 @@ is a launch of kernels on buffers of `real[2]` over the storage of the tensor:
 | `tensorAxpySelf` | `caxpySelfR` | 2 |
 | `tensorGer` | `cgerByEntry` (a matrix: `cgerS`, a work item per entry, the vectors read through their layouts; else `cgerR`; the exact-order structure: `cgerR`) | 1 (else 4) |
 
-The number of groups of a reduction is `reduceGroups n` (`Ring/TensorRingOps.lean`: `1` below `2 ^ 14` entries,
-else `min 1024 (max 64 (n / 2 ^ 13))`), so what is added to what is fixed by the number of entries and the result
-does not depend on the device.
+The number of groups of a reduction is `reduceGroups n (Cx.reduceOne wide)` (`Ring/TensorRingOps.lean`: `1` below
+`2 ^ 15` entries, `2 ^ 12` for a complex scalar of 8 bytes (`wide`), else `min 1024 (max 64 (n / 2 ^ 13))`), so
+what is added to what is fixed by the number of entries and the result does not depend on the device.
 
 **What `Cx.tensorRingOpsLanes` satisfies.** The reductions and the matrix-vector product reorder their sums, so on
 floats it does not satisfy `LawfulTensorRingOps` (the matrix products do not reorder: every entry is the left fold
@@ -79,14 +79,19 @@ kernels on buffers of `real[2]` over the storage of the tensor. -/
   tensorGemvNew conjA alpha A amap x xmap := Ops.cgemvNewR conjA alpha A amap x xmap
   tensorGemmNew conjA conjB alpha A amap B bmap := Ops.cgemmNewR conjA conjB alpha A amap B bmap
 
+/-- The number of entries from which a complex reduction has more than one group (`reduceGroups`): `2 ^ 12` for a
+complex scalar of 8 bytes (`wide`), `2 ^ 15` otherwise. -/
+def reduceOne (wide : Bool) : Nat := if wide then 2 ^ 12 else 2 ^ 15
+
 /-- **The complex kernels as NumLean's `TensorRingOps`, with the reductions and the matrix-vector product by
-lanes**: the sum, the dot product and the matrix-vector products are the parallel operations of
+lanes** (`wide`: a complex scalar of 8 bytes, the parts `Float64`, which takes the number of groups of the
+reductions, `reduceOne`): the sum, the dot product and the matrix-vector products are the parallel operations of
 `Complex/Ops/Lanes.lean`; the matrix products are the tiled ones of `Complex/Ops/LanesGemm.lean`; the updates in
 place are those of `Cx.tensorRingOps`. -/
-@[instance_reducible] def tensorRingOpsLanes : TensorRingOps Ks K :=
+@[instance_reducible] def tensorRingOpsLanes (wide : Bool := false) : TensorRingOps Ks K :=
   { tensorRingOps (R := R) with
-    tensorSum {_ _ shape} xs xmap := Ops.csumL (reduceGroups shape.numel) xs xmap
-    tensorDot {_ _ _ shape} xs xmap ys ymap := Ops.cdotL (reduceGroups shape.numel) xs xmap ys ymap
+    tensorSum {_ _ shape} xs xmap := Ops.csumL (reduceGroups shape.numel (reduceOne wide)) xs xmap
+    tensorDot {_ _ _ shape} xs xmap ys ymap := Ops.cdotL (reduceGroups shape.numel (reduceOne wide)) xs xmap ys ymap
     tensorGemv conjA alpha beta A amap x xmap y ymap hymap := Ops.cgemvL conjA alpha beta A amap x xmap y ymap hymap
     tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap :=
       Ops.cgemmL conjA conjB alpha beta A amap B bmap C cmap hcmap

@@ -54,7 +54,7 @@ namespace NumLean.KernelLang.Lemmas
 open NumLean.Tensor NumLean.KernelLang.Ops.Lemmas
 
 /-- The number of groups of the reductions is positive. -/
-theorem reduceGroups_pos (n : Nat) : 0 < reduceGroups n := by
+theorem reduceGroups_pos (n : Nat) (one : Nat := 2 ^ 15) : 0 < reduceGroups n one := by
   unfold reduceGroups
   split
   · exact Nat.one_pos

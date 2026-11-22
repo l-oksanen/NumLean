@@ -153,6 +153,12 @@ tables are in NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`, "The third pass")
   any tree. `Float64` `1024²` 13.7 → 7.5 µs (device; hand-written fused 9.6), `2048²` 30.0 → 19.8 (21.8);
   `Float32` `2048²` 11.6 → 9.6 (13.6). The lab table is in the docstring of `gemvLanesD`.
 
+* **One group of a reduction up to `2 ^ 15` entries** (was `2 ^ 14`), **and up to `2 ^ 12` for `Complex64`**
+  (`reduceGroups n one`, `Cx.reduceOne wide`; `Cx.tensorRingOpsLanes wide`): a second launch costs the host about
+  `7` µs, and one group is faster up to about `5 · 10 ^ 4` entries, except for complex `double` products, which
+  one compute unit adds at a small rate. `Complex64` `dot` `10 ^ 4` 24.8 → 17.3 µs (hand-written 16.3, fused
+  14.9). The table is in the docstring of `reduceGroups`.
+
 ## Open
 
 * The complex tile `cgemmTiled16` is not register-blocked (a work item owns one entry): `Complex32` products from

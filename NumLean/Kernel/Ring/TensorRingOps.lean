@@ -22,7 +22,7 @@ It is a **definition, not an instance**: the library has the generic instance
 
 | method | operation of `Ops/` |
 |---|---|
-| `tensorSum` | `sumByLanes` with `reduceGroups shape.numel` groups, entry `0` of the result: one launch for one group (fewer than `2 ^ 14` entries), else two; fresh outputs |
+| `tensorSum` | `sumByLanes` with `reduceGroups shape.numel` groups, entry `0` of the result: one launch for one group (fewer than `2 ^ 15` entries), else two; fresh outputs |
 | `tensorDot` | `dotByLanes` with `reduceGroups shape.numel` groups, entry `0` of the result |
 | `tensorAxpy` | `axpy`: one launch, the numbers of the launch computed once |
 | `tensorAxpySelf` | `axpySelf`: one launch in place, nothing gathered |
@@ -59,17 +59,29 @@ namespace NumLean.KernelLang
 open NumLean.Tensor NumLean.KernelLang.Ops
 
 /-- The number of work-groups of the reductions `tensorSum` and `tensorDot` over `n` entries: one group below
-`2 ^ 14` entries, so one launch (`Ops.sumByLanes`, `Ops.dotByLanes`); else a group of `256` lanes for every
-`2 ^ 13` entries (a lane adds `32` entries or more), at least `64` and at most `1024`: the rule of the hand-written
-reduction of NumLeanOpenCL. Few groups leave a device bound by the latency of its memory: on the RTX 5070 Ti the
-sum of `10 ^ 7` `Float32` took `32` µs with at most `64` groups against `25` with `1024`, and a sum of `10 ^ 5`
-`Float64` with `12` groups was `1.1` times the one with `64` (`ai/notes/kernel_device_parity.md`). What is added to
-what is fixed by `n` and this number, so the result does not depend on the device. It is positive
+`one` entries (`2 ^ 15` by default), so one launch (`Ops.sumByLanes`, `Ops.dotByLanes`); else a group of `256`
+lanes for every `2 ^ 13` entries (a lane adds `32` entries or more), at least `64` and at most `1024`: the rule of
+the hand-written reduction of NumLeanOpenCL. Few groups leave a device bound by the latency of its memory: on the
+RTX 5070 Ti the sum of `10 ^ 7` `Float32` took `32` µs with at most `64` groups against `25` with `1024`, and a sum
+of `10 ^ 5` `Float64` with `12` groups was `1.1` times the one with `64` (`ai/notes/kernel_device_parity.md`).
+
+One group against `64` (µs per call, the dot product on the RTX 5070 Ti; two launches cost about `15` µs of the
+host whatever the size):
+
+| entries | `Float32` | `Float64` | `Complex32` | `Complex64` |
+|---|---|---|---|---|
+| `3000` | **7.6** / 14.6 | **7.9** / 14.7 | **9.8** / 16.6 | **12.4** / 17.1 |
+| `10 ^ 4` | **7.9** / 15.2 | **8.3** / 15.2 | **9.6** / 16.6 | 24.8 / **16.6** |
+| `3 · 10 ^ 4` | **10.4** / 14.7 | **12.7** / 15.3 | **11.3** / 16.6 | 61.6 / **16.6** |
+| `6 · 10 ^ 4` | 15.9 / **14.7** | 20.9 / **15.2** | 18.5 / **16.7** | 114 / **16.6** |
+
+So one group below `2 ^ 15` entries, and below `2 ^ 12` for a complex scalar of 8 bytes (one group of complex
+`double` products is bound by the rate of one compute unit): `Cx.tensorRingOpsLanes` passes `one`. What is added
+to what is fixed by `n` and this number, so the result does not depend on the device. It is positive
 (`Lemmas.reduceGroups_pos`).
 
-These are tuning constants of one device: a device tuning table (planned for the device phase) should supply
-them, as `Host/Tuning.lean` does for the host. -/
-def reduceGroups (n : Nat) : Nat := if n < 2 ^ 14 then 1 else min 1024 (max 64 (n / 2 ^ 13))
+These are tuning constants of one device (`Ops.gemmTileD`). -/
+def reduceGroups (n : Nat) (one : Nat := 2 ^ 15) : Nat := if n < one then 1 else min 1024 (max 64 (n / 2 ^ 13))
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
