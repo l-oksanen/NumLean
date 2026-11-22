@@ -30,7 +30,7 @@ their own).
   have keep their default value); a file that cannot be read or parsed gives the default table and a message on
   standard error. A backend calls it once, in an `initialize`, and keeps the result in an opaque constant
   (`Host.Tuning.current` is the one of the host).
-* `Tuning.Tuner`: **how to tune a backend**: its devices on this machine and a measurement that writes the text of
+* `Tuning.Tuner`: **how to tune a backend**: its `Spec`, its devices on this machine and a measurement that writes the text of
   a table for one of them. `Tuning.main` is the command line that runs the tuners of a list of backends and
   writes their files (`Tools/NumLeanTune.lean`, the program `numleanTune`).
 -/
@@ -131,18 +131,14 @@ def load {T : Type} (spec : Spec T) (device : String) : IO T := do
 /-- **How to tune a backend**: the devices it has on this machine, and a measurement of one of them that gives the
 text of its table. -/
 structure Tuner where
-  /-- The name of the backend (as in its `Spec`). -/
-  backend : String
-  /-- The version of its format (as in its `Spec`). -/
-  version : Nat
+  /-- The type of the backend's table. -/
+  T : Type
+  /-- The backend: its name, the version of its format, its files (`Tuning.fileIn`). -/
+  spec : Spec T
   /-- The devices of the backend on this machine. -/
   devices : IO (List String)
   /-- **The measurement**: the text of the table of a device. It runs once per device, and may take minutes. -/
   tune : (device : String) → IO String
-
-/-- The file of a tuner's device below a directory (as `Tuning.fileIn`). -/
-def Tuner.fileIn (t : Tuner) (dir : System.FilePath) (device : String) : System.FilePath :=
-  dir / t.backend / sanitize device / s!"tuning-v{t.version}.txt"
 
 /-- **The command line of the tuners**: `[--out DIR] [--print] [BACKEND ...]`. Runs the tuners of the named
 backends (all of `tuners` when none is named) on each of their devices, and writes every table into the cache of
@@ -164,19 +160,19 @@ def main (tuners : List Tuner) (args : List String) : IO UInt32 := do
     | none => match ← cacheDir with
       | some d => pure d
       | none => throw <| IO.userError "numleanTune: neither XDG_CACHE_HOME nor HOME is set; give --out DIR"
-  let chosen := if names.isEmpty then tuners else tuners.filter fun t => names.contains t.backend
+  let chosen := if names.isEmpty then tuners else tuners.filter fun t => names.contains t.spec.backend
   for n in names do
-    unless tuners.any (·.backend == n) do
-      IO.eprintln s!"numleanTune: no tuner for the backend `{n}` (known: {tuners.map (·.backend)})"
+    unless tuners.any (·.spec.backend == n) do
+      IO.eprintln s!"numleanTune: no tuner for the backend `{n}` (known: {tuners.map (·.spec.backend)})"
       return 1
   for t in chosen do
     for d in ← t.devices do
-      IO.eprintln s!"numleanTune: tuning `{t.backend}` on `{d}`"
+      IO.eprintln s!"numleanTune: tuning `{t.spec.backend}` on `{d}`"
       let text ← t.tune d
       if print then
         IO.println text
       else
-        let f := t.fileIn dir d
+        let f := fileIn t.spec dir d
         if let some p := f.parent then IO.FS.createDirAll p
         IO.FS.writeFile f text
         IO.eprintln s!"numleanTune: wrote {f}"

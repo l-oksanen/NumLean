@@ -298,8 +298,8 @@ def tune (_device : String) : IO String := do
 
 /-- **The tuner of the host**: one device, this CPU (`Host.Tuning.device`). -/
 def tuner : Tuning.Tuner where
-  backend := Host.Tuning.spec.backend
-  version := Host.Tuning.spec.version
+  T := Host.Tuning.Tables
+  spec := Host.Tuning.spec
   devices := do return [← Host.Tuning.device]
   tune := tune
 
