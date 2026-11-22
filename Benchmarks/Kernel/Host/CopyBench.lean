@@ -2,12 +2,13 @@ module
 
 public import NumLean
 public import NumLean.Kernel.Host.CopyCode
+public import Benchmarks.Kernel.Host.Common
 public import Tests.Kernel.Host.AxpySelfGerUtil
 
 /-!
 # Timings of `copySlice` on the host: the compiled launch against NumLean's loop
 
-Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.CopyBench [REPS]` builds and runs it. One thread. For
+Not a test: `lake exe hostCopyBench [REPS]` builds and runs it. One thread. For
 `Float32` and `Float64`, `Host.Ops.copySliceC` (one launch in place of `copyN`) against NumLean's loop
 (`ArrayType.copySlice`: a strided walk, or one `memcpy` for two contiguous layouts), on `a x b` matrices:
 
@@ -21,9 +22,10 @@ The results are compared (they are equal: `Host.Lemmas.copySliceAuto_eq`).
 
 @[expose] public section
 
-namespace NumLean.Tests.KernelLang.Host.CopyBench
+namespace NumLean.Benchmarks.Host.CopyBench
 
-open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang.Host.SelfGer
+open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Benchmarks.Host
+open NumLean.Tests.KernelLang.Host.SelfGer (block)
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
@@ -38,7 +40,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   let (tg, s2) ← timeLoop reps it dst (fun d => ArrayType.copySlice src srcMap d dstMap hdst) sink
   let same := (Host.Ops.copySliceC F src srcMap dst dstMap hdst).toVector.toList.map bits ==
     (ArrayType.copySlice src srcMap dst dstMap hdst).toVector.toList.map bits
-  IO.println s!"{op} {name} {shape.numel}: compiled {showNs tk}, NumLean {showNs tg}, NumLean/compiled {showG (tg / tk)}, equal {same}   ({s1} {s2})"
+  IO.println s!"{op} {name} {shape.numel}: compiled {showNs tk}, NumLean {showNs tg}, NumLean/compiled {fmt2 (tg / tk)}, equal {same}   ({s1} {s2})"
 
 /-- The patterns on the shape `a x b`. -/
 @[specialize] def shapes (name : String) (ofFloat : Float → R) (bits : R → UInt64) (toFloat : R → Float)
@@ -65,6 +67,6 @@ def main (args : List String) : IO Unit := do
     shapes "f32" Float.toFloat32 (fun x => x.toBits.toUInt64) Float32.toFloat copyN.host32 reps a b
     shapes "f64" id Float.toBits id copyN.host64 reps a b
 
-end NumLean.Tests.KernelLang.Host.CopyBench
+end NumLean.Benchmarks.Host.CopyBench
 
-def main (args : List String) : IO Unit := NumLean.Tests.KernelLang.Host.CopyBench.main args
+def main (args : List String) : IO Unit := NumLean.Benchmarks.Host.CopyBench.main args

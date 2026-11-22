@@ -6,12 +6,12 @@ public import NumLean.Kernel.Host.Attr
 public meta import NumLean.Kernel.Host.Attr
 public import NumLean.Kernel.Host.MapLemmas
 public meta import NumLean.Kernel.Lib.Map
-public import Tests.Kernel.Host.AxpySelfGerUtil
+public import Benchmarks.Kernel.Host.Common
 
 /-!
 # Timings of element-wise maps: the kernel of the tree against NumLean's loop
 
-Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.MapBench [REPS]` builds and runs it. One thread. For two
+Not a test: `lake exe hostMapBench [REPS]` builds and runs it. One thread. For two
 maps of `Float32` and `Float64` whose trees are constants here, `x ↦ 2.5 x + 1` (`aff`) and `x ↦ exp x` (`exp`),
 and the zip `(x, y) ↦ x y + x` (`zip`):
 
@@ -26,9 +26,9 @@ same C functions as the Lean scalar operations).
 
 @[expose] public section
 
-namespace NumLean.Tests.KernelLang.Host.MapBench
+namespace NumLean.Benchmarks.Host.MapBench
 
-open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang.Host.SelfGer
+open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Benchmarks.Host
 
 /-- `x ↦ 2.5 x + 1` at `Float64`. -/
 def aff64 : MapExpr Float64 1 0 := .add (.mul (.var 0) (.lit 2.5)) (.lit 1.0)
@@ -67,7 +67,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   let (tk, s1) ← timeLoop reps it x0 fk sink
   let (tl, s2) ← timeLoop reps it x0 fl sink
   let same := (fk x0).toVector.toList.map bits == (fl x0).toVector.toList.map bits
-  IO.println s!"{op} {name} {n}: kernel {showNs tk}, NumLean {showNs tl}, NumLean/kernel {showG (tl / tk)}, equal {same}   ({s1} {s2})"
+  IO.println s!"{op} {name} {n}: kernel {showNs tk}, NumLean {showNs tl}, NumLean/kernel {fmt2 (tl / tk)}, equal {same}   ({s1} {s2})"
 
 /-- The maps at one size, at one precision. -/
 @[specialize] def sizes [TensorKernelOps Rs R] (name : String) (ofFloat : Float → R) (bits : R → UInt64)
@@ -99,6 +99,6 @@ def main (args : List String) : IO Unit := do
     sizes (Rs := Buffer Float64) "f64" id Float.toBits id aff64 exp64 zip64 affK64.host64 expK64.host64 zipK64.host64
       (fun v => v * 2.5 + 1.0) ROps.exp (fun u v => u * v + u) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) reps n
 
-end NumLean.Tests.KernelLang.Host.MapBench
+end NumLean.Benchmarks.Host.MapBench
 
-def main (args : List String) : IO Unit := NumLean.Tests.KernelLang.Host.MapBench.main args
+def main (args : List String) : IO Unit := NumLean.Benchmarks.Host.MapBench.main args

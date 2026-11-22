@@ -2,11 +2,12 @@ module
 
 public import NumLean
 public import NumLean.Kernel.Host.Lib
+public import Benchmarks.Kernel.Host.Common
 
 /-!
 # The fixed cost of a launch of a compiled kernel
 
-Not a test: `taskset -c CPU Tests/Kernel/Host/run.sh Tests.Kernel.Host.LaunchBench [N [REPS]]` times, at `Float64`
+Not a test: `lake build hostLaunchBench && taskset -c CPU .lake/build/bin/hostLaunchBench [N [REPS]]` times, at `Float64`
 on `N` scalars (default 4), the best of `REPS` (default 40) runs of each of
 
 * `direct`: the launches on the operands that `@[kernel_extern]` writes (`scalS.launchIn64`,
@@ -26,35 +27,9 @@ Every timed call is a function of its own (`@[noinline]`), so that the compiler 
 
 @[expose] public section
 
-namespace NumLean.Tests.KernelLang.Host.LaunchBench
+namespace NumLean.Benchmarks.Host.LaunchBench
 
-open NumLean.KernelLang NumLean NumLean.Tensor
-
-/-- `f` applied `k` times to `x`: a loop of its own, out of the monad, so that a run of the timed loop is a call
-of `f` and a decrement. -/
-@[specialize] def iterate {α : Type} (f : α → α) : Nat → α → α
-  | 0, x => x
-  | k + 1, x => iterate f k (f x)
-
-/-- The time of `iters` runs of `f` from `init`, in nanoseconds per run: the best of `reps` measurements. -/
-@[specialize] def timeLoop {α : Type} (reps iters : Nat) (init : α) (f : α → α) (sink : α → Float) :
-    IO (Float × Float) := do
-  let mut best : Float := 1e30
-  let mut acc : Float := 0
-  for _ in [0:reps] do
-    let t0 ← IO.monoNanosNow
-    let x := iterate f iters init
-    acc := acc + sink x
-    let t1 ← IO.monoNanosNow
-    let dt := (t1 - t0).toFloat / iters.toFloat
-    if dt < best then best := dt
-  pure (best, acc)
-
-/-- `x` with two decimals. -/
-def fmt (x : Float) : String :=
-  let t := (x * 100).round.toUInt64.toNat
-  let d := t % 100
-  s!"{t / 100}.{if d < 10 then "0" else ""}{d}"
+open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Benchmarks.Host
 
 /-- The generic loops. -/
 @[instance_reducible] def loops : TensorRingOps (Buffer Float64) Float64 := instTensorRingOpsOfArrayType
@@ -114,9 +89,9 @@ def fmt (x : Float) : String :=
 @[noinline] def gemvLoops {n : Nat} (m : @& Layout h(n, n) h(h(n, n).numel)) (l : @& Layout h(n) h(n)) (hl : l.Injective) (A : @& Float^[h(n, n).numel]) (x : @& Float^[n]) (y : Float^[n]) : Float^[n] :=
   loops.tensorGemv false 1.0001 (some 0.5) A m x l y l hl
 
-end NumLean.Tests.KernelLang.Host.LaunchBench
+end NumLean.Benchmarks.Host.LaunchBench
 
-open NumLean.Tests.KernelLang.Host.LaunchBench NumLean NumLean.Tensor NumLean.KernelLang in
+open NumLean.Benchmarks.Host NumLean.Benchmarks.Host.LaunchBench NumLean NumLean.Tensor NumLean.KernelLang in
 /-- The timing program. -/
 def main (args : List String) : IO Unit := do
   let n := (args.head?.bind String.toNat?).getD 4 + (← IO.rand 0 0)
@@ -141,7 +116,7 @@ def main (args : List String) : IO Unit := do
   let line (name : String) (r : IO (Float × Float)) : IO Unit := do
     if only.all (fun o => o == (name.splitOn "  ").head!) then
       let r ← r
-      IO.println s!"{name} n = {n}: {fmt r.1} ns  ({r.2})"
+      IO.println s!"{name} n = {n}: {fmt2 r.1} ns  ({r.2})"
   line "noop         " (timeLoop reps iters (mk 1) (fun y => noop y) sink)
   line "scal direct  " (timeLoop reps iters (mk 1) (fun y => scalDirect a o s y) sink)
   line "scal ops64   " (timeLoop reps iters (mk 1) (fun y => scalOps l hl a y) sink)

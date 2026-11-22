@@ -3,7 +3,7 @@
 # program (`TableOpenBLAS.c`), runs both pinned to one core, and writes the markdown tables into the generated
 # section of `ai/notes/kernel_host_benchmarks.md` (`table.py`).
 #
-# Usage: Tests/Kernel/Host/table.sh [--fresh] [--no-run] [REPS] [op=...] [prec=...] [layout=...] [impl=...] [maxn=N] [minn=N]
+# Usage: Benchmarks/Kernel/Host/table.sh [--fresh] [--no-run] [REPS] [op=...] [prec=...] [layout=...] [impl=...] [maxn=N] [minn=N]
 #   REPS      the measurements per row, the best is kept (default 5)
 #   op=...    comma-separated operations: sum dot axpy axpySelf scal mul gemv gemvNew ger gemm gemmNew
 #   prec=...  f32, f64
@@ -40,21 +40,20 @@ for a in "$@"; do
 done
 mkdir -p "$OUT"
 if [ "$RUN" = 1 ]; then
-  # build: `run.sh` links the program and runs it; with `maxn=0` it measures nothing
-  Tests/Kernel/Host/run.sh Tests.Kernel.Host.TableBench maxn=0 >&2
+  lake build hostTableBench >&2
   BLAS="$(pkg-config --cflags --libs openblas 2>/dev/null || echo -lopenblas)"
   # shellcheck disable=SC2086
-  cc -O2 Tests/Kernel/Host/TableOpenBLAS.c $BLAS -o "$OUT/tableOpenBLAS"
+  cc -O2 Benchmarks/Kernel/Host/TableOpenBLAS.c $BLAS -o "$OUT/tableOpenBLAS"
   if [ "$FRESH" = 1 ]; then : > "$RAW"; fi
   : > "$LOG"
   LOAD0="$(cut -d' ' -f1-3 /proc/loadavg)"
   # shellcheck disable=SC2086
-  LD_LIBRARY_PATH=".lake/build/lib:$LD_LIBRARY_PATH" taskset -c "$CORE" "$OUT/Tests.Kernel.Host.TableBench" $ARGS >> "$RAW" 2>> "$LOG"
+  taskset -c "$CORE" .lake/build/bin/hostTableBench $ARGS >> "$RAW" 2>> "$LOG"
   # shellcheck disable=SC2086
   OPENBLAS_NUM_THREADS=1 taskset -c "$CORE" "$OUT/tableOpenBLAS" $ARGS >> "$RAW" 2>> "$LOG"
   LOAD1="$(cut -d' ' -f1-3 /proc/loadavg)"
   {
-    echo "The last run: \`Tests/Kernel/Host/table.sh$( [ "$FRESH" = 1 ] && echo ' --fresh' )$ARGS\`, $(date -u '+%Y-%m-%d %H:%M UTC'), commit \`$(git rev-parse --short HEAD)\`."
+    echo "The last run: \`Benchmarks/Kernel/Host/table.sh$( [ "$FRESH" = 1 ] && echo ' --fresh' )$ARGS\`, $(date -u '+%Y-%m-%d %H:%M UTC'), commit \`$(git rev-parse --short HEAD)\`."
     echo
     echo "* CPU: $(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -1), pinned to the core $CORE (\`taskset -c $CORE\`), one thread; $(uname -sr)."
     echo "* Best of $REPS measurements per row."
@@ -64,5 +63,5 @@ if [ "$RUN" = 1 ]; then
   } > "$INFO"
 fi
 [ -e "$INFO" ] || : > "$INFO"
-python3 -I Tests/Kernel/Host/table.py "$RAW" "$INFO" "$NOTE"
+python3 -I Benchmarks/Kernel/Host/table.py "$RAW" "$INFO" "$NOTE"
 echo "table.sh: wrote the tables of $NOTE from $RAW" >&2

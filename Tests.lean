@@ -190,7 +190,6 @@ public import Tests.Kernel.Host.GemmTileAxioms
 public import Tests.Kernel.Host.GemmTile
 public import Tests.Kernel.Host.ReduceChunk
 public import Tests.Kernel.Host.RingRun
-public import Tests.Kernel.Host.TableLayouts
 public import Tests.Kernel.Lib.GemmTile
 public import Tests.Kernel.Machine.BoundAt
 public import Tests.Kernel.Machine.ReduceChunk
@@ -374,6 +373,15 @@ def main : IO Unit := do
   NumLean.Tests.KernelLang.Host.run
   NumLean.Tests.KernelLang.Host.runOps
   unsafe NumLean.Tests.KernelLang.Host.runInPlace
+  NumLean.Tests.KernelLang.Host.runRing
+  NumLean.Tests.KernelLang.Host.runGemmTile
+  NumLean.Tests.KernelLang.Host.runChunk
+  NumLean.Tests.KernelLang.Host.runGemvMat
+  NumLean.Tests.KernelLang.Host.runSelfGer
+  unsafe NumLean.Tests.KernelLang.Host.runSelfInPlace
+  NumLean.Tests.KernelLang.Host.runComplex
+  NumLean.Tests.KernelLang.Host.runComplexAuto
+  unsafe NumLean.Tests.KernelLang.Host.runComplexInPlace
   NumLean.Tests.KernelLang.Host.ScatterAdd.run
   NumLean.Tests.KernelLang.Host.MapK.run
   NumLean.Tests.KernelLang.Host.Copy.run

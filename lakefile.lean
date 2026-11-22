@@ -122,6 +122,34 @@ lean_lib Tools where
 lean_exe numleanTune where
   root := `Tools.NumLeanTune
 
+-- The benchmarks of the host backend of the kernel language (`Benchmarks/Kernel/Host/`): `lake exe hostTableBench`,
+-- …; `Benchmarks/Kernel/Host/table.sh` writes the performance table. `Common` and `TableLayouts` are libraries
+-- (the tuner of `Tools` imports them).
+lean_lib Benchmarks.Kernel.Host.Common where
+
+lean_lib Benchmarks.Kernel.Host.TableLayouts where
+
+lean_exe hostTableBench where
+  root := `Benchmarks.Kernel.Host.TableBench
+
+lean_exe hostLaunchBench where
+  root := `Benchmarks.Kernel.Host.LaunchBench
+
+lean_exe hostUserBench where
+  root := `Benchmarks.Kernel.Host.UserBench
+
+lean_exe hostComplexBench where
+  root := `Benchmarks.Kernel.Host.ComplexBench
+
+lean_exe hostScatterAddBench where
+  root := `Benchmarks.Kernel.Host.ScatterAddBench
+
+lean_exe hostCopyBench where
+  root := `Benchmarks.Kernel.Host.CopyBench
+
+lean_exe hostMapBench where
+  root := `Benchmarks.Kernel.Host.MapBench
+
 @[test_driver]
 lean_exe tests where
   root := `Tests

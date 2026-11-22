@@ -1,10 +1,10 @@
-/* OpenBLAS on the sizes and layouts of `Tests/Kernel/Host/TableBench.lean`, one thread: the column `openblas` of
+/* OpenBLAS on the sizes and layouts of `Benchmarks/Kernel/Host/TableBench.lean`, one thread: the column `openblas` of
    the performance table of the host tensor algebra (`ai/notes/kernel_host_benchmarks.md`).
 
-     cc -O2 Tests/Kernel/Host/TableOpenBLAS.c -lopenblas -o .lake/build/host-tests/tableOpenBLAS
+     cc -O2 Benchmarks/Kernel/Host/TableOpenBLAS.c -lopenblas -o .lake/build/host-tests/tableOpenBLAS
      OPENBLAS_NUM_THREADS=1 .lake/build/host-tests/tableOpenBLAS [REPS] [op=...] [prec=...] [layout=...] [maxn=N] [minn=N]
 
-   (`Tests/Kernel/Host/table.sh` does both.) The output has the format of the Lean program: on stdout one line per
+   (`Benchmarks/Kernel/Host/table.sh` does both.) The output has the format of the Lean program: on stdout one line per
    measurement, `op layout prec n openblas ns` (`ns`: nanoseconds per call, or `-` where BLAS has no such
    routine); on stderr the configuration of OpenBLAS and a checksum per measurement. The method of a measurement
    is that of the Lean program: the number of calls of a loop is doubled until the loop takes 2 ms, then set so

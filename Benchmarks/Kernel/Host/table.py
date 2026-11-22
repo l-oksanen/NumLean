@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """The markdown tables of the performance table of the host tensor algebra.
 
-Reads the lines `op layout prec n impl ns` of `Tests/Kernel/Host/TableBench.lean` and `TableOpenBLAS.c` (the last
+Reads the lines `op layout prec n impl ns` of `Benchmarks/Kernel/Host/TableBench.lean` and `TableOpenBLAS.c` (the last
 line of a measurement wins, so a partial re-run can be appended to the file) and writes the summary tables (the
 crossover, where the compiled kernels are slower, where `auto` is not the faster of the two) and one table per
 layout, operation and precision.
 
-  python3 -I Tests/Kernel/Host/table.py RAW [INFO [NOTE]]
+  python3 -I Benchmarks/Kernel/Host/table.py RAW [INFO [NOTE]]
 
 RAW: the file of lines. INFO: a markdown file put in front of the tables (the machine, the date). NOTE: a markdown
 file with the two marker lines below; the text between them is replaced. Without NOTE the tables go to stdout.
@@ -15,7 +15,7 @@ Standard library only.
 import math
 import sys
 
-BEGIN = "<!-- BEGIN GENERATED TABLES (Tests/Kernel/Host/table.sh) -->"
+BEGIN = "<!-- BEGIN GENERATED TABLES (Benchmarks/Kernel/Host/table.sh) -->"
 END = "<!-- END GENERATED TABLES -->"
 
 VEC = ["sum", "dot", "axpy", "axpySelf", "scal", "mul"]

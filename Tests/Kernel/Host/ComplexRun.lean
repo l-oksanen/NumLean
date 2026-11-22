@@ -33,7 +33,7 @@ representable (the equalities are of bits, with every rounding):
 * `runComplexInPlace` (unsafe: it reads addresses): an update in place of a complex tensor that nothing else
   holds stores into its buffer, and one that is still held is not changed.
 
-It is a compiled test.
+`lake test` runs it (`runComplex`, `runComplexAuto`, `runComplexInPlace`).
 -/
 
 @[expose] public section

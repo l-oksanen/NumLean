@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public import Tests.Kernel.Host.TableLayouts
+public import Benchmarks.Kernel.Host.TableLayouts
 
 /-!
 # The tuning tables of the host
@@ -25,7 +25,7 @@ public import Tests.Kernel.Host.TableLayouts
 namespace NumLean.Tests.KernelLang.Host.TuningTest
 
 open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.Host
-open NumLean.Tests.KernelLang.Host.Table
+open NumLean.Benchmarks.Host.Table
 
 /-! ### The decisions before the tuning tables -/
 

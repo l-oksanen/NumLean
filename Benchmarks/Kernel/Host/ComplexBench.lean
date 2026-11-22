@@ -2,11 +2,12 @@ module
 
 public import NumLean
 public import NumLean.Kernel.Host.ComplexAuto
+public import Benchmarks.Kernel.Host.Common
 
 /-!
 # Timings of the complex `TensorRingOps` on the host
 
-Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.ComplexBench [REPS [vec | mat | all [MAXVEC [MAXMAT]]]]`
+Not a test: `lake exe hostComplexBench [REPS [vec | mat | all [MAXVEC [MAXMAT]]]]`
 builds and runs it. One thread.
 
 **Every method of `TensorRingOps`**, at `Complex32` and `Complex64`, through row-major layouts: vectors of
@@ -29,45 +30,17 @@ structure as its instance (a structure passed as a value runs its generic code, 
 several times slower for the operations that allocate). The structures compute the same
 bits (`Host.Cx.Lemmas.tensorRingOps_eq_generic`), and the checksums printed are equal.
 
-The same operations of OpenBLAS are timed by `Tests/Kernel/Host/ComplexOpenBLAS.c`.
+The same operations of OpenBLAS are timed by `Benchmarks/Kernel/Host/ComplexOpenBLAS.c`.
 -/
 
 @[expose] public section
 
-namespace NumLean.Tests.KernelLang.Host.ComplexBench
+namespace NumLean.Benchmarks.Host.ComplexBench
 
-open NumLean.KernelLang NumLean NumLean.Tensor
-
-/-- The time of `iters` runs of `f` from `init r`, in nanoseconds per run: the best of `reps` measurements. The
-state of the measurement `r` is built before its clock starts. -/
-@[specialize] def timeLoop {α : Type} (reps iters : Nat) (init : Nat → α) (f : α → α) (sink : α → Float) :
-    IO (Float × Float) := do
-  let mut best : Float := 1e30
-  let mut acc : Float := 0
-  for r in [0:reps] do
-    let mut x := init r
-    let t0 ← IO.monoNanosNow
-    for _ in [0:iters] do
-      x := f x
-    let t1 ← IO.monoNanosNow
-    acc := sink x
-    let dt := (t1 - t0).toFloat / iters.toFloat
-    if dt < best then best := dt
-  pure (best, acc)
-
-/-- The number of calls of a measurement for a problem of `work` complex operations. -/
-def itersFor (work : Nat) : Nat := max 1 (min 200000 (20000000 / max 1 work))
+open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Benchmarks.Host
 
 /-- The measurements of a problem of `work` complex operations: at most 2 when a call is long. -/
 def repsFor (reps work : Nat) : Nat := if work > 100000000 then min reps 2 else reps
-
-/-- A time in a readable unit. -/
-def showNs (t : Float) : String :=
-  let f (x : Float) : String :=
-    let n := (x * 100).round.toUInt64.toNat
-    s!"{n / 100}.{if n % 100 < 10 then "0" else ""}{n % 100}"
-  if t < 1e3 then s!"{f t} ns" else if t < 1e6 then s!"{f (t / 1e3)} us" else if t < 1e9 then s!"{f (t / 1e6)} ms"
-  else s!"{f (t / 1e9)} s"
 
 section
 
@@ -81,7 +54,7 @@ structure Sc (R K : Type) [ROps R] [RCOps R K] where
   toFloat : R → Float
 
 /-- Data with parts in `[-2, 2]`. -/
-@[specialize] def mk (S : Sc R K) (n seed : Nat) : Tensor K (Fin n) :=
+@[specialize] def mkC (S : Sc R K) (n seed : Nat) : Tensor K (Fin n) :=
   Tensor.ofFn fun i => RCOps.make
     (S.ofFloat ((Float.ofNat (((2 * i.val + seed) * 7919 + 13) % 4001) - 2000.0) * 0.001))
     (S.ofFloat ((Float.ofNat (((2 * i.val + 1 + seed) * 7919 + 13) % 4001) - 2000.0) * 0.001))
@@ -92,7 +65,7 @@ structure Sc (R K : Type) [ROps R] [RCOps R K] where
     else RCOps.make (S.ofFloat 0.8) (S.ofFloat (-0.6))
 
 /-- The real part of the first entry. -/
-@[inline] def first (S : Sc R K) {n : Nat} (x : Tensor K (Fin n)) : Float :=
+@[inline] def firstC (S : Sc R K) {n : Nat} (x : Tensor K (Fin n)) : Float :=
   if h : 0 < n then S.toFloat (RCOps.re x[(⟨0, h⟩ : Fin n)]) else 0
 
 /-- One line of the table. -/
@@ -125,8 +98,8 @@ program that uses it as its instance is. -/
   let shape : Shape _ := h(n)
   let row : Layout shape h(n) := Layout.rowMajor shape
   have hrow : row.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap shape
-  let x : Tensor K (Fin n) := mk S n 1
-  let y : Tensor K (Fin n) := mk S n 2
+  let x : Tensor K (Fin n) := mkC S n 1
+  let y : Tensor K (Fin n) := mkC S n 2
   let u : Tensor K (Fin n) := mkUnit S n
   let a : K := RCOps.make (S.ofFloat 0.6) (S.ofFloat 0.8)
   let b : K := RCOps.make (S.ofFloat 0.001) (S.ofFloat (-0.002))
@@ -135,15 +108,15 @@ program that uses it as its instance is. -/
   let src : Layout h(n) h(2 * n) := Layout.contiguous1D 0 (by omega)
   let dst : Layout h(n) h(2 * n) := Layout.contiguous1D n (by omega)
   have hdst : dst.Injective := FinHTupleMap.Lemmas.injective_contiguous1D n (by omega)
-  let r0 ← timeLoop reps iters (fun _ => (0 : Float))
+  let r0 ← timeLoopWith reps iters (fun _ => (0 : Float))
     (fun acc => acc + S.toFloat (RCOps.re (A.tensorSum x row))) id
-  let r1 ← timeLoop reps iters (fun _ => (0 : Float))
+  let r1 ← timeLoopWith reps iters (fun _ => (0 : Float))
     (fun acc => acc + S.toFloat (RCOps.re (A.tensorDot x row y row))) id
-  let r2 ← timeLoop reps iters (fun r => mk S n (2 + r)) (fun y => A.tensorAxpy b x row y row hrow) (first S)
-  let r3 ← timeLoop reps iters (fun r => mk S (2 * n) (3 + r))
-    (fun d => A.tensorAxpySelf b d src dst hdst (halves_disjoint n)) (first S)
-  let r4 ← timeLoop reps iters (fun r => mk S n (2 + r)) (fun y => A.tensorScal a y row hrow) (first S)
-  let r5 ← timeLoop reps iters (fun r => mk S n (2 + r)) (fun y => A.tensorMul u row y row hrow) (first S)
+  let r2 ← timeLoopWith reps iters (fun r => mkC S n (2 + r)) (fun y => A.tensorAxpy b x row y row hrow) (firstC S)
+  let r3 ← timeLoopWith reps iters (fun r => mkC S (2 * n) (3 + r))
+    (fun d => A.tensorAxpySelf b d src dst hdst (halves_disjoint n)) (firstC S)
+  let r4 ← timeLoopWith reps iters (fun r => mkC S n (2 + r)) (fun y => A.tensorScal a y row hrow) (firstC S)
+  let r5 ← timeLoopWith reps iters (fun r => mkC S n (2 + r)) (fun y => A.tensorMul u row y row hrow) (firstC S)
   pure [r0, r1, r2, r3, r4, r5]
 
 /-- The methods of the structure `A` on `n x n` matrices: the time and the checksum of each, in the order of
@@ -155,13 +128,13 @@ program that uses it as its instance is. -/
   have ha : amap.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap _
   let vmap : Layout h(n) h(n) := Layout.rowMajor _
   have hv : vmap.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap _
-  let M : Tensor K (Fin (rows.prod cols).numel) := mk S _ 3
-  let x : Tensor K (Fin n) := mk S n 1
-  let y : Tensor K (Fin n) := mk S n 2
+  let M : Tensor K (Fin (rows.prod cols).numel) := mkC S _ 3
+  let x : Tensor K (Fin n) := mkC S n 1
+  let y : Tensor K (Fin n) := mkC S n 2
   let alpha : K := RCOps.make (S.ofFloat 0.001) (S.ofFloat (-0.002))
   let (bs, is, js, ks) := (h(1), h(n), h(n), h(n))
-  let gA : Tensor K (Fin (bs.prod (is.prod ks)).numel) := mk S _ 3
-  let gB : Tensor K (Fin (bs.prod (ks.prod js)).numel) := mk S _ 4
+  let gA : Tensor K (Fin (bs.prod (is.prod ks)).numel) := mkC S _ 3
+  let gB : Tensor K (Fin (bs.prod (ks.prod js)).numel) := mkC S _ 4
   let gamap : Layout (bs.prod (is.prod ks)) h((bs.prod (is.prod ks)).numel) := Layout.rowMajor _
   let gbmap : Layout (bs.prod (ks.prod js)) h((bs.prod (ks.prod js)).numel) := Layout.rowMajor _
   let gcmap : Layout (bs.prod (is.prod js)) h((bs.prod (is.prod js)).numel) := Layout.rowMajor _
@@ -170,16 +143,16 @@ program that uses it as its instance is. -/
   let i3 := itersFor (n * n * n)
   let r2 := repsFor reps (n * n)
   let r3 := repsFor reps (n * n * n)
-  let t0 ← timeLoop r2 i2 (fun r => mk S n (2 + r)) (fun y => A.tensorGemv false alpha none M amap x vmap y vmap hv)
-    (first S)
-  let t1 ← timeLoop r2 i2 (fun _ => (0 : Float))
-    (fun acc => acc + first S (A.tensorGemvNew false alpha M amap x vmap)) id
-  let t2 ← timeLoop r2 i2 (fun r => mk S (rows.prod cols).numel (3 + r))
-    (fun M => A.tensorGer alpha x vmap y vmap M amap ha) (first S)
-  let t3 ← timeLoop r3 i3 (fun r => mk S (bs.prod (is.prod js)).numel (5 + r))
-    (fun C => A.tensorGemm false false alpha none gA gamap gB gbmap C gcmap hc) (first S)
-  let t4 ← timeLoop r3 i3 (fun _ => (0 : Float))
-    (fun acc => acc + first S (A.tensorGemmNew false false alpha gA gamap gB gbmap)) id
+  let t0 ← timeLoopWith r2 i2 (fun r => mkC S n (2 + r)) (fun y => A.tensorGemv false alpha none M amap x vmap y vmap hv)
+    (firstC S)
+  let t1 ← timeLoopWith r2 i2 (fun _ => (0 : Float))
+    (fun acc => acc + firstC S (A.tensorGemvNew false alpha M amap x vmap)) id
+  let t2 ← timeLoopWith r2 i2 (fun r => mkC S (rows.prod cols).numel (3 + r))
+    (fun M => A.tensorGer alpha x vmap y vmap M amap ha) (firstC S)
+  let t3 ← timeLoopWith r3 i3 (fun r => mkC S (bs.prod (is.prod js)).numel (5 + r))
+    (fun C => A.tensorGemm false false alpha none gA gamap gB gbmap C gcmap hc) (firstC S)
+  let t4 ← timeLoopWith r3 i3 (fun _ => (0 : Float))
+    (fun acc => acc + firstC S (A.tensorGemmNew false false alpha gA gamap gB gbmap)) id
   pure [t0, t1, t2, t3, t4]
 
 /-- The lines of the table for the methods `names` at the size `n`: one column per structure. -/
@@ -223,9 +196,9 @@ def mats64 (reps n : Nat) : IO Unit := do
   let a ← mats sc64 (A := (inferInstance : TensorRingOps (Buffer Complex64) Complex64)) reps n
   table sc64 matNames n [("compiled", c), ("loops", i), ("instance", a)]
 
-end NumLean.Tests.KernelLang.Host.ComplexBench
+end NumLean.Benchmarks.Host.ComplexBench
 
-open NumLean.Tests.KernelLang.Host.ComplexBench in
+open NumLean.Benchmarks.Host NumLean.Benchmarks.Host.ComplexBench in
 /-- The timings: `[REPS [vec | mat | all [MAXVEC [MAXMAT]]]]`. -/
 def main (args : List String) : IO Unit := do
   let reps := (args.head?.bind String.toNat?).getD 5

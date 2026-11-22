@@ -86,7 +86,7 @@ by `Tests/Kernel/Host/run.sh`.
 
 ## The tables
 
-<!-- BEGIN GENERATED TABLES (Tests/Kernel/Host/table.sh) -->
+<!-- BEGIN GENERATED TABLES (Benchmarks/Kernel/Host/table.sh) -->
 
 The last run: `Tests/Kernel/Host/table.sh --fresh`, 2026-11-21 22:57 UTC, commit `e0322929`.
 

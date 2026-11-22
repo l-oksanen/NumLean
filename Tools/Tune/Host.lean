@@ -1,7 +1,8 @@
 module
 
 public import NumLean
-public import Tests.Kernel.Host.TableLayouts
+public import Benchmarks.Kernel.Host.Common
+public import Benchmarks.Kernel.Host.TableLayouts
 
 /-!
 # The tuner of the host
@@ -14,7 +15,7 @@ both precisions, through layouts of the classes of `Host.Tuning.Cls`, at sizes t
 
 **The breakpoint of a method and a class** is the smallest measured work from which the compiled kernel is faster
 at every larger measured size; no breakpoint (always the generic loop) when it is slower at the largest. The
-layouts (from `Tests/Kernel/Host/TableLayouts.lean`):
+layouts (from `Benchmarks/Kernel/Host/TableLayouts.lean`):
 
 | class | vectors | matrices | matrix products |
 |---|---|---|---|
@@ -38,27 +39,12 @@ of at least a millisecond. The whole run takes about a minute.
 namespace NumLean.Tools.Tune.Host
 
 open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.Host
-open NumLean.Tests.KernelLang.Host.Table
+open NumLean.Benchmarks.Host NumLean.Benchmarks.Host.Table
 
 /-- **The time of one call of `f`** in nanoseconds: the number of calls is doubled until a loop takes a
-millisecond, then the best of three loops. The state goes through every call. -/
+millisecond, then the best of three loops (`Benchmarks.Host.timeCall`). The state goes through every call. -/
 @[specialize] def time {α : Type} (init : α) (f : α → α) (sink : α → Float) : IO Float := do
-  let mut x := init
-  let mut iters := 1
-  for _ in [0:30] do
-    let t0 ← IO.monoNanosNow
-    for _ in [0:iters] do
-      x := f x
-    let t1 ← IO.monoNanosNow
-    if t1 - t0 ≥ 1000000 then break
-    iters := iters * 2
-  let mut best : Float := 1e30
-  for _ in [0:3] do
-    let t0 ← IO.monoNanosNow
-    for _ in [0:iters] do
-      x := f x
-    let t1 ← IO.monoNanosNow
-    best := min best ((t1 - t0).toFloat / iters.toFloat)
+  let (best, x, _) ← timeCall 3 init f (calib := 1e6) (budget := 0)
   -- keeps the result alive
   if sink x == 1.2345e300 then IO.eprintln "."
   return best
@@ -70,14 +56,6 @@ section
 
 -- the methods of `TensorRingOps` need only a ring with a conjugation: the same code measures the complex scalars
 variable {R Rs : Type} [RingOps R] [Star R] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [inst : TensorRingOps Rs R]
-
-/-- Data. -/
-@[specialize] def mk (ofFloat : Float → R) (n seed : Nat) : R^[n] :=
-  Tensor.ofFn fun i => ofFloat ((Float.ofNat (((i.val + seed) * 7919 + 13) % 4001) - 2000.0) * 0.001)
-
-/-- The first entry of a tensor. -/
-@[inline] def first (toFloat : R → Float) {m : Nat} (y : R^[m]) : Float :=
-  if h : 0 < m then toFloat y[(⟨0, h⟩ : Fin m)] else 0
 
 /-- **The methods on vectors at `n` entries of the class `cls`**, through the layout `L` of every operand, and from
 `src` to `dst` for `tensorAxpySelf`. -/

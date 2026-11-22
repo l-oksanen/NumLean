@@ -23,7 +23,7 @@ public import Tests.Kernel.Host.Util
 * shapes that are not a matrix (rows and columns of rank 2 and 3): `Host.Ops.gemvRowsM`, `gemvNewM`, `gemvM`
   against the same operations, with `x` row-major (not gathered) and column-major (gathered).
 
-It is a compiled test with a `main` of its own: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.GemvMatRun`.
+`lake test` runs it (`runGemvMat`).
 -/
 
 @[expose] public section

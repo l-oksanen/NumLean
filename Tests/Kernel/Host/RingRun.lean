@@ -14,7 +14,7 @@ instance, with small integers (every operation is exact, so the fused and reorde
 through contiguous layouts (row-major, a contiguous slice) and strided ones (column-major, a slice with a
 stride): what `Tests/Kernel/Ring/TensorRingOps.lean` does with the interpreter.
 
-It is a compiled test.
+`lake test` runs it (`runRing`).
 -/
 
 @[expose] public section

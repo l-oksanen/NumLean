@@ -29,8 +29,7 @@ public import Tests.Kernel.Host.Util
 and `runSelfInPlace` (unsafe: it reads addresses): `Host.Ops.axpySelfD` of a tensor that nothing else holds stores
 into its buffer, and of a tensor that is still held does not change it; likewise `Host.Ops.gerD`.
 
-It is a compiled test. `Tests/Kernel/Host/AxpySelfGerRun.lean` is its program:
-`Tests/Kernel/Host/run.sh Tests.Kernel.Host.AxpySelfGerRun`.
+`lake test` runs it (`runSelfGer`, `runSelfInPlace`).
 -/
 
 @[expose] public section

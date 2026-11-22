@@ -22,7 +22,7 @@ and without bounds tests). The launches are those of the compiled check of the c
   output; the test of such a launch must not choose the code without bounds tests;
 * every output of a kernel with two outputs, one pass per output.
 
-It is a compiled test: `@[kernel_extern]` code cannot run in the interpreter.
+`lake test` runs it (`run`); under `#eval` the same launches run the compiled code too (`EvalCompiled.lean`).
 -/
 
 @[expose] public section

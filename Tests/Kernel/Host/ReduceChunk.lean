@@ -230,6 +230,6 @@ def runChunk : IO Unit := do
   let T ← Tally.new
   chunkAll T p32 Host.matCodes32 Host.codes32 Host.chunkCodes32
   chunkAll T p64 Host.matCodes64 Host.codes64 Host.chunkCodes64
-  IO.println s!"host backend: {← T.launches.get} compiled launches of the reductions in the order of the host (sumC, dotC, gemvRowsC, gemvNewC, gemvC) agree with the interpreter bit for bit, and sumC and dotC with the sum written out; {← T.calls.get} calls of compiled code agree with the semantics; {← T.allIn.get} of the launches checked that way ran without bounds tests"
+  IO.println s!"host backend: {← T.launches.get} compiled launches of the reductions in the order of the host (sumC, dotC; gemvRowsM, gemvNewM, gemvM on all shapes) agree with the interpreter bit for bit, and sumC and dotC with the sum written out; {← T.calls.get} calls of compiled code agree with the semantics; {← T.allIn.get} of the launches checked that way ran without bounds tests"
 
 end NumLean.Tests.KernelLang.Host

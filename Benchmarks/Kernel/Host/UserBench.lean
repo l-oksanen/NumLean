@@ -1,11 +1,12 @@
 module
 
 public import NumLean
+public import Benchmarks.Kernel.Host.Common
 
 /-!
 # What user code gets: the tensor operations of `Float64` and `Complex64` through the ordinary API
 
-Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.UserBench [REPS]` builds and runs it. One thread.
+Not a test: `lake exe hostUserBench [REPS]` builds and runs it. One thread.
 
 A program that knows nothing of the kernel language: `x.dot y`, `Axpy.axpy a x y`, `A *ᵥ x` and `A *ᵥ B`
 (`NumLean/Tensor/LinAlg.lean`, `NumLean/Tensor/Algebra/Ops.lean`) on `Float64^[n]`, `Float64^[n, n]` and
@@ -23,33 +24,12 @@ measurements, default 5). The numbers are in `ai/notes/kernel_host_benchmarks.md
 
 @[expose] public section
 
-namespace NumLean.Tests.KernelLang.Host.UserBench
+namespace NumLean.Benchmarks.Host.UserBench
 
-open NumLean NumLean.Tensor
-
-/-- The time of `iters` runs of `f` from `init`, in nanoseconds per run: the best of `reps` measurements. -/
-@[specialize] def timeLoop {α : Type} (reps iters : Nat) (init : α) (f : α → α) (sink : α → Float) :
-    IO (Float × Float) := do
-  let mut best : Float := 1e30
-  let mut acc : Float := 0
-  for _ in [0:reps] do
-    let t0 ← IO.monoNanosNow
-    let mut x := init
-    for _ in [0:iters] do
-      x := f x
-    acc := acc + sink x
-    let t1 ← IO.monoNanosNow
-    let dt := (t1 - t0).toFloat / iters.toFloat
-    if dt < best then best := dt
-  pure (best, acc)
+open NumLean NumLean.Tensor NumLean.Benchmarks.Host
 
 /-- The number of calls of a measurement for a problem of `work` scalar operations. -/
-def itersFor (work : Nat) : Nat := max 1 (min 2000000 (40000000 / max 1 work))
-
-/-- A time in nanoseconds, with its unit. -/
-def showNs (t : Float) : String :=
-  let r (x : Float) : String := toString ((x * 100).round / 100)
-  if t < 1e3 then s!"{r t} ns" else if t < 1e6 then s!"{r (t / 1e3)} us" else s!"{r (t / 1e6)} ms"
+def itersForU (work : Nat) : Nat := itersFor work (cap := 2000000) (budget := 40000000)
 
 /-- One line of the table. -/
 def line (op : String) (n : Nat) (ti tl si sl : Float) : IO Unit :=
@@ -87,7 +67,7 @@ local instance (priority := high) loopsC : TensorRingOps (Buffer Complex64) Comp
 
 end Loops
 
-def first {n : Nat} (y : Float64^[n]) : Float := if h : 0 < n then y[(⟨0, h⟩ : Fin n)] else 0
+def firstV {n : Nat} (y : Float64^[n]) : Float := if h : 0 < n then y[(⟨0, h⟩ : Fin n)] else 0
 
 def firstM {n : Nat} (y : Float64^[n, n]) : Float := if h : 0 < n then y[(⟨0, h⟩ : Fin n), (⟨0, h⟩ : Fin n)] else 0
 
@@ -98,12 +78,12 @@ def vectors (reps n0 : Nat) : IO Unit := do
   let n := n0 + (← IO.rand 0 0)
   let x := vecF n 1
   let y := vecF n 2
-  let it := itersFor n
+  let it := itersForU n
   let (ti, si) ← timeLoop reps it (0 : Float) (fun acc => acc * 0.5 + dotInst n x y) id
   let (tl, sl) ← timeLoop reps it (0 : Float) (fun acc => acc * 0.5 + dotLoops n x y) id
   line "dot" n0 ti tl si sl
-  let (ti, si) ← timeLoop reps it (vecF n 3) (fun y => axpyInst n 0.001 x y) first
-  let (tl, sl) ← timeLoop reps it (vecF n 3) (fun y => axpyLoops n 0.001 x y) first
+  let (ti, si) ← timeLoop reps it (vecF n 3) (fun y => axpyInst n 0.001 x y) firstV
+  let (tl, sl) ← timeLoop reps it (vecF n 3) (fun y => axpyLoops n 0.001 x y) firstV
   line "axpy" n0 ti tl si sl
 
 def matrices (reps n0 : Nat) : IO Unit := do
@@ -111,21 +91,21 @@ def matrices (reps n0 : Nat) : IO Unit := do
   let A := matF n 1
   let B := matF n 2
   let x := vecF n 4
-  let (ti, si) ← timeLoop reps (itersFor (n * n)) (0 : Float) (fun acc => acc * 0.5 + first (matVecInst n A x)) id
-  let (tl, sl) ← timeLoop reps (itersFor (n * n)) (0 : Float) (fun acc => acc * 0.5 + first (matVecLoops n A x)) id
+  let (ti, si) ← timeLoop reps (itersForU (n * n)) (0 : Float) (fun acc => acc * 0.5 + firstV (matVecInst n A x)) id
+  let (tl, sl) ← timeLoop reps (itersForU (n * n)) (0 : Float) (fun acc => acc * 0.5 + firstV (matVecLoops n A x)) id
   line "matVecMul" n0 ti tl si sl
-  let (ti, si) ← timeLoop reps (itersFor (n * n * n)) (0 : Float) (fun acc => acc * 0.5 + firstM (matMulInst n A B)) id
-  let (tl, sl) ← timeLoop reps (itersFor (n * n * n)) (0 : Float) (fun acc => acc * 0.5 + firstM (matMulLoops n A B)) id
+  let (ti, si) ← timeLoop reps (itersForU (n * n * n)) (0 : Float) (fun acc => acc * 0.5 + firstM (matMulInst n A B)) id
+  let (tl, sl) ← timeLoop reps (itersForU (n * n * n)) (0 : Float) (fun acc => acc * 0.5 + firstM (matMulLoops n A B)) id
   line "matMul" n0 ti tl si sl
   let C := matC n 1
   let D := matC n 2
-  let (ti, si) ← timeLoop reps (itersFor (4 * n * n * n)) (0 : Float) (fun acc => acc * 0.5 + firstC (cmatMulInst n C D)) id
-  let (tl, sl) ← timeLoop reps (itersFor (4 * n * n * n)) (0 : Float) (fun acc => acc * 0.5 + firstC (cmatMulLoops n C D)) id
+  let (ti, si) ← timeLoop reps (itersForU (4 * n * n * n)) (0 : Float) (fun acc => acc * 0.5 + firstC (cmatMulInst n C D)) id
+  let (tl, sl) ← timeLoop reps (itersForU (4 * n * n * n)) (0 : Float) (fun acc => acc * 0.5 + firstC (cmatMulLoops n C D)) id
   line "matMul(Complex64)" n0 ti tl si sl
 
-end NumLean.Tests.KernelLang.Host.UserBench
+end NumLean.Benchmarks.Host.UserBench
 
-open NumLean.Tests.KernelLang.Host.UserBench in
+open NumLean.Benchmarks.Host NumLean.Benchmarks.Host.UserBench in
 /-- The timing program. -/
 def main (args : List String) : IO Unit := do
   let reps := (args.head?.bind String.toNat?).getD 5

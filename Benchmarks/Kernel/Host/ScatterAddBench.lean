@@ -2,12 +2,12 @@ module
 
 public import NumLean
 public import NumLean.Kernel.Host.ScatterAdd
-public import Tests.Kernel.Host.AxpySelfGerUtil
+public import Benchmarks.Kernel.Host.Common
 
 /-!
 # Timings of the ordered scatter-add on the host
 
-Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.ScatterAddBench [REPS]` builds and runs it. One thread.
+Not a test: `lake exe hostScatterAddBench [REPS]` builds and runs it. One thread.
 For `Float32` and `Float64`, the compiled launch (`Host.scatterAddAuto` with the threshold `0`: the compiled
 launch whenever its plan applies) against NumLean's generic loop (`ArrayType.tensorScatterAdd`), on the shapes
 `a x b` of `a * b = 10^2, …, 10^7` indices:
@@ -29,9 +29,9 @@ Every number is the best of `REPS` measurements (default 5). The results are com
 
 @[expose] public section
 
-namespace NumLean.Tests.KernelLang.Host.ScatterAddBench
+namespace NumLean.Benchmarks.Host.ScatterAddBench
 
-open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang.Host.SelfGer
+open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Benchmarks.Host
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
@@ -46,7 +46,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   let (tg, s2) ← timeLoop reps it dst (fun d => ArrayType.tensorScatterAdd src srcMap d dstMap) sink
   let same := (Host.scatterAddAuto F 0 src srcMap dst dstMap).toVector.toArray ==
     (ArrayType.tensorScatterAdd src srcMap dst dstMap).toVector.toArray
-  IO.println s!"{op} {name} {shape.numel}: compiled {showNs tk}, NumLean {showNs tg}, NumLean/compiled {showG (tg / tk)}, equal {same}   ({s1} {s2})"
+  IO.println s!"{op} {name} {shape.numel}: compiled {showNs tk}, NumLean {showNs tg}, NumLean/compiled {fmt2 (tg / tk)}, equal {same}   ({s1} {s2})"
 
 /-- The five patterns on the shape `a x b`. -/
 @[specialize] def shapes (name : String) (ofFloat : Float → R) (toFloat : R → Float)
@@ -76,7 +76,7 @@ def complexShapes (reps a b : Nat) : IO Unit := do
   let one {m : Nat} (op : String) (dst : Tensor Complex64 (Fin m)) (dstMap : Layout h(a, b) h(m)) : IO Unit := do
     let (tk, s1) ← timeLoop reps it dst (fun d => Host.Cx.tensorScatterAddOpsAuto64.tensorScatterAdd src rm d dstMap) sink
     let (tg, s2) ← timeLoop reps it dst (fun d => ArrayType.tensorScatterAdd src rm d dstMap) sink
-    IO.println s!"{op} c64 {a * b}: dispatch {showNs tk}, NumLean {showNs tg}, NumLean/dispatch {showG (tg / tk)}   ({s1} {s2})"
+    IO.println s!"{op} c64 {a * b}: dispatch {showNs tk}, NumLean {showNs tg}, NumLean/dispatch {fmt2 (tg / tk)}   ({s1} {s2})"
   one "rowSums" (Tensor.ofFn fun i => ⟨ra[i], 0⟩) (FinHTupleMap.fstMap h(a) h(b))
   one "colSums" (Tensor.ofFn fun i => ⟨rb[i], 0⟩) (FinHTupleMap.sndMap h(a) h(b))
 
@@ -123,6 +123,6 @@ def main (args : List String) : IO Unit := do
     shapes "f32" Float.toFloat32 Float32.toFloat scatterRedN.host32 reps a b
     shapes "f64" id id scatterRedN.host64 reps a b
 
-end NumLean.Tests.KernelLang.Host.ScatterAddBench
+end NumLean.Benchmarks.Host.ScatterAddBench
 
-def main (args : List String) : IO Unit := NumLean.Tests.KernelLang.Host.ScatterAddBench.main args
+def main (args : List String) : IO Unit := NumLean.Benchmarks.Host.ScatterAddBench.main args

@@ -5,13 +5,14 @@ public import NumLean.Kernel.Host.Lib
 public import NumLean.Kernel.Host.Ring
 public import NumLean.Kernel.Host.Auto
 public import NumLean.Kernel.Ring.TensorRingOps
-public import Tests.Kernel.Host.TableLayouts
+public import Benchmarks.Kernel.Host.Common
+public import Benchmarks.Kernel.Host.TableLayouts
 
 /-!
 # The performance table of the host tensor algebra: the measurements
 
-Not a test: `Tests/Kernel/Host/run.sh Tests.Kernel.Host.TableBench [REPS] [key=value ...]` builds and runs it, and
-`Tests/Kernel/Host/table.sh` runs it with OpenBLAS (`TableOpenBLAS.c`) and writes the tables of
+Not a test: `lake exe hostTableBench [REPS] [key=value ...]` builds and runs it, and
+`Benchmarks/Kernel/Host/table.sh` runs it with OpenBLAS (`TableOpenBLAS.c`) and writes the tables of
 `ai/notes/kernel_host_benchmarks.md`. One thread.
 
 **What is measured.** The time of one call of every method of `TensorRingOps`, for `Float32` on `Buffer Float32`
@@ -57,9 +58,9 @@ the names above; absent: all), `maxn=N`, `minn=N` (bounds on `n`).
 
 @[expose] public section
 
-namespace NumLean.Tests.KernelLang.Host.Table
+namespace NumLean.Benchmarks.Host.Table
 
-open NumLean.KernelLang NumLean NumLean.Tensor
+open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Benchmarks.Host
 
 /-- What to run: the repetitions and the filters of the command line, and the time per multiply-add of the last
 matrix product of every series (`prec layout impl`), from which the next size is skipped. -/
@@ -108,32 +109,7 @@ def emit (c : Ctx) (op : String) (n : Nat) (ns : String) : IO Unit := do
 documentation); prints its line. The state starts at `init` and goes through every call. -/
 @[specialize] def measure {α : Type} (c : Ctx) (op : String) (n : Nat) (init : α) (f : α → α)
     (sink : α → Float) : IO Float := do
-  let mut x := init
-  let mut iters := 1
-  let mut per : Float := 0
-  -- the number of calls of a measurement
-  for _ in [0:40] do
-    let t0 ← IO.monoNanosNow
-    for _ in [0:iters] do
-      x := f x
-    let t1 ← IO.monoNanosNow
-    let dt := (t1 - t0).toFloat
-    per := dt / iters.toFloat
-    if dt ≥ 2e6 then break
-    iters := iters * 2
-  let mut best : Float := 1e30
-  let mut reps := c.cfg.reps
-  if per > 1e9 then
-    best := per
-    reps := if per > 5e9 then 0 else 1
-  iters := max 1 (min 4000000 (25e6 / per).toUInt64.toNat)
-  for _ in [0:reps] do
-    let t0 ← IO.monoNanosNow
-    for _ in [0:iters] do
-      x := f x
-    let t1 ← IO.monoNanosNow
-    let dt := (t1 - t0).toFloat / iters.toFloat
-    if dt < best then best := dt
+  let (best, x, iters) ← timeCall c.cfg.reps init f
   emit c op n (toString best)
   IO.eprintln s!"# {op} {c.lay} {c.prec} {n} {c.impl}: {iters} calls per measurement, checksum {sink x}"
   pure best
@@ -142,14 +118,6 @@ section
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [inst : TensorRingOps Rs R]
-
-/-- Data. -/
-@[specialize] def mk (ofFloat : Float → R) (n seed : Nat) : R^[n] :=
-  Tensor.ofFn fun i => ofFloat ((Float.ofNat (((i.val + seed) * 7919 + 13) % 4001) - 2000.0) * 0.001)
-
-/-- The first entry of a tensor, for a checksum. -/
-@[inline] def first (toFloat : R → Float) {m : Nat} (y : R^[m]) : Float :=
-  if h : 0 < m then toFloat y[(⟨0, h⟩ : Fin m)] else 0
 
 /-- **The operations on vectors at one size**, through the layout `L` of the shape `shape` in a tensor of `N`
 entries, for every operand; `tensorAxpySelf` from `src` to `dst` in a tensor of `M` entries. -/
@@ -331,9 +299,9 @@ def parse (args : List String) (est : IO.Ref (List (String × Float))) : IO Conf
     | _ => throw <| IO.userError s!"TableBench: unknown argument {arg}"
   pure cfg
 
-end NumLean.Tests.KernelLang.Host.Table
+end NumLean.Benchmarks.Host.Table
 
-open NumLean.Tests.KernelLang.Host.Table in
+open NumLean.Benchmarks.Host.Table in
 /-- The program of the performance table: `[REPS] [op=…] [prec=…] [layout=…] [impl=…] [maxn=N] [minn=N]`. -/
 def main (args : List String) : IO Unit := do
   let cfg ← parse args (← IO.mkRef [])

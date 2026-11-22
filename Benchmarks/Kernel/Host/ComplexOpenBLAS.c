@@ -1,10 +1,10 @@
-/* OpenBLAS on the complex operations and sizes of `Tests/Kernel/Host/ComplexBench.lean`: vectors of
+/* OpenBLAS on the complex operations and sizes of `Benchmarks/Kernel/Host/ComplexBench.lean`: vectors of
    `n = 4, 64, 1000, 10^5, 10^7` entries (`caxpy`/`zaxpy`, `cdotc`/`zdotc`, `cscal`/`zscal`; BLAS has no complex
    sum and no entry-wise product), `n x n` row-major matrices for `n = 16, 64, 288, 1000` (`cgemv`/`zgemv`,
    `cgeru`/`zgeru`, `cgemm`/`zgemm`, with `beta = 0`). The best of `reps` measurements; a measurement of a small
    size is the time of a loop of calls divided by their number.
 
-     cc -O2 Tests/Kernel/Host/ComplexOpenBLAS.c -lopenblas -o .lake/build/host-tests/complexOpenBLAS
+     cc -O2 Benchmarks/Kernel/Host/ComplexOpenBLAS.c -lopenblas -o .lake/build/host-tests/complexOpenBLAS
      OPENBLAS_NUM_THREADS=1 .lake/build/host-tests/complexOpenBLAS [reps [maxvec [maxmat]]]     (one thread)
 
    The data is the data of the Lean program. OpenBLAS adds the terms of a sum in its own order and fuses, so its

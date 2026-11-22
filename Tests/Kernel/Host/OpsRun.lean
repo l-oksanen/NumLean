@@ -178,6 +178,6 @@ def runOps : IO Unit := do
   let T ← Tally.new
   opsAll T p32 Host.codes32
   opsAll T p64 Host.codes64
-  IO.println s!"host backend: {← T.launches.get} compiled launches of the operations (axpyR, sumR, dotR, gemmNewR, gemmNewFast, scalR, mulR, axpySelfR, scatterR, scatterAddR, gemvNewR, gemvR, gerR, gemmNewLoop, gemmNew, gemmR) agree with the interpreter bit for bit"
+  IO.println s!"host backend: {← T.launches.get} compiled launches of the operations (axpyR, scalR, mulR, scatterR, scatterAddR, gerR) agree with the interpreter bit for bit"
 
 end NumLean.Tests.KernelLang.Host

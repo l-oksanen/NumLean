@@ -5,7 +5,7 @@ public import NumLean
 /-!
 # The layouts of the performance table of the host tensor algebra
 
-The layouts that `Tests/Kernel/Host/TableBench.lean` measures every method of `TensorRingOps` through, with the
+The layouts that `Benchmarks/Kernel/Host/TableBench.lean` measures every method of `TensorRingOps` through, with the
 proofs the methods ask for (the destination is injective, the two slices of `tensorAxpySelf` do not meet). The
 contiguous layouts are `Layout.rowMajor` and `Layout.contiguous1D`; here are the other two families.
 
@@ -30,7 +30,7 @@ contiguous layouts are `Layout.rowMajor` and `Layout.contiguous1D`; here are the
 
 @[expose] public section
 
-namespace NumLean.Tests.KernelLang.Host.Table
+namespace NumLean.Benchmarks.Host.Table
 
 open NumLean NumLean.Tensor
 
@@ -116,4 +116,4 @@ theorem subMatrix_injective (n : Nat) : (subMatrix n).Injective :=
 theorem colMajor_injective {r : Rank} (shape : Shape r) : (Layout.colMajor shape).Injective :=
   (FinHTupleMap.Lemmas.bijective_colMajorMap shape).1
 
-end NumLean.Tests.KernelLang.Host.Table
+end NumLean.Benchmarks.Host.Table
