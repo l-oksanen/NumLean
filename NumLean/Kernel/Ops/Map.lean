@@ -5,6 +5,7 @@ public import NumLean.Kernel.Lib.MapLayoutLemmas
 public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Run.ElemKernel
 public import NumLean.Kernel.Run.StoreKernel.Run
+public import NumLean.Kernel.Run.Cached
 
 /-!
 # Element-wise maps of tensors by the kernel of their tree
@@ -16,6 +17,10 @@ public import NumLean.Kernel.Run.StoreKernel.Run
   a contiguous layout of any rank is one axis);
 * `zip k params xs xmap hx ys ymap`: **`xs[xmap t] := k(xs[xmap t], ys[ymap t])`**: one launch in place of
   `MapExpr.mapN k` over the normalised axes of the two layouts (`axpyGrid`, `axpyInts`, `Ops/Axpy.lean`).
+
+Both hand the backend the kernel object of `MapExpr.mapFamCached k` (a table of the kernels of up to four axes),
+and are inlined: at a call site where the tree is a constant, the table is a closed term, built once, so a backend
+that keeps what it knows about a kernel by the object (a device: its printed text) does it once per call site.
 
 Every entry is `k.eval` of the entries in every model, so **the map (zip) of `f` when the tree computes `f`**:
 exactly `Vector.tensorMap f` (`Vector.tensorZip f`), the laws of `LawfulTensorKernelOps`
@@ -71,21 +76,23 @@ variable {q : Rank} {shape : Shape q}
 
 /-- **`xs[xmap t] := k(xs[xmap t])` through a layout of any rank**, the other entries unchanged: one launch in place
 of `MapExpr.mapN k` over the normalised axes of the layout. -/
-def map {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
+@[inline] def map {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) (hx : xmap.Injective) : R^[n] :=
   (k.mapN (Layout.grid1 xmap).dims.length).runInPlace (k.layoutParams _ (Layout.ints0 xmap) params)
     (AnyBuf.ofTensor xs, ()) (Layout.grid1 xmap) .here
     (MapExpr.Lemmas.mapN_independent k _ _ params _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
     (MapExpr.Lemmas.mapN_inPlace k _ _ params _ _ n)
+    (K := MapExpr.mapFamCached k (Layout.grid1 xmap).dims.length) (Cached.Lemmas.get_table _ _ _)
 
 /-- **`xs[xmap t] := k(xs[xmap t], ys[ymap t])` through two layouts of any rank**, the other entries of `xs`
 unchanged: one launch in place of `MapExpr.mapN k` over the normalised axes of the two layouts. -/
-def zip {nparam n m : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (xs : R^[n])
+@[inline] def zip {nparam n m : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) (hx : xmap.Injective) (ys : R^[m]) (ymap : Layout shape h(m)) : R^[n] :=
   (k.mapN (axpyGrid xmap ymap).dims.length).runInPlace (k.layoutParams _ (axpyInts xmap ymap) params)
     (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (axpyGrid xmap ymap) .here
     (MapExpr.Lemmas.mapN_independent k _ _ params _ _ n (Lemmas.zip_posX_inj xmap ymap hx))
     (MapExpr.Lemmas.mapN_inPlace k _ _ params _ _ n)
+    (K := MapExpr.mapFamCached k (axpyGrid xmap ymap).dims.length) (Cached.Lemmas.get_table _ _ _)
 
 /-- **`xs[g] := k(xs[g])` for every entry**, one launch in place of the kernel of the tree `k`. -/
 def mapK {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n]) : R^[n] :=

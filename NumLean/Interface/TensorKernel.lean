@@ -18,12 +18,17 @@ leaves `k`, `params` and `hk` to the `compile_map` tactic.
 
 * A **host** instance (CPU storage) runs `f` as a tight loop and ignores `k` and the parameters: no
   `MapExpr`, no closure, no boxed float in the loop (`Tests/IR/TensorKernelIR.lean`).
-* A **device** instance (NumLeanOpenCL) prints `k` (`MapExpr.toCExpr`) as one kernel, passes the
-  parameters as arguments and ignores `f`.
+* A **device** instance (NumLeanOpenCL) runs `k` as a kernel of NumLean's kernel language through its
+  `KernelOps` (`KernelLang.Ops.map`, `Ops.zip`, whose results are exactly `Vector.tensorMap f`,
+  `Vector.tensorZip f` in the model of the device scalars), and its reductions as kernels of its own.
+* **Compiled code of a tree** (`MapCode₁`, `MapCode₂`, at the end of this file): `Tensor.map` and
+  `Tensor.zipWith` also take the code of the tree, found by instance search at the call site (`map_code`); on the
+  host at `Float32`, `Float64` it is the kernel of the tree compiled to C at the call site
+  (`Kernel/Host/MapCode.lean`), which runs from a size on, exactly `Vector.tensorMap f`.
 
 The laws of `LawfulTensorKernelOps` mention only `f`, never `MapExpr.eval`, so they are the
-specification a user reasons with. A device instance is **not** lawful: its `exp`, `sin`, … are
-not the host's, so `k` on the device differs from `f` in the last bits.
+specification a user reasons with. A device instance is **not** lawful: its reductions are not the
+left folds of the laws bit for bit.
 
 The methods take the same layouts as `TensorRingOps`. The map and zip write into the first
 operand through an injective layout (the other entries are unchanged), like `tensorScal` and

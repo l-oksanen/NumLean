@@ -95,8 +95,9 @@ structures of compiled code that the operations take; `Lib`: their values at `Fl
 gathers, through layouts), `ReduceFast` (the reductions in the order of the host), `GemvMat` (the matrix-vector
 product), `GerRows` (the rank-one update), `AxpySelf`, `GemmFast` (the matrix product by tiles), `Direct` (the
 launches on the operands of one axis, a class with its instances in `Lib/Direct`), `Copy` (`copySlice`),
-`ScatterAdd` (the ordered scatter-add), `RealAction` (the real action on `Complex64`), `Map` (element-wise maps,
-a prototype not attached to an instance), `Complex/Ops`. The layout helpers they read (`Layout.leafStride`,
+`ScatterAdd` (the ordered scatter-add), `RealAction` (the real action on `Complex64`), `Map` (element-wise maps
+through layouts, with NumLean's loop below a floor; the compiled code of `Tensor.map` at a call site, `MapCode`,
+found in the registry `Registry`), `Complex/Ops`. The layout helpers they read (`Layout.leafStride`,
 `rowStride`, `colStride`, the walk `Layout.plain`, `Layout.isRowMajor`) are in `Kernel/Run/Layout.lean`.
 
 **The structures of the classes.** `Ring` (`Host.tensorRingOps`, real), `Complex/Ring` (complex), `CopyAuto`

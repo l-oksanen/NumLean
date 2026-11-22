@@ -2,7 +2,7 @@
 
 Status: stage 1 (the tuning tables) is merged into `kernel-port` (2026-11-22) and in the library
 (`NumLean/Kernel/Tuning.lean`, `NumLean/Kernel/Host/Tuning.lean`, `Tools/Tune/Host.lean`). Stage 2 (the registry
-`HasCode` of compiled code, decided below) is not built.
+`HasCode` of compiled code, decided below) is built (branch `maps`, 2026-11-22; "Stage 2: built" below).
 
 ## The decisions (from the discussion with the user)
 
@@ -89,10 +89,36 @@ at the call site (the "generic dispatch" question of the branch `kernel-compile`
 The class would then be `KernelOps` with a `prepare`/`Prepared k` step, so that a backend can keep compiled code
 and a tuned schedule per kernel.
 
+## Stage 2: built (branch `maps`, 2026-11-22)
+
+* **The registry** (`Kernel/Host/Registry.lean`): `Host.HasCode k R` (`Option (Host.Code k R)`) and
+  `Host.HasFamilyCode fam R` (`Host.Family fam R`), each with a default instance of low priority that has no code.
+  `@[kernel_extern]` on `X` declares `X.hasCode32`, `X.hasCode64` (`HasCode K R := ⟨some X.host<p>⟩`, `K` being
+  `X` or `X.toKernel`), on a family `X.hasFamilyCode32`, `…64`. `Host.launch k`, `Host.launchInPlace k` take
+  `[HasCode k R]` and run the semantics without code (`Host.Lemmas.launch_eq`: the reference, whatever the
+  registry holds). `compile_ofFn` gets its entry through `@[kernel_extern]` (it keeps its direct launch on the
+  operands, which is faster than any lookup).
+* **The map path.** `Tensor.map f x` and `Tensor.zipWith` take, after `hk := by compile_map`, the code
+  `c : MapCode₁ Ks k := by map_code` (`Interface/TensorKernel.lean`: a run of the map of the tree on the storage with
+  the exact law `Vector.tensorMap f`, or none; default instance none). At `Float32`/`Float64` inside a declaration
+  `d`, `map_code` (`Kernel/Host/MapCode.lean`) declares `d.map_<i> : Nat → Kernel := MapExpr.mapFam k`
+  (reducible), compiles its member of one normalised axis with `@[kernel_extern]` (which registers
+  `HasFamilyCode d.map_<i> R`), then `exact inferInstance`: the instances `instMapCode₁Float64`, … read
+  `HasFamilyCode (MapExpr.mapFam k) R` and give `Host.mapRunFn₁`: the compiled member from the floor of the tuning
+  key `map` (`zip`) on, NumLean's loop of `f` below it and for other numbers of axes. No user annotation. Exactly
+  `Vector.tensorMap f` either way (`Host.Lemmas.toVector_mapRunFn₁`): the compiled entry is the same expression.
+  No sharing between call sites (each compiles its own).
+* **The class `TensorKernelOps` stays** as the backend's dispatch: on the host the generic loops at a generic
+  scalar (the host's `KernelOps` is the interpreter, so removing the class would regress every generic caller), on
+  the device the kernels of the language (`Ops.map`, `Ops.zip` through `KernelOps (CL K)`). The tree's code is an
+  argument of `Tensor.map`, not of the class: the class keeps its signature and its laws.
+* **Known gaps.** Code generic in `R` gets no code (as decided). A kernel compiled at a call site exists only in the
+  C of that module: `#eval` in the same (interpreted) module of a map above the floor fails with "could not find
+  native implementation" (as `Tensor.ofFnK`); below the floor it runs NumLean's loop.
+* Measurements: `ai/notes/kernel_host_benchmarks.md`, "Element-wise maps".
+
 ## Next steps
 
-* Build stage 2 (way 1 above, decided): the registry `HasCode`, filled by `@[kernel_extern]` and by
-  `compile_ofFn`/`compile_map` at the call site, so that `TensorKernelOps` of the host can run compiled code.
 * Move the host tuner into the library (it needs layouts with proofs: a small `Internal/` module).
 * Done (branch `kp-complex-tuning`): the complex scalars read their cutoffs from the tables `c32`, `c64` of the same
   tuning file (`Table.ofCutoffs`, read by `Host.Choice.ofFloors`: the floor of every method; `gemmCols`, `gemvRows` are two more keys); the

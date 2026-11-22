@@ -87,22 +87,25 @@ kernels of the language: they print the `MapExpr` with `MapExpr.toCExpr` into it
 
 * **The device backlog**: the speed of the generated kernels against the hand-written ones and cuBLAS, per
   operation and size, and what NumLean must change for it: NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`.
-* **The device maps as kernels of the language.** NumLeanOpenCL's `TensorKernelOps` prints the tree into a
-  hand-written kernel. Replacing it by `MapExpr.elemKernel` through `KernelOps` needs a map kernel through a
-  layout of any rank (in place, with its independence proof; `Ops.mapK`, `Ops.zipK` take contiguous tensors), and
-  for `tensorMapMax`/`tensorMapSum` a reduction whose order meets the laws of the device instance (the max tree
-  equal to the left fold; an admissible sum). Then `MapExpr.toCExpr` (`Interface/MapExpr/C.lean`) can go.
-  Complex trees (`ComplexMapExpr`) have no kernel at all.
-* **`TensorKernelOps` of the host** runs NumLean's loops: compiled code for the tree of a `compile_map` call site
-  needs the registry `HasCode`, which is not built. `Host.mapK`, `Host.zipK` exist for a tree that is a constant.
+* **The device reductions of the maps.** NumLeanOpenCL's `tensorMap`, `tensorZip` are kernels of the language
+  (`Ops.map`, `Ops.zip` through layouts of any rank, `Lib/MapLayout.lean`); `tensorMapMax`/`tensorMapSum` still
+  print the tree into the hand-written trees of `kmap.cl`: a kernel of the language for them needs the max tree as
+  a theorem (equal to the left fold) and a sum whose order meets the admissibility of the device instance. Then
+  `MapExpr.toCExpr` (`Interface/MapExpr/C.lean`) can go. Complex trees (`ComplexMapExpr`) have no kernel at all
+  (the complex maps, `cmap`, still print the tree on the device and run NumLean's loops on the host).
+* **The host's map-reductions** run NumLean's loops. Measured against the same left fold compiled as one work item
+  (`Tensor.ofFnK`, `Benchmarks/Kernel/Host/MapBench.lean`): `mapSum` equal (the sequential sum is the bound),
+  `mapMax` 6 to 7 times faster compiled (NumLean's loop of `ROps.max` costs 2 ns per entry, the C 0.3 ns), same bits.
 * **NumLeanAD on a device**: its device test (`Tests/NumLeanADKernelDevice.lean`, not a default target) still
   imports the former `NumLeanKernelOpenCL`; it is not ported to NumLeanOpenCL's `KernelOps`.
 * **`Ty.width` and `Ty.outWidth`** (`IR/Basic.lean`, `IR/ElemKernel.lean`) are two widths of an element type;
   the host test reads the first, the outputs the second. One should go.
 * **The 32-bit index text** computes an index with the wrap of the semantics and is not vectorised; the host runs
   the 64-bit text (`kernel_host_benchmarks.md`, "The integers of the C").
-* **Fresh outputs on the host are zero-filled** before a launch stores into them (`Host.Compiled.zeroT`); a
-  launch without the fill (`Kernel.Covers`, as on the device) is not done there.
+* **Fresh outputs on the host**: the per-element launches run without a fill (`Host.Code.runNew`, `Host/Fresh.lean`,
+  on memory that is not initialised: `Buffer.withUninit`); the others (`Host.Compiled.zeroT`: the tiles of the
+  matrix product, the launches on the operands of `@[kernel_extern]`) start from zeros, which is now one `memset`
+  (`Buffer.replicate`), not a loop. The tiles of the matrix product have no `Covers` proof yet.
 * **`AddZeroExact`** is a hypothesis of the rounding theorems of `Ring/` (and of the device instances); it could
   be a field of `LawfulRoundingROps`, which every instance can prove.
 * `copyGather`, `copySliceSelf`, `swapSliceSelf` and the complex `TensorType` run NumLean's loops.

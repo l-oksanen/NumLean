@@ -1345,3 +1345,53 @@ more (transposes, blocks), and NumLean's loop for one axis (a `memcpy`, or a str
 
 The instance `TensorKernelOps` is not replaced (the tree is data of a call; see `ai/notes/kernel_port_plan.md`, "The
 remaining interfaces").
+
+## Element-wise maps through `Tensor.map`, constant fills, fresh outputs (2026-11-22, branch `maps`)
+
+AMD Ryzen 9 9950X3D, one core (`taskset -c 5`), load 5 to 10 (other agents running), best of 5.
+
+**`Tensor.map` with the code of `map_code`** (`lake build hostMapBench`; the compiled member at every size with a
+tuning file whose floors `map`, `zip` are `0`) against NumLean's loop (`MapCode₁.none`: `Buffer.mapInPlace` of the
+Lean function). Every result bit for bit equal. `aff` = `v * 2.5 + 1`, `poly` = `((v/2 - 1) v + 2) v / (v² + 1)`,
+`zip` = `u v + u`.
+
+| map | n | compiled `f64` | loop `f64` | compiled `f32` | loop `f32` |
+|---|---:|---:|---:|---:|---:|
+| aff | 256 | 489 ns | 73 ns | 471 ns | 68 ns |
+| aff | 4096 | 672 ns | 811 ns | 578 ns | 797 ns |
+| aff | 10^5 | 6.8 us | 19.4 us | 3.2 us | 19.3 us |
+| aff | 10^6 | 77 us | 196 us | 36 us | 194 us |
+| poly | 4096 | 1.5 us | 3.0 us | 1.1 us | 2.3 us |
+| poly | 10^6 | 193 us | 740 us | 77 us | 558 us |
+| exp | 10^6 | 2.83 ms | 3.00 ms | 2.54 ms | 2.69 ms |
+| zip | 4096 | 1.31 us | 0.95 us | 0.97 us | 0.93 us |
+| zip | 10^5 | 14.9 us | 24.3 us | 7.7 us | 41.0 us |
+| zip | 10^6 | 131 us | 269 us | 78 us | 240 us |
+| aff | 10^7 | 3.87 ms | 2.66 ms | 0.72 ms | 1.94 ms |
+
+The fixed cost of the compiled launch is about 450 ns (the general launch `Host.Compiled.runInPlace`: the test of
+the plan, the tuple of the parameters); the crossover is about 4096 entries for a map, 8192 for a zip (the default
+floors of the keys `map`, `zip`). Maps bound by `exp` gain little (the same libm). `f64` at `10^7` (80 MB, beyond the
+cache) is slower compiled; not investigated (the earlier analysis on `kp-map` called it an artefact of the
+benchmark). A launch on the operands (`X.launchIn64`, the straight-line test, about 50 ns) would move the crossover
+down; `map_code` does not generate one yet.
+
+**The map-reductions** (`mapSum`, `mapMax`) against the same left fold compiled as one work item (`Tensor.ofFnK`):
+`sum exp(v - m)` and `sum v²` equal (3.9 ms and 0.37 ms at `10^6`: the sequential sum is the bound), `max v²` 7.3
+times faster compiled (2.01 ms against 0.28 ms at `10^6`, same bits): NumLean's loop of `ROps.max` is slow, not the
+fold. Not done: a compiled `mapMax` of the host (it would be a kernel with a loop over the layout, as `ofFnK` makes).
+
+**Constant fills** (`lake build hostFillBench`, `Float64`): `Tensor.replicate 0` is one `memset` from 256 entries
+on (`Buffer.zeroEncoded`), another constant block copies (`Buffer.replicateBlocks`); before, a loop of one store
+per entry.
+
+| m | `replicate 0` | `replicate 1.5` | the loop (before) |
+|---:|---:|---:|---:|
+| 256 | 66 ns | 91 ns | 81 ns |
+| 4096 | 151 ns | 376 ns | 780 ns |
+| 65536 | 1.9 us | 4.4 us | 12.2 us |
+| 10^6 | 107 us | 84 us | 184 us |
+
+So the fresh output of `gemmNew` at `n = 64` (4096 entries, `Host.Compiled.zeroT`) costs about 0.15 us instead of
+0.8 to 1.2 us. The per-element launches (`ElemKernel.runFlatHost`, the entries of the matrix product without room
+for a tile, the gathers, `runHost`) run on memory that is not initialised (`Host.Code.runNew`).

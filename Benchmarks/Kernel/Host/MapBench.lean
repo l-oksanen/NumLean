@@ -17,13 +17,17 @@ written as a user writes them (`x.map fun v => …`, `x.zipWith …`) at `Float3
   (`Buffer.mapInPlace` of the Lean function).
 
 The results are compared bit for bit (`NaN`s aside).
+
+**The reductions** (`mapSum`, `mapMax`): `Tensor.mapSum f` (NumLean's loop, the left fold of the law) against the
+same left fold compiled as **one work item** (`Tensor.ofFnK` over `Fin 1` of `Fin.foldl n (fun s i => s + f x[i])
+0`, the start written as a function of the index so that `compile_ofFn` sees a work item: `compile_ofFn`, the kernel's loop in the order of the fold, so the same bits), and `mapMax` likewise.
 -/
 
 @[expose] public section
 
 namespace NumLean.Benchmarks.Host.MapBench
 
-open NumLean NumLean.Tensor NumLean.Benchmarks.Host
+open NumLean NumLean.Tensor NumLean.KernelLang NumLean.Benchmarks.Host
 
 /-! ### `Float64` -/
 
@@ -55,6 +59,30 @@ open NumLean NumLean.Tensor NumLean.Benchmarks.Host
 @[noinline] def zip32L {n : Nat} (y : @& Float32^[n]) (x : Float32^[n]) : Float32^[n] :=
   x.zipWith (fun u v => u * v + u) y (c := MapCode₂.none _)
 
+/-! ### The reductions as one compiled work item -/
+
+@[noinline] def sumExp64 {n : Nat} (m : Float) (x : @& Float^[n]) : Float := x.mapSum fun v => ROps.exp (v - m)
+@[noinline] def sumExp64K {n : Nat} (m : Float) (x : @& Float^[n]) : Float :=
+  let t : Float^[1] := Tensor.ofFnK fun j => Fin.foldl n (fun s i => s + ROps.exp (x[i] - m)) (if j.val = 0 then 0 else 1)
+  t[(0 : Fin 1)]
+@[noinline] def sumSq64 {n : Nat} (x : @& Float^[n]) : Float := x.mapSum fun v => v * v
+@[noinline] def sumSq64K {n : Nat} (x : @& Float^[n]) : Float :=
+  let t : Float^[1] := Tensor.ofFnK fun j => Fin.foldl n (fun s i => s + x[i] * x[i]) (if j.val = 0 then 0 else 1)
+  t[(0 : Fin 1)]
+@[noinline] def max64 {n : Nat} (x : @& Float^[n + 1]) : Float := x.mapMax fun v => v * v
+@[noinline] def max64K {n : Nat} (x : @& Float^[n + 1]) : Float :=
+  let t : Float^[1] := Tensor.ofFnK fun j =>
+    Fin.foldl n (fun s i => ROps.max s (x[i.succ] * x[i.succ]))
+      (if j.val = 0 then x[(0 : Fin (n + 1))] * x[(0 : Fin (n + 1))] else 1)
+  t[(0 : Fin 1)]
+
+/-- One row of a reduction: NumLean's loop and the one compiled work item. -/
+def rowRed (op : String) (reps n : Nat) (fl fk : Unit → Float) : IO Unit := do
+  let it := itersFor n
+  let (tl, s1) ← timeLoop reps it 0.0 (fun a => a + fl ()) id
+  let (tk, s2) ← timeLoop reps it 0.0 (fun a => a + fk ()) id
+  IO.println s!"{op} f64 {n}: loop {showNs tl}, one work item {showNs tk}, loop/kernel {fmt2 (tl / tk)}, equal {(fl ()).toBits == (fk ()).toBits}   ({s1} {s2})"
+
 section
 
 variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R]
@@ -75,6 +103,13 @@ end
 
 def main (args : List String) : IO Unit := do
   let reps := (args.head? >>= String.toNat?).getD 5
+  for n in [1000, 100000, 1000000] do
+    let n := n + (← IO.rand 0 0)
+    let x : Float^[n + 1] := mk id (n + 1) 3
+    let y : Float^[n] := mk id n 3
+    rowRed "sumExp" reps n (fun _ => sumExp64 0.25 y) (fun _ => sumExp64K 0.25 y)
+    rowRed "sumSq" reps n (fun _ => sumSq64 y) (fun _ => sumSq64K y)
+    rowRed "max" reps n (fun _ => max64 x) (fun _ => max64K x)
   for n in [256, 1000, 2000, 4096, 10000, 100000, 1000000, 10000000] do
     let n := n + (← IO.rand 0 0)
     let x64 : Float^[n] := mk id n 3

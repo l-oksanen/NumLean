@@ -3,6 +3,7 @@ module
 public import NumLean.Kernel.IR.Axes
 public import NumLean.Kernel.Lib.Map
 public import NumLean.Kernel.Run.StoreKernel
+public import NumLean.Kernel.Run.Cached
 
 /-!
 # The kernel of an element-wise map through layouts of any rank (`MapExpr.mapN`)
@@ -101,5 +102,12 @@ def layoutParams {R : Type} {Rt : {r : NumLean.Tensor.Rank} → NumLean.Tensor.S
 /-- The kernels `(mapN k r).toKernel` of a tree, a family indexed by the number of axes `r`: what the registry of
 compiled code holds for a tree (`Host.HasFamilyCode`). -/
 def mapFam (k : MapExpr K (nvar + 1) nparam) (r : Nat) : Kernel := (k.mapN r).toKernel
+
+/-- The kernels `mapFam k 0, …, mapFam k 4`, built once (a closed term where `k` is a constant). -/
+def mapFamTable (k : MapExpr K (nvar + 1) nparam) : Array Kernel := Cached.table 5 k.mapFam
+
+/-- `mapFam k r` from its table: the kernel object a launch hands the backend (`Ops.map`, `Ops.zip`). -/
+@[inline] def mapFamCached (k : MapExpr K (nvar + 1) nparam) (r : Nat) : Kernel :=
+  Cached.get k.mapFamTable k.mapFam r
 
 end NumLean.MapExpr
