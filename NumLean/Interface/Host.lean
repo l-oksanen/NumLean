@@ -9,7 +9,6 @@ public import NumLean.Interface.Host.FloatTensorType
 public import NumLean.Interface.Host.Internal.Array
 public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Interface.Host.Internal.BufferTensorKernel
-public import NumLean.Interface.Host.Internal.Complex64.NativeKernels
 public import NumLean.Interface.Host.Internal.Complex64.RealAction
 public import NumLean.Interface.Host.Internal.LayoutWalk
 public import NumLean.Interface.Host.Internal.StridedTensorAlgebra
@@ -57,8 +56,9 @@ storage-specific instance wins). They run the strided walks of `Internal/LayoutW
   The code that runs for them is the dispatch between the generic loops and the compiled kernels of the kernel
   language (`Kernel/Host/ComplexAuto.lean`, attached by `@[csimp]` in `Scalar/Model/Float.lean`).
 * The real action on `Complex64` tensors (`SMul Float64`, `Axpy Float64`, `Inner Float64`):
-  `Internal/Complex64/RealAction.lean`, the native `realScal`/`realAxpy`/`realDot` kernels of
-  `c/complex64_tensor_ops.c` (bound in `Internal/Complex64/NativeKernels.lean`).
+  `Internal/Complex64/RealAction.lean`, the generic loops under names of their own. The code that runs for
+  `realScal` and `realAxpy` is the dispatch between NumLean's loops and the compiled kernels of the kernel language
+  (`Kernel/Host/Lib/RealAction.lean`, attached by `@[csimp]` in `Kernel/Host/RealActionCode.lean`).
 
 The tensor algebra of the real float scalars, `TensorRingOps (Buffer Float64) Float64` and
 `TensorRingOps (Buffer Float32) Float32`, is not declared here: it is the dispatch

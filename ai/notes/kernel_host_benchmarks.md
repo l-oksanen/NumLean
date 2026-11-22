@@ -1277,6 +1277,37 @@ the lakefile stay. What would remove them: the real action as a kernel on the fl
 complex scalar, which runs the compiled kernels, already takes 15.0 us for `scal` at `n = 65536` against 24.6 us
 of the native C, but it multiplies by `(r, 0)` and is not the same function on infinities and signed zeros).
 
+## The real action on `Complex64` tensors: the C retired
+
+The owner decided to drop the C entirely ("for n=4 you are supposed to use SmallTensor anyway"): the real action
+now runs `Complex64.realScalCode`, `realAxpyCode` (NumLean's loop below 20, 16 complex elements, the compiled kernels
+`scalFlatS`, `axpyFlatS` on the flat storage from there on; `@[csimp]` in `Kernel/Host/RealActionCode.lean`) and
+`realInner` NumLean's four-lane loop; `c/`, `libNumLeanNative` and its lakefile blocks are deleted.
+`Tests/Interface/Complex64RealActionBench.lean` (`Tests/Kernel/Host/run.sh`, `taskset -c 7`, best of 60, the
+binaries before and after run alternately twice on a loaded machine; ranges over the runs), through
+`Complex64.realScal`, `realAxpy`, `realInner` (the first column of the program):
+
+| operation | `n` | before (C) | after | after / before |
+|---|---:|---:|---:|---:|
+| `scal` | 16 | 5.4–5.6 ns | 6.5 ns | 1.17–1.20 |
+| `axpy` | 16 | 6.8–7.1 ns | 8.1 ns | 1.15–1.19 |
+| `inner` | 16 | 4.0 ns | 4.2 ns | 1.04 |
+| `scal` | 64 | 22.9 ns | 10.4 ns | 0.46 |
+| `axpy` | 64 | 25.4 ns | 13.7 ns | 0.54 |
+| `inner` | 64 | 15.1 ns | 15.1 ns | 1.00 |
+| `scal` | 1024 | 387–389 ns | 77.6 ns | 0.20 |
+| `axpy` | 1024 | 391–395 ns | 110 ns | 0.28 |
+| `inner` | 1024 | 241–243 ns | 243 ns | 1.00 |
+| `scal` | 65536 | 25.2–25.7 us | 7.4 us | 0.29 |
+| `axpy` | 65536 | 27.5–27.6 us | 15.4–15.9 us | 0.56–0.58 |
+| `inner` | 65536 | 15.5–15.6 us | 15.6–16.5 us | 1.00–1.06 |
+| `scal` | 10^6 | 429 us | 156–164 us | 0.37 |
+| `axpy` | 10^6 | 466–679 us | 260–262 us | 0.39–0.56 |
+| `inner` | 10^6 | 233–255 us | 233 us | 0.91–1.00 |
+
+The thresholds stay where the kernel overtakes the loop (after binary, columns kernel / loop): `scal` at 16
+6.05 / 5.85 ns, at 20 6.5 / 7.0–7.5 ns; `axpy` at 12 7.6 / 6.4 ns, at 16 7.95 / 8.45 ns.
+
 ## The integers of the C: 64 bits
 
 The time of a call with the C text that has 32-bit integers divided by the time with the text that has 64-bit

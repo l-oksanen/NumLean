@@ -22,7 +22,7 @@ equations (`zero_def`, `add_def`, …, `rnorm_def`) are in `Tensor/Algebra/OpsLe
 namespace `Tensor.Lemmas`. The normed instances are in `Tensor/Algebra/Normed.lean`.
 
 The real action on complex tensors (here): `instSMulReal`, `instAxpyReal`, `instInnerReal` on tensors
-stored in `Buffer K` for a complex pair `K` over `R`, and the native `instSMulRealComplex64`,
+stored in `Buffer K` for a complex pair `K` over `R`, and the `Complex64` versions `instSMulRealComplex64`,
 `instAxpyRealComplex64`, `instInnerRealComplex64`.
 
 `Tensor X I` is a module: in exact arithmetic (`[LawfulRingOps K] [LawfulTensorRingOps Ks K]`;
@@ -128,9 +128,9 @@ namespace NumLean.Tensor
 
 `SMul R`, `Axpy R` and `Inner R` on every tensor stored in `Buffer K` for a complex pair `K` over its
 real scalar `R` (`Complex64` over `Float64`, `Complex32` over `Float32`), at low priority, and the
-native `Complex64` versions, chosen first. The loops are `Tensor.Internal.realScal`, `realAxpy`,
-`realInner` (`Tensor/Internal/RealAction.lean`); the native kernels are attached in
-`Interface/Host/Internal/Complex64/RealAction.lean`. -/
+`Complex64` versions, chosen first. The loops are `Tensor.Internal.realScal`, `realAxpy`,
+`realInner` (`Tensor/Internal/RealAction.lean`); the code of the `Complex64` versions of `SMul` and `Axpy` is the
+dispatch to the compiled kernels, attached by `@[csimp]` in `Kernel/Host/RealActionCode.lean`. -/
 
 section RealAction
 
@@ -139,7 +139,7 @@ variable {X : Type u} {I : Type v} {R K : Type} {nK nX nI : Nat} [ByteRepr K nK]
   [FieldOps R] [RCOps R K] [ComplexPairOps R K]
 
 /-- `r • x` scales every real component of the interleaved data by `r`. Low priority, so the
-native `Complex64` instance (`instSMulRealComplex64`) is chosen at `Buffer Complex64`. Like
+`Complex64` instance (`instSMulRealComplex64`) is chosen at `Buffer Complex64`. Like
 `Tensor.instSMul`, it updates `x` in place when its storage is exclusive; a shared `x` is copied
 first (one allocation). -/
 instance (priority := low) instSMulReal : SMul R (Tensor X I) :=
@@ -161,15 +161,16 @@ section RealActionComplex64
 variable {X : Type u} {I : Type v} {nX nI : Nat}
   [HasDefaultFlatRepr X (Buffer Complex64)] [HasFlatRepr X (Buffer Complex64) nX] [IndexType I nI]
 
-/-- `Tensor.instSMulReal` at `Buffer Complex64`, run natively. -/
+/-- `Tensor.instSMulReal` at `Buffer Complex64`. Its code is `Complex64.smulRealCode` (`@[csimp]`). -/
 instance instSMulRealComplex64 : SMul Float64 (Tensor X I) :=
   ⟨Complex64.realScal⟩
 
-/-- `Tensor.instAxpyReal` at `Buffer Complex64`, run natively; it mutates `y` when it can. -/
+/-- `Tensor.instAxpyReal` at `Buffer Complex64`; it mutates `y` when it can. Its code is `Complex64.axpyRealCode`
+(`@[csimp]`). -/
 instance instAxpyRealComplex64 : Axpy Float64 (Tensor X I) :=
   ⟨Complex64.realAxpy⟩
 
-/-- `Tensor.instInnerReal` at `Buffer Complex64`, run natively. -/
+/-- `Tensor.instInnerReal` at `Buffer Complex64`. -/
 instance instInnerRealComplex64 : Inner Float64 (Tensor X I) :=
   ⟨Complex64.realInner⟩
 

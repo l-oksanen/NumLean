@@ -300,8 +300,8 @@ end RealOnComplexScalars
 /-! ### Real action on `Complex64` tensors
 
 `Complex64^[3]` has one `SMul Float` and one `SMul Complex64`, the real action
-(`Tensor/Internal/RealAction.lean`, run natively by the `Complex64` instances of
-`Interface/Host/Internal/Complex64/RealAction.lean`) and the storage instance. On `Float^[3]` the real action does not
+(`Tensor/Internal/RealAction.lean`, run by the `Complex64` instances of `Tensor/Algebra/Ops.lean`, whose code is
+the dispatch to the compiled kernels, `Kernel/Host/RealActionCode.lean`) and the storage instance. On `Float^[3]` the real action does not
 apply: the storage is not `Buffer Complex64`. -/
 
 section RealOnComplexTensors
@@ -317,7 +317,7 @@ example : (inferInstance : Axpy Float (Complex64^[3])) = Tensor.instAxpyRealComp
   with_reducible_and_instances rfl
 example : (inferInstance : Inner Float (Complex64^[3])) = Tensor.instInnerRealComplex64 := by
   with_reducible_and_instances rfl
--- The native instances are the generic ones, definitionally.
+-- The `Complex64` instances are the generic ones, definitionally.
 example : (Tensor.instSMulRealComplex64 : SMul Float (Complex64^[3])) = Tensor.instSMulReal := rfl
 example : (Tensor.instAxpyRealComplex64 : Axpy Float (Complex64^[3])) = Tensor.instAxpyReal := rfl
 example : (Tensor.instInnerRealComplex64 : Inner Float (Complex64^[3])) = Tensor.instInnerReal :=

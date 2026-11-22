@@ -27,6 +27,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
 - Tests that pin their code generation: `Tests/IR/TensorKernelIR.lean`, `ComplexTensorKernelIR.lean`.
 - Tests that pin the generic gemm and fresh outputs: `Tests/Interface/GemmBatchConj.lean`, `Tests/Tensor/MatMulNoFill.lean` (its IR checks name `instTensorRingOpsOfArrayType`).
 - Tests that pin the C `floor`, `ceil`, `round` and `fma` against the model: `Tests/Scalar/ExactFloor.lean`, `Tests/Scalar/Fma.lean`.
+- There is no hand-written C: every run-time body is Lean or C that `@[kernel_extern]` generates from a kernel. The real action of `Float64` on `Complex64` tensors (`Complex64.realScal`, `realAxpy`, `realInner`), the last user of a C file, runs the loops of NumLean and the compiled kernels `scalFlatS`, `axpyFlatS`, attached by `@[csimp]` with proved equalities (`NumLean/Kernel/Host/RealActionCode.lean`). Pinned bit for bit by `Tests/Interface/Complex64RealActionKernels.lean` and `Complex64Kernels.lean`.
 - `Host.Compiled.store` (`NumLean/Kernel/Host/Compiled.lean`) is the reference semantics `Kernel.evalTensorAt` of one output of a launch in the logic and one call of the C that `@[kernel_extern]` generated from the kernel (`Kernel.toHostC`, compiled inside the C of the module) at run time: it trusts that this C text, compiled without contraction of floating-point expressions and run on the buffers of the launch, leaves in the output what the semantics computes, for a launch that the test `Host.Plan.test` accepts (the integers fit the machine integers, the buffers of integers are stored as the text reads them, the bounds tests are dropped only when every load and store is inside; `Host.Lemmas.test_sound`). The code generator (`NumLean/Kernel/Codegen/`), the C compiler and the binding of the arguments are tested, not proved; the helpers of the attribute (`evalString`, â¦ in `NumLean/Kernel/Host/Attr.lean`) run in the elaborator only. Pinned by `Tests/Kernel/Host/Launch.lean`, `OpsRun.lean` (compiled launches against the interpreter, bit for bit), `IR.lean`, `Errors.lean`, `Axioms.lean`, and by `Tests/Kernel/Codegen/host-check.sh` (the same texts compiled outside Lean, with sanitizers).
 - `#eval` and `#guard` run the same compiled code as a program: the library `NumLean` is compiled into a shared library that Lake loads for every module that imports it from outside of it (`precompileLibrary` in `lakefile.lean`), and the interpreter calls the compiled code of a declaration where it has it. No flag tells the two apart (the former `Host.nativeCode` is gone). In a module of the library itself a call of a `@[kernel_extern]` kernel under `#eval` fails ("could not find native implementation"). Pinned by `Tests/Kernel/Host/EvalCompiled.lean` (bits of the `Float64` dot and matrix product above the thresholds under `#guard` and in `lake test`).
 
@@ -84,8 +85,8 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Interface/Host/TensorKernel.lean`: The generic tensor kernels
     - `Interface/Host/TensorScatter.lean`: The generic `TensorScatterAddOps`
     - `Interface/Host/TensorType.lean`: The generic `TensorType`
-    - `Interface/Host/Internal/`: tier 3, 13 files
-      - `Interface/Host/Internal/Complex64/`: tier 3, 2 files
+    - `Interface/Host/Internal/`: tier 3, 12 files
+      - `Interface/Host/Internal/Complex64/`: tier 3, 1 file
   - `Interface/Spec/`: tiers 1 and 2, 11 files
     - `Interface/Spec/LayoutMap.lean`: `Tensor.Layout.map`: the `Vector` specification of a layout update
     - `Interface/Spec/TensorAlgebra.lean`: `Vector` specifications of the tensor algebra kernels
@@ -156,6 +157,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/Lib.lean`: The kernels of the library, compiled on the host
     - `Kernel/Host/Map.lean`: Element-wise maps by the compiled kernel of their tree
     - `Kernel/Host/Ops.lean`: Operations of `Ops/` with compiled launches
+    - `Kernel/Host/RealActionCode.lean`: The code of the real action on `Complex64` tensors
     - `Kernel/Host/ReduceFast.lean`: The reductions in the order of the host, with compiled launches
     - `Kernel/Host/Ring.lean`: `TensorRingOps` from the compiled kernels
     - `Kernel/Host/ScatterAdd.lean`: The ordered scatter-add of the host: a dispatch between NumLean's loop and the compiled launch

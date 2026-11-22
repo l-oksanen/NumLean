@@ -9,14 +9,16 @@ public import NumLean.Kernel.Host.Lib.RealAction
 Not a test: `taskset -c CPU Tests/Kernel/Host/run.sh Tests.Interface.Complex64RealActionBench [REPS [N...]]` times,
 on `n` complex elements, the best of `REPS` (default 40) runs of each of
 
-* `Complex64.realScal`, `realAxpy`, `realInner`: the operations as the instances run them;
+* `Complex64.realScal`, `realAxpy`, `realInner`: the operations as the instances run them (`realScal`, `realAxpy`:
+  the dispatch `realScalCode`, `realAxpyCode`, attached by `@[csimp]`, `Kernel/Host/RealActionCode.lean`;
+  `realInner`: NumLean's loop);
 * `Complex64.realScalK`, `realAxpyK`: the compiled kernels on the flat storage (`Host/Lib/RealAction.lean`);
 * `Tensor.Internal.realScal`, `realAxpy`, `realInner`: NumLean's loops;
 * `Complex64.realScalCode`, `realAxpyCode`: the loop below the threshold, the kernel from it on.
 
-Each line prints the time per call in nanoseconds and the ratio to the first column (the C of
-`c/complex64_tensor_ops.c`, which the operations run). The columns are measured one after the other in every
-round, and the best of the rounds is printed.
+Each line prints the time per call in nanoseconds and the ratio to the first column (the operation). The columns
+are measured one after the other in every round, and the best of the rounds is printed. The C that the operations
+ran before (the former `c/complex64_tensor_ops.c`) is compared in `ai/notes/kernel_host_benchmarks.md`.
 -/
 
 @[expose] public section
@@ -79,7 +81,7 @@ def report (name : String) (n : Nat) (t : Array (Float × Float)) : IO Unit := d
 end NumLean.Tests.Interface.Complex64RealActionBench
 
 open NumLean.Tests.Interface.Complex64RealActionBench NumLean NumLean.Tensor in
-/-- The timing program: `REPS`, then the sizes. Columns: the operation (the C), the kernel, NumLean's loop, the
+/-- The timing program: `REPS`, then the sizes. Columns: the operation, the kernel, NumLean's loop, the
 code with the dispatch (`dot`: the operation, NumLean's loop). -/
 def main (args : List String) : IO Unit := do
   let reps := (args.head?.bind String.toNat?).getD 40

@@ -20,18 +20,19 @@ flat storage of `2 n` doubles (`Cx.flatPairs`: the same bytes, no copy). Here ar
   `@[kernel_extern]`, with a second build for AVX-512;
 * `Complex64.realScalK`, `realAxpyK`: the launch in place of the kernel on the flat storage of the tensor;
 * `Complex64.realScalCode`, `realAxpyCode`: NumLean's loop below `realScalMin`, `realAxpyMin` complex elements,
-  the kernel from there on.
+  the kernel from there on;
+* `Complex64.smulRealCode`, `axpyRealCode`: the instances `Tensor.instSMulRealComplex64`, `instAxpyRealComplex64`
+  with these as their methods.
 
 That they are the operations is proved (`Complex64.Lemmas.realScalK_eq`, `realAxpyK_eq`, `realScalCode_eq`,
 `realAxpyCode_eq`, `Host/Lib/RealActionLemmas.lean`) and checked bit for bit in the test program
 (`Tests/Interface/Complex64RealActionKernels.lean`).
 
-**They are not the code of `Complex64.realScal`, `realAxpy`**: those still run the C of
-`c/complex64_tensor_ops.c`. Measured against it (`Tests/Interface/Complex64RealActionBench.lean`, pinned core,
-best of 80): from about 20 complex elements on the kernels are faster (at `1024` elements 0.2 and 0.3 times the
-time of the C, at `10^6` 0.4 and 0.6), but below that neither the kernel (a launch costs some 4 ns more than the
-call of the C) nor NumLean's loop is within 5 % of the C at every size (at `4` and `16` elements they are 8 % to
-16 % slower), which is what replacing the C asks for.
+**They are the code of `Complex64.realScal`, `realAxpy`** and of the two instances, by the `@[csimp]` theorems of
+`Kernel/Host/RealActionCode.lean`. Measured (`Tests/Interface/Complex64RealActionBench.lean`, pinned core, best of
+60) against the C that ran before (`ai/notes/kernel_host_benchmarks.md`): from about 20 complex elements on the
+kernels are faster (at `1024` elements 0.2 and 0.3 times the time of the C, at `10^6` 0.4 and 0.5); below that
+NumLean's loop runs, up to some 20 % slower than the C was at `16` elements.
 -/
 
 @[expose] public section
@@ -99,5 +100,15 @@ there on. -/
 there on. -/
 @[inline] def realAxpyCode (a : Float64) (x y : Tensor X I) : Tensor X I :=
   if nI * nX < realAxpyMin then Tensor.Internal.realAxpy a x y else realAxpyK a x y
+
+/-- **The code of the instance `Tensor.instSMulRealComplex64`**: `realScalCode` (`@[csimp]`,
+`Kernel/Host/RealActionCode.lean`). -/
+@[instance_reducible, inline] def smulRealCode : SMul Float64 (Tensor X I) :=
+  ⟨realScalCode⟩
+
+/-- **The code of the instance `Tensor.instAxpyRealComplex64`**: `realAxpyCode` (`@[csimp]`,
+`Kernel/Host/RealActionCode.lean`). -/
+@[instance_reducible, inline] def axpyRealCode : Axpy Float64 (Tensor X I) :=
+  ⟨realAxpyCode⟩
 
 end NumLean.Complex64

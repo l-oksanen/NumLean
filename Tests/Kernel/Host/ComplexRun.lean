@@ -20,8 +20,8 @@ representable (the equalities are of bits, with every rounding):
 * **every method of `Host.Cx.tensorRingOps32` and `Host.Cx.tensorRingOps64`** (the eleven methods of
   `TensorRingOps`, each a compiled operation of `Host/ComplexOps.lean`)
   * against **the interpreter** (`Cx.tensorRingOps` through the default `KernelOps`), and
-  * against **the instance of the scalar on the host** (`Complex32`: NumLean's generic loops; `Complex64`: the
-    native C of `c/complex64_tensor_ops.c`),
+  * against **NumLean's generic loops** (`instTensorRingOpsOfArrayType`, which the instances of `Complex32` and
+    `Complex64` are for the logic),
 
   through contiguous layouts (row-major, a contiguous slice) and strided ones (column-major, a slice with a
   stride), with every conjugation flag, with and without `beta`, without a batch and with one, with

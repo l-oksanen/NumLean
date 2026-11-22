@@ -60,6 +60,7 @@ public import NumLean.Kernel.Host.Map
 public import NumLean.Kernel.Host.MapLemmas
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.OpsLemmas
+public import NumLean.Kernel.Host.RealActionCode
 public import NumLean.Kernel.Host.ReduceFast
 public import NumLean.Kernel.Host.ReduceFastLemmas
 public import NumLean.Kernel.Host.Ring

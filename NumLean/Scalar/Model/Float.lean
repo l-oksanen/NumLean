@@ -4,6 +4,7 @@ public import NumLean.Kernel.Host.Auto
 public import NumLean.Kernel.Host.ComplexAuto
 public import NumLean.Kernel.Host.ComplexAutoLemmas
 public import NumLean.Kernel.Host.CopyCode
+public import NumLean.Kernel.Host.RealActionCode
 public import NumLean.Kernel.Host.ScatterAddCode
 public import NumLean.Scalar.Model
 
@@ -38,7 +39,9 @@ same way, the generic instance for the logic and the dispatch `KernelLang.Host.t
 here so that every program that imports `NumLean` runs it). **The data movement of `Float32` and `Float64`** (the
 parent `TensorType`) is likewise the generic instance under a name (`instTensorTypeBufferFloat32`, `…Float64`,
 `Interface/Host/FloatTensorType.lean`), whose code is `KernelLang.Host.tensorTypeAuto32`, `…64` (`copySlice` by the
-compiled launch where it serves; `Kernel/Host/CopyCode.lean`).
+compiled launch where it serves; `Kernel/Host/CopyCode.lean`). **The real action on `Complex64` tensors** (`Complex64.realScal`,
+`realAxpy` and their instances) runs the dispatch `Complex64.realScalCode`, `realAxpyCode` (the `@[csimp]` theorems of
+`Kernel/Host/RealActionCode.lean`, imported here for the same reason).
 
 Proof obligations kept here, both `@[csimp]` (they must be imported where the code is compiled):
 `Lemmas.instTensorRingOpsBufferComplex64_eq_auto`, `Lemmas.instTensorRingOpsBufferComplex32_eq_auto`.
