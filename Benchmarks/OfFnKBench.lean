@@ -147,6 +147,16 @@ theorem triIdx_lt {d i j : Nat} (hij : i < j) (hj : j < d) :
     (feats : Float64^[p, 2]) : Tensor (Float64^⟦2⟧) (Fin p) :=
   Tensor.ofFnK fun i => reprojObs cams X w feats i
 
+@[noinline] def rowSum3F (X : Float64^[n, m, 3]) (w : Float64^[m]) : Tensor (Float64^⟦3⟧) (Fin n) :=
+  Tensor.ofFn fun i => Fin.foldl m (fun (acc : Float64^⟦3⟧) j => acc + w[j] • (⊞ (k : Fin 3) => X[i, j, k])) 0
+@[noinline] def rowSum3K (X : Float64^[n, m, 3]) (w : Float64^[m]) : Tensor (Float64^⟦3⟧) (Fin n) :=
+  Tensor.ofFnK fun i => Fin.foldl m (fun (acc : Float64^⟦3⟧) j => acc + w[j] • (⊞ (k : Fin 3) => X[i, j, k])) 0
+
+@[noinline] def matVecF (A : Float64^[n, 3, 3]) (X : Float64^[n, 3]) : Tensor (Float64^⟦3⟧) (Fin n) :=
+  Tensor.ofFn fun i => SmallTensor.matVecMul (⊞ (a : Fin 3) (b : Fin 3) => A[i, a, b]) (⊞ (k : Fin 3) => X[i, k])
+@[noinline] def matVecK (A : Float64^[n, 3, 3]) (X : Float64^[n, 3]) : Tensor (Float64^⟦3⟧) (Fin n) :=
+  Tensor.ofFnK fun i => SmallTensor.matVecMul (⊞ (a : Fin 3) (b : Fin 3) => A[i, a, b]) (⊞ (k : Fin 3) => X[i, k])
+
 /-! ### Harness -/
 
 @[noinline] def call {α : Type} (p : Unit → α) : IO α := pure (p ())
@@ -176,6 +186,7 @@ def sameBits2 {p : Nat} (x y : Tensor (Float64^⟦2⟧) (Fin p)) : Bool :=
   (List.finRange p).all fun k => (List.finRange 2).all fun c =>
     (x[k][c]).toBits == (y[k][c]).toBits
 
+
 def fixed2 (x : Float) : String :=
   let c := (x * 100 + 0.5).floor.toUInt64.toNat
   s!"{c / 100}.{(c % 100) / 10}{c % 10}"
@@ -193,6 +204,20 @@ def row {I : Type} {nI : Nat} [IndexType I nI] (name : String) (size : String) (
   let (tk, xk) ← timeIt reps k
   let ok := sameBits xf xk
   let n := max nI 1
+  IO.println s!"| {name} | {size} | {fixed2 (tf.toFloat / n.toFloat)} | {fixed2 (tk.toFloat / n.toFloat)} | \
+    {fixed2 (tf.toFloat / (max tk 1).toFloat)}× | {if ok then "yes" else "NO"} |"
+  return ok
+
+def sameBits3 {p : Nat} (x y : Tensor (Float64^⟦3⟧) (Fin p)) : Bool :=
+  (List.finRange p).all fun k => (List.finRange 3).all fun c =>
+    (x[k][c]).toBits == (y[k][c]).toBits
+
+/-- One line of the table for tensors of 3-vectors. -/
+def row3 {p : Nat} (name size : String) (reps : Nat) (f k : Unit → Tensor (Float64^⟦3⟧) (Fin p)) : IO Bool := do
+  let (tf, xf) ← timeIt reps f
+  let (tk, xk) ← timeIt reps k
+  let ok := sameBits3 xf xk
+  let n := max p 1
   IO.println s!"| {name} | {size} | {fixed2 (tf.toFloat / n.toFloat)} | {fixed2 (tk.toFloat / n.toFloat)} | \
     {fixed2 (tf.toFloat / (max tk 1).toFloat)}× | {if ok then "yes" else "NO"} |"
   return ok
@@ -249,5 +274,14 @@ def main (args : List String) : IO UInt32 := do
     ok := ok && same
     IO.println s!"| ba reprojection | {p} | {fixed2 (tf.toFloat / p.toFloat)} | {fixed2 (tk.toFloat / p.toFloat)} | \
       {fixed2 (tf.toFloat / (max tk 1).toFloat)}× | {if same then "yes" else "NO"} |"
+  for (n, m) in [(1, 4), (100, 4), (10000, 4), (10000, 32)] do
+    let X : Float64^[n, m, 3] := Tensor.ofFn fun ijk => val (ijk.1.val * 97 + ijk.2.1.val * 3 + ijk.2.2.val)
+    let w := vec m 15
+    ok := ok && (← row3 "rowSum3 (small accumulator)" s!"{n}, m = {m}" reps (fun _ => rowSum3F X w)
+      (fun _ => rowSum3K X w))
+  for n in [1, 100, 100000] do
+    let A : Float64^[n, 3, 3] := Tensor.ofFn fun ijk => val (ijk.1.val * 9 + ijk.2.1.val * 3 + ijk.2.2.val + 5)
+    let X := mat n 3 16
+    ok := ok && (← row3 "matVecMul 3×3" s!"{n}" reps (fun _ => matVecF A X) (fun _ => matVecK A X))
   IO.println (if ok then "all results agree bit for bit" else "SOME RESULTS DIFFER")
   return if ok then 0 else 1

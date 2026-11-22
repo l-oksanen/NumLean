@@ -140,6 +140,21 @@ def projAll {n : Nat} (X : R^[n, 3]) (rad : R^⟦2⟧) : Tensor (R^⟦2⟧) (Fin
 def rodAll {n : Nat} (X R3 : R^[n, 3]) : Tensor (R^⟦3⟧) (Fin n) :=
   Tensor.ofFnK fun i => rodrigues (⊞ k => R3[i, k]) (⊞ k => X[i, k])
 
+/-- A matrix-vector product per work item (`unrolledSum` unfolded at the literal length). -/
+def matVec {n : Nat} (A : R^[n, 3, 3]) (X : R^[n, 3]) : Tensor (R^⟦3⟧) (Fin n) :=
+  Tensor.ofFnK fun i =>
+    SmallTensor.matVecMul (⊞ (a : Fin 3) (b : Fin 3) => A[i, a, b]) (⊞ (k : Fin 3) => X[i, k])
+
+/-- A matrix product of a `let`-bound matrix with itself. -/
+def matSq {n : Nat} (X : R^[n, 2, 2]) : Tensor (R^⟦2, 2⟧) (Fin n) :=
+  Tensor.ofFnK fun i =>
+    let M : R^⟦2, 2⟧ := ⊞ (a : Fin 2) (b : Fin 2) => X[i, a, b]
+    SmallTensor.matMul M M
+
+/-- A fold with a small accumulator: a local `real[3]` updated in a loop. -/
+def rowSum3 {n m : Nat} (X : R^[n, m, 3]) (w : R^[m]) : Tensor (R^⟦3⟧) (Fin n) :=
+  Tensor.ofFnK fun i => Fin.foldl m (fun (acc : R^⟦3⟧) j => acc + w[j] • (⊞ (k : Fin 3) => X[i, j, k])) 0
+
 theorem rodAll_eq {n : Nat} (X R3 : R^[n, 3]) :
     rodAll X R3 = Tensor.ofFn fun i : Fin n => rodrigues (⊞ k => R3[i, k]) (⊞ k => X[i, k]) :=
   Lemmas.ofFnK_eq _ _

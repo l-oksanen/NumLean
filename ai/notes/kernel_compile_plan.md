@@ -136,6 +136,20 @@ Measurements (load ~3–6, ns per observation, bit-identical): ba reprojection e
 point by `i % (n + 1)`, not a `LookupMap`): 1000 obs 50.7 → 23.5 (2.2×), 100000 obs 51.9 → 22.3 (2.3×); 1 obs
 370 → 920 and 10 obs 56 → 98 (the general launch costs ~0.9 µs).
 
+## Phase 3, continued (2026-11-22)
+
+* **Folds with a small accumulator**: the fold lemmas (`forLoop_foldl`, `loopFold`, `foldl`, `stmtFold`) take
+  any accumulator type `σ`; a small accumulator is one local `real[s]`, and the body of the loop assigns a `vofFn`
+  of the components (`compileStmt e k kind`, `Kind`, `kindOf?`, `valueOf`).
+* `matVecMul`, `matMul`, `ddot`: nothing to add: `prepare` unfolds `unrolledSum` at the literal length to the
+  explicit sum, which is the same order (bit for bit).
+
+| case (ns per work item, bit-identical) | size | `ofFn` | `ofFnK` | speed-up |
+|---|---|---:|---:|---:|
+| `Σ_j w[j] • X[i, j, :]`, accumulator `R^⟦3⟧` | 10000, m = 4 | 27.6 | 2.5 | 11.0× |
+| same | 10000, m = 32 | 85.3 | 13.9 | 6.2× |
+| `matVecMul` 3×3 per item | 100000 | 22.0 | 2.5 | 8.7× |
+
 ## Next
 
 0. Done: the direct launch for kernels of `real[s]` (`Host.plainSig` accepts an output of small arrays: its
@@ -148,8 +162,8 @@ point by `i % (n + 1)`, not a `LookupMap`): 1000 obs 50.7 → 23.5 (2.2×), 1000
    master's plan to store `LookupMap` in `IndexArray` (6fb5d976); the kernel needs the range of the entries
    (`< n`, from `LookupMap.Valid`) for `Kernel.bound`. ht's `skinStep`/`boneStep` read only tensors and are
    already in the subset. The `@[kernel_rewrite]` equation of NumLeanAD's `sum` belongs in NumLeanAD.
-3. Phase 3, rest: small tensors at non-literal indices (`comp` of an IR value), loops with a small accumulator,
-   `matMul`/`matVecMul`, ranks above 2; small-tensor `let`s inside loop bodies (`compileStmt` substitutes them).
+3. Phase 3, rest: small tensors at non-literal indices (`comp` of an IR value), ranks above 2, small-tensor `let`s
+   inside loop bodies (`compileStmt` substitutes them), reads of tensors of small tensors (buffers of `real[s]`).
 4. Done for `tanh` (`Lib.tanh`, `__builtin_tanh` on the host). The other `ROps` functions the same way when
    needed; other leaf index types (`Idx`, `FinHTuple`).
 5. Phase 4: reverse mode of compiled kernels (with NumLeanAD's pattern kernels).

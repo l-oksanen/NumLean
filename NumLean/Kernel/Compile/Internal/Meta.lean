@@ -896,10 +896,33 @@ def vecOf (ec : ECtx) (sc : Scope) (comps : Array Emit) (x rk sh : Lean.Expr) (N
   let fn ← mkAppOptM ``listExpr #[ec.S, Γ, numel, l]
   return (mkApp5 (mkConst ``Expr.vofFn) ec.S Γ rk sh fn, pv)
 
+/-- The kind of a value of the body: a scalar (`none`), or a small tensor of a literal shape (`some (rk, sh, N)`). -/
+abbrev Kind := Option (Lean.Expr × Lean.Expr × Nat)
+
+/-- The IR type of a kind. -/
+def Kind.ty : Kind → Lean.Expr
+  | none => mkConst ``Ty.real
+  | some (rk, sh, _) => mkApp2 (mkConst ``Ty.arr) rk sh
+
 /-- The IR of the loop `for i in [0:n] do body` over the accumulator, in the context `Γ` of the fold. -/
-def loopIR (ec : ECtx) (Γ : List Lean.Expr) (irn irg : Lean.Expr) : Lean.Expr :=
-  let Γa := listTy (tyReal :: Γ)
+def loopIR (ec : ECtx) (σ : Lean.Expr) (Γ : List Lean.Expr) (irn irg : Lean.Expr) : Lean.Expr :=
+  let Γa := listTy (σ :: Γ)
   mkApp5 (mkConst ``Stmt.forRange) ec.S Γa (irLitInt ec.S Γa 0) irn irg
+
+/-- The kind of a type: the scalar, a small tensor of a literal shape, or neither. -/
+def kindOf? (t : Lean.Expr) : CM (Option Kind) := do
+  if ← isScalar t then return some none
+  if let some dims ← smallDims? t then
+    let ta := t.getAppArgs
+    return some (some (ta[3]!, ta[4]!, dims.foldl (· * ·) 1))
+  return none
+
+/-- A value of a kind: its IR expression and the proof that it evaluates to `x`. -/
+def valueOf (ec : ECtx) (sc : Scope) (kind : Kind) (x : Lean.Expr) : (Emit ⊕ Array Emit) → MetaM (Lean.Expr × Lean.Expr)
+  | .inl e => e ec
+  | .inr comps => match kind with
+    | some (rk, sh, N) => vecOf ec sc comps x rk sh N
+    | none => throwError "compile_ofFn: internal error: components of a scalar"
 
 mutual
 
@@ -908,10 +931,10 @@ of a fold of scalars is a loop, and the returned scalar. A fold inside an expres
 same term up to `zeta`). A `Body` node with the value `e`. -/
 partial def compileBody (e : Lean.Expr) : CM Emit := do
   let e := e.consumeMData
-  let R := (← info).R
   if let .letE n t v b _ := e then
+    if v.isAppOfArity ``Fin.foldl 4 then
+      if (← kindOf? t).isSome then return ← compileFoldLet n v b
     if ← isScalar t then
-      if v.isAppOfArity ``Fin.foldl 4 then return ← compileFoldLet n v b
       let ev ← compileReal v
       let sc ← scope
       return ← withLocal n t fun y => do
@@ -945,8 +968,8 @@ partial def compileBody (e : Lean.Expr) : CM Emit := do
   let e ← Core.betaReduce e
   if let some e' ← floatLet? e then return ← compileBody e'
   if let some fold ← findFold? e then
-    if ← isScalar (← inferType fold) then
-      return ← compileBody (← letOf `s R fold e)
+    if (← kindOf? (← inferType fold)).isSome then
+      return ← compileBody (← letOf `s (← inferType fold) fold e)
   let sc ← scope
   if let some (rk, sh, N) := (← info).outShape then
     -- a small tensor: `vofFn` of its components (`Lemmas.vofFn`)
@@ -964,42 +987,44 @@ partial def compileBody (e : Lean.Expr) : CM Emit := do
 /-- The loop of a fold `Fin.foldl n g init` in the current scope: the initial value, the number of iterations (in
 the scope of the accumulator), and the body of the loop, a statement that sets the accumulator (`compileStmt`),
 whose proof is in the form of `Lemmas.loopFold`. -/
-partial def compileFoldParts (fold : Lean.Expr) : CM (Emit × Emit × Emit) := do
-  let R := (← info).R
+partial def compileFoldParts (fold : Lean.Expr) : CM (Kind × Emit × Emit × Emit) := do
   let args := fold.getAppArgs
-  let n := args[1]!; let g := args[2]!; let init := args[3]!
+  let α := args[0]!; let n := args[1]!; let g := args[2]!; let init := args[3]!
+  let some kind ← kindOf? α | unsupported "fold (its accumulator is a scalar or a small tensor)" fold
+  let σ := kind.ty
   let sc ← scope
-  let ev ← compileReal init
-  let scAcc : Scope := { tys := tyReal :: sc.tys, vars := (← mkFreshFVarId) :: sc.vars, ρ := ← pushEnv tyReal init sc }
+  let evI ← if kind.isSome then Sum.inr <$> compileSmall init else Sum.inl <$> compileReal init
+  let ev : Emit := fun ec => valueOf ec sc kind init evI
+  let scAcc : Scope := { tys := σ :: sc.tys, vars := (← mkFreshFVarId) :: sc.vars, ρ := ← pushEnv σ init sc }
   let en ← withReader (fun (i, _) => (i, scAcc)) (compileNat n)
   let finN := mkApp (mkConst ``Fin) n
-  let eg ← withLocal `i finN fun i => withLocal `acc R fun acc => do
-    let scIn : Scope := { tys := tyReal :: sc.tys, vars := acc.fvarId! :: sc.vars, ρ := ← pushEnv tyReal acc sc }
+  let eg ← withLocal `i finN fun i => withLocal `acc α fun acc => do
+    let scIn : Scope := { tys := σ :: sc.tys, vars := acc.fvarId! :: sc.vars, ρ := ← pushEnv σ acc sc }
     let iEnc := natEnc (← mkAppM ``Fin.val #[i])
     let ρb ← withReader (fun (inf, _) => (inf, scIn)) (pushEnv tyInt iEnc scIn)
     let scB : Scope := { tys := tyInt :: scIn.tys, vars := i.fvarId! :: scIn.vars, ρ := ρb }
     let gb := (mkApp2 g acc i).headBeta
     -- the body sets the accumulator, the variable number `1`
-    let es ← withReader (fun (inf, _) => (inf, scB)) (compileStmt gb 1)
+    let es ← withReader (fun (inf, _) => (inf, scB)) (compileStmt gb 1 kind)
     let inf ← info
     return fun ec => do
       let (irs, hs) ← es ec
       let after := mkApp4 (mkConst ``Prod.mk [0, 0]) (mkApp4 (mkConst ``Ty.denote) inf.R inf.Rt inf.instST tyInt)
         (mkApp4 (mkConst ``Env) inf.R inf.Rt inf.instST (listTy scIn.tys)) iEnc
-        (mkApp4 (mkConst ``Prod.mk [0, 0]) (mkApp4 (mkConst ``Ty.denote) inf.R inf.Rt inf.instST tyReal)
+        (mkApp4 (mkConst ``Prod.mk [0, 0]) (mkApp4 (mkConst ``Ty.denote) inf.R inf.Rt inf.instST σ)
           (mkApp4 (mkConst ``Env) inf.R inf.Rt inf.instST (listTy sc.tys)) gb sc.ρ)
       let hs := hint hs (← mkEq (← mkAppM ``Stmt.eval #[ec.c, irs, ρb]) after)
       return (irs, ← mkLambdaFVars #[i, acc] hs)
-  return (ev, en, eg)
+  return (kind, ev, en, eg)
 
 /-- `let s := Fin.foldl n g init; b`: `let mut acc := init; for i in [0:n] do …`, then `b` with `s` the
 accumulator (`Lemmas.foldl`). -/
 partial def compileFoldLet (sName : Name) (fold b : Lean.Expr) : CM Emit := do
-  let R := (← info).R
   let sc ← scope
-  let (ev, en, eg) ← compileFoldParts fold
-  let (eb, sFv) ← withLocal sName R fun s' => do
-    let sc' : Scope := { tys := tyReal :: sc.tys, vars := s'.fvarId! :: sc.vars, ρ := ← pushEnv tyReal s' sc }
+  let (kind, ev, en, eg) ← compileFoldParts fold
+  let σ := kind.ty
+  let (eb, sFv) ← withLocal sName (fold.getAppArgs[0]!) fun s' => do
+    let sc' : Scope := { tys := σ :: sc.tys, vars := s'.fvarId! :: sc.vars, ρ := ← pushEnv σ s' sc }
     return (← withReader (fun (i, _) => (i, sc')) (compileBody (b.instantiate1 s')), s')
   let outTy := (← info).outTy
   return fun ec => do
@@ -1007,53 +1032,53 @@ partial def compileFoldLet (sName : Name) (fold b : Lean.Expr) : CM Emit := do
     let (irn, hn) ← en ec
     let (irg, hg) ← eg ec
     let (irb, hb) ← eb ec
-    let Γa := listTy (tyReal :: sc.tys)
-    let ir := mkApp6 (mkConst ``Body.letMut) ec.S (listTy sc.tys) tyReal outTy irv
-      (mkApp5 (mkConst ``Body.seq) ec.S Γa outTy (loopIR ec sc.tys irn irg) irb)
+    let Γa := listTy (σ :: sc.tys)
+    let ir := mkApp6 (mkConst ``Body.letMut) ec.S (listTy sc.tys) σ outTy irv
+      (mkApp5 (mkConst ``Body.seq) ec.S Γa outTy (loopIR ec σ sc.tys irn irg) irb)
     return (ir, ← mkAppM ``Lemmas.foldl #[hv, hn, hg, ← mkLambdaFVars #[sFv] hb])
 
-/-- A statement that sets the scalar variable number `k` of the scope to the value of `e` (with `let`s and folds
-as in `compileBody`): the proof is `s.eval c ρ = Env.set v e ρ`. -/
-partial def compileStmt (e : Lean.Expr) (k : Nat) : CM Emit := do
+/-- A statement that sets the variable number `k` of the scope, of the kind `kind` (a scalar or a small tensor), to
+the value of `e` (with `let`s and folds as in `compileBody`): the proof is `s.eval c ρ = Env.set v e ρ`. -/
+partial def compileStmt (e : Lean.Expr) (k : Nat) (kind : Kind) : CM Emit := do
   let e := e.consumeMData
-  let R := (← info).R
   let sc ← scope
   if let .letE n t v b _ := e then
+    if v.isAppOfArity ``Fin.foldl 4 && (← kindOf? t).isSome then
+      let (fk, ev, en, eg) ← compileFoldParts v
+      let σ := fk.ty
+      let (et, sFv) ← withLocal n t fun s' => do
+        let sc' : Scope := { tys := σ :: sc.tys, vars := s'.fvarId! :: sc.vars, ρ := ← pushEnv σ s' sc }
+        return (← withReader (fun (i, _) => (i, sc')) (compileStmt (b.instantiate1 s') (k + 1) kind), s')
+      return fun ec => do
+        let (irv, hv) ← ev ec
+        let (irn, hn) ← en ec
+        let (irg, hg) ← eg ec
+        let (irt, ht) ← et ec
+        let Γa := listTy (σ :: sc.tys)
+        let ir := mkApp5 (mkConst ``Stmt.letMut) ec.S (listTy sc.tys) σ irv
+          (mkApp4 (mkConst ``Stmt.seq) ec.S Γa (loopIR ec σ sc.tys irn irg) irt)
+        return (ir, ← mkAppM ``Lemmas.stmtFold #[hv, hn, hg, ← mkLambdaFVars #[sFv] ht])
     if ← isScalar t then
-      if v.isAppOfArity ``Fin.foldl 4 then
-        let (ev, en, eg) ← compileFoldParts v
-        let (et, sFv) ← withLocal n R fun s' => do
-          let sc' : Scope := { tys := tyReal :: sc.tys, vars := s'.fvarId! :: sc.vars, ρ := ← pushEnv tyReal s' sc }
-          return (← withReader (fun (i, _) => (i, sc')) (compileStmt (b.instantiate1 s') (k + 1)), s')
-        return fun ec => do
-          let (irv, hv) ← ev ec
-          let (irn, hn) ← en ec
-          let (irg, hg) ← eg ec
-          let (irt, ht) ← et ec
-          let Γa := listTy (tyReal :: sc.tys)
-          let ir := mkApp5 (mkConst ``Stmt.letMut) ec.S (listTy sc.tys) tyReal irv
-            (mkApp4 (mkConst ``Stmt.seq) ec.S Γa (loopIR ec sc.tys irn irg) irt)
-          return (ir, ← mkAppM ``Lemmas.stmtFold #[hv, hn, hg, ← mkLambdaFVars #[sFv] ht])
       let ev ← compileReal v
       let (es, yFv) ← withLocal n t fun y => do
         let sc' : Scope := { tys := tyReal :: sc.tys, vars := y.fvarId! :: sc.vars, ρ := ← pushEnv tyReal y sc }
-        return (← withReader (fun (i, _) => (i, sc')) (compileStmt (b.instantiate1 y) (k + 1)), y)
+        return (← withReader (fun (i, _) => (i, sc')) (compileStmt (b.instantiate1 y) (k + 1) kind), y)
       return fun ec => do
         let (irv, hv) ← ev ec
         let (irs, hs) ← es ec
         let ir := mkApp5 (mkConst ``Stmt.letMut) ec.S (listTy sc.tys) tyReal irv irs
         return (ir, ← mkAppM ``Lemmas.stmtLet #[hv, ← mkLambdaFVars #[yFv] hs])
-    return ← compileStmt (b.instantiate1 v) k
+    return ← compileStmt (b.instantiate1 v) k kind
   let e ← Core.betaReduce e
-  if let some e' ← floatLet? e then return ← compileStmt e' k
+  if let some e' ← floatLet? e then return ← compileStmt e' k kind
   if let some fold ← findFold? e then
-    if ← isScalar (← inferType fold) then
-      return ← compileStmt (← letOf `s R fold e) k
-  let er ← compileReal e
+    if (← kindOf? (← inferType fold)).isSome then
+      return ← compileStmt (← letOf `s (← inferType fold) fold e) k kind
+  let ev ← if kind.isSome then Sum.inr <$> compileSmall e else Sum.inl <$> compileReal e
   return fun ec => do
-    let (ir, pf) ← er ec
+    let (ir, pf) ← valueOf ec sc kind e ev
     let v ← mkVar sc.tys k
-    let st := mkApp5 (mkConst ``Stmt.assign) ec.S (listTy sc.tys) tyReal v ir
+    let st := mkApp5 (mkConst ``Stmt.assign) ec.S (listTy sc.tys) kind.ty v ir
     return (st, ← mkAppM ``Lemmas.stmtRet #[v, pf])
 
 end
