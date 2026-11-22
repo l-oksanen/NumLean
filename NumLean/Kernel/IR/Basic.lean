@@ -448,11 +448,4 @@ structure ElemKernel (out : Ty) where
 /-- The axis extents the kernel reads, each once: the extra integer arguments of the printed kernel, in order. -/
 def ElemKernel.dimArgs {out : Ty} (k : ElemKernel out) : List (Option Nat × Nat) := k.body.dimUses.eraseDups
 
-/-- `some r` when the kernel reads its position on the axes of a launch with `r` axes, `r` being 2 or 3 and the
-same at every use: a device can then launch it over `r` dimensions and hand it these indices. -/
-def ElemKernel.launchRank {out : Ty} (k : ElemKernel out) : Option Nat :=
-  match k.body.axisRanks.eraseDups with
-  | [r] => if 2 ≤ r ∧ r ≤ 3 then some r else none
-  | _ => none
-
 end NumLean.KernelLang

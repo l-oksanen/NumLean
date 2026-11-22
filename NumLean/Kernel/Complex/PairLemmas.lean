@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Complex.Pair
 public import NumLean.Kernel.IR.EvalLemmas
-public import NumLean.Kernel.Run.Internal.SharedLemmas
+public import NumLean.Kernel.Run.SharedLemmas
 public import NumLean.Mathlib.Algebra.Star.StarIf
 
 /-!

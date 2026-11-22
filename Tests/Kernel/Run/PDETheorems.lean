@@ -112,24 +112,22 @@ theorem assembleArr_getD {m : Nat} (nx ny : Nat) (kappa : ℝ^[m]) (p : Nat) (hp
   simp only [assembleArr, Id.run, forIn_range_id, pure_bind]
   exact h
 
-set_option linter.deprecated false
-
 theorem sum1 (N a T : Nat) (P : Prop) [Decidable P] (g : Nat → ℝ) :
     ∑ e ∈ Finset.range N, (if e + a = T ∧ P then g e else 0) = if a ≤ T ∧ T - a < N ∧ P then g (T - a) else 0 := by
   by_cases h : a ≤ T ∧ T - a < N ∧ P
   · obtain ⟨h1, h2, h3⟩ := h
-    rw [if_pos ⟨h1, h2, h3⟩, Finset.sum_eq_single (T - a)]
-    · rw [if_pos ⟨by omega, h3⟩]
+    rw [ite_eq_left ⟨h1, h2, h3⟩, Finset.sum_eq_single (T - a)]
+    · rw [ite_eq_left ⟨by omega, h3⟩]
     · intro e _ hne
-      rw [if_neg]
+      rw [ite_eq_right]
       rintro ⟨h', _⟩
       omega
     · intro hn
       exact absurd (Finset.mem_range.mpr h2) hn
-  · rw [if_neg h]
+  · rw [ite_eq_right h]
     apply Finset.sum_eq_zero
     intro e he
-    rw [if_neg]
+    rw [ite_eq_right]
     rintro ⟨h1, h3⟩
     have := Finset.mem_range.mp he
     exact h ⟨by omega, by omega, h3⟩
@@ -224,18 +222,18 @@ theorem cellInt (a b : Int) (ax ay : Nat) (ha : a = 1 - ax) (hb : b = 1 - ay) (Q
   subst ha hb
   unfold cell
   by_cases hQ : Q
-  · simp only [hQ, if_true]
+  · simp only [hQ, ite_true]
     by_cases hc : ax ≤ ix ∧ ix - ax < nx - 1 ∧ ay ≤ iy ∧ iy - ay < ny - 1
     · have hI : (0 ≤ (iy : Int) - 1 + (1 - ay) ∧ (iy : Int) - 1 + (1 - ay) < ((ny - 1 : Nat) : Int)) ∧
           (0 ≤ (ix : Int) - 1 + (1 - ax) ∧ (ix : Int) - 1 + (1 - ax) < ((nx - 1 : Nat) : Int)) := by omega
-      rw [if_pos hI, if_pos hc]
+      rw [ite_eq_left hI, ite_eq_left hc]
       congr 2
       push_cast [Nat.cast_sub hc.1, Nat.cast_sub hc.2.2.1]
       ring
     · have hI : ¬((0 ≤ (iy : Int) - 1 + (1 - ay) ∧ (iy : Int) - 1 + (1 - ay) < ((ny - 1 : Nat) : Int)) ∧
           (0 ≤ (ix : Int) - 1 + (1 - ax) ∧ (ix : Int) - 1 + (1 - ax) < ((nx - 1 : Nat) : Int))) := by
         intro h; apply hc; omega
-      rw [if_neg hI, if_neg hc]
+      rw [ite_eq_right hI, ite_eq_right hc]
       simp [litNatVal]
   · simp [hQ]
 

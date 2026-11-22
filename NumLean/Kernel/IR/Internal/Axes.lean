@@ -155,40 +155,6 @@ theorem Internal.posZ_eq (f : Nat → Int) (dims : List Nat) (D B : Nat) (e : Na
   rw [digitZ_eq f dims D e k.val k.isLt hs he]
   rfl
 
-/-- The proof of `Lemmas.posZ_layoutInts`. -/
-theorem Internal.posZ_layoutInts (dims : List Nat) (off : Int) (strs : List Int) (hs : strs.length = dims.length)
-    (e : Nat) :
-    Axes.posZ (layoutInts dims off strs) dims.length 0 (2 * dims.length) (e : Int)
-      = off + Axes.dot (Axes.digits dims e) strs := by
-  have h1 : ∀ j, j < dims.length → layoutInts dims off strs (0 + j) = (axisStride dims dims.length j : Nat) := by
-    intro j hj
-    unfold layoutInts
-    rw [Nat.zero_add, List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hj)]
-    simp [hj]
-  have h2 : ∀ j (h : j < dims.length), layoutInts dims off strs (0 + dims.length + j) = (dims[j] : Nat) := by
-    intro j hj
-    unfold layoutInts
-    rw [Nat.zero_add, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp),
-      List.getElem?_append_left (by simpa using hj)]
-    simp [hj]
-  have h3 : layoutInts dims off strs (2 * dims.length) = off := by
-    unfold layoutInts
-    rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp; omega),
-      List.getElem?_append_right (by simp; omega)]
-    simp [Nat.two_mul]
-  have h4 : (List.range dims.length).map (fun j => layoutInts dims off strs (2 * dims.length + 1 + j)) = strs := by
-    refine List.ext_getElem (by simp [hs]) fun j hj1 hj2 => ?_
-    simp only [List.getElem_map, List.getElem_range]
-    unfold layoutInts
-    rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp; omega),
-      List.getElem?_append_right (by simp; omega)]
-    have e : 2 * dims.length + 1 + j - ((List.range dims.length).map fun k =>
-        ((axisStride dims dims.length k : Nat) : Int)).length - (dims.map fun d => ((d : Nat) : Int)).length = j + 1 := by
-      simp; omega
-    rw [e, List.getElem?_cons_succ, List.getElem?_eq_getElem hj2]
-    rfl
-  rw [posZ_eq _ dims 0 (2 * dims.length) e h1 h2, h3, h4]
-
 /-- The proof of `Lemmas.posZ_axesInts`. -/
 theorem Internal.posZ_axesInts (dims : List Nat) (pre post : List Int) (off : Int) (strs : List Int)
     (hs : strs.length = dims.length) (e : Nat) :
@@ -232,6 +198,14 @@ theorem Internal.posZ_axesInts (dims : List Nat) (pre post : List Int) (off : In
       List.getElem?_cons_succ, List.getElem?_append_left hj2, List.getElem?_eq_getElem hj2]
     rfl
   rw [posZ_eq _ dims 0 (2 * dims.length + pre.length) e h1 h2, h3, h4]
+
+
+/-- The proof of `Lemmas.posZ_layoutInts`: `layoutInts` is `axesInts` with the layout alone in the tail. -/
+theorem Internal.posZ_layoutInts (dims : List Nat) (off : Int) (strs : List Int) (hs : strs.length = dims.length)
+    (e : Nat) :
+    Axes.posZ (layoutInts dims off strs) dims.length 0 (2 * dims.length) (e : Int)
+      = off + Axes.dot (Axes.digits dims e) strs := by
+  simpa [layoutInts] using Internal.posZ_axesInts dims [] [] off strs hs e
 
 end Axes
 

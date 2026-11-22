@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Complex.VUpdate
 public import NumLean.Kernel.IR.LoadsLemmas
-public import NumLean.Kernel.Run.Internal.SharedLemmas
+public import NumLean.Kernel.Run.SharedLemmas
 public import NumLean.Kernel.Run.Internal.StoreKernel
 public import NumLean.Kernel.Run.StoresLemmas
 public import NumLean.Kernel.Run.TensorLemmas

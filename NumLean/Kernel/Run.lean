@@ -9,14 +9,13 @@ public import NumLean.Kernel.Run.InPlaceLemmas
 public import NumLean.Kernel.Run.Internal.ElemKernel
 public import NumLean.Kernel.Run.Internal.ElemKernelInPlace
 public import NumLean.Kernel.Run.Internal.GroupState
-public import NumLean.Kernel.Run.Internal.SharedLemmas
+public import NumLean.Kernel.Run.SharedLemmas
 public import NumLean.Kernel.Run.Internal.StoreKernel
 public import NumLean.Kernel.Run.Internal.StoreKernelP
 public import NumLean.Kernel.Run.Internal.StoreKernelT
 public import NumLean.Kernel.Run.Internal.Stores
 public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Run.LayoutLemmas
-public import NumLean.Kernel.Run.SharedLemmas
 public import NumLean.Kernel.Run.StoreKernel
 public import NumLean.Kernel.Run.StoreKernel.Run
 public import NumLean.Kernel.Run.StoreKernel.RunLemmas

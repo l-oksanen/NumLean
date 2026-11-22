@@ -39,8 +39,6 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-set_option linter.deprecated false
-
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
 namespace Expr
@@ -51,7 +49,7 @@ variable {S : Sig} {Γ : List Ty} (c : Ctx R S) (ρ : Env R Γ) {n m p : Nat}
 theorem Lemmas.vcomp_vec (v : SmallTensor R h(n)) (i : Fin n) : vcomp v ((i.val : Nat) : Int) = v[i] := by
   have h : (0 : Int) ≤ (i.val : Int) ∧ ((i.val : Nat) : Int).toNat < (h(n) : Shape _).numel := ⟨by omega, by rw [Int.toNat_natCast]; exact i.isLt⟩
   unfold vcomp
-  rw [dif_pos h]
+  rw [dite_eq_left h]
   show v.get (SmallTensor.unflatten _) = v.get (FinHTuple.ix1 i)
   congr 1
 
@@ -64,7 +62,7 @@ theorem Lemmas.vcomp_mat (A : SmallTensor R h(m, n)) (i : Fin m) (j : Fin n) :
       ((i.val * n + j.val : Nat) : Int).toNat < (h(m, n) : Shape _).numel :=
     ⟨by omega, by rw [Int.toNat_natCast]; exact hlt⟩
   unfold vcomp
-  rw [dif_pos h]
+  rw [dite_eq_left h]
   show A.get (SmallTensor.unflatten _) = A.get (FinHTuple.ix2 i j)
   congr 1
   rw [← SmallTensor.Lemmas.unflatten_flatIndex (FinHTuple.ix2 i j)]; rfl
@@ -103,8 +101,8 @@ theorem Lemmas.eval_sumFin : ∀ (k : Nat) (f : Fin k → Expr S Γ .real),
     show Expr.eval c ρ (if k + 1 ≤ 16 then sumUnrolled k f
       else Fin.foldl (k + 1) (fun acc i => .rbin .add acc (f i)) (.litNat 0)) = _
     by_cases h : k + 1 ≤ 16
-    · rw [if_pos h]; exact Lemmas.eval_sumUnrolled c ρ k h f
-    · rw [if_neg h]
+    · rw [ite_eq_left h]; exact Lemmas.eval_sumUnrolled c ρ k h f
+    · rw [ite_eq_right h]
       obtain ⟨k', rfl⟩ : ∃ k', k = k' + 16 := ⟨k - 16, by omega⟩
       exact Lemmas.eval_foldl_add c ρ _ f _
 
@@ -148,10 +146,10 @@ theorem Lemmas.eval_altUnrolled : ∀ (k : Nat) (_ : k + 1 ≤ 16) (f : Fin (k +
     rw [SmallTensor.Lemmas.unrolledAltSum_castSucc (by omega) (by omega)]
     unfold altUnrolled
     by_cases h : (k + 1) % 2 = 0
-    · rw [if_pos h, if_pos h]
+    · rw [ite_eq_left h, ite_eq_left h]
       show (altUnrolled k fun i => f i.castSucc).eval c ρ + (f (Fin.last _)).eval c ρ = _
       rw [Lemmas.eval_altUnrolled k (by omega)]
-    · rw [if_neg h, if_neg h]
+    · rw [ite_eq_right h, ite_eq_right h]
       show (altUnrolled k fun i => f i.castSucc).eval c ρ - (f (Fin.last _)).eval c ρ = _
       rw [Lemmas.eval_altUnrolled k (by omega)]
 
@@ -164,9 +162,9 @@ theorem Lemmas.eval_foldl_alt (k : Nat) (f : Fin k → Expr S Γ .real) (z : Exp
   | succ k ih =>
     rw [Fin.foldl_succ_last, Fin.foldl_succ_last]
     by_cases h : ((Fin.last k).val % 2 == 0) = true
-    · rw [if_pos h, if_pos h]
+    · rw [ite_eq_left h, ite_eq_left h]
       exact congrArg (· + (f (Fin.last k)).eval c ρ) (ih (fun i => f i.castSucc))
-    · rw [if_neg h, if_neg h]
+    · rw [ite_eq_right h, ite_eq_right h]
       exact congrArg (· - (f (Fin.last k)).eval c ρ) (ih (fun i => f i.castSucc))
 
 theorem Lemmas.eval_altSumFin : ∀ (k : Nat) (f : Fin k → Expr S Γ .real),
@@ -177,8 +175,8 @@ theorem Lemmas.eval_altSumFin : ∀ (k : Nat) (f : Fin k → Expr S Γ .real),
       else Fin.foldl (k + 1)
         (fun acc i => if i.val % 2 == 0 then .rbin .add acc (f i) else .rbin .sub acc (f i)) (.litNat 0)) = _
     by_cases h : k + 1 ≤ 16
-    · rw [if_pos h]; exact Lemmas.eval_altUnrolled c ρ k h f
-    · rw [if_neg h]
+    · rw [ite_eq_left h]; exact Lemmas.eval_altUnrolled c ρ k h f
+    · rw [ite_eq_right h]
       obtain ⟨k', rfl⟩ : ∃ k', k = k' + 16 := ⟨k - 16, by omega⟩
       exact Lemmas.eval_foldl_alt c ρ _ f _
 
@@ -221,10 +219,10 @@ theorem Lemmas.eval_inv : ∀ {k : Nat} (A : Expr S Γ (.mat k k)), (inv A).eval
       funext a l
       exact Lemmas.eval_matGet c ρ A _ _
     · by_cases h : (i.val + j.val) &&& 1 = 0
-      · rw [if_pos h, if_pos h]
+      · rw [ite_eq_left h, ite_eq_left h]
         show litNatVal 1 / (det A).eval c ρ = _
         rw [Lemmas.eval_det]; rfl
-      · rw [if_neg h, if_neg h]
+      · rw [ite_eq_right h, ite_eq_right h]
         show -(litNatVal 1 / (det A).eval c ρ) = _
         rw [Lemmas.eval_det]; rfl
 

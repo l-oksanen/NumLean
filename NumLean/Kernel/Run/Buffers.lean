@@ -2,13 +2,15 @@ module
 
 public import NumLean.Kernel.IR.Eval
 public import NumLean.Kernel.IR.EvalLemmas
+public import NumLean.Storage.IndexArray
 
 /-!
 # The inputs of a launch: tensors as buffers
 
 `AnyBuf R τ` is an input buffer with elements of type `τ`: a NumLean tensor of reals or of small tensors over its
 flat index (no copy), or a buffer of integers with its storage and a proved range of its elements, together with
-the extents of the axes of the tensor it came from. `Ins R Γ` is one input per buffer of a signature, a nested
+the extents of the axes of the tensor it came from. Index data that NumLean holds in an `IndexArray` is a buffer of
+integers by `AnyBuf.ofIndexArray?` (no copy). `Ins R Γ` is one input per buffer of a signature, a nested
 tuple `(↑x, ↑y, ())`; `Ins.views` are the views the semantics reads.
 
 The theorems are in `Run/BuffersLemmas.lean`. Proof obligation kept here: `Lemmas.natAll_apply`, which
@@ -23,10 +25,10 @@ open NumLean.Tensor
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R]
 
-/-- The same storage, indexed by the flat position (no copy). -/
+/-- The same storage, indexed by the flat position (no copy): `Tensor.reindex` to `Fin nI`. -/
 def flatT {X : Type} {I : Type} {Ks K : Type} {nX nI : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
     [HasFlatRepr X Ks nX] [IndexType I nI] (x : Tensor X I) : Tensor X (Fin nI) :=
-  { data := x.data, size_data := x.size_data }
+  x.reindex rfl
 
 /-- A backend's buffer of machine integers that is already where the backend computes (a device buffer): an
 opaque handle. The core never looks inside. -/
@@ -131,6 +133,32 @@ def AnyBuf.ofUInt32 {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I
 def AnyBuf.ofUInt64 {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (x : Tensor UInt64 I) : AnyBuf R (.uint true) :=
   .u64s nI sh.toList (fun j => if h : j < nI then (flatT x)[(⟨j, h⟩ : Fin nI)] else 0) (.u64 x.data)
+
+/-- **An index array as a buffer of integers**, its entries unchanged and the extents `[n]`: unsigned 32-bit
+words when every entry is below `2 ^ 31`, else unsigned 64-bit words when every entry is below `2 ^ 63`, and
+`none` otherwise (no machine word of a backend holds the entry). No copy when the storage of the array has words
+of that width (`IndexArray.toBuffer`); the range of the buffer is `0 … 2 ^ 31 - 1` or `0 … 2 ^ 63 - 1`. -/
+def AnyBuf.ofIndexArray? {n : Nat} (x : IndexArray n) : Option (AnyBuf R .int) :=
+  let get (j : Nat) : Int := if h : j < n then ((x[(⟨j, h⟩ : Fin n)] : Nat) : Int) else 0
+  if h32 : x.Bounded (2 ^ 31) then
+    some (.ints n [n] get (.u32 (x.toBuffer UInt32 h32)) ⟨0, 2 ^ 31 - 1⟩
+      (fun j => by
+        show 0 ≤ get j ∧ get j ≤ 2 ^ 31 - 1
+        simp only [get]
+        split
+        · rename_i h; have := h32 ⟨j, h⟩; omega
+        · omega)
+      (by constructor <;> decide))
+  else if h64 : x.Bounded (2 ^ 63) then
+    some (.ints n [n] get (.u64 (x.toBuffer UInt64 h64)) ⟨0, 2 ^ 63 - 1⟩
+      (fun j => by
+        show 0 ≤ get j ∧ get j ≤ 2 ^ 63 - 1
+        simp only [get]
+        split
+        · rename_i h; have := h64 ⟨j, h⟩; omega
+        · omega)
+      (by constructor <;> decide))
+  else none
 
 namespace AnyBuf
 

@@ -3,7 +3,7 @@ module
 public import NumLean.Kernel.Run.StoreKernel
 public import NumLean.Kernel.IR.SubstLemmas
 public import NumLean.Kernel.Run.TensorLemmas
-public import NumLean.Kernel.Run.Internal.SharedLemmas
+public import NumLean.Kernel.Run.SharedLemmas
 public import NumLean.Kernel.IR.Internal.ElemKernel
 
 /-!

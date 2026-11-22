@@ -90,18 +90,17 @@ the indices along the axes times the strides `f (B + 1 + k)`. -/
 def posZ (f : Nat → Int) (r D B : Nat) (E : Int) : Int :=
   f B + ((List.finRange r).map fun k => digitZ f r D E k.val * f (B + 1 + k.val)).sum
 
-/-- **The integers of a layout on the axes `dims`**, for `Expr.posAt` with `D = 0` and `B = 2 r`: the row-major strides of the axes, their
-extents, the offset and the strides of the layout. -/
-def layoutInts (dims : List Nat) (off : Int) (strs : List Int) : Nat → Int :=
-  fun j => (((List.range dims.length).map fun k => ((axisStride dims dims.length k : Nat) : Int)) ++
-    ((dims.map fun d => ((d : Nat) : Int)) ++ off :: strs)).getD j 0
-
 /-- **The integers of the axes `dims` followed by the integers `tail`**, for `Expr.posAt` with `D = 0`: the
 row-major strides of the axes, their extents, then `tail` (the offsets and strides of one or several layouts,
 each at its `B`). -/
 def axesInts (dims : List Nat) (tail : List Int) : Nat → Int :=
   fun j => (((List.range dims.length).map fun k => ((axisStride dims dims.length k : Nat) : Int)) ++
     ((dims.map fun d => ((d : Nat) : Int)) ++ tail)).getD j 0
+
+/-- **The integers of a layout on the axes `dims`**, for `Expr.posAt` with `D = 0` and `B = 2 r`: the row-major strides of the axes, their
+extents, the offset and the strides of the layout: `axesInts dims (off :: strs)`. -/
+def layoutInts (dims : List Nat) (off : Int) (strs : List Int) : Nat → Int :=
+  axesInts dims (off :: strs)
 
 end Axes
 

@@ -11,10 +11,13 @@ entries: an offset and one stride per axis. A store kernel over the axes of `sha
 
 * `Grid.ofShape shape`: the launch over all the indices of `shape`: its axes are the leaves of `shape`, and the
   work item `i` is the index at the row-major position `i` (NumLean's `fromFin`);
-* `Layout.offZ l`, `Layout.strsZ l`: the offset and the strides of the layout, as the integers of a kernel;
-* `Layout.intsOf ls`: the integer parameters of several layouts of one shape, each an offset followed by its
-  strides: the layout number `b` starts at the parameter `b * (r + 1)` for a shape of `r` axes
-  (`Expr.layoutPos`).
+* `Layout.offZ l`, `Layout.strsZ l`, `Layout.intsZ l`: the offset and the strides of the layout, as the integers
+  of a kernel (`intsZ`: the offset followed by the strides);
+* `Layout.axes1 l`, `Layout.dims1 l`, `Layout.grid1 l`: the normalised axes of the shape for one layout, their
+  extents, and the launch over them;
+* `Layout.ints1 l`: the integers of the layout on its normalised axes for `Expr.posAt` (the row-major strides,
+  the extents, the offset and the strides: `Axes.layoutInts`); `Layout.ints0 l`: the offset and the strides for
+  `Expr.layoutPos` at the position of the work item.
 
 That the position `Expr.layoutPos` computes for the work item `i` is the entry the layout sends that index to:
 `Axes.Lemmas.layout_pos` (`Run/LayoutLemmas.lean`).

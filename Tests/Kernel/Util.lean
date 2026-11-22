@@ -5,7 +5,7 @@ public import NumLean
 /-!
 # Helpers of the kernel tests: deterministic data, inputs on host tensors, comparisons
 
-The host half of the source's `Util.lean` and `Launch/Device.lean`: deterministic data (`f32`, `f64`, `Util.g64`),
+The host half of the source's `Util.lean` and `Launch/Device.lean`: deterministic data (`f32`, `f64`, `Util.g64`, all from the one generator `Util.gen`),
 host tensors as inputs of a launch (`v32`, `v64`), the scalars of the output of a per-element kernel run by the
 interpreter (`host32`, `host64`), and bit-for-bit comparison (`mism32`, `mism64`). The device half (transfers,
 `both32`, `exact32`: a kernel on device tensors against host tensors) is in NumLeanOpenCL's tests.
@@ -20,8 +20,14 @@ open NumLean.KernelLang NumLean
 def check (cond : Bool) (msg : String) : IO Unit :=
   unless cond do throw (IO.userError s!"KernelTests: {msg}")
 
-def f32 (i : Nat) : Float32 := (Float32.ofNat ((i * 7919 + 13) % 4001) - 2000.0) * 0.002
-def f64 (i : Nat) : Float64 := (Float.ofNat ((i * 7919 + 13) % 4001) - 2000.0) * 0.002
+/-- **The one generator of deterministic data**: a number in `[0, 4000]` from a seed and a position. The data of the
+tests (`f32`, `f64`, `Util.g64`) are affine images of it. -/
+def Util.gen (seed i : Nat) : Nat := ((i + seed) * 7919 + 13) % 4001
+
+/-- A deterministic value in `[-4, 4]`. -/
+def f32 (i : Nat) : Float32 := (Float32.ofNat (Util.gen 0 i) - 2000.0) * 0.002
+/-- A deterministic value in `[-4, 4]`. -/
+def f64 (i : Nat) : Float64 := (Float.ofNat (Util.gen 0 i) - 2000.0) * 0.002
 
 def mism32 (a b : Array Float32) : Nat :=
   if a.size != b.size then a.size + b.size + 1
@@ -51,7 +57,7 @@ def host64 {out : Ty} (k : ElemKernel out) (params : Env Float64 k.sig.params) (
 namespace Util
 
 /-- A deterministic value in `[-1, 1]`. -/
-def g64 (seed : Nat) (i : Nat) : Float64 := (Float.ofNat (((i + seed) * 7919 + 13) % 4001) - 2000.0) * 0.0005
+def g64 (seed : Nat) (i : Nat) : Float64 := (Float.ofNat (gen seed i) - 2000.0) * 0.0005
 
 def t64 (m : Nat) (f : Nat → Float64) : Float64^[m] := Tensor.ofFn fun i => f i.val
 

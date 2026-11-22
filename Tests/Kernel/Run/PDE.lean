@@ -188,7 +188,7 @@ def hostT (a : Array Float32) : Float32^[a.size] := Tensor.ofFn fun i => a[i]
 def arr {n : Nat} (x : Float32^[n]) : Array Float32 := x.data.toArray
 
 def field (n : Nat) : Array Float32 :=
-  Array.ofFn fun (i : Fin n) => (Float32.ofNat ((i.val * 7919 + 13) % 4001) - 2000.0) * 0.002
+  Array.ofFn fun (i : Fin n) => f32 i.val
 
 /-- `laplace` on a `w x hgt` grid: the entries where the launch differs from the plain Lean reference. -/
 def laplaceMism (w hgt : Nat) : Nat :=
