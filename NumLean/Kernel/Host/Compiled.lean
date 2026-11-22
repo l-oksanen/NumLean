@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Host.Test
 public import NumLean.Kernel.Run.Tensor
+public import NumLean.Storage.Uninit
 
 /-!
 # Launches of a kernel compiled to C
@@ -149,6 +150,10 @@ structure Compiled (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   wide : Option (Wide k R) := none
   /-- The certificate that the calls are the compiled code of `k`, made by `@[kernel_extern]`. -/
   cert : Cert k R call32 call64 wide
+  /-- The storage of the scalars gives memory that is not initialised (`UninitStorage`): a launch into a fresh
+  output that it stores entirely runs on such memory (`Host.Code.runNew`, `Host/Fresh.lean`). `@[kernel_extern]`
+  gives the instance of `Buffer`. -/
+  uninit : UninitStorage Rs R
 
 /-- Printed on standard error when a launch of a compiled kernel runs the semantics instead of the C. -/
 def semanticsMessage : String :=

@@ -169,11 +169,25 @@ end MapInPlace
   get_ofFnInPlaceGen _ _ _ (fun _ _ => by rw [uget_eq_get, uget_eq_get]) _ _ _
 
 @[simp] theorem Lemmas.size_replicate (m : Nat) (x : K) : (replicate m x).size = m := by
-  simp [replicate]
+  unfold replicate
+  split
+  · simp
+  · split
+    · simp [Nat.mul_div_cancel _ (Nat.pos_of_neZero n)]
+    · split
+      · simp
+      · exact (replicateBlocks_spec m x).1
 
 @[simp] theorem Lemmas.get_replicate (m : Nat) (x : K) {i : Nat} (h : i < (replicate m x).size) :
-    (replicate m x).get i h = x :=
-  get_replicateInPlace ..
+    (replicate m x).get i h = x := by
+  unfold replicate at h ⊢
+  split
+  · exact get_replicateInPlace ..
+  · split
+    · next hz => exact get_zeros_of_zeroEncoded x hz m i _
+    · split
+      · exact get_replicateInPlace ..
+      · exact (replicateBlocks_spec m x).2 _ _
 
 theorem Lemmas.toArray_replicate (m : Nat) (x : K) : (replicate m x).toArray = Array.replicate m x := by
   apply Array.ext
@@ -183,7 +197,11 @@ theorem Lemmas.toArray_replicate (m : Nat) (x : K) : (replicate m x).toArray = A
 
 theorem Lemmas.replicateInPlace_eq (xs : Buffer (Uninitialized n)) (x : K) :
     replicateInPlace xs x = replicate xs.size x := by
-  rw [replicate, ← uninit_ext (xs := xs) (size_uninit xs.size).symm]
+  apply Buffer.Lemmas.ext
+  apply Array.ext
+  · simp
+  · intro i h₁ h₂
+    simp only [getElem_toArray, get_replicate, get_replicateInPlace]
 
 /-! #### Laws -/
 

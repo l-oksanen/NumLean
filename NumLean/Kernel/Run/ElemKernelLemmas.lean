@@ -8,7 +8,8 @@ public import NumLean.Kernel.Run.Internal.ElemKernelInPlace
 # The launch of a per-element kernel returns its elements
 
 `ElemKernel.Lemmas.outStores_toKernel`: the launch of `k.toKernel` stores, for every work item `g`, the scalars of
-its element at `w g, …, w g + w - 1`. `ElemKernel.Lemmas.getElem_runFlat`: in every model and on every backend, the scalar `w g + c` of the launch of a
+its element at `w g, …, w g + w - 1`, so it stores to every scalar of its output (`ElemKernel.Lemmas.covers_toKernel`).
+`ElemKernel.Lemmas.getElem_runFlat`: in every model and on every backend, the scalar `w g + c` of the launch of a
 per-element kernel is the scalar `c` of the element `k.evalAt … g` of the work item `g`. The specification of a
 per-element kernel is therefore `ElemKernel.evalAt`: `ElemKernel.Lemmas.getElem_run` says so for the tensor over
 an index type (`ElemKernel.Lemmas.getElem_runArr` for a kernel of small arrays), and a proof about one never looks at the work-group program
@@ -39,6 +40,24 @@ theorem ElemKernel.Lemmas.outStores_toKernel (k : ElemKernel out) (params : Env 
       = (List.range (axesSize gdims)).flatMap fun g => (List.range out.outWidth).map fun c =>
           (((out.outWidth * g + c : Nat) : Int), out.scalar (k.evalAt params bufs g gdims) c) :=
   ElemKernel.Internal.outStores_toKernel (k := k) (params := params) (bufs := bufs) (gdims := gdims)
+
+/-- **A per-element kernel stores to every scalar of its output** (`Kernel.Covers` of its one output): the
+hypothesis of a launch into a fresh output that is not filled (`Kernel.runNewCovered`, `Host.Code.runNew`). -/
+theorem ElemKernel.Lemmas.covers_toKernel (k : ElemKernel out) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims : List Nat) :
+    ∀ d : Fin (axesSize gdims * out.outWidth), ∃ x : R,
+      ((d.val : Int), x) ∈ k.toKernel.outStores params bufs gdims 0 := by
+  rintro ⟨d, hd⟩
+  rw [ElemKernel.Lemmas.outStores_toKernel]
+  generalize out.outWidth = w at hd ⊢
+  have hw : 0 < w := Nat.pos_of_ne_zero fun h => by
+    rw [h, Nat.mul_zero] at hd
+    omega
+  refine ⟨out.scalar (k.evalAt params bufs (d / w) gdims) (d % w),
+    List.mem_flatMap.mpr ⟨d / w, List.mem_range.mpr ?_,
+      List.mem_map.mpr ⟨d % w, List.mem_range.mpr (Nat.mod_lt _ hw), ?_⟩⟩⟩
+  · exact Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hd)
+  · simp only [Nat.div_add_mod]
 
 /-- The scalar `c` of the work item `g` is inside the flat storage of the output. -/
 theorem ElemKernel.Lemmas.scalar_lt {w G g c : Nat} (hg : g < G) (hc : c < w) : w * g + c < G * w :=

@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.FamilyLemmas
+public import NumLean.Kernel.Host.FreshLemmas
 public import NumLean.Kernel.Host.Front
 
 /-!
@@ -44,8 +45,9 @@ theorem StoreKernel.Lemmas.runInPlaceHost_eq {out : Ty} {P : Option Ty} (k : Sto
 /-- **The compiled launch of a per-element kernel is its launch** (the flat storage). -/
 theorem ElemKernel.Lemmas.runFlatHost_eq {out : Ty} (k : ElemKernel out) (c : Host.Code k.toKernel R)
     (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) :
-    k.runFlatHost c params ins gdims = k.runFlat params ins gdims :=
-  Host.Code.Lemmas.run_eq_run c params ins gdims _ _
+    k.runFlatHost c params ins gdims = k.runFlat params ins gdims := by
+  rw [ElemKernel.runFlatHost, Host.Code.Lemmas.runNew_eq, ElemKernel.Lemmas.runFlat_eq_new]
+  rfl
 
 /-- **The compiled launch of a per-element kernel of reals over an index type is its launch.** -/
 theorem ElemKernel.Lemmas.runHost_eq (k : ElemKernel .real) (c : Host.Code k.toKernel R)
@@ -84,8 +86,9 @@ theorem Lemmas.runInPlaceS_eq {out : Ty} {P : Option Ty} {fam : Nat → StoreKer
 not. -/
 theorem Lemmas.runFlatE_eq {out : Ty} {fam : Nat → ElemKernel out} (F : Family (fun r => (fam r).toKernel) R)
     (r : Nat) (params : Env R (fam r).sig.params) (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) :
-    F.runFlatE r params ins gdims = (fam r).runFlat params ins gdims :=
-  Lemmas.run_eq_run F r params ins gdims _ _
+    F.runFlatE r params ins gdims = (fam r).runFlat params ins gdims := by
+  rw [runFlatE, Lemmas.runNew_eq, ElemKernel.Lemmas.runFlat_eq_new]
+  rfl
 
 /-- **The launch of a member of a family of per-element kernels of reals over an index type is its launch**,
 compiled or not. -/

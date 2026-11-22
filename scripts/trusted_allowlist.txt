@@ -64,6 +64,9 @@ NumLean/Storage/Internal/Native.lean unsafe 4
 NumLean/Storage/Internal/OfFlatFn.lean implemented_by 2
 NumLean/Storage/Internal/OfFlatFn.lean lcProof 3
 NumLean/Storage/Internal/OfFlatFn.lean unsafe 3
+NumLean/Storage/Uninit.lean implemented_by 1
+NumLean/Storage/Uninit.lean lcProof 1
+NumLean/Storage/Uninit.lean unsafe 1
 NumLean/Tactic/ApplyRuleSets/Elab.lean implemented_by 1
 NumLean/Tactic/ApplyRuleSets/Elab.lean unsafe 2
 NumLean/Tactic/ApplyRuleSets/RuleProc.lean implemented_by 1

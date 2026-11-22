@@ -23,6 +23,7 @@ public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildBlocks
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferOps
+public import NumLean.Storage.Internal.BufferReplicate
 public import NumLean.Storage.Internal.ByteReprElem
 public import NumLean.Storage.Internal.ByteReprProd
 public import NumLean.Storage.Internal.HasFlatReprDeriving
@@ -43,6 +44,7 @@ public import NumLean.Storage.Internal.Scatter
 public import NumLean.Storage.Scatter
 public import NumLean.Storage.ScatterLemmas
 public import NumLean.Storage.SetElem
+public import NumLean.Storage.Uninit
 
 /-!
 # Storage: packed arrays of scalars
@@ -57,6 +59,8 @@ are in the `…Lemmas` files, those about `Buffer` in the namespace `Buffer.Lemm
 * `HasFlatRepr.lean` (with `HasFlatRepr/`): flat scalar storage of a type; `HasFlatRepr/Instances.lean`:
   the instances of pairs, sigma types and `Unit`.
 * `SetElem.lean`, `CopyInto.lean`: the functional element update and the in-place copy.
+* `Uninit.lean`: `UninitStorage`, a function whose result does not depend on the contents of its storage run
+  on memory that is not initialised (`Buffer.withUninit`, trusted).
 * `Scatter.lean`: `ArrayType.scatterBlocks` and `scatterAddBlocks`, the scatter of blocks through an index table
   (the loops are in `Internal/Scatter.lean`).
 * `IndexArray.lean`, `IndexInteger.lean`: `IndexArray`, the one index storage of the host side (the tables of

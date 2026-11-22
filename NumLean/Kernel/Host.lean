@@ -28,6 +28,8 @@ public import NumLean.Kernel.Host.Dispatch
 public import NumLean.Kernel.Host.DispatchLemmas
 public import NumLean.Kernel.Host.Family
 public import NumLean.Kernel.Host.FamilyLemmas
+public import NumLean.Kernel.Host.Fresh
+public import NumLean.Kernel.Host.FreshLemmas
 public import NumLean.Kernel.Host.Front
 public import NumLean.Kernel.Host.FrontLemmas
 public import NumLean.Kernel.Host.GemmFast
@@ -80,7 +82,8 @@ into the C that Lean generates for the module: the text of the inline `extern` (
 `Kernel/Codegen/`), the arguments read from a launch (`Args`), the test that decides whether the C may run, with
 which integers and without bounds tests (`Test`, `TestText`), and the launches of a compiled kernel, each logically
 the reference semantics (`Compiled`: `Host.Compiled`, with the trusted statement `Host.Compiled.store`; `Family`:
-`Host.Code`, `Host.Family`; `Front`: store kernels, store kernels with a prelude, per-element kernels).
+`Host.Code`, `Host.Family`; `Fresh`: the launch into a fresh output that the launch stores entirely, on memory
+that is not initialised; `Front`: store kernels, store kernels with a prelude, per-element kernels).
 
 **The kernels and their code.** `Lib/`: the `@[kernel_extern]` tags of the kernels of the library; `Codes`: the
 structures of compiled code that the operations take; `Lib`: their values at `Float32` and `Float64`.

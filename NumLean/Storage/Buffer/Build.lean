@@ -3,6 +3,7 @@ module
 public import NumLean.Storage.Internal.BufferBuild
 public import NumLean.Storage.Internal.BufferBuildMap
 public import NumLean.Storage.Internal.BufferBuildBlocks
+public import NumLean.Storage.Internal.BufferReplicate
 
 /-!
 # `Buffer K`: uninitialised memory and in-place construction
@@ -18,7 +19,8 @@ overwritten.
   `uninit m` allocates `m` elements without writing them.
 * `ofUFnInPlace` / `ofFnInPlace` fill an uninitialised buffer (in its memory when it is exclusive,
   otherwise in a fresh uninitialised allocation: the old bytes are never copied); `ofFn`,
-  `replicateInPlace` and `replicate` are built on it.
+  `replicateInPlace` is built on it, and so is `replicate` of few elements; `replicate` of many is one
+  `memset` (a value encoded as zero bytes) or block copies (`Storage/Internal/BufferReplicate.lean`).
 * `mapUIdxInPlace` / `mapIdxInPlace` replace each element of a buffer by a function of it and its
   index, writing an element of another type of the same byte size at the same bytes (in place when
   the buffer is exclusive; otherwise reading the old and writing a fresh uninitialised buffer).
@@ -133,9 +135,14 @@ end MapInPlace
     (fun i hi => f (xs.uget i (by omega)) (ys.uget i (by omega)))
     (fun i => f (xs.get i (by omega)) (ys.get i (by omega))) (size_uninit _)
 
-/-- `m` copies of `x`: one uninitialised allocation and one write per element (no zero fill). -/
+/-- `m` copies of `x`. Few copies: one uninitialised allocation and one write per element. Many: `m * n` zero
+bytes, one `memset`, when `x` is encoded as zeros (`zeroEncoded`: `0` of the floats), and otherwise a block of
+copies appended whole, one `memcpy` per block (`replicateBlocks`, `Storage/Internal/BufferReplicate.lean`). -/
 @[inline] def replicate (m : Nat) (x : K) : Buffer K :=
-  replicateInPlace (uninit m) x
+  if m < 256 then replicateInPlace (uninit m) x
+  else if zeroEncoded x then ofByteArray (Bytes.zeros (m * n))
+  else if m < 2 * replicateBlock then replicateInPlace (uninit m) x
+  else replicateBlocks m x
 
 /-- Fills the uninitialised buffer `xs` of `m * w` elements block-wise: element `i * w + j` is
 `g (f i) j`, in the memory of `xs` when it is exclusive. `f i` is evaluated once per block, `g`
