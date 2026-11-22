@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public import NumLean.Kernel.Host.ComplexAuto
+public import NumLean.Kernel.Host.Complex.Auto
 public import Benchmarks.Kernel.Host.Common
 
 /-!
@@ -20,7 +20,7 @@ structure (the columns of `vecs32`, `vecs64`, `mats32`, `mats64`):
 * `loops`: NumLean's generic loops, named (`instTensorRingOpsOfArrayType`);
 * `instance`: the `TensorRingOps` instance of the scalar, found by instance search: what user code runs. Its code
   is `Host.Cx.tensorRingOpsAuto32`, `Host.Cx.tensorRingOpsAuto64` (the loops below the cutoffs of
-  `Host/ComplexAuto.lean`, the compiled kernels from them on; `@[csimp]`, `Kernel/Host/Model.lean`).
+  `Host/Complex/Auto.lean`, the compiled kernels from them on; `@[csimp]`, `Kernel/Host/Model.lean`).
 
 Every number is the best of `REPS` measurements (default 5; at most 2 for a call of more than `10^8` complex
 operations); a measurement of a small size is the time of a loop of calls divided by their number. An update in

@@ -3,13 +3,13 @@ module
 public import NumLean.Interface.Spec.TensorScatterLemmas
 public import NumLean.Kernel.Complex.PairLemmas
 public import NumLean.Kernel.Complex.ReprLemmas
-public import NumLean.Kernel.Host.ComplexScatterAdd
+public import NumLean.Kernel.Host.Complex.ScatterAdd
 public import NumLean.Kernel.Host.ScatterAddLemmas
 
 /-!
 # The ordered scatter-add of complex scalars, by the real one on their parts: the proofs
 
-Listed in `Host/ComplexScatterAddLemmas.lean`:
+Listed in `Host/Complex/ScatterAddLemmas.lean`:
 
 * `Cx.Internal.scatterAddAt_transport`: the fold of a scatter-add into one destination, carried by an additive
   map `φ` of the scalars, is the fold of another scatter-add whose destination condition and contributions are the

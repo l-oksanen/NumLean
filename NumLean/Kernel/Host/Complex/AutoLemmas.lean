@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Kernel.Host.ComplexAuto
-public import NumLean.Kernel.Host.ComplexRingLemmas
+public import NumLean.Kernel.Host.Complex.Auto
+public import NumLean.Kernel.Host.Complex.RingLemmas
 public import NumLean.Kernel.Host.DispatchLemmas
 
 /-!

@@ -13,7 +13,7 @@ public import NumLean.Kernel.Host.Ops
 
 `Host.CxCodes R` is the compiled code of the complex kernels of the library at the real scalar `R`: one
 `Host.Code` or `Host.Family` per kernel that an operation of `NumLean/Kernel/Complex/Ops.lean` and
-`Complex/Ops/Products.lean` launches (`Host.cxCodes32`, `Host.cxCodes64` in `Host/ComplexRing.lean` are the two
+`Complex/Ops/Products.lean` launches (`Host.cxCodes32`, `Host.cxCodes64` in `Host/Complex/Ring.lean` are the two
 values).
 
 **The compiled form of a complex operation is its text with every launch replaced by the compiled launch**, as
@@ -49,11 +49,11 @@ that text the C compiler loads the consecutive entries of a row of `B` as vector
 `cgemmK`, entry by entry. The matrix-vector product runs by strips of rows in the same way (`cgemvStrip`,
 `Host.CxVStrip`, `Host.pickVStrip`, `L.vstrips`): `tm` rows side by side, each the fold of `cgemvK`.
 
-`Host.Family.runArrE` is the launch of a member of a family of per-element kernels of small arrays (the complex
-gather), which `Host/Front.lean` has for kernels of reals only.
+The complex gather is launched by `Host.Family.runArrE` (`Host/Front.lean`: a member of a family of per-element
+kernels of small arrays).
 
 Each is equal to the operation it copies, through any instance of `KernelOps R`
-(`Host.Ops.Lemmas.caxpyR_eq`, … in `Host/ComplexOpsLemmas.lean`), so every theorem about the operation holds for
+(`Host.Ops.Lemmas.caxpyR_eq`, … in `Host/Complex/OpsLemmas.lean`), so every theorem about the operation holds for
 it.
 
 Proof obligation kept here: `Host.Ops.Lemmas.numel_rows` (the entries of a batched product, for the type of
@@ -65,17 +65,6 @@ Proof obligation kept here: `Host.Ops.Lemmas.numel_rows` (the entries of a batch
 namespace NumLean.KernelLang.Host
 
 open NumLean.Tensor NumLean.KernelLang.Ops
-
-/-- **The launch of the member `i` of a family of per-element kernels of small arrays over an index type**:
-`ElemKernel.runArr (fam i)`, compiled if the table has the member. -/
-@[inline] def Family.runArrE {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {r : Rank} {s : Shape r} {fam : Nat → ElemKernel (.arr s)}
-    (F : Family (fun i => (fam i).toKernel) R) (i : Nat) (params : Env R (fam i).sig.params)
-    (ins : Ins R (fam i).sig.bufs) (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q}
-    [TensorIndexType J nJ q sh] : Tensor (SmallTensor R s) J :=
-  Tensor.ofFlat ((F.runFlatE i params ins sh.toList).reindex (J := Fin (nJ * s.numel)) (by
-    show axesSize sh.toList * s.numel = nJ * s.numel
-    rw [Lemmas.axesSize_shape J]))
 
 /-- **One width of strip with its compiled kernels** at the real scalar `R`: `cgemmStrip conjA conjB tn` for the
 four values of the flags, and `cuntile tn`. -/

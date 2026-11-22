@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Interface.Host.TensorAlgebra
-public import NumLean.Kernel.Host.ComplexOpsLemmas
-public import NumLean.Kernel.Host.ComplexRing
+public import NumLean.Kernel.Host.Complex.OpsLemmas
+public import NumLean.Kernel.Host.Complex.Ring
 public import NumLean.Kernel.Host.Internal.ComplexRing
 public import NumLean.Rounding.ScalarInstances
 public import NumLean.Rounding.Internal.ComplexHost
@@ -14,7 +14,7 @@ In the namespace `Host.Cx.Lemmas`:
 
 * `tensorRingOps_eq`: **the structure of the compiled kernels is `Cx.tensorRingOps`**,
   `Host.Cx.tensorRingOps L = Cx.tensorRingOps`, for any codes and through any instance of `KernelOps R` (field
-  by field, from the theorems of `Host/ComplexOpsLemmas.lean`); `tensorRingOps32_eq`, `tensorRingOps64_eq`: the
+  by field, from the theorems of `Host/Complex/OpsLemmas.lean`); `tensorRingOps32_eq`, `tensorRingOps64_eq`: the
   two structures of the host;
 * `lawfulTensorRingOps`: **every law of `LawfulTensorRingOps`** for `Host.Cx.tensorRingOps L`, for every complex
   scalar that computes on pairs (`ComplexPairArith`), floats included: each method computes its `Vector`

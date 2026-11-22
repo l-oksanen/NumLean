@@ -47,7 +47,7 @@ concrete scalar the instance is found as before.
 The instances for `ℝ` (real) and `ℂ` (complex) are declared at the end of this file; the instances for
 `Float64`, `Float32` (real) and `Complex64`, `Complex32` (complex) are in `Kernel/Host/Model.lean`, which is
 above the kernel language in the import order, because their tensor algebra is the dispatch between the generic
-loops and the compiled kernels (`Kernel/Host/Auto.lean`, `Kernel/Host/ComplexAuto.lean`). The default storages
+loops and the compiled kernels (`Kernel/Host/Auto.lean`, `Kernel/Host/Complex/Auto.lean`). The default storages
 they use are in `Scalar/X/Storage.lean`.
 
 The model bundles fill their fields from existing instances and never write an operation again:

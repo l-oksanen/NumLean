@@ -24,7 +24,7 @@ public import NumLean.Interface.Host.TensorScatter
 The default storage of tensors of `Complex64`: packed `Buffer Complex64`
 (`HasDefaultFlatRepr`), whose `TensorType`, `TensorRingOps` and `TensorScatterAddOps` are the generic
 `ArrayType` instances (the code that runs for `TensorRingOps` is the dispatch over the compiled kernels,
-`Kernel/Host/ComplexAuto.lean`). The model instance `ComplexModelOps Float64 Complex64 (Buffer Complex64)`
+`Kernel/Host/Complex/Auto.lean`). The model instance `ComplexModelOps Float64 Complex64 (Buffer Complex64)`
 is declared in `Kernel/Host/Model.lean`: it needs the tensor algebra, which needs this storage.
 -/
 

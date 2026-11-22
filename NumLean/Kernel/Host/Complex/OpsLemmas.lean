@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Complex.Lib.StripLemmas
 public import NumLean.Kernel.Complex.Ops.ProductsLemmas
-public import NumLean.Kernel.Host.ComplexOps
+public import NumLean.Kernel.Host.Complex.Ops
 public import NumLean.Kernel.Host.GemmFastLemmas
 public import NumLean.Kernel.Host.OpsLemmas
 
@@ -12,13 +12,12 @@ public import NumLean.Kernel.Host.OpsLemmas
 In the namespace `Host.Ops.Lemmas`: `cupdFlat_eq`, `cupdK_eq`, `cupdRow_eq`, `cscatterOpt_eq`, `caxpyR_eq`,
 `cmulR_eq`, `cscalR_eq`, `caxpySelfR_eq`, `cgerR_eq`, `cgemvNewPK_eq`, `cgemvNewP_eq` (by strips of rows or row by row), `cgemvNewR_eq`, `cgemvR_eq`,
 `cgemmNewPK_eq`, `cgemmNewP_eq` (by strips or entry by entry), `cgemmNewR_eq`, `cgemmR_eq`, `cdotR_eq`, `csumR_eq`; in the namespace `Host.Cx.Lemmas`:
-`gather_eq`, `rowMajor_eq` (a plain operand that covers its storage is its own gathered tensor), `outer_eq`. **An operation of `Host/ComplexOps.lean`, for any codes `L`, is the operation of
+`gather_eq`, `rowMajor_eq` (a plain operand that covers its storage is its own gathered tensor), `outer_eq`. **An operation of `Host/Complex/Ops.lean`, for any codes `L`, is the operation of
 `Complex/Ops.lean` or `Complex/Ops/Products.lean` it copies**, through any instance of `KernelOps R`. So the
 theorems of `Complex/OpsLemmas.lean` and `Complex/Ops/ProductsLemmas.lean` (the entries in every model, the
 `Vector` specifications of `LawfulTensorRingOps`) hold for the compiled operations.
 
-`Host.Family.Lemmas.runArrE_eq`: the launch of a member of a family of per-element kernels of small arrays is its
-launch.
+The complex gather rests on `Host.Family.Lemmas.runArrE_eq` (`Host/FrontLemmas.lean`).
 -/
 
 @[expose] public section
@@ -26,17 +25,6 @@ launch.
 namespace NumLean.KernelLang.Host
 
 open NumLean.Tensor NumLean.KernelLang.Ops
-
-/-- **The launch of a member of a family of per-element kernels of small arrays over an index type is its
-launch**, compiled or not. -/
-theorem Family.Lemmas.runArrE_eq {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] {r : Rank} {s : Shape r}
-    {fam : Nat → ElemKernel (.arr s)} (F : Family (fun i => (fam i).toKernel) R) (i : Nat)
-    (params : Env R (fam i).sig.params) (ins : Ins R (fam i).sig.bufs) (J : Type) {nJ : Nat} [IndexType J nJ]
-    {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] :
-    F.runArrE i params ins J = (fam i).runArr params ins J := by
-  unfold Family.runArrE ElemKernel.runArr
-  rw [Family.Lemmas.runFlatE_eq]
 
 section Pairs
 

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Host.FrontPLemmas
+public import NumLean.Kernel.Host.FrontLemmas
 public import NumLean.Kernel.Host.GerRows
 public import NumLean.Kernel.Host.OpsLemmas
 public import NumLean.Kernel.Ops.GerRowsLemmas

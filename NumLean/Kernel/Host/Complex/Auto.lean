@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Host.ComplexRing
+public import NumLean.Kernel.Host.Complex.Ring
 public import NumLean.Kernel.Host.Dispatch
 
 /-!
@@ -27,7 +27,7 @@ kernel, and a matrix-vector product `gemvRows` rows.
 **The choice changes no bit**: both branches compute the `Vector` specification of the method (the compiled
 kernels are lawful, `Host.Cx.Lemmas.lawfulTensorRingOps`), so the two structures are NumLean's generic instance
 (`Host.Cx.Lemmas.tensorRingOpsAuto32_eq_generic`, `tensorRingOpsAuto64_eq_generic`, in
-`Host/ComplexAutoLemmas.lean`), whatever the cutoffs.
+`Host/Complex/AutoLemmas.lean`), whatever the cutoffs.
 
 They are definitions, not instances: the instances of the two scalars are `instTensorRingOpsBufferComplex32`
 and `instTensorRingOpsBufferComplex64` (`Interface/Host/Float.lean`, the generic instance under

@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Kernel.Host.ComplexRing
-public meta import NumLean.Kernel.Host.ComplexRing
+public import NumLean.Kernel.Host.Complex.Ring
+public meta import NumLean.Kernel.Host.Complex.Ring
 public import NumLean.Meta.CodegenCheck
 public meta import NumLean.Meta.CodegenCheck
 

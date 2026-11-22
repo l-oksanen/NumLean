@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public import NumLean.Kernel.Host.ComplexAuto
+public import NumLean.Kernel.Host.Complex.Auto
 public import Tests.Kernel.Host.Util
 
 /-!
@@ -18,7 +18,7 @@ representable (the equalities are of bits, with every rounding):
   `cgemmStrip` for every width of strip and every conjugation flag (a batch, a last strip moved inward),
   `cuntile`, `cgemvStrip`, `cuntileV`, `cdotK`, `csumK`; and the tables of the families have the members `0, …, 6`;
 * **every method of `Host.Cx.tensorRingOps32` and `Host.Cx.tensorRingOps64`** (the eleven methods of
-  `TensorRingOps`, each a compiled operation of `Host/ComplexOps.lean`)
+  `TensorRingOps`, each a compiled operation of `Host/Complex/Ops.lean`)
   * against **the interpreter** (`Cx.tensorRingOps` through the default `KernelOps`), and
   * against **NumLean's generic loops** (`instTensorRingOpsOfArrayType`, which the instances of `Complex32` and
     `Complex64` are for the logic),
@@ -28,7 +28,7 @@ representable (the equalities are of bits, with every rounding):
   products that have the columns of a strip and products that have not; and against the
   instance alone on larger operands (the interpreter is slow);
 * `runComplexAuto`: every method of `Host.Cx.tensorRingOpsAuto32` and `Host.Cx.tensorRingOpsAuto64` (the dispatch
-  by size of `Host/ComplexAuto.lean`) against the instance of the scalar, on operands below and above the
+  by size of `Host/Complex/Auto.lean`) against the instance of the scalar, on operands below and above the
   cutoffs;
 * `runComplexInPlace` (unsafe: it reads addresses): an update in place of a complex tensor that nothing else
   holds stores into its buffer, and one that is still held is not changed.

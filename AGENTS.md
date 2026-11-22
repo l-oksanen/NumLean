@@ -141,17 +141,12 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/AxpySelf.lean`: `tensorAxpySelf` as one compiled launch in place
     - `Kernel/Host/Code.lean`: The code that runs for the float scalars: every `@[csimp]` swap of the host
     - `Kernel/Host/Compiled.lean`: Launches of a kernel compiled to C
-    - `Kernel/Host/ComplexAuto.lean`: `TensorRingOps` of a complex scalar on the host, by size: the loops for small operands, the compiled kernels for large ones
-    - `Kernel/Host/ComplexOps.lean`: Complex operations with compiled launches
-    - `Kernel/Host/ComplexRing.lean`: `TensorRingOps` of a complex scalar from the compiled kernels
-    - `Kernel/Host/ComplexScatterAdd.lean`: The ordered scatter-add of complex scalars, by the real one on their parts
     - `Kernel/Host/Copy.lean`: `TensorType` of the host: `copySlice` by the compiled launch
     - `Kernel/Host/CopyAuto.lean`: `TensorType` of the host
     - `Kernel/Host/Direct.lean`: Launches on the operands themselves: the kernels of the vector operations
     - `Kernel/Host/Dispatch.lean`: The dispatch of the host: which of two `TensorRingOps` a call runs
     - `Kernel/Host/Family.lean`: The compiled code of a given kernel, and of a family of kernels
     - `Kernel/Host/Front.lean`: Compiled launches of store kernels and of per-element kernels
-    - `Kernel/Host/FrontP.lean`: Compiled launches of store kernels with a prelude
     - `Kernel/Host/GemmFast.lean`: The fast matrix product on the host: tiles, on NumLean's layouts
     - `Kernel/Host/GemvMat.lean`: The matrix-vector product of a matrix through any layout, with compiled launches
     - `Kernel/Host/GerRows.lean`: The rank-one update of a matrix by rows or by columns, with compiled launches
@@ -168,6 +163,11 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/TestText.lean`: The test of a launch as straight-line code: its text
     - `Kernel/Host/Text.lean`: The text of the inline `extern` of a kernel on the host
     - `Kernel/Host/Tuning.lean`: Tuning: the table that chooses between the generic loops and the compiled kernels
+    - `Kernel/Host/Complex/`: tiers 1 and 2, 8 files
+      - `Kernel/Host/Complex/Auto.lean`: `TensorRingOps` of a complex scalar on the host, by size: the loops for small operands, the compiled kernels for large ones
+      - `Kernel/Host/Complex/Ops.lean`: Complex operations with compiled launches
+      - `Kernel/Host/Complex/Ring.lean`: `TensorRingOps` of a complex scalar from the compiled kernels
+      - `Kernel/Host/Complex/ScatterAdd.lean`: The ordered scatter-add of complex scalars, by the real one on their parts
     - `Kernel/Host/Internal/`: tier 3, 7 files
     - `Kernel/Host/Lib/`: The kernels of the library, compiled on the host
       - `Kernel/Host/Lib/AxpySelf.lean`: The update of a buffer from itself, compiled on the host

@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Complex.Instance
-public import NumLean.Kernel.Host.ComplexOps
+public import NumLean.Kernel.Host.Complex.Ops
 public import NumLean.Kernel.Host.Lib.Complex
 public import NumLean.Kernel.Host.Lib.ComplexStrip
 
@@ -10,7 +10,7 @@ public import NumLean.Kernel.Host.Lib.ComplexStrip
 
 `Host.Cx.tensorRingOps L : TensorRingOps Ks K`: the tensor algebra interface of NumLean
 (`NumLean/Interface/TensorAlgebra.lean`) for a complex scalar `K` over its real scalar `R`, on a storage that can
-be read as pairs (`PairStorage R K Rs Ks`), **every method a compiled operation** of `Host/ComplexOps.lean` over
+be read as pairs (`PairStorage R K Rs Ks`), **every method a compiled operation** of `Host/Complex/Ops.lean` over
 the codes `L : Host.CxCodes R`:
 
 | method | compiled operation | the operation of `Complex/` it is |
@@ -35,7 +35,7 @@ the codes `L : Host.CxCodes R`:
 They are **definitions, not instances**: `Complex64` and `Complex32` have their `TensorRingOps`, and which one a
 program uses is chosen per scalar. To use one locally: `attribute [local instance] Host.Cx.tensorRingOps64`.
 
-The theorems are in `Host/ComplexRingLemmas.lean`: the compiled structure is `Cx.tensorRingOps` through any
+The theorems are in `Host/Complex/RingLemmas.lean`: the compiled structure is `Cx.tensorRingOps` through any
 instance of `KernelOps` (`Host.Cx.Lemmas.tensorRingOps_eq`), hence it has every law of `LawfulTensorRingOps`
 (`Host.Cx.Lemmas.lawfulTensorRingOps`), it is NumLean's generic instance (`tensorRingOps_eq_generic`: the same
 bits), and it has the rounding laws `LawfulRoundingComplexTensorRingOps`.

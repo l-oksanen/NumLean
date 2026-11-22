@@ -28,7 +28,7 @@ the tuning table of the run (`Host.Tuning.current`, `Host/Tuning.lean`):
 
 Any decisions give a lawful dispatch of two lawful structures (`Host.Lemmas.lawfulRoundingTensorRingOpsDispatch`,
 `Host/DispatchLemmas.lean`), so the tables may be any value. The dispatches of the scalars are in
-`Host/Auto.lean` (real) and `Host/ComplexAuto.lean` (complex).
+`Host/Auto.lean` (real) and `Host/Complex/Auto.lean` (complex).
 -/
 
 @[expose] public section
@@ -139,7 +139,7 @@ the call is below the floor of its method (`Host.Tuning.Table.below`), whatever 
 number of entries of the shape (`rows.numel * cols.numel` for a matrix-vector product and the rank-one update,
 `batch * i * j * k` for a matrix product); a matrix product also needs `gemmCols` columns and a matrix-vector
 product `gemvRows` rows for the second structure. The decisions of the complex scalars, whose two structures
-compute the same bits (`Host.Cx.tensorRingOpsAuto32`, `Host/ComplexAuto.lean`). -/
+compute the same bits (`Host.Cx.tensorRingOpsAuto32`, `Host/Complex/Auto.lean`). -/
 @[inline] def Choice.ofSizeTable (t : Tuning.Table) : Choice where
   sum {_ _ shape} _ := t.below .sum shape.numel
   axpy {_ _ _ shape} _ _ := t.below .axpy shape.numel

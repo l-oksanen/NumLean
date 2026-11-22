@@ -3,6 +3,7 @@ module
 public import NumLean.Kernel.Host.Family
 public import NumLean.Kernel.Run.ElemKernel
 public import NumLean.Kernel.Run.StoreKernel.Run
+public import NumLean.Kernel.Run.StoreKernelP.Run
 
 /-!
 # Compiled launches of store kernels and of per-element kernels
@@ -17,7 +18,9 @@ code, with the arguments of the launches of `Run/StoreKernel/Run.lean` and `Run/
 | `StoreKernel.runInPlace k …` | `k.runInPlaceHost c …` | `F.runInPlaceS r …` |
 | `ElemKernel.runFlat k …` | `k.runFlatHost c …` | `F.runFlatE r …` |
 | `ElemKernel.run k … J` | `k.runHost c … J` | `F.runE r … J` |
-| `ElemKernel.runArr k … J` | `k.runArrHost c … J` | |
+| `ElemKernel.runArr k … J` | `k.runArrHost c … J` | `F.runArrE r … J` |
+| `StoreKernelP.run k …` | `k.runHost c …` | |
+| `StoreKernelP.runInPlace k …` | `k.runInPlaceHost c …` | |
 
 The output of a per-element launch starts as a tensor of zeros, as in `ElemKernel.runFlat`.
 
@@ -117,6 +120,40 @@ compiled if the table has the member. -/
     show axesSize sh.toList * 1 = nJ
     rw [Nat.mul_one, Lemmas.axesSize_shape J])
 
+/-- **The launch of the member `i` of a family of per-element kernels of small arrays over an index type**:
+`ElemKernel.runArr (fam i)`, compiled if the table has the member. -/
+@[inline] def runArrE {r : Rank} {s : Shape r} {fam : Nat → ElemKernel (.arr s)}
+    (F : Family (fun i => (fam i).toKernel) R) (i : Nat) (params : Env R (fam i).sig.params)
+    (ins : Ins R (fam i).sig.bufs) (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q}
+    [TensorIndexType J nJ q sh] : Tensor (SmallTensor R s) J :=
+  Tensor.ofFlat ((F.runFlatE i params ins sh.toList).reindex (J := Fin (nJ * s.numel)) (by
+    show axesSize sh.toList * s.numel = nJ * s.numel
+    rw [Lemmas.axesSize_shape J]))
+
 end Host.Family
+
+/-! ### Store kernels with a prelude
+
+A store kernel with a prelude (`StoreKernelP`, `Run/StoreKernelP.lean`) runs through its kernel
+(`StoreKernelP.toKernel`); `@[kernel_extern]` is given on a constant that is that kernel
+(`def gerRowsK : Kernel := gerRows.toKernel`). -/
+
+/-- **The store kernel with a prelude on tensors, compiled**: `StoreKernelP.run` with the compiled code of its
+kernel. -/
+@[inline] def StoreKernelP.runHost (k : StoreKernelP) (c : Host.Code k.toKernel R) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (n : Grid) {m : Nat} (init : Tensor R (Fin m))
+    (h : k.Independent params (Ins.views k.sig.bufs ins) n m) : Tensor R (Fin m) :=
+  c.run params ins n.dims init (StoreKernelP.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) n m h)
+
+/-- **An update in place of a store kernel with a prelude, compiled**: `StoreKernelP.runInPlace` with the compiled
+code of its kernel. -/
+@[inline] def StoreKernelP.runInPlaceHost (k : StoreKernelP) (c : Host.Code k.toKernel R)
+    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (n : Grid) (j : Var k.sig.bufs .real)
+    (h : k.Independent params (Ins.views k.sig.bufs ins) n (ins.get j).size)
+    (hs : k.InPlace params (Ins.views k.sig.bufs ins) n (ins.get j).size j.idx) :
+    Tensor R (Fin (ins.get j).size) :=
+  c.runInPlace params ins n.dims j
+    (StoreKernelP.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) n _ h)
+    (StoreKernelP.Lemmas.inPlace_toKernel k params (Ins.views k.sig.bufs ins) n _ _ h hs)
 
 end NumLean.KernelLang

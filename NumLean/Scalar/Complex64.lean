@@ -16,7 +16,7 @@ Elsewhere:
 * `HasDefaultFlatRepr Complex64 (Buffer Complex64)`: `Scalar/Complex64/Storage.lean`;
 * `ComplexModelOps Float64 Complex64 (Buffer Complex64)`: `Kernel/Host/Model.lean`;
 * `TensorRingOps` at `Buffer Complex64`: `Interface/Host/Float.lean` (the generic loops; the code
-  that runs is the dispatch over the compiled kernels, `Kernel/Host/ComplexAuto.lean`);
+  that runs is the dispatch over the compiled kernels, `Kernel/Host/Complex/Auto.lean`);
 * the C names `ComplexMapCNames.cComplex64` of the reference printer: `Kernel/MapExpr/ComplexC.lean`;
 * the rounding instances: `Rounding/ScalarInstances.lean` (the scalar), `Rounding/Instances.lean` (its tensors).
 -/

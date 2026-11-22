@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Kernel.Host.ComplexAutoLemmas
-public import NumLean.Kernel.Host.ComplexScatterAddLemmas
+public import NumLean.Kernel.Host.Complex.AutoLemmas
+public import NumLean.Kernel.Host.Complex.ScatterAddLemmas
 public import NumLean.Kernel.Host.CopyAutoLemmas
 public import NumLean.Kernel.Host.RealActionLemmas
 public import NumLean.Kernel.Host.ScatterAddLemmas
@@ -20,9 +20,9 @@ a result depends on the replacement.
 
 | instance (logic) | code | equality |
 |---|---|---|
-| `instTensorRingOpsBufferComplex32`, `…64` | `Host.Cx.tensorRingOpsAuto32`, `…64` (`Host/ComplexAuto.lean`) | `Host.Cx.Lemmas.tensorRingOpsAuto32_eq_generic` |
+| `instTensorRingOpsBufferComplex32`, `…64` | `Host.Cx.tensorRingOpsAuto32`, `…64` (`Host/Complex/Auto.lean`) | `Host.Cx.Lemmas.tensorRingOpsAuto32_eq_generic` |
 | `instTensorScatterAddOpsBufferFloat32`, `…64` | `Host.tensorScatterAddOpsAuto32`, `…64` (`Host/ScatterAdd.lean`) | `Host.Lemmas.tensorScatterAddOpsAuto32_eq` |
-| `instTensorScatterAddOpsBufferComplex32`, `…64` | `Host.Cx.tensorScatterAddOpsAuto32`, `…64` (`Host/ComplexScatterAdd.lean`) | `Host.Cx.Lemmas.tensorScatterAddOpsAuto32_eq` |
+| `instTensorScatterAddOpsBufferComplex32`, `…64` | `Host.Cx.tensorScatterAddOpsAuto32`, `…64` (`Host/Complex/ScatterAdd.lean`) | `Host.Cx.Lemmas.tensorScatterAddOpsAuto32_eq` |
 | `instTensorTypeBufferFloat32`, `…64` | `Host.tensorTypeAuto32`, `…64` (`Host/CopyAuto.lean`) | `Host.Lemmas.tensorTypeAuto32_eq` |
 | `Complex64.realScal`, `realAxpy` | `Complex64.realScalCode`, `realAxpyCode` (`Host/RealAction.lean`) | `Complex64.Lemmas.realScalCode_eq` |
 | `Tensor.instSMulRealComplex64`, `instAxpyRealComplex64` | `Complex64.smulRealCode`, `axpyRealCode` | `Complex64.Lemmas.realScalCode_eq` |

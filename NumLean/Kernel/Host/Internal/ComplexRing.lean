@@ -7,7 +7,7 @@ public import NumLean.Kernel.Ring.Internal.Exact
 /-!
 # Two lawful `TensorRingOps` are equal; the generic instance is lawful on every storage
 
-The proofs behind `Host/ComplexRingLemmas.lean` that do not mention a kernel.
+The proofs behind `Host/Complex/RingLemmas.lean` that do not mention a kernel.
 
 * `TensorRingOps.Internal.eq_of_lawful`: two structures `TensorRingOps Ks K` that both satisfy
   `LawfulTensorRingOps` are equal (each method is its `Vector` specification, and `Tensor.toVector` is

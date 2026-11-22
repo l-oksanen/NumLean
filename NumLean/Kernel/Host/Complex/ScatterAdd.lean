@@ -14,7 +14,7 @@ on that storage:
   parts); `Cx.partLayout l k`: a layout of complex entries read on the reals of the part `k`;
 * `Cx.scatterAddVia scat src srcMap dst dstMap`: the real scatter-add `scat` of the real parts, then of the
   imaginary parts, on the flat storages. With a `scat` that is `Vector.tensorScatterAdd` on the `Vector`s, it is
-  the complex `Vector.tensorScatterAdd` (`Cx.Lemmas.toVector_scatterAddVia`, `Host/ComplexScatterAddLemmas.lean`):
+  the complex `Vector.tensorScatterAdd` (`Cx.Lemmas.toVector_scatterAddVia`, `Host/Complex/ScatterAddLemmas.lean`):
   every destination receives the parts of its contributions in the order of the indices, and complex addition
   adds parts (`ComplexPairArith`);
 * `Host.Cx.scatterAddAuto F thr`: the dispatch: NumLean's complex loop for small calls and where the launch on the parts does not serve the call, `scatterAddVia` of the real `Host.scatterAddAuto`
