@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Kernel.Host.Ring
+public import NumLean.Kernel.Host.Tuning
 
 /-!
 # The size-aware tensor algebra of the host: a dispatch between NumLean's loops and the compiled kernels
@@ -10,25 +11,18 @@ A launch of a compiled kernel has a fixed cost (the test of the launch, the call
 nanoseconds), and NumLean's generic loop over four entries takes two. So the structure that is the
 `TensorRingOps` of `Float32` and `Float64` is **a dispatch on the size of the problem**:
 
-* `Host.Thresholds`: one number per method of `TensorRingOps`, **the work below which the generic loop runs**
-  (the entries of the shape for the operations on vectors, `rows * cols` for `tensorGemv`, `tensorGemvNew` and
-  `tensorGer`, `i * j * k`, the number of multiply-adds, for `tensorGemm` and `tensorGemmNew`);
 * `Host.Choice`: one decision per method, a function of the shapes and of the layouts of a call (they are
-  arguments of the method); `Host.Choice.ofThresholds one strided many` are the decisions of the host. **The
-  size is compared first** (for a shape of one axis: one comparison of machine words), and below the thresholds
-  `one` the generic loop runs without a look at the layout. From them on the layout is classified by a walk over
-  its strides that builds nothing (`Host.rowMajor`, `Layout.plain`): consecutive memory runs the compiled
-  kernel; an update through a strided layout of one axis runs it from the thresholds `strided` on, the other
-  calls that a compiled kernel serves well from the thresholds `many` on; and **the layouts where the compiled
-  kernels are slower at every size always run the generic loop** (a sum, a dot product or an entry-wise product
-  through strides, entries of a shape of several axes that are not consecutive memory, a rank-one update that is
-  not of a matrix, a batch of matrix products);
-* `Host.thresholds32`, `Host.thresholdsStrided32`, `Host.thresholdsMany32` and the three of `Float64`: the
-  measured values
-  (the crossover table is in `ai/notes/kernel_host_benchmarks.md`);
-* `Host.choice32`, `Host.choice64`: the decisions of the two scalars. They are the same in a compiled program and
-  under the interpreter of Lean (`#eval`): the interpreter calls the compiled code of the library
-  (`precompileLibrary` in `lakefile.lean`), so `#eval` runs the compiled kernels above the thresholds;
+  arguments of the method); `Host.Choice.ofTable t` are **the decisions of a tuning table** `t`
+  (`Host.Tuning.Table`, `Host/Tuning.lean`): the variant of the table for the method, **the class of the layouts**
+  (`Host.Tuning.Cls`: one axis or several, consecutive memory or not) and **the work** of the call. **The work is
+  compared first** with the floor of the method (for a shape of one axis: one comparison of machine words), and
+  below it the generic loop runs without a look at the layouts. From it on the layouts are classified by a walk
+  over their strides that builds nothing (`Host.rowMajor`, `Layout.plain`);
+* `Host.choice32`, `Host.choice64`: the decisions of the two scalars, **from the tuning of this run**
+  (`Host.Tuning.current`: the default tables, made from the measured thresholds `Host.thresholds32`, …, or the
+  tables of a tuning file, chosen by the environment variable `NUMLEAN_TUNING_HOST` or `NUMLEAN_TUNING` when the
+  program starts). They are the same in a compiled program and under the interpreter of Lean (`#eval`): the
+  interpreter calls the compiled code of the library (`precompileLibrary` in `lakefile.lean`);
 * `Host.tensorRingOpsDispatch ch small big : TensorRingOps Rs R`: every method is
   `if decision then small.method … else big.method …`;
 * `Host.tensorRingOpsAuto ch T C X`: the dispatch between **NumLean's generic instance**
@@ -65,36 +59,9 @@ namespace NumLean.KernelLang.Host
 
 open NumLean.Tensor
 
-/-- **The work below which the generic loop runs**, one number per method of `TensorRingOps` (see the module
-documentation for the unit of each). `0` sends every call to the compiled kernels. -/
-structure Thresholds where
-  /-- `tensorSum`: entries. -/
-  sum : Nat
-  /-- `tensorAxpy`: entries. -/
-  axpy : Nat
-  /-- `tensorAxpySelf`: entries. -/
-  axpySelf : Nat
-  /-- `tensorScal`: entries. -/
-  scal : Nat
-  /-- `tensorDot`: entries. -/
-  dot : Nat
-  /-- `tensorMul`: entries. -/
-  mul : Nat
-  /-- `tensorGemv`: `rows * cols`. -/
-  gemv : Nat
-  /-- `tensorGer`: `rows * cols`. -/
-  ger : Nat
-  /-- `tensorGemm`: `batch * i * j * k`. -/
-  gemm : Nat
-  /-- `tensorGemvNew`: `rows * cols`. -/
-  gemvNew : Nat
-  /-- `tensorGemmNew`: `batch * i * j * k`. -/
-  gemmNew : Nat
-  deriving Repr, DecidableEq
-
 /-- **Which of two implementations a call runs**, one decision per method of `TensorRingOps`, from the shapes and
 the layouts of the call: `true` runs the first (`small`) of `Host.tensorRingOpsDispatch`. Any decisions give a
-lawful structure (`Host.Lemmas.lawfulRoundingTensorRingOpsDispatch`); `Host.Choice.ofThresholds` are the ones of
+lawful structure (`Host.Lemmas.lawfulRoundingTensorRingOpsDispatch`); `Host.Choice.ofTable` are the ones of
 the host. -/
 structure Choice where
   /-- `tensorSum`. -/
@@ -131,78 +98,68 @@ in the order of the indices. A walk over the strides (`Layout.rowGo`); nothing i
 @[inline] def rowMajor {r : Rank} {shape : Shape r} {n : Nat} (l : Layout shape h(n)) : Bool :=
   Layout.rowGo shape l.stride 2 != 0
 
-/-- The decision of an operation on the entries of a shape. **The size is compared first**: below `one` the
-generic loop runs and the layout is not looked at. From `one` on: for one axis, the compiled kernel when the
-entries are consecutive memory (`rm ()`), and through strides the compiled kernel from `strided` entries on when
-the operation has a kernel that serves strides well (`stridedOK`), else the generic loop; for a shape of more
-axes, the compiled kernel from `many` entries on when the entries are consecutive memory, else the generic
-loop. -/
-@[inline] def vecSmall {r : Rank} (shape : Shape r) (one strided many : Nat) (stridedOK : Bool) (rm : Unit → Bool) :
-    Bool :=
+/-- The class of the layouts of a call on the entries of a shape (`Host.Tuning.Cls`): one axis or several, and
+whether every operand is consecutive memory (`rm ()`). -/
+@[inline] def vecCls {r : Rank} (shape : Shape r) (rm : Unit → Bool) : Tuning.Cls :=
   match shape with
-  | .leaf e =>
-    if e < one then true
-    else if rm () then false
-    else if stridedOK then decide (e < strided) else true
-  | s =>
-    if s.numel < one then true
-    else if rm () then decide (s.numel < many) else true
+  | .leaf _ => if rm () then .fast else .strided
+  | _ => if rm () then .many else .other
 
-/-- The decision of a matrix-vector product. The size is compared first: below `one` the generic loop runs. From
-`one` on: for a matrix (`rows` and `cols` of one axis), the compiled kernel when the matrix and the vector are
-consecutive memory (`rm ()`) and from `rows * cols = many` on otherwise; for other shapes, the compiled kernel
-from `many` on when the matrix is consecutive memory (`rmA ()`), else the generic loop. -/
-@[inline] def matSmall {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (one many : Nat) (rm rmA : Unit → Bool) :
+/-- **The decision of a call from a tuning table**: `true` (the generic loop) when the variant of the table for
+the method `op`, the class `cls ()` and the work `work` is `0`. **The work is compared with the floor of the method
+first**: below it the generic loop runs and the layouts are not looked at (`cls` is not called). -/
+@[inline] def decideBy (t : Tuning.Table) (op : Tuning.Op) (work : Nat) (cls : Unit → Tuning.Cls) : Bool :=
+  if t.below op work then true else t.generic op (cls ()) work
+
+/-- The decision of an operation on the entries of a shape (`Host.Tuning.Cls` has the classes). -/
+@[inline] def vecSmall {r : Rank} (t : Tuning.Table) (op : Tuning.Op) (shape : Shape r) (rm : Unit → Bool) :
     Bool :=
+  let work := match shape with
+    | .leaf e => e
+    | s => s.numel
+  decideBy t op work fun _ => vecCls shape rm
+
+/-- The decision of a matrix-vector product: the work is `rows * cols`; a matrix (`rows` and `cols` of one axis)
+is of the class `fast` when the matrix and the vector are consecutive memory (`rm ()`), `strided` otherwise; other
+shapes are `many` when the matrix is consecutive memory (`rmA ()`), `other` otherwise. -/
+@[inline] def matSmall {rr rc : Rank} (t : Tuning.Table) (op : Tuning.Op) (rows : Shape rr) (cols : Shape rc)
+    (rm rmA : Unit → Bool) : Bool :=
   match rows, cols with
-  | .leaf I, .leaf J =>
-    if I * J < one then true
-    else if rm () then false else decide (I * J < many)
-  | rows, cols =>
-    if rows.numel * cols.numel < one then true
-    else if rmA () then decide (rows.numel * cols.numel < many) else true
+  | .leaf I, .leaf J => decideBy t op (I * J) fun _ => if rm () then .fast else .strided
+  | rows, cols => decideBy t op (rows.numel * cols.numel) fun _ => if rmA () then .many else .other
 
-/-- The decision of a matrix product: always the generic loop with a batch; without one, the generic loop below
-`i * j * k = one`, and from there on the compiled kernels when the operands are row-major from position `0`
-(`plain ()`: nothing is gathered), and from `i * j * k = many` on otherwise. -/
-@[inline] def mulSmall {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape rj) (ks : Shape rk)
-    (one many : Nat) (plain : Unit → Bool) : Bool :=
+/-- The decision of a matrix product: the work is `i * j * k` without a batch, of the class `fast` when the
+operands are row-major from position `0` (`plain ()`: nothing is gathered) and `strided` otherwise; with a batch
+the work is `batch * i * j * k` and the class `other`. -/
+@[inline] def mulSmall {rb ri rj rk : Rank} (t : Tuning.Table) (op : Tuning.Op) (bs : Shape rb) (is : Shape ri)
+    (js : Shape rj) (ks : Shape rk) (plain : Unit → Bool) : Bool :=
   if bs.numel = 1 then
-    (if is.numel * js.numel * ks.numel < one then true
-     else if plain () then false
-     else decide (is.numel * js.numel * ks.numel < many))
-  else true
+    decideBy t op (is.numel * js.numel * ks.numel) fun _ => if plain () then .fast else .strided
+  else
+    decideBy t op (bs.numel * (is.numel * js.numel * ks.numel)) fun _ => .other
 
-/-- **The decisions of the host**, from three sets of thresholds: `one` for the calls that the launches on the
-operands serve at their best (consecutive memory through a shape of one axis; a matrix of consecutive memory),
-`strided` for the updates through a strided layout of one axis, `many` for the other calls that a compiled kernel
-serves well. A call whose layout the compiled kernels serve worse than the generic loop at every size (a sum, a
-dot product or an entry-wise product through strides; entries of a shape of several axes that are not
-consecutive memory; a rank-one update that is not of a matrix; a batch of products) always runs the generic
-loop. -/
-@[inline] def Choice.ofThresholds (one strided many : Thresholds) : Choice where
-  sum {_ _ shape} xmap := vecSmall shape one.sum strided.sum many.sum false fun _ => rowMajor xmap
-  axpy {_ _ _ shape} xmap ymap :=
-    vecSmall shape one.axpy strided.axpy many.axpy true fun _ => rowMajor xmap && rowMajor ymap
-  axpySelf {_ _ shape} src dst :=
-    vecSmall shape one.axpySelf strided.axpySelf many.axpySelf true fun _ => rowMajor src && rowMajor dst
-  scal {_ _ shape} xmap := vecSmall shape one.scal strided.scal many.scal true fun _ => rowMajor xmap
-  dot {_ _ _ shape} xmap ymap :=
-    vecSmall shape one.dot strided.dot many.dot false fun _ => rowMajor xmap && rowMajor ymap
-  mul {_ _ _ shape} xmap ymap :=
-    vecSmall shape one.mul strided.mul many.mul false fun _ => rowMajor xmap && rowMajor ymap
+/-- **The decisions of a tuning table** (`Host.Tuning.Table`, whose `Cls` documents the classes of every
+method). Every decision is lawful (`Host.Lemmas.lawfulRoundingTensorRingOpsDispatch`), so the table may be any
+value: `Host.Tuning.current` is read when the program starts. -/
+@[inline] def Choice.ofTable (t : Tuning.Table) : Choice where
+  sum {_ _ shape} xmap := vecSmall t .sum shape fun _ => rowMajor xmap
+  axpy {_ _ _ shape} xmap ymap := vecSmall t .axpy shape fun _ => rowMajor xmap && rowMajor ymap
+  axpySelf {_ _ shape} src dst := vecSmall t .axpySelf shape fun _ => rowMajor src && rowMajor dst
+  scal {_ _ shape} xmap := vecSmall t .scal shape fun _ => rowMajor xmap
+  dot {_ _ _ shape} xmap ymap := vecSmall t .dot shape fun _ => rowMajor xmap && rowMajor ymap
+  mul {_ _ _ shape} xmap ymap := vecSmall t .mul shape fun _ => rowMajor xmap && rowMajor ymap
   gemv {_ _ _ _ _ rows cols} amap xmap _ :=
-    matSmall rows cols one.gemv many.gemv (fun _ => rowMajor amap && rowMajor xmap) fun _ => rowMajor amap
+    matSmall t .gemv rows cols (fun _ => rowMajor amap && rowMajor xmap) fun _ => rowMajor amap
   ger {_ _ _ _ _ rows cols} _ _ _ :=
     match rows, cols with
-    | .leaf I, .leaf J => decide (I * J < one.ger)
-    | _, _ => true
+    | .leaf I, .leaf J => decideBy t .ger (I * J) fun _ => .fast
+    | rows, cols => decideBy t .ger (rows.numel * cols.numel) fun _ => .other
   gemm {_ _ _ _ _ _ _ bs is js ks} amap bmap cmap :=
-    mulSmall bs is js ks one.gemm many.gemm fun _ => Layout.plain amap && Layout.plain bmap && Layout.plain cmap
+    mulSmall t .gemm bs is js ks fun _ => Layout.plain amap && Layout.plain bmap && Layout.plain cmap
   gemvNew {_ _ _ _ rows cols} amap xmap :=
-    matSmall rows cols one.gemvNew many.gemvNew (fun _ => rowMajor amap && rowMajor xmap) fun _ => rowMajor amap
+    matSmall t .gemvNew rows cols (fun _ => rowMajor amap && rowMajor xmap) fun _ => rowMajor amap
   gemmNew {_ _ _ _ _ _ bs is js ks} amap bmap :=
-    mulSmall bs is js ks one.gemmNew many.gemmNew fun _ => Layout.plain amap && Layout.plain bmap
+    mulSmall t .gemmNew bs is js ks fun _ => Layout.plain amap && Layout.plain bmap
 
 /-- **A `TensorRingOps` that chooses between two by the shapes and the layouts of the call**: every method runs
 `small` when the decision `ch` of the method is `true`, and `big` otherwise (see the module documentation). For
@@ -241,127 +198,35 @@ any scalar (real or complex) and any storage. Not an instance. -/
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- **The size-aware tensor algebra over the model**: NumLean's generic instance below the thresholds, the model
+/-- **The size-aware tensor algebra over the model**: NumLean's generic instance where `ch` says so, the model
 `Host.tensorRingOpsModel` (the launches of `KernelOps`) from them on. What `Host.tensorRingOpsAuto` is equal to
 (`Host.Lemmas.tensorRingOpsAuto_eq`). Not an instance. -/
 @[instance_reducible] def tensorRingOpsAutoModel [KernelOps R] (ch : Choice) : TensorRingOps Rs R :=
   tensorRingOpsDispatch ch instTensorRingOpsOfArrayType tensorRingOpsModel
 
-/-- **The size-aware tensor algebra of a real scalar on the host**: NumLean's generic instance below the
-thresholds `thr`, the compiled kernels `Host.tensorRingOps T C X` from them on. Not an instance. -/
+/-- **The size-aware tensor algebra of a real scalar on the host**: NumLean's generic instance where `ch` says
+so, the compiled kernels `Host.tensorRingOps T C X` otherwise. Not an instance. -/
 @[instance_reducible, inline] def tensorRingOpsAuto [Direct R] (ch : Choice) (T : TileCodes R)
     (C : ChunkCodes R) (X : XCodes R) : TensorRingOps Rs R :=
   tensorRingOpsDispatch ch instTensorRingOpsOfArrayType (tensorRingOps T C X)
 
-/-- **The thresholds of `Float32` for the calls that the launches on the operands serve** (a shape of one axis,
-a matrix of consecutive memory): the measured work below which the generic loop is faster than the compiled
-kernel, with a margin (`ai/notes/kernel_host_benchmarks.md` has the crossover table and how it was read). -/
-def thresholds32 : Thresholds where
-  sum := 320
-  axpy := 128
-  axpySelf := 128
-  scal := 160
-  dot := 384
-  mul := 256
-  gemv := 10000
-  ger := 256
-  gemm := 6000
-  gemvNew := 5000
-  gemmNew := 1000
+/-- **The decisions of `Float32`**: `Host.Choice.ofTable` of its table in the tuning of this run
+(`Host.Tuning.current`). -/
+@[inline] def choice32 : Choice := Choice.ofTable Tuning.current.f32
 
-/-- **The thresholds of `Float32` for the other calls that a compiled kernel serves** (consecutive memory through
-a shape of several axes; a matrix through strides): these launches normalise the axes of their layouts, gather an
-operand or walk it by strides. -/
-def thresholdsMany32 : Thresholds where
-  sum := 4000
-  axpy := 2000
-  axpySelf := 2000
-  scal := 2000
-  dot := 7000
-  mul := 2000
-  gemv := 150000
-  ger := 0
-  gemm := 60000
-  gemvNew := 150000
-  gemmNew := 60000
-
-/-- **The thresholds of `Float64`** for the calls that the launches on the operands serve (see
-`Host.thresholds32`). -/
-def thresholds64 : Thresholds where
-  sum := 320
-  axpy := 128
-  axpySelf := 128
-  scal := 160
-  dot := 384
-  mul := 256
-  gemv := 10000
-  ger := 256
-  gemm := 6000
-  gemvNew := 5000
-  gemmNew := 1000
-
-/-- **The thresholds of `Float64`** for the other calls that a compiled kernel serves (see
-`Host.thresholdsMany32`). -/
-def thresholdsMany64 : Thresholds where
-  sum := 4000
-  axpy := 2000
-  axpySelf := 2000
-  scal := 2000
-  dot := 7000
-  mul := 2000
-  gemv := 150000
-  ger := 0
-  gemm := 60000
-  gemvNew := 150000
-  gemmNew := 60000
-
-/-- **The thresholds of `Float32` for the updates through a strided layout of one axis** (`tensorAxpy`,
-`tensorAxpySelf`, `tensorScal`; the other fields are not read: those operations run the generic loop through
-strides, or have their own rule). -/
-def thresholdsStrided32 : Thresholds where
-  sum := 0
-  axpy := 512
-  axpySelf := 512
-  scal := 384
-  dot := 0
-  mul := 0
-  gemv := 0
-  ger := 0
-  gemm := 0
-  gemvNew := 0
-  gemmNew := 0
-
-/-- **The thresholds of `Float64` for the updates through a strided layout of one axis** (`tensorAxpy`,
-`tensorAxpySelf`, `tensorScal`; the other fields are not read: those operations run the generic loop through
-strides, or have their own rule). -/
-def thresholdsStrided64 : Thresholds where
-  sum := 0
-  axpy := 512
-  axpySelf := 512
-  scal := 384
-  dot := 0
-  mul := 0
-  gemv := 0
-  ger := 0
-  gemm := 0
-  gemvNew := 0
-  gemmNew := 0
-
-/-- **The decisions of `Float32`**: `Host.Choice.ofThresholds` of its three sets of thresholds. -/
-@[inline] def choice32 : Choice := Choice.ofThresholds thresholds32 thresholdsStrided32 thresholdsMany32
-
-/-- **The decisions of `Float64`**: `Host.Choice.ofThresholds` of its three sets of thresholds. -/
-@[inline] def choice64 : Choice := Choice.ofThresholds thresholds64 thresholdsStrided64 thresholdsMany64
+/-- **The decisions of `Float64`**: `Host.Choice.ofTable` of its table in the tuning of this run
+(`Host.Tuning.current`). -/
+@[inline] def choice64 : Choice := Choice.ofTable Tuning.current.f64
 
 /-- **The size-aware tensor algebra of `Float32` on `Buffer Float32`**: NumLean's loops below
-the thresholds of `Host.choice32`, the compiled kernels from them on. **The instance
+the tuning of `Host.choice32`, the compiled kernels from them on. **The instance
 `TensorRingOps (Buffer Float32) Float32`** (below). Its rounding laws:
 `Host.Lemmas.lawfulRoundingTensorRingOpsAuto32`, the instance in `Rounding/Instances.lean`. -/
 @[instance_reducible] def tensorRingOpsAuto32 : TensorRingOps (Buffer Float32) Float32 :=
   tensorRingOpsAuto choice32 tiles32 chunkCodes32 xcodes32
 
 /-- **The size-aware tensor algebra of `Float64` on `Buffer Float64`**: NumLean's loops below
-the thresholds of `Host.choice64`, the compiled kernels from them on. **The instance
+the tuning of `Host.choice64`, the compiled kernels from them on. **The instance
 `TensorRingOps (Buffer Float64) Float64`** (below). Its rounding laws:
 `Host.Lemmas.lawfulRoundingTensorRingOpsAuto64`, the instance in `Rounding/Instances.lean`. -/
 @[instance_reducible] def tensorRingOpsAuto64 : TensorRingOps (Buffer Float64) Float64 :=

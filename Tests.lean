@@ -173,6 +173,7 @@ public import Tests.Kernel.Host.Axioms
 public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Kernel.Host.AxpySelfGer
 public import Tests.Kernel.Host.GemvMatRun
+public import Tests.Kernel.Host.Tuning
 public import Tests.Kernel.Host.DirectIR
 public import Tests.Kernel.Host.EvalCompiled
 public import Tests.Kernel.Host.ComplexAxioms
@@ -298,6 +299,7 @@ public import Tests.Sparse.SubmatrixRun
 @[expose] public section
 
 def main : IO Unit := do
+  NumLean.Tests.KernelLang.Host.TuningTest.run
   NumLean.Tests.Complex64Buffer.run
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Complex64NativeKernels.run

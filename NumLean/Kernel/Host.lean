@@ -55,6 +55,7 @@ public import NumLean.Kernel.Host.Test
 public import NumLean.Kernel.Host.TestLemmas
 public import NumLean.Kernel.Host.TestText
 public import NumLean.Kernel.Host.Text
+public import NumLean.Kernel.Host.Tuning
 
 /-!
 # Host: kernels compiled to C on the host

@@ -103,6 +103,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Kernel/Ring.lean`: Ring: `TensorRingOps` from the kernels
   - `Kernel/Run.lean`: Run: a kernel on tensors
   - `Kernel/Scatter.lean`: Scatter: writes through index maps, and adjoints
+  - `Kernel/Tuning.lean`: Tuning: tables that a backend reads when the program starts
   - `Kernel/Codegen/`: Codegen: a kernel as C text
     - `Kernel/Codegen/C.lean`: A small C tree
     - `Kernel/Codegen/Dialect.lean`: Dialects of C
@@ -154,6 +155,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/Test.lean`: The test of a launch of a compiled kernel
     - `Kernel/Host/TestText.lean`: The test of a launch as straight-line code: its text
     - `Kernel/Host/Text.lean`: The text of the inline `extern` of a kernel on the host
+    - `Kernel/Host/Tuning.lean`: Tuning: the table that chooses between the generic loops and the compiled kernels
     - `Kernel/Host/Internal/`: tier 3, 5 files
     - `Kernel/Host/Lib/`: The kernels of the library, compiled on the host
       - `Kernel/Host/Lib/AxpySelf.lean`: The update of a buffer from itself, compiled on the host
