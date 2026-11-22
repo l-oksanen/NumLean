@@ -50,6 +50,8 @@ the calls of the C, the compiled value. Per kernel (`B` is `X`, or `X.m<i>` for 
   the text of the kernel; `B.c<p>i<w>`, the one function that contains it; `B.call<p>i<w> : Host.Call B.kernel R`,
   the arguments read from a launch (`Host/Args.lean`; an `int` or `real` parameter by projections of the tuple of
   the parameters) and the call;
+* `B.cert<p> : Unit → Host.Cert …`: the certificate that the calls are compiled code, an `extern` whose C is a
+  scalar (`Host.Cert` has no value in safe Lean);
 * `B.compiled<p> : Host.Compiled R`.
 
 **Launches on the operands themselves** (what a user calls, and their internal steps). For a kernel whose
@@ -763,10 +765,22 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
       | some _ =>
         `(some { supported := $(mkCIdent cpuName) (), call32 := $(mkCIdent wcalls[0]!), call64 := $(mkCIdent wcalls[1]!) })
       | none => `(none)
+    -- the certificate of the calls: an `extern` whose C is a scalar, of the type that no safe code inhabits
+    let wideE ← elabAt wideStx (← mkAppOptM ``Option #[← mkAppOptM ``Host.Wide #[K, R, none, none, none, none, none]])
+    let certTy ← instantiateMVars (← mkAppOptM ``Host.Cert
+      #[K, R, none, none, none, none, none, mkConst calls[0]!, mkConst calls[1]!, wideE])
+    let certFnTy := mkForall `u .default (mkConst ``Unit) certTy
+    let certVal := mkLambda `u .default (mkConst ``Unit)
+      (← mkAppOptM ``Classical.choice #[certTy, ← synthInstance (← mkAppM ``Nonempty #[certTy])])
+    let certName := base ++ Name.mkSimple s!"cert{pi.tag}"
+    addExtern certName certFnTy (← instantiateMVars certVal) "lean_box(0)"
+      (s!"The certificate that the calls `{calls[0]!}`, `{calls[1]!}` are the compiled code of `{kernelName}` at " ++
+        s!"`{pi.real}` (`Host.Cert`): an `extern`, the only way to have a value of that type.")
     let stx ← `({ k := $(mkCIdent kernelName), plan := $(mkCIdent planName), plan_eq := rfl,
                   lit := $(mkCIdent litName), litOK := $(mkCIdent okName), litOK_eq := $(mkCIdent okEqName),
                   test0 := $(mkCIdent testName), test0_eq := $(mkCIdent testEqName),
-                  call32 := $(mkCIdent calls[0]!), call64 := $(mkCIdent calls[1]!), wide := $wideStx })
+                  call32 := $(mkCIdent calls[0]!), call64 := $(mkCIdent calls[1]!), wide := $wideStx,
+                  cert := $(mkCIdent certName) () })
     let value ← elabAt stx compiledTy
     addDef compiledName compiledTy value
       s!"The kernel `{kernelName}` with its compiled code at `{pi.real}` (`Host.Compiled`), made by `@[kernel_extern]`."

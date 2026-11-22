@@ -29,15 +29,6 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor Range
 
-/-- Component `k` (row-major) of a small array of integers, `0` out of bounds. -/
-def icomp {r : Rank} {s : Shape r} (v : SmallTensor Int s) (k : Int) : Int :=
-  if h : 0 ≤ k ∧ k.toNat < s.numel then v.getFlat ⟨k.toNat, h.2⟩ else 0
-
-/-- `v` with component `k` replaced by `x`; `v` when `k` is out of bounds. -/
-def isetc {r : Rank} {s : Shape r} (v : SmallTensor Int s) (k : Int) (x : Int) : SmallTensor Int s :=
-  if 0 ≤ k ∧ k.toNat < s.numel then SmallTensor.ofFlat fun j => if j.val = k.toNat then x else v.getFlat j
-  else v
-
 /-- Proof obligation of `Lib.iget` and `Lib.igetAt` (their range): a component read with `icomp` is in the range of
 the components, joined with `0` for a position out of bounds. -/
 theorem Lemmas.mem_icomp {r : Rank} {s : Shape r} {v : SmallTensor Int s} {i : Itv}
@@ -67,7 +58,7 @@ variable {r : Rank} {s : Shape r}
 /-- `v[k]` for an index `k` known when the kernel is built. -/
 def igetAt (k : Nat) : Prim [.iarr s] .int where
   name := "igetAt"
-  tag := s!"\{0@{k}}"
+  lib := some (.igetAt s k)
   spec xs := icomp xs.1 (k : Int)
   range rs := (rs ⟨0, by simp⟩).map fun i => i.join (.point 0)
   range_sound := by
@@ -81,7 +72,7 @@ def igetAt (k : Nat) : Prim [.iarr s] .int where
 /-- `v[k]` for a computed index `k`. -/
 def iget : Prim [.iarr s, .int] .int where
   name := "iget"
-  tag := (List.range s.numel).foldr (fun c rest => s!"((\{1}) == {c} ? \{0@{c}} : {rest})") "((I)0)"
+  lib := some (.iget s)
   spec xs := icomp xs.1 xs.2.1
   range rs := (rs ⟨0, by simp⟩).map fun i => i.join (.point 0)
   range_sound := by
@@ -95,7 +86,7 @@ def iget : Prim [.iarr s, .int] .int where
 /-- `v` with the component `k` (known when the kernel is built) replaced. -/
 def isetAt (k : Nat) : Prim [.iarr s, .int] (.iarr s) where
   name := "isetAt"
-  tag := s!"#set:{k}"
+  lib := some (.isetAt s k)
   spec xs := isetc xs.1 (k : Int) xs.2.1
   range rs := lift2 Itv.join (rs ⟨0, by simp⟩) (rs ⟨1, by simp⟩)
   range_sound := by
@@ -111,7 +102,7 @@ def isetAt (k : Nat) : Prim [.iarr s, .int] (.iarr s) where
 /-- `v` with the component at a computed index replaced. -/
 def iset : Prim [.iarr s, .int, .int] (.iarr s) where
   name := "iset"
-  tag := "#setd"
+  lib := some (.iset s)
   spec xs := isetc xs.1 xs.2.1 xs.2.2.1
   range rs := lift2 Itv.join (rs ⟨0, by simp⟩) (rs ⟨2, by simp⟩)
   range_sound := by
@@ -125,12 +116,13 @@ def iset : Prim [.iarr s, .int, .int] (.iarr s) where
     exact fun c => Lemmas.mem_isetc h0 h2 _ c
 
 /-- A componentwise operation with its interval rule. -/
-def ibinop (name tag : String) (f : Int → Int → Int) (g : Itv → Itv → Itv)
-    (hg : ∀ {x y : Int} {a b : Itv}, Itv.Mem x a → Itv.Mem y b → Itv.Mem (f x y) (g a b)) :
+def ibinop (name : String) (op : IVBin) (g : Itv → Itv → Itv)
+    (hg : ∀ {x y : Int} {a b : Itv}, Itv.Mem x a → Itv.Mem y b → Itv.Mem (op.eval x y) (g a b)) :
     Prim [.iarr s, .iarr s] (.iarr s) where
   name := name
-  tag := tag
-  spec xs := SmallTensor.ofFlat fun k => f ((xs.1 : SmallTensor Int s).getFlat k) ((xs.2.1 : SmallTensor Int s).getFlat k)
+  lib := some (.ibin op s)
+  spec xs := SmallTensor.ofFlat fun k =>
+    op.eval ((xs.1 : SmallTensor Int s).getFlat k) ((xs.2.1 : SmallTensor Int s).getFlat k)
   range rs := lift2 g (rs ⟨0, by simp⟩) (rs ⟨1, by simp⟩)
   range_sound := by
     intro R _ Rt _ v rs h
@@ -147,13 +139,13 @@ def ibinop (name tag : String) (f : Int → Int → Int) (g : Itv → Itv → It
 
 /-- Componentwise `+`. -/
 def iadd : Prim [.iarr s, .iarr s] (.iarr s) :=
-  ibinop "iadd" "(I)((U)({0@}) + (U)({1@}))" (· + ·) Itv.add Range.Lemmas.Itv.mem_add
+  ibinop "iadd" .add Itv.add Range.Lemmas.Itv.mem_add
 /-- Componentwise `-`. -/
 def isub : Prim [.iarr s, .iarr s] (.iarr s) :=
-  ibinop "isub" "(I)((U)({0@}) - (U)({1@}))" (· - ·) Itv.sub Range.Lemmas.Itv.mem_sub
+  ibinop "isub" .sub Itv.sub Range.Lemmas.Itv.mem_sub
 /-- Componentwise `*`. -/
 def imul : Prim [.iarr s, .iarr s] (.iarr s) :=
-  ibinop "imul" "(I)((U)({0@}) * (U)({1@}))" (· * ·) Itv.mul Range.Lemmas.Itv.mem_mul
+  ibinop "imul" .mul Itv.mul Range.Lemmas.Itv.mem_mul
 
 end Lib
 

@@ -121,6 +121,14 @@ def _root_.NumLean.KernelLang.Prog.axisRanks : {d : Nat} → {Γ : List Ty} → 
   | _, _, .letMut e rest => e.axisRanks ++ rest.axisRanks
   | _, _, .forRange lo hi body => lo.axisRanks ++ hi.axisRanks ++ body.axisRanks
 
+/-- The names of the primitives that a program calls and that are not of NumLean's library (`Prim.isLib`). -/
+def _root_.NumLean.KernelLang.Prog.userPrims : {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → List String
+  | _, _, .skip => []
+  | _, _, .seq a b => a.userPrims ++ b.userPrims
+  | _, _, .step s => s.userPrims
+  | _, _, .letMut e rest => e.userPrims ++ rest.userPrims
+  | _, _, .forRange lo hi body => lo.userPrims ++ hi.userPrims ++ body.userPrims
+
 /-- The axis extents of the input buffers that the kernel reads, `(input buffer, axis)`, each once. -/
 def dimArgs (k : Kernel) : List (Nat × Nat) :=
   ((k.body.dimUses).filterMap fun

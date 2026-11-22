@@ -85,7 +85,7 @@ theorem Lemmas.view_dims : ∀ {τ : Ty} (b : AnyBuf R τ), b.view.dims = b.dims
 theorem Lemmas.erange_sound (b : AnyBuf R .int) (j : Range.Itv) (h : b.erange = some j) (x : Int) :
     Range.Itv.Mem (b.view.read x : Int) j := by
   match b, h with
-  | .ints m d g st r mem zero, h =>
+  | .ints st d r mem zero, h =>
     have hj : r = j := by simpa [erange] using h
     subst hj
     unfold BufView.read
@@ -109,9 +109,11 @@ theorem Lemmas.view_withRange (b : AnyBuf R .int) (lo hi : Int) (h : ∀ j, lo �
 theorem Lemmas.entry_ofInt32 {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (x : Tensor Int32 I) (p : Nat) (hp : p < nI) :
     (AnyBuf.ofInt32 (R := R) x).entry p = ((flatT x)[(⟨p, hp⟩ : Fin nI)]).toInt := by
-  have hp' : p < (AnyBuf.ofInt32 (R := R) x).view.size := hp
+  have hs : x.data.size = nI * 1 := x.size_data
+  have hp' : p < (AnyBuf.ofInt32 (R := R) x).view.size := by show p < x.data.size; omega
   rw [entry, BufView.Lemmas.read_natCast _ p hp']
-  show (if h : p < nI then ((flatT x)[(⟨p, h⟩ : Fin nI)]).toInt else 0) = _
+  show (IntStore.host (.i32 x.data)).get p = _
+  rw [IntStore.Lemmas.get_i32_tensor]
   simp only [hp, ↓reduceDIte]
 
 /-- A buffer with a checked range reads what the tensor holds. -/

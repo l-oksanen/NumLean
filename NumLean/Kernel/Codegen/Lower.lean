@@ -66,13 +66,16 @@ tell the difference. On a device the stores of a step must also go to different 
 
 **Trusted base.** That this lowering and the printers compute the semantics is **tested, not proved**
 (`Tests/Kernel/Codegen/`: the host text is compiled and compared bit for bit with `Kernel.evalTensor`). Trusted
-are: this file, `Codegen/Share.lean`, `Codegen/Dialect.lean`, `Codegen/Print.lean`; the text of every primitive
-(`Prim.tag`), which must compute `Prim.spec`; the C compiler with `-ffp-contract=off` and the C library's
+are: this file, `Codegen/Share.lean`, `Codegen/Dialect.lean`, `Codegen/Print.lean`; the text of every library
+primitive (`LibOp.tag`, a closed set), which must compute its meaning `LibOp.spec`; the C compiler with `-ffp-contract=off` and the C library's
 `exp`, `log`, `sin`, `cos` being the model's; and the two decisions of the caller (the integers fit, the flag).
 
 ## Primitives
 
-`Prim.tag` is a text template (`Codegen.primC`): a constant (no arguments); `#set:K` and `#setd` (a small array
+Only the primitives of NumLean's library are printed: `Prim.tag` is the text of the library operation
+(`LibOp.tag`), and a primitive that is not one (`lib := none`, any primitive a user makes) is printed as an
+undeclared name, so that a text with it does not compile; `Kernel.codegenIssues` reports it, and no backend runs
+such a kernel. The text is a template (`Codegen.primC`): a constant (no arguments); `#set:K` and `#setd` (a small array
 with a component replaced); a text with `{i}` (argument `i`), `{i@}` (the component of argument `i` that is being
 computed) and `{i@k}` (its component `k`), which becomes a verbatim node `C.Expr.tmpl`; or the name of a
 function. The templates of `Lib/` use the type names `T`, `I`, `U`, `uint`, `ulong`, which every dialect defines.
@@ -367,7 +370,8 @@ def expr (c : Cfg) {Γ : List Ty} (j : Nat) : {τ : Ty} → Expr S Γ τ → C.E
     let comps : List (List C.Expr) :=
       (List.finRange args.length).map fun i =>
         (List.range (max 1 (args.get i).width)).map fun cc => expr c cc (xs i)
-    primC (tyOf τ) f.tag j comps
+    if f.isLib then primC (tyOf τ) f.tag j comps
+    else .tmpl (tyOf τ) ["numlean_not_a_library_primitive"] []
   | _, @Expr.dot _ _ _ sh a b =>
     -- NumLean's `unrolledSum`: no leading `0 +` up to 16 terms, a fold from `0` beyond
     let term (cc : Nat) : C.Expr := .bin .mul (expr c cc a) (expr c cc b)
@@ -891,6 +895,8 @@ def Kernel.codegenIssues (k : Kernel) (device : Bool := false) : List String :=
       ["a buffer of bool or of small arrays of integers"] else []) ++
     (if k.sig.outs.any (fun τ => match τ with | .real | .arr _ => false | _ => true) then
       ["an output that is not of reals or of small arrays of reals (its stores do nothing)"] else []) ++
-    (if device && k.laxes.length > 3 then ["a work-group with more than three axes"] else [])).eraseDups
+    (if device && k.laxes.length > 3 then ["a work-group with more than three axes"] else []) ++
+    (k.body.userPrims.eraseDups.map fun n =>
+      s!"a call of the primitive `{n}`, which is not one of NumLean's library (`LibOp`): no backend prints it")).eraseDups
 
 end NumLean.KernelLang

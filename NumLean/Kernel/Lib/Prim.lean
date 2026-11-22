@@ -28,13 +28,13 @@ namespace Lib
 /-- `fma(a, x, y)`: the fused multiply-add `ROps.fma a x y`, `a * x + y` rounded once on floats. -/
 def fma : Prim [.real, .real, .real] .real where
   name := "fma"
-  tag := "fma"
+  lib := some .fma
   spec xs := ROps.fma xs.1 xs.2.1 xs.2.2.1
 
 /-- `tanh(x)`: the hyperbolic tangent `ROps.tanh x`. -/
 def tanh : Prim [.real] .real where
   name := "tanh"
-  tag := "tanh"
+  lib := some .tanh
   spec xs := ROps.tanh xs.1
 
 end Lib

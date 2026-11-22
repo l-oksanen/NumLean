@@ -3,6 +3,8 @@ module
 public import NumLean.Kernel.IR.Eval
 public import NumLean.Kernel.IR.EvalLemmas
 public import NumLean.Storage.IndexArray
+public import NumLean.Storage.IndexArrayLemmas
+public import NumLean.Tensor.Internal.Flat
 
 /-!
 # The inputs of a launch: tensors as buffers
@@ -13,8 +15,16 @@ the extents of the axes of the tensor it came from. Index data that NumLean hold
 integers by `AnyBuf.ofIndexArray?` (no copy). `Ins R Γ` is one input per buffer of a signature, a nested
 tuple `(↑x, ↑y, ())`; `Ins.views` are the views the semantics reads.
 
-The theorems are in `Run/BuffersLemmas.lean`. Proof obligation kept here: `Lemmas.natAll_apply`, which
-`AnyBuf.ofInt32In?` needs.
+**A buffer of integers is its storage** (`IntStore`): the elements that the semantics reads (`IntStore.get`) and
+their number (`IntStore.size`) are functions of the storage that compiled code reads, so no value says it has
+other elements or another length than what is stored. The storage is on the host (`HostInts`: a `Buffer` of 32-bit
+or 64-bit integers, or `elems`, integers that no compiled code reads), or a backend's buffer (`IntStore.dev`)
+whose handle has the type `DevInts c`, indexed by the integers `c` it holds: safe Lean has no value of that type,
+and a backend makes one by its own trusted code.
+
+The theorems are in `Run/BuffersLemmas.lean`. Proof obligations kept here: `Lemmas.natAll_apply`, which
+`AnyBuf.ofInt32In?` needs, and the ranges of the stored integers (`IntStore.Lemmas.get_i32_mem`, …,
+`get_i32_tensor`, `get_of_size_le`).
 -/
 
 @[expose] public section
@@ -30,54 +40,138 @@ def flatT {X : Type} {I : Type} {Ks K : Type} {nX nI : Nat} [HasDefaultFlatRepr 
     [HasFlatRepr X Ks nX] [IndexType I nI] (x : Tensor X I) : Tensor X (Fin nI) :=
   x.reindex rfl
 
-/-- A backend's buffer of machine integers that is already where the backend computes (a device buffer): an
-opaque handle. The core never looks inside. -/
-opaque KHandlePointed : NonemptyType
-def KHandle : Type := KHandlePointed.type
-instance : Nonempty KHandle := KHandlePointed.property
-
-/-- The storage of a buffer of integers: a host buffer of 32-bit or 64-bit signed or unsigned integers, or a
-backend's buffer of `bytes`-wide integers. The storage type bounds every element, which is what the integer
-analysis needs to know about a buffer (`IntStore.range`). -/
-inductive IntStore where
+/-- **Integers on the host**: a buffer of 32-bit or 64-bit, signed or unsigned machine integers, which the
+compiled code of a kernel reads, or `elems n get`, `n` integers that no compiled code reads (a launch that reads
+them runs the semantics). -/
+inductive HostInts where
   | i32 (b : Buffer Int32)
   | i64 (b : Buffer Int64)
   | u32 (b : Buffer UInt32)
   | u64 (b : Buffer UInt64)
-  | dev (bytes : Nat) (signed : Bool) (h : KHandle)
+  | elems (n : Nat) (get : Nat → Int)
 
-/-- The width in bytes and the signedness of the stored integers. -/
-def IntStore.kind : IntStore → Nat × Bool
+/-- The number of integers. -/
+def HostInts.size : HostInts → Nat
+  | .i32 b => b.size
+  | .i64 b => b.size
+  | .u32 b => b.size
+  | .u64 b => b.size
+  | .elems n _ => n
+
+/-- The integer at the position `j`, zero beyond the last. -/
+def HostInts.get : HostInts → Nat → Int
+  | .i32 b, j => if h : j < b.size then (b.get j h).toInt else 0
+  | .i64 b, j => if h : j < b.size then (b.get j h).toInt else 0
+  | .u32 b, j => if h : j < b.size then ((b.get j h).toNat : Int) else 0
+  | .u64 b, j => if h : j < b.size then ((b.get j h).toNat : Int) else 0
+  | .elems n g, j => if j < n then g j else 0
+
+/-- The width in bytes and the signedness of the stored integers; `(0, true)` for `elems`, which no compiled code
+reads. -/
+def HostInts.kind : HostInts → Nat × Bool
   | .i32 _ => (4, true)
   | .i64 _ => (8, true)
   | .u32 _ => (4, false)
   | .u64 _ => (8, false)
-  | .dev bytes signed _ => (bytes, signed)
+  | .elems _ _ => (0, true)
 
-/-- The range of the stored integers. -/
-def IntStore.range (st : IntStore) : Range.Itv :=
-  match st.kind with
-  | (4, true) => ⟨-2147483648, 2147483647⟩
-  | (4, false) => ⟨0, 4294967295⟩
-  | (_, true) => ⟨-9223372036854775808, 9223372036854775807⟩
-  | (_, false) => ⟨0, 18446744073709551615⟩
+/-- **A backend's buffer that holds the integers `c`**, already where the backend computes (a device buffer): an
+opaque handle. The type has no constructor and no function of NumLean returns one: a value exists only where a
+backend makes it, by its own trusted code (an `@[extern]`, `@[implemented_by]` or `unsafe` declaration), and the
+belief that it holds `c` is that backend's. The index `c` is what ties the handle to its contents: a handle made for
+`c` is no handle for other integers. -/
+opaque DevIntsPointed : HostInts → NonemptyType
+
+/-- A backend's buffer that holds the integers `c` (see `DevIntsPointed`). -/
+def DevInts (c : HostInts) : Type := (DevIntsPointed c).type
+instance (c : HostInts) : Nonempty (DevInts c) := (DevIntsPointed c).property
+
+/-- **The storage of a buffer of integers**: integers on the host, or a backend's buffer `h` of the integers `c`
+(computed only when the semantics reads them: `c` is a `Thunk`), with their width, signedness and number, known
+without computing `c`. Every field that compiled code reads is tied to the integers that the semantics reads: the
+storage is the elements (`IntStore.get`, `IntStore.size`), so no buffer of integers says it has other elements or
+another length than what is stored. -/
+inductive IntStore where
+  | host (c : HostInts)
+  | dev (c : Thunk HostInts) (kind : Nat × Bool) (size : Nat) (hkind : c.get.kind = kind)
+    (hsize : c.get.size = size) (h : DevInts c.get)
+
+/-- The integers. -/
+def IntStore.contents : IntStore → HostInts
+  | .host c => c
+  | .dev c .. => c.get
+
+/-- The width in bytes and the signedness of the stored integers. -/
+def IntStore.kind : IntStore → Nat × Bool
+  | .host c => c.kind
+  | .dev _ k .. => k
+
+/-- The number of integers. -/
+def IntStore.size : IntStore → Nat
+  | .host c => c.size
+  | .dev _ _ n .. => n
+
+/-- The integer at the position `j`, zero beyond the last. -/
+def IntStore.get (st : IntStore) (j : Nat) : Int := st.contents.get j
+
+/-- The integers of a storage beyond the last are zero. (Proof obligation of `AnyBuf.ofRanged`.) -/
+theorem IntStore.Lemmas.get_of_size_le (st : IntStore) {j : Nat} (h : st.size ≤ j) : st.get j = 0 := by
+  have hc : st.contents.size = st.size := by
+    cases st with
+    | host c => rfl
+    | dev c k n hk hn d => exact hn
+  show st.contents.get j = 0
+  rw [← hc] at h
+  revert h
+  cases st.contents with
+  | i32 b => intro h; have h' : ¬ j < b.size := Nat.not_lt.mpr h; show (if h : j < b.size then _ else _) = _; simp only [h', ↓reduceDIte]
+  | i64 b => intro h; have h' : ¬ j < b.size := Nat.not_lt.mpr h; show (if h : j < b.size then _ else _) = _; simp only [h', ↓reduceDIte]
+  | u32 b => intro h; have h' : ¬ j < b.size := Nat.not_lt.mpr h; show (if h : j < b.size then _ else _) = _; simp only [h', ↓reduceDIte]
+  | u64 b => intro h; have h' : ¬ j < b.size := Nat.not_lt.mpr h; show (if h : j < b.size then _ else _) = _; simp only [h', ↓reduceDIte]
+  | elems n g => intro h; have h' : ¬ j < n := Nat.not_lt.mpr h; show (if j < n then _ else _) = _; simp only [h', ↓reduceIte]
 
 /-- An input buffer with elements of type `τ`: a tensor of reals or of small arrays over its flat index, and the
-extents of the axes of the tensor it came from. -/
+extents of the axes of the tensor it came from; or a buffer of integers, **whose elements and number are those of
+its storage** (`IntStore`): what the semantics reads is what the compiled code reads. -/
 inductive AnyBuf (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] : Ty → Type where
   | scalar {m : Nat} (dims : List Nat) (x : Tensor R (Fin m)) : AnyBuf R .real
   | array {m : Nat} {r : Rank} {s : Shape r} (dims : List Nat) (x : Tensor (SmallTensor R s) (Fin m)) :
     AnyBuf R (.arr s)
-  /-- A buffer of `m` integers: its elements, where they are stored, and a range that holds every element and
-  zero (what a read outside the buffer gives). The integer analysis of a launch works with this range: by default
-  it is the range of the storage type, and `AnyBuf.withRange` gives a narrower one that the caller proves. -/
-  | ints (m : Nat) (dims : List Nat) (get : Nat → Int) (store : IntStore) (range : Range.Itv)
-    (mem : ∀ j, range.lo ≤ get j ∧ get j ≤ range.hi) (zero : range.lo ≤ 0 ∧ 0 ≤ range.hi) : AnyBuf R .int
-  /-- A buffer of `m` unsigned 32-bit integers. -/
-  | u32s (m : Nat) (dims : List Nat) (get : Nat → UInt32) (store : IntStore) : AnyBuf R (.uint false)
-  /-- A buffer of `m` unsigned 64-bit integers. -/
-  | u64s (m : Nat) (dims : List Nat) (get : Nat → UInt64) (store : IntStore) : AnyBuf R (.uint true)
+  /-- The integers of `store`, and a range that holds every element and zero (what a read outside the buffer
+  gives). The integer analysis of a launch works with this range: by default it is the range of the storage type,
+  and `AnyBuf.withRange` gives a narrower one that the caller proves. -/
+  | ints (store : IntStore) (dims : List Nat) (range : Range.Itv)
+    (mem : ∀ j, range.lo ≤ store.get j ∧ store.get j ≤ range.hi) (zero : range.lo ≤ 0 ∧ 0 ≤ range.hi) :
+    AnyBuf R .int
+  /-- The unsigned 32-bit integers of `store`. -/
+  | u32s (store : IntStore) (dims : List Nat) (hkind : store.kind = (4, false)) : AnyBuf R (.uint false)
+  /-- The unsigned 64-bit integers of `store`. -/
+  | u64s (store : IntStore) (dims : List Nat) (hkind : store.kind = (8, false)) : AnyBuf R (.uint true)
+
+/-- Proof obligation of `AnyBuf.ofInt32`: the stored integers lie in the range of `Int32`. -/
+theorem IntStore.Lemmas.get_i32_mem (b : Buffer Int32) (j : Nat) :
+    -2147483648 ≤ (IntStore.host (.i32 b)).get j ∧ (IntStore.host (.i32 b)).get j ≤ 2147483647 := by
+  show -2147483648 ≤ (if h : j < b.size then (b.get j h).toInt else 0) ∧
+    (if h : j < b.size then (b.get j h).toInt else 0) ≤ 2147483647
+  split
+  · rename_i h
+    have h1 := Int32.le_toInt (b.get j h)
+    have h2 := Int32.toInt_lt (b.get j h)
+    constructor <;> omega
+  · constructor <;> decide
+
+/-- Proof obligation of `AnyBuf.ofInt64`: the stored integers lie in the range of `Int64`. -/
+theorem IntStore.Lemmas.get_i64_mem (b : Buffer Int64) (j : Nat) :
+    -9223372036854775808 ≤ (IntStore.host (.i64 b)).get j ∧ (IntStore.host (.i64 b)).get j ≤ 9223372036854775807 := by
+  show -9223372036854775808 ≤ (if h : j < b.size then (b.get j h).toInt else 0) ∧
+    (if h : j < b.size then (b.get j h).toInt else 0) ≤ 9223372036854775807
+  split
+  · rename_i h
+    have h1 := Int64.le_toInt (b.get j h)
+    have h2 := Int64.toInt_lt (b.get j h)
+    constructor <;> omega
+  · constructor <;> decide
 
 /-- A tensor of reals over any index type as an input buffer (no copy). -/
 def AnyBuf.ofTensor {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
@@ -99,65 +193,68 @@ instance {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [Tenso
 `(AnyBuf.ofInt32 conn, …)`: a tensor of integers does not determine the scalar of the kernel. -/
 def AnyBuf.ofInt32 {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (x : Tensor Int32 I) : AnyBuf R .int :=
-  .ints nI sh.toList (fun j => if h : j < nI then ((flatT x)[(⟨j, h⟩ : Fin nI)]).toInt else 0) (.i32 x.data)
-    ⟨-2147483648, 2147483647⟩
-    (fun j => by
-      split
-      · rename_i h
-        have h1 := Int32.le_toInt ((flatT x)[(⟨j, h⟩ : Fin nI)])
-        have h2 := Int32.toInt_lt ((flatT x)[(⟨j, h⟩ : Fin nI)])
-        constructor <;> dsimp only <;> omega
-      · constructor <;> decide)
+  .ints (.host (.i32 x.data)) sh.toList ⟨-2147483648, 2147483647⟩ (IntStore.Lemmas.get_i32_mem x.data)
     (by constructor <;> decide)
 
 /-- A host tensor of 64-bit integers as a buffer of integers (no copy). -/
 def AnyBuf.ofInt64 {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (x : Tensor Int64 I) : AnyBuf R .int :=
-  .ints nI sh.toList (fun j => if h : j < nI then ((flatT x)[(⟨j, h⟩ : Fin nI)]).toInt else 0) (.i64 x.data)
-    ⟨-9223372036854775808, 9223372036854775807⟩
-    (fun j => by
-      split
-      · rename_i h
-        have h1 := Int64.le_toInt ((flatT x)[(⟨j, h⟩ : Fin nI)])
-        have h2 := Int64.toInt_lt ((flatT x)[(⟨j, h⟩ : Fin nI)])
-        constructor <;> dsimp only <;> omega
-      · constructor <;> decide)
-    (by constructor <;> decide)
+  .ints (.host (.i64 x.data)) sh.toList ⟨-9223372036854775808, 9223372036854775807⟩
+    (IntStore.Lemmas.get_i64_mem x.data) (by constructor <;> decide)
 
-/-- A host tensor of unsigned 32-bit integers as a buffer of `u32`. -/
+/-- A host tensor of unsigned 32-bit integers as a buffer of `u32` (no copy). -/
 def AnyBuf.ofUInt32 {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (x : Tensor UInt32 I) : AnyBuf R (.uint false) :=
-  .u32s nI sh.toList (fun j => if h : j < nI then (flatT x)[(⟨j, h⟩ : Fin nI)] else 0) (.u32 x.data)
+  .u32s (.host (.u32 x.data)) sh.toList rfl
 
-/-- A host tensor of unsigned 64-bit integers as a buffer of `u64`. -/
+/-- A host tensor of unsigned 64-bit integers as a buffer of `u64` (no copy). -/
 def AnyBuf.ofUInt64 {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (x : Tensor UInt64 I) : AnyBuf R (.uint true) :=
-  .u64s nI sh.toList (fun j => if h : j < nI then (flatT x)[(⟨j, h⟩ : Fin nI)] else 0) (.u64 x.data)
+  .u64s (.host (.u64 x.data)) sh.toList rfl
+
+/-- Proof obligation of `AnyBuf.ofIndexArray?`: the 32-bit words of an index array whose entries are below
+`2 ^ 31` are below `2 ^ 31`. -/
+theorem IntStore.Lemmas.get_toBuffer32_mem {n : Nat} (x : IndexArray n) (h : x.Bounded (2 ^ 31)) (j : Nat) :
+    0 ≤ (IntStore.host (.u32 (x.toBuffer UInt32 h))).get j ∧
+      (IntStore.host (.u32 (x.toBuffer UInt32 h))).get j ≤ 2 ^ 31 - 1 := by
+  show 0 ≤ (if hj : j < (x.toBuffer UInt32 h).size then (((x.toBuffer UInt32 h).get j hj).toNat : Int) else 0) ∧
+    (if hj : j < (x.toBuffer UInt32 h).size then (((x.toBuffer UInt32 h).get j hj).toNat : Int) else 0) ≤ 2 ^ 31 - 1
+  split
+  · rename_i hj
+    have hs := IndexArray.Lemmas.size_toBuffer (W := UInt32) x h
+    have e : ((x.toBuffer UInt32 h).get j hj).toNat = x[(⟨j, hs ▸ hj⟩ : Fin n)] :=
+      IndexArray.Lemmas.get_toBuffer (W := UInt32) x h ⟨j, hs ▸ hj⟩
+    have := h ⟨j, hs ▸ hj⟩
+    constructor <;> omega
+  · constructor <;> decide
+
+/-- Proof obligation of `AnyBuf.ofIndexArray?`: the 64-bit words of an index array whose entries are below
+`2 ^ 63` are below `2 ^ 63`. -/
+theorem IntStore.Lemmas.get_toBuffer64_mem {n : Nat} (x : IndexArray n) (h : x.Bounded (2 ^ 63)) (j : Nat) :
+    0 ≤ (IntStore.host (.u64 (x.toBuffer UInt64 h))).get j ∧
+      (IntStore.host (.u64 (x.toBuffer UInt64 h))).get j ≤ 2 ^ 63 - 1 := by
+  show 0 ≤ (if hj : j < (x.toBuffer UInt64 h).size then (((x.toBuffer UInt64 h).get j hj).toNat : Int) else 0) ∧
+    (if hj : j < (x.toBuffer UInt64 h).size then (((x.toBuffer UInt64 h).get j hj).toNat : Int) else 0) ≤ 2 ^ 63 - 1
+  split
+  · rename_i hj
+    have hs := IndexArray.Lemmas.size_toBuffer (W := UInt64) x h
+    have e : ((x.toBuffer UInt64 h).get j hj).toNat = x[(⟨j, hs ▸ hj⟩ : Fin n)] :=
+      IndexArray.Lemmas.get_toBuffer (W := UInt64) x h ⟨j, hs ▸ hj⟩
+    have := h ⟨j, hs ▸ hj⟩
+    constructor <;> omega
+  · constructor <;> decide
 
 /-- **An index array as a buffer of integers**, its entries unchanged and the extents `[n]`: unsigned 32-bit
 words when every entry is below `2 ^ 31`, else unsigned 64-bit words when every entry is below `2 ^ 63`, and
 `none` otherwise (no machine word of a backend holds the entry). No copy when the storage of the array has words
 of that width (`IndexArray.toBuffer`); the range of the buffer is `0 … 2 ^ 31 - 1` or `0 … 2 ^ 63 - 1`. -/
 def AnyBuf.ofIndexArray? {n : Nat} (x : IndexArray n) : Option (AnyBuf R .int) :=
-  let get (j : Nat) : Int := if h : j < n then ((x[(⟨j, h⟩ : Fin n)] : Nat) : Int) else 0
   if h32 : x.Bounded (2 ^ 31) then
-    some (.ints n [n] get (.u32 (x.toBuffer UInt32 h32)) ⟨0, 2 ^ 31 - 1⟩
-      (fun j => by
-        show 0 ≤ get j ∧ get j ≤ 2 ^ 31 - 1
-        simp only [get]
-        split
-        · rename_i h; have := h32 ⟨j, h⟩; omega
-        · omega)
-      (by constructor <;> decide))
+    some (.ints (.host (.u32 (x.toBuffer UInt32 h32))) [n] ⟨0, 2 ^ 31 - 1⟩
+      (IntStore.Lemmas.get_toBuffer32_mem x h32) (by constructor <;> decide))
   else if h64 : x.Bounded (2 ^ 63) then
-    some (.ints n [n] get (.u64 (x.toBuffer UInt64 h64)) ⟨0, 2 ^ 63 - 1⟩
-      (fun j => by
-        show 0 ≤ get j ∧ get j ≤ 2 ^ 63 - 1
-        simp only [get]
-        split
-        · rename_i h; have := h64 ⟨j, h⟩; omega
-        · omega)
-      (by constructor <;> decide))
+    some (.ints (.host (.u64 (x.toBuffer UInt64 h64))) [n] ⟨0, 2 ^ 63 - 1⟩
+      (IntStore.Lemmas.get_toBuffer64_mem x h64) (by constructor <;> decide))
   else none
 
 namespace AnyBuf
@@ -166,29 +263,29 @@ namespace AnyBuf
 def size : {τ : Ty} → AnyBuf R τ → Nat
   | _, @scalar _ _ _ _ _ _ m _ _ => m
   | _, @array _ _ _ _ _ _ m _ _ _ _ => m
-  | _, .ints m _ _ _ _ _ _ => m
-  | _, .u32s m _ _ _ => m
-  | _, .u64s m _ _ _ => m
+  | _, .ints st _ _ _ _ => st.size
+  | _, .u32s st _ _ => st.size
+  | _, .u64s st _ _ => st.size
 
 /-- The extents of the axes. -/
 def dims : {τ : Ty} → AnyBuf R τ → List Nat
   | _, .scalar d _ => d
   | _, .array d _ => d
-  | _, .ints _ d _ _ _ _ _ => d
-  | _, .u32s _ d _ _ => d
-  | _, .u64s _ d _ _ => d
+  | _, .ints _ d _ _ _ => d
+  | _, .u32s _ d _ => d
+  | _, .u64s _ d _ => d
 
 /-- For a buffer of integers: the storage of its elements. -/
 def store? : {τ : Ty} → AnyBuf R τ → Option IntStore
   | _, .scalar _ _ => none
   | _, .array _ _ => none
-  | _, .ints _ _ _ st _ _ _ => some st
-  | _, .u32s _ _ _ st => some st
-  | _, .u64s _ _ _ st => some st
+  | _, .ints st _ _ _ _ => some st
+  | _, .u32s st _ _ => some st
+  | _, .u64s st _ _ => some st
 
 /-- For a buffer of `int`: a range that holds every element. -/
 def erange : {τ : Ty} → AnyBuf R τ → Option Range.Itv
-  | _, .ints _ _ _ _ r _ _ => some r
+  | _, .ints _ _ r _ _ => some r
   | _, _ => none
 
 /-- The storage of a buffer of reals or of small arrays, for a backend. -/
@@ -203,9 +300,9 @@ def view : {τ : Ty} → AnyBuf R τ → BufView R τ
     { size := m, get := fun j => if h : j < m then x[(⟨j, h⟩ : Fin m)] else 0, dims := (d) }
   | _, @array _ _ _ _ _ _ m _ _ d x =>
     { size := m, get := fun j => if h : j < m then x[(⟨j, h⟩ : Fin m)] else 0, dims := (d) }
-  | _, .ints m d g _ _ _ _ => { size := m, get := g, dims := (d) }
-  | _, .u32s m d g _ => { size := m, get := g, dims := (d) }
-  | _, .u64s m d g _ => { size := m, get := g, dims := (d) }
+  | _, .ints st d _ _ _ => { size := st.size, get := st.get, dims := (d) }
+  | _, .u32s st d _ => { size := st.size, get := fun j => UInt32.ofNat (st.get j).toNat, dims := (d) }
+  | _, .u64s st d _ => { size := st.size, get := fun j => UInt64.ofNat (st.get j).toNat, dims := (d) }
 
 /-- The entry at the position `p` of a buffer of integers, zero beyond its length: what a kernel reads at `p`.
 The specification side of a kernel that reads index arrays (`Rel.table`) takes its arrays in this form. -/
@@ -217,9 +314,9 @@ range of the storage type: with `rowptr` known to lie in `[0, nnz]`, a loop over
 fits 32-bit integers. The proof is given once, where the data is made; nothing is checked at a launch. -/
 def withRange (b : AnyBuf R .int) (lo hi : Int) (h : ∀ j, lo ≤ b.view.get j ∧ b.view.get j ≤ hi) : AnyBuf R .int :=
   match b, h with
-  | .ints m d g st _ _ _, h =>
-    .ints m d g st ⟨min lo 0, max hi 0⟩ (fun j => ⟨by have : lo ≤ g j := (h j).1; dsimp only; omega,
-      by have : g j ≤ hi := (h j).2; dsimp only; omega⟩) ⟨by dsimp only; omega, by dsimp only; omega⟩
+  | .ints st d _ _ _, h =>
+    .ints st d ⟨min lo 0, max hi 0⟩ (fun j => ⟨by have : lo ≤ st.get j := (h j).1; dsimp only; omega,
+      by have : st.get j ≤ hi := (h j).2; dsimp only; omega⟩) ⟨by dsimp only; omega, by dsimp only; omega⟩
 
 /-- What `Nat.all` checks. -/
 theorem _root_.NumLean.KernelLang.Lemmas.natAll_apply : ∀ {n : Nat} {f : (i : Nat) → i < n → Bool}, Nat.all n f = true →
@@ -231,6 +328,20 @@ theorem _root_.NumLean.KernelLang.Lemmas.natAll_apply : ∀ {n : Nat} {f : (i : 
     · subst e; exact h.2
     · exact Lemmas.natAll_apply h.1 j (by omega)
 
+/-- Proof obligation of `AnyBuf.ofInt32In?`: the integers stored by a host tensor of 32-bit integers are its
+entries. -/
+theorem IntStore.Lemmas.get_i32_tensor {I : Type} {nI : Nat} [IndexType I nI] (x : Tensor Int32 I) (j : Nat) :
+    (IntStore.host (.i32 x.data)).get j = if hj : j < nI then ((flatT x)[(⟨j, hj⟩ : Fin nI)]).toInt else 0 := by
+  show (if h : j < x.data.size then (x.data.get j h).toInt else 0) = _
+  have hs : x.data.size = nI * 1 := x.size_data
+  by_cases hj : j < nI
+  · have hj' : j < x.data.size := by omega
+    simp only [hj, hj', ↓reduceDIte]
+    rw [Tensor.Lemmas.getElem_eq_get_data (flatT x) ⟨j, hj⟩ hj']
+    rfl
+  · have hj' : ¬ j < x.data.size := by omega
+    simp only [hj, hj', ↓reduceDIte]
+
 /-- A host tensor of 32-bit integers as a buffer of integers whose elements are **checked** to lie in `[lo, hi]`:
 one pass over the data, where it is made. `none` if an element is outside. The launches then work with that range
 (see `withRange`), with no further check. -/
@@ -239,8 +350,8 @@ def ofInt32In? {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] 
   if h : Nat.all nI (fun j hj => decide (lo ≤ ((flatT x)[(⟨j, hj⟩ : Fin nI)]).toInt
       ∧ ((flatT x)[(⟨j, hj⟩ : Fin nI)]).toInt ≤ hi)) = true then
     some ((AnyBuf.ofInt32 (R := R) x).withRange (min lo 0) (max hi 0) (fun j => by
-      show min lo 0 ≤ (if hj : j < nI then ((flatT x)[(⟨j, hj⟩ : Fin nI)]).toInt else 0)
-        ∧ (if hj : j < nI then ((flatT x)[(⟨j, hj⟩ : Fin nI)]).toInt else 0) ≤ max hi 0
+      show min lo 0 ≤ (IntStore.host (.i32 x.data)).get j ∧ (IntStore.host (.i32 x.data)).get j ≤ max hi 0
+      rw [IntStore.Lemmas.get_i32_tensor]
       split
       · rename_i hj
         have := of_decide_eq_true (Lemmas.natAll_apply h j hj)

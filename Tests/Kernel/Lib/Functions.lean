@@ -11,7 +11,8 @@ public import Tests.Kernel.IR.Matrices
 
 Two functions that the kernel language does not have, defined here, in user code, and called from a kernel:
 
-* `floorP`, a **primitive**: its meaning is `ROps.floor` and the backend prints `floor`;
+* `floorP`, a **primitive**: its meaning is `ROps.floor`. It is not one of the library's (`LibOp`), so no backend
+  prints it: a kernel that calls it runs the semantics;
 * `traceF`, a **library function** with a static parameter (the size `n`): its specification is NumLean's
   `SmallTensor.trace`, its implementation is IR built for that `n`, and `correct` is the proof that they agree,
   for every `n` and every model.
@@ -30,10 +31,9 @@ namespace NumLean.Tests.KernelLang.Functions
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang
 
-/-- `floor`, as a primitive of the backend. -/
+/-- `floor`, as a primitive made by a user (no backend prints it). -/
 def floorP : Prim [.real] .real where
   name := "floor"
-  tag := "floor"
   spec xs := ROps.floor xs.1
 
 /-- The trace of an `n x n` matrix, for every `n`: the specification is NumLean's, the implementation is written
@@ -93,12 +93,11 @@ kernel_fn traceRayleigh {n : Nat} (A : real[n, n]) (v : real[n]) : real where
     simp only [Stmt.eval, KFun.correct, Expr.eval, Env.set, Env.get, Vars.vals, RBin.eval]
     rfl
 
-/-- The maximum of two integers, as a primitive of the backend (`max`), **with its range rule**: the result lies
+/-- The maximum of two integers, as a primitive (not of the library: no backend prints it), **with its range rule**: the result lies
 between the maxima of the lower and of the upper bounds. The rule is what lets the integer analysis keep a launch
 that uses the result on machine integers; `range_sound` is its proof. -/
 def imaxP : Prim [.int, .int] .int where
   name := "imax"
-  tag := "max"
   spec xs := if xs.1 < xs.2.1 then xs.2.1 else xs.1
   range rs :=
     match rs ⟨0, by decide⟩, rs ⟨1, by decide⟩ with

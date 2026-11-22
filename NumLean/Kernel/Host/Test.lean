@@ -124,9 +124,9 @@ def Plan.of (k : Kernel) : Plan where
 def storeOK : {τ : Ty} → AnyBuf R τ → Bool
   | _, .scalar _ _ => true
   | _, .array _ _ => true
-  | _, .ints _ _ _ (.i32 _) _ _ _ => true
-  | _, .u32s _ _ _ (.u32 _) => true
-  | _, .u64s _ _ _ (.u64 _) => true
+  | _, .ints (.host (.i32 _)) _ _ _ _ => true
+  | _, .u32s (.host (.u32 _)) _ _ => true
+  | _, .u64s (.host (.u64 _)) _ _ => true
   | _, _ => false
 
 /-- **Every input is stored on the host as the text of a compiled kernel reads it.** -/
@@ -152,13 +152,13 @@ numbers of a launch. The test of a launch computes the same values (`Host.Lemmas
 /-- The magnitude that bounds the elements of a buffer of `int`, from its proved range (`0` for a buffer of
 another type): an entry of `Ins.emags`. -/
 def bufMag : {τ : Ty} → AnyBuf R τ → Nat
-  | _, .ints _ _ _ _ r _ _ => r.mag
+  | _, .ints _ _ r _ _ => r.mag
   | _, _ => 0
 
 /-- The proved range of a buffer of `int` has no negative number (`false` for a buffer of another type): an
 entry of `Ins.enonneg`. -/
 def bufNonneg : {τ : Ty} → AnyBuf R τ → Bool
-  | _, .ints _ _ _ _ r _ _ => decide (0 ≤ r.lo)
+  | _, .ints _ _ r _ _ => decide (0 ≤ r.lo)
   | _, _ => false
 
 /-- The number of elements of the input buffer `b` (`0` when there is none). -/

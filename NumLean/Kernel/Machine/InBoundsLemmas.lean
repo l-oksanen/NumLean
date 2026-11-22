@@ -196,10 +196,10 @@ theorem Ins.Lemmas.read_nonneg_of_enonneg : {Γ : List Ty} → (ins : Ins R Γ) 
   | _ :: Γ, ins, .here, x => by
     obtain ⟨buf, rest⟩ := ins
     cases buf with
-    | ints m d get st r mem zero =>
+    | ints st d r mem zero =>
       intro h
       have hr : 0 ≤ r.lo := by simpa [Ins.enonneg, Ins.eranges, AnyBuf.erange, Var.idx] using h
-      show (0 : Int) ≤ (if 0 ≤ x ∧ x.toNat < m then get x.toNat else (0 : Int))
+      show (0 : Int) ≤ (if 0 ≤ x ∧ x.toNat < st.size then st.get x.toNat else (0 : Int))
       have := mem x.toNat
       split <;> omega
   | _ :: Γ, ins, .there b, x => by

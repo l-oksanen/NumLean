@@ -161,13 +161,6 @@ def Cmp.evalInt : Cmp → Int → Int → Bool
   | .eq, a, b => a == b
   | .ne, a, b => a != b
 
-/-- The natural literal `n` in the model: `0` and `1` are the model's `0` and `1` (so they are the `0` and `1` of
-NumLean's definitions in every model, by definition), the others are the casts `(n : R)`. -/
-def litNatVal : Nat → R
-  | 0 => 0
-  | 1 => 1
-  | n + 2 => ((n + 2 : Nat) : R)
-
 /-- The decimal literal in the model. -/
 def litSciVal (m : Nat) (s : Bool) (e : Nat) : R := OfScientific.ofScientific m s e
 

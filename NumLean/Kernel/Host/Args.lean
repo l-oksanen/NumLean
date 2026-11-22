@@ -39,25 +39,25 @@ def AnyBuf.hostReal (d : Rs) : {τ : Ty} → AnyBuf R τ → Rs
 
 /-- The host storage of a buffer of integers, when it is of 32-bit signed integers; else an empty one. -/
 def IntStore.hostI32 : IntStore → Buffer Int32
-  | .i32 b => b
+  | .host (.i32 b) => b
   | _ => default
 
 /-- The host storage of a buffer of integers, when it is of 32-bit unsigned integers; else an empty one. -/
 def IntStore.hostU32 : IntStore → Buffer UInt32
-  | .u32 b => b
+  | .host (.u32 b) => b
   | _ => default
 
 /-- The host storage of a buffer of integers, when it is of 64-bit unsigned integers; else an empty one. -/
 def IntStore.hostU64 : IntStore → Buffer UInt64
-  | .u64 b => b
+  | .host (.u64 b) => b
   | _ => default
 
 /-- The storage of a buffer of integers, through `f`; `d` for a buffer of reals. A match on the buffer, so
 that nothing is allocated. -/
 def AnyBuf.hostStore (f : IntStore → α) (d : α) : {τ : Ty} → AnyBuf R τ → α
-  | _, .ints _ _ _ st _ _ _ => f st
-  | _, .u32s _ _ _ st => f st
-  | _, .u64s _ _ _ st => f st
+  | _, .ints st _ _ _ _ => f st
+  | _, .u32s st _ _ => f st
+  | _, .u64s st _ _ => f st
   | _, _ => d
 
 namespace Host

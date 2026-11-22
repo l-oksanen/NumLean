@@ -9,7 +9,8 @@ public import NumLean.Kernel.IR.KFun
 integers, with a machine width chosen per launch), their width is part of the type and their arithmetic wraps, on
 the host and on the device alike: hashes, random number generators and bit manipulation are written with them.
 
-Every operation is a **primitive** (`Prim`): its meaning is the Lean operation and its tag is the C expression.
+Every operation is a **primitive** of the library (`Prim` with `lib`, a `LibOp`): its meaning is the Lean operation
+and its text (`LibOp.tag`) is the C expression.
 The tags make the C operations total where C leaves them undefined, so that they agree with Lean's:
 
 * `/` and `%` by zero give `0` and the dividend (`UInt32`'s `x / 0 = 0`, `x % 0 = x`);
@@ -31,63 +32,59 @@ namespace NumLean.KernelLang
 open NumLean.Tensor
 
 /-- A binary operation on both widths. -/
-def ubin (name tag32 tag64 : String) (f32 : UInt32 → UInt32 → UInt32) (f64 : UInt64 → UInt64 → UInt64) :
-    (b : Bool) → Prim [.uint b, .uint b] (.uint b)
-  | false => { name := name, tag := tag32, spec := fun xs => f32 xs.1 xs.2.1 }
-  | true => { name := name, tag := tag64, spec := fun xs => f64 xs.1 xs.2.1 }
+def ubin (name : String) (op : UBin) : (b : Bool) → Prim [.uint b, .uint b] (.uint b)
+  | false => { name := name, spec := fun xs => op.eval32 xs.1 xs.2.1, lib := some (.ubin op false) }
+  | true => { name := name, spec := fun xs => op.eval64 xs.1 xs.2.1, lib := some (.ubin op true) }
 
 /-- A comparison on both widths. -/
-def ucmp (name tag : String) (f32 : UInt32 → UInt32 → Bool) (f64 : UInt64 → UInt64 → Bool) :
-    (b : Bool) → Prim [.uint b, .uint b] .bool
-  | false => { name := name, tag := tag, spec := fun xs => f32 xs.1 xs.2.1 }
-  | true => { name := name, tag := tag, spec := fun xs => f64 xs.1 xs.2.1 }
+def ucmp (name : String) (op : UCmp) : (b : Bool) → Prim [.uint b, .uint b] .bool
+  | false => { name := name, spec := fun xs => op.eval32 xs.1 xs.2.1, lib := some (.ucmp op false) }
+  | true => { name := name, spec := fun xs => op.eval64 xs.1 xs.2.1, lib := some (.ucmp op true) }
 
 namespace Lib
 
 /-- `a + b` modulo the width. -/
-def uadd {b : Bool} := ubin "uadd" "({0} + {1})" "({0} + {1})" (· + ·) (· + ·) b
+def uadd {b : Bool} := ubin "uadd" .add b
 /-- `a - b` modulo the width. -/
-def usub {b : Bool} := ubin "usub" "({0} - {1})" "({0} - {1})" (· - ·) (· - ·) b
+def usub {b : Bool} := ubin "usub" .sub b
 /-- `a * b` modulo the width. -/
-def umul {b : Bool} := ubin "umul" "({0} * {1})" "({0} * {1})" (· * ·) (· * ·) b
+def umul {b : Bool} := ubin "umul" .mul b
 /-- `a / b`, and `0` when `b = 0`. -/
-def udiv {b : Bool} :=
-  ubin "udiv" "(({1}) == 0 ? ({1}) : ({0}) / ({1}))" "(({1}) == 0 ? ({1}) : ({0}) / ({1}))" (· / ·) (· / ·) b
+def udiv {b : Bool} := ubin "udiv" .div b
 /-- `a % b`, and `a` when `b = 0`. -/
-def umod {b : Bool} :=
-  ubin "umod" "(({1}) == 0 ? ({0}) : ({0}) % ({1}))" "(({1}) == 0 ? ({0}) : ({0}) % ({1}))" (· % ·) (· % ·) b
+def umod {b : Bool} := ubin "umod" .mod b
 /-- Bitwise and. -/
-def uand {b : Bool} := ubin "uand" "({0} & {1})" "({0} & {1})" (· &&& ·) (· &&& ·) b
+def uand {b : Bool} := ubin "uand" .and b
 /-- Bitwise or. -/
-def uor {b : Bool} := ubin "uor" "({0} | {1})" "({0} | {1})" (· ||| ·) (· ||| ·) b
+def uor {b : Bool} := ubin "uor" .or b
 /-- Bitwise exclusive or. -/
-def uxor {b : Bool} := ubin "uxor" "({0} ^ {1})" "({0} ^ {1})" (· ^^^ ·) (· ^^^ ·) b
+def uxor {b : Bool} := ubin "uxor" .xor b
 /-- Shift left by `b` modulo the width. -/
-def ushl {b : Bool} := ubin "ushl" "({0} << (({1}) & 31u))" "({0} << (({1}) & 63ul))" (· <<< ·) (· <<< ·) b
+def ushl {b : Bool} := ubin "ushl" .shl b
 /-- Shift right by `b` modulo the width. -/
-def ushr {b : Bool} := ubin "ushr" "({0} >> (({1}) & 31u))" "({0} >> (({1}) & 63ul))" (· >>> ·) (· >>> ·) b
+def ushr {b : Bool} := ubin "ushr" .shr b
 
-def ult {b : Bool} := ucmp "ult" "({0} < {1})" (fun x y => decide (x < y)) (fun x y => decide (x < y)) b
-def ule {b : Bool} := ucmp "ule" "({0} <= {1})" (fun x y => decide (x ≤ y)) (fun x y => decide (x ≤ y)) b
-def ueq {b : Bool} := ucmp "ueq" "({0} == {1})" (fun x y => x == y) (fun x y => x == y) b
-def une {b : Bool} := ucmp "une" "({0} != {1})" (fun x y => x != y) (fun x y => x != y) b
+def ult {b : Bool} := ucmp "ult" .lt b
+def ule {b : Bool} := ucmp "ule" .le b
+def ueq {b : Bool} := ucmp "ueq" .eq b
+def une {b : Bool} := ucmp "une" .ne b
 
 /-- `u32(i)`: the integer modulo `2^32`. -/
 def u32 : Prim [.int] (.uint false) where
   name := "u32"
-  tag := "((uint)({0}))"
+  lib := some .u32
   spec xs := UInt32.ofNat ((xs.1 : Int) % 4294967296).toNat
 
 /-- `u64(i)`: the integer modulo `2^64`. -/
 def u64 : Prim [.int] (.uint true) where
   name := "u64"
-  tag := "((ulong)({0}))"
+  lib := some .u64
   spec xs := UInt64.ofNat ((xs.1 : Int) % 18446744073709551616).toNat
 
 /-- `int(u)`: the value as an integer. Its range is `[0, 2^32)` or `[0, 2^64)`. -/
 def int : {b : Bool} → Prim [.uint b] .int
   | false =>
-    { name := "int", tag := "((I)({0}))"
+    { name := "int", lib := some (.toInt false)
       spec := fun xs => ((xs.1 : UInt32).toNat : Int)
       range := fun _ => some ⟨0, 4294967295⟩
       range_sound := by
@@ -96,7 +93,7 @@ def int : {b : Bool} → Prim [.uint b] .int
         exact ⟨by show (0 : Int) ≤ ((v ⟨0, _⟩ : UInt32).toNat : Int); omega,
           by show (((v ⟨0, _⟩ : UInt32).toNat : Nat) : Int) ≤ 4294967295; omega⟩ }
   | true =>
-    { name := "int", tag := "((I)({0}))"
+    { name := "int", lib := some (.toInt true)
       spec := fun xs => ((xs.1 : UInt64).toNat : Int)
       range := fun _ => some ⟨0, 18446744073709551615⟩
       range_sound := by
@@ -107,19 +104,19 @@ def int : {b : Bool} → Prim [.uint b] .int
 
 /-- `ureal(u)`: the value as a real (rounded, on floats). -/
 def ureal : {b : Bool} → Prim [.uint b] .real
-  | false => { name := "ureal", tag := "((T)({0}))", spec := fun xs => litNatVal (xs.1 : UInt32).toNat }
-  | true => { name := "ureal", tag := "((T)({0}))", spec := fun xs => litNatVal (xs.1 : UInt64).toNat }
+  | false => { name := "ureal", spec := fun xs => litNatVal (xs.1 : UInt32).toNat, lib := some (.ureal false) }
+  | true => { name := "ureal", spec := fun xs => litNatVal (xs.1 : UInt64).toNat, lib := some (.ureal true) }
 
 /-- `widen(u)`: a `u32` as a `u64`. -/
 def widen : Prim [.uint false] (.uint true) where
   name := "widen"
-  tag := "((ulong)({0}))"
+  lib := some .widen
   spec xs := (xs.1 : UInt32).toUInt64
 
 /-- `narrow(u)`: a `u64` modulo `2^32`. -/
 def narrow : Prim [.uint true] (.uint false) where
   name := "narrow"
-  tag := "((uint)({0}))"
+  lib := some .narrow
   spec xs := (xs.1 : UInt64).toUInt32
 
 end Lib

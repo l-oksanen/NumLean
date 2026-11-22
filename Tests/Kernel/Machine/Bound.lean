@@ -103,7 +103,6 @@ def storeAt (e : Expr (wsig { params := [.int], bufs := [], outs := [.real] } []
 `Lib/`). -/
 def imaxF : Prim [.int, .int] .int where
   name := "imax"
-  tag := "imax"
   spec xs := if xs.1 < xs.2.1 then xs.2.1 else xs.1
   range rs :=
     match rs ⟨0, by decide⟩, rs ⟨1, by decide⟩ with

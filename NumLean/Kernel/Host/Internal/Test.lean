@@ -24,26 +24,26 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 theorem Internal.view_size : {τ : Ty} → (b : AnyBuf R τ) → b.view.size = b.size
   | _, .scalar _ _ => rfl
   | _, .array _ _ => rfl
-  | _, .ints _ _ _ _ _ _ _ => rfl
-  | _, .u32s _ _ _ _ => rfl
-  | _, .u64s _ _ _ _ => rfl
+  | _, .ints .. => rfl
+  | _, .u32s .. => rfl
+  | _, .u64s .. => rfl
 
 /-- The view of a buffer has its extents. -/
 theorem Internal.view_dims : {τ : Ty} → (b : AnyBuf R τ) → b.view.dims = b.dims
   | _, .scalar _ _ => rfl
   | _, .array _ _ => rfl
-  | _, .ints _ _ _ _ _ _ _ => rfl
-  | _, .u32s _ _ _ _ => rfl
-  | _, .u64s _ _ _ _ => rfl
+  | _, .ints .. => rfl
+  | _, .u32s .. => rfl
+  | _, .u64s .. => rfl
 
 omit [ROps R] in
 /-- `bufMag` is the magnitude of the proved range. -/
 theorem Internal.bufMag_eq : {τ : Ty} → (b : AnyBuf R τ) → (b.erange.map Range.Itv.mag).getD 0 = bufMag b
   | _, .scalar _ _ => rfl
   | _, .array _ _ => rfl
-  | _, .ints _ _ _ _ _ _ _ => rfl
-  | _, .u32s _ _ _ _ => rfl
-  | _, .u64s _ _ _ _ => rfl
+  | _, .ints .. => rfl
+  | _, .u32s .. => rfl
+  | _, .u64s .. => rfl
 
 omit [ROps R] in
 /-- `bufNonneg` is the sign of the proved range. -/
@@ -51,9 +51,9 @@ theorem Internal.bufNonneg_eq : {τ : Ty} → (b : AnyBuf R τ) →
     (b.erange.map fun r => decide (0 ≤ r.lo)).getD false = bufNonneg b
   | _, .scalar _ _ => rfl
   | _, .array _ _ => rfl
-  | _, .ints _ _ _ _ _ _ _ => rfl
-  | _, .u32s _ _ _ _ => rfl
-  | _, .u64s _ _ _ _ => rfl
+  | _, .ints .. => rfl
+  | _, .u32s .. => rfl
+  | _, .u64s .. => rfl
 
 /-- `insSize` is the size of the view. -/
 theorem Internal.insSize_eq : (Γ : List Ty) → (ins : Ins R Γ) → (b : Nat) →

@@ -165,8 +165,8 @@ theorem Ins.Lemmas.natAbs_read_le_emags : {Γ : List Ty} → (ins : Ins R Γ) �
   | _ :: Γ, ins, .here, x => by
     obtain ⟨buf, rest⟩ := ins
     cases buf with
-    | ints m d get st r mem zero =>
-      show ((if 0 ≤ x ∧ x.toNat < m then get x.toNat else (0 : Int)) : Int).natAbs ≤ max r.lo.natAbs r.hi.natAbs
+    | ints st d r mem zero =>
+      show ((if 0 ≤ x ∧ x.toNat < st.size then st.get x.toNat else (0 : Int)) : Int).natAbs ≤ max r.lo.natAbs r.hi.natAbs
       have := mem x.toNat
       split <;> omega
   | _ :: Γ, ins, .there b, x => by
@@ -179,11 +179,11 @@ theorem Ins.Lemmas.read_mem_eranges : {Γ : List Ty} → (ins : Ins R Γ) → (b
   | _ :: Γ, ins, .here, i, hi, x => by
     obtain ⟨buf, rest⟩ := ins
     cases buf with
-    | ints m d get st r mem zero =>
+    | ints st d r mem zero =>
       have hi' : some r = some i := hi
       simp only [Option.some.injEq] at hi'
       subst hi'
-      show Range.Itv.Mem ((if 0 ≤ x ∧ x.toNat < m then get x.toNat else (0 : Int)) : Int) r
+      show Range.Itv.Mem ((if 0 ≤ x ∧ x.toNat < st.size then st.get x.toNat else (0 : Int)) : Int) r
       split
       · exact mem x.toNat
       · exact zero

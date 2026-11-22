@@ -48,8 +48,14 @@ semantics (`Host.Compiled.Lemmas.run_eq`, …, `Host/CompiledLemmas.lean`) is th
 `store`; and that the C runs only for a launch that passed the tests is `Host.Lemmas.test_sound`
 (`Host/TestLemmas.lean`) with the law `plan_eq` of a compiled kernel.
 
-A value of `Host.Compiled R` is to be made by `@[kernel_extern]` only: the fields `call32`, `call64` and `wide`
-are opaque functions for the logic, and the assumption is about the ones the attribute generates.
+A value of `Host.Compiled R` is made by `@[kernel_extern]`: the fields `call32`, `call64` and `wide` are opaque
+functions for the logic, and the assumption is about the ones the attribute generates. **No other value can be
+made in safe Lean**: the field `cert` is a `Host.Cert k R call32 call64 wide`, an opaque type without a
+constructor, indexed by the kernel and the calls, of which only an `@[extern]`, `@[implemented_by]` or `unsafe`
+declaration has a value; the attribute declares one such `extern` per compiled kernel, for its calls. The belief
+that remains: **every `Host.Cert` is made by `@[kernel_extern]`**, i.e. a program that declares no `@[extern]`,
+`@[implemented_by]` or `unsafe` constant of the type `Host.Cert` of its own has no `Host.Compiled` but the
+attribute's (`Tests/Kernel/Host/Forged.lean`).
 
 Proof obligation kept here: `Host.Compiled.Lemmas.zeroT_eq_zeroFill` (`@[csimp]`: the tensor of zeros of a
 fresh output is one fill).
@@ -89,9 +95,29 @@ structure Wide (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r 
   /-- The C with 64-bit integers, compiled for the target. -/
   call64 : Call k R
 
+/-- **The certificate that calls are compiled code**: an opaque type, indexed by the kernel `k` and by the calls
+`call32`, `call64` and `wide` themselves. It has no constructor and no function of NumLean returns one, so safe Lean
+code has no value of it: a value exists only where trusted code makes one, an `@[extern]`, `@[implemented_by]` or
+`unsafe` declaration. `@[kernel_extern]` makes one per compiled kernel (`B.cert<p>`, an `extern` whose C returns a
+scalar), for the calls it generates from `k`. Because the type is indexed by the calls and the kernel, a
+certificate for one kernel's C is no certificate for other functions or another kernel. -/
+opaque CertPointed (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] (call32 call64 : Call k R) (wide : Option (Wide k R)) : NonemptyType
+
+/-- The certificate that `call32`, `call64` and `wide` are the compiled code of the kernel `k` (see
+`Host.CertPointed`). -/
+def Cert (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] (call32 call64 : Call k R) (wide : Option (Wide k R)) : Type :=
+  (CertPointed k R call32 call64 wide).type
+
+instance (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] (call32 call64 : Call k R) (wide : Option (Wide k R)) :
+    Nonempty (Cert k R call32 call64 wide) :=
+  (CertPointed k R call32 call64 wide).property
+
 /-- **A kernel with its compiled code** for the host tensors of the scalar `R` (see the module documentation).
-To be made by `@[kernel_extern]` only: `Host.Compiled.store` trusts the calls to be the ones the attribute
-generates for `k`. -/
+Made by `@[kernel_extern]`: `Host.Compiled.store` trusts the calls to be the ones the attribute generates for
+`k`, and the field `cert` (a `Host.Cert`, which safe Lean cannot make) is what keeps any other value out. -/
 structure Compiled (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The kernel. -/
@@ -121,6 +147,8 @@ structure Compiled (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   call64 : Call k R
   /-- The same C compiled for a CPU with wider vectors, when the attribute was asked for it. -/
   wide : Option (Wide k R) := none
+  /-- The certificate that the calls are the compiled code of `k`, made by `@[kernel_extern]`. -/
+  cert : Cert k R call32 call64 wide
 
 /-- Printed on standard error when a launch of a compiled kernel runs the semantics instead of the C. -/
 def semanticsMessage : String :=

@@ -19,7 +19,7 @@ elements, and what is missing is only the proof. Here it is computed:
   **the least range that holds every element and zero**, found by one pass over the data. The pass is made once,
   where the buffer is made; the launches then test one inequality, as for any buffer. For indices below the size
   of the buffer they point into, the launch fits 32-bit integers when the sizes do.
-* `AnyBuf.ofRanged`: the same for any elements and storage.
+* `AnyBuf.ofRanged`: the same for any storage.
 
 A buffer with a range known beforehand needs no pass: `AnyBuf.withRange` (a proof) or `AnyBuf.ofInt32In?` (a
 check of given bounds). The integers of a 64-bit buffer with small elements also get 32-bit code this way: the
@@ -62,15 +62,17 @@ namespace AnyBuf
 variable {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- **A buffer of integers with the exact range of its elements** (and zero): the `m` elements `get j` (of the
-extents `dims`) stored in `store`, with the range found by one pass over them (`Bound.rangeOf`). -/
-def ofRanged (m : Nat) (dims : List Nat) (get : (j : Nat) → j < m → Int) (store : IntStore) : AnyBuf R .int :=
-  let r := Bound.rangeOf m get
-  .ints m dims (fun j => if h : j < m then get j h else 0) store r.1
+/-- **A buffer of integers with the exact range of its elements** (and zero): the integers of `store` (of the
+extents `dims`), with the range found by one pass over them (`Bound.rangeOf`). -/
+def ofRanged (store : IntStore) (dims : List Nat) : AnyBuf R .int :=
+  let r := Bound.rangeOf store.size fun j _ => store.get j
+  .ints store dims r.1
     (fun j => by
-      split
-      · rename_i h; exact r.2.2.2 j h
-      · exact ⟨r.2.1, r.2.2.1⟩)
+      by_cases h : j < store.size
+      · exact r.2.2.2 j h
+      · have h0 : store.get j = 0 := IntStore.Lemmas.get_of_size_le store (by omega)
+        rw [h0]
+        exact ⟨r.2.1, r.2.2.1⟩)
     ⟨r.2.1, r.2.2.1⟩
 
 /-- **A host tensor of 32-bit integers as a buffer of integers with the exact range of its elements** (and zero):
@@ -81,14 +83,14 @@ indices and the sizes allow it. Make the buffer once, where the data is made: th
 launch. -/
 def ofInt32Ranged {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (x : Tensor Int32 I) : AnyBuf R .int :=
-  ofRanged nI sh.toList (fun j h => ((flatT x)[(⟨j, h⟩ : Fin nI)]).toInt) (.i32 x.data)
+  ofRanged (.host (.i32 x.data)) sh.toList
 
 /-- **A host tensor of 64-bit integers as a buffer of integers with the exact range of its elements** (and zero):
 the buffer of `AnyBuf.ofInt64 x`, no copy, after one pass over the data. With elements below `2 ^ 31` in
 magnitude, a launch that reads them may compute with 32-bit integers. -/
 def ofInt64Ranged {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (x : Tensor Int64 I) : AnyBuf R .int :=
-  ofRanged nI sh.toList (fun j h => ((flatT x)[(⟨j, h⟩ : Fin nI)]).toInt) (.i64 x.data)
+  ofRanged (.host (.i64 x.data)) sh.toList
 
 end AnyBuf
 

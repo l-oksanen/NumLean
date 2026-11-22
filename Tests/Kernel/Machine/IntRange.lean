@@ -33,7 +33,7 @@ open NumLean NumLean.KernelLang NumLean.Tensor NumLean.Tests.KernelLang.IntBuffe
 `AnyBuf.ofInt32Ranged`. -/
 def range32 (n : Nat) (f : Nat → Int) : Int × Int :=
   match AnyBuf.ofInt32Ranged (R := Float64) (Tensor.ofFn (I := Fin n) fun i => Int32.ofInt (f i.val)) with
-  | .ints _ _ _ _ r _ _ => (r.lo, r.hi)
+  | .ints _ _ r _ _ => (r.lo, r.hi)
 
 #guard range32 5 (fun i => (i : Int) + 3) == (0, 7)
 #guard range32 5 (fun i => 3 - 2 * (i : Int)) == (-5, 3)
