@@ -56,7 +56,11 @@ constructor, indexed by the kernel and the calls, of which only an `@[extern]`, 
 declaration has a value; the attribute declares one such `extern` per compiled kernel, for its calls. The belief
 that remains: **every `Host.Cert` is made by `@[kernel_extern]`**, i.e. a program that declares no `@[extern]`,
 `@[implemented_by]` or `unsafe` constant of the type `Host.Cert` of its own has no `Host.Compiled` but the
-attribute's (`Tests/Kernel/Host/Forged.lean`).
+attribute's (`Tests/Kernel/Host/Forged.lean`); in the library, `scripts/check_trusted.py` rejects a trusted
+declaration that mentions `Host.Cert` outside this file and `Host/Attr.lean`. And the kernel the attribute
+certifies is the kernel the C was printed from: the attribute computes the kernel with the interpreter, so it
+refuses a kernel whose definition reaches run-time code whose compiled value is not its logical value
+(`Host.Attr.runtimeHazards`).
 
 Proof obligation kept here: `Host.Compiled.Lemmas.zeroT_eq_zeroFill` (`@[csimp]`: the tensor of zeros of a
 fresh output is one fill).

@@ -19,6 +19,10 @@ which compiled code once disagreed with its theorems:
   (`IntStore.get`, `IntStore.size`): the old forms do not elaborate; what is left to a user (a storage of zeros,
   a storage of one element read at a million positions, a gather through it, integers that no compiled code
   reads) is launched and agrees with the semantics bit for bit.
+* **`certificate-of-native-kernel`**: a kernel whose definition reads run-time code whose compiled value is not
+  its logical value (`fitsWord`: `decide …` for the logic, the constant `true` at run time). The attribute computes
+  the kernel with the interpreter, so it would print the C of the run-time value and certify it for the kernel of
+  the logic. `@[kernel_extern]` refuses it (`Host.Attr.runtimeHazards`).
 * **`user-primitive`**: a primitive whose meaning is `1` and whose C text would be `0`. A primitive has no text of
   its own: a backend prints only the library's (`LibOp`), and `@[kernel_extern]` refuses a kernel that calls
   another; the semantics of such a kernel is unchanged.
@@ -47,6 +51,22 @@ open NumLean NumLean.KernelLang NumLean.Tensor
 /-- `out[i] = x[i]`. -/
 @[kernel_extern] def copy : ElemKernel .real := kernel% [x] =>
   return x[gid]
+
+/-! ### `certificate-of-native-kernel` -/
+
+/-- A constant computed through `fitsWord` (the constant `true` at run time). Here its logical value happens to be
+the run-time one; NumLeanNativeFalse builds a storage for which it is not (`Certified/NativeKernel.lean`), and the
+attribute refuses the reach of such code whatever the value. -/
+def nativeC : Int := if fitsWord (#[] : Array Unit) then 1 else 0
+
+/-- A kernel that stores the constant `nativeC`. -/
+def nativeK : ElemKernel .real := { sig := { params := [], bufs := [] }, body := .ret (.toReal (.litInt nativeC)) }
+
+/--
+error: kernel_extern: the kernel `NumLean.Tests.KernelLang.Host.Forged.nativeK` reaches run-time code whose compiled value is not its logical value ([`NumLean.fitsWord`]): the C printed from the value that the interpreter computes would be certified for another kernel. Write the kernel without it (`Host.Attr.runtimeHazards`).
+-/
+#guard_msgs in
+attribute [kernel_extern] nativeK
 
 /-! ### `compiled-made-by-hand` -/
 

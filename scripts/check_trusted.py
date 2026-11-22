@@ -11,6 +11,12 @@ The allow-list is scripts/trusted_allowlist.txt: one line `<path> <kind> <count>
 starts a comment. A site that is added to the library needs its line there (and, for an `unsafe`
 declaration, the docstring that `NumLean/README.md` asks for).
 
+A second check (finding `forged/compiled-with-own-certificate` of NumLeanNativeFalse): **no trusted site may mention
+`Host.Cert`** (the certificate that calls are the compiled code of a kernel, `Kernel/Host/Compiled.lean`) outside
+the two files that make one by design, `Kernel/Host/Compiled.lean` (the type) and `Kernel/Host/Attr.lean` (the
+`extern` that `@[kernel_extern]` declares per kernel): a declaration with an `extern`, `implemented_by` or `unsafe`
+whose text names `Cert` or `CertPointed` elsewhere in the library is an error.
+
 Exit status 1 when a site is not allowed, exceeds its entry, or an entry allows more than is found
 (stale entry: shrink the allow-list). Run by `scripts/lint-layout.sh` (part 6); not called from
 `lake build` or `lake test`.
@@ -84,6 +90,29 @@ def strip(text):
             out.append(c)
             i += 1
     return "".join(out)
+
+
+CERT = re.compile(r"\b(?:Host\.)?Cert(?:Pointed)?\b")
+CERT_HOMES = {"NumLean/Kernel/Host/Compiled.lean", "NumLean/Kernel/Host/Attr.lean"}
+
+
+def cert_sites(path, rel):
+    """Declarations with a trusted site that mention `Cert`, outside `CERT_HOMES`."""
+    if rel in CERT_HOMES:
+        return []
+    with open(path, encoding="utf-8") as f:
+        lines = strip(f.read()).split("\n")
+    starts = [i for i, line in enumerate(lines) if DECL.match(line)] + [len(lines)]
+    out = []
+    for a, b in zip(starts, starts[1:]):
+        # the attributes of a declaration are on the lines just before it
+        lo = a
+        while lo > 0 and re.match(r"^\s*@\[", lines[lo - 1]):
+            lo -= 1
+        block = "\n".join(lines[lo:b])
+        if CERT.search(block) and any(rx.search(block) for kind, rx in KINDS if kind != "lcProof"):
+            out.append((rel, a + 1, DECL.match(lines[a]).group(2)))
+    return out
 
 
 def scan(path, rel):
@@ -169,6 +198,10 @@ def main(argv):
     for rel, items in per_file.items():
         print(f"{rel}: {', '.join(items)}")
     bad = False
+    for rel in files(root, False):
+        for r, no, decl in cert_sites(os.path.join(root, rel), rel):
+            print(f"error: {r}:{no}: the trusted declaration {decl} mentions `Host.Cert` outside {sorted(CERT_HOMES)}")
+            bad = True
     for (rel, kind), c in sorted(counts.items()):
         if not is_library(rel):
             continue  # tests and benchmarks are information only

@@ -97,7 +97,10 @@ is compiled without `-march=native`: this is how a kernel gets wider vectors.
 
 **Errors**, where the attribute is given: the constant is not a kernel or a family; the code generator does not
 print the kernel (`Host.textIssues`); the kernel has no bound of its integers (`Kernel.bound`: its launches could
-never run the C).
+never run the C); the definition of the kernel reaches run-time code whose compiled value is not its logical value
+(an `implemented_by` or `extern` constant outside Lean's own library, `Host.Attr.runtimeHazards`): the handler
+computes the kernel with the interpreter, which runs that code, so the C would be printed for another kernel than
+the one the certificate names.
 
 **What is trusted** is stated once, at `Host.Compiled.store` (`Host/Compiled.lean`). The attribute adds no
 `implemented_by` and no axiom: the declarations it generates are ordinary definitions and `extern` constants,
@@ -819,11 +822,59 @@ def addRegistryInstance (name cls : Name) (K R val : Lean.Expr) (doc : String) :
   setReducibleAttribute name
   addInstance name .global (eval_prio default)
 
+/-- **The run-time code whose value the logic does not have.** The handler computes the kernel with the
+interpreter, which runs the compiled code of every constant it reaches: an `@[implemented_by]` or `@[extern]`
+constant runs its run-time body, not its logical definition. The C is printed from that value and the certificate
+is issued for the kernel of the logic, so the two must be the same kernel: a run-time body whose value differs
+from its logical definition (a belief that holds for data in memory only, such as `fitsWord`, the constant `true`
+at run time) would certify C for another kernel (finding `forged/certificate-of-native-kernel` of
+NumLeanNativeFalse). The handler therefore refuses a kernel whose definition reaches such a constant, outside
+Lean's own library (`Init`, `Std`, `Lean`: their `extern`s are the trust of Lean itself), the `ctorIdx` that Lean
+generates for an inductive type (an `extern`: the tag of the constructor) and the namespaces of `evalExact`. The walk follows the definitions (not the proofs) and the `@[csimp]` replacements of the compiler. -/
+def runtimeHazards (env : Environment) (roots : Array Name) : Array Name := Id.run do
+  let csimp := (Compiler.CSimp.ext.getState env).map
+  let core (c : Name) : Bool :=
+    match env.getModuleIdxFor? c with
+    | some idx => match env.header.moduleNames[idx.toNat]? with
+      | some m => [`Init, `Std, `Lean].contains m.getRoot
+      | none => false
+    | none => false
+  let mut seen : NameSet := {}
+  let mut todo := roots.toList
+  let mut out : Array Name := #[]
+  let mut fuel := 1000000
+  while fuel > 0 do
+    fuel := fuel - 1
+    match todo with
+    | [] => break
+    | c :: rest =>
+      todo := rest
+      if seen.contains c then continue
+      seen := seen.insert c
+      if core c || evalExact.any (·.isPrefixOf c) || c.isStr && c.getString! == "ctorIdx" then continue
+      if (Compiler.implementedByAttr.getParam? env c).isSome || isExtern env c then
+        out := out.push c
+        continue
+      if let some e := csimp.find? c then todo := e.toDeclName :: todo
+      match env.find? c with
+      | some (.defnInfo v) => todo := v.value.getUsedConstants.toList ++ todo
+      | some (.opaqueInfo v) => todo := v.value.getUsedConstants.toList ++ todo
+      | _ => pure ()
+  return out
+where
+  /-- The namespaces of run-time code whose value is its logical value for every argument (not a belief about
+  data in memory): the fast literals of the float scalars (`NumLean/Scalar/Internal/FastLiterals.lean`), which a
+  tree of a map may hold. -/
+  evalExact : List Name := [`NumLean.FastLiterals]
+
 /-- The handler of `@[kernel_extern]` on `declName`. -/
 def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
   let info ← getConstInfo declName
   unless info.levelParams.isEmpty do
     throwError "kernel_extern: `{declName}` has universe parameters"
+  let hazards := runtimeHazards (← getEnv) #[declName]
+  unless hazards.isEmpty do
+    throwError "kernel_extern: the kernel `{declName}` reaches run-time code whose compiled value is not its logical value ({hazards.toList.map (m!"`{·}`")}): the C printed from the value that the interpreter computes would be certified for another kernel. Write the kernel without it (`Host.Attr.runtimeHazards`)."
   let X := mkConst declName
   let ty ← whnfR info.type
   match ty with
