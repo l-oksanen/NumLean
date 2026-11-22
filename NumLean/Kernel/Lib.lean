@@ -24,6 +24,7 @@ public import NumLean.Kernel.Lib.Internal.Gemm.TileC
 public import NumLean.Kernel.Lib.Internal.Gemm.Tiled
 public import NumLean.Kernel.Lib.Internal.GerRows
 public import NumLean.Kernel.Lib.Internal.Map
+public import NumLean.Kernel.Lib.Internal.MapLayout
 public import NumLean.Kernel.Lib.Internal.Reduce
 public import NumLean.Kernel.Lib.Internal.Reduce.Chunk
 public import NumLean.Kernel.Lib.Internal.Reduce.Lanes
@@ -35,6 +36,8 @@ public import NumLean.Kernel.Lib.Internal.Update.Layout
 public import NumLean.Kernel.Lib.LinAlg
 public import NumLean.Kernel.Lib.Map
 public import NumLean.Kernel.Lib.MapLemmas
+public import NumLean.Kernel.Lib.MapLayout
+public import NumLean.Kernel.Lib.MapLayoutLemmas
 public import NumLean.Kernel.Lib.Prim
 public import NumLean.Kernel.Lib.PrimLemmas
 public import NumLean.Kernel.Lib.Reduce
@@ -79,6 +82,7 @@ what they compute (in every model) and that their launches are independent, `Int
 | `Gemm/TileC` | `gemmTileC tm tn`: a tile of the product per work item | the host | `Host/GemmFast.lean` |
 | `Gemm/Entry` | `gemmBatch`, `gemmEntryA`: an entry per work item; the launches `Gemm.entries`, `Gemm.tiledC` | both | `Ops.gemmNewR`, `Host/GemmFast.lean` |
 | `Map` | `MapExpr.elemKernel`: the kernel of an element-wise map | both | `Ops/Map.lean`, `Host/Map.lean` |
+| `MapLayout` | `MapExpr.mapN`: the kernel of an element-wise map through layouts of any rank, in place | both | `Ops/Map.lean`, `Host/Map.lean` |
 
 `Reduce.lean` and `Gemm.lean` hold what the files of their folder share: the lane programs (`Reduce.lanesBodyF`)
 and the halving tree, the positions of the work items and the fold `Gemm.entry`.

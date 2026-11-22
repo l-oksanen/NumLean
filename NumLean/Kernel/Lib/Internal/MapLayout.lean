@@ -42,7 +42,7 @@ theorem Internal.idx_rvar : ∀ (N k : Nat) (h : k < N), (rvar N k h).idx = k
 /-- The integer parameter `j` is `f j`. -/
 theorem Internal.get_liftInt (k : MapExpr R nvar nparam) (r : Nat) (f : Nat → Int) (params : Fin nparam → R)
     (s : Int) (d : Int) (j : Nat) (hj : j < nInts nvar r) :
-    (((s, d, k.layoutParams r f params) : Env R (ssig (k.layoutSig r)).params)).get (k.liftInt r (ivar _ j hj))
+    Env.get (k.liftInt r (ivar _ j hj)) ((s, d, k.layoutParams r f params) : Env R (ssig (k.layoutSig r)).params)
       = f j := by
   show (Env.append (Env.ints f (nInts nvar r)) (k.kernelParams params)).get (Var.inl (ivar _ j hj)) = f j
   rw [Env.Lemmas.get_append_inl, Env.Lemmas.get_ints]
@@ -50,8 +50,7 @@ theorem Internal.get_liftInt (k : MapExpr R nvar nparam) (r : Nat) (f : Nat → 
 /-- The real parameter `j` is the parameter `j` of the tree, or its literal `j - nparam`. -/
 theorem Internal.get_liftReal (k : MapExpr R nvar nparam) (r : Nat) (f : Nat → Int) (params : Fin nparam → R)
     (s : Int) (d : Int) (j : Nat) (hj : j < nparam + k.nlits) :
-    (((s, d, k.layoutParams r f params) : Env R (ssig (k.layoutSig r)).params)).get
-        (k.liftReal r (rvar _ j hj))
+    Env.get (k.liftReal r (rvar _ j hj)) ((s, d, k.layoutParams r f params) : Env R (ssig (k.layoutSig r)).params)
       = if h : j < nparam then params ⟨j, h⟩ else k.lits.getD (j - nparam) 0 := by
   show (Env.append (Env.ints f (nInts nvar r)) (k.kernelParams params)).get (Var.inr _ (rvar _ j hj)) = _
   rw [Env.Lemmas.get_append_inr, kernelParams, Env.Internal.get_reals]
@@ -87,10 +86,10 @@ theorem Internal.mapN_valAt (g s : Nat) :
   · unfold varOf
     split
     · next h0 =>
-      simp only [Expr.eval]
+      obtain rfl : i = 0 := Fin.ext h0
       have hd := Internal.mapN_destAt k r f params bufs n g s
       unfold StoreKernel.destAt at hd
-      rw [h0, Nat.zero_mul]
+      simp only [Expr.eval, Fin.val_zero, Nat.zero_mul]
       exact congrArg _ hd
     · simp only [Expr.eval]
       exact congrArg _ (Internal.eval_posOf k r f params bufs n g s _ i)
@@ -100,8 +99,10 @@ theorem Internal.mapN_valAt (g s : Nat) :
   · have hj : nparam + 0 + j < nparam + k.nlits := by unfold nlits at h ⊢; omega
     have hn : ¬ (nparam + 0 + j < nparam) := by omega
     simp only [parOfN, hj, ↓reduceDIte, Expr.eval]
-    rw [Internal.get_liftReal k r f params _ _ _ hj, dif_neg hn, Nat.add_zero, Nat.add_sub_cancel_left,
-      List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h, Option.getD_some]
+    refine (Internal.get_liftReal k r f params _ _ _ hj).trans ?_
+    have e : nparam + 0 + j - nparam = j := by omega
+    simp only [hn, ↓reduceDIte, e]
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h, Option.getD_some]
 
 /-- **`mapN` is independent** when different work items have different positions in the first layout. -/
 theorem Internal.mapN_independent (m : Nat)
@@ -123,8 +124,8 @@ theorem Internal.mapN_inPlace (m : Nat) :
       split
       · exact ⟨trivial, fun _ => rfl⟩
       · next h0 =>
-        refine ⟨Expr.Lemmas.loads_layoutPos _ c _ r _ _ _ _, fun hb => absurd ?_ h0⟩
-        rwa [Internal.idx_rvar] at hb
+        exact ⟨Expr.Lemmas.loads_layoutPos _ c _ r _ _ _ _,
+          fun hb => absurd ((Internal.idx_rvar (nvar + 1) i.val i.isLt).symm.trans hb) h0⟩
     · unfold parOfN
       split <;> trivial
 

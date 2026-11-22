@@ -1,12 +1,19 @@
 module
 
 public import NumLean.Kernel.Ops.Internal.Map
+public import NumLean.Kernel.Ops.Internal.MapLayout
 
 /-!
 # Element-wise maps of tensors by the kernel of their tree: what they compute
 
-The theorems about `mapK`, `zipK` (`Ops/Map.lean`), in the namespace `Ops.Lemmas`, proved in
-`Ops/Internal/Map.lean`:
+The theorems about `map`, `zip`, `mapK`, `zipK` (`Ops/Map.lean`), in the namespace `Ops.Lemmas`, proved in
+`Ops/Internal/MapLayout.lean` and `Ops/Internal/Map.lean`:
+
+* `getElem_map`, `getElem_zip`: every entry of the maps through layouts, in every model: inside the range of the
+  destination layout the tree at the entries, outside it the entry;
+* `toVector_map`, `toVector_zip`: **exactly `Vector.tensorMap f` and `Vector.tensorZip f`** when the tree computes
+  `f` (`IsMap₁`, `IsMap₂`), in every model: the laws `toVector_tensorMap`, `toVector_tensorZip` of
+  `LawfulTensorKernelOps`;
 
 * `getElem_mapK`, `getElem_zipK`: every entry is the tree at the entries, in every model;
 * `toVector_mapK`, `toVector_zipK`: **the map (zip) of `f`** when the tree computes `f` (`IsMap₁`, `IsMap₂`): the
@@ -45,6 +52,43 @@ theorem toVector_zipK {nparam n : Nat} (k : MapExpr R 2 nparam) (params : Fin np
     (hk : IsMap₂ k params f) (xs ys : R^[n]) :
     (zipK k params xs ys).toVector = Vector.zipWith f xs.toVector ys.toVector :=
   Internal.toVector_zipK k params f hk xs ys
+
+variable {q : Rank} {shape : Shape q}
+
+open Classical in
+/-- **An entry of `map`**: inside the range of the layout the tree at the entry, outside it the entry, in every
+model. -/
+theorem getElem_map {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
+    (xmap : Layout shape h(n)) (hx : xmap.Injective) (idx : Nat) (hidx : idx < n) :
+    (map k params xs xmap hx)[idx]
+      = if idx ∈ xmap.rangeNat then k.eval (fun _ => xs[idx]) params else xs[idx] :=
+  Internal.getElem_map k params xs xmap hx idx hidx
+
+open Classical in
+/-- **An entry of `zip`**: inside the range of the destination layout the tree at the entry and at the entry of
+`ys` of the same index, outside it the entry, in every model. -/
+theorem getElem_zip {nparam n m : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (xs : R^[n])
+    (xmap : Layout shape h(n)) (hx : xmap.Injective) (ys : R^[m]) (ymap : Layout shape h(m)) (idx : Nat)
+    (hidx : idx < n) :
+    (zip k params xs xmap hx ys ymap)[idx]
+      = if hi : idx ∈ xmap.rangeNat then
+          k.eval ![xs[idx], ys[(ymap (xmap.rangeNatInv idx hi) : Nat)]'(FinHTupleMap.Lemmas.eval_toScalar_lt ymap _
+            (xmap.rangeNatInv idx hi).isLt)] params
+        else xs[idx] :=
+  Internal.getElem_zip k params xs xmap hx ys ymap idx hidx
+
+/-- **`map` is `Vector.tensorMap f`** when the tree computes `f` (`IsMap₁`), in every model. -/
+theorem toVector_map {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (f : R → R)
+    (hk : IsMap₁ k params f) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) :
+    (map k params xs xmap hx).toVector = Vector.tensorMap f xs.toVector xmap hx :=
+  Internal.toVector_map k params f hk xs xmap hx
+
+/-- **`zip` is `Vector.tensorZip f`** when the tree computes `f` (`IsMap₂`), in every model. -/
+theorem toVector_zip {nparam n m : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (f : R → R → R)
+    (hk : IsMap₂ k params f) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) (ys : R^[m])
+    (ymap : Layout shape h(m)) :
+    (zip k params xs xmap hx ys ymap).toVector = Vector.tensorZip f xs.toVector xmap hx ys.toVector ymap :=
+  Internal.toVector_zip k params f hk xs xmap hx ys ymap
 
 end
 

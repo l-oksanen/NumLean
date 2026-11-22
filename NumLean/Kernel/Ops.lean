@@ -16,6 +16,7 @@ public import NumLean.Kernel.Ops.Internal.Gemm
 public import NumLean.Kernel.Ops.Internal.Gemv
 public import NumLean.Kernel.Ops.Internal.Ger
 public import NumLean.Kernel.Ops.Internal.Map
+public import NumLean.Kernel.Ops.Internal.MapLayout
 public import NumLean.Kernel.Ops.Internal.Reduce
 public import NumLean.Kernel.Ops.Internal.Scatter
 public import NumLean.Kernel.Ops.Internal.ScatterAdd

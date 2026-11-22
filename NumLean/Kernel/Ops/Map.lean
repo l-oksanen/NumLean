@@ -1,10 +1,28 @@
 module
 
 public import NumLean.Kernel.Lib.MapLemmas
+public import NumLean.Kernel.Lib.MapLayoutLemmas
+public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Run.ElemKernel
+public import NumLean.Kernel.Run.StoreKernel.Run
 
 /-!
 # Element-wise maps of tensors by the kernel of their tree
+
+**Through layouts of any rank** (what `TensorKernelOps` takes):
+
+* `map k params xs xmap hx`: **`xs[xmap t] := k(xs[xmap t])`**, the other entries unchanged: one launch in place of
+  `MapExpr.mapN k` (`Lib/MapLayout.lean`) over the normalised axes of the layout (`Layout.grid1`, `Layout.ints0`:
+  a contiguous layout of any rank is one axis);
+* `zip k params xs xmap hx ys ymap`: **`xs[xmap t] := k(xs[xmap t], ys[ymap t])`**: one launch in place of
+  `MapExpr.mapN k` over the normalised axes of the two layouts (`axpyGrid`, `axpyInts`, `Ops/Axpy.lean`).
+
+Every entry is `k.eval` of the entries in every model, so **the map (zip) of `f` when the tree computes `f`**:
+exactly `Vector.tensorMap f` (`Vector.tensorZip f`), the laws of `LawfulTensorKernelOps`
+(`Ops.Lemmas.toVector_map`, `toVector_zip`, `Ops/MapLemmas.lean`): the arithmetic of an entry is the same
+expression.
+
+**Tensors read whole** (the launches of `MapExpr.elemKernel`):
 
 `mapK k params xs`: the entries of `xs` replaced by the tree `k` (`MapExpr K 1 nparam`) at them, **one launch in
 place** of `k.elemKernel` (`Lib/Map.lean`): the work item `g` reads `xs[g]` and stores the tree at it into the same
@@ -15,8 +33,10 @@ The theorems are in `Ops/MapLemmas.lean`, proved in `Ops/Internal/Map.lean`: eve
 so **`f` of them when `IsMap₁ k params f`** (`IsMap₂`): the result `TensorKernelOps` promises, in every model
 (`Ops.Lemmas.toVector_mapK`, `toVector_zipK`).
 
-No theorem is kept here: the proof the launches take is `MapExpr.Lemmas.elemKernel_inPlace`
-(`Lib/MapLemmas.lean`).
+Proof obligation kept here: `Lemmas.zip_posX_inj` (the launch of `zip` is independent: an injective destination
+layout). The proofs the other launches take are `MapExpr.Lemmas.elemKernel_inPlace` (`Lib/MapLemmas.lean`),
+`MapExpr.Lemmas.mapN_independent`, `mapN_inPlace` (`Lib/MapLayoutLemmas.lean`) and
+`Layout.Lemmas.posN_ints0_inj` (`Lib/Update/LayoutLemmas.lean`).
 -/
 
 @[expose] public section
@@ -25,8 +45,47 @@ namespace NumLean.KernelLang.Ops
 
 open NumLean.Tensor
 
+/-- An injective destination layout sends different work items to different positions: the hypothesis of the
+independence of the launch of `zip` (the destination is the first layout of `axpyInts`). -/
+theorem Lemmas.zip_posX_inj {q : Rank} {shape : Shape q} {n m : Nat} (xmap : Layout shape h(n))
+    (ymap : Layout shape h(m)) (hxmap : xmap.Injective) :
+    ∀ i i' : Nat, i < (axpyGrid xmap ymap).n → i' < (axpyGrid xmap ymap).n →
+      Update.posN (axpyInts xmap ymap) (axpyGrid xmap ymap).dims.length 0 (axpyGrid xmap ymap) i
+        = Update.posN (axpyInts xmap ymap) (axpyGrid xmap ymap).dims.length 0 (axpyGrid xmap ymap) i' →
+      i = i' := by
+  intro i i' hi hi' he
+  rw [Lemmas.axpy_posX xmap ymap i hi, Lemmas.axpy_posX xmap ymap i' hi'] at he
+  have key : xmap.evalFin (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩)
+      = xmap.evalFin (IndexType.fromFin (I := FinHTuple shape) ⟨i', hi'⟩) := by
+    unfold FinHTupleMap.evalFin
+    congr 1
+    apply HTuple.Lemmas.toScalar_injective
+    exact_mod_cast he
+  have := congrArg (fun t : FinHTuple shape => (IndexType.toFin t).val) (hxmap key)
+  simpa using this
+
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
+
+variable {q : Rank} {shape : Shape q}
+
+/-- **`xs[xmap t] := k(xs[xmap t])` through a layout of any rank**, the other entries unchanged: one launch in place
+of `MapExpr.mapN k` over the normalised axes of the layout. -/
+def map {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
+    (xmap : Layout shape h(n)) (hx : xmap.Injective) : R^[n] :=
+  (k.mapN (Layout.grid1 xmap).dims.length).runInPlace (k.layoutParams _ (Layout.ints0 xmap) params)
+    (AnyBuf.ofTensor xs, ()) (Layout.grid1 xmap) .here
+    (MapExpr.Lemmas.mapN_independent k _ _ params _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
+    (MapExpr.Lemmas.mapN_inPlace k _ _ params _ _ n)
+
+/-- **`xs[xmap t] := k(xs[xmap t], ys[ymap t])` through two layouts of any rank**, the other entries of `xs`
+unchanged: one launch in place of `MapExpr.mapN k` over the normalised axes of the two layouts. -/
+def zip {nparam n m : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (xs : R^[n])
+    (xmap : Layout shape h(n)) (hx : xmap.Injective) (ys : R^[m]) (ymap : Layout shape h(m)) : R^[n] :=
+  (k.mapN (axpyGrid xmap ymap).dims.length).runInPlace (k.layoutParams _ (axpyInts xmap ymap) params)
+    (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (axpyGrid xmap ymap) .here
+    (MapExpr.Lemmas.mapN_independent k _ _ params _ _ n (Lemmas.zip_posX_inj xmap ymap hx))
+    (MapExpr.Lemmas.mapN_inPlace k _ _ params _ _ n)
 
 /-- **`xs[g] := k(xs[g])` for every entry**, one launch in place of the kernel of the tree `k`. -/
 def mapK {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n]) : R^[n] :=
