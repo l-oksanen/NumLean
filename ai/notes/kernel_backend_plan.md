@@ -77,8 +77,13 @@ What is missing on the host is **a launch of an arbitrary kernel that runs compi
 
 **Decided (user, 2026-11-22): way 1; way 2 is not to be done.** The compilation tactic (`compile_ofFn` on the
 branch `kernel-compile`, `Kernel/Compile.lean`, which already declares the kernel with `addAndCompile`) can also
-run `addKernelExtern` on that constant and declare its `HasCode` instance. Kernels that are equal should get one
-name (a name derived from a hash of the kernel), so that two call sites share one compiled code.
+run `addKernelExtern` on that constant and declare its `HasCode` instance. **No sharing between call sites**
+(user): two call sites that make equal kernels make two constants and compile twice; that duplication is fine.
+
+**Known gap, documented and left (user):** code that is generic in the scalar `R` gets no compiled code. At a
+generic `R` instance search finds no `HasCode k R`, the launch runs the semantics, and the specialiser of Lean
+does not search instances again at `Float32`/`Float64`. Compiled code is found only where the scalar is concrete
+at the call site (the "generic dispatch" question of the branch `kernel-compile`).
 The class would then be `KernelOps` with a `prepare`/`Prepared k` step, so that a backend can keep compiled code
 and a tuned schedule per kernel.
 
