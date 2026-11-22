@@ -2,7 +2,6 @@ module
 
 public import NumLean.Interface.Host.FloatTensorScatter
 public import NumLean.Kernel.Host.Lib.ScatterRed
-public import NumLean.Kernel.Host.NativeCode
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Ops.ScatterAdd
 
@@ -19,7 +18,7 @@ that result bit for bit, so the dispatch below is **equal** to NumLean's generic
   once by the caller), through the compiled members `F` of the family `scatterRedN`
   (`scatterRedN.host32`, `scatterRedN.host64`, `Host/Lib/ScatterRed.lean`);
 * `Host.scatterAddAuto F thr`: **the dispatch**: NumLean's generic loop (`ArrayType.tensorScatterAdd`) under the
-  interpreter of Lean (`Host.nativeCode`), below `thr` indices, and when the plan of the launch does not apply
+  below `thr` indices, and when the plan of the launch does not apply
   (`ScatterAdd.ok` of the normalised axes: more than one axis along which the destination does not move after
   the normalisation, or destination strides that `ScatterAdd.injCheck` does not accept), and for the calls the
   launch serves worse (`Host.serves`: an injective destination; a large source read across the cache); the
@@ -90,13 +89,13 @@ A function of its own, not inlined, so that a call below the threshold computes 
     else ArrayType.tensorScatterAdd src srcMap dst dstMap
   else ArrayType.tensorScatterAdd src srcMap dst dstMap
 
-/-- **The ordered scatter-add of the host**: NumLean's generic loop under the interpreter of Lean, below `thr`
+/-- **The ordered scatter-add of the host**: NumLean's generic loop below `thr`
 indices, where the plan of the compiled launch does not apply and where the launch does not serve the call
 (`serves`); the compiled launch through `F` otherwise. Equal to the generic loop
 (`Host.Lemmas.scatterAddAuto_eq`). -/
 @[inline] def scatterAddAuto (F : Family (fun p => (scatterRedN p).toKernel) R) (thr : Nat) {m n : Nat}
     (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) : R^[m] :=
-  if !nativeCode || shape.numel < thr then ArrayType.tensorScatterAdd src srcMap dst dstMap
+  if shape.numel < thr then ArrayType.tensorScatterAdd src srcMap dst dstMap
   else scatterAddLarge F src srcMap dst dstMap
 
 /-- The number of indices below which the scatter-add of `Float32` runs NumLean's loop. -/

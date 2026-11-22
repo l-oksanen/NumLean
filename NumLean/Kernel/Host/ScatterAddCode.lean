@@ -9,8 +9,7 @@ public import NumLean.Kernel.Host.ScatterAddLemmas
 The instances `instTensorScatterAddOpsBufferFloat32`, `instTensorScatterAddOpsBufferFloat64`
 (`Interface/Host/FloatTensorScatter.lean`) are, for the logic, NumLean's generic instance; **the code that runs**
 for them in this module and in every module that imports it is `KernelLang.Host.tensorScatterAddOpsAuto32` and
-`tensorScatterAddOpsAuto64` (`Host/ScatterAdd.lean`: NumLean's loop for small calls, under the interpreter of Lean
-and where the compiled launch does not apply or serves worse; the compiled ordered scatter-add otherwise), by the
+`tensorScatterAddOpsAuto64` (`Host/ScatterAdd.lean`: NumLean's loop for small calls and where the compiled launch does not apply or serves worse; the compiled ordered scatter-add otherwise), by the
 two `@[csimp]` theorems below. The two are equal (`Host.Lemmas.tensorScatterAddOpsAuto32_eq`), so no bit of a
 result depends on the replacement. In the same way the instances of `Complex32` and `Complex64` run
 `KernelLang.Host.Cx.tensorScatterAddOpsAuto32`, `…64` (`Host/ComplexScatterAdd.lean`: the real dispatch on the real

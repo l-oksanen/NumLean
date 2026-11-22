@@ -17,8 +17,7 @@ on that storage:
   the complex `Vector.tensorScatterAdd` (`Cx.Lemmas.toVector_scatterAddVia`, `Host/ComplexScatterAddLemmas.lean`):
   every destination receives the parts of its contributions in the order of the indices, and complex addition
   adds parts (`ComplexPairArith`);
-* `Host.Cx.scatterAddAuto F thr`: the dispatch: NumLean's complex loop for small calls, under the interpreter and
-  where the launch on the parts does not serve the call, `scatterAddVia` of the real `Host.scatterAddAuto`
+* `Host.Cx.scatterAddAuto F thr`: the dispatch: NumLean's complex loop for small calls and where the launch on the parts does not serve the call, `scatterAddVia` of the real `Host.scatterAddAuto`
   otherwise; `Host.Cx.tensorScatterAddOpsAuto32`, `tensorScatterAddOpsAuto64`: the structures for `Complex32`,
   `Complex64`. They are the code of the instances
   `instTensorScatterAddOpsBufferComplex32`, `…Complex64` (`Host/ScatterAddCode.lean`).
@@ -71,15 +70,14 @@ variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r �
   [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks]
   {q : Rank} {shape : Shape q}
 
-/-- **The ordered scatter-add of a complex scalar on the host**: NumLean's loop under the interpreter of Lean, below
-`thr` indices, and where the launch on the parts does not serve the call (the plan of the launch does not apply, an
+/-- **The ordered scatter-add of a complex scalar on the host**: NumLean's loop below `thr` indices, and where the launch on the parts does not serve the call (the plan of the launch does not apply, an
 injective destination, or a source read across the cache: `Host.serves`, `Host.redInner`, which a complex call
 needs, since the launch reads every complex entry twice); the compiled launch on the real and on the imaginary
 parts otherwise (`Cx.scatterAddVia` of `Host.scatterAddAuto`). -/
 @[inline] def scatterAddAuto (F : Family (fun p => (scatterRedN p).toKernel) R) (thr : Nat) {m n : Nat}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) :
     Tensor K (Fin m) :=
-  if !nativeCode || shape.numel < thr then ArrayType.tensorScatterAdd src srcMap dst dstMap
+  if shape.numel < thr then ArrayType.tensorScatterAdd src srcMap dst dstMap
   else
     let A := Ops.scatterAxes srcMap dstMap
     if ScatterAdd.ok A && serves A shape.numel && redInner A then

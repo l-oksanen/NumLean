@@ -649,7 +649,7 @@ split into those along which the destination moves (`ScatterAdd.kept`) and those
 indices `u` are exactly the positions `(u, t)`, `t = 0, 1, …` in order (`ScatterAdd.Lemmas.fold_eq`), so **one work
 item per destination folds them in order**: the store kernel `scatterRedN p` (`Lib/ScatterRed.lean`), launched in
 place by `Ops.scatterAddRed`; `Ops.Lemmas.toVector_scatterAddRed`: its `Vector` is `Vector.tensorScatterAdd`, in
-every model. Host: `Host.scatterAddAuto` (NumLean's loop under the interpreter, below 256 indices, where the plan
+every model. Host: `Host.scatterAddAuto` (NumLean's loop below 256 indices, where the plan
 does not apply, for injective destinations, and for a large source read across the cache; the compiled launch
 otherwise), equal to the generic loop (`Host.Lemmas.scatterAddAuto_eq`). The instances
 `instTensorScatterAddOpsBuffer{Float32,Float64,Complex32,Complex64}` are the generic instance under a name
@@ -674,7 +674,7 @@ is a constant (a command or an attribute at the call site), which does not exist
 **`TensorType`.** Exact laws (data movement). `copySlice` through two layouts is one launch in place of the store
 kernel `copyN r` (`Lib/Copy.lean`, `Ops.copySliceR`, `Ops.Lemmas.toVector_copySliceR`). `Host.tensorTypeAuto32`,
 `…64` are NumLean's generic `TensorType` with `copySlice` by `Host.copySliceAuto` (NumLean's loop under the
-interpreter, below 512 entries, and when the normalised axes are one axis: two contiguous layouts, where NumLean's
+below 512 entries, and when the normalised axes are one axis: two contiguous layouts, where NumLean's
 loop is one `memcpy`, or a strided vector, where its loop is as fast), equal to the
 generic instance; the instances `instTensorTypeBufferFloat32`, `…64` (`Interface/Host/FloatTensorType.lean`) take
 it as their code by `@[csimp]` (`Kernel/Host/CopyCode.lean`). `copyGather`, `copySliceSelf`, `swapSliceSelf` and the

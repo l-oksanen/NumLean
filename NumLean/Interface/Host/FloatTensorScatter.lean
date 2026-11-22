@@ -21,7 +21,7 @@ The names exist so that the code that runs can be replaced: a program that impor
 (every program that imports `NumLean`) runs `KernelLang.Host.tensorScatterAddOpsAuto32` and
 `tensorScatterAddOpsAuto64` in the place of the instances of `Float32` and `Float64`, and their complex
 counterparts in the place of those of `Complex32` and `Complex64` (`@[csimp]`,
-`Kernel/Host/ScatterAddCode.lean`): NumLean's loop for small calls, under the interpreter of Lean and where the
+`Kernel/Host/ScatterAddCode.lean`): NumLean's loop for small calls and where the
 compiled launch does not apply, the compiled ordered scatter-add otherwise. The two are equal to the generic
 instance (`KernelLang.Host.Lemmas.tensorScatterAddOpsAuto32_eq`): the compiled launch adds the contributions to
 a destination in the order of the indices, so no bit of a result changes and the exact law holds. The complex

@@ -10,7 +10,7 @@ public import NumLean.Kernel.Host.OpsLemmas
 * `Host.Ops.Lemmas.copySliceWith_eq`, `copySliceC_eq`: the compiled launch is `Ops.copySliceR`, through any instance
   of `KernelOps R`;
 * **`Host.Lemmas.copySliceAuto_eq`: the dispatch of `copySlice` is NumLean's loop** (`ArrayType.copySlice`),
-  whatever the threshold, the decision `Host.nativeCode` and the compiled members;
+  whatever the threshold and the compiled members;
 * `Host.Lemmas.toVector_copySliceAuto`: its law, `Vector.copySlice`.
 -/
 

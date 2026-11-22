@@ -11,7 +11,7 @@ public import NumLean.Kernel.Ops.ScatterAddLemmas
 * `Host.Ops.Lemmas.scatterRedWith_eq`: the compiled launch is `Ops.scatterAddRed` (through any instance of
   `KernelOps R`);
 * **`Host.Lemmas.scatterAddAuto_eq`: the dispatch is NumLean's generic loop** (`ArrayType.tensorScatterAdd`),
-  whatever the threshold, the decision `Host.nativeCode` and the compiled members: the compiled launch has the
+  whatever the threshold and the compiled members: the compiled launch has the
   exact result (`Ops.Lemmas.toVector_scatterAddRed`);
 * `Host.Lemmas.tensorScatterAddOpsAuto32_eq`, `tensorScatterAddOpsAuto64_eq`: the structures of the host are the
   instances `instTensorScatterAddOpsBufferFloat32`, `instTensorScatterAddOpsBufferFloat64` (the generic instance,
