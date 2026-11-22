@@ -1,5 +1,5 @@
 import NumLean
-import NumLean.Kernel.Compile
+import NumLean.Kernel.OfFn.Compile
 import NumLean.Kernel.OfFnLemmas
 
 /-!
