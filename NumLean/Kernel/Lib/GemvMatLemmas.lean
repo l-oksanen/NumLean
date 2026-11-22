@@ -57,7 +57,7 @@ theorem Lemmas.outStores_gemvMatChunk (lg : Nat) (K : Int) (f : Nat → Int) (A 
 /-- **The launch of `gemvMatChunk` is independent**, for every input, layout, number of rows and output size. -/
 theorem Lemmas.gemvMatChunk_independent (lg : Nat) (K : Int) (f : Nat → Int) (A x : BufView R .real) (G m : Nat) :
     (gemvMatChunk lg).Independent (R := R) (K, Env.ints f 5) (A, (x, ())) [G] m := by
-  refine ⟨fun g _ => (Lemmas.gemvMatChunk_group lg K f A x G g).1, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => (Lemmas.gemvMatChunk_group lg K f A x G g).1) ?_
   rw [Lemmas.outStores_gemvMatChunk]
   refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => (g : Int)) _ fun g s g' s' _ hs _ hs' _ he => ?_
   exact ⟨by exact_mod_cast he, by omega⟩

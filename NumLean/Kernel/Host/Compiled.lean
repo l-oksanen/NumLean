@@ -277,7 +277,7 @@ not `Verdict.semantics`:
 > `LaunchSig.hostGrid`, and every buffer of integers is stored as the text reads it (`Host.storesOK`); (3) if
 > `v.allIn`, `c.k.launchInBounds params ins gdims (Host.osizes o ⌊m / wd⌋) (lz := true)`; (4) if `inp` is an
 > input buffer, `init` is the tensor of that input and the launch may store into it
-> (`Kernel.InPlaceAt … o inp m`: then reading the buffer while the launch stores into it gives what reading
+> (`Kernel.InPlaceAt … o wd inp m`: then reading the buffer while the launch stores into it gives what reading
 > its contents before the launch gives); (5) the launch is independent for that output when the kernel has
 > work-groups whose steps a sequential run could tell apart (`Kernel.Independent`; the host code runs the groups
 > and the work items in the order of the semantics, so for the kernels that `Kernel.codegenIssues` accepts this

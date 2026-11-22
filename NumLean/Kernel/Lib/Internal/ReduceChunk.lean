@@ -674,7 +674,7 @@ theorem Lemmas.outStores_sumChunkN (lg r : Nat) (n : Int) (f : Nat → Int) (x :
 /-- **The launch of `sumChunkN` is independent**, for every input, layout, grid of groups and output size. -/
 theorem Lemmas.sumChunkN_independent (lg r : Nat) (n : Int) (f : Nat → Int) (x : BufView R .real) (G m : Nat) :
     (sumChunkN lg r).Independent (R := R) (n, Env.ints f (3 * r + 1)) (x, ()) [G] m := by
-  refine ⟨fun g _ => (Lemmas.sumChunkN_group lg r n f x G g).1, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => (Lemmas.sumChunkN_group lg r n f x G g).1) ?_
   rw [Lemmas.outStores_sumChunkN]
   refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => (g : Int)) _ fun g s g' s' _ hs _ hs' _ he => ?_
   exact ⟨by exact_mod_cast he, by omega⟩
@@ -786,7 +786,7 @@ theorem Lemmas.outStores_dotChunkN (lg r : Nat) (n : Int) (f : Nat → Int) (x y
 /-- **The launch of `dotChunkN` is independent**, for every input, layouts, grid of groups and output size. -/
 theorem Lemmas.dotChunkN_independent (lg r : Nat) (n : Int) (f : Nat → Int) (x y : BufView R .real) (G m : Nat) :
     (dotChunkN lg r).Independent (R := R) (n, Env.ints f (4 * r + 2)) (x, (y, ())) [G] m := by
-  refine ⟨fun g _ => (Lemmas.dotChunkN_group lg r n f x y G g).1, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => (Lemmas.dotChunkN_group lg r n f x y G g).1) ?_
   rw [Lemmas.outStores_dotChunkN]
   refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => (g : Int)) _ fun g s g' s' _ hs _ hs' _ he => ?_
   exact ⟨by exact_mod_cast he, by omega⟩
@@ -895,7 +895,7 @@ theorem Lemmas.outStores_gemvChunkN (lg r : Nat) (K : Int) (f : Nat → Int) (A 
 /-- **The launch of `gemvChunkN` is independent**, for every input, layout, number of rows and output size. -/
 theorem Lemmas.gemvChunkN_independent (lg r : Nat) (K : Int) (f : Nat → Int) (A x : BufView R .real) (G m : Nat) :
     (gemvChunkN lg r).Independent (R := R) (K, Env.ints f (3 * r + 1)) (A, (x, ())) [G] m := by
-  refine ⟨fun g _ => (Lemmas.gemvChunkN_group lg r K f A x G g).1, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => (Lemmas.gemvChunkN_group lg r K f A x G g).1) ?_
   rw [Lemmas.outStores_gemvChunkN]
   refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => (g : Int)) _ fun g s g' s' _ hs _ hs' _ he => ?_
   exact ⟨by exact_mod_cast he, by omega⟩

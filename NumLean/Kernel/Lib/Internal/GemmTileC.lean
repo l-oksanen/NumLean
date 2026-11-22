@@ -351,7 +351,7 @@ has it and no tile before it. -/
 theorem Lemmas.tileC_independent (tm tn I J K GX GY : Nat) (alpha : R) (A B : BufView R .real) (m : Nat) :
     (gemmTileC tm tn).Independent (R := R) ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ()))
       [GX, GY] m := by
-  refine ⟨fun g _ => raceFree_of_allSteps _ _ _ _ _ _ (Lemmas.tileC_stepsSafe tm tn I J K GX GY alpha A B g) () _, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => raceFree_of_allSteps _ _ _ _ _ _ (Lemmas.tileC_stepsSafe tm tn I J K GX GY alpha A B g) () _) ?_
   · rw [Lemmas.outStores_tileC]
     unfold tileCStores
     rw [Lemmas.flatMap_flatMap_product, Lemmas.flatMap_flatMap_product]

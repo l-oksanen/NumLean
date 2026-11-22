@@ -360,7 +360,7 @@ theorem independent (conjA conjB : Bool) (ts I J K nb gyn gxn : Nat) (alpha : Sm
     (A B : BufView R (.vec 2)) (m : Nat) :
     (cgemmTiled conjA conjB ts).Independent (R := R) ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ()))
       [nb, gyn, gxn] m := by
-  refine ⟨fun g _ => raceFree_of_allSteps _ _ _ _ _ _ (stepsSafe conjA conjB ts I J K nb gyn gxn alpha A B g) () _, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => raceFree_of_allSteps _ _ _ _ _ _ (stepsSafe conjA conjB ts I J K nb gyn gxn alpha A B g) () _) ?_
   rw [outStores_tiled]
   have key : ∀ {g g' : Nat} {l l' : Fin (ts * ts)} {a b : Int × R},
       a ∈ (if row ts nb gyn gxn g l.val < I ∧ col ts nb gyn gxn g l.val < J then

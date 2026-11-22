@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Kernel.Run.InPlaceLemmas
 public import NumLean.Kernel.Complex.VUpdate
 public import NumLean.Kernel.IR.LoadsLemmas
 public import NumLean.Kernel.Run.SharedLemmas
@@ -79,7 +80,7 @@ theorem independent_toKernel (m : Nat)
     (hinj : ∀ g g', g < axesSize gdims → g' < axesSize gdims →
       k.destAt params bufs gdims g = k.destAt params bufs gdims g' → g = g') :
     k.toKernel.Independent params bufs gdims m := by
-  refine ⟨fun g _ => ?_, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => ?_) ?_
   · have hs : Stmt.StepSafe (S := k.sig) (shared := []) (d := 0) k.toKernel.lsize gdims params bufs g
         k.stepStmt :=
       Prog.Lemmas.stepSafe_of_noShared _ _ _ _ _ _ (by simp [Stmt.sharedStores, VUpdate.stepStmt, Stmt.storesTo, Var.idx])
@@ -118,17 +119,20 @@ theorem inPlace_toKernel (j m : Nat)
   intro g hg lid
   have hlid : lid.val = 0 := Nat.lt_one_iff.mp lid.isLt
   rw [hlid]
+  refine Stmt.Lemmas.loads_mono (fun _ {_} _ _ h => Lemmas.inPlaceLoadAt_one_iff.mpr h) _ _ [] ?_
   show Stmt.Loads (S := VUpdate.wsig s k.params k.bufs) (fun (ws : List (Write R (VUpdate.wsig s k.params k.bufs).outs))
         {σ₁ : Ty} (b : Var (VUpdate.wsig s k.params k.bufs).bufs σ₁) (i : Int) =>
-      InPlaceLoad (R := R) (S := k.sig) [] j m ((k.toKernel.outStores params bufs gdims 0).map Prod.fst)
-        (Write.outDests (Write.toOuts (S := k.sig) (shared := [])
-          (k.stepStmt.writes (k.ctx params bufs gdims g) ()))) ws b i)
+      (b.idx = ([] : List Ty).length + j → Stores.InB m i → i ∈ ((k.toKernel.outStores params bufs gdims 0).map Prod.fst) →
+        i ∈ (Write.outDests (Write.toOuts (S := k.sig) (shared := [])
+          (k.stepStmt.writes (k.ctx params bufs gdims g) ()))) ∧
+          i ∉ Write.outDests (Write.toOuts (S := k.sig) (shared := []) ws)))
     (k.ctx params bufs gdims g) k.stepStmt () []
   rw [stepStmt_writes, Write.Lemmas.toOuts_nil_shared]
   -- a load from another buffer satisfies the condition
   have hfree : ∀ (own : List Int) (ws : List (Write R ([] ++ k.sig.outs))) {σ₁ : Ty} (b : Var k.bufs σ₁) (i : Int),
-      b.idx ≠ j → InPlaceLoad (R := R) (S := k.sig) [] j m
-        ((k.toKernel.outStores params bufs gdims 0).map Prod.fst) own ws b i := by
+      b.idx ≠ j → (b.idx = ([] : List Ty).length + j → Stores.InB m i →
+        i ∈ (k.toKernel.outStores params bufs gdims 0).map Prod.fst →
+        i ∈ own ∧ i ∉ Write.outDests (Write.toOuts (S := k.sig) (shared := []) ws)) := by
     intro own ws σ₁ b i hne hb
     exact absurd (by simpa using hb) hne
   refine ⟨Expr.Lemmas.loads_mono (fun b i h => hfree _ _ b i h) _ _ (hdest g hg),
@@ -137,8 +141,8 @@ theorem inPlace_toKernel (j m : Nat)
   refine Expr.Lemmas.loads_mono (fun {σ₁} b i h => ?_) _ _ (hy g hg)
   intro hb hin hd
   obtain ⟨c, rfl⟩ := h (by simpa using hb)
-  refine ⟨?_, by simp [Write.outDests, Write.toOuts]⟩
-  simp only [Write.outDests, List.flatMap_cons, List.flatMap_nil, List.append_nil, Write.scalarsAt, Var.idx,
+  refine ⟨?_, by simp [Write.outDests, Write.outDestsAt, Write.toOuts]⟩
+  simp only [Write.outDests, Write.outDestsAt, List.flatMap_cons, List.flatMap_nil, List.append_nil, Write.scalarsAt, Var.idx,
     ite_true, List.map_map]
   exact List.mem_map.mpr ⟨c, List.mem_finRange c, rfl⟩
 
@@ -155,8 +159,7 @@ theorem getElem_runInPlace (i : Fin (ins.get j).size) :
       = Stores.run (ins.get j).size
           ((List.range (axesSize gdims)).flatMap fun g => scalars k params (Ins.views k.bufs ins) gdims g)
           (initFn (ins.get j).tensor) i.val := by
-  unfold Kernel.runInPlace
-  rw [KernelOps.runInPlace_eq, ← Kernel.Lemmas.evalTensorAt_zero, Kernel.Lemmas.getElem_evalTensorAt,
+  rw [Kernel.Lemmas.runInPlace_eq, Kernel.Lemmas.getElem_evalTensor,
     outStores_toKernel]
 
 /-- **The scalar `c` of the element at the destination of the work item `g`** is the scalar `c` of the element it
@@ -166,7 +169,7 @@ theorem getElem_runInPlace_dest (g : Nat) (hg : g < axesSize gdims) (c : Fin s.n
     (k.toKernel.runInPlace params ins gdims j h hs)[i]
       = SmallTensor.getFlat (k.valAt params (Ins.views k.bufs ins) gdims g) c := by
   rw [getElem_runInPlace]
-  have hind := h.2
+  have hind := Kernel.Lemmas.independent_out h
   rw [outStores_toKernel] at hind
   have hmem : ((s.numel : Int) * k.destAt params (Ins.views k.bufs ins) gdims g + (c.val : Int),
         SmallTensor.getFlat (k.valAt params (Ins.views k.bufs ins) gdims g) c)

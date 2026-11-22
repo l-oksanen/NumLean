@@ -66,7 +66,7 @@ What is missing on the host is **a launch of an arbitrary kernel that runs compi
    declares `instance : HasCode X Float64 := ⟨X.host64⟩`; a launch `Host.launch k` takes `[HasCode k R]`, with a
    default instance "no code" that runs the semantics (later: the JIT). It finds code only where the kernel is a
    constant at the call site, which is where the library and `ofFnK` (if its tactic names the kernel and puts
-   `@[kernel_extern]` on it) launch kernels. It cannot serve `KernelOps.run k` with `k` a variable.
+   `@[kernel_extern]` on it) launch kernels. It cannot serve `Kernel.run k` with `k` a variable.
 2. **Registry by the C text** (one new trusted statement, which is the existing one read differently). The trusted
    assumption of `Host.Compiled.store` is "the C compiled from `Kernel.toHostC k` computes `k`". So code compiled
    from a text serves every kernel with that text. A table from texts (or their hashes) to compiled functions,

@@ -578,8 +578,8 @@ theorem Lemmas.ofLaunch_eq [KernelOps R] (k : ElemKernel .real) (params : Env R 
     [TensorIndexType J nJ q sh] (L : Tensor R (Fin (axesSize sh.toList * Ty.real.outWidth)))
     (hL : L = k.toKernel.evalTensorAt params ins sh.toList 0 (Tensor.ofFn fun _ => 0)) :
     ofLaunch J L = k.run params ins J := by
-  unfold ofLaunch ElemKernel.run ElemKernel.runFlat Kernel.run
-  rw [KernelOps.run_eq, hL]
+  unfold ofLaunch ElemKernel.run ElemKernel.runFlat
+  rw [Kernel.Lemmas.run_eq, hL]
   rfl
 
 /-- The flat output of a launch of a kernel of `real[s]` over the axes of `J` as a tensor of small tensors over
@@ -597,8 +597,8 @@ theorem Lemmas.ofLaunchArr_eq [KernelOps R] {r : Rank} {s : Shape r} (k : ElemKe
     {sh : Shape q} [TensorIndexType J nJ q sh] (L : Tensor R (Fin (axesSize sh.toList * (Ty.arr s).outWidth)))
     (hL : L = k.toKernel.evalTensorAt params ins sh.toList 0 (Tensor.ofFn fun _ => 0)) :
     ofLaunchArr J L = k.runArr params ins J := by
-  unfold ofLaunchArr ElemKernel.runArr ElemKernel.runFlat Kernel.run
-  rw [KernelOps.run_eq, hL]
+  unfold ofLaunchArr ElemKernel.runArr ElemKernel.runFlat
+  rw [Kernel.Lemmas.run_eq, hL]
   rfl
 
 end Launch

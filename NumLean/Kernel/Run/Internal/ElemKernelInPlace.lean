@@ -45,12 +45,14 @@ theorem ElemKernel.Internal.inPlace_of_item (k : ElemKernel .real) (params : Env
   have hlid : lid.val = 0 := Nat.lt_one_iff.mp lid.isLt
   rw [hlid]
   have ha := ElemKernel.Lemmas.stepMap_agree k params bufs gdims g 0
+  refine Stmt.Lemmas.loads_mono (fun _ {_} _ _ h => Lemmas.inPlaceLoadAt_one_iff.mpr h) _ _ [] ?_
   show Stmt.Loads (S := wsig k.ksig [] 0) (fun (ws : List (Write R (wsig k.ksig [] 0).outs)) {σ₁ : Ty}
         (b : Var (wsig k.ksig [] 0).bufs σ₁) (i : Int) =>
-      InPlaceLoad (R := R) (S := k.ksig) [] j m ((k.toKernel.outStores params bufs gdims 0).map Prod.fst)
-        (Write.outDests (Write.toOuts (S := k.ksig) (shared := [])
+      (b.idx = ([] : List Ty).length + j → Stores.InB m i → i ∈ ((k.toKernel.outStores params bufs gdims 0).map Prod.fst) →
+        i ∈ (Write.outDests (Write.toOuts (S := k.ksig) (shared := [])
           ((k.body.toStore k.stepMap .here).writes
-            (wctx (S := k.ksig) (shared := []) (d := 0) gdims params bufs g () () 0) ()))) ws b i)
+            (wctx (S := k.ksig) (shared := []) (d := 0) gdims params bufs g () () 0) ()))) ∧
+          i ∉ Write.outDests (Write.toOuts (S := k.ksig) (shared := []) ws)))
     (wctx (S := k.ksig) (shared := []) (d := 0) gdims params bufs g () () 0) (k.body.toStore k.stepMap .here) () []
   rw [Body.Lemmas.writes_toStore_nil ha (Var.here : Var (wsig k.ksig [] 0).outs .real) k.body, Write.Lemmas.toOuts_nil_shared]
   refine Body.Lemmas.loads_toStore_nil ha [] (fun ws {σ₁} b i hp => ?_) (fun _ _ _ => trivial)
@@ -59,11 +61,11 @@ theorem ElemKernel.Internal.inPlace_of_item (k : ElemKernel .real) (params : Env
   have hb' : (k.stepMap.buf b).idx = j := by simpa using hb
   have hi : i = (g : Int) := hp hb'
   refine ⟨?_, ?_⟩
-  · unfold Write.outDests
+  · unfold Write.outDests Write.outDestsAt
     rw [List.flatMap_append, ElemKernel.Internal.scalars_mapWrite, hi]
     simp [Write.scalarsAt, Var.idx]
   · rw [List.nil_append, Write.Lemmas.toOuts_nil_shared]
-    unfold Write.outDests
+    unfold Write.outDests Write.outDestsAt
     rw [ElemKernel.Internal.scalars_mapWrite]
     simp
 

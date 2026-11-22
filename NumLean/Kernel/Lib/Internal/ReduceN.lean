@@ -218,7 +218,7 @@ theorem Lemmas.outStores_sumN (lg r : Nat) (n P : Int) (f : Nat → Int) (x : Bu
 /-- **The launch of `sumLanesN` is independent**, for every input, layout, grid of groups and output size. -/
 theorem Lemmas.sumN_independent (lg r : Nat) (n P : Int) (f : Nat → Int) (x : BufView R .real) (G m : Nat) :
     (sumLanesN lg r).Independent (R := R) (n, (P, Env.ints f (3 * r + 1))) (x, ()) [G] m := by
-  refine ⟨fun g _ => (Lemmas.sumN_group lg r n P f x G g).1, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => (Lemmas.sumN_group lg r n P f x G g).1) ?_
   rw [Lemmas.outStores_sumN]
   refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => (g : Int)) _ fun g s g' s' _ hs _ hs' _ he => ?_
   exact ⟨by exact_mod_cast he, by omega⟩
@@ -280,7 +280,7 @@ theorem Lemmas.outStores_dotN (lg r : Nat) (n P : Int) (f : Nat → Int) (x y : 
 /-- **The launch of `dotLanesN` is independent**, for every input, layouts, grid of groups and output size. -/
 theorem Lemmas.dotN_independent (lg r : Nat) (n P : Int) (f : Nat → Int) (x y : BufView R .real) (G m : Nat) :
     (dotLanesN lg r).Independent (R := R) (n, (P, Env.ints f (4 * r + 2))) (x, (y, ())) [G] m := by
-  refine ⟨fun g _ => (Lemmas.dotN_group lg r n P f x y G g).1, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => (Lemmas.dotN_group lg r n P f x y G g).1) ?_
   rw [Lemmas.outStores_dotN]
   refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => (g : Int)) _ fun g s g' s' _ hs _ hs' _ he => ?_
   exact ⟨by exact_mod_cast he, by omega⟩
@@ -334,7 +334,7 @@ theorem Lemmas.outStores_gemvN (lg r : Nat) (K : Int) (f : Nat → Int) (A x : B
 /-- **The launch of `gemvLanesN` is independent**, for every input, layout, number of rows and output size. -/
 theorem Lemmas.gemvN_independent (lg r : Nat) (K : Int) (f : Nat → Int) (A x : BufView R .real) (G m : Nat) :
     (gemvLanesN lg r).Independent (R := R) (K, Env.ints f (3 * r + 1)) (A, (x, ())) [G] m := by
-  refine ⟨fun g _ => (Lemmas.gemvN_group lg r K f A x G g).1, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => (Lemmas.gemvN_group lg r K f A x G g).1) ?_
   rw [Lemmas.outStores_gemvN]
   refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => (g : Int)) _ fun g s g' s' _ hs _ hs' _ he => ?_
   exact ⟨by exact_mod_cast he, by omega⟩

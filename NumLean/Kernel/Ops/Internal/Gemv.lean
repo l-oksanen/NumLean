@@ -546,8 +546,7 @@ theorem Internal.getElem_run_untouched (k : Kernel) (params : Env R k.sig.params
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) (j : Fin m)
     (hno : ∀ w ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0, w.1 ≠ (j.val : Int)) :
     (k.run params ins gdims init h)[j] = init[j] := by
-  unfold Kernel.run
-  rw [KernelOps.run_eq, ← Kernel.Lemmas.evalTensorAt_zero, Kernel.Lemmas.getElem_evalTensorAt,
+  rw [Kernel.Lemmas.run_eq, Kernel.Lemmas.getElem_evalTensor,
     Stores.Lemmas.run_of_not_dest _ _ _ _ hno]
   exact KernelLang.Lemmas.initFn_fin init j
 

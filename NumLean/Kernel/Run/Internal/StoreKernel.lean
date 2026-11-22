@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Kernel.Run.InPlaceLemmas
 public import NumLean.Kernel.Run.StoreKernel
 public import NumLean.Kernel.IR.SubstLemmas
 public import NumLean.Kernel.Run.TensorLemmas
@@ -137,7 +138,7 @@ theorem outStores_toKernel :
 /-- **An independent store kernel has an independent kernel.** -/
 theorem independent_toKernel (m : Nat) (h : k.Independent params bufs n m) :
     k.toKernel.Independent params bufs n.dims m := by
-  refine ⟨fun g _ => ?_, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => ?_) ?_
   · have hs : Stmt.StepSafe (S := k.ksig) (shared := []) (d := 0) k.toKernel.lsize n.dims params bufs g
         k.stepStmt :=
       Prog.Lemmas.stepSafe_of_noShared _ _ _ _ _ _ (by simp [Stmt.sharedStores])
@@ -166,7 +167,7 @@ theorem outDests_slotWrites (g : Nat) (l : List Nat) :
   induction l with
   | nil => rfl
   | cons a l ih =>
-    simp only [Write.outDests, List.map_cons, List.flatMap_cons, List.map_append] at ih ⊢
+    simp only [Write.outDests, Write.outDestsAt, List.map_cons, List.flatMap_cons, List.map_append] at ih ⊢
     rw [ih]
     simp [Write.scalarsAt, Var.idx]
 
@@ -193,17 +194,20 @@ theorem inPlace_toKernel (m j : Nat) (hi : k.Independent params bufs n m) (hs : 
   intro lid
   have hlid : lid.val = 0 := Nat.lt_one_iff.mp lid.isLt
   rw [hlid]
+  refine Stmt.Lemmas.loads_mono (fun _ {_} _ _ h => Lemmas.inPlaceLoadAt_one_iff.mpr h) _ _ [] ?_
   show Stmt.Loads (S := wsig k.ksig [] 0) (fun (ws : List (Write R (wsig k.ksig [] 0).outs)) {σ₁ : Ty}
         (b : Var (wsig k.ksig [] 0).bufs σ₁) (i : Int) =>
-      InPlaceLoad (R := R) (S := k.ksig) [] j m ((k.toKernel.outStores params bufs n.dims 0).map Prod.fst)
-        (Write.outDests (Write.toOuts (S := k.ksig) (shared := [])
-          (k.stepStmt.writes (kctx k params bufs n g) ()))) ws b i)
+      (b.idx = ([] : List Ty).length + j → Stores.InB m i → i ∈ ((k.toKernel.outStores params bufs n.dims 0).map Prod.fst) →
+        i ∈ (Write.outDests (Write.toOuts (S := k.ksig) (shared := [])
+          (k.stepStmt.writes (kctx k params bufs n g) ()))) ∧
+          i ∉ Write.outDests (Write.toOuts (S := k.ksig) (shared := []) ws)))
     (kctx k params bufs n g) k.stepStmt () []
   rw [stepStmt_writes, Write.Lemmas.toOuts_nil_shared, outDests_slotWrites, outStores_toKernel]
   -- the condition of a load in the step, with the stores issued so far
   generalize hP' : (fun (ws : List (Write R ([] ++ k.ksig.outs))) {σ₁ : Ty} (b : Var ([] ++ k.ksig.bufs) σ₁)
-      (i : Int) => InPlaceLoad (R := R) (S := k.ksig) [] j m ((k.stores params bufs n).map Prod.fst)
-        ((List.range (k.countAt params bufs n g)).map (k.destAt params bufs n g)) ws b i) = P'
+      (i : Int) => (b.idx = ([] : List Ty).length + j → Stores.InB m i → i ∈ ((k.stores params bufs n).map Prod.fst) →
+        i ∈ ((List.range (k.countAt params bufs n g)).map (k.destAt params bufs n g)) ∧
+          i ∉ Write.outDests (Write.toOuts (S := k.ksig) (shared := []) ws))) = P'
   have hc := bodySubst_agree k params bufs n (Δ := [.int]) (.litInt 0) (.litInt 0) ((0 : Int), ()) g 0 0 rfl rfl
   have wc := Write.Lemmas.eq_nil_of_no_outs (k.count.writes (sctx params bufs n g 0 0) ())
   -- a load that is at no destination of the launch satisfies the condition

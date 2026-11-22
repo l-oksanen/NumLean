@@ -15,8 +15,8 @@ no initial contents (logically it starts from zeros).
 
 * `evens`: a store kernel that stores to the even positions only; `getElem_evensNew`: the launch into a fresh
   output is its specification from zeros (`StoreKernel.Lemmas.getElem_runNew`), so the odd positions are zero;
-* `oldOps`: an instance of `KernelOps` written with the fields the class had before `runNew` (the instances of
-  the backends): it compiles, and its `runNew` is the default, `run` from one fill;
+* `refOps`: an instance of `KernelOps` written as a backend writes it, by its two launches: its `runNew` is its
+  `run` from one fill;
 * `countOps`, `fills`: an instance that marks the output of `run` and of `runNew` differently is not lawful, so
   the calls are counted on the IR instead: the compiled `ElemKernel.run`, `ElemKernel.runArr`, `sumPartials` and
   `Layout.gather` launch through `runNew` and build no tensor of zeros;
@@ -93,24 +93,22 @@ info: 'NumLean.KernelLang.ElemKernel.Lemmas.runFlat_eq_runFlatNew' depends on ax
 -/
 #guard_msgs in #print axioms ElemKernel.Lemmas.runFlat_eq_runFlatNew
 
-/-! ### An instance with the fields of before -/
+/-! ### An instance given by its two launches -/
 
-/-- **An instance written before `runNew` existed** (the eight fields that the instances of the backends give):
-it compiles as it is, and its `runNew` and `runAllNew` are the defaults, with their laws. -/
-@[instance_reducible] def oldOps : KernelOps Float64 where
-  run k params ins gdims _ init _ := k.evalTensor params ins gdims init
-  run_eq _ _ _ _ _ _ _ := rfl
-  runInPlace k params ins gdims j _ _ := k.evalTensor params ins gdims (ins.get j).tensor
-  runInPlace_eq _ _ _ _ _ _ _ := rfl
-  runAll k params ins gdims _ inits _ := k.evalAll params ins gdims inits
-  runAll_eq _ _ _ _ _ _ _ := rfl
-  runAllInPlace k params ins gdims ds inits _ _ := k.evalAll params ins gdims (OutDecl.outs ins ds inits)
-  runAllInPlace_eq _ _ _ _ _ _ _ _ := rfl
+/-- **An instance written as a backend writes it**: the two launches of the class (here the reference). Every
+other launch is a definition over them: its `Kernel.runNew` is the launch into a fresh output, which computes
+`Kernel.run` from one fill. -/
+@[instance_reducible] def refOps : KernelOps Float64 where
+  launch k params ins gdims ds inits _ _ := k.evalAll params ins gdims (OutDecl.outs ins ds inits)
+  launch_eq _ _ _ _ _ _ _ _ := rfl
+  launchNew k params ins gdims ms _ _ _ := k.evalAll params ins gdims (Outs.zeros ms)
+  launchNew_eq _ _ _ _ _ _ _ _ := rfl
 
-/-- The default `runNew` of an instance is its `run` from one fill. -/
+/-- The `runNew` of an instance is its `run` from one fill. -/
 example (k : Kernel) (params : Env Float64 k.sig.params) (ins : Ins Float64 k.sig.bufs) (gdims : List Nat) (m : Nat)
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
-    (oldOps.runNew k params ins gdims m h).1 = oldOps.run k params ins gdims (Tensor.replicate 0) h := rfl
+    @Kernel.runNew _ _ _ _ _ _ _ refOps k params ins gdims m h
+      = @Kernel.run _ _ _ _ _ _ _ refOps k params ins gdims m (Tensor.replicate 0) h := rfl
 
 /-! ### The compiled launches take no tensor of zeros -/
 
@@ -187,11 +185,11 @@ def run : IO Unit := do
   let s' : Float64^[3] := sumPartialsNew 3 x
   for i in List.finRange 3 do
     check (s[i].toBits == s'[i].toBits) s!"Fresh: sumPartials at {i}"
-  -- an instance of before: its launch into a fresh output is its launch from zeros
-  let w := @Kernel.runNew _ _ _ _ _ _ _ oldOps evens.toKernel (a, ()) (AnyBuf.ofTensor x, ()) [n] m
+  -- an instance given by its two launches: its launch into a fresh output is its launch from zeros
+  let w := @Kernel.runNew _ _ _ _ _ _ _ refOps evens.toKernel (a, ()) (AnyBuf.ofTensor x, ()) [n] m
     (StoreKernel.Lemmas.independent_toKernel evens _ _ n m (evens_independent _ _ n m))
   for i in List.finRange m do
-    check (w[i].toBits == y[i].toBits) s!"Fresh: oldOps.runNew at {i}"
+    check (w[i].toBits == y[i].toBits) s!"Fresh: refOps.runNew at {i}"
 
 #eval run
 

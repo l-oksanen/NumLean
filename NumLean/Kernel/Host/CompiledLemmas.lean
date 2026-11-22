@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Host.Compiled
 public import NumLean.Kernel.Host.TestLemmas
+public import NumLean.Kernel.Run.InPlaceLemmas
 import all Init.Util
 
 /-!
@@ -122,7 +123,7 @@ theorem Lemmas.run_eq_run [KernelOps R] (c : Compiled R) (params : Env R c.k.sig
     (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
     (h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims m) :
     c.run params ins gdims init h = c.k.run params ins gdims init h :=
-  (Lemmas.run_eq c params ins gdims init h).trans (KernelOps.run_eq c.k params ins gdims init h).symm
+  (Lemmas.run_eq c params ins gdims init h).trans (Kernel.Lemmas.run_eq c.k params ins gdims init h).symm
 
 /-- **The update in place of a compiled kernel is the reference.** -/
 theorem Lemmas.runInPlace_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
@@ -142,7 +143,7 @@ theorem Lemmas.runInPlace_eq_runInPlace [KernelOps R] (c : Compiled R) (params :
     (h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims (ins.get j).size)
     (hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size) :
     c.runInPlace params ins gdims j h hs = c.k.runInPlace params ins gdims j h hs :=
-  (Lemmas.runInPlace_eq c params ins gdims j h hs).trans (KernelOps.runInPlace_eq c.k params ins gdims j h hs).symm
+  (Lemmas.runInPlace_eq c params ins gdims j h hs).trans (Kernel.Lemmas.runInPlace_eq c.k params ins gdims j h hs).symm
 
 omit [ROps R] in
 /-- **The test of a launch of a compiled kernel is `Host.Plan.test` of the plan of its kernel**: the

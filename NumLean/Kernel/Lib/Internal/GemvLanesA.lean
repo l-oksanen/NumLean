@@ -239,7 +239,7 @@ theorem Lemmas.gemvAN_independent (lg ra rx : Nat) (K : Int) (alpha : R) (f : Na
     (G m : Nat) :
     (gemvLanesAN lg ra rx).Independent (R := R) (K, (alpha, Env.ints f (3 * ra + 1 + (3 * rx + 1)))) (A, (x, ())) [G]
       m := by
-  refine ⟨fun g _ => (Lemmas.gemvAN_group lg ra rx K alpha f A x G g).1, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => (Lemmas.gemvAN_group lg ra rx K alpha f A x G g).1) ?_
   rw [Lemmas.outStores_gemvAN]
   refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => (g : Int)) _ fun g s g' s' _ hs _ hs' _ he => ?_
   exact ⟨by exact_mod_cast he, by omega⟩

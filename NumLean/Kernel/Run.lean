@@ -39,7 +39,8 @@ public import NumLean.Kernel.Run.TensorLemmas
 
 The inputs of a launch (`AnyBuf`, `Ins`: NumLean tensors as buffers), lists of stores and their independence
 (`Stores`), and the launch itself: `Kernel.evalTensor` (the reference), `Kernel.Independent` (the proposition a
-launch demands), the class `KernelOps` and `Kernel.run`, `Kernel.runAll`; and the launch of a per-element kernel
+launch demands), the class `KernelOps` (the two launches a backend implements, `launch` and `launchNew`) and
+the launches defined over them, `Kernel.run`, `Kernel.runAll`, `Kernel.runInPlace`, `Kernel.runAllInPlace`; and the launch of a per-element kernel
 as a launch of its kernel (`ElemKernel.runFlat`, with its independence proved once).
 
 A launch into a fresh output is `Kernel.runNew`; a launch with a kernel object built once is `Kernel.built`

@@ -105,7 +105,7 @@ theorem run_eval {fam : Nat → Kernel} (F : Family fam R) (r : Nat) (params : E
     F.run r params ins gdims init h = (fam r).evalTensorAt params ins gdims 0 init := by
   let _ : KernelOps R := instKernelOpsDefault
   exact (Family.Lemmas.run_eq_run F r params ins gdims init h).trans
-    (KernelOps.run_eq (fam r) params ins gdims init h)
+    (Kernel.Lemmas.run_eq (fam r) params ins gdims init h)
 
 omit [KernelOps R] in
 /-- The launch of the sum on one normalised axis is the reference of `sumChunkN4 1`. -/

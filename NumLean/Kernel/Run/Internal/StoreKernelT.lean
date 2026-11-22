@@ -230,7 +230,7 @@ theorem outStores_toKernel :
 /-- **An independent store kernel has an independent kernel.** -/
 theorem independent_toKernel (m : Nat) (h : k.Independent params bufs n m) :
     k.toKernel.Independent params bufs n.dims m := by
-  refine ⟨fun g _ => ?_, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => ?_) ?_
   · have hs : Stmt.StepSafe (S := k.ksig) (shared := []) (d := 0) k.toKernel.lsize n.dims params bufs g
         k.stepStmt :=
       Prog.Lemmas.stepSafe_of_noShared _ _ _ _ _ _ (by simp [Stmt.sharedStores])
@@ -262,7 +262,7 @@ theorem scalar_ne_of_lt (m : Nat) (h : k.Independent params bufs n m) {g s' s : 
 theorem outDests_slotWrites (g : Nat) (l : List Nat) :
     Write.outDests (l.map (slotWrite k params bufs n g))
       = l.flatMap fun s => (k.slotStores params bufs n g s).map Prod.fst := by
-  unfold Write.outDests
+  unfold Write.outDests Write.outDestsAt
   rw [List.flatMap_map, List.map_flatMap]
   exact List.flatMap_congr fun s _ => congrArg (List.map Prod.fst) (scalarsAt_slotWrite k params bufs n g s)
 
@@ -305,7 +305,7 @@ theorem inPlace_toKernel (m j : Nat) (hi : k.Independent params bufs n m) (hs : 
   rw [hlid]
   show Stmt.Loads (S := wsig k.ksig [] 0) (fun (ws : List (Write R (wsig k.ksig [] 0).outs)) {σ₁ : Ty}
         (b : Var (wsig k.ksig [] 0).bufs σ₁) (i : Int) =>
-      InPlaceLoadW (R := R) (S := k.ksig) [] out.outWidth j m
+      InPlaceLoadAt (R := R) (S := k.ksig) [] 0 out.outWidth j m
         ((k.toKernel.outStores params bufs n.dims 0).map Prod.fst)
         (Write.outDests (Write.toOuts (S := k.ksig) (shared := [])
           (k.stepStmt.writes (kctx k params bufs n g) ()))) ws b i)
@@ -313,14 +313,14 @@ theorem inPlace_toKernel (m j : Nat) (hi : k.Independent params bufs n m) (hs : 
   rw [stepStmt_writes, Write.Lemmas.toOuts_nil_shared, outDests_slotWrites, outStores_toKernel]
   -- the condition of a load in the step, with the stores issued so far
   generalize hP' : (fun (ws : List (Write R ([] ++ k.ksig.outs))) {σ₁ : Ty} (b : Var ([] ++ k.ksig.bufs) σ₁)
-      (i : Int) => InPlaceLoadW (R := R) (S := k.ksig) [] out.outWidth j m ((k.stores params bufs n).map Prod.fst)
+      (i : Int) => InPlaceLoadAt (R := R) (S := k.ksig) [] 0 out.outWidth j m ((k.stores params bufs n).map Prod.fst)
         ((List.range (k.countAt params bufs n g)).flatMap fun s => (k.slotStores params bufs n g s).map Prod.fst)
         ws b i) = P'
   have hc := bodySubst_agree k params bufs n (Δ := [.int]) (.litInt 0) (.litInt 0) ((0 : Int), ()) g 0 0 rfl rfl
   have wc := Write.Lemmas.eq_nil_of_no_outs (k.count.writes (sctx params bufs n g 0 0) ())
   -- a load of an element none of whose scalars is a destination of the launch satisfies the condition
   have hfree : ∀ (ws : List (Write R ([] ++ k.ksig.outs))) {σ₁ : Ty} (b : Var k.sig.bufs σ₁) (i : Int),
-      FreeLoadW out.outWidth j m ((k.stores params bufs n).map Prod.fst) b i → P' ws b i := by
+      FreeLoad out.outWidth j m ((k.stores params bufs n).map Prod.fst) b i → P' ws b i := by
     intro ws σ₁ b i h
     subst hP'
     intro hb c hcw hin hd

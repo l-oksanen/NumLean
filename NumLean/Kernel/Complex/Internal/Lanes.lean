@@ -633,7 +633,7 @@ theorem Lemmas.outStores_csumN (lg r : Nat) (n P : Int) (f : Nat → Int) (x : B
 /-- **The launch of `csumLanesN` is independent**, for every input, layout, grid of groups and output size. -/
 theorem Lemmas.csumN_independent (lg r : Nat) (n P : Int) (f : Nat → Int) (x : BufView R (.vec 2)) (G m : Nat) :
     (csumLanesN lg r).Independent (R := R) (n, (P, Env.ints f (3 * r + 1))) (x, ()) [G] m := by
-  refine ⟨fun g _ => (Lemmas.csumN_group lg r n P f x G g).1, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => (Lemmas.csumN_group lg r n P f x G g).1) ?_
   rw [Lemmas.outStores_csumN]
   exact Lanes.Lemmas.independent_pairs G m _
 
@@ -694,7 +694,7 @@ theorem Lemmas.outStores_cdotN (lg r : Nat) (n P : Int) (f : Nat → Int) (x y :
 /-- **The launch of `cdotLanesN` is independent**, for every input, layouts, grid of groups and output size. -/
 theorem Lemmas.cdotN_independent (lg r : Nat) (n P : Int) (f : Nat → Int) (x y : BufView R (.vec 2)) (G m : Nat) :
     (cdotLanesN lg r).Independent (R := R) (n, (P, Env.ints f (4 * r + 2))) (x, (y, ())) [G] m := by
-  refine ⟨fun g _ => (Lemmas.cdotN_group lg r n P f x y G g).1, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => (Lemmas.cdotN_group lg r n P f x y G g).1) ?_
   rw [Lemmas.outStores_cdotN]
   exact Lanes.Lemmas.independent_pairs G m _
 
@@ -774,7 +774,7 @@ theorem Lemmas.cgemvN_independent (conjA : Bool) (lg ra rx : Nat) (K : Int) (alp
     (f : Nat → Int) (A x : BufView R (.vec 2)) (G m : Nat) :
     (cgemvLanesN conjA lg ra rx).Independent (R := R) (K, (alpha, Env.ints f (3 * ra + 1 + (3 * rx + 1))))
       (A, (x, ())) [G] m := by
-  refine ⟨fun g _ => (Lemmas.cgemvN_group conjA lg ra rx K alpha f A x G g).1, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => (Lemmas.cgemvN_group conjA lg ra rx K alpha f A x G g).1) ?_
   rw [Lemmas.outStores_cgemvN]
   exact Lanes.Lemmas.independent_pairs G m _
 

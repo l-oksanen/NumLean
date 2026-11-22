@@ -574,7 +574,7 @@ theorem Lemmas.outStores_sum (lg : Nat) (n P : Int) (x : BufView R .real) (G : N
 be called. -/
 theorem Lemmas.sum_independent (lg : Nat) (n P : Int) (x : BufView R .real) (G m : Nat) :
     (sumLanes lg).Independent (R := R) (n, (P, ())) (x, ()) [G] m := by
-  refine ⟨fun g _ => (Lemmas.sum_group lg n P x G g).1, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => (Lemmas.sum_group lg n P x G g).1) ?_
   rw [Lemmas.outStores_sum]
   refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => (g : Int)) _ fun g s g' s' _ hs _ hs' _ he => ?_
   exact ⟨by exact_mod_cast he, by omega⟩

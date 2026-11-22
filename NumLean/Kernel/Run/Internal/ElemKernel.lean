@@ -72,7 +72,7 @@ axes and size of the output: a work item stores only the scalars of its own elem
 theorem ElemKernel.Lemmas.independent_toKernel (k : ElemKernel out) (params : Env R k.sig.params)
     (bufs : Bufs R k.sig.bufs) (gdims : List Nat) (m : Nat) :
     k.toKernel.Independent params bufs gdims m := by
-  refine ⟨fun g _ => ?_, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => ?_) ?_
   · -- one step, and no shared array to store to
     have hs : Stmt.StepSafe (S := k.ksig) (shared := []) (d := 0) k.toKernel.lsize gdims params bufs g
         (k.body.toStore k.stepMap .here) :=

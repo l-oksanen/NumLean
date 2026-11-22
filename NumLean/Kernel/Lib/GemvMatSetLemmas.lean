@@ -62,7 +62,7 @@ theorem Lemmas.gemvMatSet_independent (lg : Nat) (K : Int) (f : Nat → Int) (yo
     (A x : BufView R .real) (G m : Nat)
     (hinj : ∀ g g' : Nat, g < G → g' < G → yo + (g : Int) * ys = yo + (g' : Int) * ys → g = g') :
     (gemvMatSet lg).Independent (R := R) (paramsS K f yo ys alpha) (A, (x, ())) [G] m := by
-  refine ⟨fun g _ => (Lemmas.gemvMatSet_group lg K f yo ys alpha A x G g).1, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => (Lemmas.gemvMatSet_group lg K f yo ys alpha A x G g).1) ?_
   rw [Lemmas.outStores_gemvMatSet]
   refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => yo + (g : Int) * ys) _
     fun g s g' s' hg hs hg' hs' _ he => ?_

@@ -44,8 +44,8 @@ work items in order, from the initial contents. -/
 theorem getElem_run (k : StoreKernelT out) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (n : Grid)
     {m : Nat} (init : Tensor R (Fin m)) (h : k.Independent params (Ins.views k.sig.bufs ins) n m) (i : Fin m) :
     (k.run params ins n init h)[i] = k.evalSeq params (Ins.views k.sig.bufs ins) n m (initFn init) i.val := by
-  unfold StoreKernelT.run Kernel.run StoreKernelT.evalSeq
-  rw [KernelOps.run_eq, ← Kernel.Lemmas.evalTensorAt_zero, Kernel.Lemmas.getElem_evalTensorAt,
+  unfold StoreKernelT.run StoreKernelT.evalSeq
+  rw [Kernel.Lemmas.run_eq, Kernel.Lemmas.getElem_evalTensor,
     StoreKernelT.Lemmas.outStores_toKernel]
 
 /-- **The launch of a store kernel into a fresh output is its launch from the tensor of zeros.** -/

@@ -22,9 +22,9 @@ them by name).
 | `tensorGer` (a matrix) | 3 (two gathers, `gerN`), then 1 by rows (`gerByRows`) | 1, a work item per entry | `gerByEntry` (`gerS`) |
 | `tensorGemmNew` | 4 (two gathers, `gemmRegStd`, `scalAll`) + a fill | 1 + a fill for any batch | `gemmNew` (`gemmRegB`) |
 
-The fresh output of `gemmNew` is **not filled** (2026-11-22): `KernelOps.runNewCovered` (`Run/Tensor.lean`, a
-method with the default `runNew`) is the launch into a fresh output with the proof that the launch stores to
-every position (the hypothesis of `Kernel.Lemmas.run_eq_runNew_of_covers`); `Kernel.runNewCovered` and
+The fresh output of `gemmNew` is **not filled** (2026-11-22): `Kernel.runNewCovered` (`Run/Tensor.lean`, the
+launch `KernelOps.launchNew` with `covered = true`) is the launch into a fresh output with the proof that the launch stores to
+every position (the hypothesis of `Kernel.Lemmas.run_eq_runNew_of_covers`, `Kernel.Covers`);
 `Kernel.Lemmas.runNewCovered_eq_runNew` (it is `Kernel.runNew`, in every instance). `gemmLaunchD` takes it when
 the grid covers the output (`Ops.gemmCoversD`, which `gemmRunD` always satisfies), with the proof
 `GemmB.Lemmas.regB_covers` (from `regB_store_mem`). NumLeanOpenCL's instance never fills such an output (mode 3

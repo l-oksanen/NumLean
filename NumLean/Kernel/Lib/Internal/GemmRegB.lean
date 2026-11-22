@@ -685,8 +685,8 @@ theorem Lemmas.regB_independent (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v
     (A B : BufView R .real) (m : Nat) :
     (gemmRegB wy wx gm gn kv v al).Independent (R := R)
       ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) (A, (B, ())) [gyn, gxn] m := by
-  refine ⟨fun g _ => raceFree_of_allSteps _ _ _ _ _ _
-    (Lemmas.regB_stepsSafe wy wx gm gn kv v al I J K GY alpha gyn gxn A B g) () _, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => raceFree_of_allSteps _ _ _ _ _ _
+    (Lemmas.regB_stepsSafe wy wx gm gn kv v al I J K GY alpha gyn gxn A B g) () _) ?_
   · unfold Kernel.outStores Kernel.stores
     rw [List.flatMap_assoc]
     have hgrp : (fun g => ((gemmRegB wy wx gm gn kv v al).evalGroup (R := R)

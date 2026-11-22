@@ -103,14 +103,14 @@ def Independent : Prop := Stores.Independent m (k.stores params bufs n)
 in place of an output of `m` scalars). The load of the element `p` of that buffer reads the scalars
 `w p, …, w p + w - 1`, `w = out.outWidth`. For every work item: the number of its slots and the destination of a
 slot are computed without a load of an element of which a scalar is a destination of a store of the launch
-(`FreeLoadW`); the value of a slot may load such an element at the slot's own destination, and nowhere else.
+(`FreeLoad`); the value of a slot may load such an element at the slot's own destination, and nowhere else.
 This is the proposition that `StoreKernelT.runInPlaceArr` demands, next to independence. -/
 def InPlace (j : Nat) : Prop :=
   ∀ i, i < n.n →
-    k.count.Loads (fun {_} b p => FreeLoadW out.outWidth j m ((k.stores params bufs n).map Prod.fst) b p)
+    k.count.Loads (fun {_} b p => FreeLoad out.outWidth j m ((k.stores params bufs n).map Prod.fst) b p)
       (sctx params bufs n i 0 0) () ∧
     ∀ s, s < k.countAt params bufs n i →
-      k.dest.Loads (fun {_} b p => FreeLoadW out.outWidth j m ((k.stores params bufs n).map Prod.fst) b p)
+      k.dest.Loads (fun {_} b p => FreeLoad out.outWidth j m ((k.stores params bufs n).map Prod.fst) b p)
         (sctx params bufs n i s 0) () ∧
       k.val.Loads (fun {_} b p => b.idx = j → ∀ c : Nat, c < out.outWidth →
           Stores.InB m ((out.outWidth : Int) * p + (c : Int)) →

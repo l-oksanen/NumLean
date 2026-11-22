@@ -370,7 +370,7 @@ open Gemm Gemm.Lemmas in
 `gyn x gxn` groups and output size: the proposition that `Kernel.run` demands. -/
 theorem Gemm.Lemmas.independent (ts I J K gyn gxn : Nat) (A B : BufView R .real) (m : Nat) :
     (gemmTiled ts).Independent (R := R) ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) [gyn, gxn] m := by
-  refine ⟨fun g _ => raceFree_of_allSteps _ _ _ _ _ _ (stepsSafe ts I J K gyn gxn A B g) () _, ?_⟩
+  refine Kernel.Lemmas.independent_of (fun g _ => raceFree_of_allSteps _ _ _ _ _ _ (stepsSafe ts I J K gyn gxn A B g) () _) ?_
   unfold Kernel.outStores Kernel.stores
   rw [List.flatMap_assoc]
   -- the stores of a group, as pairs of a destination and a value

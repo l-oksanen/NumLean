@@ -33,8 +33,8 @@ theorem StoreKernel.Lemmas.getElem_run [KernelOps R] (k : StoreKernel) (params :
     (ins : Ins R k.sig.bufs) (n : Grid) {m : Nat} (init : Tensor R (Fin m))
     (h : k.Independent params (Ins.views k.sig.bufs ins) n m) (i : Fin m) :
     (k.run params ins n init h)[i] = k.evalSeq params (Ins.views k.sig.bufs ins) n m (initFn init) i.val := by
-  unfold StoreKernel.run Kernel.run StoreKernel.evalSeq
-  rw [KernelOps.run_eq, ← Kernel.Lemmas.evalTensorAt_zero, Kernel.Lemmas.getElem_evalTensorAt,
+  unfold StoreKernel.run StoreKernel.evalSeq
+  rw [Kernel.Lemmas.run_eq, Kernel.Lemmas.getElem_evalTensor,
     StoreKernel.Lemmas.outStores_toKernel]
 
 /-- **The launch of a store kernel into a fresh output is its launch from the tensor of zeros.** -/
@@ -58,8 +58,8 @@ theorem StoreKernel.Lemmas.getElem_runInPlace [KernelOps R] (k : StoreKernel) (p
     (hs : k.InPlace params (Ins.views k.sig.bufs ins) n (ins.get j).size j.idx) (i : Fin (ins.get j).size) :
     (k.runInPlace params ins n j h hs)[i]
       = k.evalSeq params (Ins.views k.sig.bufs ins) n (ins.get j).size (initFn (ins.get j).tensor) i.val := by
-  unfold StoreKernel.runInPlace Kernel.runInPlace StoreKernel.evalSeq
-  rw [KernelOps.runInPlace_eq, ← Kernel.Lemmas.evalTensorAt_zero, Kernel.Lemmas.getElem_evalTensorAt,
+  unfold StoreKernel.runInPlace StoreKernel.evalSeq
+  rw [Kernel.Lemmas.runInPlace_eq, Kernel.Lemmas.getElem_evalTensor,
     StoreKernel.Lemmas.outStores_toKernel]
 
 /-! ### Launches with the kernel built once -/

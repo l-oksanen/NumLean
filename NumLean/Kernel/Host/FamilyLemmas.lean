@@ -45,7 +45,7 @@ theorem Lemmas.run_eq_run [KernelOps R] (c : Code k R) (params : Env R k.sig.par
     (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
     c.run params ins gdims init h = k.run params ins gdims init h :=
-  (Lemmas.run_eq c params ins gdims init h).trans (KernelOps.run_eq k params ins gdims init h).symm
+  (Lemmas.run_eq c params ins gdims init h).trans (Kernel.Lemmas.run_eq k params ins gdims init h).symm
 
 /-- **The update in place of the compiled code of `k` is the reference.** -/
 theorem Lemmas.runInPlace_eq (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
@@ -63,7 +63,7 @@ theorem Lemmas.runInPlace_eq_runInPlace [KernelOps R] (c : Code k R) (params : E
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims (ins.get j).size)
     (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) :
     c.runInPlace params ins gdims j h hs = k.runInPlace params ins gdims j h hs :=
-  (Lemmas.runInPlace_eq c params ins gdims j h hs).trans (KernelOps.runInPlace_eq k params ins gdims j h hs).symm
+  (Lemmas.runInPlace_eq c params ins gdims j h hs).trans (Kernel.Lemmas.runInPlace_eq k params ins gdims j h hs).symm
 
 end Code
 
@@ -86,7 +86,7 @@ theorem Lemmas.run_eq_run [KernelOps R] (F : Family fam R) (r : Nat) (params : E
     (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) :
     F.run r params ins gdims init h = (fam r).run params ins gdims init h :=
-  (Lemmas.run_eq F r params ins gdims init h).trans (KernelOps.run_eq (fam r) params ins gdims init h).symm
+  (Lemmas.run_eq F r params ins gdims init h).trans (Kernel.Lemmas.run_eq (fam r) params ins gdims init h).symm
 
 /-- **The update in place of a member of a family is the reference**, compiled or not. -/
 theorem Lemmas.runInPlace_eq (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
@@ -108,7 +108,7 @@ theorem Lemmas.runInPlace_eq_runInPlace [KernelOps R] (F : Family fam R) (r : Na
     (hs : (fam r).InPlace params (Ins.views (fam r).sig.bufs ins) gdims j.idx (ins.get j).size) :
     F.runInPlace r params ins gdims j h hs = (fam r).runInPlace params ins gdims j h hs :=
   (Lemmas.runInPlace_eq F r params ins gdims j h hs).trans
-    (KernelOps.runInPlace_eq (fam r) params ins gdims j h hs).symm
+    (Kernel.Lemmas.runInPlace_eq (fam r) params ins gdims j h hs).symm
 
 end Family
 

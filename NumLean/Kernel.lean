@@ -36,7 +36,8 @@ in every model, written with `kernel%`. The plan of the port from NumLeanKernel 
   semantics, kernel functions and primitives (`KFun`), Hoare triples for `vcgen` (`WP`);
 * `Kernel/Notation/`: `kernel%` and `kernel_fn`;
 * `Kernel/Run/`: a kernel on tensors: the inputs of a launch, the reference `Kernel.evalTensor`, the proposition
-  `Kernel.Independent`, the class `KernelOps` with `Kernel.run`, store kernels and updates in place;
+  `Kernel.Independent`, the class `KernelOps` (the two launches of a backend) with `Kernel.run`, store kernels
+  and updates in place;
 * `Kernel/Lib/`: functions to call from kernels (`LinAlg`, `UInt`, `IVec`, `Fma`) and kernels with their proofs
   (updates, gathers and scatters, reductions, the matrix products);
 * `Kernel/Scatter/`: writes through index maps: relations with their transpose, access patterns (for NumLeanAD),
