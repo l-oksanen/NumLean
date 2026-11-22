@@ -105,31 +105,31 @@ variable {S : Sig} {shared : List Ty}
 
 /-- The axis extents a program reads: `(some b, a)` for the axis `a` of the readable buffer `b` as the steps
 number them (the shared arrays first, `wsig`), `(none, a)` for the axis `a` of the grid. -/
-def progDimUses : {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → List (Option Nat × Nat)
+def _root_.NumLean.KernelLang.Prog.dimUses : {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → List (Option Nat × Nat)
   | _, _, .skip => []
-  | _, _, .seq a b => progDimUses a ++ progDimUses b
+  | _, _, .seq a b => a.dimUses ++ b.dimUses
   | _, _, .step s => s.dimUses
-  | _, _, .letMut e rest => e.dimUses ++ progDimUses rest
+  | _, _, .letMut e rest => e.dimUses ++ rest.dimUses
   | _, _, .forRange lo hi body =>
-    ((lo.dimUses ++ hi.dimUses).map fun (b, a) => (b.map (· + shared.length), a)) ++ progDimUses body
+    ((lo.dimUses ++ hi.dimUses).map fun (b, a) => (b.map (· + shared.length), a)) ++ body.dimUses
 
 /-- The numbers of axes `r` of the positions `Expr.gaxis r _` that a program reads. -/
-def progAxisRanks : {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → List Nat
+def _root_.NumLean.KernelLang.Prog.axisRanks : {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → List Nat
   | _, _, .skip => []
-  | _, _, .seq a b => progAxisRanks a ++ progAxisRanks b
+  | _, _, .seq a b => a.axisRanks ++ b.axisRanks
   | _, _, .step s => s.axisRanks
-  | _, _, .letMut e rest => e.axisRanks ++ progAxisRanks rest
-  | _, _, .forRange lo hi body => lo.axisRanks ++ hi.axisRanks ++ progAxisRanks body
+  | _, _, .letMut e rest => e.axisRanks ++ rest.axisRanks
+  | _, _, .forRange lo hi body => lo.axisRanks ++ hi.axisRanks ++ body.axisRanks
 
 /-- The axis extents of the input buffers that the kernel reads, `(input buffer, axis)`, each once. -/
 def dimArgs (k : Kernel) : List (Nat × Nat) :=
-  ((progDimUses k.body).filterMap fun
+  ((k.body.dimUses).filterMap fun
     | (some b, a) => if k.shared.length ≤ b then some (b - k.shared.length, a) else none
     | (none, _) => none).eraseDups
 
 /-- The axes of the grid whose extents the kernel reads, in increasing order. -/
 def gdimArgs (k : Kernel) : List Nat :=
-  ((progDimUses k.body).filterMap fun
+  ((k.body.dimUses).filterMap fun
     | (none, a) => some a
     | _ => none).eraseDups.mergeSort (· ≤ ·)
 
@@ -137,7 +137,7 @@ def gdimArgs (k : Kernel) : List Nat :=
 number of axes: its position along these axes can be handed to it (the counters of `r` nested loops, the indices
 of a device launch over `r` dimensions) instead of being recovered from `gid` by divisions. -/
 def gridRank (k : Kernel) : Option Nat :=
-  match (progAxisRanks k.body).eraseDups with
+  match (k.body.axisRanks).eraseDups with
   | [r] => if 2 ≤ r then some r else none
   | _ => none
 
