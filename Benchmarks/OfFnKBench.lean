@@ -162,6 +162,27 @@ theorem triIdx_lt {d i j : Nat} (hij : i < j) (hj : j < d) :
 @[noinline] def crossK (X Y : Tensor (Float64^⟦3⟧) (Fin n)) : Tensor (Float64^⟦3⟧) (Fin n) :=
   Tensor.ofFnK fun i => SmallTensor.cross₃ X[i] Y[i]
 
+/-! #### Gathers through lookup maps (`ba`'s `obs.cam`, `obs.pt`) -/
+
+@[inline] def reprojObsL (cams : Float64^[n, 11]) (X : Float64^[m, 3]) (w : Float64^[p])
+    (feats : Float64^[p, 2]) (cam : LookupMap p n) (pt : LookupMap p m) (i : Fin p) : Float64^⟦2⟧ :=
+  let c : Float64^⟦11⟧ := ⊞ k => cams[cam.get i, k]
+  let x : Float64^⟦3⟧ := ⊞ k => X[pt.get i, k]
+  let feat : Float64^⟦2⟧ := ⊞ k => feats[i, k]
+  w[i] • (project c x - feat)
+
+@[noinline] def reprojLF (cams : Float64^[n, 11]) (X : Float64^[m, 3]) (w : Float64^[p])
+    (feats : Float64^[p, 2]) (cam : LookupMap p n) (pt : LookupMap p m) : Tensor (Float64^⟦2⟧) (Fin p) :=
+  Tensor.ofFn fun i => reprojObsL cams X w feats cam pt i
+@[noinline] def reprojLK (cams : Float64^[n, 11]) (X : Float64^[m, 3]) (w : Float64^[p])
+    (feats : Float64^[p, 2]) (cam : LookupMap p n) (pt : LookupMap p m) : Tensor (Float64^⟦2⟧) (Fin p) :=
+  Tensor.ofFnK fun i => reprojObsL cams X w feats cam pt i
+
+@[noinline] def gatherF (X : Float64^[m, 3]) (obs : LookupMap p m) : Float64^[p, 3] :=
+  Tensor.ofFn fun ij => X[obs.get ij.1, ij.2]
+@[noinline] def gatherK (X : Float64^[m, 3]) (obs : LookupMap p m) : Float64^[p, 3] :=
+  Tensor.ofFnK fun ij => X[obs.get ij.1, ij.2]
+
 /-! ### Harness -/
 
 @[noinline] def call {α : Type} (p : Unit → α) : IO α := pure (p ())
@@ -292,5 +313,22 @@ def main (args : List String) : IO UInt32 := do
     let X : Tensor (Float64^⟦3⟧) (Fin n) := Tensor.ofFn fun i => ⊞ (k : Fin 3) => val (i.val * 3 + k.val + 17)
     let Y : Tensor (Float64^⟦3⟧) (Fin n) := Tensor.ofFn fun i => ⊞ (k : Fin 3) => val (i.val * 3 + k.val + 18)
     ok := ok && (← row3 "cross₃ of tensors of R^⟦3⟧" s!"{n}" reps (fun _ => crossF X Y) (fun _ => crossK X Y))
+  for p in [1, 10, 1000, 100000] do
+    let cams : Float64^[5, 11] := Tensor.ofFn fun ij => val (ij.1.val * 11 + ij.2.val + 11) / 400
+    let X : Float64^[7, 3] := Tensor.ofFn fun ij => val (ij.1.val * 3 + ij.2.val + 12) / 30 + (if ij.2.val = 2 then 40 else 0)
+    let w := vec p 13
+    let feats := mat p 2 14
+    let cam : LookupMap p 5 := LookupMap.ofFn fun i => ⟨(i.val * 7919) % 5, Nat.mod_lt _ (by omega)⟩
+    let pt : LookupMap p 7 := LookupMap.ofFn fun i => ⟨(i.val * 104729) % 7, Nat.mod_lt _ (by omega)⟩
+    let (tf, xf) ← timeIt reps (fun _ => reprojLF cams X w feats cam pt)
+    let (tk, xk) ← timeIt reps (fun _ => reprojLK cams X w feats cam pt)
+    let same := sameBits2 xf xk
+    ok := ok && same
+    IO.println s!"| ba reprojection, LookupMap gathers | {p} | {fixed2 (tf.toFloat / p.toFloat)} | \
+      {fixed2 (tk.toFloat / p.toFloat)} | {fixed2 (tf.toFloat / (max tk 1).toFloat)}× | {if same then "yes" else "NO"} |"
+  for p in [1, 1000, 1000000] do
+    let X := mat 1000 3 19
+    let obs : LookupMap p 1000 := LookupMap.ofFn fun i => ⟨(i.val * 7919) % 1000, Nat.mod_lt _ (by omega)⟩
+    ok := ok && (← row "gather X[obs.get i, j]" s!"{p}×3" reps (fun _ => gatherF X obs) (fun _ => gatherK X obs))
   IO.println (if ok then "all results agree bit for bit" else "SOME RESULTS DIFFER")
   return if ok then 0 else 1

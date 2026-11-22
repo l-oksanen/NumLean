@@ -92,9 +92,14 @@ meta def Compile.hostLaunch? (r : Compile.Result) : TermElabM (Option (Lean.Expr
   let X := mkConst name
   let a := r.args
   unless (← getEnv).contains launchName do
-    -- a kernel of small tensors: its compiled code through `ElemKernel.runArrHost`
-    unless a[8]!.isAppOf ``SmallTensor do return none
+    -- no launch on the operands (a buffer of integers): the compiled code through `runHost`/`runArrHost`
     let code := mkConst (name ++ Name.mkSimple s!"host{tag}")
+    unless a[8]!.isAppOf ``SmallTensor do
+      let pre := #[a[0]!, a[1]!, a[2]!, a[3]!, a[4]!, a[5]!, a[6]!]
+      let post := #[a[16]!, a[17]!, a[18]!, a[19]!, a[20]!, a[21]!]
+      let result := mkAppN (mkConst ``ElemKernel.runHost) (pre ++ #[X, code, r.params, r.ins] ++ post)
+      let resultEq := mkAppN (mkConst ``ElemKernel.Lemmas.runHost_eq) (pre ++ #[a[7]!, X, code, r.params, r.ins] ++ post)
+      return some (X, result, resultEq)
     let xa := a[8]!.getAppArgs
     let pre := #[a[0]!, a[1]!, a[2]!, a[3]!, a[4]!, a[5]!, a[6]!]
     let post := #[a[16]!, a[17]!, a[18]!, a[19]!, a[20]!, a[21]!]

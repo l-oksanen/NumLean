@@ -155,6 +155,24 @@ point by `i % (n + 1)`, not a `LookupMap`): 1000 obs 50.7 → 23.5 (2.2×), 1000
   (reals, no copy), and component `k` is the load at `N * toFin t + k` (`Lemmas.stLoad`, through
   `getFlat_getElem_ofFlat`); so the direct launch still applies.
 
+## Lookup maps (2026-11-22)
+
+`plan/index-storage-plan` (LookupMap on `IndexArray`) merged into this branch (one conflict, the trusted
+allow-list). `map.get i` is a load of an input buffer of integers `AnyBuf.ofLookupMap map`
+(`Kernel/Compile/Internal/Lookup.lean`): entries `table[j]`, range `[0, n]` (so `Kernel.bound` bounds every index
+read through it), storage the table's 32-bit words read as `Int32` without a copy (`Buffer.asInt32`, for
+`n ≤ 2 ^ 31`; beyond, 64-bit words that no compiled text reads, and the launch runs the semantics). Step lemma
+`Compile.Lemmas.lookupGet`. A kernel with a buffer of integers has no launch on its operands (`Host.plainSig`):
+it runs through `runHost`/`runArrHost`.
+
+| case (ns per work item, bit-identical) | size | `ofFn` | `ofFnK` | speed-up |
+|---|---|---:|---:|---:|
+| ba reprojection, camera and point by `LookupMap` | 100000 | 30.8 | 19.0 | 1.6× |
+| same | 1 | 80 | 590 | 0.14× (the general launch) |
+| gather `X[obs.get i, j]` | 10⁶×3 | 1.41 | 0.79 | 1.8× |
+
+Next for this: the launch on the operands with buffers of integers (`plainSig`, `addPlain` in `Host/Attr.lean`).
+
 ## Next
 
 0. Done: the direct launch for kernels of `real[s]` (`Host.plainSig` accepts an output of small arrays: its

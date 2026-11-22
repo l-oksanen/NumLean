@@ -3,6 +3,7 @@ module
 public import Lean
 public import NumLean.Kernel.OfFn
 public import NumLean.Kernel.Compile.Internal.Rules
+public import NumLean.Kernel.Compile.Internal.Lookup
 
 /-!
 # The translator of `compile_ofFn`
@@ -65,6 +66,9 @@ structure St where
   params : Array Param := #[]
   /-- The captured tensors, by position. -/
   bufs : Array Lean.Expr := #[]
+  /-- Per buffer: its input (an `AnyBuf` term) and its IR type. A buffer of reals is a captured tensor `x`, its
+  input `AnyBuf.ofTensor (flatT x)`; a buffer of integers is a lookup table, its input `AnyBuf.ofLookupMap`. -/
+  bufIns : Array (Lean.Expr × Lean.Expr) := #[]
   /-- The local declarations the first pass introduced, in order. -/
   decls : Array LocalDecl := #[]
 
@@ -183,13 +187,17 @@ def addParam (val ty : Lean.Expr) : CM Emit := do
     let e := mkApp4 (mkConst ``Expr.param) ec.S (listTy sc.tys) ty v
     return (e, ← rflEval ec sc.ρ e val)
 
-def addBuf (x : Lean.Expr) : CM Nat := do
+def addBufWith (key any ty : Lean.Expr) : CM Nat := do
   let st ← get
-  match st.bufs.findIdx? (· == x) with
+  match st.bufs.findIdx? (· == key) with
   | some i => pure i
   | none =>
-    set { st with bufs := st.bufs.push x }
+    set { st with bufs := st.bufs.push key, bufIns := st.bufIns.push (any, ty) }
     pure st.bufs.size
+
+/-- A captured tensor of reals as a buffer. -/
+def addBuf (x : Lean.Expr) : CM Nat := do
+  addBufWith x (← mkAppM ``AnyBuf.ofTensor #[← mkAppM ``flatT #[x]]) tyReal
 
 def unsupported {α : Type} (what : String) (e : Lean.Expr) : CM α :=
   throwError "compile_ofFn: unsupported {what}{indentExpr e}\nThe body of the function may use: `let`, \
@@ -420,6 +428,25 @@ partial def compileIdx (t : Lean.Expr) : CM IdxRep := do
         return (ir, ← rflEval ec sc.ρ ir (← idxEnc t))
   if ← isClosed t then
     return .leaf (← addParam (← idxEnc t) tyInt)
+  -- an entry of a lookup map: a load of its table, a buffer of integers (`Lemmas.lookupGet`)
+  if t.isAppOfArity ``Tensor.LookupMap.get 4 then
+    let map := t.appFn!.appArg!
+    unless ← isClosed map do unsupported "lookup map that the body computes" t
+    let i0 ← info
+    let any ← mkAppOptM ``AnyBuf.ofLookupMap #[i0.R, none, i0.Rt, i0.instST, none, none, none, none, map]
+    let b ← addBufWith map any tyInt
+    let off ← linearize (← compileIdx t.appArg!)
+    let sc ← scope
+    return .leaf fun ec => do
+      let (eo, ho) ← off ec
+      let bv ← mkVar ec.bufTys b
+      let ir := mkApp5 (mkConst ``Expr.load) ec.S (listTy sc.tys) tyInt bv eo
+      let lhs ← mkAppM ``Bufs.get #[bv, ← mkAppM ``Ctx.bufs #[ec.c]]
+      let view ← mkAppM ``AnyBuf.view #[any]
+      let hb := hint (← mkEqRefl view) (← mkEq lhs view)
+      let ho := hint ho (← evalEq ec sc.ρ eo (natEnc (← mkAppM ``Fin.val #[t.appArg!])))
+      return (ir, ← mkAppOptM ``Lemmas.lookupGet #[none, none, none, none, none, none, none, ec.S, listTy sc.tys,
+        ec.c, sc.ρ, none, none, bv, map, hb, none, none, ho])
   if t.isAppOfArity ``Prod.mk 4 then
     let ty ← whnfR (← inferType t)
     let B := ty.appArg!
@@ -914,7 +941,8 @@ def primHeads : List Name :=
   [``HAdd.hAdd, ``HSub.hSub, ``HMul.hMul, ``HDiv.hDiv, ``HMod.hMod, ``Neg.neg, ``HSMul.hSMul,
    ``GetElem.getElem, ``OfNat.ofNat, ``OfScientific.ofScientific, ``ite, ``dite, ``Fin.foldl, ``Fin.val,
    ``Fin.succ, ``Fin.castSucc, ``SmallTensor.ofFn1, ``SmallTensor.ofFn2, ``SmallTensor.const,
-   ``SmallTensor.dot, ``LT.lt, ``LE.le, ``Eq, ``Not, ``And, ``Or, ``Nat.min, ``Nat.max]
+   ``SmallTensor.dot, ``LT.lt, ``LE.le, ``Eq, ``Not, ``And, ``Or, ``Nat.min, ``Nat.max,
+   ``Tensor.LookupMap.get]
 
 /-- A definition that `prepare` unfolds: a plain definition that is not a known head, an instance, a
 projection or a `match`. -/
@@ -1189,6 +1217,8 @@ structure Result where
   /-- The captured values of the parameters and the captured tensors, in order. -/
   paramVals : Array Lean.Expr
   bufVals : Array Lean.Expr
+  /-- Every buffer is a buffer of reals (the launch on the operands takes tensors of reals). -/
+  allReal : Bool
   kernel : Lean.Expr
   params : Lean.Expr
   ins : Lean.Expr
@@ -1227,11 +1257,11 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
     let (eb, st) ← ((compileBody body).run (inf, sc0)).run {}
     -- the signature
     let paramTys := st.params.toList.map (·.ty)
-    let bufTys := st.bufs.toList.map fun _ => tyReal
+    let bufTys := st.bufIns.toList.map (·.2)
     let S := mkApp3 (mkConst ``Sig.mk) (listTy paramTys) (listTy bufTys) (listTy [])
     let denote (τ : Lean.Expr) := mkApp4 (mkConst ``Ty.denote) R Rt instST τ
     let params ← mkTuple (paramTys.map denote) (st.params.toList.map (·.val))
-    let abs ← st.bufs.toList.mapM fun x => do mkAppM ``AnyBuf.ofTensor #[← mkAppM ``flatT #[x]]
+    let abs := st.bufIns.toList.map (·.1)
     let anyTys ← abs.mapM inferType
     let ins ← mkTuple anyTys abs
     let views ← mkAppM ``Ins.views #[listTy bufTys, ins]
@@ -1249,7 +1279,10 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
       | none => pure pf
     let pf := hint pf (← mkEq evalAt (mkApp f j))
     let pfAll ← mkLambdaFVars #[j] pf
-    return { args, paramVals := st.params.map (·.val), bufVals := st.bufs, kernel, params, ins, evalAtEq := pfAll }
+    let allReal : Bool := st.bufIns.all (fun b => b.2 == tyReal)
+    let paramVals := st.params.map (·.val)
+    let r : Result := ⟨args, paramVals, st.bufs, allReal, kernel, params, ins, pfAll⟩
+    return r
 
 end
 

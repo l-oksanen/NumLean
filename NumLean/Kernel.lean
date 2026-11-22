@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Codegen
 public import NumLean.Kernel.Compile
+public import NumLean.Kernel.Compile.Internal.Lookup
 public import NumLean.Kernel.Compile.Internal.Meta
 public import NumLean.Kernel.Compile.Internal.Rules
 public import NumLean.Kernel.Complex
