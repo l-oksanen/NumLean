@@ -20,7 +20,11 @@ Conventions that a backend must print:
 * `min`/`max` on reals are `ROps.min`/`ROps.max`; `==` on reals is the model's `BEq` (IEEE on floats);
 * `a * b + c` is a product and a sum: nothing is fused.
 
-The theorems are in `IR/EvalLemmas.lean`, in the namespaces `KernelLang.Lemmas`, `Stmt.Lemmas` and `BufView.Lemmas`.
+Two environments and two tuples of buffers one after the other: `Env.append`, `Bufs.append`; `Var.castTo?` reads
+a value through a variable when it is the same variable.
+
+The theorems are in `IR/EvalLemmas.lean`, in the namespaces `KernelLang.Lemmas`, `Stmt.Lemmas`, `BufView.Lemmas`,
+`Var.Lemmas`, `Env.Lemmas` and `Bufs.Lemmas`.
 
 **Stores.** A statement of a kernel with writable buffers (`Sig.outs`) may issue stores (`Stmt.store`). A store
 does not change the environment: `Stmt.eval` is the environment after the statement, and `Stmt.writes` is the list
@@ -47,6 +51,17 @@ def set : {Γ : List Ty} → {τ : Ty} → Var Γ τ → τ.denote R → Env R �
   | _, _, .there v, x, ρ => (ρ.1, set v x ρ.2)
 
 end Env
+
+section Append
+
+variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+
+/-- Two environments, one after the other. -/
+def Env.append : {Γ Δ : List Ty} → Env R Γ → Env R Δ → Env R (Γ ++ Δ)
+  | [], _, _, d => d
+  | _ :: _, _, g, d => (g.1, Env.append g.2 d)
+
+end Append
 
 /-- The zero of a type: what a load out of bounds gives. -/
 def Ty.zero {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [Zero R] : (τ : Ty) → τ.denote R
@@ -77,6 +92,24 @@ structure BufView (R : Type) {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 def Bufs.get {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] : {Γ : List Ty} → {τ : Ty} → Var Γ τ → Bufs R Γ → BufView R τ
   | _, _, .here, ρ => ρ.1
   | _, _, .there v, ρ => Bufs.get v ρ.2
+
+section Append
+
+variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+
+/-- Two lists of buffer views, one after the other. -/
+def Bufs.append : {Γ Δ : List Ty} → Bufs R Γ → Bufs R Δ → Bufs R (Γ ++ Δ)
+  | [], _, _, d => d
+  | _ :: _, _, g, d => (g.1, Bufs.append g.2 d)
+
+/-- The value `x` of the type of the variable `u`, as a value of the type of the variable `v` when they are the
+same variable. -/
+def Var.castTo? : {Γ : List Ty} → {σ τ : Ty} → Var Γ σ → Var Γ τ → σ.denote R → Option (τ.denote R)
+  | _, _, _, .here, .here, x => some x
+  | _, _, _, .there u, .there v, x => Var.castTo? u v x
+  | _, _, _, _, _, _ => none
+
+end Append
 
 /-- What a work item sees: the parameters, the input buffers and its index. -/
 structure Ctx (R : Type) {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] (S : Sig) where

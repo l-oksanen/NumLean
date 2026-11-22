@@ -12,7 +12,9 @@ the text that a backend prints. `int` is the **mathematical integers** (`Int`) i
 kernel needs a bound on a size or an index. A backend chooses a machine width per launch (the bound of a kernel,
 `Kernel/Machine/`: 32 bits when every integer of the launch fits, else 64 bits, else it runs the semantics itself).
 
-* `Var Γ τ` is a typed de Bruijn index into the context `Γ` (the innermost variable is `here`).
+* `Var Γ τ` is a typed de Bruijn index into the context `Γ` (the innermost variable is `here`); `Var.inl`,
+  `Var.inr`, `Var.split` are the variables of two contexts one after the other, `Var.cons` a function on the
+  variables of `σ :: Γ`.
 * `Expr S Γ τ` is an expression of type `τ` over the kernel signature `S` (the scalar parameters and the input
   buffers) and the local variables `Γ`. Expressions have no effects.
 * `Stmt S Γ` is a statement over the mutable locals `Γ`: assignment, a scoped declaration, `if`, and a `for`
@@ -138,6 +140,32 @@ inductive Var : List Ty → Ty → Type where
 def Var.idx {Γ : List Ty} {τ : Ty} : Var Γ τ → Nat
   | .here => 0
   | .there v => v.idx + 1
+
+/-- A variable of the first of two lists. -/
+def Var.inl : {Γ Δ : List Ty} → {τ : Ty} → Var Γ τ → Var (Γ ++ Δ) τ
+  | _ :: _, _, _, .here => .here
+  | _ :: _, _, _, .there v => .there (Var.inl v)
+
+/-- A variable of the second of two lists. -/
+def Var.inr : (Γ : List Ty) → {Δ : List Ty} → {τ : Ty} → Var Δ τ → Var (Γ ++ Δ) τ
+  | [], _, _, v => v
+  | _ :: Γ, _, _, v => .there (Var.inr Γ v)
+
+/-- A variable of two lists, one after the other, as a variable of one of them. -/
+def Var.split : (Γ : List Ty) → {Δ : List Ty} → {τ : Ty} → Var (Γ ++ Δ) τ → Var Γ τ ⊕ Var Δ τ
+  | [], _, _, v => .inr v
+  | _ :: _, _, _, .here => .inl .here
+  | _ :: Γ, _, _, .there v =>
+    match Var.split Γ v with
+    | .inl u => .inl (.there u)
+    | .inr u => .inr u
+
+/-- A function on the variables of `σ :: Γ` from its value at the first variable and a function on the variables
+of `Γ`. -/
+def Var.cons {σ : Ty} {Γ : List Ty} {motive : Ty → Type 2} (head : motive σ)
+    (tail : {τ : Ty} → Var Γ τ → motive τ) : {τ : Ty} → Var (σ :: Γ) τ → motive τ
+  | _, .here => head
+  | _, .there v => tail v
 
 /-- The signature of a kernel: the types of its parameters, the element types of the buffers it reads, and the
 element types of the buffers it may store to (none for a per-element kernel, whose only output is its result). -/

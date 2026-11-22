@@ -526,13 +526,14 @@ theorem Lemmas.Computes.lift {I J : Type} {S' : Sig} {p : AccessPattern S} {r : 
 omit [ROps R] [SmallTensorOps R Rt] in
 /-- **A pattern in another signature loads from the renamed buffers of the pattern only**, and from the buffers
 of the expressions of the parameters: `bufs'` has the position `(σ.buf b).idx` of every buffer `b` that the
-pattern reads, and the buffers of every `σ.param v` (none for `Subst.front`). -/
+pattern reads, and the buffers of the expressions of `σ` (`Subst.LoadsIn`; none for `Subst.front`,
+`Subst.Lemmas.loadsIn_front`). -/
 theorem Lemmas.ReadsOnly.lift {S' : Sig} {p : AccessPattern S} {bufs : List Nat} (h : p.ReadsOnly bufs)
     (σ : Subst S S' []) (bufs' : List Nat)
     (hbuf : ∀ {τ : Ty} (b : Var S.bufs τ), b.idx ∈ bufs → (σ.buf b).idx ∈ bufs')
-    (hparam : ∀ {τ : Ty} (v : Var S.params τ), ∀ b ∈ (σ.param v).loads, b ∈ bufs') :
+    (hσ : σ.LoadsIn bufs') :
     (p.lift σ).ReadsOnly bufs' :=
-  Internal.readsOnly_lift h σ bufs' hbuf hparam
+  Internal.readsOnly_lift h σ bufs' hbuf hσ
 
 end AccessPattern
 

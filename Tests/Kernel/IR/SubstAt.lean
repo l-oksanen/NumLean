@@ -9,13 +9,13 @@ public meta import Tests.Kernel.Util
 # A local function evaluated at another item
 
 `localF` is written for "the work item": it reads its input at `gid` and uses `gid` as a number. `twoItems`
-places its body twice in one kernel, by `Body.toAssignAt` along `Subst.atItem`: once at the work item itself and
+places its body twice in one kernel, by `Body.toAssign` along `Subst.atItemOf` (in the same launch: the extents are `Expr.odim`): once at the work item itself and
 once **at the next item**, `gid + 1`.
 
 * `twoItems_evalAt`: in every model, the work item `i` of `twoItems` computes the value of `localF` at `i` plus
-  its value at `i + 1` (`Body.Lemmas.eval_toAssignAt_nil`, `SubstAt.Lemmas.agree_atItem`);
+  its value at `i + 1` (`Body.Lemmas.eval_toAssign_nil`, `Subst.Lemmas.agree_atItemOf`);
 * `run`: the same on host tensors by the interpreter, against plain Lean; and a body that reads its index along
-  an axis of a launch with two axes, placed at another item (`Expr.gaxisAt`).
+  an axis of a launch with two axes, placed at another item (`Expr.gaxisOf`).
 -/
 
 @[expose] public section
@@ -31,7 +31,7 @@ def localF : ElemKernel .real := kernel% (a : real) [x] =>
 /-- The body of `e`, placed at the item `g` (an expression of the kernel around it), with its result assigned
 to the local `dst`. -/
 def placeAt {Δ : List Ty} (e : ElemKernel .real) (g : Expr e.sig Δ .int) (dst : Var Δ .real) : Stmt e.sig Δ :=
-  e.body.toAssignAt ((Subst.id e.sig Δ).atItem g) dst
+  e.body.toAssign ((Subst.id e.sig Δ).atItemOf g fun k => .odim k) dst
 
 /-- The local function at the work item plus the local function at the next item. -/
 def twoItems (e : ElemKernel .real) : ElemKernel .real where
@@ -53,11 +53,11 @@ theorem eval_placeAt {Δ : List Ty} (e : ElemKernel .real) (g : Expr e.sig Δ .i
     (hg : g.eval { params := params, bufs := bufs, gid := i, odims := od } δ = (j : Int)) :
     (placeAt e g dst).eval { params := params, bufs := bufs, gid := i, odims := od } δ
       = δ.set dst (e.evalAt params bufs j od) :=
-  Body.Lemmas.eval_toAssignAt_nil
-    (SubstAt.Lemmas.agree_atItem (σ := Subst.id e.sig Δ)
+  Body.Lemmas.eval_toAssign_nil
+    (Subst.Lemmas.agree_atItemOf (σ := Subst.id e.sig Δ)
       (c := { params := params, bufs := bufs, gid := j, odims := od })
-      (c' := { params := params, bufs := bufs, gid := i, odims := od }) (δ := δ) g
-      (fun _ => rfl) (fun _ => rfl) rfl hg) dst e.body
+      (c' := { params := params, bufs := bufs, gid := i, odims := od }) (δ := δ) g (fun k => .odim k)
+      (fun _ => rfl) (fun _ => rfl) hg (fun _ => rfl)) dst e.body
 
 /-- **The work item `i` of `twoItems` computes the kernel at `i` plus the kernel at `i + 1`**, in every
 model. -/

@@ -145,7 +145,7 @@ theorem lifted_computes (n m : Nat) (a : R) (x : BufView R .real) (g : Nat) (od 
 theorem lifted_readsOnly : pLifted.ReadsOnly [] :=
   AccessPattern.Lemmas.ReadsOnly.lift
     (AccessPattern.Lemmas.shiftN_readsOnly _ _ 3 _ (fun _ => rfl) (fun _ => rfl) (fun _ _ => rfl)) _ []
-    (fun _ h => absurd h List.not_mem_nil) (fun _ _ h => absurd h List.not_mem_nil)
+    (fun _ h => absurd h List.not_mem_nil) (Subst.Lemmas.loadsIn_front _ _)
 
 /-- **The gather through the block pattern**: the sum of the `s` entries of the item, in order. -/
 theorem block_evalAt (m s : Nat) (bufs : Bufs R tsig.bufs) (od : List Nat) (i : Fin m) :

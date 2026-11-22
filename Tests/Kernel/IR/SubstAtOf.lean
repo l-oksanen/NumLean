@@ -10,12 +10,12 @@ public meta import Tests.Kernel.Util
 
 `localAxes` is written for a launch with two axes: it reads its indices along the axes and an extent of the
 launch. `twoItemsOf` places its body twice in a kernel that is launched over **another grid** (one axis), by
-`Body.toAssignAt` along `Subst.atItemOf`: the position is an expression, and the extents of the launch the
+`Body.toAssign` along `Subst.atItemOf`: the position is an expression, and the extents of the launch the
 function was written for are expressions too (here literals).
 
 * `eval_placeAtOf`, `twoItemsOf_evalAt`: in every model, the work item `i` of `twoItemsOf e dims`, in a launch
   with any extents, computes the value of `e` at the items `i` and `i + 1` of the launch with the extents `dims`
-  (`Body.Lemmas.eval_toAssignAt_nil`, `SubstAt.Lemmas.agree_atItemOf`);
+  (`Body.Lemmas.eval_toAssign_nil`, `Subst.Lemmas.agree_atItemOf`);
 * `inst_eval`: an expression with a local for its argument, applied to an argument expression (`Expr.inst`,
   `Expr.Lemmas.eval_inst`);
 * `run`: the same on host tensors by the interpreter, against plain Lean.
@@ -38,7 +38,7 @@ def litDims {S : Sig} {Δ : List Ty} (dims : List Nat) (k : Nat) : Expr S Δ .in
 the local `dst`. -/
 def placeAtOf {Δ : List Ty} (e : ElemKernel .real) (g : Expr e.sig Δ .int) (dims : List Nat) (dst : Var Δ .real) :
     Stmt e.sig Δ :=
-  e.body.toAssignAt ((Subst.id e.sig Δ).atItemOf g (litDims dims)) dst
+  e.body.toAssign ((Subst.id e.sig Δ).atItemOf g (litDims dims)) dst
 
 /-- The local function at the items `gid` and `gid + 1` of the launch with the extents `dims`. -/
 def twoItemsOf (e : ElemKernel .real) (dims : List Nat) : ElemKernel .real where
@@ -60,8 +60,8 @@ theorem eval_placeAtOf {Δ : List Ty} (e : ElemKernel .real) (g : Expr e.sig Δ 
     (δ : Env R Δ) (hg : g.eval { params := params, bufs := bufs, gid := i, odims := od } δ = (j : Int)) :
     (placeAtOf e g dims dst).eval { params := params, bufs := bufs, gid := i, odims := od } δ
       = δ.set dst (e.evalAt params bufs j dims) :=
-  Body.Lemmas.eval_toAssignAt_nil
-    (SubstAt.Lemmas.agree_atItemOf (σ := Subst.id e.sig Δ)
+  Body.Lemmas.eval_toAssign_nil
+    (Subst.Lemmas.agree_atItemOf (σ := Subst.id e.sig Δ)
       (c := { params := params, bufs := bufs, gid := j, odims := dims })
       (c' := { params := params, bufs := bufs, gid := i, odims := od }) (δ := δ) g (litDims dims)
       (fun _ => rfl) (fun _ => rfl) hg (fun _ => rfl)) dst e.body

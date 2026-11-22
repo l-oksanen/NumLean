@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.IR.Prog
-public import NumLean.Kernel.IR.Internal.SigMap
+public import NumLean.Kernel.IR.Subst
 
 /-!
 # A per-element kernel is a kernel
@@ -31,8 +31,8 @@ to. -/
 
 /-- The signature of the body as the signature of the one step: the parameters behind the local index, the
 buffers as they are, the buffers to store to behind the output. -/
-def ElemKernel.stepMap (k : ElemKernel out) : SigMap k.sig (wsig k.ksig [] 0) where
-  param v := .there v
+def ElemKernel.stepMap (k : ElemKernel out) : Subst k.sig (wsig k.ksig [] 0) [] where
+  param v := .param (.there v)
   buf b := b
   out o := .there o
 
@@ -44,7 +44,7 @@ with the output (`k.toKernel.sig.params` is `k.sig.params`). -/
   shared := []
   ssize := []
   laxes := []
-  body := .step (k.body.toStmt k.stepMap .here)
+  body := .step (k.body.toStore k.stepMap .here)
 
 /-- The number of scalars an element of the type takes in the flat storage of an output: `1` for a real, the
 number of components for a small array of reals, and `0` for a type that has no tensors yet (integers). -/

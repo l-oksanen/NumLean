@@ -12,8 +12,8 @@ Lemmas about `Prog.eval` along the structure of a program, in the namespace `Pro
 `eval` at each constructor (`eval_skip`, `eval_seq`, `eval_letMut`, `pv_eval_step`, `eval_forRange_inv`), the
 stores to the outputs (`out_eval_letMut`, `out_eval_step`, `out_eval_of_noOut`), what a shared array holds and
 its size after a step (`get_sh_step`, `size_sh_eval`, `get_applyShared`, `foldl_applyShared`, `get_freeze`,
-`valueAt_of_none`, `valueAt_of_forall`), and the lemmas on variables of two lists they need
-(`Var.Lemmas.split_inl`, `split_idx`, `sharedKeysAll_eq`). The proofs about the kernels of `Lib/` are written
+`valueAt_of_none`, `valueAt_of_forall`), and `sharedKeysAll_eq`. The lemmas on variables of two lists
+(`Var.Lemmas.split_inl`, `split_idx`) are in `IR/EvalLemmas.lean`. The proofs about the kernels of `Lib/` are written
 with them.
 -/
 
@@ -26,32 +26,6 @@ open NumLean.Tensor
 namespace Prog.Lemmas
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig} {shared : List Ty}
-
-/-- A variable that `Var.split` puts in the first list has its index below the length of that list. -/
-theorem _root_.NumLean.KernelLang.Var.Lemmas.split_inl : (Γ : List Ty) → {Δ : List Ty} → {τ : Ty} → (v : Var (Γ ++ Δ) τ) →
-    (u : Var Γ τ) → Var.split Γ v = .inl u → v.idx < Γ.length
-  | [], _, _, v, u, _ => nomatch u
-  | _ :: _, _, _, .here, _, _ => Nat.succ_pos _
-  | _ :: Γ, _, _, .there v, u, h => by
-    simp only [Var.split] at h
-    cases hs : Var.split Γ v with
-    | inl u' => exact Nat.succ_lt_succ (split_inl Γ v u' hs)
-    | inr u' => rw [hs] at h; cases h
-
-/-- What `Var.split` returns, by indices: a variable of the first list keeps its index, a variable of the second
-list has its index shifted by the length of the first. -/
-theorem _root_.NumLean.KernelLang.Var.Lemmas.split_idx : (Γ : List Ty) → {Δ : List Ty} → {τ : Ty} → (v : Var (Γ ++ Δ) τ) →
-    match Var.split Γ v with
-    | .inl u => u.idx = v.idx ∧ v.idx < Γ.length
-    | .inr u => u.idx + Γ.length = v.idx
-  | [], _, _, v => by simp [Var.split]
-  | _ :: _, _, _, .here => by simp [Var.split, Var.idx]
-  | _ :: Γ, _, _, .there v => by
-    have ih := split_idx Γ v
-    simp only [Var.split]
-    cases hs : Var.split Γ v with
-    | inl u => rw [hs] at ih; simp only [Var.idx, List.length_cons]; omega
-    | inr u => rw [hs] at ih; simp only [Var.idx, List.length_cons]; omega
 
 omit [ROps R] in
 /-- **The destinations of the stores to shared arrays, by indices**: the stores whose buffer is one of the first

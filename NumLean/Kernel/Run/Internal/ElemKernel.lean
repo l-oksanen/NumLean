@@ -75,9 +75,9 @@ theorem ElemKernel.Lemmas.independent_toKernel (k : ElemKernel out) (params : En
   refine ⟨fun g _ => ?_, ?_⟩
   · -- one step, and no shared array to store to
     have hs : Stmt.StepSafe (S := k.ksig) (shared := []) (d := 0) k.toKernel.lsize gdims params bufs g
-        (k.body.toStmt k.stepMap .here) :=
+        (k.body.toStore k.stepMap .here) :=
       Prog.Lemmas.stepSafe_of_noShared _ _ _ _ _ _ (by simp [Stmt.sharedStores])
-    have ha : (Prog.step (k.body.toStmt k.stepMap .here) : Prog k.ksig [] 0 []).AllSteps
+    have ha : (Prog.step (k.body.toStore k.stepMap .here) : Prog k.ksig [] 0 []).AllSteps
         (fun s => Stmt.StepSafe (S := k.ksig) (shared := []) k.toKernel.lsize gdims params bufs g s) := hs
     exact Prog.Lemmas.raceFree_of_allSteps (S := k.ksig) (shared := []) k.toKernel.lsize gdims params bufs g _ ha () _
   rw [ElemKernel.Lemmas.outStores_toKernel]

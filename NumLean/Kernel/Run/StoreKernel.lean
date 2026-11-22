@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.IR.Internal.Subst
+public import NumLean.Kernel.IR.Subst
 public import NumLean.Kernel.Run.StoresLemmas
 public import NumLean.Kernel.Run.Tensor
 
@@ -147,13 +147,6 @@ end Eval
 /-- The signature of the kernel of a store kernel: its own, with the one output of reals. -/
 @[reducible] def StoreKernel.ksig (k : StoreKernel) : Sig :=
   { params := k.sig.params, bufs := k.sig.bufs, outs := [.real] }
-
-/-- A function on the variables of `σ :: Γ` from its value at the first variable and a function on the variables
-of `Γ`. -/
-def Var.cons {σ : Ty} {Γ : List Ty} {motive : Ty → Type 2} (head : motive σ)
-    (tail : {τ : Ty} → Var Γ τ → motive τ) : {τ : Ty} → Var (σ :: Γ) τ → motive τ
-  | _, .here => head
-  | _, .there v => tail v
 
 /-- A body of a store kernel inside the step of its kernel: the slot and the destination are the expressions
 `slot` and `dest` over the locals `Δ` of the step, and the kernel's parameters are behind the local index. -/

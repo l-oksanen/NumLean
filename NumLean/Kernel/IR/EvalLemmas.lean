@@ -16,6 +16,10 @@ The evaluation functions unfold by `simp` (`ElemKernel.evalAt`, `Body.eval`, `St
 * `BufView.Lemmas.read_natCast`: a load at an index in bounds is the element.
 * `Stmt.Lemmas.writes_eq_nil`: a kernel without writable buffers issues no store; `Stmt.Lemmas.writes_loop_fst`: the
   environment a loop leaves does not depend on the stores it issues.
+* Variables, environments and buffers: `Var.Lemmas.eq_of_idx` (**the same index is the same variable**),
+  `split_inl_eq`, `split_inr_eq`, `split_spec`, `split_inl`, `split_idx` (`Var.split` on `Var.inl`, `Var.inr`),
+  `castTo?_self`, `castTo?_ne`; `Env.Lemmas.get_set_self`, `get_set_ne`, `get_append_inl`, `get_append_inr`,
+  `set_append_inl`, `set_append_inr`; `Bufs.Lemmas.get_append_inl`, `get_append_inr`.
 
 The long proofs (`Stmt.Lemmas.writes_target_mem`, `Stmt.Lemmas.mem_writes_groupFor`,
 `Lemmas.perm_groupFor_positions`) and the proofs of the lemmas they need are in `IR/Internal/Eval.lean`; such a
@@ -575,5 +579,129 @@ theorem Lemmas.SmallTensor.ext_flat {a b : SmallTensor R s} (h : ∀ k, a.getFla
   exact h k
 
 end Vec
+
+/-! ### Variables of two lists, environments and buffers -/
+
+section Vars
+
+variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+
+/-- **The same index is the same variable.** -/
+theorem Var.Lemmas.eq_of_idx : ∀ {Γ : List Ty} {τ σ : Ty} (v : Var Γ τ) (w : Var Γ σ), v.idx = w.idx →
+    ∃ h : τ = σ, h ▸ v = w
+  | _, _, _, .here, .here, _ => ⟨rfl, rfl⟩
+  | _, _, _, .here, .there _, h => by simp [Var.idx] at h
+  | _, _, _, .there _, .here, h => by simp [Var.idx] at h
+  | _, _, _, .there v, .there w, h => by
+    obtain ⟨rfl, rfl⟩ := Var.Lemmas.eq_of_idx v w (Nat.succ.inj h)
+    exact ⟨rfl, rfl⟩
+
+theorem Env.Lemmas.get_set_self : ∀ {Γ : List Ty} {τ : Ty} (v : Var Γ τ) (x : τ.denote R) (ρ : Env R Γ),
+    (ρ.set v x).get v = x
+  | _, _, .here, _, _ => rfl
+  | _, _, .there v, x, ρ => Env.Lemmas.get_set_self v x ρ.2
+
+theorem Env.Lemmas.get_set_ne : ∀ {Γ : List Ty} {τ σ : Ty} (v : Var Γ τ) (w : Var Γ σ) (x : τ.denote R)
+    (ρ : Env R Γ), v.idx ≠ w.idx → (ρ.set v x).get w = ρ.get w
+  | _, _, _, .here, .here, _, _, h => absurd rfl h
+  | _, _, _, .here, .there _, _, _, _ => rfl
+  | _, _, _, .there _, .here, _, _, _ => rfl
+  | _, _, _, .there v, .there w, x, ρ, h => Env.Lemmas.get_set_ne v w x ρ.2 fun e => h (congrArg Nat.succ e)
+
+theorem Var.Lemmas.split_inl_eq : ∀ {Γ Δ : List Ty} {τ : Ty} (v : Var Γ τ),
+    Var.split Γ (Var.inl v : Var (Γ ++ Δ) τ) = .inl v
+  | _ :: _, _, _, .here => rfl
+  | _ :: _, _, _, .there v => by simp only [Var.inl, Var.split, Var.Lemmas.split_inl_eq v]
+
+theorem Var.Lemmas.split_inr_eq : ∀ (Γ : List Ty) {Δ : List Ty} {τ : Ty} (v : Var Δ τ),
+    Var.split Γ (Var.inr Γ v) = .inr v
+  | [], _, _, _ => rfl
+  | _ :: Γ, _, _, v => by simp only [Var.inr, Var.split, Var.Lemmas.split_inr_eq Γ v]
+
+/-- A variable of two lists is of the first or of the second. -/
+theorem Var.Lemmas.split_spec : ∀ (Γ : List Ty) {Δ : List Ty} {τ : Ty} (v : Var (Γ ++ Δ) τ),
+    (∃ u : Var Γ τ, v = Var.inl u) ∨ (∃ u : Var Δ τ, v = Var.inr Γ u)
+  | [], _, _, v => .inr ⟨v, rfl⟩
+  | _ :: _, _, _, .here => .inl ⟨.here, rfl⟩
+  | _ :: Γ, _, _, .there v => by
+    rcases Var.Lemmas.split_spec Γ v with ⟨u, rfl⟩ | ⟨u, rfl⟩
+    · exact .inl ⟨.there u, rfl⟩
+    · exact .inr ⟨u, rfl⟩
+
+theorem Var.Lemmas.castTo?_self : ∀ {Γ : List Ty} {τ : Ty} (v : Var Γ τ) (x : τ.denote R),
+    Var.castTo? v v x = some x
+  | _, _, .here, _ => rfl
+  | _, _, .there v, x => Var.Lemmas.castTo?_self v x
+
+theorem Var.Lemmas.castTo?_ne : ∀ {Γ : List Ty} {σ τ : Ty} (u : Var Γ σ) (v : Var Γ τ) (x : σ.denote R),
+    u.idx ≠ v.idx → Var.castTo? u v x = none
+  | _, _, _, .here, .here, _, h => absurd rfl h
+  | _, _, _, .here, .there _, _, _ => rfl
+  | _, _, _, .there _, .here, _, _ => rfl
+  | _, _, _, .there u, .there v, x, h => Var.Lemmas.castTo?_ne u v x fun e => h (congrArg Nat.succ e)
+
+theorem Bufs.Lemmas.get_append_inl : ∀ {Γ Δ : List Ty} {τ : Ty} (v : Var Γ τ) (a : Bufs R Γ) (b : Bufs R Δ),
+    Bufs.get (Var.inl v) (Bufs.append a b) = Bufs.get v a
+  | _ :: _, _, _, .here, _, _ => rfl
+  | _ :: _, _, _, .there v, a, b => Bufs.Lemmas.get_append_inl v a.2 b
+
+theorem Bufs.Lemmas.get_append_inr : ∀ (Γ : List Ty) {Δ : List Ty} {τ : Ty} (v : Var Δ τ) (a : Bufs R Γ)
+    (b : Bufs R Δ), Bufs.get (Var.inr Γ v) (Bufs.append a b) = Bufs.get v b
+  | [], _, _, _, _, _ => rfl
+  | _ :: Γ, _, _, v, a, b => Bufs.Lemmas.get_append_inr Γ v a.2 b
+
+/-- A variable that `Var.split` puts in the first list has its index below the length of that list. -/
+theorem Var.Lemmas.split_inl : (Γ : List Ty) → {Δ : List Ty} → {τ : Ty} → (v : Var (Γ ++ Δ) τ) →
+    (u : Var Γ τ) → Var.split Γ v = .inl u → v.idx < Γ.length
+  | [], _, _, v, u, _ => nomatch u
+  | _ :: _, _, _, .here, _, _ => Nat.succ_pos _
+  | _ :: Γ, _, _, .there v, u, h => by
+    simp only [Var.split] at h
+    cases hs : Var.split Γ v with
+    | inl u' => exact Nat.succ_lt_succ (Var.Lemmas.split_inl Γ v u' hs)
+    | inr u' => rw [hs] at h; cases h
+
+/-- What `Var.split` returns, by indices: a variable of the first list keeps its index, a variable of the second
+list has its index shifted by the length of the first. -/
+theorem Var.Lemmas.split_idx : (Γ : List Ty) → {Δ : List Ty} → {τ : Ty} → (v : Var (Γ ++ Δ) τ) →
+    match Var.split Γ v with
+    | .inl u => u.idx = v.idx ∧ v.idx < Γ.length
+    | .inr u => u.idx + Γ.length = v.idx
+  | [], _, _, v => by simp [Var.split]
+  | _ :: _, _, _, .here => by simp [Var.split, Var.idx]
+  | _ :: Γ, _, _, .there v => by
+    have ih := Var.Lemmas.split_idx Γ v
+    simp only [Var.split]
+    cases hs : Var.split Γ v with
+    | inl u => rw [hs] at ih; simp only [Var.idx, List.length_cons]; omega
+    | inr u => rw [hs] at ih; simp only [Var.idx, List.length_cons]; omega
+
+/-- A variable of the first of two environments, read in both, is read in the first. -/
+theorem Env.Lemmas.get_append_inl : ∀ {Γ Δ : List Ty} {τ : Ty} (v : Var Γ τ) (ρ : Env R Γ) (δ : Env R Δ),
+    (Env.append ρ δ).get (Var.inl v) = ρ.get v
+  | _ :: _, _, _, .here, _, _ => rfl
+  | _ :: _, _, _, .there v, ρ, δ => Env.Lemmas.get_append_inl v ρ.2 δ
+
+/-- A variable of the second of two environments, read in both, is read in the second. -/
+theorem Env.Lemmas.get_append_inr : ∀ (Γ : List Ty) {Δ : List Ty} {τ : Ty} (v : Var Δ τ) (ρ : Env R Γ)
+    (δ : Env R Δ), (Env.append ρ δ).get (Var.inr Γ v) = δ.get v
+  | [], _, _, _, _, _ => rfl
+  | _ :: Γ, _, _, v, ρ, δ => Env.Lemmas.get_append_inr Γ v ρ.2 δ
+
+/-- Assigning a variable of the first of two environments changes the first only. -/
+theorem Env.Lemmas.set_append_inl : ∀ {Γ Δ : List Ty} {τ : Ty} (v : Var Γ τ) (x : τ.denote R) (ρ : Env R Γ)
+    (δ : Env R Δ), (Env.append ρ δ).set (Var.inl v) x = Env.append (ρ.set v x) δ
+  | _ :: _, _, _, .here, _, _, _ => rfl
+  | _ :: _, _, _, .there v, x, ρ, δ => by
+    simp only [Var.inl, Env.append, Env.set, Env.Lemmas.set_append_inl v x ρ.2 δ]
+
+/-- Assigning a variable of the second of two environments changes the second only. -/
+theorem Env.Lemmas.set_append_inr : ∀ (Γ : List Ty) {Δ : List Ty} {τ : Ty} (v : Var Δ τ) (x : τ.denote R)
+    (ρ : Env R Γ) (δ : Env R Δ), (Env.append ρ δ).set (Var.inr Γ v) x = Env.append ρ (δ.set v x)
+  | [], _, _, _, _, _, _ => rfl
+  | _ :: Γ, _, _, v, x, ρ, δ => by
+    simp only [Var.inr, Env.append, Env.set, Env.Lemmas.set_append_inr Γ v x ρ.2 δ]
+
+end Vars
 
 end NumLean.KernelLang

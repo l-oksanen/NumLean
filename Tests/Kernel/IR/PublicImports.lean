@@ -28,18 +28,20 @@ example (h : σ.Agree c c' δ) {τ : Ty} (dst : Var Δ τ) (b : Body S [] τ) :
     (b.toAssign σ dst).eval c' δ = δ.set dst (b.eval c ()) :=
   Body.Lemmas.eval_toAssign_nil h dst b
 
-example (h : σ.toAt.Agree c c' δ) {τ : Ty} (dst : Var Δ τ) (b : Body S [] τ) :
-    (b.toAssignAt σ.toAt dst).eval c' δ = δ.set dst (b.eval c ()) :=
-  Body.Lemmas.eval_toAssignAt_nil h dst b
+example (h : σ.Agree c c' δ) {τ : Ty} (o : Var S'.outs τ) (b : Body S [] τ) :
+    (b.toStore σ o).writes c' δ
+      = (b.writes c ()).map σ.mapWrite ++ [{ target := o, idx := (c.gid : Int), val := b.eval c () }] :=
+  Body.Lemmas.writes_toStore_nil h o b
 
 example {Γ : List Ty} {τ : Ty} (v : Var Γ τ) (x : τ.denote R) (ρ : Env R Γ) : (ρ.set v x).get v = x :=
   Env.Lemmas.get_set_self v x ρ
 
 example := @Expr.Lemmas.loads_subst
-example := @Expr.Lemmas.loads_substAt
+example := @Expr.Lemmas.loads_substWith
 example := @Body.Lemmas.loads_toAssign_nil
-example := @SubstAt.Lemmas.agree_atItem
-example := @SubstAt.Lemmas.agree_atItemOf
+example := @Subst.Lemmas.agree_atItemOf
+example := @Subst.Lemmas.posLoads_atItemOf
+example := @Expr.Lemmas.eval_inst
 example := @Var.Lemmas.eq_of_idx
 example := @Env.Lemmas.get_set_ne
 example := @Bufs.Lemmas.get_append_inr

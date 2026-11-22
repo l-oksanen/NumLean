@@ -739,7 +739,7 @@ expressions of the parameters only. -/
 theorem Internal.readsOnly_lift {S' : Sig} {p : AccessPattern S} {bufs : List Nat} (h : p.ReadsOnly bufs)
     (σ : Subst S S' []) (bufs' : List Nat)
     (hbuf : ∀ {τ : Ty} (b : Var S.bufs τ), b.idx ∈ bufs → (σ.buf b).idx ∈ bufs')
-    (hparam : ∀ {τ : Ty} (v : Var S.params τ), ∀ b ∈ (σ.param v).loads, b ∈ bufs') :
+    (hσ : σ.LoadsIn bufs') :
     (p.lift σ).ReadsOnly bufs' where
   fcount i b hb := by
     rcases Expr.Lemmas.mem_loads_inst (arg1 i) i.loads (fun v b hb => by
@@ -747,7 +747,7 @@ theorem Internal.readsOnly_lift {S' : Sig} {p : AccessPattern S} {bufs : List Na
         | here => exact hb
         | there w => nomatch w) _ b hb
       with hb | hb
-    · exact Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hparam _
+    · exact Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hσ _
         (fun b' hb' => hbuf b' ((h.fcount (.var .here) _ hb').resolve_left List.not_mem_nil)) b hb)
     · exact Or.inl hb
   fwd i k b hb := by
@@ -757,7 +757,7 @@ theorem Internal.readsOnly_lift {S' : Sig} {p : AccessPattern S} {bufs : List Na
         | there w => cases w with
           | here => exact List.mem_append_right _ hb
           | there u => nomatch u) _ b hb with hb | hb
-    · refine Or.inr (Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hparam _ (fun b' hb' => hbuf b' ?_) b hb))
+    · refine Or.inr (Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hσ _ (fun b' hb' => hbuf b' ?_) b hb))
       rcases h.fwd (.var .here) (.var (.there .here)) _ hb' with h1 | h1 | h1
       · exact absurd h1 List.not_mem_nil
       · exact absurd h1 List.not_mem_nil
@@ -769,7 +769,7 @@ theorem Internal.readsOnly_lift {S' : Sig} {p : AccessPattern S} {bufs : List Na
         | here => exact hb
         | there w => nomatch w) _ b hb
       with hb | hb
-    · exact Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hparam _
+    · exact Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hσ _
         (fun b' hb' => hbuf b' ((h.bcount (.var .here) _ hb').resolve_left List.not_mem_nil)) b hb)
     · exact Or.inl hb
   bwd j k b hb := by
@@ -779,7 +779,7 @@ theorem Internal.readsOnly_lift {S' : Sig} {p : AccessPattern S} {bufs : List Na
         | there w => cases w with
           | here => exact List.mem_append_right _ hb
           | there u => nomatch u) _ b hb with hb | hb
-    · refine Or.inr (Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hparam _ (fun b' hb' => hbuf b' ?_) b hb))
+    · refine Or.inr (Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hσ _ (fun b' hb' => hbuf b' ?_) b hb))
       rcases h.bwd (.var .here) (.var (.there .here)) _ hb' with h1 | h1 | h1
       · exact absurd h1 List.not_mem_nil
       · exact absurd h1 List.not_mem_nil

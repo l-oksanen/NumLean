@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.IR.Internal.SubstLemmas
+public import NumLean.Kernel.IR.SubstLemmas
 public import NumLean.Kernel.Lib.GemvMatSet
 public import NumLean.Kernel.Lib.Internal.GemvMat
 

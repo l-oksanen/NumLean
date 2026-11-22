@@ -1,8 +1,7 @@
 module
 
 public import NumLean.Kernel.Run.StoreKernel
-public import NumLean.Kernel.IR.Internal.SubstLemmas
-public import NumLean.Kernel.IR.Internal.SubstLoadsLemmas
+public import NumLean.Kernel.IR.SubstLemmas
 public import NumLean.Kernel.Run.TensorLemmas
 public import NumLean.Kernel.Run.Internal.SharedLemmas
 public import NumLean.Kernel.IR.Internal.ElemKernel
@@ -66,7 +65,8 @@ theorem bodySubst_agree {Δ : List Ty} (slot dest : Expr (wsig k.ksig [] 0) Δ .
       | there v => rfl
   buf := fun _ => rfl
   gid := rfl
-  odims := rfl
+  gaxis _ _ := rfl
+  odim _ := rfl
 
 /-- **The statement of a slot**: it leaves the locals as they are and issues the store of the slot. -/
 theorem slotStmt_spec (g j : Nat) (cnt : Int) :
@@ -216,7 +216,8 @@ theorem inPlace_toKernel (m j : Nat) (hi : k.Independent params bufs n m) (hs : 
   simp only [StoreKernel.stepStmt, Stmt.Loads, Expr.Loads, true_and, Body.Lemmas.eval_toAssign_nil hc,
     Body.Lemmas.writes_toAssign_nil hc, wc, Env.set, Env.get, Expr.eval, Int.sub_zero]
   refine ⟨Body.Lemmas.loads_toAssign_nil hc [] (fun ws {_} b i h => hfree _ b i h)
-    (fun ws {_} v => bodySubst_noLoads k _ _ _ _ _ (by trivial) (by trivial) v) .here k.count hcount, fun s hs' => ?_⟩
+    (fun ws {_} v => bodySubst_noLoads k _ _ _ _ _ (by trivial) (by trivial) v)
+    (fun _ => ⟨trivial, fun _ _ => trivial, fun _ => trivial⟩) .here k.count hcount, fun s hs' => ?_⟩
   have hs'' : s < k.countAt params bufs n g := hs'
   obtain ⟨hdest, hval⟩ := hslots s hs''
   -- the state of the loop before the slot `s`
@@ -233,9 +234,11 @@ theorem inPlace_toKernel (m j : Nat) (hi : k.Independent params bufs n m) (hs : 
   simp only [StoreKernel.slotStmt, Stmt.Loads, Expr.Loads, true_and, and_true, Int.zero_add, List.nil_append,
     Body.Lemmas.eval_toAssign_nil hd, Body.Lemmas.writes_toAssign_nil hd, wd, Env.set, Expr.eval]
   refine ⟨Body.Lemmas.loads_toAssign_nil hd _ (fun ws {_} b i h => hfree _ b i h)
-    (fun ws {_} v => bodySubst_noLoads k _ _ _ _ _ (by trivial) (by trivial) v) .here k.dest hdest, ?_⟩
+    (fun ws {_} v => bodySubst_noLoads k _ _ _ _ _ (by trivial) (by trivial) v)
+    (fun _ => ⟨trivial, fun _ _ => trivial, fun _ => trivial⟩) .here k.dest hdest, ?_⟩
   refine Body.Lemmas.loads_toAssign_nil hv _ (fun ws {σ₁} b i h => ?_)
-    (fun ws {_} v => bodySubst_noLoads k _ _ _ _ _ (by trivial) (by trivial) v) .here k.val hval
+    (fun ws {_} v => bodySubst_noLoads k _ _ _ _ _ (by trivial) (by trivial) v)
+    (fun _ => ⟨trivial, fun _ _ => trivial, fun _ => trivial⟩) .here k.val hval
   -- the value of the slot loads the buffer at its own destination, which no earlier slot stored to
   rw [Write.Lemmas.eq_nil_of_no_outs ws]
   simp only [List.nil_append]

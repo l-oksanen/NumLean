@@ -8,9 +8,6 @@ public import NumLean.Kernel.Run.TensorLemmas
 Facts about the IR and the semantics of work-group programs that proofs by induction over programs use (they were
 first proved for the forward mode of `Kernel`, in NumLeanAD):
 
-* `Var.Lemmas.eq_of_idx`, `split_inl_eq`, `split_inr_eq`, `split_spec`, `castTo?_self`, `castTo?_ne`: a variable
-  is its index; `Var.split` on `Var.inl` and `Var.inr`;
-* `Env.Lemmas.get_set_self`, `get_set_ne`; `Bufs.Lemmas.get_append_inl`, `get_append_inr`;
 * `Write.Lemmas.at?_eq`, `valueAt_cons`, `toOuts_cons_inl`, `toOuts_cons_inr`, `sharedKeysAll_cons_inl`,
   `sharedKeysAll_cons_inr`, `sharedKeys_flatMap`, `scalarsAt_real`, `scalarsAt_arr`, `scalarsAt_of_idx_ne`: the stores of a step, one by one;
 * `Stores.Lemmas.run_cons`, `run_congr`, `independent_of_map_fst`;
@@ -26,70 +23,6 @@ namespace NumLean.KernelLang
 open NumLean.Tensor
 
 variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig} {shared : List Ty}
-
-/-- **The same index is the same variable.** -/
-theorem Var.Lemmas.eq_of_idx : ∀ {Γ : List Ty} {τ σ : Ty} (v : Var Γ τ) (w : Var Γ σ), v.idx = w.idx →
-    ∃ h : τ = σ, h ▸ v = w
-  | _, _, _, .here, .here, _ => ⟨rfl, rfl⟩
-  | _, _, _, .here, .there _, h => by simp [Var.idx] at h
-  | _, _, _, .there _, .here, h => by simp [Var.idx] at h
-  | _, _, _, .there v, .there w, h => by
-    obtain ⟨rfl, rfl⟩ := Var.Lemmas.eq_of_idx v w (Nat.succ.inj h)
-    exact ⟨rfl, rfl⟩
-
-theorem Env.Lemmas.get_set_self : ∀ {Γ : List Ty} {τ : Ty} (v : Var Γ τ) (x : τ.denote R) (ρ : Env R Γ),
-    (ρ.set v x).get v = x
-  | _, _, .here, _, _ => rfl
-  | _, _, .there v, x, ρ => Env.Lemmas.get_set_self v x ρ.2
-
-theorem Env.Lemmas.get_set_ne : ∀ {Γ : List Ty} {τ σ : Ty} (v : Var Γ τ) (w : Var Γ σ) (x : τ.denote R)
-    (ρ : Env R Γ), v.idx ≠ w.idx → (ρ.set v x).get w = ρ.get w
-  | _, _, _, .here, .here, _, _, h => absurd rfl h
-  | _, _, _, .here, .there _, _, _, _ => rfl
-  | _, _, _, .there _, .here, _, _, _ => rfl
-  | _, _, _, .there v, .there w, x, ρ, h => Env.Lemmas.get_set_ne v w x ρ.2 fun e => h (congrArg Nat.succ e)
-
-theorem Var.Lemmas.split_inl_eq : ∀ {Γ Δ : List Ty} {τ : Ty} (v : Var Γ τ),
-    Var.split Γ (Var.inl v : Var (Γ ++ Δ) τ) = .inl v
-  | _ :: _, _, _, .here => rfl
-  | _ :: _, _, _, .there v => by simp only [Var.inl, Var.split, Var.Lemmas.split_inl_eq v]
-
-theorem Var.Lemmas.split_inr_eq : ∀ (Γ : List Ty) {Δ : List Ty} {τ : Ty} (v : Var Δ τ),
-    Var.split Γ (Var.inr Γ v) = .inr v
-  | [], _, _, _ => rfl
-  | _ :: Γ, _, _, v => by simp only [Var.inr, Var.split, Var.Lemmas.split_inr_eq Γ v]
-
-/-- A variable of two lists is of the first or of the second. -/
-theorem Var.Lemmas.split_spec : ∀ (Γ : List Ty) {Δ : List Ty} {τ : Ty} (v : Var (Γ ++ Δ) τ),
-    (∃ u : Var Γ τ, v = Var.inl u) ∨ (∃ u : Var Δ τ, v = Var.inr Γ u)
-  | [], _, _, v => .inr ⟨v, rfl⟩
-  | _ :: _, _, _, .here => .inl ⟨.here, rfl⟩
-  | _ :: Γ, _, _, .there v => by
-    rcases Var.Lemmas.split_spec Γ v with ⟨u, rfl⟩ | ⟨u, rfl⟩
-    · exact .inl ⟨.there u, rfl⟩
-    · exact .inr ⟨u, rfl⟩
-
-theorem Var.Lemmas.castTo?_self : ∀ {Γ : List Ty} {τ : Ty} (v : Var Γ τ) (x : τ.denote R),
-    Var.castTo? v v x = some x
-  | _, _, .here, _ => rfl
-  | _, _, .there v, x => Var.Lemmas.castTo?_self v x
-
-theorem Var.Lemmas.castTo?_ne : ∀ {Γ : List Ty} {σ τ : Ty} (u : Var Γ σ) (v : Var Γ τ) (x : σ.denote R),
-    u.idx ≠ v.idx → Var.castTo? u v x = none
-  | _, _, _, .here, .here, _, h => absurd rfl h
-  | _, _, _, .here, .there _, _, _ => rfl
-  | _, _, _, .there _, .here, _, _ => rfl
-  | _, _, _, .there u, .there v, x, h => Var.Lemmas.castTo?_ne u v x fun e => h (congrArg Nat.succ e)
-
-theorem Bufs.Lemmas.get_append_inl : ∀ {Γ Δ : List Ty} {τ : Ty} (v : Var Γ τ) (a : Bufs R Γ) (b : Bufs R Δ),
-    Bufs.get (Var.inl v) (Bufs.append a b) = Bufs.get v a
-  | _ :: _, _, _, .here, _, _ => rfl
-  | _ :: _, _, _, .there v, a, b => Bufs.Lemmas.get_append_inl v a.2 b
-
-theorem Bufs.Lemmas.get_append_inr : ∀ (Γ : List Ty) {Δ : List Ty} {τ : Ty} (v : Var Δ τ) (a : Bufs R Γ)
-    (b : Bufs R Δ), Bufs.get (Var.inr Γ v) (Bufs.append a b) = Bufs.get v b
-  | [], _, _, _, _, _ => rfl
-  | _ :: Γ, _, _, v, a, b => Bufs.Lemmas.get_append_inr Γ v a.2 b
 
 theorem Write.Lemmas.at?_eq {τ σ : Ty} (v : Var shared τ) (p : Nat) (t : Var (shared ++ S.outs) σ) (i : Int)
     (y : σ.denote R) :

@@ -10,21 +10,11 @@ Facts about the variables, the environments and the stores of a program that pro
 use. They are declared and proved in `Run/Internal/SharedLemmas.lean` under the names users call; a user imports
 this file, not the `Internal/` module. A name in the lists exists under the namespace given.
 
-In the namespace `Var.Lemmas`:
-
-* `eq_of_idx`: **the same index is the same variable** (and the same type);
-* `split_inl_eq`, `split_inr_eq`, `split_spec`: `Var.split` on `Var.inl` and `Var.inr`;
-* `castTo?_self`, `castTo?_ne`: the value of a store read through a variable.
-
-In the namespace `Env.Lemmas`:
-
-* `get_set_self`, `get_set_ne`: reading a local after an assignment (the variable assigned; another one).
-  Two environments one after the other (`get_append_inl`, `get_append_inr`, `set_append_inl`,
-  `set_append_inr`) are in `IR/SubstLemmas.lean`.
+The lemmas about variables, environments and tuples of buffers (`Var.Lemmas.eq_of_idx`, `split_*`, `castTo?_*`,
+`Env.Lemmas.get_set_*`, `get_append_*`, `Bufs.Lemmas.get_append_*`) are in `IR/EvalLemmas.lean`.
 
 In the namespace `Bufs.Lemmas`:
 
-* `get_append_inl`, `get_append_inr`: a buffer of one of two tuples of buffers, one after the other;
 * `dims_set_write`, `dims_applyShared`, `dims_freeze` (with `Prog.Lemmas.dims_sh_step`): a step keeps the
   extents of the shared arrays.
 

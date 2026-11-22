@@ -153,11 +153,6 @@ section Eval
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
-/-- Two lists of buffer views, one after the other. -/
-def Bufs.append : {Γ Δ : List Ty} → Bufs R Γ → Bufs R Δ → Bufs R (Γ ++ Δ)
-  | [], _, _, d => d
-  | _ :: _, _, g, d => (g.1, Bufs.append g.2 d)
-
 /-- The views with the view of `v` replaced. -/
 def Bufs.set : {Γ : List Ty} → {τ : Ty} → Var Γ τ → BufView R τ → Bufs R Γ → Bufs R Γ
   | _, _, .here, x, b => (x, b.2)
@@ -175,11 +170,6 @@ def Bufs.dimAt : {Γ : List Ty} → Bufs R Γ → Nat → Nat → Nat
   | [], _, _, _ => 1
   | _ :: _, b, 0, a => b.1.dims.getD a 1
   | _ :: _, b, j + 1, a => Bufs.dimAt b.2 j a
-
-/-- Two environments, one after the other. -/
-def Env.append : {Γ Δ : List Ty} → Env R Γ → Env R Δ → Env R (Γ ++ Δ)
-  | [], _, _, d => d
-  | _ :: _, _, g, d => (g.1, Env.append g.2 d)
 
 /-- The shared arrays before the first step: zeros, of the given sizes. -/
 @[nospecialize] def Bufs.zerosN : (Γ : List Ty) → (sizes : List Nat) → Bufs R Γ
@@ -199,25 +189,6 @@ def BufView.write {τ : Ty} (b : BufView R τ) (i : Int) (v : τ.denote R) : Buf
 @[nospecialize] def Bufs.freeze : {Γ : List Ty} → Bufs R Γ → Bufs R Γ
   | [], _ => ()
   | _ :: _, b => (b.1.freeze, Bufs.freeze b.2)
-
-/-- A variable of the first of two lists. -/
-def Var.inl : {Γ Δ : List Ty} → {τ : Ty} → Var Γ τ → Var (Γ ++ Δ) τ
-  | _ :: _, _, _, .here => .here
-  | _ :: _, _, _, .there v => .there (Var.inl v)
-
-/-- A variable of the second of two lists. -/
-def Var.inr : (Γ : List Ty) → {Δ : List Ty} → {τ : Ty} → Var Δ τ → Var (Γ ++ Δ) τ
-  | [], _, _, v => v
-  | _ :: Γ, _, _, v => .there (Var.inr Γ v)
-
-/-- A variable of two lists, one after the other, as a variable of one of them. -/
-def Var.split : (Γ : List Ty) → {Δ : List Ty} → {τ : Ty} → Var (Γ ++ Δ) τ → Var Γ τ ⊕ Var Δ τ
-  | [], _, _, v => .inr v
-  | _ :: _, _, _, .here => .inl .here
-  | _ :: Γ, _, _, .there v =>
-    match Var.split Γ v with
-    | .inl u => .inl (.there u)
-    | .inr u => .inr u
 
 /-- The state of a group: the shared arrays, the private variables of every work item, and the stores to the
 outputs issued so far. -/
@@ -254,13 +225,6 @@ def Write.toOuts (ws : List (Write R (shared ++ S.outs))) : List (Write R S.outs
     match Var.split shared w.target with
     | .inl _ => none
     | .inr v => some { τ := w.τ, target := v, idx := w.idx, val := w.val }
-
-/-- The value `x` of the type of the variable `u`, as a value of the type of the variable `v` when they are the
-same variable. -/
-def Var.castTo? : {Γ : List Ty} → {σ τ : Ty} → Var Γ σ → Var Γ τ → σ.denote R → Option (τ.denote R)
-  | _, _, _, .here, .here, x => some x
-  | _, _, _, .there u, .there v, x => Var.castTo? u v x
-  | _, _, _, _, _, _ => none
 
 /-- What a store puts at the position `p` of the shared array `v`, if it goes there. -/
 def Write.at? {τ : Ty} (v : Var shared τ) (p : Nat) (w : Write R (shared ++ S.outs)) : Option (τ.denote R) :=
