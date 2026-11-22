@@ -39,6 +39,7 @@ public import NumLean.Kernel.Lib.Internal.MapLayout
 public import NumLean.Kernel.Lib.Internal.MapReduce
 public import NumLean.Kernel.Lib.Internal.Reduce
 public import NumLean.Kernel.Lib.Internal.Reduce.Chunk
+public import NumLean.Kernel.Lib.Internal.Reduce.Col
 public import NumLean.Kernel.Lib.Internal.Reduce.Lanes
 public import NumLean.Kernel.Lib.Internal.Reduce.Real
 public import NumLean.Kernel.Lib.Internal.Reduce.Run
@@ -57,6 +58,10 @@ public import NumLean.Kernel.Lib.PrimLemmas
 public import NumLean.Kernel.Lib.Reduce
 public import NumLean.Kernel.Lib.Reduce.Chunk
 public import NumLean.Kernel.Lib.Reduce.ChunkLemmas
+public import NumLean.Kernel.Lib.Reduce.Col
+public import NumLean.Kernel.Lib.Reduce.ColLemmas
+public import NumLean.Kernel.Lib.Reduce.ColRun
+public import NumLean.Kernel.Lib.Reduce.ColRunLemmas
 public import NumLean.Kernel.Lib.Reduce.Lanes
 public import NumLean.Kernel.Lib.Reduce.LanesLemmas
 public import NumLean.Kernel.Lib.Reduce.RealLemmas
@@ -91,6 +96,7 @@ what they compute (in every model) and that their launches are independent, `Int
 | `Reduce`, `Reduce/Run` | `sumLanes`, `sumLanes8`; the launch `sumPartials` | a device | `Ops.sumR` |
 | `Reduce/Lanes` | `sumLanesN8`, `dotLanesN8`, `gemvLanesN8`, `gemvLanesAN8` | a device | `Ops/Reduce.lean`, `Ops/Gemv.lean` |
 | `Reduce/Chunk` | `sumChunkN4`, `dotChunkN4`, `gemvChunkN4`, `gemvMatChunk4`, `gemvMatSet4` | the host | `Ops/Reduce.lean`, `Ops/Gemv.lean` |
+| `Reduce/Col`, `Reduce/ColRun` | `gemvCol tr`: a block of `tr` rows of a matrix stored by columns per work item; the launch `Gemv.colNew` | the host | `Host/GemvMat.lean` |
 | `Gemm/Tiled` | `gemmTiled ts`: a work-group program with tiles in shared memory | a device | tests, examples |
 | `Gemm/RegB` | `gemmRegB`: register-blocked, a batch per launch | a device | `Ops.gemmNew` |
 | `Gemm/Pipe` | `gemmPipe`: `gemmRegB` with the exact loads, pipelined (two pairs of shared tiles, one barrier per tile) | a device | `Ops.gemmNew` |
