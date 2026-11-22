@@ -174,6 +174,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
       - `Kernel/Host/Lib/GemmTile.lean`: The kernels of the matrix product by tiles, compiled on the host
       - `Kernel/Host/Lib/GemvMat.lean`: The rows of a matrix through any layout, compiled
       - `Kernel/Host/Lib/GerRows.lean`: The rank-one update by rows and by columns, compiled on the host
+      - `Kernel/Host/Lib/RealAction.lean`: The real action on `Complex64` tensors by compiled kernels
       - `Kernel/Host/Lib/Reduce.lean`: The reduction kernels of the library, compiled on the host
       - `Kernel/Host/Lib/ReduceChunk.lean`: The reductions for the host, compiled
       - `Kernel/Host/Lib/ScatterRed.lean`: The ordered scatter-add, compiled on the host
