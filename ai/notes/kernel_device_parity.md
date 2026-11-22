@@ -111,10 +111,42 @@ Measured on the same device; the tables of the whole benchmark are in NumLeanOpe
   launched with the proof that it is stored entirely (`Cx.Tile.Lemmas.covers`, `Kernel.runNewCovered`): one launch
   for `tensorGemmNew` (was three and a fill). Not done: register blocking of the complex tile.
 
+## 2026-11-24: the third pass
+
+Measured on the same device (end to end: NumLeanOpenCL's `ringBenchmark`, device µs, the best of three runs; the
+tables are in NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`, "The third pass").
+
+* **The pipelined product `gemmPipe`** (`Lib/Gemm/Pipe.lean`, proofs `Lib/Internal/Gemm/Pipe.lean`): `gemmRegB`
+  with the exact loads, two pairs of shared tiles (`As0`, `Bs0`, `As1`, `Bs1`) used alternately, **one barrier per
+  tile**, the loads of the tile `t + 1` in the step that adds the terms of the tile `t`. The loop over the tiles is
+  unrolled by two (a step may not read a shared array it stores to), the first tile has a step of its own, an odd
+  last tile is added after the loop. Same bits as `gemmRegB` (the order of the terms of every fold is the same;
+  `Gemm.Lemmas.evalGroup_pipe` states the stores of `gemmRegB … false true`). `Ops.gemmRunD` takes it for blocks of
+  `128` (`bk = 8`, `gemmPipe128`) and `64` (`bk = 16`, `gemmPipe64`) when the launch is exact (`gemmPickPD`);
+  `gemmRegB128x`, `gemmRegB64x` are gone. `Float32`: `4096³` 4.87 → 4.63 ms (the hand-written fused `gemm_rc`
+  4.59, cuBLAS 4.13), `2048³` 620 → 583 µs (hand 591), `1024³` 95–111 → 89 µs (hand 82), `512³` (64² blocks)
+  25.2 → 20.1 µs (hand 33, cuBLAS 20.7). In the lab harness on the kernel alone (no other launches in flight):
+  4.46 against 4.95 ms at `4096³`.
+* What the text needed, found on the device (`ptxas` registers with `-cl-nv-verbose`, `CUDA_CACHE_DISABLE=1`):
+  * the loads of the next tile **after** the terms of the current one in the step (the device compiler moves the
+    global loads up); loads first, then terms: 4.89 ms, the stores to shared memory wait for the loads;
+  * the loads of the first tile without a condition (they are read only when `K` has a tile): under
+    `if bk ≤ K` the kernel took 151 registers (one group per compute unit, 5.3 ms) against 128; the first tile
+    has a step of its own (one more barrier at the start, not measurable), so that its statement is the one of
+    the other loads (`Gemm.pipeLoads`);
+  * the offsets of the tiles written for `Kernel.launchInBounds`: the loop `t2 < K / (2 bk)` bounds `t2 · 2bk`
+    (`SV.qhi`), so the tile `2 t2 + 1` starts at `t2 · 2bk + bk`; the tile `2 t2 + 2` is loaded under the
+    condition `t2 · 2bk + 3bk ≤ K`, a fact on that very expression, so the tile is written
+    `t2 · 2bk + 3bk - bk`. With `(2 t2 + 1) · kv` (in vectors) the analysis finds no bound and the launch runs the
+    copy with bounds tests. In `A` the offset is divided by `v` before the column of the vector is added
+    (`(t2 · 2bk + bk) / v + e % kv`): `((t2 · 2bk + bk) + (e % kv) v) / v` took 155 registers (9.7 ms).
+  * Not done: the next tile in registers before the terms (`gemm_rc`'s order; 4.32 against 4.41 ms in the lab), a
+    private array per work item that the stores to shared memory read: the stores would no longer be a loop of
+    the group (`Stmt.groupFor`), and its proofs would have to be redone for an indexed body.
+
 ## Open
 
 * The complex tile `cgemmTiled16` is not register-blocked (a work item owns one entry): `Complex32` products from
   `512²` are about 2x the hand-written kernel.
-* `gemmRegB` without the pipeline of `gemm_rc` (see above).
 * The halving tree of the lane reductions has two barriers per level (a step may not read the shared array it
   stores to): gemv `Float64` `1024²` is 14 µs against 10.5 for the hand-written fused kernel.

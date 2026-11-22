@@ -189,6 +189,40 @@ theorem getElem_gemmPickD (kx k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool)
   · exact getElem_gemmLaunchD _ _ _ _ _ _ _ _ _ hkx hv hkv I J K GY NB gxn _ _ alpha bA bB m b i j hb hi hj hgi hgj hd
   · exact getElem_gemmLaunchD _ _ _ _ _ _ _ _ _ hk hv hkv I J K GY NB gxn _ _ alpha bA bB m b i j hb hi hj hgi hgj hd
 
+/-- **The entry `b (I J) + i J + j` of the launch of `gemmPipe`**: as `getElem_gemmLaunchD`. -/
+theorem getElem_gemmLaunchPD (k : Kernel) (wy wx gm gn kv v : Nat) (hk : k = gemmPipe wy wx gm gn kv v)
+    (hv : 0 < v) (hkv : 0 < kv) (hL : 0 < wy * wx) (I J K GY NB gxn : Nat)
+    (hex : Gemm.ExactOK wy wx gm gn kv v I J K GY gxn) (alpha : R) (bA bB : AnyBuf R .real) (m : Nat)
+    (b i j : Nat) (hb : b < NB) (hi : i < I) (hj : j < J) (hgi : i < GY * (wy * (gm * v)))
+    (hgj : j < gxn * (wx * (gn * v))) (hd : b * (I * J) + i * J + j < m) :
+    (gemmLaunchPD k wy wx gm gn kv v hk hv hkv hL I J K GY (NB * GY) gxn hex alpha bA bB m)[(⟨_, hd⟩ : Fin m)]
+      = alpha * Gemm.entry (Gemm.drop bA.view (b * (I * K))) (Gemm.drop bB.view (b * (K * J))) J K i j K := by
+  subst hk
+  have hs := Gemm.Lemmas.pipe_store_mem wy wx gm gn kv v hv hkv hL I J K GY NB gxn hex alpha bA.view bB.view
+    b i j hb hi hj hgi hgj
+  by_cases hc : gemmCoversD wy wx gm gn v I J GY (NB * GY) gxn m
+  · simp only [gemmLaunchPD, hc, ↓reduceDIte]
+    exact (congrArg (fun t : R^[m] => t[(⟨_, hd⟩ : Fin m)])
+      (Kernel.Lemmas.runNewCovered_eq_runNew _ _ _ _ _ _ _)).trans
+      (Kernel.Lemmas.getElem_runNew_of_store _ _ _ _ _ _ _ _ hd hs)
+  · simp only [gemmLaunchPD, hc, ↓reduceDIte]
+    exact Kernel.Lemmas.getElem_runNew_of_store _ _ _ _ _ _ _ _ hd hs
+
+/-- **The entry `b (I J) + i J + j` of the launch of a tile with the pipelined product** (`gemmPickPD`). -/
+theorem getElem_gemmPickPD (kx k : Kernel) (wy wx gm gn kvx kv v : Nat) (al : Bool)
+    (hkx : kx = gemmPipe wy wx gm gn kvx v) (hk : k = gemmRegB wy wx gm gn kv v al) (hv : 0 < v)
+    (hkvx : 0 < kvx) (hkv : 0 < kv) (hL : 0 < wy * wx) (exact : Bool) (I J K GY NB gxn : Nat)
+    (hal : al = true → K % v = 0 ∧ J % v = 0) (alpha : R) (bA bB : AnyBuf R .real) (m : Nat)
+    (b i j : Nat) (hb : b < NB) (hi : i < I) (hj : j < J) (hgi : i < GY * (wy * (gm * v)))
+    (hgj : j < gxn * (wx * (gn * v))) (hd : b * (I * J) + i * J + j < m) :
+    (gemmPickPD kx k wy wx gm gn kvx kv v al hkx hk hv hkvx hkv hL exact I J K GY (NB * GY) gxn hal alpha bA bB
+        m)[(⟨_, hd⟩ : Fin m)]
+      = alpha * Gemm.entry (Gemm.drop bA.view (b * (I * K))) (Gemm.drop bB.view (b * (K * J))) J K i j K := by
+  unfold gemmPickPD
+  split
+  · exact getElem_gemmLaunchPD _ _ _ _ _ _ _ hkx hv hkvx hL I J K GY NB gxn _ alpha bA bB m b i j hb hi hj hgi hgj hd
+  · exact getElem_gemmLaunchD _ _ _ _ _ _ _ _ _ hk hv hkv I J K GY NB gxn _ _ alpha bA bB m b i j hb hi hj hgi hgj hd
+
 /-- **The entry `b (I J) + i J + j` of the product of `nb` matrices by any tile**: `alpha` times the fold over `k`
 of the matrices of the batch element `b`. -/
 theorem getElem_gemmRunD (t : GemmTileD) (al : Bool) (I J K nb : Nat) (hal : al = true → K % 4 = 0 ∧ J % 4 = 0)
@@ -196,9 +230,24 @@ theorem getElem_gemmRunD (t : GemmTileD) (al : Bool) (I J K nb : Nat) (hal : al 
     (hj : j < J) (hd : b * (I * J) + i * J + j < m) :
     (gemmRunD t al I J K nb hal alpha bA bB m exact)[(⟨_, hd⟩ : Fin m)]
       = alpha * Gemm.entry (Gemm.drop bA.view (b * (I * K))) (Gemm.drop bB.view (b * (K * J))) J K i j K := by
-  cases t <;> cases al <;>
+  cases t <;> cases al
+  case t128.false =>
+    exact getElem_gemmPickPD _ _ 16 16 2 2 2 4 4 _ rfl rfl (by decide) (by decide) (by decide) (by decide) exact
+      I J K _ nb _ (fun h => absurd h Bool.false_ne_true)
+      alpha bA bB m b i j hb hi hj (lt_grid (by decide) hi) (lt_grid (by decide) hj) hd
+  case t128.true =>
+    exact getElem_gemmPickPD _ _ 16 16 2 2 2 4 4 _ rfl rfl (by decide) (by decide) (by decide) (by decide) exact
+      I J K _ nb _ (fun h => hal h) alpha bA bB m b i j hb hi hj (lt_grid (by decide) hi) (lt_grid (by decide) hj) hd
+  case t64.false =>
+    exact getElem_gemmPickPD _ _ 16 16 1 1 4 4 4 _ rfl rfl (by decide) (by decide) (by decide) (by decide) exact
+      I J K _ nb _ (fun h => absurd h Bool.false_ne_true)
+      alpha bA bB m b i j hb hi hj (lt_grid (by decide) hi) (lt_grid (by decide) hj) hd
+  case t64.true =>
+    exact getElem_gemmPickPD _ _ 16 16 1 1 4 4 4 _ rfl rfl (by decide) (by decide) (by decide) (by decide) exact
+      I J K _ nb _ (fun h => hal h) alpha bA bB m b i j hb hi hj (lt_grid (by decide) hi) (lt_grid (by decide) hj) hd
+  all_goals
     exact getElem_gemmPickD _ _ _ _ _ _ _ _ _ rfl rfl (by decide) (by decide) exact I J K _ nb _
-      (by intro h; first | exact absurd h Bool.false_ne_true | exact hal h | (have := hal h; omega))
+      (by intro h; first | exact absurd h Bool.false_ne_true | (have := hal h; omega))
       alpha bA bB m b i j hb hi hj (lt_grid (by decide) hi) (lt_grid (by decide) hj) hd
 
 end

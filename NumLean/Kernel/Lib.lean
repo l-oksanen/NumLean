@@ -7,6 +7,8 @@ public import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Lib.Gemm.EntryLemmas
 public import NumLean.Kernel.Lib.Gemm.RegB
 public import NumLean.Kernel.Lib.Gemm.RegBLemmas
+public import NumLean.Kernel.Lib.Gemm.Pipe
+public import NumLean.Kernel.Lib.Gemm.PipeLemmas
 public import NumLean.Kernel.Lib.Gemm.TileC
 public import NumLean.Kernel.Lib.Gemm.TileCLemmas
 public import NumLean.Kernel.Lib.Gemm.Tiled
@@ -78,7 +80,8 @@ what they compute (in every model) and that their launches are independent, `Int
 | `Reduce/Lanes` | `sumLanesN8`, `dotLanesN8`, `gemvLanesN8`, `gemvLanesAN8` | a device | `Ops/Reduce.lean`, `Ops/Gemv.lean` |
 | `Reduce/Chunk` | `sumChunkN4`, `dotChunkN4`, `gemvChunkN4`, `gemvMatChunk4`, `gemvMatSet4` | the host | `Ops/Reduce.lean`, `Ops/Gemv.lean` |
 | `Gemm/Tiled` | `gemmTiled ts`: a work-group program with tiles in shared memory | a device | tests, examples |
-| `Gemm/RegB` | `gemmRegB`: register-blocked, a batch per launch | a device | `Ops.gemmNewD` |
+| `Gemm/RegB` | `gemmRegB`: register-blocked, a batch per launch | a device | `Ops.gemmNew` |
+| `Gemm/Pipe` | `gemmPipe`: `gemmRegB` with the exact loads, pipelined (two pairs of shared tiles, one barrier per tile) | a device | `Ops.gemmNew` |
 | `Gemm/TileC` | `gemmTileC tm tn`: a tile of the product per work item | the host | `Host/GemmFast.lean` |
 | `Gemm/Entry` | `gemmBatch`, `gemmEntryA`: an entry per work item; the launches `Gemm.entries`, `Gemm.tiledC` | both | `Ops.gemmNewR`, `Host/GemmFast.lean` |
 | `Map` | `MapExpr.elemKernel`: the kernel of an element-wise map | both | `Ops/Map.lean`, `Host/Map.lean` |
