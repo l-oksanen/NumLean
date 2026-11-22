@@ -3,6 +3,7 @@ module
 public import NumLean.Kernel.Machine.InBounds
 public import NumLean.Kernel.Machine.PolyLemmas
 public import NumLean.Kernel.Machine.Internal.BoundProg
+public import NumLean.Kernel.Machine.Internal.AbsEnv
 public import NumLean.Kernel.IR.IntervalLemmas
 
 /-!
@@ -24,7 +25,8 @@ The domain of the soundness proof of `Kernel.boundsWhen` (`Machine/InBounds.lean
 * `Lemmas.prune_sound`: the conditions that `prune` keeps imply all of them;
 * `SBound.IKey.eval`, `SBound.FactsOK`: the value of a key and the facts that hold in an environment
   (`Lemmas.key?_eval`, `factsOK_cmpFacts`, `holds_tighten`, `factsOK_shift`);
-* `SBound.EnvOK`: the bounds of the variables hold of the values of the environment.
+* `SBound.EnvOK`: the bounds of the variables hold of the values of the environment (`AbsEnv.EnvOK` for
+  `SValOK`).
 -/
 
 @[expose] public section
@@ -1233,83 +1235,15 @@ theorem Lemmas.SValOK.within {τ : Ty} {o n : SV} {x : τ.denote R} (h : o.withi
   | uint _ => trivial
   | iarr _ => trivial
 
-/-- What the abstract environment says about the innermost local. -/
-def HeadOK (σ : Ty) (h : Option (Option SV)) (x : σ.denote R) : Prop :=
-  ∀ r, h = some r → SValOK ν σ r x
-
-/-- The abstract environment describes the concrete one. -/
-def EnvOK : (Γ : List Ty) → AEnv → Env R Γ → Prop
-  | [], _, _ => True
-  | σ :: Γ, ρa, ρ => HeadOK ν σ ρa.head? ρ.1 ∧ EnvOK Γ ρa.tail ρ.2
-
-/-- The bounds at the first position are the head. -/
-theorem Lemmas.getD_zero_eq_head {ρa : AEnv} {v : SV} (h : ρa.getD 0 none = some v) : ρa.head? = some (some v) := by
-  cases ρa <;> simp_all
-
-/-- The bounds at a later position are those of the tail. -/
-theorem Lemmas.getD_succ_eq_tail (ρa : AEnv) (j : Nat) : ρa.getD (j + 1) none = ρa.tail.getD j none := by
-  cases ρa <;> simp
-
-/-- An `int` local is described by its bounds. -/
-theorem Lemmas.EnvOK.get : {Γ : List Ty} → (x : Var Γ .int) → (ρa : AEnv) → (ρ : Env R Γ) → EnvOK ν Γ ρa ρ →
-    (v : SV) → ρa.getD x.idx none = some v → v.Holds ν (ρ.get x : Int)
-  | _, .here, _, _, h, v, hv => h.1 _ (Lemmas.getD_zero_eq_head hv) v rfl
-  | _, .there x, ρa, ρ, h, v, hv =>
-    Lemmas.EnvOK.get x ρa.tail ρ.2 h.2 v (by rw [← Lemmas.getD_succ_eq_tail]; exact hv)
-
-/-- A new innermost local. -/
-theorem Lemmas.EnvOK.cons {σ : Ty} {Γ : List Ty} {ρa : AEnv} {ρ : Env R Γ} {r : Option SV} {x : σ.denote R}
-    (hx : SValOK ν σ r x) (h : EnvOK ν Γ ρa ρ) : EnvOK ν (σ :: Γ) (r :: ρa) (x, ρ) :=
-  ⟨fun r' hr' => by simp only [List.head?_cons, Option.some.injEq] at hr'; exact hr' ▸ hx, h⟩
-
-/-- An assignment: the local `x` gets the value `y` and the bounds `r`. -/
-theorem Lemmas.EnvOK.set : {Γ : List Ty} → {τ : Ty} → (x : Var Γ τ) → (ρa : AEnv) → (ρ : Env R Γ) →
-    (r : Option SV) → (y : τ.denote R) → SValOK ν τ r y → EnvOK ν Γ ρa ρ → EnvOK ν Γ (ρa.set x.idx r) (ρ.set x y)
-  | _, _, .here, [], _, _, _, _, h => ⟨fun r' hr' => by simp [Var.idx] at hr', h.2⟩
-  | _, _, .here, _ :: _, _, _, _, hy, h =>
-    ⟨fun r' hr' => by
-      simp only [Var.idx, List.set_cons_zero, List.head?_cons, Option.some.injEq] at hr'
-      exact hr' ▸ hy, h.2⟩
-  | _, _, .there x, [], ρ, r, y, hy, h =>
-    ⟨fun r' hr' => by simp [Var.idx] at hr', Lemmas.EnvOK.set x [] ρ.2 r y hy h.2⟩
-  | _, _, .there x, _ :: as, ρ, r, y, hy, h => ⟨h.1, Lemmas.EnvOK.set x as ρ.2 r y hy h.2⟩
-
-/-- Forgetting the bounds of a local keeps the environment described. -/
-theorem Lemmas.EnvOK.setNone : {Γ : List Ty} → (ρa : AEnv) → (ρ : Env R Γ) → (j : Nat) → EnvOK ν Γ ρa ρ →
-    EnvOK ν Γ (ρa.set j none) ρ
-  | [], _, _, _, _ => trivial
-  | σ :: Γ, ρa, ρ, j, h => by
-    cases ρa with
-    | nil => simpa using h
-    | cons a as =>
-      cases j with
-      | zero =>
-        refine ⟨fun r hr => ?_, by simpa using h.2⟩
-        simp only [List.set_cons_zero, List.head?_cons, Option.some.injEq] at hr
-        exact hr ▸ Lemmas.SValOK.none ν σ ρ.1
-      | succ j =>
-        refine ⟨by simpa using h.1, ?_⟩
-        have := Lemmas.EnvOK.setNone as ρ.2 j h.2
-        simpa using this
-
-/-- Forgetting the bounds of some locals keeps the environment described. -/
-theorem Lemmas.EnvOK.forget {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (js : List Nat) (h : EnvOK ν Γ ρa ρ) :
-    EnvOK ν Γ (forget ρa js) ρ := by
-  show EnvOK ν Γ (js.foldl (fun ρ j => ρ.set j none) ρa) ρ
-  induction js generalizing ρa with
-  | nil => exact h
-  | cons j js ih => exact ih _ (Lemmas.EnvOK.setNone ν ρa ρ j h)
-
-/-- The empty abstract environment describes every environment. -/
-theorem Lemmas.EnvOK.nil : {Γ : List Ty} → (ρ : Env R Γ) → EnvOK ν Γ [] ρ
-  | [], _ => trivial
-  | _ :: _, ρ => ⟨fun r hr => by simp at hr, Lemmas.EnvOK.nil ρ.2⟩
+/-- The abstract environment describes the concrete one: `AbsEnv.EnvOK` (`Internal/AbsEnv.lean`, with the lemmas
+`AbsEnv.Lemmas.EnvOK.get`, `cons`, `set`, `setNone`, …) for `SValOK`. -/
+abbrev EnvOK (Γ : List Ty) (ρa : AEnv) (ρ : Env R Γ) : Prop := AbsEnv.EnvOK (SValOK ν (R := R)) Γ ρa ρ
 
 /-- An environment that keeps every bound of `old` and is right makes `old` right. -/
 theorem Lemmas.EnvOK.of_keeps : {Γ : List Ty} → (new old : AEnv) → (ρ : Env R Γ) → keeps new old = true →
     EnvOK ν Γ new ρ → EnvOK ν Γ old ρ
   | [], _, _, _, _, _ => trivial
-  | _ :: _, _, [], ρ, _, _ => Lemmas.EnvOK.nil ν ρ
+  | _ :: _, _, [], ρ, _, _ => AbsEnv.Lemmas.EnvOK.nil ρ
   | σ :: _, [], o :: os, ρ, hk, h => by
     simp only [keeps, Bool.and_eq_true] at hk
     refine ⟨fun r hr => ?_, Lemmas.EnvOK.of_keeps [] os ρ.2 hk.2 h.2⟩
@@ -1329,16 +1263,6 @@ theorem Lemmas.EnvOK.of_keeps : {Γ : List Ty} → (new old : AEnv) → (ρ : En
       cases n with
       | none => simp at hk
       | some nv => exact Lemmas.SValOK.within ν hk.1 (h.1 _ (by simp))
-
-/-- A small array local may change freely: the abstract environment says nothing about it. -/
-theorem Lemmas.EnvOK.setArr : {Γ : List Ty} → {r : Rank} → {sh : Shape r} → (x : Var Γ (.arr sh)) → (ρa : AEnv) →
-    (ρ : Env R Γ) → EnvOK ν Γ ρa ρ → (y : SmallTensor R sh) → EnvOK ν Γ ρa (ρ.set x y)
-  | _, _, _, .here, _, _, h, _ => ⟨fun _ _ => trivial, h.2⟩
-  | _, _, _, .there x, ρa, ρ, h, y => ⟨h.1, Lemmas.EnvOK.setArr x ρa.tail ρ.2 h.2 y⟩
-
-/-- The tail of a described environment is described by the tail. -/
-theorem Lemmas.EnvOK.tail {σ : Ty} {Γ : List Ty} {ρa : AEnv} {ρ : Env R (σ :: Γ)} (h : EnvOK ν (σ :: Γ) ρa ρ) :
-    EnvOK ν Γ ρa.tail ρ.2 := h.2
 
 end Env
 

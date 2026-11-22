@@ -411,7 +411,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
       refine ⟨trivial, fun w hw => ?_⟩
       rw [Lemmas.sv?_ofSV] at hw
       exact Lemmas.holds_tightenE ν c (Expr.var v) hF
-        (Lemmas.holds_symVar ν v ρ hloc fun w hw => Lemmas.EnvOK.get ν v ρa ρ hρ w hw) w hw
+        (Lemmas.holds_symVar ν v ρ hloc fun w hw => AbsEnv.Lemmas.EnvOK.get v ρa ρ hρ w hw w rfl) w hw
     | real => simp only [exprSV]; exact ⟨trivial, trivial⟩
     | bool => simp only [exprSV]; exact ⟨trivial, Lemmas.ValOK.none ν c ρ _ _⟩
     | arr n => simp only [exprSV]; exact ⟨trivial, trivial⟩

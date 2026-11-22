@@ -329,9 +329,6 @@ def exprBound (c : Launch) {Γ : List Ty} (ρ : AEnv) : {τ : Ty} → Expr S Γ 
   | _, .comp a k, acc => (none, (exprBound c ρ k (exprBound c ρ a acc).2).2)
   | _, .dot a b, acc => (none, (exprBound c ρ b (exprBound c ρ a acc).2).2)
 
-/-- The abstract environment with what is known of the local `j` replaced. -/
-def setAt (ρ : AEnv) (j : Nat) (r : Option BV) : AEnv := ρ.set j r
-
 /-- The pointwise join; a position that only one side has is dropped (nothing is known there). -/
 def joinEnv : AEnv → AEnv → AEnv
   | a :: as, b :: bs => lift2 BV.join a b :: joinEnv as bs
@@ -379,7 +376,7 @@ def widenFuel : Nat := 8
 variable assigned in the body (`outer`) is unknown". The candidate is checked where it is used. -/
 def chooseInv (step : AEnv → AEnv) (ρ : AEnv) (outer : List Nat) : AEnv :=
   let found := widen step widenFuel ρ
-  if entails (step found) found then found else outer.foldl (fun ρ j => setAt ρ j none) ρ
+  if entails (step found) found then found else outer.foldl (fun ρ j => ρ.set j none) ρ
 
 /-! ### Counters
 
@@ -422,7 +419,7 @@ def tripBound : Option BV → Option BV → Poly
   | _, _ => ⟨[]⟩
 
 /-- The abstract environment that knows nothing of the counters `cs`. -/
-def dropCounters (cs : List (Nat × Poly)) (ρ : AEnv) : AEnv := cs.foldl (fun ρ' jd => setAt ρ' jd.1 none) ρ
+def dropCounters (cs : List (Nat × Poly)) (ρ : AEnv) : AEnv := cs.foldl (fun ρ' jd => ρ'.set jd.1 none) ρ
 
 /-- The bound of a counter in and after its loop is what the analysis may claim: the initial bound `init` plus
 `trips` times the step `D`, and nothing more. -/
@@ -454,13 +451,13 @@ def loopInv (ints : Nat → Bool) (trips : Poly) (step : AEnv → AEnv) (dr : Na
   -- the candidates, and their steps from bounds in which a candidate counts as zero: a step that depends on a
   -- counter is too small here, and the check of the loop refuses it
   let cand := outer.eraseDups.filter fun j => ints j && (ρ0.getD j none).isNone && (ρ.getD j none).isSome
-  let ρc := cand.foldl (fun ρ' j => setAt ρ' j (some (.ofPoly ⟨[]⟩))) ρ0
+  let ρc := cand.foldl (fun ρ' j => ρ'.set j (some (.ofPoly ⟨[]⟩))) ρ0
   let cs := cand.filterMap fun j => (dr j ρc).map fun D => (j, D)
   if cs.isEmpty then (ρ0, [])
   else
     let ρx := chooseInv step (dropCounters cs ρ) outer
     (cs.foldl (fun ρ' jd =>
-      setAt ρ' jd.1 ((ρ.getD jd.1 none).map fun v0 => .ofPoly (v0.p.add (trips.mul jd.2)))) ρx, cs)
+      ρ'.set jd.1 ((ρ.getD jd.1 none).map fun v0 => .ofPoly (v0.p.add (trips.mul jd.2)))) ρx, cs)
 
 mutual
 
@@ -472,7 +469,7 @@ def stmtBound (c : Launch) : {Γ : List Ty} → Stmt S Γ → AEnv → Acc → A
     stmtBound c b ra.1 ra.2
   | _, .assign v e, ρ, acc =>
     let r := exprBound c ρ e acc
-    (setAt ρ v.idx r.1, r.2)
+    (ρ.set v.idx r.1, r.2)
   | _, .setComp _ k e, ρ, acc => (ρ, (exprBound c ρ e (exprBound c ρ k acc).2).2)
   | _, .letMut e rest, ρ, acc =>
     let r := exprBound c ρ e acc
@@ -582,7 +579,7 @@ def Prog.bound {S : Sig} {shared : List Ty} (ssize : List Nat) (lsize : Nat) (c 
     let rl := Bound.exprBound (Bound.ulaunch c ctr) [] lo acc
     let rh := Bound.exprBound (Bound.ulaunch c ctr) [] hi rl.2
     let iv := Bound.loopVar rl.1 rh.1
-    let ρh := body.assigned.foldl (fun ρ j => Bound.setAt ρ j none) ρ
+    let ρh := body.assigned.foldl (fun ρ j => ρ.set j none) ρ
     let rb := body.bound ssize lsize c (iv :: ctr) ρh (rh.2.note iv)
     -- the two checks the proof uses: `ρh` holds before the loop, and again after the body
     (ρh, if Bound.entails ρ ρh && Bound.entails rb.1 ρh then rb.2 else { rb.2 with ok := false })

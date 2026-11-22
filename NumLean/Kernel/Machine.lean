@@ -8,6 +8,7 @@ public import NumLean.Kernel.Machine.Int
 public import NumLean.Kernel.Machine.IntLemmas
 public import NumLean.Kernel.Machine.IntRange
 public import NumLean.Kernel.Machine.IntRangeLemmas
+public import NumLean.Kernel.Machine.Internal.AbsEnv
 public import NumLean.Kernel.Machine.Internal.BoundExpr
 public import NumLean.Kernel.Machine.Internal.BoundProg
 public import NumLean.Kernel.Machine.Internal.BoundStmt

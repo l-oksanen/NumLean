@@ -164,14 +164,14 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     cases τ with
     | int =>
       simp only [exprBound, note, Expr.evalW, Expr.eval]
-      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ => ⟨trivial, fun w hw => Lemmas.EnvOK.get ν v ρa ρ hρ w hw⟩⟩
+      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ => ⟨trivial, fun w hw => AbsEnv.Lemmas.EnvOK.get v ρa ρ hρ w hw w rfl⟩⟩
     | real => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
     | bool => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
     | arr n => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
     | uint b => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
     | iarr s =>
       simp only [exprBound, note, Expr.evalW, Expr.eval]
-      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ => ⟨trivial, fun w hw => Lemmas.EnvOK.getArr ν v ρa ρ hρ w hw⟩⟩
+      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ => ⟨trivial, fun w hw => AbsEnv.Lemmas.EnvOK.get v ρa ρ hρ w hw w rfl⟩⟩
   | @param τ v =>
     intro acc
     cases τ with

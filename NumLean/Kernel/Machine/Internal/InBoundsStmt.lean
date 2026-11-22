@@ -167,7 +167,7 @@ theorem Lemmas.stmt_sound {Γ : List Ty} (st : Stmt S Γ) :
     simp only [stmtSV] at g ⊢
     have he := Lemmas.expr_sound ν pos epos (hc ν (Lemmas.OffLoc.refl ν)) ρa ρ hρ hloc e F s hF g
     refine ⟨he.1, ?_, fun w hw => absurd hw List.not_mem_nil⟩
-    have h1 := Lemmas.EnvOK.set ν v ρa ρ _ _ (Lemmas.ValOK.sv ν c he.2) hρ
+    have h1 := AbsEnv.Lemmas.EnvOK.set v ρa ρ _ _ (Lemmas.ValOK.sv ν c he.2) hρ
     exact Lemmas.EnvOK.restrict
       (Lemmas.reloc_of_frame hloc [v.idx] (fun j hj => Env.Lemmas.intAt_set v _ ρ j (by simpa using hj))) _ _ h1
   | setComp v k e =>
@@ -180,7 +180,7 @@ theorem Lemmas.stmt_sound {Γ : List Ty} (st : Stmt S Γ) :
     refine ⟨⟨hk.1, he.1⟩, ?_, fun w hw => absurd hw List.not_mem_nil⟩
     show EnvOK (reloc ν (ρ.set v _)) _ ρa (ρ.set v _)
     rw [Lemmas.reloc_congr ν (fun j => Env.Lemmas.intAt_set_arr v _ ρ j), Lemmas.reloc_eq_self hloc]
-    exact Lemmas.EnvOK.setArr ν v ρa ρ hρ _
+    exact AbsEnv.Lemmas.EnvOK.setFree v ρa ρ hρ _ fun _ => trivial
   | @letMut Γ σ e rest ih =>
     intro ν ρa ρ F s ws hc hloc hρ hF g
     simp only [stmtSV] at g ⊢
@@ -195,7 +195,7 @@ theorem Lemmas.stmt_sound {Γ : List Ty} (st : Stmt S Γ) :
     have hoff := Lemmas.offLoc_reloc (Γ := σ :: Γ) ν (e.eval c ρ, ρ)
     have hr := ih (reloc (Γ := σ :: Γ) ν (e.eval c ρ, ρ)) _ (e.eval c ρ, ρ) _ _ ws
       (fun ν' h => hc ν' (Lemmas.OffLoc.trans hoff h)) (Lemmas.locOK_reloc _ _)
-      (Lemmas.EnvOK.cons _ (Lemmas.SValOK.restrict hag (Lemmas.ValOK.sv ν c he.2))
+      (AbsEnv.Lemmas.EnvOK.cons (Lemmas.SValOK.restrict hag (Lemmas.ValOK.sv ν c he.2))
         (Lemmas.EnvOK.restrict hag ρa ρ hρ))
       (Lemmas.factsOK_restrict hag (Lemmas.factsOK_shift ν _ hF)) (Lemmas.good_offLoc pos epos hoff g)
     refine ⟨⟨he.1, hr.1⟩, ?_, fun w hw => ?_⟩
@@ -279,7 +279,7 @@ theorem Lemmas.stmt_sound {Γ : List Ty} (st : Stmt S Γ) :
         have hb := ih (reloc (Γ := .int :: Γ) ν (lo.eval c ρ + (j : Int), a)) _
           ((lo.eval c ρ + (j : Int) : Int), a) [] _ ws'
           (fun ν' h => hc ν' (Lemmas.OffLoc.trans hoff h)) (Lemmas.locOK_reloc _ _)
-          (Lemmas.EnvOK.cons _ (Lemmas.SValOK.restrict hin (Lemmas.sValOK_loopVar ν hl.2 hh.2 j hj)) hta)
+          (AbsEnv.Lemmas.EnvOK.cons (Lemmas.SValOK.restrict hin (Lemmas.sValOK_loopVar ν hl.2 hh.2 j hj)) hta)
           (Lemmas.factsOK_nil _) (Lemmas.good_offLoc pos epos hoff g)
         refine ⟨hb.1, fun i hi => ?_, ?_, fun w hw => ?_⟩
         · rw [Stmt.Lemmas.intAt_eval_tail c body _ i (hA ▸ hi)]
@@ -312,7 +312,7 @@ theorem Lemmas.stmt_sound {Γ : List Ty} (st : Stmt S Γ) :
           refine ⟨fun _ _ => rfl, ?_, fun w hw => absurd hw List.not_mem_nil⟩
           show EnvOK (reloc ν ρ) Γ _ ρ
           rw [Lemmas.reloc_eq_self hloc]
-          exact Lemmas.EnvOK.restrict (fun _ _ => rfl) _ _ (Lemmas.EnvOK.forget ν ρa ρ A hρ)
+          exact Lemmas.EnvOK.restrict (fun _ _ => rfl) _ _ (AbsEnv.Lemmas.EnvOK.forget (Lemmas.SValOK.none ν) ρ A ρa hρ)
         | succ j ihj =>
           intro hj
           rw [Lemmas.forLoop_succ]

@@ -167,40 +167,10 @@ section Params
 
 variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
-/-- The bounds `bvs` describe the `int` values of the environment `ρ`, position by position. -/
-def ParamsOK {Γ : List Ty} (bvs : List (Option BV)) (ρ : Env R Γ) : Prop :=
-  ∀ (x : Var Γ .int) (v : BV), bvs.getD x.idx none = some v → BV.Mem ν (ρ.get x : Int) v
-
-/-- The tail of described values is described by the tail of the bounds. -/
-theorem Lemmas.ParamsOK.tail {σ : Ty} {Γ : List Ty} {o : Option BV} {bvs : List (Option BV)} {ρ : Env R (σ :: Γ)}
-    (h : ParamsOK ν (o :: bvs) ρ) : ParamsOK ν bvs ρ.2 :=
-  fun x v hv => h (.there x) v hv
-
-/-- An `int` in front. -/
-theorem Lemmas.ParamsOK.cons {Γ : List Ty} {o : Option BV} {bvs : List (Option BV)} {y : Int} {ρ : Env R Γ}
-    (hy : ∀ v, o = some v → BV.Mem ν y v) (h : ParamsOK ν bvs ρ) :
-    ParamsOK ν (Γ := .int :: Γ) (o :: bvs) (y, ρ) := by
-  intro x v hv
-  cases x with
-  | here => exact hy v hv
-  | there x => exact h x v hv
-
-/-- Two environments one after the other. -/
-theorem Lemmas.ParamsOK.append : {Γ Δ : List Ty} → (b1 b2 : List (Option BV)) → (ρ1 : Env R Γ) → (ρ2 : Env R Δ) →
-    b1.length = Γ.length → ParamsOK ν b1 ρ1 → ParamsOK ν b2 ρ2 → ParamsOK ν (b1 ++ b2) (Env.append ρ1 ρ2)
-  | [], _, b1, b2, _, ρ2, hl, _, h2 => by
-    have : b1 = [] := List.length_eq_zero_iff.mp hl
-    subst this
-    exact h2
-  | σ :: Γ, _, b1, b2, ρ1, ρ2, hl, h1, h2 => by
-    cases b1 with
-    | nil => simp at hl
-    | cons o b1 =>
-      have ht := Lemmas.ParamsOK.append b1 b2 ρ1.2 ρ2 (by simpa using hl) (Lemmas.ParamsOK.tail ν h1) h2
-      intro x v hv
-      cases x with
-      | here => exact h1 .here v hv
-      | there x => exact ht x v hv
+/-- The bounds `bvs` describe the `int` values of the environment `ρ`, position by position: `AbsEnv.ParamsOK`
+(`Internal/AbsEnv.lean`) for `BV.Mem`. -/
+abbrev ParamsOK {Γ : List Ty} (bvs : List (Option BV)) (ρ : Env R Γ) : Prop :=
+  AbsEnv.ParamsOK (fun v x => BV.Mem ν x v) bvs ρ
 
 /-- The parameters of a kernel are described by their atoms, when the atom `param j` is the magnitude of the
 `int` parameter `j`. -/
@@ -314,8 +284,8 @@ theorem Lemmas.ctxOK_w (hL : LaunchOK ν c gdims params bufs g) {d : Nat}
   · show ParamsOK ν (R := R) (Γ := .int :: (counters d ++ S.params))
       (some { p := .const lsize, lit := some ⟨0, (lsize : Int) - 1⟩ } :: (ctr ++ c.iparams))
       ((lid : Int), Env.append δ params)
-    refine Lemmas.ParamsOK.cons ν (fun v hv => ?_)
-      (Lemmas.ParamsOK.append ν ctr c.iparams δ params (by rw [hlen, Lemmas.counters_length]) hctr hL.param)
+    refine AbsEnv.Lemmas.ParamsOK.cons (fun v hv => ?_)
+      (AbsEnv.Lemmas.ParamsOK.append ctr c.iparams δ params (by rw [hlen, Lemmas.counters_length]) hctr hL.param)
     simp only [Option.some.injEq] at hv
     subst hv
     refine ⟨?_, fun _ h => by simp at h, fun _ _ h => by simp at h, fun i hi => ?_⟩
@@ -335,7 +305,7 @@ theorem Lemmas.ctxOK_u (hL : LaunchOK ν c gdims params bufs g) {d : Nat}
   · show BV.Mem ν (((Bufs.get b bufs).dims.getD a 1 : Nat) : Int) (c.dim b.idx a)
     rw [← Bufs.Lemmas.dimAt_idx]; exact hL.dim _ _
   · show ParamsOK ν (R := R) (Γ := counters d ++ S.params) (ctr ++ c.iparams) (Env.append δ params)
-    exact Lemmas.ParamsOK.append ν ctr c.iparams δ params (by rw [hlen, Lemmas.counters_length]) hctr hL.param
+    exact AbsEnv.Lemmas.ParamsOK.append ctr c.iparams δ params (by rw [hlen, Lemmas.counters_length]) hctr hL.param
 
 end Ctx
 
@@ -429,7 +399,7 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
           (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
       gd hlen hctr hsh (fun lid => by
         have hv := ((Lemmas.expr_sound ν _ _ (hc lid) nrm M hn ρa st.pv[lid] (hρ lid) e acc).2 ge).2
-        simpa using Lemmas.EnvOK.cons ν hv (hρ lid))
+        simpa using AbsEnv.Lemmas.EnvOK.cons hv (hρ lid))
     refine ⟨?_, hshr, fun lid => ?_⟩
     · simp only [Prog.evalW, Prog.eval, hee, er]
     · have := (hρr lid).2
@@ -472,7 +442,7 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
         have hk' := Lemmas.nrm_eq_of_mem ν nrm M hn hm hM
         obtain ⟨eb, hshb, hρb⟩ := ih (_ :: ctr) ((Expr.eval (uctx gdims params bufs g δ) () lo + (k : Int) : Int), δ)
           _ _ st' gd (by simp [hlen])
-          (Lemmas.ParamsOK.cons ν (fun v hv => by rw [hw] at hv; simp only [Option.some.injEq] at hv; exact hv ▸ hm) hctr)
+          (AbsEnv.Lemmas.ParamsOK.cons (fun v hv => by rw [hw] at hv; simp only [Option.some.injEq] at hv; exact hv ▸ hm) hctr)
           hst'.1 hst'.2
         rw [hk']
         exact ⟨eb, hshb, fun lid => Lemmas.EnvOK.of_entails ν _ _ _ hent.2 (hρb lid)⟩
@@ -484,30 +454,6 @@ end Prog
 section Launch
 
 variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-
-/-- The indices along the axes of a position, as private variables: each is below the extent of its axis, when
-the extents are positive. -/
-theorem Lemmas.EnvOK.axisEnvFrom (dims : List Nat) (i : Nat) (hpos : ∀ j, 0 < dims.getD j 1) :
-    ∀ (n j : Nat), EnvOK ν (R := R) (counters n)
-      ((List.range' j n).map fun j =>
-        some ({ p := .const (dims.getD j 1), lit := some ⟨0, (dims.getD j 1 : Int) - 1⟩ } : BV))
-      (axisEnvFrom dims i n j)
-  | 0, _ => trivial
-  | n + 1, j => by
-    have ih := Lemmas.EnvOK.axisEnvFrom dims i hpos n (j + 1)
-    rw [List.range'_succ, List.map_cons]
-    refine ⟨fun v hv => ?_, ih⟩
-    simp only [List.head?_cons, Option.some.injEq] at hv
-    subst hv
-    have hlt := Nat.mod_lt (i / axesSize (dims.drop (j + 1))) (hpos j)
-    refine ⟨?_, fun _ h => by simp at h, fun _ _ h => by simp at h, fun i' hi' => ?_⟩
-    · show Int.natAbs ((_ : Nat) : Int) ≤ (Poly.const (dims.getD j 1)).eval ν
-      rw [Int.natAbs_natCast, Lemmas.Poly.eval_const]
-      omega
-    · simp only [Option.some.injEq] at hi'
-      subst hi'
-      exact ⟨by show (0 : Int) ≤ ((_ : Nat) : Int); omega,
-        by show (((i / axesSize (dims.drop (j + 1))) % dims.getD j 1 : Nat) : Int) ≤ (dims.getD j 1 : Int) - 1; omega⟩
 
 /-- The test of a launch accepts a width only when the polynomial is below the limit of the width. -/
 theorem Lemmas.lt_limit_of_width {p : Poly} {w : IntW} (h : width p ν = some w) : p.eval ν < w.limit :=
@@ -576,7 +522,19 @@ theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn (k : Kernel) (
       fun lid => ?_).1
     have hlpos : ∀ j, 0 < k.laxes.getD j 1 :=
       Bound.Lemmas.pos_of_axesSize_pos k.laxes (Nat.lt_of_le_of_lt (Nat.zero_le _) lid.isLt)
-    have := Bound.Lemmas.EnvOK.axisEnvFrom (R := R) ν k.laxes lid.val hlpos k.laxes.length 0
+    have := AbsEnv.Lemmas.EnvOK.axisEnvFrom (R := R) (ok := Bound.ValOK ν)
+      (fun j => some ({ p := .const (k.laxes.getD j 1), lit := some ⟨0, (k.laxes.getD j 1 : Int) - 1⟩ } : Bound.BV))
+      k.laxes lid.val hlpos (fun j m hm v hv => by
+        simp only [Option.some.injEq] at hv
+        subst hv
+        refine ⟨?_, fun _ h => by simp at h, fun _ _ h => by simp at h, fun i' hi' => ?_⟩
+        · show Int.natAbs (m : Int) ≤ (Bound.Poly.const (k.laxes.getD j 1)).eval ν
+          rw [Int.natAbs_natCast, Bound.Lemmas.Poly.eval_const]
+          omega
+        · simp only [Option.some.injEq] at hi'
+          subst hi'
+          exact ⟨by show (0 : Int) ≤ (m : Int); omega, by show (m : Int) ≤ (k.laxes.getD j 1 : Int) - 1; omega⟩)
+      k.laxes.length 0
     rw [← List.range_eq_range'] at this
     simpa [Kernel.initState, axisEnv] using this
 

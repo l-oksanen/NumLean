@@ -192,7 +192,7 @@ theorem Lemmas.stmt_all {Γ : List Ty} (s : Stmt S Γ) :
     · simp only [stmtBound] at g ⊢
       obtain ⟨ee, hint⟩ := (Lemmas.expr_sound ν c cx hc nrm M hn ρa ρ hρ e acc).2 g
       simp only [Stmt.evalW, Stmt.eval, Stmt.writesW, Stmt.writes, ee]
-      exact ⟨trivial, trivial, Lemmas.EnvOK.set ν v ρa ρ hρ _ _ hint⟩
+      exact ⟨trivial, trivial, AbsEnv.Lemmas.EnvOK.set v ρa ρ _ _ hint hρ⟩
     · by_cases hj : v.idx = j
       · subst hj
         cases τ with
@@ -213,7 +213,7 @@ theorem Lemmas.stmt_all {Γ : List Ty} (s : Stmt S Γ) :
       obtain ⟨ek, _⟩ := (Lemmas.expr_sound ν c cx hc nrm M hn ρa ρ hρ k acc).2 (Lemmas.Good.of_le ν g (Lemmas.expr_le ν c ρa e _))
       obtain ⟨ee, _⟩ := (Lemmas.expr_sound ν c cx hc nrm M hn ρa ρ hρ e _).2 g
       simp only [Stmt.evalW, Stmt.eval, Stmt.writesW, Stmt.writes, ek, ee]
-      exact ⟨trivial, trivial, Lemmas.EnvOK.setVec ν v ρa ρ hρ _⟩
+      exact ⟨trivial, trivial, AbsEnv.Lemmas.EnvOK.setFree v ρa ρ hρ _ fun _ => trivial⟩
     · show ((ρ.set v _).intAt j - ρ.intAt j).natAbs ≤ _
       rw [Env.Lemmas.intAt_set_arr]
       omega
@@ -221,7 +221,7 @@ theorem Lemmas.stmt_all {Γ : List Ty} (s : Stmt S Γ) :
     refine ⟨fun nrm M hn ρa ρ acc g hρ => ?_, fun j ρa ρ D hd hρ => ?_⟩
     · simp only [stmtBound] at g ⊢
       obtain ⟨ee, hint⟩ := (Lemmas.expr_sound ν c cx hc nrm M hn ρa ρ hρ e acc).2 (Lemmas.Good.of_le ν g (Lemmas.stmt_le ν c rest _ _))
-      obtain ⟨er, wr, hρr⟩ := ih.1 nrm M hn _ (e.eval cx ρ, ρ) _ g (Lemmas.EnvOK.cons ν hint hρ)
+      obtain ⟨er, wr, hρr⟩ := ih.1 nrm M hn _ (e.eval cx ρ, ρ) _ g (AbsEnv.Lemmas.EnvOK.cons hint hρ)
       simp only [Stmt.evalW, Stmt.eval, Stmt.writesW, Stmt.writes, ee, er, wr]
       exact ⟨trivial, trivial, hρr.2⟩
     · simp only [drift] at hd
@@ -229,7 +229,7 @@ theorem Lemmas.stmt_all {Γ : List Ty} (s : Stmt S Γ) :
       · rename_i hok
         have hint := ((Lemmas.expr_sound ν c cx hc id ((exprBound c ρa e {}).2.hull.eval ν) (fun _ _ => rfl) ρa ρ hρ e {}).2
           ⟨hok, Nat.le_refl _⟩).2
-        have h1 := ih.2 (j + 1) _ (e.eval cx ρ, ρ) D hd (Lemmas.EnvOK.cons ν hint hρ)
+        have h1 := ih.2 (j + 1) _ (e.eval cx ρ, ρ) D hd (AbsEnv.Lemmas.EnvOK.cons hint hρ)
         rw [Env.Lemmas.intAt_succ, Env.Lemmas.intAt_succ] at h1
         exact h1
       · simp at hd
@@ -320,7 +320,7 @@ theorem Lemmas.stmt_all {Γ : List Ty} (s : Stmt S Γ) :
             rw [hw] at hw'
             simp only [Option.some.injEq] at hw'
             exact hw' ▸ hm
-          have hE := Lemmas.EnvOK.cons ν hio hEh
+          have hE := AbsEnv.Lemmas.EnvOK.cons hio hEh
           obtain ⟨eb, wb, hρb⟩ := ih.1 nrm M hn _ ((Expr.eval cx ρ elo + (k : Int) : Int), a) _ g hE
           refine ⟨hk', eb, wb, Lemmas.EnvOK.of_entails ν _ _ _ hent2 hρb.2, fun jd hjd v0 hv0 => ?_⟩
           have hdr := (hcs jd hjd).2

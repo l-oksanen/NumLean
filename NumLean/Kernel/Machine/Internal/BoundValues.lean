@@ -3,6 +3,7 @@ module
 public import NumLean.Kernel.Machine.Bound
 public import NumLean.Kernel.Machine.PolyLemmas
 public import NumLean.Kernel.Machine.Internal.Locals
+public import NumLean.Kernel.Machine.Internal.AbsEnv
 public import NumLean.Kernel.IR.IntervalLemmas
 
 /-!
@@ -261,44 +262,6 @@ section Env
 
 variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
-/-- What the abstract environment says about the innermost local: an `int` with a bound is described by it, and
-so is every component of a small array of integers with a bound. -/
-def HeadOK : (σ : Ty) → Option (Option BV) → σ.denote R → Prop
-  | .int, h, x => ∀ v, h = some (some v) → BV.Mem ν (x : Int) v
-  | .iarr s, h, x => ∀ v, h = some (some v) → ∀ k : Fin s.numel, BV.Mem ν ((x : SmallTensor Int s).getFlat k) v
-  | .real, _, _ => True
-  | .bool, _, _ => True
-  | .arr _, _, _ => True
-  | .uint _, _, _ => True
-
-/-- The abstract environment describes the concrete one. -/
-def EnvOK : (Γ : List Ty) → AEnv → Env R Γ → Prop
-  | [], _, _ => True
-  | σ :: Γ, ρa, ρ => HeadOK ν σ ρa.head? ρ.1 ∧ EnvOK Γ ρa.tail ρ.2
-
-/-- What is known of the innermost local, as the head of the abstract environment. -/
-theorem Lemmas.getD_zero_eq_head {ρa : AEnv} {v : BV} (h : ρa.getD 0 none = some v) : ρa.head? = some (some v) := by
-  cases ρa <;> simp_all
-
-/-- What is known of an outer local is in the tail of the abstract environment. -/
-theorem Lemmas.getD_succ_eq_tail (ρa : AEnv) (j : Nat) : ρa.getD (j + 1) none = ρa.tail.getD j none := by
-  cases ρa <;> simp
-
-/-- An `int` local is described by its bound. -/
-theorem Lemmas.EnvOK.get : {Γ : List Ty} → (x : Var Γ .int) → (ρa : AEnv) → (ρ : Env R Γ) → EnvOK ν Γ ρa ρ →
-    (v : BV) → ρa.getD x.idx none = some v → BV.Mem ν (ρ.get x : Int) v
-  | _, .here, _, _, h, v, hv => h.1 v (Lemmas.getD_zero_eq_head hv)
-  | _, .there x, ρa, ρ, h, v, hv =>
-    Lemmas.EnvOK.get x ρa.tail ρ.2 h.2 v (by rw [← Lemmas.getD_succ_eq_tail]; exact hv)
-
-/-- Every component of a local small array of integers is described by its bound. -/
-theorem Lemmas.EnvOK.getArr : {Γ : List Ty} → {q : Rank} → {s : Shape q} → (x : Var Γ (.iarr s)) → (ρa : AEnv) →
-    (ρ : Env R Γ) → EnvOK ν Γ ρa ρ → (v : BV) → ρa.getD x.idx none = some v →
-    ∀ k : Fin s.numel, BV.Mem ν ((ρ.get x : SmallTensor Int s).getFlat k) v
-  | _, _, _, .here, _, _, h, v, hv => h.1 v (Lemmas.getD_zero_eq_head hv)
-  | _, _, _, .there x, ρa, ρ, h, v, hv =>
-    Lemmas.EnvOK.getArr x ρa.tail ρ.2 h.2 v (by rw [← Lemmas.getD_succ_eq_tail]; exact hv)
-
 /-- For an `int`: a returned bound describes the value. For a small array of integers: every component. -/
 def ValOK : (τ : Ty) → Option BV → τ.denote R → Prop
   | .int, r, x => ∀ v, r = some v → BV.Mem ν (x : Int) v
@@ -308,89 +271,36 @@ def ValOK : (τ : Ty) → Option BV → τ.denote R → Prop
   | .arr _, _, _ => True
   | .uint _, _, _ => True
 
-/-- A described value is a described innermost local. -/
-theorem Lemmas.HeadOK.of_valOK {σ : Ty} {r : Option BV} {x : σ.denote R} (h : ValOK ν σ r x) :
-    HeadOK ν σ (some r) x := by
-  cases σ with
-  | int =>
-    intro v hv
-    simp only [Option.some.injEq] at hv
-    exact h v hv
-  | real => trivial
-  | bool => trivial
-  | arr n => trivial
-  | uint b => trivial
-  | iarr s =>
-    intro v hv
-    simp only [Option.some.injEq] at hv
-    exact h v hv
+/-- The abstract environment describes the concrete one: `AbsEnv.EnvOK` (`Internal/AbsEnv.lean`, with the lemmas
+`AbsEnv.Lemmas.EnvOK.get`, `cons`, `set`, `setNone`, …) for `ValOK`. -/
+abbrev EnvOK (Γ : List Ty) (ρa : AEnv) (ρ : Env R Γ) : Prop := AbsEnv.EnvOK (ValOK ν (R := R)) Γ ρa ρ
 
 /-- Nothing known of a value is always right. -/
 theorem Lemmas.ValOK.none (τ : Ty) (x : τ.denote R) : ValOK ν τ none x := by
   cases τ <;> first | trivial | exact fun v hv => absurd hv (by simp)
 
-/-- A new innermost local. -/
-theorem Lemmas.EnvOK.cons {σ : Ty} {Γ : List Ty} {ρa : AEnv} {ρ : Env R Γ} {r : Option BV} {x : σ.denote R}
-    (hx : ValOK ν σ r x) (h : EnvOK ν Γ ρa ρ) : EnvOK ν (σ :: Γ) (r :: ρa) (x, ρ) :=
-  ⟨Lemmas.HeadOK.of_valOK ν hx, h⟩
+/-- A bound that describes whatever another one describes. -/
+theorem Lemmas.ValOK.map {σ : Ty} {a b : BV} {x : σ.denote R} (hab : ∀ y : Int, BV.Mem ν y a → BV.Mem ν y b)
+    (h : ValOK ν σ (some a) x) : ValOK ν σ (some b) x := by
+  cases σ with
+  | int => intro v hv; cases hv; exact hab _ (h a rfl)
+  | iarr s => intro v hv; cases hv; exact fun k => hab _ (h a rfl k)
+  | real => trivial
+  | bool => trivial
+  | arr _ => trivial
+  | uint _ => trivial
 
-/-- Nothing known about a local is always right. -/
-theorem Lemmas.HeadOK.none (σ : Ty) (x : σ.denote R) (h : Option (Option BV)) (hh : ∀ v, h ≠ some (some v)) :
-    HeadOK ν σ h x := by
-  cases σ <;> first | trivial | exact fun v hv => absurd hv (hh v)
+/-- The join describes whatever its left side describes. -/
+theorem Lemmas.ValOK.join_left {σ : Ty} {a b : Option BV} {x : σ.denote R} (h : ValOK ν σ a x) :
+    ValOK ν σ (lift2 BV.join a b) x := by
+  cases a <;> cases b <;>
+    first | exact Lemmas.ValOK.none ν σ x | exact Lemmas.ValOK.map ν (fun _ hy => Lemmas.mem_join_left ν hy) h
 
-/-- An assignment: the abstract and the concrete environment are updated together. -/
-theorem Lemmas.EnvOK.set : {Γ : List Ty} → {τ : Ty} → (x : Var Γ τ) → (ρa : AEnv) → (ρ : Env R Γ) →
-    EnvOK ν Γ ρa ρ → (r : Option BV) → (y : τ.denote R) → ValOK ν τ r y → EnvOK ν Γ (setAt ρa x.idx r) (ρ.set x y)
-  | _, _, .here, ρa, ρ, h, r, y, hy => by
-    cases ρa with
-    | nil => exact ⟨Lemmas.HeadOK.none ν _ _ _ (by simp [setAt, Var.idx]), h.2⟩
-    | cons a as => exact ⟨Lemmas.HeadOK.of_valOK ν hy, h.2⟩
-  | _, _, .there x, ρa, ρ, h, r, y, hy => by
-    cases ρa with
-    | nil =>
-      refine ⟨Lemmas.HeadOK.none ν _ _ _ (by simp [setAt, Var.idx]), ?_⟩
-      have := Lemmas.EnvOK.set x [] ρ.2 h.2 r y hy
-      show EnvOK ν _ (([] : AEnv).set (x.idx + 1) r).tail (Env.set x y ρ.2)
-      simpa [setAt] using this
-    | cons a as =>
-      refine ⟨h.1, ?_⟩
-      have := Lemmas.EnvOK.set x as ρ.2 h.2 r y hy
-      show EnvOK ν _ ((a :: as).set (x.idx + 1) r).tail (Env.set x y ρ.2)
-      simpa [setAt] using this
-
-/-- Knowing nothing about a local is always right. -/
-theorem Lemmas.EnvOK.setNone : {Γ : List Ty} → (ρa : AEnv) → (ρ : Env R Γ) → (j : Nat) →
-    EnvOK ν Γ ρa ρ → EnvOK ν Γ (setAt ρa j none) ρ
-  | [], _, _, _, _ => trivial
-  | σ :: Γ, ρa, ρ, j, h => by
-    cases ρa with
-    | nil => simpa [setAt] using h
-    | cons a as =>
-      cases j with
-      | zero => exact ⟨Lemmas.HeadOK.none ν _ _ _ (by simp [setAt]), h.2⟩
-      | succ j =>
-        refine ⟨h.1, ?_⟩
-        have := Lemmas.EnvOK.setNone as ρ.2 j h.2
-        simpa [setAt] using this
-
-/-- Forgetting what is known of some locals is always right. -/
-theorem Lemmas.EnvOK.havoc {Γ : List Ty} (ρ : Env R Γ) (l : List Nat) :
-    ∀ ρa : AEnv, EnvOK ν Γ ρa ρ → EnvOK ν Γ (l.foldl (fun ρ j => setAt ρ j none) ρa) ρ := by
-  induction l with
-  | nil => intro ρa h; exact h
-  | cons j l ih => intro ρa h; exact ih _ (Lemmas.EnvOK.setNone ν ρa ρ j h)
-
-/-- A vector local may change freely: the abstract environment says nothing about it. -/
-theorem Lemmas.EnvOK.setVec : {Γ : List Ty} → {r : Rank} → {s : Shape r} → (x : Var Γ (.arr s)) → (ρa : AEnv) →
-    (ρ : Env R Γ) → EnvOK ν Γ ρa ρ → (y : SmallTensor R s) → EnvOK ν Γ ρa (ρ.set x y)
-  | _, _, _, .here, _, _, h, _ => ⟨trivial, h.2⟩
-  | _, _, _, .there x, ρa, ρ, h, y => ⟨h.1, Lemmas.EnvOK.setVec x ρa.tail ρ.2 h.2 y⟩
-
-/-- An abstract environment that knows nothing describes every environment. -/
-theorem Lemmas.EnvOK.nil : {Γ : List Ty} → (ρ : Env R Γ) → EnvOK ν Γ [] ρ
-  | [], _ => trivial
-  | σ :: _, ρ => ⟨Lemmas.HeadOK.none ν _ _ _ (by simp), Lemmas.EnvOK.nil ρ.2⟩
+/-- The join describes whatever its right side describes. -/
+theorem Lemmas.ValOK.join_right {σ : Ty} {a b : Option BV} {x : σ.denote R} (h : ValOK ν σ b x) :
+    ValOK ν σ (lift2 BV.join a b) x := by
+  cases a <;> cases b <;>
+    first | exact Lemmas.ValOK.none ν σ x | exact Lemmas.ValOK.map ν (fun _ hy => Lemmas.mem_join_right ν hy) h
 
 /-- What a bound claims follows from a bound that passes the test of `entails` against it. -/
 theorem Lemmas.mem_of_entails {x : Int} {a o : BV} (hx : BV.Mem ν x a)
@@ -409,120 +319,44 @@ theorem Lemmas.mem_of_entails {x : Int} {a o : BV} (hx : BV.Mem ν x a)
 theorem Lemmas.EnvOK.of_entails : {Γ : List Ty} → (new old : AEnv) → (ρ : Env R Γ) → entails new old = true →
     EnvOK ν Γ new ρ → EnvOK ν Γ old ρ
   | [], _, _, _, _, _ => trivial
-  | σ :: Γ, new, old, ρ, he, h => by
-    cases old with
-    | nil => exact Lemmas.EnvOK.nil ν ρ
-    | cons o os =>
-      cases new with
-      | nil =>
-        simp only [entails, Bool.and_eq_true] at he
-        refine ⟨Lemmas.HeadOK.none ν _ _ _ ?_, Lemmas.EnvOK.of_entails [] os ρ.2 he.2 h.2⟩
-        intro v hv
-        simp only [List.head?_cons, Option.some.injEq] at hv
-        rw [hv] at he
-        simp at he
-      | cons a as =>
-        simp only [entails, Bool.and_eq_true] at he
-        refine ⟨?_, Lemmas.EnvOK.of_entails as os ρ.2 he.2 h.2⟩
-        cases σ with
-        | int =>
-          intro v hv
-          simp only [List.head?_cons, Option.some.injEq] at hv
-          subst hv
-          cases a with
-          | none => simp at he
-          | some x => exact Lemmas.mem_of_entails ν (h.1 x rfl) he.1
-        | real => trivial
-        | bool => trivial
-        | arr n => trivial
-        | uint b => trivial
-        | iarr s =>
-          intro v hv
-          simp only [List.head?_cons, Option.some.injEq] at hv
-          subst hv
-          cases a with
-          | none => simp at he
-          | some x => exact fun k => Lemmas.mem_of_entails ν (h.1 x rfl k) he.1
+  | _ :: _, _, [], ρ, _, _ => AbsEnv.Lemmas.EnvOK.nil ρ
+  | σ :: _, [], o :: os, ρ, he, h => by
+    simp only [entails, Bool.and_eq_true] at he
+    refine ⟨fun r hr => ?_, Lemmas.EnvOK.of_entails [] os ρ.2 he.2 h.2⟩
+    simp only [List.head?_cons, Option.some.injEq] at hr
+    subst hr
+    cases o with
+    | none => exact Lemmas.ValOK.none ν σ ρ.1
+    | some v => simp at he
+  | σ :: _, n :: ns, o :: os, ρ, he, h => by
+    simp only [entails, Bool.and_eq_true] at he
+    refine ⟨fun r hr => ?_, Lemmas.EnvOK.of_entails ns os ρ.2 he.2 h.2⟩
+    simp only [List.head?_cons, Option.some.injEq] at hr
+    subst hr
+    cases o with
+    | none => exact Lemmas.ValOK.none ν σ ρ.1
+    | some ov =>
+      cases n with
+      | none => simp at he
+      | some nv => exact Lemmas.ValOK.map ν (fun _ hy => Lemmas.mem_of_entails ν hy he.1) (h.1 _ rfl)
 
 /-- The join describes whatever its left side describes. -/
 theorem Lemmas.EnvOK.join_left : {Γ : List Ty} → (a b : AEnv) → (ρ : Env R Γ) → EnvOK ν Γ a ρ →
     EnvOK ν Γ (joinEnv a b) ρ
   | [], _, _, _, _ => trivial
-  | σ :: Γ, a, b, ρ, h => by
-    cases a with
-    | nil => exact Lemmas.EnvOK.nil ν ρ
-    | cons x xs =>
-      cases b with
-      | nil => exact Lemmas.EnvOK.nil ν ρ
-      | cons y ys =>
-        refine ⟨?_, Lemmas.EnvOK.join_left xs ys ρ.2 h.2⟩
-        cases σ with
-        | int =>
-          intro v hv
-          simp only [joinEnv, List.head?_cons, Option.some.injEq] at hv
-          cases x with
-          | none => simp [lift2] at hv
-          | some vx =>
-            cases y with
-            | none => simp [lift2] at hv
-            | some vy =>
-              simp only [lift2, Option.some.injEq] at hv
-              exact hv ▸ Lemmas.mem_join_left ν (h.1 vx rfl)
-        | real => trivial
-        | bool => trivial
-        | arr n => trivial
-        | uint b => trivial
-        | iarr s =>
-          intro v hv
-          simp only [joinEnv, List.head?_cons, Option.some.injEq] at hv
-          cases x with
-          | none => simp [lift2] at hv
-          | some vx =>
-            cases y with
-            | none => simp [lift2] at hv
-            | some vy =>
-              simp only [lift2, Option.some.injEq] at hv
-              exact fun k => hv ▸ Lemmas.mem_join_left ν (h.1 vx rfl k)
+  | _ :: _, [], _, ρ, _ => AbsEnv.Lemmas.EnvOK.nil ρ
+  | _ :: _, _ :: _, [], ρ, _ => AbsEnv.Lemmas.EnvOK.nil ρ
+  | _ :: _, x :: xs, _ :: ys, ρ, h =>
+    AbsEnv.Lemmas.EnvOK.cons (Lemmas.ValOK.join_left ν (h.1 x rfl)) (Lemmas.EnvOK.join_left xs ys ρ.2 h.2)
 
 /-- The join describes whatever its right side describes. -/
 theorem Lemmas.EnvOK.join_right : {Γ : List Ty} → (a b : AEnv) → (ρ : Env R Γ) → EnvOK ν Γ b ρ →
     EnvOK ν Γ (joinEnv a b) ρ
   | [], _, _, _, _ => trivial
-  | σ :: Γ, a, b, ρ, h => by
-    cases a with
-    | nil => exact Lemmas.EnvOK.nil ν ρ
-    | cons x xs =>
-      cases b with
-      | nil => exact Lemmas.EnvOK.nil ν ρ
-      | cons y ys =>
-        refine ⟨?_, Lemmas.EnvOK.join_right xs ys ρ.2 h.2⟩
-        cases σ with
-        | int =>
-          intro v hv
-          simp only [joinEnv, List.head?_cons, Option.some.injEq] at hv
-          cases x with
-          | none => simp [lift2] at hv
-          | some vx =>
-            cases y with
-            | none => simp [lift2] at hv
-            | some vy =>
-              simp only [lift2, Option.some.injEq] at hv
-              exact hv ▸ Lemmas.mem_join_right ν (h.1 vy rfl)
-        | real => trivial
-        | bool => trivial
-        | arr n => trivial
-        | uint b => trivial
-        | iarr s =>
-          intro v hv
-          simp only [joinEnv, List.head?_cons, Option.some.injEq] at hv
-          cases x with
-          | none => simp [lift2] at hv
-          | some vx =>
-            cases y with
-            | none => simp [lift2] at hv
-            | some vy =>
-              simp only [lift2, Option.some.injEq] at hv
-              exact fun k => hv ▸ Lemmas.mem_join_right ν (h.1 vy rfl k)
+  | _ :: _, [], _, ρ, _ => AbsEnv.Lemmas.EnvOK.nil ρ
+  | _ :: _, _ :: _, [], ρ, _ => AbsEnv.Lemmas.EnvOK.nil ρ
+  | _ :: _, _ :: xs, y :: ys, ρ, h =>
+    AbsEnv.Lemmas.EnvOK.cons (Lemmas.ValOK.join_right ν (h.1 y rfl)) (Lemmas.EnvOK.join_right xs ys ρ.2 h.2)
 
 /-! ### The `int` value at a position, and counters -/
 
@@ -532,40 +366,42 @@ theorem Lemmas.EnvOK.intAt_mem : {Γ : List Ty} → (ρa : AEnv) → (ρ : Env R
   | [], _, _, _, _, hi, _, _ => by simp [isIntAt] at hi
   | σ :: Γ, ρa, ρ, 0, h, hi, v, hv => by
     cases σ <;> simp only [isIntAt, Bool.false_eq_true] at hi
-    exact h.1 v (Lemmas.getD_zero_eq_head hv)
+    exact h.1 _ (AbsEnv.Lemmas.getD_zero_eq_head hv) v rfl
   | σ :: Γ, ρa, ρ, j + 1, h, hi, v, hv => by
     have hi' : isIntAt Γ j = true := by cases σ <;> exact hi
-    have := Lemmas.EnvOK.intAt_mem ρa.tail ρ.2 j h.2 hi' v (by rw [← Lemmas.getD_succ_eq_tail]; exact hv)
+    have := Lemmas.EnvOK.intAt_mem ρa.tail ρ.2 j h.2 hi' v (by rw [← AbsEnv.Lemmas.getD_succ_eq_tail]; exact hv)
     rw [Env.Lemmas.intAt_succ]
     exact this
 
 /-- What is known of a local after forgetting another one is what was known of it. -/
-theorem Lemmas.getD_setAt_none {ρa : AEnv} {j j' : Nat} {v : BV} (h : (setAt ρa j none).getD j' none = some v) :
+theorem Lemmas.getD_set_none {ρa : AEnv} {j j' : Nat} {v : BV} (h : (ρa.set j none).getD j' none = some v) :
     ρa.getD j' none = some v := by
-  simp only [setAt, List.getD_eq_getElem?_getD, List.getElem?_set] at h ⊢
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_set] at h ⊢
   split at h
   · split at h <;> simp at h
   · exact h
 
 /-- **A forgotten bound may be claimed again** when the local is an `int` that it describes. -/
 theorem Lemmas.EnvOK.of_setNone : {Γ : List Ty} → (ρa : AEnv) → (ρ : Env R Γ) → (j : Nat) →
-    EnvOK ν Γ (setAt ρa j none) ρ →
+    EnvOK ν Γ (ρa.set j none) ρ →
     (∀ v, ρa.getD j none = some v → isIntAt Γ j = true ∧ BV.Mem ν (ρ.intAt j) v) → EnvOK ν Γ ρa ρ
   | [], _, _, _, _, _ => trivial
-  | σ :: Γ, [], ρ, j, _, _ => Lemmas.EnvOK.nil ν ρ
+  | σ :: Γ, [], ρ, j, _, _ => AbsEnv.Lemmas.EnvOK.nil ρ
   | σ :: Γ, a :: as, ρ, 0, h, hcnd => by
-    refine ⟨?_, h.2⟩
+    refine ⟨fun r hr => ?_, h.2⟩
+    simp only [List.head?_cons, Option.some.injEq] at hr
+    subst hr
     rcases a with _ | v
-    · exact Lemmas.HeadOK.none ν _ _ _ (by simp)
+    · exact Lemmas.ValOK.none ν σ ρ.1
     · obtain ⟨hi, hm⟩ := hcnd v rfl
       cases σ <;> simp only [isIntAt, Bool.false_eq_true] at hi
       intro w hw
-      simp only [List.head?_cons, Option.some.injEq] at hw
+      simp only [Option.some.injEq] at hw
       exact hw ▸ hm
   | σ :: Γ, a :: as, ρ, j + 1, h, hcnd => by
     refine ⟨h.1, Lemmas.EnvOK.of_setNone as ρ.2 j ?_ (fun v hv => ?_)⟩
     · have h2 := h.2
-      simpa [setAt] using h2
+      simpa using h2
     · obtain ⟨hi, hm⟩ := hcnd v (by simpa using hv)
       rw [Env.Lemmas.intAt_succ] at hm
       exact ⟨by cases σ <;> exact hi, hm⟩
@@ -579,8 +415,8 @@ theorem Lemmas.EnvOK.of_dropCounters {Γ : List Ty} (ρ : Env R Γ) (cs : List (
   | nil => intro ρa h _; exact h
   | cons jd cs ih =>
     intro ρa h hcnd
-    have h1 := ih (setAt ρa jd.1 none) h (fun jd' hjd' v hv =>
-      hcnd jd' (List.mem_cons_of_mem _ hjd') v (Lemmas.getD_setAt_none hv))
+    have h1 := ih (ρa.set jd.1 none) h (fun jd' hjd' v hv =>
+      hcnd jd' (List.mem_cons_of_mem _ hjd') v (Lemmas.getD_set_none hv))
     exact Lemmas.EnvOK.of_setNone ν ρa ρ jd.1 h1 (hcnd jd List.mem_cons_self)
 
 /-- The number of iterations of a loop is at most `tripBound` of the bounds of its ends. -/
