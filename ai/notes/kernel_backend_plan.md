@@ -75,7 +75,10 @@ What is missing on the host is **a launch of an arbitrary kernel that runs compi
    `prepare k` step whose result a caller keeps (a closed term for a constant kernel).
 3. Pointer equality on kernels: rejected (not a function of the logical value).
 
-Recommendation: 1 now (it is sound as is and serves the library), 2 when the JIT comes (it is the JIT's cache).
+**Decided (user, 2026-11-22): way 1; way 2 is not to be done.** The compilation tactic (`compile_ofFn` on the
+branch `kernel-compile`, `Kernel/Compile.lean`, which already declares the kernel with `addAndCompile`) can also
+run `addKernelExtern` on that constant and declare its `HasCode` instance. Kernels that are equal should get one
+name (a name derived from a hash of the kernel), so that two call sites share one compiled code.
 The class would then be `KernelOps` with a `prepare`/`Prepared k` step, so that a backend can keep compiled code
 and a tuned schedule per kernel.
 
