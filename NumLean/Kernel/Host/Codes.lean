@@ -3,8 +3,8 @@ module
 public import NumLean.Kernel.Complex.Lib.Strip
 public import NumLean.Kernel.Complex.Ops
 public import NumLean.Kernel.Host.Front
-public import NumLean.Kernel.Lib.GemmBatch
-public import NumLean.Kernel.Lib.GemmTileRun
+public import NumLean.Kernel.Host.Lib.GemvMat
+public import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Ops.Gemm
 public import NumLean.Kernel.Ops.Gemv
@@ -90,11 +90,11 @@ structure MatCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   /-- The rows of `A x` from the offsets and strides of a matrix and a vector (`Ops.gemvRowsMat`). -/
   gemvMatChunk4 : Code gemvMatChunk4 R
   /-- The same kernel without the build for wider vectors. -/
-  gemvMatChunk4N : Code gemvMatChunk4N R
+  gemvMatChunk4Narrow : Code gemvMatChunk4Narrow R
   /-- `alpha * A x` stored through a layout, in one launch (`Ops.gemvNewMat`, `Ops.gemvSetMat`). -/
   gemvMatSet4 : Code gemvMatSet4 R
   /-- The same kernel without the build for wider vectors. -/
-  gemvMatSet4N : Code gemvMatSet4N R
+  gemvMatSet4Narrow : Code gemvMatSet4Narrow R
 
 /-- **The compiled code of the kernels of the rank-one update of a matrix** at the scalar `R`. -/
 structure GerCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]

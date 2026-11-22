@@ -147,7 +147,7 @@ work item `(IndexType.toFin e).val` is `e.val` by definition. A file that launch
     expressions of `IR/Axes.lean` perform no load): `IR/LoadsLemmas.lean` (they were in
     `Lib/Internal/UpdateN.lean`, which imports it).
   * `Lemmas.getElem_sumPartials`, `Lemmas.getElem_dotPartials`, `Lemmas.sumPartials_one'` (the launches of
-    `Lib/ReduceRun.lean`): `Lib/Internal/ReduceRun.lean`, listed in `Lib/ReduceRunLemmas.lean`. They were
+    `Lib/Reduce/Run.lean`): `Lib/Internal/Reduce/Run.lean`, listed in `Lib/Reduce/RunLemmas.lean`. They were
     `Ops.Lemmas.…` in `Ops/Internal/Reduce.lean`; the namespace is now `NumLean.KernelLang.Lemmas`, that of the
     definitions `sumPartials`, `dotPartials`. Inside `namespace …Ops.Lemmas` write `Lemmas.sumPartials_one'`.
 * **The lists.** `Lib/XLemmas.lean`, `Ops/XLemmas.lean` and `Scatter/RelationLemmas.lean` list theorems that are

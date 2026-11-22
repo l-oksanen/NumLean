@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Complex.Internal.Lib
+public import NumLean.Kernel.Complex.LibLemmas
 public import NumLean.Kernel.Complex.Lib
 public import NumLean.Kernel.Complex.Repr
 public import NumLean.Kernel.Ops.Axpy

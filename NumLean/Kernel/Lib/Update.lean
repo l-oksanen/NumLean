@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Lib.Fma
+public import NumLean.Kernel.Lib.Prim
 public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.Run.StoreKernel.Run
 
@@ -33,7 +33,8 @@ def scalS : StoreKernel where
   sig := { params := [.real, .int, .int], bufs := [.real] }
   count := .ret (.litInt 1)
   -- the destination `yo + gid * ys`
-  dest := .ret (.ibin .add (.param (.there (.there (.there .here)))) (.ibin .mul .gid (.param (.there (.there (.there (.there .here)))))))
+  dest := .ret (.ibin .add (.param (.there (.there (.there .here))))
+    (.ibin .mul .gid (.param (.there (.there (.there (.there .here)))))))
   val := (kernel% (slot loc : int) (a : real) (yo ys : int) [y] => return a * y[loc]).body
 
 /-- The fused sum of the first `n` products `f k * g k`, in the order of `k`, from `0`: the fold of the entries of
@@ -52,8 +53,12 @@ def gerS : StoreKernel where
   sig := { params := [.real, .int, .int, .int, .int, .int, .int, .int, .int], bufs := [.real, .real, .real] }
   count := .ret (.litInt 1)
   -- the destination `ao + (gid / J) * ar + (gid % J) * ac`
-  dest := .ret (.ibin .add (.ibin .add (.param (.there (.there (.there (.there (.there (.there (.there (.there .here))))))))) (.ibin .mul (.ibin .div .gid (.param (.there (.there (.there .here))))) (.param (.there (.there (.there (.there (.there (.there (.there (.there (.there .here))))))))))))
-    (.ibin .mul (.ibin .mod .gid (.param (.there (.there (.there .here))))) (.param (.there (.there (.there (.there (.there (.there (.there (.there (.there (.there .here)))))))))))))
+  dest := .ret (.ibin .add
+    (.ibin .add (.param (.there (.there (.there (.there (.there (.there (.there (.there .here)))))))))
+      (.ibin .mul (.ibin .div .gid (.param (.there (.there (.there .here)))))
+        (.param (.there (.there (.there (.there (.there (.there (.there (.there (.there .here))))))))))))
+    (.ibin .mul (.ibin .mod .gid (.param (.there (.there (.there .here)))))
+      (.param (.there (.there (.there (.there (.there (.there (.there (.there (.there (.there .here)))))))))))))
   val := (kernel% (slot loc : int) (alpha : real) (J xo xs yo ys ao ar ac : int) [A, x, y] =>
     return fma(alpha * x[xo + (gid / J) * xs], y[yo + (gid % J) * ys], A[loc])).body
 

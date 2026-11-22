@@ -9,7 +9,7 @@ public import NumLean.Kernel.IR.KFunLemmas
 /-!
 # Complex per-element kernels: what a work item computes
 
-The proofs of the theorems of `Complex/Lib/DenseLemmas.lean`, in the namespace `Cx.Lemmas`.
+The proofs of the theorems of `Complex/Lib/DenseLemmas.lean`, in the namespace `Cx.Internal`.
 -/
 
 @[expose] public section
@@ -18,7 +18,9 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-namespace Cx.Lemmas
+namespace Cx.Internal
+
+open Cx.Lemmas
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
@@ -169,6 +171,6 @@ theorem csumK_evalAt (N : Nat) (x : BufView R (.vec 2)) (g : Nat) (odims : List 
   rw [Int.sub_zero, Int.toNat_natCast]
   exact forLoop_sumN _ N
 
-end Cx.Lemmas
+end Cx.Internal
 
 end NumLean.KernelLang

@@ -2,6 +2,7 @@ module
 
 public import NumLean
 public import Tests.Kernel.Scatter.RelationTheorems
+public import NumLean.Kernel.Lib.Gemm.TiledLemmas
 public import NumLean.Kernel.Lib.GemmLemmas
 
 /-!

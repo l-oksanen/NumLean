@@ -4,20 +4,20 @@ public import Tests.Kernel.Machine.Util
 public meta import Tests.Kernel.Machine.Util
 public import NumLean.Kernel.Machine.InBounds
 public meta import NumLean.Kernel.Machine.InBounds
-public import NumLean.Kernel.Lib.Gemm
-public meta import NumLean.Kernel.Lib.Gemm
+public import NumLean.Kernel.Lib.Gemm.Tiled
+public meta import NumLean.Kernel.Lib.Gemm.Tiled
 public import NumLean.Kernel.Lib.Reduce
 public meta import NumLean.Kernel.Lib.Reduce
 public import NumLean.Kernel.Lib.Update
 public meta import NumLean.Kernel.Lib.Update
 public import NumLean.Kernel.Lib.Update.Layout
 public meta import NumLean.Kernel.Lib.Update.Layout
-public import NumLean.Kernel.Lib.GemmBatch
-public meta import NumLean.Kernel.Lib.GemmBatch
+public import NumLean.Kernel.Lib.Gemm.Entry
+public meta import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Lib.Gather
 public meta import NumLean.Kernel.Lib.Gather
-public import NumLean.Kernel.Lib.ReduceN
-public meta import NumLean.Kernel.Lib.ReduceN
+public import NumLean.Kernel.Lib.Reduce.Lanes
+public meta import NumLean.Kernel.Lib.Reduce.Lanes
 public import NumLean.Kernel.IR.Axes
 public meta import NumLean.Kernel.IR.Axes
 public import NumLean.Scalar.Float32
@@ -382,7 +382,7 @@ def sumAll : List (Bool × Bool) :=
 -- 2100 launches with any `P`: the test accepts only launches in bounds, 985 of the 1507
 #guard sumAll.length = 2100 && sound sumAll && accepted sumAll = 985 && (sumAll.filter (·.2)).length = 1507
 
-/-- **A launch as `sumPartials` makes it** (`Lib/ReduceRun.lean`), with `2 ^ lg` lanes per group: `n` entries,
+/-- **A launch as `sumPartials` makes it** (`Lib/Reduce/Run.lean`), with `2 ^ lg` lanes per group: `n` entries,
 `P = G * 2 ^ lg` lanes over `G` groups, an output of `G` partial sums; the buffer has `sx` elements. -/
 def sumReal (lg G n sx : Nat) : Bool × Bool := sumL lg G n ((G * 2 ^ lg : Nat) : Int) sx G
 

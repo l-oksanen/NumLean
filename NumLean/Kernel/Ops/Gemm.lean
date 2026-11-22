@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Lib.Gather
-public import NumLean.Kernel.Lib.GemmRegBLemmas
+public import NumLean.Kernel.Lib.Gemm.RegBLemmas
 public import NumLean.Kernel.Lib.UpdateLemmas
 public import NumLean.Kernel.Ops.Scatter
 public import NumLean.Kernel.Run.Layout
@@ -15,7 +15,7 @@ public import NumLean.Kernel.Run.Tensor
   which change nothing on a real scalar): the batched product `alpha * A[b] B[b]` of two operands given by layouts
   over `bs x (is x ks)` and `bs x (ks x js)`, the four groups of axes being shapes of **any rank**, into a fresh
   row-major tensor over `bs x (is x js)`. **One launch of the register-blocked product of a batch** (`gemmRegB`,
-  `Lib/GemmRegB.lean`) on a grid of `bs.numel * ⌈I / b⌉ x ⌈J / b⌉` groups, `alpha` in the kernel; an operand whose
+  `Lib/Gemm/RegB.lean`) on a grid of `bs.numel * ⌈I / b⌉ x ⌈J / b⌉` groups, `alpha` in the kernel; an operand whose
   layout is row-major from position `0` (`Layout.plain`, a walk over the strides that builds no list) is passed as
   it is, another one is gathered first (`operandD`, one more launch);
 * `gemm alpha beta A amap B bmap C cmap hc wide`: the arguments of `tensorGemm`: the fresh product, then one launch
@@ -33,8 +33,8 @@ The theorems are in `Ops/GemmLemmas.lean`, proved in `Ops/Internal/Gemm.lean`: e
 `alpha` times the fold over `k` in order, every term added by one fused multiply-add, in every model; over `ℝ`
 `gemmNew` and `gemm` are NumLean's `tensorGemmNew` and `tensorGemm`.
 
-No proof obligation is kept here. The proofs the launches take are `GemmB.Lemmas.regB_independent`
-(`Lib/GemmRegBLemmas.lean`), `Update.Lemmas.scalS_independent` and `Update.Lemmas.scalS_inPlace`
+No proof obligation is kept here. The proofs the launches take are `Gemm.Lemmas.regB_independent`
+(`Lib/Gemm/RegBLemmas.lean`), `Update.Lemmas.scalS_independent` and `Update.Lemmas.scalS_inPlace`
 (`Lib/UpdateLemmas.lean`).
 -/
 
@@ -118,7 +118,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- The grid `gyn x gxn` of a launch of `gemmRegB wy wx gm gn kv v` covers an output of `m` entries: `gyn` is
 `NB` rows of `GY` rows of groups, `m = NB I J`, and the groups of a batch element cover its `I x J` entries. Then
-the launch stores to every position of the output (`GemmB.Lemmas.regB_covers`). -/
+the launch stores to every position of the output (`Gemm.Lemmas.regB_covers`). -/
 def gemmCoversD (wy wx gm gn v I J GY gyn gxn m : Nat) : Prop :=
   0 < GY ∧ gyn % GY = 0 ∧ m = gyn / GY * (I * J) ∧ I ≤ GY * (wy * (gm * v)) ∧ J ≤ gxn * (wx * (gn * v))
 
@@ -136,9 +136,9 @@ def gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool) (hk : k = gemm
     (bA bB : AnyBuf R .real) (m : Nat) : R^[m] :=
   if hc : gemmCoversD wy wx gm gn v I J GY gyn gxn m then
     k.runNewCovered (hk ▸ (((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) :
-        Env R GemmB.regSig.params))
-      (hk ▸ ((bA, (bB, ())) : Ins R GemmB.regSig.bufs)) [gyn, gxn] m
-      (by subst hk; exact GemmB.Lemmas.regB_independent wy wx gm gn kv v al hv hkv I J K GY alpha gyn gxn hal _ _ m)
+        Env R Gemm.regSig.params))
+      (hk ▸ ((bA, (bB, ())) : Ins R Gemm.regSig.bufs)) [gyn, gxn] m
+      (by subst hk; exact Gemm.Lemmas.regB_independent wy wx gm gn kv v al hv hkv I J K GY alpha gyn gxn hal _ _ m)
       (by
         subst hk
         obtain ⟨hGY, hmod, hm, hI, hJ⟩ := hc
@@ -146,11 +146,11 @@ def gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool) (hk : k = gemm
           ⟨gyn / GY, (Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hmod)).symm⟩
         rw [Nat.mul_div_cancel _ hGY] at hm
         subst hm
-        exact GemmB.Lemmas.regB_covers wy wx gm gn kv v al hv hkv I J K GY NB gxn hal alpha _ _ hI hJ)
+        exact Gemm.Lemmas.regB_covers wy wx gm gn kv v al hv hkv I J K GY NB gxn hal alpha _ _ hI hJ)
   else
-    k.runNew (hk ▸ (((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) : Env R GemmB.regSig.params))
-      (hk ▸ ((bA, (bB, ())) : Ins R GemmB.regSig.bufs)) [gyn, gxn] m
-      (by subst hk; exact GemmB.Lemmas.regB_independent wy wx gm gn kv v al hv hkv I J K GY alpha gyn gxn hal _ _ m)
+    k.runNew (hk ▸ (((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) : Env R Gemm.regSig.params))
+      (hk ▸ ((bA, (bB, ())) : Ins R Gemm.regSig.bufs)) [gyn, gxn] m
+      (by subst hk; exact Gemm.Lemmas.regB_independent wy wx gm gn kv v al hv hkv I J K GY alpha gyn gxn hal _ _ m)
 
 /-- **The product of `nb` matrices by the tile `t`**, one launch into a fresh output of `m` entries: the kernel of
 the tile with the aligned loads when `al` (then `K` and `J` are multiples of `4`), on the grid of

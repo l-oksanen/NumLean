@@ -9,7 +9,7 @@ public import NumLean.Kernel.Run.ElemKernelLemmas
 
 The theorems about `Lib/Map.lean`, listed in `Lib/MapLemmas.lean`:
 
-* `Env.Lemmas.get_reals`: the value of a real parameter;
+* `Env.Internal.get_reals`: the value of a real parameter;
 * `MapExpr.Internal.toIR_eval`: **the expression of a tree evaluates to the tree**, in every model, when its
   inputs, parameters and literals evaluate to theirs;
 * `MapExpr.Internal.toIR_loads`: the expression of a tree loads only where its inputs and parameters do;
@@ -28,7 +28,7 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 
 omit [ROps R] in
 /-- The value of the real parameter `k` of `N`. -/
-theorem Env.Lemmas.get_reals : ∀ (N k : Nat) (h : k < N) (f : Nat → R),
+theorem Env.Internal.get_reals : ∀ (N k : Nat) (h : k < N) (f : Nat → R),
     (Env.reals (R := R) f N).get (rvar N k h) = f k
   | _ + 1, 0, _, _ => rfl
   | N + 1, k + 1, h, f => get_reals N k (Nat.lt_of_succ_lt_succ h) (fun j => f (j + 1))
@@ -100,10 +100,10 @@ theorem Internal.evalAt_elemKernel (k : MapExpr R nvar nparam) (params : Fin npa
   simp only [Body.eval]
   refine Internal.toIR_eval _ _ _ _ _ _ (fun i => rfl) (fun i => ?_) k 0 (fun j h => ?_)
   · have hi : i.val < nparam + k.nlits := by omega
-    simp only [parOf, hi, ↓reduceDIte, Expr.eval, kernelParams, Env.Lemmas.get_reals, i.isLt]
+    simp only [parOf, hi, ↓reduceDIte, Expr.eval, kernelParams, Env.Internal.get_reals, i.isLt]
   · have hj : nparam + 0 + j < nparam + k.nlits := by unfold nlits at h ⊢; omega
     have hn : ¬ (nparam + 0 + j < nparam) := by omega
-    simp only [parOf, hj, ↓reduceDIte, Expr.eval, kernelParams, Env.Lemmas.get_reals, hn]
+    simp only [parOf, hj, ↓reduceDIte, Expr.eval, kernelParams, Env.Internal.get_reals, hn]
     rw [Nat.add_zero, Nat.add_sub_cancel_left, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h,
       Option.getD_some]
 

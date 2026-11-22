@@ -5,7 +5,7 @@ public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.IR.EvalLemmas
 public import NumLean.Kernel.IR.AxesLemmas
 public import NumLean.Kernel.IR.KFunLemmas
-public import NumLean.Kernel.Lib.Tanh
+public import NumLean.Kernel.Lib.Prim
 public import NumLean.Kernel.Run.InPlaceLemmas
 
 /-!

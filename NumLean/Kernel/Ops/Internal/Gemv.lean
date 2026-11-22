@@ -2,9 +2,9 @@ module
 
 public import NumLean.Kernel.IR.AxesLemmas
 public import NumLean.Kernel.Lib.GatherLemmas
-public import NumLean.Kernel.Lib.ReduceChunkLemmas
-public import NumLean.Kernel.Lib.ReduceNLemmas
-public import NumLean.Kernel.Lib.ReduceRealLemmas
+public import NumLean.Kernel.Lib.Reduce.ChunkLemmas
+public import NumLean.Kernel.Lib.Reduce.LanesLemmas
+public import NumLean.Kernel.Lib.Reduce.RealLemmas
 public import NumLean.Kernel.Ops.Gemv
 public import NumLean.Kernel.Ops.GemmLemmas
 public import NumLean.Kernel.Ops.Internal.Reduce

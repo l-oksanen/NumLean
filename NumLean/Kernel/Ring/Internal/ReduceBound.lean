@@ -7,7 +7,7 @@ public import NumLean.Mathlib.Rounding.Loop
 /-!
 # The invariants of a padded reduction
 
-The reductions of the kernels (`NumLean/Kernel/Lib/Reduce.lean`, `Lib/ReduceChunk.lean`) add lane sums by a halving
+The reductions of the kernels (`NumLean/Kernel/Lib/Reduce.lean`, `Lib/Reduce/Chunk.lean`) add lane sums by a halving
 tree whatever the number of entries: with few entries most lanes are empty, and the tree adds zeros. A computed
 value goes through more additions than there are entries, so the bound `γ (N - 1)` of
 `LawfulRoundingTensorRingOps.tensorSum_error_le` needs that adding a zero is exact (`AddZeroExact`,

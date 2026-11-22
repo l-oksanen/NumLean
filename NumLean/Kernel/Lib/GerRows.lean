@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Lib.Fma
+public import NumLean.Kernel.Lib.Prim
 public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.Run.StoreKernel
 

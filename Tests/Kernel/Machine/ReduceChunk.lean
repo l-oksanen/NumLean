@@ -10,7 +10,7 @@ public meta import Tests.Kernel.Machine.InBounds
 /-!
 # The reductions for the host: the bound of the integers, and loads and stores in bounds
 
-For the kernels of `NumLean/Kernel/Lib/ReduceChunk.lean` (`sumChunkN`, `dotChunkN`, `gemvChunkN`):
+For the kernels of `NumLean/Kernel/Lib/Reduce/Chunk.lean` (`sumChunkN`, `dotChunkN`, `gemvChunkN`):
 
 * **the bound of the integers** (`Kernel.bound`): every kernel has one, so a launch can choose machine integers
   and run compiled code;

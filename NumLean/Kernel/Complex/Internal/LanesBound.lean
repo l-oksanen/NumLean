@@ -214,16 +214,16 @@ omit [ToReal R] [LawfulRoundingROps R] in
 theorem re_reduce2 (G : ℕ) (lane : ℕ → SmallTensor R h(2)) :
     re (reduce2 G lane) = real2 G (fun p => re (lane p)) := by
   unfold reduce2 real2
-  rw [Lemmas.re_tree]
-  simp only [re_laneAdd, Lemmas.re_tree]
+  rw [Internal.re_tree]
+  simp only [re_laneAdd, Internal.re_tree]
 
 omit [ToReal R] [LawfulRoundingROps R] in
 /-- The imaginary part of the two launches on pairs is the two launches of the imaginary parts of the lanes. -/
 theorem im_reduce2 (G : ℕ) (lane : ℕ → SmallTensor R h(2)) :
     im (reduce2 G lane) = real2 G (fun p => im (lane p)) := by
   unfold reduce2 real2
-  rw [Lemmas.im_tree]
-  simp only [im_laneAdd, Lemmas.im_tree]
+  rw [Internal.im_tree]
+  simp only [im_laneAdd, Internal.im_tree]
 
 /-- **The two launches of a real reduction keep a family of invariants**: lanes with the invariant of their
 entries give the result the invariant of the `n` entries (`Reduce.Internal.groups_bound`, for the second stage
@@ -556,8 +556,8 @@ theorem tree_dot_error_le (K : Type) [RCOps R K] [LawfulRoundingRCOps K] [Comple
   have hκ : 0 ≤ 2 * (1 + unitRoundoff R) * underflowBound R := by positivity
   have hn1 : GammaValid (unitRoundoff R) (n + 1) := hn.mono hu (by omega)
   obtain ⟨hre, him⟩ := hfin
-  rw [Lemmas.re_tree] at hre
-  rw [Lemmas.im_tree] at him
+  rw [Internal.re_tree] at hre
+  rw [Internal.im_tree] at him
   have e1 := Reduce.Internal.lanes_tree_bound h0 (ProdBound.addClosed hu hκ) n lg _ (fun _ => 1)
     (fun e : Int => (starIf c (toC (x e)) * toC (y e)).re)
     (fun e : Int => |(toC (x e)).re * (toC (y e)).re| + |(toC (x e)).im * (toC (y e)).im|)
@@ -569,8 +569,8 @@ theorem tree_dot_error_le (K : Type) [RCOps R K] [LawfulRoundingRCOps K] [Comple
     (fun v hv hfv => lane_prod_bound h0 c x y im _ _ im_laneMulAdd
       (fun e hfe => mul_im_leaf K c (x e) (y e) hfe) n (2 ^ lg) v hv hfv) him
   simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one] at e1 e2
-  rw [← Lemmas.re_tree] at e1
-  rw [← Lemmas.im_tree] at e2
+  rw [← Internal.re_tree] at e1
+  rw [← Internal.im_tree] at e2
   exact norm_of_prod_parts n c x y _ hn (e1.2.2 hn1) (e2.2.2 hn1)
 
 section Scalar

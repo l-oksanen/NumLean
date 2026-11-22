@@ -4,10 +4,9 @@ public import NumLean.Kernel.Host.GemmFast
 public import NumLean.Kernel.Run.LayoutLemmas
 public import NumLean.Kernel.Host.Internal.GemmFast
 public import NumLean.Kernel.Host.OpsLemmas
-public import NumLean.Kernel.Lib.GemmTileLemmas
+public import NumLean.Kernel.Lib.Gemm.EntryLemmas
 public import NumLean.Kernel.Ops.GemmLemmas
 public import NumLean.Kernel.Ops.ScatterLemmas
-public import NumLean.Kernel.Run.LayoutLemmas
 
 /-!
 # The fast matrix product on the host: it is `Ops.gemmNew`
@@ -51,7 +50,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 namespace Host
 
-/-! ### The compiled launches are the launches of `Lib/GemmTile.lean` -/
+/-! ### The compiled launches are the launches of `Lib/Gemm/Entry.lean` -/
 
 namespace Ops.Lemmas
 

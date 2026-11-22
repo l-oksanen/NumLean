@@ -1,28 +1,38 @@
 module
 
-public import NumLean.Kernel.Lib.Internal.GemmTiled
-public import NumLean.Kernel.Lib.Internal.GemmTiles
+public import NumLean.Kernel.Lib.Internal.Gemm
 
 /-!
-# The matrix product as a work-group program: what it computes
+# The matrix product, the specification side: what it satisfies
 
-The theorems about `gemmTiled` (`Lib/Gemm.lean`), in the namespace `Gemm.Lemmas`. They are proved step by step in
-`Lib/Internal/GemmTiled.lean`, and the arithmetic of the tiles of the register-blocked products in
-`Lib/Internal/GemmTiles.lean`; the ones to use are
+The theorems about the functions of `Lib/Gemm.lean`, in the namespace `Gemm.Lemmas`, proved in
+`Lib/Internal/Gemm.lean` with the rest of the arithmetic of the tiles that the kernels of `Lib/Gemm/` stand on:
 
-* `evalGroup_eq`: **what a group stores**, in every model: for every work item and every entry it owns inside the
-  product, the fold `Gemm.entry A B J K i j K` (every term added by one fused multiply-add) at the row-major
-  position of the entry;
-* `independent`: the launch is independent, for every size, extents and grid of groups: the proposition that
-  `Kernel.run` demands;
-* `store_mem`: every entry of the product inside the grid of groups is stored by the launch;
-* `dest_inj`, `dest_surj`: the destinations of the work items of a launch (the destination determines the group
-  and the work item; every position inside the grid is a destination);
-* `stepsSafe`: every step of a group is safe (its stores to the shared tiles go to different slots), which
-  independence stands on;
-* `entry_succ`, `entry_real`: one more term of the fold `Gemm.entry` is one fused multiply-add, and over `ℝ` the
-  fold is the sum of the products;
-* `gy_eq`, `gy_lt`: the row of a group is `g / gxn`, a row of the grid;
-* `regRow_lt`, `regCol_lt`, `regRow_inj`, `regRow_surj`, `slot_lt`, `tile_lt`, `tiles_cover`: the arithmetic of
-  the tiles of the register-blocked products (`Lib/GemmRegB.lean`).
+* `entry_real`: over `ℝ` the fold `Gemm.entry` is the sum of the products, in the order of `k`;
+* `slot_lt`: a slot `k m + r` with `k < n`, `r < m` is inside an array of `n m`.
 -/
+
+@[expose] public section
+
+namespace NumLean.KernelLang
+
+open NumLean.Tensor
+
+variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+
+namespace Gemm
+
+/-- Over `ℝ` the fold is the sum of the terms in the order of `k`: a fused multiply-add is the product followed
+by the sum. -/
+theorem Lemmas.entry_real (A B : BufView ℝ .real) (J K i j n : Nat) :
+    entry A B J K i j n
+      = accSum 0 (fun k => A.read (((i * K + k : Nat) : Int)) * B.read (((k * J + j : Nat) : Int))) n :=
+  Internal.entry_real A B J K i j n
+
+/-- A slot `k m + r` of an `n x m` array. -/
+theorem Lemmas.slot_lt {k r n m : Nat} (hk : k < n) (hr : r < m) : k * m + r < n * m :=
+  Internal.slot_lt hk hr
+
+end Gemm
+
+end NumLean.KernelLang

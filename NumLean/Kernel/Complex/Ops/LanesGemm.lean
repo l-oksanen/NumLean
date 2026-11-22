@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Complex.Internal.LanesGemm
+public import NumLean.Kernel.Complex.Lib.LanesGemmLemmas
 public import NumLean.Kernel.Complex.Lib.LanesGemm
 public import NumLean.Kernel.Complex.Ops.Products
 public import NumLean.Kernel.Complex.Repr

@@ -19,7 +19,7 @@ row-major positions the lanes read and the indices of the shape.
 
 @[expose] public section
 
-namespace NumLean.KernelLang.Ops.Lemmas
+namespace NumLean.KernelLang.Ops.Internal
 
 open NumLean.Tensor NumLean.Rounding IndexType
 
@@ -266,4 +266,4 @@ theorem cgemvL_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (conjA : Bool) (a
 
 end Gemv
 
-end NumLean.KernelLang.Ops.Lemmas
+end NumLean.KernelLang.Ops.Internal

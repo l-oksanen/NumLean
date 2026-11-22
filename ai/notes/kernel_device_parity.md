@@ -27,7 +27,7 @@ launch `KernelOps.launchNew` with `covered = true`) is the launch into a fresh o
 every position (the hypothesis of `Kernel.Lemmas.run_eq_runNew_of_covers`, `Kernel.Covers`);
 `Kernel.Lemmas.runNewCovered_eq_runNew` (it is `Kernel.runNew`, in every instance). `gemmLaunchD` takes it when
 the grid covers the output (`Ops.gemmCoversD`, which `gemmRunD` always satisfies), with the proof
-`GemmB.Lemmas.regB_covers` (from `regB_store_mem`). NumLeanOpenCL's instance never fills such an output (mode 3
+`Gemm.Lemmas.regB_covers` (from `regB_store_mem`). NumLeanOpenCL's instance never fills such an output (mode 3
 of its launch on the objects).
 
 ## The matrix product: what had been lost in the port, and `gemmRegB`
@@ -48,7 +48,7 @@ Bisected on the device with the lab harness (the texts edited by hand, same bits
 | one branch per tile between the two paths | 26.9 |
 
 So the element-by-element fallback costs a third of the speed even where it never runs. `gemmRegB wy wx gm gn kv v
-al` (`Lib/GemmRegB.lean`) has `al = true`: the vector load or zero, which is the value of `gemmReg` when `K` and `J`
+al` (`Lib/Gemm/RegB.lean`) has `al = true`: the vector load or zero, which is the value of `gemmReg` when `K` and `J`
 are multiples of `v` (`gemmNew` takes it then, decided per launch). The flag is written with literals that the
 code generator decides, so `al = false` prints `gemmReg`'s loads. The test of a vector stays `k0 + (v - 1) < K`:
 with `k0 < K` (equivalent for `K` a multiple of `v`) `Kernel.launchInBounds` cannot bound the vector and the

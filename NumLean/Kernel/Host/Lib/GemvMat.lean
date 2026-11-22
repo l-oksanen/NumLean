@@ -2,24 +2,26 @@ module
 
 public import NumLean.Kernel.Host.Attr
 public meta import NumLean.Kernel.Host.Attr
-public import NumLean.Kernel.Lib.GemvMatSet
-public meta import NumLean.Kernel.Lib.GemvMatSet
+public import NumLean.Kernel.Lib.Reduce.Chunk
+public meta import NumLean.Kernel.Lib.Reduce.Chunk
 
 /-!
 # The rows of a matrix through any layout, compiled
 
-`@[kernel_extern]` on the kernels of `Lib/GemvMat.lean` and `Lib/GemvMatSet.lean` that the operations of
+`@[kernel_extern]` on the kernels of `Lib/Reduce/Chunk.lean` that the operations of
 `Ops/Gemv.lean` launch, each under its two names:
 
 | constant | launched by | compiled | launched for |
 |---|---|---|---|
 | `gemvMatChunk4` | `Ops.gemvRowsMat` | with a second build for AVX-512 (`wide := "avx512f"`) | `ac = 1` and `xs = 1` (consecutive memory) |
-| `gemvMatChunk4N` | `Ops.gemvRowsMat` | without it | the other strides |
+| `gemvMatChunk4Narrow` | `Ops.gemvRowsMat` | without it | the other strides |
 | `gemvMatSet4` | `Ops.gemvNewMat`, `Ops.gemvSetMat` | with a second build for AVX-512 | `ac = 1` and `xs = 1` |
-| `gemvMatSet4N` | `Ops.gemvNewMat`, `Ops.gemvSetMat` | without it | the other strides |
+| `gemvMatSet4Narrow` | `Ops.gemvNewMat`, `Ops.gemvSetMat` | without it | the other strides |
 
 Each gets `X.host32` and `X.host64` (`Host/Attr.lean`). The two constants of a pair are the same kernel
-(`gemvMatChunk 4`, `gemvMatSet 4`), so the two compiled codes compute the same.
+(`gemvMatChunk 4`, `gemvMatSet 4`), so the two compiled codes compute the same; the second ones (`…Narrow`, for
+the build without the wide vectors) are declared here, the first ones are the kernels that the operations of
+`Ops/Gemv.lean` launch (`Lib/Reduce/Chunk.lean`).
 
 **Why two.** In the loop for consecutive memory a block of `16` entries is one or two vector loads, and the
 build for AVX-512 runs it with 512-bit registers. In the general loop the `16` entries of a block are apart, and
@@ -36,12 +38,18 @@ There are no theorems.
 
 namespace NumLean.KernelLang
 
+/-- `gemvMatChunk4` again, as a second constant: the same kernel, compiled without the build for wide vectors. -/
+def gemvMatChunk4Narrow : Kernel := gemvMatChunk 4
+
+/-- `gemvMatSet4` again, as a second constant: the same kernel, compiled without the build for wide vectors. -/
+def gemvMatSet4Narrow : Kernel := gemvMatSet 4
+
 attribute [kernel_extern (wide := "avx512f")] gemvMatChunk4
 
-attribute [kernel_extern] gemvMatChunk4N
+attribute [kernel_extern] gemvMatChunk4Narrow
 
 attribute [kernel_extern (wide := "avx512f")] gemvMatSet4
 
-attribute [kernel_extern] gemvMatSet4N
+attribute [kernel_extern] gemvMatSet4Narrow
 
 end NumLean.KernelLang

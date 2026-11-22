@@ -4,8 +4,8 @@ public import NumLean.Kernel.Host.Attr
 public meta import NumLean.Kernel.Host.Attr
 public import NumLean.Kernel.Lib.Gather
 public meta import NumLean.Kernel.Lib.Gather
-public import NumLean.Kernel.Lib.GemmBatch
-public meta import NumLean.Kernel.Lib.GemmBatch
+public import NumLean.Kernel.Lib.Gemm.Entry
+public meta import NumLean.Kernel.Lib.Gemm.Entry
 
 /-!
 # The kernels of the matrix product of the library, compiled on the host

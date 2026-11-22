@@ -82,16 +82,16 @@ def chunkCodes64 : ChunkCodes Float64 where
 /-- **The compiled code of the rows of a matrix at `Float32`.** -/
 def matCodes32 : MatCodes Float32 where
   gemvMatChunk4 := gemvMatChunk4.host32
-  gemvMatChunk4N := gemvMatChunk4N.host32
+  gemvMatChunk4Narrow := gemvMatChunk4Narrow.host32
   gemvMatSet4 := gemvMatSet4.host32
-  gemvMatSet4N := gemvMatSet4N.host32
+  gemvMatSet4Narrow := gemvMatSet4Narrow.host32
 
 /-- **The compiled code of the rows of a matrix at `Float64`.** -/
 def matCodes64 : MatCodes Float64 where
   gemvMatChunk4 := gemvMatChunk4.host64
-  gemvMatChunk4N := gemvMatChunk4N.host64
+  gemvMatChunk4Narrow := gemvMatChunk4Narrow.host64
   gemvMatSet4 := gemvMatSet4.host64
-  gemvMatSet4N := gemvMatSet4N.host64
+  gemvMatSet4Narrow := gemvMatSet4Narrow.host64
 
 /-- **The compiled code of the kernels of the rank-one update of a matrix at `Float32`.** -/
 def gerCodes32 : GerCodes Float32 where

@@ -5,14 +5,14 @@ public import NumLean.Kernel.Complex.Internal.Lanes
 public import NumLean.Kernel.Complex.Lib.LanesGemm
 public import NumLean.Kernel.Complex.PairLemmas
 public import NumLean.Kernel.IR.KFunLemmas
-public import NumLean.Kernel.Lib.Internal.GemmTiled
+public import NumLean.Kernel.Lib.Internal.Gemm.Tiled
 public import NumLean.Kernel.Run.TensorLemmas
 
 /-!
 # The batched complex tiled product computes the fold over `k`, in every model
 
-The proofs of the theorems of `Complex/Lib/LanesGemmLemmas.lean`, in the namespace `Cx.Tile.Lemmas`: the proofs of
-`Lib/Internal/GemmTiled.lean` for shared tiles of `real[2]`, the accumulation `Cx.muladd`, the conjugation at the
+The proofs of the theorems of `Complex/Lib/LanesGemmLemmas.lean`, in the namespace `Cx.Tile.Internal`: the proofs of
+`Lib/Internal/Gemm/Tiled.lean` for shared tiles of `real[2]`, the accumulation `Cx.muladd`, the conjugation at the
 staging of a tile, the factor `alpha` at the store, and the batch as the first axis of the grid of groups.
 -/
 
@@ -27,7 +27,7 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 
 namespace Cx.Tile
 
-namespace Lemmas
+namespace Internal
 
 /-- One more term of the fold: `Cx.muladd` onto the fold of the terms before it. -/
 theorem entry_succ (conjA conjB : Bool) (A B : BufView R (.vec 2)) (I J K b i j n : Nat) :
@@ -65,11 +65,11 @@ theorem dest_inj (ts I J nb gyn gxn : Nat) {g g' lid lid' : Nat} (h : lid < ts *
       = (gb nb gyn gxn g' * I + row ts nb gyn gxn g' lid') * J + col ts nb gyn gxn g' lid') :
     g = g' ∧ lid = lid' := by
   have hts : 0 < ts := Nat.pos_of_ne_zero (fun e => by subst e; simp at h)
-  obtain ⟨hbr, hcol⟩ := Gemm.Lemmas.pos_inj hc hc' he
-  obtain ⟨hb, hrow⟩ := Gemm.Lemmas.pos_inj hr hr' hbr
-  obtain ⟨hgy, hty⟩ := Gemm.Lemmas.pos_inj (b := Gemm.ty ts lid) (b' := Gemm.ty ts lid') (Nat.mod_lt _ hts)
+  obtain ⟨hbr, hcol⟩ := Gemm.Internal.pos_inj hc hc' he
+  obtain ⟨hb, hrow⟩ := Gemm.Internal.pos_inj hr hr' hbr
+  obtain ⟨hgy, hty⟩ := Gemm.Internal.pos_inj (b := Gemm.ty ts lid) (b' := Gemm.ty ts lid') (Nat.mod_lt _ hts)
     (Nat.mod_lt _ hts) hrow
-  obtain ⟨hgx, htx⟩ := Gemm.Lemmas.pos_inj (b := Gemm.tx ts lid) (b' := Gemm.tx ts lid') (Nat.mod_lt _ hts)
+  obtain ⟨hgx, htx⟩ := Gemm.Internal.pos_inj (b := Gemm.tx ts lid) (b' := Gemm.tx ts lid') (Nat.mod_lt _ hts)
     (Nat.mod_lt _ hts) hcol
   change lid / ts % ts = lid' / ts % ts at hty
   change lid / 1 % ts = lid' / 1 % ts at htx
@@ -112,7 +112,7 @@ theorem evalGroup_tiled (conjA conjB : Bool) (ts I J K nb gyn gxn : Nat) (alpha 
       refine ⟨SmallTensor.const (litNatVal 0), ?_, fun _ _ => ?_⟩
       · rw [pv_eval_step _ _ _ _ _ _ _ _ lid h]
         simp [Stmt.eval, Expr.eval, Env.set, Env.get, IBin.eval, wctx, Env.append, col, row, gx, gy, Gemm.tx,
-          Gemm.ty, axisIndex, axisStride, axisEnv, axisEnvFrom, axesSize]
+          Gemm.ty, Gemm.wtx, Gemm.wty, axisIndex, axisStride, axisEnv, axisEnvFrom, axesSize]
       · rw [Nat.zero_mul, Nat.zero_min]; rfl
   clear hst0
   generalize hstL : Prog.eval (R := R) _ _ _ _ _ (Prog.forRange _ _ _) _ _ = stL
@@ -231,7 +231,7 @@ theorem evalGroup_tiled (conjA conjB : Bool) (ts I J K nb gyn gxn : Nat) (alpha 
           have hcN : t * ts + k < K := by exact_mod_cast hc
           have h1' : ((row ts nb gyn gxn g lid : Nat) : Int) < (I : Int) := by exact_mod_cast h1
           have h2' : ((col ts nb gyn gxn g lid : Nat) : Int) < (J : Int) := by exact_mod_cast h2
-          obtain ⟨hp, hpty, hptx⟩ := Gemm.Lemmas.slot_row ts lid k hts hk'
+          obtain ⟨hp, hpty, hptx⟩ := Gemm.Internal.slot_row ts lid k hts hk'
           have eA : ((Gemm.ty ts lid : Nat) : Int) * (ts : Int) + (k : Int)
               = ((Gemm.ty ts lid * ts + k : Nat) : Int) := by
             push_cast; rfl
@@ -244,7 +244,7 @@ theorem evalGroup_tiled (conjA conjB : Bool) (ts I J K nb gyn gxn : Nat) (alpha 
             rw [show st1.sh.1.get (Gemm.ty ts lid * ts + k) = _ from h1As _ hp, hrow, hptx]
             simp only [h1', hc, decide_true, Bool.and_self, Bool.cond_true]
             congr 2
-          obtain ⟨hq, hqty, hqtx⟩ := Gemm.Lemmas.slot_col ts lid k hts hk'
+          obtain ⟨hq, hqty, hqtx⟩ := Gemm.Internal.slot_col ts lid k hts hk'
           have eB : (k : Int) * (ts : Int) + ((Gemm.tx ts lid : Nat) : Int)
               = ((k * ts + Gemm.tx ts lid : Nat) : Int) := by
             push_cast; rfl
@@ -340,7 +340,7 @@ theorem outStores_tiled (conjA conjB : Bool) (ts I J K nb gyn gxn : Nat) (alpha 
   rw [List.flatMap_assoc]
   refine List.flatMap_congr fun lid _ => ?_
   split
-  · exact (List.flatMap_singleton _ _).trans (Cx.Lanes.Lemmas.scalarsAt_pair _ _)
+  · exact (List.flatMap_singleton _ _).trans (Cx.Lanes.Internal.scalarsAt_pair _ _)
   · rfl
 
 omit [ROps R] in
@@ -430,12 +430,12 @@ theorem dest_surj (ts nb gyn gxn b i j : Nat) (hb : b < nb) (hi : i < gyn * ts) 
       _ = (i % ts + 1) * ts := by rw [Nat.add_mul, Nat.one_mul]
       _ ≤ ts * ts := Nat.mul_le_mul_right _ him
   · rw [gb_eq, e0]
-  · rw [row, gy_eq, e1, Gemm.ty]
+  · rw [row, gy_eq, e1, Gemm.ty, Gemm.wty]
     have e3 : (i % ts * ts + j % ts) / ts = i % ts := by
       rw [Nat.add_comm, Nat.add_mul_div_right _ _ hts, Nat.div_eq_of_lt hjm, Nat.zero_add]
     rw [e3, Nat.mod_mod]
     exact Nat.div_add_mod' i ts
-  · rw [col, gx_eq, e2, Gemm.tx]
+  · rw [col, gx_eq, e2, Gemm.tx, Gemm.wtx]
     have e3 : (i % ts * ts + j % ts) % ts = j % ts := by
       rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_mod]
     rw [Nat.div_one, e3]
@@ -457,7 +457,7 @@ theorem store_mem (conjA conjB : Bool) (ts I J K nb gyn gxn : Nat) (alpha : Smal
   simp only [hgb, hr, hcl, hi, hj, and_self, ↓reduceIte]
   exact List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩
 
-end Lemmas
+end Internal
 
 end Cx.Tile
 

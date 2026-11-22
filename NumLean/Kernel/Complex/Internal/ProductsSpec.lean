@@ -16,7 +16,7 @@ of the entries of NumLean's ranges (`FinHTuple.Lemmas.foldl_entries_eq_fin_foldl
 
 @[expose] public section
 
-namespace NumLean.KernelLang.Ops.Lemmas
+namespace NumLean.KernelLang.Ops.Internal
 
 open NumLean.Tensor
 
@@ -206,4 +206,4 @@ theorem csumR_eq_vector_tensorSum {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layo
 
 end Reduce
 
-end NumLean.KernelLang.Ops.Lemmas
+end NumLean.KernelLang.Ops.Internal

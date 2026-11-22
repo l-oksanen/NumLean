@@ -15,7 +15,9 @@ The theorems about `cupdFlat`, `cupdK`, `caxpyR`, `cmulR` and `cscalR` (`Complex
 
 @[expose] public section
 
-namespace NumLean.KernelLang.Ops.Lemmas
+namespace NumLean.KernelLang.Ops.Internal
+
+open NumLean.KernelLang.Ops.Lemmas
 
 open NumLean.Tensor
 
@@ -62,9 +64,9 @@ theorem getElem_cupdFlat_dest (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2)
             (if op.usesX then (AnyBuf.ofTensorArr P).view.read
                 (((xmap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar : Nat) : Int)
               else 0)) c := by
-  have hd := Cx.Lemmas.cupdN_destAt op (axpyGrid xmap ymap).dims.length a (axpyInts xmap ymap)
+  have hd := Cx.Internal.cupdN_destAt op (axpyGrid xmap ymap).dims.length a (axpyInts xmap ymap)
     (AnyBuf.ofTensor ys).view (AnyBuf.ofTensorArr P).view (axpyGrid xmap ymap) i 0
-  have hv := Cx.Lemmas.cupdN_valAt op (axpyGrid xmap ymap).dims.length a (axpyInts xmap ymap)
+  have hv := Cx.Internal.cupdN_valAt op (axpyGrid xmap ymap).dims.length a (axpyInts xmap ymap)
     (AnyBuf.ofTensor ys).view (AnyBuf.ofTensorArr P).view (axpyGrid xmap ymap) i 0
   rw [axpy_posY xmap ymap i hi, hj] at hd
   rw [axpy_posY xmap ymap i hi, axpy_posX xmap ymap i hi, hj, readPair_ofTensor] at hv
@@ -82,7 +84,7 @@ theorem getElem_cupdFlat_dest (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2)
   have key := StoreKernel.Lemmas.evalSeq_destW (cupdN op (axpyGrid xmap ymap).dims.length)
     (a, Env.ints (axpyInts xmap ymap) _) ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensorArr P).view, ()))
     (axpyGrid xmap ymap) (m * 2)
-    (Cx.Lemmas.cupdN_independent op _ a _ _ _ (axpyGrid xmap ymap) (m * 2) (axpy_posY_inj xmap ymap hymap))
+    (Cx.Internal.cupdN_independent op _ a _ _ _ (axpyGrid xmap ymap) (m * 2) (axpy_posY_inj xmap ymap hymap))
     (initFn ys) (i := i) (s := 0) (c := c.val) hi Nat.one_pos c.isLt hin
   have e : ((((Ty.vec 2).outWidth : Int) *
       (cupdN op (axpyGrid xmap ymap).dims.length).destAt (a, Env.ints (axpyInts xmap ymap) _)
@@ -111,7 +113,7 @@ theorem getElem_cupdFlat_other (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2
     (a, Env.ints (axpyInts xmap ymap) _) ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensorArr P).view, ()))
     (axpyGrid xmap ymap) (m * 2) (initFn ys) (2 * j.val + c.val) fun g s c' hg _ hc' => ?_).trans
       (Lemmas.initFn_fin ys ⟨2 * j.val + c.val, by have := j.isLt; have := c.isLt; omega⟩)
-  have hd := Cx.Lemmas.cupdN_destAt op (axpyGrid xmap ymap).dims.length a (axpyInts xmap ymap)
+  have hd := Cx.Internal.cupdN_destAt op (axpyGrid xmap ymap).dims.length a (axpyInts xmap ymap)
     (AnyBuf.ofTensor ys).view (AnyBuf.ofTensorArr P).view (axpyGrid xmap ymap) g s
   rw [axpy_posY xmap ymap g hg] at hd
   rw [hd]
@@ -364,4 +366,4 @@ end Arith
 
 end Scalar
 
-end NumLean.KernelLang.Ops.Lemmas
+end NumLean.KernelLang.Ops.Internal

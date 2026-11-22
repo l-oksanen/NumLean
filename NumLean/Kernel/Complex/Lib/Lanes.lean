@@ -3,12 +3,12 @@ module
 public import NumLean.Kernel.Complex.Expr
 public import NumLean.Kernel.Complex.Pair
 public import NumLean.Kernel.IR.Axes
-public import NumLean.Kernel.Lib.ReduceN
+public import NumLean.Kernel.Lib.Reduce.Lanes
 
 /-!
 # Complex reductions as a fixed tree: lanes on buffers of `real[2]`
 
-The complex counterparts of `Lib/Reduce.lean` and `Lib/ReduceN.lean`: a sum, a dot product and the rows of a
+The complex counterparts of `Lib/Reduce.lean` and `Lib/Reduce/Lanes.lean`: a sum, a dot product and the rows of a
 matrix-vector product of complex tensors, **in parallel**. `P = G L` lanes: `G` work-groups of `L = 2 ^ lg` work
 items. A lane accumulates complex terms (a `real[2]`), from `0`, in the order of its entries; the `L` lane values
 of a group go to a shared array of `real[2]` and are added, part by part, by the halving tree of the real
@@ -64,7 +64,7 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 /-- **The halving tree on pairs**: the values of `2 ^ lg` lanes after `k` levels. The level `k` adds
 (`Cx.add`: part by part), for the lanes below `2 ^ (lg - 1 - k)`, the value of the lane that far above. After
 `lg` levels the lane `0` holds the value of the tree. Its parts are the real trees (`Reduce.tree`) of the parts
-(`Cx.Lemmas.re_tree`, `im_tree`). -/
+(`Cx.Internal.re_tree`, `im_tree`). -/
 def tree (lg : Nat) (f : Nat → SmallTensor R h(2)) : Nat → Nat → SmallTensor R h(2)
   | 0, v => f v
   | k + 1, v =>

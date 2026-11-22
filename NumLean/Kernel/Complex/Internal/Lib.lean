@@ -10,7 +10,7 @@ public import NumLean.Kernel.Lib.Update.LayoutLemmas
 /-!
 # Complex updates in place through layouts: what a work item stores
 
-The proofs of the theorems of `Complex/LibLemmas.lean` about `cupdN op r`, in the namespace `Cx.Lemmas`.
+The proofs of the theorems of `Complex/LibLemmas.lean` about `cupdN op r`, in the namespace `Cx.Internal`.
 -/
 
 @[expose] public section
@@ -19,7 +19,9 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-namespace Cx.Lemmas
+namespace Cx.Internal
+
+open Cx.Lemmas
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
@@ -125,6 +127,6 @@ theorem cupdN_inPlace (m : Nat) :
     refine List.mem_map.mpr ⟨_, (StoreKernel.Lemmas.mem_slotStores _ _ _ _ i s _).mpr ⟨k.val, k.isLt, rfl⟩, ?_⟩
     simp [Ty.outWidth, StoreKernel.destAt, Expr.eval, vctx, Env.get]
 
-end Cx.Lemmas
+end Cx.Internal
 
 end NumLean.KernelLang

@@ -178,7 +178,7 @@ wrong index along any axis, or a wrong order of the axes, changes the result. -/
 def shift3 : ElemKernel .real := kernel% [u[_mz, _my, _mx]] @[iz < _nz, iy < _ny, ix < _nx] =>
   return u[iz, iy, ix - 1] * 2.0 + u[iz - 1, iy, ix] * 3.0 + u[iz, iy + 1, ix] * 5.0
 
-/-- The fused multiply-add primitive (`Lib/Fma.lean`): NumLean's `ROps.fma`. -/
+/-- The fused multiply-add primitive (`Lib/Prim.lean`): NumLean's `ROps.fma`. -/
 def fmaK : ElemKernel .real := kernel% [x] => return fma(x[gid], x[gid] + 0.3, 0.7 - x[gid])
 
 /-! ### The tests on host tensors -/

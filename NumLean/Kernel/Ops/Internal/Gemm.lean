@@ -2,8 +2,9 @@ module
 
 public import NumLean.Kernel.IR.AxesLemmas
 public import NumLean.Kernel.Lib.GatherLemmas
-public import NumLean.Kernel.Lib.Gemm
-public import NumLean.Kernel.Lib.GemmBatchLemmas
+public import NumLean.Kernel.Lib.Gemm.Tiled
+public import NumLean.Kernel.Lib.Gemm.EntryLemmas
+public import NumLean.Kernel.Lib.GemmLemmas
 public import NumLean.Kernel.Ops.Gemm
 public import NumLean.Kernel.Ops.ScatterLemmas
 public import NumLean.Kernel.Run.BuffersLemmas
@@ -24,7 +25,7 @@ The reference forms and the proofs of the theorems of `Ops/GemmLemmas.lean`.
   itself (and `scatterOpt` into the destination layout);
 * `Internal.fmaSum_real`, `fmaSum_congr`, `entry_eq_fmaSum`: over `ℝ` the fused fold is the sum of the products,
   in every model it depends on its terms below the count only, and the entry `Gemm.entry` of the kernels of
-  `Lib/Gemm.lean` is one; `Internal.lt_grid`: the grid of `⌈n / b⌉` tiles of `b` covers `n`;
+  `Lib/Gemm/Tiled.lean` is one; `Internal.lt_grid`: the grid of `⌈n / b⌉` tiles of `b` covers `n`;
   `Internal.getElem_scalAll`: the entries of `scalAll`;
 * `Internal.read_operandD`: an operand passed without a gather (its layout is plain, `Layout.Lemmas.pos_plain`)
   reads as its gathered tensor inside the shape; `Internal.getElem_gemmLaunchD`, `getElem_gemmRunD`: the entry
@@ -160,9 +161,9 @@ theorem getElem_gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool)
     (b i j : Nat) (hb : b < NB) (hi : i < I) (hj : j < J) (hgi : i < GY * (wy * (gm * v)))
     (hgj : j < gxn * (wx * (gn * v))) (hd : b * (I * J) + i * J + j < m) :
     (gemmLaunchD k wy wx gm gn kv v al hk hv hkv I J K GY (NB * GY) gxn hal alpha bA bB m)[(⟨_, hd⟩ : Fin m)]
-      = alpha * Gemm.entry (GemmB.drop bA.view (b * (I * K))) (GemmB.drop bB.view (b * (K * J))) J K i j K := by
+      = alpha * Gemm.entry (Gemm.drop bA.view (b * (I * K))) (Gemm.drop bB.view (b * (K * J))) J K i j K := by
   subst hk
-  have hs := GemmB.Lemmas.regB_store_mem wy wx gm gn kv v al hv hkv I J K GY NB gxn hal alpha bA.view bB.view b i j
+  have hs := Gemm.Lemmas.regB_store_mem wy wx gm gn kv v al hv hkv I J K GY NB gxn hal alpha bA.view bB.view b i j
     hb hi hj hgi hgj
   by_cases hc : gemmCoversD wy wx gm gn v I J GY (NB * GY) gxn m
   · simp only [gemmLaunchD, hc, ↓reduceDIte]
@@ -178,7 +179,7 @@ theorem getElem_gemmRunD (t : GemmTileD) (al : Bool) (I J K nb : Nat) (hal : al 
     (alpha : R) (bA bB : AnyBuf R .real) (m : Nat) (b i j : Nat) (hb : b < nb) (hi : i < I) (hj : j < J)
     (hd : b * (I * J) + i * J + j < m) :
     (gemmRunD t al I J K nb hal alpha bA bB m)[(⟨_, hd⟩ : Fin m)]
-      = alpha * Gemm.entry (GemmB.drop bA.view (b * (I * K))) (GemmB.drop bB.view (b * (K * J))) J K i j K := by
+      = alpha * Gemm.entry (Gemm.drop bA.view (b * (I * K))) (Gemm.drop bB.view (b * (K * J))) J K i j K := by
   cases t <;> cases al <;>
     exact getElem_gemmLaunchD _ _ _ _ _ _ _ _ rfl (by decide) (by decide) I J K _ nb _
       (by intro h; first | exact absurd h Bool.false_ne_true | exact hal h | (have := hal h; omega))
@@ -353,8 +354,8 @@ theorem gemmNew_eq {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod 
   have hd : g.val / (is.numel * js.numel) * (is.numel * js.numel) + g.val / js.numel % is.numel * js.numel
       + g.val % js.numel < (bs.prod (is.prod js)).numel := by rw [hpos]; exact g.isLt
   have key : (gemmNew alpha A amap B bmap wide)[g]
-      = alpha * Gemm.entry (GemmB.drop (operandD A amap).view (g.val / (is.numel * js.numel) * (is.numel * ks.numel)))
-          (GemmB.drop (operandD B bmap).view (g.val / (is.numel * js.numel) * (ks.numel * js.numel)))
+      = alpha * Gemm.entry (Gemm.drop (operandD A amap).view (g.val / (is.numel * js.numel) * (is.numel * ks.numel)))
+          (Gemm.drop (operandD B bmap).view (g.val / (is.numel * js.numel) * (ks.numel * js.numel)))
           js.numel ks.numel (g.val / js.numel % is.numel) (g.val % js.numel) ks.numel := by
     have hgd : g = ⟨_, hd⟩ := Fin.ext hpos.symm
     refine (congrArg (fun x : Fin _ => (gemmNew alpha A amap B bmap wide)[x]) hgd).trans ?_
@@ -365,9 +366,9 @@ theorem gemmNew_eq {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod 
   rw [key, getElem_gemmNewRef, entry_eq_fmaSum]
   congr 1
   refine fmaSum_congr ks.numel fun k hk => ⟨?_, ?_⟩
-  · rw [GemmB.Lemmas.read_drop, read_operandD _ _ _ (Gemm.Lemmas.slot_lt hb (Gemm.Lemmas.slot_lt hi hk)),
+  · rw [Gemm.Lemmas.read_drop, read_operandD _ _ _ (Gemm.Lemmas.slot_lt hb (Gemm.Lemmas.slot_lt hi hk)),
       Nat.add_assoc]
-  · rw [GemmB.Lemmas.read_drop, read_operandD _ _ _ (Gemm.Lemmas.slot_lt hb (Gemm.Lemmas.slot_lt hk hj)),
+  · rw [Gemm.Lemmas.read_drop, read_operandD _ _ _ (Gemm.Lemmas.slot_lt hb (Gemm.Lemmas.slot_lt hk hj)),
       Nat.add_assoc]
 
 /-- **`gemm` is `gemmRef`**, in every model. -/

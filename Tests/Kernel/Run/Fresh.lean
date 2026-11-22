@@ -79,7 +79,7 @@ theorem evensNew_eq [KernelOps R] {n : Nat} (a : R) (x : R^[n]) (m : Nat) :
 none. -/
 theorem sumPartials_fresh [KernelOps R] (G : Nat) {n : Nat} (x : R^[n]) (zero : R^[G]) :
     sumPartials G x zero = sumPartialsNew G x :=
-  Lemmas.sumPartials_eq_new G x zero
+  Reduce.Lemmas.sumPartials_eq_new G x zero
 
 end Theorems
 

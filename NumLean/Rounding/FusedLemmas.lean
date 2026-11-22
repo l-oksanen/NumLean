@@ -56,7 +56,7 @@ The float kernels of `NumLean/Kernel/` add every term of a product by one `fma`,
 
 * `KernelLang.Update.fmaSum f g n` (the fused fold of the products, `Kernel/Lib/Update.lean`) and
   `KernelLang.Gemm.entry A B J K i j n` (the entry of `gemmTiled` and `gemmRegB`,
-  `Kernel/Lib/Gemm.lean`) are `Rounding.fmaSum a b 0 n`, the same recursion: `fmaSum_zero_error_le`;
+  `Kernel/Lib/Gemm/Tiled.lean`) are `Rounding.fmaSum a b 0 n`, the same recursion: `fmaSum_zero_error_le`;
 * the updates `a x + y` (`updN .axpy`, `axpySelfN`) store `fma a x y`: `fma_axpy_error_le`;
 * `gerS` stores `fma (alpha * x) y A`: `fma_ger_error_le`;
 * a matrix-vector product in place stores `fma alpha acc (beta * y)`: `fma_fmaSum_mul_error_le`;

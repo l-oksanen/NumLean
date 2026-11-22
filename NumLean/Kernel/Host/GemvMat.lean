@@ -70,7 +70,7 @@ def gemvRowsMat (M : MatCodes R) {I K an xn : Nat} (A : R^[an]) (amap : Layout (
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
       (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I)
   else
-    M.gemvMatChunk4N.run
+    M.gemvMatChunk4Narrow.run
       ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap)
         (Layout.leafStride xmap)) 5)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
@@ -88,7 +88,7 @@ def gemvNewMat (M : MatCodes R) {I K an xn : Nat} (alpha : R) (A : R^[an])
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
       (Reduce.Lemmas.gemvMatSet_independent 4 _ _ 0 1 alpha _ _ I I fun g g' _ _ h => by omega)
   else
-    M.gemvMatSet4N.run
+    M.gemvMatSet4Narrow.run
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
         (Layout.offZ xmap) (Layout.leafStride xmap)) 0 1 alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
@@ -106,7 +106,7 @@ def gemvSetMat (M : MatCodes R) {I K an xn yn : Nat} (alpha : R) (A : R^[an])
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y
       (Reduce.Lemmas.gemvMatSet_independent 4 _ _ _ _ alpha _ _ I yn (Layout.Lemmas.vec_inj ymap hy))
   else
-    M.gemvMatSet4N.run
+    M.gemvMatSet4Narrow.run
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
         (Layout.offZ xmap) (Layout.leafStride xmap)) (Layout.offZ ymap) (Layout.leafStride ymap) alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y

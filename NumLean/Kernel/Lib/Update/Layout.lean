@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.IR.Axes
-public import NumLean.Kernel.Lib.Fma
+public import NumLean.Kernel.Lib.Prim
 public import NumLean.Kernel.Run.Cached
 public import NumLean.Kernel.Run.StoreKernel.Run
 

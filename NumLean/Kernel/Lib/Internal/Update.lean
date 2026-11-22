@@ -19,7 +19,7 @@ The `…_inPlace` theorems are about the loads of the bodies (`StoreKernel.Lemma
 tactic `inplace_of_own`): a work item loads the output only at its own destination, so they need no hypothesis
 on the strides.
 
-`Update.Lemmas.affine_inj`: positions `o + i s` with `s ≠ 0` determine `i`; `Update.Lemmas.forLoop_fmaSum`: the
+`Update.Internal.affine_inj`: positions `o + i s` with `s ≠ 0` determine `i`; `Update.Internal.forLoop_fmaSum`: the
 loop of a fused sum is `Update.fmaSum`.
 -/
 
@@ -34,7 +34,7 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 namespace Update
 
 /-- The positions `o + i s` of a strided layout with `s ≠ 0` determine `i`. -/
-theorem Lemmas.affine_inj {o s : Int} (hs : s ≠ 0) {i i' : Nat} (h : o + (i : Int) * s = o + (i' : Int) * s) :
+theorem Internal.affine_inj {o s : Int} (hs : s ≠ 0) {i i' : Nat} (h : o + (i : Int) * s = o + (i' : Int) * s) :
     i = i' := by
   have h' : (i : Int) * s = (i' : Int) * s := by omega
   exact_mod_cast Int.eq_of_mul_eq_mul_right hs h'
@@ -43,23 +43,23 @@ end Update
 
 /-! ### `scalS` -/
 
-theorem Update.Lemmas.scalS_countAt (a : R) (yo ys : Int) (y : BufView R .real) (n i : Nat) :
+theorem Update.Internal.scalS_countAt (a : R) (yo ys : Int) (y : BufView R .real) (n i : Nat) :
     scalS.countAt (R := R) (a, (yo, (ys, ()))) (y, ()) n i = 1 := by
   simp [scalS, StoreKernel.countAt, Body.eval, Expr.eval]
 
-theorem Update.Lemmas.scalS_destAt (a : R) (yo ys : Int) (y : BufView R .real) (n i s : Nat) :
+theorem Update.Internal.scalS_destAt (a : R) (yo ys : Int) (y : BufView R .real) (n i s : Nat) :
     scalS.destAt (R := R) (a, (yo, (ys, ()))) (y, ()) n i s = yo + (i : Int) * ys := by
   simp [scalS, StoreKernel.destAt, sctx, Body.eval, Expr.eval, Env.get, IBin.eval]
 
 /-- **What a work item of `scalS` stores**: `a * y[yo + i ys]`. -/
-theorem Update.Lemmas.scalS_valAt (a : R) (yo ys : Int) (y : BufView R .real) (n i s : Nat) :
+theorem Update.Internal.scalS_valAt (a : R) (yo ys : Int) (y : BufView R .real) (n i s : Nat) :
     scalS.valAt (R := R) (a, (yo, (ys, ()))) (y, ()) n i s = a * y.read (yo + (i : Int) * ys) := by
   simp only [scalS, StoreKernel.valAt, sctx, vctx, Env.pre, Body.eval, Expr.eval, Env.get, IBin.eval, RBin.eval]
   rfl
 
 /-- **`scalS` is independent** when the stride of the destination is not zero. (Proof obligation of
 `Ops.scalAll`.) -/
-theorem Update.Lemmas.scalS_independent (a : R) (yo ys : Int) (hys : ys ≠ 0) (y : BufView R .real) (n m : Nat) :
+theorem Update.Internal.scalS_independent (a : R) (yo ys : Int) (hys : ys ≠ 0) (y : BufView R .real) (n m : Nat) :
     scalS.Independent (R := R) (a, (yo, (ys, ()))) (y, ()) n m := by
   refine StoreKernel.Lemmas.independent_of_inj _ _ _ _ _ fun i s i' s' _ hs _ hs' _ he => ?_
   rw [scalS_countAt] at hs hs'
@@ -67,14 +67,14 @@ theorem Update.Lemmas.scalS_independent (a : R) (yo ys : Int) (hys : ys ≠ 0) (
   exact ⟨affine_inj hys he, by omega⟩
 
 /-- **`scalS` may store into the buffer `y` it reads**: a work item loads `y` only at its own destination. -/
-theorem Update.Lemmas.scalS_inPlace (a : R) (yo ys : Int) (y : BufView R .real) (n : Grid) (m : Nat) :
+theorem Update.Internal.scalS_inPlace (a : R) (yo ys : Int) (y : BufView R .real) (n : Grid) (m : Nat) :
     scalS.InPlace (R := R) (a, (yo, (ys, ()))) (y, ()) n m 0 := by
   inplace_of_own scalS
 
 /-! ### The fused sum -/
 
 /-- The loop of a fused sum is `Update.fmaSum`. -/
-theorem Update.Lemmas.forLoop_fmaSum (f g : Int → R) (n : Nat) :
+theorem Update.Internal.forLoop_fmaSum (f g : Int → R) (n : Nat) :
     forLoop 0 n (fun i a => ROps.fma (f i) (g i) a) (0 : R)
       = Update.fmaSum (fun k => f (k : Int)) (fun k => g (k : Int)) n := by
   induction n with
@@ -83,18 +83,18 @@ theorem Update.Lemmas.forLoop_fmaSum (f g : Int → R) (n : Nat) :
 
 /-! ### `gerS` -/
 
-theorem Update.Lemmas.gerS_countAt (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real) (n i : Nat) :
+theorem Update.Internal.gerS_countAt (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real) (n i : Nat) :
     gerS.countAt (R := R) (alpha, (J, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ()))))))))) (A, (x, (y, ()))) n i = 1 := by
   simp [gerS, StoreKernel.countAt, Body.eval, Expr.eval]
 
-theorem Update.Lemmas.gerS_destAt (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
+theorem Update.Internal.gerS_destAt (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
     (n i s : Nat) :
     gerS.destAt (R := R) (alpha, (J, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ()))))))))) (A, (x, (y, ()))) n i s
       = Update.gerDest J ao ar ac i := by
   simp [gerS, StoreKernel.destAt, sctx, Body.eval, Expr.eval, Env.get, IBin.eval, Update.gerDest]
 
 /-- **What a work item of `gerS` stores**: `(alpha * x[row]) * y[column] + A[destination]`, fused. -/
-theorem Update.Lemmas.gerS_valAt (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
+theorem Update.Internal.gerS_valAt (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
     (n i s : Nat) :
     gerS.valAt (R := R) (alpha, (J, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ()))))))))) (A, (x, (y, ()))) n i s
       = ROps.fma (alpha * x.read (xo + (i : Int).tdiv J * xs)) (y.read (yo + (i : Int).tmod J * ys))
@@ -104,7 +104,7 @@ theorem Update.Lemmas.gerS_valAt (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x
   rfl
 
 /-- **`gerS` is independent** when the layout of `A` sends different work items to different entries. -/
-theorem Update.Lemmas.gerS_independent (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
+theorem Update.Internal.gerS_independent (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
     (n m : Nat) (hinj : ∀ g g' : Nat, g < n → g' < n → gerDest J ao ar ac g = gerDest J ao ar ac g' → g = g') :
     gerS.Independent (R := R) (alpha, (J, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ()))))))))) (A, (x, (y, ()))) n m := by
   refine StoreKernel.Lemmas.independent_of_inj _ _ _ _ _ fun i s i' s' hi hs hi' hs' _ he => ?_
@@ -113,13 +113,13 @@ theorem Update.Lemmas.gerS_independent (alpha : R) (J xo xs yo ys ao ar ac : Int
   exact ⟨hinj i i' hi hi' he, by omega⟩
 
 /-- **`gerS` may store into the buffer `A` it reads**: a work item loads `A` only at its own destination. -/
-theorem Update.Lemmas.gerS_inPlace (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
+theorem Update.Internal.gerS_inPlace (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
     (n : Grid) (m : Nat) :
     gerS.InPlace (R := R) (alpha, (J, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ()))))))))) (A, (x, (y, ()))) n m 0 := by
   inplace_of_own gerS
 
 /-- The row-major layout of a matrix with `J` columns is injective on the work items. -/
-theorem Update.Lemmas.gerDest_rowMajor_inj (J : Nat) (g g' : Nat)
+theorem Update.Internal.gerDest_rowMajor_inj (J : Nat) (g g' : Nat)
     (h : gerDest (J : Int) 0 (J : Int) 1 g = gerDest (J : Int) 0 (J : Int) 1 g') : g = g' := by
   unfold gerDest at h
   have e : ∀ t : Nat, (0 : Int) + (t : Int).tdiv (J : Int) * (J : Int) + (t : Int).tmod (J : Int) * 1 = (t : Int) := by

@@ -18,4 +18,40 @@ The theorems about `gatherN` and `Layout.gather` (`Lib/Gather.lean`), proved in 
 
 namespace NumLean.KernelLang
 
+open NumLean.Tensor
+
+variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+
+/-- **What a work item of `gatherN` computes.** -/
+theorem gatherN.Lemmas.evalAt_eq (r : Nat) (f : Nat → Int) (x : BufView R .real) (i : Nat) (odims : List Nat) :
+    (gatherN r).evalAt (R := R) (Env.ints f (3 * r + 1)) (x, ()) i odims
+      = x.read (Axes.posZ f r 0 (2 * r) (i : Int)) :=
+  gatherN.Internal.evalAt_eq r f x i odims
+
+section
+
+variable {Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R]
+
+/-- **The entries of a gathered layout**: the entry `e` is the entry of `xs` the layout sends the index
+`fromFin e` to. In every model, for a layout of any shape. -/
+theorem Layout.Lemmas.getElem_gather {q : Rank} {shape : Shape q} {n : Nat} (xs : R^[n])
+    (xmap : Layout shape h(n)) (e : Fin shape.numel) :
+    (Layout.gather xs xmap)[e]
+      = xs[xmap (IndexType.fromFin (I := FinHTuple shape) e).val]'(FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
+          (IndexType.fromFin (I := FinHTuple shape) e).isLt) :=
+  Layout.Internal.getElem_gather xs xmap e
+
+/-- The entry of a gathered layout read at the row-major position of an index: the entry of the layout there. -/
+theorem Layout.Lemmas.read_gather {q : Rank} {shape : Shape q} {n : Nat} (A : R^[n])
+    (amap : Layout shape h(n)) (t : FinHTuple shape) :
+    (AnyBuf.ofTensor (Layout.gather A amap)).view.read (((IndexType.toFin t).val : Nat) : Int)
+      = A[amap t.val]'(FinHTupleMap.Lemmas.eval_toScalar_lt amap _ t.isLt) :=
+  Layout.Internal.read_gather A amap t
+
+end
+
+end NumLean.KernelLang
+
+namespace NumLean.KernelLang
+
 end NumLean.KernelLang

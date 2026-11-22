@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Host.Ops
-public import NumLean.Kernel.Lib.GemmTileRun
+public import NumLean.Kernel.Lib.Gemm.Entry
 
 /-!
 # The fast matrix product on the host: tiles, on NumLean's layouts

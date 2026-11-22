@@ -2,7 +2,7 @@ module
 
 public import NumLean.Loop.Internal.HTupleEntries
 public import NumLean.Kernel.IR.AxesLemmas
-public import NumLean.Kernel.Lib.Internal.Update.Layout
+public import NumLean.Kernel.Lib.Update.LayoutLemmas
 public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Ops.ScatterAdd.Plan
 

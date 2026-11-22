@@ -50,9 +50,9 @@ theorem lawfulRoundingComplexTensorRingOpsLanes (h0 : AddZeroExact R) :
   have L := lawfulRoundingComplexTensorRingOps_exact (R := R) (K := K) (Ks := Ks)
   letI : TensorRingOps Ks K := tensorRingOpsLanes (R := R)
   { tensorSum_error_le := fun {_ _ shape} xs xmap =>
-      Ops.Lemmas.csumL_error_le h0 _ (KernelLang.Lemmas.reduceGroups_pos shape.numel) xs xmap
+      Ops.Internal.csumL_error_le h0 _ (KernelLang.Lemmas.reduceGroups_pos shape.numel) xs xmap
     tensorDot_error_le := fun {_ _ _ shape} xs xmap ys ymap =>
-      Ops.Lemmas.cdotL_error_le h0 _ (KernelLang.Lemmas.reduceGroups_pos shape.numel) xs xmap ys ymap
+      Ops.Internal.cdotL_error_le h0 _ (KernelLang.Lemmas.reduceGroups_pos shape.numel) xs xmap ys ymap
     tensorScal_error_le := fun a xs xmap hxmap i => L.tensorScal_error_le a xs xmap hxmap i
     tensorMul_error_le := fun xs xmap ys ymap hymap i => L.tensorMul_error_le xs xmap ys ymap hymap i
     tensorAxpy_error_le := fun a xs xmap ys ymap hymap i => L.tensorAxpy_error_le a xs xmap ys ymap hymap i
@@ -61,22 +61,22 @@ theorem lawfulRoundingComplexTensorRingOpsLanes (h0 : AddZeroExact R) :
     tensorGer_error_le := fun alpha x xmap y ymap A amap hamap i j =>
       L.tensorGer_error_le alpha x xmap y ymap A amap hamap i j
     tensorGemv_error_le := fun conjA alpha beta A amap x xmap y ymap hymap i =>
-      Ops.Lemmas.cgemvL_error_le h0 conjA alpha beta A amap x xmap y ymap hymap i
+      Ops.Internal.cgemvL_error_le h0 conjA alpha beta A amap x xmap y ymap hymap i
     tensorGemm_error_le := fun conjA conjB alpha beta A amap B bmap C cmap hcmap b i j => by
       intro N u γ μ κ out
       have e : out = (Ops.cgemmR conjA conjB alpha beta A amap B bmap C cmap hcmap).atLayout cmap
           (b.prod (i.prod j)) :=
         congrArg (fun T => T.atLayout cmap (b.prod (i.prod j)))
-          (Ops.Lemmas.cgemmL_eq_cgemmR (R := R) conjA conjB alpha beta A amap B bmap C cmap hcmap)
+          (Ops.Internal.cgemmL_eq_cgemmR (R := R) conjA conjB alpha beta A amap B bmap C cmap hcmap)
       rw [e]
       exact L.tensorGemm_error_le conjA conjB alpha beta A amap B bmap C cmap hcmap b i j
     tensorGemvNew_error_le := fun conjA alpha A amap x xmap i =>
-      Ops.Lemmas.cgemvNewL_error_le h0 conjA alpha A amap x xmap i
+      Ops.Internal.cgemvNewL_error_le h0 conjA alpha A amap x xmap i
     tensorGemmNew_error_le := fun conjA conjB alpha A amap B bmap b i j => by
       intro N u γ μ κ out
       have e : out = (Ops.cgemmNewR conjA conjB alpha A amap B bmap)[IndexType.toFin (b.prod (i.prod j))] :=
         congrArg (fun T => T[IndexType.toFin (b.prod (i.prod j))])
-          (Ops.Lemmas.cgemmNewL_eq_cgemmNewR (R := R) conjA conjB alpha A amap B bmap)
+          (Ops.Internal.cgemmNewL_eq_cgemmNewR (R := R) conjA conjB alpha A amap B bmap)
       rw [e]
       exact L.tensorGemmNew_error_le conjA conjB alpha A amap B bmap b i j }
 
@@ -86,7 +86,7 @@ end Cx.Internal
 
 namespace Ops.Internal
 
-open NumLean.KernelLang.Ops.Lemmas
+open NumLean.KernelLang.Ops.Lemmas NumLean.KernelLang.Ops.Internal
 
 variable {Rs Ks : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ Rt] [ArrayType Rs ℝ] [ArrayType Ks ℂ]
   [HasDefaultFlatRepr ℝ Rs] [HasDefaultFlatRepr ℂ Ks] [PairStorage ℝ ℂ Rs Ks] [KernelOps ℝ]
@@ -198,27 +198,27 @@ theorem tensorRingOpsLanes_complex_eq [inst : TensorRingOps Ks ℂ] [LawfulTenso
   · funext r n shape xs xmap
     exact Ops.Internal.csumL_eq_tensorSum _ (KernelLang.Lemmas.reduceGroups_pos shape.numel) xs xmap
   · funext r m n shape a xs xmap ys ymap hymap
-    exact Ops.Lemmas.caxpyR_eq_tensorAxpy a xs xmap ys ymap hymap
+    exact Ops.Internal.caxpyR_eq_tensorAxpy a xs xmap ys ymap hymap
   · funext r n shape a data srcMap dstMap hdst h
-    exact Ops.Lemmas.caxpySelfR_eq_tensorAxpySelf a data srcMap dstMap hdst h
+    exact Ops.Internal.caxpySelfR_eq_tensorAxpySelf a data srcMap dstMap hdst h
   · funext r n shape a xs xmap hxmap
-    exact Ops.Lemmas.cscalR_eq_tensorScal a xs xmap hxmap
+    exact Ops.Internal.cscalR_eq_tensorScal a xs xmap hxmap
   · funext r m n shape xs xmap ys ymap
     exact Ops.Internal.cdotL_eq_tensorDot _ (KernelLang.Lemmas.reduceGroups_pos shape.numel) xs xmap ys ymap
   · funext r m n shape xs xmap ys ymap hymap
-    exact Ops.Lemmas.cmulR_eq_tensorMul xs xmap ys ymap hymap
+    exact Ops.Internal.cmulR_eq_tensorMul xs xmap ys ymap hymap
   · funext an xn yn ra rc rows cols conjA alpha beta A amap x xmap y ymap hymap
     exact Ops.Internal.cgemvL_eq_tensorGemv conjA alpha beta A amap x xmap y ymap hymap
   · funext an xn yn rr rc rows cols alpha x xmap y ymap A amap hamap
-    exact Ops.Lemmas.cgerR_eq_tensorGer alpha x xmap y ymap A amap hamap
+    exact Ops.Internal.cgerR_eq_tensorGer alpha x xmap y ymap A amap hamap
   · funext an bn cn rb ri rj rk bs is js ks conjA conjB alpha beta A amap B bmap C cmap hcmap
-    exact (Ops.Lemmas.cgemmL_eq_cgemmR (R := ℝ) conjA conjB alpha beta A amap B bmap C cmap hcmap).trans
-      (Ops.Lemmas.cgemmR_eq_tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap)
+    exact (Ops.Internal.cgemmL_eq_cgemmR (R := ℝ) conjA conjB alpha beta A amap B bmap C cmap hcmap).trans
+      (Ops.Internal.cgemmR_eq_tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap)
   · funext an xn ra rc rows cols conjA alpha A amap x xmap
     exact Ops.Internal.cgemvNewL_eq_tensorGemvNew conjA alpha A amap x xmap
   · funext an bn rb ri rj rk bs is js ks conjA conjB alpha A amap B bmap
-    exact (Ops.Lemmas.cgemmNewL_eq_cgemmNewR (R := ℝ) conjA conjB alpha A amap B bmap).trans
-      (Ops.Lemmas.cgemmNewR_eq_tensorGemmNew conjA conjB alpha A amap B bmap)
+    exact (Ops.Internal.cgemmNewL_eq_cgemmNewR (R := ℝ) conjA conjB alpha A amap B bmap).trans
+      (Ops.Internal.cgemmNewR_eq_tensorGemmNew conjA conjB alpha A amap B bmap)
 
 end Cx.Internal
 

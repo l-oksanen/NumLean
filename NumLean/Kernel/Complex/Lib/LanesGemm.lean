@@ -3,7 +3,7 @@ module
 public import NumLean.Kernel.Complex.Expr
 public import NumLean.Kernel.Complex.Lib.Dense
 public import NumLean.Kernel.Complex.Pair
-public import NumLean.Kernel.Lib.Gemm
+public import NumLean.Kernel.Lib.Gemm.Tiled
 
 /-!
 # The batched complex matrix product as a work-group program
@@ -11,7 +11,7 @@ public import NumLean.Kernel.Lib.Gemm
 `cgemmTiled conjA conjB ts`: the batched product `C[b] = alpha * op(A[b]) op(B[b])` of row-major complex operands
 of `nb x I x K` and `nb x K x J` entries (buffers of `real[2]`), computed by work-groups of `ts x ts` work items
 that each own one entry of a `ts x ts` tile of one `C[b]`: the complex counterpart of `gemmTiled`
-(`Lib/Gemm.lean`), with the batch as a third axis of the grid of groups.
+(`Lib/Gemm/Tiled.lean`), with the batch as a third axis of the grid of groups.
 
 For every tile of `ts` values of `k`, the group first stores the tiles of `op(A[b])` and `op(B[b])` it needs in
 two **shared arrays of `real[2]`** (zero outside the matrices; the conjugation is done once, when the tile is
@@ -160,7 +160,7 @@ namespace Cx.Tile
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
 /-- The batch element of the group `g` of a grid of `nb x gyn x gxn` groups: what the kernel reads
-(`Expr.gaxis 3 0`), which is `g / (gyn * gxn)` (`Cx.Tile.Lemmas.gb_eq`). -/
+(`Expr.gaxis 3 0`), which is `g / (gyn * gxn)` (`Cx.Tile.Internal.gb_eq`). -/
 def gb (nb gyn gxn g : Nat) : Nat := axisIndex [nb, gyn, gxn] g 3 0
 /-- The row of the group `g` in its batch element (`Expr.gaxis 3 1`): `g / gxn % gyn`. -/
 def gy (nb gyn gxn g : Nat) : Nat := axisIndex [nb, gyn, gxn] g 3 1

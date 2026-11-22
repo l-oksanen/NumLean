@@ -162,7 +162,8 @@ theorem rowLane_bound (A X : BufView R .real) (F : Int → Int) (K L row v : Int
   have e : Reduce.rowLane A X F K L row v
       = Rounding.fmaSum (fun k : ℕ => A.read (F (row * K + (v + (k : Int) * L)))) (fun k : ℕ => X.read (v + (k : Int) * L)) 0
           (Reduce.laneCount K L v) := by
-    unfold Reduce.rowLane
+    unfold Reduce.rowLane Reduce.rowLaneX
+    simp only [id_eq]
     rw [Update.Lemmas.forLoop_fmaSum (fun i => A.read (F (row * K + (v + i * L)))) (fun i => X.read (v + i * L)), fmaSum_eq]
   rw [e] at hf ⊢
   simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one]

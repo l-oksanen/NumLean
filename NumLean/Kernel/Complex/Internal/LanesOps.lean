@@ -21,7 +21,9 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-namespace Cx.Lemmas
+namespace Cx.Internal
+
+open Cx.Lemmas
 
 section Pairs
 
@@ -155,7 +157,7 @@ theorem getElem_sumPairs {G : Nat} (part : Tensor (SmallTensor R h(2)) (Fin G)) 
       = tree 8 (fun v => laneAdd (fun e => (AnyBuf.ofTensorArr part).view.read e) (G : Int) ((2 ^ 8 : Nat) : Int)
           (v : Int)) 8 0 := by
   have h := getElem_pairs_runNew (csumLanesN 8 1) ((G : Int), (((1 * 2 ^ 8 : Nat) : Int), Env.ints idInts _))
-    (AnyBuf.ofTensorArr part, ()) 1 (Lemmas.csumN_independent 8 _ _ _ _ _ 1 (1 * 2)) _
+    (AnyBuf.ofTensorArr part, ()) 1 (Internal.csumN_independent 8 _ _ _ _ _ 1 (1 * 2)) _
     (outStores_csumN 8 1 _ _ idInts (AnyBuf.ofTensorArr part).view 1) 0
   unfold sumPairs
   refine h.trans ?_
@@ -167,9 +169,11 @@ theorem getElem_sumPairs {G : Nat} (part : Tensor (SmallTensor R h(2)) (Fin G)) 
 
 end Pairs
 
-end Cx.Lemmas
+end Cx.Internal
 
-namespace Ops.Lemmas
+namespace Ops.Internal
+
+open Ops.Lemmas
 
 attribute [local irreducible] Cx.tree
 
@@ -186,7 +190,7 @@ theorem read_pairs_pos {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(
     (AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
         (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) (e : Int))
       = Cx.toPair (xs.atLayout xmap (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩)) := by
-  rw [Axes.Lemmas.posZ_ints1 xmap e he, ← atLayout_toPairs, Cx.Lemmas.atLayout_eq_fin]
+  rw [Axes.Lemmas.posZ_ints1 xmap e he, ← atLayout_toPairs, Cx.Internal.atLayout_eq_fin]
   exact read_ofTensorArr _ ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
     (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩).isLt⟩
 
@@ -196,7 +200,7 @@ theorem read_pairs_dotX {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape
     (AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
         (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) (e : Int))
       = Cx.toPair (xs.atLayout xmap (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩)) := by
-  rw [Ops.Internal.dot_posX xmap ymap e he, ← atLayout_toPairs, Cx.Lemmas.atLayout_eq_fin]
+  rw [Ops.Internal.dot_posX xmap ymap e he, ← atLayout_toPairs, Cx.Internal.atLayout_eq_fin]
   exact read_ofTensorArr _ ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
     (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩).isLt⟩
 
@@ -206,7 +210,7 @@ theorem read_pairs_dotY {n m : Nat} (xmap : Layout shape h(n)) (ys : Tensor K (F
     (AnyBuf.ofTensorArr (Cx.toPairs (R := R) ys)).view.read
         (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) (e : Int))
       = Cx.toPair (ys.atLayout ymap (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩)) := by
-  rw [Ops.Internal.dot_posY xmap ymap e he, ← atLayout_toPairs, Cx.Lemmas.atLayout_eq_fin]
+  rw [Ops.Internal.dot_posY xmap ymap e he, ← atLayout_toPairs, Cx.Internal.atLayout_eq_fin]
   exact read_ofTensorArr _ ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt ymap _
     (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩).isLt⟩
 
@@ -219,8 +223,8 @@ theorem getElem_csumPartialsL (G : Nat) {n : Nat} (xs : Tensor K (Fin n)) (xmap 
       = Cx.tree 8 (fun v => Cx.laneSumF (AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view
           (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length))
           (shape.numel : Int) ((G * 2 ^ 8 : Nat) : Int) ((g.val : Int) * 2 ^ 8 + (v : Int))) 8 0 :=
-  Cx.Lemmas.getElem_pairs_runNew (csumLanesN 8 (Layout.dims1 xmap).length) _ _ G _ _
-    (Cx.Lemmas.outStores_csumN 8 _ _ _ _ _ G) g
+  Cx.Internal.getElem_pairs_runNew (csumLanesN 8 (Layout.dims1 xmap).length) _ _ G _ _
+    (Cx.Internal.outStores_csumN 8 _ _ _ _ _ G) g
 
 /-- **The entries of the lane dot products of two layouts, in every model**: the halving tree over the lane dot
 products of the group. -/
@@ -232,8 +236,8 @@ theorem getElem_cdotPartialsL (G : Nat) {n m : Nat} (xs : Tensor K (Fin n)) (xma
           (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
           (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1))
           (shape.numel : Int) ((G * 2 ^ 8 : Nat) : Int) ((g.val : Int) * 2 ^ 8 + (v : Int))) 8 0 :=
-  Cx.Lemmas.getElem_pairs_runNew (cdotLanesN 8 (Layout.dims2 xmap ymap).length) _ _ G _ _
-    (Cx.Lemmas.outStores_cdotN 8 _ _ _ _ _ _ G) g
+  Cx.Internal.getElem_pairs_runNew (cdotLanesN 8 (Layout.dims2 xmap ymap).length) _ _ G _ _
+    (Cx.Internal.outStores_cdotN 8 _ _ _ _ _ _ G) g
 
 /-- **The second launch on the values of the first**: `Cx.sumPairs` of `G` pairs that are the trees over the
 lanes `lane` is `Cx.reduce2 G lane`. -/
@@ -241,9 +245,9 @@ theorem sumPairs_eq_reduce2 {G : Nat} (part : Tensor (SmallTensor R h(2)) (Fin G
     (lane : Nat → SmallTensor R h(2))
     (hpart : ∀ g : Fin G, part[g] = Cx.tree 8 (fun w => lane (g.val * 2 ^ 8 + w)) 8 0) :
     (Cx.sumPairs part)[(0 : Fin 1)] = Cx.reduce2 G lane := by
-  rw [Cx.Lemmas.getElem_sumPairs]
+  rw [Cx.Internal.getElem_sumPairs]
   unfold Cx.reduce2
-  refine Cx.Lemmas.tree_congr 8 fun v hv => Cx.Lemmas.laneAdd_congr _ _ _ fun i hi => ?_
+  refine Cx.Internal.tree_congr 8 fun v hv => Cx.Internal.laneAdd_congr _ _ _ fun i hi => ?_
   have hlt : v + i * 2 ^ 8 < G := Reduce.Internal.lane_pos_lt hv hi
   have e : (v : Int) + (i : Int) * ((2 ^ 8 : Nat) : Int) = ((v + i * 2 ^ 8 : Nat) : Int) := by push_cast; rfl
   rw [e, read_ofTensorArr part ⟨_, hlt⟩, hpart, Int.toNat_natCast]
@@ -258,7 +262,7 @@ theorem csumL_eq_reduce2 (G : Nat) {n : Nat} (xs : Tensor K (Fin n)) (xmap : Lay
   unfold csumL
   refine congrArg Cx.ofPair (sumPairs_eq_reduce2 _ _ fun g => ?_)
   rw [getElem_csumPartialsL]
-  refine Cx.Lemmas.tree_congr 8 fun w _ => ?_
+  refine Cx.Internal.tree_congr 8 fun w _ => ?_
   have e : ((g.val * 2 ^ 8 + w : Nat) : Int) = (g.val : Int) * 2 ^ 8 + (w : Int) := by push_cast; rfl
   rw [e]
   rfl
@@ -277,7 +281,7 @@ theorem cdotL_eq_reduce2 (G : Nat) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : L
   unfold cdotL
   refine congrArg Cx.ofPair (sumPairs_eq_reduce2 _ _ fun g => ?_)
   rw [getElem_cdotPartialsL]
-  refine Cx.Lemmas.tree_congr 8 fun w _ => ?_
+  refine Cx.Internal.tree_congr 8 fun w _ => ?_
   have e : ((g.val * 2 ^ 8 + w : Nat) : Int) = (g.val : Int) * 2 ^ 8 + (w : Int) := by push_cast; rfl
   rw [e]
   rfl
@@ -302,20 +306,20 @@ theorem getElem_cgemvNewPL {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor 
           (fun e => (AnyBuf.ofTensorArr (Cx.toPairs (R := R) x)).view.read
             (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) e))
           (cols.numel : Int) ((2 ^ 8 : Nat) : Int) (v : Int)) 8 0) := by
-  have h := Cx.Lemmas.getElem_pairs_runNew
+  have h := Cx.Internal.getElem_pairs_runNew
     (cgemvLanesN conjA 8 (Layout.dims1 amap).length (Layout.dims1 xmap).length)
     ((cols.numel : Int), (Cx.toPair alpha, Env.ints (Cx.gemvInts amap xmap) _))
     (AnyBuf.ofTensorArr (Cx.toPairs (R := R) A), (AnyBuf.ofTensorArr (Cx.toPairs (R := R) x), ()))
-    rows.numel (Cx.Lemmas.cgemvN_independent conjA 8 _ _ _ _ _ _ _ rows.numel (rows.numel * 2)) _
-    (Cx.Lemmas.outStores_cgemvN conjA 8 _ _ _ _ _ _ _ rows.numel) (IndexType.toFin i)
+    rows.numel (Cx.Internal.cgemvN_independent conjA 8 _ _ _ _ _ _ _ rows.numel (rows.numel * 2)) _
+    (Cx.Internal.outStores_cgemvN conjA 8 _ _ _ _ _ _ _ rows.numel) (IndexType.toFin i)
   unfold cgemvNewPL
-  refine h.trans (congrArg (Cx.mul (Cx.toPair alpha)) (Cx.Lemmas.tree_congr 8 fun v _ => ?_))
+  refine h.trans (congrArg (Cx.mul (Cx.toPair alpha)) (Cx.Internal.tree_congr 8 fun v _ => ?_))
   unfold Cx.rowLane Cx.laneMulAdd
-  simp only [Cx.Lemmas.posZ_gemvInts_A, Cx.Lemmas.posZ_gemvInts_x]
+  simp only [Cx.Internal.posZ_gemvInts_A, Cx.Internal.posZ_gemvInts_x]
   rfl
 
 end Gemv
 
-end Ops.Lemmas
+end Ops.Internal
 
 end NumLean.KernelLang

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Lib.Fma
+public import NumLean.Kernel.Lib.Prim
 public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.IR.Prog
 public import NumLean.Kernel.IR.Steps
@@ -12,7 +12,7 @@ public import NumLean.Kernel.IR.Steps
 flat), one matrix per launch. The analyses of `Tests/Kernel/Machine/` and the code generation of
 `Tests/Kernel/Codegen/`, `Tests/Kernel/Host/` take it as an example of a work-group program with shared memory,
 vector loads and private matrices. The product of the library is the batched kernel `gemmRegB`
-(`NumLean/Kernel/Lib/GemmRegB.lean`), which is this kernel for a batch, with `alpha` in the kernel.
+(`NumLean/Kernel/Lib/Gemm/RegB.lean`), which is this kernel for a batch, with `alpha` in the kernel.
 -/
 
 @[expose] public section
@@ -27,7 +27,7 @@ and `v` columns (`tm = gm v`, `tn = gn v`, `bm = wy tm`, `bn = wx tn`), and the 
 `k` of the tiles of `A` and `B` in shared memory. The sizes are given by their factors, so that every division
 below is exact for every choice of them; the tiles are loaded in vectors of `v`, a work item loading
 `⌈vectors / group size⌉` of them and skipping those beyond the tile. Every entry is still the fold over `k` in
-order, every term added by one fused multiply-add (`fma`, `Lib/Fma.lean`). -/
+order, every term added by one fused multiply-add (`fma`, `Lib/Prim.lean`). -/
 def gemmReg (wy wx gm gn kv : Nat) (v : Nat := 1) : Kernel :=
   let tm := gm * v
   let tn := gn * v

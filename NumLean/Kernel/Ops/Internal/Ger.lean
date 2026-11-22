@@ -5,8 +5,6 @@ public import NumLean.Kernel.Ops.Ger
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.StoreKernelLemmas
 public import NumLean.Kernel.Run.StoreKernel.RunLemmas
-public import NumLean.Kernel.Run.StoreKernelLemmas
-public import NumLean.Kernel.Run.StoreKernel.RunLemmas
 public import NumLean.Interface.TensorAlgebraLemmas
 
 /-!

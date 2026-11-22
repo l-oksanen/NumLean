@@ -8,7 +8,6 @@ public import NumLean.Kernel.Lib.UpdateLemmas
 public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Run.LayoutLemmas
 public import NumLean.Kernel.Run.StoreKernel.Run
-public import NumLean.Kernel.Run.StoreKernel.Run
 
 /-!
 # `tensorGer` through NumLean's layouts of any rank

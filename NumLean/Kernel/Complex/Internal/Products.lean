@@ -10,7 +10,7 @@ public import NumLean.Kernel.Run.LayoutLemmas
 /-!
 # Complex products and reductions through NumLean's layouts: the proofs
 
-The theorems about the operations of `Complex/Ops/Products.lean`, in the namespaces `Cx.Lemmas` (the gather and
+The theorems about the operations of `Complex/Ops/Products.lean`, in the namespace `Cx.Internal` (the gather and
 the folds on pairs) and `Ops.Lemmas`; `Complex/Ops/ProductsLemmas.lean` lists the ones to use. The entries are
 stated with the specifications on the complex scalar defined here: `Ops.cgemvEntry`, `cgemmEntry`, `cdotSpec`,
 `csumSpec`.
@@ -83,7 +83,9 @@ end Gemm
 
 end Ops
 
-namespace Cx.Lemmas
+namespace Cx.Internal
+
+open Cx.Lemmas
 
 section Pairs
 
@@ -111,7 +113,7 @@ theorem getElem_gather {n : Nat} (P : Tensor (SmallTensor R h(2)) (Fin n)) (xmap
   refine (cgatherN_evalAt (Layout.dims1 xmap).length (Layout.ints1 xmap) (AnyBuf.ofTensorArr P).view e.val
     [shape.numel]).trans ?_
   rw [Axes.Lemmas.posZ_ints1 xmap e.val e.isLt, atLayout_eq_fin]
-  exact Ops.Lemmas.read_ofTensorArr P ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
+  exact Ops.Internal.read_ofTensorArr P ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
     (IndexType.fromFin (I := FinHTuple shape) e).isLt⟩
 
 /-- The entry of a gathered layout read at the row-major position of an index: the entry of the layout there. -/
@@ -119,7 +121,7 @@ theorem read_gather {n : Nat} (P : Tensor (SmallTensor R h(2)) (Fin n)) (xmap : 
     (t : FinHTuple shape) :
     (AnyBuf.ofTensorArr (Cx.gather P xmap)).view.read (((IndexType.toFin t).val : Nat) : Int)
       = P.atLayout xmap t := by
-  rw [Ops.Lemmas.read_ofTensorArr _ (IndexType.toFin t), getElem_gather]
+  rw [Ops.Internal.read_ofTensorArr _ (IndexType.toFin t), getElem_gather]
   simp only [IndexType.fromFin_toFin]
 
 /-- **The entries of the outer product**: the entry `g` is `(alpha * u[g / J]) * v[g % J]`. -/
@@ -176,9 +178,11 @@ theorem foldl_add_eq_sum {M : Type} [AddCommMonoid M] : ∀ (n : Nat) (f : Fin n
   | n + 1, f => by
     rw [Fin.foldl_succ_last, foldl_add_eq_sum n (fun k => f k.castSucc), Fin.sum_univ_castSucc]
 
-end Cx.Lemmas
+end Cx.Internal
 
-namespace Ops.Lemmas
+namespace Ops.Internal
+
+open Ops.Lemmas
 
 variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
   [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks]
@@ -190,7 +194,7 @@ variable {q : Rank} {shape : Shape q}
 /-- The pairs of a complex tensor at the image of an index under a layout: the pair of its entry there. -/
 theorem atLayout_toPairs {n : Nat} (xs : Tensor K (Fin n)) (m : Layout shape h(n)) (t : FinHTuple shape) :
     (Cx.toPairs (R := R) xs).atLayout m t = Cx.toPair (xs.atLayout m t) := by
-  rw [Cx.Lemmas.atLayout_eq_fin, Cx.Lemmas.atLayout_eq_fin, Cx.Lemmas.getElem_toPairs]
+  rw [Cx.Internal.atLayout_eq_fin, Cx.Internal.atLayout_eq_fin, Cx.Lemmas.getElem_toPairs]
 
 variable [KernelOps R]
 
@@ -257,7 +261,7 @@ theorem getElem_caxpySelfR {n : Nat} (a : K) (data : Tensor K (Fin n)) (srcMap d
   rw [getElem_cupdRow _ rfl]
   split
   · simp only [Cx.Op.eval]
-    rw [Cx.Lemmas.getElem_gather, IndexType.fromFin_toFin, atLayout_toPairs, Cx.Lemmas.ofPair_muladd,
+    rw [Cx.Internal.getElem_gather, IndexType.fromFin_toFin, atLayout_toPairs, Cx.Lemmas.ofPair_muladd,
       Cx.Lemmas.ofPair_toPair, Cx.Lemmas.ofPair_toPair, Cx.Lemmas.ofPair_toPair]
   · rfl
 
@@ -324,7 +328,7 @@ theorem getElem_cgerR [ComplexPairArith R K] {an xn yn : Nat} (alpha : K) (x : T
       ⟨FinHTuple.prodEquiv _ _ t, ((FinHTuple.prodEquiv _ _).symm_apply_apply t).symm⟩
     have h1 : FinHTuple.prodEquiv rows cols (ti.prod tj) = (ti, tj) :=
       (FinHTuple.prodEquiv rows cols).apply_symm_apply (ti, tj)
-    rw [h1, Cx.Lemmas.getElem_outer, toFin_prod_div, toFin_prod_mod, Cx.Lemmas.read_gather, Cx.Lemmas.read_gather,
+    rw [h1, Cx.Internal.getElem_outer, toFin_prod_div, toFin_prod_mod, Cx.Internal.read_gather, Cx.Internal.read_gather,
       atLayout_toPairs, atLayout_toPairs, Cx.Lemmas.ofPair_add, Cx.Lemmas.ofPair_mul, Cx.Lemmas.ofPair_mul,
       Cx.Lemmas.ofPair_toPair, Cx.Lemmas.ofPair_toPair, Cx.Lemmas.ofPair_toPair, Cx.Lemmas.ofPair_toPair]
   · rfl
@@ -371,12 +375,12 @@ theorem getElem_cgemvNewP {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K
       = Cx.toPair (cgemvEntry conjA alpha A amap x xmap i) := by
   unfold cgemvNewP cgemvEntry
   refine (ElemKernel.Lemmas.getElem_runArr (cgemvK conjA) _ _ (Fin rows.numel) (IndexType.toFin i)).trans ?_
-  refine (Cx.Lemmas.cgemvK_evalAt conjA cols.numel _ _ _ (IndexType.toFin i).val _).trans ?_
+  refine (Cx.Internal.cgemvK_evalAt conjA cols.numel _ _ _ (IndexType.toFin i).val _).trans ?_
   rw [Cx.Lemmas.toPair_mul]
   congr 1
-  refine Cx.Lemmas.mulSum_eq_toPair_foldl cols.numel _ _ _ _ fun k hk => ⟨?_, ?_⟩
-  · rw [Cx.Lemmas.toPair_starIf, ← atLayout_toPairs, ← Cx.Lemmas.read_gather, toFin_prod_fromFin]
-  · rw [← atLayout_toPairs, ← Cx.Lemmas.read_gather, IndexType.toFin_fromFin]
+  refine Cx.Internal.mulSum_eq_toPair_foldl cols.numel _ _ _ _ fun k hk => ⟨?_, ?_⟩
+  · rw [Cx.Lemmas.toPair_starIf, ← atLayout_toPairs, ← Cx.Internal.read_gather, toFin_prod_fromFin]
+  · rw [← atLayout_toPairs, ← Cx.Internal.read_gather, IndexType.toFin_fromFin]
 
 /-- **The entries of `cgemvNewR`, in every model**: the entry at the row-major position of the row `i` is
 `cgemvEntry`, `alpha` times the left fold of `op(A[amap (i, k)]) * x[xmap k]` over the columns. -/
@@ -426,7 +430,7 @@ theorem getElem_cgemmNewP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Te
   unfold cgemmNewP cgemmEntry
   refine (ElemKernel.Lemmas.getElem_runArr (cgemmK conjA conjB) _ _ (Fin (bs.prod (is.prod js)).numel)
     (IndexType.toFin (tb.prod (ti.prod tj)))).trans ?_
-  refine (Cx.Lemmas.cgemmK_evalAt conjA conjB is.numel js.numel ks.numel _ _ _
+  refine (Cx.Internal.cgemmK_evalAt conjA conjB is.numel js.numel ks.numel _ _ _
     (IndexType.toFin (tb.prod (ti.prod tj))).val _).trans ?_
   -- the row-major position of the entry, and its three indices from it
   have hi' := (IndexType.toFin ti).isLt
@@ -450,19 +454,19 @@ theorem getElem_cgemmNewP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Te
       Nat.zero_add]
   rw [d1, d2, d3, Cx.Lemmas.toPair_mul]
   congr 1
-  refine Cx.Lemmas.mulSum_eq_toPair_foldl ks.numel _ _ _ _ fun k hk => ⟨?_, ?_⟩
+  refine Cx.Internal.mulSum_eq_toPair_foldl ks.numel _ _ _ _ fun k hk => ⟨?_, ?_⟩
   · have pa : (IndexType.toFin tb).val * (is.numel * ks.numel) + (IndexType.toFin ti).val * ks.numel + k
         = (IndexType.toFin (tb.prod (ti.prod (IndexType.fromFin (I := FinHTuple ks) ⟨k, hk⟩)))).val := by
       rw [Axes.Lemmas.toFin_prod, Axes.Lemmas.toFin_prod, IndexType.toFin_fromFin]
       show _ = _ + is.numel * ks.numel * _
       ring
-    rw [Cx.Lemmas.toPair_starIf, ← atLayout_toPairs, ← Cx.Lemmas.read_gather, pa]
+    rw [Cx.Lemmas.toPair_starIf, ← atLayout_toPairs, ← Cx.Internal.read_gather, pa]
   · have pb : (IndexType.toFin tb).val * (ks.numel * js.numel) + k * js.numel + (IndexType.toFin tj).val
         = (IndexType.toFin (tb.prod ((IndexType.fromFin (I := FinHTuple ks) ⟨k, hk⟩).prod tj))).val := by
       rw [Axes.Lemmas.toFin_prod, Axes.Lemmas.toFin_prod, IndexType.toFin_fromFin]
       show _ = _ + ks.numel * js.numel * _
       ring
-    rw [Cx.Lemmas.toPair_starIf, ← atLayout_toPairs, ← Cx.Lemmas.read_gather, pb]
+    rw [Cx.Lemmas.toPair_starIf, ← atLayout_toPairs, ← Cx.Internal.read_gather, pb]
 
 /-- **The entries of `cgemmNewR`, in every model**: the entry at the row-major position of `(b, i, j)` is
 `cgemmEntry`, `alpha` times the left fold of `op(A[amap (b, i, k)]) * op(B[bmap (b, k, j)])` over `k`. -/
@@ -532,12 +536,12 @@ theorem cdotR_eq_spec {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h
   refine Cx.Lemmas.toPair_injective (R := R) ?_
   rw [Cx.Lemmas.toPair_ofPair]
   refine (ElemKernel.Lemmas.getElem_runArr cdotK _ _ (Fin 1) (0 : Fin 1)).trans ?_
-  refine (Cx.Lemmas.cdotK_evalAt shape.numel _ _ _ _).trans ?_
-  refine Cx.Lemmas.mulSum_eq_toPair_foldl shape.numel _ _ _ _ fun k hk => ⟨?_, ?_⟩
-  · have h := Cx.Lemmas.read_gather (Cx.toPairs (R := R) xs) xmap (IndexType.fromFin (I := FinHTuple shape) ⟨k, hk⟩)
+  refine (Cx.Internal.cdotK_evalAt shape.numel _ _ _ _).trans ?_
+  refine Cx.Internal.mulSum_eq_toPair_foldl shape.numel _ _ _ _ fun k hk => ⟨?_, ?_⟩
+  · have h := Cx.Internal.read_gather (Cx.toPairs (R := R) xs) xmap (IndexType.fromFin (I := FinHTuple shape) ⟨k, hk⟩)
     rw [IndexType.toFin_fromFin] at h
     rw [Cx.Lemmas.toPair_star, ← atLayout_toPairs, ← h]
-  · have h := Cx.Lemmas.read_gather (Cx.toPairs (R := R) ys) ymap (IndexType.fromFin (I := FinHTuple shape) ⟨k, hk⟩)
+  · have h := Cx.Internal.read_gather (Cx.toPairs (R := R) ys) ymap (IndexType.fromFin (I := FinHTuple shape) ⟨k, hk⟩)
     rw [IndexType.toFin_fromFin] at h
     rw [← atLayout_toPairs, ← h]
 
@@ -549,9 +553,9 @@ theorem csumR_eq_spec {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n
   refine Cx.Lemmas.toPair_injective (R := R) ?_
   rw [Cx.Lemmas.toPair_ofPair]
   refine (ElemKernel.Lemmas.getElem_runArr csumK _ _ (Fin 1) (0 : Fin 1)).trans ?_
-  refine (Cx.Lemmas.csumK_evalAt shape.numel _ _ _).trans ?_
-  refine Cx.Lemmas.sumN_eq_toPair_foldl shape.numel _ _ fun k hk => ?_
-  have h := Cx.Lemmas.read_gather (Cx.toPairs (R := R) xs) xmap (IndexType.fromFin (I := FinHTuple shape) ⟨k, hk⟩)
+  refine (Cx.Internal.csumK_evalAt shape.numel _ _ _).trans ?_
+  refine Cx.Internal.sumN_eq_toPair_foldl shape.numel _ _ fun k hk => ?_
+  have h := Cx.Internal.read_gather (Cx.toPairs (R := R) xs) xmap (IndexType.fromFin (I := FinHTuple shape) ⟨k, hk⟩)
   rw [IndexType.toFin_fromFin] at h
   rw [← atLayout_toPairs, ← h]
 
@@ -578,7 +582,7 @@ theorem cgemvEntry_eq_sum {an xn : Nat} (conjA : Bool) (alpha : ℂ) (A : Tensor
     cgemvEntry conjA alpha A amap x xmap i
       = alpha * ∑ j : FinHTuple cols, starIf conjA (A.atLayout amap (i.prod j)) * x.atLayout xmap j := by
   unfold cgemvEntry
-  rw [Cx.Lemmas.foldl_add_eq_sum]
+  rw [Cx.Internal.foldl_add_eq_sum]
   exact congrArg (alpha * ·) (IndexType.sum_fromFin (I := FinHTuple cols)
     fun j => starIf conjA (A.atLayout amap (i.prod j)) * x.atLayout xmap j)
 
@@ -626,7 +630,7 @@ theorem cgemmEntry_eq_sum {an bn : Nat} (conjA conjB : Bool) (alpha : ℂ) (A : 
       = alpha * ∑ k : FinHTuple ks, starIf conjA (A.atLayout amap (b.prod (i.prod k)))
           * starIf conjB (B.atLayout bmap (b.prod (k.prod j))) := by
   unfold cgemmEntry
-  rw [Cx.Lemmas.foldl_add_eq_sum]
+  rw [Cx.Internal.foldl_add_eq_sum]
   exact congrArg (alpha * ·) (IndexType.sum_fromFin (I := FinHTuple ks)
     fun k => starIf conjA (A.atLayout amap (b.prod (i.prod k))) * starIf conjB (B.atLayout bmap (b.prod (k.prod j))))
 
@@ -694,7 +698,7 @@ theorem cdotR_eq_tensorDot {n m : Nat} (xs : Tensor ℂ (Fin n)) (xmap : Layout 
     cdotR xs xmap ys ymap = TensorRingOps.tensorDot (Ks := Ks) xs xmap ys ymap := by
   rw [cdotR_eq_spec, TensorRingOps.tensorDot_eq_sum]
   unfold cdotSpec
-  rw [Cx.Lemmas.foldl_add_eq_sum]
+  rw [Cx.Internal.foldl_add_eq_sum]
   exact IndexType.sum_fromFin (I := FinHTuple shape) fun t => star (xs.atLayout xmap t) * ys.atLayout ymap t
 
 /-- **Over `ℂ`, `csumR` is NumLean's `tensorSum`**, for a layout of any shape. -/
@@ -702,13 +706,13 @@ theorem csumR_eq_tensorSum {n : Nat} (xs : Tensor ℂ (Fin n)) (xmap : Layout sh
     csumR xs xmap = TensorRingOps.tensorSum (Ks := Ks) xs xmap := by
   rw [csumR_eq_spec, TensorRingOps.tensorSum_eq_sum]
   unfold csumSpec
-  rw [Cx.Lemmas.foldl_add_eq_sum]
+  rw [Cx.Internal.foldl_add_eq_sum]
   exact IndexType.sum_fromFin (I := FinHTuple shape) fun t => xs.atLayout xmap t
 
 end Reduce
 
 end Exact
 
-end Ops.Lemmas
+end Ops.Internal
 
 end NumLean.KernelLang

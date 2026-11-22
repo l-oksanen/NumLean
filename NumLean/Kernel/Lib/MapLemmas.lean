@@ -14,8 +14,6 @@ proved in `Lib/Internal/Map.lean`:
 * `evalAt_elemKernel`: **the element of the work item `g` of `k.elemKernel`** with the parameters
   `k.kernelParams params` is `k.eval` of the entries `g` of the input buffers;
 * `elemKernel_inPlace`: a launch of `k.elemKernel` may store into any of its input buffers (`Kernel.InPlace`).
-
-`Env.Lemmas.get_reals` (namespace `KernelLang`): the value of a real parameter.
 -/
 
 @[expose] public section

@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Kernel.Ring.Internal.ReduceBound
-public import NumLean.Kernel.Lib.ReduceRealLemmas
-public import NumLean.Kernel.Lib.ReduceRunLemmas
+public import NumLean.Kernel.Lib.Reduce.RealLemmas
+public import NumLean.Kernel.Lib.Reduce.RunLemmas
 public import NumLean.Rounding.FusedLemmas
 
 /-!
@@ -214,7 +214,7 @@ theorem groups_bound (h0 : AddZeroExact R) (hP : AddClosed (unitRoundoff R) P) {
     have h1 : (g.val + 1) * 2 ^ 8 ≤ G * 2 ^ 8 := Nat.mul_le_mul_right _ (by omega)
     omega
   -- the second launch: one group over the values of the groups
-  rw [Lemmas.getElem_sumPartials 1 part zero1 0] at hfin ⊢
+  rw [Reduce.Lemmas.getElem_sumPartials 1 part zero1 0] at hfin ⊢
   have e1 : (((1 * 2 ^ 8 : ℕ)) : Int) = ((2 ^ 8 : ℕ) : Int) := by norm_num
   have e2 : ∀ v : ℕ, (((0 : Fin 1).val : Int)) * 2 ^ 8 + (v : Int) = (v : Int) := fun v => by simp
   simp only [e1, e2] at hfin ⊢

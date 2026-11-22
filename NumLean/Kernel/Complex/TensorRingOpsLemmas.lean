@@ -44,7 +44,7 @@ with the statement of the field of the class:
 | the five updates | from the exact-order structure (`lawfulRoundingComplexTensorRingOps_exact`): the same operations | `caxpyR`, `cscalR`, `cmulR`, `caxpySelfR`, `cgerR` |
 
 `csumL_error_le` and `cdotL_error_le` hold for every number of groups `G > 0`. Behind them: every part of a lane
-and of the tree is a real padded reduction (`Cx.Lemmas.re_tree`, `im_tree`), the invariants `Reduce.Internal.SumBound` and
+and of the tree is a real padded reduction (`Cx.Internal.re_tree`, `im_tree`), the invariants `Reduce.Internal.SumBound` and
 `Cx.ProdBound` are kept by additions, and the norm follows from the two parts (`Complex/Internal/LanesBound.lean`).
 
 ## The structure by lanes: the exact model

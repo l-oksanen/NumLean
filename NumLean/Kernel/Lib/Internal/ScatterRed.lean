@@ -28,18 +28,18 @@ open NumLean.Tensor
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
 /-- A work item of `scatterRedN` has one slot. -/
-theorem Update.Lemmas.scatterRedN_countAt (p : Nat) (f : Nat → Int) (y x : BufView R .real) (n : Grid) (i : Nat) :
+theorem Update.Internal.scatterRedN_countAt (p : Nat) (f : Nat → Int) (y x : BufView R .real) (n : Grid) (i : Nat) :
     (scatterRedN p).countAt (R := R) (Env.ints f (2 * p + 4)) (y, (x, ())) n i = 1 := rfl
 
 /-- The destination of a work item of `scatterRedN`: its position in the layout of the destination. -/
-theorem Update.Lemmas.scatterRedN_destAt (p : Nat) (f : Nat → Int) (y x : BufView R .real) (n : Grid) (i s : Nat) :
+theorem Update.Internal.scatterRedN_destAt (p : Nat) (f : Nat → Int) (y x : BufView R .real) (n : Grid) (i s : Nat) :
     (scatterRedN p).destAt (R := R) (Env.ints f (2 * p + 4)) (y, (x, ())) n i s = Update.posN f p 0 n i :=
   Expr.Lemmas.eval_layoutPos _ _ p _ _ _ _ f fun k hk => Env.Lemmas.get_ints _ k hk f
 
 /-- **What a work item of `scatterRedN` stores**: the entry of the destination at its position, then
 `+ src[spos + t * sred]` for `t = 0, 1, …, T - 1`, in this order, in every model (`T` is the parameter `2 p + 2`,
 `sred` the parameter `2 p + 3`). -/
-theorem Update.Lemmas.scatterRedN_valAt (p : Nat) (f : Nat → Int) (y x : BufView R .real) (n : Grid) (i s : Nat) :
+theorem Update.Internal.scatterRedN_valAt (p : Nat) (f : Nat → Int) (y x : BufView R .real) (n : Grid) (i s : Nat) :
     (scatterRedN p).valAt (R := R) (Env.ints f (2 * p + 4)) (y, (x, ())) n i s
       = forLoop 0 (f (2 * p + 2)).toNat (fun t acc => acc + x.read (Update.posN f p (p + 1) n i + t * f (2 * p + 3)))
           (y.read (Update.posN f p 0 n i)) := by
@@ -60,7 +60,7 @@ theorem Update.Lemmas.scatterRedN_valAt (p : Nat) (f : Nat → Int) (y x : BufVi
 
 /-- **`scatterRedN` is independent** when different work items have different positions in the layout of the
 destination. -/
-theorem Update.Lemmas.scatterRedN_independent (p : Nat) (f : Nat → Int) (y x : BufView R .real) (n : Grid) (m : Nat)
+theorem Update.Internal.scatterRedN_independent (p : Nat) (f : Nat → Int) (y x : BufView R .real) (n : Grid) (m : Nat)
     (hinj : ∀ i i' : Nat, i < n.n → i' < n.n → Update.posN f p 0 n i = Update.posN f p 0 n i' → i = i') :
     (scatterRedN p).Independent (R := R) (Env.ints f (2 * p + 4)) (y, (x, ())) n m := by
   refine StoreKernel.Lemmas.independent_of_inj _ _ _ _ _ fun i s i' s' hi hs hi' hs' _ he => ?_
@@ -70,7 +70,7 @@ theorem Update.Lemmas.scatterRedN_independent (p : Nat) (f : Nat → Int) (y x :
 
 /-- **`scatterRedN` may store into the destination it reads**: a work item loads the destination only at its own
 position. -/
-theorem Update.Lemmas.scatterRedN_inPlace (p : Nat) (f : Nat → Int) (y x : BufView R .real) (n : Grid) (m : Nat) :
+theorem Update.Internal.scatterRedN_inPlace (p : Nat) (f : Nat → Int) (y x : BufView R .real) (n : Grid) (m : Nat) :
     (scatterRedN p).InPlace (R := R) (Env.ints f (2 * p + 4)) (y, (x, ())) n m 0 := by
   refine StoreKernel.Lemmas.inPlace_of_own _ _ _ _ _ _ (fun c => ?_) (fun _ => trivial) (fun c => ?_) (fun c => ?_)
   · trivial

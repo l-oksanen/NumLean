@@ -37,7 +37,7 @@ namespace NumLean.Tests.KernelLang.MachineInBoundsOps
 
 open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.Ops NumLean.Tests.KernelLang.MachineUtil
 
-/-- The test of the launch of `sumPartials G x zero` (`Lib/ReduceRun.lean`). -/
+/-- The test of the launch of `sumPartials G x zero` (`Lib/Reduce/Run.lean`). -/
 def sumPartialsOK (G : Nat) {n : Nat} (x : Float32^[n]) : Bool :=
   sumLanes8.launchInBounds ((n : Int), (((G * 2 ^ 8 : Nat) : Int), ())) (AnyBuf.ofTensor x, ()) [G] [G] true
 

@@ -4,18 +4,18 @@ public import Tests.Kernel.Machine.Util
 public meta import Tests.Kernel.Machine.Util
 public import NumLean.Kernel.Machine.BoundLemmas
 public meta import NumLean.Kernel.Machine.BoundLemmas
-public import NumLean.Kernel.Lib.Gemm
-public meta import NumLean.Kernel.Lib.Gemm
-public import NumLean.Kernel.Lib.GemmBatch
-public meta import NumLean.Kernel.Lib.GemmBatch
+public import NumLean.Kernel.Lib.Gemm.Tiled
+public meta import NumLean.Kernel.Lib.Gemm.Tiled
+public import NumLean.Kernel.Lib.Gemm.Entry
+public meta import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Lib.Gather
 public meta import NumLean.Kernel.Lib.Gather
 public import NumLean.Kernel.Lib.Update.Layout
 public meta import NumLean.Kernel.Lib.Update.Layout
 public import NumLean.Kernel.Lib.Reduce
 public meta import NumLean.Kernel.Lib.Reduce
-public import NumLean.Kernel.Lib.ReduceN
-public meta import NumLean.Kernel.Lib.ReduceN
+public import NumLean.Kernel.Lib.Reduce.Lanes
+public meta import NumLean.Kernel.Lib.Reduce.Lanes
 public import NumLean.Kernel.Lib.Update
 public meta import NumLean.Kernel.Lib.Update
 public import Tests.Kernel.Lib.Examples.Blas

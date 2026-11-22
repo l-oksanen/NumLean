@@ -1,9 +1,9 @@
 module
 
 public import NumLean.Kernel.IR.Axes
-public import NumLean.Kernel.Lib.ReduceChunkLemmas
-public import NumLean.Kernel.Lib.ReduceNLemmas
-public import NumLean.Kernel.Lib.ReduceRun
+public import NumLean.Kernel.Lib.Reduce.ChunkLemmas
+public import NumLean.Kernel.Lib.Reduce.LanesLemmas
+public import NumLean.Kernel.Lib.Reduce.Run
 public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Run.Tensor
@@ -19,7 +19,7 @@ the last bits; both have the rounding bounds of the class, `Ring/RoundingLemmas.
 | operation | strategy | who runs it |
 |---|---|---|
 | `sumByLanes G`, `dotByLanes G` | `G` groups of `256` lanes that walk the array with a large stride (`sumLanesN8`, `dotLanesN8`), their halving trees, then the sum of the `G` partial sums by one group (`sumPartialsNew`); **for one group that launch alone** | a device (`tensorRingOpsOfKernels`) |
-| `sumByChunks`, `dotByChunks` | one group of `16` lanes over consecutive entries (`sumChunkN4`, `dotChunkN4`, `Lib/ReduceChunk.lean`), one loop over the memory, and their halving tree | the host (`Host.tensorRingOpsModel`, compiled in `Host/ReduceFast.lean`) |
+| `sumByChunks`, `dotByChunks` | one group of `16` lanes over consecutive entries (`sumChunkN4`, `dotChunkN4`, `Lib/Reduce/Chunk.lean`), one loop over the memory, and their halving tree | the host (`Host.tensorRingOpsModel`, compiled in `Host/ReduceFast.lean`) |
 
 ```
    G = 1     x ──[ sumLanesN8, 1 group ]──▶ result                       one launch

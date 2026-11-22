@@ -1,7 +1,6 @@
 module
 
 public import NumLean.Tensor.BasicLemmas
-public import NumLean.Tensor.BasicLemmas
 public import NumLean.Interface.Spec.TensorAlgebraFoldl
 
 /-!

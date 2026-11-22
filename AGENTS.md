@@ -98,7 +98,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Kernel/Complex.lean`: Complex: complex scalars as `real[2]` in kernels
   - `Kernel/Host.lean`: Host: kernels compiled to C on the host, and the instances of the float scalars
   - `Kernel/IR.lean`: IR: the kernel language and its semantics
-  - `Kernel/Lib.lean`: Lib: functions to call from kernels
+  - `Kernel/Lib.lean`: Lib: kernels and the functions to call from kernels
   - `Kernel/Machine.lean`: Machine: a kernel on machine integers
   - `Kernel/MapExpr.lean`: Map expressions: the tree of an element-wise map
   - `Kernel/Notation.lean`: Notation: `kernel%` and `kernel_fn`
@@ -197,31 +197,31 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/IR/Subst.lean`: Substitution: placing a tree in another signature, among other locals, at another item
     - `Kernel/IR/WP.lean`: Hoare triples about statements, for Lean's `vcgen`
     - `Kernel/IR/Internal/`: tier 3, 7 files
-  - `Kernel/Lib/`: Lib: functions to call from kernels
-    - `Kernel/Lib/Fma.lean`: Fused multiply-add
+  - `Kernel/Lib/`: Lib: kernels and the functions to call from kernels
     - `Kernel/Lib/Gather.lean`: Gathering the entries of a layout
-    - `Kernel/Lib/Gemm.lean`: The matrix product as a work-group program
-    - `Kernel/Lib/GemmBatch.lean`: The batched matrix product, entry by entry
-    - `Kernel/Lib/GemmRegB.lean`: The register-blocked matrix product of a batch, with `alpha` in the kernel
-    - `Kernel/Lib/GemmTile.lean`: The matrix product for a CPU: a tile of the result per work item
-    - `Kernel/Lib/GemmTileRun.lean`: The matrix product by tiles stored into the product: the launch
-    - `Kernel/Lib/GemvLanesA.lean`: The matrix-vector product as lanes, with the vector through its layout and the scaling in the kernel
-    - `Kernel/Lib/GemvMat.lean`: The rows of a matrix-vector product for a matrix through any layout, in the order of the host
-    - `Kernel/Lib/GemvMatSet.lean`: `alpha * A x` of a matrix through any layout, stored through a layout: one launch
+    - `Kernel/Lib/Gemm.lean`: The matrix product: the specification side
     - `Kernel/Lib/GerRows.lean`: The rank-one update of a matrix, one work item per row or per column
     - `Kernel/Lib/IVec.lean`: Small arrays of integers: `int[n]`
-    - `Kernel/Lib/LinAlg.lean`: The library of kernel functions
+    - `Kernel/Lib/LinAlg.lean`: LinAlg: linear algebra to call from kernels
     - `Kernel/Lib/Map.lean`: The kernel of an element-wise map (`MapExpr.toKernel`)
-    - `Kernel/Lib/Reduce.lean`: Reductions: the sum as a fixed tree
-    - `Kernel/Lib/ReduceChunk.lean`: Reductions for the host: the lanes over contiguous memory
-    - `Kernel/Lib/ReduceN.lean`: The sum through a layout of any rank
-    - `Kernel/Lib/ReduceRun.lean`: The sum on tensors: the partial sums of the lanes
+    - `Kernel/Lib/Prim.lean`: Primitives: the fused multiply-add and the hyperbolic tangent
+    - `Kernel/Lib/Reduce.lean`: Reductions: the sum as a fixed tree, and lane programs
     - `Kernel/Lib/ScatterRed.lean`: The ordered scatter-add of one destination per work item
-    - `Kernel/Lib/Tanh.lean`: The hyperbolic tangent
     - `Kernel/Lib/UInt.lean`: Unsigned integers with modular arithmetic: `u32` and `u64`
     - `Kernel/Lib/Update.lean`: Updates in place through strided layouts
-    - `Kernel/Lib/Internal/`: tier 3, 21 files
+    - `Kernel/Lib/Gemm/`: The matrix product: the specification side
+      - `Kernel/Lib/Gemm/Entry.lean`: The matrix product entry by entry, and the launches on flat matrices
+      - `Kernel/Lib/Gemm/RegB.lean`: The register-blocked matrix product of a batch, with `alpha` in the kernel
+      - `Kernel/Lib/Gemm/TileC.lean`: The matrix product on the host: a tile of the product per work item
+      - `Kernel/Lib/Gemm/Tiled.lean`: The matrix product as a work-group program
+    - `Kernel/Lib/Internal/`: tier 3, 16 files
+      - `Kernel/Lib/Internal/Gemm/`: The matrix product, the specification side: the proofs
+      - `Kernel/Lib/Internal/Reduce/`: Reductions: the proofs of the halving tree and of the lane programs
       - `Kernel/Lib/Internal/Update/`: The updates in place: what they store, independence, and that they may store into what they read
+    - `Kernel/Lib/Reduce/`: Reductions: the sum as a fixed tree, and lane programs
+      - `Kernel/Lib/Reduce/Chunk.lean`: Reductions on the host: the lanes over consecutive memory
+      - `Kernel/Lib/Reduce/Lanes.lean`: Reductions on a device: lanes through layouts of any rank
+      - `Kernel/Lib/Reduce/Run.lean`: The sum on tensors: the partial sums of the lanes
     - `Kernel/Lib/Update/`: Updates in place through strided layouts
       - `Kernel/Lib/Update/Layout.lean`: Updates in place through layouts of any rank
   - `Kernel/Machine/`: Machine: a kernel on machine integers

@@ -15,8 +15,8 @@ public import Tests.Kernel.Host.Util
   * the matrix row-major, column-major (the transposed layout), and a strided sub-matrix of a larger matrix (the
     rows from `1` by `2`, the columns from `2` by `3`) stored row-major and column-major;
   * `x` row-major, contiguous from an offset, and strided; `y` row-major and strided;
-* the launch of `gemvMatChunk4` and of `gemvMatChunk4N` (the same kernel compiled without the build for
-  AVX-512), and of `gemvMatSet4` and `gemvMatSet4N` (which store `alpha * row` through the layout of `y`, into
+* the launch of `gemvMatChunk4` and of `gemvMatChunk4Narrow` (the same kernel compiled without the build for
+  AVX-512), and of `gemvMatSet4` and `gemvMatSet4Narrow` (which store `alpha * row` through the layout of `y`, into
   `y`), by **every compiled code that is valid for it** against the reference semantics
   (`check` of `Tests/Kernel/Host/Util.lean`): with 32-bit and with 64-bit integers, with and without the bounds
   tests; the test of a launch over at least one entry must choose the code without bounds tests;
@@ -61,7 +61,7 @@ def matOne (T : Tally) (X : PrecOps R) (M : Host.MatCodes R) (L : Host.LibCodes 
       (Layout.leafStride xmap)) 5)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero true
     (expect := if I = 0 ∨ K = 0 then none else some .i32In)
-  check T X s!"gemvMatChunk4N {name}" M.gemvMatChunk4N
+  check T X s!"gemvMatChunk4Narrow {name}" M.gemvMatChunk4Narrow
     ((K : Int), Env.ints (Ops.matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap)
       (Layout.leafStride xmap)) 5)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero true
@@ -72,7 +72,7 @@ def matOne (T : Tally) (X : PrecOps R) (M : Host.MatCodes R) (L : Host.LibCodes 
       (Layout.offZ xmap) (Layout.leafStride xmap)) (Layout.offZ ymap) (Layout.leafStride ymap) alpha)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y true
     (expect := if I = 0 ∨ K = 0 then none else some .i32In)
-  check T X s!"gemvMatSet4N {name}" M.gemvMatSet4N
+  check T X s!"gemvMatSet4Narrow {name}" M.gemvMatSet4Narrow
     (Reduce.paramsS (K : Int) (Ops.matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
       (Layout.offZ xmap) (Layout.leafStride xmap)) (Layout.offZ ymap) (Layout.leafStride ymap) alpha)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y true

@@ -1,9 +1,11 @@
 module
 
-public import NumLean.Kernel.Lib.GemmTileLemmas
-public meta import NumLean.Kernel.Lib.GemmTileLemmas
-public import NumLean.Kernel.Lib.GemmTileRun
-public meta import NumLean.Kernel.Lib.GemmTileRun
+public import NumLean.Kernel.Lib.Gemm.EntryLemmas
+public meta import NumLean.Kernel.Lib.Gemm.EntryLemmas
+public import NumLean.Kernel.Lib.Gemm.Entry
+public import NumLean.Kernel.Host.Lib.GemmTile
+public meta import NumLean.Kernel.Host.Lib.GemmTile
+public meta import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Machine.Bound
 public meta import NumLean.Kernel.Machine.Bound
 public import NumLean.Kernel.Machine.InBounds
@@ -16,8 +18,9 @@ public meta import NumLean.Scalar.Float64
 /-!
 # The matrix product by tiles: the integers and the bounds of real launches, and its entries
 
-By evaluation (`#guard`), on the kernels of `NumLean/Kernel/Lib/GemmTile.lean` and on the launches that
-`Gemm.tiledC` and `Gemm.entries` perform, written as these definitions write them:
+By evaluation (`#guard`), on the kernels of `NumLean/Kernel/Lib/Gemm/TileC.lean`, `NumLean/Kernel/Lib/Gemm/Entry.lean`
+(the tiles the host compiles: `NumLean/Kernel/Host/Lib/GemmTile.lean`) and on the launches that `Gemm.tiledC` and
+`Gemm.entries` perform, written as these definitions write them:
 
 * **`Kernel.bound`** exists for every compiled kernel, and **`Kernel.launchWidth`** of real launches is 32 bits
   (64 bits for a `K` beyond 32 bits);
@@ -30,7 +33,7 @@ By evaluation (`#guard`), on the kernels of `NumLean/Kernel/Lib/GemmTile.lean` a
   integers at `Float64`, are the sums of the products, entry by entry.
 
 That the entries are the fused fold in every model are the theorems `Gemm.Lemmas.getElem_tiledC` and
-`Gemm.Lemmas.getElem_entries` (`NumLean/Kernel/Lib/GemmTileLemmas.lean`); the compiled code is tested in
+`Gemm.Lemmas.getElem_entries` (`NumLean/Kernel/Lib/Gemm/EntryLemmas.lean`); the compiled code is tested in
 `Tests/Kernel/Host/GemmTile.lean`.
 -/
 

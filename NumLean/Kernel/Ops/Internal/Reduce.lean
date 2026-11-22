@@ -1,10 +1,10 @@
 module
 
 public import NumLean.Kernel.Lib.ReduceLemmas
-public import NumLean.Kernel.Lib.ReduceNLemmas
-public import NumLean.Kernel.Lib.ReduceRealLemmas
-public import NumLean.Kernel.Lib.ReduceRunLemmas
-public import NumLean.Kernel.Lib.ReduceChunkLemmas
+public import NumLean.Kernel.Lib.Reduce.LanesLemmas
+public import NumLean.Kernel.Lib.Reduce.RealLemmas
+public import NumLean.Kernel.Lib.Reduce.RunLemmas
+public import NumLean.Kernel.Lib.Reduce.ChunkLemmas
 public import NumLean.Kernel.Ops.Reduce
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.LayoutLemmas
@@ -112,7 +112,7 @@ theorem sumRef_eq_tensorSum {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [
     (G : Nat) (hG : 0 < G) {n : Nat} (xs : ℝ^[n]) (xmap : Layout shape h(n)) (zero : ℝ^[G]) (zero1 : ℝ^[1]) :
     (sumRef G xs xmap zero zero1)[(0 : Fin 1)] = TensorRingOps.tensorSum (Ks := Rs) xs xmap := by
   unfold sumRef
-  rw [Lemmas.sumPartials_one']
+  rw [Reduce.Lemmas.sumPartials_one']
   simp only [getElem_sumPartialsRef]
   rw [← Finset.sum_range (fun g => Reduce.tree 8 (fun v => Reduce.laneSumF (AnyBuf.ofTensor xs).view
       (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length)) (shape.numel : Int)
@@ -187,7 +187,7 @@ theorem dotRef_eq_tensorDot {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [
     (ymap : Layout shape h(m)) (zero : ℝ^[G]) (zero1 : ℝ^[1]) :
     (dotRef G xs xmap ys ymap zero zero1)[(0 : Fin 1)] = TensorRingOps.tensorDot (Ks := Rs) xs xmap ys ymap := by
   unfold dotRef
-  rw [Lemmas.sumPartials_one']
+  rw [Reduce.Lemmas.sumPartials_one']
   simp only [getElem_dotPartialsRef]
   rw [← Finset.sum_range (fun g => Reduce.tree 8 (fun v => Reduce.laneDotF (AnyBuf.ofTensor xs).view
       (AnyBuf.ofTensor ys).view
@@ -289,7 +289,7 @@ theorem sumByLanes_eq_sumRef (G : Nat) (hG : G ≠ 1) {n : Nat} (xs : R^[n]) (xm
     (zero1 : R^[1]) : sumByLanes G xs xmap = sumRef G xs xmap zero zero1 := by
   unfold sumByLanes sumRef
   simp only [hG, ↓reduceIte]
-  rw [sumPartialsByLanes_eq G xs xmap zero, KernelLang.Lemmas.sumPartials_eq_new]
+  rw [sumPartialsByLanes_eq G xs xmap zero, KernelLang.Reduce.Lemmas.sumPartials_eq_new]
 
 /-- **`dotByLanes` with one group is the first launch of `dotRef`** with one group, for any tensor of zeros. -/
 theorem dotByLanes_one {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m))
@@ -304,7 +304,7 @@ theorem dotByLanes_eq_dotRef (G : Nat) (hG : G ≠ 1) {n m : Nat} (xs : R^[n]) (
     dotByLanes G xs xmap ys ymap = dotRef G xs xmap ys ymap zero zero1 := by
   unfold dotByLanes dotRef
   simp only [hG, ↓reduceIte]
-  rw [dotPartialsByLanes_eq G xs xmap ys ymap zero, KernelLang.Lemmas.sumPartials_eq_new]
+  rw [dotPartialsByLanes_eq G xs xmap ys ymap zero, KernelLang.Reduce.Lemmas.sumPartials_eq_new]
 
 /-- **The value of the one group of the sum, in every model**: the halving tree over the `2 ^ 8` lanes
 `v, v + 2 ^ 8, …` of all the entries. -/

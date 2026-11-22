@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Complex.Fn
 public import NumLean.Kernel.Complex.Lib.Dense
-public import NumLean.Kernel.Lib.GemmTile
+public import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.Run.ElemKernel
 
@@ -26,7 +26,7 @@ faster (`Tests/Kernel/Host/ComplexBench.lean`).
 * `cgemmStrip conjA conjB tn : ElemKernel (.mat tn 2)`: the strip `gx` of the row `r` of a batch of products,
   for row-major operands `nb x I x K` and `nb x K x J` and a launch over `[nb * I, ⌈J / tn⌉]`: the `tn` entries
   from the column `min (gx tn) (J - tn)` (the last strip is moved inward and overlaps the one before it, as the
-  tiles of `gemmTileC`, `Lib/GemmTile.lean`: for `J ≥ tn` every load is inside its buffer). The element of the
+  tiles of `gemmTileC`, `Lib/Gemm/TileC.lean`: for `J ≥ tn` every load is inside its buffer). The element of the
   work item is the `tn` pairs. The conjugation flags are Lean booleans (four kernels: `cgemmStrip.nn`, `cn`,
   `nc`, `cc`);
 * `cuntile tn : ElemKernel (.vec 2)`: the entry `(r, j)` of the row-major product read from the strips, times

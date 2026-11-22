@@ -1,22 +1,34 @@
 module
 
-public import NumLean.Kernel.Lib.Fma
+public import NumLean.Kernel.Lib.Prim
 public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.IR.Prog
 public import NumLean.Kernel.IR.Steps
 
 /-!
-# Reductions: the sum as a fixed tree
+# Reductions: the sum as a fixed tree, and lane programs
 
 `P = G L` **lanes**: `G` work-groups of `L = 2 ^ lg` work items. The lane `p = g L + v` adds the entries
 `p, p + P, p + 2 P, …` below `n` in this order, from `0` (in every step all lanes read one contiguous block of `P`
 entries). The `L` lane sums of a group go to shared memory and are added by the halving tree: for
 `s = L / 2, …, 1` the lane `v < s` adds the sum of the lane `v + s` to its own; the group stores the sum of the
-lane `0` at `part[g]`.
+lane `0` at `part[g]`. What is added to what is fixed by `n`, `G` and `L`, so the result does not depend on the
+device.
 
-`sumLanes lg`: the entries are `x[i]`. A sum is two launches: the lanes over `G` groups, then `sumLanes` over one
-group on the `G` partial sums. (The lanes through layouts, of the sums and of the dot products, are the kernels of
-`Lib/ReduceN.lean`.) What is added to what is fixed by `n`, `G` and `L`, so the result does not depend on the device.
+* `sumLanes lg`: the entries are `x[i]`. A sum is two launches: the lanes over `G` groups, then `sumLanes` over one
+  group on the `G` partial sums (`Lib/Reduce/Run.lean`);
+* `Reduce.levelRead`, `Reduce.levelStore`, `Reduce.levels`: the halving tree as steps of a program;
+* **lane programs** (`Reduce.sigU`, `Reduce.lanesStepU`, `Reduce.lanesStepF`, `Reduce.lanesBodyF`): a first step in
+  which every lane runs a loop of updates and stores its value to the shared array, the halving tree, and a last
+  step in which the lane `0` stores an expression of the value of the group. `Reduce.lanesStepV` and
+  `Reduce.lanesBody` are the case that stores the value itself; `Reduce.psC N`: a count, then `N` integers;
+* the specification side: `Reduce.tree` (the halving tree), `Reduce.laneCount`, and the lane values
+  `Reduce.laneSumF`, `Reduce.laneDotF`, `Reduce.rowLaneX` (`Reduce.laneSum` and `Reduce.rowLane` are their cases
+  with the identity for a layout).
+
+The kernels built from these programs: the lanes through layouts on a device (`Lib/Reduce/Lanes.lean`), the
+lanes over consecutive memory on the host (`Lib/Reduce/Chunk.lean`). The theorems are in `Lib/ReduceLemmas.lean`,
+in the namespace `Reduce.Lemmas`; over `ℝ` in `Lib/Reduce/RealLemmas.lean`.
 -/
 
 @[expose] public section
@@ -84,17 +96,90 @@ def laneCount (n P p : Int) : Nat := ((n - p + P - 1).tdiv P).toNat
 
 variable {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
-/-- The sum of the lane `p`: the entries `x[p], x[p + P], …` added in this order, from `0`. -/
-def laneSum (x : BufView R .real) (n P p : Int) : R :=
-  forLoop 0 (laneCount n P p) (fun i acc => acc + x.read (p + i * P)) 0
+/-! ### Lane programs
+
+The private variables of a work item are `(acc, p, v)`: its value, its lane `p = g L + v`, its index `v` in the
+group. -/
+
+/-- The signature of a lane program with the parameters `ps` and the input buffers `bs`. -/
+@[reducible] def sigU (ps bs : List Ty) : Sig := { params := ps, bufs := bs, outs := [.real] }
+
+/-- **The first step of a general lane program**: the lane `v` of the group runs `cnt` iterations of
+`acc := upd`, from `0`, and stores the result at `buf[v]`. `cnt` sees the locals `(acc, p, v)` (with
+`p = g L + v`, `g` the index of the group) and `upd` sees `(j, acc, p, v)`: which entries a lane adds, and how, is
+theirs. -/
+def lanesStepU (lg : Nat) (ps bs : List Ty)
+    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real) :
+    Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
+  (Stmt.assign (.there .here)
+      (.ibin .add (.ibin .mul (.gaxis 1 0) (.litInt (2 ^ lg))) (.var (.there (.there .here))))).seq
+    ((Stmt.assign .here (.litNat 0)).seq
+      ((Stmt.forRange (.litInt 0) cnt (Stmt.assign (.there .here) upd)).seq
+        (Stmt.store .here (.var (.there (.there .here))) (.var .here))))
+
+/-- The parameters of a kernel that counts entries (or columns): the count, then `N` integers. -/
+@[reducible] def psC (N : Nat) : List Ty := .int :: List.replicate N Ty.int
+
+/-- **The last step of a lane program that stores an expression of the value of the tree**: the lane `0` stores
+`fin` (which sees the locals `(acc, p, v)`, `acc` the value of the tree) at `part[g]`. -/
+def lanesStepF (ps bs : List Ty) (fin : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real) :
+    Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
+  Stmt.ite (.icmp .lt (.var (.there (.there .here))) (.litInt 1))
+    (Stmt.store (.there .here) (.gaxis 1 0) fin) Stmt.skip
+
+/-- **A general lane program with a last step of its own**: the first step `lanesStepU`, the halving tree, the
+store of `fin` of the value of the group (`lanesStepF`). -/
+def lanesBodyF (lg : Nat) (ps bs : List Ty)
+    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
+    (fin : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real) :
+    Prog (sigU ps bs) [Ty.real] 0 [.int] :=
+  Prog.letMut (Expr.zeroOf Ty.int) (Prog.letMut (Expr.zeroOf Ty.real)
+    ((Prog.step (lanesStepU lg ps bs cnt upd)).seq
+      ((levels lg).seq ((Prog.step (lanesStepF ps bs fin)).seq Prog.skip))))
+
+/-- The last step of a general lane program: the lane `0` stores the value of the group at `part[g]`
+(`lanesStepF` of the value). -/
+def lanesStepV (ps bs : List Ty) : Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
+  lanesStepF ps bs (.var .here)
+
+/-- **A general lane program**: the first step `lanesStepU`, the halving tree, the store of the group
+(`lanesBodyF` with the last step `lanesStepV`). -/
+def lanesBody (lg : Nat) (ps bs : List Ty)
+    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real) :
+    Prog (sigU ps bs) [Ty.real] 0 [.int] :=
+  lanesBodyF lg ps bs cnt upd (.var .here)
+
+/-! ### The values of the lanes -/
+
+/-- The sum of the lane `p` of the entries at the positions `F e` of `x`, for the row-major positions
+`e = p, p + P, …` below `n`: added in this order, from `0`. -/
+def laneSumF (x : BufView R .real) (F : Int → Int) (n P p : Int) : R :=
+  forLoop 0 (laneCount n P p) (fun i acc => acc + x.read (F (p + i * P))) 0
+
+/-- The dot product of the lane `p` of the entries of two layouts (at the positions `Fx e`, `Fy e` of `x`, `y`) for
+the row-major positions `e = p, p + P, …` below `n`: each product added by one fused multiply-add, from `0`. -/
+def laneDotF (x y : BufView R .real) (Fx Fy : Int → Int) (n P p : Int) : R :=
+  forLoop 0 (laneCount n P p) (fun i acc => ROps.fma (x.read (Fx (p + i * P))) (y.read (Fy (p + i * P))) acc) 0
+
+/-- The lane `v` of the row `row` of a matrix-vector product with `x` through a layout: the products
+`A[FA (row K + k)] * x[Fx k]` for the columns `k = v, v + L, …` below `K`, each added by one fused multiply-add,
+from `0`. -/
+def rowLaneX (A x : BufView R .real) (FA Fx : Int → Int) (K L row v : Int) : R :=
+  forLoop 0 (laneCount K L v)
+    (fun i acc => ROps.fma (A.read (FA (row * K + (v + i * L)))) (x.read (Fx (v + i * L))) acc) 0
+
+/-- The lane `v` of the row `row` of a matrix-vector product for a row-major `x`: the products
+`A[F (row K + k)] * x[k]` for the columns `k = v, v + L, …` below `K`, each added by one fused multiply-add, from
+`0` (`rowLaneX` with `x` read at `k`). -/
+def rowLane (A x : BufView R .real) (F : Int → Int) (K L row v : Int) : R := rowLaneX A x F id K L row v
+
+/-- The sum of the lane `p`: the entries `x[p], x[p + P], …` added in this order, from `0` (`laneSumF` with `x`
+read at the position itself). -/
+def laneSum (x : BufView R .real) (n P p : Int) : R := laneSumF x id n P p
 
 end Reduce
-
-/-- The body of `sumLanes`: the lane sums, the levels of the tree, the store of the group's sum. -/
-theorem sumLanes.body_eq' (lg : Nat) :
-    (sumLanes lg).body =
-      Prog.letMut (Expr.zeroOf Ty.int) (Prog.letMut (Expr.zeroOf Ty.real)
-        ((Prog.step (sumLanes.step0 lg)).seq
-          ((Reduce.levels lg).seq ((Prog.step (sumLanes.step1 lg)).seq Prog.skip)))) := rfl
 
 end NumLean.KernelLang

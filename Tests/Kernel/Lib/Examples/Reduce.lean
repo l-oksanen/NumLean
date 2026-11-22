@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Lib.Reduce
-public import NumLean.Kernel.Lib.Fma
+public import NumLean.Kernel.Lib.Prim
 public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.IR.Prog
 public import NumLean.Kernel.IR.Steps
@@ -14,7 +14,7 @@ fused multiply-add: the lane `p = g L + v` of `G` work-groups of `L = 2 ^ lg` wo
 `p, p + P, …` below `n`, the halving tree adds the lanes of a group, and the group stores its sum at `part[g]`.
 `dotLanes8` is `dotLanes 8`. The analyses of `Tests/Kernel/Machine/` take them as examples of a work-group program
 with two input buffers. The dot products of the library are the kernels through layouts of
-`NumLean/Kernel/Lib/ReduceN.lean`.
+`NumLean/Kernel/Lib/Reduce/Lanes.lean`.
 -/
 
 @[expose] public section

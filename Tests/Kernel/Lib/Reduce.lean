@@ -8,7 +8,7 @@ public meta import Tests.Kernel.Util
 /-!
 # The sum as a work-group program, on host tensors
 
-The two launches of a sum (`sumPartials G`, then `sumPartials 1` on the partial sums, `Lib/ReduceRun.lean`,
+The two launches of a sum (`sumPartials G`, then `sumPartials 1` on the partial sums, `Lib/Reduce/Run.lean`,
 through `Kernel.run` with the proof of independence of `Lib/ReduceLemmas.lean`) on host tensors (the interpreter)
 against the value the theorems state: the halving tree (`Reduce.tree`) over the lane sums (`Reduce.laneSum`),
 evaluated in plain Lean, bit for bit. For a length that is no multiple of the number of lanes, and for a length

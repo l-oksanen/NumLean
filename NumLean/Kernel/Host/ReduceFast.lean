@@ -9,7 +9,7 @@ public import NumLean.Kernel.Ops.Reduce
 The operations of `Ops/Reduce.lean` with every launch replaced by the compiled launch, as `Host/Ops.lean`
 does for the operations of `Ops/`.
 
-`Host.ChunkCodes R` is the compiled code of the three kernels of `Lib/ReduceChunk.lean` at the scalar `R`
+`Host.ChunkCodes R` is the compiled code of the three kernels of `Lib/Reduce/Chunk.lean` at the scalar `R`
 (`Host/Codes.lean`; `Host.chunkCodes32`, `Host.chunkCodes64` in `Host/Lib.lean` are the two values).
 
 | `Ops/` | compiled form |

@@ -24,7 +24,7 @@ destination it reads (`StoreKernel.InPlace`): a work item loads the destination 
 * `axpySelfN_…` (and `axpySelfN_srcPos`): `a * d[spos] + d[dpos]`, fused; in place when no source position of a
   work item is a destination position of a work item;
 * `gerN_…`: `(alpha * u[e / J]) * v[e % J] + A[apos]`, fused;
-* `Layout.Lemmas.posN_ints0`, `posN_ints0_inj`: with the integers of one layout (`Layout.ints0`) the position is
+* `Layout.Internal.posN_ints0`, `posN_ints0_inj`: with the integers of one layout (`Layout.ints0`) the position is
   the entry the layout sends the index to, so an injective layout gives the hypothesis of the independence.
 
 That the index expressions of the kernels over `r` axes (`IR/Axes.lean`) perform no load
@@ -44,7 +44,7 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 /-- **The position from a list of integer parameters**: when the parameters are a list in which the offset `off`
 and the strides `strs` of a layout start at the position `B`, the position of the work item is the offset plus
 `Axes.dot` of its indices with the strides. -/
-theorem Update.Lemmas.posN_getD (pre post : List Int) (off : Int) (strs : List Int) (n : Grid)
+theorem Update.Internal.posN_getD (pre post : List Int) (off : Int) (strs : List Int) (n : Grid)
     (hr : strs.length = n.dims.length) (i : Nat) :
     Update.posN (fun j => (pre ++ off :: strs ++ post).getD j 0) n.dims.length pre.length n i
       = off + Axes.dot (Axes.digits n.dims i) strs := by
@@ -63,12 +63,12 @@ theorem Update.Lemmas.posN_getD (pre post : List Int) (off : Int) (strs : List I
 omit [ROps R] [SmallTensorOps R Rt] in
 /-- **The position a store kernel computes with the integers of a layout** (`Layout.ints0`, `Layout.grid1`) for
 the work item `i`: the entry the layout sends the index `fromFin i` to. -/
-theorem Layout.Lemmas.posN_ints0 {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) (i : Nat)
+theorem Layout.Internal.posN_ints0 {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) (i : Nat)
     (hi : i < shape.numel) :
     Update.posN (Layout.ints0 l) (Layout.grid1 l).dims.length 0 (Layout.grid1 l) i
       = (((l.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar : Nat) : Int) := by
   rw [← Axes.Lemmas.layout_pos_fromFin]
-  have h := Update.Lemmas.posN_getD [] [] (Layout.offZ l) (Axes.strides (Layout.axes1 l) 0) (Layout.grid1 l)
+  have h := Update.Internal.posN_getD [] [] (Layout.offZ l) (Axes.strides (Layout.axes1 l) 0) (Layout.grid1 l)
     (by simp [Axes.strides, Layout.grid1, Layout.dims1]) i
   rw [List.append_nil] at h
   have hd := Axes.Lemmas.dot_normOf shape.toList [Layout.strsZ l] 0 (by simp) (Axes.Lemmas.length_strsZ l) i
@@ -77,7 +77,7 @@ theorem Layout.Lemmas.posN_ints0 {q : Rank} {shape : Shape q} {m : Nat} (l : Lay
 
 omit [ROps R] [SmallTensorOps R Rt] in
 /-- An injective layout sends different work items to different positions. -/
-theorem Layout.Lemmas.posN_ints0_inj {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m))
+theorem Layout.Internal.posN_ints0_inj {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m))
     (hl : l.Injective) :
     ∀ i i' : Nat, i < (Layout.grid1 l).n → i' < (Layout.grid1 l).n →
       Update.posN (Layout.ints0 l) (Layout.grid1 l).dims.length 0 (Layout.grid1 l) i
@@ -103,12 +103,12 @@ def updN.xAt (f : Nat → Int) (rowMajor : Bool) (r : Nat) (n : Grid) (i : Nat) 
   | false => Update.posN f r 0 n i
 
 /-- A work item of `updN` has one slot. -/
-theorem Update.Lemmas.updN_countAt {rm : Bool} (op : Update.Op) (r : Nat) (c : R) (f : Nat → Int)
+theorem Update.Internal.updN_countAt {rm : Bool} (op : Update.Op) (r : Nat) (c : R) (f : Nat → Int)
     (y x : BufView R .real) (n : Grid) (i : Nat) :
     (updN op r rm).countAt (R := R) (c, Env.ints f (updN.nInts rm r)) (y, (x, ())) n i = 1 := rfl
 
 /-- The destination of a work item of `updN`: its position in the layout of `y`. -/
-theorem Update.Lemmas.updN_destAt {rm : Bool} (op : Update.Op) (r : Nat) (c : R) (f : Nat → Int)
+theorem Update.Internal.updN_destAt {rm : Bool} (op : Update.Op) (r : Nat) (c : R) (f : Nat → Int)
     (y x : BufView R .real) (n : Grid) (i s : Nat) :
     (updN op r rm).destAt (R := R) (c, Env.ints f (updN.nInts rm r)) (y, (x, ())) n i s
       = Update.posN f r (updN.yB rm r) n i := by
@@ -119,7 +119,7 @@ theorem Update.Lemmas.updN_destAt {rm : Bool} (op : Update.Op) (r : Nat) (c : R)
 
 /-- **What a work item of `updN` stores**: the update of the entry at its destination from the entry of the operand
 it reads (`updN.xAt`), in every model. -/
-theorem Update.Lemmas.updN_valAt {rm : Bool} (op : Update.Op) (r : Nat) (c : R) (f : Nat → Int)
+theorem Update.Internal.updN_valAt {rm : Bool} (op : Update.Op) (r : Nat) (c : R) (f : Nat → Int)
     (y x : BufView R .real) (n : Grid) (i s : Nat) :
     (updN op r rm).valAt (R := R) (c, Env.ints f (updN.nInts rm r)) (y, (x, ())) n i s
       = op.eval c (y.read (Update.posN f r (updN.yB rm r) n i)) (x.read (updN.xAt f rm r n i)) := by
@@ -147,7 +147,7 @@ theorem Update.Lemmas.updN_valAt {rm : Bool} (op : Update.Op) (r : Nat) (c : R) 
     exact congrArg (fun p => ROps.fma c (y.read (Update.posN f r (updN.yB rm r) n i)) (x.read p)) hx
 
 /-- **`updN` is independent** when different work items have different positions in the layout of `y`. -/
-theorem Update.Lemmas.updN_independent {rm : Bool} (op : Update.Op) (r : Nat) (c : R) (f : Nat → Int)
+theorem Update.Internal.updN_independent {rm : Bool} (op : Update.Op) (r : Nat) (c : R) (f : Nat → Int)
     (y x : BufView R .real) (n : Grid) (m : Nat)
     (hinj : ∀ i i' : Nat, i < n.n → i' < n.n →
       Update.posN f r (updN.yB rm r) n i = Update.posN f r (updN.yB rm r) n i' → i = i') :
@@ -158,7 +158,7 @@ theorem Update.Lemmas.updN_independent {rm : Bool} (op : Update.Op) (r : Nat) (c
   exact ⟨hinj i i' hi hi' he, by omega⟩
 
 /-- **`updN` may store into the buffer `y` it reads**: a work item loads `y` only at its own destination. -/
-theorem Update.Lemmas.updN_inPlace {rm : Bool} (op : Update.Op) (r : Nat) (c : R) (f : Nat → Int)
+theorem Update.Internal.updN_inPlace {rm : Bool} (op : Update.Op) (r : Nat) (c : R) (f : Nat → Int)
     (y x : BufView R .real) (n : Grid) (m : Nat) :
     (updN op r rm).InPlace (R := R) (c, Env.ints f (updN.nInts rm r)) (y, (x, ())) n m 0 := by
   refine StoreKernel.Lemmas.inPlace_of_own _ _ _ _ _ _ (fun c => ?_) (fun _ => trivial) (fun c => ?_) (fun c => ?_)
@@ -190,16 +190,16 @@ theorem Update.Lemmas.updN_inPlace {rm : Bool} (op : Update.Op) (r : Nat) (c : R
 /-! ### `scalN` -/
 
 /-- A work item of `scalN` has one slot. -/
-theorem Update.Lemmas.scalN_countAt (r : Nat) (c : R) (f : Nat → Int) (y : BufView R .real) (n : Grid) (i : Nat) :
+theorem Update.Internal.scalN_countAt (r : Nat) (c : R) (f : Nat → Int) (y : BufView R .real) (n : Grid) (i : Nat) :
     (scalN r).countAt (R := R) (c, Env.ints f (r + 1)) (y, ()) n i = 1 := rfl
 
 /-- The destination of a work item of `scalN`: its position in the layout of `y`. -/
-theorem Update.Lemmas.scalN_destAt (r : Nat) (c : R) (f : Nat → Int) (y : BufView R .real) (n : Grid) (i s : Nat) :
+theorem Update.Internal.scalN_destAt (r : Nat) (c : R) (f : Nat → Int) (y : BufView R .real) (n : Grid) (i s : Nat) :
     (scalN r).destAt (R := R) (c, Env.ints f (r + 1)) (y, ()) n i s = Update.posN f r 0 n i :=
   Expr.Lemmas.eval_layoutPos _ _ r _ _ _ _ f fun k hk => Env.Lemmas.get_ints _ k hk f
 
 /-- **What a work item of `scalN` stores**: `c` times the entry at its destination. -/
-theorem Update.Lemmas.scalN_valAt (r : Nat) (c : R) (f : Nat → Int) (y : BufView R .real) (n : Grid) (i s : Nat) :
+theorem Update.Internal.scalN_valAt (r : Nat) (c : R) (f : Nat → Int) (y : BufView R .real) (n : Grid) (i s : Nat) :
     (scalN r).valAt (R := R) (c, Env.ints f (r + 1)) (y, ()) n i s = c * y.read (Update.posN f r 0 n i) := by
   have hd := scalN_destAt r c f y n i s
   unfold StoreKernel.destAt at hd
@@ -208,7 +208,7 @@ theorem Update.Lemmas.scalN_valAt (r : Nat) (c : R) (f : Nat → Int) (y : BufVi
   rfl
 
 /-- **`scalN` is independent** when different work items have different positions in the layout of `y`. -/
-theorem Update.Lemmas.scalN_independent (r : Nat) (c : R) (f : Nat → Int) (y : BufView R .real) (n : Grid) (m : Nat)
+theorem Update.Internal.scalN_independent (r : Nat) (c : R) (f : Nat → Int) (y : BufView R .real) (n : Grid) (m : Nat)
     (hinj : ∀ i i' : Nat, i < n.n → i' < n.n → Update.posN f r 0 n i = Update.posN f r 0 n i' → i = i') :
     (scalN r).Independent (R := R) (c, Env.ints f (r + 1)) (y, ()) n m := by
   refine StoreKernel.Lemmas.independent_of_inj _ _ _ _ _ fun i s i' s' hi hs hi' hs' _ he => ?_
@@ -217,7 +217,7 @@ theorem Update.Lemmas.scalN_independent (r : Nat) (c : R) (f : Nat → Int) (y :
   exact ⟨hinj i i' hi hi' he, by omega⟩
 
 /-- **`scalN` may store into the buffer `y` it reads**: a work item loads `y` only at its own destination. -/
-theorem Update.Lemmas.scalN_inPlace (r : Nat) (c : R) (f : Nat → Int) (y : BufView R .real) (n : Grid) (m : Nat) :
+theorem Update.Internal.scalN_inPlace (r : Nat) (c : R) (f : Nat → Int) (y : BufView R .real) (n : Grid) (m : Nat) :
     (scalN r).InPlace (R := R) (c, Env.ints f (r + 1)) (y, ()) n m 0 := by
   refine StoreKernel.Lemmas.inPlace_of_own _ _ _ _ _ _ (fun c => ?_) (fun _ => trivial) (fun c => ?_) (fun c => ?_)
   · trivial
@@ -227,17 +227,17 @@ theorem Update.Lemmas.scalN_inPlace (r : Nat) (c : R) (f : Nat → Int) (y : Buf
 /-! ### `axpySelfN` -/
 
 /-- A work item of `axpySelfN` has one slot. -/
-theorem Update.Lemmas.axpySelfN_countAt (r : Nat) (a : R) (f : Nat → Int) (d : BufView R .real) (n : Grid)
+theorem Update.Internal.axpySelfN_countAt (r : Nat) (a : R) (f : Nat → Int) (d : BufView R .real) (n : Grid)
     (i : Nat) : (axpySelfN r).countAt (R := R) (a, Env.ints f (2 * r + 2)) (d, ()) n i = 1 := rfl
 
 /-- The destination of a work item of `axpySelfN`: its position in the layout of the destination. -/
-theorem Update.Lemmas.axpySelfN_destAt (r : Nat) (a : R) (f : Nat → Int) (d : BufView R .real) (n : Grid)
+theorem Update.Internal.axpySelfN_destAt (r : Nat) (a : R) (f : Nat → Int) (d : BufView R .real) (n : Grid)
     (i s : Nat) :
     (axpySelfN r).destAt (R := R) (a, Env.ints f (2 * r + 2)) (d, ()) n i s = Update.posN f r (r + 1) n i :=
   Expr.Lemmas.eval_layoutPos _ _ r _ _ _ _ f fun k hk => Env.Lemmas.get_ints _ k hk f
 
 /-- The source position that a work item of `axpySelfN` computes: its position in the layout of the source. -/
-theorem Update.Lemmas.axpySelfN_srcPos (r : Nat) (a : R) (f : Nat → Int) (d : BufView R .real) (n : Grid)
+theorem Update.Internal.axpySelfN_srcPos (r : Nat) (a : R) (f : Nat → Int) (d : BufView R .real) (n : Grid)
     (i s : Nat) (p : Int) :
     (Expr.layoutPos (Γ := []) r (2 * r + 2) 0 (by omega) Update.lift1).eval
         (sctx (S := axpySelfN.sig r) (a, Env.ints f (2 * r + 2)) (d, ()) n i s p) ()
@@ -247,7 +247,7 @@ theorem Update.Lemmas.axpySelfN_srcPos (r : Nat) (a : R) (f : Nat → Int) (d : 
     Update.lift1 f (fun k hk => Env.Lemmas.get_ints _ k hk f)
 
 /-- **What a work item of `axpySelfN` stores**: `a * d[spos] + d[dpos]`, fused. -/
-theorem Update.Lemmas.axpySelfN_valAt (r : Nat) (a : R) (f : Nat → Int) (d : BufView R .real) (n : Grid)
+theorem Update.Internal.axpySelfN_valAt (r : Nat) (a : R) (f : Nat → Int) (d : BufView R .real) (n : Grid)
     (i s : Nat) :
     (axpySelfN r).valAt (R := R) (a, Env.ints f (2 * r + 2)) (d, ()) n i s
       = ROps.fma a (d.read (Update.posN f r 0 n i)) (d.read (Update.posN f r (r + 1) n i)) := by
@@ -262,7 +262,7 @@ theorem Update.Lemmas.axpySelfN_valAt (r : Nat) (a : R) (f : Nat → Int) (d : B
 
 /-- **`axpySelfN` is independent** when different work items have different positions in the layout of the
 destination. -/
-theorem Update.Lemmas.axpySelfN_independent (r : Nat) (a : R) (f : Nat → Int) (d : BufView R .real) (n : Grid)
+theorem Update.Internal.axpySelfN_independent (r : Nat) (a : R) (f : Nat → Int) (d : BufView R .real) (n : Grid)
     (m : Nat) (hinj : ∀ i i' : Nat, i < n.n → i' < n.n →
       Update.posN f r (r + 1) n i = Update.posN f r (r + 1) n i' → i = i') :
     (axpySelfN r).Independent (R := R) (a, Env.ints f (2 * r + 2)) (d, ()) n m := by
@@ -273,7 +273,7 @@ theorem Update.Lemmas.axpySelfN_independent (r : Nat) (a : R) (f : Nat → Int) 
 
 /-- **`axpySelfN` may store into the buffer it reads** when no source position of a work item is a destination
 position of a work item: a work item loads its own destination, and its source, which nobody stores to. -/
-theorem Update.Lemmas.axpySelfN_inPlace (r : Nat) (a : R) (f : Nat → Int) (d : BufView R .real) (n : Grid)
+theorem Update.Internal.axpySelfN_inPlace (r : Nat) (a : R) (f : Nat → Int) (d : BufView R .real) (n : Grid)
     (m : Nat) (hdisj : ∀ i i' : Nat, i < n.n → i' < n.n → Update.posN f r 0 n i ≠ Update.posN f r (r + 1) n i') :
     (axpySelfN r).InPlace (R := R) (a, Env.ints f (2 * r + 2)) (d, ()) n m 0 := by
   refine StoreKernel.Lemmas.inPlace_of_dests _ _ _ _ _ _ fun i hi => ?_
@@ -289,17 +289,17 @@ theorem Update.Lemmas.axpySelfN_inPlace (r : Nat) (a : R) (f : Nat → Int) (d :
 /-! ### `gerN` -/
 
 /-- A work item of `gerN` has one slot. -/
-theorem Update.Lemmas.gerN_countAt (r : Nat) (alpha : R) (f : Nat → Int) (A u v : BufView R .real) (n : Grid)
+theorem Update.Internal.gerN_countAt (r : Nat) (alpha : R) (f : Nat → Int) (A u v : BufView R .real) (n : Grid)
     (i : Nat) : (gerN r).countAt (R := R) (alpha, Env.ints f (r + 2)) (A, (u, (v, ()))) n i = 1 := rfl
 
 /-- The destination of a work item of `gerN`: its position in the layout of `A`. -/
-theorem Update.Lemmas.gerN_destAt (r : Nat) (alpha : R) (f : Nat → Int) (A u v : BufView R .real) (n : Grid)
+theorem Update.Internal.gerN_destAt (r : Nat) (alpha : R) (f : Nat → Int) (A u v : BufView R .real) (n : Grid)
     (i s : Nat) :
     (gerN r).destAt (R := R) (alpha, Env.ints f (r + 2)) (A, (u, (v, ()))) n i s = Update.posN f r 1 n i :=
   Expr.Lemmas.eval_layoutPos _ _ r _ _ _ _ f fun k hk => Env.Lemmas.get_ints _ k hk f
 
 /-- **What a work item of `gerN` stores**: `(alpha * u[e / J]) * v[e % J] + A[apos]`, fused. -/
-theorem Update.Lemmas.gerN_valAt (r : Nat) (alpha : R) (f : Nat → Int) (A u v : BufView R .real) (n : Grid)
+theorem Update.Internal.gerN_valAt (r : Nat) (alpha : R) (f : Nat → Int) (A u v : BufView R .real) (n : Grid)
     (i s : Nat) :
     (gerN r).valAt (R := R) (alpha, Env.ints f (r + 2)) (A, (u, (v, ()))) n i s
       = ROps.fma (alpha * u.read ((i : Int).tdiv (f 0))) (v.read ((i : Int).tmod (f 0)))
@@ -318,7 +318,7 @@ theorem Update.Lemmas.gerN_valAt (r : Nat) (alpha : R) (f : Nat → Int) (A u v 
   rfl
 
 /-- **`gerN` is independent** when different work items have different positions in the layout of `A`. -/
-theorem Update.Lemmas.gerN_independent (r : Nat) (alpha : R) (f : Nat → Int) (A u v : BufView R .real) (n : Grid)
+theorem Update.Internal.gerN_independent (r : Nat) (alpha : R) (f : Nat → Int) (A u v : BufView R .real) (n : Grid)
     (m : Nat) (hinj : ∀ i i' : Nat, i < n.n → i' < n.n → Update.posN f r 1 n i = Update.posN f r 1 n i' → i = i') :
     (gerN r).Independent (R := R) (alpha, Env.ints f (r + 2)) (A, (u, (v, ()))) n m := by
   refine StoreKernel.Lemmas.independent_of_inj _ _ _ _ _ fun i s i' s' hi hs hi' hs' _ he => ?_
@@ -327,7 +327,7 @@ theorem Update.Lemmas.gerN_independent (r : Nat) (alpha : R) (f : Nat → Int) (
   exact ⟨hinj i i' hi hi' he, by omega⟩
 
 /-- **`gerN` may store into the buffer `A` it reads**: a work item loads `A` only at its own destination. -/
-theorem Update.Lemmas.gerN_inPlace (r : Nat) (alpha : R) (f : Nat → Int) (A u v : BufView R .real) (n : Grid)
+theorem Update.Internal.gerN_inPlace (r : Nat) (alpha : R) (f : Nat → Int) (A u v : BufView R .real) (n : Grid)
     (m : Nat) : (gerN r).InPlace (R := R) (alpha, Env.ints f (r + 2)) (A, (u, (v, ()))) n m 0 := by
   refine StoreKernel.Lemmas.inPlace_of_own _ _ _ _ _ _ (fun c => ?_) (fun _ => trivial) (fun c => ?_) (fun c => ?_)
   · trivial

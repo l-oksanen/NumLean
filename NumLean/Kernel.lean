@@ -39,8 +39,9 @@ in every model, written with `kernel%`. The plan of the port from NumLeanKernel 
   `Kernel.Independent`, the class `KernelOps` (the two launches of a backend) with `Kernel.run`, store kernels
   and updates in place, and NumLean's layouts as integers of a launch (`Run/Layout.lean`: offsets, strides,
   normalised axes, the row-major test `Layout.plain`);
-* `Kernel/Lib/`: functions to call from kernels (`LinAlg`, `UInt`, `IVec`, `Fma`) and kernels with their proofs
-  (updates, gathers and scatters, reductions, the matrix products);
+* `Kernel/Lib/`: functions to call from kernels (`Prim`, `LinAlg`, `UInt`, `IVec`) and kernels with their proofs,
+  by family (updates, gathers and scatters, the reductions of `Lib/Reduce/`, the matrix products of `Lib/Gemm/`,
+  the kernel of an element-wise map): the table is in `Kernel/Lib.lean`;
 * `Kernel/Scatter/`: writes through index maps: relations with their transpose and access patterns (for
   NumLeanAD);
 * `Kernel/Ops/`: the operations of `TensorRingOps` on tensors read through layouts of any rank, each a launch

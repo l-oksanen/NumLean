@@ -4,7 +4,7 @@ public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.IR.MatrixLemmas
 
 /-!
-# The library of kernel functions
+# LinAlg: linear algebra to call from kernels
 
 The linear algebra of the kernel language, written **in the kernel language**. Each function is declared with
 `kernel_fn`: its specification is the function of NumLean's small tensors, its implementation is kernel notation,

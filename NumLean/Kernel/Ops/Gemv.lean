@@ -1,10 +1,8 @@
 module
 
 public import NumLean.Kernel.Lib.Gather
-public import NumLean.Kernel.Lib.GemvLanesALemmas
-public import NumLean.Kernel.Lib.GemvMatLemmas
-public import NumLean.Kernel.Lib.GemvMatSetLemmas
-public import NumLean.Kernel.Lib.ReduceChunkLemmas
+public import NumLean.Kernel.Lib.Reduce.LanesLemmas
+public import NumLean.Kernel.Lib.Reduce.ChunkLemmas
 public import NumLean.Kernel.Ops.Gemm
 public import NumLean.Kernel.Ops.Reduce
 
@@ -18,8 +16,8 @@ which add in different orders (both have the rounding bounds of the class, `Ring
 
 | operation | strategy | who runs it |
 |---|---|---|
-| `gemvNewByLanes`, `gemvByLanes` | one launch of `gemvLanesAN8` (`Lib/GemvLanesA.lean`) into a fresh output: a group of `256` lanes per row, `A` and `x` read through their layouts, `alpha` in the kernel; then one launch into `y` through its layout (`scatterOpt`) | a device (`tensorRingOpsOfKernels`) |
-| `gemvNewByChunks`, `gemvByChunks` | for a matrix (`rows`, `cols` one axis each) one launch of `gemvMatSet4` (`Lib/GemvMatSet.lean`) from the offsets and strides of the layouts, no gather, no division (with `beta`: the fresh product and its fused addition to `beta * y`); for other shapes the rows of `gemvChunkN4` (`gemvRowsByChunks`: `16` lanes over consecutive columns, `x` gathered), scaled and stored through the layout of `y` | the host (`Host.tensorRingOpsModel`, compiled in `Host/GemvMat.lean`) |
+| `gemvNewByLanes`, `gemvByLanes` | one launch of `gemvLanesAN8` (`Lib/Reduce/Lanes.lean`) into a fresh output: a group of `256` lanes per row, `A` and `x` read through their layouts, `alpha` in the kernel; then one launch into `y` through its layout (`scatterOpt`) | a device (`tensorRingOpsOfKernels`) |
+| `gemvNewByChunks`, `gemvByChunks` | for a matrix (`rows`, `cols` one axis each) one launch of `gemvMatSet4` (`Lib/Reduce/Chunk.lean`) from the offsets and strides of the layouts, no gather, no division (with `beta`: the fresh product and its fused addition to `beta * y`); for other shapes the rows of `gemvChunkN4` (`gemvRowsByChunks`: `16` lanes over consecutive columns, `x` gathered), scaled and stored through the layout of `y` | the host (`Host.tensorRingOpsModel`, compiled in `Host/GemvMat.lean`) |
 
 ```
    row-major        ar = K, ac = 1     the rows are consecutive: vector loads

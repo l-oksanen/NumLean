@@ -17,7 +17,7 @@ In the namespace `Prog.Lemmas`:
 * `stepSafe_of_noShared`: a step that stores to no shared array is safe (decided from the statement);
 * `stepSafe_of_disjoint`: a step is safe when the destinations of one work item are different from each other and
   from those of every other work item;
-* `eval_skip`, `eval_seq`: `Prog.eval` at the constructors; `out_eval_letMut`, `out_eval_step`: the stores to the
+* `eval_skip`, `eval_seq`, `eval_letMut`: `Prog.eval` at the constructors; `out_eval_letMut`, `out_eval_step`: the stores to the
   outputs after a declaration and after a step;
 * `out_eval_of_noOut`: a program without stores to the outputs leaves them as they are;
 * `eval_forRange_inv`: the invariant of a loop of the group, by the number of iterations; `pv_eval_step`: the
@@ -99,6 +99,19 @@ theorem eval_forRange_inv (lsize : Nat) (gdims : List Nat) (params : Env R S.par
     P ((hi.eval (uctx gdims params bufs g δ) () : Int) - (lo.eval (uctx gdims params bufs g δ) () : Int)).toNat
       ((Prog.forRange lo hi body).eval lsize gdims params bufs g δ st) :=
   Internal.eval_forRange_inv lsize gdims params bufs g lo hi body δ st P h0 hs
+
+/-- A private variable: the rest runs with it, then it goes out of scope. -/
+theorem eval_letMut (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) {d : Nat}
+    {Γ : List Ty} {τ : Ty} (e : Expr (wsig S shared d) Γ τ) (rest : Prog S shared d (τ :: Γ))
+    (δ : Env R (counters d)) (st : GroupState R shared S.outs lsize Γ) :
+    (Prog.letMut e rest).eval lsize gdims params bufs g δ st
+      = { rest.eval lsize gdims params bufs g δ
+            { st with pv := Vector.ofFn fun lid : Fin lsize =>
+                (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) } with
+          pv := (rest.eval lsize gdims params bufs g δ
+            { st with pv := Vector.ofFn fun lid : Fin lsize =>
+                (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }).pv.map (·.2) } :=
+  Internal.eval_letMut lsize gdims params bufs g e rest δ st
 
 /-- The stores to the outputs after a private variable is declared: those of the rest, from the state with the
 variable. -/
