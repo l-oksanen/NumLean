@@ -199,7 +199,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/IR/Steps.lean`: The steps of a work-group kernel, as definitions of their own
     - `Kernel/IR/Subst.lean`: Substitution: placing a tree in another signature, among other locals, at another item
     - `Kernel/IR/WP.lean`: Hoare triples about statements, for Lean's `vcgen`
-    - `Kernel/IR/Internal/`: tier 3, 17 files
+    - `Kernel/IR/Internal/`: tier 3, 8 files
   - `Kernel/Lib/`: Lib: functions to call from kernels
     - `Kernel/Lib/AxpySelfN.lean`: The update of a buffer from itself through two layouts of any rank
     - `Kernel/Lib/Blas.lean`: Vector and matrix kernels with one work item per entry of the result
@@ -291,7 +291,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Run/StoreKernelT.lean`: Store kernels of any element type
     - `Kernel/Run/Stores.lean`: Lists of stores
     - `Kernel/Run/Tensor.lean`: Work-group programs on tensors
-    - `Kernel/Run/Internal/`: tier 3, 8 files
+    - `Kernel/Run/Internal/`: tier 3, 7 files
     - `Kernel/Run/StoreKernel/`: Store kernels: work items that store to computed locations
       - `Kernel/Run/StoreKernel/Run.lean`: Store kernels on tensors
     - `Kernel/Run/StoreKernelP/`: Store kernels with a value computed once per work item
@@ -302,12 +302,12 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Scatter/AccessPattern.lean`: Access patterns: the index maps of a relation as expressions
     - `Kernel/Scatter/Ordered.lean`: The ordered scatter-add through layouts: which entries add into which destination
     - `Kernel/Scatter/Relation.lean`: Relations that come with their transpose
-    - `Kernel/Scatter/Internal/`: tier 3, 4 files
+    - `Kernel/Scatter/Internal/`: tier 3, 3 files
 - `Loop/`: Loops: folds, ranges and the `for_all` notation
   - `Loop/Fold.lean`: Folds over a collection
   - `Loop/ForAll.lean`: `for_all` and `for_all_fast`
   - `Loop/Range.lean`: Ranges of a fold: native steps and finite views
-  - `Loop/Internal/`: tier 3, 10 files
+  - `Loop/Internal/`: tier 3, 11 files
   - `Loop/Range/`: Ranges of a fold: native steps and finite views
     - `Loop/Range/HTuple.lean`: Loops over `HTuple` ranges
     - `Loop/Range/HTupleLoops.lean`: Folds and `for_all` over `HTuple` ranges
