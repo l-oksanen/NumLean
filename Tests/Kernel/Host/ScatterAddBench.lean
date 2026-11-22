@@ -18,7 +18,7 @@ launch whenever its plan applies) against NumLean's generic loop (`ArrayType.ten
 * `total`: `dst[0] += src[i, j]` (one work item);
 * `inject`: `dst[i, j] += src[i, j]`, both row-major (one work item per index, a loop of one);
 
-a first line with the cost of a call of 100 indices through the instance, through `Tensor.scatterAdd` (not
+a first line with the cost of a call of 100 indices through the instance, through `TensorScatterAddOps.tensorScatterAdd` (not
 specialised: about 0.5 us whichever instance, the generic one included) and through the structures directly; and
 for `Complex64` the dispatch of the host (the real dispatch on the real, then the imaginary parts) against
 NumLean's loop on `rowSums` and `colSums`.
@@ -88,7 +88,7 @@ def small (reps : Nat) : IO Unit := do
   let s64 : Float^[(h(a, b)).numel] := mk id _ 3
   let it := 100000
   let sinkR {m : Nat} (y : Float^[m]) : Float := if h : 0 < m then y[(⟨m - 1, by omega⟩ : Fin m)] else 0
-  let (t1, _) ← timeLoop reps it (mk id a 5) (fun d => Tensor.scatterAdd (Ks := Buffer Float64) s64 rm d
+  let (t1, _) ← timeLoop reps it (mk id a 5) (fun d => TensorScatterAddOps.tensorScatterAdd (Ks := Buffer Float64) s64 rm d
     (FinHTupleMap.fstMap h(a) h(b))) sinkR
   let (t2, _) ← timeLoop reps it (mk id a 5) (fun d => ArrayType.tensorScatterAdd s64 rm d
     (FinHTupleMap.fstMap h(a) h(b))) sinkR
@@ -99,16 +99,16 @@ def small (reps : Nat) : IO Unit := do
   let (t7, _) ← timeLoop reps it (mk id a 5) (fun d => (Host.tensorScatterAddOpsAuto64).tensorScatterAdd s64 rm d
     (FinHTupleMap.fstMap h(a) h(b))) sinkR
   let (t8, _) ← timeLoop reps it (mk id a 5) (fun d => letI : TensorScatterAddOps (Buffer Float64) Float64 := instTensorScatterAddOpsOfArrayType
-    Tensor.scatterAdd (Ks := Buffer Float64) s64 rm d (FinHTupleMap.fstMap h(a) h(b))) sinkR
+    TensorScatterAddOps.tensorScatterAdd (Ks := Buffer Float64) s64 rm d (FinHTupleMap.fstMap h(a) h(b))) sinkR
   let (t9, _) ← timeLoop reps it (mk id a 5) (fun d => letI : TensorScatterAddOps (Buffer Float64) Float64 := Host.tensorScatterAddOpsAuto64
-    Tensor.scatterAdd (Ks := Buffer Float64) s64 rm d (FinHTupleMap.fstMap h(a) h(b))) sinkR
-  IO.println s!"small (100 indices): the generic instance as a structure, f64 {showNs t5}; scatterAddAuto {showNs t6}; the structure {showNs t7}; Tensor.scatterAdd with the generic instance {showNs t8}, with the dispatch {showNs t9}"
+    TensorScatterAddOps.tensorScatterAdd (Ks := Buffer Float64) s64 rm d (FinHTupleMap.fstMap h(a) h(b))) sinkR
+  IO.println s!"small (100 indices): the generic instance as a structure, f64 {showNs t5}; scatterAddAuto {showNs t6}; the structure {showNs t7}; tensorScatterAdd with the generic instance {showNs t8}, with the dispatch {showNs t9}"
   let re0 : Float^[(h(a, b)).numel] := mk id _ 3
   let src : Tensor Complex64 (Fin (h(a, b)).numel) := Tensor.ofFn fun i => ⟨re0[i], re0[i]⟩
   let ra : Float^[a] := mk id a 5
   let d0 : Tensor Complex64 (Fin a) := Tensor.ofFn fun i => ⟨ra[i], 0⟩
   let sinkC {m : Nat} (y : Tensor Complex64 (Fin m)) : Float := if h : 0 < m then y[(⟨m - 1, by omega⟩ : Fin m)].re else 0
-  let (t3, _) ← timeLoop reps it d0 (fun d => Tensor.scatterAdd (Ks := Buffer Complex64) src rm d
+  let (t3, _) ← timeLoop reps it d0 (fun d => TensorScatterAddOps.tensorScatterAdd (Ks := Buffer Complex64) src rm d
     (FinHTupleMap.fstMap h(a) h(b))) sinkC
   let (t4, _) ← timeLoop reps it d0 (fun d => ArrayType.tensorScatterAdd src rm d (FinHTupleMap.fstMap h(a) h(b))) sinkC
   IO.println s!"small (100 indices): instance f64 {showNs t1}, NumLean {showNs t2}; instance c64 {showNs t3}, NumLean {showNs t4}"

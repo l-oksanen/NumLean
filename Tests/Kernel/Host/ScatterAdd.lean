@@ -20,7 +20,7 @@ order of the additions into a destination would show):
   move that the normalisation cannot merge (the plan does not apply: NumLean's loop runs);
 * for every call where the plan applies, the verdict of the test of the launch is not `semantics` (the compiled
   code runs) and, for a nonempty shape, the code without bounds tests is chosen;
-* the instance (`Tensor.scatterAdd` at `Buffer Float32`, `Buffer Float64`, whose code is the dispatch by
+* the instance (`TensorScatterAddOps.tensorScatterAdd` at `Buffer Float32`, `Buffer Float64`, whose code is the dispatch by
   `@[csimp]`) against NumLean's loop;
 * at `Complex32` and `Complex64`: the dispatch on the parts (`Host.Cx.tensorScatterAddOpsAuto32`, `…64`) and the
   instance against NumLean's loop, by the bits of both parts.
@@ -112,16 +112,16 @@ the launch when the plan applies (`applies`, checked against `ScatterAdd.ok`). -
   case "rank 0" prec bits F true s0 (FinHTupleMap.const h() h(3) h(2) (by simp)) (mk ofFloat 4 2)
     (FinHTupleMap.const h() h(4) h(1) (by simp))
 
-/-- The instance (`Tensor.scatterAdd`, whose code is the dispatch) against NumLean's loop. -/
+/-- The instance (`TensorScatterAddOps.tensorScatterAdd`, whose code is the dispatch) against NumLean's loop. -/
 @[specialize] def instanceCase [TensorScatterAddOps Rs R] (prec : String) (ofFloat : Float → R) (bits : R → UInt64) :
     IO Unit := do
   for (a, b) in [(300, 40), (40, 300), (5, 3)] do
     let src : R^[(h(a, b)).numel] := mk ofFloat _ 3
     let rm : Layout h(a, b) h((h(a, b)).numel) := FinHTupleMap.rowMajorMap h(a, b)
     let dst : R^[b] := mk ofFloat b 5
-    let got := Tensor.scatterAdd (Ks := Rs) src rm dst (FinHTupleMap.sndMap h(a) h(b))
+    let got := TensorScatterAddOps.tensorScatterAdd (Ks := Rs) src rm dst (FinHTupleMap.sndMap h(a) h(b))
     let want := ArrayType.tensorScatterAdd src rm dst (FinHTupleMap.sndMap h(a) h(b))
-    check s!"Tensor.scatterAdd {a}x{b} {prec}: equal to NumLean's loop" <|
+    check s!"tensorScatterAdd {a}x{b} {prec}: equal to NumLean's loop" <|
       got.toVector.toList.map bits == want.toVector.toList.map bits
 
 /-- Complex data in `[-2, 2]`. -/
@@ -143,7 +143,7 @@ def bitsC64 (z : Complex64) : UInt64 × UInt64 := (z.re.toBits, z.im.toBits)
 def bitsC32 (z : Complex32) : UInt32 × UInt32 := (z.re.toBits, z.im.toBits)
 
 /-- The complex dispatch (`Host.Cx.tensorScatterAddOpsAuto64`, `…32`, the real dispatch on the parts) and the
-instance (`Tensor.scatterAdd`) against NumLean's loop, bit for bit, above and below the threshold, on sums of rows
+instance (`TensorScatterAddOps.tensorScatterAdd`) against NumLean's loop, bit for bit, above and below the threshold, on sums of rows
 and of columns, the total and an injective destination. -/
 def complexCases : IO Unit := do
   for (a, b) in [(300, 40), (40, 300), (5, 3), (64, 33)] do
@@ -158,14 +158,14 @@ def complexCases : IO Unit := do
       check s!"complex scatterAdd {name} {l} c64: the dispatch" <|
         (Host.Cx.tensorScatterAddOpsAuto64.tensorScatterAdd s64 srcMap dst dstMap).toVector.toList.map bitsC64 == want
       check s!"complex scatterAdd {name} {l} c64: the instance" <|
-        (Tensor.scatterAdd (Ks := Buffer Complex64) s64 srcMap dst dstMap).toVector.toList.map bitsC64 == want
+        (TensorScatterAddOps.tensorScatterAdd (Ks := Buffer Complex64) s64 srcMap dst dstMap).toVector.toList.map bitsC64 == want
     let go32 {m : Nat} (name : String) (srcMap : Layout h(a, b) h((h(a, b)).numel)) (dst : Tensor Complex32 (Fin m))
         (dstMap : Layout h(a, b) h(m)) : IO Unit := do
       let want := (ArrayType.tensorScatterAdd s32 srcMap dst dstMap).toVector.toList.map bitsC32
       check s!"complex scatterAdd {name} {l} c32: the dispatch" <|
         (Host.Cx.tensorScatterAddOpsAuto32.tensorScatterAdd s32 srcMap dst dstMap).toVector.toList.map bitsC32 == want
       check s!"complex scatterAdd {name} {l} c32: the instance" <|
-        (Tensor.scatterAdd (Ks := Buffer Complex32) s32 srcMap dst dstMap).toVector.toList.map bitsC32 == want
+        (TensorScatterAddOps.tensorScatterAdd (Ks := Buffer Complex32) s32 srcMap dst dstMap).toVector.toList.map bitsC32 == want
     go64 "rowSums" rm (mkC64 a 5) (FinHTupleMap.fstMap h(a) h(b))
     go64 "colSums" rm (mkC64 b 5) (FinHTupleMap.sndMap h(a) h(b))
     go64 "colSumsT" cm (mkC64 b 5) (FinHTupleMap.sndMap h(a) h(b))
