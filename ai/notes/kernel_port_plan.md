@@ -547,7 +547,7 @@ Streams (each a subagent; this section is updated as they report):
 | F3 | the instances of the four scalars on the host; `TensorKernelOps` from `MapExpr`; `TensorType`, `TensorScatterAddOps` | **`TensorRingOps` done** (branch `kp-switch`, 2026-11-21): the dispatch is the tensor algebra of `Float32`, `Float64` (the instance) and of `Complex32`, `Complex64` (the code of the instance); see "The state after the switch" below. Not started: `TensorKernelOps` from `MapExpr`, `TensorType`, `TensorScatterAddOps` |
 | G | NumLeanOpenCL | stage 1 **done** (branch `kernel-port` `a7077ad`: builds, 39 test groups pass on the RTX 5070 Ti); stage 2 **done** (NumLeanOpenCL `9955e28`): `KernelOps (CL Float32/64)`, 23 kernel test groups on the device; findings in its `ai/notes/codegen_opencl_findings.md` |
 | H | NumLeanAD (forward mode first, then reverse) | **done**: forward mode and pattern reverse mode (NumLeanAD `d37618c`) |
-| I | benchmarks against OpenBLAS and cuBLAS, tuning | last |
+| I | benchmarks against OpenBLAS and cuBLAS, tuning | **GPU side** (2026-11-22): one launch per method on the device (`sumD`, `dotD`, `gemvNewD`, `gerDE`, `gemmNewD` with `gemmRegB`: batch, `alpha`, aligned loads, tile by size), `ai/notes/kernel_device_parity.md`; OpenBLAS side open |
 | J | the adversarial project (`~/Documents/NumLeanFalse`) on the new NumLeanOpenCL: run every attack | last |
 
 Known gaps recorded by the streams: `Kernel.bound` has no bound for a counter, for `int[n]` values, for integers
