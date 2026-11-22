@@ -19,7 +19,7 @@ elements, and what is missing is only the proof. Here it is computed:
   **the least range that holds every element and zero**, found by one pass over the data. The pass is made once,
   where the buffer is made; the launches then test one inequality, as for any buffer. For indices below the size
   of the buffer they point into, the launch fits 32-bit integers when the sizes do.
-* `AnyBuf.int32Range x`, `AnyBuf.int64Range x`: that range, with its proof.
+* `AnyBuf.ofRanged`: the same for any elements and storage.
 
 A buffer with a range known beforehand needs no pass: `AnyBuf.withRange` (a proof) or `AnyBuf.ofInt32In?` (a
 check of given bounds). The integers of a 64-bit buffer with small elements also get 32-bit code this way: the
@@ -62,19 +62,16 @@ namespace AnyBuf
 variable {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- The least range that holds zero and every element of a tensor of 32-bit integers, by one pass. -/
-def int32Range {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
-    (x : Tensor Int32 I) :
-    { r : Range.Itv // r.lo ≤ 0 ∧ 0 ≤ r.hi ∧
-      ∀ (i : Nat) (h : i < nI), r.lo ≤ ((flatT x)[(⟨i, h⟩ : Fin nI)]).toInt ∧ ((flatT x)[(⟨i, h⟩ : Fin nI)]).toInt ≤ r.hi } :=
-  Bound.rangeOf nI fun j h => ((flatT x)[(⟨j, h⟩ : Fin nI)]).toInt
-
-/-- The least range that holds zero and every element of a tensor of 64-bit integers, by one pass. -/
-def int64Range {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
-    (x : Tensor Int64 I) :
-    { r : Range.Itv // r.lo ≤ 0 ∧ 0 ≤ r.hi ∧
-      ∀ (i : Nat) (h : i < nI), r.lo ≤ ((flatT x)[(⟨i, h⟩ : Fin nI)]).toInt ∧ ((flatT x)[(⟨i, h⟩ : Fin nI)]).toInt ≤ r.hi } :=
-  Bound.rangeOf nI fun j h => ((flatT x)[(⟨j, h⟩ : Fin nI)]).toInt
+/-- **A buffer of integers with the exact range of its elements** (and zero): the `m` elements `get j` (of the
+extents `dims`) stored in `store`, with the range found by one pass over them (`Bound.rangeOf`). -/
+def ofRanged (m : Nat) (dims : List Nat) (get : (j : Nat) → j < m → Int) (store : IntStore) : AnyBuf R .int :=
+  let r := Bound.rangeOf m get
+  .ints m dims (fun j => if h : j < m then get j h else 0) store r.1
+    (fun j => by
+      split
+      · rename_i h; exact r.2.2.2 j h
+      · exact ⟨r.2.1, r.2.2.1⟩)
+    ⟨r.2.1, r.2.2.1⟩
 
 /-- **A host tensor of 32-bit integers as a buffer of integers with the exact range of its elements** (and zero):
 the buffer of `AnyBuf.ofInt32 x`, no copy, after one pass over the data that finds the least and the greatest
@@ -84,26 +81,14 @@ indices and the sizes allow it. Make the buffer once, where the data is made: th
 launch. -/
 def ofInt32Ranged {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (x : Tensor Int32 I) : AnyBuf R .int :=
-  let r := int32Range x
-  .ints nI sh.toList (fun j => if h : j < nI then ((flatT x)[(⟨j, h⟩ : Fin nI)]).toInt else 0) (.i32 x.data) r.1
-    (fun j => by
-      split
-      · rename_i h; exact r.2.2.2 j h
-      · exact ⟨r.2.1, r.2.2.1⟩)
-    ⟨r.2.1, r.2.2.1⟩
+  ofRanged nI sh.toList (fun j h => ((flatT x)[(⟨j, h⟩ : Fin nI)]).toInt) (.i32 x.data)
 
 /-- **A host tensor of 64-bit integers as a buffer of integers with the exact range of its elements** (and zero):
 the buffer of `AnyBuf.ofInt64 x`, no copy, after one pass over the data. With elements below `2 ^ 31` in
 magnitude, a launch that reads them may compute with 32-bit integers. -/
 def ofInt64Ranged {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (x : Tensor Int64 I) : AnyBuf R .int :=
-  let r := int64Range x
-  .ints nI sh.toList (fun j => if h : j < nI then ((flatT x)[(⟨j, h⟩ : Fin nI)]).toInt else 0) (.i64 x.data) r.1
-    (fun j => by
-      split
-      · rename_i h; exact r.2.2.2 j h
-      · exact ⟨r.2.1, r.2.2.1⟩)
-    ⟨r.2.1, r.2.2.1⟩
+  ofRanged nI sh.toList (fun j h => ((flatT x)[(⟨j, h⟩ : Fin nI)]).toInt) (.i64 x.data)
 
 end AnyBuf
 

@@ -29,10 +29,11 @@ open NumLean NumLean.KernelLang NumLean.Tensor NumLean.Tests.KernelLang.IntBuffe
 
 /-! ### The range -/
 
-/-- The range of the elements `f 0, …, f (n - 1)` as 32-bit integers, with zero. -/
+/-- The range of the elements `f 0, …, f (n - 1)` as 32-bit integers, with zero: the range of the buffer
+`AnyBuf.ofInt32Ranged`. -/
 def range32 (n : Nat) (f : Nat → Int) : Int × Int :=
-  let r := (AnyBuf.int32Range (Tensor.ofFn (I := Fin n) fun i => Int32.ofInt (f i.val))).1
-  (r.lo, r.hi)
+  match AnyBuf.ofInt32Ranged (R := Float64) (Tensor.ofFn (I := Fin n) fun i => Int32.ofInt (f i.val)) with
+  | .ints _ _ _ _ r _ _ => (r.lo, r.hi)
 
 #guard range32 5 (fun i => (i : Int) + 3) == (0, 7)
 #guard range32 5 (fun i => 3 - 2 * (i : Int)) == (-5, 3)

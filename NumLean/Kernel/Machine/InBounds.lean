@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Machine.Bound
-public import NumLean.Kernel.IR.Loads
+public import NumLean.Kernel.Machine.GuardedLoads
 
 /-!
 # Loads and stores in bounds: conditions on the numbers of a launch, found once
@@ -64,16 +64,16 @@ inside its buffer and every store is inside its output or its shared array. A la
 
 ## What this file offers
 
-* `SBound.SPoly`, `SBound.SV`, `SBound.Cond`, `SBound.St`: signed polynomials, abstract values, conditions, the
-  state of the analysis; `SBound.exprSV`, `SBound.stmtSV`, `SBound.progSV`: the walk over expressions, statements
+* `SBound.SV`, `SBound.Cond`, `SBound.St`: abstract values (bounds that are signed polynomials, `SBound.SPoly`,
+  `Machine/Poly.lean`), conditions, the state of the analysis; `SBound.exprSV`, `SBound.stmtSV`, `SBound.progSV`: the walk over expressions, statements
   and programs; `SBound.prune`: the conditions without the ones another implies; `SBound.maxima`: the
   alternatives of a condition without the ones another makes superfluous;
 * **`Kernel.boundsWhen : Kernel → (lz : Bool := false) → Option (List SBound.Cond)`**;
 * `SBound.Cond.holds`, **`Kernel.inBounds`**: the test of a launch, on its numbers `Kernel.atoms`;
   `Kernel.launchInBounds`: the test with the numbers read from the inputs of a launch on tensors;
-* the specification: `Expr.GLoads`, `Stmt.GLoads` (the loads that are performed, with lazy guards or not),
-  `Prog.LoadsInBounds`, `Prog.GuardedLoadsInBounds`, `Prog.StoresInBounds` (every load and every store of every
-  work item in every step of a group).
+* the specification: `Prog.GLoadsInBounds` and its two cases `Prog.LoadsInBounds`, `Prog.GuardedLoadsInBounds`,
+  and `Prog.StoresInBounds` (every load and every store of every work item in every step of a group), from the
+  loads that a statement performs (`Stmt.GLoads`, `Machine/GuardedLoads.lean`).
 
 The soundness theorems are in `Machine/InBoundsLemmas.lean` (`Kernel.Lemmas.loadsInBounds_of_boundsWhen`,
 `guardedLoadsInBounds_of_boundsWhen`, `storesInBounds_of_boundsWhen`); the proofs are in
@@ -102,117 +102,9 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-deriving instance DecidableEq for Bound.Poly
-
 namespace SBound
 
 open NumLean.KernelLang.Bound (Atom Mono Poly)
-
-/-! ### Signed polynomials -/
-
-/-- The terms of two sorted lists with the common part of every monomial removed from both. -/
-def cancelTerms : List (Mono × Nat) → List (Mono × Nat) → List (Mono × Nat) × List (Mono × Nat)
-  | [], q => ([], q)
-  | p, [] => (p, [])
-  | (m, c) :: p, (m', c') :: q =>
-    if m = m' then
-      let r := cancelTerms p q
-      (if c' < c then (m, c - c') :: r.1 else r.1, if c < c' then (m, c' - c) :: r.2 else r.2)
-    else if compare m m' = .lt then
-      let r := cancelTerms p ((m', c') :: q)
-      ((m, c) :: r.1, r.2)
-    else
-      let r := cancelTerms ((m, c) :: p) q
-      (r.1, (m', c') :: r.2)
-
-/-- A polynomial with integer coefficients in the numbers of a launch: `pos - neg`, kept with no monomial in
-both. -/
-structure SPoly where
-  pos : Poly := ⟨[]⟩
-  neg : Poly := ⟨[]⟩
-  deriving Repr, DecidableEq
-
-namespace SPoly
-
-/-- The same polynomial with no monomial in both parts. -/
-def norm (p : SPoly) : SPoly :=
-  let r := cancelTerms p.pos.terms p.neg.terms
-  ⟨⟨r.1⟩, ⟨r.2⟩⟩
-
-/-- The constant polynomial. -/
-def const (c : Int) : SPoly := if 0 ≤ c then ⟨.const c.toNat, ⟨[]⟩⟩ else ⟨⟨[]⟩, .const (-c).toNat⟩
-
-/-- The polynomial of one atom. -/
-def atom (a : Atom) : SPoly := ⟨.atom a, ⟨[]⟩⟩
-
-/-- The sum. -/
-def add (p q : SPoly) : SPoly := norm ⟨p.pos.add q.pos, p.neg.add q.neg⟩
-
-/-- The negation. -/
-def neg' (p : SPoly) : SPoly := ⟨p.neg, p.pos⟩
-
-/-- The difference. -/
-def sub (p q : SPoly) : SPoly := p.add q.neg'
-
-/-- The product. -/
-def mul (p q : SPoly) : SPoly :=
-  norm ⟨(p.pos.mul q.pos).add (p.neg.mul q.neg), (p.pos.mul q.neg).add (p.neg.mul q.pos)⟩
-
-/-- The value for the numbers `ν` of a launch. -/
-def eval (ν : Atom → Nat) (p : SPoly) : Int := (p.pos.eval ν : Int) - (p.neg.eval ν : Int)
-
-/-- Evidently non-negative: no term is subtracted (the numbers of a launch are natural). -/
-def nonneg (p : SPoly) : Bool := p.neg.terms.isEmpty
-
-/-- The same lists of terms. -/
-def beq (p q : SPoly) : Bool := p.pos.terms == q.pos.terms && p.neg.terms == q.neg.terms
-
-/-- `p ≤ q` evidently: `q - p` has no subtracted term. -/
-def le (p q : SPoly) : Bool := (q.sub p).nonneg
-
-/-- The integer the polynomial is, when it has no atom. -/
-def lit? (p : SPoly) : Option Int :=
-  match p.pos.terms, p.neg.terms with
-  | [], [] => some 0
-  | [([], c)], [] => some c
-  | [], [([], c)] => some (-(c : Int))
-  | _, _ => none
-
-/-- An upper bound of the quotient by the literal `c` of a non-negative integer that is at most `p`: a literal
-bound is divided (toward zero), another bound is kept. -/
-def divLit (c : Int) (p : SPoly) : SPoly :=
-  match p.lit? with
-  | some m => if 0 < c then const (m.tdiv c) else p
-  | none => p
-
-/-- Whether every atom of the polynomial satisfies `f`. -/
-def allAtoms (f : Atom → Bool) (p : SPoly) : Bool :=
-  p.pos.terms.all (fun t => t.1.all f) && p.neg.terms.all (fun t => t.1.all f)
-
-/-- **A polynomial in the numbers of a launch**: it has no symbolic atom (the value of a local, the index of the
-running group). Only such a polynomial is a condition of a launch. -/
-def launch (p : SPoly) : Bool := p.allAtoms fun a => !a.isSym
-
-/-- The atoms `a :: m` when the polynomial is their product, with the coefficient one, and none is symbolic. -/
-def mono? (p : SPoly) : Option (Atom × Mono) :=
-  match p.pos.terms, p.neg.terms with
-  | [(a :: m, 1)], [] => if (a :: m).all (fun a => !a.isSym) then some (a, m) else none
-  | _, _ => none
-
-/-- The product of the atoms `a :: m` as one atom. -/
-def prodAtom : Atom → Mono → Atom
-  | a, [] => a
-  | a, b :: m => .mul a (prodAtom b m)
-
-/-- **An upper bound of the quotient by `d` of a non-negative integer that is at most `h`**, when `h + 1` and
-`d` are products of numbers of the launch: the quotient of these two numbers rounded up (`Atom.cdiv`), less one.
-An index below `rows * cols` divided by `cols` is below `rows`. -/
-def quotBound (h d : SPoly) : Option SPoly :=
-  match (h.add (const 1)).mono?, d.mono? with
-  | some (a, m), some (c, m') => some ((atom (.cdiv (prodAtom a m) (prodAtom c m'))).sub (const 1))
-  | _, _ => none
-
-end SPoly
 
 /-! ### Abstract values, conditions and the state -/
 
@@ -852,67 +744,13 @@ end SBound
 
 /-! ### What the conditions are for
 
-"Every load that is performed is inside its buffer", as a proposition about the run of an expression, a statement
-and a program: the specification of `Kernel.boundsWhen`. `Expr.GLoads lz P` and `Stmt.GLoads lz P` say that every
-load that is performed satisfies `P`, where
-
-* with `lz = false` every load of the expression is performed: this is `Expr.Loads`, `Stmt.Loads`
-  (`Expr.Lemmas.gLoads_false`, `Stmt.Lemmas.gLoads_false`);
-* with `lz = true` the loads of the side of `select(c, a, b)` that is not selected, of `b` in `a && b` when `a` is
-  false and of `b` in `a || b` when `a` is true are not performed: what code does that evaluates these lazily. -/
+"Every load that is performed is inside its buffer" and "every store is inside its buffer", as propositions about
+the run of a program: the specification of `Kernel.boundsWhen`, from the loads that the run of a statement
+performs (`Stmt.GLoads`, `Machine/GuardedLoads.lean`). -/
 
 section Spec
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig}
-
-/-- **Every load performed by the evaluation of `e` satisfies `P`**, with lazy guards (`lz = true`: of a
-selection only the selected side is evaluated, and the second operand of `&&` and `||` only when the first does
-not decide) or without (`lz = false`: every load, `Expr.Loads`). -/
-def Expr.GLoads (lz : Bool) (P : {σ : Ty} → Var S.bufs σ → Int → Prop) (c : Ctx R S) {Γ : List Ty} (ρ : Env R Γ) :
-    {τ : Ty} → Expr S Γ τ → Prop
-  | _, .var _ | _, .param _ | _, .gid | _, .len _ | _, .dim _ _ | _, .odim _ | _, .gaxis _ _ | _, .litInt _
-  | _, .litNat _ | _, .litSci _ _ _ | _, .litBool _ => True
-  | _, .load b i => i.GLoads lz P c ρ ∧ P b (i.eval c ρ)
-  | _, .loadv b n i => i.GLoads lz P c ρ ∧ ∀ k : Fin n, P b ((n : Int) * i.eval c ρ + (k.val : Int))
-  | _, .runa _ a | _, .ineg a | _, .not a | _, .toReal a | _, .vconst a | _, .vuna _ a => a.GLoads lz P c ρ
-  | _, .rbin _ a b | _, .ibin _ a b | _, .rcmp _ a b | _, .icmp _ a b
-  | _, .vbin _ a b | _, .dot a b => a.GLoads lz P c ρ ∧ b.GLoads lz P c ρ
-  | _, .and a b => a.GLoads lz P c ρ ∧ ((lz = true → a.eval c ρ = true) → b.GLoads lz P c ρ)
-  | _, .or a b => a.GLoads lz P c ρ ∧ ((lz = true → a.eval c ρ = false) → b.GLoads lz P c ρ)
-  | _, .comp a k => a.GLoads lz P c ρ ∧ k.GLoads lz P c ρ
-  | _, .select k a b =>
-    k.GLoads lz P c ρ ∧ ((lz = true → k.eval c ρ = true) → a.GLoads lz P c ρ) ∧
-      ((lz = true → k.eval c ρ = false) → b.GLoads lz P c ρ)
-  | _, .vofFn f => ∀ j, (f j).GLoads lz P c ρ
-  | _, .call _ xs => ∀ j, (xs j).GLoads lz P c ρ
-
-/-- **Every load performed by the run of the statement from `ρ` satisfies `P`**, with lazy guards in its
-expressions or without (`Expr.GLoads`); `ws` are the stores issued before the statement, as in `Stmt.Loads`. -/
-def Stmt.GLoads (lz : Bool) (P : List (Write R S.outs) → {σ : Ty} → Var S.bufs σ → Int → Prop) (c : Ctx R S) :
-    {Γ : List Ty} → Stmt S Γ → Env R Γ → List (Write R S.outs) → Prop
-  | _, .skip, _, _ => True
-  | _, .seq a b, ρ, ws => a.GLoads lz P c ρ ws ∧ b.GLoads lz P c (a.eval c ρ) (ws ++ a.writes c ρ)
-  | _, .assign _ e, ρ, ws => e.GLoads lz (P ws) c ρ
-  | _, .setComp _ k e, ρ, ws => k.GLoads lz (P ws) c ρ ∧ e.GLoads lz (P ws) c ρ
-  | _, .letMut e rest, ρ, ws => e.GLoads lz (P ws) c ρ ∧ rest.GLoads lz P c (e.eval c ρ, ρ) ws
-  | _, .ite k t e, ρ, ws =>
-    k.GLoads lz (P ws) c ρ ∧ (bif k.eval c ρ then t.GLoads lz P c ρ ws else e.GLoads lz P c ρ ws)
-  | _, .forRange lo hi body, ρ, ws =>
-    lo.GLoads lz (P ws) c ρ ∧ hi.GLoads lz (P ws) c ρ ∧
-      ∀ j : Nat, j < (hi.eval c ρ - lo.eval c ρ).toNat →
-        let st := forLoop (lo.eval c ρ) j
-          (fun i (st : Env R _ × List (Write R S.outs)) =>
-            ((body.eval c (i, st.1)).2, st.2 ++ body.writes c (i, st.1))) (ρ, [])
-        body.GLoads lz P c (lo.eval c ρ + j, st.1) (ws ++ st.2)
-  | _, .store _ i e, ρ, ws => i.GLoads lz (P ws) c ρ ∧ e.GLoads lz (P ws) c ρ
-
-/-- Every load performed by `e.eval c ρ` under lazy guards has its index inside its buffer. -/
-def Expr.GuardedInBounds (c : Ctx R S) {Γ : List Ty} (ρ : Env R Γ) {τ : Ty} (e : Expr S Γ τ) : Prop :=
-  e.GLoads true (fun {_} b i => c.InBuf b i) c ρ
-
-/-- Every load performed by the run of the statement from `ρ` under lazy guards is inside its buffer. -/
-def Stmt.GuardedInBounds (c : Ctx R S) {Γ : List Ty} (s : Stmt S Γ) (ρ : Env R Γ) : Prop :=
-  s.GLoads true (fun _ {_} b i => c.InBuf b i) c ρ []
 
 variable {shared : List Ty}
 
@@ -946,29 +784,12 @@ def Prog.GLoadsInBounds (lz : Bool) (lsize : Nat) (gdims : List Nat) (params : E
       body.GLoadsInBounds lz lsize gdims params bufs g (l + k, δ)
         (forLoop l k (fun i st => body.eval lsize gdims params bufs g (i, δ) st) st)
 
-/-- **Every load evaluated by the run of a program is inside its buffer** (`Stmt.InBounds`, `Expr.InBounds`: both
-sides of a selection count): in every step, for every work item of the group; in the initialiser of a private
-variable; in the bounds of a loop of the group. -/
-def Prog.LoadsInBounds (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) :
-    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ → Prop
-  | _, _, .skip, _, _ => True
-  | _, _, .seq a b, δ, st =>
-    a.LoadsInBounds lsize gdims params bufs g δ st ∧
-      b.LoadsInBounds lsize gdims params bufs g δ (a.eval lsize gdims params bufs g δ st)
-  | _, _, .step s, δ, st =>
-    ∀ lid : Fin lsize, s.InBounds (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]
-  | _, _, .letMut e rest, δ, st =>
-    (∀ lid : Fin lsize, e.InBounds (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]) ∧
-    rest.LoadsInBounds lsize gdims params bufs g δ
-      { st with pv := Vector.ofFn fun lid : Fin lsize =>
-          (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
-  | _, _, .forRange lo hi body, δ, st =>
-    let l : Int := lo.eval (uctx gdims params bufs g δ) ()
-    let h : Int := hi.eval (uctx gdims params bufs g δ) ()
-    lo.InBounds (uctx gdims params bufs g δ) () ∧ hi.InBounds (uctx gdims params bufs g δ) () ∧
-    ∀ k : Nat, k < (h - l).toNat →
-      body.LoadsInBounds lsize gdims params bufs g (l + k, δ)
-        (forLoop l k (fun i st => body.eval lsize gdims params bufs g (i, δ) st) st)
+/-- **Every load evaluated by the run of a program is inside its buffer** (both sides of a selection count, as in
+`Stmt.InBounds`: `Stmt.Lemmas.gLoads_false`): `Prog.GLoadsInBounds false`. -/
+abbrev Prog.LoadsInBounds (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+    (g : Nat) {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) (δ : Env R (counters d))
+    (st : GroupState R shared S.outs lsize Γ) : Prop :=
+  w.GLoadsInBounds false lsize gdims params bufs g δ st
 
 /-- The loads that the run of a program performs under lazy guards (`select`, `&&`, `||`) are inside their
 buffers: `Prog.GLoadsInBounds true`. -/

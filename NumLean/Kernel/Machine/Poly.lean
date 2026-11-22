@@ -18,10 +18,14 @@ evaluates a polynomial and tests an inequality. This file is the polynomials, an
 * `Bound.Mono`: a monomial, the sorted list of its atoms;
 * `Bound.Poly`: a polynomial with natural coefficients, with `const`, `atom`, `add`, `mul`, the coefficient-wise
   maximum `cmax` (an upper bound of both, since atoms are natural numbers) and the coefficient-wise test `le`;
-* `Bound.Poly.eval ν p`: the value for the numbers `ν : Atom → Nat` of a launch.
+* `Bound.Poly.eval ν p`: the value for the numbers `ν : Atom → Nat` of a launch;
+* `SBound.SPoly`: a polynomial with integer coefficients, the difference of two `Bound.Poly` (the bounds of the
+  analysis of `Machine/InBounds.lean`), with `add`, `sub`, `mul`, `eval`, the evident tests `nonneg` and `le`, and
+  `quotBound`, a bound of a quotient by a polynomial.
 
 The theorems are in `Machine/PolyLemmas.lean`, in the namespace `Bound.Lemmas.Poly`: the value of a sum, a
-product, a maximum, and that `le` implies the order of the values.
+product, a maximum, and that `le` implies the order of the values; those of `SBound.SPoly` are in
+`Machine/Internal/SPoly.lean`.
 -/
 
 @[expose] public section
@@ -82,7 +86,7 @@ operations below. Its value (`Poly.eval`) is the sum of the terms whatever the o
 needs the list to be sorted: sorting only makes equal monomials meet, which makes `cmax` and `le` precise. -/
 structure Poly where
   terms : List (Mono × Nat) := []
-  deriving Repr
+  deriving Repr, DecidableEq
 
 namespace Poly
 
@@ -143,5 +147,117 @@ def eval (ν : Atom → Nat) (p : Poly) : Nat := evalTerms ν p.terms
 end Poly
 
 end Bound
+
+namespace SBound
+
+open NumLean.KernelLang.Bound (Atom Mono Poly)
+
+/-! ### Signed polynomials -/
+
+/-- The terms of two sorted lists with the common part of every monomial removed from both. -/
+def cancelTerms : List (Mono × Nat) → List (Mono × Nat) → List (Mono × Nat) × List (Mono × Nat)
+  | [], q => ([], q)
+  | p, [] => (p, [])
+  | (m, c) :: p, (m', c') :: q =>
+    if m = m' then
+      let r := cancelTerms p q
+      (if c' < c then (m, c - c') :: r.1 else r.1, if c < c' then (m, c' - c) :: r.2 else r.2)
+    else if compare m m' = .lt then
+      let r := cancelTerms p ((m', c') :: q)
+      ((m, c) :: r.1, r.2)
+    else
+      let r := cancelTerms ((m, c) :: p) q
+      (r.1, (m', c') :: r.2)
+
+/-- A polynomial with integer coefficients in the numbers of a launch: `pos - neg`, kept with no monomial in
+both. -/
+structure SPoly where
+  pos : Poly := ⟨[]⟩
+  neg : Poly := ⟨[]⟩
+  deriving Repr, DecidableEq
+
+namespace SPoly
+
+/-- The same polynomial with no monomial in both parts. -/
+def norm (p : SPoly) : SPoly :=
+  let r := cancelTerms p.pos.terms p.neg.terms
+  ⟨⟨r.1⟩, ⟨r.2⟩⟩
+
+/-- The constant polynomial. -/
+def const (c : Int) : SPoly := if 0 ≤ c then ⟨.const c.toNat, ⟨[]⟩⟩ else ⟨⟨[]⟩, .const (-c).toNat⟩
+
+/-- The polynomial of one atom. -/
+def atom (a : Atom) : SPoly := ⟨.atom a, ⟨[]⟩⟩
+
+/-- The sum. -/
+def add (p q : SPoly) : SPoly := norm ⟨p.pos.add q.pos, p.neg.add q.neg⟩
+
+/-- The negation. -/
+def neg' (p : SPoly) : SPoly := ⟨p.neg, p.pos⟩
+
+/-- The difference. -/
+def sub (p q : SPoly) : SPoly := p.add q.neg'
+
+/-- The product. -/
+def mul (p q : SPoly) : SPoly :=
+  norm ⟨(p.pos.mul q.pos).add (p.neg.mul q.neg), (p.pos.mul q.neg).add (p.neg.mul q.pos)⟩
+
+/-- The value for the numbers `ν` of a launch. -/
+def eval (ν : Atom → Nat) (p : SPoly) : Int := (p.pos.eval ν : Int) - (p.neg.eval ν : Int)
+
+/-- Evidently non-negative: no term is subtracted (the numbers of a launch are natural). -/
+def nonneg (p : SPoly) : Bool := p.neg.terms.isEmpty
+
+/-- The same lists of terms. -/
+def beq (p q : SPoly) : Bool := p.pos.terms == q.pos.terms && p.neg.terms == q.neg.terms
+
+/-- `p ≤ q` evidently: `q - p` has no subtracted term. -/
+def le (p q : SPoly) : Bool := (q.sub p).nonneg
+
+/-- The integer the polynomial is, when it has no atom. -/
+def lit? (p : SPoly) : Option Int :=
+  match p.pos.terms, p.neg.terms with
+  | [], [] => some 0
+  | [([], c)], [] => some c
+  | [], [([], c)] => some (-(c : Int))
+  | _, _ => none
+
+/-- An upper bound of the quotient by the literal `c` of a non-negative integer that is at most `p`: a literal
+bound is divided (toward zero), another bound is kept. -/
+def divLit (c : Int) (p : SPoly) : SPoly :=
+  match p.lit? with
+  | some m => if 0 < c then const (m.tdiv c) else p
+  | none => p
+
+/-- Whether every atom of the polynomial satisfies `f`. -/
+def allAtoms (f : Atom → Bool) (p : SPoly) : Bool :=
+  p.pos.terms.all (fun t => t.1.all f) && p.neg.terms.all (fun t => t.1.all f)
+
+/-- **A polynomial in the numbers of a launch**: it has no symbolic atom (the value of a local, the index of the
+running group). Only such a polynomial is a condition of a launch. -/
+def launch (p : SPoly) : Bool := p.allAtoms fun a => !a.isSym
+
+/-- The atoms `a :: m` when the polynomial is their product, with the coefficient one, and none is symbolic. -/
+def mono? (p : SPoly) : Option (Atom × Mono) :=
+  match p.pos.terms, p.neg.terms with
+  | [(a :: m, 1)], [] => if (a :: m).all (fun a => !a.isSym) then some (a, m) else none
+  | _, _ => none
+
+/-- The product of the atoms `a :: m` as one atom. -/
+def prodAtom : Atom → Mono → Atom
+  | a, [] => a
+  | a, b :: m => .mul a (prodAtom b m)
+
+/-- **An upper bound of the quotient by `d` of a non-negative integer that is at most `h`**, when `h + 1` and
+`d` are products of numbers of the launch: the quotient of these two numbers rounded up (`Atom.cdiv`), less one.
+An index below `rows * cols` divided by `cols` is below `rows`. -/
+def quotBound (h d : SPoly) : Option SPoly :=
+  match (h.add (const 1)).mono?, d.mono? with
+  | some (a, m), some (c, m') => some ((atom (.cdiv (prodAtom a m) (prodAtom c m'))).sub (const 1))
+  | _, _ => none
+
+end SPoly
+
+end SBound
 
 end NumLean.KernelLang

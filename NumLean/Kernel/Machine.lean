@@ -2,6 +2,8 @@ module
 
 public import NumLean.Kernel.Machine.Bound
 public import NumLean.Kernel.Machine.BoundLemmas
+public import NumLean.Kernel.Machine.GuardedLoads
+public import NumLean.Kernel.Machine.GuardedLoadsLemmas
 public import NumLean.Kernel.Machine.InBounds
 public import NumLean.Kernel.Machine.InBoundsLemmas
 public import NumLean.Kernel.Machine.Int
@@ -19,6 +21,7 @@ public import NumLean.Kernel.Machine.Internal.InBoundsProg
 public import NumLean.Kernel.Machine.Internal.InBoundsStmt
 public import NumLean.Kernel.Machine.Internal.InBoundsValues
 public import NumLean.Kernel.Machine.Internal.Locals
+public import NumLean.Kernel.Machine.Internal.SPoly
 public import NumLean.Kernel.Machine.Locals
 public import NumLean.Kernel.Machine.Poly
 public import NumLean.Kernel.Machine.PolyLemmas
