@@ -31,10 +31,10 @@ open NumLean NumLean.Tests.IndexArray NumLean.Tests.SparseVector
 the compiled `compress` is the kernel, so the test spells the formula out to run it. -/
 def referenceCompress {I : Type} {nI : Nat} [IndexType I nI] (x : CooTensor Float64 I) :
     CooTensor Float64 I :=
-  ⟨(SparseVector.Internal.keptPositions nI (CooTensor.Internal.hasEntry nI x.indices)).length,
-    CooTensor.Internal.compressedIndices nI x.indices, SparseVector.Internal.bounded_keptIndices nI _,
+  ⟨(SparseVector.Internal.keptPositions nI (CooTensor.Internal.hasEntry nI x.indices.table)).length,
+    ⟨CooTensor.Internal.compressedIndices nI x.indices.table, SparseVector.Internal.bounded_keptIndices nI _⟩,
     Tensor.ofFn fun j => (CooTensor.toDense x)[(fromFin
-      (SparseVector.Internal.keptPositions nI (CooTensor.Internal.hasEntry nI x.indices))[j] : I)]⟩
+      (SparseVector.Internal.keptPositions nI (CooTensor.Internal.hasEntry nI x.indices.table))[j] : I)]⟩
 
 /-- The model of `compress`: the distinct positions in increasing order, each with the sum of its
 entries in stored order from `0.0`. -/
@@ -51,8 +51,8 @@ one `nI` chooses), and the values bit for bit. -/
 def checkAgainst {I : Type} {nI : Nat} [IndexType I nI] (c : CooTensor Float64 I)
     (m : List (Nat × Float64)) (what : String) : IO Unit := do
   check (c.nnz == m.length) s!"{what}: nnz {c.nnz}, expected {m.length}"
-  check (c.indices.toList == m.map (·.1)) s!"{what}: sorted distinct positions"
-  check (width c.indices == expectedWidth nI) s!"{what}: width {width c.indices} of the positions"
+  check (c.indices.table.toList == m.map (·.1)) s!"{what}: sorted distinct positions"
+  check (width c.indices.table == expectedWidth nI) s!"{what}: width {width c.indices.table} of the positions"
   for h : j in [0:c.nnz] do
     if hj : j < c.nnz then
       check ((c.values[(⟨j, hj⟩ : Fin c.nnz)]).toBits == (m[j]!).2.toBits)
@@ -78,7 +78,7 @@ def checkCompress {I : Type} {nI : Nat} [IndexType I nI] (storeBound : Nat) (pos
       if reference then
         let r := referenceCompress x
         checkAgainst r m s!"{what}: reference"
-        check ((CooTensor.compress x).indices.toList == r.indices.toList)
+        check ((CooTensor.compress x).indices.table.toList == r.indices.table.toList)
           s!"{what}: compress and the reference"
       let sv := CooTensor.toSparseVector x
       check (sv.nnz == m.length) s!"{what}: toSparseVector nnz"
@@ -118,7 +118,7 @@ def checkAll {I : Type} {nI : Nat} [IndexType I nI] (counts : List Nat) (referen
 store of the indices of `x` (read through `unsafeStorage`, at each of the three storages): it gives `some`, so the
 formula is not the branch that ran in the checks above. -/
 unsafe def kernelApplies {I : Type} {nI : Nat} [IndexType I nI] (x : CooTensor Float64 I) : Bool :=
-  NumLean.Tests.UnsafeStorage.unsafeWithStorage x.indices fun s h =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage x.indices.table fun s h =>
     if hn : x.nnz < USize.size then
       if nI ≤ 2 ^ 31 then
         (CooTensor.Internal.compressKernel (Ks := Buffer Float64) UInt32 nI s h x.values hn).isSome

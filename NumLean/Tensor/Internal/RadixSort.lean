@@ -11,14 +11,14 @@ public import NumLean.Tensor.LookupLemmas
 `radixSortAt? s hs bound` is a stable sort permutation of the `n` entries of an index store `s`, all below
 `bound`: the `LookupMap n n` whose table maps a sorted position to a source position, so that the entries read
 along it are non-decreasing and equal entries keep their source order. It is written once over
-`[IndexInteger ι]`, so it sorts the entries of the three storages of an `IndexArray`
-(`radixSortStorage`). `Tensor.radixSort?` (`NumLean/Tensor/RadixSort.lean`) is the case of 64-bit keys, and the meaning of this
-definition is `Tensor.Internal.radixSortAt?_spec` (`Internal/RadixSortSpec.lean`).
+`[IndexInteger ι]`, so it sorts the entries of the three storages of an `IndexArray`; the dispatch on the storage
+is `Tensor.Internal.radixSort` (`Internal/RadixSortDispatch.lean`), behind `Tensor.radixSort?`
+(`NumLean/Tensor/RadixSort.lean`). The meaning of this definition is `Tensor.Internal.radixSortAt?_spec`
+(`Internal/RadixSortSpec.lean`).
 
 Every pass is one call of the stable bucket sort `Tensor.bucket?` (`Tensor/Indirect.lean`) on
-a `Buffer UInt64` of digit keys, so that the certificate of `Bucketed` (a permutation, sorted, stable) is
-checked by `bucket?`'s linear check once per pass; the kernel does not call the pieces of `bucket?`
-(`bucketCounts`, `bucketOffsets`, `bucketCursors`, `bucketMaps`) itself.
+the digit keys, a `Buffer UInt64` of words wrapped as an `IndexArray` (`IndexArray.ofBuffer`, no copy); the
+certificate of `Bucketed` (a stable sort, `StableSortOf`) is the proof that `bucket?` carries.
 
 * **One pass** when `bound ≤ max (2 * n) (2 ^ 16)`: the digit of an entry is the entry, and the pass
   has `bound` buckets.
@@ -81,13 +81,15 @@ on words. -/
 def passBuckets (bound bits passes pass : Nat) : Nat :=
   if pass + 1 = passes then ((bound - 1) >>> (bits * pass)) + 1 else 1 <<< bits
 
-/-- The stable bucket order of `keys` as a lookup map, through `bucket?` (`none` where it
-rejects the keys). -/
-def bucketPass (keys : Buffer UInt64) (hk : keys.size = n) (nBuckets : Nat) :
-    Option (LookupMap n n) :=
-  match bucket? nBuckets keys with
-  | some bucketed => some { table := bucketed.permutation, valid := hk ▸ bucketed.sourceMap.valid }
-  | none => none
+/-- The stable bucket order of `keys` as a lookup map, through `bucket?` (`none` where it rejects the keys). -/
+def bucketPass (keys : IndexArray n) (nBuckets : Nat) : Option (LookupMap n n) :=
+  (bucket? nBuckets keys).map (·.sourceMap)
+
+/-- The digit keys of a pass as an `IndexArray`: the words of `passDigits`, wrapped without a copy. -/
+@[specialize] def passKeys (s : IndexInteger.Store ι) (hs : IndexInteger.size s = n) (word : Bool)
+    (bits passes pass : Nat) : IndexArray n :=
+  let digits := passDigits s hs word bits passes pass
+  IndexArray.ofBuffer digits.1 digits.2
 
 /-- The passes `pass, pass + 1, …` (`fuel` of them) of the radix sort, `perm` being the order after the
 earlier passes: the digit keys gathered into the current order, one `bucket?`, and the composition. -/
@@ -99,7 +101,7 @@ earlier passes: the digit keys gathered into the current order, one `bucket?`, a
     let digits := passDigits s hs word bits passes pass
     let keys := Tensor.gather (⟨digits.1, by simp [ArrayType.size, digits.2]⟩ :
       Tensor UInt64 (Fin n)) perm
-    match bucketPass keys.data (by simpa [ArrayType.size] using keys.size_data)
+    match bucketPass (IndexArray.ofBuffer keys.data (by simpa [ArrayType.size] using keys.size_data))
         (passBuckets bound bits passes pass) with
     | some step => radixLoop s hs word bound bits passes (pass + 1) fuel (perm.comp step)
     | none => none
@@ -119,7 +121,7 @@ def sortPlan (n bound : Nat) : Nat × Nat :=
     ((L + passes - 1) / passes, passes)
 
 /-- A stable sort permutation of the `n` entries of `s` (`hs`), all below `bound`: sorted position ↦
-source position, as a `LookupMap n n` (a `Buffer UInt64` of length `n`). One `bucket?` pass when `bound`
+source position, as a `LookupMap n n` (a table of `n` entries below `n`). One `bucket?` pass when `bound`
 is small next to `n`, an LSD radix sort of `bucket?` passes otherwise (see the module docstring); each
 pass calls `bucket?` itself. `none` where `n` does not fit a `USize` or below `2 ^ 63`, or where a pass is
 rejected; the caller then runs the formula. Never panics. -/
@@ -130,19 +132,10 @@ rejected; the caller then runs the formula. Never panics. -/
     let bits := plan.1
     let passes := plan.2
     let word := decide (bound ≤ USize.size)
-    let digits := passDigits s hs word bits passes 0
-    match bucketPass digits.1 digits.2 (passBuckets bound bits passes 0) with
+    match bucketPass (passKeys s hs word bits passes 0) (passBuckets bound bits passes 0) with
     | some first => radixLoop s hs word bound bits passes 1 (passes - 1) first
     | none => none
   else none
-
-/-- `radixSortAt?` on the entries of the storage `a`: one match on the storage, then the kernel. -/
-@[inline] def radixSortStorage (a : IndexArray.Storage n) (bound : Nat) :
-    Option (LookupMap n n) :=
-  match a with
-  | .u32 data h => radixSortAt? (ι := UInt32) data h bound
-  | .u64 data h => radixSortAt? (ι := UInt64) data h bound
-  | .nat data h => radixSortAt? (ι := Nat) data h bound
 
 end Tensor.Internal
 

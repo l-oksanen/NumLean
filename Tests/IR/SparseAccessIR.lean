@@ -33,16 +33,16 @@ assertions are on the whole family.
   preset does not flag (a call in the namespace `USize`); it is the only branch that forms a `Nat`.
 * (c) **Values** (`A.values[k]`, `x.values[k]`): `Tensor.getImpl` at `Fin`, one `ureadFloat` at a `USize`
   offset; no `Nat.` call, no dispatch.
-* (d) **Kernels that use a stored entry as a position**: `Tensor.gatherAt`, `IndexArray.gather`, the scalar,
+* (d) **Kernels that use a stored entry as a position**: `Tensor.gather` through a `LookupMap`, `LookupMap.comp`, the scalar,
   dense-matrix and block products in both forms, the diagonal, the symmetry fold, the `toDense` of a `CooTensor`
   and of a `SparseVector`, and `SparseVector.axpy`. Each kernel reads the stored word and converts it with
   `UInt32.toUSize`/`UInt64.toUSize` (`IndexInteger.toUSize`). No declaration of the family other than the cold
   formula (a declaration whose name contains `Formula`, which reads the entries as `Nat`s by definition) has
   `UInt32.toNat` or `UInt64.toNat`. The family is asserted to contain the 64-bit kernel (`ureadUInt64`), so the
   check is not vacuous. The other properties of these kernels (dispatch shape, loops on the hot path) are those of
-  their own IR tests (`GatherIR`, `SparseProductIR`, `BlockProductIR`, `SparseDiagonalIR`,
+  their own IR tests (`GatherIR`, `LookupMapIR`, `SparseProductIR`, `BlockProductIR`, `SparseDiagonalIR`,
   `SparseSymmetryIR`, `CooTensorIR`, `SparseVectorIR`).
-* (e) **Element access** (`A[i, j]`, `v[i]`, through `CsrMatrix.getImpl`, `CscMatrix.getImpl`,
+* (e) **Element access** (`A[i, j]`, `v[i]`, through `SparseMatrix.getImpl` by rows and by columns,
   `SparseVector.getImpl`): `A[i, j]` of a CSR matrix at `Fin` indices and with the product row index
   `Fin a × Fin b`, of a CSC matrix, and `v[i]` of a sparse vector. The code each probe runs (its call graph:
   the compiler shares a specialised kernel between probes with the same instances, so a probe's name family
@@ -81,27 +81,27 @@ name. -/
 /-- `x[i]` of an `IndexArray`. -/
 @[noinline] def idxArrayEntry {n : Nat} (x : @& IndexArray n) (i : Fin n) : Nat := x[i]
 
-/-- `A.pointers[o]` of a CSR matrix. -/
+/-- `A.pointers.table[o]` of a CSR matrix. -/
 @[noinline] def csrPointerEntry {m n : Nat} (A : @& CsrMatrix Float64 (Fin m) (Fin n)) (o : Fin (m + 1)) :
     Nat :=
-  A.pointers[o]
+  A.pointers.table[o]
 
-/-- `A.indices[k]` of a CSR matrix. -/
+/-- `A.indices.table[k]` of a CSR matrix. -/
 @[noinline] def csrIndexEntry {m n : Nat} (A : @& CsrMatrix Float64 (Fin m) (Fin n)) (k : Fin A.nnz) : Nat :=
-  A.indices[k]
+  A.indices.table[k]
 
-/-- `A.pointers[o]` of a CSC matrix. -/
+/-- `A.pointers.table[o]` of a CSC matrix. -/
 @[noinline] def cscPointerEntry {m n : Nat} (A : @& CscMatrix Float64 (Fin m) (Fin n)) (o : Fin (n + 1)) :
     Nat :=
-  A.pointers[o]
+  A.pointers.table[o]
 
-/-- `A.indices[k]` of a CSC matrix. -/
+/-- `A.indices.table[k]` of a CSC matrix. -/
 @[noinline] def cscIndexEntry {m n : Nat} (A : @& CscMatrix Float64 (Fin m) (Fin n)) (k : Fin A.nnz) : Nat :=
-  A.indices[k]
+  A.indices.table[k]
 
-/-- `x.indices[k]` of a `CooTensor`. -/
+/-- `x.indices.table[k]` of a `CooTensor`. -/
 @[noinline] def cooIndexEntry {n : Nat} (x : @& CooTensor Float64 (Fin n)) (k : Fin x.nnz) : Nat :=
-  x.indices[k]
+  x.indices.table[k]
 
 /-- The probes of (a). -/
 meta def valueProbes : List Lean.Name :=
@@ -123,17 +123,17 @@ run_meta do
 /-- The pointer `o` of a CSR matrix as a `USize`. -/
 @[noinline] def csrPointerWord {m n : Nat} (A : @& CsrMatrix Float64 (Fin m) (Fin n)) (o : USize)
     (ho : o.toNat < m + 1) : USize :=
-  IndexArray.Internal.uentry A.pointers o ho
+  IndexArray.Internal.uentry A.pointers.table o ho
 
 /-- The column index `k` of a CSR matrix as a `USize`. -/
 @[noinline] def csrIndexWord {m n : Nat} (A : @& CsrMatrix Float64 (Fin m) (Fin n)) (k : USize)
     (hk : k.toNat < A.nnz) : USize :=
-  IndexArray.Internal.uentry A.indices k hk
+  IndexArray.Internal.uentry A.indices.table k hk
 
 /-- The position `k` of a `CooTensor` as a `USize`. -/
 @[noinline] def cooIndexWord {n : Nat} (x : @& CooTensor Float64 (Fin n)) (k : USize) (hk : k.toNat < x.nnz) :
     USize :=
-  IndexArray.Internal.uentry x.indices k hk
+  IndexArray.Internal.uentry x.indices.table k hk
 
 /-- The start of the row `o` of a CSR matrix. -/
 @[noinline] def csrStartWord {m n : Nat} (A : @& CsrMatrix Float64 (Fin m) (Fin n)) (o : USize)
@@ -195,14 +195,17 @@ run_meta do
 
 /-! ### (d) Kernels that use a stored entry as a position -/
 
-/-- `Tensor.gatherAt`. -/
-@[noinline] def gatherAtProbe (xs : Tensor Float64 (Fin 100)) (idx : IndexArray 50) (h : idx.Bounded 100) :
+/-- `Tensor.gather` through a `LookupMap`. -/
+@[noinline] def gatherProbe (xs : Tensor Float64 (Fin 100)) (map : Tensor.LookupMap 50 100) :
     Tensor Float64 (Fin 50) :=
-  xs.gatherAt idx h
+  xs.gather map
 
-/-- `IndexArray.gather`. -/
-@[noinline] def gatherIdxProbe (x : IndexArray 100) (map : Tensor.LookupMap 50 100) : IndexArray 50 :=
-  x.gather map
+/-- The table of `LookupMap.comp`: the composition kernel on the two tables. `LookupMap.comp` has no instance
+argument, so it is compiled once and a probe that calls it holds only the call; the probe calls the kernel that
+is its table, as `LookupMap.comp` does. -/
+@[noinline] def compProbe (outer : Tensor.LookupMap 100 200) (inner : Tensor.LookupMap 50 100) :
+    IndexArray 50 :=
+  Tensor.LookupMap.Internal.comp outer.table inner.table inner.bounded
 
 /-- The row product `A *ᵥ x` of a CSR matrix. -/
 @[noinline] def rowVecProbe (A : CsrMatrix Float64 (Fin 30) (Fin 40)) (x : Tensor Float64 (Fin 40)) :
@@ -217,22 +220,23 @@ run_meta do
 /-- The row product with a dense matrix. -/
 @[noinline] def rowMatProbe (L : CompressedLayout Float64 10 20) (B : Tensor Float64 (Fin (20 * 3))) :
     Tensor Float64 (Fin (10 * 3)) :=
-  CompressedLayout.Internal.rowMatrix L B
+  Tensor.Ragged.Internal.segmentGatherRowsDot L.pattern.pointers L.values L.pattern.indices B
 
 /-- The scatter product with a dense matrix. -/
 @[noinline] def colMatProbe (L : CompressedLayout Float64 10 20) (B : Tensor Float64 (Fin (10 * 3))) :
     Tensor Float64 (Fin (20 * 3)) :=
-  CompressedLayout.Internal.scatterMatrix L B
+  Tensor.Ragged.Internal.scatterAddScaledRows L.pattern.pointers L.values L.pattern.indices B
+    (Tensor.replicate 0)
 
 /-- The row block product. -/
 @[noinline] def blockRowProbe (L : CompressedLayout (SmallTensor Float64 h(3, 3)) 10 30)
     (x : Tensor (SmallTensor Float64 h(3)) (Fin 30)) : Tensor (SmallTensor Float64 h(3)) (Fin 10) :=
-  CompressedLayout.Internal.blockProduct L x
+  Tensor.Ragged.Internal.segmentGatherBlockMatVec L.toRagged L.pattern.indices x
 
 /-- The scatter block product. -/
 @[noinline] def blockColProbe (L : CompressedLayout (SmallTensor Float64 h(3, 3)) 10 30)
     (x : Tensor (SmallTensor Float64 h(3)) (Fin 10)) : Tensor (SmallTensor Float64 h(3)) (Fin 30) :=
-  CompressedLayout.Internal.blockScatter L x
+  Tensor.Ragged.Internal.scatterAddBlockMatVec L.toRagged L.pattern.indices x (Tensor.replicate 0)
 
 /-- The diagonal of a CSR matrix (the segment search on `USize`). -/
 @[noinline] def diagProbe (A : CsrMatrix Float64 (Fin 20) (Fin 20)) : Tensor Float64 (Fin 20) := A.diagonal
@@ -260,9 +264,9 @@ meta def natReadsOutsideFormula (decl : Lean.Name) : Lean.CoreM (Array Lean.Name
       (containsStr t "UInt32.toNat" || containsStr t "UInt64.toNat")).map (·.name)
 
 run_meta do
-  let positionKernels := [``gatherAtProbe, ``rowVecProbe, ``colVecProbe, ``rowMatProbe, ``colMatProbe,
+  let positionKernels := [``gatherProbe, ``rowVecProbe, ``colVecProbe, ``rowMatProbe, ``colMatProbe,
     ``blockRowProbe, ``blockColProbe, ``diagProbe, ``symProbe, ``cooDenseProbe, ``svDenseProbe, ``svAxpyProbe]
-  for d in positionKernels ++ [``gatherIdxProbe] do
+  for d in positionKernels ++ [``compProbe] do
     assertIRHas d ["NumLean.Bytes.ureadUInt64"] (family := true)
     let bad ← natReadsOutsideFormula d
     unless bad.isEmpty do

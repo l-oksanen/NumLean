@@ -7,7 +7,7 @@ import NumLean
 `A[i, j]` of a `CsrMatrix` and `v[i]` of a `SparseVector` against the plain C loops of
 `Benchmarks/CBaseline/sparse/access.c`, which builds the same matrices and the same queries with the same generators.
 The budget is 1.5 times the C loop (`Benchmarks/CBaseline/sparse/access.budget`). Every kernel has the pointers
-and the indices at both storage widths (forced with `CsrMatrix.ofBuffers` and `IndexArray.ofBuffer` at `UInt32` and
+and the indices at both storage widths (forced with `SparseMatrix.ofBuffers` and `IndexArray.ofBuffer` at `UInt32` and
 at `UInt64` buffers, since `IndexArray.ofFn` would choose 32 bits for both).
 
 The generators are the xorshift64 of `SparseBenchmark.lean` (`nextRand`), and a draw `s` becomes
@@ -33,7 +33,7 @@ as `guard <kernel> <bits>`, equal to the C side's. Everything else goes to stder
 * `csr_elem_matvec`: the sum over all `i, j` of `A[i, j] * x[j]` by element access in a `for_all` loop, on the
   Laplacian of a `64 × 64` grid (`m = 4096` rows), the vector `x` the entries `2 u - 1` of its stream. `n` is the
   number of rows, so `ns_per_op` is the time of a row, `m` reads. The matrix is small enough for the full `i, j` loop.
-* `csr_matvec`: the product `A *ᵥ x` (`CsrMatrix.matVecMul`) on the same matrix and `x`, `inner = 500` products per
+* `csr_matvec`: the product `A *ᵥ x` (`SparseMatrix.matVecMul`) on the same matrix and `x`, `inner = 500` products per
   run, `n` the number of rows; the ratio of the two kernels is the cost of reading the entries one by one. The
   checksum is three entries of the product and the token, as in `SparseBenchmark.lean`.
 
@@ -128,7 +128,7 @@ def laplace5 (g : Nat) : Raw := Id.run do
 def matrix32 (r : Raw) : IO (CsrMatrix Float64 (Fin r.n) (Fin r.n)) := do
   if hp : r.ptr32.size = r.n + 1 then
     let vals : Tensor Float64 (Fin r.idx32.size) := Tensor.ofFn fun i => r.vals[i.1]!
-    match CsrMatrix.ofBuffers r.ptr32 hp r.idx32 rfl vals with
+    match SparseMatrix.ofBuffers (o := .rows) r.ptr32 hp r.idx32 rfl vals with
     | some A => pure A
     | none => throw (IO.userError "matrix32: the arrays do not satisfy the invariant")
   else throw (IO.userError "matrix32: wrong number of pointers")
@@ -137,7 +137,7 @@ def matrix32 (r : Raw) : IO (CsrMatrix Float64 (Fin r.n) (Fin r.n)) := do
 def matrix64 (r : Raw) : IO (CsrMatrix Float64 (Fin r.n) (Fin r.n)) := do
   if hp : r.ptr64.size = r.n + 1 then
     let vals : Tensor Float64 (Fin r.idx64.size) := Tensor.ofFn fun i => r.vals[i.1]!
-    match CsrMatrix.ofBuffers r.ptr64 hp r.idx64 rfl vals with
+    match SparseMatrix.ofBuffers (o := .rows) r.ptr64 hp r.idx64 rfl vals with
     | some A => pure A
     | none => throw (IO.userError "matrix64: the arrays do not satisfy the invariant")
   else throw (IO.userError "matrix64: wrong number of pointers")
@@ -261,7 +261,7 @@ def finQueries (m : Nat) (hm : 0 < m) {q : Nat} (qi : Tensor UInt32 (Fin q)) : V
 /-- One whole product `A *ᵥ x` of a pass. -/
 @[noinline] def matvecPass {n : Nat} (A : CsrMatrix Float64 (Fin n) (Fin n)) (x : Tensor Float64 (Fin n))
     (t : Nat) : Float :=
-  checksum (CsrMatrix.matVecMul A x) t
+  checksum (SparseMatrix.matVecMul A x) t
 
 /-! ### Timing -/
 
@@ -332,7 +332,7 @@ def rowSum {m : Nat} (A : CsrMatrix Float64 (Fin m) (Fin m)) (x : Tensor Float64
 
 /-- The row sums of the element loop are the entries of the product, bit for bit. -/
 def checkElem {m : Nat} (A : CsrMatrix Float64 (Fin m) (Fin m)) (x : Tensor Float64 (Fin m)) : IO Unit := do
-  let y := CsrMatrix.matVecMul A x
+  let y := SparseMatrix.matVecMul A x
   for hi : i in [0:m] do
     let i' : Fin m := ⟨i, hi.upper⟩
     unless (rowSum A x i').toBits == y[i'].toBits do

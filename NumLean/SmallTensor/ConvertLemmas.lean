@@ -7,7 +7,8 @@ public import NumLean.SmallTensor.OperationsLemmas
 # Lemmas of the conversions between `R^[…]` and `SmallTensor R s`
 
 The theorems about `SmallTensor/Convert.lean`, in the namespace `NumLean.SmallTensor.Lemmas`: the entries
-of the conversions and their round trips.
+of the conversions and their round trips, and the entries of the zero tensor of small tensors made from a flat fill
+(`Tensor.Lemmas.getElem_ofFlat_replicate_zero`).
 -/
 
 @[expose] public section
@@ -173,6 +174,24 @@ theorem _root_.NumLean.Tensor.Lemmas.getElem_toTensors (t : Tensor (SmallTensor 
   have h1 : (toFin j).1 = (flatIndex (TensorIndexType.toFinHTuple j)).1 := by
     rw [← toFin_fromFinHTuple_eq_flatIndex (J := J), TensorIndexType.fromFinHTuple_toFinHTuple]
   exact ArrayType.get_congr _ (by rw [h1]; exact congrArg (fun m => (toFin i).1 * m + _) hJ) _ _
+
+/-- The tensor of small tensors made of the flat tensor `Tensor.replicate 0` (one fill of `nI * numel s` scalars, the
+storage shared) has the zero small tensor at every entry. It is how a zero start is made for a tensor of small tensors:
+`Tensor.replicate 0` of small tensors fills block by block. -/
+theorem _root_.NumLean.Tensor.Lemmas.getElem_ofFlat_replicate_zero [Zero R] {nI : Nat} [IndexType I nI] (i : I) :
+    (Tensor.ofFlat (X := SmallTensor R s) (I := I) (Tensor.replicate (0 : R) : Tensor R (Fin (nI * s.numel))))[i] =
+      0 := by
+  apply ext
+  intro j
+  have h := get_getElem_eq_array_get (Ks := Ks)
+    (Tensor.ofFlat (X := SmallTensor R s) (I := I) (Tensor.replicate (0 : R) : Tensor R (Fin (nI * s.numel)))) i
+    (flatIndex j)
+  rw [unflatten_flatIndex] at h
+  rw [h, SmallTensor.Lemmas.getElem_zero]
+  have hk : (toFin i).1 * s.numel + (flatIndex j).1 < nI * s.numel :=
+    Nat.mul_add_lt_mul_of_lt_of_lt_right (toFin i).2 (flatIndex j).2
+  exact (Tensor.Lemmas.getElem_eq_get_data (Tensor.replicate (0 : R) : Tensor R (Fin (nI * s.numel)))
+    ⟨_, hk⟩ (by rw [Tensor.size_data, Nat.mul_one]; exact hk)).symm.trans (Tensor.Lemmas.getElem_replicate _ _)
 
 end ZeroCopy
 

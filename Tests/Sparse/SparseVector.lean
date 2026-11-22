@@ -25,23 +25,23 @@ theorem positions_bounded : positions.Bounded 5 := fun k => by
 
 /-- The vector `[0, 2.5, 0, 0, -1]` of length 5, with two stored entries. -/
 def x : SparseVector Float64 (Fin 5) :=
-  ⟨⟨2, positions, positions_sorted, positions_bounded⟩,
+  ⟨⟨2, ⟨positions, positions_bounded⟩, positions_sorted⟩,
     Tensor.ofFn fun k => if k.1 = 0 then 2.5 else -1⟩
 
 example (k : Fin x.nnz) :
-    (SparseVector.toDense x)[(fromFin ⟨x.indices[k], x.pattern.bounded k⟩ : Fin 5)] = x.values[k] :=
+    (SparseVector.toDense x)[(fromFin (x.indices.get k) : Fin 5)] = x.values[k] :=
   SparseVector.Lemmas.getElem_toDense_index x k
 
-example (i : Fin 5) (h : ∀ k : Fin x.nnz, x.indices[k] ≠ i.1) : x[i] = 0 :=
+example (i : Fin 5) (h : ∀ k : Fin x.nnz, x.indices.table[k] ≠ i.1) : x[i] = 0 :=
   SparseVector.Lemmas.getElem_of_forall_ne x i h
 
 example (i : Fin 5) : (SparseVector.toDense x)[i] = x[i] := by simp
 
-example (i : Fin 5) (h : ∀ k : Fin x.nnz, x.indices[k] ≠ i.1) : (SparseVector.toDense x)[i] = 0 := by
+example (i : Fin 5) (h : ∀ k : Fin x.nnz, x.indices.table[k] ≠ i.1) : (SparseVector.toDense x)[i] = 0 := by
   simp [SparseVector.Lemmas.getElem_of_forall_ne x i h]
 
 example : SparseVector.mk? (I := Fin 5) positions (Tensor.ofFn fun _ : Fin 2 => (1 : Float64)) =
-    some ⟨⟨2, positions, positions_sorted, positions_bounded⟩, Tensor.ofFn fun _ => 1⟩ :=
+    some ⟨⟨2, ⟨positions, positions_bounded⟩, positions_sorted⟩, Tensor.ofFn fun _ => 1⟩ :=
   SparseVector.Lemmas.mk?_eq_some _ _ positions_sorted positions_bounded
 
 end NumLean.Tests.SparseVector
@@ -136,7 +136,7 @@ example (keep : Fin 5 → Bool) :
 
 open _root_.NumLean.SparseVector in
 example (idx : IndexArray 3) (hs : idx.Sorted 0 3) (hb : idx.Bounded 5) :
-    Pattern.mk? (n := 5) idx = some ⟨3, idx, hs, hb⟩ :=
+    Pattern.mk? (n := 5) idx = some ⟨3, ⟨idx, hb⟩, hs⟩ :=
   _root_.NumLean.SparseVector.Lemmas.Pattern.mk?_eq_some idx hs hb
 
 -- `union` is a formula; the merge `unionImpl` has the same positions

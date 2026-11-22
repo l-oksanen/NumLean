@@ -60,14 +60,19 @@ public meta partial def firstCaseAlts (b : Lean.IR.FnBody) : Option (Array Lean.
 
 /-- The declarations reachable from `decl` through calls of specialised copies (`_spec`), `decl` first: a
 kernel and its loops. -/
-public meta partial def reachableSpecs (decl : Lean.Name) (seen : Array Lean.Name := #[]) :
-    Lean.CoreM (Array Lean.Name) := do
+public meta partial def reachableSpecs (decl : Lean.Name) (seen : Array Lean.Name := #[])
+    (skip : Lean.Name → Bool := fun _ => false) : Lean.CoreM (Array Lean.Name) := do
   if seen.contains decl then return seen
   let mut seen := seen.push decl
   for c in calleesOf (← bodyOf decl) do
-    if containsStr c.toString ".spec_" && !containsStr c.toString "._closed_" then
-      seen ← reachableSpecs c seen
+    if containsStr c.toString ".spec_" && !containsStr c.toString "._closed_" && !skip c then
+      seen ← reachableSpecs c seen skip
   return seen
+
+/-- Whether `n` is the specialised copy of one of the formulas `formulas` (the cold branch of a dispatch that the
+kernel under test calls, such as the gather of its sort passes): not part of the kernel, not read. -/
+public meta def isColdCopy (formulas : List Lean.Name) (n : Lean.Name) : Bool :=
+  formulas.any fun f => containsStr n.toString f.toString
 
 /-- The loops of the width dispatch `decl` (a `withStorage` call, in the current module): one specialised
 kernel per width, the 32-bit and 64-bit ones reading their packed words, the third the `Array Nat`; the
@@ -75,10 +80,10 @@ kernel per width, the 32-bit and 64-bit ones reading their packed words, the thi
 function that the caller passes, for `foldl` and `map`; the cold instructions before the loop of a
 predicate), and have no `box` or `unbox`. -/
 public meta def checkDispatchLoops (decl : Lean.Name) (allow : List String := coldSize)
-    (formula : Option Lean.Name := none) : Lean.CoreM Unit := do
+    (formula : Option Lean.Name := none) (coldFormulas : List Lean.Name := []) : Lean.CoreM Unit := do
   -- a formula that is generic in the entry type is specialised too, and its copy is in the family: it is the
   -- cold branch, not a kernel, and is not read
-  let isFormula (n : Lean.Name) : Bool := match formula with
+  let isFormula (n : Lean.Name) : Bool := isColdCopy coldFormulas n || match formula with
     | some f => containsStr n.toString f.toString
     | none => false
   -- the kernels that `decl` calls, which the specialisation cache may have compiled for an earlier
@@ -90,7 +95,7 @@ public meta def checkDispatchLoops (decl : Lean.Name) (allow : List String := co
     containsStr c.toString ".spec_" && !isFormula c
   let mut kernels : Array Lean.Name := #[]
   for c in direct do
-    kernels := (← reachableSpecs c kernels)
+    kernels := (← reachableSpecs c kernels isFormula)
   kernels := kernels.filter fun c => !isFormula c
   let mut loops := (← loopsOf decl).filter fun d => !isFormula d.name
   for k in kernels do
@@ -200,8 +205,9 @@ public meta def checkDispatchShape (decl formula : Lean.Name) (passesFunction : 
 
 /-- `checkDispatchLoops` and `checkDispatchShape`. -/
 public meta def checkDispatch (decl formula : Lean.Name) (allow : List String := coldSize)
-    (passesFunction : Bool := false) (coldInstances : Bool := false) : Lean.CoreM Unit := do
-  checkDispatchLoops decl allow (some formula)
+    (passesFunction : Bool := false) (coldInstances : Bool := false) (coldFormulas : List Lean.Name := []) :
+    Lean.CoreM Unit := do
+  checkDispatchLoops decl allow (some formula) coldFormulas
   checkDispatchShape decl formula passesFunction (coldInstances := coldInstances)
 
 /-- The storage branches of the dispatch `decl`: for each alternative of the match on the storage (in the
@@ -250,19 +256,22 @@ per call before the first loop, and is not held to the preset. `formula` is call
 formula that is generic in the entry type is called through its specialised copy (`formula._at_…`), which is
 the cold branch and is not walked as a part of the kernel.
 
-`ownReads`: the reads of tables that the kernel builds itself, at a fixed width whatever the storages of its
+`coldFormulas`: the cold formulas of other dispatches that the kernel calls (the gather of the passes of its sort);
+their specialised copies are the cold branches of those dispatches, not part of the kernel, and are not walked. `ownReads`: the reads of tables that the kernel builds itself, at a fixed width whatever the storages of its
 inputs (the 64-bit selection and rank tables of the submatrix kernel read with `ureadUInt64`). Such a read is
 not taken for the read of an input of that storage: the check that no loop reads a width that no input has
 skips it. The reads of the inputs are still required. -/
 public meta def checkKernelCopy (kernel formula : Lean.Name) (ctors : List Lean.Name)
-    (allow : List String := []) (ownReads : List String := []) : Lean.CoreM Unit := do
+    (allow : List String := []) (ownReads : List String := []) (coldFormulas : List Lean.Name := []) :
+    Lean.CoreM Unit := do
   let isFormula (c : Lean.Name) : Bool :=
     c == formula || c == formula.str "_redArg" || containsStr c.toString (formula.toString ++ "._at_")
+  let isCold (c : Lean.Name) : Bool := isFormula c || isColdCopy coldFormulas c
   -- the kernel and the specialised declarations that it reaches, the formula's copy and its callees excepted
   let mut decls := #[kernel]
   for c in calleesOf (← bodyOf kernel) do
-    if containsStr c.toString ".spec_" && !containsStr c.toString "._closed_" && !isFormula c then
-      decls ← reachableSpecs c decls
+    if containsStr c.toString ".spec_" && !containsStr c.toString "._closed_" && !isCold c then
+      decls ← reachableSpecs c decls isCold
   let mut loops := #[]
   for d in decls do
     if (calleesOf (← bodyOf d)).contains d then loops := loops.push d
@@ -327,9 +336,9 @@ are the only part that the preset has to bound.
 the entry type, as closed constants built once at initialization; the closure check skips the closed
 constants. `ownReads`: the reads of the kernel's own fixed-width tables (`checkKernelCopy`). -/
 public meta def checkNestedDispatch (decl formula : Lean.Name) (sizeCalls : List Lean.Name := [``Nat.add])
-    (allow : List String := []) (coldInstances : Bool := false) (ownReads : List String := []) :
-    Lean.CoreM Unit := do
+    (allow : List String := []) (coldInstances : Bool := false) (ownReads : List String := [])
+    (coldFormulas : List Lean.Name := []) : Lean.CoreM Unit := do
   for (kernel, outerCtor, innerCtor) in ← checkNestedShape decl formula sizeCalls coldInstances do
-    checkKernelCopy kernel formula [outerCtor, innerCtor] allow ownReads
+    checkKernelCopy kernel formula [outerCtor, innerCtor] allow ownReads coldFormulas
 
 end NumLean.Tests.DispatchCheck

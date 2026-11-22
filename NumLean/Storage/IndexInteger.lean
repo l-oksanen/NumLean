@@ -64,6 +64,16 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
   pushAt (s : Store) (k : USize) (hk : k.toNat = size s) (x : ι) : Store
   /-- `pushAt` is `push`. -/
   pushAt_eq (s : Store) (k : USize) (hk : k.toNat = size s) (x : ι) : pushAt s k hk x = push s x
+  /-- `s` with the entry at position `k` replaced by `x`; in place when `s` is exclusive. It is for a kernel
+  that writes at scattered positions, such as the stable fill of a counting sort (a store of zeros is
+  `ofUFn m fun _ _ => ofNat 0`, then each key writes its slot). -/
+  uset (s : Store) (k : USize) (hk : k.toNat < size s) (x : ι) : Store
+  /-- `uset` keeps the size. -/
+  size_uset (s : Store) (k : USize) (hk : k.toNat < size s) (x : ι) : size (uset s k hk x) = size s
+  /-- Reading `uset s k hk x`: the written position gives `x`, any other the old entry. -/
+  uget_uset (s : Store) (k : USize) (hk : k.toNat < size s) (x : ι) (j : USize)
+    (hj : j.toNat < size (uset s k hk x)) :
+    uget (uset s k hk x) j hj = if j = k then x else uget s j (by rwa [size_uset] at hj)
   /-- The `IndexArray` storage that holds `s`, without a copy. -/
   wrap {n : Nat} (s : Store) (h : size s = n) : IndexArray.Storage n
   /-- `<` on entries is decided by the machine comparison. -/
@@ -134,6 +144,14 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
   size_push s x := Buffer.Lemmas.size_push s x
   pushAt s k hk x := s.pushAt k hk x
   pushAt_eq s k hk x := Buffer.Lemmas.pushAt_eq s k hk x
+  uset s k hk x := s.uset k x hk
+  size_uset s k hk x := Buffer.Lemmas.size_uset s k x hk
+  uget_uset s k hk x j hj := by
+    simp only [Buffer.Lemmas.uget_eq_get, Buffer.Lemmas.get_uset_eq_ite]
+    by_cases h : j = k
+    · subst h; simp
+    · have : ¬ k.toNat = j.toNat := fun e => h (USize.toNat_inj.mp e.symm)
+      simp [h, this]
   wrap s h := .u32 s h
   decLt x y := inferInstanceAs (Decidable (x < y))
   decLe x y := inferInstanceAs (Decidable (x ≤ y))
@@ -191,6 +209,14 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
   size_push s x := Buffer.Lemmas.size_push s x
   pushAt s k hk x := s.pushAt k hk x
   pushAt_eq s k hk x := Buffer.Lemmas.pushAt_eq s k hk x
+  uset s k hk x := s.uset k x hk
+  size_uset s k hk x := Buffer.Lemmas.size_uset s k x hk
+  uget_uset s k hk x j hj := by
+    simp only [Buffer.Lemmas.uget_eq_get, Buffer.Lemmas.get_uset_eq_ite]
+    by_cases h : j = k
+    · subst h; simp
+    · have : ¬ k.toNat = j.toNat := fun e => h (USize.toNat_inj.mp e.symm)
+      simp [h, this]
   wrap s h := .u64 s h
   decLt x y := inferInstanceAs (Decidable (x < y))
   decLe x y := inferInstanceAs (Decidable (x ≤ y))
@@ -248,6 +274,14 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
   size_push s x := Array.size_push x
   pushAt s _ _ x := s.push x
   pushAt_eq _ _ _ _ := rfl
+  uset s k hk x := s.uset k x hk
+  size_uset s k hk x := by simp [Array.uset]
+  uget_uset s k hk x j hj := by
+    simp only [Array.uget, Array.uset, Array.getElem_set]
+    by_cases h : j = k
+    · subst h; simp
+    · have : ¬ k.toNat = j.toNat := fun e => h (USize.toNat_inj.mp e.symm)
+      simp [h, this]
   wrap s h := .nat s h
   decLt x y := inferInstanceAs (Decidable (x < y))
   decLe x y := inferInstanceAs (Decidable (x ≤ y))

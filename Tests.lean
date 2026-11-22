@@ -205,6 +205,7 @@ public import Tests.Scalar.RealModel
 public import Tests.Scalar.ComplexModel
 public import Tests.Scalar.ComplexModelDiamonds
 public import Tests.Tensor.Ragged
+public import Tests.Tensor.RaggedProducts
 public import Tests.Algebra.BridgeRoundTrip
 public import Tests.Algebra.RNormBridge
 public import Tests.IR.AxpyCompiler
@@ -250,13 +251,15 @@ public import Tests.IR.IndexArrayIR
 public import Tests.Sparse.SparseVector
 public import Tests.IR.SparseVectorIR
 public import Tests.IR.GatherIR
+public import Tests.IR.LookupMapIR
+public import Tests.IR.ScatterAddIR
 public import Tests.Sparse.CooTensor
+public import Tests.IR.BucketIR
 public import Tests.IR.CooTensorIR
-public import Tests.Sparse.CsrMatrix
-public import Tests.Sparse.CscMatrix
+public import Tests.Sparse.SparseMatrix
 public import Tests.Sparse.Product
 public import Tests.IR.CompressedIR
-public import Tests.Tensor.CompressedSegmentLoop
+public import Tests.Tensor.OffsetsWalk
 public import Tests.IR.SparseProductIR
 public import Tests.IR.SparseDiagonalIR
 public import Tests.IR.SparseSymmetryIR
@@ -266,6 +269,7 @@ public import Tests.IR.SparseAccessIR
 public import Tests.Sparse.Bridge
 public import Tests.IR.BlockProductIR
 public import Tests.SmallTensor.BlockLayout
+public import Tests.SmallTensor.RaggedBlock
 public import Tests.Sparse.BlockProduct
 public import Tests.Storage.UnsafeStorage
 public import Tests.Storage.IndexArrayRun
@@ -275,16 +279,16 @@ public import Tests.Storage.IndexArraySearchRun
 public import Tests.Sparse.SparseVectorRun
 public import Tests.Sparse.SparseVectorOpsRun
 public import Tests.Tensor.GatherRun
+public import Tests.Tensor.ScatterAdd
 public import Tests.Sparse.SparseVectorAddRun
 public import Tests.Storage.IndexIntegerRun
 public import Tests.Sparse.CooTensorRun
 public import Tests.Tensor.RadixSortRun
 public import Tests.Sparse.CooTensorCompressRun
 public import Tests.Tensor.CompressedPatternRun
-public import Tests.Sparse.CsrMatrixRun
+public import Tests.Sparse.SparseMatrixRun
 public import Tests.Sparse.CompressedOpsRun
 public import Tests.Sparse.CompressedRawRun
-public import Tests.Sparse.CscMatrixRun
 public import Tests.Sparse.CompressedConversionRun
 public import Tests.Tensor.CompressedKernelsRun
 public import Tests.Sparse.ProductRun
@@ -333,15 +337,15 @@ def main : IO Unit := do
   NumLean.Tests.SparseVector.run
   NumLean.Tests.SparseVectorOps.run
   unsafe NumLean.Tests.Gather.run
+  unsafe NumLean.Tests.ScatterAdd.run
   NumLean.Tests.SparseVectorAdd.run
   NumLean.Tests.CooTensor.run
   NumLean.Tests.CooTensorCompress.run
   unsafe NumLean.Tests.CooTensorCompress.runKernelApplies
   NumLean.Tests.CompressedPattern.run
-  NumLean.Tests.CsrMatrix.run
+  NumLean.Tests.SparseMatrix.run
   NumLean.Tests.CompressedOps.run
   NumLean.Tests.CompressedRaw.run
-  NumLean.Tests.CscMatrix.run
   NumLean.Tests.CompressedConversion.run
   NumLean.Tests.Product.run
   unsafe NumLean.Tests.IndexInteger.run

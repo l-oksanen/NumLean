@@ -22,7 +22,55 @@ that kernel). At the pin some of the functions in question have their run-time b
 `implemented_by` with `lcProof`s (`copyGather`, `SmallTensor.readFlat` and `writeFlat`); the entries that
 propose to use them say so.
 
+`## Open` holds the entries that are still open and `## Closed` the entries that are done, each ending with a line "Status (index storage plan, 2026-11-21): closed" that gives the final names and files as they are in the tree.
+
 ## Open
+
+### A bound on the size of an `Array` or `Buffer` in the logic
+
+An operation on an array of `n` entries that reads positions as `USize` needs `n < USize.size` for
+`i.toUSize` to be exact. Lean's runtime guarantees it (an array cannot have `USize.size` elements,
+`Init/Data/Array/Basic.lean`), but the logic has no lemma `a.size < USize.size` for `Array`, and NumLean has
+none for `Buffer`, so every operation of `IndexArray` tests `n < USize.size` once per call (`withStorage`,
+`NumLean/Sparse/Internal/IndexArray/Dispatch.lean`) and keeps a cold branch with the meaning of the
+operation for the case that cannot happen. NumLean should state it for the buffers that its allocation functions build:
+
+```lean
+theorem Buffer.size_lt_usize_size (xs : Buffer K) : xs.size < USize.size
+```
+
+at least for a `Buffer` built by `ofFn`/`ofUFn`/`push` (the in-place builders, `Storage/BufferBuild.lean`
+already branch on `m < USize.size`), which gives `n < USize.size` for the stores of an `IndexArray`. At the
+merge this extends `Storage/BufferLemmas.lean`; with it, the size test and the cold branch of `withStorage`
+disappear and the hypothesis `hn` comes from the store.
+
+Status (Phase 2): not done — decision 8(2): `Buffer.size_lt_usize_size` has no proof from the available facts short of assuming it (the logic does not bound `ByteArray.size`), so it is not added; the size test and the cold branch of `withStorage` stay. `Buffer.toNat_usize` and `Buffer.usize_eq` take the bound as a hypothesis instead (`xs.size * n < USize.size`).
+
+### Code generation of `SmallTensor.matVecMul` at a concrete scalar
+
+`CsrMatrix.blockMatVecMul` and `blockVecMatMul` (`BlockMatrixProduct.lean`) call `SmallTensor.matVecMul` and
+`SmallTensor.transpose` in a fold. Specialised to `Float64` (the code generator specialises a definition on its
+instance arguments), the unrolled `unrolledSum` (a 16-case match on the length) is inlined into every caller
+and the code generator runs out of heartbeats (`LCNF simp`) even at `h(2, 3)`. The two definitions are
+`nospecialize`, which compiles them once for a generic scalar. NumLean could keep `matVecMul` from being
+unrolled at a symbolic length, or give it a loop form for the callers that fold over many blocks. The place
+is `SmallTensor/LinAlg.lean` (`SmallTensor.matVecMul`) and `SmallTensor/Internal/Generate.lean` (`unrolledSum`); nothing
+here is added to NumLean by this entry.
+
+`CsrMatrix.blockMatVecMul` has a kernel (the entry "A segmented block product with a gathered operand"), whose
+body is `@[inline]` so that the shape of the caller reaches the loop. At a literal shape the block step
+folds to straight-line code. At a concrete scalar and a variable shape, the same timeout happens in the
+caller. The tests (`Tests/Sparse/BlockMatrixProductRun.lean`, `BlockMatrixProductKernelsRun.lean`)
+are generic in the shape, so they take the product as a function given at each literal shape. The
+formula `blockProductFormula`, the fallback of the dispatch, is `nospecialize`, so that it is compiled once for
+a generic scalar; its cold call so passes the instance objects of the scalar, which the IR check
+(`Tests/Sparse/BlockMatrixProductIR.lean`) accepts in the cold branch only (`coldInstances`). `blockVecMatMul` has the scatter kernel
+(the entry "A scatter-add through an index table", its block form) with the same inlined body and the same
+condition on the caller; its fallback `blockScatterFormula` is `nospecialize` too.
+
+Status (Phase 2): not done — the entry proposes no declaration ("nothing here is added to NumLean by this entry"); it describes a code-generation limit that the callers work around (`nospecialize` formulas, products called at a literal shape).
+
+## Closed
 
 ### Early-exit loops over a `USize` range
 
@@ -54,6 +102,8 @@ At the merge: `allRcoNative` extends `Loop/Internal/RcoNative.lean`; `Buffer.all
 `Buffer.allAdjacent` extend `Storage/BufferOps.lean`.
 
 Status (Phase 2): done — `allRcoNative` and `allRcoNative_eq_true` (with the loop `allRcoNativeLoop` and `allRcoNativeLoop_eq_all`) in `NumLean/Loop/Internal/RcoNative.lean`, next to `foldRcoNativeLoop`: the upper bound is a parameter of the loop, so a range costs no allocation, and the loop stops at the first `false`. `IndexInteger.allRange`, `allRange.loop`, `allRange.loop_eq_true_iff` and `allRange_eq_true_iff` are deleted; `IndexArray.Internal.boundedKernel` and the probes of `Tests/Sparse/IndexArrayIR.lean` take `allRcoNative (0...usize s) fun k hk => …`. `Buffer.allRange` and `Buffer.allAdjacent` are not added: these loops run over `IndexInteger.Store`, which is also `Array Nat`, so a `Buffer`-only form would have no caller. `IndexInteger.allAdjacent` stays: it carries the previous entry and reads each entry once, so it is not an `allRcoNative`.
+
+Status (index storage plan, 2026-11-21): closed — `allRcoNative`, `allRcoNative_eq_true`, `allRcoNativeLoop` and `allRcoNativeLoop_eq_all` in `Loop/Internal/RcoNative.lean`, and `IndexInteger.allAdjacent` in `Storage/IndexInteger.lean`, as above; the IR probes of the loops are in `Tests/IR/IndexArrayIR.lean`.
 
 ### The enumeration of a `USize` range
 
@@ -97,25 +147,7 @@ the pointer facts) stays with the sparse formats.
 
 Status (Phase 2): done — `rcoNativeEntriesFrom_usize_map_toNat` (as `NumLean.rcoNativeEntriesFrom_usize_map_toNat`), `NumLean.rangeLoop_eq_foldl` (with `toUSize_add_lt` and its private helpers) and `NumLean.obs_foldl_eq_foldl` in `NumLean/Loop/Internal/RcoNative.lean`, statements unchanged, the old namespaces `IndexInteger`, `CompressedPattern.Internal` dropped; the local copies are deleted. Phase 3 change: `obs_foldl_eq_foldl` is now `Fin.obs_foldl_eq_foldl`, in `NumLean/Mathlib/Data/Fin/Foldl.lean` (statement and proof unchanged, every use switched); `rangeLoop_eq_foldl` and `rcoNativeEntriesFrom_usize_map_toNat` stay in `RcoNative.lean`. `segmentLoop_eq_foldl` and the pointer facts stay in `Internal/Compressed/SegmentLoop.lean`.
 
-### A bound on the size of an `Array` or `Buffer` in the logic
-
-An operation on an array of `n` entries that reads positions as `USize` needs `n < USize.size` for
-`i.toUSize` to be exact. Lean's runtime guarantees it (an array cannot have `USize.size` elements,
-`Init/Data/Array/Basic.lean`), but the logic has no lemma `a.size < USize.size` for `Array`, and NumLean has
-none for `Buffer`, so every operation of `IndexArray` tests `n < USize.size` once per call (`withStorage`,
-`NumLean/Sparse/Internal/IndexArray/Dispatch.lean`) and keeps a cold branch with the meaning of the
-operation for the case that cannot happen. NumLean should state it for the buffers that its allocation functions build:
-
-```lean
-theorem Buffer.size_lt_usize_size (xs : Buffer K) : xs.size < USize.size
-```
-
-at least for a `Buffer` built by `ofFn`/`ofUFn`/`push` (the in-place builders, `Storage/BufferBuild.lean`
-already branch on `m < USize.size`), which gives `n < USize.size` for the stores of an `IndexArray`. At the
-merge this extends `Storage/BufferLemmas.lean`; with it, the size test and the cold branch of `withStorage`
-disappear and the hypothesis `hn` comes from the store.
-
-Status (Phase 2): not done — decision 8(2): `Buffer.size_lt_usize_size` has no proof from the available facts short of assuming it (the logic does not bound `ByteArray.size`), so it is not added; the size test and the cold branch of `withStorage` stay. `Buffer.toNat_usize` and `Buffer.usize_eq` take the bound as a hypothesis instead (`xs.size * n < USize.size`).
+Status (index storage plan, 2026-11-21): closed — `rcoNativeEntriesFrom_usize_map_toNat` and `rangeLoop_eq_foldl` in `Loop/Internal/RcoNative.lean`, `Fin.obs_foldl_eq_foldl` in `Mathlib/Data/Fin/Foldl.lean`. The segment loop is `Tensor.Offsets.Internal.segmentLoop_eq_foldl` in `Tensor/Internal/Offsets/Walk.lean`, on `Offsets`.
 
 ### The number of elements of a `Buffer` as a `USize`
 
@@ -132,6 +164,8 @@ Status (Phase 2): not done — decision 8(2): `Buffer.size_lt_usize_size` has no
 At the merge this extends `Storage/Buffer.lean`.
 
 Status (Phase 2): done — `Buffer.usize (xs : @& Buffer K) : USize` in `NumLean/Storage/Buffer.lean`, a safe definition (no `implemented_by`, decision 8(2)): `ByteArray.usize` divided by `n.toUSize` when `n` divides `2 ^ 32` (and fits a `USize`), and the `Nat` quotient `Buffer.usizeCold` (out of line) for any other `n`. Well-definedness: the logic does not bound the byte count and `ByteArray.usize` wraps at `USize.size`; when `n ∣ 2 ^ 32` (hence `n ∣ USize.size`) the wrap cuts whole elements, so the quotient is `(size) % (USize.size / n)`, a function of the number of elements (`USize.toNat_toUSize_div_toUSize`); for other `n` it is not (`n = 3`: `2 ^ 64 - 1` and `2 ^ 64 + 1` bytes hold the same number of elements, but `ByteArray.usize / 3` gives `(2 ^ 64 - 1) / 3` and `0`), hence the `Nat` branch rather than a hypothesis on `usize`. The test is written `2 ^ 32 / n * n = 2 ^ 32 ∧ n.toUSize.toNat = n` so that the compiler folds it at a literal `n` (`Nat.mod` and `∣` do not fold). Laws in `NumLean/Storage/BufferLemmas.lean`: `Buffer.usize_ofByteArray`, `Buffer.toNat_usize_le` (no hypothesis), and `Buffer.toNat_usize` and `Buffer.usize_eq` with the hypothesis `xs.size * n < USize.size` — the entry's `xs.size < USize.size` is false for `n > 1` (`n = 8`, `2 ^ 62` elements are `2 ^ 65` bytes, and the byte count wraps to `0`). Tests and IR check: `Tests/Storage/BufferUSize.lean`. Not used in `IndexInteger` (s14.1): `IndexInteger.usize` stays the definition `(size s).toUSize`, not a class field, and `toNat_usize` and `toNat_usize_le` are unchanged. Under the `n < USize.size` that `withStorage` gives, `Buffer.usize` is not exact at `UInt64` (`2 ^ 61` words are `2 ^ 64` bytes on a 64-bit platform, `ByteArray.usize` wraps to `0`, and `Buffer.toNat_usize` needs `size * 8 < USize.size`), so `IndexInteger.toNat_usize (h : size s < USize.size)`, which `Tests/Sparse/IndexArrayIR.lean` uses, would be false; decision 8(2) keeps the size test of `withStorage` and adds no size bound. The full-range size reads keep one `Nat.shiftRight` per call, before the loops, as the IR tests already allow.
+
+Status (index storage plan, 2026-11-21): closed — `Buffer.usize`, `Buffer.usizeCold` and the laws `Buffer.usize_ofByteArray`, `Buffer.toNat_usize_le`, `Buffer.toNat_usize` and `Buffer.usize_eq` are deleted: nothing used them. The `USize` size of a store is `IndexInteger.usize` (`Storage/IndexInteger.lean`, `(size s).toUSize`) with `IndexInteger.toNat_usize` and `IndexInteger.toNat_usize_le` (`Storage/IndexIntegerLemmas.lean`).
 
 ### `Buffer.push` without `Nat` arithmetic
 
@@ -158,6 +192,8 @@ At the merge this extends `Storage/BufferOps.lean` (`pushAt_eq` in `Storage/Buff
 two exemptions disappear.
 
 Status (Phase 2): done — `Buffer.pushAt (xs : Buffer K) (k : USize) (hk : k.toNat = xs.size) (x : K) : Buffer K` in `NumLean/Storage/BufferOps.lean`, with the signature of the entry, safe. The byte offset is the `USize` product `k * n.toUSize`; the bytes are `Bytes.pushZeros bs n` with `x` written at that offset (`Buffer.pushAtBytes`), in place when exclusive, and trailing bytes of the representing array are not cut: `x` overwrites them, and as many zero bytes are left after it as trailing bytes, which `Rel` does not see. Because the logic does not bound the size, the product can wrap; the body (`Buffer.pushAtBody`, `NumLean/Storage/Internal/BufferOps.lean`) tests `n.toUSize.toNat = n ∧ k * n.toUSize / n.toUSize = k` and otherwise is `push` (`pushBytes`), written as the out-of-line, instance-free byte helpers `Buffer.growCold` and `Buffer.endCold` (`@[noinline]`, they take `n : Nat`; with `Buffer.endCold_add_le_size_growCold`) and the write of the element through the instance in the caller, so `pushAt_eq` needs no hypothesis. (s13 had `Buffer.pushCold`, `@[noinline, nospecialize]` with the instance as an argument; s14.1 replaced it, because in a specialised loop it made the compiler build the `ByteRepr` instance as closed constants with `pap`s and box the element, which the IR checks of `CompressedIR`, `CooTensorIR` and `SparseMatrixSubmatrixIR` reject.) At a literal `n` the test of `n` folds and the overflow test is a shift and a compare; in a loop specialised over a `ByteRepr` instance, where `n` is a run-time `Nat` argument, the test of `n` stays (`USize.ofNat`, `USize.toNat`, `Nat.decEq`; still no `Nat.mul` or `Nat.shiftRight`). Laws in `NumLean/Storage/BufferOpsLemmas.lean`: `Buffer.pushAt_eq : xs.pushAt k hk x = xs.push x`, `Buffer.pushAt_ofByteArray`, `Buffer.size_pushAt`. The IR check of `Tests/Storage/BufferUSize.lean` (a copy loop into a `Buffer UInt64` bounded by `usize`) passes `assertHotPath` with no exemption. Where it is used (s14.1): the class field `IndexInteger.pushAt` with the law `IndexInteger.pushAt_eq` (`Buffer.pushAt` at `UInt32` and `UInt64`, `Array.push` at `Nat`) and the lemma `IndexInteger.size_pushAt`; called by `Tensor.Internal.prefixLoop` (`countOffsets`, the rank table and the pointers of the submatrix), `IndexArray.Internal.gatherLoop` and `CooTensor.Internal.runLoop` (s14.2), and by `CompressedPattern.Internal.positionsSegment` with `positionsLoop` (s14.3; `positionsLoop` now tests the end of a segment, `cur ≤ next ≤ nnz`, instead of clamping it, so that the start of a segment is the number of entries pushed); none of these loops has `Nat.shiftRight` or `Nat.mul` in its IR any more. `submatrixSegmentFill` (its count, the kept positions so far, is not at hand: passing it back from the segment loop would be a pair per segment, which the IR check forbids), `SparseVector.Internal.mergeLoop` and `compactLoop` (their output count is not a loop variable) and the single pushes before the loops keep `push`. The IR exemptions (`Nat.shiftRight`, `Nat.mul`) stay in the test files unchanged: the IR tests are not edited, and the fill (`SparseMatrixSubmatrixIR.lean`) and the sparse-vector merge (`SparseVectorIR.lean`) still need them; those of `CompressedIR.lean` now match nothing in its loops.
+
+Status (index storage plan, 2026-11-21): closed — `Buffer.pushAt` in `Storage/Buffer/Ops.lean`, with `Buffer.Lemmas.pushAt_eq`, `Buffer.Lemmas.size_pushAt` and `Buffer.Lemmas.pushAt_ofByteArray` in `Storage/Buffer/OpsLemmas.lean`; the class field `IndexInteger.pushAt` with its law `IndexInteger.pushAt_eq` in `Storage/IndexInteger.lean`, and `IndexInteger.size_pushAt` in `Storage/IndexIntegerLemmas.lean`. The loops that push with it are `Tensor.Internal.prefixLoop` (`Tensor/Internal/CountOffsets.lean`), `Tensor.Internal.runLoop` (`Tensor/Internal/Runs/Kernels.lean`) and `Tensor.Offsets.Internal.positionsLoop` (`Tensor/Internal/Offsets/Positions/Kernels.lean`); its IR check is `Tests/Storage/BufferPushAt.lean`.
 
 ### An index-integer class: packed word stores and `Array Nat` behind one interface
 
@@ -197,6 +233,8 @@ class IndexInteger (ι : Type) extends LT ι, LE ι where
 `Storage/Buffer.lean`, and its loops use the two `Buffer` helpers above instead of the local ones.
 
 Status (Phase 2): done — moved as it is to `NumLean/Storage/IndexInteger.lean` (lemmas: `NumLean/Storage/IndexIntegerLemmas.lean`), declaration names unchanged; its loops are covered by the entry "Early-exit loops over a `USize` range" (`allRcoNative` replaces `allRange`; `allAdjacent` stays). The files of `IndexArray` that it serves moved with it: `Storage/IndexArray.lean`, `Storage/IndexArrayLemmas.lean` and `Storage/Internal/IndexArray/` (`Dispatch`, `Kernels`, `Predicates`, `Raw`, `Search`, `Storage`). They import specific modules of `Loop/`, `Storage/` and `Mathlib/`, no topic umbrella and nothing of `Tensor/` or `Sparse/`.
+
+Status (index storage plan, 2026-11-21): closed — `IndexInteger` and its three instances are in `Storage/IndexInteger.lean`, its lemmas in `Storage/IndexIntegerLemmas.lean`; `IndexArray` is in `Storage/IndexArray.lean` and `Storage/IndexArrayLemmas.lean`, with its representation, dispatch and kernels in `Storage/Internal/IndexArray/` (`Storage.lean`, `WithStorage.lean`, `Formula.lean`, `Kernels.lean`, `KernelsSpec.lean`, `Dispatch.lean`, `Fit.lean`, `Adjacent.lean`, `Raw.lean`). `IndexArray n` is the one index storage of the host: the table of `Tensor.LookupMap`, the table of `Tensor.Offsets`, the keys of `Tensor.bucket?` and `Tensor.radixSort?`, and the indices of the sparse formats.
 
 ### `Ragged.offsets` and `Tensor.OffsetsValid` are fixed to `Buffer UInt64`
 
@@ -259,6 +297,8 @@ fields; `CompressedPattern.mk?` decides the four facts through `Ragged.mk?` (off
 
 Status (Phase 2): not done — deferred: needs a `Ragged` over `IndexArray`, part of the index-storage unification (decisions 5 and 8); `Ragged.offsets` and `Tensor.OffsetsValid` are unchanged (decision 8(2)). `IndexArray` and `IndexArray.OffsetsValid` (with `isOffsetsValid`, `decideOffsetsValid`, `le_of_le`, `le_nValues`) moved to `NumLean/Storage/IndexArray.lean` and `NumLean/Storage/IndexArrayLemmas.lean`, and `IndexArray.offsetsValid_ofBuffer64_iff` to `NumLean/Tensor/Ragged.lean`.
 
+Status (index storage plan, 2026-11-21): closed — `Tensor.Offsets nSegments nValues` (`Tensor/Lookup.lean`) holds a `table : IndexArray (nSegments + 1)` that is `IndexArray.OffsetsValid nValues` (`Storage/IndexArray.lean`), the one definition of valid offsets, checked by `IndexArray.isOffsetsValid`; `Tensor.Offsets.mk?` builds it, its laws are `Tensor.Lemmas.Offsets.mk?_eq_some` and the other lemmas of `Tensor.Lemmas.Offsets` (`Tensor/LookupLemmas.lean`). `Tensor.Ragged X nSegments nValues` has `offsets : Offsets nSegments nValues` and `Tensor.Ragged.mk?` takes an `IndexArray` (`Tensor/Indirect.lean`). `Tensor.OffsetsValid`, `Tensor.decideOffsetsValid` and `IndexArray.offsetsValid_ofBuffer64_iff` are deleted; `IndexArray.Lemmas.OffsetsValid.le_of_le` is in `Storage/IndexArrayLemmas.lean`.
+
 ### A search for a value in one segment of a ragged array, from `USize` positions
 
 `CompressedPattern.Internal.searchSegment` (`NumLean/Sparse/Internal/Compressed/SearchSegment.lean`) finds the
@@ -317,6 +357,8 @@ loop and its theorem move to NumLean together with `lowerBound` (`Internal/Index
 
 Status (Phase 2): not done — deferred: needs a `Ragged` over `IndexArray`, part of the index-storage unification (decisions 5 and 8); the kernels moved unchanged: `searchSegment` (with `toNat_searchSegment`) is in `NumLean/Tensor/Internal/Compressed/SearchSegment.lean`, and `lowerBoundLoop` and `toNat_lowerBoundLoop` are in `NumLean/Storage/Internal/IndexArray/Kernels.lean`. `Ragged.searchSegment` is not added.
 
+Status (index storage plan, 2026-11-21): closed — `Tensor.Offsets.Internal.searchSegment` and `toNat_searchSegment` in `Tensor/Internal/Offsets/SearchSegment.lean`, on `Offsets` and a `LookupMap` table over `IndexArray.findSorted`; `lowerBoundLoop` is in `Storage/Internal/IndexArray/Kernels.lean` and `toNat_lowerBoundLoop` in `Storage/Internal/IndexArray/KernelsSpec.lean`. `Ragged.searchSegment` is not added: the search is on `Offsets`, and the element read `A[i, j]` of a compressed matrix (`Tensor/Internal/Compressed/Get.lean`) calls it.
+
 ### A scatter of blocks through an index table
 
 `TensorType.copyGather` only gathers (`dst[k] := src[map[k]]`), and `TensorScatterAddOps` takes affine
@@ -356,6 +398,8 @@ such lemma (searched `Loop/`, `Storage/BufferBuild.lean`). It belongs in `Interf
 next to `ArrayType.scatterBlocks`, as the proof of `toArray_scatterBlocks`.
 
 Status (Phase 2): done — (a) the scatter lemma: `NumLean.scatter_obs_eq_foldl`, `NumLean.foldl_write_of_eq`, `NumLean.foldl_write_of_forall_ne`, `NumLean.foldl_update_of_eq` and `NumLean.foldl_update_of_forall_ne` in `NumLean/Loop/Internal/RcoNative.lean` (statements unchanged, namespace `SparseVector.Internal` dropped; Phase 3 change: the four `foldl_*` lemmas are now `Fin.foldl_write_of_eq`, `Fin.foldl_write_of_forall_ne`, `Fin.foldl_update_of_eq` and `Fin.foldl_update_of_forall_ne` in `NumLean/Mathlib/Data/Fin/Foldl.lean`, statements and proofs unchanged, every use switched; `NumLean.scatter_obs_eq_foldl` stays in `RcoNative.lean`), not in `Interface/ArrayTypeLemmas.lean` as the entry says: the lemma is the specification of every scatter kernel (the block scatter, the scatter-add of `SparseVector.axpy` and `CooTensor.toDense`, the product kernels), none of which mentions an `ArrayType`, so it lives with the loops that it is about. The operation `ArrayType.scatterBlocks` is (b). (b) the operation: `ArrayType.scatterBlocks` in `NumLean/Interface/ArrayTypeScatter.lean`, with its laws in `NumLean/Interface/ArrayTypeScatterLemmas.lean` (`ArrayType.get_scatterBlocks` for any table, with repeated positions; `get_scatterBlocks_of_injective`, `get_scatterBlocks_of_forall_ne`; `size_scatterBlocks`). The operations are not in `Interface/ArrayType.lean` or `ArrayTypeLemmas.lean` as the entry says: they take an `IndexInteger.Store` as the index table, and `Storage/Internal/BufferBuild.lean` imports those two files, so importing `Storage/IndexInteger.lean` there would be a cycle. Signature changes of the entry: the table is indexed as the local loop does (by `USize`, `hmap : ∀ k hk, map[k] * width + width ≤ size dst`), and there is an extra hypothesis `hfit : ArrayType.ScatterFit m width (size dst)` (the `USize` fit facts the loop needs). No `Buffer` instance, `implemented_by` or class field is added (decision 8(2)); the scatter lemma is `scatter_obs_eq_foldl` in `Loop/Internal/RcoNative.lean`. `SparseVector.Internal.scatterLoop`, `copyBlock`, `axpyBlock`, `BlockOp`, `get_scatterLoop`, `get_copyBlock`, `get_axpyBlock` are deleted (the loops are `ArrayType.Internal.blocksLoop`, `writeBlock`, `addBlock`); `get_blockLoop` is not deleted: the dense-matrix products (`addScaledBlock`) use it, so it is `ArrayType.get_blockLoop` in `ArrayTypeScatterLemmas.lean`, with `mem_block_iff` (`ArrayType.mem_block_iff`).
+
+Status (index storage plan, 2026-11-21): closed — `ArrayType.scatterBlocks` and `ArrayType.ScatterFit` are in `Storage/Scatter.lean` (not `Interface/ArrayTypeScatter.lean`), their laws `ArrayType.get_scatterBlocks`, `ArrayType.size_scatterBlocks`, `ArrayType.get_scatterBlocks_of_injective` and `ArrayType.get_scatterBlocks_of_forall_ne` in `Storage/ScatterLemmas.lean`. The loops `ArrayType.Internal.blocksLoop`, `ArrayType.Internal.writeBlock`, `ArrayType.Internal.addBlock` and `ArrayType.Internal.pushBlock` and their laws `ArrayType.Internal.get_blocksLoop`, `ArrayType.Internal.get_writeBlock`, `ArrayType.Internal.get_addBlock`, `ArrayType.Internal.get_blockLoop` and `ArrayType.Internal.mem_block_iff` are in `Storage/Internal/Scatter.lean` (the names `ArrayType.get_blockLoop` and `ArrayType.mem_block_iff` are gone). `scatter_obs_eq_foldl` is in `Loop/Internal/RcoNative.lean`; `Fin.foldl_write_of_eq`, `Fin.foldl_write_of_forall_ne`, `Fin.foldl_update_of_eq` and `Fin.foldl_update_of_forall_ne` are in `Mathlib/Data/Fin/Foldl.lean`. The scatters of `SparseVector` are `SparseVector.Internal.scatterKernel` and `SparseVector.Internal.scatterAddKernel` (`Sparse/Internal/SparseVector/Kernels.lean`).
 
 ### A gather through an index table of any width
 
@@ -423,6 +467,8 @@ equation with it. At the merge the CSR ↔ CSC conversion is then the stable `so
 (the entry "A stable radix sort of keys below a bound"), the counted offsets (the entry "Offsets from
 keys of any width, by counting") and two gathers, and `gatherKernel`, `gatherLoop` (`ConversionKernels.lean`)
 and `gatherIndices` (`GatherIndices.lean`) go away.
+
+Status (index storage plan, 2026-11-21): closed — `Tensor.gather xs map` (`Tensor/Indirect.lean`, law `Tensor.Lemmas.getElem_gather`) through a `LookupMap m n` (`Tensor/Lookup.lean`) whose table is an `IndexArray` of any storage: `TensorType.copyGather` on the flat components, which `ArrayType.copyGather` (`Interface/Host/Internal/TensorType.lean`) runs as the dispatch `Tensor.Internal.gatherBlocks` (`Tensor/Internal/Gather/Dispatch.lean`, law `Tensor.Internal.gatherBlocks_eq`), one kernel `Tensor.Internal.gatherKernel` per width (`Tensor/Internal/Gather/Kernels.lean`); no `implemented_by` and no trusted code. For kernels with no `TensorType` in their signatures there is `Tensor.Internal.gatherTensor` with `Tensor.Internal.getElem_gatherTensor` (`Tensor/Internal/Gather/TensorGather.lean`). `Tensor.gather` is for `X : Type u`. `Tensor.gatherAt`, `Tensor.getElem_gatherAt`, `IndexArray.gather`, `IndexArray.getElem_gather`, `IndexArray.Bounded.gather`, `copyGatherImpl`, `Tensor/Gather.lean`, `Tensor/Internal/GatherAt/` and `Tensor/Internal/IndexArrayGather.lean` are deleted. The gather of an index array is the composition `Tensor.LookupMap.comp` (`Tensor/Lookup.lean`, laws `Tensor.Lemmas.LookupMap.get_comp` and `Tensor.Lemmas.LookupMap.getElem_table_comp`), whose kernel is `Tensor.LookupMap.Internal.comp` (`Tensor/Internal/LookupMap/CompDispatch.lean`); the reads of a table are `Tensor.LookupMap.Internal.sourceAt` (`Tensor/Internal/LookupMap/Read.lean`, was `Tensor/Internal/LookupMapRead.lean`).
 
 ### A scatter-add through an index table
 
@@ -545,6 +591,8 @@ as offsets, the indices as `idx`, `x` as `scale` and `Tensor.replicate 0` as `ds
 
 Status (Phase 2): done for the block form — `ArrayType.scatterAddBlocks` and `ArrayType.get_scatterAddBlocks` (order `a * src + dst`, the accumulator on the right, in table order with repeated positions) in `NumLean/Interface/ArrayTypeScatter.lean` and `ArrayTypeScatterLemmas.lean`; `SparseVector.Internal.scatterAddKernel` (`axpy`) calls it. The COO scatter-add (`CooTensor.Internal.scatterAddLoop`/`scatterAddKernel`) stays: it adds whole `X`s with `X`'s `+` at repeated positions, while `scatterAddBlocks` adds components with `K`'s `*` and `+`, a different operation. The scaled segment forms `Ragged.scatterAddScaled` and `Ragged.scatterAddBlockMatVec` are not done — deferred: need a `Ragged` over `IndexArray`, part of the index-storage unification (decisions 5 and 8; decision 8(1)(b)); the kernels stay in `NumLean/Sparse/Internal/SparseVector/Kernels.lean` (`scatterAddKernel`) and `NumLean/Sparse/Internal/SparseMatrixProduct/`.
 
+Status (index storage plan, 2026-11-21): closed — the block form is `ArrayType.scatterAddBlocks` with `ArrayType.get_scatterAddBlocks` (`Storage/Scatter.lean`, `Storage/ScatterLemmas.lean`). The scatter-add of whole entries through a lookup map is `Tensor.scatterAdd dst map src` (`Tensor/Indirect.lean`; `Tensor.Internal.scatterAdd` and `Tensor.Internal.scatterAddKernel` in `Tensor/Internal/ScatterAdd/`) with the law `Tensor.Lemmas.getElem_scatterAdd` (the order-independent sum), and the affine one is `View.scatterAdd`; it and the scatters of blocks run the one loop `ArrayType.Internal.blocksLoop` (`Storage/Internal/Scatter.lean`). The scaled segment forms are `Tensor.Ragged.scatterAddScaled` and `Tensor.Ragged.scatterAddScaledRows` (`Tensor/Indirect.lean`) and `Tensor.Ragged.scatterAddBlockMatVec` (`SmallTensor/Ragged.lean`). `CooTensor.toDense` runs `CooTensor.toDenseImpl`, one `Tensor.scatterAdd` into zeros (`CooTensor.Lemmas.toDense_eq_toDenseImpl`, `Sparse/CooTensor.lean`); `CooTensor.Internal.scatterAddLoop` and `CooTensor.Internal.scatterAddKernel` are deleted. The scatter-add of `SparseVector.axpy` is `SparseVector.Internal.scatterAddKernel` (`Sparse/Internal/SparseVector/Kernels.lean`).
+
 ### A stable radix sort of keys below a bound
 
 `Tensor.bucket?` (`Tensor/Bucket.lean`) sorts keys below `nBuckets` with `nBuckets` counters (and
@@ -621,6 +669,8 @@ through an index table of any width".
 
 Status (Phase 2): done, with the parts below not added — `Tensor.LookupMap.comp`, `Tensor.LookupMap.get_comp`, `Tensor.LookupMap.toTensor` and `Tensor.getNat!_data_eq` are in `NumLean/Tensor/Lookup.lean`. `comp`'s table is built directly with `Buffer.ofFn` (one word of the table of `outer` per entry of `inner`, no bound on `n`), not with `Tensor.gather`: `Lookup.lean` cannot import `Gather.lean`, and this keeps it free of the `implemented_by` gather. `getNat!_lookupComp` is deleted (no user). `Tensor.StableSortOf` (with `surjective`, `bijective`, `congr`, `eq_sort`, `comp`) is in `NumLean/Tensor/Bucket.lean`. `Tensor.radixSortAt?` (was `sortPermutation`, same argument order, `Option (LookupMap n n)`), `Tensor.radixSortAt?_spec` (was `sortPermutation_spec`), `Tensor.radixSort? (bound) (keys : Buffer UInt64) : Option (LookupMap keys.size keys.size)` and `Tensor.radixSort?_spec` are in `NumLean/Tensor/RadixSort.lean`, a new tier-1 file and not `Bucket.lean`: the kernel calls `bucket?`, so `Bucket.lean` cannot import it (a cycle); `StableSortOf` stays in `Bucket.lean`, which the proofs import. The kernel pieces (`wordDigits`, `natDigits`, `passDigits`, `passBuckets`, `bucketPass`, `radixLoop`, `boundBits`, `sortPlan`, the driver `Tensor.Internal.radixSortAt?` and `radixSortStorage`, was `sortPermutationStorage`) are in `NumLean/Tensor/Internal/RadixSort.lean`, and the proofs in `NumLean/Tensor/Internal/RadixSortSpec.lean` (namespace `Tensor.Internal`). `Internal/CooTensor/Sort.lean` and `SortSpec.lean` are deleted. Not added, with reasons: `Sorted`, `Sorted.Certificate` and the entry's `inverse` — the order of the result is the theorem `radixSortAt?_spec`, so the permutation needs no certificate, and no caller uses an inverse; `Tensor.bucket?_eq_some_of_keysInRange` — its proof needs what NumLean's `bucketCounts`/`bucketMaps` compute, which no theorem states, and those stay as they are (decision 8(2)), so the `none` fallbacks of `compressKernel` and `compressByInnerKernel` stay.
 
+Status (index storage plan, 2026-11-21): closed — `Tensor.radixSort? bound keys : Option (LookupMap n n)` on `IndexArray` keys (`Tensor/RadixSort.lean`, laws `Tensor.Lemmas.radixSort?_eq_none_iff`, `Tensor.Lemmas.radixSort?_spec` and `Tensor.Lemmas.get_radixSort?` in `Tensor/RadixSortLemmas.lean`), the dispatch `Tensor.Internal.radixSort` (`Tensor/Internal/RadixSortDispatch.lean`) and the store-level kernel `Tensor.Internal.radixSortAt?` with `Tensor.Internal.radixSortAt?_spec` (`Tensor/Internal/RadixSort.lean`, `Tensor/Internal/RadixSortSpec.lean`). `Tensor.LookupMap.comp` and `Tensor.Lemmas.LookupMap.get_comp` are in `Tensor/Lookup.lean` and `Tensor/LookupLemmas.lean`; `Tensor.StableSortOf` with `Tensor.Lemmas.StableSortOf.eq_sort` is in the same two files (not in `Tensor/Bucket.lean`), the one statement of stability, which `bucket?` carries as `Tensor.Bucketed.Certificate.stableSortOf`. `Tensor.Lemmas.getNat!_data_eq` is in `Tensor/IndirectLemmas.lean`. `Tensor.LookupMap.toTensor` is deleted. Not added, as in the status above: `Sorted.Certificate`, an `inverse` of the sort, and `Tensor.bucket?_eq_some_of_keysInRange`.
+
 ### Offsets from keys of any width, by counting
 
 `Tensor.bucketCounts` and `Tensor.bucketOffsets` (`Tensor/Internal/BucketSort.lean`) count the keys of a
@@ -658,6 +708,8 @@ pattern, so it moves with them.
 
 Status (Phase 2): done — `Tensor.countOffsets`, `Tensor.getElem_countOffsets`, `Tensor.offsetsValid_countOffsets`, `Tensor.getElem_countOffsets_last`, `Tensor.lt_countOffsets_iff` and `Tensor.countOffsets_le_and_lt_iff` in `NumLean/Tensor/Bucket.lean` (statements as the local ones, with `nSeg` renamed `nBuckets`; the proofs are `Tensor.Internal.…`). The kernel (`countLoop`, `prefixLoop`, `CountFit`, `countOffsetsKernel`, `countOffsetsFormula`, `countOffsetsArray`) is in `NumLean/Tensor/Internal/CountOffsets.lean`, its spec (`toNat_get_countLoop`, `size_prefixLoop`, `uget_prefixLoop_of_lt`, `toNat_uget_prefixLoop_of_le`, `countOffsetsKernel_eq`, …) in `Tensor/Internal/CountOffsetsSpec.lean`, and the dispatch (`countOffsetsArray_eq`, `Tensor.Internal.countOffsets`, `countOffsets_eq`) with the proofs of the laws in `Tensor/Internal/CountOffsetsDispatch.lean`: three files, not two, because the dispatch needs the spec, which needs the kernel. `CompressedPattern.countPointers` and its modules `Pointers`, `CountPointers`, `CountPointersSpec` are deleted. `Tensor.bucketCounts` and `Tensor.bucketOffsets` are not rebased on `countOffsets` (decision 8(2)).
 
+Status (index storage plan, 2026-11-21): closed — `Tensor.countOffsets nBuckets keys h` (`Tensor/Indirect.lean`) with `Tensor.Lemmas.getElem_countOffsets`, `Tensor.Lemmas.offsetsValid_countOffsets`, `Tensor.Lemmas.getElem_countOffsets_last`, `Tensor.Lemmas.lt_countOffsets_iff` and `Tensor.Lemmas.countOffsets_le_and_lt_iff` (`Tensor/IndirectLemmas.lean`); the dispatch `Tensor.Internal.countOffsets` (`Tensor/Internal/CountOffsetsDispatch.lean`), the kernel `Tensor.Internal.countOffsetsKernel` with `Tensor.Internal.countLoop` and `Tensor.Internal.prefixLoop` (`Tensor/Internal/CountOffsets.lean`) and its specification (`Tensor/Internal/CountOffsetsSpec.lean`), on keys in an `IndexArray` of any storage. The counting sort `Tensor.bucket?` calls the same counting kernel, through `Tensor.Internal.bucketTables` and `Tensor.Internal.bucketKernel` (`Tensor/Internal/Bucket/Dispatch.lean`, `Tensor/Internal/Bucket/Kernels.lean`). `CompressedPattern.countPointers` is deleted.
+
 ### A segmented selection of a ragged array, with renumbering of the inner indices
 
 `Ragged`, `Bucketed` and `LookupMap` have no segmented filter: nothing keeps, in each of a chosen list of
@@ -683,6 +735,8 @@ a sparse matrix, and `Pattern`/`rank` move with `SparseVector`.
 
 Status (Phase 2): not done — deferred: needs a `Ragged` over `IndexArray`, part of the index-storage unification (decisions 5 and 8); the kernels stay in `NumLean/Sparse/Internal/SparseMatrixSubmatrix/` (`submatrixKernel`, `Rank`, `Segments`, `Assembly`; only the counting pass moved, as `Tensor.countOffsets`). `Ragged.selectSegments` is not added.
 
+Status (index storage plan, 2026-11-21): closed — the loops `Tensor.Offsets.Internal.selectCountLoop`, `Tensor.Offsets.Internal.selectPointers`, `Tensor.Offsets.Internal.selectFillLoop`, `Tensor.Offsets.Internal.selectSources`, `Tensor.Offsets.Internal.selectInner` and the fit `Tensor.Offsets.Internal.SelectFit` in `Tensor/Internal/Offsets/Select/Kernels.lean`, with the specification on `Offsets` and `LookupMap` in `Tensor/Internal/Offsets/Select/Formula.lean` and `Tensor/Internal/Offsets/Select/KernelsSpec.lean`. The submatrix of a compressed layout calls them (`CompressedLayout.Internal.submatrixKernel`, `Sparse/Internal/Submatrix/Assembly.lean`). `Ragged.selectSegments` is not added: the selection is on `Offsets`.
+
 ### The 64-bit word view of an `IndexArray` with no bound
 
 `IndexArray.toBuffer64` needs `Bounded (2 ^ 63)`. A kernel that already knows its entries are below
@@ -693,6 +747,8 @@ without that hypothesis. Written locally as `IndexArray.toBuffer64Wrapping`
 goes next to `IndexArray.toBuffer64`, which could take it as its definition with the bound as a lemma.
 
 Status (Phase 2): done — `IndexArray.toBuffer64Wrapping` (with `size_toBuffer64Wrapping`, `toNat_get_toBuffer64Wrapping`, `ofBuffer64_toBuffer64Wrapping`) is next to `IndexArray.toBuffer64` in `NumLean/Storage/Internal/IndexArray/Raw.lean`.
+
+Status (index storage plan, 2026-11-21): closed — `IndexArray.toBuffer64Wrapping` in `Storage/IndexArray.lean`, with `IndexArray.Lemmas.size_toBuffer64Wrapping`, `IndexArray.Lemmas.toNat_get_toBuffer64Wrapping` and `IndexArray.Lemmas.ofBuffer_toBuffer64Wrapping` (was `ofBuffer64_toBuffer64Wrapping`) in `Storage/IndexArrayLemmas.lean`, next to `IndexArray.ofBuffer` and `IndexArray.toBuffer`.
 
 ### `Tensor.transpose` for entries with a flat representation
 
@@ -716,6 +772,8 @@ with `Tensor.transpose` its scalar special case (`nX = 1`), which at the merge b
 and gets `toDense_transpose` for the compressed matrices as a corollary for every entry type.
 
 Status (Phase 2): done — `Tensor.transposeBlocks`, `Tensor.getElem_transposeBlocks` and `Tensor.transposeBlocks_eq_transpose` in `NumLean/Tensor/Transpose.lean`, with the signature of the entry (binders as in `Tensor/Reshape.lean`). The body is one `Tensor.ofFn fun ji => A[ji.2, ji.1]` (one `HasFlatRepr.ofFn` pass, nothing filled first, no `Array`), so it needs no `Tensor/Internal/` file. `Tensor.transpose` and its lemmas are unchanged (decision 8(2)), so `transpose` is not a one-line wrapper of `transposeBlocks`: it keeps its `View.extract` gather, and the equivalence is the theorem `transposeBlocks_eq_transpose`. `toDense_transpose` of the compressed matrices for every entry type is not added: the public sparse API keeps its Phase 1 statements, and the entrywise `getElem_toDense_transpose` already holds for every `X`. Test: `Tests/Tensor/TransposeBlocks.lean` (`SmallTensor Float64 h(2)` over `Fin 2 × Fin 3`, and the scalar case against `Tensor.transpose`).
+
+Status (index storage plan, 2026-11-21): closed — `Tensor.transposeBlocks` in `Tensor/Operations.lean`, with `Tensor.Lemmas.getElem_transposeBlocks` and `Tensor.Lemmas.transposeBlocks_eq_transpose` in `Tensor/OperationsLemmas.lean`; the test is `Tests/Tensor/TransposeBlocks.lean`.
 
 ### Runs of equal keys: a run numbering and a segmented reduction
 
@@ -764,6 +822,8 @@ runs. At the merge `Runs` extends `Tensor/Bucket.lean`, `segmentFold` extends
 
 Status (Phase 2): not done — deferred: needs a `Ragged` over `IndexArray`, part of the index-storage unification (decisions 5 and 8); the kernels stay in `NumLean/Sparse/Internal/CooTensor/Kernels.lean` (`runLoop`, `runNumbers`) with their laws in `RunsSpec.lean`; the radix sort they follow moved to `Tensor/RadixSort.lean` (entry above). `Ragged.segmentFold` and a `Ragged` from the run boundaries are not added.
 
+Status (index storage plan, 2026-11-21): closed — the run numbering `Tensor.Internal.runNumbers` with `Tensor.Internal.runLoop` (`Tensor/Internal/Runs/Kernels.lean`), `Tensor.Internal.RunsOf`, `Tensor.Internal.runNumbers_spec` and `Tensor.Internal.runNumbers_slot_lt` (`Tensor/Internal/Runs/KernelsSpec.lean`), on the store of a `LookupMap` table. The segmented reduction is `Tensor.Ragged.segmentFold` (`Tensor/Indirect.lean`) over `Tensor.Offsets.foldSegment` (`Tensor/Lookup.lean`), with `Tensor.Lemmas.Ragged.getElem_segmentFold_add_eq_sum` (the segment sum) and `Tensor.Lemmas.Ragged.getElem_segmentFold` (`Tensor/IndirectLemmas.lean`); it has no kernel of its own, and no `Ragged` from the run boundaries is added.
+
 ### The segment of an `IndexArray`, and a `Ragged` of sparse segments
 
 `CompressedLayout.segment` (`NumLean/Sparse/Internal/Compressed/Segment.lean`) copies the stored positions
@@ -787,6 +847,8 @@ With `Ragged.offsets` over `IndexArray` (the entry "`Ragged.offsets` and `Tensor
 with the values of the same window, and `segmentIndices`, `segmentLength` and `segmentPattern` go away.
 
 Status (Phase 2): done for `IndexArray`, deferred for `Ragged` — `IndexArray.extract`, `IndexArray.getElem_extract` and `IndexArray.Sorted.extract` are in `NumLean/Storage/IndexArray.lean` and `NumLean/Storage/IndexArrayLemmas.lean` (with `Storage.extract` in `Storage/Internal/IndexArray/Storage.lean`), moved with the rest of `IndexArray` and unchanged. The `Ragged` part is not done — deferred: needs a `Ragged` over `IndexArray`, part of the index-storage unification (decisions 5 and 8); `CompressedLayout.segment` stays in `NumLean/Sparse/Internal/Compressed/Segment.lean`.
+
+Status (index storage plan, 2026-11-21): closed — `IndexArray.extract`, `IndexArray.Lemmas.getElem_extract` and `IndexArray.Lemmas.Sorted.extract` are in `Storage/IndexArray.lean` and `Storage/IndexArrayLemmas.lean`. For a `Ragged`, `Tensor.Offsets.segmentLength` and `Tensor.Offsets.segment` (`Tensor/Lookup.lean`), with `Tensor.Lemmas.Offsets.getElem_segment` and `Tensor.Lemmas.Offsets.sorted_segment` (`Tensor/LookupLemmas.lean`); `CompressedPattern.segmentPattern` (`Sparse/Compressed.lean`) uses `Offsets.segment`, and `CompressedLayout.segment` reads the same segment as a sparse vector.
 
 ### The segment of each value of a `Ragged`
 
@@ -832,6 +894,8 @@ dispatch (`CompressedPattern.Internal.positions` and the functions it applies: `
 
 Status (Phase 2): not done — deferred: needs a `Ragged` over `IndexArray`, part of the index-storage unification (decisions 5 and 8); the kernels stay in `NumLean/Sparse/Internal/Compressed/Linear.lean` (`CompressedPattern.positions`), and the positions kernel moved unchanged in name to `NumLean/Tensor/Internal/Compressed/{Positions,PositionsSpec,Kernels,SegmentLoop}.lean` (it pushes with `IndexInteger.pushAt` since s14). `Ragged.segmentIds` and `Ragged.affinePositions` are not added.
 
+Status (index storage plan, 2026-11-21): closed — `Tensor.Offsets.segmentOf` with `Tensor.Lemmas.Offsets.segmentOf_eq_iff` (`Tensor/Lookup.lean`, `Tensor/LookupLemmas.lean`), and the affine positions `Tensor.Offsets.positions` with `Tensor.Lemmas.Offsets.getElem_positions` (`Tensor/Indirect.lean`, `Tensor/IndirectLemmas.lean`), whose kernel is `Tensor.Offsets.Internal.positionsLoop` (`Tensor/Internal/Offsets/Positions/`). `Ragged.segmentIds` and `Ragged.affinePositions` are not added: they are `segmentOf` and `positions` on the `Offsets` of the ragged tensor.
+
 ### A `Fin.foldl` that adds, from any start
 
 Status (Phase 2): done — `Fin.foldl_add_eq_add_sum` in `NumLean/Mathlib/Data/Fin/Foldl.lean`; `Fin.foldl_add_eq_sum` is reproved as its case `a = 0`.
@@ -848,6 +912,8 @@ theorem Fin.foldl_add_eq_add_sum [AddCommMonoid R] (n : Nat) (a : R) (f : Fin n 
 
 At the merge it moves next to `Fin.foldl_add_eq_sum` in `Mathlib/Data/Fin/Foldl.lean`, which becomes
 its case `a = 0`.
+
+Status (index storage plan, 2026-11-21): closed — `Fin.foldl_add_eq_add_sum` and `Fin.foldl_add_eq_sum` in `Mathlib/Data/Fin/Foldl.lean`, as above.
 
 ### A `Fin.foldl` of a Bool test
 
@@ -870,6 +936,8 @@ Its users are `CompressedLayout.Internal.foldSegment_and_eq_true_iff` and `foldS
 symmetry check `isSymmetric` of `CsrMatrix` and `CscMatrix` is `true` iff every stored entry equals its
 mirror). At the merge it moves next to `Fin.foldl_add_eq_sum` in `Mathlib/Data/Fin/Foldl.lean`, as the entry
 above says of `Fin.foldl_add_eq_add_sum`.
+
+Status (index storage plan, 2026-11-21): closed — `Fin.foldl_eq_true_iff` in `Mathlib/Data/Fin/Foldl.lean`, as above.
 
 ### A segmented reduction with a gathered operand (the CSR product)
 
@@ -917,6 +985,8 @@ indices as `idx`, and `segmentDotLoop`, `segmentProductLoop`, `segmentProductKer
 
 Status (Phase 2): not done — deferred: needs a `Ragged` over `IndexArray`, part of the index-storage unification (decisions 5 and 8); the kernels stay in `NumLean/Sparse/Internal/SparseMatrixProduct/` (`Kernels.lean`: `segmentDotLoop`, `segmentProductLoop`, `segmentProductKernel`; `RowDispatch.lean`). `Ragged.segmentGatherDot` is not added.
 
+Status (index storage plan, 2026-11-21): closed — `Tensor.Ragged.segmentGatherDot` (`Tensor/Indirect.lean`), with the kernel `Tensor.Ragged.Internal.segmentGatherDotKernel` and its dispatch in `Tensor/Internal/Ragged/DotKernels.lean`, `DotKernelsSpec.lean` and `DotDispatch.lean`, and the laws `Tensor.Lemmas.Ragged.getElem_segmentGatherDot` (the segment sum) and `Tensor.Lemmas.Ragged.getElem_segmentGatherDot_eq_foldSegment` (`Tensor/IndirectLemmas.lean`). The fold of a segment that also gets the position is `Tensor.Offsets.foldSegment` (`Tensor/Lookup.lean`), so there is no `Ragged.segmentFoldIdx`. `SparseMatrix.matVecMul` and `SparseMatrix.vecMatMul` (`Sparse/LinAlg.lean`) are one call of it, or of `Tensor.Ragged.scatterAddScaled`, by orientation. `Sparse/Internal/SparseMatrixProduct/` is deleted.
+
 ### Smaller gaps: lemmas and an attribute
 
 Lemmas and one attribute that the dispatches and the sort needed, each a few lines:
@@ -928,28 +998,33 @@ Lemmas and one attribute that the dispatches and the sort needed, each a few lin
   the primed local copies are the same statements as NumLean's and the entry is settled at the merge: the callers
   use NumLean's.
   Status (Phase 2): done — deleted; the uses take `Tensor.getElem_reindex_of_fin` and `Tensor.getElem_reindex_to_fin` of `NumLean/Tensor/Reshape.lean` (same statements, same universes); `Internal/Compressed/Reindex.lean` is deleted.
+  Status (index storage plan, 2026-11-21): closed — `Tensor.Lemmas.getElem_reindex_of_fin` and `Tensor.Lemmas.getElem_reindex_to_fin` are in `Tensor/BasicLemmas.lean`.
 * `Tensor.toFin_pair` and `Tensor.val_toFin_pair` (`Internal/Compressed/Linear.lean`): the flat position of a pair,
   `toFin (a, l) = ⟨(toFin a).1 * nL + (toFin l).1, _⟩`, for index types in any universe. NumLean has only
   `IndexType.toFin_prod` (`Index/Instances/IndexType.lean`), which states it through `finProdFinEquiv`; the lemma belongs
   next to it.
   Status (Phase 2): done — `IndexType.toFin_pair` and `IndexType.val_toFin_pair` in `NumLean/Index/Instances/IndexType.lean`.
+  Status (index storage plan, 2026-11-21): closed — `IndexType.toFin_pair` and `IndexType.val_toFin_pair` are in `Index/IndexTypeLemmas.lean`, next to `IndexType.toFin_prod` of `Index/IndexType.lean`.
 * `CompressedLayout.foldSegment` and `CompressedLayout.foldInner` (`Internal/Compressed/Fold.lean`) are
   `@[specialize]`, so that a formula that calls them with a lambda has no closure in its cold copy. NumLean's
   `Fin.foldl` loop is specialised but a definition that passes its function on to it is not, unless it is
   marked.
   Status (Phase 2): done — `CompressedLayout.foldSegment`, `foldInner` and `foldStored` keep `@[specialize]` in `NumLean/Tensor/Compressed.lean` (with `segmentPosition` and `innerIndex`); their laws (`foldSegment_add_eq_sum`, `foldInner_add_eq_sum`, …) are in `NumLean/Tensor/CompressedLemmas.lean`; `Internal/Compressed/Fold.lean` is deleted.
+  Status (index storage plan, 2026-11-21): closed — `CompressedLayout.foldSegment`, `CompressedLayout.foldInner` and `CompressedLayout.foldStored` are `@[specialize]` in `Tensor/Compressed.lean`; the sums over them are `CompressedLayout.Lemmas.sum_segmentOf_eq_sum` and `CompressedLayout.Lemmas.sum_indices_eq_sum` in `Tensor/CompressedLemmas.lean`.
 * `CooTensor.Internal.getNat!_data_eq` (`Internal/CooTensor/Sort.lean`): the entry `i` of a `Tensor UInt64
   (Fin n)` is `Buffer.getNat!` of its buffer, `t.data.getNat! i = t[i].toNat`. `LookupMap` and `Bucketed` read
   their tables with `getNat!`, and NumLean has no lemma between a `Tensor` entry and `getNat!` (searched the
   `getNat!` theorems of `Storage/BufferLemmas.lean`), so the local `lookupTensor`, `getNat!_lookupComp` and the gather law of the
   sort go through it. It belongs in `Tensor/Lookup.lean`, next to the `getNat!` reads of `LookupMap.get`.
   Status (Phase 2): done — `Tensor.getNat!_data_eq` in `NumLean/Tensor/Lookup.lean` (namespace `Tensor`, no longer `CooTensor.Internal`).
+  Status (index storage plan, 2026-11-21): closed — `Tensor.Lemmas.getNat!_data_eq` in `Tensor/IndirectLemmas.lean`.
 * `getElem_eq_get_data` (`Internal/SparseMatrixProduct/KernelsSpec.lean:46`): for `z : Tensor R (Fin n)` and
   `h : i.1 < ArrayType.size z.data`, `z[i] = ArrayType.get z.data i.1 h`. NumLean states the two halves,
   `Tensor.getElem_eq_getElem_flat` and `Tensor.get_data_eq_getElem_flat`, through the flat view; the kernels that
   read and write the storage of a tensor over `Fin n` (the kernel laws of the products, and `getNat!_data_eq`
   above) need the composition. It belongs in `Tensor/Basic.lean`, next to `Tensor.getElem_eq_get`.
   Status (Phase 2): done — `Tensor.getElem_eq_get_data` in `NumLean/Tensor/Internal/Flat.lean` (its proof uses `Tensor.getElem_eq_getElem_flat`, which is there and imports `Basic.lean`).
+  Status (index storage plan, 2026-11-21): closed — `Tensor.Lemmas.getElem_eq_get_data` and `Tensor.Lemmas.getElem_eq_getElem_flat` in `Tensor/Internal/Flat.lean`.
 * `Internal/IndexArray/USize.lean` (namespace `IndexArray.Internal`): the `USize` arithmetic that exact positions
   need, stated without wrap-around: `toNat_mul_of_lt`, `toNat_succ_of_lt`, `toNat_toUSize_of_lt`,
   `toNat_toUSize_mul_toUSize` and `toNat_affine_toUSize` (a truncated affine position `o * so + x * si` is exact
@@ -962,6 +1037,7 @@ Lemmas and one attribute that the dispatches and the sort needed, each a few lin
   store that reads at `USize` offsets needs (the entries "The enumeration of a `USize` range" and "Reads and
   writes of a small tensor at a `USize` offset").
   Status (Phase 2): done — `USize.toNat_add_lt_of_lt`, `USize.toNat_mul_of_lt`, `USize.toNat_succ_of_lt`, `USize.toNat_toUSize_of_lt`, `USize.pow31_le_size` (renamed from `pow31_le_usizeSize`), `USize.toNat_toUSize_mul_toUSize`, `USize.toNat_affine_toUSize`, `USize.toNat_mul_block`, `USize.toNat_mul_toUSize_block`, `USize.toNat_add_toUSize` in `NumLean/Mathlib/Data/UInt.lean`; the local `toNat_add_of_lt` is deleted, its uses take `USize.toNat_add_of_lt_size`; `Internal/IndexArray/USize.lean` is deleted.
+  Status (index storage plan, 2026-11-21): closed — `USize.toNat_add_lt_of_lt`, `USize.toNat_mul_of_lt`, `USize.toNat_toUSize_of_lt`, `USize.toNat_toUSize_mul_toUSize`, `USize.toNat_affine_toUSize`, `USize.toNat_mul_block`, `USize.toNat_mul_toUSize_block` and `USize.toNat_add_toUSize` are in `Mathlib/Data/UInt.lean`; `USize.toNat_succ_of_lt` and `USize.pow31_le_size` are deleted (the uses take `USize.toNat_add_one_of_lt` and `USize.toNat_add_of_lt_size` of the same file, and core's `USize.le_size`).
 * `List.card_filter_getElem` (`Internal/SparseMatrixSubmatrix/Segments.lean`, declared inside `namespace NumLean`,
   so its full name is `NumLean.List.card_filter_getElem`): the number of positions `k : Fin l.length` with
   `P l[k]` is `(l.filter P).length`. Mathlib has only the form for `List.count` of a `List.Vector`
@@ -970,6 +1046,7 @@ Lemmas and one attribute that the dispatches and the sort needed, each a few lin
   entries of a `countPointers` through it. It belongs in Mathlib's `Mathlib/Data/Fintype/Fin.lean`, next to
   `Fin.card_filter_univ_eq_vector_get_eq_count`.
   Status (Phase 2): done — `List.card_filter_getElem` in `NumLean/Mathlib/Data/Fintype/Fin.lean` (root namespace `List`, no longer `NumLean.List`; the proof no longer uses `SparseVector.Internal.sum_ite_eq_length_filter`).
+  Status (index storage plan, 2026-11-21): closed — `List.card_filter_getElem` in `Mathlib/Data/Fintype/Fin.lean`.
 * `Internal/SparseMatrixSubmatrix/KernelSpec.lean` (namespace `CompressedPattern.Internal`) has four small lemmas
   that the counting loops of the submatrix kernel need and that neither NumLean nor Mathlib has (Loogle on
   `Fin.foldl` with an `if`, LeanSearch on the sums; core has only `Fin.foldl_succ_last` and the like):
@@ -987,6 +1064,9 @@ Lemmas and one attribute that the dispatches and the sort needed, each a few lin
   `foldl_append_of_step`, the invariant of a `Fin.foldl` whose step `t` appends a list `L t`: the fold appends
   `(finRange n).flatMap L` (next to `Fin.foldl_succ_last`).
   Status (Phase 2): done — `Buffer.get_uset_eq_ite` (every `Buffer K`) in `NumLean/Storage/BufferOpsLemmas.lean`; `UInt64.toNat_foldl_ite_add_one` in `NumLean/Mathlib/Data/UInt.lean`; `Fin.foldl_ite_eq` and `Fin.foldl_append_of_step` in `NumLean/Mathlib/Data/Fin/Foldl.lean` (Phase 3 change: `Fin.foldl_ite_eq` keeps its statement and is now proved as the instance `Fin.foldl_write_of_eq (fun t => t.1) g q a ⟨q, hq⟩ Fin.val_injective rfl` of the write lemma, which moved to the same file); `Fin.sum_filter_castSucc_lt` in `NumLean/Mathlib/Data/Fintype/BigOperators.lean`; `List.map_filter_congr` in `NumLean/Mathlib/Data/List/Filter.lean`.
+  Status (index storage plan, 2026-11-21): closed — `Buffer.Lemmas.get_uset_eq_ite` in `Storage/Buffer/OpsLemmas.lean` (not `Storage/BufferOpsLemmas.lean`); `UInt64.toNat_foldl_ite_add_one` in `Mathlib/Data/UInt.lean`; `Fin.foldl_ite_eq` and `Fin.foldl_append_of_step` in `Mathlib/Data/Fin/Foldl.lean`; `Fin.sum_filter_castSucc_lt` in `Mathlib/Data/Fintype/BigOperators.lean`; `List.map_filter_congr` in `Mathlib/Data/List/Filter.lean`.
+
+Status (index storage plan, 2026-11-21): closed — every bullet above is closed, with the final names in the bullet's line.
 
 ### A segmented block product with a gathered operand (the BSR product)
 
@@ -1035,6 +1115,8 @@ pointers as offsets and the indices as `idx`, and `blockSegmentLoop`, `blockProd
 
 Status (Phase 2): not done — deferred: needs a `Ragged` over `IndexArray`, part of the index-storage unification (decisions 5 and 8); the kernels stay in `NumLean/Sparse/Internal/BlockMatrixProduct/` (`Kernels.lean`, `ScatterKernels.lean`, `RowDispatch.lean`, `ScatterDispatch.lean`). Only their reads and writes moved: `SmallTensor.ureadFlat`, `SmallTensor.uwriteFlat` and `SmallTensor.BlockWrites` (entry below). `blockSegmentLoop`, `blockProductLoop`, `blockProductKernel`, `BlockProductFit` and `blockStep` stay, so `Ragged.segmentGatherBlockMatVec` and its scatter form are not added.
 
+Status (index storage plan, 2026-11-21): closed — `Tensor.Ragged.segmentGatherBlockMatVec` in `SmallTensor/Ragged.lean`, with the kernel and dispatch `Tensor.Ragged.Internal.segmentGatherBlockMatVec` (`SmallTensor/Internal/Ragged/BlockDispatch.lean`, `BlockKernels.lean`, `BlockKernelsSpec.lean`) and the law `Tensor.Lemmas.Ragged.getElem_segmentGatherBlockMatVec` (`SmallTensor/RaggedLemmas.lean`); its scatter form is `Tensor.Ragged.scatterAddBlockMatVec` (`SmallTensor/Ragged.lean`, `SmallTensor/Internal/Ragged/BlockScatterDispatch.lean`, `BlockScatterKernels.lean`). It is in `SmallTensor/` and not in `Tensor/`: the blocks are `SmallTensor`s and `Tensor/` cannot import `SmallTensor/`. `SparseMatrix.blockMatVecMul` and `SparseMatrix.blockVecMatMul` (`Sparse/LinAlg.lean`) are one call of them. `Sparse/Internal/BlockMatrixProduct/` is deleted.
+
 ### Reads and writes of a small tensor at a `USize` offset
 
 NumLean's flat reader and writer of small tensors, `SmallTensor.readFlatImpl` and `SmallTensor.writeFlatImpl`
@@ -1072,6 +1154,8 @@ proofs, with the laws of `NumLean/Sparse/Internal/BlockMatrixProduct/StepSpec.le
 
 Status (Phase 2): done — `SmallTensor.ureadFlat`, `SmallTensor.uwriteFlat` and `SmallTensor.BlockWrites` (with `andThen`) in `NumLean/SmallTensor/Internal/HasFlatRepr.lean`, with the laws `SmallTensor.getElem_ureadFlat`, `SmallTensor.get_uwriteFlat`, `SmallTensor.size_uwriteFlat` and `SmallTensor.BlockWrites.run_unrolledSum` in `NumLean/SmallTensor/Internal/HasFlatReprLemmas.lean`. They are the local `blockRead`, `blockWrites` and `BlockWrites` moved, still safe (the bound of the block and `size ks < USize.size` are proof arguments); no `unsafe`, `implemented_by` or `lcProof` is added, and the IR is unchanged (`Tests/Sparse/BlockMatrixProductIR.lean` passes unchanged). `readFlatImpl` and `writeFlatImpl` are unchanged (decision 8(2)), so they are not defined through `ureadFlat`/`uwriteFlat`. The reader is for any shape; the writer is for rank 1 (`SmallTensor R h(m)`), like the local one: the any-shape writer of the entry has no caller and is not added. The local theorems `blockRead_eq_getElem` and `getElem_blockWrites` of `KernelsSpec.lean` are renamed `ureadFlat_eq_getElem` and `getElem_uwriteFlat_block`.
 
+Status (index storage plan, 2026-11-21): closed — `SmallTensor.ureadFlat`, `SmallTensor.uwriteFlat` and `SmallTensor.BlockWrites` in `SmallTensor/Internal/HasFlatRepr.lean`, with `SmallTensor.getElem_ureadFlat`, `SmallTensor.get_uwriteFlat`, `SmallTensor.size_uwriteFlat` and `SmallTensor.BlockWrites.run_unrolledSum` in `SmallTensor/Internal/HasFlatReprLemmas.lean`.
+
 ### A law of `SmallTensor.unrolledSum` with no algebraic structure
 
 NumLean states the value of `SmallTensor.unrolledSum` only in an `AddCommMonoid` (`unrolledSum_eq_sum`,
@@ -1099,6 +1183,7 @@ same cost: it reads and writes `X` with `HasFlatRepr.get`/`set` at the `Nat` off
 
 Status (Phase 2): done — `SmallTensor.unrolledSum_eq_foldl` in `NumLean/SmallTensor/Internal/Sum.lean`, next to `unrolledSum_eq_sum`, with the statement of the entry. `unrolledSum_eq_foldl_of_le` is a private helper there: the public name disappears. The `USize`-offset `HasFlatRepr.get`/`set` mentioned at the end of the entry is not done: it proposes no declaration (no name, no signature, no law), and the loops that would use it (`CooTensor.Internal.scatterAddLoop`, `SparseVector.Internal.mergeLoop`) stay as they are, so there is nothing to move.
 
+Status (index storage plan, 2026-11-21): closed — `SmallTensor.Lemmas.unrolledSum_eq_foldl` in `SmallTensor/Internal/Sum.lean`.
 
 ### The products with a dense matrix: the row-block forms of the two kernels above
 
@@ -1150,6 +1235,8 @@ definitions of `MatrixDispatch.lean` and `MatrixProductFit` go away.
 
 Status (Phase 2): not done — deferred: needs a `Ragged` over `IndexArray`, part of the index-storage unification (decisions 5 and 8); the kernels stay in `NumLean/Sparse/Internal/SparseMatrixProduct/` (`MatrixKernels.lean`: `addScaledBlock`, `rowAxpyLoop`, `scatterAxpyLoop`, `rowMatrixKernel`, `scatterMatrixKernel`; `MatrixDispatch.lean`). They use `ArrayType.get_blockLoop` and `ArrayType.mem_block_iff` from `Interface/ArrayTypeScatterLemmas.lean`. `Ragged.segmentGatherRowsDot` and `Ragged.scatterAddScaledRows` are not added.
 
+Status (index storage plan, 2026-11-21): closed — `Tensor.Ragged.segmentGatherRowsDot` and `Tensor.Ragged.scatterAddScaledRows` (`Tensor/Indirect.lean`), with the kernels `Tensor.Ragged.Internal.segmentGatherRowsKernel` and `Tensor.Ragged.Internal.scatterAddScaledRowsKernel` (`Tensor/Internal/Ragged/RowsKernels.lean`, `RowsKernelsSpec.lean`, `RowsDispatch.lean`) and the laws `Tensor.Lemmas.Ragged.getElem_segmentGatherRowsDot` and `Tensor.Lemmas.Ragged.getElem_scatterAddScaledRows` (`Tensor/IndirectLemmas.lean`). `SparseMatrix.matMul` (`Sparse/LinAlg.lean`) is one call of them, by orientation. `Sparse/Internal/SparseMatrixProduct/` is deleted.
+
 ### Rank-2 component law of a tensor of small matrices
 
 Status (Phase 2): done — `SmallTensor.size_flat_blocks`, `SmallTensor.blockIndex_lt` and `SmallTensor.getElem_getElem_eq_getElem_flat` in `NumLean/SmallTensor/Convert.lean`; `Internal/BlockMatrixProduct/Layout.lean` is deleted.
@@ -1159,29 +1246,7 @@ Status (Phase 2): done — `SmallTensor.size_flat_blocks`, `SmallTensor.blockInd
 indices. It is the rank-2 form of `SmallTensor.get_getElem_eq_array_get` and would extend
 `SmallTensor/Convert.lean` next to it, with `SmallTensor.blockIndex_lt` and `SmallTensor.size_flat_blocks`.
 
-### Code generation of `SmallTensor.matVecMul` at a concrete scalar
-
-`CsrMatrix.blockMatVecMul` and `blockVecMatMul` (`BlockMatrixProduct.lean`) call `SmallTensor.matVecMul` and
-`SmallTensor.transpose` in a fold. Specialised to `Float64` (the code generator specialises a definition on its
-instance arguments), the unrolled `unrolledSum` (a 16-case match on the length) is inlined into every caller
-and the code generator runs out of heartbeats (`LCNF simp`) even at `h(2, 3)`. The two definitions are
-`nospecialize`, which compiles them once for a generic scalar. NumLean could keep `matVecMul` from being
-unrolled at a symbolic length, or give it a loop form for the callers that fold over many blocks. The place
-is `SmallTensor/LinAlg.lean` (`SmallTensor.matVecMul`) and `SmallTensor/Internal/Generate.lean` (`unrolledSum`); nothing
-here is added to NumLean by this entry.
-
-`CsrMatrix.blockMatVecMul` has a kernel (the entry "A segmented block product with a gathered operand"), whose
-body is `@[inline]` so that the shape of the caller reaches the loop. At a literal shape the block step
-folds to straight-line code. At a concrete scalar and a variable shape, the same timeout happens in the
-caller. The tests (`Tests/Sparse/BlockMatrixProductRun.lean`, `BlockMatrixProductKernelsRun.lean`)
-are generic in the shape, so they take the product as a function given at each literal shape. The
-formula `blockProductFormula`, the fallback of the dispatch, is `nospecialize`, so that it is compiled once for
-a generic scalar; its cold call so passes the instance objects of the scalar, which the IR check
-(`Tests/Sparse/BlockMatrixProductIR.lean`) accepts in the cold branch only (`coldInstances`). `blockVecMatMul` has the scatter kernel
-(the entry "A scatter-add through an index table", its block form) with the same inlined body and the same
-condition on the caller; its fallback `blockScatterFormula` is `nospecialize` too.
-
-Status (Phase 2): not done — the entry proposes no declaration ("nothing here is added to NumLean by this entry"); it describes a code-generation limit that the callers work around (`nospecialize` formulas, products called at a literal shape).
+Status (index storage plan, 2026-11-21): closed — `SmallTensor.Lemmas.size_flat_blocks`, `SmallTensor.Lemmas.blockIndex_lt` and `SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat` in `SmallTensor/ConvertLemmas.lean`.
 
 ### Sums and zero products of small tensors
 
@@ -1194,6 +1259,8 @@ from `map_sum SmallTensor.vecEquiv`), `Internal.matVecMul_zero_left` (`(0 : Smal
 and `Internal.transpose_matVecMul_zero_left`, both from `SmallTensor.matrixEquiv_mulVec`. They would go to
 `SmallTensor/Equiv.lean`, the first for every shape, next to `getElem_matVecMul_eq_sum` (`SmallTensor/LinAlgLemmas.lean`).
 
+Status (index storage plan, 2026-11-21): closed — `SmallTensor.Lemmas.getElem_sum`, `SmallTensor.Lemmas.matVecMul_zero_left` and `SmallTensor.Lemmas.transpose_matVecMul_zero_left` in `SmallTensor/LinAlgLemmas.lean`.
+
 ### `Tensor.matrixEquiv_transpose`
 
 Status (Phase 2): done — `Tensor.matrixEquiv_transpose` in `NumLean/Tensor/Algebra/ProductsLemmas.lean`; `Internal/SparseMatrixMathlib/TensorEquiv.lean` is deleted.
@@ -1203,3 +1270,5 @@ NumLean has `SmallTensor.matrixEquiv_transpose` but no `Tensor.matrixEquiv_trans
 `Internal/SparseMatrixMathlib/TensorEquiv.lean` proves it by `ext` and `Tensor.getElem_transpose`, for
 the bridge `CsrMatrix.matrixEquiv_transpose`. It would extend `Tensor/Algebra/Equiv.lean` or
 `Tensor/Algebra/ProductsLemmas.lean` at the merge, next to `Tensor.matrixEquiv_mul`.
+
+Status (index storage plan, 2026-11-21): closed — `Tensor.Lemmas.matrixEquiv_transpose` in `Tensor/LinAlgLemmas.lean`.

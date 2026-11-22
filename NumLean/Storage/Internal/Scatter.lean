@@ -10,9 +10,9 @@ public import NumLean.Storage.IndexIntegerLemmas
 /-!
 # The loops of the block scatter: `writeBlock`, `addBlock`, `pushBlock`, `blocksLoop`
 
-The run-time bodies of `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks` (`Storage/Scatter.lean`), and
-their laws. All of them read and write with `ArrayType.uget`, `ArrayType.uset` and `ArrayType.push` at `USize`
-offsets; what makes the offsets exact is a hypothesis of the loop, never a test inside it.
+The run-time bodies of `ArrayType.scatterBlocks`, `ArrayType.scatterAddBlocks` (`Storage/Scatter.lean`) and
+`Tensor.scatterAdd`, and their laws. All of them read and write with `ArrayType.uget`, `ArrayType.uset` and
+`ArrayType.push` at `USize` offsets; what makes the offsets exact is a hypothesis of the loop, never a test inside it.
 
 * `writeBlock` and `addBlock` replace, or add `a *` to, the `w` elements at `dst` of a destination of fixed size `m`
   by those of `vals` at `src`, in place; `writeBlockLoop` and `addBlockLoop` are their loops over the components.
@@ -20,11 +20,14 @@ offsets; what makes the offsets exact is a hypothesis of the loop, never a test 
   `writeBlock` writes into a destination of fixed size: a loop that does not know its count in advance (the merge
   of two sparse vectors, `Sparse/Internal/SparseVector/MergeKernels.lean`) pushes; with `writeBlock` it would need an
   output of the largest size, `(p + q) * nX`, and a truncation.
+* `addElem` is the element operation of the scatter-add of whole elements (`Tensor.scatterAdd`, and through it
+  `CooTensor.toDense`): it reads the `X` at `dst` of the destination and the `X` at `src` of `vals` and writes their sum
+  with `X`'s `+`, the accumulator on the left.
 * `blocksLoop` applies a block operation to the entries `k` of an index table in order.
 
 Their laws: `get_blockLoop` (the loop over the components of one block, for any block operation
 `f vals[src + j] out[dst + j]`), `mem_block_iff` (a component lies in one block), `get_writeBlock`,
-`get_addBlock`, `get_blocksLoop` (the fold of the updates over the entries that hit a block), `get_pushBlock` and,
+`get_addBlock`, `get_addElem` (read as one `X`), `get_blocksLoop` (the fold of the updates over the entries that hit a block), `get_pushBlock` and,
 at the width of a flat type, `get_pushBlock_flat_lt`, `get_pushBlock_flat_size`. The loop is the `Fin.foldl` of its steps
 (`rangeLoop_eq_foldl`), the steps change one slot each, so the observation of a slot is the fold of the updates
 (`Fin.obs_foldl_eq_foldl` in `Mathlib/Data/Fin/Foldl.lean`, `scatter_obs_eq_foldl` in `Loop/Internal/RcoNative.lean`).
@@ -132,12 +135,35 @@ themselves, in place. -/
     (hout : ArrayType.size out = m) : { o : Ks // ArrayType.size o = m } :=
   addBlockLoop a vals src dst w m hsrc hv hdst hm 0 out hout
 
+section AddElem
+
+variable {X : Type*} {nX : Nat} [HasFlatRepr X Ks nX] [Add X]
+
+/-- **The element operation of the scatter-add.** `out` with the block of `nX` scalars at `dst`, read as one
+`X` `o`, replaced by `o + e`, where `e` is the `X` at `src` of `vals`: both read with `HasFlatRepr.uget` and the
+sum written with `HasFlatRepr.uset`, at the `USize` offsets that `blocksLoop` forms, with
+`X`'s own `+` and the accumulator on the left. It is a block operation of `blocksLoop` (`w = nX`, `hw`), but not
+`addBlock` at `a = 1`: that adds the components with `K`'s `*` and `+`, `1 * v + o`, with the
+accumulator on the right, which is not `X`'s `+` (no law of `X` says they agree, and at `Float64` the bits
+differ for `-0.0`). -/
+@[inline] def addElem (vals : Ks) (src dst w : USize) (hw : w.toNat = nX) (m : Nat)
+    (hsrc : src.toNat + w.toNat ≤ ArrayType.size vals) (_hv : ArrayType.size vals < USize.size)
+    (hdst : dst.toNat + w.toNat ≤ m) (_hm : m < USize.size) (out : Ks)
+    (hout : ArrayType.size out = m) : { o : Ks // ArrayType.size o = m } :=
+  have h1 : src.toNat + nX ≤ ArrayType.size vals := hw ▸ hsrc
+  have h2 : dst.toNat + nX ≤ ArrayType.size out := by rw [hout]; exact hw ▸ hdst
+  let e : X := HasFlatRepr.uget vals src h1
+  let o : X := HasFlatRepr.uget out dst h2
+  ⟨HasFlatRepr.uset out dst (o + e) h2, by rw [HasFlatRepr.uset_eq, HasFlatRepr.size_set]; exact hout⟩
+
+end AddElem
+
 variable {ι : Type} [IndexInteger ι]
 
 /-- The entries `k` from `k` on: apply the block operation `blk` to the `width` components of `vals` at
 `k * width` and to the block at the offset `map[k] * width` of `out`. `d` is the size of the destination. The
 block operation is told that its block size `w` is `width` (`w.toNat = width`): `writeBlock` and `addBlock`
-ignore it, an operation on whole elements of `width` components (`CooTensor.Internal.addElem`) needs it. -/
+ignore it, an operation on whole elements of `width` components (`addElem`) needs it. -/
 @[specialize] def blocksLoop (s : IndexInteger.Store ι) (vals : Ks) (width m d : Nat) (hs : IndexInteger.size s = m)
     (hvals : ArrayType.size vals = m * width)
     (hmap : ∀ (k : USize) (hk : k.toNat < IndexInteger.size s), IndexInteger.toNat (IndexInteger.uget s k hk) * width + width ≤ d)
@@ -279,6 +305,49 @@ theorem get_addBlock [Mul K] [Add K] (a : K) (vals : Ks) (src dst w : USize) (m 
   get_blockLoop (fun v o => a * v + o) vals src dst w m hsrc hv hdst hm
     (fun j s => addBlockLoop a vals src dst w m hsrc hv hdst hm j s.1 s.2)
     (fun j s => by rw [addBlockLoop]) out hout i hi
+
+section AddElem
+
+variable {X : Type*} {nX : Nat} [HasFlatRepr X Ks nX] [Add X]
+
+/-- **The law of `addElem`.** Read as an `X` at the block `q * nX`, the result is `out[q] + vals[src]` if the
+destination offset is that block (`dst = p * nX`, `p = q`) and `out[q]` otherwise: `X`'s own `+`, the
+accumulator on the left. -/
+theorem get_addElem (vals : Ks) (src dst w : USize) (hw : w.toNat = nX) (m : Nat)
+    (hsrc : src.toNat + w.toNat ≤ ArrayType.size vals) (hv : ArrayType.size vals < USize.size)
+    (hdst : dst.toNat + w.toNat ≤ m) (hm : m < USize.size) (out : Ks) (hout : ArrayType.size out = m)
+    (p q : Nat) (hp : dst.toNat = p * nX) (hq : q * nX + nX ≤ m) :
+    HasFlatRepr.get (X := X) (addElem (X := X) vals src dst w hw m hsrc hv hdst hm out hout).1 (q * nX)
+        (by rw [(addElem (X := X) vals src dst w hw m hsrc hv hdst hm out hout).2]; exact hq) =
+      if p = q then
+        HasFlatRepr.get (X := X) out (q * nX) (by rw [hout]; exact hq) +
+          HasFlatRepr.get (X := X) vals src.toNat (hw ▸ hsrc)
+      else HasFlatRepr.get (X := X) out (q * nX) (by rw [hout]; exact hq) := by
+  have h2 : dst.toNat + nX ≤ ArrayType.size out := by rw [hout]; exact hw ▸ hdst
+  have hcongr : ∀ (a b : Ks) (hab : a = b) (o : Nat) (h1 : o + nX ≤ ArrayType.size a)
+      (h2 : o + nX ≤ ArrayType.size b), HasFlatRepr.get (X := X) a o h1 = HasFlatRepr.get (X := X) b o h2 := by
+    intro a b hab o h1 h2; exact HasFlatRepr.get_congr a b hab o o rfl h1 h2
+  have hoff : ∀ (a : Ks) (o o' : Nat) (hoo : o = o') (h1 : o + nX ≤ ArrayType.size a)
+      (h2 : o' + nX ≤ ArrayType.size a), HasFlatRepr.get (X := X) a o h1 = HasFlatRepr.get (X := X) a o' h2 := by
+    intro a o o' hoo h1 h2; exact HasFlatRepr.get_congr a a rfl o o' hoo h1 h2
+  have hset : (addElem (X := X) vals src dst w hw m hsrc hv hdst hm out hout).1 =
+      HasFlatRepr.set out dst.toNat
+        (HasFlatRepr.get (X := X) out dst.toNat h2 + HasFlatRepr.get (X := X) vals src.toNat (hw ▸ hsrc)) h2 := by
+    simp only [addElem, HasFlatRepr.uset_eq, HasFlatRepr.uget_eq]
+  rw [hcongr _ _ hset _ _ (HasFlatRepr.le_size_set_of_le _ _ _ _ h2 (by rw [hout]; exact hq))]
+  by_cases hpq : p = q
+  · subst hpq
+    simp only [ite_true]
+    rw [hoff _ _ dst.toNat (by omega) _ (HasFlatRepr.le_size_set _ _ _ h2), HasFlatRepr.get_set_eq]
+    congr 1
+    exact hoff _ _ _ (by omega) _ _
+  · simp only [hpq, ite_false]
+    rw [HasFlatRepr.get_set_ne _ _ _ _ h2 (by
+      rcases Nat.mul_add_le_or_mul_add_le_of_ne nX hpq with h | h
+      · right; omega
+      · left; omega)]
+
+end AddElem
 
 open IndexInteger
 

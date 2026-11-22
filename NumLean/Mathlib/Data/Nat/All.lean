@@ -31,7 +31,7 @@ theorem all_eq_true_iff_forall_fin {n : Nat} (p : Fin n → Prop)
 
 /-- `∀ i : Fin n, p i` decided by the `Nat.all` loop. Core's `Nat.decidableForallFin` is also
 stack-safe, but at run time it calls `p` through a closure (boxed index, boxed answer) and costs
-about six times as much per element on a packed-array check (`LookupMap.mk?`); inlined here, the
+about six times as much per element on a packed-array check (`Bucketed.mk?`, `Bucketed.mkLinear?`); inlined here, the
 loop is specialised to `p` at the call site, with unboxed reads. -/
 @[inline] def decideForallFin (n : Nat) (p : Fin n → Prop) [DecidablePred p] :
     Decidable (∀ i, p i) :=

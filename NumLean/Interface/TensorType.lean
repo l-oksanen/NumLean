@@ -42,7 +42,9 @@ class TensorType (Ks : Type) {K : Type} [ArrayType Ks K] [HasDefaultFlatRepr K K
 
   /-- Copy contiguous element blocks selected from a packed, possibly non-affine source map.
   Block `i` of the result is block `srcMap.get i` of `src`; the result is allocated without a
-  fill. -/
+  fill. The table of `srcMap` is an `IndexArray` of any width. The host instance is the gather
+  dispatch `Tensor.Internal.gatherBlocks` (`NumLean/Tensor/Internal/Gather/Dispatch.lean`), proved
+  code with no `implemented_by`. -/
   copyGather {m n width : Nat}
     (src : Tensor K (Fin (n * width))) (srcMap : Tensor.LookupMap m n) : Tensor K (Fin (m * width))
   toVector_copyGather {m n width : Nat}

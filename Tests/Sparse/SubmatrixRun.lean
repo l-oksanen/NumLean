@@ -6,12 +6,12 @@ public import Tests.Storage.UnsafeStorage
 public import Tests.Storage.IndexArrayRun
 public import Tests.Sparse.ProductKernelsRun
 public import Tests.Tensor.CompressedPatternRun
-public import Tests.Sparse.CsrMatrixRun
+public import Tests.Sparse.SparseMatrixRun
 public import Tests.Sparse.DiagonalRun
 
 @[expose] public section
 
-/-! Run-time test of `CsrMatrix.submatrix` and `CscMatrix.submatrix` (`NumLean/Sparse/Operations.lean`).
+/-! Run-time test of `SparseMatrix.submatrix` by rows and by columns (`NumLean/Sparse/Operations.lean`).
 The matrices are rectangular (`nI ≠ nJ`, also with `nI = 0` or `nJ = 0`), with empty segments, a full segment,
 `nnz = 0`, and the pointers and the indices in each of the three storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`),
 so the nine kernel copies of the dispatch run. The selections are patterns of each of the three storages: empty,
@@ -30,7 +30,7 @@ For both formats the submatrix is checked against
 namespace NumLean.Tests.Submatrix
 
 open NumLean NumLean.Tests.IndexArray NumLean.Tests.ProductKernels NumLean.Tests.CompressedPattern
-  NumLean.Tests.CsrMatrix NumLean.Tests.Diagonal IndexType
+  NumLean.Tests.SparseMatrix NumLean.Tests.Diagonal IndexType
 
 /-- The model of the result: the pointers, the inner indices and the source positions (the stored position of
 the original that each stored entry of the result is) of the submatrix of the layout with the pointers `ptrs`
@@ -53,7 +53,7 @@ bound `sb`, if it is one. -/
 def mkPattern (n sb : Nat) (l : List Nat) (hsb : 0 < sb) : Option (SparseVector.Pattern n) :=
   let idx : IndexArray l.length := IndexArray.ofFn sb (fun k => l[k.1]! % sb) (fun _ => Nat.mod_lt _ hsb)
   if hs : idx.Sorted 0 l.length then
-    if hb : idx.Bounded n then some ⟨l.length, idx, hs, hb⟩ else none
+    if hb : idx.Bounded n then some ⟨l.length, ⟨idx, hb⟩, hs⟩ else none
   else none
 
 /-- The selections of the positions below `n`: empty, all, the middle one, the last one, every other one, a
@@ -83,8 +83,8 @@ unsafe def kernelRuns {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X 
     [HasFlatRepr X Ks nX] [Zero X] {nOuter nInner : Nat} (L : CompressedLayout X nOuter nInner)
     (outerSel : SparseVector.Pattern nOuter) (innerSel : SparseVector.Pattern nInner) : Bool :=
   if h1 : CompressedLayout.Internal.submatrixBound L innerSel + 1 ≤ 2 ^ 31 then
-    (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
-      NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
+    (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers.table fun sp hp =>
+      NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices.table fun sx hx =>
         CompressedLayout.Internal.submatrixKernel UInt32 L outerSel innerSel sp hp sx hx lcProof lcProof
           (CompressedPattern.Internal.selectionTable outerSel) (CompressedPattern.Internal.selectionTable innerSel)
           rfl rfl
@@ -99,8 +99,8 @@ def checkLayout {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [A
     [HasFlatRepr X Ks nX] {nOuter nInner : Nat} (tag : String) (L' : CompressedLayout X nOuter nInner)
     (m : Model) (bitsOf : X → List UInt64) (want : Nat → List UInt64) : IO Unit := do
   check (L'.pattern.nnz == m.srcs.length) (fun _ => s!"the number of stored entries ({tag})")
-  check (L'.pattern.pointers.toList == m.ptrs) (fun _ => s!"the pointers ({tag})")
-  check (L'.pattern.indices.toList == m.inds) (fun _ => s!"the inner indices ({tag})")
+  check (L'.pattern.pointers.table.toList == m.ptrs) (fun _ => s!"the pointers ({tag})")
+  check (L'.pattern.indices.table.toList == m.inds) (fun _ => s!"the inner indices ({tag})")
   for t in List.finRange L'.pattern.nnz do
     check (bitsOf L'.values[t] == want m.srcs[t.1]!) (fun _ => s!"the value {t} ({tag})")
 
@@ -111,9 +111,9 @@ def checkCsr {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [Arra
     (DR : Tensor X (Fin nI × Fin nJ)) (ptrs inds : List Nat) (bitsOf : X → List UInt64)
     (want : Nat → List UInt64) (rows : SparseVector.Pattern nI) (cols : SparseVector.Pattern nJ) : IO Unit := do
   let S := R.submatrix rows cols
-  let DS := CsrMatrix.toDense S
+  let DS := SparseMatrix.toDense S
   check (unsafe kernelRuns R.layout rows cols) (fun _ => s!"the kernel does not apply to the CSR layout ({tag})")
-  checkLayout s!"CSR, {tag}" S.layout (modelSubmatrix ptrs inds rows.indices.toList cols.indices.toList)
+  checkLayout s!"CSR, {tag}" S.layout (modelSubmatrix ptrs inds rows.indices.table.toList cols.indices.table.toList)
     bitsOf want
   for i in List.finRange rows.nnz do
     for j in List.finRange cols.nnz do
@@ -128,9 +128,9 @@ def checkCsc {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [Arra
     (DC : Tensor X (Fin nI × Fin nJ)) (ptrs inds : List Nat) (bitsOf : X → List UInt64)
     (want : Nat → List UInt64) (rows : SparseVector.Pattern nI) (cols : SparseVector.Pattern nJ) : IO Unit := do
   let S := C.submatrix rows cols
-  let DS := CscMatrix.toDense S
+  let DS := SparseMatrix.toDense S
   check (unsafe kernelRuns C.layout cols rows) (fun _ => s!"the kernel does not apply to the CSC layout ({tag})")
-  checkLayout s!"CSC, {tag}" S.layout (modelSubmatrix ptrs inds cols.indices.toList rows.indices.toList)
+  checkLayout s!"CSC, {tag}" S.layout (modelSubmatrix ptrs inds cols.indices.table.toList rows.indices.table.toList)
     bitsOf want
   for i in List.finRange rows.nnz do
     for j in List.finRange cols.nnz do
@@ -150,11 +150,11 @@ def checkPair {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [Arr
   let want : Nat → List UInt64 := fun k => bitsOf (mk k)
   let valsR : Tensor X (Fin _) := Tensor.ofFn fun k => mk k.1
   let valsC : Tensor X (Fin _) := Tensor.ofFn fun k => mk k.1
-  match (if h : CompressedPattern.Valid nJ ptrR indR then some (CsrMatrix.ofValid ptrR indR valsR h : CsrMatrix X (Fin nI) (Fin nJ)) else none),
-      (if h : CompressedPattern.Valid nI ptrC indC then some (CscMatrix.ofValid ptrC indC valsC h : CscMatrix X (Fin nI) (Fin nJ)) else none) with
+  match (SparseMatrix.mk? ptrR indR valsR : Option (CsrMatrix X (Fin nI) (Fin nJ))),
+      (SparseMatrix.mk? ptrC indC valsC : Option (CscMatrix X (Fin nI) (Fin nJ))) with
   | some R, some C =>
-    let DR := CsrMatrix.toDense R
-    let DC := CscMatrix.toDense C
+    let DR := SparseMatrix.toDense R
+    let DC := SparseMatrix.toDense C
     let rowSels := selections nI seed
     let colSels := selections nJ (seed + 5)
     for (a, (rn, rl)) in rowSels.zipIdx.map fun (x, i) => (i, x) do
@@ -204,8 +204,8 @@ def checkChecked : IO Unit := do
   let ptrs : IndexArray 5 := IndexArray.ofArray #[0, 1, 3, 4, 5]
   let inds : IndexArray 5 := IndexArray.ofArray #[0, 1, 3, 0, 2]
   let vals : Tensor Float64 (Fin 5) := Tensor.ofFn fun k => k.1.toFloat + 1.0
-  match CsrMatrix.mk? (I := Fin 4) (J := Fin 4) ptrs inds vals,
-      CscMatrix.mk? (I := Fin 4) (J := Fin 4) ptrs inds vals with
+  match (SparseMatrix.mk? ptrs inds vals : Option (CsrMatrix Float64 (Fin 4) (Fin 4))),
+      (SparseMatrix.mk? ptrs inds vals : Option (CscMatrix Float64 (Fin 4) (Fin 4))) with
   | some A, some C =>
     check (A.submatrix? rowsIdx colsIdx).isSome (fun _ => "CsrMatrix.submatrix? of patterns is some")
     check (A.submatrix? unsorted colsIdx).isNone (fun _ => "CsrMatrix.submatrix? of unsorted rows is none")

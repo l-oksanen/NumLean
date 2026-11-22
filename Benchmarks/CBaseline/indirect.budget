@@ -1,0 +1,17 @@
+# kernel max_ratio reason
+# Budget of `indirectBenchmark --lines` (Benchmarks/IndirectBenchmark.lean) against Benchmarks/CBaseline/indirect.c (median
+# over the rounds of lean/c), run by scripts/bench_indirect.sh on an idle machine. The budget is 1.5 times the C loop where
+# the library meets it in every run; where it does not, the kernel is a regression check (it must not get slower) and the
+# limit is the largest measured ratio of the gated 8-round runs plus 5%, rounded up to one decimal (the runs of 2026-11-20 for
+# the gather kernels, those of 2026-11-21 for `bucket_*` and `radixSort_*`; the date of each is in its line). The C
+# loops speed up more than the library when the machine is quieter (a lower load, a higher clock), so the ratios of the
+# runs differ by up to 40%; the measured ratios of every run, in the order of the runs, are listed. A record with
+# `gated: false` does not settle the budget.
+gather_u32 2.7 regression check: measured ratio 1.751, 1.788, 1.891, 1.872 and 2.503 (gated, 8 rounds, 2026-11-20), the 1.5x limit is not met
+gather_u64 2.2 regression check: measured ratio 1.454, 1.499, 1.647, 1.582 and 2.087 (gated, 8 rounds, 2026-11-20), the 1.5x limit is not met
+scatterAdd_u32 1.5 at most 1.5x the C loop (measured 1.026, 0.986, 1.069, 1.070 and 1.355, gated, 2026-11-20)
+scatterAdd_u64 1.5 at most 1.5x the C loop (measured 1.100, 1.183, 1.300, 1.136 and 1.350, gated, 2026-11-20)
+bucket_u32 1.9 regression check: measured ratio 1.646, 1.714 and 1.780 (gated, 8 rounds, 2026-11-21), the largest plus 5%, rounded up to one decimal; the 32-bit path is no slower than the 64-bit path (Lean 7.63, 7.77, 6.55 ns against 9.46, 9.60, 8.61 ns)
+bucket_u64 2.2 regression check: measured ratio 1.939, 2.020 and 2.049 (gated, 8 rounds, 2026-11-21), the largest plus 5%, rounded up to one decimal; the earlier counting sort measured 10.4 to 14.7 (2026-11-20)
+radixSort_u32 2.1 regression check: measured ratio 1.875, 1.759 and 1.967 (gated, 8 rounds, 2026-11-21), the largest plus 5%, rounded up to one decimal; the earlier radix sort measured 5.50 to 7.32 (2026-11-20)
+radixSort_u64 1.6 regression check: measured ratio 1.268, 1.179 and 1.493 (gated, 8 rounds, 2026-11-21), the largest plus 5%, rounded up to one decimal; the earlier radix sort measured 3.86 to 4.74 (2026-11-20)
