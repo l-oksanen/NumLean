@@ -81,14 +81,14 @@ theorem gerByEntryMat_eq {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : L
   Internal.gerByEntryMat_eq alpha x xmap y ymap A amap ha
 
 /-- **`gerByRows` is `gerGathered`**, in every model and through any `KernelOps`: for a matrix the one launch
-stores what the gathers and the launch of `gerK` store. So the theorems about `gerGathered` hold for it. -/
+stores what the gathers and the launch of `gerN` store. So the theorems about `gerGathered` hold for it. -/
 theorem gerByRows_eq {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout rows h(xn)) (y : R^[yn])
     (ymap : Layout cols h(yn)) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) :
     gerByRows alpha x xmap y ymap A amap ha = gerGathered alpha x xmap y ymap A amap ha :=
   Internal.gerByRows_eq alpha x xmap y ymap A amap ha
 
 /-- **`gerByEntry` is `gerGathered`**, in every model and through any `KernelOps`: for a matrix the one launch
-over the entries stores what the gathers and the launch of `gerK` store. So the theorems about `gerGathered` hold
+over the entries stores what the gathers and the launch of `gerN` store. So the theorems about `gerGathered` hold
 for it. -/
 theorem gerByEntry_eq {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout rows h(xn)) (y : R^[yn])
     (ymap : Layout cols h(yn)) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) :

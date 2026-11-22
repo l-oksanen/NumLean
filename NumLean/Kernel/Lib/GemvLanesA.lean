@@ -113,30 +113,14 @@ def gemvLanesAN (lg ra rx : Nat) : Kernel where
 /-- The rows of `alpha * A x` through layouts over `ra` and `rx` axes, with `2 ^ 8` lanes per group. -/
 def gemvLanesAN8 (ra rx : Nat) : Kernel := gemvLanesAN 8 ra rx
 
-/-- The kernels `gemvLanesAN8 ra rx` for `ra ≤ 4`, `rx ≤ 2`, built once: the entry `(ra, rx)` is at
-`ra * 3 + rx`. -/
-def gemvLanesAN8.table : Array Kernel :=
-  Array.ofFn (n := 15) fun k => gemvLanesAN 8 (k.val / 3) (k.val % 3)
+/-- The kernels `gemvLanesAN8 ra rx` for `ra ≤ 4`, `rx ≤ 2`, built once. -/
+def gemvLanesAN8.table : Array (Array Kernel) := Cached.table2 5 3 gemvLanesAN8
 
 /-- `gemvLanesAN8 ra rx` from the table. -/
-def gemvLanesAN8.cached (ra rx : Nat) : Kernel :=
-  if h : ra < 5 ∧ rx < 3 then
-    gemvLanesAN8.table[ra * 3 + rx]'(by
-      have : gemvLanesAN8.table.size = 15 := by simp [gemvLanesAN8.table]
-      omega)
-  else gemvLanesAN 8 ra rx
+def gemvLanesAN8.cached (ra rx : Nat) : Kernel := Cached.get2 gemvLanesAN8.table gemvLanesAN8 ra rx
 
 /-- The compiled `gemvLanesAN8` takes the kernel from the table. -/
-@[csimp] theorem gemvLanesAN8.Lemmas.eq_cached : @gemvLanesAN8 = @gemvLanesAN8.cached := by
-  funext ra rx
-  unfold gemvLanesAN8 gemvLanesAN8.cached
-  split
-  · rename_i h
-    obtain ⟨h1, h2⟩ := h
-    simp only [gemvLanesAN8.table, Array.getElem_ofFn]
-    have e2 : (ra * 3 + rx) / 3 = ra := by omega
-    have e3 : (ra * 3 + rx) % 3 = rx := by omega
-    rw [e2, e3]
-  · rfl
+@[csimp] theorem gemvLanesAN8.Lemmas.eq_cached : @gemvLanesAN8 = @gemvLanesAN8.cached :=
+  funext fun ra => funext fun rx => (Cached.Lemmas.get2_table2 5 3 gemvLanesAN8 ra rx).symm
 
 end NumLean.KernelLang

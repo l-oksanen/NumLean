@@ -149,7 +149,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 compiled launches serve. `compiled`: the dispatches of the host from the threshold `0` (`Host.scatterAddAuto`,
 `Host.copySliceAuto`, through the compiled members `Fs`, `Fc`); otherwise NumLean's loops. -/
 @[specialize] def moveOps (ofFloat : Float → R) (toFloat : R → Float)
-    (Fs : Host.Family (fun p => (scatterRedN p).toKernel) R) (Fc : Host.Family (fun r => (copyN r).toKernel) R)
+    (Fs : Host.Family (fun p => (scatterRedN p).toKernel) R) (Fc : Host.Family (fun r => (updN .set r).toKernel) R)
     (compiled : Bool) (n0 : Nat) : IO (List Row) := do
   let a := n0 / 4 + (← IO.rand 0 0)
   let src : R^[(h(a, 4)).numel] := mk ofFloat _ 3
@@ -203,18 +203,18 @@ def measureAll (f32 : Bool) (compiled : Bool) : IO (List Row) :=
   | true, false =>
     measureWith (vecAll (R := Float32) (inst := instTensorRingOpsOfArrayType) Float.toFloat32 Float32.toFloat)
       (matAll (R := Float32) (inst := instTensorRingOpsOfArrayType) Float.toFloat32 Float32.toFloat)
-      (moveOps (Rs := Buffer Float32) Float.toFloat32 Float32.toFloat scatterRedN.host32 copyN.host32 false)
+      (moveOps (Rs := Buffer Float32) Float.toFloat32 Float32.toFloat scatterRedN.host32 updN.set.host32 false)
   | true, true =>
     measureWith (vecAll (inst := Host.tensorRingOps32) Float.toFloat32 Float32.toFloat)
       (matAll (inst := Host.tensorRingOps32) Float.toFloat32 Float32.toFloat)
-      (moveOps (Rs := Buffer Float32) Float.toFloat32 Float32.toFloat scatterRedN.host32 copyN.host32 true)
+      (moveOps (Rs := Buffer Float32) Float.toFloat32 Float32.toFloat scatterRedN.host32 updN.set.host32 true)
   | false, false =>
     measureWith (vecAll (R := Float64) (inst := instTensorRingOpsOfArrayType) id id)
       (matAll (R := Float64) (inst := instTensorRingOpsOfArrayType) id id)
-      (moveOps (Rs := Buffer Float64) id id scatterRedN.host64 copyN.host64 false)
+      (moveOps (Rs := Buffer Float64) id id scatterRedN.host64 updN.set.host64 false)
   | false, true =>
     measureWith (vecAll (inst := Host.tensorRingOps64) id id) (matAll (inst := Host.tensorRingOps64) id id)
-      (moveOps (Rs := Buffer Float64) id id scatterRedN.host64 copyN.host64 true)
+      (moveOps (Rs := Buffer Float64) id id scatterRedN.host64 updN.set.host64 true)
 
 /-- A complex number from a float: the float, and half of it as the imaginary part. -/
 def c32 (x : Float) : Complex32 := ⟨x.toFloat32, (0.5 * x).toFloat32⟩

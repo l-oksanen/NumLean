@@ -4,7 +4,7 @@ public import NumLean.Kernel.Complex.Expr
 public import NumLean.Kernel.Complex.Pair
 public import NumLean.Kernel.Complex.VUpdate
 public import NumLean.Kernel.IR.Axes
-public import NumLean.Kernel.Lib.UpdateN
+public import NumLean.Kernel.Lib.Update.Layout
 
 /-!
 # Complex kernels on buffers of `real[2]`: updates in place through layouts
@@ -30,14 +30,14 @@ Each is the arithmetic of `Complex/Pair.lean` on the pairs, with nothing fused: 
 complex scalars in the same order.
 
 Parameters: `a : real[2]`, then the offset and the `r` strides of `x`, then the offset and the `r` strides of `y`
-(the integer parameters of the real `axpyN`, so `Ops.axpyInts` gives them). Buffers: `y` (flat), then `x`.
+(the integer parameters of the real `updN`, so `Ops.axpyInts` gives them). Buffers: `y` (flat), then `x`.
 
 The theorems (what a work item stores, independence, `Kernel.InPlace`) are in `Complex/LibLemmas.lean`, proved in
 `Complex/Internal/Lib.lean`.
 
-`cupdN.built op r` is the kernel of `cupdN op r` (`VUpdate.toKernel`) as one object, from a table per operation
-for `r ≤ 8` (`cupdN.Lemmas.built_eq_cached`, `@[csimp]`, and `cupdN.Lemmas.builtTable_eq` that it needs: proof
-obligations kept here).
+`cupdN.built op r` is the kernel of `cupdN op r` (`VUpdate.toKernel`) as one object, from a table of the
+operations and the ranks `r ≤ 8` (`Run/Cached.lean`). Proof obligation kept here: `cupdN.Lemmas.built_eq_cached`
+(the `@[csimp]` equation of the table).
 -/
 
 @[expose] public section
@@ -94,8 +94,10 @@ def Cx.lift {N : Nat} (v : Var (List.replicate N Ty.int) .int) :
     Var (.int :: Ty.vec 2 :: List.replicate N Ty.int) .int :=
   .there (.there v)
 
-/-- The construction of `cupdN op r`. -/
-def cupdN.build (op : Cx.Op) (r : Nat) : VUpdate h(2) where
+/-- **`y[ypos] := op(a, y[ypos], x[xpos])` on complex entries through two layouts of `r` axes**, in place.
+Parameters: `a`, then the offset and the `r` strides of `x`, then the offset and the `r` strides of `y`. Buffers:
+the flat storage of `y`, then `x` (a buffer of `real[2]`). -/
+def cupdN (op : Cx.Op) (r : Nat) : VUpdate h(2) where
   params := .vec 2 :: List.replicate (2 * r + 2) .int
   bufs := [.real, .vec 2]
   σ := .vec 2
@@ -106,69 +108,28 @@ def cupdN.build (op : Cx.Op) (r : Nat) : VUpdate h(2) where
   y := .loadv .here 2 (.var (.there .here))
   val := op.expr (.param (.there .here)) (.var .here) (.var (.there .here))
 
-/-- **`y[ypos] := op(a, y[ypos], x[xpos])` on complex entries through two layouts of `r` axes**, in place.
-Parameters: `a`, then the offset and the `r` strides of `x`, then the offset and the `r` strides of `y`. Buffers:
-the flat storage of `y`, then `x` (a buffer of `real[2]`). -/
-def cupdN (op : Cx.Op) (r : Nat) : VUpdate h(2) := cupdN.build op r
-
 /-! ### The kernels, built once
 
 A backend keeps what it knows about a kernel by the kernel object, and `VUpdate.toKernel` builds a new one at
-every call. `cupdN.built op r` is the kernel of `cupdN op r` as one object, from one table per operation for
-`r ≤ 8`: the launch of `Ops.cupdFlat` hands it to the backend (`Kernel.built`).
+every call. `cupdN.built op r` is the kernel of `cupdN op r` as one object, from a table of the operations and the
+ranks `r ≤ 8`: the launch of `Ops.cupdFlat` hands it to the backend (`Kernel.built`).
 
 Proof obligation kept here: `cupdN.Lemmas.built_eq_cached`, the `@[csimp]` equation. -/
-
-/-- The kernels of `cupdN op 0, …, cupdN op 8` (`VUpdate.toKernel`). -/
-def cupdN.tableOf (op : Cx.Op) : Array Kernel := Array.ofFn (n := 9) fun k => (cupdN.build op k.val).toKernel
-
-/-- The kernels of `cupdN .axpy` for `0, …, 8` axes, built once. -/
-def cupdN.builtAxpy : Array Kernel := cupdN.tableOf .axpy
-
-/-- The kernels of `cupdN .mul` for `0, …, 8` axes, built once. -/
-def cupdN.builtMul : Array Kernel := cupdN.tableOf .mul
-
-/-- The kernels of `cupdN .scal` for `0, …, 8` axes, built once. -/
-def cupdN.builtScal : Array Kernel := cupdN.tableOf .scal
-
-/-- The kernels of `cupdN .set` for `0, …, 8` axes, built once. -/
-def cupdN.builtSet : Array Kernel := cupdN.tableOf .set
-
-/-- The kernels of `cupdN .add` for `0, …, 8` axes, built once. -/
-def cupdN.builtAdd : Array Kernel := cupdN.tableOf .add
-
-/-- The kernels of `cupdN .xpby` for `0, …, 8` axes, built once. -/
-def cupdN.builtXpby : Array Kernel := cupdN.tableOf .xpby
 
 /-- **The kernel of `cupdN op r`**, the same object at every call for `r ≤ 8`: what the launch hands the
 backend. -/
 def cupdN.built (op : Cx.Op) (r : Nat) : Kernel := (cupdN op r).toKernel
 
-/-- The table of an operation. -/
-def cupdN.builtTable : Cx.Op → Array Kernel
-  | .axpy => cupdN.builtAxpy
-  | .mul => cupdN.builtMul
-  | .scal => cupdN.builtScal
-  | .set => cupdN.builtSet
-  | .add => cupdN.builtAdd
-  | .xpby => cupdN.builtXpby
+/-- The kernels of `cupdN op r` for the six operations (by `Cx.Op.ctorIdx`) and `r ≤ 8`, built once. -/
+def cupdN.table : Array (Array Kernel) := Cached.table2 6 9 fun o r => cupdN.built (.ofNat o) r
 
-/-- `cupdN.built op r` from the tables. -/
+/-- `cupdN.built op r` from the table. -/
 def cupdN.built.cached (op : Cx.Op) (r : Nat) : Kernel :=
-  if h : r < (cupdN.builtTable op).size then (cupdN.builtTable op)[r] else (cupdN.build op r).toKernel
+  Cached.get2 cupdN.table (fun o r => cupdN.built (.ofNat o) r) op.ctorIdx r
 
-/-- The table of an operation holds its kernels. -/
-theorem cupdN.Lemmas.builtTable_eq (op : Cx.Op) : cupdN.builtTable op = cupdN.tableOf op := by
-  cases op <;> rfl
-
-/-- The compiled `cupdN.built` takes the kernel from the tables. -/
+/-- The compiled `cupdN.built` takes the kernel from the table. -/
 @[csimp] theorem cupdN.Lemmas.built_eq_cached : @cupdN.built = @cupdN.built.cached := by
   funext op r
-  unfold cupdN.built cupdN.built.cached cupdN
-  rw [cupdN.Lemmas.builtTable_eq]
-  unfold cupdN.tableOf
-  split
-  · simp
-  · rfl
+  rw [cupdN.built.cached, cupdN.table, Cached.Lemmas.get2_table2, Cx.Op.ofNat_ctorIdx]
 
 end NumLean.KernelLang

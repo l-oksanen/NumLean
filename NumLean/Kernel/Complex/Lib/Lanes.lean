@@ -289,75 +289,45 @@ def cgemvLanesN (conjA : Bool) (lg ra rx : Nat) : Kernel where
 def csumLanesN8 (r : Nat) : Kernel := csumLanesN 8 r
 
 /-- The kernels `csumLanesN8 0, …, csumLanesN8 8`, built once: a launch finds the kernel object. -/
-def csumLanesN8.table : Array Kernel := Array.ofFn (n := 9) fun k => csumLanesN 8 k.val
+def csumLanesN8.table : Array Kernel := Cached.table 9 csumLanesN8
 
 /-- `csumLanesN8 r` from the table. -/
-def csumLanesN8.cached (r : Nat) : Kernel :=
-  if h : r < csumLanesN8.table.size then csumLanesN8.table[r] else csumLanesN 8 r
+def csumLanesN8.cached (r : Nat) : Kernel := Cached.get csumLanesN8.table csumLanesN8 r
 
 /-- The compiled `csumLanesN8` takes the kernel from the table. -/
-@[csimp] theorem csumLanesN8.Lemmas.eq_cached : @csumLanesN8 = @csumLanesN8.cached := by
-  funext r
-  unfold csumLanesN8 csumLanesN8.cached csumLanesN8.table
-  split
-  · simp
-  · rfl
+@[csimp] theorem csumLanesN8.Lemmas.eq_cached : @csumLanesN8 = @csumLanesN8.cached := Cached.Lemmas.eq_get 9 _
 
 /-- The complex lane dot products of two layouts over `r` axes, with `2 ^ 8` lanes per group. -/
 def cdotLanesN8 (r : Nat) : Kernel := cdotLanesN 8 r
 
 /-- The kernels `cdotLanesN8 0, …, cdotLanesN8 8`, built once. -/
-def cdotLanesN8.table : Array Kernel := Array.ofFn (n := 9) fun k => cdotLanesN 8 k.val
+def cdotLanesN8.table : Array Kernel := Cached.table 9 cdotLanesN8
 
 /-- `cdotLanesN8 r` from the table. -/
-def cdotLanesN8.cached (r : Nat) : Kernel :=
-  if h : r < cdotLanesN8.table.size then cdotLanesN8.table[r] else cdotLanesN 8 r
+def cdotLanesN8.cached (r : Nat) : Kernel := Cached.get cdotLanesN8.table cdotLanesN8 r
 
 /-- The compiled `cdotLanesN8` takes the kernel from the table. -/
-@[csimp] theorem cdotLanesN8.Lemmas.eq_cached : @cdotLanesN8 = @cdotLanesN8.cached := by
-  funext r
-  unfold cdotLanesN8 cdotLanesN8.cached cdotLanesN8.table
-  split
-  · simp
-  · rfl
+@[csimp] theorem cdotLanesN8.Lemmas.eq_cached : @cdotLanesN8 = @cdotLanesN8.cached := Cached.Lemmas.eq_get 9 _
 
 /-- The rows of a complex matrix-vector product through layouts over `ra` and `rx` axes, with `2 ^ 8` lanes per
 group. -/
 def cgemvLanesN8 (conjA : Bool) (ra rx : Nat) : Kernel := cgemvLanesN conjA 8 ra rx
 
-/-- The kernels `cgemvLanesN8 conjA ra rx` for `ra ≤ 4`, `rx ≤ 2` and both flags, built once: the entry
-`(c, ra, rx)` is at `(c * 5 + ra) * 3 + rx` (`c = 1` for the conjugated kernel). -/
-def cgemvLanesN8.table : Array Kernel :=
-  Array.ofFn (n := 30) fun k => cgemvLanesN (decide (k.val / 15 = 1)) 8 (k.val / 3 % 5) (k.val % 3)
+/-- The kernels `cgemvLanesN8 false ra rx` for `ra ≤ 4`, `rx ≤ 2`, built once. -/
+def cgemvLanesN8.tablePlain : Array (Array Kernel) := Cached.table2 5 3 (cgemvLanesN8 false)
 
-/-- `cgemvLanesN8 conjA ra rx` from the table. -/
+/-- The kernels `cgemvLanesN8 true ra rx` for `ra ≤ 4`, `rx ≤ 2`, built once. -/
+def cgemvLanesN8.tableConj : Array (Array Kernel) := Cached.table2 5 3 (cgemvLanesN8 true)
+
+/-- `cgemvLanesN8 conjA ra rx` from the table of the flag. -/
 def cgemvLanesN8.cached (conjA : Bool) (ra rx : Nat) : Kernel :=
-  if h : ra < 5 ∧ rx < 3 then
-    cgemvLanesN8.table[((if conjA then 1 else 0) * 5 + ra) * 3 + rx]'(by
-      have : cgemvLanesN8.table.size = 30 := by simp [cgemvLanesN8.table]
-      split <;> omega)
-  else cgemvLanesN conjA 8 ra rx
+  match conjA with
+  | false => Cached.get2 cgemvLanesN8.tablePlain (cgemvLanesN8 false) ra rx
+  | true => Cached.get2 cgemvLanesN8.tableConj (cgemvLanesN8 true) ra rx
 
-/-- The compiled `cgemvLanesN8` takes the kernel from the table. -/
+/-- The compiled `cgemvLanesN8` takes the kernel from the tables. -/
 @[csimp] theorem cgemvLanesN8.Lemmas.eq_cached : @cgemvLanesN8 = @cgemvLanesN8.cached := by
   funext conjA ra rx
-  unfold cgemvLanesN8 cgemvLanesN8.cached cgemvLanesN8.table
-  split
-  · rename_i h
-    obtain ⟨h1, h2⟩ := h
-    cases conjA
-    · simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_mul, Nat.zero_add, Array.getElem_ofFn]
-      have e1 : (ra * 3 + rx) / 15 ≠ 1 := by omega
-      have e2 : (ra * 3 + rx) / 3 % 5 = ra := by omega
-      have e3 : (ra * 3 + rx) % 3 = rx := by omega
-      rw [e2, e3]
-      simp [e1]
-    · simp only [↓reduceIte, Nat.one_mul, Array.getElem_ofFn]
-      have e1 : ((5 + ra) * 3 + rx) / 15 = 1 := by omega
-      have e2 : ((5 + ra) * 3 + rx) / 3 % 5 = ra := by omega
-      have e3 : ((5 + ra) * 3 + rx) % 3 = rx := by omega
-      rw [e2, e3]
-      simp [e1]
-  · rfl
+  cases conjA <;> exact (Cached.Lemmas.get2_table2 5 3 _ ra rx).symm
 
 end NumLean.KernelLang

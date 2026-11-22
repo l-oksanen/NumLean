@@ -1143,7 +1143,7 @@ What changed, in the order of its effect:
 
 * **The launch of a kernel on its operands** (`X.launch<p>`, `X.launchIn<p>`, written by `@[kernel_extern]`): the
   straight-line test of the launch and one call of the C, no tuple, list, closure or boxed scalar
-  (`Tests/Kernel/Host/DirectIR.lean`). A launch of `scalS` on 4 scalars: 60 ns before, 9 ns now; `axpyN 1`:
+  (`Tests/Kernel/Host/DirectIR.lean`). A launch of `scalS` on 4 scalars: 60 ns before, 9 ns now; `updN .axpy 1`:
   149 ns before, 17 ns now (`Tests/Kernel/Host/DirectMain.lean`). Through the structure a call of a vector
   operation costs 15 to 40 ns, where it cost 135 to 980 ns. It serves a shape of one axis (contiguous or
   strided), and the rank-one update of a matrix.
@@ -1433,7 +1433,7 @@ loop ran on the dictionary of `ArrayType`: 490 ns for 100 indices against 68 ns)
 dispatch costs what NumLean's loop costs (67 ns for 100 indices). `Tensor.scatterAdd` (`Tensor/Indirect.lean`) is not
 specialised: through it a call of 100 indices costs about 490 ns whichever instance, the generic one included.
 
-**`TensorType.copySlice`** (`Host.Ops.copySliceC`: one launch of `copyN`), `a x b`:
+**`TensorType.copySlice`** (`Host.Ops.copySliceC`: one launch of `updN .set`), `a x b`:
 
 | pattern | entries | launch (f32) | NumLean (f32) | NumLean / launch f32 | f64 |
 |---|---:|---:|---:|---:|---:|

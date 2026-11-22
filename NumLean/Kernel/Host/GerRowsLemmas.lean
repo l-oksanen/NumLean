@@ -52,7 +52,7 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
 /-- **The compiled `gerByRows` is `Ops.gerGathered`**, for any codes `G`, `L` and through any instance of `KernelOps R`: for
 a matrix, one compiled launch by rows or by columns computes the tensor of the gathers and the launch of
-`gerK`. -/
+`gerN`. -/
 theorem Lemmas.gerByRows_eq_gerGathered (G : GerCodes R) (L : LibCodes R) {an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout rows h(xn)) (y : R^[yn]) (ymap : Layout cols h(yn)) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) :

@@ -41,7 +41,7 @@ error: kernel_extern: the integers of `NumLean.Tests.KernelLang.Codegen.ivecOps`
 attribute [kernel_extern] ivecOps
 
 /-- A family. -/
-def fam (r : Nat) : StoreKernel := axpyN r
+def fam (r : Nat) : StoreKernel := updN .axpy r
 
 /--
 error: kernel_extern: `NumLean.Tests.KernelLang.Host.Errors.fam` is a function. For a family of kernels indexed by a natural number, give the largest member to compile: `@[kernel_extern (members := n)]`.
@@ -57,7 +57,7 @@ error: kernel_extern: `members` is for a family of kernels, a function of a natu
 attribute [kernel_extern (members := 2)] axpyK
 
 /-- A family indexed by something else. -/
-def famB (b : Bool) : StoreKernel := if b then axpyN 1 else axpyN 2
+def famB (b : Bool) : StoreKernel := if b then updN .axpy 1 else updN .axpy 2
 
 /--
 error: kernel_extern: a family of kernels is a function of one natural number, and `NumLean.Tests.KernelLang.Host.Errors.famB` has the type

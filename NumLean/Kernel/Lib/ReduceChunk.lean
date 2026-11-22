@@ -296,55 +296,37 @@ def sumChunkN4 (r : Nat) : Kernel := sumChunkN 4 r
 
 /-- The kernels `sumChunkN4 0, …, sumChunkN4 8`, built once: a launch finds the kernel object, with its printed
 source and its bound. -/
-def sumChunkN4.table : Array Kernel := Array.ofFn (n := 9) fun k => sumChunkN 4 k.val
+def sumChunkN4.table : Array Kernel := Cached.table 9 sumChunkN4
 
 /-- `sumChunkN4 r` from the table. -/
-def sumChunkN4.cached (r : Nat) : Kernel :=
-  if h : r < sumChunkN4.table.size then sumChunkN4.table[r] else sumChunkN 4 r
+def sumChunkN4.cached (r : Nat) : Kernel := Cached.get sumChunkN4.table sumChunkN4 r
 
 /-- The compiled `sumChunkN4` takes the kernel from the table. -/
-@[csimp] theorem sumChunkN4.Lemmas.eq_cached : @sumChunkN4 = @sumChunkN4.cached := by
-  funext r
-  unfold sumChunkN4 sumChunkN4.cached sumChunkN4.table
-  split
-  · simp
-  · rfl
+@[csimp] theorem sumChunkN4.Lemmas.eq_cached : @sumChunkN4 = @sumChunkN4.cached := Cached.Lemmas.eq_get 9 _
 
 /-- The dot product of two layouts over `r` axes by `16` lanes over consecutive entries. -/
 def dotChunkN4 (r : Nat) : Kernel := dotChunkN 4 r
 
 /-- The kernels `dotChunkN4 0, …, dotChunkN4 8`, built once. -/
-def dotChunkN4.table : Array Kernel := Array.ofFn (n := 9) fun k => dotChunkN 4 k.val
+def dotChunkN4.table : Array Kernel := Cached.table 9 dotChunkN4
 
 /-- `dotChunkN4 r` from the table. -/
-def dotChunkN4.cached (r : Nat) : Kernel :=
-  if h : r < dotChunkN4.table.size then dotChunkN4.table[r] else dotChunkN 4 r
+def dotChunkN4.cached (r : Nat) : Kernel := Cached.get dotChunkN4.table dotChunkN4 r
 
 /-- The compiled `dotChunkN4` takes the kernel from the table. -/
-@[csimp] theorem dotChunkN4.Lemmas.eq_cached : @dotChunkN4 = @dotChunkN4.cached := by
-  funext r
-  unfold dotChunkN4 dotChunkN4.cached dotChunkN4.table
-  split
-  · simp
-  · rfl
+@[csimp] theorem dotChunkN4.Lemmas.eq_cached : @dotChunkN4 = @dotChunkN4.cached := Cached.Lemmas.eq_get 9 _
 
 /-- The rows of a matrix-vector product through a layout over `r` axes, by `16` lanes over consecutive
 columns. -/
 def gemvChunkN4 (r : Nat) : Kernel := gemvChunkN 4 r
 
 /-- The kernels `gemvChunkN4 0, …, gemvChunkN4 8`, built once. -/
-def gemvChunkN4.table : Array Kernel := Array.ofFn (n := 9) fun k => gemvChunkN 4 k.val
+def gemvChunkN4.table : Array Kernel := Cached.table 9 gemvChunkN4
 
 /-- `gemvChunkN4 r` from the table. -/
-def gemvChunkN4.cached (r : Nat) : Kernel :=
-  if h : r < gemvChunkN4.table.size then gemvChunkN4.table[r] else gemvChunkN 4 r
+def gemvChunkN4.cached (r : Nat) : Kernel := Cached.get gemvChunkN4.table gemvChunkN4 r
 
 /-- The compiled `gemvChunkN4` takes the kernel from the table. -/
-@[csimp] theorem gemvChunkN4.Lemmas.eq_cached : @gemvChunkN4 = @gemvChunkN4.cached := by
-  funext r
-  unfold gemvChunkN4 gemvChunkN4.cached gemvChunkN4.table
-  split
-  · simp
-  · rfl
+@[csimp] theorem gemvChunkN4.Lemmas.eq_cached : @gemvChunkN4 = @gemvChunkN4.cached := Cached.Lemmas.eq_get 9 _
 
 end NumLean.KernelLang

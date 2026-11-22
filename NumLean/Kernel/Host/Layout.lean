@@ -12,8 +12,8 @@ Predicates of NumLean's layouts that the host decides by a walk over the strides
   read as it is, without a gather (`Host.Ops.rowMajorBuf`, `Host/GemmFast.lean`);
 * `Layout.isRowMajor l` (`Layout.rowGo shape l.stride 2 != 0`): the layout has the row-major strides of its shape,
   from any offset: its entries are consecutive memory (the class `fast` of a dispatch, `Host/Dispatch.lean`);
-* `Layout.rowGo`: the walk; `Layout.rowStrides`, `Layout.rowStridesAcc`, `Layout.rowMajorStrides`: its
-  specification.
+* `Layout.rowGo`: the walk; `Layout.rowStridesAcc`, `Layout.rowMajorStrides` (with `Axes.rowStrides`,
+  `IR/Axes.lean`): its specification.
 -/
 
 @[expose] public section
@@ -21,12 +21,6 @@ Predicates of NumLean's layouts that the host decides by a walk over the strides
 namespace NumLean.KernelLang
 
 open NumLean.Tensor
-
-/-- The row-major strides of axes with the extents `dims`: the stride of an axis is the product of the extents of
-the axes after it. The specification side of `Layout.plain`. -/
-def Layout.rowStrides : List Nat → List Int
-  | [] => []
-  | _ :: es => (es.prod : Int) :: Layout.rowStrides es
 
 /-- The row-major strides of axes with the extents `dims` that are followed by axes of `acc` entries. The
 specification side of `Layout.rowGo` (`Layout.Lemmas.rowGo_spec`). -/
@@ -37,7 +31,7 @@ def Layout.rowStridesAcc : List Nat → Nat → List Int
 /-- The layout has the row-major strides of the shape: with its offset it is contiguous. The specification side
 of `Layout.plain` (`Layout.Lemmas.rowMajorStrides_of_rowGo`). -/
 def Layout.rowMajorStrides {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) : Bool :=
-  Layout.strsZ l == Layout.rowStrides shape.toList
+  Layout.strsZ l == Axes.rowStrides shape.toList
 
 /-- The walk over the strides of a layout from the last axis: `c` is `0` when a stride was not the row-major one,
 else one more than the number of entries of the axes walked. No list is built. -/

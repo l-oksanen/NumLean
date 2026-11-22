@@ -1,7 +1,6 @@
 module
 
-public import NumLean.Kernel.Lib.ScatterNLemmas
-public import NumLean.Kernel.Run.StoreKernel.Run
+public import NumLean.Kernel.Ops.Update
 
 /-!
 # Scattering a row-major tensor into a destination given by a NumLean layout
@@ -9,12 +8,13 @@ public import NumLean.Kernel.Run.StoreKernel.Run
 `scatterOpt beta P C cmap hc`: the row-major tensor `P` over `shape` is put into `C` through the injective layout
 `cmap : Layout shape h(cn)` of **any shape**: `C[cmap t] := P[t]` for `beta = none` (the destination is not read),
 `C[cmap t] := β * C[cmap t] + P[t]` (fused, in place) for `beta = some β`. One launch on the normalised axes.
-`scatterR` and `scatterAddR` are the two cases, `newVal` the value a destination gets.
+`scatterR` and `scatterAddR` are the two cases: `scatterOp .set` and `scatterOp .xpby` (`Ops/Update.lean`, the
+update `updN` with the row-major layout of `P`); `newVal` is the value a destination gets.
 
 The theorems are in `Ops/ScatterLemmas.lean`, proved in `Ops/Internal/Scatter.lean`: every entry of the result, in
 every model (`Lemmas.getElem_scatterOpt`).
 
-No theorem is kept here: the proof the launches take is `Layout.Lemmas.posN_ints0_inj` (`Lib/ScatterNLemmas.lean`).
+No theorem is kept here.
 -/
 
 @[expose] public section
@@ -32,17 +32,12 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- `C[cmap t] := P[t]`: the destination is not read. -/
 def scatterR {cn : Nat} (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) :
     R^[cn] :=
-  (scatterK (Layout.grid1 cmap).dims.length).runWith (scatterK.built _) rfl (Env.ints (Layout.ints0 cmap) _) (AnyBuf.ofTensor P, ())
-    (Layout.grid1 cmap) C
-    (Update.Lemmas.scatterN_independent _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
+  scatterOp .set 0 P C cmap hc
 
 /-- `C[cmap t] := β * C[cmap t] + P[t]`, fused, in place. -/
 def scatterAddR {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
     (hc : cmap.Injective) : R^[cn] :=
-  (scatterAddK (Layout.grid1 cmap).dims.length).runInPlaceWith (scatterAddK.built _) rfl (beta, Env.ints (Layout.ints0 cmap) _)
-    (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) (Layout.grid1 cmap) .here
-    (Update.Lemmas.scatterAddN_independent _ beta _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
-    (Update.Lemmas.scatterAddN_inPlace _ beta _ _ _ _ cn)
+  scatterOp .xpby beta P C cmap hc
 
 /-- **A row-major tensor into a destination layout**, overwriting (`none`) or added to `β` times the destination
 (`some β`). -/

@@ -6,8 +6,8 @@ public import NumLean.Kernel.Run.LayoutLemmas
 /-!
 # Layouts that are row-major: the theorems
 
-* `Layout.Lemmas.dot_rowStrides`, `pos_rowMajorStrides`: with the row-major strides, the position of an index is
-  the offset plus its row-major position;
+* `Layout.Lemmas.pos_rowMajorStrides`: with the row-major strides, the position of an index is the offset plus its
+  row-major position;
 * `Layout.Lemmas.rowMajorStrides_of_rowGo`: a layout that passes the walk has the row-major strides;
 * **`Layout.Lemmas.pos_plain`**: a plain layout sends the index at the row-major position `e` to the entry `e`.
 -/
@@ -20,16 +20,6 @@ open NumLean.Tensor
 
 namespace Layout.Lemmas
 
-/-- With the row-major strides, the position of indices is their row-major position. -/
-theorem dot_rowStrides : ∀ (es ds : List Nat), Axes.dot ds (Layout.rowStrides es) = (Axes.flat es ds : Int)
-  | [], [] => rfl
-  | [], _ :: _ => rfl
-  | _ :: _, [] => rfl
-  | _ :: es, d :: ds => by
-    simp only [Layout.rowStrides, Axes.dot, Axes.flat, dot_rowStrides es ds]
-    push_cast
-    rfl
-
 variable {q : Rank} {shape : Shape q}
 
 /-- **The position of the index at the row-major position `i` in a layout with the row-major strides is
@@ -39,8 +29,8 @@ theorem pos_rowMajorStrides {m : Nat} (l : Layout shape h(m)) (h : Layout.rowMaj
     (((l.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar : Nat) : Int)
       = Layout.offZ l + (i : Int) := by
   have hi' : i < shape.toList.prod := by rw [← Axes.Lemmas.numel_eq_prod]; exact hi
-  have hs : Layout.strsZ l = Layout.rowStrides shape.toList := by simpa [Layout.rowMajorStrides] using h
-  rw [← Axes.Lemmas.layout_pos_fromFin, hs, Axes.Lemmas.digits_eq_dig _ _ hi', dot_rowStrides,
+  have hs : Layout.strsZ l = Axes.rowStrides shape.toList := by simpa [Layout.rowMajorStrides] using h
+  rw [← Axes.Lemmas.layout_pos_fromFin, hs, Axes.Lemmas.digits_eq_dig _ _ hi', Axes.Lemmas.dot_rowStrides,
     Axes.Lemmas.flat_dig _ _ hi']
 
 /-- A layout that passes the walk has the row-major strides. -/

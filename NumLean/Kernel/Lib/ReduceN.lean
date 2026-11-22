@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.IR.Axes
 public import NumLean.Kernel.Lib.Reduce
+public import NumLean.Kernel.Run.Cached
 
 /-!
 # The sum through a layout of any rank
@@ -224,54 +225,36 @@ def sumLanesN8 (r : Nat) : Kernel := sumLanesN 8 r
 
 /-- The kernels `sumLanesN8 0, …, sumLanesN8 8`, built once: a launch finds the kernel object, with its printed
 source and its bound. -/
-def sumLanesN8.table : Array Kernel := Array.ofFn (n := 9) fun k => sumLanesN 8 k.val
+def sumLanesN8.table : Array Kernel := Cached.table 9 sumLanesN8
 
 /-- `sumLanesN8 r` from the table. -/
-def sumLanesN8.cached (r : Nat) : Kernel :=
-  if h : r < sumLanesN8.table.size then sumLanesN8.table[r] else sumLanesN 8 r
+def sumLanesN8.cached (r : Nat) : Kernel := Cached.get sumLanesN8.table sumLanesN8 r
 
 /-- The compiled `sumLanesN8` takes the kernel from the table. -/
-@[csimp] theorem sumLanesN8.Lemmas.eq_cached : @sumLanesN8 = @sumLanesN8.cached := by
-  funext r
-  unfold sumLanesN8 sumLanesN8.cached sumLanesN8.table
-  split
-  · simp
-  · rfl
+@[csimp] theorem sumLanesN8.Lemmas.eq_cached : @sumLanesN8 = @sumLanesN8.cached := Cached.Lemmas.eq_get 9 _
 
 /-- The lane dot products of two layouts over `r` axes, with `2 ^ 8` lanes per group. -/
 def dotLanesN8 (r : Nat) : Kernel := dotLanesN 8 r
 
 /-- The kernels `dotLanesN8 0, …, dotLanesN8 8`, built once. -/
-def dotLanesN8.table : Array Kernel := Array.ofFn (n := 9) fun k => dotLanesN 8 k.val
+def dotLanesN8.table : Array Kernel := Cached.table 9 dotLanesN8
 
 /-- `dotLanesN8 r` from the table. -/
-def dotLanesN8.cached (r : Nat) : Kernel :=
-  if h : r < dotLanesN8.table.size then dotLanesN8.table[r] else dotLanesN 8 r
+def dotLanesN8.cached (r : Nat) : Kernel := Cached.get dotLanesN8.table dotLanesN8 r
 
 /-- The compiled function takes the kernel from the table. -/
-@[csimp] theorem dotLanesN8.Lemmas.eq_cached : @dotLanesN8 = @dotLanesN8.cached := by
-  funext r
-  unfold dotLanesN8 dotLanesN8.cached dotLanesN8.table
-  split
-  · simp
-  · rfl
+@[csimp] theorem dotLanesN8.Lemmas.eq_cached : @dotLanesN8 = @dotLanesN8.cached := Cached.Lemmas.eq_get 9 _
 
 /-- The rows of a matrix-vector product through a layout over `r` axes, with `2 ^ 8` lanes per group. -/
 def gemvLanesN8 (r : Nat) : Kernel := gemvLanesN 8 r
 
 /-- The kernels `gemvLanesN8 0, …, gemvLanesN8 8`, built once. -/
-def gemvLanesN8.table : Array Kernel := Array.ofFn (n := 9) fun k => gemvLanesN 8 k.val
+def gemvLanesN8.table : Array Kernel := Cached.table 9 gemvLanesN8
 
 /-- `gemvLanesN8 r` from the table. -/
-def gemvLanesN8.cached (r : Nat) : Kernel :=
-  if h : r < gemvLanesN8.table.size then gemvLanesN8.table[r] else gemvLanesN 8 r
+def gemvLanesN8.cached (r : Nat) : Kernel := Cached.get gemvLanesN8.table gemvLanesN8 r
 
 /-- The compiled function takes the kernel from the table. -/
-@[csimp] theorem gemvLanesN8.Lemmas.eq_cached : @gemvLanesN8 = @gemvLanesN8.cached := by
-  funext r
-  unfold gemvLanesN8 gemvLanesN8.cached gemvLanesN8.table
-  split
-  · simp
-  · rfl
+@[csimp] theorem gemvLanesN8.Lemmas.eq_cached : @gemvLanesN8 = @gemvLanesN8.cached := Cached.Lemmas.eq_get 9 _
 
 end NumLean.KernelLang

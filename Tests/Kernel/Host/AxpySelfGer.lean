@@ -21,7 +21,7 @@ public import Tests.Kernel.Host.Util
   axes); a shape of one entry and the empty shape; sizes that are not multiples of a vector width;
 * `Host.Ops.gerByRows` (for a matrix one launch in place, of `gerRows` on the grid of the rows or of `gerCols` on
   the grid of the columns) against `Ops.gerGathered`
-  (two gathers and a launch of `gerK`) and `Ops.gerByRows` through the interpreter, on row-major, column-major and
+  (two gathers and a launch of `gerN`) and `Ops.gerByRows` through the interpreter, on row-major, column-major and
   strided layouts of the matrix, vectors read contiguously and with strides, matrices with one row, one column,
   no row, and sizes that are not multiples of a vector width; and for row and column shapes of two axes, where
   `gerByRows` is `gerGathered`;

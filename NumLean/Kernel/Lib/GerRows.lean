@@ -23,7 +23,7 @@ with no division.
   Parameters: `alpha`, then `I`, `xo`, `xs`, `yo`, `ys`, `ao`, `ar`, `ac`. Buffers: `A`, `x`, `y`.
 
 The value of an entry is the same floating-point expression in both, the one of `gerS` and `gerN`
-(`Lib/Update.lean`, `Lib/GerN.lean`), operand order included: `fma(alpha * x[row], y[column], A[destination])`.
+(`Lib/Update.lean`, `Lib/Update/Layout.lean`), operand order included: `fma(alpha * x[row], y[column], A[destination])`.
 The loop of the slots of `gerRows` runs along a row and that of `gerCols` along a column: a launch takes the one
 whose loop has the smaller stride in the matrix. The entry of the other vector is in a local before the loop
 (the prelude), so the loop of the generated code has no load at a fixed address, and the C compiler vectorises

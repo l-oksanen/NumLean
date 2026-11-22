@@ -68,7 +68,7 @@ def StoreKernel.runInPlace [KernelOps R] (k : StoreKernel) (params : Env R k.sig
 /-! ### Launches with the kernel built once
 
 `k.toKernel` is a new kernel object at every call. The launches below take the object `K` with the proof that it is
-`k.toKernel`: a constant `k.built`, or an entry of the table of a family (`axpyN.built r`), for which the proof
+`k.toKernel`: a constant `k.built`, or an entry of the table of a family (`updN.built op r`), for which the proof
 is `rfl`. Logically each is the launch above, by definition (so a proof unfolds it, or rewrites with
 `StoreKernel.Lemmas.runWith_eq`, `runNewWith_eq`, `runInPlaceWith_eq`, and goes on as before); its compiled code
 (`….impl`, by `@[csimp]`) launches the object `K` (`Kernel.built`) and builds no kernel.

@@ -9,8 +9,8 @@ public import NumLean.Kernel.Ops.UpdateLemmas
 /-!
 # Operations with compiled launches: they are the operations of `Ops/`
 
-`Host.Ops.Lemmas.axpy_eq`, `gather_eq`, `scalAll_eq`, `scal_eq`, `mul_eq`, `scatterR_eq`, `scatterAddR_eq`,
-`scatterOpt_eq`, `gerGathered_eq`: an operation of
+`Host.Ops.Lemmas.update_eq`, `axpy_eq`, `gather_eq`, `scalAll_eq`, `scal_eq`, `mul_eq`, `scatterOp_eq`, `scatterR_eq`,
+`scatterAddR_eq`, `scatterOpt_eq`, `gerGathered_eq`: an operation of
 `Host/Ops.lean`, for any codes `L`, is the operation of `Ops/` it copies, through any instance of `KernelOps R`. So the theorems of
 `Ops/*Lemmas.lean` (the entries in every model, the equality with NumLean's `TensorRingOps` over the reals) and
 the rounding bounds of `Ring/` hold for the compiled operations.
@@ -36,13 +36,6 @@ theorem Lemmas.runInPlace_congr (k : StoreKernel) {p p' : Env R k.sig.params} (h
   subst hp
   rfl
 
-/-- A launch of a store kernel on equal parameters. -/
-theorem Lemmas.runS_congr (k : StoreKernel) {p p' : Env R k.sig.params} (hp : p = p') (ins : Ins R k.sig.bufs)
-    (n : Grid) {m : Nat} (init : R^[m]) (h : k.Independent p (Ins.views k.sig.bufs ins) n m)
-    (h' : k.Independent p' (Ins.views k.sig.bufs ins) n m) : k.run p ins n init h = k.run p' ins n init h' := by
-  subst hp
-  rfl
-
 /-- A launch of a kernel on equal parameters. -/
 theorem Lemmas.run_congr (k : Kernel) {p p' : Env R k.sig.params} (hp : p = p') (ins : Ins R k.sig.bufs)
     (gdims : List Nat) {m : Nat} (init : R^[m]) (h : k.Independent p (Ins.views k.sig.bufs ins) gdims m)
@@ -58,26 +51,32 @@ theorem Lemmas.runE_congr (k : ElemKernel .real) {p p' : Env R k.sig.params} (hp
   subst hp
   rfl
 
-/-- The launch of `axpy` on a grid and a list of integers is `Ops.axpyRef`. -/
-theorem Lemmas.axpyWith_eq (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) :
-    axpyWith L a xs xmap ys ymap hymap g hg l hl = KernelLang.Ops.axpyRef a xs xmap ys ymap hymap := by
+/-- The launch of `update` on a grid and a list of integers is `Ops.updateRef`. -/
+theorem Lemmas.updateWith_eq (op : Update.Op) (F : Family (fun r => (updN op r).toKernel) R) {n m : Nat} (c : R)
+    (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
+    (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int) (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) :
+    updateWith op F c xs xmap ys ymap hymap g hg l hl = KernelLang.Ops.updateRef op c xs xmap ys ymap hymap := by
   subst hg
   refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
   exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
-    (Update.Lemmas.axpyN_independent _ a _ _ _ _ m (KernelLang.Ops.Lemmas.axpy_posY_inj xmap ymap hymap))
-    (Update.Lemmas.axpyN_inPlace _ a _ _ _ _ m)
+    (Update.Lemmas.updN_independent op _ c _ _ _ _ m (KernelLang.Ops.Lemmas.axpy_posY_inj xmap ymap hymap))
+    (Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)
+
+/-- The compiled `update` is `Ops.update`. -/
+theorem Lemmas.update_eq (op : Update.Op) (F : Family (fun r => (updN op r).toKernel) R) {n m : Nat} (c : R)
+    (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
+    update op F c xs xmap ys ymap hymap = KernelLang.Ops.update op c xs xmap ys ymap hymap := by
+  rw [KernelLang.Ops.Internal.update_eq]
+  unfold update
+  split
+  · split <;> exact Lemmas.updateWith_eq op F c xs _ ys _ _ _ _ _ _
+  · exact Lemmas.updateWith_eq op F c xs _ ys _ _ _ rfl _ rfl
 
 /-- The compiled `axpy` is `Ops.axpy`. -/
 theorem Lemmas.axpy_eq (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    axpy L a xs xmap ys ymap hymap = KernelLang.Ops.axpy a xs xmap ys ymap hymap := by
-  rw [KernelLang.Ops.Internal.axpy_eq]
-  unfold axpy
-  split
-  · split <;> exact Lemmas.axpyWith_eq L a xs _ ys _ _ _ _ _ _
-  · exact Lemmas.axpyWith_eq L a xs _ ys _ _ _ rfl _ rfl
+    axpy L a xs xmap ys ymap hymap = KernelLang.Ops.axpy a xs xmap ys ymap hymap :=
+  Lemmas.update_eq .axpy L.updAxpy a xs xmap ys ymap hymap
 
 /-- The launch of `gather` on axes and a list of integers is `Layout.gather`. -/
 theorem Lemmas.gatherWith_eq (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (d : List Nat)
@@ -104,10 +103,10 @@ theorem Lemmas.scalWith_eq (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap
   subst hg
   refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
   exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
-    (Update.Lemmas.scatterOpN_independent .scal _ a _ _ _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
-    (Update.Lemmas.scatterOpN_inPlace .scal _ a _ _ _ _ n)
+    (Update.Lemmas.scalN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
+    (Update.Lemmas.scalN_inPlace _ a _ _ _ n)
 
-/-- The compiled `scal` is `Ops.scal`: the launch of `scatterOp .scal`, the tensor of the launch of `scalN`. -/
+/-- The compiled `scal` is `Ops.scal`. -/
 theorem Lemmas.scal_eq (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (hx : xmap.Injective) : scal L a xs xmap hx = KernelLang.Ops.scal a xs xmap hx := by
   rw [KernelLang.Ops.Internal.scal_eq]
@@ -116,59 +115,40 @@ theorem Lemmas.scal_eq (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : L
   · split <;> exact Lemmas.scalWith_eq L a xs _ _ _ _ _ _
   · exact Lemmas.scalWith_eq L a xs _ _ _ rfl _ rfl
 
-/-- The launch of `mul` on a grid and a list of integers is `Ops.mulRef`. -/
-theorem Lemmas.mulWith_eq (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (hy : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) :
-    mulWith L xs xmap ys ymap hy g hg l hl = KernelLang.Ops.mulRef xs xmap ys ymap hy := by
-  subst hg
-  refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
-  exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
-    (Update.Lemmas.scatterOp2N_independent .mul _ (0 : R) _ _ _ _ m (KernelLang.Ops.Lemmas.axpy_posY_inj xmap ymap hy))
-    (Update.Lemmas.scatterOp2N_inPlace .mul _ (0 : R) _ _ _ _ m)
-
 /-- The compiled `mul` is `Ops.mul`. -/
 theorem Lemmas.mul_eq (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hy : ymap.Injective) :
-    mul L xs xmap ys ymap hy = KernelLang.Ops.mul xs xmap ys ymap hy := by
-  rw [KernelLang.Ops.Internal.mul_eq]
-  unfold mul
-  split
-  · split <;> exact Lemmas.mulWith_eq L xs _ ys _ _ _ _ _ _
-  · exact Lemmas.mulWith_eq L xs _ ys _ _ _ rfl _ rfl
+    mul L xs xmap ys ymap hy = KernelLang.Ops.mul xs xmap ys ymap hy :=
+  Lemmas.update_eq .mul L.updMul 0 xs xmap ys ymap hy
 
-/-- The launch of `scatterR` on a grid and a list of integers is `Ops.scatterR`. -/
-theorem Lemmas.scatterWith_eq (L : LibCodes R) {cn : Nat} (P : R^[shape.numel]) (C : R^[cn])
-    (cmap : Layout shape h(cn)) (hc : cmap.Injective) (g : Grid) (hg : g = Layout.grid1 cmap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = Layout.ints0 cmap) :
-    scatterWith L P C cmap hc g hg l hl = KernelLang.Ops.scatterR P C cmap hc := by
-  subst hg
-  refine (Family.Lemmas.runS_eq _ _ _ _ _ _ _).trans ?_
-  exact Lemmas.runS_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _
-    (Update.Lemmas.scatterN_independent _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
-
-/-- The launch of `scatterAddR` on a grid and a list of integers is `Ops.scatterAddR`. -/
-theorem Lemmas.scatterAddWith_eq (L : LibCodes R) {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn])
-    (cmap : Layout shape h(cn)) (hc : cmap.Injective) (g : Grid) (hg : g = Layout.grid1 cmap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = Layout.ints0 cmap) :
-    scatterAddWith L beta P C cmap hc g hg l hl = KernelLang.Ops.scatterAddR beta P C cmap hc := by
+/-- The launch of `scatterOp` on a grid and a list of integers is `Ops.scatterOp`. -/
+theorem Lemmas.scatterOpWith_eq (op : Update.Op) (F : Family (fun r => (updN op r true).toKernel) R) {cn : Nat}
+    (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) (g : Grid)
+    (hg : g = Layout.grid1 cmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 cmap) :
+    scatterOpWith op F c P C cmap hc g hg l hl = KernelLang.Ops.scatterOp op c P C cmap hc := by
   subst hg
   refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
   exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
-    (Update.Lemmas.scatterAddN_independent _ beta _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
-    (Update.Lemmas.scatterAddN_inPlace _ beta _ _ _ _ cn)
+    (Update.Lemmas.updN_independent op _ c _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
+    (Update.Lemmas.updN_inPlace op _ c _ _ _ _ cn)
+
+/-- The compiled `scatterOp` is `Ops.scatterOp`. -/
+theorem Lemmas.scatterOp_eq (op : Update.Op) (F : Family (fun r => (updN op r true).toKernel) R) {cn : Nat}
+    (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) :
+    scatterOp op F c P C cmap hc = KernelLang.Ops.scatterOp op c P C cmap hc :=
+  Lemmas.scatterOpWith_eq op F c P C cmap hc _ rfl _ rfl
 
 /-- The compiled `scatterR` is `Ops.scatterR`. -/
 theorem Lemmas.scatterR_eq (L : LibCodes R) {cn : Nat} (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) :
     scatterR L P C cmap hc = KernelLang.Ops.scatterR P C cmap hc :=
-  Lemmas.scatterWith_eq L P C cmap hc _ rfl _ rfl
+  Lemmas.scatterOp_eq .set L.updSetRow 0 P C cmap hc
 
 /-- The compiled `scatterAddR` is `Ops.scatterAddR`. -/
 theorem Lemmas.scatterAddR_eq (L : LibCodes R) {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) :
     scatterAddR L beta P C cmap hc = KernelLang.Ops.scatterAddR beta P C cmap hc :=
-  Lemmas.scatterAddWith_eq L beta P C cmap hc _ rfl _ rfl
+  Lemmas.scatterOp_eq .xpby L.updXpbyRow beta P C cmap hc
 
 /-- The compiled `scatterOpt` is `Ops.scatterOpt`. -/
 theorem Lemmas.scatterOpt_eq (L : LibCodes R) {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn])
@@ -187,7 +167,7 @@ theorem Lemmas.gerWith_eq (L : LibCodes R) {an : Nat} (alpha : R) (gx : R^[rows.
     (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) (g : Grid)
     (hg : g = Layout.grid1 amap) (l : List Int) (hl : (fun j => l.getD j 0) = gerInts amap) :
     gerWith L alpha gx gy A amap ha g hg l hl =
-      (gerK (Layout.grid1 amap).dims.length).runInPlace (alpha, Env.ints (gerInts amap) _)
+      (gerN (Layout.grid1 amap).dims.length).runInPlace (alpha, Env.ints (gerInts amap) _)
         (AnyBuf.ofTensor A, (AnyBuf.ofTensor gx, (AnyBuf.ofTensor gy, ()))) (Layout.grid1 amap) .here
         (Update.Lemmas.gerN_independent _ alpha _ _ _ _ _ an (KernelLang.Ops.Lemmas.ger_posA_inj amap ha))
         (Update.Lemmas.gerN_inPlace _ alpha _ _ _ _ _ an) := by

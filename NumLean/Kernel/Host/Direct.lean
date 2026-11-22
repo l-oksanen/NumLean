@@ -33,27 +33,26 @@ open NumLean.Tensor NumLean.KernelLang.Ops
 module documentation). -/
 class Direct (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- `y[oy + i sy] := a * x[ox + i sx] + y[oy + i sy]` for `i < e`, in place on `y`: `axpyN 1`. -/
+  /-- `y[oy + i sy] := a * x[ox + i sx] + y[oy + i sy]` for `i < e`, in place on `y`: `updN .axpy 1`. -/
   axpy1 : R → Int → Int → Int → Int → {m n : Nat} → R^[m] → R^[n] → Nat → R^[m]
-  /-- `axpy1` is the reference semantics of `axpyN 1`. -/
+  /-- `axpy1` is the reference semantics of `updN .axpy 1`. -/
   axpy1_eq : ∀ (a : R) (ox sx oy sy : Int) {m n : Nat} (y : R^[m]) (x : R^[n]) (e : Nat),
     axpy1 a ox sx oy sy y x e
-      = (axpyN 1).toKernel.evalTensorAt (a, (ox, (sx, (oy, (sy, ()))))) (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ()))
-          [e] 0 y
-  /-- `C[o + i s] := c * C[o + i s]` for `i < e`, in place on `C` (`P` is not read): `scatterOpK .scal 1`. -/
-  scal1 : R → Int → Int → {cn k : Nat} → R^[cn] → R^[k] → Nat → R^[cn]
-  /-- `scal1` is the reference semantics of `scatterOpK .scal 1`. -/
-  scal1_eq : ∀ (c : R) (o s : Int) {cn k : Nat} (C : R^[cn]) (P : R^[k]) (e : Nat),
-    scal1 c o s C P e
-      = (scatterOpK .scal 1).toKernel.evalTensorAt (c, (o, (s, ()))) (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) [e] 0 C
-  /-- `y[oy + i sy] := y[oy + i sy] * x[ox + i sx]` for `i < e`, in place on `y`: `mulK 1` (its real parameter is
-  not read). -/
+      = (updN .axpy 1).toKernel.evalTensorAt (a, (ox, (sx, (oy, (sy, ())))))
+          (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [e] 0 y
+  /-- `y[o + i s] := c * y[o + i s]` for `i < e`, in place on `y`: `scalN 1`, with the one buffer `y`. -/
+  scal1 : R → Int → Int → {m : Nat} → R^[m] → Nat → R^[m]
+  /-- `scal1` is the reference semantics of `scalN 1`. -/
+  scal1_eq : ∀ (c : R) (o s : Int) {m : Nat} (y : R^[m]) (e : Nat),
+    scal1 c o s y e = (scalN 1).toKernel.evalTensorAt (c, (o, (s, ()))) (AnyBuf.ofTensor y, ()) [e] 0 y
+  /-- `y[oy + i sy] := y[oy + i sy] * x[ox + i sx]` for `i < e`, in place on `y`: `updN .mul 1` (its real
+  parameter is not read). -/
   mul1 : R → Int → Int → Int → Int → {m n : Nat} → R^[m] → R^[n] → Nat → R^[m]
-  /-- `mul1` is the reference semantics of `mulK 1`. -/
+  /-- `mul1` is the reference semantics of `updN .mul 1`. -/
   mul1_eq : ∀ (z : R) (ox sx oy sy : Int) {m n : Nat} (y : R^[m]) (x : R^[n]) (e : Nat),
     mul1 z ox sx oy sy y x e
-      = (mulK 1).toKernel.evalTensorAt (z, (ox, (sx, (oy, (sy, ()))))) (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ()))
-          [e] 0 y
+      = (updN .mul 1).toKernel.evalTensorAt (z, (ox, (sx, (oy, (sy, ())))))
+          (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [e] 0 y
   /-- `d[od + i sd] := a * d[os + i ss] + d[od + i sd]` for `i < e`, in place on `d`: `axpySelfN 1`. -/
   axpySelf1 : R → Int → Int → Int → Int → {n : Nat} → R^[n] → Nat → R^[n]
   /-- `axpySelf1` is the reference semantics of `axpySelfN 1`. -/
@@ -116,7 +115,7 @@ layouts**, in place. -/
   match q, shape, xmap, hx with
   | _, .leaf e, xmap, hx =>
     if e = 1 then scal L a xs xmap hx
-    else Direct.scal1 Rt a (Layout.offZ xmap) (leafStride xmap) xs (Tensor.replicate 0 : R^[1]) e
+    else Direct.scal1 Rt a (Layout.offZ xmap) (leafStride xmap) xs e
   | _, _, xmap, hx => scal L a xs xmap hx
 
 /-- `Host.Ops.mul` by the launch on the operands for a shape of one axis:

@@ -180,7 +180,7 @@ theorem triIdx_lt {d i j : Nat} (hij : i < j) (hj : j < d) :
 
 @[noinline] def gatherF (X : Float64^[m, 3]) (obs : LookupMap p m) : Float64^[p, 3] :=
   Tensor.ofFn fun ij => X[obs.get ij.1, ij.2]
-@[noinline] def gatherK (X : Float64^[m, 3]) (obs : LookupMap p m) : Float64^[p, 3] :=
+@[noinline] def gatherN (X : Float64^[m, 3]) (obs : LookupMap p m) : Float64^[p, 3] :=
   Tensor.ofFnK fun ij => X[obs.get ij.1, ij.2]
 
 /-! ### Harness -/
@@ -329,6 +329,6 @@ def main (args : List String) : IO UInt32 := do
   for p in [1, 1000, 1000000] do
     let X := mat 1000 3 19
     let obs : LookupMap p 1000 := LookupMap.ofFn fun i => ⟨(i.val * 7919) % 1000, Nat.mod_lt _ (by omega)⟩
-    ok := ok && (← row "gather X[obs.get i, j]" s!"{p}×3" reps (fun _ => gatherF X obs) (fun _ => gatherK X obs))
+    ok := ok && (← row "gather X[obs.get i, j]" s!"{p}×3" reps (fun _ => gatherF X obs) (fun _ => gatherN X obs))
   IO.println (if ok then "all results agree bit for bit" else "SOME RESULTS DIFFER")
   return if ok then 0 else 1

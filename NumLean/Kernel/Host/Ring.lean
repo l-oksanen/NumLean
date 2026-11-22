@@ -23,7 +23,7 @@ C, and builds no tuple):
 | `tensorDot` | `Host.Ops.dotByChunksP C`, entry `0` of the result | `Ops.dotByChunks` |
 | `tensorAxpy` | `Host.Ops.axpyP L` | `Ops.axpy` |
 | `tensorAxpySelf` | `Host.Ops.axpySelfP X.axpySelfN` (one launch in place, nothing gathered) | `Ops.axpySelf` |
-| `tensorScal` | `Host.Ops.scalP L` (the update `scatterOpK .scal`) | `Ops.scal` (the same tensor, by `scalN`) |
+| `tensorScal` | `Host.Ops.scalP L` (one launch of `scalN`, one buffer) | `Ops.scal` |
 | `tensorMul` | `Host.Ops.mulP L` | `Ops.mul` |
 | `tensorGemv` | `Host.Ops.gemvByChunks X.mat L C` (a matrix: its kernel reads `A` and `x` through their layouts) | `Ops.gemvByChunks` |
 | `tensorGer` | `Host.Ops.gerByRowsP X.ger L` (a matrix: one launch by rows or by columns) | `Ops.gerByEntry` (the same tensor as `Ops.gerByRows`) |

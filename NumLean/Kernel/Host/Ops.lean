@@ -21,20 +21,22 @@ products by tiles (`Host/GemmFast.lean`):
 
 | `Ops/` | compiled form |
 |---|---|
-| `Ops.axpy` | `Host.Ops.axpy L` |
+| `Ops.update` | `Host.Ops.update op F`, for the compiled family `F` of `updN op` |
+| `Ops.axpy`, `Ops.mul` | `Host.Ops.axpy L`, `mul L` (`update` with `L.updAxpy`, `L.updMul`) |
 | `Layout.gather`, `Ops.scalAll` | `Host.Ops.gather L`, `scalAll L` |
-| `Ops.scal`, `Ops.mul` | `Host.Ops.scal L` (the launch of `Ops.scatterOp .scal`, the same tensor), `mul L` |
-| `Ops.scatterR`, `Ops.scatterAddR`, `Ops.scatterOpt` | `Host.Ops.scatterR L`, `scatterAddR L`, `scatterOpt L` |
+| `Ops.scal` | `Host.Ops.scal L` (`scalN`, one buffer) |
+| `Ops.scatterOp` | `Host.Ops.scatterOp op F` |
+| `Ops.scatterR`, `Ops.scatterAddR`, `Ops.scatterOpt` | `Host.Ops.scatterR L`, `scatterAddR L`, `scatterOpt L` (`scatterOp` with `L.updSetRow`, `L.updXpbyRow`) |
 | `Ops.gerGathered` | `Host.Ops.gerGathered L` |
 
 (The lane reductions, the register-blocked and sliced matrix products and the gathered `axpySelf` were compiled
 here too; they were measured slower than the forms on the instance path and retired.)
 
 **The numbers of a launch are computed once**, with the helpers of `Ops/Axpy.lean`: a launch through a layout
-takes its grid and its integer parameters from one normalisation of the axes (the forms `…With`: `axpyWith`,
-`scalWith`, `mulWith`, `scatterWith`, `scatterAddWith`, `gatherWith`, `gerWith`, with the grid `Ops.gridD` and the
-parameters built from a list, `Env.ofList`, `Ops.layoutList`), and `axpy`, `scal`, `mul` over a shape of one axis
-take them from the layouts without normalising (`Ops.leafStride`, `Ops.Lemmas.one_grid2`, …).
+takes its grid and its integer parameters from one normalisation of the axes (the forms `…With`: `updateWith`,
+`scalWith`, `scatterOpWith`, `gatherWith`, `gerWith`, with the grid `Ops.gridD` and the parameters built from a list, `Env.ofList`,
+`Ops.layoutList`), and `update`, `scal` over a shape of one axis take them from the layouts without normalising
+(`Ops.leafStride`, `Ops.Lemmas.one_grid2`, …).
 
 Each is equal to the operation it copies, through any instance of `KernelOps R`
 (`Host.Ops.Lemmas.axpy_eq`, … in `Host/OpsLemmas.lean`), so every theorem about the operation holds for it.
@@ -61,43 +63,53 @@ An operation of `Ops/` names the grid of its launch and its integer parameters b
 normalise **once**: the form `…With` of a launch takes the grid `g` and the list `l` of its integers with the
 proofs that they are those of the operation, and the operation computes both from one normalisation. -/
 
-/-- The launch of `axpy` on the grid `g` and the integers `l` of the two layouts. -/
-@[specialize] def axpyWith (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) : R^[m] :=
-  L.axpyN.runInPlaceS g.dims.length (a, Env.ofList l _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) g .here
+/-- The launch of `update` (the compiled family `F` of `updN op`) on the grid `g` and the integers `l` of the two
+layouts. -/
+@[specialize] def updateWith (op : Update.Op) (F : Family (fun r => (updN op r).toKernel) R) {n m : Nat} (c : R)
+    (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
+    (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int) (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) :
+    R^[m] :=
+  F.runInPlaceS g.dims.length (c, Env.ofList l _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) g .here
     (by
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.axpyN_independent _ a _ _ _ _ m (Ops.Lemmas.axpy_posY_inj xmap ymap hymap))
+      exact Update.Lemmas.updN_independent op _ c _ _ _ _ m (Ops.Lemmas.axpy_posY_inj xmap ymap hymap))
     (by
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.axpyN_inPlace _ a _ _ _ _ m)
+      exact Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)
 
-/-- `Ops.axpy` with the compiled launch: **`y := a x + y` through two layouts of any shape**, in place. The axes
-are normalised once, and not at all for a shape of one axis. -/
-@[specialize] def axpy (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
+/-- `Ops.update` with the compiled launch of the family `F` of `updN op`: **`ys[ymap t] := op.eval c ys[ymap t]
+xs[xmap t]` through two layouts of any shape**, in place. The axes are normalised once, and not at all for a shape
+of one axis. -/
+@[specialize] def update (op : Update.Op) (F : Family (fun r => (updN op r).toKernel) R) {n m : Nat} (c : R)
+    (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
+    R^[m] :=
   match q, shape, xmap, ymap, hymap with
   | _, .leaf e, xmap, ymap, hymap =>
     if he : e = 1 then
-      axpyWith L a xs xmap ys ymap hymap (axpyGrid xmap ymap) rfl
+      updateWith op F c xs xmap ys ymap hymap (axpyGrid xmap ymap) rfl
         ((Layout.offZ xmap :: Axes.strides (axpyAxes xmap ymap) 0) ++
           (Layout.offZ ymap :: Axes.strides (axpyAxes xmap ymap) 1)) rfl
     else
-      axpyWith L a xs xmap ys ymap hymap ⟨e, [e], rfl⟩ (KernelLang.Ops.Lemmas.one_grid2 xmap ymap he)
-        [Layout.offZ xmap, leafStride xmap, Layout.offZ ymap, leafStride ymap] (KernelLang.Ops.Lemmas.one_ints2 xmap ymap he)
+      updateWith op F c xs xmap ys ymap hymap ⟨e, [e], rfl⟩ (KernelLang.Ops.Lemmas.one_grid2 xmap ymap he)
+        [Layout.offZ xmap, leafStride xmap, Layout.offZ ymap, leafStride ymap]
+        (KernelLang.Ops.Lemmas.one_ints2 xmap ymap he)
   | _, shape, xmap, ymap, hymap =>
     let ax := axpyAxes xmap ymap
-    axpyWith L a xs xmap ys ymap hymap (gridD shape.numel ax (axpyGrid xmap ymap).n_eq) rfl
+    updateWith op F c xs xmap ys ymap hymap (gridD shape.numel ax (axpyGrid xmap ymap).n_eq) rfl
       ((Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)) rfl
+
+/-- `Ops.axpy` with the compiled launch: **`y := a x + y` through two layouts of any shape**, in place. -/
+@[specialize] def axpy (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+    (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
+  update .axpy L.updAxpy a xs xmap ys ymap hymap
 
 /-- The launch of `gather` on the axes `d` and the integers `l` of the layout. -/
 @[specialize] def gatherWith (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (d : List Nat)
     (_hd : d = Layout.dims1 xmap) (l : List Int) (_hl : (fun j => l.getD j 0) = Layout.ints1 xmap) :
     R^[shape.numel] :=
-  L.gatherK.runE d.length (Env.ofList l _) (AnyBuf.ofTensor xs, ()) (Fin shape.numel)
+  L.gatherN.runE d.length (Env.ofList l _) (AnyBuf.ofTensor xs, ()) (Fin shape.numel)
 
 /-- `Layout.gather` with the compiled launch: **the entries a layout selects, as a fresh row-major tensor**. -/
 @[specialize] def gather (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[shape.numel] :=
@@ -112,20 +124,19 @@ are normalised once, and not at all for a shape of one axis. -/
 
 /-! ### The updates through one layout, and the scatters -/
 
-/-- The launch of `scal` (`Ops.scatterOp .scal`) on the grid `g` and the integers `l` of the layout. -/
+/-- The launch of `scal` (`scalN`) on the grid `g` and the integers `l` of the layout. -/
 @[specialize] def scalWith (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (hx : xmap.Injective) (g : Grid) (hg : g = Layout.grid1 xmap) (l : List Int)
     (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) : R^[n] :=
-  L.scalK.runInPlaceS g.dims.length (a, Env.ofList l _)
-    (AnyBuf.ofTensor xs, (AnyBuf.ofTensor (Tensor.replicate 0 : R^[1]), ())) g .here
+  L.scalN.runInPlaceS g.dims.length (a, Env.ofList l _) (AnyBuf.ofTensor xs, ()) g .here
     (by
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.scatterOpN_independent .scal _ a _ _ _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
+      exact Update.Lemmas.scalN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
     (by
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.scatterOpN_inPlace .scal _ a _ _ _ _ n)
+      exact Update.Lemmas.scalN_inPlace _ a _ _ _ n)
 
 /-- `Ops.scal` with the compiled launch: **`xs[xmap t] := a * xs[xmap t]`**, in place. The axes are normalised
 once, and not at all for a shape of one axis. -/
@@ -144,74 +155,42 @@ once, and not at all for a shape of one axis. -/
     scalWith L a xs xmap hx (gridD shape.numel ax (Layout.grid1 xmap).n_eq) rfl
       (Layout.offZ xmap :: Axes.strides ax 0) rfl
 
-/-- The launch of `mul` on the grid `g` and the integers `l` of the two layouts. -/
-@[specialize] def mulWith (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (hy : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) : R^[m] :=
-  L.mulK.runInPlaceS g.dims.length ((0 : R), Env.ofList l _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) g .here
-    (by
-      subst hg
-      rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.scatterOp2N_independent .mul _ (0 : R) _ _ _ _ m (Ops.Lemmas.axpy_posY_inj xmap ymap hy))
-    (by
-      subst hg
-      rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.scatterOp2N_inPlace .mul _ (0 : R) _ _ _ _ m)
-
 /-- `Ops.mul` with the compiled launch: **`ys[ymap t] := ys[ymap t] * xs[xmap t]`**. -/
 @[specialize] def mul (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hy : ymap.Injective) : R^[m] :=
-  match q, shape, xmap, ymap, hy with
-  | _, .leaf e, xmap, ymap, hy =>
-    if he : e = 1 then
-      mulWith L xs xmap ys ymap hy (axpyGrid xmap ymap) rfl
-        ((Layout.offZ xmap :: Axes.strides (axpyAxes xmap ymap) 0) ++
-          (Layout.offZ ymap :: Axes.strides (axpyAxes xmap ymap) 1)) rfl
-    else
-      mulWith L xs xmap ys ymap hy ⟨e, [e], rfl⟩ (KernelLang.Ops.Lemmas.one_grid2 xmap ymap he)
-        [Layout.offZ xmap, leafStride xmap, Layout.offZ ymap, leafStride ymap] (KernelLang.Ops.Lemmas.one_ints2 xmap ymap he)
-  | _, shape, xmap, ymap, hy =>
-    let ax := axpyAxes xmap ymap
-    mulWith L xs xmap ys ymap hy (gridD shape.numel ax (axpyGrid xmap ymap).n_eq) rfl
-      ((Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)) rfl
+  update .mul L.updMul 0 xs xmap ys ymap hy
 
-/-- The launch of `scatterR` on the grid `g` and the integers `l` of the layout. -/
-@[specialize] def scatterWith (L : LibCodes R) {cn : Nat} (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
-    (hc : cmap.Injective) (g : Grid) (hg : g = Layout.grid1 cmap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = Layout.ints0 cmap) : R^[cn] :=
-  L.scatterK.runS g.dims.length (Env.ofList l _) (AnyBuf.ofTensor P, ()) g C
+/-- The launch of `scatterOp` on the grid `g` and the integers `l` of the layout. -/
+@[specialize] def scatterOpWith (op : Update.Op) (F : Family (fun r => (updN op r true).toKernel) R) {cn : Nat}
+    (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) (g : Grid)
+    (hg : g = Layout.grid1 cmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 cmap) : R^[cn] :=
+  F.runInPlaceS g.dims.length (c, Env.ofList l _) (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) g .here
     (by
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.scatterN_independent _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
+      exact Update.Lemmas.updN_independent op _ c _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
+    (by
+      subst hg
+      rw [KernelLang.Lemmas.ofList_eq, hl]
+      exact Update.Lemmas.updN_inPlace op _ c _ _ _ _ cn)
 
-/-- The launch of `scatterAddR` on the grid `g` and the integers `l` of the layout. -/
-@[specialize] def scatterAddWith (L : LibCodes R) {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn])
-    (cmap : Layout shape h(cn)) (hc : cmap.Injective) (g : Grid) (hg : g = Layout.grid1 cmap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = Layout.ints0 cmap) : R^[cn] :=
-  L.scatterAddK.runInPlaceS g.dims.length (beta, Env.ofList l _) (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) g .here
-    (by
-      subst hg
-      rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.scatterAddN_independent _ beta _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
-    (by
-      subst hg
-      rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.scatterAddN_inPlace _ beta _ _ _ _ cn)
+/-- `Ops.scatterOp` with the compiled launch of the family `F` of `updN op r true`: the row-major operand `P` into
+the layout `cmap`, the axes normalised once. -/
+@[specialize] def scatterOp (op : Update.Op) (F : Family (fun r => (updN op r true).toKernel) R) {cn : Nat}
+    (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) : R^[cn] :=
+  let ax := Layout.axes1 cmap
+  scatterOpWith op F c P C cmap hc (gridD shape.numel ax (Layout.grid1 cmap).n_eq) rfl
+    (Layout.offZ cmap :: Axes.strides ax 0) rfl
 
 /-- `Ops.scatterR` with the compiled launch: `C[cmap t] := P[t]`. -/
 @[specialize] def scatterR (L : LibCodes R) {cn : Nat} (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
     (hc : cmap.Injective) : R^[cn] :=
-  let ax := Layout.axes1 cmap
-  scatterWith L P C cmap hc (gridD shape.numel ax (Layout.grid1 cmap).n_eq) rfl
-    (Layout.offZ cmap :: Axes.strides ax 0) rfl
+  scatterOp .set L.updSetRow 0 P C cmap hc
 
 /-- `Ops.scatterAddR` with the compiled launch: `C[cmap t] := β * C[cmap t] + P[t]`, fused, in place. -/
 @[specialize] def scatterAddR (L : LibCodes R) {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) : R^[cn] :=
-  let ax := Layout.axes1 cmap
-  scatterAddWith L beta P C cmap hc (gridD shape.numel ax (Layout.grid1 cmap).n_eq) rfl
-    (Layout.offZ cmap :: Axes.strides ax 0) rfl
+  scatterOp .xpby L.updXpbyRow beta P C cmap hc
 
 /-- `Ops.scatterOpt` with the compiled launches: **a row-major tensor into a destination layout**, overwriting
 (`none`) or added to `β` times the destination (`some β`). -/
@@ -231,7 +210,7 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 @[specialize] def gerWith (L : LibCodes R) {an : Nat} (alpha : R) (gx : R^[rows.numel]) (gy : R^[cols.numel]) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) (g : Grid) (hg : g = Layout.grid1 amap)
     (l : List Int) (hl : (fun j => l.getD j 0) = gerInts amap) : R^[an] :=
-  L.gerK.runInPlaceS g.dims.length (alpha, Env.ofList l _)
+  L.gerN.runInPlaceS g.dims.length (alpha, Env.ofList l _)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor gx, (AnyBuf.ofTensor gy, ()))) g .here
     (by
       subst hg

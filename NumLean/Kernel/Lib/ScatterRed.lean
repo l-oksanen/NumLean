@@ -1,7 +1,8 @@
 module
 
 public import NumLean.Kernel.IR.Axes
-public import NumLean.Kernel.Lib.ScatterN
+public import NumLean.Kernel.Lib.Update.Layout
+public import NumLean.Kernel.Run.Cached
 public import NumLean.Kernel.Run.StoreKernel.Run
 
 /-!
@@ -28,8 +29,9 @@ scatter-add through an injective destination layout.
 The theorems (what a work item stores, independence, `StoreKernel.InPlace`) are in `Lib/ScatterRedLemmas.lean`,
 proved in `Lib/Internal/ScatterRed.lean`.
 
-Proof obligations kept here: `scatterRedN.Lemmas.eq_cached`, `scatterRedN.Lemmas.built_eq_cached` (the `@[csimp]`
-equations of the compiled code: the kernels of the first ranks are built once, in tables).
+`scatterRedN.built p` is the kernel of `scatterRedN p` as one object, the same at every call: the kernels of the
+ranks `0, …, 8` are built once, in a table (`Run/Cached.lean`). Proof obligation kept here:
+`scatterRedN.Lemmas.built_eq_cached` (the `@[csimp]` equation of the table).
 -/
 
 @[expose] public section
@@ -50,8 +52,10 @@ def scatterRedN.step (p : Nat) : Stmt (ssig (scatterRedN.sig p)) [.int, .real, .
         (.ibin .add (.var (.there (.there .here)))
           (.ibin .mul (.var .here) (.param (Update.lift0 (ivar (2 * p + 4) (2 * p + 3) (by omega))))))))
 
-/-- The construction of `scatterRedN p`. -/
-def scatterRedN.build (p : Nat) : StoreKernel where
+/-- **`dst[dpos] := dst[dpos] + src[spos] + src[spos + sred] + … + src[spos + (T - 1) sred]`, in this order, through
+layouts of `p` axes**, in place. Parameters: the offset and the `p` strides of the destination, the offset and the
+`p` strides of the source, `T`, `sred`. Buffers: the destination, then the source. -/
+def scatterRedN (p : Nat) : StoreKernel where
   sig := scatterRedN.sig p
   count := .ret (.litInt 1)
   dest := .ret (Expr.layoutPos p (2 * p + 4) 0 (by omega) Update.lift0)
@@ -61,48 +65,22 @@ def scatterRedN.build (p : Nat) : StoreKernel where
       (scatterRedN.step p)) <|
     .ret (.var .here)
 
-/-- **`dst[dpos] := dst[dpos] + src[spos] + src[spos + sred] + … + src[spos + (T - 1) sred]`, in this order, through
-layouts of `p` axes**, in place. Parameters: the offset and the `p` strides of the destination, the offset and the
-`p` strides of the source, `T`, `sred`. Buffers: the destination, then the source. -/
-def scatterRedN (p : Nat) : StoreKernel := scatterRedN.build p
-
-/-- The kernels `scatterRedN 0, …, scatterRedN 8`, built once. -/
-def scatterRedN.table : Array StoreKernel := Array.ofFn (n := 9) fun k => scatterRedN.build k.val
-
-/-- `scatterRedN p` from the table. -/
-def scatterRedN.cached (p : Nat) : StoreKernel :=
-  if h : p < scatterRedN.table.size then scatterRedN.table[p] else scatterRedN.build p
-
-/-- The compiled `scatterRedN` takes the kernel from the table. -/
-@[csimp] theorem scatterRedN.Lemmas.eq_cached : @scatterRedN = @scatterRedN.cached := by
-  funext p
-  unfold scatterRedN scatterRedN.cached scatterRedN.table
-  split
-  · simp
-  · rfl
-
 /-! ### The kernels, built once
 
-As for `scatterAddK` (`Lib/ScatterN.lean`): a launch is `(scatterRedN p).runInPlaceWith (scatterRedN.built p) rfl …`,
-which is `(scatterRedN p).runInPlace …` by `rfl`, and the compiled `scatterRedN.built` takes the kernel object from
-a table. -/
-
-/-- The kernels of `scatterRedN 0, …, scatterRedN 8` (`StoreKernel.toKernel`), built once. -/
-def scatterRedN.builtTable : Array Kernel := Array.ofFn (n := 9) fun k => (scatterRedN.build k.val).toKernel
+A launch is `(scatterRedN p).runInPlaceWith (scatterRedN.built p) rfl …`, which is `(scatterRedN p).runInPlace …`
+by definition, and the compiled `scatterRedN.built` takes the kernel object from a table. -/
 
 /-- **The kernel of `scatterRedN p`**, the same object at every call for `p ≤ 8`. -/
 def scatterRedN.built (p : Nat) : Kernel := (scatterRedN p).toKernel
 
+/-- The kernels `scatterRedN.built 0, …, scatterRedN.built 8`, built once. -/
+def scatterRedN.table : Array Kernel := Cached.table 9 scatterRedN.built
+
 /-- `scatterRedN.built p` from the table. -/
-def scatterRedN.built.cached (p : Nat) : Kernel :=
-  if h : p < scatterRedN.builtTable.size then scatterRedN.builtTable[p] else (scatterRedN.build p).toKernel
+def scatterRedN.built.cached (p : Nat) : Kernel := Cached.get scatterRedN.table scatterRedN.built p
 
 /-- The compiled `scatterRedN.built` takes the kernel from the table. -/
-@[csimp] theorem scatterRedN.Lemmas.built_eq_cached : @scatterRedN.built = @scatterRedN.built.cached := by
-  funext p
-  unfold scatterRedN.built scatterRedN.built.cached scatterRedN.builtTable scatterRedN
-  split
-  · simp
-  · rfl
+@[csimp] theorem scatterRedN.Lemmas.built_eq_cached : @scatterRedN.built = @scatterRedN.built.cached :=
+  Cached.Lemmas.eq_get 9 _
 
 end NumLean.KernelLang

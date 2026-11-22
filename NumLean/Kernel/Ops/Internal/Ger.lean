@@ -381,7 +381,7 @@ theorem gerByRowsMat_eq {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : La
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
-/-- **`gerByRows` is `gerGathered`**: for a matrix the one launch stores what the gathers and the launch of `gerK` store,
+/-- **`gerByRows` is `gerGathered`**: for a matrix the one launch stores what the gathers and the launch of `gerN` store,
 entry by entry, in every model; for other shapes it is `gerGathered` by definition. So the theorems about `gerGathered` (the
 equality with NumLean's `tensorGer` over the reals, the rounding bound) hold for `gerByRows`. -/
 theorem gerByRows_eq {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout rows h(xn)) (y : R^[yn])
@@ -540,7 +540,7 @@ theorem gerByEntryMat_eq_gerRowsMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
 /-- **`gerByEntry` is `gerGathered`**: for a matrix the one launch over the entries stores what the gathers and the launch of
-`gerK` store, entry by entry, in every model; for other shapes it is `gerGathered` by definition. So the theorems about
+`gerN` store, entry by entry, in every model; for other shapes it is `gerGathered` by definition. So the theorems about
 `gerGathered` (the equality with NumLean's `tensorGer` over the reals, the rounding bound) hold for `gerByEntry`. -/
 theorem gerByEntry_eq {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout rows h(xn)) (y : R^[yn])
     (ymap : Layout cols h(yn)) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) :

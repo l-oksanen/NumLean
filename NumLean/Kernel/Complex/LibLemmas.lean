@@ -10,7 +10,7 @@ The theorems about the kernels of `Complex/Lib.lean`, in the namespace `Cx.Lemma
 parameters `f` (`Env.ints`), the view `y` of the flat storage and the view `x` of the operand:
 
 * `cupdN_destAt`: the destination of the work item `g` is its position in the layout of `y`
-  (`Update.posN f r (r + 1)`, the position of the real `axpyN`);
+  (`Update.posN f r (r + 1)`, the position of the real `updN`);
 * `cupdN_xAt`, `cupdN_yAt`, `cupdN_valAt`: **what a work item stores**, in every model:
   `op.eval a (Cx.readPair y ypos) (x.read xpos)` (the operand is `0` for `scal`, which does not read it);
 * `cupdN_independent`: the launch is independent when different work items have different positions in the

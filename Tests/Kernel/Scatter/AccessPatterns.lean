@@ -11,7 +11,7 @@ public meta import Tests.Kernel.Util
 Two kernels that are **assembled from an access pattern** (`AccessPattern`, `Scatter/AccessPattern.lean`), for
 any pattern:
 
-* `gatherK p x`: the work item of the item `i` adds `x[fwd(i, k)]` over its slots;
+* `gatherN p x`: the work item of the item `i` adds `x[fwd(i, k)]` over its slots;
 * `gatherTK p w`: the work item of the source `j` adds the entries `w[bwd(j, k')]` of a slot buffer over its
   backward slots: the transposed gather (the second launch of a pullback).
 
@@ -32,7 +32,7 @@ namespace NumLean.Tests.KernelLang.AccessPatterns
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang
 
 /-- The gather through a pattern: `∑ k < fcount(gid), x[fwd(gid, k)]`. -/
-def gatherK {S : Sig} (p : AccessPattern S) (x : Var S.bufs .real) : ElemKernel .real where
+def gatherN {S : Sig} (p : AccessPattern S) (x : Var S.bufs .real) : ElemKernel .real where
   sig := S
   body :=
     .letMut (.litNat 0)
@@ -71,9 +71,9 @@ relation that the pattern computes, in the order of the slots. -/
 theorem gatherK_evalAt (p : AccessPattern S) (x : Var S.bufs .real) (r : KernelLang.Rel I J) (encI : I → Nat) (encJ : J → Nat)
     (params : Env R S.params) (bufs : Bufs R S.bufs) (od : List Nat) (i : I)
     (h : p.Computes r encI encJ { params := params, bufs := bufs, gid := encI i, odims := od }) :
-    (gatherK p x).evalAt params bufs (encI i) od
+    (gatherN p x).evalAt params bufs (encI i) od
       = accSum 0 (r.fterm (fun _ _ j => (bufs.get x).read (encJ j : Int)) i) (r.fcount i) := by
-  simp only [gatherK, ElemKernel.evalAt, Body.eval, Stmt.eval, Expr.eval, Env.get, Env.set, Int.sub_zero, RBin.eval]
+  simp only [gatherN, ElemKernel.evalAt, Body.eval, Stmt.eval, Expr.eval, Env.get, Env.set, Int.sub_zero, RBin.eval]
   rw [h.eval_fcount _ Expr.gid i rfl, Int.toNat_natCast,
     forLoop_accum (r.fcount i) _ (r.fterm (fun _ _ j => (bufs.get x).read (encJ j : Int)) i) () fun k a hk => ?_]
   · rfl
@@ -143,7 +143,7 @@ def run : IO Unit := do
   for iy in List.finRange ny do
     for ix in List.finRange nx do
       let i := (iy, ix)
-      let got := (gatherK p2 .here).evalAt () (Ins.views tsig.bufs insX) (Rel.encPt nx i)
+      let got := (gatherN p2 .here).evalAt () (Ins.views tsig.bufs insX) (Rel.encPt nx i)
       let ref := refFwd r2 (Rel.encPt mx) x.data.toArray i
       check (got.toBits == ref.toBits) s!"AccessPatterns: shift2 forward at {iy}, {ix}: {got} and {ref}"
   for jy in List.finRange my do
@@ -171,7 +171,7 @@ def run : IO Unit := do
     for g in [0 : 3 * 4 * 2] do
       let i := idx n3 g h3.1
       check (Rel.encN n3 i == g) s!"AccessPatterns: the row-major position of the multi-index of {g}"
-      let got := (gatherK p3 .here).evalAt () (Ins.views tsig.bufs insX3) g
+      let got := (gatherN p3 .here).evalAt () (Ins.views tsig.bufs insX3) g
       let ref := refFwd r3 (Rel.encN m3) x3.data.toArray i
       check (got.toBits == ref.toBits) s!"AccessPatterns: shiftN forward at {g}: {got} and {ref}"
     for g in [0 : 2 * 5 * 3] do
@@ -198,7 +198,7 @@ def run : IO Unit := do
   let insXt : Ins Float64 tsig.bufs := (AnyBuf.ofTensor xt, connB, ptrB, itemsB, ())
   let insWt : Ins Float64 tsig.bufs := (AnyBuf.ofTensor wt, connB, ptrB, itemsB, ())
   for i in List.finRange T.m do
-    let got := (gatherK pt .here).evalAt () (Ins.views tsig.bufs insXt) i.val
+    let got := (gatherN pt .here).evalAt () (Ins.views tsig.bufs insXt) i.val
     let ref := refFwd T.rel Fin.val xt.data.toArray i
     check (got.toBits == ref.toBits) s!"AccessPatterns: table forward at {i}: {got} and {ref}"
   for j in List.finRange T.n do
@@ -207,7 +207,7 @@ def run : IO Unit := do
     check (got.toBits == ref.toBits) s!"AccessPatterns: table backward at {j}: {got} and {ref}"
   -- the identity: one slot, the item itself
   for i in [0 : n] do
-    let got := (gatherK (AccessPattern.identity tsig) .here).evalAt () (Ins.views tsig.bufs insXt) i
+    let got := (gatherN (AccessPattern.identity tsig) .here).evalAt () (Ins.views tsig.bufs insXt) i
     check (got.toBits == (0 + xt.data.toArray[i]!).toBits) s!"AccessPatterns: identity forward at {i}"
     let got' := (gatherTK (AccessPattern.identity tsig) .here).evalAt () (Ins.views tsig.bufs insXt) i
     check (got'.toBits == (0 + xt.data.toArray[i]!).toBits) s!"AccessPatterns: identity backward at {i}"

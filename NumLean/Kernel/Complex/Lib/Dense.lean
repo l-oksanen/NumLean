@@ -4,6 +4,7 @@ public import NumLean.Kernel.Complex.Fn
 public import NumLean.Kernel.Complex.Pair
 public import NumLean.Kernel.IR.Axes
 public import NumLean.Kernel.Notation.Kernel
+public import NumLean.Kernel.Run.Cached
 public import NumLean.Kernel.Run.ElemKernel
 public import NumLean.Kernel.Run.Layout
 
@@ -189,24 +190,19 @@ every call. `X.built` is the kernel of `X` as one object: a launch is `X.runArrW
 two conjugation flags are constants; the compiled `cgatherN.built`, `cgemvK.built`, `cgemmK.built` take them from
 there (`@[csimp]`). -/
 
-/-- The kernels of `cgatherN 0, …, cgatherN 8` (`ElemKernel.toKernel`), built once. -/
-def cgatherN.builtTable : Array Kernel := Array.ofFn (n := 9) fun k => (cgatherN k.val).toKernel
-
 /-- **The kernel of `cgatherN r`**, the same object at every call for `r ≤ 8`: what a launch hands the backend
 (`(cgatherN r).runArrWith (cgatherN.built r) rfl …`). -/
 def cgatherN.built (r : Nat) : Kernel := (cgatherN r).toKernel
 
+/-- The kernels `cgatherN.built 0, …, cgatherN.built 8`, built once. -/
+def cgatherN.table : Array Kernel := Cached.table 9 cgatherN.built
+
 /-- `cgatherN.built r` from the table. -/
-def cgatherN.built.cached (r : Nat) : Kernel :=
-  if h : r < cgatherN.builtTable.size then cgatherN.builtTable[r] else (cgatherN r).toKernel
+def cgatherN.built.cached (r : Nat) : Kernel := Cached.get cgatherN.table cgatherN.built r
 
 /-- The compiled `cgatherN.built` takes the kernel from the table. -/
-@[csimp] theorem cgatherN.Lemmas.built_eq_cached : @cgatherN.built = @cgatherN.built.cached := by
-  funext r
-  unfold cgatherN.built cgatherN.built.cached cgatherN.builtTable
-  split
-  · simp
-  · rfl
+@[csimp] theorem cgatherN.Lemmas.built_eq_cached : @cgatherN.built = @cgatherN.built.cached :=
+  Cached.Lemmas.eq_get 9 _
 
 /-- **The kernel of `couterK`** (`ElemKernel.toKernel`), built once: the same object at every launch. -/
 def couterK.built : Kernel := couterK.toKernel

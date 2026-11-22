@@ -8,7 +8,7 @@ public import Tests.Kernel.Host.Util
 
 `run`, at `Float32` and at `Float64`, with the compiled kernels of the library (`Host.codes32`, `Host.codes64`):
 
-* `Host.Ops.axpy` (the family `axpyN` over the normalised axes of two layouts, in place) against `Ops.axpyRef`
+* `Host.Ops.axpy` (the family `updN .axpy` over the normalised axes of two layouts, in place) against `Ops.axpyRef`
   through the interpreter, for shapes of ranks 1 to 8 and the row-major and column-major layouts of `x` and of
   `y`: **strided layouts**, and a launch over more axes than the compiled members of the family, which runs the
   semantics;

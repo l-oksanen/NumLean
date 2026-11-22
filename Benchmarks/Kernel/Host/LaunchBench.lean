@@ -11,7 +11,7 @@ Not a test: `lake build hostLaunchBench && taskset -c CPU .lake/build/bin/hostLa
 on `N` scalars (default 4), the best of `REPS` (default 40) runs of each of
 
 * `direct`: the launches on the operands that `@[kernel_extern]` writes (`scalS.launchIn64`,
-  `axpyN.m1.launchIn64`, `dotChunkN4.m1.launch64`), with integers the compiler does not see;
+  `updN.axpy.m1.launchIn64`, `dotChunkN4.m1.launch64`), with integers the compiler does not see;
 * `ops64`: the methods `tensorScal`, `tensorAxpy`, `tensorDot`, `tensorGemv` (an `N × N` matrix) of the compiled
   kernels, `Host.tensorRingOps64`, written at the call;
 * `value`: the same methods of the same structure received as a value (an argument of a function that is not
@@ -50,7 +50,7 @@ open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Benchmarks.Host
 /-! ### axpy -/
 
 @[noinline] def axpyDirect {n : Nat} (a : Float) (o s : Int) (x : @& Float^[n]) (y : Float^[n]) : Float^[n] :=
-  axpyN.m1.launchIn64 a o s o s y x n
+  updN.axpy.m1.launchIn64 a o s o s y x n
 @[noinline] def axpyOps {n : Nat} (l : @& Layout h(n) h(n)) (hl : l.Injective) (a : Float) (x : @& Float^[n]) (y : Float^[n]) : Float^[n] :=
   Host.tensorRingOps64.tensorAxpy a x l y l hl
 @[noinline] def axpyValue (ops : @& TensorRingOps (Buffer Float64) Float64) {n : Nat} (l : @& Layout h(n) h(n)) (hl : l.Injective) (a : Float) (x : @& Float^[n])

@@ -10,7 +10,7 @@ public meta import Tests.Kernel.Scatter.AccessPatterns
 /-!
 # Access patterns on flat tensors, on tensors over an index type, and in another signature
 
-The gather of `Tests/Kernel/Scatter/AccessPatterns.lean` (`gatherK p x`), launched on tensors:
+The gather of `Tests/Kernel/Scatter/AccessPatterns.lean` (`gatherN p x`), launched on tensors:
 
 * `gather2_getElem`: for the grid shift with two axes, **the launch over `Fin ny × Fin nx` is the gather of
   `Rel.shift2` at every index** (`ElemKernel.Lemmas.getElem_run`, `AccessPattern.Lemmas.shift2_computes_toFin`:
@@ -102,12 +102,12 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 the forward terms of `Rel.shift2`, with the sources read at their positions in a tensor over `Fin my × Fin mx`. -/
 theorem gather2_getElem {Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] (ny nx my mx : Nat)
     (ins : Ins R tsig.bufs) (i : Fin ny × Fin nx) :
-    ((gatherK (p2 ny nx my mx) .here).run () ins (Fin ny × Fin nx))[i]
+    ((gatherN (p2 ny nx my mx) .here).run () ins (Fin ny × Fin nx))[i]
       = accSum 0 ((Rel.shift2 ny nx my mx 5 offs2).fterm
           (fun _ _ j => ((Ins.views tsig.bufs ins).get (.here : Var tsig.bufs .real)).read
             ((IndexType.toFin j).val : Int)) i)
           ((Rel.shift2 ny nx my mx 5 offs2).fcount i) := by
-  refine (ElemKernel.Lemmas.getElem_run (gatherK (p2 ny nx my mx) .here) () ins (Fin ny × Fin nx) i).trans ?_
+  refine (ElemKernel.Lemmas.getElem_run (gatherN (p2 ny nx my mx) .here) () ins (Fin ny × Fin nx) i).trans ?_
   exact gatherK_evalAt (p2 ny nx my mx) .here (Rel.shift2 ny nx my mx 5 offs2)
     (fun i : Fin ny × Fin nx => (IndexType.toFin i).val) (fun j : Fin my × Fin mx => (IndexType.toFin j).val) ()
     (Ins.views tsig.bufs ins) _ i
@@ -118,11 +118,11 @@ theorem gather2_getElem {Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [
 types, from the relation on row-major positions. -/
 theorem gather3_getElem {Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R]
     (ins : Ins R tsig.bufs) (i : Fin 3 × Fin 4 × Fin 2) :
-    ((gatherK p3 .here).run () ins (Fin 3 × Fin 4 × Fin 2))[i]
+    ((gatherN p3 .here).run () ins (Fin 3 × Fin 4 × Fin 2))[i]
       = accSum 0 (r3.fterm
           (fun _ _ j => ((Ins.views tsig.bufs ins).get (.here : Var tsig.bufs .real)).read
             ((IndexType.toFin j).val : Int)) i) (r3.fcount i) := by
-  refine (ElemKernel.Lemmas.getElem_run (gatherK p3 .here) () ins (Fin 3 × Fin 4 × Fin 2) i).trans ?_
+  refine (ElemKernel.Lemmas.getElem_run (gatherN p3 .here) () ins (Fin 3 × Fin 4 × Fin 2) i).trans ?_
   exact gatherK_evalAt p3 .here r3 (fun i => (IndexType.toFin i).val) (fun j => (IndexType.toFin j).val) ()
     (Ins.views tsig.bufs ins) _ i
     (AccessPattern.Lemmas.Computes.onIndex
@@ -149,7 +149,7 @@ theorem lifted_readsOnly : pLifted.ReadsOnly [] :=
 
 /-- **The gather through the block pattern**: the sum of the `s` entries of the item, in order. -/
 theorem block_evalAt (m s : Nat) (bufs : Bufs R tsig.bufs) (od : List Nat) (i : Fin m) :
-    (gatherK (AccessPattern.block tsig s) .here).evalAt () bufs i.val od
+    (gatherN (AccessPattern.block tsig s) .here).evalAt () bufs i.val od
       = accSum 0 ((Rel.block m s).fterm
           (fun _ _ j => (bufs.get (.here : Var tsig.bufs .real)).read (j.val : Int)) i) s :=
   gatherK_evalAt (AccessPattern.block tsig s) .here (Rel.block m s) Fin.val Fin.val () bufs od i
@@ -176,7 +176,7 @@ def run : IO Unit := do
   let mx : Nat := 7
   let x : Tensor Float64 (Fin my × Fin mx) := Tensor.ofFn fun j => Util.g64 3 (IndexType.toFin j).val
   let ins : Ins Float64 tsig.bufs := (AnyBuf.ofTensor x, noInt, noInt, noInt, ())
-  let y : Tensor Float64 (Fin ny × Fin nx) := (gatherK (p2 ny nx my mx) .here).run () ins (Fin ny × Fin nx)
+  let y : Tensor Float64 (Fin ny × Fin nx) := (gatherN (p2 ny nx my mx) .here).run () ins (Fin ny × Fin nx)
   for iy in List.finRange ny do
     for ix in List.finRange nx do
       let ref := refFwd (Rel.shift2 ny nx my mx 5 offs2) (fun j => (IndexType.toFin j).val) x.data.toArray (iy, ix)
@@ -188,7 +188,7 @@ def run : IO Unit := do
   -- three axes
   let x3 : Tensor Float64 (Fin 2 × Fin 5 × Fin 3) := Tensor.ofFn fun j => Util.g64 7 (IndexType.toFin j).val
   let ins3 : Ins Float64 tsig.bufs := (AnyBuf.ofTensor x3, noInt, noInt, noInt, ())
-  let y3 : Tensor Float64 (Fin 3 × Fin 4 × Fin 2) := (gatherK p3 .here).run () ins3 (Fin 3 × Fin 4 × Fin 2)
+  let y3 : Tensor Float64 (Fin 3 × Fin 4 × Fin 2) := (gatherN p3 .here).run () ins3 (Fin 3 × Fin 4 × Fin 2)
   let mut nonzero := 0
   for a in List.finRange 3 do
     for b in List.finRange 4 do
@@ -211,7 +211,7 @@ def run : IO Unit := do
   let sb : Nat := 4
   let xb : Float64^[mb * sb] := Tensor.ofFn fun j => Util.g64 9 j.val
   let insB : Ins Float64 tsig.bufs := (AnyBuf.ofTensor xb, noInt, noInt, noInt, ())
-  let yb : Float64^[mb] := (gatherK (AccessPattern.block tsig sb) .here).run () insB (Fin mb)
+  let yb : Float64^[mb] := (gatherN (AccessPattern.block tsig sb) .here).run () insB (Fin mb)
   for i in List.finRange mb do
     let ref := refFwd (Rel.block mb sb) Fin.val xb.data.toArray i
     check (yb[i].toBits == ref.toBits) s!"FlatPatterns: block at {i}: {yb[i]} and {ref}"

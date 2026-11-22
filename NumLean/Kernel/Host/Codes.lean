@@ -50,22 +50,23 @@ variable {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R 
 `Ops/` launches. -/
 structure LibCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- `y := a x + y` through two layouts of `r` axes (`Ops.axpy`). -/
-  axpyN : Family (fun r => (axpyN r).toKernel) R
-  /-- `y := a y` through a layout of `r` axes (`Ops.scal`, by the update `scatterOpK .scal`). -/
-  scalK : Family (fun r => (scatterOpK .scal r).toKernel) R
-  /-- The entry-wise product through two layouts of `r` axes (`Ops.mul`). -/
-  mulK : Family (fun r => (mulK r).toKernel) R
-  /-- The scatter through a layout of `r` axes (`Ops.scatterR`). -/
-  scatterK : Family (fun r => (scatterK r).toKernel) R
-  /-- The fused scatter-add through a layout of `r` axes (`Ops.scatterAddR`). -/
-  scatterAddK : Family (fun r => (scatterAddK r).toKernel) R
+  /-- `y := a x + y` through two layouts of `r` axes, `updN .axpy` (`Ops.axpy`). -/
+  updAxpy : Family (fun r => (updN .axpy r).toKernel) R
+  /-- The entry-wise product through two layouts of `r` axes, `updN .mul` (`Ops.mul`). -/
+  updMul : Family (fun r => (updN .mul r).toKernel) R
+  /-- A row-major operand into a layout of `r` axes, `updN .set r true` (`Ops.scatterR`). -/
+  updSetRow : Family (fun r => (updN .set r true).toKernel) R
+  /-- The fused `c * y + x`, a row-major operand into a layout of `r` axes, `updN .xpby r true`
+  (`Ops.scatterAddR`). -/
+  updXpbyRow : Family (fun r => (updN .xpby r true).toKernel) R
+  /-- `y := a y` through a layout of `r` axes, with the one buffer `y` (`Ops.scal`). -/
+  scalN : Family (fun r => (scalN r).toKernel) R
   /-- The rank-one update through a layout of `r` axes (`Ops.gerGathered`). -/
-  gerK : Family (fun r => (gerK r).toKernel) R
+  gerN : Family (fun r => (gerN r).toKernel) R
   /-- `y := a * y` (`Ops.scalAll`). -/
   scalS : Code scalS.toKernel R
   /-- The entries a layout of `r` axes selects (`Layout.gather`). -/
-  gatherK : Family (fun r => (gatherK r).toKernel) R
+  gatherN : Family (fun r => (gatherN r).toKernel) R
   /-- The batched matrix product, entry by entry (`Host.gemmNewTile` with a batch). -/
   gemmBatch : Code gemmBatch.toKernel R
 

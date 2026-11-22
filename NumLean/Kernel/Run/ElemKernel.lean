@@ -127,7 +127,7 @@ def ElemKernel.runInPlace [KernelOps R] (k : ElemKernel .real) (params : Env R k
 /-! ### Launches with the kernel built once
 
 `k.toKernel` is a new kernel object at every call. The launches below take the object `K` with the proof that it is
-`k.toKernel`: a constant `k.built`, or an entry of the table of a family (`gatherK.built r`), for which the
+`k.toKernel`: a constant `k.built`, or an entry of the table of a family (`gatherN.built r`), for which the
 proof is `rfl`. Logically each is the launch above, by definition (so a proof unfolds it, or rewrites with
 `ElemKernel.Lemmas.runFlatWith_eq`, `runWith_eq`, `runArrWith_eq`, `runInPlaceWith_eq`, and goes on as before);
 its compiled code (`….impl`, by `@[csimp]`) launches the object `K` (`Kernel.built`), into a fresh output, and

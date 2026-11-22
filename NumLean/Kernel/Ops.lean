@@ -41,10 +41,10 @@ the proofs go through (`…Ref`) are in `Ops/Internal/`.
 
 | method | operation | strategy | who runs it |
 |---|---|---|---|
-| `tensorAxpy` | `axpy` (`Axpy.lean`) | one launch of `axpyN` over the normalised axes | all: device structure, host model, host compiled (`Host.Ops.axpy`) |
+| `tensorAxpy` | `axpy` (`Axpy.lean`) | one launch of `updN .axpy` over the normalised axes (`update`) | all: device structure, host model, host compiled (`Host.Ops.axpy`) |
 | `tensorAxpySelf` | `axpySelf` (`Axpy.lean`) | one launch of `axpySelfN` in place, nothing gathered | all (`Host.Ops.axpySelf`) |
-| `tensorScal` | `scal` (`Update.lean`) | one launch of `scalN` | device structure, host model; the host compiles `scatterOp .scal` (`Host.Ops.scal`), the same tensor |
-| `tensorMul` | `mul` (`Update.lean`) | one launch of `scatterOp2N .mul` | all (`Host.Ops.mul`) |
+| `tensorScal` | `scal` (`Update.lean`) | one launch of `scalN` (one buffer) | all (`Host.Ops.scal`) |
+| `tensorMul` | `mul` (`Update.lean`) | one launch of `updN .mul` (`update`) | all (`Host.Ops.mul`) |
 | `tensorSum` | `sumByLanes G` (`Reduce.lean`) | `G` groups of `256` lanes, then one group; one launch for one group | device structure |
 | | `sumByChunks` | one group of `16` lanes over consecutive entries | host model, host compiled (`Host.Ops.sumByChunks`) |
 | `tensorDot` | `dotByLanes G`, `dotByChunks` (`Reduce.lean`) | as the sum | as the sum |
@@ -61,6 +61,11 @@ The device structure is `tensorRingOpsOfKernels` (`Ring/TensorRingOps.lean`), th
 `Host.tensorRingOpsModel` (`Host/Ring.lean`): the device structure with the four reductions by chunks; the host
 compiled structure `Host.tensorRingOps` is equal to the model (`Host.Lemmas.tensorRingOps_eq`).
 
-The other files: `Scatter` (`scatterOpt`: a row-major tensor into a destination layout), `ScatterAdd`, `Copy`,
-`Map` (the operations of the other tensor classes).
+Every update of a destination layout from an operand is one launch of the one family `updN op`
+(`Lib/Update/Layout.lean`): `axpy`, `mul`, `copySliceR` through two layouts, and `scatterOp` (`Update.lean`), the
+row-major operand as the layout `Layout.rowMajor`, for the scatters of a product into its destination.
+
+The other files: `Scatter` (`scatterOpt`: a row-major tensor into a destination layout, `scatterOp .set` or
+`scatterOp .xpby`), `ScatterAdd`, `Copy` (`copySliceR`, `update .set`), `Map` (the operations of the other tensor
+classes).
 -/

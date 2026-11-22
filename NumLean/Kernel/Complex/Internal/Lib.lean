@@ -5,7 +5,7 @@ public import NumLean.Kernel.Complex.Lib
 public import NumLean.Kernel.Complex.VUpdateLemmas
 public import NumLean.Kernel.IR.AxesLemmas
 public import NumLean.Kernel.IR.Internal.AxesLoads
-public import NumLean.Kernel.Lib.UpdateNLemmas
+public import NumLean.Kernel.Lib.Update.LayoutLemmas
 
 /-!
 # Complex updates in place through layouts: what a work item stores

@@ -20,7 +20,7 @@ public import NumLean.Scalar.Float64.Storage
 
 ```lean
 @[kernel_extern] def gemmEntryA : ElemKernel .real := …                -- or: attribute [kernel_extern] gemmEntryA
-@[kernel_extern (members := 6)] def axpyN (r : Nat) : StoreKernel := …  -- a family: the members 0, …, 6
+@[kernel_extern (members := 6)] def gerN (r : Nat) : StoreKernel := …  -- a family: the members 0, …, 6
 @[kernel_extern (wide := "avx512f")] def scalS : StoreKernel := …       -- and a second build for wider vectors
 ```
 

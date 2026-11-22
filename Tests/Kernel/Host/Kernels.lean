@@ -47,7 +47,7 @@ attribute [kernel_extern] axpyK outerK axpyS gemvS
 @[kernel_extern] def gemmTiled2 : Kernel := gemmTiled 2
 
 /-- A family: `y := a x + y` through two layouts of `r` axes, the members `0, …, 3` compiled. -/
-@[kernel_extern (members := 3)] def axpyFam (r : Nat) : StoreKernel := axpyN r
+@[kernel_extern (members := 3)] def axpyFam (r : Nat) : StoreKernel := updN .axpy r
 
 /-- A kernel with a second build for a CPU with AVX-512. -/
 @[kernel_extern (wide := "avx512f")] def axpyWide : ElemKernel .real := axpyK

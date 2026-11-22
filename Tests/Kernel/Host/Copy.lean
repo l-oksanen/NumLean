@@ -8,7 +8,7 @@ public import Tests.Util
 /-!
 # `copySlice` of the host against NumLean's loop
 
-`run`, at `Float32` and `Float64`, bit for bit: `Host.Ops.copySliceC` (the compiled launch of `copyN`, always),
+`run`, at `Float32` and `Float64`, bit for bit: `Host.Ops.copySliceC` (the compiled launch of `updN .set`, always),
 `Host.copySliceAuto` with the threshold `0`, and `TensorType.copySlice` of the instance (whose code is the dispatch
 by `@[csimp]`) against NumLean's loop `ArrayType.copySlice`, on: a transpose, a strided source into a contiguous
 destination, a block of a larger matrix, two contiguous layouts, shapes with an axis of extent `0` or `1`, a shape of
@@ -32,7 +32,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- One case. -/
 @[specialize] def case [TensorType Rs] {n m : Nat} {q : Rank} {shape : Shape q} (label prec : String)
-    (bits : R → UInt64) (F : Host.Family (fun r => (copyN r).toKernel) R) (src : R^[n]) (srcMap : Layout shape h(n))
+    (bits : R → UInt64) (F : Host.Family (fun r => (updN .set r).toKernel) R) (src : R^[n]) (srcMap : Layout shape h(n))
     (dst : R^[m]) (dstMap : Layout shape h(m)) (hdst : dstMap.Injective) : IO Unit := do
   let want := (ArrayType.copySlice src srcMap dst dstMap hdst).toVector.toList.map bits
   check s!"copySlice {label} {prec}: the launch" <|
@@ -44,13 +44,13 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   match F (Ops.axpyGrid srcMap dstMap).dims.length with
   | none => throw <| IO.userError s!"copySlice {label} {prec}: no compiled member"
   | some c =>
-    let v := testOf c (Env.ints (Ops.axpyInts srcMap dstMap) _) (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ()))
+    let v := testOf c ((0 : R), Env.ints (Ops.axpyInts srcMap dstMap) _) (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ()))
       (Ops.axpyGrid srcMap dstMap).dims 0 m
     check s!"copySlice {label} {prec}: the launch runs the compiled code (verdict {repr v})" (v != .semantics)
 
 /-- The cases at one precision. -/
 @[specialize] def cases [TensorType Rs] (prec : String) (ofFloat : Float → R) (bits : R → UInt64)
-    (F : Host.Family (fun r => (copyN r).toKernel) R) : IO Unit := do
+    (F : Host.Family (fun r => (updN .set r).toKernel) R) : IO Unit := do
   for (a, b) in [(3, 5), (17, 9), (1, 7), (7, 1), (64, 33), (0, 4), (4, 0)] do
     let src : R^[(h(a, b)).numel] := mk ofFloat _ 3
     let rm : Layout h(a, b) h((h(a, b)).numel) := FinHTupleMap.rowMajorMap h(a, b)
@@ -75,8 +75,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
     (FinHTupleMap.colMajorMap h(4, 6, 5)) h3
 
 def run : IO Unit := do
-  cases (Rs := Buffer Float32) "f32" Float.toFloat32 (fun x => x.toBits.toUInt64) copyN.host32
-  cases (Rs := Buffer Float64) "f64" id Float.toBits copyN.host64
+  cases (Rs := Buffer Float32) "f32" Float.toFloat32 (fun x => x.toBits.toUInt64) updN.set.host32
+  cases (Rs := Buffer Float64) "f64" id Float.toBits updN.set.host64
   IO.println "copySlice: the compiled copy equals NumLean's loop bit for bit"
 
 end NumLean.Tests.KernelLang.Host.Copy

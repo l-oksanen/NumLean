@@ -4,7 +4,7 @@ public import NumLean.Kernel.IR.AxesLemmas
 public import NumLean.Kernel.IR.Internal.AxesLoads
 public import NumLean.Kernel.IR.KFunLemmas
 public import NumLean.Kernel.IR.LoadsLemmas
-public import NumLean.Kernel.Lib.Internal.UpdateN
+public import NumLean.Kernel.Lib.Internal.Update.Layout
 public import NumLean.Kernel.Lib.ScatterRed
 public import NumLean.Kernel.Run.StoreKernelLemmas
 
@@ -47,7 +47,7 @@ theorem Update.Lemmas.scatterRedN_valAt (p : Nat) (f : Nat → Int) (y x : BufVi
   unfold StoreKernel.destAt at hd
   unfold StoreKernel.valAt
   rw [hd]
-  simp only [scatterRedN, scatterRedN.build, Body.eval, Stmt.eval, Expr.eval, scatterRedN.step, Env.get,
+  simp only [scatterRedN, Body.eval, Stmt.eval, Expr.eval, scatterRedN.step, Env.get,
     Env.set, IBin.eval, RBin.eval, Bufs.get, sctx, Update.lift0, Env.Lemmas.get_ints, Int.sub_zero]
   have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep (β := Int × Unit) 0 (f (2 * p + 2)).toNat
     (fun b t acc => acc + x.read (b.1 + t * f (2 * p + 3)))
@@ -75,7 +75,7 @@ theorem Update.Lemmas.scatterRedN_inPlace (p : Nat) (f : Nat → Int) (y x : Buf
   refine StoreKernel.Lemmas.inPlace_of_own _ _ _ _ _ _ (fun c => ?_) (fun c => ?_) (fun c => ?_)
   · trivial
   · exact Expr.Lemmas.loads_layoutPos _ c _ p _ _ _ _
-  · simp only [scatterRedN, scatterRedN.build, scatterRedN.step, Body.Loads, Stmt.Loads, Expr.Loads,
+  · simp only [scatterRedN, scatterRedN.step, Body.Loads, Stmt.Loads, Expr.Loads,
       Var.idx, true_and]
     exact ⟨Expr.Lemmas.loads_layoutPos _ c _ p _ _ _ _, fun _ => rfl, fun _ _ h => absurd h (by omega), trivial⟩
 

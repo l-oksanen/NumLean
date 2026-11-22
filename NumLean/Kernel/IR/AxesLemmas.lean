@@ -15,6 +15,7 @@ public import NumLean.Kernel.IR.Internal.Axes
 * `Axes.Lemmas.digits_eq_dig`: the indices are the quotients and remainders by the strides of the axes;
 * `Axes.Lemmas.norm_spec`: **the normalisation keeps the number of positions and the position of every work item
   in every layout**;
+* `Axes.Lemmas.dot_rowStrides`: with the row-major strides, the position of indices is their row-major position;
 * `Expr.Lemmas.eval_axisSum`: the expression `Expr.axisSum` is the offset plus `Axes.dot` of the indices of the
   work item with the values of the strides.
 
@@ -167,6 +168,16 @@ theorem Lemmas.norm_spec : ∀ (axes : List (Nat × List Int)),
     ((norm axes).map (·.1)).prod = (axes.map (·.1)).prod ∧
     ∀ (l i : Nat), i < (axes.map (·.1)).prod → pos (norm axes) l i = pos axes l i :=
   Internal.norm_spec
+
+/-- **With the row-major strides, the position of indices is their row-major position.** -/
+theorem Lemmas.dot_rowStrides : ∀ (es ds : List Nat), dot ds (rowStrides es) = (flat es ds : Int)
+  | [], [] => rfl
+  | [], _ :: _ => rfl
+  | _ :: _, [] => rfl
+  | _ :: es, d :: ds => by
+    simp only [rowStrides, dot, flat, dot_rowStrides es ds]
+    push_cast
+    rfl
 
 /-- The extents of the axes made from extents and strides. -/
 theorem Lemmas.ofLayouts_dims (dims : List Nat) (strs : List (List Int)) :

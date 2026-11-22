@@ -179,12 +179,6 @@ end
 
 /-! ### The operands -/
 
-/-- The row-major strides of axes with the extents `dims`: the stride of an axis is the product of the extents of
-the axes after it. -/
-def rowStridesD : List Nat → List Int
-  | [] => []
-  | _ :: es => (es.prod : Int) :: rowStridesD es
-
 /-- **The layout is the row-major one from position `0`**: the entry of an index is at its row-major position
 (`Ops.Lemmas.pos_plainD`): the strides are the row-major ones and the offset is `0`.
 
@@ -194,7 +188,7 @@ shape 2 x 3, flat storage of 6:   strides (3, 1), offset 0     plain
                                   strides (3, 1), offset 6     not plain (the second matrix of a batch)
 ``` -/
 def plainD {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) : Bool :=
-  Layout.strsZ l == rowStridesD shape.toList && Layout.offZ l == 0
+  Layout.strsZ l == Axes.rowStrides shape.toList && Layout.offZ l == 0
 
 section
 

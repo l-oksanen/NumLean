@@ -48,7 +48,6 @@ public import NumLean.Kernel.Host.Lib
 public import NumLean.Kernel.Host.Lib.AxpySelf
 public import NumLean.Kernel.Host.Lib.Complex
 public import NumLean.Kernel.Host.Lib.ComplexStrip
-public import NumLean.Kernel.Host.Lib.Copy
 public import NumLean.Kernel.Host.Lib.Direct
 public import NumLean.Kernel.Host.Lib.Gemm
 public import NumLean.Kernel.Host.Lib.GemmTile

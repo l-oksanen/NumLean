@@ -1,9 +1,7 @@
 module
 
+public import NumLean.Kernel.Ops.Internal.Update
 public import NumLean.Kernel.Ops.Scatter
-public import NumLean.Kernel.Run.BuffersLemmas
-public import NumLean.Kernel.Run.StoreKernelLemmas
-public import NumLean.Kernel.Run.StoreKernel.RunLemmas
 
 /-!
 # Scattering a row-major tensor into a destination given by a NumLean layout: the proofs
@@ -33,42 +31,9 @@ theorem getElem_scatterOpt_dest {cn : Nat} (beta : Option R) (P : R^[shape.numel
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) (i : Fin shape.numel) (j : Fin cn)
     (hj : (cmap.eval (IndexType.fromFin (I := FinHTuple shape) i).val).toScalar = j.val) :
     (scatterOpt beta P C cmap hc)[j] = newVal beta P[i] C[j] := by
-  have hpos := Layout.Lemmas.posN_ints0 cmap i.val i.isLt
-  rw [hj] at hpos
   cases beta with
-  | none =>
-    show (scatterR P C cmap hc)[j] = P[i]
-    unfold scatterR
-    refine (StoreKernel.Lemmas.getElem_run (scatterN (Layout.grid1 cmap).dims.length) _ _ (Layout.grid1 cmap) C _ j).trans ?_
-    have hd := Update.Lemmas.scatterN_destAt (Layout.grid1 cmap).dims.length (Layout.ints0 cmap)
-      (AnyBuf.ofTensor P).view (Layout.grid1 cmap) i.val 0
-    rw [hpos] at hd
-    have key := StoreKernel.Lemmas.evalSeq_dest (scatterN (Layout.grid1 cmap).dims.length)
-      (Env.ints (Layout.ints0 cmap) _) ((AnyBuf.ofTensor P).view, ()) (Layout.grid1 cmap) cn
-      (Update.Lemmas.scatterN_independent _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc)) (initFn C)
-      (i := i.val) (s := 0) i.isLt (by rw [Update.Lemmas.scatterN_countAt]; omega)
-      (by rw [hd]; exact ⟨Int.natCast_nonneg _, by exact_mod_cast j.isLt⟩)
-    rw [hd, Update.Lemmas.scatterN_valAt, AnyBuf.Lemmas.read_ofTensor] at key
-    exact key
-  | some β =>
-    show (scatterAddR β P C cmap hc)[j] = ROps.fma β C[j] P[i]
-    unfold scatterAddR
-    refine (StoreKernel.Lemmas.getElem_runInPlace (scatterAddN (Layout.grid1 cmap).dims.length) _
-      (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) (Layout.grid1 cmap) .here _ _ j).trans ?_
-    have hd := Update.Lemmas.scatterAddN_destAt (Layout.grid1 cmap).dims.length β (Layout.ints0 cmap)
-      (AnyBuf.ofTensor C).view (AnyBuf.ofTensor P).view (Layout.grid1 cmap) i.val 0
-    have hv := Update.Lemmas.scatterAddN_valAt (Layout.grid1 cmap).dims.length β (Layout.ints0 cmap)
-      (AnyBuf.ofTensor C).view (AnyBuf.ofTensor P).view (Layout.grid1 cmap) i.val 0
-    rw [hpos] at hd
-    rw [hpos, AnyBuf.Lemmas.read_ofTensor, AnyBuf.Lemmas.read_ofTensor] at hv
-    have key := StoreKernel.Lemmas.evalSeq_dest (scatterAddN (Layout.grid1 cmap).dims.length)
-      (β, Env.ints (Layout.ints0 cmap) _) ((AnyBuf.ofTensor C).view, ((AnyBuf.ofTensor P).view, ()))
-      (Layout.grid1 cmap) cn
-      (Update.Lemmas.scatterAddN_independent _ β _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc)) (initFn C)
-      (i := i.val) (s := 0) i.isLt (by rw [Update.Lemmas.scatterAddN_countAt]; omega)
-      (by rw [hd]; exact ⟨Int.natCast_nonneg _, by exact_mod_cast j.isLt⟩)
-    rw [hd, hv] at key
-    exact key
+  | none => exact getElem_scatterOp_dest .set 0 P C cmap hc i j hj
+  | some β => exact getElem_scatterOp_dest .xpby β P C cmap hc i j hj
 
 /-- **An entry of `scatterOpt` outside the destination layout is the entry of `C`.** -/
 theorem getElem_scatterOpt_other {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn])
@@ -77,27 +42,8 @@ theorem getElem_scatterOpt_other {cn : Nat} (beta : Option R) (P : R^[shape.nume
       (cmap.eval (IndexType.fromFin (I := FinHTuple shape) i).val).toScalar ≠ j.val) :
     (scatterOpt beta P C cmap hc)[j] = C[j] := by
   cases beta with
-  | none =>
-    show (scatterR P C cmap hc)[j] = C[j]
-    unfold scatterR
-    refine (StoreKernel.Lemmas.getElem_run (scatterN (Layout.grid1 cmap).dims.length) _ _ (Layout.grid1 cmap) C _ j).trans ?_
-    refine (StoreKernel.Lemmas.evalSeq_untouched (scatterN (Layout.grid1 cmap).dims.length)
-      (Env.ints (Layout.ints0 cmap) _) ((AnyBuf.ofTensor P).view, ()) (Layout.grid1 cmap) cn
-      (initFn C) j.val fun i s hi _ => ?_).trans (KernelLang.Lemmas.initFn_fin C j)
-    rw [Update.Lemmas.scatterN_destAt, Layout.Lemmas.posN_ints0 cmap i hi]
-    intro h
-    exact hno ⟨i, hi⟩ (by exact_mod_cast h)
-  | some β =>
-    show (scatterAddR β P C cmap hc)[j] = C[j]
-    unfold scatterAddR
-    refine (StoreKernel.Lemmas.getElem_runInPlace (scatterAddN (Layout.grid1 cmap).dims.length) _
-      (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) (Layout.grid1 cmap) .here _ _ j).trans ?_
-    refine (StoreKernel.Lemmas.evalSeq_untouched (scatterAddN (Layout.grid1 cmap).dims.length)
-      (β, Env.ints (Layout.ints0 cmap) _) ((AnyBuf.ofTensor C).view, ((AnyBuf.ofTensor P).view, ()))
-      (Layout.grid1 cmap) cn (initFn C) j.val fun i s hi _ => ?_).trans (KernelLang.Lemmas.initFn_fin C j)
-    rw [Update.Lemmas.scatterAddN_destAt, Layout.Lemmas.posN_ints0 cmap i hi]
-    intro h
-    exact hno ⟨i, hi⟩ (by exact_mod_cast h)
+  | none => exact getElem_scatterOp_other .set 0 P C cmap hc j hno
+  | some β => exact getElem_scatterOp_other .xpby β P C cmap hc j hno
 
 open Classical in
 /-- **Every entry of `scatterOpt`, in every model**: inside the range of the layout the new value for the index

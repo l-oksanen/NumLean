@@ -127,16 +127,6 @@ end
 
 /-! ### Plain layouts -/
 
-/-- With the row-major strides, the position of indices is their row-major position. -/
-theorem dot_rowStridesD : ∀ (es ds : List Nat), Axes.dot ds (rowStridesD es) = (Axes.flat es ds : Int)
-  | [], [] => rfl
-  | [], _ :: _ => rfl
-  | _ :: _, [] => rfl
-  | _ :: es, d :: ds => by
-    simp only [rowStridesD, Axes.dot, Axes.flat, dot_rowStridesD es ds]
-    push_cast
-    rfl
-
 /-- **A plain layout sends the index at the row-major position `e` to the entry `e`.** -/
 theorem pos_plainD {q : Rank} {shape : Shape q} {n : Nat} (l : Layout shape h(n)) (h : plainD l = true)
     (e : Fin shape.numel) :
@@ -144,7 +134,7 @@ theorem pos_plainD {q : Rank} {shape : Shape q} {n : Nat} (l : Layout shape h(n)
   simp only [plainD, Bool.and_eq_true, beq_iff_eq] at h
   have hi' : e.val < shape.toList.prod := by rw [← Axes.Lemmas.numel_eq_prod]; exact e.isLt
   have := Axes.Lemmas.layout_pos_fromFin l e.val e.isLt
-  rw [h.1, h.2, Axes.Lemmas.digits_eq_dig _ _ hi', dot_rowStridesD, Axes.Lemmas.flat_dig _ _ hi', Int.zero_add]
+  rw [h.1, h.2, Axes.Lemmas.digits_eq_dig _ _ hi', Axes.Lemmas.dot_rowStrides, Axes.Lemmas.flat_dig _ _ hi', Int.zero_add]
     at this
   exact_mod_cast this.symm
 

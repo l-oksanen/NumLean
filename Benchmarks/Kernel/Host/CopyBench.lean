@@ -9,7 +9,7 @@ public import Tests.Kernel.Host.AxpySelfGerUtil
 # Timings of `copySlice` on the host: the compiled launch against NumLean's loop
 
 Not a test: `lake exe hostCopyBench [REPS]` builds and runs it. One thread. For
-`Float32` and `Float64`, `Host.Ops.copySliceC` (one launch in place of `copyN`) against NumLean's loop
+`Float32` and `Float64`, `Host.Ops.copySliceC` (one launch in place of `updN .set`) against NumLean's loop
 (`ArrayType.copySlice`: a strided walk, or one `memcpy` for two contiguous layouts), on `a x b` matrices:
 
 * `transpose`: a column-major source into a row-major destination;
@@ -32,7 +32,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- One row. -/
 @[specialize] def row {n m : Nat} {q : Rank} {shape : Shape q} (op name : String) (reps : Nat) (bits : R → UInt64)
-    (toFloat : R → Float) (F : Host.Family (fun r => (copyN r).toKernel) R) (src : R^[n])
+    (toFloat : R → Float) (F : Host.Family (fun r => (updN .set r).toKernel) R) (src : R^[n])
     (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (hdst : dstMap.Injective) : IO Unit := do
   let it := itersFor shape.numel
   let sink (y : R^[m]) : Float := if h : 0 < m then toFloat y[(⟨m - 1, by omega⟩ : Fin m)] else 0
@@ -44,7 +44,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- The patterns on the shape `a x b`. -/
 @[specialize] def shapes (name : String) (ofFloat : Float → R) (bits : R → UInt64) (toFloat : R → Float)
-    (F : Host.Family (fun r => (copyN r).toKernel) R) (reps a b : Nat) : IO Unit := do
+    (F : Host.Family (fun r => (updN .set r).toKernel) R) (reps a b : Nat) : IO Unit := do
   let a := a + (← IO.rand 0 0)
   let src : R^[(h(a, b)).numel] := mk ofFloat _ 3
   let rm : Layout h(a, b) h((h(a, b)).numel) := FinHTupleMap.rowMajorMap h(a, b)
@@ -64,8 +64,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 def main (args : List String) : IO Unit := do
   let reps := (args.head? >>= String.toNat?).getD 5
   for (a, b) in [(10, 10), (30, 30), (100, 100), (300, 300), (1000, 1000), (3000, 3000)] do
-    shapes "f32" Float.toFloat32 (fun x => x.toBits.toUInt64) Float32.toFloat copyN.host32 reps a b
-    shapes "f64" id Float.toBits id copyN.host64 reps a b
+    shapes "f32" Float.toFloat32 (fun x => x.toBits.toUInt64) Float32.toFloat updN.set.host32 reps a b
+    shapes "f64" id Float.toBits id updN.set.host64 reps a b
 
 end NumLean.Benchmarks.Host.CopyBench
 

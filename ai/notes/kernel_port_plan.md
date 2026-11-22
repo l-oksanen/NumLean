@@ -675,7 +675,7 @@ entries). The instance is **not** replaced: it would need a table from trees to 
 is a constant (a command or an attribute at the call site), which does not exist.
 
 **`TensorType`.** Exact laws (data movement). `copySlice` through two layouts is one launch in place of the store
-kernel `copyN r` (`Lib/Copy.lean`, `Ops.copySliceR`, `Ops.Lemmas.toVector_copySliceR`). `Host.tensorTypeAuto32`,
+kernel `updN .set r` (`Lib/Update/Layout.lean`, `Ops.copySliceR`, `Ops.Lemmas.toVector_copySliceR`). `Host.tensorTypeAuto32`,
 `…64` are NumLean's generic `TensorType` with `copySlice` by `Host.copySliceAuto` (NumLean's loop under the
 below 512 entries, and when the normalised axes are one axis: two contiguous layouts, where NumLean's
 loop is one `memcpy`, or a strided vector, where its loop is as fast), equal to the
@@ -698,7 +698,7 @@ complex scalars stay NumLean's loops.
   `k.kernelParams params` (`Ops.mapK`, `Ops.zipK` are the launches; their theorems hold for every `KernelOps`).
   The device cache keys on the kernel object, which depends only on the shape of the tree (literals are
   parameters). The complex trees (`ComplexMapExpr`) have no kernel yet.
-* Copies: `copyN r` with `Ops.axpyInts srcMap dstMap` on `Ops.axpyGrid srcMap dstMap` (`Ops.copySliceR`), exact.
+* Copies: `updN .set r` with `Ops.axpyInts srcMap dstMap` on `Ops.axpyGrid srcMap dstMap` (`Ops.copySliceR`), exact.
 
 **Open.** Complex maps (`ComplexMapExpr` → `real[2]` kernels); a registry or a command that compiles the tree of a
 `compile_map` call site so that `TensorKernelOps` of the host can run it; the reductions `tensorMapSum`,

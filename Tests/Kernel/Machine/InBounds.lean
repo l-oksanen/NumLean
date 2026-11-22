@@ -10,18 +10,14 @@ public import NumLean.Kernel.Lib.Reduce
 public meta import NumLean.Kernel.Lib.Reduce
 public import NumLean.Kernel.Lib.Update
 public meta import NumLean.Kernel.Lib.Update
-public import NumLean.Kernel.Lib.UpdateN
-public meta import NumLean.Kernel.Lib.UpdateN
+public import NumLean.Kernel.Lib.Update.Layout
+public meta import NumLean.Kernel.Lib.Update.Layout
 public import NumLean.Kernel.Lib.GemmBatch
 public meta import NumLean.Kernel.Lib.GemmBatch
 public import NumLean.Kernel.Lib.Gather
 public meta import NumLean.Kernel.Lib.Gather
-public import NumLean.Kernel.Lib.GerN
-public meta import NumLean.Kernel.Lib.GerN
 public import NumLean.Kernel.Lib.ReduceN
 public meta import NumLean.Kernel.Lib.ReduceN
-public import NumLean.Kernel.Lib.ScatterN
-public meta import NumLean.Kernel.Lib.ScatterN
 public import NumLean.Kernel.IR.Axes
 public meta import NumLean.Kernel.IR.Axes
 public import NumLean.Scalar.Float32
@@ -47,7 +43,7 @@ public meta import Tests.Kernel.Lib.Examples.Gemm
 Checks of `Kernel.boundsWhen` and `Kernel.inBounds` (`NumLean/Kernel/Machine/InBounds.lean`), by evaluation:
 
 * the conditions found for `axpyK`, `gemv`, `gemmBatch` (per-element kernels, through `ElemKernel.toKernel`),
-  `axpyS`, `axpyN r` (store kernels, through `StoreKernel.toKernel`), `sumLanes`, `dotLanes`, `sumLanesN r`,
+  `axpyS`, `updN .axpy r` (store kernels, through `StoreKernel.toKernel`), `sumLanes`, `dotLanes`, `sumLanesN r`,
   `dotLanesN r`, `gemvLanesN r`, `gemmTiled`, `gemmReg` (work-group programs; `axpyK`, `gemv`, `axpyS`,
   `dotLanes` and `gemmReg` are examples of `Tests/Kernel/Lib/Examples/`), as text: `p j` is the parameter
   `j` (which must be non-negative), `size b` the number of elements of the buffer `b`, `osize j` of the output
@@ -125,12 +121,12 @@ def conds (k : Kernel) (lz : Bool := false) : Option (List String) := (k.boundsW
   ["p3 ≥ 0", "p4 ≥ 0", "p1 ≥ 0", "p2 ≥ 0", "1 + groups p2 + p1 ≤ size1 + p2", "1 + groups p4 + p3 ≤ size0 + p4",
     "1 + groups p4 + p3 ≤ osize0 + p4"]
 
--- `axpyN r`: an offset and a stride per axis: `off + Σ (extent_a - 1) stride_a < size`
-#guard conds (axpyN 0).toKernel = some ["p2 ≥ 0", "p1 ≥ 0", "1 + p1 ≤ size1", "1 + p2 ≤ size0", "1 + p2 ≤ osize0"]
-#guard conds (axpyN 1).toKernel = some
+-- `updN .axpy r`: an offset and a stride per axis: `off + Σ (extent_a - 1) stride_a < size`
+#guard conds (updN .axpy 0).toKernel = some ["p2 ≥ 0", "p1 ≥ 0", "1 + p1 ≤ size1", "1 + p2 ≤ size0", "1 + p2 ≤ osize0"]
+#guard conds (updN .axpy 1).toKernel = some
   ["p3 ≥ 0", "p4 ≥ 0", "p1 ≥ 0", "p2 ≥ 0", "1 + gaxis0_1 p2 + p1 ≤ size1 + p2", "1 + gaxis0_1 p4 + p3 ≤ size0 + p4",
     "1 + gaxis0_1 p4 + p3 ≤ osize0 + p4"]
-#guard conds (axpyN 2).toKernel = some
+#guard conds (updN .axpy 2).toKernel = some
   ["p4 ≥ 0", "p5 ≥ 0", "p6 ≥ 0", "p1 ≥ 0", "p2 ≥ 0", "p3 ≥ 0", "1 + gdim1 p3 + gaxis0_2 p2 + p1 ≤ size1 + p2 + p3",
     "1 + gdim1 p6 + gaxis0_2 p5 + p4 ≤ size0 + p5 + p6", "1 + gdim1 p6 + gaxis0_2 p5 + p4 ≤ osize0 + p5 + p6"]
 
@@ -166,7 +162,7 @@ def conds (k : Kernel) (lz : Bool := false) : Option (List String) := (k.boundsW
 
 #guard [vecMat.toKernel, outerK.toKernel, gemmBatch.toKernel, sliceK.toKernel, (gatherN 2).toKernel,
   scalS.toKernel, mulS.toKernel, axpySelfS.toKernel, gemvS.toKernel, gerS.toKernel, placeS.toKernel,
-  (gerN 2).toKernel, (scatterN 2).toKernel, (scatterAddN 2).toKernel, dotLanes 2, sumLanesN 2 1].all
+  (gerN 2).toKernel, (updN .set 2).toKernel, (updN .xpby 2).toKernel, dotLanes 2, sumLanesN 2 1].all
     fun k => (k.boundsWhen).isSome && (k.boundsWhen true).isSome
 
 /-! ### A brute-force check through the semantics -/
@@ -333,42 +329,42 @@ def axpySAll (ns : List Nat) (lo : Int) : List (Bool × Bool) :=
 #guard axpySL 3 1 2 0 2 5 5 5 = (false, false)
 #guard axpySL 3 1 2 0 2 6 5 4 = (false, false)
 
-/-! ### `axpyN` -/
+/-! ### `updN .axpy` -/
 
-/-- `axpyN 1` over a grid of one axis: the test and the brute-force check. -/
-def axpyN1L (n : Nat) (xo xs yo ys : Int) (sx sy so : Nat) : Bool × Bool :=
-  ((axpyN 1).toKernel.inBounds (R := Float32) ((1.0 : Float32), xo, xs, yo, ys, ()) (rbuf sy, rbuf sx, ()) [n] [so] [],
-    brute (axpyN 1).toKernel (R := Float32) ((1.0 : Float32), xo, xs, yo, ys, ()) (rbuf sy, rbuf sx, ()) [n] [so])
+/-- `updN .axpy 1` over a grid of one axis: the test and the brute-force check. -/
+def updAxpy1L (n : Nat) (xo xs yo ys : Int) (sx sy so : Nat) : Bool × Bool :=
+  ((updN .axpy 1).toKernel.inBounds (R := Float32) ((1.0 : Float32), xo, xs, yo, ys, ()) (rbuf sy, rbuf sx, ()) [n] [so] [],
+    brute (updN .axpy 1).toKernel (R := Float32) ((1.0 : Float32), xo, xs, yo, ys, ()) (rbuf sy, rbuf sx, ()) [n] [so])
 
-/-- The launches of `axpyN 1` over the numbers of elements `ns`, with offsets and strides from `lo` on. -/
-def axpyN1All (ns : List Nat) (lo : Int) : List (Bool × Bool) :=
+/-- The launches of `updN .axpy 1` over the numbers of elements `ns`, with offsets and strides from `lo` on. -/
+def updAxpy1All (ns : List Nat) (lo : Int) : List (Bool × Bool) :=
   ns.flatMap fun n => (ints lo 3).flatMap fun xo => (ints lo 3).flatMap fun xs => (ints 0 2).flatMap fun yo =>
     (ints lo 3).flatMap fun ys => [0, 2, 4, 6].flatMap fun sx => [0, 3, 5].flatMap fun sy => [3, 5].map fun so =>
-      axpyN1L n xo xs yo ys sx sy so
+      updAxpy1L n xo xs yo ys sx sy so
 
-#guard (axpyN1All [0, 1, 2, 3] (-1)).length = 5184 && sound (axpyN1All [0, 1, 2, 3] (-1))
-#guard agree (axpyN1All [1, 2, 3] 0) && accepted (axpyN1All [1, 2, 3] 0) = 1206
+#guard (updAxpy1All [0, 1, 2, 3] (-1)).length = 5184 && sound (updAxpy1All [0, 1, 2, 3] (-1))
+#guard agree (updAxpy1All [1, 2, 3] 0) && accepted (updAxpy1All [1, 2, 3] 0) = 1206
 
-/-- `axpyN 2` over an `a x b` grid, with the offset and the two strides of `x` and of `y`: the test and the
+/-- `updN .axpy 2` over an `a x b` grid, with the offset and the two strides of `x` and of `y`: the test and the
 brute-force check. -/
-def axpyN2L (a b : Nat) (xo x0 x1 yo y0 y1 : Int) (sx sy so : Nat) : Bool × Bool :=
-  ((axpyN 2).toKernel.inBounds (R := Float32) ((1.0 : Float32), xo, x0, x1, yo, y0, y1, ()) (rbuf sy, rbuf sx, ())
+def updAxpy2L (a b : Nat) (xo x0 x1 yo y0 y1 : Int) (sx sy so : Nat) : Bool × Bool :=
+  ((updN .axpy 2).toKernel.inBounds (R := Float32) ((1.0 : Float32), xo, x0, x1, yo, y0, y1, ()) (rbuf sy, rbuf sx, ())
       [a, b] [so] [],
-    brute (axpyN 2).toKernel (R := Float32) ((1.0 : Float32), xo, x0, x1, yo, y0, y1, ()) (rbuf sy, rbuf sx, ())
+    brute (updN .axpy 2).toKernel (R := Float32) ((1.0 : Float32), xo, x0, x1, yo, y0, y1, ()) (rbuf sy, rbuf sx, ())
       [a, b] [so])
 
-/-- Launches of `axpyN 2` over small grids, with small strides and buffers. -/
-def axpyN2All : List (Bool × Bool) :=
+/-- Launches of `updN .axpy 2` over small grids, with small strides and buffers. -/
+def updAxpy2All : List (Bool × Bool) :=
   [1, 2, 3].flatMap fun a => [1, 2].flatMap fun b => (ints 0 2).flatMap fun xo => (ints 0 3).flatMap fun x0 =>
     (ints 0 2).flatMap fun x1 => (ints 0 3).flatMap fun y0 => (ints 0 2).flatMap fun y1 =>
-      [3, 6, 8].flatMap fun sx => [4, 6].map fun sy => axpyN2L a b xo x0 x1 0 y0 y1 sx sy sy
+      [3, 6, 8].flatMap fun sx => [4, 6].map fun sy => updAxpy2L a b xo x0 x1 0 y0 y1 sx sy sy
 
 -- 2592 launches over grids of two axes: exactly the launches in bounds
-#guard axpyN2All.length = 2592 && agree axpyN2All && accepted axpyN2All = 2236
+#guard updAxpy2All.length = 2592 && agree updAxpy2All && accepted updAxpy2All = 2236
 -- a `3 x 2` grid, `x` row-major with rows of 2, `y` transposed (strides `1` and `3`): 6 elements each
-#guard axpyN2L 3 2 0 2 1 0 1 3 6 6 6 = (true, true)
-#guard axpyN2L 3 2 0 2 1 0 1 3 5 6 6 = (false, false)
-#guard axpyN2L 3 2 0 2 1 0 1 3 6 6 5 = (false, false)
+#guard updAxpy2L 3 2 0 2 1 0 1 3 6 6 6 = (true, true)
+#guard updAxpy2L 3 2 0 2 1 0 1 3 5 6 6 = (false, false)
+#guard updAxpy2L 3 2 0 2 1 0 1 3 6 6 5 = (false, false)
 
 /-! ### `sumLanes` -/
 

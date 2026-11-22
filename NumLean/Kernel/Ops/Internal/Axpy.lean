@@ -7,18 +7,20 @@ public import NumLean.Kernel.Run.StoreKernel.RunLemmas
 public import NumLean.Interface.TensorAlgebraLemmas
 
 /-!
-# `tensorAxpy` and `tensorAxpySelf` through NumLean's layouts of any rank: the proofs
+# Updates through two of NumLean's layouts, `tensorAxpy` and `tensorAxpySelf`: the proofs
 
-The theorems about `axpy` and `axpySelf` (`Ops/Axpy.lean`), in the namespace `Ops.Internal`;
+The theorems about `update`, `axpy` and `axpySelf` (`Ops/Axpy.lean`), in the namespace `Ops.Internal`;
 `Ops/AxpyLemmas.lean` states the ones to use in `Ops.Lemmas`.
 
-* `axpyRef`: **the reference form of `axpy`**, the launch of `axpyN` on the grid and the integers named by the
-  functions of the layouts (`axpyGrid`, `axpyInts`); `axpyWith_eq`, `axpy_eq`: `axpy` is `axpyRef`, the same
-  launch;
-* `getElem_axpyRef_dest`, `getElem_axpyRef_other`, `getElem_axpyRef`: every entry of `axpyRef`, in every model, in
-  the form of NumLean's `getElem_tensorAxpy` with the fused product; `axpyRef_eq_tensorAxpy`,
-  `axpyRef_eq_tensorAxpy_real`: it is NumLean's `tensorAxpy` whenever the fused product is `y + a * x`, and over
-  `ℝ`;
+* `updateRef`: **the reference form of `update`**, the launch of `updN op` on the grid and the integers named by
+  the functions of the layouts (`axpyGrid`, `axpyInts`); `updateWith_eq`, `update_eq`: `update` is `updateRef`, the
+  same launch;
+* `getElem_updateRef_dest`, `getElem_updateRef_other`, `getElem_updateRef`: every entry of `updateRef`, in every
+  model: `op.eval c ys[idx] xs[xmap t]` for the index `t` that goes to `idx`, `ys[idx]` outside the destination;
+* `axpyRef`: the reference form of `axpy` (`updateRef .axpy`); `axpy_eq`; `getElem_axpyRef_dest`,
+  `getElem_axpyRef`: its entries, in the form of NumLean's `getElem_tensorAxpy` with the fused product;
+  `axpyRef_eq_tensorAxpy`, `axpyRef_eq_tensorAxpy_real`: it is NumLean's `tensorAxpy` whenever the fused product
+  is `y + a * x`, and over `ℝ`;
 * `getElem_axpySelf_dest`, `getElem_axpySelf_other`, `getElem_axpySelf`: every entry of `axpySelf`, in every
   model, in the form of NumLean's `getElem_tensorAxpySelf` with the fused product.
 -/
@@ -34,14 +36,20 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
+/-- **`ys[ymap t] := op.eval c ys[ymap t] xs[xmap t]` through two layouts of any shape**, in place: one launch of
+`updN op` over the axes of the shape, on the grid and the integers named by the functions of the layouts. -/
+def updateRef {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+    (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
+  (updN op (axpyGrid xmap ymap).dims.length).runInPlaceWith (updN.built op _) rfl
+    (c, Env.ints (axpyInts xmap ymap) _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) (axpyGrid xmap ymap) .here
+    (Update.Lemmas.updN_independent op _ c _ _ _ _ m (Lemmas.axpy_posY_inj xmap ymap hymap))
+    (Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)
+
 /-- **`y := a x + y` through two layouts of any shape**, in place: what NumLean's `tensorAxpy` takes. One launch
 over the axes of the shape. -/
 def axpyRef {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m))
     (hymap : ymap.Injective) : R^[m] :=
-  (axpyN (axpyGrid xmap ymap).dims.length).runInPlaceWith (axpyN.built _) rfl (a, Env.ints (axpyInts xmap ymap) _)
-    (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) (axpyGrid xmap ymap) .here
-    (Update.Lemmas.axpyN_independent _ a _ _ _ _ m (Lemmas.axpy_posY_inj xmap ymap hymap))
-    (Update.Lemmas.axpyN_inPlace _ a _ _ _ _ m)
+  updateRef .axpy a xs xmap ys ymap hymap
 
 end NumLean.KernelLang.Ops
 
@@ -54,7 +62,7 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-! ### `axpy` is `axpyRef` -/
+/-! ### `update` is `updateRef` -/
 
 /-- An update in place of a store kernel on equal parameters. -/
 theorem runInPlace_congrD (k : StoreKernel) {p p' : Env R k.sig.params} (hp : p = p')
@@ -67,77 +75,88 @@ theorem runInPlace_congrD (k : StoreKernel) {p p' : Env R k.sig.params} (hp : p 
   subst hp
   rfl
 
-/-- The launch of `axpyRef` on a grid and a list of integers is `axpyRef`. -/
-theorem axpyWith_eq {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+/-- The launch of `updateRef` on a grid and a list of integers is `updateRef`. -/
+theorem updateWith_eq {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
     (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) :
-    axpyWith a xs xmap ys ymap hymap g hg l hl = axpyRef a xs xmap ys ymap hymap := by
+    updateWith op c xs xmap ys ymap hymap g hg l hl = updateRef op c xs xmap ys ymap hymap := by
   subst hg
-  unfold axpyWith axpyRef StoreKernel.runInPlaceWith
+  unfold updateWith updateRef StoreKernel.runInPlaceWith
   exact runInPlace_congrD _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
-    (Update.Lemmas.axpyN_independent _ a _ _ _ _ m (axpy_posY_inj xmap ymap hymap))
-    (Update.Lemmas.axpyN_inPlace _ a _ _ _ _ m)
+    (Update.Lemmas.updN_independent op _ c _ _ _ _ m (axpy_posY_inj xmap ymap hymap))
+    (Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)
+
+/-- **`update` is `updateRef`**: the same launch, in every model and on every backend. -/
+theorem update_eq {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+    (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
+    update op c xs xmap ys ymap hymap = updateRef op c xs xmap ys ymap hymap := by
+  unfold update
+  split
+  · split <;> exact updateWith_eq op c xs _ ys _ _ _ _ _ _
+  · exact updateWith_eq op c xs _ ys _ _ _ rfl _ rfl
 
 /-- **`axpy` is `axpyRef`**: the same launch, in every model and on every backend. -/
 theorem axpy_eq {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    axpy a xs xmap ys ymap hymap = axpyRef a xs xmap ys ymap hymap := by
-  unfold axpy
-  split
-  · split <;> exact axpyWith_eq a xs _ ys _ _ _ _ _ _
-  · exact axpyWith_eq a xs _ ys _ _ _ rfl _ rfl
+    axpy a xs xmap ys ymap hymap = axpyRef a xs xmap ys ymap hymap :=
+  update_eq .axpy a xs xmap ys ymap hymap
 
-/-! ### The entries of `axpyRef` -/
+/-! ### The entries of `updateRef` -/
 
-/-- **The entry of `axpyRef` at the position of the work item `i`.** -/
-theorem getElem_axpyRef_dest {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (hymap : ymap.Injective) (i : Nat) (hi : i < shape.numel) (j : Fin m) (k : Fin n)
-    (hj : (ymap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar = j.val)
+/-- **The entry of `updateRef` at the position of the work item `i`.** -/
+theorem getElem_updateRef_dest {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n))
+    (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective) (i : Nat) (hi : i < shape.numel) (j : Fin m)
+    (k : Fin n) (hj : (ymap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar = j.val)
     (hk : (xmap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar = k.val) :
-    (axpyRef a xs xmap ys ymap hymap)[j] = ROps.fma a xs[k] ys[j] := by
-  unfold axpyRef
-  refine (StoreKernel.Lemmas.getElem_runInPlace (axpyN (axpyGrid xmap ymap).dims.length) _
+    (updateRef op c xs xmap ys ymap hymap)[j] = op.eval c ys[j] xs[k] := by
+  unfold updateRef
+  refine (StoreKernel.Lemmas.getElem_runInPlace (updN op (axpyGrid xmap ymap).dims.length) _
     (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) (axpyGrid xmap ymap) .here _ _ j).trans ?_
-  have hd := Update.Lemmas.axpyN_destAt (axpyGrid xmap ymap).dims.length a (axpyInts xmap ymap) (AnyBuf.ofTensor ys).view
-    (AnyBuf.ofTensor xs).view (axpyGrid xmap ymap) i 0
-  have hv := Update.Lemmas.axpyN_valAt (axpyGrid xmap ymap).dims.length a (axpyInts xmap ymap) (AnyBuf.ofTensor ys).view
-    (AnyBuf.ofTensor xs).view (axpyGrid xmap ymap) i 0
+  have hd := Update.Lemmas.updN_destAt (rm := false) op (axpyGrid xmap ymap).dims.length c (axpyInts xmap ymap)
+    (AnyBuf.ofTensor ys).view (AnyBuf.ofTensor xs).view (axpyGrid xmap ymap) i 0
+  have hv := Update.Lemmas.updN_valAt (rm := false) op (axpyGrid xmap ymap).dims.length c (axpyInts xmap ymap)
+    (AnyBuf.ofTensor ys).view (AnyBuf.ofTensor xs).view (axpyGrid xmap ymap) i 0
+  simp only [updN.yB, updN.xAt] at hd hv
   rw [axpy_posY xmap ymap i hi, hj] at hd
-  rw [axpy_posY xmap ymap i hi, axpy_posX xmap ymap i hi, hj, hk, AnyBuf.Lemmas.read_ofTensor, AnyBuf.Lemmas.read_ofTensor] at hv
-  have key := StoreKernel.Lemmas.evalSeq_dest (axpyN (axpyGrid xmap ymap).dims.length)
-    (a, Env.ints (axpyInts xmap ymap) _) ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensor xs).view, ())) (axpyGrid xmap ymap) m
-    (Update.Lemmas.axpyN_independent _ a _ _ _ _ m (axpy_posY_inj xmap ymap hymap)) (initFn ys) (i := i) (s := 0) hi
-    (by rw [Update.Lemmas.axpyN_countAt]; omega)
+  rw [axpy_posY xmap ymap i hi, axpy_posX xmap ymap i hi, hj, hk, AnyBuf.Lemmas.read_ofTensor,
+    AnyBuf.Lemmas.read_ofTensor] at hv
+  have key := StoreKernel.Lemmas.evalSeq_dest (updN op (axpyGrid xmap ymap).dims.length)
+    (c, Env.ints (axpyInts xmap ymap) _) ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensor xs).view, ()))
+    (axpyGrid xmap ymap) m
+    (Update.Lemmas.updN_independent op _ c _ _ _ _ m (axpy_posY_inj xmap ymap hymap)) (initFn ys) (i := i)
+    (s := 0) hi (by rw [Update.Lemmas.updN_countAt]; omega)
     (by rw [hd]; exact ⟨Int.natCast_nonneg _, by exact_mod_cast j.isLt⟩)
   rw [hd, hv] at key
   exact key
 
-/-- **An entry of `axpyRef` outside the destination layout is the entry of `ys`.** -/
-theorem getElem_axpyRef_other {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (hymap : ymap.Injective) (j : Fin m)
+/-- **An entry of `updateRef` outside the destination layout is the entry of `ys`.** -/
+theorem getElem_updateRef_other {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n))
+    (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective) (j : Fin m)
     (hno : ∀ (i : Nat) (hi : i < shape.numel),
       (ymap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar ≠ j.val) :
-    (axpyRef a xs xmap ys ymap hymap)[j] = ys[j] := by
-  unfold axpyRef
-  refine (StoreKernel.Lemmas.getElem_runInPlace (axpyN (axpyGrid xmap ymap).dims.length) _
+    (updateRef op c xs xmap ys ymap hymap)[j] = ys[j] := by
+  unfold updateRef
+  refine (StoreKernel.Lemmas.getElem_runInPlace (updN op (axpyGrid xmap ymap).dims.length) _
     (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) (axpyGrid xmap ymap) .here _ _ j).trans ?_
-  refine (StoreKernel.Lemmas.evalSeq_untouched (axpyN (axpyGrid xmap ymap).dims.length)
-    (a, Env.ints (axpyInts xmap ymap) _) ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensor xs).view, ())) (axpyGrid xmap ymap) m
-    (initFn ys) j.val fun i s hi _ => ?_).trans (KernelLang.Lemmas.initFn_fin ys j)
-  rw [Update.Lemmas.axpyN_destAt, axpy_posY xmap ymap i hi]
+  refine (StoreKernel.Lemmas.evalSeq_untouched (updN op (axpyGrid xmap ymap).dims.length)
+    (c, Env.ints (axpyInts xmap ymap) _) ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensor xs).view, ()))
+    (axpyGrid xmap ymap) m (initFn ys) j.val fun i s hi _ => ?_).trans (KernelLang.Lemmas.initFn_fin ys j)
+  rw [Update.Lemmas.updN_destAt]
+  simp only [updN.yB]
+  rw [axpy_posY xmap ymap i hi]
   intro h
   exact hno i hi (by exact_mod_cast h)
 
 open Classical in
-/-- **Every entry of `axpyRef`, in the form of NumLean's `getElem_tensorAxpy`**: inside the range of the destination
-layout the fused `a * xs[xmap t] + ys[idx]` for the index `t` that goes to `idx`, outside it `ys[idx]`. -/
-theorem getElem_axpyRef {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (hymap : ymap.Injective) (idx : Nat) (hidx : idx < m) :
-    (axpyRef a xs xmap ys ymap hymap)[idx]
+/-- **Every entry of `updateRef`**: inside the range of the destination layout `op.eval c ys[idx] xs[xmap t]` for
+the index `t` that goes to `idx`, outside it `ys[idx]`. -/
+theorem getElem_updateRef {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n))
+    (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective) (idx : Nat) (hidx : idx < m) :
+    (updateRef op c xs xmap ys ymap hymap)[idx]
     =
     if hi : idx ∈ ymap.rangeNat then
-      ROps.fma a (xs[xmap (ymap.rangeNatInv idx hi).val]'(FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
-        (ymap.rangeNatInv idx hi).isLt)) ys[idx]
+      op.eval c ys[idx] (xs[xmap (ymap.rangeNatInv idx hi).val]'(FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
+        (ymap.rangeNatInv idx hi).isLt))
     else
       ys[idx] := by
   split
@@ -151,12 +170,36 @@ theorem getElem_axpyRef {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(
     have hx : (xmap.eval (IndexType.fromFin (I := FinHTuple shape)
         (IndexType.toFin (ymap.rangeNatInv idx hi))).val).toScalar
         = (xmap.eval (ymap.rangeNatInv idx hi).val).toScalar := by rw [hft]
-    exact getElem_axpyRef_dest a xs xmap ys ymap hymap _ (IndexType.toFin (ymap.rangeNatInv idx hi)).isLt ⟨idx, hidx⟩
-      ⟨(xmap.eval (ymap.rangeNatInv idx hi).val).toScalar,
+    exact getElem_updateRef_dest op c xs xmap ys ymap hymap _ (IndexType.toFin (ymap.rangeNatInv idx hi)).isLt
+      ⟨idx, hidx⟩ ⟨(xmap.eval (ymap.rangeNatInv idx hi).val).toScalar,
         FinHTupleMap.Lemmas.eval_toScalar_lt xmap _ (ymap.rangeNatInv idx hi).isLt⟩ hsp' hx
   · rename_i hi
-    refine getElem_axpyRef_other a xs xmap ys ymap hymap ⟨idx, hidx⟩ fun i hil he => hi ?_
+    refine getElem_updateRef_other op c xs xmap ys ymap hymap ⟨idx, hidx⟩ fun i hil he => hi ?_
     exact ⟨IndexType.fromFin (I := FinHTuple shape) ⟨i, hil⟩, he⟩
+
+/-! ### The entries of `axpyRef` -/
+
+/-- **The entry of `axpyRef` at the position of the work item `i`.** -/
+theorem getElem_axpyRef_dest {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+    (ymap : Layout shape h(m)) (hymap : ymap.Injective) (i : Nat) (hi : i < shape.numel) (j : Fin m) (k : Fin n)
+    (hj : (ymap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar = j.val)
+    (hk : (xmap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar = k.val) :
+    (axpyRef a xs xmap ys ymap hymap)[j] = ROps.fma a xs[k] ys[j] :=
+  getElem_updateRef_dest .axpy a xs xmap ys ymap hymap i hi j k hj hk
+
+open Classical in
+/-- **Every entry of `axpyRef`, in the form of NumLean's `getElem_tensorAxpy`**: inside the range of the destination
+layout the fused `a * xs[xmap t] + ys[idx]` for the index `t` that goes to `idx`, outside it `ys[idx]`. -/
+theorem getElem_axpyRef {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+    (ymap : Layout shape h(m)) (hymap : ymap.Injective) (idx : Nat) (hidx : idx < m) :
+    (axpyRef a xs xmap ys ymap hymap)[idx]
+    =
+    if hi : idx ∈ ymap.rangeNat then
+      ROps.fma a (xs[xmap (ymap.rangeNatInv idx hi).val]'(FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
+        (ymap.rangeNatInv idx hi).isLt)) ys[idx]
+    else
+      ys[idx] :=
+  getElem_updateRef .axpy a xs xmap ys ymap hymap idx hidx
 
 /-- **`axpyRef` is NumLean's `tensorAxpy`**, for layouts of any shape, whenever the fused product of the kernel
 model is NumLean's `y + a * x` (over `ℝ`; on the floats once NumLean's update is fused too). -/

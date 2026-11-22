@@ -60,7 +60,7 @@ run_meta do
     (allow := ["Nat.", "app ", "pap NumLean.KernelLang.Host.Compiled.slowAt", "pap NumLean.KernelLang.Host.Family.slow"])
   -- the function itself (its copy without the erased arguments): the family is applied in a closure of its own,
   -- which only `Host.Family.slow` calls
-  assertIRLacks (``launchFam ++ `_redArg) ["toKernel", "axpyN"]
+  assertIRLacks (``launchFam ++ `_redArg) ["toKernel", "KernelLang.updN "]
   assertIRHas (``launchFam ++ `_redArg) ["axpyFam.host64", "Host.Family.slow"]
 
 end NumLean.Tests.KernelLang.Host

@@ -10,18 +10,14 @@ public import NumLean.Kernel.Lib.GemmBatch
 public meta import NumLean.Kernel.Lib.GemmBatch
 public import NumLean.Kernel.Lib.Gather
 public meta import NumLean.Kernel.Lib.Gather
-public import NumLean.Kernel.Lib.GerN
-public meta import NumLean.Kernel.Lib.GerN
+public import NumLean.Kernel.Lib.Update.Layout
+public meta import NumLean.Kernel.Lib.Update.Layout
 public import NumLean.Kernel.Lib.Reduce
 public meta import NumLean.Kernel.Lib.Reduce
 public import NumLean.Kernel.Lib.ReduceN
 public meta import NumLean.Kernel.Lib.ReduceN
-public import NumLean.Kernel.Lib.ScatterN
-public meta import NumLean.Kernel.Lib.ScatterN
 public import NumLean.Kernel.Lib.Update
 public meta import NumLean.Kernel.Lib.Update
-public import NumLean.Kernel.Lib.UpdateN
-public meta import NumLean.Kernel.Lib.UpdateN
 public import Tests.Kernel.Lib.Examples.Blas
 public meta import Tests.Kernel.Lib.Examples.Blas
 public import Tests.Kernel.Lib.Examples.Gemv
@@ -83,10 +79,10 @@ open NumLean.Tests.KernelLang.Examples
 #guard gemvS.toKernel.bound.isSome
 #guard gerS.toKernel.bound.isSome
 #guard placeS.toKernel.bound.isSome
-#guard (List.range 5).all fun r => (axpyN r).toKernel.bound.isSome
+#guard (List.range 5).all fun r => (updN .axpy r).toKernel.bound.isSome
 #guard (List.range 5).all fun r => (gerN r).toKernel.bound.isSome
-#guard (List.range 5).all fun r => (scatterN r).toKernel.bound.isSome
-#guard (List.range 5).all fun r => (scatterAddN r).toKernel.bound.isSome
+#guard (List.range 5).all fun r => (updN .set r).toKernel.bound.isSome
+#guard (List.range 5).all fun r => (updN .xpby r).toKernel.bound.isSome
 
 #guard (sumLanes 4).bound.isSome
 #guard (dotLanes 4).bound.isSome

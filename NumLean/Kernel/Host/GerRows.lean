@@ -16,7 +16,7 @@ public import NumLean.Kernel.Ops.Ger
   rows, of `gerCols` on the grid of the columns (`gerColsMat`) otherwise. Its nine numbers are read from the three
   layouts (`Layout.offZ`, `Ops.leafStride`, `Ops.rowStride`, `Ops.colStride`): no list is built, nothing is
   normalised, nothing is gathered, and when nothing else holds `A` nothing is copied;
-* otherwise `Host.Ops.gerGathered L` (two gathers and a launch of `gerK`).
+* otherwise `Host.Ops.gerGathered L` (two gathers and a launch of `gerN`).
 
 The theorems are in `Host/GerRowsLemmas.lean`: `Host.Ops.Lemmas.gerByRows_eq`, the compiled form is `Ops.gerGathered` (and
 `Ops.gerByRows`) through any instance of `KernelOps R`.

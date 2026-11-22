@@ -130,8 +130,8 @@ run_meta do
   -- the calls of the C are one call of a function of its own, with every argument
   assertIRHas ``callerScal ["scalFlatS.callVIn64"] (family := true)
   assertIRHas ``callerAxpy ["axpyFlatS.callVIn64"] (family := true)
-  assertIRHas ``opsAxpy ["axpyN.m1.callVIn64", "axpyN.m1.slowP64", "axpyN.m1.testCold64"] (family := true)
-  assertIRHas ``opsScal ["scatterOpK.scal.m1.callVIn64"] (family := true)
+  assertIRHas ``opsAxpy ["updN.axpy.m1.callVIn64", "updN.axpy.m1.slowP64", "updN.axpy.m1.testCold64"] (family := true)
+  assertIRHas ``opsScal ["scalN.m1.callVIn64"] (family := true)
   assertIRHas ``opsDot ["dotChunkN4.m1.callV64"] (family := true)
   for d in [``callerScal, ``callerAxpy, ``opsScal, ``opsAxpy, ``opsDot] do
     assertLacks d ["Plan.test", "polyVal", "condsOK", "bufReal", "paramReal", "intAt", "Prod.mk", "List.cons"]
@@ -139,7 +139,7 @@ run_meta do
     if (Lean.IR.findEnvDecl (← Lean.getEnv) r).isSome then
       assertLacks r ["Plan.test", "polyVal", "condsOK", "bufReal", "paramReal", "intAt", "Prod.mk", "List.cons"]
   -- the generated `callV<p>`, `callVIn<p>` themselves: no object, closure or boxed float
-  for d in [``scalFlatS.callVIn64, ``axpyFlatS.callVIn64, ``axpyN.m1.callVIn64, ``axpyN.m1.callV64,
+  for d in [``scalFlatS.callVIn64, ``axpyFlatS.callVIn64, ``updN.axpy.m1.callVIn64, ``updN.axpy.m1.callV64,
       ``dotChunkN4.m1.callV64] do
     assertHot d ["Nat.", "Int."]
 

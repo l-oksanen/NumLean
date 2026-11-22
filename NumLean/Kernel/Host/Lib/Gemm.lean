@@ -16,10 +16,10 @@ public meta import NumLean.Kernel.Lib.GemmBatch
 
 | kernel | launched by | compiled |
 |---|---|---|
-| `gatherK r` | `Layout.gather` (the operands of every product) | the members `r = 0, …, 6` |
+| `gatherN r` | `Layout.gather` (the operands of every product) | the members `r = 0, …, 6` |
 | `gemmBatch` | `Host.gemmNewTile` (a batch) | |
 
-`gatherK` and `gemmBatch` have a second build for a CPU with AVX-512 (`wide := "avx512f"`: loops over
+`gatherN` and `gemmBatch` have a second build for a CPU with AVX-512 (`wide := "avx512f"`: loops over
 contiguous entries, which the C compiler vectorises wider).
 
 There are no theorems.
@@ -29,7 +29,7 @@ There are no theorems.
 
 namespace NumLean.KernelLang
 
-attribute [kernel_extern (members := 6) (wide := "avx512f")] gatherK
+attribute [kernel_extern (members := 6) (wide := "avx512f")] gatherN
 
 attribute [kernel_extern (wide := "avx512f")] gemmBatch
 

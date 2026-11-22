@@ -45,9 +45,8 @@ theorem fmaSum_eq (f g : Nat → R) : ∀ n : Nat, Update.fmaSum f g n = Roundin
 theorem atLayout_scalRef {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective)
     (i : FinHTuple shape) :
     (scalRef a xs xmap hx).atLayout xmap i = a * xs.atLayout xmap i := by
-  rw [Tensor.Lemmas.atLayout_def, Tensor.Lemmas.atLayout_def]
-  unfold scalRef
-  exact getElem_scatterOp_dest .scal a _ xs xmap hx (IndexType.toFin i) ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _⟩
+  rw [Tensor.Lemmas.atLayout_def, Tensor.Lemmas.atLayout_def, ← scal_eq]
+  exact getElem_scal_dest a xs xmap hx (IndexType.toFin i) ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _⟩
     (by rw [IndexType.fromFin_toFin])
 
 /-- **The destination entries of `mulRef`**: `ys[ymap i] * xs[xmap i]`. -/
@@ -79,7 +78,8 @@ theorem atLayout_axpySelfRef {n : Nat} (a : R) (data : R^[n]) (srcMap dstMap : L
   refine (getElem_scatterOp_dest .axpy a _ data dstMap hd (IndexType.toFin i)
     ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _⟩ (by rw [IndexType.fromFin_toFin])).trans ?_
   show ROps.fma a _ _ = _
-  rw [Layout.Lemmas.read_gather]
+  rw [Layout.Lemmas.getElem_gather]
+  simp only [IndexType.fromFin_toFin]
   rfl
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}

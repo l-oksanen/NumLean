@@ -19,7 +19,7 @@ them by name).
 | `tensorScal` | 1 + a placeholder operand | 1 | `scal` (`scalN`, one buffer) |
 | `tensorSum`, `tensorDot` | 2 + a fill | 1 below `2 ^ 14` entries, else 2; fresh outputs | `sumByLanes`, `dotByLanes` (`Ops/Reduce.lean`) |
 | `tensorGemvNew` | 3 (gather of `x`, the rows, `scalAll`) + a fill | 1 | `gemvNewByLanes` (`gemvLanesAN8`: `A` and `x` through their layouts, `alpha` in the kernel) |
-| `tensorGer` (a matrix) | 3 (two gathers, `gerK`), then 1 by rows (`gerByRows`) | 1, a work item per entry | `gerByEntry` (`gerS`) |
+| `tensorGer` (a matrix) | 3 (two gathers, `gerN`), then 1 by rows (`gerByRows`) | 1, a work item per entry | `gerByEntry` (`gerS`) |
 | `tensorGemmNew` | 4 (two gathers, `gemmRegStd`, `scalAll`) + a fill | 1 + a fill for any batch | `gemmNew` (`gemmRegB`) |
 
 The fresh output of `gemmNew` is **not filled** (2026-11-22): `KernelOps.runNewCovered` (`Run/Tensor.lean`, a

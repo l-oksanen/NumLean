@@ -56,7 +56,7 @@ run_meta do
   assertIRLacks ``cupdN.axpy.m1.test64 ["polyVal", "condsOK", "Plan.test", "toKernel"]
   assertHotPath ``launchCupd
     (allow := ["Nat.", "app ", "pap NumLean.KernelLang.Host.Compiled.slowAt", "pap NumLean.KernelLang.Host.Family.slow"])
-  assertIRLacks (``launchCupd ++ `_redArg) ["toKernel", "cupdN.build"]
+  assertIRLacks (``launchCupd ++ `_redArg) ["toKernel", "KernelLang.cupdN "]
   assertIRHas (``launchCupd ++ `_redArg) ["Host.Family.slow"]
 
 end NumLean.Tests.KernelLang.Host

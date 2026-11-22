@@ -33,11 +33,11 @@ theorem axpyP_eq [Direct R] (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (x
   · split
     · rfl
     · next he =>
-      unfold axpy
+      unfold axpy update
       simp only [he, ↓reduceDIte]
-      unfold axpyWith Family.runInPlaceS
+      unfold updateWith Family.runInPlaceS
       refine (Direct.axpy1_eq _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
-      exact Family.Lemmas.runInPlace_eq L.axpyN 1
+      exact Family.Lemmas.runInPlace_eq L.updAxpy 1
         (a, (Layout.offZ _, (leafStride _, (Layout.offZ _, (leafStride _, ())))))
         (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) [_] .here _ _
   · rfl
@@ -54,9 +54,9 @@ theorem scalP_eq [Direct R] (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xma
       unfold scal
       simp only [he, ↓reduceDIte]
       unfold scalWith Family.runInPlaceS
-      refine (Direct.scal1_eq _ _ _ _ _ _).trans (Eq.symm ?_)
-      exact Family.Lemmas.runInPlace_eq L.scalK 1 (a, (Layout.offZ _, (leafStride _, ())))
-        (AnyBuf.ofTensor xs, (AnyBuf.ofTensor (Tensor.replicate 0 : R^[1]), ())) [_] .here _ _
+      refine (Direct.scal1_eq _ _ _ _ _).trans (Eq.symm ?_)
+      exact Family.Lemmas.runInPlace_eq L.scalN 1 (a, (Layout.offZ _, (leafStride _, ())))
+        (AnyBuf.ofTensor xs, ()) [_] .here _ _
   · rfl
 
 /-- `mulP` is the compiled `mul`, so `Ops.mul`. -/
@@ -69,11 +69,11 @@ theorem mulP_eq [Direct R] (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Lay
   · split
     · rfl
     · next he =>
-      unfold mul
+      unfold mul update
       simp only [he, ↓reduceDIte]
-      unfold mulWith Family.runInPlaceS
+      unfold updateWith Family.runInPlaceS
       refine (Direct.mul1_eq _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
-      exact Family.Lemmas.runInPlace_eq L.mulK 1
+      exact Family.Lemmas.runInPlace_eq L.updMul 1
         ((0 : R), (Layout.offZ _, (leafStride _, (Layout.offZ _, (leafStride _, ())))))
         (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) [_] .here _ _
   · rfl

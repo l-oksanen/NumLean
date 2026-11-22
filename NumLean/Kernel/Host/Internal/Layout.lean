@@ -19,9 +19,9 @@ open NumLean.Tensor
 namespace Layout.Lemmas
 
 /-- The strides before axes of one entry are the row-major strides. -/
-theorem Internal.rowStridesAcc_one : ∀ es : List Nat, Layout.rowStridesAcc es 1 = Layout.rowStrides es
+theorem Internal.rowStridesAcc_one : ∀ es : List Nat, Layout.rowStridesAcc es 1 = Axes.rowStrides es
   | [] => rfl
-  | _ :: es => by simp [Layout.rowStridesAcc, Layout.rowStrides, Internal.rowStridesAcc_one es]
+  | _ :: es => by simp [Layout.rowStridesAcc, Axes.rowStrides, Internal.rowStridesAcc_one es]
 
 /-- The strides of two groups of axes. -/
 theorem Internal.rowStridesAcc_append : ∀ (xs ys : List Nat) (acc : Nat),

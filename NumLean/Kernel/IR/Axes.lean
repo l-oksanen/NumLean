@@ -13,7 +13,8 @@ the indices from the position (`IR/AxesLemmas.lean`).
 * `Axes.dot ds ss`: `∑ₖ ds[k] * ss[k]`, the position in a strided layout without its offset;
 * `Axes.digits dims gid`: the indices of the work item at the position `gid`; `Axes.dig`: the same by division;
 * `Axes.norm`: **the normalisation of the axes** for several layouts (axes of extent 1 dropped, chained axes
-  merged), and `Axes.pos`: the position of a work item in a layout, which it keeps;
+  merged), and `Axes.pos`: the position of a work item in a layout, which it keeps; `Axes.rowStrides`: the
+  row-major strides of axes;
 * `Expr.axisSum r strs k acc`: the expression `acc + ∑ⱼ gaxis r (k + j) * strs[j]`, the position of the work item
   in a layout with the strides `strs`; a kernel over `r` axes is built with it for any `r`, a Lean number;
 * `ivar N k`, `Env.ints f N`: the parameter `k` of `N` integer parameters, and their values `f 0, …, f (N - 1)`:
@@ -77,6 +78,12 @@ def normOf (dims : List Nat) (strs : List (List Int)) : List (Nat × List Int) :
 
 /-- The strides of the layout number `l` on axes with their strides. -/
 def strides (axes : List (Nat × List Int)) (l : Nat) : List Int := axes.map fun a => a.2.getD l 0
+
+/-- **The row-major strides of axes of the extents `dims`**: the stride of an axis is the product of the extents
+after it. -/
+def rowStrides : List Nat → List Int
+  | [] => []
+  | _ :: es => (es.prod : Int) :: rowStrides es
 
 /-- The index along the axis `k` of `r` of the entry at the row-major position `E`, from integers `f`: the
 position divided by the stride of the axis, `f (D + k)` (not for the last axis, whose stride is `1`), modulo its

@@ -1,18 +1,21 @@
 module
 
 public import NumLean.Kernel.IR.AxesLemmas
-public import NumLean.Kernel.Lib.AxpySelfNLemmas
-public import NumLean.Kernel.Lib.UpdateNLemmas
+public import NumLean.Kernel.Lib.Update.LayoutLemmas
 public import NumLean.Kernel.Run.LayoutLemmas
 public import NumLean.Kernel.Run.StoreKernel.Run
 
 /-!
-# `tensorAxpy` and `tensorAxpySelf` through NumLean's layouts of any rank
+# Updates through two of NumLean's layouts of any rank: `tensorAxpy`, `tensorAxpySelf`
 
-* `axpy a xs xmap ys ymap hymap` (`tensorAxpy`): `y := a x + y` through two layouts `Layout shape h(n)` of **any
-  shape**, in place: one launch of the store kernel `axpyN` over the **normalised** axes of the shape
-  (`Axes.normOf`: axes of extent 1 dropped, chained axes merged; two contiguous layouts of any rank run the kernel
-  of one axis);
+* `update op c xs xmap ys ymap hymap`: **`ys[ymap t] := op.eval c ys[ymap t] xs[xmap t]`** through two layouts
+  `Layout shape h(n)` of **any shape**, in place: one launch of the store kernel `updN op`
+  (`Lib/Update/Layout.lean`) over the **normalised** axes of the shape (`Axes.normOf`: axes of extent 1 dropped,
+  chained axes merged; two contiguous layouts of any rank run the kernel of one axis). Every update of a
+  destination layout from an operand is this launch: `axpy`, `mul` (`Ops/Update.lean`), `copySliceR`
+  (`Ops/Copy.lean`), and with the row-major layout of the operand `scatterOp` and the scatters of a product
+  (`Ops/Scatter.lean`);
+* `axpy a xs xmap ys ymap hymap` (`tensorAxpy`): `y := a x + y`, the update `.axpy`;
 * `axpySelf a data srcMap dstMap hd h` (`tensorAxpySelf`): `data[dst t] := a * data[src t] + data[dst t]`, fused,
   for two layouts into the one tensor `data`: one launch of `axpySelfN` in place over the same axes (the source in
   the place of `x`), nothing gathered. The disjointness of the two ranges is what lets the launch read the buffer it
@@ -31,12 +34,12 @@ code (`Host/Ops.lean`) takes the same helpers:
 * `gridD`: the grid of a launch over normalised axes; `leafStride`: the stride of a layout of one axis;
 * `layoutList`, `axesList`: the integers of a layout (`Layout.ints1`), of axes followed by more integers
   (`Axes.axesInts`), as lists;
-* `axpyWith`: the launch of `axpy` on a grid and a list of integers; `axpy` normalises the axes once, and not at
-  all for a shape of one axis of an extent other than `1` (a vector: the grid and the integers are read from the
-  layouts, `Lemmas.one_axes2`, …).
+* `updateWith`: the launch of `update` on a grid and a list of integers; `update` normalises the axes once, and not
+  at all for a shape of one axis of an extent other than `1` (a vector: the grid and the integers are read from
+  the layouts, `Lemmas.one_axes2`, …).
 
 The theorems are in `Ops/AxpyLemmas.lean`, proved in `Ops/Internal/Axpy.lean`: every entry of the results in
-every model (`Lemmas.getElem_axpy`, `getElem_axpySelf`) and the equalities with NumLean's `tensorAxpy` and
+every model (`Lemmas.getElem_update`, `getElem_axpy`, `getElem_axpySelf`) and the equalities with NumLean's `tensorAxpy` and
 `tensorAxpySelf` over `ℝ`.
 
 Proof obligations kept here: `Lemmas.axpy_length_strsZ`, `axpy_length_strides`, `axpy_posX`, `axpy_posY`,
@@ -66,7 +69,7 @@ def axpyGrid {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) :
     rw [Lemmas.axesSize_eq_prod, Axes.Lemmas.numel_eq_prod]
     exact (Axes.Lemmas.prod_normOf shape.toList [Layout.strsZ xmap, Layout.strsZ ymap]).symm⟩
 
-/-- The integer parameters of `axpyN` for two layouts: the layout of `x`, then the layout of `y`, each its offset
+/-- The integer parameters of `updN` for two layouts: the layout of `x`, then the layout of `y`, each its offset
 and its strides on the normalised axes. -/
 def axpyInts {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) : Nat → Int :=
   fun j => ((Layout.offZ xmap :: Axes.strides (axpyAxes xmap ymap) 0) ++
@@ -111,7 +114,7 @@ theorem Lemmas.axpy_posY {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout s
   exact h.trans (congrArg (Layout.offZ ymap + ·) hd)
 
 /-- An injective layout sends different work items to different positions: the hypothesis of the independence of
-the launch of `axpy` (and of `mul`, `Ops/Update.lean`, and `axpySelf`). -/
+the launch of `update` (and of `axpySelf`). -/
 theorem Lemmas.axpy_posY_inj {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
     ∀ i i' : Nat, i < (axpyGrid xmap ymap).n → i' < (axpyGrid xmap ymap).n →
       Update.posN (axpyInts xmap ymap) (axpyGrid xmap ymap).dims.length ((axpyGrid xmap ymap).dims.length + 1) (axpyGrid xmap ymap) i
@@ -226,42 +229,50 @@ theorem Lemmas.one_ints0 {e n : Nat} (l : Layout (.leaf e) h(n)) (he : e ≠ 1) 
 
 variable {Rs : Type} [ROps R] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R]
 
-/-! ## `axpy` -/
+/-! ## `update`: one launch of `updN` through two layouts -/
 
-/-- The launch of `axpyN` on the grid `g` and the integers `l` of the two layouts (those of `axpyGrid`,
+/-- The launch of `updN op` on the grid `g` and the integers `l` of the two layouts (those of `axpyGrid`,
 `axpyInts`). -/
-def axpyWith {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+def updateWith {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
     (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) : R^[m] :=
-  (axpyN g.dims.length).runInPlaceWith (axpyN.built g.dims.length) rfl (a, Env.ofList l _)
+  (updN op g.dims.length).runInPlaceWith (updN.built op g.dims.length) rfl (c, Env.ofList l _)
     (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) g .here
     (by
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.axpyN_independent _ a _ _ _ _ m (Lemmas.axpy_posY_inj xmap ymap hymap))
+      exact Update.Lemmas.updN_independent op _ c _ _ _ _ m (Lemmas.axpy_posY_inj xmap ymap hymap))
     (by
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.axpyN_inPlace _ a _ _ _ _ m)
+      exact Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)
 
-/-- **`y := a x + y` through two layouts of any shape**, in place: what NumLean's `tensorAxpy` takes. One launch
-of `axpyN` over the normalised axes of the shape; the axes are normalised once, and not at all for a shape of one
-axis. -/
-def axpy {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m))
-    (hymap : ymap.Injective) : R^[m] :=
+/-- **`ys[ymap t] := op.eval c ys[ymap t] xs[xmap t]` through two layouts of any shape**, in place: one launch of
+`updN op` over the normalised axes of the shape; the axes are normalised once, and not at all for a shape of one
+axis. A row-major operand is the layout `Layout.rowMajor shape` (`scatterOp`, `Ops/Update.lean`). -/
+def update {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+    (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
   match q, shape, xmap, ymap, hymap with
   | _, .leaf e, xmap, ymap, hymap =>
     if he : e = 1 then
-      axpyWith a xs xmap ys ymap hymap (axpyGrid xmap ymap) rfl
+      updateWith op c xs xmap ys ymap hymap (axpyGrid xmap ymap) rfl
         ((Layout.offZ xmap :: Axes.strides (axpyAxes xmap ymap) 0) ++
           (Layout.offZ ymap :: Axes.strides (axpyAxes xmap ymap) 1)) rfl
     else
-      axpyWith a xs xmap ys ymap hymap ⟨e, [e], rfl⟩ (Lemmas.one_grid2 xmap ymap he)
+      updateWith op c xs xmap ys ymap hymap ⟨e, [e], rfl⟩ (Lemmas.one_grid2 xmap ymap he)
         [Layout.offZ xmap, leafStride xmap, Layout.offZ ymap, leafStride ymap] (Lemmas.one_ints2 xmap ymap he)
   | _, shape, xmap, ymap, hymap =>
     let ax := axpyAxes xmap ymap
-    axpyWith a xs xmap ys ymap hymap (gridD shape.numel ax (axpyGrid xmap ymap).n_eq) rfl
+    updateWith op c xs xmap ys ymap hymap (gridD shape.numel ax (axpyGrid xmap ymap).n_eq) rfl
       ((Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)) rfl
+
+/-! ## `axpy` -/
+
+/-- **`y := a x + y` through two layouts of any shape**, in place: what NumLean's `tensorAxpy` takes. One launch
+of `updN .axpy` over the normalised axes of the shape (`update`). -/
+def axpy {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m))
+    (hymap : ymap.Injective) : R^[m] :=
+  update .axpy a xs xmap ys ymap hymap
 
 /-! ## `axpySelf` -/
 

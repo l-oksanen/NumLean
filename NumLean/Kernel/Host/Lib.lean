@@ -19,14 +19,16 @@ Every kernel that a compiled operation of the host launches has compiled code at
 of a launch (members `0, …, 6`; a launch of a member beyond the table runs the semantics, with a message on
 standard error). The `@[kernel_extern]` tags are in the files of `Host/Lib/`:
 
-* `Lib/Update.lean`: `axpyN`, `scatterOpK.scal`, `mulK`, `scatterK`, `scatterAddK`, `gerK`, `scalS`;
-* `Lib/Gemm.lean`: `gatherK`, `gemmBatch`; `Lib/GemmTile.lean`: the tiles `gemmTileC…`, `gemmEntryA`;
+* `Lib/Update.lean`: `updN.axpy`, `updN.mul`, `updN.set`, `updN.setRow`, `updN.xpbyRow` (the one family
+  `updN op r rowMajor`, per update and operand),
+  `scalN`, `gerN`, `scalS`;
+* `Lib/Gemm.lean`: `gatherN`, `gemmBatch`; `Lib/GemmTile.lean`: the tiles `gemmTileC…`, `gemmEntryA`;
 * `Lib/ReduceChunk.lean`: `sumChunkN4`, `dotChunkN4`, `gemvChunkN4`; `Lib/GemvMat.lean`: `gemvMatChunk4`, `gemvMatSet4`
   (and their builds without the wide vectors);
 * `Lib/GerRows.lean`: `gerRowsK`, `gerColsK`; `Lib/AxpySelf.lean`: `axpySelfN`;
 * `Lib/Complex.lean`, `Lib/ComplexStrip.lean`: the complex kernels;
-* `Lib/Copy.lean`, `Lib/ScatterRed.lean`, `Lib/RealAction.lean`: the kernels of `copySlice`, of the ordered
-  scatter-add and of the real action.
+* `Lib/ScatterRed.lean`, `Lib/RealAction.lean`: the kernels of the ordered scatter-add and of the real action
+  (`copySlice` launches `updN.set`).
 
 **The tables of the compiled code** (the structures of `Host/Codes.lean`) at the two scalars are here:
 `Host.codes32`, `codes64` (`LibCodes`), `chunkCodes32`, `…64`, `matCodes32`, `…64`, `gerCodes32`, `…64`,
@@ -43,26 +45,26 @@ namespace NumLean.KernelLang.Host
 
 /-- **The compiled code of the kernels of the library at `Float32`.** -/
 def codes32 : LibCodes Float32 where
-  axpyN := axpyN.host32
-  scalK := scatterOpK.scal.host32
-  mulK := mulK.host32
-  scatterK := scatterK.host32
-  scatterAddK := scatterAddK.host32
-  gerK := gerK.host32
+  updAxpy := updN.axpy.host32
+  updMul := updN.mul.host32
+  updSetRow := updN.setRow.host32
+  updXpbyRow := updN.xpbyRow.host32
+  scalN := scalN.host32
+  gerN := gerN.host32
   scalS := scalS.host32
-  gatherK := gatherK.host32
+  gatherN := gatherN.host32
   gemmBatch := gemmBatch.host32
 
 /-- **The compiled code of the kernels of the library at `Float64`.** -/
 def codes64 : LibCodes Float64 where
-  axpyN := axpyN.host64
-  scalK := scatterOpK.scal.host64
-  mulK := mulK.host64
-  scatterK := scatterK.host64
-  scatterAddK := scatterAddK.host64
-  gerK := gerK.host64
+  updAxpy := updN.axpy.host64
+  updMul := updN.mul.host64
+  updSetRow := updN.setRow.host64
+  updXpbyRow := updN.xpbyRow.host64
+  scalN := scalN.host64
+  gerN := gerN.host64
   scalS := scalS.host64
-  gatherK := gatherK.host64
+  gatherN := gatherN.host64
   gemmBatch := gemmBatch.host64
 
 /-- **The compiled code of the reductions for the host at `Float32`.** -/

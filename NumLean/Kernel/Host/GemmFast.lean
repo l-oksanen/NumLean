@@ -23,7 +23,7 @@ put into the destination by one launch otherwise.
 
 **An operand whose layout is row-major from position 0 is not gathered** (`Layout.plain`: a walk over its strides,
 no list and no launch); another operand is gathered first (`Host.Ops.rowMajorBuf`). A transposed or strided
-operand therefore costs one launch of `gatherK` more.
+operand therefore costs one launch of `gatherN` more.
 
 `Host.Tile R` is one size of tile with its compiled kernel; `Host.TileCodes R` is the three sizes of a
 scalar (two for a CPU with AVX-512, one for 256-bit vectors), the flag of the CPU, the code of `gemmEntryA` and

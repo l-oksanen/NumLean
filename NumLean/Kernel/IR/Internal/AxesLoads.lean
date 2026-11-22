@@ -8,7 +8,7 @@ public import NumLean.Kernel.IR.LoadsLemmas
 
 The index expressions of the kernels over `r` axes are built by Lean functions (`IR/Axes.lean`). They perform no
 load, whatever the condition `P` on loads (`Expr.Loads`, `IR/Loads.lean`); the in-place theorems of the kernels
-over layouts (`Lib/Internal/UpdateN.lean`, `ScatterOpN.lean`, `ScatterN.lean`, `GerN.lean`) use it.
+over layouts (`Lib/Internal/Update/Layout.lean`, `ScatterRed.lean`) use it.
 
 * `Expr.Lemmas.loads_axisSum`, `Expr.Lemmas.loads_layoutPos`: the position of the work item in a layout;
 * `Expr.Lemmas.loads_linSum`, `Expr.Lemmas.loads_digitAt`, `Expr.Lemmas.loads_posAt`: the position in a layout of

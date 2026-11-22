@@ -23,12 +23,12 @@ namespace NumLean.KernelLang.Host
 
 /-- **The launches on the operands at `Float32`.** -/
 instance instDirectFloat32 : Direct Float32 where
-  axpy1 := axpyN.m1.launchIn32
-  axpy1_eq := axpyN.m1.launchIn32_eq
-  scal1 := scatterOpK.scal.m1.launchIn32
-  scal1_eq := scatterOpK.scal.m1.launchIn32_eq
-  mul1 := mulK.m1.launchIn32
-  mul1_eq := mulK.m1.launchIn32_eq
+  axpy1 := updN.axpy.m1.launchIn32
+  axpy1_eq := updN.axpy.m1.launchIn32_eq
+  scal1 := scalN.m1.launchIn32
+  scal1_eq := scalN.m1.launchIn32_eq
+  mul1 := updN.mul.m1.launchIn32
+  mul1_eq := updN.mul.m1.launchIn32_eq
   axpySelf1 := axpySelfN.m1.launchIn32
   axpySelf1_eq := axpySelfN.m1.launchIn32_eq
   sum1 := fun N a0 a1 a2 a3 {_} x zero1 => sumChunkN4.m1.launch32 N a0 a1 a2 a3 x 1 zero1
@@ -42,12 +42,12 @@ instance instDirectFloat32 : Direct Float32 where
 
 /-- **The launches on the operands at `Float64`.** -/
 instance instDirectFloat64 : Direct Float64 where
-  axpy1 := axpyN.m1.launchIn64
-  axpy1_eq := axpyN.m1.launchIn64_eq
-  scal1 := scatterOpK.scal.m1.launchIn64
-  scal1_eq := scatterOpK.scal.m1.launchIn64_eq
-  mul1 := mulK.m1.launchIn64
-  mul1_eq := mulK.m1.launchIn64_eq
+  axpy1 := updN.axpy.m1.launchIn64
+  axpy1_eq := updN.axpy.m1.launchIn64_eq
+  scal1 := scalN.m1.launchIn64
+  scal1_eq := scalN.m1.launchIn64_eq
+  mul1 := updN.mul.m1.launchIn64
+  mul1_eq := updN.mul.m1.launchIn64_eq
   axpySelf1 := axpySelfN.m1.launchIn64
   axpySelf1_eq := axpySelfN.m1.launchIn64_eq
   sum1 := fun N a0 a1 a2 a3 {_} x zero1 => sumChunkN4.m1.launch64 N a0 a1 a2 a3 x 1 zero1
