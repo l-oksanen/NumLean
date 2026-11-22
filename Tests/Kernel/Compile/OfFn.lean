@@ -3,6 +3,7 @@ module
 public import NumLean.Kernel.Compile
 public import NumLean.Kernel.OfFnLemmas
 public import NumLean.Scalar.Float64.Storage
+public import Mathlib.Tactic.Linarith
 
 /-!
 # `compile_ofFn`: kernels from the bodies of `Tensor.ofFn`
@@ -45,6 +46,51 @@ def transpose' {m n : Nat} (A : R^[m, n]) : R^[n, m] := Tensor.ofFnK fun ij => A
 theorem minor_eq {m : Nat} (A : R^[m + 2, m + 2]) (j : Fin (m + 2)) :
     minor A j = Tensor.ofFn fun rc => A[rc.1.succ, if rc.2.val < j.val then rc.2.castSucc else rc.2.succ] :=
   Lemmas.ofFnK_eq _ _
+
+/-- A sum as a left fold, as GradBench's `sum`. -/
+@[inline] def sum (n : Nat) (f : Fin n → R) : R := Fin.foldl n (fun s i => s + f i) 0
+
+/-- `kmeans`: the squared distances of the points to the centroids, a fold in the body. -/
+def sqDists {n k d : Nat} (P : R^[n, d]) (C : R^[k, d]) : R^[n, k] :=
+  Tensor.ofFnK fun ij => sum d fun l =>
+    let r := P[ij.1, l] - C[ij.2, l]
+    r * r
+
+@[inline] def triSize (d : Nat) : Nat := d * (d - 1) / 2
+
+theorem triIdx_lt {d i j : Nat} (hij : i < j) (hj : j < d) :
+    i * (2 * d - i - 1) / 2 + (j - i - 1) < triSize d := by
+  unfold triSize
+  obtain ⟨a, rfl⟩ : ∃ a, d = i + a + 2 := ⟨d - i - 2, by omega⟩
+  obtain ⟨b, rfl⟩ : ∃ b, j = i + 1 + b := ⟨j - i - 1, by omega⟩
+  have h1 : 2 * (i + a + 2) - i - 1 = i + 2 * a + 3 := by omega
+  have h2 : i + 1 + b - i - 1 = b := by omega
+  have h3 : i + a + 2 - 1 = i + a + 1 := by omega
+  rw [h1, h2, h3]
+  have hb : b ≤ a := by omega
+  have key : i * (i + 2 * a + 3) + 2 * b + 2 ≤ (i + a + 2) * (i + a + 1) := by nlinarith
+  generalize i * (i + 2 * a + 3) = P at *
+  generalize (i + a + 2) * (i + a + 1) = Q at *
+  omega
+
+@[inline] def triIdx {d : Nat} (i j : Fin d) (h : i.val < j.val) : Fin (triSize d) :=
+  ⟨i.val * (2 * d - i.val - 1) / 2 + (j.val - i.val - 1), triIdx_lt h j.isLt⟩
+
+/-- `gmm`'s `qTimesX`: a fold whose length is the index, the triangular index. -/
+def qTimesX {d : Nat} (qrow : R^[d]) (lrow : R^[triSize d]) (xc : R^[d]) : R^[d] :=
+  Tensor.ofFnK fun j =>
+    qrow[j] * xc[j] +
+      sum j.val fun i =>
+        lrow[triIdx (⟨i.val, Nat.lt_trans i.isLt j.isLt⟩ : Fin d) j i.isLt] *
+          xc[(⟨i.val, Nat.lt_trans i.isLt j.isLt⟩ : Fin d)]
+
+/-- A sum written another way, translated through a `@[kernel_rewrite]` equation. -/
+def sumL (n : Nat) (f : Fin n → R) : R := (List.finRange n).foldl (fun s i => s + f i) 0
+
+@[kernel_rewrite] theorem sumL_eq (n : Nat) (f : Fin n → R) : sumL n f = Fin.foldl n (fun s i => s + f i) 0 := by
+  rw [sumL, Fin.foldl_eq_foldl_finRange]
+
+def rowSums {m n : Nat} (A : R^[m, n]) : R^[m] := Tensor.ofFnK fun i => sumL n fun j => A[i, j]
 
 end Generic
 

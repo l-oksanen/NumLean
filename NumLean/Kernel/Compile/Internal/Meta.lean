@@ -311,6 +311,14 @@ partial def compileIdx (t : Lean.Expr) : CM IdxRep := do
   let t := reduceProjMk t
   let i ← info
   if t.isFVarOf i.item then return ← itemRep
+  -- the variable of a loop: an `int` local with the position of the index
+  if let .fvar fv := t then
+    let sc ← scope
+    if let some k := sc.vars.idxOf? fv then
+      return .leaf fun ec => do
+        let v ← mkVar sc.tys k
+        let ir := mkApp4 (mkConst ``Expr.var) ec.S (listTy sc.tys) tyInt v
+        return (ir, ← rflEval ec.c sc.ρ ir (← idxEnc t))
   if ← isClosed t then
     return .leaf (← addParam (← idxEnc t) tyInt)
   if t.isAppOfArity ``Prod.mk 4 then
@@ -579,19 +587,54 @@ partial def compileReal (e : Lean.Expr) : CM Emit := do
 end
 
 
-/-- A body: the `let`s whose value is a scalar are the `let`s of the kernel (the others are substituted), and the
-returned scalar. A `Body` node with the value `e`. -/
+/-- The environment `(x, ρ)` of the scope with one more local of the IR type `τ`. -/
+def pushEnv (τ x : Lean.Expr) (sc : Scope) : CM Lean.Expr := do
+  let i ← info
+  return mkApp4 (mkConst ``Prod.mk [0, 0]) (mkApp4 (mkConst ``Ty.denote) i.R i.Rt i.instST τ)
+    (mkApp4 (mkConst ``Env) i.R i.Rt i.instST (listTy sc.tys)) x sc.ρ
+
+/-- `e` unfolded until its head is `Fin.foldl`, if a few unfoldings get there. -/
+def unfoldToFold? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  let mut e := e
+  for _ in [0:8] do
+    if e.isAppOfArity ``Fin.foldl 4 then return some e
+    match ← unfold? e with
+    | some e' => e := e'
+    | none => return none
+  return none
+
+/-- The subterms of `e` that are folds behind definitions (`sum n f`) unfolded to the fold, so that the fold can be
+made a `let` of the body. -/
+def exposeFolds (e : Lean.Expr) : MetaM Lean.Expr :=
+  Meta.transform e (pre := fun s => do
+    if s.isAppOfArity ``Fin.foldl 4 then return .continue
+    unless s.isApp && s.getAppFn.isConst do return .continue
+    match ← unfoldToFold? s with
+    | some s' => return .visit s'
+    | none => return .continue)
+
+/-- A fold of scalars `Fin.foldl n g init` in the body that mentions a variable of the first pass (a closed one is
+a parameter), outermost first. -/
+def findFold? (e : Lean.Expr) : CM (Option Lean.Expr) := do
+  let l := (← info).locals
+  return e.find? fun s =>
+    s.isAppOfArity ``Fin.foldl 4 && !s.hasLooseBVars && s.hasAnyFVar (fun fv => l.contains fv)
+
+mutual
+
+/-- A body: the `let`s whose value is a scalar are the `let`s of the kernel (the others are substituted), a `let`
+of a fold of scalars is a loop, and the returned scalar. A fold inside an expression is first made a `let` (the
+same term up to `zeta`). A `Body` node with the value `e`. -/
 partial def compileBody (e : Lean.Expr) : CM Emit := do
   let e := e.consumeMData
+  let R := (← info).R
   if let .letE n t v b _ := e then
-    if ← isDefEq t (← info).R then
+    if ← isDefEq t R then
+      if v.isAppOfArity ``Fin.foldl 4 then return ← compileFoldLet n v b
       let ev ← compileReal v
       let sc ← scope
       return ← withLocal n t fun y => do
-        let ρ' := mkApp4 (mkConst ``Prod.mk [0, 0]) (mkApp4 (mkConst ``Ty.denote) (← info).R (← info).Rt
-            (← info).instST tyReal) (mkApp4 (mkConst ``Env) (← info).R (← info).Rt (← info).instST (listTy sc.tys))
-          y sc.ρ
-        let sc' : Scope := { tys := tyReal :: sc.tys, vars := y.fvarId! :: sc.vars, ρ := ρ' }
+        let sc' : Scope := { tys := tyReal :: sc.tys, vars := y.fvarId! :: sc.vars, ρ := ← pushEnv tyReal y sc }
         let eb ← withReader (fun (i, _) => (i, sc')) (compileBody (b.instantiate1 y))
         return fun ec => do
           let (irv, hv) ← ev ec
@@ -600,11 +643,58 @@ partial def compileBody (e : Lean.Expr) : CM Emit := do
           let hb' ← mkLambdaFVars #[y] hb
           return (ir, ← mkAppM ``Lemmas.letMut #[hv, hb'])
     return ← compileBody (b.instantiate1 v)
+  let e ← exposeFolds e
+  if let some fold ← findFold? e then
+    if ← isDefEq (← inferType fold) R then
+      return ← compileBody (mkLet `s R fold (← kabstract e fold))
   let er ← compileReal e
   let sc ← scope
   return fun ec => do
     let (ir, pf) ← er ec
     return (mkApp4 (mkConst ``Body.ret) ec.S (listTy sc.tys) tyReal ir, ← mkAppM ``Lemmas.ret #[pf])
+
+/-- `let s := Fin.foldl n g init; b`: `let mut acc := init; for i in [0:n] do acc := g acc i`, then `b` with `s`
+the accumulator (`Lemmas.foldl`). -/
+partial def compileFoldLet (sName : Name) (fold b : Lean.Expr) : CM Emit := do
+  let R := (← info).R
+  let args := fold.getAppArgs
+  let n := args[1]!; let g := args[2]!; let init := args[3]!
+  let sc ← scope
+  let ev ← compileReal init
+  -- the number of iterations, in the scope of the accumulator
+  let scAcc : Scope := { tys := tyReal :: sc.tys, vars := (← mkFreshFVarId) :: sc.vars, ρ := ← pushEnv tyReal init sc }
+  let en ← withReader (fun (i, _) => (i, scAcc)) (compileNat n)
+  -- the body of the loop: the loop variable innermost, then the accumulator
+  let finN := mkApp (mkConst ``Fin) n
+  let (eg, iFv, accFv) ← withLocal `i finN fun i => withLocal `acc R fun acc => do
+    let scIn : Scope := { tys := tyReal :: sc.tys, vars := acc.fvarId! :: sc.vars, ρ := ← pushEnv tyReal acc sc }
+    let ρb ← withReader (fun (i, _) => (i, scIn)) (pushEnv tyInt (natEnc (← mkAppM ``Fin.val #[i])) scIn)
+    let scB : Scope := { tys := tyInt :: scIn.tys, vars := i.fvarId! :: scIn.vars, ρ := ρb }
+    let eg ← withReader (fun (inf, _) => (inf, scB)) (compileReal (mkApp2 g acc i).headBeta)
+    return (eg, i, acc)
+  -- the rest, with the fold as a local
+  let (eb, sFv) ← withLocal sName R fun s' => do
+    let sc' : Scope := { tys := tyReal :: sc.tys, vars := s'.fvarId! :: sc.vars, ρ := ← pushEnv tyReal s' sc }
+    let eb ← withReader (fun (i, _) => (i, sc')) (compileBody (b.instantiate1 s'))
+    return (eb, s')
+  return fun ec => do
+    let (irv, hv) ← ev ec
+    let (irn, hn) ← en ec
+    let (irg, hg) ← eg ec
+    let (irb, hb) ← eb ec
+    let Γ := listTy sc.tys
+    let Γa := listTy (tyReal :: sc.tys)
+    let Γb := listTy (tyInt :: tyReal :: sc.tys)
+    let accVar := mkApp4 (mkConst ``Var.there) tyReal tyInt Γa (mkApp2 (mkConst ``Var.here) tyReal Γ)
+    let body := mkApp5 (mkConst ``Stmt.assign) ec.S Γb tyReal accVar irg
+    let loop := mkApp5 (mkConst ``Stmt.forRange) ec.S Γa (irLitInt ec.S Γa 0) irn body
+    let ir := mkApp6 (mkConst ``Body.letMut) ec.S Γ tyReal tyReal irv
+      (mkApp5 (mkConst ``Body.seq) ec.S Γa tyReal loop irb)
+    let hg' ← mkLambdaFVars #[iFv, accFv] hg
+    let hb' ← mkLambdaFVars #[sFv] hb
+    return (ir, ← mkAppM ``Lemmas.foldl #[hv, hn, hg', hb'])
+
+end
 
 /-- `(x₀, (x₁, …, ()))` of the types `tys`. -/
 def mkTuple (tys : List Lean.Expr) (xs : List Lean.Expr) : MetaM Lean.Expr := do
@@ -613,6 +703,32 @@ def mkTuple (tys : List Lean.Expr) (xs : List Lean.Expr) : MetaM Lean.Expr := do
     let rest ← mkTuple tys xs
     return mkApp4 (mkConst ``Prod.mk [0, 0]) τ (← inferType rest) x rest
   | _, _ => return mkConst ``Unit.unit
+
+/-- The equations `lhs = rhs` tagged `@[kernel_rewrite]`. -/
+initialize kernelRewriteExt : SimpleScopedEnvExtension Name (Array Name) ←
+  registerSimpleScopedEnvExtension { addEntry := fun s n => s.push n, initial := #[] }
+
+initialize registerBuiltinAttribute {
+  name := `kernel_rewrite
+  descr := "an equation `lhs = rhs` that `compile_ofFn` rewrites with before it translates a body: the way to give \
+    the translator a function in a form it translates (a fold as `Fin.foldl`)"
+  add := fun decl _ kind => kernelRewriteExt.add decl kind
+}
+
+/-- The body rewritten by the equations tagged `@[kernel_rewrite]` (`simp only` with them, keeping the `let`s), with
+the proof `body = body'`; `none` if none applies. -/
+def rewriteBody (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
+  let names := kernelRewriteExt.getState (← getEnv)
+  if names.isEmpty then return none
+  let mut thms : SimpTheorems := {}
+  for n in names do thms ← thms.addConst n
+  let mut cfg : Simp.Config := {}
+  cfg := { cfg with zeta := false, zetaDelta := false, proj := false, iota := false }
+  cfg := { cfg with autoUnfold := false, unfoldPartialApp := false }
+  let ctx ← Simp.mkContext (config := cfg) (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
+  let (r, _) ← simp e ctx (simprocs := #[])
+  if r.expr == e then return none
+  return some (r.expr, ← r.getProof)
 
 /-- The translation of a goal `OfFnKernel R f`: the arguments of the goal, the kernel, its parameters and its
 inputs, and the proof of the field `evalAt_eq`. -/
@@ -636,7 +752,11 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
   let J := args[8]!; let sh := args[12]!; let f := args[14]!
   let jName := match f with | .lam n .. => n | _ => `j
   withLocalDeclD jName J fun j => do
-    let body := (mkApp f j).headBeta
+    let body0 := (mkApp f j).headBeta
+    -- the equations tagged `@[kernel_rewrite]`, applied first
+    let (body, hRw?) ← match ← rewriteBody body0 with
+      | some (b, h) => pure (b, some h)
+      | none => pure (body0, none)
     let jd ← j.fvarId!.getDecl
     let unitTy := mkConst ``Unit
     let _ := unitTy
@@ -662,6 +782,9 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
       throwError "compile_ofFn: internal error: the kernel depends on a variable{indentExpr irBody}"
     let kernel := mkApp3 (mkConst ``ElemKernel.mk) tyReal S irBody
     let evalAt ← mkAppM ``ElemKernel.evalAt #[kernel, params, views, gid, odims]
+    let pf ← match hRw? with
+      | some h => mkEqTrans (hint pf (← mkEq evalAt body)) (← mkEqSymm h)
+      | none => pure pf
     let pf := hint pf (← mkEq evalAt (mkApp f j))
     let pfAll ← mkLambdaFVars #[j] pf
     return { args, paramVals := st.params.map (·.val), bufVals := st.bufs, kernel, params, ins, evalAtEq := pfAll }

@@ -53,6 +53,42 @@ open NumLean NumLean.Tensor NumLean.KernelLang
 @[noinline] def transposeF (A : Float64^[m, n]) : Float64^[n, m] := Tensor.ofFn fun ij => A[ij.2, ij.1]
 @[noinline] def transposeK (A : Float64^[m, n]) : Float64^[n, m] := Tensor.ofFnK fun ij => A[ij.2, ij.1]
 
+@[inline] def sum (n : Nat) (f : Fin n → Float64) : Float64 := Fin.foldl n (fun s i => s + f i) 0
+
+@[noinline] def sqDistsF (P : Float64^[n, d]) (C : Float64^[k, d]) : Float64^[n, k] :=
+  Tensor.ofFn fun ij => sum d fun l => let r := P[ij.1, l] - C[ij.2, l]; r * r
+@[noinline] def sqDistsK (P : Float64^[n, d]) (C : Float64^[k, d]) : Float64^[n, k] :=
+  Tensor.ofFnK fun ij => sum d fun l => let r := P[ij.1, l] - C[ij.2, l]; r * r
+
+@[inline] def triSize (d : Nat) : Nat := d * (d - 1) / 2
+
+theorem triIdx_lt {d i j : Nat} (hij : i < j) (hj : j < d) :
+    i * (2 * d - i - 1) / 2 + (j - i - 1) < triSize d := by
+  unfold triSize
+  obtain ⟨a, rfl⟩ : ∃ a, d = i + a + 2 := ⟨d - i - 2, by omega⟩
+  obtain ⟨b, rfl⟩ : ∃ b, j = i + 1 + b := ⟨j - i - 1, by omega⟩
+  have h1 : 2 * (i + a + 2) - i - 1 = i + 2 * a + 3 := by omega
+  have h2 : i + 1 + b - i - 1 = b := by omega
+  have h3 : i + a + 2 - 1 = i + a + 1 := by omega
+  rw [h1, h2, h3]
+  have hb : b ≤ a := by omega
+  have key : i * (i + 2 * a + 3) + 2 * b + 2 ≤ (i + a + 2) * (i + a + 1) := by nlinarith
+  generalize i * (i + 2 * a + 3) = P at *
+  generalize (i + a + 2) * (i + a + 1) = Q at *
+  omega
+
+@[inline] def triIdx {d : Nat} (i j : Fin d) (h : i.val < j.val) : Fin (triSize d) :=
+  ⟨i.val * (2 * d - i.val - 1) / 2 + (j.val - i.val - 1), triIdx_lt h j.isLt⟩
+
+@[noinline] def qTimesXF {d : Nat} (qrow : Float64^[d]) (lrow : Float64^[triSize d]) (xc : Float64^[d]) :
+    Float64^[d] :=
+  Tensor.ofFn fun j => qrow[j] * xc[j] + sum j.val fun i =>
+    lrow[triIdx (⟨i.val, Nat.lt_trans i.isLt j.isLt⟩ : Fin d) j i.isLt] * xc[(⟨i.val, Nat.lt_trans i.isLt j.isLt⟩ : Fin d)]
+@[noinline] def qTimesXK {d : Nat} (qrow : Float64^[d]) (lrow : Float64^[triSize d]) (xc : Float64^[d]) :
+    Float64^[d] :=
+  Tensor.ofFnK fun j => qrow[j] * xc[j] + sum j.val fun i =>
+    lrow[triIdx (⟨i.val, Nat.lt_trans i.isLt j.isLt⟩ : Fin d) j i.isLt] * xc[(⟨i.val, Nat.lt_trans i.isLt j.isLt⟩ : Fin d)]
+
 /-! ### Harness -/
 
 @[noinline] def call {α : Type} (p : Unit → α) : IO α := pure (p ())
@@ -126,5 +162,14 @@ def main (args : List String) : IO UInt32 := do
     let i : Fin 2 := 1
     ok := ok && (← row "cell" s!"{b}" reps (fun _ => cellF input hidden cell W i)
       (fun _ => cellK input hidden cell W i))
+  for (n, k, d) in [(1, 1, 1), (10, 5, 3), (1000, 50, 10), (10000, 100, 64)] do
+    let P := mat n d 4
+    let C := mat k d 5
+    ok := ok && (← row "kmeans dists" s!"{n}×{k}, d = {d}" reps (fun _ => sqDistsF P C) (fun _ => sqDistsK P C))
+  for d in [2, 10, 64, 1000] do
+    let q := vec d 6
+    let l : Float64^[triSize d] := vec _ 7
+    let x := vec d 8
+    ok := ok && (← row "gmm qTimesX" s!"d = {d}" reps (fun _ => qTimesXF q l x) (fun _ => qTimesXK q l x))
   IO.println (if ok then "all results agree bit for bit" else "SOME RESULTS DIFFER")
   return if ok then 0 else 1

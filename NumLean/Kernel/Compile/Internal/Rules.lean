@@ -330,6 +330,40 @@ theorem Lemmas.letMut {σ τ : Ty} {v : Expr S Γ σ} {B : Body S (σ :: Γ) τ}
   show B.eval c (v.eval c ρ, ρ) = _
   rw [hv, hb]
 
+/-! #### Folds -/
+
+omit [ROps R] in
+/-- The loop of a fold: from `(init, ρ)`, `k ≤ n` iterations of `acc := g acc i` leave the fold of the first `k`
+indices. -/
+theorem Lemmas.forLoop_foldl {n : Nat} (g : R → Fin n → R) (step : Int → Env R (.real :: Γ) → Env R (.real :: Γ))
+    (hs : ∀ (i : Fin n) (acc : R), step ((i : Nat) : Int) (acc, ρ) = (g acc i, ρ)) (init : R) :
+    ∀ (k : Nat) (hk : k ≤ n),
+      forLoop 0 k step (init, ρ) = (Fin.foldl k (fun acc (i : Fin k) => g acc (Fin.castLE hk i)) init, ρ)
+  | 0, _ => rfl
+  | k + 1, hk => by
+    rw [KernelLang.Lemmas.forLoop_succ, forLoop_foldl g step hs init k (by omega), Fin.foldl_succ_last]
+    have := hs ⟨k, by omega⟩ (Fin.foldl k (fun acc (i : Fin k) => g acc (Fin.castLE (by omega) i)) init)
+    simp only [Int.zero_add] at this ⊢
+    rw [this]
+    rfl
+
+/-- **A fold `Fin.foldl n g init` of scalars**: `let mut acc := init; for i in [0:n] do acc := g acc i`, then the
+rest of the body, with the fold as its innermost local. -/
+theorem Lemmas.foldl {τ : Ty} {n : Nat} {v : Expr S Γ .real} {en : Expr S (.real :: Γ) .int}
+    {G : Expr S (.int :: .real :: Γ) .real} {B : Body S (.real :: Γ) τ} {init : R} {g : R → Fin n → R}
+    {F : R → τ.denote R} (hv : v.eval c ρ = init) (hn : en.eval c (init, ρ) = (n : Int))
+    (hG : ∀ (i : Fin n) (acc : R), G.eval c (((i : Nat) : Int), (acc, ρ)) = g acc i)
+    (hB : ∀ s, B.eval c (s, ρ) = F s) :
+    (Body.letMut v (Body.seq (Stmt.forRange (.litInt 0) en (Stmt.assign (Var.there Var.here) G)) B)).eval c ρ
+      = F (Fin.foldl n g init) := by
+  show B.eval c ((Stmt.forRange (.litInt 0) en (Stmt.assign (Var.there Var.here) G)).eval c (v.eval c ρ, ρ)) = _
+  rw [hv]
+  show B.eval c (forLoop (0 : Int) ((en.eval c (init, ρ)) - 0).toNat
+    (fun i ρ' => ((Stmt.assign (Var.there Var.here) G).eval c (i, ρ')).2) (init, ρ)) = _
+  rw [hn, Int.sub_zero, Int.toNat_natCast,
+    forLoop_foldl g _ (fun i acc => by show (G.eval c _, ρ) = _; rw [hG]) init n (Nat.le_refl n), hB]
+  rfl
+
 end Steps
 
 /-! ### The launch -/

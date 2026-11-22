@@ -83,13 +83,34 @@ Break-even is now about 10–15 elements. What is left of the fixed cost: the st
 (the integer bound and the bounds of the loads; both are known from the typed source and could go), the zero
 fill of the fresh output, the call.
 
+## Phase 2, first part: folds (2026-11-22)
+
+* `let s := Fin.foldl n g init; b` with a scalar accumulator is `let mut acc := init; for i in [0:n] do
+  acc := g acc i` (`Compile.Lemmas.foldl`), in the order of the fold, so the bits are the fold's. The loop variable
+  is an index local (`int`, the position of `i : Fin n`); `n` may depend on the work item (`sum j.val …`).
+* A fold inside an expression is made a `let` of the body first (`findFold?`, the same term up to `zeta`), and a
+  fold behind definitions (`sum n f`) is unfolded to the fold first (`exposeFolds`).
+* `@[kernel_rewrite]`: equations `lhs = rhs` that `compile_ofFn` applies first (`simp only` with them, `let`s
+  kept); the translation is then proved through the equation. This is how a library hands its own loops to the
+  translator (NumLeanAD's `sum`, over `for_all_fast`, needs `sum n f = Fin.foldl n (fun s i => s + f i) 0`).
+* Limits: the body of a loop is one expression (a `let` in it is substituted, so it is computed as often as it is
+  used: `let r := a - b; r * r` computes `a - b` twice, with the same bits); no loop inside a loop.
+
+Measurements (same machine, load ~7, median of 21, ns per element, bit-identical):
+
+| case | size | `ofFn` | `ofFnK` | speed-up |
+|---|---|---:|---:|---:|
+| kmeans distances `Σ_l (P[i,l] − C[j,l])²` | 1000×50, d = 10 | 13.43 | 2.09 | 6.4× |
+| kmeans distances | 10000×100, d = 64 | 122.59 | 13.23 | 9.3× |
+| gmm `qTimesX` | d = 64 | 91.41 | 31.25 | 2.9× |
+| gmm `qTimesX` | d = 1000 | 1386.71 | 479.64 | 2.9× |
+
 ## Next
 
 1. (Partly done.) The rest of the fixed cost: the run-time test (bounds known by typing), the zero fill. For
    tiny launches, a Lean-native lowering of the same IR.
-2. Phase 2: reductions (`sum`, `Fin.foldl`, `∑`) as `forRange` with the order of NumLean's sums; natural
-   arithmetic of `triIdx`; integer buffers (`LookupMap`); targets: gmm `qTimesX`, kmeans `sqDist`, ht
-   `skinStep`/`boneStep`.
+2. Phase 2, rest: loop bodies as statements (their `let`s, nested loops); integer buffers (`LookupMap`) for ht
+   `skinStep`/`boneStep`; the `@[kernel_rewrite]` equation of NumLeanAD's `sum` (in NumLeanAD).
 3. Phase 3: `SmallTensor` values and outputs (`vofFn`, `.arr` outputs); targets: ba, the ht builders.
 4. `tanh` (and the other `ROps` functions) as IR primitives; other leaf index types (`Idx`, `FinHTuple`).
 5. Phase 4: reverse mode of compiled kernels (with NumLeanAD's pattern kernels).
