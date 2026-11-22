@@ -2,8 +2,6 @@ module
 
 public import NumLean.Kernel.Lib.AxpySelfN
 public import NumLean.Kernel.Lib.AxpySelfNLemmas
-public import NumLean.Kernel.Lib.Blas
-public import NumLean.Kernel.Lib.BlasLemmas
 public import NumLean.Kernel.Lib.Copy
 public import NumLean.Kernel.Lib.CopyLemmas
 public import NumLean.Kernel.Lib.Fma
@@ -18,10 +16,8 @@ public import NumLean.Kernel.Lib.GemmRegBLemmas
 public import NumLean.Kernel.Lib.GemmTile
 public import NumLean.Kernel.Lib.GemmTileLemmas
 public import NumLean.Kernel.Lib.GemmTileRun
-public import NumLean.Kernel.Lib.Gemv
 public import NumLean.Kernel.Lib.GemvLanesA
 public import NumLean.Kernel.Lib.GemvLanesALemmas
-public import NumLean.Kernel.Lib.GemvLemmas
 public import NumLean.Kernel.Lib.GemvMat
 public import NumLean.Kernel.Lib.GemvMatLemmas
 public import NumLean.Kernel.Lib.GemvMatSet
@@ -33,17 +29,15 @@ public import NumLean.Kernel.Lib.GerRowsLemmas
 public import NumLean.Kernel.Lib.IVec
 public import NumLean.Kernel.Lib.IVecLemmas
 public import NumLean.Kernel.Lib.Internal.AxpySelfN
-public import NumLean.Kernel.Lib.Internal.Blas
 public import NumLean.Kernel.Lib.Internal.Copy
 public import NumLean.Kernel.Lib.Internal.Gather
 public import NumLean.Kernel.Lib.Internal.GemmBatch
-public import NumLean.Kernel.Lib.Internal.GemmReg
 public import NumLean.Kernel.Lib.Internal.GemmRegB
 public import NumLean.Kernel.Lib.Internal.GemmTile
 public import NumLean.Kernel.Lib.Internal.GemmTileC
 public import NumLean.Kernel.Lib.Internal.GemmTileRun
 public import NumLean.Kernel.Lib.Internal.GemmTiled
-public import NumLean.Kernel.Lib.Internal.Gemv
+public import NumLean.Kernel.Lib.Internal.GemmTiles
 public import NumLean.Kernel.Lib.Internal.GemvLanesA
 public import NumLean.Kernel.Lib.Internal.GemvMat
 public import NumLean.Kernel.Lib.Internal.GemvMatSet
@@ -59,7 +53,6 @@ public import NumLean.Kernel.Lib.Internal.ScalN
 public import NumLean.Kernel.Lib.Internal.ScatterN
 public import NumLean.Kernel.Lib.Internal.ScatterOpN
 public import NumLean.Kernel.Lib.Internal.ScatterRed
-public import NumLean.Kernel.Lib.Internal.Slice
 public import NumLean.Kernel.Lib.Internal.Update
 public import NumLean.Kernel.Lib.Internal.UpdateN
 public import NumLean.Kernel.Lib.LinAlg
@@ -82,8 +75,6 @@ public import NumLean.Kernel.Lib.ScatterOpN
 public import NumLean.Kernel.Lib.ScatterOpNLemmas
 public import NumLean.Kernel.Lib.ScatterRed
 public import NumLean.Kernel.Lib.ScatterRedLemmas
-public import NumLean.Kernel.Lib.Slice
-public import NumLean.Kernel.Lib.SliceLemmas
 public import NumLean.Kernel.Lib.Tanh
 public import NumLean.Kernel.Lib.UInt
 public import NumLean.Kernel.Lib.Update
@@ -97,5 +88,5 @@ public import NumLean.Kernel.Lib.UpdateNLemmas
 Kernel functions with a specification, an implementation in the kernel notation and a proof (`LinAlg`: `matmul`,
 `matvec`, `transpose`, `outer`, `eye`, `det`, `inv`), and primitives (`UInt`: unsigned integers with modular
 arithmetic; `IVec`: small arrays of integers; `Fma`), and kernels with their proofs: the matrix product as a
-work-group program (`Gemm`), the sum and the dot product as a fixed tree (`Reduce`).
+work-group program (`Gemm`), the sum as a fixed tree (`Reduce`).
 -/

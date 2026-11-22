@@ -15,6 +15,6 @@ The theorems about `sumPartialsR` and `sumR` (`Ops/Reduce.lean`), in the namespa
 * `sumR_eq_tensorSum`: **over `ℝ`, `sumR` is NumLean's `tensorSum`**, for layouts of any shape and every number of
   groups `G > 0`.
 
-The entries of the launches `sumPartials` and `dotPartials` (`Lemmas.getElem_sumPartials`,
-`Lemmas.getElem_dotPartials`, `Lemmas.sumPartials_one'`) are in `Lib/ReduceRunLemmas.lean`.
+The entries of the launch `sumPartials` (`Lemmas.getElem_sumPartials`, `Lemmas.sumPartials_one'`) are in
+`Lib/ReduceRunLemmas.lean`.
 -/

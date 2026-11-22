@@ -10,9 +10,9 @@ public meta import Tests.Kernel.Util
 
 The definitions and the theorems are in `NumLean/Kernel/Ops/Gemm.lean` and `GemmLemmas.lean`. What is left here:
 the axioms of the equalities with NumLean's `tensorGemmNew` and `tensorGemm`, and the operations on host tensors
-(the interpreter) with small integers (the arithmetic is exact): `gemmNewR`, and once the dispatch `gemmNew` and the
-register-blocked kernel per batch element `gemmNewLoop`, against NumLean's `tensorGemmNew`, and `gemmR` against
-NumLean's `tensorGemm`, bit for bit. The shapes are small, because the kernels run in the interpreter when the
+(the interpreter) with small integers (the arithmetic is exact): `gemmNewR`, and once the one launch of the
+register-blocked kernel of a batch `gemmNewD` (`Ops/GemmD.lean`), against NumLean's `tensorGemmNew`, and `gemmR`
+against NumLean's `tensorGemm`, bit for bit. The shapes are small, because the kernels run in the interpreter when the
 file is compiled; the device half of the source test is in NumLeanOpenCL's tests.
 -/
 
@@ -46,7 +46,6 @@ def testShapes {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape 
   let Be : Float32^[bn] := Tensor.ofFn fun i => Float32.ofNat ((i.val * 5 + 1) % 11) - 5
   let cn := (bs.prod (is.prod js)).numel
   let Ce : Float32^[cn] := Tensor.ofFn fun i => Float32.ofNat ((i.val * 3 + 2) % 7) - 3
-  let zh : Float32^[cn] := Tensor.ofFn fun _ => 0
   let one (amap : Layout (bs.prod (is.prod ks)) h(an)) (bmap : Layout (bs.prod (ks.prod js)) h(bn))
       (lname : String) : IO Unit := do
     let alpha : Float32 := 2
@@ -60,7 +59,7 @@ def testShapes {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape 
     let amap : Layout (bs.prod (is.prod ks)) h(an) := Layout.colMajor _
     let bmap : Layout (bs.prod (ks.prod js)) h(bn) := Layout.rowMajor _
     let alpha : Float32 := 2
-    let host := gemmR alpha beta Ae amap Be bmap Ce cmap hc zh
+    let host := gemmR alpha beta Ae amap Be bmap Ce cmap hc
     let nl : Float32^[cn] := TensorRingOps.tensorGemm false false alpha beta Ae amap Be bmap Ce cmap hc
     check (mism32 host.data.toArray nl.data.toArray == 0)
       s!"GemmRank: {name}, {lname}: gemmR differs from NumLean's tensorGemm"
@@ -76,25 +75,23 @@ def testShapes {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape 
 #eval testShapes h(2) h(3) h(5) h(4) "2 x (3 x 4) (4 x 5)"
 #eval testShapes h(2, 2) h(2, 3) h(5) h(2, 2) "(2, 2) x ((2, 3) x (2, 2)) ((2, 2) x 5)"
 #eval testShapes h(2) h(4) h(3, 2) h(1, 3) "2 x (4 x (1, 3)) ((1, 3) x (3, 2))"
-/-- The register-blocked kernel on host tensors (a group of `16 x 16` work items is interpreted: one small
-product): the dispatch `gemmNew` without a batch, and the loop over the batch `gemmNewLoop`, against NumLean's
-`tensorGemmNew` on exact data. -/
-def testReg : IO Unit := do
-  let (bs, is, js, ks) := (h(1), h(3), h(5), h(4))
+/-- The register-blocked kernel of a batch on host tensors (the groups of `16 x 16` work items are interpreted:
+small products): `gemmNewD`, without a batch and with a batch of two, against NumLean's `tensorGemmNew` on exact
+data. -/
+def testReg {rb : Rank} (bs : Shape rb) : IO Unit := do
+  let (is, js, ks) := (h(3), h(5), h(4))
   let an := (bs.prod (is.prod ks)).numel
   let bn := (bs.prod (ks.prod js)).numel
   let Ae : Float32^[an] := Tensor.ofFn fun i => Float32.ofNat ((i.val * 7 + 3) % 13) - 6
   let Be : Float32^[bn] := Tensor.ofFn fun i => Float32.ofNat ((i.val * 5 + 1) % 11) - 5
-  let zh : Float32^[(bs.prod (is.prod js)).numel] := Tensor.ofFn fun _ => 0
   let amap : Layout (bs.prod (is.prod ks)) h(an) := Layout.colMajor _
   let bmap : Layout (bs.prod (ks.prod js)) h(bn) := Layout.rowMajor _
   let alpha : Float32 := 2
   let nl : Float32^[_] := TensorRingOps.tensorGemmNew false false alpha Ae amap Be bmap
-  check (mism32 (gemmNew alpha Ae amap Be bmap zh).data.toArray nl.data.toArray == 0)
-    "GemmRank: gemmNew (the register-blocked kernel) differs from NumLean's tensorGemmNew"
-  check (mism32 (gemmNewLoop alpha Ae amap Be bmap zh).data.toArray nl.data.toArray == 0)
-    "GemmRank: gemmNewLoop differs from NumLean's tensorGemmNew"
+  check (mism32 (gemmNewD alpha Ae amap Be bmap).data.toArray nl.data.toArray == 0)
+    "GemmRank: gemmNewD (the register-blocked kernel of a batch) differs from NumLean's tensorGemmNew"
 
-#eval testReg
+#eval testReg h(1)
+#eval testReg h(2)
 
 end NumLean.Tests.KernelLang.GemmRank

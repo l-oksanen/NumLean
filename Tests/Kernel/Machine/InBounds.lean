@@ -4,12 +4,8 @@ public import Tests.Kernel.Machine.Util
 public meta import Tests.Kernel.Machine.Util
 public import NumLean.Kernel.Machine.InBounds
 public meta import NumLean.Kernel.Machine.InBounds
-public import NumLean.Kernel.Lib.Blas
-public meta import NumLean.Kernel.Lib.Blas
 public import NumLean.Kernel.Lib.Gemm
 public meta import NumLean.Kernel.Lib.Gemm
-public import NumLean.Kernel.Lib.Gemv
-public meta import NumLean.Kernel.Lib.Gemv
 public import NumLean.Kernel.Lib.Reduce
 public meta import NumLean.Kernel.Lib.Reduce
 public import NumLean.Kernel.Lib.Update
@@ -26,30 +22,41 @@ public import NumLean.Kernel.Lib.ReduceN
 public meta import NumLean.Kernel.Lib.ReduceN
 public import NumLean.Kernel.Lib.ScatterN
 public meta import NumLean.Kernel.Lib.ScatterN
-public import NumLean.Kernel.Lib.Slice
-public meta import NumLean.Kernel.Lib.Slice
 public import NumLean.Kernel.IR.Axes
 public meta import NumLean.Kernel.IR.Axes
 public import NumLean.Scalar.Float32
 public meta import NumLean.Scalar.Float32
 public import NumLean.Kernel.Run.StoreKernel
 public meta import NumLean.Kernel.Run.StoreKernel
+public import Tests.Kernel.Lib.Examples.Blas
+public meta import Tests.Kernel.Lib.Examples.Blas
+public import Tests.Kernel.Lib.Examples.Gemv
+public meta import Tests.Kernel.Lib.Examples.Gemv
+public import Tests.Kernel.Lib.Examples.Update
+public meta import Tests.Kernel.Lib.Examples.Update
+public import Tests.Kernel.Lib.Examples.Slice
+public meta import Tests.Kernel.Lib.Examples.Slice
+public import Tests.Kernel.Lib.Examples.Reduce
+public meta import Tests.Kernel.Lib.Examples.Reduce
+public import Tests.Kernel.Lib.Examples.Gemm
+public meta import Tests.Kernel.Lib.Examples.Gemm
 
 /-!
-# Loads and stores in bounds: the conditions of the kernels of `Lib/` and the test of a launch
+# Loads and stores in bounds: the conditions of the kernels of `Lib/` and of the examples, and the test of a launch
 
 Checks of `Kernel.boundsWhen` and `Kernel.inBounds` (`NumLean/Kernel/Machine/InBounds.lean`), by evaluation:
 
 * the conditions found for `axpyK`, `gemv`, `gemmBatch` (per-element kernels, through `ElemKernel.toKernel`),
   `axpyS`, `axpyN r` (store kernels, through `StoreKernel.toKernel`), `sumLanes`, `dotLanes`, `sumLanesN r`,
-  `dotLanesN r`, `gemvLanesN r`, `gemmTiled`, `gemmReg` (work-group programs), as text: `p j` is the parameter
+  `dotLanesN r`, `gemvLanesN r`, `gemmTiled`, `gemmReg` (work-group programs; `axpyK`, `gemv`, `axpyS`,
+  `dotLanes` and `gemmReg` are examples of `Tests/Kernel/Lib/Examples/`), as text: `p j` is the parameter
   `j` (which must be non-negative), `size b` the number of elements of the buffer `b`, `osize j` of the output
   `j`, `groups` the number of groups, `gdim k` the extent of the axis `k` of the grid, `gaxis0_r` the number of
   indices along the first of `r` axes (the extent of the first axis for a grid of at most `r` axes), `a*b` a
   product and `⌈a/c⌉` a quotient rounded up of such numbers;
 * for the reductions (`sumLanes`, `dotLanes`, `sumLanesN`, `dotLanesN`, `gemvLanesN`), **the launches that the
-  operations make** (`sumPartials`, `dotPartials`, `Ops.sumPartialsR`, `Ops.dotPartialsR`, `Ops.gemvRows`: the
-  parameters are computed as these definitions compute them), for contiguous, strided and permuted layouts and
+  operations make** (`sumPartials`, `Ops.sumPartialsR`, `Ops.dotPartialsR`, `Ops.gemvRows`: the parameters are
+  computed as these definitions compute them; for `dotLanes`, as the sum of `sumPartials` with products), for contiguous, strided and permuted layouts and
   for numbers of entries that are not multiples of the number of lanes: accepted exactly when in bounds;
 * for each, launches in which the conditions hold and launches in which they fail, compared with a **brute-force
   check through the semantics** (`brute`): every group of the launch is run, and every load that is performed and
@@ -67,6 +74,7 @@ The launches are described by their numbers only (`BufView`s with a size and no 
 namespace NumLean.Tests.KernelLang.MachineInBounds
 
 open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.SBound NumLean.Tests.KernelLang.MachineUtil
+open NumLean.Tests.KernelLang.Examples
 
 /-- An atom as text. -/
 def showAtom : Bound.Atom → String
@@ -415,7 +423,7 @@ def dotL (lg G : Nat) (n P : Int) (sx sy so : Nat) : Bool × Bool :=
   ((dotLanes lg).inBounds (R := Float32) (n, P, ()) (rbuf sx, rbuf sy, ()) [G] [so] [],
     brute (dotLanes lg) (R := Float32) (n, P, ()) (rbuf sx, rbuf sy, ()) [G] [so])
 
-/-- The launches of `dotPartials` (`n` entries, `P = 4 G` lanes) for `n < 20` over `1`, `2`, `3` groups, on buffers
+/-- The launches of `dotLanes 2` as `sumPartials` makes them (`n` entries, `P = 4 G` lanes) for `n < 20` over `1`, `2`, `3` groups, on buffers
 of `n` elements or an element short. -/
 def dotRealAll : List (Bool × Bool) :=
   [1, 2, 3].flatMap fun G => (List.range 20).flatMap fun n => [0, 1].flatMap fun dx => [0, 1].map fun dy =>
@@ -423,7 +431,7 @@ def dotRealAll : List (Bool × Bool) :=
 
 -- 240 launches: exactly the launches in bounds
 #guard dotRealAll.length = 240 && agree dotRealAll && accepted dotRealAll = 69
--- `dotLanes8`, as `dotPartials` launches it
+-- `dotLanes 8`, over `G` groups of `256` lanes
 #guard dotL 8 3 1000 (3 * 256) 1000 1000 3 = (true, true)
 #guard dotL 8 3 1000 (3 * 256) 1000 999 3 = (false, false)
 

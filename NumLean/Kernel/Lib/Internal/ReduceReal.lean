@@ -10,15 +10,15 @@ public import NumLean.Kernel.Scatter.RelationLemmas
 Over `ℝ` the fixed tree of `Lib/Reduce.lean` is the sum of what it adds, whatever its shape:
 
 * `Reduce.Lemmas.tree_eq_sum`: the halving tree over `2 ^ lg` lanes is the sum of the lanes;
-* `laneSum_real`, `laneDot_real`: a lane is the sum of its entries (of its products);
-* `sum_lanes`: **the lanes partition the entries**; hence `sum_laneSum`, `sum_laneDot`: the lane sums of a view
-  add up to the sum of its entries (its dot product with another view);
+* `laneSum_real`: a lane is the sum of its entries;
+* `sum_lanes`: **the lanes partition the entries**; hence `sum_laneSum`: the lane sums of a view add up to the sum
+  of its entries;
 * `sum_groups`: the values the groups store add up to the sum over all lanes;
 * `laneSumF_real`, `sum_laneSumF`: the same for the lanes of a layout (`Lib/ReduceN.lean`): the lane sums add up to
   the sum of the entries at the positions of the layout.
 
-With these, the two launches of `sumT` and `dotT` (`Lib/ReduceRun.lean`) are the sum and the dot product:
-`Tests/Kernel/Lib/ReduceTheorems.lean`.
+With these, the launch of `sumPartials` over one group (`Lib/ReduceRun.lean`) is the sum of its entries
+(`Lemmas.sumPartials_one'`).
 -/
 
 @[expose] public section
@@ -89,17 +89,6 @@ theorem Lemmas.laneSum_real (x : BufView ℝ .real) (n P p : Int) :
   rw [NumLean.KernelLang.Lemmas.forLoop_acc, NumLean.KernelLang.Lemmas.accSum_eq_sum, zero_add]
   simp
 
-/-- **The dot product of a lane** over `ℝ`. -/
-theorem Lemmas.laneDot_real (x y : BufView ℝ .real) (n P p : Int) :
-    laneDot x y n P p
-      = ∑ j ∈ Finset.range (laneCount n P p), x.read (p + (j : Int) * P) * y.read (p + (j : Int) * P) := by
-  unfold laneDot
-  have : (fun (i : Int) (acc : ℝ) => ROps.fma (x.read (p + i * P)) (y.read (p + i * P)) acc)
-      = fun i acc => acc + x.read (p + i * P) * y.read (p + i * P) := by
-    funext i acc; show _ * _ + _ = _; ring
-  rw [this, NumLean.KernelLang.Lemmas.forLoop_acc, NumLean.KernelLang.Lemmas.accSum_eq_sum, zero_add]
-  simp
-
 /-- **The lanes partition the entries**: the sums over the `P` lanes `p, p + P, …` of a function that is zero
 from `n` on add up to its sum over the `n` entries. -/
 theorem Lemmas.sum_lanes (r : Nat → ℝ) (n P : Nat) (hP : 0 < P) (hr : ∀ i, n ≤ i → r i = 0) :
@@ -142,23 +131,6 @@ theorem Lemmas.sum_laneSum (x : BufView ℝ .real) (n P : Nat) (hP : 0 < P) (hsz
     (fun i hi => Lemmas.read_of_le x i (by omega))]
   exact Finset.sum_congr rfl fun i hi =>
     BufView.Lemmas.read_natCast x i (by rw [hsz]; exact Finset.mem_range.mp hi)
-
-/-- **The lane dot products of two views add up to their dot product** (over `ℝ`). -/
-theorem Lemmas.sum_laneDot (x y : BufView ℝ .real) (n P : Nat) (hP : 0 < P) (hx : x.size = n) (hy : y.size = n) :
-    ∑ p ∈ Finset.range P, laneDot x y (n : Int) (P : Int) (p : Int)
-      = ∑ i ∈ Finset.range n, x.get i * y.get i := by
-  have h1 : ∀ p ∈ Finset.range P, laneDot x y (n : Int) (P : Int) (p : Int)
-      = ∑ j ∈ Finset.range ((n + P - 1 - p) / P),
-          x.read ((p + j * P : Nat) : Int) * y.read ((p + j * P : Nat) : Int) := by
-    intro p hp
-    rw [Lemmas.laneDot_real, Lemmas.laneCount_nat n P p (Finset.mem_range.mp hp)]
-    exact Finset.sum_congr rfl fun j _ => by push_cast; rfl
-  rw [Finset.sum_congr rfl h1, Lemmas.sum_lanes (fun i => x.read (i : Int) * y.read (i : Int)) n P hP
-    (fun i hi => by show x.read (i : Int) * y.read (i : Int) = 0; rw [Lemmas.read_of_le x i (by omega)]; ring)]
-  exact Finset.sum_congr rfl fun i hi => by
-    show x.read (i : Int) * y.read (i : Int) = _
-    rw [BufView.Lemmas.read_natCast x i (by rw [hx]; exact Finset.mem_range.mp hi),
-      BufView.Lemmas.read_natCast y i (by rw [hy]; exact Finset.mem_range.mp hi)]
 
 /-- **The partial values of the groups add up to the sum over all lanes** (over `ℝ`): the value a group stores,
 the tree over its lanes, summed over the `G` groups. -/

@@ -4,6 +4,8 @@ public import NumLean
 public meta import NumLean
 public import Tests.Kernel.Util
 public meta import Tests.Kernel.Util
+public import Tests.Kernel.Lib.Examples.Update
+public meta import Tests.Kernel.Lib.Examples.Update
 
 /-!
 # A store kernel of small arrays, in place
@@ -30,6 +32,7 @@ that stores into its input buffer of `real[2]`.
 namespace NumLean.Tests.KernelLang.StoreArr
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang
+open NumLean.Tests.KernelLang.Examples
 
 /-- `y[yo + i ys] := y[yo + i ys] * a + x[i]` on `real[2]`, component by component. Buffers: `y`, then `x`. -/
 def updV : StoreKernelT (.vec 2) where

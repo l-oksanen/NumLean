@@ -2,6 +2,7 @@ module
 
 public import NumLean
 public import Tests.Kernel.Lib.UpdateTheorems
+public import Tests.Kernel.Lib.Examples.Update
 
 /-!
 # The update `y := a x + y` through NumLean's layouts
@@ -27,6 +28,7 @@ source: the proof of `StoreKernel.InPlace` is `Update.Lemmas.axpyS_inPlace`, whi
 namespace NumLean.Tests.KernelLang.Update
 
 open NumLean.KernelLang NumLean NumLean.Tensor
+open NumLean.Tests.KernelLang.Examples
 
 /-- The offset of a flat layout. -/
 def loff {len m : Nat} (f : Layout h(len) h(m)) : Nat := f.offset.toScalar

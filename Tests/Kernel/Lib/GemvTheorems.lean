@@ -2,11 +2,12 @@ module
 
 public import NumLean
 public import Tests.Kernel.Scatter.TableTheorems
-public import NumLean.Kernel.Lib.GemvLemmas
 public import Tests.Kernel.Util
 public meta import NumLean
 public meta import Tests.Kernel.Util
 public meta import Tests.Kernel.Scatter.TableTheorems
+public import Tests.Kernel.Lib.Examples.Gemv
+public meta import Tests.Kernel.Lib.Examples.Gemv
 
 /-!
 # The matrix-vector kernel is the matrix-vector product
@@ -26,6 +27,7 @@ same on device tensors is in NumLeanOpenCL's tests).
 namespace NumLean.Tests.KernelLang.Gemv
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang.PDE NumLean.Tests.KernelLang.Relations
+open NumLean.Tests.KernelLang.Examples
 
 section
 

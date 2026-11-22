@@ -395,7 +395,7 @@ theorem Lemmas.lanes_out_inner (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
     exact Reduce.Lemmas.flatMap_first (fun v => [({ τ := .vec 2, target := .here, idx := gi, val := Fn (tree lg lane lg v) } :
       Write R [Ty.vec 2])]) (2 ^ lg) (Nat.pos_of_ne_zero (by positivity))
 
-/-- **What a group of a lane program stores.** A program of the shape of `sumLanes` and `dotLanes`: a first step
+/-- **What a group of a lane program stores.** A program of the shape of `sumLanes`: a first step
 in which the work item `v` computes its lane value `lane v` and stores it to the shared array, the levels of the
 tree, and a last step in which the first work item stores its sum at `gi` of the output. The group stores one
 value: the sum of the tree of the lane values, `tree lg lane lg 0`; and in every step its stores to the shared

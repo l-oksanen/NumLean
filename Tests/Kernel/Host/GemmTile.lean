@@ -87,13 +87,12 @@ def tileProductR (T : Tally) (X : PrecOps R) (L : Host.TileCodes R) {rb ri rj rk
   let A : R^[an] := vec an (g X 67)
   let B : R^[bn] := vec bn (g X 68)
   let C : R^[cn] := vec cn (g X 69)
-  let zero : R^[cn] := vec cn fun _ => X.ofFloat 0
   let alpha : R := X.ofFloat 0.731
   let one (amap : Layout (bs.prod (is.prod ks)) h(an)) (bmap : Layout (bs.prod (ks.prod js)) h(bn))
       (cmap : Layout (bs.prod (is.prod js)) h(cn)) (hc : cmap.Injective) (lname : String) : IO Unit := do
     for beta in [none, some (X.ofFloat (-0.3))] do
       same X s!"gemmTileR {name} {lname}, beta given: {beta.isSome}" (Host.gemmTileR L alpha beta A amap B bmap C cmap hc)
-        (Ops.gemmR alpha beta A amap B bmap C cmap hc zero)
+        (Ops.gemmR alpha beta A amap B bmap C cmap hc)
       T.launches.modify (· + 1)
   let row {q : Rank} (s : Shape q) : Layout s h(s.numel) := Layout.rowMajor s
   let col {q : Rank} (s : Shape q) : Layout s h(s.numel) := Layout.colMajor s

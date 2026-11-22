@@ -45,12 +45,12 @@ theorem Internal.tensorRingOpsModel_real_eq [inst : TensorRingOps Rs ℝ] [Lawfu
   · funext an xn yn rr rc rows cols alpha x xmap y ymap A amap hamap
     exact gerR_eq_tensorGer alpha x xmap y ymap A amap hamap
   · funext an bn cn rb ri rj rk bs is js ks conjA conjB alpha beta A amap B bmap C cmap hcmap
-    exact (gemmR_eq_tensorGemm alpha beta A amap B bmap C cmap hcmap _).trans
+    exact (gemmR_eq_tensorGemm alpha beta A amap B bmap C cmap hcmap).trans
       (TensorRingOps.tensorGemm_conj_eq hstar conjA conjB alpha beta A amap B bmap C cmap hcmap).symm
   · funext an xn ra rc rows cols conjA alpha A amap x xmap
     exact gemvNewC_eq_tensorGemvNew conjA alpha A amap x xmap _
   · funext an bn rb ri rj rk bs is js ks conjA conjB alpha A amap B bmap
-    exact (gemmNew_eq alpha A amap B bmap _).trans ((gemmNewR_eq_tensorGemmNew alpha A amap B bmap).trans
-      (TensorRingOps.tensorGemmNew_conj_eq hstar conjA conjB alpha A amap B bmap).symm)
+    exact (gemmNewR_eq_tensorGemmNew alpha A amap B bmap).trans
+      (TensorRingOps.tensorGemmNew_conj_eq hstar conjA conjB alpha A amap B bmap).symm
 
 end NumLean.KernelLang.Host

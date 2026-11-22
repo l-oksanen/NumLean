@@ -22,7 +22,7 @@ The theorems about `Host/GemmFast.lean`. The one to use:
   are stated for that fold.
 
 * **`Host.Lemmas.gemmTileR_eq`**: `Host.gemmTileR L alpha beta A amap B bmap C cmap hc
-  = Ops.gemmR alpha beta A amap B bmap C cmap hc zero`, for every `zero` (with `Host.Lemmas.scatter_plain`: into a
+  = Ops.gemmR alpha beta A amap B bmap C cmap hc` (with `Host.Lemmas.scatter_plain`: into a
   plain destination of the size of the product, without `beta`, the result is the product). Over `ℝ` this is
   NumLean's `tensorGemm` (`Ops.Lemmas.gemmR_eq_tensorGemm`), and `Ring.gemmR_error_le` bounds its rounding.
 
@@ -243,16 +243,14 @@ theorem Lemmas.scatter_plain {q : Rank} {shape : Shape q} {cn : Nat} (P : R^[sha
     (Layout.Lemmas.pos_plain cmap h _), Tensor.Lemmas.getElem_reindex]
   rfl
 
-/-- **The product into a destination layout by tiles on the host is `Ops.gemmR`** (whatever the tensor `zero`
-that `Ops.gemmR` computes into): the same tensor for every shape, layout, batch and `beta`, through any instance
-of `KernelOps R`. Over `ℝ` it is NumLean's `tensorGemm` (`Ops.Lemmas.gemmR_eq_tensorGemm`). -/
+/-- **The product into a destination layout by tiles on the host is `Ops.gemmR`**: the same tensor for every
+shape, layout, batch and `beta`, through any instance of `KernelOps R`. Over `ℝ` it is NumLean's `tensorGemm` (`Ops.Lemmas.gemmR_eq_tensorGemm`). -/
 theorem Lemmas.gemmTileR_eq (L : TileCodes R) {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
-    (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective)
-    (zero : R^[(bs.prod (is.prod js)).numel]) :
-    gemmTileR L alpha beta A amap B bmap C cmap hc = KernelLang.Ops.gemmR alpha beta A amap B bmap C cmap hc zero := by
+    (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) :
+    gemmTileR L alpha beta A amap B bmap C cmap hc = KernelLang.Ops.gemmR alpha beta A amap B bmap C cmap hc := by
   unfold gemmTileR KernelLang.Ops.gemmR
-  rw [KernelLang.Ops.Lemmas.gemmNew_eq, ← Lemmas.gemmNewTile_eq L]
+  rw [← Lemmas.gemmNewTile_eq L]
   cases beta with
   | some β => exact Ops.Lemmas.scatterOpt_eq L.lib (some β) _ C cmap hc
   | none =>

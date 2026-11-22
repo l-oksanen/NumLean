@@ -5,26 +5,32 @@ public import NumLean.Kernel.Lib.Gemm
 /-!
 # The register-blocked matrix product of a batch, with `alpha` in the kernel
 
-`gemmRegB wy wx gm gn kv v al` is `gemmReg wy wx gm gn kv v` (`Lib/Gemm.lean`) with three changes, for a launch
-that is the whole of `tensorGemmNew` on a device:
+`gemmRegB wy wx gm gn kv v al`: **the register-blocked product** of a batch, the launch that is the whole of
+`tensorGemmNew` on a device. A work-group of `wy x wx` work items computes a `bm x bn` tile of a product `C = A B`;
+every work item owns `tm x tn` entries, kept in a private matrix, in `gm x gn` contiguous groups of `v` rows and `v`
+columns (`tm = gm v`, `tn = gn v`, `bm = wy tm`, `bn = wx tn`), and the group stages `bk = kv v` values of `k` of
+the tiles of `A` and `B` in shared memory. The sizes are given by their factors, so that every division is exact
+for every choice of them; the tiles are loaded in vectors of `v`, a work item loading `⌈vectors / group size⌉` of
+them and skipping those beyond the tile. Every entry is the fold over `k` in order, every term added by one fused
+multiply-add (`fma`, `Lib/Fma.lean`). Besides:
 
 * **a batch of products in one launch**: the buffers hold the matrices of the batch elements one after the other
   (`A`: `I x K` each, `B`: `K x J`, `C`: `I x J`), and the rows of groups of the launch are those of the batch
   elements one after the other, `GY` rows of groups each: the group in the row `gy` works on the batch element
   `gy / GY`, on its row of groups `gy % GY`. One product is a launch of `GY` rows of groups;
-* **`alpha` in the kernel**: the entry stored is `alpha * acc`, the value of `gemmReg` scaled by `scalAll alpha`
-  afterwards, bit for bit;
+* **`alpha` in the kernel**: the entry stored is `alpha * acc`, one product after the fold;
 * **aligned loads** (`al = true`): the vector of `v` consecutive entries of a row of `A` (of `B`) is one vector
-  load when it is inside the matrix, and zero otherwise, with no element-by-element path. That is the
-  value of `gemmReg` when `K` and `J` are multiples of `v` (then a vector starts at a multiple of `v` and is inside
-  the matrix entirely or not at all), and the launch is only made then (`Ops.gemmNewD`). The element-by-element
+  load when it is inside the matrix, and zero otherwise, with no element-by-element path. That is the value of the
+  loads of `al = false` when `K` and `J` are multiples of `v` (then a vector starts at a multiple of `v` and is
+  inside the matrix entirely or not at all), and the launch is only made then (`Ops.gemmNewD`). The element-by-element
   path of the loads costs a third of the speed of the product on the RTX 5070 Ti even where it is never taken (it
   is code, registers and branches the device compiler cannot drop: 20.2 against 28.3 TFLOP/s at `4096³` in
   `Float32`). The test of the vector is the one of `al = false` (`k0 + (v - 1) < K`), which NumLean's analysis of
   the bounds of a launch (`Kernel.launchInBounds`) uses to run the copy of the code without bounds tests; a test of
   the first entry only, equivalent for `K` a multiple of `v`, leaves that analysis without the bound of the vector,
   and the launch runs the copy with bounds tests (`5870` against `4923` µs at `4096³`). The flag is written with literals (`↑(a1) == 1`), which the code generator decides: the text of
-  `al = true` has no element-by-element path, and the text of `al = false` is that of `gemmReg`.
+  `al = true` has no element-by-element path, and the text of `al = false` loads a vector that is not whole inside
+  the matrix element by element.
 
 Parameters: `I`, `J`, `K`, `GY`, `alpha`. Buffers: `A`, `B`. Output: `C`.
 
@@ -40,9 +46,11 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-/-- **The register-blocked product of a batch, `alpha` in the kernel**: `gemmReg wy wx gm gn kv v` for the batch
-elements one after the other (`GY` rows of groups each), every entry stored as `alpha` times its fold; with
-`al = true` the loads of the tiles are vector loads only (for `K` and `J` multiples of `v`). -/
+/-- **The register-blocked product of a batch, `alpha` in the kernel**: work-groups of `wy x wx` work items,
+`gm x gn` groups of `v x v` entries per work item, `kv` vectors of `k` per tile, for the batch elements one after
+the other (`GY` rows of groups each), every entry stored as `alpha` times its fold; with `al = true` the loads of
+the tiles are vector loads only (for `K` and `J` multiples of `v`). Launch it over a grid of
+`NB GY x ⌈J / bn⌉` groups. -/
 def gemmRegB (wy wx gm gn kv : Nat) (v : Nat := 1) (al : Bool := false) : Kernel :=
   let tm := gm * v
   let tn := gn * v

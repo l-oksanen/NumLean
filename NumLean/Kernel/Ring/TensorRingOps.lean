@@ -37,7 +37,7 @@ It is a **definition, not an instance**: the library has the generic instance
 | `tensorGer` | `gerDE`: for a matrix one launch in place with a work item per entry (`gerS`), the vectors read through their layouts; the tensor of `gerR` (`Ops.Lemmas.gerDE_eq`) |
 | `tensorGemm` | `gemmD`: the fresh product by one launch (`gemmNewD`), then one launch into `C` through its layout; the tensor of `gemmR` (`Ops.Lemmas.gemmD_eq`) |
 | `tensorGemvNew` | `gemvNewD`: one launch into a fresh output, `A` and `x` read through their layouts, `alpha` in the kernel; the tensor of `gemvNewR` (`Ops.Lemmas.gemvNewD_eq`) |
-| `tensorGemmNew` | `gemmNewD`: one launch of `gemmRegB` into a fresh output for any batch, plain row-major operands read as they are (else gathered), `alpha` in the kernel, the tile by the size and by `wide`; the tensor of `gemmNew` (`Ops.Lemmas.gemmNewD_eq`) |
+| `tensorGemmNew` | `gemmNewD`: one launch of `gemmRegB` into a fresh output for any batch, plain row-major operands read as they are (else gathered), `alpha` in the kernel, the tile by the size and by `wide`; the tensor of `gemmNewR` (`Ops.Lemmas.gemmNewD_eq`) |
 
 No method falls back to the generic implementation. The arguments of the class that `Ops/` does not take:
 
@@ -45,8 +45,8 @@ No method falls back to the generic implementation. The arguments of the class t
   the generic ones at every value of the flags; the rounding laws of a real scalar are stated without `star`);
 * **`beta : Option R`** is the argument of `gemvR` and `gemmR`: `none` overwrites the destination without reading
   it, `some β` stores the fused `β * c + product`;
-* **the batch axes of `tensorGemm` and `tensorGemmNew`** are those of `gemmR` and `gemmNew`: the batched kernel,
-  or the register-blocked kernel for one matrix and for every element of a batch of large matrices;
+* **the batch axes of `tensorGemm` and `tensorGemmNew`** are those of `gemmR` and `gemmNewR`: one launch of the
+  batched register-blocked kernel `gemmRegB` covers every batch element (`gemmNewD`);
 * **the zero tensors** the reductions and the products store into are made here (`zeros`).
 
 The kernels fuse (`a * x + y` is one `fma`) and reorder sums (lanes and a halving tree), so on floats the methods

@@ -60,16 +60,16 @@ theorem lawfulRoundingTensorRingOpsW (wide : Bool) (h0 : AddZeroExact R) :
       rw [← Ops.Lemmas.gemvD_eq alpha beta A amap x xmap y ymap hymap (zeros _)] at h1
       exact h1
     tensorGemm_error_le := fun _ _ alpha beta A amap B bmap C cmap hcmap b i j => by
-      have h1 := gemmR_error_le alpha beta A amap B bmap C cmap hcmap (zeros _) b i j
-      rw [← Ops.Lemmas.gemmD_eq alpha beta A amap B bmap C cmap hcmap (zeros _) wide] at h1
+      have h1 := gemmR_error_le alpha beta A amap B bmap C cmap hcmap b i j
+      rw [← Ops.Lemmas.gemmD_eq alpha beta A amap B bmap C cmap hcmap wide] at h1
       exact h1
     tensorGemvNew_error_le := fun _ alpha A amap x xmap i => by
       have h1 := gemvNewR_error_le h0 alpha A amap x xmap (zeros _) i
       rw [← Ops.Lemmas.gemvNewD_eq alpha A amap x xmap (zeros _)] at h1
       exact h1
     tensorGemmNew_error_le := fun _ _ alpha A amap B bmap b i j => by
-      have h1 := gemmNew_error_le alpha A amap B bmap (zeros _) b i j
-      rw [← Ops.Lemmas.gemmNewD_eq alpha A amap B bmap (zeros _) wide] at h1
+      have h1 := gemmNewR_error_le alpha A amap B bmap b i j
+      rw [← Ops.Lemmas.gemmNewD_eq alpha A amap B bmap wide] at h1
       exact h1 }
 
 /-- **The rounding laws of the structure of the kernels** (the tiles for 4 bytes). -/

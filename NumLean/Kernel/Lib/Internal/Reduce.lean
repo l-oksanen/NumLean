@@ -7,9 +7,9 @@ public import NumLean.Kernel.IR.KFunLemmas
 /-!
 # The reductions compute the fixed tree of the lane sums, in every model
 
-`Reduce.Lemmas.evalGroup_sum`, `evalGroup_dot`: **what a group of `sumLanes` and of `dotLanes` stores**, in every
-model: one value, at the index of the group: `Reduce.tree` over the lane sums (`Reduce.laneSum`, `laneDot`) of its
-lanes. Both follow from `lanes_out` (a program of this shape, for any lane value).
+`Reduce.Lemmas.evalGroup_sum`: **what a group of `sumLanes` stores**, in every model: one value, at the index of
+the group: `Reduce.tree` over the lane sums (`Reduce.laneSum`) of its lanes. It follows from `lanes_out` (a program
+of this shape, for any lane value), from which the kernels of `Lib/ReduceN.lean` are proved too.
 
 `Reduce.Lemmas.levels_inv`: **the halving tree in shared memory computes `Reduce.tree`**. From a state in which
 the work item `v` holds the value `f v` and the shared array holds these values, after the levels the work item
@@ -450,7 +450,7 @@ theorem Lemmas.lanes_out_inner (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
     exact Lemmas.flatMap_first (fun v => [({ τ := .real, target := .here, idx := gi, val := tree lg lane lg v } :
       Write R [Ty.real])]) (2 ^ lg) (Nat.pos_of_ne_zero (by positivity))
 
-/-- **What a group of a lane program stores.** A program of the shape of `sumLanes` and `dotLanes`: a first step
+/-- **What a group of a lane program stores.** A program of the shape of `sumLanes`: a first step
 in which the work item `v` computes its lane value `lane v` and stores it to the shared array, the levels of the
 tree, and a last step in which the first work item stores its sum at `gi` of the output. The group stores one
 value: the sum of the tree of the lane values, `tree lg lane lg 0`; and in every step its stores to the shared
@@ -576,106 +576,6 @@ theorem Lemmas.sum_independent (lg : Nat) (n P : Int) (x : BufView R .real) (G m
     (sumLanes lg).Independent (R := R) (n, (P, ())) (x, ()) [G] m := by
   refine ⟨fun g _ => (Lemmas.sum_group lg n P x G g).1, ?_⟩
   rw [Lemmas.outStores_sum]
-  refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => (g : Int)) _ fun g s g' s' _ hs _ hs' _ he => ?_
-  exact ⟨by exact_mod_cast he, by omega⟩
-
-/-! ### `dotLanes` -/
-
-theorem Lemmas.dot_step0_eval (lg : Nat) (gdims : List Nat) (n P : Int) (x y : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real])
-    (lid : Nat) (a : R) (p : Int) (v : Nat) :
-    (dotLanes.step0 lg).eval (wctx (R := R) gdims
-        (S := { params := [.int, .int], bufs := [.real, .real], outs := [.real] })
-        (n, (P, ())) (x, (y, ())) g () sh lid) (a, p, (v : Int), ())
-      = (laneDot x y n P ((g : Int) * 2 ^ lg + v), (g : Int) * 2 ^ lg + v, (v : Int), ()) := by
-  simp only [dotLanes.step0, Stmt.eval, Expr.eval, Env.get, Env.set, IBin.eval, Expr.loadN, wctx,
-    Bufs.get, Bufs.append, Env.append, Prim.Lemmas.eval_call, EArgs.eval, Lib.fma, Lemmas.axisIndex_one]
-  have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
-    (fun (ρ : Int × Int × Unit) i (acc : R) => ROps.fma (x.read (ρ.1 + i * P)) (y.read (ρ.1 + i * P)) acc)
-    (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
-  rw [Int.sub_zero] at key ⊢
-  exact key
-
-theorem Lemmas.dot_step0_writes (lg : Nat) (gdims : List Nat) (n P : Int) (x y : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real])
-    (lid : Nat) (a : R) (p : Int) (v : Nat) :
-    (dotLanes.step0 lg).writes (wctx (R := R) gdims
-        (S := { params := [.int, .int], bufs := [.real, .real], outs := [.real] })
-        (n, (P, ())) (x, (y, ())) g () sh lid) (a, p, (v : Int), ())
-      = [bufWrite (v : Int) (laneDot x y n P ((g : Int) * 2 ^ lg + v))] := by
-  simp only [dotLanes.step0, Stmt.writes, Stmt.eval, Expr.eval, Env.get, Env.set, IBin.eval, Expr.loadN, wctx,
-    Bufs.get, Bufs.append, Env.append, Prim.Lemmas.eval_call, EArgs.eval, Lib.fma, Lemmas.axisIndex_one]
-  have k1 := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
-    (fun (ρ : Int × Int × Unit) i (acc : R) => ROps.fma (x.read (ρ.1 + i * P)) (y.read (ρ.1 + i * P)) acc)
-    (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
-  have k2 := NumLean.KernelLang.Lemmas.forLoop_writes_nil
-    (γ := Write R (wsig { params := [.int, .int], bufs := [.real, .real], outs := [.real] } [Ty.real] 0).outs) 0
-    ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
-    (fun i (ρ : R × Int × Int × Unit) => (ROps.fma (x.read (ρ.2.1 + i * P)) (y.read (ρ.2.1 + i * P)) ρ.1, ρ.2))
-    (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
-  rw [Int.sub_zero] at k1 k2
-  simp only [List.nil_append, Int.sub_zero]
-  refine (congrArg (· ++ _) (congrArg Prod.snd k2)).trans ?_
-  refine (congrArg (fun L : R × Int × Int × Unit =>
-    [({ τ := .real, target := .here, idx := L.2.2.1, val := L.1 } : Write R ([Ty.real] ++ [Ty.real]))]) k1).trans ?_
-  rfl
-
-theorem Lemmas.dot_step1_writes (lg : Nat) (gdims : List Nat) (n P : Int) (x y : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real])
-    (lid : Nat) (a : R) (p : Int) (v : Nat) :
-    (dotLanes.step1 lg).writes (wctx (R := R) gdims
-        (S := { params := [.int, .int], bufs := [.real, .real], outs := [.real] })
-        (n, (P, ())) (x, (y, ())) g () sh lid) (a, p, (v : Int), ())
-      = if v < 1 then [outWrite (g : Int) a] else [] := by
-  simp only [dotLanes.step1, Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, wctx, Env.append, Lemmas.axisIndex_one]
-  by_cases h : v < 1
-  · have h' : ((v : Int) < 1) := by exact_mod_cast h
-    simp only [h', h, decide_true, Bool.cond_true, ite_true]; rfl
-  · have h' : ¬((v : Int) < 1) := by exact_mod_cast h
-    simp only [h', h, decide_false, Bool.cond_false, ite_false]
-
-/-- **A group of `dotLanes`**: in every step its stores to the shared array go to different locations, and it stores
-one value to the output, at the index of the group: the sum of the halving tree over the lane values of its
-`2 ^ lg` lanes. In every model. -/
-theorem Lemmas.dot_group (lg : Nat) (n P : Int) (x y : BufView R .real) (G g : Nat) :
-    (dotLanes lg).body.RaceFree (R := R) (dotLanes lg).lsize [G] (n, (P, ()))
-      (x, (y, ())) g () (dotLanes lg).initState ∧
-    (dotLanes lg).evalGroup (R := R) (n, (P, ())) (x, (y, ())) [G] g
-      = [{ τ := .real, target := .here, idx := (g : Int),
-           val := tree lg (fun v => laneDot x y n P ((g : Int) * 2 ^ lg + (v : Int))) lg 0 }] := by
-  unfold Kernel.evalGroup
-  rw [dotLanes.body_eq']
-  refine Lemmas.lanes_out lg (ps := [.int, .int]) [G] (bs := [.real, .real]) (n, (P, ())) (x, (y, ())) g
-    (dotLanes.step0 lg) (dotLanes.step1 lg) _ (fun v => (g : Int) * 2 ^ lg + (v : Int)) (g : Int)
-    (fun sh v a p _ => Lemmas.dot_step0_eval lg [G] n P x y g sh v a p v)
-    (fun sh v a p _ => Lemmas.dot_step0_writes lg [G] n P x y g sh v a p v)
-    (fun sh v a p _ => Lemmas.dot_step1_writes lg [G] n P x y g sh v a p v) _ rfl (fun v h => ?_) rfl
-  show (Vector.ofFn fun lid : Fin (2 ^ lg) => axisEnvFrom (R := R) [2 ^ lg] lid.val 1 0)[v] = _
-  rw [Vector.getElem_ofFn]
-  show ((((v / 1) % 2 ^ lg : Nat) : Int), ()) = _
-  rw [Nat.div_one, Nat.mod_eq_of_lt h]
-
-/-- **What a group of `dotLanes` stores**, in every model. -/
-theorem Lemmas.evalGroup_dot (lg : Nat) (n P : Int) (x y : BufView R .real) (G g : Nat) :
-    (dotLanes lg).evalGroup (R := R) (n, (P, ())) (x, (y, ())) [G] g
-      = [{ τ := .real, target := .here, idx := (g : Int),
-           val := tree lg (fun v => laneDot x y n P ((g : Int) * 2 ^ lg + (v : Int))) lg 0 }] :=
-  (Lemmas.dot_group lg n P x y G g).2
-
-/-- The stores of a launch of `dotLanes` to the output: for every group, its sum at its index. -/
-theorem Lemmas.outStores_dot (lg : Nat) (n P : Int) (x y : BufView R .real) (G : Nat) :
-    (dotLanes lg).outStores (R := R) (n, (P, ())) (x, (y, ())) [G] 0
-      = (List.range G).flatMap fun g : Nat => (List.range 1).map fun _ =>
-          ((g : Int), tree lg (fun v => laneDot x y n P ((g : Int) * 2 ^ lg + (v : Int))) lg 0) := by
-  unfold Kernel.outStores Kernel.stores
-  rw [List.flatMap_assoc]
-  refine List.flatMap_congr fun g _ => ?_
-  rw [Lemmas.evalGroup_dot]
-  rfl
-
-/-- **The launch of `dotLanes` is independent**, for every input, grid of groups and output size: `Kernel.run` can
-be called. -/
-theorem Lemmas.dot_independent (lg : Nat) (n P : Int) (x y : BufView R .real) (G m : Nat) :
-    (dotLanes lg).Independent (R := R) (n, (P, ())) (x, (y, ())) [G] m := by
-  refine ⟨fun g _ => (Lemmas.dot_group lg n P x y G g).1, ?_⟩
-  rw [Lemmas.outStores_dot]
   refine Stores.Lemmas.independent_of_inj G (fun _ => 1) (fun g _ => (g : Int)) _ fun g s g' s' _ hs _ hs' _ he => ?_
   exact ⟨by exact_mod_cast he, by omega⟩
 

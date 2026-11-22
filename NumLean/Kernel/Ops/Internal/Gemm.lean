@@ -1,8 +1,8 @@
 module
 
 public import NumLean.Kernel.Lib.GatherLemmas
+public import NumLean.Kernel.Lib.Gemm
 public import NumLean.Kernel.Lib.GemmBatchLemmas
-public import NumLean.Kernel.Lib.SliceLemmas
 public import NumLean.Kernel.Ops.Gemm
 public import NumLean.Kernel.Ops.ScatterLemmas
 public import NumLean.Kernel.Run.BuffersLemmas
@@ -24,10 +24,7 @@ the ones to use.
 * `fmaSum_real`, `fmaSum_congr`, `entry_eq_fmaSum`: the fused fold (over `ℝ` the sum of the products; it depends on
   its terms below the count only; the entry of `Gemm.entry` is one);
 * `gemmNewR_eq_tensorGemmNew`: over `ℝ`, `gemmNewR` is NumLean's `tensorGemmNew`;
-* `getElem_scalAll`, `lt_grid`,
-  `read_sliceT`, `getElem_gemmPart`, `foldl_placeT`: the launches of the register-blocked product;
-* `gemmNewFast_eq`, `gemmNewLoop_eq`, `gemmNew_eq`: the register-blocked products give the tensor of `gemmNewR`,
-  in every model;
+* `getElem_scalAll`, `lt_grid`: the scaling in place, and the grid of `⌈n / b⌉` tiles of `b` covers `n`;
 * `gemmR_eq_tensorGemm`: over `ℝ`, `gemmR` is NumLean's `tensorGemm`.
 -/
 
@@ -129,7 +126,7 @@ theorem gemmNewR_eq_tensorGemmNew {Rs : Type} {Rt : {r : Rank} → Shape r → T
   rw [pa, pb, Layout.Lemmas.read_gather, Layout.Lemmas.read_gather]
   simp [starIf]
 
-/-! ### One matrix: the register-blocked product computes the same entries -/
+/-! ### The launches and the fused fold -/
 
 section
 
@@ -166,41 +163,6 @@ theorem entry_eq_fmaSum (A B : BufView R .real) (J K i j : Nat) : ∀ n : Nat,
     show ROps.fma _ _ (Gemm.entry A B J K i j n) = ROps.fma _ _ _
     rw [entry_eq_fmaSum A B J K i j n]
 
-/-- **Without a batch the register-blocked product is the batched product, entry by entry, in every model**: both
-are `alpha` times the same fused fold over `k`. -/
-theorem gemmNewFast_eq {an bn : Nat} (hb : bs.numel = 1) (alpha : R) (A : R^[an])
-    (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
-    (zero : R^[(bs.prod (is.prod js)).numel]) :
-    gemmNewFast alpha A amap B bmap zero = gemmNewR alpha A amap B bmap := by
-  refine Tensor.Lemmas.ext fun g => ?_
-  have hN : (bs.prod (is.prod js)).numel = is.numel * js.numel := by
-    show bs.numel * (is.numel * js.numel) = _
-    rw [hb, Nat.one_mul]
-  have hg : g.val < is.numel * js.numel := hN ▸ g.isLt
-  have hJ : 0 < js.numel := Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.mul_zero] at hg; omega
-  have hi : g.val / js.numel < is.numel := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hg)
-  have hj : g.val % js.numel < js.numel := Nat.mod_lt _ hJ
-  have hpos : g.val / js.numel * js.numel + g.val % js.numel = g.val := Nat.div_add_mod' g.val js.numel
-  unfold gemmNewFast
-  rw [getElem_scalAll alpha _ g, getElem_gemmNewR]
-  congr 1
-  have hstore := Gemm.Lemmas.reg_store_mem 16 16 2 2 4 4 (by decide) (by decide) is.numel js.numel ks.numel
-    ((is.numel + 128 - 1) / 128) ((js.numel + 128 - 1) / 128)
-    (AnyBuf.ofTensor (Layout.gather A amap)).view (AnyBuf.ofTensor (Layout.gather B bmap)).view
-    (g.val / js.numel) (g.val % js.numel) hi hj
-    (lt_grid (by decide) hi) (lt_grid (by decide) hj)
-  rw [hpos] at hstore
-  have key := Kernel.Lemmas.getElem_run_of_store gemmRegStd
-    ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), ())))
-    (AnyBuf.ofTensor (Layout.gather A amap), (AnyBuf.ofTensor (Layout.gather B bmap), ()))
-    [(is.numel + 128 - 1) / 128, (js.numel + 128 - 1) / 128] zero
-    (Gemm.Lemmas.reg_independent 16 16 2 2 4 4 (by decide) (by decide) _ _ _ _ _ _ _ _) g.val _ g.isLt hstore
-  rw [key, entry_eq_fmaSum]
-  have d1 : g.val / (is.numel * js.numel) = 0 := Nat.div_eq_of_lt hg
-  have d2 : g.val / js.numel % is.numel = g.val / js.numel := Nat.mod_eq_of_lt hi
-  rw [d1, d2]
-  simp
-
 omit [KernelOps R] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] in
 /-- The fused sum depends on its terms below the count only. -/
 theorem fmaSum_congr {f g f' g' : Nat → R} : ∀ (n : Nat), (∀ k, k < n → f k = f' k ∧ g k = g' k) →
@@ -209,105 +171,6 @@ theorem fmaSum_congr {f g f' g' : Nat → R} : ∀ (n : Nat), (∀ k, k < n → 
   | n + 1, h => by
     show ROps.fma (f n) (g n) (Update.fmaSum f g n) = ROps.fma (f' n) (g' n) (Update.fmaSum f' g' n)
     rw [(h n (by omega)).1, (h n (by omega)).2, fmaSum_congr n fun k hk => h k (by omega)]
-
-/-- A slice read inside it: the tensor read at the offset plus the position. -/
-theorem read_sliceT {n : Nat} (off len : Nat) (x : R^[n]) (t : Nat) (ht : t < len) :
-    (AnyBuf.ofTensor (sliceT off len x)).view.read ((t : Nat) : Int)
-      = (AnyBuf.ofTensor x).view.read (((off + t : Nat)) : Int) := by
-  rw [AnyBuf.Lemmas.read_ofTensor _ ⟨t, ht⟩, KernelLang.Lemmas.getElem_sliceT]
-
-/-- **The entries of the product of one batch element, in every model**: the fused fold over `k` of the entries of
-the gathered operands of that batch element. -/
-theorem getElem_gemmPart {na nb : Nat} (I J K : Nat) (GA : R^[na]) (GB : R^[nb]) (b : Nat) (zeroB : R^[I * J])
-    (r : Fin (I * J)) :
-    (gemmPart I J K GA GB b zeroB)[r]
-      = Update.fmaSum
-          (fun k => (AnyBuf.ofTensor GA).view.read (((b * (I * K) + r.val / J * K + k : Nat)) : Int))
-          (fun k => (AnyBuf.ofTensor GB).view.read (((b * (K * J) + k * J + r.val % J : Nat)) : Int)) K := by
-  have hr : r.val < J * I := Nat.lt_of_lt_of_eq r.isLt (Nat.mul_comm I J)
-  have hJ : 0 < J := by
-    have h2 : ∃ rv : Nat, rv < J * I := ⟨r.val, hr⟩
-    obtain ⟨rv, h2⟩ := h2
-    exact Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.zero_mul] at h2; omega
-  have hi : r.val / J < I := Nat.div_lt_of_lt_mul hr
-  have hj : r.val % J < J := Nat.mod_lt _ hJ
-  have hpos : r.val / J * J + r.val % J = r.val := Nat.div_add_mod' r.val J
-  have hstore := Gemm.Lemmas.reg_store_mem 16 16 2 2 4 4 (by decide) (by decide) I J K
-    ((I + 128 - 1) / 128) ((J + 128 - 1) / 128)
-    (AnyBuf.ofTensor (sliceT (b * (I * K)) (I * K) GA)).view (AnyBuf.ofTensor (sliceT (b * (K * J)) (K * J) GB)).view
-    (r.val / J) (r.val % J) hi hj (lt_grid (by decide) hi) (lt_grid (by decide) hj)
-  rw [hpos] at hstore
-  have key := Kernel.Lemmas.getElem_run_of_store gemmRegStd ((I : Int), ((J : Int), ((K : Int), ())))
-    (AnyBuf.ofTensor (sliceT (b * (I * K)) (I * K) GA), (AnyBuf.ofTensor (sliceT (b * (K * J)) (K * J) GB), ()))
-    [(I + 128 - 1) / 128, (J + 128 - 1) / 128] zeroB
-    (Gemm.Lemmas.reg_independent 16 16 2 2 4 4 (by decide) (by decide) _ _ _ _ _ _ _ _) r.val _ r.isLt hstore
-  unfold gemmPart
-  rw [key, entry_eq_fmaSum]
-  refine fmaSum_congr K fun k hk => ⟨?_, ?_⟩
-  · have hlt : r.val / J * K + k < I * K := by
-      calc r.val / J * K + k < r.val / J * K + K := by omega
-        _ = (r.val / J + 1) * K := by ring
-        _ ≤ I * K := Nat.mul_le_mul_right _ hi
-    rw [read_sliceT _ _ GA _ hlt, Nat.add_assoc]
-  · have hlt : k * J + r.val % J < K * J := by
-      calc k * J + r.val % J < k * J + J := by omega
-        _ = (k + 1) * J := by ring
-        _ ≤ K * J := Nat.mul_le_mul_right _ hk
-    rw [read_sliceT _ _ GB _ hlt, Nat.add_assoc]
-
-/-- **Parts put one after the other**: after the parts `0, …, n - 1` (of `M` entries each) are put at their
-places, an entry below `n M` is the entry of its part, and the others are those of the tensor. -/
-theorem foldl_placeT {M N : Nat} (Q : Nat → R^[M]) (P0 : R^[N]) : ∀ (n : Nat) (g : Fin N),
-    ((List.range n).foldl (fun (P : R^[N]) b => placeT (b * M) (Q b) P) P0)[g]
-      = if h : g.val < n * M then
-          (Q (g.val / M))[(⟨g.val % M, Nat.mod_lt _ (Nat.pos_of_ne_zero fun h0 => by rw [h0] at h; omega)⟩ : Fin M)]
-        else P0[g]
-  | 0, g => by simp
-  | n + 1, g => by
-    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, KernelLang.Lemmas.getElem_placeT,
-      foldl_placeT Q P0 n g]
-    by_cases h1 : n * M ≤ g.val ∧ g.val < n * M + M
-    · have h2 : g.val < (n + 1) * M := by rw [Nat.add_mul, Nat.one_mul]; exact h1.2
-      have hM : 0 < M := by omega
-      have hq : g.val / M = n := Nat.div_eq_of_lt_le h1.1 h2
-      have hr : g.val % M = g.val - n * M := by
-        have := Nat.div_add_mod g.val M
-        rw [hq, Nat.mul_comm] at this
-        omega
-      rw [dite_eq_left h1, dite_eq_left h2]
-      simp only [hq, hr]
-    · rw [dite_eq_right h1]
-      by_cases h3 : g.val < n * M
-      · have h2 : g.val < (n + 1) * M := by rw [Nat.add_mul, Nat.one_mul]; omega
-        rw [dite_eq_left h3, dite_eq_left h2]
-      · have h2 : ¬ g.val < (n + 1) * M := by rw [Nat.add_mul, Nat.one_mul]; omega
-        rw [dite_eq_right h3, dite_eq_right h2]
-
-/-- **The batched product by the register-blocked kernel is the batched product, entry by entry, in every
-model.** -/
-theorem gemmNewLoop_eq {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (zero : R^[(bs.prod (is.prod js)).numel]) :
-    gemmNewLoop alpha A amap B bmap zero = gemmNewR alpha A amap B bmap := by
-  refine Tensor.Lemmas.ext fun g => ?_
-  have hN : g.val < bs.numel * (is.numel * js.numel) := g.isLt
-  unfold gemmNewLoop
-  simp only []
-  rw [getElem_scalAll, getElem_gemmNewR, foldl_placeT, dite_eq_left hN, getElem_gemmPart]
-  congr 1
-  refine fmaSum_congr _ fun k _ => ⟨?_, ?_⟩
-  · rw [Nat.mod_mul_left_div_self]
-  · rw [Nat.mod_mul_left_mod]
-
-/-- **`gemmNew` is `gemmNewR`, in every model**: whichever of the three products it runs. -/
-theorem gemmNew_eq {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (zero : R^[(bs.prod (is.prod js)).numel]) :
-    gemmNew alpha A amap B bmap zero = gemmNewR alpha A amap B bmap := by
-  unfold gemmNew
-  split
-  · exact gemmNewFast_eq ‹_› alpha A amap B bmap zero
-  · split
-    · exact gemmNewLoop_eq alpha A amap B bmap zero
-    · rfl
 
 end
 
@@ -321,15 +184,13 @@ theorem gemmR_eq_tensorGemm {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [
     [TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ]
     {an bn cn : Nat} (alpha : ℝ) (beta : Option ℝ) (A : ℝ^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : ℝ^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : ℝ^[cn])
-    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective)
-    (zero : ℝ^[(bs.prod (is.prod js)).numel]) :
-    gemmR alpha beta A amap B bmap C cmap hc zero
+    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) :
+    gemmR alpha beta A amap B bmap C cmap hc
       = TensorRingOps.tensorGemm (Ks := Rs) false false alpha beta A amap B bmap C cmap hc := by
   refine Tensor.Lemmas.ext fun j => ?_
   unfold gemmR
   rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_fin_eq_getElem_nat,
-    getElem_scatterOpt, TensorRingOps.getElem_tensorGemm,
-    gemmNew_eq, gemmNewR_eq_tensorGemmNew (Rs := Rs)]
+    getElem_scatterOpt, TensorRingOps.getElem_tensorGemm, gemmNewR_eq_tensorGemmNew (Rs := Rs)]
   split
   · rename_i hi
     generalize cmap.rangeNatInv j.val hi = t

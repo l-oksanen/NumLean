@@ -30,7 +30,7 @@ C, and builds no tuple):
 | `tensorGer` | `Host.Ops.gerDP X.ger L` (a matrix: one launch by rows or by columns) | `Ops.gerR` |
 | `tensorGemm` | `Host.gemmTileR T` (the product by tiles into the destination layout) | `Ops.gemmR` |
 | `tensorGemvNew` | `Host.Ops.gemvNewM X.mat L C` | `Ops.gemvNewC` |
-| `tensorGemmNew` | `Host.gemmNewTile T` (the product by tiles) | `Ops.gemmNew` |
+| `tensorGemmNew` | `Host.gemmNewTile T` (the product by tiles) | `Ops.gemmNewR` |
 
 * `Host.tensorRingOpsModel : TensorRingOps Rs R`: the structure of the third column, by the launches of
   `KernelOps` (the interpreter, any backend): what the compiled structure is equal to. It is
@@ -73,9 +73,9 @@ to. Not an instance. -/
     KernelLang.Ops.gemvC alpha beta A amap x xmap y ymap hymap (zeros _)
   tensorGer alpha x xmap y ymap A amap hamap := KernelLang.Ops.gerR alpha x xmap y ymap A amap hamap
   tensorGemm _ _ alpha beta A amap B bmap C cmap hcmap :=
-    KernelLang.Ops.gemmR alpha beta A amap B bmap C cmap hcmap (zeros _)
+    KernelLang.Ops.gemmR alpha beta A amap B bmap C cmap hcmap
   tensorGemvNew _ alpha A amap x xmap := KernelLang.Ops.gemvNewC alpha A amap x xmap (zeros _)
-  tensorGemmNew _ _ alpha A amap B bmap := KernelLang.Ops.gemmNew alpha A amap B bmap (zeros _)
+  tensorGemmNew _ _ alpha A amap B bmap := KernelLang.Ops.gemmNewR alpha A amap B bmap
 
 /-- **The tensor algebra interface of a real scalar, by compiled kernels**: every method a compiled operation
 over the codes `T` and `C` (the table of the module docstring). Not an instance. -/

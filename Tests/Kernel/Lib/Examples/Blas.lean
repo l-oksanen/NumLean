@@ -1,24 +1,55 @@
 module
 
-public import NumLean.Kernel.Lib.Blas
+public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.IR.EvalLemmas
 public import NumLean.Kernel.IR.IndexLemmas
 
 /-!
-# What the vector and matrix kernels compute, in every model
+# Vector and matrix kernels with one work item per entry of the result
 
-* `Blas.Lemmas.vecMat_evalAt`: the work item `j` of `vecMat` computes the fold of `x[k] * A[k, j]` over `k`;
-* `Blas.Lemmas.outerK_evalAt`: the work item at the position `gid` of the grid computes `u[row] * v[column]`;
-* `Blas.Lemmas.axpyK_evalAt`: `a * x[i] + y[i]`; `addK_evalAt`, `subK_evalAt`, `negK_evalAt`, `scalK_evalAt`.
+Kernels used by the tests (the theorems of `Tests/Kernel/Lib/BlasTheorems.lean`, and the analyses and the code
+generation of `Tests/Kernel/Machine/`, `Tests/Kernel/Codegen/`, `Tests/Kernel/Host/`):
 
-The kernels are in `Lib/Blas.lean`; the public list of these theorems is `Lib/BlasLemmas.lean`.
+* `vecMat`: `y = x A` for a vector `x` of `K` and a `K x J` matrix `A` (row-major, flat); the work item `j`
+  computes the terms `x[k] * A[k, j]` added in the order of `k`, from `0`.
+* `outerK`: the outer product, launched over the grid `I x J`: the work item `(i, j)` computes `u[i] * v[j]`.
+* `axpyK`: `a x + y`, entry by entry; `addK`, `subK`, `negK`, `scalK`: the operations of the module.
+
+What each computes, in every model: `Blas.Lemmas.…_evalAt`. A launch is `ElemKernel.run` (`Run/ElemKernel.lean`).
 -/
 
 @[expose] public section
 
-namespace NumLean.KernelLang
+namespace NumLean.Tests.KernelLang.Examples
 
-open NumLean.Tensor
+open NumLean.KernelLang NumLean.Tensor
+
+/-- The vector-matrix product: the work item `gid` is the column; `K` and `J` are the extents of `A`. -/
+def vecMat : ElemKernel .real := kernel% (K J : int) [x, A] =>
+  let mut acc : real := 0
+  for k in [0:K] do
+    acc := acc + x[k] * A[k * J + gid]
+  return acc
+
+/-- The outer product `u vᵀ`, launched over the grid of its entries. -/
+def outerK : ElemKernel .real := kernel% [u, v] @[i < _I, j < _J] =>
+  return u[i] * v[j]
+
+/-- `a x + y`. -/
+def axpyK : ElemKernel .real := kernel% (a : real) [x, y] =>
+  return a * x[gid] + y[gid]
+
+/-- `x + y`. -/
+def addK : ElemKernel .real := kernel% [x, y] => return x[gid] + y[gid]
+
+/-- `x - y`. -/
+def subK : ElemKernel .real := kernel% [x, y] => return x[gid] - y[gid]
+
+/-- `-x`. -/
+def negK : ElemKernel .real := kernel% [x] => return -x[gid]
+
+/-- `a x`. -/
+def scalK : ElemKernel .real := kernel% (a : real) [x] => return a * x[gid]
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
@@ -66,4 +97,4 @@ theorem Blas.Lemmas.scalK_evalAt (a : R) (x : BufView R .real) (i : Nat) (odims 
     scalK.evalAt (R := R) (a, ()) (x, ()) i odims = a * x.read (i : Int) := by
   simp only [scalK, ElemKernel.evalAt, Body.eval, Expr.eval, Env.get, Bufs.get, RBin.eval, Expr.loadN]
 
-end NumLean.KernelLang
+end NumLean.Tests.KernelLang.Examples

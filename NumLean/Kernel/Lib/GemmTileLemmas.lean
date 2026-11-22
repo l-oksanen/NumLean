@@ -22,27 +22,17 @@ use:
 * `evalGroup_tileC`, `outStores_tileC`: what a group and a launch store (`Gemm.tileCStores`), in every model;
 * `tileC_store_mem`: every entry of the product is stored by the launch over `⌈J / tn⌉ x ⌈I / tm⌉` groups.
 
-**The tiles as output elements** (`gemmTile`, `untile`, `Gemm.tiled`) and **the entries** (`gemmEntry`):
+**The entries** (`gemmEntryA`, `Gemm.entries`) and the helpers (namespace `Gemm.Lemmas`):
 
-* `gemmTile.Lemmas.evalAt_get`: **what a work item of `gemmTile` computes**, in every model: the entry `(m, n)` of
-  its tile is the fused fold over `k` (`Update.fmaSum`) of the products of the entries of the row `start + m` of
-  `A` and the column `start + n` of `B`, with `start = gemmTile.start` of its tile on each axis;
-* `untile.Lemmas.evalAt_eq`, `untileA.Lemmas.evalAt_eq`: the scalar of the tiles that the work item `(i, j)` of
-  `untile` reads (`untileA`: times `alpha`);
-* `gemmEntry.Lemmas.evalAt_eq`, `gemmEntryA.Lemmas.evalAt_eq`: the work item `(i, j)` computes the fused fold over
-  `k` (times `alpha`);
-* `Gemm.Lemmas.getElem_tiles`: the scalars of `Gemm.tiles` (the launch of `gemmTile`), for every extent;
-* **`Gemm.Lemmas.getElem_tiled`**: in every model, for `0 < tm ≤ I` and `0 < tn ≤ J`, the entry `(i, j)` of
-  `Gemm.tiled tm tn I J K alpha A B` is `alpha * Update.fmaSum (A[i K + k]) (B[k J + j]) K`, overlapping tiles
-  included;
-* **`Gemm.Lemmas.getElem_entries`**: the same for `Gemm.entries`, for every extent;
-* `gemmTile.Lemmas.start_eq`, `gemmTile.Lemmas.tile_of`: for a tile that fits its axis the start is
+* `gemmEntryA.Lemmas.evalAt_eq`: the work item `(i, j)` computes `alpha` times the fused fold over `k`;
+* **`Gemm.Lemmas.getElem_entries`**: in every model, for every extent, the entry `(i, j)` of
+  `Gemm.entries I J K alpha A B` is `alpha * Update.fmaSum (A[i K + k]) (B[k J + j]) K`;
+* `Gemm.Lemmas.tileStart_eq`, `Gemm.Lemmas.tile_of`: for a tile that fits its axis the start is
   `min (a t) (ext - t)`, and the tile `i / t` of an index `i` starts at or before `i`, less than `t` before it;
-* `gemmTile.Lemmas.axisIndex_pair`: the indices of the work item `i J + j` of a launch over `I x J`;
-* `gemmTile.Lemmas.forLoop_mat`: a loop that adds one fused term to every entry of a matrix of sums.
+* `Gemm.Lemmas.axisIndex_pair`: the indices of the work item `i J + j` of a launch over `I x J`;
+* `Gemm.Lemmas.forLoop_mat`: a loop that adds one fused term to every entry of a matrix of sums.
 
-**Independence of the per-element launches.** `Gemm.tiles`, `Gemm.tiled` and `Gemm.entries` are launches of
-per-element kernels (`ElemKernel.runFlat`, `ElemKernel.run`): a work item stores its element at its own position,
-and `ElemKernel.Lemmas.independent_toKernel` is the proof, which the launch takes by itself. The overlapping tiles
-are different elements of the output of `gemmTile`; no location is stored twice.
+**Independence of the per-element launch.** `Gemm.entries` is a launch of a per-element kernel (`ElemKernel.run`):
+a work item stores its element at its own position, and `ElemKernel.Lemmas.independent_toKernel` is the proof,
+which the launch takes by itself.
 -/

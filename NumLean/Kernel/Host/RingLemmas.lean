@@ -47,13 +47,13 @@ theorem tensorRingOps_eq {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r →
       (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (Cm : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn))
       (hc : cmap.Injective),
       gemmTileR T alpha beta A amap B bmap Cm cmap hc
-        = KernelLang.Ops.gemmR alpha beta A amap B bmap Cm cmap hc (zeros _) :=
-    fun alpha beta A amap B bmap Cm cmap hc => Lemmas.gemmTileR_eq T alpha beta A amap B bmap Cm cmap hc (zeros _)
+        = KernelLang.Ops.gemmR alpha beta A amap B bmap Cm cmap hc :=
+    fun alpha beta A amap B bmap Cm cmap hc => Lemmas.gemmTileR_eq T alpha beta A amap B bmap Cm cmap hc
   simp only [tensorRingOps, tensorRingOpsModel, Ops.Lemmas.sumCP_eq, Ops.Lemmas.dotCP_eq, Ops.Lemmas.axpyRP_eq,
     Ops.Lemmas.scalRP_eq, Ops.Lemmas.mulRP_eq, Ops.Lemmas.axpySelfDP_eq, Ops.Lemmas.gerDP_eq,
     Ops.Lemmas.axpySelfD_eq, Ops.Lemmas.gerD_eq, Ops.Lemmas.sumC_eq, Ops.Lemmas.dotC_eq, Ops.Lemmas.axpyR_eq,
     Ops.Lemmas.scalR_eq, Ops.Lemmas.mulR_eq, Ops.Lemmas.gemvM_eq,
-    hg, Ops.Lemmas.gemvNewM_eq, Lemmas.gemmNewTile_eq, KernelLang.Ops.Lemmas.gemmNew_eq]
+    hg, Ops.Lemmas.gemvNewM_eq, Lemmas.gemmNewTile_eq]
 
 /-- **`Host.tensorRingOps32` is the model on `Float32`**, for every `KernelOps Float32` (the interpreter, a
 backend). -/
@@ -104,9 +104,9 @@ theorem lawfulRoundingTensorRingOpsModel [KernelOps R] (h0 : AddZeroExact R) :
     tensorGemv_error_le := fun _ alpha beta A amap x xmap y ymap hymap i =>
       gemvC_error_le h0 alpha beta A amap x xmap y ymap hymap _ i
     tensorGemm_error_le := fun _ _ alpha beta A amap B bmap C cmap hcmap b i j =>
-      gemmR_error_le alpha beta A amap B bmap C cmap hcmap _ b i j
+      gemmR_error_le alpha beta A amap B bmap C cmap hcmap b i j
     tensorGemvNew_error_le := fun _ alpha A amap x xmap i => gemvNewC_error_le h0 alpha A amap x xmap _ i
-    tensorGemmNew_error_le := fun _ _ alpha A amap B bmap b i j => gemmNew_error_le alpha A amap B bmap _ b i j }
+    tensorGemmNew_error_le := fun _ _ alpha A amap B bmap b i j => gemmNewR_error_le alpha A amap B bmap b i j }
 
 /-- **The rounding laws of the tensor algebra by compiled kernels**: `LawfulRoundingTensorRingOps Rs R` for
 `Host.tensorRingOps T C`, for a real scalar with `LawfulRoundingROps` where adding a zero is exact. -/

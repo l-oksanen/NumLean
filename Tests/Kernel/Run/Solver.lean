@@ -17,15 +17,15 @@ a kernel of this library**:
 
 * the matrix-free operator `u ↦ -Δu` is the Laplacian kernel of `NumLean.Tests.KernelLang.PDE` (per-element, a stencil);
 * the updates `u += α p`, `r -= α Ap`, `p = r + β p` are the `axpy` kernel;
-* the inner products are the dot product of the library (`dotT`, `Lib/ReduceRun.lean`: the lane dot products of
-  a work-group program, then their sum; a fixed tree).
+* the inner products are the dot product of the library (`Ops.dotD`, `Ops/ReduceD.lean`: the lane dot products
+  of a work-group program through the layouts of the two vectors; a fixed tree).
 
 `cg` is written once for every scalar `R` with `[KernelOps R]`. On host tensors it is interpreted; on device
 tensors every step is a launch. The test checks that the solve on host tensors converged, with the residual
 computed in plain Lean.
 
 Changed from the source: the inner product was the program of group kernels `Groups.dotProgram` (`GroupKernel`
-is not ported); it is the library's `dotT`. The comparison with the solve on device tensors, bit for bit, is in
+is not ported); it is the library's `Ops.dotD`. The comparison with the solve on device tensors, bit for bit, is in
 NumLeanOpenCL's tests; the grid here is small, because the solve runs in the interpreter when the file is
 compiled.
 -/
@@ -40,9 +40,10 @@ section
 
 variable {R Rs : Type} [ROps R] {Rt : {r : NumLean.Tensor.Rank} → NumLean.Tensor.Shape r → Type} [NumLean.SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R]
 
-/-- The inner product of two tensors: two launches of work-group kernels (`dotT`), as a scalar. -/
+/-- The inner product of two tensors: one launch of a work-group kernel (`Ops.dotD` over one group), as a
+scalar. -/
 def inner' {n : Nat} (x y : R^[n]) : R :=
-  (dotT 1 x y (Tensor.replicate 0) (Tensor.replicate 0))[(0 : Fin 1)]
+  (Ops.dotD 1 x (Tensor.Layout.rowMajor h(n)) y (Tensor.Layout.rowMajor h(n)))[(0 : Fin 1)]
 
 /-- `-Δu` on a grid of width `w` with spacing `1` and zero values outside. -/
 def applyA {n : Nat} (w : Nat) (u : R^[n]) : R^[n] :=

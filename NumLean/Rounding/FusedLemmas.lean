@@ -54,12 +54,12 @@ unfused loop: one `η` for every `fma`, amplified by the later roundings.
 The float kernels of `NumLean/Kernel/` add every term of a product by one `fma`, and their
 `TensorRingOps` instances have to satisfy `LawfulRoundingTensorRingOps`:
 
-* `KernelLang.Update.fmaSum f g n` (the row sum of `gemvS`, `Kernel/Lib/Update.lean`) and
-  `KernelLang.Gemm.entry A B J K i j n` (the entry of `gemmTiled` and `gemmReg`,
+* `KernelLang.Update.fmaSum f g n` (the fused fold of the products, `Kernel/Lib/Update.lean`) and
+  `KernelLang.Gemm.entry A B J K i j n` (the entry of `gemmTiled` and `gemmRegB`,
   `Kernel/Lib/Gemm.lean`) are `Rounding.fmaSum a b 0 n`, the same recursion: `fmaSum_zero_error_le`;
-* `axpyS` and `axpySelfS` store `fma a x y`: `fma_axpy_error_le`;
+* the updates `a x + y` (`axpyN`, `axpySelfN`) store `fma a x y`: `fma_axpy_error_le`;
 * `gerS` stores `fma (alpha * x) y A`: `fma_ger_error_le`;
-* `gemvS` stores `fma alpha acc (beta * y)`: `fma_fmaSum_mul_error_le`;
+* a matrix-vector product in place stores `fma alpha acc (beta * y)`: `fma_fmaSum_mul_error_le`;
 * the products through layouts (`Kernel/Ops/`: `gemvR`, `gemmR`) scale the fold by `alpha` and store
   `alpha * acc` (`beta = none`: `mul_fmaSum_error_le`) or `fma β c (alpha * acc)`
   (`beta = some β`: `fma_mul_fmaSum_error_le`).
@@ -356,7 +356,7 @@ theorem fmaSum_zero_approx (hn : GammaValid (unitRoundoff R) n)
         + loopUnderflow (unitRoundoff R) (underflowBound R) n :=
   fmaSum_zero_error_le a b n hfin hn
 
-/-- **The entry of `gemvS`**: `fma α (fmaSum a b 0 n) (β * y)`, with `(n + 2) u < 1`:
+/-- **The entry of a matrix-vector product in place**: `fma α (fmaSum a b 0 n) (β * y)`, with `(n + 2) u < 1`:
 `|fl(α Σ aₖ bₖ + β y) - (α Σ aₖ bₖ + β y)| ≤ γₙ₊₂ (|α| Σ |aₖ bₖ| + |β y|) + gemvUnderflow u η n |α|`,
 the bound of `LawfulRoundingTensorRingOps.tensorGemv_error_le`. -/
 theorem fma_fmaSum_mul_error_le (al be y : R)

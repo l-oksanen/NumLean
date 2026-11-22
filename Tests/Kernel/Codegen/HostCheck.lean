@@ -6,6 +6,12 @@ public import NumLean.Kernel.Codegen.Print
 public meta import NumLean.Kernel.Codegen.Print
 public import Tests.Kernel.Codegen.Kernels
 public meta import Tests.Kernel.Codegen.Kernels
+public import Tests.Kernel.Lib.Examples.Blas
+public meta import Tests.Kernel.Lib.Examples.Blas
+public import Tests.Kernel.Lib.Examples.Update
+public meta import Tests.Kernel.Lib.Examples.Update
+public import Tests.Kernel.Lib.Examples.Gemm
+public meta import Tests.Kernel.Lib.Examples.Gemm
 
 /-!
 # The compiled check of the host dialect
@@ -47,6 +53,7 @@ build of this module on any difference.
 namespace NumLean.Tests.KernelLang.Codegen.HostCheck
 
 open NumLean.KernelLang NumLean NumLean.Tensor
+open NumLean.Tests.KernelLang.Examples
 
 /-- A precision of the check: its C type, and the bits and the exact C constant of a scalar. -/
 structure PrecOps (R : Type) where

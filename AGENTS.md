@@ -204,7 +204,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/IR/Internal/`: tier 3, 8 files
   - `Kernel/Lib/`: Lib: functions to call from kernels
     - `Kernel/Lib/AxpySelfN.lean`: The update of a buffer from itself through two layouts of any rank
-    - `Kernel/Lib/Blas.lean`: Vector and matrix kernels with one work item per entry of the result
     - `Kernel/Lib/Copy.lean`: Copies through layouts of any rank
     - `Kernel/Lib/Fma.lean`: Fused multiply-add
     - `Kernel/Lib/Gather.lean`: Gathering the entries of a layout
@@ -213,7 +212,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/GemmRegB.lean`: The register-blocked matrix product of a batch, with `alpha` in the kernel
     - `Kernel/Lib/GemmTile.lean`: The matrix product for a CPU: a tile of the result per work item
     - `Kernel/Lib/GemmTileRun.lean`: The matrix product by tiles stored into the product: the launch
-    - `Kernel/Lib/Gemv.lean`: The matrix-vector product as a per-element kernel
     - `Kernel/Lib/GemvLanesA.lean`: The matrix-vector product as lanes, with the vector through its layout and the scaling in the kernel
     - `Kernel/Lib/GemvMat.lean`: The rows of a matrix-vector product for a matrix through any layout, in the order of the host
     - `Kernel/Lib/GemvMatSet.lean`: `alpha * A x` of a matrix through any layout, stored through a layout: one launch
@@ -222,20 +220,19 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/IVec.lean`: Small arrays of integers: `int[n]`
     - `Kernel/Lib/LinAlg.lean`: The library of kernel functions
     - `Kernel/Lib/Map.lean`: The kernel of an element-wise map (`MapExpr.toKernel`)
-    - `Kernel/Lib/Reduce.lean`: Reductions: the sum and the dot product as a fixed tree
+    - `Kernel/Lib/Reduce.lean`: Reductions: the sum as a fixed tree
     - `Kernel/Lib/ReduceChunk.lean`: Reductions for the host: the lanes over contiguous memory
     - `Kernel/Lib/ReduceN.lean`: The sum through a layout of any rank
-    - `Kernel/Lib/ReduceRun.lean`: The sum and the dot product on tensors
+    - `Kernel/Lib/ReduceRun.lean`: The sum on tensors: the partial sums of the lanes
     - `Kernel/Lib/ScalN.lean`: The scaling of the entries of a layout, with one buffer
     - `Kernel/Lib/ScatterN.lean`: Scattering a row-major tensor through a layout of any rank
     - `Kernel/Lib/ScatterOpN.lean`: Updates of a destination layout from a row-major operand
     - `Kernel/Lib/ScatterRed.lean`: The ordered scatter-add of one destination per work item
-    - `Kernel/Lib/Slice.lean`: A contiguous part of a tensor: taking it out and putting it in
     - `Kernel/Lib/Tanh.lean`: The hyperbolic tangent
     - `Kernel/Lib/UInt.lean`: Unsigned integers with modular arithmetic: `u32` and `u64`
     - `Kernel/Lib/Update.lean`: Updates in place through strided layouts
     - `Kernel/Lib/UpdateN.lean`: Updates in place through layouts of any rank
-    - `Kernel/Lib/Internal/`: tier 3, 30 files
+    - `Kernel/Lib/Internal/`: tier 3, 27 files
   - `Kernel/Machine/`: Machine: a kernel on machine integers
     - `Kernel/Machine/Bound.lean`: The integers of a kernel bounded once: a polynomial in the numbers of a launch
     - `Kernel/Machine/GuardedLoads.lean`: The loads that are performed, with lazy guards or without

@@ -96,16 +96,16 @@ theorem Internal.tensorRingOpsOfKernelsW_real_eq (wide : Bool) [inst : TensorRin
     exact (Ops.Lemmas.gerDE_eq alpha x xmap y ymap A amap hamap).trans
       (gerR_eq_tensorGer alpha x xmap y ymap A amap hamap)
   · funext an bn cn rb ri rj rk bs is js ks conjA conjB alpha beta A amap B bmap C cmap hcmap
-    exact (Ops.Lemmas.gemmD_eq alpha beta A amap B bmap C cmap hcmap (zeros _) wide).trans
-      ((gemmR_eq_tensorGemm alpha beta A amap B bmap C cmap hcmap _).trans
+    exact (Ops.Lemmas.gemmD_eq alpha beta A amap B bmap C cmap hcmap wide).trans
+      ((gemmR_eq_tensorGemm alpha beta A amap B bmap C cmap hcmap).trans
       (TensorRingOps.tensorGemm_conj_eq hstar conjA conjB alpha beta A amap B bmap C cmap hcmap).symm)
   · funext an xn ra rc rows cols conjA alpha A amap x xmap
     exact (Ops.Lemmas.gemvNewD_eq alpha A amap x xmap (zeros _)).trans
       (Ops.Internal.gemvNewR_eq_tensorGemvNew conjA alpha A amap x xmap _)
   · funext an bn rb ri rj rk bs is js ks conjA conjB alpha A amap B bmap
-    exact (Ops.Lemmas.gemmNewD_eq alpha A amap B bmap (zeros _) wide).trans <|
-      (gemmNew_eq alpha A amap B bmap _).trans ((gemmNewR_eq_tensorGemmNew alpha A amap B bmap).trans
-      (TensorRingOps.tensorGemmNew_conj_eq hstar conjA conjB alpha A amap B bmap).symm)
+    exact (Ops.Lemmas.gemmNewD_eq alpha A amap B bmap wide).trans <|
+      (gemmNewR_eq_tensorGemmNew alpha A amap B bmap).trans
+      (TensorRingOps.tensorGemmNew_conj_eq hstar conjA conjB alpha A amap B bmap).symm
 
 /-- **Over `ℝ` the structure of the kernels satisfies `LawfulTensorRingOps`**, on every storage that has a lawful
 `TensorRingOps` (it is that structure). -/

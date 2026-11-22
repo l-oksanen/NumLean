@@ -138,26 +138,26 @@ theorem Lemmas.tileCLoop_eval (tm tn I J K GX GY g : Nat) (alpha : R) (A B : Buf
   rw [Int.sub_zero, Int.toNat_natCast]
 
 /-- **The stores of `gemmTileC`**, from the sums `acc` of the tile of the group `g`, which starts at the row `r0`
-and the column `c0` of `gemmTile.start`: `alpha` times the sum of every entry that no tile before this one has, at
+and the column `c0` of `Gemm.tileStart`: `alpha` times the sum of every entry that no tile before this one has, at
 its position of the product. A tile that is not moved inward has all its entries. -/
 theorem Lemmas.tileCPut_writes (tm tn I J K GX GY g : Nat) (alpha : R) (A B : BufView R .real) (sh : Bufs R [])
     (lid : Nat) (acc : SmallTensor R h(tm, tn)) (tl : Env R (counters 2)) :
     Write.toOuts (S := tileCSig)
         ((tileCPut tm tn).writes
           (wctx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid)
-          (acc, (gemmTile.start J tn (axisIndex [GX, GY] g 2 0), (gemmTile.start I tm (axisIndex [GX, GY] g 2 1), tl))))
+          (acc, (Gemm.tileStart J tn (axisIndex [GX, GY] g 2 0), (Gemm.tileStart I tm (axisIndex [GX, GY] g 2 1), tl))))
       = (List.finRange tm).flatMap fun (m : Fin tm) => (List.finRange tn).flatMap fun (n : Fin tn) =>
           if ((axisIndex [GX, GY] g 2 1 : Nat) : Int) * (tm : Int)
-                ≤ gemmTile.start I tm (axisIndex [GX, GY] g 2 1) + (m.val : Int)
+                ≤ Gemm.tileStart I tm (axisIndex [GX, GY] g 2 1) + (m.val : Int)
               ∧ ((axisIndex [GX, GY] g 2 0 : Nat) : Int) * (tn : Int)
-                ≤ gemmTile.start J tn (axisIndex [GX, GY] g 2 0) + (n.val : Int) then
+                ≤ Gemm.tileStart J tn (axisIndex [GX, GY] g 2 0) + (n.val : Int) then
             [({ τ := .real, target := .here,
-                idx := (gemmTile.start I tm (axisIndex [GX, GY] g 2 1) + (m.val : Int)) * (J : Int)
-                  + (gemmTile.start J tn (axisIndex [GX, GY] g 2 0) + (n.val : Int)),
+                idx := (Gemm.tileStart I tm (axisIndex [GX, GY] g 2 1) + (m.val : Int)) * (J : Int)
+                  + (Gemm.tileStart J tn (axisIndex [GX, GY] g 2 0) + (n.val : Int)),
                 val := alpha * acc[(m, n)] } : Write R [.real])]
           else [] := by
-  generalize hr0 : gemmTile.start I tm (axisIndex [GX, GY] g 2 1) = r0
-  generalize hc0 : gemmTile.start J tn (axisIndex [GX, GY] g 2 0) = c0
+  generalize hr0 : Gemm.tileStart I tm (axisIndex [GX, GY] g 2 1) = r0
+  generalize hc0 : Gemm.tileStart J tn (axisIndex [GX, GY] g 2 0) = c0
   unfold tileCPut
   simp only [Stmt.writes]
   cases hfull : (tileCFull tm tn).eval
@@ -187,11 +187,11 @@ theorem Lemmas.tileCPut_writes (tm tn I J K GX GY g : Nat) (alpha : R) (A B : Bu
     -- the tile is not moved inward: it starts at its own row and column
     have hr : r0 = ((axisIndex [GX, GY] g 2 1 : Nat) : Int) * (tm : Int) := by
       rw [← hr0]
-      unfold gemmTile.start
+      unfold Gemm.tileStart
       split <;> omega
     have hc : c0 = ((axisIndex [GX, GY] g 2 0 : Nat) : Int) * (tn : Int) := by
       rw [← hc0]
-      unfold gemmTile.start
+      unfold Gemm.tileStart
       split <;> omega
     simp only [Bool.cond_true]
     rw [Stmt.Lemmas.writes_seqOf_ofFn _ _ _ (fun _ => by stmt_noassign)]
@@ -210,8 +210,8 @@ omit [ROps R] [SmallTensorOps R Rt] in
 /-- The start of a tile as the kernel `gemmTileC` writes it, the bound by the extent first. -/
 theorem Lemmas.start_swap (ext t a : Nat) :
     (if (a : Int) * (t : Int) < (ext : Int) - (t : Int) then (a : Int) * (t : Int) else (ext : Int) - (t : Int))
-      = gemmTile.start ext t a := by
-  unfold gemmTile.start
+      = Gemm.tileStart ext t a := by
+  unfold Gemm.tileStart
   generalize (a : Int) * (t : Int) = p
   split <;> split <;> omega
 
@@ -251,9 +251,9 @@ theorem Lemmas.tileC_step_writes (tm tn I J K GX GY g : Nat) (alpha : R) (A B : 
   refine List.flatMap_congr fun n _ => ?_
   split
   · exact congrArg (fun x => [(⟨Var.here, _, alpha * x⟩ : Write R [.real])])
-      (gemmTile.Lemmas.forLoop_mat
-        (fun a _ i => A.read ((gemmTile.start I tm (axisIndex [GX, GY] g 2 1) + (a.val : Int)) * (K : Int) + i))
-        (fun _ b i => B.read (i * (J : Int) + (gemmTile.start J tn (axisIndex [GX, GY] g 2 0) + (b.val : Int))))
+      (Gemm.Lemmas.forLoop_mat
+        (fun a _ i => A.read ((Gemm.tileStart I tm (axisIndex [GX, GY] g 2 1) + (a.val : Int)) * (K : Int) + i))
+        (fun _ b i => B.read (i * (J : Int) + (Gemm.tileStart J tn (axisIndex [GX, GY] g 2 0) + (b.val : Int))))
         K m n)
   · rfl
 
@@ -274,8 +274,8 @@ theorem Lemmas.evalGroup_tileC (tm tn I J K GX GY : Nat) (alpha : R) (A B : BufV
 omit [ROps R] [SmallTensorOps R Rt] in
 /-- The start of a tile is at most the start of the tile that is not moved, and leaves room for the tile. -/
 theorem Lemmas.start_le (ext t a : Nat) :
-    gemmTile.start ext t a ≤ (a : Int) * (t : Int) ∧ gemmTile.start ext t a ≤ (ext : Int) - (t : Int) := by
-  unfold gemmTile.start
+    Gemm.tileStart ext t a ≤ (a : Int) * (t : Int) ∧ Gemm.tileStart ext t a ≤ (ext : Int) - (t : Int) := by
+  unfold Gemm.tileStart
   generalize (a : Int) * (t : Int) = p
   split <;> omega
 
@@ -372,8 +372,8 @@ theorem Lemmas.tileC_independent (tm tn I J K GX GY : Nat) (alpha : R) (A B : Bu
     have hb' := b'.isLt
     -- the destination gives the row and the column
     obtain ⟨hrow, hcol⟩ := Lemmas.pos_inj_int
-      (c := gemmTile.start J tn (axisIndex [GX, GY] g 2 0) + (b.val : Int))
-      (c' := gemmTile.start J tn (axisIndex [GX, GY] g' 2 0) + (b'.val : Int))
+      (c := Gemm.tileStart J tn (axisIndex [GX, GY] g 2 0) + (b.val : Int))
+      (c' := Gemm.tileStart J tn (axisIndex [GX, GY] g' 2 0) + (b'.val : Int))
       (by have := Int.mul_nonneg (Int.natCast_nonneg (axisIndex [GX, GY] g 2 0)) (Int.natCast_nonneg tn); omega)
       (by omega)
       (by have := Int.mul_nonneg (Int.natCast_nonneg (axisIndex [GX, GY] g' 2 0)) (Int.natCast_nonneg tn); omega)
@@ -403,17 +403,17 @@ theorem Lemmas.tileC_store_mem (tm tn I J K : Nat) (htm : 0 < tm) (htn : 0 < tn)
         (fun k => B.read (((k * J + j : Nat) : Int))) K)
       ∈ (gemmTileC tm tn).outStores (R := R) ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ()))
           [(J + tn - 1) / tn, (I + tm - 1) / tm] 0 := by
-  obtain ⟨hr1, hr2, hr3⟩ := gemmTile.Lemmas.tile_of I tm i htm hI hi
-  obtain ⟨hc1, hc2, hc3⟩ := gemmTile.Lemmas.tile_of J tn j htn hJ hj
+  obtain ⟨hr1, hr2, hr3⟩ := Gemm.Lemmas.tile_of I tm i htm hI hi
+  obtain ⟨hc1, hc2, hc3⟩ := Gemm.Lemmas.tile_of J tn j htn hJ hj
   rw [Lemmas.outStores_tileC]
   refine List.mem_flatMap.mpr ⟨j / tn * ((I + tm - 1) / tm) + i / tm,
     List.mem_range.mpr (Nat.mul_add_lt_mul_of_lt_of_lt_right hc3 hr3), ?_⟩
-  rw [(gemmTile.Lemmas.axisIndex_pair _ _ (j / tn) (i / tm) hr3).1,
-    (gemmTile.Lemmas.axisIndex_pair _ _ (j / tn) (i / tm) hr3).2]
+  rw [(Gemm.Lemmas.axisIndex_pair _ _ (j / tn) (i / tm) hr3).1,
+    (Gemm.Lemmas.axisIndex_pair _ _ (j / tn) (i / tm) hr3).2]
   unfold tileCStores
   refine List.mem_flatMap.mpr ⟨⟨i - min (i / tm * tm) (I - tm), hr2⟩, List.mem_finRange _, ?_⟩
   refine List.mem_flatMap.mpr ⟨⟨j - min (j / tn * tn) (J - tn), hc2⟩, List.mem_finRange _, ?_⟩
-  rw [gemmTile.Lemmas.start_eq I tm _ hI, gemmTile.Lemmas.start_eq J tn _ hJ]
+  rw [Gemm.Lemmas.tileStart_eq I tm _ hI, Gemm.Lemmas.tileStart_eq J tn _ hJ]
   have ei : ((min (i / tm * tm) (I - tm) : Nat) : Int) + ((i - min (i / tm * tm) (I - tm) : Nat) : Int) = (i : Int) := by
     omega
   have ej : ((min (j / tn * tn) (J - tn) : Nat) : Int) + ((j - min (j / tn * tn) (J - tn) : Nat) : Int) = (j : Int) := by

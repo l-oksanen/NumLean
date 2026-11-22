@@ -4,12 +4,8 @@ public import Tests.Kernel.Machine.Util
 public meta import Tests.Kernel.Machine.Util
 public import NumLean.Kernel.Machine.BoundLemmas
 public meta import NumLean.Kernel.Machine.BoundLemmas
-public import NumLean.Kernel.Lib.Blas
-public meta import NumLean.Kernel.Lib.Blas
 public import NumLean.Kernel.Lib.Gemm
 public meta import NumLean.Kernel.Lib.Gemm
-public import NumLean.Kernel.Lib.Gemv
-public meta import NumLean.Kernel.Lib.Gemv
 public import NumLean.Kernel.Lib.GemmBatch
 public meta import NumLean.Kernel.Lib.GemmBatch
 public import NumLean.Kernel.Lib.Gather
@@ -22,20 +18,30 @@ public import NumLean.Kernel.Lib.ReduceN
 public meta import NumLean.Kernel.Lib.ReduceN
 public import NumLean.Kernel.Lib.ScatterN
 public meta import NumLean.Kernel.Lib.ScatterN
-public import NumLean.Kernel.Lib.Slice
-public meta import NumLean.Kernel.Lib.Slice
 public import NumLean.Kernel.Lib.Update
 public meta import NumLean.Kernel.Lib.Update
 public import NumLean.Kernel.Lib.UpdateN
 public meta import NumLean.Kernel.Lib.UpdateN
+public import Tests.Kernel.Lib.Examples.Blas
+public meta import Tests.Kernel.Lib.Examples.Blas
+public import Tests.Kernel.Lib.Examples.Gemv
+public meta import Tests.Kernel.Lib.Examples.Gemv
+public import Tests.Kernel.Lib.Examples.Update
+public meta import Tests.Kernel.Lib.Examples.Update
+public import Tests.Kernel.Lib.Examples.Slice
+public meta import Tests.Kernel.Lib.Examples.Slice
+public import Tests.Kernel.Lib.Examples.Reduce
+public meta import Tests.Kernel.Lib.Examples.Reduce
+public import Tests.Kernel.Lib.Examples.Gemm
+public meta import Tests.Kernel.Lib.Examples.Gemm
 
 /-!
 # The bound of a kernel: the kernels of `Lib/` and the test of a launch
 
 Checks of `Kernel.bound` and `Kernel.width` (`NumLean/Kernel/Machine/Bound.lean`), by evaluation:
 
-* every kernel of `Lib/` has a polynomial: the per-element kernels and the store kernels through `toKernel`, the
-  work-group programs as they are;
+* every kernel of `Lib/` and of the examples of the tests (`Tests/Kernel/Lib/Examples/`) has a polynomial: the
+  per-element kernels and the store kernels through `toKernel`, the work-group programs as they are;
 * a kernel that remembers a loop variable has one, and so has one that counts in a loop (`init + trips * step`);
   one that doubles a variable in a loop has none;
 * a value known without the numbers of a launch keeps its sign; a small array of integers and the result of a
@@ -54,8 +60,9 @@ reads nothing else.
 namespace NumLean.Tests.KernelLang.MachineBound
 
 open NumLean NumLean.KernelLang NumLean.Tests.KernelLang.MachineUtil
+open NumLean.Tests.KernelLang.Examples
 
-/-! ### Every kernel of `Lib/` has a polynomial -/
+/-! ### Every kernel of `Lib/` and of the examples has a polynomial -/
 
 #guard vecMat.toKernel.bound.isSome
 #guard outerK.toKernel.bound.isSome

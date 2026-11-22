@@ -30,6 +30,7 @@ and without bounds tests). The launches are those of the compiled check of the c
 namespace NumLean.Tests.KernelLang.Host
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang.Codegen
+open NumLean.Tests.KernelLang.Examples
 
 section
 

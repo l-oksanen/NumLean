@@ -17,8 +17,8 @@ constant, `X.built r` for a member of a family (from a table).
 * `axpyBuilt`: `Ops.axpyR` with `StoreKernel.runInPlaceWith` and `axpyN.built`; `axpyBuilt_eq`: it is `Ops.axpyR`
   by `rfl`, and `getElem_axpyBuilt_dest`: the proof of the entry is the proof for `runInPlace`, with the same
   placeholders (the unifier unfolds `runInPlaceWith`);
-* `scalBuilt`, `gatherBuilt`, `sliceBuilt`: a constant store kernel, a family of per-element kernels, a constant
-  per-element kernel;
+* `scalBuilt`, `gatherBuilt`: a constant store kernel, a family of per-element kernels; `Ops.gemmNewR`: a constant
+  per-element kernel (`gemmBatch.built`); `Ops.scatterR`: a family of store kernels into a given tensor;
 * on the IR: the launches build no kernel (no `toKernel`, no constructor of `Kernel`), in contrast to the
   launches without the object (`axpyPlain`);
 * the complex kernels of `Kernel/Complex/` (`cupdN`, `cgatherN`, `couterK`, …) likewise;
@@ -81,9 +81,6 @@ theorem getElem_axpyBuilt_dest {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout s
 @[noinline] def gatherBuilt {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[shape.numel] :=
   Layout.gather xs xmap
 
-/-- A constant per-element kernel, with its kernel object. -/
-@[noinline] def sliceBuilt {n : Nat} (off len : Nat) (x : R^[n]) : R^[len] := sliceT off len x
-
 /-- A store kernel into a fresh output, with its kernel object. -/
 @[noinline] def scatterBuilt (r : Nat) (params : Env R (scatterK r).sig.params) (ins : Ins R (scatterK r).sig.bufs)
     (n : Grid) (m : Nat) (h : (scatterK r).Independent params (Ins.views _ ins) n m) : R^[m] :=
@@ -112,13 +109,15 @@ run_meta do
   -- a store kernel into a fresh output
   assertIRHas ``scatterBuilt ["scatterK.built", "runNew"] (family := true)
   assertIRLacks ``scatterBuilt built (family := true)
-  -- per-element kernels: a family (`Layout.gather`) and a constant (`sliceT`), into fresh outputs
+  -- per-element kernels: a family (`Layout.gather`) and a constant (`gemmBatch` in `Ops.gemmNewR`), into fresh
+  -- outputs
   assertIRHas (``Layout.gather ++ `_redArg) ["gatherK.built", "runNew"]
   assertIRLacks (``Layout.gather ++ `_redArg) (built ++ ["ofFn", "replicate"])
-  assertIRHas (``sliceT ++ `_redArg) ["sliceK.built", "runNew"]
-  assertIRLacks (``sliceT ++ `_redArg) (built ++ ["ofFn", "replicate"])
-  assertIRHas (``placeT ++ `_redArg) ["placeS.built"]
-  assertIRLacks (``placeT ++ `_redArg) built
+  assertIRHas (``Ops.gemmNewR ++ `_redArg) ["gemmBatch.built", "runNew"]
+  assertIRLacks (``Ops.gemmNewR ++ `_redArg) (built ++ ["ofFn", "replicate"])
+  -- a family of store kernels into a given tensor
+  assertIRHas (``Ops.scatterR ++ `_redArg) ["scatterK.built"]
+  assertIRLacks (``Ops.scatterR ++ `_redArg) built
   -- the kernel of a member of a family is read from a table
   assertIRHas ``axpyN.built.cached ["axpyN.builtTable"]
   -- the complex kernels: the update in place and the per-element products
@@ -154,7 +153,6 @@ unsafe def sameObject : IO Unit := do
       check (ptrAddrUnsafe (cgemmK.built c c') == ptrAddrUnsafe (cgemmK.built c c')) "Built: cgemmK.built"
   check (ptrAddrUnsafe scalS.built == ptrAddrUnsafe scalS.built) "Built: scalS.built"
   check (ptrAddrUnsafe gemmBatch.built == ptrAddrUnsafe gemmBatch.built) "Built: gemmBatch.built"
-  check (ptrAddrUnsafe sliceK.built == ptrAddrUnsafe sliceK.built) "Built: sliceK.built"
 
 #eval sameObject
 
@@ -184,9 +182,6 @@ def run : IO Unit := do
     check (s[i].toBits == (a * ya[i.val]!).toBits) s!"Built: scalBuilt at {i}"
   let g : Float64^[n] := gatherBuilt x row
   check (mism64 g.data.toArray xa == 0) "Built: gatherBuilt"
-  let t : Float64^[5] := sliceBuilt 3 5 x
-  for i in List.finRange 5 do
-    check (t[i].toBits == xa[3 + i.val]!.toBits) s!"Built: sliceBuilt at {i}"
 
 #eval run
 

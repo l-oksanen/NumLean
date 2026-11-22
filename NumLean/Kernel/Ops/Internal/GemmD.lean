@@ -15,8 +15,7 @@ The theorems about `gemmNewD` and `gemmD` (`Ops/GemmD.lean`), in the namespace `
   over `k` of the matrices of the batch element `b` (`GemmB.Lemmas.regB_store_mem`), for every tile;
 * `dot_rowStridesD`, `pos_plainD`, `read_operandD`: a plain layout sends the index at the row-major position `e`
   to the entry `e`, so inside the shape an operand passed as it is reads as its gathered tensor;
-* `gemmNewD_eq_gemmNewR`, `gemmNewD_eq`, `gemmD_eq`: **`gemmNewD` and `gemmD` are `gemmNewR`, `gemmNew` and
-  `gemmR`** in every model, for any tensor of zeros.
+* `gemmNewD_eq`, `gemmD_eq`: **`gemmNewD` and `gemmD` are `gemmNewR` and `gemmR`** in every model.
 -/
 
 @[expose] public section
@@ -113,8 +112,8 @@ variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {k
 
 /-- **`gemmNewD` is `gemmNewR`**, in every model, entry by entry: both are `alpha` times the same fused fold over
 `k` of the gathered entries. -/
-theorem gemmNewD_eq_gemmNewR {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool) :
+theorem gemmNewD_eq {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool := false) :
     gemmNewD alpha A amap B bmap wide = gemmNewR alpha A amap B bmap := by
   refine Tensor.Lemmas.ext fun g => ?_
   have hg : g.val < bs.numel * (is.numel * js.numel) := g.isLt
@@ -156,21 +155,13 @@ theorem gemmNewD_eq_gemmNewR {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layo
   · rw [GemmB.Lemmas.read_drop, read_operandD _ _ _ (Gemm.Lemmas.slot_lt hb (Gemm.Lemmas.slot_lt hk hj)),
       Nat.add_assoc]
 
-/-- **`gemmNewD` is `gemmNew`**, in every model, for any tensor of zeros. -/
-theorem gemmNewD_eq {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (zero : R^[(bs.prod (is.prod js)).numel])
-    (wide : Bool := false) :
-    gemmNewD alpha A amap B bmap wide = gemmNew alpha A amap B bmap zero := by
-  rw [gemmNewD_eq_gemmNewR, gemmNew_eq]
-
-/-- **`gemmD` is `gemmR`**, in every model, for any tensor of zeros. -/
+/-- **`gemmD` is `gemmR`**, in every model. -/
 theorem gemmD_eq {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
-    (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective)
-    (zero : R^[(bs.prod (is.prod js)).numel]) (wide : Bool := false) :
-    gemmD alpha beta A amap B bmap C cmap hc wide = gemmR alpha beta A amap B bmap C cmap hc zero := by
+    (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (wide : Bool := false) :
+    gemmD alpha beta A amap B bmap C cmap hc wide = gemmR alpha beta A amap B bmap C cmap hc := by
   unfold gemmD gemmR
-  rw [gemmNewD_eq alpha A amap B bmap zero wide]
+  rw [gemmNewD_eq alpha A amap B bmap wide]
 
 end
 

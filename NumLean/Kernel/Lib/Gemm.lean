@@ -20,8 +20,9 @@ bit, at the speed of its `gemm_tiled` (`lake exe gemmBench`).
 A work-group is a `ts x ts` square of work items and the launch is a grid of `⌈I / ts⌉ x ⌈J / ts⌉` groups: the
 kernel reads its positions `(ty, tx)` and `(gy, gx)` from the device, and divides nothing.
 
-`Gemm.row`, `Gemm.col` and `Gemm.entry` are the specification side. The theorems are in `Lib/GemmLemmas.lean`, in
-the namespace `Gemm.Lemmas`.
+`Gemm.row`, `Gemm.col` and `Gemm.entry` are the specification side; `Gemm.regRow`, `Gemm.regCol` and
+`Gemm.padRead` are those of the register-blocked product of a batch (`Lib/GemmRegB.lean`). The theorems are in
+`Lib/GemmLemmas.lean`, in the namespace `Gemm.Lemmas`.
 -/
 
 @[expose] public section
@@ -49,74 +50,14 @@ def gemmTiled (ts : Nat) : Kernel :=
     if i < I && j < J then
       C[i * J + j] := acc
 
-/-- **The register-blocked product.** A work-group of `wy x wx` work items computes a `bm x bn` tile of
-`C`; every work item owns `tm x tn` entries, kept in a private matrix, in `gm x gn` contiguous groups of `v` rows
-and `v` columns (`tm = gm v`, `tn = gn v`, `bm = wy tm`, `bn = wx tn`), and the group stages `bk = kv v` values of
-`k` of the tiles of `A` and `B` in shared memory. The sizes are given by their factors, so that every division
-below is exact for every choice of them; the tiles are loaded in vectors of `v`, a work item loading
-`⌈vectors / group size⌉` of them and skipping those beyond the tile. Every entry is still the fold over `k` in
-order, every term added by one fused multiply-add (`fma`, `Lib/Fma.lean`). -/
-def gemmReg (wy wx gm gn kv : Nat) (v : Nat := 1) : Kernel :=
-  let tm := gm * v
-  let tn := gn * v
-  let bm := wy * tm
-  let bn := wx * tn
-  let bk := kv * v
-  kernel% (I J K : int) [A, B] -> [C] shared [As[bk * bm], Bs[bk * bn]]
-      items [ty < wy, tx < wx] groups [gy, gx] =>
-    let row0 := gy * ↑(bm)
-    let col0 := gx * ↑(bn)
-    let mut acc : real[tm, tn] := mat% _m in [0:tm], _n in [0:tn] => 0
-    for t in [0 : (K + ↑(bk) - 1) / ↑(bk)] do
-      -- The tile of `A`, `bm x bk`, in `bm * kv` vectors of `v` consecutive `k` of a row (the contiguous axis of
-      -- `A`); their entries are stored to `As[k, row]`. A vector that is whole inside `A` and aligned (`K` a
-      -- multiple of `v`) is one vector load; otherwise its entries are loaded one by one, zero outside.
-      for% e in group [0:(bm * kv)] do
-        let r := e / ↑(kv)
-        let k0 := t * ↑(bk) + (e % ↑(kv)) * ↑(v)
-        let va : real[v] := select(row0 + r < I && k0 + ↑(v - 1) < K && K % ↑(v) == 0,
-          vload(A, ↑(v), (row0 + r) * (K / ↑(v)) + k0 / ↑(v)),
-          vec% c in [0:v] => select(row0 + r < I && k0 + c < K, A[(row0 + r) * K + (k0 + c)], 0.0))
-        for% c in [0:v] do
-          As[((e % ↑(kv)) * ↑(v) + c) * ↑(bm) + r] := va[c]
-      -- The tile of `B`, `bk x bn`, in `bk * (wx * gn)` vectors of `v` consecutive `j` of a row of `B`.
-      for% e in group [0:(bk * (wx * gn))] do
-        let kr := t * ↑(bk) + e / ↑(wx * gn)
-        let j0 := col0 + (e % ↑(wx * gn)) * ↑(v)
-        let vb : real[v] := select(kr < K && j0 + ↑(v - 1) < J && J % ↑(v) == 0,
-          vload(B, ↑(v), kr * (J / ↑(v)) + j0 / ↑(v)),
-          vec% c in [0:v] => select(kr < K && j0 + c < J, B[kr * J + (j0 + c)], 0.0))
-        for% c in [0:v] do
-          Bs[e * ↑(v) + c] := vb[c]
-      syncgroup
-      if K - t * ↑(bk) >= ↑(bk) then
-        -- a full slice: the `bk` values of `k` unrolled
-        for% kk in [0:bk] do
-          -- the `tm` entries of `A` and the `tn` entries of `B` this work item needs for this `k`: `gm` and `gn`
-          -- vectors of `v`
-          let ar : real[tm] := vec% m in [0:tm] => vload(As, ↑(v), kk * ↑(wy * gm) + ty + ↑((m / v) * wy))[↑(m % v)]
-          let br : real[tn] := vec% n in [0:tn] => vload(Bs, ↑(v), kk * ↑(wx * gn) + tx + ↑((n / v) * wx))[↑(n % v)]
-          -- every sum takes its term, by one fused multiply-add
-          acc := mat% m in [0:tm], n in [0:tn] => fma(ar[m], br[n], acc[m, n])
-      else
-        -- the last slice: only the `k` below `K`, in increasing order
-        for kk in [0 : K - t * ↑(bk)] do
-          let ar : real[tm] := vec% m in [0:tm] => As[kk * ↑(bm) + ty * ↑(v) + ↑((m / v) * (v * wy) + m % v)]
-          let br : real[tn] := vec% n in [0:tn] => Bs[kk * ↑(bn) + tx * ↑(v) + ↑((n / v) * (v * wx) + n % v)]
-          acc := mat% m in [0:tm], n in [0:tn] => fma(ar[m], br[n], acc[m, n])
-    for% m in [0:tm] do
-      for% n in [0:tn] do
-        if row0 + ty * ↑(v) + ↑((m / v) * (v * wy) + m % v) < I && col0 + tx * ↑(v) + ↑((n / v) * (v * wx) + n % v) < J then
-          C[(row0 + ty * ↑(v) + ↑((m / v) * (v * wy) + m % v)) * J + (col0 + tx * ↑(v) + ↑((n / v) * (v * wx) + n % v))] := acc[m, n]
-
 derive_steps gemmTiled
-derive_steps gemmReg
 
 /-! ### The specification side
 
 What the kernel computes, as Lean functions: the output `(row, col)` of the work item `lid` of the group `g` of a
 grid of `gy x gx` groups, and the entry of the product as the fold over `k`. `Gemm.Lemmas.evalGroup_eq`
-(`Lib/GemmLemmas.lean`) says that a group stores exactly these. -/
+(`Lib/GemmLemmas.lean`) says that a group stores exactly these. `wty`, `wtx`, `regRow`, `regCol` and `padRead` are
+the positions and the tiles of the register-blocked product of a batch (`gemmRegB`, `Lib/GemmRegB.lean`). -/
 
 namespace Gemm
 
@@ -154,65 +95,10 @@ def entry (A B : BufView R .real) (J K : Nat) (i j : Nat) : Nat → R
   | 0 => 0
   | n + 1 => ROps.fma (A.read (((i * K + n : Nat) : Int))) (B.read (((n * J + j : Nat) : Int))) (entry A B J K i j n)
 
-/-! ### The specification side of `gemmReg` -/
-
-/-- The private variables of a work item of `gemmReg`: `(acc, col0, row0, ty, tx)`. -/
-abbrev RegPriv (gm gn v : Nat) : List Ty := [.mat (gm * v) (gn * v), .int, .int, .int, .int]
-
-/-- The row of the output of the entry `m` of the work item `lid` of the group `g`. -/
-def rrow (wy wx gm v gyn gxn g lid m : Nat) : Nat :=
-  gy gyn gxn g * (wy * (gm * v)) + regRow wy v (wty wy wx lid) m
-/-- The column of the output of the entry `n` of the work item. -/
-def rcol (wx gn v gxn g lid n : Nat) : Nat :=
-  gx gxn g * (wx * (gn * v)) + regCol wx v (wtx wx lid) n
-
-/-- The signature of `gemmReg`: `I`, `J`, `K`; `A` and `B`; `C`. -/
-abbrev regSig : Sig :=
-  { params := [Ty.int, Ty.int, Ty.int], bufs := [Ty.real, Ty.real], outs := [Ty.real] }
-
-/-- The context of the work item `lid` of the group `g` of a grid of `gyn x gxn` groups of `gemmReg`, in the tile
-`t` of `k`. -/
-abbrev regCtx (I J K gyn gxn g : Nat) (A B : BufView R .real) (t : Int)
-    (sh : Bufs R [Ty.real, Ty.real]) (lid : Nat) : Ctx R (wsig regSig [Ty.real, Ty.real] 1) :=
-  wctx [gyn, gxn] ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) g (t, ()) sh lid
-
-/-- The locals of a work item of `gemmReg` with the sums `acc`. -/
-abbrev regLocals (wy wx gm gn v gyn gxn g lid : Nat) (acc : SmallTensor R h(gm * v, gn * v)) :
-    Env R (RegPriv gm gn v) :=
-  (acc, ((gx gxn g * (wx * (gn * v)) : Nat) : Int), ((gy gyn gxn g * (wy * (gm * v)) : Nat) : Int),
-    ((wty wy wx lid : Nat) : Int), ((wtx wx lid : Nat) : Int), ())
-
-/-- The element `(i, j)` of a row-major matrix with rows of `m`, and zero outside `n x m`. -/
+/-- The element `(i, j)` of a row-major matrix with rows of `m`, and zero outside `n x m`: what a tile of a
+register-blocked product (`gemmRegB`, `Lib/GemmRegB.lean`) holds. -/
 def padRead (X : BufView R .real) (n m i j : Nat) : R :=
   if i < n ∧ j < m then X.read (((i * m + j : Nat)) : Int) else litSciVal 0 true 1
-
-/-- The store of the component `c` of the vector `e` of the tile of `A`, in the tile `t` of `k`. -/
-def tileAStore (wy gm kv v I K gyn gxn g : Nat) (A : BufView R .real) (t e c : Nat) :
-    Write R ([Ty.real, Ty.real] ++ [Ty.real]) :=
-  { τ := .real, target := .here, idx := (((e % kv * v + c) * (wy * (gm * v)) + e / kv : Nat) : Int),
-    val := padRead A I K (gy gyn gxn g * (wy * (gm * v)) + e / kv) (t * (kv * v) + (e % kv * v + c)) }
-
-/-- The store of the component `c` of the vector `e` of the tile of `B`. -/
-def tileBStore (wx gn kv v J K gxn g : Nat) (B : BufView R .real) (t e c : Nat) :
-    Write R ([Ty.real, Ty.real] ++ [Ty.real]) :=
-  { τ := .real, target := .there .here, idx := ((e * v + c : Nat) : Int),
-    val := padRead B K J (t * (kv * v) + e / (wx * gn)) (gx gxn g * (wx * (gn * v)) + (e % (wx * gn) * v + c)) }
-
-/-- The sums of a work item after `n` terms: for every entry inside the product, the fold of the first `n` terms. -/
-def RegAcc (wy wx gm gn v I J K : Nat) (A B : BufView R .real) (gyn gxn g lid : Nat) (n : Nat)
-    (acc : SmallTensor R h(gm * v, gn * v)) : Prop :=
-  ∀ (m : Fin (gm * v)) (c : Fin (gn * v)),
-    rrow wy wx gm v gyn gxn g lid m.val < I → rcol wx gn v gxn g lid c.val < J →
-      acc[(m, c)] = entry A B J K (rrow wy wx gm v gyn gxn g lid m.val) (rcol wx gn v gxn g lid c.val) n
-
-/-- The state of a group of `gemmReg` after `t` tiles of `k`: nothing stored to the output, the shared tiles have
-their sizes, and every work item holds its position and the folds of the first `min (t bk) K` terms. -/
-def RegInv (wy wx gm gn kv v I J K : Nat) (A B : BufView R .real) (gyn gxn g : Nat) (t : Nat)
-    (st : GroupState R [.real, .real] [.real] (wy * wx) (RegPriv gm gn v)) : Prop :=
-  st.out = [] ∧ (Bufs.get (Var.here : Var [Ty.real, Ty.real] .real) st.sh).size = kv * v * (wy * (gm * v)) ∧
-  (Bufs.get (Var.there .here : Var [Ty.real, Ty.real] .real) st.sh).size = kv * v * (wx * (gn * v)) ∧
-  ∀ (lid : Nat) (h : lid < wy * wx), ∃ acc, st.pv[lid] = regLocals wy wx gm gn v gyn gxn g lid acc ∧
-    RegAcc wy wx gm gn v I J K A B gyn gxn g lid (min (t * (kv * v)) K) acc
 
 end Gemm
 

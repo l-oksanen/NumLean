@@ -8,9 +8,8 @@ public import NumLean.Kernel.Run.Layout
 # The batched matrix product through layouts as one launch
 
 `gemmNewR alpha A amap B bmap` (`Ops/Gemm.lean`) is three launches: both operands are gathered through their
-layouts, then `gemmBatch` computes every entry by itself (`gemmNew` adds the register-blocked kernel for one
-matrix or for large batch elements, with a tensor of zeros and a scaling by `alpha` afterwards). Here the same
-product is **one launch of the register-blocked product of a batch into a fresh output**, for every batch size:
+layouts, then `gemmBatch` computes every entry by itself. Here the same product is **one launch of the
+register-blocked product of a batch into a fresh output**, for every batch size:
 
 * `gemmNewD alpha A amap B bmap`: one launch of `gemmRegB` (`Lib/GemmRegB.lean`) on a grid of
   `bs.numel * ⌈I / bm⌉ x ⌈J / bn⌉` groups, `alpha` in the kernel; an operand whose layout is row-major from
@@ -31,7 +30,7 @@ of `4`.
 
 **They are the same tensors**, in every model: `Ops.Lemmas.gemmNewD_eq`, `gemmD_eq` (`Ops/GemmDLemmas.lean`):
 every entry is `alpha` times the fold over `k` in order, every term added by one fused multiply-add, bit for bit
-on floats. So every theorem about `gemmNew` and `gemmR` (over `ℝ` they are NumLean's `tensorGemmNew`,
+on floats. So every theorem about `gemmNewR` and `gemmR` (over `ℝ` they are NumLean's `tensorGemmNew`,
 `tensorGemm`) is one about these.
 
 No proof obligation is kept here. The proof the launch takes is `GemmB.Lemmas.regB_independent`
@@ -201,7 +200,7 @@ variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {k
 /-- **The batched product through layouts of any rank as one launch**, into a fresh row-major tensor: what
 NumLean's `tensorGemmNew` takes. One launch of `gemmRegB` for every batch size (with the tile of `gemmTileD`;
 `wide`: an 8-byte scalar), `alpha` in the kernel, an operand gathered only when its layout is not plain. The
-tensor of `gemmNew` and `gemmNewR` (`Ops.Lemmas.gemmNewD_eq`). -/
+tensor of `gemmNewR` (`Ops.Lemmas.gemmNewD_eq`). -/
 def gemmNewD {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool := false) :
     R^[(bs.prod (is.prod js)).numel] :=

@@ -27,18 +27,15 @@ tile 2 (moved inward)                  x x x x      the columns 6, 7 are compute
 ```
 
 So for `I ≥ tm` and `J ≥ tn` every load is inside its buffer for every extent: nothing is tested and nothing is
-padded. A launch must be independent (`Kernel.Independent`: no two stores to one location, also of equal values),
-and the two kernels meet this in two ways:
+padded. The kernels:
 
 * **`gemmTileC tm tn`** (what the host runs): the tile stores into the row-major product the entries that no
-  tile before it has; a tile that is not moved inward stores all of them, without a test. One launch gives the
-  product, times `alpha`. The launch is `Gemm.tiledC` (`Lib/GemmTileRun.lean`).
-* `gemmTile tm tn` (the kernel of the CPU line, a per-element kernel): the tile is the output element of its work
-  item, so the overlapping tiles are different elements; a second launch (`untile`, `untileA`: times a factor)
-  reads the row-major matrix from the scalars of the tiles. The launches are `Gemm.tiles`, `Gemm.tiled`.
-* `gemmEntry`, `gemmEntryA`: one entry per work item, for the matrices smaller than a tile (`Gemm.entries`).
+  tile before it has; a tile that is not moved inward stores all of them, without a test. So the launch is
+  independent (`Kernel.Independent`: no two stores to one location, also of equal values), and gives the product,
+  times `alpha`. The launch is `Gemm.tiledC` (`Lib/GemmTileRun.lean`).
+* `gemmEntryA`: one entry per work item, times `alpha`, for the matrices smaller than a tile (`Gemm.entries`).
 
-`gemmTile.start`, `Gemm.tileCSig` and `Gemm.tileCStores` are the specification side. The theorems are in
+`Gemm.tileStart`, `Gemm.tileCSig` and `Gemm.tileCStores` are the specification side. The theorems are in
 `Lib/GemmTileLemmas.lean`, proved in `Lib/Internal/GemmTile.lean`, `GemmTileC.lean` and `GemmTileRun.lean`. The
 launches on NumLean's layouts with compiled code are in `Kernel/Host/GemmFast.lean`.
 -/
@@ -49,46 +46,8 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-/-- **The tile `(gy, gx)` of the product** of the `I x K` matrix `A` and the `K x J` matrix `B` (row-major, flat):
-`tm x tn` entries, from the row `min (gy tm) (I - tm)` and the column `min (gx tn) (J - tn)`. For `I ≥ tm` and
-`J ≥ tn`. -/
-def gemmTile (tm tn : Nat) : ElemKernel (.mat tm tn) :=
-  kernel% (I J K : int) [A, B] : real[tm, tn] @[gy < _GY, gx < _GX] =>
-    let row0 := min(gy * ↑(tm), I - ↑(tm))
-    let col0 := min(gx * ↑(tn), J - ↑(tn))
-    let mut acc : real[tm, tn] := mat% _m in [0:tm], _n in [0:tn] => 0
-    for k in [0:K] do
-      acc := mat% m in [0:tm], n in [0:tn] => fma(A[(row0 + m) * K + k], B[k * J + (col0 + n)], acc[m, n])
-    return acc
-
-/-- The entry `(i, j)` of the `I x J` matrix whose `tm x tn` tiles are the elements of `T` (the scalars of the
-tiles over a grid with `GX` columns of tiles, the tiles placed as in `gemmTile`). -/
-def untile (tm tn : Nat) : ElemKernel .real :=
-  kernel% (GX : int) [T] @[i < I, j < J] =>
-    let gy := i / ↑(tm)
-    let gx := j / ↑(tn)
-    let row0 := min(gy * ↑(tm), I - ↑(tm))
-    let col0 := min(gx * ↑(tn), J - ↑(tn))
-    return T[((gy * GX + gx) * ↑(tm) + (i - row0)) * ↑(tn) + (j - col0)]
-
-/-- `untile` with a factor: the entry `(i, j)` is `alpha` times the entry of the tiles. -/
-def untileA (tm tn : Nat) : ElemKernel .real :=
-  kernel% (GX : int) (alpha : real) [T] @[i < I, j < J] =>
-    let gy := i / ↑(tm)
-    let gx := j / ↑(tn)
-    let row0 := min(gy * ↑(tm), I - ↑(tm))
-    let col0 := min(gx * ↑(tn), J - ↑(tn))
-    return alpha * T[((gy * GX + gx) * ↑(tm) + (i - row0)) * ↑(tn) + (j - col0)]
-
-/-- The entry `(i, j)` of the product: the terms added in the order of `k`, each by one fused multiply-add. -/
-def gemmEntry : ElemKernel .real :=
-  kernel% (K : int) [A, B] @[i < _I, j < J] =>
-    let mut acc : real := 0
-    for k in [0:K] do
-      acc := fma(A[i * K + k], B[k * J + j], acc)
-    return acc
-
-/-- `gemmEntry` with a factor: `alpha` times the entry `(i, j)` of the product. -/
+/-- `alpha` times the entry `(i, j)` of the product: the terms added in the order of `k`, each by one fused
+multiply-add, then one product by `alpha`. -/
 def gemmEntryA : ElemKernel .real :=
   kernel% (K : int) (alpha : real) [A, B] @[i < _I, j < J] =>
     let mut acc : real := 0
@@ -96,8 +55,8 @@ def gemmEntryA : ElemKernel .real :=
       acc := fma(A[i * K + k], B[k * J + j], acc)
     return alpha * acc
 
-/-- **The tile `(gy, gx)` of `alpha` times the product, stored into the row-major product**: the sums of
-`gemmTile`, and the stores of the entries of the tile that no tile before it on an axis has: the entry `(m, n)` of
+/-- **The tile `(gy, gx)` of `alpha` times the product, stored into the row-major product**: the `tm tn` sums of
+the tile (from the row `min (gy tm) (I - tm)` and the column `min (gx tn) (J - tn)`), and the stores of the entries of the tile that no tile before it on an axis has: the entry `(m, n)` of
 the tile is stored, at `(row0 + m) * J + (col0 + n)`, when `row0 + m ≥ gy tm` and `col0 + n ≥ gx tn`. A tile that
 is not moved inward stores all its entries (the first branch: stores without a test, which a C compiler writes as
 vectors). The grid of groups has the columns of tiles as its first axis (`groups [gx, gy]`: the launch is over
@@ -138,8 +97,8 @@ def gemmTileC (tm tn : Nat) : Kernel :=
 derive_steps gemmTileC
 
 /-- The first row (or column) of the tile number `a` of tiles of `t` along an axis of extent `ext`: `a t`, or
-`ext - t` for the last tile, which overlaps the one before it. The specification side of `gemmTile`. -/
-def gemmTile.start (ext t a : Nat) : Int :=
+`ext - t` for the last tile, which overlaps the one before it. The specification side of `gemmTileC`. -/
+def Gemm.tileStart (ext t a : Nat) : Int :=
   if (ext : Int) - (t : Int) < (a : Int) * (t : Int) then (ext : Int) - (t : Int) else (a : Int) * (t : Int)
 
 /-- The signature of `gemmTileC`: `I`, `J`, `K`, `alpha`; `A` and `B`; `C`. -/
@@ -153,12 +112,12 @@ terms `A[row0 + m, k] * B[k, col0 + n]`, at `(row0 + m) * J + (col0 + n)`. The s
 def Gemm.tileCStores {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     (tm tn I J K : Nat) (alpha : R) (A B : BufView R .real) (gy gx : Nat) : List (Int × R) :=
   (List.finRange tm).flatMap fun m => (List.finRange tn).flatMap fun n =>
-    if (gy : Int) * (tm : Int) ≤ gemmTile.start I tm gy + (m.val : Int)
-        ∧ (gx : Int) * (tn : Int) ≤ gemmTile.start J tn gx + (n.val : Int) then
-      [((gemmTile.start I tm gy + (m.val : Int)) * (J : Int) + (gemmTile.start J tn gx + (n.val : Int)),
+    if (gy : Int) * (tm : Int) ≤ Gemm.tileStart I tm gy + (m.val : Int)
+        ∧ (gx : Int) * (tn : Int) ≤ Gemm.tileStart J tn gx + (n.val : Int) then
+      [((Gemm.tileStart I tm gy + (m.val : Int)) * (J : Int) + (Gemm.tileStart J tn gx + (n.val : Int)),
         alpha * Update.fmaSum
-          (fun k => A.read ((gemmTile.start I tm gy + (m.val : Int)) * (K : Int) + (k : Int)))
-          (fun k => B.read ((k : Int) * (J : Int) + (gemmTile.start J tn gx + (n.val : Int)))) K)]
+          (fun k => A.read ((Gemm.tileStart I tm gy + (m.val : Int)) * (K : Int) + (k : Int)))
+          (fun k => B.read ((k : Int) * (J : Int) + (Gemm.tileStart J tn gx + (n.val : Int)))) K)]
     else []
 
 /-! ### The tiles that the host compiles
@@ -184,21 +143,6 @@ section
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
-
-/-- The scalars of the tiles of the product of two row-major matrices given flat: one launch of `gemmTile` over
-the grid of `⌈I / tm⌉ x ⌈J / tn⌉` tiles; the tile `(gy, gx)` is the `tm tn` scalars from the position
-`(gy ⌈J / tn⌉ + gx) tm tn`, row-major. -/
-def Gemm.tiles (tm tn I J K : Nat) (A B : AnyBuf R .real) :
-    Tensor R (Fin (axesSize [(I + tm - 1) / tm, (J + tn - 1) / tn] * (tm * tn))) :=
-  (gemmTile tm tn).runFlat ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ()))
-    [(I + tm - 1) / tm, (J + tn - 1) / tn]
-
-/-- **`alpha` times the product of two row-major matrices given flat, by tiles of `tm x tn`**: `A` is `I x K`, `B`
-is `K x J` (buffers of reals: tensors, `AnyBuf.ofTensor`). Two launches: the tiles (`gemmTile`), then the matrix
-read from them (`untileA`). For `tm ≤ I` and `tn ≤ J`; its entries are `Gemm.Lemmas.getElem_tiled`. -/
-def Gemm.tiled (tm tn I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin I × Fin J) :=
-  (untileA tm tn).run ((((J + tn - 1) / tn : Nat) : Int), (alpha, ()))
-    (AnyBuf.ofTensor (Gemm.tiles tm tn I J K A B), ()) (Fin I × Fin J)
 
 /-- **`alpha` times the product of two row-major matrices given flat, one entry per work item**: for the matrices
 smaller than a tile. Its entries are `Gemm.Lemmas.getElem_entries`. -/

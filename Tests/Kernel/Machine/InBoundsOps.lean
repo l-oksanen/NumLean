@@ -18,8 +18,7 @@ The operations `Ops.sumR`, `Ops.dotR` and `Ops.gemvR` (`NumLean/Kernel/Ops/Reduc
 the lane kernels `sumLanesN8`, `dotLanesN8`, `gemvLanesN8` and `sumLanes8`. Here **the test of each of these
 launches** (`Kernel.launchInBounds` with lazy guards, `NumLean/Kernel/Machine/InBounds.lean`) is evaluated on
 tensors and NumLean layouts, with the kernel, the parameters, the inputs and the grid written as the definition
-of the operation writes them (`Ops.sumPartialsR`, `sumPartials`, `Ops.dotPartialsR`, `dotPartials`,
-`Ops.gemvRows`): every one is accepted, so the code generated for it may run without bounds tests.
+of the operation writes them (`Ops.sumPartialsR`, `sumPartials`, `Ops.dotPartialsR`, `Ops.gemvRows`): every one is accepted, so the code generated for it may run without bounds tests.
 
 * row-major layouts (contiguous: one axis after the normalisation) and column-major layouts (strided: as many
   axes as the shape has that are longer than one);
@@ -41,11 +40,6 @@ open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.Ops NumLean.Te
 /-- The test of the launch of `sumPartials G x zero` (`Lib/ReduceRun.lean`). -/
 def sumPartialsOK (G : Nat) {n : Nat} (x : Float32^[n]) : Bool :=
   sumLanes8.launchInBounds ((n : Int), (((G * 2 ^ 8 : Nat) : Int), ())) (AnyBuf.ofTensor x, ()) [G] [G] true
-
-/-- The test of the launch of `dotPartials G x y zero` (`Lib/ReduceRun.lean`). -/
-def dotPartialsOK (G : Nat) {n : Nat} (x y : Float32^[n]) : Bool :=
-  dotLanes8.launchInBounds ((n : Int), (((G * 2 ^ 8 : Nat) : Int), ())) (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))
-    [G] [G] true
 
 /-- The test of the launch of `Ops.sumPartialsR G xs xmap zero` (`Ops/Reduce.lean`). -/
 def sumPartialsROK {q : Rank} {shape : Shape q} (G : Nat) {n : Nat} (xs : Float32^[n]) (xmap : Layout shape h(n)) :
@@ -101,14 +95,14 @@ def sumROK {q : Rank} (shape : Shape q) (G : Nat) : Bool × Nat × Nat :=
   [3] [2] true
 
 /-- **The launches of `Ops.dotR G xs xmap ys ymap`** over a shape, for the row-major and the column-major layout
-in every combination, and of `dotT` (`dotPartials`, then the sum of the partial products). Also the greatest
-number of normalised axes. -/
+in every combination, with the sum of the partial products (`sumPartials 1`). Also the greatest number of
+normalised axes. -/
 def dotROK {q : Rank} (shape : Shape q) (G : Nat) : Bool × Nat :=
   let xs := zeros shape.numel
   let row : Layout shape h(shape.numel) := Layout.rowMajor shape
   let col : Layout shape h(shape.numel) := Layout.colMajor shape
   (dotPartialsROK G xs row xs row && dotPartialsROK G xs row xs col && dotPartialsROK G xs col xs row &&
-      dotPartialsROK G xs col xs col && dotPartialsOK G xs xs && sumPartialsOK 1 (zeros G),
+      dotPartialsROK G xs col xs col && sumPartialsOK 1 (zeros G),
     (dotDims row col).length)
 
 #guard dotROK h(7) 1 = (true, 1)

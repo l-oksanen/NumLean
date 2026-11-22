@@ -4,6 +4,12 @@ public import NumLean
 public meta import NumLean
 public import NumLean.Kernel.Codegen.Print
 public meta import NumLean.Kernel.Codegen.Print
+public import Tests.Kernel.Lib.Examples.Blas
+public meta import Tests.Kernel.Lib.Examples.Blas
+public import Tests.Kernel.Lib.Examples.Update
+public meta import Tests.Kernel.Lib.Examples.Update
+public import Tests.Kernel.Lib.Examples.Gemm
+public meta import Tests.Kernel.Lib.Examples.Gemm
 
 /-!
 # The text of the code generator, pinned
@@ -20,6 +26,7 @@ A change of the printed text shows up here; whether the text *computes the seman
 namespace NumLean.Tests.KernelLang.Codegen.Text
 
 open NumLean NumLean.KernelLang
+open NumLean.Tests.KernelLang.Examples
 
 /-! ## The arguments of a launch -/
 

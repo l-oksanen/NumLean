@@ -1,19 +1,26 @@
 module
 
 public import NumLean.Kernel.Lib.GemmRegB
-public import NumLean.Kernel.Lib.Internal.GemmReg
+public import NumLean.Kernel.Lib.Internal.GemmTiles
 
 /-!
 # The register-blocked product of a batch computes `alpha` times the fold over `k`, in every model
 
-The proofs about `gemmRegB` (`Lib/GemmRegB.lean`), listed in `Lib/GemmRegBLemmas.lean`. They are those of
-`gemmReg` (`Lib/Internal/GemmReg.lean`) with three changes:
+The proofs about `gemmRegB` (`Lib/GemmRegB.lean`), listed in `Lib/GemmRegBLemmas.lean`.
+
+The proof is the invariant `GemmB.RegInv` of the loop over the tiles of `k`. A step of the loop:
+
+* **loads the tiles.** The stores of the two shared loops are characterised by
+  `Stmt.Lemmas.of_mem_writes_groupFor` (a store is one of the body for some vector `e`), so every slot of a tile
+  has exactly one writer, and its value is the entry of the matrix of the batch element, by the vector load or
+  element by element (`regB_tileA`, `regB_tileB`, `tileB_val`);
+* **adds the terms**, by an unrolled full slice or the loop of the last slice: one term of the fold per `k`, for
+  every entry of the work item (`regB_add_term`, `regB_step2_eval`).
 
 * **the batch**: the group in the row `gy` of the launch works on the batch element `gyb = gy / GY`, on its row of
   groups `gyr = gy % GY`; `batA`, `batB` are the buffers from the offset of the matrices of that batch element
-  (`GemmB.drop`, read by `GemmB.Lemmas.read_drop`). A tile load reads the matrix of the batch element
-  (`tileB_val`), the stores go to `gyb (I J) + row J + col`, and the destination still determines the group, since
-  `gy = GY gyb + gyr` (`regB_dest_inj`);
+  (`GemmB.drop`, read by `GemmB.Lemmas.read_drop`). The stores go to `gyb (I J) + row J + col`, and the destination
+  determines the group, since `gy = GY gyb + gyr` (`regB_dest_inj`);
 * **`alpha`**: the last step stores `alpha * acc` (`regB_step3_writes`);
 * **the aligned loads** (`al = true`): a vector of a tile is one vector load when it is inside the
   matrix and zero otherwise (`tileB_val_al`); that is `padRead` when the number of columns is a multiple of `v`,
@@ -26,7 +33,7 @@ batch element inside the grid is stored; `GemmB.Lemmas.regB_covers`: so every po
 elements is stored, when the groups cover the product.
 
 The arithmetic of the tiles (`regRow_lt`, `slot_lt`, `pos_inj`, `regRow_inj`, `regRow_surj`, `tile_lt`,
-`tiles_cover`, …) is that of `gemmReg`, used from `Gemm.Lemmas`.
+`tiles_cover`, …) is in `Lib/Internal/GemmTiles.lean`, in `Gemm.Lemmas`.
 -/
 
 @[expose] public section
@@ -52,7 +59,7 @@ theorem Lemmas.read_drop {τ : Ty} (b : BufView R τ) (off i : Nat) :
   · rw [ite_eq_right h, ite_eq_right (by omega)]
 
 /-- **The value of a component of a tile vector**, for the matrix of the batch element `b` (matrices of `lim x N`
-one after the other in the buffer), loads as in `gemmReg`: the vector load when the vector is whole inside the
+one after the other in the buffer), loads of `al = false`: the vector load when the vector is whole inside the
 matrix and aligned, the elements one by one otherwise; in both cases the element of the matrix, zero outside. -/
 theorem Lemmas.tileB_val (X : BufView R .real) (v : Nat) (hv : 0 < v) (b row lim N n0 : Nat) (hn0 : v ∣ n0)
     (c : Fin v) :

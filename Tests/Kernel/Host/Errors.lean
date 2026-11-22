@@ -4,6 +4,8 @@ public import NumLean.Kernel.Host.Attr
 public meta import NumLean.Kernel.Host.Attr
 public import Tests.Kernel.Codegen.Kernels
 public meta import Tests.Kernel.Codegen.Kernels
+public import Tests.Kernel.Lib.Examples.Blas
+public meta import Tests.Kernel.Lib.Examples.Blas
 
 /-!
 # `@[kernel_extern]`: its errors, and the text it compiles
@@ -20,6 +22,7 @@ public meta import Tests.Kernel.Codegen.Kernels
 namespace NumLean.Tests.KernelLang.Host.Errors
 
 open NumLean.KernelLang NumLean.Tests.KernelLang.Codegen
+open NumLean.Tests.KernelLang.Examples
 
 /-- No kernel. -/
 def three : Nat := 3
@@ -47,7 +50,7 @@ error: kernel_extern: `NumLean.Tests.KernelLang.Host.Errors.fam` is a function. 
 attribute [kernel_extern] fam
 
 /--
-error: kernel_extern: `members` is for a family of kernels, a function of a natural number, and `NumLean.KernelLang.axpyK` has the type
+error: kernel_extern: `members` is for a family of kernels, a function of a natural number, and `NumLean.Tests.KernelLang.Examples.axpyK` has the type
   ElemKernel Ty.real
 -/
 #guard_msgs in

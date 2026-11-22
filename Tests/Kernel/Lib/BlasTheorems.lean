@@ -3,7 +3,7 @@ module
 public import NumLean
 public import Tests.Kernel.Scatter.GridTheorems
 public import Tests.Kernel.Scatter.TableTheorems
-public import NumLean.Kernel.Lib.BlasLemmas
+public import Tests.Kernel.Lib.Examples.Blas
 
 /-!
 # The vector and matrix kernels are NumLean's operations over `ℝ`
@@ -23,6 +23,7 @@ NumLeanOpenCL's tests.
 namespace NumLean.Tests.KernelLang.Blas
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang.PDE NumLean.Tests.KernelLang.Relations
+open NumLean.Tests.KernelLang.Examples
 
 section
 

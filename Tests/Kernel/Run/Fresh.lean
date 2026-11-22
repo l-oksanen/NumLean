@@ -18,7 +18,7 @@ no initial contents (logically it starts from zeros).
 * `oldOps`: an instance of `KernelOps` written with the fields the class had before `runNew` (the instances of
   the backends): it compiles, and its `runNew` is the default, `run` from one fill;
 * `countOps`, `fills`: an instance that marks the output of `run` and of `runNew` differently is not lawful, so
-  the calls are counted on the IR instead: the compiled `ElemKernel.run`, `ElemKernel.runArr`, `sumT`, `dotT` and
+  the calls are counted on the IR instead: the compiled `ElemKernel.run`, `ElemKernel.runArr`, `sumPartials` and
   `Layout.gather` launch through `runNew` and build no tensor of zeros;
 * `Kernel.runAllNew` on the kernel with two outputs of `Tests/Kernel/Run/MultiOut.lean`;
 * `run`: on host tensors, against plain loops and against the launch from an explicit tensor of zeros.
@@ -75,10 +75,11 @@ theorem evensNew_eq [KernelOps R] {n : Nat} (a : R) (x : R^[n]) (m : Nat) :
       = evens.run (a, ()) (AnyBuf.ofTensor x, ()) n (Tensor.replicate 0) (evens_independent _ _ n m) :=
   StoreKernel.Lemmas.runNew_eq_run evens _ _ _ m _
 
-/-- **The sum does not depend on the tensors of zeros it is given**: the compiled `sumT` takes none. -/
-theorem sumT_fresh [KernelOps R] (G : Nat) {n : Nat} (x : R^[n]) (zero : R^[G]) (zero1 : R^[1]) :
-    sumT G x zero zero1 = sumTNew G x :=
-  Lemmas.sumT_eq_new G x zero zero1
+/-- **The partial sums do not depend on the tensor of zeros they are given**: the compiled `sumPartials` takes
+none. -/
+theorem sumPartials_fresh [KernelOps R] (G : Nat) {n : Nat} (x : R^[n]) (zero : R^[G]) :
+    sumPartials G x zero = sumPartialsNew G x :=
+  Lemmas.sumPartials_eq_new G x zero
 
 end Theorems
 
@@ -122,13 +123,9 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 @[noinline] def scaleRun (a : R) {n : Nat} (x : R^[n]) : R^[n] :=
   scaleE.run (a, ()) (AnyBuf.ofTensor x, ()) (Fin n)
 
-/-- A sum with tensors of zeros built for the call, for any backend. -/
-@[noinline] def sumRun {n : Nat} (x : R^[n]) : R^[1] :=
-  sumT 3 x (Tensor.ofFn fun _ => 0) (Tensor.ofFn fun _ => 0)
-
-/-- A dot product with tensors of zeros built for the call, for any backend. -/
-@[noinline] def dotRun {n : Nat} (x y : R^[n]) : R^[1] :=
-  dotT 3 x y (Tensor.ofFn fun _ => 0) (Tensor.ofFn fun _ => 0)
+/-- The partial sums with a tensor of zeros built for the call, for any backend. -/
+@[noinline] def sumRun {n : Nat} (x : R^[n]) : R^[3] :=
+  sumPartials 3 x (Tensor.ofFn fun _ => 0)
 
 end Generic
 
@@ -139,14 +136,11 @@ run_meta do
   assertIRHas (``ElemKernel.runFlatNew ++ `_redArg) ["runNew"]
   assertIRLacks (``ElemKernel.runFlatNew ++ `_redArg) ["ofFn", "replicate"]
   assertIRLacks ``scaleRun ["ofFn", "replicate"] (family := true)
-  -- the reductions: no tensor of zeros is built, and the launches are `runNew`
-  assertIRHas ``sumRun ["sumTNew"] (family := true)
-  assertIRLacks ``sumRun ["ofFn", "replicate", "sumPartials "] (family := true)
-  assertIRHas ``dotRun ["dotTNew"] (family := true)
-  assertIRLacks ``dotRun ["ofFn", "replicate"] (family := true)
+  -- the reduction: no tensor of zeros is built, and the launch is `runNew`
+  assertIRHas ``sumRun ["sumPartialsNew"] (family := true)
+  assertIRLacks ``sumRun ["ofFn", "replicate"] (family := true)
   assertIRHas (``sumPartialsNew ++ `_redArg) ["runNew"]
   assertIRLacks (``sumPartialsNew ++ `_redArg) ["ofFn", "replicate"]
-  assertIRHas (``dotPartialsNew ++ `_redArg) ["runNew"]
 
 /-! ### On host tensors -/
 
@@ -188,13 +182,11 @@ def run : IO Unit := do
   for i in List.finRange m' do
     let ref : Float32 := if i.val < n4 then xha[i.val]! + 1.0 else 0
     check (v[i].toBits == ref.toBits) s!"Fresh: pair, second output at {i}"
-  -- the reductions against the launches from explicit zeros (the interpreter)
-  let s : Float64^[1] := sumRun x
-  let s' := sumTNew 3 x
-  check (s[(0 : Fin 1)].toBits == s'[(0 : Fin 1)].toBits) "Fresh: sumT"
-  let d : Float64^[1] := dotRun x x
-  let d' := dotTNew 3 x x
-  check (d[(0 : Fin 1)].toBits == d'[(0 : Fin 1)].toBits) "Fresh: dotT"
+  -- the reduction against the launch into a fresh output (the interpreter)
+  let s : Float64^[3] := sumRun x
+  let s' : Float64^[3] := sumPartialsNew 3 x
+  for i in List.finRange 3 do
+    check (s[i].toBits == s'[i].toBits) s!"Fresh: sumPartials at {i}"
   -- an instance of before: its launch into a fresh output is its launch from zeros
   let w := @Kernel.runNew _ _ _ _ _ _ _ oldOps evens.toKernel (a, ()) (AnyBuf.ofTensor x, ()) [n] m
     (StoreKernel.Lemmas.independent_toKernel evens _ _ n m (evens_independent _ _ n m))

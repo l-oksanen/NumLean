@@ -6,11 +6,18 @@ public import NumLean.Kernel.Host.Attr
 public meta import NumLean.Kernel.Host.Attr
 public import Tests.Kernel.Codegen.Kernels
 public meta import Tests.Kernel.Codegen.Kernels
+public import Tests.Kernel.Lib.Examples.Blas
+public meta import Tests.Kernel.Lib.Examples.Blas
+public import Tests.Kernel.Lib.Examples.Update
+public meta import Tests.Kernel.Lib.Examples.Update
+public import Tests.Kernel.Lib.Examples.Gemm
+public meta import Tests.Kernel.Lib.Examples.Gemm
 
 /-!
 # Compiled kernels for the tests of the host backend
 
-`@[kernel_extern]` on the kernels of `Tests/Kernel/Codegen/Kernels.lean` and on kernels of `NumLean/Kernel/Lib/`:
+`@[kernel_extern]` on the kernels of `Tests/Kernel/Codegen/Kernels.lean`, of `Tests/Kernel/Lib/Examples/` and of
+`NumLean/Kernel/Lib/`:
 per-element kernels, store kernels, work-group programs, a family, and one kernel with a second build for wider
 vectors. `Tests/Kernel/Host/Launch.lean` launches them.
 -/
@@ -20,6 +27,7 @@ vectors. `Tests/Kernel/Host/Launch.lean` launches them.
 namespace NumLean.Tests.KernelLang.Host
 
 open NumLean.KernelLang NumLean.Tests.KernelLang.Codegen
+open NumLean.Tests.KernelLang.Examples
 
 attribute [kernel_extern] zooReal zooVec spmv hashed meshK wangHash xorshift edges scramble mix
   mixedAxes twoSteps sharedVecs

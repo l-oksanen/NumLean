@@ -9,7 +9,7 @@ public import NumLean.Rounding.Interface
 
 For a real scalar with `LawfulRoundingROps` (the floats, and the exact models with `u = η = 0`), the bounds of
 `LawfulRoundingTensorRingOps` for the operations of `NumLean/Kernel/Ops/` whose entries are one expression or one
-fused fold: `scalR`, `mulR`, `axpyR`, `axpySelfR`, `gerR`, `gemmNewR`, `gemmNew`, `gemmR`. Each is the entry of
+fused fold: `scalR`, `mulR`, `axpyR`, `axpySelfR`, `gerR`, `gemmNewR`, `gemmR`. Each is the entry of
 the operation in every model (`Ring/Internal/Entries.lean`) and a bound of `NumLean/Rounding/FusedLemmas.lean`.
 `Ring/TensorRingOpsLemmas.lean` lists the theorems.
 -/
@@ -132,7 +132,7 @@ variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {k
 
 /-- The value `scatterOpt` gives a destination from the entry `(b, i, j)` of the batched product: the bound of
 `LawfulRoundingTensorRingOps.tensorGemm_error_le`, with `N = ks.numel`. (For `gemmR_error_le` and
-`gemmNew_error_le`.) -/
+`gemmNewR_error_le`.) -/
 theorem newVal_gemmNewR_error_le {an bn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (c : R) (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
@@ -184,36 +184,17 @@ theorem gemmNewR_error_le {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout 
   have key := newVal_gemmNewR_error_le alpha none A amap B bmap (0 : R) b i j hfin hn
   simpa only [newVal, Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero] using key
 
-/-- `gemmNew` (the register-blocked kernel or the batched one: the same entries): the bound of
-`gemmNewR_error_le`. -/
-theorem gemmNew_error_le {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (zero : R^[(bs.prod (is.prod js)).numel])
-    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
-    let N := ks.numel
-    let u := unitRoundoff R
-    let η := underflowBound R
-    let γ := Rounding.gamma u
-    let out := (gemmNew alpha A amap B bmap zero)[IndexType.toFin (b.prod (i.prod j))]
-    let p := fun k : FinHTuple ks =>
-      toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
-    ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
-    |toReal out - toReal alpha * ∑ k : FinHTuple ks, p k| ≤
-      γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k|) +
-        Rounding.gemvUnderflow u η N |toReal alpha| := by
-  rw [gemmNew_eq]
-  exact gemmNewR_error_le alpha A amap B bmap b i j
-
 /-- `gemmR`: the bound of `LawfulRoundingTensorRingOps.tensorGemm_error_le` at the entry `(b, i, j)` of the
 destination layout, with `N = ks.numel`; `beta = none` is the value `β = 0`. -/
 theorem gemmR_error_le {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective)
-    (zero : R^[(bs.prod (is.prod js)).numel]) (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
+    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
     let N := ks.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (gemmR alpha beta A amap B bmap C cmap hc zero).atLayout cmap (b.prod (i.prod j))
+    let out := (gemmR alpha beta A amap B bmap C cmap hc).atLayout cmap (b.prod (i.prod j))
     let p := fun k : FinHTuple ks =>
       toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
     let β := (beta.map toReal).getD 0
@@ -225,8 +206,8 @@ theorem gemmR_error_le {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an
   intro N u η γ out p β βc hfin hn
   have e : out = newVal beta (gemmNewR alpha A amap B bmap)[IndexType.toFin (b.prod (i.prod j))]
       (C.atLayout cmap (b.prod (i.prod j))) := by
-    show (scatterOpt beta (gemmNew alpha A amap B bmap zero) C cmap hc).atLayout cmap (b.prod (i.prod j)) = _
-    rw [atLayout_scatterOpt, gemmNew_eq]
+    show (scatterOpt beta (gemmNewR alpha A amap B bmap) C cmap hc).atLayout cmap (b.prod (i.prod j)) = _
+    rw [atLayout_scatterOpt]
   rw [e] at hfin ⊢
   exact newVal_gemmNewR_error_le alpha beta A amap B bmap _ b i j hfin hn
 

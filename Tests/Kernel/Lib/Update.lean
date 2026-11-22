@@ -6,14 +6,16 @@ public import Tests.Kernel.Util
 public meta import Tests.Kernel.Util
 public meta import Tests.Kernel.Run.Stores
 public import Tests.Kernel.Run.Stores
+public import Tests.Kernel.Lib.Examples.Update
+public meta import Tests.Kernel.Lib.Examples.Update
 
 /-!
 # Updates in place through strided layouts
 
-`axpyS`, `scalS`, `mulS`, `axpySelfS`, `gemvS` and `gerS` (`Lib/Update.lean`) through `StoreKernel.runInPlace`,
-with their proofs of independence and of `StoreKernel.InPlace` (`Lib/UpdateLemmas.lean`): the reference semantics
-on host tensors (the interpreter) against the same update written as a loop in plain Lean, bit for bit, for
-strides and offsets that leave entries untouched.
+`axpyS`, `scalS`, `mulS`, `axpySelfS`, `gemvS` and `gerS` (`Lib/Update.lean`, `Tests/Kernel/Lib/Examples/Update.lean`)
+through `StoreKernel.runInPlace`, with their proofs of independence and of `StoreKernel.InPlace`: the reference
+semantics on host tensors (the interpreter) against the same update written as a loop in plain Lean, bit for bit,
+for strides and offsets that leave entries untouched.
 
 Changed from the source: `StoreKernel.runInPlace` takes all the inputs (the updated buffer `y` is the first one)
 and the position of that buffer, and `StoreKernel.InPlace` is about loads, so its proofs take no hypothesis on
@@ -26,6 +28,7 @@ NumLeanOpenCL's tests.
 namespace NumLean.Tests.KernelLang.Update
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang
+open NumLean.Tests.KernelLang.Examples
 
 def same (a b : Array Float32) : Bool := a.size == b.size && (a.toList.zip b.toList).all fun (u, v) => u.toBits == v.toBits
 

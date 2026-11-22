@@ -4,6 +4,8 @@ public import NumLean.Meta.CodegenCheck
 public meta import NumLean.Meta.CodegenCheck
 public import Tests.Kernel.Host.Kernels
 public meta import Tests.Kernel.Host.Kernels
+public import Tests.Kernel.Lib.Examples.Update
+public meta import Tests.Kernel.Lib.Examples.Update
 
 /-!
 # The code of a compiled launch: what it does not allocate, and what it does not build
@@ -33,6 +35,7 @@ parameter); they are not part of these functions.
 namespace NumLean.Tests.KernelLang.Host
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.CodegenCheck
+open NumLean.Tests.KernelLang.Examples
 
 /-- A launch of the compiled store kernel `axpyS` at `Float64`, on arguments that exist. -/
 @[noinline] def launchAxpyS (params : Env Float64 axpyS.toKernel.sig.params) (ins : Ins Float64 axpyS.toKernel.sig.bufs)

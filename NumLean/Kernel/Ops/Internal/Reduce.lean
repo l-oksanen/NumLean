@@ -14,7 +14,7 @@ public import NumLean.Interface.TensorAlgebraLemmas
 # The sum through NumLean's layouts of any rank: the proofs
 
 The theorems about `sumPartialsR` and `sumR` (`Ops/Reduce.lean`), in the namespace `Ops.Lemmas`;
-`Ops/ReduceLemmas.lean` lists the ones to use. The theorems about the launches `sumPartials`, `dotPartials` of
+`Ops/ReduceLemmas.lean` lists the ones to use. The theorems about the launch `sumPartials` of
 `Lib/ReduceRun.lean` (`Lemmas.getElem_sumPartials`, `Lemmas.sumPartials_one'`) are in `Lib/Internal/ReduceRun.lean`.
 
 * `getElem_sumPartialsR`: in every model, the entry `g` of the lane sums of a layout is the halving tree over the

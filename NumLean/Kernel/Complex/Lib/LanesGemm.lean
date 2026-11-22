@@ -24,8 +24,8 @@ entry of the product.
 
 A work-group is a `ts x ts` square of work items and the launch is a grid of `nb x ⌈I / ts⌉ x ⌈J / ts⌉` groups.
 
-**It is not register-blocked**: a work item owns one entry, not the `tm x tn` entries of `gemmReg`. The private
-matrices of `gemmReg` are matrices of reals; the complex counterpart (two matrices per work item) is not written.
+**It is not register-blocked**: a work item owns one entry, not the `tm x tn` entries of `gemmRegB`. The private
+matrices of `gemmRegB` are matrices of reals; the complex counterpart (two matrices per work item) is not written.
 
 The conjugation flags are Lean booleans: `cgemmTiled true false ts` and `cgemmTiled false false ts` are two
 kernels, each without a test at run time.

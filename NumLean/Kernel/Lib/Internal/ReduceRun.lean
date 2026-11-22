@@ -7,13 +7,13 @@ public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.TensorLemmas
 
 /-!
-# The sum and the dot product on tensors: the entries of the launches
+# The sum on tensors: the entries of the launches
 
-The theorems about the launches `sumPartials` and `dotPartials` of `Lib/ReduceRun.lean`, in the namespace `Lemmas`;
+The theorems about the launch `sumPartials` of `Lib/ReduceRun.lean`, in the namespace `Lemmas`;
 `Lib/ReduceRunLemmas.lean` lists them.
 
-* `getElem_sumPartials`, `getElem_dotPartials`: in every model, the entry `g` of the lane sums (lane dot products)
-  is the halving tree over the lanes of the group `g`;
+* `getElem_sumPartials`: in every model, the entry `g` of the lane sums is the halving tree over the lanes of the
+  group `g`;
 * `sumPartials_one'`: over `ℝ` the sum by one group of the partial sums is their sum.
 -/
 
@@ -35,15 +35,6 @@ theorem getElem_sumPartials (G : Nat) {n : Nat} (x : R^[n]) (zero : R^[G]) (g : 
   refine Kernel.Lemmas.getElem_run_of_store (sumLanes 8) _ _ _ _ _ g.val _ g.isLt ?_
   show _ ∈ (sumLanes 8).outStores _ ((AnyBuf.ofTensor x).view, ()) [G] 0
   rw [Reduce.Lemmas.outStores_sum]
-  exact List.mem_flatMap.mpr ⟨g.val, List.mem_range.mpr g.isLt, List.mem_map.mpr ⟨0, by simp, rfl⟩⟩
-
-/-- **The entries of the lane dot products, in every model.** -/
-theorem getElem_dotPartials (G : Nat) {n : Nat} (x y : R^[n]) (zero : R^[G]) (g : Fin G) :
-    (dotPartials G x y zero)[g] = Reduce.tree 8 (fun v => Reduce.laneDot (AnyBuf.ofTensor x).view
-      (AnyBuf.ofTensor y).view (n : Int) ((G * 2 ^ 8 : Nat) : Int) ((g.val : Int) * 2 ^ 8 + (v : Int))) 8 0 := by
-  refine Kernel.Lemmas.getElem_run_of_store (dotLanes 8) _ _ _ _ _ g.val _ g.isLt ?_
-  show _ ∈ (dotLanes 8).outStores _ ((AnyBuf.ofTensor x).view, ((AnyBuf.ofTensor y).view, ())) [G] 0
-  rw [Reduce.Lemmas.outStores_dot]
   exact List.mem_flatMap.mpr ⟨g.val, List.mem_range.mpr g.isLt, List.mem_map.mpr ⟨0, by simp, rfl⟩⟩
 
 end

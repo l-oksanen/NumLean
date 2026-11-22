@@ -49,7 +49,7 @@ the class:
 | `tensorAxpySelf_error_le` | `axpySelfR_error_le` | `fma a x y` | `LawfulRoundingROps` |
 | `tensorGer_error_le` | `gerR_error_le` | `fma (α * x) y A` | `LawfulRoundingROps` |
 | `tensorGemm_error_le` | `gemmR_error_le` | `α * fmaSum` or `fma β c (α * fmaSum)` | `LawfulRoundingROps` |
-| `tensorGemmNew_error_le` | `gemmNew_error_le`, `gemmNewR_error_le` | `α * fmaSum` | `LawfulRoundingROps` |
+| `tensorGemmNew_error_le` | `gemmNewR_error_le` | `α * fmaSum` | `LawfulRoundingROps` |
 | `tensorSum_error_le` | `sumR_error_le` | lanes `acc + x`, the tree, two launches | and `AddZeroExact` |
 | `tensorDot_error_le` | `dotR_error_le` | lanes `fma x y acc`, the tree, two launches | and `AddZeroExact` |
 | `tensorGemv_error_le` | `gemvR_error_le` | `α * row` or `fma β y (α * row)`, `row` the tree of fused lanes | and `AddZeroExact` |

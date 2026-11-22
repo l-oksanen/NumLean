@@ -2,6 +2,7 @@ module
 
 public import NumLean
 public import Tests.Kernel.Lib.Update
+public import Tests.Kernel.Lib.Examples.Update
 
 /-!
 # The entries of the updates in place, in every model
@@ -22,6 +23,7 @@ So the result is determined entry by entry: on the floats this fixes the bits. T
 namespace NumLean.Tests.KernelLang.Update
 
 open NumLean.KernelLang NumLean NumLean.Tensor
+open NumLean.Tests.KernelLang.Examples
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
