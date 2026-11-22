@@ -7,12 +7,10 @@ public import NumLean.Scalar.Real.Storage
 public import NumLean.Scalar.Model
 public import NumLean.Scalar.Float64
 public import NumLean.Scalar.Float64.Storage
-public import NumLean.Scalar.Internal.Float64.CNames
 public import NumLean.Tensor.OperationsLemmas
 public meta import NumLean.Scalar.Float64
 public meta import NumLean.Scalar.Float64.Storage
 public meta import NumLean.Scalar.Model
-public meta import NumLean.Scalar.Internal.Float64.CNames
 public meta import NumLean.Tensor.OperationsLemmas
 public meta import NumLean.Tensor.NDArray
 public meta import NumLean.Tensor.NDArrayLemmas

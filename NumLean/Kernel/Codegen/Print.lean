@@ -4,8 +4,6 @@ public import NumLean.Kernel.Codegen.Dialect
 public import NumLean.Kernel.Codegen.Lower
 public import NumLean.Scalar.Float32
 public import NumLean.Scalar.Float64
-public import NumLean.Scalar.Internal.Float32.CNames
-public import NumLean.Scalar.Internal.Float64.CNames
 
 /-!
 # The printer: C tree to text, and the entry points of the code generator

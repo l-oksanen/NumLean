@@ -21,8 +21,8 @@ normally leaves `k`, `rparams`, `cparams` and `hk` to the `compile_map` tactic.
   vectors: no tree, no closure, no boxed float in the loop (`Tests/IR/ComplexTensorKernelIR.lean`).
 * A **device** instance (NumLeanOpenCL) prints `k` as one kernel and ignores `f`. The reference printers
   are `ComplexMapExpr.toCExpr` and `RealMapExpr.toCExpr` (`Kernel/MapExpr/ComplexC.lean`), with the names of
-  the operations from a `ComplexMapCNames` (`ComplexMapCNames.cComplex64` and `cComplex32` in
-  `Scalar/Internal/Complex64/CNames.lean` and `Scalar/Internal/Complex32/CNames.lean`); a backend without
+  the operations from a `ComplexMapCNames` (`ComplexMapCNames.cComplex64` and `cComplex32`, in the same
+  file); a backend without
   complex types prints its own expression from the trees.
 
 The maps and the zip go from complex to complex; the two reductions go from complex to the **real**

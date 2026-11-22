@@ -3,7 +3,6 @@ module
 public import NumLean.Scalar.Float64
 public import NumLean.Scalar.Float64.Storage
 public import NumLean.Scalar.Model
-public import NumLean.Scalar.Internal.Float64.CNames
 
 @[expose] public section
 

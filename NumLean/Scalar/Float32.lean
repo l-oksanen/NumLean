@@ -4,6 +4,7 @@ public import Init.Data.Float.Float32
 public import Init.Data.Float.Model.Float32
 public import NumLean.Scalar.Internal.FastLiterals
 public import NumLean.Scalar.Internal.FloatModel
+public import NumLean.Scalar.Internal.HexLiteral
 public import NumLean.Algebra.Normed
 public import NumLean.Algebra.Module
 public import NumLean.Scalar.RCOps
@@ -12,7 +13,7 @@ public import NumLean.Scalar.ROps
 /-!
 # `Float32`
 
-The type is core's `Float32`, the helpers `unpack`, `pack`, `signBit`, `copySign`, the exact
+The type is core's `Float32`, the helpers `unpack`, `pack`, `signBit`, `copySign`, `toCHexLiteral`, the exact
 rounding functions `exactFloor`, `exactCeil`, `exactRound`, `floorInt`, and the instances: casts,
 powers, scalar multiplications, `FieldOps`, `RCOps`, `ROps`, `Axpy`.
 
@@ -20,7 +21,7 @@ Elsewhere:
 * `HasDefaultFlatRepr Float32 (Buffer Float32)`: `Scalar/Float32/Storage.lean`;
 * `RealModelOps Float32 (Buffer Float32)`: `Scalar/Model/Float.lean`; its tensor algebra `TensorRingOps (Buffer Float32) Float32` is
   the dispatch between the generic loops and the compiled kernels, `Kernel/Host/Auto.lean`;
-* the C names `MapCNames.cFloat32` (a definition, not an instance): `Internal/Float32/CNames.lean`;
+* the C names `MapCNames.cFloat32` of the reference printer `MapExpr.toCExpr`: `Kernel/MapExpr/C.lean`;
 * `LawfulRoundingROps Float32` and the headline values `u`, `η`: `Rounding/ScalarInstances.lean`;
 * `IEEEBinary Float32`: `Rounding/Internal/Float32.lean`;
 * the fast literal instances (here) and their run-time code: `Internal/FastLiterals.lean`.
@@ -44,7 +45,7 @@ instance (priority := high) instOfNatFloat32Fast (n : Nat) : OfNat Float32 n := 
 
 end NumLean
 
-/-! The `NumLean.Float32` helpers (`unpack`, `pack`, `signBit`, `copySign`) on core's `Float32`. -/
+/-! The `NumLean.Float32` helpers (`unpack`, `pack`, `signBit`, `copySign`, `toCHexLiteral`) on core's `Float32`. -/
 
 namespace NumLean.Float32
 
@@ -62,6 +63,11 @@ instance and the argument unpacking of `IEEEBinary.ofUnpacked₁`. -/
 /-- `|t|` with the sign of `s` (C `copysign`). -/
 @[inline] def copySign (t s : _root_.Float32) : _root_.Float32 :=
   if signBit s then -t.abs else t.abs
+
+/-- `x` as a C99 hexadecimal floating constant (exact, `float`, suffix `f`), the spelling of a literal in generated
+C and OpenCL code. -/
+def toCHexLiteral (x : _root_.Float32) : String :=
+  HexLiteral.ofBits 8 23 "f" x.toBits.toNat
 
 end NumLean.Float32
 

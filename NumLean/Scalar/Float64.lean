@@ -6,6 +6,7 @@ public import NumLean.Scalar.Internal.FastLiterals
 public import Init.Data.Float.Float
 public import Init.Data.Float.Model.Unpacked.Round
 public import NumLean.Scalar.Internal.FloatModel
+public import NumLean.Scalar.Internal.HexLiteral
 public import NumLean.Algebra.Normed
 public import NumLean.Algebra.Module
 public import NumLean.Scalar.RCOps
@@ -14,7 +15,7 @@ public import NumLean.Scalar.ROps
 /-!
 # `Float64`
 
-The type `abbrev Float64 := Float`, the helpers `unpack`, `pack`, `signBit`, `copySign`, the exact
+The type `abbrev Float64 := Float`, the helpers `unpack`, `pack`, `signBit`, `copySign`, `toCHexLiteral`, the exact
 rounding functions `exactFloor`, `exactCeil`, `exactRound`, `floorInt`, and the instances: casts,
 powers, scalar multiplications, `FieldOps`, `RCOps`, `ROps`, `Axpy`.
 
@@ -22,7 +23,7 @@ Elsewhere:
 * `HasDefaultFlatRepr Float64 (Buffer Float64)`: `Scalar/Float64/Storage.lean`;
 * `RealModelOps Float64 (Buffer Float64)`: `Scalar/Model/Float.lean`; its tensor algebra `TensorRingOps (Buffer Float64) Float64` is
   the dispatch between the generic loops and the compiled kernels, `Kernel/Host/Auto.lean`;
-* the C names `MapCNames.cFloat64` (a definition, not an instance): `Internal/Float64/CNames.lean`;
+* the C names `MapCNames.cFloat64` of the reference printer `MapExpr.toCExpr`: `Kernel/MapExpr/C.lean`;
 * `LawfulRoundingROps Float64` and the headline values `u`, `η`: `Rounding/ScalarInstances.lean`;
 * `IEEEBinary Float64`: `Rounding/Internal/Float64.lean`;
 * the fast literal instances (here) and their run-time code: `Internal/FastLiterals.lean`.
@@ -66,6 +67,11 @@ instance and the argument unpacking of `IEEEBinary.ofUnpacked₁`. -/
 
 /-- `|t|` with the sign of `s` (C `copysign`). -/
 @[inline] def copySign (t s : Float64) : Float64 := if signBit s then -t.abs else t.abs
+
+/-- `x` as a C99 hexadecimal floating constant (exact, `double`), the spelling of a literal in generated
+C and OpenCL code. -/
+def toCHexLiteral (x : Float64) : String :=
+  HexLiteral.ofBits 11 52 "" x.toBits.toNat
 
 end Float64
 

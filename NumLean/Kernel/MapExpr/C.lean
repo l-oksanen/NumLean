@@ -1,17 +1,20 @@
 module
 
 public import NumLean.Kernel.MapExpr.Basic
+public import NumLean.Scalar.Float32
+public import NumLean.Scalar.Float64
 
 /-!
 # Printing kernel expressions as C expressions
 
 `MapExpr.toCExpr` is a reference printer: it renders a `MapExpr` as a fully parenthesised C99 /
 OpenCL C expression over the names `v0, v1, …` (input elements) and `p0, p1, …` (parameters). The
-scalar's spelling of literals and functions is supplied by a `MapCNames`.
+scalar's spelling of literals and functions is supplied by a `MapCNames`; `MapCNames.cFloat64` and
+`MapCNames.cFloat32` are the C99 tables.
 
 Literals of floating point types are printed as C99 hexadecimal floating constants
-(`MapCNames.cHexFloatLiteral`), which a C or OpenCL compiler converts exactly; decimal printing
-would be lossy.
+(`Float64.toCHexLiteral`, `Float32.toCHexLiteral`), which a C or OpenCL compiler converts exactly;
+decimal printing would be lossy.
 -/
 
 @[expose] public section
@@ -66,45 +69,28 @@ def MapExpr.toCExpr {K : Type} {nvar nparam : Nat} (k : MapExpr K nvar nparam)
   | .min a b => s!"{names.min}({a.toCExpr names}, {b.toCExpr names})"
   | .max a b => s!"{names.max}({a.toCExpr names}, {b.toCExpr names})"
 
-namespace MapCNames
+/-- The C99 `double` names for `MapExpr.toCExpr`, with exact hexadecimal literals. -/
+def MapCNames.cFloat64 : MapCNames Float64 where
+  lit := Float64.toCHexLiteral
+  abs := "fabs"
+  sqrt := "sqrt"
+  exp := "exp"
+  log := "log"
+  sin := "sin"
+  cos := "cos"
+  min := "fmin"
+  max := "fmax"
 
-/-- The fraction field `m` (`mantBits` bits) as hexadecimal digits: padded on the right to whole
-hex digits, with trailing zero digits stripped. -/
-def hexFraction (mantBits m : Nat) : String :=
-  let digits := (mantBits + 3) / 4
-  let padded := m <<< (4 * digits - mantBits)
-  let s := String.ofList (Nat.toDigits 16 padded)
-  let s := String.ofList (List.replicate (digits - s.length) '0') ++ s
-  String.ofList (s.toList.reverse.dropWhile (· == '0')).reverse
-
-/-- An IEEE binary floating point bit pattern (`expBits` exponent bits, `mantBits` fraction bits,
-sign on top) as a C99 hexadecimal floating constant, which C99 §6.4.4.2 and OpenCL C convert
-exactly.
-
-* Normal values: `0x1.<hex fraction>p<±exponent>`, trailing zero digits stripped and the `.` dropped
-  when nothing is left: `2.0 ↦ 0x1p+1`, `0.1 ↦ 0x1.999999999999ap-4`.
-* Subnormals: `0x0.<hex fraction>p<emin>`; zero: `0x0p+0`.
-* Negative values (`-0` included) in parentheses: `(-0x0p+0)`.
-* `INFINITY`, `(-INFINITY)` and `NAN`.
-
-`suffix` (`"f"` for `float`) is appended after the constant. -/
-def cHexFloatLiteral (expBits mantBits : Nat) (suffix : String) (bits : Nat) : String :=
-  let neg := (bits >>> (expBits + mantBits)) % 2 == 1
-  let e := (bits >>> mantBits) % 2 ^ expBits
-  let m := bits % 2 ^ mantBits
-  let bias := 2 ^ (expBits - 1) - 1
-  let wrap (body : String) : String := if neg then s!"(-{body})" else body
-  let exponent (x : Int) : String := (if x < 0 then "-" else "+") ++ toString x.natAbs
-  let frac := hexFraction mantBits m
-  let dot := if frac.isEmpty then "" else "." ++ frac
-  if e == 2 ^ expBits - 1 then
-    if m == 0 then wrap "INFINITY" else "NAN"
-  else if e == 0 then
-    if m == 0 then wrap s!"0x0p+0{suffix}"
-    else wrap s!"0x0{dot}p{exponent (1 - (bias : Int))}{suffix}"
-  else
-    wrap s!"0x1{dot}p{exponent ((e : Int) - bias)}{suffix}"
-
-end MapCNames
+/-- The C99 `float` names for `MapExpr.toCExpr`, with exact hexadecimal literals (suffix `f`). -/
+def MapCNames.cFloat32 : MapCNames Float32 where
+  lit := Float32.toCHexLiteral
+  abs := "fabsf"
+  sqrt := "sqrtf"
+  exp := "expf"
+  log := "logf"
+  sin := "sinf"
+  cos := "cosf"
+  min := "fminf"
+  max := "fmaxf"
 
 end NumLean

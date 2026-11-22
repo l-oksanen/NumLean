@@ -5,8 +5,6 @@ public meta import NumLean.Scalar.Model
 public meta import NumLean.Kernel.MapExpr.Complex
 public meta import NumLean.Kernel.MapExpr.ComplexLemmas
 public meta import NumLean.Scalar.Complex64
-public meta import NumLean.Scalar.Internal.Complex64.CNames
-public meta import NumLean.Scalar.Internal.Complex32.CNames
 public meta import NumLean.Kernel.MapExpr.ComplexC
 
 @[expose] public section

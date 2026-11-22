@@ -24,14 +24,11 @@ public import NumLean.Scalar.Internal.AdaptiveFloat.Loops
 public import NumLean.Scalar.Internal.AdaptiveFloat.Mul
 public import NumLean.Scalar.Internal.AdaptiveFloat.Sign
 public import NumLean.Scalar.Internal.AdaptiveFloat.Sum
-public import NumLean.Scalar.Internal.Complex32.CNames
-public import NumLean.Scalar.Internal.Complex64.CNames
 public import NumLean.Scalar.Internal.DoubleDouble.Add
 public import NumLean.Scalar.Internal.DoubleDouble.Mul
 public import NumLean.Scalar.Internal.FastLiterals
-public import NumLean.Scalar.Internal.Float32.CNames
-public import NumLean.Scalar.Internal.Float64.CNames
 public import NumLean.Scalar.Internal.FloatModel
+public import NumLean.Scalar.Internal.HexLiteral
 public import NumLean.Scalar.Model
 public import NumLean.Scalar.Model.Float
 public import NumLean.Scalar.RCOps
@@ -66,7 +63,7 @@ public file; the theorems are in the `…Lemmas` files and, for the value types,
 * `Bridge/RCLike.lean`: the bridge to Mathlib's `RCLike`.
 
 The lemma files are `ROpsLemmas.lean`, `RCOpsLemmas.lean`, `ToRealLemmas.lean`, `RealLemmas.lean`,
-`DoubleDoubleLemmas.lean` and `AdaptiveFloatLemmas.lean`. `Internal/` has the C names of the machine
+`DoubleDoubleLemmas.lean` and `AdaptiveFloatLemmas.lean`. `Internal/` has the hexadecimal literals of the machine
 scalars, the float model, the fast literals and the loops of the double-double and adaptive-float
 operations.
 -/

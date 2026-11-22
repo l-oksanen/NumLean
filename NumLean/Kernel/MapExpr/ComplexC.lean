@@ -2,6 +2,8 @@ module
 
 public import NumLean.Kernel.MapExpr.C
 public import NumLean.Kernel.MapExpr.Complex
+public import NumLean.Scalar.Complex32
+public import NumLean.Scalar.Complex64
 
 /-!
 # Printing complex kernel expressions as C expressions
@@ -13,7 +15,8 @@ parameters) and `q0, q1, …` (complex parameters).
 
 This is a reference printer in C99 `<complex.h>` spelling: complex `+ - * /` and unary `-` are the
 infix operators of `double complex`. A backend without complex types (OpenCL C) prints its own
-expression, as in the `fmin`/`fmax` caveat of `MapCNames`.
+expression, as in the `fmin`/`fmax` caveat of `MapCNames`. `ComplexMapCNames.cComplex64` and
+`ComplexMapCNames.cComplex32` are the C99 tables.
 -/
 
 @[expose] public section
@@ -84,5 +87,27 @@ def RealMapExpr.toCExpr (k : RealMapExpr R K nvar nrparam ncparam)
   | .cabs a => s!"{names.cabs}({a.toCExpr names})"
 
 end
+
+/-- The C99 `<complex.h>` names for `ComplexMapExpr.toCExpr` at `Complex64`: literals
+`CMPLX(<re>, <im>)` in exact hexadecimal. -/
+def ComplexMapCNames.cComplex64 : ComplexMapCNames Float64 Complex64 where
+  real := MapCNames.cFloat64
+  lit z := s!"CMPLX({Float64.toCHexLiteral z.re}, {Float64.toCHexLiteral z.im})"
+  make := "CMPLX"
+  re := "creal"
+  im := "cimag"
+  cabs := "cabs"
+  conj := "conj"
+
+/-- The C99 `<complex.h>` names for `ComplexMapExpr.toCExpr` at `Complex32`: literals
+`CMPLXF(<re>, <im>)` in exact hexadecimal. -/
+def ComplexMapCNames.cComplex32 : ComplexMapCNames Float32 Complex32 where
+  real := MapCNames.cFloat32
+  lit z := s!"CMPLXF({Float32.toCHexLiteral z.re}, {Float32.toCHexLiteral z.im})"
+  make := "CMPLXF"
+  re := "crealf"
+  im := "cimagf"
+  cabs := "cabsf"
+  conj := "conjf"
 
 end NumLean

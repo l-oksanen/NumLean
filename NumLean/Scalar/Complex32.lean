@@ -19,7 +19,7 @@ Elsewhere:
 * `ComplexModelOps Float32 Complex32 (Buffer Complex32)`: `Scalar/Model/Float.lean`;
 * `TensorRingOps` at `Buffer Complex32`: `Interface/Host/ComplexTensorAlgebra.lean` (the generic loops; the code
   that runs is the dispatch over the compiled kernels, `Kernel/Host/ComplexAuto.lean`);
-* the C names `ComplexMapCNames.cComplex32` (a definition): `Internal/Complex32/CNames.lean`;
+* the C names `ComplexMapCNames.cComplex32` of the reference printer: `Kernel/MapExpr/ComplexC.lean`;
 * the rounding instances: `Rounding/ScalarInstances.lean` (the scalar), `Rounding/Instances.lean` (its tensors).
 -/
 

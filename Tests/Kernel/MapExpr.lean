@@ -5,8 +5,6 @@ public meta import NumLean.Scalar.Model
 public meta import NumLean.Kernel.MapExpr.Basic
 public meta import NumLean.Kernel.MapExpr.BasicLemmas
 public meta import NumLean.Kernel.MapExpr.C
-public meta import NumLean.Scalar.Internal.Float64.CNames
-public meta import NumLean.Scalar.Internal.Float32.CNames
 public meta import NumLean.Scalar.Float32
 
 @[expose] public section
