@@ -79,13 +79,29 @@ public import NumLean.Kernel.Host.Text
 public import NumLean.Kernel.Host.Tuning
 
 /-!
-# Host: kernels compiled to C on the host
+# Host: kernels compiled to C on the host, and the instances of the float scalars
 
-`@[kernel_extern]` (`Attr`) compiles a kernel constant, or the members of a family of kernels, into the C that
-Lean generates for the module: the text of the inline `extern` (`Text`, around `Kernel.toHostC` of
+**The backend.** `@[kernel_extern]` (`Attr`) compiles a kernel constant, or the members of a family of kernels,
+into the C that Lean generates for the module: the text of the inline `extern` (`Text`, around `Kernel.toHostC` of
 `Kernel/Codegen/`), the arguments read from a launch (`Args`), the test that decides whether the C may run, with
-which integers and without bounds tests (`Test`), and the launches of a compiled kernel, each logically the
-reference semantics (`Compiled`: `Host.Compiled`, with the trusted statement `Host.Compiled.store`; `Family`:
-`Host.Code`, `Host.Family`; `Front`: store kernels and per-element kernels). `Lib`: the kernels of the library
-compiled at `Float32` and `Float64`; `Ops`: operations of `Kernel/Ops/` with compiled launches.
+which integers and without bounds tests (`Test`, `TestText`), and the launches of a compiled kernel, each logically
+the reference semantics (`Compiled`: `Host.Compiled`, with the trusted statement `Host.Compiled.store`; `Family`:
+`Host.Code`, `Host.Family`; `Front`: store kernels, store kernels with a prelude, per-element kernels).
+
+**The kernels and their code.** `Lib/`: the `@[kernel_extern]` tags of the kernels of the library; `Codes`: the
+structures of compiled code that the operations take; `Lib`: their values at `Float32` and `Float64`.
+
+**The compiled operations**, each equal to its operation of `Kernel/Ops/` (`…Lemmas`): `Ops` (updates, scatters,
+gathers, through layouts), `ReduceFast` (the reductions in the order of the host), `GemvMat` (the matrix-vector
+product), `GerRows` (the rank-one update), `AxpySelf`, `GemmFast` (the matrix product by tiles), `Direct` (the
+launches on the operands of one axis, a class with its instances in `Lib/Direct`), `Copy` (`copySlice`),
+`ScatterAdd` (the ordered scatter-add), `RealAction` (the real action on `Complex64`), `Map` (element-wise maps,
+a prototype not attached to an instance), `Complex/Ops`; `Layout`: the layout predicates they decide by a walk.
+
+**The structures of the classes.** `Ring` (`Host.tensorRingOps`, real), `Complex/Ring` (complex), `CopyAuto`
+(`TensorType`), `ScatterAdd`, `Complex/ScatterAdd`; **the dispatch** between NumLean's loops and the compiled
+kernels: `Tuning` (the tuning table of the run, `Host.Tuning.current`), `Dispatch` (`Host.Choice`,
+`tensorRingOpsDispatch`), `Auto` (the real dispatch, which **is** the instance of `Float32` and `Float64`),
+`Complex/Auto`; **the code of the other float instances**: `Code` (every `@[csimp]` swap); `Model` (the scalar
+models of the float scalars).
 -/

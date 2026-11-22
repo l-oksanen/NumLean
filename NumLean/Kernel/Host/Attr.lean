@@ -34,7 +34,10 @@ when the constant is compiled, prints its C (`Host.externText`, around `Kernel.t
   `Host/Front.lean`). For a family: `X.host32 : Host.Family (fun r => K r) Float32`, likewise `X.host64`
   (`Host.Family.run`, …): a table of the members `0, …, n`; another member runs the semantics.
 
-and, per kernel (`B` is `X`, or `X.m<i>` for the member `i` of a family):
+**What a user calls** is `X.host32`, `X.host64` (above), the launches on the operands `B.launch<p>`,
+`B.launchIn<p>` (below, for a kernel with a plain signature) and, with `wide`, `B.cpu`. **Everything else that the
+attribute declares is an internal step of these**: the kernel, the plan and its literal, the tests of a launch,
+the calls of the C, the compiled value. Per kernel (`B` is `X`, or `X.m<i>` for the member `i` of a family):
 
 * `B.kernel : Kernel`: the kernel; `B.plan : Unit → Host.Plan`: its plan, computed at its first launch;
 * `B.lit : Host.Plan`: the plan as a literal, computed by the handler (`Host.planText`), and
@@ -49,8 +52,9 @@ and, per kernel (`B` is `X`, or `X.m<i>` for the member `i` of a family):
   the parameters) and the call;
 * `B.compiled<p> : Host.Compiled R`.
 
-**Launches on the operands themselves.** For a kernel whose parameters are all `real` or `int`, whose buffers
-are all buffers of reals and whose launch grid has at most three axes (`Host.plainSig`), also, per precision:
+**Launches on the operands themselves** (what a user calls, and their internal steps). For a kernel whose
+parameters are all `real` or `int`, whose buffers are all buffers of reals and whose launch grid has at most three
+axes (`Host.plainSig`), also, per precision:
 
 * `B.launch<p> p0 … x0 … g0 … init` and `B.launchIn<p> p0 … x0 … g0 …`: **the launch and the update in place
   (on the first buffer) on scalars, integers, tensors `R^[n]` and the extents of the grid**, with the theorems

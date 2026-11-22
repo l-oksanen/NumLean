@@ -94,7 +94,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
 - `Kernel/`: Kernel: expressions and programs that a backend runs as one kernel
   - `Kernel/Codegen.lean`: Codegen: a kernel as C text
   - `Kernel/Complex.lean`: Complex: complex scalars as `real[2]` in kernels
-  - `Kernel/Host.lean`: Host: kernels compiled to C on the host
+  - `Kernel/Host.lean`: Host: kernels compiled to C on the host, and the instances of the float scalars
   - `Kernel/IR.lean`: IR: the kernel language and its semantics
   - `Kernel/Lib.lean`: Lib: functions to call from kernels
   - `Kernel/Machine.lean`: Machine: a kernel on machine integers
@@ -134,7 +134,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
       - `Kernel/Complex/Ops/Lanes.lean`: Complex reductions and the matrix-vector product through NumLean's layouts, in parallel
       - `Kernel/Complex/Ops/LanesGemm.lean`: The batched complex matrix product through NumLean's layouts, by tiles
       - `Kernel/Complex/Ops/Products.lean`: Complex operations through NumLean's layouts of any rank: products and reductions
-  - `Kernel/Host/`: Host: kernels compiled to C on the host
+  - `Kernel/Host/`: Host: kernels compiled to C on the host, and the instances of the float scalars
     - `Kernel/Host/Args.lean`: The arguments of a compiled kernel, read from a launch
     - `Kernel/Host/Attr.lean`: The attribute `@[kernel_extern]`: a kernel compiled to C on the host
     - `Kernel/Host/Auto.lean`: The size-aware tensor algebra of the host: a dispatch between NumLean's loops and the compiled kernels
