@@ -96,6 +96,57 @@ theorem triIdx_lt {d i j : Nat} (hij : i < j) (hj : j < d) :
 @[noinline] def nestedK (A : Float64^[p, m]) (B : Float64^[m, n]) : Float64^[p] :=
   Tensor.ofFnK fun i => sum m fun j => let t := A[i, j]; t * sum n fun k => B[j, k] * t
 
+/-! #### `ba`: the reprojection error of an observation, a small tensor per work item -/
+
+@[inline] def projectiveToEuclidean (Xcam : Float64^⟦3⟧) : Float64^⟦2⟧ :=
+  ⊞ (i : Fin 2) => Xcam[i.castSucc] / Xcam[(2 : Fin 3)]
+
+@[inline] def radialDistort (rad proj : Float64^⟦2⟧) : Float64^⟦2⟧ :=
+  let rsq := proj.dot proj
+  let L := 1 + rad[(0 : Fin 2)] * rsq + rad[(1 : Fin 2)] * rsq * rsq
+  L • proj
+
+@[inline] def rodrigues (rot pt : Float64^⟦3⟧) : Float64^⟦3⟧ :=
+  if 0 < rot.dot rot then
+    let theta := ROps.sqrt (rot.dot rot)
+    let costheta := ROps.cos theta
+    let sintheta := ROps.sin theta
+    let thetaInv := 1 / ROps.sqrt (rot.dot rot)
+    let w : Float64^⟦3⟧ := thetaInv • rot
+    let wxp := SmallTensor.cross₃ w pt
+    let tmp := w.dot pt * (1 - costheta)
+    costheta • pt + sintheta • wxp + tmp • w
+  else
+    let rxp := SmallTensor.cross₃ rot pt
+    pt + rxp
+
+@[inline] def project (cam : Float64^⟦11⟧) (X : Float64^⟦3⟧) : Float64^⟦2⟧ :=
+  let camC : Float64^⟦3⟧ := ⊞ (i : Fin 3) => cam[(⟨3 + i.val, by omega⟩ : Fin 11)]
+  let Xo := X - camC
+  let rot : Float64^⟦3⟧ := ⊞ (i : Fin 3) => cam[(⟨i.val, by omega⟩ : Fin 11)]
+  let Xcam := rodrigues rot Xo
+  let proj := projectiveToEuclidean Xcam
+  let rad : Float64^⟦2⟧ := ⊞ (i : Fin 2) => cam[(⟨9 + i.val, by omega⟩ : Fin 11)]
+  let distorted := radialDistort rad proj
+  let center : Float64^⟦2⟧ := ⊞ (i : Fin 2) => cam[(⟨7 + i.val, by omega⟩ : Fin 11)]
+  cam[(6 : Fin 11)] • distorted + center
+
+@[inline] def reprojObs (cams : Float64^[n + 1, 11]) (X : Float64^[m + 1, 3]) (w : Float64^[p])
+    (feats : Float64^[p, 2]) (i : Fin p) : Float64^⟦2⟧ :=
+  let ci : Fin (n + 1) := ⟨i.val % (n + 1), Nat.mod_lt _ (by omega)⟩
+  let pi : Fin (m + 1) := ⟨i.val % (m + 1), Nat.mod_lt _ (by omega)⟩
+  let cam : Float64^⟦11⟧ := ⊞ k => cams[ci, k]
+  let x : Float64^⟦3⟧ := ⊞ k => X[pi, k]
+  let feat : Float64^⟦2⟧ := ⊞ k => feats[i, k]
+  w[i] • (project cam x - feat)
+
+@[noinline] def reprojF (cams : Float64^[n + 1, 11]) (X : Float64^[m + 1, 3]) (w : Float64^[p])
+    (feats : Float64^[p, 2]) : Tensor (Float64^⟦2⟧) (Fin p) :=
+  Tensor.ofFn fun i => reprojObs cams X w feats i
+@[noinline] def reprojK (cams : Float64^[n + 1, 11]) (X : Float64^[m + 1, 3]) (w : Float64^[p])
+    (feats : Float64^[p, 2]) : Tensor (Float64^⟦2⟧) (Fin p) :=
+  Tensor.ofFnK fun i => reprojObs cams X w feats i
+
 /-! ### Harness -/
 
 @[noinline] def call {α : Type} (p : Unit → α) : IO α := pure (p ())
@@ -119,6 +170,11 @@ def timeIt {α : Type} (reps : Nat) (p : Unit → α) : IO (Nat × α) := do
 def sameBits {I : Type} {nI : Nat} [IndexType I nI] (x y : Float64^[I]) : Bool :=
   (List.finRange nI).all fun k =>
     (x[IndexType.fromFin (I := I) k]).toBits == (y[IndexType.fromFin (I := I) k]).toBits
+
+/-- Two tensors of small vectors agree bit for bit. -/
+def sameBits2 {p : Nat} (x y : Tensor (Float64^⟦2⟧) (Fin p)) : Bool :=
+  (List.finRange p).all fun k => (List.finRange 2).all fun c =>
+    (x[k][c]).toBits == (y[k][c]).toBits
 
 def fixed2 (x : Float) : String :=
   let c := (x * 100 + 0.5).floor.toUInt64.toNat
@@ -182,5 +238,16 @@ def main (args : List String) : IO UInt32 := do
     let A := mat p m 9
     let B := mat m n 10
     ok := ok && (← row "nested folds" s!"{p}, {m}×{n}" reps (fun _ => nestedF A B) (fun _ => nestedK A B))
+  for p in [1, 10, 1000, 100000] do
+    let cams : Float64^[5, 11] := Tensor.ofFn fun ij => val (ij.1.val * 11 + ij.2.val + 11) / 400
+    let X : Float64^[7, 3] := Tensor.ofFn fun ij => val (ij.1.val * 3 + ij.2.val + 12) / 30 + (if ij.2.val = 2 then 40 else 0)
+    let w := vec p 13
+    let feats := mat p 2 14
+    let (tf, xf) ← timeIt reps (fun _ => reprojF cams X w feats)
+    let (tk, xk) ← timeIt reps (fun _ => reprojK cams X w feats)
+    let same := sameBits2 xf xk
+    ok := ok && same
+    IO.println s!"| ba reprojection | {p} | {fixed2 (tf.toFloat / p.toFloat)} | {fixed2 (tk.toFloat / p.toFloat)} | \
+      {fixed2 (tf.toFloat / (max tk 1).toFloat)}× | {if same then "yes" else "NO"} |"
   IO.println (if ok then "all results agree bit for bit" else "SOME RESULTS DIFFER")
   return if ok then 0 else 1

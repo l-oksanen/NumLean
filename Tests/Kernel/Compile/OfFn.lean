@@ -106,6 +106,44 @@ def sumL (n : Nat) (f : Fin n → R) : R := (List.finRange n).foldl (fun s i => 
 
 def rowSums {m n : Nat} (A : R^[m, n]) : R^[m] := Tensor.ofFnK fun i => sumL n fun j => A[i, j]
 
+/-! #### Small tensors (`ba`) -/
+
+def projectiveToEuclidean (Xcam : R^⟦3⟧) : R^⟦2⟧ :=
+  ⊞ (i : Fin 2) => Xcam[i.castSucc] / Xcam[(2 : Fin 3)]
+
+def radialDistort (rad proj : R^⟦2⟧) : R^⟦2⟧ :=
+  let rsq := proj.dot proj
+  let L := 1 + rad[(0 : Fin 2)] * rsq + rad[(1 : Fin 2)] * rsq * rsq
+  L • proj
+
+/-- `ba`'s Rodrigues rotation: `cross₃`, an `if` on a small tensor, `let`s of small tensors. -/
+def rodrigues (rot pt : R^⟦3⟧) : R^⟦3⟧ :=
+  if 0 < rot.dot rot then
+    let theta := ROps.sqrt (rot.dot rot)
+    let costheta := ROps.cos theta
+    let sintheta := ROps.sin theta
+    let w : R^⟦3⟧ := (1 / theta) • rot
+    let wxp := SmallTensor.cross₃ w pt
+    let tmp := w.dot pt * (1 - costheta)
+    costheta • pt + sintheta • wxp + tmp • w
+  else
+    pt + SmallTensor.cross₃ rot pt
+
+/-- A scalar from small tensors. -/
+def norms {n : Nat} (X : R^[n, 3]) : R^[n] :=
+  Tensor.ofFnK fun i => let v : R^⟦3⟧ := ⊞ k => X[i, k]; v.dot v
+
+/-- Small tensors as the elements: a kernel of `real[2]`. -/
+def projAll {n : Nat} (X : R^[n, 3]) (rad : R^⟦2⟧) : Tensor (R^⟦2⟧) (Fin n) :=
+  Tensor.ofFnK fun i => radialDistort rad (projectiveToEuclidean (⊞ k => X[i, k]))
+
+def rodAll {n : Nat} (X R3 : R^[n, 3]) : Tensor (R^⟦3⟧) (Fin n) :=
+  Tensor.ofFnK fun i => rodrigues (⊞ k => R3[i, k]) (⊞ k => X[i, k])
+
+theorem rodAll_eq {n : Nat} (X R3 : R^[n, 3]) :
+    rodAll X R3 = Tensor.ofFn fun i : Fin n => rodrigues (⊞ k => R3[i, k]) (⊞ k => X[i, k]) :=
+  Lemmas.ofFnK_eq _ _
+
 end Generic
 
 /-! ### At `Float64`: the kernel is compiled to C (`@[kernel_extern]`) -/
@@ -122,7 +160,7 @@ error: could not synthesize default value for parameter 'c' using tactics
 ---
 error: compile_ofFn: unsupported scalar term
   g x[i]
-The body of the function may use: `let`, `if`/`dite`, `+ - * /`, unary `-`, `ROps.exp`/`log`/`sqrt`/`sin`/`cos`/`tanh`/`abs`/`min`/`max`, numeric literals, reads `x[t]` of captured tensors of scalars, and on indices `Fin.val`, `Fin.succ`, `Fin.castSucc`, `Fin.mk`, pairs and their projections, natural numbers with `+ - * / %`, comparisons, `¬ ∧ ∨`; closed subterms are computed by the caller. Other definitions are unfolded.
+The body of the function may use: `let`, `if`/`dite`, `+ - * /`, unary `-`, `ROps.exp`/`log`/`sqrt`/`sin`/`cos`/`tanh`/`abs`/`min`/`max`, numeric literals, reads `x[t]` of captured tensors of scalars, and on indices `Fin.val`, `Fin.succ`, `Fin.castSucc`, `Fin.mk`, pairs and their projections, natural numbers with `+ - * / %`, comparisons, `¬ ∧ ∨`, folds `Fin.foldl`, small tensors of literal shapes; closed subterms are computed by the caller. Other definitions are unfolded.
 -/
 #guard_msgs (error) in
 example {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]

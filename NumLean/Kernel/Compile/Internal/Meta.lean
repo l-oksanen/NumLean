@@ -33,6 +33,8 @@ open Lean Meta Elab
 
 /-- What the second pass needs: the signature and the context of the work item. -/
 structure ECtx where
+  /-- The scalar, its `ROps` instance, the family of small tensors and its instance. -/
+  ctx4 : Array Lean.Expr := #[]
   /-- The signature `Sig.mk params bufs []`. -/
   S : Lean.Expr
   /-- The context `Ctx.mk params views gid odims` of the work item. -/
@@ -84,6 +86,10 @@ structure Info where
   locals : Array FVarId
   /-- The representation of the index of the work item. -/
   item : FVarId
+  /-- The IR type of the element the kernel returns: `Ty.real`, or `Ty.arr s` for a small tensor. -/
+  outTy : Lean.Expr := mkConst ``Ty.real
+  /-- For a small tensor result: its rank and shape and its number of components. -/
+  outShape : Option (Lean.Expr × Lean.Expr × Nat) := none
 
 /-- An index as the first pass keeps it. -/
 inductive IdxRep where
@@ -95,6 +101,8 @@ inductive IdxRep where
 abbrev CM := ReaderT (Info × Scope) (StateRefT St MetaM)
 
 meta section
+
+
 
 /-! ### Building terms -/
 
@@ -119,9 +127,13 @@ def mkVar : List Lean.Expr → Nat → MetaM Lean.Expr
   | [], _ => throwError "compile_ofFn: internal error: a variable out of its context"
 
 /-- `e.eval c ρ = rhs`. -/
-def evalEq (c ρ e rhs : Lean.Expr) : MetaM Lean.Expr := do
-  let Γ := (← whnfR (← inferType e)).getAppArgs[1]!
-  mkEq (← mkAppOptM ``Expr.eval #[none, none, none, none, none, Γ, c, ρ, none, e]) rhs
+def evalEq (ec : ECtx) (ρ e rhs : Lean.Expr) : MetaM Lean.Expr := do
+  -- `e : Expr S Γ τ`, built directly: no unification
+  let ty ← inferType e
+  let Γ := ty.getAppArgs[1]!; let τ := ty.getAppArgs[2]!
+  let lhs := mkAppN (mkConst ``Expr.eval) (ec.ctx4 ++ #[ec.S, Γ, ec.c, ρ, τ, e])
+  let denote := mkApp4 (mkConst ``Ty.denote) ec.ctx4[0]! ec.ctx4[2]! ec.ctx4[3]! τ
+  return mkApp3 (mkConst ``Eq [1]) denote lhs rhs
 
 /-- `((n : Nat) : Int)`. -/
 def natEnc (n : Lean.Expr) : Lean.Expr := mkApp3 (mkConst ``Nat.cast [0]) (mkConst ``Int) (mkConst ``instNatCastInt) n
@@ -131,13 +143,19 @@ def idxEnc (t : Lean.Expr) : MetaM Lean.Expr := do
   return natEnc (← mkAppM ``Fin.val #[← mkAppM ``IndexType.toFin #[t]])
 
 /-- A proof by reflexivity of `e.eval c ρ = rhs`: the IR term evaluates to `rhs` by unfolding. -/
-def rflEval (c ρ e rhs : Lean.Expr) : MetaM Lean.Expr := do
-  return hint (← mkEqRefl rhs) (← evalEq c ρ e rhs)
+def rflEval (ec : ECtx) (ρ e rhs : Lean.Expr) : MetaM Lean.Expr := do
+  return hint (← mkEqRefl rhs) (← evalEq ec ρ e rhs)
 
 /-! ### The first pass -/
 
 def scope : CM Scope := return (← read).2
 def info : CM Info := return (← read).1
+
+/-- The type is the scalar `R`, up to reducible unfolding (a small tensor is not unfolded: at a float its
+storage is a family of types that is expensive to reduce). -/
+def isScalar (t : Lean.Expr) : CM Bool := do
+  if t.isAppOf ``SmallTensor || t.isAppOf ``Tensor then return false
+  withReducible (isDefEq t (← info).R)
 
 /-- No variable of the first pass occurs in `e`: it is computed by the caller. -/
 def isClosed (e : Lean.Expr) : CM Bool := do
@@ -163,7 +181,7 @@ def addParam (val ty : Lean.Expr) : CM Emit := do
   return fun ec => do
     let v ← mkVar ec.paramTys i
     let e := mkApp4 (mkConst ``Expr.param) ec.S (listTy sc.tys) ty v
-    return (e, ← rflEval ec.c sc.ρ e val)
+    return (e, ← rflEval ec sc.ρ e val)
 
 def addBuf (x : Lean.Expr) : CM Nat := do
   let st ← get
@@ -177,13 +195,17 @@ def unsupported {α : Type} (what : String) (e : Lean.Expr) : CM α :=
   throwError "compile_ofFn: unsupported {what}{indentExpr e}\nThe body of the function may use: `let`, \
     `if`/`dite`, `+ - * /`, unary `-`, `ROps.exp`/`log`/`sqrt`/`sin`/`cos`/`tanh`/`abs`/`min`/`max`, numeric literals, \
     reads `x[t]` of captured tensors of scalars, and on indices `Fin.val`, `Fin.succ`, `Fin.castSucc`, \
-    `Fin.mk`, pairs and their projections, natural numbers with `+ - * / %`, comparisons, `¬ ∧ ∨`; \
-    closed subterms are computed by the caller. Other definitions are unfolded."
+    `Fin.mk`, pairs and their projections, natural numbers with `+ - * / %`, comparisons, `¬ ∧ ∨`, \
+    folds `Fin.foldl`, small tensors of literal shapes; closed subterms are computed by the caller. Other \
+    definitions are unfolded."
 
 /-- `e` with its head definition unfolded, if it has one. A field of an instance that is a variable (`ROps.tanh`
 of a generic scalar) is not unfolded: there is nothing to translate. -/
 def unfold? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
   let e' := e.headBeta
+  if e' != e then return some e'
+  -- a `match` on a literal, a projection of a constructor
+  let e' ← whnfCore e
   if e' != e then return some e'
   let r ← match ← unfoldProjInst? e with
     | some e'' => pure (some e''.headBeta)
@@ -192,14 +214,29 @@ def unfold? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
   | some e'' => if e''.getAppFn.isProj || e''.getAppFn.isFVar then return none else return some e''
   | none => return none
 
-/-- A node built from one lemma: the IR term `mk irs` and the proof `lemma proofs`. -/
+initialize arityCache : IO.Ref (Std.HashMap Name Nat) ← IO.mkRef {}
+
+/-- The number of arguments of a constant (cached: the step lemmas are fixed). -/
+def arity (n : Name) : MetaM Nat := do
+  if let some a := (← arityCache.get).get? n then return a
+  let a ← forallTelescope (← getConstInfo n).type fun xs _ => return xs.size
+  arityCache.modify (·.insert n a)
+  return a
+
+/-- A node built from one step lemma: the IR term `mk irs` and the proof `lemma proofs`, the context of the lemma
+given explicitly. -/
 def node (lemmaName : Name) (mk : ECtx → List Lean.Expr → MetaM Lean.Expr) (args : List Emit) : CM Emit := do
   let sc ← scope
+  let n ← arity lemmaName
   return fun ec => do
     let rs ← args.mapM (· ec)
     let ir ← mk ec (rs.map (·.1))
-    let pf ← mkAppM lemmaName (rs.map (·.2)).toArray
-    let _ := sc
+    -- the context of every step lemma, given: `{R} [ROps R] {Rt} [SmallTensorOps R Rt] {S} {Γ} {c} {ρ}`
+    let pre : Array (Option Lean.Expr) :=
+      (ec.ctx4 ++ #[ec.S, listTy sc.tys, ec.c, sc.ρ]).map some
+    let hyps := (rs.map (·.2)).toArray.map some
+    let mid := Array.replicate (n - pre.size - hyps.size) none
+    let pf ← mkAppOptM lemmaName (pre ++ mid ++ hyps)
     return (ir, pf)
 
 def irRBin (op : Name) : ECtx → List Lean.Expr → MetaM Lean.Expr := fun ec xs => do
@@ -225,7 +262,7 @@ def natLit (n : Nat) : CM Emit := do
   let sc ← scope
   return fun ec => do
     let e := irLitInt ec.S (listTy sc.tys) n
-    return (e, ← rflEval ec.c sc.ρ e (natEnc (mkRawNatLit n)))
+    return (e, ← rflEval ec sc.ρ e (natEnc (mkRawNatLit n)))
 
 /-- The raw value of a natural literal `n` or `OfNat.ofNat n`. -/
 def natLit? (e : Lean.Expr) : Option Nat :=
@@ -243,12 +280,56 @@ def rops : List (Name × Name × Bool) :=
    (``Lemmas.sin, ``RUn.sin, false), (``Lemmas.cos, ``RUn.cos, false), (``Lemmas.abs, ``RUn.abs, false),
    (``Lemmas.min, ``RBin.min, true), (``Lemmas.max, ``RBin.max, true)]
 
-/-- The head constant and the arity of the right side of a step lemma. -/
+initialize headCache : IO.Ref (Std.HashMap Name (Option (Name × Nat))) ← IO.mkRef {}
+
+/-- The head constant and the arity of the right side of a step lemma (cached). -/
 def ropsHead? (lem : Name) : MetaM (Option (Name × Nat)) := do
+  if let some h := (← headCache.get).get? lem then return h
+  let h ← ropsHeadRaw? lem
+  headCache.modify (·.insert lem h)
+  return h
+
+where ropsHeadRaw? (lem : Name) : MetaM (Option (Name × Nat)) := do
   let info ← getConstInfo lem
   forallTelescope info.type fun _ concl => do
     let some (_, _, rhs) := concl.eq? | return none
     return rhs.getAppFn.constName?.map (·, rhs.getAppNumArgs)
+
+/-- The extents of a literal shape `s` (`h(3)`, `h(2, 2)`), by reduction; `none` if one is not a literal. -/
+partial def shapeDims (sh : Lean.Expr) : MetaM (Option (List Nat)) := do
+  let rec go (l : Lean.Expr) : MetaM (Option (List Nat)) := do
+    let l ← whnf l
+    if l.isAppOfArity ``List.nil 1 then return some []
+    if l.isAppOfArity ``List.cons 3 then
+      let some a := (← whnf l.appFn!.appArg!).rawNatLit? | return none
+      let some t ← go l.appArg! | return none
+      return some (a :: t)
+    return none
+  go (← mkAppM ``HTuple.toList #[sh])
+
+/-- A small tensor type `SmallTensor R s` with a literal shape: its extents. -/
+def smallDims? (ty : Lean.Expr) : MetaM (Option (List Nat)) := do
+  let ty ← instantiateMVars ty
+  unless ty.isAppOf ``SmallTensor do return none
+  shapeDims ty.appArg!
+
+/-- The literal value of a natural number, by reduction. -/
+def natVal? (e : Lean.Expr) : MetaM (Option Nat) := do
+  return (← whnf e).rawNatLit?
+
+/-- The proof of `k < n` by `decide`, built directly (the kernel of Lean checks it). -/
+def ltProof (k : Nat) (n : Lean.Expr) : Lean.Expr :=
+  let lt := mkApp4 (mkConst ``LT.lt [0]) (mkConst ``Nat) (mkConst ``instLTNat) (mkNatLit k) n
+  mkApp3 (mkConst ``of_decide_eq_true) lt (mkApp2 (mkConst ``Nat.decLt) (mkNatLit k) n)
+    (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
+
+/-- The position `⟨k, _⟩ : Fin N`. -/
+def finLit (N k : Nat) : MetaM Lean.Expr := do
+  -- the bound by `decide`, built directly (the kernel of Lean checks it)
+  let lt := mkApp4 (mkConst ``LT.lt [0]) (mkConst ``Nat) (mkConst ``instLTNat) (mkNatLit k) (mkNatLit N)
+  let pf := mkApp3 (mkConst ``of_decide_eq_true) lt (mkApp2 (mkConst ``Nat.decLt) (mkNatLit k) (mkNatLit N))
+    (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
+  return mkApp3 (mkConst ``Fin.mk) (mkNatLit N) (mkNatLit k) pf
 
 /-- `(a, b).1` is `a` and `(a, b).2` is `b`, through nested projections. -/
 partial def reduceProjMk (e : Lean.Expr) : Lean.Expr :=
@@ -293,7 +374,7 @@ partial def compileNat (e : Lean.Expr) : CM Emit := do
     let sc ← scope
     return fun ec => do
       let (ir, pf) ← emit ec
-      return (ir, hint pf (← evalEq ec.c sc.ρ ir (natEnc e)))
+      return (ir, hint pf (← evalEq ec sc.ρ ir (natEnc e)))
   if e.isAppOfArity ``ite 5 then
     let args := e.getAppArgs
     let hc ← compileProp args[1]! args[2]!
@@ -318,7 +399,7 @@ partial def compileIdx (t : Lean.Expr) : CM IdxRep := do
       return .leaf fun ec => do
         let v ← mkVar sc.tys k
         let ir := mkApp4 (mkConst ``Expr.var) ec.S (listTy sc.tys) tyInt v
-        return (ir, ← rflEval ec.c sc.ρ ir (← idxEnc t))
+        return (ir, ← rflEval ec sc.ρ ir (← idxEnc t))
   if ← isClosed t then
     return .leaf (← addParam (← idxEnc t) tyInt)
   if t.isAppOfArity ``Prod.mk 4 then
@@ -344,7 +425,7 @@ partial def compileIdx (t : Lean.Expr) : CM IdxRep := do
       let Γ := listTy sc.tys
       let ir := mkApp5 (mkConst ``Expr.ibin) ec.S Γ (mkConst ``IBin.add) ea (irLitInt ec.S Γ 1)
       let pf ← mkAppM ``Lemmas.finSucc #[ha]
-      return (ir, hint pf (← evalEq ec.c sc.ρ ir (← idxEnc t)))
+      return (ir, hint pf (← evalEq ec sc.ρ ir (← idxEnc t)))
   if t.isAppOfArity ``Fin.castSucc 2 || t.isAppOfArity ``Fin.mk 3 then
     -- the same position: `(castSucc i).val = i.val`, `(⟨n, h⟩ : Fin m).val = n`
     let a ← if t.isAppOfArity ``Fin.mk 3 then compileNat t.appFn!.appArg!
@@ -352,7 +433,7 @@ partial def compileIdx (t : Lean.Expr) : CM IdxRep := do
     let sc ← scope
     return .leaf fun ec => do
       let (ir, pf) ← a ec
-      return (ir, hint pf (← evalEq ec.c sc.ρ ir (← idxEnc t)))
+      return (ir, hint pf (← evalEq ec sc.ρ ir (← idxEnc t)))
   if t.isAppOfArity ``ite 5 || t.isAppOfArity ``dite 5 then
     let dep := t.isAppOfArity ``dite 5
     let args := t.getAppArgs
@@ -388,8 +469,8 @@ partial def linearize : IdxRep → CM Emit
     return fun ec => do
       let (xa, ha) ← ea ec
       let (xb, hb) ← eb ec
-      let ha := hint ha (← evalEq ec.c sc.ρ xa (← idxEnc (← mkAppM ``Prod.fst #[t])))
-      let hb := hint hb (← evalEq ec.c sc.ρ xb (← idxEnc (← mkAppM ``Prod.snd #[t])))
+      let ha := hint ha (← evalEq ec sc.ρ xa (← idxEnc (← mkAppM ``Prod.fst #[t])))
+      let hb := hint hb (← evalEq ec sc.ρ xb (← idxEnc (← mkAppM ``Prod.snd #[t])))
       let (xn, hn) ← en ec
       let Γ := listTy sc.tys
       let ir := mkApp5 (mkConst ``Expr.ibin) ec.S Γ (mkConst ``IBin.add) xb
@@ -407,7 +488,7 @@ partial def itemRep : CM IdxRep := do
   if r == 1 then
     return .leaf fun ec => do
       let e := mkApp2 (mkConst ``Expr.gid) ec.S (listTy sc.tys)
-      return (e, ← rflEval ec.c sc.ρ e (← idxEnc j))
+      return (e, ← rflEval ec sc.ρ e (← idxEnc j))
   let rec build (J t : Lean.Expr) (k : Nat) : CM (IdxRep × Nat) := do
     let J ← whnfR J
     if J.isAppOfArity ``Prod 2 then
@@ -420,7 +501,7 @@ partial def itemRep : CM IdxRep := do
       let hk ← mkDecideProof (← mkAppM ``LT.lt #[mkRawNatLit k, mkRawNatLit r])
       let pf ← mkAppOptM ``Lemmas.gaxis #[none, none, none, none, ec.S, listTy sc.tys, sc.ρ, none, none, none,
         none, none, none, none, ec.params, ec.views, j, mkRawNatLit r, mkRawNatLit k, hr, hk]
-      return (e, hint pf (← evalEq ec.c sc.ρ e (← idxEnc t)))
+      return (e, hint pf (← evalEq ec sc.ρ e (← idxEnc t)))
     return (.leaf leaf, k + 1)
   return (← build J j 0).1
 
@@ -465,7 +546,7 @@ partial def compilePropCanon (p : Lean.Expr) : CM Emit := do
     node lem (irCmp ctor op) [a, b]
   let isNat (x : Lean.Expr) : CM Bool := do return (← whnfR (← inferType x)).isConstOf ``Nat
   let isFin (x : Lean.Expr) : CM Bool := do return (← whnfR (← inferType x)).isAppOfArity ``Fin 1
-  let isR (x : Lean.Expr) : CM Bool := do isDefEq (← inferType x) (← info).R
+  let isR (x : Lean.Expr) : CM Bool := do isScalar (← inferType x)
   let finVal (x : Lean.Expr) : CM Emit := do compileNat (← mkAppM ``Fin.val #[x])
   if p.isAppOfArity ``LT.lt 4 || p.isAppOfArity ``LE.le 4 || p.isAppOfArity ``Eq 3 then
     let x := p.appFn!.appArg!
@@ -504,6 +585,85 @@ partial def compilePropCanon (p : Lean.Expr) : CM Emit := do
       return mkApp4 (mkConst (if and then ``Expr.and else ``Expr.or)) ec.S Γ xs[0]! xs[1]!) [a, b]
   unsupported "condition" p
 
+/-- A small tensor with a literal shape: one scalar node per component `k`, with the value `t.getFlat ⟨k, _⟩`. -/
+partial def compileSmall (t : Lean.Expr) : CM (Array Emit) := do
+  let some dims ← smallDims? (← inferType t) | unsupported "small tensor (its shape must be literal)" t
+  (Array.range (dims.foldl (· * ·) 1)).mapM (compileSmallComp t)
+
+/-- **The component `k` of a small tensor** with a literal shape: a scalar node with the value
+`t.getFlat ⟨k, _⟩`. Only that component is translated, so a read `x[k]` of a built tensor costs one component. -/
+partial def compileSmallComp (t : Lean.Expr) (k : Nat) : CM Emit := do
+  let t := t.consumeMData
+  let ty ← inferType t
+  let some dims ← smallDims? ty | unsupported "small tensor (its shape must be literal)" t
+  let N := dims.foldl (· * ·) 1
+  let sc ← scope
+  let target : MetaM Lean.Expr := do
+    let xa := ty.getAppArgs
+    return mkAppN (mkConst ``SmallTensor.getFlat) #[xa[0]!, xa[1]!, xa[2]!, xa[3]!, xa[4]!, t, ← finLit N k]
+  -- a small local of the kernel
+  if let .fvar fv := t then
+    if let some j := sc.vars.idxOf? fv then
+      let xa := ty.getAppArgs
+      let rk := xa[3]!; let sh := xa[4]!
+      return fun ec => do
+        let Γ := listTy sc.tys
+        let v ← mkVar sc.tys j
+        let ir := mkApp6 (mkConst ``Expr.comp) ec.S Γ rk sh
+          (mkApp4 (mkConst ``Expr.var) ec.S Γ (mkApp2 (mkConst ``Ty.arr) rk sh) v) (irLitInt ec.S Γ k)
+        let hk := ltProof k (mkNatLit N)
+        let pf := mkAppN (mkConst ``Lemmas.stVar) (ec.ctx4 ++ #[ec.S, Γ, ec.c, sc.ρ, rk, sh, v, mkNatLit k, hk])
+        return (ir, hint pf (← evalEq ec sc.ρ ir (← target)))
+  -- a closed small tensor: the component is a parameter
+  if ← isClosed t then return ← addParam (← target) tyReal
+  let zip (lem op : Name) : CM Emit := do
+    node lem (irRBin op) [← compileSmallComp t.appFn!.appArg! k, ← compileSmallComp t.appArg! k]
+  if t.isAppOfArity ``HAdd.hAdd 6 then return ← zip ``Lemmas.stAdd ``RBin.add
+  if t.isAppOfArity ``HSub.hSub 6 then return ← zip ``Lemmas.stSub ``RBin.sub
+  if t.isAppOfArity ``Neg.neg 3 then
+    return ← node ``Lemmas.stNeg (irRUn ``RUn.neg) [← compileSmallComp t.appArg! k]
+  if t.isAppOfArity ``HSMul.hSMul 6 then
+    return ← node ``Lemmas.stSMul (irRBin ``RBin.mul)
+      [← compileReal t.appFn!.appArg!, ← compileSmallComp t.appArg! k]
+  -- builders, `⊞`
+  if t.isAppOf ``SmallTensor.ofFn1 then
+    let g := t.appArg!
+    let e ← compileReal (mkApp g (← finLit N k)).headBeta
+    return fun ec => do
+      let (ir, pf) ← e ec
+      let n := t.getAppArgs[3]!
+      let pf' := mkAppN (mkConst ``Lemmas.stOfFn1)
+        (ec.ctx4 ++ #[ec.S, listTy sc.tys, ec.c, sc.ρ, n, ir, g, mkNatLit k, ltProof k n, pf])
+      return (ir, hint pf' (← evalEq ec sc.ρ ir (← target)))
+  if t.isAppOf ``SmallTensor.ofFn2 then
+    let g := t.appArg!
+    let (m, n) := (dims.getD 0 1, dims.getD 1 1)
+    let e ← compileReal (mkApp2 g (← finLit m (k / n)) (← finLit n (k % n))).headBeta
+    return fun ec => do
+      let (ir, pf) ← e ec
+      let lt (a b : Nat) : MetaM Lean.Expr := do mkDecideProof (← mkAppM ``LT.lt #[mkNatLit a, mkNatLit b])
+      let pf' ← mkAppOptM ``Lemmas.stOfFn2 #[none, none, none, none, none, none, none, none, none, none,
+        ir, g, mkNatLit (k / n), mkNatLit (k % n), ← lt (k / n) m, ← lt (k % n) n,
+        hint (← lt k N) (← mkAppM ``LT.lt #[← mkAppM ``HAdd.hAdd #[← mkAppM ``HMul.hMul
+          #[mkNatLit (k / n), mkNatLit n], mkNatLit (k % n)], ← mkAppM ``HTuple.numel #[ty.appArg!]]), pf]
+      return (ir, hint pf' (← evalEq ec sc.ρ ir (← target)))
+  if t.isAppOf ``SmallTensor.const then
+    let a ← compileReal t.appArg!
+    return fun ec => do
+      let (ir, pf) ← a ec
+      return (ir, hint (← mkAppM ``Lemmas.stConst #[pf]) (← evalEq ec sc.ρ ir (← target)))
+  if t.isAppOfArity ``ite 5 then
+    let args := t.getAppArgs
+    let hc ← compileProp args[1]! args[2]!
+    return ← node ``Lemmas.stIte (fun ec xs' => do
+      let Γ := (← inferType xs'[1]!).getAppArgs[1]!
+      return mkApp6 (mkConst ``Expr.select) ec.S Γ tyReal xs'[0]! xs'[1]! xs'[2]!)
+      [hc, ← compileSmallComp args[3]! k, ← compileSmallComp args[4]! k]
+  if let .letE _ _ v b _ := t then return ← compileSmallComp (b.instantiate1 v) k
+  match ← unfold? t with
+  | some t' => compileSmallComp t' k
+  | none => unsupported "small tensor" t
+
 /-- A scalar: a `real` node with the value `e`. -/
 partial def compileReal (e : Lean.Expr) : CM Emit := do
   let e := e.consumeMData
@@ -515,13 +675,13 @@ partial def compileReal (e : Lean.Expr) : CM Emit := do
       return fun ec => do
         let v ← mkVar sc.tys k
         let ir := mkApp4 (mkConst ``Expr.var) ec.S (listTy sc.tys) tyReal v
-        return (ir, ← rflEval ec.c sc.ρ ir e)
+        return (ir, ← rflEval ec sc.ρ ir e)
   -- literals
   if e.isAppOfArity ``OfNat.ofNat 3 then
     if let some n := natLit? e then
       return fun ec => do
         let ir := mkApp3 (mkConst ``Expr.litNat) ec.S (listTy sc.tys) (mkRawNatLit n)
-        return (ir, ← rflEval ec.c sc.ρ ir e)
+        return (ir, ← rflEval ec sc.ρ ir e)
   if e.isAppOfArity ``OfScientific.ofScientific 5 then
     let args := e.getAppArgs
     match args[2]!, args[3]!, args[4]! with
@@ -529,7 +689,7 @@ partial def compileReal (e : Lean.Expr) : CM Emit := do
       if s.isConstOf ``Bool.true || s.isConstOf ``Bool.false then
         return fun ec => do
           let ir := mkApp5 (mkConst ``Expr.litSci) ec.S (listTy sc.tys) args[2]! s args[4]!
-          return (ir, ← rflEval ec.c sc.ρ ir e)
+          return (ir, ← rflEval ec sc.ρ ir e)
     | _, _, _ => pure ()
   -- a closed scalar is a parameter
   if ← isClosed e then return ← addParam e tyReal
@@ -555,12 +715,50 @@ partial def compileReal (e : Lean.Expr) : CM Emit := do
           xs[0]! (mkConst ``PUnit.unit [3])
         return mkAppN (mkConst ``Prim.call) #[listTy [tyReal], tyReal, mkConst ``Lib.tanh, ec.S, Γ, ea])
         [← compileReal e.appArg!]
+  -- a component of a small tensor at a literal index
+  if e.isAppOfArity ``GetElem.getElem 8 then
+    let args := e.getAppArgs
+    if let some dims ← smallDims? args[0]! then
+      let idx := args[6]!
+      let ity ← whnfR (← inferType idx)
+      let k? : Option Nat ← (do
+        if ity.isAppOfArity ``Fin 1 then natVal? (← mkAppM ``Fin.val #[idx])
+        else if ity.isConstOf ``Nat then natVal? idx
+        else if ity.isAppOfArity ``Prod 2 then do
+          let some a ← natVal? (← mkAppM ``Fin.val #[← mkAppM ``Prod.fst #[idx]]) | pure none
+          let some b ← natVal? (← mkAppM ``Fin.val #[← mkAppM ``Prod.snd #[idx]]) | pure none
+          pure (some (a * dims.getD 1 1 + b))
+        else pure none)
+      let some k := k? | unsupported "index of a small tensor (it must be a literal)" e
+      unless k < dims.foldl (· * ·) 1 do unsupported "index of a small tensor (out of bounds)" e
+      let xk ← compileSmallComp args[5]! k
+      return fun ec => do
+        let (ir, pf) ← xk ec
+        return (ir, hint pf (← evalEq ec sc.ρ ir e))
+  -- the dot product of small vectors: `x₀ y₀ + x₁ y₁ + …`
+  if e.isAppOf ``SmallTensor.dot && e.getAppNumArgs ≥ 2 then
+    let x := e.appFn!.appArg!; let y := e.appArg!
+    let some [n] ← smallDims? (← inferType x) | unsupported "dot product (of vectors of literal length)" e
+    unless 1 ≤ n ∧ n ≤ 16 do unsupported "dot product (of 1 to 16 components)" e
+    let xs ← compileSmall x
+    let ys ← compileSmall y
+    let mut acc ← node ``Lemmas.mul (irRBin ``RBin.mul) [xs[0]!, ys[0]!]
+    for k in [1:n] do
+      let p ← node ``Lemmas.mul (irRBin ``RBin.mul) [xs[k]!, ys[k]!]
+      acc ← node ``Lemmas.add (irRBin ``RBin.add) [acc, p]
+    let accF := acc
+    return fun ec => do
+      let (ir, pf) ← accF ec
+      let hdot ← mkAppM ``Lemmas.dot_eq_sumFn #[x, y]
+      let some (_, _, sumE) := (← inferType hdot).eq? | throwError "compile_ofFn: internal error: dot"
+      let pf := hint pf (← evalEq ec sc.ρ ir sumE)
+      return (ir, ← mkEqTrans pf (← mkEqSymm hdot))
   -- a read of a captured tensor
   if e.isAppOfArity ``GetElem.getElem 8 then
     let args := e.getAppArgs
     let x := args[5]!
     let coll ← whnfR args[0]!
-    if coll.isAppOf ``Tensor && !(← isDefEq (← inferType args[6]!) coll.getAppArgs[1]!) then
+    if coll.isAppOf ``Tensor && !(← withReducible (isDefEq (← inferType args[6]!) coll.getAppArgs[1]!)) then
       -- an untyped index (`x[i, 0, j]`): the read at the typed index `UntypedIndex.ofRaw`
       if let some e' ← unfoldProjInst? e then return ← compileReal e'.headBeta
     if coll.isAppOf ``Tensor then
@@ -622,16 +820,56 @@ def exposeFolds (e : Lean.Expr) : MetaM Lean.Expr :=
     | some s' => return .visit s'
     | none => return .continue)
 
+/-- `e` with the occurrences of the closed subterm `s` (no loose bound variables) replaced by `x`, syntactically:
+`kabstract` would compare subterms up to unfolding, which is expensive on small tensors at a float. -/
+def replaceTerm (e s x : Lean.Expr) : Lean.Expr :=
+  e.replace fun t => if t == s then some x else none
+
+/-- `let n : t := v; e[s ↦ n]`: the subterm `s` of `e` made a `let`. -/
+def letOf (n : Name) (t s e : Lean.Expr) : MetaM Lean.Expr :=
+  withLocalDeclD n t fun x => return mkLet n t s ((replaceTerm e s x).abstract #[x])
+
 /-- A `let` inside an expression of the body, floated out: `a + (let t := v; b)` is `let t := v; a + b` (the same
 term up to `zeta`). Outermost first; only a `let` that mentions no variable bound between it and the body. -/
 def floatLet? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
   let some s := e.find? (fun s => s.isLet && !s.hasLooseBVars) | return none
   if s == e then return none
   let .letE n t v b _ := s | return none
-  let abs ← kabstract e s
   withLocalDeclD n t fun x => do
-    let e2 := abs.instantiate1 (b.instantiate1 x)
+    let e2 := replaceTerm e s (b.instantiate1 x)
     return some (mkLet n t v (e2.abstract #[x]))
+
+/-- The heads the translator knows: they are kept by `prepare`. -/
+def primHeads : List Name :=
+  [``HAdd.hAdd, ``HSub.hSub, ``HMul.hMul, ``HDiv.hDiv, ``HMod.hMod, ``Neg.neg, ``HSMul.hSMul,
+   ``GetElem.getElem, ``OfNat.ofNat, ``OfScientific.ofScientific, ``ite, ``dite, ``Fin.foldl, ``Fin.val,
+   ``Fin.succ, ``Fin.castSucc, ``SmallTensor.ofFn1, ``SmallTensor.ofFn2, ``SmallTensor.const,
+   ``SmallTensor.dot, ``LT.lt, ``LE.le, ``Eq, ``Not, ``And, ``Or, ``Nat.min, ``Nat.max]
+
+/-- A definition that `prepare` unfolds: a plain definition that is not a known head, an instance, a
+projection or a `match`. -/
+def unfoldable (c : Name) : MetaM Bool := do
+  if primHeads.contains c then return false
+  let env ← getEnv
+  let some (.defnInfo _) := env.find? c | return false
+  if isInstanceCore env c then return false
+  if (← isProjectionFn c) then return false
+  if (← isMatcher c) then return false
+  return true
+
+/-- **The body with the user's definitions inlined** (the same term up to `delta`, `beta` and the reduction of
+`match`es on literals): their `let`s become `let`s of the body, which the translator shares. Closed subterms are
+left as they are (they are parameters): a subterm is closed when its free variables are all variables of the
+caller (`outer`), not the work item nor a variable bound inside the body. -/
+def prepare (e : Lean.Expr) (outer : LocalContext) : MetaM Lean.Expr :=
+  Meta.transform e (pre := fun s => do
+    if !s.hasAnyFVar (fun fv => !outer.contains fv) then return .done s
+    let s' ← withConfig (fun cfg => { cfg with zeta := false, zetaDelta := false }) (whnfCore s)
+    if s' != s then return .visit s'
+    if let .const c _ := s.getAppFn then
+      if ← unfoldable c then
+        if let some s'' ← unfoldDefinition? s then return .visit s''.headBeta
+    return .continue)
 
 /-- A fold of scalars `Fin.foldl n g init` in the body that mentions a variable of the first pass (a closed one is
 a parameter), outermost first. -/
@@ -639,6 +877,24 @@ def findFold? (e : Lean.Expr) : CM (Option Lean.Expr) := do
   let l := (← info).locals
   return e.find? fun s =>
     s.isAppOfArity ``Fin.foldl 4 && !s.hasLooseBVars && s.hasAnyFVar (fun fv => l.contains fv)
+
+/-- The IR `vofFn` of the components of the small tensor `x` (of `N` components, shape `sh` of rank `rk`), and the
+proof that it evaluates to `x` (`Lemmas.vofFn`). -/
+def vecOf (ec : ECtx) (sc : Scope) (comps : Array Emit) (x rk sh : Lean.Expr) (N : Nat) :
+    MetaM (Lean.Expr × Lean.Expr) := do
+  let rs ← comps.mapM (· ec)
+  let Γ := listTy sc.tys
+  let exprTy := mkApp3 (mkConst ``Expr) ec.S Γ tyReal
+  let l ← mkListLit exprTy (rs.map (·.1)).toList
+  let mut all : Lean.Expr := mkConst ``True.intro
+  for (_, pk) in rs.reverse do
+    all ← mkAppM ``And.intro #[pk, all]
+  let allTy ← mkAppOptM ``AllComp #[none, none, none, none, ec.S, Γ, rk, sh, ec.c, sc.ρ, x, mkNatLit 0, l]
+  let numel ← mkAppM ``HTuple.numel #[sh]
+  let hl := hint (← mkEqRefl (mkNatLit N)) (← mkEq (← mkAppM ``List.length #[l]) numel)
+  let pv ← mkAppM ``Lemmas.vofFn #[l, hl, hint all allTy]
+  let fn ← mkAppOptM ``listExpr #[ec.S, Γ, numel, l]
+  return (mkApp5 (mkConst ``Expr.vofFn) ec.S Γ rk sh fn, pv)
 
 /-- The IR of the loop `for i in [0:n] do body` over the accumulator, in the context `Γ` of the fold. -/
 def loopIR (ec : ECtx) (Γ : List Lean.Expr) (irn irg : Lean.Expr) : Lean.Expr :=
@@ -654,27 +910,53 @@ partial def compileBody (e : Lean.Expr) : CM Emit := do
   let e := e.consumeMData
   let R := (← info).R
   if let .letE n t v b _ := e then
-    if ← isDefEq t R then
+    if ← isScalar t then
       if v.isAppOfArity ``Fin.foldl 4 then return ← compileFoldLet n v b
       let ev ← compileReal v
       let sc ← scope
       return ← withLocal n t fun y => do
         let sc' : Scope := { tys := tyReal :: sc.tys, vars := y.fvarId! :: sc.vars, ρ := ← pushEnv tyReal y sc }
         let eb ← withReader (fun (i, _) => (i, sc')) (compileBody (b.instantiate1 y))
+        let outTy := (← info).outTy
         return fun ec => do
           let (irv, hv) ← ev ec
           let (irb, hb) ← eb ec
-          let ir := mkApp6 (mkConst ``Body.letMut) ec.S (listTy sc.tys) tyReal tyReal irv irb
+          let ir := mkApp6 (mkConst ``Body.letMut) ec.S (listTy sc.tys) tyReal outTy irv irb
           let hb' ← mkLambdaFVars #[y] hb
           return (ir, ← mkAppM ``Lemmas.letMut #[hv, hb'])
+    if let some dims ← smallDims? t then
+      -- a small tensor: one local of the IR type `real[s]`
+      let N := dims.foldl (· * ·) 1
+      let comps ← compileSmall v
+      let sc ← scope
+      let ta := t.getAppArgs
+      let rk := ta[3]!; let sh := ta[4]!
+      let arrTy := mkApp2 (mkConst ``Ty.arr) rk sh
+      return ← withLocal n t fun y => do
+        let sc' : Scope := { tys := arrTy :: sc.tys, vars := y.fvarId! :: sc.vars, ρ := ← pushEnv arrTy y sc }
+        let eb ← withReader (fun (i, _) => (i, sc')) (compileBody (b.instantiate1 y))
+        let outTy := (← info).outTy
+        return fun ec => do
+          let (irv, hv) ← vecOf ec sc comps v rk sh N
+          let (irb, hb) ← eb ec
+          let ir := mkApp6 (mkConst ``Body.letMut) ec.S (listTy sc.tys) arrTy outTy irv irb
+          return (ir, ← mkAppM ``Lemmas.letMut #[hv, ← mkLambdaFVars #[y] hb])
     return ← compileBody (b.instantiate1 v)
-  let e ← exposeFolds (← Core.betaReduce e)
+  let e ← Core.betaReduce e
   if let some e' ← floatLet? e then return ← compileBody e'
   if let some fold ← findFold? e then
-    if ← isDefEq (← inferType fold) R then
-      return ← compileBody (mkLet `s R fold (← kabstract e fold))
-  let er ← compileReal e
+    if ← isScalar (← inferType fold) then
+      return ← compileBody (← letOf `s R fold e)
   let sc ← scope
+  if let some (rk, sh, N) := (← info).outShape then
+    -- a small tensor: `vofFn` of its components (`Lemmas.vofFn`)
+    let comps ← compileSmall e
+    unless comps.size == N do unsupported "small tensor result (its shape)" e
+    let outTy := (← info).outTy
+    return fun ec => do
+      let (ir, pv) ← vecOf ec sc comps e rk sh N
+      return (mkApp4 (mkConst ``Body.ret) ec.S (listTy sc.tys) outTy ir, ← mkAppM ``Lemmas.ret #[pv])
+  let er ← compileReal e
   return fun ec => do
     let (ir, pf) ← er ec
     return (mkApp4 (mkConst ``Body.ret) ec.S (listTy sc.tys) tyReal ir, ← mkAppM ``Lemmas.ret #[pf])
@@ -719,14 +1001,15 @@ partial def compileFoldLet (sName : Name) (fold b : Lean.Expr) : CM Emit := do
   let (eb, sFv) ← withLocal sName R fun s' => do
     let sc' : Scope := { tys := tyReal :: sc.tys, vars := s'.fvarId! :: sc.vars, ρ := ← pushEnv tyReal s' sc }
     return (← withReader (fun (i, _) => (i, sc')) (compileBody (b.instantiate1 s')), s')
+  let outTy := (← info).outTy
   return fun ec => do
     let (irv, hv) ← ev ec
     let (irn, hn) ← en ec
     let (irg, hg) ← eg ec
     let (irb, hb) ← eb ec
     let Γa := listTy (tyReal :: sc.tys)
-    let ir := mkApp6 (mkConst ``Body.letMut) ec.S (listTy sc.tys) tyReal tyReal irv
-      (mkApp5 (mkConst ``Body.seq) ec.S Γa tyReal (loopIR ec sc.tys irn irg) irb)
+    let ir := mkApp6 (mkConst ``Body.letMut) ec.S (listTy sc.tys) tyReal outTy irv
+      (mkApp5 (mkConst ``Body.seq) ec.S Γa outTy (loopIR ec sc.tys irn irg) irb)
     return (ir, ← mkAppM ``Lemmas.foldl #[hv, hn, hg, ← mkLambdaFVars #[sFv] hb])
 
 /-- A statement that sets the scalar variable number `k` of the scope to the value of `e` (with `let`s and folds
@@ -736,7 +1019,7 @@ partial def compileStmt (e : Lean.Expr) (k : Nat) : CM Emit := do
   let R := (← info).R
   let sc ← scope
   if let .letE n t v b _ := e then
-    if ← isDefEq t R then
+    if ← isScalar t then
       if v.isAppOfArity ``Fin.foldl 4 then
         let (ev, en, eg) ← compileFoldParts v
         let (et, sFv) ← withLocal n R fun s' => do
@@ -761,11 +1044,11 @@ partial def compileStmt (e : Lean.Expr) (k : Nat) : CM Emit := do
         let ir := mkApp5 (mkConst ``Stmt.letMut) ec.S (listTy sc.tys) tyReal irv irs
         return (ir, ← mkAppM ``Lemmas.stmtLet #[hv, ← mkLambdaFVars #[yFv] hs])
     return ← compileStmt (b.instantiate1 v) k
-  let e ← exposeFolds (← Core.betaReduce e)
+  let e ← Core.betaReduce e
   if let some e' ← floatLet? e then return ← compileStmt e' k
   if let some fold ← findFold? e then
-    if ← isDefEq (← inferType fold) R then
-      return ← compileStmt (mkLet `s R fold (← kabstract e fold)) k
+    if ← isScalar (← inferType fold) then
+      return ← compileStmt (← letOf `s R fold e) k
   let er ← compileReal e
   return fun ec => do
     let (ir, pf) ← er ec
@@ -824,12 +1107,21 @@ structure Result where
 /-- **`compile_ofFn`** on the goal `OfFnKernel R f`: the translation, not yet assigned. -/
 def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
   let ty ← whnfR (← instantiateMVars (← goal.getType))
-  unless ty.isAppOfArity ``OfFnKernel 15 do
+  unless ty.isAppOfArity ``OfFnKernel 23 do
     throwError "compile_ofFn: the goal is not `OfFnKernel R f`:{indentExpr ty}"
   let args := ty.getAppArgs
   let R := args[0]!; let Rt := args[3]!; let instST := args[4]!
-  let J := args[8]!; let sh := args[12]!; let f := args[14]!
+  let X := args[8]!; let J := args[16]!; let sh := args[20]!; let f := args[22]!
+  -- the element: a scalar, or a small tensor of a literal shape
+  let (outTy, outShape) ← do
+    if X.isAppOf ``SmallTensor then
+      let some dims ← smallDims? X | throwError "compile_ofFn: the shape of the small tensors must be literal:{indentExpr X}"
+      let xa := X.getAppArgs
+      let rk := xa[3]!; let shX := xa[4]!
+      pure (mkApp2 (mkConst ``Ty.arr) rk shX, some (rk, shX, dims.foldl (· * ·) 1))
+    else pure (tyReal, none)
   let jName := match f with | .lam n .. => n | _ => `j
+  let outer ← getLCtx
   withLocalDeclD jName J fun j => do
     let body0 := (mkApp f j).headBeta
     -- the equations tagged `@[kernel_rewrite]`, applied first
@@ -839,8 +1131,9 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
     let jd ← j.fvarId!.getDecl
     let unitTy := mkConst ``Unit
     let _ := unitTy
-    let inf : Info := { R, Rt, instST, locals := #[j.fvarId!], item := j.fvarId! }
+    let inf : Info := { R, Rt, instST, locals := #[j.fvarId!], item := j.fvarId!, outTy, outShape }
     let sc0 : Scope := { ρ := mkConst ``Unit.unit }
+    let body ← prepare body outer
     let (eb, st) ← ((compileBody body).run (inf, sc0)).run {}
     -- the signature
     let paramTys := st.params.toList.map (·.ty)
@@ -855,11 +1148,11 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
     let gid ← mkAppM ``Fin.val #[← mkAppM ``IndexType.toFin #[j]]
     let odims ← mkAppM ``HTuple.toList #[sh]
     let c ← mkAppOptM ``Ctx.mk #[R, Rt, instST, S, params, views, gid, odims]
-    let ec : ECtx := { S, c, params, views, odims, paramTys, bufTys }
+    let ec : ECtx := { ctx4 := #[R, args[2]!, Rt, instST], S, c, params, views, odims, paramTys, bufTys }
     let (irBody, pf) ← withExistingLocalDecls (jd :: st.decls.toList) (eb ec)
     if irBody.hasFVar then
       throwError "compile_ofFn: internal error: the kernel depends on a variable{indentExpr irBody}"
-    let kernel := mkApp3 (mkConst ``ElemKernel.mk) tyReal S irBody
+    let kernel := mkApp3 (mkConst ``ElemKernel.mk) outTy S irBody
     let evalAt ← mkAppM ``ElemKernel.evalAt #[kernel, params, views, gid, odims]
     let pf ← match hRw? with
       | some h => mkEqTrans (hint pf (← mkEq evalAt body)) (← mkEqSymm h)

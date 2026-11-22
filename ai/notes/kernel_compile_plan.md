@@ -109,15 +109,45 @@ Measurements (same machine, load ~7, median of 21, ns per element, bit-identical
 | gmm `qTimesX` | d = 64 | 91.41 | 31.25 | 2.9× |
 | gmm `qTimesX` | d = 1000 | 1386.71 | 479.64 | 2.9× |
 
+## Phase 3: small tensors (2026-11-22)
+
+* **Scalarized.** A small tensor of a literal shape is kept as its components: one scalar node per position `k`
+  with the value `x.getFlat ⟨k, _⟩` (`compileSmallComp`; lemmas `stAdd`, `stSub`, `stNeg`, `stSMul`, `stConst`,
+  `stOfFn1`, `stOfFn2`, `stIte`, `dot_eq_sumFn`). A read `x[k]` at a literal index translates the component `k`
+  only. `dot` is the left-associated sum of `sumFn`, which is NumLean's `unrolledSum` up to 16 components, so the
+  bits are the same. `cross₃` is unfolded (its `match` on the literal dimension reduces).
+* **`let`s of small tensors** are one local `real[s]` of the kernel (`vofFn` of the components,
+  `Lemmas.vofFn`), read by `comp` (`Lemmas.stVar`).
+* **Small tensors as elements**: `KernelElem X R` (instances for `R` and `SmallTensor R s`) generalizes
+  `OfFnKernel`/`Tensor.ofFnK` to `Tensor (SmallTensor R s) J`, a kernel of `real[s]` (`ElemKernel.runArr`). On the
+  host the C runs through `ElemKernel.runArrHost` (the general launch, not the direct one: `@[kernel_extern]`'s
+  direct launches are for outputs of reals only).
+* **`prepare`**: the user's definitions in the body are inlined before the translation (not the known heads, not
+  instances, projections, `match`es; not closed subterms, which are parameters), so their `let`s are `let`s of the
+  kernel and shared, instead of substituted into every component.
+* **Compile time.** ba's whole reprojection (`project` with `rodrigues`, `cross₃`, distortion) took ~15 s to
+  translate; now 2.9 s: syntactic abstraction instead of `kabstract` (whose `isDefEq` unfolds a float's small tensor
+  storage family), `isScalar` at reducible transparency, caches of the arities and heads of the step lemmas,
+  `evalEq`, `getFlat` targets, `Fin` literals and the small-tensor lemmas built with `mkAppN` (no unification).
+  The rest is `mkAppOptM` in `node` (1.4 s). The `@[kernel_extern]` handler runs without the heartbeat limit (its
+  checks reduce the kernel).
+
+Measurements (load ~3–6, ns per observation, bit-identical): ba reprojection error per observation (camera and
+point by `i % (n + 1)`, not a `LookupMap`): 1000 obs 50.7 → 23.5 (2.2×), 100000 obs 51.9 → 22.3 (2.3×); 1 obs
+370 → 920 and 10 obs 56 → 98 (the general launch costs ~0.9 µs).
+
 ## Next
 
+0. The direct launch for kernels of `real[s]` (`@[kernel_extern]`'s `plainSig` accepts outputs of reals only), so
+   small-tensor outputs lose their ~0.9 µs. The rest of the compile time (`node`).
 1. (Partly done.) The rest of the fixed cost: the run-time test (bounds known by typing), the zero fill. For
    tiny launches, a Lean-native lowering of the same IR.
 2. Phase 2, rest: integer buffers (`LookupMap.get`, ht's `pos[corr.get i, j]`, ba's camera gather). Waits on
    master's plan to store `LookupMap` in `IndexArray` (6fb5d976); the kernel needs the range of the entries
    (`< n`, from `LookupMap.Valid`) for `Kernel.bound`. ht's `skinStep`/`boneStep` read only tensors and are
    already in the subset. The `@[kernel_rewrite]` equation of NumLeanAD's `sum` belongs in NumLeanAD.
-3. Phase 3: `SmallTensor` values and outputs (`vofFn`, `.arr` outputs); targets: ba, the ht builders.
+3. Phase 3, rest: small tensors at non-literal indices (`comp` of an IR value), loops with a small accumulator,
+   `matMul`/`matVecMul`, ranks above 2; small-tensor `let`s inside loop bodies (`compileStmt` substitutes them).
 4. Done for `tanh` (`Lib.tanh`, `__builtin_tanh` on the host). The other `ROps` functions the same way when
    needed; other leaf index types (`Idx`, `FinHTuple`).
 5. Phase 4: reverse mode of compiled kernels (with NumLeanAD's pattern kernels).

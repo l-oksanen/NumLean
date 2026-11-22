@@ -406,6 +406,122 @@ theorem Lemmas.stmtFold {τ : Ty} {v : Var Γ τ} {n : Nat} {e : Expr S Γ .real
 
 end Steps
 
+/-! ### Small tensors, component by component
+
+A small tensor `x : SmallTensor R s` of a body is kept as its components: one scalar node per position `k`, with
+the value `x.getFlat k`. -/
+
+section Small
+
+variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig} {Γ : List Ty}
+  {c : Ctx R S} {ρ : Env R Γ} {r : Rank} {s : Shape r}
+
+open SmallTensor
+
+theorem Lemmas.stAdd {a b : Expr S Γ .real} {x y : SmallTensor R s} {k : Fin s.numel}
+    (ha : a.eval c ρ = x.getFlat k) (hb : b.eval c ρ = y.getFlat k) :
+    (Expr.rbin .add a b).eval c ρ = (x + y).getFlat k := by
+  rw [add ha hb]
+  show _ = SmallTensorOps.get (SmallTensorOps.ofFn _) _
+  rw [SmallTensorOps.get_ofFn]; rfl
+
+theorem Lemmas.stSub {a b : Expr S Γ .real} {x y : SmallTensor R s} {k : Fin s.numel}
+    (ha : a.eval c ρ = x.getFlat k) (hb : b.eval c ρ = y.getFlat k) :
+    (Expr.rbin .sub a b).eval c ρ = (x - y).getFlat k := by
+  rw [sub ha hb]
+  show _ = SmallTensorOps.get (SmallTensorOps.ofFn _) _
+  rw [SmallTensorOps.get_ofFn]; rfl
+
+theorem Lemmas.stNeg {a : Expr S Γ .real} {x : SmallTensor R s} {k : Fin s.numel}
+    (ha : a.eval c ρ = x.getFlat k) : (Expr.runa .neg a).eval c ρ = (-x).getFlat k := by
+  rw [neg ha]
+  show _ = SmallTensorOps.get (SmallTensorOps.ofFn _) _
+  rw [SmallTensorOps.get_ofFn]; rfl
+
+theorem Lemmas.stSMul {a b : Expr S Γ .real} {α : R} {x : SmallTensor R s} {k : Fin s.numel}
+    (ha : a.eval c ρ = α) (hb : b.eval c ρ = x.getFlat k) :
+    (Expr.rbin .mul a b).eval c ρ = (α • x).getFlat k := by
+  rw [mul ha hb]
+  show _ = SmallTensorOps.get (SmallTensorOps.ofFn _) _
+  rw [SmallTensorOps.get_ofFn]; rfl
+
+theorem Lemmas.stConst {a : Expr S Γ .real} {α : R} {k : Fin s.numel} (ha : a.eval c ρ = α) :
+    a.eval c ρ = (SmallTensor.const α : SmallTensor R s).getFlat k := by
+  rw [ha]
+  show _ = SmallTensorOps.get (SmallTensorOps.const _) _
+  rw [SmallTensorOps.get_const]
+
+theorem Lemmas.stZero {a : Expr S Γ .real} {k : Fin s.numel} (ha : a.eval c ρ = 0) :
+    a.eval c ρ = (0 : SmallTensor R s).getFlat k := stConst ha
+
+theorem Lemmas.stOfFn1 {n : Nat} {a : Expr S Γ .real} {g : Fin n → R} (k : Nat) (hk : k < n)
+    (ha : a.eval c ρ = g ⟨k, hk⟩) : a.eval c ρ = (ofFn1 g).getFlat ⟨k, hk⟩ := by
+  rw [ha]
+  show _ = SmallTensorOps.get (SmallTensorOps.ofFn _) _
+  rw [SmallTensorOps.get_ofFn]; rfl
+
+theorem Lemmas.stOfFn2 {m n : Nat} {a : Expr S Γ .real} {g : Fin m → Fin n → R} (i j : Nat) (hi : i < m)
+    (hj : j < n) (hk : i * n + j < (h(m, n) : Shape _).numel) (ha : a.eval c ρ = g ⟨i, hi⟩ ⟨j, hj⟩) :
+    a.eval c ρ = (ofFn2 g).getFlat ⟨i * n + j, hk⟩ := by
+  rw [ha]
+  show _ = SmallTensorOps.get (SmallTensorOps.ofFn _) _
+  rw [SmallTensorOps.get_ofFn]
+  have hu : (unflatten (⟨i * n + j, hk⟩ : Fin (h(m, n) : Shape _).numel) : FinHTuple h(m, n))
+      = FinHTuple.ix2 ⟨i, hi⟩ ⟨j, hj⟩ := by
+    rw [← Lemmas.unflatten_flatIndex (FinHTuple.ix2 ⟨i, hi⟩ ⟨j, hj⟩)]; rfl
+  rw [hu]; rfl
+
+theorem Lemmas.stIte {p : Prop} [inst : Decidable p] {e : Expr S Γ .bool} {a b : Expr S Γ .real}
+    {x y : SmallTensor R s} {k : Fin s.numel} (he : e.eval c ρ = @decide p inst) (ha : a.eval c ρ = x.getFlat k)
+    (hb : b.eval c ρ = y.getFlat k) :
+    (Expr.select e a b).eval c ρ = (@_root_.ite _ p inst x y).getFlat k := by
+  rw [ite he ha hb]; cases inst <;> rfl
+
+/-- The dot product of vectors is the interpreter's sum of the products (`sumFn`), which unfolds at a literal
+length to `x₀ y₀ + x₁ y₁ + …`. -/
+theorem Lemmas.dot_eq_sumFn {n : Nat} (x y : R^⟦n⟧) : x.dot y = sumFn n (fun i => x[i] * y[i]) :=
+  (KernelLang.Lemmas.sumFn_eq_unrolledSum n _).symm
+
+/-- A component of a small local: `v[k]`. -/
+theorem Lemmas.stVar {v : Var Γ (.arr s)} (k : Nat) (hk : k < s.numel) :
+    (Expr.comp (Expr.var v) (.litInt k)).eval c ρ = (Env.get v ρ).getFlat ⟨k, hk⟩ :=
+  KernelLang.Lemmas.vcomp_natCast _ k hk
+
+/-- The components of a small result, from a list of scalar expressions (zero beyond its end). -/
+def listExpr {S : Sig} {Γ : List Ty} (N : Nat) (l : List (Expr S Γ .real)) : Fin N → Expr S Γ .real :=
+  fun k => l.getD k.val (.litNat 0)
+
+/-- Every expression of `l` evaluates to the component of `x` at its position, counted from `i`. -/
+def AllComp (c : Ctx R S) (ρ : Env R Γ) (x : SmallTensor R s) : Nat → List (Expr S Γ .real) → Prop
+  | _, [] => True
+  | i, e :: l => e.eval c ρ = (if h : i < s.numel then x.getFlat ⟨i, h⟩ else 0) ∧ AllComp c ρ x (i + 1) l
+
+theorem Lemmas.allComp_getD {x : SmallTensor R s} :
+    ∀ (l : List (Expr S Γ .real)) (i : Nat), AllComp c ρ x i l → ∀ j, j < l.length →
+      (l.getD j (.litNat 0)).eval c ρ = (if h : i + j < s.numel then x.getFlat ⟨i + j, h⟩ else 0)
+  | [], _, _, j, hj => by simp at hj
+  | e :: l, i, ⟨he, hl⟩, j, hj => by
+    cases j with
+    | zero => simpa using he
+    | succ j =>
+      have := allComp_getD l (i + 1) hl j (by simp at hj; omega)
+      simp only [List.getD_cons_succ]
+      rw [this]
+      simp only [Nat.add_assoc, Nat.add_comm 1 j]
+
+/-- **A small result from its components.** -/
+theorem Lemmas.vofFn {x : SmallTensor R s} (l : List (Expr S Γ .real)) (hl : l.length = s.numel)
+    (h : AllComp c ρ x 0 l) : (Expr.vofFn (listExpr s.numel l)).eval c ρ = x := by
+  show SmallTensor.ofFlat (fun j => (listExpr s.numel l j).eval c ρ) = x
+  apply KernelLang.Lemmas.SmallTensor.ext_flat
+  intro k
+  rw [SmallTensor.Lemmas.getFlat_ofFlat]
+  show (l.getD k.val (.litNat 0)).eval c ρ = _
+  rw [allComp_getD l 0 h k.val (by rw [hl]; exact k.isLt)]
+  simp [k.isLt]
+
+end Small
+
 /-! ### The launch -/
 
 section Launch

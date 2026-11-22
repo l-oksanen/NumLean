@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Run.ElemKernel
+public import NumLean.Kernel.Run.ElemKernelLemmas
 
 /-!
 # `Tensor.ofFnK`: `Tensor.ofFn` as one kernel launch
@@ -40,28 +41,63 @@ open NumLean.Tensor
 is in `Kernel/Compile.lean`; the syntax is declared here so that `Tensor.ofFnK` can name it as its default. -/
 syntax (name := compileOfFn) "compile_ofFn" : tactic
 
+/-- **The elements a per-element kernel computes**: the scalar `R` (IR `real`) and the small tensors
+`SmallTensor R s` (IR `real[s]`). `out` is the IR type, `toX` reads its value as an `X` (the identity at both
+instances), `run` is the launch over the axes of `J` (`ElemKernel.run`, `ElemKernel.runArr`), and `getElem_run`
+says that its entry `j` is the element of the work item `j`. -/
+class KernelElem (X : Type) (R : outParam Type) {Rs : outParam Type}
+    {Rt : outParam ({r : Rank} → Shape r → Type)} [ROps R] [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+    [ArrayType Rs R] {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] where
+  /-- The IR type of an element. -/
+  out : Ty
+  /-- An element of the IR type as an `X`. -/
+  toX : out.denote R → X
+  /-- The launch over the axes of `J`. -/
+  run [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (J : Type) {nJ : Nat}
+    [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] : Tensor X J
+  /-- The entry `j` of the launch is the element of the work item `j`. -/
+  getElem_run [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (J : Type)
+    {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] (j : J) :
+    (run k params ins J)[j] = toX (k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList)
+
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- **A per-element kernel that computes `f`**: the kernel, its parameters and its input buffers, and the proof
-that the work item at the position of `j : J`, in a launch over the axes of `J`, computes `f j`. -/
+/-- Scalars: a kernel of `real`, `ElemKernel.run`. -/
+instance KernelElem.instReal : KernelElem R R where
+  out := .real
+  toX x := x
+  run k params ins J := k.run params ins J
+  getElem_run := by intros; exact ElemKernel.Lemmas.getElem_run ..
+
+/-- Small tensors: a kernel of `real[s]`, `ElemKernel.runArr`. -/
+instance KernelElem.instSmall {r : Rank} {s : Shape r} : KernelElem (SmallTensor R s) R where
+  out := .arr s
+  toX x := x
+  run k params ins J := k.runArr params ins J
+  getElem_run := by intros; exact ElemKernel.Lemmas.getElem_runArr ..
+
+/-- **A per-element kernel that computes `f`**: the kernel, its parameters and its input buffers, the proof
+that the work item at the position of `j : J`, in a launch over the axes of `J`, computes `f j`, and the launch
+itself. -/
 structure OfFnKernel (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] {J : Type} {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q}
-    [TensorIndexType J nJ q sh] (f : J → R) : Type 2 where
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] {X : Type} {Ks K : Type} {nX : Nat}
+    [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [ke : KernelElem X R] {J : Type} {nJ : Nat}
+    [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] (f : J → X) : Type 2 where
   /-- The kernel. -/
-  kernel : ElemKernel .real
+  kernel : ElemKernel ke.out
   /-- Its parameters: the captured scalars and numbers. -/
   params : Env R kernel.sig.params
   /-- Its input buffers: the captured tensors. -/
   ins : Ins R kernel.sig.bufs
   /-- The work item `j` computes `f j`. -/
   evalAt_eq : ∀ j : J,
-    kernel.evalAt params (Ins.views kernel.sig.bufs ins) (IndexType.toFin j).val sh.toList = f j
-  /-- **The launch**: by default `kernel.run` through `KernelOps R`. At `Float32` and `Float64`, `compile_ofFn`
-  writes here the launch of the compiled C on the operands themselves (`X.launch64` of `@[kernel_extern]`). -/
-  result : Tensor R J := kernel.run params ins J
+    ke.toX (kernel.evalAt params (Ins.views kernel.sig.bufs ins) (IndexType.toFin j).val sh.toList) = f j
+  /-- **The launch**: by default `KernelElem.run` (through `KernelOps R`). At `Float32` and `Float64`,
+  `compile_ofFn` writes here the launch of the compiled C (`@[kernel_extern]`). -/
+  result : Tensor X J := ke.run kernel params ins J
   /-- The launch is the launch of the kernel. -/
-  result_eq : result = kernel.run params ins J := by rfl
+  result_eq : result = ke.run kernel params ins J := by rfl
 
 end NumLean.KernelLang
 
@@ -76,7 +112,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 `f` by `compile_ofFn` when the term is elaborated, and launched over the axes of `J`. Inlined, so that a caller
 builds only what the launch reads (the tuples of the parameters and of the buffers are dead code when the launch
 is the compiled one). -/
-@[inline] def ofFnK [KernelOps R] (f : J → R) (c : OfFnKernel R f := by compile_ofFn) : Tensor R J :=
+@[inline] def ofFnK [KernelOps R] {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
+    [HasFlatRepr X Ks nX] [KernelElem X R] (f : J → X) (c : OfFnKernel R f := by compile_ofFn) : Tensor X J :=
   c.result
 
 end NumLean.Tensor

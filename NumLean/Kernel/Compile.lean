@@ -4,6 +4,7 @@ public import NumLean.Kernel.OfFn
 public import NumLean.Kernel.Compile.Internal.Meta
 public meta import NumLean.Kernel.Compile.Internal.Meta
 public import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.FrontLemmas
 public meta import NumLean.Kernel.Host.Attr
 
 /-!
@@ -26,11 +27,19 @@ proves that the work item `j` of a launch over the axes of `J` computes `f j`. I
   `⟨n, h⟩`, `if`;
 * on natural numbers: `+ - * / %` (truncated subtraction), literals, `if`;
 * conditions: `< ≤ =` on natural numbers and on `Fin n`, `< ≤` on scalars, `¬ ∧ ∨`;
+* folds `Fin.foldl n (fun acc i => …) init` of scalars (loops, nested, with `let`s in their bodies), also behind
+  definitions (`sum n f`), and the equations tagged `@[kernel_rewrite]`;
+* small tensors of literal shapes (`SmallTensor R s`, `R^⟦3⟧`, `R^⟦2, 2⟧`), kept as their components: `⊞`,
+  `const`, `+ - •`, unary `-`, `dot` (up to 16 components), `if`, components `x[k]` at literal indices, `let`s
+  (one local `real[s]` of the kernel); `cross₃` and other definitions are unfolded;
 * a subterm that does not mention the index of the work item, nor a `let` of the body, is **closed**: it is
   computed by the caller, once, and is a parameter of the kernel (a scalar or an integer);
 * any other definition is unfolded.
 
-The index type `J` of the launch is `Fin n` or a product of them (its axes are the axes of the launch).
+The index type `J` of the launch is `Fin n` or a product of them (its axes are the axes of the launch). The
+elements are scalars, or small tensors of a literal shape (`KernelElem`, a kernel of `real[s]`).
+
+The user's definitions in the body are inlined first (`prepare`), so that their `let`s are shared by the kernel.
 
 **Compiled code.** When the scalar is `Float32` or `Float64` and the term is part of a declaration `d`, the kernel
 is declared as the constant `d.ofFnK_<i>` and compiled to C by `@[kernel_extern]` (`Kernel/Host/Attr.lean`); the
@@ -60,7 +69,7 @@ meta partial def Compile.extents (J : Lean.Expr) : MetaM (Option (Array Lean.Exp
 `@[kernel_extern]`, and the launch of its C on the operands, `ofLaunch J (X.launch<p> …)`, with the proof that it
 is `X.run params ins J`. `none` elsewhere, and for a kernel without a launch on its operands. -/
 meta def Compile.hostLaunch? (r : Compile.Result) : TermElabM (Option (Lean.Expr × Lean.Expr × Lean.Expr)) := do
-  let R := r.args[0]!; let J := r.args[8]!
+  let R := r.args[0]!; let J := r.args[16]!
   let R' ← whnfR R
   let some tag := (if R'.isConstOf ``Float then some "64" else if R'.isConstOf ``Float32 then some "32" else none)
     | return none
@@ -72,15 +81,29 @@ meta def Compile.hostLaunch? (r : Compile.Result) : TermElabM (Option (Lean.Expr
   let mut i := 1
   while env.contains (decl ++ Name.mkSimple s!"ofFnK_{i}") do i := i + 1
   let name := decl ++ Name.mkSimple s!"ofFnK_{i}"
-  let type := mkApp (mkConst ``ElemKernel) (mkConst ``Ty.real)
+  let type ← inferType r.kernel
   -- exported with their bodies, as `@[kernel_extern]` needs, whatever the visibility of the declaration
   withExporting do
     addAndCompile (Declaration.defnDecl (mkDefinitionValEx name [] type r.kernel (.regular 0) .safe [name]))
-    Host.Attr.addKernelExtern name {}
+    -- the checks of the handler reduce the kernel (its plan, its test): their cost grows with the kernel
+    withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 0 }) do
+      Host.Attr.addKernelExtern name {}
   let launchName := name ++ Name.mkSimple s!"launch{tag}"
-  unless (← getEnv).contains launchName do return none
   let X := mkConst name
-  let sh := r.args[12]!
+  let a := r.args
+  unless (← getEnv).contains launchName do
+    -- a kernel of small tensors: its compiled code through `ElemKernel.runArrHost`
+    unless a[8]!.isAppOf ``SmallTensor do return none
+    let code := mkConst (name ++ Name.mkSimple s!"host{tag}")
+    let xa := a[8]!.getAppArgs
+    let pre := #[a[0]!, a[1]!, a[2]!, a[3]!, a[4]!, a[5]!, a[6]!]
+    let post := #[a[16]!, a[17]!, a[18]!, a[19]!, a[20]!, a[21]!]
+    let result := mkAppN (mkConst ``ElemKernel.runArrHost)
+      (pre ++ #[xa[3]!, xa[4]!, X, code, r.params, r.ins] ++ post)
+    let resultEq := mkAppN (mkConst ``ElemKernel.Lemmas.runArrHost_eq)
+      (pre ++ #[a[7]!, xa[3]!, xa[4]!, X, code, r.params, r.ins] ++ post)
+    return some (X, result, resultEq)
+  let sh := r.args[20]!
   let odims ← mkAppM ``HTuple.toList #[sh]
   let m ← mkAppM ``HMul.hMul #[← mkAppM ``axesSize #[odims], ← mkAppM ``Ty.outWidth #[mkConst ``Ty.real]]
   let zero ← mkAppOptM ``Host.Compiled.zeroT #[R, none, none, none, none, m]
@@ -94,11 +117,10 @@ meta def Compile.hostLaunch? (r : Compile.Result) : TermElabM (Option (Lean.Expr
   let zeroF := zero
   let rhs ← mkAppM ``Kernel.evalTensorAt #[← mkAppM ``ElemKernel.toKernel #[X], params, ins, odims, mkNatLit 0, zeroF]
   let hL := Compile.hint hL (← mkEq L rhs)
-  let a := r.args
-  let result := mkAppN (mkConst ``Compile.ofLaunch) #[a[0]!, a[1]!, a[5]!, a[6]!, a[8]!, a[9]!, a[10]!, a[11]!,
-    a[12]!, a[13]!, L]
+  let result := mkAppN (mkConst ``Compile.ofLaunch) #[a[0]!, a[1]!, a[5]!, a[6]!, a[16]!, a[17]!, a[18]!, a[19]!,
+    a[20]!, a[21]!, L]
   let resultEq := mkAppN (mkConst ``Compile.Lemmas.ofLaunch_eq)
-    (a.extract 0 8 ++ #[X, params, ins] ++ a.extract 8 14 ++ #[L, hL])
+    (a.extract 0 8 ++ #[X, params, ins] ++ a.extract 16 22 ++ #[L, hL])
   return some (X, result, resultEq)
 
 @[tactic compileOfFn] meta def evalCompileOfFn : Tactic := fun _ => do
@@ -109,7 +131,9 @@ meta def Compile.hostLaunch? (r : Compile.Result) : TermElabM (Option (Lean.Expr
     goal.assign (mkAppN (mkConst ``OfFnKernel.mk) (r.args ++ #[X, r.params, r.ins, r.evalAtEq, result, resultEq]))
   | none =>
     let a := r.args
-    let result := mkAppN (mkConst ``ElemKernel.run) (a.extract 0 8 ++ #[r.kernel, r.params, r.ins] ++ a.extract 8 14)
+    -- `KernelElem.run` of the goal's instance
+    let result := mkAppN (mkConst ``KernelElem.run) (#[a[8]!, a[0]!, a[1]!, a[3]!, a[2]!, a[4]!, a[5]!, a[6]!, a[9]!,
+      a[10]!, a[11]!, a[12]!, a[13]!, a[14]!, a[15]!, a[7]!, r.kernel, r.params, r.ins] ++ a.extract 16 22)
     let resultEq ← mkEqRefl result
     goal.assign (mkAppN (mkConst ``OfFnKernel.mk) (r.args ++ #[r.kernel, r.params, r.ins, r.evalAtEq, result,
       resultEq]))
