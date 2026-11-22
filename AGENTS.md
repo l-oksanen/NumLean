@@ -95,7 +95,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Interface/Spec/TensorType.lean`: `Vector` specifications of the data movement
 - `Kernel/`: Kernel: expressions and programs that a backend runs as one kernel
   - `Kernel/Codegen.lean`: Codegen: a kernel as C text
-  - `Kernel/Compile.lean`: The `compile_ofFn` tactic
   - `Kernel/Complex.lean`: Complex: complex scalars as `real[2]` in kernels
   - `Kernel/Host.lean`: Host: kernels compiled to C on the host
   - `Kernel/IR.lean`: IR: the kernel language and its semantics
@@ -116,8 +115,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Codegen/Print.lean`: The printer: C tree to text, and the entry points of the code generator
     - `Kernel/Codegen/Share.lean`: Sharing of common subexpressions, on the tree
     - `Kernel/Codegen/Sig.lean`: The arguments of a launch
-  - `Kernel/Compile/`: The `compile_ofFn` tactic
-    - `Kernel/Compile/Internal/`: tier 3, 3 files
   - `Kernel/Complex/`: Complex: complex scalars as `real[2]` in kernels
     - `Kernel/Complex/Expr.lean`: Complex arithmetic as expressions on `real[2]`
     - `Kernel/Complex/Fn.lean`: Complex arithmetic as kernel functions on `real[2]`
@@ -239,11 +236,13 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/Internal/`: tier 3, 30 files
   - `Kernel/Machine/`: Machine: a kernel on machine integers
     - `Kernel/Machine/Bound.lean`: The integers of a kernel bounded once: a polynomial in the numbers of a launch
+    - `Kernel/Machine/GuardedLoads.lean`: The loads that are performed, with lazy guards or without
     - `Kernel/Machine/InBounds.lean`: Loads and stores in bounds: conditions on the numbers of a launch, found once
     - `Kernel/Machine/Int.lean`: The semantics on machine integers
     - `Kernel/Machine/IntRange.lean`: The exact range of a buffer of integers, by one pass
+    - `Kernel/Machine/Locals.lean`: The locals a statement assigns, and the `int` value at a position
     - `Kernel/Machine/Poly.lean`: Polynomials in the numbers of a launch
-    - `Kernel/Machine/Internal/`: tier 3, 9 files
+    - `Kernel/Machine/Internal/`: tier 3, 12 files
   - `Kernel/MapExpr/`: Map expressions: the tree of an element-wise map
     - `Kernel/MapExpr/Basic.lean`: `MapExpr`: the tree of an element-wise map of real scalars
     - `Kernel/MapExpr/Compile.lean`: The `compile_map` tactic
@@ -254,6 +253,9 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Notation/Kernel.lean`: `kernel%` and `kernel_fn`
     - `Kernel/Notation/Syntax.lean`: The `kernel%` syntax
     - `Kernel/Notation/Internal/`: tier 3, 2 files
+  - `Kernel/OfFn/`: `Tensor.ofFnK`: `Tensor.ofFn` as one kernel launch
+    - `Kernel/OfFn/Compile.lean`: The `compile_ofFn` tactic
+    - `Kernel/OfFn/Internal/`: tier 3, 4 files
   - `Kernel/Ops/`: Ops: the operations of NumLean's tensor classes, written with kernels
     - `Kernel/Ops/Axpy.lean`: `y := a x + y` through NumLean's layouts of any rank
     - `Kernel/Ops/AxpySelf.lean`: `tensorAxpySelf` as one launch in place
@@ -339,6 +341,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Meta/ExposedProxyType.lean`: A stop-gap fork of Mathlib's `ProxyType.ensureProxyEquiv`
   - `Meta/GetElemSetElemLinter.lean`: Linter for `get` and `set` element syntax in equation lemmas
   - `Meta/HierarchyGraph.lean`: The class hierarchy graph
+  - `Meta/NumLit.lean`: Numeric literals in elaborated terms
   - `Meta/RewriteBy.lean`: The `rewrite_by` term syntax
   - `Meta/Visualize.lean`: Visualization in the infoview
   - `Meta/Deriving/`: not tiered, 2 files
