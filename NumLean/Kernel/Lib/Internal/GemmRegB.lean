@@ -22,7 +22,8 @@ The proofs about `gemmRegB` (`Lib/GemmRegB.lean`), listed in `Lib/GemmRegBLemmas
 `GemmB.Lemmas.evalGroup_regB`: **what a group stores**: for every work item and entry inside the product of its
 batch element, `alpha * Gemm.entry (batA …) (batB …) J K rrow rcol K` at `gyb (I J) + rrow J + rcol`.
 `GemmB.Lemmas.regB_independent`: the launch is independent. `GemmB.Lemmas.regB_store_mem`: every entry of every
-batch element inside the grid is stored.
+batch element inside the grid is stored; `GemmB.Lemmas.regB_covers`: so every position of an output of `NB` batch
+elements is stored, when the groups cover the product.
 
 The arithmetic of the tiles (`regRow_lt`, `slot_lt`, `pos_inj`, `regRow_inj`, `regRow_surj`, `tile_lt`,
 `tiles_cover`, …) is that of `gemmReg`, used from `Gemm.Lemmas`.
@@ -778,6 +779,35 @@ theorem Lemmas.regB_store_mem (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) 
     List.mem_flatMap.mpr ⟨n, List.mem_finRange _, ?_⟩⟩⟩
   simp only [batA, batB, hgb, hr, hc, hi, hj, and_self, ↓reduceIte]
   exact List.mem_singleton.mpr rfl
+
+/-- **The launch stores to every position of its output** of `NB` batch elements of `I x J`, when the groups cover
+the product (`I ≤ GY bm`, `J ≤ gxn bn`): the hypothesis of `Kernel.Lemmas.run_eq_runNew_of_covers` and of
+`Kernel.runNewCovered`. -/
+theorem Lemmas.regB_covers (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (hkv : 0 < kv) (I J K GY NB gxn : Nat)
+    (hal : al = true → K % v = 0 ∧ J % v = 0) (alpha : R) (A B : BufView R .real)
+    (hgI : I ≤ GY * (wy * (gm * v))) (hgJ : J ≤ gxn * (wx * (gn * v))) (d : Fin (NB * (I * J))) :
+    ∃ x : R, ((d.val : Int), x) ∈ (gemmRegB wy wx gm gn kv v al).outStores (R := R)
+      ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) (A, (B, ())) [NB * GY, gxn] 0 := by
+  obtain ⟨d, hd⟩ := d
+  show ∃ x : R, ((d : Int), x) ∈ _
+  have hIJ : 0 < I * J := Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.mul_zero] at hd; omega
+  have hI : 0 < I := Nat.pos_of_mul_pos_right hIJ
+  have hJ : 0 < J := Nat.pos_of_mul_pos_left hIJ
+  have hb : d / (I * J) < NB := Nat.div_lt_of_lt_mul (Nat.lt_of_lt_of_eq hd (Nat.mul_comm _ _))
+  have hi : d / J % I < I := Nat.mod_lt _ hI
+  have hj : d % J < J := Nat.mod_lt _ hJ
+  have hpos : d / (I * J) * (I * J) + d / J % I * J + d % J = d := by
+    have h1 := Nat.div_add_mod d J
+    have h2 := Nat.div_add_mod (d / J) I
+    have h3 : d / (I * J) = d / J / I := by rw [Nat.div_div_eq_div_mul, Nat.mul_comm J I]
+    rw [h3]
+    calc d / J / I * (I * J) + d / J % I * J + d % J
+        = J * (I * (d / J / I) + d / J % I) + d % J := by ring
+      _ = d := by rw [h2, h1]
+  have := Lemmas.regB_store_mem wy wx gm gn kv v al hv hkv I J K GY NB gxn hal alpha A B _ _ _ hb hi hj
+    (Nat.lt_of_lt_of_le hi hgI) (Nat.lt_of_lt_of_le hj hgJ)
+  rw [hpos] at this
+  exact ⟨_, this⟩
 
 end GemmB
 

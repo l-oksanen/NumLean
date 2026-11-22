@@ -85,10 +85,15 @@ theorem getElem_gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool)
     (gemmLaunchD k wy wx gm gn kv v al hk hv hkv I J K GY (NB * GY) gxn hal alpha bA bB m)[(⟨_, hd⟩ : Fin m)]
       = alpha * Gemm.entry (GemmB.drop bA.view (b * (I * K))) (GemmB.drop bB.view (b * (K * J))) J K i j K := by
   subst hk
-  unfold gemmLaunchD
-  exact Kernel.Lemmas.getElem_runNew_of_store _ _ _ _ _ _ _ _ hd
-    (GemmB.Lemmas.regB_store_mem wy wx gm gn kv v al hv hkv I J K GY NB gxn hal alpha bA.view bB.view b i j hb hi hj
-      hgi hgj)
+  have hs := GemmB.Lemmas.regB_store_mem wy wx gm gn kv v al hv hkv I J K GY NB gxn hal alpha bA.view bB.view b i j
+    hb hi hj hgi hgj
+  by_cases hc : gemmCoversD wy wx gm gn v I J GY (NB * GY) gxn m
+  · simp only [gemmLaunchD, hc, ↓reduceDIte]
+    exact (congrArg (fun t : R^[m] => t[(⟨_, hd⟩ : Fin m)])
+      (Kernel.Lemmas.runNewCovered_eq_runNew _ _ _ _ _ _ _)).trans
+      (Kernel.Lemmas.getElem_runNew_of_store _ _ _ _ _ _ _ _ hd hs)
+  · simp only [gemmLaunchD, hc, ↓reduceDIte]
+    exact Kernel.Lemmas.getElem_runNew_of_store _ _ _ _ _ _ _ _ hd hs
 
 /-- **The entry `b (I J) + i J + j` of the product of `nb` matrices by any tile**: `alpha` times the fold over `k`
 of the matrices of the batch element `b`. -/

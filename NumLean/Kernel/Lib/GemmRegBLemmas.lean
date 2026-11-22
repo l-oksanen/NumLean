@@ -15,6 +15,8 @@ step in `Lib/Internal/GemmRegB.lean`; the ones to use are
   proposition that `Kernel.run` demands;
 * `regB_store_mem`: every entry of every batch element inside the grid of groups is stored by the launch (a grid
   of `NB * GY` rows of groups);
+* `regB_covers`: so every position of an output of `NB` batch elements is stored, when the groups cover the
+  product: the hypothesis of `Kernel.runNewCovered`;
 * `regB_dest_inj`, `regB_dest_surj`: the destinations of the work items of a launch (the destination determines
   the group and the work item; every position of every batch element inside the grid is a destination);
 * `read_drop`: a load from the matrix of a batch element is a load from the buffer at its offset.

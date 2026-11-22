@@ -22,10 +22,13 @@ them by name).
 | `tensorGer` (a matrix) | 3 (two gathers, `gerK`), then 1 by rows (`gerD`) | 1, a work item per entry | `gerDE` (`gerS`) |
 | `tensorGemmNew` | 4 (two gathers, `gemmRegStd`, `scalAll`) + a fill | 1 + a fill for any batch | `gemmNewD` (`gemmRegB`) |
 
-The fill of the output of `gemmNewD` is the driver's: `Kernel.runNew` does not tell a backend that the launch
-stores every entry, and NumLeanOpenCL's analysis (`Cover`) recognises one store per group only. A launch that
-carries the proof (the hypothesis of `Kernel.Lemmas.run_eq_runNew_of_covers`) needs a change of `KernelOps`
-(`Run/`), left open.
+The fresh output of `gemmNewD` is **not filled** (2026-11-22): `KernelOps.runNewCovered` (`Run/Tensor.lean`, a
+method with the default `runNew`) is the launch into a fresh output with the proof that the launch stores to
+every position (the hypothesis of `Kernel.Lemmas.run_eq_runNew_of_covers`); `Kernel.runNewCovered` and
+`Kernel.Lemmas.runNewCovered_eq_runNew` (it is `Kernel.runNew`, in every instance). `gemmLaunchD` takes it when
+the grid covers the output (`Ops.gemmCoversD`, which `gemmRunD` always satisfies), with the proof
+`GemmB.Lemmas.regB_covers` (from `regB_store_mem`). NumLeanOpenCL's instance never fills such an output (mode 3
+of its launch on the objects).
 
 ## The matrix product: what had been lost in the port, and `gemmRegB`
 
@@ -83,5 +86,4 @@ entries one group: one launch (`sumD`, `dotD`), into a fresh output that it stor
 ## Open
 
 * The complex lane product `cgemmTiled16` still gathers both operands (3–4 launches).
-* A `KernelOps` launch that tells the backend the output is stored entirely (the fill of `gemmNewD`).
 * `Layout.plain` (`Host/GemmFast.lean`) and `Ops.plainD` are the same test in two layers.

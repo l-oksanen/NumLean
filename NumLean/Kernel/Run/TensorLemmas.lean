@@ -25,7 +25,8 @@ In the namespace `Prog.Lemmas`:
   (`Write.valueAt`); `valueAt_of_forall` (the unique writer) and `valueAt_of_none` compute it.
 
 In the namespace `Kernel.Lemmas`, for the launch into fresh outputs: `runNew_eq_run`, `runAllNew_eq_runAll` (it is
-the launch from zeros), `getElem_runNew_of_store`, `getElem_runAllNew`, `run_eq_runNew_of_covers` (a launch that
+the launch from zeros), `runNewCovered_eq_runNew` (the launch with the proof that it stores entirely is that
+launch), `getElem_runNew_of_store`, `getElem_runAllNew`, `run_eq_runNew_of_covers` (a launch that
 stores to every location does not depend on the initial contents).
 
 `Stores.Lemmas.independent_flatMap`: lists of stores indexed by a list (the groups, the work items) are independent
@@ -279,6 +280,14 @@ theorem Kernel.Lemmas.runNew_eq (k : Kernel) (params : Env R k.sig.params) (ins 
     (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
     k.runNew params ins gdims m h = k.evalTensor params ins gdims (Tensor.replicate 0) :=
   (KernelOps.runNew k params ins gdims m h).2
+
+/-- **The launch into a fresh output that it stores entirely is the launch into a fresh output**, in every
+instance: both compute the reference from the tensor of zeros. -/
+theorem Kernel.Lemmas.runNewCovered_eq_runNew (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
+    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0) :
+    k.runNewCovered params ins gdims m h hc = k.runNew params ins gdims m h :=
+  (KernelOps.runNewCovered k params ins gdims m h hc).2.trans (KernelOps.runNew k params ins gdims m h).2.symm
 
 /-- **An entry of the result of a launch into a fresh output**: a store of the launch to the position `d` gives
 the entry `d` (`Kernel.Lemmas.getElem_run_of_store` for `Kernel.runNew`). -/

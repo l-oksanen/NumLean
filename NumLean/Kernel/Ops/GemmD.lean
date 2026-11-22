@@ -105,15 +105,41 @@ section
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
+/-- The grid `gyn x gxn` of a launch of `gemmRegB wy wx gm gn kv v` covers an output of `m` entries: `gyn` is
+`NB` rows of `GY` rows of groups, `m = NB I J`, and the groups of a batch element cover its `I x J` entries. Then
+the launch stores to every position of the output (`GemmB.Lemmas.regB_covers`). -/
+def gemmCoversD (wy wx gm gn v I J GY gyn gxn m : Nat) : Prop :=
+  0 < GY ∧ gyn % GY = 0 ∧ m = gyn / GY * (I * J) ∧ I ≤ GY * (wy * (gm * v)) ∧ J ≤ gxn * (wx * (gn * v))
+
+/-- `gemmCoversD` is decided by the numbers. -/
+instance instDecidableGemmCoversD (wy wx gm gn v I J GY gyn gxn m : Nat) : Decidable (gemmCoversD wy wx gm gn v I J GY gyn gxn m) := by
+  unfold gemmCoversD; exact inferInstance
+
 /-- **One launch of the constant kernel `k`, which is `gemmRegB wy wx gm gn kv v al`**, into a fresh output of `m`
 entries, on the grid `gyn x gxn`: the parameters `I`, `J`, `K`, `GY`, `alpha` and the buffers `bA`, `bB`. The
-launch is of `k` itself (the object the driver keeps the code of). -/
+launch is of `k` itself (the object the driver keeps the code of). When the grid covers the output
+(`gemmCoversD`, which `gemmRunD` always satisfies) the launch carries the proof that it stores every entry
+(`Kernel.runNewCovered`: a device never fills the output). -/
 def gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool) (hk : k = gemmRegB wy wx gm gn kv v al)
     (hv : 0 < v) (hkv : 0 < kv) (I J K GY gyn gxn : Nat) (hal : al = true → K % v = 0 ∧ J % v = 0) (alpha : R)
     (bA bB : AnyBuf R .real) (m : Nat) : R^[m] :=
-  k.runNew (hk ▸ (((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) : Env R GemmB.regSig.params))
-    (hk ▸ ((bA, (bB, ())) : Ins R GemmB.regSig.bufs)) [gyn, gxn] m
-    (by subst hk; exact GemmB.Lemmas.regB_independent wy wx gm gn kv v al hv hkv I J K GY alpha gyn gxn hal _ _ m)
+  if hc : gemmCoversD wy wx gm gn v I J GY gyn gxn m then
+    k.runNewCovered (hk ▸ (((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) :
+        Env R GemmB.regSig.params))
+      (hk ▸ ((bA, (bB, ())) : Ins R GemmB.regSig.bufs)) [gyn, gxn] m
+      (by subst hk; exact GemmB.Lemmas.regB_independent wy wx gm gn kv v al hv hkv I J K GY alpha gyn gxn hal _ _ m)
+      (by
+        subst hk
+        obtain ⟨hGY, hmod, hm, hI, hJ⟩ := hc
+        obtain ⟨NB, rfl⟩ : ∃ NB, gyn = NB * GY :=
+          ⟨gyn / GY, (Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hmod)).symm⟩
+        rw [Nat.mul_div_cancel _ hGY] at hm
+        subst hm
+        exact GemmB.Lemmas.regB_covers wy wx gm gn kv v al hv hkv I J K GY NB gxn hal alpha _ _ hI hJ)
+  else
+    k.runNew (hk ▸ (((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) : Env R GemmB.regSig.params))
+      (hk ▸ ((bA, (bB, ())) : Ins R GemmB.regSig.bufs)) [gyn, gxn] m
+      (by subst hk; exact GemmB.Lemmas.regB_independent wy wx gm gn kv v al hv hkv I J K GY alpha gyn gxn hal _ _ m)
 
 /-- **The product of `nb` matrices by the tile `t`**, one launch into a fresh output of `m` entries: the kernel of
 the tile with the aligned loads when `al` (then `K` and `J` are multiples of `4`), on the grid of

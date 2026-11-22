@@ -39,7 +39,9 @@ components (`Write.scalarsAt`).
   (a constant or a table entry), so that a backend that keys its tables by the kernel object finds it;
 * `Kernel.runNew`, `Kernel.runAllNew`: **the launch into a fresh output**, without initial contents. Logically
   it is `Kernel.run` (`Kernel.runAll`) from the tensor of zeros (`Tensor.replicate 0`, `Outs.zeros`); a backend
-  allocates the output, and fills it with zeros only if it cannot tell that the launch stores to every location.
+  allocates the output, and fills it with zeros only if it cannot tell that the launch stores to every location;
+* `Kernel.runNewCovered`: **the launch into a fresh output with the proof that it stores to every location**:
+  logically `Kernel.runNew`, and a backend never fills the output.
 
 The theorems are in `Run/TensorLemmas.lean`, in the namespaces `Prog.Lemmas` and `Kernel.Lemmas`. Proof
 obligation kept here: `Kernel.Lemmas.built_eq_impl` (the `@[csimp]` equation of `Kernel.built`).
@@ -513,6 +515,15 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
     { t : Tensor R (Fin m) // t = k.evalTensor params ins gdims (Tensor.replicate 0) } :=
     ⟨run k params ins gdims (Tensor.replicate 0) h, run_eq k params ins gdims (Tensor.replicate 0) h⟩
+  /-- The launch into a fresh output of `m` scalars **that stores to every position of it** (`hc`, the hypothesis
+  of `Kernel.Lemmas.run_eq_runNew_of_covers`), with its law: the result is the reference from the tensor of
+  zeros. A backend allocates the output and never fills it: by `hc` no position keeps its initial contents. The
+  default is `runNew`. -/
+  runNewCovered (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) (m : Nat)
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
+    (_hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0) :
+    { t : Tensor R (Fin m) // t = k.evalTensor params ins gdims (Tensor.replicate 0) } :=
+    runNew k params ins gdims m h
   /-- The launch that returns every output, into fresh outputs of `ms[j]` scalars, without initial contents,
   with its law: the result is the reference from tensors of zeros. The default is `runAll` from `Outs.zeros ms`
   (one fill per output). -/
@@ -533,6 +544,7 @@ instance (priority := low) instKernelOpsDefault : KernelOps R where
   runAllInPlace_eq _ _ _ _ _ _ _ _ := rfl
   runInPlaceArr k params ins gdims _ _ j _ _ := ⟨Tensor.ofFlat (k.evalTensor params ins gdims (ins.get j).flat), rfl⟩
   runNew k params ins gdims _ _ := ⟨k.evalTensor params ins gdims (Tensor.replicate 0), rfl⟩
+  runNewCovered k params ins gdims _ _ _ := ⟨k.evalTensor params ins gdims (Tensor.replicate 0), rfl⟩
   runAllNew k params ins gdims ms _ := ⟨k.evalAll params ins gdims (Outs.zeros ms), rfl⟩
 
 /-! ### A kernel that is built once
@@ -576,6 +588,16 @@ def Kernel.runNew [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins 
     (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
     Tensor R (Fin m) :=
   (KernelOps.runNew k params ins gdims m h).1
+
+/-- **The work-group program on tensors, into a fresh output that it stores entirely**: `Kernel.runNew` with the
+proof `hc` that the launch stores to every position of the output. Logically it is `Kernel.runNew`
+(`Kernel.Lemmas.runNewCovered_eq_runNew`); on device tensors the output is allocated and never filled, whatever
+the backend can tell about the kernel by itself. -/
+def Kernel.runNewCovered [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
+    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0) :
+    Tensor R (Fin m) :=
+  (KernelOps.runNewCovered k params ins gdims m h hc).1
 
 /-- **The work-group program on tensors, every output, into fresh outputs**: one launch stores into outputs of
 `ms[j]` scalars that the launch makes, and returns them all. Logically they start as tensors of zeros: this is
