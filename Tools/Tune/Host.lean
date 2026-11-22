@@ -25,9 +25,9 @@ layouts (from `Benchmarks/Kernel/Host/TableLayouts.lean`):
 | `other` | `Layout.colMajor (colShape n)` | – | – |
 
 **The complex scalars** (`Complex32`, `Complex64`): the same methods of `TensorRingOps` through the contiguous
-layouts (the class `fast`; the complex dispatch reads only the floor of every method, `Host.Cx.Cutoffs.ofTable`),
+layouts (the class `fast`; the complex dispatch reads only the floor of every method, `Host.Choice.ofSizeTable`),
 NumLean's generic loops against `Host.Cx.tensorRingOps32`, `Host.Cx.tensorRingOps64`; the lines `c32 …`, `c64 …`.
-`gemmCols` and `gemvRows` are not measured.
+`gemmCols`, `gemvRows` and the real action (`realScal`, `realAxpy`) are not measured.
 
 The entries that are not measured (`many` and `other` of the matrix methods, a batch of products, `strided` of
 `ger`) are not in the file and keep their default value. One thread; the time of a call is the best of three loops

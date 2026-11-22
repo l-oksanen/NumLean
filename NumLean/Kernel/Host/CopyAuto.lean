@@ -11,7 +11,7 @@ public import NumLean.Kernel.Host.Tuning
   with `copySlice` by the dispatch `Host.copySliceAuto F thr` (`Host/Copy.lean`), and its laws;
 * `Host.tensorTypeAuto32`, `tensorTypeAuto64`: at `Float32`, `Float64`, the compiled members `copyN.host32`,
   `copyN.host64` and the floor of the key `copySlice` in the tuning tables of this run (`Host.Tuning.current`; by
-  default the measured thresholds `Host.copyThreshold32`, `copyThreshold64`, `Host/Tuning.lean`; the dispatch is
+  default the measured threshold `Host.Tuning.thresholdsOne .copySlice`, `Host/Tuning.lean`; the dispatch is
   equal to NumLean's loop for every threshold, so a tuning file changes its speed only). They are **the code** of
   the instances `instTensorTypeBufferFloat32`, `instTensorTypeBufferFloat64` (`Interface/Host/FloatTensorType.lean`),
   attached by `@[csimp]` (`Host/CopyCode.lean`).
@@ -44,10 +44,10 @@ it serves. -/
 
 /-- **The data movement of `Float32` on the host.** The code of the instance `instTensorTypeBufferFloat32`. -/
 @[instance_reducible] def tensorTypeAuto32 : TensorType (Buffer Float32) := tensorTypeAuto copyN.host32
-  (Tuning.current.f32.threshold .copySlice)
+  (Tuning.current.f32.floor .copySlice)
 
 /-- **The data movement of `Float64` on the host.** The code of the instance `instTensorTypeBufferFloat64`. -/
 @[instance_reducible] def tensorTypeAuto64 : TensorType (Buffer Float64) := tensorTypeAuto copyN.host64
-  (Tuning.current.f64.threshold .copySlice)
+  (Tuning.current.f64.floor .copySlice)
 
 end NumLean.KernelLang.Host

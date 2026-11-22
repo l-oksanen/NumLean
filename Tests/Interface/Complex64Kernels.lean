@@ -223,7 +223,7 @@ def runKernels : IO Unit := do
     (mkVec 21 76) (FinHTupleMap.rowMajorMap h(7, 3))
     (mkVec 15 77) (FinHTupleMap.rowMajorMap h(5, 3)) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
     false false none)
-  -- above the cutoffs of `KernelLang.Host.Cx.cutoffs64`: the compiled kernels in a compiled program
+  -- above the floors of the tuning table `c64` (`KernelLang.Host.Choice.ofSizeTable`): the compiled kernels in a compiled program
   maxDiff := max maxDiff (← dotCase "large contiguous 600"
     (mkVec 600 80) (FinHTupleMap.rowMajorMap h(600)) (mkVec 600 81) (FinHTupleMap.rowMajorMap h(600)))
   maxDiff := max maxDiff (← dotCase "large strided 600"
@@ -256,7 +256,7 @@ def runKernels : IO Unit := do
 /-! ### Real scal/axpy/dot kernels
 
 `Complex64.realScal`, `realAxpy` and `realInner` (in compiled code the dispatch `Complex64.realScalCode`,
-`realAxpyCode`: NumLean's loops below `Complex64.realScalMin`, `realAxpyMin` elements, the compiled kernels
+`realAxpyCode`: NumLean's loops below the floors of the tuning table `c64` (`realScal`, `realAxpy`), the compiled kernels
 `scalFlatS`, `axpyFlatS` from there on; `realInner`: NumLean's four-lane loop) are compared with the route through
 the complex scalar on the identity layout and with an independent per-element computation through `toVector`.
 Scal and axpy must agree exactly (`==` per component, so `±0` agree) on finite data; the dot is summed in a

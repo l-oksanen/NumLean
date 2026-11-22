@@ -1,31 +1,26 @@
 module
 
-public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Kernel.Host.ComplexRing
-public import NumLean.Kernel.Host.Tuning
+public import NumLean.Kernel.Host.Dispatch
 
 /-!
 # `TensorRingOps` of a complex scalar on the host, by size: the loops for small operands, the compiled kernels for large ones
 
 A launch of a compiled kernel has a fixed cost (the test of the launch, the numbers of the layouts, the call),
 and NumLean's loops have none; a compiled kernel is faster per entry for the methods where the C compiler has
-something to vectorise. So the structure for a program chooses per call:
+something to vectorise. So the structure for a program chooses per call, by the dispatch of the host
+(`Host/Dispatch.lean`) **by the size of the call only** (`Host.Choice.ofSizeTable`): a call whose size is below the
+floor of its method in the tuning table of the scalar runs the loops, a call from that size on runs the compiled
+kernel. The size of a call is the number of entries of its shape: `shape.numel` for the methods over one shape,
+`rows.numel * cols.numel` for `tensorGemv`, `tensorGemvNew` and `tensorGer`, `bs.numel * is.numel * js.numel *
+ks.numel` for `tensorGemm` and `tensorGemmNew`. A matrix product also needs `gemmCols` columns for the compiled
+kernel, and a matrix-vector product `gemvRows` rows.
 
-* `Host.Cx.Cutoffs`: one number per method of `TensorRingOps`. A call whose **size** is below the number of its
-  method runs the loops, a call from that size on runs the compiled kernel. The size of a call is the number of
-  entries of its shape: `shape.numel` for the methods over one shape, `rows.numel * cols.numel` for `tensorGemv`,
-  `tensorGemvNew` and `tensorGer`, `bs.numel * is.numel * js.numel * ks.numel` for `tensorGemm` and
-  `tensorGemmNew`. A matrix product also needs `gemmCols` columns for the compiled kernel, and a matrix-vector
-  product `gemvRows` rows;
-* `Host.Cx.choose c small big : TensorRingOps Ks K`: every method is the method of `small` below the cutoff
-  and the method of `big` from it on;
-* `Host.Cx.cutoffs32`, `Host.Cx.cutoffs64`: **the cutoffs of this run**, read from the tuning tables of the host
-  (`Host.Tuning.current`, the tables `c32` and `c64`, by `Host.Cx.Cutoffs.ofTable`): by default the cutoffs
-  measured on the host (`Host.Tuning.complexCutoffs32`, `Tests/Kernel/Host/ComplexBench.lean`), or those of a
-  tuning file (`NUMLEAN_TUNING_HOST`, `NUMLEAN_TUNING`; `numleanTune host` measures them);
 * `Host.Cx.tensorRingOpsAuto32 : TensorRingOps (Buffer Complex32) Complex32` and
   `Host.Cx.tensorRingOpsAuto64 : TensorRingOps (Buffer Complex64) Complex64`: NumLean's generic loops below the
-  cutoffs, `Host.Cx.tensorRingOps32` and `Host.Cx.tensorRingOps64` from them on, in a compiled program and under
+  floors of the tables `c32` and `c64` of the tuning of this run (`Host.Tuning.current`: by default the cutoffs
+  measured on the host, `Host.Tuning.complexCutoffs32`, or those of a tuning file; `numleanTune host` measures
+  them), `Host.Cx.tensorRingOps32` and `Host.Cx.tensorRingOps64` from them on, in a compiled program and under
   the interpreter of Lean (`#eval`) alike: the interpreter calls the compiled code of the library
   (`precompileLibrary` in `lakefile.lean`).
 
@@ -37,7 +32,7 @@ kernels are lawful, `Host.Cx.Lemmas.lawfulTensorRingOps`), so the two structures
 They are definitions, not instances: the instances of the two scalars are `instTensorRingOpsBufferComplex32`
 and `instTensorRingOpsBufferComplex64` (`Interface/Host/ComplexTensorAlgebra.lean`, the generic instance under
 two names), and **these structures are the code that runs for them** in every module that imports
-`Scalar/Model/Float.lean` (the `@[csimp]` theorems there). There are no theorems here.
+`Kernel/Host/Code.lean` (the `@[csimp]` theorems there). There are no theorems here.
 -/
 
 @[expose] public section
@@ -46,112 +41,18 @@ namespace NumLean.KernelLang.Host.Cx
 
 open NumLean.Tensor
 
-/-- **The sizes from which a call runs the compiled kernel**, one per method of `TensorRingOps` (see the module
-documentation for the size of a call). -/
-structure Cutoffs where
-  /-- `tensorSum`. -/
-  sum : Nat
-  /-- `tensorDot`. -/
-  dot : Nat
-  /-- `tensorAxpy`. -/
-  axpy : Nat
-  /-- `tensorAxpySelf`. -/
-  axpySelf : Nat
-  /-- `tensorScal`. -/
-  scal : Nat
-  /-- `tensorMul`. -/
-  mul : Nat
-  /-- `tensorGemv`. -/
-  gemv : Nat
-  /-- `tensorGer`. -/
-  ger : Nat
-  /-- `tensorGemm`. -/
-  gemm : Nat
-  /-- `tensorGemvNew`. -/
-  gemvNew : Nat
-  /-- `tensorGemmNew`. -/
-  gemmNew : Nat
-  /-- The columns that a matrix product needs for the compiled kernel (`js.numel`), besides its size: the width
-  of the narrowest strip (`Host/ComplexOps.lean`) when only the product by strips is faster than the loops, `0`
-  when the compiled product is faster entry by entry too. -/
-  gemmCols : Nat
-  /-- The rows that a matrix-vector product needs for the compiled kernel (`rows.numel`), besides its size: the
-  height of the lowest strip when only the product by strips is faster than the loops, `0` when the compiled
-  product is faster row by row too. -/
-  gemvRows : Nat
-  deriving Repr, DecidableEq
-
-variable {Ks K : Type} [RingOps K] [Star K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
-
-/-- **A `TensorRingOps` that chooses by the size of the call**: every method is the method of `small` when the
-size of the call is below the cutoff of the method, and the method of `big` otherwise. Not an instance. -/
-@[instance_reducible, inline] def choose (c : Cutoffs) (small big : TensorRingOps Ks K) :
-    TensorRingOps Ks K where
-  tensorSum {_ _ shape} xs xmap :=
-    if shape.numel < c.sum then small.tensorSum xs xmap else big.tensorSum xs xmap
-  tensorAxpy {_ _ _ shape} a xs xmap ys ymap hymap :=
-    if shape.numel < c.axpy then small.tensorAxpy a xs xmap ys ymap hymap else big.tensorAxpy a xs xmap ys ymap hymap
-  tensorAxpySelf {_ _ shape} a data srcMap dstMap hdst h :=
-    if shape.numel < c.axpySelf then small.tensorAxpySelf a data srcMap dstMap hdst h
-    else big.tensorAxpySelf a data srcMap dstMap hdst h
-  tensorScal {_ _ shape} a xs xmap hxmap :=
-    if shape.numel < c.scal then small.tensorScal a xs xmap hxmap else big.tensorScal a xs xmap hxmap
-  tensorDot {_ _ _ shape} xs xmap ys ymap :=
-    if shape.numel < c.dot then small.tensorDot xs xmap ys ymap else big.tensorDot xs xmap ys ymap
-  tensorMul {_ _ _ shape} xs xmap ys ymap hymap :=
-    if shape.numel < c.mul then small.tensorMul xs xmap ys ymap hymap else big.tensorMul xs xmap ys ymap hymap
-  tensorGemv {_ _ _ _ _ rows cols} conjA alpha beta A amap x xmap y ymap hymap :=
-    if rows.numel * cols.numel < c.gemv ∨ rows.numel < c.gemvRows then
-      small.tensorGemv conjA alpha beta A amap x xmap y ymap hymap
-    else big.tensorGemv conjA alpha beta A amap x xmap y ymap hymap
-  tensorGer {_ _ _ _ _ rows cols} alpha x xmap y ymap A amap hamap :=
-    if rows.numel * cols.numel < c.ger then small.tensorGer alpha x xmap y ymap A amap hamap
-    else big.tensorGer alpha x xmap y ymap A amap hamap
-  tensorGemm {_ _ _ _ _ _ _ bs is js ks} conjA conjB alpha beta A amap B bmap C cmap hcmap :=
-    if bs.numel * is.numel * js.numel * ks.numel < c.gemm ∨ js.numel < c.gemmCols then
-      small.tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap
-    else big.tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap
-  tensorGemvNew {_ _ _ _ rows cols} conjA alpha A amap x xmap :=
-    if rows.numel * cols.numel < c.gemvNew ∨ rows.numel < c.gemvRows then small.tensorGemvNew conjA alpha A amap x xmap
-    else big.tensorGemvNew conjA alpha A amap x xmap
-  tensorGemmNew {_ _ _ _ _ _ bs is js ks} conjA conjB alpha A amap B bmap :=
-    if bs.numel * is.numel * js.numel * ks.numel < c.gemmNew ∨ js.numel < c.gemmCols then
-      small.tensorGemmNew conjA conjB alpha A amap B bmap
-    else big.tensorGemmNew conjA conjB alpha A amap B bmap
-
-/-- A cutoff that no call reaches (the number of entries of a storage is below `2 ^ 63`): the method always runs
-the loops. For a method where the compiled kernel was not measured faster at any size. -/
-def Cutoffs.never : Nat := 2 ^ 63
-
-/-- **The cutoffs of a tuning table**: for every method the floor of its entry of the class `fast` (the smallest
-size from which a call runs the compiled kernel), `Cutoffs.never` when the entry has none; the same for the
-conditions `gemmCols` and `gemvRows`. -/
-def Cutoffs.ofTable (t : Tuning.Table) : Cutoffs :=
-  let c (op : Tuning.Op) : Nat := ((t.get op .fast).floor?).getD Cutoffs.never
-  { sum := c .sum, dot := c .dot, axpy := c .axpy, axpySelf := c .axpySelf, scal := c .scal, mul := c .mul,
-    gemv := c .gemv, ger := c .ger, gemm := c .gemm, gemvNew := c .gemvNew, gemmNew := c .gemmNew,
-    gemmCols := c .gemmCols, gemvRows := c .gemvRows }
-
-/-- **The cutoffs of `Complex32` in this run**: from the table `c32` of `Host.Tuning.current`; by default the
-measured `Host.Tuning.complexCutoffs32`. -/
-def cutoffs32 : Cutoffs := Cutoffs.ofTable Tuning.current.c32
-
-/-- **The cutoffs of `Complex64` in this run**: from the table `c64` of `Host.Tuning.current`; by default the
-measured `Host.Tuning.complexCutoffs64` (those of `Complex32`). -/
-def cutoffs64 : Cutoffs := Cutoffs.ofTable Tuning.current.c64
-
 /-- **The tensor algebra interface of `Complex32` on `Buffer Complex32`, by size**: NumLean's generic loops below
-the cutoffs `Host.Cx.cutoffs32`, the compiled kernels `Host.Cx.tensorRingOps32` from
+the floors of the table `c32` of the tuning of this run, the compiled kernels `Host.Cx.tensorRingOps32` from
 them on. The same bits as either (`Host.Cx.Lemmas.tensorRingOpsAuto32_eq_generic`). Not an instance: the code
-that runs for the instance `instTensorRingOpsBufferComplex32` (`Scalar/Model/Float.lean`). -/
+that runs for the instance `instTensorRingOpsBufferComplex32` (`Kernel/Host/Code.lean`). -/
 @[instance_reducible, inline] def tensorRingOpsAuto32 : TensorRingOps (Buffer Complex32) Complex32 :=
-  choose cutoffs32 instTensorRingOpsOfArrayType tensorRingOps32
+  tensorRingOpsDispatch (Choice.ofSizeTable Tuning.current.c32) instTensorRingOpsOfArrayType tensorRingOps32
 
 /-- **The tensor algebra interface of `Complex64` on `Buffer Complex64`, by size**: NumLean's generic loops below
-the cutoffs `Host.Cx.cutoffs64`, the compiled kernels `Host.Cx.tensorRingOps64` from
+the floors of the table `c64` of the tuning of this run, the compiled kernels `Host.Cx.tensorRingOps64` from
 them on. The same bits as either (`Host.Cx.Lemmas.tensorRingOpsAuto64_eq_generic`). Not an instance: the code
-that runs for the instance `instTensorRingOpsBufferComplex64` (`Scalar/Model/Float.lean`). -/
+that runs for the instance `instTensorRingOpsBufferComplex64` (`Kernel/Host/Code.lean`). -/
 @[instance_reducible, inline] def tensorRingOpsAuto64 : TensorRingOps (Buffer Complex64) Complex64 :=
-  choose cutoffs64 instTensorRingOpsOfArrayType tensorRingOps64
+  tensorRingOpsDispatch (Choice.ofSizeTable Tuning.current.c64) instTensorRingOpsOfArrayType tensorRingOps64
 
 end NumLean.KernelLang.Host.Cx

@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Host.Attr
 public meta import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.Tuning
 public import NumLean.Kernel.Complex.Repr
 public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.Run.StoreKernel.Run
@@ -19,8 +20,8 @@ flat storage of `2 n` doubles (`Cx.flatPairs`: the same bytes, no copy). Here ar
   entry is the rounding of the logical body (`re v + a * re w`), bit for bit. Both compiled with
   `@[kernel_extern]`, with a second build for AVX-512;
 * `Complex64.realScalK`, `realAxpyK`: the launch in place of the kernel on the flat storage of the tensor;
-* `Complex64.realScalCode`, `realAxpyCode`: NumLean's loop below `realScalMin`, `realAxpyMin` complex elements,
-  the kernel from there on;
+* `Complex64.realScalCode`, `realAxpyCode`: NumLean's loop below the floors of the keys `realScal`, `realAxpy`
+  of the tuning table `c64` (`Host/Tuning.lean`), the kernel from there on;
 * `Complex64.smulRealCode`, `axpyRealCode`: the instances `Tensor.instSMulRealComplex64`, `instAxpyRealComplex64`
   with these as their methods.
 
@@ -83,23 +84,18 @@ variable {X : Type u} {I : Type v} {nX nI : Nat}
   ofElems (Cx.ofFlatPairs (axpyFlatS.launchIn64 a (Cx.flatPairs (R := Float64) (elems y))
     (Cx.flatPairs (R := Float64) (elems x)) (nI * nX * 2)))
 
-/-- The number of complex elements from which `realScalCode` runs the kernel (measured: the kernel is faster than
-NumLean's loop from 20 on). -/
-def realScalMin : Nat := 20
-
-/-- The number of complex elements from which `realAxpyCode` runs the kernel (measured: the kernel is faster than
-NumLean's loop from 16 on). -/
-def realAxpyMin : Nat := 16
-
-/-- **The code of `realScal`**: NumLean's loop below `realScalMin` complex elements, the kernel `scalFlatS` from
-there on. -/
+/-- **The code of `realScal`**: NumLean's loop below the floor of the key `realScal` of the table `c64` of the
+tuning of this run (by default 20 complex elements: measured, the kernel is faster than NumLean's loop from 20
+on), the kernel `scalFlatS` from there on. -/
 @[inline] def realScalCode (a : Float64) (x : Tensor X I) : Tensor X I :=
-  if nI * nX < realScalMin then Tensor.Internal.realScal a x else realScalK a x
+  if KernelLang.Host.Tuning.current.c64.below .realScal (nI * nX) then Tensor.Internal.realScal a x
+  else realScalK a x
 
-/-- **The code of `realAxpy`**: NumLean's loop below `realAxpyMin` complex elements, the kernel `axpyFlatS` from
-there on. -/
+/-- **The code of `realAxpy`**: NumLean's loop below the floor of the key `realAxpy` of the table `c64` of the
+tuning of this run (by default 16 complex elements), the kernel `axpyFlatS` from there on. -/
 @[inline] def realAxpyCode (a : Float64) (x y : Tensor X I) : Tensor X I :=
-  if nI * nX < realAxpyMin then Tensor.Internal.realAxpy a x y else realAxpyK a x y
+  if KernelLang.Host.Tuning.current.c64.below .realAxpy (nI * nX) then Tensor.Internal.realAxpy a x y
+  else realAxpyK a x y
 
 /-- **The code of the instance `Tensor.instSMulRealComplex64`**: `realScalCode` (`@[csimp]`,
 `Kernel/Host/RealActionCode.lean`). -/

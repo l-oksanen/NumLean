@@ -9,23 +9,26 @@ The tensor algebra of `Float32` and `Float64` (`Host.tensorRingOpsAuto32`, `Host
 `Host/Auto.lean`) runs every call either through NumLean's generic loops or through a compiled kernel. **Which
 one is a tuning table**, like a compiler flag: chosen when the program starts and fixed for the whole run. The
 same table holds the threshold of the ordered scatter-add (`Host.tensorScatterAddOpsAuto32`, `…64`, and of the
-complex scalars, which run the real dispatch on their parts) and of `copySlice` (`Host.tensorTypeAuto32`, `…64`).
+complex scalars, which run the real dispatch on their parts), of `copySlice` (`Host.tensorTypeAuto32`, `…64`) and
+of the real action on `Complex64` tensors (`Complex64.realScalCode`, `realAxpyCode`).
 
-* `Host.Tuning.Op`: the methods of `TensorRingOps`, and `scatterAdd`, `copySlice` (the exact dispatches of
-  `TensorScatterAddOps` and of `TensorType.copySlice`, `Host/ScatterAdd.lean`, `Host/Copy.lean`);
+* `Host.Tuning.Op`: the methods of `TensorRingOps`, and `scatterAdd`, `copySlice`, `realScal`, `realAxpy` (the
+  exact dispatches of `TensorScatterAddOps`, of `TensorType.copySlice` and of the real action,
+  `Host/ScatterAdd.lean`, `Host/Copy.lean`, `Host/RealAction.lean`);
   `Host.Tuning.Cls`: **the class of the layouts of a call** (`fast`, `strided`, `many`, `other`; what each means
   for each method is in `Cls`);
 * `Host.Tuning.Breaks`: for one method and one class, **the variant as a function of the work** of the call
   (piecewise constant: a sorted list of `work:variant` breakpoints). The variants are `0`, the generic loop,
-  and `1`, the compiled kernel; the unit of work is that of `Host.Thresholds`;
+  and `1`, the compiled kernel; the unit of work is that of `Host.Tuning.Table.ofThresholds`;
 * `Host.Tuning.Table`: the breakpoints of every method and class, and for every method a **floor**, the work
   below which every class runs the generic loop, so that a small call is decided by one comparison without a
   look at its layouts;
 * `Host.Tuning.Tables`: a table for `Float32`, `Float64`, `Complex32` and `Complex64` (`f32`, `f64`, `c32`,
-  `c64`); `Host.Tuning.Tables.default`: **the default tables**, from the measured thresholds (`Host.thresholds32`,
-  …, `Host.Tuning.complexCutoffs32`; the crossover table is in `ai/notes/kernel_host_benchmarks.md`). The complex
-  scalars choose by the size of a call only (`Host.Cx.choose`, `Host/ComplexAuto.lean`): their tables give the
-  floor of every method (`Host.Cx.Cutoffs.ofTable`), and the choice changes no bit;
+  `c64`); `Host.Tuning.Tables.default`: **the default tables**, from the measured thresholds
+  (`Host.Tuning.thresholdsOne`, …, `Host.Tuning.complexCutoffs32`; the crossover table is in
+  `ai/notes/kernel_host_benchmarks.md`). The complex scalars choose by the size of a call only
+  (`Host.Choice.ofSizeTable`, `Host/Dispatch.lean`): their tables give the floor of every method, and the choice
+  changes no bit;
 * a text format (`Host.Tuning.Tables.toText`, `Host.Tuning.Tables.parse`): a header line, then one line per
   scalar, method and class, such as `f64 axpy strided 512:1`. Lines that a file does not have keep their value
   in the tables the file is read over (the default tables);
@@ -50,144 +53,6 @@ default tables (the elementary functions of the C library, `exp`, `sin`, …, di
 
 namespace NumLean.KernelLang.Host
 
-/-- **The work below which the generic loop runs**, one number per method of `TensorRingOps`. The unit of work:
-the entries of the shape for the operations on vectors, `rows * cols` for `tensorGemv`, `tensorGemvNew` and
-`tensorGer`, `i * j * k`, the number of multiply-adds, for `tensorGemm` and `tensorGemmNew`. `0` sends every call
-to the compiled kernels. The form in which the default tuning tables were measured
-(`Host.Tuning.Table.ofThresholds`). -/
-structure Thresholds where
-  /-- `tensorSum`: entries. -/
-  sum : Nat
-  /-- `tensorAxpy`: entries. -/
-  axpy : Nat
-  /-- `tensorAxpySelf`: entries. -/
-  axpySelf : Nat
-  /-- `tensorScal`: entries. -/
-  scal : Nat
-  /-- `tensorDot`: entries. -/
-  dot : Nat
-  /-- `tensorMul`: entries. -/
-  mul : Nat
-  /-- `tensorGemv`: `rows * cols`. -/
-  gemv : Nat
-  /-- `tensorGer`: `rows * cols`. -/
-  ger : Nat
-  /-- `tensorGemm`: `batch * i * j * k`. -/
-  gemm : Nat
-  /-- `tensorGemvNew`: `rows * cols`. -/
-  gemvNew : Nat
-  /-- `tensorGemmNew`: `batch * i * j * k`. -/
-  gemmNew : Nat
-  deriving Repr, DecidableEq
-
-/-- **The thresholds of `Float32` for the calls that the launches on the operands serve** (a shape of one axis,
-a matrix of consecutive memory): the measured work below which the generic loop is faster than the compiled
-kernel, with a margin (`ai/notes/kernel_host_benchmarks.md` has the crossover table and how it was read). -/
-def thresholds32 : Thresholds where
-  sum := 320
-  axpy := 128
-  axpySelf := 128
-  scal := 160
-  dot := 384
-  mul := 256
-  gemv := 10000
-  ger := 256
-  gemm := 6000
-  gemvNew := 5000
-  gemmNew := 1000
-
-/-- **The thresholds of `Float32` for the other calls that a compiled kernel serves** (consecutive memory through
-a shape of several axes; a matrix through strides): these launches normalise the axes of their layouts, gather an
-operand or walk it by strides. -/
-def thresholdsMany32 : Thresholds where
-  sum := 4000
-  axpy := 2000
-  axpySelf := 2000
-  scal := 2000
-  dot := 7000
-  mul := 2000
-  gemv := 150000
-  ger := 0
-  gemm := 60000
-  gemvNew := 150000
-  gemmNew := 60000
-
-/-- **The thresholds of `Float64`** for the calls that the launches on the operands serve (see
-`Host.thresholds32`). -/
-def thresholds64 : Thresholds where
-  sum := 320
-  axpy := 128
-  axpySelf := 128
-  scal := 160
-  dot := 384
-  mul := 256
-  gemv := 10000
-  ger := 256
-  gemm := 6000
-  gemvNew := 5000
-  gemmNew := 1000
-
-/-- **The thresholds of `Float64`** for the other calls that a compiled kernel serves (see
-`Host.thresholdsMany32`). -/
-def thresholdsMany64 : Thresholds where
-  sum := 4000
-  axpy := 2000
-  axpySelf := 2000
-  scal := 2000
-  dot := 7000
-  mul := 2000
-  gemv := 150000
-  ger := 0
-  gemm := 60000
-  gemvNew := 150000
-  gemmNew := 60000
-
-/-- **The thresholds of `Float32` for the updates through a strided layout of one axis** (`tensorAxpy`,
-`tensorAxpySelf`, `tensorScal`; the other fields are not read). -/
-def thresholdsStrided32 : Thresholds where
-  sum := 0
-  axpy := 512
-  axpySelf := 512
-  scal := 384
-  dot := 0
-  mul := 0
-  gemv := 0
-  ger := 0
-  gemm := 0
-  gemvNew := 0
-  gemmNew := 0
-
-/-- **The thresholds of `Float64` for the updates through a strided layout of one axis** (`tensorAxpy`,
-`tensorAxpySelf`, `tensorScal`; the other fields are not read). -/
-def thresholdsStrided64 : Thresholds where
-  sum := 0
-  axpy := 512
-  axpySelf := 512
-  scal := 384
-  dot := 0
-  mul := 0
-  gemv := 0
-  ger := 0
-  gemm := 0
-  gemvNew := 0
-  gemmNew := 0
-
-/-- The number of indices below which the ordered scatter-add of `Float32` runs NumLean's loop (the default of the
-key `scatterAdd`; `Host.scatterAddAuto`, `Host/ScatterAdd.lean`). -/
-def scatterAddThreshold32 : Nat := 256
-
-/-- The number of indices below which the ordered scatter-add of `Float64` runs NumLean's loop (the default of the
-key `scatterAdd`). -/
-def scatterAddThreshold64 : Nat := 256
-
-/-- The number of entries below which the `copySlice` of `Float32` runs NumLean's loop (the default of the key
-`copySlice`; `Host.copySliceAuto`, `Host/Copy.lean`). -/
-def copyThreshold32 : Nat := 512
-
-/-- The number of entries below which the `copySlice` of `Float64` runs NumLean's loop (the default of the key
-`copySlice`). -/
-def copyThreshold64 : Nat := 512
-
 namespace Tuning
 
 /-! ### Keys -/
@@ -196,35 +61,38 @@ namespace Tuning
 `TensorScatterAddOps`, `Host.scatterAddAuto`; `copySlice`: the method of `TensorType`, `Host.copySliceAuto`), the
 first part of the key of a tuning entry. The dispatches of `scatterAdd` and `copySlice` are **equal** to NumLean's
 loops (`Host.Lemmas.scatterAddAuto_eq`, `Host.Lemmas.copySliceAuto_eq`), so their entries change the speed only,
-never a bit; they read only the floor of their method (`Table.threshold`): from it on, the plan of the launch
-decides. `gemmCols` and `gemvRows` are read by the complex tables only (`Host.Cx.Cutoffs.ofTable`): the columns
+never a bit; they read only the floor of their method (`Table.floor`): from it on, the plan of the launch
+decides. `gemmCols` and `gemvRows` are read by the complex tables only (`Host.Choice.ofSizeTable`): the columns
 (`js.numel`) a matrix product and the rows (`rows.numel`) a matrix-vector product need for the compiled kernel,
-besides their work. -/
+besides their work. `realScal` and `realAxpy` are read by the table `c64` only: the number of complex elements
+from which the real action on `Complex64` tensors (`Complex64.realScal`, `realAxpy`) runs its compiled kernel
+(`Host/RealAction.lean`; equal to NumLean's loop, so speed only). -/
 inductive Op where
   | sum | axpy | axpySelf | scal | dot | mul | gemv | ger | gemm | gemvNew | gemmNew | scatterAdd | copySlice
-  | gemmCols | gemvRows
+  | gemmCols | gemvRows | realScal | realAxpy
   deriving Repr, DecidableEq, Inhabited
 
 /-- The position of a method in a table. -/
 @[inline] def Op.idx : Op → Nat
   | .sum => 0 | .axpy => 1 | .axpySelf => 2 | .scal => 3 | .dot => 4 | .mul => 5 | .gemv => 6 | .ger => 7
   | .gemm => 8 | .gemvNew => 9 | .gemmNew => 10 | .scatterAdd => 11 | .copySlice => 12 | .gemmCols => 13
-  | .gemvRows => 14
+  | .gemvRows => 14 | .realScal => 15 | .realAxpy => 16
 
 /-- The number of methods. -/
-def Op.count : Nat := 15
+def Op.count : Nat := 17
 
 /-- Every method, in the order of `Op.idx`. -/
 def Op.all : List Op :=
   [.sum, .axpy, .axpySelf, .scal, .dot, .mul, .gemv, .ger, .gemm, .gemvNew, .gemmNew, .scatterAdd, .copySlice,
-    .gemmCols, .gemvRows]
+    .gemmCols, .gemvRows, .realScal, .realAxpy]
 
 /-- The name of a method in a tuning file: the name of the method of `TensorRingOps` (or `TensorScatterAddOps`)
-without `tensor`; `copySlice` for the method of `TensorType`. -/
+without `tensor`; `copySlice` for the method of `TensorType`; `realScal`, `realAxpy` for the real action. -/
 def Op.name : Op → String
   | .sum => "sum" | .axpy => "axpy" | .axpySelf => "axpySelf" | .scal => "scal" | .dot => "dot" | .mul => "mul"
   | .gemv => "gemv" | .ger => "ger" | .gemm => "gemm" | .gemvNew => "gemvNew" | .gemmNew => "gemmNew"
   | .scatterAdd => "scatterAdd" | .copySlice => "copySlice" | .gemmCols => "gemmCols" | .gemvRows => "gemvRows"
+  | .realScal => "realScal" | .realAxpy => "realAxpy"
 
 /-- The method of a name. -/
 def Op.ofName? (s : String) : Option Op := Op.all.find? (·.name == s)
@@ -238,10 +106,10 @@ on the method (`Host.Choice.ofTable`, `Host/Auto.lean`):
 | `gemv`, `gemvNew` | a matrix (one axis of rows, one of columns), the matrix and the vector consecutive | a matrix, otherwise | rows or columns of several axes, the matrix consecutive | rows or columns of several axes, otherwise |
 | `ger` | a matrix | – | – | rows or columns of several axes |
 | `gemm`, `gemmNew` | no batch, every operand row-major from position `0` | no batch, otherwise | – | a batch |
-| `scatterAdd`, `copySlice` | every call (only the floor is read) | – | – | – |
+| `scatterAdd`, `copySlice`, `realScal`, `realAxpy` | every call (only the floor is read) | – | – | – |
 | complex tables (`c32`, `c64`): every method, `gemmCols`, `gemvRows` | every call (only the floor is read) | – | – | – |
 
-"Consecutive memory" is `Host.rowMajor`: row-major strides from any offset. -/
+"Consecutive memory" is `Layout.isRowMajor`: row-major strides from any offset. -/
 inductive Cls where
   | fast | strided | many | other
   deriving Repr, DecidableEq, Inhabited
@@ -286,7 +154,8 @@ termination_by b.size - i
 def Breaks.floor? (b : Breaks) : Option Nat :=
   (b.find? fun (_, v) => v != 0).map (·.1)
 
-/-- A floor larger than every work: the method always runs the generic loop. -/
+/-- A floor larger than every work (the number of entries of a storage is below `2 ^ 62`): the method always runs
+the generic loop. -/
 def never : Nat := 2 ^ 62
 
 /-- **A tuning table**: the breakpoints of every method and class (`entries`, at the position
@@ -316,21 +185,19 @@ def Table.ofEntries (entries : Array Breaks) : Table where
 def Table.set (t : Table) (op : Op) (cls : Cls) (b : Breaks) : Table :=
   Table.ofEntries (t.entries.set! (op.idx * 4 + cls.idx) b)
 
-/-- **The floor of a method**: below this work every class runs the generic loop. -/
-@[inline] def Table.floor (t : Table) (op : Op) : Nat := t.floors.getD op.idx never
+/-- **The floor of a method**: below this work every class runs the generic loop. Not inlined, and the table is
+borrowed (`@&`), so that a dispatch does not count the references of the table (its value is shared by every
+thread, and its counts are atomic). The dispatches that compare the work with one number (`scatterAdd`,
+`copySlice`) read it directly. -/
+@[noinline] def Table.floor (t : @& Table) (op : Op) : Nat := t.floors.getD op.idx never
 
 /-- **The variant of a call** of the method `op`, of the class `cls` and of the work `work`. -/
 @[inline] def Table.variant (t : Table) (op : Op) (cls : Cls) (work : Nat) : Nat :=
   (t.get op cls).variant work
 
 /-- **Whether a call of the method `op` and of the work `work` is below the floor** of the method: the first
-question of a dispatch. Not inlined, and the table is borrowed (`@&`), so that a dispatch does not count the
-references of the table (its value is shared by every thread, and its counts are atomic). -/
+question of a dispatch. Not inlined, the table borrowed (see `Table.floor`). -/
 @[noinline] def Table.below (t : @& Table) (op : Op) (work : @& Nat) : Bool := work < t.floor op
-
-/-- **The floor of a method as a threshold**, for the dispatches that compare the work with one number
-(`scatterAdd`, `copySlice`). Not inlined, the table borrowed (see `Table.below`). -/
-@[noinline] def Table.threshold (t : @& Table) (op : Op) : Nat := t.floor op
 
 /-- **Whether a call runs the generic loop**: its variant is `0`. Not inlined, the table borrowed (see
 `Table.below`). -/
@@ -340,30 +207,61 @@ references of the table (its value is shared by every thread, and its counts are
 /-- One breakpoint from `w` on to the compiled kernel. -/
 def Breaks.from (w : Nat) : Breaks := #[(w, 1)]
 
-/-- **The table of three sets of thresholds**, the form in which the defaults were measured: `one` for the class
+/-- **The table of three sets of thresholds**, the form in which the defaults were measured: for every method the
+work below which the generic loop runs (`0` sends every call to the compiled kernels). `one` is for the class
 `fast`, `strided` for the class `strided` of the updates on vectors (`tensorAxpy`, `tensorAxpySelf`,
-`tensorScal`), `many` for the class `many` and for the class `strided` of the matrix-vector and matrix
-products. A class with no threshold always runs the generic loop. Every threshold other than `one` is applied from
-`max one t` on: no call below `one` looks at its layouts. -/
-def Table.ofThresholds (one strided many : Thresholds) : Table :=
-  let vec (o s m : Nat) (stridedOK : Bool) : List Breaks :=
-    [.from o, if stridedOK then .from (max o s) else #[], .from (max o m), #[]]
-  let mat (o m : Nat) : List Breaks := [.from o, .from (max o m), .from (max o m), #[]]
-  let mul (o m : Nat) : List Breaks := [.from o, .from (max o m), #[], #[]]
+`tensorScal`), `many` for the class `many` and for the class `strided` of the matrix-vector and matrix products;
+`scatterAdd` and `copySlice` read `one` (class `fast`, the only one they read). A class with no threshold always
+runs the generic loop. Every threshold other than `one` is applied from `max one t` on: no call below `one` looks
+at its layouts. The unit of work: the entries of the shape for the operations on vectors, `rows * cols` for
+`tensorGemv`, `tensorGemvNew` and `tensorGer`, `i * j * k`, the number of multiply-adds, for `tensorGemm` and
+`tensorGemmNew`, the indices or entries for `scatterAdd` and `copySlice`. -/
+def Table.ofThresholds (one strided many : Op → Nat) : Table :=
+  let vec (op : Op) (stridedOK : Bool) : List Breaks :=
+    [.from (one op), if stridedOK then .from (max (one op) (strided op)) else #[], .from (max (one op) (many op)),
+      #[]]
+  let mat (op : Op) : List Breaks :=
+    [.from (one op), .from (max (one op) (many op)), .from (max (one op) (many op)), #[]]
+  let mul (op : Op) : List Breaks := [.from (one op), .from (max (one op) (many op)), #[], #[]]
   let per : Op → List Breaks
-    | .sum => vec one.sum strided.sum many.sum false
-    | .axpy => vec one.axpy strided.axpy many.axpy true
-    | .axpySelf => vec one.axpySelf strided.axpySelf many.axpySelf true
-    | .scal => vec one.scal strided.scal many.scal true
-    | .dot => vec one.dot strided.dot many.dot false
-    | .mul => vec one.mul strided.mul many.mul false
-    | .gemv => mat one.gemv many.gemv
-    | .ger => [.from one.ger, #[], #[], #[]]
-    | .gemm => mul one.gemm many.gemm
-    | .gemvNew => mat one.gemvNew many.gemvNew
-    | .gemmNew => mul one.gemmNew many.gemmNew
-    | .scatterAdd | .copySlice | .gemmCols | .gemvRows => [#[], #[], #[], #[]]
+    | .sum => vec .sum false
+    | .axpy => vec .axpy true
+    | .axpySelf => vec .axpySelf true
+    | .scal => vec .scal true
+    | .dot => vec .dot false
+    | .mul => vec .mul false
+    | .gemv => mat .gemv
+    | .ger => [.from (one .ger), #[], #[], #[]]
+    | .gemm => mul .gemm
+    | .gemvNew => mat .gemvNew
+    | .gemmNew => mul .gemmNew
+    | .scatterAdd => [.from (one .scatterAdd), #[], #[], #[]]
+    | .copySlice => [.from (one .copySlice), #[], #[], #[]]
+    | .gemmCols | .gemvRows | .realScal | .realAxpy => [#[], #[], #[], #[]]
   Table.ofEntries (Op.all.toArray.flatMap fun op => (per op).toArray)
+
+/-- **The thresholds of the real scalars for the calls that the launches on the operands serve** (a shape of one
+axis, a matrix of consecutive memory), and of `scatterAdd` and `copySlice`: the measured work below which the
+generic loop is faster than the compiled kernel, with a margin (`ai/notes/kernel_host_benchmarks.md` has the
+crossover table and how it was read). Measured at `Float32` and at `Float64`, with the same result. -/
+def thresholdsOne : Op → Nat
+  | .sum => 320 | .axpy => 128 | .axpySelf => 128 | .scal => 160 | .dot => 384 | .mul => 256 | .gemv => 10000
+  | .ger => 256 | .gemm => 6000 | .gemvNew => 5000 | .gemmNew => 1000 | .scatterAdd => 256 | .copySlice => 512
+  | _ => 0
+
+/-- **The thresholds of the real scalars for the updates through a strided layout of one axis** (`tensorAxpy`,
+`tensorAxpySelf`, `tensorScal`; the other methods are not read). -/
+def thresholdsStrided : Op → Nat
+  | .axpy => 512 | .axpySelf => 512 | .scal => 384
+  | _ => 0
+
+/-- **The thresholds of the real scalars for the other calls that a compiled kernel serves** (consecutive memory
+through a shape of several axes; a matrix through strides): these launches normalise the axes of their layouts,
+gather an operand or walk it by strides. -/
+def thresholdsMany : Op → Nat
+  | .sum => 4000 | .axpy => 2000 | .axpySelf => 2000 | .scal => 2000 | .dot => 7000 | .mul => 2000
+  | .gemv => 150000 | .ger => 0 | .gemm => 60000 | .gemvNew => 150000 | .gemmNew => 60000
+  | _ => 0
 
 /-- **The tables of the float scalars**: of the real scalars, and of the complex ones. -/
 structure Tables where
@@ -371,14 +269,14 @@ structure Tables where
   f32 : Table
   /-- `Float64` on `Buffer Float64`. -/
   f64 : Table
-  /-- `Complex32` on `Buffer Complex32` (`Host.Cx.Cutoffs.ofTable`: the floor of every method, class `fast`). -/
+  /-- `Complex32` on `Buffer Complex32` (`Host.Choice.ofSizeTable`: the floor of every method). -/
   c32 : Table
   /-- `Complex64` on `Buffer Complex64`. -/
   c64 : Table
   deriving Inhabited, Repr
 
 /-- **The table of the cutoffs of a complex scalar**: for each method the size from which a call runs the compiled
-kernel (class `fast`), no breakpoint where it never does. The form in which `Host.Cx.Cutoffs` reads it. -/
+kernel (class `fast`), no breakpoint where it never does. The form in which `Host.Choice.ofSizeTable` reads it. -/
 def Table.ofCutoffs (cs : List (Op × Nat)) : Table :=
   Table.ofEntries (Op.all.toArray.flatMap fun op =>
     #[match cs.lookup op with | some n => .from n | none => #[], #[], #[], #[]])
@@ -402,22 +300,17 @@ def complexCutoffs32 : List (Op × Nat) :=
   [(.dot, 512), (.axpy, 512), (.scal, 512), (.mul, 512), (.gemv, 2048), (.gemm, 2048), (.gemvNew, 2048),
     (.gemmNew, 1024), (.gemmCols, 0), (.gemvRows, 0)]
 
-/-- The cutoffs of `Complex64` on the host: those of `Complex32` (see `Host.Tuning.complexCutoffs32`). -/
-def complexCutoffs64 : List (Op × Nat) := complexCutoffs32
+/-- The cutoffs of `Complex64` on the host: those of `Complex32` (see `Host.Tuning.complexCutoffs32`), and the
+real action (`Complex64.realScal`, `realAxpy`, `Host/RealAction.lean`): its compiled kernels were measured faster
+than NumLean's loop from 20 and from 16 complex elements on. -/
+def complexCutoffs64 : List (Op × Nat) := complexCutoffs32 ++ [(.realScal, 20), (.realAxpy, 16)]
 
-/-- The table `t` with the thresholds of the data movement: `scatterAdd` and `copySlice`, class `fast`, from
-`scatter` and `copy` on. -/
-def Table.withMovement (t : Table) (scatter copy : Nat) : Table :=
-  (t.set .scatterAdd .fast (.from scatter)).set .copySlice .fast (.from copy)
-
-/-- **The default tables**: the measured thresholds (`Host.thresholds32`, `Host.thresholdsStrided32`,
-`Host.thresholdsMany32` and those of `Float64`; `Host.scatterAddThreshold32`, `Host.copyThreshold32` and those of
-`Float64`), and the cutoffs of the complex scalars (`Host.Tuning.complexCutoffs32`, `complexCutoffs64`). -/
+/-- **The default tables**: the measured thresholds of the real scalars (`Host.Tuning.thresholdsOne`,
+`thresholdsStrided`, `thresholdsMany`) and the cutoffs of the complex scalars (`Host.Tuning.complexCutoffs32`,
+`complexCutoffs64`). -/
 def Tables.default : Tables where
-  f32 := (Table.ofThresholds thresholds32 thresholdsStrided32 thresholdsMany32).withMovement
-    scatterAddThreshold32 copyThreshold32
-  f64 := (Table.ofThresholds thresholds64 thresholdsStrided64 thresholdsMany64).withMovement
-    scatterAddThreshold64 copyThreshold64
+  f32 := Table.ofThresholds thresholdsOne thresholdsStrided thresholdsMany
+  f64 := Table.ofThresholds thresholdsOne thresholdsStrided thresholdsMany
   c32 := Table.ofCutoffs complexCutoffs32
   c64 := Table.ofCutoffs complexCutoffs64
 

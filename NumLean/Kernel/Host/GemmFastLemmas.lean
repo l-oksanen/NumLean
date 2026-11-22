@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.GemmFast
+public import NumLean.Kernel.Host.LayoutLemmas
 public import NumLean.Kernel.Host.Internal.GemmFast
 public import NumLean.Kernel.Host.OpsLemmas
 public import NumLean.Kernel.Lib.GemmTileLemmas
@@ -27,8 +28,8 @@ The theorems about `Host/GemmFast.lean`. The one to use:
 
 What it stands on:
 
-* `Layout.Lemmas.pos_plain`: a plain layout sends the index at the row-major position `e` to the entry `e`
-  (with `dot_rowStrides`, `pos_rowMajorStrides`, `rowGo_spec`, `rowMajorStrides_of_rowGo`);
+* `Layout.Lemmas.pos_plain` (`Host/LayoutLemmas.lean`): a plain layout sends the index at the row-major position
+  `e` to the entry `e`;
 * `Host.Ops.Lemmas.tiledC_eq`, `entries_eq`: the compiled launches are `Gemm.tiledC`, `Gemm.entries`;
 * `Host.Ops.Lemmas.read_rowMajorBuf`: inside the shape, the row-major buffer of an operand is read as its
   gathered tensor;
@@ -44,95 +45,6 @@ What it stands on:
 namespace NumLean.KernelLang
 
 open NumLean.Tensor
-
-/-! ### Plain layouts -/
-
-namespace Layout.Lemmas
-
-/-- With the row-major strides, the position of indices is their row-major position. -/
-theorem dot_rowStrides : ∀ (es ds : List Nat), Axes.dot ds (Layout.rowStrides es) = (Axes.flat es ds : Int)
-  | [], [] => rfl
-  | [], _ :: _ => rfl
-  | _ :: _, [] => rfl
-  | _ :: es, d :: ds => by
-    simp only [Layout.rowStrides, Axes.dot, Axes.flat, dot_rowStrides es ds]
-    push_cast
-    rfl
-
-variable {q : Rank} {shape : Shape q}
-
-/-- **The position of the index at the row-major position `i` in a layout with the row-major strides is
-`offset + i`.** -/
-theorem pos_rowMajorStrides {m : Nat} (l : Layout shape h(m)) (h : Layout.rowMajorStrides l = true) (i : Nat)
-    (hi : i < shape.numel) :
-    (((l.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar : Nat) : Int)
-      = Layout.offZ l + (i : Int) := by
-  have hi' : i < shape.toList.prod := by rw [← Axes.Lemmas.numel_eq_prod]; exact hi
-  have hs : Layout.strsZ l = Layout.rowStrides shape.toList := by simpa [Layout.rowMajorStrides] using h
-  rw [← Axes.Lemmas.layout_pos_fromFin, hs, Axes.Lemmas.digits_eq_dig _ _ hi', dot_rowStrides,
-    Axes.Lemmas.flat_dig _ _ hi']
-
-/-- The strides before axes of one entry are the row-major strides. -/
-theorem rowStridesAcc_one : ∀ es : List Nat, Layout.rowStridesAcc es 1 = Layout.rowStrides es
-  | [] => rfl
-  | _ :: es => by simp [Layout.rowStridesAcc, Layout.rowStrides, rowStridesAcc_one es]
-
-/-- The strides of two groups of axes. -/
-theorem rowStridesAcc_append : ∀ (xs ys : List Nat) (acc : Nat),
-    Layout.rowStridesAcc (xs ++ ys) acc
-      = Layout.rowStridesAcc xs (ys.prod * acc) ++ Layout.rowStridesAcc ys acc
-  | [], _, _ => rfl
-  | _ :: xs, ys, acc => by
-    simp only [List.cons_append, Layout.rowStridesAcc, rowStridesAcc_append xs ys acc, List.prod_append,
-      Nat.mul_assoc]
-
-/-- When the walk does not fail, the strides are the row-major ones. -/
-theorem rowGo_spec : {p : HTuple.Profile} → (sh : HTuple Nat p) → (st : HTuple (HTuple Nat .leaf) p) → (c : Nat) →
-    Layout.rowGo sh st c ≠ 0 →
-      c ≠ 0 ∧ (st.toList.map fun s => ((s.toScalar : Nat) : Int)) = Layout.rowStridesAcc sh.toList (c - 1) ∧
-        Layout.rowGo sh st c - 1 = sh.toList.prod * (c - 1)
-  | .unit, .unit, .unit, c, h => ⟨h, rfl, by simp [Layout.rowGo, HTuple.toList]⟩
-  | .leaf, .leaf e, .leaf s, c, h => by
-    by_cases hc : c ≠ 0 ∧ s.toScalar = c - 1
-    · have hv : Layout.rowGo (.leaf e) (.leaf s) c = (c - 1) * e + 1 := by
-        simp only [Layout.rowGo]
-        split
-        · rfl
-        · contradiction
-      rw [hv]
-      exact ⟨hc.1, by simp [HTuple.toList, Layout.rowStridesAcc, hc.2], by simp [HTuple.toList, Nat.mul_comm]⟩
-    · have hz : Layout.rowGo (.leaf e) (.leaf s) c = 0 := by
-        simp only [Layout.rowGo]
-        split
-        · contradiction
-        · rfl
-      exact absurd hz h
-  | .prod _ _, .prod a b, .prod sa sb, c, h => by
-    simp only [Layout.rowGo] at h ⊢
-    obtain ⟨h1, h2, h3⟩ := rowGo_spec a sa _ h
-    obtain ⟨g1, g2, g3⟩ := rowGo_spec b sb c h1
-    refine ⟨g1, ?_, ?_⟩
-    · simp only [HTuple.toList, List.map_append, rowStridesAcc_append, h2, g2, g3]
-    · simp only [HTuple.toList, List.prod_append, h3, g3, Nat.mul_assoc]
-
-/-- A layout that passes the walk has the row-major strides. -/
-theorem rowMajorStrides_of_rowGo {m : Nat} (l : Layout shape h(m)) (h : Layout.rowGo shape l.stride 2 ≠ 0) :
-    Layout.rowMajorStrides l = true := by
-  obtain ⟨_, h2, _⟩ := rowGo_spec shape l.stride 2 h
-  simp only [Layout.rowMajorStrides, beq_iff_eq, Layout.strsZ]
-  rw [h2]
-  exact rowStridesAcc_one _
-
-/-- **A plain layout sends the index at the row-major position `e` to the entry `e`.** -/
-theorem pos_plain {n : Nat} (l : Layout shape h(n)) (h : Layout.plain l = true) (e : Fin shape.numel) :
-    (l.eval (IndexType.fromFin (I := FinHTuple shape) e).val).toScalar = e.val := by
-  simp only [Layout.plain, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at h
-  have := pos_rowMajorStrides l (rowMajorStrides_of_rowGo l h.1) e.val e.isLt
-  have h0 : Layout.offZ l = 0 := by simp [Layout.offZ, h.2]
-  rw [h0, Int.zero_add] at this
-  exact_mod_cast this
-
-end Layout.Lemmas
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]

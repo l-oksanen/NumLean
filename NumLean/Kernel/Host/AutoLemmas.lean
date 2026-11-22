@@ -1,17 +1,16 @@
 module
 
 public import NumLean.Kernel.Host.Auto
-public import NumLean.Kernel.Host.Internal.Auto
+public import NumLean.Kernel.Host.DispatchLemmas
 public import NumLean.Kernel.Host.RingLemmas
 public import NumLean.Rounding.Internal.Host
 
 /-!
 # The size-aware tensor algebra of the host: the laws
 
-* `Host.Lemmas.tensorRingOpsDispatch_self`: a dispatch between a structure and itself is that structure;
-* `Host.Lemmas.lawfulRoundingTensorRingOpsDispatch`: **a dispatch between two structures that satisfy the
-  rounding laws satisfies them**, for any decisions (every call runs one of the two, on the arguments of the
-  call);
+The laws of any dispatch (`tensorRingOpsDispatch_self`, `leafSplit_eq`, `lawfulRoundingTensorRingOpsDispatch`)
+are in `Host/DispatchLemmas.lean`.
+
 * `Host.Lemmas.tensorRingOpsAuto_eq`: the dispatch over the compiled kernels is the dispatch over the model,
   through any instance of `KernelOps R`; `tensorRingOpsAuto32_eq`, `tensorRingOpsAuto64_eq`;
 * `Host.Lemmas.tensorRingOpsAutoModel_real_eq`: **over `ℝ` the dispatch is every lawful `TensorRingOps`** whose
@@ -29,45 +28,6 @@ public import NumLean.Rounding.Internal.Host
 namespace NumLean.KernelLang.Host.Lemmas
 
 open NumLean.Tensor
-
-section
-
-variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
-  [ArrayType Rs R]
-
-/-- **A dispatch between a structure and itself is that structure.** -/
-theorem tensorRingOpsDispatch_self (ch : Choice) (a : TensorRingOps Rs R) :
-    tensorRingOpsDispatch ch a a = a := by
-  refine TensorRingOps.Internal.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ <;>
-    · funext
-      exact ite_self _
-
-/-- **`Host.leafSplit ops` is `ops`**: each method is the method of `ops` in both cases of the shape. -/
-theorem leafSplit_eq {Rs R : Type} [RingOps R] [Star R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
-    (ops : TensorRingOps Rs R) : leafSplit ops = ops := by
-  refine TensorRingOps.Internal.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ <;>
-    first
-      | rfl
-      | (funext r n shape; cases shape <;> rfl)
-      | (funext r m n shape; cases shape <;> rfl)
-
-/-- A dispatch between two equal structures is that structure. -/
-theorem tensorRingOpsDispatch_eq_of_eq (ch : Choice) {small big a : TensorRingOps Rs R} (hs : small = a)
-    (hb : big = a) : tensorRingOpsDispatch ch small big = a := by
-  subst hs
-  subst hb
-  exact tensorRingOpsDispatch_self ch _
-
-variable [ToReal R]
-
-/-- **A dispatch between two structures that satisfy the rounding laws satisfies them**, for any decisions:
-every call runs the method of one of the two on its own arguments, and the laws are stated call by call. -/
-theorem lawfulRoundingTensorRingOpsDispatch (ch : Choice) {small big : TensorRingOps Rs R}
-    (hs : @LawfulRoundingTensorRingOps Rs R _ _ _ _ small) (hb : @LawfulRoundingTensorRingOps Rs R _ _ _ _ big) :
-    @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOpsDispatch ch small big) :=
-  Internal.lawfulRoundingTensorRingOpsDispatch ch hs hb
-
-end
 
 section
 

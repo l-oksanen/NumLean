@@ -25,8 +25,8 @@ that result bit for bit, so the dispatch below is **equal** to NumLean's generic
   launch serves worse (`Host.serves`: an injective destination; a large source read across the cache); the
   compiled launch otherwise;
 * the threshold of `Float32` and of `Float64`: the floor of the key `scatterAdd` in the tuning tables of this run
-  (`Host.Tuning.current`, `Host/Tuning.lean`), by default the measured thresholds `Host.scatterAddThreshold32`,
-  `scatterAddThreshold64` (`ai/notes/kernel_host_benchmarks.md`). The dispatch is equal to the generic loop for
+  (`Host.Tuning.current`, `Host/Tuning.lean`), by default the measured threshold `Host.Tuning.thresholdsOne
+  .scatterAdd` (`ai/notes/kernel_host_benchmarks.md`). The dispatch is equal to the generic loop for
   every threshold, so a tuning file changes its speed only;
 * `Host.tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Float32) Float32` and
   `Host.tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Float64) Float64`: the structures. They are **the
@@ -105,12 +105,12 @@ indices, where the plan of the compiled launch does not apply and where the laun
 `scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat32` (`Host/ScatterAddCode.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Float32) Float32 where
   tensorScatterAdd src srcMap dst dstMap :=
-    scatterAddAuto scatterRedN.host32 (Tuning.current.f32.threshold .scatterAdd) src srcMap dst dstMap
+    scatterAddAuto scatterRedN.host32 (Tuning.current.f32.floor .scatterAdd) src srcMap dst dstMap
 
 /-- **The ordered scatter-add of `Float64` on `Buffer Float64`**: `scatterAddAuto` with the compiled members of
 `scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat64` (`Host/ScatterAddCode.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Float64) Float64 where
   tensorScatterAdd src srcMap dst dstMap :=
-    scatterAddAuto scatterRedN.host64 (Tuning.current.f64.threshold .scatterAdd) src srcMap dst dstMap
+    scatterAddAuto scatterRedN.host64 (Tuning.current.f64.floor .scatterAdd) src srcMap dst dstMap
 
 end NumLean.KernelLang.Host

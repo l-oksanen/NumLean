@@ -1,12 +1,12 @@
 module
 
-public import NumLean.Kernel.Host.Auto
+public import NumLean.Kernel.Host.Dispatch
 public import NumLean.Rounding.Interface
 
 /-!
-# The size-aware tensor algebra of the host: the proof of the rounding laws of a dispatch
+# The dispatch of the host: the proof of the rounding laws of a dispatch
 
-The proof of `Host.Lemmas.lawfulRoundingTensorRingOpsDispatch` (`Host/AutoLemmas.lean`): every field of
+The proof of `Host.Lemmas.lawfulRoundingTensorRingOpsDispatch` (`Host/DispatchLemmas.lean`): every field of
 `LawfulRoundingTensorRingOps` for `Host.tensorRingOpsDispatch ch small big`, by cases on the decision of the
 method.
 -/
