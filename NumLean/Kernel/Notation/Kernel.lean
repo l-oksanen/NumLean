@@ -38,17 +38,6 @@ open Lean.Elab Lean.Elab.Command in
 open Lean.Elab Lean.Elab.Term in
 /-- The elaborator of `kernel%`: the IR term from `expandKernel`, and the info nodes for the editor. -/
 @[term_elab kernelTerm] meta def elabKernel : TermElab := fun stx expected? => do
-  -- relations in the header become their two buffers, and the loops over relations ordinary statements
-  let stx ← liftMacroM do
-    match stx with
-    | `(kernel% $ps:kparam* $[[$bs?,*]]? $[: $out?]? $[@[$axes?,*]]? => $body:kseq) =>
-      let bs := (bs?.map (·.getElems)).getD #[]
-      let rels := Elab.relBufs bs
-      let bs' ← Elab.expandRelBufs bs
-      let body' : TSyntax `NumLean.KernelLang.kseq := ⟨← Elab.desugarRelLoops rels body⟩
-      if bs?.isSome then `(kernel% $ps:kparam* [$bs',*] $[: $out?]? $[@[$axes?,*]]? => $body')
-      else `(kernel% $ps:kparam* $[: $out?]? $[@[$axes?,*]]? => $body')
-    | _ => pure stx
   let (fns, decls) ← Elab.fnTable stx
   let (t, info) ← liftMacroM ((expandKernel stx).run { fns := fns, fnDecls := decls })
   let e ← elabTerm t expected?

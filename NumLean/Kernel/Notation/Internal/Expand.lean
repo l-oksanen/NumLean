@@ -10,7 +10,8 @@ public meta import Lean
 Not needed to use the notation. `expandKernel` is the IR term of a `kernel%`, `expandKernelFn` the declaration of
 a `kernel_fn`. `Elab.fnTable` finds the kernel functions and primitives a body calls, `Elab.addKernelInfo` adds
 the info nodes of the editor (hover, go-to-definition, references), and `Elab.relBufs` and `Elab.desugarRelLoops`
-turn relation inputs and the loops over their rows into ordinary buffers and loops.
+turn relation inputs and the loops over their rows into ordinary buffers and loops (in both expanders). The
+header of a kernel and of a work-group program is read by the same `parseParams` and `parseBufs`.
 -/
 
 public meta section
@@ -20,59 +21,179 @@ namespace NumLean.KernelLang
 open NumLean.Tensor
 
 open Lean
+
+/-- The relations among the buffers of a kernel header: the name and the number of slots `s`. -/
+def Elab.relBufs (bs : Array (TSyntax `NumLean.KernelLang.kbuf)) : Array (Name × Term) :=
+  bs.filterMap fun b => match b with
+    | `(kbuf| $x:ident : rel[$s]) => some (x.getId, s)
+    | _ => none
+
+/-- The buffers of a kernel header with every relation `r : rel[s]` replaced by its two buffers of integers,
+`r.ptr` and `r.items`, in this order. -/
+def Elab.expandRelBufs (bs : Array (TSyntax `NumLean.KernelLang.kbuf)) :
+    MacroM (Array (TSyntax `NumLean.KernelLang.kbuf)) := do
+  let mut bs' : Array (TSyntax `NumLean.KernelLang.kbuf) := #[]
+  for b in bs do
+    match b with
+    | `(kbuf| $x:ident : rel[$_]) =>
+      let ptr := mkIdentFrom x (x.getId ++ `ptr)
+      let items := mkIdentFrom x (x.getId ++ `items)
+      let intTy ← `(kty| $(mkIdentFrom x `int):ident)
+      bs' := bs'.push (← `(kbuf| $ptr:ident : $intTy))
+      bs' := bs'.push (← `(kbuf| $items:ident : $intTy))
+    | _ => bs' := bs'.push b
+  return bs'
+
+/-- `for (e, a) in r[i] do body` and `for p@(e, a) in r[i] do body` as the loop over the items of the row. -/
+partial def Elab.desugarRelLoops (rels : Array (Name × Term)) (stx : Syntax) : MacroM Syntax :=
+  stx.replaceM fun s => match s with
+    | `(kstmt| for ($e:ident, $a:ident) in $r:ident[$i] do $body) => loop none e a r i body
+    | `(kstmt| for $p:ident@($e:ident, $a:ident) in $r:ident[$i] do $body) => loop (some p) e a r i body
+    | `(kstmt| for ($js,*) in grid[$ms,*]($es,*) do $body) => gridLoop s js.getElems ms.getElems es.getElems body
+    | _ => return none
+where
+  /-- `for (j₀, …) in grid[m₀, …](e₀, …) do body` is one `if` on the bounds of the coordinates; in its branch the
+  coordinates get their names (all computed before any is bound, so a coordinate may mention an outer variable with
+  the name of another). -/
+  gridLoop (ref : Syntax) (js : Array Ident) (ms es : Array (TSyntax `kexpr)) (body : TSyntax `NumLean.KernelLang.kseq) :
+      MacroM (Option Syntax) := do
+    unless js.size == ms.size && js.size == es.size do
+      Macro.throwErrorAt ref s!"a grid loop needs as many names ({js.size}) as extents ({ms.size}) and coordinates ({es.size})"
+    let body' : TSyntax `NumLean.KernelLang.kseq := ⟨← Elab.desugarRelLoops rels body⟩
+    let ss : Array (TSyntax `kstmt) := match body' with
+      | `(kseq| $[$ss]*) => ss
+      | _ => #[]
+    let mut tmps : Array (TSyntax `kstmt) := #[]
+    let mut names : Array (TSyntax `kstmt) := #[]
+    let mut cond : Option (TSyntax `kexpr) := none
+    for k in [0:js.size] do
+      let t := mkIdentFrom js[k]! (Name.mkSimple s!"_g_{js[k]!.getId}")
+      let e : TSyntax `kexpr := ⟨← Elab.desugarRelLoops rels es[k]!⟩
+      let m : TSyntax `kexpr := ⟨← Elab.desugarRelLoops rels ms[k]!⟩
+      tmps := tmps.push (← `(kstmt| let $t:ident := $e))
+      names := names.push (← `(kstmt| let $(js[k]!):ident := $t:ident))
+      let c ← `(kexpr| $e >= 0 && $e < $m)
+      cond := some (← match cond with
+        | some c0 => `(kexpr| $c0 && $c)
+        | none => pure c)
+    let some guard := cond | Macro.throwErrorAt ref "a grid loop needs at least one axis"
+    let seq ← `(kseq| $[$(tmps ++ names ++ ss)]*)
+    let out ← `(kstmt| if $guard then $seq)
+    return some out
+  loop (p? : Option Ident) (e a r : Ident) (i : TSyntax `kexpr) (body : TSyntax `NumLean.KernelLang.kseq) :
+      MacroM (Option Syntax) := do
+    let some (_, sl) := rels.find? (·.1 == r.getId)
+      | Macro.throwErrorAt r s!"'{r.getId}' is not a relation: declare it in the header as '{r.getId} : rel[s]'"
+    let ptr := mkIdentFrom r (r.getId ++ `ptr)
+    let items := mkIdentFrom r (r.getId ++ `items)
+    let q := mkIdentFrom e (Name.mkSimple s!"_q_{e.getId}")
+    let body' : TSyntax `NumLean.KernelLang.kseq := ⟨← Elab.desugarRelLoops rels body⟩
+    let i' : TSyntax `kexpr := ⟨← Elab.desugarRelLoops rels i⟩
+    let ss : Array (TSyntax `kstmt) := match body' with
+      | `(kseq| $[$ss]*) => ss
+      | _ => #[]
+    -- with a name for the item it is loaded once; without, the two components are computed from the load
+    let heads ← match p? with
+      | some p => do
+        pure #[← `(kstmt| let $p:ident := $items:ident[$q:ident]),
+          ← `(kstmt| let $e:ident := $p:ident / ↑($sl)), ← `(kstmt| let $a:ident := $p:ident % ↑($sl))]
+      | none => do
+        pure #[← `(kstmt| let $e:ident := $items:ident[$q:ident] / ↑($sl)),
+          ← `(kstmt| let $a:ident := $items:ident[$q:ident] % ↑($sl))]
+    let all := heads ++ ss
+    let seq ← `(kseq| $[$all]*)
+    let out ← `(kstmt| for $q:ident in [$ptr:ident[$i'] : $ptr:ident[$i' + 1]] do $seq)
+    return some out
+
+open Lean
+open Elab in
+/-- **The parameters of a kernel header**: their names and types, each declared once and given a binder for the
+editor. -/
+def parseParams (ps : Array (TSyntax ``kparam)) : KM (Array (Name × MTy) × Array Nat) := do
+  let mut params : Array (Name × MTy) := #[]
+  let mut paramIds : Array Nat := #[]
+  for p in ps do
+    match p with
+    | `(kparam| ($xs* : $ty)) =>
+      let τ ← parseTy ty
+      for x in xs do
+        if params.any (·.1 == x.getId) then Macro.throwErrorAt x s!"parameter '{x.getId}' is declared twice"
+        params := params.push (x.getId, τ)
+        let id ← newBinder x x.getId τ
+        modify fun s => { s with iface := s.iface.push id }
+        paramIds := paramIds.push id
+    | _ => Macro.throwUnsupported
+  return (params, paramIds)
+
+/-- The input buffers of a kernel header (`parseBufs`). -/
+structure BufDecls : Type where
+  /-- The names and the element types. -/
+  bufs : Array (Name × Elab.MTy) := #[]
+  /-- The binders of the editor. -/
+  bufIds : Array Nat := #[]
+  /-- The numbers of axes. -/
+  bufRanks : Array Nat := #[]
+  /-- The names of the extents: the name, the position of the buffer, the axis. -/
+  dimNames : Array (Ident × Nat × Nat) := #[]
+
+open Elab in
+/-- **The input buffers of a kernel header** (relations already expanded, `Elab.expandRelBufs`): their names and
+types (`check` rejects a type), binders for the editor, their numbers of axes and the names of their extents. A
+name of an extent that starts with `_` only counts the axis; any other is declared once and is no parameter.
+`bad` is the error for an input of another form. -/
+def parseBufs (bs : Array (TSyntax ``kbuf)) (params : Array (Name × MTy)) (bad : String)
+    (check : Syntax → MTy → KM Unit) : KM BufDecls := do
+  let mut r : BufDecls := {}
+  for b in bs do
+    match b with
+    | `(kbuf| $x:ident $[[$dims?,*]]? $[: $ty?]?) =>
+      let ds : Array Ident := match dims? with
+        | some ds => ds.getElems
+        | none => #[]
+      r := { r with bufRanks := r.bufRanks.push (if ds.isEmpty then 1 else ds.size) }
+      for (d, k) in ds.zipIdx do
+        unless d.getId.toString.startsWith "_" do
+          if params.any (·.1 == d.getId) || r.dimNames.any (·.1.getId == d.getId) then
+            Macro.throwErrorAt d s!"'{d.getId}' is declared twice"
+          r := { r with dimNames := r.dimNames.push (d, r.bufs.size, k) }
+      let τ ← match ty? with
+        | some ty => parseTy ty
+        | none => pure MTy.real
+      check b τ
+      let id ← newBinder x x.getId τ true
+      modify fun s => { s with iface := s.iface.push id }
+      r := { r with bufs := r.bufs.push (x.getId, τ), bufIds := r.bufIds.push id }
+    | _ => Macro.throwErrorAt b bad
+  return r
+
 open Elab in
 /-- The IR term of a kernel, with what the editor needs. -/
 def expandKernel (stx : Syntax) : KM Term := do
   match stx with
   | `(kernel% $ps:kparam* $[[$bs?,*]]? $[: $out?]? $[@[$axes?,*]]? => $body:kseq) =>
-    let mut params : Array (Name × MTy) := #[]
-    let mut paramIds : Array Nat := #[]
-    for p in ps do
-      match p with
-      | `(kparam| ($xs* : $ty)) =>
-        let τ ← parseTy ty
-        for x in xs do
-          if params.any (·.1 == x.getId) then Macro.throwErrorAt x s!"parameter '{x.getId}' is declared twice"
-          params := params.push (x.getId, τ)
-          let id ← newBinder x x.getId τ
-          modify fun s => { s with iface := s.iface.push id }
-          paramIds := paramIds.push id
-      | _ => Macro.throwUnsupported
-    let mut bufs : Array (Name × MTy) := #[]
-    let mut bufIds : Array Nat := #[]
-    let mut bufRanks : Array Nat := #[]
+    -- relations in the header become their two buffers, and the loops over relations ordinary statements
+    let bs := (bs?.map (·.getElems)).getD #[]
+    let rels := Elab.relBufs bs
+    let bs ← Elab.expandRelBufs bs
+    let body : TSyntax ``kseq := ⟨← Elab.desugarRelLoops rels body⟩
+    let (params, paramIds) ← parseParams ps
+    let decls ← parseBufs bs params "an input of a kernel is 'x', 'x : ty', 'x[m, n]' or 'r : rel[s]'" fun b τ =>
+      match τ with
+      | .real | .vec _ | .mat _ _ | .int | .uint _ => pure ()
+      | τ => Macro.throwErrorAt b s!"a buffer of {tyName τ} is not supported: its elements are real, real[n], \
+          real[m, n], int, u32 or u64"
+    let bufs := decls.bufs
+    let bufIds := decls.bufIds
+    let bufRanks := decls.bufRanks
     -- the names of extents and of the launch indices: immutable `int` locals bound before the body
     let mut prelude : Array (Ident × Term) := #[]
-    if let some bs := bs? then
-      for b in bs.getElems do
-        match b with
-        | `(kbuf| $x:ident $[[$dims?,*]]? $[: $ty?]?) =>
-          let dimNames : Array Ident := match dims? with
-            | some ds => ds.getElems
-            | none => #[]
-          bufRanks := bufRanks.push (if dimNames.isEmpty then 1 else dimNames.size)
-          for (d, k) in dimNames.zipIdx do
-            -- a name that starts with `_` only counts the axis: no local, no kernel argument
-            unless d.getId.toString.startsWith "_" do
-              prelude := prelude.push (d, ← `(NumLean.KernelLang.Expr.dim $(← varTerm bufs.size) $(quote k)))
-          let τ ← match ty? with
-            | some ty => parseTy ty
-            | none => pure MTy.real
-          match τ with
-          | .real | .vec _ | .mat _ _ | .int | .uint _ => pure ()
-          | τ => Macro.throwErrorAt b s!"a buffer of {tyName τ} is not supported: its elements are real, real[n], \
-              real[m, n], int, u32 or u64"
-          bufs := bufs.push (x.getId, τ)
-          let id ← newBinder x x.getId τ true
-          modify fun s => { s with iface := s.iface.push id }
-          bufIds := bufIds.push id
-        | _ => Macro.throwUnsupported
+    for (d, b, k) in decls.dimNames do
+      prelude := prelude.push (d, ← `(NumLean.KernelLang.Expr.dim $(← varTerm b) $(quote k)))
     let outTy ← match out? with
       | some ty => parseTy ty
       | none => pure MTy.real
     match outTy with
-    -- an integer vector is the result of the destination body of an accumulate kernel (`AccKernel`)
-    | .real | .vec _ | .mat _ _ | .ivec _ => pure ()
+    | .real | .vec _ | .mat _ _ => pure ()
     | τ => Macro.throwError s!"an output of {tyName τ} is not supported: its elements are real, real[n] or real[m, n]"
     if let some axes := axes? then
       let axes := axes.getElems
@@ -284,89 +405,6 @@ where
       for (stx, n) in info.builtins do
         addTermInfo' stx (← mkConstWithFreshMVarLevels n)
 
-/-- The relations among the buffers of a kernel header: the name and the number of slots `s`. -/
-def Elab.relBufs (bs : Array (TSyntax `NumLean.KernelLang.kbuf)) : Array (Name × Term) :=
-  bs.filterMap fun b => match b with
-    | `(kbuf| $x:ident : rel[$s]) => some (x.getId, s)
-    | _ => none
-
-/-- The buffers of a kernel header with every relation `r : rel[s]` replaced by its two buffers of integers,
-`r.ptr` and `r.items`, in this order. -/
-def Elab.expandRelBufs (bs : Array (TSyntax `NumLean.KernelLang.kbuf)) :
-    MacroM (Array (TSyntax `NumLean.KernelLang.kbuf)) := do
-  let mut bs' : Array (TSyntax `NumLean.KernelLang.kbuf) := #[]
-  for b in bs do
-    match b with
-    | `(kbuf| $x:ident : rel[$_]) =>
-      let ptr := mkIdentFrom x (x.getId ++ `ptr)
-      let items := mkIdentFrom x (x.getId ++ `items)
-      let intTy ← `(kty| $(mkIdentFrom x `int):ident)
-      bs' := bs'.push (← `(kbuf| $ptr:ident : $intTy))
-      bs' := bs'.push (← `(kbuf| $items:ident : $intTy))
-    | _ => bs' := bs'.push b
-  return bs'
-
-/-- `for (e, a) in r[i] do body` and `for p@(e, a) in r[i] do body` as the loop over the items of the row. -/
-partial def Elab.desugarRelLoops (rels : Array (Name × Term)) (stx : Syntax) : MacroM Syntax :=
-  stx.replaceM fun s => match s with
-    | `(kstmt| for ($e:ident, $a:ident) in $r:ident[$i] do $body) => loop none e a r i body
-    | `(kstmt| for $p:ident@($e:ident, $a:ident) in $r:ident[$i] do $body) => loop (some p) e a r i body
-    | `(kstmt| for ($js,*) in grid[$ms,*]($es,*) do $body) => gridLoop s js.getElems ms.getElems es.getElems body
-    | _ => return none
-where
-  /-- `for (j₀, …) in grid[m₀, …](e₀, …) do body` is one `if` on the bounds of the coordinates; in its branch the
-  coordinates get their names (all computed before any is bound, so a coordinate may mention an outer variable with
-  the name of another). -/
-  gridLoop (ref : Syntax) (js : Array Ident) (ms es : Array (TSyntax `kexpr)) (body : TSyntax `NumLean.KernelLang.kseq) :
-      MacroM (Option Syntax) := do
-    unless js.size == ms.size && js.size == es.size do
-      Macro.throwErrorAt ref s!"a grid loop needs as many names ({js.size}) as extents ({ms.size}) and coordinates ({es.size})"
-    let body' : TSyntax `NumLean.KernelLang.kseq := ⟨← Elab.desugarRelLoops rels body⟩
-    let ss : Array (TSyntax `kstmt) := match body' with
-      | `(kseq| $[$ss]*) => ss
-      | _ => #[]
-    let mut tmps : Array (TSyntax `kstmt) := #[]
-    let mut names : Array (TSyntax `kstmt) := #[]
-    let mut cond : Option (TSyntax `kexpr) := none
-    for k in [0:js.size] do
-      let t := mkIdentFrom js[k]! (Name.mkSimple s!"_g_{js[k]!.getId}")
-      let e : TSyntax `kexpr := ⟨← Elab.desugarRelLoops rels es[k]!⟩
-      let m : TSyntax `kexpr := ⟨← Elab.desugarRelLoops rels ms[k]!⟩
-      tmps := tmps.push (← `(kstmt| let $t:ident := $e))
-      names := names.push (← `(kstmt| let $(js[k]!):ident := $t:ident))
-      let c ← `(kexpr| $e >= 0 && $e < $m)
-      cond := some (← match cond with
-        | some c0 => `(kexpr| $c0 && $c)
-        | none => pure c)
-    let some guard := cond | Macro.throwErrorAt ref "a grid loop needs at least one axis"
-    let seq ← `(kseq| $[$(tmps ++ names ++ ss)]*)
-    let out ← `(kstmt| if $guard then $seq)
-    return some out
-  loop (p? : Option Ident) (e a r : Ident) (i : TSyntax `kexpr) (body : TSyntax `NumLean.KernelLang.kseq) :
-      MacroM (Option Syntax) := do
-    let some (_, sl) := rels.find? (·.1 == r.getId)
-      | Macro.throwErrorAt r s!"'{r.getId}' is not a relation: declare it in the header as '{r.getId} : rel[s]'"
-    let ptr := mkIdentFrom r (r.getId ++ `ptr)
-    let items := mkIdentFrom r (r.getId ++ `items)
-    let q := mkIdentFrom e (Name.mkSimple s!"_q_{e.getId}")
-    let body' : TSyntax `NumLean.KernelLang.kseq := ⟨← Elab.desugarRelLoops rels body⟩
-    let i' : TSyntax `kexpr := ⟨← Elab.desugarRelLoops rels i⟩
-    let ss : Array (TSyntax `kstmt) := match body' with
-      | `(kseq| $[$ss]*) => ss
-      | _ => #[]
-    -- with a name for the item it is loaded once; without, the two components are computed from the load
-    let heads ← match p? with
-      | some p => do
-        pure #[← `(kstmt| let $p:ident := $items:ident[$q:ident]),
-          ← `(kstmt| let $e:ident := $p:ident / ↑($sl)), ← `(kstmt| let $a:ident := $p:ident % ↑($sl))]
-      | none => do
-        pure #[← `(kstmt| let $e:ident := $items:ident[$q:ident] / ↑($sl)),
-          ← `(kstmt| let $a:ident := $items:ident[$q:ident] % ↑($sl))]
-    let all := heads ++ ss
-    let seq ← `(kseq| $[$all]*)
-    let out ← `(kstmt| for $q:ident in [$ptr:ident[$i'] : $ptr:ident[$i' + 1]] do $seq)
-    return some out
-
 /-! ### Work-group programs -/
 
 /-- A name of the work-group IR (`IR/Prog.lean`, which is defined after the notation): resolved where the
@@ -523,45 +561,13 @@ def expandWorkgroupCore (l : Syntax) (ps : Array (TSyntax ``kparam)) (bs : Array
     | none => (Array.range r).map fun j => mkIdentFrom l (Name.mkSimple s!"_grp{j}")
   unless gnames.size == r do
     Macro.throwErrorAt l s!"the grid of groups has the axes of the work-group: {r} names after 'groups'"
-  let mut params : Array (Name × MTy) := #[]
-  let mut paramIds : Array Nat := #[]
-  for p in ps do
-    match p with
-    | `(kparam| ($xs* : $ty)) =>
-      let τ ← parseTy ty
-      for x in xs do
-        if params.any (·.1 == x.getId) then Macro.throwErrorAt x s!"parameter '{x.getId}' is declared twice"
-        params := params.push (x.getId, τ)
-        let id ← newBinder x x.getId τ
-        modify fun s => { s with iface := s.iface.push id }
-        paramIds := paramIds.push id
-    | _ => Macro.throwUnsupported
-  let mut bufs : Array (Name × MTy) := #[]
-  let mut bufIds : Array Nat := #[]
-  let mut bufRanks : Array Nat := #[]
-  -- the names of the extents of the inputs: the name, the position of the buffer, the axis
-  let mut dimNames : Array (Ident × Nat × Nat) := #[]
-  for b in bs do
-    match b with
-    | `(kbuf| $x:ident $[[$dims?,*]]? $[: $ty?]?) =>
-      let ds : Array Ident := match dims? with
-        | some ds => ds.getElems
-        | none => #[]
-      bufRanks := bufRanks.push (if ds.isEmpty then 1 else ds.size)
-      for (d, k) in ds.zipIdx do
-        -- a name that starts with `_` only counts the axis
-        unless d.getId.toString.startsWith "_" do
-          if params.any (·.1 == d.getId) || dimNames.any (·.1.getId == d.getId) then
-            Macro.throwErrorAt d s!"'{d.getId}' is declared twice"
-          dimNames := dimNames.push (d, bufs.size, k)
-      let τ ← match ty? with
-        | some ty => parseTy ty
-        | none => pure MTy.real
-      bufs := bufs.push (x.getId, τ)
-      let id ← newBinder x x.getId τ true
-      modify fun s => { s with iface := s.iface.push id }
-      bufIds := bufIds.push id
-    | _ => Macro.throwErrorAt b "an input of a work-group program is 'x', 'x : ty', 'x[my, mx]' or 'r : rel[s]'"
+  let (params, paramIds) ← parseParams ps
+  let decls ← parseBufs bs params "an input of a work-group program is 'x', 'x : ty', 'x[my, mx]' or 'r : rel[s]'"
+    fun _ _ => pure ()
+  let bufs := decls.bufs
+  let bufIds := decls.bufIds
+  let bufRanks := decls.bufRanks
+  let dimNames := decls.dimNames
   let mut outs : Array (Name × MTy) := #[]
   let mut outIds : Array Nat := #[]
   for o in os do
