@@ -1370,7 +1370,7 @@ Lean function). Every result bit for bit equal. `aff` = `v * 2.5 + 1`, `poly` = 
 | aff | 10^7 | 3.87 ms | 2.66 ms | 0.72 ms | 1.94 ms |
 
 The fixed cost of the compiled launch is about 450 ns (the general launch `Host.Compiled.runInPlace`: the test of
-the plan, the tuple of the parameters); the crossover is about 4096 entries for a map, 8192 for a zip (the default
+the plan, the tuple of the parameters); the crossover is about 4096 entries for a map and for a zip (the default
 floors of the keys `map`, `zip`). Maps bound by `exp` gain little (the same libm). `f64` at `10^7` (80 MB, beyond the
 cache) is slower compiled; not investigated (the earlier analysis on `kp-map` called it an artefact of the
 benchmark). A launch on the operands (`X.launchIn64`, the straight-line test, about 50 ns) would move the crossover

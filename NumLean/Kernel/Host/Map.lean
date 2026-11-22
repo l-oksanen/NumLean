@@ -77,9 +77,10 @@ variable {q : Rank} {shape : Shape q}
     {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) : R^[n] :=
   if shape.numel < floor then TensorKernelOps.tensorMap f t params hk xs xmap hx
   else
+    let l := Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0
     match F (Layout.grid1 xmap).dims.length with
     | some c =>
-      (t.mapN (Layout.grid1 xmap).dims.length).runInPlaceHost c (t.layoutParams _ (Layout.ints0 xmap) params)
+      (t.mapN (Layout.grid1 xmap).dims.length).runInPlaceHost c (t.layoutParams _ (fun j => l.getD j 0) params)
         (AnyBuf.ofTensor xs, ()) (Layout.grid1 xmap) .here
         (MapExpr.Lemmas.mapN_independent t _ _ params _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
         (MapExpr.Lemmas.mapN_inPlace t _ _ params _ _ n)
@@ -93,10 +94,12 @@ from `floor` entries on, NumLean's loop (the instance of `TensorKernelOps`) othe
     (ys : R^[m]) (ymap : Layout shape h(m)) : R^[n] :=
   if shape.numel < floor then TensorKernelOps.tensorZip f t params hk xs xmap hx ys ymap
   else
+    let ax := Layout.axes2 xmap ymap
+    let l := (Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)
     match F (Ops.axpyGrid xmap ymap).dims.length with
     | some c =>
       (t.mapN (Ops.axpyGrid xmap ymap).dims.length).runInPlaceHost c
-        (t.layoutParams _ (Ops.axpyInts xmap ymap) params)
+        (t.layoutParams _ (fun j => l.getD j 0) params)
         (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (Ops.axpyGrid xmap ymap) .here
         (MapExpr.Lemmas.mapN_independent t _ _ params _ _ n (Ops.Lemmas.zip_posX_inj xmap ymap hx))
         (MapExpr.Lemmas.mapN_inPlace t _ _ params _ _ n)

@@ -78,21 +78,28 @@ variable {q : Rank} {shape : Shape q}
 of `MapExpr.mapN k` over the normalised axes of the layout. -/
 @[inline] def map {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) (hx : xmap.Injective) : R^[n] :=
-  (k.mapN (Layout.grid1 xmap).dims.length).runInPlace (k.layoutParams _ (Layout.ints0 xmap) params)
-    (AnyBuf.ofTensor xs, ()) (Layout.grid1 xmap) .here
+  -- the integers of the layout, computed once (`Layout.ints0` normalises the axes at every parameter it is read at)
+  let l := Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0
+  let g := Layout.grid1 xmap
+  (k.mapN g.dims.length).runInPlace (k.layoutParams _ (fun j => l.getD j 0) params)
+    (AnyBuf.ofTensor xs, ()) g .here
     (MapExpr.Lemmas.mapN_independent k _ _ params _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
     (MapExpr.Lemmas.mapN_inPlace k _ _ params _ _ n)
-    (K := MapExpr.mapFamCached k (Layout.grid1 xmap).dims.length) (Cached.Lemmas.get_table _ _ _)
+    (K := MapExpr.mapFamCached k g.dims.length) (Cached.Lemmas.get_table _ _ _)
 
 /-- **`xs[xmap t] := k(xs[xmap t], ys[ymap t])` through two layouts of any rank**, the other entries of `xs`
 unchanged: one launch in place of `MapExpr.mapN k` over the normalised axes of the two layouts. -/
 @[inline] def zip {nparam n m : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) (hx : xmap.Injective) (ys : R^[m]) (ymap : Layout shape h(m)) : R^[n] :=
-  (k.mapN (axpyGrid xmap ymap).dims.length).runInPlace (k.layoutParams _ (axpyInts xmap ymap) params)
-    (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (axpyGrid xmap ymap) .here
+  -- the integers of the two layouts, computed once (`axpyInts` normalises the axes at every parameter)
+  let ax := Layout.axes2 xmap ymap
+  let l := (Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)
+  let g := axpyGrid xmap ymap
+  (k.mapN g.dims.length).runInPlace (k.layoutParams _ (fun j => l.getD j 0) params)
+    (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) g .here
     (MapExpr.Lemmas.mapN_independent k _ _ params _ _ n (Lemmas.zip_posX_inj xmap ymap hx))
     (MapExpr.Lemmas.mapN_inPlace k _ _ params _ _ n)
-    (K := MapExpr.mapFamCached k (axpyGrid xmap ymap).dims.length) (Cached.Lemmas.get_table _ _ _)
+    (K := MapExpr.mapFamCached k g.dims.length) (Cached.Lemmas.get_table _ _ _)
 
 /-- **`xs[g] := k(xs[g])` for every entry**, one launch in place of the kernel of the tree `k`. -/
 def mapK {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n]) : R^[n] :=
