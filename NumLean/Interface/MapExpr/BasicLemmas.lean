@@ -1,13 +1,14 @@
 module
 
-public import NumLean.Kernel.MapExpr.Basic
+public import NumLean.Interface.MapExpr.Basic
 
 /-!
 # `MapExpr` evaluation lemmas
 
 The `@[simp]` equations `MapExpr.Lemmas.eval_*` (each is `rfl`: they restate the clauses of
 `MapExpr.eval`) and the characterisations `MapExpr.Lemmas.isMap₁_iff`, `isMap₂_iff` of `IsMap₁` and
-`IsMap₂` by `![v]` and `![a, b]` inputs. They serve `Kernel/MapExpr/Basic.lean`: the lemmas `simp` uses on kernel trees.
+`IsMap₂` by `![v]` and `![a, b]` inputs. They serve `Interface/MapExpr/Basic.lean`: the lemmas `simp` uses on
+kernel trees.
 -/
 
 @[expose] public section

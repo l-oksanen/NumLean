@@ -6,7 +6,6 @@ public import NumLean.Kernel.Host
 public import NumLean.Kernel.IR
 public import NumLean.Kernel.Lib
 public import NumLean.Kernel.Machine
-public import NumLean.Kernel.MapExpr
 public import NumLean.Kernel.Notation
 public import NumLean.Kernel.OfFn
 public import NumLean.Kernel.OfFn.Compile
@@ -24,13 +23,11 @@ public import NumLean.Kernel.Tuning
 /-!
 # Kernel: expressions and programs that a backend runs as one kernel
 
-* `Kernel/MapExpr/`: the expression of an element-wise map (`MapExpr`, `ComplexMapExpr`), found from a lambda by
-  the tactic `compile_map`; `Tensor.map` and the classes of `Interface/TensorKernel.lean` take it. It is below
-  `Tensor/` in the import order.
-
-The other folders are the kernel language (namespace `NumLean.KernelLang`): a typed tree per kernel with a meaning
-in every model, written with `kernel%`. The plan of the port from NumLeanKernel is
-`ai/notes/kernel_port_plan.md`.
+The kernel language (namespace `NumLean.KernelLang`): a typed tree per kernel with a meaning in every model,
+written with `kernel%`, its analyses, its code generator, and the operations of the tensor classes written in it.
+It is above `Tensor/` and `Interface/` in the import order. The design and the open items are in
+`ai/notes/kernel_port_plan.md`. (The tree of an element-wise map, `MapExpr`, which the classes of `Interface/`
+take, is in `Interface/MapExpr/`; its kernel, `MapExpr.elemKernel`, is in `Kernel/Lib/Map.lean`.)
 
 * `Kernel/IR/`: the tree of a kernel (`Ty`, `Expr`, `Stmt`, `Sig`, `ElemKernel`, `Prog`, `Kernel`) and its
   semantics, kernel functions and primitives (`KFun`), Hoare triples for `vcgen` (`WP`);

@@ -8,7 +8,7 @@ public import Mathlib.Data.Fin.VecNotation
 # Complex map expressions
 
 `ComplexMapExpr R K nvar nrparam ncparam` is the complex counterpart of `MapExpr`
-(`Kernel/MapExpr/Basic.lean`): an expression tree over a real scalar type `R` and a complex scalar type `K`
+(`Interface/MapExpr/Basic.lean`): an expression tree over a real scalar type `R` and a complex scalar type `K`
 (`[RCOps R K]`) with `nvar` complex input elements, `nrparam` captured real scalars and `ncparam`
 captured complex scalars. A complex map like `fun z => RCOps.cabs z` goes from `K` to `R`, which
 `MapExpr` (one type) cannot express, so the tree has two sorts, defined in one `mutual` block:
@@ -31,12 +31,12 @@ indices, array reads or `cexp`/`clog`/trigonometry.
 parameters, a real one in `rparams` and a complex one in `cparams`, whatever their values; a closed
 compound is one parameter of its own type (`RCOps.cabs c` is one real parameter, and `c` is not
 collected; `RCOps.make s t` is one complex parameter). The matching is structural, as for
-`MapExpr`, and kernels compile under `fun c =>` and `do` (see `Kernel/MapExpr/Compile.lean`). The errors are
-pinned by `Tests/Kernel/ComplexMapExpr.lean`.
+`MapExpr`, and kernels compile under `fun c =>` and `do` (see `Interface/MapExpr/Compile.lean`). The errors are
+pinned by `Tests/Interface/MapExpr/Complex.lean`.
 
 The equations of the two `eval`s at each constructor and `ComplexMapExpr.Lemmas.isComplexMap₁_iff`,
-`RealMapExpr.Lemmas.isRealMap₁_iff` are in `Kernel/MapExpr/ComplexLemmas.lean`; the tactic `compile_map` is in
-`Kernel/MapExpr/Compile.lean`.
+`RealMapExpr.Lemmas.isRealMap₁_iff` are in `Interface/MapExpr/ComplexLemmas.lean`; the tactic `compile_map` is in
+`Interface/MapExpr/Compile.lean`.
 -/
 
 @[expose] public section

@@ -38,7 +38,6 @@ public import Tests.SmallTensor.Set
 public import Tests.SmallTensor.SimpNF
 public import Tests.SmallTensor.Sum
 public import Tests.Scalar.ComplexFunctions
-public import Tests.Kernel.ComplexMapExpr
 public import Tests.Interface.ComplexTensorKernelCoherence
 public import Tests.IR.ComplexTensorKernelIR
 public import Tests.Tensor.ComplexTensorMapEval
@@ -99,8 +98,6 @@ public import Tests.Tensor.NDArray
 public import Tests.Tensor.NestedTensorElaboration
 public import Tests.Scalar.InverseTrig
 public import Tests.Kernel.OfFn.Compile
-public import Tests.Kernel.MapCompileImport
-public import Tests.Kernel.MapExpr
 public import Tests.Kernel.IR.Examples
 public import Tests.Kernel.IR.PublicImports
 public import Tests.Kernel.IR.SubstAt
@@ -199,6 +196,9 @@ public import Tests.Scalar.FloatTensorScatterDiamonds
 public import Tests.Scalar.FloatTensorTypeDiamonds
 public import Tests.Tensor.LawfulRNorm
 public import Tests.Interface.LayoutWalkKernels
+public import Tests.Interface.MapExpr.Basic
+public import Tests.Interface.MapExpr.CompileImport
+public import Tests.Interface.MapExpr.Complex
 public import Tests.Interface.SliceRangeOps
 public import Tests.Scalar.ScalarOf
 public import Tests.Tensor.LogSumExp

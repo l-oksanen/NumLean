@@ -1,9 +1,9 @@
 module
 
-public import NumLean.Kernel.MapExpr.Basic
-public import NumLean.Kernel.MapExpr.BasicLemmas
-public import NumLean.Kernel.MapExpr.Internal.Register
-public import NumLean.Kernel.MapExpr.Internal.Compile.Meta
+public import NumLean.Interface.MapExpr.Basic
+public import NumLean.Interface.MapExpr.BasicLemmas
+public import NumLean.Interface.MapExpr.Internal.Register
+public import NumLean.Interface.MapExpr.Internal.Compile.Meta
 
 /-!
 # The `compile_map` rules of `MapExpr`
@@ -18,8 +18,8 @@ There are no theorem rules for `lit` and `param`: their conclusion `(lit c).eval
 would match every term, so they are rule procedures (meta rules that check the term).
 In order of priority:
 * `compileCollectParams` sets `params` (and `nparam`) on the root goal when they are metavariables
-  (`collectMapParams` of `Kernel/MapExpr/Internal/Compile/Meta.lean`, shared with the complex rules of
-  `Kernel/MapExpr/Internal/Compile/ComplexRules.lean`);
+  (`collectMapParams` of `Interface/MapExpr/Internal/Compile/Meta.lean`, shared with the complex rules of
+  `Interface/MapExpr/Internal/Compile/ComplexRules.lean`);
 * `compileLit` turns a numeric literal into `lit`;
 * `compileParam` turns a term without the inputs that is among `params` into `param i`;
 * the theorem rules;
@@ -27,7 +27,7 @@ In order of priority:
 
 The theorem rules and `compileParam` are matched at `.reducible` transparency.
 
-Callers import `NumLean.Kernel.MapExpr` or `NumLean`, which meta-import this module (see `Kernel/MapExpr.lean`).
+Callers import `NumLean.Interface.MapExpr` or `NumLean`, which meta-import this module (see `Interface/MapExpr.lean`).
 -/
 
 @[expose] public section

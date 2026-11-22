@@ -2,9 +2,9 @@ module
 
 public import NumLean
 public meta import NumLean.Scalar.Model
-public meta import NumLean.Kernel.MapExpr.Basic
-public meta import NumLean.Kernel.MapExpr.BasicLemmas
-public meta import NumLean.Kernel.MapExpr.C
+public meta import NumLean.Interface.MapExpr.Basic
+public meta import NumLean.Interface.MapExpr.BasicLemmas
+public meta import NumLean.Interface.MapExpr.C
 public meta import NumLean.Scalar.Float32
 
 @[expose] public section

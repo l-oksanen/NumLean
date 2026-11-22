@@ -1,8 +1,8 @@
 module
 
-public import NumLean.Kernel.MapExpr.Internal.Compile.Tactic
-public import NumLean.Kernel.MapExpr.Internal.Compile.Rules
-public import NumLean.Kernel.MapExpr.Internal.Compile.ComplexRules
+public import NumLean.Interface.MapExpr.Internal.Compile.Tactic
+public import NumLean.Interface.MapExpr.Internal.Compile.Rules
+public import NumLean.Interface.MapExpr.Internal.Compile.ComplexRules
 
 /-!
 # The `compile_map` tactic
@@ -13,11 +13,11 @@ predicates `IsComplexMap₁ k rparams cparams f` (`IsComplexMap`, `IsComplexMap�
 `f` and the captured scalars `params`. It is meant as a default argument,
 `(h : IsMap₁ k params f := by compile_map)`.
 
-Importing this module gives every rule (`Kernel/MapExpr/Internal/Compile/Rules.lean` for `MapExpr`,
-`Kernel/MapExpr/Internal/Compile/ComplexRules.lean` for `ComplexMapExpr`); the driver is in
-`Kernel/MapExpr/Internal/Compile/Tactic.lean`.
+Importing this module gives every rule (`Interface/MapExpr/Internal/Compile/Rules.lean` for `MapExpr`,
+`Interface/MapExpr/Internal/Compile/ComplexRules.lean` for `ComplexMapExpr`); the driver is in
+`Interface/MapExpr/Internal/Compile/Tactic.lean`.
 
-Callers import `NumLean.Kernel.MapExpr` or `NumLean`, not this module (the reason is in `Kernel/MapExpr.lean`).
+Callers import `NumLean.Interface.MapExpr` or `NumLean`, not this module (the reason is in `Interface/MapExpr.lean`).
 -/
 
 @[expose] public section
@@ -41,7 +41,7 @@ The tactic follows these rules:
    point-free function such as `ROps.exp` works. On any other term (an `if`, a comparison, an index,
    an array read, a cast) the tactic fails with `compile_map: unsupported term` and the innermost
    unsupported subterm (the input variable shows as `vars 0`); write such a function with
-   `ROps.abs`, `min`, `max` or as a loop. The error is pinned by `Tests/Kernel/MapExpr.lean`.
+   `ROps.abs`, `min`, `max` or as a loop. The error is pinned by `Tests/Interface/MapExpr.lean`.
 
 It works under binders introduced inside the term: `fun c => x.map fun v => v * c`, the body of a
 `do` loop, the bodies of `have` and `let`, an applied `fun s => …`. A captured variable bound there
@@ -55,11 +55,11 @@ reduction with `have`, as `softmax` (`Tensor/Operations.lean`) does.
 
 It proves the complex predicates `IsComplexMap₁ k rparams cparams f` (`IsComplexMap`,
 `IsComplexMap₂`, `IsRealMap`, `IsRealMap₁`) the same way, with the rules of
-`Kernel/MapExpr/Internal/Compile/ComplexRules.lean`, under the same binders; a captured scalar goes to
+`Interface/MapExpr/Internal/Compile/ComplexRules.lean`, under the same binders; a captured scalar goes to
 `rparams` or `cparams` by its type.
 
 It runs with `maxDepth := 1000` (the default 50 would cap the nesting depth of `f`) and without
-closing goals by local hypotheses. The caller's module must import `NumLean.Kernel.MapExpr` or
+closing goals by local hypotheses. The caller's module must import `NumLean.Interface.MapExpr` or
 `NumLean`, which meta-import the rule procedures. -/
 elab "compile_map" : tactic => evalCompileMap
 

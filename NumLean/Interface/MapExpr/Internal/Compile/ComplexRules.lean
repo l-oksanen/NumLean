@@ -1,20 +1,20 @@
 module
 
-public import NumLean.Kernel.MapExpr.Complex
-public import NumLean.Kernel.MapExpr.ComplexLemmas
-public import NumLean.Kernel.MapExpr.Internal.Register
-public import NumLean.Kernel.MapExpr.Internal.Compile.Meta
-public import NumLean.Kernel.MapExpr.Internal.Compile.Rules
+public import NumLean.Interface.MapExpr.Complex
+public import NumLean.Interface.MapExpr.ComplexLemmas
+public import NumLean.Interface.MapExpr.Internal.Register
+public import NumLean.Interface.MapExpr.Internal.Compile.Meta
+public import NumLean.Interface.MapExpr.Internal.Compile.Rules
 
 /-!
 # `compile_map` rules for complex kernels
 
-The rules of the `compile_map` ruleset (`Kernel/MapExpr/Compile.lean`) for the two-sorted complex kernel
-expression `ComplexMapExpr`/`RealMapExpr` (`Kernel/MapExpr/Complex.lean`). With them,
+The rules of the `compile_map` ruleset (`Interface/MapExpr/Compile.lean`) for the two-sorted complex kernel
+expression `ComplexMapExpr`/`RealMapExpr` (`Interface/MapExpr/Complex.lean`). With them,
 `compile_map` proves `IsComplexMap₁ k rparams cparams f`, `IsComplexMap₂ …` and
 `IsRealMap₁ …` goals and finds the tree `k` when it is a metavariable.
 
-As for `MapExpr`, they are structural (one rule per operation, as in `Kernel/MapExpr/Compile.lean`):
+As for `MapExpr`, they are structural (one rule per operation, as in `Interface/MapExpr/Compile.lean`):
 * one `@[compile_map]` theorem per constructor: for the complex sort `var`, `add`, `sub`, `mul`,
   `div`, `neg`, `conj` (`star`) and the crossing `make` (`RCOps.make`, two real subtrees); for the
   real sort the `ROps` operations `add` … `max` and the crossings `re`, `im`, `cabs`
@@ -39,10 +39,10 @@ transparency, the parameters are compared syntactically.
 `compile_map` (`evalCompileMap`) also handles these goals under binders the elaborator has
 closed (a `fun c =>`, a `do` loop, `have`, `let`), as for `IsMap`.
 
-The rule procedures are short calls of the meta helpers of `Kernel/MapExpr/Internal/Compile/Meta.lean`, shared with
-`Kernel/MapExpr/Internal/Compile/Rules.lean`.
+The rule procedures are short calls of the meta helpers of `Interface/MapExpr/Internal/Compile/Meta.lean`, shared with
+`Interface/MapExpr/Internal/Compile/Rules.lean`.
 
-Callers import `NumLean.Kernel.MapExpr` or `NumLean`, which meta-import this module (see `Kernel/MapExpr.lean`).
+Callers import `NumLean.Interface.MapExpr` or `NumLean`, which meta-import this module (see `Interface/MapExpr.lean`).
 -/
 
 @[expose] public section

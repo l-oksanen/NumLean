@@ -2,8 +2,8 @@ module
 
 public import NumLean.Tensor.BasicLemmas
 public import NumLean.Tensor.Internal.KernelEntries
-public import NumLean.Kernel.MapExpr.Basic
-public import NumLean.Kernel.MapExpr.BasicLemmas
+public import NumLean.Interface.MapExpr.Basic
+public import NumLean.Interface.MapExpr.BasicLemmas
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
 public import NumLean.Interface.Spec.TensorKernelLemmas
 
@@ -13,7 +13,7 @@ Interfaces for element-wise maps and map-reductions over tensors of real scalars
 single kernel.
 
 Every method takes the function `f` **and** a kernel expression `k` with a proof `hk` that `k`
-computes `f` (`IsMap₁`, `IsMap₂`, see `NumLean.Kernel.MapExpr.Basic`); the user normally
+computes `f` (`IsMap₁`, `IsMap₂`, see `NumLean.Interface.MapExpr.Basic`); the user normally
 leaves `k`, `params` and `hk` to the `compile_map` tactic.
 
 * A **host** instance (CPU storage) runs `f` as a tight loop and ignores `k` and the parameters: no

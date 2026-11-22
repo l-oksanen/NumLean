@@ -1,14 +1,14 @@
 module
 
-public import NumLean.Kernel.MapExpr
+public import NumLean.Interface.MapExpr
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Float64
 public import NumLean.Scalar.Complex64
 
 /-!
-# `compile_map` with only `NumLean.Kernel.MapExpr` imported
+# `compile_map` with only `NumLean.Interface.MapExpr` imported
 
-`NumLean.Kernel.MapExpr` meta-imports the rule procedures of `compile_map`, so a module that
+`NumLean.Interface.MapExpr` meta-imports the rule procedures of `compile_map`, so a module that
 imports only it (not `NumLean`) can use the tactic as a default argument, for real and complex
 kernels. The other imports are plain imports of the `ROps ℝ`, `ROps Float64` and
 `RCOps Float64 Complex64` instances.

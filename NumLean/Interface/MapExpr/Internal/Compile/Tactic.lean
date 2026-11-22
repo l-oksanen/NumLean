@@ -1,15 +1,15 @@
 module
 
-public import NumLean.Kernel.MapExpr.Basic
-public import NumLean.Kernel.MapExpr.Complex
-public import NumLean.Kernel.MapExpr.Internal.Register
+public import NumLean.Interface.MapExpr.Basic
+public import NumLean.Interface.MapExpr.Complex
+public import NumLean.Interface.MapExpr.Internal.Register
 
 /-!
 # The driver of the `compile_map` tactic
 
-`evalCompileMap` runs the `compile_map` ruleset (`Kernel/MapExpr/Internal/Compile/Rules.lean`,
-`Kernel/MapExpr/Internal/Compile/ComplexRules.lean`) on the main goal `IsMap k params f` or one of the
-complex predicates. The syntax `compile_map` and its documentation are in `Kernel/MapExpr/Compile.lean`.
+`evalCompileMap` runs the `compile_map` ruleset (`Interface/MapExpr/Internal/Compile/Rules.lean`,
+`Interface/MapExpr/Internal/Compile/ComplexRules.lean`) on the main goal `IsMap k params f` or one of the
+complex predicates. The syntax `compile_map` and its documentation are in `Interface/MapExpr/Compile.lean`.
 -/
 
 @[expose] public section

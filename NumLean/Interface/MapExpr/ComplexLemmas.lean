@@ -1,14 +1,14 @@
 module
 
-public import NumLean.Kernel.MapExpr.Complex
+public import NumLean.Interface.MapExpr.Complex
 
 /-!
 # `ComplexMapExpr` and `RealMapExpr` evaluation lemmas
 
 The `@[simp]` equations `ComplexMapExpr.eval_*` and `RealMapExpr.eval_*` (each is `rfl`: they
-restate the clauses of the two `eval` functions) and the characterisations `ComplexMapExpr.Lemmas.isComplexMap₁_iff`,
-`RealMapExpr.Lemmas.isRealMap₁_iff` of the unary kernel predicates by `![v]` inputs. They serve `Kernel/MapExpr/Complex.lean`: the lemmas `simp` uses
-on complex kernel trees.
+restate the clauses of the two `eval` functions) and the characterisations
+`ComplexMapExpr.Lemmas.isComplexMap₁_iff`, `RealMapExpr.Lemmas.isRealMap₁_iff` of the unary kernel predicates by
+`![v]` inputs. They serve `Interface/MapExpr/Complex.lean`: the lemmas `simp` uses on complex kernel trees.
 -/
 
 @[expose] public section

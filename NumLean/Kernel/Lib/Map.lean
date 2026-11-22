@@ -1,13 +1,13 @@
 module
 
 public import NumLean.Kernel.IR.Axes
-public import NumLean.Kernel.MapExpr.Basic
+public import NumLean.Interface.MapExpr.Basic
 public import NumLean.Kernel.Run.ElemKernel
 
 /-!
 # The kernel of an element-wise map (`MapExpr.toKernel`)
 
-A `MapExpr K nvar nparam` (`Kernel/MapExpr/Basic.lean`) is the tree of an element-wise map that the
+A `MapExpr K nvar nparam` (`Interface/MapExpr/Basic.lean`) is the tree of an element-wise map that the
 `compile_map` tactic finds from a Lean function; `TensorKernelOps` (`NumLean/Interface/TensorKernel.lean`) takes
 it next to the function. Here it becomes a kernel of the language:
 

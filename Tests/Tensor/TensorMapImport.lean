@@ -7,7 +7,7 @@ public import NumLean.Scalar.Model
 /-!
 # `Tensor.map` with only `NumLean.Tensor.Operations` and the scalar models imported
 
-`NumLean.Tensor.Operations` imports `NumLean.Kernel.MapExpr`, so `compile_map` as a default
+`NumLean.Tensor.Operations` imports `NumLean.Interface.MapExpr`, so `compile_map` as a default
 argument works in a module that does not import `NumLean`.
 -/
 

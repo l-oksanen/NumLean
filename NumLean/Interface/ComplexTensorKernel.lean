@@ -2,8 +2,8 @@ module
 
 public import NumLean.Tensor.BasicLemmas
 public import NumLean.Tensor.Internal.KernelEntries
-public import NumLean.Kernel.MapExpr.Complex
-public import NumLean.Kernel.MapExpr.ComplexLemmas
+public import NumLean.Interface.MapExpr.Complex
+public import NumLean.Interface.MapExpr.ComplexLemmas
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
 public import NumLean.Interface.Spec.TensorKernelLemmas
 
@@ -13,17 +13,14 @@ Interfaces for element-wise maps and map-reductions over tensors of complex scal
 single kernel. This is the complex counterpart of `NumLean.Interface.TensorKernel`.
 
 Every method takes the function `f` **and** a two-sorted kernel expression `k`
-(`ComplexMapExpr` or `RealMapExpr`, see `NumLean.Kernel.MapExpr.Complex`) with a proof
+(`ComplexMapExpr` or `RealMapExpr`, see `NumLean.Interface.MapExpr.Complex`) with a proof
 `hk` that `k` computes `f` (`IsComplexMap₁`, `IsComplexMap₂`, `IsRealMap₁`); the user
 normally leaves `k`, `rparams`, `cparams` and `hk` to the `compile_map` tactic.
 
 * A **host** instance (CPU storage) runs `f` as a tight loop and ignores `k` and the two parameter
   vectors: no tree, no closure, no boxed float in the loop (`Tests/IR/ComplexTensorKernelIR.lean`).
-* A **device** instance (NumLeanOpenCL) prints `k` as one kernel and ignores `f`. The reference printers
-  are `ComplexMapExpr.toCExpr` and `RealMapExpr.toCExpr` (`Kernel/MapExpr/ComplexC.lean`), with the names of
-  the operations from a `ComplexMapCNames` (`ComplexMapCNames.cComplex64` and `cComplex32`, in the same
-  file); a backend without
-  complex types prints its own expression from the trees.
+* A **device** instance (NumLeanOpenCL) prints `k` as one kernel and ignores `f`; each backend prints the
+  trees in its own dialect (NumLeanOpenCL's `cexprC`/`rexprC`), as OpenCL C has no complex types.
 
 The maps and the zip go from complex to complex; the two reductions go from complex to the **real**
 scalar `R` (so `f = RCOps.cabs` gives the maximum modulus, and `f z = re z * re z + im z * im z`

@@ -1,16 +1,18 @@
 module
 
-public import NumLean.Kernel.MapExpr.Basic
+public import NumLean.Interface.MapExpr.Basic
 public import NumLean.Scalar.Float32
 public import NumLean.Scalar.Float64
 
 /-!
 # Printing kernel expressions as C expressions
 
-`MapExpr.toCExpr` is a reference printer: it renders a `MapExpr` as a fully parenthesised C99 /
+`MapExpr.toCExpr` renders a `MapExpr` as a fully parenthesised C99 /
 OpenCL C expression over the names `v0, v1, …` (input elements) and `p0, p1, …` (parameters). The
 scalar's spelling of literals and functions is supplied by a `MapCNames`; `MapCNames.cFloat64` and
-`MapCNames.cFloat32` are the C99 tables.
+`MapCNames.cFloat32` are the C99 tables. NumLeanOpenCL prints the kernels of its element-wise maps (`kmap`) with
+it and a table of its own; NumLean's compiled code does not use it (the kernel of a map is `MapExpr.elemKernel`,
+`Kernel/Lib/Map.lean`, printed by `Kernel/Codegen/`).
 
 Literals of floating point types are printed as C99 hexadecimal floating constants
 (`Float64.toCHexLiteral`, `Float32.toCHexLiteral`), which a C or OpenCL compiler converts exactly;

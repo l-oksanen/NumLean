@@ -7,8 +7,8 @@ public meta import NumLean.Meta.NumLit
 /-!
 # Meta helpers of the `compile_map` rules
 
-The helpers shared by the rule procedures of `Kernel/MapExpr/Internal/Compile/Rules.lean` (`MapExpr`) and
-`Kernel/MapExpr/Internal/Compile/ComplexRules.lean` (`ComplexMapExpr`, `RealMapExpr`), so that each rule procedure is
+The helpers shared by the rule procedures of `Interface/MapExpr/Internal/Compile/Rules.lean` (`MapExpr`) and
+`Interface/MapExpr/Internal/Compile/ComplexRules.lean` (`ComplexMapExpr`, `RealMapExpr`), so that each rule procedure is
 a short call:
 * `collectParamsOfTypes`, `assignParamVector`, `collectMapParams`: the collection rule, which
   finds the captured scalars (parameters) of a term and sets the parameter vectors;
@@ -17,7 +17,7 @@ a short call:
 * `throwMapUnsupported`: the error of the unsupported-term rule.
 
 The module has no `compile_map` rule itself. Callers of the tactic import
-`NumLean.Kernel.MapExpr` (see `Kernel/MapExpr/Compile.lean`).
+`NumLean.Interface.MapExpr` (see `Interface/MapExpr/Compile.lean`).
 -/
 
 @[expose] public section
@@ -30,8 +30,8 @@ open Qq
 
 open Lean Meta in
 /-- The parameters of a kernel term `e` with input vector `vars` (the captured scalars of
-`Kernel/MapExpr/Compile.lean`), sorted by type: `types` lists the scalar types of the kernel (`#[K]` for `MapExpr K`, `#[R, K]` for a
-complex kernel), `e` has type `types[i]`, and `acc[j]` collects the parameters of type `types[j]`.
+`Interface/MapExpr/Compile.lean`), sorted by type: `types` lists the scalar types of the kernel (`#[K]` for
+`MapExpr K`, `#[R, K]` for a complex kernel), `e` has type `types[i]`, and `acc[j]` collects the parameters of type `types[j]`.
 The parameters are the maximal subterms, walking `e` left to right, that do not contain `vars`
 and are not literals (`NumLit.isNumLit`); each is appended to the array of its type. The walk
 descends only into arguments whose type is one of `types` (at reducible transparency; not into type

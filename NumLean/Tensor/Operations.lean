@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Tensor.Notation
-public import NumLean.Kernel.MapExpr
+public import NumLean.Interface.MapExpr
 public import NumLean.Interface.TensorKernel
 public import NumLean.Interface.ComplexTensorKernel
 public import NumLean.Scalar.ROps
@@ -183,9 +183,9 @@ cannot serve both without changing the real API.
 
 The kernel expression `k`, its parameters (`params`, or `rparams` and `cparams`) and the proof `hk`
 that `k` computes `f` are implicit and default arguments: the `compile_map` tactic
-(`NumLean.Kernel.MapExpr`) finds them from the lambda, so `x.map fun v => 2 * ROps.sin v + ROps.exp v`
-needs nothing else. This module imports `NumLean.Kernel.MapExpr` publicly, which provides the rules (see
-`Kernel/MapExpr.lean`). A host storage runs `f` and ignores the kernel expression; the laws mention `f` only
+(`NumLean.Interface.MapExpr`) finds them from the lambda, so `x.map fun v => 2 * ROps.sin v + ROps.exp v`
+needs nothing else. This module imports `NumLean.Interface.MapExpr` publicly, which provides the rules (see
+`Interface/MapExpr.lean`). A host storage runs `f` and ignores the kernel expression; the laws mention `f` only
 (`LawfulTensorKernelOps`, `LawfulComplexTensorKernelOps`).
 
 `x.mapMax fun v => v` is `Tensor.maxEntry x` (`Tensor/Operations.lean`, which also says why there is no
@@ -202,7 +202,7 @@ variable {K Ks I : Type} {nI : Nat} [ROps K] [ArrayType Ks K] [HasDefaultFlatRep
   [IndexType I nI] [TensorKernelOps Ks K]
 
 /-- `f` applied to every entry of `x`. The kernel `k`, `params` and the proof `hk` are filled by
-`compile_map`, which needs `NumLean.Kernel.MapExpr` imported by the caller. Use it instead of
+`compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller. Use it instead of
 `Tensor.ofFn fun i => f x[i]`. The storage of `x` is updated in place when `x` is not shared. -/
 @[inline] def map (f : K → K) (x : Tensor K I) {nparam : Nat} {k : MapExpr K 1 nparam}
     {params : Fin nparam → K} (hk : IsMap₁ k params f := by compile_map) : Tensor K I :=
@@ -210,7 +210,7 @@ variable {K Ks I : Type} {nI : Nat} [ROps K] [ArrayType Ks K] [HasDefaultFlatRep
     (Layout.id h(nI)) (Layout.Lemmas.injective_id h(nI))).reindex (I := Fin nI) (J := I) rfl
 
 /-- `f x[i] y[i]` for every entry `i`. The kernel `k`, `params` and the proof `hk` are filled by
-`compile_map`, which needs `NumLean.Kernel.MapExpr` imported by the caller. Use it instead of
+`compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller. Use it instead of
 `Tensor.ofFn fun i => f x[i] y[i]`. The result is written into the storage of `x` (in place when `x`
 is not shared). -/
 @[inline] def zipWith (f : K → K → K) (x y : Tensor K I) {nparam : Nat} {k : MapExpr K 2 nparam}
@@ -222,7 +222,7 @@ is not shared). -/
 /-- The maximum of `f x[i]` over the entries of a nonempty `x`: the left fold
 `ROps.max (… (ROps.max (f x[0]) (f x[1])) …) (f x[n])`, in the same order as `Tensor.maxEntry`.
 The maximum is `NaN`-propagating like `ROps.max`. The kernel `k`, `params` and the proof `hk` are
-filled by `compile_map`, which needs `NumLean.Kernel.MapExpr` imported by the caller. Use it
+filled by `compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller. Use it
 instead of `(x.map f).maxEntry`: no mapped tensor is built. -/
 @[inline] def mapMax (f : K → K) {n : Nat} (x : K^[n + 1]) {nparam : Nat}
     {k : MapExpr K 1 nparam} {params : Fin nparam → K}
@@ -231,7 +231,7 @@ instead of `(x.map f).maxEntry`: no mapped tensor is built. -/
 
 /-- The sum of `f x[i]` over the entries of `x`, as a left fold from `0` in the order of
 `IndexType.fromFin`. The kernel `k`, `params` and the proof `hk` are filled by `compile_map`,
-which needs `NumLean.Kernel.MapExpr` imported by the caller. No mapped tensor is built. -/
+which needs `NumLean.Interface.MapExpr` imported by the caller. No mapped tensor is built. -/
 @[inline] def mapSum (f : K → K) (x : Tensor K I) {nparam : Nat} {k : MapExpr K 1 nparam}
     {params : Fin nparam → K} (hk : IsMap₁ k params f := by compile_map) : K :=
   TensorKernelOps.tensorMapSum (Ks := Ks) f k params hk (x.reindex (J := Fin nI) rfl)
@@ -245,7 +245,7 @@ variable {R K Ks I : Type} {nI : Nat} [ROps R] [RCOps R K] [ArrayType Ks K]
   [HasDefaultFlatRepr K Ks] [IndexType I nI] [ComplexTensorKernelOps Ks K]
 
 /-- `f` applied to every entry of `x`. The kernel `k`, its parameters and the proof `hk` are filled
-by `compile_map`, which needs `NumLean.Kernel.MapExpr` imported by the caller. Use it instead
+by `compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller. Use it instead
 of `Tensor.ofFn fun i => f x[i]`. The storage of `x` is updated in place when `x` is not shared. -/
 @[inline] def cmap (f : K → K) (x : Tensor K I) {nrparam ncparam : Nat}
     {k : ComplexMapExpr R K 1 nrparam ncparam} {rparams : Fin nrparam → R}
@@ -256,7 +256,7 @@ of `Tensor.ofFn fun i => f x[i]`. The storage of `x` is updated in place when `x
     (I := Fin nI) (J := I) rfl
 
 /-- `f x[i] y[i]` for every entry `i`. The kernel `k`, its parameters and the proof `hk` are filled
-by `compile_map`, which needs `NumLean.Kernel.MapExpr` imported by the caller. Use it instead
+by `compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller. Use it instead
 of `Tensor.ofFn fun i => f x[i] y[i]`. The result is written into the storage of `x` (in place when
 `x` is not shared). -/
 @[inline] def czipWith (f : K → K → K) (x y : Tensor K I) {nrparam ncparam : Nat}
@@ -271,7 +271,7 @@ of `Tensor.ofFn fun i => f x[i] y[i]`. The result is written into the storage of
 `ROps.max (… (ROps.max (f x[0]) (f x[1])) …) (f x[n])` of the real scalar. The maximum is
 `NaN`-propagating like `ROps.max`. With `f = RCOps.cabs` it is the maximum modulus. The kernel `k`,
 its parameters and the proof `hk` are filled by `compile_map`, which needs
-`NumLean.Kernel.MapExpr` imported by the caller. No mapped tensor is built. -/
+`NumLean.Interface.MapExpr` imported by the caller. No mapped tensor is built. -/
 @[inline] def cmapMax (f : K → R) {n : Nat} (x : K^[n + 1]) {nrparam ncparam : Nat}
     {k : RealMapExpr R K 1 nrparam ncparam} {rparams : Fin nrparam → R}
     {cparams : Fin ncparam → K}
@@ -280,7 +280,7 @@ its parameters and the proof `hk` are filled by `compile_map`, which needs
 
 /-- The sum, in the real scalar, of the real values `f x[i]` over the entries of `x`, as a left fold
 from `0` in the order of `IndexType.fromFin`. The kernel `k`, its parameters and the proof `hk` are
-filled by `compile_map`, which needs `NumLean.Kernel.MapExpr` imported by the caller. No
+filled by `compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller. No
 mapped tensor is built. -/
 @[inline] def cmapSum (f : K → R) (x : Tensor K I) {nrparam ncparam : Nat}
     {k : RealMapExpr R K 1 nrparam ncparam} {rparams : Fin nrparam → R}

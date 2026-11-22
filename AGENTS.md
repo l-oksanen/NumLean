@@ -73,6 +73,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Interface/ArrayType.lean`: `ArrayType`: unsized array storage
   - `Interface/ComplexTensorKernel.lean`: Interfaces for element-wise maps and map-reductions over tensors of complex scalars `Tensor K (Fin n)`, stored in any `ArrayType`, written so that a…
   - `Interface/Host.lean`: Host implementations of the `Interface/` classes
+  - `Interface/MapExpr.lean`: Map expressions: the tree of an element-wise map
   - `Interface/TensorAlgebra.lean`: `TensorRingOps`: tensor algebra operations
   - `Interface/TensorKernel.lean`: Interfaces for element-wise maps and map-reductions over tensors of real scalars `Tensor K (Fin n)`, stored in any `ArrayType`, written so that a…
   - `Interface/TensorScatter.lean`: `TensorScatterAddOps`: ordered scatter-add
@@ -88,6 +89,13 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Interface/Host/TensorType.lean`: The generic `TensorType`
     - `Interface/Host/Internal/`: tier 3, 12 files
       - `Interface/Host/Internal/Complex64/`: tier 3, 1 file
+  - `Interface/MapExpr/`: Map expressions: the tree of an element-wise map
+    - `Interface/MapExpr/Basic.lean`: `MapExpr`: the tree of an element-wise map of real scalars
+    - `Interface/MapExpr/C.lean`: Printing kernel expressions as C expressions
+    - `Interface/MapExpr/Compile.lean`: The `compile_map` tactic
+    - `Interface/MapExpr/Complex.lean`: Complex map expressions
+    - `Interface/MapExpr/Internal/`: tier 3, 5 files
+      - `Interface/MapExpr/Internal/Compile/`: tier 3, 4 files
   - `Interface/Spec/`: tiers 1 and 2, 11 files
     - `Interface/Spec/LayoutMap.lean`: `Tensor.Layout.map`: the `Vector` specification of a layout update
     - `Interface/Spec/TensorAlgebra.lean`: `Vector` specifications of the tensor algebra kernels
@@ -101,7 +109,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Kernel/IR.lean`: IR: the kernel language and its semantics
   - `Kernel/Lib.lean`: Lib: kernels and the functions to call from kernels
   - `Kernel/Machine.lean`: Machine: a kernel on machine integers
-  - `Kernel/MapExpr.lean`: Map expressions: the tree of an element-wise map
   - `Kernel/Notation.lean`: Notation: `kernel%` and `kernel_fn`
   - `Kernel/OfFn.lean`: `Tensor.ofFnK`: `Tensor.ofFn` as one kernel launch
   - `Kernel/Ops.lean`: Ops: the operations of NumLean's tensor classes, written with kernels
@@ -234,12 +241,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Machine/Locals.lean`: The locals a statement assigns, and the `int` value at a position
     - `Kernel/Machine/Poly.lean`: Polynomials in the numbers of a launch
     - `Kernel/Machine/Internal/`: tier 3, 12 files
-  - `Kernel/MapExpr/`: Map expressions: the tree of an element-wise map
-    - `Kernel/MapExpr/Basic.lean`: `MapExpr`: the tree of an element-wise map of real scalars
-    - `Kernel/MapExpr/Compile.lean`: The `compile_map` tactic
-    - `Kernel/MapExpr/Complex.lean`: Complex map expressions
-    - `Kernel/MapExpr/Internal/`: tier 3, 5 files
-      - `Kernel/MapExpr/Internal/Compile/`: tier 3, 4 files
   - `Kernel/Notation/`: Notation: `kernel%` and `kernel_fn`
     - `Kernel/Notation/Kernel.lean`: `kernel%` and `kernel_fn`
     - `Kernel/Notation/Syntax.lean`: The `kernel%` syntax

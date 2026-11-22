@@ -21,9 +21,8 @@
 #       - a file named `*Lemmas.lean`, and a file under a folder `*Lemmas/`, `Bridge/` or
 #         `Instances/`;
 #       - the files that are tier 2 without that naming (EXPLICIT_TIER2 below): `Algebra/Equiv`,
-#         `Loop/Range/Iso`, `Interface/Spec/TensorAlgebraFoldl`, `Kernel/MapExpr/C`, `Kernel/MapExpr/ComplexC`,
-#         `SmallTensor/RealSpec`, `Storage/HasFlatRepr/Lawful`, `Scalar/AdaptiveFloat/Spec`,
-#         `Scalar/DoubleDouble/Spec`.
+#         `Loop/Range/Iso`, `Interface/Spec/TensorAlgebraFoldl`, `SmallTensor/RealSpec`,
+#         `Storage/HasFlatRepr/Lawful`, `Scalar/AdaptiveFloat/Spec`, `Scalar/DoubleDouble/Spec`.
 #   * Tier 1: every other file of a tiered topic, so also `Interface/Spec/*` (except the lemma
 #     files), declaration-free listing files such as `Interface/Host.lean`, and the files of a
 #     folder `Foo/` next to a `Foo.lean` with content: `Foo.lean` is the core of a type or subject
@@ -92,7 +91,6 @@ my @TOPICS = qw(Algebra Scalar Rounding Index Loop Storage Interface Kernel Tens
 my %TIERED = map { $_ => 1 } @TOPICS;
 my %EXPLICIT_TIER2 = map { $_ => 1 } qw(
     Algebra/Equiv.lean Loop/Range/Iso.lean Interface/Spec/TensorAlgebraFoldl.lean
-    Kernel/MapExpr/C.lean Kernel/MapExpr/ComplexC.lean
     SmallTensor/RealSpec.lean Storage/HasFlatRepr/Lawful.lean Scalar/AdaptiveFloat/Spec.lean
     Scalar/DoubleDouble/Spec.lean);
 my $TIER1_LIMIT = 1000;

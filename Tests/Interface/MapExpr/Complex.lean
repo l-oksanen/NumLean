@@ -2,10 +2,9 @@ module
 
 public import NumLean
 public meta import NumLean.Scalar.Model
-public meta import NumLean.Kernel.MapExpr.Complex
-public meta import NumLean.Kernel.MapExpr.ComplexLemmas
+public meta import NumLean.Interface.MapExpr.Complex
+public meta import NumLean.Interface.MapExpr.ComplexLemmas
 public meta import NumLean.Scalar.Complex64
-public meta import NumLean.Kernel.MapExpr.ComplexC
 
 @[expose] public section
 
@@ -60,30 +59,21 @@ example (s : ℝ) :
   intro v
   simp
 
-/-! ### C printer -/
-
-#guard cabsTree.toCExpr ComplexMapCNames.cComplex64 == "cabs(v0)"
-#guard normSqTree.toCExpr ComplexMapCNames.cComplex64 ==
-  "((creal(v0) * creal(v0)) + (cimag(v0) * cimag(v0)))"
-#guard mulConjTree.toCExpr ComplexMapCNames.cComplex64 == "((v0 * q0) + conj(v0))"
-#guard makeTree.toCExpr ComplexMapCNames.cComplex64 ==
-  "CMPLX((creal(v0) * p0), (cimag(v0) * creal(q0)))"
+/-! ### Literals and `Complex32` -/
 
 /-- A complex literal and a real literal. -/
 def litTree : ComplexMapExpr Float64 Complex64 1 0 0 :=
   .mul (.lit ⟨2, 0⟩) (.make (.lit 1) (.neg (.im (.var 0))))
 
-#guard litTree.toCExpr ComplexMapCNames.cComplex64 ==
-  "(CMPLX(0x1p+1, 0x0p+0) * CMPLX(0x1p+0, (-cimag(v0))))"
+-- 2 * (1 - 3i) = 2 - 6i
+#guard litTree.eval ![⟨5, 3⟩] ![] ![] == (⟨2, -6⟩ : Complex64)
 
 /-- A `Complex32` tree. -/
 def tree32 : ComplexMapExpr Float32 Complex32 1 0 0 :=
   .add (.conj (.var 0)) (.make (.cabs (.var 0)) (.lit 1))
 
-#guard tree32.toCExpr ComplexMapCNames.cComplex32 ==
-  "(conjf(v0) + CMPLXF(cabsf(v0), 0x1p+0f))"
-#guard (ComplexMapExpr.lit ⟨0.5, 2⟩ : ComplexMapExpr Float32 Complex32 0 0 0).toCExpr
-    ComplexMapCNames.cComplex32 == "CMPLXF(0x1p-1f, 0x1p+1f)"
+-- (3 - 4i) + (5 + i) = 8 - 3i
+#guard tree32.eval ![⟨3, 4⟩] ![] ![] == (⟨8, -3⟩ : Complex32)
 
 /-! ### The `compile_map` ruleset -/
 
@@ -105,16 +95,9 @@ def compiledClosedR₁ {R K : Type} [ROps R] [RCOps R K] (f : K → R)
 
 example : compiledClosedR₁ (fun z : Complex64 => RCOps.cabs z) = .cabs (.var 0) := rfl
 
-#guard (compiledClosedR₁ fun z : Complex64 => RCOps.cabs z).toCExpr
-    ComplexMapCNames.cComplex64 == "cabs(v0)"
-
 example :
     compiledClosedR₁ (fun z : Complex64 => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z) =
     .add (.mul (.re (.var 0)) (.re (.var 0))) (.mul (.im (.var 0)) (.im (.var 0))) := rfl
-
-#guard (compiledClosedR₁ fun z : Complex64 =>
-    RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z).toCExpr ComplexMapCNames.cComplex64 ==
-  "((creal(v0) * creal(v0)) + (cimag(v0) * cimag(v0)))"
 
 example : compiledClosedC₁ (fun z : Complex64 => z * z + star z) =
     .add (.mul (.var 0) (.var 0)) (.conj (.var 0)) := rfl
@@ -122,21 +105,12 @@ example : compiledClosedC₁ (fun z : Complex64 => z * z + star z) =
 example : compiledClosedC₂ (fun z w : Complex64 => z * star w) = .mul (.var 0) (.conj (.var 1)) :=
   rfl
 
-#guard (compiledClosedC₂ fun z w : Complex64 => z * star w).toCExpr
-    ComplexMapCNames.cComplex64 == "(v0 * conj(v1))"
-
 -- `2` is a complex literal (`CMPLX(2, 0)` in C)
 example : compiledClosedC₁ (fun z : Complex64 => 2 * z) = .mul (.lit 2) (.var 0) := rfl
-
-#guard (compiledClosedC₁ fun z : Complex64 => 2 * z).toCExpr ComplexMapCNames.cComplex64 ==
-  "(CMPLX(0x1p+1, 0x0p+0) * v0)"
 
 -- `0.5` is a real literal
 example : compiledClosedC₁ (fun z : Complex64 => RCOps.make (RCOps.re z) 0.5) =
     .make (.re (.var 0)) (.lit 0.5) := rfl
-
-#guard (compiledClosedC₁ fun z : Complex64 => RCOps.make (RCOps.re z) 0.5).toCExpr
-    ComplexMapCNames.cComplex64 == "CMPLX(creal(v0), 0x1p-1)"
 
 example : compiledClosedR₁ (fun z : Complex64 => ROps.sqrt (RCOps.re z)) =
     .sqrt (.re (.var 0)) := rfl
@@ -242,7 +216,6 @@ def mulConjCompiled := compiledC₁ fun z : Complex64 => z * c₀ + star z
 
 example : mulConjCompiled = (.add (.mul (.var 0) (.param 0)) (.conj (.var 0)), ![], ![c₀]) := rfl
 
-#guard mulConjCompiled.1.toCExpr ComplexMapCNames.cComplex64 == "((v0 * q0) + conj(v0))"
 #guard mulConjCompiled.1.eval ![⟨1, 2⟩] mulConjCompiled.2.1 mulConjCompiled.2.2 ==
   (⟨6, 3⟩ : Complex64)
 
@@ -256,9 +229,6 @@ example (s : Float64) :
     (compiledC₁ fun z : Complex64 => RCOps.make (RCOps.re z * s) (RCOps.im z)) =
       (.make (.mul (.re (.var 0)) (.param 0)) (.im (.var 0)), ![s], ![]) := rfl
 
-#guard (compiledC₁ fun z : Complex64 => RCOps.make (RCOps.re z * s₀) (RCOps.im z)).1.toCExpr
-    ComplexMapCNames.cComplex64 == "CMPLX((creal(v0) * p0), cimag(v0))"
-
 /-- Both kinds at once, each vector in order of first occurrence: `t, s` real, `c, d` complex. -/
 example (c d : Complex64) (s t : Float64) :
     (compiledC₂ fun z w : Complex64 =>
@@ -268,10 +238,6 @@ example (c d : Complex64) (s t : Float64) :
           (.mul (.var 1) (.param 1)))
         (.mul (.make (.param 1) (.mul (.im (.var 0)) (.param 0))) (.param 0)), ![t, s], ![c, d]) :=
   rfl
-
-#guard (compiledC₂ fun z w : Complex64 =>
-    z * c₀ + RCOps.make (t₀ * RCOps.re w) s₀).1.toCExpr ComplexMapCNames.cComplex64 ==
-  "((v0 * q0) + CMPLX((p0 * creal(v1)), p1))"
 
 /-- A shared parameter used twice is one parameter. -/
 example (s : Float64) :
@@ -288,9 +254,6 @@ example (c : Complex64) :
 example (s t : Float64) :
     (compiledC₁ fun z : Complex64 => z * RCOps.make s t) =
       (.mul (.var 0) (.param 0), ![], ![RCOps.make s t]) := rfl
-
-#guard (compiledC₁ fun z : Complex64 => z * RCOps.make s₀ t₀).1.toCExpr
-    ComplexMapCNames.cComplex64 == "(v0 * q0)"
 
 /-- Literals are not parameters. -/
 example (c : Complex64) :
@@ -356,14 +319,13 @@ def lamC : Complex64 →
 
 example (c : Complex64) : lamC c = (.mul (.var 0) (.param 0), ![], ![c]) := rfl
 
-#guard (lamC ⟨3, -1⟩).1.toCExpr ComplexMapCNames.cComplex64 == "(v0 * q0)"
-
 /-- Under a `fun` with the counts free too: a complex and a real scalar of the `fun`. -/
-def lamString : Complex64 → Float64 → String :=
-  fun c s => (compiledC₁ fun z : Complex64 => z * c + RCOps.make s (RCOps.im z)).1.toCExpr
-    ComplexMapCNames.cComplex64
+def lamTree : Complex64 → Float64 →
+    ComplexMapExpr Float64 Complex64 1 1 1 × (Fin 1 → Float64) × (Fin 1 → Complex64) :=
+  fun c s => compiledC₁ fun z : Complex64 => z * c + RCOps.make s (RCOps.im z)
 
-#guard lamString ⟨3, -1⟩ 2 == "((v0 * q0) + CMPLX(p0, cimag(v0)))"
+example (c : Complex64) (s : Float64) :
+    lamTree c s = (.add (.mul (.var 0) (.param 0)) (.make (.param 0) (.im (.var 0))), ![s], ![c]) := rfl
 
 /-- The real sort under a `fun`. -/
 def lamR : Float64 →
@@ -395,9 +357,6 @@ def haveTree (w : Complex64) :
   have s := RCOps.cabs w
   compiledC₁ fun z : Complex64 => z * c + RCOps.make s (RCOps.im z)
 
-#guard (haveTree ⟨3, 4⟩).1.toCExpr ComplexMapCNames.cComplex64 ==
-  "((v0 * q0) + CMPLX(p0, cimag(v0)))"
-
 example (w : Complex64) :
     haveTree w = (.add (.mul (.var 0) (.param 0)) (.make (.param 0) (.im (.var 0))),
       ![RCOps.cabs w], ![w * w]) := rfl
@@ -413,9 +372,6 @@ def letTree (t : Float64) (w : Complex64) :
   let s := t + t
   let c := w * w
   compiledC₁ fun z : Complex64 => z * c + RCOps.make s (RCOps.im z)
-
-#guard (letTree 2 ⟨3, 4⟩).1.toCExpr ComplexMapCNames.cComplex64 ==
-  "((v0 * q0) + CMPLX(p0, cimag(v0)))"
 
 example (t : Float64) (w : Complex64) :
     letTree t w = (.add (.mul (.var 0) (.param 0)) (.make (.param 0) (.im (.var 0))),

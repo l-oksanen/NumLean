@@ -3,7 +3,7 @@ module
 public import NumLean.Kernel.Ops.Map
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.ElemKernelLemmas
-public import NumLean.Kernel.MapExpr.BasicLemmas
+public import NumLean.Interface.MapExpr.BasicLemmas
 public import NumLean.Tensor.BasicLemmas
 
 /-!

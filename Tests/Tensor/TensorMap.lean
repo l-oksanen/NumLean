@@ -222,7 +222,7 @@ example (x : Float64^[8]) (c : Float64) (i : Fin 8) : (mapUnderFun x c)[i] = x[i
   rw [Tensor.Lemmas.getElem_map]
 
 /-- Point-free functions: `x.map ROps.exp` and `x.zipWith ROps.max y` (the point-free form that
-`compile_map` accepts, see its docstring in `NumLean/Kernel/MapExpr/Compile.lean`). -/
+`compile_map` accepts, see its docstring in `NumLean/Interface/MapExpr/Compile.lean`). -/
 def mapPointFree (x : Float64^[5]) : Float64^[5] := x.map ROps.exp
 
 def zipPointFree (x y : Float64^[5]) : Float64^[5] := x.zipWith ROps.max y

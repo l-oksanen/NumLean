@@ -4,6 +4,7 @@ public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
 public import NumLean.Interface.ComplexTensorKernel
 public import NumLean.Interface.Host
+public import NumLean.Interface.MapExpr
 public import NumLean.Interface.Spec.LayoutMap
 public import NumLean.Interface.Spec.LayoutMapLemmas
 public import NumLean.Interface.Spec.TensorAlgebra
@@ -29,13 +30,15 @@ The classes that the storage of tensors implements.
 * `ArrayType.lean`: unsized array storage.
 * `TensorType.lean`: moving data around in tensors (copy, gather, swap).
 * `TensorAlgebra.lean`: `TensorRingOps`, the tensor algebra operations (dot, gemv, gemm, …).
-* `TensorKernel.lean`, `ComplexTensorKernel.lean`: the kernel maps.
+* `TensorKernel.lean`, `ComplexTensorKernel.lean`: the kernel maps, which take the tree of the map.
+* `MapExpr.lean`, `MapExpr/`: that tree (`MapExpr`, `ComplexMapExpr`, `RealMapExpr`), found from a lambda by the
+  tactic `compile_map`, and its C printer `MapExpr.toCExpr` (NumLeanOpenCL's element-wise kernels).
 * `TensorScatter.lean`: `TensorScatterAddOps`, the ordered scatter-add.
 
 The entry lemmas are in `ArrayTypeLemmas.lean` and `TensorAlgebraLemmas.lean`. `Spec/` has the `Vector`
 specifications of the operations and their lemmas, the exact model of each class. `Host.lean` brings
-the implementations on packed `Buffer` storage; they are in `Host/Internal/`, including the C kernels
-of `Complex64`.
+the implementations on packed `Buffer` storage; they are in `Host/Internal/`. The float instances are in
+`Host/Float.lean`; the code that runs for them is the compiled kernel language (`Kernel/Host/`).
 -/
 
 @[expose] public section
