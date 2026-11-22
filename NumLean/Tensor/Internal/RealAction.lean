@@ -28,21 +28,21 @@ action. Logically they are `Buffer` loops over the `nI * nX` complex elements:
 * `realScal a x`: `Buffer.mapInPlace` of `make (a * re z) (a * im z)`;
 * `realAxpy a x y`: `Buffer.zipWithInPlace` of `make (re v + a * re w) (im v + a * im w)`, written
   at the bytes of `y`;
-* `realInner x y`: `∑ₖ re xₖ * re yₖ + im xₖ * im yₖ`, summed in the four lanes of the native
-  `Complex64` kernel (`Complex64.Native.realDot`).
+* `realInner x y`: `∑ₖ re xₖ * re yₖ + im xₖ * im yₖ`, summed in four lanes.
 
 At run time `realScal` and `realAxpy` are these loops (in place when the destination is exclusive),
 and `realInner` is the `USize` loop `realInnerLoop` over `Buffer.uget` with four accumulators.
-`Complex64` runs its native kernels instead: `Interface/Host/Internal/Complex64/RealAction.lean` attaches them with
-`@[implemented_by]` to `Complex64.realScal`, `realAxpy` and `realInner`, whose logical bodies are
-the ones here, and its instances take priority over the generic ones (`priority := low` here).
+`Complex64` has the same operations under names of its own (`Complex64.realScal`, `realAxpy` and `realInner`,
+`Interface/Host/Internal/Complex64/RealAction.lean`), whose instances take priority over the generic ones
+(`priority := low` here); the code of `realScal` and `realAxpy` there is the dispatch to the compiled kernels
+(`Kernel/Host/RealActionCode.lean`).
 
 No generic instance derives one scalar's operations from another's (restriction of scalars, or a real action
 through `algebraMap`/`re`): at `K = R` such an instance would duplicate the direct one without being
 definitionally equal to it. So the real action on complex storage is given per storage type, where the storage
 scalar is syntactically different from the real one: `Axpy Float64 Complex64`, `Inner Float64 Complex64`,
 `Axpy Float32 Complex32` and `Inner Float32 Complex32` on the scalars; on tensors in `Buffer K` the generic
-instances below, which need `ComplexPairOps R K` and so never apply at `K = R`, with the native `Complex64`
+instances below, which need `ComplexPairOps R K` and so never apply at `K = R`, with the `Complex64`
 versions `Tensor.instSMulRealComplex64`, `instAxpyRealComplex64` and `instInnerRealComplex64` chosen first.
 At `ℂ` the instances of Mathlib are used, never a second NumLean one: `SMul ℝ (ℂ^[n])` comes from
 `NormedSpace.complexToReal`. `Inner ℝ (ℂ^[n])` is deliberately not an instance, because Mathlib makes
@@ -109,7 +109,7 @@ fewer than `USize.size` elements, so `(nI * nX).toUSize` does not wrap, and both
   realInnerLoop x.data y.data (nI * nX).toUSize 0 z z z z
 
 /-- `∑ₖ re xₖ * re yₖ + im xₖ * im yₖ` over the interleaved components `re₀, im₀, re₁, …`, summed
-in the four lanes of the native `Complex64` kernel: lane `j` takes the components `k ≡ j (mod 4)`
+in four lanes: lane `j` takes the components `k ≡ j (mod 4)`
 in index order, and the result is `(l₀ + l₁) + (l₂ + l₃)`. Element `i` puts its `re` product in
 lane `0` (`i` even) or `2` (`i` odd) and its `im` product in lane `1` or `3`. -/
 @[implemented_by realInnerImpl]

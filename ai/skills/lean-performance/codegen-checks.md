@@ -26,8 +26,7 @@ The commands in sections 2 and 3 are written for this repository's root, where t
 (`--spec`, `--c`, `--object`, `--budget`, `--c-src`, `--out`, and the spec's `c`) is relative to the
 working directory, that is, to the downstream package: the generated C is the package's own
 `.lake/build/ir/<Module path>.c`, and the harness appends its record to the package's own
-`perf/kernels/`. The native library is NumLean's, so the directory for `LD_LIBRARY_PATH` is
-`.lake/packages/NumLean/.lake/build/lib` (section 3).
+`perf/kernels/`.
 
 ## 0. Required flags
 
@@ -158,7 +157,7 @@ the fixtures that must fail are in `Tests/CodegenFixtures/` (`bash Tests/Codegen
 
 ```
 scripts/c_baseline.sh --bench small_tensor_p2p \
-  --lean 'env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/smallTensorP2PBenchmark --lines' \
+  --lean '.lake/build/bin/smallTensorP2PBenchmark --lines' \
   --c-src Benchmarks/CBaseline/small_tensor_p2p.c \
   --budget Benchmarks/CBaseline/small_tensor_p2p.budget [--rounds 8] [--cpu 11] [--out perf/kernels/small_tensor_p2p.jsonl]
 ```
@@ -168,15 +167,12 @@ package's own files):
 
 ```
 .lake/packages/NumLean/scripts/c_baseline.sh --bench my_kernel \
-  --lean 'env LD_LIBRARY_PATH=.lake/packages/NumLean/.lake/build/lib .lake/build/bin/myBenchmark --lines' \
+  --lean '.lake/build/bin/myBenchmark --lines' \
   --c-src c/my_kernel.c --budget my_kernel.budget
 ```
 
-* The Lean executables link NumLean's native library dynamically, so the Lean side's command must put the
-  directory holding `libNumLeanNative.so` on `LD_LIBRARY_PATH`, as in the example; without it the
-  executable exits 127. In this repository that is `.lake/build/lib`; in a downstream package the library
-  is built under NumLean's own build directory (`pkg.sharedLibDir`), so it is
-  `.lake/packages/NumLean/.lake/build/lib`.
+* The Lean executables link no shared library of NumLean (NumLean has no hand-written C since the C of the
+  real action on `Complex64` was replaced by compiled kernels), so they run without `LD_LIBRARY_PATH`.
 * `--lean 'CMD'` and `--c 'CMD'` (an executable already built) or `--c-src FILE.c` (compiled with
   `leanc -O3 -DNDEBUG -mfma -ffp-contract=off ... -lm` in a temporary directory). `leanc` has no libc
   headers, so the C source includes `c_baseline.h` (prototypes, `now_ns`, `print_line`; Linux only). `--c-src`

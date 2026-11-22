@@ -6,10 +6,6 @@
 NumLean/Interface/Host/Internal/BufferTensorKernel.lean implemented_by 2
 NumLean/Interface/Host/Internal/BufferTensorKernel.lean lcProof 1
 NumLean/Interface/Host/Internal/BufferTensorKernel.lean unsafe 2
-NumLean/Interface/Host/Internal/Complex64/NativeKernels.lean extern 3
-NumLean/Interface/Host/Internal/Complex64/RealAction.lean implemented_by 3
-NumLean/Interface/Host/Internal/Complex64/RealAction.lean lcProof 1
-NumLean/Interface/Host/Internal/Complex64/RealAction.lean unsafe 5
 NumLean/Interface/Host/Internal/LayoutWalk.lean unsafe 9
 NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean lcProof 23
 NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean unsafe 30

@@ -5,6 +5,8 @@ public meta import NumLean
 public import NumLean.Kernel.Host.Lib.RealAction
 public import Tests.Util
 public meta import Tests.Util
+public import NumLean.Meta.CodegenCheck
+public meta import NumLean.Meta.CodegenCheck
 
 /-!
 # The compiled kernels of the real action on `Complex64` tensors, bit for bit
@@ -15,7 +17,13 @@ NumLean's loops `Tensor.Internal.realScal`, `realAxpy` and against the operation
 `realAxpy` as the program runs them: **every bit of every component equal** (the kernels are not fused; the
 theorems `Complex64.Lemmas.realScalK_eq`, `realAxpyK_eq` say so of the logic, this checks the compiled C), on
 pseudo-random data (whose products round) at every size `0, …, 70`, at `1000` and `4097`, on a tensor of pairs
-(`X = Complex64 × Complex64`), and on an input that is shared (the kernel must not store into it).
+(`X = Complex64 × Complex64`), and on an input that is shared (the kernel must not store into it). The same
+through the instances (`a • y`, `Axpy.axpy a x y`: `Tensor.instSMulRealComplex64`, `instAxpyRealComplex64`).
+
+**The code of the operations is the dispatch**: the IR of `opScal`, `opAxpy` (calls of `Complex64.realScal`,
+`realAxpy`) and of `instScal`, `instAxpy` (the instances) calls the compiled kernels (`scalFlatS.callVIn64`,
+`axpyFlatS.callVIn64`): the `@[csimp]` theorems of `NumLean/Kernel/Host/RealActionCode.lean` are in effect in a
+module that imports `NumLean`. Checked when this module is elaborated.
 -/
 
 @[expose] public section
@@ -34,6 +42,27 @@ def mk (n seed : Nat) : Tensor Complex64 (Fin n) :=
 def same {n : Nat} (x y : Tensor Complex64 (Fin n)) : Bool :=
   (List.finRange n).all fun i => x[i].re.toBits == y[i].re.toBits && x[i].im.toBits == y[i].im.toBits
 
+/-- `Complex64.realScal`, as a caller compiles it. -/
+@[noinline] def opScal {n : Nat} (a : Float64) (y : Complex64^[n]) : Complex64^[n] := Complex64.realScal a y
+
+/-- `Complex64.realAxpy`, as a caller compiles it. -/
+@[noinline] def opAxpy {n : Nat} (a : Float64) (x : @& Complex64^[n]) (y : Complex64^[n]) : Complex64^[n] :=
+  Complex64.realAxpy a x y
+
+/-- `a • y` by the instance `Tensor.instSMulRealComplex64`, as a caller compiles it. -/
+@[noinline] def instScal {n : Nat} (a : Float64) (y : Complex64^[n]) : Complex64^[n] := a • y
+
+/-- `Axpy.axpy a x y` by the instance `Tensor.instAxpyRealComplex64`, as a caller compiles it. -/
+@[noinline] def instAxpy {n : Nat} (a : Float64) (x : @& Complex64^[n]) (y : Complex64^[n]) : Complex64^[n] :=
+  Axpy.axpy a x y
+
+open NumLean.CodegenCheck in
+#eval show Lean.CoreM Unit from do
+  assertIRHas ``opScal ["scalFlatS.callVIn64"] (family := true)
+  assertIRHas ``instScal ["scalFlatS.callVIn64"] (family := true)
+  assertIRHas ``opAxpy ["axpyFlatS.callVIn64"] (family := true)
+  assertIRHas ``instAxpy ["axpyFlatS.callVIn64"] (family := true)
+
 /-- The checks at the size `n`. -/
 def atSize (n : Nat) : IO Unit := do
   let a : Float64 := rand 7 n
@@ -47,6 +76,10 @@ def atSize (n : Nat) : IO Unit := do
   check s!"realAxpyK n = {n}" (same (Complex64.realAxpyK a x (mk n 2)) p)
   check s!"realAxpyCode n = {n}" (same (Complex64.realAxpyCode a x (mk n 2)) p)
   check s!"realAxpy n = {n}" (same (Complex64.realAxpy a x (mk n 2)) p)
+  check s!"opScal n = {n}" (same (opScal a (mk n 2)) s)
+  check s!"instScal n = {n}" (same (instScal a (mk n 2)) s)
+  check s!"opAxpy n = {n}" (same (opAxpy a x (mk n 2)) p)
+  check s!"instAxpy n = {n}" (same (instAxpy a x (mk n 2)) p)
   -- a shared output: the kernel computes into a copy, and the shared tensor keeps its entries
   let y2 := Complex64.realAxpyK a x y
   check s!"realAxpyK shared n = {n}" (same y2 p && same y (mk n 2))

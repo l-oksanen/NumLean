@@ -47,7 +47,7 @@ public import Tests.Storage.Complex64Buffer
 public import Tests.Tensor.Complex32Tensor
 public import Tests.Scalar.ComplexPow
 public import Tests.Interface.Complex64TensorAlgebraEval
-public import Tests.Interface.Complex64NativeKernels
+public import Tests.Interface.Complex64Kernels
 public import Tests.Interface.Complex64RealActionKernels
 public import Tests.Interface.GemmBatchConj
 public import Tests.Tensor.BatchConjMatMul
@@ -314,7 +314,7 @@ def main : IO Unit := do
   NumLean.Tests.KernelLang.Host.TuningTest.run
   NumLean.Tests.Complex64Buffer.run
   NumLean.Tests.Complex64TensorAlgebraEval.run
-  NumLean.Tests.Complex64NativeKernels.run
+  NumLean.Tests.Complex64Kernels.run
   NumLean.Tests.Complex64RealActionKernels.run
   NumLean.Tests.GemmBatchConj.run
   NumLean.Tests.BatchConjMatMul.run

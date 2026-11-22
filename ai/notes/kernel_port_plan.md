@@ -614,6 +614,9 @@ Streams A to F2, G (stages 1 and 2) and H are done as the table says; of F3 the 
 * Retired: the native C of the complex `dot`, `gemv`, `gemm` (`c/complex64_tensor_ops.c` keeps `realScal`,
   `realAxpy`, `realDot`, the real action on `Complex64` tensors; the plain Lean loops are equal for `scal` and
   `inner` and 15 to 20 % slower for `axpy`, so the C file, `libNumLeanNative` and the lakefile block stay).
+  Later retired too, by the decision of the owner: the real action runs the compiled kernels `scalFlatS`,
+  `axpyFlatS` above 20, 16 elements and NumLean's loops below (`Kernel/Host/RealActionCode.lean`, `@[csimp]`);
+  `c/`, `libNumLeanNative` and the lakefile blocks are gone (numbers in `ai/notes/kernel_host_benchmarks.md`).
 
 **Open.**
 

@@ -21,7 +21,7 @@ printed. -/
 
 @[expose] public section
 
-namespace NumLean.Tests.Complex64NativeKernels
+namespace NumLean.Tests.Complex64Kernels
 
 set_option backward.do.legacy false
 
@@ -252,15 +252,18 @@ def runKernels : IO Unit := do
     throw <| IO.userError "Complex64 tensor algebra test failed: shared output buffer was mutated"
   IO.println s!"Complex64 tensor algebra: max relative diff {maxDiff} (bit-exact: {maxDiff == 0}), tolerance 4 * 2^-52"
 
-def run : IO Unit := runKernels
 
 /-! ### Real scal/axpy/dot kernels
 
-`Complex64.realScal`, `realAxpy` and `realInner` (the native kernels) are compared with the route through the complex scalar on the
-identity layout and with an independent per-element computation through `toVector`.  Scal and axpy
-must agree exactly (`==` per component, so `±0` agree) on finite data; the dot is summed in a
-different order than the complex route and is checked within the tolerance above.  The checks run
-when this module is elaborated, so a failure fails `lake build Tests`. -/
+`Complex64.realScal`, `realAxpy` and `realInner` (in compiled code the dispatch `Complex64.realScalCode`,
+`realAxpyCode`: NumLean's loops below `Complex64.realScalMin`, `realAxpyMin` elements, the compiled kernels
+`scalFlatS`, `axpyFlatS` from there on; `realInner`: NumLean's four-lane loop) are compared with the route through
+the complex scalar on the identity layout and with an independent per-element computation through `toVector`.
+Scal and axpy must agree exactly (`==` per component, so `±0` agree) on finite data; the dot is summed in a
+different order than the complex route and is checked within the tolerance above, and bit for bit against the
+four lanes of its definition. The sizes lie on both sides of the thresholds. The checks run when this module is
+elaborated, so a failure fails `lake build Tests`, and in the test program (`run`). (Until the C of the real
+action was retired this file compared the native kernels; the cases are the same, with sizes added.) -/
 
 def realA : Float := -0.6875
 
@@ -308,7 +311,7 @@ def realCase (n : Nat) : IO Unit := do
     fail s!"dot against the per-element computation ({dot} vs {manual})"
 
 def runReal : IO Unit := do
-  for n in [0, 1, 7, 37] do
+  for n in [0, 1, 7, 15, 16, 19, 20, 37, 100, 1031] do
     realCase n
 
 @[implemented_by runReal]
@@ -316,4 +319,8 @@ opaque realChecks : IO Unit
 
 #eval realChecks
 
-end NumLean.Tests.Complex64NativeKernels
+def run : IO Unit := do
+  runKernels
+  runReal
+
+end NumLean.Tests.Complex64Kernels

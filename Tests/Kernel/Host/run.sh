@@ -14,7 +14,7 @@ ROOT="${1:-Tests.Kernel.Host.Main}"
 [ $# -gt 0 ] && shift
 OUT=".lake/build/host-tests"
 mkdir -p "$OUT"
-lake build "$ROOT" libNumLeanNative 2>&1 | grep -v '^✔' || true
+lake build "$ROOT" 2>&1 | grep -v '^✔' || true
 lake env lean --run Tests/Kernel/Host/Deps.lean "$ROOT" > "$OUT/$ROOT.mods"
 # the object file of a module: in this package or in one of its dependencies; the modules of the toolchain
 # (Init, Std, Lean, Lake) are in its libraries
@@ -32,5 +32,5 @@ while read -r m; do
   echo "\"$found\"" >> "$OUT/$ROOT.rsp"
 done < "$OUT/$ROOT.mods"
 xargs lake build < "$OUT/$ROOT.targets" 2>&1 | grep -v '^✔' || true
-lake env leanc -o "$OUT/$ROOT" "@$OUT/$ROOT.rsp" -L.lake/build/lib -lNumLeanNative
-LD_LIBRARY_PATH=".lake/build/lib:$LD_LIBRARY_PATH" exec "$OUT/$ROOT" "$@"
+lake env leanc -o "$OUT/$ROOT" "@$OUT/$ROOT.rsp"
+exec "$OUT/$ROOT" "$@"
