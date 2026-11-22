@@ -50,6 +50,8 @@ public import NumLean.Kernel.Host.Lib.Gemm
 public import NumLean.Kernel.Host.Lib.GemmTile
 public import NumLean.Kernel.Host.Lib.GemvMat
 public import NumLean.Kernel.Host.Lib.GerRows
+public import NumLean.Kernel.Host.Lib.RealAction
+public import NumLean.Kernel.Host.Lib.RealActionLemmas
 public import NumLean.Kernel.Host.Lib.Reduce
 public import NumLean.Kernel.Host.Lib.ReduceChunk
 public import NumLean.Kernel.Host.Lib.ScatterRed

@@ -42,6 +42,15 @@ theorem tensorRingOpsDispatch_self (ch : Choice) (a : TensorRingOps Rs R) :
     · funext
       exact ite_self _
 
+/-- **`Host.leafSplit ops` is `ops`**: each method is the method of `ops` in both cases of the shape. -/
+theorem leafSplit_eq {Rs R : Type} [RingOps R] [Star R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+    (ops : TensorRingOps Rs R) : leafSplit ops = ops := by
+  refine TensorRingOps.Internal.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ <;>
+    first
+      | rfl
+      | (funext r n shape; cases shape <;> rfl)
+      | (funext r m n shape; cases shape <;> rfl)
+
 /-- A dispatch between two equal structures is that structure. -/
 theorem tensorRingOpsDispatch_eq_of_eq (ch : Choice) {small big a : TensorRingOps Rs R} (hs : small = a)
     (hb : big = a) : tensorRingOpsDispatch ch small big = a := by
@@ -70,7 +79,7 @@ codes and through any instance of `KernelOps R`. -/
 theorem tensorRingOpsAuto_eq [KernelOps R] [Direct R] (ch : Choice) (T : TileCodes R) (C : ChunkCodes R)
     (X : XCodes R) : (tensorRingOpsAuto ch T C X : TensorRingOps Rs R) = tensorRingOpsAutoModel ch := by
   unfold tensorRingOpsAuto tensorRingOpsAutoModel
-  rw [tensorRingOps_eq]
+  rw [leafSplit_eq, tensorRingOps_eq]
 
 variable [ToReal R] [LawfulRoundingROps R]
 
@@ -84,8 +93,10 @@ theorem lawfulRoundingTensorRingOpsAutoModel [KernelOps R] (h0 : AddZeroExact R)
 /-- **The rounding laws of the size-aware tensor algebra of the host**, for any decisions and codes:
 `LawfulRoundingTensorRingOps Rs R` for `Host.tensorRingOpsAuto ch T C X`. -/
 theorem lawfulRoundingTensorRingOpsAuto [Direct R] (h0 : AddZeroExact R) (ch : Choice) (T : TileCodes R)
-    (C : ChunkCodes R) (X : XCodes R) : @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOpsAuto ch T C X) :=
-  lawfulRoundingTensorRingOpsDispatch ch ArrayType.lawfulRoundingTensorRingOps
+    (C : ChunkCodes R) (X : XCodes R) : @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOpsAuto ch T C X) := by
+  unfold tensorRingOpsAuto
+  rw [leafSplit_eq]
+  exact lawfulRoundingTensorRingOpsDispatch ch ArrayType.lawfulRoundingTensorRingOps
     (lawfulRoundingTensorRingOps h0 T C X)
 
 end

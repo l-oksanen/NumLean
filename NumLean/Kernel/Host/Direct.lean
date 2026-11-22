@@ -158,7 +158,7 @@ layouts**, in place. -/
 
 /-- `Host.Ops.sumC` by the launch on the operands for a shape of one axis: **the sum of the entries of a
 layout, in the order of the host**. -/
-@[specialize] def sumCP [Direct R] (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
+@[inline] def sumCP [Direct R] (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
     (zero1 : R^[1]) : R^[1] :=
   match q, shape, xmap with
   | _, .leaf e, xmap =>
@@ -168,7 +168,7 @@ layout, in the order of the host**. -/
 
 /-- `Host.Ops.dotC` by the launch on the operands for a shape of one axis: **the dot product of the entries of
 two layouts, in the order of the host**. -/
-@[specialize] def dotCP [Direct R] (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
+@[inline] def dotCP [Direct R] (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
     (ys : R^[m]) (ymap : Layout shape h(m)) (zero1 : R^[1]) : R^[1] :=
   match q, shape, xmap, ymap with
   | _, .leaf e, xmap, ymap =>

@@ -349,7 +349,9 @@ The caller gives
 The function is inlined, and so is the compiled code of `store`: with `t`, `run` and `slow` written on the
 operands, **the launch builds no tuple, no list and no closure**: the tuples `params`, `ins` and the list `gdims`
 are the specification of the launch (they appear in the hypotheses and in the logical definition of `store`) and
-nothing of the compiled code reads them. -/
+nothing of the compiled code reads them. `run v` is best one call of a function of its own with every argument
+(`X.callV<p>` of `@[kernel_extern]`): the calls of the four texts given as functions (`Host.Compiled.plain`)
+become closures where the compiler shares the code of a launch between branches. -/
 @[inline] def runBy (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
     (o inp : Nat) {m : Nat} (init : Tensor R (Fin m)) (t : Verdict) (_ht : t = c.test params ins gdims o m)
     (w64 : Bool) (run : Verdict → Rs → Rs)

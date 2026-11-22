@@ -247,11 +247,49 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 @[instance_reducible] def tensorRingOpsAutoModel [KernelOps R] (ch : Choice) : TensorRingOps Rs R :=
   tensorRingOpsDispatch ch instTensorRingOpsOfArrayType tensorRingOpsModel
 
+/-- **`ops` with every operation on vectors split on the shape of the call**: a shape of one axis and the others,
+each case the method of `ops` (`Host.Lemmas.leafSplit_eq`: it is `ops`). Compiled code: inlined at a call whose
+shape is not known when it is compiled, the case of one axis is compiled with the shape known, and so builds
+nothing that only a shape of several axes needs (NumLean's loops otherwise build the closure of the walk over
+the axes, the scalar boxed in it, before they look at the shape). -/
+@[instance_reducible, inline] def leafSplit {Rs R : Type} [RingOps R] [Star R] [ArrayType Rs R]
+    [HasDefaultFlatRepr R Rs] (ops : TensorRingOps Rs R) : TensorRingOps Rs R where
+  tensorSum {r _ shape} xs xmap :=
+    match r, shape, xmap with
+    | _, .leaf _, xmap => ops.tensorSum xs xmap
+    | _, _, xmap => ops.tensorSum xs xmap
+  tensorAxpy {r _ _ shape} a xs xmap ys ymap hymap :=
+    match r, shape, xmap, ymap, hymap with
+    | _, .leaf _, xmap, ymap, hymap => ops.tensorAxpy a xs xmap ys ymap hymap
+    | _, _, xmap, ymap, hymap => ops.tensorAxpy a xs xmap ys ymap hymap
+  tensorAxpySelf {r _ shape} a data srcMap dstMap hdst h :=
+    match r, shape, srcMap, dstMap, hdst, h with
+    | _, .leaf _, srcMap, dstMap, hdst, h => ops.tensorAxpySelf a data srcMap dstMap hdst h
+    | _, _, srcMap, dstMap, hdst, h => ops.tensorAxpySelf a data srcMap dstMap hdst h
+  tensorScal {r _ shape} a xs xmap hxmap :=
+    match r, shape, xmap, hxmap with
+    | _, .leaf _, xmap, hxmap => ops.tensorScal a xs xmap hxmap
+    | _, _, xmap, hxmap => ops.tensorScal a xs xmap hxmap
+  tensorDot {r _ _ shape} xs xmap ys ymap :=
+    match r, shape, xmap, ymap with
+    | _, .leaf _, xmap, ymap => ops.tensorDot xs xmap ys ymap
+    | _, _, xmap, ymap => ops.tensorDot xs xmap ys ymap
+  tensorMul {r _ _ shape} xs xmap ys ymap hymap :=
+    match r, shape, xmap, ymap, hymap with
+    | _, .leaf _, xmap, ymap, hymap => ops.tensorMul xs xmap ys ymap hymap
+    | _, _, xmap, ymap, hymap => ops.tensorMul xs xmap ys ymap hymap
+  tensorGemv := ops.tensorGemv
+  tensorGer := ops.tensorGer
+  tensorGemm := ops.tensorGemm
+  tensorGemvNew := ops.tensorGemvNew
+  tensorGemmNew := ops.tensorGemmNew
+
 /-- **The size-aware tensor algebra of a real scalar on the host**: NumLean's generic instance below the
-thresholds `thr`, the compiled kernels `Host.tensorRingOps T C X` from them on. Not an instance. -/
+thresholds `thr`, the compiled kernels `Host.tensorRingOps T C X` from them on, the operations on vectors split on
+the shape (`Host.leafSplit`). Not an instance. -/
 @[instance_reducible, inline] def tensorRingOpsAuto [Direct R] (ch : Choice) (T : TileCodes R)
     (C : ChunkCodes R) (X : XCodes R) : TensorRingOps Rs R :=
-  tensorRingOpsDispatch ch instTensorRingOpsOfArrayType (tensorRingOps T C X)
+  leafSplit (tensorRingOpsDispatch ch instTensorRingOpsOfArrayType (tensorRingOps T C X))
 
 /-- **The thresholds of `Float32` for the calls that the launches on the operands serve** (a shape of one axis,
 a matrix of consecutive memory): the measured work below which the generic loop is faster than the compiled

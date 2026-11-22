@@ -48,6 +48,7 @@ public import Tests.Tensor.Complex32Tensor
 public import Tests.Scalar.ComplexPow
 public import Tests.Interface.Complex64TensorAlgebraEval
 public import Tests.Interface.Complex64NativeKernels
+public import Tests.Interface.Complex64RealActionKernels
 public import Tests.Interface.GemmBatchConj
 public import Tests.Tensor.BatchConjMatMul
 public import Tests.Interface.CopySliceContiguous
@@ -177,6 +178,7 @@ public import Tests.Kernel.Host.Map
 public import Tests.Kernel.Host.Copy
 public import Tests.Kernel.Host.GemvMatRun
 public import Tests.Kernel.Host.DirectIR
+public import Tests.Kernel.Host.CallerIR
 public import Tests.Kernel.Host.EvalCompiled
 public import Tests.Kernel.Host.ComplexAxioms
 public import Tests.Kernel.Host.ComplexIR
@@ -306,6 +308,7 @@ def main : IO Unit := do
   NumLean.Tests.Complex64Buffer.run
   NumLean.Tests.Complex64TensorAlgebraEval.run
   NumLean.Tests.Complex64NativeKernels.run
+  NumLean.Tests.Complex64RealActionKernels.run
   NumLean.Tests.GemmBatchConj.run
   NumLean.Tests.BatchConjMatMul.run
   NumLean.Tests.RankZeroKernels.run

@@ -57,13 +57,21 @@ are all buffers of reals and whose launch grid has at most three axes (`Host.pla
   `B.launch<p>_eq`, `B.launchIn<p>_eq`: each is the reference semantics of the kernel on the tuples of those
   operands (`Kernel.evalTensorAt B.kernel (p0, …, ()) (AnyBuf.ofTensor x0, …, ()) [g0, …] 0 …`). They are
   `Host.Compiled.runBy` (`Host/Compiled.lean`) and are inlined: the caller's code is the straight-line test and
-  one call of the C, and builds no tuple, list or closure (`Tests/Kernel/Host/DirectIR.lean`). They run the C
-  with 64-bit integers;
+  one call of `B.callV<p>` (`B.callVIn<p>`), and builds no tuple, list or closure
+  (`Tests/Kernel/Host/DirectIR.lean`, `CallerIR.lean`). They run the C with 64-bit integers;
 * `B.testP<p>`, the straight-line test on the operands (`Host.testTextP`), with `B.testP<p>_eq` (it is
   `Host.Plan.test` of the literal on the tuples of the operands: reflexivity, checked by the kernel of Lean);
 * `B.callP<p>i<w>`, `B.callP<p>i<w>w`: the call of each text on the operands, with `B.callP<p>i<w>_eq` (it is
   `Host.Compiled.callAt` of the compiled kernel on the tuples: the same arguments by definition, up to
   `Host.Release`, the argument that says what the C releases, of which any two values are equal);
+  `B.callPIn<p>i<w>`, `B.callPIn<p>i<w>w`: the same for the update in place, without the tensor of the first
+  buffer (its storage is the output buffer), with `B.callPIn<p>i<w>_eq` for every such tensor;
+* `B.callV<p>`, `B.callVIn<p>`: **the call of the C for a verdict** (`Host.Compiled.plain` of the four calls), a
+  function of its own (not inlined) whose arguments are the verdict, the output buffer (owned) and the operands
+  (the tensors borrowed; for the update in place without the tensor of the first buffer, so that the caller
+  that hands the output buffer over holds it alone). A launch calls it with every argument: no function is a
+  value, so a launch inlined into code that branches before it (where the compiler shares the code after the
+  branches) builds no closure and boxes no scalar (`Tests/Kernel/Host/CallerIR.lean`);
 * `B.testCold<p>`, `B.slowP<p>` (the test that interprets the plan and the launch that runs the semantics, in
   functions of their own), `B.noBuf<p>` (an empty storage, built once).
 
@@ -390,8 +398,98 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
     -- without a second build, the text of the package's build: what `Host.Compiled.callAt` gives
     let eqn ← mkCallP name (if wNames.size == 2 then wNames[i]! else cNames[i]!) wwhichNames[i]!
     wps := wps.push (name, eqn)
-  -- the launches that do not run the C: functions of their own, so that a launch builds no tuple
+  -- the four calls of an update in place, without the tensor of the buffer it stores into: that buffer is
+  -- the output buffer (an empty storage is passed for it), and its tensor is not an argument, so that the
+  -- caller, which hands the output buffer over, holds it alone
+  let allIn := if nbufs > 0 then ps ++ ns ++ xs.extract 1 xs.size ++ gs else all
+  let mkCallPIn (name fn : Name) (which : Name) : TermElabM (Name × Name) := do
+    let eqName := name.appendAfter "_eq"
+    withLocalDeclD `out Rs fun out => withLocalDeclD `m nat fun m =>
+        withLocalDeclD `flag (mkConst ``UInt8) fun flag => do
+      let argEs (gen : Bool) : TermElabM (Array Lean.Expr) := args.toArray.mapM fun (a : Host.Arg) => do
+        match a with
+        | .bufReal i =>
+          if gen then
+            let skip ← mkEq (mkApp2 (mkConst ``Nat.beq) zero (mkNatLit i)) (mkConst ``Bool.true)
+            mkAppM ``ite #[skip, mkConst noBufName, ← mkAppM ``NumLean.Tensor.data #[xs[i]!]]
+          else if i = 0 then pure (mkConst noBufName)
+          else mkAppM ``NumLean.Tensor.data #[xs[i]!]
+        | .size i => pure (toU ns[i]!)
+        | .dim i a => pure (toU (if a = 0 then ns[i]! else mkNatLit 1))
+        | .groups => pure (toU ngE)
+        | .gdim a => pure (toU (gs[a]?.getD (mkNatLit 1)))
+        | .real i _ => pure ps[i]!
+        | .int i _ => pure (mkApp (mkConst ``Int64.ofInt) ps[i]!)
+        | _ => throwError "kernel_extern: internal error: `{base}` has an argument that a launch on the operands cannot give"
+      let head := #[out, toU m, toU zero, toU zero, flag]
+      let relNone := mkConst ``Host.Release.none
+      let body := mkAppN (mkConst fn) (head ++ #[relNone] ++ (← argEs false))
+      let bs := #[out, m, flag] ++ allIn
+      addDef name (← mkForallFVars bs Rs) (← mkLambdaFVars bs body)
+        (s!"The call of `{fn}` on the operands of an update in place of `{kernelName}`: the output buffer (the " ++
+          "storage of the first buffer, which is not read through its tensor), its number of scalars, the flag, " ++
+          "the parameters, the tensors of the other buffers, the extents of the grid. No tuple is read.")
+        (inline := true)
+      -- its equation, for every tensor of the first buffer: the call that reads the tuples of the launch
+      let full := #[out, m, flag] ++ all
+      let lhs := mkAppN (mkConst name) bs
+      let callAt ← mkAppM ``Host.Compiled.callAt #[cE, mkConst which]
+      let rhs := mkAppN callAt #[out, m, zero, zero, flag, paramsE, insE, gdimsE]
+      let relOf ← mkAppM ``Host.Release.of #[insE]
+      let gen ← argEs true
+      let f ← withLocalDeclD `s (mkConst ``Host.Release) fun s =>
+        mkLambdaFVars #[s] (mkAppN (mkConst fn) (head ++ #[s] ++ gen))
+      let prf ← mkExpectedTypeHint (← mkCongrArg f (mkApp2 (mkConst ``Host.Lemmas.release_eq) relNone relOf))
+        (← mkEq lhs rhs)
+      addThm eqName (← mkForallFVars full (← mkEq lhs rhs)) (← mkLambdaFVars full prf)
+        (s!"The call `{name}` is the call of that text of `{compiledName}` on the tuples of the update in place " ++
+          "(`Host.Compiled.callAt`), whatever the tensor of the first buffer: the arguments are the same by " ++
+          "definition, up to what the C releases (`Host.Lemmas.release_eq`).")
+    pure (name, eqName)
+  let mut cis : Array (Name × Name) := #[]
+  if nbufs > 0 then
+    for i in [0:2] do
+      cis := cis.push (← mkCallPIn (nm s!"callPIn{tag}i{widths[i]!.2}") cNames[i]! whichNames[i]!)
+    for i in [0:2] do
+      cis := cis.push (← mkCallPIn (nm s!"callPIn{tag}i{widths[i]!.2}w")
+        (if wNames.size == 2 then wNames[i]! else cNames[i]!) wwhichNames[i]!)
+  -- the call of the C for a verdict: a function of its own, of the verdict, the output buffer and the operands.
+  -- The launch calls it with every argument (no function is a value): a launch whose code the compiler shares
+  -- between branches (a join point) then passes no closure and boxes no scalar
   let verdict := mkConst ``Host.Verdict
+  -- the tensors of the operands are borrowed; the output buffer is owned (the C stores into it without a copy
+  -- when the caller holds it alone)
+  let borrowAt (first count total : Nat) (e : Lean.Expr) : Lean.Expr := Id.run do
+    let rec borrowGo (e : Lean.Expr) (i : Nat) (fuel : Nat) : Lean.Expr :=
+      match fuel, e with
+      | 0, e => e
+      | fuel + 1, .forallE n d b bi =>
+        .forallE n (if first ≤ i && i < first + count then markBorrowed d else d) (borrowGo b (i + 1) fuel) bi
+      | fuel + 1, .lam n d b bi =>
+        .lam n (if first ≤ i && i < first + count then markBorrowed d else d) (borrowGo b (i + 1) fuel) bi
+      | _, e => e
+    return borrowGo e 0 total
+  let mkCallV (name : Name) (ops : Array Lean.Expr) (nx : Nat) (fs : Array Name) (inpLit : Option Nat) :
+      TermElabM Unit := do
+    withLocalDeclD `v verdict fun v => withLocalDeclD `out Rs fun out => withLocalDeclD `m nat fun m => do
+      let fn (n : Name) : TermElabM Lean.Expr :=
+        withLocalDeclD `flag (mkConst ``UInt8) fun flag => withLocalDeclD `out Rs fun out =>
+          mkLambdaFVars #[flag, out] (mkAppN (mkConst n) ((match inpLit with
+            | some i => #[out, m, mkNatLit i, flag]
+            | none => #[out, m, flag]) ++ ops))
+      let body ← mkAppM ``Host.Compiled.plain #[cE, v, ← fn fs[0]!, ← fn fs[1]!, ← fn fs[2]!, ← fn fs[3]!, out]
+      let bs := #[v, out, m] ++ ops
+      let first := 3 + ps.size + ns.size
+      addDef name (borrowAt first nx bs.size (← mkForallFVars bs Rs)) (borrowAt first nx bs.size (← mkLambdaFVars bs body))
+        (s!"The call of the C of `{kernelName}` at `{pi.real}` for a verdict, on the operands of a launch: " ++
+          "`Host.Compiled.plain` of the four calls on the operands. A function of its own, called with every " ++
+          "argument.") (noinline := true)
+  let callVName := nm s!"callV{tag}"
+  mkCallV callVName all xs.size #[cps[0]!.1, cps[1]!.1, wps[0]!.1, wps[1]!.1] (some nbufs)
+  let callVInName := nm s!"callVIn{tag}"
+  if nbufs > 0 then
+    mkCallV callVInName allIn (xs.size - 1) (cis.map (·.1)) none
+  -- the launches that do not run the C: functions of their own, so that a launch builds no tuple
   let testColdName := nm s!"testCold{tag}"
   withLocalDeclD `m nat fun m => do
     let v ← mkAppM ``Host.Compiled.test #[cE, paramsE, insE, gdimsE, zero, m]
@@ -407,8 +505,9 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
         (s!"The launch of `{kernelName}` on its operands that runs the semantics (`Host.Compiled.slowAt` on the " ++
           "tuples of the launch).") (noinline := true)
   -- the launches
-  let mkLaunch (name : Name) (inpLit : Nat) (mE initE : Lean.Expr) (binders : Array Lean.Expr) (doc : String) :
+  let mkLaunch (name : Name) (inPlace : Bool) (mE initE : Lean.Expr) (binders : Array Lean.Expr) (doc : String) :
       TermElabM Unit := do
+    let inpLit := if inPlace then 0 else nbufs
     let tT ← tensorTy mE
     let inpE := mkNatLit inpLit
     let testPApp := mkAppN (mkConst testPName) (ps ++ ns ++ gs ++ #[mE])
@@ -424,19 +523,35 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
         #[cE, paramsE, insE, gdimsE, mE, testPApp, testPEqApp, testColdApp, hcold])
       (← mkEq t (← mkAppM ``Host.Compiled.test #[cE, paramsE, insE, gdimsE, zero, mE]))
     -- the four calls and their equations, as functions of the flag and of the output buffer
+    -- the update in place calls the texts without the tensor of its first buffer (`callPIn<p>…`, `callVIn<p>`)
     let fn (n : Name) : TermElabM Lean.Expr :=
       withLocalDeclD `flag (mkConst ``UInt8) fun flag => withLocalDeclD `out Rs fun out =>
-        mkLambdaFVars #[flag, out] (mkAppN (mkConst n) (#[out, mE, inpE, flag] ++ all))
-    let f32 ← fn cps[0]!.1
-    let f64 ← fn cps[1]!.1
-    let fw32 ← fn wps[0]!.1
-    let fw64 ← fn wps[1]!.1
+        mkLambdaFVars #[flag, out] (mkAppN (mkConst n)
+          (if inPlace then #[out, mE, flag] ++ allIn else #[out, mE, inpE, flag] ++ all))
+    let fnEq (n : Name) : TermElabM Lean.Expr :=
+      withLocalDeclD `flag (mkConst ``UInt8) fun flag => withLocalDeclD `out Rs fun out =>
+        mkLambdaFVars #[flag, out] (mkAppN (mkConst n)
+          (if inPlace then #[out, mE, flag] ++ all else #[out, mE, inpE, flag] ++ all))
+    let calls := if inPlace then cis else #[cps[0]!, cps[1]!, wps[0]!, wps[1]!]
+    let f32 ← fn calls[0]!.1
+    let f64 ← fn calls[1]!.1
+    let fw32 ← fn calls[2]!.1
+    let fw64 ← fn calls[3]!.1
+    let callV := mkConst (if inPlace then callVInName else callVName)
+    let vOps := if inPlace then allIn else all
     let run ← withLocalDeclD `v verdict fun v => withLocalDeclD `out Rs fun out => do
-      mkLambdaFVars #[v, out] (← mkAppM ``Host.Compiled.plain #[cE, v, f32, f64, fw32, fw64, out])
+      mkLambdaFVars #[v, out] (mkAppN callV (#[v, out, mE] ++ vOps))
+    -- `callV<p>` unfolds to `Host.Compiled.plain` of the four calls: the equation of `plain`, at the type of `run`
     let hrun ← withLocalDeclD `v verdict fun v => do
-      mkLambdaFVars #[v] (← mkAppM ``Host.Compiled.Lemmas.plain_eq
+      let prf ← mkAppM ``Host.Compiled.Lemmas.plain_eq
         #[cE, v, mE, zero, inpE, paramsE, insE, gdimsE, f32, f64, fw32, fw64,
-          ← fn cps[0]!.2, ← fn cps[1]!.2, ← fn wps[0]!.2, ← fn wps[1]!.2])
+          ← fnEq calls[0]!.2, ← fnEq calls[1]!.2, ← fnEq calls[2]!.2, ← fnEq calls[3]!.2]
+      let lhs ← withLocalDeclD `out Rs fun out =>
+        mkLambdaFVars #[out] (mkAppN callV (#[v, out, mE] ++ vOps))
+      let rhs ← withLocalDeclD `out Rs fun out => do
+        mkLambdaFVars #[out] (← mkAppM ``Host.Compiled.callOf
+          #[cE, v, out, mE, zero, inpE, ← mkAppM ``Host.Verdict.flag #[v], paramsE, insE, gdimsE])
+      mkLambdaFVars #[v] (← mkExpectedTypeHint prf (← mkEq lhs rhs))
     let slowApp := mkAppN (mkConst slowName) (all ++ #[mE, initE])
     let slow ← withLocalDeclD `u (mkConst ``Unit) fun u => mkLambdaFVars #[u] slowApp
     let hslow ← mkExpectedTypeHint (← mkEqRefl slowApp)
@@ -454,14 +569,14 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
   withLocalDecl `m .implicit nat fun m => do
     let tT ← tensorTy m
     withLocalDeclD `init tT fun init =>
-      mkLaunch (nm s!"launch{tag}") nbufs m init (all ++ #[m, init])
+      mkLaunch (nm s!"launch{tag}") false m init (all ++ #[m, init])
         (s!"**The launch of the kernel `{kernelName}` at `{pi.real}` on its operands**: the parameters, the " ++
           "tensors of the buffers, the extents of the grid, and the contents `init` of the output `0`, which no " ++
           "input shares. The straight-line test of the launch on these operands, then one call of the C; no " ++
           "tuple, list or closure is built (`Host.Compiled.runBy`). Logically the reference semantics " ++
           s!"(`{base}.launch{tag}_eq`).")
   if nbufs > 0 then
-    mkLaunch (nm s!"launchIn{tag}") 0 ns[0]! xs[0]! all
+    mkLaunch (nm s!"launchIn{tag}") true ns[0]! xs[0]! all
       (s!"**The update in place of the kernel `{kernelName}` at `{pi.real}` on its operands**: the first buffer " ++
         "is the output `0`, and the C reads and stores into it when the caller holds it alone. As " ++
         s!"`{base}.launch{tag}`. Logically the reference semantics from the contents of that buffer " ++
