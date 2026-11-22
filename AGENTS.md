@@ -211,6 +211,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/ScatterN.lean`: Scattering a row-major tensor through a layout of any rank
     - `Kernel/Lib/ScatterOpN.lean`: Updates of a destination layout from a row-major operand
     - `Kernel/Lib/Slice.lean`: A contiguous part of a tensor: taking it out and putting it in
+    - `Kernel/Lib/Tanh.lean`: The hyperbolic tangent
     - `Kernel/Lib/UInt.lean`: Unsigned integers with modular arithmetic: `u32` and `u64`
     - `Kernel/Lib/Update.lean`: Updates in place through strided layouts
     - `Kernel/Lib/UpdateN.lean`: Updates in place through layouts of any rank

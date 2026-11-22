@@ -43,12 +43,14 @@ open NumLean NumLean.Tensor NumLean.KernelLang
   Tensor.ofFn fun j =>
     let f := sigmoid (input[j] * W[i, 0, 0, j] + W[i, 1, 0, j])
     let g := sigmoid (hidden[j] * W[i, 0, 1, j] + W[i, 1, 1, j])
-    cell[j] * f + g * hidden[j]
+    let u := ROps.tanh (hidden[j] * W[i, 0, 2, j] + W[i, 1, 2, j])
+    cell[j] * f + g * u
 @[noinline] def cellK (input hidden cell : Float64^[b]) (W : Float64^[l, 2, 4, b]) (i : Fin l) : Float64^[b] :=
   Tensor.ofFnK fun j =>
     let f := sigmoid (input[j] * W[i, 0, 0, j] + W[i, 1, 0, j])
     let g := sigmoid (hidden[j] * W[i, 0, 1, j] + W[i, 1, 1, j])
-    cell[j] * f + g * hidden[j]
+    let u := ROps.tanh (hidden[j] * W[i, 0, 2, j] + W[i, 1, 2, j])
+    cell[j] * f + g * u
 
 @[noinline] def transposeF (A : Float64^[m, n]) : Float64^[n, m] := Tensor.ofFn fun ij => A[ij.2, ij.1]
 @[noinline] def transposeK (A : Float64^[m, n]) : Float64^[n, m] := Tensor.ofFnK fun ij => A[ij.2, ij.1]

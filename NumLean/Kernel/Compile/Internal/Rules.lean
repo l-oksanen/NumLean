@@ -4,6 +4,8 @@ public import NumLean.Kernel.Run.ElemKernelLemmas
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.IR.EvalLemmas
 public import NumLean.Kernel.IR.AxesLemmas
+public import NumLean.Kernel.IR.KFunLemmas
+public import NumLean.Kernel.Lib.Tanh
 
 /-!
 # The step lemmas of `compile_ofFn`
@@ -125,6 +127,10 @@ theorem Lemmas.sin {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
 
 theorem Lemmas.cos {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
     (Expr.runa .cos a).eval c ρ = ROps.cos x := by subst ha; rfl
+
+theorem Lemmas.tanh {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
+    (Lib.tanh.call (a, PUnit.unit)).eval c ρ = ROps.tanh x := by
+  rw [Prim.Lemmas.eval_call]; subst ha; rfl
 
 /-! #### Loads -/
 

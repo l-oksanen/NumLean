@@ -175,7 +175,7 @@ def addBuf (x : Lean.Expr) : CM Nat := do
 
 def unsupported {α : Type} (what : String) (e : Lean.Expr) : CM α :=
   throwError "compile_ofFn: unsupported {what}{indentExpr e}\nThe body of the function may use: `let`, \
-    `if`/`dite`, `+ - * /`, unary `-`, `ROps.exp`/`log`/`sqrt`/`sin`/`cos`/`abs`/`min`/`max`, numeric literals, \
+    `if`/`dite`, `+ - * /`, unary `-`, `ROps.exp`/`log`/`sqrt`/`sin`/`cos`/`tanh`/`abs`/`min`/`max`, numeric literals, \
     reads `x[t]` of captured tensors of scalars, and on indices `Fin.val`, `Fin.succ`, `Fin.castSucc`, \
     `Fin.mk`, pairs and their projections, natural numbers with `+ - * / %`, comparisons, `¬ ∧ ∨`; \
     closed subterms are computed by the caller. Other definitions are unfolded."
@@ -546,6 +546,15 @@ partial def compileReal (e : Lean.Expr) : CM Emit := do
     if let some (hd, arity) ← ropsHead? lem then
       if e.isAppOfArity hd arity then
         return ← (if bin? then bin lem op else un lem op)
+  -- the primitives of the library
+  if let some (hd, arity) ← ropsHead? ``Lemmas.tanh then
+    if e.isAppOfArity hd arity then
+      return ← node ``Lemmas.tanh (fun ec xs => do
+        let Γ := (← inferType xs[0]!).getAppArgs[1]!
+        let ea := mkApp4 (mkConst ``Prod.mk [2, 2]) (mkApp3 (mkConst ``Expr) ec.S Γ tyReal) (mkConst ``PUnit [3])
+          xs[0]! (mkConst ``PUnit.unit [3])
+        return mkAppN (mkConst ``Prim.call) #[listTy [tyReal], tyReal, mkConst ``Lib.tanh, ec.S, Γ, ea])
+        [← compileReal e.appArg!]
   -- a read of a captured tensor
   if e.isAppOfArity ``GetElem.getElem 8 then
     let args := e.getAppArgs

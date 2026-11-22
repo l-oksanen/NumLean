@@ -40,6 +40,14 @@ def cell {l b : Nat} (input hidden cell : R^[b]) (W : R^[l, 2, 4, b]) (i : Fin l
     let g := sigmoid (hidden[j] * W[i, 0, 1, j] + W[i, 1, 1, j])
     cell[j] * f + g * hidden[j]
 
+/-- `lstm`'s cell as in GradBench: three gates, `tanh`. -/
+def cellT {l b : Nat} (input hidden cell : R^[b]) (W : R^[l, 2, 4, b]) (i : Fin l) : R^[b] :=
+  Tensor.ofFnK fun j =>
+    let f := sigmoid (input[j] * W[i, 0, 0, j] + W[i, 1, 0, j])
+    let g := sigmoid (hidden[j] * W[i, 0, 1, j] + W[i, 1, 1, j])
+    let u := ROps.tanh (hidden[j] * W[i, 0, 2, j] + W[i, 1, 2, j])
+    cell[j] * f + g * u
+
 /-- A transpose. -/
 def transpose' {m n : Nat} (A : R^[m, n]) : R^[n, m] := Tensor.ofFnK fun ij => A[ij.2, ij.1]
 
@@ -114,7 +122,7 @@ error: could not synthesize default value for parameter 'c' using tactics
 ---
 error: compile_ofFn: unsupported scalar term
   g x[i]
-The body of the function may use: `let`, `if`/`dite`, `+ - * /`, unary `-`, `ROps.exp`/`log`/`sqrt`/`sin`/`cos`/`abs`/`min`/`max`, numeric literals, reads `x[t]` of captured tensors of scalars, and on indices `Fin.val`, `Fin.succ`, `Fin.castSucc`, `Fin.mk`, pairs and their projections, natural numbers with `+ - * / %`, comparisons, `¬ ∧ ∨`; closed subterms are computed by the caller. Other definitions are unfolded.
+The body of the function may use: `let`, `if`/`dite`, `+ - * /`, unary `-`, `ROps.exp`/`log`/`sqrt`/`sin`/`cos`/`tanh`/`abs`/`min`/`max`, numeric literals, reads `x[t]` of captured tensors of scalars, and on indices `Fin.val`, `Fin.succ`, `Fin.castSucc`, `Fin.mk`, pairs and their projections, natural numbers with `+ - * / %`, comparisons, `¬ ∧ ∨`; closed subterms are computed by the caller. Other definitions are unfolded.
 -/
 #guard_msgs (error) in
 example {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
