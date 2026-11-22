@@ -71,25 +71,27 @@ an element-wise map (zip) of `Tensor.map` (`zipWith`) with compiled code runs it
 `Host/Map.lean`; the floor only; equal to NumLean's loop, so speed only); for the complex tables the same for
 `Tensor.cmap`, `czipWith` (`Host.cmapRunFn₁`, `Host/ComplexMap.lean`). `mapMax`: the number of entries from which
 `tensorMapMax` of a tree of the library (`maxEntry`, `minEntry`) runs its compiled fold (`Host/MapMax.lean`; equal
-to NumLean's loop). -/
+to NumLean's loop). `gemmPack` is read by the tables `f32` and `f64` only: the work (`i * j * k`) from which
+the tiles of the matrix product read `B` from packed panels (`Host.TileCodes.packFrom`, `Gemm.tiledCP`; the same
+bits, so speed only). -/
 inductive Op where
   | sum | axpy | axpySelf | scal | dot | mul | gemv | ger | gemm | gemvNew | gemmNew | scatterAdd | copySlice
-  | gemmCols | gemvRows | realScal | realAxpy | map | zip | mapMax
+  | gemmCols | gemvRows | realScal | realAxpy | map | zip | mapMax | gemmPack
   deriving Repr, DecidableEq, Inhabited
 
 /-- The position of a method in a table. -/
 @[inline] def Op.idx : Op → Nat
   | .sum => 0 | .axpy => 1 | .axpySelf => 2 | .scal => 3 | .dot => 4 | .mul => 5 | .gemv => 6 | .ger => 7
   | .gemm => 8 | .gemvNew => 9 | .gemmNew => 10 | .scatterAdd => 11 | .copySlice => 12 | .gemmCols => 13
-  | .gemvRows => 14 | .realScal => 15 | .realAxpy => 16 | .map => 17 | .zip => 18 | .mapMax => 19
+  | .gemvRows => 14 | .realScal => 15 | .realAxpy => 16 | .map => 17 | .zip => 18 | .mapMax => 19 | .gemmPack => 20
 
 /-- The number of methods. -/
-def Op.count : Nat := 20
+def Op.count : Nat := 21
 
 /-- Every method, in the order of `Op.idx`. -/
 def Op.all : List Op :=
   [.sum, .axpy, .axpySelf, .scal, .dot, .mul, .gemv, .ger, .gemm, .gemvNew, .gemmNew, .scatterAdd, .copySlice,
-    .gemmCols, .gemvRows, .realScal, .realAxpy, .map, .zip, .mapMax]
+    .gemmCols, .gemvRows, .realScal, .realAxpy, .map, .zip, .mapMax, .gemmPack]
 
 /-- The name of a method in a tuning file: the name of the method of `TensorRingOps` (or `TensorScatterAddOps`)
 without `tensor`; `copySlice` for the method of `TensorType`; `realScal`, `realAxpy` for the real action. -/
@@ -98,6 +100,7 @@ def Op.name : Op → String
   | .gemv => "gemv" | .ger => "ger" | .gemm => "gemm" | .gemvNew => "gemvNew" | .gemmNew => "gemmNew"
   | .scatterAdd => "scatterAdd" | .copySlice => "copySlice" | .gemmCols => "gemmCols" | .gemvRows => "gemvRows"
   | .realScal => "realScal" | .realAxpy => "realAxpy" | .map => "map" | .zip => "zip" | .mapMax => "mapMax"
+  | .gemmPack => "gemmPack"
 
 /-- The method of a name. -/
 def Op.ofName? (s : String) : Option Op := Op.all.find? (·.name == s)
@@ -250,6 +253,7 @@ def Table.ofThresholds (one strided many : Op → Nat) : Table :=
     | .map => [.from (one .map), #[], #[], #[]]
     | .mapMax => [.from (one .mapMax), #[], #[], #[]]
     | .zip => [.from (one .zip), #[], #[], #[]]
+    | .gemmPack => [.from (one .gemmPack), #[], #[], #[]]
     | .gemmCols | .gemvRows | .realScal | .realAxpy => [#[], #[], #[], #[]]
   Table.ofEntries (Op.all.toArray.flatMap fun op => (per op).toArray)
 
@@ -260,7 +264,7 @@ crossover table and how it was read). Measured at `Float32` and at `Float64`, wi
 def thresholdsOne : Op → Nat
   | .sum => 320 | .axpy => 128 | .axpySelf => 128 | .scal => 160 | .dot => 384 | .mul => 256 | .gemv => 10000
   | .ger => 256 | .gemm => 6000 | .gemvNew => 5000 | .gemmNew => 1000 | .scatterAdd => 256 | .copySlice => 512
-  | .map => 4096 | .zip => 4096 | .mapMax => 512
+  | .map => 4096 | .zip => 4096 | .mapMax => 512 | .gemmPack => 4194304
   | _ => 0
 
 /-- **The thresholds of the real scalars for the updates through a strided layout of one axis** (`tensorAxpy`,

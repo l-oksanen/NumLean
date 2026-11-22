@@ -7,12 +7,16 @@ public import NumLean.Kernel.Lib.GatherLemmas
 public import NumLean.Kernel.Lib.Gemm
 public import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Lib.Gemm.EntryLemmas
+public import NumLean.Kernel.Lib.Gemm.Packed
+public import NumLean.Kernel.Lib.Gemm.PackedLemmas
 public import NumLean.Kernel.Lib.Gemm.RegB
 public import NumLean.Kernel.Lib.Gemm.RegBLemmas
 public import NumLean.Kernel.Lib.Gemm.Pipe
 public import NumLean.Kernel.Lib.Gemm.PipeLemmas
 public import NumLean.Kernel.Lib.Gemm.TileC
 public import NumLean.Kernel.Lib.Gemm.TileCLemmas
+public import NumLean.Kernel.Lib.Gemm.TileCP
+public import NumLean.Kernel.Lib.Gemm.TileCPLemmas
 public import NumLean.Kernel.Lib.Gemm.Tiled
 public import NumLean.Kernel.Lib.Gemm.TiledLemmas
 public import NumLean.Kernel.Lib.GemmLemmas
@@ -26,6 +30,8 @@ public import NumLean.Kernel.Lib.Internal.Gemm
 public import NumLean.Kernel.Lib.Internal.Gemm.Entry
 public import NumLean.Kernel.Lib.Internal.Gemm.RegB
 public import NumLean.Kernel.Lib.Internal.Gemm.TileC
+public import NumLean.Kernel.Lib.Internal.Gemm.TileCP
+public import NumLean.Kernel.Lib.Internal.Gemm.Packed
 public import NumLean.Kernel.Lib.Internal.Gemm.Tiled
 public import NumLean.Kernel.Lib.Internal.GerRows
 public import NumLean.Kernel.Lib.Internal.Map
@@ -90,6 +96,7 @@ what they compute (in every model) and that their launches are independent, `Int
 | `Gemm/Pipe` | `gemmPipe`: `gemmRegB` with the exact loads, pipelined (two pairs of shared tiles, one barrier per tile) | a device | `Ops.gemmNew` |
 | `Gemm/TileC` | `gemmTileC tm tn`: a tile of the product per work item | the host | `Host/GemmFast.lean` |
 | `Gemm/Entry` | `gemmBatch`, `gemmEntryA`: an entry per work item; the launches `Gemm.entries`, `Gemm.tiledC` | both | `Ops.gemmNewR`, `Host/GemmFast.lean` |
+| `Gemm/TileCP`, `Gemm/Packed` | `gemmPackB tn`, `gemmTileCP tm tn`: `B` packed into panels, the tiles reading them; the launches `Gemm.packB`, `Gemm.tiledCP` (the entries of `Gemm.tiledC`) | the host | `Host/GemmFast.lean` |
 | `Map` | `MapExpr.elemKernel`: the kernel of an element-wise map | both | `Ops/Map.lean`, `Host/Map.lean` |
 | `MapLayout` | `MapExpr.mapN`: the kernel of an element-wise map through layouts of any rank, in place | both | `Ops/Map.lean`, `Host/Map.lean` |
 
