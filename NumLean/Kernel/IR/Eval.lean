@@ -266,7 +266,9 @@ def Expr.constInt? {S : Sig} {Γ : List Ty} : Expr S Γ .int → Option Int
     pure (op.eval x y)
   | _ => none
 
-/-- The value of a condition that is made of literals only. -/
+/-- The value of a condition that its literals decide: made of literals only, or a conjunction with a side that
+is `false` (a disjunction with a side that is `true`), whatever the other side is
+(`Expr.Lemmas.eval_of_constBool?`). -/
 def Expr.constBool? {S : Sig} {Γ : List Ty} : Expr S Γ .bool → Option Bool
   | .litBool b => some b
   | .icmp op a b => do
@@ -274,14 +276,16 @@ def Expr.constBool? {S : Sig} {Γ : List Ty} : Expr S Γ .bool → Option Bool
     let y ← b.constInt?
     pure (op.evalInt x y)
   | .not a => a.constBool?.map (! ·)
-  | .and a b => do
-    let x ← a.constBool?
-    let y ← b.constBool?
-    pure (x && y)
-  | .or a b => do
-    let x ← a.constBool?
-    let y ← b.constBool?
-    pure (x || y)
+  | .and a b =>
+    match a.constBool?, b.constBool? with
+    | some false, _ | _, some false => some false
+    | some true, some true => some true
+    | _, _ => none
+  | .or a b =>
+    match a.constBool?, b.constBool? with
+    | some true, _ | _, some true => some true
+    | some false, some false => some false
+    | _, _ => none
   | _ => none
 
 @[nospecialize] def Stmt.eval (c : Ctx R S) : {Γ : List Ty} → Stmt S Γ → Env R Γ → Env R Γ

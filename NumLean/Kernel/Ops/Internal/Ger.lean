@@ -390,15 +390,11 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R] [KernelOps R]
 
 /-- The row of the work item `i J + j` of a launch over the entries of a matrix with `J > j` columns: `i`. -/
-theorem gerByEntry_tdiv (i j J : Nat) (hj : j < J) : ((i * J + j : Nat) : Int).tdiv (J : Int) = (i : Int) := by
-  rw [← Int.ofNat_tdiv]
-  congr 1
+theorem gerByEntry_div (i j J : Nat) (hj : j < J) : (i * J + j) / J = i := by
   rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hj, Nat.zero_add]
 
 /-- The column of the work item `i J + j` of a launch over the entries of a matrix with `J > j` columns: `j`. -/
-theorem gerByEntry_tmod (i j J : Nat) (hj : j < J) : ((i * J + j : Nat) : Int).tmod (J : Int) = (j : Int) := by
-  rw [← Int.ofNat_tmod]
-  congr 1
+theorem gerByEntry_mod (i j J : Nat) (hj : j < J) : (i * J + j) % J = j := by
   rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hj]
 
 /-- **The entry of `gerByEntryMat` at the position of the index `(i, j)`**: the fused
@@ -431,28 +427,29 @@ theorem getElem_gerByEntryMat_dest {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
       = y[ymap (.leaf s)]'(FinHTupleMap.Lemmas.eval_toScalar_lt ymap _ hvj) := by
     rw [← Layout.Lemmas.pos_vec]
     exact AnyBuf.Lemmas.read_ofTensor y ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt ymap _ hvj⟩
-  have hdest : Update.gerDest (J : Int) (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (i * J + s)
+  have hdest : Update.gerDest J (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (i * J + s)
       = ((j.val : Nat) : Int) := by
     unfold Update.gerDest
-    rw [gerByEntry_tdiv i s J hs, gerByEntry_tmod i s J hs, hpos]
+    rw [gerByEntry_div i s J hs, gerByEntry_mod i s J hs, hpos]
   unfold gerByEntryMat
   refine (StoreKernel.Lemmas.getElem_runInPlace gerS _
-    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) ((I * J : Nat) : Grid) .here _ _ j).trans ?_
-  have hd := Update.Lemmas.gerS_destAt alpha (J : Int) (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap)
+    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (Grid.ofDims [I, J]) .here _ _ j).trans ?_
+  have hd := Update.Lemmas.gerS_destAt alpha (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap)
     (Layout.leafStride ymap) (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (AnyBuf.ofTensor A).view
-    (AnyBuf.ofTensor x).view (AnyBuf.ofTensor y).view (I * J) (i * J + s) 0
-  have hv := Update.Lemmas.gerS_valAt alpha (J : Int) (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap)
+    (AnyBuf.ofTensor x).view (AnyBuf.ofTensor y).view I J (i * J + s) 0
+  have hv := Update.Lemmas.gerS_valAt alpha (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap)
     (Layout.leafStride ymap) (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (AnyBuf.ofTensor A).view
-    (AnyBuf.ofTensor x).view (AnyBuf.ofTensor y).view (I * J) (i * J + s) 0
+    (AnyBuf.ofTensor x).view (AnyBuf.ofTensor y).view I J (i * J + s) 0
   rw [hdest] at hd
-  rw [hdest, gerByEntry_tdiv i s J hs, gerByEntry_tmod i s J hs, hx, hy, AnyBuf.Lemmas.read_ofTensor] at hv
+  rw [hdest, gerByEntry_div i s J hs, gerByEntry_mod i s J hs, hx, hy, AnyBuf.Lemmas.read_ofTensor] at hv
   have key := StoreKernel.Lemmas.evalSeq_dest gerS
-    (alpha, ((J : Int), (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
-      (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ())))))))))
+    (alpha, (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
+      (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ()))))))))
     ((AnyBuf.ofTensor A).view, ((AnyBuf.ofTensor x).view, ((AnyBuf.ofTensor y).view, ())))
-    ((I * J : Nat) : Grid) an
-    (Update.Lemmas.gerS_independent alpha _ _ _ _ _ _ _ _ _ _ _ (I * J) an (gerByEntry_dest_inj amap ha)) (initFn A)
-    (i := i * J + s) (s := 0) hg (by rw [Update.Lemmas.gerS_countAt]; exact Nat.one_pos)
+    (Grid.ofDims [I, J]) an
+    (Update.Lemmas.gerS_independent alpha _ _ _ _ _ _ _ _ _ _ I J an (gerByEntry_dest_inj amap ha)) (initFn A)
+    (i := i * J + s) (s := 0) (by simpa [Grid.ofDims, axesSize] using hg)
+    (by rw [Update.Lemmas.gerS_countAt]; exact Nat.one_pos)
     (by rw [hd]; exact ⟨Int.natCast_nonneg _, by exact_mod_cast j.isLt⟩)
   rw [hd, hv] at key
   exact key
@@ -465,13 +462,13 @@ theorem getElem_gerByEntryMat_other {I J an xn yn : Nat} (alpha : R) (x : R^[xn]
     (gerByEntryMat alpha x xmap y ymap A amap ha)[j] = A[j] := by
   unfold gerByEntryMat
   refine (StoreKernel.Lemmas.getElem_runInPlace gerS _
-    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) ((I * J : Nat) : Grid) .here _ _ j).trans ?_
+    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (Grid.ofDims [I, J]) .here _ _ j).trans ?_
   refine (StoreKernel.Lemmas.evalSeq_untouched gerS
-    (alpha, ((J : Int), (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
-      (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ())))))))))
+    (alpha, (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
+      (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ()))))))))
     ((AnyBuf.ofTensor A).view, ((AnyBuf.ofTensor x).view, ((AnyBuf.ofTensor y).view, ())))
-    ((I * J : Nat) : Grid) an (initFn A) j.val fun g s hg _ => ?_).trans (KernelLang.Lemmas.initFn_fin A j)
-  have hg' : g < I * J := hg
+    (Grid.ofDims [I, J]) an (initFn A) j.val fun g s hg _ => ?_).trans (KernelLang.Lemmas.initFn_fin A j)
+  have hg' : g < I * J := by simpa [Grid.ofDims, axesSize] using hg
   have hJ : 0 < J := Nat.pos_of_ne_zero fun h => by simp [h] at hg'
   have hq : g / J < I := Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm])
   rw [Update.Lemmas.gerS_destAt]

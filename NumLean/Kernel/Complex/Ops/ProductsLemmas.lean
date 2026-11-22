@@ -22,7 +22,8 @@ included):
 * `getElem_caxpySelfR`, `toVector_caxpySelfR`, `caxpySelfR_eq_tensorAxpySelf`: `caxpySelfR` in the form of
   NumLean's `getElem_tensorAxpySelf`, as the `Vector` specification, and as NumLean's method for a lawful
   instance;
-* `getElem_cgerR`, `toVector_cgerR`, `cgerR_eq_tensorGer`: the same for `cgerR`;
+* `getElem_cgerR`, `toVector_cgerR`, `cgerR_eq_tensorGer`: the same for `cgerR`; `cgerByEntry_eq`: the launch
+  over the entries of a matrix is `cgerR`;
 * `getElem_cgemvNewR`, `getElem_cgemvR`: the entries of the matrix-vector product are `cgemvEntry` (`alpha` times
   the left fold of `op(A[amap (i, k)]) * x[xmap k]` over the columns in row-major order), plus `β * y[idx]` for
   `beta = some β`;
@@ -196,6 +197,14 @@ theorem cgerR_eq_tensorGer [ComplexPairArith R K] [TensorRingOps Ks K] [LawfulTe
     (ha : amap.Injective) :
     cgerR alpha x xmap y ymap A amap ha = TensorRingOps.tensorGer (Ks := Ks) alpha x xmap y ymap A amap ha :=
   Internal.cgerR_eq_tensorGer alpha x xmap y ymap A amap ha
+
+/-- **`cgerByEntry` is `cgerR`**, in every model: for a matrix the one launch of `cgerS` over the entries stores
+what the gathers, the outer product and the update store, entry by entry. -/
+theorem cgerByEntry_eq {an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn))
+    (y : Tensor K (Fin yn)) (ymap : Layout cols h(yn)) (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (ha : amap.Injective) :
+    cgerByEntry alpha x xmap y ymap A amap ha = cgerR alpha x xmap y ymap A amap ha :=
+  Internal.cgerByEntry_eq alpha x xmap y ymap A amap ha
 
 end Ger
 

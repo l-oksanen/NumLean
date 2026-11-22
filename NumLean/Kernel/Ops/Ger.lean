@@ -17,7 +17,7 @@ arguments of NumLean's `tensorGer`. Three operations, the same tensor in every m
 
 | operation | for a matrix (`rows = .leaf I`, `cols = .leaf J`) | other shapes | who runs it |
 |---|---|---|---|
-| `gerByEntry` | `gerByEntryMat`: one launch of `gerS` in place, a work item per entry, the column fastest | `gerGathered` | a device (`tensorRingOpsOfKernels`), the host model |
+| `gerByEntry` | `gerByEntryMat`: one launch of `gerS` in place over the two axes of the matrix, a work item per entry, the column fastest | `gerGathered` | a device (`tensorRingOpsOfKernels`), the host model |
 | `gerByRows` | `gerByRowsMat`: one launch in place, a work item per row (`gerRowsMat`) or per column (`gerColsMat`) | `gerGathered` | the compiled host (`Host.Ops.gerByRows`) |
 | `gerGathered` | the two vectors gathered (`Layout.gather`), then one launch of `gerN` over the normalised axes of the layout of `A` | the same | the fallback of both |
 
@@ -170,17 +170,14 @@ section Entry
 /-! ### Proof obligation: the launch of `gerByEntryMat` is independent -/
 
 /-- An injective layout of a matrix with `J` columns sends different work items `g < I * J` (the entry of the row
-`g / J` and the column `g % J`) to different entries: the hypothesis of the independence of the launch of
-`gerByEntryMat`. -/
+`g / J` and the column `g % J` of a launch over `I x J`) to different entries: the hypothesis of the independence
+of the launch of `gerByEntryMat`. -/
 theorem Lemmas.gerByEntry_dest_inj {I J n : Nat} (l : Layout (.prod (.leaf I) (.leaf J)) h(n)) (hl : l.Injective) :
     ∀ g g' : Nat, g < I * J → g' < I * J →
-      Update.gerDest (J : Int) (Layout.offZ l) (Layout.rowStride l) (Layout.colStride l) g
-        = Update.gerDest (J : Int) (Layout.offZ l) (Layout.rowStride l) (Layout.colStride l) g' → g = g' := by
+      Update.gerDest J (Layout.offZ l) (Layout.rowStride l) (Layout.colStride l) g
+        = Update.gerDest J (Layout.offZ l) (Layout.rowStride l) (Layout.colStride l) g' → g = g' := by
   intro g g' hg hg' he
   have hJ : 0 < J := Nat.pos_of_ne_zero fun h => by simp [h] at hg
-  have hd : ∀ t : Nat, Update.gerDest (J : Int) (Layout.offZ l) (Layout.rowStride l) (Layout.colStride l) t
-      = Layout.offZ l + ((t / J : Nat) : Int) * Layout.rowStride l + ((t % J : Nat) : Int) * Layout.colStride l := fun _ => rfl
-  rw [hd, hd] at he
   have hq : ∀ t : Nat, t < I * J → t / J < I := fun t ht => Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm])
   obtain ⟨h1, h2⟩ := Layout.Lemmas.mat_inj l hl _ _ _ _ (hq g hg) (Nat.mod_lt g hJ) (hq g' hg')
     (Nat.mod_lt g' hJ) he
@@ -189,18 +186,18 @@ theorem Lemmas.gerByEntry_dest_inj {I J n : Nat} (l : Layout (.prod (.leaf I) (.
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **`A := alpha x yᵀ + A` for a matrix, one work item per entry**, in place: one launch of `gerS` on the grid of
-the `I * J` entries, the column fastest, with the offsets and the strides of the three layouts. Nothing is
-gathered. -/
+/-- **`A := alpha x yᵀ + A` for a matrix, one work item per entry**, in place: one launch of `gerS` over the two
+axes `I x J` (the column fastest), with the offsets and the strides of the three layouts. Nothing is gathered and
+nothing is divided. -/
 def gerByEntryMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn])
     (ymap : Layout (.leaf J) h(yn)) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
     (ha : amap.Injective) : R^[an] :=
   gerS.runInPlace (K := gerS.built)
-    (alpha, ((J : Int), (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
-      (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ())))))))))
-    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) ((I * J : Nat) : Grid) .here
-    (Update.Lemmas.gerS_independent alpha _ _ _ _ _ _ _ _ _ _ _ (I * J) an (Lemmas.gerByEntry_dest_inj amap ha))
-    (Update.Lemmas.gerS_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ _ an)
+    (alpha, (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
+      (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ()))))))))
+    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (Grid.ofDims [I, J]) .here
+    (Update.Lemmas.gerS_independent alpha _ _ _ _ _ _ _ _ _ _ I J an (Lemmas.gerByEntry_dest_inj amap ha))
+    (Update.Lemmas.gerS_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ an)
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 

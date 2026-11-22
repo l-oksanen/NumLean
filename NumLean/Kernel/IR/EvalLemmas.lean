@@ -727,4 +727,55 @@ theorem Env.Lemmas.set_append_inr : ∀ (Γ : List Ty) {Δ : List Ty} {τ : Ty} 
 
 end Vars
 
+section Const
+
+variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig} {Γ : List Ty}
+
+/-- **An integer expression of literals has its value in every context** (`Expr.constInt?`). -/
+theorem Expr.Lemmas.eval_of_constInt? (c : Ctx R S) (ρ : Env R Γ) :
+    ∀ (e : Expr S Γ .int) {n : Int}, e.constInt? = some n → e.eval c ρ = n
+  | .litInt m, n, h => by simp only [Expr.constInt?, Option.some.injEq] at h; simp [Expr.eval, h]
+  | .ineg a, n, h => by
+    simp only [Expr.constInt?, Option.map_eq_some_iff] at h
+    obtain ⟨x, hx, rfl⟩ := h
+    simp [Expr.eval, Expr.Lemmas.eval_of_constInt? c ρ a hx]
+  | .ibin op a b, n, h => by
+    simp only [Expr.constInt?, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at h
+    obtain ⟨x, hx, y, hy, rfl⟩ := h
+    simp [Expr.eval, Expr.Lemmas.eval_of_constInt? c ρ a hx, Expr.Lemmas.eval_of_constInt? c ρ b hy]
+  | .var _, _, h | .param _, _, h | .gid, _, h | .len _, _, h | .dim _ _, _, h | .odim _, _, h
+  | .gaxis _ _, _, h | .load _ _, _, h | .select _ _ _, _, h | .call _ _, _, h => by
+    simp [Expr.constInt?] at h
+
+/-- **A condition that its literals decide has that value in every context** (`Expr.constBool?`). -/
+theorem Expr.Lemmas.eval_of_constBool? (c : Ctx R S) (ρ : Env R Γ) :
+    ∀ (e : Expr S Γ .bool) {x : Bool}, e.constBool? = some x → e.eval c ρ = x
+  | .litBool b, x, h => by simp only [Expr.constBool?, Option.some.injEq] at h; simp [Expr.eval, h]
+  | .icmp op a b, x, h => by
+    simp only [Expr.constBool?, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at h
+    obtain ⟨u, hu, w, hw, rfl⟩ := h
+    simp [Expr.eval, Expr.Lemmas.eval_of_constInt? c ρ a hu, Expr.Lemmas.eval_of_constInt? c ρ b hw]
+  | .not a, x, h => by
+    simp only [Expr.constBool?, Option.map_eq_some_iff] at h
+    obtain ⟨y, hy, rfl⟩ := h
+    simp [Expr.eval, Expr.Lemmas.eval_of_constBool? c ρ a hy]
+  | .and a b, x, h => by
+    have ha := fun y => Expr.Lemmas.eval_of_constBool? c ρ a (x := y)
+    have hb := fun y => Expr.Lemmas.eval_of_constBool? c ρ b (x := y)
+    simp only [Expr.constBool?] at h
+    simp only [Expr.eval]
+    split at h <;> simp_all
+  | .or a b, x, h => by
+    have ha := fun y => Expr.Lemmas.eval_of_constBool? c ρ a (x := y)
+    have hb := fun y => Expr.Lemmas.eval_of_constBool? c ρ b (x := y)
+    simp only [Expr.constBool?] at h
+    simp only [Expr.eval]
+    split at h <;> simp_all
+  | .var _, _, h | .param _, _, h | .load _ _, _, h | .rcmp _ _ _, _, h | .select _ _ _, _, h
+  | .call _ _, _, h => by simp [Expr.constBool?] at h
+
+end Const
+
 end NumLean.KernelLang

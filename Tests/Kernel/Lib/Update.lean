@@ -78,11 +78,11 @@ def gemvT {m k : Nat} (alpha beta : R) (n K : Nat) (yo ys : Int) (hys : ys ≠ 0
 
 /-- `A := alpha x yᵀ + A` for a row-major `I x J` matrix, in place. -/
 def gerT {I J : Nat} (alpha : R) (x : R^[I]) (y : R^[J]) (A : R^[I * J]) : R^[I * J] :=
-  gerS.runInPlace (alpha, ((J : Int), (0, (1, (0, (1, (0, ((J : Int), (1, ())))))))))
-    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) ((I * J : Nat) : Grid) .here
-    (Update.Lemmas.gerS_independent alpha J 0 1 0 1 0 J 1 _ _ _ (I * J) (I * J)
+  gerS.runInPlace (alpha, (0, (1, (0, (1, (0, ((J : Int), (1, ()))))))))
+    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (Grid.ofDims [I, J]) .here
+    (Update.Lemmas.gerS_independent alpha 0 1 0 1 0 J 1 _ _ _ I J (I * J)
       fun g g' _ _ h => Update.Lemmas.gerDest_rowMajor_inj J g g' h)
-    (Update.Lemmas.gerS_inPlace alpha J 0 1 0 1 0 J 1 _ _ _ ((I * J : Nat) : Grid) (I * J))
+    (Update.Lemmas.gerS_inPlace alpha 0 1 0 1 0 J 1 _ _ _ (Grid.ofDims [I, J]) (I * J))
 
 end
 

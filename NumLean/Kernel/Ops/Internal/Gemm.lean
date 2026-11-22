@@ -28,7 +28,7 @@ The reference forms and the proofs of the theorems of `Ops/GemmLemmas.lean`.
   `Lib/Gemm/Tiled.lean` is one; `Internal.lt_grid`: the grid of `⌈n / b⌉` tiles of `b` covers `n`;
   `Internal.getElem_scalAll`: the entries of `scalAll`;
 * `Internal.read_operandD`: an operand passed without a gather (its layout is plain, `Layout.Lemmas.pos_plain`)
-  reads as its gathered tensor inside the shape; `Internal.getElem_gemmLaunchD`, `getElem_gemmRunD`: the entry
+  reads as its gathered tensor inside the shape; `Internal.getElem_gemmLaunchD`, `getElem_gemmPickD`, `getElem_gemmRunD`: the entry
   `b (I J) + i J + j` of the launch of a tile is `alpha` times the fold over `k` of the matrices of the batch
   element `b`;
 * `Ops.Internal.getElem_gemmNewRef`: in every model the entry of `gemmNewRef` at the row-major position `g` is
@@ -155,16 +155,17 @@ theorem read_operandD {q : Rank} {shape : Shape q} {n : Nat} (xs : R^[n]) (xmap 
 /-- **The entry `b (I J) + i J + j` of the launch of `gemmRegB`**, on a grid of `NB * GY` rows of groups: `alpha`
 times the fold over `k` of the matrices of the batch element `b`, for `b < NB` and `(i, j)` inside the product and
 inside the grid. -/
-theorem getElem_gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool)
-    (hk : k = gemmRegB wy wx gm gn kv v al) (hv : 0 < v) (hkv : 0 < kv) (I J K GY NB gxn : Nat)
-    (hal : al = true → K % v = 0 ∧ J % v = 0) (alpha : R) (bA bB : AnyBuf R .real) (m : Nat)
+theorem getElem_gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al ex : Bool)
+    (hk : k = gemmRegB wy wx gm gn kv v al ex) (hv : 0 < v) (hkv : 0 < kv) (I J K GY NB gxn : Nat)
+    (hal : al = true → K % v = 0 ∧ J % v = 0) (hex : ex = true → Gemm.ExactOK wy wx gm gn kv v I J K GY gxn)
+    (alpha : R) (bA bB : AnyBuf R .real) (m : Nat)
     (b i j : Nat) (hb : b < NB) (hi : i < I) (hj : j < J) (hgi : i < GY * (wy * (gm * v)))
     (hgj : j < gxn * (wx * (gn * v))) (hd : b * (I * J) + i * J + j < m) :
-    (gemmLaunchD k wy wx gm gn kv v al hk hv hkv I J K GY (NB * GY) gxn hal alpha bA bB m)[(⟨_, hd⟩ : Fin m)]
+    (gemmLaunchD k wy wx gm gn kv v al ex hk hv hkv I J K GY (NB * GY) gxn hal hex alpha bA bB m)[(⟨_, hd⟩ : Fin m)]
       = alpha * Gemm.entry (Gemm.drop bA.view (b * (I * K))) (Gemm.drop bB.view (b * (K * J))) J K i j K := by
   subst hk
-  have hs := Gemm.Lemmas.regB_store_mem wy wx gm gn kv v al hv hkv I J K GY NB gxn hal alpha bA.view bB.view b i j
-    hb hi hj hgi hgj
+  have hs := Gemm.Lemmas.regB_store_mem wy wx gm gn kv v al ex hv hkv I J K GY NB gxn hal hex alpha bA.view bB.view
+    b i j hb hi hj hgi hgj
   by_cases hc : gemmCoversD wy wx gm gn v I J GY (NB * GY) gxn m
   · simp only [gemmLaunchD, hc, ↓reduceDIte]
     exact (congrArg (fun t : R^[m] => t[(⟨_, hd⟩ : Fin m)])
@@ -173,15 +174,30 @@ theorem getElem_gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool)
   · simp only [gemmLaunchD, hc, ↓reduceDIte]
     exact Kernel.Lemmas.getElem_runNew_of_store _ _ _ _ _ _ _ _ hd hs
 
+/-- **The entry `b (I J) + i J + j` of the launch of a tile in either form** (`gemmPickD`): `alpha` times the fold
+over `k` of the matrices of the batch element `b`. -/
+theorem getElem_gemmPickD (kx k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool)
+    (hkx : kx = gemmRegB wy wx gm gn kv v false true) (hk : k = gemmRegB wy wx gm gn kv v al) (hv : 0 < v)
+    (hkv : 0 < kv) (exact : Bool) (I J K GY NB gxn : Nat) (hal : al = true → K % v = 0 ∧ J % v = 0) (alpha : R)
+    (bA bB : AnyBuf R .real) (m : Nat)
+    (b i j : Nat) (hb : b < NB) (hi : i < I) (hj : j < J) (hgi : i < GY * (wy * (gm * v)))
+    (hgj : j < gxn * (wx * (gn * v))) (hd : b * (I * J) + i * J + j < m) :
+    (gemmPickD kx k wy wx gm gn kv v al hkx hk hv hkv exact I J K GY (NB * GY) gxn hal alpha bA bB m)[(⟨_, hd⟩ : Fin m)]
+      = alpha * Gemm.entry (Gemm.drop bA.view (b * (I * K))) (Gemm.drop bB.view (b * (K * J))) J K i j K := by
+  unfold gemmPickD
+  split
+  · exact getElem_gemmLaunchD _ _ _ _ _ _ _ _ _ hkx hv hkv I J K GY NB gxn _ _ alpha bA bB m b i j hb hi hj hgi hgj hd
+  · exact getElem_gemmLaunchD _ _ _ _ _ _ _ _ _ hk hv hkv I J K GY NB gxn _ _ alpha bA bB m b i j hb hi hj hgi hgj hd
+
 /-- **The entry `b (I J) + i J + j` of the product of `nb` matrices by any tile**: `alpha` times the fold over `k`
 of the matrices of the batch element `b`. -/
 theorem getElem_gemmRunD (t : GemmTileD) (al : Bool) (I J K nb : Nat) (hal : al = true → K % 4 = 0 ∧ J % 4 = 0)
-    (alpha : R) (bA bB : AnyBuf R .real) (m : Nat) (b i j : Nat) (hb : b < nb) (hi : i < I) (hj : j < J)
-    (hd : b * (I * J) + i * J + j < m) :
-    (gemmRunD t al I J K nb hal alpha bA bB m)[(⟨_, hd⟩ : Fin m)]
+    (alpha : R) (bA bB : AnyBuf R .real) (m : Nat) (exact : Bool) (b i j : Nat) (hb : b < nb) (hi : i < I)
+    (hj : j < J) (hd : b * (I * J) + i * J + j < m) :
+    (gemmRunD t al I J K nb hal alpha bA bB m exact)[(⟨_, hd⟩ : Fin m)]
       = alpha * Gemm.entry (Gemm.drop bA.view (b * (I * K))) (Gemm.drop bB.view (b * (K * J))) J K i j K := by
   cases t <;> cases al <;>
-    exact getElem_gemmLaunchD _ _ _ _ _ _ _ _ rfl (by decide) (by decide) I J K _ nb _
+    exact getElem_gemmPickD _ _ _ _ _ _ _ _ _ rfl rfl (by decide) (by decide) exact I J K _ nb _
       (by intro h; first | exact absurd h Bool.false_ne_true | exact hal h | (have := hal h; omega))
       alpha bA bB m b i j hb hi hj (lt_grid (by decide) hi) (lt_grid (by decide) hj) hd
 
@@ -361,8 +377,8 @@ theorem gemmNew_eq {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod 
     refine (congrArg (fun x : Fin _ => (gemmNew alpha A amap B bmap wide)[x]) hgd).trans ?_
     unfold gemmNew
     split
-    · exact getElem_gemmRunD _ true _ _ _ _ _ alpha _ _ _ _ _ _ hb hi hj hd
-    · exact getElem_gemmRunD _ false _ _ _ _ _ alpha _ _ _ _ _ _ hb hi hj hd
+    · exact getElem_gemmRunD _ true _ _ _ _ _ alpha _ _ _ _ _ _ _ hb hi hj hd
+    · exact getElem_gemmRunD _ false _ _ _ _ _ alpha _ _ _ _ _ _ _ hb hi hj hd
   rw [key, getElem_gemmNewRef, entry_eq_fmaSum]
   congr 1
   refine fmaSum_congr ks.numel fun k hk => ⟨?_, ?_⟩

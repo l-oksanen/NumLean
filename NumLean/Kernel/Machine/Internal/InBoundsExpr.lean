@@ -645,7 +645,13 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b _ _ g)
     have hb : (cx.lz = true → a.eval c ρ = false) → _ := fun hlz =>
       ihb _ _ (Lemmas.factsOK_guard ν cx c (fun h => ha.2.2 (hlz h)) hF) g
-    refine ⟨⟨ha.1, fun hlz => (hb hlz).1⟩, fun _ => Lemmas.factsOK_nil ν, fun hf => ?_⟩
+    refine ⟨⟨ha.1, fun hlz => (hb hlz).1⟩, fun ht => ?_, fun hf => ?_⟩
+    · split
+      · rename_i hcst
+        have haf : a.eval c ρ = false := Expr.Lemmas.eval_of_constBool? c ρ a hcst
+        have hbt : b.eval c ρ = true := by simpa [Expr.eval, haf] using ht
+        exact (hb fun _ => haf).2.1 hbt
+      · exact Lemmas.factsOK_nil ν
     have hf' : a.eval c ρ = false ∧ b.eval c ρ = false := by simpa [Expr.eval] using hf
     exact Lemmas.factsOK_append ν (ha.2.2 hf'.1) ((hb fun _ => hf'.1).2.2 hf'.2)
   | @select τ k a b ihk iha ihb =>

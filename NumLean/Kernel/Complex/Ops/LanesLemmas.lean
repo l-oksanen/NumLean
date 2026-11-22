@@ -13,7 +13,8 @@ The theorems about the operations of `Complex/Ops/Lanes.lean`. They are proved i
 
 * `getElem_csumPartialsL`, `getElem_cdotPartialsL`: the entry `g` of the first launch of a reduction is the
   halving tree over the lanes of the group `g`; `Cx.Lemmas.getElem_sumPairs`: the second launch;
-* `csumL_eq_reduce2`, `cdotL_eq_reduce2`: **the reductions are `Cx.reduce2`** (the two launches on pairs) over the
+* `csumL_eq_reduceL`, `cdotL_eq_reduceL`: **the reductions are `Cx.reduceL`** (the launches on pairs: one for one
+  group, else two, `Cx.reduce2`) over the
   lanes of the pairs the layouts select;
 * `getElem_cgemvNewPL`, `getElem_cgemvNewPL_row`: **the entry of the fresh product for the row `i`** is `alpha`
   times the tree over the lanes of the row (`cgemvRowL`);
@@ -165,27 +166,27 @@ variable {q : Rank} {shape : Shape q}
 
 variable [KernelOps R]
 
-/-- **`csumL` on pairs, in every model**: the two launches (`Cx.reduce2`) over the lanes of the pairs of the
-entries, read at the positions of the layout. -/
-theorem csumL_eq_reduce2 (G : Nat) {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
-    csumL G xs xmap = Cx.ofPair (Cx.reduce2 G fun p =>
+/-- **`csumL` on pairs, in every model**: the launches (`Cx.reduceL`: one for one group, else two) over the
+lanes of the pairs of the entries, read at the positions of the layout. -/
+theorem csumL_eq_reduceL (G : Nat) {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
+    csumL G xs xmap = Cx.ofPair (Cx.reduceL G fun p =>
       Cx.laneAdd (fun e => (AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
           (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) e))
         (shape.numel : Int) ((G * 2 ^ 8 : Nat) : Int) (p : Int)) :=
-  Internal.csumL_eq_reduce2 G xs xmap
+  Internal.csumL_eq_reduceL G xs xmap
 
-/-- **`cdotL` on pairs, in every model**: the two launches (`Cx.reduce2`) over the lanes of the products
+/-- **`cdotL` on pairs, in every model**: the launches (`Cx.reduceL`) over the lanes of the products
 `conj(x) * y` of the pairs of the entries, read at the positions of the two layouts. -/
-theorem cdotL_eq_reduce2 (G : Nat) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+theorem cdotL_eq_reduceL (G : Nat) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
-    cdotL G xs xmap ys ymap = Cx.ofPair (Cx.reduce2 G fun p =>
+    cdotL G xs xmap ys ymap = Cx.ofPair (Cx.reduceL G fun p =>
       Cx.laneMulAdd
         (fun e => Cx.conjIf true ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
           (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) e)))
         (fun e => (AnyBuf.ofTensorArr (Cx.toPairs (R := R) ys)).view.read
           (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) e))
         (shape.numel : Int) ((G * 2 ^ 8 : Nat) : Int) (p : Int)) :=
-  Internal.cdotL_eq_reduce2 G xs xmap ys ymap
+  Internal.cdotL_eq_reduceL G xs xmap ys ymap
 
 end Reduce
 

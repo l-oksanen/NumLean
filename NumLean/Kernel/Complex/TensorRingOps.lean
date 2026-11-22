@@ -20,19 +20,20 @@ is a launch of kernels on buffers of `real[2]` over the storage of the tensor:
   float models too, and is NumLean's generic instance. The host compiles it (`Host/Complex/Ring.lean`);
 * `Cx.tensorRingOpsLanes`: **the same structure with the reductions and the products in parallel**: the sum, the
   dot product and the matrix-vector products by lanes (`Complex/Ops/Lanes.lean`), the matrix products by tiles
-  (`Complex/Ops/LanesGemm.lean`); the updates are those of `Cx.tensorRingOps`. A device runs it.
+  (`Complex/Ops/LanesGemm.lean`), the rank-one update of a matrix by one launch over its entries (`cgerByEntry`,
+  the same tensor as `cgerR`); the other updates are those of `Cx.tensorRingOps`. A device runs it.
 
 | method | operation of `Cx.tensorRingOpsLanes` | launches |
 |---|---|---|
-| `tensorSum` | `csumL` with `reduceGroups shape.numel` groups (lanes and a tree) | 2 |
-| `tensorDot` | `cdotL` with `reduceGroups shape.numel` groups (lanes and a tree) | 2 |
+| `tensorSum` | `csumL` with `reduceGroups shape.numel` groups (lanes and a tree) | 1 below `2 ^ 14` entries, else 2 |
+| `tensorDot` | `cdotL` with `reduceGroups shape.numel` groups (lanes and a tree) | 1 below `2 ^ 14` entries, else 2 |
 | `tensorGemvNew` | `cgemvNewL` (a group of `2 ^ 8` lanes per row) | 1 |
 | `tensorGemv` | `cgemvL` (the same, then the update into `y`) | 2 |
 | `tensorGemmNew` | `cgemmNewL` (tiles of `16 x 16` entries per work-group, the operands staged in shared arrays; the two operands gathered) | 3 |
 | `tensorGemm` | `cgemmL` (the same, then the update into `C`) | 4 |
 | `tensorAxpy`, `tensorScal`, `tensorMul` | `caxpyR`, `cscalR`, `cmulR` | 1 |
 | `tensorAxpySelf` | `caxpySelfR` | 2 |
-| `tensorGer` | `cgerR` | 4 |
+| `tensorGer` | `cgerByEntry` (a matrix: `cgerS`, a work item per entry, the vectors read through their layouts; else `cgerR`; the exact-order structure: `cgerR`) | 1 (else 4) |
 
 The number of groups of a reduction is `reduceGroups n` (`Ring/TensorRingOps.lean`: `1` below `2 ^ 14` entries,
 else `min 1024 (max 64 (n / 2 ^ 13))`), so what is added to what is fixed by the number of entries and the result
@@ -90,6 +91,7 @@ place are those of `Cx.tensorRingOps`. -/
     tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap :=
       Ops.cgemmL conjA conjB alpha beta A amap B bmap C cmap hcmap
     tensorGemvNew conjA alpha A amap x xmap := Ops.cgemvNewL conjA alpha A amap x xmap
-    tensorGemmNew conjA conjB alpha A amap B bmap := Ops.cgemmNewL conjA conjB alpha A amap B bmap }
+    tensorGemmNew conjA conjB alpha A amap B bmap := Ops.cgemmNewL conjA conjB alpha A amap B bmap
+    tensorGer alpha x xmap y ymap A amap hamap := Ops.cgerByEntry alpha x xmap y ymap A amap hamap }
 
 end NumLean.KernelLang.Cx

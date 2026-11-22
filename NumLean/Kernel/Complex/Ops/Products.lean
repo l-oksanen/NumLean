@@ -21,7 +21,9 @@ operand).
 * `caxpySelfR a data src dst hd`: `data[dst t] := data[dst t] + a * data[src t]`, the arguments of
   `tensorAxpySelf` (the source is gathered first: the update reads the old contents);
 * `cgerR alpha x xmap y ymap A amap ha`: `A[amap (i, j)] := A[amap (i, j)] + alpha * x[xmap i] * y[ymap j]`, the
-  arguments of `tensorGer` (`Cx.outer`: the outer product row-major, then the update `add`);
+  arguments of `tensorGer` (`Cx.outer`: the outer product row-major, then the update `add`); `cgerByEntry`: the
+  same update, for a matrix by **one launch** of `cgerS` over its entries (the vectors read through their layouts,
+  `cgerFlatMat`, `cgerByEntryMat`), else `cgerR`;
 * `cgemvNewR conjA alpha A amap x xmap`, `cgemvR conjA alpha beta A amap x xmap y ymap hy`: the matrix-vector
   product, fresh and into a destination layout: the arguments of `tensorGemvNew` and `tensorGemv`;
 * `cgemmNewR conjA conjB alpha A amap B bmap`, `cgemmR conjA conjB alpha beta A amap B bmap C cmap hc`: the
@@ -71,6 +73,35 @@ def Cx.outer {I J : Nat} (alpha : SmallTensor R h(2)) (u : Tensor (SmallTensor R
     (v : Tensor (SmallTensor R h(2)) (Fin J)) (N : Nat) : Tensor (SmallTensor R h(2)) (Fin N) :=
   couterK.runArr (K := couterK.built) ((J : Int), (alpha, ())) (AnyBuf.ofTensorArr u, (AnyBuf.ofTensorArr v, ()))
     (Fin N)
+
+/-- An injective layout of a matrix with `J` columns sends different work items `g < I * J` (the entry of the row
+`g / J` and the column `g % J`) to different entries: the hypothesis of the independence of the launch of
+`cgerFlatMat`. -/
+theorem Lemmas.cgerS_dest_inj {I J n : Nat} (l : Layout (.prod (.leaf I) (.leaf J)) h(n)) (hl : l.Injective) :
+    ∀ g g' : Nat, g < I * J → g' < I * J →
+      Layout.offZ l + ((g / J : Nat) : Int) * Layout.rowStride l + ((g % J : Nat) : Int) * Layout.colStride l
+        = Layout.offZ l + ((g' / J : Nat) : Int) * Layout.rowStride l + ((g' % J : Nat) : Int) * Layout.colStride l →
+      g = g' := by
+  intro g g' hg hg' he
+  have hJ : 0 < J := Nat.pos_of_ne_zero fun h => by simp [h] at hg
+  have hq : ∀ t : Nat, t < I * J → t / J < I := fun t ht => Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm])
+  obtain ⟨h1, h2⟩ := Layout.Lemmas.mat_inj l hl _ _ _ _ (hq g hg) (Nat.mod_lt g hJ) (hq g' hg')
+    (Nat.mod_lt g' hJ) he
+  rw [← Nat.div_add_mod g J, ← Nat.div_add_mod g' J, h1, h2]
+
+/-- **`A := A + (alpha x) yᵀ` on the flat storage of a complex matrix, a work item per entry**, in place: one
+launch of `cgerS` over the two axes `I x J`, with the offsets and the strides of the three layouts. `x` and `y`
+are buffers of `real[2]`; nothing is gathered and nothing is divided. -/
+def cgerFlatMat {I J an xn yn : Nat} (alpha : SmallTensor R h(2)) (x : Tensor (SmallTensor R h(2)) (Fin xn))
+    (xmap : Layout (.leaf I) h(xn)) (y : Tensor (SmallTensor R h(2)) (Fin yn)) (ymap : Layout (.leaf J) h(yn))
+    (A : Tensor R (Fin (an * 2))) (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) :
+    Tensor R (Fin (an * 2)) :=
+  cgerS.runInPlace (K := cgerS.built)
+    (alpha, (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
+      (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ()))))))))
+    (AnyBuf.ofTensor A, (AnyBuf.ofTensorArr x, (AnyBuf.ofTensorArr y, ()))) (Grid.ofDims [I, J]) .here
+    (Cx.Lemmas.cgerS_independent _ _ _ _ _ _ _ _ _ _ _ I J (an * 2) (Lemmas.cgerS_dest_inj amap ha))
+    (Cx.Lemmas.cgerS_inPlace _ _ _ _ _ _ _ _ _ _ _ I J (an * 2))
 
 end Pairs
 
@@ -135,6 +166,25 @@ def cgerR {an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn)) (xmap : Layout ro
   cupdRow .add (RCOps.make 0 0)
     (Cx.outer (Cx.toPair alpha) (Cx.gather (Cx.toPairs (R := R) x) xmap) (Cx.gather (Cx.toPairs (R := R) y) ymap)
       (rows.prod cols).numel) A amap ha
+
+/-- **`A := A + alpha x yᵀ` on a complex matrix, a work item per entry**, in place: the storage of `A` read as
+pairs and updated by one launch of `cgerS` over the entries (`cgerFlatMat`), the vectors read through their
+layouts. -/
+def cgerByEntryMat {I J an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn)) (xmap : Layout (.leaf I) h(xn))
+    (y : Tensor K (Fin yn)) (ymap : Layout (.leaf J) h(yn)) (A : Tensor K (Fin an))
+    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) : Tensor K (Fin an) :=
+  Cx.ofFlatPairs (cgerFlatMat (Cx.toPair alpha) (Cx.toPairs (R := R) x) xmap (Cx.toPairs (R := R) y) ymap
+    (Cx.flatPairs A) amap ha)
+
+/-- **`A := A + alpha x yᵀ` on complex tensors through layouts of any rank**, in place: what NumLean's
+`tensorGer` takes. For a matrix (`rows` and `cols` of one axis each) **one launch** over the entries, nothing
+gathered (`cgerByEntryMat`); otherwise `cgerR`. It is `cgerR` (`Ops.Lemmas.cgerByEntry_eq`). -/
+def cgerByEntry {an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn))
+    (y : Tensor K (Fin yn)) (ymap : Layout cols h(yn)) (A : Tensor K (Fin an))
+    (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : Tensor K (Fin an) :=
+  match rr, rows, rc, cols, xmap, ymap, amap, ha with
+  | _, .leaf _, _, .leaf _, xmap, ymap, amap, ha => cgerByEntryMat alpha x xmap y ymap A amap ha
+  | _, _, _, _, xmap, ymap, amap, ha => cgerR alpha x xmap y ymap A amap ha
 
 /-- The fresh product `alpha * op(A) x` as a row-major buffer of `real[2]` over `rows`. -/
 def cgemvNewP {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))

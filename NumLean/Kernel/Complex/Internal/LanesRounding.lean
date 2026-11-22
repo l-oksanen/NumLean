@@ -66,10 +66,10 @@ theorem csumL_error_le (h0 : AddZeroExact R) (G : Nat) (hG : 0 < G) {n : Nat} (x
     RCOps.IsFinite s → Rounding.GammaValid u (N - 1) →
     ‖RCOps.toComplex s - ∑ j : FinHTuple shape, x' j‖ ≤ γ (N - 1) * ∑ j : FinHTuple shape, ‖x' j‖ := by
   intro N u γ s x' hfin hn
-  have e : s = _ := csumL_eq_reduce2 (R := R) G xs xmap
+  have e : s = _ := csumL_eq_reduceL (R := R) G xs xmap
   rw [e] at hfin ⊢
   rw [Cx.Internal.toComplex_ofPair]
-  have key := Cx.Internal.reduce2_sum_error_le h0 hG shape.numel _ ((Cx.Internal.isFinite_ofPair _).mp hfin) hn
+  have key := Cx.Internal.reduceL_sum_error_le h0 hG shape.numel _ ((Cx.Internal.isFinite_ofPair _).mp hfin) hn
   have hS := FinHTuple.Lemmas.sum_range_numel shape (fun k : Nat => Cx.toC ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
       (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) (k : Int)))) x'
     (fun k hk => by rw [read_pairs_pos xs xmap k hk, Cx.Internal.toC_toPair])
@@ -95,10 +95,10 @@ theorem cdotL_error_le (h0 : AddZeroExact R) (G : Nat) (hG : 0 < G) {n m : Nat} 
       Real.sqrt 2 * γ (N + 1) * ∑ j : FinHTuple shape, ‖x' j‖ * ‖y' j‖ +
         cdotAbsErr R N := by
   intro N u γ s x' y' hfin hn
-  have e : s = _ := cdotL_eq_reduce2 (R := R) G xs xmap ys ymap
+  have e : s = _ := cdotL_eq_reduceL (R := R) G xs xmap ys ymap
   rw [e] at hfin ⊢
   rw [Cx.Internal.toComplex_ofPair]
-  have key := Cx.Internal.reduce2_dot_error_le K h0 hG shape.numel true _ _
+  have key := Cx.Internal.reduceL_dot_error_le K h0 hG shape.numel true _ _
     ((Cx.Internal.isFinite_ofPair _).mp hfin) hn
   have hS := FinHTuple.Lemmas.sum_range_numel shape (fun k : Nat =>
       starIf true (Cx.toC ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read

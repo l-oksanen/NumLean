@@ -83,49 +83,67 @@ theorem Update.Internal.forLoop_fmaSum (f g : Int → R) (n : Nat) :
 
 /-! ### `gerS` -/
 
-theorem Update.Internal.gerS_countAt (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real) (n i : Nat) :
-    gerS.countAt (R := R) (alpha, (J, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ()))))))))) (A, (x, (y, ()))) n i = 1 := by
+theorem Update.Internal.gerS_countAt (alpha : R) (xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
+    (I J i : Nat) :
+    gerS.countAt (R := R) (alpha, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ())))))))) (A, (x, (y, ())))
+      (Grid.ofDims [I, J]) i = 1 := by
   simp [gerS, StoreKernel.countAt, Body.eval, Expr.eval]
 
-theorem Update.Internal.gerS_destAt (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
-    (n i s : Nat) :
-    gerS.destAt (R := R) (alpha, (J, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ()))))))))) (A, (x, (y, ()))) n i s
-      = Update.gerDest J ao ar ac i := by
-  simp [gerS, StoreKernel.destAt, sctx, Body.eval, Expr.eval, Env.get, IBin.eval, Update.gerDest]
+/-- The row and the column of the work item `g` of a launch over `I x J`: `g / J` and `g % J`. -/
+theorem Update.Internal.axisIndex_two (I J g : Nat) :
+    axisIndex [I, J] g 2 0 = g / J ∧ axisIndex [I, J] g 2 1 = g % J := by
+  simp [axisIndex, axisStride]
+
+theorem Update.Internal.gerS_destAt (alpha : R) (xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
+    (I J i s : Nat) :
+    gerS.destAt (R := R) (alpha, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ())))))))) (A, (x, (y, ())))
+      (Grid.ofDims [I, J]) i s = Update.gerDest J ao ar ac i := by
+  simp only [gerS, StoreKernel.destAt, sctx, Body.eval, Expr.eval, Env.get, IBin.eval, Grid.ofDims,
+    (axisIndex_two I J i).1, (axisIndex_two I J i).2, Update.gerDest]
 
 /-- **What a work item of `gerS` stores**: `(alpha * x[row]) * y[column] + A[destination]`, fused. -/
-theorem Update.Internal.gerS_valAt (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
-    (n i s : Nat) :
-    gerS.valAt (R := R) (alpha, (J, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ()))))))))) (A, (x, (y, ()))) n i s
-      = ROps.fma (alpha * x.read (xo + (i : Int).tdiv J * xs)) (y.read (yo + (i : Int).tmod J * ys))
+theorem Update.Internal.gerS_valAt (alpha : R) (xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
+    (I J i s : Nat) :
+    gerS.valAt (R := R) (alpha, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ())))))))) (A, (x, (y, ())))
+      (Grid.ofDims [I, J]) i s
+      = ROps.fma (alpha * x.read (xo + ((i / J : Nat) : Int) * xs)) (y.read (yo + ((i % J : Nat) : Int) * ys))
           (A.read (Update.gerDest J ao ar ac i)) := by
-  simp only [gerS, StoreKernel.valAt, sctx, vctx, Env.pre, Body.eval, Expr.eval, Env.get, IBin.eval, RBin.eval,
-    ssig, Prim.Lemmas.eval_call, EArgs.eval, Expr.loadN, Bufs.get, Lib.fma]
-  rfl
+  have hd := gerS_destAt alpha xo xs yo ys ao ar ac A x y I J i s
+  unfold StoreKernel.destAt at hd
+  unfold StoreKernel.valAt
+  rw [hd]
+  simp only [gerS, vctx, Env.pre, Body.eval, Expr.eval, Env.get, IBin.eval, RBin.eval,
+    ssig, Prim.Lemmas.eval_call, EArgs.eval, Expr.loadN, Bufs.get, Lib.fma, Grid.ofDims,
+    (axisIndex_two I J i).1, (axisIndex_two I J i).2]
 
 /-- **`gerS` is independent** when the layout of `A` sends different work items to different entries. -/
-theorem Update.Internal.gerS_independent (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
-    (n m : Nat) (hinj : ∀ g g' : Nat, g < n → g' < n → gerDest J ao ar ac g = gerDest J ao ar ac g' → g = g') :
-    gerS.Independent (R := R) (alpha, (J, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ()))))))))) (A, (x, (y, ()))) n m := by
+theorem Update.Internal.gerS_independent (alpha : R) (xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
+    (I J m : Nat)
+    (hinj : ∀ g g' : Nat, g < I * J → g' < I * J → gerDest J ao ar ac g = gerDest J ao ar ac g' → g = g') :
+    gerS.Independent (R := R) (alpha, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ())))))))) (A, (x, (y, ())))
+      (Grid.ofDims [I, J]) m := by
   refine StoreKernel.Lemmas.independent_of_inj _ _ _ _ _ fun i s i' s' hi hs hi' hs' _ he => ?_
   rw [gerS_countAt] at hs hs'
   rw [gerS_destAt, gerS_destAt] at he
+  have hn : (Grid.ofDims [I, J]).n = I * J := by simp [Grid.ofDims, axesSize]
+  rw [hn] at hi hi'
   exact ⟨hinj i i' hi hi' he, by omega⟩
 
 /-- **`gerS` may store into the buffer `A` it reads**: a work item loads `A` only at its own destination. -/
-theorem Update.Internal.gerS_inPlace (alpha : R) (J xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
+theorem Update.Internal.gerS_inPlace (alpha : R) (xo xs yo ys ao ar ac : Int) (A x y : BufView R .real)
     (n : Grid) (m : Nat) :
-    gerS.InPlace (R := R) (alpha, (J, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ()))))))))) (A, (x, (y, ()))) n m 0 := by
+    gerS.InPlace (R := R) (alpha, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ())))))))) (A, (x, (y, ()))) n m 0 := by
   inplace_of_own gerS
 
 /-- The row-major layout of a matrix with `J` columns is injective on the work items. -/
 theorem Update.Internal.gerDest_rowMajor_inj (J : Nat) (g g' : Nat)
-    (h : gerDest (J : Int) 0 (J : Int) 1 g = gerDest (J : Int) 0 (J : Int) 1 g') : g = g' := by
+    (h : gerDest J 0 (J : Int) 1 g = gerDest J 0 (J : Int) 1 g') : g = g' := by
   unfold gerDest at h
-  have e : ∀ t : Nat, (0 : Int) + (t : Int).tdiv (J : Int) * (J : Int) + (t : Int).tmod (J : Int) * 1 = (t : Int) := by
+  have e : ∀ t : Nat, (0 : Int) + ((t / J : Nat) : Int) * (J : Int) + ((t % J : Nat) : Int) * 1 = (t : Int) := by
     intro t
-    have := Int.tmod_add_tdiv_mul (t : Int) (J : Int)
-    omega
+    have := Nat.div_add_mod t J
+    push_cast
+    nlinarith
   rw [e, e] at h
   exact_mod_cast h
 

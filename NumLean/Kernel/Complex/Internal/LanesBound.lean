@@ -37,11 +37,12 @@ exact (`AddZeroExact`); the bounds of the rounding law of `Cx.tensorRingOpsLanes
 * `mul_re_leaf`, `mul_im_leaf`: a part of one product `op(x) * y` has the invariant of one product;
 * `toComplex_ofPair`, `isFinite_ofPair`, `toC_toPair`: pairs and scalars;
 * `reduce2_sum_error_le`: **the two launches of a sum** of `n` pairs err, in norm, by at most
-  `γ (n - 1) Σ ‖rdᵢ‖`, for every number of groups;
+  `γ (n - 1) Σ ‖rdᵢ‖`, for every number of groups; `tree_sum_error_le`: the same for one tree (one group);
+  `reduceL_sum_error_le`: the same for `reduceL` (one launch for one group, else two);
 * `reduce2_dot_error_le`: **the two launches of a sum of `n` products** `op(xᵢ) * yᵢ` (unfused) err by at most
   `√2 γ (n + 1) Σ ‖xᵢ‖ ‖yᵢ‖ + cdotAbsErr R n`, for a complex scalar that computes on pairs with
   `LawfulRoundingRCOps`; `tree_dot_error_le`: the same bound for one tree over the lanes of the `n` products (a
-  row of a matrix-vector product);
+  row of a matrix-vector product); `reduceL_dot_error_le`: the same for `reduceL`;
 * `norm_affine_mul_error_le_of_approx`, `norm_scaled_mul_error_le_of_approx`: `α * D + β * y` and `α * D` for a
   computed `D` within that bound of `S` (any summation order).
 -/
@@ -324,6 +325,61 @@ theorem reduce2_sum_error_le (h0 : AddZeroExact R) {G : ℕ} (hG : 0 < G) (n : �
   · simpa [Complex.re_list_sum, toC_re] using e1
   · simpa [Complex.im_list_sum, toC_im] using e2
 
+/-- **One tree over the lanes of a complex sum** (one group of `2 ^ lg` lanes): `‖fl(Σ rdᵢ) - Σ rdᵢ‖ ≤
+γ (n - 1) Σ ‖rdᵢ‖` over the `n` entries. -/
+theorem tree_sum_error_le (h0 : AddZeroExact R) (n lg : ℕ) (rd : Int → SmallTensor R h(2))
+    (hfin : Finite (tree lg (fun v => laneAdd rd (n : Int) ((2 ^ lg : ℕ) : Int) (v : Int)) lg 0))
+    (hn : GammaValid (unitRoundoff R) (n - 1)) :
+    ‖toC (tree lg (fun v => laneAdd rd (n : Int) ((2 ^ lg : ℕ) : Int) (v : Int)) lg 0)
+        - ∑ i ∈ Finset.range n, toC (rd (i : Int))‖
+      ≤ gamma (unitRoundoff R) (n - 1) * ∑ i ∈ Finset.range n, ‖toC (rd (i : Int))‖ := by
+  have hu := unitRoundoff_nonneg (R := R)
+  obtain ⟨hre, him⟩ := hfin
+  rw [Internal.re_tree] at hre
+  rw [Internal.im_tree] at him
+  have part : ∀ (pr : SmallTensor R h(2) → R),
+      (∀ (n P p : Int), pr (laneAdd rd n P p)
+        = forLoop 0 (Reduce.laneCount n P p) (fun i acc => acc + pr (rd (p + i * P))) 0) →
+      ROps.IsFinite (Reduce.tree lg (fun v => pr (laneAdd rd (n : Int) ((2 ^ lg : ℕ) : Int) (v : Int))) lg 0) →
+      |toReal (Reduce.tree lg (fun v => pr (laneAdd rd (n : Int) ((2 ^ lg : ℕ) : Int) (v : Int))) lg 0)
+          - ∑ i ∈ Finset.range n, toReal (pr (rd (i : Int)))|
+        ≤ gamma (unitRoundoff R) (n - 1) * ∑ i ∈ Finset.range n, |toReal (pr (rd (i : Int)))| := by
+    intro pr hpr hf
+    have key := Reduce.Internal.lanes_tree_bound h0 (Reduce.Internal.SumBound.addClosed hu) n lg
+      (fun v => pr (laneAdd rd (n : Int) ((2 ^ lg : ℕ) : Int) (v : Int))) (fun _ => 1)
+      (fun e => toReal (pr (rd e))) (fun e => |toReal (pr (rd e))|)
+      (fun v hv hfv => by
+        simp only [hpr] at hfv ⊢
+        exact Reduce.Internal.laneLoop_bound h0 (Reduce.Internal.SumBound.addClosed hu) n (2 ^ lg) v hv
+          (fun e => pr (rd e)) (fun _ => 1) (fun e => toReal (pr (rd e))) (fun e => |toReal (pr (rd e))|)
+          (fun e _ _ => Reduce.Internal.SumBound.leaf _) hfv) hf
+    simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one] at key
+    exact key.2.2 hn
+  have e1 := part re (re_laneAdd rd) (by simpa only [re_laneAdd] using hre)
+  have e2 := part im (im_laneAdd rd) (by simpa only [im_laneAdd] using him)
+  rw [← Internal.re_tree] at e1
+  rw [← Internal.im_tree] at e2
+  rw [sum_range_eq_list_sum, sum_range_eq_list_sum] at e1 e2 ⊢
+  refine Complex.norm_le_mul_list_sum_norm_of_abs_le _ (gamma_nonneg hu hn) (List.range n)
+    (fun i => toC (rd (i : Int))) ?_ ?_
+  · simpa [Complex.re_list_sum, toC_re] using e1
+  · simpa [Complex.im_list_sum, toC_im] using e2
+
+/-- **The launches of a complex sum** (`reduceL`: one tree for one group, else the two launches):
+`‖fl(Σ rdᵢ) - Σ rdᵢ‖ ≤ γ (n - 1) Σ ‖rdᵢ‖` over the `n` entries, for every number of groups. -/
+theorem reduceL_sum_error_le (h0 : AddZeroExact R) {G : ℕ} (hG : 0 < G) (n : ℕ) (rd : Int → SmallTensor R h(2))
+    (hfin : Finite (reduceL G fun p => laneAdd rd (n : Int) ((G * 2 ^ 8 : ℕ) : Int) (p : Int)))
+    (hn : GammaValid (unitRoundoff R) (n - 1)) :
+    ‖toC (reduceL G fun p => laneAdd rd (n : Int) ((G * 2 ^ 8 : ℕ) : Int) (p : Int))
+        - ∑ i ∈ Finset.range n, toC (rd (i : Int))‖
+      ≤ gamma (unitRoundoff R) (n - 1) * ∑ i ∈ Finset.range n, ‖toC (rd (i : Int))‖ := by
+  by_cases h1 : G = 1
+  · subst h1
+    simp only [reduceL, ↓reduceIte, Nat.one_mul] at hfin ⊢
+    exact tree_sum_error_le h0 n 8 rd hfin hn
+  · simp only [reduceL, h1, ↓reduceIte] at hfin ⊢
+    exact reduce2_sum_error_le h0 hG n rd hfin hn
+
 /-! ### One product -/
 
 section Product
@@ -572,6 +628,24 @@ theorem tree_dot_error_le (K : Type) [RCOps R K] [LawfulRoundingRCOps K] [Comple
   rw [← Internal.re_tree] at e1
   rw [← Internal.im_tree] at e2
   exact norm_of_prod_parts n c x y _ hn (e1.2.2 hn1) (e2.2.2 hn1)
+
+/-- **The launches of a complex sum of products** (`reduceL`: one tree for one group, else the two launches):
+the bound of `reduce2_dot_error_le`, for every number of groups. -/
+theorem reduceL_dot_error_le (K : Type) [RCOps R K] [LawfulRoundingRCOps K] [ComplexPairArith R K]
+    (h0 : AddZeroExact R) {G : ℕ} (hG : 0 < G) (n : ℕ) (c : Bool) (x y : Int → SmallTensor R h(2))
+    (hfin : Finite (reduceL G fun p =>
+      laneMulAdd (fun e => conjIf c (x e)) y (n : Int) ((G * 2 ^ 8 : ℕ) : Int) (p : Int)))
+    (hn : GammaValid (unitRoundoff R) (n + 2)) :
+    ‖toC (reduceL G fun p => laneMulAdd (fun e => conjIf c (x e)) y (n : Int) ((G * 2 ^ 8 : ℕ) : Int) (p : Int))
+        - ∑ i ∈ Finset.range n, starIf c (toC (x (i : Int))) * toC (y (i : Int))‖
+      ≤ Real.sqrt 2 * gamma (unitRoundoff R) (n + 1) * ∑ i ∈ Finset.range n, ‖toC (x (i : Int))‖ * ‖toC (y (i : Int))‖
+        + cdotAbsErr R n := by
+  by_cases h1 : G = 1
+  · subst h1
+    simp only [reduceL, ↓reduceIte, Nat.one_mul] at hfin ⊢
+    exact tree_dot_error_le K h0 n 8 c x y hfin hn
+  · simp only [reduceL, h1, ↓reduceIte] at hfin ⊢
+    exact reduce2_dot_error_le K h0 hG n c x y hfin hn
 
 section Scalar
 

@@ -16,10 +16,12 @@ operands are read **through their layouts** (nothing is gathered), every launch 
 (`Kernel.runNew`), and `alpha` is a parameter of the kernel.
 
 * `csumL G xs xmap`: the sum of the entries a layout selects: the arguments of NumLean's `tensorSum` after the
-  number of groups. **Two launches**: `csumLanesN8` over `G` groups (`csumPartialsL`), then the sum of the `G`
-  values by one group (`Cx.sumPairs`);
+  number of groups. **One launch for one group** (`csumLanesN8`, `csumPartialsL 1`), else two: `csumLanesN8` over
+  `G` groups, then the sum of the `G` values by one group (`Cx.sumPairs`). The result is the entry `0` of the
+  fresh pairs read as complex scalars (`Cx.ofPairs`: the same storage), so a device returns a pending scalar on
+  the buffer of the launch;
 * `cdotL G xs xmap ys ymap`: the sesquilinear dot product `∑ star xs[xmap t] * ys[ymap t]`: the arguments of
-  `tensorDot`. **Two launches**: `cdotLanesN8` over `G` groups (`cdotPartialsL`), then `Cx.sumPairs`;
+  `tensorDot`. One launch for one group (`cdotLanesN8`, `cdotPartialsL 1`), else two (then `Cx.sumPairs`);
 * `cgemvNewL conjA alpha A amap x xmap`: the fresh product `alpha * op(A) x`, row-major over `rows`: the arguments
   of `tensorGemvNew`. **One launch** of `cgemvLanesN8 conjA`: a group per row (`cgemvNewPL` is the result as
   pairs);
@@ -98,10 +100,11 @@ def csumPartialsL (G : Nat) {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout sha
     (Cx.Lemmas.csumN_independent 8 _ _ _ _ _ G (G * 2)))
 
 /-- **The sum of the entries a layout selects, in parallel**: what NumLean's `tensorSum` takes, after the number
-of groups `G`. The partial sums of `G` groups of `2 ^ 8` lanes, then their sum by one group: two launches, no
-gather. -/
+of groups `G`. One group: one launch, its pair the result; else the partial sums of `G` groups of `2 ^ 8` lanes,
+then their sum by one group: two launches. No gather; the result is the entry `0` of the fresh pairs read as
+complex scalars (on a device a pending scalar on that buffer: no further launch). -/
 def csumL (G : Nat) {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K :=
-  Cx.ofPair (Cx.sumPairs (csumPartialsL (R := R) G xs xmap))[(0 : Fin 1)]
+  (Cx.ofPairs (if G = 1 then csumPartialsL (R := R) 1 xs xmap else Cx.sumPairs (csumPartialsL (R := R) G xs xmap)))[(0 : Fin 1)]
 
 /-- The partial dot products of the entries of two layouts over `G` groups of `2 ^ 8` lanes, as `G` pairs: one
 launch of `cdotLanesN8` into a fresh output. -/
@@ -113,11 +116,13 @@ def cdotPartialsL (G : Nat) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout s
     (Cx.Lemmas.cdotN_independent 8 _ _ _ _ _ _ G (G * 2)))
 
 /-- **The sesquilinear dot product `∑ star xs[xmap t] * ys[ymap t]`, in parallel**: what NumLean's `tensorDot`
-takes (the first argument is conjugated), after the number of groups `G`. The partial products of `G` groups of
-`2 ^ 8` lanes, then their sum by one group: two launches, no gather. -/
+takes (the first argument is conjugated), after the number of groups `G`. One group: one launch; else the partial
+products of `G` groups of `2 ^ 8` lanes, then their sum by one group: two launches. No gather; the result is the
+entry `0` of the fresh pairs read as complex scalars. -/
 def cdotL (G : Nat) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
     (ymap : Layout shape h(m)) : K :=
-  Cx.ofPair (Cx.sumPairs (cdotPartialsL (R := R) G xs xmap ys ymap))[(0 : Fin 1)]
+  (Cx.ofPairs (if G = 1 then cdotPartialsL (R := R) 1 xs xmap ys ymap
+    else Cx.sumPairs (cdotPartialsL (R := R) G xs xmap ys ymap)))[(0 : Fin 1)]
 
 end Reduce
 

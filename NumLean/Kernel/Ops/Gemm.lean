@@ -24,10 +24,18 @@ public import NumLean.Kernel.Run.Tensor
 * `scalAll a y`: `y := a * y`, every entry, in place.
 
 The tile of the launch is chosen by the size and the scalar (`gemmTileD`, `wide`: an 8-byte scalar), among
-constant kernels (`gemmRegB128`, `gemmRegB64`, `gemmRegB32`, `gemmRegB16` and the variants `…e` with the
-element-by-element loads): the driver of a device keeps the compiled code per kernel object, so a launch uses the
-same object every time. The aligned loads (`al = true`) are taken when `K` and `J` are multiples of `4`. The host
-runs the same operations by tiles of its own (`Host/GemmFast.lean`, `Host.Lemmas.gemmNewTile_eq`).
+constant kernels (`gemmRegB128`, `gemmRegB64`, `gemmRegB32`, `gemmRegB16`, the variants `…e` with the
+element-by-element loads and `…x` with the exact loads): the driver of a device keeps the compiled code per kernel
+object, so a launch uses the same object every time. Of the loads of a tile (`gemmPickD`):
+
+* **the exact loads** (`…x`, `ex = true`) when every tile of every group is inside its matrices
+  (`Gemm.ExactOK`: `I`, `J` and `K` multiples of the block and of the depth of a tile): the text has vector loads
+  without any condition (on the RTX 5070 Ti `Float32`, `128²` blocks: 97 against 102 µs at `1024³`, 4.86 against
+  4.89 ms at `4096³`);
+* else the aligned loads (`al = true`) when `K` and `J` are multiples of `4`;
+* else the loads element by element at the edges.
+
+The host runs the same operations by tiles of its own (`Host/GemmFast.lean`, `Host.Lemmas.gemmNewTile_eq`).
 
 The theorems are in `Ops/GemmLemmas.lean`, proved in `Ops/Internal/Gemm.lean`: every entry of `gemmNew` is
 `alpha` times the fold over `k` in order, every term added by one fused multiply-add, in every model; over `ℝ`
@@ -59,19 +67,27 @@ aligned loads (for `K` and `J` multiples of `4`). -/
 def gemmRegB128 : Kernel := gemmRegB 16 16 2 2 4 4 true
 /-- `gemmRegB128` with the loads element by element where a vector is not whole inside the matrix. -/
 def gemmRegB128e : Kernel := gemmRegB 16 16 2 2 4 4 false
+/-- `gemmRegB128` with the exact loads: every vector load without a condition (`Gemm.ExactOK`). -/
+def gemmRegB128x : Kernel := gemmRegB 16 16 2 2 4 4 false true
 /-- `gemmRegB` with blocks of `64 x 64`, `4 x 4` entries per work item, steps of `16` in `k`, vectors of `4`,
 aligned loads. -/
 def gemmRegB64 : Kernel := gemmRegB 16 16 1 1 4 4 true
 /-- `gemmRegB64` with the loads element by element. -/
 def gemmRegB64e : Kernel := gemmRegB 16 16 1 1 4 4 false
+/-- `gemmRegB64` with the exact loads. -/
+def gemmRegB64x : Kernel := gemmRegB 16 16 1 1 4 4 false true
 /-- `gemmRegB` with blocks of `32 x 32`, `2 x 2` entries per work item, steps of `16` in `k`, vectors of `2`,
 aligned loads. -/
 def gemmRegB32 : Kernel := gemmRegB 16 16 1 1 8 2 true
 /-- `gemmRegB32` with the loads element by element. -/
 def gemmRegB32e : Kernel := gemmRegB 16 16 1 1 8 2 false
+/-- `gemmRegB32` with the exact loads. -/
+def gemmRegB32x : Kernel := gemmRegB 16 16 1 1 8 2 false true
 /-- `gemmRegB` with blocks of `16 x 16`, one entry per work item, steps of `16` in `k`, no vectors: the shape of
 the hand-written tiled product (with vectors of `1` the aligned loads change nothing, so there is one kernel). -/
 def gemmRegB16 : Kernel := gemmRegB 16 16 1 1 16 1 false
+/-- `gemmRegB16` with the exact loads. -/
+def gemmRegB16x : Kernel := gemmRegB 16 16 1 1 16 1 false true
 
 /-- The tiles of `gemmNew`. -/
 inductive GemmTileD where
@@ -126,19 +142,22 @@ def gemmCoversD (wy wx gm gn v I J GY gyn gxn m : Nat) : Prop :=
 instance instDecidableGemmCoversD (wy wx gm gn v I J GY gyn gxn m : Nat) : Decidable (gemmCoversD wy wx gm gn v I J GY gyn gxn m) := by
   unfold gemmCoversD; exact inferInstance
 
-/-- **One launch of the constant kernel `k`, which is `gemmRegB wy wx gm gn kv v al`**, into a fresh output of `m`
-entries, on the grid `gyn x gxn`: the parameters `I`, `J`, `K`, `GY`, `alpha` and the buffers `bA`, `bB`. The
+/-- **One launch of the constant kernel `k`, which is `gemmRegB wy wx gm gn kv v al ex`**, into a fresh output of
+`m` entries, on the grid `gyn x gxn`: the parameters `I`, `J`, `K`, `GY`, `alpha` and the buffers `bA`, `bB`. The
 launch is of `k` itself (the object the driver keeps the code of). When the grid covers the output
 (`gemmCoversD`, which `gemmRunD` always satisfies) the launch carries the proof that it stores every entry
 (`Kernel.runNewCovered`: a device never fills the output). -/
-def gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool) (hk : k = gemmRegB wy wx gm gn kv v al)
-    (hv : 0 < v) (hkv : 0 < kv) (I J K GY gyn gxn : Nat) (hal : al = true → K % v = 0 ∧ J % v = 0) (alpha : R)
+def gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al ex : Bool) (hk : k = gemmRegB wy wx gm gn kv v al ex)
+    (hv : 0 < v) (hkv : 0 < kv) (I J K GY gyn gxn : Nat) (hal : al = true → K % v = 0 ∧ J % v = 0)
+    (hex : ex = true → Gemm.ExactOK wy wx gm gn kv v I J K GY gxn) (alpha : R)
     (bA bB : AnyBuf R .real) (m : Nat) : R^[m] :=
   if hc : gemmCoversD wy wx gm gn v I J GY gyn gxn m then
     k.runNewCovered (hk ▸ (((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) :
         Env R Gemm.regSig.params))
       (hk ▸ ((bA, (bB, ())) : Ins R Gemm.regSig.bufs)) [gyn, gxn] m
-      (by subst hk; exact Gemm.Lemmas.regB_independent wy wx gm gn kv v al hv hkv I J K GY alpha gyn gxn hal _ _ m)
+      (by
+        subst hk
+        exact Gemm.Lemmas.regB_independent wy wx gm gn kv v al ex hv hkv I J K GY alpha gyn gxn hal hex _ _ m)
       (by
         subst hk
         obtain ⟨hGY, hmod, hm, hI, hJ⟩ := hc
@@ -146,34 +165,51 @@ def gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool) (hk : k = gemm
           ⟨gyn / GY, (Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hmod)).symm⟩
         rw [Nat.mul_div_cancel _ hGY] at hm
         subst hm
-        exact Gemm.Lemmas.regB_covers wy wx gm gn kv v al hv hkv I J K GY NB gxn hal alpha _ _ hI hJ)
+        exact Gemm.Lemmas.regB_covers wy wx gm gn kv v al ex hv hkv I J K GY NB gxn hal hex alpha _ _ hI hJ)
   else
     k.runNew (hk ▸ (((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) : Env R Gemm.regSig.params))
       (hk ▸ ((bA, (bB, ())) : Ins R Gemm.regSig.bufs)) [gyn, gxn] m
-      (by subst hk; exact Gemm.Lemmas.regB_independent wy wx gm gn kv v al hv hkv I J K GY alpha gyn gxn hal _ _ m)
+      (by
+        subst hk
+        exact Gemm.Lemmas.regB_independent wy wx gm gn kv v al ex hv hkv I J K GY alpha gyn gxn hal hex _ _ m)
+
+/-- **The launch of a tile in one of its two forms**: the kernel `kx` with the exact loads when `exact` and the
+numbers of the launch allow it (`Gemm.ExactOK`: every tile inside its matrices), else the kernel `k` (aligned
+loads when `al`). -/
+def gemmPickD (kx k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool)
+    (hkx : kx = gemmRegB wy wx gm gn kv v false true) (hk : k = gemmRegB wy wx gm gn kv v al) (hv : 0 < v)
+    (hkv : 0 < kv) (exact : Bool) (I J K GY gyn gxn : Nat) (hal : al = true → K % v = 0 ∧ J % v = 0) (alpha : R)
+    (bA bB : AnyBuf R .real) (m : Nat) : R^[m] :=
+  if hx : exact = true ∧ Gemm.ExactOK wy wx gm gn kv v I J K GY gxn then
+    gemmLaunchD kx wy wx gm gn kv v false true hkx hv hkv I J K GY gyn gxn (fun h => absurd h Bool.false_ne_true)
+      (fun _ => hx.2) alpha bA bB m
+  else
+    gemmLaunchD k wy wx gm gn kv v al false hk hv hkv I J K GY gyn gxn hal (fun h => absurd h Bool.false_ne_true)
+      alpha bA bB m
 
 /-- **The product of `nb` matrices by the tile `t`**, one launch into a fresh output of `m` entries: the kernel of
-the tile with the aligned loads when `al` (then `K` and `J` are multiples of `4`), on the grid of
+the tile with the exact loads when `exact` and every tile of the launch is inside its matrices (`Gemm.ExactOK`),
+else with the aligned loads when `al` (then `K` and `J` are multiples of `4`), on the grid of
 `nb ⌈I / b⌉ x ⌈J / b⌉` groups for blocks of `b x b`. -/
 def gemmRunD (t : GemmTileD) (al : Bool) (I J K nb : Nat) (hal : al = true → K % 4 = 0 ∧ J % 4 = 0) (alpha : R)
-    (bA bB : AnyBuf R .real) (m : Nat) : R^[m] :=
+    (bA bB : AnyBuf R .real) (m : Nat) (exact : Bool := true) : R^[m] :=
   let GY := (I + t.size - 1) / t.size
   let gx := (J + t.size - 1) / t.size
   match t, al with
-  | .t128, true => gemmLaunchD gemmRegB128 16 16 2 2 4 4 true rfl (by decide) (by decide) I J K GY (nb * GY) gx
-      (fun h => hal h) alpha bA bB m
-  | .t128, false => gemmLaunchD gemmRegB128e 16 16 2 2 4 4 false rfl (by decide) (by decide) I J K GY (nb * GY) gx
-      (fun h => absurd h Bool.false_ne_true) alpha bA bB m
-  | .t64, true => gemmLaunchD gemmRegB64 16 16 1 1 4 4 true rfl (by decide) (by decide) I J K GY (nb * GY) gx
-      (fun h => hal h) alpha bA bB m
-  | .t64, false => gemmLaunchD gemmRegB64e 16 16 1 1 4 4 false rfl (by decide) (by decide) I J K GY (nb * GY) gx
-      (fun h => absurd h Bool.false_ne_true) alpha bA bB m
-  | .t32, true => gemmLaunchD gemmRegB32 16 16 1 1 8 2 true rfl (by decide) (by decide) I J K GY (nb * GY) gx
-      (fun h => by have := hal h; omega) alpha bA bB m
-  | .t32, false => gemmLaunchD gemmRegB32e 16 16 1 1 8 2 false rfl (by decide) (by decide) I J K GY (nb * GY) gx
-      (fun h => absurd h Bool.false_ne_true) alpha bA bB m
-  | .t16, _ => gemmLaunchD gemmRegB16 16 16 1 1 16 1 false rfl (by decide) (by decide) I J K GY (nb * GY) gx
-      (fun h => absurd h Bool.false_ne_true) alpha bA bB m
+  | .t128, true => gemmPickD gemmRegB128x gemmRegB128 16 16 2 2 4 4 true rfl rfl (by decide) (by decide) exact
+      I J K GY (nb * GY) gx (fun h => hal h) alpha bA bB m
+  | .t128, false => gemmPickD gemmRegB128x gemmRegB128e 16 16 2 2 4 4 false rfl rfl (by decide) (by decide) exact
+      I J K GY (nb * GY) gx (fun h => absurd h Bool.false_ne_true) alpha bA bB m
+  | .t64, true => gemmPickD gemmRegB64x gemmRegB64 16 16 1 1 4 4 true rfl rfl (by decide) (by decide) exact
+      I J K GY (nb * GY) gx (fun h => hal h) alpha bA bB m
+  | .t64, false => gemmPickD gemmRegB64x gemmRegB64e 16 16 1 1 4 4 false rfl rfl (by decide) (by decide) exact
+      I J K GY (nb * GY) gx (fun h => absurd h Bool.false_ne_true) alpha bA bB m
+  | .t32, true => gemmPickD gemmRegB32x gemmRegB32 16 16 1 1 8 2 true rfl rfl (by decide) (by decide) exact
+      I J K GY (nb * GY) gx (fun h => by have := hal h; omega) alpha bA bB m
+  | .t32, false => gemmPickD gemmRegB32x gemmRegB32e 16 16 1 1 8 2 false rfl rfl (by decide) (by decide) exact
+      I J K GY (nb * GY) gx (fun h => absurd h Bool.false_ne_true) alpha bA bB m
+  | .t16, _ => gemmPickD gemmRegB16x gemmRegB16 16 16 1 1 16 1 false rfl rfl (by decide) (by decide) exact
+      I J K GY (nb * GY) gx (fun h => absurd h Bool.false_ne_true) alpha bA bB m
 
 end
 

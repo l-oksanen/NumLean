@@ -58,8 +58,15 @@ theorem lawfulRoundingComplexTensorRingOpsLanes (h0 : AddZeroExact R) :
     tensorAxpy_error_le := fun a xs xmap ys ymap hymap i => L.tensorAxpy_error_le a xs xmap ys ymap hymap i
     tensorAxpySelf_error_le := fun a data srcMap dstMap hdst h i =>
       L.tensorAxpySelf_error_le a data srcMap dstMap hdst h i
-    tensorGer_error_le := fun alpha x xmap y ymap A amap hamap i j =>
-      L.tensorGer_error_le alpha x xmap y ymap A amap hamap i j
+    tensorGer_error_le := fun alpha x xmap y ymap A amap hamap i j => by
+      -- the launch over the entries is `cgerR`, the update of the exact-order structure
+      have e : (TensorRingOps.tensorGer (Ks := Ks) alpha x xmap y ymap A amap hamap)
+          = Ops.cgerR alpha x xmap y ymap A amap hamap :=
+        Ops.Internal.cgerByEntry_eq alpha x xmap y ymap A amap hamap
+      intro u μ κ out
+      rw [show out = (Ops.cgerR alpha x xmap y ymap A amap hamap).atLayout amap (i.prod j) from
+        congrArg (fun T => T.atLayout amap (i.prod j)) e]
+      exact L.tensorGer_error_le alpha x xmap y ymap A amap hamap i j
     tensorGemv_error_le := fun conjA alpha beta A amap x xmap y ymap hymap i =>
       Ops.Internal.cgemvL_error_le h0 conjA alpha beta A amap x xmap y ymap hymap i
     tensorGemm_error_le := fun conjA conjB alpha beta A amap B bmap C cmap hcmap b i j => by
@@ -210,7 +217,8 @@ theorem tensorRingOpsLanes_complex_eq [inst : TensorRingOps Ks ℂ] [LawfulTenso
   · funext an xn yn ra rc rows cols conjA alpha beta A amap x xmap y ymap hymap
     exact Ops.Internal.cgemvL_eq_tensorGemv conjA alpha beta A amap x xmap y ymap hymap
   · funext an xn yn rr rc rows cols alpha x xmap y ymap A amap hamap
-    exact Ops.Internal.cgerR_eq_tensorGer alpha x xmap y ymap A amap hamap
+    exact (Ops.Internal.cgerByEntry_eq alpha x xmap y ymap A amap hamap).trans
+      (Ops.Internal.cgerR_eq_tensorGer alpha x xmap y ymap A amap hamap)
   · funext an bn cn rb ri rj rk bs is js ks conjA conjB alpha beta A amap B bmap C cmap hcmap
     exact (Ops.Internal.cgemmL_eq_cgemmR (R := ℝ) conjA conjB alpha beta A amap B bmap C cmap hcmap).trans
       (Ops.Internal.cgemmR_eq_tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap)

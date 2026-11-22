@@ -70,23 +70,25 @@ theorem read_operandD {q : Rank} {shape : Shape q} {n : Nat} (xs : R^[n]) (xmap 
 /-- **The entry `b (I J) + i J + j` of the launch of `gemmRegB`**, on a grid of `NB * GY` rows of groups: `alpha`
 times the fold over `k` of the matrices of the batch element `b`, for `b < NB` and `(i, j)` inside the product and
 inside the grid. -/
-theorem getElem_gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool)
-    (hk : k = gemmRegB wy wx gm gn kv v al) (hv : 0 < v) (hkv : 0 < kv) (I J K GY NB gxn : Nat)
-    (hal : al = true → K % v = 0 ∧ J % v = 0) (alpha : R) (bA bB : AnyBuf R .real) (m : Nat)
+theorem getElem_gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al ex : Bool)
+    (hk : k = gemmRegB wy wx gm gn kv v al ex) (hv : 0 < v) (hkv : 0 < kv) (I J K GY NB gxn : Nat)
+    (hal : al = true → K % v = 0 ∧ J % v = 0) (hex : ex = true → Gemm.ExactOK wy wx gm gn kv v I J K GY gxn)
+    (alpha : R) (bA bB : AnyBuf R .real) (m : Nat)
     (b i j : Nat) (hb : b < NB) (hi : i < I) (hj : j < J) (hgi : i < GY * (wy * (gm * v)))
     (hgj : j < gxn * (wx * (gn * v))) (hd : b * (I * J) + i * J + j < m) :
-    (gemmLaunchD k wy wx gm gn kv v al hk hv hkv I J K GY (NB * GY) gxn hal alpha bA bB m)[(⟨_, hd⟩ : Fin m)]
+    (gemmLaunchD k wy wx gm gn kv v al ex hk hv hkv I J K GY (NB * GY) gxn hal hex alpha bA bB m)[(⟨_, hd⟩ : Fin m)]
       = alpha * Gemm.entry (Gemm.drop bA.view (b * (I * K))) (Gemm.drop bB.view (b * (K * J))) J K i j K :=
-  Internal.getElem_gemmLaunchD k wy wx gm gn kv v al hk hv hkv I J K GY NB gxn hal alpha bA bB m b i j hb hi hj hgi hgj hd
+  Internal.getElem_gemmLaunchD k wy wx gm gn kv v al ex hk hv hkv I J K GY NB gxn hal hex alpha bA bB m b i j hb hi
+    hj hgi hgj hd
 
-/-- **The entry `b (I J) + i J + j` of the product of `nb` matrices by any tile**: `alpha` times the fold over `k`
-of the matrices of the batch element `b`. -/
+/-- **The entry `b (I J) + i J + j` of the product of `nb` matrices by any tile**, with the exact loads or not:
+`alpha` times the fold over `k` of the matrices of the batch element `b`. -/
 theorem getElem_gemmRunD (t : GemmTileD) (al : Bool) (I J K nb : Nat) (hal : al = true → K % 4 = 0 ∧ J % 4 = 0)
-    (alpha : R) (bA bB : AnyBuf R .real) (m : Nat) (b i j : Nat) (hb : b < nb) (hi : i < I) (hj : j < J)
-    (hd : b * (I * J) + i * J + j < m) :
-    (gemmRunD t al I J K nb hal alpha bA bB m)[(⟨_, hd⟩ : Fin m)]
+    (alpha : R) (bA bB : AnyBuf R .real) (m : Nat) (exact : Bool) (b i j : Nat) (hb : b < nb) (hi : i < I)
+    (hj : j < J) (hd : b * (I * J) + i * J + j < m) :
+    (gemmRunD t al I J K nb hal alpha bA bB m exact)[(⟨_, hd⟩ : Fin m)]
       = alpha * Gemm.entry (Gemm.drop bA.view (b * (I * K))) (Gemm.drop bB.view (b * (K * J))) J K i j K :=
-  Internal.getElem_gemmRunD t al I J K nb hal alpha bA bB m b i j hb hi hj hd
+  Internal.getElem_gemmRunD t al I J K nb hal alpha bA bB m exact b i j hb hi hj hd
 
 end
 

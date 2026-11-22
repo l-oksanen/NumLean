@@ -7,7 +7,7 @@ public import NumLean.Kernel.IR.Prog
 /-!
 # The register-blocked matrix product of a batch, with `alpha` in the kernel
 
-`gemmRegB wy wx gm gn kv v al`: **the register-blocked product** of a batch, the launch that is the whole of
+`gemmRegB wy wx gm gn kv v al ex`: **the register-blocked product** of a batch, the launch that is the whole of
 `tensorGemmNew` on a device. A work-group of `wy x wx` work items computes a `bm x bn` tile of a product `C = A B`;
 every work item owns `tm x tn` entries, kept in a private matrix, in `gm x gn` contiguous groups of `v` rows and `v`
 columns (`tm = gm v`, `tn = gn v`, `bm = wy tm`, `bn = wx tn`), and the group stages `bk = kv v` values of `k` of
@@ -32,7 +32,16 @@ multiply-add (`fma`, `Lib/Prim.lean`). Besides:
   the first entry only, equivalent for `K` a multiple of `v`, leaves that analysis without the bound of the vector,
   and the launch runs the copy with bounds tests (`5870` against `4923` µs at `4096³`). The flag is written with
   literals (`↑(a1) == 1`), which the code generator decides: the text of `al = true` has no element-by-element
-  path, and the text of `al = false` loads a vector that is not whole inside the matrix element by element.
+  path, and the text of `al = false` loads a vector that is not whole inside the matrix element by element;
+* **exact loads** (`ex = true`): every vector is one load **without a condition**, and the number of tiles of `k` is
+  `K / bk`. That is the value of the loads above when every tile of every group is inside its matrices
+  (`Gemm.ExactOK`: `K` a multiple of `bk`, `J` of `v`, the `GY` rows and the `gxn` columns of groups ending inside
+  `I x J`), and the launch is only made then (`Ops.gemmPickD`). The condition is the literal disjunction
+  `↑(e1) == 1 || …`, which the code generator drops; with `e1 = 0` it is the condition of the other loads, and
+  the analysis of the bounds of a launch reads the disjunction with a first side decided `false` as its second
+  side (`InBounds.exprSV`). With `K / bk` tiles that analysis bounds every vector by the numbers of the launch
+  (with `⌈K / bk⌉` it cannot: its bound of the last tile is past `K`), so the launch runs the code without bounds
+  tests.
 
 Parameters: `I`, `J`, `K`, `GY`, `alpha`. Buffers: `A`, `B`. Output: `C`.
 
@@ -49,19 +58,27 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
+/-- What `gemmRegB` adds to `K` before it divides by the depth `bk` of a tile to count the tiles of `k`: `bk - 1`
+(`⌈K / bk⌉` tiles), and `0` with the exact loads (`K` is a multiple of `bk`, and the analysis of the bounds of a
+launch then sees that the last tile ends at `K`). -/
+def Gemm.regPad (ex : Bool) (bk : Nat) : Nat := if ex then 0 else bk - 1
+
 /-- **The register-blocked product of a batch, `alpha` in the kernel**: work-groups of `wy x wx` work items,
 `gm x gn` groups of `v x v` entries per work item, `kv` vectors of `k` per tile, for the batch elements one after
 the other (`GY` rows of groups each), every entry stored as `alpha` times its fold; with `al = true` the loads of
-the tiles are vector loads only (for `K` and `J` multiples of `v`). Launch it over a grid of
-`NB GY x ⌈J / bn⌉` groups. -/
-def gemmRegB (wy wx gm gn kv : Nat) (v : Nat := 1) (al : Bool := false) : Kernel :=
+the tiles are vector loads only (for `K` and `J` multiples of `v`), with `ex = true` vector loads without a
+condition (for the launches of `Gemm.ExactOK`). Launch it over a grid of `NB GY x ⌈J / bn⌉` groups. -/
+def gemmRegB (wy wx gm gn kv : Nat) (v : Nat := 1) (al : Bool := false) (ex : Bool := false) : Kernel :=
   let tm := gm * v
   let tn := gn * v
   let bm := wy * tm
   let bn := wx * tn
   let bk := kv * v
-  -- the flag of the aligned loads, as literals the code generator decides
+  -- the flags of the aligned and of the exact loads, as literals the code generator decides
   let a1 : Nat := if al then 1 else 0
+  let e1 : Nat := if ex then 1 else 0
+  -- the number of tiles of `k` is `⌈K / bk⌉`, and `K / bk` for the exact loads (`K` a multiple of `bk`)
+  let pad : Nat := Gemm.regPad ex bk
   kernel% (I J K GY : int) (alpha : real) [A, B] -> [C] shared [As[bk * bm], Bs[bk * bn]]
       items [ty < wy, tx < wx] groups [gy, gx] =>
     -- the batch element of the group, and its row of groups inside the batch element
@@ -69,13 +86,13 @@ def gemmRegB (wy wx gm gn kv : Nat) (v : Nat := 1) (al : Bool := false) : Kernel
     let row0 := (gy % GY) * ↑(bm)
     let col0 := gx * ↑(bn)
     let mut acc : real[tm, tn] := mat% _m in [0:tm], _n in [0:tn] => 0
-    for t in [0 : (K + ↑(bk) - 1) / ↑(bk)] do
+    for t in [0 : (K + ↑(pad)) / ↑(bk)] do
       -- The tile of `A`, `bm x bk`, in `bm * kv` vectors of `v` consecutive `k` of a row (the contiguous axis of
       -- `A`); their entries are stored to `As[k, row]`.
       for% e in group [0:(bm * kv)] do
         let r := e / ↑(kv)
         let k0 := t * ↑(bk) + (e % ↑(kv)) * ↑(v)
-        let va : real[v] := select(row0 + r < I && k0 + ↑(v - 1) < K && (↑(a1) == 1 || K % ↑(v) == 0),
+        let va : real[v] := select(↑(e1) == 1 || (row0 + r < I && k0 + ↑(v - 1) < K && (↑(a1) == 1 || K % ↑(v) == 0)),
           vload(A, ↑(v), bat * (I * (K / ↑(v))) + (row0 + r) * (K / ↑(v)) + k0 / ↑(v)),
           vec% c in [0:v] => select(↑(a1) == 0 && row0 + r < I && k0 + c < K,
             A[bat * (I * K) + (row0 + r) * K + (k0 + c)], 0.0))
@@ -85,7 +102,7 @@ def gemmRegB (wy wx gm gn kv : Nat) (v : Nat := 1) (al : Bool := false) : Kernel
       for% e in group [0:(bk * (wx * gn))] do
         let kr := t * ↑(bk) + e / ↑(wx * gn)
         let j0 := col0 + (e % ↑(wx * gn)) * ↑(v)
-        let vb : real[v] := select(kr < K && j0 + ↑(v - 1) < J && (↑(a1) == 1 || J % ↑(v) == 0),
+        let vb : real[v] := select(↑(e1) == 1 || (kr < K && j0 + ↑(v - 1) < J && (↑(a1) == 1 || J % ↑(v) == 0)),
           vload(B, ↑(v), bat * (K * (J / ↑(v))) + kr * (J / ↑(v)) + j0 / ↑(v)),
           vec% c in [0:v] => select(↑(a1) == 0 && kr < K && j0 + c < J,
             B[bat * (K * J) + kr * J + (j0 + c)], 0.0))
@@ -140,6 +157,18 @@ def rrow (wy wx gm v GY gyn gxn g lid m : Nat) : Nat :=
 /-- The column of the output of the entry `n` of the work item. -/
 def rcol (wx gn v gxn g lid n : Nat) : Nat :=
   gx gxn g * (wx * (gn * v)) + regCol wx v (wtx wx lid) n
+
+/-- **The launch numbers for which the exact loads of `gemmRegB … (ex := true)` read the matrices**: `K` is a
+multiple of the depth `kv v` of a tile and `J` of `v`, and every tile of every group is inside its matrices: the
+`GY` rows of groups of a batch element and the `gxn` columns of groups end inside its `I x J` (so `I = GY bm` and
+`J = gxn bn` when the grid covers the product). -/
+def ExactOK (wy wx gm gn kv v I J K GY gxn : Nat) : Prop :=
+  K % (kv * v) = 0 ∧ J % v = 0 ∧ 0 < GY ∧ GY * (wy * (gm * v)) ≤ I ∧ 0 < gxn ∧ gxn * (wx * (gn * v)) ≤ J
+
+/-- `ExactOK` is decided by the numbers. -/
+instance instDecidableExactOK (wy wx gm gn kv v I J K GY gxn : Nat) :
+    Decidable (ExactOK wy wx gm gn kv v I J K GY gxn) := by
+  unfold ExactOK; exact inferInstance
 
 /-- The signature of `gemmRegB`: `I`, `J`, `K`, `GY`, `alpha`; `A` and `B`; `C`. -/
 abbrev regSig : Sig :=

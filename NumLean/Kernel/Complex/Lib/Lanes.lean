@@ -42,7 +42,8 @@ are.
 
 **The specifications, on pairs** (in every model): `Cx.tree` (the halving tree with `Cx.add`), `Cx.laneSumF`,
 `Cx.laneDotF`, `Cx.rowLane` (the lanes, which are `Cx.laneAdd` and `Cx.laneMulAdd` of what they read, by
-definition); `Cx.reduce2` (the two launches of a sum or a dot product); `Cx.part` (a part of a pair by its
+definition); `Cx.reduce2` (the two launches of a sum or a dot product), `Cx.reduceL` (one launch for one group,
+else `reduce2`); `Cx.part` (a part of a pair by its
 number).
 
 The theorems are listed in `Complex/Lib/LanesLemmas.lean` and proved in `Complex/Internal/Lanes.lean`.
@@ -87,6 +88,11 @@ lanes. -/
 def reduce2 (G : Nat) (lane : Nat → SmallTensor R h(2)) : SmallTensor R h(2) :=
   tree 8 (fun v => laneAdd (fun e => tree 8 (fun w => lane (e.toNat * 2 ^ 8 + w)) 8 0)
     (G : Int) ((2 ^ 8 : Nat) : Int) (v : Int)) 8 0
+
+/-- **The launches of a reduction, on pairs**: for one group (`G = 1`) the one launch, the tree over its `2 ^ 8`
+lanes; else the two launches (`reduce2`). -/
+def reduceL (G : Nat) (lane : Nat → SmallTensor R h(2)) : SmallTensor R h(2) :=
+  if G = 1 then tree 8 lane 8 0 else reduce2 G lane
 
 /-- The sum of the lane `p` of the entries at the positions `F e` of `x`, for the row-major positions
 `e = p, p + P, …` below `n`: added in this order, from `0`. -/

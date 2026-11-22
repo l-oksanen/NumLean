@@ -11,7 +11,8 @@ Store kernels whose first input buffer is the output (`StoreKernel.runInPlace`):
 entry of the output from the entry it holds.
 
 * `scalS`: `y[yo + i ys] := a * y[yo + i ys]`;
-* `gerS`: `A := alpha x yᵀ + A`, one work item per entry, `A` with an offset and two strides.
+* `gerS`: `A := alpha x yᵀ + A`, one work item per entry of a launch over the two axes of the matrix (its
+  indices are the work item's own: nothing is divided), `A` with an offset and two strides.
 
 The launches are independent when the layout of the destination is injective on the work items, and may store
 into the buffer they read (`StoreKernel.InPlace`): a work item reads the output only at its own destination. The
@@ -43,24 +44,23 @@ def Update.fmaSum {R : Type} [ROps R] (f g : Nat → R) : Nat → R
   | 0 => 0
   | n + 1 => ROps.fma (f n) (g n) (Update.fmaSum f g n)
 
-/-- The destination of the work item `g = i J + j` of `gerS`: `ao + i ar + j ac`. -/
-def Update.gerDest (J ao ar ac : Int) (g : Nat) : Int := ao + (g : Int).tdiv J * ar + (g : Int).tmod J * ac
+/-- The destination of the work item `g = i J + j` of `gerS` on a launch over `I x J`: `ao + i ar + j ac`. -/
+def Update.gerDest (J : Nat) (ao ar ac : Int) (g : Nat) : Int :=
+  ao + ((g / J : Nat) : Int) * ar + ((g % J : Nat) : Int) * ac
 
 /-- **The rank-one update in place**: `A[ao + i ar + j ac] := (alpha * x[xo + i xs]) * y[yo + j ys] +
-A[ao + i ar + j ac]`, fused, for the work items `gid = i J + j` (`J` is the number of columns). Buffers: `A`,
-`x`, `y`. -/
+A[ao + i ar + j ac]`, fused, for the work item `(i, j)` of a launch over the two axes `I x J` (`Expr.gaxis 2 0`,
+`Expr.gaxis 2 1`: on a device the indices of the work item, nothing is divided). Buffers: `A`, `x`, `y`. -/
 def gerS : StoreKernel where
-  sig := { params := [.real, .int, .int, .int, .int, .int, .int, .int, .int], bufs := [.real, .real, .real] }
+  sig := { params := [.real, .int, .int, .int, .int, .int, .int, .int], bufs := [.real, .real, .real] }
   count := .ret (.litInt 1)
-  -- the destination `ao + (gid / J) * ar + (gid % J) * ac`
-  dest := .ret (.ibin .add
-    (.ibin .add (.param (.there (.there (.there (.there (.there (.there (.there (.there .here)))))))))
-      (.ibin .mul (.ibin .div .gid (.param (.there (.there (.there .here)))))
-        (.param (.there (.there (.there (.there (.there (.there (.there (.there (.there .here))))))))))))
-    (.ibin .mul (.ibin .mod .gid (.param (.there (.there (.there .here)))))
-      (.param (.there (.there (.there (.there (.there (.there (.there (.there (.there (.there .here)))))))))))))
-  val := (kernel% (slot loc : int) (alpha : real) (J xo xs yo ys ao ar ac : int) [A, x, y] =>
-    return fma(alpha * x[xo + (gid / J) * xs], y[yo + (gid % J) * ys], A[loc])).body
+  -- the destination `ao + i ar + j ac`
+  dest := .ret (.ibin .add (.ibin .add (.param (.there (.there (.there (.there (.there (.there (.there .here))))))))
+      (.ibin .mul (.gaxis 2 0) (.param (.there (.there (.there (.there (.there (.there (.there (.there .here)))))))))))
+    (.ibin .mul (.gaxis 2 1)
+      (.param (.there (.there (.there (.there (.there (.there (.there (.there (.there .here))))))))))))
+  val := (kernel% (slot loc : int) (alpha : real) (xo xs yo ys ao ar ac : int) [A, x, y] @[i < _I, j < _J] =>
+    return fma(alpha * x[xo + i * xs], y[yo + j * ys], A[loc])).body
 
 /-! ### The kernels, built once
 

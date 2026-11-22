@@ -127,6 +127,78 @@ theorem cupdN_inPlace (m : Nat) :
     refine List.mem_map.mpr ⟨_, (StoreKernel.Lemmas.mem_slotStores _ _ _ _ i s _).mpr ⟨k.val, k.isLt, rfl⟩, ?_⟩
     simp [Ty.outWidth, StoreKernel.destAt, Expr.eval, vctx, Env.get]
 
+/-! ### `cgerS` -/
+
+section Ger
+
+variable (alpha : SmallTensor R h(2)) (xo xs yo ys ao ar ac : Int) (A : BufView R .real) (x y : BufView R (.vec 2))
+  (I J : Nat)
+
+/-- A work item of `cgerS` has one slot. -/
+theorem cgerS_countAt (g : Nat) :
+    cgerS.countAt (R := R) (alpha, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ())))))))) (A, (x, (y, ())))
+      (Grid.ofDims [I, J]) g = 1 := rfl
+
+/-- The row and the column of the work item `g` of a launch over `I x J`: `g / J` and `g % J`. -/
+theorem axisIndex_two (g : Nat) :
+    axisIndex [I, J] g 2 0 = g / J ∧ axisIndex [I, J] g 2 1 = g % J := by
+  simp [axisIndex, axisStride]
+
+/-- The destination of the work item `g = i J + j` of `cgerS`: `ao + i ar + j ac`. -/
+theorem cgerS_destAt (g s : Nat) :
+    cgerS.destAt (R := R) (alpha, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ())))))))) (A, (x, (y, ())))
+      (Grid.ofDims [I, J]) g s = ao + ((g / J : Nat) : Int) * ar + ((g % J : Nat) : Int) * ac := by
+  simp only [cgerS, StoreKernel.destAt, sctx, Body.eval, Expr.eval, Env.get, IBin.eval, Grid.ofDims,
+    (axisIndex_two I J g).1, (axisIndex_two I J g).2]
+
+/-- **What a work item of `cgerS` stores**: the old entry at its destination plus `(alpha * x[row]) * y[column]`,
+the arithmetic on pairs. -/
+theorem cgerS_valAt (g s : Nat) :
+    cgerS.valAt (R := R) (alpha, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ())))))))) (A, (x, (y, ())))
+      (Grid.ofDims [I, J]) g s
+      = Cx.add (Cx.readPair A (ao + ((g / J : Nat) : Int) * ar + ((g % J : Nat) : Int) * ac))
+          (Cx.mul (Cx.mul alpha (x.read (xo + ((g / J : Nat) : Int) * xs))) (y.read (yo + ((g % J : Nat) : Int) * ys))) := by
+  have hd := cgerS_destAt alpha xo xs yo ys ao ar ac A x y I J g s
+  unfold StoreKernel.destAt at hd
+  unfold StoreKernel.valAt
+  rw [hd]
+  simp only [cgerS, Body.eval]
+  rw [Expr.Lemmas.eval_cadd, Expr.Lemmas.eval_cmul, Expr.Lemmas.eval_cmul, eval_loadv2]
+  simp only [Expr.eval, Env.get, IBin.eval, vctx, Env.pre, Bufs.get, Grid.ofDims,
+    (axisIndex_two I J g).1, (axisIndex_two I J g).2]
+
+/-- **`cgerS` is independent** when different work items of `I x J` have different destinations. -/
+theorem cgerS_independent (m : Nat) (hinj : ∀ g g' : Nat, g < I * J → g' < I * J →
+      ao + ((g / J : Nat) : Int) * ar + ((g % J : Nat) : Int) * ac
+        = ao + ((g' / J : Nat) : Int) * ar + ((g' % J : Nat) : Int) * ac → g = g') :
+    cgerS.Independent (R := R) (alpha, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ())))))))) (A, (x, (y, ())))
+      (Grid.ofDims [I, J]) m := by
+  refine StoreKernel.Lemmas.independent_of_injW _ _ _ _ m fun i s i' s' hi hs hi' hs' h => ?_
+  rw [cgerS_countAt] at hs hs'
+  rw [cgerS_destAt, cgerS_destAt] at h
+  have hn : (Grid.ofDims [I, J]).n = I * J := by simp [Grid.ofDims, axesSize]
+  rw [hn] at hi hi'
+  exact ⟨hinj i i' hi hi' h, by omega⟩
+
+/-- **`cgerS` may store into the buffer `A` it reads**: a work item loads `A` only at the two scalars of its own
+destination. -/
+theorem cgerS_inPlace (m : Nat) :
+    cgerS.InPlace (R := R) (alpha, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ())))))))) (A, (x, (y, ())))
+      (Grid.ofDims [I, J]) m 0 := by
+  intro i _
+  refine ⟨trivial, trivial, fun s _ => ⟨⟨⟨trivial, trivial, trivial⟩, trivial, trivial⟩, ?_⟩⟩
+  refine ⟨⟨trivial, fun k hk => ?_⟩, ⟨⟨trivial, trivial, trivial⟩, by simp [Var.idx]⟩,
+    ⟨⟨trivial, trivial, trivial⟩, by simp [Var.idx]⟩, ?_, ?_⟩
+  · intro c hc _ _
+    have : c = 0 := by omega
+    subst this
+    refine List.mem_map.mpr ⟨_, (StoreKernel.Lemmas.mem_slotStores _ _ _ _ i s _).mpr ⟨k.val, k.isLt, rfl⟩, ?_⟩
+    simp [Ty.outWidth, StoreKernel.destAt, Expr.eval, vctx, Env.get]
+  · exact Expr.Lemmas.loads_cmul _ _ _ _ _ trivial trivial
+  · exact Expr.Lemmas.loads_cadd _ _ _ _ _ trivial (Expr.Lemmas.loads_cmul _ _ _ _ _ trivial trivial)
+
+end Ger
+
 end Cx.Internal
 
 end NumLean.KernelLang

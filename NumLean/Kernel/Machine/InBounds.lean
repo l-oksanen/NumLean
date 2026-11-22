@@ -590,7 +590,9 @@ def exprSV (cx : Cx) {Γ : List Ty} (ρ : AEnv) : {τ : Ty} → Expr S Γ τ →
   | _, .or a b, F, s =>
     let ra := exprSV cx ρ a F s
     let rb := exprSV cx ρ b (cx.guard ra.1.ff F) ra.2
-    (.bool [] (ra.1.ff ++ rb.1.ff), rb.2)
+    -- a first side that its literals decide to be `false` (a disabled alternative, `↑(0) == 1 || c`): the
+    -- disjunction is true exactly when its second side is
+    (.bool (if a.constBool? = some false then rb.1.tt else []) (ra.1.ff ++ rb.1.ff), rb.2)
   | .int, .select k a b, F, s =>
     let rk := exprSV cx ρ k F s
     let ra := exprSV cx ρ a (cx.guard rk.1.tt F) rk.2

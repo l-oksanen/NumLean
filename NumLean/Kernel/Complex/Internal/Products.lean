@@ -355,6 +355,219 @@ theorem cgerR_eq_tensorGer [ComplexPairArith R K] [TensorRingOps Ks K] [LawfulTe
   refine Tensor.Lemmas.toVector_injective ?_
   rw [toVector_cgerR, LawfulTensorRingOps.toVector_tensorGer]
 
+/-! ### A work item per entry of a matrix -/
+
+/-- **The scalars of the entry of `cgerFlatMat` at the position of the index `(i, j)`**: the old entry plus
+`(alpha * x[xmap i]) * y[ymap j]`, on pairs. -/
+theorem getElem_cgerFlatMat_dest {I J an xn yn : Nat} (alpha : SmallTensor R h(2))
+    (x : Tensor (SmallTensor R h(2)) (Fin xn)) (xmap : Layout (.leaf I) h(xn))
+    (y : Tensor (SmallTensor R h(2)) (Fin yn)) (ymap : Layout (.leaf J) h(yn)) (A : Tensor R (Fin (an * 2)))
+    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) (i j : Nat) (hi : i < I) (hj : j < J)
+    (d : Fin an) (hd : (amap.eval (.prod (.leaf i) (.leaf j))).toScalar = d.val) (c : Fin 2) :
+    (cgerFlatMat alpha x xmap y ymap A amap ha)[(⟨2 * d.val + c.val, by have := d.isLt; omega⟩ : Fin (an * 2))]
+      = SmallTensor.getFlat (s := h(2))
+          (Cx.add (Cx.mk A[(⟨2 * d.val, by have := d.isLt; omega⟩ : Fin (an * 2))]
+              A[(⟨2 * d.val + 1, by have := d.isLt; omega⟩ : Fin (an * 2))])
+            (Cx.mul (Cx.mul alpha x[(⟨(xmap.eval (.leaf i)).toScalar,
+                FinHTupleMap.Lemmas.eval_toScalar_lt xmap _ (by exact hi)⟩ : Fin xn)])
+              y[(⟨(ymap.eval (.leaf j)).toScalar,
+                FinHTupleMap.Lemmas.eval_toScalar_lt ymap _ (by exact hj)⟩ : Fin yn)])) c := by
+  have hg : i * J + j < I * J := by
+    have : (i + 1) * J ≤ I * J := Nat.mul_le_mul_right J hi
+    rw [Nat.add_mul, Nat.one_mul] at this
+    omega
+  have hq : (i * J + j) / J = i := by
+    rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hj, Nat.zero_add]
+  have hr : (i * J + j) % J = j := by rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hj]
+  have hpos : Layout.offZ amap + (i : Int) * Layout.rowStride amap + (j : Int) * Layout.colStride amap
+      = ((d.val : Nat) : Int) := by
+    rw [← Layout.Lemmas.pos_mat]
+    exact congrArg (fun k : Nat => (k : Int)) hd
+  have hx : (AnyBuf.ofTensorArr x).view.read (Layout.offZ xmap + (i : Int) * Layout.leafStride xmap)
+      = x[(⟨(xmap.eval (.leaf i)).toScalar, FinHTupleMap.Lemmas.eval_toScalar_lt xmap _ (by exact hi)⟩ : Fin xn)] := by
+    rw [← Layout.Lemmas.pos_vec]
+    exact read_ofTensorArr x ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt xmap _ (by exact hi)⟩
+  have hy : (AnyBuf.ofTensorArr y).view.read (Layout.offZ ymap + (j : Int) * Layout.leafStride ymap)
+      = y[(⟨(ymap.eval (.leaf j)).toScalar, FinHTupleMap.Lemmas.eval_toScalar_lt ymap _ (by exact hj)⟩ : Fin yn)] := by
+    rw [← Layout.Lemmas.pos_vec]
+    exact read_ofTensorArr y ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt ymap _ (by exact hj)⟩
+  have hd' := Cx.Lemmas.cgerS_destAt alpha (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap)
+    (Layout.leafStride ymap) (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
+    (AnyBuf.ofTensor A).view (AnyBuf.ofTensorArr x).view (AnyBuf.ofTensorArr y).view I J (i * J + j) 0
+  have hv := Cx.Lemmas.cgerS_valAt alpha (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap)
+    (Layout.leafStride ymap) (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
+    (AnyBuf.ofTensor A).view (AnyBuf.ofTensorArr x).view (AnyBuf.ofTensorArr y).view I J (i * J + j) 0
+  rw [hq, hr, hpos] at hd' hv
+  rw [hx, hy, readPair_ofTensor] at hv
+  unfold cgerFlatMat
+  refine (StoreKernel.Lemmas.getElem_runInPlace cgerS _
+    (AnyBuf.ofTensor A, (AnyBuf.ofTensorArr x, (AnyBuf.ofTensorArr y, ()))) (Grid.ofDims [I, J]) .here _ _
+    ⟨2 * d.val + c.val, show 2 * d.val + c.val < an * 2 by have := d.isLt; have := c.isLt; omega⟩).trans ?_
+  have hn : (Grid.ofDims [I, J]).n = I * J := by simp [Grid.ofDims, axesSize]
+  have hin : Stores.InB (an * 2) (((Ty.vec 2).outWidth : Int) *
+      cgerS.destAt (alpha, (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
+        (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ()))))))))
+        ((AnyBuf.ofTensor A).view, ((AnyBuf.ofTensorArr x).view, ((AnyBuf.ofTensorArr y).view, ())))
+        (Grid.ofDims [I, J]) (i * J + j) 0 + (c.val : Int)) := by
+    rw [hd']
+    have := d.isLt
+    have := c.isLt
+    constructor <;> simp [Ty.outWidth] <;> omega
+  have key := StoreKernel.Lemmas.evalSeq_destW cgerS
+    (alpha, (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
+      (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ()))))))))
+    ((AnyBuf.ofTensor A).view, ((AnyBuf.ofTensorArr x).view, ((AnyBuf.ofTensorArr y).view, ())))
+    (Grid.ofDims [I, J]) (an * 2)
+    (Cx.Lemmas.cgerS_independent _ _ _ _ _ _ _ _ _ _ _ I J (an * 2) (Lemmas.cgerS_dest_inj amap ha))
+    (initFn A) (i := i * J + j) (s := 0) (c := c.val) (by rw [hn]; exact hg) Nat.one_pos c.isLt hin
+  have e : ((((Ty.vec 2).outWidth : Int) *
+      cgerS.destAt (alpha, (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
+        (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ()))))))))
+        ((AnyBuf.ofTensor A).view, ((AnyBuf.ofTensorArr x).view, ((AnyBuf.ofTensorArr y).view, ())))
+        (Grid.ofDims [I, J]) (i * J + j) 0 + (c.val : Int)).toNat) = 2 * d.val + c.val := by
+    rw [hd']
+    simp [Ty.outWidth]
+    omega
+  rw [e, hv] at key
+  refine key.trans ?_
+  simp [Ty.scalar, c.isLt]
+
+/-- **A scalar of `cgerFlatMat` outside the layout of `A` is the scalar of `A`.** -/
+theorem getElem_cgerFlatMat_other {I J an xn yn : Nat} (alpha : SmallTensor R h(2))
+    (x : Tensor (SmallTensor R h(2)) (Fin xn)) (xmap : Layout (.leaf I) h(xn))
+    (y : Tensor (SmallTensor R h(2)) (Fin yn)) (ymap : Layout (.leaf J) h(yn)) (A : Tensor R (Fin (an * 2)))
+    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) (d : Fin an)
+    (hno : ∀ t : FinHTuple (.prod (.leaf I) (.leaf J)), (amap.eval t.val).toScalar ≠ d.val) (c : Fin 2) :
+    (cgerFlatMat alpha x xmap y ymap A amap ha)[(⟨2 * d.val + c.val, by have := d.isLt; omega⟩ : Fin (an * 2))]
+      = A[(⟨2 * d.val + c.val, by have := d.isLt; omega⟩ : Fin (an * 2))] := by
+  unfold cgerFlatMat
+  refine (StoreKernel.Lemmas.getElem_runInPlace cgerS _
+    (AnyBuf.ofTensor A, (AnyBuf.ofTensorArr x, (AnyBuf.ofTensorArr y, ()))) (Grid.ofDims [I, J]) .here _ _
+    ⟨2 * d.val + c.val, show 2 * d.val + c.val < an * 2 by have := d.isLt; have := c.isLt; omega⟩).trans ?_
+  refine (StoreKernel.Lemmas.evalSeq_untouchedW cgerS
+    (alpha, (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
+      (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ()))))))))
+    ((AnyBuf.ofTensor A).view, ((AnyBuf.ofTensorArr x).view, ((AnyBuf.ofTensorArr y).view, ())))
+    (Grid.ofDims [I, J]) (an * 2) (initFn A) (2 * d.val + c.val) fun g s c' hg _ hc' => ?_).trans
+      (KernelLang.Lemmas.initFn_fin A ⟨2 * d.val + c.val, by have := d.isLt; have := c.isLt; omega⟩)
+  have hg' : g < I * J := by simpa [Grid.ofDims, axesSize] using hg
+  have hJ : 0 < J := Nat.pos_of_ne_zero fun h => by simp [h] at hg'
+  have hq : g / J < I := Nat.div_lt_of_lt_mul (by rwa [Nat.mul_comm])
+  rw [Cx.Lemmas.cgerS_destAt, ← Layout.Lemmas.pos_mat]
+  intro he
+  have hc : c.val < 2 := c.isLt
+  have hc'' : c' < 2 := hc'
+  refine hno ⟨.prod (.leaf (g / J)) (.leaf (g % J)), ⟨hq, Nat.mod_lt g hJ⟩⟩ ?_
+  generalize (amap.eval (.prod (.leaf (g / J)) (.leaf (g % J)))).toScalar = D at he ⊢
+  simp [Ty.outWidth] at he
+  omega
+
+open Classical in
+/-- **Every entry of `cgerByEntryMat`, on pairs**: inside the range of the layout of `A`, the complex scalar of
+`A[idx] + (alpha * x[xmap i]) * y[ymap j]` on pairs for the index `(i, j)` that goes to `idx`; outside it `A[idx]`.
+In every model. -/
+theorem getElem_cgerByEntryMat {I J an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn))
+    (xmap : Layout (.leaf I) h(xn)) (y : Tensor K (Fin yn)) (ymap : Layout (.leaf J) h(yn)) (A : Tensor K (Fin an))
+    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) (idx : Nat) (hidx : idx < an) :
+    (cgerByEntryMat alpha x xmap y ymap A amap ha)[idx]
+    =
+    if h : idx ∈ amap.rangeNat then
+      Cx.ofPair (Cx.add (Cx.toPair A[idx])
+        (Cx.mul (Cx.mul (Cx.toPair alpha)
+          (Cx.toPair (x.atLayout xmap (FinHTuple.prodEquiv (.leaf I) (.leaf J) (amap.rangeNatInv idx h)).1)))
+          (Cx.toPair (y.atLayout ymap (FinHTuple.prodEquiv (.leaf I) (.leaf J) (amap.rangeNatInv idx h)).2))))
+    else
+      A[idx] := by
+  rw [← Tensor.Lemmas.getElem_fin_eq_getElem_nat _ ⟨idx, hidx⟩]
+  unfold cgerByEntryMat
+  rw [Cx.Lemmas.getElem_ofFlatPairs]
+  split
+  · rename_i hi
+    have hspec : (amap.eval (amap.rangeNatInv idx hi).val).toScalar = idx := Classical.choose_spec hi
+    have ht : amap.rangeNatInv idx hi
+        = (FinHTuple.prodEquiv (.leaf I) (.leaf J) (amap.rangeNatInv idx hi)).1.prod
+            (FinHTuple.prodEquiv (.leaf I) (.leaf J) (amap.rangeNatInv idx hi)).2 :=
+      ((FinHTuple.prodEquiv (.leaf I) (.leaf J)).symm_apply_apply _).symm
+    rw [ht] at hspec
+    generalize FinHTuple.prodEquiv (.leaf I) (.leaf J) (amap.rangeNatInv idx hi) = p at hspec ⊢
+    obtain ⟨⟨vi, hvi⟩, ⟨vj, hvj⟩⟩ := p
+    cases vi with | leaf i =>
+    cases vj with | leaf j =>
+    have h0 := getElem_cgerFlatMat_dest (Cx.toPair alpha) (Cx.toPairs (R := R) x) xmap (Cx.toPairs (R := R) y) ymap
+      (Cx.flatPairs (R := R) A) amap ha i j hvi hvj ⟨idx, hidx⟩ hspec ⟨0, by decide⟩
+    have h1 := getElem_cgerFlatMat_dest (Cx.toPair alpha) (Cx.toPairs (R := R) x) xmap (Cx.toPairs (R := R) y) ymap
+      (Cx.flatPairs (R := R) A) amap ha i j hvi hvj ⟨idx, hidx⟩ hspec ⟨1, by decide⟩
+    rw [Cx.Lemmas.flatPairs_pair] at h0 h1
+    congr 1
+    refine Cx.Lemmas.ext ((Cx.Lemmas.re_mk _ _).trans (h0.trans ?_)) ((Cx.Lemmas.im_mk _ _).trans (h1.trans ?_))
+    · rw [Cx.Lemmas.getElem_toPairs, Cx.Lemmas.getElem_toPairs, Tensor.Lemmas.getElem_fin_eq_getElem_nat A]
+      rfl
+    · rw [Cx.Lemmas.getElem_toPairs, Cx.Lemmas.getElem_toPairs, Tensor.Lemmas.getElem_fin_eq_getElem_nat A]
+      rfl
+  · rename_i hi
+    have h0 := getElem_cgerFlatMat_other (Cx.toPair alpha) (Cx.toPairs (R := R) x) xmap (Cx.toPairs (R := R) y) ymap
+      (Cx.flatPairs (R := R) A) amap ha ⟨idx, hidx⟩ (fun t he => hi ⟨t, he⟩) ⟨0, by decide⟩
+    have h1 := getElem_cgerFlatMat_other (Cx.toPair alpha) (Cx.toPairs (R := R) x) xmap (Cx.toPairs (R := R) y) ymap
+      (Cx.flatPairs (R := R) A) amap ha ⟨idx, hidx⟩ (fun t he => hi ⟨t, he⟩) ⟨1, by decide⟩
+    have e : Cx.mk
+        (cgerFlatMat (Cx.toPair alpha) (Cx.toPairs (R := R) x) xmap (Cx.toPairs (R := R) y) ymap
+          (Cx.flatPairs (R := R) A) amap ha)[(⟨2 * idx, by omega⟩ : Fin (an * 2))]
+        (cgerFlatMat (Cx.toPair alpha) (Cx.toPairs (R := R) x) xmap (Cx.toPairs (R := R) y) ymap
+          (Cx.flatPairs (R := R) A) amap ha)[(⟨2 * idx + 1, by omega⟩ : Fin (an * 2))]
+        = Cx.toPair A[(⟨idx, hidx⟩ : Fin an)] := by
+      rw [← Cx.Lemmas.flatPairs_pair (R := R) A ⟨idx, hidx⟩]
+      exact congrArg₂ Cx.mk h0 h1
+    rw [e, Cx.Lemmas.ofPair_toPair, Tensor.Lemmas.getElem_fin_eq_getElem_nat A]
+
+open Classical in
+/-- **Every entry of `cgerR`, on pairs**: the form of `getElem_cgerByEntryMat`, in every model. -/
+theorem getElem_cgerR_pairs {an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn))
+    (xmap : Layout rows h(xn)) (y : Tensor K (Fin yn)) (ymap : Layout cols h(yn)) (A : Tensor K (Fin an))
+    (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) (idx : Nat) (hidx : idx < an) :
+    (cgerR alpha x xmap y ymap A amap ha)[idx]
+    =
+    if h : idx ∈ amap.rangeNat then
+      Cx.ofPair (Cx.add (Cx.toPair A[idx])
+        (Cx.mul (Cx.mul (Cx.toPair alpha)
+          (Cx.toPair (x.atLayout xmap (FinHTuple.prodEquiv rows cols (amap.rangeNatInv idx h)).1)))
+          (Cx.toPair (y.atLayout ymap (FinHTuple.prodEquiv rows cols (amap.rangeNatInv idx h)).2))))
+    else
+      A[idx] := by
+  unfold cgerR
+  rw [getElem_cupdRow _ rfl]
+  split
+  · rename_i h
+    simp only [Cx.Op.eval]
+    generalize amap.rangeNatInv idx h = t
+    obtain ⟨⟨ti, tj⟩, rfl⟩ : ∃ p : FinHTuple rows × FinHTuple cols, t = p.1.prod p.2 :=
+      ⟨FinHTuple.prodEquiv _ _ t, ((FinHTuple.prodEquiv _ _).symm_apply_apply t).symm⟩
+    have h1 : FinHTuple.prodEquiv rows cols (ti.prod tj) = (ti, tj) :=
+      (FinHTuple.prodEquiv rows cols).apply_symm_apply (ti, tj)
+    rw [h1, Cx.Internal.getElem_outer, toFin_prod_div, toFin_prod_mod, Cx.Internal.read_gather,
+      Cx.Internal.read_gather, atLayout_toPairs, atLayout_toPairs]
+  · rfl
+
+/-- **The launch over the entries is `cgerR`** for a matrix: the same entries, in every model. -/
+theorem cgerByEntryMat_eq {I J an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn))
+    (xmap : Layout (.leaf I) h(xn)) (y : Tensor K (Fin yn)) (ymap : Layout (.leaf J) h(yn)) (A : Tensor K (Fin an))
+    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) :
+    cgerByEntryMat alpha x xmap y ymap A amap ha = cgerR alpha x xmap y ymap A amap ha := by
+  refine Tensor.Lemmas.ext fun j => ?_
+  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_fin_eq_getElem_nat, getElem_cgerByEntryMat,
+    getElem_cgerR_pairs]
+
+/-- **`cgerByEntry` is `cgerR`**: for a matrix the one launch over the entries stores what the gathers, the outer
+product and the update store, entry by entry, in every model; for other shapes it is `cgerR` by definition. So
+every theorem about `cgerR` holds for `cgerByEntry`. -/
+theorem cgerByEntry_eq {an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn))
+    (y : Tensor K (Fin yn)) (ymap : Layout cols h(yn)) (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
+    (ha : amap.Injective) :
+    cgerByEntry alpha x xmap y ymap A amap ha = cgerR alpha x xmap y ymap A amap ha := by
+  unfold cgerByEntry
+  split
+  · exact cgerByEntryMat_eq alpha x _ y _ A _ _
+  · rfl
+
 end Ger
 
 section Gemv

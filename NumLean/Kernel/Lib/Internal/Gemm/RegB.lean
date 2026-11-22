@@ -26,7 +26,11 @@ stores of the tiles `Gemm.tileAStore`, `Gemm.tileBStore`, and the sums of a work
 * **`alpha`**: the last step stores `alpha * acc` (`regB_step3_writes`);
 * **the aligned loads** (`al = true`): a vector of a tile is one vector load when it is inside the
   matrix and zero otherwise (`tileB_val_al`); that is `padRead` when the number of columns is a multiple of `v`,
-  so every theorem from the loads up takes `hal : al = true → K % v = 0 ∧ J % v = 0`.
+  so every theorem from the loads up takes `hal : al = true → K % v = 0 ∧ J % v = 0`;
+* **the exact loads** (`ex = true`): a vector of a tile is one vector load (`tileB_val_ex`), which is `padRead`
+  when the vector is inside the matrix: every theorem from the loads up takes
+  `hex : ex = true → ExactOK …`, and the step that loads a tile also the bound `(t + 1) bk ≤ K` of its tile, which
+  the `K / bk` tiles give (`regB_tile_full`; `regB_tile_lt`, `regB_tiles_cover` count the tiles with `regPad`).
 
 `Gemm.Internal.evalGroup_regB`: **what a group stores**: for every work item and entry inside the product of its
 batch element, `alpha * Gemm.entry (batA …) (batB …) J K rrow rcol K` at `gyb (I J) + rrow J + rcol`.
@@ -175,16 +179,30 @@ theorem Internal.tileB_val_al (X : BufView R .real) (v : Nat) (hv : 0 < v) (b ro
     intro h
     exact hc ⟨h.1, hiff.mpr h.2⟩
 
+/-- **The value of a component of a tile vector, exact loads**: when the vector is inside the matrix of the batch
+element `b` (`row < lim`, `n0 + v ≤ N`, `N` and `n0` multiples of `v`), the vector load is the element of that
+matrix. -/
+theorem Internal.tileB_val_ex (X : BufView R .real) (v : Nat) (hv : 0 < v) (b row lim N n0 : Nat) (hn0 : v ∣ n0)
+    (hN : N % v = 0) (hrow : row < lim) (hn : n0 + v ≤ N) (c : Fin v) :
+    (SmallTensor.ofFlat (s := h(v)) fun k : Fin (h(v) : Shape _).numel =>
+          X.read (((v * (b * (lim * (N / v)) + row * (N / v) + n0 / v) + k.val : Nat)) : Int))[c.val]'c.isLt
+      = padRead (drop X (b * (lim * N))) lim N row (n0 + c.val) := by
+  have h := Internal.tileB_val_al X v hv b row lim N n0 hn0 hN c
+  have hc : row < lim ∧ n0 + (v - 1) < N := ⟨hrow, by omega⟩
+  simp only [hc, and_self, ↓reduceIte] at h
+  exact h
+
 /-- **The stores of the step that loads the tiles**, for the whole group: one per component of every vector of
 the two tiles, of the value `padRead` of the matrices of the batch element of the group (with `al = true` when `K`
 and `J` are multiples of `v`). -/
-theorem Internal.regB_step1_mem (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (I J K GY : Nat) (alpha : R)
+theorem Internal.regB_step1_mem (wy wx gm gn kv v : Nat) (al ex : Bool) (hv : 0 < v) (I J K GY : Nat) (alpha : R)
     (gyn gxn g t : Nat) (hal : al = true → K % v = 0 ∧ J % v = 0)
+    (hin : ex = true → ExactOK wy wx gm gn kv v I J K GY gxn ∧ (t + 1) * (kv * v) ≤ K)
     (A B : BufView R .real) (sh : Bufs R [Ty.real, Ty.real]) (pv : Vector (Env R (RegPriv gm gn v)) (wy * wx))
     (hpv : ∀ (lid : Nat) (h : lid < wy * wx), ∃ acc, pv[lid] = regLocals wy wx gm gn v GY gyn gxn g lid acc)
     (w : Write R ([Ty.real, Ty.real] ++ [Ty.real])) :
     (w ∈ (List.finRange (wy * wx)).flatMap fun lid =>
-        (gemmRegB.step1 wy wx gm gn kv v al).writes (regCtx I J K GY alpha gyn gxn g A B t sh lid.val) pv[lid]) ↔
+        (gemmRegB.step1 wy wx gm gn kv v al ex).writes (regCtx I J K GY alpha gyn gxn g A B t sh lid.val) pv[lid]) ↔
       (∃ (e : Nat) (_ : e < wy * (gm * v) * kv) (_ : 0 < wy * wx) (c : Fin v),
           w = tileAStore wy gm kv v GY I K gyn gxn g A t e c.val) ∨
       (∃ (e : Nat) (_ : e < kv * v * (wx * gn)) (_ : 0 < wy * wx) (c : Fin v),
@@ -207,28 +225,53 @@ theorem Internal.regB_step1_mem (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v
     simp only [Fin.getElem_fin, hρ]
     unfold tileAStore
     congr 1
-    cases al
-    · simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt,
-        Expr.Lemmas.eval_ofFn1, Expr.Lemmas.eval_vecGet, Expr.loadN, Bufs.get, Bufs.append,
-        Bool.and_eq_true, Bool.cond_eq_ite, Bool.false_eq_true, ↓reduceIte]
-      have hv1 : ((v : Int) - 1) = ((v - 1 : Nat) : Int) := by omega
-      simp only [hv1, ← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add, Nat.cast_lt, beq_iff_eq,
-        Nat.cast_eq_zero, decide_eq_true_eq]
-      simp only [Nat.cast_zero, Int.reduceBEq, Bool.false_or, beq_iff_eq, Nat.cast_eq_zero, true_and]
-      refine (Internal.tileB_val A v hv (gyb GY gyn gxn g) _ I K (t * (kv * v) + e % kv * v)
-        ⟨t * kv + e % kv, by ring⟩ c).trans ?_
-      rw [Nat.add_assoc]
-      rfl
-    · simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt,
+    cases ex
+    · cases al
+      · simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt,
+          Expr.Lemmas.eval_ofFn1, Expr.Lemmas.eval_vecGet, Expr.loadN, Bufs.get, Bufs.append,
+          Bool.false_eq_true, ↓reduceIte, Nat.cast_zero, Int.reduceBEq, Bool.false_or,
+          Bool.and_eq_true, Bool.cond_eq_ite]
+        have hv1 : ((v : Int) - 1) = ((v - 1 : Nat) : Int) := by omega
+        simp only [hv1, ← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add, Nat.cast_lt, beq_iff_eq,
+          Nat.cast_eq_zero, decide_eq_true_eq]
+        simp only [true_and]
+        refine (Internal.tileB_val A v hv (gyb GY gyn gxn g) _ I K (t * (kv * v) + e % kv * v)
+          ⟨t * kv + e % kv, by ring⟩ c).trans ?_
+        rw [Nat.add_assoc]
+        rfl
+      · simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt,
+          Expr.Lemmas.eval_ofFn1, Expr.Lemmas.eval_vecGet, Expr.loadN, Bufs.get, Bufs.append,
+          Bool.false_eq_true, ↓reduceIte, Nat.cast_zero, Int.reduceBEq, Bool.false_or,
+          Bool.and_eq_true, Bool.cond_eq_ite]
+        have hv1 : ((v : Int) - 1) = ((v - 1 : Nat) : Int) := by omega
+        simp only [hv1, ← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add, Nat.cast_lt, beq_iff_eq,
+          Nat.cast_eq_zero, decide_eq_true_eq]
+        simp only [Nat.cast_one, Int.reduceBEq, Bool.true_or, and_true, one_ne_zero, false_and,
+          ↓reduceIte]
+        refine (Internal.tileB_val_al A v hv (gyb GY gyn gxn g) _ I K (t * (kv * v) + e % kv * v)
+          ⟨t * kv + e % kv, by ring⟩ (hal rfl).1 c).trans ?_
+        rw [Nat.add_assoc]
+        rfl
+    · obtain ⟨⟨hKb, _, hGY, hGI, _, _⟩, ht⟩ := hin rfl
+      simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt,
         Expr.Lemmas.eval_ofFn1, Expr.Lemmas.eval_vecGet, Expr.loadN, Bufs.get, Bufs.append,
         Bool.and_eq_true, Bool.cond_eq_ite, ↓reduceIte]
-      have hv1 : ((v : Int) - 1) = ((v - 1 : Nat) : Int) := by omega
-      simp only [hv1, ← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add, Nat.cast_lt, beq_iff_eq,
+      simp only [← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add, Nat.cast_lt, beq_iff_eq,
         Nat.cast_eq_zero, decide_eq_true_eq]
-      simp only [Nat.cast_one, Int.reduceBEq, Bool.true_or, and_true, one_ne_zero, false_and,
-        ↓reduceIte]
-      refine (Internal.tileB_val_al A v hv (gyb GY gyn gxn g) _ I K (t * (kv * v) + e % kv * v)
-        ⟨t * kv + e % kv, by ring⟩ (hal rfl).1 c).trans ?_
+      simp only [Nat.cast_one, Int.reduceBEq, Bool.true_or, ↓reduceIte]
+      have hKv : K % v = 0 := Nat.mod_eq_zero_of_dvd (Nat.dvd_trans (Dvd.intro_left kv rfl) (Nat.dvd_of_mod_eq_zero hKb))
+      have hekv : e % kv < kv := Nat.mod_lt _ (Nat.pos_of_ne_zero fun h0 => by simp [h0] at he)
+      have hgyr : gyr GY gyn gxn g < GY := Nat.mod_lt _ hGY
+      have her : e / kv < wy * (gm * v) := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact he)
+      refine (Internal.tileB_val_ex A v hv (gyb GY gyn gxn g) _ I K (t * (kv * v) + e % kv * v)
+        ⟨t * kv + e % kv, by ring⟩ hKv ?_ ?_ c).trans ?_
+      · calc gyr GY gyn gxn g * (wy * (gm * v)) + e / kv < (gyr GY gyn gxn g + 1) * (wy * (gm * v)) := by
+              rw [Nat.succ_mul]; omega
+          _ ≤ GY * (wy * (gm * v)) := Nat.mul_le_mul_right _ hgyr
+          _ ≤ I := hGI
+      · have : e % kv * v + v ≤ kv * v := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hekv
+        rw [Nat.succ_mul] at ht
+        omega
       rw [Nat.add_assoc]
       rfl
   · refine (Stmt.Lemmas.mem_writes_groupFor' (wy * wx) _
@@ -244,41 +287,67 @@ theorem Internal.regB_step1_mem (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v
     simp only [Fin.getElem_fin, hρ]
     unfold tileBStore
     congr 1
-    cases al
-    · simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt,
-        Expr.Lemmas.eval_ofFn1, Expr.Lemmas.eval_vecGet, Expr.loadN, Bufs.get, Bufs.append,
-        Bool.and_eq_true, Bool.cond_eq_ite, Bool.false_eq_true, ↓reduceIte]
-      have hv1 : ((v : Int) - 1) = ((v - 1 : Nat) : Int) := by omega
-      simp only [hv1, ← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add, Nat.cast_lt, beq_iff_eq,
-        Nat.cast_eq_zero, decide_eq_true_eq]
-      simp only [Nat.cast_zero, Int.reduceBEq, Bool.false_or, beq_iff_eq, Nat.cast_eq_zero, true_and]
-      refine (Internal.tileB_val B v hv (gyb GY gyn gxn g) _ K J (gx gxn g * (wx * (gn * v)) + e % (wx * gn) * v)
-        ⟨gx gxn g * (wx * gn) + e % (wx * gn), by ring⟩ c).trans ?_
-      rw [Nat.add_assoc]
-      rfl
-    · simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt,
+    cases ex
+    · cases al
+      · simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt,
+          Expr.Lemmas.eval_ofFn1, Expr.Lemmas.eval_vecGet, Expr.loadN, Bufs.get, Bufs.append,
+          Bool.false_eq_true, ↓reduceIte, Nat.cast_zero, Int.reduceBEq, Bool.false_or,
+          Bool.and_eq_true, Bool.cond_eq_ite]
+        have hv1 : ((v : Int) - 1) = ((v - 1 : Nat) : Int) := by omega
+        simp only [hv1, ← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add, Nat.cast_lt, beq_iff_eq,
+          Nat.cast_eq_zero, decide_eq_true_eq]
+        simp only [true_and]
+        refine (Internal.tileB_val B v hv (gyb GY gyn gxn g) _ K J (gx gxn g * (wx * (gn * v)) + e % (wx * gn) * v)
+          ⟨gx gxn g * (wx * gn) + e % (wx * gn), by ring⟩ c).trans ?_
+        rw [Nat.add_assoc]
+        rfl
+      · simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt,
+          Expr.Lemmas.eval_ofFn1, Expr.Lemmas.eval_vecGet, Expr.loadN, Bufs.get, Bufs.append,
+          Bool.false_eq_true, ↓reduceIte, Nat.cast_zero, Int.reduceBEq, Bool.false_or,
+          Bool.and_eq_true, Bool.cond_eq_ite]
+        have hv1 : ((v : Int) - 1) = ((v - 1 : Nat) : Int) := by omega
+        simp only [hv1, ← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add, Nat.cast_lt, beq_iff_eq,
+          Nat.cast_eq_zero, decide_eq_true_eq]
+        simp only [Nat.cast_one, Int.reduceBEq, Bool.true_or, and_true, one_ne_zero, false_and,
+          ↓reduceIte]
+        refine (Internal.tileB_val_al B v hv (gyb GY gyn gxn g) _ K J (gx gxn g * (wx * (gn * v)) + e % (wx * gn) * v)
+          ⟨gx gxn g * (wx * gn) + e % (wx * gn), by ring⟩ (hal rfl).2 c).trans ?_
+        rw [Nat.add_assoc]
+        rfl
+    · obtain ⟨⟨hKb, hJv, _, _, hgx, hgJ⟩, ht⟩ := hin rfl
+      simp only [regCtx, regLocals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt,
         Expr.Lemmas.eval_ofFn1, Expr.Lemmas.eval_vecGet, Expr.loadN, Bufs.get, Bufs.append,
         Bool.and_eq_true, Bool.cond_eq_ite, ↓reduceIte]
-      have hv1 : ((v : Int) - 1) = ((v - 1 : Nat) : Int) := by omega
-      simp only [hv1, ← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add, Nat.cast_lt, beq_iff_eq,
+      simp only [← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add, Nat.cast_lt, beq_iff_eq,
         Nat.cast_eq_zero, decide_eq_true_eq]
-      simp only [Nat.cast_one, Int.reduceBEq, Bool.true_or, and_true, one_ne_zero, false_and,
-        ↓reduceIte]
-      refine (Internal.tileB_val_al B v hv (gyb GY gyn gxn g) _ K J (gx gxn g * (wx * (gn * v)) + e % (wx * gn) * v)
-        ⟨gx gxn g * (wx * gn) + e % (wx * gn), by ring⟩ (hal rfl).2 c).trans ?_
+      simp only [Nat.cast_one, Int.reduceBEq, Bool.true_or, ↓reduceIte]
+      have hwg : 0 < wx * gn := Nat.pos_of_ne_zero fun h0 => by simp [h0] at he
+      have hem : e % (wx * gn) < wx * gn := Nat.mod_lt _ hwg
+      have hgxl : gx gxn g < gxn := by unfold gx; exact Nat.mod_lt _ hgx
+      have hek : e / (wx * gn) < kv * v := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact he)
+      refine (Internal.tileB_val_ex B v hv (gyb GY gyn gxn g) _ K J (gx gxn g * (wx * (gn * v)) + e % (wx * gn) * v)
+        ⟨gx gxn g * (wx * gn) + e % (wx * gn), by ring⟩ hJv ?_ ?_ c).trans ?_
+      · rw [Nat.succ_mul] at ht
+        omega
+      · have h1 : e % (wx * gn) * v + v ≤ wx * (gn * v) := by
+          rw [← Nat.succ_mul, show wx * (gn * v) = wx * gn * v by ring]; exact Nat.mul_le_mul_right _ hem
+        have h2 : (gx gxn g + 1) * (wx * (gn * v)) ≤ gxn * (wx * (gn * v)) := Nat.mul_le_mul_right _ hgxl
+        rw [Nat.succ_mul] at h2
+        omega
       rw [Nat.add_assoc]
       rfl
 
 /-- **The tile of `A` after the step that loads the tiles**: the slot `(k, r)` holds `A[row0 + r, t bk + k]`,
 zero outside `A`. -/
-theorem Internal.regB_tileA (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (hkv : 0 < kv) (I J K GY : Nat) (alpha : R) (gyn gxn g t : Nat)
+theorem Internal.regB_tileA (wy wx gm gn kv v : Nat) (al ex : Bool) (hv : 0 < v) (hkv : 0 < kv) (I J K GY : Nat) (alpha : R) (gyn gxn g t : Nat)
     (hal : al = true → K % v = 0 ∧ J % v = 0)
+    (hin : ex = true → ExactOK wy wx gm gn kv v I J K GY gxn ∧ (t + 1) * (kv * v) ≤ K)
     (A B : BufView R .real) (st : GroupState R [Ty.real, Ty.real] [Ty.real] (wy * wx) (RegPriv gm gn v))
     (hpv : ∀ (lid : Nat) (h : lid < wy * wx), ∃ acc, st.pv[lid] = regLocals wy wx gm gn v GY gyn gxn g lid acc)
     (hA : (Bufs.get (Var.here : Var [Ty.real, Ty.real] .real) st.sh).size = kv * v * (wy * (gm * v)))
     (k r : Nat) (hk : k < kv * v) (hr : r < wy * (gm * v)) (hL : 0 < wy * wx) :
     (Bufs.get (Var.here : Var [Ty.real, Ty.real] .real)
-        ((Prog.step (gemmRegB.step1 wy wx gm gn kv v al)).eval (wy * wx)
+        ((Prog.step (gemmRegB.step1 wy wx gm gn kv v al ex)).eval (wy * wx)
           [gyn, gxn] ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) (A, (B, ())) g
           ((t : Int), ()) st).sh).get (k * (wy * (gm * v)) + r)
       = padRead (batA GY I K gyn gxn g A) I K (gyr GY gyn gxn g * (wy * (gm * v)) + r) (t * (kv * v) + k) := by
@@ -286,7 +355,7 @@ theorem Internal.regB_tileA (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (h
   refine valueAt_of_forall _ _ _ _ ?hall ?hex _
   case hall =>
     intro w hw y hy
-    rcases (Internal.regB_step1_mem wy wx gm gn kv v al hv I J K GY alpha gyn gxn g t hal A B st.sh st.pv hpv w).mp hw with
+    rcases (Internal.regB_step1_mem wy wx gm gn kv v al ex hv I J K GY alpha gyn gxn g t hal hin A B st.sh st.pv hpv w).mp hw with
       ⟨e, he, _, c, rfl⟩ | ⟨e, he, _, c, rfl⟩
     · simp [Write.at?, Var.split, Var.castTo?, tileAStore] at hy
       obtain ⟨hidx, rfl⟩ := hy
@@ -298,7 +367,7 @@ theorem Internal.regB_tileA (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (h
     have hkv' : k / v < kv := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hk)
     have he : r * kv + k / v < wy * (gm * v) * kv := Internal.slot_lt hr hkv'
     refine ⟨tileAStore wy gm kv v GY I K gyn gxn g A t (r * kv + k / v) (k % v),
-      (Internal.regB_step1_mem wy wx gm gn kv v al hv I J K GY alpha gyn gxn g t hal A B st.sh st.pv hpv _).mpr
+      (Internal.regB_step1_mem wy wx gm gn kv v al ex hv I J K GY alpha gyn gxn g t hal hin A B st.sh st.pv hpv _).mpr
         (Or.inl ⟨_, he, hL, ⟨k % v, Nat.mod_lt _ hv⟩, rfl⟩), ?_⟩
     have hdiv : (r * kv + k / v) / kv = r := by
       rw [Nat.add_comm, Nat.add_mul_div_right _ _ hkv, Nat.div_eq_of_lt hkv', Nat.zero_add]
@@ -309,14 +378,15 @@ theorem Internal.regB_tileA (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (h
 
 /-- **The tile of `B` after the step that loads the tiles**: the slot `(kk, j)` holds `B[t bk + kk, col0 + j]`,
 zero outside `B`. -/
-theorem Internal.regB_tileB (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (I J K GY : Nat) (alpha : R) (gyn gxn g t : Nat)
+theorem Internal.regB_tileB (wy wx gm gn kv v : Nat) (al ex : Bool) (hv : 0 < v) (I J K GY : Nat) (alpha : R) (gyn gxn g t : Nat)
     (hal : al = true → K % v = 0 ∧ J % v = 0)
+    (hin : ex = true → ExactOK wy wx gm gn kv v I J K GY gxn ∧ (t + 1) * (kv * v) ≤ K)
     (A B : BufView R .real) (st : GroupState R [Ty.real, Ty.real] [Ty.real] (wy * wx) (RegPriv gm gn v))
     (hpv : ∀ (lid : Nat) (h : lid < wy * wx), ∃ acc, st.pv[lid] = regLocals wy wx gm gn v GY gyn gxn g lid acc)
     (hB : (Bufs.get (Var.there .here : Var [Ty.real, Ty.real] .real) st.sh).size = kv * v * (wx * (gn * v)))
     (kk j : Nat) (hk : kk < kv * v) (hj : j < wx * (gn * v)) (hL : 0 < wy * wx) :
     (Bufs.get (Var.there .here : Var [Ty.real, Ty.real] .real)
-        ((Prog.step (gemmRegB.step1 wy wx gm gn kv v al)).eval (wy * wx)
+        ((Prog.step (gemmRegB.step1 wy wx gm gn kv v al ex)).eval (wy * wx)
           [gyn, gxn] ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) (A, (B, ())) g
           ((t : Int), ()) st).sh).get (kk * (wx * (gn * v)) + j)
       = padRead (batB GY J K gyn gxn g B) K J (t * (kv * v) + kk) (gx gxn g * (wx * (gn * v)) + j) := by
@@ -331,7 +401,7 @@ theorem Internal.regB_tileB (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (I
   refine valueAt_of_forall _ _ _ _ ?hall ?hex _
   case hall =>
     intro w hw y hy
-    rcases (Internal.regB_step1_mem wy wx gm gn kv v al hv I J K GY alpha gyn gxn g t hal A B st.sh st.pv hpv w).mp hw with
+    rcases (Internal.regB_step1_mem wy wx gm gn kv v al ex hv I J K GY alpha gyn gxn g t hal hin A B st.sh st.pv hpv w).mp hw with
       ⟨e, he, _, c, rfl⟩ | ⟨e, he, _, c, rfl⟩
     · simp [Write.at?, Var.split, Var.castTo?, tileAStore] at hy
     · simp [Write.at?, Var.split, Var.castTo?, tileBStore] at hy
@@ -346,7 +416,7 @@ theorem Internal.regB_tileB (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (I
       rw [hediv, hemod, hc', hjv]
   case hex =>
     refine ⟨tileBStore wx gn kv v GY J K gyn gxn g B t (kk * (wx * gn) + j / v) (j % v),
-      (Internal.regB_step1_mem wy wx gm gn kv v al hv I J K GY alpha gyn gxn g t hal A B st.sh st.pv hpv _).mpr
+      (Internal.regB_step1_mem wy wx gm gn kv v al ex hv I J K GY alpha gyn gxn g t hal hin A B st.sh st.pv hpv _).mpr
         (Or.inr ⟨_, Internal.slot_lt hk hjq, hL, ⟨j % v, Nat.mod_lt _ hv⟩, rfl⟩), ?_⟩
     simp [Write.at?, Var.split, Var.castTo?, tileBStore]
     exact_mod_cast hslot
@@ -382,7 +452,7 @@ theorem Internal.regB_add_term (wy wx gm gn kv v : Nat) (hv : 0 < v) (I J K GY g
 
 /-- **The step that adds the terms of a tile of `k`**, for one work item: with the tiles in the shared arrays,
 the sums go from `min (t bk) K` terms to `min ((t + 1) bk) K`; the other locals do not change. -/
-theorem Internal.regB_step2_eval (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (I J K GY : Nat) (alpha : R) (gyn gxn g t : Nat)
+theorem Internal.regB_step2_eval (wy wx gm gn kv v : Nat) (al ex : Bool) (hv : 0 < v) (I J K GY : Nat) (alpha : R) (gyn gxn g t : Nat)
     (A B : BufView R .real) (sh : Bufs R [Ty.real, Ty.real])
     (hA : sh.1.size = kv * v * (wy * (gm * v))) (hB : sh.2.1.size = kv * v * (wx * (gn * v)))
     (hAs : ∀ (k r : Nat), k < kv * v → r < wy * (gm * v) →
@@ -391,7 +461,7 @@ theorem Internal.regB_step2_eval (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < 
       sh.2.1.get (k * (wx * (gn * v)) + j) = padRead (batB GY J K gyn gxn g B) K J (t * (kv * v) + k) (gx gxn g * (wx * (gn * v)) + j))
     (lid : Nat) (hlid : lid < wy * wx) (htK : t * (kv * v) < K) (acc : SmallTensor R h(gm * v, gn * v))
     (hacc : RegAcc wy wx gm gn v I J K GY A B gyn gxn g lid (min (t * (kv * v)) K) acc) :
-    ∃ acc', (gemmRegB.step2 wy wx gm gn kv v al).eval (regCtx I J K GY alpha gyn gxn g A B t sh lid)
+    ∃ acc', (gemmRegB.step2 wy wx gm gn kv v al ex).eval (regCtx I J K GY alpha gyn gxn g A B t sh lid)
           (regLocals wy wx gm gn v GY gyn gxn g lid acc) = regLocals wy wx gm gn v GY gyn gxn g lid acc' ∧
       RegAcc wy wx gm gn v I J K GY A B gyn gxn g lid (min ((t + 1) * (kv * v)) K) acc' := by
   rw [Nat.min_eq_left (Nat.le_of_lt htK)] at hacc
@@ -467,10 +537,10 @@ theorem Internal.regB_step2_eval (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < 
 
 /-- **The stores of the last step**, for one work item: every entry inside the product of its batch element, at
 its position in the output, `alpha` times its sum. -/
-theorem Internal.regB_step3_writes (wy wx gm gn kv v : Nat) (al : Bool) (I J K GY : Nat) (alpha : R)
+theorem Internal.regB_step3_writes (wy wx gm gn kv v : Nat) (al ex : Bool) (I J K GY : Nat) (alpha : R)
     (gyn gxn g : Nat) (A B : BufView R .real) (sh : Bufs R [Ty.real, Ty.real]) (lid : Nat) (acc : SmallTensor R h(gm * v, gn * v)) :
     Write.toOuts (S := regSig)
-        ((gemmRegB.step3 wy wx gm gn kv v al).writes
+        ((gemmRegB.step3 wy wx gm gn kv v al ex).writes
           (wctx [gyn, gxn] ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) (A, (B, ())) g () sh lid)
           (regLocals wy wx gm gn v GY gyn gxn g lid acc))
       = (List.finRange (gm * v)).flatMap fun (m : Fin (gm * v)) =>
@@ -502,30 +572,70 @@ theorem Internal.regB_step3_writes (wy wx gm gn kv v : Nat) (al : Bool) (I J K G
   split <;> simp [Var.split, Expr.Lemmas.eval_matGet, Expr.eval, Env.get]
 
 /-- The first step of `gemmRegB` stores nothing to the output. -/
-theorem Internal.regB_step0_noOut (wy wx gm gn kv v : Nat) (al : Bool) :
-    (Prog.step (S := regSig) (shared := [Ty.real, Ty.real]) (gemmRegB.step0 wy wx gm gn kv v al)).noOut = true := by
+theorem Internal.regB_step0_noOut (wy wx gm gn kv v : Nat) (al ex : Bool) :
+    (Prog.step (S := regSig) (shared := [Ty.real, Ty.real]) (gemmRegB.step0 wy wx gm gn kv v al ex)).noOut = true := by
   simp only [Prog.noOut]; unfold gemmRegB.step0; rfl
 /-- The step that loads the tiles stores nothing to the output. -/
-theorem Internal.regB_step1_noOut (wy wx gm gn kv v : Nat) (al : Bool) :
-    (Prog.step (S := regSig) (shared := [Ty.real, Ty.real]) (gemmRegB.step1 wy wx gm gn kv v al)).noOut = true := by
+theorem Internal.regB_step1_noOut (wy wx gm gn kv v : Nat) (al ex : Bool) :
+    (Prog.step (S := regSig) (shared := [Ty.real, Ty.real]) (gemmRegB.step1 wy wx gm gn kv v al ex)).noOut = true := by
   simp only [Prog.noOut]; unfold gemmRegB.step1; stmt_stores
 /-- The step that adds the terms of a tile stores nothing to the output. -/
-theorem Internal.regB_step2_noOut (wy wx gm gn kv v : Nat) (al : Bool) :
-    (Prog.step (S := regSig) (shared := [Ty.real, Ty.real]) (gemmRegB.step2 wy wx gm gn kv v al)).noOut = true := by
+theorem Internal.regB_step2_noOut (wy wx gm gn kv v : Nat) (al ex : Bool) :
+    (Prog.step (S := regSig) (shared := [Ty.real, Ty.real]) (gemmRegB.step2 wy wx gm gn kv v al ex)).noOut = true := by
   simp only [Prog.noOut]; unfold gemmRegB.step2
   stmt_stores
 /-- The step that loads the tiles assigns no private variable. -/
-theorem Internal.regB_step1_noAssign (wy wx gm gn kv v : Nat) (al : Bool) :
-    (gemmRegB.step1 wy wx gm gn kv v al).noAssign = true := by unfold gemmRegB.step1; stmt_noassign
+theorem Internal.regB_step1_noAssign (wy wx gm gn kv v : Nat) (al ex : Bool) :
+    (gemmRegB.step1 wy wx gm gn kv v al ex).noAssign = true := by unfold gemmRegB.step1; stmt_noassign
+
+/-! ### The number of tiles of `k` -/
+
+/-- The tiles of `k` counted with `regPad`: a tile starts below `K`. -/
+theorem Internal.regB_tile_lt {K b t : Nat} (ex : Bool) (hb : 0 < b)
+    (ht : (t : Int) < ((K : Int) + ((regPad ex b : Nat) : Int)).tdiv (b : Int)) : t * b < K := by
+  have hp : regPad ex b ≤ b - 1 := by unfold regPad; split <;> omega
+  have h2 : t < (K + regPad ex b) / b := by
+    rw [show ((K : Int) + ((regPad ex b : Nat) : Int)) = ((K + regPad ex b : Nat) : Int) by omega,
+      Int.tdiv_eq_ediv_of_nonneg (Int.natCast_nonneg _)] at ht
+    exact_mod_cast ht
+  have h3 : (t + 1) * b ≤ K + regPad ex b := (Nat.le_div_iff_mul_le hb).mp h2
+  rw [Nat.succ_mul] at h3
+  omega
+
+/-- With the exact loads every tile of `k` ends at `K` at the latest. -/
+theorem Internal.regB_tile_full {K b t : Nat} (hb : 0 < b)
+    (ht : (t : Int) < ((K : Int) + ((regPad true b : Nat) : Int)).tdiv (b : Int)) : (t + 1) * b ≤ K := by
+  have h2 : t < K / b := by
+    rw [show regPad true b = 0 from rfl, Nat.cast_zero, Int.add_zero,
+      Int.tdiv_eq_ediv_of_nonneg (Int.natCast_nonneg _)] at ht
+    exact_mod_cast ht
+  exact (Nat.le_div_iff_mul_le hb).mp h2
+
+/-- After all the tiles of `k` the folds have their `K` terms (with the exact loads `K` is a multiple of `b`). -/
+theorem Internal.regB_tiles_cover {K b : Nat} (ex : Bool) (hb : 0 < b) (hK : ex = true → K % b = 0) :
+    min ((((K : Int) + ((regPad ex b : Nat) : Int)).tdiv (b : Int) - 0).toNat * b) K = K := by
+  have hN : (((K : Int) + ((regPad ex b : Nat) : Int)).tdiv (b : Int) - 0).toNat = (K + regPad ex b) / b := by
+    rw [Int.sub_zero, show ((K : Int) + ((regPad ex b : Nat) : Int)) = ((K + regPad ex b : Nat) : Int) by omega,
+      Int.tdiv_eq_ediv_of_nonneg (Int.natCast_nonneg _), ← Int.natCast_ediv, Int.toNat_natCast]
+  rw [hN]
+  cases ex
+  · have h1 := Nat.div_add_mod (K + regPad false b) b
+    have h2 := Nat.mod_lt (K + regPad false b) hb
+    rw [Nat.mul_comm] at h1
+    simp only [regPad, Bool.false_eq_true, ↓reduceIte] at h1 h2 ⊢
+    omega
+  · simp only [regPad, ↓reduceIte, Nat.add_zero]
+    rw [Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero (hK rfl)), Nat.min_self]
 
 /-- **What a group of `gemmRegB` stores**: every entry of every work item whose output `(row, col)` is inside the
 product of its batch element `gyb` is stored, at `gyb (I J) + row * J + col`, as `alpha` times the fold of the `K`
 terms `A[row, k] * B[k, col]` of the matrices of that batch element in the order of `k` (`Gemm.entry` of `batA`,
 `batB`); nothing else is stored. In every model, for every shape of the work-group, of the entries of a work item,
 every vector width and every grid of groups; with `al = true` when `K` and `J` are multiples of `v`. -/
-theorem Internal.evalGroup_regB (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (hkv : 0 < kv) (I J K GY : Nat)
-    (alpha : R) (gyn gxn : Nat) (hal : al = true → K % v = 0 ∧ J % v = 0) (A B : BufView R .real) (g : Nat) :
-    (gemmRegB wy wx gm gn kv v al).evalGroup (R := R) ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ())))))
+theorem Internal.evalGroup_regB (wy wx gm gn kv v : Nat) (al ex : Bool) (hv : 0 < v) (hkv : 0 < kv) (I J K GY : Nat)
+    (alpha : R) (gyn gxn : Nat) (hal : al = true → K % v = 0 ∧ J % v = 0)
+    (hex : ex = true → ExactOK wy wx gm gn kv v I J K GY gxn) (A B : BufView R .real) (g : Nat) :
+    (gemmRegB wy wx gm gn kv v al ex).evalGroup (R := R) ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ())))))
         (A, (B, ())) [gyn, gxn] g
       = (List.finRange (wy * wx)).flatMap fun (lid : Fin (wy * wx)) =>
           (List.finRange (gm * v)).flatMap fun (m : Fin (gm * v)) =>
@@ -565,12 +675,15 @@ theorem Internal.evalGroup_regB (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v
   clear hst0
   generalize hstL : Prog.eval (R := R) _ _ _ _ _ (Prog.forRange _ _ _) _ _ = stL
   have hL : RegInv wy wx gm gn kv v I J K GY A B gyn gxn g
-      ((((K : Int) + ((kv * v : Nat) : Int) - 1).tdiv ((kv * v : Nat) : Int) - 0).toNat) stL := by
+      ((((K : Int) + ((regPad ex (kv * v) : Nat) : Int)).tdiv ((kv * v : Nat) : Int) - 0).toNat) stL := by
     subst hstL
     refine eval_forRange_inv (S := regSig) _ _ _ _ _ _ _ _ _ _ (RegInv wy wx gm gn kv v I J K GY A B gyn gxn g) h0 ?_
     intro t st' ht hinv
-    have htK : t * (kv * v) < K :=
-      Gemm.Internal.tile_lt hb (by simpa [Expr.eval, uctx, Env.get, Env.append, IBin.eval] using ht)
+    have ht' : (t : Int) < ((K : Int) + ((regPad ex (kv * v) : Nat) : Int)).tdiv ((kv * v : Nat) : Int) := by
+      simpa [Expr.eval, uctx, Env.get, Env.append, IBin.eval] using ht
+    have htK : t * (kv * v) < K := Internal.regB_tile_lt ex hb ht'
+    have hin : ex = true → ExactOK wy wx gm gn kv v I J K GY gxn ∧ (t + 1) * (kv * v) ≤ K := by
+      intro he; subst he; exact ⟨hex rfl, Internal.regB_tile_full hb ht'⟩
     simp only [eval_seq, eval_skip, Expr.eval, Int.zero_add]
     obtain ⟨hout, hA, hB, hpv⟩ := hinv
     have hpv' : ∀ (lid : Nat) (h : lid < wy * wx), ∃ acc, st'.pv[lid] = regLocals wy wx gm gn v GY gyn gxn g lid acc :=
@@ -585,20 +698,20 @@ theorem Internal.evalGroup_regB (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v
       have hLpos : 0 < wy * wx := Nat.lt_of_le_of_lt (Nat.zero_le _) h
       rw [pv_eval_step _ _ _ _ _ _ _ _ lid h, pv_eval_step _ _ _ _ _ _ _ _ lid h,
         Stmt.Lemmas.eval_of_noAssign _ _ (Internal.regB_step1_noAssign ..), he]
-      exact Internal.regB_step2_eval wy wx gm gn kv v al hv I J K GY alpha gyn gxn g t A B _
+      exact Internal.regB_step2_eval wy wx gm gn kv v al ex hv I J K GY alpha gyn gxn g t A B _
         (by show (Bufs.get (Var.here : Var [Ty.real, Ty.real] .real) _).size = _; rw [size_sh_eval]; exact hA)
         (by show (Bufs.get (Var.there .here : Var [Ty.real, Ty.real] .real) _).size = _; rw [size_sh_eval]; exact hB)
-        (fun k r hk hr => Internal.regB_tileA wy wx gm gn kv v al hv hkv I J K GY alpha gyn gxn g t hal A B st' hpv' hA k r hk hr hLpos)
-        (fun k j hk hj => Internal.regB_tileB wy wx gm gn kv v al hv I J K GY alpha gyn gxn g t hal A B st' hpv' hB k j hk hj hLpos)
+        (fun k r hk hr => Internal.regB_tileA wy wx gm gn kv v al ex hv hkv I J K GY alpha gyn gxn g t hal hin A B st' hpv' hA k r hk hr hLpos)
+        (fun k j hk hj => Internal.regB_tileB wy wx gm gn kv v al ex hv I J K GY alpha gyn gxn g t hal hin A B st' hpv' hB k j hk hj hLpos)
         lid h htK acc hacc
   obtain ⟨hLo, _, _, hLpv⟩ := hL
   rw [hLo, List.nil_append]
   refine List.flatMap_congr fun lid _ => ?_
   obtain ⟨acc, he, hacc⟩ := hLpv lid.val lid.isLt
   rw [show stL.pv[lid] = _ from he]
-  refine (Internal.regB_step3_writes wy wx gm gn kv v al I J K GY alpha gyn gxn g A B stL.sh lid.val acc).trans ?_
+  refine (Internal.regB_step3_writes wy wx gm gn kv v al ex I J K GY alpha gyn gxn g A B stL.sh lid.val acc).trans ?_
   refine List.flatMap_congr fun m _ => List.flatMap_congr fun n _ => ?_
-  rw [Gemm.Internal.tiles_cover hb] at hacc
+  rw [Internal.regB_tiles_cover ex hb (fun he => (hex he).1)] at hacc
   split
   · rename_i hc
     rw [hacc m n hc.1 hc.2]
@@ -608,10 +721,10 @@ theorem Internal.evalGroup_regB (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v
 
 /-- **The step that loads the tiles is safe**: its stores go to different slots of the shared tiles, whatever
 the state. -/
-theorem Internal.regB_step1_safe (wy wx gm gn kv v : Nat) (al : Bool) (gdims : List Nat) (params : Env R regSig.params)
+theorem Internal.regB_step1_safe (wy wx gm gn kv v : Nat) (al ex : Bool) (gdims : List Nat) (params : Env R regSig.params)
     (bufs : Bufs R regSig.bufs) (g : Nat) :
     Stmt.StepSafe (S := regSig) (shared := [Ty.real, Ty.real]) (wy * wx) gdims params bufs g
-      (gemmRegB.step1 wy wx gm gn kv v al) := by
+      (gemmRegB.step1 wy wx gm gn kv v al ex) := by
   intro δ sh pv
   rcases Nat.eq_zero_or_pos (wy * wx) with h0 | hL
   · have hnil : List.finRange (wy * wx) = [] := List.eq_nil_of_length_eq_zero (by simp [h0])
@@ -702,50 +815,51 @@ theorem Internal.regB_dest_inj (wy wx gm gn v I J GY gyn gxn : Nat) (hv : 0 < v)
   · rw [← Nat.div_add_mod lid wx, ← Nat.div_add_mod lid' wx, hty, htx]
 
 /-- The first step of `gemmRegB` stores to no shared array. -/
-theorem Internal.regB_step0_noShared (wy wx gm gn kv v : Nat) (al : Bool) :
-    Stmt.sharedStores (S := regSig) (shared := [Ty.real, Ty.real]) (gemmRegB.step0 wy wx gm gn kv v al) = [] := by
+theorem Internal.regB_step0_noShared (wy wx gm gn kv v : Nat) (al ex : Bool) :
+    Stmt.sharedStores (S := regSig) (shared := [Ty.real, Ty.real]) (gemmRegB.step0 wy wx gm gn kv v al ex) = [] := by
   refine sharedStores_eq_nil _ ?_
   unfold gemmRegB.step0; rfl
 /-- The step that adds the terms of a tile stores to no shared array. -/
-theorem Internal.regB_step2_noShared (wy wx gm gn kv v : Nat) (al : Bool) :
-    Stmt.sharedStores (S := regSig) (shared := [Ty.real, Ty.real]) (gemmRegB.step2 wy wx gm gn kv v al) = [] := by
+theorem Internal.regB_step2_noShared (wy wx gm gn kv v : Nat) (al ex : Bool) :
+    Stmt.sharedStores (S := regSig) (shared := [Ty.real, Ty.real]) (gemmRegB.step2 wy wx gm gn kv v al ex) = [] := by
   refine sharedStores_eq_nil _ ?_
   unfold gemmRegB.step2
   stmt_stores
 /-- The last step of `gemmRegB` stores to no shared array. -/
-theorem Internal.regB_step3_noShared (wy wx gm gn kv v : Nat) (al : Bool) :
-    Stmt.sharedStores (S := regSig) (shared := [Ty.real, Ty.real]) (gemmRegB.step3 wy wx gm gn kv v al) = [] := by
+theorem Internal.regB_step3_noShared (wy wx gm gn kv v : Nat) (al ex : Bool) :
+    Stmt.sharedStores (S := regSig) (shared := [Ty.real, Ty.real]) (gemmRegB.step3 wy wx gm gn kv v al ex) = [] := by
   refine sharedStores_eq_nil _ ?_
   unfold gemmRegB.step3
   stmt_stores
 
 /-- Every step of `gemmRegB` is safe: the step that loads the tiles stores to different slots, the others store
 to no shared array. -/
-theorem Internal.regB_stepsSafe (wy wx gm gn kv v : Nat) (al : Bool) (I J K GY : Nat) (alpha : R) (gyn gxn : Nat)
+theorem Internal.regB_stepsSafe (wy wx gm gn kv v : Nat) (al ex : Bool) (I J K GY : Nat) (alpha : R) (gyn gxn : Nat)
     (A B : BufView R .real) (g : Nat) :
-    (gemmRegB wy wx gm gn kv v al).body.AllSteps
+    (gemmRegB wy wx gm gn kv v al ex).body.AllSteps
       (fun s => Stmt.StepSafe (R := R) (wy * wx) [gyn, gxn]
         ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) (A, (B, ())) g s) := by
   rw [gemmRegB.body_eq]
   simp only [Prog.AllSteps]
   exact ⟨stepSafe_of_noShared _ _ _ _ _ _ (Internal.regB_step0_noShared ..),
-    ⟨Internal.regB_step1_safe wy wx gm gn kv v al _ _ _ g,
+    ⟨Internal.regB_step1_safe wy wx gm gn kv v al ex _ _ _ g,
       stepSafe_of_noShared _ _ _ _ _ _ (Internal.regB_step2_noShared ..), trivial⟩,
     stepSafe_of_noShared _ _ _ _ _ _ (Internal.regB_step3_noShared ..), trivial⟩
 
 /-- **The launch of `gemmRegB` is independent**, for every shape of the work-group and of the entries of a work
 item, every vector width, extents, number of rows of groups per batch element, `alpha`, inputs, grid of groups and
 output size (with `al = true` when `K` and `J` are multiples of `v`): the proposition that `Kernel.run` demands. -/
-theorem Internal.regB_independent (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (hkv : 0 < kv)
+theorem Internal.regB_independent (wy wx gm gn kv v : Nat) (al ex : Bool) (hv : 0 < v) (hkv : 0 < kv)
     (I J K GY : Nat) (alpha : R) (gyn gxn : Nat) (hal : al = true → K % v = 0 ∧ J % v = 0)
+    (hex : ex = true → ExactOK wy wx gm gn kv v I J K GY gxn)
     (A B : BufView R .real) (m : Nat) :
-    (gemmRegB wy wx gm gn kv v al).Independent (R := R)
+    (gemmRegB wy wx gm gn kv v al ex).Independent (R := R)
       ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) (A, (B, ())) [gyn, gxn] m := by
   refine Kernel.Lemmas.independent_of (fun g _ => raceFree_of_allSteps _ _ _ _ _ _
-    (Internal.regB_stepsSafe wy wx gm gn kv v al I J K GY alpha gyn gxn A B g) () _) ?_
+    (Internal.regB_stepsSafe wy wx gm gn kv v al ex I J K GY alpha gyn gxn A B g) () _) ?_
   · unfold Kernel.outStores Kernel.stores
     rw [List.flatMap_assoc]
-    have hgrp : (fun g => ((gemmRegB wy wx gm gn kv v al).evalGroup (R := R)
+    have hgrp : (fun g => ((gemmRegB wy wx gm gn kv v al ex).evalGroup (R := R)
           ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ())))))
           (A, (B, ())) [gyn, gxn] g).flatMap (Write.scalarsAt 0))
         = fun g => (List.finRange (wy * wx)).flatMap fun (lid : Fin (wy * wx)) =>
@@ -758,7 +872,7 @@ theorem Internal.regB_independent (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 <
                       (rrow wy wx gm v GY gyn gxn g lid.val i.val) (rcol wx gn v gxn g lid.val j.val) K)]
                 else [] := by
       funext g
-      rw [Internal.evalGroup_regB wy wx gm gn kv v al hv hkv I J K GY alpha gyn gxn hal]
+      rw [Internal.evalGroup_regB wy wx gm gn kv v al ex hv hkv I J K GY alpha gyn gxn hal hex]
       show List.flatMap (Write.scalarsAt (R := R) (outs := [Ty.real]) 0) (List.flatMap _ _) = _
       simp only [List.flatMap_assoc]
       refine List.flatMap_congr fun lid _ => List.flatMap_congr fun i _ => List.flatMap_congr fun j _ => ?_
@@ -820,13 +934,14 @@ theorem Internal.regB_dest_surj (wy wx gm gn v GY NB gxn b i j : Nat) (hv : 0 < 
 of `GY` rows of groups each, for the batch element `b` and a position `(i, j)` of its product inside the grid of
 groups, the store of `alpha` times `Gemm.entry` of the matrices of that batch element (the fold of its `K` terms)
 at `b (I J) + i J + j` is one of the stores of the launch to the output. -/
-theorem Internal.regB_store_mem (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (hkv : 0 < kv) (I J K GY NB gxn : Nat)
-    (hal : al = true → K % v = 0 ∧ J % v = 0) (alpha : R)
+theorem Internal.regB_store_mem (wy wx gm gn kv v : Nat) (al ex : Bool) (hv : 0 < v) (hkv : 0 < kv) (I J K GY NB gxn : Nat)
+    (hal : al = true → K % v = 0 ∧ J % v = 0)
+    (hex : ex = true → ExactOK wy wx gm gn kv v I J K GY gxn) (alpha : R)
     (A B : BufView R .real) (b i j : Nat) (hb : b < NB) (hi : i < I) (hj : j < J)
     (hgi : i < GY * (wy * (gm * v))) (hgj : j < gxn * (wx * (gn * v))) :
     ((((b * (I * J) + i * J + j : Nat)) : Int),
         alpha * entry (drop A (b * (I * K))) (drop B (b * (K * J))) J K i j K)
-      ∈ (gemmRegB wy wx gm gn kv v al).outStores (R := R)
+      ∈ (gemmRegB wy wx gm gn kv v al ex).outStores (R := R)
           ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) (A, (B, ())) [NB * GY, gxn] 0 := by
   obtain ⟨g, lid, m, n, hg, hl, hgb, hr, hc⟩ :=
     Internal.regB_dest_surj wy wx gm gn v GY NB gxn b i j hv hb hgi hgj
@@ -837,7 +952,7 @@ theorem Internal.regB_store_mem (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v
   rotate_left
   · simp [Write.scalarsAt, Var.idx]
   refine List.mem_flatMap.mpr ⟨g, List.mem_range.mpr hg, ?_⟩
-  rw [Internal.evalGroup_regB wy wx gm gn kv v al hv hkv I J K GY alpha (NB * GY) gxn hal]
+  rw [Internal.evalGroup_regB wy wx gm gn kv v al ex hv hkv I J K GY alpha (NB * GY) gxn hal hex]
   refine List.mem_flatMap.mpr ⟨⟨lid, hl⟩, List.mem_finRange _, List.mem_flatMap.mpr ⟨m, List.mem_finRange _,
     List.mem_flatMap.mpr ⟨n, List.mem_finRange _, ?_⟩⟩⟩
   simp only [batA, batB, hgb, hr, hc, hi, hj, and_self, ↓reduceIte]
@@ -846,10 +961,11 @@ theorem Internal.regB_store_mem (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v
 /-- **The launch stores to every position of its output** of `NB` batch elements of `I x J`, when the groups cover
 the product (`I ≤ GY bm`, `J ≤ gxn bn`): the hypothesis of `Kernel.Lemmas.run_eq_runNew_of_covers` and of
 `Kernel.runNewCovered`. -/
-theorem Internal.regB_covers (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (hkv : 0 < kv) (I J K GY NB gxn : Nat)
-    (hal : al = true → K % v = 0 ∧ J % v = 0) (alpha : R) (A B : BufView R .real)
+theorem Internal.regB_covers (wy wx gm gn kv v : Nat) (al ex : Bool) (hv : 0 < v) (hkv : 0 < kv) (I J K GY NB gxn : Nat)
+    (hal : al = true → K % v = 0 ∧ J % v = 0)
+    (hex : ex = true → ExactOK wy wx gm gn kv v I J K GY gxn) (alpha : R) (A B : BufView R .real)
     (hgI : I ≤ GY * (wy * (gm * v))) (hgJ : J ≤ gxn * (wx * (gn * v))) (d : Fin (NB * (I * J))) :
-    ∃ x : R, ((d.val : Int), x) ∈ (gemmRegB wy wx gm gn kv v al).outStores (R := R)
+    ∃ x : R, ((d.val : Int), x) ∈ (gemmRegB wy wx gm gn kv v al ex).outStores (R := R)
       ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) (A, (B, ())) [NB * GY, gxn] 0 := by
   obtain ⟨d, hd⟩ := d
   show ∃ x : R, ((d : Int), x) ∈ _
@@ -867,7 +983,7 @@ theorem Internal.regB_covers (wy wx gm gn kv v : Nat) (al : Bool) (hv : 0 < v) (
     calc d / J / I * (I * J) + d / J % I * J + d % J
         = J * (I * (d / J / I) + d / J % I) + d % J := by ring
       _ = d := by rw [h2, h1]
-  have := Internal.regB_store_mem wy wx gm gn kv v al hv hkv I J K GY NB gxn hal alpha A B _ _ _ hb hi hj
+  have := Internal.regB_store_mem wy wx gm gn kv v al ex hv hkv I J K GY NB gxn hal hex alpha A B _ _ _ hb hi hj
     (Nat.lt_of_lt_of_le hi hgI) (Nat.lt_of_lt_of_le hj hgJ)
   rw [hpos] at this
   exact ⟨_, this⟩
