@@ -190,6 +190,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/Gather.lean`: Gathering the entries of a layout
     - `Kernel/Lib/Gemm.lean`: The matrix product as a work-group program
     - `Kernel/Lib/GemmBatch.lean`: The batched matrix product, entry by entry
+    - `Kernel/Lib/GemmRegB.lean`: The register-blocked matrix product of a batch, with `alpha` in the kernel
     - `Kernel/Lib/GemmTile.lean`: The matrix product for a CPU: a tile of the result per work item
     - `Kernel/Lib/GemmTileRun.lean`: The matrix product by tiles stored into the product: the launch
     - `Kernel/Lib/Gemv.lean`: The matrix-vector product as a per-element kernel
@@ -211,7 +212,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/UInt.lean`: Unsigned integers with modular arithmetic: `u32` and `u64`
     - `Kernel/Lib/Update.lean`: Updates in place through strided layouts
     - `Kernel/Lib/UpdateN.lean`: Updates in place through layouts of any rank
-    - `Kernel/Lib/Internal/`: tier 3, 26 files
+    - `Kernel/Lib/Internal/`: tier 3, 27 files
   - `Kernel/Machine/`: Machine: a kernel on machine integers
     - `Kernel/Machine/Bound.lean`: The integers of a kernel bounded once: a polynomial in the numbers of a launch
     - `Kernel/Machine/InBounds.lean`: Loads and stores in bounds: conditions on the numbers of a launch, found once
@@ -233,10 +234,12 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Ops/Axpy.lean`: `y := a x + y` through NumLean's layouts of any rank
     - `Kernel/Ops/AxpySelf.lean`: `tensorAxpySelf` as one launch in place
     - `Kernel/Ops/Gemm.lean`: The batched matrix product through NumLean's layouts of any rank
+    - `Kernel/Ops/GemmD.lean`: The batched matrix product through layouts as one launch
     - `Kernel/Ops/Gemv.lean`: The matrix-vector product and the dot product through NumLean's layouts of any rank
     - `Kernel/Ops/GemvD.lean`: The matrix-vector product through layouts as one launch
     - `Kernel/Ops/GemvMat.lean`: The matrix-vector product of a matrix through any layout: one launch, no gather
     - `Kernel/Ops/Ger.lean`: The rank-one update through NumLean's layouts of any rank
+    - `Kernel/Ops/GerE.lean`: The rank-one update of a matrix, one work item per entry
     - `Kernel/Ops/GerRows.lean`: The rank-one update of a matrix by rows or by columns, without a division and without gathers
     - `Kernel/Ops/Once.lean`: The updates in place with the numbers of a launch computed once
     - `Kernel/Ops/Reduce.lean`: The sum through NumLean's layouts of any rank
@@ -244,7 +247,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Ops/ReduceD.lean`: The sum and the dot product into fresh outputs, with one launch for one group
     - `Kernel/Ops/Scatter.lean`: Scattering a row-major tensor into a destination given by a NumLean layout
     - `Kernel/Ops/Update.lean`: `tensorScal`, `tensorMul` and `tensorAxpySelf` through NumLean's layouts of any rank
-    - `Kernel/Ops/Internal/`: tier 3, 14 files
+    - `Kernel/Ops/Internal/`: tier 3, 16 files
   - `Kernel/Ring/`: Ring: `TensorRingOps` from the kernels
     - `Kernel/Ring/ReduceBound.lean`: The error of a padded reduction: the hypothesis and the invariants
     - `Kernel/Ring/TensorRingOps.lean`: `TensorRingOps` from the kernels
