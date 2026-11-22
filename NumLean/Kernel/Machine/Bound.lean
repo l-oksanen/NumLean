@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Machine.Int
+public import NumLean.Kernel.Machine.Locals
 public import NumLean.Kernel.Machine.Poly
 public import NumLean.Kernel.Run.Buffers
 public import NumLean.Kernel.IR.Interval
@@ -328,17 +329,6 @@ def exprBound (c : Launch) {Γ : List Ty} (ρ : AEnv) : {τ : Ty} → Expr S Γ 
   | _, .comp a k, acc => (none, (exprBound c ρ k (exprBound c ρ a acc).2).2)
   | _, .dot a b, acc => (none, (exprBound c ρ b (exprBound c ρ a acc).2).2)
 
-/-- The locals (as de Bruijn indices of the statement's context) that the statement assigns. -/
-def assigned : {Γ : List Ty} → Stmt S Γ → List Nat
-  | _, .skip => []
-  | _, .seq a b => assigned a ++ assigned b
-  | _, .assign v _ => [v.idx]
-  | _, .setComp v _ _ => [v.idx]
-  | _, .letMut _ rest => (assigned rest).filterMap fun j => if j = 0 then none else some (j - 1)
-  | _, .ite _ t e => assigned t ++ assigned e
-  | _, .forRange _ _ body => (assigned body).filterMap fun j => if j = 0 then none else some (j - 1)
-  | _, .store _ _ _ => []
-
 /-- The abstract environment with what is known of the local `j` replaced. -/
 def setAt (ρ : AEnv) (j : Nat) (r : Option BV) : AEnv := ρ.set j r
 
@@ -500,7 +490,7 @@ def stmtBound (c : Launch) : {Γ : List Ty} → Stmt S Γ → AEnv → Acc → A
     let li := loopInv (isIntAt Γ) (tripBound rl.1 rh.1)
       (fun ρ' => (stmtBound c body (iv :: ρ') (rh.2.note iv)).1.tail)
       (fun j ρ' => drift c body (j + 1) (iv :: ρ')) ρ
-      ((assigned body).filterMap fun j => if j = 0 then none else some (j - 1))
+      (body.assigned.filterMap fun j => if j = 0 then none else some (j - 1))
     let rb := stmtBound c body (iv :: li.1) (rh.2.note iv)
     -- the checks the proof uses: the invariant holds before the loop and again after the body, and the
     -- counters change by their steps
@@ -532,7 +522,7 @@ def drift (c : Launch) : {Γ : List Ty} → Stmt S Γ → Nat → AEnv → Optio
     match drift c t j ρ, drift c e j ρ with
     | some x, some y => some (x.cmax y)
     | _, _ => none
-  | _, .forRange _ _ body, j, _ => if (assigned body).contains (j + 1) then none else some ⟨[]⟩
+  | _, .forRange _ _ body, j, _ => if body.assigned.contains (j + 1) then none else some ⟨[]⟩
   | _, .store _ _ _, _, _ => some ⟨[]⟩
 
 end
@@ -541,9 +531,7 @@ end
 def Acc.poly (a : Acc) : Option Poly := if a.ok then some a.hull else none
 
 /-- **The test of a launch**: the narrowest machine integers for the numbers `ν`, by one inequality. -/
-def width (p : Poly) (ν : Atom → Nat) : Option IntW :=
-  let m := p.eval ν
-  if m < 2 ^ 31 then some .i32 else if m < 2 ^ 63 then some .i64 else none
+def width (p : Poly) (ν : Atom → Nat) : Option IntW := IntW.ofMag (p.eval ν)
 
 /-- The bounds of the parameters from the position `j` on. -/
 def paramBoundsFrom (j : Nat) : List Ty → List (Option BV)
@@ -573,14 +561,6 @@ def wlaunch (shared : List Ty) (ssize : List Nat) (lsize : Nat) (c : Launch) (ct
 def ulaunch (c : Launch) (ctr : List (Option BV)) : Launch := { c with iparams := ctr ++ c.iparams }
 
 end Bound
-
-/-- The private variables (as de Bruijn indices of the program's context) that a program assigns. -/
-def Prog.assigned {S : Sig} {shared : List Ty} : {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → List Nat
-  | _, _, .skip => []
-  | _, _, .seq a b => a.assigned ++ b.assigned
-  | _, _, .step s => Bound.assigned s
-  | _, _, .letMut _ rest => rest.assigned.filterMap fun j => if j = 0 then none else some (j - 1)
-  | _, _, .forRange _ _ body => body.assigned
 
 /-- **The bounds of the private variables after a program, and the accumulator**, for the numbers `c` of a launch,
 the bounds `ctr` of the counters of the enclosing loops and the bounds `ρ` of the private variables. A private
@@ -646,13 +626,6 @@ def Kernel.bound (k : Kernel) : Option Bound.Poly :=
 section Atoms
 
 variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-
-/-- The `int` parameter at a position (`0` for a parameter of another type). -/
-def Env.intAt : {Γ : List Ty} → Env R Γ → Nat → Int
-  | [], _, _ => 0
-  | .int :: _, ρ, 0 => ρ.1
-  | _ :: _, _, 0 => 0
-  | _ :: _, ρ, j + 1 => Env.intAt ρ.2 j
 
 /-- **The numbers of a launch of a kernel**, for its polynomial: the number of groups, the extents and the number
 of indices along the first axis of the grid `gdims`, the sizes and the extents of the buffers, the sizes `osizes`
@@ -729,8 +702,7 @@ below `2 ^ 31`, `some .i64` when it is below `2 ^ 63`, else `none`. It accepts l
 not (see `Kernel.boundAt`), at the price of one analysis of the kernel per launch. -/
 def Kernel.widthAt (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
     (gdims osizes : List Nat) (eitvs : List (Option Range.Itv)) : Option IntW :=
-  (k.boundAt params bufs gdims osizes eitvs).bind fun m =>
-    if m < 2 ^ 31 then some .i32 else if m < 2 ^ 63 then some .i64 else none
+  (k.boundAt params bufs gdims osizes eitvs).bind IntW.ofMag
 
 end Atoms
 

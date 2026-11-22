@@ -19,7 +19,7 @@ The numbers `ν` of the proof have the values of the locals at the symbolic atom
 (`SBound.LocOK`), so they change with the environment: after the statement they are `SBound.reloc ν` of the
 environment after it. A bound that is kept across a change of a local does not mention it
 (`Machine/Internal/InBoundsLocals.lean`), and the variable of a loop keeps bounds that mention the locals that the
-body does not assign, which the body does not change (`SBound.Lemmas.intAt_eval`).
+body does not assign, which the body does not change (`Stmt.Lemmas.intAt_eval`).
 
 `SBound.Lemmas.stmt_good_before`, `SBound.Lemmas.stmt_sound`.
 -/
@@ -169,7 +169,7 @@ theorem Lemmas.stmt_sound {Γ : List Ty} (st : Stmt S Γ) :
     refine ⟨he.1, ?_, fun w hw => absurd hw List.not_mem_nil⟩
     have h1 := Lemmas.EnvOK.set ν v ρa ρ _ _ (Lemmas.ValOK.sv ν c he.2) hρ
     exact Lemmas.EnvOK.restrict
-      (Lemmas.reloc_of_frame hloc [v.idx] (fun j hj => Lemmas.intAt_set v _ ρ j (by simpa using hj))) _ _ h1
+      (Lemmas.reloc_of_frame hloc [v.idx] (fun j hj => Env.Lemmas.intAt_set v _ ρ j (by simpa using hj))) _ _ h1
   | setComp v k e =>
     intro ν ρa ρ F s ws hc hloc hρ hF g
     simp only [stmtSV] at g ⊢
@@ -179,7 +179,7 @@ theorem Lemmas.stmt_sound {Γ : List Ty} (st : Stmt S Γ) :
       (Lemmas.expr_good_before ν pos epos cx ρa e F _ g)
     refine ⟨⟨hk.1, he.1⟩, ?_, fun w hw => absurd hw List.not_mem_nil⟩
     show EnvOK (reloc ν (ρ.set v _)) _ ρa (ρ.set v _)
-    rw [Lemmas.reloc_congr ν (fun j => Lemmas.intAt_set_arr v _ ρ j), Lemmas.reloc_eq_self hloc]
+    rw [Lemmas.reloc_congr ν (fun j => Env.Lemmas.intAt_set_arr v _ ρ j), Lemmas.reloc_eq_self hloc]
     exact Lemmas.EnvOK.setArr ν v ρa ρ hρ _
   | @letMut Γ σ e rest ih =>
     intro ν ρa ρ F s ws hc hloc hρ hF g
@@ -249,7 +249,7 @@ theorem Lemmas.stmt_sound {Γ : List Ty} (st : Stmt S Γ) :
       have hl := Lemmas.expr_sound ν pos epos hc0 ρa ρ hρ hloc lo F s hF gl
       have hh := Lemmas.expr_sound ν pos epos hc0 ρa ρ hρ hloc hi F _ hF gh
       -- the locals that the body assigns, the atoms that stay, the environment of the loop
-      generalize hA : ((Bound.assigned body).filterMap fun j => if j = 0 then none else some (j - 1)) = A
+      generalize hA : ((Stmt.assigned body).filterMap fun j => if j = 0 then none else some (j - 1)) = A
         at g hkeep ⊢
       generalize hf : notLocIn (Γ.length :: levels Γ.length A) = f at g hkeep ⊢
       have hf1 : ∀ a, f a = true → notLocIn [Γ.length] a = true := fun a ha =>
@@ -282,7 +282,7 @@ theorem Lemmas.stmt_sound {Γ : List Ty} (st : Stmt S Γ) :
           (Lemmas.EnvOK.cons _ (Lemmas.SValOK.restrict hin (Lemmas.sValOK_loopVar ν hl.2 hh.2 j hj)) hta)
           (Lemmas.factsOK_nil _) (Lemmas.good_offLoc pos epos hoff g)
         refine ⟨hb.1, fun i hi => ?_, ?_, fun w hw => ?_⟩
-        · rw [Lemmas.intAt_eval_tail c body _ i (hA ▸ hi)]
+        · rw [Stmt.Lemmas.intAt_eval_tail c body _ i (hA ▸ hi)]
           exact hfr i hi
         · have h2 := hb.2.1
           rw [Lemmas.reloc_reloc] at h2

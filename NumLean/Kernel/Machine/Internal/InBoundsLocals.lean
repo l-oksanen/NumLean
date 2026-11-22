@@ -17,8 +17,7 @@ file is what the proof needs when the environment changes, in the namespace `SBo
 * `SBound.LocOK ν Γ ρ`: the atoms `loc` are the values of the `int` locals of `ρ`; `SBound.reloc ν ρ`: `ν` with
   the atoms `loc` read from `ρ`; `SBound.OffLoc ν ν'`: `ν'` is `ν` but for the atoms `loc`;
 * `reloc_tail`, `reloc_of_frame`: the atoms on which `reloc ν ρ'` is `ν`, when a local is added and when `ρ'` is
-  `ρ` but for some locals;
-* `intAt_eval`: **a statement changes only the locals it assigns** (`Bound.assigned`).
+  `ρ` but for some locals (with the frame lemma `Stmt.Lemmas.intAt_eval`, `Machine/Internal/Locals.lean`).
 -/
 
 @[expose] public section
@@ -263,10 +262,6 @@ theorem Lemmas.reloc_reloc (ν : Atom → Nat) (ρ1 ρ2 : Env R Γ) : reloc (rel
     · rfl
     · rename_i hl; simp [reloc, hl]
 
-/-- The `int` at a later position of an environment is the one of its tail. -/
-theorem Lemmas.intAt_succ {σ : Ty} (ρ : Env R (σ :: Γ)) (j : Nat) : ρ.intAt (j + 1) = Env.intAt ρ.2 j :=
-  Bound.Lemmas.intAt_succ ρ j
-
 /-- **With one more local**, the valuation read from the environment is, off the atom of the new local, the one
 read from its tail. -/
 theorem Lemmas.reloc_tail (ν : Atom → Nat) {σ : Ty} (ρ : Env R (σ :: Γ)) :
@@ -279,7 +274,7 @@ theorem Lemmas.reloc_tail (ν : Atom → Nat) {σ : Ty} (ρ : Env R (σ :: Γ)) 
       = (if l < Γ.length then ((Env.intAt ρ.2 (Γ.length - 1 - l))).toNat else ν (.loc l))
     by_cases hl : l < Γ.length
     · have e : (σ :: Γ).length - 1 - l = (Γ.length - 1 - l) + 1 := by simp only [List.length_cons]; omega
-      rw [ite_eq_left hl, ite_eq_left (by simp only [List.length_cons]; omega), e, Lemmas.intAt_succ]
+      rw [ite_eq_left hl, ite_eq_left (by simp only [List.length_cons]; omega), e, Env.Lemmas.intAt_succ]
     · rw [ite_eq_right hl, ite_eq_right (by simp only [List.length_cons]; omega)]
 
 /-- **After a change of some locals**, the valuation read from the new environment is `ν` off the atoms of the
@@ -317,47 +312,12 @@ theorem Lemmas.reloc_congr (ν : Atom → Nat) {ρ ρ' : Env R Γ} (h : ∀ j, �
     show (if l < Γ.length then _ else _) = (if l < Γ.length then _ else _)
     rw [h]
 
-/-- A component of a small array changes no `int` value. -/
-theorem Lemmas.intAt_set_arr {Γ : List Ty} {r : Rank} {sh : Shape r} (x : Var Γ (.arr sh))
-    (y : SmallTensor R sh) (ρ : Env R Γ) (j : Nat) : (ρ.set x y).intAt j = ρ.intAt j :=
-  Bound.Lemmas.intAt_set_arr x y ρ j
-
-/-- An assignment changes the `int` value at the position of its variable only. -/
-theorem Lemmas.intAt_set {Γ : List Ty} {τ : Ty} (x : Var Γ τ) (y : τ.denote R) (ρ : Env R Γ) (j : Nat)
-    (h : j ≠ x.idx) : (ρ.set x y).intAt j = ρ.intAt j :=
-  Bound.Lemmas.intAt_set x y ρ j h
-
 /-- The position of a variable is one of its context. -/
 theorem Lemmas.idx_lt : {Γ : List Ty} → {τ : Ty} → (x : Var Γ τ) → x.idx < Γ.length
   | _ :: _, _, .here => Nat.succ_pos _
   | _ :: _, _, .there x => Nat.succ_lt_succ (Lemmas.idx_lt x)
 
 end Loc
-
-section Frame
-
-variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig}
-
-/-- A position that the tail of a statement under one more local does not assign. -/
-theorem Lemmas.succ_not_mem_assigned {l : List Nat} {j : Nat}
-    (h : j ∉ l.filterMap fun j => if j = 0 then none else some (j - 1)) : j + 1 ∉ l :=
-  Bound.Lemmas.succ_not_mem_assigned h
-
-/-- **A statement changes only the locals it assigns**: the `int` value at a position that is not one of
-`Bound.assigned` is the same after the statement. -/
-theorem Lemmas.intAt_eval (c : Ctx R S) {Γ : List Ty} (s : Stmt S Γ) (ρ : Env R Γ) (j : Nat)
-    (h : j ∉ Bound.assigned s) : (s.eval c ρ).intAt j = ρ.intAt j :=
-  Bound.Lemmas.intAt_eval c s ρ j h
-
-/-- The body of a statement under one more local changes only the outer locals it assigns. -/
-theorem Lemmas.intAt_eval_tail (c : Ctx R S) {Γ : List Ty} {σ : Ty} (s : Stmt S (σ :: Γ)) (ρ : Env R (σ :: Γ))
-    (j : Nat) (h : j ∉ (Bound.assigned s).filterMap fun j => if j = 0 then none else some (j - 1)) :
-    Env.intAt (s.eval c ρ).2 j = Env.intAt ρ.2 j := by
-  have := Lemmas.intAt_eval c s ρ (j + 1) (Lemmas.succ_not_mem_assigned h)
-  rw [Lemmas.intAt_succ, Lemmas.intAt_succ] at this
-  exact this
-
-end Frame
 
 end SBound
 

@@ -777,13 +777,13 @@ def stmtSV (cx : Cx) : {Γ : List Ty} → Stmt S Γ → AEnv → Facts → St �
     let rk := exprSV cx ρ k F s
     let rt := stmtSV cx t ρ (rk.1.tt ++ F) rk.2
     let re := stmtSV cx e ρ (rk.1.ff ++ F) rt.2
-    let A := Bound.assigned t ++ Bound.assigned e
+    let A := t.assigned ++ e.assigned
     let ρ' := restrictEnv (notLocIn (levels Γ.length A)) (forget ρ A)
     (ρ', if keeps rt.1 ρ' && keeps re.1 ρ' then re.2 else re.2.fail)
   | Γ, .forRange lo hi body, ρ, F, s =>
     let rl := exprSV cx ρ lo F s
     let rh := exprSV cx ρ hi F rl.2
-    let A := (Bound.assigned body).filterMap fun j => if j = 0 then none else some (j - 1)
+    let A := body.assigned.filterMap fun j => if j = 0 then none else some (j - 1)
     -- the bounds of the loop variable may mention the locals that the body does not assign
     let f := notLocIn (Γ.length :: levels Γ.length A)
     let iv := (loopVar rl.1.sv? rh.1.sv?).map (SV.restrict f)

@@ -66,65 +66,6 @@ theorem Lemmas.stmt_le {Γ : List Ty} (s : Stmt S Γ) : ∀ (ρa : AEnv) (acc : 
 
 end Le
 
-/-! ### A statement changes only the locals it assigns -/
-
-section Frame
-
-variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig}
-
-/-- A position that the tail of a statement under one more local does not assign. -/
-theorem Lemmas.succ_not_mem_assigned {l : List Nat} {j : Nat}
-    (h : j ∉ l.filterMap fun j => if j = 0 then none else some (j - 1)) : j + 1 ∉ l := fun hm =>
-  h (List.mem_filterMap.mpr ⟨j + 1, hm, by simp⟩)
-
-/-- **A statement changes only the locals it assigns**: the `int` value at a position that is not one of
-`Bound.assigned` is the same after the statement. -/
-theorem Lemmas.intAt_eval (c : Ctx R S) {Γ : List Ty} (s : Stmt S Γ) :
-    ∀ (ρ : Env R Γ) (j : Nat), j ∉ Bound.assigned s → (s.eval c ρ).intAt j = ρ.intAt j := by
-  induction s with
-  | skip => intro ρ j _; rfl
-  | seq a b iha ihb =>
-    intro ρ j h
-    simp only [Bound.assigned, List.mem_append, not_or] at h
-    show (b.eval c (a.eval c ρ)).intAt j = _
-    rw [ihb _ j h.2, iha ρ j h.1]
-  | assign v e =>
-    intro ρ j h
-    simp only [Bound.assigned, List.mem_singleton] at h
-    exact Lemmas.intAt_set v _ ρ j h
-  | setComp v k e =>
-    intro ρ j h
-    simp only [Bound.assigned, List.mem_singleton] at h
-    exact Lemmas.intAt_set v _ ρ j h
-  | letMut e rest ih =>
-    intro ρ j h
-    have := ih (e.eval c ρ, ρ) (j + 1) (Lemmas.succ_not_mem_assigned h)
-    rw [Lemmas.intAt_succ, Lemmas.intAt_succ] at this
-    exact this
-  | ite k t e iht ihe =>
-    intro ρ j h
-    simp only [Bound.assigned, List.mem_append, not_or] at h
-    show (bif k.eval c ρ then t.eval c ρ else e.eval c ρ).intAt j = _
-    cases k.eval c ρ
-    · exact ihe ρ j h.2
-    · exact iht ρ j h.1
-  | forRange lo hi body ih =>
-    intro ρ j h
-    have h' := Lemmas.succ_not_mem_assigned h
-    show (forLoop (lo.eval c ρ) (hi.eval c ρ - lo.eval c ρ).toNat (fun i ρ => (body.eval c (i, ρ)).2) ρ).intAt j = _
-    generalize (hi.eval c ρ - lo.eval c ρ).toNat = n
-    induction n with
-    | zero => rfl
-    | succ n ihn =>
-      rw [KernelLang.Lemmas.forLoop_succ]
-      have := ih ((lo.eval c ρ + (n : Int) : Int), forLoop (lo.eval c ρ) n (fun i ρ => (body.eval c (i, ρ)).2) ρ)
-        (j + 1) h'
-      rw [Lemmas.intAt_succ, Lemmas.intAt_succ] at this
-      rw [this, ihn]
-  | store b i e => intro ρ j _; rfl
-
-end Frame
-
 /-! ### Statements -/
 
 section StmtAll
@@ -157,7 +98,7 @@ theorem Lemmas.eval_of_isVar [ROps R] {Γ : List Ty} (j : Nat) (a : Expr S Γ .i
     | (rename_i v
        simp only [isVar, beq_iff_eq] at h
        subst h
-       exact (Lemmas.intAt_idx v ρ).symm)
+       exact (Env.Lemmas.intAt_idx v ρ).symm)
     | exact absurd h (by simp [isVar])
 
 include hc in
@@ -165,7 +106,7 @@ include hc in
 theorem Lemmas.incrOf_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : EnvOK ν Γ ρa ρ) (v : Var Γ .int)
     (e : Expr S Γ .int) (D : Poly) (h : incrOf c ρa v.idx e = some D) :
     ((ρ.set v (e.eval cx ρ)).intAt v.idx - ρ.intAt v.idx).natAbs ≤ D.eval ν := by
-  rw [Lemmas.intAt_set_self]
+  rw [Env.Lemmas.intAt_set_self]
   unfold incrOf at h
   split at h
   · rename_i a b
@@ -264,7 +205,7 @@ theorem Lemmas.stmt_all {Γ : List Ty} (s : Stmt S Γ) :
         | uint b => simp [drift] at hd
         | iarr s => simp [drift] at hd
       · show ((ρ.set v (e.eval cx ρ)).intAt j - ρ.intAt j).natAbs ≤ _
-        rw [Lemmas.intAt_set v _ ρ j (fun h => hj h.symm)]
+        rw [Env.Lemmas.intAt_set v _ ρ j (fun h => hj h.symm)]
         omega
   | setComp v k e =>
     refine ⟨fun nrm M hn ρa ρ acc g hρ => ?_, fun j ρa ρ D _ _ => ?_⟩
@@ -274,7 +215,7 @@ theorem Lemmas.stmt_all {Γ : List Ty} (s : Stmt S Γ) :
       simp only [Stmt.evalW, Stmt.eval, Stmt.writesW, Stmt.writes, ek, ee]
       exact ⟨trivial, trivial, Lemmas.EnvOK.setVec ν v ρa ρ hρ _⟩
     · show ((ρ.set v _).intAt j - ρ.intAt j).natAbs ≤ _
-      rw [Lemmas.intAt_set_arr]
+      rw [Env.Lemmas.intAt_set_arr]
       omega
   | letMut e rest ih =>
     refine ⟨fun nrm M hn ρa ρ acc g hρ => ?_, fun j ρa ρ D hd hρ => ?_⟩
@@ -289,7 +230,7 @@ theorem Lemmas.stmt_all {Γ : List Ty} (s : Stmt S Γ) :
         have hint := ((Lemmas.expr_sound ν c cx hc id ((exprBound c ρa e {}).2.hull.eval ν) (fun _ _ => rfl) ρa ρ hρ e {}).2
           ⟨hok, Nat.le_refl _⟩).2
         have h1 := ih.2 (j + 1) _ (e.eval cx ρ, ρ) D hd (Lemmas.EnvOK.cons ν hint hρ)
-        rw [Lemmas.intAt_succ, Lemmas.intAt_succ] at h1
+        rw [Env.Lemmas.intAt_succ, Env.Lemmas.intAt_succ] at h1
         exact h1
       · simp at hd
   | ite k t e iht ihe =>
@@ -388,7 +329,7 @@ theorem Lemmas.stmt_all {Γ : List Ty} (s : Stmt S Γ) :
           · rw [hdD] at hdr; simp at hdr
           · rw [hdD] at hdr
             have h1 := ih.2 (jd.1 + 1) _ ((Expr.eval cx ρ elo + (k : Int) : Int), a) D' hdD hE
-            rw [Lemmas.intAt_succ, Lemmas.intAt_succ] at h1
+            rw [Env.Lemmas.intAt_succ, Env.Lemmas.intAt_succ] at h1
             have h2 := Lemmas.Poly.eval_le_of_le ν _ _ hdr
             have h3 := hJ.2 jd hjd v0 hv0
             rw [Nat.succ_mul]
@@ -417,16 +358,16 @@ theorem Lemmas.stmt_all {Γ : List Ty} (s : Stmt S Γ) :
       split at hd
       · simp at hd
       · rename_i hnc
-        have hn' : j ∉ Bound.assigned (Stmt.forRange elo ehi body) := by
+        have hn' : j ∉ Stmt.assigned (Stmt.forRange elo ehi body) := by
           intro hm
-          simp only [Bound.assigned, List.mem_filterMap] at hm
+          simp only [Stmt.assigned, List.mem_filterMap] at hm
           obtain ⟨j', hj', hjj⟩ := hm
           split at hjj
           · simp at hjj
           · simp only [Option.some.injEq] at hjj
             have : j' = j + 1 := by omega
             exact hnc (by rw [← this]; exact List.elem_eq_true_of_mem hj')
-        rw [Lemmas.intAt_eval cx _ ρ j hn']
+        rw [Stmt.Lemmas.intAt_eval cx _ ρ j hn']
         omega
 
 end StmtAll

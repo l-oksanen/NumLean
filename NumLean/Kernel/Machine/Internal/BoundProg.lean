@@ -44,10 +44,6 @@ theorem Bufs.Lemmas.dimAt_idx : {Γ : List Ty} → {τ : Ty} → (b : Var Γ τ)
   | _, _, .here, _, _ => rfl
   | _, _, .there b, bufs, a => Bufs.Lemmas.dimAt_idx b bufs.2 a
 
-/-- The `int` at the position of an `int` variable is its value. -/
-theorem Env.Lemmas.intAt_idx {Γ : List Ty} (x : Var Γ .int) (ρ : Env R Γ) : ρ.intAt x.idx = ρ.get x :=
-  Bound.Lemmas.intAt_idx x ρ
-
 /-- The bound of the `int` parameter at a position is its atom, exactly. -/
 theorem Bound.Lemmas.paramBoundsFrom_getD : {Γ : List Ty} → (x : Var Γ .int) → (j : Nat) →
     (Bound.paramBoundsFrom j Γ).getD x.idx none = some (.ofAtom (.param (j + x.idx)))
@@ -215,7 +211,7 @@ theorem Lemmas.ParamsOK.paramBounds {Γ : List Ty} (ρ : Env R Γ)
   rw [Lemmas.paramBoundsFrom_getD x 0] at hv
   simp only [Option.some.injEq] at hv
   subst hv
-  exact Lemmas.mem_ofAtom ν (by rw [hν, Nat.zero_add, Lemmas.intAt_idx])
+  exact Lemmas.mem_ofAtom ν (by rw [hν, Nat.zero_add, Env.Lemmas.intAt_idx])
 
 /-- A positive product of extents has positive extents. -/
 theorem Lemmas.pos_of_axesSize_pos : (l : List Nat) → 0 < axesSize l → ∀ j, 0 < l.getD j 1
@@ -463,8 +459,8 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
       simp only [Bool.and_eq_true] at hent
       simp only [Prog.evalW, Prog.eval, el, eh]
       -- the loop: step by step the same states, with the invariant of the analysis
-      have key := Lemmas.forLoop_inv
-        (fun (st' : GroupState R shared S.outs lsize _) => ShOK ssize st'.sh ∧ ∀ lid : Fin lsize, EnvOK ν _ _ st'.pv[lid])
+      have key := Lemmas.forLoop_inv_idx
+        (fun _ (st' : GroupState R shared S.outs lsize _) => ShOK ssize st'.sh ∧ ∀ lid : Fin lsize, EnvOK ν _ _ st'.pv[lid])
         (Expr.eval (uctx gdims params bufs g δ) () lo)
         (fun i st' => body.evalW nrm lsize gdims params bufs g (nrm i, δ) st')
         (fun i st' => body.eval lsize gdims params bufs g (i, δ) st')
@@ -514,17 +510,8 @@ theorem Lemmas.EnvOK.axisEnvFrom (dims : List Nat) (i : Nat) (hpos : ∀ j, 0 < 
         by show (((i / axesSize (dims.drop (j + 1))) % dims.getD j 1 : Nat) : Int) ≤ (dims.getD j 1 : Int) - 1; omega⟩
 
 /-- The test of a launch accepts a width only when the polynomial is below the limit of the width. -/
-theorem Lemmas.lt_limit_of_width {p : Poly} {w : IntW} (h : width p ν = some w) : p.eval ν < w.limit := by
-  simp only [width] at h
-  split at h
-  · simp only [Option.some.injEq] at h
-    subst h
-    assumption
-  · split at h
-    · simp only [Option.some.injEq] at h
-      subst h
-      assumption
-    · exact absurd h (by simp)
+theorem Lemmas.lt_limit_of_width {p : Poly} {w : IntW} (h : width p ν = some w) : p.eval ν < w.limit :=
+  IntW.Lemmas.lt_limit_of_ofMag h
 
 end Launch
 
@@ -721,13 +708,7 @@ theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_widthAt (k : Kernel) (
   rcases hm : k.boundAt params bufs gdims osizes eitvs with _ | m
   · rw [hm] at hw; exact absurd hw (by simp)
   · rw [hm] at hw
-    have hlt : m < w.limit := by
-      simp only [Option.bind_some] at hw
-      split at hw
-      · simp only [Option.some.injEq] at hw; subst hw; assumption
-      · split at hw
-        · simp only [Option.some.injEq] at hw; subst hw; assumption
-        · exact absurd hw (by simp)
+    have hlt : m < w.limit := IntW.Lemmas.lt_limit_of_ofMag (by rwa [Option.bind_some] at hw)
     exact Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundAt k params bufs gdims osizes eitvs m hm _
       (w.limit - 1) he (by omega) (fun x hx => IntW.Lemmas.wrap_eq_of_natAbs_lt w x (by omega)) g hg
 

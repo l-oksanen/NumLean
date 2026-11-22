@@ -9,7 +9,8 @@ The integers of the kernel language are the mathematical integers. A backend com
 32 or 64 bits. This file is what it computes:
 
 * `IntW` (`i32`, `i64`): the machine integer a kernel is run with; `IntW.lo`, `IntW.hi` its least and greatest
-  value, `IntW.limit` the magnitudes it holds, and `IntW.wrap` two's complement wrap-around to the width;
+  value, `IntW.limit` the magnitudes it holds, `IntW.ofMag` the narrowest width for a bound of the magnitudes,
+  and `IntW.wrap` two's complement wrap-around to the width;
 * `Expr.evalW nrm`, `Stmt.evalW nrm`, `Stmt.writesW nrm`: the semantics of `IR/Eval.lean` on a machine whose
   integers are normalised by `nrm : Int → Int` after every integer operation;
 * `Prog.evalW nrm`, `Kernel.evalGroupW nrm`, `Kernel.storesW nrm`: the semantics of `IR/Prog.lean` on that
@@ -68,6 +69,11 @@ def wrap : IntW → Int → Int
 def limit : IntW → Nat
   | .i32 => 2 ^ 31
   | .i64 => 2 ^ 63
+
+/-- **The narrowest width for the magnitude bound `m`**: `i32` when `m < 2 ^ 31`, `i64` when `m < 2 ^ 63`, else
+none (`IntW.Lemmas.lt_limit_of_ofMag`). -/
+def ofMag (m : Nat) : Option IntW :=
+  if m < 2 ^ 31 then some .i32 else if m < 2 ^ 63 then some .i64 else none
 
 end IntW
 

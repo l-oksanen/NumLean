@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Machine.Bound
 public import NumLean.Kernel.Machine.PolyLemmas
+public import NumLean.Kernel.Machine.Internal.Locals
 public import NumLean.Kernel.IR.IntervalLemmas
 
 /-!
@@ -17,7 +18,7 @@ The domain of the soundness proof of `Machine/Bound.lean` (the theorem is `Kerne
   hull at most `M`) every integer on the way has magnitude at most `M`;
 * `Bound.EnvOK`: the abstract environment describes the locals (`EnvOK.get`, `EnvOK.set`, `EnvOK.of_entails`,
   `EnvOK.join_left`, …), and `Bound.ValOK` for one value;
-* `forLoop_inv`: two loops whose iterations agree where an invariant holds.
+* `forLoop_inv_idx`: two loops whose iterations agree where an invariant holds.
 -/
 
 @[expose] public section
@@ -525,51 +526,6 @@ theorem Lemmas.EnvOK.join_right : {Γ : List Ty} → (a b : AEnv) → (ρ : Env 
 
 /-! ### The `int` value at a position, and counters -/
 
-/-- The `int` at a later position of an environment is the one of its tail. -/
-theorem Lemmas.intAt_succ {σ : Ty} {Γ : List Ty} (ρ : Env R (σ :: Γ)) (j : Nat) :
-    ρ.intAt (j + 1) = Env.intAt ρ.2 j := by
-  cases σ <;> rfl
-
-/-- The `int` at the position of an `int` variable is its value. -/
-theorem Lemmas.intAt_idx : {Γ : List Ty} → (x : Var Γ .int) → (ρ : Env R Γ) → ρ.intAt x.idx = ρ.get x
-  | _, .here, _ => rfl
-  | σ :: _, .there x, ρ => by
-    have := Lemmas.intAt_idx x ρ.2
-    cases σ <;> exact this
-
-/-- A component of a small array changes no `int` value. -/
-theorem Lemmas.intAt_set_arr : {Γ : List Ty} → {r : Rank} → {sh : Shape r} → (x : Var Γ (.arr sh)) →
-    (y : SmallTensor R sh) → (ρ : Env R Γ) → (j : Nat) → (ρ.set x y).intAt j = ρ.intAt j
-  | _ :: _, _, _, .here, _, _, j => by cases j <;> rfl
-  | σ :: _, _, _, .there x, y, ρ, j => by
-    cases j with
-    | zero => cases σ <;> rfl
-    | succ j =>
-      have := Lemmas.intAt_set_arr x y ρ.2 j
-      cases σ <;> exact this
-
-/-- An assignment changes the `int` value at the position of its variable only. -/
-theorem Lemmas.intAt_set : {Γ : List Ty} → {τ : Ty} → (x : Var Γ τ) → (y : τ.denote R) → (ρ : Env R Γ) → (j : Nat) →
-    j ≠ x.idx → (ρ.set x y).intAt j = ρ.intAt j
-  | σ :: _, _, .here, _, _, j, h => by
-    cases j with
-    | zero => exact absurd rfl h
-    | succ j => cases σ <;> rfl
-  | σ :: _, _, .there x, y, ρ, j, h => by
-    cases j with
-    | zero => cases σ <;> rfl
-    | succ j =>
-      have := Lemmas.intAt_set x y ρ.2 j (by simpa [Var.idx] using h)
-      cases σ <;> exact this
-
-/-- An assignment to an `int` variable sets the `int` value at its position. -/
-theorem Lemmas.intAt_set_self : {Γ : List Ty} → (x : Var Γ .int) → (y : Int) → (ρ : Env R Γ) →
-    (ρ.set x y).intAt x.idx = y
-  | _ :: _, .here, _, _ => rfl
-  | σ :: _, .there x, y, ρ => by
-    have := Lemmas.intAt_set_self x y ρ.2
-    cases σ <;> exact this
-
 /-- An `int` local with a bound is described by it, by its position. -/
 theorem Lemmas.EnvOK.intAt_mem : {Γ : List Ty} → (ρa : AEnv) → (ρ : Env R Γ) → (j : Nat) → EnvOK ν Γ ρa ρ →
     isIntAt Γ j = true → (v : BV) → ρa.getD j none = some v → BV.Mem ν (ρ.intAt j) v
@@ -580,7 +536,7 @@ theorem Lemmas.EnvOK.intAt_mem : {Γ : List Ty} → (ρa : AEnv) → (ρ : Env R
   | σ :: Γ, ρa, ρ, j + 1, h, hi, v, hv => by
     have hi' : isIntAt Γ j = true := by cases σ <;> exact hi
     have := Lemmas.EnvOK.intAt_mem ρa.tail ρ.2 j h.2 hi' v (by rw [← Lemmas.getD_succ_eq_tail]; exact hv)
-    rw [Lemmas.intAt_succ]
+    rw [Env.Lemmas.intAt_succ]
     exact this
 
 /-- What is known of a local after forgetting another one is what was known of it. -/
@@ -611,7 +567,7 @@ theorem Lemmas.EnvOK.of_setNone : {Γ : List Ty} → (ρa : AEnv) → (ρ : Env 
     · have h2 := h.2
       simpa [setAt] using h2
     · obtain ⟨hi, hm⟩ := hcnd v (by simpa using hv)
-      rw [Lemmas.intAt_succ] at hm
+      rw [Env.Lemmas.intAt_succ] at hm
       exact ⟨by cases σ <;> exact hi, hm⟩
 
 /-- **The bounds of counters may be claimed** when each is an `int` that its bound describes. -/
@@ -669,33 +625,13 @@ end Env
 
 /-- **Two loops whose iterations agree where an invariant of the iteration number holds** compute the same, and
 the invariant of the last number holds after them. -/
-theorem Lemmas.forLoop_inv_idx {α : Type} (J : Nat → α → Prop) (l : Int) (f g : Int → α → α) :
-    ∀ (cnt : Nat), (∀ k, k < cnt → ∀ a, J k a → f (l + k) a = g (l + k) a ∧ J (k + 1) (g (l + k) a)) → ∀ a0, J 0 a0 →
-      forLoop l cnt f a0 = forLoop l cnt g a0 ∧ J cnt (forLoop l cnt g a0) := by
-  intro cnt
-  induction cnt with
-  | zero => intro _ a0 h0; exact ⟨rfl, h0⟩
-  | succ n ih =>
-    intro h a0 h0
-    obtain ⟨e, j⟩ := ih (fun k hk => h k (Nat.lt_succ_of_lt hk)) a0 h0
-    obtain ⟨e', j'⟩ := h n (Nat.lt_succ_self n) _ j
-    rw [KernelLang.Lemmas.forLoop_succ, KernelLang.Lemmas.forLoop_succ, e]
-    exact ⟨e', j'⟩
-
-/-- **Two loops whose iterations agree where an invariant holds** compute the same, and the invariant holds
-after them: `f` and `g` agree at the index `l + k` on every state that satisfies `J`, and `g` keeps `J`. -/
-theorem Lemmas.forLoop_inv {α : Type} (J : α → Prop) (l : Int) (f g : Int → α → α) :
-    ∀ (cnt : Nat), (∀ k, k < cnt → ∀ a, J a → f (l + k) a = g (l + k) a ∧ J (g (l + k) a)) → ∀ a0, J a0 →
-      forLoop l cnt f a0 = forLoop l cnt g a0 ∧ J (forLoop l cnt g a0) := by
-  intro cnt
-  induction cnt with
-  | zero => intro _ a0 h0; exact ⟨rfl, h0⟩
-  | succ n ih =>
-    intro h a0 h0
-    obtain ⟨e, j⟩ := ih (fun k hk => h k (Nat.lt_succ_of_lt hk)) a0 h0
-    obtain ⟨e', j'⟩ := h n (Nat.lt_succ_self n) _ j
-    rw [KernelLang.Lemmas.forLoop_succ, KernelLang.Lemmas.forLoop_succ, e]
-    exact ⟨e', j'⟩
+theorem Lemmas.forLoop_inv_idx {α : Type} (J : Nat → α → Prop) (l : Int) (f g : Int → α → α) (cnt : Nat)
+    (h : ∀ k, k < cnt → ∀ a, J k a → f (l + k) a = g (l + k) a ∧ J (k + 1) (g (l + k) a)) (a0 : α) (h0 : J 0 a0) :
+    forLoop l cnt f a0 = forLoop l cnt g a0 ∧ J cnt (forLoop l cnt g a0) :=
+  KernelLang.Lemmas.forLoop_inv_count (fun k b => forLoop l k f a0 = b ∧ J k b) l cnt g a0 ⟨rfl, h0⟩
+    fun k b hk hb => by
+      obtain ⟨e, j⟩ := h k hk b hb.2
+      exact ⟨by rw [KernelLang.Lemmas.forLoop_succ, hb.1, e], j⟩
 
 end Bound
 
