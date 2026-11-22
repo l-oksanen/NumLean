@@ -93,8 +93,12 @@ fill of the fresh output, the call.
 * `@[kernel_rewrite]`: equations `lhs = rhs` that `compile_ofFn` applies first (`simp only` with them, `let`s
   kept); the translation is then proved through the equation. This is how a library hands its own loops to the
   translator (NumLeanAD's `sum`, over `for_all_fast`, needs `sum n f = Fin.foldl n (fun s i => s + f i) 0`).
-* Limits: the body of a loop is one expression (a `let` in it is substituted, so it is computed as often as it is
-  used: `let r := a - b; r * r` computes `a - b` twice, with the same bits); no loop inside a loop.
+* The body of a loop is a statement that sets the accumulator (`compileStmt`, lemmas `stmtRet`, `stmtLet`,
+  `stmtFold`, `loopFold`): `let`s in it are locals, folds in it are nested loops. A `let` inside an expression is
+  floated out first (`floatLet?`, the same term up to `zeta`; out of a loop when it does not use the loop's
+  variables), and bodies are beta-reduced.
+* Nested folds, `sum m fun j => let t := A[i, j]; t * sum n fun k => B[j, k] * t`: 5.9× faster than `ofFn` at
+  100 × 100×100 (bit-identical; under load ~9, so absolute numbers of that run are ~1.5× higher).
 
 Measurements (same machine, load ~7, median of 21, ns per element, bit-identical):
 
@@ -109,7 +113,7 @@ Measurements (same machine, load ~7, median of 21, ns per element, bit-identical
 
 1. (Partly done.) The rest of the fixed cost: the run-time test (bounds known by typing), the zero fill. For
    tiny launches, a Lean-native lowering of the same IR.
-2. Phase 2, rest: loop bodies as statements (their `let`s, nested loops); integer buffers (`LookupMap`) for ht
+2. Phase 2, rest: integer buffers (`LookupMap`) for ht
    `skinStep`/`boneStep`; the `@[kernel_rewrite]` equation of NumLeanAD's `sum` (in NumLeanAD).
 3. Phase 3: `SmallTensor` values and outputs (`vofFn`, `.arr` outputs); targets: ba, the ht builders.
 4. `tanh` (and the other `ROps` functions) as IR primitives; other leaf index types (`Idx`, `FinHTuple`).

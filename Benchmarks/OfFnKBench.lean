@@ -89,6 +89,11 @@ theorem triIdx_lt {d i j : Nat} (hij : i < j) (hj : j < d) :
   Tensor.ofFnK fun j => qrow[j] * xc[j] + sum j.val fun i =>
     lrow[triIdx (⟨i.val, Nat.lt_trans i.isLt j.isLt⟩ : Fin d) j i.isLt] * xc[(⟨i.val, Nat.lt_trans i.isLt j.isLt⟩ : Fin d)]
 
+@[noinline] def nestedF (A : Float64^[p, m]) (B : Float64^[m, n]) : Float64^[p] :=
+  Tensor.ofFn fun i => sum m fun j => let t := A[i, j]; t * sum n fun k => B[j, k] * t
+@[noinline] def nestedK (A : Float64^[p, m]) (B : Float64^[m, n]) : Float64^[p] :=
+  Tensor.ofFnK fun i => sum m fun j => let t := A[i, j]; t * sum n fun k => B[j, k] * t
+
 /-! ### Harness -/
 
 @[noinline] def call {α : Type} (p : Unit → α) : IO α := pure (p ())
@@ -171,5 +176,9 @@ def main (args : List String) : IO UInt32 := do
     let l : Float64^[triSize d] := vec _ 7
     let x := vec d 8
     ok := ok && (← row "gmm qTimesX" s!"d = {d}" reps (fun _ => qTimesXF q l x) (fun _ => qTimesXK q l x))
+  for (p, m, n) in [(1, 1, 1), (10, 10, 10), (100, 100, 100)] do
+    let A := mat p m 9
+    let B := mat m n 10
+    ok := ok && (← row "nested folds" s!"{p}, {m}×{n}" reps (fun _ => nestedF A B) (fun _ => nestedK A B))
   IO.println (if ok then "all results agree bit for bit" else "SOME RESULTS DIFFER")
   return if ok then 0 else 1

@@ -347,21 +347,55 @@ theorem Lemmas.forLoop_foldl {n : Nat} (g : R → Fin n → R) (step : Int → E
     rw [this]
     rfl
 
-/-- **A fold `Fin.foldl n g init` of scalars**: `let mut acc := init; for i in [0:n] do acc := g acc i`, then the
-rest of the body, with the fold as its innermost local. -/
-theorem Lemmas.foldl {τ : Ty} {n : Nat} {v : Expr S Γ .real} {en : Expr S (.real :: Γ) .int}
-    {G : Expr S (.int :: .real :: Γ) .real} {B : Body S (.real :: Γ) τ} {init : R} {g : R → Fin n → R}
-    {F : R → τ.denote R} (hv : v.eval c ρ = init) (hn : en.eval c (init, ρ) = (n : Int))
-    (hG : ∀ (i : Fin n) (acc : R), G.eval c (((i : Nat) : Int), (acc, ρ)) = g acc i)
-    (hB : ∀ s, B.eval c (s, ρ) = F s) :
-    (Body.letMut v (Body.seq (Stmt.forRange (.litInt 0) en (Stmt.assign (Var.there Var.here) G)) B)).eval c ρ
-      = F (Fin.foldl n g init) := by
-  show B.eval c ((Stmt.forRange (.litInt 0) en (Stmt.assign (Var.there Var.here) G)).eval c (v.eval c ρ, ρ)) = _
-  rw [hv]
-  show B.eval c (forLoop (0 : Int) ((en.eval c (init, ρ)) - 0).toNat
-    (fun i ρ' => ((Stmt.assign (Var.there Var.here) G).eval c (i, ρ')).2) (init, ρ)) = _
+/-- The loop of a fold, with any statement as its body: an iteration sets the accumulator to `g acc i` and leaves
+the rest of the environment. -/
+theorem Lemmas.loopFold {n : Nat} {en : Expr S (.real :: Γ) .int} {body : Stmt S (.int :: .real :: Γ)} {init : R}
+    {g : R → Fin n → R} (hn : en.eval c (init, ρ) = (n : Int))
+    (hG : ∀ (i : Fin n) (acc : R), body.eval c (((i : Nat) : Int), (acc, ρ)) = (((i : Nat) : Int), (g acc i, ρ))) :
+    (Stmt.forRange (.litInt 0) en body).eval c (init, ρ) = (Fin.foldl n g init, ρ) := by
+  show forLoop (0 : Int) ((en.eval c (init, ρ)) - 0).toNat (fun i ρ' => (body.eval c (i, ρ')).2) (init, ρ) = _
   rw [hn, Int.sub_zero, Int.toNat_natCast,
-    forLoop_foldl g _ (fun i acc => by show (G.eval c _, ρ) = _; rw [hG]) init n (Nat.le_refl n), hB]
+    forLoop_foldl g _ (fun i acc => by show (body.eval c _).2 = _; rw [hG]) init n (Nat.le_refl n)]
+  rfl
+
+/-- **A fold `Fin.foldl n g init` of scalars**: `let mut acc := init; for i in [0:n] do …`, then the rest of the
+body, with the fold as its innermost local. -/
+theorem Lemmas.foldl {τ : Ty} {n : Nat} {v : Expr S Γ .real} {en : Expr S (.real :: Γ) .int}
+    {body : Stmt S (.int :: .real :: Γ)} {B : Body S (.real :: Γ) τ} {init : R} {g : R → Fin n → R}
+    {F : R → τ.denote R} (hv : v.eval c ρ = init) (hn : en.eval c (init, ρ) = (n : Int))
+    (hG : ∀ (i : Fin n) (acc : R), body.eval c (((i : Nat) : Int), (acc, ρ)) = (((i : Nat) : Int), (g acc i, ρ)))
+    (hB : ∀ s, B.eval c (s, ρ) = F s) :
+    (Body.letMut v (Body.seq (Stmt.forRange (.litInt 0) en body) B)).eval c ρ = F (Fin.foldl n g init) := by
+  show B.eval c ((Stmt.forRange (.litInt 0) en body).eval c (v.eval c ρ, ρ)) = _
+  rw [hv, loopFold hn hG, hB]
+
+/-! #### Statements that compute a value into a variable
+
+The body of a loop is a statement whose effect is to set the accumulator: `Stmt.eval c ρ s = Env.set v x ρ`. -/
+
+/-- `v := e`. -/
+theorem Lemmas.stmtRet {τ : Ty} (v : Var Γ τ) {e : Expr S Γ τ} {x : τ.denote R} (he : e.eval c ρ = x) :
+    (Stmt.assign v e).eval c ρ = Env.set v x ρ := by
+  show Env.set v (e.eval c ρ) ρ = _
+  rw [he]
+
+/-- `let y := e; s`, with `s` setting the variable. -/
+theorem Lemmas.stmtLet {σ τ : Ty} {v : Var Γ τ} {e : Expr S Γ σ} {s : Stmt S (σ :: Γ)} {x : σ.denote R}
+    {F : σ.denote R → τ.denote R} (he : e.eval c ρ = x) (hs : ∀ y, s.eval c (y, ρ) = Env.set (Var.there v) (F y) (y, ρ)) :
+    (Stmt.letMut e s).eval c ρ = Env.set v (F x) ρ := by
+  show (s.eval c (e.eval c ρ, ρ)).2 = _
+  rw [he, hs]
+  rfl
+
+/-- `let s := Fin.foldl n g init; t`, with `t` setting the variable. -/
+theorem Lemmas.stmtFold {τ : Ty} {v : Var Γ τ} {n : Nat} {e : Expr S Γ .real} {en : Expr S (.real :: Γ) .int}
+    {body : Stmt S (.int :: .real :: Γ)} {t : Stmt S (.real :: Γ)} {init : R} {g : R → Fin n → R}
+    {F : R → τ.denote R} (he : e.eval c ρ = init) (hn : en.eval c (init, ρ) = (n : Int))
+    (hG : ∀ (i : Fin n) (acc : R), body.eval c (((i : Nat) : Int), (acc, ρ)) = (((i : Nat) : Int), (g acc i, ρ)))
+    (ht : ∀ y, t.eval c (y, ρ) = Env.set (Var.there v) (F y) (y, ρ)) :
+    (Stmt.letMut e (Stmt.seq (Stmt.forRange (.litInt 0) en body) t)).eval c ρ = Env.set v (F (Fin.foldl n g init)) ρ := by
+  show (t.eval c ((Stmt.forRange (.litInt 0) en body).eval c (e.eval c ρ, ρ))).2 = _
+  rw [he, loopFold hn hG, ht]
   rfl
 
 end Steps

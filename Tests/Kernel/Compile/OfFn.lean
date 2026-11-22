@@ -84,6 +84,12 @@ def qTimesX {d : Nat} (qrow : R^[d]) (lrow : R^[triSize d]) (xc : R^[d]) : R^[d]
         lrow[triIdx (⟨i.val, Nat.lt_trans i.isLt j.isLt⟩ : Fin d) j i.isLt] *
           xc[(⟨i.val, Nat.lt_trans i.isLt j.isLt⟩ : Fin d)]
 
+/-- Nested folds, a `let` in the body of a loop. -/
+def nested {m n p : Nat} (A : R^[p, m]) (B : R^[m, n]) : R^[p] :=
+  Tensor.ofFnK fun i => sum m fun j =>
+    let t := A[i, j]
+    t * sum n fun k => B[j, k] * t
+
 /-- A sum written another way, translated through a `@[kernel_rewrite]` equation. -/
 def sumL (n : Nat) (f : Fin n → R) : R := (List.finRange n).foldl (fun s i => s + f i) 0
 
