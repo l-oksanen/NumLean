@@ -151,16 +151,19 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/Direct.lean`: Launches on the operands themselves: the kernels of the vector operations
     - `Kernel/Host/Dispatch.lean`: The dispatch of the host: which of two `TensorRingOps` a call runs
     - `Kernel/Host/Family.lean`: The compiled code of a given kernel, and of a family of kernels
+    - `Kernel/Host/Fresh.lean`: Launches of compiled code into a fresh output that the launch stores entirely
     - `Kernel/Host/Front.lean`: Compiled launches of store kernels and of per-element kernels
     - `Kernel/Host/GemmFast.lean`: The fast matrix product on the host: tiles, on NumLean's layouts
     - `Kernel/Host/GemvMat.lean`: The matrix-vector product of a matrix through any layout, with compiled launches
     - `Kernel/Host/GerRows.lean`: The rank-one update of a matrix by rows or by columns, with compiled launches
     - `Kernel/Host/Lib.lean`: The kernels of the library, compiled on the host, and the tables of their code
     - `Kernel/Host/Map.lean`: Element-wise maps by the compiled kernel of their tree
+    - `Kernel/Host/MapCode.lean`: The compiled code of `Tensor.map` and `Tensor.zipWith` at `Float32` and `Float64`
     - `Kernel/Host/Model.lean`: The scalar models of the float scalars
     - `Kernel/Host/Ops.lean`: Operations of `Ops/` with compiled launches
     - `Kernel/Host/RealAction.lean`: The real action on `Complex64` tensors by compiled kernels
     - `Kernel/Host/ReduceFast.lean`: The reductions in the order of the host, with compiled launches
+    - `Kernel/Host/Registry.lean`: The registry of compiled code: `HasCode` and `HasFamilyCode`
     - `Kernel/Host/Ring.lean`: `TensorRingOps` from the compiled kernels
     - `Kernel/Host/ScatterAdd.lean`: The ordered scatter-add of the host: a dispatch between NumLean's loop and the compiled launch
     - `Kernel/Host/Test.lean`: The test of a launch of a compiled kernel
@@ -209,6 +212,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/IVec.lean`: Small arrays of integers: `int[n]`
     - `Kernel/Lib/LinAlg.lean`: LinAlg: linear algebra to call from kernels
     - `Kernel/Lib/Map.lean`: The kernel of an element-wise map (`MapExpr.toKernel`)
+    - `Kernel/Lib/MapLayout.lean`: The kernel of an element-wise map through layouts of any rank (`MapExpr.mapN`)
     - `Kernel/Lib/Prim.lean`: Primitives: the fused multiply-add and the hyperbolic tangent
     - `Kernel/Lib/Reduce.lean`: Reductions: the sum as a fixed tree, and lane programs
     - `Kernel/Lib/ScatterRed.lean`: The ordered scatter-add of one destination per work item
@@ -219,7 +223,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
       - `Kernel/Lib/Gemm/RegB.lean`: The register-blocked matrix product of a batch, with `alpha` in the kernel
       - `Kernel/Lib/Gemm/TileC.lean`: The matrix product on the host: a tile of the product per work item
       - `Kernel/Lib/Gemm/Tiled.lean`: The matrix product as a work-group program
-    - `Kernel/Lib/Internal/`: tier 3, 16 files
+    - `Kernel/Lib/Internal/`: tier 3, 17 files
       - `Kernel/Lib/Internal/Gemm/`: The matrix product, the specification side: the proofs
       - `Kernel/Lib/Internal/Reduce/`: Reductions: the proofs of the halving tree and of the lane programs
       - `Kernel/Lib/Internal/Update/`: The updates in place: what they store, independence, and that they may store into what they read
@@ -256,7 +260,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Ops/Scatter.lean`: Scattering a row-major tensor into a destination given by a NumLean layout
     - `Kernel/Ops/ScatterAdd.lean`: The ordered scatter-add through NumLean's layouts as one launch
     - `Kernel/Ops/Update.lean`: `tensorScal`, `tensorMul` and the updates from a row-major operand through NumLean's layouts of any rank
-    - `Kernel/Ops/Internal/`: tier 3, 11 files
+    - `Kernel/Ops/Internal/`: tier 3, 12 files
       - `Kernel/Ops/Internal/ScatterAdd/`: The ordered scatter-add through NumLean's layouts as one launch: the proofs
     - `Kernel/Ops/ScatterAdd/`: The ordered scatter-add through NumLean's layouts as one launch
       - `Kernel/Ops/ScatterAdd/Plan.lean`: The ordered scatter-add through layouts: which entries add into which destination
@@ -419,6 +423,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Storage/IndexInteger.lean`: `IndexInteger`: the entry type of a storage, for kernels written once
   - `Storage/Scatter.lean`: `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks`: scatter of blocks through an index table
   - `Storage/SetElem.lean`: `SetElem`: functional element update
+  - `Storage/Uninit.lean`: `UninitStorage`: storage whose contents do not matter
   - `Storage/Buffer/`: `Buffer K`: packed arrays of fixed-size elements over `ByteArray`
     - `Storage/Buffer/Build.lean`: `Buffer K`: uninitialised memory and in-place construction
     - `Storage/Buffer/Ops.lean`: `Buffer K`: updates and size-changing operations
@@ -427,7 +432,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Storage/HasFlatRepr/`: `HasFlatRepr`: flat scalar storage of a type
     - `Storage/HasFlatRepr/Equiv.lean`: `HasFlatRepr` along an equivalence
     - `Storage/HasFlatRepr/Instances.lean`: Instances of `HasFlatRepr`
-  - `Storage/Internal/`: tier 3, 21 files
+  - `Storage/Internal/`: tier 3, 22 files
     - `Storage/Internal/IndexArray/`: tier 3, 9 files
 - `Tactic/`: Tactic: tactics of the library
   - `Tactic/ApplyRuleSets.lean`: The `apply_rulesets` tactic
