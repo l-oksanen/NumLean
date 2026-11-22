@@ -155,6 +155,13 @@ def matSq {n : Nat} (X : R^[n, 2, 2]) : Tensor (R^⟦2, 2⟧) (Fin n) :=
 def rowSum3 {n m : Nat} (X : R^[n, m, 3]) (w : R^[m]) : Tensor (R^⟦3⟧) (Fin n) :=
   Tensor.ofFnK fun i => Fin.foldl m (fun (acc : R^⟦3⟧) j => acc + w[j] • (⊞ (k : Fin 3) => X[i, j, k])) 0
 
+/-- Reads of captured tensors of small tensors: loads of their flat storage. -/
+def crossAll {n : Nat} (X Y : Tensor (R^⟦3⟧) (Fin n)) : Tensor (R^⟦3⟧) (Fin n) :=
+  Tensor.ofFnK fun i => SmallTensor.cross₃ X[i] Y[i]
+
+def gram {n m : Nat} (X : Tensor (R^⟦3⟧) (Fin n × Fin m)) : R^[n, m] :=
+  Tensor.ofFnK fun ij => (X[ij]).dot X[(ij.1, ij.2)]
+
 theorem rodAll_eq {n : Nat} (X R3 : R^[n, 3]) :
     rodAll X R3 = Tensor.ofFn fun i : Fin n => rodrigues (⊞ k => R3[i, k]) (⊞ k => X[i, k]) :=
   Lemmas.ofFnK_eq _ _

@@ -616,6 +616,33 @@ partial def compileSmallComp (t : Lean.Expr) (k : Nat) : CM Emit := do
         return (ir, hint pf (← evalEq ec sc.ρ ir (← target)))
   -- a closed small tensor: the component is a parameter
   if ← isClosed t then return ← addParam (← target) tyReal
+  -- an entry of a captured tensor of small tensors: a load of its flat storage (`Lemmas.stLoad`)
+  if t.isAppOfArity ``GetElem.getElem 8 then
+    let args := t.getAppArgs
+    let coll ← whnfR args[0]!
+    if coll.isAppOf ``Tensor then
+      if !(← withReducible (isDefEq (← inferType args[6]!) coll.getAppArgs[1]!)) then
+        if let some t' ← unfoldProjInst? t then return ← compileSmallComp t'.headBeta k
+      let x := args[5]!
+      unless ← isClosed x do unsupported "read of a tensor that the body computes" t
+      let xflat ← mkAppM ``Tensor.flat #[← mkAppM ``flatT #[x]]
+      let b ← addBuf xflat
+      let off ← linearize (← compileIdx args[6]!)
+      return fun ec => do
+        let (eo, ho) ← off ec
+        let Γ := listTy sc.tys
+        let bv ← mkVar ec.bufTys b
+        let pos := mkApp5 (mkConst ``Expr.ibin) ec.S Γ (mkConst ``IBin.add)
+          (mkApp5 (mkConst ``Expr.ibin) ec.S Γ (mkConst ``IBin.mul) (irLitInt ec.S Γ N) eo) (irLitInt ec.S Γ k)
+        let ir := mkApp5 (mkConst ``Expr.load) ec.S Γ tyReal bv pos
+        let lhs ← mkAppM ``Bufs.get #[bv, ← mkAppM ``Ctx.bufs #[ec.c]]
+        let view ← mkAppM ``AnyBuf.view #[← mkAppM ``AnyBuf.ofTensor #[xflat]]
+        let hb := hint (← mkEqRefl view) (← mkEq lhs view)
+        let xa := ty.getAppArgs
+        let pf ← mkAppOptM ``Lemmas.stLoad ((ec.ctx4 ++ #[ec.S, Γ, ec.c, sc.ρ, xa[3]!, xa[4]!]).map some
+          ++ #[none, none, none, none, none, none, none, none, none, some bv, some x, some hb, none, none, some ho,
+            some (mkNatLit k), some (ltProof k (mkNatLit N))])
+        return (ir, hint pf (← evalEq ec sc.ρ ir (← target)))
   let zip (lem op : Name) : CM Emit := do
     node lem (irRBin op) [← compileSmallComp t.appFn!.appArg! k, ← compileSmallComp t.appArg! k]
   if t.isAppOfArity ``HAdd.hAdd 6 then return ← zip ``Lemmas.stAdd ``RBin.add

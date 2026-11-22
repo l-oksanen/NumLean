@@ -149,6 +149,11 @@ point by `i % (n + 1)`, not a `LookupMap`): 1000 obs 50.7 → 23.5 (2.2×), 1000
 | `Σ_j w[j] • X[i, j, :]`, accumulator `R^⟦3⟧` | 10000, m = 4 | 27.6 | 2.5 | 11.0× |
 | same | 10000, m = 32 | 85.3 | 13.9 | 6.2× |
 | `matVecMul` 3×3 per item | 100000 | 22.0 | 2.5 | 8.7× |
+| `cross₃ X[i] Y[i]`, `X Y : Tensor (R^⟦3⟧) (Fin n)` | 100000 | 22.2 | 1.9 | 11.8× |
+
+* **Reads of captured tensors of small tensors** `x[t]`: the buffer is the flat storage `Tensor.flat (flatT x)`
+  (reals, no copy), and component `k` is the load at `N * toFin t + k` (`Lemmas.stLoad`, through
+  `getFlat_getElem_ofFlat`); so the direct launch still applies.
 
 ## Next
 
@@ -163,7 +168,7 @@ point by `i % (n + 1)`, not a `LookupMap`): 1000 obs 50.7 → 23.5 (2.2×), 1000
    (`< n`, from `LookupMap.Valid`) for `Kernel.bound`. ht's `skinStep`/`boneStep` read only tensors and are
    already in the subset. The `@[kernel_rewrite]` equation of NumLeanAD's `sum` belongs in NumLeanAD.
 3. Phase 3, rest: small tensors at non-literal indices (`comp` of an IR value), ranks above 2, small-tensor `let`s
-   inside loop bodies (`compileStmt` substitutes them), reads of tensors of small tensors (buffers of `real[s]`).
+   inside loop bodies (`compileStmt` substitutes them), vector loads (`loadv`) for the components of `x[t]`.
 4. Done for `tanh` (`Lib.tanh`, `__builtin_tanh` on the host). The other `ROps` functions the same way when
    needed; other leaf index types (`Idx`, `FinHTuple`).
 5. Phase 4: reverse mode of compiled kernels (with NumLeanAD's pattern kernels).

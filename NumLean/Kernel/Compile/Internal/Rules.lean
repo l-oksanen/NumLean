@@ -6,6 +6,7 @@ public import NumLean.Kernel.IR.EvalLemmas
 public import NumLean.Kernel.IR.AxesLemmas
 public import NumLean.Kernel.IR.KFunLemmas
 public import NumLean.Kernel.Lib.Tanh
+public import NumLean.Kernel.Run.InPlaceLemmas
 
 /-!
 # The step lemmas of `compile_ofFn`
@@ -489,6 +490,26 @@ theorem Lemmas.dot_eq_sumFn {n : Nat} (x y : R^⟦n⟧) : x.dot y = sumFn n (fun
 theorem Lemmas.stVar {v : Var Γ (.arr s)} (k : Nat) (hk : k < s.numel) :
     (Expr.comp (Expr.var v) (.litInt k)).eval c ρ = (Env.get v ρ).getFlat ⟨k, hk⟩ :=
   KernelLang.Lemmas.vcomp_natCast _ k hk
+
+/-- **A component of an entry of a captured tensor of small tensors** `x[t]`: the load of the flat storage of `x`
+(a buffer of reals, `Tensor.flat`) at `N * toFin t + k`. -/
+theorem Lemmas.stLoad {Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type} {nI : Nat} {q : Rank}
+    {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh] (b : Var S.bufs .real)
+    (x : Tensor (SmallTensor R s) I) (hb : c.bufs.get b = (AnyBuf.ofTensor (Tensor.flat (flatT x))).view)
+    {e : Expr S Γ .int} {t : I} (he : e.eval c ρ = ((toFin t).val : Int)) (k : Nat) (hk : k < s.numel) :
+    (Expr.load b (.ibin .add (.ibin .mul (.litInt (s.numel : Int)) e) (.litInt (k : Int)))).eval c ρ
+      = (x[t]).getFlat ⟨k, hk⟩ := by
+  have hpos : s.numel * (toFin t).val + k < nI * s.numel := Lemmas.scalarPos_lt (toFin t).isLt hk
+  show (c.bufs.get b).read ((s.numel : Int) * e.eval c ρ + (k : Int)) = _
+  rw [hb, he]
+  have hcast : ((s.numel : Int) * ((toFin t).val : Int) + (k : Int)) = ((s.numel * (toFin t).val + k : Nat) : Int) := by
+    push_cast; rfl
+  rw [hcast, BufView.Lemmas.read_natCast _ _ hpos]
+  show (if h : s.numel * (toFin t).val + k < nI * s.numel then
+      (flatT (Tensor.flat (flatT x)))[(⟨_, h⟩ : Fin (nI * s.numel))] else 0) = _
+  simp only [hpos, ↓reduceDIte]
+  have := Lemmas.getFlat_getElem_ofFlat (Tensor.flat (flatT x)) (toFin t) ⟨k, hk⟩
+  exact this.symm
 
 /-- The components of a small result, from a list of scalar expressions (zero beyond its end). -/
 def listExpr {S : Sig} {Γ : List Ty} (N : Nat) (l : List (Expr S Γ .real)) : Fin N → Expr S Γ .real :=

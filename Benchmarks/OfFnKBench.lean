@@ -157,6 +157,11 @@ theorem triIdx_lt {d i j : Nat} (hij : i < j) (hj : j < d) :
 @[noinline] def matVecK (A : Float64^[n, 3, 3]) (X : Float64^[n, 3]) : Tensor (Float64^⟦3⟧) (Fin n) :=
   Tensor.ofFnK fun i => SmallTensor.matVecMul (⊞ (a : Fin 3) (b : Fin 3) => A[i, a, b]) (⊞ (k : Fin 3) => X[i, k])
 
+@[noinline] def crossF (X Y : Tensor (Float64^⟦3⟧) (Fin n)) : Tensor (Float64^⟦3⟧) (Fin n) :=
+  Tensor.ofFn fun i => SmallTensor.cross₃ X[i] Y[i]
+@[noinline] def crossK (X Y : Tensor (Float64^⟦3⟧) (Fin n)) : Tensor (Float64^⟦3⟧) (Fin n) :=
+  Tensor.ofFnK fun i => SmallTensor.cross₃ X[i] Y[i]
+
 /-! ### Harness -/
 
 @[noinline] def call {α : Type} (p : Unit → α) : IO α := pure (p ())
@@ -283,5 +288,9 @@ def main (args : List String) : IO UInt32 := do
     let A : Float64^[n, 3, 3] := Tensor.ofFn fun ijk => val (ijk.1.val * 9 + ijk.2.1.val * 3 + ijk.2.2.val + 5)
     let X := mat n 3 16
     ok := ok && (← row3 "matVecMul 3×3" s!"{n}" reps (fun _ => matVecF A X) (fun _ => matVecK A X))
+  for n in [1, 100, 100000] do
+    let X : Tensor (Float64^⟦3⟧) (Fin n) := Tensor.ofFn fun i => ⊞ (k : Fin 3) => val (i.val * 3 + k.val + 17)
+    let Y : Tensor (Float64^⟦3⟧) (Fin n) := Tensor.ofFn fun i => ⊞ (k : Fin 3) => val (i.val * 3 + k.val + 18)
+    ok := ok && (← row3 "cross₃ of tensors of R^⟦3⟧" s!"{n}" reps (fun _ => crossF X Y) (fun _ => crossK X Y))
   IO.println (if ok then "all results agree bit for bit" else "SOME RESULTS DIFFER")
   return if ok then 0 else 1
