@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Host.FamilyLemmas
 public import NumLean.Kernel.Host.Map
+public import NumLean.Kernel.Host.FrontLemmas
 public import NumLean.Kernel.Ops.MapLemmas
 
 /-!
@@ -9,7 +10,9 @@ public import NumLean.Kernel.Ops.MapLemmas
 
 * `Host.Lemmas.mapK_eq`, `zipK_eq`: the compiled maps are `Ops.mapK`, `Ops.zipK`, through any instance of
   `KernelOps R`;
-* `Host.Lemmas.toVector_mapK`, `toVector_zipK`: **the map (zip) of `f`** when the tree computes `f`.
+* `Host.Lemmas.toVector_mapK`, `toVector_zipK`: **the map (zip) of `f`** when the tree computes `f`;
+* `Host.Lemmas.toVector_mapRunFn₁`, `toVector_mapRunFn₂`: **the runs through layouts are exactly
+  `Vector.tensorMap f`, `Vector.tensorZip f`**, compiled or not, under `LawfulTensorKernelOps`.
 -/
 
 @[expose] public section
@@ -44,5 +47,40 @@ theorem Lemmas.toVector_zipK {nparam n : Nat} (t : MapExpr R 2 nparam) (params :
     (zipK t params c xs ys).toVector = Vector.zipWith f xs.toVector ys.toVector := by
   let _ : KernelOps R := instKernelOpsDefault
   rw [Lemmas.zipK_eq, Ops.Lemmas.toVector_zipK t params f hk]
+
+variable {q : Rank} {shape : Shape q}
+
+/-- **The map through a layout is `Vector.tensorMap f`**, compiled or not. -/
+theorem Lemmas.toVector_mapRunFn₁ [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] {nparam : Nat}
+    (t : MapExpr R 1 nparam) (F : Family (MapExpr.mapFam t) R) (floor : Nat) (f : R → R)
+    (params : Fin nparam → R) (hk : IsMap₁ t params f) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
+    (hx : xmap.Injective) :
+    (mapRunFn₁ t F floor f params hk xs xmap hx).toVector = Vector.tensorMap f xs.toVector xmap hx := by
+  unfold mapRunFn₁
+  split
+  · exact LawfulTensorKernelOps.toVector_tensorMap f t params hk xs xmap hx
+  · split
+    · next c _ =>
+      let _ : KernelOps R := instKernelOpsDefault
+      exact (congrArg Tensor.toVector (StoreKernel.Lemmas.runInPlaceHost_eq (t.mapN _) c _ _ _ _ _ _)).trans
+        (Ops.Lemmas.toVector_map t params f hk xs xmap hx)
+    · exact LawfulTensorKernelOps.toVector_tensorMap f t params hk xs xmap hx
+
+/-- **The zip through two layouts is `Vector.tensorZip f`**, compiled or not. -/
+theorem Lemmas.toVector_mapRunFn₂ [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] {nparam : Nat}
+    (t : MapExpr R 2 nparam) (F : Family (MapExpr.mapFam t) R) (floor : Nat) (f : R → R → R)
+    (params : Fin nparam → R) (hk : IsMap₂ t params f) {m n : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
+    (hx : xmap.Injective) (ys : R^[m]) (ymap : Layout shape h(m)) :
+    (mapRunFn₂ t F floor f params hk xs xmap hx ys ymap).toVector
+      = Vector.tensorZip f xs.toVector xmap hx ys.toVector ymap := by
+  unfold mapRunFn₂
+  split
+  · exact LawfulTensorKernelOps.toVector_tensorZip f t params hk xs xmap hx ys ymap
+  · split
+    · next c _ =>
+      let _ : KernelOps R := instKernelOpsDefault
+      exact (congrArg Tensor.toVector (StoreKernel.Lemmas.runInPlaceHost_eq (t.mapN _) c _ _ _ _ _ _)).trans
+        (Ops.Lemmas.toVector_zip t params f hk xs xmap hx ys ymap)
+    · exact LawfulTensorKernelOps.toVector_tensorZip f t params hk xs xmap hx ys ymap
 
 end NumLean.KernelLang.Host

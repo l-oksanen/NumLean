@@ -40,7 +40,7 @@ example (x : Float64^[5]) (i : Fin 5) :
 
 example (x : ℝ^[5]) :
     mapReal x = (Tensor.ofFn fun i : Fin 5 => 2 * ROps.sin x[i] + ROps.exp x[i] : ℝ^[5]) :=
-  Tensor.Lemmas.map_eq_ofFn _ _ _
+  Tensor.Lemmas.map_eq_ofFn _ _ _ _
 
 /-- Bit-equal to `Tensor.ofFn` at `Float64` and `Float32`. -/
 def sample64 : Float64^[5] := ⊞[0.5, -1.25, 3.0, 0.0, 7.5]

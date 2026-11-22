@@ -236,16 +236,16 @@ section Unary
 variable {k : MapExpr K 1 nparam} {params : Fin nparam → K} (f : K → K)
 
 @[simp]
-theorem getElem_map (x : Tensor K I) (hk : IsMap₁ k params f) (i : I) :
-    (x.map f hk)[i] = f x[i] := by
+theorem getElem_map (x : Tensor K I) (hk : IsMap₁ k params f) (c : MapCode₁ Ks k) (i : I) :
+    (x.map f hk c)[i] = f x[i] := by
   unfold map
   rw [getElem_reindex_of_fin, Tensor.Lemmas.getElem_fin_eq_getElem_nat,
-    TensorKernelOps.getElem_tensorMap_id]
+    TensorKernelOps.getElem_tensorMapCode_id]
   rfl
 
 /-- `map` is `Tensor.ofFn` of the function applied to the entries. -/
-theorem map_eq_ofFn (x : Tensor K I) (hk : IsMap₁ k params f) :
-    x.map f hk = Tensor.ofFn fun i => f x[i] :=
+theorem map_eq_ofFn (x : Tensor K I) (hk : IsMap₁ k params f) (c : MapCode₁ Ks k) :
+    x.map f hk c = Tensor.ofFn fun i => f x[i] :=
   Tensor.Lemmas.ext fun i => by simp
 
 /-- `mapMax` is the left fold of `ROps.max` over `f` of the entries, starting at the first
@@ -276,16 +276,16 @@ section Binary
 variable {k : MapExpr K 2 nparam} {params : Fin nparam → K} (f : K → K → K)
 
 @[simp]
-theorem getElem_zipWith (x y : Tensor K I) (hk : IsMap₂ k params f) (i : I) :
-    (x.zipWith f y hk)[i] = f x[i] y[i] := by
+theorem getElem_zipWith (x y : Tensor K I) (hk : IsMap₂ k params f) (c : MapCode₂ Ks k) (i : I) :
+    (x.zipWith f y hk c)[i] = f x[i] y[i] := by
   unfold zipWith
   rw [getElem_reindex_of_fin, Tensor.Lemmas.getElem_fin_eq_getElem_nat,
-    TensorKernelOps.getElem_tensorZip_id]
+    TensorKernelOps.getElem_tensorZipCode_id]
   rfl
 
 /-- `zipWith` is `Tensor.ofFn` of the function applied to the entries. -/
-theorem zipWith_eq_ofFn (x y : Tensor K I) (hk : IsMap₂ k params f) :
-    x.zipWith f y hk = Tensor.ofFn fun i => f x[i] y[i] :=
+theorem zipWith_eq_ofFn (x y : Tensor K I) (hk : IsMap₂ k params f) (c : MapCode₂ Ks k) :
+    x.zipWith f y hk c = Tensor.ofFn fun i => f x[i] y[i] :=
   Tensor.Lemmas.ext fun i => by simp
 
 end Binary
@@ -400,7 +400,7 @@ theorem minEntry_eq_neg_foldl :
 /-- `mapMax f` is `maxEntry` of the mapped tensor, so the bounds of `maxEntry` apply to it. -/
 theorem mapMax_eq_maxEntry_map (f : K → K) {nparam : ℕ} {k : MapExpr K 1 nparam}
     {params : Fin nparam → K} (hk : IsMap₁ k params f) :
-    x.mapMax f hk = (x.map f hk).maxEntry := by
+    x.mapMax f hk = (x.map f hk (MapCode₁.none k)).maxEntry := by
   rw [maxEntry_eq_foldl, mapMax_eq_foldl]
   simp only [getElem_map]
 

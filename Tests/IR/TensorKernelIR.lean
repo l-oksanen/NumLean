@@ -8,9 +8,10 @@ public meta import NumLean.Meta.CodegenCheck
 /-!
 # IR of the host `Tensor.map`
 
-The example `fun v => 2 * ROps.sin v + ROps.exp v` through `Tensor.map` at `Float64^[1024]`
-(and `Tensor.mapSum` of `ROps.exp (v - m)`), checked on the final IR of the module that defines the
-kernel (`NumLean.CodegenCheck`):
+The example `fun v => 2 * ROps.sin v + ROps.exp v` through `Tensor.map` at `Float64^[1024]` **through NumLean's
+loop** (the code argument `MapCode₁.none`: the instance `TensorKernelOps (Buffer Float64) Float64`), and
+`Tensor.mapSum` of `ROps.exp (v - m)`, checked on the final IR of the module that defines the kernel
+(`NumLean.CodegenCheck`):
 
 * no `MapExpr` value is built anywhere in the family (the function and its `_spec`/`_redArg`
   copies): the host runs `f` and ignores the tree;
@@ -24,6 +25,10 @@ kernel (`NumLean.CodegenCheck`):
 The only instructions allowed by the hot-path preset are the two `Nat` operations that size the
 fresh buffer of the shared case, `Nat.shiftRight` (byte size to element count) and `Nat.mul`
 (element count to byte size): one each per call, in the function body, never in a loop.
+
+`mapUser` is the map as a user writes it, with the code that `map_code` compiled at the call site: its family has
+both branches, the loop above (below the floor of the tuning key `map`) and the launch of the compiled member
+(`Host.Compiled.runInPlace`, the general launch: its test and its call are once per call, not per entry).
 -/
 
 namespace NumLean.Tests.TensorKernelIR
@@ -32,13 +37,13 @@ open NumLean NumLean.Tensor NumLean.CodegenCheck
 
 /-- Owned argument: the in-place path (`isExclusiveUnsafe`) and the fresh-memory path (shared). -/
 @[noinline] def mapSinExp (x : Float64^[1024]) : Float64^[1024] :=
-  x.map fun v => 2 * ROps.sin v + ROps.exp v
+  x.map (fun v => 2 * ROps.sin v + ROps.exp v) (c := MapCode₁.none _)
 
 /-- Borrowed argument: the input is shared with the caller, so the call `inc`s it. The terms are
 swapped so that the compiler's specializations are not shared with `mapSinExp` (the family of a
 declaration is found by name). -/
 @[noinline] def mapBorrowed (x : @& Float64^[1024]) : Float64^[1024] :=
-  x.map fun v => ROps.exp v + 2 * ROps.sin v
+  x.map (fun v => ROps.exp v + 2 * ROps.sin v) (c := MapCode₁.none _)
 
 /-- A map-reduction with a captured scalar; it writes nothing. -/
 @[noinline] def mapSumExp (x : @& Float64^[1024]) (m : Float64) : Float64 :=
@@ -64,5 +69,15 @@ run_meta do
   assertHotPath ``mapSumExp
   assertIRLacks ``mapSumExp ["MapExpr"] (family := true)
   assertIRHas ``mapSumExp ["Float.exp", "Float.sub", "Float.add"] (family := true)
+
+/-- The map as a user writes it: the code of `map_code`. Declared after the checks above: the compiler shares closed
+terms between the families of equal specialisations, and the family of a declaration is found by name. -/
+@[noinline] def mapUser (x : Float64^[1024]) : Float64^[1024] :=
+  x.map fun v => ROps.sin v * 2 + ROps.exp v
+
+run_meta do
+  -- The user's map: the loop and the launch of the compiled member, and no evaluation of the tree.
+  assertIRHas ``mapUser ["Buffer.mapUIdx.loop", "Float.sin", "Compiled.runInPlace"] (family := true)
+  assertIRLacks ``mapUser ["MapExpr.eval"] (family := true)
 
 end NumLean.Tests.TensorKernelIR

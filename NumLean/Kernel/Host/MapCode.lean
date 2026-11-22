@@ -1,0 +1,118 @@
+module
+
+public import Lean
+public meta import Lean
+public import NumLean.Kernel.Host.Attr
+public meta import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.MapLemmas
+public meta import NumLean.Kernel.Host.MapLemmas
+public import NumLean.Kernel.Host.Registry
+public import NumLean.Kernel.Host.Tuning
+public import NumLean.Interface.Host.BufferTensorKernel
+
+/-!
+# The compiled code of `Tensor.map` and `Tensor.zipWith` at `Float32` and `Float64`
+
+**The call path.** `x.map f` at `Float64` (`Tensor.map`, `Tensor/Operations.lean`) has two default arguments:
+`compile_map` finds the tree `k` of `f` and its parameters, then `map_code` finds the code of `k`
+(`MapCode₁ (Buffer Float64) k`, `Interface/TensorKernel.lean`). Here, at `Float32` and `Float64`, inside a
+declaration `d`:
+
+1. `map_code` declares the family of the kernels of the tree, `d.map_<i> : Nat → Kernel := MapExpr.mapFam k`
+   (reducible, so that instance search sees the tree through it), and compiles it with `@[kernel_extern]`: the
+   member for one normalised axis (`Host.mapMembers`; a layout read whole, or through one stride, is one axis), at
+   the scalar of the call only. `@[kernel_extern]` declares its entry of the registry,
+   `instance d.map_<i>.hasFamilyCode64 : Host.HasFamilyCode d.map_<i> Float64`;
+2. then `exact inferInstance`: the instances below read the registry (`Host.HasFamilyCode (MapExpr.mapFam k) R`,
+   the default instance when there is no entry) and give the run `Host.mapRunFn₁` (`mapRunFn₂`): the compiled member
+   from the floor of the key `map` (`zip`) of the tuning table of the run (`Host.Tuning.current`) on, NumLean's loop
+   of `f` below it and for the other numbers of axes.
+
+No annotation by the user; the run is exactly `Vector.tensorMap f` (`Host.Lemmas.toVector_mapRunFn₁`), so the code
+changes no bit. Elsewhere (a generic scalar, no declaration, a tree with free variables) `map_code` is the default
+`exact inferInstance`: at `Float32`, `Float64` the run with no compiled member (NumLean's loop), at a generic scalar
+`MapCode₁.none` (the known gap of `Host/Registry.lean`).
+
+**What it costs.** A call site at `Float64` compiles one kernel: about half a second of elaboration (the handler of
+`@[kernel_extern]`, `ai/notes/kernel_compile_plan.md`). Two call sites with equal trees compile twice.
+
+There are no theorems here.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang.Host
+
+open NumLean.Tensor
+
+/-- **The run of the map of a tree at `Float64`**: the compiled members that the registry holds, NumLean's loop
+otherwise. -/
+@[inline] instance instMapCode₁Float64 {nparam : Nat} (t : MapExpr Float64 1 nparam)
+    [h : HasFamilyCode (MapExpr.mapFam t) Float64] : MapCode₁ (Buffer Float64) t :=
+  ⟨some ⟨fun f params hk _ _ _ xs xmap hx => mapRunFn₁ t h.family (Tuning.current.f64.floor .map) f params hk xs xmap hx,
+    fun f params hk _ _ _ xs xmap hx => Lemmas.toVector_mapRunFn₁ t _ _ f params hk xs xmap hx⟩⟩
+
+/-- **The run of the map of a tree at `Float32`**. -/
+@[inline] instance instMapCode₁Float32 {nparam : Nat} (t : MapExpr Float32 1 nparam)
+    [h : HasFamilyCode (MapExpr.mapFam t) Float32] : MapCode₁ (Buffer Float32) t :=
+  ⟨some ⟨fun f params hk _ _ _ xs xmap hx => mapRunFn₁ t h.family (Tuning.current.f32.floor .map) f params hk xs xmap hx,
+    fun f params hk _ _ _ xs xmap hx => Lemmas.toVector_mapRunFn₁ t _ _ f params hk xs xmap hx⟩⟩
+
+/-- **The run of the zip of a tree at `Float64`**. -/
+@[inline] instance instMapCode₂Float64 {nparam : Nat} (t : MapExpr Float64 2 nparam)
+    [h : HasFamilyCode (MapExpr.mapFam t) Float64] : MapCode₂ (Buffer Float64) t :=
+  ⟨some ⟨fun f params hk _ _ _ _ xs xmap hx ys ymap =>
+      mapRunFn₂ t h.family (Tuning.current.f64.floor .zip) f params hk xs xmap hx ys ymap,
+    fun f params hk _ _ _ _ xs xmap hx ys ymap => Lemmas.toVector_mapRunFn₂ t _ _ f params hk xs xmap hx ys ymap⟩⟩
+
+/-- **The run of the zip of a tree at `Float32`**. -/
+@[inline] instance instMapCode₂Float32 {nparam : Nat} (t : MapExpr Float32 2 nparam)
+    [h : HasFamilyCode (MapExpr.mapFam t) Float32] : MapCode₂ (Buffer Float32) t :=
+  ⟨some ⟨fun f params hk _ _ _ _ xs xmap hx ys ymap =>
+      mapRunFn₂ t h.family (Tuning.current.f32.floor .zip) f params hk xs xmap hx ys ymap,
+    fun f params hk _ _ _ _ xs xmap hx ys ymap => Lemmas.toVector_mapRunFn₂ t _ _ f params hk xs xmap hx ys ymap⟩⟩
+
+end NumLean.KernelLang.Host
+
+namespace NumLean.KernelLang.Host.MapCode
+
+open Lean Meta Elab Lean.Elab.Tactic
+
+/-- **`map_code` at `Float32`, `Float64` inside a declaration**: declare the family of the kernels of the tree as
+`d.map_<i>`, compile it with `@[kernel_extern]` (which registers it), then `exact inferInstance`. Any other goal is
+left to the default rule (`throwUnsupportedSyntax`). -/
+meta def compileAt (goal : MVarId) : TacticM Unit := do
+  let ty ← instantiateMVars (← goal.getType)
+  unless ty.isAppOfArity ``MapCode₁ 7 || ty.isAppOfArity ``MapCode₂ 7 do throwUnsupportedSyntax
+  let args := ty.getAppArgs
+  let K ← whnfR args[1]!
+  let some tag := (if K.isConstOf ``Float then some "64" else if K.isConstOf ``Float32 then some "32" else none)
+    | throwUnsupportedSyntax
+  let k := args[6]!
+  if k.hasMVar || k.hasFVar then throwUnsupportedSyntax
+  let some decl ← Term.getDeclName? | throwUnsupportedSyntax
+  let decl := privateToUserName decl
+  let env ← getEnv
+  let mut i := 1
+  while env.contains (decl ++ Name.mkSimple s!"map_{i}") do i := i + 1
+  let name := decl ++ Name.mkSimple s!"map_{i}"
+  let fam ← mkAppM ``MapExpr.mapFam #[k]
+  let famTy ← inferType fam
+  withExporting do
+    addAndCompile (Declaration.defnDecl (mkDefinitionValEx name [] famTy fam (.abbrev) .safe [name]))
+    setReducibleAttribute name
+    withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 0 }) do
+      Host.Attr.addKernelExtern name { members := some 1, first := 1, only := some tag }
+  evalTactic (← `(tactic| exact inferInstance))
+
+end NumLean.KernelLang.Host.MapCode
+
+namespace NumLean
+
+open Lean Elab Lean.Elab.Tactic in
+/-- `map_code` at `Float32`, `Float64` inside a declaration: compile the kernel of the tree and register it
+(`Host.MapCode.compileAt`). -/
+elab_rules : tactic
+  | `(tactic| map_code) => do NumLean.KernelLang.Host.MapCode.compileAt (← getMainGoal)
+
+end NumLean

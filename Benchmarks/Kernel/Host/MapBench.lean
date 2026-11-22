@@ -1,104 +1,95 @@
 module
 
 public import NumLean
-public import NumLean.Kernel.Host.Front
-public import NumLean.Kernel.Host.Attr
-public meta import NumLean.Kernel.Host.Attr
-public import NumLean.Kernel.Host.MapLemmas
-public meta import NumLean.Kernel.Lib.Map
 public import Benchmarks.Kernel.Host.Common
 
 /-!
-# Timings of element-wise maps: the kernel of the tree against NumLean's loop
+# Timings of element-wise maps: `Tensor.map` with compiled code against NumLean's loop
 
-Not a test: `lake exe hostMapBench [REPS]` builds and runs it. One thread. For two
-maps of `Float32` and `Float64` whose trees are constants here, `x ↦ 2.5 x + 1` (`aff`) and `x ↦ exp x` (`exp`),
-and the zip `(x, y) ↦ x y + x` (`zip`):
+Not a test: `lake build hostMapBench && taskset -c CPU .lake/build/bin/hostMapBench [REPS]`. One thread. For maps
+written as a user writes them (`x.map fun v => …`, `x.zipWith …`) at `Float32` and `Float64`:
 
-* **kernel**: `MapExpr.elemKernel` of the tree, compiled by `@[kernel_extern]` on the constant, launched in place
-  over the whole tensor (`Host.mapK`, `Host.zipK`);
-* **NumLean**: `TensorKernelOps.tensorMap` / `tensorZip` of the instance of `Buffer K` (`Buffer.mapInPlace` and
-  `Buffer.zipWithInPlace` of the Lean function: NumLean's loop, natively compiled).
+* **map**: `Tensor.map` with the code that `map_code` compiled at the call site: the compiled member of the kernel
+  from the floor of the tuning key `map` (`zip`) on, NumLean's loop below it. To time the compiled kernel at every
+  size, run with a tuning file whose floors are `0` (`NUMLEAN_TUNING_HOST=FILE` with the lines `f64 map fast 0:1`,
+  `f32 map fast 0:1`, `f64 zip fast 0:1`, `f32 zip fast 0:1`);
+* **loop**: the same lambda with no code (`MapCode₁.none`): the instance `TensorKernelOps (Buffer K) K`
+  (`Buffer.mapInPlace` of the Lean function).
 
-The results are compared bit for bit (they are equal: `Ops.Lemmas.toVector_mapK`, and the C of the kernel calls the
-same C functions as the Lean scalar operations).
+The results are compared bit for bit (`NaN`s aside).
 -/
 
 @[expose] public section
 
 namespace NumLean.Benchmarks.Host.MapBench
 
-open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Benchmarks.Host
+open NumLean NumLean.Tensor NumLean.Benchmarks.Host
 
-/-- `x ↦ 2.5 x + 1` at `Float64`. -/
-def aff64 : MapExpr Float64 1 0 := .add (.mul (.var 0) (.lit 2.5)) (.lit 1.0)
-/-- `x ↦ 2.5 x + 1` at `Float32`. -/
-def aff32 : MapExpr Float32 1 0 := .add (.mul (.var 0) (.lit 2.5)) (.lit 1.0)
-/-- `x ↦ exp x`. -/
-def exp64 : MapExpr Float64 1 0 := .exp (.var 0)
-/-- `x ↦ exp x`. -/
-def exp32 : MapExpr Float32 1 0 := .exp (.var 0)
-/-- `(x, y) ↦ x y + x`. -/
-def zip64 : MapExpr Float64 2 0 := .add (.mul (.var 0) (.var 1)) (.var 0)
-/-- `(x, y) ↦ x y + x`. -/
-def zip32 : MapExpr Float32 2 0 := .add (.mul (.var 0) (.var 1)) (.var 0)
+/-! ### `Float64` -/
 
-/-- The kernel of `aff64`. -/
-@[kernel_extern] def affK64 : ElemKernel .real := aff64.elemKernel
-/-- The kernel of `aff32`. -/
-@[kernel_extern] def affK32 : ElemKernel .real := aff32.elemKernel
-/-- The kernel of `exp64`. -/
-@[kernel_extern] def expK64 : ElemKernel .real := exp64.elemKernel
-/-- The kernel of `exp32`. -/
-@[kernel_extern] def expK32 : ElemKernel .real := exp32.elemKernel
-/-- The kernel of `zip64`. -/
-@[kernel_extern] def zipK64 : ElemKernel .real := zip64.elemKernel
-/-- The kernel of `zip32`. -/
-@[kernel_extern] def zipK32 : ElemKernel .real := zip32.elemKernel
+@[noinline] def aff64 {n : Nat} (x : Float^[n]) : Float^[n] := x.map fun v => v * 2.5 + 1.0
+@[noinline] def aff64L {n : Nat} (x : Float^[n]) : Float^[n] := x.map (fun v => v * 2.5 + 1.0) (c := MapCode₁.none _)
+@[noinline] def exp64 {n : Nat} (x : Float^[n]) : Float^[n] := x.map fun v => ROps.exp v
+@[noinline] def exp64L {n : Nat} (x : Float^[n]) : Float^[n] := x.map (fun v => ROps.exp v) (c := MapCode₁.none _)
+@[noinline] def poly64 {n : Nat} (x : Float^[n]) : Float^[n] :=
+  x.map fun v => ((v * 0.5 - 1.0) * v + 2.0) * v / (v * v + 1.0)
+@[noinline] def poly64L {n : Nat} (x : Float^[n]) : Float^[n] :=
+  x.map (fun v => ((v * 0.5 - 1.0) * v + 2.0) * v / (v * v + 1.0)) (c := MapCode₁.none _)
+@[noinline] def zip64 {n : Nat} (y : @& Float^[n]) (x : Float^[n]) : Float^[n] := x.zipWith (fun u v => u * v + u) y
+@[noinline] def zip64L {n : Nat} (y : @& Float^[n]) (x : Float^[n]) : Float^[n] :=
+  x.zipWith (fun u v => u * v + u) y (c := MapCode₂.none _)
 
-variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
-  [ArrayType Rs R]
+/-! ### `Float32` -/
+
+@[noinline] def aff32 {n : Nat} (x : Float32^[n]) : Float32^[n] := x.map fun v => v * 2.5 + 1.0
+@[noinline] def aff32L {n : Nat} (x : Float32^[n]) : Float32^[n] :=
+  x.map (fun v => v * 2.5 + 1.0) (c := MapCode₁.none _)
+@[noinline] def exp32 {n : Nat} (x : Float32^[n]) : Float32^[n] := x.map fun v => ROps.exp v
+@[noinline] def exp32L {n : Nat} (x : Float32^[n]) : Float32^[n] := x.map (fun v => ROps.exp v) (c := MapCode₁.none _)
+@[noinline] def poly32 {n : Nat} (x : Float32^[n]) : Float32^[n] :=
+  x.map fun v => ((v * 0.5 - 1.0) * v + 2.0) * v / (v * v + 1.0)
+@[noinline] def poly32L {n : Nat} (x : Float32^[n]) : Float32^[n] :=
+  x.map (fun v => ((v * 0.5 - 1.0) * v + 2.0) * v / (v * v + 1.0)) (c := MapCode₁.none _)
+@[noinline] def zip32 {n : Nat} (y : @& Float32^[n]) (x : Float32^[n]) : Float32^[n] :=
+  x.zipWith (fun u v => u * v + u) y
+@[noinline] def zip32L {n : Nat} (y : @& Float32^[n]) (x : Float32^[n]) : Float32^[n] :=
+  x.zipWith (fun u v => u * v + u) y (c := MapCode₂.none _)
+
+section
+
+variable {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R]
 
 /-- One row of timings. -/
-@[specialize] def row {n : Nat} (op name : String) (reps : Nat) (bits : R → UInt64) (toFloat : R → Float) (x0 : R^[n])
-    (fk fl : R^[n] → R^[n]) : IO Unit := do
+@[specialize] def row {n : Nat} (op name : String) (reps : Nat) (bits : R → UInt64) (isNaN : R → Bool)
+    (toFloat : R → Float) (x0 : R^[n]) (fk fl : R^[n] → R^[n]) : IO Unit := do
   let it := itersFor n
   let sink (y : R^[n]) : Float := if h : 0 < n then toFloat y[(⟨n - 1, by omega⟩ : Fin n)] else 0
   let (tk, s1) ← timeLoop reps it x0 fk sink
   let (tl, s2) ← timeLoop reps it x0 fl sink
-  let same := (fk x0).toVector.toList.map bits == (fl x0).toVector.toList.map bits
-  IO.println s!"{op} {name} {n}: kernel {showNs tk}, NumLean {showNs tl}, NumLean/kernel {fmt2 (tl / tk)}, equal {same}   ({s1} {s2})"
+  let a := fk x0
+  let b := fl x0
+  let same := (List.finRange n).all fun i => bits a[i] == bits b[i] || (isNaN a[i] && isNaN b[i])
+  IO.println s!"{op} {name} {n}: map {showNs tk}, loop {showNs tl}, loop/map {fmt2 (tl / tk)}, equal {same}   ({s1} {s2})"
 
-/-- The maps at one size, at one precision. -/
-@[specialize] def sizes [TensorKernelOps Rs R] (name : String) (ofFloat : Float → R) (bits : R → UInt64)
-    (toFloat : R → Float) (aff ex : MapExpr R 1 0) (zp : MapExpr R 2 0)
-    (affC : Host.Code aff.elemKernel.toKernel R) (exC : Host.Code ex.elemKernel.toKernel R)
-    (zpC : Host.Code zp.elemKernel.toKernel R) (faff fex : R → R) (fzp : R → R → R)
-    (haff : IsMap₁ aff (fun i => nomatch i) faff) (hex : IsMap₁ ex (fun i => nomatch i) fex)
-    (hzp : IsMap₂ zp (fun i => nomatch i) fzp) (reps n : Nat) : IO Unit := do
-  let n := n + (← IO.rand 0 0)
-  let x0 : R^[n] := mk ofFloat n 3
-  let y0 : R^[n] := mk ofFloat n 5
-  have hid : (Layout.id h(n)).Injective := Layout.Lemmas.injective_id _
-  row "aff" name reps bits toFloat x0 (Host.mapK aff (fun i => nomatch i) affC)
-    (fun x => TensorKernelOps.tensorMap (Ks := Rs) faff aff (fun i => nomatch i) haff
-      x (Layout.id h(n)) hid)
-  row "exp" name reps bits toFloat x0 (Host.mapK ex (fun i => nomatch i) exC)
-    (fun x => TensorKernelOps.tensorMap (Ks := Rs) fex ex (fun i => nomatch i) hex
-      x (Layout.id h(n)) hid)
-  row "zip" name reps bits toFloat x0 (fun x => Host.zipK zp (fun i => nomatch i) zpC x y0)
-    (fun x => TensorKernelOps.tensorZip (Ks := Rs) fzp zp (fun i => nomatch i) hzp
-      x (Layout.id h(n)) hid y0 (Layout.id h(n)))
+end
 
 def main (args : List String) : IO Unit := do
   let reps := (args.head? >>= String.toNat?).getD 5
-  for n in [16, 64, 256, 1000, 10000, 100000, 1000000, 10000000] do
-    sizes (Rs := Buffer Float32) "f32" Float.toFloat32 (fun x => x.toBits.toUInt64) Float32.toFloat aff32 exp32 zip32
-      affK32.host32 expK32.host32 zipK32.host32 (fun v => v * 2.5 + 1.0) ROps.exp (fun u v => u * v + u)
-      (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) reps n
-    sizes (Rs := Buffer Float64) "f64" id Float.toBits id aff64 exp64 zip64 affK64.host64 expK64.host64 zipK64.host64
-      (fun v => v * 2.5 + 1.0) ROps.exp (fun u v => u * v + u) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) reps n
+  for n in [256, 1000, 2000, 4096, 10000, 100000, 1000000, 10000000] do
+    let n := n + (← IO.rand 0 0)
+    let x64 : Float^[n] := mk id n 3
+    let y64 : Float^[n] := mk id n 5
+    let x32 : Float32^[n] := mk Float.toFloat32 n 3
+    let y32 : Float32^[n] := mk Float.toFloat32 n 5
+    row "aff" "f64" reps Float.toBits Float.isNaN id x64 aff64 aff64L
+    row "exp" "f64" reps Float.toBits Float.isNaN id x64 exp64 exp64L
+    row "poly" "f64" reps Float.toBits Float.isNaN id x64 poly64 poly64L
+    row "zip" "f64" reps Float.toBits Float.isNaN id x64 (zip64 y64) (zip64L y64)
+    row "aff" "f32" reps (fun x => x.toBits.toUInt64) Float32.isNaN Float32.toFloat x32 aff32 aff32L
+    row "exp" "f32" reps (fun x => x.toBits.toUInt64) Float32.isNaN Float32.toFloat x32 exp32 exp32L
+    row "poly" "f32" reps (fun x => x.toBits.toUInt64) Float32.isNaN Float32.toFloat x32 poly32 poly32L
+    row "zip" "f32" reps (fun x => x.toBits.toUInt64) Float32.isNaN Float32.toFloat x32 (zip32 y32) (zip32L y32)
 
 end NumLean.Benchmarks.Host.MapBench
 
-def main (args : List String) : IO Unit := NumLean.Benchmarks.Host.MapBench.main args
+public def main (args : List String) : IO Unit := NumLean.Benchmarks.Host.MapBench.main args

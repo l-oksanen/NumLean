@@ -1,10 +1,29 @@
 module
 
 public import NumLean.Kernel.Host.Family
+public import NumLean.Kernel.Host.Front
 public import NumLean.Kernel.Ops.Map
+public import NumLean.Interface.TensorKernel
 
 /-!
 # Element-wise maps by the compiled kernel of their tree
+
+**Through layouts of any rank, with the Lean function as the fallback** (what `Tensor.map`, `Tensor.zipWith` run at
+`Float32`, `Float64`; `Host/MapCode.lean`):
+
+* `Host.mapRunFn₁ t F floor f params hk xs xmap hx`: the map of `f` through the layout `xmap`. Below `floor` entries,
+  or when the family `F` (the compiled members of `MapExpr.mapFam t`, from the registry `Host.HasFamilyCode`) has
+  no member for the number of normalised axes of `xmap`, **the instance of `TensorKernelOps`** runs `f` (NumLean's
+  loop); otherwise **the compiled member**, one launch in place of `MapExpr.mapN t` (`Ops.map`);
+* `Host.mapRunFn₂`: the same for a zip (`Ops.zip`, the normalised axes of the two layouts).
+
+Both branches are `Vector.tensorMap f` (`Vector.tensorZip f`) **exactly** (`Host.Lemmas.toVector_mapRunFn₁`,
+`toVector_mapRunFn₂`, `Host/MapLemmas.lean`): the compiled entry is the tree at the entry, the same expression as
+`f` (`IsMap₁`), and the C of the kernel calls the same C functions as the Lean scalar operations (compiled with
+`-ffp-contract=off`). So the choice changes no bit (NaN payloads aside, as for every `Float` operation), only the
+time.
+
+**Tensors read whole**:
 
 `Host.mapK t params c xs`, `Host.zipK t params c xs ys`: `Ops.mapK`, `Ops.zipK` (`Ops/Map.lean`) with the compiled
 code `c` of the kernel of the tree `t` (`MapExpr.elemKernel t`). A tree is data of the call, so its compiled code
@@ -46,5 +65,41 @@ in `xs`. -/
     (c : Code t.elemKernel.toKernel R) (xs ys : R^[n]) : R^[n] :=
   c.runInPlace (t.kernelParams params) (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [n] .here
     (ElemKernel.Lemmas.independent_toKernel _ _ _ _ _) (MapExpr.Lemmas.elemKernel_inPlace _ _ _ _ _ _)
+
+/-! ### Through layouts of any rank -/
+
+variable {q : Rank} {shape : Shape q}
+
+/-- **The map of `f` through a layout**: the compiled member of `F` for the normalised axes of the layout from
+`floor` entries on, NumLean's loop (the instance of `TensorKernelOps`) otherwise. -/
+@[inline] def mapRunFn₁ [TensorKernelOps Rs R] {nparam : Nat} (t : MapExpr R 1 nparam)
+    (F : Family (MapExpr.mapFam t) R) (floor : Nat) (f : R → R) (params : Fin nparam → R) (hk : IsMap₁ t params f)
+    {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) : R^[n] :=
+  if shape.numel < floor then TensorKernelOps.tensorMap f t params hk xs xmap hx
+  else
+    match F (Layout.grid1 xmap).dims.length with
+    | some c =>
+      (t.mapN (Layout.grid1 xmap).dims.length).runInPlaceHost c (t.layoutParams _ (Layout.ints0 xmap) params)
+        (AnyBuf.ofTensor xs, ()) (Layout.grid1 xmap) .here
+        (MapExpr.Lemmas.mapN_independent t _ _ params _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
+        (MapExpr.Lemmas.mapN_inPlace t _ _ params _ _ n)
+    | none => TensorKernelOps.tensorMap f t params hk xs xmap hx
+
+/-- **The zip of `f` through two layouts**: the compiled member of `F` for the normalised axes of the two layouts
+from `floor` entries on, NumLean's loop (the instance of `TensorKernelOps`) otherwise. -/
+@[inline] def mapRunFn₂ [TensorKernelOps Rs R] {nparam : Nat} (t : MapExpr R 2 nparam)
+    (F : Family (MapExpr.mapFam t) R) (floor : Nat) (f : R → R → R) (params : Fin nparam → R)
+    (hk : IsMap₂ t params f) {m n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective)
+    (ys : R^[m]) (ymap : Layout shape h(m)) : R^[n] :=
+  if shape.numel < floor then TensorKernelOps.tensorZip f t params hk xs xmap hx ys ymap
+  else
+    match F (Ops.axpyGrid xmap ymap).dims.length with
+    | some c =>
+      (t.mapN (Ops.axpyGrid xmap ymap).dims.length).runInPlaceHost c
+        (t.layoutParams _ (Ops.axpyInts xmap ymap) params)
+        (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (Ops.axpyGrid xmap ymap) .here
+        (MapExpr.Lemmas.mapN_independent t _ _ params _ _ n (Ops.Lemmas.zip_posX_inj xmap ymap hx))
+        (MapExpr.Lemmas.mapN_inPlace t _ _ params _ _ n)
+    | none => TensorKernelOps.tensorZip f t params hk xs xmap hx ys ymap
 
 end NumLean.KernelLang.Host

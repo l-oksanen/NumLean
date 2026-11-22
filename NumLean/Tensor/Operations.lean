@@ -202,20 +202,24 @@ variable {K Ks I : Type} {nI : Nat} [ROps K] [ArrayType Ks K] [HasDefaultFlatRep
   [IndexType I nI] [TensorKernelOps Ks K]
 
 /-- `f` applied to every entry of `x`. The kernel `k`, `params` and the proof `hk` are filled by
-`compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller. Use it instead of
-`Tensor.ofFn fun i => f x[i]`. The storage of `x` is updated in place when `x` is not shared. -/
+`compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller, and the compiled code `c` of the
+kernel by `map_code` (at `Float32`, `Float64` inside a declaration, the kernel of the tree is compiled there and
+registered: `Kernel/Host/MapCode.lean`; elsewhere there is none and the instance of `TensorKernelOps` runs it). Use it
+instead of `Tensor.ofFn fun i => f x[i]`. The storage of `x` is updated in place when `x` is not shared. -/
 @[inline] def map (f : K → K) (x : Tensor K I) {nparam : Nat} {k : MapExpr K 1 nparam}
-    {params : Fin nparam → K} (hk : IsMap₁ k params f := by compile_map) : Tensor K I :=
-  (TensorKernelOps.tensorMap (Ks := Ks) f k params hk (x.reindex (J := Fin nI) rfl)
+    {params : Fin nparam → K} (hk : IsMap₁ k params f := by compile_map) (c : MapCode₁ Ks k := by map_code) :
+    Tensor K I :=
+  (TensorKernelOps.tensorMapCode (Ks := Ks) c f params hk (x.reindex (J := Fin nI) rfl)
     (Layout.id h(nI)) (Layout.Lemmas.injective_id h(nI))).reindex (I := Fin nI) (J := I) rfl
 
 /-- `f x[i] y[i]` for every entry `i`. The kernel `k`, `params` and the proof `hk` are filled by
-`compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller. Use it instead of
-`Tensor.ofFn fun i => f x[i] y[i]`. The result is written into the storage of `x` (in place when `x`
-is not shared). -/
+`compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller, and the compiled code `c` by
+`map_code` (as for `map`). Use it instead of `Tensor.ofFn fun i => f x[i] y[i]`. The result is written into the
+storage of `x` (in place when `x` is not shared). -/
 @[inline] def zipWith (f : K → K → K) (x y : Tensor K I) {nparam : Nat} {k : MapExpr K 2 nparam}
-    {params : Fin nparam → K} (hk : IsMap₂ k params f := by compile_map) : Tensor K I :=
-  (TensorKernelOps.tensorZip (Ks := Ks) f k params hk (x.reindex (J := Fin nI) rfl)
+    {params : Fin nparam → K} (hk : IsMap₂ k params f := by compile_map) (c : MapCode₂ Ks k := by map_code) :
+    Tensor K I :=
+  (TensorKernelOps.tensorZipCode (Ks := Ks) c f params hk (x.reindex (J := Fin nI) rfl)
     (Layout.id h(nI)) (Layout.Lemmas.injective_id h(nI)) (y.reindex (J := Fin nI) rfl)
     (Layout.id h(nI))).reindex (I := Fin nI) (J := I) rfl
 

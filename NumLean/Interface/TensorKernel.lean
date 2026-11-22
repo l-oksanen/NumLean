@@ -195,4 +195,154 @@ end Binary
 
 end TensorKernelOps
 
+/-! ## Compiled code of a tree: `MapCode₁`, `MapCode₂`
+
+A tree `k` that `compile_map` finds at a call site at a concrete scalar can have compiled code: a backend registers
+it by instance search (`Kernel/Host/Registry.lean`: `@[kernel_extern]` declares `Host.HasFamilyCode` of the kernel
+of the tree, and the host's instances of `MapCode₁`, `MapCode₂` read it; `map_code` at the call site compiles the
+kernel). `Tensor.map`, `Tensor.zipWith` take a `MapCode₁`, `MapCode₂` filled by `map_code` and run it when it is
+there (`TensorKernelOps.tensorMapCode`, `tensorZipCode`), and the instance of `TensorKernelOps` otherwise. The
+default instance (low priority) has no code: generic code, and every storage without a backend that compiles, runs
+`TensorKernelOps`.
+
+The law of the code is exact, the law of `LawfulTensorKernelOps`: `Vector.tensorMap f`, `Vector.tensorZip f`.
+`f` is an argument of the run, so a backend may run the Lean function itself where it does not run the code. -/
+
+/-- **A run of the map of the tree `k` on the storage `Ks`**, with its law: what a backend registers for a tree
+that it compiled. -/
+structure MapRun₁ (Ks : Type) {K : Type} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] {nparam : Nat}
+    (k : MapExpr K 1 nparam) where
+  /-- The entries of `xs` selected by the injective layout `xmap` replaced by `f` of themselves. -/
+  run (f : K → K) (params : Fin nparam → K) (hk : IsMap₁ k params f) {r : Rank} {n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) : Tensor K (Fin n)
+  /-- It is `Vector.tensorMap f`. -/
+  toVector_run (f : K → K) (params : Fin nparam → K) (hk : IsMap₁ k params f) {r : Rank} {n : Nat}
+    {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) :
+    (run f params hk xs xmap hxmap).toVector = Vector.tensorMap f xs.toVector xmap hxmap
+
+/-- **A run of the zip of the tree `k` on the storage `Ks`**, with its law. -/
+structure MapRun₂ (Ks : Type) {K : Type} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] {nparam : Nat}
+    (k : MapExpr K 2 nparam) where
+  /-- The entries of `xs` selected by the injective layout `xmap` replaced by `f xᵢ yᵢ`. -/
+  run (f : K → K → K) (params : Fin nparam → K) (hk : IsMap₂ k params f) {r : Rank} {m n : Nat}
+    {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : Tensor K (Fin n)
+  /-- It is `Vector.tensorZip f`. -/
+  toVector_run (f : K → K → K) (params : Fin nparam → K) (hk : IsMap₂ k params f) {r : Rank} {m n : Nat}
+    {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective)
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
+    (run f params hk xs xmap hxmap ys ymap).toVector = Vector.tensorZip f xs.toVector xmap hxmap ys.toVector ymap
+
+/-- **The compiled code of the map of the tree `k` on the storage `Ks`**, or none: found by instance search, filled
+at the call site by `map_code`. -/
+class MapCode₁ (Ks : Type) {K : Type} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] {nparam : Nat}
+    (k : MapExpr K 1 nparam) where
+  /-- The run of the code, if any. -/
+  run? : Option (MapRun₁ Ks k)
+
+/-- **The compiled code of the zip of the tree `k` on the storage `Ks`**, or none. -/
+class MapCode₂ (Ks : Type) {K : Type} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] {nparam : Nat}
+    (k : MapExpr K 2 nparam) where
+  /-- The run of the code, if any. -/
+  run? : Option (MapRun₂ Ks k)
+
+/-- No code: `TensorKernelOps` runs the map. -/
+instance (priority := low) MapCode₁.none {Ks K : Type} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
+    {nparam : Nat} (k : MapExpr K 1 nparam) : MapCode₁ Ks k := ⟨Option.none⟩
+
+/-- No code: `TensorKernelOps` runs the zip. -/
+instance (priority := low) MapCode₂.none {Ks K : Type} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
+    {nparam : Nat} (k : MapExpr K 2 nparam) : MapCode₂ Ks k := ⟨Option.none⟩
+
+/-- **The code of the map of a tree at a call site**: the instance of `MapCode₁ Ks k` (`MapCode₂`). A backend that
+compiles adds its own rules first (the host at `Float32`, `Float64`: `Kernel/Host/MapCode.lean`), which compile the
+kernel of the tree at the call site and register it. Meant as a default argument after `compile_map`:
+`(c : MapCode₁ Ks k := by map_code)`. -/
+elab "map_code" : tactic => do
+  Lean.Elab.Tactic.evalTactic (← `(tactic| exact inferInstance))
+
+namespace TensorKernelOps
+
+variable {Ks : Type} {K : Type} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] [TensorKernelOps Ks K]
+
+/-- **The map with the code of the tree**: the run of the code when there is one, `tensorMap` otherwise. -/
+@[inline] def tensorMapCode {nparam : Nat} {k : MapExpr K 1 nparam} (c : MapCode₁ Ks k) (f : K → K)
+    (params : Fin nparam → K) (hk : IsMap₁ k params f) {r : Rank} {n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) : Tensor K (Fin n) :=
+  match c.run? with
+  | some m => m.run f params hk xs xmap hxmap
+  | Option.none => tensorMap f k params hk xs xmap hxmap
+
+/-- **The zip with the code of the tree**: the run of the code when there is one, `tensorZip` otherwise. -/
+@[inline] def tensorZipCode {nparam : Nat} {k : MapExpr K 2 nparam} (c : MapCode₂ Ks k) (f : K → K → K)
+    (params : Fin nparam → K) (hk : IsMap₂ k params f) {r : Rank} {m n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) (ys : Tensor K (Fin m))
+    (ymap : Layout shape h(m)) : Tensor K (Fin n) :=
+  match c.run? with
+  | some m => m.run f params hk xs xmap hxmap ys ymap
+  | Option.none => tensorZip f k params hk xs xmap hxmap ys ymap
+
+variable [LawfulTensorKernelOps Ks K]
+
+/-- **The map with the code of the tree is `Vector.tensorMap f`**, whatever the code. -/
+theorem toVector_tensorMapCode {nparam : Nat} {k : MapExpr K 1 nparam} (c : MapCode₁ Ks k) (f : K → K)
+    (params : Fin nparam → K) (hk : IsMap₁ k params f) {r : Rank} {n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) :
+    (tensorMapCode c f params hk xs xmap hxmap).toVector = Vector.tensorMap f xs.toVector xmap hxmap := by
+  unfold tensorMapCode
+  split
+  · exact MapRun₁.toVector_run _ f params hk xs xmap hxmap
+  · exact LawfulTensorKernelOps.toVector_tensorMap f k params hk xs xmap hxmap
+
+/-- **The zip with the code of the tree is `Vector.tensorZip f`**, whatever the code. -/
+theorem toVector_tensorZipCode {nparam : Nat} {k : MapExpr K 2 nparam} (c : MapCode₂ Ks k) (f : K → K → K)
+    (params : Fin nparam → K) (hk : IsMap₂ k params f) {r : Rank} {m n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) (ys : Tensor K (Fin m))
+    (ymap : Layout shape h(m)) :
+    (tensorZipCode c f params hk xs xmap hxmap ys ymap).toVector
+      = Vector.tensorZip f xs.toVector xmap hxmap ys.toVector ymap := by
+  unfold tensorZipCode
+  split
+  · exact MapRun₂.toVector_run _ f params hk xs xmap hxmap ys ymap
+  · exact LawfulTensorKernelOps.toVector_tensorZip f k params hk xs xmap hxmap ys ymap
+
+open Classical in
+@[simp]
+theorem getElem_tensorMapCode {nparam : Nat} {k : MapExpr K 1 nparam} (c : MapCode₁ Ks k) (f : K → K)
+    (params : Fin nparam → K) (hk : IsMap₁ k params f) {r : Rank} {n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) (idx : Nat) (hidx : idx < n) :
+    (tensorMapCode c f params hk xs xmap hxmap)[idx]
+    =
+    if _hi : idx ∈ xmap.rangeNat then f xs[idx] else xs[idx] :=
+  Tensor.Lemmas.getElem_of_toVector_eq_tensorMap (toVector_tensorMapCode c f params hk xs xmap hxmap) idx hidx
+
+open Classical in
+@[simp]
+theorem getElem_tensorZipCode {nparam : Nat} {k : MapExpr K 2 nparam} (c : MapCode₂ Ks k) (f : K → K → K)
+    (params : Fin nparam → K) (hk : IsMap₂ k params f) {r : Rank} {m n : Nat} {shape : Shape r}
+    (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) (ys : Tensor K (Fin m))
+    (ymap : Layout shape h(m)) (idx : Nat) (hidx : idx < n) :
+    (tensorZipCode c f params hk xs xmap hxmap ys ymap)[idx]
+    =
+    if hi : idx ∈ xmap.rangeNat then f xs[idx] ys[ymap (xmap.rangeNatInv idx hi)] else xs[idx] :=
+  Tensor.Lemmas.getElem_of_toVector_eq_tensorZip (toVector_tensorZipCode c f params hk xs xmap hxmap ys ymap)
+    idx hidx
+
+@[simp mid+1]
+theorem getElem_tensorMapCode_id {nparam : Nat} {k : MapExpr K 1 nparam} (c : MapCode₁ Ks k) (f : K → K)
+    (params : Fin nparam → K) (hk : IsMap₁ k params f) {n : Nat} (xs : Tensor K (Fin n)) (idx : Nat)
+    (hidx : idx < n) :
+    (tensorMapCode c f params hk xs (Layout.id h(n)) (Layout.Lemmas.injective_id h(n)))[idx] = f xs[idx] := by
+  simp [hidx]
+
+@[simp mid+1]
+theorem getElem_tensorZipCode_id {nparam : Nat} {k : MapExpr K 2 nparam} (c : MapCode₂ Ks k) (f : K → K → K)
+    (params : Fin nparam → K) (hk : IsMap₂ k params f) {n : Nat} (xs ys : Tensor K (Fin n)) (idx : Nat)
+    (hidx : idx < n) :
+    (tensorZipCode c f params hk xs (Layout.id h(n)) (Layout.Lemmas.injective_id h(n)) ys
+      (Layout.id h(n)))[idx] = f xs[idx] ys[idx] := by
+  simp [hidx]
+
+end TensorKernelOps
+
 end NumLean

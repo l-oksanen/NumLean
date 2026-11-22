@@ -57,6 +57,9 @@ public import NumLean.Kernel.Host.Lib.ScatterRed
 public import NumLean.Kernel.Host.Lib.Update
 public import NumLean.Kernel.Host.Map
 public import NumLean.Kernel.Host.MapLemmas
+public import NumLean.Kernel.Host.MapCode
+public import NumLean.Kernel.Host.Registry
+public import NumLean.Kernel.Host.RegistryLemmas
 public import NumLean.Kernel.Host.Model
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.OpsLemmas

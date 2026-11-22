@@ -6,6 +6,8 @@ public import NumLean.Kernel.Host.CompiledLemmas
 public meta import NumLean.Kernel.Host.CompiledLemmas
 public import NumLean.Kernel.Host.Family
 public meta import NumLean.Kernel.Host.Family
+public import NumLean.Kernel.Host.Registry
+public meta import NumLean.Kernel.Host.Registry
 public import NumLean.Kernel.Host.TestText
 public meta import NumLean.Kernel.Host.TestText
 public import NumLean.Kernel.Host.Text
@@ -33,6 +35,10 @@ when the constant is compiled, prints its C (`Host.externText`, around `Kernel.t
   user calls** (`Host.Code.run`, `runInPlace`, `runAt`, `Host/Family.lean`; the front types in
   `Host/Front.lean`). For a family: `X.host32 : Host.Family (fun r => K r) Float32`, likewise `X.host64`
   (`Host.Family.run`, …): a table of the members `0, …, n`; another member runs the semantics.
+* **the entries of the registry** (`Host/Registry.lean`): `instance X.hasCode32 : Host.HasCode K Float32 :=
+  ⟨some X.host32⟩`, likewise `X.hasCode64`; for a family `instance X.hasFamilyCode32 : Host.HasFamilyCode
+  (fun r => K r) Float32 := ⟨X.host32⟩` (`fun r => X r` is `X`), likewise `X.hasFamilyCode64`. A launch that takes
+  the registry (`Host.launch`, the maps of `Tensor.map` at `Float32`/`Float64`) finds the code by instance search.
 
 **What a user calls** is `X.host32`, `X.host64` (above), the launches on the operands `B.launch<p>`,
 `B.launchIn<p>` (below, for a kernel with a plain signature) and, with `wide`, `B.cpu`. **Everything else that the
@@ -131,6 +137,9 @@ opaque evalAs (α : Type) [ToExpr α] (e : Lean.Expr) : MetaM α
 structure Opts where
   /-- A family: the members `0, …, n` are compiled. -/
   members : Option Nat := none
+  /-- A family: the members below this number are not compiled (`first, …, n` are). Not an option of the attribute's
+  syntax: for a caller that launches the small members never (the maps of `map_code`). -/
+  first : Nat := 0
   /-- The target of the second build. -/
   wide : Option String := none
   /-- Only the code of one scalar (`"32"` or `"64"`), for a caller that launches at that scalar only
@@ -801,6 +810,15 @@ def toKernel (e ty : Lean.Expr) : MetaM Lean.Expr := do
   else if ty.isAppOf ``ElemKernel then mkAppM ``ElemKernel.toKernel #[e]
   else throwError "kernel_extern: expected a `Kernel`, a `StoreKernel` or an `ElemKernel`, got a value of type{indentExpr ty}"
 
+/-- **The entry of the registry** (`Host/Registry.lean`): the instance `name : cls K R := ⟨val⟩` (`Host.HasCode` of a
+kernel, `Host.HasFamilyCode` of a family), reducible, at the default priority. -/
+def addRegistryInstance (name cls : Name) (K R val : Lean.Expr) (doc : String) : TermElabM Unit := do
+  let ty ← instantiateMVars (← mkAppOptM cls #[K, R, none, none, none, none, none])
+  let v ← instantiateMVars (← mkAppOptM (cls ++ `mk) #[K, R, none, none, none, none, none, val])
+  addDef name ty v doc
+  setReducibleAttribute name
+  addInstance name .global (eval_prio default)
+
 /-- The handler of `@[kernel_extern]` on `declName`. -/
 def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
   let info ← getConstInfo declName
@@ -818,6 +836,7 @@ def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
     let mut tables : Array (TSyntax `term) := #[← `(Host.Family.nil), ← `(Host.Family.nil)]
     for j in [0:n + 1] do
       let i := n - j
+      if i < opts.first then continue
       let kTerm ← toKernel (mkApp X (mkNatLit i)) body
       let cs ← addMember (declName ++ Name.mkSimple s!"m{i}") kTerm opts
       tables := (tables.zip cs.toArray).map fun (t, c) => Unhygienic.run
@@ -826,7 +845,10 @@ def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
       let hostTy ← instantiateMVars (← mkAppOptM ``Host.Family #[fam, mkConst pi.real, none, none, none, none, none])
       let value ← elabAt t hostTy
       addDef (declName ++ Name.mkSimple s!"host{pi.tag}") hostTy value
-        s!"The family of kernels `{declName}` with the compiled code of its members 0 to {n} at `{pi.real}` (`Host.Family`), made by `@[kernel_extern]`."
+        s!"The family of kernels `{declName}` with the compiled code of its members {opts.first} to {n} at `{pi.real}` (`Host.Family`), made by `@[kernel_extern]`."
+      addRegistryInstance (declName ++ Name.mkSimple s!"hasFamilyCode{pi.tag}") ``Host.HasFamilyCode fam.eta
+        (mkConst pi.real) (mkConst (declName ++ Name.mkSimple s!"host{pi.tag}"))
+        s!"The registry entry of the family `{declName}` at `{pi.real}` (`Host.HasFamilyCode`), made by `@[kernel_extern]`."
   | _ =>
     if opts.members.isSome then
       throwError "kernel_extern: `members` is for a family of kernels, a function of a natural number, and `{declName}` has the type{indentExpr info.type}"
@@ -837,6 +859,9 @@ def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
       let value ← elabAt (← `(⟨$(mkCIdent c), rfl⟩)) hostTy
       addDef (declName ++ Name.mkSimple s!"host{pi.tag}") hostTy value
         s!"The compiled code of the kernel `{declName}` at `{pi.real}` (`Host.Code`), made by `@[kernel_extern]`."
+      addRegistryInstance (declName ++ Name.mkSimple s!"hasCode{pi.tag}") ``Host.HasCode kTerm (mkConst pi.real)
+        (← mkAppM ``Option.some #[mkConst (declName ++ Name.mkSimple s!"host{pi.tag}")])
+        s!"The registry entry of the kernel `{declName}` at `{pi.real}` (`Host.HasCode`), made by `@[kernel_extern]`."
 
 end NumLean.KernelLang.Host.Attr
 
