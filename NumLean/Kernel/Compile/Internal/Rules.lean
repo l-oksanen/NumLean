@@ -548,6 +548,25 @@ theorem Lemmas.ofLaunch_eq [KernelOps R] (k : ElemKernel .real) (params : Env R 
   rw [KernelOps.run_eq, hL]
   rfl
 
+/-- The flat output of a launch of a kernel of `real[s]` over the axes of `J` as a tensor of small tensors over
+`J` (a view, no copy), as `ElemKernel.runArr` makes it. -/
+@[inline] def ofLaunchArr (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q}
+    [TensorIndexType J nJ q sh] {r : Rank} {s : Shape r} (L : Tensor R (Fin (axesSize sh.toList * (Ty.arr s).outWidth))) :
+    Tensor (SmallTensor R s) J :=
+  Tensor.ofFlat (L.reindex (J := Fin (nJ * s.numel)) (by
+    show axesSize sh.toList * s.numel = nJ * s.numel
+    rw [Lemmas.axesSize_shape J]))
+
+/-- **A launch of a kernel of `real[s]` that computes the reference is the launch of the kernel.** -/
+theorem Lemmas.ofLaunchArr_eq [KernelOps R] {r : Rank} {s : Shape r} (k : ElemKernel (.arr s))
+    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank}
+    {sh : Shape q} [TensorIndexType J nJ q sh] (L : Tensor R (Fin (axesSize sh.toList * (Ty.arr s).outWidth)))
+    (hL : L = k.toKernel.evalTensorAt params ins sh.toList 0 (Tensor.ofFn fun _ => 0)) :
+    ofLaunchArr J L = k.runArr params ins J := by
+  unfold ofLaunchArr ElemKernel.runArr ElemKernel.runFlat Kernel.run
+  rw [KernelOps.run_eq, hL]
+  rfl
+
 end Launch
 
 end NumLean.KernelLang.Compile

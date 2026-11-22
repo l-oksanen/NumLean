@@ -138,8 +138,10 @@ point by `i % (n + 1)`, not a `LookupMap`): 1000 obs 50.7 → 23.5 (2.2×), 1000
 
 ## Next
 
-0. The direct launch for kernels of `real[s]` (`@[kernel_extern]`'s `plainSig` accepts outputs of reals only), so
-   small-tensor outputs lose their ~0.9 µs. The rest of the compile time (`node`).
+0. Done: the direct launch for kernels of `real[s]` (`Host.plainSig` accepts an output of small arrays: its
+   storage is a buffer of reals; `Compile.ofLaunchArr`, `ofLaunchArr_eq`). ba's reprojection, ns per observation:
+   1 obs 190 → 140, 10 obs 57 → 38, 1000 obs 52.4 → 23.0. `lake test` passes (exit 0). Left: the rest of the
+   compile time (`node`).
 1. (Partly done.) The rest of the fixed cost: the run-time test (bounds known by typing), the zero fill. For
    tiny launches, a Lean-native lowering of the same IR.
 2. Phase 2, rest: integer buffers (`LookupMap.get`, ht's `pos[corr.get i, j]`, ba's camera gather). Waits on

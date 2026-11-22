@@ -105,7 +105,11 @@ meta def Compile.hostLaunch? (r : Compile.Result) : TermElabM (Option (Lean.Expr
     return some (X, result, resultEq)
   let sh := r.args[20]!
   let odims ← mkAppM ``HTuple.toList #[sh]
-  let m ← mkAppM ``HMul.hMul #[← mkAppM ``axesSize #[odims], ← mkAppM ``Ty.outWidth #[mkConst ``Ty.real]]
+  let small? := if a[8]!.isAppOf ``SmallTensor then some a[8]!.getAppArgs else none
+  let outTy := match small? with
+    | some xa => mkApp2 (mkConst ``Ty.arr) xa[3]! xa[4]!
+    | none => mkConst ``Ty.real
+  let m ← mkAppM ``HMul.hMul #[← mkAppM ``axesSize #[odims], ← mkAppM ``Ty.outWidth #[outTy]]
   let zero ← mkAppOptM ``Host.Compiled.zeroT #[R, none, none, none, none, m]
   let xs ← r.bufVals.mapM fun x => mkAppM ``flatT #[x]
   let launchArgs : Array (Option Lean.Expr) :=
@@ -117,11 +121,20 @@ meta def Compile.hostLaunch? (r : Compile.Result) : TermElabM (Option (Lean.Expr
   let zeroF := zero
   let rhs ← mkAppM ``Kernel.evalTensorAt #[← mkAppM ``ElemKernel.toKernel #[X], params, ins, odims, mkNatLit 0, zeroF]
   let hL := Compile.hint hL (← mkEq L rhs)
-  let result := mkAppN (mkConst ``Compile.ofLaunch) #[a[0]!, a[1]!, a[5]!, a[6]!, a[16]!, a[17]!, a[18]!, a[19]!,
-    a[20]!, a[21]!, L]
-  let resultEq := mkAppN (mkConst ``Compile.Lemmas.ofLaunch_eq)
-    (a.extract 0 8 ++ #[X, params, ins] ++ a.extract 16 22 ++ #[L, hL])
-  return some (X, result, resultEq)
+  match small? with
+  | some xa =>
+    -- small tensors: the flat output seen as `nJ` small tensors (`Compile.ofLaunchArr`)
+    let result := mkAppN (mkConst ``Compile.ofLaunchArr) (#[a[0]!, a[1]!, a[3]!, a[4]!, a[5]!, a[6]!]
+      ++ a.extract 16 22 ++ #[xa[3]!, xa[4]!, L])
+    let resultEq := mkAppN (mkConst ``Compile.Lemmas.ofLaunchArr_eq)
+      (a.extract 0 8 ++ #[xa[3]!, xa[4]!, X, params, ins] ++ a.extract 16 22 ++ #[L, hL])
+    return some (X, result, resultEq)
+  | none =>
+    let result := mkAppN (mkConst ``Compile.ofLaunch) #[a[0]!, a[1]!, a[5]!, a[6]!, a[16]!, a[17]!, a[18]!, a[19]!,
+      a[20]!, a[21]!, L]
+    let resultEq := mkAppN (mkConst ``Compile.Lemmas.ofLaunch_eq)
+      (a.extract 0 8 ++ #[X, params, ins] ++ a.extract 16 22 ++ #[L, hL])
+    return some (X, result, resultEq)
 
 @[tactic compileOfFn] meta def evalCompileOfFn : Tactic := fun _ => do
   let goal ← getMainGoal
