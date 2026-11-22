@@ -34,10 +34,16 @@ public import NumLean.Scalar.Complex32
 # Scalar model bundles
 
 Tier 1. `RealModelOps R Rs` bundles a real scalar `R` with its tensor storage `Rs`: the scalar
-operations `ROps`, the unsized `ArrayType` storage, the tensor ring and kernel operations and
-`Axpy`. `ComplexModelOps R K Ks` is the complex counterpart over the real model: `RCOps R K`, the
-storage `Ks` of `K`, the tensor operations and the complex kernels. `LawfulRealModelOps` and
-`LawfulComplexModelOps` carry the laws that floats break.
+operations `ROps`, the unsized `ArrayType` storage, the tensor ring operations and `Axpy`.
+`ComplexModelOps R K Ks` is the complex counterpart over the real model: `RCOps R K`, the storage
+`Ks` of `K` and the tensor operations. `LawfulRealModelOps` and `LawfulComplexModelOps` carry the
+laws that floats break.
+
+**The element-wise kernels are not in the models** (`TensorKernelOps`, `ComplexTensorKernelOps`).
+Their compiled code is found where the scalar is known at the call site; code that is generic in the
+scalar would not find it, and a model that promised the kernels would hide that. Code that wants
+them takes `[TensorKernelOps Rs R]` (or the complex class) as an instance argument of its own; at a
+concrete scalar the instance is found as before.
 The instances for `ℝ` (real) and `ℂ` (complex) are declared at the end of this file; the instances for
 `Float64`, `Float32` (real) and `Complex64`, `Complex32` (complex) are in `Scalar/Model/Float.lean`, which is
 above the kernel language in the import order, because their tensor algebra is the dispatch between the generic
@@ -52,7 +58,7 @@ Code that stores complex scalars in tensors (a Hessenberg matrix `K^[k + 1, k]`,
 GMRES) takes the complex model next to the real one,
 `{R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks]`, after which `K^[m, n]` needs no
 further storage binders. `ComplexModelOps` extends `RCOps R K`, `ArrayType Ks K`,
-`HasDefaultFlatRepr K Ks`, `TensorType Ks`, `TensorRingOps Ks K`, `ComplexTensorKernelOps Ks K` and
+`HasDefaultFlatRepr K Ks`, `TensorType Ks`, `TensorRingOps Ks K` and
 `Axpy K K`. `RealModelOps R Rs` is an instance argument and not a parent, so there is no diamond and
 `FieldOps R` has a single path; `R`, `Rs` and `Ks` are `outParam`s, so a call site that knows `K` infers
 them. Instances: `Complex64` (storage `Buffer Complex64`), `Complex32` (`Buffer Complex32`) and `ℂ`
@@ -81,21 +87,18 @@ class RealModelOps (R : Type) (Rs : outParam Type) extends
   HasDefaultFlatRepr R Rs,
   TensorType Rs,
   TensorRingOps Rs R,
-  TensorKernelOps Rs R,
   Axpy R R
 
 class LawfulRealModelOps (R : Type) {Rs : outParam Type}
     [RealModelOps R Rs] [ToReal R] : Prop extends
     LawfulROps R,
-    LawfulTensorRingOps Rs R,
-    LawfulTensorKernelOps Rs R
+    LawfulTensorRingOps Rs R
 
 /-- The complex-like scalar `K` over the real scalar `R` with its tensor storage `Ks`: the
 complex counterpart of `RealModelOps R Rs`. It bundles the scalar operations `RCOps R K`, the
 unsized `ArrayType` storage `Ks` of `K`, which is also the default storage of `K`
 (`HasDefaultFlatRepr K Ks`, so that `K^[m, n]` can be stated), and the data-moving and algebraic
-tensor operations on it, including `Axpy K K` and the element-wise kernels `ComplexTensorKernelOps`
-(complex maps, and reductions with a real result).
+tensor operations on it, including `Axpy K K`.
 
 The real scalar's model `RealModelOps R Rs` is an instance argument and not a parent, so `R`'s
 arithmetic (`FieldOps R`, the argument of `RCOps R K`) has the single path
@@ -109,7 +112,6 @@ class ComplexModelOps (R : outParam Type) {Rs : outParam Type} [RealModelOps R R
   HasDefaultFlatRepr K Ks,
   TensorType Ks,
   TensorRingOps Ks K,
-  ComplexTensorKernelOps Ks K,
   Axpy K K where
   /-- The real embedding of a storage: element `i` is `make xs[i] 0` (imaginary parts zero). One
   pass, no fill. -/
@@ -146,8 +148,7 @@ attribute [simp] ComplexModelOps.size_ofRealData ComplexModelOps.get_ofRealData
 class LawfulComplexModelOps {R : outParam Type} {Rs : outParam Type} [RealModelOps R Rs]
     (K : Type) {Ks : outParam Type} [ComplexModelOps R K Ks] [ToReal R] : Prop extends
     LawfulRCOps K,
-    LawfulTensorRingOps Ks K,
-    LawfulComplexTensorKernelOps Ks K
+    LawfulTensorRingOps Ks K
 
 end NumLean
 
