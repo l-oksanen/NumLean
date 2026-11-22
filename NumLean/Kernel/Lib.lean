@@ -4,6 +4,8 @@ public import NumLean.Kernel.Lib.AxpySelfN
 public import NumLean.Kernel.Lib.AxpySelfNLemmas
 public import NumLean.Kernel.Lib.Blas
 public import NumLean.Kernel.Lib.BlasLemmas
+public import NumLean.Kernel.Lib.Copy
+public import NumLean.Kernel.Lib.CopyLemmas
 public import NumLean.Kernel.Lib.Fma
 public import NumLean.Kernel.Lib.Gather
 public import NumLean.Kernel.Lib.GatherLemmas
@@ -32,6 +34,7 @@ public import NumLean.Kernel.Lib.IVec
 public import NumLean.Kernel.Lib.IVecLemmas
 public import NumLean.Kernel.Lib.Internal.AxpySelfN
 public import NumLean.Kernel.Lib.Internal.Blas
+public import NumLean.Kernel.Lib.Internal.Copy
 public import NumLean.Kernel.Lib.Internal.Gather
 public import NumLean.Kernel.Lib.Internal.GemmBatch
 public import NumLean.Kernel.Lib.Internal.GemmReg

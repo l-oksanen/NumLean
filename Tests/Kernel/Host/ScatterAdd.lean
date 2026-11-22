@@ -21,7 +21,9 @@ order of the additions into a destination would show):
 * for every call where the plan applies, the verdict of the test of the launch is not `semantics` (the compiled
   code runs) and, for a nonempty shape, the code without bounds tests is chosen;
 * the instance (`Tensor.scatterAdd` at `Buffer Float32`, `Buffer Float64`, whose code is the dispatch by
-  `@[csimp]`) against NumLean's loop.
+  `@[csimp]`) against NumLean's loop;
+* at `Complex32` and `Complex64`: the dispatch on the parts (`Host.Cx.tensorScatterAddOpsAuto32`, `…64`) and the
+  instance against NumLean's loop, by the bits of both parts.
 -/
 
 @[expose] public section
@@ -122,7 +124,55 @@ the launch when the plan applies (`applies`, checked against `ScatterAdd.ok`). -
     check s!"Tensor.scatterAdd {a}x{b} {prec}: equal to NumLean's loop" <|
       got.toVector.toList.map bits == want.toVector.toList.map bits
 
+/-- Complex data in `[-2, 2]`. -/
+def mkC64 (n seed : Nat) : Tensor Complex64 (Fin n) :=
+  Tensor.ofFn fun i => ⟨(mk id n seed)[i], (mk id n (seed + 17))[i]⟩
+
+/-- `Complex32` data in `[-2, 2]`. -/
+def mkC32 (n seed : Nat) : Tensor Complex32 (Fin n) :=
+  Tensor.ofFn fun i => ⟨(mk Float.toFloat32 n seed)[i], (mk Float.toFloat32 n (seed + 17))[i]⟩
+
+/-- The bits of a `Complex64`. -/
+def bitsC64 (z : Complex64) : UInt64 × UInt64 := (z.re.toBits, z.im.toBits)
+
+/-- The bits of a `Complex32`. -/
+def bitsC32 (z : Complex32) : UInt32 × UInt32 := (z.re.toBits, z.im.toBits)
+
+/-- The complex dispatch (`Host.Cx.tensorScatterAddOpsAuto64`, `…32`, the real dispatch on the parts) and the
+instance (`Tensor.scatterAdd`) against NumLean's loop, bit for bit, above and below the threshold, on sums of rows
+and of columns, the total and an injective destination. -/
+def complexCases : IO Unit := do
+  for (a, b) in [(300, 40), (40, 300), (5, 3), (64, 33)] do
+    let rm : Layout h(a, b) h((h(a, b)).numel) := FinHTupleMap.rowMajorMap h(a, b)
+    let cm : Layout h(a, b) h((h(a, b)).numel) := FinHTupleMap.colMajorMap h(a, b)
+    let s64 := mkC64 (h(a, b)).numel 3
+    let s32 := mkC32 (h(a, b)).numel 3
+    let l := s!"{a}x{b}"
+    let go64 {m : Nat} (name : String) (srcMap : Layout h(a, b) h((h(a, b)).numel)) (dst : Tensor Complex64 (Fin m))
+        (dstMap : Layout h(a, b) h(m)) : IO Unit := do
+      let want := (ArrayType.tensorScatterAdd s64 srcMap dst dstMap).toVector.toList.map bitsC64
+      check s!"complex scatterAdd {name} {l} c64: the dispatch" <|
+        (Host.Cx.tensorScatterAddOpsAuto64.tensorScatterAdd s64 srcMap dst dstMap).toVector.toList.map bitsC64 == want
+      check s!"complex scatterAdd {name} {l} c64: the instance" <|
+        (Tensor.scatterAdd (Ks := Buffer Complex64) s64 srcMap dst dstMap).toVector.toList.map bitsC64 == want
+    let go32 {m : Nat} (name : String) (srcMap : Layout h(a, b) h((h(a, b)).numel)) (dst : Tensor Complex32 (Fin m))
+        (dstMap : Layout h(a, b) h(m)) : IO Unit := do
+      let want := (ArrayType.tensorScatterAdd s32 srcMap dst dstMap).toVector.toList.map bitsC32
+      check s!"complex scatterAdd {name} {l} c32: the dispatch" <|
+        (Host.Cx.tensorScatterAddOpsAuto32.tensorScatterAdd s32 srcMap dst dstMap).toVector.toList.map bitsC32 == want
+      check s!"complex scatterAdd {name} {l} c32: the instance" <|
+        (Tensor.scatterAdd (Ks := Buffer Complex32) s32 srcMap dst dstMap).toVector.toList.map bitsC32 == want
+    go64 "rowSums" rm (mkC64 a 5) (FinHTupleMap.fstMap h(a) h(b))
+    go64 "colSums" rm (mkC64 b 5) (FinHTupleMap.sndMap h(a) h(b))
+    go64 "colSumsT" cm (mkC64 b 5) (FinHTupleMap.sndMap h(a) h(b))
+    go64 "total" rm (mkC64 2 5) (FinHTupleMap.const h(a, b) h(2) h(1) (by simp))
+    go64 "inject" rm (mkC64 _ 5) cm
+    go32 "rowSums" rm (mkC32 a 5) (FinHTupleMap.fstMap h(a) h(b))
+    go32 "colSums" rm (mkC32 b 5) (FinHTupleMap.sndMap h(a) h(b))
+    go32 "total" rm (mkC32 2 5) (FinHTupleMap.const h(a, b) h(2) h(1) (by simp))
+
 def run : IO Unit := do
+  complexCases
   cases "f32" Float.toFloat32 (fun x => x.toBits.toUInt64) scatterRedN.host32
   cases "f64" id Float.toBits scatterRedN.host64
   instanceCase (Rs := Buffer Float32) "f32" Float.toFloat32 (fun x => x.toBits.toUInt64)

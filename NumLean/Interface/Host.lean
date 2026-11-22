@@ -5,6 +5,7 @@ public import NumLean.Interface.Host.Buffer
 public import NumLean.Interface.Host.BufferTensorKernel
 public import NumLean.Interface.Host.ComplexTensorAlgebra
 public import NumLean.Interface.Host.FloatTensorScatter
+public import NumLean.Interface.Host.FloatTensorType
 public import NumLean.Interface.Host.Internal.Array
 public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Interface.Host.Internal.BufferTensorKernel

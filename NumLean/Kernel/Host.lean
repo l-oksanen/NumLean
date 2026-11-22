@@ -14,6 +14,12 @@ public import NumLean.Kernel.Host.ComplexOps
 public import NumLean.Kernel.Host.ComplexOpsLemmas
 public import NumLean.Kernel.Host.ComplexRing
 public import NumLean.Kernel.Host.ComplexRingLemmas
+public import NumLean.Kernel.Host.ComplexScatterAdd
+public import NumLean.Kernel.Host.ComplexScatterAddLemmas
+public import NumLean.Kernel.Host.Copy
+public import NumLean.Kernel.Host.CopyAuto
+public import NumLean.Kernel.Host.CopyCode
+public import NumLean.Kernel.Host.CopyLemmas
 public import NumLean.Kernel.Host.Direct
 public import NumLean.Kernel.Host.DirectLemmas
 public import NumLean.Kernel.Host.Family
@@ -30,6 +36,7 @@ public import NumLean.Kernel.Host.GerRows
 public import NumLean.Kernel.Host.GerRowsLemmas
 public import NumLean.Kernel.Host.Internal.Auto
 public import NumLean.Kernel.Host.Internal.ComplexRing
+public import NumLean.Kernel.Host.Internal.ComplexScatterAdd
 public import NumLean.Kernel.Host.Internal.GemmFast
 public import NumLean.Kernel.Host.Internal.Ring
 public import NumLean.Kernel.Host.Internal.Test
@@ -37,6 +44,7 @@ public import NumLean.Kernel.Host.Lib
 public import NumLean.Kernel.Host.Lib.AxpySelf
 public import NumLean.Kernel.Host.Lib.Complex
 public import NumLean.Kernel.Host.Lib.ComplexStrip
+public import NumLean.Kernel.Host.Lib.Copy
 public import NumLean.Kernel.Host.Lib.Direct
 public import NumLean.Kernel.Host.Lib.Gemm
 public import NumLean.Kernel.Host.Lib.GemmTile

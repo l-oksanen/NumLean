@@ -174,6 +174,7 @@ public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Kernel.Host.AxpySelfGer
 public import Tests.Kernel.Host.ScatterAdd
 public import Tests.Kernel.Host.Map
+public import Tests.Kernel.Host.Copy
 public import Tests.Kernel.Host.GemvMatRun
 public import Tests.Kernel.Host.DirectIR
 public import Tests.Kernel.Host.EvalCompiled
@@ -191,6 +192,7 @@ public import Tests.Kernel.Machine.ReduceChunk
 public import Tests.Kernel.Ring.ReduceChunk
 public import Tests.Scalar.FloatTensorRingOpsDiamonds
 public import Tests.Scalar.FloatTensorScatterDiamonds
+public import Tests.Scalar.FloatTensorTypeDiamonds
 public import Tests.Tensor.LawfulRNorm
 public import Tests.Interface.LayoutWalkKernels
 public import Tests.Interface.SliceRangeOps
@@ -363,4 +365,5 @@ def main : IO Unit := do
   unsafe NumLean.Tests.KernelLang.Host.runInPlace
   NumLean.Tests.KernelLang.Host.ScatterAdd.run
   NumLean.Tests.KernelLang.Host.MapK.run
+  NumLean.Tests.KernelLang.Host.Copy.run
   IO.println "tests done!"
