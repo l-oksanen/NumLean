@@ -780,7 +780,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
                   lit := $(mkCIdent litName), litOK := $(mkCIdent okName), litOK_eq := $(mkCIdent okEqName),
                   test0 := $(mkCIdent testName), test0_eq := $(mkCIdent testEqName),
                   call32 := $(mkCIdent calls[0]!), call64 := $(mkCIdent calls[1]!), wide := $wideStx,
-                  cert := $(mkCIdent certName) (), uninit := inferInstance })
+                  cert := $(mkCIdent certName) () })
     let value ← elabAt stx compiledTy
     addDef compiledName compiledTy value
       s!"The kernel `{kernelName}` with its compiled code at `{pi.real}` (`Host.Compiled`), made by `@[kernel_extern]`."

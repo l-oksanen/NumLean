@@ -135,14 +135,19 @@ end MapInPlace
     (fun i hi => f (xs.uget i (by omega)) (ys.uget i (by omega)))
     (fun i => f (xs.get i (by omega)) (ys.get i (by omega))) (size_uninit _)
 
-/-- `m` copies of `x`. Few copies: one uninitialised allocation and one write per element. Many: `m * n` zero
-bytes, one `memset`, when `x` is encoded as zeros (`zeroEncoded`: `0` of the floats), and otherwise a block of
-copies appended whole, one `memcpy` per block (`replicateBlocks`, `Storage/Internal/BufferReplicate.lean`). -/
-@[inline] def replicate (m : Nat) (x : K) : Buffer K :=
-  if m < 256 then replicateInPlace (uninit m) x
-  else if zeroEncoded x then ofByteArray (Bytes.zeros (m * n))
+/-- `m ≥ 256` copies of `x` (`replicate`): `m * n` zero bytes, one `memset`, when `x` is encoded as zeros
+(`zeroEncoded`: `0` of the floats), and otherwise a block of copies appended whole, one `memcpy` per block
+(`replicateBlocks`, `Storage/Internal/BufferReplicate.lean`). A function of its own (specialised, not inlined):
+the code of a caller holds the test of `replicate` and one call. -/
+@[specialize] def replicateMany (m : Nat) (x : K) : Buffer K :=
+  if zeroEncoded x then ofByteArray (Bytes.zeros (m * n))
   else if m < 2 * replicateBlock then replicateInPlace (uninit m) x
   else replicateBlocks m x
+
+/-- `m` copies of `x`. Few copies (below `256`): one uninitialised allocation and one write per element. Many:
+`replicateMany` (one `memset` for a value encoded as zero bytes, block copies otherwise). -/
+@[inline] def replicate (m : Nat) (x : K) : Buffer K :=
+  if m < 256 then replicateInPlace (uninit m) x else replicateMany m x
 
 /-- Fills the uninitialised buffer `xs` of `m * w` elements block-wise: element `i * w + j` is
 `g (f i) j`, in the memory of `xs` when it is exclusive. `f i` is evaluated once per block, `g`

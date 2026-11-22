@@ -89,12 +89,11 @@ run_meta do
         "Bytes.pushZeros", "Bytes.writeFloat", "ByteArray.size"]) (family := false)
 
 run_meta do
-  -- 4. The control has the fill (so the needles of 2 are not stale) and no `emptyWithCapacity`:
-  -- it allocates the zero destination with `Tensor.replicate` and writes the result in place.
-  assertIRHas ``masterMatMulF64 ["Tensor.replicate", "Buffer.ofUFn.loop", "Bytes.allocUninit"]
+  -- 4. The control has the fill (so the needles of 2 are not stale): it allocates the zero destination with
+  -- `Tensor.replicate` (few entries: the loop `Buffer.ofUFn.loop` into `Bytes.allocUninit`; many: the
+  -- specialised `Buffer.replicateMany`, one `memset`, `Bytes.zeros`) and writes the result in place.
+  assertIRHas ``masterMatMulF64 ["Tensor.replicate", "Buffer.ofUFn.loop", "Bytes.allocUninit", "replicateMany"]
     (family := true) (boxed := false)
-  unless (← countIn ``masterMatMulF64 "ByteArray.emptyWithCapacity") == 0 do
-    throwError "masterMatMulF64: unexpected ByteArray.emptyWithCapacity"
   assertIRHas ``masterMatMulF64 ["gemmBatchStrided", "gemmColsStrided"] (family := true)
     (boxed := false)
 

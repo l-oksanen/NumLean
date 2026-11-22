@@ -169,7 +169,7 @@ end MapInPlace
   get_ofFnInPlaceGen _ _ _ (fun _ _ => by rw [uget_eq_get, uget_eq_get]) _ _ _
 
 @[simp] theorem Lemmas.size_replicate (m : Nat) (x : K) : (replicate m x).size = m := by
-  unfold replicate
+  unfold replicate replicateMany
   split
   · simp
   · split
@@ -180,7 +180,7 @@ end MapInPlace
 
 @[simp] theorem Lemmas.get_replicate (m : Nat) (x : K) {i : Nat} (h : i < (replicate m x).size) :
     (replicate m x).get i h = x := by
-  unfold replicate at h ⊢
+  unfold replicate replicateMany at h ⊢
   split
   · exact get_replicateInPlace ..
   · split
