@@ -18,7 +18,8 @@ helper (`C.Helper`) is written, and whether helper functions can be defined befo
   helper is a statement expression in place, which evaluates each argument once.
 
 Both dialects define the type names `T` (the real), `I` and `U` (the integer of the launch and its unsigned
-type), `uint` and `ulong`: the templates of the primitives of `Lib/` are written with them.
+type), `P` (the integer of the index arithmetic of the code without bounds tests: `ptrdiff_t` on the host, `I` on
+a device), `uint` and `ulong`: the templates of the primitives of `Lib/` are written with them.
 
 `Dialect.Piece` is a piece of the text of a helper: verbatim text, or the argument number `i`. There are no
 theorems.
@@ -44,6 +45,13 @@ structure Dialect where
   sint : Bool → String
   /-- The machine name of the unsigned integer of 32 or 64 bits. -/
   uint : Bool → String
+  /-- Lines at the start of the body of every function, before its declarations: on the host the pragmas that
+  keep the floating-point semantics of the text whatever the flags of the compilation (`-ffast-math`,
+  `-ffp-contract=fast`, …). -/
+  bodyPragmas : List String := []
+  /-- The machine name of the integer of the index arithmetic of the code without bounds tests (`P`), for the
+  integers of the launch of 32 (`false`) or 64 (`true`) bits. -/
+  pdiff : Bool → String
   bool : String
   /-- The literals of `bool`. -/
   litTrue : String
@@ -136,6 +144,8 @@ def openCL : Dialect where
     | .f64 => "double"
   sint b := if b then "long" else "int"
   uint b := if b then "ulong" else "uint"
+  -- a device computes indices at the width of the launch (64-bit integer arithmetic is slow on a GPU)
+  pdiff b := if b then "long" else "int"
   bool := "bool"
   litTrue := "true"
   litFalse := "false"
@@ -161,6 +171,8 @@ def openCL : Dialect where
 typedef {match p with | .f32 => "float" | .f64 => "double"} T;
 typedef {i} I;
 typedef {u} U;
+typedef I P;
+static T k_opq(T x) \{ volatile T v = x; return v; }
 static T k_max(T a, T b) \{ return isnan(b) ? b : (a < b ? b : a); }
 static T k_min(T a, T b) \{ return isnan(b) ? b : (b < a ? b : a); }
 static I k_imax(I a, I b) \{ return a < b ? b : a; }
@@ -186,6 +198,7 @@ static I k_imod(I a, I b) \{ return b == 0 ? a : (b == -1 ? (I)0 : a % b); }
     | .localId => [.text "(I)min(get_local_id(", .arg 0, .text "), (size_t)", .arg 1, .text ")"]
     | .groupId => callOf "get_group_id" n
     | .numGroups => callOf "get_num_groups" n
+    | .opaque => callOf "k_opq" n
 
 /-! ### GNU C for the host -/
 
@@ -213,6 +226,13 @@ def hostC : Dialect where
     | .f64 => "double"
   sint b := if b then "__INT64_TYPE__" else "__INT32_TYPE__"
   uint b := if b then "__UINT64_TYPE__" else "__UINT32_TYPE__"
+  -- the host computes indices in `ptrdiff_t`: no conversion between the index and the address
+  pdiff _ := "__PTRDIFF_TYPE__"
+  -- the text is compiled with the flags of the package that tags the kernel: these pragmas of clang (the C compiler
+  -- of Lean) keep IEEE semantics in the body (no contraction, no reassociation, NaNs, infinities and signed zeros
+  -- as written, exact library functions) even under `-ffast-math` or `-ffp-contract=fast`
+  bodyPragmas := ["_Pragma(\"float_control(precise, on)\")", "_Pragma(\"clang fp contract(off)\")",
+    "_Pragma(\"clang fp reassociate(off)\")"]
   bool := "_Bool"
   litTrue := "1"
   litFalse := "0"
@@ -237,7 +257,8 @@ def hostC : Dialect where
     -- a kernel need not use every name
     let unused := " __attribute__((unused))"
     [s!"typedef {match p with | .f32 => "float" | .f64 => "double"} T{unused};", s!"typedef {i} I{unused};",
-     s!"typedef {u} U{unused};", s!"typedef __UINT32_TYPE__ uint{unused};", s!"typedef __UINT64_TYPE__ ulong{unused};"]
+     s!"typedef {u} U{unused};", s!"typedef __PTRDIFF_TYPE__ P{unused};", s!"typedef __UINT32_TYPE__ uint{unused};",
+     s!"typedef __UINT64_TYPE__ ulong{unused};"]
   helper p h n :=
     let two (ty res : String) : List Piece :=
       [.text s!"(\{ const {ty} a_ = ", .arg 0, .text s!"; const {ty} b_ = ", .arg 1, .text s!"; {res}; })"]
@@ -260,6 +281,8 @@ def hostC : Dialect where
       else callOf name n
     -- the host has no device: the sequential schedule never asks for a position
     | .globalId | .localId | .groupId | .numGroups => [.text "0"]
+    -- the host computes an elementary function of a constant as its library does (`exp` is the model's)
+    | .opaque => [.text "(", .arg 0, .text ")"]
 
 end Dialect
 

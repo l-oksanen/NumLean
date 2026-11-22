@@ -32,8 +32,8 @@ prelude has the pragma). What it computes, and what is trusted, is in the module
 
 Printing conventions: a real literal is the exact hexadecimal constant of the model's value at the precision
 (`litNatVal`, `litSciVal` at `Float32`/`Float64`); an integer literal is `(I)n`; every binary operation,
-conditional and negation is in parentheses; the types `real`, `int`, `uns` of the tree are the names `T`, `I`,
-`U`, which the prelude (OpenCL) or the first lines of the body (host) define. There are no theorems.
+conditional and negation is in parentheses; the types `real`, `int`, `uns`, `pdiff` of the tree are the names `T`,
+`I`, `U`, `P`, which the prelude (OpenCL) or the first lines of the body (host) define. There are no theorems.
 -/
 
 @[expose] public section
@@ -54,6 +54,7 @@ def ty (x : PrintCfg) (raw : Bool := false) : C.Ty → String
   | .real => if raw then x.d.real x.prec else "T"
   | .int => if raw then x.d.sint (x.w == .i64) else "I"
   | .uns => if raw then x.d.uint (x.w == .i64) else "U"
+  | .pdiff => if raw then x.d.pdiff (x.w == .i64) else "P"
   | .sint b => x.d.sint b
   | .uint b => if raw then x.d.uint b else if b then "ulong" else "uint"
   | .bool => x.d.bool
@@ -176,10 +177,12 @@ def Stmt.print (x : PrintCfg) (ind : Nat) : Stmt → String
 def Param.print (x : PrintCfg) (p : Param) : String :=
   s!"{x.ty (!x.d.hasPrelude) p.ty}{if p.restrict then x.d.restrict else ""} {p.name}"
 
-/-- **The body of a function as a block** `{ … }`: in a dialect without a prelude it starts with the
+/-- **The body of a function as a block** `{ … }`: it starts with the pragmas of the dialect (`Dialect.bodyPragmas`:
+on the host, the floating-point semantics of the text under any flags), then, in a dialect without a prelude, the
 definitions of the type names. -/
 def Fn.printBody (x : PrintCfg) (f : Fn) : String :=
-  "{\n" ++ String.join ((x.d.typedefs x.prec x.w).map fun l => s!"{indent 1}{l}\n") ++ f.body.print x 1 ++ "}\n"
+  "{\n" ++ String.join ((x.d.bodyPragmas ++ x.d.typedefs x.prec x.w).map fun l => s!"{indent 1}{l}\n") ++
+    f.body.print x 1 ++ "}\n"
 
 /-- The head of a function: the qualifiers, the result type, the name and the parameters. -/
 def Fn.printHead (x : PrintCfg) (f : Fn) : String :=

@@ -11,8 +11,8 @@ means is what its text means in the dialect it is printed for (`Codegen/Dialect.
 
 * `Prec` (`f32`, `f64`): the precision a kernel is printed for;
 * `C.Ty`: the real scalar (a symbol: `float` or `double` by the precision), the integer of the launch and its
-  unsigned type (symbols: 32 or 64 bits by the width `IntW`), signed and unsigned machine integers of a fixed
-  width, `bool`, the C `int`, a device vector of reals, and a pointer to a buffer;
+  unsigned type (symbols: 32 or 64 bits by the width `IntW`), the integer of the index arithmetic of the code
+  without bounds tests (`P`), signed and unsigned machine integers of a fixed width, `bool`, the C `int`, a device vector of reals, and a pointer to a buffer;
 * `C.Atom`: variables and literals. A real literal is kept as the kernel wrote it (a natural number or a decimal)
   and printed as the exact hexadecimal constant of its value at the precision;
 * `C.Expr`: unary and binary operators, calls of helpers (`C.Helper`: the dialect spells them), the conditional,
@@ -61,6 +61,10 @@ inductive Ty where
   | int
   /-- The unsigned integer of the width of `int` (`U`): integer arithmetic goes through it, so that it wraps. -/
   | uns
+  /-- The signed integer of the index arithmetic of the code without bounds tests (`P`): `ptrdiff_t` on the host,
+  `I` on a device. There every integer of the semantics fits the width of the launch, so its arithmetic is plain
+  signed arithmetic, which a C compiler may vectorise. -/
+  | pdiff
   /-- A signed machine integer of 32 or 64 bits: the storage of a buffer of integers. -/
   | sint (bits64 : Bool)
   /-- An unsigned machine integer of 32 or 64 bits: the type `uint` of the kernel language, and storage. -/
@@ -122,6 +126,10 @@ inductive Helper where
   | groupId
   /-- The number of groups along a device dimension: `numGroups(d)`. -/
   | numGroups
+  /-- **A real that the compiler cannot fold**, `opaque(x) = x`: the argument of an elementary function that does
+  not read memory. A device compiler that folds such a call at build time computes it with other bits than the
+  device does at run time (NVIDIA's OpenCL compiler: `exp(0.7f)` 1 ulp off); the host prints `(x)`. -/
+  | opaque
   deriving DecidableEq, Repr, Hashable
 
 /-- Variables and literals. -/
@@ -213,6 +221,31 @@ def «partial» : Expr → Bool
 def partialList : List Expr → Bool
   | [] => false
   | e :: es => e.partial || partialList es
+
+end
+
+mutual
+
+/-- Evaluating the expression reads memory: a load of a buffer (tested or not) or of a device vector. An
+expression that does not may be a constant for the compiler. -/
+def reads : Expr → Bool
+  | .atom _ => false
+  | .un _ a => a.reads
+  | .bin _ a b => a.reads || b.reads
+  | .call (.load _ _) _ _ | .call (.loadv _ _) _ _ => true
+  | .call _ _ args => readsList args
+  | .cond c a b => c.reads || a.reads || b.reads
+  | .index a i _ => a.reads || i.reads
+  | .load _ _ _ => true
+  | .cast _ a => a.reads
+  | .tmpl _ _ args => readsList args
+  | .vload _ _ _ _ => true
+  | .comp a _ => a.reads
+
+/-- Some expression of the list `reads`. -/
+def readsList : List Expr → Bool
+  | [] => false
+  | e :: es => e.reads || readsList es
 
 end
 

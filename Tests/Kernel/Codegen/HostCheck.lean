@@ -26,7 +26,8 @@ For every launch of the list `launches`, at `Float64` and `Float32` and with 64-
    the output; once with the flag `all_in = 0` (the code with the bounds tests) and, for a launch whose loads and
    stores are all inside, once with `all_in = 1` (the code without them);
 3. the program is compiled with `cc -O2 -ffp-contract=off -mfma` and run (and, when the compiler has them, again
-   with the address and undefined-behaviour sanitizers, which catch a read outside a buffer);
+   with the address and undefined-behaviour sanitizers, which catch a read outside a buffer, and, with `clang`,
+   with `-O3 -ffast-math -ffp-contract=fast`: the pragmas of the text keep its IEEE meaning under such flags);
 4. the printed bits are compared with the interpreter, `Kernel.evalTensor`, **bit for bit** (two NaNs count as
    equal whatever their payloads: the order of the operands of a commutative operation, which decides the payload
    on x86, is the C compiler's).
@@ -347,6 +348,13 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   -- a shared array of vectors, with a store and a load outside it
   check cc X w "sharedVecs" sharedVecs () (↑(vec 6 (g X 23)), ()) [2] (z 6) false
   -- a work-group program with a loop of the group
+  -- the floating-point semantics that `-ffast-math` changes: a NaN, a negative zero, a large and a small operand
+  let xf := vec 15 fun i => match i % 5 with
+    | 0 => X.ofFloat 0.1 | 1 => X.ofFloat 1.0000000000000004 | 2 => X.ofFloat (0.0 / 0.0) | 3 => X.ofFloat (-0.0)
+    | _ => g X 21 i
+  let yf := vec 15 fun i => match i % 5 with
+    | 0 => X.ofFloat 3.0 | 1 => X.ofFloat 1.0e16 | 4 => X.ofFloat 1.0e10 | _ => g X 22 i
+  check cc X w "fastMath" fastMath.toKernel ((5 : Int), ()) (↑xf, ↑yf, ()) [15] (z 15) true
   for rounds in [(3 : Int), 0] do
     check cc X w s!"twoSteps_{rounds}" twoSteps (rounds, ((2 : Int), ())) (↑(vec 24 (g X 20)), ()) [2, 2] (z 24) true
 
@@ -381,6 +389,11 @@ def main : IO Unit := do
     if ← hasCmd cmd then
       ccs := ccs ++ [(cmd, cmd, base)]
       if ← flagsWork dir cmd san then ccs := ccs ++ [(cmd ++ "_san", cmd, san)]
+  -- the flags a package that wants speed might set (NumLeanNativeFalse `config/fast-math/*`): the pragmas of the
+  -- text (`Dialect.bodyPragmas`, clang's: Lean compiles with clang) keep the bits
+  if ← hasCmd "clang" then
+    let fast : Array String := #["-O3", "-mfma", "-ffast-math", "-ffp-contract=fast", "-Wno-nan-infinity-disabled"]
+    if ← flagsWork dir "clang" fast then ccs := ccs ++ [("clang_fastmath", "clang", fast)]
   if ccs.isEmpty then throw (IO.userError "host check: no C compiler (`cc` or `clang`) found")
   -- the OpenCL C front end of `clang`, when it is there
   let openCL ← (do

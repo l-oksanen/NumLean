@@ -27,11 +27,15 @@ Both give a `C.Fn` with the arguments of `Kernel.launchSig` (`Codegen/Sig.lean`)
 
 **The specification is `IR/Eval.lean` and `IR/Prog.lean`.** The lowering follows it construct by construct:
 
-* integers are machine integers of the width chosen when the tree is printed. `+ - *` and unary `-` go through
-  the unsigned type, so nothing is undefined in C; the quotient and the remainder are the helpers `idiv`/`imod`
-  (`a / 0 = 0`, `a % 0 = a`, toward zero), or C's operators for a literal divisor other than `0` and `-1`. The
-  result is the semantics on `Int` only for a launch whose integers fit the width (`Machine/Int.lean`,
-  `Kernel.evalGroupW`); deciding that is the caller's;
+* integers are machine integers of the width chosen when the tree is printed. In the code with bounds tests
+  `+ - *` and unary `-` go through the unsigned type, so nothing is undefined in C whatever the launch; in the
+  code without bounds tests (the copy under `all_in`) they are **plain signed arithmetic at the index type `P`**
+  (`ptrdiff_t` on the host, the integer of the launch on a device), which a C compiler may vectorise: that copy
+  runs only for launches whose integers fit the width (`Kernel.bound` bounds every integer of the kernel, of
+  every branch, and the scalar positions a backend forms), so no operation of it overflows `P` either. The
+  quotient and the remainder are the helpers `idiv`/`imod` (`a / 0 = 0`, `a % 0 = a`, toward zero), or C's
+  operators for a literal divisor other than `0` and `-1`. The result is the semantics on `Int` only for a launch
+  whose integers fit the width (`Machine/Int.lean`, `Kernel.evalGroupW`); deciding that is the caller's;
 * a load outside its buffer is zero and a store outside is dropped; a store of a small array to an output is the
   stores of its scalars, each tested on its own (`Write.scalarsAt`); a store to an output of another type than
   reals does nothing, as in the semantics;
@@ -69,6 +73,14 @@ tell the difference. On a device the stores of a step must also go to different 
 are: this file, `Codegen/Share.lean`, `Codegen/Dialect.lean`, `Codegen/Print.lean`; the text of every library
 primitive (`LibOp.tag`, a closed set), which must compute its meaning `LibOp.spec`; the C compiler with `-ffp-contract=off` and the C library's
 `exp`, `log`, `sin`, `cos` being the model's; and the two decisions of the caller (the integers fit, the flag).
+
+**Compilers that change the floating-point meaning of the text.** The host text starts every body with pragmas of
+clang (`Dialect.bodyPragmas`: precise floating point, no contraction, no reassociation), so a package that
+compiles its kernels with `-ffast-math` or `-ffp-contract=fast` gets the bits of the semantics (NumLeanNativeFalse
+`config/fast-math/*`; tested by the host check). A device compiler may evaluate an elementary function of
+constants when it builds the kernel, with other bits than the device computes at run time (NVIDIA:
+`exp(0.7f)`, NumLeanNativeFalse `device/device-fn/literals`): an argument of an elementary function that reads no
+memory is printed behind `Helper.opaque` (`elemArg`; on a device a `volatile` local, on the host the value).
 
 ## Primitives
 
@@ -112,6 +124,14 @@ def nat (n : Nat) : C.Expr := .atom (.litInt n .cint)
 
 /-- `a + b` on the integers of the launch, wrapping. -/
 def iadd (a b : C.Expr) : C.Expr := .cast .int (.bin .add (.cast .uns a) (.cast .uns b))
+/-- An integer at the index type `P`: a literal is the literal at `P`, an expression of the type `P` itself,
+anything else converted. -/
+def toP : C.Expr → C.Expr
+  | .atom (.litInt n _) => .atom (.litInt n .pdiff)
+  | e => if e.ty == .pdiff then e else .cast .pdiff e
+/-- `a op b` at the index type `P`, plain signed arithmetic: the arithmetic of the copy without bounds tests,
+where every integer of the semantics fits the width of the launch (so no operation overflows). -/
+def pbin (op : C.BinOp) (a b : C.Expr) : C.Expr := .bin op (toP a) (toP b)
 /-- `a - b` on the integers of the launch, wrapping. -/
 def isub (a b : C.Expr) : C.Expr := .cast .int (.bin .sub (.cast .uns a) (.cast .uns b))
 /-- `a * b` on the integers of the launch, wrapping. -/
@@ -186,6 +206,21 @@ def Cfg.loadComp (c : Cfg) (b : BufRef) (i : C.Expr) (n j : Nat) : C.Expr :=
   if c.tests then .call (.loadv b.space b.elem) b.elem [b.ptr, b.size, i, C.Expr.int n, C.Expr.int j]
   else .load b.ptr (.bin .add (.bin .mul i (nat n)) (nat j)) b.elem
 
+/-- The elementary functions of the C library that a compiler may evaluate when it builds the kernel. -/
+def elementaryFns : List String :=
+  ["exp", "log", "sin", "cos", "tan", "tanh", "sinh", "cosh", "sqrt", "pow", "exp2", "log2", "log10", "expm1",
+    "log1p", "asin", "acos", "atan", "atan2", "asinh", "acosh", "atanh", "cbrt", "erf", "erfc", "hypot"]
+
+/-- **An argument of an elementary function**: as it is when it reads memory; otherwise behind `opaque`, so that no
+compiler folds the call when it builds the kernel (a device folds with other bits than it computes at run time:
+`Helper.opaque`). -/
+def elemArg (a : C.Expr) : C.Expr := if a.reads then a else .call .opaque a.ty [a]
+
+/-- A call of the function `name` of the C library on reals, its arguments behind `opaque` when it is an
+elementary function. -/
+def libCall (name : String) (ty : C.Ty) (args : List C.Expr) : C.Expr :=
+  .call (.lib name) ty (if elementaryFns.contains name then args.map elemArg else args)
+
 /-- The expression at the type `ty`. -/
 def castTo (ty : C.Ty) (e : C.Expr) : C.Expr := if e.ty == ty then e else .cast ty e
 
@@ -216,7 +251,7 @@ def primC (ty : C.Ty) (tag : String) (j : Nat) (comps : List (List C.Expr)) : C.
         | [] => acc)
       ((#[] : Array String), (#[] : Array C.Expr), pieces.headD "")
     .tmpl ty (texts.push cur).toList as.toList
-  else .call (.lib tag) ty args
+  else libCall tag ty args
 
 /-! ### Expressions -/
 
@@ -261,11 +296,11 @@ def expr (c : Cfg) {Γ : List Ty} (j : Nat) : {τ : Ty} → Expr S Γ τ → C.E
     match op with
     | .neg => .un .neg a'
     | .abs => .call (.lib "fabs") .real [a']
-    | .sqrt => .call (.lib "sqrt") .real [a']
-    | .exp => .call (.lib "exp") .real [a']
-    | .log => .call (.lib "log") .real [a']
-    | .sin => .call (.lib "sin") .real [a']
-    | .cos => .call (.lib "cos") .real [a']
+    | .sqrt => libCall "sqrt" .real [a']
+    | .exp => libCall "exp" .real [a']
+    | .log => libCall "log" .real [a']
+    | .sin => libCall "sin" .real [a']
+    | .cos => libCall "cos" .real [a']
   | _, .rbin op a b =>
     let a' := expr c 0 a
     let b' := expr c 0 b
@@ -276,7 +311,7 @@ def expr (c : Cfg) {Γ : List Ty} (j : Nat) : {τ : Ty} → Expr S Γ τ → C.E
     | .div => .bin .div a' b'
     | .min => .call .rmin .real [a', b']
     | .max => .call .rmax .real [a', b']
-  | _, .ineg a => isub (.atom (.litInt 0 .int)) (expr c 0 a)
+  | _, .ineg a => if c.tests then isub (.atom (.litInt 0 .int)) (expr c 0 a) else .un .neg (toP (expr c 0 a))
   -- an integer made of literals is its value
   | _, .ibin op a b =>
     match (Expr.ibin op a b).constInt? with
@@ -289,9 +324,9 @@ def expr (c : Cfg) {Γ : List Ty} (j : Nat) : {τ : Ty} → Expr S Γ τ → C.E
         | some n => n != 0 && n != -1
         | none => false
       match op with
-      | .add => iadd a' b'
-      | .sub => isub a' b'
-      | .mul => imul a' b'
+      | .add => if c.tests then iadd a' b' else pbin .add a' b'
+      | .sub => if c.tests then isub a' b' else pbin .sub a' b'
+      | .mul => if c.tests then imul a' b' else pbin .mul a' b'
       | .div => if plain then .bin .div a' b' else .call .idiv .int [a', b']
       | .mod => if plain then .bin .mod a' b' else .call .imod .int [a', b']
       | .min => .call .imin .int [a', b']
@@ -342,11 +377,11 @@ def expr (c : Cfg) {Γ : List Ty} (j : Nat) : {τ : Ty} → Expr S Γ τ → C.E
     match op with
     | .neg => .un .neg a'
     | .abs => .call (.lib "fabs") .real [a']
-    | .sqrt => .call (.lib "sqrt") .real [a']
-    | .exp => .call (.lib "exp") .real [a']
-    | .log => .call (.lib "log") .real [a']
-    | .sin => .call (.lib "sin") .real [a']
-    | .cos => .call (.lib "cos") .real [a']
+    | .sqrt => libCall "sqrt" .real [a']
+    | .exp => libCall "exp" .real [a']
+    | .log => libCall "log" .real [a']
+    | .sin => libCall "sin" .real [a']
+    | .cos => libCall "cos" .real [a']
   | _, .vbin op a b =>
     let a' := expr c j a
     let b' := expr c j b
@@ -538,7 +573,8 @@ def stmt (c : Cfg) : {Γ : List Ty} → Stmt S Γ → StateM Nat C.Stmt
         | .atom (.var n t) => pure (ds, C.Expr.var n t)
         | i' => do
           let wi ← fresh
-          pure (ds ++ [C.Stmt.decl true .priv .int wi [] (.expr i')], C.Expr.var wi .int) : StateM Nat _)
+          let ty : C.Ty := if i'.ty == .pdiff then .pdiff else .int
+          pure (ds ++ [C.Stmt.decl true .priv ty wi [] (.expr i')], C.Expr.var wi ty) : StateM Nat _)
       let inside := C.Expr.bin .and (.bin .le (C.Expr.int 0) wiv) (.bin .lt wiv B.size)
       let body : C.Stmt := match width with
         | none =>

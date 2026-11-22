@@ -19,6 +19,12 @@ axes, `outerK`), a store kernel (`axpyS`), a reduction (`sumLanes`) and the regi
 (`gemmReg`) at a small size, and the argument lists of their launches (`Kernel.launchSig`). The OpenCL text of the
 two kernels with shared arrays (`sumLanes`, `gemmReg`) is two kernels, `kmain` and `kmain_in`.
 
+Changes of 2026-11-23, pinned here: the copy without bounds tests computes its integers by plain signed
+arithmetic at the index type `P` (`ptrdiff_t` on the host, `I` on a device) instead of the wrap through `U`; the
+host body starts with the pragmas that keep the floating-point meaning under `-ffast-math`; the OpenCL prelude
+defines `P` and `k_opq` (the argument of an elementary function that reads no memory, so that the device compiler
+does not fold the call); conditions decided by their literals are not printed.
+
 A change of the printed text shows up here; whether the text *computes the semantics* is the business of
 `Tests/Kernel/Codegen/HostCheck.lean`, which compiles it.
 -/
@@ -90,6 +96,8 @@ info: #pragma OPENCL FP_CONTRACT OFF
 typedef float T;
 typedef int I;
 typedef uint U;
+typedef I P;
+static T k_opq(T x) { volatile T v = x; return v; }
 static T k_max(T a, T b) { return isnan(b) ? b : (a < b ? b : a); }
 static T k_min(T a, T b) { return isnan(b) ? b : (b < a ? b : a); }
 static I k_imax(I a, I b) { return a < b ? b : a; }
@@ -130,9 +138,13 @@ On the host a plain loop, twice: without and with the bounds tests. -/
 
 /--
 info: static void kmain(const double* b0, const double* b1, double* w0, __INT64_TYPE__ n0, __INT64_TYPE__ n1, __INT64_TYPE__ wn0, __INT64_TYPE__ ng, double q0, int all_in) {
+    _Pragma("float_control(precise, on)")
+    _Pragma("clang fp contract(off)")
+    _Pragma("clang fp reassociate(off)")
     typedef double T __attribute__((unused));
     typedef __INT64_TYPE__ I __attribute__((unused));
     typedef __UINT64_TYPE__ U __attribute__((unused));
+    typedef __PTRDIFF_TYPE__ P __attribute__((unused));
     typedef __UINT32_TYPE__ uint __attribute__((unused));
     typedef __UINT64_TYPE__ ulong __attribute__((unused));
     if (all_in != 0) {
@@ -155,9 +167,13 @@ info: static void kmain(const double* b0, const double* b1, double* w0, __INT64_
 
 /--
 info: static void kmain(const float* b0, const float* b1, float* restrict w0, __INT32_TYPE__ n0, __INT32_TYPE__ n1, __INT32_TYPE__ wn0, __INT32_TYPE__ ng, float q0, int all_in) {
+    _Pragma("float_control(precise, on)")
+    _Pragma("clang fp contract(off)")
+    _Pragma("clang fp reassociate(off)")
     typedef float T __attribute__((unused));
     typedef __INT32_TYPE__ I __attribute__((unused));
     typedef __UINT32_TYPE__ U __attribute__((unused));
+    typedef __PTRDIFF_TYPE__ P __attribute__((unused));
     typedef __UINT32_TYPE__ uint __attribute__((unused));
     typedef __UINT64_TYPE__ ulong __attribute__((unused));
     if (all_in != 0) {
@@ -202,9 +218,13 @@ Nested loops on the host, a launch over two dimensions on the device. -/
 
 /--
 info: {
+    _Pragma("float_control(precise, on)")
+    _Pragma("clang fp contract(off)")
+    _Pragma("clang fp reassociate(off)")
     typedef double T __attribute__((unused));
     typedef __INT64_TYPE__ I __attribute__((unused));
     typedef __UINT64_TYPE__ U __attribute__((unused));
+    typedef __PTRDIFF_TYPE__ P __attribute__((unused));
     typedef __UINT32_TYPE__ uint __attribute__((unused));
     typedef __UINT64_TYPE__ ulong __attribute__((unused));
     if (all_in != 0) {
@@ -280,9 +300,13 @@ fused multiply-add as the compiler's built-in. -/
 
 /--
 info: {
+    _Pragma("float_control(precise, on)")
+    _Pragma("clang fp contract(off)")
+    _Pragma("clang fp reassociate(off)")
     typedef float T __attribute__((unused));
     typedef __INT32_TYPE__ I __attribute__((unused));
     typedef __UINT32_TYPE__ U __attribute__((unused));
+    typedef __PTRDIFF_TYPE__ P __attribute__((unused));
     typedef __UINT32_TYPE__ uint __attribute__((unused));
     typedef __UINT64_TYPE__ ulong __attribute__((unused));
     if (all_in != 0) {
@@ -297,10 +321,10 @@ info: {
                         I v1 = c1;
                         {
                             I v2 = (I)0;
-                            v2 = (I)((U)q3 + (U)(I)((U)gid * (U)q4));
+                            v2 = (P)q3 + ((P)gid * (P)q4);
                             {
                                 T v3 = 0x0p+0f;
-                                v3 = __builtin_fmaf(q0, b1[(I)((U)q1 + (U)(I)((U)gid * (U)q2))], b0[v2]);
+                                v3 = __builtin_fmaf(q0, b1[(P)q1 + ((P)gid * (P)q2)], b0[v2]);
                                 w0[v2] = v3;
                             }
                         }
@@ -356,10 +380,10 @@ info: __kernel void kmain(__global const T* b0, __global const T* b1, __global T
                     I v1 = c1;
                     {
                         I v2 = (I)0;
-                        v2 = (I)((U)q3 + (U)(I)((U)gid * (U)q4));
+                        v2 = (P)q3 + ((P)gid * (P)q4);
                         {
                             T v3 = 0x0p+0f;
-                            v3 = fma(q0, b1[(I)((U)q1 + (U)(I)((U)gid * (U)q2))], b0[v2]);
+                            v3 = fma(q0, b1[(P)q1 + ((P)gid * (P)q2)], b0[v2]);
                             w0[v2] = v3;
                         }
                     }
@@ -402,9 +426,13 @@ by the work item `p`, and every step is a loop over the work items. -/
 
 /--
 info: static void kmain(const double* b0, double* w0, __INT64_TYPE__ n0, __INT64_TYPE__ wn0, __INT64_TYPE__ ng, __INT64_TYPE__ gd0, __INT64_TYPE__ q0, __INT64_TYPE__ q1, int all_in) {
+    _Pragma("float_control(precise, on)")
+    _Pragma("clang fp contract(off)")
+    _Pragma("clang fp reassociate(off)")
     typedef double T __attribute__((unused));
     typedef __INT64_TYPE__ I __attribute__((unused));
     typedef __UINT64_TYPE__ U __attribute__((unused));
+    typedef __PTRDIFF_TYPE__ P __attribute__((unused));
     typedef __UINT32_TYPE__ uint __attribute__((unused));
     typedef __UINT64_TYPE__ ulong __attribute__((unused));
     if (all_in != 0) {
@@ -425,14 +453,14 @@ info: static void kmain(const double* b0, double* w0, __INT64_TYPE__ n0, __INT64
                         v2[p] = 0x0p+0;
                     }
                     for (I p = (I)0; p < (I)2; p++) {
-                        v1[p] = (I)((U)(I)((U)gid * (U)(I)2) + (U)v0[p]);
+                        v1[p] = ((P)gid * (P)2) + (P)v0[p];
                         v2[p] = 0x0p+0;
                         {
                             const I lo3 = (I)0;
-                            const I hi3 = ({ const I a_ = (I)((U)(I)((U)(I)((U)q0 - (U)v1[p]) + (U)q1) - (U)(I)1); const I b_ = q1; b_ == 0 ? (I)0 : (b_ == -1 ? (I)((U)0 - (U)a_) : a_ / b_); });
+                            const I hi3 = ({ const I a_ = (((P)q0 - (P)v1[p]) + (P)q1) - (P)1; const I b_ = q1; b_ == 0 ? (I)0 : (b_ == -1 ? (I)((U)0 - (U)a_) : a_ / b_); });
                             for (I c3 = lo3; c3 < hi3; c3++) {
                                 I v3 = c3;
-                                v2[p] = v2[p] + b0[(I)((U)v1[p] + (U)(I)((U)v3 * (U)q1))];
+                                v2[p] = v2[p] + b0[(P)v1[p] + ((P)v3 * (P)q1)];
                             }
                         }
                         {
@@ -442,7 +470,7 @@ info: static void kmain(const double* b0, double* w0, __INT64_TYPE__ n0, __INT64
                     }
                     for (I p = (I)0; p < (I)2; p++) {
                         if (v0[p] < (I)1) {
-                            v2[p] = v2[p] + s0[(I)((U)v0[p] + (U)(I)1)];
+                            v2[p] = v2[p] + s0[(P)v0[p] + (P)1];
                         }
                     }
                     for (I p = (I)0; p < (I)2; p++) {
@@ -591,20 +619,20 @@ __kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain_in(__global c
         I v1 = (I)0;
         {
             T v2 = 0x0p+0f;
-            v1 = (I)((U)(I)((U)gid * (U)(I)2) + (U)v0);
+            v1 = ((P)gid * (P)2) + (P)v0;
             v2 = 0x0p+0f;
             {
                 const I lo3 = (I)0;
-                const I hi3 = k_idiv((I)((U)(I)((U)(I)((U)q0 - (U)v1) + (U)q1) - (U)(I)1), q1);
+                const I hi3 = k_idiv((((P)q0 - (P)v1) + (P)q1) - (P)1, q1);
                 for (I c3 = lo3; c3 < hi3; c3++) {
                     I v3 = c3;
-                    v2 = v2 + b0[(I)((U)v1 + (U)(I)((U)v3 * (U)q1))];
+                    v2 = v2 + b0[(P)v1 + ((P)v3 * (P)q1)];
                 }
             }
             s0[v0] = v2;
             barrier(CLK_LOCAL_MEM_FENCE);
             if (v0 < (I)1) {
-                v2 = v2 + s0[(I)((U)v0 + (U)(I)1)];
+                v2 = v2 + s0[(P)v0 + (P)1];
             }
             barrier(CLK_LOCAL_MEM_FENCE);
             if (v0 < (I)1) {
@@ -626,9 +654,13 @@ On the host: nested loops over the grid of groups; vector loads are scalar loads
 
 /--
 info: {
+    _Pragma("float_control(precise, on)")
+    _Pragma("clang fp contract(off)")
+    _Pragma("clang fp reassociate(off)")
     typedef double T __attribute__((unused));
     typedef __INT64_TYPE__ I __attribute__((unused));
     typedef __UINT64_TYPE__ U __attribute__((unused));
+    typedef __PTRDIFF_TYPE__ P __attribute__((unused));
     typedef __UINT32_TYPE__ uint __attribute__((unused));
     typedef __UINT64_TYPE__ ulong __attribute__((unused));
     if (all_in != 0) {
@@ -664,8 +696,8 @@ info: {
                                 v4[p][3] = 0x0p+0;
                             }
                             for (I p = (I)0; p < (I)2; p++) {
-                                v2[p] = (I)((U)g0 * (U)(I)2);
-                                v3[p] = (I)((U)g1 * (U)(I)4);
+                                v2[p] = (P)g0 * (P)2;
+                                v3[p] = (P)g1 * (P)4;
                                 {
                                     v4[p][0] = 0x0p+0;
                                     v4[p][1] = 0x0p+0;
@@ -675,33 +707,33 @@ info: {
                             }
                             {
                                 const I ulo0 = (I)0;
-                                const I uhi0 = (I)((U)(I)((U)q2 + (U)(I)2) - (U)(I)1) / (I)2;
+                                const I uhi0 = (((P)q2 + (P)2) - (P)1) / (I)2;
                                 for (I u0 = ulo0; u0 < uhi0; u0++) {
                                     for (I p = (I)0; p < (I)2; p++) {
                                         {
-                                            I v5 = (I)((U)p + (U)(I)0);
+                                            I v5 = (P)p + (P)0;
                                             if (v5 < (I)2) {
                                                 {
                                                     I v6 = v5 / (I)1;
                                                     {
-                                                        I v7 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(I)((U)(v5 % (I)1) * (U)(I)2));
+                                                        I v7 = ((P)u0 * (P)2) + ((P)(v5 % (I)1) * (P)2);
                                                         {
-                                                            const _Bool t0 = (I)((U)v2[p] + (U)v6) < q0;
-                                                            const _Bool t1 = (I)((U)v7 + (U)(I)1) < q2;
+                                                            const _Bool t0 = ((P)v2[p] + (P)v6) < q0;
+                                                            const _Bool t1 = ((P)v7 + (P)1) < q2;
                                                             const _Bool t2 = (q2 % (I)2) == (I)0;
                                                             const _Bool t3 = t1 && t2;
                                                             const _Bool t4 = t0 && t3;
-                                                            const I t5 = (I)((U)(I)((U)v2[p] + (U)v6) * (U)(q2 / (I)2));
-                                                            const I t6 = (I)((U)t5 + (U)(v7 / (I)2));
+                                                            const P t5 = ((P)v2[p] + (P)v6) * (P)(q2 / (I)2);
+                                                            const P t6 = t5 + (P)(v7 / (I)2);
                                                             const I t7 = (I)2 * t6;
-                                                            const I t8 = (I)((U)(I)((U)v2[p] + (U)v6) * (U)q2);
-                                                            T v8[2] = { t4 ? b0[t7 + 0] : ((t0 && ((I)((U)v7 + (U)(I)0) < q2)) ? b0[(I)((U)t8 + (U)(I)((U)v7 + (U)(I)0))] : 0x0p+0), t4 ? b0[t7 + 1] : ((t0 && t1) ? b0[(I)((U)t8 + (U)(I)((U)v7 + (U)(I)1))] : 0x0p+0) };
+                                                            const P t8 = ((P)v2[p] + (P)v6) * (P)q2;
+                                                            T v8[2] = { t4 ? b0[t7 + 0] : ((t0 && (((P)v7 + (P)0) < q2)) ? b0[t8 + ((P)v7 + (P)0)] : 0x0p+0), t4 ? b0[t7 + 1] : ((t0 && t1) ? b0[t8 + ((P)v7 + (P)1)] : 0x0p+0) };
                                                             {
-                                                                const I t9 = (I)((U)(I)((U)(I)((U)(I)((U)(v5 % (I)1) * (U)(I)2) + (U)(I)0) * (U)(I)2) + (U)v6);
+                                                                const P t9 = ((((P)(v5 % (I)1) * (P)2) + (P)0) * (P)2) + (P)v6;
                                                                 s0[t9] = v8[0];
                                                             }
                                                             {
-                                                                const I t10 = (I)((U)(I)((U)(I)((U)(I)((U)(v5 % (I)1) * (U)(I)2) + (U)(I)1) * (U)(I)2) + (U)v6);
+                                                                const P t10 = ((((P)(v5 % (I)1) * (P)2) + (P)1) * (P)2) + (P)v6;
                                                                 s0[t10] = v8[1];
                                                             }
                                                         }
@@ -710,27 +742,27 @@ info: {
                                             }
                                         }
                                         {
-                                            I v5 = (I)((U)p + (U)(I)0);
+                                            I v5 = (P)p + (P)0;
                                             if (v5 < (I)4) {
                                                 {
-                                                    I v6 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(v5 / (I)2));
+                                                    I v6 = ((P)u0 * (P)2) + (P)(v5 / (I)2);
                                                     {
-                                                        I v7 = (I)((U)v3[p] + (U)(I)((U)(v5 % (I)2) * (U)(I)2));
+                                                        I v7 = (P)v3[p] + ((P)(v5 % (I)2) * (P)2);
                                                         {
-                                                            const _Bool t11 = (I)((U)v7 + (U)(I)1) < q1;
+                                                            const _Bool t11 = ((P)v7 + (P)1) < q1;
                                                             const _Bool t12 = (q1 % (I)2) == (I)0;
                                                             const _Bool t13 = t11 && t12;
                                                             const _Bool t14 = (v6 < q2) && t13;
-                                                            const I t15 = (I)((U)v6 * (U)(q1 / (I)2));
-                                                            const I t16 = (I)((U)t15 + (U)(v7 / (I)2));
+                                                            const P t15 = (P)v6 * (P)(q1 / (I)2);
+                                                            const P t16 = t15 + (P)(v7 / (I)2);
                                                             const I t17 = (I)2 * t16;
-                                                            T v8[2] = { t14 ? b1[t17 + 0] : (((v6 < q2) && ((I)((U)v7 + (U)(I)0) < q1)) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)0))] : 0x0p+0), t14 ? b1[t17 + 1] : (((v6 < q2) && t11) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)1))] : 0x0p+0) };
+                                                            T v8[2] = { t14 ? b1[t17 + 0] : (((v6 < q2) && (((P)v7 + (P)0) < q1)) ? b1[((P)v6 * (P)q1) + ((P)v7 + (P)0)] : 0x0p+0), t14 ? b1[t17 + 1] : (((v6 < q2) && t11) ? b1[((P)v6 * (P)q1) + ((P)v7 + (P)1)] : 0x0p+0) };
                                                             {
-                                                                const I t18 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)0);
+                                                                const P t18 = ((P)v5 * (P)2) + (P)0;
                                                                 s1[t18] = v8[0];
                                                             }
                                                             {
-                                                                const I t19 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)1);
+                                                                const P t19 = ((P)v5 * (P)2) + (P)1;
                                                                 s1[t19] = v8[1];
                                                             }
                                                         }
@@ -739,27 +771,27 @@ info: {
                                             }
                                         }
                                         {
-                                            I v5 = (I)((U)p + (U)(I)2);
+                                            I v5 = (P)p + (P)2;
                                             if (v5 < (I)4) {
                                                 {
-                                                    I v6 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(v5 / (I)2));
+                                                    I v6 = ((P)u0 * (P)2) + (P)(v5 / (I)2);
                                                     {
-                                                        I v7 = (I)((U)v3[p] + (U)(I)((U)(v5 % (I)2) * (U)(I)2));
+                                                        I v7 = (P)v3[p] + ((P)(v5 % (I)2) * (P)2);
                                                         {
-                                                            const _Bool t20 = (I)((U)v7 + (U)(I)1) < q1;
+                                                            const _Bool t20 = ((P)v7 + (P)1) < q1;
                                                             const _Bool t21 = (q1 % (I)2) == (I)0;
                                                             const _Bool t22 = t20 && t21;
                                                             const _Bool t23 = (v6 < q2) && t22;
-                                                            const I t24 = (I)((U)v6 * (U)(q1 / (I)2));
-                                                            const I t25 = (I)((U)t24 + (U)(v7 / (I)2));
+                                                            const P t24 = (P)v6 * (P)(q1 / (I)2);
+                                                            const P t25 = t24 + (P)(v7 / (I)2);
                                                             const I t26 = (I)2 * t25;
-                                                            T v8[2] = { t23 ? b1[t26 + 0] : (((v6 < q2) && ((I)((U)v7 + (U)(I)0) < q1)) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)0))] : 0x0p+0), t23 ? b1[t26 + 1] : (((v6 < q2) && t20) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)1))] : 0x0p+0) };
+                                                            T v8[2] = { t23 ? b1[t26 + 0] : (((v6 < q2) && (((P)v7 + (P)0) < q1)) ? b1[((P)v6 * (P)q1) + ((P)v7 + (P)0)] : 0x0p+0), t23 ? b1[t26 + 1] : (((v6 < q2) && t20) ? b1[((P)v6 * (P)q1) + ((P)v7 + (P)1)] : 0x0p+0) };
                                                             {
-                                                                const I t27 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)0);
+                                                                const P t27 = ((P)v5 * (P)2) + (P)0;
                                                                 s1[t27] = v8[0];
                                                             }
                                                             {
-                                                                const I t28 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)1);
+                                                                const P t28 = ((P)v5 * (P)2) + (P)1;
                                                                 s1[t28] = v8[1];
                                                             }
                                                         }
@@ -769,13 +801,13 @@ info: {
                                         }
                                     }
                                     for (I p = (I)0; p < (I)2; p++) {
-                                        if ((I)2 <= (I)((U)q2 - (U)(I)((U)u0 * (U)(I)2))) {
+                                        if ((I)2 <= ((P)q2 - ((P)u0 * (P)2))) {
                                             {
-                                                const I t29 = (I)((U)(I)((U)(I)0 + (U)v1[p]) + (U)(I)0);
+                                                const P t29 = ((P)0 + (P)v1[p]) + (P)0;
                                                 const I t30 = (I)2 * t29;
                                                 T v5[2] = { s0[t30 + 0], s0[t30 + 1] };
                                                 {
-                                                    const I t31 = (I)((U)(I)((U)(I)0 + (U)v0[p]) + (U)(I)0);
+                                                    const P t31 = ((P)0 + (P)v0[p]) + (P)0;
                                                     const I t32 = (I)2 * t31;
                                                     T v6[2] = { s1[t32 + 0], s1[t32 + 1] };
                                                     {
@@ -787,11 +819,11 @@ info: {
                                                 }
                                             }
                                             {
-                                                const I t33 = (I)((U)(I)((U)(I)1 + (U)v1[p]) + (U)(I)0);
+                                                const P t33 = ((P)1 + (P)v1[p]) + (P)0;
                                                 const I t34 = (I)2 * t33;
                                                 T v5[2] = { s0[t34 + 0], s0[t34 + 1] };
                                                 {
-                                                    const I t35 = (I)((U)(I)((U)(I)2 + (U)v0[p]) + (U)(I)0);
+                                                    const P t35 = ((P)2 + (P)v0[p]) + (P)0;
                                                     const I t36 = (I)2 * t35;
                                                     T v6[2] = { s1[t36 + 0], s1[t36 + 1] };
                                                     {
@@ -805,15 +837,15 @@ info: {
                                         } else {
                                             {
                                                 const I lo5 = (I)0;
-                                                const I hi5 = (I)((U)q2 - (U)(I)((U)u0 * (U)(I)2));
+                                                const I hi5 = (P)q2 - ((P)u0 * (P)2);
                                                 for (I c5 = lo5; c5 < hi5; c5++) {
                                                     I v5 = c5;
                                                     {
-                                                        const I t37 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)((U)v1[p] * (U)(I)2));
-                                                        T v6[2] = { s0[(I)((U)t37 + (U)(I)0)], s0[(I)((U)t37 + (U)(I)1)] };
+                                                        const P t37 = ((P)v5 * (P)2) + ((P)v1[p] * (P)2);
+                                                        T v6[2] = { s0[t37 + (P)0], s0[t37 + (P)1] };
                                                         {
-                                                            const I t38 = (I)((U)(I)((U)v5 * (U)(I)4) + (U)(I)((U)v0[p] * (U)(I)2));
-                                                            T v7[2] = { s1[(I)((U)t38 + (U)(I)0)], s1[(I)((U)t38 + (U)(I)1)] };
+                                                            const P t38 = ((P)v5 * (P)4) + ((P)v0[p] * (P)2);
+                                                            T v7[2] = { s1[t38 + (P)0], s1[t38 + (P)1] };
                                                             {
                                                                 v4[p][0] = __builtin_fma(v6[0], v7[0], v4[p][0]);
                                                                 v4[p][1] = __builtin_fma(v6[0], v7[1], v4[p][1]);
@@ -829,27 +861,27 @@ info: {
                                 }
                             }
                             for (I p = (I)0; p < (I)2; p++) {
-                                if (((I)((U)(I)((U)v2[p] + (U)(I)((U)v1[p] * (U)(I)2)) + (U)(I)0) < q0) && ((I)((U)(I)((U)v3[p] + (U)(I)((U)v0[p] * (U)(I)2)) + (U)(I)0) < q1)) {
+                                if (((((P)v2[p] + ((P)v1[p] * (P)2)) + (P)0) < q0) && ((((P)v3[p] + ((P)v0[p] * (P)2)) + (P)0) < q1)) {
                                     {
-                                        const I t39 = (I)((U)(I)((U)(I)((U)(I)((U)v2[p] + (U)(I)((U)v1[p] * (U)(I)2)) + (U)(I)0) * (U)q1) + (U)(I)((U)(I)((U)v3[p] + (U)(I)((U)v0[p] * (U)(I)2)) + (U)(I)0));
+                                        const P t39 = ((((P)v2[p] + ((P)v1[p] * (P)2)) + (P)0) * (P)q1) + (((P)v3[p] + ((P)v0[p] * (P)2)) + (P)0);
                                         w0[t39] = v4[p][0];
                                     }
                                 }
-                                if (((I)((U)(I)((U)v2[p] + (U)(I)((U)v1[p] * (U)(I)2)) + (U)(I)0) < q0) && ((I)((U)(I)((U)v3[p] + (U)(I)((U)v0[p] * (U)(I)2)) + (U)(I)1) < q1)) {
+                                if (((((P)v2[p] + ((P)v1[p] * (P)2)) + (P)0) < q0) && ((((P)v3[p] + ((P)v0[p] * (P)2)) + (P)1) < q1)) {
                                     {
-                                        const I t40 = (I)((U)(I)((U)(I)((U)(I)((U)v2[p] + (U)(I)((U)v1[p] * (U)(I)2)) + (U)(I)0) * (U)q1) + (U)(I)((U)(I)((U)v3[p] + (U)(I)((U)v0[p] * (U)(I)2)) + (U)(I)1));
+                                        const P t40 = ((((P)v2[p] + ((P)v1[p] * (P)2)) + (P)0) * (P)q1) + (((P)v3[p] + ((P)v0[p] * (P)2)) + (P)1);
                                         w0[t40] = v4[p][1];
                                     }
                                 }
-                                if (((I)((U)(I)((U)v2[p] + (U)(I)((U)v1[p] * (U)(I)2)) + (U)(I)1) < q0) && ((I)((U)(I)((U)v3[p] + (U)(I)((U)v0[p] * (U)(I)2)) + (U)(I)0) < q1)) {
+                                if (((((P)v2[p] + ((P)v1[p] * (P)2)) + (P)1) < q0) && ((((P)v3[p] + ((P)v0[p] * (P)2)) + (P)0) < q1)) {
                                     {
-                                        const I t41 = (I)((U)(I)((U)(I)((U)(I)((U)v2[p] + (U)(I)((U)v1[p] * (U)(I)2)) + (U)(I)1) * (U)q1) + (U)(I)((U)(I)((U)v3[p] + (U)(I)((U)v0[p] * (U)(I)2)) + (U)(I)0));
+                                        const P t41 = ((((P)v2[p] + ((P)v1[p] * (P)2)) + (P)1) * (P)q1) + (((P)v3[p] + ((P)v0[p] * (P)2)) + (P)0);
                                         w0[t41] = v4[p][2];
                                     }
                                 }
-                                if (((I)((U)(I)((U)v2[p] + (U)(I)((U)v1[p] * (U)(I)2)) + (U)(I)1) < q0) && ((I)((U)(I)((U)v3[p] + (U)(I)((U)v0[p] * (U)(I)2)) + (U)(I)1) < q1)) {
+                                if (((((P)v2[p] + ((P)v1[p] * (P)2)) + (P)1) < q0) && ((((P)v3[p] + ((P)v0[p] * (P)2)) + (P)1) < q1)) {
                                     {
-                                        const I t42 = (I)((U)(I)((U)(I)((U)(I)((U)v2[p] + (U)(I)((U)v1[p] * (U)(I)2)) + (U)(I)1) * (U)q1) + (U)(I)((U)(I)((U)v3[p] + (U)(I)((U)v0[p] * (U)(I)2)) + (U)(I)1));
+                                        const P t42 = ((((P)v2[p] + ((P)v1[p] * (P)2)) + (P)1) * (P)q1) + (((P)v3[p] + ((P)v0[p] * (P)2)) + (P)1);
                                         w0[t42] = v4[p][3];
                                     }
                                 }
@@ -1371,8 +1403,8 @@ __kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain_in(__global c
             I v3 = (I)0;
             {
                 T v4[4] = { 0x0p+0f, 0x0p+0f, 0x0p+0f, 0x0p+0f };
-                v2 = (I)((U)g0 * (U)(I)2);
-                v3 = (I)((U)g1 * (U)(I)4);
+                v2 = (P)g0 * (P)2;
+                v3 = (P)g1 * (P)4;
                 {
                     v4[0] = 0x0p+0f;
                     v4[1] = 0x0p+0f;
@@ -1381,34 +1413,34 @@ __kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain_in(__global c
                 }
                 {
                     const I ulo0 = (I)0;
-                    const I uhi0 = (I)((U)(I)((U)q2 + (U)(I)2) - (U)(I)1) / (I)2;
+                    const I uhi0 = (((P)q2 + (P)2) - (P)1) / (I)2;
                     for (I u0 = ulo0; u0 < uhi0; u0++) {
                         barrier(CLK_LOCAL_MEM_FENCE);
                         {
-                            I v5 = (I)((U)lid + (U)(I)0);
+                            I v5 = (P)lid + (P)0;
                             if (v5 < (I)2) {
                                 {
                                     I v6 = v5 / (I)1;
                                     {
-                                        I v7 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(I)((U)(v5 % (I)1) * (U)(I)2));
+                                        I v7 = ((P)u0 * (P)2) + ((P)(v5 % (I)1) * (P)2);
                                         {
-                                            const bool t0 = (I)((U)v2 + (U)v6) < q0;
-                                            const bool t1 = (I)((U)v7 + (U)(I)1) < q2;
+                                            const bool t0 = ((P)v2 + (P)v6) < q0;
+                                            const bool t1 = ((P)v7 + (P)1) < q2;
                                             const bool t2 = (q2 % (I)2) == (I)0;
                                             const bool t3 = t1 && t2;
                                             const bool t4 = t0 && t3;
-                                            const I t5 = (I)((U)(I)((U)v2 + (U)v6) * (U)(q2 / (I)2));
-                                            const I t6 = (I)((U)t5 + (U)(v7 / (I)2));
+                                            const P t5 = ((P)v2 + (P)v6) * (P)(q2 / (I)2);
+                                            const P t6 = t5 + (P)(v7 / (I)2);
                                             const I t7 = (I)2 * t6;
                                             const float2 t8 = t4 ? (*(__global const float2*)(b0 + t7)) : (float2)0;
-                                            const I t9 = (I)((U)(I)((U)v2 + (U)v6) * (U)q2);
-                                            T v8[2] = { t4 ? t8.s0 : ((t0 && ((I)((U)v7 + (U)(I)0) < q2)) ? b0[(I)((U)t9 + (U)(I)((U)v7 + (U)(I)0))] : 0x0p+0f), t4 ? t8.s1 : ((t0 && t1) ? b0[(I)((U)t9 + (U)(I)((U)v7 + (U)(I)1))] : 0x0p+0f) };
+                                            const P t9 = ((P)v2 + (P)v6) * (P)q2;
+                                            T v8[2] = { t4 ? t8.s0 : ((t0 && (((P)v7 + (P)0) < q2)) ? b0[t9 + ((P)v7 + (P)0)] : 0x0p+0f), t4 ? t8.s1 : ((t0 && t1) ? b0[t9 + ((P)v7 + (P)1)] : 0x0p+0f) };
                                             {
-                                                const I t10 = (I)((U)(I)((U)(I)((U)(I)((U)(v5 % (I)1) * (U)(I)2) + (U)(I)0) * (U)(I)2) + (U)v6);
+                                                const P t10 = ((((P)(v5 % (I)1) * (P)2) + (P)0) * (P)2) + (P)v6;
                                                 s0[t10] = v8[0];
                                             }
                                             {
-                                                const I t11 = (I)((U)(I)((U)(I)((U)(I)((U)(v5 % (I)1) * (U)(I)2) + (U)(I)1) * (U)(I)2) + (U)v6);
+                                                const P t11 = ((((P)(v5 % (I)1) * (P)2) + (P)1) * (P)2) + (P)v6;
                                                 s0[t11] = v8[1];
                                             }
                                         }
@@ -1417,28 +1449,28 @@ __kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain_in(__global c
                             }
                         }
                         {
-                            I v5 = (I)((U)lid + (U)(I)0);
+                            I v5 = (P)lid + (P)0;
                             if (v5 < (I)4) {
                                 {
-                                    I v6 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(v5 / (I)2));
+                                    I v6 = ((P)u0 * (P)2) + (P)(v5 / (I)2);
                                     {
-                                        I v7 = (I)((U)v3 + (U)(I)((U)(v5 % (I)2) * (U)(I)2));
+                                        I v7 = (P)v3 + ((P)(v5 % (I)2) * (P)2);
                                         {
-                                            const bool t12 = (I)((U)v7 + (U)(I)1) < q1;
+                                            const bool t12 = ((P)v7 + (P)1) < q1;
                                             const bool t13 = (q1 % (I)2) == (I)0;
                                             const bool t14 = t12 && t13;
                                             const bool t15 = (v6 < q2) && t14;
-                                            const I t16 = (I)((U)v6 * (U)(q1 / (I)2));
-                                            const I t17 = (I)((U)t16 + (U)(v7 / (I)2));
+                                            const P t16 = (P)v6 * (P)(q1 / (I)2);
+                                            const P t17 = t16 + (P)(v7 / (I)2);
                                             const I t18 = (I)2 * t17;
                                             const float2 t19 = t15 ? (*(__global const float2*)(b1 + t18)) : (float2)0;
-                                            T v8[2] = { t15 ? t19.s0 : (((v6 < q2) && ((I)((U)v7 + (U)(I)0) < q1)) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)0))] : 0x0p+0f), t15 ? t19.s1 : (((v6 < q2) && t12) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)1))] : 0x0p+0f) };
+                                            T v8[2] = { t15 ? t19.s0 : (((v6 < q2) && (((P)v7 + (P)0) < q1)) ? b1[((P)v6 * (P)q1) + ((P)v7 + (P)0)] : 0x0p+0f), t15 ? t19.s1 : (((v6 < q2) && t12) ? b1[((P)v6 * (P)q1) + ((P)v7 + (P)1)] : 0x0p+0f) };
                                             {
-                                                const I t20 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)0);
+                                                const P t20 = ((P)v5 * (P)2) + (P)0;
                                                 s1[t20] = v8[0];
                                             }
                                             {
-                                                const I t21 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)1);
+                                                const P t21 = ((P)v5 * (P)2) + (P)1;
                                                 s1[t21] = v8[1];
                                             }
                                         }
@@ -1447,28 +1479,28 @@ __kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain_in(__global c
                             }
                         }
                         {
-                            I v5 = (I)((U)lid + (U)(I)2);
+                            I v5 = (P)lid + (P)2;
                             if (v5 < (I)4) {
                                 {
-                                    I v6 = (I)((U)(I)((U)u0 * (U)(I)2) + (U)(v5 / (I)2));
+                                    I v6 = ((P)u0 * (P)2) + (P)(v5 / (I)2);
                                     {
-                                        I v7 = (I)((U)v3 + (U)(I)((U)(v5 % (I)2) * (U)(I)2));
+                                        I v7 = (P)v3 + ((P)(v5 % (I)2) * (P)2);
                                         {
-                                            const bool t22 = (I)((U)v7 + (U)(I)1) < q1;
+                                            const bool t22 = ((P)v7 + (P)1) < q1;
                                             const bool t23 = (q1 % (I)2) == (I)0;
                                             const bool t24 = t22 && t23;
                                             const bool t25 = (v6 < q2) && t24;
-                                            const I t26 = (I)((U)v6 * (U)(q1 / (I)2));
-                                            const I t27 = (I)((U)t26 + (U)(v7 / (I)2));
+                                            const P t26 = (P)v6 * (P)(q1 / (I)2);
+                                            const P t27 = t26 + (P)(v7 / (I)2);
                                             const I t28 = (I)2 * t27;
                                             const float2 t29 = t25 ? (*(__global const float2*)(b1 + t28)) : (float2)0;
-                                            T v8[2] = { t25 ? t29.s0 : (((v6 < q2) && ((I)((U)v7 + (U)(I)0) < q1)) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)0))] : 0x0p+0f), t25 ? t29.s1 : (((v6 < q2) && t22) ? b1[(I)((U)(I)((U)v6 * (U)q1) + (U)(I)((U)v7 + (U)(I)1))] : 0x0p+0f) };
+                                            T v8[2] = { t25 ? t29.s0 : (((v6 < q2) && (((P)v7 + (P)0) < q1)) ? b1[((P)v6 * (P)q1) + ((P)v7 + (P)0)] : 0x0p+0f), t25 ? t29.s1 : (((v6 < q2) && t22) ? b1[((P)v6 * (P)q1) + ((P)v7 + (P)1)] : 0x0p+0f) };
                                             {
-                                                const I t30 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)0);
+                                                const P t30 = ((P)v5 * (P)2) + (P)0;
                                                 s1[t30] = v8[0];
                                             }
                                             {
-                                                const I t31 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)1);
+                                                const P t31 = ((P)v5 * (P)2) + (P)1;
                                                 s1[t31] = v8[1];
                                             }
                                         }
@@ -1477,14 +1509,14 @@ __kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain_in(__global c
                             }
                         }
                         barrier(CLK_LOCAL_MEM_FENCE);
-                        if ((I)2 <= (I)((U)q2 - (U)(I)((U)u0 * (U)(I)2))) {
+                        if ((I)2 <= ((P)q2 - ((P)u0 * (P)2))) {
                             {
-                                const I t32 = (I)((U)(I)((U)(I)0 + (U)v1) + (U)(I)0);
+                                const P t32 = ((P)0 + (P)v1) + (P)0;
                                 const I t33 = (I)2 * t32;
                                 const float2 t34 = (*(__local const float2*)(s0 + t33));
                                 T v5[2] = { t34.s0, t34.s1 };
                                 {
-                                    const I t35 = (I)((U)(I)((U)(I)0 + (U)v0) + (U)(I)0);
+                                    const P t35 = ((P)0 + (P)v0) + (P)0;
                                     const I t36 = (I)2 * t35;
                                     const float2 t37 = (*(__local const float2*)(s1 + t36));
                                     T v6[2] = { t37.s0, t37.s1 };
@@ -1497,12 +1529,12 @@ __kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain_in(__global c
                                 }
                             }
                             {
-                                const I t38 = (I)((U)(I)((U)(I)1 + (U)v1) + (U)(I)0);
+                                const P t38 = ((P)1 + (P)v1) + (P)0;
                                 const I t39 = (I)2 * t38;
                                 const float2 t40 = (*(__local const float2*)(s0 + t39));
                                 T v5[2] = { t40.s0, t40.s1 };
                                 {
-                                    const I t41 = (I)((U)(I)((U)(I)2 + (U)v0) + (U)(I)0);
+                                    const P t41 = ((P)2 + (P)v0) + (P)0;
                                     const I t42 = (I)2 * t41;
                                     const float2 t43 = (*(__local const float2*)(s1 + t42));
                                     T v6[2] = { t43.s0, t43.s1 };
@@ -1517,15 +1549,15 @@ __kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain_in(__global c
                         } else {
                             {
                                 const I lo5 = (I)0;
-                                const I hi5 = (I)((U)q2 - (U)(I)((U)u0 * (U)(I)2));
+                                const I hi5 = (P)q2 - ((P)u0 * (P)2);
                                 for (I c5 = lo5; c5 < hi5; c5++) {
                                     I v5 = c5;
                                     {
-                                        const I t44 = (I)((U)(I)((U)v5 * (U)(I)2) + (U)(I)((U)v1 * (U)(I)2));
-                                        T v6[2] = { s0[(I)((U)t44 + (U)(I)0)], s0[(I)((U)t44 + (U)(I)1)] };
+                                        const P t44 = ((P)v5 * (P)2) + ((P)v1 * (P)2);
+                                        T v6[2] = { s0[t44 + (P)0], s0[t44 + (P)1] };
                                         {
-                                            const I t45 = (I)((U)(I)((U)v5 * (U)(I)4) + (U)(I)((U)v0 * (U)(I)2));
-                                            T v7[2] = { s1[(I)((U)t45 + (U)(I)0)], s1[(I)((U)t45 + (U)(I)1)] };
+                                            const P t45 = ((P)v5 * (P)4) + ((P)v0 * (P)2);
+                                            T v7[2] = { s1[t45 + (P)0], s1[t45 + (P)1] };
                                             {
                                                 v4[0] = fma(v6[0], v7[0], v4[0]);
                                                 v4[1] = fma(v6[0], v7[1], v4[1]);
@@ -1539,27 +1571,27 @@ __kernel __attribute__((reqd_work_group_size(2, 1, 1))) void kmain_in(__global c
                         }
                     }
                 }
-                if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0) < q1)) {
+                if (((((P)v2 + ((P)v1 * (P)2)) + (P)0) < q0) && ((((P)v3 + ((P)v0 * (P)2)) + (P)0) < q1)) {
                     {
-                        const I t46 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0));
+                        const P t46 = ((((P)v2 + ((P)v1 * (P)2)) + (P)0) * (P)q1) + (((P)v3 + ((P)v0 * (P)2)) + (P)0);
                         w0[t46] = v4[0];
                     }
                 }
-                if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1) < q1)) {
+                if (((((P)v2 + ((P)v1 * (P)2)) + (P)0) < q0) && ((((P)v3 + ((P)v0 * (P)2)) + (P)1) < q1)) {
                     {
-                        const I t47 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)0) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1));
+                        const P t47 = ((((P)v2 + ((P)v1 * (P)2)) + (P)0) * (P)q1) + (((P)v3 + ((P)v0 * (P)2)) + (P)1);
                         w0[t47] = v4[1];
                     }
                 }
-                if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0) < q1)) {
+                if (((((P)v2 + ((P)v1 * (P)2)) + (P)1) < q0) && ((((P)v3 + ((P)v0 * (P)2)) + (P)0) < q1)) {
                     {
-                        const I t48 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)0));
+                        const P t48 = ((((P)v2 + ((P)v1 * (P)2)) + (P)1) * (P)q1) + (((P)v3 + ((P)v0 * (P)2)) + (P)0);
                         w0[t48] = v4[2];
                     }
                 }
-                if (((I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) < q0) && ((I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1) < q1)) {
+                if (((((P)v2 + ((P)v1 * (P)2)) + (P)1) < q0) && ((((P)v3 + ((P)v0 * (P)2)) + (P)1) < q1)) {
                     {
-                        const I t49 = (I)((U)(I)((U)(I)((U)(I)((U)v2 + (U)(I)((U)v1 * (U)(I)2)) + (U)(I)1) * (U)q1) + (U)(I)((U)(I)((U)v3 + (U)(I)((U)v0 * (U)(I)2)) + (U)(I)1));
+                        const P t49 = ((((P)v2 + ((P)v1 * (P)2)) + (P)1) * (P)q1) + (((P)v3 + ((P)v0 * (P)2)) + (P)1);
                         w0[t49] = v4[3];
                     }
                 }
