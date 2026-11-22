@@ -38,8 +38,11 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R] [KernelOps R]
 
 /-- There is at least one group. -/
-theorem _root_.NumLean.KernelLang.Internal.reduceGroups_pos (n : Nat) : 0 < reduceGroups n :=
-  Nat.lt_of_lt_of_le Nat.one_pos (Nat.le_max_left _ _)
+theorem _root_.NumLean.KernelLang.Internal.reduceGroups_pos (n : Nat) : 0 < reduceGroups n := by
+  unfold reduceGroups
+  split
+  · exact Nat.one_pos
+  · exact Nat.lt_min.mpr ⟨by decide, Nat.lt_of_lt_of_le (by decide) (Nat.le_max_left _ _)⟩
 
 /-- The fused fold of the kernels is the fused fold of the rounding theory, from `0`. -/
 theorem fmaSum_eq (f g : Nat → R) : ∀ n : Nat, Update.fmaSum f g n = Rounding.fmaSum f g 0 n

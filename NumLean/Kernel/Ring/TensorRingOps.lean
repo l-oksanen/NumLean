@@ -64,14 +64,14 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor NumLean.KernelLang.Ops
 
-/-- The number of work-groups of the reductions `tensorSum` and `tensorDot` over `n` entries: a group of `256`
-lanes for every `2 ^ 13` entries (a lane adds `32` entries or more), at least `1` and at most `1024`. Below
-`2 ^ 14` entries that is one group, so one launch (`Ops.sumD`, `Ops.dotD`). Few groups leave a device bound by the
-latency of its memory: with at most `64` groups the sum of `10 ^ 7` `Float32` took `32` µs on the RTX 5070 Ti
-against `25` for the `1024` groups of the hand-written reduction of NumLeanOpenCL, whose rule this is
-(`ai/notes/kernel_device_parity.md`). What is added to what is fixed by `n` and this number, so the result does not
-depend on the device. It is positive (`Lemmas.reduceGroups_pos`). -/
-def reduceGroups (n : Nat) : Nat := max 1 (min 1024 (n / 2 ^ 13))
+/-- The number of work-groups of the reductions `tensorSum` and `tensorDot` over `n` entries: one group below
+`2 ^ 14` entries, so one launch (`Ops.sumD`, `Ops.dotD`); else a group of `256` lanes for every `2 ^ 13` entries
+(a lane adds `32` entries or more), at least `64` and at most `1024`: the rule of the hand-written reduction of
+NumLeanOpenCL. Few groups leave a device bound by the latency of its memory: on the RTX 5070 Ti the sum of `10 ^ 7`
+`Float32` took `32` µs with at most `64` groups against `25` with `1024`, and a sum of `10 ^ 5` `Float64` with `12`
+groups was `1.1` times the one with `64` (`ai/notes/kernel_device_parity.md`). What is added to what is fixed by
+`n` and this number, so the result does not depend on the device. It is positive (`Lemmas.reduceGroups_pos`). -/
+def reduceGroups (n : Nat) : Nat := if n < 2 ^ 14 then 1 else min 1024 (max 64 (n / 2 ^ 13))
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]

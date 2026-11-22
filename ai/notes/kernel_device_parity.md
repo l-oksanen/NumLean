@@ -76,7 +76,8 @@ Rule: the largest block with at least `64` groups for 4 bytes; 16, and 32 from `
 ## The reductions
 
 `reduceGroups` gave at most 64 groups: the sum of `10⁷` `Float32` took 32 µs against 25 for the hand-written
-reduction with 1024 groups. Now a group per `2 ^ 13` entries, up to 1024 (the hand-written rule). Below `2 ^ 14`
+reduction with 1024 groups, and `10 ^ 5` `Float64` with 12 groups was 1.1 times the hand-written 64. Now a group per
+`2 ^ 13` entries, at least 64 and at most 1024 (the hand-written rule). Below `2 ^ 14`
 entries one group: one launch (`sumD`, `dotD`), into a fresh output that it stores entirely.
 
 ## Open
