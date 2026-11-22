@@ -283,21 +283,23 @@ section Gemv
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
 /-- **`gemvNewByLanes`**: the bound of `LawfulRoundingTensorRingOps.tensorGemvNew_error_le` at the row-major
-position of the index `i`, with `N = cols.numel`: a row is the halving tree over `2 ^ 8` lanes. -/
+position of the index `i`, with `N = cols.numel`: a row is the halving tree over `2 ^ lg` lanes
+(`Ops.gemvLanesD`). -/
 theorem gemvNewByLanes_error_le (h0 : AddZeroExact R) {an xn : Nat} (alpha : R) (A : R^[an])
-    (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (i : FinHTuple rows) :
+    (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (wide : Bool)
+    (i : FinHTuple rows) :
     let N := cols.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (gemvNewByLanes alpha A amap x xmap)[IndexType.toFin i]
+    let out := (gemvNewByLanes alpha A amap x xmap wide)[IndexType.toFin i]
     let p := fun j : FinHTuple cols => toReal (A.atLayout amap (i.prod j)) * toReal (x.atLayout xmap j)
     ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
     |toReal out - toReal alpha * ∑ j : FinHTuple cols, p j| ≤
       γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
-  rw [Internal.gemvNewByLanes_eq alpha A amap x xmap (Tensor.replicate 0)]
-  exact Internal.gemvNew_rows_error_le alpha A amap x xmap _ (Internal.gemvRowsRef_dotBound h0 A amap x xmap _) i
+  rw [Internal.gemvNewByLanes_eq alpha A amap x xmap wide (Tensor.replicate 0)]
+  exact Internal.gemvNew_rows_error_le alpha A amap x xmap _ (Internal.gemvRowsRef_dotBound h0 _ A amap x xmap _) i
 
 /-- **`gemvNewByChunks`**: the bound of `LawfulRoundingTensorRingOps.tensorGemvNew_error_le` at the row-major
 position of the index `i`, with `N = cols.numel`: a row is the halving tree over `2 ^ 4` lanes. -/
@@ -321,12 +323,12 @@ theorem gemvNewByChunks_error_le (h0 : AddZeroExact R) {an xn : Nat} (alpha : R)
 destination layout, with `N = cols.numel`; `beta = none` is the value `β = 0`. -/
 theorem gemvByLanes_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn])
-    (ymap : Layout rows h(yn)) (hy : ymap.Injective) (i : FinHTuple rows) :
+    (ymap : Layout rows h(yn)) (hy : ymap.Injective) (wide : Bool) (i : FinHTuple rows) :
     let N := cols.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (gemvByLanes alpha beta A amap x xmap y ymap hy).atLayout ymap i
+    let out := (gemvByLanes alpha beta A amap x xmap y ymap hy wide).atLayout ymap i
     let p := fun j : FinHTuple cols => toReal (A.atLayout amap (i.prod j)) * toReal (x.atLayout xmap j)
     let β := (beta.map toReal).getD 0
     let βy := β * toReal (y.atLayout ymap i)
@@ -334,8 +336,8 @@ theorem gemvByLanes_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (alpha : R) 
     |toReal out - (toReal alpha * ∑ j : FinHTuple cols, p j + βy)| ≤
       γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j| + |βy|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
-  rw [Internal.gemvByLanes_eq alpha beta A amap x xmap y ymap hy (Tensor.replicate 0)]
-  exact Internal.gemv_rows_error_le alpha beta A amap x xmap _ (Internal.gemvRowsRef_dotBound h0 A amap x xmap _)
+  rw [Internal.gemvByLanes_eq alpha beta A amap x xmap y ymap hy wide (Tensor.replicate 0)]
+  exact Internal.gemv_rows_error_le alpha beta A amap x xmap _ (Internal.gemvRowsRef_dotBound h0 _ A amap x xmap _)
     y ymap hy i
 
 /-- **`gemvByChunks`**: the bound of `LawfulRoundingTensorRingOps.tensorGemv_error_le` at the entry `i` of the

@@ -19,14 +19,16 @@ halving tree and the store of the group's value are those of `sumLanes` (`Reduce
 * `gemvLanesN lg r`: the group is a row of a matrix given by a layout, its lanes run over the columns;
 * `gemvLanesAN lg ra rx`: the same with the vector through its layout and `alpha` in the kernel (below);
 * `sumLanesN8`, `dotLanesN8`, `gemvLanesN8`, `gemvLanesAN8`: the kernels with `2 ^ 8` lanes per group, from tables
-  built once (`r ≤ 8`; `ra ≤ 4`, `rx ≤ 2`).
+  built once (`r ≤ 8`; `ra ≤ 4`, `rx ≤ 2`); `gemvLanesAN6`, `gemvLanesAN5` with `2 ^ 6` and `2 ^ 5` lanes, and
+  `gemvLanesANc lg`: `gemvLanesAN lg` from the table of its number of lanes (the kernel of `Ops.gemvNewByLanes`).
 
 `dotLanesN`, `gemvLanesN` and `gemvLanesAN` are general lane programs (`Reduce.lanesBody`, `Reduce.lanesBodyF`:
 any number of iterations and any update per lane).
 
 The theorems are in `Lib/Reduce/LanesLemmas.lean`, in the namespace `Reduce.Lemmas`. Proof obligations of the
 compiled code (the kernels of the first ranks are built once, in a table): `sumLanesN8.Lemmas.eq_cached`,
-`dotLanesN8.Lemmas.eq_cached`, `gemvLanesN8.Lemmas.eq_cached`, `gemvLanesAN8.Lemmas.eq_cached`.
+`dotLanesN8.Lemmas.eq_cached`, `gemvLanesN8.Lemmas.eq_cached`, `gemvLanesAN8.Lemmas.eq_cached`,
+`gemvLanesAN6.Lemmas.eq_cached`, `gemvLanesAN5.Lemmas.eq_cached`, `gemvLanesANc.Lemmas.eq_cached`.
 -/
 
 @[expose] public section
@@ -248,6 +250,53 @@ def gemvLanesAN8.cached (ra rx : Nat) : Kernel := Cached.get2 gemvLanesAN8.table
 /-- The compiled `gemvLanesAN8` takes the kernel from the table. -/
 @[csimp] theorem gemvLanesAN8.Lemmas.eq_cached : @gemvLanesAN8 = @gemvLanesAN8.cached :=
   funext fun ra => funext fun rx => (Cached.Lemmas.get2_table2 5 3 gemvLanesAN8 ra rx).symm
+
+/-- The rows of `alpha * A x` through layouts over `ra` and `rx` axes, with `2 ^ 6` lanes per group. -/
+def gemvLanesAN6 (ra rx : Nat) : Kernel := gemvLanesAN 6 ra rx
+
+/-- The kernels `gemvLanesAN6 ra rx` for `ra ≤ 4`, `rx ≤ 2`, built once. -/
+def gemvLanesAN6.table : Array (Array Kernel) := Cached.table2 5 3 gemvLanesAN6
+
+/-- `gemvLanesAN6 ra rx` from the table. -/
+def gemvLanesAN6.cached (ra rx : Nat) : Kernel := Cached.get2 gemvLanesAN6.table gemvLanesAN6 ra rx
+
+/-- The compiled `gemvLanesAN6` takes the kernel from the table. -/
+@[csimp] theorem gemvLanesAN6.Lemmas.eq_cached : @gemvLanesAN6 = @gemvLanesAN6.cached :=
+  funext fun ra => funext fun rx => (Cached.Lemmas.get2_table2 5 3 gemvLanesAN6 ra rx).symm
+
+/-- The rows of `alpha * A x` through layouts over `ra` and `rx` axes, with `2 ^ 5` lanes per group. -/
+def gemvLanesAN5 (ra rx : Nat) : Kernel := gemvLanesAN 5 ra rx
+
+/-- The kernels `gemvLanesAN5 ra rx` for `ra ≤ 4`, `rx ≤ 2`, built once. -/
+def gemvLanesAN5.table : Array (Array Kernel) := Cached.table2 5 3 gemvLanesAN5
+
+/-- `gemvLanesAN5 ra rx` from the table. -/
+def gemvLanesAN5.cached (ra rx : Nat) : Kernel := Cached.get2 gemvLanesAN5.table gemvLanesAN5 ra rx
+
+/-- The compiled `gemvLanesAN5` takes the kernel from the table. -/
+@[csimp] theorem gemvLanesAN5.Lemmas.eq_cached : @gemvLanesAN5 = @gemvLanesAN5.cached :=
+  funext fun ra => funext fun rx => (Cached.Lemmas.get2_table2 5 3 gemvLanesAN5 ra rx).symm
+
+/-- **`gemvLanesAN lg ra rx` with the kernels of `2 ^ 5`, `2 ^ 6` and `2 ^ 8` lanes from their tables**: the kernel
+of `Ops.gemvNewByLanes`, whose number of lanes is chosen by the shape (`Ops.gemvLanesD`). -/
+def gemvLanesANc (lg ra rx : Nat) : Kernel := gemvLanesAN lg ra rx
+
+/-- `gemvLanesANc lg ra rx` from the table of its number of lanes. -/
+def gemvLanesANc.cached (lg ra rx : Nat) : Kernel :=
+  if lg = 8 then gemvLanesAN8.cached ra rx
+  else if lg = 6 then gemvLanesAN6.cached ra rx
+  else if lg = 5 then gemvLanesAN5.cached ra rx
+  else gemvLanesAN lg ra rx
+
+/-- The compiled `gemvLanesANc` takes the kernel from the table of its number of lanes. -/
+@[csimp] theorem gemvLanesANc.Lemmas.eq_cached : @gemvLanesANc = @gemvLanesANc.cached := by
+  funext lg ra rx
+  unfold gemvLanesANc.cached
+  split_ifs with h8 h6 h5
+  · subst h8; exact (congrFun (congrFun gemvLanesAN8.Lemmas.eq_cached ra) rx)
+  · subst h6; exact (congrFun (congrFun gemvLanesAN6.Lemmas.eq_cached ra) rx)
+  · subst h5; exact (congrFun (congrFun gemvLanesAN5.Lemmas.eq_cached ra) rx)
+  · rfl
 
 /-! ## The kernels built once -/
 

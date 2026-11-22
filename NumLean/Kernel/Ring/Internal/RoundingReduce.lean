@@ -18,7 +18,7 @@ the lanes partition the entries, so the result has the invariant of all the entr
   all the entries has the bound of `tensorSum_error_le`, `tensorDot_error_le`;
 * `sumRef_error_le`, `dotRef_error_le`: the two launches of the reference forms, for every number of groups;
 * `rows_dotBound`: a row that is the halving tree over the `2 ^ lg` lanes of the row has the invariant `DotBound`
-  of its products; `gemvRowsRef_dotBound` (`lg = 8`), `gemvRowsByChunks_dotBound` (`lg = 4`);
+  of its products; `gemvRowsRef_dotBound` (any `lg`), `gemvRowsByChunks_dotBound` (`lg = 4`);
 * `newVal_rows_error_le`, `gemvNew_rows_error_le`, `gemv_rows_error_le`: for any tensor of rows with that
   invariant, the entries of `scalAll alpha rows` and of `scatterOpt beta (scalAll alpha rows) y` have the bounds of
   `tensorGemvNew_error_le`, `tensorGemv_error_le` (both forms of `gemvNew` are `scalAll alpha rows`, both forms of
@@ -337,16 +337,16 @@ theorem rows_dotBound (h0 : AddZeroExact R) (lg : ℕ) {an xn : Nat} (A : R^[an]
   rw [hS, hT] at key
   exact key
 
-/-- **A row of `gemvRowsRef` has the invariant of a fused sum of its `cols.numel` products**: the tree over `2 ^ 8`
-lanes. -/
-theorem gemvRowsRef_dotBound (h0 : AddZeroExact R) {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
-    (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) (ti : FinHTuple rows)
-    (hfin : ROps.IsFinite (gemvRowsRef A amap x xmap zero)[IndexType.toFin ti]) :
+/-- **A row of `gemvRowsRef lg` has the invariant of a fused sum of its `cols.numel` products**: the tree over
+`2 ^ lg` lanes. -/
+theorem gemvRowsRef_dotBound (h0 : AddZeroExact R) (lg : Nat) {an xn : Nat} (A : R^[an])
+    (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel])
+    (ti : FinHTuple rows) (hfin : ROps.IsFinite (gemvRowsRef lg A amap x xmap zero)[IndexType.toFin ti]) :
     DotBound (unitRoundoff R) (underflowBound R) cols.numel
-      (toReal (gemvRowsRef A amap x xmap zero)[IndexType.toFin ti])
+      (toReal (gemvRowsRef lg A amap x xmap zero)[IndexType.toFin ti])
       (∑ j : FinHTuple cols, toReal (A.atLayout amap (ti.prod j)) * toReal (x.atLayout xmap j))
       (∑ j : FinHTuple cols, |toReal (A.atLayout amap (ti.prod j)) * toReal (x.atLayout xmap j)|) :=
-  rows_dotBound h0 8 A amap x xmap ti (getElem_gemvRowsRef A amap x xmap zero _) hfin
+  rows_dotBound h0 lg A amap x xmap ti (getElem_gemvRowsRef lg A amap x xmap zero _) hfin
 
 /-- **A row of `gemvRowsByChunks` has the invariant of a fused sum of its `cols.numel` products**: the tree over
 `2 ^ 4` lanes. -/

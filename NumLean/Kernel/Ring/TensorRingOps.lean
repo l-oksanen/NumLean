@@ -76,7 +76,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **The tensor algebra interface of a real scalar, by kernels**: every method is the operation of
 `NumLean/Kernel/Ops/` with the same arguments (the table of the module docstring), the tiles of the matrix
-products chosen for a scalar of 8 bytes (`wide = true`: `Ops.gemmTileD`) or of 4 bytes (the default). The
+products and the lanes of a row of the matrix-vector products chosen for a scalar of 8 bytes (`wide = true`:
+`Ops.gemmTileD`, `Ops.gemvLanesD`) or of 4 bytes (the default). The
 conjugation flags are ignored (a real scalar); nothing falls back to the generic implementation. Not an
 instance. -/
 @[instance_reducible] def tensorRingOpsOfKernels (wide : Bool := false) : TensorRingOps Rs R where
@@ -86,10 +87,10 @@ instance. -/
   tensorScal a xs xmap hxmap := scal a xs xmap hxmap
   tensorDot {_ _ _ shape} xs xmap ys ymap := (dotByLanes (reduceGroups shape.numel) xs xmap ys ymap)[(0 : Fin 1)]
   tensorMul xs xmap ys ymap hymap := mul xs xmap ys ymap hymap
-  tensorGemv _ alpha beta A amap x xmap y ymap hymap := gemvByLanes alpha beta A amap x xmap y ymap hymap
+  tensorGemv _ alpha beta A amap x xmap y ymap hymap := gemvByLanes alpha beta A amap x xmap y ymap hymap wide
   tensorGer alpha x xmap y ymap A amap hamap := gerByEntry alpha x xmap y ymap A amap hamap
   tensorGemm _ _ alpha beta A amap B bmap C cmap hcmap := gemm alpha beta A amap B bmap C cmap hcmap wide
-  tensorGemvNew _ alpha A amap x xmap := gemvNewByLanes alpha A amap x xmap
+  tensorGemvNew _ alpha A amap x xmap := gemvNewByLanes alpha A amap x xmap wide
   tensorGemmNew _ _ alpha A amap B bmap := gemmNew alpha A amap B bmap wide
 
 end NumLean.KernelLang

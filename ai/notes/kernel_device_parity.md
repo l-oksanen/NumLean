@@ -144,9 +144,16 @@ tables are in NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`, "The third pass")
     private array per work item that the stores to shared memory read: the stores would no longer be a loop of
     the group (`Stmt.groupFor`), and its proofs would have to be redone for an indexed body.
 
+* **The lanes of a row of the real matrix-vector product by the shape** (`Ops.gemvLanesD`, `gemvLanesANc lg`
+  from tables of `2 ^ 8`, `2 ^ 6`, `2 ^ 5` lanes): `256` lanes for fewer than `512` rows, else `64` (`32` for an
+  8-byte scalar). The halving tree of `256` lanes (16 barriers) is most of the time of a short row; with many
+  rows the groups are the parallelism. One barrier per level instead of two (two shared arrays alternately) was
+  measured first and changes nothing (14.1 against 14.2 µs, `Float64` `1024²`). The references and their
+  theorems take the number of lanes (`Ops.gemvRowsRef lg`, `gemvRowsRef_dotBound lg`, …); the laws are those of
+  any tree. `Float64` `1024²` 13.7 → 7.5 µs (device; hand-written fused 9.6), `2048²` 30.0 → 19.8 (21.8);
+  `Float32` `2048²` 11.6 → 9.6 (13.6). The lab table is in the docstring of `gemvLanesD`.
+
 ## Open
 
 * The complex tile `cgemmTiled16` is not register-blocked (a work item owns one entry): `Complex32` products from
   `512²` are about 2x the hand-written kernel.
-* The halving tree of the lane reductions has two barriers per level (a step may not read the shared array it
-  stores to): gemv `Float64` `1024²` is 14 µs against 10.5 for the hand-written fused kernel.

@@ -78,14 +78,14 @@ theorem tensorRingOpsOfKernels_real_eq (wide : Bool := false) [inst : TensorRing
   · funext r m n shape xs xmap ys ymap; exact dotByLanes_eq_tensorDot hstar _ (reduceGroups_pos _) xs xmap ys ymap
   · funext r m n shape xs xmap ys ymap hymap; exact mul_eq_tensorMul xs xmap ys ymap hymap
   · funext an xn yn ra rc rows cols conjA alpha beta A amap x xmap y ymap hymap
-    exact gemvByLanes_eq_tensorGemv conjA alpha beta A amap x xmap y ymap hymap
+    exact gemvByLanes_eq_tensorGemv conjA alpha beta A amap x xmap y ymap hymap wide
   · funext an xn yn rr rc rows cols alpha x xmap y ymap A amap hamap
     exact gerByEntry_eq_tensorGer alpha x xmap y ymap A amap hamap
   · funext an bn cn rb ri rj rk bs is js ks conjA conjB alpha beta A amap B bmap C cmap hcmap
     exact (gemm_eq_tensorGemm alpha beta A amap B bmap C cmap hcmap wide).trans
       (TensorRingOps.tensorGemm_conj_eq hstar conjA conjB alpha beta A amap B bmap C cmap hcmap).symm
   · funext an xn ra rc rows cols conjA alpha A amap x xmap
-    exact gemvNewByLanes_eq_tensorGemvNew conjA alpha A amap x xmap
+    exact gemvNewByLanes_eq_tensorGemvNew conjA alpha A amap x xmap wide
   · funext an bn rb ri rj rk bs is js ks conjA conjB alpha A amap B bmap
     exact (gemmNew_eq_tensorGemmNew alpha A amap B bmap wide).trans
       (TensorRingOps.tensorGemmNew_conj_eq hstar conjA conjB alpha A amap B bmap).symm
@@ -115,10 +115,11 @@ theorem lawfulRoundingTensorRingOps {R Rs : Type} [ROps R] {Rt : {r : Rank} → 
     tensorAxpy_error_le := axpy_error_le
     tensorAxpySelf_error_le := axpySelf_error_le
     tensorGer_error_le := gerByEntry_error_le
-    tensorGemv_error_le := fun _ => gemvByLanes_error_le h0
+    tensorGemv_error_le := fun _ alpha beta A amap x xmap y ymap hy =>
+      gemvByLanes_error_le h0 alpha beta A amap x xmap y ymap hy wide
     tensorGemm_error_le := fun _ _ alpha beta A amap B bmap C cmap hcmap =>
       gemm_error_le alpha beta A amap B bmap C cmap hcmap wide
-    tensorGemvNew_error_le := fun _ => gemvNewByLanes_error_le h0
+    tensorGemvNew_error_le := fun _ alpha A amap x xmap => gemvNewByLanes_error_le h0 alpha A amap x xmap wide
     tensorGemmNew_error_le := fun _ _ alpha A amap B bmap => gemmNew_error_le alpha A amap B bmap wide }
 
 end NumLean.KernelLang.Lemmas

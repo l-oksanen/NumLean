@@ -16,7 +16,7 @@ which add in different orders (both have the rounding bounds of the class, `Ring
 
 | operation | strategy | who runs it |
 |---|---|---|
-| `gemvNewByLanes`, `gemvByLanes` | one launch of `gemvLanesAN8` (`Lib/Reduce/Lanes.lean`) into a fresh output: a group of `256` lanes per row, `A` and `x` read through their layouts, `alpha` in the kernel; then one launch into `y` through its layout (`scatterOpt`) | a device (`tensorRingOpsOfKernels`) |
+| `gemvNewByLanes`, `gemvByLanes` | one launch of `gemvLanesANc lg` (`Lib/Reduce/Lanes.lean`) into a fresh output: a group of `2 ^ lg` lanes per row (`gemvLanesD`: `256`, or `64` resp. `32` for an 8-byte scalar from `512` rows on), `A` and `x` read through their layouts, `alpha` in the kernel; then one launch into `y` through its layout (`scatterOpt`) | a device (`tensorRingOpsOfKernels`) |
 | `gemvNewByChunks`, `gemvByChunks` | for a matrix (`rows`, `cols` one axis each) one launch of `gemvMatSet4` (`Lib/Reduce/Chunk.lean`) from the offsets and strides of the layouts, no gather, no division (with `beta`: the fresh product and its fused addition to `beta * y`); for other shapes the rows of `gemvChunkN4` (`gemvRowsByChunks`: `16` lanes over consecutive columns, `x` gathered), scaled and stored through the layout of `y` | the host (`Host.tensorRingOpsModel`, compiled in `Host/GemvMat.lean`) |
 
 ```
@@ -81,36 +81,56 @@ theorem Lemmas.gemvList_ints {an xn : Nat} (amap : Layout (.prod rows cols) h(an
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- The launch of `gemvNewByLanes` on the axes `da`, `dx` and the integers `l` of the two layouts, into a fresh
-output. -/
-def gemvNewByLanesWith {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn])
-    (xmap : Layout cols h(xn)) (da : List Nat) (_ha : da = Layout.dims1 amap) (dx : List Nat)
+/-- **The number of lanes of a row of `gemvNewByLanes`** (`2 ^ lg`, `wide`: an 8-byte scalar), measured on the RTX
+5070 Ti (70 compute units; device µs of `gemvLanesAN lg` alone, row-major):
+
+| rows x columns | `Float32` 256 / 64 / 32 lanes | `Float64` 256 / 64 / 32 lanes |
+|---|---|---|
+| `64 x 65536` | **18.2** / 51.1 / 96.1 | **30.7** / 98.3 / 141 |
+| `256 x 16384` | **11.3** / 16.3 / 26.7 | **20.3** / 28.5 / 39.0 |
+| `512 x 512` | 6.0 / **4.1** / 5.5 | 9.8 / 6.3 / **6.0** |
+| `1024 x 1024` | 7.2 / **6.0** / 6.0 | 14.2 / 9.9 / **8.0** |
+| `1024 x 4096` | 10.3 / **10.1** / 12.1 | 24.3 / 20.3 / **18.2** |
+| `2048 x 2048` | 12.2 / **10.1** / 12.0 | 30.7 / 22.3 / **20.4** |
+| `16384 x 256` | 41.0 / **16.0** / 16.2 | 125 / 39.0 / **26.7** |
+
+A row has `256` lanes when there are few rows (their groups are the parallelism), and `64` (`32` for an 8-byte
+scalar, which the device multiplies at a small fraction of the rate) from `512` rows on: then the groups are many,
+and the halving tree of `256` lanes (16 barriers) is most of the time of a short row. A tuning constant of one
+device (`Ops.gemmTileD`). -/
+def gemvLanesD (rows : Nat) (wide : Bool) : Nat :=
+  if 512 ≤ rows then (if wide then 5 else 6) else 8
+
+/-- The launch of `gemvNewByLanes` with `2 ^ lg` lanes per row on the axes `da`, `dx` and the integers `l` of the
+two layouts, into a fresh output. -/
+def gemvNewByLanesWith (lg : Nat) {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
+    (x : R^[xn]) (xmap : Layout cols h(xn)) (da : List Nat) (_ha : da = Layout.dims1 amap) (dx : List Nat)
     (_hx : dx = Layout.dims1 xmap) (l : List Int) (_hl : (fun j => l.getD j 0) = gemvInts amap xmap) :
     R^[rows.numel] :=
-  (gemvLanesAN8 da.length dx.length).runNew ((cols.numel : Int), (alpha, Env.ofList l _))
+  (gemvLanesANc lg da.length dx.length).runNew ((cols.numel : Int), (alpha, Env.ofList l _))
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [rows.numel] rows.numel
-    (by rw [KernelLang.Lemmas.ofList_eq]; exact Reduce.Lemmas.gemvAN_independent 8 _ _ _ _ _ _ _ rows.numel rows.numel)
+    (by rw [KernelLang.Lemmas.ofList_eq]; exact Reduce.Lemmas.gemvAN_independent lg _ _ _ _ _ _ _ rows.numel rows.numel)
 
 /-- **The fresh product `alpha * A x`, row-major over `rows`, as one launch**: what NumLean's `tensorGemvNew`
-takes. `A` and `x` are read through their layouts, the rows are scaled in the kernel, and the output is fresh.
-Every lane is that of the rows of `gemvLanesN8` on the gathered `x`, bit for bit
-(`Ops.Internal.gemvNewByLanes_eq`). -/
+takes. `A` and `x` are read through their layouts, the rows are scaled in the kernel, and the output is fresh;
+`2 ^ lg` lanes per row, `lg = gemvLanesD rows wide` (`wide`: an 8-byte scalar). Every lane is that of the rows of
+`gemvLanesN lg` on the gathered `x`, bit for bit (`Ops.Internal.gemvNewByLanes_eq`). -/
 def gemvNewByLanes {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn])
-    (xmap : Layout cols h(xn)) : R^[rows.numel] :=
+    (xmap : Layout cols h(xn)) (wide : Bool := false) : R^[rows.numel] :=
   let axa := Layout.axes1 amap
   let da := axa.map (·.1)
   let axx := Layout.axes1 xmap
   let dx := axx.map (·.1)
-  gemvNewByLanesWith alpha A amap x xmap da rfl dx rfl
+  gemvNewByLanesWith (gemvLanesD rows.numel wide) alpha A amap x xmap da rfl dx rfl
     (layoutList da (Layout.offZ amap) (Axes.strides axa 0) ++ layoutList dx (Layout.offZ xmap) (Axes.strides axx 0))
     (Lemmas.gemvList_ints amap xmap)
 
 /-- **`y := alpha A x + beta y` through layouts of any rank**: what NumLean's `tensorGemv` takes. The fresh
 product by one launch (`gemvNewByLanes`), then one launch that puts it into `y` through `ymap` (`scatterOpt`). -/
 def gemvByLanes {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
-    (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn]) (ymap : Layout rows h(yn)) (hy : ymap.Injective) :
-    R^[yn] :=
-  scatterOpt beta (gemvNewByLanes alpha A amap x xmap) y ymap hy
+    (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn]) (ymap : Layout rows h(yn)) (hy : ymap.Injective)
+    (wide : Bool := false) : R^[yn] :=
+  scatterOpt beta (gemvNewByLanes alpha A amap x xmap wide) y ymap hy
 
 /-! ## By chunks: the host -/
 

@@ -33,8 +33,9 @@ info: 'NumLean.KernelLang.Ops.Lemmas.dotByLanes_eq_tensorDot' depends on axioms:
 
 /-! ### On host tensors -/
 
-/-- `gemvByLanes` and `dotByLanes` for two shapes with row- and column-major layouts, on data where the arithmetic is exact:
-the semantics on the host against NumLean's `tensorGemv` and `tensorDot`, bit for bit. -/
+/-- `gemvByLanes` (both widths of the scalar, so both numbers of lanes from `512` rows on) and `dotByLanes` for two
+shapes with row- and column-major layouts, on data where the arithmetic is exact: the semantics on the host against
+NumLean's `tensorGemv` and `tensorDot`, bit for bit. -/
 def testShapes {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (name : String) : IO Unit := do
   let xn := cols.numel
   let yn := rows.numel
@@ -46,10 +47,12 @@ def testShapes {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (name : String
   let one (amap : Layout (rows.prod cols) h(an)) (xmap : Layout cols h(xn)) (ymap : Layout rows h(yn))
       (hy : ymap.Injective) (beta : Option Float32) (lname : String) : IO Unit := do
     let alpha : Float32 := 2
-    let host := gemvByLanes alpha beta Ae amap xe xmap ye ymap hy
     let nl : Float32^[yn] := TensorRingOps.tensorGemv false alpha beta Ae amap xe xmap ye ymap hy
-    check (mism32 host.data.toArray nl.data.toArray == 0)
-      s!"GemvRank: {name}, {lname}: gemvByLanes differs from NumLean's tensorGemv"
+    -- the lanes of a row by the number of rows and the width of the scalar (`Ops.gemvLanesD`)
+    for wide in [false, true] do
+      let host := gemvByLanes alpha beta Ae amap xe xmap ye ymap hy wide
+      check (mism32 host.data.toArray nl.data.toArray == 0)
+        s!"GemvRank: {name}, {lname}, wide = {wide}: gemvByLanes differs from NumLean's tensorGemv"
   one (Layout.rowMajor _) (Layout.rowMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _) none
     "row-major, no beta"
   one (Layout.colMajor _) (Layout.colMajor _) (Layout.colMajor _) (FinHTupleMap.Lemmas.bijective_colMajorMap _).1
@@ -67,6 +70,8 @@ def run : IO Unit := do
   testShapes h(5) h(7) "5 x 7"
   testShapes h(1) h(1) "1 x 1"
   testShapes h(3, 4) h(5, 2) "(3, 4) x (5, 2)"
+  -- from 512 rows a row has 64 lanes (32 with `wide`)
+  testShapes h(16, 32) h(70) "(16, 32) x 70"
 
 #eval run
 
