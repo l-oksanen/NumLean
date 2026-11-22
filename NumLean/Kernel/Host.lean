@@ -31,7 +31,6 @@ public import NumLean.Kernel.Host.GerRowsLemmas
 public import NumLean.Kernel.Host.Internal.Auto
 public import NumLean.Kernel.Host.Internal.ComplexRing
 public import NumLean.Kernel.Host.Internal.GemmFast
-public import NumLean.Kernel.Host.Internal.NativeCode
 public import NumLean.Kernel.Host.Internal.Ring
 public import NumLean.Kernel.Host.Internal.Test
 public import NumLean.Kernel.Host.Lib
@@ -46,7 +45,6 @@ public import NumLean.Kernel.Host.Lib.GerRows
 public import NumLean.Kernel.Host.Lib.Reduce
 public import NumLean.Kernel.Host.Lib.ReduceChunk
 public import NumLean.Kernel.Host.Lib.Update
-public import NumLean.Kernel.Host.NativeCode
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.OpsLemmas
 public import NumLean.Kernel.Host.ReduceFast

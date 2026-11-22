@@ -6,7 +6,6 @@ public import NumLean.Kernel.Host.CompiledLemmas
 public meta import NumLean.Kernel.Host.CompiledLemmas
 public import NumLean.Kernel.Host.Family
 public meta import NumLean.Kernel.Host.Family
-public import NumLean.Kernel.Host.NativeCode
 public import NumLean.Kernel.Host.TestText
 public meta import NumLean.Kernel.Host.TestText
 public import NumLean.Kernel.Host.Text
@@ -72,8 +71,8 @@ The class `Host.Direct` (`Host/Direct.lean`) collects the launches that the oper
 
 With `wide := "t"` also `B.c<p>i<w>w`, a second function with the same text, compiled for the target `t` of the
 C compiler (between `B.c<p>i<w>w.push` and `B.c<p>i<w>w.pop`, `Host.pushTarget`), its call `B.call<p>i<w>w`, and
-`B.cpu`, whether the CPU that runs has the target (`B.cpu.raw`, the question in C, asked in compiled code only:
-`Host.nativeCode`); a launch then runs the second build on such a CPU. The package
+`B.cpu`, whether the CPU that runs has the target (`B.cpu.raw`, the question in C, asked once, in a function of
+its own); a launch then runs the second build on such a CPU. The package
 is compiled without `-march=native`: this is how a kernel gets wider vectors.
 
 **Errors**, where the attribute is given: the constant is not a kernel or a family; the code generator does not
@@ -86,8 +85,12 @@ and the value of `Host.Compiled` it builds is the one that statement is about.
 
 **How to use it.** The module that gives the attribute needs the kernel at elaboration time, so it imports the
 modules of the kernel with `public meta import` next to `public import` (and `NumLean.Kernel.Host.Attr`
-likewise). A function compiled this way cannot run in the interpreter (`#eval` fails with "could not find native
-implementation"): it runs in a compiled executable.
+likewise). The C of a kernel exists only in the C of the module that gives the attribute, so a function compiled
+this way runs in compiled code: in an executable, and **under the interpreter of Lean** (`#eval`, `#guard`) when
+the module is part of a library whose compiled code the interpreter loads, as the library `NumLean` is
+(`precompileLibrary` in `lakefile.lean`: a module that imports it, outside of it, runs its compiled code). In a
+module of the library itself, or in a module of a library that is not compiled so, `#eval` of it fails with
+"could not find native implementation".
 -/
 
 public meta section
@@ -509,12 +512,10 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
     let ty := mkForall `u .default (mkConst ``Unit) (mkConst ``Bool)
     let rawName := cpuName ++ `raw
     addExtern rawName ty (mkLambda `u .default (mkConst ``Unit) (mkConst ``Bool.false)) (Host.cpuSupports t)
-      s!"The CPU that runs has the target `{t}`: the question to the run time of the C compiler. Logically an unspecified constant. It cannot be called under the interpreter of Lean; `{cpuName}` can."
-    -- `and` is expanded where it is used, so the question is asked in compiled code only
+      s!"The CPU that runs has the target `{t}`: the question to the run time of the C compiler. Logically an unspecified constant. It is called through `{cpuName}`."
     addDef cpuName ty
-      (mkLambda `u .default (mkConst ``Unit)
-        (mkApp2 (mkConst ``and) (mkConst ``Host.nativeCode) (mkApp (mkConst rawName) (.bvar 0))))
-      s!"The CPU that runs has the target `{t}`, in compiled code (`Host.nativeCode`); `false` under the interpreter of Lean, where the second build cannot be called. Logically an unspecified constant."
+      (mkLambda `u .default (mkConst ``Unit) (mkApp (mkConst rawName) (.bvar 0)))
+      s!"The CPU that runs has the target `{t}` (`{rawName}`, in a function of its own, which the interpreter of Lean calls in the compiled code of the module). Logically an unspecified constant."
       (noinline := true)
   let usize := mkConst ``USize
   let mut out : List Name := []

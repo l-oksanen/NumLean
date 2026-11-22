@@ -28,7 +28,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
 - Tests that pin the generic gemm and fresh outputs: `Tests/Interface/GemmBatchConj.lean`, `Tests/Tensor/MatMulNoFill.lean` (its IR checks name `instTensorRingOpsOfArrayType`).
 - Tests that pin the C `floor`, `ceil`, `round` and `fma` against the model: `Tests/Scalar/ExactFloor.lean`, `Tests/Scalar/Fma.lean`.
 - `Host.Compiled.store` (`NumLean/Kernel/Host/Compiled.lean`) is the reference semantics `Kernel.evalTensorAt` of one output of a launch in the logic and one call of the C that `@[kernel_extern]` generated from the kernel (`Kernel.toHostC`, compiled inside the C of the module) at run time: it trusts that this C text, compiled without contraction of floating-point expressions and run on the buffers of the launch, leaves in the output what the semantics computes, for a launch that the test `Host.Plan.test` accepts (the integers fit the machine integers, the buffers of integers are stored as the text reads them, the bounds tests are dropped only when every load and store is inside; `Host.Lemmas.test_sound`). The code generator (`NumLean/Kernel/Codegen/`), the C compiler and the binding of the arguments are tested, not proved; the helpers of the attribute (`evalString`, â¦ in `NumLean/Kernel/Host/Attr.lean`) run in the elaborator only. Pinned by `Tests/Kernel/Host/Launch.lean`, `OpsRun.lean` (compiled launches against the interpreter, bit for bit), `IR.lean`, `Errors.lean`, `Axioms.lean`, and by `Tests/Kernel/Codegen/host-check.sh` (the same texts compiled outside Lean, with sanitizers).
-- `Host.nativeCode` (`NumLean/Kernel/Host/NativeCode.lean`) is an opaque `Bool` in the logic and, at run time, a cell that the initialisation of compiled code sets: `true` in a compiled program, `false` under the interpreter of Lean (`#eval`), where a compiled kernel cannot be called. It trusts only that the cell has one value at every read (it is written by the initialisers of its module alone). Every definition that branches on it is proved for both values: the dispatches `Host.Choice.whenNative` and `Host.Cx.choose`, and the constants `X.cpu` of `@[kernel_extern (wide := â¦)]`. Pinned by `Tests/Kernel/Host/NativeCode.lean`.
+- `#eval` and `#guard` run the same compiled code as a program: the library `NumLean` is compiled into a shared library that Lake loads for every module that imports it from outside of it (`precompileLibrary` in `lakefile.lean`), and the interpreter calls the compiled code of a declaration where it has it. No flag tells the two apart (the former `Host.nativeCode` is gone). In a module of the library itself a call of a `@[kernel_extern]` kernel under `#eval` fails ("could not find native implementation"). Pinned by `Tests/Kernel/Host/EvalCompiled.lean` (bits of the `Float64` dot and matrix product above the thresholds under `#guard` and in `lake test`).
 
 ## Tree
 
@@ -148,14 +148,13 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/GemvMat.lean`: The matrix-vector product of a matrix through any layout, with compiled launches
     - `Kernel/Host/GerRows.lean`: The rank-one update of a matrix by rows or by columns, with compiled launches
     - `Kernel/Host/Lib.lean`: The kernels of the library, compiled on the host
-    - `Kernel/Host/NativeCode.lean`: Whether the code that runs is compiled
     - `Kernel/Host/Ops.lean`: Operations of `Ops/` with compiled launches
     - `Kernel/Host/ReduceFast.lean`: The reductions in the order of the host, with compiled launches
     - `Kernel/Host/Ring.lean`: `TensorRingOps` from the compiled kernels
     - `Kernel/Host/Test.lean`: The test of a launch of a compiled kernel
     - `Kernel/Host/TestText.lean`: The test of a launch as straight-line code: its text
     - `Kernel/Host/Text.lean`: The text of the inline `extern` of a kernel on the host
-    - `Kernel/Host/Internal/`: tier 3, 6 files
+    - `Kernel/Host/Internal/`: tier 3, 5 files
     - `Kernel/Host/Lib/`: The kernels of the library, compiled on the host
       - `Kernel/Host/Lib/AxpySelf.lean`: The update of a buffer from itself, compiled on the host
       - `Kernel/Host/Lib/Complex.lean`: The complex kernels of the library, compiled on the host
@@ -194,6 +193,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/GemmTile.lean`: The matrix product for a CPU: a tile of the result per work item
     - `Kernel/Lib/GemmTileRun.lean`: The matrix product by tiles stored into the product: the launch
     - `Kernel/Lib/Gemv.lean`: The matrix-vector product as a per-element kernel
+    - `Kernel/Lib/GemvLanesA.lean`: The matrix-vector product as lanes, with the vector through its layout and the scaling in the kernel
     - `Kernel/Lib/GemvMat.lean`: The rows of a matrix-vector product for a matrix through any layout, in the order of the host
     - `Kernel/Lib/GemvMatSet.lean`: `alpha * A x` of a matrix through any layout, stored through a layout: one launch
     - `Kernel/Lib/GerN.lean`: The rank-one update through a layout of any rank
@@ -204,13 +204,14 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/ReduceChunk.lean`: Reductions for the host: the lanes over contiguous memory
     - `Kernel/Lib/ReduceN.lean`: The sum through a layout of any rank
     - `Kernel/Lib/ReduceRun.lean`: The sum and the dot product on tensors
+    - `Kernel/Lib/ScalN.lean`: The scaling of the entries of a layout, with one buffer
     - `Kernel/Lib/ScatterN.lean`: Scattering a row-major tensor through a layout of any rank
     - `Kernel/Lib/ScatterOpN.lean`: Updates of a destination layout from a row-major operand
     - `Kernel/Lib/Slice.lean`: A contiguous part of a tensor: taking it out and putting it in
     - `Kernel/Lib/UInt.lean`: Unsigned integers with modular arithmetic: `u32` and `u64`
     - `Kernel/Lib/Update.lean`: Updates in place through strided layouts
     - `Kernel/Lib/UpdateN.lean`: Updates in place through layouts of any rank
-    - `Kernel/Lib/Internal/`: tier 3, 24 files
+    - `Kernel/Lib/Internal/`: tier 3, 26 files
   - `Kernel/Machine/`: Machine: a kernel on machine integers
     - `Kernel/Machine/Bound.lean`: The integers of a kernel bounded once: a polynomial in the numbers of a launch
     - `Kernel/Machine/InBounds.lean`: Loads and stores in bounds: conditions on the numbers of a launch, found once
@@ -233,18 +234,21 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Ops/AxpySelf.lean`: `tensorAxpySelf` as one launch in place
     - `Kernel/Ops/Gemm.lean`: The batched matrix product through NumLean's layouts of any rank
     - `Kernel/Ops/Gemv.lean`: The matrix-vector product and the dot product through NumLean's layouts of any rank
+    - `Kernel/Ops/GemvD.lean`: The matrix-vector product through layouts as one launch
     - `Kernel/Ops/GemvMat.lean`: The matrix-vector product of a matrix through any layout: one launch, no gather
     - `Kernel/Ops/Ger.lean`: The rank-one update through NumLean's layouts of any rank
     - `Kernel/Ops/GerRows.lean`: The rank-one update of a matrix by rows or by columns, without a division and without gathers
+    - `Kernel/Ops/Once.lean`: The updates in place with the numbers of a launch computed once
     - `Kernel/Ops/Reduce.lean`: The sum through NumLean's layouts of any rank
     - `Kernel/Ops/ReduceChunk.lean`: The sum, the dot product and the matrix-vector product through layouts, in the order of the host
+    - `Kernel/Ops/ReduceD.lean`: The sum and the dot product into fresh outputs, with one launch for one group
     - `Kernel/Ops/Scatter.lean`: Scattering a row-major tensor into a destination given by a NumLean layout
     - `Kernel/Ops/Update.lean`: `tensorScal`, `tensorMul` and `tensorAxpySelf` through NumLean's layouts of any rank
-    - `Kernel/Ops/Internal/`: tier 3, 11 files
+    - `Kernel/Ops/Internal/`: tier 3, 14 files
   - `Kernel/Ring/`: Ring: `TensorRingOps` from the kernels
     - `Kernel/Ring/ReduceBound.lean`: The error of a padded reduction: the hypothesis and the invariants
     - `Kernel/Ring/TensorRingOps.lean`: `TensorRingOps` from the kernels
-    - `Kernel/Ring/Internal/`: tier 3, 9 files
+    - `Kernel/Ring/Internal/`: tier 3, 10 files
   - `Kernel/Run/`: Run: a kernel on tensors
     - `Kernel/Run/Buffers.lean`: The inputs of a launch: tensors as buffers
     - `Kernel/Run/ElemKernel.lean`: A per-element kernel on tensors: one launch of its kernel

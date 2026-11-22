@@ -15,8 +15,8 @@ Tier 1. The instances of `RealModelOps` and `ComplexModelOps` (`Scalar/Model.lea
 
 Every field is the standalone instance. **The tensor algebra of `Float64` and `Float32`** (the parent
 `TensorRingOps`) is `KernelLang.Host.tensorRingOpsAuto64` and `tensorRingOpsAuto32` (`Kernel/Host/Auto.lean`,
-where the two are made instances): NumLean's generic loops for small operands, for the layouts that the compiled
-kernels serve badly and under the interpreter of Lean (`#eval`), the compiled kernels otherwise. On floats the
+where the two are made instances): NumLean's generic loops for small operands and for the layouts that the
+compiled kernels serve badly, the compiled kernels otherwise (under the interpreter of Lean too, `#eval`). On floats the
 tensor algebra promises the rounding laws only (`LawfulRoundingTensorRingOps`, the instances in
 `Rounding/Instances.lean`), not the bits of a result. This is why the file is above the kernel language in the
 import order; a module that needs the models of the float scalars imports it.
@@ -43,7 +43,7 @@ structure of the rounding instance are one structure.
 namespace NumLean
 
 /-- **The code of the tensor algebra of `Complex64` is the dispatch** `KernelLang.Host.Cx.tensorRingOpsAuto64`
-(the generic loops for small operands and under the interpreter, the compiled kernels otherwise): the two are
+(the generic loops for small operands, the compiled kernels otherwise): the two are
 equal (`KernelLang.Host.Cx.Lemmas.tensorRingOpsAuto64_eq_generic`). `@[csimp]`: needed by every module compiled
 after this one that uses the instance `instTensorRingOpsBufferComplex64`, the model instance below first. -/
 @[csimp] theorem Lemmas.instTensorRingOpsBufferComplex64_eq_auto :

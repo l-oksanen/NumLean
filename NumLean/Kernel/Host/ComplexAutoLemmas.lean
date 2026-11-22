@@ -9,7 +9,7 @@ public import NumLean.Kernel.Host.ComplexRingLemmas
 In the namespace `Host.Cx.Lemmas`:
 
 * `choose_self`: **a choice between a structure and itself is that structure**, whatever the cutoffs
-  (`Host.Cx.choose on c A A = A`);
+  (`Host.Cx.choose c A A = A`);
 * `tensorRingOpsAuto32_eq_generic`, `tensorRingOpsAuto64_eq_generic`: **the two structures by size are NumLean's
   generic instance**: the dispatch changes no bit, because both of its branches are the generic instance
   (`Host.Cx.Lemmas.tensorRingOps32_eq_generic`, `tensorRingOps64_eq_generic`: the compiled kernels are lawful);
@@ -25,8 +25,8 @@ namespace NumLean.KernelLang.Host.Cx.Lemmas
 open NumLean.Tensor
 
 /-- **A choice between a structure and itself is that structure**, whatever the cutoffs. -/
-theorem choose_self {Ks K : Type} [RingOps K] [Star K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks] (on : Bool)
-    (c : Cutoffs) (A : TensorRingOps Ks K) : choose on c A A = A := by
+theorem choose_self {Ks K : Type} [RingOps K] [Star K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
+    (c : Cutoffs) (A : TensorRingOps Ks K) : choose c A A = A := by
   refine TensorRingOps.Internal.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · funext r n shape xs xmap
     exact ite_self _
@@ -57,7 +57,7 @@ theorem tensorRingOpsAuto32_eq_generic :
     tensorRingOpsAuto32 = (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex32) Complex32) := by
   unfold tensorRingOpsAuto32
   rw [tensorRingOps32_eq_generic]
-  exact choose_self _ _ _
+  exact choose_self _ _
 
 /-- **`Host.Cx.tensorRingOpsAuto64` is NumLean's generic instance** at `Complex64`: the dispatch by size changes
 no bit. -/
@@ -65,7 +65,7 @@ theorem tensorRingOpsAuto64_eq_generic :
     tensorRingOpsAuto64 = (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex64) Complex64) := by
   unfold tensorRingOpsAuto64
   rw [tensorRingOps64_eq_generic]
-  exact choose_self _ _ _
+  exact choose_self _ _
 
 /-- **Every law of `LawfulTensorRingOps` for the structure by size on `Complex32`.** -/
 theorem lawfulTensorRingOpsAuto32 :

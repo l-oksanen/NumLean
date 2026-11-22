@@ -174,7 +174,7 @@ public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Kernel.Host.AxpySelfGer
 public import Tests.Kernel.Host.GemvMatRun
 public import Tests.Kernel.Host.DirectIR
-public import Tests.Kernel.Host.NativeCode
+public import Tests.Kernel.Host.EvalCompiled
 public import Tests.Kernel.Host.ComplexAxioms
 public import Tests.Kernel.Host.ComplexIR
 public import Tests.Kernel.Host.ComplexRun
@@ -354,7 +354,7 @@ def main : IO Unit := do
   NumLean.Tests.Symmetry.run
   NumLean.Tests.Submatrix.run
   NumLean.Tests.Triangular.run
-  NumLean.Tests.KernelLang.Host.NativeCode.runNativeCode
+  NumLean.Tests.KernelLang.Host.EvalCompiled.runEvalCompiled
   NumLean.Tests.KernelLang.Host.run
   NumLean.Tests.KernelLang.Host.runOps
   unsafe NumLean.Tests.KernelLang.Host.runInPlace

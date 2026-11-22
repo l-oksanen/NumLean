@@ -40,7 +40,15 @@ target libNumLeanNative pkg : Dynlib := do
   buildSharedLib "NumLeanNative" (pkg.sharedLibDir / nameToSharedLib "NumLeanNative")
     objJobs #[] #[] #[] "cc" getLeanTrace
 
+-- `precompileLibrary`: the library is compiled into one shared library (`libNumLean_NumLean.so`), which Lake
+-- loads for every module that imports it from outside of it (the tests, the benchmarks, a user's project). The
+-- interpreter of Lean (`#eval`, `#guard`) then calls the compiled code of the library: the kernels compiled by
+-- `@[kernel_extern]`, whose C exists only inside the C of their modules, run under `#eval` as in a program
+-- (`Tests/Kernel/Host/EvalCompiled.lean`). It needs the shared libraries of the dependencies (Mathlib, Batteries,
+-- ...), which Lake builds from their C on the first build. The modules of the library itself are elaborated without
+-- it.
 lean_lib NumLean where
+  precompileLibrary := true
 
 @[default_target]
 lean_lib NumLeanAll where

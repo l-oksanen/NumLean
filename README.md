@@ -50,6 +50,12 @@ Without `-mfma`, `fma` calls libm; with it clang emits an inline `vfmadd`. `-ffp
 Binaries need an x86-64 CPU with FMA3 (Haswell or newer); other architectures are out of scope. The flags can also
 go on individual `lean_lib` and `lean_exe` targets.
 
+The library `NumLean` is built with `precompileLibrary := true`: Lake compiles it into a shared library and loads
+it for every module that imports NumLean, so that `#eval` runs the same compiled kernels as a program. The first
+build therefore also compiles the shared libraries of the dependencies (Mathlib, Batteries, Aesop, …) from their C
+(for Mathlib about 40 minutes of CPU time and 0.5 GB), and the elaboration of an importing file starts about 2.5 s
+later (the shared libraries are loaded and initialised).
+
 ## Documentation
 
 - [`NumLean/README.md`](NumLean/README.md): the naming convention, the layout, how the class families fit together.
