@@ -8,7 +8,7 @@ public import NumLean
 Diamond tests for the ordered scatter-add of the float scalars.
 
 The instances `TensorScatterAddOps (Buffer K) K` of `K = Float32, Float64, Complex32, Complex64` are the generic
-instance under a name (`Interface/Host/FloatTensorScatter.lean`), below the kernel language, so every module sees
+instance under a name (`Interface/Host/Float.lean`), below the kernel language, so every module sees
 the same one; the code of the instances of `Float32` and `Float64` is the dispatch of the host
 (`KernelLang.Host.tensorScatterAddOpsAuto32`, `tensorScatterAddOpsAuto64`), attached by `@[csimp]` and equal to
 them (`KernelLang.Host.Lemmas.tensorScatterAddOpsAuto32_eq`). Here: instance search finds the named instance, which

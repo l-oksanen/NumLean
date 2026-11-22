@@ -2,7 +2,7 @@ module
 
 public import NumLean
 public meta import NumLean
-public import NumLean.Kernel.Host.Lib.RealAction
+public import NumLean.Kernel.Host.RealAction
 public import Tests.Util
 public meta import Tests.Util
 public import NumLean.Meta.CodegenCheck
@@ -12,7 +12,7 @@ public meta import NumLean.Meta.CodegenCheck
 # The compiled kernels of the real action on `Complex64` tensors, bit for bit
 
 `Complex64.realScalK`, `realAxpyK` (the compiled kernels `scalFlatS`, `axpyFlatS` on the flat storage,
-`NumLean/Kernel/Host/Lib/RealAction.lean`) and `realScalCode`, `realAxpyCode` (with the size dispatch) against
+`NumLean/Kernel/Host/RealAction.lean`) and `realScalCode`, `realAxpyCode` (with the size dispatch) against
 NumLean's loops `Tensor.Internal.realScal`, `realAxpy` and against the operations `Complex64.realScal`,
 `realAxpy` as the program runs them: **every bit of every component equal** (the kernels are not fused; the
 theorems `Complex64.Lemmas.realScalK_eq`, `realAxpyK_eq` say so of the logic, this checks the compiled C), on
@@ -22,7 +22,7 @@ through the instances (`a • y`, `Axpy.axpy a x y`: `Tensor.instSMulRealComplex
 
 **The code of the operations is the dispatch**: the IR of `opScal`, `opAxpy` (calls of `Complex64.realScal`,
 `realAxpy`) and of `instScal`, `instAxpy` (the instances) calls the compiled kernels (`scalFlatS.callVIn64`,
-`axpyFlatS.callVIn64`): the `@[csimp]` theorems of `NumLean/Kernel/Host/RealActionCode.lean` are in effect in a
+`axpyFlatS.callVIn64`): the `@[csimp]` theorems of `NumLean/Kernel/Host/Code.lean` are in effect in a
 module that imports `NumLean`. Checked when this module is elaborated.
 -/
 

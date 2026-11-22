@@ -24,7 +24,7 @@ public import NumLean.Scalar.Real.Storage
 public import NumLean.Interface.Host.TensorKernel
 public import NumLean.Interface.Host.TensorType
 public import NumLean.Interface.Host.TensorAlgebra
-public import NumLean.Interface.Host.ComplexTensorAlgebra
+public import NumLean.Interface.Host.Float
 public import NumLean.Scalar.Complex64.Storage
 public import NumLean.Scalar.Complex64
 public import NumLean.Scalar.Complex32.Storage
@@ -45,7 +45,7 @@ scalar would not find it, and a model that promised the kernels would hide that.
 them takes `[TensorKernelOps Rs R]` (or the complex class) as an instance argument of its own; at a
 concrete scalar the instance is found as before.
 The instances for `ℝ` (real) and `ℂ` (complex) are declared at the end of this file; the instances for
-`Float64`, `Float32` (real) and `Complex64`, `Complex32` (complex) are in `Scalar/Model/Float.lean`, which is
+`Float64`, `Float32` (real) and `Complex64`, `Complex32` (complex) are in `Kernel/Host/Model.lean`, which is
 above the kernel language in the import order, because their tensor algebra is the dispatch between the generic
 loops and the compiled kernels (`Kernel/Host/Auto.lean`, `Kernel/Host/ComplexAuto.lean`). The default storages
 they use are in `Scalar/X/Storage.lean`.

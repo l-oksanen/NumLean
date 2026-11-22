@@ -8,7 +8,7 @@ public import NumLean
 Diamond tests for the data movement of the real float scalars.
 
 The instances `TensorType (Buffer Float32)` and `TensorType (Buffer Float64)` are the generic instance under a name
-(`Interface/Host/FloatTensorType.lean`), below the kernel language, so every module sees the same one; their code is
+(`Interface/Host/Float.lean`), below the kernel language, so every module sees the same one; their code is
 the dispatch of the host (`KernelLang.Host.tensorTypeAuto32`, `…64`), attached by `@[csimp]` and equal to them
 (`KernelLang.Host.Lemmas.tensorTypeAuto32_eq`). Here: instance search finds the named instance, which is the generic
 one at `with_reducible_and_instances rfl`, and the parent of the model is the instance.

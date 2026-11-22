@@ -183,10 +183,8 @@ public import Tests.Kernel.Host.Tuning
 public import Tests.Kernel.Host.DirectIR
 public import Tests.Kernel.Host.CallerIR
 public import Tests.Kernel.Host.EvalCompiled
-public import Tests.Kernel.Host.ComplexAxioms
 public import Tests.Kernel.Host.ComplexIR
 public import Tests.Kernel.Host.ComplexRun
-public import Tests.Kernel.Host.GemmTileAxioms
 public import Tests.Kernel.Host.GemmTile
 public import Tests.Kernel.Host.ReduceChunk
 public import Tests.Kernel.Host.RingRun

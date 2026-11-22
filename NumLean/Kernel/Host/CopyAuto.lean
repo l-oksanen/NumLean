@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interface.Host.FloatTensorType
+public import NumLean.Interface.Host.Float
 public import NumLean.Kernel.Host.CopyLemmas
 public import NumLean.Kernel.Host.Tuning
 
@@ -13,8 +13,8 @@ public import NumLean.Kernel.Host.Tuning
   `copyN.host64` and the floor of the key `copySlice` in the tuning tables of this run (`Host.Tuning.current`; by
   default the measured threshold `Host.Tuning.thresholdsOne .copySlice`, `Host/Tuning.lean`; the dispatch is
   equal to NumLean's loop for every threshold, so a tuning file changes its speed only). They are **the code** of
-  the instances `instTensorTypeBufferFloat32`, `instTensorTypeBufferFloat64` (`Interface/Host/FloatTensorType.lean`),
-  attached by `@[csimp]` (`Host/CopyCode.lean`).
+  the instances `instTensorTypeBufferFloat32`, `instTensorTypeBufferFloat64` (`Interface/Host/Float.lean`),
+  attached by `@[csimp]` (`Kernel/Host/Code.lean`; the equality: `Host/CopyAutoLemmas.lean`).
 
 The other methods (`copyGather`, `copySliceSelf`, `swapSliceSelf`) are NumLean's loops. The law of `copySlice` is
 `Host.Lemmas.toVector_copySliceAuto` (`Host/CopyLemmas.lean`); there are no theorems here.

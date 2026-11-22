@@ -20,7 +20,7 @@ on that storage:
 * `Host.Cx.scatterAddAuto F thr`: the dispatch: NumLean's complex loop for small calls and where the launch on the parts does not serve the call, `scatterAddVia` of the real `Host.scatterAddAuto`
   otherwise; `Host.Cx.tensorScatterAddOpsAuto32`, `tensorScatterAddOpsAuto64`: the structures for `Complex32`,
   `Complex64`. They are the code of the instances
-  `instTensorScatterAddOpsBufferComplex32`, `…Complex64` (`Host/ScatterAddCode.lean`).
+  `instTensorScatterAddOpsBufferComplex32`, `…Complex64` (`Kernel/Host/Code.lean`).
 
 There are no theorems here.
 -/
@@ -85,14 +85,14 @@ parts otherwise (`Cx.scatterAddVia` of `Host.scatterAddAuto`). -/
     else ArrayType.tensorScatterAdd src srcMap dst dstMap
 
 /-- **The ordered scatter-add of `Complex32` on `Buffer Complex32`**: the real dispatch of `Float32` on the parts.
-The code of the instance `instTensorScatterAddOpsBufferComplex32` (`Host/ScatterAddCode.lean`). -/
+The code of the instance `instTensorScatterAddOpsBufferComplex32` (`Kernel/Host/Code.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Complex32) Complex32 where
   tensorScatterAdd src srcMap dst dstMap :=
     scatterAddAuto (R := Float32) (Rs := Buffer Float32) scatterRedN.host32
       (Tuning.current.f32.floor .scatterAdd) src srcMap dst dstMap
 
 /-- **The ordered scatter-add of `Complex64` on `Buffer Complex64`**: the real dispatch of `Float64` on the parts.
-The code of the instance `instTensorScatterAddOpsBufferComplex64` (`Host/ScatterAddCode.lean`). -/
+The code of the instance `instTensorScatterAddOpsBufferComplex64` (`Kernel/Host/Code.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Complex64) Complex64 where
   tensorScatterAdd src srcMap dst dstMap :=
     scatterAddAuto (R := Float64) (Rs := Buffer Float64) scatterRedN.host64

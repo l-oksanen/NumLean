@@ -1,12 +1,12 @@
 module
 
-public import NumLean.Interface.Host.ComplexTensorAlgebra
+public import NumLean.Interface.Host.Float
 public import NumLean.Kernel.Host.AutoLemmas
 public import NumLean.Rounding.Internal.ComplexHost
 public import NumLean.Rounding.Internal.Host
 public import NumLean.Rounding.ScalarInstances
 public import NumLean.Scalar.Complex32.Storage
-public import NumLean.Scalar.Model.Float
+public import NumLean.Kernel.Host.Model
 
 @[expose] public section
 

@@ -15,7 +15,7 @@ public import NumLean.Kernel.Ops.ScatterAddLemmas
   exact result (`Ops.Lemmas.toVector_scatterAddRed`);
 * `Host.Lemmas.tensorScatterAddOpsAuto32_eq`, `tensorScatterAddOpsAuto64_eq`: the structures of the host are the
   instances `instTensorScatterAddOpsBufferFloat32`, `instTensorScatterAddOpsBufferFloat64` (the generic instance,
-  named; `Interface/Host/FloatTensorScatter.lean`).
+  named; `Interface/Host/Float.lean`).
 -/
 
 @[expose] public section

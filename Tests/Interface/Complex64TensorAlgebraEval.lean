@@ -117,7 +117,7 @@ def run : IO Unit := do
 
 /- The instance found at `Buffer Complex64` is the named one, which is the generic instance (its `tensorDot`,
 `tensorGemvNew`, `tensorGemmNew` are the generic loops for the logic), and the code that runs for it is the
-dispatch over the compiled kernels (`@[csimp]`, `Scalar/Model/Float.lean`). Until the native C kernels were
+dispatch over the compiled kernels (`@[csimp]`, `Kernel/Host/Model.lean`). Until the native C kernels were
 retired, these examples pinned the native wrappers `Complex64.tensorDot`, `tensorGemvNew`, `tensorGemmNew`. -/
 example : (inferInstance : TensorRingOps (Buffer Complex64) Complex64) =
     instTensorRingOpsBufferComplex64 := by
@@ -127,7 +127,7 @@ example : instTensorRingOpsBufferComplex64 = instTensorRingOpsOfArrayType := by
   with_reducible_and_instances rfl
 
 example : @instTensorRingOpsBufferComplex64 = @KernelLang.Host.Cx.tensorRingOpsAuto64 :=
-  NumLean.Lemmas.instTensorRingOpsBufferComplex64_eq_auto
+  NumLean.Lemmas.instTensorRingOpsBufferComplex64_eq_code
 
 open Tensor in
 example {r : Rank} {m n : Nat} {shape : Shape r}

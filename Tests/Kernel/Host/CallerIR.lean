@@ -4,8 +4,8 @@ public import NumLean.Meta.CodegenCheck
 public meta import NumLean.Meta.CodegenCheck
 public import NumLean
 public meta import NumLean
-public import NumLean.Kernel.Host.Lib.RealAction
-public meta import NumLean.Kernel.Host.Lib.RealAction
+public import NumLean.Kernel.Host.RealAction
+public meta import NumLean.Kernel.Host.RealAction
 
 /-!
 # The code of the callers of a launch on the operands

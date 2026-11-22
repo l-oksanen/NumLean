@@ -301,7 +301,7 @@ end RealOnComplexScalars
 
 `Complex64^[3]` has one `SMul Float` and one `SMul Complex64`, the real action
 (`Tensor/Internal/RealAction.lean`, run by the `Complex64` instances of `Tensor/Algebra/Ops.lean`, whose code is
-the dispatch to the compiled kernels, `Kernel/Host/RealActionCode.lean`) and the storage instance. On `Float^[3]` the real action does not
+the dispatch to the compiled kernels, `Kernel/Host/Code.lean`) and the storage instance. On `Float^[3]` the real action does not
 apply: the storage is not `Buffer Complex64`. -/
 
 section RealOnComplexTensors

@@ -39,7 +39,7 @@ branch: the dispatch is every lawful `TensorRingOps` (`Host.Lemmas.tensorRingOps
 resolve `TensorRingOps (Buffer Float64) Float64` or `TensorRingOps (Buffer Float32) Float32` by instance search
 (it would get a different structure from the one of its importers); the modules of `NumLean/Kernel/` name the
 structure they mean. `Tests/Scalar/FloatTensorRingOpsDiamonds.lean` checks that the library has no such use, and
-that the instance, the parent of `RealModelOps` (`Scalar/Model/Float.lean`) and the structure of the rounding
+that the instance, the parent of `RealModelOps` (`Kernel/Host/Model.lean`) and the structure of the rounding
 instance (`Rounding/Instances.lean`) are one. The theorems are in `Host/AutoLemmas.lean`.
 -/
 

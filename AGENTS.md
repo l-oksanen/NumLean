@@ -14,7 +14,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
 - Where code goes (API files hold functions, theorems in `XLemmas.lean` under the namespace `T.Lemmas`, grouping by level, proof obligations), with a rubric to check a folder against; the reference layout is `Tensor/`: `ai/skills/code-structure/SKILL.md`.
 - Checking that a kernel compiles as intended (IR assertions, the C checker, the C-baseline harness): `ai/skills/lean-performance/codegen-checks.md`.
 - Two routes to the same class are checked at the transparency of instance unification, `with_reducible_and_instances rfl`, not plain `rfl`; the diamond matrix is `Tests/Algebra/VectorSpaceDiamonds.lean`.
-- The tensor algebra of `Float32` and `Float64` (`TensorRingOps (Buffer Float64) Float64`) is the dispatch `KernelLang.Host.tensorRingOpsAuto64` between the generic loops and the compiled kernels, declared an instance in `NumLean/Kernel/Host/Auto.lean`; on floats it promises the rounding laws only. Modules below that file see the generic instance at the floats, so they must not resolve the class at a float by instance search; a test or a benchmark of the generic loops names `instTensorRingOpsOfArrayType`. Checked by `Tests/Scalar/FloatTensorRingOpsDiamonds.lean`. The models of the float scalars are in `NumLean/Scalar/Model/Float.lean`. Under `#eval` every call runs the generic loops.
+- The tensor algebra of `Float32` and `Float64` (`TensorRingOps (Buffer Float64) Float64`) is the dispatch `KernelLang.Host.tensorRingOpsAuto64` between the generic loops and the compiled kernels, declared an instance in `NumLean/Kernel/Host/Auto.lean`; on floats it promises the rounding laws only. Modules below that file see the generic instance at the floats, so they must not resolve the class at a float by instance search; a test or a benchmark of the generic loops names `instTensorRingOpsOfArrayType`. Checked by `Tests/Scalar/FloatTensorRingOpsDiamonds.lean`. The models of the float scalars are in `NumLean/Kernel/Host/Model.lean`; the code of the other float instances (the generic instances under names, replaced by `@[csimp]`) is in `NumLean/Kernel/Host/Code.lean`. Under `#eval` the compiled code of the library runs, as in a program.
 - Style: write full types, do not make class bundles `abbrev`s, put `@[hierarchy_graph ...]` on new classes, and use `module`, `public import` and `@[expose]` like the neighbouring files.
 
 ## Trusted run-time code
@@ -78,9 +78,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Interface/Host/Array.lean`: `Array` as an `ArrayType`
     - `Interface/Host/Buffer.lean`: `Buffer` as an `ArrayType`
     - `Interface/Host/BufferTensorKernel.lean`: The `Buffer` kernels
-    - `Interface/Host/ComplexTensorAlgebra.lean`: The tensor algebra of the complex float scalars
-    - `Interface/Host/FloatTensorScatter.lean`: The ordered scatter-add of the float scalars
-    - `Interface/Host/FloatTensorType.lean`: The data movement of the real float scalars
+    - `Interface/Host/Float.lean`: The named instances of the float scalars, whose code is replaced
     - `Interface/Host/TensorAlgebra.lean`: The generic `TensorRingOps`
     - `Interface/Host/TensorKernel.lean`: The generic tensor kernels
     - `Interface/Host/TensorScatter.lean`: The generic `TensorScatterAddOps`
@@ -141,6 +139,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/Attr.lean`: The attribute `@[kernel_extern]`: a kernel compiled to C on the host
     - `Kernel/Host/Auto.lean`: The size-aware tensor algebra of the host: a dispatch between NumLean's loops and the compiled kernels
     - `Kernel/Host/AxpySelf.lean`: `tensorAxpySelf` as one compiled launch in place
+    - `Kernel/Host/Code.lean`: The code that runs for the float scalars: every `@[csimp]` swap of the host
     - `Kernel/Host/Compiled.lean`: Launches of a kernel compiled to C
     - `Kernel/Host/ComplexAuto.lean`: `TensorRingOps` of a complex scalar on the host, by size: the loops for small operands, the compiled kernels for large ones
     - `Kernel/Host/ComplexOps.lean`: Complex operations with compiled launches
@@ -148,27 +147,28 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/ComplexScatterAdd.lean`: The ordered scatter-add of complex scalars, by the real one on their parts
     - `Kernel/Host/Copy.lean`: `TensorType` of the host: `copySlice` by the compiled launch
     - `Kernel/Host/CopyAuto.lean`: `TensorType` of the host
-    - `Kernel/Host/CopyCode.lean`: The code of the data movement of `Float32` and `Float64`
     - `Kernel/Host/Direct.lean`: Launches on the operands themselves: the kernels of the vector operations
+    - `Kernel/Host/Dispatch.lean`: The dispatch of the host: which of two `TensorRingOps` a call runs
     - `Kernel/Host/Family.lean`: The compiled code of a given kernel, and of a family of kernels
     - `Kernel/Host/Front.lean`: Compiled launches of store kernels and of per-element kernels
     - `Kernel/Host/FrontP.lean`: Compiled launches of store kernels with a prelude
     - `Kernel/Host/GemmFast.lean`: The fast matrix product on the host: tiles, on NumLean's layouts
     - `Kernel/Host/GemvMat.lean`: The matrix-vector product of a matrix through any layout, with compiled launches
     - `Kernel/Host/GerRows.lean`: The rank-one update of a matrix by rows or by columns, with compiled launches
+    - `Kernel/Host/Layout.lean`: Layouts that are row-major
     - `Kernel/Host/Lib.lean`: The kernels of the library, compiled on the host
     - `Kernel/Host/Map.lean`: Element-wise maps by the compiled kernel of their tree
+    - `Kernel/Host/Model.lean`: The scalar models of the float scalars
     - `Kernel/Host/Ops.lean`: Operations of `Ops/` with compiled launches
-    - `Kernel/Host/RealActionCode.lean`: The code of the real action on `Complex64` tensors
+    - `Kernel/Host/RealAction.lean`: The real action on `Complex64` tensors by compiled kernels
     - `Kernel/Host/ReduceFast.lean`: The reductions in the order of the host, with compiled launches
     - `Kernel/Host/Ring.lean`: `TensorRingOps` from the compiled kernels
     - `Kernel/Host/ScatterAdd.lean`: The ordered scatter-add of the host: a dispatch between NumLean's loop and the compiled launch
-    - `Kernel/Host/ScatterAddCode.lean`: The code of the ordered scatter-add of the float scalars
     - `Kernel/Host/Test.lean`: The test of a launch of a compiled kernel
     - `Kernel/Host/TestText.lean`: The test of a launch as straight-line code: its text
     - `Kernel/Host/Text.lean`: The text of the inline `extern` of a kernel on the host
     - `Kernel/Host/Tuning.lean`: Tuning: the table that chooses between the generic loops and the compiled kernels
-    - `Kernel/Host/Internal/`: tier 3, 6 files
+    - `Kernel/Host/Internal/`: tier 3, 7 files
     - `Kernel/Host/Lib/`: The kernels of the library, compiled on the host
       - `Kernel/Host/Lib/AxpySelf.lean`: The update of a buffer from itself, compiled on the host
       - `Kernel/Host/Lib/Complex.lean`: The complex kernels of the library, compiled on the host
@@ -179,8 +179,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
       - `Kernel/Host/Lib/GemmTile.lean`: The kernels of the matrix product by tiles, compiled on the host
       - `Kernel/Host/Lib/GemvMat.lean`: The rows of a matrix through any layout, compiled
       - `Kernel/Host/Lib/GerRows.lean`: The rank-one update by rows and by columns, compiled on the host
-      - `Kernel/Host/Lib/RealAction.lean`: The real action on `Complex64` tensors by compiled kernels
-      - `Kernel/Host/Lib/Reduce.lean`: The reduction kernels of the library, compiled on the host
+      - `Kernel/Host/Lib/RealAction.lean`: The kernels of the real action on `Complex64` tensors
       - `Kernel/Host/Lib/ReduceChunk.lean`: The reductions for the host, compiled
       - `Kernel/Host/Lib/ScatterRed.lean`: The ordered scatter-add, compiled on the host
       - `Kernel/Host/Lib/Update.lean`: The update kernels of the library, compiled on the host
@@ -400,8 +399,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Scalar/Internal/`: tier 3, 10 files
     - `Scalar/Internal/AdaptiveFloat/`: tier 3, 5 files
     - `Scalar/Internal/DoubleDouble/`: tier 3, 2 files
-  - `Scalar/Model/`: Scalar model bundles
-    - `Scalar/Model/Float.lean`: The scalar models of the float scalars
   - `Scalar/Real/`: The scalars `ℝ` and `ℂ`
     - `Scalar/Real/Storage.lean`: `ℝ` and `ℂ` on host storage
 - `SmallTensor/`: `SmallTensor`: small tensors of static shape

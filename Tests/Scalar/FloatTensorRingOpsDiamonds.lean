@@ -121,9 +121,9 @@ example : @LawfulRoundingComplexTensorRingOps (Buffer Complex32) Complex32 Float
 
 /-- The code that runs for the two instances is the dispatch (`@[csimp]`). -/
 example : @instTensorRingOpsBufferComplex64 = @KernelLang.Host.Cx.tensorRingOpsAuto64 :=
-  NumLean.Lemmas.instTensorRingOpsBufferComplex64_eq_auto
+  NumLean.Lemmas.instTensorRingOpsBufferComplex64_eq_code
 example : @instTensorRingOpsBufferComplex32 = @KernelLang.Host.Cx.tensorRingOpsAuto32 :=
-  NumLean.Lemmas.instTensorRingOpsBufferComplex32_eq_auto
+  NumLean.Lemmas.instTensorRingOpsBufferComplex32_eq_code
 
 end Complex
 

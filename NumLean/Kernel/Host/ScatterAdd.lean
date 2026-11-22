@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Interface.Host.FloatTensorScatter
+public import NumLean.Interface.Host.Float
 public import NumLean.Kernel.Host.Lib.ScatterRed
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.Tuning
@@ -31,8 +31,8 @@ that result bit for bit, so the dispatch below is **equal** to NumLean's generic
 * `Host.tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Float32) Float32` and
   `Host.tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Float64) Float64`: the structures. They are **the
   code** of the instances `instTensorScatterAddOpsBufferFloat32`, `instTensorScatterAddOpsBufferFloat64`
-  (`Interface/Host/FloatTensorScatter.lean`, the generic instance under a name), attached by `@[csimp]`
-  (`Host/ScatterAddCode.lean`), as for the tensor algebra of the complex scalars: the instance stays below the
+  (`Interface/Host/Float.lean`, the generic instance under a name), attached by `@[csimp]`
+  (`Kernel/Host/Code.lean`), as for the tensor algebra of the complex scalars: the instance stays below the
   kernel language, where every module sees the same one.
 
 There are no theorems here.
@@ -102,13 +102,13 @@ indices, where the plan of the compiled launch does not apply and where the laun
   else scatterAddLarge F src srcMap dst dstMap
 
 /-- **The ordered scatter-add of `Float32` on `Buffer Float32`**: `scatterAddAuto` with the compiled members of
-`scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat32` (`Host/ScatterAddCode.lean`). -/
+`scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat32` (`Kernel/Host/Code.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Float32) Float32 where
   tensorScatterAdd src srcMap dst dstMap :=
     scatterAddAuto scatterRedN.host32 (Tuning.current.f32.floor .scatterAdd) src srcMap dst dstMap
 
 /-- **The ordered scatter-add of `Float64` on `Buffer Float64`**: `scatterAddAuto` with the compiled members of
-`scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat64` (`Host/ScatterAddCode.lean`). -/
+`scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat64` (`Kernel/Host/Code.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Float64) Float64 where
   tensorScatterAdd src srcMap dst dstMap :=
     scatterAddAuto scatterRedN.host64 (Tuning.current.f64.floor .scatterAdd) src srcMap dst dstMap

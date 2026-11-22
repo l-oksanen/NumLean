@@ -3,9 +3,7 @@ module
 public import NumLean.Interface.Host.Array
 public import NumLean.Interface.Host.Buffer
 public import NumLean.Interface.Host.BufferTensorKernel
-public import NumLean.Interface.Host.ComplexTensorAlgebra
-public import NumLean.Interface.Host.FloatTensorScatter
-public import NumLean.Interface.Host.FloatTensorType
+public import NumLean.Interface.Host.Float
 public import NumLean.Interface.Host.Internal.Array
 public import NumLean.Interface.Host.Internal.Buffer
 public import NumLean.Interface.Host.Internal.BufferTensorKernel
@@ -54,14 +52,14 @@ storage-specific instance wins). They run the strided walks of `Internal/LayoutW
 * `TensorKernelOps (Buffer K) K`: `Host/BufferTensorKernel.lean`; the `Buffer` fast path, default
   priority over the generic one: a map or zip over a contiguous layout is `Buffer.mapInPlace` /
   `Buffer.zipWithInPlace`.
-* `TensorRingOps (Buffer Complex64) Complex64` and `TensorRingOps (Buffer Complex32) Complex32`:
-  `Host/ComplexTensorAlgebra.lean`; each is the generic instance under a name of its own, at default priority.
-  The code that runs for them is the dispatch between the generic loops and the compiled kernels of the kernel
-  language (`Kernel/Host/ComplexAuto.lean`, attached by `@[csimp]` in `Scalar/Model/Float.lean`).
+* `TensorRingOps (Buffer K) K` of the complex floats, `TensorType (Buffer K)` of the real floats and
+  `TensorScatterAddOps (Buffer K) K` of the four float scalars: `Host/Float.lean`; each is the generic instance
+  under a name of its own, at default priority. The code that runs for them is the dispatch between the generic
+  loops and the compiled kernels of the kernel language, attached by `@[csimp]` in `Kernel/Host/Code.lean`.
 * The real action on `Complex64` tensors (`SMul Float64`, `Axpy Float64`, `Inner Float64`):
   `Internal/Complex64/RealAction.lean`, the generic loops under names of their own. The code that runs for
   `realScal` and `realAxpy` is the dispatch between NumLean's loops and the compiled kernels of the kernel language
-  (`Kernel/Host/Lib/RealAction.lean`, attached by `@[csimp]` in `Kernel/Host/RealActionCode.lean`).
+  (`Kernel/Host/RealAction.lean`, attached by `@[csimp]` in `Kernel/Host/Code.lean`).
 
 The tensor algebra of the real float scalars, `TensorRingOps (Buffer Float64) Float64` and
 `TensorRingOps (Buffer Float32) Float32`, is not declared here: it is the dispatch

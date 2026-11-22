@@ -30,7 +30,6 @@ public import NumLean.Scalar.Internal.FastLiterals
 public import NumLean.Scalar.Internal.FloatModel
 public import NumLean.Scalar.Internal.HexLiteral
 public import NumLean.Scalar.Model
-public import NumLean.Scalar.Model.Float
 public import NumLean.Scalar.RCOps
 public import NumLean.Scalar.RCOpsLemmas
 public import NumLean.Scalar.ROps

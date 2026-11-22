@@ -30,7 +30,7 @@ kernels are lawful, `Host.Cx.Lemmas.lawfulTensorRingOps`), so the two structures
 `Host/ComplexAutoLemmas.lean`), whatever the cutoffs.
 
 They are definitions, not instances: the instances of the two scalars are `instTensorRingOpsBufferComplex32`
-and `instTensorRingOpsBufferComplex64` (`Interface/Host/ComplexTensorAlgebra.lean`, the generic instance under
+and `instTensorRingOpsBufferComplex64` (`Interface/Host/Float.lean`, the generic instance under
 two names), and **these structures are the code that runs for them** in every module that imports
 `Kernel/Host/Code.lean` (the `@[csimp]` theorems there). There are no theorems here.
 -/

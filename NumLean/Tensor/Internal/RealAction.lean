@@ -35,7 +35,7 @@ and `realInner` is the `USize` loop `realInnerLoop` over `Buffer.uget` with four
 `Complex64` has the same operations under names of its own (`Complex64.realScal`, `realAxpy` and `realInner`,
 `Interface/Host/Internal/Complex64/RealAction.lean`), whose instances take priority over the generic ones
 (`priority := low` here); the code of `realScal` and `realAxpy` there is the dispatch to the compiled kernels
-(`Kernel/Host/RealActionCode.lean`).
+(`Kernel/Host/Code.lean`).
 
 No generic instance derives one scalar's operations from another's (restriction of scalars, or a real action
 through `algebraMap`/`re`): at `K = R` such an instance would duplicate the direct one without being

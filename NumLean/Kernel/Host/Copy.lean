@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interface.Host.TensorType
-public import NumLean.Kernel.Host.Auto
+public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.Lib.Copy
 public import NumLean.Kernel.Ops.CopyLemmas
 

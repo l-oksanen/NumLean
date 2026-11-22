@@ -21,7 +21,7 @@ powers, scalar multiplications, `FieldOps`, `RCOps`, `ROps`, `Axpy`.
 
 Elsewhere:
 * `HasDefaultFlatRepr Float64 (Buffer Float64)`: `Scalar/Float64/Storage.lean`;
-* `RealModelOps Float64 (Buffer Float64)`: `Scalar/Model/Float.lean`; its tensor algebra `TensorRingOps (Buffer Float64) Float64` is
+* `RealModelOps Float64 (Buffer Float64)`: `Kernel/Host/Model.lean`; its tensor algebra `TensorRingOps (Buffer Float64) Float64` is
   the dispatch between the generic loops and the compiled kernels, `Kernel/Host/Auto.lean`;
 * the C names `MapCNames.cFloat64` of the reference printer `MapExpr.toCExpr`: `Kernel/MapExpr/C.lean`;
 * `LawfulRoundingROps Float64` and the headline values `u`, `η`: `Rounding/ScalarInstances.lean`;

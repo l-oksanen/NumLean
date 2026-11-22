@@ -24,7 +24,7 @@ public import NumLean.Interface.Host.TensorScatter
 The default storage of tensors of `Float64`: packed `Buffer Float64`
 (`HasDefaultFlatRepr`), whose `TensorType` and `TensorScatterAddOps` are the generic `ArrayType` instances; its
 `TensorRingOps` is the dispatch between the generic loops and the compiled kernels (`Kernel/Host/Auto.lean`). The model instance `RealModelOps Float64 (Buffer Float64)`
-is declared in `Scalar/Model/Float.lean`: it needs the tensor algebra, which needs this storage.
+is declared in `Kernel/Host/Model.lean`: it needs the tensor algebra, which needs this storage.
 -/
 
 @[expose] public section

@@ -130,7 +130,7 @@ namespace NumLean.Tensor
 real scalar `R` (`Complex64` over `Float64`, `Complex32` over `Float32`), at low priority, and the
 `Complex64` versions, chosen first. The loops are `Tensor.Internal.realScal`, `realAxpy`,
 `realInner` (`Tensor/Internal/RealAction.lean`); the code of the `Complex64` versions of `SMul` and `Axpy` is the
-dispatch to the compiled kernels, attached by `@[csimp]` in `Kernel/Host/RealActionCode.lean`. -/
+dispatch to the compiled kernels, attached by `@[csimp]` in `Kernel/Host/Code.lean`. -/
 
 section RealAction
 

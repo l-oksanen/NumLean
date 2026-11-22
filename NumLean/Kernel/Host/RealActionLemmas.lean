@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Host.Lib.RealAction
+public import NumLean.Kernel.Host.RealAction
 public import NumLean.Kernel.Lib.Internal.Update
 public import NumLean.Kernel.Complex.ReprLemmas
 public import NumLean.Kernel.Run.TensorLemmas
@@ -9,7 +9,7 @@ public import NumLean.Storage.Buffer.BuildLemmas
 /-!
 # The real action on `Complex64` tensors by compiled kernels: the theorems
 
-About the kernels and the launches of `Host/Lib/RealAction.lean`:
+About the kernels of `Host/Lib/RealAction.lean` and the launches of `Host/RealAction.lean`:
 
 * `KernelLang.Lemmas.scalFlatS_valAt`, `axpyFlatS_valAt` (with `…_countAt`, `…_destAt`): what a work item stores,
   in every model; `…_independent`; `…_inPlace`: the launches may store into the buffer they read (the

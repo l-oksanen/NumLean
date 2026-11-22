@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public import NumLean.Kernel.Host.Lib.RealAction
+public import NumLean.Kernel.Host.RealAction
 
 /-!
 # The real action on `Complex64` tensors: timings
@@ -10,7 +10,7 @@ Not a test: `taskset -c CPU Tests/Kernel/Host/run.sh Tests.Interface.Complex64Re
 on `n` complex elements, the best of `REPS` (default 40) runs of each of
 
 * `Complex64.realScal`, `realAxpy`, `realInner`: the operations as the instances run them (`realScal`, `realAxpy`:
-  the dispatch `realScalCode`, `realAxpyCode`, attached by `@[csimp]`, `Kernel/Host/RealActionCode.lean`;
+  the dispatch `realScalCode`, `realAxpyCode`, attached by `@[csimp]`, `Kernel/Host/Code.lean`;
   `realInner`: NumLean's loop);
 * `Complex64.realScalK`, `realAxpyK`: the compiled kernels on the flat storage (`Host/Lib/RealAction.lean`);
 * `Tensor.Internal.realScal`, `realAxpy`, `realInner`: NumLean's loops;
