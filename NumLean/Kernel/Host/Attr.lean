@@ -565,7 +565,7 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
     let slow ← withLocalDeclD `u (mkConst ``Unit) fun u => mkLambdaFVars #[u] slowApp
     let hslow ← mkExpectedTypeHint (← mkEqRefl slowApp)
       (← mkEq slowApp (← mkAppM ``Host.Compiled.slowAt #[cE, paramsE, insE, gdimsE, zero, initE]))
-    let lArgs := #[cE, paramsE, insE, gdimsE, zero, inpE, initE, t, ht, mkConst ``Bool.true, run, hrun, slow, hslow]
+    let lArgs := #[cE, paramsE, insE, gdimsE, zero, inpE, initE, t, ht, run, hrun, slow, hslow]
     let body ← mkAppM ``Host.Compiled.runBy lArgs
     addDef name (← mkForallFVars binders tT) (← mkLambdaFVars binders body) doc (inline := true)
     -- its equation: the reference

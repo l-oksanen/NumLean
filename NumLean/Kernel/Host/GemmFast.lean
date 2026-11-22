@@ -29,12 +29,11 @@ operand therefore costs one launch of `gatherK` more.
 scalar (two for a CPU with AVX-512, one for 256-bit vectors), the flag of the CPU, the code of `gemmEntryA` and
 the codes of the library; `Host.tiles32` and `Host.tiles64` are the two values.
 
-**The integers of the tiles.** `Host.Compiled.runAt64` launches a compiled kernel with the C that has 64-bit
-integers also when the integers of the launch fit 32 bits. The C compiler loads the 48 consecutive entries of a
-row of `B` as three vectors from that text, and one by one (`vgatherdps`) from the text with 32-bit integers,
-whose wrapping index arithmetic hides that they are consecutive; measured 5 times faster (`gemmTile8x48` at
-`1000 x 1000`, `Float32`: 300 against 40 to 75 GFLOP/s). The tiles are launched through
-`Host.Code.run64`.
+**The integers of the tiles.** A launch runs the C with 64-bit integers also when the integers of the launch fit
+32 bits (`Host.Compiled.runAt`, `Verdict.to64`). The C compiler loads the 48 consecutive entries of a row of `B` as
+three vectors from that text, and one by one (`vgatherdps`) from the text with 32-bit integers, whose wrapping
+index arithmetic hides that they are consecutive; measured 5 times faster (`gemmTile8x48` at `1000 x 1000`,
+`Float32`: 300 against 40 to 75 GFLOP/s).
 
 `Layout.rowStrides`, `Layout.rowStridesAcc` and `Layout.rowMajorStrides` are the specification side of
 `Layout.plain`. Proof obligation kept here: `Host.numel_of_batch_one` (without a batch the product has the entries
@@ -88,29 +87,6 @@ namespace Host
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
-
-/-! ### Launches with the C that has 64-bit integers -/
-
-/-- **The output number `o` of a launch of the compiled kernel, by the C with 64-bit integers**: as
-`Host.Compiled.runAt`, but a launch whose integers fit 32 bits also runs the text with 64-bit integers. The same
-tensor (`Host.Compiled.Lemmas.runAt64_eq`).
-
-It calls `Host.Compiled.store` (the trusted declaration of the backend, `Host/Compiled.lean`) inside its stated
-assumption: the test of the launch gave the width `w' = 32` bits, and the text that runs has `w = 64`, so `w'` is
-at most `w`; the flag `all_in` is the one of the verdict of the test. -/
-def Compiled.runAt64 (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
-    (o : Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
-  match (c.test params ins gdims o m).to64 with
-  | .semantics => c.slowAt params ins gdims o init
-  | v => c.storeCall v o c.noAlias params ins gdims init
-
-/-- **The launch of the compiled kernel `k`, by the C with 64-bit integers**: `Kernel.run k`
-(`Host.Code.Lemmas.run64_eq_run`). -/
-@[inline] def Code.run64 {k : Kernel} (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
-    (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
-    (_h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) : Tensor R (Fin m) :=
-  match k, c, params, ins with
-  | _, ⟨c, rfl⟩, params, ins => c.runAt64 params ins gdims 0 init
 
 /-! ### The codes of the tiles -/
 
@@ -181,10 +157,10 @@ namespace Ops
 
 variable {q : Rank} {shape : Shape q}
 
-/-- `Gemm.tiledC` with the compiled launch, by the C with 64-bit integers: **`alpha` times the product of two
+/-- `Gemm.tiledC` with the compiled launch: **`alpha` times the product of two
 row-major matrices, by tiles stored into the product**, the entry `(i, j)` at `i * J + j`. -/
 def tiledC (T : Tile R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin (I * J)) :=
-  T.code.run64 ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ()))
+  T.code.run ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ()))
     [(J + T.tn - 1) / T.tn, (I + T.tm - 1) / T.tm] Host.Compiled.zeroT
     (Gemm.Lemmas.tileC_independent T.tm T.tn I J K _ _ alpha A.view B.view (I * J))
 

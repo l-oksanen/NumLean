@@ -33,9 +33,8 @@ shapes that are not a matrix (`rows` or `cols` of another rank than one axis) th
 `Host.Ops.rowMajorBuf` of `Host/GemmFast.lean`); another layout of `x` is gathered first, as `Host.Ops.gemvRowsC`
 does.
 
-The launches run the C with 64-bit integers, from which the C compiler makes the `16` loads of a block of
-consecutive entries vector loads (`Host.Code.run64`, `Host/GemmFast.lean`, after the straight-line test of the
-launch). The launch of `gemvChunkN4` for other shapes is `Host.Family.run64`.
+The launches run the C with 64-bit integers (`Host.Compiled.runAt`), from which the C compiler makes the `16`
+loads of a block of consecutive entries vector loads.
 
 Each is equal to `Ops.gemvRowsC`, `Ops.gemvNewC`, `Ops.gemvC`, through any instance of `KernelOps R`
 (`Host.Ops.Lemmas.gemvRowsM_eq`, `gemvNewM_eq`, `gemvM_eq` in `Host/GemvMatLemmas.lean`). There are no theorems
@@ -93,13 +92,13 @@ AVX-512 for consecutive memory, the code without it for other strides. -/
 def gemvRowsMat (M : MatCodes R) {I K an xn : Nat} (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf K)) h(an))
     (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) : R^[I] :=
   if Layout.matAC amap == 1 && Layout.vecS xmap == 1 then
-    M.gemvMatChunk4.run64
+    M.gemvMatChunk4.run
       ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
         (Layout.vecS xmap)) 5)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
       (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I)
   else
-    M.gemvMatChunk4N.run64
+    M.gemvMatChunk4N.run
       ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
         (Layout.vecS xmap)) 5)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
@@ -111,13 +110,13 @@ def gemvNewMat (M : MatCodes R) {I K an xn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf K)) h(an)) (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) :
     R^[I] :=
   if Layout.matAC amap == 1 && Layout.vecS xmap == 1 then
-    M.gemvMatSet4.run64
+    M.gemvMatSet4.run
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
         (Layout.offZ xmap) (Layout.vecS xmap)) 0 1 alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
       (Reduce.Lemmas.gemvMatSet_independent 4 _ _ 0 1 alpha _ _ I I fun g g' _ _ h => by omega)
   else
-    M.gemvMatSet4N.run64
+    M.gemvMatSet4N.run
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
         (Layout.offZ xmap) (Layout.vecS xmap)) 0 1 alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
@@ -129,13 +128,13 @@ def gemvSetMat (M : MatCodes R) {I K an xn yn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf K)) h(an)) (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (y : R^[yn])
     (ymap : Layout (.leaf I) h(yn)) (hy : ymap.Injective) : R^[yn] :=
   if Layout.matAC amap == 1 && Layout.vecS xmap == 1 then
-    M.gemvMatSet4.run64
+    M.gemvMatSet4.run
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
         (Layout.offZ xmap) (Layout.vecS xmap)) (Layout.offZ ymap) (Layout.vecS ymap) alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y
       (Reduce.Lemmas.gemvMatSet_independent 4 _ _ _ _ alpha _ _ I yn (Layout.Lemmas.vec_inj ymap hy))
   else
-    M.gemvMatSet4N.run64
+    M.gemvMatSet4N.run
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
         (Layout.offZ xmap) (Layout.vecS xmap)) (Layout.offZ ymap) (Layout.vecS ymap) alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y
@@ -150,7 +149,7 @@ def gemvRowsCB (C : ChunkCodes R) {an : Nat} (A : R^[an]) (amap : Layout (.prod 
     (gx : AnyBuf R .real) (zero : R^[rows.numel]) : R^[rows.numel] :=
   let ax := Layout.axes1 amap
   let a := axesIntsArr (ax.map (·.1)) (Layout.offZ amap :: Axes.strides ax 0)
-  C.gemvChunkN4.run64 (ax.map (·.1)).length ((cols.numel : Int), Env.ints (fun j => a.getD j 0) _)
+  C.gemvChunkN4.run (ax.map (·.1)).length ((cols.numel : Int), Env.ints (fun j => a.getD j 0) _)
     (AnyBuf.ofTensor A, (gx, ())) [rows.numel] zero
     (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ rows.numel rows.numel)
 

@@ -50,8 +50,8 @@ theorem Lemmas.gemvRowsMat_eq (M : MatCodes R) {I K an xn : Nat} (A : R^[an])
     gemvRowsMat M A amap x xmap zero = KernelLang.Ops.gemvRowsMat A amap x xmap zero := by
   unfold gemvRowsMat
   split
-  · exact Code.Lemmas.run64_eq_run _ _ _ _ _ _
-  · exact Code.Lemmas.run64_eq_run M.gemvMatChunk4N _ _ _ _ _
+  · exact Code.Lemmas.run_eq_run _ _ _ _ _ _
+  · exact Code.Lemmas.run_eq_run M.gemvMatChunk4N _ _ _ _ _
 
 /-- The compiled `gemvNewMat` is `Ops.gemvNewMat`. -/
 theorem Lemmas.gemvNewMat_eq (M : MatCodes R) {I K an xn : Nat} (alpha : R) (A : R^[an])
@@ -59,8 +59,8 @@ theorem Lemmas.gemvNewMat_eq (M : MatCodes R) {I K an xn : Nat} (alpha : R) (A :
     gemvNewMat M alpha A amap x xmap zero = KernelLang.Ops.gemvNewMat alpha A amap x xmap zero := by
   unfold gemvNewMat
   split
-  · exact Code.Lemmas.run64_eq_run _ _ _ _ _ _
-  · exact Code.Lemmas.run64_eq_run M.gemvMatSet4N _ _ _ _ _
+  · exact Code.Lemmas.run_eq_run _ _ _ _ _ _
+  · exact Code.Lemmas.run_eq_run M.gemvMatSet4N _ _ _ _ _
 
 /-- The compiled `gemvSetMat` is `Ops.gemvSetMat`. -/
 theorem Lemmas.gemvSetMat_eq (M : MatCodes R) {I K an xn yn : Nat} (alpha : R) (A : R^[an])
@@ -69,8 +69,8 @@ theorem Lemmas.gemvSetMat_eq (M : MatCodes R) {I K an xn yn : Nat} (alpha : R) (
     gemvSetMat M alpha A amap x xmap y ymap hy = KernelLang.Ops.gemvSetMat alpha A amap x xmap y ymap hy := by
   unfold gemvSetMat
   split
-  · exact Code.Lemmas.run64_eq_run _ _ _ _ _ _
-  · exact Code.Lemmas.run64_eq_run M.gemvMatSet4N _ _ _ _ _
+  · exact Code.Lemmas.run_eq_run _ _ _ _ _ _
+  · exact Code.Lemmas.run_eq_run M.gemvMatSet4N _ _ _ _ _
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
@@ -78,12 +78,12 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 function. -/
 theorem Lemmas.gemvRunB_eq (C : ChunkCodes R) {an : Nat} (A : R^[an]) (gx : AnyBuf R .real) (r K G : Nat)
     (f g : Nat → Int) (hfg : f = g) (zero : R^[G]) :
-    C.gemvChunkN4.run64 r ((K : Int), Env.ints f _) (AnyBuf.ofTensor A, (gx, ())) [G] zero
+    C.gemvChunkN4.run r ((K : Int), Env.ints f _) (AnyBuf.ofTensor A, (gx, ())) [G] zero
         (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ G G)
       = (gemvChunkN4 r).run ((K : Int), Env.ints g _) (AnyBuf.ofTensor A, (gx, ())) [G] zero
         (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ G G) := by
   subst hfg
-  exact Family.Lemmas.run64_eq_run _ _ _ _ _ _ _
+  exact Family.Lemmas.run_eq_run _ _ _ _ _ _ _
 
 /-- **The launch of `gemvChunkN4` on a buffer that is read as the gathered vector is `Ops.gemvRowsC`**: the
 lanes of a row read the entries below the number of columns only. -/

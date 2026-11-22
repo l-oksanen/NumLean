@@ -97,13 +97,13 @@ theorem axpySelfDP_eq [Direct R] (F : Family (fun r => (axpySelfN r).toKernel) R
         (AnyBuf.ofTensor data, ()) [_] .here _ _
   · rfl
 
-/-- A launch of a member of a family by the C with 64-bit integers is the reference. -/
-theorem run64_eval {fam : Nat → Kernel} (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
+/-- A launch of a member of a family is the reference. -/
+theorem run_eval {fam : Nat → Kernel} (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
     (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) :
-    F.run64 r params ins gdims init h = (fam r).evalTensorAt params ins gdims 0 init := by
+    F.run r params ins gdims init h = (fam r).evalTensorAt params ins gdims 0 init := by
   let _ : KernelOps R := instKernelOpsDefault
-  exact (Family.Lemmas.run64_eq_run F r params ins gdims init h).trans
+  exact (Family.Lemmas.run_eq_run F r params ins gdims init h).trans
     (KernelOps.run_eq (fam r) params ins gdims init h)
 
 /-- The launch of the sum on one normalised axis is the reference of `sumChunkN4 1`. -/
@@ -112,7 +112,7 @@ theorem sumCA_one (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (N e : Nat) (off s :
       = (sumChunkN4 1).evalTensorAt ((N : Int), ((1 : Int), ((e : Int), (off, (s, ()))))) (AnyBuf.ofTensor xs, ())
           [1] 0 zero1 := by
   unfold sumCA
-  exact run64_eval C.sumChunkN4 1 _ _ _ _ _
+  exact run_eval C.sumChunkN4 1 _ _ _ _ _
 
 /-- `sumCP` is the compiled `sumC`. -/
 theorem sumCP_eq [Direct R] (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (zero1 : R^[1]) :
@@ -134,7 +134,7 @@ theorem dotCA_one (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (ys : R^[m]) (N e 
       = (dotChunkN4 1).evalTensorAt ((N : Int), ((1 : Int), ((e : Int), (offx, (sx, (offy, (sy, ())))))))
           (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [1] 0 zero1 := by
   unfold dotCA
-  exact run64_eval C.dotChunkN4 1 _ _ _ _ _
+  exact run_eval C.dotChunkN4 1 _ _ _ _ _
 
 /-- `dotCP` is the compiled `dotC`. -/
 theorem dotCP_eq [Direct R] (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])

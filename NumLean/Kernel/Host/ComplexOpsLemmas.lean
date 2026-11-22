@@ -101,7 +101,7 @@ theorem Cx.Lemmas.outer_eq (L : CxCodes R) {I J : Nat} (alpha : SmallTensor R h(
 /-- The compiled `Cx.stripsH` is `Cx.strips`. -/
 theorem Cx.Lemmas.stripsH_eq (S : CxStrip R) (conjA conjB : Bool) (Rn I J K : Nat) (A B : AnyBuf R (.vec 2)) :
     Cx.stripsH S conjA conjB Rn I J K A B = KernelLang.Cx.strips conjA conjB S.tn Rn I J K A B :=
-  Code.Lemmas.run64_eq_run _ _ _ _ _ _
+  Code.Lemmas.run_eq_run _ _ _ _ _ _
 
 /-- The compiled `Cx.strippedH` is `Cx.stripped`. -/
 theorem Cx.Lemmas.strippedH_eq (S : CxStrip R) (conjA conjB : Bool) (Rn I J K : Nat) (alpha : SmallTensor R h(2))
@@ -114,7 +114,7 @@ theorem Cx.Lemmas.strippedH_eq (S : CxStrip R) (conjA conjB : Bool) (Rn I J K : 
 /-- The compiled `Cx.vstripsH` is `Cx.vstrips`. -/
 theorem Cx.Lemmas.vstripsH_eq (S : CxVStrip R) (conjA : Bool) (I K : Nat) (A x : AnyBuf R (.vec 2)) :
     Cx.vstripsH S conjA I K A x = KernelLang.Cx.vstrips conjA S.tm I K A x :=
-  Code.Lemmas.run64_eq_run _ _ _ _ _ _
+  Code.Lemmas.run_eq_run _ _ _ _ _ _
 
 /-- The compiled `Cx.vstrippedH` is `Cx.vstripped`. -/
 theorem Cx.Lemmas.vstrippedH_eq (S : CxVStrip R) (conjA : Bool) (I K : Nat) (alpha : SmallTensor R h(2))

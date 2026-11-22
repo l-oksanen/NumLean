@@ -342,7 +342,6 @@ The caller gives
 
 * `t`, the verdict of the test of the launch (`ht`: it is `Host.Compiled.test` of this launch), computed however
   the caller likes (the straight-line test on the operands themselves, `X.testP<p>` of `@[kernel_extern]`);
-* `w64`: run the C with 64-bit integers also when the integers of the launch fit 32 bits (`Verdict.to64`);
 * `run v`, the call of the C for the verdict `v` (`hrun`: it is `c.callOf v` on this launch);
 * `slow`, the launch that runs the semantics (`hslow`: it is `c.slowAt` of this launch).
 
@@ -354,10 +353,10 @@ nothing of the compiled code reads them. `run v` is best one call of a function 
 become closures where the compiler shares the code of a launch between branches. -/
 @[inline] def runBy (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
     (o inp : Nat) {m : Nat} (init : Tensor R (Fin m)) (t : Verdict) (_ht : t = c.test params ins gdims o m)
-    (w64 : Bool) (run : Verdict → Rs → Rs)
+    (run : Verdict → Rs → Rs)
     (hrun : ∀ v, run v = fun out => c.callOf v out m o inp v.flag params ins gdims)
     (slow : Unit → Tensor R (Fin m)) (_hslow : slow () = c.slowAt params ins gdims o init) : Tensor R (Fin m) :=
-  match (if w64 then t.to64 else t) with
+  match t.to64 with
   | .semantics => slow ()
   | v => c.store v o inp params ins gdims init (run v) (hrun v)
 

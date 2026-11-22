@@ -29,8 +29,6 @@ What it stands on:
 
 * `Layout.Lemmas.pos_plain`: a plain layout sends the index at the row-major position `e` to the entry `e`
   (with `dot_rowStrides`, `pos_rowMajorStrides`, `rowGo_spec`, `rowMajorStrides_of_rowGo`);
-* `Host.Compiled.Lemmas.runAt64_eq`, `Host.Code.Lemmas.run64_eq_run`: a launch by the C with 64-bit integers is
-  the launch;
 * `Host.Ops.Lemmas.tiledC_eq`, `entries_eq`: the compiled launches are `Gemm.tiledC`, `Gemm.entries`;
 * `Host.Ops.Lemmas.read_rowMajorBuf`: inside the shape, the row-major buffer of an operand is read as its
   gathered tensor;
@@ -139,27 +137,6 @@ end Layout.Lemmas
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-! ### Launches with the C that has 64-bit integers -/
-
-/-- **The output number `o` of a launch by the C with 64-bit integers is the reference.** -/
-theorem Host.Compiled.Lemmas.runAt64_eq (c : Host.Compiled R) (params : Env R c.k.sig.params)
-    (ins : Ins R c.k.sig.bufs) (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m)) :
-    c.runAt64 params ins gdims o init = c.k.evalTensorAt params ins gdims o init := by
-  unfold Host.Compiled.runAt64
-  split
-  · exact Host.Lemmas.semantics_eq _
-  · rfl
-
-/-- **The launch of the compiled code of `k` by the C with 64-bit integers is the launch of `k`**, through any
-instance of `KernelOps`. -/
-theorem Host.Code.Lemmas.run64_eq_run [KernelOps R] {k : Kernel} (c : Host.Code k R) (params : Env R k.sig.params)
-    (ins : Ins R k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
-    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
-    c.run64 params ins gdims init h = k.run params ins gdims init h := by
-  obtain ⟨c, rfl⟩ := c
-  exact (Host.Compiled.Lemmas.runAt64_eq c params ins gdims 0 init).trans
-    (KernelOps.run_eq c.k params ins gdims init h).symm
-
 namespace Host
 
 /-! ### The compiled launches are the launches of `Lib/GemmTile.lean` -/
@@ -171,7 +148,7 @@ variable [KernelOps R] {q : Rank} {shape : Shape q}
 /-- The compiled `tiledC` is `Gemm.tiledC`. -/
 theorem tiledC_eq (T : Tile R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) :
     tiledC T I J K alpha A B = Gemm.tiledC T.tm T.tn I J K alpha A B :=
-  Code.Lemmas.run64_eq_run _ _ _ _ _ _
+  Code.Lemmas.run_eq_run _ _ _ _ _ _
 
 /-- The compiled `entries` is `Gemm.entries`. -/
 theorem entries_eq (c : Code gemmEntryA.toKernel R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) :

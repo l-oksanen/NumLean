@@ -7,8 +7,7 @@ public import NumLean.Kernel.Host.ReduceFast
 /-!
 # The reductions in the order of the host with compiled launches: they are the operations of `Ops/`
 
-`Host.Family.Lemmas.run64_eq_run`: the launch of a member of a family by the C with 64-bit integers is the
-launch of that kernel. `Host.Lemmas.getD_axesIntsArr`: the integers read from the array are the integers.
+`Host.Lemmas.getD_axesIntsArr`: the integers read from the array are the integers.
 
 `Host.Ops.Lemmas.sumC_eq`, `dotC_eq`, `gemvRowsC_eq`, `gemvNewC_eq`, `gemvC_eq`: an operation of
 `Host/ReduceFast.lean`, for any codes, is the operation of `Ops/ReduceChunk.lean` it copies, through any instance
@@ -20,19 +19,6 @@ compiled operations.
 @[expose] public section
 
 namespace NumLean.KernelLang.Host
-
-/-- **The launch of a member of a family by the C with 64-bit integers is the launch of that kernel**, through any
-instance of `KernelOps`. -/
-theorem Family.Lemmas.run64_eq_run {R Rs : Type} [ROps R]
-    {Rt : {r : NumLean.Tensor.Rank} → NumLean.Tensor.Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] {fam : Nat → Kernel}
-    (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params) (ins : Ins R (fam r).sig.bufs)
-    (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
-    (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) :
-    F.run64 r params ins gdims init h = (fam r).run params ins gdims init h := by
-  unfold Family.run64
-  split
-  · exact Code.Lemmas.run64_eq_run _ params ins gdims init h
-  · exact (Host.Lemmas.semantics_eq _).trans (KernelOps.run_eq (fam r) params ins gdims init h).symm
 
 /-- **The integers read from the array are the integers**: the entry `j` of `Host.axesIntsArr` is
 `Axes.axesInts` at `j`. -/
@@ -63,12 +49,12 @@ variable {q : Rank} {shape : Shape q}
 /-- The compiled launch of the sum is the launch of the kernel, for integers given by any equal function. -/
 theorem Lemmas.sumRun_eq (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (r N : Nat) (f g : Nat → Int) (hfg : f = g)
     (zero1 : R^[1]) :
-    C.sumChunkN4.run64 r ((N : Int), Env.ints f _) (AnyBuf.ofTensor xs, ()) [1] zero1
+    C.sumChunkN4.run r ((N : Int), Env.ints f _) (AnyBuf.ofTensor xs, ()) [1] zero1
         (Reduce.Lemmas.sumChunkN_independent 4 _ _ _ _ 1 1)
       = (sumChunkN4 r).run ((N : Int), Env.ints g _) (AnyBuf.ofTensor xs, ()) [1] zero1
         (Reduce.Lemmas.sumChunkN_independent 4 _ _ _ _ 1 1) := by
   subst hfg
-  exact Family.Lemmas.run64_eq_run _ _ _ _ _ _ _
+  exact Family.Lemmas.run_eq_run _ _ _ _ _ _ _
 
 /-- The compiled `sumC` is `Ops.sumC`. -/
 theorem Lemmas.sumC_eq (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (zero1 : R^[1]) :
@@ -79,12 +65,12 @@ theorem Lemmas.sumC_eq (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout 
 function. -/
 theorem Lemmas.dotRun_eq (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (ys : R^[m]) (r N : Nat) (f g : Nat → Int)
     (hfg : f = g) (zero1 : R^[1]) :
-    C.dotChunkN4.run64 r ((N : Int), Env.ints f _) (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [1] zero1
+    C.dotChunkN4.run r ((N : Int), Env.ints f _) (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [1] zero1
         (Reduce.Lemmas.dotChunkN_independent 4 _ _ _ _ _ 1 1)
       = (dotChunkN4 r).run ((N : Int), Env.ints g _) (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [1] zero1
         (Reduce.Lemmas.dotChunkN_independent 4 _ _ _ _ _ 1 1) := by
   subst hfg
-  exact Family.Lemmas.run64_eq_run _ _ _ _ _ _ _
+  exact Family.Lemmas.run_eq_run _ _ _ _ _ _ _
 
 /-- The compiled `dotC` is `Ops.dotC`. -/
 theorem Lemmas.dotC_eq (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
@@ -99,12 +85,12 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 /-- The compiled launch of the rows is the launch of the kernel, for integers given by any equal function. -/
 theorem Lemmas.gemvRun_eq (C : ChunkCodes R) {an xn : Nat} (A : R^[an]) (gx : R^[xn]) (r K G : Nat)
     (f g : Nat → Int) (hfg : f = g) (zero : R^[G]) :
-    C.gemvChunkN4.run64 r ((K : Int), Env.ints f _) (AnyBuf.ofTensor A, (AnyBuf.ofTensor gx, ())) [G] zero
+    C.gemvChunkN4.run r ((K : Int), Env.ints f _) (AnyBuf.ofTensor A, (AnyBuf.ofTensor gx, ())) [G] zero
         (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ G G)
       = (gemvChunkN4 r).run ((K : Int), Env.ints g _) (AnyBuf.ofTensor A, (AnyBuf.ofTensor gx, ())) [G] zero
         (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ G G) := by
   subst hfg
-  exact Family.Lemmas.run64_eq_run _ _ _ _ _ _ _
+  exact Family.Lemmas.run_eq_run _ _ _ _ _ _ _
 
 /-- The compiled `gemvRowsC` is `Ops.gemvRowsC`. -/
 theorem Lemmas.gemvRowsC_eq (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (A : R^[an])

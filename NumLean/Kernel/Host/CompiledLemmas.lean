@@ -100,10 +100,10 @@ theorem Lemmas.test_plain (c : Compiled R) (params : Env R c.k.sig.params) (ins 
 /-- **A launch of a compiled kernel on operands given as code is the reference.** -/
 theorem Lemmas.runBy_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) (o inp : Nat) {m : Nat} (init : Tensor R (Fin m)) (t : Verdict)
-    (ht : t = c.test params ins gdims o m) (w64 : Bool) (run : Verdict → Rs → Rs)
+    (ht : t = c.test params ins gdims o m) (run : Verdict → Rs → Rs)
     (hrun : ∀ v, run v = fun out => c.callOf v out m o inp v.flag params ins gdims)
     (slow : Unit → Tensor R (Fin m)) (hslow : slow () = c.slowAt params ins gdims o init) :
-    c.runBy params ins gdims o inp init t ht w64 run hrun slow hslow = c.k.evalTensorAt params ins gdims o init := by
+    c.runBy params ins gdims o inp init t ht run hrun slow hslow = c.k.evalTensorAt params ins gdims o init := by
   unfold runBy
   split
   · rw [hslow]

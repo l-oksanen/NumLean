@@ -28,11 +28,11 @@ computed once per call and the integers of the launch are read from an array. `L
 with which the operations of `Ops/` are written, are functions that normalise the axes and build a list at every
 call, and a launch calls them once per integer.
 
-**The launches run the C with 64-bit integers** (`Host.Family.run64`, over `Host.Code.run64` of
-`Host/GemmFast.lean`), also when the integers of the launch fit 32 bits. From the text with 64-bit integers the C
-compiler makes the `16` loads of a block of consecutive entries vector loads; in the text with 32-bit integers
-the index arithmetic wraps at 32 bits, which hides that the entries are consecutive, and the loads stay scalar
-(measured: the sum of `10^5` entries of `Float32` in 25 us against 2.5 us).
+**The launches run the C with 64-bit integers** also when the integers of the launch fit 32 bits
+(`Host.Compiled.runAt`, `Verdict.to64`): from that text the C compiler makes the `16` loads of a block of
+consecutive entries vector loads; in the text with 32-bit integers the index arithmetic wraps at 32 bits, which
+hides that the entries are consecutive, and the loads stay scalar (measured: the sum of `10^5` entries of `Float32`
+in 25 us against 2.5 us).
 
 Each is equal to the operation it copies, through any instance of `KernelOps R`
 (`Host.Ops.Lemmas.sumC_eq`, … in `Host/ReduceFastLemmas.lean`), so every theorem about the operation holds for it.
@@ -69,18 +69,6 @@ def chunkCodes64 : ChunkCodes Float64 where
   dotChunkN4 := dotChunkN4.host64
   gemvChunkN4 := gemvChunkN4.host64
 
-/-- **The launch of the member `r` of a family, by the C with 64-bit integers**: `Kernel.run (fam r)`
-(`Family.Lemmas.run64_eq_run`). The compiled code of the member if the table has it (`Host.Code.run64`), the
-semantics otherwise. -/
-@[inline] def Family.run64 {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {fam : Nat → Kernel} (F : Family fam R) (r : Nat)
-    (params : Env R (fam r).sig.params) (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) {m : Nat}
-    (init : Tensor R (Fin m)) (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) :
-    Tensor R (Fin m) :=
-  match F r with
-  | some c => c.run64 params ins gdims init h
-  | none => Family.slow fam r params ins gdims init
-
 /-- **The integers of `Axes.axesInts`, as an array**: `Axes.axesInts dims tail j` is the entry `j` of it, and `0`
 beyond (`Host.Lemmas.getD_axesIntsArr`). A launch reads its integers from the array, which is built once; a call
 of `Axes.axesInts` builds its list again, and a launch calls it once per integer. -/
@@ -101,14 +89,14 @@ variable {q : Rank} {shape : Shape q}
 def sumCA (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (N : Nat) (off : Int) (ax : List (Nat × List Int))
     (zero1 : R^[1]) : R^[1] :=
   let a := axesIntsArr (ax.map (·.1)) (off :: Axes.strides ax 0)
-  C.sumChunkN4.run64 (ax.map (·.1)).length ((N : Int), Env.ints (fun j => a.getD j 0) _)
+  C.sumChunkN4.run (ax.map (·.1)).length ((N : Int), Env.ints (fun j => a.getD j 0) _)
     (AnyBuf.ofTensor xs, ()) [1] zero1 (Reduce.Lemmas.sumChunkN_independent 4 _ _ _ _ 1 1)
 
 /-- The launch of `dotC` on the normalised axes `ax` of the two layouts (`Ops.dotAxes`), computed once. -/
 def dotCA (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (ys : R^[m]) (N : Nat) (offx offy : Int)
     (ax : List (Nat × List Int)) (zero1 : R^[1]) : R^[1] :=
   let a := axesIntsArr (ax.map (·.1)) (offx :: Axes.strides ax 0 ++ offy :: Axes.strides ax 1)
-  C.dotChunkN4.run64 (ax.map (·.1)).length ((N : Int), Env.ints (fun j => a.getD j 0) _)
+  C.dotChunkN4.run (ax.map (·.1)).length ((N : Int), Env.ints (fun j => a.getD j 0) _)
     (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [1] zero1 (Reduce.Lemmas.dotChunkN_independent 4 _ _ _ _ _ 1 1)
 
 /-- `Ops.sumC` with the compiled launch: **the sum of the entries of a layout of any shape, in the order of the
@@ -131,7 +119,7 @@ matrix (`Layout.axes1`), computed once. -/
 def gemvRowsCA (C : ChunkCodes R) {an : Nat} (A : R^[an]) (K : Nat) (off : Int) (ax : List (Nat × List Int))
     (gx : R^[cols.numel]) (zero : R^[rows.numel]) : R^[rows.numel] :=
   let a := axesIntsArr (ax.map (·.1)) (off :: Axes.strides ax 0)
-  C.gemvChunkN4.run64 (ax.map (·.1)).length ((K : Int), Env.ints (fun j => a.getD j 0) _)
+  C.gemvChunkN4.run (ax.map (·.1)).length ((K : Int), Env.ints (fun j => a.getD j 0) _)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor gx, ())) [rows.numel] zero
     (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ rows.numel rows.numel)
 

@@ -44,8 +44,8 @@ costs one launch of `cgatherN` more.
 **The matrix product runs by strips of a row** (`cgemmStrip`, `Complex/Lib/Strip.lean`) when the product has
 at least the columns of a strip of `L.strips` (`Host.CxStrip`: one width of strip with its compiled kernels;
 `Host.pickStrip`): `tn` sums side by side, each the fold of `cgemmK` in its order, so the same bits several times
-faster. The strips are launched by the C with 64-bit integers (`Host.Code.run64`, `Host/GemmFast.lean`: from that
-text the C compiler loads the consecutive entries of a row of `B` as vectors). A product with fewer columns runs
+faster. The strips are launched by the C with 64-bit integers, as every launch (`Host.Compiled.runAt`: from
+that text the C compiler loads the consecutive entries of a row of `B` as vectors). A product with fewer columns runs
 `cgemmK`, entry by entry. The matrix-vector product runs by strips of rows in the same way (`cgemvStrip`,
 `Host.CxVStrip`, `Host.pickVStrip`, `L.vstrips`): `tm` rows side by side, each the fold of `cgemvK`.
 
@@ -174,11 +174,11 @@ The same tensor as `Cx.gather` (`Host.Cx.Lemmas.rowMajor_eq`). -/
     Tensor (SmallTensor R h(2)) (Fin N) :=
   couterK.runArrHost L.couterK ((J : Int), (alpha, ())) (AnyBuf.ofTensorArr u, (AnyBuf.ofTensorArr v, ())) (Fin N)
 
-/-- `Cx.strips` with the compiled launch, by the C with 64-bit integers: the scalars of the strips of the batched
+/-- `Cx.strips` with the compiled launch: the scalars of the strips of the batched
 product of two row-major operands. -/
 @[specialize] def Cx.stripsH (S : CxStrip R) (conjA conjB : Bool) (Rn I J K : Nat) (A B : AnyBuf R (.vec 2)) :
     Tensor R (Fin (axesSize [Rn, (J + S.tn - 1) / S.tn] * (S.tn * 2))) :=
-  (S.strip conjA conjB).run64 ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) [Rn, (J + S.tn - 1) / S.tn]
+  (S.strip conjA conjB).run ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) [Rn, (J + S.tn - 1) / S.tn]
     (Tensor.ofFn fun _ => 0)
     (ElemKernel.Lemmas.independent_toKernel (cgemmStrip conjA conjB S.tn) _ _ _ _)
 
@@ -189,11 +189,11 @@ operands, by strips**, over the `Rn = nb * I` rows and the `J` columns. -/
   (cuntile S.tn).runArrHost S.untile ((((J + S.tn - 1) / S.tn : Nat) : Int), (alpha, ()))
     (AnyBuf.ofTensor (Cx.stripsH S conjA conjB Rn I J K A B), ()) (Fin Rn × Fin J)
 
-/-- `Cx.vstrips` with the compiled launch, by the C with 64-bit integers: the scalars of the strips of the
+/-- `Cx.vstrips` with the compiled launch: the scalars of the strips of the
 matrix-vector product. -/
 @[specialize] def Cx.vstripsH (S : CxVStrip R) (conjA : Bool) (I K : Nat) (A x : AnyBuf R (.vec 2)) :
     Tensor R (Fin (axesSize [(I + S.tm - 1) / S.tm] * (S.tm * 2))) :=
-  (S.strip conjA).run64 ((I : Int), ((K : Int), ())) (A, (x, ())) [(I + S.tm - 1) / S.tm]
+  (S.strip conjA).run ((I : Int), ((K : Int), ())) (A, (x, ())) [(I + S.tm - 1) / S.tm]
     (Tensor.ofFn fun _ => 0) (ElemKernel.Lemmas.independent_toKernel (cgemvStrip conjA S.tm) _ _ _ _)
 
 /-- `Cx.vstripped` with the compiled launches: **`alpha` times the complex matrix-vector product of a row-major
