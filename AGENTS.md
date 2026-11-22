@@ -92,6 +92,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Interface/Spec/TensorType.lean`: `Vector` specifications of the data movement
 - `Kernel/`: Kernel: expressions and programs that a backend runs as one kernel
   - `Kernel/Codegen.lean`: Codegen: a kernel as C text
+  - `Kernel/Compile.lean`: The `compile_ofFn` tactic
   - `Kernel/Complex.lean`: Complex: complex scalars as `real[2]` in kernels
   - `Kernel/Host.lean`: Host: kernels compiled to C on the host
   - `Kernel/IR.lean`: IR: the kernel language and its semantics
@@ -99,6 +100,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Kernel/Machine.lean`: Machine: a kernel on machine integers
   - `Kernel/MapExpr.lean`: Map expressions: the tree of an element-wise map
   - `Kernel/Notation.lean`: Notation: `kernel%` and `kernel_fn`
+  - `Kernel/OfFn.lean`: `Tensor.ofFnK`: `Tensor.ofFn` as one kernel launch
   - `Kernel/Ops.lean`: Ops: the operations of NumLean's tensor classes, written with kernels
   - `Kernel/Ring.lean`: Ring: `TensorRingOps` from the kernels
   - `Kernel/Run.lean`: Run: a kernel on tensors
@@ -111,6 +113,8 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Codegen/Print.lean`: The printer: C tree to text, and the entry points of the code generator
     - `Kernel/Codegen/Share.lean`: Sharing of common subexpressions, on the tree
     - `Kernel/Codegen/Sig.lean`: The arguments of a launch
+  - `Kernel/Compile/`: The `compile_ofFn` tactic
+    - `Kernel/Compile/Internal/`: tier 3, 3 files
   - `Kernel/Complex/`: Complex: complex scalars as `real[2]` in kernels
     - `Kernel/Complex/Expr.lean`: Complex arithmetic as expressions on `real[2]`
     - `Kernel/Complex/Fn.lean`: Complex arithmetic as kernel functions on `real[2]`
@@ -210,6 +214,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/ScatterN.lean`: Scattering a row-major tensor through a layout of any rank
     - `Kernel/Lib/ScatterOpN.lean`: Updates of a destination layout from a row-major operand
     - `Kernel/Lib/Slice.lean`: A contiguous part of a tensor: taking it out and putting it in
+    - `Kernel/Lib/Tanh.lean`: The hyperbolic tangent
     - `Kernel/Lib/UInt.lean`: Unsigned integers with modular arithmetic: `u32` and `u64`
     - `Kernel/Lib/Update.lean`: Updates in place through strided layouts
     - `Kernel/Lib/UpdateN.lean`: Updates in place through layouts of any rank
@@ -384,26 +389,25 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `SmallTensor/Module.lean`: The module structure of `SmallTensor`
   - `SmallTensor/Notation.lean`: `⊞` builder notation for `SmallTensor`
   - `SmallTensor/Operations.lean`: Componentwise operations on small tensors
+  - `SmallTensor/Ragged.lean`: Block products of ragged tensors of small matrices
   - `SmallTensor/Scalars.lean`: The scalars of `SmallTensor`
-  - `SmallTensor/Internal/`: tier 3, 8 files
+  - `SmallTensor/Internal/`: tier 3, 14 files
+    - `SmallTensor/Internal/Ragged/`: tier 3, 6 files
     - `SmallTensor/Internal/Scalars/`: tier 3, 2 files
 - `Sparse/`: Sparse: sparse vectors, tensors and matrices
   - `Sparse/Compressed.lean`: The compressed layout read as sparse vectors
   - `Sparse/CooTensor.lean`: `CooTensor X I`: a list of entries (index, value), duplicates allowed
-  - `Sparse/CscMatrix.lean`: `CscMatrix X I J`: a matrix in compressed sparse column layout
-  - `Sparse/CsrMatrix.lean`: `CsrMatrix X I J`: a matrix in compressed sparse row layout
   - `Sparse/LinAlg.lean`: Products of sparse matrices
   - `Sparse/Operations.lean`: Operations on sparse matrices
+  - `Sparse/SparseMatrix.lean`: `SparseMatrix o X I J`: a matrix in compressed sparse layout, by rows or by columns
   - `Sparse/SparseVector.lean`: `SparseVector X I`: a vector with stored entries at some of its positions
   - `Sparse/Bridge/`: tier 2, 2 files
-  - `Sparse/Internal/`: tier 3, 60 files
-    - `Sparse/Internal/BlockProduct/`: tier 3, 8 files
+  - `Sparse/Internal/`: tier 3, 41 files
+    - `Sparse/Internal/BlockProduct/`: tier 3, 1 file
     - `Sparse/Internal/Compressed/`: tier 3, 6 files
-    - `Sparse/Internal/CooTensor/`: tier 3, 6 files
-    - `Sparse/Internal/CscMatrix/`: tier 3, 1 file
-    - `Sparse/Internal/CsrMatrix/`: tier 3, 1 file
+    - `Sparse/Internal/CooTensor/`: tier 3, 4 files
     - `Sparse/Internal/Diagonal/`: tier 3, 3 files
-    - `Sparse/Internal/Product/`: tier 3, 10 files
+    - `Sparse/Internal/SparseMatrix/`: tier 3, 2 files
     - `Sparse/Internal/SparseVector/`: tier 3, 14 files
     - `Sparse/Internal/Submatrix/`: tier 3, 7 files
     - `Sparse/Internal/Symmetry/`: tier 3, 4 files
@@ -446,11 +450,11 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Tensor/HasFlatRepr.lean`: Tensors as elements of tensors
   - `Tensor/Indirect.lean`: Indirect access: lookup maps, gathers, scatters, ragged tensors, bucketing
   - `Tensor/LinAlg.lean`: Linear algebra on tensors and views
-  - `Tensor/Lookup.lean`: Packed lookup maps
+  - `Tensor/Lookup.lean`: Checked index tables: lookup maps and offsets
   - `Tensor/NDArray.lean`: Tensors of runtime rank and shape
   - `Tensor/Notation.lean`: Notation for tensors
   - `Tensor/Operations.lean`: Operations on tensors
-  - `Tensor/RadixSort.lean`: Radix sort of packed keys
+  - `Tensor/RadixSort.lean`: Radix sort of index arrays
   - `Tensor/View.lean`: Views of tensors
   - `Tensor/Algebra/`: tiers 1 and 2, 11 files
     - `Tensor/Algebra/Equiv.lean`: Entry-coordinate equivalences of tensors
@@ -459,7 +463,15 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Tensor/Algebra/NormedRCLike.lean`: Normed tensors over a Mathlib `RCLike` scalar
     - `Tensor/Algebra/Ops.lean`: Entry-wise tensor operations
     - `Tensor/Algebra/ToRn.lean`: The exact real image `toRn` of a tensor
-  - `Tensor/Internal/`: tier 3, 27 files
-    - `Tensor/Internal/Compressed/`: tier 3, 7 files
-    - `Tensor/Internal/GatherAt/`: tier 3, 3 files
+  - `Tensor/Internal/`: tier 3, 51 files
+    - `Tensor/Internal/Bucket/`: tier 3, 5 files
+    - `Tensor/Internal/Compressed/`: tier 3, 2 files
+    - `Tensor/Internal/Gather/`: tier 3, 4 files
+    - `Tensor/Internal/LookupMap/`: tier 3, 4 files
     - `Tensor/Internal/Notation/`: tier 3, 3 files
+    - `Tensor/Internal/Offsets/`: tier 3, 8 files
+      - `Tensor/Internal/Offsets/Positions/`: tier 3, 3 files
+      - `Tensor/Internal/Offsets/Select/`: tier 3, 3 files
+    - `Tensor/Internal/Ragged/`: tier 3, 9 files
+    - `Tensor/Internal/Runs/`: tier 3, 2 files
+    - `Tensor/Internal/ScatterAdd/`: tier 3, 3 files

@@ -32,7 +32,7 @@ def pairsOf (n seed cnt : Nat) : List (Nat × Float64) :=
 def checkTensor {n : Nat} (x : CooTensor Float64 (Fin n)) (pairs : List (Nat × Float64))
     (dense : Bool) (what : String) : IO Unit := do
   check (x.nnz == pairs.length) s!"{what}: nnz {x.nnz}, expected {pairs.length}"
-  check (x.indices.toList == pairs.map (·.1)) s!"{what}: positions"
+  check (x.indices.table.toList == pairs.map (·.1)) s!"{what}: positions"
   for h : k in [0:x.nnz] do
     if hk : k < x.nnz then
       check (x.values[(⟨k, hk⟩ : Fin x.nnz)].toBits == (pairs[k]!).2.toBits) s!"{what}: value {k}"
@@ -54,7 +54,7 @@ def checkMk (n cnt bound seed : Nat) (hn : 0 < n) (hnb : n ≤ bound) (dense : B
   match CooTensor.mk? (I := Fin n) indices values with
   | none => throw (IO.userError s!"CooTensor test failed: mk? rejects (n = {n}, cnt = {cnt}, bound {bound})")
   | some x =>
-    check (width x.indices == expectedWidth bound) s!"mk? keeps the storage, bound {bound}"
+    check (width x.indices.table == expectedWidth bound) s!"mk? keeps the storage, bound {bound}"
     checkTensor x (pairsOf n seed cnt) dense s!"mk? (n = {n}, cnt = {cnt}, bound {bound})"
   if hlt : n < bound then
     let bad := IndexArray.ofFn (n := 1) bound (fun _ => n) (fun _ => hlt)
@@ -69,25 +69,25 @@ def checkAssemble (n cnt seed : Nat) (hn : 0 < n) (dense : Bool) : IO Unit := do
   let w := expectedWidth n
   let empty : CooTensor Float64 (Fin n) := CooTensor.empty
   checkTensor empty [] dense "empty"
-  check (width empty.indices == w) s!"empty width, n = {n}"
+  check (width empty.indices.table == w) s!"empty width, n = {n}"
   -- push one entry at a time
   let mut x := empty
   for k in [0:cnt] do
     let (i, v) := ent k
     x := x.push i v
   checkTensor x (pairsOf n seed cnt) dense s!"push (n = {n}, cnt = {cnt})"
-  check (width x.indices == w) s!"push width {width x.indices}, n = {n}"
+  check (width x.indices.table == w) s!"push width {width x.indices.table}, n = {n}"
   -- `ofFn`
   let y : CooTensor Float64 (Fin n) := CooTensor.ofFn (n := cnt) fun k => ent k.1
   checkTensor y (pairsOf n seed cnt) dense s!"ofFn (n = {n}, cnt = {cnt})"
-  check (width y.indices == w) s!"ofFn width {width y.indices}, n = {n}"
+  check (width y.indices.table == w) s!"ofFn width {width y.indices.table}, n = {n}"
   -- `append`: two halves, with the duplicates across the seam, the empty tensor on both sides
   let half := cnt / 2
   let a : CooTensor Float64 (Fin n) := CooTensor.ofFn (n := half) fun k => ent k.1
   let b : CooTensor Float64 (Fin n) := CooTensor.ofFn (n := cnt - half) fun k => ent (half + k.1)
   let z := a.append b
   checkTensor z (pairsOf n seed cnt) dense s!"append (n = {n}, cnt = {cnt})"
-  check (width z.indices == w) s!"append width {width z.indices}, n = {n}"
+  check (width z.indices.table == w) s!"append width {width z.indices.table}, n = {n}"
   checkTensor (empty ++ y) (pairsOf n seed cnt) dense "empty ++ y"
   checkTensor (y ++ empty) (pairsOf n seed cnt) dense "y ++ empty"
   -- the entries of `y` twice: every position's sum is added twice, in stored order
@@ -97,7 +97,7 @@ def checkAssemble (n cnt seed : Nat) (hn : 0 < n) (dense : Bool) : IO Unit := do
 /-- The fold of `getElem_toDense` at the position `q`, evaluated directly: the entries stored at `q`
 added in stored order, starting from `0.0`. -/
 def refAt {n : Nat} (x : CooTensor Float64 (Fin n)) (q : Nat) : Float64 :=
-  Fin.foldl x.nnz (fun acc k => if x.indices[k] = q then acc + x.values[k] else acc) 0
+  Fin.foldl x.nnz (fun acc k => if x.indices.table[k] = q then acc + x.values[k] else acc) 0
 
 /-- Many duplicates, unsorted: the positions are pseudo-random in a range smaller than the number of
 entries, stored with the bound `bound`. `toDense` (the kernel) is compared bit for bit with the model
@@ -118,7 +118,7 @@ def checkDup (n cnt range bound seed : Nat) (hr : 0 < range) (hrn : range ≤ n)
     for q in [0:n] do
       if h : q < n then
         check ((d[(⟨q, h⟩ : Fin n)]).toBits == (refAt x q).toBits)
-          s!"dup: toDense[{q}] = {d[(⟨q, h⟩ : Fin n)]}, fold {refAt x q} (width {width x.indices})"
+          s!"dup: toDense[{q}] = {d[(⟨q, h⟩ : Fin n)]}, fold {refAt x q} (width {width x.indices.table})"
 
 /-- `compress` and `toSparseVector` of the tensor of the pseudo-random positions below
 `range` (unsorted, with duplicates), stored with the bound `bound`, against the model: the sorted
@@ -139,8 +139,8 @@ def checkCompress (n cnt range bound seed : Nat) (hr : 0 < range) (hrn : range �
     let kept := (List.range n).filter fun q => pairs.any (·.1 == q)
     let c := CooTensor.compress x
     check (c.nnz == kept.length) s!"{what}: nnz {c.nnz}, expected {kept.length}"
-    check (c.indices.toList == kept) s!"{what}: sorted distinct positions"
-    check (width c.indices == expectedWidth n) s!"{what}: width of the compressed positions"
+    check (c.indices.table.toList == kept) s!"{what}: sorted distinct positions"
+    check (width c.indices.table == expectedWidth n) s!"{what}: width of the compressed positions"
     for h : j in [0:c.nnz] do
       if hj : j < c.nnz then
         check ((c.values[(⟨j, hj⟩ : Fin c.nnz)]).toBits == model[kept[j]!]!.toBits)
@@ -163,7 +163,7 @@ def checkPairs (a b cnt seed : Nat) (ha : 0 < a) (hb : 0 < b) : IO Unit := do
        ⟨p % b, Nat.mod_lt _ hb⟩), value seed k)
   let x : CooTensor Float64 (Fin a × Fin b) := CooTensor.ofFn (n := cnt) fun k => ent k.1
   let pairs := (List.range cnt).map fun k => (entry (a * b) seed (k / 2), value seed k)
-  check (x.indices.toList == pairs.map (·.1)) "pairs: the positions are j + b * i"
+  check (x.indices.table.toList == pairs.map (·.1)) "pairs: the positions are j + b * i"
   let d := CooTensor.toDense x
   let model := denseModel (a * b) pairs
   for i in [0:a] do
@@ -172,7 +172,7 @@ def checkPairs (a b cnt seed : Nat) (ha : 0 < a) (hb : 0 < b) : IO Unit := do
         if hj : j < b then
           check ((d[((⟨i, hi⟩, ⟨j, hj⟩) : Fin a × Fin b)]).toBits == model[j + b * i]!.toBits)
             s!"pairs: toDense[{i}, {j}]"
-          let r := Fin.foldl x.nnz (fun acc k => if x.indices[k] = j + b * i then acc + x.values[k]
+          let r := Fin.foldl x.nnz (fun acc k => if x.indices.table[k] = j + b * i then acc + x.values[k]
             else acc) 0
           check ((d[((⟨i, hi⟩, ⟨j, hj⟩) : Fin a × Fin b)]).toBits == r.toBits)
             s!"pairs: toDense[{i}, {j}] against the fold"

@@ -5,12 +5,12 @@ public import Tests.Storage.IndexArrayRun
 
 @[expose] public section
 
-/-! Run-time tests of the sorting kernel of `compress` (`Tensor.Internal.radixSortAt?`): on the
+/-! Run-time tests of the radix sort (`Tensor.radixSort?`, the kernel `Tensor.Internal.radixSortAt?` of `compress`): on the
 three storages (indices stored for the bounds `2 ^ 31`, `2 ^ 40` and `2 ^ 70`, width checked), in the
 one-pass and the multi-pass regime, on random entries with many duplicates, sorted, reversed and equal
 entries, and `n = 0`, `n = 1`. The result is checked to be a permutation of `0, …, n - 1` along which the
 entries are non-decreasing and equal entries keep their source order, and against the stable sort of
-the model (`List.mergeSort`). The stores come from `IndexArray.unsafeStorage`. -/
+the model (`List.mergeSort`). Keys that are not below the bound are rejected. -/
 
 namespace NumLean.Tests.RadixSort
 
@@ -25,7 +25,7 @@ def store (n storeBound sortBound : Nat) (f : Nat → Nat) (h0 : 0 < sortBound)
 
 /-- The table of a lookup map as a list of `Nat`s. -/
 def tableList {n : Nat} (perm : Tensor.LookupMap n n) : List Nat :=
-  (List.range n).map perm.table.getNat!
+  List.ofFn fun i : Fin n => perm.table[i]
 
 /-- `perm` is a permutation of `0, …, n - 1`. -/
 def isPermutation (n : Nat) (perm : List Nat) : Bool :=
@@ -52,28 +52,31 @@ unsafe def checkSort (n storeBound sortBound : Nat) (f : Nat → Nat) (multi : B
     let what := s!"{what} (n = {n}, stored for {storeBound}, sorted below {sortBound})"
     check (width x == expectedWidth storeBound) s!"{what}: width {width x}"
     check (decide (1 < (sortPlan n sortBound).2) == multi) s!"{what}: {(sortPlan n sortBound).2} passes"
-    match radixSortStorage x.unsafeStorage sortBound with
+    match Tensor.radixSort? sortBound x with
     | none => throw (IO.userError s!"CooTensor sort test failed: {what}: rejected")
     | some perm =>
       let keys := x.toList.toArray
       let p := tableList perm
-      check (perm.table.size == n) s!"{what}: table size {perm.table.size}"
+      check (p.length == n) s!"{what}: table size {p.length}"
       check (isPermutation n p) s!"{what}: not a permutation: {p.take 20}"
       check (isStableSorted keys p) s!"{what}: not a stable sort"
       check (p == modelPermutation keys) s!"{what}: differs from the model"
   else
     throw (IO.userError s!"CooTensor sort test: bad bounds {sortBound}, {storeBound}")
 
-/-- Entries not below the bound passed to the kernel: no panic, and a result, if any, is a
-permutation. -/
+/-- Entries not below the bound passed to the sort: `radixSort?` gives `none` exactly when an entry is not below the
+bound, and a result is a permutation. -/
 unsafe def checkOutOfRange (n storeBound sortBound : Nat) (what : String) : IO Unit := do
   if h : 0 < storeBound then
     let x := IndexArray.ofFn (n := n) storeBound (fun i => entry storeBound 17 i.1)
       (fun i => entry_lt storeBound 17 i.1 h)
-    match radixSortStorage x.unsafeStorage sortBound with
-    | none => pure ()
+    let allBelow := x.toList.all (· < sortBound)
+    check (width x == expectedWidth storeBound) s!"{what}: width {width x}"
+    match Tensor.radixSort? sortBound x with
+    | none => check (!allBelow) s!"{what}: keys below the bound rejected"
     | some perm =>
-      check (isPermutation n (tableList perm)) s!"{what}: out-of-range entries, not a permutation"
+      check allBelow s!"{what}: keys out of range accepted"
+      check (isPermutation n (tableList perm)) s!"{what}: not a permutation"
 
 /-- The entry patterns: random with many duplicates (a pool of `n / 8 + 1` values), random, sorted,
 reversed, all equal. -/

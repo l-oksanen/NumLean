@@ -39,6 +39,9 @@ declared in a file of `Interface/Host/` (named below) as a one-line call to its 
 storage-specific instance wins). They run the strided walks of `Internal/LayoutWalk.lean`
 (`Tensor.walk1`/`walk2`/`walk3`, `layoutCount`, `layoutContiguous`) on the packed payload:
 * `TensorType Ks`: `Host/TensorType.lean`, with the loops in `Internal/StridedTensorType.lean`.
+  `copyGather` is not one of them: it is the gather dispatch `Tensor.Internal.gatherBlocks`
+  (`Tensor/Internal/Gather/Dispatch.lean`), one match on the storage of the `IndexArray` table and a
+  kernel per width, proved equal to its formula (no trusted code).
 * `TensorRingOps Ks K` (`[RingOps K] [Star K]`): `Host/TensorAlgebra.lean`, loops in
   `Internal/StridedTensorAlgebra.lean`. The exact `LawfulTensorRingOps` instance is at `Array` storage only.
 * `TensorScatterAddOps Ks K`: `Host/TensorScatter.lean`; the lawful instance is at `Array` only,

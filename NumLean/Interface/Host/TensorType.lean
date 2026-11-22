@@ -6,8 +6,10 @@ public import NumLean.Interface.Host.Internal.TensorType
 # The generic `TensorType`
 
 The generic `TensorType Ks` for every `ArrayType Ks K`, at `low` priority so that a storage-specific
-instance wins. It runs the strided walks of `Internal/LayoutWalk.lean` on the packed payload; loops
-in `Internal/StridedTensorType.lean`.
+instance wins. `copyGather` is the gather dispatch `Tensor.Internal.gatherBlocks`
+(`Tensor/Internal/Gather/Dispatch.lean`: one match on the storage of the `IndexArray` table, a kernel per
+width, proved, no trusted code); the other operations run the strided walks of `Internal/LayoutWalk.lean`
+on the packed payload, with the loops in `Internal/StridedTensorType.lean`.
 -/
 
 @[expose] public section

@@ -1,19 +1,21 @@
 module
 
-public import NumLean.Tensor.Internal.RadixSortSpec
+public import NumLean.Tensor.Internal.RadixSortDispatch
 
 /-!
-# Radix sort of packed keys
+# Radix sort of index arrays
 
-`Tensor.radixSort? bound keys` is a stable sort permutation of the 64-bit keys `keys` (a `Buffer UInt64`), all below
-`bound`: the `LookupMap keys.size keys.size` that maps a sorted position to a source position, `none` where a size
-does not fit or a pass is rejected. It is an LSD radix sort whose every pass is one call of the stable `bucket?`
-(`Tensor/Indirect.lean`).
+`Tensor.radixSort? bound keys` is the stable sort permutation of the keys `keys` (an `IndexArray n`, of any storage),
+all below `bound`: the `LookupMap n n` that maps a sorted position to a source position, `none` where a key is not
+below `bound` (`Lemmas.radixSort?_eq_none_iff`). It is an LSD radix sort whose every pass is one call of the stable
+`bucket?` (`Tensor/Indirect.lean`) on digit keys wrapped as an `IndexArray` without a copy.
 
 Its meaning is `Tensor.Lemmas.radixSort?_spec` (`Tensor/RadixSortLemmas.lean`): the permutation is a `StableSortOf` the
-keys. The kernel is written once over the entries of an `IndexInteger` store, so that it sorts the three storages of an
-`IndexArray`; it and its proofs are `Tensor.Internal.radixSortAt?` and `Tensor.Internal.radixSortAt?_spec`
-(`Tensor/Internal/RadixSort.lean`, `Tensor/Internal/RadixSortSpec.lean`), which the sparse kernels call directly.
+keys, so it is Mathlib's `Tuple.sort` of them (`Lemmas.get_radixSort?`). The kernel is written once over the entries of
+an `IndexInteger` store, so that it sorts the three storages of an `IndexArray`, and `Tensor.Internal.radixSort`
+(`Tensor/Internal/RadixSortDispatch.lean`) dispatches on the storage once. The kernel and its proofs are
+`Tensor.Internal.radixSortAt?` and `Tensor.Internal.radixSortAt?_spec` (`Tensor/Internal/RadixSort.lean`,
+`Tensor/Internal/RadixSortSpec.lean`), which the sparse kernels call directly on a store.
 -/
 
 @[expose] public section
@@ -21,13 +23,11 @@ keys. The kernel is written once over the entries of an `IndexInteger` store, so
 namespace NumLean
 namespace Tensor
 
-open NumLean.Tensor.Lemmas
-
-/-- A stable sort permutation of 64-bit keys `keys`, all below `bound`: sorted position ↦ source position. One
-`bucket?` pass when `bound` is small next to `keys.size`, an LSD radix sort of `bucket?` passes otherwise. `none`
-where `keys.size` does not fit a `USize` or below `2 ^ 63`, or where a pass is rejected. Never panics. -/
-def radixSort? (bound : Nat) (keys : Buffer UInt64) : Option (LookupMap keys.size keys.size) :=
-  Internal.radixSortAt? (ι := UInt64) keys rfl bound
+/-- The stable sort permutation of the keys `keys`, all below `bound`: sorted position ↦ source position. One
+`bucket?` pass when `bound` is small next to `n`, an LSD radix sort of `bucket?` passes otherwise. `none` exactly
+where a key is not below `bound`. Never panics. -/
+def radixSort? (bound : Nat) {n : Nat} (keys : IndexArray n) : Option (LookupMap n n) :=
+  if h : keys.Bounded bound then some (Internal.radixSort bound keys h) else none
 
 end Tensor
 end NumLean

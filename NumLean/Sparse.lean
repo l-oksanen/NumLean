@@ -6,20 +6,7 @@ public import NumLean.Sparse.Compressed
 public import NumLean.Sparse.CompressedLemmas
 public import NumLean.Sparse.CooTensor
 public import NumLean.Sparse.CooTensorLemmas
-public import NumLean.Sparse.CscMatrix
-public import NumLean.Sparse.CscMatrixLemmas
-public import NumLean.Sparse.CsrMatrix
-public import NumLean.Sparse.CsrMatrixLemmas
 public import NumLean.Sparse.Internal.BlockProduct.Expand
-public import NumLean.Sparse.Internal.BlockProduct.Expand
-public import NumLean.Sparse.Internal.BlockProduct.RowKernels
-public import NumLean.Sparse.Internal.BlockProduct.RowKernelsSpec
-public import NumLean.Sparse.Internal.BlockProduct.RowDispatch
-public import NumLean.Sparse.Internal.BlockProduct.ScatterDispatch
-public import NumLean.Sparse.Internal.BlockProduct.ScatterKernels
-public import NumLean.Sparse.Internal.BlockProduct.ScatterKernelsSpec
-public import NumLean.Sparse.Internal.BlockProduct.FoldLaws
-public import NumLean.Sparse.Internal.BlockProduct.RowKernelsSpec
 public import NumLean.Sparse.Internal.Compressed.Dispatch
 public import NumLean.Sparse.Internal.Compressed.Formula
 public import NumLean.Sparse.Internal.Compressed.Kernels
@@ -28,36 +15,13 @@ public import NumLean.Sparse.Internal.Compressed.Linear
 public import NumLean.Sparse.Internal.Compressed.Segment
 public import NumLean.Sparse.Internal.CooTensor.CompressDispatch
 public import NumLean.Sparse.Internal.CooTensor.CompressFormula
-public import NumLean.Sparse.Internal.CooTensor.Kernels
 public import NumLean.Sparse.Internal.CooTensor.KernelsSpec
-public import NumLean.Sparse.Internal.CooTensor.ToDenseDispatch
 public import NumLean.Sparse.Internal.CooTensor.ToDenseFormula
-public import NumLean.Sparse.Internal.CscMatrix.Dispatch
-public import NumLean.Sparse.Internal.CsrMatrix.Linear
 public import NumLean.Sparse.Internal.Diagonal.Dispatch
 public import NumLean.Sparse.Internal.Diagonal.Kernels
 public import NumLean.Sparse.Internal.Diagonal.KernelsSpec
-public import NumLean.Sparse.Internal.Product.RowKernels
-public import NumLean.Sparse.Internal.Product.RowKernelsSpec
-public import NumLean.Sparse.Internal.Product.MatrixDispatch
-public import NumLean.Sparse.Internal.Product.MatrixKernels
-public import NumLean.Sparse.Internal.Product.MatrixKernelsSpec
-public import NumLean.Sparse.Internal.Product.RowDispatch
-public import NumLean.Sparse.Internal.Product.ScatterDispatch
-public import NumLean.Sparse.Internal.Product.ScatterKernels
-public import NumLean.Sparse.Internal.Product.ScatterKernelsSpec
-public import NumLean.Sparse.Internal.Product.FoldLaws
-public import NumLean.Sparse.Internal.Submatrix.Assembly
-public import NumLean.Sparse.Internal.Submatrix.Dispatch
-public import NumLean.Sparse.Internal.Submatrix.Formula
-public import NumLean.Sparse.Internal.Submatrix.Kernels
-public import NumLean.Sparse.Internal.Submatrix.KernelsSpec
-public import NumLean.Sparse.Internal.Submatrix.Rank
-public import NumLean.Sparse.Internal.Submatrix.Segments
-public import NumLean.Sparse.Internal.Symmetry.Dispatch
-public import NumLean.Sparse.Internal.Symmetry.Kernels
-public import NumLean.Sparse.Internal.Symmetry.KernelsSpec
-public import NumLean.Sparse.Internal.Symmetry.FoldLaws
+public import NumLean.Sparse.Internal.SparseMatrix.Dispatch
+public import NumLean.Sparse.Internal.SparseMatrix.Linear
 public import NumLean.Sparse.Internal.SparseVector.AxpyDispatch
 public import NumLean.Sparse.Internal.SparseVector.Dot
 public import NumLean.Sparse.Internal.SparseVector.Get
@@ -72,10 +36,23 @@ public import NumLean.Sparse.Internal.SparseVector.OfDenseDispatch
 public import NumLean.Sparse.Internal.SparseVector.OfDenseFormula
 public import NumLean.Sparse.Internal.SparseVector.Sorted
 public import NumLean.Sparse.Internal.SparseVector.ToDenseDispatch
+public import NumLean.Sparse.Internal.Submatrix.Assembly
+public import NumLean.Sparse.Internal.Submatrix.Dispatch
+public import NumLean.Sparse.Internal.Submatrix.Formula
+public import NumLean.Sparse.Internal.Submatrix.Kernels
+public import NumLean.Sparse.Internal.Submatrix.KernelsSpec
+public import NumLean.Sparse.Internal.Submatrix.Rank
+public import NumLean.Sparse.Internal.Submatrix.Segments
+public import NumLean.Sparse.Internal.Symmetry.Dispatch
+public import NumLean.Sparse.Internal.Symmetry.FoldLaws
+public import NumLean.Sparse.Internal.Symmetry.Kernels
+public import NumLean.Sparse.Internal.Symmetry.KernelsSpec
 public import NumLean.Sparse.LinAlg
 public import NumLean.Sparse.LinAlgLemmas
 public import NumLean.Sparse.Operations
 public import NumLean.Sparse.OperationsLemmas
+public import NumLean.Sparse.SparseMatrix
+public import NumLean.Sparse.SparseMatrixLemmas
 public import NumLean.Sparse.SparseVector
 public import NumLean.Sparse.SparseVector.Pattern
 public import NumLean.Sparse.SparseVector.PatternLemmas
@@ -91,20 +68,30 @@ specification.
   `SparseVector X I`.
 * `CooTensor.lean`: `CooTensor X I`, a list of entries (index, value), duplicates allowed.
 * `Compressed.lean`: the compressed layout read as sparse vectors (`toLinear`, `ofLinear`, `segment`, `compressByInner`).
-* `CsrMatrix.lean`, `CscMatrix.lean`: matrices in compressed sparse row and column layout.
+* `SparseMatrix.lean`: `SparseMatrix o X I J`, a matrix in compressed sparse layout read by rows (`CsrMatrix`) or by columns
+  (`CscMatrix`), one type with one definition of each operation.
 * `Operations.lean`: operations on sparse matrices: the conversions between CSR and CSC (`transpose`, `toCsc`,
   `toCsr`), the diagonal, the submatrix by selections of rows and columns, and symmetry of a square matrix.
-* `LinAlg.lean`: products of a sparse matrix with a dense tensor, with scalar entries and with small-tensor blocks.
+* `LinAlg.lean`: products of a sparse matrix with a dense tensor, with scalar entries and with small-tensor blocks,
+  each one call of a segmented operation of the layout read as a ragged tensor (`Tensor.Ragged.segmentGatherDot`,
+  `scatterAddScaled` and their row-block and block forms, `Tensor/Indirect.lean`, `SmallTensor/Ragged.lean`).
 * `Bridge/Matrix.lean`, `Bridge/PosDef.lean`: a sparse matrix as a Mathlib matrix.
 
 Each file `X.lean` has its theorems in `XLemmas.lean` (namespace `<Type>.Lemmas`); the API files keep the definition as a
-formula and attach the kernel by `@[csimp]` to its `…Impl`. `Internal/` has a folder for each file or family (`Product/`,
-`BlockProduct/`, `Diagonal/`, `Submatrix/`, `Symmetry/`, `SparseVector/`, `CooTensor/`, `Compressed/`, `CsrMatrix/`,
-`CscMatrix/`), whose files are named by role: `Kernels` (the loops), `KernelsSpec` (what they compute), `Dispatch` (the
-dispatch on the index storage and the equation), `Formula` (the logical definition, if not in tier 1), with the family as a
-prefix where a folder has several (`RowKernels`, `ScatterDispatch`, `MergeFormula`).
+formula and attach the kernel by `@[csimp]` to its `…Impl`, except the products of `LinAlg.lean`, which are calls of
+the segmented operations of `Tensor/` and `SmallTensor/`. `Internal/` has a folder for each file or family
+(`Diagonal/`, `Submatrix/`, `Symmetry/`, `SparseVector/`, `CooTensor/`, `Compressed/`, `SparseMatrix/`, and
+the expansion of the blocks in `BlockProduct/`), whose files are named by role: `Kernels` (the loops),
+`KernelsSpec` (what they compute), `Dispatch` (the dispatch on the index storage and the equation), `Formula` (the
+logical definition, if not in tier 1), `FoldLaws` (folds of the layout as sums), with the family as a prefix where a
+folder has several (`MergeFormula`, `CompressDispatch`).
 
-Shared pieces live in other topics: `Storage/IndexArray.lean` and `Storage/IndexInteger.lean` (the index
-arrays and their entry class), `Tensor/Compressed.lean` (the layout of CSR and CSC), `Tensor/RadixSort.lean`,
-`Tensor/Indirect.lean` (`Tensor.gatherAt`) and `Storage/Scatter.lean` (the scatter of blocks).
+Shared pieces live in other topics: `Storage/IndexArray.lean` and `Storage/IndexInteger.lean` (`IndexArray`, the one index
+storage of the host, and its entry class), `Tensor/Compressed.lean` (the layout of CSR and CSC), `Tensor/RadixSort.lean` (the stable
+sort, whose permutation is a `LookupMap`), `Tensor/Lookup.lean` (the index tables `LookupMap m n` on an `IndexArray`, and
+their composition `LookupMap.comp`, a kernel), the gather through a `LookupMap` (`Tensor.gather`, `Tensor/Indirect.lean`;
+the kernels without a `TensorType` in their signatures call its dispatch `Tensor.Internal.gatherBlocks` or
+`gatherTensor`, `Tensor/Internal/Gather/`) and `Storage/Scatter.lean` (the scatter of blocks). The compression of a
+`CooTensor` reads the sort permutation from the store of its table, at the width of that store
+(`Internal/CooTensor/KernelsSpec.lean`, `compressKernel`).
 -/

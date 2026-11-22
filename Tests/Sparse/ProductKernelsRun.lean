@@ -11,33 +11,34 @@ public import Tests.Tensor.CompressedPatternRun
 /-! Run-time tests of the kernels of the products, bit for bit (`Float64.toBits`, so
 `-0.0`, the infinities and the payloads of NaN are distinguished):
 
-* the row kernel (`Internal/Product/RowKernels.lean`), the compiled code of `CsrMatrix.matVecMul`
-  and `CscMatrix.vecMatMul` (`CompressedLayout.Internal.segmentProduct`), against its formula
-  `CompressedLayout.Internal.segmentProductFormula`, and against a model that adds `v * x[j]` over the
-  stored entries of each segment, in stored order, from `0`. `kernelRuns` runs `segmentProductKernel` on the
+* the segmented reduction with a gathered operand (`Tensor/Internal/Ragged/DotKernels.lean`), the compiled code of
+  `SparseMatrix.matVecMul` by rows and `SparseMatrix.vecMatMul` by columns (`Tensor.Ragged.segmentGatherDot`), against its formula
+  `Tensor.Ragged.Internal.segmentGatherDotFormula`, and against a model that adds `v * x[j]` over the
+  stored entries of each segment, in stored order, from `0`. `kernelRuns` runs `segmentGatherDotKernel` on the
   storages of the layout and checks that it gives `some`, so the products are not the formula against itself;
-* the scatter kernel (`Internal/Product/ScatterKernels.lean`), the compiled code of
-  `CscMatrix.matVecMul` and `CsrMatrix.vecMatMul` (`CompressedLayout.Internal.scatterProduct`), against its
-  formula `CompressedLayout.Internal.scatterProductFormula`, and against a model that adds
+* the scaled scatter-add (`Tensor/Internal/Ragged/ScatterKernels.lean`), the compiled code of
+  `SparseMatrix.vecMatMul` by rows and `SparseMatrix.matVecMul` by columns (`Tensor.Ragged.scatterAddScaled` into a zero tensor), against its
+  formula `Tensor.Ragged.Internal.scatterAddScaledFormula`, and against a model that adds
   `v * y[o]` over the stored entries of each inner index, in increasing stored position, from `0`
   (several segments store the same inner index, so an output entry receives several additions).
-  `scatterKernelRuns` runs `scatterProductKernel` on the storages of the layout and checks that it gives
-  `some`;
+  The kernel has no `none`: the dispatch runs it when `SegmentFit` holds, and `scatterKernelRuns` checks that
+  `SegmentFit` holds;
 
-* the two kernels of the products with a dense matrix (`MatrixKernels.lean`, with `nL` in `{0, 1, 3}`
-  columns), the compiled code of `CsrMatrix.matMul` (row kernel, `rowMatrix`) and `CscMatrix.matMul`
-  (scatter, `scatterMatrix`), against the formulas `rowMatrixFormula` and `scatterMatrixFormula`, and
-  against the models of the matrix-vector products at every column of `B`. `rowMatrixKernelRuns` and
-  `scatterMatrixKernelRuns` run the kernels on the storages of the layout and check that they give `some`.
+* the two kernels of the products with a dense matrix (`Tensor/Internal/Ragged/RowsKernels.lean`, with `nL` in
+  `{0, 1, 3}` columns), the compiled code of `SparseMatrix.matMul` by rows (`Tensor.Ragged.segmentGatherRowsDot`) and
+  by columns (`Tensor.Ragged.scatterAddScaledRows`), against the formulas `segmentGatherRowsDotFormula`
+  and `scatterAddScaledRowsFormula`, and against the models of the matrix-vector products at every column of `B`.
+  `gatherRowsKernelRuns` runs `segmentGatherRowsKernel` on the storages of the layout and checks that it gives
+  `some`, and `scatterRowsKernelRuns` checks `SegmentRowsFit`.
 
 The patterns have empty segments, one full segment, `nnz = 0`, no segment (`nOuter = 0`) and no inner
 index, and pseudo-random segments; the pointers and the indices are in each of the three storages
 independently (`IndexArray.ofFn` at the bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`, checked through
-`unsafeStorage`), and the matrices are built with `CsrMatrix.ofValid` and `CscMatrix.ofValid`. The
+`unsafeStorage`), and the matrices are built with `SparseMatrix.mk?` at `CsrMatrix` and at `CscMatrix`. The
 values and the vectors mix small fractions with `-0.0`, `0.0`, `±inf`, NaN with payloads (quiet and
-signalling) and huge numbers. The kernels must apply (`segmentProductKernel` through `kernelRuns`,
-`scatterKernelRuns`, `rowMatrixKernelRuns` and `scatterMatrixKernelRuns` give `some`) on all of them (on a 64-bit platform), so
-that the comparison is not the formula against itself. -/
+signalling) and huge numbers. The kernels must apply (`kernelRuns`, `scatterKernelRuns`, `gatherRowsKernelRuns` and
+`scatterRowsKernelRuns` hold) on all of them (on a 64-bit platform), so that the comparison is not the formula
+against itself. -/
 
 namespace NumLean.Tests.ProductKernels
 
@@ -93,34 +94,30 @@ def shapes : List (String × Nat × Nat × Bool × Nat) :=
 
 /-- The row kernel on the storages of the pointers and of the indices of `L`, taken as they are
 (`unsafeWithStorage`), with the bound of the indices assumed: it gives `some` where the sizes fit a
-`USize`. The products dispatch to the kernel through `segmentProduct`, which falls back to the formula
-where it gives `none`; this checks that the fall back is not what runs. -/
+`USize`. The products dispatch to the kernel through `Tensor.Ragged.segmentGatherDot`, which falls back to the
+formula where it gives `none`; this checks that the fall back is not what runs. -/
 unsafe def kernelRuns {nOuter nInner : Nat} (L : CompressedLayout Float64 nOuter nInner)
     (x : Tensor Float64 (Fin nInner)) : Bool :=
-  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
-      CompressedLayout.Internal.segmentProductKernel sp hp sx hx lcProof L.values x).isSome
+  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers.table fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices.table fun sx hx =>
+      Tensor.Ragged.Internal.segmentGatherDotKernel sp hp sx hx lcProof L.values x).isSome
 
-/-- The scatter kernel on the storages of the pointers and of the indices of `L`, as `kernelRuns`. -/
-unsafe def scatterKernelRuns {nOuter nInner : Nat} (L : CompressedLayout Float64 nOuter nInner)
-    (y : Tensor Float64 (Fin nOuter)) : Bool :=
-  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
-      CompressedLayout.Internal.scatterProductKernel (nInner := nInner) sp hp sx hx lcProof L.values y).isSome
+/-- The scatter kernel applies to the layout: its size test `SegmentFit` holds, which is what the dispatch of
+`Tensor.Ragged.scatterAddScaled` tests before it runs the kernel (the kernel has no `none`, so that it can update
+its destination in place). -/
+def scatterKernelRuns {nOuter nInner : Nat} (L : CompressedLayout Float64 nOuter nInner) : Bool :=
+  decide (Tensor.Ragged.Internal.SegmentFit nOuter nInner L.pattern.nnz)
 
 /-- The row kernel with a dense matrix on the storages of `L`, as `kernelRuns`. -/
-unsafe def rowMatrixKernelRuns {nOuter nInner : Nat} (nL : Nat)
+unsafe def gatherRowsKernelRuns {nOuter nInner : Nat} (nL : Nat)
     (L : CompressedLayout Float64 nOuter nInner) (B : Tensor Float64 (Fin (nInner * nL))) : Bool :=
-  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
-      CompressedLayout.Internal.rowMatrixKernel sp hp sx hx lcProof L.values B).isSome
+  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers.table fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices.table fun sx hx =>
+      Tensor.Ragged.Internal.segmentGatherRowsKernel sp hp sx hx lcProof L.values B).isSome
 
-/-- The scatter kernel with a dense matrix on the storages of `L`, as `kernelRuns`. -/
-unsafe def scatterMatrixKernelRuns {nOuter nInner : Nat} (nL : Nat)
-    (L : CompressedLayout Float64 nOuter nInner) (B : Tensor Float64 (Fin (nOuter * nL))) : Bool :=
-  (NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.pointers fun sp hp =>
-    NumLean.Tests.UnsafeStorage.unsafeWithStorage L.pattern.indices fun sx hx =>
-      CompressedLayout.Internal.scatterMatrixKernel (nInner := nInner) sp hp sx hx lcProof L.values B).isSome
+/-- The scatter kernel with a dense matrix applies to the layout, as `scatterKernelRuns`: `SegmentRowsFit` holds. -/
+def scatterRowsKernelRuns {nOuter nInner : Nat} (nL : Nat) (L : CompressedLayout Float64 nOuter nInner) : Bool :=
+  decide (Tensor.Ragged.Internal.SegmentRowsFit nOuter nInner nL L.pattern.nnz)
 
 /-- The bits of the entries of a tensor. -/
 def bitsOf {n : Nat} (t : Tensor Float64 (Fin n)) : List UInt64 :=
@@ -151,35 +148,37 @@ unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed 
   let y : Tensor Float64 (Fin nOuter) := Tensor.ofFn fun o => valueAt (seed + 11) o.1
   let wantScatter :=
     (modelScatter ptrs inds nInner (valueAt seed) (valueAt (seed + 11))).map (·.toBits)
-  if h : CompressedPattern.Valid nInner ptr ind then
+  match (SparseMatrix.mk? ptr ind vals : Option (CsrMatrix Float64 (Fin nOuter) (Fin nInner))),
+      (SparseMatrix.mk? ptr ind vals : Option (CscMatrix Float64 (Fin nInner) (Fin nOuter))) with
+  | some A, some B =>
     -- CSR: the segments are the rows, `A *ᵥ x`
-    let A : CsrMatrix Float64 (Fin nOuter) (Fin nInner) := CsrMatrix.ofValid ptr ind vals h
-    check (width A.pointers == expectedWidth pb && width A.indices == expectedWidth ib)
+    check (width A.pointers.table == expectedWidth pb && width A.indices.table == expectedWidth ib)
       s!"CSR widths ({tag})"
     check (kernelRuns A.layout x) s!"CSR kernel applies ({tag})"
     let got := bitsOf (A *ᵥ x)
-    let ref := bitsOf (CompressedLayout.Internal.segmentProductFormula A.layout x)
+    let ref := bitsOf (Tensor.Ragged.Internal.segmentGatherDotFormula A.pointers A.values A.indices x)
     check (got == ref) s!"CSR A *ᵥ x against the formula ({tag}): {got}, {ref}"
     check (got == want) s!"CSR A *ᵥ x against the model ({tag}): {got}, {want}"
     -- CSC: the segments are the columns, `x *ᵥ A`
-    let B : CscMatrix Float64 (Fin nInner) (Fin nOuter) := CscMatrix.ofValid ptr ind vals h
-    check (width B.pointers == expectedWidth pb && width B.indices == expectedWidth ib)
+    check (width B.pointers.table == expectedWidth pb && width B.indices.table == expectedWidth ib)
       s!"CSC widths ({tag})"
     check (kernelRuns B.layout x) s!"CSC kernel applies ({tag})"
     let got := bitsOf (x *ᵥ B)
-    let ref := bitsOf (CompressedLayout.Internal.segmentProductFormula B.layout x)
+    let ref := bitsOf (Tensor.Ragged.Internal.segmentGatherDotFormula B.pointers B.values B.indices x)
     check (got == ref) s!"CSC x *ᵥ A against the formula ({tag}): {got}, {ref}"
     check (got == want) s!"CSC x *ᵥ A against the model ({tag}): {got}, {want}"
     -- the scatter kernel, CSR: `y *ᵥ A`, the rows scattered with the scales `y[o]`
-    check (scatterKernelRuns A.layout y) s!"CSR scatter kernel applies ({tag})"
+    check (scatterKernelRuns A.layout) s!"CSR scatter kernel applies ({tag})"
     let got := bitsOf (y *ᵥ A)
-    let ref := bitsOf (CompressedLayout.Internal.scatterProductFormula A.layout y)
+    let ref := bitsOf (Tensor.Ragged.Internal.scatterAddScaledFormula A.pointers A.values A.indices y
+      (Tensor.replicate 0))
     check (got == ref) s!"CSR y *ᵥ A against the formula ({tag}): {got}, {ref}"
     check (got == wantScatter) s!"CSR y *ᵥ A against the model ({tag}): {got}, {wantScatter}"
     -- the scatter kernel, CSC: `B *ᵥ y`, the columns scattered with the scales `y[o]`
-    check (scatterKernelRuns B.layout y) s!"CSC scatter kernel applies ({tag})"
+    check (scatterKernelRuns B.layout) s!"CSC scatter kernel applies ({tag})"
     let got := bitsOf (B *ᵥ y)
-    let ref := bitsOf (CompressedLayout.Internal.scatterProductFormula B.layout y)
+    let ref := bitsOf (Tensor.Ragged.Internal.scatterAddScaledFormula B.pointers B.values B.indices y
+      (Tensor.replicate 0))
     check (got == ref) s!"CSC B *ᵥ y against the formula ({tag}): {got}, {ref}"
     check (got == wantScatter) s!"CSC B *ᵥ y against the model ({tag}): {got}, {wantScatter}"
     -- the products with a dense matrix, `nL` columns: `A *ᵥ B` of CSR (row kernel) and of CSC (scatter)
@@ -199,19 +198,19 @@ unsafe def checkShape (name : String) (nOuter nInner : Nat) (full : Bool) (seed 
       let wantScatterB := (List.range nInner).flatMap fun n =>
         (List.range nL).map fun l => ((scatters[l]!)[n]!).toBits
       let BinFlat : Tensor Float64 (Fin (nInner * nL)) := Bin.reindex rfl
-      check (rowMatrixKernelRuns nL A.layout BinFlat) s!"CSR matrix kernel applies ({tagL})"
+      check (gatherRowsKernelRuns nL A.layout BinFlat) s!"CSR matrix kernel applies ({tagL})"
       let got := bitsOf2 (A *ᵥ Bin)
-      let ref := bitsOf (CompressedLayout.Internal.rowMatrixFormula A.layout BinFlat)
+      let ref := bitsOf (Tensor.Ragged.Internal.segmentGatherRowsDotFormula A.pointers A.values A.indices BinFlat)
       check (got == ref) s!"CSR A *ᵥ B against the formula ({tagL}): {got}, {ref}"
       check (got == wantRow) s!"CSR A *ᵥ B against the model ({tagL}): {got}, {wantRow}"
       let BoutFlat : Tensor Float64 (Fin (nOuter * nL)) := Bout.reindex rfl
-      check (scatterMatrixKernelRuns nL B.layout BoutFlat) s!"CSC matrix kernel applies ({tagL})"
+      check (scatterRowsKernelRuns nL B.layout) s!"CSC matrix kernel applies ({tagL})"
       let got := bitsOf2 (B *ᵥ Bout)
-      let ref := bitsOf (CompressedLayout.Internal.scatterMatrixFormula B.layout BoutFlat)
+      let ref := bitsOf (Tensor.Ragged.Internal.scatterAddScaledRowsFormula B.pointers B.values B.indices BoutFlat
+        (Tensor.replicate 0))
       check (got == ref) s!"CSC A *ᵥ B against the formula ({tagL}): {got}, {ref}"
       check (got == wantScatterB) s!"CSC A *ᵥ B against the model ({tagL}): {got}, {wantScatterB}"
-  else
-    throw (IO.userError s!"ProductKernels test failed: invalid pattern ({tag})")
+  | _, _ => throw (IO.userError s!"ProductKernels test failed: invalid pattern ({tag})")
 
 unsafe def run : IO Unit := do
   for (name, nOuter, nInner, full, seed) in shapes do

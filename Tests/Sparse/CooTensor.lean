@@ -15,7 +15,7 @@ def positions : IndexArray 3 :=
 
 theorem positions_bounded : positions.Bounded 5 := IndexArray.Lemmas.bounded_ofFn _ _ _
 
-def x : CooTensor Float64 (Fin 5) := ⟨3, positions, positions_bounded, Tensor.ofFn fun _ => 1.5⟩
+def x : CooTensor Float64 (Fin 5) := ⟨3, ⟨positions, positions_bounded⟩, Tensor.ofFn fun _ => 1.5⟩
 
 example : CooTensor.mk? (I := Fin 5) positions (Tensor.ofFn fun _ : Fin 3 => (1.5 : Float64)) =
     some x := CooTensor.Lemmas.mk?_eq_some _ _ positions_bounded
@@ -26,11 +26,11 @@ example : x.nnz = 3 := rfl
 example (a : Fin 3) (b : Fin 4) : (toFin (a, b)).1 = b.1 + 4 * a.1 := by simp [toFin]
 
 example (i : Fin 5) : (CooTensor.toDense x)[i] = Fin.foldl x.nnz
-    (fun acc k => if x.indices[k] = (toFin i).1 then acc + x.values[k] else acc) 0 :=
+    (fun acc k => if x.indices.table[k] = (toFin i).1 then acc + x.values[k] else acc) 0 :=
   CooTensor.Lemmas.getElem_toDense x i
 
 example (i : Fin 5) (v : Float64) :
-    (x.push i v).indices[Fin.cast (CooTensor.Lemmas.nnz_push x i v).symm (Fin.last x.nnz)] = i.1 :=
+    (x.push i v).indices.table[Fin.cast (CooTensor.Lemmas.nnz_push x i v).symm (Fin.last x.nnz)] = i.1 :=
   CooTensor.Lemmas.getElem_indices_push_last x i v
 
 example (i : Fin 3 × Fin 4) (v : Float64) :
@@ -54,7 +54,7 @@ example (f : Fin 4 → Fin 5 × Float64) (i : Fin 5) :
       Fin.foldl 4 (fun acc k => if toFin (f k).1 = toFin i then acc + (f k).2 else acc) 0 :=
   CooTensor.Lemmas.getElem_toDense_ofFn f i
 
-example (i : Fin 5) (h : ∀ k : Fin x.nnz, x.indices[k] ≠ (toFin i).1) :
+example (i : Fin 5) (h : ∀ k : Fin x.nnz, x.indices.table[k] ≠ (toFin i).1) :
     (CooTensor.toDense x)[i] = 0 :=
   CooTensor.Lemmas.getElem_toDense_of_forall_ne x i h
 
@@ -73,17 +73,16 @@ example (y z : CooTensor ℝ (Fin 3 × Fin 4)) :
   CooTensor.Lemmas.toDense_append y z
 
 -- `compress` and `toSparseVector`: exact facts at `Float64`
-example : (CooTensor.compress x).indices.Sorted 0 (CooTensor.compress x).nnz :=
+example : (CooTensor.compress x).indices.table.Sorted 0 (CooTensor.compress x).nnz :=
   CooTensor.Lemmas.sorted_compress x
 
 example (j : Fin (CooTensor.compress x).nnz) :
     (CooTensor.compress x).values[j] =
-      (CooTensor.toDense x)[(fromFin ⟨(CooTensor.compress x).indices[j],
-        (CooTensor.compress x).bounded j⟩ : Fin 5)] :=
+      (CooTensor.toDense x)[(fromFin ((CooTensor.compress x).indices.get j) : Fin 5)] :=
   CooTensor.Lemmas.getElem_values_compress x j
 
-example (p : Nat) : (∃ j : Fin (CooTensor.compress x).nnz, (CooTensor.compress x).indices[j] = p) ↔
-    ∃ k : Fin x.nnz, x.indices[k] = p :=
+example (p : Nat) : (∃ j : Fin (CooTensor.compress x).nnz, (CooTensor.compress x).indices.table[j] = p) ↔
+    ∃ k : Fin x.nnz, x.indices.table[k] = p :=
   CooTensor.Lemmas.exists_indices_compress_iff x p
 
 example (i : Fin 5) : (CooTensor.toSparseVector x)[i] = (CooTensor.toDense x)[i] :=
@@ -108,7 +107,7 @@ example : @CooTensor.toSparseVector = @CooTensor.toSparseVectorImpl :=
   CooTensor.Lemmas.toSparseVector_eq_toSparseVectorImpl
 
 example : (CooTensor.toSparseVector x).pattern =
-    SparseVector.Pattern.filter 5 fun k => decide (∃ j : Fin x.nnz, x.indices[j] = k.1) := by
+    SparseVector.Pattern.filter 5 fun k => decide (∃ j : Fin x.nnz, x.indices.table[j] = k.1) := by
   unfold CooTensor.toSparseVector; rfl
 
 -- `transpose` exchanges the index components, exactly for every `X`

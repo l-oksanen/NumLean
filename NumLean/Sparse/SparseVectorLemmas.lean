@@ -16,7 +16,7 @@ The theorems about `Sparse/SparseVector.lean`, in the namespace `SparseVector.Le
   `findSorted_eq_some_iff`, `ext_of_toDense`.
 * `ofDense`: `toDense_ofDense` (it stores `x` when `==` is lawful), `nnz_ofDense`. `mk?_eq_some`, `mk?_eq_none`.
 * The instances: `toDense_zero`, `toDense_smul`, `toDense_neg`, `toDense_add` (and `getElem_add_of_mem`, `pattern_add`,
-  `add_def`), `toDense_addSamePattern`, `addSamePattern_eq_add`; `axpy_eq`; `dot_eq_dot_toDense`.
+  `add_def`), `pattern_smul`, `pattern_neg`, `pattern_addSamePattern` (the pattern is kept), `toDense_addSamePattern`, `addSamePattern_eq_add`; `axpy_eq`; `dot_eq_dot_toDense`.
 -/
 
 @[expose] public section
@@ -37,15 +37,15 @@ theorem getElem_eq_get (x : SparseVector X I) (i : I) : x[i] = x.get i := rfl
   unfold toDense
   exact Tensor.Lemmas.getElem_ofFn _ i
 
-/-- The entry of the dense vector at the position `indices[k]` is `values[k]`. -/
+/-- The entry of the dense vector at the position `x.indices.get k` is `values[k]`. -/
 theorem getElem_toDense_index (x : SparseVector X I) (k : Fin x.nnz) :
-    (toDense x)[(fromFin ⟨x.indices[k], x.pattern.bounded k⟩ : I)] = x.values[k] := by
-  rw [getElem_toDense, getElem_eq_get, get, IndexType.toFin_fromFin,
+    (toDense x)[(fromFin (x.indices.get k) : I)] = x.values[k] := by
+  rw [getElem_toDense, getElem_eq_get, get, IndexType.toFin_fromFin, Tensor.Lemmas.LookupMap.get_val,
     IndexArray.Lemmas.findSorted_getElem x.pattern.sorted k (Nat.zero_le _) k.2]
 
 /-- A position that is no stored position holds `0`. -/
 theorem getElem_toDense_of_forall_ne (x : SparseVector X I) (i : I)
-    (h : ∀ k : Fin x.nnz, x.indices[k] ≠ (toFin i).1) : (toDense x)[i] = 0 := by
+    (h : ∀ k : Fin x.nnz, x.indices.table[k] ≠ (toFin i).1) : (toDense x)[i] = 0 := by
   rw [getElem_toDense, getElem_eq_get, get,
     IndexArray.Lemmas.findSorted_eq_none_of_forall_ne x.pattern.sorted _ fun k _ _ => h k]
 
@@ -54,15 +54,15 @@ theorem getElem_toDense_of_not_mem (x : SparseVector X I) (i : I) (h : (toFin i)
     (toDense x)[i] = 0 :=
   getElem_toDense_of_forall_ne x i fun k hk => h ⟨k, hk⟩
 
-/-- The entry at the position `indices[k]` is `values[k]`. -/
+/-- The entry at the position `x.indices.get k` is `values[k]`. -/
 theorem getElem_index (x : SparseVector X I) (k : Fin x.nnz) :
-    x[(fromFin ⟨x.indices[k], x.pattern.bounded k⟩ : I)] = x.values[k] := by
-  rw [getElem_eq_get, get, IndexType.toFin_fromFin,
+    x[(fromFin (x.indices.get k) : I)] = x.values[k] := by
+  rw [getElem_eq_get, get, IndexType.toFin_fromFin, Tensor.Lemmas.LookupMap.get_val,
     IndexArray.Lemmas.findSorted_getElem x.pattern.sorted k (Nat.zero_le _) k.2]
 
 /-- A position that is no stored position holds `0`. -/
 theorem getElem_of_forall_ne (x : SparseVector X I) (i : I)
-    (h : ∀ k : Fin x.nnz, x.indices[k] ≠ (toFin i).1) : x[i] = 0 := by
+    (h : ∀ k : Fin x.nnz, x.indices.table[k] ≠ (toFin i).1) : x[i] = 0 := by
   rw [getElem_eq_get, get,
     IndexArray.Lemmas.findSorted_eq_none_of_forall_ne x.pattern.sorted _ fun k _ _ => h k]
 
@@ -71,9 +71,9 @@ theorem getElem_of_not_mem (x : SparseVector X I) (i : I) (h : (toFin i).1 ∉ x
   getElem_of_forall_ne x i fun k hk => h ⟨k, hk⟩
 
 omit [Zero X] in
-/-- The search finds the position `k` exactly when `indices[k]` is the position `i`. -/
+/-- The search finds the position `k` exactly when `indices.table[k]` is the position `i`. -/
 theorem findSorted_eq_some_iff (x : SparseVector X I) (i : I) (k : Fin x.nnz) :
-    x.indices.findSorted 0 x.nnz (toFin i).1 = some k ↔ x.indices[k] = (toFin i).1 := by
+    x.indices.table.findSorted 0 x.nnz (toFin i).1 = some k ↔ x.indices.table[k] = (toFin i).1 := by
   rw [IndexArray.Lemmas.findSorted_eq_some_iff x.pattern.sorted]
   exact ⟨fun h => h.2.2, fun h => ⟨Nat.zero_le _, k.2, h⟩⟩
 
@@ -91,8 +91,8 @@ theorem toDense_ofDense [BEq X] [LawfulBEq X] (x : Tensor X I) : toDense (ofDens
   let v : SparseVector X I := ⟨p, Tensor.ofFn fun j => x[(fromFin p[j] : I)]⟩
   unfold ofDense
   show toDense v = x
-  exact Internal.eq_of_kept_indices x (toDense v) ((List.finRange nI).filter keep) p.indices
-    (Pattern.val_getElem_filter keep) p.bounded
+  exact Internal.eq_of_kept_indices x (toDense v) ((List.finRange nI).filter keep) p.indices.table
+    (Pattern.val_getElem_filter keep) p.indices.bounded
     (fun k => by simp [keep])
     (fun j => (getElem_toDense_index v j).trans ((Tensor.Lemmas.getElem_ofFn _ j).trans
       (congrArg (fun k => x[(fromFin k : I)]) (Fin.ext (Pattern.val_getElem_filter keep j)))))
@@ -101,13 +101,20 @@ theorem toDense_ofDense [BEq X] [LawfulBEq X] (x : Tensor X I) : toDense (ofDens
 omit [Zero X] in
 theorem mk?_eq_some {k : Nat} (indices : IndexArray k) (values : X^[k])
     (hs : indices.Sorted 0 k) (hb : indices.Bounded nI) :
-    mk? (I := I) indices values = some ⟨⟨k, indices, hs, hb⟩, values⟩ := by
-  simp only [mk?, dite_eq_left (And.intro hs hb)]
+    mk? (I := I) indices values = some ⟨⟨k, ⟨indices, hb⟩, hs⟩, values⟩ := by
+  unfold mk?
+  rw [Tensor.Lemmas.LookupMap.mk?_eq_some indices hb]
+  simp [hs]
 
 omit [Zero X] in
 theorem mk?_eq_none {k : Nat} (indices : IndexArray k) (values : X^[k])
     (h : ¬ (indices.Sorted 0 k ∧ indices.Bounded nI)) : mk? (I := I) indices values = none := by
-  simp only [mk?, dite_eq_right h]
+  unfold mk?
+  by_cases hb : indices.Bounded nI
+  · have hs : ¬ indices.Sorted 0 k := fun hs => h ⟨hs, hb⟩
+    rw [Tensor.Lemmas.LookupMap.mk?_eq_some indices hb]
+    simp [hs]
+  · rw [Tensor.Lemmas.LookupMap.mk?_eq_none indices hb]
 
 /-- `x + y` is `x.add y`. -/
 theorem add_def [Add X] (x y : SparseVector X I) : x + y = x.add y := rfl
@@ -176,7 +183,7 @@ theorem toDense_smul [SMul K X] [HasFlatRepr.LawfulSMul K X Ks] (a : K) (x : Spa
   Tensor.Lemmas.ext fun i => by
     rw [getElem_toDense, Tensor.Lemmas.getElem_smul, getElem_toDense, getElem_eq_get, getElem_eq_get,
       Internal.get_eq_entry, Internal.get_eq_entry]
-    exact Tensor.Internal.entry_map x.values (x.indices.findSorted 0 x.nnz (toFin i).1) _ (a • ·)
+    exact Tensor.Internal.entry_map x.values (x.indices.table.findSorted 0 x.nnz (toFin i).1) _ (a • ·)
       (HasFlatRepr.smul_zero_of_flat a) fun k => Tensor.Lemmas.getElem_smul a x.values k
 
 theorem toDense_neg [Neg X] [HasFlatRepr.LawfulNeg X Ks] (x : SparseVector X I) :
@@ -184,7 +191,7 @@ theorem toDense_neg [Neg X] [HasFlatRepr.LawfulNeg X Ks] (x : SparseVector X I) 
   Tensor.Lemmas.ext fun i => by
     rw [getElem_toDense, Tensor.Lemmas.getElem_neg, getElem_toDense, getElem_eq_get, getElem_eq_get,
       Internal.get_eq_entry, Internal.get_eq_entry]
-    exact Tensor.Internal.entry_map x.values (x.indices.findSorted 0 x.nnz (toFin i).1) _ Neg.neg
+    exact Tensor.Internal.entry_map x.values (x.indices.table.findSorted 0 x.nnz (toFin i).1) _ Neg.neg
       HasFlatRepr.neg_zero_of_flat fun k => Tensor.Lemmas.getElem_neg x.values k
 
 theorem toDense_addSamePattern [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : SparseVector X I)
@@ -195,7 +202,7 @@ theorem toDense_addSamePattern [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : Spars
   refine Tensor.Lemmas.ext fun i => ?_
   rw [getElem_toDense, Tensor.Lemmas.getElem_add, getElem_toDense, getElem_toDense, getElem_eq_get,
     getElem_eq_get, getElem_eq_get, Internal.get_eq_entry, Internal.get_eq_entry, Internal.get_eq_entry]
-  exact Tensor.Internal.entry_add vx (px.indices.findSorted 0 px.nnz (toFin i).1) vy _
+  exact Tensor.Internal.entry_add vx (px.indices.table.findSorted 0 px.nnz (toFin i).1) vy _
     HasFlatRepr.add_zero_of_flat fun k => Tensor.Lemmas.getElem_add _ _ k
 
 theorem toDense_add [Add X] [HasFlatRepr.LawfulAdd X Ks] (x y : SparseVector X I) :
@@ -247,7 +254,7 @@ variable {X : Type} {I : Type v} {Ks : Type} {K : Type} {nX nI : Nat}
 theorem dot_eq_dot_toDense [CommRing K] [StarAddMonoid K] [TensorRingOps Ks K]
     [LawfulTensorRingOps Ks K] [Zero X] [HasFlatRepr.LawfulZero X Ks] (x : SparseVector X I)
     (y : Tensor X I) : x.dot y = (toDense x).dot y :=
-  Internal.dot_gatherAt_eq_dot (star_zero K) x.values x.indices x.pattern.sorted x.pattern.bounded y
+  Internal.dot_gather_eq_dot (star_zero K) x.values x.indices.table x.pattern.sorted x.indices.bounded y
     (toDense x) (getElem_toDense_index x) (getElem_toDense_of_forall_ne x)
 
 end Dot

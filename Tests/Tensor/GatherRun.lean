@@ -7,10 +7,10 @@ public import Tests.Storage.IndexArrayRun
 
 @[expose] public section
 
-/-! Run-time tests of `Tensor.gatherAt`: the three storages of the index array (all three run the local
-gather kernel, `Tensor.Internal.gatherAtKernel`, which must apply: `kernelApplies`), random indices with
-repeats, `Float64` entries and entries with two components (`Float64 × Float64`), against the model
-`xs[idx[k]]`, bit for bit. -/
+/-! Run-time tests of `Tensor.gather` through a `LookupMap`: the three storages of the table (all three run the gather
+kernel, `Tensor.Internal.gatherKernel`, which must apply: `kernelApplies`), random indices with repeats, `Float64`
+entries and entries with two components (`Float64 × Float64`), against the model `xs[idx[k]]`, bit for bit; and
+`LookupMap.comp` on the nine pairs of storages, against the entry-wise composition. -/
 
 namespace NumLean.Tests.Gather
 
@@ -37,42 +37,59 @@ def indices (m n bound seed : Nat) (hn : 0 < n) (hb : n ≤ bound) :
     rw [IndexArray.Lemmas.getElem_ofFn]; exact Nat.mod_lt _ hn⟩
 
 /-- The gather kernel on the store of `idx`, read through `unsafeStorage` (the bound of the entries is not
-visible to the logic there): `some`, that is, the kernel applies and `gatherAt` does not run its formula. -/
+visible to the logic there): `some`, that is, the kernel applies and `gather` does not run its formula. -/
 unsafe def kernelApplies {m n : Nat} (xs : Tensor Float64 (Fin n)) (idx : IndexArray m) : Bool :=
   NumLean.Tests.UnsafeStorage.unsafeWithStorage idx fun s hs =>
-    (Tensor.Internal.gatherAtKernel s hs xs lcProof).isSome
+    (Tensor.Internal.gatherKernel s hs lcProof 1 xs.data xs.size_data lcProof).isSome
 
 unsafe def checkGather (m n bound seed : Nat) (hn : 0 < n) (hb : n ≤ bound) : IO Unit := do
   let ⟨idx, h⟩ := indices m n bound seed hn hb
   let w := width idx
-  check (w == expectedWidth bound) s!"gatherAt index width {w}, bound {bound}"
+  check (w == expectedWidth bound) s!"gather index width {w}, bound {bound}"
+  let map : Tensor.LookupMap m n := ⟨idx, h⟩
   -- `Float64`
   let xs : Tensor Float64 (Fin n) := Tensor.ofFn fun i => value seed i.1
-  let ys := xs.gatherAt idx h
-  check (kernelApplies xs idx) s!"gatherAtKernel applies (m = {m}, n = {n}, width {w})"
+  let ys := xs.gather map
+  check (kernelApplies xs idx) s!"gatherKernel applies (m = {m}, n = {n}, width {w})"
   for k in [0:m] do
     if hk : k < m then
       let want := xs[(⟨idx[(⟨k, hk⟩ : Fin m)], h ⟨k, hk⟩⟩ : Fin n)]
       check ((ys[(⟨k, hk⟩ : Fin m)]).toBits == want.toBits)
-        s!"gatherAt Float64 at {k} (m = {m}, n = {n}, width {w})"
+        s!"gather Float64 at {k} (m = {m}, n = {n}, width {w})"
   -- two components
   let ps : Tensor (Float64 × Float64) (Fin n) := Tensor.ofFn fun i => (value seed i.1, value (seed + 7) i.1)
-  let qs := ps.gatherAt idx h
+  let qs := ps.gather map
   for k in [0:m] do
     if hk : k < m then
       let want := ps[(⟨idx[(⟨k, hk⟩ : Fin m)], h ⟨k, hk⟩⟩ : Fin n)]
       let got := qs[(⟨k, hk⟩ : Fin m)]
       check (got.1.toBits == want.1.toBits && got.2.toBits == want.2.toBits)
-        s!"gatherAt pairs at {k} (m = {m}, n = {n}, width {w})"
+        s!"gather pairs at {k} (m = {m}, n = {n}, width {w})"
 
-/-- `gatherAt?`: `some` with the entries of `gatherAt` when the indices are below `n`, `none` when one is not. -/
+/-- `LookupMap.mk?`: `some` with the entries of the table when they are below `n`, `none` when one is not. -/
 def checkChecked : IO Unit := do
   let xs : Tensor Float64 (Fin 5) := Tensor.ofFn fun i => 10 * i.1.toFloat
-  match xs.gatherAt? (IndexArray.ofArray #[4, 0, 2]) with
-  | some ys =>
-    check (ys[(0 : Fin 3)] == 40 && ys[(1 : Fin 3)] == 0 && ys[(2 : Fin 3)] == 20) "gatherAt? some"
-  | none => throw (IO.userError "IndexArray test failed: gatherAt? returned none")
-  check (xs.gatherAt? (IndexArray.ofArray #[4, 5, 2])).isNone "gatherAt? none"
+  match Tensor.LookupMap.mk? 5 (IndexArray.ofArray #[4, 0, 2] : IndexArray 3) with
+  | some map =>
+    let ys := xs.gather map
+    check (ys[(0 : Fin 3)] == 40 && ys[(1 : Fin 3)] == 0 && ys[(2 : Fin 3)] == 20) "mk? some"
+  | none => throw (IO.userError "IndexArray test failed: mk? returned none")
+  check (Tensor.LookupMap.mk? 5 (IndexArray.ofArray #[4, 5, 2] : IndexArray 3)).isNone "mk? none"
+
+/-- `LookupMap.comp` of an outer table of `m` entries below `k` stored for `outerBound` and an inner table of `l`
+entries below `m` stored for `innerBound`: entry `i` of the composition is the outer entry at the inner entry, and
+the storage of the result is that of the outer table. -/
+def checkComp (l m k outerBound innerBound seed : Nat) (hm : 0 < m) (hk : 0 < k) (hbo : k ≤ outerBound)
+    (hbi : m ≤ innerBound) : IO Unit := do
+  let ⟨outer, ho⟩ := indices m k outerBound seed hk hbo
+  let ⟨inner, hi⟩ := indices l m innerBound (seed + 5) hm hbi
+  let comp := (⟨outer, ho⟩ : Tensor.LookupMap m k).comp ⟨inner, hi⟩
+  let what := s!"comp (l = {l}, m = {m}, k = {k}, outer {outerBound}, inner {innerBound})"
+  check (width comp.table == width outer) s!"{what}: width {width comp.table}"
+  for i in [0:l] do
+    if hl : i < l then
+      let want := outer[(⟨inner[(⟨i, hl⟩ : Fin l)], hi ⟨i, hl⟩⟩ : Fin m)]
+      check (comp.table[(⟨i, hl⟩ : Fin l)] == want) s!"{what}: entry {i}"
 
 unsafe def run : IO Unit := do
   checkChecked
@@ -82,5 +99,19 @@ unsafe def run : IO Unit := do
         if hb : n ≤ bound then
           if hn : 0 < n then checkGather m n bound (m + n) hn hb else throw (IO.userError "n")
         else throw (IO.userError "bound")
+  for l in [0, 1, 300] do
+    for m in [1, 7, 300] do
+      for k in [1, 7, 300] do
+        for outerBound in [2 ^ 31, 2 ^ 40, 2 ^ 70] do
+          for innerBound in [2 ^ 31, 2 ^ 40, 2 ^ 70] do
+            if hm : 0 < m then
+              if hk : 0 < k then
+                if hbo : k ≤ outerBound then
+                  if hbi : m ≤ innerBound then
+                    checkComp l m k outerBound innerBound (l + m + k) hm hk hbo hbi
+                  else throw (IO.userError "bound")
+                else throw (IO.userError "bound")
+              else throw (IO.userError "k")
+            else throw (IO.userError "m")
 
 end NumLean.Tests.Gather

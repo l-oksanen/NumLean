@@ -1,6 +1,7 @@
 module
 
-public import NumLean.Tensor.Internal.Compressed.SearchSegment
+public import NumLean.Tensor.CompressedLemmas
+public import NumLean.Tensor.Internal.Offsets.SearchSegment
 public import NumLean.Tensor.Internal.Compressed.Entry
 public import NumLean.Storage.Internal.IndexArray.Fit
 public import NumLean.Storage.Internal.IndexArray.Raw
@@ -14,7 +15,7 @@ value if `n` is stored in the segment `o`, found by `find`, and `0` otherwise. I
 `IndexType.toUSize` of its indices), and `getUSize_eq` says that it is `L.get o n`:
 
 * `getKernel`, on the stores `sp` of the pointers and `sx` of the indices: the search of the segment on `USize`
-  positions over unboxed entries (`CompressedPattern.Internal.searchSegment`, with the sentinel `nnz`, no
+  positions over unboxed entries (`Tensor.Offsets.Internal.searchSegment`, with the sentinel `nnz`, no
   `Option`), then the value read `Tensor.Internal.entryAt` (`HasFlatRepr.uget` at the offset `r * nX`). It
   neither allocates nor converts a stored word to a `Nat`. The number of stored entries is a `USize` argument
   `nx` (`hnx : nx.toNat = nnz`), formed once by `getUSize` from `nnz` and passed down, so the kernel handles no
@@ -33,18 +34,16 @@ value if `n` is stored in the segment `o`, found by `find`, and `0` otherwise. I
   which does not mention them, nor `getInner`, whose unused parameters the compiler removes (which needs
   `matchStorage` to have no value argument, as its docstring says).
 
-`getFit` decides `GetFit` for the callers, in master's way: the sizes of the stores (the `nOuter + 1` pointers, the
+`getFit` decides `GetFit` for the callers, the sizes of the stores (the `nOuter + 1` pointers, the
 `nnz` indices, the `nnz * nX` scalars of the values) by `fitsWord` (`IndexArray.Internal.fits`, the constant `true`
 at run time), from which the bounds on `nOuter` and `nnz` follow; the inner dimension, the size of no store, by the
 exact test `fitsUSize`, one machine comparison, which depends on the matrix only and so can be hoisted out of a
 loop over the queries. This is the one comparison that remains.
-Where the test fails the caller runs the `Nat` search of `CompressedLayout.get` (`CsrMatrix.Internal.getCold`,
-`CscMatrix.Internal.getCold`).
+Where the test fails the caller runs the `Nat` search of `CompressedLayout.get` (`SparseMatrix.getCold`).
 
 ## Who calls it
 
-`CsrMatrix.getImpl` and `CscMatrix.getImpl` are the run-time bodies of `A[i, j]` (`CsrMatrix.Lemmas.get_eq_getImpl`,
-`CscMatrix.Lemmas.get_eq_getImpl`, both `@[csimp]`). They convert the indices with `IndexType.toUSize` (the segment
+`SparseMatrix.getImpl` is the run-time body of `A[i, j]` for both orientations (`SparseMatrix.Lemmas.get_eq_getImpl`, `@[csimp]`). They convert the indices with `IndexType.toUSize` (the segment
 index `i` and the inner index `j` of a CSR matrix, `j` and `i` of a CSC matrix), pass them to `getUSize` under
 `getFit`, and read every argument without consuming it, so that a loop that indexes the matrix does not count
 references to it. `getCold` is the body of `get` written out as more than one call, so that its specialisation stays
@@ -59,7 +58,7 @@ namespace NumLean
 
 namespace CompressedLayout.Internal
 
-open IndexInteger IndexArray.Internal CompressedPattern.Internal
+open IndexInteger IndexArray.Internal Tensor.Offsets.Internal
 
 universe u
 
@@ -83,7 +82,7 @@ theorem GetFit.pointers_lt {nOuter nInner nnz nX : Nat} (h : GetFit nOuter nInne
 pointers and of the indices (the constant `true` at run time), and `fitsUSize` of the inner dimension (one
 comparison of scalars). -/
 @[inline] def getFit (L : CompressedLayout X nOuter nInner) : Bool :=
-  fitsUSize nInner && fitsWord L.values.data && fits L.pattern.pointers && fits L.pattern.indices
+  fitsUSize nInner && fitsWord L.values.data && fits L.pattern.pointers.table && fits L.pattern.indices.table
 
 omit [Zero X] in
 theorem getFit_spec {L : CompressedLayout X nOuter nInner} (h : getFit L = true) :
@@ -109,19 +108,20 @@ def segmentEntry {ι : Type} [IndexInteger ι] {nnz : Nat} (indices : IndexArray
 
 /-- On the store `sp` of the pointers of `L` (linked by `hlp`), `segmentEntry` is the entry `L.get o v`. -/
 theorem segmentEntry_eq {ι : Type} [IndexInteger ι] (L : CompressedLayout X nOuter nInner) {sp : Store ι}
-    {hp : size sp = nOuter + 1} (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers)
+    {hp : size sp = nOuter + 1} (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table)
     (hnOuter : nOuter + 1 < USize.size) (hnnz : L.pattern.nnz < USize.size) (o : USize)
     (ho : o.toNat < nOuter) (hos : o.toNat + 1 < size sp) (v : USize) (hv : v.toNat < nInner) :
-    segmentEntry L.pattern.indices L.values sp o hos v = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ := by
+    segmentEntry L.pattern.indices.table L.values sp o hos v = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ := by
   have hno : (nOuter.toUSize).toNat = nOuter := USize.toNat_toUSize_of_lt _ (by omega)
   have hoo : o < nOuter.toUSize := USize.lt_iff_toNat_lt.mpr (by rw [hno]; exact ho)
-  have hlo : (toUSize (uget sp o (by omega))).toNat = L.pattern.start ⟨o.toNat, ho⟩ :=
-    toNat_toUSize_uget_pointers L.pattern hlp hnnz o _
+  have hlo : (toUSize (uget sp o (by omega))).toNat = L.pattern.pointers.start ⟨o.toNat, ho⟩ :=
+    toNat_toUSize_uget_table L.pattern.pointers hlp hnnz o _
   have hhi : (min (toUSize (uget sp (o + 1) (Nat.lt_of_le_of_lt (USize.toNat_add_one_le o) hos)))
-      L.pattern.nnz.toUSize).toNat = L.pattern.stop ⟨o.toNat, ho⟩ :=
-    toNat_min_toUSize_uget_pointers L.pattern hlp hno (USize.toNat_toUSize_of_lt _ hnnz) hoo _
+      L.pattern.nnz.toUSize).toNat = L.pattern.pointers.finish ⟨o.toNat, ho⟩ :=
+    toNat_min_toUSize_uget_table L.pattern.pointers hlp hno (USize.toNat_toUSize_of_lt _ hnnz) hoo _
   unfold segmentEntry
-  rw [hlo, hhi, ← find_eq_findSortedFn, CompressedLayout.Lemmas.get_eq_entry]
+  rw [hlo, hhi, ← findSorted_eq_findSortedFn, CompressedLayout.Lemmas.get_eq_entry]
+  rfl
 
 /-- The entry at the segment `o` and the inner index `v`, on the store `sp` of the pointers and the store `sx`
 of the indices, with the stored values `vals`: `searchSegment` (the bisection of the segment on `USize`
@@ -154,12 +154,12 @@ theorem getKernel_eq {ι κ : Type} [IndexInteger ι] [IndexInteger κ] {nnz : N
 /-- On the stores of `L`, the kernel is the entry `L.get o v`. -/
 theorem getKernel_eq_get {ι κ : Type} [IndexInteger ι] [IndexInteger κ] (L : CompressedLayout X nOuter nInner)
     (hfit : GetFit nOuter nInner L.pattern.nnz nX) {sp : Store ι} {hp : size sp = nOuter + 1}
-    {sx : Store κ} {hx : size sx = L.pattern.nnz} (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers)
-    (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices) (nx : USize) (hnx : nx.toNat = L.pattern.nnz)
+    {sx : Store κ} {hx : size sx = L.pattern.nnz} (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table)
+    (hlx : Quot.mk _ (wrap sx hx) = L.pattern.indices.table) (nx : USize) (hnx : nx.toNat = L.pattern.nnz)
     (o : USize) (ho : o.toNat < nOuter)
     (hos : o.toNat + 1 < size sp) (v : USize) (hv : v.toNat < nInner) :
     getKernel sp sx hx L.values nx hnx hfit.2.2.1 o hos v = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ :=
-  (getKernel_eq L.pattern.indices sp hlx (fun i => Nat.lt_trans (L.pattern.bounded i) (Nat.lt_of_lt_of_le hfit.2.2.2 (Nat.div_le_self _ _))) L.values
+  (getKernel_eq L.pattern.indices.table sp hlx (fun i => Nat.lt_trans (L.pattern.indices.bounded i) (Nat.lt_of_lt_of_le hfit.2.2.2 (Nat.div_le_self _ _))) L.values
     nx hnx hfit.2.2.1 o hos v).trans (segmentEntry_eq L hlp hfit.pointers_lt hfit.2.1 o ho hos v hv)
 
 /-- The dispatch on the storage of the indices, on the store `sp` of the pointers (linked by `hlp`): one
@@ -169,15 +169,15 @@ the instance as an object). -/
 @[specialize] def getInner (L : CompressedLayout X nOuter nInner) (hfit : GetFit nOuter nInner L.pattern.nnz nX)
     (nx : USize) (hnx : nx.toNat = L.pattern.nnz) (o : USize) (ho : o.toNat < nOuter) (v : USize)
     (hv : v.toNat < nInner) {ι : Type} [IndexInteger ι]
-    (sp : Store ι) (hp : size sp = nOuter + 1) (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) : X :=
+    (sp : Store ι) (hp : size sp = nOuter + 1) (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table) : X :=
   let vals := L.values
   have hos : o.toNat + 1 < size sp := by rw [hp]; omega
-  matchStorage L.pattern.indices (fun sx hx _ => getKernel sp sx hx vals nx hnx hfit.2.2.1 o hos v)
+  matchStorage L.pattern.indices.table (fun sx hx _ => getKernel sp sx hx vals nx hnx hfit.2.2.1 o hos v)
     (matchStorage_wd fun _ _ hlx => getKernel_eq_get L hfit hlp hlx nx hnx o ho hos v hv)
 
 theorem getInner_eq (L : CompressedLayout X nOuter nInner) (hfit : GetFit nOuter nInner L.pattern.nnz nX)
     (nx : USize) (hnx : nx.toNat = L.pattern.nnz) (o : USize) (ho : o.toNat < nOuter) (v : USize) (hv : v.toNat < nInner) {ι : Type} [IndexInteger ι]
-    (sp : Store ι) (hp : size sp = nOuter + 1) (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers) :
+    (sp : Store ι) (hp : size sp = nOuter + 1) (hlp : Quot.mk _ (wrap sp hp) = L.pattern.pointers.table) :
     getInner L hfit nx hnx o ho v hv sp hp hlp = L.get ⟨o.toNat, ho⟩ ⟨v.toNat, hv⟩ :=
   matchStorage_eq _ _ (matchStorage_wd fun _ _ hlx => getKernel_eq_get L hfit hlp hlx nx hnx o ho _ v hv) _
     fun _ _ hlx => getKernel_eq_get L hfit hlp hlx nx hnx o ho _ v hv
@@ -189,7 +189,7 @@ storage of the indices and the kernel). -/
     (o : USize) (ho : o.toNat < nOuter) (v : USize) (hv : v.toNat < nInner) : X :=
   let nx := L.pattern.nnz.toUSize
   have hnx : nx.toNat = L.pattern.nnz := USize.toNat_toUSize_of_lt _ hfit.2.1
-  matchStorage L.pattern.pointers (fun sp hp hlp => getInner L hfit nx hnx o ho v hv sp hp hlp)
+  matchStorage L.pattern.pointers.table (fun sp hp hlp => getInner L hfit nx hnx o ho v hv sp hp hlp)
     (matchStorage_wd fun sp hp hlp => getInner_eq L hfit nx hnx o ho v hv sp hp hlp)
 
 /-- `getUSize` is the entry `L.get o v`. -/
@@ -205,9 +205,9 @@ namespace CompressedPattern.Internal
 
 /-- The start of the segment `o` as a `USize`, read at the `USize` position `o`: `pointers[o]` by the machine-word
 read `IndexArray.Internal.uentry` (a word read and its `USize` conversion, no `Nat` formed). It is
-`(p.start o).toUSize` (`ustart_eq`). -/
+`(p.pointers.start o).toUSize` (`ustart_eq`). -/
 @[inline] def ustart {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner) (o : USize) (ho : o.toNat < nOuter) : USize :=
-  IndexArray.Internal.uentry p.pointers o (Nat.lt_succ_of_lt ho)
+  IndexArray.Internal.uentry p.pointers.table o (Nat.lt_succ_of_lt ho)
 
 /-- The position `o + 1` of the pointers, in `USize` arithmetic, is a position of the pointers: it is `o.toNat + 1`
 or, where it wraps, `0`. -/
@@ -216,21 +216,21 @@ theorem toNat_add_one_lt {nOuter : Nat} (o : USize) (ho : o.toNat < nOuter) : (o
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (Nat.succ_lt_succ ho)
 
 /-- The end of the segment `o` as a `USize`, read at the `USize` position `o + 1` (a `USize` addition, no `Nat`
-arithmetic): `pointers[o + 1]` by the machine-word read `IndexArray.Internal.uentry`. It is `(p.stop o).toUSize`
+arithmetic): `pointers[o + 1]` by the machine-word read `IndexArray.Internal.uentry`. It is `(p.pointers.finish o).toUSize`
 where `o + 1` does not wrap (`ustop_eq`). -/
 @[inline] def ustop {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner) (o : USize) (ho : o.toNat < nOuter) : USize :=
-  IndexArray.Internal.uentry p.pointers (o + 1) (toNat_add_one_lt o ho)
+  IndexArray.Internal.uentry p.pointers.table (o + 1) (toNat_add_one_lt o ho)
 
 theorem ustart_eq {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner) (o : USize) (ho : o.toNat < nOuter) :
-    ustart p o ho = (p.start ⟨o.toNat, ho⟩).toUSize :=
+    ustart p o ho = (p.pointers.start ⟨o.toNat, ho⟩).toUSize :=
   IndexArray.Internal.uentry_eq_getElem _ _ _
 
 theorem ustop_eq {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner) (o : USize) (ho : o.toNat < nOuter) (hU : o.toNat + 1 < USize.size) :
-    ustop p o ho = (p.stop ⟨o.toNat, ho⟩).toUSize := by
+    ustop p o ho = (p.pointers.finish ⟨o.toNat, ho⟩).toUSize := by
   have e : (o + 1).toNat = o.toNat + 1 := by
     rw [USize.toNat_add, USize.toNat_one, Nat.mod_eq_of_lt hU]
   refine (IndexArray.Internal.uentry_eq_getElem _ _ _).trans ?_
-  show (p.pointers.get ⟨(o + 1).toNat, _⟩).toUSize = (p.pointers.get _).toUSize
+  show (p.pointers.table.get ⟨(o + 1).toNat, _⟩).toUSize = (p.pointers.table.get _).toUSize
   congr 2
   exact Fin.ext e
 

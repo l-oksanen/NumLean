@@ -208,7 +208,17 @@ lean_exe sparseBenchmark where
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]
 
+lean_exe indirectBenchmark where
+  root := `Benchmarks.IndirectBenchmark
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
 lean_exe sparseIndexBench where
   root := `Benchmarks.SparseIndexBench
+  supportInterpreter := true
+  moreLinkLibs := #[libNumLeanNative]
+
+lean_exe ofFnKBench where
+  root := `Benchmarks.OfFnKBench
   supportInterpreter := true
   moreLinkLibs := #[libNumLeanNative]

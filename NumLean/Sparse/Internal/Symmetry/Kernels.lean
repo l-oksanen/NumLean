@@ -2,8 +2,8 @@ module
 
 public import NumLean.Mathlib.Data.UInt
 public import NumLean.Tensor.CompressedLemmas
-public import NumLean.Tensor.Internal.Compressed.SearchSegment
-public import NumLean.Tensor.Internal.Compressed.SegmentLoop
+public import NumLean.Tensor.Internal.Offsets.SearchSegment
+public import NumLean.Tensor.Internal.Offsets.Walk
 
 /-!
 # The mirrored-entry fold: each stored value with the entry across the diagonal
@@ -11,12 +11,12 @@ public import NumLean.Tensor.Internal.Compressed.SegmentLoop
 The symmetry checks of a square compressed layout compare every stored value `A[(o, j)]` with the
 mirrored entry `A[(j, o)]`. The kernel `mirrorFoldKernel` folds a function `f acc v w` over the stored
 entries, segment by segment and in stored order, with `v` the stored value at `(o, j)` and `w` the entry
-at `(j, o)`: one search for `o` in the segment `j` (`CompressedPattern.Internal.searchSegment`), whose
+at `(j, o)`: one search for `o` in the segment `j` (`Tensor.Offsets.Internal.searchSegment`), whose
 answer `r` is the stored position of the mirrored entry, or the sentinel `nnz` for an entry that is not
 stored, which is `0`. No early exit: every stored entry is visited, which a symmetric matrix needs anyway.
 
-The loops are those of the segment walk (`CompressedPattern.Internal.segmentWalk`,
-`Tensor/Internal/Compressed/SegmentLoop.lean`): an outer `USize` loop over the segments with the end of each
+The loops are those of the segment walk (`Tensor.Offsets.Internal.segmentWalk`,
+`Tensor/Internal/Offsets/Walk.lean`): an outer `USize` loop over the segments with the end of each
 segment clamped to `nnz`, and an inner `USize` loop over the stored positions of the segment, whose step is
 `mirrorFoldStep`. The kernel is generic over the storages of the pointers and of the indices and returns
 `none` where `n + 1` or `nnz` does not fit a `USize`. Its specification is `Internal/Symmetry/KernelsSpec.lean`: the result is
@@ -25,8 +25,8 @@ segment clamped to `nnz`, and an inner `USize` loop over the stored positions of
 ## The reads
 
 The values are read at `k < stop ≤ nnz` and at `r < nnz`; the pointers at `j` and `j + 1`, where `j`
-is a stored index, which is below `n` by the hypothesis `hb` (the dispatch derives it from the `Bounded`
-field of the pattern, as for `segmentProductKernel`). No read is checked per element and nothing panics.
+is a stored index, which is below `n` by the hypothesis `hb` (the dispatch derives it from `L.pattern.indices.bounded`,
+as for `segmentGatherDotKernel`). No read is checked per element and nothing panics.
 -/
 
 @[expose] public section
@@ -35,7 +35,7 @@ namespace NumLean
 
 namespace CompressedLayout.Internal
 
-open IndexInteger IndexArray.Internal CompressedPattern.Internal
+open IndexInteger IndexArray.Internal Tensor.Offsets.Internal
 
 variable {R Rs : Type} [ArrayType Rs R] [Zero R] {ι κ : Type} [IndexInteger ι] [IndexInteger κ]
 

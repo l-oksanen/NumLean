@@ -14,13 +14,36 @@ namespace NumLean.Tests.Gather
 
 instance : HasDefaultFlatRepr Nat (Array Nat) where
 
-def nonAffineMap : LookupMap 3 5 where
-  table := Buffer.ofArray #[4, 1, 3]
-  valid := ⟨by simp, fun i => by fin_cases i <;> simp⟩
+/-- The tables of the maps below, with 32-bit words (`IndexArray.ofArray` chooses the width from the largest entry). -/
+def nonAffineTable : IndexArray 3 := IndexArray.ofArray #[4, 1, 3]
+def pairTable : IndexArray 2 := IndexArray.ofArray #[2, 0]
 
-def pairMap : LookupMap 2 3 where
-  table := Buffer.ofArray #[2, 0]
-  valid := ⟨by simp, fun i => by fin_cases i <;> simp⟩
+@[simp] theorem nonAffineTable_get (i : Fin 3) : nonAffineTable[i] = #[4, 1, 3][i.1]'i.2 :=
+  IndexArray.Lemmas.getElem_ofArray #[4, 1, 3] i
+
+@[simp] theorem pairTable_get (i : Fin 2) : pairTable[i] = #[2, 0][i.1]'i.2 :=
+  IndexArray.Lemmas.getElem_ofArray #[2, 0] i
+
+def nonAffineMap : LookupMap 3 5 := ⟨nonAffineTable, fun i => by fin_cases i <;> simp⟩
+
+def pairMap : LookupMap 2 3 := ⟨pairTable, fun i => by fin_cases i <;> simp⟩
+
+/-- The same table with 64-bit words (`IndexArray.ofBuffer`, no copy) and with `Nat` words (`IndexArray.ofFn` with a
+bound above `2 ^ 64`). -/
+def nonAffineTable64 : IndexArray 3 := IndexArray.ofBuffer (Buffer.ofArray #[4, 1, 3] : Buffer UInt64) (by simp)
+
+def nonAffineTableNat : IndexArray 3 :=
+  IndexArray.ofFn (2 ^ 70) (fun i => #[4, 1, 3][i.1]'i.2) (fun i => by
+    fin_cases i <;> simp)
+
+@[simp] theorem nonAffineTable64_get (i : Fin 3) : nonAffineTable64[i] = #[4, 1, 3][i.1]'i.2 := by
+  fin_cases i <;> simp [nonAffineTable64]
+
+@[simp] theorem nonAffineTableNat_get (i : Fin 3) : nonAffineTableNat[i] = #[4, 1, 3][i.1]'i.2 := by
+  simp [nonAffineTableNat]
+
+def nonAffineMap64 : LookupMap 3 5 := ⟨nonAffineTable64, fun i => by fin_cases i <;> simp⟩
+def nonAffineMapNat : LookupMap 3 5 := ⟨nonAffineTableNat, fun i => by fin_cases i <;> simp⟩
 
 def scalars : Tensor Nat (Fin 5) := Tensor.ofVector #v[10, 20, 30, 40, 50]
 def pairs : Tensor (Nat × Nat) (Fin 3) := Tensor.ofFn fun i => (10 * (i.val + 1), 10 * (i.val + 1) + 1)
@@ -32,14 +55,33 @@ example : (Tensor.gather scalars nonAffineMap)[(0 : Fin 3)] = scalars[nonAffineM
 example : (Tensor.gather scalars nonAffineMap)[(1 : Fin 3)] = scalars[nonAffineMap.get 1] := by
   exact Tensor.Lemmas.getElem_gather scalars nonAffineMap 1
 
-/-- The checked form of `gatherAt` is `some` of the proof-taking form when the indices are below the length, and
-`none` when they are not. -/
-example (idx : IndexArray 2) (h : idx.Bounded 5) :
-    scalars.gatherAt? idx = some (scalars.gatherAt idx h) :=
-  Tensor.Lemmas.gatherAt?_eq_some scalars idx h
+/-- The width of the table is not seen: the 32-bit, 64-bit and `Nat` tables with the same entries give the same
+gather. -/
+theorem gather_table64 : Tensor.gather scalars nonAffineMap64 = Tensor.gather scalars nonAffineMap :=
+  Tensor.Lemmas.ext fun i => by
+    rw [Tensor.Lemmas.getElem_gather, Tensor.Lemmas.getElem_gather]
+    congr 1
+    refine Fin.ext ?_
+    simp only [Tensor.Lemmas.LookupMap.get_val]
+    fin_cases i <;> simp [nonAffineMap64, nonAffineMap]
 
-example (idx : IndexArray 2) (h : ¬ idx.Bounded 5) : scalars.gatherAt? idx = none :=
-  Tensor.Lemmas.gatherAt?_eq_none scalars idx h
+theorem gather_tableNat : Tensor.gather scalars nonAffineMapNat = Tensor.gather scalars nonAffineMap :=
+  Tensor.Lemmas.ext fun i => by
+    rw [Tensor.Lemmas.getElem_gather, Tensor.Lemmas.getElem_gather]
+    congr 1
+    refine Fin.ext ?_
+    simp only [Tensor.Lemmas.LookupMap.get_val]
+    fin_cases i <;> simp [nonAffineMapNat, nonAffineMap]
+
+/-- A lookup map checked from a table: the checked form is `some` when the entries are below the length. -/
+example : (LookupMap.mk? 5 nonAffineTable).isSome := by
+  rw [Tensor.Lemmas.LookupMap.mk?_eq_some nonAffineTable (nonAffineMap.bounded)]
+  rfl
+
+/-- The gather through the composition of two maps is the gather through the first, then the second. -/
+example (i : Fin 2) : (Tensor.gather scalars (nonAffineMap.comp pairMap))[i] =
+    (Tensor.gather (Tensor.gather scalars nonAffineMap) pairMap)[i] := by
+  simp [Tensor.Lemmas.LookupMap.get_comp]
 
 /-- Gathering keeps both scalar components of each packed product element contiguous. -/
 example : (Tensor.gather pairs pairMap)[(0 : Fin 2)] = pairs[pairMap.get 0] := by
@@ -135,7 +177,7 @@ def ptransposeView : View (Float × Float) (Fin 10 × Fin 6) (Fin 6 × Fin 10) :
 def gatherF : Fin 4 → Fin 3 := fun i => ⟨(2 * i.1) % 3, by omega⟩
 def gatherX : Float64^[3] := ⊞[0.1, -0.0, 7.5]
 
-#guard (Tensor.gather gatherX (LookupMap.ofFn 4 3 gatherF (by norm_num))).toVector.toArray.map Float.toBits ==
+#guard (Tensor.gather gatherX (LookupMap.ofFn gatherF)).toVector.toArray.map Float.toBits ==
   (Tensor.ofFn fun i : Fin 4 => gatherX[gatherF i] : Float64^[4]).toVector.toArray.map Float.toBits
 
 #synth HasDefaultFlatRepr (Float64 × Float64) (Buffer Float64)

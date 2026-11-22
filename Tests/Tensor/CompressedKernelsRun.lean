@@ -8,7 +8,8 @@ public import Tests.Tensor.CompressedPatternRun
 @[expose] public section
 
 /-! Run-time tests of the counting kernel of `Tensor.countOffsets` (see the end of the file)
-and of `CompressedPattern.Internal.positionsCompiled` against its formula `CompressedPattern.Internal.positionsFormula`
+and of `CompressedPattern.Internal.linearCompiled` (`Tensor.Offsets.positions` of the pointers and the indices)
+against its formula `Tensor.Offsets.Internal.positionsFormula`
 (compiled as written, the cold branch of the dispatch): the valid cases of `Tests/Tensor/CompressedPatternRun.lean` (empty and full segments,
 `nnz = 0`, `nOuter = 0`) and its random patterns, with the pointers and the indices in the 9 pairs of
 storages (bounds `2 ^ 31`, `2 ^ 40`, `2 ^ 70`), the indices small (`nInner = 8`) or close to the
@@ -16,7 +17,7 @@ storage bound, at `(so, si) = (nInner, 1)`, `(1, nOuter)` and `(1, 0)`, and at b
 output storage and each arithmetic of the kernel (`USize` up to `USize.size`, `Nat` above), also with
 `so` or `si` above `USize.size`. The kernel must apply (`positionsKernel` or `positionsKernelNat` on the
 stores gives `some`, `kernelApplies`) on all of them (on a 64-bit platform). The search in one segment,
-`CompressedPattern.Internal.searchSegment`, on the stores of the same patterns (empty segments, `nnz = 0`,
+`Tensor.Offsets.Internal.searchSegment`, on the stores of the same patterns (empty segments, `nnz = 0`,
 absent values) in the 9 pairs of storages, against `CompressedPattern.find`. -/
 
 namespace NumLean.Tests.CompressedKernels
@@ -24,22 +25,22 @@ namespace NumLean.Tests.CompressedKernels
 open NumLean NumLean.Tests.IndexArray NumLean.Tests.CompressedPattern
 
 /-- The kernel of the dispatch of `positions` at `bound` applies to the stores of `p`: the kernel that
-`CompressedPattern.Internal.positions` runs (`USize` arithmetic into the output entry type chosen from
+`Tensor.Offsets.Internal.positions` runs (`USize` arithmetic into the output entry type chosen from
 `bound` up to `USize.size`, `Nat` arithmetic above) gives `some` on the stores of the pointers and the
 indices, read through `unsafeStorage`. -/
 unsafe def kernelApplies {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner)
     (so si bound : Nat) : Bool :=
-  NumLean.Tests.UnsafeStorage.unsafeWithStorage p.pointers fun sp hp =>
-    NumLean.Tests.UnsafeStorage.unsafeWithStorage p.indices fun sx hx =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage p.pointers.table fun sp hp =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage p.indices.table fun sx hx =>
       if bound ≤ USize.size then
         if bound ≤ 2 ^ 31 then
-          (CompressedPattern.Internal.positionsKernel UInt32 sp hp sx hx so.toUSize si.toUSize).isSome
+          (Tensor.Offsets.Internal.positionsKernel UInt32 sp hp sx hx so.toUSize si.toUSize).isSome
         else if bound ≤ 2 ^ 63 then
-          (CompressedPattern.Internal.positionsKernel UInt64 sp hp sx hx so.toUSize si.toUSize).isSome
+          (Tensor.Offsets.Internal.positionsKernel UInt64 sp hp sx hx so.toUSize si.toUSize).isSome
         else
-          (CompressedPattern.Internal.positionsKernel Nat sp hp sx hx so.toUSize si.toUSize).isSome
+          (Tensor.Offsets.Internal.positionsKernel Nat sp hp sx hx so.toUSize si.toUSize).isSome
       else
-        (CompressedPattern.Internal.positionsKernelNat sp hp sx hx so si).isSome
+        (Tensor.Offsets.Internal.positionsKernelNat sp hp sx hx so si).isSome
 
 /-- The bounds to try: the least one, and those around the thresholds of the output storages and of
 the `USize` arithmetic. -/
@@ -51,13 +52,13 @@ def boundsFrom (least : Nat) : List Nat :=
 storage chosen from the bound, and that the kernel applies. -/
 unsafe def checkPositions {nOuter nInner : Nat} (tag : String) (p : CompressedPattern nOuter nInner)
     (so si : Nat) : IO Unit := do
-  let values := (List.finRange p.nnz).map fun k => (p.outer k).1 * so + p.indices[k] * si
+  let values := (List.finRange p.nnz).map fun k => (p.pointers.segmentOf k).1 * so + p.indices.table[k] * si
   let least := values.foldl max 0 + 1
   for bound in boundsFrom least do
     let tag := s!"{tag}, so {so}, si {si}, bound {bound}"
-    if h : ∀ k : Fin p.nnz, (p.outer k).1 * so + p.indices[k] * si < bound then
-      let got := CompressedPattern.Internal.positionsCompiled p so si bound h
-      let want := CompressedPattern.Internal.positionsFormula p so si bound h
+    if h : ∀ k : Fin p.nnz, (p.pointers.segmentOf k).1 * so + p.indices.table[k] * si < bound then
+      let got := CompressedPattern.Internal.linearCompiled p so si bound h
+      let want := Tensor.Offsets.Internal.positionsFormula p.pointers p.indices.table so si bound h
       check (got.toList == want.toList) s!"positions ({tag}): {got.toList}, {want.toList}"
       check (got.toList == values) s!"positions listing ({tag})"
       check (width got == expectedWidth bound) s!"positions width ({tag}): {width got}"
@@ -82,7 +83,7 @@ unsafe def checkCase (c : Case) (pb ib : Nat) (hpb : 0 < pb) (hib : 0 < ib) (sma
   let tag := s!"{c.name}, pointers {pb}, indices {ib}, small {small}"
   match CompressedPattern.mk? (nInner := nInner) ptr ind with
   | some p =>
-    check (width p.pointers == expectedWidth pb && width p.indices == expectedWidth ib)
+    check (width p.pointers.table == expectedWidth pb && width p.indices.table == expectedWidth ib)
       s!"input widths ({tag})"
     checkPositions tag p nInner 1
     checkPositions tag p 1 nOuter
@@ -152,16 +153,16 @@ unsafe def runCount : IO Unit := do
           if hkb : 0 < kb then
             checkCount n nSeg range seed kb sorted hkb
 
-/-- `CompressedPattern.Internal.searchSegment` of the segment `o` and the value `v`, on the stores of the
+/-- `Tensor.Offsets.Internal.searchSegment` of the segment `o` and the value `v`, on the stores of the
 pointers and the indices of `p` read through `unsafeStorage`, with `nx = nnz`; `none` if the reads that
 it asks for are not in the stores. -/
 unsafe def searchSegmentAt {nOuter nInner : Nat} (p : CompressedPattern nOuter nInner) (o v : Nat) :
     Option Nat :=
-  NumLean.Tests.UnsafeStorage.unsafeWithStorage p.pointers fun sp _ =>
-    NumLean.Tests.UnsafeStorage.unsafeWithStorage p.indices fun sx _ =>
+  NumLean.Tests.UnsafeStorage.unsafeWithStorage p.pointers.table fun sp _ =>
+    NumLean.Tests.UnsafeStorage.unsafeWithStorage p.indices.table fun sx _ =>
       if hnx : p.nnz.toUSize.toNat ≤ IndexInteger.size sx then
         if ho : o.toUSize.toNat + 1 < IndexInteger.size sp then
-          some (CompressedPattern.Internal.searchSegment sp sx p.nnz.toUSize hnx o.toUSize ho
+          some (Tensor.Offsets.Internal.searchSegment sp sx p.nnz.toUSize hnx o.toUSize ho
             v.toUSize).toNat
         else none
       else none
@@ -171,7 +172,7 @@ their neighbours, `0`, the last indices and the values around the storage thresh
 against `p.find`, with `p.nnz` for a value that the segment does not store. -/
 unsafe def checkSearchSegment {nOuter nInner : Nat} (tag : String) (p : CompressedPattern nOuter nInner) :
     IO Unit := do
-  let inds := (List.finRange p.nnz).map fun k => p.indices[k]
+  let inds := (List.finRange p.nnz).map fun k => p.indices.table[k]
   for o in List.finRange nOuter do
     for v in (probes nInner inds).filter (· < USize.size) do
       let want := match p.find o v with
@@ -196,7 +197,7 @@ unsafe def checkSearchCase (c : Case) (pb ib : Nat) (hpb : 0 < pb) (hib : 0 < ib
   let tag := s!"{c.name}, pointers {pb}, indices {ib}, small {small}"
   match CompressedPattern.mk? (nInner := nInner) ptr ind with
   | some p =>
-    check (width p.pointers == expectedWidth pb && width p.indices == expectedWidth ib)
+    check (width p.pointers.table == expectedWidth pb && width p.indices.table == expectedWidth ib)
       s!"search input widths ({tag})"
     checkSearchSegment tag p
   | none => throw (IO.userError s!"CompressedKernels test failed: search mk? ({tag})")

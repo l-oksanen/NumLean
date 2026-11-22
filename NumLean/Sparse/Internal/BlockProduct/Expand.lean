@@ -7,13 +7,13 @@ public import NumLean.SmallTensor.ConvertLemmas
 public import NumLean.SmallTensor.OperationsLemmas
 public import NumLean.Sparse.CooTensor
 public import NumLean.Sparse.Internal.CooTensor.CompressFormula
-public import NumLean.Sparse.CsrMatrixLemmas
+public import NumLean.Sparse.SparseMatrixLemmas
 
 /-!
 # The scalar entries of a block matrix and their dense tensor
 
 The scalars of the blocks of `A : CsrMatrix (SmallTensor R h(m, n)) I J` as a `CooTensor` over
-`(I × Fin m) × (J × Fin n)` (`CsrMatrix.scalarEntries`, `Sparse/LinAlg.lean`): their positions and values, and the
+`(I × Fin m) × (J × Fin n)` (`SparseMatrix.scalarEntries`, `Sparse/LinAlg.lean`): their positions and values, and the
 dense tensor they give (`getElem_toDense_expandBlocks`, the component `(a, b)` of the block `(toDense A)[(i, j)]`).
 -/
 
@@ -23,7 +23,7 @@ namespace NumLean
 
 /-! ## The scalar entries
 
-Laws of `CsrMatrix.scalarEntries` (`Sparse/LinAlg.lean`), the scalars of the blocks of
+Laws of `SparseMatrix.scalarEntries` (`Sparse/LinAlg.lean`), the scalars of the blocks of
 `A : CsrMatrix (SmallTensor R h(m, n)) I J` as a `CooTensor` over `(I × Fin m) × (J × Fin n)`: the entry
 `e = k * (m * n) + a * n + b` is component `(a, b)` of the block `k`, so the values are the flat storage of
 `A.values` (the block sparse row layout, see `SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat` in
@@ -36,7 +36,7 @@ section Entries
 open Tensor FinHTuple
 open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
-namespace CsrMatrix.Internal
+namespace SparseMatrix.Internal
 
 open NumLean.Internal
 
@@ -49,11 +49,11 @@ variable (A : CsrMatrix (SmallTensor R h(m, n)) I J)
 @[simp] theorem nnz_scalarEntries : A.scalarEntries.nnz = A.nnz * (m * n) := rfl
 
 /-- The position of the entry `k * (m * n) + a * n + b`: that of `((i, a), (j, b))` for the block `k`
-at the linear position `p = A.pattern.toLinear.indices[k]`. -/
+at the linear position `p = A.pattern.toLinear.indices.table[k]`. -/
 theorem getElem_indices_scalarEntries (k a b : Nat) (hk : k < A.nnz) (ha : a < m) (hb : b < n) :
-    A.scalarEntries.indices[(⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt hk ha hb⟩ :
+    A.scalarEntries.indices.table[(⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt hk ha hb⟩ :
         Fin A.scalarEntries.nnz)] =
-      blockPosition nJ m n (A.pattern.toLinear.indices[(⟨k, hk⟩ : Fin A.nnz)]) a b := by
+      blockPosition nJ m n (A.pattern.toLinear.indices.table[(⟨k, hk⟩ : Fin A.nnz)]) a b := by
   have hr : a * n + b < m * n := Nat.mul_add_lt_mul_of_lt_of_lt_right ha hb
   have hmn : 0 < m * n := Nat.pos_of_ne_zero fun h => by omega
   have hn : 0 < n := Nat.pos_of_ne_zero fun h => by subst h; omega
@@ -75,7 +75,7 @@ theorem getElem_values_scalarEntries (k a b : Nat) (hk : k < A.nnz) (ha : a < m)
         Fin A.scalarEntries.nnz)] = A.values[(⟨k, hk⟩ : Fin A.nnz)][a, b] :=
   (SmallTensor.Lemmas.getElem_getElem_eq_getElem_flat A.values ⟨k, hk⟩ a b ha hb).symm
 
-end CsrMatrix.Internal
+end SparseMatrix.Internal
 
 end Entries
 
@@ -94,7 +94,7 @@ section Dense
 open Tensor FinHTuple
 open NumLean.Tensor.Lemmas NumLean.FinHTuple.Lemmas
 
-namespace CsrMatrix.Internal
+namespace SparseMatrix.Internal
 
 open NumLean.Internal
 
@@ -108,15 +108,15 @@ the entry `k * (m * n) + a * n + b`, for a block `k` stored at `p`. The block nu
 `A.pattern.toLinear`, whose `nnz` is `A.nnz` by `rfl`: indexing its positions with a `Fin A.nnz` would
 go through the `Nat` instance of `getElem`. -/
 theorem exists_of_getElem_indices_scalarEntries (e : Fin A.scalarEntries.nnz) (p : Fin (nI * nJ))
-    (a : Fin m) (b : Fin n) (h : A.scalarEntries.indices[e] = blockPosition nJ m n p a b) :
+    (a : Fin m) (b : Fin n) (h : A.scalarEntries.indices.table[e] = blockPosition nJ m n p a b) :
     ∃ k : Fin A.pattern.toLinear.nnz,
-      A.pattern.toLinear.indices[k] = p.1 ∧ e.1 = k.1 * (m * n) + a.1 * n + b.1 := by
+      A.pattern.toLinear.indices.table[k] = p.1 ∧ e.1 = k.1 * (m * n) + a.1 * n + b.1 := by
   let e' : Fin (A.nnz * (m * n)) := e
   let k : Fin A.pattern.toLinear.nnz := ⟨e'.divNat.1, e'.divNat.2⟩
-  have he : A.scalarEntries.indices[e] =
-      blockPosition nJ m n A.pattern.toLinear.indices[k] e'.modNat.divNat.1 e'.modNat.modNat.1 :=
+  have he : A.scalarEntries.indices.table[e] =
+      blockPosition nJ m n A.pattern.toLinear.indices.table[k] e'.modNat.divNat.1 e'.modNat.modNat.1 :=
     IndexArray.Lemmas.getElem_ofFn _ _ _ _
-  obtain ⟨h1, h2, h3⟩ := blockPosition_inj (A.pattern.toLinear.bounded k) p.2
+  obtain ⟨h1, h2, h3⟩ := blockPosition_inj (A.pattern.toLinear.indices.bounded k) p.2
     e'.modNat.divNat.2 a.2 e'.modNat.modNat.2 b.2 (he.symm.trans h)
   refine ⟨k, h1, ?_⟩
   have d1 := Nat.div_add_mod e.1 (m * n)
@@ -142,12 +142,12 @@ variable [AddZeroClass R]
 /-- At a stored block `k` of the position `toFin (i, j)`, the component `(a, b)` of the dense
 expansion is `0 + A.values[k][a, b]`, so `A.values[k][a, b]`. -/
 theorem getElem_toDense_scalarEntries_of_stored (i : I) (a : Fin m) (j : J) (b : Fin n)
-    (k : Fin A.pattern.toLinear.nnz) (hk : A.pattern.toLinear.indices[k] = (toFin (i, j)).1) :
+    (k : Fin A.pattern.toLinear.nnz) (hk : A.pattern.toLinear.indices.table[k] = (toFin (i, j)).1) :
     (CooTensor.toDense A.scalarEntries)[((i, a), (j, b))] =
       A.values[(⟨k.1, k.2⟩ : Fin A.nnz)][a, b] := by
   let e₀ : Fin A.scalarEntries.nnz := ⟨k * (m * n) + a * n + b, SmallTensor.Lemmas.blockIndex_lt k.2 a.2 b.2⟩
   have hidx : ∀ e : Fin A.scalarEntries.nnz,
-      A.scalarEntries.indices[e] = (toFin ((i, a), (j, b))).1 ↔ e = e₀ := by
+      A.scalarEntries.indices.table[e] = (toFin ((i, a), (j, b))).1 ↔ e = e₀ := by
     intro e
     rw [toFin_eq_blockPosition]
     constructor
@@ -165,7 +165,7 @@ theorem getElem_toDense_scalarEntries_of_stored (i : I) (a : Fin m) (j : J) (b :
 
 /-- At a position `toFin (i, j)` with no stored block, the dense expansion is `0`. -/
 theorem getElem_toDense_scalarEntries_of_forall_ne (i : I) (a : Fin m) (j : J) (b : Fin n)
-    (h : ∀ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices[k] ≠ (toFin (i, j)).1) :
+    (h : ∀ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices.table[k] ≠ (toFin (i, j)).1) :
     (CooTensor.toDense A.scalarEntries)[((i, a), (j, b))] = 0 := by
   refine CooTensor.Lemmas.getElem_toDense_of_forall_ne _ _ fun e he => ?_
   rw [toFin_eq_blockPosition] at he
@@ -175,20 +175,20 @@ theorem getElem_toDense_scalarEntries_of_forall_ne (i : I) (a : Fin m) (j : J) (
 /-- The dense expansion at `((i, a), (j, b))` is the component `(a, b)` of the dense block at
 `(i, j)`, for a left unit `0`. -/
 theorem getElem_toDense_scalarEntries (i : I) (a : Fin m) (j : J) (b : Fin n) :
-    (CooTensor.toDense A.scalarEntries)[((i, a), (j, b))] = (CsrMatrix.toDense A)[(i, j)][a, b] := by
-  rw [← CsrMatrix.Lemmas.toDense_toSparseVector]
-  by_cases hs : ∃ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices[k] = (toFin (i, j)).1
+    (CooTensor.toDense A.scalarEntries)[((i, a), (j, b))] = (SparseMatrix.toDense A)[(i, j)][a, b] := by
+  rw [← SparseMatrix.Lemmas.toDense_toSparseVector]
+  by_cases hs : ∃ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices.table[k] = (toFin (i, j)).1
   · obtain ⟨k, hk⟩ := hs
     rw [getElem_toDense_scalarEntries_of_stored A i a j b k hk,
-      ← IndexType.fromFin_eq_of_val (i, j) _ (A.pattern.toLinear.bounded k) hk]
+      ← IndexType.fromFin_eq_of_val (i, j) _ (A.pattern.toLinear.indices.bounded k) hk]
     exact congrArg (·[a, b]) (SparseVector.Lemmas.getElem_toDense_index A.toSparseVector k).symm
-  · have hne : ∀ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices[k] ≠ (toFin (i, j)).1 :=
+  · have hne : ∀ k : Fin A.pattern.toLinear.nnz, A.pattern.toLinear.indices.table[k] ≠ (toFin (i, j)).1 :=
       fun k hk => hs ⟨k, hk⟩
     rw [getElem_toDense_scalarEntries_of_forall_ne A i a j b hne,
       SparseVector.Lemmas.getElem_toDense_of_forall_ne A.toSparseVector (i, j) hne]
     exact (SmallTensorOps.get_const (s := h(m, n)) 0 (ix2 a b)).symm
 
-end CsrMatrix.Internal
+end SparseMatrix.Internal
 
 end Dense
 

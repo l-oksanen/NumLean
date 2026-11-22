@@ -96,12 +96,22 @@ run_meta do
     (allow := ["Nat.shiftRight", "Nat.mul", "ctor_0[Prod.mk]"])
 
 @[noinline] def cscToDenseProbe (A : CscMatrix Float64 (Fin 9) (Fin 7)) : Tensor Float64 (Fin 9 × Fin 7) :=
-  CscMatrix.toDense A
+  SparseMatrix.toDense A
 
 run_meta do
   assertIRLacks ``cscToDenseProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
-  checkDispatchLoops ``cscToDenseProbe coldSize (some ``CscMatrix.Internal.toDenseFormula)
-  checkDispatchShape ``cscToDenseProbe ``CscMatrix.Internal.toDenseFormula
-    (sizeCalls := [Lean.Name.str ``CompressedPattern.Internal.positionsCompiled "_redArg"])
+  checkDispatchLoops ``cscToDenseProbe coldSize (some ``SparseMatrix.Internal.toDenseFormula)
+  checkDispatchShape ``cscToDenseProbe ``SparseMatrix.Internal.toDenseFormula
+    (sizeCalls := [Lean.Name.str ``CompressedPattern.Internal.linearCompiled "_redArg"])
+
+/-- The tier-1 `SparseMatrix.toDense` by rows: the same kernel as by columns, with the strides `(nJ, 1)`. -/
+@[noinline] def csrToDenseProbe (A : CsrMatrix Float64 (Fin 9) (Fin 7)) : Tensor Float64 (Fin 9 × Fin 7) :=
+  SparseMatrix.toDense A
+
+run_meta do
+  assertIRLacks ``csrToDenseProbe ["app ", "pap ", "IndexInteger.mk"] (family := true) (boxed := false)
+  checkDispatchLoops ``csrToDenseProbe coldSize (some ``SparseMatrix.Internal.toDenseFormula)
+  checkDispatchShape ``csrToDenseProbe ``SparseMatrix.Internal.toDenseFormula
+    (sizeCalls := [Lean.Name.str ``CompressedPattern.Internal.linearCompiled "_redArg"])
 
 end NumLean.Tests.SparseVectorIR

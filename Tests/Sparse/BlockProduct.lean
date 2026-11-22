@@ -18,27 +18,27 @@ variable (A : CsrMatrix (SmallTensor Float64 h(3, 3)) (Fin 2) (Fin 4))
   (x : Tensor (SmallTensor Float64 h(3)) (Fin 4)) (y : Tensor (SmallTensor Float64 h(3)) (Fin 2))
 
 -- propositions, so that the products are elaborated and not compiled
-example : (A *ᵥ x : Tensor (SmallTensor Float64 h(3)) (Fin 2)) = CsrMatrix.blockMatVecMul A x := rfl
-example : (y *ᵥ A : Tensor (SmallTensor Float64 h(3)) (Fin 4)) = CsrMatrix.blockVecMatMul y A := rfl
+example : (A *ᵥ x : Tensor (SmallTensor Float64 h(3)) (Fin 2)) = SparseMatrix.blockMatVecMul A x := rfl
+example : (y *ᵥ A : Tensor (SmallTensor Float64 h(3)) (Fin 4)) = SparseMatrix.blockVecMatMul y A := rfl
 
 example (i : Fin 2) :
-    (A *ᵥ x)[i] = A.layout.foldSegment (toFin i) 0
-      fun acc j v => acc + v.matVecMul x[(fromFin j : Fin 4)] :=
-  CsrMatrix.Lemmas.getElem_blockMatVecMul_eq_foldSegment A x i
+    (A *ᵥ x)[i] = A.foldRow i 0
+      fun acc j v => acc + v.matVecMul x[j] :=
+  SparseMatrix.Lemmas.getElem_blockMatVecMul_eq_foldRow A x i
 
 example (j : Fin 4) :
-    (y *ᵥ A)[j] = A.layout.foldInner (toFin j) 0
-      fun acc i v => acc + (SmallTensor.transpose v).matVecMul y[(fromFin i : Fin 2)] :=
-  CsrMatrix.Lemmas.getElem_blockVecMatMul_eq_foldInner y A j
+    (y *ᵥ A)[j] = A.foldCol j 0
+      fun acc i v => acc + (SmallTensor.transpose v).matVecMul y[i] :=
+  SparseMatrix.Lemmas.getElem_blockVecMatMul_eq_foldCol y A j
 
 -- the sums over a commutative ring, the headline laws
 example (B : CsrMatrix (SmallTensor ℝ h(3, 3)) (Fin 2) (Fin 4)) (u : Tensor (SmallTensor ℝ h(3)) (Fin 4))
     (i : Fin 2) : (B *ᵥ u)[i] = ∑ j : Fin 4, (B[i, j]).matVecMul u[j] :=
-  CsrMatrix.Lemmas.getElem_blockMatVecMul B u i
+  SparseMatrix.Lemmas.getElem_blockMatVecMul B u i
 
 example (B : CsrMatrix (SmallTensor ℝ h(3, 3)) (Fin 2) (Fin 4)) (v : Tensor (SmallTensor ℝ h(3)) (Fin 2))
     (j : Fin 4) : (v *ᵥ B)[j] = ∑ i : Fin 2, (SmallTensor.transpose (B[i, j])).matVecMul v[i] :=
-  CsrMatrix.Lemmas.getElem_blockVecMatMul v B j
+  SparseMatrix.Lemmas.getElem_blockVecMatMul v B j
 
 end Square
 
@@ -47,20 +47,30 @@ section Rectangular
 variable (A : CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin 5) (Fin 4 × Fin 2))
   (x : Tensor (SmallTensor Float64 h(3)) (Fin 4 × Fin 2)) (y : Tensor (SmallTensor Float64 h(2)) (Fin 5))
 
-example : (A *ᵥ x : Tensor (SmallTensor Float64 h(2)) (Fin 5)) = CsrMatrix.blockMatVecMul A x := rfl
-example : (y *ᵥ A : Tensor (SmallTensor Float64 h(3)) (Fin 4 × Fin 2)) = CsrMatrix.blockVecMatMul y A := rfl
+example : (A *ᵥ x : Tensor (SmallTensor Float64 h(2)) (Fin 5)) = SparseMatrix.blockMatVecMul A x := rfl
+example : (y *ᵥ A : Tensor (SmallTensor Float64 h(3)) (Fin 4 × Fin 2)) = SparseMatrix.blockVecMatMul y A := rfl
 
 end Rectangular
 
--- the definitions are the folds; compiled code runs the kernels
-example : @CsrMatrix.blockMatVecMul = @CsrMatrix.blockMatVecMulImpl :=
-  CsrMatrix.Lemmas.blockMatVecMul_eq_blockMatVecMulImpl
-example : @CsrMatrix.blockVecMatMul = @CsrMatrix.blockVecMatMulImpl :=
-  CsrMatrix.Lemmas.blockVecMatMul_eq_blockVecMatMulImpl
+-- the block products are one call of the segmented block operations of `Tensor.Ragged` on the layout
+section Segmented
+
+variable (A : CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin 5) (Fin 4))
+  (x : Tensor (SmallTensor Float64 h(3)) (Fin 4)) (y : Tensor (SmallTensor Float64 h(2)) (Fin 5))
+
+example : SparseMatrix.blockMatVecMul A x =
+    (A.layout.toRagged.segmentGatherBlockMatVec A.pattern.indices (x.reindex (J := Fin 4) rfl)).reindex rfl := by
+  unfold SparseMatrix.blockMatVecMul; rfl
+example : SparseMatrix.blockVecMatMul y A =
+    (A.layout.toRagged.scatterAddBlockMatVec A.pattern.indices (y.reindex (J := Fin 5) rfl)
+      (Tensor.ofFlat (X := SmallTensor Float64 h(3)) (I := Fin 4) (Tensor.replicate (0 : Float64)))).reindex rfl := by
+  unfold SparseMatrix.blockVecMatMul; rfl
+
+end Segmented
 
 -- `expandBlocks` is `ofCoo` of the scalar entries in block order
 example (A : CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin 5) (Fin 4)) :
-    A.expandBlocks = CsrMatrix.ofCoo A.scalarEntries := rfl
+    A.expandBlocks = SparseMatrix.ofCoo A.scalarEntries := rfl
 
 example (A : CsrMatrix (SmallTensor Float64 h(2, 3)) (Fin 5) (Fin 4)) :
     A.scalarEntries.nnz = A.nnz * (2 * 3) := rfl
