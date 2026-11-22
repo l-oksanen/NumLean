@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Compile
+public import NumLean.Kernel.OfFn.Compile
 public import NumLean.Kernel.OfFnLemmas
 public import NumLean.Scalar.Float64.Storage
 public import Mathlib.Tactic.Linarith

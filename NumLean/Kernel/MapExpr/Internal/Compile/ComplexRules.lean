@@ -24,7 +24,7 @@ As for `MapExpr`, they are structural (one rule per operation, as in `Kernel/Map
   the maximal subterms of its type (`R` or `K`) that do not contain the inputs and are not literals,
   deduplicated, in order of first occurrence (`MapExpr.collectMapParams`), and `nrparam` or
   `ncparam` to their count;
-* a literal rule per sort (priority `high`): a numeric literal (`MapExpr.isMapLiteral`) is
+* a literal rule per sort (priority `high`): a numeric literal (`NumLit.isNumLit`) is
   `lit` of the goal's sort, so `(2 : Complex64)` is a complex `lit` and `(0.5 : Float64)` a real
   `lit`;
 * a parameter rule per sort (priority `default + 1`): a term without the inputs that is among the
@@ -241,7 +241,7 @@ ruleproc compileParam , {R K : Type} [ROps R] [RCOps R K] {nvar nrparam ncparam 
       mkAppN (mkConst ``ComplexMapExpr.param) #[R, K, nvar, nrparam, ncparam, idx]
 
 /-- The literal rule of the complex sort: if `e` is a numeric literal
-(`MapExpr.isMapLiteral`), the tree is the complex `lit e`, by `eval_lit`. It runs before the
+(`NumLit.isNumLit`), the tree is the complex `lit e`, by `eval_lit`. It runs before the
 theorem rules, so that `-2` is one literal and not `neg (lit 2)`. -/
 @[compile_map high]
 ruleproc compileLit , {R K : Type} [ROps R] [RCOps R K] {nvar nrparam ncparam : Nat}
@@ -300,7 +300,7 @@ ruleproc compileParam , {R K : Type} [ROps R] [RCOps R K] {nvar nrparam ncparam 
     MapExpr.mapParam? nrparam rparams vars k e goal fun idx =>
       mkAppN (mkConst ``RealMapExpr.param) #[R, K, nvar, nrparam, ncparam, idx]
 
-/-- The literal rule of the real sort: if `e` is a numeric literal (`MapExpr.isMapLiteral`),
+/-- The literal rule of the real sort: if `e` is a numeric literal (`NumLit.isNumLit`),
 the tree is the real `lit e`, by `eval_lit`. -/
 @[compile_map high]
 ruleproc compileLit , {R K : Type} [ROps R] [RCOps R K] {nvar nrparam ncparam : Nat}

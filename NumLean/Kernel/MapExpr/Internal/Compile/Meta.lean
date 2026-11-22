@@ -1,6 +1,8 @@
 module
 
 public import Mathlib.Data.Fin.VecNotation
+public import NumLean.Meta.NumLit
+public meta import NumLean.Meta.NumLit
 
 /-!
 # Meta helpers of the `compile_map` rules
@@ -8,7 +10,6 @@ public import Mathlib.Data.Fin.VecNotation
 The helpers shared by the rule procedures of `Kernel/MapExpr/Internal/Compile/Rules.lean` (`MapExpr`) and
 `Kernel/MapExpr/Internal/Compile/ComplexRules.lean` (`ComplexMapExpr`, `RealMapExpr`), so that each rule procedure is
 a short call:
-* `isMapLiteral`: the syntactic test for a numeric literal;
 * `collectParamsOfTypes`, `assignParamVector`, `collectMapParams`: the collection rule, which
   finds the captured scalars (parameters) of a term and sets the parameter vectors;
 * `mapLit?`: the literal rule;
@@ -23,19 +24,6 @@ The module has no `compile_map` rule itself. Callers of the tactic import
 
 namespace NumLean.MapExpr
 
-/-- Whether `e` is a numeric literal of a scalar type, syntactically: `OfNat.ofNat _ n _` with a
-raw natural literal `n`, `OfScientific.ofScientific _ _ m s x` with raw natural literals `m`, `x`
-and `s` one of `Bool.true`, `Bool.false`, or `Neg.neg` of one of these (so that `-2.5` is one
-literal). The test does not look at the scalar type, so it works at every `K`. -/
-meta def isMapLiteral (e : Lean.Expr) : Bool :=
-  let isUnsigned (e : Lean.Expr) : Bool :=
-    (e.isAppOfArity ``OfNat.ofNat 3 && e.appFn!.appArg!.isRawNatLit) ||
-      (e.isAppOfArity ``OfScientific.ofScientific 5 &&
-        e.appFn!.appFn!.appArg!.isRawNatLit &&
-        (e.appFn!.appArg!.isConstOf ``Bool.true || e.appFn!.appArg!.isConstOf ``Bool.false) &&
-        e.appArg!.isRawNatLit)
-  isUnsigned e || (e.isAppOfArity ``Neg.neg 3 && isUnsigned e.appArg!)
-
 meta section
 
 open Qq
@@ -45,7 +33,7 @@ open Lean Meta in
 `Kernel/MapExpr/Compile.lean`), sorted by type: `types` lists the scalar types of the kernel (`#[K]` for `MapExpr K`, `#[R, K]` for a
 complex kernel), `e` has type `types[i]`, and `acc[j]` collects the parameters of type `types[j]`.
 The parameters are the maximal subterms, walking `e` left to right, that do not contain `vars`
-and are not literals (`isMapLiteral`); each is appended to the array of its type. The walk
+and are not literals (`NumLit.isNumLit`); each is appended to the array of its type. The walk
 descends only into arguments whose type is one of `types` (at reducible transparency; not into type
 or instance arguments, nor under binders) and stops at a collected subterm; a subterm already in
 its array (syntactically) is not added again. An argument whose type is several of `types` goes to
@@ -54,7 +42,7 @@ partial def collectParamsOfTypes (types : Array Expr) (vars : FVarId) (e : Expr)
     (acc : Array (Array Expr)) : MetaM (Array (Array Expr)) := do
   let e := e.consumeMData
   if !e.containsFVar vars && !e.hasLooseBVars then
-    if isMapLiteral e || acc[i]!.contains e then
+    if NumLit.isNumLit e || acc[i]!.contains e then
       return acc
     return acc.modify i (·.push e)
   unless e.isApp do
@@ -108,13 +96,13 @@ def collectMapParams (types counts params : Array Expr) (kinds : Array String)
     assignParamVector types[j]! counts[j]! params[j]! ps[j]! kinds[j]!
 
 open Lean Meta in
-/-- The literal rule: if `e` is a numeric literal (`isMapLiteral`), the tree `k` is the literal
+/-- The literal rule: if `e` is a numeric literal (`NumLit.isNumLit`), the tree `k` is the literal
 tree `mkLit e` and the proof is `mkProof e` (`eval_lit` of the sort); otherwise, or if `k` does not
 unify with the tree, `none`. -/
 def mapLit? (e k : Expr) (mkLit : Expr → Expr) (mkProof : Expr → MetaM Expr) :
     MetaM (Option Expr) := do
   let e ← instantiateMVars e
-  unless isMapLiteral e do
+  unless NumLit.isNumLit e do
     return none
   unless ← isDefEq k (mkLit e) do
     return none
@@ -130,7 +118,7 @@ def mapParam? (nparam params vars k e goal : Expr) (mkParam : Expr → Expr) :
     MetaM (Option Expr) := do
   let .fvar varsId ← instantiateMVars vars | return none
   let e ← Core.betaReduce (← instantiateMVars e)
-  if e.containsFVar varsId || e.hasLooseBVars || isMapLiteral e then
+  if e.containsFVar varsId || e.hasLooseBVars || NumLit.isNumLit e then
     return none
   let (entries, _, tail) ←
     Matrix.matchVecConsPrefix (nparam : Q(Nat)) (← instantiateMVars params)

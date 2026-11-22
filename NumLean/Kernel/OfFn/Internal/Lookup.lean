@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Compile.Internal.Rules
+public import NumLean.Kernel.OfFn.Internal.Rules
 public import NumLean.Tensor.Lookup
 public import NumLean.Tensor.LookupLemmas
 

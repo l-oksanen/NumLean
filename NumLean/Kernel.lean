@@ -1,10 +1,6 @@
 module
 
 public import NumLean.Kernel.Codegen
-public import NumLean.Kernel.Compile
-public import NumLean.Kernel.Compile.Internal.Lookup
-public import NumLean.Kernel.Compile.Internal.Meta
-public import NumLean.Kernel.Compile.Internal.Rules
 public import NumLean.Kernel.Complex
 public import NumLean.Kernel.Host
 public import NumLean.Kernel.IR
@@ -13,6 +9,11 @@ public import NumLean.Kernel.Machine
 public import NumLean.Kernel.MapExpr
 public import NumLean.Kernel.Notation
 public import NumLean.Kernel.OfFn
+public import NumLean.Kernel.OfFn.Compile
+public import NumLean.Kernel.OfFn.Internal.Host
+public import NumLean.Kernel.OfFn.Internal.Lookup
+public import NumLean.Kernel.OfFn.Internal.Meta
+public import NumLean.Kernel.OfFn.Internal.Rules
 public import NumLean.Kernel.OfFnLemmas
 public import NumLean.Kernel.Ops
 public import NumLean.Kernel.Ring
@@ -48,6 +49,8 @@ in every model, written with `kernel%`. The plan of the port from NumLeanKernel 
 * `Kernel/Machine/`: the semantics on machine integers, the bound of the integers of a kernel
   (`Kernel.bound`, `Kernel.width`) and the conditions under which the loads and stores of a launch are in bounds
   (`Kernel.boundsWhen`), found once per kernel, with their soundness;
+* `Kernel/OfFn.lean`, `Kernel/OfFn/`: `Tensor.ofFnK`, a per-element kernel translated from the body of a lambda by
+  the tactic `compile_ofFn` (`OfFn/Compile.lean`);
 * `Kernel/Codegen/`: the code generator: the arguments of a launch (`Kernel.launchSig`), a small C tree, the
   lowering, the dialects (GNU C for the host, OpenCL C) and the printer (`Kernel.toHostC`, `Kernel.toOpenCL`);
 * `Kernel/Host/`: `@[kernel_extern]`: a kernel compiled to C inside the C of its module, launches of the compiled

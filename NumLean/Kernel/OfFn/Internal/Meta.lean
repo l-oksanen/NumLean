@@ -1,15 +1,16 @@
 module
 
 public import Lean
+public import NumLean.Meta.NumLit
 public import NumLean.Kernel.OfFn
-public import NumLean.Kernel.Compile.Internal.Rules
-public import NumLean.Kernel.Compile.Internal.Lookup
+public import NumLean.Kernel.OfFn.Internal.Rules
+public import NumLean.Kernel.OfFn.Internal.Lookup
 
 /-!
 # The translator of `compile_ofFn`
 
 `compileOfFn` proves a goal `OfFnKernel R f`: it translates the body of `f` to the IR of a per-element kernel and
-proves, with the step lemmas of `Kernel/Compile/Internal/Rules.lean`, that the work item `j` computes `f j`.
+proves, with the step lemmas of `Kernel/OfFn/Internal/Rules.lean`, that the work item `j` computes `f j`.
 
 **Two passes.** The signature of the kernel (its parameters and its input buffers) is known only when the whole
 body has been read, and every IR term mentions it. So the first pass reads the body and returns, for each node,
@@ -106,13 +107,10 @@ abbrev CM := ReaderT (Info × Scope) (StateRefT St MetaM)
 
 meta section
 
-
-
 /-! ### Building terms -/
 
 def tyReal : Lean.Expr := mkConst ``Ty.real
 def tyInt : Lean.Expr := mkConst ``Ty.int
-def tyBool : Lean.Expr := mkConst ``Ty.bool
 
 def listTy : List Lean.Expr → Lean.Expr
   | [] => mkApp (mkConst ``List.nil [0]) (mkConst ``Ty)
@@ -272,16 +270,6 @@ def natLit (n : Nat) : CM Emit := do
     let e := irLitInt ec.S (listTy sc.tys) n
     return (e, ← rflEval ec sc.ρ e (natEnc (mkRawNatLit n)))
 
-/-- The raw value of a natural literal `n` or `OfNat.ofNat n`. -/
-def natLit? (e : Lean.Expr) : Option Nat :=
-  match e with
-  | .lit (.natVal n) => some n
-  | _ => if e.isAppOfArity ``OfNat.ofNat 3 then
-           match e.appFn!.appArg! with
-           | .lit (.natVal n) => some n
-           | _ => none
-         else none
-
 /-- The operations of `ROps` with a step lemma: the lemma, the IR operation, binary or not. -/
 def rops : List (Name × Name × Bool) :=
   [(``Lemmas.exp, ``RUn.exp, false), (``Lemmas.log, ``RUn.log, false), (``Lemmas.sqrt, ``RUn.sqrt, false),
@@ -372,7 +360,7 @@ mutual
 /-- A natural number: an `int` node with the value `(e : Int)`. -/
 partial def compileNat (e : Lean.Expr) : CM Emit := do
   let e := reduceProjMk e
-  if let some n := natLit? e then return ← natLit n
+  if let some n := NumLit.natLit? e then return ← natLit n
   if ← isClosed e then return ← addParam (natEnc e) tyInt
   let bin (lem op : Name) : CM Emit := do
     let a ← compileNat e.appFn!.appArg!
@@ -750,19 +738,14 @@ partial def compileReal (e : Lean.Expr) : CM Emit := do
         return (ir, ← rflEval ec sc.ρ ir e)
   -- literals
   if e.isAppOfArity ``OfNat.ofNat 3 then
-    if let some n := natLit? e then
+    if let some n := NumLit.natLit? e then
       return fun ec => do
         let ir := mkApp3 (mkConst ``Expr.litNat) ec.S (listTy sc.tys) (mkRawNatLit n)
         return (ir, ← rflEval ec sc.ρ ir e)
-  if e.isAppOfArity ``OfScientific.ofScientific 5 then
-    let args := e.getAppArgs
-    match args[2]!, args[3]!, args[4]! with
-    | .lit (.natVal _), s, .lit (.natVal _) =>
-      if s.isConstOf ``Bool.true || s.isConstOf ``Bool.false then
-        return fun ec => do
-          let ir := mkApp5 (mkConst ``Expr.litSci) ec.S (listTy sc.tys) args[2]! s args[4]!
-          return (ir, ← rflEval ec sc.ρ ir e)
-    | _, _, _ => pure ()
+  if let some (m, s, x) := NumLit.sciLit? e then
+    return fun ec => do
+      let ir := mkApp5 (mkConst ``Expr.litSci) ec.S (listTy sc.tys) m s x
+      return (ir, ← rflEval ec sc.ρ ir e)
   -- a closed scalar is a parameter
   if ← isClosed e then return ← addParam e tyReal
   let bin (lem op : Name) : CM Emit := do
@@ -906,16 +889,6 @@ def unfoldToFold? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
     | some e' => e := e'
     | none => return none
   return none
-
-/-- The subterms of `e` that are folds behind definitions (`sum n f`) unfolded to the fold, so that the fold can be
-made a `let` of the body. -/
-def exposeFolds (e : Lean.Expr) : MetaM Lean.Expr :=
-  Meta.transform e (pre := fun s => do
-    if s.isAppOfArity ``Fin.foldl 4 then return .continue
-    unless s.isApp && s.getAppFn.isConst do return .continue
-    match ← unfoldToFold? s with
-    | some s' => return .visit s'
-    | none => return .continue)
 
 /-- `e` with the occurrences of the closed subterm `s` (no loose bound variables) replaced by `x`, syntactically:
 `kabstract` would compare subterms up to unfolding, which is expensive on small tensors at a float. -/
@@ -1210,15 +1183,68 @@ def rewriteBody (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
   if r.expr == e then return none
   return some (r.expr, ← r.getProof)
 
+/-- **The arguments of a goal `OfFnKernel R f`**, by name, in the order of the binders of `OfFnKernel`:
+`@OfFnKernel R Rs _ Rt _ _ _ _ X Ks K nX _ _ _ ke J nJ _ q sh _ f`. -/
+structure GoalArgs where
+  R : Lean.Expr
+  Rs : Lean.Expr
+  instROps : Lean.Expr
+  Rt : Lean.Expr
+  instST : Lean.Expr
+  instFlat : Lean.Expr
+  instArr : Lean.Expr
+  instKernelOps : Lean.Expr
+  X : Lean.Expr
+  Ks : Lean.Expr
+  K : Lean.Expr
+  nX : Lean.Expr
+  instFlatX : Lean.Expr
+  instArrX : Lean.Expr
+  instReprX : Lean.Expr
+  ke : Lean.Expr
+  J : Lean.Expr
+  nJ : Lean.Expr
+  instIdx : Lean.Expr
+  q : Lean.Expr
+  sh : Lean.Expr
+  instTIT : Lean.Expr
+  f : Lean.Expr
+
+/-- The arguments of a goal `OfFnKernel R f` (after `whnfR`); `none` for another goal. The one place that reads
+them by position. -/
+def GoalArgs.ofGoal? (ty : Lean.Expr) : Option GoalArgs :=
+  if ty.isAppOfArity ``OfFnKernel 23 then
+    let a := ty.getAppArgs
+    some { R := a[0]!, Rs := a[1]!, instROps := a[2]!, Rt := a[3]!, instST := a[4]!, instFlat := a[5]!,
+           instArr := a[6]!, instKernelOps := a[7]!, X := a[8]!, Ks := a[9]!, K := a[10]!, nX := a[11]!,
+           instFlatX := a[12]!, instArrX := a[13]!, instReprX := a[14]!, ke := a[15]!, J := a[16]!, nJ := a[17]!,
+           instIdx := a[18]!, q := a[19]!, sh := a[20]!, instTIT := a[21]!, f := a[22]! }
+  else none
+
+/-- The scalar and its storage: `R Rs [ROps R] Rt [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+[ArrayType Rs R]`, the first arguments of the launches. -/
+def GoalArgs.scalarArgs (g : GoalArgs) : Array Lean.Expr :=
+  #[g.R, g.Rs, g.instROps, g.Rt, g.instST, g.instFlat, g.instArr]
+
+/-- The element type and its storage: `X Ks K nX [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+[KernelElem X R]`. -/
+def GoalArgs.elemArgs (g : GoalArgs) : Array Lean.Expr :=
+  #[g.X, g.Ks, g.K, g.nX, g.instFlatX, g.instArrX, g.instReprX, g.ke]
+
+/-- The index type of the launch: `J nJ [IndexType J nJ] q sh [TensorIndexType J nJ q sh]`. -/
+def GoalArgs.indexArgs (g : GoalArgs) : Array Lean.Expr := #[g.J, g.nJ, g.instIdx, g.q, g.sh, g.instTIT]
+
+/-- All the arguments, in the order of `OfFnKernel` (and of the first binders of `OfFnKernel.mk`). -/
+def GoalArgs.toArray (g : GoalArgs) : Array Lean.Expr :=
+  g.scalarArgs ++ #[g.instKernelOps] ++ g.elemArgs ++ g.indexArgs ++ #[g.f]
+
 /-- The translation of a goal `OfFnKernel R f`: the arguments of the goal, the kernel, its parameters and its
 inputs, and the proof of the field `evalAt_eq`. -/
 structure Result where
-  args : Array Lean.Expr
+  goal : GoalArgs
   /-- The captured values of the parameters and the captured tensors, in order. -/
   paramVals : Array Lean.Expr
   bufVals : Array Lean.Expr
-  /-- Every buffer is a buffer of reals (the launch on the operands takes tensors of reals). -/
-  allReal : Bool
   kernel : Lean.Expr
   params : Lean.Expr
   ins : Lean.Expr
@@ -1227,11 +1253,9 @@ structure Result where
 /-- **`compile_ofFn`** on the goal `OfFnKernel R f`: the translation, not yet assigned. -/
 def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
   let ty ← whnfR (← instantiateMVars (← goal.getType))
-  unless ty.isAppOfArity ``OfFnKernel 23 do
-    throwError "compile_ofFn: the goal is not `OfFnKernel R f`:{indentExpr ty}"
-  let args := ty.getAppArgs
-  let R := args[0]!; let Rt := args[3]!; let instST := args[4]!
-  let X := args[8]!; let J := args[16]!; let sh := args[20]!; let f := args[22]!
+  let some g := GoalArgs.ofGoal? ty | throwError "compile_ofFn: the goal is not `OfFnKernel R f`:{indentExpr ty}"
+  let R := g.R; let Rt := g.Rt; let instST := g.instST
+  let X := g.X; let J := g.J; let sh := g.sh; let f := g.f
   -- the element: a scalar, or a small tensor of a literal shape
   let (outTy, outShape) ← do
     if X.isAppOf ``SmallTensor then
@@ -1249,8 +1273,6 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
       | some (b, h) => pure (b, some h)
       | none => pure (body0, none)
     let jd ← j.fvarId!.getDecl
-    let unitTy := mkConst ``Unit
-    let _ := unitTy
     let inf : Info := { R, Rt, instST, locals := #[j.fvarId!], item := j.fvarId!, outTy, outShape }
     let sc0 : Scope := { ρ := mkConst ``Unit.unit }
     let body ← prepare body outer
@@ -1268,7 +1290,7 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
     let gid ← mkAppM ``Fin.val #[← mkAppM ``IndexType.toFin #[j]]
     let odims ← mkAppM ``HTuple.toList #[sh]
     let c ← mkAppOptM ``Ctx.mk #[R, Rt, instST, S, params, views, gid, odims]
-    let ec : ECtx := { ctx4 := #[R, args[2]!, Rt, instST], S, c, params, views, odims, paramTys, bufTys }
+    let ec : ECtx := { ctx4 := #[R, g.instROps, Rt, instST], S, c, params, views, odims, paramTys, bufTys }
     let (irBody, pf) ← withExistingLocalDecls (jd :: st.decls.toList) (eb ec)
     if irBody.hasFVar then
       throwError "compile_ofFn: internal error: the kernel depends on a variable{indentExpr irBody}"
@@ -1279,10 +1301,8 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
       | none => pure pf
     let pf := hint pf (← mkEq evalAt (mkApp f j))
     let pfAll ← mkLambdaFVars #[j] pf
-    let allReal : Bool := st.bufIns.all (fun b => b.2 == tyReal)
-    let paramVals := st.params.map (·.val)
-    let r : Result := ⟨args, paramVals, st.bufs, allReal, kernel, params, ins, pfAll⟩
-    return r
+    return { goal := g, paramVals := st.params.map (·.val), bufVals := st.bufs, kernel, params, ins,
+             evalAtEq := pfAll }
 
 end
 

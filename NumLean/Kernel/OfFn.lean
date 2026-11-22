@@ -7,7 +7,7 @@ public import NumLean.Kernel.Run.ElemKernelLemmas
 # `Tensor.ofFnK`: `Tensor.ofFn` as one kernel launch
 
 `Tensor.ofFnK f` is `Tensor.ofFn f` (`Tensor.Lemmas.ofFnK_eq`, `Kernel/OfFnLemmas.lean`), computed by **one launch
-of a per-element kernel** that the tactic `compile_ofFn` (`Kernel/Compile.lean`) translates from the body of `f`
+of a per-element kernel** that the tactic `compile_ofFn` (`Kernel/OfFn/Compile.lean`) translates from the body of `f`
 when the term is elaborated:
 
 ```lean
@@ -28,7 +28,7 @@ scalars it runs through `KernelOps R` (the interpreter by default, the device on
   axes of the launch;
 * `Tensor.ofFnK f (c := by compile_ofFn)`: the launch.
 
-What the body of `f` may use is listed at `compile_ofFn` (`Kernel/Compile.lean`).
+What the body of `f` may use is listed at `compile_ofFn` (`Kernel/OfFn/Compile.lean`).
 -/
 
 @[expose] public section
@@ -38,7 +38,7 @@ namespace NumLean.KernelLang
 open NumLean.Tensor
 
 /-- `compile_ofFn`: proves `OfFnKernel R f` by translating the body of `f` to a per-element kernel. The elaborator
-is in `Kernel/Compile.lean`; the syntax is declared here so that `Tensor.ofFnK` can name it as its default. -/
+is in `Kernel/OfFn/Compile.lean`; the syntax is declared here so that `Tensor.ofFnK` can name it as its default. -/
 syntax (name := compileOfFn) "compile_ofFn" : tactic
 
 /-- **The elements a per-element kernel computes**: the scalar `R` (IR `real`) and the small tensors

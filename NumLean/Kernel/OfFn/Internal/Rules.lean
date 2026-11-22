@@ -11,7 +11,7 @@ public import NumLean.Kernel.Run.InPlaceLemmas
 /-!
 # The step lemmas of `compile_ofFn`
 
-One lemma per construct that `compile_ofFn` (`Kernel/Compile/Internal/Meta.lean`) translates: if the parts of an
+One lemma per construct that `compile_ofFn` (`Kernel/OfFn/Internal/Meta.lean`) translates: if the parts of an
 IR node evaluate to the encodings of the parts of a Lean term, the node evaluates to the encoding of the term. The
 meta-program applies them bottom-up, so the proof of a compiled body is a tree of these lemmas, checked once by the
 kernel of Lean.

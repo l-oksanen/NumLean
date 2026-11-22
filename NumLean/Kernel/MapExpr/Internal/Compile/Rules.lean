@@ -142,7 +142,7 @@ ruleproc compileParam , {K : Type} [ROps K] {nvar nparam : Nat} (vars : Fin nvar
       mkApp4 (mkConst ``MapExpr.param) K nvar nparam idx
 
 open Lean Meta in
-/-- The literal rule: if `e` is a numeric literal (`isMapLiteral`), the tree is `lit e`, by
+/-- The literal rule: if `e` is a numeric literal (`NumLit.isNumLit`), the tree is `lit e`, by
 `eval_lit`. It runs before the theorem rules, so that `-2.5` becomes one literal and not
 `neg (lit 2.5)`. -/
 @[compile_map high]
