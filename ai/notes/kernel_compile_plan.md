@@ -1,6 +1,8 @@
 # Compiling Lean bodies to the kernel language: `Tensor.ofFnK` and `compile_ofFn`
 
-Branch `kernel-compile` (worktree `../NumLean-kernel-compile`), branched from `kernel-port` at `6d6642f5`.
+Status: merged into `kernel-port` (2026-11-22) and in the library: `NumLean/Kernel/OfFn.lean` (`Tensor.ofFnK`,
+`OfFnKernel`), `NumLean/Kernel/OfFn/Compile.lean` (`compile_ofFn`), the translator in `NumLean/Kernel/OfFn/Internal/`.
+The sections below are the record of the work, by date; "Next" is what is open.
 
 ## Goal
 
@@ -11,7 +13,7 @@ device). Index types are compiled to integer arithmetic on positions, which the 
 ## Decisions (with the user, 2026-11-22)
 
 * A **meta-program**, not an `apply_rulesets` search: it has to be fast. The extension hatch is the step lemmas
-  (one per construct, `Kernel/Compile/Internal/Rules.lean`); a later step can let users tag their own.
+  (one per construct, `Kernel/OfFn/Internal/Rules.lean`); a later step can let users tag their own.
 * `Tensor.ofFn` stays as it is; **`Tensor.ofFnK`** is the kernel version (`Tensor.Lemmas.ofFnK_eq`:
   `ofFnK f = ofFn f`). Code chooses it explicitly (`det` probably keeps `ofFn`: its launches are small).
 * **Concrete scalar for compiled code**: at `Float32`/`Float64` the kernel is compiled to C; generic code
@@ -24,7 +26,7 @@ device). Index types are compiled to integer arithmetic on positions, which the 
 
 * `OfFnKernel R f` (`Kernel/OfFn.lean`): an `ElemKernel .real`, its parameters, its input buffers, the proof that
   the work item `j` (launch over the axes of `J`) computes `f j`, and optionally its compiled code.
-* `compile_ofFn` (`Kernel/Compile.lean`, translator in `Kernel/Compile/Internal/Meta.lean`) works in two passes:
+* `compile_ofFn` (`Kernel/OfFn/Compile.lean`, translator in `Kernel/OfFn/Internal/Meta.lean`) works in two passes:
   the first reads the body and collects parameters (closed subterms) and buffers (captured tensors); the second
   builds the IR and the proof from the step lemmas once the signature is known.
 * Encodings: a scalar is itself; a natural `n` is `(n : Int)`; an index `t` is `((toFin t).val : Int)`; a
@@ -42,7 +44,7 @@ literals, reads of captured tensors of scalars over any index type (typed and un
 comparisons on `Nat`, `Fin`, scalars; `¬ ∧ ∨`; unfolding of other definitions. Launch index types: `Fin n` and
 products of them.
 
-Tests: `Tests/Kernel/Compile/OfFn.lean` (GradBench bodies in every model, one at `Float64` with compiled code,
+Tests: `Tests/Kernel/OfFn/Compile.lean` (GradBench bodies in every model, one at `Float64` with compiled code,
 the error message). Benchmark and bit-for-bit check: `Benchmarks/OfFnKBench.lean`.
 
 ### Measurements
@@ -89,7 +91,7 @@ fill of the fresh output, the call.
   acc := g acc i` (`Compile.Lemmas.foldl`), in the order of the fold, so the bits are the fold's. The loop variable
   is an index local (`int`, the position of `i : Fin n`); `n` may depend on the work item (`sum j.val …`).
 * A fold inside an expression is made a `let` of the body first (`findFold?`, the same term up to `zeta`), and a
-  fold behind definitions (`sum n f`) is unfolded to the fold first (`exposeFolds`).
+  fold behind definitions (`sum n f`) is unfolded to the fold first (`unfold?`).
 * `@[kernel_rewrite]`: equations `lhs = rhs` that `compile_ofFn` applies first (`simp only` with them, `let`s
   kept); the translation is then proved through the equation. This is how a library hands its own loops to the
   translator (NumLeanAD's `sum`, over `for_all_fast`, needs `sum n f = Fin.foldl n (fun s i => s + f i) 0`).
@@ -159,7 +161,7 @@ point by `i % (n + 1)`, not a `LookupMap`): 1000 obs 50.7 → 23.5 (2.2×), 1000
 
 `plan/index-storage-plan` (LookupMap on `IndexArray`) merged into this branch (one conflict, the trusted
 allow-list). `map.get i` is a load of an input buffer of integers `AnyBuf.ofLookupMap map`
-(`Kernel/Compile/Internal/Lookup.lean`): entries `table[j]`, range `[0, n]` (so `Kernel.bound` bounds every index
+(`Kernel/OfFn/Internal/Lookup.lean`): entries `table[j]`, range `[0, n]` (so `Kernel.bound` bounds every index
 read through it), storage the table's 32-bit words read as `Int32` without a copy (`Buffer.asInt32`, for
 `n ≤ 2 ^ 31`; beyond, 64-bit words that no compiled text reads, and the launch runs the semantics). Step lemma
 `Compile.Lemmas.lookupGet`. A kernel with a buffer of integers has no launch on its operands (`Host.plainSig`):
@@ -192,10 +194,9 @@ only; `compile_ofFn` asks for the scalar of the call: the handler 1000 → 650 m
    compile time: see "Compile time" above (the translation is no longer the cost).
 1. (Partly done.) The rest of the fixed cost: the run-time test (bounds known by typing), the zero fill. For
    tiny launches, a Lean-native lowering of the same IR.
-2. Phase 2, rest: integer buffers (`LookupMap.get`, ht's `pos[corr.get i, j]`, ba's camera gather). Waits on
-   master's plan to store `LookupMap` in `IndexArray` (6fb5d976); the kernel needs the range of the entries
-   (`< n`, from `LookupMap.Valid`) for `Kernel.bound`. ht's `skinStep`/`boneStep` read only tensors and are
-   already in the subset. The `@[kernel_rewrite]` equation of NumLeanAD's `sum` belongs in NumLeanAD.
+2. Phase 2, rest: the launch on the operands for kernels with buffers of integers (`Host.plainSig`, `addPlain` in
+   `Host/Attr.lean`; reads through a `LookupMap` work, through the general launch, see "Lookup maps"). The
+   `@[kernel_rewrite]` equation of NumLeanAD's `sum` belongs in NumLeanAD.
 3. Phase 3, rest: small tensors at non-literal indices (`comp` of an IR value), ranks above 2, small-tensor `let`s
    inside loop bodies (`compileStmt` substitutes them), vector loads (`loadv`) for the components of `x[t]`.
 4. Done for `tanh` (`Lib.tanh`, `__builtin_tanh` on the host). The other `ROps` functions the same way when

@@ -4,8 +4,7 @@
 
 The native `Float64`, `Float32`, `Complex64`, `Complex32` and their tensors carry a-priori
 error bounds against the exact real result, with no run-time cost (nothing is computed or checked
-unless the user chooses to). The plan and its measurements are in `ai/notes/rounding_plan.md`;
-this is the summary.
+unless the user chooses to). This is the summary; the statements are in `NumLean/Rounding/`.
 
 ### What is stated
 
@@ -17,7 +16,7 @@ this is the summary.
     They are `2⁻⁵³` and `2⁻¹⁰⁷⁵` at `Float64` (`Float64.unitRoundoff_eq_two_zpow`,
     `Float64.underflowBound_eq_two_zpow`) and `2⁻²⁴` and `2⁻¹⁵⁰` at `Float32`
     (`Float32.unitRoundoff_eq_two_zpow`, `Float32.underflowBound_eq_two_zpow`), in
-    `NumLean/Rounding/Instances.lean`.
+    `NumLean/Rounding/ScalarInstances.lean` (in the namespaces `Float64.Lemmas`, `Float32.Lemmas`).
   - Where the scalar instances come from. `Float64` and `Float32` are IEEE binary floats through
     core's model, stated once as the class `IEEEBinary F` (`NumLean/Rounding/Internal/IEEE/Binary.lean`):
     the format, the unpacking and the definitional facts that hold by `rfl`. Every law (the standard
@@ -51,7 +50,7 @@ this is the summary.
     `Format.underflowBound` (`NumLean/Rounding/Internal/IEEE/Model/Basic.lean`) are the same constants for the
     model proofs.
 
-### Which facts are allowed (plan rule 1)
+### Which facts are allowed
 
 A fact about a float type is allowed iff it holds for every IEEE-conforming evaluation, in any
 order, with or without FMA. So the library states:
@@ -62,7 +61,11 @@ order, with or without FMA. So the library states:
 
 It never states an algebraic identity that would pin the evaluation (associativity,
 `axpy a x y = a * x + y`, `rfl` spec lemmas). There are no exact `Lawful*` arithmetic instances at
-float storage; exact algebra stays at `ℝ` and `ℂ` (`Array` storage).
+float storage; exact algebra stays at `ℝ` and `ℂ` (`Array` storage). The exceptions are the classes whose law is
+the order of evaluation itself, which an implementation chooses to keep: `LawfulTensorKernelOps` and
+`LawfulComplexTensorKernelOps` (the maps and the sequential reductions, on every storage), and
+`LawfulTensorScatterAddOps` (every destination adds its contributions in the order of the indices; the instances
+at `Buffer Float32`, …, `Buffer Complex64`).
 
 The laws of the data are literal fields of the `XOps` classes with default proofs `by intros; rfl`,
 and are never hypotheses of a theorem:
@@ -109,11 +112,11 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
 
 **Classes and instances.**
 
-  - `LawfulRoundingROps`: `ℝ`, `Float64`, `Float32` (`NumLean/Rounding/Instances.lean`). `Float64` and `Float32` are
+  - `LawfulRoundingROps`: `ℝ`, `Float64`, `Float32` (`NumLean/Rounding/ScalarInstances.lean`). `Float64` and `Float32` are
     `LawfulRoundingROps.ofIEEEBinary` over the layer `IEEEBinary`
     (`NumLean/Rounding/Internal/IEEE/Binary.lean`), with their `IEEEBinary` instances in
     `Rounding/Internal/Float64.lean` and `Float32.lean`; their `ToReal` is the generic `IEEEBinary.instToReal`.
-  - `LawfulRoundingRCOps`: `ℂ`, `Complex64`, `Complex32` (`Rounding/Instances.lean`,
+  - `LawfulRoundingRCOps`: `ℂ`, `Complex64`, `Complex32` (`Rounding/ScalarInstances.lean`,
     the proofs in `Rounding/Internal/Instances.lean`). Complex multiplication is
     given as bounds only (its real and imaginary parts are two roundings each, and the exact formula
     would fix an evaluation). The norm form is `LawfulRoundingRCOps.norm_mul_error_le`
@@ -123,8 +126,11 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
   - Kernels, `LawfulRoundingTensorRingOps` (componentwise; instances `Buffer Float64`,
     `Buffer Float32`, exact at `Array ℝ`) and `LawfulRoundingComplexTensorRingOps` (norm form;
     instances `Buffer Complex64`, `Buffer Complex32`, `Array ℂ`). The instances are in
-    `NumLean/Rounding/Instances.lean`, with the proofs in `Rounding/Internal/Host.lean` and
-    `Rounding/Internal/ComplexHost.lean`.
+    `NumLean/Rounding/Instances.lean`. At `Buffer Float64` and `Buffer Float32` the instance of `TensorRingOps`
+    is the dispatch of the host between NumLean's loops and the compiled kernels (`Kernel/Host/Auto.lean`), and
+    its rounding laws are `KernelLang.Host.Lemmas.lawfulRoundingTensorRingOpsAuto64`/`…32`: both branches are
+    within the bounds (the kernels with `fma`, `Kernel/Ring/RoundingLemmas.lean`). The others are the generic
+    proofs of `Rounding/Internal/Host.lean` and `Rounding/Internal/ComplexHost.lean`.
   - The real kernel fields (`NumLean/Rounding/Interface.lean`), `N` the number of
     summed terms, with the leading bound of each (the class docstrings have the full statements):
       - `tensorSum`: `γ(N-1) Σ |xᵢ|`;
@@ -143,12 +149,13 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
         row-major position of the entry), present in both `LawfulRoundingTensorRingOps` and
         `LawfulRoundingComplexTensorRingOps`.
     Each field names its constants with `let` and reads the entries with `Tensor.atLayout`. All of
-    them are proved once, for every storage, by `ArrayType.lawfulRoundingTensorRingOps` and
-    `ArrayType.lawfulRoundingComplexTensorRingOps`.
+    them are proved once for the generic instance on every storage, by `ArrayType.lawfulRoundingTensorRingOps`
+    and `ArrayType.lawfulRoundingComplexTensorRingOps`, and for the kernels of the kernel language by
+    `KernelLang.Lemmas.lawfulRoundingTensorRingOps` (`Kernel/Ring/`).
   - The complex bounds are in norm form with `√2 γ` constants (a complex product errs by at most
     `μ ‖·‖ ‖·‖ + κ` with `μ = cmulRelErr R`, `κ = cmulAbsErr R`; a dot product adds
     `cdotAbsErr R N`). The exact constants are in the
-    docstrings of `NumLean/Rounding/ComplexInterface.lean` and in the plan note.
+    docstrings of `NumLean/Rounding/ComplexInterface.lean`.
 
 **The norm.** `Tensor.rnorm_error_le` and `Tensor.rnorm_error_le_complex`
 (`NumLean/Rounding/Tensor.lean`) bound `RNorm.rnorm x = √(x·x)` against the exact
@@ -169,9 +176,8 @@ Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and 
     (`fl(x·y) = (x + Δx)·y + e`, `|Δxᵢ| ≤ γ N |xᵢ|`) and `Tensor.matVecMul_backward`
     (`fl(A x) = (A + ΔA) x + e`).
   - `logSumExp` and `softmax` are example algorithms, not operations
-    (`NumLean/Algorithms/LogSumExp.lean`, namespace `NumLean.Tensor`: `x.logSumExp`, `x.softmax`,
-    with `x : R^[n + 1]`). They are max-shifted, with `Tensor.maxEntry`
-    (`NumLean/Tensor/MaxEntry.lean`), and written on `Tensor.map`, `mapSum` and `mapMax`
+    (`NumLean/Tensor/Operations.lean`, namespace `NumLean.Tensor`: `x.logSumExp`, `x.softmax`,
+    with `x : R^[n + 1]`). They are max-shifted, with `Tensor.maxEntry` (same file), and written on `Tensor.map`, `mapSum` and `mapMax`
     (they need `[TensorKernelOps Rs R]`, the bounds also `[LawfulTensorKernelOps Rs R]`; see
     [Element-wise code](#element-wise-code-tensormap)). The naive versions `logSumExpNaive` and `softmaxNaive`
     (`x : R^[n]`) are there too. The bounds `logSumExp_error_le`, `softmax_error_le`,
@@ -186,7 +192,7 @@ Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and 
     `softmax_eq : toReal x.softmax[i] = Real.softmax (toRealVec x) i`, from
     `toReal_sumExpSub : toReal (x.sumExpSub m) = ∑ i, Real.exp (toRealVec x i - toReal m)`; the shift
     `m = x.maxEntry` cancels, so no property of `maxEntry` is used.
-  - 1-D linear interpolation is `Tensor.linearInterp` (`NumLean/Algorithms/LinearInterp.lean`,
+  - 1-D linear interpolation is `Tensor.linearInterp` (`NumLean/Tensor/Operations.lean`,
     `f : R^[n + 1]`): the clamped `ROps.cellIndex`, the exact fractional part `s - floor s`, and
     `linearInterp_error_le` (`γ 3 (M + L) + (1 + u) η`) and `linearInterp_error_le_of_perturb`
     (the same against the interpolant at a nearby real, plus `L |s - σ|`, the cell flip). The
@@ -233,19 +239,18 @@ their exactness; `IEEE/Model/Pack.lean` has `toNat_one_append` and imports Batte
 
 **Examples at `Float64`**, one constants-filled test per kernel with `u = 2⁻⁵³` and
 `η = 2⁻¹⁰⁷⁵`, the others through the named constants: `Tests/Rounding/Instances.lean`,
-`Tests/Rounding/TensorRounding.lean`, `Tests/Rounding/MatrixRounding.lean`, `Tests/Algorithms/LogSumExp.lean`,
-`Tests/Algorithms/LinearInterp.lean`.
+`Tests/Rounding/TensorRounding.lean`, `Tests/Rounding/MatrixRounding.lean`, `Tests/Tensor/LogSumExp.lean`,
+`Tests/Tensor/LinearInterp.lean`.
 
 **Not covered.**
 
-  - `TensorScatterAddOps`: accumulation into colliding indices is order-dependent, so it has no law.
   - Complex division. Complex powers `z ^ n`, `z ^ k` (`npowBinRec`, `zpowRec`: repeated squaring)
     have no stated bound.
   - Division and square root have no nearest-float statements in the toolkit, and there is no
     double-double division.
-  - FMA contraction: the bounds hold with or without a fused multiply-add for the Lean bodies, but
-    the C kernels must not contract (above). A *written* `IEEEBinary.fma` is modelled, see
-    [Fused multiply-add](#fused-multiply-add).
+  - FMA contraction by the C compiler: the bounds of the summation folds hold with or without it, but the
+    fused kernels are proved for the `fma`s they write, so the C must not contract anything else
+    (`-ffp-contract=off`, below). A *written* `ROps.fma` is modelled, see [Fused multiply-add](#fused-multiply-add).
   - Compensated (Kahan) summation.
   - libm accuracy: tier 3 is assumed, not proved.
   - `ROps.floorInt` is model code, about 2 µs per element, so it stays off hot paths;
@@ -260,30 +265,30 @@ their exactness; `IEEE/Model/Pack.lean` has `toNat_one_append` and imports Batte
   - The compiled code calls the C operators. Lean already trusts them to agree with that model; this
     library adds no assumption there.
   - The tier-3 functions are assumptions, as above.
-  - The only other trusted code is the `implemented_by` C `floor`/`ceil`/`round` and core's extern `fma`/`fmaf`,
-    see [`unsafe` views and trusted run-time code](#unsafe-views-and-trusted-run-time-code).
+  - The other trusted code at the floats is the `implemented_by` C `floor`/`ceil`/`round`, core's extern
+    `fma`/`fmaf`, and the compiled kernels of the host (the C that `@[kernel_extern]` generates computes the
+    semantics of its kernel: `Host.Compiled.store`). The list is the section "Trusted run-time code" of
+    `AGENTS.md`.
   - There are no axioms beyond the standard three: `Tests/Audit.lean` checks it at build time.
 
 ### Fused multiply-add
 
-`IEEEBinary.fma a b c` (a field of the layer `NumLean/Rounding/Internal/IEEE/Binary.lean`; instances
-`Float.fma`, `Float32.fma`) is `a * b + c` rounded once. **Placement:** a field of
-`IEEEBinary`, neither of `ROps` nor a class `FMAOps` of its own. Its only law is the single rounding
-of the exact value, a statement about the model: the literal equation `fma a b c = a * b + c` is
-false for floats (so it is not an `XOps` law, which holds for every instance) and nothing that
-floats violate is left to put in a `LawfulXOps`. A field of `ROps` would need an `ℝ` instance and
-make every `ROps` consumer and `LawfulRoundingROps` mention FMA, although the rounding bounds hold
-with or without contraction; a separate `FMAOps F` would add a class parameter to every exactness
-lemma, and all of them need `IEEEBinary F` anyway. A kernel that wants FMA is generic in
-`[ROps F] [IEEEBinary F]`, like the exactness lemmas. The laws, all in `NumLean.IEEEBinary`:
-`isFinite_fma` (a finite result has finite operands), `fma_error_le`
-(`|fma a b c - (a * b + c)| ≤ u |a * b + c| + η`, the standard model with the underflow term of
-`*`), `isNearestFloat_fma` (a nearest float of the exact value, which the error-free transformations
-are proved from) and `toReal_fma_of_isBinaryFloat` (exact when the exact value is on the grid and
-within `maxFinite F`).
+`ROps.fma a b c` (a field of `ROps`, `NumLean/Scalar/ROps.lean`) is `a * b + c` rounded once on floats
+(core's `Float.fma`, `Float32.fma`) and the exact `a * b + c` on exact models (`LawfulROps.toReal_fma`). Its
+rounding laws are fields of `LawfulRoundingROps` (`NumLean/Rounding/Scalar.lean`): `isFinite_fma` (a finite
+result has finite operands) and `fma_error_le` (`|fma a b c - (a * b + c)| ≤ u |a * b + c| + η`, the standard
+model with the underflow term of `*`). The layer `IEEEBinary` ties it to the model (`unpack_fma`); the grid facts
+are in `NumLean.IEEEBinary` (`NumLean/Rounding/Internal/IEEE/Fma.lean`): `isNearestFloat_fma` (a nearest float of
+the exact value, which the error-free transformations are proved from) and `toReal_fma_of_isBinaryFloat` (exact
+when the exact value is on the grid and within `maxFinite F`).
 
-At `Float64`/`Float32`, `IEEEBinary.fma` compiles to C `fma`/`fmaf`: an inline `vfmadd` with
-`-mfma`, otherwise a call to libm.
+The folds in which every term is one `fma` are `Rounding.fmaSum` and `Rounding.fmaLoop`
+(`NumLean/Rounding/Fused.lean`), with their bounds in `Rounding/FusedLemmas.lean`; they are the specifications of
+the fused kernels of the kernel language (`Update.fmaSum`, `Gemm.entry`), whose bounds the compiled `axpy`, `ger`,
+`gemv` and `gemm` of the host and of a device satisfy (`Kernel/Ring/RoundingLemmas.lean`).
+
+At `Float64`/`Float32`, `ROps.fma` compiles to C `fma`/`fmaf`: an inline `vfmadd` with `-mfma`, otherwise a
+call to libm (`Tests/Scalar/Fma.lean` pins it against the model).
 
 ### Exactness toolkit: error-free transformations and double-double
 
@@ -314,9 +319,8 @@ At `Float64`/`Float32`, `IEEEBinary.fma` compiles to C `fma`/`fmaf`: an inline `
   - `DoubleDouble F` (`NumLean/Scalar/DoubleDouble.lean`, namespace `NumLean.DoubleDouble`): a
     pair `hi`, `lo`, with `ofFloat`, `IsNormalized`, `normalize`, `add`, `mulF` (by a float), `mul`,
     and `add_spec`, `mulF_spec`, `mul_spec`. Relative errors `5u²/(1-4u)`, `2u²/(1-u)²`,
-    `6u²/(1-4u)` for `u = unitRoundoff F`. It has no `ROps` or notation instances (plan rule 6) and
-    no `div`. The gap to Joldes–Muller–Popescu 2017 is recorded in
-    `ai/notes/exactness_toolkit_plan.md` ("Phase 2 record: error constants").
+    `6u²/(1-4u)` for `u = unitRoundoff F`. It has no `ROps` or notation instances and
+    no `div`. Its constants are those of the literature up to the gap to Joldes–Muller–Popescu 2017.
 
 **Hypotheses.** They are on exact values `toReal x` and on finiteness, never on unpacked records: no
 overflow is `|exact| ≤ maxFinite F`; an underflow hypothesis appears only where the classical
@@ -330,7 +334,7 @@ results with `let`. The full list is in the layer docstring of
   - The package that compiles the kernel needs `-mfma -ffp-contract=off` (see [Using NumLean from
     another Lake project](#using-numlean-from-another-lake-project--mfma--ffp-contractoff)).
   - Every function that returns a pair or a structure is `@[inline]`; otherwise a call at `Float64`
-    is not specialised and is about 7 times slower (Phase 1 benchmarks in the plan note).
+    is not specialised and is about 7 times slower.
   - Its correctness is the composition of the `_spec` theorems; the proof is a few lines.
   - At `Float64`, format side conditions such as `3 ≤ precision Float64` close by
     `decide +kernel`, `u` by `Float64.unitRoundoff_eq_two_zpow`, and constants given by their bits
@@ -373,15 +377,15 @@ hypotheses (for `|k| ≥ 2`) and the identity `r + ρ = x - k L`, and that the n
 is inexact. A real `exp` then subtracts `k·L_lo` (the low part of `ln 2`) from `r` with an `fma`,
 and evaluates the table and the polynomial.
 
-### Order independence and `-ffp-contract=off` (plan rule 5)
+### Order independence and `-ffp-contract=off`
 
-Every summation bound holds for any summation tree: a tree with `n` leaves has depth at most
-`n - 1`, and the bound is `γ` of the depth. So the blocked and vectorized C kernels are covered as
-well as the Lean bodies, provided no FMA contraction happens. The C files are compiled with
-`-ffp-contract=off`. The flag stays in `lakefile.lean`, and the C file `c/complex64_tensor_ops.c`
-says so in a comment. NumLean's Lean-generated C is also compiled with `-ffp-contract=off`
-(package-level `moreLeancArgs` in `lakefile.lean`), and downstream packages must do the same (see
-the section at the top).
+Every summation bound holds for any summation tree: a tree with `n` leaves has depth at most `n - 1`, and the
+bound is `γ` of the depth. So the bounds cover NumLean's loops and the compiled kernels, which sum in the order of
+their chunks or lanes, alike. The compiled kernels also fuse explicitly: the C of a kernel contains the `fma`s that
+its kernel writes, and the bounds of the fused folds cover them (above). Nothing else may be fused, so all C,
+the code that Lean generates and the kernels that `@[kernel_extern]` generates inside it, is compiled with
+`-ffp-contract=off` (package-level `moreLeancArgs` in `lakefile.lean`); downstream packages must set the same
+flags (`README.md`, "Using NumLean from another Lake project"). There is no hand-written C.
 
 ### How to use a bound
 

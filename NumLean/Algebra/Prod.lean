@@ -26,7 +26,7 @@ The operation classes of `NumLean/Algebra/{Group,Ring,Field}.lean` on `A × B`, 
 and the product norm: the L2 `rnorm`, the normed group and ring laws, and the lawful `RNorm`
 instances (`instLawfulRNormProd`, `instLawfulRNormInnerProd`) for products of lawful components.
 
-The theorems that the instances do not need are in `Algebra/ProdLemmas.lean`.
+The theorems here are the ones the instances need; there is no lemma file.
 -/
 
 @[expose] public section

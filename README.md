@@ -56,9 +56,20 @@ build therefore also compiles the shared libraries of the dependencies (Mathlib,
 (for Mathlib about 40 minutes of CPU time and 0.5 GB), and the elaboration of an importing file starts about 2.5 s
 later (the shared libraries are loaded and initialised).
 
+## Tuning
+
+At `Float32` and `Float64` the tensor algebra chooses per call between NumLean's loops and compiled kernels, by
+size, with a tuning table read when the program starts. The default tables are the ones measured on the
+development machine; `lake exe numleanTune` (in this repository) measures the tables of the CPU it runs on and
+writes them to the cache of the user, and `NUMLEAN_TUNING=native` makes programs read them (`NumLean/README.md`,
+"Kernels and backends"). A table changes speed and, at the real floats, the last bits of a result within its
+rounding bound; never more.
+
 ## Documentation
 
 - [`NumLean/README.md`](NumLean/README.md): the naming convention, the layout, how the class families fit together.
 - [`NumLean/Algebra/README.md`](NumLean/Algebra/README.md): the algebra classes and the Mathlib bridges.
-- [`AGENTS.md`](AGENTS.md): the file map of `NumLean/` and the conventions.
+- [`AGENTS.md`](AGENTS.md): the file map of `NumLean/`, the conventions and the trusted run-time code.
+- [`ai/notes/kernel_port_plan.md`](ai/notes/kernel_port_plan.md): the kernel language (`NumLean/Kernel/`): what it is,
+  how a call reaches compiled code, what is open.
 - [`ai/notes/manual_finite_precision.md`](ai/notes/manual_finite_precision.md): the finite-precision chapter of the manual.

@@ -22,14 +22,18 @@
 * **Programs take `XOps`** (`ROps`, `RCOps`, `TensorRingOps`, …): the data and the literal laws that hold at floats.
 * **`ToReal R`** is the noncomputable `toReal : R → ℝ`. It is a parameter of the law classes, never a parent, so
   a program never depends on it.
-* **`LawfulXOps`** is the exact model: `toReal` is a bijective homomorphism (`LawfulROps`, `LawfulRCOps`,
-  `LawfulTensorRingOps`). Instances exist at `ℝ`, `ℂ` and `Array` storage (`instLawfulTensorRingOpsArray`), never
-  at float storage.
+* **`LawfulXOps`** is the exact model: `toReal` is a bijective homomorphism (`LawfulROps`, `LawfulRCOps`), and
+  `LawfulTensorRingOps` says that every method computes its `Vector` specification in the order of the
+  specification. Instances exist at `ℝ`, `ℂ` and `Array` storage (`instLawfulTensorRingOpsArray`), never at float
+  storage. The complex compiled kernels do compute the specification exactly (`Host.Cx.Lemmas.lawfulTensorRingOps`),
+  so the tensor algebra of `Buffer Complex64` and `Buffer Complex32` gives the same bits whichever branch of its
+  dispatch runs; the real ones fuse and reorder (see `# Kernels and backends`).
 * **`LawfulRoundingXOps`** holds the laws of float evaluation: bounds against `toReal`, plus the operations that
   are exact. The exact models are rounding models with `u = η = 0` (`LawfulROps.toLawfulRoundingROps`), so a
   bound stated under `LawfulRoundingROps` covers `ℝ` as well as the floats.
 * **`LawfulTensorKernelOps`, `LawfulComplexTensorKernelOps`** are lawful on every storage, floats included: their
-  laws only fix the evaluation order of the maps and reductions.
+  laws only fix the evaluation order of the maps and reductions. **`LawfulTensorScatterAddOps`** likewise: every
+  destination adds its contributions in the order of the indices.
 * **`ElementaryFnAccuracy R`** (`exp`, `log`, `sin`, …) is an assumption a theorem takes as an instance
   hypothesis. It has no float instance, because core calls libm; at `ℝ` its budget is `0`.
 
@@ -43,10 +47,13 @@
 | `LawfulRoundingTensorRingOps` | `Buffer Float64`, `Buffer Float32`, `Array ℝ` |
 | `LawfulRoundingComplexTensorRingOps` | `Buffer Complex64`, `Buffer Complex32`, `Array ℂ` |
 | `LawfulTensorKernelOps`, `LawfulComplexTensorKernelOps` | every storage |
+| `LawfulTensorScatterAddOps` | `Array` storage, `Buffer Float64`, `Buffer Float32`, `Buffer Complex64`, `Buffer Complex32` |
 
 **What a float fact may say.** It must hold for every IEEE evaluation, in any order, with or without FMA: bounds
 against `toReal`, the exactness of `neg`, `abs`, `max`, `min`, the comparisons, `floor`, `ceil`, `round` and
-`0 + a`, and finiteness. Never an identity that fixes the evaluation, not even `axpy a x y = a * x + y`.
+`0 + a`, the single rounding of a written `ROps.fma`, and finiteness. Never an identity that fixes the evaluation,
+not even `axpy a x y = a * x + y` (the classes of the previous paragraph, whose law is the order itself, are the
+exception). The finite-precision chapter of the manual is `ai/notes/manual_finite_precision.md`.
 
 **Binders.** A program, an exact theorem and a bound:
 
@@ -106,6 +113,18 @@ checked against it (the `getElem_…` theorems).
   from the bound, and the width stays hidden: a kernel is written once over `IndexInteger` (`Storage/IndexInteger.lean`) and an
   operation splits on the storage once, at its top level (`Storage/Internal/IndexArray/WithStorage.lean`). Foreign code wraps or reads
   the words with `IndexArray.ofBuffer`, `toBuffer` and `toBuffer64Wrapping`.
+  These are binding design decisions:
+  1. **The width stays hidden.** `IndexArray n` is the quotient over the 32-bit, 64-bit and `Nat` storages; no type
+     gets a width parameter and the logic never sees a width. A fast implementation splits on the storage once, at
+     the top level of the operation, runs a kernel written once over `IndexInteger`, and proves that the result does
+     not depend on the representative: the template of `WithStorage.lean` (`withStorage`, a cold named formula, a
+     `@[specialize]` kernel, its `_eq`, one call per branch). No kernel reads entries through `x[i]` in its loop.
+  2. **`IndexArray` is the only index storage of the host.** `LookupMap m n` is an `IndexArray m` with a bound;
+     the tables of `Ragged` and `Bucketed` and the arrays of the sparse patterns are `IndexArray`s; there is one
+     `OffsetsValid`. (A per-element accessor pays one branch on the storage; a hot loop is written as a kernel.)
+  3. **The right long-term form wins over churn.** No type, signature, name or statement is kept as it is to spare
+     other code, here or downstream: where a better form exists (a size in the type instead of a field, a hypothesis
+     that is no longer needed, one type instead of two, a clearer name), it is taken.
 * **Element access.** `A[i, j]` and `v[i]` are a binary search, compiled through `getImpl` (`@[csimp]`): machine-word indices, one
   match per index array, a bisection on `USize` positions, no allocation, and the matrix only read, so a `for_all` loop over `A[i, j]`
   counts no references to it (`Tests/IR/SparseAccessIR.lean`; `Tensor/Internal/Compressed/Get.lean`). The sizes are tested by
@@ -128,6 +147,59 @@ checked against it (the `getElem_…` theorems).
 * **Tests and benchmarks.** The tests are in `Tests/Sparse/` (run-time), `Tests/IR/` (generated code), `Tests/Storage/` and
   `Tests/Tensor/`, registered in `Tests.lean` and run by `lake test`. The benchmarks `sparseBenchmark` and `sparseIndexBench` run
   through `scripts/bench_sparse.sh <spmv|bsrmv|select|access>` against the C baselines of `Benchmarks/CBaseline/sparse/`.
+
+# Kernels and backends
+
+**What runs.** A tensor operation is a method of a class of `Interface/` (`TensorRingOps`, `TensorKernelOps`,
+`TensorScatterAddOps`, `TensorType`), resolved at the storage and the scalar of the tensor. The generic instances
+(`Interface/Host/`) are NumLean's loops, written once for every `ArrayType`; at `ℝ`, `ℂ` and `Array` storage they
+are what runs. At the float scalars on `Buffer` storage the code that runs is **the host backend of the kernel
+language** (`Kernel/Host/`): the operations written as kernels (`Kernel/Ops/`, with their proofs), compiled to C by
+`@[kernel_extern]` inside the C of their modules, at `Float32` and `Float64`. A launch of a compiled kernel is
+logically the reference semantics of the kernel; the one trusted statement is `Host.Compiled.store`.
+
+**The size-aware dispatch.** A launch has a fixed cost, so the float instances choose per call between NumLean's
+loops and the compiled kernels, by the size of the call and the class of its layouts:
+
+* `TensorRingOps (Buffer Float64) Float64` and `… Float32` **are** the dispatches `Host.tensorRingOpsAuto64`,
+  `…32` (`Kernel/Host/Auto.lean`). The compiled kernels fuse (`fma`) and sum in the order of their chunks, so the
+  two branches differ in the last bits: **on the real floats only the rounding laws are promised**
+  (`LawfulRoundingTensorRingOps`), and both branches satisfy them. A module below `Kernel/Host/Auto.lean` sees the
+  generic instance at the floats, so it must not resolve this class at a float by instance search
+  (`Tests/Scalar/FloatTensorRingOpsDiamonds.lean`).
+* The other float instances (the complex `TensorRingOps`, `TensorScatterAddOps`, `TensorType`, the real action on
+  `Complex64` tensors) are the generic instances under names (`Interface/Host/Float.lean`), and their code is
+  replaced by `@[csimp]` with dispatches **proved equal** to them (`Kernel/Host/Code.lean`): the complex kernels
+  compute the specification exactly, so there the choice changes no bit.
+* `TensorKernelOps` (the maps and map-reductions) runs NumLean's loops at every scalar.
+
+**Tuning.** The thresholds of the dispatch are a tuning table (`Kernel/Tuning.lean`, `Kernel/Host/Tuning.lean`),
+read once when the program starts and fixed for the run, like a compiler flag. The setting is the environment
+variable `NUMLEAN_TUNING_HOST`, else `NUMLEAN_TUNING`: unset or `default` (the measured default tables), `native`
+(the file of this CPU in the cache of the user, written by `lake exe numleanTune`), or a path. The same machine with
+the same setting computes the same bits in every run; two settings may differ in the last bits, within the bounds.
+A file cannot make a result wrong: the dispatch is lawful for every table.
+
+**`#eval`.** The library is built with `precompileLibrary := true`: Lake compiles it into a shared library and
+loads it for every module that imports it, so `#eval` and `#guard` run the same compiled kernels, with the same
+decisions, as a program (`Tests/Kernel/Host/EvalCompiled.lean`). In a module of the library itself a call of a
+compiled kernel under `#eval` fails.
+
+**No hand-written C.** Every run-time body is Lean or C that `@[kernel_extern]` generates from a kernel. The C is
+compiled with `-mfma -ffp-contract=off`; the rounding bounds cover the `fma`s that a kernel writes, and nothing
+else may be fused (`README.md` at the root: downstream packages set the same flags).
+
+**Devices.** A backend implements the class `KernelOps R` (the launches of a kernel, `Kernel/Run/Tensor.lean`),
+whose laws say that a launch is the reference semantics. NumLeanOpenCL does so on OpenCL devices with the OpenCL
+printer `Kernel.toOpenCL`, and takes NumLean's structures over it: `tensorRingOpsOfKernels` (`Kernel/Ring/`) and
+`Cx.tensorRingOpsLanes` (`Kernel/Complex/`), with their rounding theorems. Element-wise kernels written as lambdas
+are `Tensor.ofFnK` (`compile_ofFn`, `Kernel/OfFn/`), launched through `KernelOps` at any scalar and compiled to C at
+the float scalars.
+
+**Trusted code.** The list of the trusted run-time code and of the tests that pin it is the section "Trusted
+run-time code" of `AGENTS.md`; `python3 -I scripts/check_trusted.py` compares the trusted sites with
+`scripts/trusted_allowlist.txt`. The current state and the open items of the kernel language are in
+`ai/notes/kernel_port_plan.md`.
 
 # Layout
 
@@ -186,10 +258,15 @@ the lines per topic.
 * `Storage/`: packed arrays of scalars: `ByteRepr`, `HasFlatRepr`, `Buffer`, `SetElem`, `CopyInto`, and the index
   arrays `IndexArray` and `IndexInteger`, and the scatter of blocks (`Scatter.lean`).
 * `Interface/`: the contract between `Tensor` and an implementation of storage and compute: `ArrayType`,
-  `TensorType`, `TensorAlgebra`, `TensorKernel`, `TensorScatter`. `Spec/` has the `Vector` reference
+  `TensorType`, `TensorAlgebra`, `TensorKernel`, `TensorScatter`, and `MapExpr/`, the tree of an element-wise
+  map that the kernel classes take (found from a lambda by `compile_map`). `Spec/` has the `Vector` reference
   definitions that the laws are stated against; `Host.lean` lists the host CPU instances, which are in
-  `Host/Internal/`. A class belongs here only if the author of an implementation has to provide or read it.
-* `Kernel/`: kernel expressions, their C printers and the `compile_map` tactic.
+  `Host/Internal/`, and `Host/Float.lean` the named instances of the float scalars. A class belongs here only if
+  the author of an implementation has to provide or read it.
+* `Kernel/`: the kernel language (namespace `KernelLang`): kernels as typed trees with a meaning in every model,
+  their integer analysis, the C and OpenCL code generator, the operations of the tensor classes written as
+  kernels with their proofs, `Tensor.ofFnK` with `compile_ofFn`, the tuning tables, and the host backend that
+  compiles kernels to C (see `# Kernels and backends`). It is above `Tensor/` in the import order.
 * `Tensor/`: `Tensor`, its notation, views, reshapes, gathers, scatters, maps and reductions, linear
   interpolation, `logsumexp` and `softmax`, the compressed layout of CSR and CSC (`Compressed.lean`) and the
   radix sort of `IndexArray` keys (`RadixSort.lean`, with `RadixSortLemmas.lean`), and under `Algebra/` its module and normed structures.

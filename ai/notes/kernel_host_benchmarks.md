@@ -14,15 +14,16 @@ The time of one call of every method of `TensorRingOps` (`NumLean/Interface/Tens
 * **OpenBLAS**: the routine of the same operation, where BLAS has one.
 
 The tables below are generated. They are the state **after** the work on the per-call cost of the compiled
-kernels (the launches on the operands, the kernels of `axpySelf`, `ger` and `gemv`, the dispatch by layout); the
-section "Before and after" at the end compares with the first run (commit `cc62ebbc` has that run in full).
+kernels (the launches on the operands, the kernels of `axpySelf`, `ger` and `gemv`, the dispatch by layout); the first
+run is in commit `cc62ebbc`. The thresholds measured here are the default tuning tables of the host
+(`NumLean/Kernel/Host/Tuning.lean`); `lake exe numleanTune host` measures the tables of another machine.
 
 ## How to re-run
 
 ```
-Tests/Kernel/Host/table.sh --fresh          # everything, about 7 minutes; rewrites the generated section below
-Tests/Kernel/Host/table.sh op=axpy,dot      # a part: its lines replace the earlier ones, the tables are rewritten
-Tests/Kernel/Host/table.sh --no-run         # only the tables again, from the lines of the earlier runs
+Benchmarks/Kernel/Host/table.sh --fresh          # everything, about 7 minutes; rewrites the generated section below
+Benchmarks/Kernel/Host/table.sh op=axpy,dot      # a part: its lines replace the earlier ones, the tables are rewritten
+Benchmarks/Kernel/Host/table.sh --no-run         # only the tables again, from the lines of the earlier runs
 ```
 
 The filters are `op=`, `prec=` (`f32`, `f64`), `layout=` (`contig`, `strided`, `colmajor`), `impl=` (`generic`,
@@ -30,11 +31,11 @@ The filters are `op=`, `prec=` (`f32`, `f64`), `layout=` (`contig`, `strided`, `
 
 | file | what |
 |---|---|
-| `Tests/Kernel/Host/TableBench.lean` | the Lean program: one line `op layout prec n impl ns` per measurement on stdout |
-| `Tests/Kernel/Host/TableLayouts.lean` | the strided and column-major layouts with their proofs |
-| `Tests/Kernel/Host/TableOpenBLAS.c` | the same sizes and layouts with OpenBLAS, the same lines with `impl = openblas` |
-| `Tests/Kernel/Host/table.py` | the lines to markdown: the summary tables and one table per layout, operation, precision |
-| `Tests/Kernel/Host/table.sh` | builds both programs, runs them pinned to one core, rewrites the generated section |
+| `Benchmarks/Kernel/Host/TableBench.lean` | the Lean program: one line `op layout prec n impl ns` per measurement on stdout |
+| `Benchmarks/Kernel/Host/TableLayouts.lean` | the strided and column-major layouts with their proofs |
+| `Benchmarks/Kernel/Host/TableOpenBLAS.c` | the same sizes and layouts with OpenBLAS, the same lines with `impl = openblas` |
+| `Benchmarks/Kernel/Host/table.py` | the lines to markdown: the summary tables and one table per layout, operation, precision |
+| `Benchmarks/Kernel/Host/table.sh` | builds both programs, runs them pinned to one core, rewrites the generated section |
 
 The lines of the runs are kept in `.lake/build/host-tests/table-raw.txt` (not committed).
 
@@ -70,8 +71,8 @@ the best of `REPS` measurements (5). A call of more than 1 s is measured twice, 
 run in place on a tensor that only the loop holds, the state goes from one measurement to the next (there is no
 copy inside a measurement), and the sizes are hidden from the compiler (`IO.rand 0 0` is added). The three Lean
 implementations run the same code, specialised to a different instance of `TensorRingOps`; for one size they are
-measured one after the other. The compiled kernels cannot run under `#eval`, so the program is compiled and linked
-by `Tests/Kernel/Host/run.sh`.
+measured one after the other. The program is the executable `hostTableBench` (`lake exe hostTableBench`), which `table.sh`
+builds.
 
 **Caveats.**
 
@@ -88,7 +89,7 @@ by `Tests/Kernel/Host/run.sh`.
 
 <!-- BEGIN GENERATED TABLES (Benchmarks/Kernel/Host/table.sh) -->
 
-The last run: `Tests/Kernel/Host/table.sh --fresh`, 2026-11-21 22:57 UTC, commit `e0322929`.
+The last run: `Benchmarks/Kernel/Host/table.sh --fresh`, 2026-11-21 22:57 UTC, commit `e0322929`.
 
 * CPU: AMD Ryzen 9 9950X3D 16-Core Processor, pinned to the core 3 (`taskset -c 3`), one thread; Linux 7.0.0-43-generic.
 * Best of 5 measurements per row.
@@ -1091,118 +1092,12 @@ Every measurement with `auto` more than 1.5 times the faster of `generic` and `c
 
 <!-- END GENERATED TABLES -->
 
-## Before and after
-
-`Float64`, contiguous layout, one call. "compiled before" is the first full run (the launches read their operands
-from tuples and lists; `axpySelf` and `ger` gathered their operands; the launch of the reductions interpreted the
-plan of the kernel); "compiled now" and "auto now" are the run of the generated section.
-
-| operation | n | generic | compiled before | compiled now | auto now | OpenBLAS |
-|---|---:|---:|---:|---:|---:|---:|
-| `sum` | 4 | 2.2 ns | 659 ns | 27 ns | 2.21 ns | - |
-| `sum` | 64 | 9.37 ns | 660 ns | 27.4 ns | 9.01 ns | - |
-| `sum` | 1000 | 338 ns | 662 ns | 48.2 ns | 50.6 ns | - |
-| `sum` | 100000 | 36.1 us | 4.19 us | 2.53 us | 2.54 us | - |
-| `dot` | 4 | 2.2 ns | 978 ns | 37.8 ns | 2.22 ns | 3.37 ns |
-| `dot` | 64 | 14.4 ns | 966 ns | 39 ns | 14.4 ns | 5.74 ns |
-| `dot` | 1000 | 342 ns | 1.00 us | 83.9 ns | 84.6 ns | 41.3 ns |
-| `dot` | 100000 | 36.3 us | 12.0 us | 10.9 us | 11.5 us | 10.1 us |
-| `axpy` | 4 | 2.53 ns | 175 ns | 22.4 ns | 2.7 ns | 4.01 ns |
-| `axpy` | 64 | 25 ns | 169 ns | 24.3 ns | 24.5 ns | 6.72 ns |
-| `axpy` | 1000 | 372 ns | 214 ns | 71.5 ns | 72.9 ns | 41.8 ns |
-| `axpy` | 100000 | 38.9 us | 11.6 us | 11 us | 12 us | 10.5 us |
-| `axpySelf` | 4 | 2.82 ns | 493 ns | 20.7 ns | 3.09 ns | 4.03 ns |
-| `axpySelf` | 64 | 24 ns | 514 ns | 23.1 ns | 24.6 ns | 7.12 ns |
-| `axpySelf` | 1000 | 335 ns | 856 ns | 68.6 ns | 71.8 ns | 30.8 ns |
-| `axpySelf` | 100000 | 36.7 us | 45.6 us | 10.9 us | 11.3 us | 10.9 us |
-| `scal` | 4 | 2.24 ns | 135 ns | 15.4 ns | 2.45 ns | 3.99 ns |
-| `scal` | 64 | 17.6 ns | 138 ns | 18.1 ns | 18.8 ns | 5.52 ns |
-| `scal` | 1000 | 259 ns | 171 ns | 54.1 ns | 55.4 ns | 32.1 ns |
-| `scal` | 100000 | 26.2 us | 5.91 us | 5.4 us | 5.62 us | 4.21 us |
-| `mul` | 4 | 2.33 ns | 170 ns | 22.3 ns | 2.58 ns | - |
-| `mul` | 64 | 18.8 ns | 168 ns | 26 ns | 19 ns | - |
-| `mul` | 1000 | 249 ns | 237 ns | 90 ns | 91.4 ns | - |
-| `mul` | 100000 | 26.5 us | 11.6 us | 11.2 us | 11.4 us | - |
-| `gemv` | 4 | 11.8 ns | 1.70 us | 697 ns | 12.2 ns | 17.5 ns |
-| `gemv` | 64 | 988 ns | 2.09 us | 1.06 us | 979 ns | 208 ns |
-| `gemv` | 1000 | 353 us | 60.9 us | 63.8 us | 63.6 us | 68.6 us |
-| `gemvNew` | 4 | 27.1 ns | 1.38 us | 362 ns | 27.7 ns | 17.6 ns |
-| `gemvNew` | 64 | 1 us | 1.77 us | 701 ns | 709 ns | 221 ns |
-| `gemvNew` | 1000 | 344 us | 58.9 us | 62.6 us | 61.2 us | 68.3 us |
-| `ger` | 4 | 13.3 ns | 1.02 us | 39.9 ns | 13.8 ns | 16.1 ns |
-| `ger` | 64 | 1.65 us | 5.59 us | 362 ns | 375 ns | 403 ns |
-| `ger` | 1000 | 368 us | 1.11 ms | 81.2 us | 80.8 us | 81.4 us |
-| `gemm` | 4 | 42.8 ns | 772 ns | 727 ns | 42.5 ns | 21.7 ns |
-| `gemm` | 64 | 63.6 us | 8.62 us | 8.36 us | 6.12 us | 3.4 us |
-| `gemm` | 1000 | 430 ms | 13.6 ms | 13.5 ms | 13.7 ms | 15.5 ms |
-| `gemmNew` | 4 | 124 ns | 255 ns | 252 ns | 126 ns | 14.2 ns |
-| `gemmNew` | 64 | 63 us | 5.68 us | 5.17 us | 5.22 us | 3.35 us |
-| `gemmNew` | 1000 | 431 ms | 13.4 ms | 13.3 ms | 13.4 ms | 15.3 ms |
-
-What changed, in the order of its effect:
-
-* **The launch of a kernel on its operands** (`X.launch<p>`, `X.launchIn<p>`, written by `@[kernel_extern]`): the
-  straight-line test of the launch and one call of the C, no tuple, list, closure or boxed scalar
-  (`Tests/Kernel/Host/DirectIR.lean`). A launch of `scalS` on 4 scalars: 60 ns before, 9 ns now; `updN .axpy 1`:
-  149 ns before, 17 ns now (`Tests/Kernel/Host/DirectMain.lean`). Through the structure a call of a vector
-  operation costs 15 to 40 ns, where it cost 135 to 980 ns. It serves a shape of one axis (contiguous or
-  strided), and the rank-one update of a matrix.
-* **`axpySelf`**: one launch in place of `axpySelfN` (no gather): 45.6 us before, 10.9 us now at `n = 10^5`; it was
-  slower than the generic loop at every size.
-* **`ger`** of a matrix: one launch by rows or by columns, no gather and no division per entry: 1.11 ms before,
-  81 us now at `n = 1000` (OpenBLAS: 81 us); it was 3 times slower than the generic loop at every size.
-* **`gemv`** of a matrix through strides or column-major: a kernel that reads `A` and `x` through their layouts
-  (no gather, no division per entry): 6 to 7.6 times slower than the generic loop before, parity to 0.6 now from
-  `n = 288`.
-* **A fresh output** starts from one bulk fill (`Host.Compiled.zeroT`) in the place of a loop of stores.
-
-## User code after the switch of the instances
-
-`Tests/Kernel/Host/UserBench.lean` (`Tests/Kernel/Host/run.sh Tests.Kernel.Host.UserBench`): a program that uses
-only the ordinary API (`x.dot y`, `Axpy.axpy a x y`, `A *ᵥ x`, `A *ᵥ B` on `Float64^[n]`, `Float64^[n, n]`,
-`Complex64^[n, n]`), each expression compiled twice: as written (**instance**: the dispatch) and with the generic
-loops as a local instance (**loops**: what the same code ran before the switch). Commit `e0322929`, core 3, best
-of 5.
-
-| expression | `n` | instance (after) | loops (before) | before / after |
-|---|---:|---:|---:|---:|
-| `dot` | 4 | 3.33 ns | 2.71 ns | 0.81 |
-| `axpy` | 4 | 3.26 ns | 2.93 ns | 0.9 |
-| `dot` | 64 | 15.46 ns | 15.32 ns | 0.99 |
-| `axpy` | 64 | 25.73 ns | 24.88 ns | 0.97 |
-| `dot` | 1000 | 84.79 ns | 332.08 ns | 3.92 |
-| `axpy` | 1000 | 72.62 ns | 359.54 ns | 4.95 |
-| `dot` | 100000 | 9.62 us | 35.2 us | 3.66 |
-| `axpy` | 100000 | 10.27 us | 38.13 us | 3.71 |
-| `matVecMul` | 4 | 73.51 ns | 73.62 ns | 1 |
-| `matMul` | 4 | 206.01 ns | 198.73 ns | 0.96 |
-| `matMul(Complex64)` | 4 | 340.82 ns | 326.18 ns | 0.96 |
-| `matVecMul` | 16 | 150.42 ns | 146.45 ns | 0.97 |
-| `matMul` | 16 | 539.27 ns | 1.44 us | 2.67 |
-| `matMul(Complex64)` | 16 | 1.82 us | 5.11 us | 2.8 |
-| `matVecMul` | 64 | 973.4 ns | 979.58 ns | 1.01 |
-| `matMul` | 64 | 5.45 us | 58.29 us | 10.71 |
-| `matMul(Complex64)` | 64 | 57.55 us | 253.6 us | 4.41 |
-| `matVecMul` | 288 | 5.02 us | 23.54 us | 4.69 |
-| `matMul` | 288 | 475.65 us | 9.47 ms | 19.92 |
-| `matMul(Complex64)` | 288 | 4.11 ms | 22.81 ms | 5.55 |
-
-* User code at `Float64` gets the dispatch: `dot` and `axpy` at `n = 1000` are the numbers of the column `auto`
-  of the table (85 ns and 73 ns), `A *ᵥ B` at `n = 64` is `gemmNew` (5.2 to 5.5 us against 58 us), at `n = 288`
-  0.48 ms against 9.5 ms.
-* Below the thresholds the same loops run. At `n = 4` the call through the instance is 0.3 to 0.6 ns slower than
-  the loop alone (3.3 ns against 2.7 ns for `dot`): the test of `Host.nativeCode` and of the size.
-* `A *ᵥ x` at `n = 64` (4096 entries of the matrix) is below the threshold of `gemvNew` (5000) and runs the loop.
-* `Complex64`: the code of the instance is `Host.Cx.tensorRingOpsAuto64` (`@[csimp]`); the product of two
-  `64 x 64` matrices takes 58 us against 254 us by the loops.
-* **Under `#eval` the instance runs the loops at every size** (`Host.nativeCode` is `false` there): a compiled
-  kernel cannot be called from the interpreter. `Tests/Kernel/Host/NativeCode.lean` pins it.
-
 ## The complex scalars: the dispatch against the generic loops
 
-`Tests/Kernel/Host/run.sh Tests.Kernel.Host.ComplexBench 3 all 100000 288`, commit `e0322929` (best of 3). The
+`lake exe hostComplexBench 3 all 100000 288`, commit `e0322929` (best of 3). The
 native C of `dot`, `gemv`, `gemm` at `Complex64` is retired, so the baseline of both scalars is the generic loops
-and `Host.Cx.cutoffs64` are the cutoffs of `Complex32`. `compiled`: every call launches a kernel; `loops`:
+and the cutoffs of `Complex64` are those of `Complex32` (now the default tables `c32`, `c64`,
+`Host.Tuning.complexCutoffs32`). `compiled`: every call launches a kernel; `loops`:
 `instTensorRingOpsOfArrayType`, named; `instance`: what instance resolution finds (its code is the dispatch).
 
 | method | scalar | `n` | compiled | loops | instance |
@@ -1248,42 +1143,17 @@ and `Host.Cx.cutoffs64` are the cutoffs of `Complex32`. `compiled`: every call l
   475 ns by the loops; the cutoff is 512, and the compiled kernel wins from some size below `10^5`: 36.5 us
   against 48.4 us). The row `gemvNew` at `n = 16` (402 ns against 272 ns) is below the cutoff (256 entries
   against 2048), so both columns ran the same loop there: noise of the measurement.
-* The native C that was retired, for comparison (the earlier run, in the documentation of `Host.Cx.cutoffs64`
-  before this change): `gemm` at `n = 64` 80 us (now 51 us by strips), `gemv` at `n = 288` 24.7 us (now 18.8 us),
+* The native C that was retired, for comparison (an earlier run): `gemm` at `n = 64` 80 us (now 51 us by strips), `gemv` at `n = 288` 24.7 us (now 18.8 us),
   `dot` at `n = 1000` 0.79 us (now 0.48 us); below the cutoffs the native C was faster than the loops that run
   now (`gemm 16 x 16 x 16`: 1.7 us native, 2.5 us now; `gemv 64 x 64`: 1.3 us native, 1.7 us now).
-
-## The real action on `Complex64` tensors: the native C against the Lean loops
-
-`lake exe complex64GemvBenchmark` (core 3). `instance`: `r • x`, `Axpy.axpy r x y`, `inner Float x y` on
-`Complex64^[n]`, which run the three functions left in `c/complex64_tensor_ops.c`; `Lean loop`: the generic
-`Tensor.Internal.realScal`, `realAxpy`, `realInner` named (what `Complex32` runs).
-
-| operation | `n` | native C | Lean loop | native / loop |
-|---|---:|---:|---:|---:|
-| `scal` | 16 | 7.2 ns | 8.7 ns | 0.83 |
-| `axpy` | 16 | 9.8 ns | 10.3 ns | 0.95 |
-| `inner` | 16 | 9.1 ns | 10.3 ns | 0.88 |
-| `scal` | 1024 | 392 ns | 388 ns | 1.01 |
-| `axpy` | 1024 | 415 ns | 498 ns | 0.83 |
-| `inner` | 1024 | 256 ns | 253 ns | 1.01 |
-| `scal` | 65536 | 24.6 us | 24.4 us | 1.01 |
-| `axpy` | 65536 | 27.4 us | 31.7 us | 0.86 |
-| `inner` | 65536 | 16.7 us | 16.8 us | 0.99 |
-
-The Lean loops are equal for `scal` and `inner` from `n = 1024` on and 14 to 17 % slower for `axpy` (and 5 to 17 %
-slower at `n = 16`). Not equal, so the three native functions, the C file, `libNumLeanNative` and the block of
-the lakefile stay. What would remove them: the real action as a kernel on the flat storage (the route through the
-complex scalar, which runs the compiled kernels, already takes 15.0 us for `scal` at `n = 65536` against 24.6 us
-of the native C, but it multiplies by `(r, 0)` and is not the same function on infinities and signed zeros).
 
 ## The real action on `Complex64` tensors: the C retired
 
 The owner decided to drop the C entirely ("for n=4 you are supposed to use SmallTensor anyway"): the real action
 now runs `Complex64.realScalCode`, `realAxpyCode` (NumLean's loop below 20, 16 complex elements, the compiled kernels
-`scalFlatS`, `axpyFlatS` on the flat storage from there on; `@[csimp]` in `Kernel/Host/RealActionCode.lean`) and
+`scalFlatS`, `axpyFlatS` on the flat storage from there on; `@[csimp]` in `Kernel/Host/Code.lean`, the dispatch in `Kernel/Host/RealAction.lean`) and
 `realInner` NumLean's four-lane loop; `c/`, `libNumLeanNative` and its lakefile blocks are deleted.
-`Tests/Interface/Complex64RealActionBench.lean` (`Tests/Kernel/Host/run.sh`, `taskset -c 7`, best of 60, the
+`Tests/Interface/Complex64RealActionBench.lean` (`lake exe hostRealActionBench`, `taskset -c 7`, best of 60, the
 binaries before and after run alternately twice on a loaded machine; ranges over the runs), through
 `Complex64.realScal`, `realAxpy`, `realInner` (the first column of the program):
 
@@ -1335,7 +1205,8 @@ the copy with bounds tests.
 
 ## The dispatch
 
-`Host.Choice.ofThresholds one strided many` (`NumLean/Kernel/Host/Auto.lean`). The size is compared first: below
+The default tables of the host (`Host.Tuning.Table.ofThresholds one strided many`, `NumLean/Kernel/Host/Tuning.lean`),
+read by `Host.Choice.ofTable` (`Host/Dispatch.lean`). The size is compared first: below
 the threshold `one` of the method the generic loop runs and the layout is not looked at (the cost of the decision
 at `n = 4` is within the noise of the measurement: 0 to 0.4 ns). From it on the layout is classified by a walk
 over its strides:
@@ -1385,7 +1256,7 @@ small and middle sizes, where a call of OpenBLAS costs 3 to 20 ns and a launch 1
 
 One thread, best of 3; NumLean's loop is the generic instance (`ArrayType.tensorScatterAdd`, `ArrayType.copySlice`,
 `Buffer.mapInPlace`). Every result was compared bit for bit with NumLean's loop (all equal). The programs:
-`Tests/Kernel/Host/run.sh Tests.Kernel.Host.ScatterAddBench`, `….CopyBench`, `….MapBench`.
+`lake exe hostScatterAddBench`, `hostCopyBench`, `hostMapBench` (`Benchmarks/Kernel/Host/`).
 
 **`TensorScatterAddOps`** (`Host.scatterAddAuto` with the threshold `0`: the launch of `scatterRedN` wherever its
 plan applies), `a x b` row-major source, times per call (f32; f64 within 10 %):

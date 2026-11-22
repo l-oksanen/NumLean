@@ -55,7 +55,7 @@ Where the rest is:
 * `Scalar/Internal/AdaptiveFloat/`: the loops (`Loops.lean`) and the proofs of the specification
   statements (`Grow`, `Sign`, `Sum`, `Mul`), as namesakes in `NumLean.Internal.AdaptiveFloat`.
 * `SmallTensor/Internal/Scalars/AdaptiveFloat.lean`, `SmallTensor/Internal/AdaptiveFloatDet.lean`,
-  `SmallTensor/DetLemmas.lean`: the `SmallTensorOps` instance, the Laplace induction and the exact
+  `SmallTensor/LinAlgLemmas.lean`: the `SmallTensorOps` instance, the Laplace induction and the exact
   determinant and permanent theorems.
 -/
 

@@ -32,7 +32,7 @@ open Tensor
 `0`, `+`, `-`, `-x` and `a • x` on `SmallTensor R s`, generic in the family `[SmallTensorOps R Rs]` and
 written once on the wrappers `SmallTensor.get` and `SmallTensor.ofFn`: no operation is a field of the
 class. Each instance is `ofFn` of the scalar operation per component, and the component laws are
-`@[simp]` in the normal form `x[i]` (`GetElem.lean`): `getElem_zero`, `getElem_add`, `getElem_sub`,
+`@[simp]` in the normal form `x[i]` (`OperationsLemmas.lean`): `getElem_zero`, `getElem_add`, `getElem_sub`,
 `getElem_neg`, `getElem_smul` at a multi-index `FinHTuple s`, and their `Nat` forms at ranks 1 and 2
 (`getElem_add_nat`: `(x + y)[i] = x[i] + y[i]`, `getElem_add_nat₂`:
 `(x + y)[i, j] = x[i, j] + y[i, j]`, …). They follow from `SmallTensorOps.get_ofFn`, so they hold for

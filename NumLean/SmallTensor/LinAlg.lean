@@ -45,7 +45,7 @@ The norm is `ROps.sqrt (dot x x)` (norms go through `ROps`), declared as the
 Mathlib `Norm`, since `SmallTensor` is not reducible.
 
 The component laws `getElem_outer`, `getElem_transpose`, `getElem_matVecMul`, `getElem_matMul` are
-in the `x[i]` form with `Nat` indices, which is the simp normal form (`GetElem.lean`). They follow
+in the `x[i]` form with `Nat` indices, which is the simp normal form (`LinAlgLemmas.lean`). They follow
 from `getElem_ofFn1`/`getElem_ofFn2`, so they hold for floats too. With local bound hypotheses
 `hi`, `hj` the rank-2 ones need them as arguments (`simp [hi, hj]`).
 The sums stay `unrolledSum`: its value is `unrolledSum_eq_sum` in any

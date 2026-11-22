@@ -1,6 +1,8 @@
-# Kernel backends: tuning tables and the generic launch (prototype, branch `kernel-backend`)
+# Kernel backends: tuning tables and the generic launch
 
-Status: 2026-11-22. Prototype in the worktree `../NumLean-kernel-backend`, from `kernel-port` 525f84d3.
+Status: stage 1 (the tuning tables) is merged into `kernel-port` (2026-11-22) and in the library
+(`NumLean/Kernel/Tuning.lean`, `NumLean/Kernel/Host/Tuning.lean`, `Tools/Tune/Host.lean`). Stage 2 (the registry
+`HasCode` of compiled code, decided below) is not built.
 
 ## The decisions (from the discussion with the user)
 
@@ -25,15 +27,15 @@ Status: 2026-11-22. Prototype in the worktree `../NumLean-kernel-backend`, from 
   and a measurement), `Tuning.main` (the command line of the tuners).
 * `NumLean/Kernel/Host/Tuning.lean`: the table of the host. Keys: method of `TensorRingOps` × class of the layouts
   (`fast`, `strided`, `many`, `other`); value: breakpoints `work:variant` (`0` generic loop, `1` compiled kernel);
-  a floor per method so that a small call is decided by one comparison. `Host.Thresholds` and the measured
-  thresholds moved here; `Tuning.Tables.default` is made from them. `Host.Tuning.current` is an `initialize` (an
+  a floor per method so that a small call is decided by one comparison. The measured thresholds moved here
+  (`Host.Tuning.thresholdsOne`, `thresholdsStrided`, `thresholdsMany`); `Host.Tuning.Tables.default` is made from them. `Host.Tuning.current` is an `initialize` (an
   opaque constant for the logic; no `unsafe`, no `implemented_by`).
 * `NumLean/Kernel/Host/Auto.lean`: `Host.Choice.ofTable`; `choice32`, `choice64` read `Host.Tuning.current`.
   Nothing in the proofs changed: the dispatch was already lawful for every decision.
 * `Tools/Tune/Host.lean`, `Tools/NumLeanTune.lean`, `lake exe numleanTune [--out DIR] [--print] [BACKEND…]`: the
   tuner of the host measures generic vs compiled for every method and the classes `fast`, `strided` (all methods),
   `many`, `other` (vector methods), at both precisions; about 25 s. It lives outside the library for now because it
-  uses the layouts of `Tests/Kernel/Host/TableLayouts.lean`.
+  uses the layouts of `Benchmarks/Kernel/Host/TableLayouts.lean`.
 * `Tests/Kernel/Host/Tuning.lean` (in `lake test`): the default tables make **the same decisions as the old
   thresholds**, for every method, around every threshold, on contiguous, strided, multi-axis, column-major,
   matrix, sub-matrix, batched layouts; the text format; the errors; the files.
@@ -44,8 +46,8 @@ Status: 2026-11-22. Prototype in the worktree `../NumLean-kernel-backend`, from 
   thresholds never send a strided sum to the compiled kernel). The tuner also opens `axpy`, `scal`, `mul`,
   `axpySelf` through column-major layouts to the compiled kernels from 8–130 thousand entries (`Float32`).
 * The cost of the table at the smallest sizes (4 entries, `Float64`, against the literal thresholds before):
-  +0.5 ns on `sum`, `axpy`, `scal`, `gemv`, `ger`; +6 ns on a 4×4 `gemm` (43 ns). The decision is now a call of
-  `Table.below` (not inlined, the table borrowed): an early version that inlined it counted the references of the
+  +0.5 ns on `sum`, `axpy`, `scal`, `gemv`, `ger`; +6 ns on a 4×4 `gemm` (43 ns). The decision was then a call of
+  `Table.below` (not inlined, the table borrowed; now `Table.floor` and the inlined `belowFloor`): an early version that inlined it counted the references of the
   table on every call, and a `for` loop in `Breaks.variant` allocated a closure; both are gone. The `gemm`
   difference is not understood yet.
 
@@ -75,8 +77,8 @@ What is missing on the host is **a launch of an arbitrary kernel that runs compi
    `prepare k` step whose result a caller keeps (a closed term for a constant kernel).
 3. Pointer equality on kernels: rejected (not a function of the logical value).
 
-**Decided (user, 2026-11-22): way 1; way 2 is not to be done.** The compilation tactic (`compile_ofFn` on the
-branch `kernel-compile`, `Kernel/Compile.lean`, which already declares the kernel with `addAndCompile`) can also
+**Decided (user, 2026-11-22): way 1; way 2 is not to be done.** The compilation tactic (`compile_ofFn`,
+`Kernel/OfFn/Compile.lean`, which already declares the kernel with `addAndCompile`) can also
 run `addKernelExtern` on that constant and declare its `HasCode` instance. **No sharing between call sites**
 (user): two call sites that make equal kernels make two constants and compile twice; that duplication is fine.
 
@@ -89,10 +91,11 @@ and a tuned schedule per kernel.
 
 ## Next steps
 
-* Decide stage 2 (above).
+* Build stage 2 (way 1 above, decided): the registry `HasCode`, filled by `@[kernel_extern]` and by
+  `compile_ofFn`/`compile_map` at the call site, so that `TensorKernelOps` of the host can run compiled code.
 * Move the host tuner into the library (it needs layouts with proofs: a small `Internal/` module).
 * Done (branch `kp-complex-tuning`): the complex scalars read their cutoffs from the tables `c32`, `c64` of the same
-  tuning file (`Host.Cx.Cutoffs.ofTable`: the floor of every method; `gemmCols`, `gemvRows` are two more keys); the
+  tuning file (`Table.ofCutoffs`, read by `Host.Choice.ofFloors`: the floor of every method; `gemmCols`, `gemvRows` are two more keys); the
   defaults are the measured cutoffs (`Host.Tuning.complexCutoffs32`, tested equal); `numleanTune` measures them.
 * More variants per key on the host (tile sizes of `gemm`, lanes of the reductions) once the kernels exist in
   several schedules.
@@ -100,10 +103,11 @@ and a tuned schedule per kernel.
 ## Merged into `kernel-port` (2026-11-22, branch `kp-merge-backend`)
 
 * `Host.tensorRingOpsAuto` is `kernel-port`'s `Host.leafSplit` of the dispatch by the table.
-* New keys of the host table: `scatterAdd`, `copySlice` (class `fast`, the floor read by `Table.threshold`;
+* New keys of the host table: `scatterAdd`, `copySlice` (class `fast`, the floor read by `Table.floor`;
   defaults `256`, `512`, the constants moved here from `Host/ScatterAdd.lean`, `Host/CopyAuto.lean`), read by the
   exact dispatches of `TensorScatterAddOps` (real and complex) and `TensorType.copySlice`; measured by the tuner
   (`moveOps`). The format version stays `1`: a file without these lines keeps the defaults.
 * Merged with it: `kp-complex-tuning` (`106e361a`, the tables `c32`, `c64` of the complex cutoffs).
-* Still constants: the cutoffs of the real action on `Complex64` (`Host/RealActionCode.lean`, from `kernel-port`).
-* `kernel_port_plan.md` §9, "The merged state", has the rest.
+* The cutoffs of the real action on `Complex64` are in the table too (keys `realScal`, `realAxpy` of `c64`,
+  `Host/RealAction.lean`).
+* `kernel_port_plan.md` has the current state of `Kernel/`.
