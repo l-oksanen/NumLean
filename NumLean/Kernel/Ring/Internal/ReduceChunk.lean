@@ -1,17 +1,18 @@
 module
 
-public import NumLean.Kernel.Ops.ReduceChunkLemmas
+public import NumLean.Kernel.Ops.GemvLemmas
+public import NumLean.Kernel.Ops.ReduceLemmas
 public import NumLean.Kernel.Ring.Internal.RoundingReduce
 
 /-!
 # The rounding errors of the reductions in the order of the host
 
 For a real scalar with `LawfulRoundingROps` where adding a zero is exact (`AddZeroExact`: the floats, the exact
-models), the bounds of `LawfulRoundingTensorRingOps` for the operations of `Ops/ReduceChunk.lean`: `sumC`, `dotC`,
-`gemvNewC`, `gemvC`. Each is the statement of the field of the class, about the operation.
+models), the bounds of `LawfulRoundingTensorRingOps` for the operations of `Ops/Reduce.lean`: `sumByChunks`, `dotByChunks`,
+`gemvNewByChunksRef`, `gemvByChunksRef`. Each is the statement of the field of the class, about the operation.
 `Ring/ReduceChunkLemmas.lean` lists the theorems.
 
-The operations add `16` lanes by a halving tree. The lanes are those of `sumR`, `dotR`, `gemvRows` with another
+The operations add `16` lanes by a halving tree. The lanes are those of `sumRef`, `dotRef`, `gemvRowsRef` with another
 stride, so the invariants of a lane are the lemmas of `Ring/Internal/RoundingReduce.lean` (`laneSumF_bound`,
 `laneDotF_bound`, `rowLane_bound`), and the tree over the lanes of all the entries is
 `Reduce.Internal.lanes_tree_bound`, which holds for every number of lanes.
@@ -29,20 +30,20 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R] [ToReal R] [LawfulRoundingROps R]
 
-/-- `sumC`: `|fl(Σ xⱼ) - Σ xⱼ| ≤ γ (N - 1) Σ |xⱼ|`, `N` the number of entries: the bound of
+/-- `sumByChunks`: `|fl(Σ xⱼ) - Σ xⱼ| ≤ γ (N - 1) Σ |xⱼ|`, `N` the number of entries: the bound of
 `LawfulRoundingTensorRingOps.tensorSum_error_le`. -/
-theorem sumC_error_le (h0 : AddZeroExact R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (zero1 : R^[1]) :
+theorem sumByChunks_error_le (h0 : AddZeroExact R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) :
     let N := shape.numel
     let u := unitRoundoff R
     let γ := Rounding.gamma u
-    let s := (sumC xs xmap zero1)[(0 : Fin 1)]
+    let s := (sumByChunks xs xmap)[(0 : Fin 1)]
     let x := fun j : FinHTuple shape => toReal (xs.atLayout xmap j)
     ROps.IsFinite s → Rounding.GammaValid u (N - 1) →
     |toReal s - ∑ j : FinHTuple shape, x j| ≤ γ (N - 1) * ∑ j : FinHTuple shape, |x j| := by
   intro N u γ s x hfin hn
   have hs : s = Reduce.tree 4 (fun v => Reduce.laneSumF (AnyBuf.ofTensor xs).view
       (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length))
-      (shape.numel : Int) (2 ^ 4) (v : Int)) 4 0 := getElem_sumC xs xmap zero1
+      (shape.numel : Int) (2 ^ 4) (v : Int)) 4 0 := getElem_sumByChunks xs xmap
   have hL : (2 : Int) ^ 4 = ((2 ^ 4 : ℕ) : Int) := by norm_num
   rw [hs, hL] at hfin
   rw [hs, hL]
@@ -64,16 +65,16 @@ theorem sumC_error_le (h0 : AddZeroExact R) {n : Nat} (xs : R^[n]) (xmap : Layou
   rw [hS, hT] at key
   exact key.2.2 hn
 
-/-- `dotC` (every product added by one fused multiply-add):
+/-- `dotByChunks` (every product added by one fused multiply-add):
 `|fl(Σ xⱼ yⱼ) - Σ xⱼ yⱼ| ≤ γ N Σ |xⱼ yⱼ| + loopUnderflow u η N`, `N` the number of entries: the bound of
 `LawfulRoundingTensorRingOps.tensorDot_error_le`. -/
-theorem dotC_error_le (h0 : AddZeroExact R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (zero1 : R^[1]) :
+theorem dotByChunks_error_le (h0 : AddZeroExact R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+    (ymap : Layout shape h(m)) :
     let N := shape.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let s := (dotC xs xmap ys ymap zero1)[(0 : Fin 1)]
+    let s := (dotByChunks xs xmap ys ymap)[(0 : Fin 1)]
     let p := fun j : FinHTuple shape => toReal (xs.atLayout xmap j) * toReal (ys.atLayout ymap j)
     ROps.IsFinite s → Rounding.GammaValid u N →
     |toReal s - ∑ j : FinHTuple shape, p j| ≤
@@ -82,7 +83,7 @@ theorem dotC_error_le (h0 : AddZeroExact R) {n m : Nat} (xs : R^[n]) (xmap : Lay
   have hs : s = Reduce.tree 4 (fun v => Reduce.laneDotF (AnyBuf.ofTensor xs).view (AnyBuf.ofTensor ys).view
       (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
       (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1))
-      (shape.numel : Int) (2 ^ 4) (v : Int)) 4 0 := getElem_dotC xs xmap ys ymap zero1
+      (shape.numel : Int) (2 ^ 4) (v : Int)) 4 0 := getElem_dotByChunks xs xmap ys ymap
   have hL : (2 : Int) ^ 4 = ((2 ^ 4 : ℕ) : Int) := by norm_num
   rw [hs, hL] at hfin
   rw [hs, hL]
@@ -122,16 +123,16 @@ theorem dotC_error_le (h0 : AddZeroExact R) {n m : Nat} (xs : R^[n]) (xmap : Lay
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
-/-- **A row of `gemvRowsC` has the invariant of a fused sum of its `cols.numel` products**
+/-- **A row of `gemvRowsByChunks` has the invariant of a fused sum of its `cols.numel` products**
 `A[amap (i, j)] * x[xmap j]`: `|row - S| ≤ γ N T + loopUnderflow u η N`. -/
-theorem gemvRowsC_dotBound (h0 : AddZeroExact R) {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
+theorem gemvRowsByChunks_dotBound (h0 : AddZeroExact R) {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
     (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) (ti : FinHTuple rows)
-    (hfin : ROps.IsFinite (gemvRowsC A amap x xmap zero)[IndexType.toFin ti]) :
+    (hfin : ROps.IsFinite (gemvRowsByChunks A amap x xmap zero)[IndexType.toFin ti]) :
     Reduce.DotBound (unitRoundoff R) (underflowBound R) cols.numel
-      (toReal (gemvRowsC A amap x xmap zero)[IndexType.toFin ti])
+      (toReal (gemvRowsByChunks A amap x xmap zero)[IndexType.toFin ti])
       (∑ j : FinHTuple cols, toReal (A.atLayout amap (ti.prod j)) * toReal (x.atLayout xmap j))
       (∑ j : FinHTuple cols, |toReal (A.atLayout amap (ti.prod j)) * toReal (x.atLayout xmap j)|) := by
-  rw [getElem_gemvRowsC] at hfin ⊢
+  rw [getElem_gemvRowsByChunks] at hfin ⊢
   have hL : (2 : Int) ^ 4 = ((2 ^ 4 : ℕ) : Int) := by norm_num
   rw [hL] at hfin ⊢
   have key := lanes_tree_bound h0
@@ -180,17 +181,17 @@ theorem gemvRowsC_dotBound (h0 : AddZeroExact R) {an xn : Nat} (A : R^[an]) (ama
   rw [hS, hT] at key
   exact key
 
-/-- The value `scatterOpt` gives a destination from the row `i` of `gemvNewC`: the bound of
-`LawfulRoundingTensorRingOps.tensorGemv_error_le`, with `N = cols.numel`. (For `gemvC_error_le` and
-`gemvNewC_error_le`.) -/
-theorem newVal_gemvNewC_error_le (h0 : AddZeroExact R) {an xn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
+/-- The value `scatterOpt` gives a destination from the row `i` of `gemvNewByChunksRef`: the bound of
+`LawfulRoundingTensorRingOps.tensorGemv_error_le`, with `N = cols.numel`. (For `gemvByChunksRef_error_le` and
+`gemvNewByChunksRef_error_le`.) -/
+theorem newVal_gemvNewByChunksRef_error_le (h0 : AddZeroExact R) {an xn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel])
     (c : R) (i : FinHTuple rows) :
     let N := cols.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := newVal beta (gemvNewC alpha A amap x xmap zero)[IndexType.toFin i] c
+    let out := newVal beta (gemvNewByChunksRef alpha A amap x xmap zero)[IndexType.toFin i] c
     let p := fun j : FinHTuple cols => toReal (A.atLayout amap (i.prod j)) * toReal (x.atLayout xmap j)
     let βc := (beta.map toReal).getD 0 * toReal c
     ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
@@ -198,42 +199,42 @@ theorem newVal_gemvNewC_error_le (h0 : AddZeroExact R) {an xn : Nat} (alpha : R)
       γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j| + |βc|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
   intro N u η γ out p βc hfin hn
-  have e : out = newVal beta (alpha * (gemvRowsC A amap x xmap zero)[IndexType.toFin i]) c :=
+  have e : out = newVal beta (alpha * (gemvRowsByChunks A amap x xmap zero)[IndexType.toFin i]) c :=
     congrArg (fun v => newVal beta v c) (getElem_scalAll alpha _ _)
   rw [e] at hfin ⊢
   exact newVal_mul_error_le beta
     (S := ∑ j : FinHTuple cols, p j) (T := ∑ j : FinHTuple cols, |p j|) (Finset.abs_sum_le_sum_abs _ _)
-    (fun hf => (gemvRowsC_dotBound h0 A amap x xmap zero i hf).2.2 (hn.mono unitRoundoff_nonneg (by omega))) hfin hn
+    (fun hf => (gemvRowsByChunks_dotBound h0 A amap x xmap zero i hf).2.2 (hn.mono unitRoundoff_nonneg (by omega))) hfin hn
 
-/-- `gemvNewC`: the bound of `LawfulRoundingTensorRingOps.tensorGemvNew_error_le` at the row-major position of
+/-- `gemvNewByChunksRef`: the bound of `LawfulRoundingTensorRingOps.tensorGemvNew_error_le` at the row-major position of
 the index `i`, with `N = cols.numel`. -/
-theorem gemvNewC_error_le (h0 : AddZeroExact R) {an xn : Nat} (alpha : R) (A : R^[an])
+theorem gemvNewByChunksRef_error_le (h0 : AddZeroExact R) {an xn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel])
     (i : FinHTuple rows) :
     let N := cols.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (gemvNewC alpha A amap x xmap zero)[IndexType.toFin i]
+    let out := (gemvNewByChunksRef alpha A amap x xmap zero)[IndexType.toFin i]
     let p := fun j : FinHTuple cols => toReal (A.atLayout amap (i.prod j)) * toReal (x.atLayout xmap j)
     ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
     |toReal out - toReal alpha * ∑ j : FinHTuple cols, p j| ≤
       γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
   intro N u η γ out p hfin hn
-  have key := newVal_gemvNewC_error_le h0 alpha none A amap x xmap zero (0 : R) i hfin hn
+  have key := newVal_gemvNewByChunksRef_error_le h0 alpha none A amap x xmap zero (0 : R) i hfin hn
   simpa only [newVal, Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero] using key
 
-/-- `gemvC`: the bound of `LawfulRoundingTensorRingOps.tensorGemv_error_le` at the entry `i` of the destination
+/-- `gemvByChunksRef`: the bound of `LawfulRoundingTensorRingOps.tensorGemv_error_le` at the entry `i` of the destination
 layout, with `N = cols.numel`; `beta = none` is the value `β = 0`. -/
-theorem gemvC_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
+theorem gemvByChunksRef_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn])
     (ymap : Layout rows h(yn)) (hy : ymap.Injective) (zero : R^[rows.numel]) (i : FinHTuple rows) :
     let N := cols.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (gemvC alpha beta A amap x xmap y ymap hy zero).atLayout ymap i
+    let out := (gemvByChunksRef alpha beta A amap x xmap y ymap hy zero).atLayout ymap i
     let p := fun j : FinHTuple cols => toReal (A.atLayout amap (i.prod j)) * toReal (x.atLayout xmap j)
     let β := (beta.map toReal).getD 0
     let βy := β * toReal (y.atLayout ymap i)
@@ -242,10 +243,10 @@ theorem gemvC_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (alpha : R) (beta 
       γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j| + |βy|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
   intro N u η γ out p β βy hfin hn
-  have e : out = newVal beta (gemvNewC alpha A amap x xmap zero)[IndexType.toFin i] (y.atLayout ymap i) := by
-    show (scatterOpt beta (gemvNewC alpha A amap x xmap zero) y ymap hy).atLayout ymap i = _
+  have e : out = newVal beta (gemvNewByChunksRef alpha A amap x xmap zero)[IndexType.toFin i] (y.atLayout ymap i) := by
+    show (scatterOpt beta (gemvNewByChunksRef alpha A amap x xmap zero) y ymap hy).atLayout ymap i = _
     rw [atLayout_scatterOpt]
   rw [e] at hfin ⊢
-  exact newVal_gemvNewC_error_le h0 alpha beta A amap x xmap zero _ i hfin hn
+  exact newVal_gemvNewByChunksRef_error_le h0 alpha beta A amap x xmap zero _ i hfin hn
 
 end NumLean.KernelLang.Ops.Internal

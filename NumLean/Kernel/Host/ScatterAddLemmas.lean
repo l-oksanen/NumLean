@@ -35,7 +35,7 @@ theorem Ops.Lemmas.scatterRedWith_eq [KernelOps R] (F : Family (fun p => (scatte
     (hA : ScatterAdd.ok (scatterAxes srcMap dstMap) = true) :
     Ops.scatterRedWith F src srcMap dst dstMap (scatterAxes srcMap dstMap) hA = Ops.scatterAddRed src srcMap dst dstMap hA := by
   refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
-  exact Ops.Lemmas.runInPlace_congr _ (by rw [Ops.Lemmas.intsL_eq]; rfl) _ _ _ _ _
+  exact Ops.Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq]; rfl) _ _ _ _ _
     (Update.Lemmas.scatterRedN_independent _ _ _ _ _ _
       (ScatterAdd.Lemmas.posN_inj _ (ScatterAdd.Lemmas.injCheck_of_ok hA) _ _))
     (Update.Lemmas.scatterRedN_inPlace _ _ _ _ _ _)

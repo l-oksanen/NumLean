@@ -21,11 +21,11 @@ output. Each gets `X.host32` and `X.host64` (`Host/Attr.lean`).
 
 | kernel | launched by | compiled |
 |---|---|---|
-| `axpyN r` | `Ops.axpyR` | the members `r = 0, …, 6` |
-| `scatterOpK .scal r` | `Ops.scalR` | `scatterOpK.scal`, `r = 0, …, 6` |
-| `mulK r` | `Ops.mulR` | `r = 0, …, 6` |
+| `axpyN r` | `Host.Ops.axpy` (`Ops.axpy`) | the members `r = 0, …, 6` |
+| `scatterOpK .scal r` | `Host.Ops.scal` (`Ops.scal`) | `scatterOpK.scal`, `r = 0, …, 6` |
+| `mulK r` | `Host.Ops.mul` (`Ops.mul`) | `r = 0, …, 6` |
 | `scatterK r`, `scatterAddK r` | `Ops.scatterR`, `Ops.scatterAddR` (`scatterOpt`) | `r = 0, …, 6` |
-| `gerK r` | `Ops.gerR` | `r = 0, …, 6` |
+| `gerK r` | `Ops.gerGathered` | `r = 0, …, 6` |
 | `scalS` | `Ops.scalAll` | |
 
 **A family indexed by the number `r` of normalised axes of a launch** is a table of the members `0, …, 6`

@@ -2,24 +2,24 @@ module
 
 public import NumLean.Kernel.Host.GemvMat
 public import NumLean.Kernel.Host.ReduceFastLemmas
-public import NumLean.Kernel.Ops.GemvMatLemmas
+public import NumLean.Kernel.Ops.GemvLemmas
 
 /-!
 # The matrix-vector product of a matrix with compiled launches: it is the operation of `Ops/`
 
 The theorems about the operations of `Host/GemvMat.lean`, in the namespace `Host.Ops.Lemmas`: each compiled form,
-for any codes, is the operation in the order of the host of `Ops/ReduceChunk.lean`, through any instance of
+for any codes, is the operation in the order of the host of `Ops/Gemv.lean`, through any instance of
 `KernelOps R`.
 
 * `gemvRowsMat_eq`, `gemvNewMat_eq`, `gemvSetMat_eq`: the compiled `gemvRowsMat`, `gemvNewMat`, `gemvSetMat` are
   `Ops.gemvRowsMat`, `Ops.gemvNewMat`, `Ops.gemvSetMat`;
-* `gemvRowsCB_eq`: the launch of `gemvChunkN4` on a buffer that is read as the gathered vector is
-  `Ops.gemvRowsC`;
-* **`gemvRowsM_eq`, `gemvNewM_eq`, `gemvM_eq`**: the compiled `gemvRowsM`, `gemvNewM`, `gemvM` are
-  `Ops.gemvRowsC`, `Ops.gemvNewC`, `Ops.gemvC`.
+* `gemvRowsByChunksBuf_eq`: the launch of `gemvChunkN4` on a buffer that is read as the gathered vector is
+  `Ops.gemvRowsByChunks`;
+* **`gemvRowsByChunksMat_eq`, `gemvNewByChunks_eq`, `gemvByChunks_eq`**: the compiled `gemvRowsByChunksMat`,
+  `gemvNewByChunks`, `gemvByChunks` are `Ops.gemvRowsByChunks`, `Ops.gemvNewByChunks`, `Ops.gemvByChunks`.
 
-So the theorems of `Ops/ReduceChunkLemmas.lean` (the entries in every model, the equality with NumLean's
-`TensorRingOps` over the reals) and the rounding bounds of `Ring/ReduceChunkLemmas.lean` hold for them.
+So the theorems of `Ops/GemvLemmas.lean` (the entries in every model, the equality with NumLean's `TensorRingOps`
+over the reals) and the rounding bounds of `Ring/ReduceChunkLemmas.lean` hold for them.
 -/
 
 @[expose] public section
@@ -85,18 +85,18 @@ theorem Lemmas.gemvRunB_eq (C : ChunkCodes R) {an : Nat} (A : R^[an]) (gx : AnyB
   subst hfg
   exact Family.Lemmas.run_eq_run _ _ _ _ _ _ _
 
-/-- **The launch of `gemvChunkN4` on a buffer that is read as the gathered vector is `Ops.gemvRowsC`**: the
+/-- **The launch of `gemvChunkN4` on a buffer that is read as the gathered vector is `Ops.gemvRowsByChunks`**: the
 lanes of a row read the entries below the number of columns only. -/
-theorem Lemmas.gemvRowsCB_eq (C : ChunkCodes R) {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
+theorem Lemmas.gemvRowsByChunksBuf_eq (C : ChunkCodes R) {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
     (x : R^[xn]) (xmap : Layout cols h(xn)) (gx : AnyBuf R .real) (zero : R^[rows.numel])
     (hgx : ∀ e : Nat, e < cols.numel →
       gx.view.read (e : Int) = (AnyBuf.ofTensor (Layout.gather x xmap)).view.read (e : Int)) :
-    gemvRowsCB C A amap gx zero = KernelLang.Ops.gemvRowsC A amap x xmap zero := by
-  unfold gemvRowsCB
+    gemvRowsByChunksBuf C A amap gx zero = KernelLang.Ops.gemvRowsByChunks A amap x xmap zero := by
+  unfold gemvRowsByChunksBuf
   rw [Lemmas.gemvRunB_eq C A gx _ _ _ _ _
     ((Host.Lemmas.getD_axesIntsArr _ _).trans (Host.Lemmas.ints1_eq amap)) zero]
   refine Tensor.Lemmas.ext fun i => ?_
-  rw [KernelLang.Ops.Lemmas.getElem_gemvRowsC]
+  rw [KernelLang.Ops.Lemmas.getElem_gemvRowsByChunks]
   have hL : (((2 ^ 4 : Nat)) : Int) = (2 : Int) ^ 4 := by norm_num
   have hlane : (fun v : Nat => Reduce.rowLane (AnyBuf.ofTensor A).view gx.view
         (Axes.posZ (Layout.ints1 amap) (Layout.dims1 amap).length 0 (2 * (Layout.dims1 amap).length))
@@ -115,44 +115,46 @@ theorem Lemmas.gemvRowsCB_eq (C : ChunkCodes R) {an xn : Nat} (A : R^[an]) (amap
   rw [Reduce.Lemmas.outStores_gemvChunkN]
   exact List.mem_flatMap.mpr ⟨i.val, List.mem_range.mpr i.isLt, List.mem_map.mpr ⟨0, by simp, rfl⟩⟩
 
-/-- **The compiled `gemvRowsM` is `Ops.gemvRowsC`**: the same rows of `A x`, for shapes of any rank. -/
-theorem Lemmas.gemvRowsM_eq (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (A : R^[an])
+/-- **The compiled `gemvRowsByChunksMat` is `Ops.gemvRowsByChunks`**: the same rows of `A x`, for shapes of any rank. -/
+theorem Lemmas.gemvRowsByChunksMat_eq (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) :
-    gemvRowsM M L C A amap x xmap zero = KernelLang.Ops.gemvRowsC A amap x xmap zero := by
-  unfold gemvRowsM
+    gemvRowsByChunksMat M L C A amap x xmap zero = KernelLang.Ops.gemvRowsByChunks A amap x xmap zero := by
+  unfold gemvRowsByChunksMat
   split
   · exact (Lemmas.gemvRowsMat_eq M A _ x _ _).trans (KernelLang.Ops.Lemmas.gemvRowsMat_eq A _ x _ _)
-  · exact Lemmas.gemvRowsCB_eq C A _ x _ _ _ fun e he => Lemmas.read_rowMajorBuf L x _ e he
+  · exact Lemmas.gemvRowsByChunksBuf_eq C A _ x _ _ _ fun e he => Lemmas.read_rowMajorBuf L x _ e he
 
-/-- **The compiled `gemvNewM` is `Ops.gemvNewC`**: the fresh product `alpha * A x`. -/
-theorem Lemmas.gemvNewM_eq (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (alpha : R)
-    (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn))
-    (zero : R^[rows.numel]) :
-    gemvNewM M L C alpha A amap x xmap zero = KernelLang.Ops.gemvNewC alpha A amap x xmap zero := by
-  unfold gemvNewM
+/-- **The compiled `gemvNewByChunks` is `Ops.gemvNewByChunks`**: the fresh product `alpha * A x`. -/
+theorem Lemmas.gemvNewByChunks_eq (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (alpha : R)
+    (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) :
+    gemvNewByChunks M L C alpha A amap x xmap = KernelLang.Ops.gemvNewByChunks alpha A amap x xmap := by
+  refine Eq.trans ?_ (KernelLang.Ops.Internal.gemvNewByChunks_eq alpha A amap x xmap).symm
+  unfold gemvNewByChunks
   split
   · exact (Lemmas.gemvNewMat_eq M alpha A _ x _ _).trans (KernelLang.Ops.Lemmas.gemvNewMat_eq alpha A _ x _ _)
-  · unfold KernelLang.Ops.gemvNewC
-    rw [Lemmas.scalAll_eq, Lemmas.gemvRowsCB_eq C A _ x _ _ _ fun e he => Lemmas.read_rowMajorBuf L x _ e he]
+  · unfold KernelLang.Ops.gemvNewByChunksRef
+    rw [Lemmas.scalAll_eq, Lemmas.gemvRowsByChunksBuf_eq C A _ x _ _ _ fun e he => Lemmas.read_rowMajorBuf L x _ e he]
 
-/-- **The compiled `gemvM` is `Ops.gemvC`**: `y := alpha A x + beta y` through layouts of any rank. -/
-theorem Lemmas.gemvM_eq (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn yn : Nat} (alpha : R)
+/-- **The compiled `gemvByChunks` is `Ops.gemvByChunks`**: `y := alpha A x + beta y` through layouts of any
+rank. -/
+theorem Lemmas.gemvByChunks_eq (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn yn : Nat} (alpha : R)
     (beta : Option R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn))
-    (y : R^[yn]) (ymap : Layout rows h(yn)) (hy : ymap.Injective) (zero : R^[rows.numel]) :
-    gemvM M L C alpha beta A amap x xmap y ymap hy zero
-      = KernelLang.Ops.gemvC alpha beta A amap x xmap y ymap hy zero := by
-  unfold gemvM
+    (y : R^[yn]) (ymap : Layout rows h(yn)) (hy : ymap.Injective) :
+    gemvByChunks M L C alpha beta A amap x xmap y ymap hy
+      = KernelLang.Ops.gemvByChunks alpha beta A amap x xmap y ymap hy := by
+  refine Eq.trans ?_ (KernelLang.Ops.Internal.gemvByChunks_eq alpha beta A amap x xmap y ymap hy).symm
+  unfold gemvByChunks
   split
   · cases beta with
     | none =>
       exact (Lemmas.gemvSetMat_eq M alpha A _ x _ y _ _).trans
         (KernelLang.Ops.Lemmas.gemvSetMat_eq alpha A _ x _ y _ _ _)
     | some β =>
-      refine Eq.trans ?_ (KernelLang.Ops.Lemmas.gemvAddMat_eq alpha β A _ x _ y _ _ _)
       exact (Lemmas.scatterOpt_eq L (some β) _ y _ _).trans
-        (congrArg (fun P => KernelLang.Ops.scatterOpt (some β) P y _ _) (Lemmas.gemvNewMat_eq M alpha A _ x _ _))
-  · unfold KernelLang.Ops.gemvC KernelLang.Ops.gemvNewC
+        (congrArg (fun P => KernelLang.Ops.scatterOpt (some β) P y _ _)
+          ((Lemmas.gemvNewMat_eq M alpha A _ x _ _).trans (KernelLang.Ops.Lemmas.gemvNewMat_eq alpha A _ x _ _)))
+  · unfold KernelLang.Ops.gemvByChunksRef KernelLang.Ops.gemvNewByChunksRef
     rw [Lemmas.scatterOpt_eq, Lemmas.scalAll_eq,
-      Lemmas.gemvRowsCB_eq C A _ x _ _ _ fun e he => Lemmas.read_rowMajorBuf L x _ e he]
+      Lemmas.gemvRowsByChunksBuf_eq C A _ x _ _ _ fun e he => Lemmas.read_rowMajorBuf L x _ e he]
 
 end NumLean.KernelLang.Host.Ops

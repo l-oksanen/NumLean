@@ -15,7 +15,7 @@ floats, and it is not a law of `LawfulRoundingROps`, which has it for the litera
 (`toReal_zero_add`).
 
 * `AddZeroExact R`: a finite sum with an operand of value `0` has the value of the other operand. The hypothesis of
-  the rounding laws of `sumR`, `dotR`, `gemvR`, `gemvNewR` (`Ring/TensorRingOpsLemmas.lean`); it holds for every
+  the rounding laws of `sumRef`, `dotRef`, `gemvRef`, `gemvNewRef` (`Ring/TensorRingOpsLemmas.lean`); it holds for every
   `IEEEBinary` scalar (`Float32`, `Float64`) and for the exact models (`Lemmas.addZeroExact_of_ieeeBinary`,
   `Lemmas.addZeroExact_of_exact`).
 * `Reduce.SumBound u m s S T`: the invariant of a sum of `m` entries, computed `s`, exact `S`, with `T` the sum

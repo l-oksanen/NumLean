@@ -9,7 +9,7 @@ public meta import Tests.Kernel.Util
 # The sum through NumLean's layouts of any rank: on host tensors, and the axioms
 
 The definitions and the theorems are in `NumLean/Kernel/Ops/Reduce.lean` and `ReduceLemmas.lean`. What is left
-here: the axioms of the equality with NumLean's `tensorSum`, and `sumR` on host tensors (the interpreter) against
+here: the axioms of the equality with NumLean's `tensorSum`, and `sumByLanes` on host tensors (the interpreter) against
 NumLean's `tensorSum` on small integers (every sum is exact), bit for bit. The device half of the source test is
 in NumLeanOpenCL's tests.
 -/
@@ -22,13 +22,13 @@ open NumLean.KernelLang NumLean.KernelLang.Ops NumLean.KernelLang.Ops.Lemmas Num
   NumLean.Tests.KernelLang
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.sumR_eq_tensorSum' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.sumByLanes_eq_tensorSum' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.sumR_eq_tensorSum
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.sumByLanes_eq_tensorSum
 
 /-! ### On host tensors -/
 
-/-- `sumR` over a shape, through the row-major and the column-major layout, with small integers (every sum is
+/-- `sumByLanes` over a shape, through the row-major and the column-major layout, with small integers (every sum is
 exact): the semantics against NumLean's `tensorSum`, bit for bit. -/
 def testShape {q : Rank} (shape : Shape q) (name : String) : IO Unit := do
   let N := shape.numel
@@ -36,10 +36,8 @@ def testShape {q : Rank} (shape : Shape q) (name : String) : IO Unit := do
   let col : Layout shape h(N) := Layout.colMajor shape
   let xe : Float32^[N] := Tensor.ofFn fun i => Float32.ofNat ((i.val * 7 + 3) % 13) - 6
   for G in [1, 3] do
-    let z : Float32^[G] := Tensor.ofFn fun _ => 0
-    let z1 : Float32^[1] := Tensor.ofFn fun _ => 0
     let one (xmap : Layout shape h(N)) (lname : String) : IO Unit := do
-      let hostE : Float32 := (sumR G xe xmap z z1).data.toArray[0]!
+      let hostE : Float32 := (sumByLanes G xe xmap).data.toArray[0]!
       let nl : Float32 := TensorRingOps.tensorSum xe xmap
       check (hostE.toBits == nl.toBits)
         s!"ReduceRank: {name}, {lname}, G = {G}: {hostE} (semantics), {nl} (NumLean's tensorSum)"

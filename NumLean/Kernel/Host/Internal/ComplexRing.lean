@@ -2,7 +2,7 @@ module
 
 public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Interface.TensorAlgebraLemmas
-public import NumLean.Kernel.Ring.Internal.Exact
+public import NumLean.Kernel.Ring.TensorRingOpsLemmas
 
 /-!
 # Two lawful `TensorRingOps` are equal; the generic instance is lawful on every storage
@@ -30,7 +30,7 @@ variable {Ks K : Type} [RingOps K] [Star K] [ArrayType Ks K] [HasDefaultFlatRepr
 /-- **Two lawful `TensorRingOps` are equal**: each method of both is its `Vector` specification. -/
 theorem eq_of_lawful (a b : TensorRingOps Ks K) (ha : @LawfulTensorRingOps Ks K _ _ _ _ a)
     (hb : @LawfulTensorRingOps Ks K _ _ _ _ b) : a = b := by
-  refine TensorRingOps.Internal.ext a b ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  refine TensorRingOps.Lemmas.ext a b ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · funext r n shape xs xmap
     exact (ha.tensorSum_eq_vector_tensorSum xs xmap).trans (hb.tensorSum_eq_vector_tensorSum xs xmap).symm
   · funext r m n shape a' xs xmap ys ymap hymap

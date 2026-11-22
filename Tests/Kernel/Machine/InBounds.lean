@@ -55,7 +55,7 @@ Checks of `Kernel.boundsWhen` and `Kernel.inBounds` (`NumLean/Kernel/Machine/InB
   indices along the first of `r` axes (the extent of the first axis for a grid of at most `r` axes), `a*b` a
   product and `⌈a/c⌉` a quotient rounded up of such numbers;
 * for the reductions (`sumLanes`, `dotLanes`, `sumLanesN`, `dotLanesN`, `gemvLanesN`), **the launches that the
-  operations make** (`sumPartials`, `Ops.sumPartialsR`, `Ops.dotPartialsR`, `Ops.gemvRows`: the parameters are
+  operations make** (`sumPartials`, `Ops.sumPartialsRef`, `Ops.dotPartialsRef`, `Ops.gemvRowsRef`: the parameters are
   computed as these definitions compute them; for `dotLanes`, as the sum of `sumPartials` with products), for contiguous, strided and permuted layouts and
   for numbers of entries that are not multiples of the number of lanes: accepted exactly when in bounds;
 * for each, launches in which the conditions hold and launches in which they fail, compared with a **brute-force
@@ -484,7 +484,7 @@ below `⌈n / D_0⌉`, a number of the launch (`Bound.Atom.cdiv`): the number of
 def reach (dims : List Nat) (off : Int) (strs : List Int) : Nat :=
   (off + ((dims.zip strs).map fun p => ((p.1 : Int) - 1) * p.2).sum + 1).toNat
 
-/-- **A launch as `Ops.sumPartialsR` makes it** (`Ops/Reduce.lean`), with `2 ^ lg` lanes per group: the kernel
+/-- **A launch as `Ops.sumPartialsRef` makes it** (`Ops/Reduce.lean`), with `2 ^ lg` lanes per group: the kernel
 `sumLanesN lg r` for the `r` normalised axes of the shape `dims` under the layout with the offset `off` and the
 strides `strs` (`Axes.normOf`, as in `Layout.axes1`), the parameters `n = ∏ dims`, `P = G * 2 ^ lg` and the
 integers of the layout (`Axes.layoutInts`, as in `Layout.ints1`), over `G` groups into `G` partial sums, on a
@@ -507,7 +507,7 @@ def layouts : List (List Nat × Int × List Int) :=
     ([3, 4], 0, [1, 3]), ([3, 4], 2, [8, 1]), ([3, 5], 1, [7, 1]), ([4, 3], 0, [1, 5]),
     ([2, 3, 4], 0, [1, 2, 6]), ([2, 3, 4], 1, [20, 1, 5]), ([3, 2, 2], 0, [4, 1, 2]), ([2, 3, 4], 0, [12, 1, 3])]
 
-/-- The launches of `Ops.sumPartialsR` for the layouts `layouts` over `1`, `2`, `3` groups of `4` lanes, on a
+/-- The launches of `Ops.sumPartialsRef` for the layouts `layouts` over `1`, `2`, `3` groups of `4` lanes, on a
 buffer that holds the layout exactly, with a spare element, and an element short. -/
 def sumNAll : List (Nat × Bool × Bool) :=
   layouts.flatMap fun (dims, off, strs) => [1, 2, 3].flatMap fun G => [0, 1, 2].map fun d =>
@@ -518,7 +518,7 @@ def sumNAll : List (Nat × Bool × Bool) :=
 -- holds the layout
 #guard sumNAll.length = 117 && agree (sumNAll.map (·.2)) && accepted (sumNAll.map (·.2)) = 78
 #guard [1, 2, 3].map (fun r => (sumNAll.filter (·.1 == r)).length) = [45, 36, 36]
--- `sumLanesN8`, as `Ops.sumPartialsR` launches it: a `30 x 40` matrix transposed, 1200 entries over 2 groups of 256
+-- `sumLanesN8`, as `Ops.sumPartialsRef` launches it: a `30 x 40` matrix transposed, 1200 entries over 2 groups of 256
 -- lanes
 #guard sumNL 8 2 [30, 40] 0 [1, 30] 1200 = (2, true, true)
 #guard sumNL 8 2 [30, 40] 0 [1, 30] 1199 = (2, false, false)
@@ -541,7 +541,7 @@ def sumN2All : List (Bool × Bool) :=
 -- 5040 launches: the test accepts only launches in bounds, 1316 of the 3096
 #guard sumN2All.length = 5040 && sound sumN2All && accepted sumN2All = 1316 && (sumN2All.filter (·.2)).length = 3096
 
-/-- **A launch as `Ops.dotPartialsR` makes it** (`Ops/Gemv.lean`): `dotLanesN lg r` on the normalised axes of
+/-- **A launch as `Ops.dotPartialsRef` makes it** (`Ops/Gemv.lean`): `dotLanesN lg r` on the normalised axes of
 the shape `dims` for the two layouts (`Axes.normOf`, as in `Ops.dotAxes`), the parameters `n`, `P = G * 2 ^ lg`
 and the integers of `Ops.dotInts`, over `G` groups, on buffers of `sx` and `sy` elements. -/
 def dotNL (lg G : Nat) (dims : List Nat) (xoff : Int) (xstrs : List Int) (yoff : Int) (ystrs : List Int)
@@ -555,7 +555,7 @@ def dotNL (lg G : Nat) (dims : List Nat) (xoff : Int) (xstrs : List Int) (yoff :
   (r, (dotLanesN lg r).inBounds (R := Float32) ps (rbuf sx, rbuf sy, ()) [G] [G] [],
     brute (dotLanesN lg r) (R := Float32) ps (rbuf sx, rbuf sy, ()) [G] [G])
 
-/-- The launches of `Ops.dotPartialsR` for every two layouts of `layouts` of the same shape, over `1` and `3` groups
+/-- The launches of `Ops.dotPartialsRef` for every two layouts of `layouts` of the same shape, over `1` and `3` groups
 of `4` lanes, on buffers that hold the layouts exactly or are an element short. -/
 def dotNAll : List (Nat × Bool × Bool) :=
   layouts.flatMap fun (dims, xo, xs) => (layouts.filter (·.1 == dims)).flatMap fun (_, yo, ys) =>
@@ -569,7 +569,7 @@ def dotNAll : List (Nat × Bool × Bool) :=
 #guard dotNL 8 2 [30, 40] 0 [40, 1] 0 [1, 30] 1200 1200 = (2, true, true)
 #guard dotNL 8 2 [30, 40] 0 [40, 1] 0 [1, 30] 1200 1199 = (2, false, false)
 
-/-- **A launch as `Ops.gemvRows` makes it** (`Ops/Gemv.lean`): `gemvLanesN lg r` on the normalised axes of the
+/-- **A launch as `Ops.gemvRowsRef` makes it** (`Ops/Gemv.lean`): `gemvLanesN lg r` on the normalised axes of the
 matrix of the shape `rows ++ cols` under its layout, the parameter `K = ∏ cols` and the integers of the layout,
 a group per row, on a buffer `A` of `sa` elements and a gathered `x` of `sx` elements (`K` in a launch of the
 operation). -/
@@ -582,14 +582,14 @@ def gemvNL (lg : Nat) (rows cols : List Nat) (off : Int) (strs : List Int) (sa s
   (r, (gemvLanesN lg r).inBounds (R := Float32) ps (rbuf sa, rbuf sx, ()) [rows.prod] [rows.prod] [],
     brute (gemvLanesN lg r) (R := Float32) ps (rbuf sa, rbuf sx, ()) [rows.prod] [rows.prod])
 
-/-- Matrices for `Ops.gemvRows`: the shapes of the rows and of the columns, the offset and the strides. Contiguous
+/-- Matrices for `Ops.gemvRowsRef`: the shapes of the rows and of the columns, the offset and the strides. Contiguous
 ones, transposed ones, strided ones, a batch of rows, a matrix of columns with two axes. -/
 def matrices : List (List Nat × List Nat × Int × List Int) :=
   [([3], [5], 0, [5, 1]), ([3], [4], 0, [4, 1]), ([1], [9], 0, [9, 1]), ([4], [1], 0, [1, 1]),
     ([3], [5], 0, [1, 3]), ([3], [5], 2, [10, 1]), ([3], [5], 1, [7, 2]), ([4], [6], 0, [1, 4]),
     ([2, 3], [5], 0, [15, 5, 1]), ([2, 3], [5], 0, [1, 2, 6]), ([3], [2, 3], 0, [1, 9, 3]), ([2], [3, 4], 1, [30, 1, 4])]
 
-/-- The launches of `Ops.gemvRows` for `matrices` with `4` lanes over the columns, on buffers that hold the matrix
+/-- The launches of `Ops.gemvRowsRef` for `matrices` with `4` lanes over the columns, on buffers that hold the matrix
 and the vector exactly or are an element short. -/
 def gemvNAll : List (Nat × Bool × Bool) :=
   matrices.flatMap fun (rows, cols, off, strs) => [0, 1].flatMap fun da => [0, 1].map fun dx =>
@@ -599,7 +599,7 @@ def gemvNAll : List (Nat × Bool × Bool) :=
 -- normalised axes (20, 20 and 8 of them): exactly the launches in bounds, the 12 on whole buffers
 #guard gemvNAll.length = 48 && agree (gemvNAll.map (·.2)) && accepted (gemvNAll.map (·.2)) = 12
 #guard [1, 2, 3].map (fun r => (gemvNAll.filter (·.1 == r)).length) = [20, 20, 8]
--- `gemvLanesN8`, as `Ops.gemvRows` launches it: 300 columns (not a multiple of 256), contiguous and transposed
+-- `gemvLanesN8`, as `Ops.gemvRowsRef` launches it: 300 columns (not a multiple of 256), contiguous and transposed
 #guard gemvNL 8 [3] [300] 0 [300, 1] 900 300 = (1, true, true)
 #guard gemvNL 8 [3] [300] 0 [1, 3] 900 300 = (2, true, true)
 #guard gemvNL 8 [3] [300] 0 [1, 3] 899 300 = (2, false, false)

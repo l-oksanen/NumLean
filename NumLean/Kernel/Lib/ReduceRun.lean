@@ -7,7 +7,7 @@ public import NumLean.Kernel.Lib.Internal.Reduce
 
 `sumPartials G x zero`: one launch of `sumLanes8` over `G` groups of `256` lanes, the partial sums of the groups,
 through `Kernel.run` with the proof that it is independent (`Reduce.Lemmas.sum_independent`). The sum of a tensor
-is two launches: `sumPartials G`, then `sumPartials 1` on the `G` partial sums (`Ops.sumR`, `Ops/Reduce.lean`).
+is two launches: `sumPartials G`, then `sumPartials 1` on the `G` partial sums (`Ops.sumByLanes`, `Ops/Reduce.lean`).
 
 `sumPartialsNew` is the same launch into a fresh output (`Kernel.runNew`), with no tensor of zeros to be given; the
 compiled `sumPartials` is it. Proof obligations kept here (the `@[csimp]` equation and what it needs):

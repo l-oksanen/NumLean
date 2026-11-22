@@ -32,7 +32,7 @@ standard error). The `@[kernel_extern]` tags are in the files of `Host/Lib/`:
 `Host.codes32`, `codes64` (`LibCodes`), `chunkCodes32`, `…64`, `matCodes32`, `…64`, `gerCodes32`, `…64`,
 `tiles32`, `tiles64` (`TileCodes`: the tiles for a CPU with AVX-512 and for 256-bit vectors), `xcodes32`, `…64`,
 `cxCodes32`, `…64`. A compiled operation over a table at `Float64` is the operation of `Ops/` at `Float64`, compiled
-(`Host.Ops.axpyR Host.codes64 …` is `Ops.axpyR`).
+(`Host.Ops.axpy Host.codes64 …` is `Ops.axpy`).
 
 There are no theorems.
 -/

@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.Internal.Dispatch
-public import NumLean.Kernel.Ring.Internal.Exact
+public import NumLean.Kernel.Ring.TensorRingOpsLemmas
 
 /-!
 # The dispatch of the host: the laws
@@ -27,13 +27,13 @@ variable {Rs R : Type} [RingOps R] [Star R] [ArrayType Rs R] [HasDefaultFlatRepr
 /-- **A dispatch between a structure and itself is that structure**, whatever the decisions. -/
 theorem tensorRingOpsDispatch_self (ch : Choice) (a : TensorRingOps Rs R) :
     tensorRingOpsDispatch ch a a = a := by
-  refine TensorRingOps.Internal.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ <;>
+  refine TensorRingOps.Lemmas.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ <;>
     · funext
       exact ite_self _
 
 /-- **`Host.leafSplit ops` is `ops`**: each method is the method of `ops` in both cases of the shape. -/
 theorem leafSplit_eq (ops : TensorRingOps Rs R) : leafSplit ops = ops := by
-  refine TensorRingOps.Internal.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ <;>
+  refine TensorRingOps.Lemmas.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ <;>
     first
       | rfl
       | (funext r n shape; cases shape <;> rfl)

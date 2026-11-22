@@ -953,7 +953,7 @@ instance, the real `HasDefaultFlatRepr Float (Buffer Float)` and generic instanc
   `Inner Float32` is `realDot32`, logically a `Fin.foldl` over `Buffer.get` and at run time
   (`implemented_by`) the `unsafe` `@[specialize]` loop `realDot32Loop` over a `USize` counter and
   `Buffer.uget`, accumulating `acc + (re x * re y + im x * im y)` element by element from `0` in index
-  order. C check (scratch file `lake env lean --root=… -c`, `scal`/`axpy`/`dotC` at
+  order. C check (scratch file `lake env lean --root=… -c`, `scal`/`axpy`/`dotByChunks` at
   `Tensor Complex32 (Fin n)`, plus the library's own `RealAction.c`): the `a • x` and `axpy`
   element loops are specialised `goto` loops: `lean_usize_dec_lt`, `lean_usize_add`, a shift by 3,
   four 4-byte inline `memcpy` reads (two for `x`, two for `y`) and two 4-byte `memcpy` writes (with

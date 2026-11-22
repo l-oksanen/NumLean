@@ -3,14 +3,12 @@ module
 public import NumLean.Kernel.Complex.Lib.Strip
 public import NumLean.Kernel.Complex.Ops
 public import NumLean.Kernel.Host.Front
+public import NumLean.Kernel.Lib.GemmBatch
 public import NumLean.Kernel.Lib.GemmTileRun
 public import NumLean.Kernel.Ops.Axpy
-public import NumLean.Kernel.Ops.AxpySelf
 public import NumLean.Kernel.Ops.Gemm
+public import NumLean.Kernel.Ops.Gemv
 public import NumLean.Kernel.Ops.Ger
-public import NumLean.Kernel.Ops.GerRows
-public import NumLean.Kernel.Ops.GemvMat
-public import NumLean.Kernel.Ops.ReduceChunk
 public import NumLean.Kernel.Ops.Scatter
 public import NumLean.Kernel.Ops.Update
 
@@ -52,17 +50,17 @@ variable {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R 
 `Ops/` launches. -/
 structure LibCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- `y := a x + y` through two layouts of `r` axes (`Ops.axpyR`). -/
+  /-- `y := a x + y` through two layouts of `r` axes (`Ops.axpy`). -/
   axpyN : Family (fun r => (axpyN r).toKernel) R
-  /-- `y := a y` through a layout of `r` axes (`Ops.scalR`, the update `scatterOpK .scal`). -/
+  /-- `y := a y` through a layout of `r` axes (`Ops.scal`, by the update `scatterOpK .scal`). -/
   scalK : Family (fun r => (scatterOpK .scal r).toKernel) R
-  /-- The entry-wise product through two layouts of `r` axes (`Ops.mulR`). -/
+  /-- The entry-wise product through two layouts of `r` axes (`Ops.mul`). -/
   mulK : Family (fun r => (mulK r).toKernel) R
   /-- The scatter through a layout of `r` axes (`Ops.scatterR`). -/
   scatterK : Family (fun r => (scatterK r).toKernel) R
   /-- The fused scatter-add through a layout of `r` axes (`Ops.scatterAddR`). -/
   scatterAddK : Family (fun r => (scatterAddK r).toKernel) R
-  /-- The rank-one update through a layout of `r` axes (`Ops.gerR`). -/
+  /-- The rank-one update through a layout of `r` axes (`Ops.gerGathered`). -/
   gerK : Family (fun r => (gerK r).toKernel) R
   /-- `y := a * y` (`Ops.scalAll`). -/
   scalS : Code scalS.toKernel R
@@ -72,14 +70,14 @@ structure LibCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   gemmBatch : Code gemmBatch.toKernel R
 
 /-- **The compiled code of the reductions for the host** at the scalar `R`: the kernels that the operations of
-`Ops/ReduceChunk.lean` launch. -/
+`Ops/Reduce.lean` launch. -/
 structure ChunkCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- The sum through a layout of `r` axes (`Ops.sumC`). -/
+  /-- The sum through a layout of `r` axes (`Ops.sumByChunks`). -/
   sumChunkN4 : Family sumChunkN4 R
-  /-- The dot product through two layouts of `r` axes (`Ops.dotC`). -/
+  /-- The dot product through two layouts of `r` axes (`Ops.dotByChunks`). -/
   dotChunkN4 : Family dotChunkN4 R
-  /-- The rows of a matrix-vector product through a layout of `r` axes (`Ops.gemvRowsC`). -/
+  /-- The rows of a matrix-vector product through a layout of `r` axes (`Ops.gemvRowsByChunks`). -/
   gemvChunkN4 : Family gemvChunkN4 R
 
 /-! ### Matrices -/
@@ -100,9 +98,9 @@ structure MatCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
 /-- **The compiled code of the kernels of the rank-one update of a matrix** at the scalar `R`. -/
 structure GerCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- The update by rows (`Ops.gerRowsL`). -/
+  /-- The update by rows (`Ops.gerRowsMat`). -/
   rows : Code gerRows.toKernel R
-  /-- The update by columns (`Ops.gerColsL`). -/
+  /-- The update by columns (`Ops.gerColsMat`). -/
   cols : Code gerCols.toKernel R
 
 /-- **One size of tile with its compiled kernel** at the scalar `R`: `gemmTileC tm tn`. -/
@@ -147,15 +145,15 @@ def TileCodes.pick (L : TileCodes R) (I J : Nat) : Option (Tile R) :=
   else none
 
 /-- **The compiled code of the kernels that the operations of `Host/Ops.lean` do not launch**, at the scalar `R`:
-the update of one buffer through two layouts (`Host.Ops.axpySelfD`), the rank-one update of a matrix
-(`Host.Ops.gerD`) and the matrix-vector product of a matrix (`Host.Ops.gemvM`). -/
+the update of one buffer through two layouts (`Host.Ops.axpySelf`), the rank-one update of a matrix
+(`Host.Ops.gerByRows`) and the matrix-vector product of a matrix (`Host.Ops.gemvByChunks`). -/
 structure XCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- `data[dst] := a * data[src] + data[dst]` through two layouts of `r` axes (`Host.Ops.axpySelfD`). -/
+  /-- `data[dst] := a * data[src] + data[dst]` through two layouts of `r` axes (`Host.Ops.axpySelf`). -/
   axpySelfN : Family (fun r => (axpySelfN r).toKernel) R
-  /-- The rank-one update of a matrix, by rows and by columns (`Host.Ops.gerD`). -/
+  /-- The rank-one update of a matrix, by rows and by columns (`Host.Ops.gerByRows`). -/
   ger : GerCodes R
-  /-- The matrix-vector product of a matrix through any layout (`Host.Ops.gemvM`, `Host.Ops.gemvNewM`). -/
+  /-- The matrix-vector product of a matrix through any layout (`Host.Ops.gemvByChunks`, `Host.Ops.gemvNewByChunks`). -/
   mat : MatCodes R
 
 /-! ### The complex scalars -/

@@ -10,21 +10,21 @@ public import NumLean.Kernel.Ops.ScatterLemmas
 public import NumLean.Kernel.Run.LayoutLemmas
 
 /-!
-# The fast matrix product on the host: it is `Ops.gemmNewR`
+# The fast matrix product on the host: it is `Ops.gemmNew`
 
 The theorems about `Host/GemmFast.lean`. The one to use:
 
 * **`Host.Lemmas.gemmNewTile_eq`**: for any codes `L` and through any instance of `KernelOps R`,
-  `Host.gemmNewTile L alpha A amap B bmap = Ops.gemmNewR alpha A amap B bmap`: the same tensor, for every shape,
-  layout and batch, whatever tiles ran. So the theorems about `Ops.gemmNewR` hold for it: its entries in every
-  model (`Ops.Lemmas.getElem_gemmNewR`: `alpha` times the fused fold `Update.fmaSum` over `k`), over `ℝ` it is
-  NumLean's `tensorGemmNew` (`Ops.Lemmas.gemmNewR_eq_tensorGemmNew`), and the rounding bounds of `Ring/`, which
+  `Host.gemmNewTile L alpha A amap B bmap = Ops.gemmNew alpha A amap B bmap`: the same tensor, for every shape,
+  layout and batch, whatever tiles ran. So the theorems about `Ops.gemmNew` hold for it: its entries in every
+  model (`Ops.Lemmas.getElem_gemmNew`: `alpha` times the fused fold `Update.fmaSum` over `k`), over `ℝ` it is
+  NumLean's `tensorGemmNew` (`Ops.Lemmas.gemmNew_eq_tensorGemmNew`), and the rounding bounds of `Ring/`, which
   are stated for that fold.
 
-* **`Host.Lemmas.gemmTileR_eq`**: `Host.gemmTileR L alpha beta A amap B bmap C cmap hc
-  = Ops.gemmR alpha beta A amap B bmap C cmap hc` (with `Host.Lemmas.scatter_plain`: into a
+* **`Host.Lemmas.gemmTile_eq`**: `Host.gemmTile L alpha beta A amap B bmap C cmap hc
+  = Ops.gemm alpha beta A amap B bmap C cmap hc` (with `Host.Lemmas.scatter_plain`: into a
   plain destination of the size of the product, without `beta`, the result is the product). Over `ℝ` this is
-  NumLean's `tensorGemm` (`Ops.Lemmas.gemmR_eq_tensorGemm`), and `Ring.gemmR_error_le` bounds its rounding.
+  NumLean's `tensorGemm` (`Ops.Lemmas.gemm_eq_tensorGemm`), and the rounding bound of `Ring/` holds for it.
 
 What it stands on:
 
@@ -33,9 +33,9 @@ What it stands on:
 * `Host.Ops.Lemmas.tiledC_eq`, `entries_eq`: the compiled launches are `Gemm.tiledC`, `Gemm.entries`;
 * `Host.Ops.Lemmas.read_rowMajorBuf`: inside the shape, the row-major buffer of an operand is read as its
   gathered tensor;
-* `Host.Lemmas.gemmBatch_runHost_eq`: the launch of `gemmBatch` (a product with a batch) is `Ops.gemmNewR`;
-* `Host.Lemmas.flat_eq_gemmNewR`, `Host.Lemmas.reindex_eq_gemmNewR`: a matrix whose entries are `alpha` times
-  the fused folds of the gathered operands (given flat, or over pairs of indices) is `Ops.gemmNewR` without a
+* `Host.Lemmas.gemmBatch_runHost_eq`: the launch of `gemmBatch` (a product with a batch) is `Ops.gemmNew`;
+* `Host.Lemmas.flat_eq_gemmNew`, `Host.Lemmas.reindex_eq_gemmNew`: a matrix whose entries are `alpha` times
+  the fused folds of the gathered operands (given flat, or over pairs of indices) is `Ops.gemmNew` without a
   batch;
 * `Host.TileCodes.Lemmas.pick_fits`: the tiles that are picked fit the matrix.
 -/
@@ -115,7 +115,7 @@ theorem TileCodes.Lemmas.pick_fits (L : TileCodes R) (I J : Nat) (T : Tile R) (h
 
 /-- **A matrix whose entries are `alpha` times the fused folds of the row-major buffers of the operands is, as
 the flat row-major tensor, the batched product without a batch**, in every model. -/
-theorem Lemmas.reindex_eq_gemmNewR (L : LibCodes R) (hb : bs.numel = 1) {an bn : Nat} (alpha : R) (A : R^[an])
+theorem Lemmas.reindex_eq_gemmNew (L : LibCodes R) (hb : bs.numel = 1) {an bn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (P : Tensor R (Fin is.numel × Fin js.numel))
     (hP : ∀ (i : Fin is.numel) (j : Fin js.numel), P[(i, j)]
@@ -124,9 +124,10 @@ theorem Lemmas.reindex_eq_gemmNewR (L : LibCodes R) (hb : bs.numel = 1) {an bn :
           (fun k => (Ops.rowMajorBuf L B bmap).view.read (((k * js.numel + j.val : Nat) : Int)))
           ks.numel) :
     P.reindex (J := Fin (bs.prod (is.prod js)).numel) (numel_of_batch_one hb)
-      = KernelLang.Ops.gemmNewR alpha A amap B bmap := by
+      = KernelLang.Ops.gemmNew alpha A amap B bmap := by
+  rw [KernelLang.Ops.Internal.gemmNew_eq]
   refine Tensor.Lemmas.ext fun g => ?_
-  rw [Tensor.Lemmas.getElem_reindex, KernelLang.Ops.Lemmas.getElem_gemmNewR]
+  rw [Tensor.Lemmas.getElem_reindex, KernelLang.Ops.Internal.getElem_gemmNewRef]
   generalize hp : (IndexType.fromFin (Fin.cast (numel_of_batch_one hb).symm (IndexType.toFin g)) :
     Fin is.numel × Fin js.numel) = p
   obtain ⟨i, j⟩ := p
@@ -151,7 +152,7 @@ theorem Lemmas.reindex_eq_gemmNewR (L : LibCodes R) (hb : bs.numel = 1) {an bn :
 
 /-- **A matrix given flat whose entries are `alpha` times the fused folds of the row-major buffers of the operands
 is the batched product without a batch**, in every model. -/
-theorem Lemmas.flat_eq_gemmNewR (L : LibCodes R) (hb : bs.numel = 1) {an bn : Nat} (alpha : R) (A : R^[an])
+theorem Lemmas.flat_eq_gemmNew (L : LibCodes R) (hb : bs.numel = 1) {an bn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (P : Tensor R (Fin (is.numel * js.numel)))
     (hP : ∀ (i : Fin is.numel) (j : Fin js.numel),
@@ -161,7 +162,7 @@ theorem Lemmas.flat_eq_gemmNewR (L : LibCodes R) (hb : bs.numel = 1) {an bn : Na
             (fun k => (Ops.rowMajorBuf L B bmap).view.read (((k * js.numel + j.val : Nat) : Int)))
             ks.numel) :
     P.reindex (J := Fin (bs.prod (is.prod js)).numel) (numel_of_batch_one hb)
-      = KernelLang.Ops.gemmNewR alpha A amap B bmap := by
+      = KernelLang.Ops.gemmNew alpha A amap B bmap := by
   -- the same tensor over pairs of indices
   let Q : Tensor R (Fin is.numel × Fin js.numel) := Tensor.ofFn fun p =>
     P[(⟨p.1.val * js.numel + p.2.val, Nat.mul_add_lt_mul_of_lt_of_lt_right p.1.isLt p.2.isLt⟩ :
@@ -178,20 +179,21 @@ theorem Lemmas.flat_eq_gemmNewR (L : LibCodes R) (hb : bs.numel = 1) {an bn : Na
     simp only [Prod.mk.eta, IndexType.toFin_fromFin] at h1
     exact h1
   rw [hQ]
-  refine Lemmas.reindex_eq_gemmNewR L hb alpha A amap B bmap Q fun i j => ?_
+  refine Lemmas.reindex_eq_gemmNew L hb alpha A amap B bmap Q fun i j => ?_
   rw [Tensor.Lemmas.getElem_ofFn]
   exact hP i j
 
-/-- **The entry-by-entry product with a batch on the host is `Ops.gemmNewR`**: the launch of `gemmBatch` on the
+/-- **The entry-by-entry product with a batch on the host is `Ops.gemmNew`**: the launch of `gemmBatch` on the
 row-major buffers of the operands, in every model. -/
 theorem Lemmas.gemmBatch_runHost_eq (L : TileCodes R) {an bn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
     gemmBatch.runHost L.lib.gemmBatch (↑is.numel, ↑js.numel, ↑ks.numel, alpha, ())
         (Ops.rowMajorBuf L.lib A amap, Ops.rowMajorBuf L.lib B bmap, ())
         (Fin (bs.prod (is.prod js)).numel)
-      = KernelLang.Ops.gemmNewR alpha A amap B bmap := by
+      = KernelLang.Ops.gemmNew alpha A amap B bmap := by
+  rw [KernelLang.Ops.Internal.gemmNew_eq]
   refine Tensor.Lemmas.ext fun g => ?_
-  rw [KernelLang.Ops.Lemmas.getElem_gemmNewR]
+  rw [KernelLang.Ops.Internal.getElem_gemmNewRef]
   refine (congrArg (fun t : R^[(bs.prod (is.prod js)).numel] => t[g])
     (ElemKernel.Lemmas.runHost_eq gemmBatch L.lib.gemmBatch _ _ (Fin (bs.prod (is.prod js)).numel))).trans ?_
   refine (ElemKernel.Lemmas.getElem_run gemmBatch _ _ (Fin (bs.prod (is.prod js)).numel) g).trans ?_
@@ -214,21 +216,21 @@ theorem Lemmas.gemmBatch_runHost_eq (L : TileCodes R) {an bn : Nat} (alpha : R) 
     rw [Nat.add_assoc]
     exact Nat.mul_add_lt_mul_of_lt_of_lt_right hbq (Nat.mul_add_lt_mul_of_lt_of_lt_right hk hj)
 
-/-- **The product by tiles on the host is `Ops.gemmNewR`**: the same tensor for every shape, layout and batch,
+/-- **The product by tiles on the host is `Ops.gemmNew`**: the same tensor for every shape, layout and batch,
 whatever the codes and the tiles, through any instance of `KernelOps R`. -/
 theorem Lemmas.gemmNewTile_eq (L : TileCodes R) {an bn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
-    gemmNewTile L alpha A amap B bmap = KernelLang.Ops.gemmNewR alpha A amap B bmap := by
+    gemmNewTile L alpha A amap B bmap = KernelLang.Ops.gemmNew alpha A amap B bmap := by
   unfold gemmNewTile
   split
   · rename_i hb
     split
     · rename_i T hT
       obtain ⟨hI, hJ⟩ := TileCodes.Lemmas.pick_fits L _ _ T hT
-      refine Lemmas.flat_eq_gemmNewR L.lib hb alpha A amap B bmap _ fun i j => ?_
+      refine Lemmas.flat_eq_gemmNew L.lib hb alpha A amap B bmap _ fun i j => ?_
       rw [Ops.Lemmas.tiledC_eq]
       exact Gemm.Lemmas.getElem_tiledC T.tm T.tn _ _ _ T.tm_pos T.tn_pos hI hJ alpha _ _ i j
-    · refine Lemmas.reindex_eq_gemmNewR L.lib hb alpha A amap B bmap _ fun i j => ?_
+    · refine Lemmas.reindex_eq_gemmNew L.lib hb alpha A amap B bmap _ fun i j => ?_
       rw [Ops.Lemmas.entries_eq]
       exact Gemm.Lemmas.getElem_entries _ _ _ alpha _ _ i j
   · exact Lemmas.gemmBatch_runHost_eq L alpha A amap B bmap
@@ -243,13 +245,14 @@ theorem Lemmas.scatter_plain {q : Rank} {shape : Shape q} {cn : Nat} (P : R^[sha
     (Layout.Lemmas.pos_plain cmap h _), Tensor.Lemmas.getElem_reindex]
   rfl
 
-/-- **The product into a destination layout by tiles on the host is `Ops.gemmR`**: the same tensor for every
-shape, layout, batch and `beta`, through any instance of `KernelOps R`. Over `ℝ` it is NumLean's `tensorGemm` (`Ops.Lemmas.gemmR_eq_tensorGemm`). -/
-theorem Lemmas.gemmTileR_eq (L : TileCodes R) {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
+/-- **The product into a destination layout by tiles on the host is `Ops.gemm`**: the same tensor for every
+shape, layout, batch and `beta`, through any instance of `KernelOps R`. Over `ℝ` it is NumLean's `tensorGemm`
+(`Ops.Lemmas.gemm_eq_tensorGemm`). -/
+theorem Lemmas.gemmTile_eq (L : TileCodes R) {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) :
-    gemmTileR L alpha beta A amap B bmap C cmap hc = KernelLang.Ops.gemmR alpha beta A amap B bmap C cmap hc := by
-  unfold gemmTileR KernelLang.Ops.gemmR
+    gemmTile L alpha beta A amap B bmap C cmap hc = KernelLang.Ops.gemm alpha beta A amap B bmap C cmap hc := by
+  unfold gemmTile KernelLang.Ops.gemm
   rw [← Lemmas.gemmNewTile_eq L]
   cases beta with
   | some β => exact Ops.Lemmas.scatterOpt_eq L.lib (some β) _ C cmap hc

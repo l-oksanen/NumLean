@@ -1,12 +1,12 @@
 module
 
 public import NumLean.Kernel.Host.Ops
-public import NumLean.Kernel.Ops.ReduceChunk
+public import NumLean.Kernel.Ops.Reduce
 
 /-!
 # The reductions in the order of the host, with compiled launches
 
-The operations of `Ops/ReduceChunk.lean` with every launch replaced by the compiled launch, as `Host/Ops.lean`
+The operations of `Ops/Reduce.lean` with every launch replaced by the compiled launch, as `Host/Ops.lean`
 does for the operations of `Ops/`.
 
 `Host.ChunkCodes R` is the compiled code of the three kernels of `Lib/ReduceChunk.lean` at the scalar `R`
@@ -14,11 +14,11 @@ does for the operations of `Ops/`.
 
 | `Ops/` | compiled form |
 |---|---|
-| `Ops.sumC` | `Host.Ops.sumC C` |
-| `Ops.dotC` | `Host.Ops.dotC C` |
+| `Ops.sumByChunks` | `Host.Ops.sumByChunks C` |
+| `Ops.dotByChunks` | `Host.Ops.dotByChunks C` |
 
-The matrix-vector product in the order of the host (`Ops.gemvRowsC`, `gemvNewC`, `gemvC`) is compiled in
-`Host/GemvMat.lean` (`Host.Ops.gemvRowsM`, `gemvNewM`, `gemvM`), over the kernel `gemvChunkN4` of these codes.
+The matrix-vector product in the order of the host (`Ops.gemvRowsByChunks`, `gemvNewByChunks`, `gemvByChunks`) is compiled in
+`Host/GemvMat.lean` (`Host.Ops.gemvRowsByChunksMat`, `gemvNewByChunks`, `gemvByChunks`), over the kernel `gemvChunkN4` of these codes.
 
 **The integers of a launch are computed once** (`Host.axesIntsArr`): the normalised axes of the layouts are
 computed once per call and the integers of the launch are read from an array. `Layout.ints1` and `Ops.dotInts`,
@@ -32,7 +32,7 @@ hides that the entries are consecutive, and the loads stay scalar (measured: the
 in 25 us against 2.5 us).
 
 Each is equal to the operation it copies, through any instance of `KernelOps R`
-(`Host.Ops.Lemmas.sumC_eq`, … in `Host/ReduceFastLemmas.lean`), so every theorem about the operation holds for it.
+(`Host.Ops.Lemmas.sumByChunks_eq`, … in `Host/ReduceFastLemmas.lean`), so every theorem about the operation holds for it.
 
 There are no theorems here.
 -/
@@ -57,32 +57,32 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 variable {q : Rank} {shape : Shape q}
 
-/-- The launch of `sumC` on the normalised axes `ax` of the layout (`Layout.axes1`), computed once. A function of
-its own (`@[noinline]`): the launch on the operands of `Host.Ops.sumCP` keeps it off its hot path. -/
-@[noinline] def sumCA (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (N : Nat) (off : Int) (ax : List (Nat × List Int))
+/-- The launch of `sumByChunks` on the normalised axes `ax` of the layout (`Layout.axes1`), computed once. A function of
+its own (`@[noinline]`): the launch on the operands of `Host.Ops.sumByChunksP` keeps it off its hot path. -/
+@[noinline] def sumByChunksAxes (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (N : Nat) (off : Int) (ax : List (Nat × List Int))
     (zero1 : R^[1]) : R^[1] :=
   let a := axesIntsArr (ax.map (·.1)) (off :: Axes.strides ax 0)
   C.sumChunkN4.run (ax.map (·.1)).length ((N : Int), Env.ints (fun j => a.getD j 0) _)
     (AnyBuf.ofTensor xs, ()) [1] zero1 (Reduce.Lemmas.sumChunkN_independent 4 _ _ _ _ 1 1)
 
-/-- The launch of `dotC` on the normalised axes `ax` of the two layouts (`Ops.dotAxes`), computed once. A function
-of its own (`@[noinline]`, as `sumCA`). -/
-@[noinline] def dotCA (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (ys : R^[m]) (N : Nat) (offx offy : Int)
+/-- The launch of `dotByChunks` on the normalised axes `ax` of the two layouts (`Ops.dotAxes`), computed once. A function
+of its own (`@[noinline]`, as `sumByChunksAxes`). -/
+@[noinline] def dotByChunksAxes (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (ys : R^[m]) (N : Nat) (offx offy : Int)
     (ax : List (Nat × List Int)) (zero1 : R^[1]) : R^[1] :=
   let a := axesIntsArr (ax.map (·.1)) (offx :: Axes.strides ax 0 ++ offy :: Axes.strides ax 1)
   C.dotChunkN4.run (ax.map (·.1)).length ((N : Int), Env.ints (fun j => a.getD j 0) _)
     (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [1] zero1 (Reduce.Lemmas.dotChunkN_independent 4 _ _ _ _ _ 1 1)
 
-/-- `Ops.sumC` with the compiled launch: **the sum of the entries of a layout of any shape, in the order of the
+/-- `Ops.sumByChunks` with the compiled launch: **the sum of the entries of a layout of any shape, in the order of the
 host**. -/
-def sumC (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (zero1 : R^[1]) : R^[1] :=
-  sumCA C xs shape.numel (Layout.offZ xmap) (Layout.axes1 xmap) zero1
+def sumByChunks (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[1] :=
+  sumByChunksAxes C xs shape.numel (Layout.offZ xmap) (Layout.axes1 xmap) (Tensor.replicate 0)
 
-/-- `Ops.dotC` with the compiled launch: **the dot product of the entries of two layouts of any shape, in the
+/-- `Ops.dotByChunks` with the compiled launch: **the dot product of the entries of two layouts of any shape, in the
 order of the host**. -/
-def dotC (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (zero1 : R^[1]) : R^[1] :=
-  dotCA C xs ys shape.numel (Layout.offZ xmap) (Layout.offZ ymap) (dotAxes xmap ymap) zero1
+def dotByChunks (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+    (ymap : Layout shape h(m)) : R^[1] :=
+  dotByChunksAxes C xs ys shape.numel (Layout.offZ xmap) (Layout.offZ ymap) (dotAxes xmap ymap) (Tensor.replicate 0)
 
 end Ops
 

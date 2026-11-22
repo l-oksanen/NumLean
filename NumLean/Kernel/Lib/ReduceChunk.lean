@@ -53,7 +53,7 @@ over one group with `P = L` lanes, in every model. Every group of a launch of `s
 computes the sum of all the entries: these are launched over one group.
 
 `sumChunkN4`, `dotChunkN4`, `gemvChunkN4` are the kernels with `L = 16`, which is what the operations of
-`Ops/ReduceChunk.lean` launch.
+`Ops/Reduce.lean` launch.
 
 Proof obligations of the compiled code (the kernels of the first ranks are built once, in a table):
 `sumChunkN4.Lemmas.eq_cached`, `dotChunkN4.Lemmas.eq_cached`, `gemvChunkN4.Lemmas.eq_cached`.

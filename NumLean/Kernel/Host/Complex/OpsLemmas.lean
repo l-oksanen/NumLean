@@ -56,7 +56,7 @@ theorem Cx.Lemmas.gatherWith_eq (L : CxCodes R) {n : Nat} (P : Tensor (SmallTens
     Cx.gatherWith L P xmap d hd l hl = KernelLang.Cx.gather P xmap := by
   subst hd
   refine (Family.Lemmas.runArrE_eq _ _ _ _ _).trans ?_
-  exact Ops.Lemmas.runArr_congr _ (by rw [Ops.Lemmas.intsL_eq, hl]) _ _
+  exact Ops.Lemmas.runArr_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _
 
 /-- The compiled `Cx.gather` is `Cx.gather`. -/
 theorem Cx.Lemmas.gather_eq (L : CxCodes R) {n : Nat} (P : Tensor (SmallTensor R h(2)) (Fin n))
@@ -154,7 +154,7 @@ theorem Lemmas.cupdWith_eq (L : CxCodes R) (op : Cx.Op) {n m k : Nat} (a : Small
     (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) :
     cupdWith L op a P xmap ys ymap hymap g hg l hl = KernelLang.Ops.cupdFlat op a P xmap ys ymap hymap := by
   subst hg
-  exact Lemmas.cupdRun_eq L op (axpyGrid xmap ymap).dims.length a (by rw [Lemmas.intsL_eq, hl]) ys P
+  exact Lemmas.cupdRun_eq L op (axpyGrid xmap ymap).dims.length a (by rw [KernelLang.Lemmas.ofList_eq, hl]) ys P
     (axpyGrid xmap ymap).dims _ _ _ _
 
 /-- The compiled `cupdFlat` is `Ops.cupdFlat`. -/

@@ -8,14 +8,14 @@ public import NumLean.Kernel.Ring.ReduceChunkLemmas
 
 `Host.tensorRingOpsModel` (`NumLean/Kernel/Host/Ring.lean`) is `tensorRingOpsOfKernels`
 (`NumLean/Kernel/Ring/TensorRingOps.lean`) with four methods replaced by the operations of
-`NumLean/Kernel/Ops/ReduceChunk.lean`:
+`NumLean/Kernel/Ops/Reduce.lean`:
 
 | method | operation |
 |---|---|
-| `tensorSum` | `Ops.sumC`, entry `0` of the result |
-| `tensorDot` | `Ops.dotC`, entry `0` of the result |
-| `tensorGemv` | `Ops.gemvC` |
-| `tensorGemvNew` | `Ops.gemvNewC` |
+| `tensorSum` | `Ops.sumByChunks`, entry `0` of the result |
+| `tensorDot` | `Ops.dotByChunks`, entry `0` of the result |
+| `tensorGemv` | `Ops.gemvByChunksRef` |
+| `tensorGemvNew` | `Ops.gemvNewByChunksRef` |
 
 Its theorems are in `NumLean/Kernel/Host/RingLemmas.lean`: over `ℝ` it is every lawful `TensorRingOps`
 (`Host.Lemmas.tensorRingOpsModel_real_eq`), and `LawfulRoundingTensorRingOps` holds for it

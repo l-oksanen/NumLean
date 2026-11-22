@@ -47,7 +47,7 @@ meta def theorems : List Name := [
   ``NumLean.KernelLang.Host.Lemmas.lawfulRoundingTensorRingOpsAuto64,
   ``NumLean.KernelLang.Host.Lemmas.lawfulRoundingTensorRingOpsDispatch,
   ``NumLean.KernelLang.Host.Lemmas.gemmNewTile_eq,
-  ``NumLean.KernelLang.Host.Lemmas.gemmTileR_eq,
+  ``NumLean.KernelLang.Host.Lemmas.gemmTile_eq,
   -- the complex tensor algebra
   ``NumLean.KernelLang.Host.Cx.Lemmas.tensorRingOps_eq,
   ``NumLean.KernelLang.Host.Cx.Lemmas.lawfulTensorRingOps32,

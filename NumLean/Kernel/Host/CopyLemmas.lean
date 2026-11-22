@@ -32,7 +32,7 @@ theorem Ops.Lemmas.copySliceWith_eq [KernelOps R] (F : Family (fun r => (copyN r
     Ops.copySliceWith F src srcMap dst dstMap hdst g hg l hl = KernelLang.Ops.copySliceR src srcMap dst dstMap hdst := by
   subst hg
   refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
-  exact Ops.Lemmas.runInPlace_congr _ (by rw [Ops.Lemmas.intsL_eq, hl]) _ _ _ _ _
+  exact Ops.Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
     (Update.Lemmas.copyN_independent _ _ _ _ _ m (KernelLang.Ops.Lemmas.axpy_posY_inj srcMap dstMap hdst))
     (Update.Lemmas.copyN_inPlace _ _ _ _ _ m)
 

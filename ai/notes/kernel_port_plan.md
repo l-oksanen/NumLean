@@ -438,10 +438,10 @@ Decided by the user on 2026-11-21:
   `IntStore` over `Tensor Int32`/`Int64` and `AnyBuf.withRange`). Open with it: an `IndexArray` holds natural
   numbers, and the relations use `-1` for "nothing" (N5); "nothing" would be an index at or beyond the size.
 * **Where the operations are (NumLeanKernel `main` at `5d4bd83`).** `NumLeanKernel/Ops/` has every operation of
-  `TensorRingOps` over layouts of any rank, with its equality with NumLean's over the reals: `axpyR_eq_tensorAxpy`,
-  `scalR_eq_tensorScal`, `mulR_eq_tensorMul`, `axpySelfR_eq_tensorAxpySelf`, `sumR_eq_tensorSum`,
-  `dotR_eq_tensorDot`, `gemvR_eq_tensorGemv`, `gerR_eq_tensorGer`, `gemmR_eq_tensorGemm`,
-  `gemmNewR_eq_tensorGemmNew` (7 100 lines in `Ops/` and `Lib/`). On `cpu-c` (`779c917`) `tensorGemm` through
+  `TensorRingOps` over layouts of any rank, with its equality with NumLean's over the reals: `axpyRef_eq_tensorAxpy`,
+  `scalRef_eq_tensorScal`, `mulRef_eq_tensorMul`, `axpySelfRef_eq_tensorAxpySelf`, `sumRef_eq_tensorSum`,
+  `dotRef_eq_tensorDot`, `gemvRef_eq_tensorGemv`, `gerGathered_eq_tensorGer`, `gemmRef_eq_tensorGemm`,
+  `gemmNewRef_eq_tensorGemmNew` (7 100 lines in `Ops/` and `Lib/`). On `cpu-c` (`779c917`) `tensorGemm` through
   layouts is compiled to C. The updates (`axpy`, `scal`, `mul`, `axpySelf`, `ger`, scatter) are **store kernels**
   launched in place, and their proofs are written against `StoreKernel` (`countAt`, `destAt`, `valAt`,
   `Independent`, `InPlace`): 130 uses in `Ops/` and `Lib/`.
@@ -547,7 +547,7 @@ Streams (each a subagent; this section is updated as they report):
 | F3 | the instances of the four scalars on the host; `TensorKernelOps` from `MapExpr`; `TensorType`, `TensorScatterAddOps` | **`TensorRingOps` done** (branch `kp-switch`, 2026-11-21): the dispatch is the tensor algebra of `Float32`, `Float64` (the instance) and of `Complex32`, `Complex64` (the code of the instance); see "The state after the switch" below. `TensorScatterAddOps` (exact, four scalars), `TensorType.copySlice` (exact), `MapExpr.elemKernel` **done** (branch `kp-iface`, see "The remaining interfaces" below); `TensorKernelOps` instance not replaced |
 | G | NumLeanOpenCL | stage 1 **done** (branch `kernel-port` `a7077ad`: builds, 39 test groups pass on the RTX 5070 Ti); stage 2 **done** (NumLeanOpenCL `9955e28`): `KernelOps (CL Float32/64)`, 23 kernel test groups on the device; findings in its `ai/notes/codegen_opencl_findings.md` |
 | H | NumLeanAD (forward mode first, then reverse) | **done**: forward mode and pattern reverse mode (NumLeanAD `d37618c`) |
-| I | benchmarks against OpenBLAS and cuBLAS, tuning | **GPU side** (2026-11-22): one launch per method on the device (`sumD`, `dotD`, `gemvNewD`, `gerDE`, `gemmNewD` with `gemmRegB`: batch, `alpha`, aligned loads, tile by size), `ai/notes/kernel_device_parity.md`; OpenBLAS side open |
+| I | benchmarks against OpenBLAS and cuBLAS, tuning | **GPU side** (2026-11-22): one launch per method on the device (`sumByLanes`, `dotByLanes`, `gemvNewByLanes`, `gerByEntry`, `gemmNew` with `gemmRegB`: batch, `alpha`, aligned loads, tile by size), `ai/notes/kernel_device_parity.md`; OpenBLAS side open |
 | J | the adversarial project (`~/Documents/NumLeanFalse`) on the new NumLeanOpenCL: run every attack | last |
 
 Known gaps recorded by the streams: `Kernel.bound` has no bound for a counter, for `int[n]` values, for integers

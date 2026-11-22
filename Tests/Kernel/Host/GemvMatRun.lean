@@ -9,8 +9,8 @@ public import Tests.Kernel.Host.Util
 
 `runGemvMat`, at `Float32` and at `Float64`, with the compiled kernels `Host.matCodes32`, `Host.matCodes64`:
 
-* `Host.Ops.gemvRowsM`, `gemvNewM`, `gemvM` (without and with `beta`) against `Ops.gemvRowsC`, `Ops.gemvNewC`,
-  `Ops.gemvC` through the interpreter, **every scalar bit for bit**, for matrices of `I x K` with `K` below, at
+* `Host.Ops.gemvRowsByChunksMat`, `gemvNewByChunks`, `gemvByChunks` (without and with `beta`) against `Ops.gemvRowsByChunks`, `Ops.gemvNewByChunksRef`,
+  `Ops.gemvByChunksRef` through the interpreter, **every scalar bit for bit**, for matrices of `I x K` with `K` below, at
   and above the multiples of the `16` lanes and smaller than `16`, and
   * the matrix row-major, column-major (the transposed layout), and a strided sub-matrix of a larger matrix (the
     rows from `1` by `2`, the columns from `2` by `3`) stored row-major and column-major;
@@ -20,7 +20,7 @@ public import Tests.Kernel.Host.Util
   `y`), by **every compiled code that is valid for it** against the reference semantics
   (`check` of `Tests/Kernel/Host/Util.lean`): with 32-bit and with 64-bit integers, with and without the bounds
   tests; the test of a launch over at least one entry must choose the code without bounds tests;
-* shapes that are not a matrix (rows and columns of rank 2 and 3): `Host.Ops.gemvRowsM`, `gemvNewM`, `gemvM`
+* shapes that are not a matrix (rows and columns of rank 2 and 3): `Host.Ops.gemvRowsByChunksMat`, `gemvNewByChunks`, `gemvByChunks`
   against the same operations, with `x` row-major (not gathered) and column-major (gathered).
 
 `lake test` runs it (`runGemvMat`).
@@ -48,13 +48,13 @@ def matOne (T : Tally) (X : PrecOps R) (M : Host.MatCodes R) (L : Host.LibCodes 
   let zero : R^[I] := vec I fun _ => X.ofFloat 0
   let alpha : R := X.ofFloat 1.7
   let beta : R := X.ofFloat (-0.4)
-  same X s!"gemvRowsM {name}" (Host.Ops.gemvRowsM M L C A amap x xmap zero) (Ops.gemvRowsC A amap x xmap zero)
-  same X s!"gemvNewM {name}" (Host.Ops.gemvNewM M L C alpha A amap x xmap zero)
-    (Ops.gemvNewC alpha A amap x xmap zero)
-  same X s!"gemvM {name}, no beta" (Host.Ops.gemvM M L C alpha none A amap x xmap y ymap hy zero)
-    (Ops.gemvC alpha none A amap x xmap y ymap hy zero)
-  same X s!"gemvM {name}, beta" (Host.Ops.gemvM M L C alpha (some beta) A amap x xmap y ymap hy zero)
-    (Ops.gemvC alpha (some beta) A amap x xmap y ymap hy zero)
+  same X s!"gemvRowsByChunksMat {name}" (Host.Ops.gemvRowsByChunksMat M L C A amap x xmap zero) (Ops.gemvRowsByChunks A amap x xmap zero)
+  same X s!"gemvNewByChunks {name}" (Host.Ops.gemvNewByChunks M L C alpha A amap x xmap)
+    (Ops.gemvNewByChunksRef alpha A amap x xmap zero)
+  same X s!"gemvByChunks {name}, no beta" (Host.Ops.gemvByChunks M L C alpha none A amap x xmap y ymap hy)
+    (Ops.gemvByChunksRef alpha none A amap x xmap y ymap hy zero)
+  same X s!"gemvByChunks {name}, beta" (Host.Ops.gemvByChunks M L C alpha (some beta) A amap x xmap y ymap hy)
+    (Ops.gemvByChunksRef alpha (some beta) A amap x xmap y ymap hy zero)
   T.launches.modify (· + 4)
   check T X s!"gemvMatChunk4 {name}" M.gemvMatChunk4
     ((K : Int), Env.ints (Ops.matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
@@ -126,14 +126,14 @@ def matOther (T : Tally) (X : PrecOps R) (M : Host.MatCodes R) (L : Host.LibCode
   have hycol : ycol.Injective := (FinHTupleMap.Lemmas.bijective_colMajorMap rows).1
   let one (amap : Layout (rows.prod cols) h(an)) (xmap : Layout cols h(cols.numel)) (ymap : Layout rows h(rows.numel))
       (hy : ymap.Injective) (lname : String) : IO Unit := do
-    same X s!"gemvRowsM {name} {lname}" (Host.Ops.gemvRowsM M L C A amap x xmap zero)
-      (Ops.gemvRowsC A amap x xmap zero)
-    same X s!"gemvNewM {name} {lname}" (Host.Ops.gemvNewM M L C alpha A amap x xmap zero)
-      (Ops.gemvNewC alpha A amap x xmap zero)
-    same X s!"gemvM {name} {lname}, no beta" (Host.Ops.gemvM M L C alpha none A amap x xmap y ymap hy zero)
-      (Ops.gemvC alpha none A amap x xmap y ymap hy zero)
-    same X s!"gemvM {name} {lname}, beta" (Host.Ops.gemvM M L C alpha (some beta) A amap x xmap y ymap hy zero)
-      (Ops.gemvC alpha (some beta) A amap x xmap y ymap hy zero)
+    same X s!"gemvRowsByChunksMat {name} {lname}" (Host.Ops.gemvRowsByChunksMat M L C A amap x xmap zero)
+      (Ops.gemvRowsByChunks A amap x xmap zero)
+    same X s!"gemvNewByChunks {name} {lname}" (Host.Ops.gemvNewByChunks M L C alpha A amap x xmap)
+      (Ops.gemvNewByChunksRef alpha A amap x xmap zero)
+    same X s!"gemvByChunks {name} {lname}, no beta" (Host.Ops.gemvByChunks M L C alpha none A amap x xmap y ymap hy)
+      (Ops.gemvByChunksRef alpha none A amap x xmap y ymap hy zero)
+    same X s!"gemvByChunks {name} {lname}, beta" (Host.Ops.gemvByChunks M L C alpha (some beta) A amap x xmap y ymap hy)
+      (Ops.gemvByChunksRef alpha (some beta) A amap x xmap y ymap hy zero)
     T.launches.modify (· + 4)
   one arow (Layout.rowMajor cols) yrow hyrow "row/row/row"
   one acol (Layout.rowMajor cols) ycol hycol "col/row/col"
@@ -157,6 +157,6 @@ def runGemvMat : IO Unit := do
   let T ← Tally.new
   matPrec T p32 Host.matCodes32 Host.codes32 Host.chunkCodes32
   matPrec T p64 Host.matCodes64 Host.codes64 Host.chunkCodes64
-  IO.println s!"host backend: {← T.launches.get} compiled launches of the matrix-vector product of a matrix through any layout (gemvRowsM, gemvNewM, gemvM) agree with the interpreter bit for bit; {← T.calls.get} calls of compiled code agree with the semantics; {← T.allIn.get} of the launches checked that way ran without bounds tests; {← T.fallbacks.get} ran the semantics"
+  IO.println s!"host backend: {← T.launches.get} compiled launches of the matrix-vector product of a matrix through any layout (gemvRowsByChunksMat, gemvNewByChunks, gemvByChunks) agree with the interpreter bit for bit; {← T.calls.get} calls of compiled code agree with the semantics; {← T.allIn.get} of the launches checked that way ran without bounds tests; {← T.fallbacks.get} ran the semantics"
 
 end NumLean.Tests.KernelLang.Host

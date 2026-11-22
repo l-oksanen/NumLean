@@ -34,18 +34,19 @@ info: 'NumLean.KernelLang.Lemmas.lawfulRoundingTensorRingOps' depends on axioms:
 #guard_msgs in #print axioms NumLean.KernelLang.Lemmas.lawfulRoundingTensorRingOps
 
 /--
-info: 'NumLean.KernelLang.Lemmas.lawfulRoundingTensorRingOps_float64' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'NumLean.KernelLang.Lemmas.lawfulTensorRingOps_real' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Lemmas.lawfulRoundingTensorRingOps_float64
+#guard_msgs in #print axioms NumLean.KernelLang.Lemmas.lawfulTensorRingOps_real
 
-/--
-info: 'NumLean.KernelLang.Lemmas.lawfulRoundingTensorRingOps_float32' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Lemmas.lawfulRoundingTensorRingOps_float32
+/-- The rounding laws on `Float64` (the tiles for a scalar of 8 bytes), for every `KernelOps Float64`. -/
+example [KernelOps Float64] :
+    @LawfulRoundingTensorRingOps (Buffer Float64) Float64 _ _ _ _ (tensorRingOpsOfKernels true) :=
+  Lemmas.lawfulRoundingTensorRingOps true Lemmas.addZeroExact_of_ieeeBinary
+
+/-- The rounding laws on `Float32` (the tiles for a scalar of 4 bytes), for every `KernelOps Float32`. -/
+example [KernelOps Float32] :
+    @LawfulRoundingTensorRingOps (Buffer Float32) Float32 _ _ _ _ tensorRingOpsOfKernels :=
+  Lemmas.lawfulRoundingTensorRingOps (h0 := Lemmas.addZeroExact_of_ieeeBinary)
 
 /-- A contiguous slice and a slice with stride `2` behind it do not meet. -/
 theorem slices_disjoint (len : Nat) :

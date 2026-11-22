@@ -15,14 +15,14 @@ them by name).
 
 | method | before | now | operation |
 |---|---|---|---|
-| `tensorAxpy`, `tensorMul` | 1 | 1 | `axpyD`, `mulD` (the numbers of the launch computed once) |
-| `tensorScal` | 1 + a placeholder operand | 1 | `scalD` (`scalN`, one buffer) |
-| `tensorSum`, `tensorDot` | 2 + a fill | 1 below `2 ^ 14` entries, else 2; fresh outputs | `sumD`, `dotD` (`Ops/ReduceD.lean`) |
-| `tensorGemvNew` | 3 (gather of `x`, the rows, `scalAll`) + a fill | 1 | `gemvNewD` (`gemvLanesAN8`: `A` and `x` through their layouts, `alpha` in the kernel) |
-| `tensorGer` (a matrix) | 3 (two gathers, `gerK`), then 1 by rows (`gerD`) | 1, a work item per entry | `gerDE` (`gerS`) |
-| `tensorGemmNew` | 4 (two gathers, `gemmRegStd`, `scalAll`) + a fill | 1 + a fill for any batch | `gemmNewD` (`gemmRegB`) |
+| `tensorAxpy`, `tensorMul` | 1 | 1 | `axpy`, `mul` (the numbers of the launch computed once) |
+| `tensorScal` | 1 + a placeholder operand | 1 | `scal` (`scalN`, one buffer) |
+| `tensorSum`, `tensorDot` | 2 + a fill | 1 below `2 ^ 14` entries, else 2; fresh outputs | `sumByLanes`, `dotByLanes` (`Ops/Reduce.lean`) |
+| `tensorGemvNew` | 3 (gather of `x`, the rows, `scalAll`) + a fill | 1 | `gemvNewByLanes` (`gemvLanesAN8`: `A` and `x` through their layouts, `alpha` in the kernel) |
+| `tensorGer` (a matrix) | 3 (two gathers, `gerK`), then 1 by rows (`gerByRows`) | 1, a work item per entry | `gerByEntry` (`gerS`) |
+| `tensorGemmNew` | 4 (two gathers, `gemmRegStd`, `scalAll`) + a fill | 1 + a fill for any batch | `gemmNew` (`gemmRegB`) |
 
-The fresh output of `gemmNewD` is **not filled** (2026-11-22): `KernelOps.runNewCovered` (`Run/Tensor.lean`, a
+The fresh output of `gemmNew` is **not filled** (2026-11-22): `KernelOps.runNewCovered` (`Run/Tensor.lean`, a
 method with the default `runNew`) is the launch into a fresh output with the proof that the launch stores to
 every position (the hypothesis of `Kernel.Lemmas.run_eq_runNew_of_covers`); `Kernel.runNewCovered` and
 `Kernel.Lemmas.runNewCovered_eq_runNew` (it is `Kernel.runNew`, in every instance). `gemmLaunchD` takes it when
@@ -49,14 +49,14 @@ Bisected on the device with the lab harness (the texts edited by hand, same bits
 
 So the element-by-element fallback costs a third of the speed even where it never runs. `gemmRegB wy wx gm gn kv v
 al` (`Lib/GemmRegB.lean`) has `al = true`: the vector load or zero, which is the value of `gemmReg` when `K` and `J`
-are multiples of `v` (`gemmNewD` takes it then, decided per launch). The flag is written with literals that the
+are multiples of `v` (`gemmNew` takes it then, decided per launch). The flag is written with literals that the
 code generator decides, so `al = false` prints `gemmReg`'s loads. The test of a vector stays `k0 + (v - 1) < K`:
 with `k0 < K` (equivalent for `K` a multiple of `v`) `Kernel.launchInBounds` cannot bound the vector and the
 driver runs the copy with bounds tests (5870 against 4923 µs at `4096³`).
 
 `gemmRegB` also multiplies **a batch in one launch** (rows of groups `GY` per batch element; ported with its
 proofs from NumLeanKernel `856c6dc`, by the renames `WStmt` → `Prog`, `wctx`) and stores **`alpha * acc`** (the
-value of `scalAll alpha` afterwards, bit for bit). `gemmNewD` passes a plain row-major operand as it is (`plainD`,
+value of `scalAll alpha` afterwards, bit for bit). `gemmNew` passes a plain row-major operand as it is (`plainD`,
 `operandD`; else it is gathered).
 
 **The tile** (`gemmTileD`), measured per size (`lake exe ringBenchmark --gemm-tiles` in NumLeanOpenCL, device µs):
@@ -74,14 +74,14 @@ value of `scalAll alpha` afterwards, bit for bit). `gemmNewD` passes a plain row
 compute units, and the device multiplies `double` at a small fraction of the `float` rate: that was the slow
 `Float64` `gemmRegStd`, 16x at `64²`, not spills: 182 registers, none spilled); 32 is 1–2 % faster from `2048²`.
 Rule: the largest block with at least `64` groups for 4 bytes; 16, and 32 from `4096` groups of it, for 8 bytes
-(`wide`, which `tensorRingOpsOfKernelsW wide` passes: `KernelOps` does not know the width of the scalar).
+(`wide`, which `tensorRingOpsOfKernels wide` passes: `KernelOps` does not know the width of the scalar).
 
 ## The reductions
 
 `reduceGroups` gave at most 64 groups: the sum of `10⁷` `Float32` took 32 µs against 25 for the hand-written
 reduction with 1024 groups, and `10 ^ 5` `Float64` with 12 groups was 1.1 times the hand-written 64. Now a group per
 `2 ^ 13` entries, at least 64 and at most 1024 (the hand-written rule). Below `2 ^ 14`
-entries one group: one launch (`sumD`, `dotD`), into a fresh output that it stores entirely.
+entries one group: one launch (`sumByLanes`, `dotByLanes`), into a fresh output that it stores entirely.
 
 ## Open
 

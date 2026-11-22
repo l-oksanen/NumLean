@@ -16,7 +16,7 @@ through a layout gathers it first (a launch), and one that returns `alpha * A x`
 * the halving tree adds the lanes, and the group stores **`alpha` times the row** at `part[g]`.
 
 So `alpha * A x` through layouts is one launch. The entries are those of the three launches, bit for bit: the
-same lanes, the same tree, the same product with `alpha` (`Ops.Lemmas.gemvNewD_eq`, `Ops/GemvD.lean`).
+same lanes, the same tree, the same product with `alpha` (`Ops.Internal.gemvNewByLanes_eq`, `Ops/Internal/Gemv.lean`).
 
 Parameters: `K`, `alpha`, then the `3 ra + 1` integers of the layout of `A` (`Layout.ints1`), then the
 `3 rx + 1` integers of the layout of `x`. Buffers: `A`, `x`.

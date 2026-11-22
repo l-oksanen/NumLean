@@ -9,7 +9,7 @@ public meta import Tests.Kernel.Util
 # The matrix-vector product and the dot product through NumLean's layouts of any rank: on host tensors, and the axioms
 
 The definitions and the theorems are in `NumLean/Kernel/Ops/Gemv.lean` and `GemvLemmas.lean`. What is left here:
-the axioms of the equalities with NumLean's `tensorGemv` and `tensorDot`, and `gemvR` and `dotR` on host tensors
+the axioms of the equalities with NumLean's `tensorGemv` and `tensorDot`, and `gemvByLanes` and `dotByLanes` on host tensors
 (the interpreter) against them on data where the arithmetic is exact, bit for bit. The device half of the source
 test is in NumLeanOpenCL's tests.
 -/
@@ -22,18 +22,18 @@ open NumLean.KernelLang NumLean.KernelLang.Ops NumLean.KernelLang.Ops.Lemmas Num
   NumLean.Tests.KernelLang
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.gemvR_eq_tensorGemv' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.gemvByLanes_eq_tensorGemv' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.gemvR_eq_tensorGemv
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.gemvByLanes_eq_tensorGemv
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.dotR_eq_tensorDot' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.dotByLanes_eq_tensorDot' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.dotR_eq_tensorDot
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.dotByLanes_eq_tensorDot
 
 /-! ### On host tensors -/
 
-/-- `gemvR` and `dotR` for two shapes with row- and column-major layouts, on data where the arithmetic is exact:
+/-- `gemvByLanes` and `dotByLanes` for two shapes with row- and column-major layouts, on data where the arithmetic is exact:
 the semantics on the host against NumLean's `tensorGemv` and `tensorDot`, bit for bit. -/
 def testShapes {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (name : String) : IO Unit := do
   let xn := cols.numel
@@ -46,22 +46,19 @@ def testShapes {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (name : String
   let one (amap : Layout (rows.prod cols) h(an)) (xmap : Layout cols h(xn)) (ymap : Layout rows h(yn))
       (hy : ymap.Injective) (beta : Option Float32) (lname : String) : IO Unit := do
     let alpha : Float32 := 2
-    let zr : Float32^[rows.numel] := Tensor.ofFn fun _ => 0
-    let host := gemvR alpha beta Ae amap xe xmap ye ymap hy zr
+    let host := gemvByLanes alpha beta Ae amap xe xmap ye ymap hy
     let nl : Float32^[yn] := TensorRingOps.tensorGemv false alpha beta Ae amap xe xmap ye ymap hy
     check (mism32 host.data.toArray nl.data.toArray == 0)
-      s!"GemvRank: {name}, {lname}: gemvR differs from NumLean's tensorGemv"
+      s!"GemvRank: {name}, {lname}: gemvByLanes differs from NumLean's tensorGemv"
   one (Layout.rowMajor _) (Layout.rowMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _) none
     "row-major, no beta"
   one (Layout.colMajor _) (Layout.colMajor _) (Layout.colMajor _) (FinHTupleMap.Lemmas.bijective_colMajorMap _).1
     (some 3) "column-major, beta"
   -- the dot product of two tensors over `rows x cols`
   for G in [1, 3] do
-    let z : Float32^[G] := Tensor.ofFn fun _ => 0
-    let z1 : Float32^[1] := Tensor.ofFn fun _ => 0
     let amap : Layout (rows.prod cols) h(an) := Layout.colMajor _
     let bmap : Layout (rows.prod cols) h(an) := Layout.rowMajor _
-    let host : Float32 := (dotR G Ae amap Be bmap z z1).data.toArray[0]!
+    let host : Float32 := (dotByLanes G Ae amap Be bmap).data.toArray[0]!
     let nl : Float32 := TensorRingOps.tensorDot Ae amap Be bmap
     check (host.toBits == nl.toBits)
       s!"GemvRank: {name}, dot, G = {G}: {host} (semantics), {nl} (NumLean's tensorDot)"

@@ -9,7 +9,7 @@ public import NumLean.Kernel.Run.Layout
 /-!
 # Complex operations through NumLean's layouts of any rank: products and reductions
 
-The complex counterparts of `Ops/Update.lean` (`axpySelfR`), `Ops/Ger.lean`, `Ops/Gemv.lean` and `Ops/Gemm.lean`,
+The complex counterparts of `Ops/Update.lean` (`axpySelfRef`), `Ops/Ger.lean`, `Ops/Gemv.lean` and `Ops/Gemm.lean`,
 on tensors of a complex scalar `K` over its real scalar `R`. As for the real operations, an operand is gathered
 through its layout into a fresh row-major buffer, a per-element kernel computes a fresh row-major result, and one
 update in place puts it into the destination layout (`cupdRow`: `cupdK` with the row-major layout of the
@@ -40,7 +40,7 @@ entry is `product + β * old` (the update `xpby`), the order of NumLean's specif
 
 **The reductions are one work item.** `cdotR` and `csumR` gather their operands (in parallel) and fold them in
 the order of NumLean's specification by one work item, so they return its bits; the fold itself is not parallel.
-A parallel sum would be two real sums (`Ops.sumR`) over the flat storage, with the layouts `2 * xmap` and
+A parallel sum would be two real sums (`Ops.sumRef`) over the flat storage, with the layouts `2 * xmap` and
 `2 * xmap + 1`; it is not written here.
 
 The theorems are listed in `Complex/Ops/ProductsLemmas.lean` and proved in `Complex/Internal/Products.lean`.

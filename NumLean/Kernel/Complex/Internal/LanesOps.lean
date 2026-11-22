@@ -196,7 +196,7 @@ theorem read_pairs_dotX {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape
     (AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
         (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) (e : Int))
       = Cx.toPair (xs.atLayout xmap (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩)) := by
-  rw [dot_posX xmap ymap e he, ← atLayout_toPairs, Cx.Lemmas.atLayout_eq_fin]
+  rw [Ops.Internal.dot_posX xmap ymap e he, ← atLayout_toPairs, Cx.Lemmas.atLayout_eq_fin]
   exact read_ofTensorArr _ ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
     (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩).isLt⟩
 
@@ -206,7 +206,7 @@ theorem read_pairs_dotY {n m : Nat} (xmap : Layout shape h(n)) (ys : Tensor K (F
     (AnyBuf.ofTensorArr (Cx.toPairs (R := R) ys)).view.read
         (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) (e : Int))
       = Cx.toPair (ys.atLayout ymap (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩)) := by
-  rw [dot_posY xmap ymap e he, ← atLayout_toPairs, Cx.Lemmas.atLayout_eq_fin]
+  rw [Ops.Internal.dot_posY xmap ymap e he, ← atLayout_toPairs, Cx.Lemmas.atLayout_eq_fin]
   exact read_ofTensorArr _ ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt ymap _
     (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩).isLt⟩
 

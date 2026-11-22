@@ -8,7 +8,7 @@ public meta import NumLean.Kernel.Lib.AxpySelfN
 /-!
 # The update of a buffer from itself, compiled on the host
 
-`@[kernel_extern]` on the family `axpySelfN` (`Lib/AxpySelfN.lean`), which `Ops.axpySelfD` launches in place:
+`@[kernel_extern]` on the family `axpySelfN` (`Lib/AxpySelfN.lean`), which `Ops.axpySelf` launches in place:
 `axpySelfN.host32` and `axpySelfN.host64` (`Host/Attr.lean`), tables of the members `r = 0, …, 6` (`r` is the
 number of normalised axes of the launch; two contiguous layouts of any rank launch the member `1`).
 

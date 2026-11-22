@@ -16,7 +16,7 @@ kernel as a buffer of `real[2]` on the same storage (`PairStorage`), and the res
 complex scalars again.
 
 * `cupdFlat op a P xmap ys ymap hy`: **one launch of `cupdN op`** (the kernel object `cupdN.built`) over the normalised axes of the shape for the
-  two layouts (those of the real `axpyR`: `Ops.axpyGrid`, `Ops.axpyInts`): `ys[ymap t] := op(a, ys[ymap t],
+  two layouts (those of the real `axpy`: `Ops.axpyGrid`, `Ops.axpyInts`): `ys[ymap t] := op(a, ys[ymap t],
   P[xmap t])` on the flat storage `ys` of `m` complex entries, in place; `P` is a buffer of `real[2]`;
 * `cupdK op a P xmap ys ymap hy`: the same on a complex tensor `ys : K^[m]`;
 * `caxpyR a xs xmap ys ymap hy`: `ys[ymap t] := ys[ymap t] + a * xs[xmap t]`, the arguments of NumLean's

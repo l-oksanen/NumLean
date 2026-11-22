@@ -41,7 +41,6 @@ public import NumLean.Kernel.Host.Internal.ComplexScatterAdd
 public import NumLean.Kernel.Host.Internal.Dispatch
 public import NumLean.Kernel.Host.Internal.GemmFast
 public import NumLean.Kernel.Host.Internal.Layout
-public import NumLean.Kernel.Host.Internal.Ring
 public import NumLean.Kernel.Host.Internal.Test
 public import NumLean.Kernel.Host.Layout
 public import NumLean.Kernel.Host.LayoutLemmas

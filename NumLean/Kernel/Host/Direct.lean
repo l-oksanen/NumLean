@@ -17,9 +17,10 @@ its kernel. The instances at `Float32` and `Float64` (`Host/Lib/Direct.lean`) ar
 It is a class so that an operation written over it is compiled per scalar: at `Float64` a field is the launch of
 that kernel, inlined, and the operation is the straight-line test of the launch and one call of the C.
 
-The operations with these launches: `Host.Ops.axpyRP` (the compiled `axpyR`, by the launch on the operands for a
-shape of one axis). Each is the operation of `Host/Ops.lean` it is named after (`Host.Ops.Lemmas.axpyRP_eq`,
-`Host/DirectLemmas.lean`), so it is the operation of `Ops/`.
+The operations with these launches (the compiled operation by the launch on the operands for a shape of one axis,
+for a matrix in `gerByRowsP`): `Host.Ops.axpyP`, `scalP`, `mulP`, `axpySelfP`, `sumByChunksP`, `dotByChunksP`,
+`gerByRowsP`. Each is the operation of `Host/Ops.lean` (`Host/ReduceFast.lean`, `Host/GerRows.lean`, …) it is
+named after (`Host.Ops.Lemmas.axpyP_eq`, …, `Host/DirectLemmas.lean`), so it is the operation of `Ops/`.
 -/
 
 @[expose] public section
@@ -99,72 +100,72 @@ namespace Ops
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] {q : Rank} {shape : Shape q}
 
-/-- `Host.Ops.axpyR` by the launch on the operands for a shape of one axis: **`y := a x + y` through two
+/-- `Host.Ops.axpy` by the launch on the operands for a shape of one axis: **`y := a x + y` through two
 layouts**, in place. -/
-@[specialize] def axpyRP [Direct R] (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
+@[specialize] def axpyP [Direct R] (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
   match q, shape, xmap, ymap, hymap with
   | _, .leaf e, xmap, ymap, hymap =>
-    if e = 1 then axpyR L a xs xmap ys ymap hymap
+    if e = 1 then axpy L a xs xmap ys ymap hymap
     else Direct.axpy1 Rt a (Layout.offZ xmap) (leafStride xmap) (Layout.offZ ymap) (leafStride ymap) ys xs e
-  | _, _, xmap, ymap, hymap => axpyR L a xs xmap ys ymap hymap
+  | _, _, xmap, ymap, hymap => axpy L a xs xmap ys ymap hymap
 
-/-- `Host.Ops.scalR` by the launch on the operands for a shape of one axis: **`xs[xmap t] := a * xs[xmap t]`**. -/
-@[specialize] def scalRP [Direct R] (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
+/-- `Host.Ops.scal` by the launch on the operands for a shape of one axis: **`xs[xmap t] := a * xs[xmap t]`**. -/
+@[specialize] def scalP [Direct R] (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (hx : xmap.Injective) : R^[n] :=
   match q, shape, xmap, hx with
   | _, .leaf e, xmap, hx =>
-    if e = 1 then scalR L a xs xmap hx
+    if e = 1 then scal L a xs xmap hx
     else Direct.scal1 Rt a (Layout.offZ xmap) (leafStride xmap) xs (Tensor.replicate 0 : R^[1]) e
-  | _, _, xmap, hx => scalR L a xs xmap hx
+  | _, _, xmap, hx => scal L a xs xmap hx
 
-/-- `Host.Ops.mulR` by the launch on the operands for a shape of one axis:
+/-- `Host.Ops.mul` by the launch on the operands for a shape of one axis:
 **`ys[ymap t] := ys[ymap t] * xs[xmap t]`**. -/
-@[specialize] def mulRP [Direct R] (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+@[specialize] def mulP [Direct R] (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hy : ymap.Injective) : R^[m] :=
   match q, shape, xmap, ymap, hy with
   | _, .leaf e, xmap, ymap, hy =>
-    if e = 1 then mulR L xs xmap ys ymap hy
+    if e = 1 then mul L xs xmap ys ymap hy
     else Direct.mul1 Rt 0 (Layout.offZ xmap) (leafStride xmap) (Layout.offZ ymap) (leafStride ymap) ys xs e
-  | _, _, xmap, ymap, hy => mulR L xs xmap ys ymap hy
+  | _, _, xmap, ymap, hy => mul L xs xmap ys ymap hy
 
-/-- `Host.Ops.axpySelfD` by the launch on the operands for a shape of one axis:
+/-- `Host.Ops.axpySelf` by the launch on the operands for a shape of one axis:
 **`data[dst t] := a * data[src t] + data[dst t]`**, one launch in place. -/
-@[specialize] def axpySelfDP [Direct R] (F : Family (fun r => (axpySelfN r).toKernel) R) {n : Nat} (a : R)
+@[specialize] def axpySelfP [Direct R] (F : Family (fun r => (axpySelfN r).toKernel) R) {n : Nat} (a : R)
     (data : R^[n]) (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective)
     (h : Disjoint srcMap.range dstMap.range) : R^[n] :=
   match q, shape, srcMap, dstMap, hd, h with
   | _, .leaf e, srcMap, dstMap, hd, h =>
-    if e = 1 then axpySelfD F a data srcMap dstMap hd h
+    if e = 1 then axpySelf F a data srcMap dstMap hd h
     else Direct.axpySelf1 Rt a (Layout.offZ srcMap) (leafStride srcMap) (Layout.offZ dstMap) (leafStride dstMap) data e
-  | _, _, srcMap, dstMap, hd, h => axpySelfD F a data srcMap dstMap hd h
+  | _, _, srcMap, dstMap, hd, h => axpySelf F a data srcMap dstMap hd h
 
-/-- `Host.Ops.sumC` by the launch on the operands for a shape of one axis: **the sum of the entries of a
+/-- `Host.Ops.sumByChunks` by the launch on the operands for a shape of one axis: **the sum of the entries of a
 layout, in the order of the host**. -/
-@[inline] def sumCP [Direct R] (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
-    (zero1 : R^[1]) : R^[1] :=
+@[inline] def sumByChunksP [Direct R] (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) :
+    R^[1] :=
   match q, shape, xmap with
   | _, .leaf e, xmap =>
-    if e = 1 then sumC C xs xmap zero1
-    else Direct.sum1 Rt (e : Int) 1 (e : Int) (Layout.offZ xmap) (leafStride xmap) xs zero1
-  | _, _, xmap => sumC C xs xmap zero1
+    if e = 1 then sumByChunks C xs xmap
+    else Direct.sum1 Rt (e : Int) 1 (e : Int) (Layout.offZ xmap) (leafStride xmap) xs (Tensor.replicate 0)
+  | _, _, xmap => sumByChunks C xs xmap
 
-/-- `Host.Ops.dotC` by the launch on the operands for a shape of one axis: **the dot product of the entries of
-two layouts, in the order of the host**. -/
-@[inline] def dotCP [Direct R] (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
-    (ys : R^[m]) (ymap : Layout shape h(m)) (zero1 : R^[1]) : R^[1] :=
+/-- `Host.Ops.dotByChunks` by the launch on the operands for a shape of one axis: **the dot product of the entries
+of two layouts, in the order of the host**. -/
+@[inline] def dotByChunksP [Direct R] (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
+    (ys : R^[m]) (ymap : Layout shape h(m)) : R^[1] :=
   match q, shape, xmap, ymap with
   | _, .leaf e, xmap, ymap =>
-    if e = 1 then dotC C xs xmap ys ymap zero1
+    if e = 1 then dotByChunks C xs xmap ys ymap
     else Direct.dot1 Rt (e : Int) 1 (e : Int) (Layout.offZ xmap) (leafStride xmap) (Layout.offZ ymap) (leafStride ymap)
-      xs ys zero1
-  | _, _, xmap, ymap => dotC C xs xmap ys ymap zero1
+      xs ys (Tensor.replicate 0)
+  | _, _, xmap, ymap => dotByChunks C xs xmap ys ymap
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
-/-- `Host.Ops.gerD` by the launches on the operands for a matrix: **`A := alpha x yᵀ + A`**, in place, by rows
+/-- `Host.Ops.gerByRows` by the launches on the operands for a matrix: **`A := alpha x yᵀ + A`**, in place, by rows
 when the stride of the columns is at most the stride of the rows, by columns otherwise. -/
-@[specialize] def gerDP [Direct R] (G : GerCodes R) (L : LibCodes R) {an xn yn : Nat} (alpha : R) (x : R^[xn])
+@[specialize] def gerByRowsP [Direct R] (G : GerCodes R) (L : LibCodes R) {an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout rows h(xn)) (y : R^[yn]) (ymap : Layout cols h(yn)) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
   match rr, rows, rc, cols, xmap, ymap, amap, ha with
@@ -175,7 +176,7 @@ when the stride of the columns is at most the stride of the rows, by columns oth
     else
       Direct.gerCols Rt alpha (I : Int) (Layout.offZ xmap) (leafStride xmap) (Layout.offZ ymap) (leafStride ymap)
         (Layout.offZ amap) (rowStride amap) (colStride amap) A x y J
-  | _, _, _, _, xmap, ymap, amap, ha => gerD G L alpha x xmap y ymap A amap ha
+  | _, _, _, _, xmap, ymap, amap, ha => gerByRows G L alpha x xmap y ymap A amap ha
 
 end Ops
 

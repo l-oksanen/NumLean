@@ -14,11 +14,11 @@ public meta import NumLean.Scalar.Float32
 /-!
 # Loads and stores in bounds: the launches of the reductions of `Ops/`, on tensors
 
-The operations `Ops.sumR`, `Ops.dotR` and `Ops.gemvR` (`NumLean/Kernel/Ops/Reduce.lean`, `Ops/Gemv.lean`) launch
+The operations `Ops.sumRef`, `Ops.dotRef` and `Ops.gemvRef` (`NumLean/Kernel/Ops/Reduce.lean`, `Ops/Gemv.lean`) launch
 the lane kernels `sumLanesN8`, `dotLanesN8`, `gemvLanesN8` and `sumLanes8`. Here **the test of each of these
 launches** (`Kernel.launchInBounds` with lazy guards, `NumLean/Kernel/Machine/InBounds.lean`) is evaluated on
 tensors and NumLean layouts, with the kernel, the parameters, the inputs and the grid written as the definition
-of the operation writes them (`Ops.sumPartialsR`, `sumPartials`, `Ops.dotPartialsR`, `Ops.gemvRows`): every one is accepted, so the code generated for it may run without bounds tests.
+of the operation writes them (`Ops.sumPartialsRef`, `sumPartials`, `Ops.dotPartialsRef`, `Ops.gemvRowsRef`): every one is accepted, so the code generated for it may run without bounds tests.
 
 * row-major layouts (contiguous: one axis after the normalisation) and column-major layouts (strided: as many
   axes as the shape has that are longer than one);
@@ -41,27 +41,27 @@ open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.Ops NumLean.Te
 def sumPartialsOK (G : Nat) {n : Nat} (x : Float32^[n]) : Bool :=
   sumLanes8.launchInBounds ((n : Int), (((G * 2 ^ 8 : Nat) : Int), ())) (AnyBuf.ofTensor x, ()) [G] [G] true
 
-/-- The test of the launch of `Ops.sumPartialsR G xs xmap zero` (`Ops/Reduce.lean`). -/
+/-- The test of the launch of `Ops.sumPartialsRef G xs xmap zero` (`Ops/Reduce.lean`). -/
 def sumPartialsROK {q : Rank} {shape : Shape q} (G : Nat) {n : Nat} (xs : Float32^[n]) (xmap : Layout shape h(n)) :
     Bool :=
   (sumLanesN8 (Layout.dims1 xmap).length).launchInBounds
     ((shape.numel : Int), (((G * 2 ^ 8 : Nat) : Int), Env.ints (Layout.ints1 xmap) _)) (AnyBuf.ofTensor xs, ())
     [G] [G] true
 
-/-- The test of the launch of `Ops.dotPartialsR G xs xmap ys ymap zero` (`Ops/Gemv.lean`). -/
+/-- The test of the launch of `Ops.dotPartialsRef G xs xmap ys ymap zero` (`Ops/Gemv.lean`). -/
 def dotPartialsROK {q : Rank} {shape : Shape q} (G : Nat) {n m : Nat} (xs : Float32^[n]) (xmap : Layout shape h(n))
     (ys : Float32^[m]) (ymap : Layout shape h(m)) : Bool :=
   (dotLanesN8 (dotDims xmap ymap).length).launchInBounds
     ((shape.numel : Int), (((G * 2 ^ 8 : Nat) : Int), Env.ints (dotInts xmap ymap) _))
     (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [G] [G] true
 
-/-- The test of the launch of `Ops.gemvRows A amap x xmap zero` (`Ops/Gemv.lean`). -/
+/-- The test of the launch of `Ops.gemvRowsRef A amap x xmap zero` (`Ops/Gemv.lean`). -/
 def gemvRowsOK {rr rc : Rank} {rows : Shape rr} {cols : Shape rc} {an xn : Nat} (A : Float32^[an])
     (amap : Layout (.prod rows cols) h(an)) (x : Float32^[xn]) (xmap : Layout cols h(xn)) : Bool :=
   (gemvLanesN8 (Layout.dims1 amap).length).launchInBounds ((cols.numel : Int), Env.ints (Layout.ints1 amap) _)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor (Layout.gather x xmap), ())) [rows.numel] [rows.numel] true
 
-/-- **The launches of `Ops.sumR G xs xmap`** over a shape, through the row-major and the column-major layout: the
+/-- **The launches of `Ops.sumRef G xs xmap`** over a shape, through the row-major and the column-major layout: the
 partial sums of `G` groups, then the sum of the `G` partial sums by one group. Also the number of normalised axes
 of the two layouts. -/
 def sumROK {q : Rank} (shape : Shape q) (G : Nat) : Bool × Nat × Nat :=
@@ -94,7 +94,7 @@ def sumROK {q : Rank} (shape : Shape q) (G : Nat) : Bool × Nat × Nat :=
 #guard !sumLanes8.launchInBounds ((300 : Int), (((3 * 2 ^ 8 : Nat) : Int), ())) (AnyBuf.ofTensor (zeros 300), ())
   [3] [2] true
 
-/-- **The launches of `Ops.dotR G xs xmap ys ymap`** over a shape, for the row-major and the column-major layout
+/-- **The launches of `Ops.dotRef G xs xmap ys ymap`** over a shape, for the row-major and the column-major layout
 in every combination, with the sum of the partial products (`sumPartials 1`). Also the greatest number of
 normalised axes. -/
 def dotROK {q : Rank} (shape : Shape q) (G : Nat) : Bool × Nat :=
@@ -112,7 +112,7 @@ def dotROK {q : Rank} (shape : Shape q) (G : Nat) : Bool × Nat :=
 #guard dotROK h(5, 3, 4) 3 = (true, 3)
 #guard dotROK h(2, 1, 3, 1, 4) 1 = (true, 3)
 
-/-- **The launch of `Ops.gemvR`** that reads the matrix (`Ops.gemvRows`: a group per row, the lanes over the
+/-- **The launch of `Ops.gemvRef`** that reads the matrix (`Ops.gemvRowsRef`: a group per row, the lanes over the
 columns), for the row-major and the column-major layout of the matrix and of the vector. Also the numbers of
 normalised axes of the two layouts of the matrix. -/
 def gemvROK {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) : Bool × Nat × Nat :=

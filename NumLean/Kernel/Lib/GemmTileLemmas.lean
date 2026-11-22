@@ -15,7 +15,7 @@ use:
 
 * **`getElem_tiledC`**: in every model, for `0 < tm ≤ I` and `0 < tn ≤ J`, the entry of
   `Gemm.tiledC tm tn I J K alpha A B` at `i * J + j` is `alpha * Update.fmaSum (A[i K + k]) (B[k J + j]) K`: the
-  fold of `gemmBatch` (`Ops.Lemmas.getElem_gemmNewR`) and of `Gemm.entry` (`Ops.Lemmas.entry_eq_fmaSum`);
+  fold of `gemmBatch` (`Ops.Lemmas.getElem_gemmNew`) and of `Gemm.entry` (`Ops.Lemmas.entry_eq_fmaSum`);
 * **`tileC_independent`**: the launch of `gemmTileC` is independent, for every size of tile, extents, inputs,
   grid of groups and output size: the proposition that `Kernel.run` demands. Overlapping tiles do not store the
   entries they share twice: a tile stores an entry only if no tile before it on an axis has it;

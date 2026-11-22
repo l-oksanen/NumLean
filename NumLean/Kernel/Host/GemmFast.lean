@@ -7,8 +7,8 @@ public import NumLean.Kernel.Lib.GemmTileRun
 /-!
 # The fast matrix product on the host: tiles, on NumLean's layouts
 
-`Host.gemmNewTile L alpha A amap B bmap`: the arguments of `Ops.gemmNewR` (NumLean's `tensorGemmNew` without the
-conjugation flags) and the codes `L : Host.TileCodes R`; **the same tensor as `Ops.gemmNewR`**
+`Host.gemmNewTile L alpha A amap B bmap`: the arguments of `Ops.gemmNew` (NumLean's `tensorGemmNew` without the
+conjugation flags) and the codes `L : Host.TileCodes R`; **the same tensor as `Ops.gemmNew`**
 (`Host.Lemmas.gemmNewTile_eq`, `Host/GemmFastLemmas.lean`), computed
 
 * without a batch and with room for a tile (`Host.TileCodes.pick`): by tiles, `Host.Ops.tiledC` (one launch of
@@ -16,8 +16,8 @@ conjugation flags) and the codes `L : Host.TileCodes R`; **the same tensor as `O
 * without a batch and smaller than a tile: entry by entry, `Host.Ops.entries` (one launch of `gemmEntryA`);
 * with a batch: `gemmBatch`, one launch.
 
-`Host.gemmTileR L alpha beta A amap B bmap C cmap hc` is the product into a destination layout, the arguments of
-`Ops.gemmR` (NumLean's `tensorGemm`), **the same tensor as `Ops.gemmR`** (`Host.Lemmas.gemmTileR_eq`): the fresh
+`Host.gemmTile L alpha beta A amap B bmap C cmap hc` is the product into a destination layout, the arguments of
+`Ops.gemm` (NumLean's `tensorGemm`), **the same tensor as `Ops.gemm`** (`Host.Lemmas.gemmTile_eq`): the fresh
 product, which is the result when the destination is row-major from position 0 and `beta` is not given, and is
 put into the destination by one launch otherwise.
 
@@ -87,7 +87,7 @@ theorem numel_of_batch_one (hb : bs.numel = 1) : is.numel * js.numel = (bs.prod 
   show _ = bs.numel * (is.numel * js.numel)
   rw [hb, Nat.one_mul]
 
-/-- **The product through layouts of any rank on the host, by tiles**: what `Ops.gemmNewR` computes
+/-- **The product through layouts of any rank on the host, by tiles**: what `Ops.gemmNew` computes
 (`Host.Lemmas.gemmNewTile_eq`), into a fresh row-major tensor. Without a batch: by the tiles of
 `Host.TileCodes.pick`, or entry by entry for a matrix without room for a tile; with a batch: `gemmBatch`. An
 operand with a row-major layout from position `0` is not gathered. -/
@@ -106,12 +106,12 @@ def gemmNewTile (L : TileCodes R) {an bn : Nat} (alpha : R) (A : R^[an])
     gemmBatch.runHost L.lib.gemmBatch ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (alpha, ()))))
       (Ops.rowMajorBuf L.lib A amap, (Ops.rowMajorBuf L.lib B bmap, ())) (Fin (bs.prod (is.prod js)).numel)
 
-/-- **The product through layouts into a destination layout on the host, by tiles**: what `Ops.gemmR` computes
-(`Host.Lemmas.gemmTileR_eq`), the arguments of NumLean's `tensorGemm` (without the conjugation flags). The fresh
+/-- **The product through layouts into a destination layout on the host, by tiles**: what `Ops.gemm` computes
+(`Host.Lemmas.gemmTile_eq`), the arguments of NumLean's `tensorGemm` (without the conjugation flags). The fresh
 product is `Host.gemmNewTile`; it is the result itself when the destination is row-major from position `0`, has
 the size of the product and there is no `beta` (nothing is copied), and is put into `C` through `cmap` by one
 launch otherwise (`Host.Ops.scatterOpt`: overwriting, or `β * C + product`, fused, in place). -/
-def gemmTileR (L : TileCodes R) {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
+def gemmTile (L : TileCodes R) {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) : R^[cn] :=
   match beta with

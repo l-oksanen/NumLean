@@ -9,7 +9,7 @@ public import Tests.Kernel.Host.Util
 
 `runChunk`, at `Float32` and at `Float64`, with the compiled kernels `Host.chunkCodes32`, `Host.chunkCodes64`:
 
-* `Host.Ops.sumC` and `Host.Ops.dotC` against `Ops.sumC`, `Ops.dotC` through the interpreter, **every scalar bit
+* `Host.Ops.sumByChunks` and `Host.Ops.dotByChunks` against `Ops.sumByChunks`, `Ops.dotByChunks` through the interpreter, **every scalar bit
   for bit**: vectors of `0`, `1`, `2`, `15`, `16`, `17`, `31`, `32`, `33`, `47`, `48`, `300` and `1000` entries
   (below, at and above the multiples of the `16` lanes), shapes of ranks 2 to 5 through the row-major layout (one
   axis with the stride `1`: the form of the kernel that reads consecutive memory) and the column-major layout
@@ -20,12 +20,12 @@ public import Tests.Kernel.Host.Util
   and without the bounds tests; and the test of a launch over at least one entry must choose the code without
   bounds tests (a launch over no entry loads nothing; its test may keep the bounds tests: the analysis does not
   follow a remainder by an extent that is `0`);
-* the result of `sumC` and of `dotC` against **the sum written out in Lean** (`refSum`, `refDot`: `16` sums, the
+* the result of `sumByChunks` and of `dotByChunks` against **the sum written out in Lean** (`refSum`, `refDot`: `16` sums, the
   sum `v` of the entries `v, v + 16, …` in this order from `0`, then the halving tree): what is added to what is
   the specification, whatever the layout;
-* `Host.Ops.gemvRowsM`, `gemvNewM`, `gemvM` (with and without `beta`; the compiled forms of the instances) against
+* `Host.Ops.gemvRowsByChunksMat`, `gemvNewByChunks`, `gemvByChunks` (with and without `beta`; the compiled forms of the instances) against
   the operations of
-  `Ops/ReduceChunk.lean`, for row and column shapes of ranks 1 to 3, numbers of columns around the multiples of
+  `Ops/Reduce.lean`, for row and column shapes of ranks 1 to 3, numbers of columns around the multiples of
   `16`, row-major and column-major layouts of the matrix and of the vectors; and the launch of the rows by every
   compiled code.
 
@@ -51,7 +51,7 @@ def refTree (a : Array R) : R := Id.run do
       a := a.setIfInBounds v (a.getD v 0 + a.getD (v + s) 0)
   pure (a.getD 0 0)
 
-/-- **The sum of `n` entries as `Ops.sumC` adds them**: the sum `v` of `16` adds the entries `v, v + 16, …` in
+/-- **The sum of `n` entries as `Ops.sumByChunks` adds them**: the sum `v` of `16` adds the entries `v, v + 16, …` in
 this order, from `0`; then the halving tree. -/
 def refSum (n : Nat) (x : Nat → R) : R :=
   refTree (Array.ofFn (n := 16) fun v => Id.run do
@@ -60,7 +60,7 @@ def refSum (n : Nat) (x : Nat → R) : R :=
       acc := acc + x (v.val + j * 16)
     pure acc)
 
-/-- **The dot product of `n` entries as `Ops.dotC` adds them**: the sum `v` of `16` adds the products of the
+/-- **The dot product of `n` entries as `Ops.dotByChunks` adds them**: the sum `v` of `16` adds the products of the
 entries `v, v + 16, …` in this order, each by one fused multiply-add, from `0`; then the halving tree. -/
 def refDot (n : Nat) (x y : Nat → R) : R :=
   refTree (Array.ofFn (n := 16) fun v => Id.run do
@@ -76,16 +76,16 @@ def sameScalar (X : PrecOps R) (what : String) (got want : R) : IO Unit := do
   unless u == v || (X.isNaN u && X.isNaN v) do
     throw <| IO.userError s!"host backend test failed: {what} ({X.name}): got bits {u}, want {v}"
 
-/-- One launch of `sumC` and its launch by every compiled code. -/
+/-- One launch of `sumByChunks` and its launch by every compiled code. -/
 def chunkSum1 (T : Tally) (X : PrecOps R) (C : Host.ChunkCodes R) {q : Rank} {shape : Shape q} {n : Nat}
     (x : R^[n]) (xmap : Layout shape h(n)) (name : String) : IO Unit := do
   let z1 : R^[1] := vec 1 fun _ => X.ofFloat 0
-  let got := Host.Ops.sumC C x xmap z1
-  same X s!"sumC {name}" got (Ops.sumC x xmap z1)
+  let got := Host.Ops.sumByChunks C x xmap
+  same X s!"sumByChunks {name}" got (Ops.sumByChunks x xmap)
   -- the entries in the row-major order of the shape, added as the specification says
   let e (i : Nat) : R :=
     if h : i < shape.numel then x.atLayout xmap (IndexType.fromFin (I := FinHTuple shape) ⟨i, h⟩) else X.ofFloat 0
-  sameScalar X s!"sumC {name} against the sum written out" got[(0 : Fin 1)] (refSum shape.numel e)
+  sameScalar X s!"sumByChunks {name} against the sum written out" got[(0 : Fin 1)] (refSum shape.numel e)
   T.launches.modify (· + 1)
   match C.sumChunkN4 (Layout.dims1 xmap).length with
   | some c =>
@@ -93,17 +93,17 @@ def chunkSum1 (T : Tally) (X : PrecOps R) (C : Host.ChunkCodes R) {q : Rank} {sh
       [1] z1 true (expect := if shape.numel = 0 then none else some .i32In)
   | none => pure ()
 
-/-- One launch of `dotC` and its launch by every compiled code. -/
+/-- One launch of `dotByChunks` and its launch by every compiled code. -/
 def chunkDot1 (T : Tally) (X : PrecOps R) (C : Host.ChunkCodes R) {q : Rank} {shape : Shape q} {n m : Nat}
     (x : R^[n]) (xmap : Layout shape h(n)) (y : R^[m]) (ymap : Layout shape h(m)) (name : String) : IO Unit := do
   let z1 : R^[1] := vec 1 fun _ => X.ofFloat 0
-  let got := Host.Ops.dotC C x xmap y ymap z1
-  same X s!"dotC {name}" got (Ops.dotC x xmap y ymap z1)
+  let got := Host.Ops.dotByChunks C x xmap y ymap
+  same X s!"dotByChunks {name}" got (Ops.dotByChunks x xmap y ymap)
   let ex (i : Nat) : R :=
     if h : i < shape.numel then x.atLayout xmap (IndexType.fromFin (I := FinHTuple shape) ⟨i, h⟩) else X.ofFloat 0
   let ey (i : Nat) : R :=
     if h : i < shape.numel then y.atLayout ymap (IndexType.fromFin (I := FinHTuple shape) ⟨i, h⟩) else X.ofFloat 0
-  sameScalar X s!"dotC {name} against the sum written out" got[(0 : Fin 1)] (refDot shape.numel ex ey)
+  sameScalar X s!"dotByChunks {name} against the sum written out" got[(0 : Fin 1)] (refDot shape.numel ex ey)
   T.launches.modify (· + 1)
   match C.dotChunkN4 (Ops.dotDims xmap ymap).length with
   | some c =>
@@ -112,7 +112,7 @@ def chunkDot1 (T : Tally) (X : PrecOps R) (C : Host.ChunkCodes R) {q : Rank} {sh
       (expect := if shape.numel = 0 then none else some .i32In)
   | none => pure ()
 
-/-- `sumC` and `dotC` over a shape, through the row-major and the column-major layouts. -/
+/-- `sumByChunks` and `dotByChunks` over a shape, through the row-major and the column-major layouts. -/
 def chunkReduce (T : Tally) (X : PrecOps R) (C : Host.ChunkCodes R) {q : Rank} (shape : Shape q) (name : String) :
     IO Unit := do
   let N := shape.numel
@@ -125,7 +125,7 @@ def chunkReduce (T : Tally) (X : PrecOps R) (C : Host.ChunkCodes R) {q : Rank} (
     chunkDot1 T X C x xmap y row s!"{name} {lname}/row"
     chunkDot1 T X C x xmap y col s!"{name} {lname}/col"
 
-/-- `sumC` and `dotC` over `len` entries of vectors of `n`: from `off` with the stride `inc`, and against a
+/-- `sumByChunks` and `dotByChunks` over `len` entries of vectors of `n`: from `off` with the stride `inc`, and against a
 contiguous part of another vector. -/
 def chunkStrided (T : Tally) (X : PrecOps R) (C : Host.ChunkCodes R) (n len off inc : Nat)
     (hb : off + len * inc ≤ n ∧ inc ≠ 0) (hc : 1 + len ≤ n) : IO Unit := do
@@ -140,7 +140,7 @@ def chunkStrided (T : Tally) (X : PrecOps R) (C : Host.ChunkCodes R) (n len off 
   chunkDot1 T X C y ymap x xmap s!"{name}, a contiguous part with it"
   chunkDot1 T X C x xmap y xmap s!"{name}, both"
 
-/-- `gemvRowsC`, `gemvNewC` and `gemvC` (compiled as `Host.Ops.gemvRowsM`, `gemvNewM`, `gemvM`, the forms of the
+/-- `gemvRowsByChunks`, `gemvNewByChunksRef` and `gemvByChunksRef` (compiled as `Host.Ops.gemvRowsByChunksMat`, `gemvNewByChunks`, `gemvByChunks`, the forms of the
 instances) over a row shape and a column shape, through row-major and column-major layouts of the matrix and of
 the vectors. -/
 def chunkGemv (T : Tally) (X : PrecOps R) (M : Host.MatCodes R) (L : Host.LibCodes R) (C : Host.ChunkCodes R)
@@ -161,13 +161,13 @@ def chunkGemv (T : Tally) (X : PrecOps R) (M : Host.MatCodes R) (L : Host.LibCod
   have hycol : ycol.Injective := (FinHTupleMap.Lemmas.bijective_colMajorMap rows).1
   let one (amap : Layout (rows.prod cols) h(an)) (xmap : Layout cols h(cols.numel)) (ymap : Layout rows h(rows.numel))
       (hy : ymap.Injective) (lname : String) : IO Unit := do
-    same X s!"gemvRowsC {name} {lname}" (Host.Ops.gemvRowsM M L C A amap x xmap zero) (Ops.gemvRowsC A amap x xmap zero)
-    same X s!"gemvNewC {name} {lname}" (Host.Ops.gemvNewM M L C alpha A amap x xmap zero)
-      (Ops.gemvNewC alpha A amap x xmap zero)
-    same X s!"gemvC {name} {lname}, no beta" (Host.Ops.gemvM M L C alpha none A amap x xmap y ymap hy zero)
-      (Ops.gemvC alpha none A amap x xmap y ymap hy zero)
-    same X s!"gemvC {name} {lname}, beta" (Host.Ops.gemvM M L C alpha (some beta) A amap x xmap y ymap hy zero)
-      (Ops.gemvC alpha (some beta) A amap x xmap y ymap hy zero)
+    same X s!"gemvRowsByChunks {name} {lname}" (Host.Ops.gemvRowsByChunksMat M L C A amap x xmap zero) (Ops.gemvRowsByChunks A amap x xmap zero)
+    same X s!"gemvNewByChunksRef {name} {lname}" (Host.Ops.gemvNewByChunks M L C alpha A amap x xmap)
+      (Ops.gemvNewByChunksRef alpha A amap x xmap zero)
+    same X s!"gemvByChunksRef {name} {lname}, no beta" (Host.Ops.gemvByChunks M L C alpha none A amap x xmap y ymap hy)
+      (Ops.gemvByChunksRef alpha none A amap x xmap y ymap hy zero)
+    same X s!"gemvByChunksRef {name} {lname}, beta" (Host.Ops.gemvByChunks M L C alpha (some beta) A amap x xmap y ymap hy)
+      (Ops.gemvByChunksRef alpha (some beta) A amap x xmap y ymap hy zero)
     T.launches.modify (· + 4)
     match C.gemvChunkN4 (Layout.dims1 amap).length with
     | some c =>
@@ -230,6 +230,6 @@ def runChunk : IO Unit := do
   let T ← Tally.new
   chunkAll T p32 Host.matCodes32 Host.codes32 Host.chunkCodes32
   chunkAll T p64 Host.matCodes64 Host.codes64 Host.chunkCodes64
-  IO.println s!"host backend: {← T.launches.get} compiled launches of the reductions in the order of the host (sumC, dotC; gemvRowsM, gemvNewM, gemvM on all shapes) agree with the interpreter bit for bit, and sumC and dotC with the sum written out; {← T.calls.get} calls of compiled code agree with the semantics; {← T.allIn.get} of the launches checked that way ran without bounds tests"
+  IO.println s!"host backend: {← T.launches.get} compiled launches of the reductions in the order of the host (sumByChunks, dotByChunks; gemvRowsByChunksMat, gemvNewByChunks, gemvByChunks on all shapes) agree with the interpreter bit for bit, and sumByChunks and dotByChunks with the sum written out; {← T.calls.get} calls of compiled code agree with the semantics; {← T.allIn.get} of the launches checked that way ran without bounds tests"
 
 end NumLean.Tests.KernelLang.Host

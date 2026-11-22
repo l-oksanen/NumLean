@@ -16,11 +16,11 @@ still chosen by the CPU):
   each compared with the reference for every valid compiled code (32-bit and 64-bit integers, with and without
   bounds tests): extents that are multiples of the tile and that are not (overlapping end tiles), one tile
   exactly, `K = 0`. **The test of the launch must choose the code without bounds tests** (the verdict `i32In`);
-* **`Host.gemmNewTile` against `Ops.gemmNewR`** through the interpreter, every scalar bit for bit: square and
+* **`Host.gemmNewTile` against `Ops.gemmNewRef`** through the interpreter, every scalar bit for bit: square and
   rectangular matrices, `1 x n`, `n x 1`, sizes below a tile, sizes that are not multiples of the tile, empty
   ones, groups of axes of ranks 1 and 2, a batch; the operands through row-major layouts (not gathered) and
   through column-major layouts (transposed storage, strided: gathered), in the four combinations;
-* **`Host.gemmTileR` against `Ops.gemmR`** (the product into a destination layout, row-major and column-major,
+* **`Host.gemmTile` against `Ops.gemmRef`** (the product into a destination layout, row-major and column-major,
   with and without `beta`), every scalar bit for bit;
 * **`Host.gemmNewTile` against NumLean's generic `tensorGemmNew`** on data on which the arithmetic is exact
   (small integers), the same bits.
@@ -50,7 +50,7 @@ def tileLaunches (T : Tally) (X : PrecOps R) (Tl : Host.Tile R) (I J K : Nat) : 
     (expect := some .i32In)
 
 /-- `Host.gemmNewTile` over four groups of axes, through row-major and column-major layouts of the operands,
-against `Ops.gemmNewR` through the interpreter and against NumLean's `tensorGemmNew` on exact data. -/
+against `Ops.gemmNewRef` through the interpreter and against NumLean's `tensorGemmNew` on exact data. -/
 def tileProduct (T : Tally) (X : PrecOps R) (L : Host.TileCodes R) {rb ri rj rk : Rank} (bs : Shape rb)
     (is : Shape ri) (js : Shape rj) (ks : Shape rk) (name : String) : IO Unit := do
   let an := (bs.prod (is.prod ks)).numel
@@ -66,7 +66,7 @@ def tileProduct (T : Tally) (X : PrecOps R) (L : Host.TileCodes R) {rb ri rj rk 
     for wide in [true, false] do
       let L' : Host.TileCodes R := { L with wide := wide }
       same X s!"gemmNewTile {name} {lname}, wide = {wide}" (Host.gemmNewTile L' alpha A amap B bmap)
-        (Ops.gemmNewR alpha A amap B bmap)
+        (Ops.gemmNewRef alpha A amap B bmap)
       same X s!"gemmNewTile {name} {lname}, wide = {wide}, against tensorGemmNew on exact data"
         (Host.gemmNewTile L' two Ae amap Be bmap) (TensorRingOps.tensorGemmNew false false two Ae amap Be bmap)
       T.launches.modify (· + 2)
@@ -77,7 +77,7 @@ def tileProduct (T : Tally) (X : PrecOps R) (L : Host.TileCodes R) {rb ri rj rk 
   one (row _) (col _) "row/col"
   one (col _) (col _) "col/col"
 
-/-- `Host.gemmTileR` (the product into a destination layout, `beta` given or not) against `Ops.gemmR` through
+/-- `Host.gemmTile` (the product into a destination layout, `beta` given or not) against `Ops.gemmRef` through
 the interpreter, into a row-major and into a column-major destination. -/
 def tileProductR (T : Tally) (X : PrecOps R) (L : Host.TileCodes R) {rb ri rj rk : Rank} (bs : Shape rb)
     (is : Shape ri) (js : Shape rj) (ks : Shape rk) (name : String) : IO Unit := do
@@ -91,8 +91,8 @@ def tileProductR (T : Tally) (X : PrecOps R) (L : Host.TileCodes R) {rb ri rj rk
   let one (amap : Layout (bs.prod (is.prod ks)) h(an)) (bmap : Layout (bs.prod (ks.prod js)) h(bn))
       (cmap : Layout (bs.prod (is.prod js)) h(cn)) (hc : cmap.Injective) (lname : String) : IO Unit := do
     for beta in [none, some (X.ofFloat (-0.3))] do
-      same X s!"gemmTileR {name} {lname}, beta given: {beta.isSome}" (Host.gemmTileR L alpha beta A amap B bmap C cmap hc)
-        (Ops.gemmR alpha beta A amap B bmap C cmap hc)
+      same X s!"gemmTile {name} {lname}, beta given: {beta.isSome}" (Host.gemmTile L alpha beta A amap B bmap C cmap hc)
+        (Ops.gemmRef alpha beta A amap B bmap C cmap hc)
       T.launches.modify (· + 1)
   let row {q : Rank} (s : Shape q) : Layout s h(s.numel) := Layout.rowMajor s
   let col {q : Rank} (s : Shape q) : Layout s h(s.numel) := Layout.colMajor s
@@ -155,6 +155,6 @@ def runGemmTile : IO Unit := do
   let T ← Tally.new
   gemmTileAt T p32 Host.tiles32
   gemmTileAt T p64 Host.tiles64
-  IO.println s!"host backend: the matrix product by tiles: {← T.launches.get} launches and products ({← T.calls.get} calls of compiled code, {← T.allIn.get} launches without bounds tests) agree with the interpreter bit for bit; Host.gemmNewTile = Ops.gemmNewR for row-major and column-major operands, sizes that are no multiples of the tile, 1 x n, n x 1, empty, batches, both precisions, tiles for 512-bit and for 256-bit vectors; = NumLean's tensorGemmNew on exact data"
+  IO.println s!"host backend: the matrix product by tiles: {← T.launches.get} launches and products ({← T.calls.get} calls of compiled code, {← T.allIn.get} launches without bounds tests) agree with the interpreter bit for bit; Host.gemmNewTile = Ops.gemmNewRef for row-major and column-major operands, sizes that are no multiples of the tile, 1 x n, n x 1, empty, batches, both precisions, tiles for 512-bit and for 256-bit vectors; = NumLean's tensorGemmNew on exact data"
 
 end NumLean.Tests.KernelLang.Host

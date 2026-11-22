@@ -2,24 +2,24 @@ module
 
 public import NumLean.Kernel.Host.Front
 public import NumLean.Kernel.Host.Ops
-public import NumLean.Kernel.Ops.GerRows
+public import NumLean.Kernel.Ops.Ger
 
 /-!
 # The rank-one update of a matrix by rows or by columns, with compiled launches
 
-`Host.Ops.gerD G L alpha x xmap y ymap A amap ha` is `Ops.gerD` (`Ops/GerRows.lean`) with the compiled launches:
+`Host.Ops.gerByRows G L alpha x xmap y ymap A amap ha` is `Ops.gerByRows` (`Ops/Ger.lean`) with the compiled launches:
 `G : Host.GerCodes R` is the compiled code of the kernels of `gerRows` and `gerCols` (`Host.gerCodes32`,
 `Host.gerCodes64` of `Host/Lib.lean`) and `L` the codes of the library (`Host.codes32`, `Host.codes64`).
 
-* For a **matrix** (`rows = .leaf I`, `cols = .leaf J`): `Host.Ops.gerMat G`, one compiled launch in place, of
-  `gerRows` on the grid of the rows (`gerRowsL`) when the stride of the columns is at most the stride of the
-  rows, of `gerCols` on the grid of the columns (`gerColsL`) otherwise. Its nine numbers are read from the three
+* For a **matrix** (`rows = .leaf I`, `cols = .leaf J`): `Host.Ops.gerByRowsMat G`, one compiled launch in place, of
+  `gerRows` on the grid of the rows (`gerRowsMat`) when the stride of the columns is at most the stride of the
+  rows, of `gerCols` on the grid of the columns (`gerColsMat`) otherwise. Its nine numbers are read from the three
   layouts (`Layout.offZ`, `Ops.leafStride`, `Ops.rowStride`, `Ops.colStride`): no list is built, nothing is
   normalised, nothing is gathered, and when nothing else holds `A` nothing is copied;
-* otherwise `Host.Ops.gerR L` (two gathers and a launch of `gerK`).
+* otherwise `Host.Ops.gerGathered L` (two gathers and a launch of `gerK`).
 
-The theorems are in `Host/GerRowsLemmas.lean`: `Host.Ops.Lemmas.gerD_eq`, the compiled form is `Ops.gerR` (and
-`Ops.gerD`) through any instance of `KernelOps R`.
+The theorems are in `Host/GerRowsLemmas.lean`: `Host.Ops.Lemmas.gerByRows_eq`, the compiled form is `Ops.gerGathered` (and
+`Ops.gerByRows`) through any instance of `KernelOps R`.
 
 There are no theorems here.
 -/
@@ -35,8 +35,8 @@ namespace Ops
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- `Ops.gerRowsL` with the compiled launch: **`A := alpha x yᵀ + A` for a matrix, by rows**, in place. -/
-@[specialize] def gerRowsL (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
+/-- `Ops.gerRowsMat` with the compiled launch: **`A := alpha x yᵀ + A` for a matrix, by rows**, in place. -/
+@[specialize] def gerRowsMat (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) : R^[an] :=
   gerRows.runInPlaceHost G.rows
@@ -46,8 +46,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
     (Update.Lemmas.gerRows_independent alpha J _ _ _ _ _ _ _ _ _ _ _ an (Ops.Lemmas.gerRows_dest_inj amap ha))
     (Update.Lemmas.gerRows_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ _ an)
 
-/-- `Ops.gerColsL` with the compiled launch: **`A := alpha x yᵀ + A` for a matrix, by columns**, in place. -/
-@[specialize] def gerColsL (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
+/-- `Ops.gerColsMat` with the compiled launch: **`A := alpha x yᵀ + A` for a matrix, by columns**, in place. -/
+@[specialize] def gerColsMat (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) : R^[an] :=
   gerCols.runInPlaceHost G.cols
@@ -57,25 +57,25 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
     (Update.Lemmas.gerCols_independent alpha I _ _ _ _ _ _ _ _ _ _ _ an (Ops.Lemmas.gerCols_dest_inj amap ha))
     (Update.Lemmas.gerCols_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ _ an)
 
-/-- `Ops.gerMat` with the compiled launches: **`A := alpha x yᵀ + A` for a matrix**, in place, by rows when the
+/-- `Ops.gerByRowsMat` with the compiled launches: **`A := alpha x yᵀ + A` for a matrix**, in place, by rows when the
 stride of the columns is at most the stride of the rows, by columns otherwise. -/
-@[specialize] def gerMat (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
+@[specialize] def gerByRowsMat (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) : R^[an] :=
-  if colStride amap ≤ rowStride amap then gerRowsL G alpha x xmap y ymap A amap ha
-  else gerColsL G alpha x xmap y ymap A amap ha
+  if colStride amap ≤ rowStride amap then gerRowsMat G alpha x xmap y ymap A amap ha
+  else gerColsMat G alpha x xmap y ymap A amap ha
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
-/-- `Ops.gerD` with the compiled launches: **`A := alpha x yᵀ + A` through layouts of any rank**, in place. For
+/-- `Ops.gerByRows` with the compiled launches: **`A := alpha x yᵀ + A` through layouts of any rank**, in place. For
 a matrix one compiled launch by rows or by columns, without gathers and without a division; otherwise the
-compiled `gerR`. It is `Ops.gerR` (`Lemmas.gerD_eq`). -/
-@[specialize] def gerD (G : GerCodes R) (L : LibCodes R) {an xn yn : Nat} (alpha : R) (x : R^[xn])
+compiled `gerGathered`. It is `Ops.gerGathered` (`Lemmas.gerByRows_eq`). -/
+@[specialize] def gerByRows (G : GerCodes R) (L : LibCodes R) {an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout rows h(xn)) (y : R^[yn]) (ymap : Layout cols h(yn)) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
   match rr, rows, rc, cols, xmap, ymap, amap, ha with
-  | _, .leaf _, _, .leaf _, xmap, ymap, amap, ha => gerMat G alpha x xmap y ymap A amap ha
-  | _, _, _, _, xmap, ymap, amap, ha => gerR L alpha x xmap y ymap A amap ha
+  | _, .leaf _, _, .leaf _, xmap, ymap, amap, ha => gerByRowsMat G alpha x xmap y ymap A amap ha
+  | _, _, _, _, xmap, ymap, amap, ha => gerGathered L alpha x xmap y ymap A amap ha
 
 end Ops
 

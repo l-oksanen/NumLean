@@ -9,7 +9,7 @@ public meta import Tests.Kernel.Util
 # The rank-one update through NumLean's layouts of any rank: on host tensors, and the axioms
 
 The definitions and the theorems are in `NumLean/Kernel/Ops/Ger.lean` and `GerLemmas.lean`. What is left here: the
-axioms of the equality with NumLean's `tensorGer`, and `gerR` on host tensors (the interpreter) against NumLean's
+axioms of the equality with NumLean's `tensorGer`, and `gerGathered` on host tensors (the interpreter) against NumLean's
 `tensorGer` on small integers, bit for bit. The device half of the source test is in NumLeanOpenCL's tests.
 -/
 
@@ -21,13 +21,13 @@ open NumLean.KernelLang NumLean.KernelLang.Ops NumLean.KernelLang.Ops.Lemmas Num
   NumLean.Tests.KernelLang
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.gerR_eq_tensorGer' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.gerGathered_eq_tensorGer' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.gerR_eq_tensorGer
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.gerGathered_eq_tensorGer
 
 /-! ### On host tensors -/
 
-/-- `gerR` for two shapes, with the row-major and the column-major layouts, with small integers: the semantics
+/-- `gerGathered` for two shapes, with the row-major and the column-major layouts, with small integers: the semantics
 against NumLean's `tensorGer`, bit for bit. -/
 def testShapes {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (name : String) : IO Unit := do
   let xn := rows.numel
@@ -39,7 +39,7 @@ def testShapes {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (name : String
   let one (xmap : Layout rows h(xn)) (ymap : Layout cols h(yn)) (amap : Layout (rows.prod cols) h(an))
       (ha : amap.Injective) (lname : String) : IO Unit := do
     let alpha : Float32 := 2
-    let host := gerR alpha xe xmap ye ymap Ae amap ha
+    let host := gerGathered alpha xe xmap ye ymap Ae amap ha
     let nl : Float32^[an] := TensorRingOps.tensorGer alpha xe xmap ye ymap Ae amap ha
     check (mism32 host.data.toArray nl.data.toArray == 0)
       s!"GerRank: {name}, {lname}: the semantics differs from NumLean's tensorGer"

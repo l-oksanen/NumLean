@@ -51,20 +51,20 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **The compiled ordered scatter-add** on the normalised axes `A` of the two layouts (the plan applies, `hA`):
 `Ops.scatterAddRed` with the compiled members `F` of `scatterRedN`, the integers of the launch from one list
-(`Env.intsL`). It is `Ops.scatterAddRed` when `A` is `scatterAxes srcMap dstMap`
+(`Env.ofList`). It is `Ops.scatterAddRed` when `A` is `scatterAxes srcMap dstMap`
 (`Host.Ops.Lemmas.scatterRedWith_eq`). -/
 @[specialize] def Ops.scatterRedWith (F : Family (fun p => (scatterRedN p).toKernel) R) {m n : Nat} (src : R^[n])
     (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (A : List (Nat × List Int))
     (hA : ScatterAdd.ok A = true) : R^[m] :=
   F.runInPlaceS (scatterGrid A).dims.length
-    (Env.intsL (scatterInts A (Layout.offZ srcMap) (Layout.offZ dstMap)) _)
+    (Env.ofList (scatterInts A (Layout.offZ srcMap) (Layout.offZ dstMap)) _)
     (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ())) (scatterGrid A) .here
     (by
-      rw [Ops.Lemmas.intsL_eq]
+      rw [KernelLang.Lemmas.ofList_eq]
       exact Update.Lemmas.scatterRedN_independent _ _ _ _ _ _
         (ScatterAdd.Lemmas.posN_inj _ (ScatterAdd.Lemmas.injCheck_of_ok hA) _ _))
     (by
-      rw [Ops.Lemmas.intsL_eq]
+      rw [KernelLang.Lemmas.ofList_eq]
       exact Update.Lemmas.scatterRedN_inPlace _ _ _ _ _ _)
 
 /-- The axis along which the destination does not move is the innermost axis of the source in memory: its source

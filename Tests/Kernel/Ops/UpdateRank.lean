@@ -9,7 +9,7 @@ public meta import Tests.Kernel.Util
 # `y := a x + y` through NumLean's layouts of any rank: on host tensors, and the axioms
 
 The definitions and the theorems are in `NumLean/Kernel/Ops/Axpy.lean` and `AxpyLemmas.lean`. What is left here:
-the axioms of the equality with NumLean's `tensorAxpy`, and `axpyR` on host tensors (the interpreter) against
+the axioms of the equality with NumLean's `tensorAxpy`, and `axpy` on host tensors (the interpreter) against
 NumLean's `tensorAxpy` on data on which `a * x + y` is exact, bit for bit. The device half of the source test
 (the device against the semantics on the host) is in NumLeanOpenCL's tests.
 -/
@@ -22,13 +22,13 @@ open NumLean.KernelLang NumLean.KernelLang.Ops NumLean.KernelLang.Ops.Lemmas Num
   NumLean.Tests.KernelLang
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.axpyR_eq_tensorAxpy_real' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.axpy_eq_tensorAxpy_real' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.axpyR_eq_tensorAxpy_real
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.axpy_eq_tensorAxpy_real
 
 /-! ### On host tensors -/
 
-/-- `axpyR` over a shape, for the row-major and the column-major layouts of `x` and of `y`, with data on which
+/-- `axpy` over a shape, for the row-major and the column-major layouts of `x` and of `y`, with data on which
 `a * x + y` is exact (small integers): the semantics against NumLean's `tensorAxpy`, bit for bit. -/
 def testShape {q : Rank} (shape : Shape q) (name : String) : IO Unit := do
   let N := shape.numel
@@ -40,7 +40,7 @@ def testShape {q : Rank} (shape : Shape q) (name : String) : IO Unit := do
   let ye : Float32^[N] := Tensor.ofFn fun i => Float32.ofNat ((i.val * 5 + 1) % 11) - 5
   let one (xmap ymap : Layout shape h(N)) (hy : ymap.Injective) (lname : String) : IO Unit := do
     let a : Float32 := 2
-    let host : Float32^[N] := axpyR a xe xmap ye ymap hy
+    let host : Float32^[N] := axpy a xe xmap ye ymap hy
     let nl : Float32^[N] := TensorRingOps.tensorAxpy a xe xmap ye ymap hy
     check (mism32 host.data.toArray nl.data.toArray == 0)
       s!"UpdateRank: {name}, {lname}: the semantics differs from NumLean's tensorAxpy"

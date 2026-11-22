@@ -9,7 +9,7 @@ public meta import NumLean.Kernel.Lib.GemvMatSet
 # The rows of a matrix through any layout, compiled
 
 `@[kernel_extern]` on the kernels of `Lib/GemvMat.lean` and `Lib/GemvMatSet.lean` that the operations of
-`Ops/GemvMat.lean` launch, each under its two names:
+`Ops/Gemv.lean` launch, each under its two names:
 
 | constant | launched by | compiled | launched for |
 |---|---|---|---|

@@ -9,7 +9,7 @@ public meta import Tests.Kernel.Util
 # `tensorScal`, `tensorMul` and `tensorAxpySelf` through NumLean's layouts of any rank: on host tensors, and the axioms
 
 The definitions and the theorems are in `NumLean/Kernel/Ops/Update.lean` and `UpdateLemmas.lean`. What is left
-here: the axioms of the equality with NumLean's `tensorAxpySelf`, and `scalR`, `mulR` and `axpySelfR` on host
+here: the axioms of the equality with NumLean's `tensorAxpySelf`, and `scal`, `mul` and `axpySelf` on host
 tensors (the interpreter) against NumLean's operations on exact data, bit for bit. The device half of the source
 test is in NumLeanOpenCL's tests.
 -/
@@ -22,13 +22,13 @@ open NumLean.KernelLang NumLean.KernelLang.Ops NumLean.KernelLang.Ops.Lemmas Num
   NumLean.Tests.KernelLang
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.axpySelfR_eq_tensorAxpySelf' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.axpySelf_eq_tensorAxpySelf' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.axpySelfR_eq_tensorAxpySelf
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.axpySelf_eq_tensorAxpySelf
 
 /-! ### On host tensors -/
 
-/-- `scalR` and `mulR` over a shape with row- and column-major layouts, on exact data: the semantics on the host
+/-- `scal` and `mul` over a shape with row- and column-major layouts, on exact data: the semantics on the host
 against NumLean's `tensorScal` and `tensorMul`, bit for bit. -/
 def testShape {q : Rank} (shape : Shape q) (name : String) : IO Unit := do
   let N := shape.numel
@@ -41,11 +41,11 @@ def testShape {q : Rank} (shape : Shape q) (name : String) : IO Unit := do
   let a : Float32 := 3
   let one (xmap ymap : Layout shape h(N)) (hy : ymap.Injective) (lname : String) : IO Unit := do
     let nlS : Float32^[N] := TensorRingOps.tensorScal a ye ymap hy
-    check (mism32 (scalR a ye ymap hy).data.toArray nlS.data.toArray == 0)
-      s!"OpsRank: {name}, {lname}: scalR differs from tensorScal"
+    check (mism32 (scal a ye ymap hy).data.toArray nlS.data.toArray == 0)
+      s!"OpsRank: {name}, {lname}: scal differs from tensorScal"
     let nlM : Float32^[N] := TensorRingOps.tensorMul xe xmap ye ymap hy
-    check (mism32 (mulR xe xmap ye ymap hy).data.toArray nlM.data.toArray == 0)
-      s!"OpsRank: {name}, {lname}: mulR differs from tensorMul"
+    check (mism32 (mul xe xmap ye ymap hy).data.toArray nlM.data.toArray == 0)
+      s!"OpsRank: {name}, {lname}: mul differs from tensorMul"
   one row row hrow "row/row"
   one col row hrow "col/row"
   one row col hcol "row/col"
@@ -63,7 +63,7 @@ theorem halves_disjoint (len : Nat) :
   simp at h
   omega
 
-/-- `axpySelfR`: the second half of a tensor gets `a` times the first half, through two contiguous layouts of one
+/-- `axpySelf`: the second half of a tensor gets `a` times the first half, through two contiguous layouts of one
 buffer: the semantics against NumLean's `tensorAxpySelf`, bit for bit. -/
 def testSelf (len : Nat) : IO Unit := do
   let n := 2 * len
@@ -73,8 +73,8 @@ def testSelf (len : Nat) : IO Unit := do
   let de : Float32^[n] := Tensor.ofFn fun i => Float32.ofNat ((i.val * 7 + 3) % 13) - 6
   let a : Float32 := -2
   let nl : Float32^[n] := TensorRingOps.tensorAxpySelf a de src dst hd (halves_disjoint len)
-  check (mism32 (axpySelfR a de src dst hd).data.toArray nl.data.toArray == 0)
-    s!"OpsRank: axpySelfR ({len}) differs from tensorAxpySelf"
+  check (mism32 (axpySelf a de src dst hd (halves_disjoint len)).data.toArray nl.data.toArray == 0)
+    s!"OpsRank: axpySelf ({len}) differs from tensorAxpySelf"
 
 def run : IO Unit := do
   testShape h(7) "h(7)"

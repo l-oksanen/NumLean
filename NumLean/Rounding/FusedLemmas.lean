@@ -60,7 +60,7 @@ The float kernels of `NumLean/Kernel/` add every term of a product by one `fma`,
 * the updates `a x + y` (`axpyN`, `axpySelfN`) store `fma a x y`: `fma_axpy_error_le`;
 * `gerS` stores `fma (alpha * x) y A`: `fma_ger_error_le`;
 * a matrix-vector product in place stores `fma alpha acc (beta * y)`: `fma_fmaSum_mul_error_le`;
-* the products through layouts (`Kernel/Ops/`: `gemvR`, `gemmR`) scale the fold by `alpha` and store
+* the products through layouts (`Kernel/Ops/`: `gemvRef`, `gemmRef`) scale the fold by `alpha` and store
   `alpha * acc` (`beta = none`: `mul_fmaSum_error_le`) or `fma β c (alpha * acc)`
   (`beta = some β`: `fma_mul_fmaSum_error_le`).
 

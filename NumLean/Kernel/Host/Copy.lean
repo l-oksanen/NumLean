@@ -39,21 +39,21 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 @[specialize] def Ops.copySliceWith (F : Family (fun r => (copyN r).toKernel) R) {n m : Nat} (src : R^[n])
     (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (hdst : dstMap.Injective) (g : Grid)
     (hg : g = axpyGrid srcMap dstMap) (l : List Int) (hl : (fun j => l.getD j 0) = axpyInts srcMap dstMap) : R^[m] :=
-  F.runInPlaceS g.dims.length (Env.intsL l _) (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ())) g .here
+  F.runInPlaceS g.dims.length (Env.ofList l _) (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ())) g .here
     (by
       subst hg
-      rw [Ops.Lemmas.intsL_eq, hl]
+      rw [KernelLang.Lemmas.ofList_eq, hl]
       exact Update.Lemmas.copyN_independent _ _ _ _ _ m (KernelLang.Ops.Lemmas.axpy_posY_inj srcMap dstMap hdst))
     (by
       subst hg
-      rw [Ops.Lemmas.intsL_eq, hl]
+      rw [KernelLang.Lemmas.ofList_eq, hl]
       exact Update.Lemmas.copyN_inPlace _ _ _ _ _ m)
 
 /-- **`copySliceR` compiled**: the axes of the two layouts normalised once. -/
 @[specialize] def Ops.copySliceC (F : Family (fun r => (copyN r).toKernel) R) {n m : Nat} (src : R^[n])
     (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (hdst : dstMap.Injective) : R^[m] :=
   let ax := axpyAxes srcMap dstMap
-  Ops.copySliceWith F src srcMap dst dstMap hdst (gridOf shape.numel ax (axpyGrid srcMap dstMap).n_eq) rfl
+  Ops.copySliceWith F src srcMap dst dstMap hdst (gridD shape.numel ax (axpyGrid srcMap dstMap).n_eq) rfl
     ((Layout.offZ srcMap :: Axes.strides ax 0) ++ (Layout.offZ dstMap :: Axes.strides ax 1)) rfl
 
 /-- **The `copySlice` of the host**: NumLean's loop below `thr` entries and when the
@@ -67,7 +67,7 @@ loop, `ai/notes/kernel_host_benchmarks.md`). Equal to NumLean's loop (`Host.Lemm
     let ax := axpyAxes srcMap dstMap
     if ax.length < 2 then ArrayType.copySlice src srcMap dst dstMap hdst
     else
-      Ops.copySliceWith F src srcMap dst dstMap hdst (Ops.gridOf shape.numel ax (axpyGrid srcMap dstMap).n_eq) rfl
+      Ops.copySliceWith F src srcMap dst dstMap hdst (Ops.gridD shape.numel ax (axpyGrid srcMap dstMap).n_eq) rfl
         ((Layout.offZ srcMap :: Axes.strides ax 0) ++ (Layout.offZ dstMap :: Axes.strides ax 1)) rfl
 
 end NumLean.KernelLang.Host

@@ -11,6 +11,7 @@ The entry-wise lemmas of the tensor algebra classes of `NumLean/Interface/Tensor
 (`tensorGemv_conj_eq`, `tensorGemm_conj_eq`, `tensorGemvNew_eq_tensorGemv`, …), and, over a Mathlib
 `CommRing`, `tensorSum_eq_sum`, `tensorDot_eq_sum`, `tensorDot_id_eq_sum` and
 `getElem_tensorGemv`, `getElem_tensorGemm`, `getElem_tensorGemvNew`, `getElem_tensorGemmNew`.
+`TensorRingOps.Lemmas.ext`: two structures with the same methods are equal.
 
 The exact lemmas sum over the index type `FinHTuple shape`, not over `Fin shape.numel`:
 `tensorSum_eq_sum` is `∑ i : FinHTuple shape, xs[xmap i]` and `tensorDot_eq_sum` is
@@ -394,5 +395,24 @@ theorem tensorDot_id_eq_sum {n : Nat}
   exact (Tensor.Lemmas.sum_id_atLayout xs ys fun a b => star a * b)
 
 end CommRing
+
+/-- **Two `TensorRingOps` structures with the same methods are equal.** -/
+theorem Lemmas.ext {Ks K : Type} [RingOps K] [Star K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
+    (a b : TensorRingOps Ks K)
+    (h1 : @TensorRingOps.tensorSum _ _ _ _ _ _ a = @TensorRingOps.tensorSum _ _ _ _ _ _ b)
+    (h2 : @TensorRingOps.tensorAxpy _ _ _ _ _ _ a = @TensorRingOps.tensorAxpy _ _ _ _ _ _ b)
+    (h3 : @TensorRingOps.tensorAxpySelf _ _ _ _ _ _ a = @TensorRingOps.tensorAxpySelf _ _ _ _ _ _ b)
+    (h4 : @TensorRingOps.tensorScal _ _ _ _ _ _ a = @TensorRingOps.tensorScal _ _ _ _ _ _ b)
+    (h5 : @TensorRingOps.tensorDot _ _ _ _ _ _ a = @TensorRingOps.tensorDot _ _ _ _ _ _ b)
+    (h6 : @TensorRingOps.tensorMul _ _ _ _ _ _ a = @TensorRingOps.tensorMul _ _ _ _ _ _ b)
+    (h7 : @TensorRingOps.tensorGemv _ _ _ _ _ _ a = @TensorRingOps.tensorGemv _ _ _ _ _ _ b)
+    (h8 : @TensorRingOps.tensorGer _ _ _ _ _ _ a = @TensorRingOps.tensorGer _ _ _ _ _ _ b)
+    (h9 : @TensorRingOps.tensorGemm _ _ _ _ _ _ a = @TensorRingOps.tensorGemm _ _ _ _ _ _ b)
+    (h10 : @TensorRingOps.tensorGemvNew _ _ _ _ _ _ a = @TensorRingOps.tensorGemvNew _ _ _ _ _ _ b)
+    (h11 : @TensorRingOps.tensorGemmNew _ _ _ _ _ _ a = @TensorRingOps.tensorGemmNew _ _ _ _ _ _ b) : a = b := by
+  cases a
+  cases b
+  cases h1; cases h2; cases h3; cases h4; cases h5; cases h6; cases h7; cases h8; cases h9; cases h10; cases h11
+  rfl
 
 end TensorRingOps

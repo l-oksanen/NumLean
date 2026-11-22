@@ -3,7 +3,7 @@ module
 public import NumLean
 
 /-!
-# Layouts of the tests of `axpySelfD` and `gerD`
+# Layouts of the tests of `axpySelf` and `gerByRows`
 
 For `Tests/Kernel/Host/AxpySelfGer.lean` (the compiled operations against the interpreter) and the other tests
 of the host:

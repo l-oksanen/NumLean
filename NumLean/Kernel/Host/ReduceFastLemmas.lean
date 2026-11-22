@@ -9,9 +9,9 @@ public import NumLean.Kernel.Host.ReduceFast
 
 `Host.Lemmas.getD_axesIntsArr`: the integers read from the array are the integers.
 
-`Host.Ops.Lemmas.sumC_eq`, `dotC_eq`: an operation of
-`Host/ReduceFast.lean`, for any codes, is the operation of `Ops/ReduceChunk.lean` it copies, through any instance
-of `KernelOps R`. So the theorems of `Ops/ReduceChunkLemmas.lean` (the entries in every model, the equality with
+`Host.Ops.Lemmas.sumByChunks_eq`, `dotByChunks_eq`: an operation of
+`Host/ReduceFast.lean`, for any codes, is the operation of `Ops/Reduce.lean` it copies, through any instance
+of `KernelOps R`. So the theorems of `Ops/ReduceLemmas.lean` (the entries in every model, the equality with
 NumLean's `TensorRingOps` over the reals) and the rounding bounds of `Ring/ReduceChunkLemmas.lean` hold for the
 compiled operations.
 -/
@@ -56,10 +56,10 @@ theorem Lemmas.sumRun_eq (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (r N : Nat) (
   subst hfg
   exact Family.Lemmas.run_eq_run _ _ _ _ _ _ _
 
-/-- The compiled `sumC` is `Ops.sumC`. -/
-theorem Lemmas.sumC_eq (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (zero1 : R^[1]) :
-    sumC C xs xmap zero1 = KernelLang.Ops.sumC xs xmap zero1 :=
-  Lemmas.sumRun_eq C xs _ _ _ _ ((Host.Lemmas.getD_axesIntsArr _ _).trans (Host.Lemmas.ints1_eq xmap)) zero1
+/-- The compiled `sumByChunks` is `Ops.sumByChunks`. -/
+theorem Lemmas.sumByChunks_eq (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) :
+    sumByChunks C xs xmap = KernelLang.Ops.sumByChunks xs xmap :=
+  Lemmas.sumRun_eq C xs _ _ _ _ ((Host.Lemmas.getD_axesIntsArr _ _).trans (Host.Lemmas.ints1_eq xmap)) _
 
 /-- The compiled launch of the dot product is the launch of the kernel, for integers given by any equal
 function. -/
@@ -72,11 +72,11 @@ theorem Lemmas.dotRun_eq (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (ys : R^[m]
   subst hfg
   exact Family.Lemmas.run_eq_run _ _ _ _ _ _ _
 
-/-- The compiled `dotC` is `Ops.dotC`. -/
-theorem Lemmas.dotC_eq (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (zero1 : R^[1]) :
-    dotC C xs xmap ys ymap zero1 = KernelLang.Ops.dotC xs xmap ys ymap zero1 :=
-  Lemmas.dotRun_eq C xs ys _ _ _ _ (Host.Lemmas.getD_axesIntsArr _ _) zero1
+/-- The compiled `dotByChunks` is `Ops.dotByChunks`. -/
+theorem Lemmas.dotByChunks_eq (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+    (ymap : Layout shape h(m)) :
+    dotByChunks C xs xmap ys ymap = KernelLang.Ops.dotByChunks xs xmap ys ymap :=
+  Lemmas.dotRun_eq C xs ys _ _ _ _ (Host.Lemmas.getD_axesIntsArr _ _) _
 
 end
 

@@ -204,7 +204,7 @@ variable {Rs Ks : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps �
 /-- **Over `ℂ` the structure of the lane kernels is every lawful `TensorRingOps`**: equal to it, field by field. -/
 theorem tensorRingOpsLanes_complex_eq [inst : TensorRingOps Ks ℂ] [LawfulTensorRingOps Ks ℂ] :
     (tensorRingOpsLanes (R := ℝ) : TensorRingOps Ks ℂ) = inst := by
-  refine TensorRingOps.Internal.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  refine TensorRingOps.Lemmas.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · funext r n shape xs xmap
     exact Ops.Internal.csumL_eq_tensorSum _ (KernelLang.Internal.reduceGroups_pos shape.numel) xs xmap
   · funext r m n shape a xs xmap ys ymap hymap

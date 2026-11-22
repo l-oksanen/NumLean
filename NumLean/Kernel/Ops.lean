@@ -2,54 +2,27 @@ module
 
 public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Ops.AxpyLemmas
-public import NumLean.Kernel.Ops.AxpySelf
-public import NumLean.Kernel.Ops.AxpySelfLemmas
 public import NumLean.Kernel.Ops.Copy
 public import NumLean.Kernel.Ops.CopyLemmas
 public import NumLean.Kernel.Ops.Gemm
-public import NumLean.Kernel.Ops.GemmD
-public import NumLean.Kernel.Ops.GemmDLemmas
 public import NumLean.Kernel.Ops.GemmLemmas
 public import NumLean.Kernel.Ops.Gemv
-public import NumLean.Kernel.Ops.GemvD
-public import NumLean.Kernel.Ops.GemvDLemmas
 public import NumLean.Kernel.Ops.GemvLemmas
-public import NumLean.Kernel.Ops.GemvMat
-public import NumLean.Kernel.Ops.GemvMatLemmas
 public import NumLean.Kernel.Ops.Ger
-public import NumLean.Kernel.Ops.GerE
-public import NumLean.Kernel.Ops.GerELemmas
 public import NumLean.Kernel.Ops.GerLemmas
-public import NumLean.Kernel.Ops.GerRows
-public import NumLean.Kernel.Ops.GerRowsLemmas
 public import NumLean.Kernel.Ops.Internal.Axpy
-public import NumLean.Kernel.Ops.Internal.AxpySelf
 public import NumLean.Kernel.Ops.Internal.Copy
 public import NumLean.Kernel.Ops.Internal.Gemm
-public import NumLean.Kernel.Ops.Internal.GemmD
 public import NumLean.Kernel.Ops.Internal.Gemv
-public import NumLean.Kernel.Ops.Internal.GemvD
-public import NumLean.Kernel.Ops.Internal.GemvMat
 public import NumLean.Kernel.Ops.Internal.Ger
-public import NumLean.Kernel.Ops.Internal.GerE
-public import NumLean.Kernel.Ops.Internal.GerRows
 public import NumLean.Kernel.Ops.Internal.Map
-public import NumLean.Kernel.Ops.Internal.Once
 public import NumLean.Kernel.Ops.Internal.Reduce
-public import NumLean.Kernel.Ops.Internal.ReduceChunk
-public import NumLean.Kernel.Ops.Internal.ReduceD
 public import NumLean.Kernel.Ops.Internal.Scatter
 public import NumLean.Kernel.Ops.Internal.ScatterAdd
 public import NumLean.Kernel.Ops.Internal.Update
 public import NumLean.Kernel.Ops.Map
 public import NumLean.Kernel.Ops.MapLemmas
-public import NumLean.Kernel.Ops.Once
-public import NumLean.Kernel.Ops.OnceLemmas
 public import NumLean.Kernel.Ops.Reduce
-public import NumLean.Kernel.Ops.ReduceChunk
-public import NumLean.Kernel.Ops.ReduceChunkLemmas
-public import NumLean.Kernel.Ops.ReduceD
-public import NumLean.Kernel.Ops.ReduceDLemmas
 public import NumLean.Kernel.Ops.ReduceLemmas
 public import NumLean.Kernel.Ops.Scatter
 public import NumLean.Kernel.Ops.ScatterAdd
@@ -63,7 +36,31 @@ public import NumLean.Kernel.Ops.UpdateLemmas
 
 The operations of `TensorRingOps` (`Interface/TensorAlgebra.lean`) on tensors read through NumLean layouts of any
 rank, each one launch (or a few) of a kernel of `Lib/`, with its entries in every model and its equality with
-NumLean's operation over the reals: `Axpy` (`axpyR`), `Update` (`scalR`, `mulR`, `axpySelfR`), `Scatter`, `Ger`
-(`gerR`), `Reduce` (`sumR`), `Gemm` (`gemmNewR`, `gemmR`: gather, the batched product, scatter), `Gemv`
-(`gemvR`, `dotR`).
+NumLean's operation over the reals (`Ops/*Lemmas.lean`). One public operation per strategy; the reference forms
+the proofs go through (`…Ref`) are in `Ops/Internal/`.
+
+| method | operation | strategy | who runs it |
+|---|---|---|---|
+| `tensorAxpy` | `axpy` (`Axpy.lean`) | one launch of `axpyN` over the normalised axes | all: device structure, host model, host compiled (`Host.Ops.axpy`) |
+| `tensorAxpySelf` | `axpySelf` (`Axpy.lean`) | one launch of `axpySelfN` in place, nothing gathered | all (`Host.Ops.axpySelf`) |
+| `tensorScal` | `scal` (`Update.lean`) | one launch of `scalN` | device structure, host model; the host compiles `scatterOp .scal` (`Host.Ops.scal`), the same tensor |
+| `tensorMul` | `mul` (`Update.lean`) | one launch of `scatterOp2N .mul` | all (`Host.Ops.mul`) |
+| `tensorSum` | `sumByLanes G` (`Reduce.lean`) | `G` groups of `256` lanes, then one group; one launch for one group | device structure |
+| | `sumByChunks` | one group of `16` lanes over consecutive entries | host model, host compiled (`Host.Ops.sumByChunks`) |
+| `tensorDot` | `dotByLanes G`, `dotByChunks` (`Reduce.lean`) | as the sum | as the sum |
+| `tensorGemvNew` | `gemvNewByLanes` (`Gemv.lean`) | one launch of `gemvLanesAN8` into a fresh output | device structure |
+| | `gemvNewByChunks` | a matrix: one launch from the strides; else the rows of `gemvChunkN4`, scaled | host model, host compiled (`Host.Ops.gemvNewByChunks`) |
+| `tensorGemv` | `gemvByLanes`, `gemvByChunks` (`Gemv.lean`) | the fresh product, then one launch into `y` (a matrix by chunks without `beta`: one launch) | as `tensorGemvNew` |
+| `tensorGer` | `gerByEntry` (`Ger.lean`) | a matrix: one launch in place, a work item per entry; else `gerGathered` | device structure, host model |
+| | `gerByRows` | a matrix: one launch in place, a work item per row or per column; else `gerGathered` | host compiled (`Host.Ops.gerByRows`), the same tensor |
+| | `gerGathered` | the vectors gathered, one launch of `gerN` | the fallback of both |
+| `tensorGemmNew` | `gemmNew` (`Gemm.lean`) | one launch of the register-blocked `gemmRegB` for any batch, the tile by the size | device structure, host model; the host compiles its own tiles (`Host.gemmNewTile`), the same tensor |
+| `tensorGemm` | `gemm` (`Gemm.lean`) | `gemmNew`, then one launch into `C` | as `gemmNew` (`Host.gemmTile`) |
+
+The device structure is `tensorRingOpsOfKernels` (`Ring/TensorRingOps.lean`), the host model
+`Host.tensorRingOpsModel` (`Host/Ring.lean`): the device structure with the four reductions by chunks; the host
+compiled structure `Host.tensorRingOps` is equal to the model (`Host.Lemmas.tensorRingOps_eq`).
+
+The other files: `Scatter` (`scatterOpt`: a row-major tensor into a destination layout), `ScatterAdd`, `Copy`,
+`Map` (the operations of the other tensor classes).
 -/

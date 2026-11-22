@@ -8,13 +8,13 @@ public import Tests.Kernel.Host.Util
 
 `run`, at `Float32` and at `Float64`, with the compiled kernels of the library (`Host.codes32`, `Host.codes64`):
 
-* `Host.Ops.axpyR` (the family `axpyN` over the normalised axes of two layouts, in place) against `Ops.axpyR`
+* `Host.Ops.axpy` (the family `axpyN` over the normalised axes of two layouts, in place) against `Ops.axpyRef`
   through the interpreter, for shapes of ranks 1 to 8 and the row-major and column-major layouts of `x` and of
   `y`: **strided layouts**, and a launch over more axes than the compiled members of the family, which runs the
   semantics;
-* `Host.Ops.scalR`, `mulR`, `scatterR`, `scatterAddR` (the updates through one or two layouts, in place, and the
-  scatters) against the operations of `Ops/`, for the same shapes and layouts as `axpyR`;
-* `Host.Ops.gerR` against `Ops.gerR`, for row and column shapes of ranks 1 and 2 and row-major and column-major
+* `Host.Ops.scal`, `mulRef`, `scatterR`, `scatterAddR` (the updates through one or two layouts, in place, and the
+  scatters) against the operations of `Ops/`, for the same shapes and layouts as `axpyRef`;
+* `Host.Ops.gerGathered` against `Ops.gerGathered`, for row and column shapes of ranks 1 and 2 and row-major and column-major
   layouts of the matrix and of the vectors;
 
 every scalar bit for bit; and `runInPlace` (unsafe: it reads addresses):
@@ -38,7 +38,7 @@ section
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
   [HasDefaultFlatRepr R Rs] [ArrayType Rs R]
 
-/-- `axpyR` over a shape, for the four pairs of layouts. -/
+/-- `axpyRef` over a shape, for the four pairs of layouts. -/
 def opsAxpy (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) {q : Rank} (shape : Shape q) (name : String) :
     IO Unit := do
   let N := shape.numel
@@ -50,14 +50,14 @@ def opsAxpy (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) {q : Rank} (shape 
   let y : R^[N] := vec N (g X 62)
   let a : R := X.ofFloat 0.7
   let one (xmap ymap : Layout shape h(N)) (hy : ymap.Injective) (lname : String) : IO Unit := do
-    same X s!"axpyR {name} {lname}" (Host.Ops.axpyR L a x xmap y ymap hy) (Ops.axpyR a x xmap y ymap hy)
+    same X s!"axpyRef {name} {lname}" (Host.Ops.axpy L a x xmap y ymap hy) (Ops.axpyRef a x xmap y ymap hy)
     T.launches.modify (· + 1)
   one row row hrow "row/row"
   one col row hrow "col/row"
   one row col hcol "row/col"
   one col col hcol "col/col"
 
-/-- `scalR`, `mulR`, `scatterR` and `scatterAddR` over a shape, through row-major and column-major
+/-- `scalRef`, `mulRef`, `scatterR` and `scatterAddR` over a shape, through row-major and column-major
 layouts. -/
 def opsUpdate (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) {q : Rank} (shape : Shape q) (name : String) :
     IO Unit := do
@@ -71,8 +71,8 @@ def opsUpdate (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) {q : Rank} (shap
   let P : R^[shape.numel] := vec _ (g X 83)
   let a : R := X.ofFloat (-0.6)
   let one (xmap ymap : Layout shape h(N)) (hy : ymap.Injective) (lname : String) : IO Unit := do
-    same X s!"scalR {name} {lname}" (Host.Ops.scalR L a y ymap hy) (Ops.scalR a y ymap hy)
-    same X s!"mulR {name} {lname}" (Host.Ops.mulR L x xmap y ymap hy) (Ops.mulR x xmap y ymap hy)
+    same X s!"scalRef {name} {lname}" (Host.Ops.scal L a y ymap hy) (Ops.scalRef a y ymap hy)
+    same X s!"mulRef {name} {lname}" (Host.Ops.mul L x xmap y ymap hy) (Ops.mulRef x xmap y ymap hy)
     same X s!"scatterR {name} {lname}" (Host.Ops.scatterR L P y ymap hy) (Ops.scatterR P y ymap hy)
     same X s!"scatterAddR {name} {lname}" (Host.Ops.scatterAddR L a P y ymap hy) (Ops.scatterAddR a P y ymap hy)
     T.launches.modify (· + 4)
@@ -81,7 +81,7 @@ def opsUpdate (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) {q : Rank} (shap
   one row col hcol "row/col"
   one col col hcol "col/col"
 
-/-- `gerR` over a row shape and a column shape, through row-major and column-major
+/-- `gerGathered` over a row shape and a column shape, through row-major and column-major
 layouts of the matrix and of the vectors. -/
 def opsGer (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) {rr rc : Rank} (rows : Shape rr) (cols : Shape rc)
     (name : String) : IO Unit := do
@@ -103,8 +103,8 @@ def opsGer (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) {rr rc : Rank} (row
   let one (amap : Layout (rows.prod cols) h(an)) (ha : amap.Injective) (xmap : Layout cols h(cols.numel))
       (ymap : Layout rows h(rows.numel)) (_hy : ymap.Injective) (lname : String) : IO Unit := do
     -- the rank-one update `A := A + alpha y xᵀ` (`y` over the rows, `x` over the columns)
-    same X s!"gerR {name} {lname}" (Host.Ops.gerR L alpha y ymap x xmap A amap ha)
-      (Ops.gerR alpha y ymap x xmap A amap ha)
+    same X s!"gerGathered {name} {lname}" (Host.Ops.gerGathered L alpha y ymap x xmap A amap ha)
+      (Ops.gerGathered alpha y ymap x xmap A amap ha)
     T.launches.modify (· + 3)
   one arow harow xrow yrow hyrow "row, row, row"
   one acol hacol xrow yrow hyrow "col, row, row"
@@ -149,22 +149,22 @@ unsafe def runInPlace : IO Unit := do
   let x : Float64^[N] := vec N (g p64 71)
   let y0 : Float64^[N] := vec N (g p64 72)
   let a : Float64 := 0.3
-  let want := Ops.axpyR a x row y0 row hrow
+  let want := Ops.axpyRef a x row y0 row hrow
   -- a tensor of its own (built from `y0` by another expression: the compiler shares equal expressions)
   let y : Float64^[N] := Tensor.ofFn fun i => y0[i]
   let addr := ptrAddrUnsafe y.data
-  let r := Host.Ops.axpyR Host.codes64 a x row y row hrow
-  same p64 "axpyR in place, a tensor of its own" r want
+  let r := Host.Ops.axpy Host.codes64 a x row y row hrow
+  same p64 "axpyRef in place, a tensor of its own" r want
   unless ptrAddrUnsafe r.data == addr do
     throw <| IO.userError "host backend test failed: an update in place of a tensor that nothing else holds made a copy"
   -- a tensor that is still held
   let y' : Float64^[N] := Tensor.ofFn fun i => y0[i] + 0
   let addr' := ptrAddrUnsafe y'.data
-  let r' := Host.Ops.axpyR Host.codes64 a x row y' row hrow
-  same p64 "axpyR in place, a held tensor" r' want
+  let r' := Host.Ops.axpy Host.codes64 a x row y' row hrow
+  same p64 "axpyRef in place, a held tensor" r' want
   if ptrAddrUnsafe r'.data == addr' then
     throw <| IO.userError "host backend test failed: an update in place stored into a tensor that is still held"
-  same p64 "axpyR in place, the held tensor afterwards" y' y0
+  same p64 "axpyRef in place, the held tensor afterwards" y' y0
   -- the same for the scaling of every entry
   let s : Float64^[N] := vec N (g p64 73)
   let addrS := ptrAddrUnsafe s.data
@@ -178,6 +178,6 @@ def runOps : IO Unit := do
   let T ← Tally.new
   opsAll T p32 Host.codes32
   opsAll T p64 Host.codes64
-  IO.println s!"host backend: {← T.launches.get} compiled launches of the operations (axpyR, scalR, mulR, scatterR, scatterAddR, gerR) agree with the interpreter bit for bit"
+  IO.println s!"host backend: {← T.launches.get} compiled launches of the operations (axpyRef, scalRef, mulRef, scatterR, scatterAddR, gerGathered) agree with the interpreter bit for bit"
 
 end NumLean.Tests.KernelLang.Host

@@ -2,13 +2,13 @@ module
 
 public import NumLean.Kernel.Host.GemmFast
 public import NumLean.Kernel.Host.ReduceFast
-public import NumLean.Kernel.Ops.GemvMat
+public import NumLean.Kernel.Ops.Gemv
 
 /-!
 # The matrix-vector product of a matrix through any layout, with compiled launches
 
-The operations of `Ops/GemvMat.lean` with every launch replaced by the compiled launch, as `Host/ReduceFast.lean`
-does for the operations of `Ops/ReduceChunk.lean`.
+The operations of `Ops/Gemv.lean` with every launch replaced by the compiled launch, as `Host/ReduceFast.lean`
+does for the operations of `Ops/Reduce.lean`.
 
 `Host.MatCodes R` is the compiled code of `gemvMatChunk4` and of `gemvMatSet4` at the scalar `R`, each in its two
 builds (`Host/Lib/GemvMat.lean`): with the build for AVX-512, which the launch takes when the columns of the
@@ -19,9 +19,9 @@ slowly, with gather instructions). `Host.matCodes32`, `Host.matCodes64` (`Host/L
 | `Ops/` | compiled form | launches for a matrix |
 |---|---|---|
 | `Ops.gemvRowsMat`, `Ops.gemvNewMat`, `Ops.gemvSetMat` | `Host.Ops.gemvRowsMat M`, `gemvNewMat M`, `gemvSetMat M` | 1 |
-| `Ops.gemvRowsM` | `Host.Ops.gemvRowsM M L C` | 1 |
-| `Ops.gemvNewM` | `Host.Ops.gemvNewM M L C` | 1 |
-| `Ops.gemvM` | `Host.Ops.gemvM M L C` | 1 without `beta`, 2 with it |
+| `Ops.gemvRowsByChunksMat` | `Host.Ops.gemvRowsByChunksMat M L C` | 1 |
+| `Ops.gemvNewByChunks` | `Host.Ops.gemvNewByChunks M L C` | 1 |
+| `Ops.gemvByChunks` | `Host.Ops.gemvByChunks M L C` | 1 without `beta`, 2 with it |
 
 `L : Host.LibCodes R` and `C : Host.ChunkCodes R` are the codes of `Host/Ops.lean` and `Host/ReduceFast.lean`:
 with `beta` the product is added to `beta * y` through the layout of `y` by a kernel of the library, and for
@@ -35,8 +35,8 @@ shapes that are not a matrix (`rows` or `cols` of another rank than one axis) th
 The launches run the C with 64-bit integers (`Host.Compiled.runAt`), from which the C compiler makes the `16`
 loads of a block of consecutive entries vector loads.
 
-Each is equal to `Ops.gemvRowsC`, `Ops.gemvNewC`, `Ops.gemvC`, through any instance of `KernelOps R`
-(`Host.Ops.Lemmas.gemvRowsM_eq`, `gemvNewM_eq`, `gemvM_eq` in `Host/GemvMatLemmas.lean`). There are no theorems
+Each is equal to `Ops.gemvRowsByChunks`, `Ops.gemvNewByChunks`, `Ops.gemvByChunks`, through any instance of `KernelOps R`
+(`Host.Ops.Lemmas.gemvRowsByChunksMat_eq`, `gemvNewByChunks_eq`, `gemvByChunks_eq` in `Host/GemvMatLemmas.lean`). There are no theorems
 here.
 -/
 
@@ -117,7 +117,7 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 /-- The launch of `gemvChunkN4` on a vector given as a buffer `gx` that is read row-major: the tensor of `x`
 itself or its gathered entries (`Host.Ops.rowMajorBuf`). The integers of the launch are computed once
 (`Host.axesIntsArr`). -/
-def gemvRowsCB (C : ChunkCodes R) {an : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
+def gemvRowsByChunksBuf (C : ChunkCodes R) {an : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
     (gx : AnyBuf R .real) (zero : R^[rows.numel]) : R^[rows.numel] :=
   let ax := Layout.axes1 amap
   let a := axesIntsArr (ax.map (·.1)) (Layout.offZ amap :: Axes.strides ax 0)
@@ -125,39 +125,42 @@ def gemvRowsCB (C : ChunkCodes R) {an : Nat} (A : R^[an]) (amap : Layout (.prod 
     (AnyBuf.ofTensor A, (gx, ())) [rows.numel] zero
     (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ rows.numel rows.numel)
 
-/-- `Ops.gemvRowsM` with the compiled launches: **the rows of `A x`, row-major over `rows`, into `zero`**. For a
+/-- `Ops.gemvRowsByChunksMat` with the compiled launches: **the rows of `A x`, row-major over `rows`, into `zero`**. For a
 matrix one launch of `gemvMatChunk4`; for other shapes one launch of `gemvChunkN4`, after a gather of `x` unless
 its layout is row-major from position `0`. -/
-def gemvRowsM (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (A : R^[an])
+def gemvRowsByChunksMat (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) :
     R^[rows.numel] :=
   match rr, rc, rows, cols, amap, xmap, zero with
   | .leaf, .leaf, .leaf _, .leaf _, amap, xmap, zero => gemvRowsMat M A amap x xmap zero
-  | _, _, _, _, amap, xmap, zero => gemvRowsCB C A amap (rowMajorBuf L x xmap) zero
+  | _, _, _, _, amap, xmap, zero => gemvRowsByChunksBuf C A amap (rowMajorBuf L x xmap) zero
 
-/-- `Ops.gemvNewM` with the compiled launches: **the fresh product `alpha * A x`, row-major over `rows`**. For a
-matrix one launch (`gemvNewMat`); for other shapes the rows of `gemvChunkN4`, scaled. -/
-def gemvNewM (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (alpha : R) (A : R^[an])
-    (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) :
-    R^[rows.numel] :=
-  match rr, rc, rows, cols, amap, xmap, zero with
-  | .leaf, .leaf, .leaf _, .leaf _, amap, xmap, zero => gemvNewMat M alpha A amap x xmap zero
-  | _, _, _, _, amap, xmap, zero => scalAll L alpha (gemvRowsCB C A amap (rowMajorBuf L x xmap) zero)
+/-- `Ops.gemvNewByChunks` with the compiled launches: **the fresh product `alpha * A x`, row-major over `rows`**. For
+a matrix one launch (`gemvNewMat`); for other shapes the rows of `gemvChunkN4`, scaled. The tensor of zeros the
+launch stores into is made here. -/
+def gemvNewByChunks (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (alpha : R) (A : R^[an])
+    (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) : R^[rows.numel] :=
+  match rr, rc, rows, cols, amap, xmap with
+  | .leaf, .leaf, .leaf _, .leaf _, amap, xmap => gemvNewMat M alpha A amap x xmap (Tensor.replicate 0)
+  | _, _, _, _, amap, xmap =>
+    scalAll L alpha (gemvRowsByChunksBuf C A amap (rowMajorBuf L x xmap) (Tensor.replicate 0))
 
-/-- `Ops.gemvM` with the compiled launches: **`y := alpha A x + beta y` through layouts of any rank**. For a
+/-- `Ops.gemvByChunks` with the compiled launches: **`y := alpha A x + beta y` through layouts of any rank**. For a
 matrix: without `beta` one launch (`gemvSetMat`), with `beta` two (`gemvNewMat`, then the fused addition to
 `beta * y` through the layout of `y`). For other shapes the rows of `gemvChunkN4`, scaled and stored through the
-layout of `y`. -/
-def gemvM (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn yn : Nat} (alpha : R) (beta : Option R)
+layout of `y`. The tensor of zeros a launch stores into is made here. -/
+def gemvByChunks (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn yn : Nat} (alpha : R) (beta : Option R)
     (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn])
-    (ymap : Layout rows h(yn)) (hy : ymap.Injective) (zero : R^[rows.numel]) : R^[yn] :=
-  match rr, rc, rows, cols, amap, xmap, ymap, hy, zero with
-  | .leaf, .leaf, .leaf I, .leaf _, amap, xmap, ymap, hy, zero =>
+    (ymap : Layout rows h(yn)) (hy : ymap.Injective) : R^[yn] :=
+  match rr, rc, rows, cols, amap, xmap, ymap, hy with
+  | .leaf, .leaf, .leaf I, .leaf _, amap, xmap, ymap, hy =>
     match beta with
     | none => gemvSetMat M alpha A amap x xmap y ymap hy
-    | some β => scatterOpt (shape := .leaf I) L (some β) (gemvNewMat M alpha A amap x xmap zero) y ymap hy
-  | _, _, _, _, amap, xmap, ymap, hy, zero =>
-    scatterOpt L beta (scalAll L alpha (gemvRowsCB C A amap (rowMajorBuf L x xmap) zero)) y ymap hy
+    | some β =>
+      scatterOpt (shape := .leaf I) L (some β) (gemvNewMat M alpha A amap x xmap (Tensor.replicate 0)) y ymap hy
+  | _, _, _, _, amap, xmap, ymap, hy =>
+    scatterOpt L beta (scalAll L alpha (gemvRowsByChunksBuf C A amap (rowMajorBuf L x xmap) (Tensor.replicate 0)))
+      y ymap hy
 
 end Ops
 

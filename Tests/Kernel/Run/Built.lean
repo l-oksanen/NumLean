@@ -14,10 +14,10 @@ public meta import Tests.Kernel.Util
 tables by the kernel object needs the same object at every launch. The launches `…With` take it: `X.built` for a
 constant, `X.built r` for a member of a family (from a table).
 
-* `axpyBuilt`: `Ops.axpyR` with `StoreKernel.runInPlaceWith` and `axpyN.built`; `axpyBuilt_eq`: it is `Ops.axpyR`
+* `axpyBuilt`: `Ops.axpyRef` with `StoreKernel.runInPlaceWith` and `axpyN.built`; `axpyBuilt_eq`: it is `Ops.axpyRef`
   by `rfl`, and `getElem_axpyBuilt_dest`: the proof of the entry is the proof for `runInPlace`, with the same
   placeholders (the unifier unfolds `runInPlaceWith`);
-* `scalBuilt`, `gatherBuilt`: a constant store kernel, a family of per-element kernels; `Ops.gemmNewR`: a constant
+* `scalBuilt`, `gatherBuilt`: a constant store kernel, a family of per-element kernels; `Ops.gemmNewRef`: a constant
   per-element kernel (`gemmBatch.built`); `Ops.scatterR`: a family of store kernels into a given tensor;
 * on the IR: the launches build no kernel (no `toKernel`, no constructor of `Kernel`), in contrast to the
   launches without the object (`axpyPlain`);
@@ -38,7 +38,7 @@ section Generic
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R] {q : Rank} {shape : Shape q}
 
-/-- `Ops.axpyR`, launched with the kernel object of the table. -/
+/-- `Ops.axpyRef`, launched with the kernel object of the table. -/
 @[noinline] def axpyBuilt {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
   (axpyN (axpyGrid xmap ymap).dims.length).runInPlaceWith (axpyN.built (axpyGrid xmap ymap).dims.length) rfl
@@ -58,9 +58,9 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **The launch with the kernel object is the launch**, by definition. -/
 theorem axpyBuilt_eq {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    axpyBuilt a xs xmap ys ymap hymap = axpyR a xs xmap ys ymap hymap := rfl
+    axpyBuilt a xs xmap ys ymap hymap = axpyRef a xs xmap ys ymap hymap := rfl
 
-/-- **The entry at the position of a work item**, proved as for `Ops.axpyR` (`Ops/Internal/Axpy.lean`): the
+/-- **The entry at the position of a work item**, proved as for `Ops.axpyRef` (`Ops/Internal/Axpy.lean`): the
 theorem about `StoreKernel.runInPlace` applies to the launch with the kernel object as it is, with placeholders
 for the two proofs. -/
 theorem getElem_axpyBuilt_dest {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
@@ -109,12 +109,12 @@ run_meta do
   -- a store kernel into a fresh output
   assertIRHas ``scatterBuilt ["scatterK.built", "runNew"] (family := true)
   assertIRLacks ``scatterBuilt built (family := true)
-  -- per-element kernels: a family (`Layout.gather`) and a constant (`gemmBatch` in `Ops.gemmNewR`), into fresh
+  -- per-element kernels: a family (`Layout.gather`) and a constant (`gemmBatch` in `Ops.gemmNewRef`), into fresh
   -- outputs
   assertIRHas (``Layout.gather ++ `_redArg) ["gatherK.built", "runNew"]
   assertIRLacks (``Layout.gather ++ `_redArg) (built ++ ["ofFn", "replicate"])
-  assertIRHas (``Ops.gemmNewR ++ `_redArg) ["gemmBatch.built", "runNew"]
-  assertIRLacks (``Ops.gemmNewR ++ `_redArg) (built ++ ["ofFn", "replicate"])
+  assertIRHas (``Ops.gemmNewRef ++ `_redArg) ["gemmBatch.built", "runNew"]
+  assertIRLacks (``Ops.gemmNewRef ++ `_redArg) (built ++ ["ofFn", "replicate"])
   -- a family of store kernels into a given tensor
   assertIRHas (``Ops.scatterR ++ `_redArg) ["scatterK.built"]
   assertIRLacks (``Ops.scatterR ++ `_redArg) built
