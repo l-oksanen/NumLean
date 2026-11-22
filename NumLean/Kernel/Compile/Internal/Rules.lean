@@ -491,6 +491,16 @@ theorem Lemmas.stVar {v : Var Γ (.arr s)} (k : Nat) (hk : k < s.numel) :
     (Expr.comp (Expr.var v) (.litInt k)).eval c ρ = (Env.get v ρ).getFlat ⟨k, hk⟩ :=
   KernelLang.Lemmas.vcomp_natCast _ k hk
 
+/-- **A component of a small vector at an index computed by the kernel**: `comp` of its value. -/
+theorem Lemmas.stComp1 {n : Nat} {a : Expr S Γ (.arr h(n))} {x : R^⟦n⟧} (ha : a.eval c ρ = x)
+    {e : Expr S Γ .int} {i : Fin n} (he : e.eval c ρ = ((toFin i).val : Int)) :
+    (Expr.comp a e).eval c ρ = x[i] := by
+  show vcomp (a.eval c ρ) (e.eval c ρ) = _
+  rw [ha, he, KernelLang.Lemmas.vcomp_natCast x (toFin i).val (toFin i).isLt]
+  show x.get (unflatten _) = x.get (FinHTuple.ix1 i)
+  rw [← Lemmas.unflatten_flatIndex (FinHTuple.ix1 i)]
+  rfl
+
 /-- **A component of an entry of a captured tensor of small tensors** `x[t]`: the load of the flat storage of `x`
 (a buffer of reals, `Tensor.flat`) at `N * toFin t + k`. -/
 theorem Lemmas.stLoad {Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type} {nI : Nat} {q : Rank}

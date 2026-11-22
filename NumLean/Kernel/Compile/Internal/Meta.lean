@@ -331,6 +331,24 @@ def finLit (N k : Nat) : MetaM Lean.Expr := do
     (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
   return mkApp3 (mkConst ``Fin.mk) (mkNatLit N) (mkNatLit k) pf
 
+/-- The IR `vofFn` of the components of the small tensor `x` (of `N` components, shape `sh` of rank `rk`), and the
+proof that it evaluates to `x` (`Lemmas.vofFn`). -/
+def vecOf (ec : ECtx) (sc : Scope) (comps : Array Emit) (x rk sh : Lean.Expr) (N : Nat) :
+    MetaM (Lean.Expr × Lean.Expr) := do
+  let rs ← comps.mapM (· ec)
+  let Γ := listTy sc.tys
+  let exprTy := mkApp3 (mkConst ``Expr) ec.S Γ tyReal
+  let l ← mkListLit exprTy (rs.map (·.1)).toList
+  let mut all : Lean.Expr := mkConst ``True.intro
+  for (_, pk) in rs.reverse do
+    all ← mkAppM ``And.intro #[pk, all]
+  let allTy ← mkAppOptM ``AllComp #[none, none, none, none, ec.S, Γ, rk, sh, ec.c, sc.ρ, x, mkNatLit 0, l]
+  let numel ← mkAppM ``HTuple.numel #[sh]
+  let hl := hint (← mkEqRefl (mkNatLit N)) (← mkEq (← mkAppM ``List.length #[l]) numel)
+  let pv ← mkAppM ``Lemmas.vofFn #[l, hl, hint all allTy]
+  let fn ← mkAppOptM ``listExpr #[ec.S, Γ, numel, l]
+  return (mkApp5 (mkConst ``Expr.vofFn) ec.S Γ rk sh fn, pv)
+
 /-- `(a, b).1` is `a` and `(a, b).2` is `b`, through nested projections. -/
 partial def reduceProjMk (e : Lean.Expr) : Lean.Expr :=
   let e := e.consumeMData
@@ -756,7 +774,32 @@ partial def compileReal (e : Lean.Expr) : CM Emit := do
           let some b ← natVal? (← mkAppM ``Fin.val #[← mkAppM ``Prod.snd #[idx]]) | pure none
           pure (some (a * dims.getD 1 1 + b))
         else pure none)
-      let some k := k? | unsupported "index of a small tensor (it must be a literal)" e
+      let some k := k? | do
+        -- an index computed by the kernel: `comp` of the value of the vector (`Lemmas.stComp1`)
+        unless dims.length == 1 && ity.isAppOfArity ``Fin 1 do
+          unsupported "index of a small tensor (a computed index needs a vector and a `Fin` index)" e
+        let x := args[5]!
+        let xty ← inferType x
+        let xa := xty.getAppArgs
+        let N := dims.foldl (· * ·) 1
+        let ex ← (do
+          if let .fvar fv := x then
+            if let some j := sc.vars.idxOf? fv then
+              let ev : Emit := fun ec => do
+                let v ← mkVar sc.tys j
+                let ir := mkApp4 (mkConst ``Expr.var) ec.S (listTy sc.tys) (mkApp2 (mkConst ``Ty.arr) xa[3]! xa[4]!) v
+                return (ir, ← rflEval ec sc.ρ ir x)
+              return ev
+          let comps ← compileSmall x
+          let ev : Emit := fun ec => vecOf ec sc comps x xa[3]! xa[4]! N
+          return ev)
+        let ei ← linearize (← compileIdx idx)
+        return fun ec => do
+          let (irx, hx) ← ex ec
+          let (iri, hi) ← ei ec
+          let ir := mkApp6 (mkConst ``Expr.comp) ec.S (listTy sc.tys) xa[3]! xa[4]! irx iri
+          let pf ← mkAppM ``Lemmas.stComp1 #[hx, hi]
+          return (ir, hint pf (← evalEq ec sc.ρ ir e))
       unless k < dims.foldl (· * ·) 1 do unsupported "index of a small tensor (out of bounds)" e
       let xk ← compileSmallComp args[5]! k
       return fun ec => do
@@ -905,23 +948,6 @@ def findFold? (e : Lean.Expr) : CM (Option Lean.Expr) := do
   return e.find? fun s =>
     s.isAppOfArity ``Fin.foldl 4 && !s.hasLooseBVars && s.hasAnyFVar (fun fv => l.contains fv)
 
-/-- The IR `vofFn` of the components of the small tensor `x` (of `N` components, shape `sh` of rank `rk`), and the
-proof that it evaluates to `x` (`Lemmas.vofFn`). -/
-def vecOf (ec : ECtx) (sc : Scope) (comps : Array Emit) (x rk sh : Lean.Expr) (N : Nat) :
-    MetaM (Lean.Expr × Lean.Expr) := do
-  let rs ← comps.mapM (· ec)
-  let Γ := listTy sc.tys
-  let exprTy := mkApp3 (mkConst ``Expr) ec.S Γ tyReal
-  let l ← mkListLit exprTy (rs.map (·.1)).toList
-  let mut all : Lean.Expr := mkConst ``True.intro
-  for (_, pk) in rs.reverse do
-    all ← mkAppM ``And.intro #[pk, all]
-  let allTy ← mkAppOptM ``AllComp #[none, none, none, none, ec.S, Γ, rk, sh, ec.c, sc.ρ, x, mkNatLit 0, l]
-  let numel ← mkAppM ``HTuple.numel #[sh]
-  let hl := hint (← mkEqRefl (mkNatLit N)) (← mkEq (← mkAppM ``List.length #[l]) numel)
-  let pv ← mkAppM ``Lemmas.vofFn #[l, hl, hint all allTy]
-  let fn ← mkAppOptM ``listExpr #[ec.S, Γ, numel, l]
-  return (mkApp5 (mkConst ``Expr.vofFn) ec.S Γ rk sh fn, pv)
 
 /-- The kind of a value of the body: a scalar (`none`), or a small tensor of a literal shape (`some (rk, sh, N)`). -/
 abbrev Kind := Option (Lean.Expr × Lean.Expr × Nat)
@@ -1085,6 +1111,18 @@ partial def compileStmt (e : Lean.Expr) (k : Nat) (kind : Kind) : CM Emit := do
         let ir := mkApp5 (mkConst ``Stmt.letMut) ec.S (listTy sc.tys) σ irv
           (mkApp4 (mkConst ``Stmt.seq) ec.S Γa (loopIR ec σ sc.tys irn irg) irt)
         return (ir, ← mkAppM ``Lemmas.stmtFold #[hv, hn, hg, ← mkLambdaFVars #[sFv] ht])
+    if let some (some (rk, sh, N)) ← kindOf? t then
+      -- a small tensor: one local `real[s]`
+      let comps ← compileSmall v
+      let arrTy := mkApp2 (mkConst ``Ty.arr) rk sh
+      let (es, yFv) ← withLocal n t fun y => do
+        let sc' : Scope := { tys := arrTy :: sc.tys, vars := y.fvarId! :: sc.vars, ρ := ← pushEnv arrTy y sc }
+        return (← withReader (fun (i, _) => (i, sc')) (compileStmt (b.instantiate1 y) (k + 1) kind), y)
+      return fun ec => do
+        let (irv, hv) ← vecOf ec sc comps v rk sh N
+        let (irs, hs) ← es ec
+        let ir := mkApp5 (mkConst ``Stmt.letMut) ec.S (listTy sc.tys) arrTy irv irs
+        return (ir, ← mkAppM ``Lemmas.stmtLet #[hv, ← mkLambdaFVars #[yFv] hs])
     if ← isScalar t then
       let ev ← compileReal v
       let (es, yFv) ← withLocal n t fun y => do

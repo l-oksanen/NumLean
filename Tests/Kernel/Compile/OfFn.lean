@@ -162,6 +162,14 @@ def crossAll {n : Nat} (X Y : Tensor (R^⟦3⟧) (Fin n)) : Tensor (R^⟦3⟧) (
 def gram {n m : Nat} (X : Tensor (R^⟦3⟧) (Fin n × Fin m)) : R^[n, m] :=
   Tensor.ofFnK fun ij => (X[ij]).dot X[(ij.1, ij.2)]
 
+/-- A component of a small vector at an index computed by the kernel (a loop variable): `comp`. -/
+def sqNorm4 {n : Nat} (X : R^[n, 4]) : R^[n] :=
+  Tensor.ofFnK fun i => let v : R^⟦4⟧ := ⊞ k => X[i, k]; sum 4 fun j => v[j] * v[j]
+
+/-- A `let` of a small tensor inside the body of a loop: a local `real[3]` of the loop. -/
+def normsInLoop {n m : Nat} (X : R^[n, m, 3]) : R^[n] :=
+  Tensor.ofFnK fun i => sum m fun j => let v : R^⟦3⟧ := ⊞ k => X[i, j, k]; v.dot v
+
 theorem rodAll_eq {n : Nat} (X R3 : R^[n, 3]) :
     rodAll X R3 = Tensor.ofFn fun i : Fin n => rodrigues (⊞ k => R3[i, k]) (⊞ k => X[i, k]) :=
   Lemmas.ofFnK_eq _ _
