@@ -23,7 +23,6 @@ Elsewhere:
 * `HasDefaultFlatRepr Float64 (Buffer Float64)`: `Scalar/Float64/Storage.lean`;
 * `RealModelOps Float64 (Buffer Float64)`: `Kernel/Host/Model.lean`; its tensor algebra `TensorRingOps (Buffer Float64) Float64` is
   the dispatch between the generic loops and the compiled kernels, `Kernel/Host/Auto.lean`;
-* the C names `MapCNames.cFloat64` of the reference printer `MapExpr.toCExpr`: `Interface/MapExpr/C.lean`;
 * `LawfulRoundingROps Float64` and the headline values `u`, `η`: `Rounding/ScalarInstances.lean`;
 * `IEEEBinary Float64`: `Rounding/Internal/Float64.lean`;
 * the fast literal instances (here) and their run-time code: `Internal/FastLiterals.lean`.

@@ -148,15 +148,15 @@ end Generic
 #guard zipWhole (Float32.toBits ·|>.toUInt64) mkFloat32 g2 l2 ![] hl2
 #guard zipPartial (Float32.toBits ·|>.toUInt64) mkFloat32 g2 l2 ![] hl2
 
-/-- info: instTensorKernelOpsBuffer -/
+/-- info: KernelLang.Host.instTensorKernelOpsF64 -/
 #guard_msgs in
 #synth TensorKernelOps (Buffer Float) Float
 
-/-- info: instTensorKernelOpsBuffer -/
+/-- info: KernelLang.Host.instTensorKernelOpsF32 -/
 #guard_msgs in
 #synth TensorKernelOps (Buffer Float32) Float32
 
-/-- info: instLawfulTensorKernelOpsBuffer -/
+/-- info: KernelLang.Host.instLawfulTensorKernelOpsF64 -/
 #guard_msgs in
 #synth LawfulTensorKernelOps (Buffer Float) Float
 

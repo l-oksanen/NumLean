@@ -88,7 +88,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
       - `Interface/Host/Internal/Complex64/`: tier 3, 1 file
   - `Interface/MapExpr/`: Map expressions: the tree of an element-wise map
     - `Interface/MapExpr/Basic.lean`: `MapExpr`: the tree of an element-wise map of real scalars
-    - `Interface/MapExpr/C.lean`: Printing kernel expressions as C expressions
     - `Interface/MapExpr/Compile.lean`: The `compile_map` tactic
     - `Interface/MapExpr/Complex.lean`: Complex map expressions
     - `Interface/MapExpr/Internal/`: tier 3, 5 files
@@ -146,6 +145,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/Code.lean`: The code that runs for the float scalars: every `@[csimp]` swap of the host
     - `Kernel/Host/Codes.lean`: The tables of compiled code of the host
     - `Kernel/Host/Compiled.lean`: Launches of a kernel compiled to C
+    - `Kernel/Host/ComplexMap.lean`: Complex element-wise maps by the compiled kernel of their tree
     - `Kernel/Host/Copy.lean`: `TensorType` of the host: `copySlice` by the compiled launch
     - `Kernel/Host/CopyAuto.lean`: `TensorType` of the host
     - `Kernel/Host/Direct.lean`: Launches on the operands themselves: the kernels of the vector operations
@@ -159,6 +159,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/Lib.lean`: The kernels of the library, compiled on the host, and the tables of their code
     - `Kernel/Host/Map.lean`: Element-wise maps by the compiled kernel of their tree
     - `Kernel/Host/MapCode.lean`: The compiled code of `Tensor.map` and `Tensor.zipWith` at `Float32` and `Float64`
+    - `Kernel/Host/MapMax.lean`: The compiled fold of the maximum of `maxEntry` and `minEntry` at `Float32` and `Float64`
     - `Kernel/Host/Model.lean`: The scalar models of the float scalars
     - `Kernel/Host/Ops.lean`: Operations of `Ops/` with compiled launches
     - `Kernel/Host/RealAction.lean`: The real action on `Complex64` tensors by compiled kernels
@@ -206,6 +207,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/IR/WP.lean`: Hoare triples about statements, for Lean's `vcgen`
     - `Kernel/IR/Internal/`: tier 3, 7 files
   - `Kernel/Lib/`: Lib: kernels and the functions to call from kernels
+    - `Kernel/Lib/ComplexMap.lean`: The kernel of a complex element-wise map (`ComplexMapExpr.cmapN`)
     - `Kernel/Lib/Gather.lean`: Gathering the entries of a layout
     - `Kernel/Lib/Gemm.lean`: The matrix product: the specification side
     - `Kernel/Lib/GerRows.lean`: The rank-one update of a matrix, one work item per row or per column
@@ -213,6 +215,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/LinAlg.lean`: LinAlg: linear algebra to call from kernels
     - `Kernel/Lib/Map.lean`: The kernel of an element-wise map (`MapExpr.toKernel`)
     - `Kernel/Lib/MapLayout.lean`: The kernel of an element-wise map through layouts of any rank (`MapExpr.mapN`)
+    - `Kernel/Lib/MapReduce.lean`: The kernels of the reductions of an element-wise map (`MapExpr.gmapN`, `MapExpr.maxN`)
     - `Kernel/Lib/Prim.lean`: Primitives: the fused multiply-add and the hyperbolic tangent
     - `Kernel/Lib/Reduce.lean`: Reductions: the sum as a fixed tree, and lane programs
     - `Kernel/Lib/ScatterRed.lean`: The ordered scatter-add of one destination per work item
@@ -224,7 +227,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
       - `Kernel/Lib/Gemm/RegB.lean`: The register-blocked matrix product of a batch, with `alpha` in the kernel
       - `Kernel/Lib/Gemm/TileC.lean`: The matrix product on the host: a tile of the product per work item
       - `Kernel/Lib/Gemm/Tiled.lean`: The matrix product as a work-group program
-    - `Kernel/Lib/Internal/`: tier 3, 18 files
+    - `Kernel/Lib/Internal/`: tier 3, 20 files
       - `Kernel/Lib/Internal/Gemm/`: The matrix product, the specification side: the proofs
       - `Kernel/Lib/Internal/Reduce/`: Reductions: the proofs of the halving tree and of the lane programs
       - `Kernel/Lib/Internal/Update/`: The updates in place: what they store, independence, and that they may store into what they read
@@ -252,16 +255,18 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/OfFn/Internal/`: tier 3, 4 files
   - `Kernel/Ops/`: Ops: the operations of NumLean's tensor classes, written with kernels
     - `Kernel/Ops/Axpy.lean`: Updates through two of NumLean's layouts of any rank: `tensorAxpy`, `tensorAxpySelf`
+    - `Kernel/Ops/ComplexMap.lean`: Element-wise maps of complex tensors by the kernel of their tree
     - `Kernel/Ops/Copy.lean`: `copySlice` through NumLean's layouts as one launch
     - `Kernel/Ops/Gemm.lean`: `tensorGemmNew` and `tensorGemm` through NumLean's layouts of any rank
     - `Kernel/Ops/Gemv.lean`: `tensorGemvNew` and `tensorGemv` through NumLean's layouts of any rank
     - `Kernel/Ops/Ger.lean`: `tensorGer` through NumLean's layouts of any rank
     - `Kernel/Ops/Map.lean`: Element-wise maps of tensors by the kernel of their tree
+    - `Kernel/Ops/MapReduce.lean`: The reductions of an element-wise map by the kernels of their tree
     - `Kernel/Ops/Reduce.lean`: `tensorSum` and `tensorDot` through NumLean's layouts of any rank
     - `Kernel/Ops/Scatter.lean`: Scattering a row-major tensor into a destination given by a NumLean layout
     - `Kernel/Ops/ScatterAdd.lean`: The ordered scatter-add through NumLean's layouts as one launch
     - `Kernel/Ops/Update.lean`: `tensorScal`, `tensorMul` and the updates from a row-major operand through NumLean's layouts of any rank
-    - `Kernel/Ops/Internal/`: tier 3, 12 files
+    - `Kernel/Ops/Internal/`: tier 3, 14 files
       - `Kernel/Ops/Internal/ScatterAdd/`: The ordered scatter-add through NumLean's layouts as one launch: the proofs
     - `Kernel/Ops/ScatterAdd/`: The ordered scatter-add through NumLean's layouts as one launch
       - `Kernel/Ops/ScatterAdd/Plan.lean`: The ordered scatter-add through layouts: which entries add into which destination

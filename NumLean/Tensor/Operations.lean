@@ -249,25 +249,27 @@ variable {R K Ks I : Type} {nI : Nat} [ROps R] [RCOps R K] [ArrayType Ks K]
   [HasDefaultFlatRepr K Ks] [IndexType I nI] [ComplexTensorKernelOps Ks K]
 
 /-- `f` applied to every entry of `x`. The kernel `k`, its parameters and the proof `hk` are filled
-by `compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller. Use it instead
-of `Tensor.ofFn fun i => f x[i]`. The storage of `x` is updated in place when `x` is not shared. -/
+by `compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller, and the compiled code `c` by
+`map_code` (at `Complex32`, `Complex64` inside a declaration the kernel of the tree is compiled there:
+`Kernel/Host/MapCode.lean`). Use it instead of `Tensor.ofFn fun i => f x[i]`. The storage of `x` is updated in
+place when `x` is not shared. -/
 @[inline] def cmap (f : K → K) (x : Tensor K I) {nrparam ncparam : Nat}
     {k : ComplexMapExpr R K 1 nrparam ncparam} {rparams : Fin nrparam → R}
     {cparams : Fin ncparam → K}
-    (hk : IsComplexMap₁ k rparams cparams f := by compile_map) : Tensor K I :=
-  (ComplexTensorKernelOps.tensorMap (Ks := Ks) f k rparams cparams hk
+    (hk : IsComplexMap₁ k rparams cparams f := by compile_map) (c : CMapCode₁ Ks k := by map_code) : Tensor K I :=
+  (ComplexTensorKernelOps.tensorMapCode (Ks := Ks) c f rparams cparams hk
     (x.reindex (J := Fin nI) rfl) (Layout.id h(nI)) (Layout.Lemmas.injective_id h(nI))).reindex
     (I := Fin nI) (J := I) rfl
 
 /-- `f x[i] y[i]` for every entry `i`. The kernel `k`, its parameters and the proof `hk` are filled
-by `compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller. Use it instead
-of `Tensor.ofFn fun i => f x[i] y[i]`. The result is written into the storage of `x` (in place when
-`x` is not shared). -/
+by `compile_map`, which needs `NumLean.Interface.MapExpr` imported by the caller, and the compiled code `c` by
+`map_code` (as for `cmap`). Use it instead of `Tensor.ofFn fun i => f x[i] y[i]`. The result is written into the
+storage of `x` (in place when `x` is not shared). -/
 @[inline] def czipWith (f : K → K → K) (x y : Tensor K I) {nrparam ncparam : Nat}
     {k : ComplexMapExpr R K 2 nrparam ncparam} {rparams : Fin nrparam → R}
     {cparams : Fin ncparam → K}
-    (hk : IsComplexMap₂ k rparams cparams f := by compile_map) : Tensor K I :=
-  (ComplexTensorKernelOps.tensorZip (Ks := Ks) f k rparams cparams hk
+    (hk : IsComplexMap₂ k rparams cparams f := by compile_map) (c : CMapCode₂ Ks k := by map_code) : Tensor K I :=
+  (ComplexTensorKernelOps.tensorZipCode (Ks := Ks) c f rparams cparams hk
     (x.reindex (J := Fin nI) rfl) (Layout.id h(nI)) (Layout.Lemmas.injective_id h(nI))
     (y.reindex (J := Fin nI) rfl) (Layout.id h(nI))).reindex (I := Fin nI) (J := I) rfl
 

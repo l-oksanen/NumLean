@@ -1,0 +1,174 @@
+module
+
+public import NumLean
+
+/-!
+# `Tensor.cmap`, `Tensor.czipWith` with compiled code, and the compiled folds of `maxEntry`, `minEntry`
+
+**Complex maps.** The functions below are written as a user writes them, in a module that is not part of the
+library: at `Complex64` and `Complex32` the default argument `map_code` compiles the kernel of the tree of each lambda
+on pairs of reals at the call site (`d.map_<i>`, `Kernel/Host/MapCode.lean`), and the call runs it from the floor of
+the tuning key `map` (`zip`) of the tables `c64`, `c32` on. Checked **bit for bit against the Lean function**
+(`Tensor.ofFn` of the same lambda; two `NaN`s count as equal) at sizes below and above the floor, for every
+constructor of the two-sorted tree: complex `var`, `param`, `lit`, `+ - * /`, unary `-`, `star`, `make`; real `param`,
+`lit`, `+ - * /`, `-`, `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `min`, `max`, `re`, `im`, `cabs` (the scaled hypot
+of `Complex64.abs`, on data with zeros, infinities and `NaN`s: every branch); and for zips.
+
+**`maxEntry`, `minEntry`** at `Float64` and `Float32`: the instance of the host (`Kernel/Host/MapMax.lean`) runs the
+compiled fold of the library from the floor of the key `mapMax` on; checked bit for bit against the left fold of
+`ROps.max` (`Fin.foldl`), with `NaN`s (by their bits: the last one wins), `±0` ties and infinities.
+
+The compiled calls run in the compiled program (`run`, called from the `main` of `Tests.lean`); under the
+interpreter of this module the calls below the floor run (NumLean's loops).
+-/
+
+namespace NumLean.Tests.ComplexMapCompile
+
+open NumLean NumLean.Tensor
+
+/-- Data with zeros, signed zeros, infinities and `NaN`s among ordinary values. -/
+def val64 (i : Nat) : Float :=
+  match i % 23 with
+  | 0 => 0.0
+  | 1 => -0.0
+  | 2 => 1.0 / 0.0
+  | 3 => -1.0 / 0.0
+  | 4 => 0.0 / 0.0
+  | 5 => 1e300
+  | 6 => 1e-310
+  | _ => (Float.ofNat ((i * 7919 + 13) % 601) - 300.0) * 0.01
+
+/-- Complex data. -/
+def data64 (n seed : Nat) : Complex64^[n] :=
+  Tensor.ofFn fun i => ⟨val64 (i.val + seed), val64 (3 * i.val + seed + 7)⟩
+
+/-- The same at `Complex32`. -/
+def data32 (n seed : Nat) : Complex32^[n] :=
+  Tensor.ofFn fun i => ⟨(val64 (i.val + seed)).toFloat32, (val64 (3 * i.val + seed + 7)).toFloat32⟩
+
+/-- Equal bits, or both `NaN`, part by part. -/
+def same64 {n : Nat} (a b : Complex64^[n]) : Bool :=
+  (List.finRange n).all fun i =>
+    (a[i].re.toBits == b[i].re.toBits || (a[i].re.isNaN && b[i].re.isNaN)) &&
+    (a[i].im.toBits == b[i].im.toBits || (a[i].im.isNaN && b[i].im.isNaN))
+
+/-- Equal bits, or both `NaN`, part by part. -/
+def same32 {n : Nat} (a b : Complex32^[n]) : Bool :=
+  (List.finRange n).all fun i =>
+    (a[i].re.toBits == b[i].re.toBits || (a[i].re.isNaN && b[i].re.isNaN)) &&
+    (a[i].im.toBits == b[i].im.toBits || (a[i].im.isNaN && b[i].im.isNaN))
+
+/-! ### `Complex64` -/
+
+/-- The complex constructors: a captured complex `c` and real `s`, a literal, `+ - * /`, `-`, `star`. -/
+def cops {n : Nat} (c : Complex64) (s : Float) (x : Complex64^[n]) : Complex64^[n] :=
+  x.cmap fun z => (c * z - star z) / (z + (1.5 : Complex64)) + -(RCOps.make s 0 * z)
+
+/-- The same as a function of the index. -/
+def copsRef {n : Nat} (c : Complex64) (s : Float) (x : Complex64^[n]) : Complex64^[n] :=
+  Tensor.ofFn fun i => let z := x[i]
+    (c * z - star z) / (z + (1.5 : Complex64)) + -(RCOps.make s 0 * z)
+
+/-- The real constructors under `make`, and the modulus. -/
+def rops {n : Nat} (s : Float) (x : Complex64^[n]) : Complex64^[n] :=
+  x.cmap fun z => RCOps.make
+    (ROps.max (ROps.min (RCOps.re z * s + 2.0) (ROps.sin (RCOps.im z) - ROps.cos (RCOps.re z) / 2.0))
+      (-(ROps.abs (RCOps.im z)) + ROps.sqrt (ROps.abs (RCOps.re z)) * ROps.exp (RCOps.im z / 4.0)))
+    (RCOps.cabs z - ROps.log (RCOps.cabs z + 1.0))
+
+/-- The same as a function of the index. -/
+def ropsRef {n : Nat} (s : Float) (x : Complex64^[n]) : Complex64^[n] :=
+  Tensor.ofFn fun i => let z := x[i]
+    RCOps.make
+      (ROps.max (ROps.min (RCOps.re z * s + 2.0) (ROps.sin (RCOps.im z) - ROps.cos (RCOps.re z) / 2.0))
+        (-(ROps.abs (RCOps.im z)) + ROps.sqrt (ROps.abs (RCOps.re z)) * ROps.exp (RCOps.im z / 4.0)))
+      (RCOps.cabs z - ROps.log (RCOps.cabs z + 1.0))
+
+/-- A zip with a captured complex scalar. -/
+def czip {n : Nat} (c : Complex64) (x y : Complex64^[n]) : Complex64^[n] :=
+  x.czipWith (fun u v => u * star v + c * (u - v) / v) y
+
+/-- The same as a function of the index. -/
+def czipRef {n : Nat} (c : Complex64) (x y : Complex64^[n]) : Complex64^[n] :=
+  Tensor.ofFn fun i => x[i] * star y[i] + c * (x[i] - y[i]) / y[i]
+
+/-! ### `Complex32` -/
+
+/-- The modulus and a quotient at `Complex32`. -/
+def ops32 {n : Nat} (c : Complex32) (x : Complex32^[n]) : Complex32^[n] :=
+  x.cmap fun z => RCOps.make (RCOps.cabs z) (RCOps.im z) / (c * z + 1)
+
+/-- The same as a function of the index. -/
+def ops32Ref {n : Nat} (c : Complex32) (x : Complex32^[n]) : Complex32^[n] :=
+  Tensor.ofFn fun i => RCOps.make (RCOps.cabs x[i]) (RCOps.im x[i]) / (c * x[i] + 1)
+
+/-- A zip at `Complex32`. -/
+def czip32 {n : Nat} (x y : Complex32^[n]) : Complex32^[n] := x.czipWith (fun u v => u * v - star u) y
+
+/-- The same as a function of the index. -/
+def czip32Ref {n : Nat} (x y : Complex32^[n]) : Complex32^[n] := Tensor.ofFn fun i => x[i] * y[i] - star x[i]
+
+/-! ### `maxEntry`, `minEntry` -/
+
+/-- A real entry: `NaN`s of distinct payloads, signed zeros and infinities among ordinary values. -/
+def realVal (j : Nat) : Float :=
+  match j % 97 with
+  | 0 => Float.ofBits 0x7ff8000000000001
+  | 50 => Float.ofBits 0xfff8000000000123
+  | 1 => -0.0
+  | 2 => 0.0
+  | 3 => 1.0 / 0.0
+  | _ => val64 j
+
+/-- Real data. -/
+def real64 (n seed : Nat) : Float^[n + 1] := Tensor.ofFn fun i => realVal (i.val + seed)
+
+/-- The left fold of the maximum, by the raw bits. -/
+def foldMax64 {n : Nat} (x : Float^[n + 1]) : Float := Fin.foldl n (fun a i => ROps.max a x[i.succ]) x[0]
+
+/-- The left fold of the minimum (as `minEntry`: the maximum of the negated entries, negated). -/
+def foldMin64 {n : Nat} (x : Float^[n + 1]) : Float := -(Fin.foldl n (fun a i => ROps.max a (-x[i.succ])) (-x[0]))
+
+/-- The `Float32` data. -/
+def real32 (n seed : Nat) : Float32^[n + 1] := Tensor.ofFn fun i => (realVal (i.val + seed)).toFloat32
+
+/-- The left fold of the maximum at `Float32`. -/
+def foldMax32 {n : Nat} (x : Float32^[n + 1]) : Float32 := Fin.foldl n (fun a i => ROps.max a x[i.succ]) x[0]
+
+/-! ### The checks -/
+
+/-- The kernels were compiled at the call sites. -/
+def compiled : Bool :=
+  (cops.map_1.host64 1).isSome && (rops.map_1.host64 1).isSome && (czip.map_1.host64 1).isSome &&
+    (ops32.map_1.host32 1).isSome && (czip32.map_1.host32 1).isSome
+
+/-- The checks of the complex maps at one size. -/
+def checkAt (n : Nat) : Bool :=
+  let x := data64 n 1
+  let y := data64 n 5
+  let c : Complex64 := ⟨0.75, -1.25⟩
+  same64 (cops c 0.5 x) (copsRef c 0.5 x) && same64 (rops 1.5 x) (ropsRef 1.5 x) &&
+    same64 (czip c x y) (czipRef c x y) &&
+    same32 (ops32 ⟨0.75, -1.25⟩ (data32 n 1)) (ops32Ref ⟨0.75, -1.25⟩ (data32 n 1)) &&
+    same32 (czip32 (data32 n 1) (data32 n 5)) (czip32Ref (data32 n 1) (data32 n 5))
+
+/-- The checks of the folds of the maximum at one size, by the bits. -/
+def checkMaxAt (n : Nat) : Bool :=
+  [0, 3, 51].all fun seed =>
+    let x := real64 n seed
+    (x.maxEntry).toBits == (foldMax64 x).toBits && (x.minEntry).toBits == (foldMin64 x).toBits &&
+      (real32 n seed).maxEntry.toBits == (foldMax32 (real32 n seed)).toBits
+
+-- below the floors, under the interpreter
+#guard [0, 1, 3, 100, 4095].all checkAt
+#guard [0, 1, 30, 200].all checkMaxAt
+
+/-- The checks in the compiled program, below and above the floors. -/
+public def run : IO Unit := do
+  unless compiled do throw (IO.userError "ComplexMapCompile: a kernel was not compiled at its call site")
+  unless [0, 1, 3, 100, 4095, 4096, 5000, 100003].all checkAt do
+    throw (IO.userError "ComplexMapCompile: a compiled complex map differs from the Lean function")
+  unless [0, 1, 30, 511, 512, 1000, 100003].all checkMaxAt do
+    throw (IO.userError "ComplexMapCompile: a compiled fold of the maximum differs from the left fold")
+
+end NumLean.Tests.ComplexMapCompile

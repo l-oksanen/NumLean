@@ -20,15 +20,16 @@ leaves `k`, `params` and `hk` to the `compile_map` tactic.
   `MapExpr`, no closure, no boxed float in the loop (`Tests/IR/TensorKernelIR.lean`).
 * A **device** instance (NumLeanOpenCL) runs `k` as a kernel of NumLean's kernel language through its
   `KernelOps` (`KernelLang.Ops.map`, `Ops.zip`, whose results are exactly `Vector.tensorMap f`,
-  `Vector.tensorZip f` in the model of the device scalars), and its reductions as kernels of its own.
+  `Vector.tensorZip f` in the model of the device scalars), its maximum as the left fold of the law by one work
+  item (`Ops.mapMaxR`) and its sum as a gather (`Ops.gmap`) and the device's parallel sum.
 * **Compiled code of a tree** (`MapCode₁`, `MapCode₂`, at the end of this file): `Tensor.map` and
   `Tensor.zipWith` also take the code of the tree, found by instance search at the call site (`map_code`); on the
   host at `Float32`, `Float64` it is the kernel of the tree compiled to C at the call site
   (`Kernel/Host/MapCode.lean`), which runs from a size on, exactly `Vector.tensorMap f`.
 
 The laws of `LawfulTensorKernelOps` mention only `f`, never `MapExpr.eval`, so they are the
-specification a user reasons with. A device instance is **not** lawful: its reductions are not the
-left folds of the laws bit for bit.
+specification a user reasons with. A device instance is **not** lawful: its sum is not the left fold of the law
+bit for bit.
 
 The methods take the same layouts as `TensorRingOps`. The map and zip write into the first
 operand through an injective layout (the other entries are unchanged), like `tensorScal` and
@@ -90,8 +91,7 @@ Each law is stated against `f` only (never `MapExpr.eval`), so it fixes what a h
 computes: `tensorMap` and `tensorZip` are `Vector.tensorMap`/`Vector.tensorZip`, `tensorMapMax` is
 the left fold of `ROps.max` over `f` of the entries in layout order, starting at the first entry
 (as `Tensor.maxEntry`), and `tensorMapSum` is `Vector.tensorSum` of the mapped vector, so the sum
-needs no new floating-point law. A device instance is not lawful: its `exp`, `sin`, … are not
-those of the host.
+needs no new floating-point law. A device instance is not lawful: its sum adds in another order.
 The specification is `NumLean/Interface/Spec/TensorKernel.lean`. The instances are listed in `NumLean/Interface/Host.lean`.
 -/
 @[hierarchy_graph algebra_lawful]

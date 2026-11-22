@@ -68,8 +68,10 @@ NumLean's loops and the compiled operations:
 **On a device.** A backend gives `KernelOps (CL K)`: NumLeanOpenCL prints `Kernel.toOpenCL` once per kernel and
 launches it (`NumLeanOpenCL/Kernel/Run.lean`). Its instances of `TensorRingOps` are NumLean's
 `tensorRingOpsOfKernels` (real) and `Cx.tensorRingOpsLanes` (complex) over that instance, with NumLean's
-rounding theorems; its scatter-add is `Ops.scatterAddRed`. Its element-wise maps (`TensorKernelOps`) are not yet
-kernels of the language: they print the `MapExpr` with `MapExpr.toCExpr` into its own `kmap.cl` (below).
+rounding theorems; its scatter-add is `Ops.scatterAddRed`. Its element-wise maps and map-reductions
+(`TensorKernelOps`, `ComplexTensorKernelOps`) are kernels of the language (`Lib/MapLayout.lean`, `Lib/ComplexMap.lean`,
+`Lib/MapReduce.lean`, below); NumLean has no C printer of trees any more (`MapExpr.toCExpr` was removed: the
+hand-written reference kernels of NumLeanOpenCL print the trees with a printer of their own).
 
 ## Decisions that stand
 
@@ -87,15 +89,32 @@ kernels of the language: they print the `MapExpr` with `MapExpr.toCExpr` into it
 
 * **The device backlog**: the speed of the generated kernels against the hand-written ones and cuBLAS, per
   operation and size, and what NumLean must change for it: NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`.
-* **The device reductions of the maps.** NumLeanOpenCL's `tensorMap`, `tensorZip` are kernels of the language
-  (`Ops.map`, `Ops.zip` through layouts of any rank, `Lib/MapLayout.lean`); `tensorMapMax`/`tensorMapSum` still
-  print the tree into the hand-written trees of `kmap.cl`: a kernel of the language for them needs the max tree as
-  a theorem (equal to the left fold) and a sum whose order meets the admissibility of the device instance. Then
-  `MapExpr.toCExpr` (`Interface/MapExpr/C.lean`) can go. Complex trees (`ComplexMapExpr`) have no kernel at all
-  (the complex maps, `cmap`, still print the tree on the device and run NumLean's loops on the host).
-* **The host's map-reductions** run NumLean's loops. Measured against the same left fold compiled as one work item
-  (`Tensor.ofFnK`, `Benchmarks/Kernel/Host/MapBench.lean`): `mapSum` equal (the sequential sum is the bound),
-  `mapMax` 6 to 7 times faster compiled (NumLean's loop of `ROps.max` costs 2 ns per entry, the C 0.3 ns), same bits.
+* **Done: complex maps and map-reductions as kernels (branch `cmaps`, 2026-11-23).**
+  * `Lib/ComplexMap.lean`: the two-sorted tree on pairs `real[2]` (`ComplexMapExpr.evalP`), its body in
+    continuation-passing style (one local per node), `ComplexMapExpr.cmapN` (in place through layouts) and
+    `RealMapExpr.rgmapN` (a real tree of complex entries into a fresh output); `ComplexPairMapArith` (negation,
+    division `z * w⁻¹`, `cabs` = the scaled hypot of `Complex64.abs`, operation by operation) with instances at
+    `Complex64`, `Complex32` and the device scalars. The tests of `cabs` are two primitives of the library,
+    `LibOp.isNaN` (`x != x`), `LibOp.isInf` (`x - x != x - x && x == x`); `1 / 0` is `Float.inf` by `decide`.
+    `Ops.cmap`, `Ops.czip`: exactly `Vector.tensorMap f`, `Vector.tensorZip f` (`Ops/ComplexMapLemmas.lean`).
+  * `Lib/MapReduce.lean`: `gmapN` (gather), `maxN` (the left fold of `ROps.max` by one work item), `maxSegN` (the
+    fold of a segment per work item). `Ops.mapMaxR` is exactly the fold of the law of `tensorMapMax`;
+    `Ops.mapMaxSeg`, `mapMaxSeg2` (one or two levels of segments) are that fold **when `ROps.max` is associative**,
+    which NumLeanOpenCL proves for its device scalars from Lean's model of the floats (`Spec/MaxFloat32.lean`).
+  * Host: `Tensor.cmap`, `czipWith` take `CMapCode₁`, `CMapCode₂ := by map_code` (compiled at the call site at
+    `Complex32`, `Complex64`, floor `4096`); `maxEntry`, `minEntry` at `Float32`, `Float64` run the compiled folds
+    of the library from `512` entries (`Host/MapMax.lean`: the instances `instTensorKernelOpsF64`, `…F32` recognise
+    the trees `var 0`, `neg (var 0)` at run time), same bits, 7–9 times faster at `10^5`–`10^6`.
+  * The kernel tables of a tree are lazy (`LazyCached`): where the tree reaches a launch as a value (a method of
+    an instance) only the kernel of the rank of the call is built.
+* **Open: the host's complex map-reductions** (`cmapMax`, `cmapSum`) run NumLean's loops; a compiled `cmapMax` of
+  `cabs` would gain about what the compiled map of `cabs` gains (2.8 times at `10^6`), the call site compile of a
+  reduction (a `map_code` for the reductions) is not built: only `maxEntry`, `minEntry` have compiled code on the host.
+* **Open: the device's fused map-sum.** NumLeanOpenCL's `mapSum` gathers the tree into a fresh tensor and sums it
+  with the device's sum (2 to 22 times the hand-written fused tree at `10^6`–`10^7`); a lane reduction with the tree
+  at its loads (a variant of `Lib/Reduce/Lanes.lean`) would avoid the gather. The device's fold of the maximum by
+  segments is about 3 times the hand-written tree (each work item walks consecutive entries, the loads of a group
+  are not coalesced).
 * **NumLeanAD on a device**: its device test (`Tests/NumLeanADKernelDevice.lean`, not a default target) still
   imports the former `NumLeanKernelOpenCL`; it is not ported to NumLeanOpenCL's `KernelOps`.
 * **`Ty.width` and `Ty.outWidth`** (`IR/Basic.lean`, `IR/ElemKernel.lean`) are two widths of an element type;

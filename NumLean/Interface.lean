@@ -32,7 +32,7 @@ The classes that the storage of tensors implements.
 * `TensorAlgebra.lean`: `TensorRingOps`, the tensor algebra operations (dot, gemv, gemm, …).
 * `TensorKernel.lean`, `ComplexTensorKernel.lean`: the kernel maps, which take the tree of the map.
 * `MapExpr.lean`, `MapExpr/`: that tree (`MapExpr`, `ComplexMapExpr`, `RealMapExpr`), found from a lambda by the
-  tactic `compile_map`, and its C printer `MapExpr.toCExpr` (NumLeanOpenCL's element-wise kernels).
+  tactic `compile_map`; their kernels are in `Kernel/Lib/` (`MapLayout.lean`, `MapReduce.lean`, `ComplexMap.lean`).
 * `TensorScatter.lean`: `TensorScatterAddOps`, the ordered scatter-add.
 
 The entry lemmas are in `ArrayTypeLemmas.lean` and `TensorAlgebraLemmas.lean`. `Spec/` has the `Vector`

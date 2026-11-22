@@ -8,7 +8,9 @@ public import NumLean.Kernel.Host.MapLemmas
 public meta import NumLean.Kernel.Host.MapLemmas
 public import NumLean.Kernel.Host.Registry
 public import NumLean.Kernel.Host.Tuning
+public import NumLean.Kernel.Host.ComplexMapLemmas
 public import NumLean.Interface.Host.BufferTensorKernel
+public import NumLean.Interface.Host.TensorKernel
 
 /-!
 # The compiled code of `Tensor.map` and `Tensor.zipWith` at `Float32` and `Float64`
@@ -72,6 +74,40 @@ otherwise. -/
       mapRunFn₂ t h.family (Tuning.current.f32.floor .zip) f params hk xs xmap hx ys ymap,
     fun f params hk _ _ _ _ xs xmap hx ys ymap => Lemmas.toVector_mapRunFn₂ t _ _ f params hk xs xmap hx ys ymap⟩⟩
 
+
+/-- **The run of the complex map of a tree at `Complex64`**: the compiled members that the registry holds (the
+kernel of the tree on pairs of `Float64`), NumLean's loop otherwise. -/
+@[inline] instance instCMapCode₁Complex64 {nrparam ncparam : Nat} (t : ComplexMapExpr Float64 Complex64 1 nrparam ncparam)
+    [h : HasFamilyCode (ComplexMapExpr.cmapFam t) Float64] : CMapCode₁ (Buffer Complex64) t :=
+  ⟨some ⟨fun f rparams cparams hk _ _ _ xs xmap hx =>
+      cmapRunFn₁ t h.family (Tuning.current.c64.floor .map) f rparams cparams hk xs xmap hx,
+    fun f rparams cparams hk _ _ _ xs xmap hx =>
+      Lemmas.toVector_cmapRunFn₁ t _ _ f rparams cparams hk xs xmap hx⟩⟩
+
+/-- **The run of the complex map of a tree at `Complex32`**. -/
+@[inline] instance instCMapCode₁Complex32 {nrparam ncparam : Nat} (t : ComplexMapExpr Float32 Complex32 1 nrparam ncparam)
+    [h : HasFamilyCode (ComplexMapExpr.cmapFam t) Float32] : CMapCode₁ (Buffer Complex32) t :=
+  ⟨some ⟨fun f rparams cparams hk _ _ _ xs xmap hx =>
+      cmapRunFn₁ t h.family (Tuning.current.c32.floor .map) f rparams cparams hk xs xmap hx,
+    fun f rparams cparams hk _ _ _ xs xmap hx =>
+      Lemmas.toVector_cmapRunFn₁ t _ _ f rparams cparams hk xs xmap hx⟩⟩
+
+/-- **The run of the complex zip of a tree at `Complex64`**. -/
+@[inline] instance instCMapCode₂Complex64 {nrparam ncparam : Nat} (t : ComplexMapExpr Float64 Complex64 2 nrparam ncparam)
+    [h : HasFamilyCode (ComplexMapExpr.cmapFam t) Float64] : CMapCode₂ (Buffer Complex64) t :=
+  ⟨some ⟨fun f rparams cparams hk _ _ _ _ xs xmap hx ys ymap =>
+      czipRunFn₂ t h.family (Tuning.current.c64.floor .zip) f rparams cparams hk xs xmap hx ys ymap,
+    fun f rparams cparams hk _ _ _ _ xs xmap hx ys ymap =>
+      Lemmas.toVector_czipRunFn₂ t _ _ f rparams cparams hk xs xmap hx ys ymap⟩⟩
+
+/-- **The run of the complex zip of a tree at `Complex32`**. -/
+@[inline] instance instCMapCode₂Complex32 {nrparam ncparam : Nat} (t : ComplexMapExpr Float32 Complex32 2 nrparam ncparam)
+    [h : HasFamilyCode (ComplexMapExpr.cmapFam t) Float32] : CMapCode₂ (Buffer Complex32) t :=
+  ⟨some ⟨fun f rparams cparams hk _ _ _ _ xs xmap hx ys ymap =>
+      czipRunFn₂ t h.family (Tuning.current.c32.floor .zip) f rparams cparams hk xs xmap hx ys ymap,
+    fun f rparams cparams hk _ _ _ _ xs xmap hx ys ymap =>
+      Lemmas.toVector_czipRunFn₂ t _ _ f rparams cparams hk xs xmap hx ys ymap⟩⟩
+
 end NumLean.KernelLang.Host
 
 namespace NumLean.KernelLang.Host.MapCode
@@ -83,12 +119,17 @@ open Lean Meta Elab Lean.Elab.Tactic
 left to the default rule (`throwUnsupportedSyntax`). -/
 meta def compileAt (goal : MVarId) : TacticM Unit := do
   let ty ← instantiateMVars (← goal.getType)
-  unless ty.isAppOfArity ``MapCode₁ 7 || ty.isAppOfArity ``MapCode₂ 7 do throwUnsupportedSyntax
-  let args := ty.getAppArgs
-  let K ← whnfR args[1]!
-  let some tag := (if K.isConstOf ``Float then some "64" else if K.isConstOf ``Float32 then some "32" else none)
+  -- the real trees (`MapCode₁ Ks k`: the scalar `K` is the second argument, the tree the seventh) and the complex
+  -- trees (`CMapCode₁ Ks k`: the real scalar `R` is the third argument, the tree the tenth)
+  let (Rarg, k, fam) ←
+    if ty.isAppOfArity ``MapCode₁ 7 || ty.isAppOfArity ``MapCode₂ 7 then
+      pure (ty.getAppArgs[1]!, ty.getAppArgs[6]!, ``MapExpr.mapFam)
+    else if ty.isAppOfArity ``CMapCode₁ 10 || ty.isAppOfArity ``CMapCode₂ 10 then
+      pure (ty.getAppArgs[2]!, ty.getAppArgs[9]!, ``ComplexMapExpr.cmapFam)
+    else throwUnsupportedSyntax
+  let R ← whnfR Rarg
+  let some tag := (if R.isConstOf ``Float then some "64" else if R.isConstOf ``Float32 then some "32" else none)
     | throwUnsupportedSyntax
-  let k := args[6]!
   if k.hasMVar || k.hasFVar then throwUnsupportedSyntax
   let some decl ← Term.getDeclName? | throwUnsupportedSyntax
   let decl := privateToUserName decl
@@ -96,10 +137,10 @@ meta def compileAt (goal : MVarId) : TacticM Unit := do
   let mut i := 1
   while env.contains (decl ++ Name.mkSimple s!"map_{i}") do i := i + 1
   let name := decl ++ Name.mkSimple s!"map_{i}"
-  let fam ← mkAppM ``MapExpr.mapFam #[k]
-  let famTy ← inferType fam
+  let famE ← mkAppM fam #[k]
+  let famTy ← inferType famE
   withExporting do
-    addAndCompile (Declaration.defnDecl (mkDefinitionValEx name [] famTy fam (.abbrev) .safe [name]))
+    addAndCompile (Declaration.defnDecl (mkDefinitionValEx name [] famTy famE (.abbrev) .safe [name]))
     setReducibleAttribute name
     withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 0 }) do
       Host.Attr.addKernelExtern name { members := some 1, first := 1, only := some tag }

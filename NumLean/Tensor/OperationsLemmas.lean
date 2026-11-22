@@ -306,17 +306,17 @@ variable {k : ComplexMapExpr R K 1 nrparam ncparam}
 
 @[simp]
 theorem getElem_cmap (x : Tensor K I)
-    (hk : IsComplexMap₁ k rparams cparams f) (i : I) :
-    (x.cmap f hk)[i] = f x[i] := by
+    (hk : IsComplexMap₁ k rparams cparams f) (c : CMapCode₁ Ks k) (i : I) :
+    (x.cmap f hk c)[i] = f x[i] := by
   unfold cmap
   rw [getElem_reindex_of_fin, Tensor.Lemmas.getElem_fin_eq_getElem_nat,
-    ComplexTensorKernelOps.getElem_tensorMap_id]
+    ComplexTensorKernelOps.getElem_tensorMapCode_id]
   rfl
 
 /-- `cmap` is `Tensor.ofFn` of the function applied to the entries. -/
 theorem cmap_eq_ofFn (x : Tensor K I)
-    (hk : IsComplexMap₁ k rparams cparams f) :
-    x.cmap f hk = Tensor.ofFn fun i => f x[i] :=
+    (hk : IsComplexMap₁ k rparams cparams f) (c : CMapCode₁ Ks k) :
+    x.cmap f hk c = Tensor.ofFn fun i => f x[i] :=
   Tensor.Lemmas.ext fun i => by simp
 
 end Unary
@@ -327,16 +327,16 @@ variable {k : ComplexMapExpr R K 2 nrparam ncparam}
   {rparams : Fin nrparam → R} {cparams : Fin ncparam → K} (f : K → K → K)
 
 @[simp]
-theorem getElem_czipWith (x y : Tensor K I) (hk : IsComplexMap₂ k rparams cparams f) (i : I) :
-    (x.czipWith f y hk)[i] = f x[i] y[i] := by
+theorem getElem_czipWith (x y : Tensor K I) (hk : IsComplexMap₂ k rparams cparams f) (c : CMapCode₂ Ks k)
+    (i : I) : (x.czipWith f y hk c)[i] = f x[i] y[i] := by
   unfold czipWith
   rw [getElem_reindex_of_fin, Tensor.Lemmas.getElem_fin_eq_getElem_nat,
-    ComplexTensorKernelOps.getElem_tensorZip_id]
+    ComplexTensorKernelOps.getElem_tensorZipCode_id]
   rfl
 
 /-- `czipWith` is `Tensor.ofFn` of the function applied to the entries. -/
-theorem czipWith_eq_ofFn (x y : Tensor K I) (hk : IsComplexMap₂ k rparams cparams f) :
-    x.czipWith f y hk = Tensor.ofFn fun i => f x[i] y[i] :=
+theorem czipWith_eq_ofFn (x y : Tensor K I) (hk : IsComplexMap₂ k rparams cparams f) (c : CMapCode₂ Ks k) :
+    x.czipWith f y hk c = Tensor.ofFn fun i => f x[i] y[i] :=
   Tensor.Lemmas.ext fun i => by simp
 
 end Binary

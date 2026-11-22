@@ -85,7 +85,7 @@ of `MapExpr.mapN k` over the normalised axes of the layout. -/
     (AnyBuf.ofTensor xs, ()) g .here
     (MapExpr.Lemmas.mapN_independent k _ _ params _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
     (MapExpr.Lemmas.mapN_inPlace k _ _ params _ _ n)
-    (K := MapExpr.mapFamCached k g.dims.length) (Cached.Lemmas.get_table _ _ _)
+    (K := MapExpr.mapFamCached k g.dims.length) (LazyCached.Lemmas.get_table _ _ _)
 
 /-- **`xs[xmap t] := k(xs[xmap t], ys[ymap t])` through two layouts of any rank**, the other entries of `xs`
 unchanged: one launch in place of `MapExpr.mapN k` over the normalised axes of the two layouts. -/
@@ -99,7 +99,7 @@ unchanged: one launch in place of `MapExpr.mapN k` over the normalised axes of t
     (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) g .here
     (MapExpr.Lemmas.mapN_independent k _ _ params _ _ n (Lemmas.zip_posX_inj xmap ymap hx))
     (MapExpr.Lemmas.mapN_inPlace k _ _ params _ _ n)
-    (K := MapExpr.mapFamCached k g.dims.length) (Cached.Lemmas.get_table _ _ _)
+    (K := MapExpr.mapFamCached k g.dims.length) (LazyCached.Lemmas.get_table _ _ _)
 
 /-- **`xs[g] := k(xs[g])` for every entry**, one launch in place of the kernel of the tree `k`. -/
 def mapK {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n]) : R^[n] :=

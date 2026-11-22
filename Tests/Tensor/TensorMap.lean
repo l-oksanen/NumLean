@@ -87,8 +87,7 @@ example (x : Float64^[5]) :
     maxFloat64 x = Fin.foldl 4 (fun m i => ROps.max m x[i.succ]) x[0] :=
   Tensor.Lemmas.mapMax_eq_foldl _ _ _
 
-example (x : Float64^[5]) : maxFloat64 x = x.maxEntry :=
-  Tensor.Lemmas.mapMax_eq_foldl _ _ _
+example (x : Float64^[5]) : maxFloat64 x = x.maxEntry := rfl
 
 example (m : Float64) (x : Float64^[5]) :
     sumExpFloat64 m x = Fin.foldl 5 (fun s i => s + ROps.exp (x[i] - m)) 0 :=

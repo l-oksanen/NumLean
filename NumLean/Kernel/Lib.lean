@@ -1,5 +1,7 @@
 module
 
+public import NumLean.Kernel.Lib.ComplexMap
+public import NumLean.Kernel.Lib.ComplexMapLemmas
 public import NumLean.Kernel.Lib.Gather
 public import NumLean.Kernel.Lib.GatherLemmas
 public import NumLean.Kernel.Lib.Gemm
@@ -18,6 +20,7 @@ public import NumLean.Kernel.Lib.GerRows
 public import NumLean.Kernel.Lib.GerRowsLemmas
 public import NumLean.Kernel.Lib.IVec
 public import NumLean.Kernel.Lib.IVecLemmas
+public import NumLean.Kernel.Lib.Internal.ComplexMap
 public import NumLean.Kernel.Lib.Internal.Gather
 public import NumLean.Kernel.Lib.Internal.Gemm
 public import NumLean.Kernel.Lib.Internal.Gemm.Entry
@@ -27,6 +30,7 @@ public import NumLean.Kernel.Lib.Internal.Gemm.Tiled
 public import NumLean.Kernel.Lib.Internal.GerRows
 public import NumLean.Kernel.Lib.Internal.Map
 public import NumLean.Kernel.Lib.Internal.MapLayout
+public import NumLean.Kernel.Lib.Internal.MapReduce
 public import NumLean.Kernel.Lib.Internal.Reduce
 public import NumLean.Kernel.Lib.Internal.Reduce.Chunk
 public import NumLean.Kernel.Lib.Internal.Reduce.Lanes
@@ -37,9 +41,11 @@ public import NumLean.Kernel.Lib.Internal.Update
 public import NumLean.Kernel.Lib.Internal.Update.Layout
 public import NumLean.Kernel.Lib.LinAlg
 public import NumLean.Kernel.Lib.Map
-public import NumLean.Kernel.Lib.MapLemmas
 public import NumLean.Kernel.Lib.MapLayout
 public import NumLean.Kernel.Lib.MapLayoutLemmas
+public import NumLean.Kernel.Lib.MapLemmas
+public import NumLean.Kernel.Lib.MapReduce
+public import NumLean.Kernel.Lib.MapReduceLemmas
 public import NumLean.Kernel.Lib.Prim
 public import NumLean.Kernel.Lib.PrimLemmas
 public import NumLean.Kernel.Lib.Reduce

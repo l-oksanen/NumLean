@@ -3,7 +3,6 @@ module
 public import NumLean.Kernel.IR.Axes
 public import NumLean.Kernel.Lib.Map
 public import NumLean.Kernel.Run.StoreKernel
-public import NumLean.Kernel.Run.Cached
 
 /-!
 # The kernel of an element-wise map through layouts of any rank (`MapExpr.mapN`)
@@ -30,10 +29,36 @@ x₀[pos₀] := k(x₀[pos₀], x₁[pos₁], …)
 
 The work items are read along the axes of the launch (`Expr.gaxis`): nothing is divided. The theorems (what a work
 item stores, independence, in place) are in `Lib/MapLayoutLemmas.lean`, proved in `Lib/Internal/MapLayout.lean`.
-There are no theorems here.
+Proof obligation kept here: `LazyCached.Lemmas.get_table` (what the launches of the families of `Ops/` take).
 -/
 
 @[expose] public section
+
+namespace NumLean.KernelLang
+
+universe u
+
+/-- **The first `n` values of a family, each computed when it is first read**: a family of the kernels of a tree
+is built at a call site, where the tree is a closed term (then the table is computed once, at the initialisation of
+the module) or a value of the call (a method of an instance that receives the tree): then only the kernel of the
+rank that the launch reads is built. -/
+def LazyCached.table {α : Type u} (n : Nat) (f : Nat → α) : Array (Thunk α) :=
+  Array.ofFn (n := n) fun k => Thunk.mk fun _ => f k.val
+
+/-- **`f r` from a lazy table of the first values of `f`**: the entry `r` of `t`, and `f r` past its end. -/
+@[inline] def LazyCached.get {α : Type u} (t : Array (Thunk α)) (f : Nat → α) (r : Nat) : α :=
+  if h : r < t.size then t[r].get else f r
+
+/-- Proof obligation of the launches of a family: the entry of the lazy table of `f` is the value of `f`. -/
+theorem LazyCached.Lemmas.get_table {α : Type u} (n : Nat) (f : Nat → α) (r : Nat) :
+    LazyCached.get (LazyCached.table n f) f r = f r := by
+  unfold LazyCached.get LazyCached.table
+  split
+  · simp only [Array.getElem_ofFn]
+    rfl
+  · rfl
+
+end NumLean.KernelLang
 
 namespace NumLean.MapExpr
 
@@ -103,11 +128,11 @@ def layoutParams {R : Type} {Rt : {r : NumLean.Tensor.Rank} → NumLean.Tensor.S
 compiled code holds for a tree (`Host.HasFamilyCode`). -/
 def mapFam (k : MapExpr K (nvar + 1) nparam) (r : Nat) : Kernel := (k.mapN r).toKernel
 
-/-- The kernels `mapFam k 0, …, mapFam k 4`, built once (a closed term where `k` is a constant). -/
-def mapFamTable (k : MapExpr K (nvar + 1) nparam) : Array Kernel := Cached.table 5 k.mapFam
+/-- The kernels `mapFam k 0, …, mapFam k 4`, each built when it is first read (once where `k` is a closed term). -/
+def mapFamTable (k : MapExpr K (nvar + 1) nparam) : Array (Thunk Kernel) := LazyCached.table 5 k.mapFam
 
 /-- `mapFam k r` from its table: the kernel object a launch hands the backend (`Ops.map`, `Ops.zip`). -/
 @[inline] def mapFamCached (k : MapExpr K (nvar + 1) nparam) (r : Nat) : Kernel :=
-  Cached.get k.mapFamTable k.mapFam r
+  LazyCached.get k.mapFamTable k.mapFam r
 
 end NumLean.MapExpr

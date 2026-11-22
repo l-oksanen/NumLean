@@ -299,6 +299,10 @@ inductive LibOp : List Ty → Ty → Type where
   | fma : LibOp [.real, .real, .real] .real
   /-- `ROps.tanh x`. -/
   | tanh : LibOp [.real] .real
+  /-- `ROps.isNaN x`: `x != x` (IEEE comparisons; no header needed). -/
+  | isNaN : LibOp [.real] .bool
+  /-- `ROps.isInf x`: `x - x` is `NaN` and `x` is not (an infinity minus itself is `NaN`). -/
+  | isInf : LibOp [.real] .bool
   /-- A binary operation of unsigned integers. -/
   | ubin (op : UBin) (b : Bool) : LibOp [.uint b, .uint b] (.uint b)
   /-- A comparison of unsigned integers. -/
@@ -335,6 +339,8 @@ def LibOp.spec : {args : List Ty} → {ret : Ty} → LibOp args ret → {R : Typ
     {Rt : {r : Rank} → Shape r → Type} → [SmallTensorOps R Rt] → Env R args → ret.denote R
   | _, _, .fma, _, _, _, _, xs => ROps.fma xs.1 xs.2.1 xs.2.2.1
   | _, _, .tanh, _, _, _, _, xs => ROps.tanh xs.1
+  | _, _, .isNaN, _, _, _, _, xs => ROps.isNaN xs.1
+  | _, _, .isInf, _, _, _, _, xs => ROps.isInf xs.1
   | _, _, .ubin op false, _, _, _, _, xs => op.eval32 xs.1 xs.2.1
   | _, _, .ubin op true, _, _, _, _, xs => op.eval64 xs.1 xs.2.1
   | _, _, .ucmp op false, _, _, _, _, xs => op.eval32 xs.1 xs.2.1
@@ -362,6 +368,8 @@ templates use the type names `T`, `I`, `U`, `uint`, `ulong`, which every dialect
 def LibOp.tag : {args : List Ty} → {ret : Ty} → LibOp args ret → String
   | _, _, .fma => "fma"
   | _, _, .tanh => "tanh"
+  | _, _, .isNaN => "(({0}) != ({0}))"
+  | _, _, .isInf => "((({0}) - ({0})) != (({0}) - ({0})) && ({0}) == ({0}))"
   | _, _, .ubin op b => op.tag b
   | _, _, .ucmp op _ => op.tag
   | _, _, .u32 => "((uint)({0}))"

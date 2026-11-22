@@ -18,6 +18,8 @@ public import NumLean.Kernel.Host.Complex.Ring
 public import NumLean.Kernel.Host.Complex.RingLemmas
 public import NumLean.Kernel.Host.Complex.ScatterAdd
 public import NumLean.Kernel.Host.Complex.ScatterAddLemmas
+public import NumLean.Kernel.Host.ComplexMap
+public import NumLean.Kernel.Host.ComplexMapLemmas
 public import NumLean.Kernel.Host.Copy
 public import NumLean.Kernel.Host.CopyAuto
 public import NumLean.Kernel.Host.CopyAutoLemmas
@@ -56,10 +58,10 @@ public import NumLean.Kernel.Host.Lib.ReduceChunk
 public import NumLean.Kernel.Host.Lib.ScatterRed
 public import NumLean.Kernel.Host.Lib.Update
 public import NumLean.Kernel.Host.Map
-public import NumLean.Kernel.Host.MapLemmas
 public import NumLean.Kernel.Host.MapCode
-public import NumLean.Kernel.Host.Registry
-public import NumLean.Kernel.Host.RegistryLemmas
+public import NumLean.Kernel.Host.MapLemmas
+public import NumLean.Kernel.Host.MapMax
+public import NumLean.Kernel.Host.MapMaxLemmas
 public import NumLean.Kernel.Host.Model
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.OpsLemmas
@@ -67,6 +69,8 @@ public import NumLean.Kernel.Host.RealAction
 public import NumLean.Kernel.Host.RealActionLemmas
 public import NumLean.Kernel.Host.ReduceFast
 public import NumLean.Kernel.Host.ReduceFastLemmas
+public import NumLean.Kernel.Host.Registry
+public import NumLean.Kernel.Host.RegistryLemmas
 public import NumLean.Kernel.Host.Ring
 public import NumLean.Kernel.Host.RingLemmas
 public import NumLean.Kernel.Host.ScatterAdd

@@ -2,6 +2,8 @@ module
 
 public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Ops.AxpyLemmas
+public import NumLean.Kernel.Ops.ComplexMap
+public import NumLean.Kernel.Ops.ComplexMapLemmas
 public import NumLean.Kernel.Ops.Copy
 public import NumLean.Kernel.Ops.CopyLemmas
 public import NumLean.Kernel.Ops.Gemm
@@ -11,12 +13,14 @@ public import NumLean.Kernel.Ops.GemvLemmas
 public import NumLean.Kernel.Ops.Ger
 public import NumLean.Kernel.Ops.GerLemmas
 public import NumLean.Kernel.Ops.Internal.Axpy
+public import NumLean.Kernel.Ops.Internal.ComplexMap
 public import NumLean.Kernel.Ops.Internal.Copy
 public import NumLean.Kernel.Ops.Internal.Gemm
 public import NumLean.Kernel.Ops.Internal.Gemv
 public import NumLean.Kernel.Ops.Internal.Ger
 public import NumLean.Kernel.Ops.Internal.Map
 public import NumLean.Kernel.Ops.Internal.MapLayout
+public import NumLean.Kernel.Ops.Internal.MapReduce
 public import NumLean.Kernel.Ops.Internal.Reduce
 public import NumLean.Kernel.Ops.Internal.Scatter
 public import NumLean.Kernel.Ops.Internal.ScatterAdd
@@ -24,6 +28,8 @@ public import NumLean.Kernel.Ops.Internal.ScatterAdd.Plan
 public import NumLean.Kernel.Ops.Internal.Update
 public import NumLean.Kernel.Ops.Map
 public import NumLean.Kernel.Ops.MapLemmas
+public import NumLean.Kernel.Ops.MapReduce
+public import NumLean.Kernel.Ops.MapReduceLemmas
 public import NumLean.Kernel.Ops.Reduce
 public import NumLean.Kernel.Ops.ReduceLemmas
 public import NumLean.Kernel.Ops.Scatter

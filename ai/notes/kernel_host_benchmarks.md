@@ -1395,3 +1395,31 @@ per entry.
 So the fresh output of `gemmNew` at `n = 64` (4096 entries, `Host.Compiled.zeroT`) costs about 0.15 us instead of
 0.8 to 1.2 us. The per-element launches (`ElemKernel.runFlatHost`, the entries of the matrix product without room
 for a tile, the gathers, `runHost`) run on memory that is not initialised (`Host.Code.runNew`).
+
+## Complex maps and the folds of the maximum (branch `cmaps`, 2026-11-23)
+
+Ryzen 9 9950X3D, one thread (`taskset -c 5`), best of 3. Every row bit for bit equal to NumLean's loop.
+
+**`Tensor.cmap`, `czipWith` with the code compiled at the call site** (`Benchmarks/Kernel/Host/ComplexMapBench.lean`,
+floor `0` for the measurement): time per call, compiled / NumLean's loop.
+
+| map | 16 | 256 | 4096 | 10^5 | 10^6 |
+|---|---|---|---|---|---|
+| `a z + z` (c64) | 390 ns / 12 ns | 500 ns / 141 ns | 1.91 / 2.11 µs | 38 / 54 µs | 413 / 541 µs |
+| `(z z - z̄) / (z + z z)` (c64) | 331 ns / 26 ns | 670 / 414 ns | 5.85 / 6.55 µs | 136 / 160 µs | 1.39 / 1.64 ms |
+| `make (cabs z) (exp (im z))` (c64) | 350 / 118 ns | 1.11 / 1.61 µs | 13.2 / 26.1 µs | 323 / 687 µs | 3.65 / 10.24 ms |
+| zip `u v + u` (c64) | 454 / 12 ns | 593 / 187 ns | 2.05 / 2.18 µs | 46 / 58 µs | 508 / 588 µs |
+| `a z + z` (c32) | 398 / 16 ns | 499 / 202 ns | 1.95 / 3.08 µs | 38 / 75 µs | 398 / 774 µs |
+
+A compiled call costs about `0.35` µs; the floors of the keys `map`, `zip` of the tables `c32`, `c64` are `4096`.
+
+**`maxEntry`, `minEntry`** (`Benchmarks/Kernel/Host/MapBench.lean`): NumLean's loop of `ROps.max` against the
+compiled fold of the library (`Kernel/Host/MapMax.lean`), `Float64`:
+
+| n | 64 | 256 | 1000 | 10^5 | 10^6 |
+|---|---|---|---|---|---|
+| `maxEntry` loop / compiled | 110 / 438 ns | 492 / 483 ns | 1.98 / 0.70 µs | 199 / 23 µs | 2.01 ms / 230 µs |
+| `minEntry` loop / compiled | 111 / 461 ns | 493 / 518 ns | 1.98 / 0.74 µs | 199 / 29 µs | 2.01 ms / 279 µs |
+
+The floor of the key `mapMax` is `512`. `Float32` is the same. `mapSum` stays NumLean's loop: the compiled fold of
+one work item is not faster (the sequential sum is the bound).

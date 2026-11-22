@@ -68,25 +68,28 @@ besides their work. `realScal` and `realAxpy` are read by the table `c64` only: 
 from which the real action on `Complex64` tensors (`Complex64.realScal`, `realAxpy`) runs its compiled kernel
 (`Host/RealAction.lean`; equal to NumLean's loop, so speed only). `map` and `zip`: the number of entries from which
 an element-wise map (zip) of `Tensor.map` (`zipWith`) with compiled code runs it (`Host.mapRun₁`, `Host.mapRun₂`,
-`Host/Map.lean`; the floor only; equal to NumLean's loop, so speed only). -/
+`Host/Map.lean`; the floor only; equal to NumLean's loop, so speed only); for the complex tables the same for
+`Tensor.cmap`, `czipWith` (`Host.cmapRunFn₁`, `Host/ComplexMap.lean`). `mapMax`: the number of entries from which
+`tensorMapMax` of a tree of the library (`maxEntry`, `minEntry`) runs its compiled fold (`Host/MapMax.lean`; equal
+to NumLean's loop). -/
 inductive Op where
   | sum | axpy | axpySelf | scal | dot | mul | gemv | ger | gemm | gemvNew | gemmNew | scatterAdd | copySlice
-  | gemmCols | gemvRows | realScal | realAxpy | map | zip
+  | gemmCols | gemvRows | realScal | realAxpy | map | zip | mapMax
   deriving Repr, DecidableEq, Inhabited
 
 /-- The position of a method in a table. -/
 @[inline] def Op.idx : Op → Nat
   | .sum => 0 | .axpy => 1 | .axpySelf => 2 | .scal => 3 | .dot => 4 | .mul => 5 | .gemv => 6 | .ger => 7
   | .gemm => 8 | .gemvNew => 9 | .gemmNew => 10 | .scatterAdd => 11 | .copySlice => 12 | .gemmCols => 13
-  | .gemvRows => 14 | .realScal => 15 | .realAxpy => 16 | .map => 17 | .zip => 18
+  | .gemvRows => 14 | .realScal => 15 | .realAxpy => 16 | .map => 17 | .zip => 18 | .mapMax => 19
 
 /-- The number of methods. -/
-def Op.count : Nat := 19
+def Op.count : Nat := 20
 
 /-- Every method, in the order of `Op.idx`. -/
 def Op.all : List Op :=
   [.sum, .axpy, .axpySelf, .scal, .dot, .mul, .gemv, .ger, .gemm, .gemvNew, .gemmNew, .scatterAdd, .copySlice,
-    .gemmCols, .gemvRows, .realScal, .realAxpy, .map, .zip]
+    .gemmCols, .gemvRows, .realScal, .realAxpy, .map, .zip, .mapMax]
 
 /-- The name of a method in a tuning file: the name of the method of `TensorRingOps` (or `TensorScatterAddOps`)
 without `tensor`; `copySlice` for the method of `TensorType`; `realScal`, `realAxpy` for the real action. -/
@@ -94,7 +97,7 @@ def Op.name : Op → String
   | .sum => "sum" | .axpy => "axpy" | .axpySelf => "axpySelf" | .scal => "scal" | .dot => "dot" | .mul => "mul"
   | .gemv => "gemv" | .ger => "ger" | .gemm => "gemm" | .gemvNew => "gemvNew" | .gemmNew => "gemmNew"
   | .scatterAdd => "scatterAdd" | .copySlice => "copySlice" | .gemmCols => "gemmCols" | .gemvRows => "gemvRows"
-  | .realScal => "realScal" | .realAxpy => "realAxpy" | .map => "map" | .zip => "zip"
+  | .realScal => "realScal" | .realAxpy => "realAxpy" | .map => "map" | .zip => "zip" | .mapMax => "mapMax"
 
 /-- The method of a name. -/
 def Op.ofName? (s : String) : Option Op := Op.all.find? (·.name == s)
@@ -245,6 +248,7 @@ def Table.ofThresholds (one strided many : Op → Nat) : Table :=
     | .scatterAdd => [.from (one .scatterAdd), #[], #[], #[]]
     | .copySlice => [.from (one .copySlice), #[], #[], #[]]
     | .map => [.from (one .map), #[], #[], #[]]
+    | .mapMax => [.from (one .mapMax), #[], #[], #[]]
     | .zip => [.from (one .zip), #[], #[], #[]]
     | .gemmCols | .gemvRows | .realScal | .realAxpy => [#[], #[], #[], #[]]
   Table.ofEntries (Op.all.toArray.flatMap fun op => (per op).toArray)
@@ -256,7 +260,7 @@ crossover table and how it was read). Measured at `Float32` and at `Float64`, wi
 def thresholdsOne : Op → Nat
   | .sum => 320 | .axpy => 128 | .axpySelf => 128 | .scal => 160 | .dot => 384 | .mul => 256 | .gemv => 10000
   | .ger => 256 | .gemm => 6000 | .gemvNew => 5000 | .gemmNew => 1000 | .scatterAdd => 256 | .copySlice => 512
-  | .map => 4096 | .zip => 4096
+  | .map => 4096 | .zip => 4096 | .mapMax => 512
   | _ => 0
 
 /-- **The thresholds of the real scalars for the updates through a strided layout of one axis** (`tensorAxpy`,
@@ -303,12 +307,15 @@ def Table.ofCutoffs (cs : List (Op × Nat)) : Table :=
 * `sum`, `axpySelf`, `ger`: the compiled kernels were not faster at any size (`sum` is the same serial fold;
   `axpySelf` gathers its source; `ger` computes the outer product into a buffer of its own first): not listed,
   they always run the loops;
-* `gemmCols`, `gemvRows`: `0`, no condition besides the size.
+* `gemmCols`, `gemvRows`: `0`, no condition besides the size;
+* `map`, `zip` (`Tensor.cmap`, `czipWith` with the code of the call site): from `4096` entries (a launch costs about
+  `0.35` µs; at `10^6` entries the compiled kernel is `1.1`–`1.3` times NumLean's loop for products and quotients,
+  `2.8` times for `cabs`, `Benchmarks/Kernel/Host/ComplexMapBench.lean`).
 
 `Complex64` has the same (`ai/notes/kernel_host_benchmarks.md`, the section on the complex scalars). -/
 def complexCutoffs32 : List (Op × Nat) :=
   [(.dot, 512), (.axpy, 512), (.scal, 512), (.mul, 512), (.gemv, 2048), (.gemm, 2048), (.gemvNew, 2048),
-    (.gemmNew, 1024), (.gemmCols, 0), (.gemvRows, 0)]
+    (.gemmNew, 1024), (.gemmCols, 0), (.gemvRows, 0), (.map, 4096), (.zip, 4096)]
 
 /-- The cutoffs of `Complex64` on the host: those of `Complex32` (see `Host.Tuning.complexCutoffs32`), and the
 real action (`Complex64.realScal`, `realAxpy`, `Host/RealAction.lean`): its compiled kernels were measured faster

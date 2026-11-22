@@ -1,6 +1,5 @@
 module
 
-public import NumLean.Interface.MapExpr.C
 public import NumLean.Interface.MapExpr.Compile
 public meta import NumLean.Interface.MapExpr.Compile
 public import NumLean.Interface.MapExpr.Complex
@@ -19,12 +18,13 @@ public import NumLean.Interface.MapExpr.Internal.Register
 /-!
 # Map expressions: the tree of an element-wise map
 
-Bundles `MapExpr` (`Interface/MapExpr/Basic.lean`), its C printer (`Interface/MapExpr/C.lean`) and the
+Bundles `MapExpr` (`Interface/MapExpr/Basic.lean`) and the
 `compile_map` tactic (`Interface/MapExpr/Compile.lean`, `Interface/MapExpr/Internal/Register.lean`), and the
 two-sorted complex kernel expression `ComplexMapExpr`/`RealMapExpr` (`Interface/MapExpr/Complex.lean`) with its
 `compile_map` rules (`Interface/MapExpr/Internal/Compile/ComplexRules.lean`). The tree is the argument of the
 classes `TensorKernelOps` and `ComplexTensorKernelOps` of `Interface/`, so it sits below them in the import order;
-its kernel in the kernel language is `MapExpr.elemKernel` (`Kernel/Lib/Map.lean`).
+its kernels in the kernel language are `MapExpr.mapN` (`Kernel/Lib/MapLayout.lean`), `MapExpr.maxN`, `gmapN`
+(`Kernel/Lib/MapReduce.lean`) and `ComplexMapExpr.cmapN`, `RealMapExpr.rgmapN` (`Kernel/Lib/ComplexMap.lean`).
 
 The `public meta import`s of `Interface/MapExpr/Compile.lean` and of
 `Interface/MapExpr/Internal/Compile/{Tactic,Rules,ComplexRules}.lean` are what let `compile_map` run in the

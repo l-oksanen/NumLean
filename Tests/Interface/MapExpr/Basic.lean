@@ -4,7 +4,6 @@ public import NumLean
 public meta import NumLean.Scalar.Model
 public meta import NumLean.Interface.MapExpr.Basic
 public meta import NumLean.Interface.MapExpr.BasicLemmas
-public meta import NumLean.Interface.MapExpr.C
 public meta import NumLean.Scalar.Float32
 
 @[expose] public section
@@ -12,6 +11,76 @@ public meta import NumLean.Scalar.Float32
 namespace NumLean.Tests.MapExpr
 
 open NumLean
+
+/-! A printer of trees as C expressions, to read the trees that `compile_map` finds (the library has no C printer
+of trees: the kernels of the trees are printed by `Kernel/Codegen/`). -/
+
+structure TestCNames (K : Type) where
+  /-- Print a literal constant. -/
+  lit : K → String
+  /-- The C function for `ROps.abs`. -/
+  abs : String
+  /-- The C function for `ROps.sqrt`. -/
+  sqrt : String
+  /-- The C function for `ROps.exp`. -/
+  exp : String
+  /-- The C function for `ROps.log`. -/
+  log : String
+  /-- The C function for `ROps.sin`. -/
+  sin : String
+  /-- The C function for `ROps.cos`. -/
+  cos : String
+  /-- The C function for `ROps.min`. -/
+  min : String
+  /-- The C function for `ROps.max`. -/
+  max : String
+
+/-- The tree `k` as a fully parenthesised C expression: input element `i` is `v{i}`, parameter `i`
+is `p{i}`, and literals and function names come from `names`. -/
+def toCExpr {K : Type} {nvar nparam : Nat} (k : MapExpr K nvar nparam)
+    (names : TestCNames K) : String :=
+  match k with
+  | .var i => s!"v{i}"
+  | .param i => s!"p{i}"
+  | .lit c => names.lit c
+  | .add a b => s!"({toCExpr a names} + {toCExpr b names})"
+  | .sub a b => s!"({toCExpr a names} - {toCExpr b names})"
+  | .mul a b => s!"({toCExpr a names} * {toCExpr b names})"
+  | .div a b => s!"({toCExpr a names} / {toCExpr b names})"
+  | .neg a => s!"(-{toCExpr a names})"
+  | .abs a => s!"{names.abs}({toCExpr a names})"
+  | .sqrt a => s!"{names.sqrt}({toCExpr a names})"
+  | .exp a => s!"{names.exp}({toCExpr a names})"
+  | .log a => s!"{names.log}({toCExpr a names})"
+  | .sin a => s!"{names.sin}({toCExpr a names})"
+  | .cos a => s!"{names.cos}({toCExpr a names})"
+  | .min a b => s!"{names.min}({toCExpr a names}, {toCExpr b names})"
+  | .max a b => s!"{names.max}({toCExpr a names}, {toCExpr b names})"
+
+/-- The C99 `double` names for `toCExpr`, with exact hexadecimal literals. -/
+def cFloat64 : TestCNames Float64 where
+  lit := Float64.toCHexLiteral
+  abs := "fabs"
+  sqrt := "sqrt"
+  exp := "exp"
+  log := "log"
+  sin := "sin"
+  cos := "cos"
+  min := "fmin"
+  max := "fmax"
+
+/-- The C99 `float` names for `toCExpr`, with exact hexadecimal literals (suffix `f`). -/
+def cFloat32 : TestCNames Float32 where
+  lit := Float32.toCHexLiteral
+  abs := "fabsf"
+  sqrt := "sqrtf"
+  exp := "expf"
+  log := "logf"
+  sin := "sinf"
+  cos := "cosf"
+  min := "fminf"
+  max := "fmaxf"
+
 
 /-- The hand-built tree for `2 * sin v + exp v`. -/
 def sinExpTree : MapExpr Float64 1 0 :=
@@ -53,17 +122,16 @@ example (c : ℝ) :
 
 /-! ### Printed trees -/
 
-#guard sinExpTree.toCExpr MapCNames.cFloat64 == "((0x1p+1 * sin(v0)) + exp(v0))"
+#guard toCExpr sinExpTree cFloat64 == "((0x1p+1 * sin(v0)) + exp(v0))"
 
-#guard (MapExpr.max (.var 0) (.mul (.var 1) (.param 0)) : MapExpr Float32 2 1).toCExpr
-    MapCNames.cFloat32 == "fmaxf(v0, (v1 * p0))"
+#guard toCExpr (MapExpr.max (.var 0) (.mul (.var 1) (.param 0)) : MapExpr Float32 2 1) cFloat32 == "fmaxf(v0, (v1 * p0))"
 
 /-- A tree using every constructor. -/
 def allTree : MapExpr Float64 2 1 :=
   .min (.max (.add (.var 0) (.param 0)) (.sub (.var 1) (.lit 0.5)))
     (.abs (.sqrt (.exp (.log (.sin (.cos (.neg (.div (.mul (.var 0) (.var 1)) (.lit 2)))))))))
 
-#guard allTree.toCExpr MapCNames.cFloat64 ==
+#guard toCExpr allTree cFloat64 ==
   "fmin(fmax((v0 + p0), (v1 - 0x1p-1)), fabs(sqrt(exp(log(sin(cos((-((v0 * v1) / 0x1p+1)))))))))"
 
 /-! ### The `compile_map` ruleset -/
@@ -108,12 +176,10 @@ example : compiledClosed₂ (fun a b : ℝ => ROps.max a (ROps.abs b) * (a - b))
 
 /-! ### The `compile_map` tactic: literals and errors -/
 
-#guard (compiledClosed₁ fun v : Float64 => 2 * ROps.sin v + ROps.exp v).toCExpr
-    MapCNames.cFloat64 == "((0x1p+1 * sin(v0)) + exp(v0))"
+#guard toCExpr (compiledClosed₁ fun v : Float64 => 2 * ROps.sin v + ROps.exp v) cFloat64 == "((0x1p+1 * sin(v0)) + exp(v0))"
 
 -- `OfNat`, decimal, negative and zero literals at `Float32`; `-3` is one literal.
-#guard (compiledClosed₁ fun v : Float32 => 0.5 * v * v - 1.25 * v + (-3) / (v + 2.75) + 0).toCExpr
-    MapCNames.cFloat32 ==
+#guard toCExpr (compiledClosed₁ fun v : Float32 => 0.5 * v * v - 1.25 * v + (-3) / (v + 2.75) + 0) cFloat32 ==
   "(((((0x1p-1f * v0) * v0) - (0x1.4p+0f * v0)) + ((-0x1.8p+1f) / (v0 + 0x1.6p+1f))) + 0x0p+0f)"
 
 example : compiledClosed₁ (fun v : Float64 => -2.5 * v) = .mul (.lit (-2.5)) (.var 0) := rfl
@@ -182,7 +248,7 @@ def scale : Float64 := 3
 /-- `fun v => ROps.exp (v - shift) / scale`: two parameters, in the order `shift, scale`. -/
 def expShiftScale := compiled₁ fun v : Float64 => ROps.exp (v - shift) / scale
 
-#guard expShiftScale.1.toCExpr MapCNames.cFloat64 == "(exp((v0 - p0)) / p1)"
+#guard toCExpr expShiftScale.1 cFloat64 == "(exp((v0 - p0)) / p1)"
 
 example : expShiftScale.2 = ![shift, scale] := rfl
 
@@ -203,7 +269,7 @@ example (m s : ℝ) : (compiled₁ fun v : ℝ => ROps.exp (v - m) / s).2 = ![m,
 /-- A binary function with one parameter. -/
 def maxScaled := compiled₂ fun a b : Float64 => ROps.max a (b * scale)
 
-#guard maxScaled.1.toCExpr MapCNames.cFloat64 == "fmax(v0, (v1 * p0))"
+#guard toCExpr maxScaled.1 cFloat64 == "fmax(v0, (v1 * p0))"
 
 example : maxScaled.2 = ![scale] := rfl
 
@@ -254,7 +320,7 @@ must not fail with `unsupported term vars 0` (`fun`) or `unsupported term t` (`l
 def lamTree : Float64 → MapExpr Float64 1 1 × (Fin 1 → Float64) :=
   fun c => compiled₁ fun v : Float64 => v / c
 
-#guard (lamTree 2).1.toCExpr MapCNames.cFloat64 == "(v0 / p0)"
+#guard toCExpr (lamTree 2).1 cFloat64 == "(v0 / p0)"
 
 example (c : Float64) : lamTree c = (.div (.var 0) (.param 0), ![c]) := rfl
 
@@ -264,7 +330,7 @@ def letTree (t : Float64) : MapExpr Float64 1 1 × (Fin 1 → Float64) :=
   let s := t + t
   compiled₁ fun v : Float64 => v / s
 
-#guard (letTree 2).1.toCExpr MapCNames.cFloat64 == "(v0 / p0)"
+#guard toCExpr (letTree 2).1 cFloat64 == "(v0 / p0)"
 
 example (t : Float64) : letTree t = (.div (.var 0) (.param 0), ![t + t]) := rfl
 
@@ -273,7 +339,7 @@ def haveTree (t : Float64) : MapExpr Float64 1 1 × (Fin 1 → Float64) :=
   have s := t + t
   compiled₁ fun v : Float64 => ROps.exp (v - s)
 
-#guard (haveTree 2).1.toCExpr MapCNames.cFloat64 == "exp((v0 - p0))"
+#guard toCExpr (haveTree 2).1 cFloat64 == "exp((v0 - p0))"
 
 /-- A direct `IsMap₁` goal under a `fun` binder, with the tree and the parameters inferred. -/
 example : ∀ c : ℝ, ∃ k : MapExpr ℝ 1 1, ∃ params, IsMap₁ k params fun v => c * v + 1 :=

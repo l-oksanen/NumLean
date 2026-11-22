@@ -92,7 +92,7 @@ noncomputable def cmapLamC (c : ℂ) (x : ℂ^[3]) : ℂ^[3] := x.cmap fun z => 
 
 example (c : ℂ) (x : ℂ^[3]) :
     cmapLamC c x = (Tensor.ofFn fun i => x[i] * c : ℂ^[3]) :=
-  Tensor.Lemmas.cmap_eq_ofFn _ _ _
+  Tensor.Lemmas.cmap_eq_ofFn _ _ _ _
 
 /-! ### Bit for bit against `Tensor.ofFn` and `Fin.foldl` at `Complex64` -/
 

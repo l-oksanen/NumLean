@@ -150,6 +150,9 @@ lean_exe hostCopyBench where
 lean_exe hostMapBench where
   root := `Benchmarks.Kernel.Host.MapBench
 
+lean_exe hostComplexMapBench where
+  root := `Benchmarks.Kernel.Host.ComplexMapBench
+
 lean_exe hostFillBench where
   root := `Benchmarks.Kernel.Host.FillBench
 

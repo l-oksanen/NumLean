@@ -76,6 +76,22 @@ open NumLean NumLean.Tensor NumLean.KernelLang NumLean.Benchmarks.Host
       (if j.val = 0 then x[(0 : Fin (n + 1))] * x[(0 : Fin (n + 1))] else 1)
   t[(0 : Fin 1)]
 
+/-- `maxEntry` with the instance of the host (the compiled fold of the library, `Kernel/Host/MapMax.lean`). -/
+@[noinline] def maxE64 {n : Nat} (x : @& Float^[n + 1]) : Float := x.maxEntry
+/-- `maxEntry` with NumLean's loop (the `Buffer` instance). -/
+@[noinline] def maxE64L {n : Nat} (x : @& Float^[n + 1]) : Float :=
+  @Tensor.maxEntry Float (Buffer Float) _ _ _ instTensorKernelOpsBuffer n x
+/-- `minEntry` with the instance of the host. -/
+@[noinline] def minE64 {n : Nat} (x : @& Float^[n + 1]) : Float := x.minEntry
+/-- `minEntry` with NumLean's loop. -/
+@[noinline] def minE64L {n : Nat} (x : @& Float^[n + 1]) : Float :=
+  @Tensor.minEntry Float (Buffer Float) _ _ _ instTensorKernelOpsBuffer n x
+/-- `maxEntry` at `Float32` with the instance of the host. -/
+@[noinline] def maxE32 {n : Nat} (x : @& Float32^[n + 1]) : Float32 := x.maxEntry
+/-- `maxEntry` at `Float32` with NumLean's loop. -/
+@[noinline] def maxE32L {n : Nat} (x : @& Float32^[n + 1]) : Float32 :=
+  @Tensor.maxEntry Float32 (Buffer Float32) _ _ _ instTensorKernelOpsBuffer n x
+
 /-- One row of a reduction: NumLean's loop and the one compiled work item. -/
 def rowRed (op : String) (reps n : Nat) (fl fk : Unit → Float) : IO Unit := do
   let it := itersFor n
@@ -103,13 +119,17 @@ end
 
 def main (args : List String) : IO Unit := do
   let reps := (args.head? >>= String.toNat?).getD 5
-  for n in [1000, 100000, 1000000] do
+  for n in [16, 64, 256, 1000, 100000, 1000000] do
     let n := n + (← IO.rand 0 0)
     let x : Float^[n + 1] := mk id (n + 1) 3
     let y : Float^[n] := mk id n 3
     rowRed "sumExp" reps n (fun _ => sumExp64 0.25 y) (fun _ => sumExp64K 0.25 y)
     rowRed "sumSq" reps n (fun _ => sumSq64 y) (fun _ => sumSq64K y)
     rowRed "max" reps n (fun _ => max64 x) (fun _ => max64K x)
+    rowRed "maxEntry (loop, instance)" reps n (fun _ => maxE64L x) (fun _ => maxE64 x)
+    rowRed "minEntry (loop, instance)" reps n (fun _ => minE64L x) (fun _ => minE64 x)
+    let x32 : Float32^[n + 1] := mk Float.toFloat32 (n + 1) 3
+    rowRed "maxEntry f32 (loop, instance)" reps n (fun _ => (maxE32L x32).toFloat) (fun _ => (maxE32 x32).toFloat)
   for n in [256, 1000, 2000, 4096, 10000, 100000, 1000000, 10000000] do
     let n := n + (← IO.rand 0 0)
     let x64 : Float^[n] := mk id n 3
