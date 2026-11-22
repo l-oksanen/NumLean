@@ -96,3 +96,14 @@ and a tuned schedule per kernel.
   defaults are the measured cutoffs (`Host.Tuning.complexCutoffs32`, tested equal); `numleanTune` measures them.
 * More variants per key on the host (tile sizes of `gemm`, lanes of the reductions) once the kernels exist in
   several schedules.
+
+## Merged into `kernel-port` (2026-11-22, branch `kp-merge-backend`)
+
+* `Host.tensorRingOpsAuto` is `kernel-port`'s `Host.leafSplit` of the dispatch by the table.
+* New keys of the host table: `scatterAdd`, `copySlice` (class `fast`, the floor read by `Table.threshold`;
+  defaults `256`, `512`, the constants moved here from `Host/ScatterAdd.lean`, `Host/CopyAuto.lean`), read by the
+  exact dispatches of `TensorScatterAddOps` (real and complex) and `TensorType.copySlice`; measured by the tuner
+  (`moveOps`). The format version stays `1`: a file without these lines keeps the defaults.
+* Merged with it: `kp-complex-tuning` (`106e361a`, the tables `c32`, `c64` of the complex cutoffs).
+* Still constants: the cutoffs of the real action on `Complex64` (`Host/RealActionCode.lean`, from `kernel-port`).
+* `kernel_port_plan.md` §9, "The merged state", has the rest.

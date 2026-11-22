@@ -707,3 +707,54 @@ reads a location another slot of the same work item stores to: not a `StoreKerne
 general `Kernel` that loads both entries before storing), `copyGather`; complex `TensorType`; a scatter-add of two
 summed axes that do not merge (a second loop in `scatterRedN`); the fixed cost of a launch of `scatterRedN`
 (about 0.5 us: the normalisation and the tuples; a launch on the operands as in `Host/Direct.lean` would cut it).
+
+### The merged state: `kernel-backend` merged into `kernel-port` (2026-11-22, branch `kp-merge-backend`)
+
+`kernel-backend` (from `kernel-port` `525f84d3`; it contains `kernel-compile` and `plan/index-storage-plan`) was
+merged into `kernel-port` by a merge commit, both histories kept; `kernel-port` `8c116e30` (no hand-written C) was
+merged again on top, and `kp-complex-tuning` (`106e361a`, the complex cutoffs from the tables). The branch notes stay the reference for their parts: **`ai/notes/kernel_backend_plan.md`**
+(tuning tables, the generic launch, the `HasCode` decision) and **`ai/notes/kernel_compile_plan.md`**
+(`compile_ofFn`, `Tensor.ofFnK`). What the merged branch is:
+
+* **The dispatch of the host is a tuning table** (`Kernel/Tuning.lean`, `Kernel/Host/Tuning.lean`): `Host.choice32`,
+  `choice64` are `Choice.ofTable Host.Tuning.current.f32/f64`, read once when the program starts
+  (`NUMLEAN_TUNING_HOST`, else `NUMLEAN_TUNING`: `default`, `native`, a path). The default tables make the
+  decisions of the measured thresholds (`Tests/Kernel/Host/Tuning.lean`). `Host.tensorRingOpsAuto` is
+  `Host.leafSplit` (from `kernel-port`) of the dispatch by the table: both kept, `Host.Lemmas.leafSplit_eq` and the
+  rounding laws unchanged.
+* **The data movement is in the table too** (added at the merge): keys `scatterAdd` and `copySlice` (class `fast`;
+  the dispatch reads the floor of the method, `Table.threshold`), defaults the measured `256` and `512`
+  (`Host.scatterAddThreshold32/64`, `Host.copyThreshold32/64`, moved to `Host/Tuning.lean`). They drive
+  `Host.tensorScatterAddOpsAuto32/64`, `Host.Cx.tensorScatterAddOpsAuto32/64` (the complex scalars share the
+  real key: they run the real dispatch on their parts) and `Host.tensorTypeAuto32/64`. Both dispatches are equal
+  to NumLean's loops for every threshold, so a file changes their speed only. The tuner (`lake exe numleanTune
+  [--out DIR] [--print] [host]`, `Tools/Tune/Host.lean`) measures them (`moveOps`: the sums of the rows of an
+  `n/4 x 4` matrix, a transpose); on the Ryzen 9 9950X3D it puts both near 3000 (scatter-add) and 8000–12000
+  (copy) entries, above the defaults.
+* **The complex cutoffs are in the table** (`kp-complex-tuning`): tables `c32`, `c64` of the same file
+  (`Host.Cx.Cutoffs.ofTable`: the floor of every method; the keys `gemmCols`, `gemvRows` for the conditions of the
+  matrix products); defaults `Host.Tuning.complexCutoffs32/64`, the measured cutoffs; the tuner measures them.
+* **Not in the table**: the cutoffs of the real action on `Complex64` (`Host/RealActionCode.lean`: 20 and 16
+  complex elements, from `kernel-port` `8c116e30`), and `Host.mapK`/`zipK` (no dispatch: the instance of
+  `TensorKernelOps` is not replaced). Each is a constant of its file; the same pattern (a key, the constant as
+  default, `Table.threshold`) applies when wanted.
+* **`compile_ofFn` and `Tensor.ofFnK`** (`Kernel/Compile.lean`, `Kernel/OfFn.lean`, `Kernel/Compile/Internal/*`):
+  the body of an `ofFn` is translated to an `ElemKernel` with its proof and, at `Float32`/`Float64`, compiled by
+  `@[kernel_extern]` and launched on its operands. `Benchmarks/OfFnKBench.lean` (`lake exe ofFnKBench`) checks every
+  case bit for bit.
+* **The index storage plan** (`LookupMap`, `Offsets`, `Ragged`, `SparseMatrix` on `IndexArray`) came with it.
+  `Tensor.scatterAdd` is now the scatter-add through a `LookupMap`; the layout form it replaced is
+  `TensorScatterAddOps.tensorScatterAdd` (what it was under a name), which the host tests now call.
+* **The models no longer carry the kernel classes** (`kernel-backend` `445e9bc3`): `RealModelOps`,
+  `ComplexModelOps` do not extend `TensorKernelOps`/`ComplexTensorKernelOps`; code that wants them takes the class
+  as an instance argument of its own.
+* `libNumLeanNative` is gone (`kernel-port`); the executables of `kernel-backend` (`numleanTune`,
+  `indirectBenchmark`, `ofFnKBench`) link nothing extra.
+
+**For the ongoing work.** The GPU driver's `KernelOps` instance is untouched by the merge: `Tensor.ofFnK` launches
+its kernel through `KernelOps R` at a generic scalar, so on a device it is one launch of the `ElemKernel` (the
+compiled C is only for the host scalars). The decided static registry `HasCode` (`kernel_backend_plan.md`, stage
+2) is not built yet; it is how `TensorKernelOps` of the host would find compiled code for the tree of a
+`compile_map` call site ("The remaining interfaces" above). A device backend tunes itself with its own
+`Tuning.Spec` (its table type, `NUMLEAN_TUNING_<BACKEND>`) and its own tuner in `numleanTune`'s list. The removal
+of the models' `TensorKernelOps` means a device model must give its kernel instances separately.
