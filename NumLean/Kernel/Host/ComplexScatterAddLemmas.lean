@@ -10,6 +10,7 @@ Proved in `Host/Internal/ComplexScatterAdd.lean`:
 * `Cx.Lemmas.toVector_scatterAddVia`: **the complex scatter-add by a real scatter-add that is the reference
   (`Vector.tensorScatterAdd`) is the complex reference**, for any complex scalar whose addition adds parts
   (`ComplexPairArith`);
+* `Host.Cx.Lemmas.scatterAddAuto_eq`: the complex dispatch is NumLean's loop;
 * `Host.Cx.Lemmas.tensorScatterAddOpsAuto32_eq`, `…64_eq`: the structures of the host are the instances
   `instTensorScatterAddOpsBufferComplex32`, `…Complex64` (the generic instance, named).
 -/
@@ -39,6 +40,17 @@ theorem Lemmas.toVector_scatterAddVia
 end NumLean.KernelLang.Cx
 
 namespace NumLean.KernelLang.Host.Cx
+
+open NumLean.Tensor
+
+/-- **The complex dispatch of the host is NumLean's loop.** -/
+theorem Lemmas.scatterAddAuto_eq {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type}
+    [SmallTensorOps R Rt] [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks]
+    [PairStorage R K Rs Ks] [ComplexPairArith R K] {q : Rank} {shape : Shape q}
+    (F : Family (fun p => (scatterRedN p).toKernel) R) (thr : Nat) {m n : Nat}
+    (src : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) :
+    scatterAddAuto (Rs := Rs) F thr src srcMap dst dstMap = ArrayType.tensorScatterAdd src srcMap dst dstMap :=
+  Internal.scatterAddAuto_eq F thr src srcMap dst dstMap
 
 /-- The ordered scatter-add of `Complex32` of the host is the instance of `Complex32`. -/
 theorem Lemmas.tensorScatterAddOpsAuto32_eq : tensorScatterAddOpsAuto32 = instTensorScatterAddOpsBufferComplex32 :=

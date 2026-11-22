@@ -80,19 +80,24 @@ stride misses the cache on every entry). -/
 def serves (A : List (Nat × List Int)) (numel : Nat) : Bool :=
   decide (2 ≤ ScatterAdd.count A) && (decide (numel < 2 ^ 21) || redInner A)
 
+/-- The part of `scatterAddAuto` from the threshold on: the normalisation of the axes, the plan and the decision.
+A function of its own, not inlined, so that a call below the threshold computes none of it. -/
+@[specialize] def scatterAddLarge (F : Family (fun p => (scatterRedN p).toKernel) R) {m n : Nat}
+    (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) : R^[m] :=
+  let A := scatterAxes srcMap dstMap
+  if hA : ScatterAdd.ok A = true then
+    if serves A shape.numel then Ops.scatterRedWith F src srcMap dst dstMap A hA
+    else ArrayType.tensorScatterAdd src srcMap dst dstMap
+  else ArrayType.tensorScatterAdd src srcMap dst dstMap
+
 /-- **The ordered scatter-add of the host**: NumLean's generic loop under the interpreter of Lean, below `thr`
 indices, where the plan of the compiled launch does not apply and where the launch does not serve the call
 (`serves`); the compiled launch through `F` otherwise. Equal to the generic loop
 (`Host.Lemmas.scatterAddAuto_eq`). -/
-@[specialize] def scatterAddAuto (F : Family (fun p => (scatterRedN p).toKernel) R) (thr : Nat) {m n : Nat}
+@[inline] def scatterAddAuto (F : Family (fun p => (scatterRedN p).toKernel) R) (thr : Nat) {m n : Nat}
     (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) : R^[m] :=
   if !nativeCode || shape.numel < thr then ArrayType.tensorScatterAdd src srcMap dst dstMap
-  else
-    let A := scatterAxes srcMap dstMap
-    if hA : ScatterAdd.ok A = true then
-      if serves A shape.numel then Ops.scatterRedWith F src srcMap dst dstMap A hA
-      else ArrayType.tensorScatterAdd src srcMap dst dstMap
-    else ArrayType.tensorScatterAdd src srcMap dst dstMap
+  else scatterAddLarge F src srcMap dst dstMap
 
 /-- The number of indices below which the scatter-add of `Float32` runs NumLean's loop. -/
 def scatterAddThreshold32 : Nat := 256

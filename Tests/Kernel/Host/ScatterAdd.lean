@@ -126,11 +126,15 @@ the launch when the plan applies (`applies`, checked against `ScatterAdd.ok`). -
 
 /-- Complex data in `[-2, 2]`. -/
 def mkC64 (n seed : Nat) : Tensor Complex64 (Fin n) :=
-  Tensor.ofFn fun i => ⟨(mk id n seed)[i], (mk id n (seed + 17))[i]⟩
+  let re : Float^[n] := mk id n seed
+  let im : Float^[n] := mk id n (seed + 17)
+  Tensor.ofFn fun i => ⟨re[i], im[i]⟩
 
 /-- `Complex32` data in `[-2, 2]`. -/
 def mkC32 (n seed : Nat) : Tensor Complex32 (Fin n) :=
-  Tensor.ofFn fun i => ⟨(mk Float.toFloat32 n seed)[i], (mk Float.toFloat32 n (seed + 17))[i]⟩
+  let re : Float32^[n] := mk Float.toFloat32 n seed
+  let im : Float32^[n] := mk Float.toFloat32 n (seed + 17)
+  Tensor.ofFn fun i => ⟨re[i], im[i]⟩
 
 /-- The bits of a `Complex64`. -/
 def bitsC64 (z : Complex64) : UInt64 × UInt64 := (z.re.toBits, z.im.toBits)

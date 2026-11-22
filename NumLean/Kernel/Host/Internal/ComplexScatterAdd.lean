@@ -205,16 +205,33 @@ end NumLean.KernelLang.Cx
 
 namespace NumLean.KernelLang.Host.Cx
 
+open NumLean.Tensor
+
+/-- **The complex dispatch is NumLean's loop.** -/
+theorem Internal.scatterAddAuto_eq {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type}
+    [SmallTensorOps R Rt] [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks]
+    [PairStorage R K Rs Ks] [ComplexPairArith R K] {q : Rank} {shape : Shape q}
+    (F : Family (fun p => (scatterRedN p).toKernel) R) (thr : Nat) {m n : Nat}
+    (src : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) :
+    scatterAddAuto (Rs := Rs) F thr src srcMap dst dstMap = ArrayType.tensorScatterAdd src srcMap dst dstMap := by
+  unfold scatterAddAuto
+  split
+  · rfl
+  · simp only []
+    split
+    · apply Tensor.Lemmas.toVector_injective
+      rw [KernelLang.Cx.Internal.toVector_scatterAddVia _ (fun s sm d dm => by
+          rw [Lemmas.scatterAddAuto_eq, ArrayType.toVector_tensorScatterAdd]),
+        ArrayType.toVector_tensorScatterAdd]
+    · rfl
+
 /-- The ordered scatter-add of `Complex32` of the host is the instance of `Complex32` (the generic instance). -/
 theorem Internal.tensorScatterAddOpsAuto32_eq :
     tensorScatterAddOpsAuto32 = instTensorScatterAddOpsBufferComplex32 := by
   unfold tensorScatterAddOpsAuto32
   congr
   funext r m n shape src srcMap dst dstMap
-  apply Tensor.Lemmas.toVector_injective
-  rw [KernelLang.Cx.Internal.toVector_scatterAddVia _ (fun s sm d dm => by
-      rw [Lemmas.scatterAddAuto_eq, ArrayType.toVector_tensorScatterAdd]),
-    ArrayType.toVector_tensorScatterAdd]
+  exact Internal.scatterAddAuto_eq _ _ src srcMap dst dstMap
 
 /-- The ordered scatter-add of `Complex64` of the host is the instance of `Complex64` (the generic instance). -/
 theorem Internal.tensorScatterAddOpsAuto64_eq :
@@ -222,9 +239,6 @@ theorem Internal.tensorScatterAddOpsAuto64_eq :
   unfold tensorScatterAddOpsAuto64
   congr
   funext r m n shape src srcMap dst dstMap
-  apply Tensor.Lemmas.toVector_injective
-  rw [KernelLang.Cx.Internal.toVector_scatterAddVia _ (fun s sm d dm => by
-      rw [Lemmas.scatterAddAuto_eq, ArrayType.toVector_tensorScatterAdd]),
-    ArrayType.toVector_tensorScatterAdd]
+  exact Internal.scatterAddAuto_eq _ _ src srcMap dst dstMap
 
 end NumLean.KernelLang.Host.Cx

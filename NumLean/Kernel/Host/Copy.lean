@@ -17,8 +17,8 @@ the same result. Here:
 * `Host.Ops.copySliceC F`: the same, the axes normalised once;
 * `Host.copySliceAuto F thr`: **the dispatch of `copySlice`**: NumLean's loop (`ArrayType.copySlice`: one `memcpy`
   when both layouts are contiguous, a strided walk otherwise) under the interpreter of Lean, below `thr` entries
-  and when both layouts are consecutive memory (`Host.rowMajor`: the `memcpy` of NumLean's loop is faster); the
-  compiled launch otherwise;
+  and when the normalised axes of the two layouts are one axis (NumLean's `memcpy` or strided loop is as fast or
+  faster); the compiled launch otherwise;
 
 The structures `TensorType (Buffer R)` that use it are in `Host/CopyAuto.lean`; the theorems (the launch is
 `Ops.copySliceR`, the dispatch is NumLean's loop) are in `Host/CopyLemmas.lean`. There are no theorems here.
@@ -56,13 +56,18 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   Ops.copySliceWith F src srcMap dst dstMap hdst (gridOf shape.numel ax (axpyGrid srcMap dstMap).n_eq) rfl
     ((Layout.offZ srcMap :: Axes.strides ax 0) ++ (Layout.offZ dstMap :: Axes.strides ax 1)) rfl
 
-/-- **The `copySlice` of the host**: NumLean's loop under the interpreter of Lean, below `thr` entries and for two
-layouts of consecutive memory (one `memcpy`); the compiled launch otherwise. Equal to NumLean's loop
-(`Host.Lemmas.copySliceAuto_eq`). -/
-@[specialize] def copySliceAuto (F : Family (fun r => (copyN r).toKernel) R) (thr : Nat) {n m : Nat} (src : R^[n])
+/-- **The `copySlice` of the host**: NumLean's loop under the interpreter of Lean, below `thr` entries and when the
+normalised axes of the two layouts are one axis (two contiguous layouts: one `memcpy`; a strided vector: NumLean's
+strided loop is as fast); the compiled launch otherwise (a transpose, a block of a matrix: 2 to 8 times NumLean's
+loop, `ai/notes/kernel_host_benchmarks.md`). Equal to NumLean's loop (`Host.Lemmas.copySliceAuto_eq`). -/
+@[inline] def copySliceAuto (F : Family (fun r => (copyN r).toKernel) R) (thr : Nat) {n m : Nat} (src : R^[n])
     (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (hdst : dstMap.Injective) : R^[m] :=
-  if !nativeCode || shape.numel < thr || (rowMajor srcMap && rowMajor dstMap) then
-    ArrayType.copySlice src srcMap dst dstMap hdst
-  else Ops.copySliceC F src srcMap dst dstMap hdst
+  if !nativeCode || shape.numel < thr then ArrayType.copySlice src srcMap dst dstMap hdst
+  else
+    let ax := axpyAxes srcMap dstMap
+    if ax.length < 2 then ArrayType.copySlice src srcMap dst dstMap hdst
+    else
+      Ops.copySliceWith F src srcMap dst dstMap hdst (Ops.gridOf shape.numel ax (axpyGrid srcMap dstMap).n_eq) rfl
+        ((Layout.offZ srcMap :: Axes.strides ax 0) ++ (Layout.offZ dstMap :: Axes.strides ax 1)) rfl
 
 end NumLean.KernelLang.Host

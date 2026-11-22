@@ -48,7 +48,8 @@ theorem Lemmas.scatterAddAuto_eq (F : Family (fun p => (scatterRedN p).toKernel)
   unfold scatterAddAuto
   split
   · rfl
-  · simp only []
+  · unfold scatterAddLarge
+    simp only []
     split
     · rename_i hA
       split

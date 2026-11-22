@@ -17,9 +17,10 @@ on that storage:
   the complex `Vector.tensorScatterAdd` (`Cx.Lemmas.toVector_scatterAddVia`, `Host/ComplexScatterAddLemmas.lean`):
   every destination receives the parts of its contributions in the order of the indices, and complex addition
   adds parts (`ComplexPairArith`);
-* `Host.Cx.tensorScatterAddOpsAuto32`, `tensorScatterAddOpsAuto64`: the structures for `Complex32`, `Complex64`:
-  `scatterAddVia` of the real dispatch `Host.scatterAddAuto` of `Float32`, `Float64` (the compiled ordered
-  scatter-add where it serves, NumLean's loop otherwise). They are the code of the instances
+* `Host.Cx.scatterAddAuto F thr`: the dispatch: NumLean's complex loop for small calls, under the interpreter and
+  where the launch on the parts does not serve the call, `scatterAddVia` of the real `Host.scatterAddAuto`
+  otherwise; `Host.Cx.tensorScatterAddOpsAuto32`, `tensorScatterAddOpsAuto64`: the structures for `Complex32`,
+  `Complex64`. They are the code of the instances
   `instTensorScatterAddOpsBufferComplex32`, `…Complex64` (`Host/ScatterAddCode.lean`).
 
 There are no theorems here.
@@ -66,19 +67,36 @@ end Cx
 
 namespace Host.Cx
 
+variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+  [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks]
+  {q : Rank} {shape : Shape q}
+
+/-- **The ordered scatter-add of a complex scalar on the host**: NumLean's loop under the interpreter of Lean, below
+`thr` indices, and where the launch on the parts does not serve the call (the plan of the launch does not apply, an
+injective destination, or a source read across the cache: `Host.serves`, `Host.redInner`, which a complex call
+needs, since the launch reads every complex entry twice); the compiled launch on the real and on the imaginary
+parts otherwise (`Cx.scatterAddVia` of `Host.scatterAddAuto`). -/
+@[inline] def scatterAddAuto (F : Family (fun p => (scatterRedN p).toKernel) R) (thr : Nat) {m n : Nat}
+    (src : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) :
+    Tensor K (Fin m) :=
+  if !nativeCode || shape.numel < thr then ArrayType.tensorScatterAdd src srcMap dst dstMap
+  else
+    let A := Ops.scatterAxes srcMap dstMap
+    if ScatterAdd.ok A && serves A shape.numel && redInner A then
+      KernelLang.Cx.scatterAddVia (Rs := Rs) (fun s sm d dm => Host.scatterAddAuto F 0 s sm d dm) src srcMap dst dstMap
+    else ArrayType.tensorScatterAdd src srcMap dst dstMap
+
 /-- **The ordered scatter-add of `Complex32` on `Buffer Complex32`**: the real dispatch of `Float32` on the parts.
 The code of the instance `instTensorScatterAddOpsBufferComplex32` (`Host/ScatterAddCode.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Complex32) Complex32 where
   tensorScatterAdd src srcMap dst dstMap :=
-    KernelLang.Cx.scatterAddVia (R := Float32) (Rs := Buffer Float32)
-      (fun s sm d dm => scatterAddAuto scatterRedN.host32 scatterAddThreshold32 s sm d dm) src srcMap dst dstMap
+    scatterAddAuto (R := Float32) (Rs := Buffer Float32) scatterRedN.host32 scatterAddThreshold32 src srcMap dst dstMap
 
 /-- **The ordered scatter-add of `Complex64` on `Buffer Complex64`**: the real dispatch of `Float64` on the parts.
 The code of the instance `instTensorScatterAddOpsBufferComplex64` (`Host/ScatterAddCode.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Complex64) Complex64 where
   tensorScatterAdd src srcMap dst dstMap :=
-    KernelLang.Cx.scatterAddVia (R := Float64) (Rs := Buffer Float64)
-      (fun s sm d dm => scatterAddAuto scatterRedN.host64 scatterAddThreshold64 s sm d dm) src srcMap dst dstMap
+    scatterAddAuto (R := Float64) (Rs := Buffer Float64) scatterRedN.host64 scatterAddThreshold64 src srcMap dst dstMap
 
 end Host.Cx
 

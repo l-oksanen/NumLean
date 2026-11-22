@@ -544,7 +544,7 @@ Streams (each a subagent; this section is updated as they report):
 | E | `Kernel/Host/`: `@[kernel_extern]` on the code generator | **done, first stage** (`d63e8591` … `356fec86`): `@[kernel_extern]`, the trusted statement `Host.Compiled.store`, 82+514 launches bit for bit. Open: no `KernelOps` instance at the floats, the remaining compiled operations, the speed of the reductions and of gemm |
 | F1 | `Kernel/Ring/`: `TensorRingOps` from `Ops/`, `LawfulRoundingTensorRingOps` for it | **done** (`378df1c2` … `57a457c8`); needs `AddZeroExact`, proved for IEEE floats |
 | F2 | `Kernel/Complex/`: complex scalars as `real[2]`, complex kernels and operations | **done** (`6ddae303` … `08fb718f`): `Cx.tensorRingOps`, lawful, unfused |
-| F3 | the instances of the four scalars on the host; `TensorKernelOps` from `MapExpr`; `TensorType`, `TensorScatterAddOps` | **`TensorRingOps` done** (branch `kp-switch`, 2026-11-21): the dispatch is the tensor algebra of `Float32`, `Float64` (the instance) and of `Complex32`, `Complex64` (the code of the instance); see "The state after the switch" below. Not started: `TensorKernelOps` from `MapExpr`, `TensorType`, `TensorScatterAddOps` |
+| F3 | the instances of the four scalars on the host; `TensorKernelOps` from `MapExpr`; `TensorType`, `TensorScatterAddOps` | **`TensorRingOps` done** (branch `kp-switch`, 2026-11-21): the dispatch is the tensor algebra of `Float32`, `Float64` (the instance) and of `Complex32`, `Complex64` (the code of the instance); see "The state after the switch" below. `TensorScatterAddOps` (exact, four scalars), `TensorType.copySlice` (exact), `MapExpr.elemKernel` **done** (branch `kp-iface`, see "The remaining interfaces" below); `TensorKernelOps` instance not replaced |
 | G | NumLeanOpenCL | stage 1 **done** (branch `kernel-port` `a7077ad`: builds, 39 test groups pass on the RTX 5070 Ti); stage 2 **done** (NumLeanOpenCL `9955e28`): `KernelOps (CL Float32/64)`, 23 kernel test groups on the device; findings in its `ai/notes/codegen_opencl_findings.md` |
 | H | NumLeanAD (forward mode first, then reverse) | **done**: forward mode and pattern reverse mode (NumLeanAD `d37618c`) |
 | I | benchmarks against OpenBLAS and cuBLAS, tuning | **GPU side** (2026-11-22): one launch per method on the device (`sumD`, `dotD`, `gemvNewD`, `gerDE`, `gemmNewD` with `gemmRegB`: batch, `alpha`, aligned loads, tile by size), `ai/notes/kernel_device_parity.md`; OpenBLAS side open |
@@ -630,10 +630,77 @@ Streams A to F2, G (stages 1 and 2) and H are done as the table says; of F3 the 
   the host runs the 64-bit text (`ai/notes/kernel_host_benchmarks.md`).
 * **The tokens `h(` and `hp(`** shadow `h(x)`.
 * The real action on `Complex64` tensors by kernels (`cscale`/`cupdN` or the real kernels on the flat storage),
-  which would remove the last C file; `TensorKernelOps` from `MapExpr`, `TensorType`, `TensorScatterAddOps` from
-  kernels; the two-sided add-zero law as a field of `LawfulRoundingROps` in the place of the hypotheses
+  which would remove the last C file; `TensorKernelOps` of the host from `MapExpr` (see "The remaining interfaces"); the two-sided add-zero law as a field of `LawfulRoundingROps` in the place of the hypotheses
   `AddZeroExact` (every instance can prove it: `ofIEEEBinary`, the exact models, the device scalars by transfer;
   not done here because it changes the signatures of `Ring/TensorRingOpsLemmas.lean` and `Ring/Internal/**`, which
   another branch is editing).
 * `Tests.lean` imports every test module that has no `main` of its own, but its `main` does not yet call
   `runRing`, `runComplex`, `runGemmTile`, `runChunk` (`Tests/Kernel/Host/run.sh` runs them).
+
+### The remaining interfaces: `TensorScatterAddOps`, `TensorKernelOps`, `TensorType` (2026-11-22, branch `kp-iface`)
+
+**`TensorScatterAddOps`.** The law (`LawfulTensorScatterAddOps`, `Vector.tensorScatterAdd`) fixes the order:
+every destination receives its contributions in the row-major order of the indices. It is kept exactly, so the
+float scalars now have the exact lawful instance. The destinations are given by an affine layout, not an index
+array, so no sort or colouring is needed: on the normalised axes of the two layouts (`Ops.scatterAxes`) the axes
+split into those along which the destination moves (`ScatterAdd.kept`) and those along which it does not
+(`ScatterAdd.red`). When at most one axis is of the second kind and the destination strides of the first kind pass
+`ScatterAdd.injCheck` (nested strides, descending or ascending), the contributions to the destination of the
+indices `u` are exactly the positions `(u, t)`, `t = 0, 1, …` in order (`ScatterAdd.Lemmas.fold_eq`), so **one work
+item per destination folds them in order**: the store kernel `scatterRedN p` (`Lib/ScatterRed.lean`), launched in
+place by `Ops.scatterAddRed`; `Ops.Lemmas.toVector_scatterAddRed`: its `Vector` is `Vector.tensorScatterAdd`, in
+every model. Host: `Host.scatterAddAuto` (NumLean's loop under the interpreter, below 256 indices, where the plan
+does not apply, for injective destinations, and for a large source read across the cache; the compiled launch
+otherwise), equal to the generic loop (`Host.Lemmas.scatterAddAuto_eq`). The instances
+`instTensorScatterAddOpsBuffer{Float32,Float64,Complex32,Complex64}` are the generic instance under a name
+(`Interface/Host/FloatTensorScatter.lean`, with `LawfulTensorScatterAddOps`); their code is the dispatch by
+`@[csimp]` (`Kernel/Host/ScatterAddCode.lean`, imported by `Scalar/Model/Float.lean`). The complex scalars run the
+real dispatch on the real and then the imaginary parts of the flat storage (`Cx.scatterAddVia`,
+`Cx.Lemmas.toVector_scatterAddVia`, from `ComplexPairArith.re_add`, `im_add`). Not served by the launch (NumLean's
+loop runs): two summed axes that the normalisation cannot merge, destination strides that `injCheck` rejects
+(overlapping layouts such as `i + j`). Speed: `ai/notes/kernel_host_benchmarks.md`, "The ordered scatter-add".
+
+**`TensorKernelOps`.** The present host instance never prints the tree: it runs the Lean function `f`
+(`Buffer.mapInPlace`, natively compiled by Lean), and the tree is data of a call, so no compiled code can be found
+for it there. Added: `MapExpr.toIR`, `MapExpr.elemKernel` (`Lib/Map.lean`: the per-element kernel of a tree, its
+literals as parameters; `MapExpr.Lemmas.evalAt_elemKernel`: the element is `MapExpr.eval`, in every model),
+`Ops.mapK`, `Ops.zipK` (`Ops.Lemmas.toVector_mapK`: `xs.toVector.map f` when `IsMap₁ k params f`), and the compiled
+`Host.mapK`, `Host.zipK` for a tree that is a constant compiled by `@[kernel_extern]` (`Tests/Kernel/Host/Map.lean`,
+bit for bit over every constructor). On the host they are 5 to 13 times NumLean's loop for arithmetic maps of
+10^4 to 10^6 entries and equal for maps bound by `exp`, but a launch costs about 150 ns (NumLean's loop: 6 ns at 16
+entries). The instance is **not** replaced: it would need a table from trees to compiled codes filled where a tree
+is a constant (a command or an attribute at the call site), which does not exist.
+
+**`TensorType`.** Exact laws (data movement). `copySlice` through two layouts is one launch in place of the store
+kernel `copyN r` (`Lib/Copy.lean`, `Ops.copySliceR`, `Ops.Lemmas.toVector_copySliceR`). `Host.tensorTypeAuto32`,
+`…64` are NumLean's generic `TensorType` with `copySlice` by `Host.copySliceAuto` (NumLean's loop under the
+interpreter, below 512 entries, and when the normalised axes are one axis: two contiguous layouts, where NumLean's
+loop is one `memcpy`, or a strided vector, where its loop is as fast), equal to the
+generic instance; the instances `instTensorTypeBufferFloat32`, `…64` (`Interface/Host/FloatTensorType.lean`) take
+it as their code by `@[csimp]` (`Kernel/Host/CopyCode.lean`). `copyGather`, `copySliceSelf`, `swapSliceSelf` and the
+complex scalars stay NumLean's loops.
+
+**For the GPU driver (NumLeanOpenCL).**
+
+* Scatter-add: launch `scatterRedN p` on the device with the integers `Ops.scatterInts A sOff dOff` and the grid
+  `Ops.scatterGrid A` for `A = Ops.scatterAxes srcMap dstMap` when `ScatterAdd.ok A` (one thread per destination; a
+  work item's reads are coalesced across threads when the axis along which the destination moves is the innermost
+  of the source, the opposite of the host's preference). The theorem `Ops.Lemmas.toVector_scatterAddRed` is about
+  any `KernelOps R`, so the device instance has the **exact** law with the order of the specification
+  (`LawfulTensorScatterAddOps`), with no atomics. Where `ok` fails, a device needs the sequential fold (one work
+  item) or a host round trip; a bucketing by destination (`Tensor/RadixSort.lean`) would be the next step for
+  index arrays, which `TensorScatterAddOps` does not take. Complex: `Cx.scatterAddVia` with the device real
+  scatter-add, two launches on the parts.
+* Maps: `MapExpr.elemKernel k` is the kernel of the tree `k` that `kmap.cl` prints today; launch it with
+  `k.kernelParams params` (`Ops.mapK`, `Ops.zipK` are the launches; their theorems hold for every `KernelOps`).
+  The device cache keys on the kernel object, which depends only on the shape of the tree (literals are
+  parameters). The complex trees (`ComplexMapExpr`) have no kernel yet.
+* Copies: `copyN r` with `Ops.axpyInts srcMap dstMap` on `Ops.axpyGrid srcMap dstMap` (`Ops.copySliceR`), exact.
+
+**Open.** Complex maps (`ComplexMapExpr` → `real[2]` kernels); a registry or a command that compiles the tree of a
+`compile_map` call site so that `TensorKernelOps` of the host can run it; the reductions `tensorMapSum`,
+`tensorMapMax` (their law fixes the sequential order: one work item); `copySliceSelf`, `swapSliceSelf` (a swap
+reads a location another slot of the same work item stores to: not a `StoreKernel.InPlace` kernel; it needs a
+general `Kernel` that loads both entries before storing), `copyGather`; complex `TensorType`; a scatter-add of two
+summed axes that do not merge (a second loop in `scatterRedN`); the fixed cost of a launch of `scatterRedN`
+(about 0.5 us: the normalisation and the tuples; a launch on the operands as in `Host/Direct.lean` would cut it).

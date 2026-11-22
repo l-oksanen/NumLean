@@ -1349,3 +1349,97 @@ Against OpenBLAS (one thread): level or ahead from `n = 10^5` for the vector ope
 the matrix operations (`gemm` at `n = 1000`: 13.5 ms against 15.5 ms; `ger`: 81 us against 81 us); behind at
 small and middle sizes, where a call of OpenBLAS costs 3 to 20 ns and a launch 15 to 40 ns (vectors) or 0.25 to
 0.7 us (`gemv`, `gemm`, whose launches still read tuples: two to four launches per call).
+
+## The ordered scatter-add, `copySlice` and the maps of trees (2026-11-22, branch `kp-iface`)
+
+One thread, best of 3; NumLean's loop is the generic instance (`ArrayType.tensorScatterAdd`, `ArrayType.copySlice`,
+`Buffer.mapInPlace`). Every result was compared bit for bit with NumLean's loop (all equal). The programs:
+`Tests/Kernel/Host/run.sh Tests.Kernel.Host.ScatterAddBench`, `….CopyBench`, `….MapBench`.
+
+**`TensorScatterAddOps`** (`Host.scatterAddAuto` with the threshold `0`: the launch of `scatterRedN` wherever its
+plan applies), `a x b` row-major source, times per call (f32; f64 within 10 %):
+
+| pattern | `a x b` | launch | NumLean | NumLean / launch |
+|---|---:|---:|---:|---:|
+| `rowSums` `dst[i] += src[i, j]` | 10 x 10 | 646 ns | 479 ns | 0.74 |
+| | 100 x 10 | 796 ns | 4.33 us | 5.4 |
+| | 100 x 100 | 2.44 us | 24.5 us | 10.1 |
+| | 1000 x 100 | 18.2 us | 243 us | 13.4 |
+| | 1000 x 1000 | 341 us | 2.21 ms | 6.5 |
+| | 3000 x 3000 | 3.18 ms | 19.6 ms | 6.2 |
+| `colSums` `dst[j] += src[i, j]` | 100 x 10 | 823 ns | 3.60 us | 4.4 |
+| | 100 x 100 | 2.43 us | 6.04 us | 2.5 |
+| | 1000 x 100 | 35.6 us | 60.4 us | 1.7 |
+| | 1000 x 1000 | 371 us | 433 us | 1.17 |
+| | 3000 x 3000 | 4.11 ms | 3.58 ms | 0.87 |
+| `colSums`, column-major source | 3000 x 3000 | 3.21 ms | 6.68 ms | 2.1 |
+| `total` `dst[0] += src[i, j]` | 100 x 100 | 4.20 us | 24.5 us | 5.8 |
+| | 3000 x 3000 | 3.29 ms | 19.8 ms | 6.0 |
+| `inject` `dst[i, j] += src[i, j]` | 100 x 100 | 8.05 us | 6.39 us | 0.79 |
+| | 1000 x 1000 | 741 us | 429 us | 0.58 |
+
+So the dispatch (`Host.serves`) runs the launch when a destination receives at least two contributions, from 256
+indices on, except for a source of `2^21` entries or more read across the cache (the axis of the contributions is
+not the innermost of the source); an injective destination always runs NumLean's loop (its load-add-store per index
+is faster than a launch whose loop runs once per work item). A launch costs about 0.6 us (the normalisation of the
+axes, the tuples, the test).
+
+**Complex scalars** (`Host.Cx.scatterAddAuto`: the real launch on the real, then on the imaginary parts; it reads the
+source twice, so the dispatch takes it only when the contributions are the innermost axis of the source,
+`Host.redInner`), `Complex64`, through `Host.Cx.tensorScatterAddOpsAuto64`:
+
+| pattern | `a x b` | dispatch | NumLean | NumLean / dispatch |
+|---|---:|---:|---:|---:|
+| `rowSums` | 10 x 10 | 77.5 ns | 82.5 ns | 1.06 (NumLean's loop) |
+| | 100 x 100 | 5.28 us | 17.6 us | 3.3 |
+| | 1000 x 100 | 36.9 us | 176 us | 4.8 |
+| | 1000 x 1000 | 667 us | 2.09 ms | 3.1 |
+| `colSums` | 1000 x 1000 | 483 us | 484 us | 1.00 (NumLean's loop) |
+
+**The cost of a call below the thresholds.** The dispatches are `@[inline]`, so that their branch to NumLean's loop is
+compiled at the scalar (a `@[specialize]` dispatch was not specialised through the structure of the instance, and its
+loop ran on the dictionary of `ArrayType`: 490 ns for 100 indices against 68 ns). Through the structures directly the
+dispatch costs what NumLean's loop costs (67 ns for 100 indices). `Tensor.scatterAdd` (`Tensor/Indirect.lean`) is not
+specialised: through it a call of 100 indices costs about 490 ns whichever instance, the generic one included.
+
+**`TensorType.copySlice`** (`Host.Ops.copySliceC`: one launch of `copyN`), `a x b`:
+
+| pattern | entries | launch (f32) | NumLean (f32) | NumLean / launch f32 | f64 |
+|---|---:|---:|---:|---:|---:|
+| transpose (column-major into row-major) | 100 | 497 ns | 411 ns | 0.83 | 0.75 |
+| | 900 | 637 ns | 1.21 us | 1.90 | 1.77 |
+| | 10^4 | 1.80 us | 5.41 us | 3.0 | 2.9 |
+| | 9·10^4 | 10.8 us | 34.6 us | 3.2 | 2.7 |
+| | 10^6 | 395 us | 465 us | 1.18 | 1.15 |
+| | 9·10^6 | 6.35 ms | 7.14 ms | 1.12 | 1.12 |
+| block of a larger matrix | 10^4 | 955 ns | 5.37 us | 5.6 | 3.8 |
+| | 9·10^4 | 4.68 us | 36.0 us | 7.7 | 3.8 |
+| | 10^6 | 59.2 us | 255 us | 4.3 | 2.5 |
+| strided vector into a contiguous one | 10^4 | 2.10 us | 1.87 us | 0.89 | 1.20 |
+| | 10^6 | 186 us | 187 us | 1.00 | 1.04 |
+| both contiguous (NumLean: one `memcpy`) | 10^4 | 729 ns | 330 ns | 0.45 | 0.58 |
+| | 10^6 | 61.6 us | 58.1 us | 0.94 | 0.97 |
+
+So `Host.copySliceAuto` runs the launch from 512 entries on when the normalised axes of the two layouts are two or
+more (transposes, blocks), and NumLean's loop for one axis (a `memcpy`, or a strided walk that is as fast).
+
+**Maps by the kernel of their tree** (`Host.mapK`, `Host.zipK` of a tree compiled by `@[kernel_extern]`) against
+`TensorKernelOps.tensorMap` of the instance of `Buffer` (`Buffer.mapInPlace` of the Lean function), whole tensors:
+
+| map | entries | kernel f32 | NumLean f32 | NumLean / kernel f32 | f64 |
+|---|---:|---:|---:|---:|---:|
+| `x ↦ 2.5 x + 1` | 16 | 148 ns | 6.4 ns | 0.04 | 0.04 |
+| | 256 | 154 ns | 109 ns | 0.70 | 0.64 |
+| | 1000 | 160 ns | 455 ns | 2.8 | 2.1 |
+| | 10^4 | 378 ns | 4.51 us | 11.9 | 4.9 |
+| | 10^5 | 2.78 us | 36.1 us | 13.0 | 6.3 |
+| | 10^6 | 32.2 us | 379 us | 11.8 | 4.7 |
+| | 10^7 | 1.68 ms | 3.81 ms | 2.3 | 0.78 |
+| `x ↦ exp x` | 10^4 | 23.6 us | 25.3 us | 1.07 | 1.06 |
+| | 10^7 | 22.9 ms | 21.8 ms | 0.95 | 0.90 |
+| `(x, y) ↦ x y + x` | 10^4 | 970 ns | 2.30 us | 2.4 | 2.5 |
+| | 10^6 | 64.7 us | 242 us | 3.7 | 2.0 |
+| | 10^7 | 2.95 ms | 4.02 ms | 1.36 | 0.77 |
+
+The instance `TensorKernelOps` is not replaced (the tree is data of a call; see `ai/notes/kernel_port_plan.md`, "The
+remaining interfaces").

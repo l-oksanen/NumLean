@@ -28,7 +28,7 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 
 /-- **The data movement of the host**: NumLean's generic `TensorType`, with `copySlice` by the compiled launch where
 it serves. -/
-@[instance_reducible] def tensorTypeAuto (F : Family (fun r => (copyN r).toKernel) R) (thr : Nat) :
+@[instance_reducible, inline] def tensorTypeAuto (F : Family (fun r => (copyN r).toKernel) R) (thr : Nat) :
     TensorType (Buffer R) where
   copyGather := ArrayType.copyGather
   toVector_copyGather := ArrayType.toVector_copyGather
@@ -40,10 +40,10 @@ it serves. -/
   toVector_swapSliceSelf _ _ _ _ _ _ := Tensor.Lemmas.toVector_ofVector _
 
 /-- The number of entries below which the `copySlice` of `Float32` runs NumLean's loop. -/
-def copyThreshold32 : Nat := 256
+def copyThreshold32 : Nat := 512
 
 /-- The number of entries below which the `copySlice` of `Float64` runs NumLean's loop. -/
-def copyThreshold64 : Nat := 256
+def copyThreshold64 : Nat := 512
 
 /-- **The data movement of `Float32` on the host.** The code of the instance `instTensorTypeBufferFloat32`. -/
 @[instance_reducible] def tensorTypeAuto32 : TensorType (Buffer Float32) := tensorTypeAuto copyN.host32 copyThreshold32

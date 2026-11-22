@@ -49,10 +49,14 @@ theorem Lemmas.copySliceAuto_eq (F : Family (fun r => (copyN r).toKernel) R) (th
   unfold copySliceAuto
   split
   · rfl
-  · let _ : KernelOps R := instKernelOpsDefault
-    apply Tensor.Lemmas.toVector_injective
-    rw [Ops.Lemmas.copySliceC_eq, KernelLang.Ops.Lemmas.toVector_copySliceR]
-    exact (Tensor.Lemmas.toVector_ofVector _).symm
+  · simp only []
+    split
+    · rfl
+    · let _ : KernelOps R := instKernelOpsDefault
+      apply Tensor.Lemmas.toVector_injective
+      refine (congrArg Tensor.toVector (Ops.Lemmas.copySliceWith_eq F src srcMap dst dstMap hdst _ _ _ _)).trans ?_
+      rw [KernelLang.Ops.Lemmas.toVector_copySliceR]
+      exact (Tensor.Lemmas.toVector_ofVector _).symm
 
 /-- **The law of the `copySlice` of the host**: `Vector.copySlice`. -/
 theorem Lemmas.toVector_copySliceAuto (F : Family (fun r => (copyN r).toKernel) R) (thr : Nat) {n m : Nat}
