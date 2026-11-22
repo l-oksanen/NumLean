@@ -5,6 +5,7 @@ public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Ops.AxpySelf
 public import NumLean.Kernel.Ops.Gemm
 public import NumLean.Kernel.Ops.Gemv
+public import NumLean.Kernel.Ops.GemvD
 public import NumLean.Kernel.Ops.Ger
 public import NumLean.Kernel.Ops.GerRows
 public import NumLean.Kernel.Ops.Once
@@ -30,10 +31,10 @@ It is a **definition, not an instance**: the library has the generic instance
 | `tensorAxpySelf` | `axpySelfD`: one launch in place, nothing gathered; the tensor of `axpySelfR` (`Ops.Lemmas.axpySelfD_eq`) |
 | `tensorScal` | `scalD`: one launch of the kernel with the one buffer; the tensor of `scalR` (`Ops.Lemmas.scalD_eq`) |
 | `tensorMul` | `mulD`: `mulR` with the numbers of the launch computed once (`Ops.Lemmas.mulD_eq`) |
-| `tensorGemv` | `gemvR` |
+| `tensorGemv` | `gemvD`: the fresh product by one launch (`gemvNewD`), then one launch into `y` through its layout; the tensor of `gemvR` (`Ops.Lemmas.gemvD_eq`) |
 | `tensorGer` | `gerD`: for a matrix one launch by rows or by columns, nothing gathered; the tensor of `gerR` (`Ops.Lemmas.gerD_eq`) |
 | `tensorGemm` | `gemmR` |
-| `tensorGemvNew` | `gemvNewR` |
+| `tensorGemvNew` | `gemvNewD`: one launch into a fresh output, `A` and `x` read through their layouts, `alpha` in the kernel; the tensor of `gemvNewR` (`Ops.Lemmas.gemvNewD_eq`) |
 | `tensorGemmNew` | `gemmNew` |
 
 No method falls back to the generic implementation. The arguments of the class that `Ops/` does not take:
@@ -83,10 +84,10 @@ ignored (a real scalar); nothing falls back to the generic implementation. Not a
   tensorScal a xs xmap hxmap := scalD a xs xmap hxmap
   tensorDot {_ _ _ shape} xs xmap ys ymap := (dotD (reduceGroups shape.numel) xs xmap ys ymap)[(0 : Fin 1)]
   tensorMul xs xmap ys ymap hymap := mulD xs xmap ys ymap hymap
-  tensorGemv _ alpha beta A amap x xmap y ymap hymap := gemvR alpha beta A amap x xmap y ymap hymap (zeros _)
+  tensorGemv _ alpha beta A amap x xmap y ymap hymap := gemvD alpha beta A amap x xmap y ymap hymap
   tensorGer alpha x xmap y ymap A amap hamap := gerD alpha x xmap y ymap A amap hamap
   tensorGemm _ _ alpha beta A amap B bmap C cmap hcmap := gemmR alpha beta A amap B bmap C cmap hcmap (zeros _)
-  tensorGemvNew _ alpha A amap x xmap := gemvNewR alpha A amap x xmap (zeros _)
+  tensorGemvNew _ alpha A amap x xmap := gemvNewD alpha A amap x xmap
   tensorGemmNew _ _ alpha A amap B bmap := gemmNew alpha A amap B bmap (zeros _)
 
 end NumLean.KernelLang

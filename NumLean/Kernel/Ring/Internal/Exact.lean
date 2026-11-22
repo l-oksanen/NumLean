@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Ops.AxpySelfLemmas
 public import NumLean.Kernel.Ops.GerRowsLemmas
+public import NumLean.Kernel.Ops.GemvDLemmas
 public import NumLean.Kernel.Ops.OnceLemmas
 public import NumLean.Kernel.Ops.ReduceDLemmas
 public import NumLean.Kernel.Ring.Internal.Entries
@@ -86,8 +87,9 @@ theorem Internal.tensorRingOpsOfKernels_real_eq [inst : TensorRingOps Rs ℝ] [L
   · funext r m n shape xs xmap ys ymap hymap
     exact (Ops.Lemmas.mulD_eq xs xmap ys ymap hymap).trans (mulR_eq_tensorMul xs xmap ys ymap hymap)
   · funext an xn yn ra rc rows cols conjA alpha beta A amap x xmap y ymap hymap
-    exact (gemvR_eq_tensorGemv alpha beta A amap x xmap y ymap hymap _).trans
-      (TensorRingOps.tensorGemv_conj_eq hstar conjA alpha beta A amap x xmap y ymap hymap).symm
+    exact (Ops.Lemmas.gemvD_eq alpha beta A amap x xmap y ymap hymap (zeros _)).trans
+      ((gemvR_eq_tensorGemv alpha beta A amap x xmap y ymap hymap _).trans
+      (TensorRingOps.tensorGemv_conj_eq hstar conjA alpha beta A amap x xmap y ymap hymap).symm)
   · funext an xn yn rr rc rows cols alpha x xmap y ymap A amap hamap
     exact (Ops.Lemmas.gerD_eq alpha x xmap y ymap A amap hamap).trans
       (gerR_eq_tensorGer alpha x xmap y ymap A amap hamap)
@@ -95,7 +97,8 @@ theorem Internal.tensorRingOpsOfKernels_real_eq [inst : TensorRingOps Rs ℝ] [L
     exact (gemmR_eq_tensorGemm alpha beta A amap B bmap C cmap hcmap _).trans
       (TensorRingOps.tensorGemm_conj_eq hstar conjA conjB alpha beta A amap B bmap C cmap hcmap).symm
   · funext an xn ra rc rows cols conjA alpha A amap x xmap
-    exact Ops.Internal.gemvNewR_eq_tensorGemvNew conjA alpha A amap x xmap _
+    exact (Ops.Lemmas.gemvNewD_eq alpha A amap x xmap (zeros _)).trans
+      (Ops.Internal.gemvNewR_eq_tensorGemvNew conjA alpha A amap x xmap _)
   · funext an bn rb ri rj rk bs is js ks conjA conjB alpha A amap B bmap
     exact (gemmNew_eq alpha A amap B bmap _).trans ((gemmNewR_eq_tensorGemmNew alpha A amap B bmap).trans
       (TensorRingOps.tensorGemmNew_conj_eq hstar conjA conjB alpha A amap B bmap).symm)

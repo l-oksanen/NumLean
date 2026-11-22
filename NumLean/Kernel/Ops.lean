@@ -7,6 +7,8 @@ public import NumLean.Kernel.Ops.AxpySelfLemmas
 public import NumLean.Kernel.Ops.Gemm
 public import NumLean.Kernel.Ops.GemmLemmas
 public import NumLean.Kernel.Ops.Gemv
+public import NumLean.Kernel.Ops.GemvD
+public import NumLean.Kernel.Ops.GemvDLemmas
 public import NumLean.Kernel.Ops.GemvLemmas
 public import NumLean.Kernel.Ops.GemvMat
 public import NumLean.Kernel.Ops.GemvMatLemmas
@@ -18,6 +20,7 @@ public import NumLean.Kernel.Ops.Internal.Axpy
 public import NumLean.Kernel.Ops.Internal.AxpySelf
 public import NumLean.Kernel.Ops.Internal.Gemm
 public import NumLean.Kernel.Ops.Internal.Gemv
+public import NumLean.Kernel.Ops.Internal.GemvD
 public import NumLean.Kernel.Ops.Internal.GemvMat
 public import NumLean.Kernel.Ops.Internal.Ger
 public import NumLean.Kernel.Ops.Internal.GerRows

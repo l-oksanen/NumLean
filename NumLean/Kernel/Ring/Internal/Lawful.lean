@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Ops.AxpySelfLemmas
 public import NumLean.Kernel.Ops.GerRowsLemmas
+public import NumLean.Kernel.Ops.GemvDLemmas
 public import NumLean.Kernel.Ops.OnceLemmas
 public import NumLean.Kernel.Ring.Internal.AddZeroExact
 public import NumLean.Kernel.Ring.Internal.RoundingD
@@ -52,11 +53,16 @@ theorem lawfulRoundingTensorRingOps (h0 : AddZeroExact R) :
         have h1 := gerR_error_le alpha x xmap y ymap A amap hamap i j
         rw [← Ops.Lemmas.gerD_eq alpha x xmap y ymap A amap hamap] at h1
         exact h1
-    tensorGemv_error_le := fun _ alpha beta A amap x xmap y ymap hymap i =>
-      gemvR_error_le h0 alpha beta A amap x xmap y ymap hymap _ i
+    tensorGemv_error_le := fun _ alpha beta A amap x xmap y ymap hymap i => by
+      have h1 := gemvR_error_le h0 alpha beta A amap x xmap y ymap hymap (zeros _) i
+      rw [← Ops.Lemmas.gemvD_eq alpha beta A amap x xmap y ymap hymap (zeros _)] at h1
+      exact h1
     tensorGemm_error_le := fun _ _ alpha beta A amap B bmap C cmap hcmap b i j =>
       gemmR_error_le alpha beta A amap B bmap C cmap hcmap _ b i j
-    tensorGemvNew_error_le := fun _ alpha A amap x xmap i => gemvNewR_error_le h0 alpha A amap x xmap _ i
+    tensorGemvNew_error_le := fun _ alpha A amap x xmap i => by
+      have h1 := gemvNewR_error_le h0 alpha A amap x xmap (zeros _) i
+      rw [← Ops.Lemmas.gemvNewD_eq alpha A amap x xmap (zeros _)] at h1
+      exact h1
     tensorGemmNew_error_le := fun _ _ alpha A amap B bmap b i j => gemmNew_error_le alpha A amap B bmap _ b i j }
 
 end NumLean.KernelLang.Internal
