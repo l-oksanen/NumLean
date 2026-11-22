@@ -117,6 +117,34 @@ theorem store_mem (conjA conjB : Bool) (ts I J K nb gyn gxn : Nat) (alpha : Smal
           (A, (B, ())) [nb, gyn, gxn] 0 :=
   Internal.store_mem conjA conjB ts I J K nb gyn gxn alpha A B b i j c hb hi hj hgi hgj hc
 
+/-- **The launch over the grid of `⌈I / 16⌉ x ⌈J / 16⌉` tiles of `16` stores every scalar of the flat output of
+`nb I J` pairs**: the hypothesis of `Kernel.runNewCovered`. -/
+theorem covers (conjA conjB : Bool) (I J K nb : Nat) (alpha : SmallTensor R h(2)) (A B : BufView R (.vec 2))
+    (d : Fin (nb * (I * J) * 2)) :
+    ∃ x : R, ((d.val : Int), x) ∈ (cgemmTiled conjA conjB 16).outStores (R := R)
+      ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) [nb, (I + 16 - 1) / 16, (J + 16 - 1) / 16] 0 := by
+  obtain ⟨d, hd⟩ := d
+  have he : d / 2 < nb * (I * J) := by omega
+  have hIJ : 0 < I * J := Nat.pos_of_ne_zero fun h => by rw [h] at he; simp at he
+  have hI : 0 < I := Nat.pos_of_mul_pos_right hIJ
+  have hJ : 0 < J := Nat.pos_of_mul_pos_left hIJ
+  have hb : d / 2 / (I * J) < nb := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact he)
+  have hi : d / 2 / J % I < I := Nat.mod_lt _ hI
+  have hj : d / 2 % J < J := Nat.mod_lt _ hJ
+  have lt_tiles : ∀ {i n : Nat}, i < n → i < (n + 16 - 1) / 16 * 16 := fun {i n} h => by
+    have h1 := Nat.div_add_mod (n + 16 - 1) 16
+    have h2 := Nat.mod_lt (n + 16 - 1) (show 0 < 16 by decide)
+    omega
+  have hpos : (d / 2 / (I * J) * I + d / 2 / J % I) * J + d / 2 % J = d / 2 := by
+    have h1 : d / 2 / (I * J) = d / 2 / J / I := by rw [Nat.div_div_eq_div_mul (d / 2) J I, Nat.mul_comm J I]
+    rw [h1, Nat.div_add_mod' (d / 2 / J) I, Nat.div_add_mod' (d / 2) J]
+  have h := store_mem conjA conjB 16 I J K nb ((I + 16 - 1) / 16) ((J + 16 - 1) / 16) alpha A B
+    (d / 2 / (I * J)) (d / 2 / J % I) (d / 2 % J) (d % 2) hb hi hj (lt_tiles hi) (lt_tiles hj) (Nat.mod_lt _ (by decide))
+  rw [hpos] at h
+  have e : (2 : Int) * ((d / 2 : Nat) : Int) + ((d % 2 : Nat) : Int) = ((d : Nat) : Int) := by omega
+  rw [e] at h
+  exact ⟨_, h⟩
+
 end Lemmas
 
 end Cx.Tile

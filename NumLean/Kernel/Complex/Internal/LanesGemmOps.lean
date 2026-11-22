@@ -2,6 +2,9 @@ module
 
 public import NumLean.Kernel.Complex.Internal.Dense
 public import NumLean.Kernel.Complex.Internal.LanesGemm
+public import NumLean.Kernel.Complex.Internal.Ops
+public import NumLean.Kernel.Complex.Internal.Products
+public import NumLean.Kernel.Lib.GemmLemmas
 public import NumLean.Kernel.Complex.Ops.LanesGemm
 public import NumLean.Kernel.Complex.ReprLemmas
 public import NumLean.Kernel.Run.ElemKernelLemmas
@@ -67,8 +70,15 @@ theorem Cx.Tile.Internal.tiled_eq (conjA conjB : Bool) (nb I J K : Nat) (alpha :
     have ec : ((2 * e.val + c : Nat) : Int) = (2 : Int) * ((e.val : Nat) : Int) + (c : Int) := by push_cast; rfl
     rw [ec]
     exact h
-  unfold Cx.tiled
-  rw [Cx.Lemmas.getElem_pairsOfFlat]
+  have hnew : Cx.tiled conjA conjB nb I J K alpha A B N
+      = Cx.pairsOfFlat ((cgemmTiled16 conjA conjB).runNew ((I : Int), ((J : Int), ((K : Int), (alpha, ()))))
+          (A, (B, ())) [nb, (I + 16 - 1) / 16, (J + 16 - 1) / 16] (N * 2)
+          (Cx.Tile.Lemmas.independent conjA conjB 16 I J K nb _ _ alpha _ _ (N * 2))) := by
+    unfold Cx.tiled
+    split
+    · exact congrArg Cx.pairsOfFlat (Kernel.Lemmas.runNewCovered_eq_runNew _ _ _ _ _ _ _)
+    · rfl
+  rw [hnew, Cx.Lemmas.getElem_pairsOfFlat]
   have h0 := Kernel.Lemmas.getElem_runNew_of_store (cgemmTiled conjA conjB 16)
     ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) [nb, (I + 16 - 1) / 16, (J + 16 - 1) / 16] (N * 2)
     (Cx.Tile.Internal.independent conjA conjB 16 I J K nb _ _ alpha _ _ (N * 2)) (2 * e.val + 0) _
@@ -92,12 +102,58 @@ variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r �
 
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 
+/-- **Inside the shape, an operand passed to the product is read as its gathered pairs**: a plain layout selects
+the entry `e` at the position `e`. -/
+theorem read_coperandD {q : Rank} {shape : Shape q} {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (e : Nat) (he : e < shape.numel) :
+    (coperandD (R := R) xs xmap).view.read (e : Int)
+      = (AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) xs) xmap)).view.read (e : Int) := by
+  unfold coperandD
+  split
+  · rename_i h
+    have hlt : e < n := by
+      have := FinHTupleMap.Lemmas.eval_toScalar_lt xmap _ (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩).isLt
+      rw [Layout.Lemmas.pos_plain xmap h ⟨e, he⟩] at this
+      exact this
+    rw [Ops.Internal.read_ofTensorArr _ ⟨e, hlt⟩, Ops.Internal.read_ofTensorArr _ ⟨e, he⟩, Cx.Internal.getElem_gather,
+      Cx.Internal.atLayout_eq_fin]
+    congr 2
+    exact (Layout.Lemmas.pos_plain xmap h ⟨e, he⟩).symm
+  · rfl
+
 /-- The fresh product by tiles is the fresh product of `cgemmK`, as buffers of `real[2]`, in every model. -/
 theorem cgemmNewLP_eq_cgemmNewP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
-    cgemmNewLP (R := R) conjA conjB alpha A amap B bmap = cgemmNewP conjA conjB alpha A amap B bmap :=
-  Cx.Tile.Internal.tiled_eq conjA conjB bs.numel is.numel js.numel ks.numel _ _ _ (Nat.le_refl _)
+    cgemmNewLP (R := R) conjA conjB alpha A amap B bmap = cgemmNewP conjA conjB alpha A amap B bmap := by
+  unfold cgemmNewLP
+  rw [Cx.Tile.Internal.tiled_eq conjA conjB bs.numel is.numel js.numel ks.numel _ _ _
+    (N := (bs.prod (is.prod js)).numel) (Nat.le_refl _)]
+  unfold cgemmNewP
+  refine Tensor.Lemmas.ext fun e => ?_
+  refine (ElemKernel.Lemmas.getElem_runArr (cgemmK conjA conjB) _ _ _ e).trans
+    (Eq.trans ?_ (ElemKernel.Lemmas.getElem_runArr (cgemmK conjA conjB) _ _ _ e).symm)
+  refine ((Cx.Internal.cgemmK_evalAt conjA conjB is.numel js.numel ks.numel (Cx.toPair alpha)
+    (coperandD (R := R) A amap).view (coperandD (R := R) B bmap).view _ _).trans ?_).trans
+    (Cx.Internal.cgemmK_evalAt conjA conjB is.numel js.numel ks.numel (Cx.toPair alpha)
+      (AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) A) amap)).view
+      (AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) B) bmap)).view _ _).symm
+  have he : e.val < bs.numel * (is.numel * js.numel) := e.isLt
+  have hIJ : 0 < is.numel * js.numel := Nat.pos_of_ne_zero fun h => by rw [h] at he; simp at he
+  have hb : e.val / (is.numel * js.numel) < bs.numel :=
+    Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact he)
+  have hi : e.val / js.numel % is.numel < is.numel := Nat.mod_lt _ (Nat.pos_of_mul_pos_right hIJ)
+  have hj : e.val % js.numel < js.numel := Nat.mod_lt _ (Nat.pos_of_mul_pos_left hIJ)
+  congr 1
+  refine Cx.Internal.mulSum_congr _ fun k hk => ⟨?_, ?_⟩
+  · congr 1
+    have hp := Gemm.Lemmas.slot_lt hb (Gemm.Lemmas.slot_lt hi hk)
+    rw [← Nat.add_assoc] at hp
+    exact read_coperandD A amap _ hp
+  · congr 1
+    have hp := Gemm.Lemmas.slot_lt hb (Gemm.Lemmas.slot_lt hk hj)
+    rw [← Nat.add_assoc] at hp
+    exact read_coperandD B bmap _ hp
 
 /-- **`cgemmNewL` is `cgemmNewR`**: the same tensor, in every model (floats included) and on every backend. -/
 theorem cgemmNewL_eq_cgemmNewR {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
