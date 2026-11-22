@@ -244,9 +244,9 @@ theorem Lemmas.shiftN_computes {d : Nat} (nE mE : Fin d → IntExpr S) (s : Nat)
 
 /-- The grid shift pattern reads no buffer, when its extents and offsets read none. -/
 theorem Lemmas.shiftN_readsOnly {d : Nat} (nE mE : Fin d → IntExpr S) (s : Nat) (offE : Fin s → Fin d → IntExpr S)
-    (hn : ∀ (a : Fin d) {Γ : List Ty}, (nE a (Γ := Γ)).loads = [])
-    (hm : ∀ (a : Fin d) {Γ : List Ty}, (mE a (Γ := Γ)).loads = [])
-    (hoff : ∀ (q : Fin s) (a : Fin d) {Γ : List Ty}, (offE q a (Γ := Γ)).loads = []) :
+    (hn : ∀ (a : Fin d) {Γ : List Ty}, (nE a (Γ := Γ)).loadBufs = [])
+    (hm : ∀ (a : Fin d) {Γ : List Ty}, (mE a (Γ := Γ)).loadBufs = [])
+    (hoff : ∀ (q : Fin s) (a : Fin d) {Γ : List Ty}, (offE q a (Γ := Γ)).loadBufs = []) :
     (shiftN nE mE s offE).ReadsOnly [] :=
   Internal.shiftN_readsOnly nE mE s offE hn hm hoff
 
@@ -273,10 +273,10 @@ theorem Lemmas.shift2_computes (nyE nxE myE mxE : IntExpr S) (s : Nat) (dyE dxE 
 
 /-- The grid shift pattern with two axes reads no buffer, when its extents and offsets read none. -/
 theorem Lemmas.shift2_readsOnly (nyE nxE myE mxE : IntExpr S) (s : Nat) (dyE dxE : Fin s → IntExpr S)
-    (hny : ∀ {Γ : List Ty}, (nyE (Γ := Γ)).loads = []) (hnx : ∀ {Γ : List Ty}, (nxE (Γ := Γ)).loads = [])
-    (hmy : ∀ {Γ : List Ty}, (myE (Γ := Γ)).loads = []) (hmx : ∀ {Γ : List Ty}, (mxE (Γ := Γ)).loads = [])
-    (hdy : ∀ (q : Fin s) {Γ : List Ty}, (dyE q (Γ := Γ)).loads = [])
-    (hdx : ∀ (q : Fin s) {Γ : List Ty}, (dxE q (Γ := Γ)).loads = []) :
+    (hny : ∀ {Γ : List Ty}, (nyE (Γ := Γ)).loadBufs = []) (hnx : ∀ {Γ : List Ty}, (nxE (Γ := Γ)).loadBufs = [])
+    (hmy : ∀ {Γ : List Ty}, (myE (Γ := Γ)).loadBufs = []) (hmx : ∀ {Γ : List Ty}, (mxE (Γ := Γ)).loadBufs = [])
+    (hdy : ∀ (q : Fin s) {Γ : List Ty}, (dyE q (Γ := Γ)).loadBufs = [])
+    (hdx : ∀ (q : Fin s) {Γ : List Ty}, (dxE q (Γ := Γ)).loadBufs = []) :
     (shift2 nyE nxE myE mxE s dyE dxE).ReadsOnly [] :=
   Internal.shift2_readsOnly nyE nxE myE mxE s dyE dxE hny hnx hmy hmx hdy hdx
 
@@ -296,7 +296,7 @@ theorem Lemmas.table_computes (s : Nat) (mE nE : IntExpr S) (conn ptr items : Va
 
 /-- The table pattern reads its three buffers only, when the two numbers read none. -/
 theorem Lemmas.table_readsOnly (s : Nat) (mE nE : IntExpr S) (conn ptr items : Var S.bufs .int)
-    (hm : ∀ {Γ : List Ty}, (mE (Γ := Γ)).loads = []) (hn : ∀ {Γ : List Ty}, (nE (Γ := Γ)).loads = []) :
+    (hm : ∀ {Γ : List Ty}, (mE (Γ := Γ)).loadBufs = []) (hn : ∀ {Γ : List Ty}, (nE (Γ := Γ)).loadBufs = []) :
     (table s mE nE conn ptr items).ReadsOnly [conn.idx, ptr.idx, items.idx] :=
   Internal.table_readsOnly s mE nE conn ptr items hm hn
 
@@ -378,7 +378,7 @@ theorem Lemmas.ReadsOnly.mono {bufs bufs' : List Nat} (h : p.ReadsOnly bufs) (hs
 argument. -/
 theorem Lemmas.ReadsOnly.loads_fcount {bufs : List Nat} (h : p.ReadsOnly bufs)
     {P : {σ : Ty} → Var S.bufs σ → Int → Prop} {Γ : List Ty} (ρ : Env R Γ) (i : Expr S Γ .int)
-    (hP : ∀ {σ : Ty} (b : Var S.bufs σ) (x : Int), b.idx ∈ i.loads ∨ b.idx ∈ bufs → P b x) :
+    (hP : ∀ {σ : Ty} (b : Var S.bufs σ) (x : Int), b.idx ∈ i.loadBufs ∨ b.idx ∈ bufs → P b x) :
     (p.fcount i).Loads P c ρ :=
   Expr.Lemmas.loads_of_mem ρ _ fun b x hm => hP b x (h.fcount i _ hm)
 
@@ -386,7 +386,7 @@ theorem Lemmas.ReadsOnly.loads_fcount {bufs : List Nat} (h : p.ReadsOnly bufs)
 arguments.** -/
 theorem Lemmas.ReadsOnly.loads_fwd {bufs : List Nat} (h : p.ReadsOnly bufs)
     {P : {σ : Ty} → Var S.bufs σ → Int → Prop} {Γ : List Ty} (ρ : Env R Γ) (i k : Expr S Γ .int)
-    (hP : ∀ {σ : Ty} (b : Var S.bufs σ) (x : Int), b.idx ∈ i.loads ∨ b.idx ∈ k.loads ∨ b.idx ∈ bufs → P b x) :
+    (hP : ∀ {σ : Ty} (b : Var S.bufs σ) (x : Int), b.idx ∈ i.loadBufs ∨ b.idx ∈ k.loadBufs ∨ b.idx ∈ bufs → P b x) :
     (p.fwd i k).Loads P c ρ :=
   Expr.Lemmas.loads_of_mem ρ _ fun b x hm => hP b x (h.fwd i k _ hm)
 
@@ -394,7 +394,7 @@ theorem Lemmas.ReadsOnly.loads_fwd {bufs : List Nat} (h : p.ReadsOnly bufs)
 of its argument. -/
 theorem Lemmas.ReadsOnly.loads_bcount {bufs : List Nat} (h : p.ReadsOnly bufs)
     {P : {σ : Ty} → Var S.bufs σ → Int → Prop} {Γ : List Ty} (ρ : Env R Γ) (j : Expr S Γ .int)
-    (hP : ∀ {σ : Ty} (b : Var S.bufs σ) (x : Int), b.idx ∈ j.loads ∨ b.idx ∈ bufs → P b x) :
+    (hP : ∀ {σ : Ty} (b : Var S.bufs σ) (x : Int), b.idx ∈ j.loadBufs ∨ b.idx ∈ bufs → P b x) :
     (p.bcount j).Loads P c ρ :=
   Expr.Lemmas.loads_of_mem ρ _ fun b x hm => hP b x (h.bcount j _ hm)
 
@@ -402,7 +402,7 @@ theorem Lemmas.ReadsOnly.loads_bcount {bufs : List Nat} (h : p.ReadsOnly bufs)
 its arguments.** -/
 theorem Lemmas.ReadsOnly.loads_bwd {bufs : List Nat} (h : p.ReadsOnly bufs)
     {P : {σ : Ty} → Var S.bufs σ → Int → Prop} {Γ : List Ty} (ρ : Env R Γ) (j k : Expr S Γ .int)
-    (hP : ∀ {σ : Ty} (b : Var S.bufs σ) (x : Int), b.idx ∈ j.loads ∨ b.idx ∈ k.loads ∨ b.idx ∈ bufs → P b x) :
+    (hP : ∀ {σ : Ty} (b : Var S.bufs σ) (x : Int), b.idx ∈ j.loadBufs ∨ b.idx ∈ k.loadBufs ∨ b.idx ∈ bufs → P b x) :
     (p.bwd j k).Loads P c ρ :=
   Expr.Lemmas.loads_of_mem ρ _ fun b x hm => hP b x (h.bwd j k _ hm)
 
@@ -516,7 +516,7 @@ theorem Lemmas.block_readsOnly (s : Nat) : (block S s).ReadsOnly [] where
   fcount _ _ hb := absurd hb List.not_mem_nil
   fwd i k _ hb := by
     rcases List.mem_append.mp hb with hb | hb
-    · exact Or.inl ((List.append_nil i.loads) ▸ hb)
+    · exact Or.inl ((List.append_nil i.loadBufs) ▸ hb)
     · exact Or.inr (Or.inl hb)
   bcount _ _ hb := absurd hb List.not_mem_nil
   bwd _ _ _ hb := Or.inl hb

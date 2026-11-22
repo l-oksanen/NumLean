@@ -26,7 +26,7 @@ With `nrm = IntW.wrap w` this is the kernel on integers of the width `w`:
   positions `n * i + k` on the machine;
 * a loop runs from the machine `lo` to the machine `hi`, and its variable is a machine integer; so is the
   counter of a loop of the group;
-* the result of a primitive is the primitive's (`FnSpec.spec`) of the machine values of the arguments.
+* the result of a primitive is the primitive's (`Prim.spec`) of the machine values of the arguments.
 
 Everything else is `eval`. A store is issued with its machine index; whether the index is inside the output is
 decided as in the semantics, where the stores take effect.

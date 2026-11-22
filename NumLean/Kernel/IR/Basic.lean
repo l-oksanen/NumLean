@@ -23,7 +23,7 @@ kernel needs a bound on a size or an index. A backend chooses a machine width pe
 * `ElemKernel` is a signature and a body that computes the output element of the work item `gid`.
 
 There are no theorems about the IR itself; the ones about its semantics are in `IR/EvalLemmas.lean`. Proof
-obligation kept here: `Range.Lemmas.InR.none` (the default proof of `FnSpec.range_sound`).
+obligation kept here: `Range.Lemmas.InR.none` (the default proof of `Prim.range_sound`).
 -/
 
 @[expose] public section
@@ -105,25 +105,27 @@ def InR {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] 
   | .iarr s, some i, x => ∀ k : Fin s.numel, i.lo ≤ (x : SmallTensor Int s).getFlat k ∧ (x : SmallTensor Int s).getFlat k ≤ i.hi
   | _, _, _ => True
 
-/-- Proof obligation of `FnSpec` (the default of its field `range_sound`): no range holds of every value. -/
+/-- Proof obligation of `Prim` (the default of its field `range_sound`): no range holds of every value. -/
 theorem Lemmas.InR.none {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] (τ : Ty) (x : τ.denote R) :
     InR τ none x := by
   cases τ <;> trivial
 
 end Range
 
-/-- **A primitive of the kernel language, as the IR sees it**: a name, its meaning (a function on the values of
-every model) and the tag by which a backend prints it. `Expr.call f xs` means `f.spec` of the values of `xs`.
-Library functions are not in the IR: a call of one is ordinary statements (`KFun`). -/
-structure FnSpec (args : List Ty) (ret : Ty) : Type 2 where
+/-- **A primitive of the kernel language**: a name, its meaning (a function on the values of every model) and the
+tag by which a backend prints it. `Expr.call f xs` means `f.spec` of the values of `xs`; `Prim.call`
+(`IR/KFun.lean`) builds it from a tuple of arguments. A primitive has no implementation in the language. Library
+functions are not in the IR: a call of one is ordinary statements (`KFun`). -/
+structure Prim (args : List Ty) (ret : Ty) : Type 2 where
   name : String
+  /-- The backend's tag: the text that the backend prints for a call (a template, see `Codegen.primC`). -/
+  tag : String
   spec : {R : Type} → [ROps R] → {Rt : {r : Rank} → Shape r → Type} → [SmallTensorOps R Rt] →
     Env R args → ret.denote R
-  /-- The backend's tag (`none`: the name). -/
-  prim : Option String := none
   /-- For a primitive with an `int` result: the range of the result from the ranges of the arguments (`none`:
-  unknown). The integer analysis uses it to choose the machine integers of a launch. The backend's code for the
-  primitive must compute the result exactly whenever the arguments and this range fit its integers. -/
+  unknown, and a launch that uses the result runs the semantics). The integer analysis uses it to choose the
+  machine integers of a launch. The backend's code for the primitive must compute the result exactly whenever the
+  arguments and this range fit its integers. -/
   range : ((i : Fin args.length) → Option Range.Itv) → Option Range.Itv := fun _ => none
   /-- The range rule is sound for the specification: the one proof obligation of an integer primitive. -/
   range_sound : ∀ {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
@@ -251,8 +253,8 @@ inductive Expr (S : Sig) (Γ : List Ty) : Ty → Type 2 where
   /-- Component `k` of `a` in row-major order; `0` when `k` is out of bounds. -/
   | comp {r : Rank} {s : Shape r} (a : Expr S Γ (.arr s)) (k : Expr S Γ .int) : Expr S Γ .real
   /-- A call of a primitive: its value is `f.spec` of the values of the arguments, and the backend prints it (by
-  `f.prim`). -/
-  | call {args : List Ty} {ret : Ty} (f : FnSpec args ret) (xs : (i : Fin args.length) → Expr S Γ (args.get i)) :
+  `f.tag`). -/
+  | call {args : List Ty} {ret : Ty} (f : Prim args ret) (xs : (i : Fin args.length) → Expr S Γ (args.get i)) :
       Expr S Γ ret
   /-- The sum of the products of the components, in row-major order: NumLean's `unrolledSum` (`x₀ y₀ + x₁ y₁ + …`,
   left-associated). On vectors this is `SmallTensor.dot`. -/
@@ -261,16 +263,16 @@ inductive Expr (S : Sig) (Γ : List Ty) : Ty → Type 2 where
 /-- An unsigned literal: `n` modulo the width. It is a primitive without arguments whose tag is the C literal. -/
 def Expr.ulit {S : Sig} {Γ : List Ty} : (b : Bool) → Nat → Expr S Γ (.uint b)
   | false, n =>
-    .call (args := []) { name := "u32", spec := fun _ => UInt32.ofNat n, prim := some s!"{n % 2 ^ 32}u" }
+    .call (args := []) { name := "u32", tag := s!"{n % 2 ^ 32}u", spec := fun _ => UInt32.ofNat n }
       (fun i => i.elim0)
   | true, n =>
-    .call (args := []) { name := "u64", spec := fun _ => UInt64.ofNat n, prim := some s!"{n % 2 ^ 64}ul" }
+    .call (args := []) { name := "u64", tag := s!"{n % 2 ^ 64}ul", spec := fun _ => UInt64.ofNat n }
       (fun i => i.elim0)
 
 /-- The small array of integers with every component `0`: a primitive without arguments (its range is `[0, 0]`). -/
 def Expr.izero {S : Sig} {Γ : List Ty} {r : Rank} {s : Shape r} : Expr S Γ (.iarr s) :=
   .call (args := [])
-    { name := "izero", spec := fun _ => (0 : SmallTensor Int s), prim := some "((I)0)"
+    { name := "izero", tag := "((I)0)", spec := fun _ => (0 : SmallTensor Int s)
       range := fun _ => some ⟨0, 0⟩
       range_sound := by
         intro R _ Rt _ v rs _ k
@@ -395,29 +397,29 @@ def Body.axisRanks {S : Sig} : {Γ : List Ty} → {τ : Ty} → Body S Γ τ →
 /-! ### The buffers a statement reads and stores to -/
 
 /-- The readable buffers (by position) whose elements an expression loads. -/
-def Expr.loads {S : Sig} {Γ : List Ty} : {τ : Ty} → Expr S Γ τ → List Nat
+def Expr.loadBufs {S : Sig} {Γ : List Ty} : {τ : Ty} → Expr S Γ τ → List Nat
   | _, .var _ | _, .param _ | _, .gid | _, .len _ | _, .litInt _ | _, .litNat _ | _, .litSci _ _ _
   | _, .litBool _ | _, .dim _ _ | _, .odim _ | _, .gaxis _ _ => []
-  | _, .load b i => b.idx :: i.loads
-  | _, .loadv b _ i => b.idx :: i.loads
-  | _, .runa _ a | _, .ineg a | _, .not a | _, .toReal a | _, .vconst a | _, .vuna _ a => a.loads
+  | _, .load b i => b.idx :: i.loadBufs
+  | _, .loadv b _ i => b.idx :: i.loadBufs
+  | _, .runa _ a | _, .ineg a | _, .not a | _, .toReal a | _, .vconst a | _, .vuna _ a => a.loadBufs
   | _, .rbin _ a b | _, .ibin _ a b | _, .rcmp _ a b | _, .icmp _ a b | _, .and a b | _, .or a b
-  | _, .vbin _ a b | _, .dot a b => a.loads ++ b.loads
-  | _, .comp a k => a.loads ++ k.loads
-  | _, .select c a b => c.loads ++ a.loads ++ b.loads
-  | _, .vofFn f => (List.finRange _).flatMap fun j => (f j).loads
-  | _, .call _ xs => (List.finRange _).flatMap fun j => (xs j).loads
+  | _, .vbin _ a b | _, .dot a b => a.loadBufs ++ b.loadBufs
+  | _, .comp a k => a.loadBufs ++ k.loadBufs
+  | _, .select c a b => c.loadBufs ++ a.loadBufs ++ b.loadBufs
+  | _, .vofFn f => (List.finRange _).flatMap fun j => (f j).loadBufs
+  | _, .call _ xs => (List.finRange _).flatMap fun j => (xs j).loadBufs
 
 /-- The readable buffers (by position) a statement loads from. -/
-def Stmt.loads {S : Sig} : {Γ : List Ty} → Stmt S Γ → List Nat
+def Stmt.loadBufs {S : Sig} : {Γ : List Ty} → Stmt S Γ → List Nat
   | _, .skip => []
-  | _, .seq a b => a.loads ++ b.loads
-  | _, .assign _ e => e.loads
-  | _, .setComp _ k e => k.loads ++ e.loads
-  | _, .letMut e rest => e.loads ++ rest.loads
-  | _, .ite c t e => c.loads ++ t.loads ++ e.loads
-  | _, .forRange lo hi body => lo.loads ++ hi.loads ++ body.loads
-  | _, .store _ i e => i.loads ++ e.loads
+  | _, .seq a b => a.loadBufs ++ b.loadBufs
+  | _, .assign _ e => e.loadBufs
+  | _, .setComp _ k e => k.loadBufs ++ e.loadBufs
+  | _, .letMut e rest => e.loadBufs ++ rest.loadBufs
+  | _, .ite c t e => c.loadBufs ++ t.loadBufs ++ e.loadBufs
+  | _, .forRange lo hi body => lo.loadBufs ++ hi.loadBufs ++ body.loadBufs
+  | _, .store _ i e => i.loadBufs ++ e.loadBufs
 
 /-- The writable buffers (by position) a statement stores to. -/
 def Stmt.storesTo {S : Sig} : {Γ : List Ty} → Stmt S Γ → List Nat

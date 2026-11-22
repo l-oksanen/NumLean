@@ -6,22 +6,22 @@ public import NumLean.Kernel.IR.EvalLemmas
 /-!
 # Soundness of the conditions of a launch: statements
 
-The walk over a statement (`SBound.stmtSV`, `Machine/InBounds.lean`) is sound: when the state after it is good,
+The walk over a statement (`InBounds.stmtSV`, `Machine/InBounds.lean`) is sound: when the state after it is good,
 the facts it was given hold and the bounds of the locals hold before it, then
 
 * every load that the run of the statement performs is inside its buffer (`Stmt.GLoads`, with lazy guards or
   without, as the walk was run);
 * every store it issues has its index inside the buffer it goes to, of the size the walk was given
-  (`SBound.Cx.osize`);
+  (`InBounds.Cx.osize`);
 * the bounds after it hold of the locals after it.
 
 The numbers `ν` of the proof have the values of the locals at the symbolic atoms `Bound.Atom.loc`
-(`SBound.LocOK`), so they change with the environment: after the statement they are `SBound.reloc ν` of the
+(`InBounds.LocOK`), so they change with the environment: after the statement they are `InBounds.reloc ν` of the
 environment after it. A bound that is kept across a change of a local does not mention it
 (`Machine/Internal/InBoundsLocals.lean`), and the variable of a loop keeps bounds that mention the locals that the
 body does not assign, which the body does not change (`Stmt.Lemmas.intAt_eval`).
 
-`SBound.Lemmas.stmt_good_before`, `SBound.Lemmas.stmt_sound`.
+`InBounds.Lemmas.stmt_good_before`, `InBounds.Lemmas.stmt_sound`.
 -/
 
 @[expose] public section
@@ -30,7 +30,7 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-namespace SBound
+namespace InBounds
 
 open NumLean.KernelLang.Bound (Atom Mono Poly)
 
@@ -352,6 +352,6 @@ theorem Lemmas.stmt_sound {Γ : List Ty} (st : Stmt S Γ) :
 
 end Walk
 
-end SBound
+end InBounds
 
 end NumLean.KernelLang

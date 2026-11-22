@@ -218,16 +218,16 @@ theorem Expr.Internal.eval_shiftFlatN (c : Ctx R S) (ρ : Env R Γ) {d : Nat} (n
 
 /-- The buffers that occur in a value chosen by a slot. -/
 theorem Expr.Internal.loads_slotCase (s : Nat) (f : Fin s → Expr S Γ .int) (k : Expr S Γ .int) :
-    ∀ b ∈ (Expr.slotCase s f k).loads, b ∈ k.loads ∨ ∃ q, b ∈ (f q).loads := by
+    ∀ b ∈ (Expr.slotCase s f k).loadBufs, b ∈ k.loadBufs ∨ ∃ q, b ∈ (f q).loadBufs := by
   have key : ∀ l : List (Fin s), ∀ b ∈
-      (l.foldr (fun a acc => Expr.select (.icmp .eq k (.litInt (a.val : Int))) (f a) acc) (.litInt 0)).loads,
-      b ∈ k.loads ∨ ∃ q, b ∈ (f q).loads := by
+      (l.foldr (fun a acc => Expr.select (.icmp .eq k (.litInt (a.val : Int))) (f a) acc) (.litInt 0)).loadBufs,
+      b ∈ k.loadBufs ∨ ∃ q, b ∈ (f q).loadBufs := by
     intro l
     induction l with
     | nil => intro b hb; cases hb
     | cons a l ih =>
       intro b hb
-      simp only [List.foldr_cons, Expr.loads, List.append_nil, List.mem_append] at hb
+      simp only [List.foldr_cons, Expr.loadBufs, List.append_nil, List.mem_append] at hb
       rcases hb with (hb | hb) | hb
       · exact Or.inl hb
       · exact Or.inr ⟨a, hb⟩
@@ -236,13 +236,13 @@ theorem Expr.Internal.loads_slotCase (s : Nat) (f : Fin s → Expr S Γ .int) (k
 
 /-- The buffers that occur in `Expr.shiftOk`. -/
 theorem Expr.Internal.loads_shiftOk : ∀ {d : Nat} (n m off : Fin d → Expr S Γ .int) (g : Expr S Γ .int),
-    ∀ b ∈ (Expr.shiftOk n m off g).loads,
-      b ∈ g.loads ∨ (∃ a, b ∈ (n a).loads) ∨ (∃ a, b ∈ (m a).loads) ∨ ∃ a, b ∈ (off a).loads
+    ∀ b ∈ (Expr.shiftOk n m off g).loadBufs,
+      b ∈ g.loadBufs ∨ (∃ a, b ∈ (n a).loadBufs) ∨ (∃ a, b ∈ (m a).loadBufs) ∨ ∃ a, b ∈ (off a).loadBufs
   | 0, _, _, _, _ => fun b hb => by cases hb
   | d + 1, n, m, off, g => fun b hb => by
     have ih := loads_shiftOk (fun a => n a.castSucc) (fun a => m a.castSucc) (fun a => off a.castSucc)
       (.ibin .div g (n (Fin.last d))) b
-    simp only [Expr.shiftOk, Expr.loads, List.nil_append, List.mem_append] at hb ih
+    simp only [Expr.shiftOk, Expr.loadBufs, List.nil_append, List.mem_append] at hb ih
     rcases hb with ((((hb | hb) | hb) | (((hb | hb) | hb) | hb)) | hb)
     · exact Or.inl hb
     · exact Or.inr (Or.inl ⟨_, hb⟩)
@@ -260,13 +260,13 @@ theorem Expr.Internal.loads_shiftOk : ∀ {d : Nat} (n m off : Fin d → Expr S 
 
 /-- The buffers that occur in `Expr.shiftVal`. -/
 theorem Expr.Internal.loads_shiftVal : ∀ {d : Nat} (n m off : Fin d → Expr S Γ .int) (g : Expr S Γ .int),
-    ∀ b ∈ (Expr.shiftVal n m off g).loads,
-      b ∈ g.loads ∨ (∃ a, b ∈ (n a).loads) ∨ (∃ a, b ∈ (m a).loads) ∨ ∃ a, b ∈ (off a).loads
+    ∀ b ∈ (Expr.shiftVal n m off g).loadBufs,
+      b ∈ g.loadBufs ∨ (∃ a, b ∈ (n a).loadBufs) ∨ (∃ a, b ∈ (m a).loadBufs) ∨ ∃ a, b ∈ (off a).loadBufs
   | 0, _, _, _, _ => fun b hb => by cases hb
   | d + 1, n, m, off, g => fun b hb => by
     have ih := loads_shiftVal (fun a => n a.castSucc) (fun a => m a.castSucc) (fun a => off a.castSucc)
       (.ibin .div g (n (Fin.last d))) b
-    simp only [Expr.shiftVal, Expr.loads, List.mem_append] at hb ih
+    simp only [Expr.shiftVal, Expr.loadBufs, List.mem_append] at hb ih
     rcases hb with ((hb | hb) | ((hb | hb) | hb))
     · rcases ih hb with (h | h) | ⟨a, h⟩ | ⟨a, h⟩ | ⟨a, h⟩
       · exact Or.inl h
@@ -401,12 +401,12 @@ theorem Internal.identity_readsOnly : (identity S).ReadsOnly [] where
 /-- The buffers in the two parts of a grid shift whose extents load nothing and whose offsets load what the slot
 loads. -/
 theorem Internal.shift_loads {Γ : List Ty} {d : Nat} (nE mE offs : Fin d → Expr S Γ .int) (g k : Expr S Γ .int)
-    (hn : ∀ a, (nE a).loads = []) (hm : ∀ a, (mE a).loads = []) (ho : ∀ a, ∀ b ∈ (offs a).loads, b ∈ k.loads)
+    (hn : ∀ a, (nE a).loadBufs = []) (hm : ∀ a, (mE a).loadBufs = []) (ho : ∀ a, ∀ b ∈ (offs a).loadBufs, b ∈ k.loadBufs)
     (b : Nat) :
-    (b ∈ (Expr.shiftOk nE mE offs g).loads → b ∈ g.loads ∨ b ∈ k.loads) ∧
-      (b ∈ (Expr.shiftVal nE mE offs g).loads → b ∈ g.loads ∨ b ∈ k.loads) := by
-  have fin : b ∈ g.loads ∨ (∃ a, b ∈ (nE a).loads) ∨ (∃ a, b ∈ (mE a).loads) ∨ (∃ a, b ∈ (offs a).loads) →
-      b ∈ g.loads ∨ b ∈ k.loads := by
+    (b ∈ (Expr.shiftOk nE mE offs g).loadBufs → b ∈ g.loadBufs ∨ b ∈ k.loadBufs) ∧
+      (b ∈ (Expr.shiftVal nE mE offs g).loadBufs → b ∈ g.loadBufs ∨ b ∈ k.loadBufs) := by
+  have fin : b ∈ g.loadBufs ∨ (∃ a, b ∈ (nE a).loadBufs) ∨ (∃ a, b ∈ (mE a).loadBufs) ∨ (∃ a, b ∈ (offs a).loadBufs) →
+      b ∈ g.loadBufs ∨ b ∈ k.loadBufs := by
     rintro (h | ⟨a, h⟩ | ⟨a, h⟩ | ⟨a, h⟩)
     · exact Or.inl h
     · rw [hn a] at h; cases h
@@ -417,7 +417,7 @@ theorem Internal.shift_loads {Γ : List Ty} {d : Nat} (nE mE offs : Fin d → Ex
 
 /-- The offsets chosen by a slot load what the slot loads, when the offsets load nothing. -/
 theorem Internal.slotCase_loads {Γ : List Ty} (s : Nat) (f : Fin s → Expr S Γ .int) (k : Expr S Γ .int)
-    (hf : ∀ q, (f q).loads = []) : ∀ b ∈ (Expr.slotCase s f k).loads, b ∈ k.loads := by
+    (hf : ∀ q, (f q).loadBufs = []) : ∀ b ∈ (Expr.slotCase s f k).loadBufs, b ∈ k.loadBufs := by
   intro b hb
   rcases Expr.Internal.loads_slotCase s f k b hb with h | ⟨q, h⟩
   · exact h
@@ -425,15 +425,15 @@ theorem Internal.slotCase_loads {Γ : List Ty} (s : Nat) (f : Fin s → Expr S �
 
 /-- The grid shift pattern reads no buffer, when its extents and offsets read none. -/
 theorem Internal.shiftN_readsOnly {d : Nat} (nE mE : Fin d → IntExpr S) (s : Nat) (offE : Fin s → Fin d → IntExpr S)
-    (hn : ∀ (a : Fin d) {Γ : List Ty}, (nE a (Γ := Γ)).loads = [])
-    (hm : ∀ (a : Fin d) {Γ : List Ty}, (mE a (Γ := Γ)).loads = [])
-    (hoff : ∀ (q : Fin s) (a : Fin d) {Γ : List Ty}, (offE q a (Γ := Γ)).loads = []) :
+    (hn : ∀ (a : Fin d) {Γ : List Ty}, (nE a (Γ := Γ)).loadBufs = [])
+    (hm : ∀ (a : Fin d) {Γ : List Ty}, (mE a (Γ := Γ)).loadBufs = [])
+    (hoff : ∀ (q : Fin s) (a : Fin d) {Γ : List Ty}, (offE q a (Γ := Γ)).loadBufs = []) :
     (shiftN nE mE s offE).ReadsOnly [] where
   fcount _ _ hb := by cases hb
   fwd {Γ} i k b hb := by
     have aux := Internal.shift_loads (fun a => nE a (Γ := Γ)) (fun a => mE a) (fun a => Expr.slotCase s (fun q => offE q a) k) i k
       (fun a => hn a) (fun a => hm a) (fun a => Internal.slotCase_loads s _ k fun q => hoff q a) b
-    simp only [shiftN, Expr.shiftFlatN, Expr.loads, List.nil_append, List.append_nil, List.mem_append] at hb
+    simp only [shiftN, Expr.shiftFlatN, Expr.loadBufs, List.nil_append, List.append_nil, List.mem_append] at hb
     rcases hb with (hb | hb) | hb
     · exact Or.inl hb
     · rcases aux.1 hb with h | h
@@ -447,7 +447,7 @@ theorem Internal.shiftN_readsOnly {d : Nat} (nE mE : Fin d → IntExpr S) (s : N
     have aux := Internal.shift_loads (fun a => mE a (Γ := Γ)) (fun a => nE a)
       (fun a => .ineg (Expr.slotCase s (fun q => offE q a) k)) j k
       (fun a => hm a) (fun a => hn a) (fun a => Internal.slotCase_loads s _ k fun q => hoff q a) b
-    simp only [shiftN, Expr.loads, List.nil_append, List.append_nil, List.mem_append] at hb
+    simp only [shiftN, Expr.loadBufs, List.nil_append, List.append_nil, List.mem_append] at hb
     rcases hb with (hb | hb) | hb | hb
     · exact Or.inl hb
     · rcases aux.1 hb with h | h
@@ -460,10 +460,10 @@ theorem Internal.shiftN_readsOnly {d : Nat} (nE mE : Fin d → IntExpr S) (s : N
 
 /-- The grid shift pattern with two axes reads no buffer, when its extents and offsets read none. -/
 theorem Internal.shift2_readsOnly (nyE nxE myE mxE : IntExpr S) (s : Nat) (dyE dxE : Fin s → IntExpr S)
-    (hny : ∀ {Γ : List Ty}, (nyE (Γ := Γ)).loads = []) (hnx : ∀ {Γ : List Ty}, (nxE (Γ := Γ)).loads = [])
-    (hmy : ∀ {Γ : List Ty}, (myE (Γ := Γ)).loads = []) (hmx : ∀ {Γ : List Ty}, (mxE (Γ := Γ)).loads = [])
-    (hdy : ∀ (q : Fin s) {Γ : List Ty}, (dyE q (Γ := Γ)).loads = [])
-    (hdx : ∀ (q : Fin s) {Γ : List Ty}, (dxE q (Γ := Γ)).loads = []) :
+    (hny : ∀ {Γ : List Ty}, (nyE (Γ := Γ)).loadBufs = []) (hnx : ∀ {Γ : List Ty}, (nxE (Γ := Γ)).loadBufs = [])
+    (hmy : ∀ {Γ : List Ty}, (myE (Γ := Γ)).loadBufs = []) (hmx : ∀ {Γ : List Ty}, (mxE (Γ := Γ)).loadBufs = [])
+    (hdy : ∀ (q : Fin s) {Γ : List Ty}, (dyE q (Γ := Γ)).loadBufs = [])
+    (hdx : ∀ (q : Fin s) {Γ : List Ty}, (dxE q (Γ := Γ)).loadBufs = []) :
     (shift2 nyE nxE myE mxE s dyE dxE).ReadsOnly [] :=
   Internal.shiftN_readsOnly _ _ s _
     (fun a {Γ} => by
@@ -481,19 +481,19 @@ theorem Internal.shift2_readsOnly (nyE nxE myE mxE : IntExpr S) (s : Nat) (dyE d
 
 /-- The table pattern reads its three buffers only, when the two numbers read none. -/
 theorem Internal.table_readsOnly (s : Nat) (mE nE : IntExpr S) (conn ptr items : Var S.bufs .int)
-    (hm : ∀ {Γ : List Ty}, (mE (Γ := Γ)).loads = []) (hn : ∀ {Γ : List Ty}, (nE (Γ := Γ)).loads = []) :
+    (hm : ∀ {Γ : List Ty}, (mE (Γ := Γ)).loadBufs = []) (hn : ∀ {Γ : List Ty}, (nE (Γ := Γ)).loadBufs = []) :
     (table s mE nE conn ptr items).ReadsOnly [conn.idx, ptr.idx, items.idx] where
   fcount _ _ hb := by cases hb
   fwd i k b hb := by
-    simp only [table, Expr.loads, hn, List.nil_append, List.append_nil, List.mem_append, List.mem_cons,
+    simp only [table, Expr.loadBufs, hn, List.nil_append, List.append_nil, List.mem_append, List.mem_cons,
       List.not_mem_nil, or_false] at hb ⊢
     tauto
   bcount j b hb := by
-    simp only [table, Expr.loads, List.append_nil, List.mem_append, List.mem_cons, List.not_mem_nil,
+    simp only [table, Expr.loadBufs, List.append_nil, List.mem_append, List.mem_cons, List.not_mem_nil,
       or_false] at hb ⊢
     tauto
   bwd j k b hb := by
-    simp only [table, Expr.loads, hm, List.nil_append, List.append_nil, List.mem_append, List.mem_cons,
+    simp only [table, Expr.loadBufs, hm, List.nil_append, List.append_nil, List.mem_append, List.mem_cons,
       List.not_mem_nil, or_false] at hb ⊢
     tauto
 
@@ -598,44 +598,44 @@ theorem Internal.readsOnly_lift {S' : Sig} {p : AccessPattern S} {bufs : List Na
     (hσ : σ.LoadsIn bufs') :
     (p.lift σ).ReadsOnly bufs' where
   fcount i b hb := by
-    rcases Expr.Lemmas.mem_loads_inst (arg1 i) i.loads (fun v b hb => by
+    rcases Expr.Lemmas.mem_loadBufs_inst (arg1 i) i.loadBufs (fun v b hb => by
         cases v with
         | here => exact hb
         | there w => nomatch w) _ b hb
       with hb | hb
-    · exact Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hσ _
+    · exact Or.inr (Expr.Lemmas.mem_loadBufs_subst σ bufs' hσ _
         (fun b' hb' => hbuf b' ((h.fcount (.var .here) _ hb').resolve_left List.not_mem_nil)) b hb)
     · exact Or.inl hb
   fwd i k b hb := by
-    rcases Expr.Lemmas.mem_loads_inst (arg2 i k) (i.loads ++ k.loads) (fun v b hb => by
+    rcases Expr.Lemmas.mem_loadBufs_inst (arg2 i k) (i.loadBufs ++ k.loadBufs) (fun v b hb => by
         cases v with
         | here => exact List.mem_append_left _ hb
         | there w => cases w with
           | here => exact List.mem_append_right _ hb
           | there u => nomatch u) _ b hb with hb | hb
-    · refine Or.inr (Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hσ _ (fun b' hb' => hbuf b' ?_) b hb))
+    · refine Or.inr (Or.inr (Expr.Lemmas.mem_loadBufs_subst σ bufs' hσ _ (fun b' hb' => hbuf b' ?_) b hb))
       rcases h.fwd (.var .here) (.var (.there .here)) _ hb' with h1 | h1 | h1
       · exact absurd h1 List.not_mem_nil
       · exact absurd h1 List.not_mem_nil
       · exact h1
     · exact (List.mem_append.mp hb).elim Or.inl fun h' => Or.inr (Or.inl h')
   bcount j b hb := by
-    rcases Expr.Lemmas.mem_loads_inst (arg1 j) j.loads (fun v b hb => by
+    rcases Expr.Lemmas.mem_loadBufs_inst (arg1 j) j.loadBufs (fun v b hb => by
         cases v with
         | here => exact hb
         | there w => nomatch w) _ b hb
       with hb | hb
-    · exact Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hσ _
+    · exact Or.inr (Expr.Lemmas.mem_loadBufs_subst σ bufs' hσ _
         (fun b' hb' => hbuf b' ((h.bcount (.var .here) _ hb').resolve_left List.not_mem_nil)) b hb)
     · exact Or.inl hb
   bwd j k b hb := by
-    rcases Expr.Lemmas.mem_loads_inst (arg2 j k) (j.loads ++ k.loads) (fun v b hb => by
+    rcases Expr.Lemmas.mem_loadBufs_inst (arg2 j k) (j.loadBufs ++ k.loadBufs) (fun v b hb => by
         cases v with
         | here => exact List.mem_append_left _ hb
         | there w => cases w with
           | here => exact List.mem_append_right _ hb
           | there u => nomatch u) _ b hb with hb | hb
-    · refine Or.inr (Or.inr (Expr.Lemmas.mem_loads_subst σ bufs' hσ _ (fun b' hb' => hbuf b' ?_) b hb))
+    · refine Or.inr (Or.inr (Expr.Lemmas.mem_loadBufs_subst σ bufs' hσ _ (fun b' hb' => hbuf b' ?_) b hb))
       rcases h.bwd (.var .here) (.var (.there .here)) _ hb' with h1 | h1 | h1
       · exact absurd h1 List.not_mem_nil
       · exact absurd h1 List.not_mem_nil

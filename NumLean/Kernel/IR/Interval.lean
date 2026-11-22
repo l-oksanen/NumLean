@@ -6,8 +6,8 @@ public import NumLean.Kernel.IR.Eval
 # Intervals of integers
 
 The arithmetic of `Range.Itv` (the type is in `IR/Basic.lean`): the interval of a sum, a product, a quotient and
-a remainder rounding toward zero, a minimum, a maximum, and `Range.ibin` for the binary integer operations of
-the IR. The range rule of an integer primitive (`FnSpec.range`) is written with them.
+a remainder rounding toward zero, a minimum, a maximum, the greatest magnitude (`Range.Itv.mag`), and `Range.ibin` for the binary integer operations of
+the IR. The range rule of an integer primitive (`Prim.range`) is written with them.
 
 `Range.Itv.Mem x i`: `x` lies in the interval `i`. That the intervals contain the values is in
 `IR/IntervalLemmas.lean`.
@@ -59,6 +59,9 @@ def imax (a b : Itv) : Itv := ⟨max a.lo b.lo, max a.hi b.hi⟩
 
 /-- `x` lies in the interval. -/
 def Mem (x : Int) (i : Itv) : Prop := i.lo ≤ x ∧ x ≤ i.hi
+
+/-- The greatest magnitude of an integer of the interval. -/
+def mag (i : Itv) : Nat := max i.lo.natAbs i.hi.natAbs
 
 end Itv
 

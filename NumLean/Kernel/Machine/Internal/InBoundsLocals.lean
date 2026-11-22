@@ -9,13 +9,13 @@ public import NumLean.Kernel.IR.EvalLemmas
 A bound of the walk (`Machine/InBounds.lean`) may mention the value of a local (`Bound.Atom.loc`) or the index of
 the running group (`Bound.Atom.gix`). The numbers `ν` of the soundness proof therefore depend on the work item:
 they are the numbers of the launch, with the values of the locals of the environment at the atoms `loc`. This
-file is what the proof needs when the environment changes, in the namespace `SBound.Lemmas`.
+file is what the proof needs when the environment changes, in the namespace `InBounds.Lemmas`.
 
 * `SPoly.eval_congr`: a polynomial has the same value for two `ν` that agree on its atoms; `holds_restrict`,
   `EnvOK.restrict`, `factsOK_restrict`: bounds restricted to some atoms (`SV.restrict`) hold for every `ν'` that
   agrees with `ν` on these atoms; `good_congr`: the conditions of a launch do not see the symbolic atoms;
-* `SBound.LocOK ν Γ ρ`: the atoms `loc` are the values of the `int` locals of `ρ`; `SBound.reloc ν ρ`: `ν` with
-  the atoms `loc` read from `ρ`; `SBound.OffLoc ν ν'`: `ν'` is `ν` but for the atoms `loc`;
+* `InBounds.LocOK ν Γ ρ`: the atoms `loc` are the values of the `int` locals of `ρ`; `InBounds.reloc ν ρ`: `ν` with
+  the atoms `loc` read from `ρ`; `InBounds.OffLoc ν ν'`: `ν'` is `ν` but for the atoms `loc`;
 * `reloc_tail`, `reloc_of_frame`: the atoms on which `reloc ν ρ'` is `ν`, when a local is added and when `ρ'` is
   `ρ` but for some locals (with the frame lemma `Stmt.Lemmas.intAt_eval`, `Machine/Internal/Locals.lean`).
 -/
@@ -26,7 +26,7 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-namespace SBound
+namespace InBounds
 
 open NumLean.KernelLang.Bound (Atom Mono Poly)
 open NumLean.KernelLang.Bound.Poly (evalTerms mval)
@@ -319,6 +319,6 @@ theorem Lemmas.idx_lt : {Γ : List Ty} → {τ : Ty} → (x : Var Γ τ) → x.i
 
 end Loc
 
-end SBound
+end InBounds
 
 end NumLean.KernelLang

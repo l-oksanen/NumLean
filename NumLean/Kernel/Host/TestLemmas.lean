@@ -23,7 +23,7 @@ These are the hypotheses of the trusted statement about the compiled code (`Host
 The test reads the numbers of a launch without building the views and the lists that these analyses are stated
 with. That it computes the same values: `Host.Lemmas.atom_eq` (the numbers are `Kernel.atoms`),
 `Host.Lemmas.polyVal_eq` (the polynomial is `Bound.Poly.eval`), `Host.Lemmas.condsOK_eq` (the conditions are
-`SBound.Cond.holds`), `Host.Lemmas.below_iff`, `elemsUp_eq`, `elemsDown_eq` (the limits and the elements of the
+`InBounds.Cond.holds`), `Host.Lemmas.below_iff`, `elemsUp_eq`, `elemsDown_eq` (the limits and the elements of the
 output are what the module documentation of `Host/Test.lean` says). The proofs are in `Host/Internal/Test.lean`.
 -/
 
@@ -62,10 +62,10 @@ theorem Lemmas.elemsUp_eq (m wd : Nat) : elemsUp m wd = (m + wd - 1) / wd := Int
 theorem Lemmas.elemsDown_eq (m wd : Nat) : elemsDown m wd = m / wd := Internal.elemsDown_eq m wd
 
 omit [ROps R] in
-/-- **The conditions of a plan as the test of a launch evaluates them are `SBound.Cond.holds`** of the conditions
+/-- **The conditions of a plan as the test of a launch evaluates them are `InBounds.Cond.holds`** of the conditions
 of the kernel, each. -/
 theorem Lemmas.condsOK_eq (ν : Bound.Atom → Nat) (ps : List Ty) (params : Env R ps) (Γ : List Ty) (ins : Ins R Γ)
-    (cs : List SBound.Cond) :
+    (cs : List InBounds.Cond) :
     condsOK ν ps params Γ ins (cs.map condLaunch) =
       cs.all fun c => c.holds ν (fun j => decide (0 ≤ params.intAt j)) (fun b => (Ins.enonneg Γ ins).getD b false) :=
   Internal.condsOK_eq ν ps params Γ ins cs

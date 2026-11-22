@@ -18,8 +18,7 @@ The domain of the soundness proof of `Machine/Bound.lean` (the theorem is `Kerne
 * the accumulator only grows (`Bound.Acc.le`), and when the last one is good (`Bound.Good`: nothing unknown, the
   hull at most `M`) every integer on the way has magnitude at most `M`;
 * `Bound.EnvOK`: the abstract environment describes the locals (`EnvOK.get`, `EnvOK.set`, `EnvOK.of_entails`,
-  `EnvOK.join_left`, …), and `Bound.ValOK` for one value;
-* `forLoop_inv_idx`: two loops whose iterations agree where an invariant holds.
+  `EnvOK.join_left`, …), and `Bound.ValOK` for one value.
 -/
 
 @[expose] public section
@@ -458,16 +457,6 @@ theorem Lemmas.EnvOK.of_counters {Γ : List Ty} (ρa ρh : AEnv) (cs : List (Nat
       fun num t ht => by rw [hok.1.1.2] at ht; simp at ht, fun i hi' => by rw [hok.1.2] at hi'; simp at hi'⟩
 
 end Env
-
-/-- **Two loops whose iterations agree where an invariant of the iteration number holds** compute the same, and
-the invariant of the last number holds after them. -/
-theorem Lemmas.forLoop_inv_idx {α : Type} (J : Nat → α → Prop) (l : Int) (f g : Int → α → α) (cnt : Nat)
-    (h : ∀ k, k < cnt → ∀ a, J k a → f (l + k) a = g (l + k) a ∧ J (k + 1) (g (l + k) a)) (a0 : α) (h0 : J 0 a0) :
-    forLoop l cnt f a0 = forLoop l cnt g a0 ∧ J cnt (forLoop l cnt g a0) :=
-  KernelLang.Lemmas.forLoop_inv_count (fun k b => forLoop l k f a0 = b ∧ J k b) l cnt g a0 ⟨rfl, h0⟩
-    fun k b hk hb => by
-      obtain ⟨e, j⟩ := h k hk b hb.2
-      exact ⟨by rw [KernelLang.Lemmas.forLoop_succ, hb.1, e], j⟩
 
 end Bound
 

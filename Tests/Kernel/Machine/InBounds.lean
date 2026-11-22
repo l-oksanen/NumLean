@@ -69,7 +69,7 @@ The launches are described by their numbers only (`BufView`s with a size and no 
 
 namespace NumLean.Tests.KernelLang.MachineInBounds
 
-open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.SBound NumLean.Tests.KernelLang.MachineUtil
+open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.InBounds NumLean.Tests.KernelLang.MachineUtil
 open NumLean.Tests.KernelLang.Examples
 
 /-- An atom as text. -/

@@ -184,8 +184,8 @@ def Subst.front (S : Sig) (pp pb po : List Ty) (Δ : List Ty) :
 /-- The buffers (by position) that the expressions of the substitution load: the expressions of the parameters
 and of the position load from `L` only. -/
 def Subst.LoadsIn (σ : Subst S S' Δ) (L : List Nat) : Prop :=
-  (∀ {τ : Ty} (v : Var S.params τ), ∀ b ∈ (σ.param v).loads, b ∈ L) ∧ (∀ b ∈ σ.gid.loads, b ∈ L) ∧
-    (∀ r k : Nat, ∀ b ∈ (σ.gaxis r k).loads, b ∈ L) ∧ ∀ k : Nat, ∀ b ∈ (σ.odim k).loads, b ∈ L
+  (∀ {τ : Ty} (v : Var S.params τ), ∀ b ∈ (σ.param v).loadBufs, b ∈ L) ∧ (∀ b ∈ σ.gid.loadBufs, b ∈ L) ∧
+    (∀ r k : Nat, ∀ b ∈ (σ.gaxis r k).loadBufs, b ∈ L) ∧ ∀ k : Nat, ∀ b ∈ (σ.odim k).loadBufs, b ∈ L
 
 section Eval
 

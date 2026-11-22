@@ -70,7 +70,7 @@ def Prog.outerNoLoad (j : Nat) : {d : Nat} → {Γ : List Ty} → Prog S shared 
   | _, _, .skip => true
   | _, _, .seq a b => a.outerNoLoad j && b.outerNoLoad j
   | _, _, .step _ => true
-  | _, _, .letMut e rest => !e.loads.contains (shared.length + j) && rest.outerNoLoad j
-  | _, _, .forRange lo hi body => !lo.loads.contains j && !hi.loads.contains j && body.outerNoLoad j
+  | _, _, .letMut e rest => !e.loadBufs.contains (shared.length + j) && rest.outerNoLoad j
+  | _, _, .forRange lo hi body => !lo.loadBufs.contains j && !hi.loadBufs.contains j && body.outerNoLoad j
 
 end NumLean.KernelLang

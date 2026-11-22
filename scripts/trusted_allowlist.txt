@@ -19,8 +19,8 @@ NumLean/Interface/Host/Internal/TensorScatter.lean implemented_by 1
 NumLean/Interface/Host/Internal/TensorScatter.lean lcProof 3
 NumLean/Interface/Host/Internal/TensorScatter.lean unsafe 2
 NumLean/Interface/Host/Internal/TensorType.lean implemented_by 3
-NumLean/Kernel/Host/Attr.lean implemented_by 4
-NumLean/Kernel/Host/Attr.lean unsafe 4
+NumLean/Kernel/Host/Attr.lean implemented_by 1
+NumLean/Kernel/Host/Attr.lean unsafe 1
 NumLean/Kernel/Host/Compiled.lean implemented_by 1
 NumLean/Meta/Visualize/Command.lean unsafe 2
 NumLean/Scalar/AdaptiveFloat.lean implemented_by 2

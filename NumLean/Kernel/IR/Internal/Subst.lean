@@ -7,7 +7,7 @@ public import NumLean.Kernel.IR.EvalLemmas
 # Proofs: substitution does not change the meaning
 
 The proofs of the theorems that `IR/SubstLemmas.lean` states. The one induction over expressions is about
-`Expr.substWith` (`eval_substWith`, `loads_substWith`, `mem_loads_substWith`); `Expr.rename`, `Expr.inst` and
+`Expr.substWith` (`eval_substWith`, `loads_substWith`, `mem_loadBufs_substWith`); `Expr.rename`, `Expr.inst` and
 `Expr.subst` are instances of it. The inductions over statements and bodies are about `Stmt.subst`,
 `Body.toAssign` and `Body.toStore`.
 -/
@@ -70,11 +70,11 @@ theorem Expr.Internal.loads_substWith {c : Ctx R S} {c' : Ctx R S'} {Γ Γ' : Li
     simp only [Expr.substWith, Expr.Loads]
     exact fun j => ih j (hl j)
 
-theorem Expr.Internal.mem_loads_substWith {Γ Γ' : List Ty} (var : {τ : Ty} → Var Γ τ → Expr S' Γ' τ)
-    (σ : Subst S S' Γ') (L : List Nat) (hvar : ∀ {τ : Ty} (v : Var Γ τ), ∀ b ∈ (var v).loads, b ∈ L)
+theorem Expr.Internal.mem_loadBufs_substWith {Γ Γ' : List Ty} (var : {τ : Ty} → Var Γ τ → Expr S' Γ' τ)
+    (σ : Subst S S' Γ') (L : List Nat) (hvar : ∀ {τ : Ty} (v : Var Γ τ), ∀ b ∈ (var v).loadBufs, b ∈ L)
     (hσ : σ.LoadsIn L) {τ : Ty} (e : Expr S Γ τ)
-    (hbuf : ∀ {τ : Ty} (b : Var S.bufs τ), b.idx ∈ e.loads → (σ.buf b).idx ∈ L) :
-    ∀ b ∈ (e.substWith var σ).loads, b ∈ L := by
+    (hbuf : ∀ {τ : Ty} (b : Var S.bufs τ), b.idx ∈ e.loadBufs → (σ.buf b).idx ∈ L) :
+    ∀ b ∈ (e.substWith var σ).loadBufs, b ∈ L := by
   induction e with
   | var v => exact hvar v
   | param v => exact hσ.1 v
@@ -82,10 +82,10 @@ theorem Expr.Internal.mem_loads_substWith {Γ Γ' : List Ty} (var : {τ : Ty} �
   | gaxis r k => exact hσ.2.2.1 r k
   | odim k => exact hσ.2.2.2 k
   | len _ | dim _ _ | litInt _ | litNat _ | litSci _ _ _ | litBool _ =>
-    intro b hb; simp only [Expr.substWith, Expr.loads, List.not_mem_nil] at hb
+    intro b hb; simp only [Expr.substWith, Expr.loadBufs, List.not_mem_nil] at hb
   | load b' i ih | loadv b' _ i ih =>
     intro b hb
-    simp only [Expr.substWith, Expr.loads, List.mem_cons] at hb
+    simp only [Expr.substWith, Expr.loadBufs, List.mem_cons] at hb
     rcases hb with rfl | hb
     · exact hbuf b' List.mem_cons_self
     · exact ih (fun b'' h => hbuf b'' (List.mem_cons_of_mem _ h)) b hb
@@ -94,20 +94,20 @@ theorem Expr.Internal.mem_loads_substWith {Γ Γ' : List Ty} (var : {τ : Ty} �
   | rbin _ x y ihx ihy | ibin _ x y ihx ihy | rcmp _ x y ihx ihy | icmp _ x y ihx ihy | and x y ihx ihy
   | or x y ihx ihy | vbin _ x y ihx ihy | dot x y ihx ihy | comp x y ihx ihy =>
     intro b hb
-    simp only [Expr.substWith, Expr.loads, List.mem_append] at hb
+    simp only [Expr.substWith, Expr.loadBufs, List.mem_append] at hb
     rcases hb with hb | hb
     · exact ihx (fun b'' h => hbuf b'' (List.mem_append_left _ h)) b hb
     · exact ihy (fun b'' h => hbuf b'' (List.mem_append_right _ h)) b hb
   | select k x y ihk ihx ihy =>
     intro b hb
-    simp only [Expr.substWith, Expr.loads, List.mem_append] at hb
+    simp only [Expr.substWith, Expr.loadBufs, List.mem_append] at hb
     rcases hb with (hb | hb) | hb
     · exact ihk (fun b'' h => hbuf b'' (List.mem_append_left _ (List.mem_append_left _ h))) b hb
     · exact ihx (fun b'' h => hbuf b'' (List.mem_append_left _ (List.mem_append_right _ h))) b hb
     · exact ihy (fun b'' h => hbuf b'' (List.mem_append_right _ h)) b hb
   | vofFn g ih | call _ g ih =>
     intro b hb
-    simp only [Expr.substWith, Expr.loads, List.mem_flatMap] at hb
+    simp only [Expr.substWith, Expr.loadBufs, List.mem_flatMap] at hb
     obtain ⟨j, hj, hb⟩ := hb
     exact ih j (fun b'' h => hbuf b'' (List.mem_flatMap.mpr ⟨j, hj, h⟩)) b hb
 
@@ -134,12 +134,12 @@ theorem Expr.Internal.loads_rename {P : {σ₁ : Ty} → Var S.bufs σ₁ → In
   Expr.Internal.loads_substWith (var := fun v => .var (r v)) h (Subst.Internal.agree_id c ρ') (fun _ _ hb => hb) (fun _ => trivial)
     (fun _ => trivial) ⟨trivial, fun _ _ => trivial, fun _ => trivial⟩ e
 
-theorem Expr.Internal.mem_loads_rename {Γ Γ' : List Ty} (r : {τ : Ty} → Var Γ τ → Var Γ' τ) {τ : Ty}
-    (e : Expr S Γ τ) : ∀ b ∈ (e.rename r).loads, b ∈ e.loads :=
-  Expr.Internal.mem_loads_substWith (fun v => .var (r v)) (Subst.id S Γ') e.loads
-    (fun _ _ hb => by simp [Expr.loads] at hb)
-    ⟨fun _ _ hb => by simp [Subst.id, Expr.loads] at hb, fun _ hb => by simp [Subst.id, Expr.loads] at hb,
-      fun _ _ _ hb => by simp [Subst.id, Expr.loads] at hb, fun _ _ hb => by simp [Subst.id, Expr.loads] at hb⟩ e
+theorem Expr.Internal.mem_loadBufs_rename {Γ Γ' : List Ty} (r : {τ : Ty} → Var Γ τ → Var Γ' τ) {τ : Ty}
+    (e : Expr S Γ τ) : ∀ b ∈ (e.rename r).loadBufs, b ∈ e.loadBufs :=
+  Expr.Internal.mem_loadBufs_substWith (fun v => .var (r v)) (Subst.id S Γ') e.loadBufs
+    (fun _ _ hb => by simp [Expr.loadBufs] at hb)
+    ⟨fun _ _ hb => by simp [Subst.id, Expr.loadBufs] at hb, fun _ hb => by simp [Subst.id, Expr.loadBufs] at hb,
+      fun _ _ _ hb => by simp [Subst.id, Expr.loadBufs] at hb, fun _ _ hb => by simp [Subst.id, Expr.loadBufs] at hb⟩ e
     (fun _ hb => hb)
 
 theorem Subst.Internal.agree_under (h : σ.Agree c c' δ) {Γ : List Ty} (ρ : Env R Γ) :
@@ -175,15 +175,15 @@ theorem Expr.Internal.loads_subst (h : σ.Agree c c' δ)
     (fun v => Expr.Internal.loads_rename (fun w => Env.Lemmas.get_append_inr Γ w ρ δ) _ (hparam v))
     (Subst.Internal.posLoads_under hpos ρ) e
 
-theorem Expr.Internal.mem_loads_subst (σ : Subst S S' Δ) (L : List Nat) (hσ : σ.LoadsIn L) {Γ : List Ty}
-    {τ : Ty} (e : Expr S Γ τ) (hbuf : ∀ {τ : Ty} (b : Var S.bufs τ), b.idx ∈ e.loads → (σ.buf b).idx ∈ L) :
-    ∀ b ∈ (e.subst σ).loads, b ∈ L :=
-  Expr.Internal.mem_loads_substWith (fun v => .var (Var.inl v)) (σ.under Γ) L
-    (fun _ _ hb => by simp [Expr.loads] at hb)
-    ⟨fun v b hb => hσ.1 v b (Expr.Internal.mem_loads_rename _ _ b hb),
-      fun b hb => hσ.2.1 b (Expr.Internal.mem_loads_rename _ _ b hb),
-      fun r k b hb => hσ.2.2.1 r k b (Expr.Internal.mem_loads_rename _ _ b hb),
-      fun k b hb => hσ.2.2.2 k b (Expr.Internal.mem_loads_rename _ _ b hb)⟩ e hbuf
+theorem Expr.Internal.mem_loadBufs_subst (σ : Subst S S' Δ) (L : List Nat) (hσ : σ.LoadsIn L) {Γ : List Ty}
+    {τ : Ty} (e : Expr S Γ τ) (hbuf : ∀ {τ : Ty} (b : Var S.bufs τ), b.idx ∈ e.loadBufs → (σ.buf b).idx ∈ L) :
+    ∀ b ∈ (e.subst σ).loadBufs, b ∈ L :=
+  Expr.Internal.mem_loadBufs_substWith (fun v => .var (Var.inl v)) (σ.under Γ) L
+    (fun _ _ hb => by simp [Expr.loadBufs] at hb)
+    ⟨fun v b hb => hσ.1 v b (Expr.Internal.mem_loadBufs_rename _ _ b hb),
+      fun b hb => hσ.2.1 b (Expr.Internal.mem_loadBufs_rename _ _ b hb),
+      fun r k b hb => hσ.2.2.1 r k b (Expr.Internal.mem_loadBufs_rename _ _ b hb),
+      fun k b hb => hσ.2.2.2 k b (Expr.Internal.mem_loadBufs_rename _ _ b hb)⟩ e hbuf
 
 /-! ### Substituted statements -/
 

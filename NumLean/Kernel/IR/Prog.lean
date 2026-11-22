@@ -51,9 +51,7 @@ namespace NumLean.KernelLang
 open NumLean.Tensor
 
 /-- The counters of the enclosing uniform loops: `d` integers, the innermost first. -/
-@[reducible] def counters : Nat → List Ty
-  | 0 => []
-  | d + 1 => .int :: counters d
+@[reducible] def counters (d : Nat) : List Ty := List.replicate d .int
 
 /-- The signature of the code of a work item inside `d` uniform loops: the local index, the loop counters, then
 the kernel's parameters; the shared arrays, then the kernel's buffers, to read; the shared arrays, then the
@@ -97,7 +95,7 @@ variable {S : Sig} {shared : List Ty}
 
 /-- The shared arrays (by position) a step reads. -/
 def Stmt.sharedReads {d : Nat} {Γ : List Ty} (s : Stmt (wsig S shared d) Γ) : List Nat :=
-  (s.loads.filter (· < shared.length)).eraseDups
+  (s.loadBufs.filter (· < shared.length)).eraseDups
 
 /-- The shared arrays (by position) a step stores to. -/
 def Stmt.sharedStores {d : Nat} {Γ : List Ty} (s : Stmt (wsig S shared d) Γ) : List Nat :=

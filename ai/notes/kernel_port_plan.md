@@ -47,7 +47,7 @@ No `sorry`, no axiom, no `native_decide`. Nothing uses the module system; everyt
    only. In-place update is a separate method (`runInPlace`) that aliases the first input with the output. A
    kernel family must be bound to a constant by hand or the plan cache misses (`@[csimp]` tables in three `Lib`
    files). Device notions sit in the core (`KHandle`, `Kernel.launchRank` limited to 2 or 3 axes, `PCfg.nl`).
-5. **Universe and primitives.** `Expr`, `Stmt`, `Body`, `WStmt` are in `Type 2` because `FnSpec.spec`
+5. **Universe and primitives.** `Expr`, `Stmt`, `Body`, `WStmt` are in `Type 2` because `Prim.spec`
    quantifies over every model. The AD work carries this through (`PrimRule : Type 2`) and finds primitives by
    their name string.
 6. **Two facilities called "kernel".** NumLean's `KernelExpr` / `compile_kernel` (element-wise maps found from
@@ -257,7 +257,7 @@ Decided by the user on 2026-11-21:
 
 ## 6b. Found while porting
 
-* **Primitives tie the IR to the analysis and to the printer.** `FnSpec`/`Prim` carries an interval rule
+* **Primitives tie the IR to the analysis and to the printer.** `Prim` carries an interval rule
   (`range`, `range_sound`, stated with `Range.Itv`) and a tag that is a small format language of the text printer
   (`"\{0@{k}}"`, `"#set:{k}"`, `"(I)((U)({0@}) + (U)({1@}))"`). So `Notation/` imports `Lib/IVec.lean`, which
   imports `Launch/Internal/Soundness.lean`, the soundness of the interval analysis that is to be dropped.

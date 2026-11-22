@@ -6,8 +6,9 @@ public import NumLean.Kernel.IR.EvalLemmas
 /-!
 # Kernel functions and primitives
 
-**A primitive** (`Prim`) has a name, a meaning in every model and a tag that the backend prints. It has no
-implementation in the language; a call of it is the expression `Expr.call`.
+**A primitive** (`Prim`, `IR/Basic.lean`) has a name, a meaning in every model and a tag that the backend prints.
+It has no implementation in the language; a call of it is the expression `Expr.call`, built from a tuple of
+arguments by `Prim.call`.
 
 **A kernel function** (`KFun`) with argument types `args` and result type `ret` is
 
@@ -58,28 +59,10 @@ def EArgs.toFn {S : Sig} {Γ : List Ty} : {ts : List Ty} → EArgs S Γ ts → (
   | _ :: _, xs, ⟨0, _⟩ => xs.1
   | _ :: _, xs, ⟨i + 1, h⟩ => EArgs.toFn xs.2 ⟨i, Nat.lt_of_succ_lt_succ h⟩
 
-/-- A **primitive**: a name, its meaning in every model, and the tag by which a backend prints it. It has no
-implementation in the language. -/
-structure Prim (args : List Ty) (ret : Ty) where
-  name : String
-  tag : String
-  spec : {R : Type} → [ROps R] → {Rt : {r : Rank} → Shape r → Type} → [SmallTensorOps R Rt] →
-    Env R args → ret.denote R
-  /-- For an `int` result: its range from the ranges of the arguments (`none`: unknown, and a launch that uses
-  the result runs the semantics). The backend's code must be exact whenever the arguments and this range fit its
-  integers. -/
-  range : ((i : Fin args.length) → Option Range.Itv) → Option Range.Itv := fun _ => none
-  /-- The range rule is sound for `spec`: the proof obligation of an integer primitive. -/
-  range_sound : ∀ {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    (v : (i : Fin args.length) → (args.get i).denote R) (rs : (i : Fin args.length) → Option Range.Itv),
-    (∀ i, Range.InR (args.get i) (rs i) (v i)) → Range.InR ret (range rs) (spec (Env.ofFn args v)) := by
-      intros; exact Range.Lemmas.InR.none _ _
-
 /-- The call of a primitive. -/
 def Prim.call {args : List Ty} {ret : Ty} (f : Prim args ret) {S : Sig} {Γ : List Ty} (xs : EArgs S Γ args) :
     Expr S Γ ret :=
-  .call { name := f.name, spec := f.spec, prim := some f.tag, range := f.range, range_sound := f.range_sound }
-    xs.toFn
+  .call f xs.toFn
 
 /-- One local per argument type: a nested tuple, as `Env`. -/
 @[reducible] def Vars (Γ : List Ty) : List Ty → Type

@@ -163,13 +163,13 @@ theorem Internal.polyVal_eq (ν : Bound.Atom → Nat) (p : Bound.Poly) : polyVal
   Internal.polyVal_eq' ν p.terms
 
 /-- `anyNonneg` of a list with a first polynomial. -/
-theorem Internal.anyNonneg_cons (ν : Bound.Atom → Nat) (p : SBound.SPoly) (ps : List SBound.SPoly) :
+theorem Internal.anyNonneg_cons (ν : Bound.Atom → Nat) (p : InBounds.SPoly) (ps : List InBounds.SPoly) :
     anyNonneg ν (p :: ps) = (Nat.ble (polyVal ν p.neg.terms) (polyVal ν p.pos.terms) || anyNonneg ν ps) := by
   cases ps <;> simp [anyNonneg]
 
 /-- `anyNonneg` of the alternatives in the numbers of a launch is the condition `Cond.any`. -/
-theorem Internal.anyNonneg_eq (ν : Bound.Atom → Nat) : (alts : List SBound.SPoly) →
-    anyNonneg ν (alts.filter SBound.SPoly.launch) = alts.any fun p => p.launch && decide (0 ≤ p.eval ν)
+theorem Internal.anyNonneg_eq (ν : Bound.Atom → Nat) : (alts : List InBounds.SPoly) →
+    anyNonneg ν (alts.filter InBounds.SPoly.launch) = alts.any fun p => p.launch && decide (0 ≤ p.eval ν)
   | [] => rfl
   | p :: ps => by
     rw [List.any_cons, ← Internal.anyNonneg_eq ν ps, List.filter_cons]
@@ -179,20 +179,20 @@ theorem Internal.anyNonneg_eq (ν : Bound.Atom → Nat) : (alts : List SBound.SP
       simp only [ite_true, Internal.anyNonneg_cons, Bool.true_and, Internal.polyVal_eq]
       congr 1
       rw [Bool.eq_iff_iff, Nat.ble_eq, decide_eq_true_eq]
-      unfold SBound.SPoly.eval
+      unfold InBounds.SPoly.eval
       omega
 
 omit [ROps R] in
 /-- `condsOK` of a list with a first condition. -/
 theorem Internal.condsOK_cons (ν : Bound.Atom → Nat) (ps : List Ty) (params : Env R ps) (Γ : List Ty) (ins : Ins R Γ)
-    (c : SBound.Cond) (cs : List SBound.Cond) :
+    (c : InBounds.Cond) (cs : List InBounds.Cond) :
     condsOK ν ps params Γ ins (c :: cs) = (condOK ν ps params Γ ins c && condsOK ν ps params Γ ins cs) := by
   cases cs <;> simp [condsOK]
 
 omit [ROps R] in
 /-- `condsOK` of the conditions of a plan is every `Cond.holds`. -/
 theorem Internal.condsOK_eq (ν : Bound.Atom → Nat) (ps : List Ty) (params : Env R ps) (Γ : List Ty) (ins : Ins R Γ) :
-    (cs : List SBound.Cond) →
+    (cs : List InBounds.Cond) →
     condsOK ν ps params Γ ins (cs.map condLaunch) =
       cs.all fun c => c.holds ν (fun j => decide (0 ≤ params.intAt j)) (fun b => (Ins.enonneg Γ ins).getD b false)
   | [] => rfl
@@ -213,7 +213,7 @@ theorem Internal.condsOK_eq (ν : Bound.Atom → Nat) (ps : List Ty) (params : E
 omit [ROps R] in
 /-- The flag from the conditions of a plan is the flag from the conditions of the kernel. -/
 theorem Internal.conds_eq (ν : Bound.Atom → Nat) (ps : List Ty) (params : Env R ps) (Γ : List Ty) (ins : Ins R Γ)
-    (cs? : Option (List SBound.Cond)) :
+    (cs? : Option (List InBounds.Cond)) :
     (match cs?.map (List.map condLaunch) with
       | none => false
       | some cs => condsOK ν ps params Γ ins cs) =

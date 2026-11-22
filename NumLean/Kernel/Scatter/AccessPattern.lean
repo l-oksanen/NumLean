@@ -65,7 +65,7 @@ and your flat numberings `encI`, `encJ`:
 
 The proofs are evaluations of your expressions (`simp [Expr.eval, …]`); `Expr.Lemmas.eval_slotCase`,
 `eval_shiftOk`, `eval_shiftVal` evaluate the building blocks of this file. `AccessPattern.ReadsOnly` is proved by
-`simp [Expr.loads]` on the expressions.
+`simp [Expr.loadBufs]` on the expressions.
 -/
 
 @[expose] public section
@@ -177,14 +177,14 @@ structure Computes {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [S
       (p.bwd je ke).eval c ρ = Rel.encSlot encI p.slots (r.bwd j k')
 
 /-- **The expressions of the pattern load from the buffers `bufs` only** (by position among the buffers of
-`S`), and from what their arguments load. A statement about the syntax (`Expr.loads`): with
+`S`), and from what their arguments load. A statement about the syntax (`Expr.loadBufs`): with
 `Expr.Lemmas.loads_of_mem` it gives `Expr.Loads P` of the expressions for every condition `P` that holds of
 these buffers and of the loads of the arguments. -/
 structure ReadsOnly (p : AccessPattern S) (bufs : List Nat) : Prop where
-  fcount : ∀ {Γ : List Ty} (i : Expr S Γ .int), ∀ b ∈ (p.fcount i).loads, b ∈ i.loads ∨ b ∈ bufs
-  fwd : ∀ {Γ : List Ty} (i k : Expr S Γ .int), ∀ b ∈ (p.fwd i k).loads, b ∈ i.loads ∨ b ∈ k.loads ∨ b ∈ bufs
-  bcount : ∀ {Γ : List Ty} (j : Expr S Γ .int), ∀ b ∈ (p.bcount j).loads, b ∈ j.loads ∨ b ∈ bufs
-  bwd : ∀ {Γ : List Ty} (j k : Expr S Γ .int), ∀ b ∈ (p.bwd j k).loads, b ∈ j.loads ∨ b ∈ k.loads ∨ b ∈ bufs
+  fcount : ∀ {Γ : List Ty} (i : Expr S Γ .int), ∀ b ∈ (p.fcount i).loadBufs, b ∈ i.loadBufs ∨ b ∈ bufs
+  fwd : ∀ {Γ : List Ty} (i k : Expr S Γ .int), ∀ b ∈ (p.fwd i k).loadBufs, b ∈ i.loadBufs ∨ b ∈ k.loadBufs ∨ b ∈ bufs
+  bcount : ∀ {Γ : List Ty} (j : Expr S Γ .int), ∀ b ∈ (p.bcount j).loadBufs, b ∈ j.loadBufs ∨ b ∈ bufs
+  bwd : ∀ {Γ : List Ty} (j k : Expr S Γ .int), ∀ b ∈ (p.bwd j k).loadBufs, b ∈ j.loadBufs ∨ b ∈ k.loadBufs ∨ b ∈ bufs
 
 end AccessPattern
 

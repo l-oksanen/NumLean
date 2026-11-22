@@ -36,7 +36,7 @@ the numbers of a launch (`Bound.Atom`) that bounds its **magnitude**:
   `IR/Interval.lean`), so `3 - 5` is `-2` and not at most `8`;
 * **a small array of integers** (`Ty.iarr`) by one bound for all its components: a variable, a choice, the result
   of a primitive;
-* **the result of an integer primitive** by the range that its rule (`FnSpec.range`) gives for the literal
+* **the result of an integer primitive** by the range that its rule (`Prim.range`) gives for the literal
   intervals of its arguments, and else by the range it gives without knowing the arguments, if it gives one.
 
 **The analysis of one launch** (`Kernel.boundAt`, `Kernel.widthAt`, `Kernel.launchWidthAt`) is the same analysis
@@ -116,9 +116,6 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-/-- The greatest magnitude of an integer of the interval. -/
-def Range.Itv.mag (i : Range.Itv) : Nat := max i.lo.natAbs i.hi.natAbs
-
 namespace Bound
 
 /-- What is known of an integer: `p` bounds its magnitude. Two more facts make a quotient by a number of the
@@ -133,7 +130,7 @@ And one fact keeps the sign of a value that is known without the numbers of a la
 
 * `lit = some i`: the value lies in the interval `i` of integers (a literal, the local index, arithmetic on
   such values; in the analysis of one launch, `Kernel.boundAt`, every number of the launch). The range rule of
-  an integer primitive (`FnSpec.range`) is on intervals: it is asked with these.
+  an integer primitive (`Prim.range`) is on intervals: it is asked with these.
 
 For a small array of integers (`Ty.iarr`) the facts hold of every component. -/
 structure BV where
@@ -220,10 +217,10 @@ def loopVar : Option BV → Option BV → Option BV
   | _, _ => none
 
 /-- **The result of an integer primitive**, an `int` or a small array of integers (one bound for all its
-components): the range that its rule (`FnSpec.range`) gives for the literal intervals `rs` of the arguments, and
+components): the range that its rule (`Prim.range`) gives for the literal intervals `rs` of the arguments, and
 else the range it gives when nothing is known of the arguments; `none` when the rule gives no range. The rule is
 on intervals of integers, so an argument that is bounded by a polynomial only counts as unknown. -/
-def callBound {args : List Ty} {ret : Ty} (f : FnSpec args ret) (rs : Fin args.length → Option BV) : Option BV :=
+def callBound {args : List Ty} {ret : Ty} (f : Prim args ret) (rs : Fin args.length → Option BV) : Option BV :=
   match f.range fun i => (rs i).bind (·.lit) with
   | some i => some (.ofItv i)
   | none => (f.range fun _ => none).map .ofItv
@@ -656,7 +653,7 @@ def Kernel.width (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig
 /-! ### The analysis of one launch
 
 The same analysis with the numbers of one launch in the place of the symbols: every number is a literal interval,
-so the signs are kept, and the range rule of an integer primitive (`FnSpec.range`) is asked with the intervals of
+so the signs are kept, and the range rule of an integer primitive (`Prim.range`) is asked with the intervals of
 its arguments. It bounds more kernels than the polynomial (small arrays of integers that are not literals, the
 result of a primitive from its arguments) and it is run once per launch, not once per kernel. -/
 

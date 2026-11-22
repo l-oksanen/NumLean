@@ -7,18 +7,18 @@ public import NumLean.Kernel.Machine.Internal.BoundProg
 # Soundness of the conditions of a launch: programs and the launch
 
 The proofs of `Machine/InBoundsLemmas.lean`. The theorems for the code of a work item
-(`SBound.Lemmas.stmt_sound`, `expr_sound`) are lifted through the steps of a group (`SBound.Lemmas.prog_sound`):
+(`InBounds.Lemmas.stmt_sound`, `expr_sound`) are lifted through the steps of a group (`InBounds.Lemmas.prog_sound`):
 when the state after the walk over a program is good, every load of every work item in every step is inside its
 buffer (`Prog.GLoadsInBounds`) and every store inside the buffer it goes to (`Prog.StoresInBounds`). What is
 carried along is what the sibling proof of `Kernel.bound` carries (`Machine/Internal/BoundProg.lean`): the
-abstract environment describes the private variables of every work item (`SBound.EnvOK`), the counters of the
-loops of the group are described (`SBound.ParamsOK`), and the shared arrays keep their sizes (`Bound.ShOK`).
-`SBound.LaunchOK` says that the numbers `ν` are the numbers of the launch, with the indices of the group at the
-symbolic atoms `Bound.Atom.gix` (`SBound.gixAt`); `SBound.Lemmas.ctxOK_w` and `ctxOK_u` turn it into
-`SBound.CtxOK` for the code of a work item and for a uniform expression. What is carried from one step to the
-next holds whatever the values of the symbolic atoms of the locals are (`SBound.OffLoc`): a step is entered with
-the values of the private variables of the work item at these atoms (`SBound.reloc`), and the bounds it leaves
-have none (`SBound.restrictEnv`).
+abstract environment describes the private variables of every work item (`InBounds.EnvOK`), the counters of the
+loops of the group are described (`InBounds.ParamsOK`), and the shared arrays keep their sizes (`Bound.ShOK`).
+`InBounds.LaunchOK` says that the numbers `ν` are the numbers of the launch, with the indices of the group at the
+symbolic atoms `Bound.Atom.gix` (`InBounds.gixAt`); `InBounds.Lemmas.ctxOK_w` and `ctxOK_u` turn it into
+`InBounds.CtxOK` for the code of a work item and for a uniform expression. What is carried from one step to the
+next holds whatever the values of the symbolic atoms of the locals are (`InBounds.OffLoc`): a step is entered with
+the values of the private variables of the work item at these atoms (`InBounds.reloc`), and the bounds it leaves
+have none (`InBounds.restrictEnv`).
 
 `Kernel.Lemmas.Internal.sound` is the theorem about a kernel, and `Prog.Lemmas.Internal.out_of_storesInBounds`
 says that the stores a group issues to the outputs are stores of its steps.
@@ -30,7 +30,7 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-namespace SBound
+namespace InBounds
 
 open NumLean.KernelLang.Bound (Atom Mono Poly)
 
@@ -376,7 +376,7 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
 
 end Prog
 
-end SBound
+end InBounds
 
 /-! ### The stores a group issues to the outputs -/
 
@@ -447,13 +447,13 @@ section Kernel
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
 /-- The numbers `ν` with the indices of the group `g` of a grid of `gdims` groups at the symbolic atoms `gix`. -/
-def SBound.gixAt (ν : Bound.Atom → Nat) (gdims : List Nat) (g : Nat) : Bound.Atom → Nat
+def InBounds.gixAt (ν : Bound.Atom → Nat) (gdims : List Nat) (g : Nat) : Bound.Atom → Nat
   | .gix r k => axisIndex gdims g r k
   | a => ν a
 
 /-- `gixAt` changes no atom that is not symbolic. -/
-theorem SBound.Lemmas.gixAt_of_not_sym (ν : Bound.Atom → Nat) (gdims : List Nat) (g : Nat) (a : Bound.Atom)
-    (ha : a.isSym = false) : SBound.gixAt ν gdims g a = ν a := by
+theorem InBounds.Lemmas.gixAt_of_not_sym (ν : Bound.Atom → Nat) (gdims : List Nat) (g : Nat) (a : Bound.Atom)
+    (ha : a.isSym = false) : InBounds.gixAt ν gdims g a = ν a := by
   cases a <;> first | rfl | simp [Bound.Atom.isSym] at ha
 
 /-- The numbers of a launch of a kernel, with the indices of a group at the symbolic atoms, are what the atoms
@@ -464,7 +464,7 @@ theorem Kernel.Lemmas.Internal.sLaunchOK (k : Kernel) (params : Env R k.sig.para
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
     (g : Nat) (hg : g < axesSize gdims) :
-    SBound.LaunchOK (SBound.gixAt (k.atoms params bufs gdims osizes eranges) gdims g)
+    InBounds.LaunchOK (InBounds.gixAt (k.atoms params bufs gdims osizes eranges) gdims g)
       (fun j => decide (0 ≤ params.intAt j)) (fun b => enonneg.getD b false) gdims params bufs g := by
   have hgpos : ∀ j, 0 < gdims.getD j 1 := Bound.Lemmas.pos_of_axesSize_pos gdims (by omega)
   refine ⟨hg, fun _ => rfl, fun r => ?_, fun r a ha => ?_, fun _ => rfl, fun _ _ => rfl, fun x hx => ?_,
@@ -486,15 +486,15 @@ theorem Kernel.Lemmas.Internal.sLaunchOK (k : Kernel) (params : Env R k.sig.para
     have h2 := hnn b x hb
     refine ⟨h2, ?_⟩
     exact Int.le_trans Int.le_natAbs (Int.ofNat_le.mpr h1)
-  · rw [SBound.Lemmas.gixAt_of_not_sym _ _ _ a ha, SBound.Lemmas.gixAt_of_not_sym _ _ _ b hb]
+  · rw [InBounds.Lemmas.gixAt_of_not_sym _ _ _ a ha, InBounds.Lemmas.gixAt_of_not_sym _ _ _ b hb]
     rfl
-  · rw [SBound.Lemmas.gixAt_of_not_sym _ _ _ a ha, SBound.Lemmas.gixAt_of_not_sym _ _ _ c hc]
+  · rw [InBounds.Lemmas.gixAt_of_not_sym _ _ _ a ha, InBounds.Lemmas.gixAt_of_not_sym _ _ _ c hc]
     rfl
 
 /-- **Soundness of `Kernel.boundsWhen`**, with lazy guards or without. Let `cs` be the conditions of the kernel,
 and take any launch over a grid of `gdims` groups in which they hold. Then in every group, every load that is
 performed is inside its buffer and every store inside the buffer it goes to. -/
-theorem Kernel.Lemmas.Internal.sound (k : Kernel) (lz : Bool) (cs : List SBound.Cond) (h : k.boundsWhen lz = some cs)
+theorem Kernel.Lemmas.Internal.sound (k : Kernel) (lz : Bool) (cs : List InBounds.Cond) (h : k.boundsWhen lz = some cs)
     (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims osizes eranges : List Nat) (enonneg : List Bool)
     (hcs : k.condsHold cs params bufs gdims osizes eranges enonneg = true)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
@@ -508,26 +508,26 @@ theorem Kernel.Lemmas.Internal.sound (k : Kernel) (lz : Bool) (cs : List SBound.
   case isTrue hok =>
     simp only [Option.some.injEq] at h
     subst h
-    have hall := SBound.Lemmas.prune_sound _ _ _ _ (List.all_eq_true.mp hcs)
+    have hall := InBounds.Lemmas.prune_sound _ _ _ _ (List.all_eq_true.mp hcs)
     have hL := Kernel.Lemmas.Internal.sLaunchOK k params bufs gdims osizes eranges enonneg he hnn g hg
     -- the conditions of the launch do not see the indices of the group
-    have hgood := SBound.Lemmas.good_congr (ν' := SBound.gixAt (k.atoms params bufs gdims osizes eranges) gdims g)
+    have hgood := InBounds.Lemmas.good_congr (ν' := InBounds.gixAt (k.atoms params bufs gdims osizes eranges) gdims g)
       (fun j => decide (0 ≤ params.intAt j)) (fun b => enonneg.getD b false)
-      (fun a ha => SBound.Lemmas.gixAt_of_not_sym _ gdims g a ha)
-      (s := (SBound.progSV k.ssize k.lsize lz k.body [] _ {}).2)
+      (fun a ha => InBounds.Lemmas.gixAt_of_not_sym _ gdims g a ha)
+      (s := (InBounds.progSV k.ssize k.lsize lz k.body [] _ {}).2)
       ⟨hok, fun c hc => hall c (List.mem_reverse.mpr hc)⟩
-    have hs := SBound.Lemmas.prog_sound _ _ _ (lz := lz) (osizes := osizes)
+    have hs := InBounds.Lemmas.prog_sound _ _ _ (lz := lz) (osizes := osizes)
       hL (fun _ => rfl) k.body [] () _ _ k.initState hgood rfl
       (fun _ _ x => nomatch x) (Bound.Lemmas.ShOK.zerosN _ _) (fun ν' _ lid => ?_)
     · exact ⟨hs.1, hs.2.1⟩
     · have hlpos : ∀ j, 0 < k.laxes.getD j 1 :=
         Bound.Lemmas.pos_of_axesSize_pos k.laxes (Nat.lt_of_le_of_lt (Nat.zero_le _) lid.isLt)
-      have := AbsEnv.Lemmas.EnvOK.axisEnvFrom (R := R) (ok := SBound.SValOK ν')
-        (fun j => some ({ lo := [SBound.SPoly.const 0], hi := [SBound.SPoly.const ((k.laxes.getD j 1 : Nat) - 1)] } :
-          SBound.SV)) k.laxes lid.val hlpos (fun j m hm v hv => by
+      have := AbsEnv.Lemmas.EnvOK.axisEnvFrom (R := R) (ok := InBounds.SValOK ν')
+        (fun j => some ({ lo := [InBounds.SPoly.const 0], hi := [InBounds.SPoly.const ((k.laxes.getD j 1 : Nat) - 1)] } :
+          InBounds.SV)) k.laxes lid.val hlpos (fun j m hm v hv => by
             simp only [Option.some.injEq] at hv
             subst hv
-            refine SBound.Lemmas.holds_range ν' ?_ ?_ <;> rw [SBound.Lemmas.SPoly.eval_const] <;> omega)
+            refine InBounds.Lemmas.holds_range ν' ?_ ?_ <;> rw [InBounds.Lemmas.SPoly.eval_const] <;> omega)
         k.laxes.length 0
       rw [← List.range_eq_range'] at this
       simpa [Kernel.initState, axisEnv] using this

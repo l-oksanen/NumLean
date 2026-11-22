@@ -6,8 +6,8 @@ public import NumLean.Kernel.IR.Prog
 # Abstract environments: what is known of the locals, by position
 
 The two analyses of `Machine/` keep what they know of the locals of a kernel in a list `List (Option V)`, by
-position (de Bruijn index): `Bound.AEnv` with `V = Bound.BV` (`Machine/Bound.lean`) and `SBound.AEnv` with
-`V = SBound.SV` (`Machine/InBounds.lean`). Their soundness proofs relate such a list to an environment through a
+position (de Bruijn index): `Bound.AEnv` with `V = Bound.BV` (`Machine/Bound.lean`) and `InBounds.AEnv` with
+`V = InBounds.SV` (`Machine/InBounds.lean`). Their soundness proofs relate such a list to an environment through a
 predicate `ok τ r x` ("the abstract value `r` describes the value `x` of type `τ`"), which holds of `none` (nothing
 known). This file is that relation, once for both, in the namespace `AbsEnv`:
 
@@ -18,7 +18,7 @@ known). This file is that relation, once for both, in the namespace `AbsEnv`:
   (`mem v x`: `v` describes `x`); with `ParamsOK.tail`, `cons`, `append`.
 
 `Bound.EnvOK`/`Bound.ParamsOK` (`Internal/BoundValues.lean`, `Internal/BoundProg.lean`) and
-`SBound.EnvOK`/`SBound.ParamsOK` (`Internal/InBoundsValues.lean`, `Internal/InBoundsProg.lean`) are the two
+`InBounds.EnvOK`/`InBounds.ParamsOK` (`Internal/InBoundsValues.lean`, `Internal/InBoundsProg.lean`) are the two
 instances.
 -/
 

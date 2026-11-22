@@ -5,16 +5,16 @@ public import NumLean.Kernel.Machine.Internal.InBoundsLocals
 /-!
 # Soundness of the conditions of a launch: expressions
 
-The walk over an expression (`SBound.exprSV`, `Machine/InBounds.lean`) is sound: when the state after it is good
-(`SBound.St.Good`: every load had bounds, every condition holds in the launch), the facts it was given hold,
-the bounds of the locals hold and the symbolic atoms of the locals are their values (`SBound.LocOK`), then every
+The walk over an expression (`InBounds.exprSV`, `Machine/InBounds.lean`) is sound: when the state after it is good
+(`InBounds.St.Good`: every load had bounds, every condition holds in the launch), the facts it was given hold,
+the bounds of the locals hold and the symbolic atoms of the locals are their values (`InBounds.LocOK`), then every
 load that the evaluation performs is inside its buffer (`Expr.GLoads`, with lazy guards or without, as the walk
 was run), and what the walk returns holds of the value: the bounds of an `int`, the facts of a condition for the
-truth value it has (`SBound.ValOK`).
+truth value it has (`InBounds.ValOK`).
 
-* `SBound.CtxOK`: the numbers `ν` are the numbers of the context of the work item;
-* `SBound.Lemmas.expr_good_before`: a good state after an expression is a good state before it;
-* `SBound.Lemmas.expr_sound`.
+* `InBounds.CtxOK`: the numbers `ν` are the numbers of the context of the work item;
+* `InBounds.Lemmas.expr_good_before`: a good state after an expression is a good state before it;
+* `InBounds.Lemmas.expr_sound`.
 -/
 
 @[expose] public section
@@ -23,7 +23,7 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-namespace SBound
+namespace InBounds
 
 open NumLean.KernelLang.Bound (Atom Mono Poly)
 
@@ -42,7 +42,7 @@ index along an axis is below the number of the axis and is the symbolic atom of 
 extents are those of the buffers and of the launch, the first parameters have the bounds `cx.pe`, an `int`
 parameter of the launch that the launch found non-negative is its magnitude, the elements of a buffer of integers
 that the launch found non-negative are between `0` and the magnitude of the launch, and the atoms of products and
-quotients are the products and the quotients (`SBound.Coh`). -/
+quotients are the products and the quotients (`InBounds.Coh`). -/
 structure CtxOK (cx : Cx) (c : Ctx R S) : Prop where
   gid : c.gid < ν .groups
   size : ∀ {τ : Ty} (b : Var S.bufs τ), (cx.size b.idx).eval ν = ((c.bufs.get b).size : Nat)
@@ -746,6 +746,6 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
 
 end Walk
 
-end SBound
+end InBounds
 
 end NumLean.KernelLang

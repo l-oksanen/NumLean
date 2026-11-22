@@ -9,14 +9,14 @@ public import NumLean.Kernel.Machine.GuardedLoads
 A load outside its buffer is zero and a store outside its output is dropped, so generated code tests every load
 and every store. Here the question "is every load and every store of this launch inside its buffer?" is answered
 **once per kernel**, with the numbers of a launch as symbols: `Kernel.boundsWhen k` is a list of conditions on
-these numbers (`SBound.Cond`), and in every launch in which all of them hold, every load of every work item is
+these numbers (`InBounds.Cond`), and in every launch in which all of them hold, every load of every work item is
 inside its buffer and every store is inside its output or its shared array. A launch evaluates a few polynomials
 (`Kernel.inBounds`) and then runs the code without the tests.
 
 ## The analysis
 
-* The abstract value of an integer (`SBound.SV`) is a set of **lower bounds** and a set of **upper bounds**, each a
-  polynomial with integer coefficients (`SBound.SPoly`, a difference of two `Bound.Poly`) in the numbers of a
+* The abstract value of an integer (`InBounds.SV`) is a set of **lower bounds** and a set of **upper bounds**, each a
+  polynomial with integer coefficients (`InBounds.SPoly`, a difference of two `Bound.Poly`) in the numbers of a
   launch (`Bound.Atom`): the value is at least every lower bound and at most every upper bound. Several bounds
   are kept because a minimum has two upper bounds and neither is the smaller for every launch.
 * `+`, `-` and the product with a literal are exact on the bounds. A product of two values needs both to be
@@ -50,9 +50,9 @@ inside its buffer and every store is inside its output or its shared array. A la
   `i` of the output `j` the conditions `0 ≤ i` and `i < osize j`. The sizes of the shared arrays are literals of
   the kernel, so a load or a store of a shared array is decided when the kernel is built, or becomes a condition
   on the other numbers.
-* **Conditions of the kernel are used** (`SBound.Facts`): under `if c` a comparison of `c` between two integer
+* **Conditions of the kernel are used** (`InBounds.Facts`): under `if c` a comparison of `c` between two integer
   expressions bounds each of them by the bounds of the other, for the branch in which it holds; the fact is
-  attached to the expression itself (`SBound.IKey`, a syntactic key), so `if i * K + j < n then … x[i * K + j]`
+  attached to the expression itself (`InBounds.IKey`, a syntactic key), so `if i * K + j < n then … x[i * K + j]`
   is in bounds, and so is a variable compared with a bound (the staged loop of a group, `Stmt.groupFor`). Facts
   follow the statements of the branch as long as none assigns a local, and are dropped in the body of a loop.
 * With `lz := true` the analysis is for code that **evaluates a `select`, `&&` and `||` lazily** (as the code
@@ -64,12 +64,12 @@ inside its buffer and every store is inside its output or its shared array. A la
 
 ## What this file offers
 
-* `SBound.SV`, `SBound.Cond`, `SBound.St`: abstract values (bounds that are signed polynomials, `SBound.SPoly`,
-  `Machine/Poly.lean`), conditions, the state of the analysis; `SBound.exprSV`, `SBound.stmtSV`, `SBound.progSV`: the walk over expressions, statements
-  and programs; `SBound.prune`: the conditions without the ones another implies; `SBound.maxima`: the
+* `InBounds.SV`, `InBounds.Cond`, `InBounds.St`: abstract values (bounds that are signed polynomials, `InBounds.SPoly`,
+  `Machine/Poly.lean`), conditions, the state of the analysis; `InBounds.exprSV`, `InBounds.stmtSV`, `InBounds.progSV`: the walk over expressions, statements
+  and programs; `InBounds.prune`: the conditions without the ones another implies; `InBounds.maxima`: the
   alternatives of a condition without the ones another makes superfluous;
-* **`Kernel.boundsWhen : Kernel → (lz : Bool := false) → Option (List SBound.Cond)`**;
-* `SBound.Cond.holds`, **`Kernel.inBounds`**: the test of a launch, on its numbers `Kernel.atoms`;
+* **`Kernel.boundsWhen : Kernel → (lz : Bool := false) → Option (List InBounds.Cond)`**;
+* `InBounds.Cond.holds`, **`Kernel.inBounds`**: the test of a launch, on its numbers `Kernel.atoms`;
   `Kernel.launchInBounds`: the test with the numbers read from the inputs of a launch on tensors;
 * the specification: `Prog.GLoadsInBounds` and its two cases `Prog.LoadsInBounds`, `Prog.GuardedLoadsInBounds`,
   and `Prog.StoresInBounds` (every load and every store of every work item in every step of a group), from the
@@ -102,7 +102,7 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-namespace SBound
+namespace InBounds
 
 open NumLean.KernelLang.Bound (Atom Mono Poly)
 
@@ -737,10 +737,10 @@ def pruneFwd (cs : List Cond) : List Cond :=
 
 /-- The conditions without the ones that another condition of the list evidently implies: a condition is dropped
 only for one that is kept (in either direction of the list), so the kept ones imply all of them
-(`SBound.Lemmas.prune_sound`). -/
+(`InBounds.Lemmas.prune_sound`). -/
 def prune (cs : List Cond) : List Cond := (pruneFwd (pruneFwd cs).reverse).reverse
 
-end SBound
+end InBounds
 
 /-! ### What the conditions are for
 
@@ -836,12 +836,12 @@ every store inside its output or its shared array**, found once per kernel; `non
 bounds (the launch keeps its tests). With `lz := true` the loads are the ones performed by code that evaluates
 `select`, `&&` and `||` lazily (`Prog.GuardedLoadsInBounds`); with `lz := false` every load of the semantics
 (`Prog.LoadsInBounds`). -/
-def Kernel.boundsWhen (k : Kernel) (lz : Bool := false) : Option (List SBound.Cond) :=
+def Kernel.boundsWhen (k : Kernel) (lz : Bool := false) : Option (List InBounds.Cond) :=
   -- the local indices of a work item along the axes of its group: its first private variables
-  let lranges : SBound.AEnv := (List.range k.laxes.length).map fun j =>
-    some { lo := [SBound.SPoly.const 0], hi := [SBound.SPoly.const ((k.laxes.getD j 1 : Nat) - 1)] }
-  let s := (SBound.progSV k.ssize k.lsize lz k.body [] lranges {}).2
-  if s.ok then some (SBound.prune s.conds.reverse) else none
+  let lranges : InBounds.AEnv := (List.range k.laxes.length).map fun j =>
+    some { lo := [InBounds.SPoly.const 0], hi := [InBounds.SPoly.const ((k.laxes.getD j 1 : Nat) - 1)] }
+  let s := (InBounds.progSV k.ssize k.lsize lz k.body [] lranges {}).2
+  if s.ok then some (InBounds.prune s.conds.reverse) else none
 
 section Atoms
 
@@ -849,7 +849,7 @@ variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
 /-- Whether the conditions `cs` hold for a launch of the kernel: for its numbers (`Kernel.atoms`), its `int`
 parameters, and the buffers of integers that `enonneg` says have no negative element. -/
-def Kernel.condsHold (k : Kernel) (cs : List SBound.Cond) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
+def Kernel.condsHold (k : Kernel) (cs : List InBounds.Cond) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
     (gdims osizes eranges : List Nat) (enonneg : List Bool := []) : Bool :=
   cs.all fun c => c.holds (k.atoms params bufs gdims osizes eranges) (fun j => decide (0 ≤ params.intAt j))
     (fun b => enonneg.getD b false)

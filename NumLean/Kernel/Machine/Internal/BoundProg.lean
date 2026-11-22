@@ -205,9 +205,7 @@ section Ctx
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig} {shared : List Ty}
 
 /-- The number of counters. -/
-theorem Lemmas.counters_length : (d : Nat) → (counters d).length = d
-  | 0 => rfl
-  | d + 1 => by simp [counters, Lemmas.counters_length d]
+theorem Lemmas.counters_length (d : Nat) : (counters d).length = d := List.length_replicate
 
 omit [ROps R] in
 /-- A buffer of two lists, one after the other, by the list its variable belongs to. -/

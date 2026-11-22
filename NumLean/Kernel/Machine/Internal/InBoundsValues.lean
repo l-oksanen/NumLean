@@ -10,18 +10,18 @@ public import NumLean.Kernel.IR.IntervalLemmas
 # Soundness of the conditions of a launch: values, conditions, facts, environments
 
 The domain of the soundness proof of `Kernel.boundsWhen` (`Machine/InBounds.lean`; the theorems are in
-`Machine/InBoundsLemmas.lean`), in the namespace `SBound.Lemmas`: everything below the walk over the kernel.
+`Machine/InBoundsLemmas.lean`), in the namespace `InBounds.Lemmas`: everything below the walk over the kernel.
 
-* `SBound.SV.Holds ν v x`: the integer `x` is at least every lower bound and at most every upper bound of `v`,
+* `InBounds.SV.Holds ν v x`: the integer `x` is at least every lower bound and at most every upper bound of `v`,
   and `c` is non-negative and `c x` is at most `h` for every quotient bound `(c, h)`, for the numbers `ν` of a
   launch;
-* `SBound.St.Good ν pos epos s`: every load and store so far had bounds, and every condition asked so far holds
+* `InBounds.St.Good ν pos epos s`: every load and store so far had bounds, and every condition asked so far holds
   in the launch; `Lemmas.need_good`, `Lemmas.ask_good`: what a good state after asking says;
 * `Lemmas.ibin_sound`: the bounds of a binary operation hold of its value, when the state after it is good;
 * `Lemmas.prune_sound`: the conditions that `prune` keeps imply all of them;
-* `SBound.IKey.eval`, `SBound.FactsOK`: the value of a key and the facts that hold in an environment
+* `InBounds.IKey.eval`, `InBounds.FactsOK`: the value of a key and the facts that hold in an environment
   (`Lemmas.key?_eval`, `factsOK_cmpFacts`, `holds_tighten`, `factsOK_shift`);
-* `SBound.EnvOK`: the bounds of the variables hold of the values of the environment (`AbsEnv.EnvOK` for
+* `InBounds.EnvOK`: the bounds of the variables hold of the values of the environment (`AbsEnv.EnvOK` for
   `SValOK`).
 -/
 
@@ -31,7 +31,7 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-namespace SBound
+namespace InBounds
 
 open NumLean.KernelLang.Bound (Atom Mono Poly)
 open NumLean.KernelLang.Bound.Poly (evalTerms mval)
@@ -1065,6 +1065,6 @@ theorem Lemmas.EnvOK.of_keeps : {Γ : List Ty} → (new old : AEnv) → (ρ : En
 
 end Env
 
-end SBound
+end InBounds
 
 end NumLean.KernelLang

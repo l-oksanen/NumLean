@@ -95,7 +95,7 @@ structure Plan where
   bound : Option Bound.Poly
   /-- `Kernel.boundsWhen` with lazy guards, each condition without the alternatives that are no polynomials in
   the numbers of a launch (`Host.condLaunch`). -/
-  conds : Option (List SBound.Cond)
+  conds : Option (List InBounds.Cond)
   /-- `LaunchSig.hostGrid`. -/
   grid : Option Nat
   /-- The numbers of scalars of the elements of the outputs. -/
@@ -107,9 +107,9 @@ decision procedure that the elaborator would unfold. -/
 def Plan.same (p q : Plan) : Bool := decide (p = q)
 
 /-- A condition without the alternatives that are no polynomials in the numbers of a launch
-(`SBound.SPoly.launch`): `SBound.Cond.holds` does not count them, and the test of a launch then need not look. -/
-def condLaunch : SBound.Cond → SBound.Cond
-  | .any alts => .any (alts.filter SBound.SPoly.launch)
+(`InBounds.SPoly.launch`): `InBounds.Cond.holds` does not count them, and the test of a launch then need not look. -/
+def condLaunch : InBounds.Cond → InBounds.Cond
+  | .any alts => .any (alts.filter InBounds.SPoly.launch)
   | c => c
 
 /-- **The plan of a kernel.** -/
@@ -236,14 +236,14 @@ def atom (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gd
   | t :: ts => termVal ν t + polyVal ν ts
 
 /-- One of the signed polynomials is non-negative for the numbers `ν`. -/
-@[specialize] def anyNonneg (ν : Bound.Atom → Nat) : List SBound.SPoly → Bool
+@[specialize] def anyNonneg (ν : Bound.Atom → Nat) : List InBounds.SPoly → Bool
   | [] => false
   | [p] => Nat.ble (polyVal ν p.neg.terms) (polyVal ν p.pos.terms)
   | p :: ps => Nat.ble (polyVal ν p.neg.terms) (polyVal ν p.pos.terms) || anyNonneg ν ps
 
 /-- A condition holds for the numbers `ν` of a launch with the parameters `params` and the inputs `ins`. -/
 @[specialize] def condOK (ν : Bound.Atom → Nat) (ps : List Ty) (params : Env R ps) (Γ : List Ty) (ins : Ins R Γ) :
-    SBound.Cond → Bool
+    InBounds.Cond → Bool
   | .any alts => anyNonneg ν alts
   | .param j => paramNonneg ps params j
   | .elems b => insNonneg Γ ins b
@@ -252,7 +252,7 @@ def atom (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gd
 `ins`. For the conditions of a plan (`Host.condLaunch` of the conditions of the kernel) this is
 `Kernel.condsHold` (`Host.Lemmas.condsOK_eq`). -/
 @[specialize] def condsOK (ν : Bound.Atom → Nat) (ps : List Ty) (params : Env R ps) (Γ : List Ty) (ins : Ins R Γ) :
-    List SBound.Cond → Bool
+    List InBounds.Cond → Bool
   | [] => true
   | [c] => condOK ν ps params Γ ins c
   | c :: cs => condOK ν ps params Γ ins c && condsOK ν ps params Γ ins cs

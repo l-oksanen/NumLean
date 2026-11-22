@@ -8,11 +8,11 @@ public import Mathlib.Tactic.Ring
 /-!
 # The value of signed polynomials
 
-The lemmas of `SBound.SPoly` (`Machine/Poly.lean`), in the namespace `SBound.Lemmas.SPoly`:
+The lemmas of `InBounds.SPoly` (`Machine/Poly.lean`), in the namespace `InBounds.Lemmas.SPoly`:
 
 * the value of a polynomial with integer coefficients under `norm`, `+`, `-`, `*`, a literal and an atom; what
   `nonneg`, `le`, `lit?` and `divLit` say about the value;
-* `SBound.Coh ν`: the atoms of products and quotients (`Bound.Atom.mul`, `Bound.Atom.cdiv`) have the values of
+* `InBounds.Coh ν`: the atoms of products and quotients (`Bound.Atom.mul`, `Bound.Atom.cdiv`) have the values of
   the products and the quotients; `Lemmas.SPoly.quotBound_sound`: the bound of a quotient by a polynomial.
 -/
 
@@ -20,7 +20,7 @@ The lemmas of `SBound.SPoly` (`Machine/Poly.lean`), in the namespace `SBound.Lem
 
 namespace NumLean.KernelLang
 
-namespace SBound
+namespace InBounds
 
 open NumLean.KernelLang.Bound (Atom Mono Poly)
 open NumLean.KernelLang.Bound.Poly (evalTerms mval)
@@ -224,6 +224,6 @@ theorem Lemmas.mul_tdiv_le {x c : Int} (hx : 0 ≤ x) (hc : 0 ≤ c) : c * x.tdi
   · subst h0; simpa using hx
   · exact Int.mul_ediv_self_le h0
 
-end SBound
+end InBounds
 
 end NumLean.KernelLang

@@ -407,7 +407,6 @@ def spec : Tuning.Spec Tables where
   version := 1
   default := Tables.default
   parse := Tables.parse
-  toText := Tables.toText
 
 /-- **The device of the host**: the model of the CPU (`model name` of `/proc/cpuinfo`), else `cpu`. -/
 def device : IO String := do

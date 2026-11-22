@@ -163,7 +163,7 @@ theorem Internal.congr_of_loads {P : List (Write R S.outs) → {σ : Ty} → Var
 /-- **A condition that holds at every index of the buffers that occur in an expression holds of its loads.** -/
 theorem Expr.Internal.loads_of_mem {P : {σ : Ty} → Var S.bufs σ → Int → Prop} {c : Ctx R S} {Γ : List Ty}
     (ρ : Env R Γ) {τ : Ty} (e : Expr S Γ τ) :
-    (∀ {σ : Ty} (b : Var S.bufs σ) (i : Int), b.idx ∈ e.loads → P b i) → e.Loads P c ρ := by
+    (∀ {σ : Ty} (b : Var S.bufs σ) (i : Int), b.idx ∈ e.loadBufs → P b i) → e.Loads P c ρ := by
   induction e with
   | load b i ih =>
     intro h
@@ -196,7 +196,7 @@ whatever stores were issued before. -/
 theorem Stmt.Internal.loads_of_mem {P : List (Write R S.outs) → {σ : Ty} → Var S.bufs σ → Int → Prop} {c : Ctx R S}
     {Γ : List Ty} (s : Stmt S Γ) :
     ∀ (ρ : Env R Γ) (ws : List (Write R S.outs)),
-      (∀ (ws : List (Write R S.outs)) {σ : Ty} (b : Var S.bufs σ) (i : Int), b.idx ∈ s.loads → P ws b i) →
+      (∀ (ws : List (Write R S.outs)) {σ : Ty} (b : Var S.bufs σ) (i : Int), b.idx ∈ s.loadBufs → P ws b i) →
       s.Loads P c ρ ws := by
   induction s with
   | skip => intro _ _ _; trivial

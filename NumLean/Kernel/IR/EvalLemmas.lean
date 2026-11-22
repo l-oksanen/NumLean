@@ -10,6 +10,8 @@ The evaluation functions unfold by `simp` (`ElemKernel.evalAt`, `Body.eval`, `St
 `Env.set` and the operation tables). What is left is about loops and loads:
 
 * `Lemmas.forLoop_zero`, `Lemmas.forLoop_succ`: a loop is its last iteration after the loop without it;
+* `Lemmas.forLoop_inv_count`, `Lemmas.forLoop_inv_idx`: the invariant of a loop by the number of iterations, and
+  two loops whose iterations agree where such an invariant holds;
 * `Lemmas.forLoop_congr_states`: a loop computes the same with a step that agrees on the states it goes through;
 * `Lemmas.forLoop_map`: a function of the state that commutes with the step commutes with the loop (the projection
   from the environment to the variables a loop really changes);
@@ -84,6 +86,16 @@ theorem Lemmas.forLoop_inv_count (P : Nat → α → Prop) (lo : Int) (n : Nat) 
     | zero => intro _; exact h0
     | succ k ih => intro hk; rw [Lemmas.forLoop_succ]; exact hs k _ (by omega) (ih (by omega))
   exact key n (Nat.le_refl _)
+
+/-- **Two loops whose iterations agree where an invariant of the iteration number holds** compute the same, and
+the invariant of the last number holds after them. -/
+theorem Lemmas.forLoop_inv_idx (J : Nat → α → Prop) (l : Int) (f g : Int → α → α) (cnt : Nat)
+    (h : ∀ k, k < cnt → ∀ a, J k a → f (l + k) a = g (l + k) a ∧ J (k + 1) (g (l + k) a)) (a0 : α) (h0 : J 0 a0) :
+    forLoop l cnt f a0 = forLoop l cnt g a0 ∧ J cnt (forLoop l cnt g a0) :=
+  Lemmas.forLoop_inv_count (fun k b => forLoop l k f a0 = b ∧ J k b) l cnt g a0 ⟨rfl, h0⟩
+    fun k b hk hb => by
+      obtain ⟨e, j⟩ := h k hk b hb.2
+      exact ⟨by rw [Lemmas.forLoop_succ, hb.1, e], j⟩
 
 /-- **The stores a statement issues go to the buffers it names**: the buffer of every issued store is one of
 `Stmt.storesTo`. -/

@@ -367,7 +367,7 @@ def expr (c : Cfg) {Γ : List Ty} (j : Nat) : {τ : Ty} → Expr S Γ τ → C.E
     let comps : List (List C.Expr) :=
       (List.finRange args.length).map fun i =>
         (List.range (max 1 (args.get i).width)).map fun cc => expr c cc (xs i)
-    primC (tyOf τ) (f.prim.getD f.name) j comps
+    primC (tyOf τ) f.tag j comps
   | _, @Expr.dot _ _ _ sh a b =>
     -- NumLean's `unrolledSum`: no leading `0 +` up to 16 terms, a fold from `0` beyond
     let term (cc : Nat) : C.Expr := .bin .mul (expr c cc a) (expr c cc b)
@@ -588,7 +588,7 @@ variable {shared : List Ty}
 
 /-- The shared arrays (by position) that an expression of a step reads. -/
 def sharedLoads {d : Nat} {Γ : List Ty} {τ : Ty} (e : Expr (wsig S shared d) Γ τ) : List Nat :=
-  (e.loads.filter (· < shared.length)).eraseDups
+  (e.loadBufs.filter (· < shared.length)).eraseDups
 
 /-- The shared arrays pending after the program, when `p` is pending before it. -/
 def progPend : {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Pend → Pend

@@ -185,15 +185,15 @@ theorem inPlaceSteps_of_allSteps (lsize : Nat) (gdims : List Nat) (params : Env 
 
 /-! ### One step -/
 
-/-- **A step in which the buffer does not occur may run in place.** `Stmt.loads` is computed from the
+/-- **A step in which the buffer does not occur may run in place.** `Stmt.loadBufs` is computed from the
 statement, so the hypothesis is proved by `rfl` or `by decide`. -/
 theorem stepInPlace_of_noLoad (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
     (g o w j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty} (s : Stmt (wsig S shared d) Γ)
-    (h : s.loads.contains (shared.length + j) = false) :
+    (h : s.loadBufs.contains (shared.length + j) = false) :
     Stmt.StepInPlace lsize gdims params bufs g o w j m dests s := by
   intro δ sh ρ lid
   refine Stmt.Lemmas.loads_of_mem s ρ [] fun ws {_} b i hm => Lemmas.inPlaceLoadAt_of_idx_ne fun hb => ?_
-  have : s.loads.contains (shared.length + j) = true := by simpa using hb ▸ hm
+  have : s.loadBufs.contains (shared.length + j) = true := by simpa using hb ▸ hm
   rw [h] at this
   cases this
 

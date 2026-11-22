@@ -18,7 +18,7 @@ buffers hold the same element at every index that satisfies `P`.
   same loads; `Prim.Lemmas.loads_call`, `Expr.Lemmas.loads_loadN_one`: the loads of a call of a primitive and of
   a load at one index;
 * `Expr.Lemmas.loads_of_mem`, `Stmt.Lemmas.loads_of_mem`: a condition that holds of every index of the buffers
-  that occur in the syntax (`Expr.loads`, `Stmt.loads`) holds of the loads. So an expression in which a buffer
+  that occur in the syntax (`Expr.loadBufs`, `Stmt.loadBufs`) holds of the loads. So an expression in which a buffer
   does not occur satisfies every condition that is about that buffer only.
 
 So a work item that loads from a buffer only where the buffer has not changed computes what it computes from the
@@ -155,7 +155,7 @@ theorem Body.Lemmas.loads_mono {P Q : {σ : Ty} → Var S.bufs σ → Int → Pr
 /-- **A condition that holds at every index of the buffers that occur in an expression holds of its loads.** -/
 theorem Expr.Lemmas.loads_of_mem {P : {σ : Ty} → Var S.bufs σ → Int → Prop} {c : Ctx R S} {Γ : List Ty}
     (ρ : Env R Γ) {τ : Ty} (e : Expr S Γ τ) :
-    (∀ {σ : Ty} (b : Var S.bufs σ) (i : Int), b.idx ∈ e.loads → P b i) → e.Loads P c ρ :=
+    (∀ {σ : Ty} (b : Var S.bufs σ) (i : Int), b.idx ∈ e.loadBufs → P b i) → e.Loads P c ρ :=
   Expr.Internal.loads_of_mem ρ e
 
 /-- **A condition that holds at every index of the buffers that occur in a statement holds of its loads**,
@@ -163,7 +163,7 @@ whatever stores were issued before. -/
 theorem Stmt.Lemmas.loads_of_mem {P : List (Write R S.outs) → {σ : Ty} → Var S.bufs σ → Int → Prop} {c : Ctx R S}
     {Γ : List Ty} (s : Stmt S Γ) :
     ∀ (ρ : Env R Γ) (ws : List (Write R S.outs)),
-      (∀ (ws : List (Write R S.outs)) {σ : Ty} (b : Var S.bufs σ) (i : Int), b.idx ∈ s.loads → P ws b i) →
+      (∀ (ws : List (Write R S.outs)) {σ : Ty} (b : Var S.bufs σ) (i : Int), b.idx ∈ s.loadBufs → P ws b i) →
       s.Loads P c ρ ws :=
   Stmt.Internal.loads_of_mem s
 

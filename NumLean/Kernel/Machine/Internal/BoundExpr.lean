@@ -99,8 +99,8 @@ theorem Lemmas.valOK_ofItv {τ : Ty} {i : Range.Itv} {x : τ.denote R} (h : Rang
   | uint b => trivial
 
 /-- **The bound of the result of a primitive describes it**, when the bounds of the arguments describe them: the
-range rule of the primitive is sound (`FnSpec.range_sound`). -/
-theorem Lemmas.callBound_sound {args : List Ty} {ret : Ty} (f : FnSpec args ret) (rs : Fin args.length → Option BV)
+range rule of the primitive is sound (`Prim.range_sound`). -/
+theorem Lemmas.callBound_sound {args : List Ty} {ret : Ty} (f : Prim args ret) (rs : Fin args.length → Option BV)
     (v : (i : Fin args.length) → (args.get i).denote R) (h : ∀ i, ValOK ν (args.get i) (rs i) (v i)) :
     ValOK ν ret (callBound f rs) (f.spec (Env.ofFn args v)) := by
   unfold callBound

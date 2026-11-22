@@ -59,7 +59,7 @@ are kernels; `compile_map`/`ofFnK` give the kernel and its proof), and the class
 
 What is missing on the host is **a launch of an arbitrary kernel that runs compiled code when there is some** (the
 "specialised, already tuned kernels" of the discussion). The obstacle is the identity of a kernel at run time:
-`Kernel` has no decidable equality (a primitive, `FnSpec`, holds its meaning as a function), and a compiled kernel
+`Kernel` has no decidable equality (a primitive, `Prim`, holds its meaning as a function), and a compiled kernel
 `Host.Code k R` carries the proof `c.k = k`. Three ways:
 
 1. **Static registry, by instance search** (no new trust, no cost at run time). `@[kernel_extern]` on `X` also

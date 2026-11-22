@@ -14,7 +14,7 @@ value of a table, and a table cannot make a result wrong.
 
 **Every backend tunes itself, per device.** The table of a backend is a type of its own (its keys and its variants
 are its own business). What it gives this file is a `Tuning.Spec`: its name, the version of its format, its
-default table, and how a table is read from and written to text. A table is kept per **device**: a string that
+default table, and how a table is read from text. A table is kept per **device**: a string that
 the backend finds at run time and that names the hardware the table was measured on (the model of the CPU for the
 host; the platform and the device of OpenCL, so that a GPU and an OpenCL driver that runs on the CPU have tables of
 their own).
@@ -51,8 +51,6 @@ structure Spec (T : Type) where
   default : T
   /-- The table of a file, read over a table (the lines of the file replace their entries). -/
   parse : T → String → Except String T
-  /-- The table as the text of a file. -/
-  toText : T → String
 
 /-- **The setting of a backend**: its default table, the file of the device in the cache of this user, or a
 path. -/

@@ -19,12 +19,12 @@ evaluates a polynomial and tests an inequality. This file is the polynomials, an
 * `Bound.Poly`: a polynomial with natural coefficients, with `const`, `atom`, `add`, `mul`, the coefficient-wise
   maximum `cmax` (an upper bound of both, since atoms are natural numbers) and the coefficient-wise test `le`;
 * `Bound.Poly.eval ν p`: the value for the numbers `ν : Atom → Nat` of a launch;
-* `SBound.SPoly`: a polynomial with integer coefficients, the difference of two `Bound.Poly` (the bounds of the
+* `InBounds.SPoly`: a polynomial with integer coefficients, the difference of two `Bound.Poly` (the bounds of the
   analysis of `Machine/InBounds.lean`), with `add`, `sub`, `mul`, `eval`, the evident tests `nonneg` and `le`, and
   `quotBound`, a bound of a quotient by a polynomial.
 
 The theorems are in `Machine/PolyLemmas.lean`, in the namespace `Bound.Lemmas.Poly`: the value of a sum, a
-product, a maximum, and that `le` implies the order of the values; those of `SBound.SPoly` are in
+product, a maximum, and that `le` implies the order of the values; those of `InBounds.SPoly` are in
 `Machine/Internal/SPoly.lean`.
 -/
 
@@ -148,7 +148,7 @@ end Poly
 
 end Bound
 
-namespace SBound
+namespace InBounds
 
 open NumLean.KernelLang.Bound (Atom Mono Poly)
 
@@ -258,6 +258,6 @@ def quotBound (h d : SPoly) : Option SPoly :=
 
 end SPoly
 
-end SBound
+end InBounds
 
 end NumLean.KernelLang

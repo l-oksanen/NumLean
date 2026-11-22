@@ -58,7 +58,7 @@ satisfies `Stmt.InBounds` in its context: every load that the semantics evaluate
 shared array (`Prog.LoadsInBounds`; the initialisers of the private variables and the bounds of the loops of the
 group too). The elements of the buffers of integers must be within the magnitudes the launch was given (`he`),
 and non-negative where the launch was told so (`hnn`). -/
-theorem Kernel.Lemmas.loadsInBounds_of_boundsWhen (k : Kernel) (cs : List SBound.Cond) (h : k.boundsWhen = some cs)
+theorem Kernel.Lemmas.loadsInBounds_of_boundsWhen (k : Kernel) (cs : List InBounds.Cond) (h : k.boundsWhen = some cs)
     (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims osizes eranges : List Nat) (enonneg : List Bool)
     (hcs : k.condsHold cs params bufs gdims osizes eranges enonneg = true)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
@@ -71,7 +71,7 @@ theorem Kernel.Lemmas.loadsInBounds_of_boundsWhen (k : Kernel) (cs : List SBound
 kernel found with `lz := true`, and take any launch in which they hold. Then for every group of the launch and
 every step of its run, every load that a work item performs when `select`, `&&` and `||` are evaluated lazily is
 inside its buffer or its shared array (`Prog.GuardedLoadsInBounds`). -/
-theorem Kernel.Lemmas.guardedLoadsInBounds_of_boundsWhen (k : Kernel) (cs : List SBound.Cond)
+theorem Kernel.Lemmas.guardedLoadsInBounds_of_boundsWhen (k : Kernel) (cs : List InBounds.Cond)
     (h : k.boundsWhen true = some cs)
     (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims osizes eranges : List Nat) (enonneg : List Bool)
     (hcs : k.condsHold cs params bufs gdims osizes eranges enonneg = true)
@@ -85,7 +85,7 @@ theorem Kernel.Lemmas.guardedLoadsInBounds_of_boundsWhen (k : Kernel) (cs : List
 (found with lazy guards or without), every store that a work item issues in a step of a group has its index
 inside the buffer it goes to: a shared array of the size of the kernel, or an output of the size `osizes` the
 launch was checked with (`Prog.StoresInBounds`). -/
-theorem Kernel.Lemmas.progStoresInBounds_of_boundsWhen (k : Kernel) (lz : Bool) (cs : List SBound.Cond)
+theorem Kernel.Lemmas.progStoresInBounds_of_boundsWhen (k : Kernel) (lz : Bool) (cs : List InBounds.Cond)
     (h : k.boundsWhen lz = some cs)
     (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims osizes eranges : List Nat) (enonneg : List Bool)
     (hcs : k.condsHold cs params bufs gdims osizes eranges enonneg = true)
@@ -98,7 +98,7 @@ theorem Kernel.Lemmas.progStoresInBounds_of_boundsWhen (k : Kernel) (lz : Bool) 
 /-- **Soundness of `Kernel.boundsWhen` for the stores to the outputs.** In a launch in which the conditions hold,
 every store that a group issues to an output has its index inside the output of the size the launch was checked
 with (`osizes`). -/
-theorem Kernel.Lemmas.storesInBounds_of_boundsWhen (k : Kernel) (lz : Bool) (cs : List SBound.Cond)
+theorem Kernel.Lemmas.storesInBounds_of_boundsWhen (k : Kernel) (lz : Bool) (cs : List InBounds.Cond)
     (h : k.boundsWhen lz = some cs)
     (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims osizes eranges : List Nat) (enonneg : List Bool)
     (hcs : k.condsHold cs params bufs gdims osizes eranges enonneg = true)
@@ -115,7 +115,7 @@ theorem Kernel.Lemmas.storesInBounds_of_boundsWhen (k : Kernel) (lz : Bool) (cs 
   · exact h1
 
 /-- **The stores of a launch in which the conditions hold** are all inside their outputs. -/
-theorem Kernel.Lemmas.stores_inBounds_of_boundsWhen (k : Kernel) (lz : Bool) (cs : List SBound.Cond)
+theorem Kernel.Lemmas.stores_inBounds_of_boundsWhen (k : Kernel) (lz : Bool) (cs : List InBounds.Cond)
     (h : k.boundsWhen lz = some cs)
     (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims osizes eranges : List Nat) (enonneg : List Bool)
     (hcs : k.condsHold cs params bufs gdims osizes eranges enonneg = true)

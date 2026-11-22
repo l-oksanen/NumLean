@@ -111,41 +111,19 @@ namespace NumLean.KernelLang.Host.Attr
 
 open Lean Meta Elab
 
-/-- The value of a closed term of type `String`, by the interpreter. Code of the elaborator: it runs when a
-module is compiled, never in a program. It implements `evalString`, an action without a logical definition
-(`opaque`); `evalExpr` checks that the term has the type `String` before it is run, which is what makes reading
-the result as a `String` sound. -/
-unsafe def evalStringImpl (e : Lean.Expr) : MetaM String := evalExpr String (mkConst ``String) e
+-- `Host.Arg` as a value of Lean (`toTypeExpr` is the constant `Host.Arg`), for `evalAs`.
+deriving instance ToExpr for Host.Arg
 
-/-- The value of a closed term of type `String`. -/
-@[implemented_by evalStringImpl]
-opaque evalString (e : Lean.Expr) : MetaM String
+/-- The value of a closed term of type `α`, by the interpreter. Code of the elaborator: it runs when a module is
+compiled, never in a program. It implements `evalAs`, an action without a logical definition (`opaque`);
+`evalExpr` checks that the term has the type `toTypeExpr α` before it is run, which is what makes reading the
+result as an `α` sound, under the assumption that the `ToExpr α` instance's `toTypeExpr` is the type `α` itself
+(as for the instances of `String`, `Bool`, `List` and the derived one of `Host.Arg` that it is used with). -/
+unsafe def evalAsImpl (α : Type) [ToExpr α] (e : Lean.Expr) : MetaM α := evalExpr α (toTypeExpr α) e
 
-/-- The value of a closed term of type `Bool`, by the interpreter: as `evalStringImpl`, for `evalBool`
-(`evalExpr` checks that the term has the type `Bool`). -/
-unsafe def evalBoolImpl (e : Lean.Expr) : MetaM Bool := evalExpr Bool (mkConst ``Bool) e
-
-/-- The value of a closed term of type `Bool`. -/
-@[implemented_by evalBoolImpl]
-opaque evalBool (e : Lean.Expr) : MetaM Bool
-
-/-- The value of a closed term of type `List String`, by the interpreter: as `evalStringImpl`, for `evalStrings`
-(`evalExpr` checks that the term has the type `List String`). -/
-unsafe def evalStringsImpl (e : Lean.Expr) : MetaM (List String) :=
-  evalExpr (List String) (mkApp (mkConst ``List [Level.zero]) (mkConst ``String)) e
-
-/-- The value of a closed term of type `List String`. -/
-@[implemented_by evalStringsImpl]
-opaque evalStrings (e : Lean.Expr) : MetaM (List String)
-
-/-- The value of a closed term of type `List Host.Arg`, by the interpreter: as `evalStringImpl`, for `evalArgs`
-(`evalExpr` checks that the term has the type `List Host.Arg`). -/
-unsafe def evalArgsImpl (e : Lean.Expr) : MetaM (List Host.Arg) :=
-  evalExpr (List Host.Arg) (mkApp (mkConst ``List [Level.zero]) (mkConst ``Host.Arg)) e
-
-/-- The value of a closed term of type `List Host.Arg`. -/
-@[implemented_by evalArgsImpl]
-opaque evalArgs (e : Lean.Expr) : MetaM (List Host.Arg)
+/-- The value of a closed term of type `α`. -/
+@[implemented_by evalAsImpl]
+opaque evalAs (α : Type) [ToExpr α] (e : Lean.Expr) : MetaM α
 
 /-- The options of the attribute. -/
 structure Opts where
@@ -292,7 +270,7 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
     instantiateMVars t
   -- the test on the operands: its text, elaborated outside the binders
   let testPName := nm s!"testP{tag}"
-  let testPText ← evalString (mkApp4 (mkConst ``Host.testTextP) planE (toExpr isInt) (toExpr nbufs) (toExpr rank))
+  let testPText ← evalAs String (mkApp4 (mkConst ``Host.testTextP) planE (toExpr isInt) (toExpr nbufs) (toExpr rank))
   let pTys := (List.range np).map fun j => if isInt.getD j false then mkConst ``Int else R
   let testPTy := pTys.foldr (fun t acc => mkForall `p .default t acc)
     ((List.replicate (nbufs + rank + 1) nat).foldr (fun t acc => mkForall `n .default t acc) (mkConst ``Host.Verdict))
@@ -600,16 +578,16 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
 the constants `base.compiled32` and `base.compiled64`. -/
 def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List Name) := do
   -- the errors first: nothing is declared for a kernel that cannot be compiled
-  let issues ← evalStrings (mkApp (mkConst ``Host.textIssues) kTerm)
+  let issues ← evalAs (List String) (mkApp (mkConst ``Host.textIssues) kTerm)
   unless issues.isEmpty do
     throwError "kernel_extern: `{base}` cannot be compiled to C on the host. It has: {"; ".intercalate issues}."
-  unless ← evalBool (← mkAppM ``Option.isSome #[mkApp (mkConst ``Kernel.bound) kTerm]) do
+  unless ← evalAs Bool (← mkAppM ``Option.isSome #[mkApp (mkConst ``Kernel.bound) kTerm]) do
     throwError "kernel_extern: the integers of `{base}` have no bound (`Kernel.bound` is `none`: see `Machine/Bound.lean` for what the analysis does not bound), so no launch of it could run the C."
   let kernelName := base ++ `kernel
   addDef kernelName (mkConst ``Kernel) kTerm s!"The kernel that `@[kernel_extern]` compiled as `{base}`."
   let K := mkConst kernelName
-  let args ← evalArgs (mkApp (mkConst ``Host.args) K)
-  let plain ← evalStrings (mkApp (mkConst ``Host.plainSig) K)
+  let args ← evalAs (List Host.Arg) (mkApp (mkConst ``Host.args) K)
+  let plain ← evalAs (List String) (mkApp (mkConst ``Host.plainSig) K)
   -- the plan, computed at the first launch
   let planName := base ++ `plan
   let planTy := mkForall `u .default (mkConst ``Unit) (mkConst ``Host.Plan)
@@ -618,7 +596,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
   -- the plan as a literal, and whether the literal is the plan (compared at the first launch)
   let planE := mkApp (mkConst ``Host.Plan.of) K
   let litName := base ++ `lit
-  let litVal ← elabText s!"the plan of `{base}`" (← evalString (mkApp (mkConst ``Host.planText) planE))
+  let litVal ← elabText s!"the plan of `{base}`" (← evalAs String (mkApp (mkConst ``Host.planText) planE))
     (mkConst ``Host.Plan)
   addDef litName (mkConst ``Host.Plan) litVal
     s!"The plan of the kernel `{kernelName}` as a literal, computed when the kernel was compiled."
@@ -633,7 +611,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
   let okLhs := mkApp (mkConst okName) (mkConst ``Unit.unit)
   addDecl (.thmDecl { name := okEqName, levelParams := [], type := ← mkEq okLhs same, value := ← mkEqRefl okLhs })
   addDocStringCore okEqName s!"`{okName}` is the comparison of `{litName}` with the plan of `{kernelName}`."
-  let testText ← evalString (mkApp2 (mkConst ``Host.testText) planE (toExpr (toString kernelName)))
+  let testText ← evalAs String (mkApp2 (mkConst ``Host.testText) planE (toExpr (toString kernelName)))
   -- whether the CPU that runs has the target of the second build
   let cpuName := base ++ `cpu
   if let some t := opts.wide then
@@ -660,7 +638,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
     let mut cNames : Array Name := #[]
     let mut wNames : Array Name := #[]
     for (wn, wtag) in widths do
-      let text ← evalString (mkApp3 (mkConst ``Host.externText) K (mkConst pi.prec) (mkConst wn))
+      let text ← evalAs String (mkApp3 (mkConst ``Host.externText) K (mkConst pi.prec) (mkConst wn))
       unless Host.holes text == Host.headArgs + args.length do
         throwError "kernel_extern: internal error: the text of `{base}` has not one placeholder per argument"
       let argTys ← args.toArray.mapM fun (a : Host.Arg) => do

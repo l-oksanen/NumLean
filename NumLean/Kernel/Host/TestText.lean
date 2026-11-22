@@ -194,7 +194,7 @@ def poly (A : Acc) (up : Bool) (ts : List (Bound.Mono × Nat)) : M String := do
   chain "+" "0" (← ts.mapM (term A up))
 
 /-- The text of a condition, as `Host.condOK` computes it. -/
-def cond (A : Acc) (c : SBound.Cond) : M String := do
+def cond (A : Acc) (c : InBounds.Cond) : M String := do
   match c with
   | .any alts =>
     let xs ← alts.mapM fun p => do

@@ -12,10 +12,10 @@ parameters and the position of the context `c`, and the renamed buffers are the 
 
 **The traversal** (`Expr.substWith var σ`):
 
-* `Expr.Lemmas.eval_substWith`, `loads_substWith`, `mem_loads_substWith`: the value, the loads and the buffers
-  that occur (`Expr.loads`, the syntax) of an expression whose leaves are replaced;
-* `Expr.Lemmas.eval_rename`, `loads_rename`, `mem_loads_rename`; `Expr.Lemmas.eval_inst`, `loads_inst`,
-  `mem_loads_inst`: renamed and instantiated locals;
+* `Expr.Lemmas.eval_substWith`, `loads_substWith`, `mem_loadBufs_substWith`: the value, the loads and the buffers
+  that occur (`Expr.loadBufs`, the syntax) of an expression whose leaves are replaced;
+* `Expr.Lemmas.eval_rename`, `loads_rename`, `mem_loadBufs_rename`; `Expr.Lemmas.eval_inst`, `loads_inst`,
+  `mem_loadBufs_inst`: renamed and instantiated locals;
 * `Subst.Lemmas.agree_id`: the substitution that changes nothing agrees with every context.
 
 **A tree placed in front of the outer locals** (`Expr.subst`, `Stmt.subst`, `Body.toAssign`, `Body.toStore`):
@@ -25,7 +25,7 @@ parameters and the position of the context `c`, and the renamed buffers are the 
   the renamed buffers;
 * `Body.Lemmas.eval_toAssign`, `writes_toAssign` (and `_nil`): the statement of a body that assigns its result;
   `Body.Lemmas.writes_toStore` (and `_nil`): the statement of a body that stores its result at the position of `c`;
-* `Expr.Lemmas.loads_subst`, `mem_loads_subst`, `Stmt.Lemmas.loads_subst`, `Stmt.Lemmas.loop_states_subst`,
+* `Expr.Lemmas.loads_subst`, `mem_loadBufs_subst`, `Stmt.Lemmas.loads_subst`, `Stmt.Lemmas.loop_states_subst`,
   `Body.Lemmas.loads_toAssign` (and `_nil`), `Body.Lemmas.loads_toStore` (and `_nil`): the loads of a substituted tree are the
   loads of the original through the renaming of the buffers, the loads of the expressions of the parameters and
   the loads of the expressions of the position (`Subst.PosLoads`).
@@ -75,12 +75,12 @@ theorem Expr.Lemmas.loads_substWith {c : Ctx R S} {c' : Ctx R S'} {Γ Γ' : List
 
 /-- **A buffer that occurs in an expression whose leaves are replaced** is in `L`, when `L` has the renamed buffer
 of every buffer of the original and the buffers of the replacing expressions. -/
-theorem Expr.Lemmas.mem_loads_substWith {Γ Γ' : List Ty} (var : {τ : Ty} → Var Γ τ → Expr S' Γ' τ)
-    (σ : Subst S S' Γ') (L : List Nat) (hvar : ∀ {τ : Ty} (v : Var Γ τ), ∀ b ∈ (var v).loads, b ∈ L)
+theorem Expr.Lemmas.mem_loadBufs_substWith {Γ Γ' : List Ty} (var : {τ : Ty} → Var Γ τ → Expr S' Γ' τ)
+    (σ : Subst S S' Γ') (L : List Nat) (hvar : ∀ {τ : Ty} (v : Var Γ τ), ∀ b ∈ (var v).loadBufs, b ∈ L)
     (hσ : σ.LoadsIn L) {τ : Ty} (e : Expr S Γ τ)
-    (hbuf : ∀ {τ : Ty} (b : Var S.bufs τ), b.idx ∈ e.loads → (σ.buf b).idx ∈ L) :
-    ∀ b ∈ (e.substWith var σ).loads, b ∈ L :=
-  Expr.Internal.mem_loads_substWith var σ L hvar hσ e hbuf
+    (hbuf : ∀ {τ : Ty} (b : Var S.bufs τ), b.idx ∈ e.loadBufs → (σ.buf b).idx ∈ L) :
+    ∀ b ∈ (e.substWith var σ).loadBufs, b ∈ L :=
+  Expr.Internal.mem_loadBufs_substWith var σ L hvar hσ e hbuf
 
 /-- The substitution that changes nothing agrees with every context. -/
 theorem Subst.Lemmas.agree_id (c : Ctx R S) {Γ : List Ty} (ρ : Env R Γ) : (Subst.id S Γ).Agree c c ρ :=
@@ -103,9 +103,9 @@ theorem Expr.Lemmas.loads_rename {P : {σ₁ : Ty} → Var S.bufs σ₁ → Int 
   Expr.Internal.loads_rename h e
 
 /-- The buffers that occur in an expression with renamed locals occur in the original. -/
-theorem Expr.Lemmas.mem_loads_rename {Γ Γ' : List Ty} (r : {τ : Ty} → Var Γ τ → Var Γ' τ) {τ : Ty}
-    (e : Expr S Γ τ) : ∀ b ∈ (e.rename r).loads, b ∈ e.loads :=
-  Expr.Internal.mem_loads_rename r e
+theorem Expr.Lemmas.mem_loadBufs_rename {Γ Γ' : List Ty} (r : {τ : Ty} → Var Γ τ → Var Γ' τ) {τ : Ty}
+    (e : Expr S Γ τ) : ∀ b ∈ (e.rename r).loadBufs, b ∈ e.loadBufs :=
+  Expr.Internal.mem_loadBufs_rename r e
 
 /-- **An instantiated expression computes what the original computes**, on locals in which every variable has
 the value of the expression it is replaced by. -/
@@ -126,13 +126,13 @@ theorem Expr.Lemmas.loads_inst {P : {σ₁ : Ty} → Var S.bufs σ₁ → Int �
 
 /-- **A buffer that occurs in an instantiated expression** occurs in the original, or in the expression of a
 local (`L`: a list that has the buffers of those expressions). -/
-theorem Expr.Lemmas.mem_loads_inst {Γ Γ' : List Ty} (f : {τ : Ty} → Var Γ τ → Expr S Γ' τ) (L : List Nat)
-    (hf : ∀ {τ : Ty} (v : Var Γ τ), ∀ b ∈ (f v).loads, b ∈ L) {τ : Ty} (e : Expr S Γ τ) :
-    ∀ b ∈ (e.inst f).loads, b ∈ e.loads ∨ b ∈ L := by
+theorem Expr.Lemmas.mem_loadBufs_inst {Γ Γ' : List Ty} (f : {τ : Ty} → Var Γ τ → Expr S Γ' τ) (L : List Nat)
+    (hf : ∀ {τ : Ty} (v : Var Γ τ), ∀ b ∈ (f v).loadBufs, b ∈ L) {τ : Ty} (e : Expr S Γ τ) :
+    ∀ b ∈ (e.inst f).loadBufs, b ∈ e.loadBufs ∨ b ∈ L := by
   intro b hb
-  refine List.mem_append.mp (Expr.Internal.mem_loads_substWith f (Subst.id S Γ') (e.loads ++ L)
+  refine List.mem_append.mp (Expr.Internal.mem_loadBufs_substWith f (Subst.id S Γ') (e.loadBufs ++ L)
     (fun v b hb => List.mem_append_right _ (hf v b hb)) ⟨?_, ?_, ?_, ?_⟩ e
-    (fun b hb => List.mem_append_left _ hb) b hb) <;> intros <;> simp_all [Subst.id, Expr.loads]
+    (fun b hb => List.mem_append_left _ hb) b hb) <;> intros <;> simp_all [Subst.id, Expr.loadBufs]
 
 /-! ### A tree placed in front of the outer locals -/
 
@@ -156,10 +156,10 @@ theorem Expr.Lemmas.loads_subst (h : σ.Agree c c' δ)
 
 /-- **A buffer that occurs in a substituted expression** is in `L`, when `L` has the renamed buffer of every
 buffer of the original and the buffers of the expressions of `σ` (`Subst.LoadsIn`). -/
-theorem Expr.Lemmas.mem_loads_subst (σ : Subst S S' Δ) (L : List Nat) (hσ : σ.LoadsIn L) {Γ : List Ty}
-    {τ : Ty} (e : Expr S Γ τ) (hbuf : ∀ {τ : Ty} (b : Var S.bufs τ), b.idx ∈ e.loads → (σ.buf b).idx ∈ L) :
-    ∀ b ∈ (e.subst σ).loads, b ∈ L :=
-  Expr.Internal.mem_loads_subst σ L hσ e hbuf
+theorem Expr.Lemmas.mem_loadBufs_subst (σ : Subst S S' Δ) (L : List Nat) (hσ : σ.LoadsIn L) {Γ : List Ty}
+    {τ : Ty} (e : Expr S Γ τ) (hbuf : ∀ {τ : Ty} (b : Var S.bufs τ), b.idx ∈ e.loadBufs → (σ.buf b).idx ∈ L) :
+    ∀ b ∈ (e.subst σ).loadBufs, b ∈ L :=
+  Expr.Internal.mem_loadBufs_subst σ L hσ e hbuf
 
 /-- **A substituted statement leaves the locals the original leaves, and the outer locals as they were.** -/
 theorem Stmt.Lemmas.eval_subst (h : σ.Agree c c' δ) {Γ : List Ty} (s : Stmt S Γ) (ρ : Env R Γ) :
@@ -366,6 +366,6 @@ omit [ROps R] in
 /-- The expressions of the substitution into a signature with more in front load nothing. -/
 theorem Subst.Lemmas.loadsIn_front {pp pb : List Ty} (po : List Ty) (L : List Nat) :
     (Subst.front S pp pb po Δ).LoadsIn L := by
-  refine ⟨?_, ?_, ?_, ?_⟩ <;> intros <;> simp_all [Subst.front, Expr.loads]
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> intros <;> simp_all [Subst.front, Expr.loadBufs]
 
 end NumLean.KernelLang
